@@ -136,7 +136,7 @@ export function friezaDaJanela(mapa: MapaGerado): Float32Array | undefined {
   const naAgua = (i: number, j: number): boolean => (mapa.celulas[j]?.[i] ?? '~') === '~';
   const agua = (x: number, z: number): number => {
     const i = Math.floor(x - x0), j = Math.floor(z - z0);
-    for (let b = j - 1; b <= j + 1; b++) for (let a = i - 1; a <= i + 1; a++) if (naAgua(a, b)) return aguaComBordaEm(x, z, s).borda;
+    for (let b = j - 2; b <= j + 2; b++) for (let a = i - 2; a <= i + 2; a++) if (naAgua(a, b)) return aguaComBordaEm(x, z, s).borda;
     return -Infinity;
   };
   return friezaDaArea(x0, z0, mapa.largura, mapa.altura, superficieJson.resolucao, s, chao, () =>

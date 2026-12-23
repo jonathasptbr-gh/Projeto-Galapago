@@ -3,6 +3,7 @@ import superficieJson from '../../dados/superficie.json';
 import { alturaChaoGrampeada, campoDoJogo } from '../src/sim/mapa/altura_jogo';
 import { cfgSuperficieDaJanela, friezaDaJanela } from '../src/sim/mapa/estatico_janela';
 import { gerarJanela } from '../src/sim/mapa/janela';
+import { cachoeirasNaArea } from '../src/sim/mapa/cachoeiras';
 import { primeiraMontanha } from '../src/sim/mapa/montanha';
 import { LINHA_DA_NEVE, NEVE_CHEIA, NEVE_DE, friezaDaArea, friezaEm, linhaDaNeve, nevePerene, nevePereneDaArea } from '../src/sim/mapa/neve_montanha';
 import { aguaComBordaEm } from '../src/sim/mapa/relevo';
@@ -39,35 +40,55 @@ function aosDegraus(neve: Float32Array, N: number, corte = 0.12): number {
 }
 
 describe('a neve no cume', () => {
-  it.each(SEMENTES.flatMap((s) => [[s, 0, 0], [s, 40, 24]]))('semente %i, a (%i, %i) do cume: a divisa não acompanha a grade do mapa: nem degraus retos, nem o quadrado da célula de água', (s, dx, dz) => {
-    const m = primeiraMontanha(s);
-    {
-      const { mapa, sup } = janela(m.x + dx, m.z + dz, s), N = mapa.largura * superficieJson.resolucao;
-      for (const linha of [0, VERAO, INVERNO]) {
-        const neve = new Float32Array(N * N);
-        nevePereneDaArea(friezaDaJanela(mapa)!, N, LINHA_DA_NEVE[linha], neve);
-        process.stdout.write(`DEGRAUS ${s} ${linha}: ${aosDegraus(neve, N).toFixed(3)}\n`);
-        expect(aosDegraus(neve, N), `linha ${linha}`).toBeLessThan(0.1);
-      }
-      sup.passo(60, LIMPO, INVERNO);
-      for (let z = 1; z < mapa.altura - 1; z += 0.5) for (let x = 1; x < mapa.largura - 1; x += 0.5) {
-        const X = mapa.origem[0] + x + 0.25, Z = mapa.origem[1] + z + 0.25;
-        if (aguaComBordaEm(X, Z, s).borda > 1) expect(sup.neveEm(X, Z), `${X},${Z}`).toBeLessThan(0.1);
-      }
+  it.each(SEMENTES.flatMap((s) => [[s, 0, 0], [s, 40, 24]]))('semente %i, a (%i, %i) do cume: a divisa não acompanha a grade do mapa em degraus retos', (s, dx, dz) => {
+    const m = primeiraMontanha(s), { mapa } = janela(m.x + dx, m.z + dz, s), N = mapa.largura * superficieJson.resolucao, frieza = friezaDaJanela(mapa)!;
+    for (const linha of [0, VERAO, INVERNO]) {
+      const neve = new Float32Array(N * N);
+      nevePereneDaArea(frieza, LINHA_DA_NEVE[linha], neve);
+      process.stdout.write(`DEGRAUS ${s} ${linha}: ${aosDegraus(neve, N).toFixed(3)}\n`);
+      expect(aosDegraus(neve, N), `linha ${linha}`).toBeLessThan(0.05);
     }
   });
 
+  it.each(SEMENTES)('semente %i: no rio mais alto, no inverno, a neve acaba no contorno da água, e não no quadrado da célula', (s) => {
+    const m = primeiraMontanha(s), R = 200, quedas = cachoeirasNaArea(m.x - R, m.z - R, m.x + R, m.z + R, s);
+    const [x, z] = quedas.sort((a, b) => b.rio.niveis[0] - a.rio.niveis[0])[0].linha[0], { mapa, sup } = janela(x, z, s);
+    sup.passo(60, LIMPO, INVERNO);
+    const n = { agua: 0, beira: 0, nevada: 0 };
+    let dentro = 0;
+    for (let j = 1; j < 2 * mapa.altura - 1; j++) for (let i = 1; i < 2 * mapa.largura - 1; i++) {
+      const X = mapa.origem[0] + (i + 0.5) / 2, Z = mapa.origem[1] + (j + 0.5) / 2, { borda } = aguaComBordaEm(X, Z, s), neve = sup.neveEm(X, Z);
+      if (borda > 0.1) { n.agua++; dentro = Math.max(dentro, neve); }
+      else if (borda > -1.6 && borda < -1) { n.beira++; if (neve > 0.3) n.nevada++; }
+    }
+    process.stdout.write(`NEVE NA ÁGUA ${s}: ${JSON.stringify(n)} dentro ${dentro.toFixed(3)}\n`);
+    expect(n.agua).toBeGreaterThan(100);
+    expect(dentro).toBeLessThan(0.1);
+    // Na semente em que o rio nasce baixo há pouca neve por perto.
+    expect(n.nevada).toBeGreaterThan(0);
+    // A célula de água inteira não tira a neve: quem manda é a frieza do ponto.
+    const L = 16, N = (L * superficieJson.resolucao) ** 2, cfg = { ...cfgSuperficieDaJanela(mapa), origem: { x0: 0, z0: 0 } };
+    const toda = new Superficie(cfg, { largura: L, altura: L, celulas: Array<string>(L).fill('~'.repeat(L)), frieza: Float32Array.from({ length: 2 * N }, (_, k) => (k < N ? 140 : 3)) });
+    toda.passo(60, LIMPO, INVERNO);
+    expect(toda.neveEm(8, 8)).toBeCloseTo(NEVE_CHEIA, 5);
+  });
+
   it('a borda dura da regra vira passagem que a grade desenha, e janelas vizinhas concordam até a beira', () => {
-    // A frieza que cai 40 u por texel, na diagonal: com a borda curta, seriam só 0 e o cheio.
-    const N = 24, f = Float32Array.from({ length: N * N }, (_, k) => 90 + 40 * ((k % N) + 0.4 * Math.floor(k / N) - 15.3)), v = new Float32Array(N * N);
-    nevePereneDaArea(f, N, 90, v);
+
+    const N = 40, m0 = primeiraMontanha(42), x0 = Math.floor(m0.x), v = new Float32Array(N * N);
+    // Um degrau de 100 u no chão, na diagonal, no meio da montanha.
+    nevePereneDaArea(friezaDaArea(x0, Math.floor(m0.z), 20, 20, 2, 42, (x, z) => (x - x0 + 0.4 * (z - Math.floor(m0.z)) > 14 ? 150 : 50), () => [])!, 90, v);
     expect(aosDegraus(v, N)).toBe(0);
     expect(Math.max(...v)).toBe(Math.fround(NEVE_CHEIA));
     expect(Math.min(...v)).toBe(0);
-    const m = primeiraMontanha(42), a = janela(m.x, m.z, 42).mapa, b = janela(m.x + 16, m.z, 42).mapa, fa = friezaDaJanela(a)!, fb = friezaDaJanela(b)!, L = LADO * superficieJson.resolucao, d = 16 * superficieJson.resolucao;
-    let maior = 0;
-    for (let j = 0; j < L; j++) for (let i = 0; i < L - d; i++) maior = Math.max(maior, Math.abs(fa[j * L + i + d] - fb[j * L + i]));
-    expect(maior).toBeLessThan(0.5);
+    const L = LADO * superficieJson.resolucao, d = 16 * superficieJson.resolucao;
+    for (const linha of [90, 52]) {
+      const m = primeiraMontanha(2024), neve = (dz: number): Float32Array => { const n = new Float32Array(L * L); nevePereneDaArea(friezaDaJanela(janela(m.x, m.z + dz, 2024).mapa)!, linha, n); return n; };
+      const a = neve(-48), b = neve(-32);
+      let maior = 0;
+      for (let j = 0; j < L - d; j++) for (let i = 0; i < L; i++) maior = Math.max(maior, Math.abs(a[(j + d) * L + i] - b[j * L + i]));
+      expect(maior, `linha ${linha}`).toBeLessThan(0.002);
+    }
   });
 
   it('a linha desce no inverno, sobe no verão e anda sem salto', () => {
@@ -165,7 +186,7 @@ describe('a neve no cume', () => {
     expect(friezaDaJanela(gerarJanela(0, 0, 42))).toBeUndefined();
     const m = primeiraMontanha(42), { mapa } = janela(m.x, m.z, 42), dados = { largura: mapa.largura, altura: mapa.altura, celulas: mapa.celulas };
     const pronto = Superficie.estaticoDe(cfgSuperficieDaJanela(mapa), { ...dados, frieza: friezaDaJanela(mapa) }, 0);
-    expect(pronto.frieza!.length).toBe((mapa.largura * superficieJson.resolucao) ** 2);
+    expect(pronto.frieza!.length).toBe(2 * (mapa.largura * superficieJson.resolucao) ** 2);
     const s = new Superficie(cfgSuperficieDaJanela(mapa), dados, pronto);
     s.passo(1, LIMPO, VERAO);
     expect(s.neveEm(m.x, m.z)).toBeGreaterThan(0.6);

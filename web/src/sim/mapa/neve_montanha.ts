@@ -51,23 +51,16 @@ export function nevePerene(frieza: number, linha: number, borda = BORDA): number
   return NEVE_CHEIA * smoothstep(linha - borda, linha + borda, frieza);
 }
 
-/** Em quantos texels, de cada lado, a neve acaba onde a frieza muda depressa. */
+/**
+ * Em quantos texels, de cada lado, a neve acaba onde a frieza muda depressa. A
+ * faixa nunca é mais estreita que a grade consegue desenhar: de tudo a nada num
+ * texel só, a divisa sairia em degraus retos.
+ */
 const TEXELS_DA_BORDA = 1.3;
 
-/**
- * A neve perene de cada texel da área (`largura` texels por linha), em `out`.
- * A faixa em que ela acaba nunca é mais estreita que a grade consegue desenhar:
- * de tudo a nada num texel só, a divisa sairia em degraus retos.
- */
-export function nevePereneDaArea(frieza: Float32Array, largura: number, linha: number, out: Float32Array): void {
-  const altura = frieza.length / largura;
-  for (let j = 0, k = 0; j < altura; j++) for (let i = 0; i < largura; i++, k++) {
-    const f = frieza[k];
-    if (f <= SEM_NEVE) { out[k] = 0; continue; }
-    const e = i > 0 ? 1 : 0, d = i < largura - 1 ? 1 : 0, c = j > 0 ? 1 : 0, b = j < altura - 1 ? 1 : 0;
-    const muda = Math.hypot((frieza[k + d] - frieza[k - e]) / (e + d || 1), (frieza[k + b * largura] - frieza[k - c * largura]) / (c + b || 1));
-    out[k] = nevePerene(f, linha, Math.max(BORDA, TEXELS_DA_BORDA * muda));
-  }
+/** A neve perene de cada texel, em `out`, da `frieza` de `friezaDaArea` (a frieza de todos e, depois, a borda de todos). */
+export function nevePereneDaArea(frieza: Float32Array, linha: number, out: Float32Array): void {
+  for (let k = 0; k < out.length; k++) out[k] = frieza[k] <= SEM_NEVE ? 0 : nevePerene(frieza[k], linha, frieza[out.length + k]);
 }
 
 /** Altura (u) do chão abaixo da qual não há neve perene nem se faz conta, e a partir da qual o lugar conta inteiro. */
@@ -77,7 +70,7 @@ const NO_BAIXO = 60;
 /** A frieza (u) do lugar que nunca tem neve perene: a menor que o mapa guarda. */
 const SEM_NEVE = -20;
 /** De quanto (u) fora da água a quanto dentro dela a neve acaba, e a frieza (u) que a água tira. */
-const NA_AGUA: readonly [number, number] = [-0.3, 0.6];
+const NA_AGUA: readonly [number, number] = [-0.7, 0.1];
 const DA_AGUA = 160;
 
 /** A frieza (u) do ponto; `chao` é a altura do chão desenhado. */
@@ -100,6 +93,8 @@ export function friezaEm(x: number, z: number, semente: number, chao: (x: number
 /** Os pesos da média de cada texel com os vizinhos, numa direção, e quantos vizinhos ela alcança de cada lado. */
 const PESOS = [1 / 16, 4 / 16, 6 / 16, 4 / 16, 1 / 16] as const;
 const VIZINHOS = 2;
+/** Os texels lidos em volta da área: os da média e mais um, para a borda. */
+const VOLTA = VIZINHOS + 1;
 
 /** A média de cada texel com os vizinhos; a volta de `VIZINHOS` texels, que só serve a ela, sai. */
 function media(v: Float32Array, L: number, A: number): Float32Array {
@@ -113,7 +108,7 @@ function media(v: Float32Array, L: number, A: number): Float32Array {
 export interface RochaNaNeve { x: number; z: number; raio: number }
 
 /**
- * A frieza por texel de um retângulo de `largura × altura` células a partir de
+ * A frieza por texel, e depois dela a meia faixa (u de frieza) em que a neve de cada texel acaba, de um retângulo de `largura × altura` células a partir de
  * `(x0, z0)`, `res` texels por célula; `undefined` fora do alcance da neve. É
  * a média de cada texel com os vizinhos: detalhe menor que a grade viraria
  * quadrado. `agua`: quanto (u) o ponto está dentro da água (negativo fora), onde não há neve.
@@ -126,7 +121,7 @@ export function friezaDaArea(
   const m = primeiraMontanha(semente), x1 = x0 + largura, z1 = z0 + altura;
   if (Math.hypot(Math.max(x0 - m.x, 0, m.x - x1), Math.max(z0 - m.z, 0, m.z - z1)) >= RAIO_MACICO) return undefined;
   // O chão lido uma vez por canto de célula: a conta de cada texel o pede cinco vezes.
-  const F = 3, M = VIZINHOS, n = largura + 2 * F + 1, h = new Float32Array(n * (altura + 2 * F + 1));
+  const F = 4, M = VOLTA, n = largura + 2 * F + 1, h = new Float32Array(n * (altura + 2 * F + 1));
   let alto = -Infinity;
   for (let j = 0, k = 0; j <= altura + 2 * F; j++) for (let i = 0; i < n; i++, k++) alto = Math.max(alto, h[k] = chao(x0 - F + i, z0 - F + j));
   if (alto < NEVE_DE) return undefined;
@@ -153,5 +148,12 @@ export function friezaDaArea(
   for (let k = 0; k < bruta.length; k++) if (bruta[k] > SEM_NEVE) {
     bruta[k] = Math.max(SEM_NEVE, bruta[k] + guarda[k] - DA_AGUA * smoothstep(NA_AGUA[0], NA_AGUA[1], agua(xDe(k % L), zDe(Math.floor(k / L)))));
   }
-  return media(bruta, L, A);
+  // Um texel de volta ainda sobra em cada lado: a borda da beira é a mesma que a janela vizinha acha.
+  const m1 = media(bruta, L, A), l = largura * res, a = altura * res, l1 = l + 2, out = new Float32Array(2 * l * a);
+  for (let j = 0; j < a; j++) for (let i = 0; i < l; i++) {
+    const k = (j + 1) * l1 + i + 1;
+    out[j * l + i] = m1[k];
+    out[(a + j) * l + i] = Math.max(BORDA, (TEXELS_DA_BORDA * Math.hypot(m1[k + 1] - m1[k - 1], m1[k + l1] - m1[k - l1])) / 2);
+  }
+  return out;
 }

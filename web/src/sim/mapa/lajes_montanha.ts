@@ -73,6 +73,9 @@ const DA_AGUA = 0.9;
 /** O maior raio (u) de uma laje: até onde a de um grupo pode chegar. */
 const ALCANCE = 7;
 
+/** De quanto em quanto (u) o terreno é conferido na beira da laje. */
+const NA_BEIRA = 0.15;
+
 const S_GRUPO = 66029;
 const S_LAJE = 66107;
 
@@ -169,10 +172,25 @@ function assentar(inteira: Ponto[], h: (q: number) => number, semente: number, c
   a += tomba * Math.cos(vira); b += tomba * Math.sin(vira); c -= tomba * (x * Math.cos(vira) + z * Math.sin(vira));
   let alto = -Infinity;
   for (const [px, pz, y] of pts) alto = Math.max(alto, y - a * px - b * pz - c);
-  // O calombo de dentro: nos pontos em que o terreno é desenhado, ou ele furaria a laje em quinas da grade.
-  const r = RESOLUCAO_RELEVO;
+  // O terreno desenhado, em triângulos: os vértices de dentro e o que passa pela beira. Sem isso ele furaria a laje em quinas da grade.
+  const r = RESOLUCAO_RELEVO, lidos = new Map<number, number>();
+  const vertice = (i: number, j: number): number => {
+    const chave = i * 1048576 + j;
+    let v = lidos.get(chave);
+    if (v === undefined) lidos.set(chave, v = chao(i / r, j / r));
+    return v;
+  };
   for (let i = Math.ceil((x - raio) * r); i <= (x + raio) * r; i++) for (let j = Math.ceil((z - raio) * r); j <= (z + raio) * r; j++) {
-    if (noConvexo(inteira, i / r, j / r)) alto = Math.max(alto, chao(i / r, j / r) - (a * i + b * j) / r - c);
+    if (noConvexo(inteira, i / r, j / r)) alto = Math.max(alto, vertice(i, j) - (a * i + b * j) / r - c);
+  }
+  for (let q = 0; q < p.length; q++) {
+    const [ax, az] = p[q], [bx, bz] = p[(q + 1) % p.length], n = Math.ceil(Math.hypot(bx - ax, bz - az) / NA_BEIRA);
+    for (let k = 0; k < n; k++) {
+      const px = ax + ((bx - ax) * k) / n, pz = az + ((bz - az) * k) / n, i = Math.floor(px * r), j = Math.floor(pz * r), fx = px * r - i, fz = pz * r - j;
+      // Os dois triângulos da célula, como em `niveis.alturaEm`.
+      const meio = fx >= fz ? vertice(i + 1, j) : vertice(i, j + 1), perto = 1 - Math.max(fx, fz), longe = Math.min(fx, fz);
+      alto = Math.max(alto, perto * vertice(i, j) + longe * vertice(i + 1, j + 1) + (1 - perto - longe) * meio - a * px - b * pz - c);
+    }
   }
   const cos = 1 / Math.hypot(1, a, b);
   c += alto + (PASSA + GROSSA * h(82) ** 1.5) / cos;

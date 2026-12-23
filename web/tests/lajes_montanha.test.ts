@@ -14,7 +14,8 @@ import { noPeDaFormacao } from '../src/sim/mapa/formacoes_montanha';
 import { alturaDaLajeEm, entregarLajes, lajeSob, lajesNaArea, sobreALaje, versaoDasLajes, type Laje } from '../src/sim/mapa/lajes_montanha';
 import { MONTANHA, primeiraMontanha } from '../src/sim/mapa/montanha';
 import { pedrasDaMontanha } from '../src/sim/mapa/pedras_montanha';
-import { RESOLUCAO_RELEVO, distanciaDaAguaDoRelevo } from '../src/sim/mapa/relevo';
+import { alturaEm } from '../src/sim/niveis';
+import { distanciaDaAguaDoRelevo } from '../src/sim/mapa/relevo';
 import { malhaDasLajes } from '../src/sim/mapa/laje_malha';
 
 const SEMENTES = [42, 7, 2024];
@@ -81,17 +82,16 @@ describe('as lajes grandes da montanha', () => {
     }
   });
 
-  it.each(SEMENTES)('semente %i: o chão desenhado não fura laje nenhuma: em cada vértice dele sob a laje, o topo passa por cima', (s) => {
-    const m = primeiraMontanha(s), chao = chaoDe(s), r = RESOLUCAO_RELEVO;
-    let vertices = 0;
-    for (const l of lajesNaArea(m.x - 36, m.z - 16, m.x + 36, m.z + 16, s)) for (let i = Math.ceil((l.x - l.raio) * r); i <= (l.x + l.raio) * r; i++) {
-      for (let j = Math.ceil((l.z - l.raio) * r); j <= (l.z + l.raio) * r; j++) {
-        if (!noContorno(l, i / r, j / r)) continue;
-        vertices++;
-        expect(l.a * (i / r) + l.b * (j / r) + l.c - chao(i / r, j / r), `${i / r},${j / r}`).toBeGreaterThan(0.02);
-      }
+  it.each(SEMENTES)('semente %i: o chão desenhado não fura laje nenhuma, nem junto da beira', (s) => {
+    const m = primeiraMontanha(s), x0 = Math.floor(m.x) - 48, z0 = Math.floor(m.z) - 28, campo = campoDoJogo(x0, z0, 96, 56, s), passo = 0.2;
+    let pontos = 0, maior = 0;
+    for (const l of lajesNaArea(x0 + 12, z0 + 12, x0 + 84, z0 + 44, s)) for (let x = l.x - l.raio; x < l.x + l.raio; x += passo) for (let z = l.z - l.raio; z < l.z + l.raio; z += passo) {
+      if (!noContorno(l, x, z)) continue;
+      pontos++;
+      maior = Math.max(maior, alturaEm(campo, x, z) - l.a * x - l.b * z - l.c);
     }
-    expect(vertices).toBeGreaterThan(2000);
+    expect(pontos).toBeGreaterThan(20_000);
+    expect(maior).toBeLessThanOrEqual(0);
   });
 
   it('duas lajes não se atravessam, e nenhuma é cópia de outra', () => {

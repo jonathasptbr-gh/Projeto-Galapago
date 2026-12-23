@@ -65,7 +65,7 @@ export interface MapaSuperficie {
    * a marcha (`velocidade.lama`). Ausente: nada muda.
    */
   banhado?: ArrayLike<number>;
-  /** A frieza da neve perene por texel (`neve_montanha.friezaDaArea`). Ausente: nenhuma. */
+  /** A frieza da neve perene por texel, e depois a borda de cada um (`neve_montanha.friezaDaArea`). Ausente: nenhuma. */
   frieza?: Float32Array;
 }
 
@@ -363,7 +363,7 @@ export class Superficie {
     const pronto = estatico && estatico.chave === this.chaveEstatica() &&
       estatico.exposicao.length === n && estatico.lama.length === n && estatico.piso.length === n ? estatico : null;
     const frieza = pronto ? pronto.frieza : mapa?.frieza;
-    this.frieza = frieza?.length === n ? frieza : null;
+    this.frieza = frieza?.length === 2 * n ? frieza : null;
     this.pisoNeve = this.frieza && new Float32Array(n);
     if (pronto) {
       // O que `preencherLama` deixa: a umidade no piso (0 fora do banhado) e
@@ -507,8 +507,8 @@ export class Superficie {
     if (!frieza || !pisoNeve || Math.abs(linha - this.linha) < LINHA_ANDA || !Number.isFinite(linha)) return;
     const jaNeva = !(Math.abs(linha - this.linha) < LINHA_SALTA);
     this.linha = linha;
-    nevePereneDaArea(frieza, this.larguraTex, linha, pisoNeve);
-    for (let k = 0; k < frieza.length; k++) {
+    nevePereneDaArea(frieza, linha, pisoNeve);
+    for (let k = 0; k < pisoNeve.length; k++) {
       const p = pisoNeve[k];
       if (!jaNeva || this.neve[k] >= p) continue;
       this.neve[k] = p;
