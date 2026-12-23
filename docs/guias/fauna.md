@@ -110,7 +110,7 @@ Arquivos: `sim/fuga_peixe.ts`, `sim/agua_editada.ts`
 
 **Cratera e aterro** (`agua_editada.ts`):
 
-- No trecho que eles soltam, a borda, o junco e a margem aberta saem da água da grade, não da do mapa.
+- No trecho que eles soltam, a borda, o junco e a margem aberta saem da água da grade, não da do mapa. O junco que a cratera arrancou não conta: vale o próximo de pé.
 - A célula perto deles guarda o desenho da água de quando foi lida. Quando ele muda, é relida, também na troca de janela.
 - Rato, pássaro, nuvem e cigarra ficam onde estavam: uma poça não os tira, só a água que cobre o lugar do rato e do pássaro.
 - O sapo vai aos pulos para o lugar novo. O peixe que fica no seco corre para a água vizinha (`aguaVizinha`) e dali se esconde; o que não tem água ao alcance se apaga deitado no chão e pode aparecer noutra água da célula. A água nova pode ganhar os dois.

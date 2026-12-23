@@ -197,7 +197,7 @@ Há dois tipos, sorteados pela célula (`caidaRecente`, `proporcao_recente`). A 
 
 **Quantas:** `caidas.json` tem a chance no chão, a do rio e a **ponte como raridade**: a caída que deitaria sobre água ou vala só fica numa parte das vezes (`ponteFica`).
 
-**Conferir:** ⚙ › TELEPORTE › LUGARES › **LEVAR À CAÍDA RECENTE**, **ANTIGA** ou **À PONTE**. Sem nenhuma na janela, leva ao candidato provável (`caidaProvavel`) e pede para apertar de novo.
+**Conferir:** ⚙ › TELEPORTE › LUGARES › **LEVAR À CAÍDA RECENTE**, **ANTIGA** ou **À PONTE**. Sem nenhuma na janela, a busca segue sozinha para as janelas do candidato provável (`caidaProvavel`).
 
 **Armadilhas:**
 

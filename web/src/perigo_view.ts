@@ -34,6 +34,8 @@ export interface MundoDoPerigo extends ConsultasPerigo, ConsultasCacador {
 
 /** E4b-2: o que os caçadores leem dela além do perigo antigo (as saídas). */
 export interface JogadorDoPerigo extends JogadorPerigo {
+  /** Acabou de levar um golpe: outro não pega ainda. */
+  invencivel?: boolean;
   /** Parada no abrigo (copa, caída deitada, junco). */
   abrigada?: boolean;
   /** A água onde ela pisa (m) e se está na ponte do R6. */
@@ -308,7 +310,7 @@ export function criarPerigoView(scene: THREE.Scene, sobrevivencia: Sobrevivencia
         if (j.fruto) ofertas.push({ tipo: 'fruto', x: j.fruto.x, z: j.fruto.z });
         if (carne) ofertas.push(carne);
         const jc = {
-          x: j.x, z: j.z, noAr: j.noAr, escondido: j.escondido, dieta: sobrevivencia.dieta(), corridaMax: j.corridaMax,
+          x: j.x, z: j.z, noAr: j.noAr, escondido: j.escondido, invencivel: j.invencivel, dieta: sobrevivencia.dieta(), corridaMax: j.corridaMax,
           comida: perigo.presa ? { x: perigo.presa.x, z: perigo.presa.z } : null,
           abrigada: j.abrigada, profAgua: j.profAgua, naPonte: j.naPonte, porte: j.porte, vida: sobrevivencia.vida(), ofertas,
         };

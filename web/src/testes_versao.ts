@@ -34,7 +34,7 @@ import {
  * T1b (operador, 2026-12-17): quem aplica o resultado de um teste do operador
  * tira, no mesmo commit, o liga/desliga do que foi aprovado. Saíram assim
  * SOM: AU1b / AU1 (AU1b aprovado) e as escolhas do T1 — COR DO CAMINHO (A,
- * creme), CONTORNO DO CAMINHO (sem), FAIXA DO JUNCO (A, 0,6 · 0,9 u) e SOPRO
+ * creme), CONTORNO DO CAMINHO (sem), FAIXA DO JUNCO (A, 0,6 · 0,5 u) e SOPRO
  * DO BOTE (1×).
  *
  * RT1 (TG1, operador, 2026-12-17): saíram SOMBRA DA FAIXA NOVA (AC13, ESMAECE),

@@ -4,7 +4,7 @@ Estado: decidido-não-implementado
 
 O operador quer altitudes elevadas, picos e montanhas como **bioma à parte**, com zonas de transição para os rios não quebrarem: cachoeiras, lagos, neve e gelo, trilhas, várias rotas de subida, penhascos e desfiladeiros (decisão do operador).
 
-As [10 decisões](#decisões-para-o-operador) estão fechadas. O resto do texto é o desenho que as cumpre, com números **não medidos no jogo**. A primeira montanha já existe, com ~120 u, paredões e pedras, atrás de uma opção ([guia do mundo](../guias/mundo.md#montanha)).
+As [11 decisões](#decisões-para-o-operador) estão fechadas. O resto do texto é o desenho que as cumpre, com números **não medidos no jogo**. A primeira montanha já existe, com ~120 u, paredões e pedras, atrás de uma opção ([guia do mundo](../guias/mundo.md#montanha)).
 
 A [próxima fatia](#próxima-fatia-natureza-e-formações) traz a natureza e as formações; a ordem do resto está na [proposta de roadmap](#proposta-de-roadmap).
 
@@ -29,7 +29,7 @@ O desenho é anterior à decisão 1: as alturas dele são de um pico de 50 u, e 
 - **Bioma:** o peso `montanha` do código é a **serra** de hoje, pela elevação (0,48–0,64). Aqui ela se chama **serra baixa**, e o bioma novo, **montanha**; no código, o campo novo seria *macico* e o peso, outro índice.
 - **Andar e pular** (`regra` de `relevo.json`): acima de 45° não se entra; de 35° a 45° a marcha cai até a metade; o pulo sobe 0,8 u e desce qualquer altura. A queda não machuca: a barra da vida existe, o dano de queda não.
 - **Água:** o rio segue o fundo do vale e **o nível nunca sobe**; a energia vem do declive; na serra há laje, quedinhas de 0,14–0,6 u e garganta com saídas ([água](../guias/agua.md)).
-- **Temperatura:** `deltaAltitude` lê `nivelContinuo` = 1 + 7·h, saturado em 8; o topo da serra amena fica a −9 °C ([mundo](../guias/mundo.md)). Quem lê é só o frio da criatura; clima, neve e flora ainda não ([GL2 e GL3](biomas.md)).
+- **Temperatura:** `deltaAltitude` lê `nivelContinuo` = 1 + 7·h, saturado em 8; o topo da serra amena fica a −9 °C ([clima](../guias/clima.md)). Quem lê é só o frio da criatura; clima, neve e flora ainda não ([GL2 e GL3](biomas.md)).
 - **Flora:** árvore rala na serra, nenhuma acima do nível 5,5 (~7 u) nem em encosta de mais de 30°. A grama só olha a inclinação perto da água. Os modelos frios estão prontos, fora do mapa ([flora](../guias/flora.md)).
 - **Câmera** ([`controls.ts`](../../web/src/controls.ts)): ortográfica, 6 a 18,75 u na vertical da tela, inclinada −51° na partida (a mais longe) e −23° no zoom mais perto.
   - Na partida, o celular em pé vê ~8,7 u de largura e ~24 u de chão em profundidade. Se o chão tapa a criatura, a câmera fica mais íngreme sozinha, até −82°.

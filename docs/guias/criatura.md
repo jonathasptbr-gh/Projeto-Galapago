@@ -32,12 +32,13 @@ Dados: `gestos.json`, `acoes.json`
 | dois dedos | giro ou zoom |
 
 - **Rota:** o traço curto anda, o longo trota (`caminhada_max_px`). A saída tem rampa; no fim sobra um pouco de inércia. Depois de `auto_espera_s` sem comando, ela passeia sozinha, devagar: vira no ritmo da rota, segue a fase, a fraqueza e o chão, e não entra em chamas que a queimam.
-- **Fim do traço com o dedo na tela:** ela chega e para (`Corpo.tracoFeito`). O dedo parado não recomeça nada; se ele segue desenhando, só o pedaço novo vale, a partir dela. O mesmo quando a rota é desfeita no meio do desenho.
+- **Fim do traço com o dedo na tela:** ela chega e para (`Corpo.tracoFeito`). O dedo parado não recomeça nada, nem no meio da ida sozinha à comida; se ele segue desenhando, só o pedaço novo vale, a partir dela. O mesmo quando a rota é desfeita no meio do desenho.
+- **Fim em cima de um obstáculo:** ela para encostada nele, no ponto mais perto do fim (`_passouDoFimCoberto`).
 - **O caminho andado não volta:** o avanço na rota (`rotaT`) só cresce, também no contorno e na ida e volta.
 - **O chão freia:** neve funda, lama e vau tiram velocidade.
 - **Sensibilidade do traço** (⚙ › CONTROLE E CÂMERA, `galapago-sens-traco`): multiplica o ganho por direção (`fatorSensibilidade`), que já é dobrado para os lados e para baixo. O traço sai igual em qualquer velocidade do dedo: não há teto por passo.
 - **O tempo do toque** é o do dedo (`timeStamp` do evento), não o do quadro que o tratou: com o jogo engasgado, um toque curto segue sendo toque. Depois de um quadro lento (`ENGASGO_MS`), o gesto só é decidido com a fila de toques vazia.
-- **Câmera lenta:** enquanto o traço é desenhado, o mundo todo anda a `planejamento.escala_tempo`: ela, caçadores, fome, relógio, água, vento. Com o dedo parado (`desenho_parado_ms`) ou fora da tela, volta ao normal. A câmera e o som não mudam.
+- **Câmera lenta:** enquanto o traço é desenhado, o mundo todo anda a `planejamento.escala_tempo`: ela, caçadores, fome, relógio, água, vento. Com o dedo parado (`desenho_parado_ms`, sem contar o tremor, `TREMOR_PX`) ou fora da tela, volta ao normal. A câmera e o som não mudam.
 - **Dois toques:** conta a hora em que o segundo dedo **desce** (`toque_duplo_janela_ms` depois do primeiro sair).
 - **Quem não obedece não desenha** (`Sobrevivencia.obedece`): morta, apagada (também a caminho da copa) ou com o relatório aberto, traço, toque e tecla não valem nem custam. Na pausa o gesto em curso acaba e o caminho já desenhado fica. Só o toque nela passa quando apagada.
 - **Cancelar:** `pointercancel` e aba escondida anulam o gesto inacabado, sem virar tiro.
@@ -177,7 +178,7 @@ Arquivos: `sim/marca.ts`, `sim/alvos.ts`
   - Pedido no ar, o bote espera o pouso (`buffer_s`).
 - **Trecho zerado barra a ação:** sem fome não há habilidade; sem sede não há bote nem corrida ([sobrevivência](#sobrevivência-e1)).
 - **Golpe do fim do traço** (no inimigo marcado): tem dano próprio (`criatura.dano.golpe`), sem fogo e sem gastar fome, com FOGO ligada ou não.
-- **Levou um golpe:** fica um instante sem poder ser atingida de novo (`invencivel_s`).
+- **Levou um golpe:** fica um instante sem poder ser atingida de novo (`invencivel_s`): o golpe de outro caçador erra.
 
 **Conferir:** ⚙ › SOBREVIVÊNCIA › **CHAMAR PREDADOR E PRESA** traz alvos na hora, com a sobrevivência ligada. Testes `e2b_controle.test.ts` e `b36_b37_bote.test.ts` e `cb1_decisoes.test.ts`.
 
@@ -390,4 +391,5 @@ Recarregar a página continua a mesma vida, com a SOBREVIVÊNCIA ligada. A chave
 **Armadilhas:**
 
 - Campo novo na vida entra em `sim/salvar_vida.ts` com faixa e valor de começo, senão save antigo volta quebrado.
+- Uma versão antiga guardada no aparelho lê o mesmo save e apaga o que não entende: o que ela recusa vai em campo novo, como o relógio negativo (`relogioAntesS`).
 - A afinidade gravada é a de verdade, não a forçada pelo botão de teste.

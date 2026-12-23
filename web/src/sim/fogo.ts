@@ -14,7 +14,7 @@
  * não queimam).
  *
  * REGRA (decisões do operador):
- * - acende por `acender` (o rastro da corrida rápida, o raio);
+ * - acende por `acender` (o tiro de fogo, o raio);
  * - a célula que queima AQUECE as 8 vizinhas; a vizinha acende quando o
  *   aquecimento passa o limiar dela, que sobe com a umidade e cai com a
  *   inflamabilidade (capim seco rápido, mata lenta, úmido quase nunca);
@@ -35,8 +35,8 @@
  *   o capim pela metade), depois árvore (com o arbusto pela metade) — no ritmo
  *   da estação (`crescimento`: primavera rápida, inverno parado).
  *
- * O fogo não faz nada à criatura nesta fase (decisão do operador): só o
- * ambiente. A grade vive na janela; a continuidade na troca de janela é
+ * O que o fogo faz à criatura (queima e acorda) está em `sim/necessidades` e
+ * `sobrevivencia`. A grade vive na janela; a continuidade na troca de janela é
  * `copiarSobreposicaoDe`, como na água. A memória permanente da queimada
  * (fauna, população) é da G4.
  *
@@ -261,6 +261,8 @@ export class Fogo {
   readonly calor: Float32Array;
   /** Calor recebido das vizinhas, rumo ao limiar. */
   readonly aquecimento: Float32Array;
+  /** Terra exposta (1): nada nela pega fogo, nem o que ficou de pé. */
+  readonly exposta: Uint8Array;
   /** Marca da queimada (1 logo depois, some com a rebrota do capim). */
   readonly queimado: Float32Array;
   /** Camadas que ESTÃO queimando (bit 0 capim, 1 arbusto, 2 árvore). */
@@ -297,6 +299,7 @@ export class Fogo {
     this.calor = new Float32Array(n);
     this.aquecimento = new Float32Array(n);
     this.queimado = new Float32Array(n);
+    this.exposta = new Uint8Array(n);
     this.acesas = new Uint8Array(n);
     this.foco = new Int32Array(n).fill(-1);
     const camadas = numerosDe(secao(cfg, 'camadas'), PADRAO.camadas);
@@ -360,16 +363,21 @@ export class Fogo {
    * A célula perdeu o combustível (cratera, aterro: terra exposta). Vira
    * aceiro e apaga o que queimava nela. `permanente`: a carga também zera (a
    * terra exposta não rebrota enquanto o selo existir); senão rebrota.
+   * `dePe`: o que cresce no lugar fica de pé, como o fogo o deixou, e volta
+   * com a rebrota; só não pega mais fogo.
    */
-  removerCombustivel(c: Vec2i, permanente = false): void {
+  removerCombustivel(c: Vec2i, permanente = false, dePe = false): void {
     if (!this.dentro(c)) return;
     const i = this.indice(c);
-    for (const k of CAMADAS) {
-      this.resta[k][i] = 0;
-      if (permanente) this.carga[k][i] = 0;
+    if (permanente) this.exposta[i] = 1;
+    if (!(permanente && dePe)) {
+      for (const k of CAMADAS) {
+        this.resta[k][i] = 0;
+        if (permanente) this.carga[k][i] = 0;
+      }
+      // Sem carga não há rebrota, e sem rebrota a marca da queimada não sairia.
+      if (permanente) this.queimado[i] = 0;
     }
-    // A terra exposta não rebrota, e sem rebrota a marca da queimada não sairia dela.
-    if (permanente) this.queimado[i] = 0;
     this.aquecimento[i] = 0;
     if (this.calor[i] > 0) this.soltarFoco(i);
     this.calor[i] = 0;
@@ -394,8 +402,9 @@ export class Fogo {
     if (f && --f.refs <= 0) this._focos.delete(this.foco[i]);
   }
 
-  /** Combustível total que resta na célula. */
+  /** Combustível total que resta na célula (a terra exposta não tem). */
   combustivel(i: number): number {
+    if (this.exposta[i]) return 0;
     return this.resta.capim[i] + this.resta.arbusto[i] + this.resta.arvore[i];
   }
 
@@ -440,7 +449,7 @@ export class Fogo {
   }
 
   /**
-   * Acende a célula (rastro da corrida rápida, raio). Não acende sem
+   * Acende a célula (tiro de fogo, raio). Não acende sem
    * combustível nem acima da umidade que não queima. Devolve se acendeu.
    */
   acender(c: Vec2i, amb: Readonly<AmbienteFogo> = AMBIENTE_NEUTRO, agua?: Agua): boolean {
@@ -536,7 +545,7 @@ export class Fogo {
     if (!this.dentro(c)) return 'viva';
     const i = this.indice(c);
     if (this.calor[i] > 0) return 'queimando';
-    if (this.queimado[i] <= 0) return 'viva';
+    if (this.queimado[i] <= 0 || this.exposta[i]) return 'viva';
     if (this.carga.arvore[i] > 0 && this.resta.arvore[i] < 0.05 * this.carga.arvore[i]) return 'carbonizada';
     if (this.carga.capim[i] > 0 && this.resta.capim[i] < 0.3 * this.carga.capim[i]) return 'cinza';
     return 'rebrota';

@@ -59,7 +59,7 @@ let pintadas: number[] = [];
 /** Leva a marca do fogo à textura do chão. Só sobe quando um byte muda. */
 export function pintarQueimaChao(fogo: Fogo | null): void {
   const caixa = UNIFORMES_QUEIMA_CHAO.uQueimaChaoCaixa.value;
-  const marcadas = fogo ? fogo.ativos().filter((i) => fogo.calor[i] > 0 || fogo.queimado[i] > 0) : [];
+  const marcadas = fogo ? fogo.ativos().filter((i) => fogo.calor[i] > 0 || (fogo.queimado[i] > 0 && !fogo.exposta[i])) : [];
   if (!fogo || !marcadas.length) {
     caixa.set(0, 0, 0, 0);
     return;

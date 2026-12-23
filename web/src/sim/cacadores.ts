@@ -163,6 +163,8 @@ export interface JogadorCacador {
   comida: { x: number; z: number } | null;
   /** B43 (c): a corrida máxima dela (m/s); o carnívoro corre `fracao_da_corrida_dela` disso. */
   corridaMax?: number;
+  /** O instante depois de um golpe em que outro não pega (`reacao.invencivel_s`). */
+  invencivel?: boolean;
   /** E4b-2: parada no abrigo (copa, caída deitada, junco): só é vista de perto. */
   abrigada?: boolean;
   /** E4b-2: a comida que ela larga ou oferece (o fruto marcado, a carne do teste); a presa vem em `comida`. */
@@ -1163,7 +1165,8 @@ export class Cacadores {
     if (z.t < z.prep) return;
     const at = this.d.ataques;
     // E4b-2: na ponte, na água funda (carnívoro), no alto (herbívoro) ou atrás do fogo, o golpe não chega.
-    const acertou = !j.noAr && !j.escondido && zonaAcerta(z, j.x, j.z) && !this.barreira(c, j, q);
+    // Dois golpes no mesmo quadro também são um só.
+    const acertou = !j.invencivel && !r.golpe && !j.noAr && !j.escondido && zonaAcerta(z, j.x, j.z) && !this.barreira(c, j, q);
     if (acertou) {
       r.dano += z.dano;
       const ddx = z.linha ? z.x1 - z.x0 : j.x - c.x;
