@@ -87,6 +87,7 @@ import {
   copasParaParticulas,
   selosDoCampo,
   type EstaticoJanela,
+  friezaDaJanela,
 } from './sim/mapa/estatico_janela';
 import { obstaculosNaAgua, type ObstaculoAgua } from './sim/agua_fluidez';
 import { CONTATO_DADOS, colisoresDasArvores, colisoresDaFlora, colisoresDe, type ColisorMundo } from './sim/contato';
@@ -518,6 +519,9 @@ export function superficieDaJanela(mapa: MapaGerado, vegetacao: VegetacaoMapa, e
         banhadoFeito = true;
       }
       return banhado;
+    },
+    get frieza() {
+      return friezaDaJanela(mapa);
     },
   }, pronto);
 }

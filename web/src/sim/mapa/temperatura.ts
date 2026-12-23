@@ -39,6 +39,7 @@
  */
 
 import { SEMENTE_MUNDO, elevacao, nivelContinuo, sal } from './campo';
+import { pesoDaMontanha } from './montanha';
 import { clamp01, fbm } from './ruido';
 
 /** Distância (células) do equador ameno ao polo: ~8,2 h de trote (GL0). */
@@ -135,6 +136,16 @@ export function deltaAltitude(h: number, dLat: number = 0): number {
   return acima > 0 ? -ESFRIA_POR_NIVEL * fatorAltitude(dLat) * acima : 0;
 }
 
+/** Na montanha: °C por u de altura acima do topo da serra (`SERRA_U`, onde os níveis de jogo acabam), e o mais que ela esfria. */
+const ESFRIA_POR_U = 0.23;
+const SERRA_U = 12;
+const MONTANHA_MAX = 30;
+
+/** ΔT (°C) da altura `y` (u) do chão na montanha, que os níveis de jogo não conhecem; soma-se ao do lugar. */
+export function deltaDaMontanha(y: number, dLat: number = 0): number {
+  return -Math.min(MONTANHA_MAX, ESFRIA_POR_U * fatorAltitude(dLat) * Math.max(0, y - SERRA_U));
+}
+
 /** Faixa do eixo frio pela latitude efetiva. */
 export function faixaDaLatitude(f: number): FaixaClima {
   const p = PERFIL_LATITUDE;
@@ -176,6 +187,12 @@ export function temperaturaDoLugar(
   const dLat = deltaLatitude(latitude);
   const dAlt = deltaAltitude(h ?? elevacaoDe(x, z, semente), dLat);
   return { latitude, faixa: faixaDaLatitude(latitude), deltaLatitude: dLat, deltaAltitude: dAlt, media: dLat + dAlt };
+}
+
+/** O desvio (°C) que ela sente no ponto `(x, z)`, com o chão na altura `y` (u): o do lugar e, na montanha, o da altura. */
+export function temperaturaSobre(x: number, z: number, semente: number, y: number): number {
+  const t = temperaturaDoLugar(x, z, semente);
+  return pesoDaMontanha(x, z, semente) > 0 ? t.media + deltaDaMontanha(y, t.deltaLatitude) : t.media;
 }
 
 /** Só o número: o desvio médio (°C) do ponto `(x, z)`. */

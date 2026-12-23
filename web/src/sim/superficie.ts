@@ -34,6 +34,7 @@ import { finito, fracao, numero, positivo, registro, secao, taxa } from './cfg';
 import type { EstadoClima } from './clima';
 import { X0, Z0 } from './natureza';
 import { clamp, clamp01, smoothstep } from './rng';
+import { linhaDaNeve, nevePerene } from './mapa/neve_montanha';
 import { ruidoValor } from './mapa/ruido';
 
 /** N1: sal do ruído dos baixos do banhado (onde a lama fica à vista). */
@@ -64,6 +65,8 @@ export interface MapaSuperficie {
    * a marcha (`velocidade.lama`). Ausente: nada muda.
    */
   banhado?: ArrayLike<number>;
+  /** A frieza da neve perene por texel (`neve_montanha.friezaDaArea`). Ausente: nenhuma. */
+  frieza?: Float32Array;
 }
 
 /** Configuração lida do JSON; TUDO opcional, com reserva no `PADRAO`. */
@@ -171,6 +174,7 @@ export interface SuperficieEstatica {
   exposicao: Float32Array;
   lama: Float32Array;
   piso: Float32Array;
+  frieza?: Float32Array;
 }
 
 /** Configuração já validada (todos os campos presentes). */
@@ -281,6 +285,12 @@ const CURVA_DA_TRILHA = 0.25;
 /** A que distância (u) à frente a marcha lê a neve: além do disco da última pisada. */
 const A_FRENTE = 0.8;
 
+/** A neve perene que a pata tirou volta neste passo (0..1 por hora de jogo): a trilha dura um dia, não some atrás dela. */
+const REPOE_HORA = 0.03;
+/** A linha da neve anda isto (u) antes de o piso ser refeito; um salto maior que `LINHA_SALTA` (o relógio adiantado) neva na hora. */
+const LINHA_ANDA = 0.25;
+const LINHA_SALTA = 4;
+
 /** Fator de meia-vida: `0.5 ** (dt/3600/h)`, com reserva para h inválido. */
 function meiaVida(dt: number, horas: number): number {
   if (!(horas > 0)) return 1;
@@ -318,6 +328,12 @@ export class Superficie {
   private readonly lama: Float32Array;
   /** N1: piso da umidade por texel (estático): cheio nos baixos do banhado, menor entre eles. */
   private readonly piso: Float32Array;
+  /** A frieza da neve perene por texel (estática), e o piso dela (0..1) com a linha da estação em `linha`. */
+  private readonly frieza: Float32Array | null;
+  private readonly pisoNeve: Float32Array | null;
+  private linha = Number.NaN;
+  /** A linha da neve do último passo, mesmo longe dela: a janela seguinte a herda. */
+  private linhaDoAno = Number.NaN;
   private sujo = false;
 
   /**
@@ -344,16 +360,18 @@ export class Superficie {
     this.neve = new Float32Array(n);
     this.serapilheira = new Float32Array(n);
     this.pegada = new Float32Array(n);
-    if (
-      estatico && estatico.chave === this.chaveEstatica() &&
-      estatico.exposicao.length === n && estatico.lama.length === n && estatico.piso.length === n
-    ) {
+    const pronto = estatico && estatico.chave === this.chaveEstatica() &&
+      estatico.exposicao.length === n && estatico.lama.length === n && estatico.piso.length === n ? estatico : null;
+    const frieza = pronto ? pronto.frieza : mapa?.frieza;
+    this.frieza = frieza?.length === n ? frieza : null;
+    this.pisoNeve = this.frieza && new Float32Array(n);
+    if (pronto) {
       // O que `preencherLama` deixa: a umidade no piso (0 fora do banhado) e
       // o texel com o byte dela em G (os outros canais nascem 0).
-      this.exposicao = estatico.exposicao;
-      this.lama = estatico.lama;
-      this.piso = estatico.piso;
-      this.umidade = estatico.piso.slice();
+      this.exposicao = pronto.exposicao;
+      this.lama = pronto.lama;
+      this.piso = pronto.piso;
+      this.umidade = pronto.piso.slice();
       const t = this.textura;
       for (let k = 0; k < n; k++) {
         const u = this.piso[k];
@@ -429,7 +447,7 @@ export class Superficie {
    */
   static estaticoDe(cfg: SuperficieConfig, mapa: MapaSuperficie, selos: number): SuperficieEstatica {
     const s = new Superficie(cfg, mapa);
-    return { chave: s.chaveEstatica(), selos, exposicao: s.exposicao, lama: s.lama, piso: s.piso };
+    return { chave: s.chaveEstatica(), selos, exposicao: s.exposicao, lama: s.lama, piso: s.piso, ...(s.frieza ? { frieza: s.frieza } : {}) };
   }
 
   /** L4: a grade e os números do cfg que entram nos arrays estáticos. */
@@ -481,13 +499,34 @@ export class Superficie {
   }
 
   /**
+   * Põe a linha da neve perene em `linha` (u de frieza) e refaz o piso dela.
+   * Na primeira vez, e quando ela salta, a neve já nasce no chão.
+   */
+  private porLinhaDaNeve(linha: number): void {
+    const { frieza, pisoNeve } = this;
+    if (!frieza || !pisoNeve || Math.abs(linha - this.linha) < LINHA_ANDA || !Number.isFinite(linha)) return;
+    const jaNeva = !(Math.abs(linha - this.linha) < LINHA_SALTA);
+    this.linha = linha;
+    for (let k = 0; k < frieza.length; k++) {
+      // Na água não há neve; sob a copa, só a que cai.
+      const p = Math.fround(this.exposicao[k] > 0 ? nevePerene(frieza[k], linha) : 0);
+      pisoNeve[k] = p;
+      if (!jaNeva || this.neve[k] >= p) continue;
+      this.neve[k] = p;
+      if (this.escreverTexel(k)) this.sujo = true;
+    }
+  }
+
+  /**
    * Avança neve/umidade/serapilheira/pegada.
    * `dt` em SEGUNDOS DE JOGO (já multiplicado pelo acelerador); dt não-finito
-   * ou negativo não muda nada.
+   * ou negativo não muda nada. `posicao` é a do ano, contínua: move a linha da neve perene.
    */
-  passo(dt: number, clima: EstadoClima, estacao: number): void {
+  passo(dt: number, clima: EstadoClima, estacao: number, posicao: number = estacao): void {
     const d = Number.isFinite(dt) && dt > 0 ? dt : 0;
     if (d <= 0) return;
+    this.porLinhaDaNeve(this.linhaDoAno = linhaDaNeve(posicao));
+    const pisoNeve = this.pisoNeve;
 
     const horas = d / 3600;
     const temp = numero(clima?.temperatura, 0);
@@ -526,8 +565,11 @@ export class Superficie {
       // R4: o banhado não seca abaixo do piso.
       const piso = this.piso[k];
       if (g < piso) g = piso;
-      if (degeloHora > 0 && r > 0) {
-        const derrete = Math.min(r, horas * degeloHora);
+      // A neve perene não derrete, e a que a pata tirou volta devagar.
+      const fica = pisoNeve ? pisoNeve[k] : 0;
+      if (r < fica) r = Math.min(fica, r + REPOE_HORA * horas);
+      else if (degeloHora > 0 && r > 0) {
+        const derrete = Math.min(r - fica, horas * degeloHora);
         r -= derrete;
         g += derrete * cfg.degelo.umidade_por_unidade;
       }
@@ -657,6 +699,8 @@ export class Superficie {
     const dx = (this.cfg.x0 - anterior.cfg.x0) * res;
     const dz = (this.cfg.z0 - anterior.cfg.z0) * res;
     if (!Number.isInteger(dx) || !Number.isInteger(dz)) return 0;
+    // A faixa nova já nasce com a neve perene.
+    this.porLinhaDaNeve(anterior.linhaDoAno);
     const i0 = Math.max(0, -dx);
     const i1 = Math.min(this.larguraTex, anterior.larguraTex - dx);
     const j0 = Math.max(0, -dz);
@@ -831,7 +875,7 @@ export class Superficie {
     for (let k = 0; k < this.exposicao.length; k++) {
       const e = this.exposicao[k] * (n - 1), a = Math.min(n - 2, Math.floor(e)), t = e - a;
       const em = (v: Float32Array): number => v[a] + (v[a + 1] - v[a]) * t;
-      this.neve[k] = em(tabela.neve);
+      this.neve[k] = Math.max(em(tabela.neve), this.pisoNeve ? this.pisoNeve[k] : 0);
       this.umidade[k] = Math.max(this.piso[k], em(tabela.umidade));
       this.serapilheira[k] = em(tabela.serapilheira);
       this.pegada[k] = 0;
