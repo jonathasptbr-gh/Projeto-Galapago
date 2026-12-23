@@ -146,7 +146,8 @@ describe('item 3 — a regra no mapa', () => {
       expect(e.nicho[bioma] ?? 0, `${e.chave} em ${bioma}`).toBeGreaterThan(0);
       expect(aguaComBordaEm(it.x, it.z, s).borda).toBeLessThanOrEqual(-0.4);
       // R27: a moita pequena solta é menor que a da colônia.
-      const [menor, maior] = it.miudo ? ESCALA_MIUDO : [1, 1];
+      // LC8: a que entrou no lugar de outra tem o porte da que saiu.
+      const [menor, maior] = it.trocada ? [ESCALA_MIUDO[0], 1] : it.miudo ? ESCALA_MIUDO : [1, 1];
       expect(it.escala[0]).toBeGreaterThanOrEqual(e.escala[0] * menor - 1e-9);
       expect(it.escala[0]).toBeLessThanOrEqual(e.escala[1] * maior + 1e-9);
       expect(it.sombra).toBe(e.sombra);
@@ -155,7 +156,11 @@ describe('item 3 — a regra no mapa', () => {
       porBloco.get(k)!.add(it.malha);
     }
     expect(itens.some((it) => it.miudo)).toBe(true);
-    for (const [k, set] of porBloco) expect(set.size, k).toBeLessThanOrEqual(MAX_F2_POR_BLOCO);
+    for (const [k, set] of porBloco) {
+      // LC8: no bloco sem espécie que sirva, a certa dali é uma a mais.
+      const trocadas = itens.some((it) => it.trocada && k === `${Math.floor(it.x / BLOCO_F2)},${Math.floor(it.z / BLOCO_F2)}`);
+      expect(set.size, k).toBeLessThanOrEqual(MAX_F2_POR_BLOCO + (trocadas ? 1 : 0));
+    }
     // Nenhuma moita dentro de uma clareira de POI nem na célula de uma árvore.
     const celulas = new Set(veg.arvores.map((a) => `${Math.floor(a.x)},${Math.floor(a.z)}`));
     for (const it of itens) {

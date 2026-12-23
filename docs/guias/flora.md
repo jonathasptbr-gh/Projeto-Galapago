@@ -236,12 +236,11 @@ Por cima do sub-bosque comum entra uma **camada a mais**, só com plantas que j�
 
 - As plantas a mais ficam **no fim** de cada grupo instanciado (`fl1`), e as moitas da mata no fim da lista: a etapa de medição as corta por aí. Outra ordem mede errado.
 - A camada pode passar do teto de espécies de arbusto por chunk.
-- A fatia `livre` de `MISTURA_EXTRA` não planta nada, de propósito: é o lugar da moita. Samambaia e folha larga têm peso pequeno por escolha do operador.
-- Espalhar por igual foi escolha do operador; colônia vale só para as moitas de baixo.
+- Escolhas do operador: espalhar por igual (colônia só nas moitas de baixo), samambaia e folha larga com peso pequeno, e a fatia `livre` de `MISTURA_EXTRA`, que é o lugar da moita.
 
 ## Arbustos, plantas de chão e cogumelos
 
-Arquivos: `sim/flora_f2.ts`, `sim/urze.ts`
+Arquivos: `sim/flora_f2.ts`, `sim/urze.ts`, `sim/mapa/lugar_planta.ts`
 
 Somam ao sub-bosque. Espécie, nicho, escala e comida estão em `flora_especies.json` (`f2` e `cogumelos`); a regra, em [`flora_f2.ts`](../../web/src/sim/flora_f2.ts).
 
@@ -260,12 +259,13 @@ Somam ao sub-bosque. Espécie, nicho, escala e comida estão em `flora_especies.
 
 - **Teto por chunk:** cada bloco sorteia no máximo `MAX_F2_POR_BLOCO` espécies de moita, pelo nicho do lugar. Segura as chamadas e faz manchas.
 - **Onde não nasce:** nos mesmos lugares proibidos ao [sub-bosque](#onde-cada-planta-nasce), mas a moita sobe na serra, também acima da linha de árvore.
+- **O lugar escolhe a planta** (`lugar_planta.ts`, `lugares`): sombra, umidade e altura. A sorteada fora do lugar dá a vez à certa dali, no mesmo ponto; se a que sai esconde, a que entra também. Olha o clima (`mataEm`), não a árvore vizinha, que daria emenda entre chunks.
 - **Colônia** (`coloniaEm`): dentro do bloco a moita só nasce onde o ruído dela passa do limiar. Fora dela há a **moita pequena** solta (`arbustoMiudoDaCelula`): espécie do mesmo bloco, menor e com metade dos frutos.
 - **Cogumelos** (`tufosDeCogumelo`, `cogumelosDoCaido`): tufo em volta do tronco certo, em chão seco; a ostra, nas âncoras do flanco do caído. Nascem e murcham no lugar, só no outono e começo do inverno: seguem só o calendário (decisão do operador).
 - **Urze** ([`urze.ts`](../../web/src/sim/urze.ts)): tapete roxo baixo, em manchas, na faixa do meio da montanha. Não dá fruto, não esconde e não barra. Na serra e no campo alto de fora, só com **URZE FORA DA MONTANHA** em ⚙. A cenoura-selvagem entrou sem a cicuta (operador).
 - A **forma** (`FORMAS_F2`) escolhe o material: vento por altura e abertura na passagem. O fogo queima a moita como o sub-bosque; a de cartões, da camada da beira, encurta com o capim do lugar.
 
-**Conferir:** `f2_arbustos.test.ts`.
+**Conferir:** `f2_arbustos.test.ts`, `lc8_lugar_planta.test.ts`.
 
 ## Frutos e flores das árvores
 

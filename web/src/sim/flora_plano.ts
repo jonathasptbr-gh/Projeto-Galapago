@@ -29,6 +29,7 @@ import { MONTANHA, encostaSemPlanta } from './mapa/montanha';
 import { raizesDosBarrancos } from './mapa/raizes_barranco';
 import { RELEVO_NOVO } from './mapa/relevo_opcao';
 import { coberturaDaMontanha } from './mapa/cobertura_montanha';
+import { lugarEm, trocaDoLugar } from './mapa/lugar_planta';
 import { biomaDaMoita, folhaLargaNoAlto, moitaNoAlto, tortaPeloVento } from './mapa/flora_montanha';
 import { PREFIXO_URZE, URZE, urzeDaCelula } from './urze';
 import { pedrasDaMontanha } from './mapa/pedras_montanha';
@@ -242,6 +243,8 @@ export interface ItemFlora {
   fl1?: boolean;
   /** R27: a moita pequena e solta (`flora_f2.arbustoMiudoDaCelula`), fora da colônia. */
   miudo?: boolean;
+  /** LC8: a moita que tomou o lugar de outra planta do sub-bosque ou da F2, que não servia ali. */
+  trocada?: boolean;
 }
 
 export interface PlanoFlora {
@@ -973,6 +976,25 @@ export function planejarFlora(
     const c = coberturaDaMontanha(x, z, mapa.semente, opcoes.alturaChao);
     return sorte < c.peso * (1 - smoothstep(0, 0.35, c.grama + 0.05));
   };
+  /** LC8: quem nasce no lugar da planta `chave` (`sim/mapa/lugar_planta`), ou `null` se ela serve ali. */
+  const certaNoLugar = (chave: string, escala: number, wx: number, wz: number, bioma: string): ReturnType<typeof trocaDoLugar> => {
+    if (!Number.isFinite(mapa.semente)) return null;
+    const t = trocaDoLugar(chave, escala, wx, wz, lugarEm(wx + 0.5, wz + 0.5, biomaDaMoita(bioma, wx, wz, mapa.semente), mapa.semente), mapa.semente);
+    return t && asset.meshes[malhaDaEspecieF2(t.especie)] ? t : null;
+  };
+  const porMoita = ({ especie, escala }: NonNullable<ReturnType<typeof trocaDoLugar>>, x: number, z: number, giro: number, nivel: number, cor: number): void => {
+    const malha = malhaDaEspecieF2(especie);
+    itens.push({
+      tipo: 'arbusto', malha, x, y: (opcoes.alturaChao ? opcoes.alturaChao(x, z) : nivel * ALTURA_NIVEL) - 0.02, z, giro,
+      escala: [escala, escala, escala], cor, sombra: especie.sombra, trocada: true,
+    });
+    // A moita do porte de adulta dá metade dos frutos, como a pequena da R27; a nova, nenhum.
+    const it = itens[itens.length - 1], ancoras = escala >= especie.escala[0] ? asset.ancoras?.[malha]?.filter((_, i) => i % 2 === 0) : undefined;
+    if (ancoras) pontosDoFruto({ especie: especie.chave, ancoras, x, y: it.y, z, giro, escala: it.escala, planta: especie.forma }, opcoes.alturaChao ?? (() => it.y), (px, pz) => aguaComBordaEm(px, pz, mapa.semente).borda > 0, frutos);
+    usadas.add(malha);
+    contagens.arbusto++;
+    subBosque++;
+  };
   for (let lz = margem; lz < mapa.altura - margem; lz++) {
     for (let lx = margem; lx < mapa.largura - margem; lx++) {
       const wx = mapa.origem[0] + lx;
@@ -1003,6 +1025,12 @@ export function planejarFlora(
         const { x, z, giro, escala } = lugar;
         // R36: a planta saiu com a terra (o abrigo dela também); pedra e tronco ficam, que são contato.
         if ((spec.tipo === 'samambaia' || spec.tipo === 'sub_bosque') && naCova?.(x, z, 0)) continue;
+        // LC8: a planta de sombra sorteada ao sol dá a vez à moita certa dali.
+        const troca = spec.tipo === 'samambaia' || spec.tipo === 'sub_bosque' ? certaNoLugar(spec.tipo, escala, wx, wz, bioma) : null;
+        if (troca) {
+          porMoita(troca, x, z, giro, nivel, 0.86 + 0.14 * hash2(wx, wz, SAL_SUB_COR));
+          continue;
+        }
         const assenta = recente && ARVORE_CAIDA.nova && !lugar.ponte && chaoDeAntes ? assentar(x, z, giro, escala, chaoDeAntes) : null;
         const tronco = troncoDaRecente(malha), copaVista = tronco ? copaCaidaDoTronco(asset, tronco) : null;
         itens.push({
@@ -1089,8 +1117,9 @@ export function planejarFlora(
         if (celulasDeArvore.has(`${wx},${wz}`)) continue;
         const bioma = biomaDaMoita(doMapa, wx, wz, mapa.semente);
         const daColonia = especieF2DaCelula(wx, wz, bioma, mapa.semente, densidadeSub);
-        const e = daColonia ?? arbustoMiudoDaCelula(wx, wz, bioma, mapa.semente, densidadeSub);
-        if (!e) continue;
+        const sorteada = daColonia ?? arbustoMiudoDaCelula(wx, wz, bioma, mapa.semente, densidadeSub);
+        if (!sorteada) continue;
+        const e = certaNoLugar(sorteada.chave, 1, wx, wz, doMapa)?.especie ?? sorteada;
         const malha = malhasF2.get(e.chave)!;
         if (!asset.meshes[malha]) continue;
         const qx = wx * 7 + 3, qz = wz * 7 + 5;
@@ -1111,6 +1140,7 @@ export function planejarFlora(
           cor: 0.86 + hash2(qx, qz, SAL_SUB_COR) * 0.14,
           sombra: e.sombra,
           ...(daColonia ? {} : { miudo: true }),
+          ...(e === sorteada ? {} : { trocada: true }),
         });
         // R27: a moita pequena dá metade dos frutos.
         const ancoras = asset.ancoras?.[malha]?.filter((_, i) => daColonia || i % 2 === 0);
@@ -1186,12 +1216,13 @@ export function planejarFlora(
             especie = doBloco.length ? doBloco[Math.floor(hash2(qx, qz, SAL_FL1 + 2) * doBloco.length) % doBloco.length] : mirtilo;
           } else if (qual === 'mirtilo') especie = mirtilo;
           else if (qual === 'morango') especie = morango;
+          especie = certaNoLugar(especie?.chave ?? qual, 1, wx, wz, bioma)?.especie ?? especie;
           let malha: string | undefined;
           let tipo: TipoFlora;
           let s: number;
           let sombra: boolean;
           const t = hash2(qx, qz, SAL_FL1 + 3);
-          if (qual === 'samambaia' || qual === 'sub_bosque') {
+          if (!especie && (qual === 'samambaia' || qual === 'sub_bosque')) {
             const lista = malhasSub.get(qual) ?? [];
             if (!lista.length) continue;
             malha = lista[Math.floor(hash2(qx, qz, SAL_FL1 + 4) * lista.length) % lista.length];
