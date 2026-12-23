@@ -30,7 +30,7 @@ import {
   DEFS_REACAO, FogoPerto, SEM_VENTO, empurrarDeriva, fugaDoAbalo, novaDeriva, passoDaDeriva, raioDoAbalo, type Abalo, type Deriva, type VentoMicro,
 } from './abalo';
 import { MOLHADO, desenhoDaAgua } from './agua_editada';
-import { alcancada, cortaACaminho, escolherFuga, mapaDeFuga, mapearFuga, rotaPelaAgua, trechoMolhado, type MapaDeFuga } from './fuga_peixe';
+import { aguaVizinha, alcancada, cortaACaminho, escolherFuga, mapaDeFuga, mapearFuga, rotaPelaAgua, trechoMolhado, type MapaDeFuga } from './fuga_peixe';
 import { PresencaClima, abrigadoNoClima, limiarDoBicho, type Condicoes } from './clima_fauna';
 
 export type EspecieMicro = 'insetos' | 'cigarra' | 'rato' | 'passaro' | 'sapo' | 'peixe';
@@ -109,6 +109,8 @@ const ANTECIPA_ESCONDERIJO_M = 16;
 const LEITURAS_DA_FUGA = 60, LEITURAS_NO_SUSTO = 12;
 /** R25: entre um desvio e outro do peixe que ela cerca (s). */
 const DESVIA_S = 0.4;
+/** Quantos desvios seguidos ele tenta antes de mergulhar ali mesmo, e com quanto tempo (s) sem nenhum a conta recomeça. */
+const DESVIOS_SEGUIDOS = 2, SOSSEGO_S = 2;
 /** R25: quantos mapas de fuga ficam guardados. */
 const MAPAS_DE_FUGA = 48;
 
@@ -280,8 +282,9 @@ export interface Bicho {
   /** R25: de que o peixe foge (m, mundo) e se a fuga ainda espera a água ser lida para ser escolhida de novo. */
   medo: { x: number; z: number } | null;
   pensa: boolean;
-  /** R25: quanto falta (s) para ele poder mudar de caminho outra vez. */
+  /** R25: quanto falta (s) para ele poder mudar de caminho outra vez (negativo: há quanto tempo já pode), e quantos desvios seguidos já fez. */
   desviaS: number;
+  desvios: number;
 }
 
 /** O habitat de um ponto: na água rasa, na beira, nas pedras, na mata ou no campo; `null` sem lugar (fundo, mar). */
@@ -660,7 +663,17 @@ export class Microfauna {
       if (!b || b === novo || b.teste || !this.relidas.has(celulaDoId(novo.id))) continue;
       if (b.esp === 'peixe') {
         const fica = b.corrente ? !!aguaDoPeixeNoRio(m, b.casaX, b.casaZ, this.defs) : habitatEm(m, b.casaX, b.casaZ, this.defs) === 'raso';
-        if (!fica) this.bichos.set(b.id, novo);
+        if (fica) continue;
+        const seco = m.prof(b.x, b.z) <= MOLHADO;
+        if (b.estado === 'livre' && !seco) {
+          this.bichos.set(b.id, novo);
+          continue;
+        }
+        // (fugindo, escondido ou no seco, é o mesmo peixe: volta depois para a casa nova)
+        b.casaX = novo.casaX;
+        b.casaZ = novo.casaZ;
+        b.corrente = novo.corrente;
+        if (seco) this.sairDoSeco(b, m);
         continue;
       }
       if (b.esp !== 'sapo') continue;
@@ -1070,32 +1083,56 @@ export class Microfauna {
     b.medo = { x: de.x, z: de.z };
     // (o susto antes de a água toda estar lida: lê mais um pouco, usa o que há e escolhe de novo com ela inteira)
     if (f.busca) this.leiturasQueSobram = this.lerFuga(f, this.leiturasQueSobram + LEITURAS_NO_SUSTO) - LEITURAS_NO_SUSTO;
-    b.rota = escolherFuga(f.mapa, m, b, de, b.fase, defsPeixeRio(this.defs)).rota;
-    const fim = b.rota[b.rota.length - 1];
+    this.nadarPor(b, escolherFuga(f.mapa, m, b, de, b.fase, defsPeixeRio(this.defs)).rota);
+    b.pensa = f.busca !== null;
+  }
+
+  /** O peixe foge pelos pontos de `rota` e se esconde no último. */
+  private nadarPor(b: Bicho, rota: { x: number; z: number }[]): void {
+    const fim = rota[rota.length - 1];
+    b.rota = rota;
     b.refX = fim.x;
     b.refZ = fim.z;
-    b.fugaX = b.rota[0].x;
-    b.fugaZ = b.rota[0].z;
+    b.fugaX = rota[0].x;
+    b.fugaZ = rota[0].z;
     b.fugaAberta = false;
-    b.pensa = f.busca !== null;
+  }
+
+  /** O peixe de onde a água saiu corre para a vizinha e dali escolhe o esconderijo; sem nenhuma ao alcance, apaga-se ali. O já escondido surge em casa. */
+  private sairDoSeco(b: Bicho, m: MundoMicro): void {
+    if (b.estado === 'escondido') {
+      b.estado = 'livre';
+      b.x = b.casaX;
+      b.z = b.casaZ;
+      return;
+    }
+    const agua = aguaVizinha(m, b.x, b.z);
+    if (b.estado === 'livre') b.medo = null;
+    b.estado = 'fugindo';
+    this.nadarPor(b, [agua ?? { x: b.x, z: b.z }]);
+    b.pensa = agua !== null;
   }
 
   /**
    * R25: um quadro da fuga do peixe: segue a água, de ponto em ponto, até o
    * esconderijo. Se ela lhe corta o caminho, ele escolhe outro; com a água
-   * ainda por ler, não some antes de escolher com ela inteira.
+   * ainda por ler, não some antes de escolher com ela inteira. Cercado depois
+   * de `DESVIOS_SEGUIDOS`, mergulha onde está.
    */
   private fugaEmCurso(b: Bicho, dt: number, j: JogadorMicro, m: MundoMicro): void {
-    b.desviaS = Math.max(0, b.desviaS - dt);
+    b.desviaS -= dt;
     if (b.pensa) {
-      if (this.lerFugaAosPoucos(this.mapaDaFuga(b, m))) this.fugaDoPeixe(b, b.medo ?? j, m);
+      // (no seco, primeiro chega à água)
+      if ((m.prof(b.x, b.z) > MOLHADO || !b.rota) && this.lerFugaAosPoucos(this.mapaDaFuga(b, m))) this.fugaDoPeixe(b, b.medo ?? j, m);
     } else if (b.desviaS <= 0 && b.rota?.length && cortaACaminho(j, b, b.rota[0])) {
-      this.fugaDoPeixe(b, j, m);
+      b.desvios = b.desviaS < -SOSSEGO_S ? 1 : b.desvios + 1;
+      if (b.desvios <= DESVIOS_SEGUIDOS) this.fugaDoPeixe(b, j, m);
+      else this.nadarPor(b, [{ x: b.x, z: b.z }]);
       b.desviaS = DESVIA_S;
     }
     if (seguirRota(b, b.rota ?? [], this.defs.especies.peixe.fuga_ms * dt) && !b.pensa) {
       b.estado = 'escondido';
-      b.seguroS = 0;
+      b.seguroS = b.desvios = 0;
     }
   }
 
@@ -1167,17 +1204,14 @@ export class Microfauna {
     if (perto) this.lerFugaAosPoucos(perto);
   }
 
-  /** R25: a água mudou em volta de `(x, z)`: os mapas dali são relidos; quem fugia pelo que secou escolhe outro caminho, quem voltava mergulha ali e quem ficou no seco volta para casa. */
+  /** R25: a água mudou em volta de `(x, z)`: os mapas dali são relidos; quem fugia pelo que secou escolhe outro caminho, quem voltava mergulha ali e quem ficou no seco sai dele (`sairDoSeco`). */
   private aguaDaFugaMudou(x: number, z: number, m: MundoMicro): void {
     const ate = defsPeixeRio(this.defs).esconde_m + this.defs.populacao.celula_m;
     for (const [chave, f] of this.mapasDeFuga) if (Math.hypot(f.x - x, f.z - z) <= ate) this.mapasDeFuga.delete(chave);
     for (const b of this.bichos.values()) {
       if (b.esp === 'peixe' && (b.estado !== 'livre' || b.rota) && m.prof(b.x, b.z) <= MOLHADO) {
-        b.estado = 'livre';
-        b.rota = null;
-        b.pensa = false;
-        b.x = b.casaX;
-        b.z = b.casaZ;
+        this.sairDoSeco(b, m);
+        continue;
       }
       if (!b.rota) continue;
       let de: { x: number; z: number } = b;
@@ -1639,7 +1673,7 @@ export function novoBicho(id: string, esp: EspecieMicro, x: number, z: number, r
     der: esp === 'insetos' || esp === 'cigarra' ? novaDeriva() : null, poleiroY: null, fugaX: null, fugaZ: null, fugaAberta: false,
     rumo: fase * Math.PI * 2, fora: false, confiaS: 0, pausaS: 0, passo: null,
     casaY: null, arvore: null, trajeto: null, salto: null, acao: 'parado', acaoS: 0.3 + fase, passos: 0, nAcao: 0, ancX: x, ancZ: z,
-    abrigo: false, limiar: limiarDoBicho(fase), alfa: 1, saindo: false, rajadaS: 0, corrente: null, rota: null, medo: null, pensa: false, desviaS: 0,
+    abrigo: false, limiar: limiarDoBicho(fase), alfa: 1, saindo: false, rajadaS: 0, corrente: null, rota: null, medo: null, pensa: false, desviaS: 0, desvios: 0,
   };
 }
 
