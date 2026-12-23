@@ -53,6 +53,8 @@ test('AC18: nenhum programa novo depois do aquecimento e a troca sem o síncrono
 
   await test.step('cruza a janela (sol baixo: a faixa nova esmaece a sombra)', async () => {
     const origem = await page.evaluate(() => JSON.stringify(window.__GALAPAGO__.janela.origem));
+    const comecadas = () => page.evaluate(() => window.__GALAPAGO__.esmaecerSombra.estado.comecadas);
+    const antes = await comecadas();
     // O sol pouco antes de se pôr (oeste) e ela andando para essa borda: a faixa nova entra entre ela e o sol.
     await page.evaluate(() => {
       const g = window.__GALAPAGO__;
@@ -73,6 +75,7 @@ test('AC18: nenhum programa novo depois do aquecimento e a troca sem o síncrono
     const trocas = () => janelas.filter((d) => d && typeof d.ms === 'number');
     await expect.poll(() => trocas().length, { timeout: 600_000 }).toBeGreaterThan(0);
     await expect.poll(() => page.evaluate(() => window.__GALAPAGO__.esmaecerSombra.estado.ativas), { timeout: 600_000 }).toBe(0);
+    expect(await comecadas()).toBeGreaterThan(antes);
     await quadros(8);
     // A troca usou a janela preparada (nunca o caminho síncrono da janela inteira)
     // e o trabalho dela no quadro é curto.

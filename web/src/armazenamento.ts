@@ -31,7 +31,7 @@ const gravacaoBloqueada = typeof location !== 'undefined' && new URLSearchParams
 export const ESCOLHAS_IGNORADAS: Record<string, string | null> = {};
 
 /**
- * AC21: uma escolha visual do jogador (HUD, caminho, destaque): no ensaio vale
+ * AC21: uma escolha visual do jogador (HUD, caminho): no ensaio vale
  * o padrão (`null`), e o valor dele fica em `ESCOLHAS_IGNORADAS`.
  */
 export function lerEscolhaDoJogador(chave: string, fonte: FonteArmazenamento = doNavegador): string | null {
