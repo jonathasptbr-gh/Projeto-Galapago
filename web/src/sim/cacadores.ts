@@ -186,6 +186,8 @@ export interface Oferta { tipo: TipoOferta; x: number; z: number }
 
 export interface ConsultasCacador {
   livre(x: number, z: number): boolean;
+  /** MA4: parede íngreme no ponto (`ConsultasPerigo.parede`). */
+  parede?(x: number, z: number): boolean;
   queimando(x: number, z: number): boolean;
   /** Cobertura de copa (0..1): a mata (bosque, capão). */
   mata(x: number, z: number): number;
@@ -376,6 +378,8 @@ export function empurrar(c: Cacador, dx: number, dz: number, metros: number): vo
 export const FILHOTES = 2;
 /** O salto gasta fôlego (fecha distância, mas cansa). */
 const SALTO_FOLEGO = 0.1;
+/** De quanto em quanto (m) a reta entre ele e ela é olhada atrás de parede. */
+const PASSO_DA_PAREDE = 0.4;
 /** Estados em que o fôlego volta (na caça e no golpe, não). */
 const CALMO: ReadonlySet<Estado> = new Set<Estado>(['ronda', 'vigiar', 'recuar', 'comer', 'descanso', 'guardar', 'aviso', 'emboscada']);
 /** E4b-2: estados em que ela pode intimidá-lo (ele a encara ou vai nela). */
@@ -948,7 +952,7 @@ export class Cacadores {
       }
     }
     // TERRENO: inalcançável, ele para na borda, encara e desiste.
-    const barra = this.barreira(c, j, q);
+    const barra = this.barreira(c, j, q, c.especie === 'herbivoro' ? this.d.herbivoro.investida.comprimento_m : this.d.ataques.salto.alcance_m);
     if (barra) {
       c.terrenoT += dt;
       olhar(c, j.x, j.z);
@@ -1029,13 +1033,20 @@ export class Cacadores {
   /**
    * E4b-2: o terreno entre os dois (null = ele alcança): a ponte do R6 (ninguém
    * sobe atrás), a água funda (ponto fraco do carnívoro), o desnível (ponto
-   * fraco do herbívoro) e o fogo no meio do caminho.
+   * fraco do herbívoro), a parede (MA4: com ela no meio, a até `ateParede` m; de
+   * mais longe ele a contorna) e o fogo no meio do caminho.
    */
-  barreira(c: Cacador, j: JogadorCacador, q: ConsultasCacador): 'ponte' | 'agua' | 'desnivel' | 'fogo' | null {
+  barreira(c: Cacador, j: JogadorCacador, q: ConsultasCacador, ateParede = Infinity): 'ponte' | 'agua' | 'desnivel' | 'parede' | 'fogo' | null {
     const t = this.d.saidas.terreno;
     if (j.naPonte) return 'ponte';
     if (c.especie === 'carnivoro' && (j.profAgua ?? 0) > t.agua_m) return 'agua';
     if (c.especie === 'herbivoro' && q.altura && this.degrau(c, j, q.altura)) return 'desnivel';
+    if (q.parede) {
+      const dist = Math.hypot(j.x - c.x, j.z - c.z);
+      if (dist <= ateParede) for (let u = PASSO_DA_PAREDE; u < dist; u += PASSO_DA_PAREDE) {
+        if (q.parede(c.x + ((j.x - c.x) * u) / dist, c.z + ((j.z - c.z) * u) / dist)) return 'parede';
+      }
+    }
     const n = Math.max(0, Math.round(t.fogo_amostras));
     for (let k = 1; k <= n; k++) {
       const u = k / (n + 1);
@@ -1165,7 +1176,7 @@ export class Cacadores {
     }
     if (z.t < z.prep) return;
     const at = this.d.ataques;
-    // E4b-2: na ponte, na água funda (carnívoro), no alto (herbívoro) ou atrás do fogo, o golpe não chega.
+    // E4b-2: na ponte, na água funda (carnívoro), no alto (herbívoro), atrás do fogo ou da parede, o golpe não chega.
     // Dois golpes no mesmo quadro também são um só.
     const acertou = !j.invencivel && !r.golpe && !j.noAr && !j.escondido && zonaAcerta(z, j.x, j.z) && !this.barreira(c, j, q);
     if (acertou) {

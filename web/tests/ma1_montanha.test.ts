@@ -110,9 +110,10 @@ describe('MA1: as pedras', () => {
   it('as malhas viram a frente para fora e são baratas', () => {
     for (const [nome, m] of Object.entries(malhasDePedra())) {
       expect(m.tri, nome).toBeGreaterThan(12);
-      expect(m.tri, nome).toBeLessThan(130);
+      expect(m.tri, nome).toBeLessThan(/^(Pinaculos|Arcos|Saliencias)/.test(nome) ? 420 : 130);
       expect(m.v.length).toBe(m.tri * 9);
-      if (nome.startsWith('Cascalhos')) continue;
+      // O punhado e as formações são várias peças numa malha só.
+      if (/^(Cascalhos|Lajes|Saliencias|Pinaculos|Arcos)/.test(nome)) continue;
       const v = (i: number): V3 => [m.v[i], m.v[i + 1], m.v[i + 2]];
       // Convexa: a frente (horária) de toda face dá as costas ao centro.
       for (let i = 0; i < m.v.length; i += 9) expect(ponto(cruz(sub(v(i + 3), v(i)), sub(v(i + 6), v(i))), sub(v(i), [0, 0.42, 0])), nome).toBeLessThan(1e-9);

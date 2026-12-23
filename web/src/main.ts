@@ -23,6 +23,7 @@ import { naBeira } from './sim/comer';
 import { estadoRecorteFlora, ligarRecorteFloraNaTela } from './recorte_flora';
 import { fracaoDoAno } from './sim/frutos';
 import { atualizarOclusao } from './oclusao_view';
+import { criarSilhueta, type SilhuetaDoLobo } from './silhueta_lobo';
 import { Particulas, type ModoParticulas } from './particulas_view';
 import { RespingosAguaView } from './agua_respingos_view';
 import { VentoVisivelView } from './vento_visivel_view';
@@ -72,8 +73,9 @@ import { MONTANHA, encostaSemPlanta } from './sim/mapa/montanha';
 import { URZE } from './sim/urze';
 import { pedraSoltaEm } from './sim/mapa/chao_pedras';
 import { PedrasSoltasView } from './chao_pedras_view';
-import { lugaresDaMontanha } from './sim/mapa/lugares_montanha';
+
 import { lugarDaLamina } from './sim/mapa/lamina_beira';
+import { lugaresDaMontanha, lugaresDasFormacoes } from './sim/mapa/lugares_montanha';
 import { lugarDoRelevo, type FormaDoRelevo } from './sim/mapa/lugares_relevo';
 import { MARGEM_FIRME, MARGEM_NO_CHAO, RELEVO_NOVO } from './sim/mapa/relevo_opcao';
 import { lugarNaMata, MATA_LUGAR, MEIO_LONGE_AGUA, monteMaisPerto } from './sim/mapa/lugares_mata';
@@ -82,7 +84,7 @@ import { pontoAlem, pontoAoLado } from './sim/lugar_a_vista';
 import { ProcuraLugar, type Proximo } from './procura_lugar';
 import { passoTraco, pontoEm } from './sim/trajetoria';
 import { v2, type Vec2 } from './sim/vec';
-import { ADIANTO_CAMINHO, CAMERA_FRENTE, CameraAuto, FRENTE_MAX, FRENTE_TRECHO, FrenteDaCorrida, PitchSemOclusaoMemo, type CaminhoAFrente } from './sim/camera3d';
+import { ADIANTO_CAMINHO, CAMERA_FRENTE, CameraAuto, FRENTE_MAX, FRENTE_TRECHO, FrenteDaCorrida, PitchSemOclusaoMemo, SEM_OCLUSAO_MONTANHA, SEM_OCLUSAO_PADRAO, type CaminhoAFrente } from './sim/camera3d';
 import { Clima, opcoesDeForcar, type EstadoClima, type OpcaoForcar } from './sim/clima';
 import { nevoaDoPantano } from './sim/pantano';
 import { Tempo, formatarHora, rotuloData, segundosDoJogoNovo, velocidadeValida } from './sim/tempo';
@@ -115,7 +117,9 @@ import type { Superficie } from './sim/superficie';
 import { herdarSobreposicao, type Herdado } from './sim/continuidade';
 import type { MapaGerado } from './sim/mapa/janela';
 import { GerenciadorJanela, MARGEM_JANELA, origemDaJanela } from './sim/mapa/gerenciador';
-import { LARGURA_JANELA, TAMANHO_CHUNK } from './sim/mapa/campo';
+import { ALTURA_JANELA, LARGURA_JANELA, TAMANHO_CHUNK } from './sim/mapa/campo';
+import type { MensagemFormas, PedidoFormas } from './prefetch_worker';
+import { pedrasAltasDa, receberFormas, type FormasDaMontanha, type PedraAlta } from './sim/mapa/formacoes_montanha';
 import { pedirPreparoDoBoot, type PreparoBoot, type WorkerPreparo } from './preparo_boot';
 import { alturaVisivelPeloTeto, copasDeBuffer, type CopaParticula } from './sim/mapa/estatico_janela';
 import { instalarBacias, type Bacia } from './sim/mapa/hidrografia';
@@ -1335,11 +1339,39 @@ const chaoDaCamera = (x: number, z: number): number => (mapaJanela ? alturaDoPon
  * analítica só onde o teto do nível ainda pode subir a câmera.
  */
 const alturasDaCamera = {
-  chao: (x: number, z: number): number => alturaDoLeito(mapaJanela!, x, z),
+  chao: (x: number, z: number): number => (naoSeDesenha(x, z) ? SEM_CHAO : alturaDoLeito(mapaJanela!, x, z)),
   nivel: (x: number, z: number): number | null => aguaFixaEm(x, z, mapaJanela!.semente)?.nivel ?? null,
-  teto: (x: number, z: number): number => tetoAguaFixaEm(x, z, mapaJanela!.semente),
+  teto: (x: number, z: number): number => (naoSeDesenha(x, z) ? SEM_CHAO : tetoAguaFixaEm(x, z, mapaJanela!.semente)),
 };
+/** MA4: na montanha o raio passa da beira da janela, e lá não há relevo desenhado que tape (nem altura barata). */
+const SEM_CHAO = -1e6;
+function naoSeDesenha(x: number, z: number): boolean {
+  if (!MONTANHA.ligada) return false;
+  const [ox, oz] = mapaJanela!.origem;
+  return x < ox || z < oz || x > ox + LARGURA_JANELA || z > oz + ALTURA_JANELA;
+}
+
+/** MA4: quanto (u) em volta dela se procura pedra que a tape, e a altura (u) a partir da qual tapa. */
+const PEDRA_PERTO = 8;
+const PEDRA_ALTA = 0.8;
+let altasDaMontanha: { de: FormasDaMontanha; pedras: PedraAlta[] } | null = null;
+/** As pedras altas perto do corpo (px locais): os matacões, que já são colisores, e as formações. */
+function pedrasAltasPerto(pos: { x: number; y: number }): PedraAlta[] {
+  const m = mapaJanela!, chao = alturasDaCamera.chao, out: PedraAlta[] = [];
+  for (const c of colisoresDe(mundo!).perto(pos, pos, PEDRA_PERTO * PX)) {
+    if (c.tipo !== 'pedra' || c.altura < PEDRA_ALTA) continue;
+    const x = c.a.x / PX + origemMundo.x, z = c.a.y / PX + origemMundo.y, de = chao(x, z);
+    out.push({ x, z, raio: c.raio / PX, de, ate: de + c.altura });
+  }
+  if (!m.montanha) return out;
+  if (altasDaMontanha?.de !== m.montanha) {
+    altasDaMontanha = { de: m.montanha, pedras: m.montanha.formacoes.flatMap((f) => pedrasAltasDa(f, (x, z) => alturaDoLeito(m, x, z))) };
+  }
+  return out.concat(altasDaMontanha.pedras);
+}
 const pitchOclusao = new PitchSemOclusaoMemo();
+/** MA4: o lobo por cima do relevo que o tapa (só com a MONTANHA). */
+let silhueta: SilhuetaDoLobo | null = null;
 const focoOclusao = { x: 0, y: 0, z: 0 };
 
 /** Célula da água de grade da janela no ponto de MUNDO (ou -1 fora). */
@@ -1632,11 +1664,15 @@ const queimandoEm = (x: number, z: number): boolean =>
   !!fogo && fogo.estado({ x: Math.floor(x - fogo.origem[0]), y: Math.floor(z - fogo.origem[1]) }) === 'queimando';
 /** As chamas dali a ferem? A pergunta única do dano, do sono e do passeio: com a habilidade FOGO, não. */
 const chamasAFerem = (x: number, z: number): boolean => !imuneAoFogo(habilidades) && queimandoEm(x, z);
+/** MA4: a parede que os bichos também não sobem nem descem: a do paredão e a do barranco, só nas opções que os põem. */
+const paredeParaBicho = (x: number, z: number): boolean =>
+  (MONTANHA.ligada || RELEVO_NOVO.ligada) && !!mundo && mundo.falesiaEm({ x: (x - origemMundo.x) * PX, y: (z - origemMundo.y) * PX });
 /** E4: as consultas do perigo, em ponto de mundo (células). */
 const mundoDoPerigo: MundoDoPerigo = {
   livre: (x, z) =>
     !!mundo && mundo.andavel({ x: Math.floor(x - origemMundo.x), y: Math.floor(z - origemMundo.y) }, 'superficie') &&
-    profundidadeAguaEm(x, z) < PROF_NADO,
+    profundidadeAguaEm(x, z) < PROF_NADO && !paredeParaBicho(x, z),
+  parede: paredeParaBicho,
   queimando: queimandoEm,
   chamasAFerem,
   altura: (x, z) => alturaCorpoEm({ x, z }),
@@ -2853,30 +2889,56 @@ document.getElementById('testePocaGramado')?.addEventListener('click', (ev) => {
   porNoPonto(ao.x, ao.z);
   b.textContent = `${nome}: ${Math.round(ao.d)} M`;
 });
-// M0/B54/MA1 (TELEPORTE › LUGARES): o pé do paredão gigante, a borda dele, o cume e a rampa de subida, um por toque.
+// M0/B54/MA1/MA4 (TELEPORTE › LUGARES): os lugares da montanha e as formações dela, um por toque.
 const PARADA_MONTANHA = { pe: 'NO PÉ DO PAREDÃO', borda: 'NA BORDA DO PAREDÃO', cume: 'NO CUME', subida: 'NA RAMPA QUE SOBE AO CUME',
   nascente: 'NA NASCENTE MAIS ALTA', cachoeira: 'NO PÉ DA MAIOR CACHOEIRA', lago: 'NO LAGO MAIS ALTO',
   margemPedra: 'MARGEM DE PEDRA', margemSuave: 'ENTRADA SUAVE DE SEIXO', margemComum: 'MARGEM COMUM NO PLATÔ', travessia: 'TRAVESSIA DE PEDRAS' } as const;
-let paradaMontanha = 0;
 /** O giro que põe a câmera atrás de quem olha para `olhar`. */
 const yawAtrasDe = (olhar: readonly [number, number]): number => Math.atan2(-olhar[0], -olhar[1]);
-document.getElementById('testePeMontanha')?.addEventListener('click', (ev) => {
-  const b = ev.currentTarget as HTMLElement;
-  if (!corpo || !mapaJanela) return;
-  if (!MONTANHA.ligada) {
-    b.textContent = 'MONTANHA: LIGUE EM TESTES DA VERSÃO';
-    return;
-  }
-  // É longe (centenas de metros): a conta e as janelas no caminho levam segundos, e o rótulo avisa antes.
-  b.textContent = 'MONTANHA: LEVANDO…';
-  setTimeout(() => {
+const PARADA_FORMACAO = { gigante: 'PAREDÃO GIGANTE', pinaculo: 'PINÁCULO', arco: 'ARCO', laje: 'LAJE', saliencia: 'SALIÊNCIA DA PAREDE' } as const;
+function botaoDaMontanha(id: string, titulo: string, proximo: (semente: number) => { x: number; z: number; olhar: readonly [number, number]; rotulo: string }): void {
+  let esperando = false;
+  document.getElementById(id)?.addEventListener('click', (ev) => {
+    const b = ev.currentTarget as HTMLElement;
     if (!corpo || !mapaJanela) return;
-    const lugares = lugaresDaMontanha(mapaJanela.semente), p = lugares[paradaMontanha++ % lugares.length];
-    porNoPonto(p.x, p.z);
-    corpo.olhar = v2(p.olhar[0], p.olhar[1]);
-    rig.yaw = yawAtrasDe(p.olhar);
-    b.textContent = `MONTANHA: ${PARADA_MONTANHA[p.nome]} · O CHÃO LEVA ALGUNS SEGUNDOS`;
-  }, 60);
+    if (!MONTANHA.ligada) {
+      b.textContent = `${titulo}: LIGUE ${titulo === 'MONTANHA' ? '' : 'A MONTANHA '}EM TESTES DA VERSÃO`;
+      return;
+    }
+    if (esperando) return;
+    esperando = true;
+    const levar = (): void => {
+      esperando = false;
+      if (!corpo || !mapaJanela) return;
+      const p = proximo(mapaJanela.semente);
+      porNoPonto(p.x, p.z);
+      corpo.olhar = v2(p.olhar[0], p.olhar[1]);
+      rig.yaw = yawAtrasDe(p.olhar);
+      b.textContent = `${titulo}: ${p.rotulo} · O CHÃO LEVA ALGUNS SEGUNDOS`;
+    };
+    // É longe (centenas de metros): as janelas no caminho levam segundos, e o rótulo avisa antes.
+    const avisar = (): void => {
+      b.textContent = `${titulo}: LEVANDO…`;
+      setTimeout(levar, 60);
+    };
+    // O plano ainda no Worker: espera por ele, sem fazer a conta (segundos) aqui.
+    if (planoNoWorker) {
+      b.textContent = `${titulo}: PROCURANDO…`;
+      void planoNoWorker.then(avisar);
+    } else avisar();
+  });
+}
+let paradaMontanha = 0;
+botaoDaMontanha('testePeMontanha', 'MONTANHA', (semente) => {
+  const lugares = lugaresDaMontanha(semente), p = lugares[paradaMontanha++ % lugares.length];
+  return { ...p, rotulo: PARADA_MONTANHA[p.nome] };
+});
+// A lista de cada volta: na seguinte, outro pináculo, outro arco, outra laje.
+let formacoesAVer: ReturnType<typeof lugaresDasFormacoes> = [], voltaDasFormacoes = 0;
+botaoDaMontanha('testeFormacoes', 'FORMAÇÕES', (semente) => {
+  if (!formacoesAVer.length) formacoesAVer = lugaresDasFormacoes(semente, voltaDasFormacoes++);
+  const p = formacoesAVer.shift()!;
+  return { ...p, rotulo: `${PARADA_FORMACAO[p.nome]} · ${p.granito ? 'GRANITO' : 'ROCHA EM CAMADAS'}` };
 });
 // RT8 (TELEPORTE › LUGARES): a colina, o barranco e a ravina mais perto dela; cada toque, outro lugar.
 for (const [botao, nome, forma] of [['testeColina', 'LEVAR A UMA COLINA', 'colina'], ['testeBarranco', 'LEVAR A UM BARRANCO', 'barranco'],
@@ -3420,6 +3482,41 @@ function novoWorkerPreparo(): Worker {
   return w;
 }
 
+/**
+ * MA4: as formas da montanha saem de um Worker só para isso, logo depois do
+ * boot, e vão à thread principal e aos Workers do preparo: a primeira chegada à
+ * montanha, andando ou pelo TELEPORTE, já as encontra prontas.
+ */
+let formasProntas: MensagemFormas | null = null;
+/** Cumprida quando o Worker responde ou falha; null: não há o que esperar. */
+let planoNoWorker: Promise<void> | null = null;
+const workersDoPreparo = new Set<Worker>();
+function prepararMontanha(semente: number): void {
+  if (!MONTANHA.ligada) return;
+  let w: Worker;
+  try {
+    w = novoWorkerPreparo();
+  } catch {
+    return; // Sem Worker, cada thread faz as suas quando precisar.
+  }
+  let soltar = (): void => {};
+  planoNoWorker = new Promise((ok) => { soltar = ok; });
+  const acabar = (): void => {
+    w.terminate();
+    planoNoWorker = null;
+    soltar();
+  };
+  w.onmessage = (ev: MessageEvent<MensagemFormas>) => {
+    formasProntas = ev.data;
+    receberFormas(ev.data.semente, ev.data.formas);
+    for (const p of workersDoPreparo) p.postMessage(formasProntas);
+    console.log('GALAPAGO_MONTANHA', { formas: ev.data.formas.formacoes.length });
+    acabar();
+  };
+  w.onerror = acabar;
+  w.postMessage({ formasDe: semente } satisfies PedidoFormas);
+}
+
 /** M-L3: o preparo do boot nos Workers (o primeiro vira o do streaming). */
 let preparoBoot: PreparoBoot | null = null;
 
@@ -3445,6 +3542,8 @@ function criarCoordenador(
       // cache de bacias já quentes para a primeira troca).
       const worker = (preparoBoot?.entregarWorker() as Worker | null) ?? novoWorkerPreparo();
       preparoBoot = null;
+      workersDoPreparo.add(worker);
+      if (formasProntas) worker.postMessage(formasProntas);
       worker.onmessage = (ev: MessageEvent<RespostaPreparo>) => {
         // O navegador desserializa a mensagem no PRIMEIRO acesso a `data`: é
         // esse custo, na thread principal, que o `clone` do relatório mostra.
@@ -3467,7 +3566,10 @@ function criarCoordenador(
           }
           worker.postMessage(pedido);
         },
-        encerrar: () => worker.terminate(),
+        encerrar: () => {
+          workersDoPreparo.delete(worker);
+          worker.terminate();
+        },
       };
     },
     construir: {
@@ -4177,7 +4279,8 @@ function syncViews(dt: number, dtReal: number, pausa: boolean): void {
     rig.yaw,
     rig.pitch,
     mapaJanela,
-    (mapaJanela?.relevo as { edicoes?: number } | undefined)?.edicoes ?? 0
+    (mapaJanela?.relevo as { edicoes?: number } | undefined)?.edicoes ?? 0,
+    MONTANHA.ligada ? SEM_OCLUSAO_MONTANHA : SEM_OCLUSAO_PADRAO
   );
   const ajusteAlvo = pitchLivre - rig.pitch;
   const kAjuste = 1 - Math.exp(-(ajusteAlvo < rig.ajustePitch ? 10 : 2.5) * Math.max(0, dtReal));
@@ -4199,6 +4302,10 @@ function syncViews(dt: number, dtReal: number, pausa: boolean): void {
     rig.camera.position,
     oclusaoAlvo.set(local.x, chaoY + 0.5, local.y)
   );
+  if (MONTANHA.ligada && mapaJanela && corpo) {
+    silhueta ??= criarSilhueta(world.wolf.root);
+    silhueta.atualizar(alturasDaCamera.chao, pedrasAltasPerto(corpo.pos), local.x, chaoY, local.y, corpo.olhar, rig.yaw, rig.pitch + rig.ajustePitch, corpo.porte, dtReal);
+  }
   // L1.13d: com céu, o `ceu.atualizar` deste quadro reescreve a mesma luz
   // inteira (posição, alvo e matrizes) e ninguém a lê antes dele.
   // A sombra centra no centro da tela (`CameraRig.centroTela`; sem a CÂMERA NA
@@ -4974,6 +5081,8 @@ function iniciarSistemas(copas?: CopaParticula[]): void {
   coordenador?.iniciarPrefetch();
   (window as unknown as { __GALAPAGO__: unknown }).__GALAPAGO__ = {
     pipeline,
+    // MA4: quanto a silhueta do lobo está acesa (0..1).
+    silhueta: () => silhueta?.acesa ?? 0,
     // AU1: o estado do som (carregados, camadas, golpes, custo por quadro).
     som: () => som.resumo(),
     // R22: quantos véus, anéis do pulo, folhas e lâminas de grama no ar agora.
@@ -5166,6 +5275,7 @@ function iniciarSistemas(copas?: CopaParticula[]): void {
   if (mapaJanela) microfauna ??= criarMicrofaunaView(scene, mapaJanela.semente);
   // Os caçadores, a presa e a zona vermelha: escondidos até o primeiro bicho.
   if (mapaJanela) perigoView ??= criarPerigoView(scene, sobrevivencia, mapaJanela.semente);
+  if (MONTANHA.ligada) silhueta ??= criarSilhueta(world.wolf.root);
   garantirCenarioVivo();
   // AC19: as manchas e a rasteira em volta dela já aqui (eram ~95 ms no 1º quadro do jogo).
   if (cenarioVivo && corpo) {
@@ -5333,6 +5443,7 @@ async function bootJanela(semente: number, origemUrl: [number, number] | null): 
   // L3.5/C11: com o acelerador do tempo o sol anda rápido demais: o mapa é redesenhado todo quadro.
   definirSombraSempreRefeita(() => Math.abs(tempo?.velocidade ?? 1) > 1);
   coordenador = criarCoordenador(gerente, cenaJanela, corpo);
+  prepararMontanha(gerente.semente);
   // M-L6: os chunks refeitos por uma cratera também são preparados no Worker.
   const coord = coordenador;
   cenaJanela.ligarPreparoDeChunks((origem, chunks, edicoes, responder) => coord.pedirChunks(origem, chunks, edicoes, responder));

@@ -9,7 +9,7 @@
  * Unidades de mundo (u, s). Um número fixo de pedras: a nova toma o lugar da
  * mais antiga. A que assentou fica um tempo e some encolhendo no meio das outras.
  */
-import { Rng, clamp01, smoothstep } from './rng';
+import { Rng, clamp01, naFaixa, smoothstep } from './rng';
 
 /** Quantas pedras se movem ou descansam ao mesmo tempo. */
 export const MAX_SOLTAS = 192;
@@ -162,11 +162,11 @@ export class PedrasSoltas {
 
   /** Uma pata toca o chão e joga cascalho para trás do passo `(fx, fz)`. */
   private raspar(pata: { x: number; z: number }, fx: number, fz: number, forca: number, chao: ChaoDasPedras): void {
-    const r = this.rng, entre = (f: readonly [number, number], t: number): number => f[0] + (f[1] - f[0]) * t;
+    const r = this.rng;
     const joga = (p: Solta, leva: number): void => {
       // A soma de dois sorteios: quase todas saem perto do rumo, poucas bem abertas.
       const a = (r.next() + r.next() - 1) * ABRE, s = Math.sin(a), k = Math.cos(a);
-      const x = -fx * k + fz * s, z = -fz * k - fx * s, sai = entre(CHUTE, forca) * leva * (0.6 + 0.6 * r.next());
+      const x = -fx * k + fz * s, z = -fz * k - fx * s, sai = naFaixa(CHUTE, forca) * leva * (0.6 + 0.6 * r.next());
       // Rente ao chão: na encosta o chute acompanha a ladeira, sem voar por cima dela.
       const e = 0.15, ladeira = (chao.altura(pata.x + x * e, pata.z + z * e) - chao.altura(pata.x - x * e, pata.z - z * e)) / (2 * e);
       this.chutar(p, x, z, sai, (0.35 + 1.6 * forca * r.next()) * leva, ladeira);
@@ -175,8 +175,8 @@ export class PedrasSoltas {
     const solta = clamp01(chao.solta(pata.x, pata.z));
     if (solta <= 0) return;
     const poe = (raio: number, leva: number): void => joga(this.nova(pata.x + (r.next() - 0.5) * 0.1, pata.z + (r.next() - 0.5) * 0.1, raio, chao), leva);
-    for (let n = Math.floor(entre(POR_PATA, forca) * solta + r.next()); n > 0; n--) poe(entre(MIUDA, r.next()), 1);
-    if (r.chance(entre(DESTACADA.chance, forca) * solta)) poe(entre(DESTACADA.raio, r.next()), DESTACADA.leva);
+    for (let n = Math.floor(naFaixa(POR_PATA, forca) * solta + r.next()); n > 0; n--) poe(naFaixa(MIUDA, r.next()), 1);
+    if (r.chance(naFaixa(DESTACADA.chance, forca) * solta)) poe(naFaixa(DESTACADA.raio, r.next()), DESTACADA.leva);
   }
 
   private nova(x: number, z: number, raio: number, chao: ChaoDasPedras): Solta {

@@ -81,6 +81,10 @@ export function velocidadeDoPredador(d: DefsPerigo['predador'], corridaMax: numb
 export interface ConsultasPerigo {
   /** Chão seco onde uma criatura pode pisar (fora da água funda). */
   livre(x: number, z: number): boolean;
+  /** MA4: parede íngreme (só na MONTANHA e no RELEVO NOVO): `livre` já a recusa; quem ficou em cima de uma sai descendo. */
+  parede?(x: number, z: number): boolean;
+  /** Altura do chão onde o corpo pisa (u). */
+  altura?(x: number, z: number): number;
   /** Célula queimando agora. */
   queimando(x: number, z: number): boolean;
   /** A célula em chamas a fere (a habilidade FOGO a deixa imune; os bichos, não). */
@@ -131,12 +135,16 @@ const OLHA_M = 0.6, ENDIREITA_M = 1.2, ESQUECE_M = 1;
  * Anda `passo` m na direção (dx, dz), contornando o que não é livre (a presa e os caçadores). Olha um pouco à
  * frente e contorna sempre pelo mesmo lado até a reta abrir: escolher de novo a cada quadro o fazia tremer na quina.
  */
-export function moverContornando(b: Andante, dx: number, dz: number, passo: number, q: Pick<ConsultasPerigo, 'livre'>): boolean {
+export function moverContornando(b: Andante, dx: number, dz: number, passo: number, q: Pick<ConsultasPerigo, 'livre' | 'parede' | 'altura'>): boolean {
   const dist = Math.hypot(dx, dz);
   if (!(passo > 0) || dist < 1e-9) return false;
   const base = Math.atan2(dz, dx);
   const olha = Math.min(OLHA_M, dist);
-  const livre = (a: number, r: number): boolean => q.livre(b.x + Math.cos(a) * r, b.z + Math.sin(a) * r);
+  const naParede = q.parede?.(b.x, b.z) ? q.altura?.(b.x, b.z) ?? 0 : null;
+  const livre = (a: number, r: number): boolean => {
+    const x = b.x + Math.cos(a) * r, z = b.z + Math.sin(a) * r;
+    return q.livre(x, z) || (naParede !== null && q.parede!(x, z) && (q.altura?.(x, z) ?? 0) <= naParede + 1e-6);
+  };
   const folgado = (a: number, ate = olha): boolean => {
     if (!livre(a, passo)) return false;
     for (let r = 0.3; r < ate + 0.3; r += 0.3) if (!livre(a, Math.min(r, ate))) return false;
