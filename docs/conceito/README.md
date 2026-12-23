@@ -35,8 +35,6 @@ Cada linha já tem o seu item no [roadmap](../ROADMAP.md) (coluna *item*), que d
 | R16 | 11 | resumo da vida em números na tela da morte (dias, comidas, caças, fugas, dano por causa); rever depois do E6 | morte, HUD |
 | R32 | RT6 | outono: versão da grama ou camada extra (se o peso permitir) de folhas secas cobrindo o chão, podendo até substituir a grama normal; manter o deslocamento da grama pelo animal | flora, grama |
 | R35 | RT6 | inverno: pesquisar quais árvores perdem as folhas; muitas espécies não perdem, e hoje todas perdem | flora, copas, estações |
-| R36 | RT5 | árvore caída: touceira de raízes com tufo de grama de verdade, verdejante, não só cor verde em superfície lisa; e uma pequena cratera no lugar de onde foi arrancada | árvore caída, relevo |
-| R37 | RT5 | árvore caída em 3 seções (touceira, tronco, copa com galhos), reaproveitando o tronco das árvores normais; hoje o tronco é simplificado demais. Refazer a copa: mais achatada, com abertura de galhos na proporção da árvore normal (as vistas são pequenas) | árvore caída |
 | R38 | RT8 | relevo (observação maior): o mapa é plano e liso demais em todas as regiões, não só nas montanhas; usar mais encostas, morros, barrancos e ravinas. Abre espaço para cavernas, tocas e túneis simples, importantes para a narrativa e para vários elementos de interação | relevo, mundo, conceito |
 | R43 | B85 | modo paisagem: o app gira com o celular, com a tela inteira servindo deitada; é um experimento para o operador julgar | tela, câmera, HUD |
 | DS1 | 22 | sombra da copa com 1 amostra em vez de 5 (etapa `copas-sombra-1-amostra`): 0,5–1,5 ms estimados, borda da sombra um pouco mais dura | desempenho, item 22 |

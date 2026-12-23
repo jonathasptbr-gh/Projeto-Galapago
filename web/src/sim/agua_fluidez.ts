@@ -11,6 +11,7 @@
  */
 
 import { COMPRIMENTO_CAIDO } from './caidos_malha';
+import { formaDaCaida } from './arvore_deitada';
 import { ALTURA_PEDRA, correntezaNoObstaculo, secaoPedra, secaoTronco, type Capsula, type Correnteza, type SecaoNaAgua } from './agua_esteira';
 import { CHUVA_SEM_PINGO } from './chuva_agua';
 import { clamp01, smoothstep } from './rng';
@@ -452,7 +453,7 @@ export function capsulaDoItem(it: ItemObstaculo): Capsula {
   const sx = Math.abs(it.escala[0] ?? 1), sz = Math.abs(it.escala[2] ?? sx);
   if (it.tipo === 'tronco_caido') {
     // B45b: inclinado (a ponta descendo para a água), o comprimento no chão encurta.
-    const L = (COMPRIMENTO_CAIDO[it.malha ?? ''] ?? 3.7) * sx * Math.cos(it.inclina?.[0] ?? 0);
+    const L = (COMPRIMENTO_CAIDO[formaDaCaida(it.malha ?? '')] ?? 3.7) * sx * Math.cos(it.inclina?.[0] ?? 0);
     const r = (RAIO_TRONCO[it.malha ?? ''] ?? 0.16) * sx;
     return { ax: it.x, az: it.z, bx: it.x + ux * L, bz: it.z + uz * L, r };
   }

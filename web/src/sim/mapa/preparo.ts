@@ -266,9 +266,10 @@ export function prepararJanela(
     removerArvoresDasCrateras(vegetacao, crateras(edicoes));
   }
   const tVegetacao = performance.now();
+  const floraDaGrama = { vegetacao, densidadeSub: DENSIDADE_SUB_BOSQUE_JOGO };
   const gramaChunks = opcoes.semGrama ? [] : opcoes.gramaPorChunk
-    ? chunks.map((c) => gramaDosChunks([c], semente, memo, mapa.relevo, opcoes.estiloGrama)[0])
-    : gramaDosChunks(chunks, semente, memo, mapa.relevo, opcoes.estiloGrama);
+    ? chunks.map((c) => gramaDosChunks([c], semente, memo, mapa.relevo, opcoes.estiloGrama, floraDaGrama)[0])
+    : gramaDosChunks(chunks, semente, memo, mapa.relevo, opcoes.estiloGrama, floraDaGrama);
   const tGrama = performance.now();
   // Relevo e margem d'água de cada chunk pedido: a mesma chamada da cena
   // (`relevoDoChunkNaJanela`, com o mapa já editado), então a margem bate com a

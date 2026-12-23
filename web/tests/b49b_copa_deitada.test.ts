@@ -34,7 +34,8 @@ describe('B49b — a copa em pé deitada (folhosa, salgueiro, conífera)', () =>
     expect(d.tri / (em.c.length / 3)).toBeGreaterThan(COPA_DEITADA.folhas - 0.08);
     expect(d.tri / (em.c.length / 3)).toBeLessThan(COPA_DEITADA.folhas + 0.06);
     for (let t = 0; t < d.tri; t++) {
-      expect(d.b![t * 12 + 3]).toBeLessThan(COPA_DEITADA.folhas);
+      // B53: o sorteio dos que ficam volta a cobrir 0–1, como na copa em pé.
+      expect(d.b![t * 12 + 3]).toBeLessThan(1);
       expect(d.b![t * 12 + 7]).toBe(d.b![t * 12 + 3]);
     }
     // Deitada: baixa e comprida; o miolo acima do topo do capim.
@@ -102,8 +103,8 @@ describe('RT2 — copa caída mais rala (TG2: "ainda densa a ~70 %")', () => {
       expect(rala.tri / antes.tri, nome).toBeLessThan(0.78);
       // Sorteio uniforme pelo mesmo `b.w`: a rala é um pedaço da de antes (a silhueta não muda).
       const ws = new Set<number>();
-      for (let t = 0; t < antes.tri; t++) ws.add(antes.b![t * 12 + 3]);
-      for (let t = 0; t < rala.tri; t++) expect(ws.has(rala.b![t * 12 + 3])).toBe(true);
+      for (let t = 0; t < antes.tri; t++) ws.add(Math.round(antes.b![t * 12 + 3] * COPA_DEITADA.folhasAntes * 1e6));
+      for (let t = 0; t < rala.tri; t++) expect(ws.has(Math.round(rala.b![t * 12 + 3] * COPA_DEITADA.folhas * 1e6))).toBe(true);
     }
   });
 });

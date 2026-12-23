@@ -38,6 +38,7 @@ import {
 import { clamp01, ruidoValor, smoothstep } from './mapa/ruido';
 import { CARTAO_JUNCO, JUNCO_ENTERRA, quadrosDoJunco, type CartaoBeira } from './mapa/beira_plantas';
 import type { ParamsEstiloGrama } from './grama_estilo';
+import type { TufoSolto } from './arvore_deitada';
 
 /** O que a cena sabe do terreno além das células (2026-11-30). */
 export interface GramaOpcoes {
@@ -147,6 +148,8 @@ export interface LoteGrama {
   estiloTufos?: Float32Array;
   /** L2.3: os números do estilo com que `estiloCartoes`/`estiloTufos` foram feitos. */
   estiloDe?: ParamsEstiloGrama;
+  /** R36: os pés (`x,z` em float32) dos tufos das touceiras: têm terra própria, e a clareira não os tira. */
+  touceiras?: ReadonlySet<string>;
   /** L2.3: quantas instâncias saíram por `some = 1` (contador). */
   estiloSumiram?: number;
 }
@@ -201,6 +204,8 @@ export interface OpcoesInstanciar {
   gastarNaAgua?: (x: number, z: number) => number;
   /** N3b: os cartões da beira (junco e ciperácea), já abertos em molhos. */
   beira?: readonly CartaoBeira[];
+  /** R36: a cova da árvore caída (sem grama) e os tufos da touceira dela (`sim/arvore_deitada`). */
+  recentes?: { tira: (x: number, z: number, folga: number) => boolean; tufos: readonly TufoSolto[] };
 }
 
 /** CB2: fração do crescimento da altura que vai para a largura (capim cheio, não fino). */
@@ -449,6 +454,13 @@ export function instanciarGrama(
     flores = flores.filter((fl) => gastar(fl.x, fl.z) < 0.15);
   }
 
+  const recentes = opcoes.recentes;
+  if (recentes) {
+    tufos = tufos.filter((t) => !recentes.tira(t.x, t.z, 0));
+    cartoes = cartoes.filter((c) => !recentes.tira(c.x, c.z, 0.05));
+    flores = flores.filter((fl) => !recentes.tira(fl.x, fl.z, 0));
+  }
+
   const plantarEm = chao
     ? (x: number, z: number): number => chao(x, z) - 0.02
     : (x: number, z: number): number => alturaEm(campos.alturaCampo, x, z) - 0.02;
@@ -479,7 +491,9 @@ export function instanciarGrama(
     const u = clamp01((t.escala - 0.8) / 0.45);
     return g.altura[0] + (g.altura[1] - g.altura[0]) * u;
   };
-  const matrizesTufos = new Float32Array(tufos.length * 16);
+  const soltos = recentes?.tufos ?? [];
+  const totalTufos = tufos.length + soltos.length;
+  const matrizesTufos = new Float32Array(totalTufos * 16);
   const deitar = opcoes.deitarNaAgua;
   for (let i = 0; i < tufos.length; i++) {
     const t: Tufo = tufos[i];
@@ -500,6 +514,9 @@ export function instanciarGrama(
       tombo
     );
   }
+
+  const alturaMedia = (g.altura[0] + g.altura[1]) / 2;
+  soltos.forEach((s, i) => compor(matrizesTufos, tufos.length + i, s.x, s.y, s.z, s.giro, s.tam, alturaMedia * s.tam, s.tam, s.tombo));
 
   // --- flores --------------------------------------------------------------
   const matrizesFlores = new Float32Array(flores.length * 16);
@@ -555,7 +572,7 @@ export function instanciarGrama(
   const yMin = new Float32Array(nb).fill(Infinity);
   const yMax = new Float32Array(nb).fill(-Infinity);
   const c = ordenarPorBalde(matrizesCartoes, cartoes.length, nb, baldeDe, yMin, yMax);
-  const t = ordenarPorBalde(matrizesTufos, tufos.length, nb, baldeDe, yMin, yMax);
+  const t = ordenarPorBalde(matrizesTufos, totalTufos, nb, baldeDe, yMin, yMax);
   const fl = ordenarPorBalde(matrizesFlores, flores.length, nb, baldeDe, yMin, yMax);
   // R5b: o nível da água do junco vai junto dos tons (4º número) e se separa
   // depois da ordem.
@@ -583,7 +600,7 @@ export function instanciarGrama(
     matrizesCartoes: c.matrizes,
     cartoes: cartoes.length,
     matrizesTufos: t.matrizes,
-    tufos: tufos.length,
+    tufos: totalTufos,
     matrizesFlores: fl.matrizes,
     flores: flores.length,
     matrizesBeira: be.matrizes,

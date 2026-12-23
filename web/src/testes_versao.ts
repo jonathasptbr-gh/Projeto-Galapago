@@ -5,6 +5,7 @@ import { definirCartaoAjustadoCopas, definirCopaCaidaRala } from './flora_detalh
 import { ATRIBUTOS_COMPACTOS } from './atributos_compactos';
 import { ALTURA_JANELA, LARGURA_JANELA } from './sim/mapa/campo';
 import { MARGEM_JANELA } from './sim/mapa/gerenciador';
+import { ARVORE_CAIDA } from './sim/arvore_deitada';
 import { MONTANHA } from './sim/mapa/montanha';
 import { CAMERA_FRENTE } from './sim/camera3d';
 import { CONTATO_CORRIDA } from './sim/contato';
@@ -142,6 +143,12 @@ export const TESTES_LIGA_DESLIGA: readonly TesteLigaDesliga[] = [
     botao: 'testeCopaCaida', nome: 'COPA CAÍDA', param: 'copaCaida', chave: 'galapago-teste-copa-caida',
     ler: () => OTIM.copaCaidaRala, escrever: (_a, on) => { definirCopaCaidaRala(on); },
     sim: '50 %', nao: '70 %',
+  },
+  {
+    // R36 e R37: a caída recente com touceira de grama, cova e o tronco com galhos da espécie, contra a de antes.
+    botao: 'testeArvoreCaida', nome: 'ÁRVORE CAÍDA', param: 'arvoreCaida', chave: 'galapago-teste-arvore-caida-r37', sim: 'NOVA', nao: 'ANTIGA',
+    ler: () => ARVORE_CAIDA.nova, escrever: (_a, on) => { ARVORE_CAIDA.nova = on; },
+    recarrega: true,
   },
   {
     // AG1b: a espuma, o anel e o V do rastro na seção do objeto na linha

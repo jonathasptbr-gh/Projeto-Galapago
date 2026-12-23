@@ -62,6 +62,7 @@ import { PROF_NADO, VAU_RASO, alturaNaAgua, fatorVau, fundoDoFio, type Agua } fr
 import { AlturaDoCorpo, type Apoio } from './sim/altura_corpo';
 import { abrigoDeCaidas, caidaMaisPerto, ponteDeCaidas, pontoDeVista, troncoAntigoEm, type FormaCaida, type TipoCaida } from './sim/caidas';
 import { caidaProvavel, cascaDaArvore, galhoDaArvore } from './sim/flora_plano';
+import { ARVORE_CAIDA } from './sim/arvore_deitada';
 import { DENSIDADE_SUB_BOSQUE_JOGO } from './sim/mapa/preparo';
 import { CHAO_MATA } from './sim/chao_mata';
 import { MONTANHA, encostaSemPlanta } from './sim/mapa/montanha';
@@ -3380,6 +3381,8 @@ function novoWorkerPreparo(): Worker {
   w.postMessage({ fatorChaoMata: CHAO_MATA.fator });
   // M0: o Worker gera o mesmo chão da thread principal.
   w.postMessage({ montanhaLigada: MONTANHA.ligada });
+  // R37: e as mesmas árvores caídas (a grama abre a cova delas).
+  w.postMessage({ arvoreCaidaNova: ARVORE_CAIDA.nova });
   return w;
 }
 

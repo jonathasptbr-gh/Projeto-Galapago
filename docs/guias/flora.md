@@ -172,21 +172,23 @@ Um **cone** nasce no animal e abre até a câmera; a copa e o tronco dentro dele
 
 ## Árvores caídas
 
-Arquivos: `sim/caidas.ts`, `sim/caidos_malha.ts`, `sim/copa_deitada.ts`, `copa_caida_view.ts`
+Arquivos: `sim/caidas.ts`, `sim/caidos_malha.ts`, `sim/arvore_deitada.ts`, `sim/copa_deitada.ts`, `copa_caida_view.ts`
 
 Dados: `caidas.json`
 
 Há dois tipos, sorteados pela célula (`caidaRecente`, `proporcao_recente`). A caída não envelhece. As que deitam dentro do rio são sempre antigas.
 
-- **Recente:** casca fresca, três pernadas, torrão de terra com raízes de pé na ponta e a **copa deitada**. O tronco é desenhado um pouco erguido (`RECENTE.ergue`), senão a grama o cobria; a forma do contato não sobe.
+- **Recente** ([`arvore_deitada.ts`](../../web/src/sim/arvore_deitada.ts)): a árvore da espécie deitada, touceira (raízes de pé, com tufos da grama do jogo, que a clareira não tira), tronco da árvore em pé com os galhos (o fuste engrossa até o raio do contato) e copa.
+  O desenho acompanha a encosta (`assenta`), menos na ponte; contato, ponte e abrigo não.
+- **Cova** (`covaDaCaida`): malha rasa atrás da touceira, no plano do chão dali, sem grama nem planta dentro (pedra fica). É só desenho: não muda relevo, água nem save. Não abre em degrau nem com a borda na água.
 - **Antiga:** só o tronco, sem torrão. São a malha da oficina, reduzida (`ESCALA_CAIDO`), e três geradas no jogo: longa com tocos e um galho, arrancada com raízes nuas, partida com o pedaço oco.
 - **Galho caído:** haste seca com ramos, enfeite sem sombra nem contato.
 
-**Copa deitada** ([`copa_deitada.ts`](../../web/src/sim/copa_deitada.ts)): é a copa em pé da árvore mais perto (até 8 u; sem nenhuma, a da forma do lugar), na qualidade do jogo, virada ao longo do tronco e espremida para caber (`COPA_DEITADA`).
+**Copa deitada** ([`copa_deitada.ts`](../../web/src/sim/copa_deitada.ts)): é a copa em pé da árvore mais perto (até 8 u; sem nenhuma, a da forma do lugar), na qualidade do jogo, virada ao longo do tronco: guarda a abertura e achata só a altura.
 
 - Leva metade das folhas (`COPA_DEITADA.folhas`), porque inteira lia densa. O botão **COPA CAÍDA** (⚙ › TESTES DA VERSÃO) compara com a fração de antes (`folhasAntes`).
 - No salgueiro as cortinas escorrem do galho até o capim (`TOPO_DO_CAPIM`).
-- Segue estação, neve e queda da espécie. Não tem vento, curva, pêndulo, pré-passe nem sombra; a beira abre quando o animal passa.
+- Segue estação, neve e queda da espécie; o sorteio das folhas que ficam volta a cobrir 0–1 (`rarearCopa`), senão o outono a despia antes da árvore em pé. Não tem vento, curva, pêndulo, pré-passe nem sombra; a beira abre quando o animal passa.
 - Sem copa nenhuma no asset, a caída nasce antiga.
 
 **Para que serve** (`formasDeCaidas`; na janela, `cena.caidas()`):
@@ -197,10 +199,11 @@ Há dois tipos, sorteados pela célula (`caidaRecente`, `proporcao_recente`). A 
 
 **Quantas:** `caidas.json` tem a chance no chão, a do rio e a **ponte como raridade**: a caída que deitaria sobre água ou vala só fica numa parte das vezes (`ponteFica`).
 
-**Conferir:** ⚙ › TELEPORTE › LUGARES › **LEVAR À CAÍDA RECENTE**, **ANTIGA** ou **À PONTE**. Sem nenhuma na janela, leva ao candidato provável (`caidaProvavel`) e pede para apertar de novo.
+**Conferir:** ⚙ › TELEPORTE › LUGARES › **LEVAR À CAÍDA RECENTE**, **ANTIGA** ou **À PONTE**; em TESTES DA VERSÃO, **ÁRVORE CAÍDA** (`ARVORE_CAIDA`) compara com o tronco liso e torrão. Sem nenhuma na janela, leva ao candidato provável (`caidaProvavel`) e pede para apertar de novo.
 
 **Armadilhas:**
 
+- A grama e a flora acham as recentes pela mesma regra (`lugarNoChao`, `recentesDaRegiao`): filtro posto só num lado deixa cova com grama ou buraco sem cova.
 - Quatro contas leem a mesma forma: desenho, contato, abrigo e ponte. Mudar raio ou comprimento da malha pede mudar `RAIO_CAIDO` e a medida da forma.
 - Copa deitada feita de cartões próprios foi recusada: não parecia a folhagem da mata.
 - As chances são baixas porque o operador achou caídas em excesso.

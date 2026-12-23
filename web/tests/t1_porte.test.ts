@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { formaDaCaida } from '../src/sim/arvore_deitada';
 import { gerarJanela } from '../src/sim/mapa/janela';
 import { gerarVegetacao, type ArvoreMapa } from '../src/sim/mapa/vegetacao';
 import { JANELAS_3_SEMENTES as JANELAS, janelaComVegetacao } from './apoio/janelas_flora';
@@ -157,12 +158,12 @@ describe('T1 — troncos caídos e galhos', () => {
             maiorTronco = Math.max(maiorTronco, 2 * raioDoTronco(g.malha) * potencial);
             maiorAltura = Math.max(maiorAltura, topoDaMalha(g.malha) * escalaY(fl.matrizes, k));
           } else if (g.tipo === 'tronco_caido') {
-            maiorCaido = Math.max(maiorCaido, diametroDoCaido(g.malha) * escalaX(fl.matrizes, k));
-            maisLongo = Math.max(maisLongo, COMPRIMENTO_CAIDO[g.malha] * escalaX(fl.matrizes, k));
+            maiorCaido = Math.max(maiorCaido, diametroDoCaido(formaDaCaida(g.malha)) * escalaX(fl.matrizes, k));
+            maisLongo = Math.max(maisLongo, COMPRIMENTO_CAIDO[formaDaCaida(g.malha)] * escalaX(fl.matrizes, k));
           }
         }
         // R6: a recente é uma versão à parte (rara: no máximo 1 por chunk, fora das 2 antigas).
-        if (g.tipo === 'tronco_caido') { if (g.malha.includes('recente')) recentes++; else caidos++; vistas?.add(g.malha); }
+        if (g.tipo === 'tronco_caido') { if (g.malha.includes('recente')) recentes++; else caidos++; vistas?.add(formaDaCaida(g.malha)); }
         if (g.tipo === 'galho') { galhos++; vistas?.add(g.malha); }
       }
       expect(caidos).toBeLessThanOrEqual(2);

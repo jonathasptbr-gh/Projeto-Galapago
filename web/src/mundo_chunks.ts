@@ -64,6 +64,7 @@ import {
   craterasDoChunk,
   criarSistemaFlora,
   entradaFloraDoChunk,
+  vegetacaoEmVolta,
   resumoDaFlora,
   type CenaFlora,
   type FloraAsset,
@@ -1577,6 +1578,7 @@ export async function construirCenaJanela(
     const entradaFlora = entradaFloraDoChunk(cx, cz, TAMANHO_CHUNK, vegetacaoJanela);
     const vegetacaoFlora = entradaFlora.vegetacao;
     const poisDoChunk = entradaFlora.poisDoChunk;
+    const floraDaGrama = { vegetacao: vegetacaoEmVolta(cx, cz, TAMANHO_CHUNK, vegetacaoJanela), densidadeSub: DENSIDADE_SUB_BOSQUE_JOGO };
     // A altura de POIs e flora sai do relevo DO CHUNK (o mesmo em qualquer
     // janela); antes do terreno montado, do campo da janela.
     const chaoDoChunk = (x: number, z: number): number =>
@@ -1740,7 +1742,7 @@ export async function construirCenaJanela(
         // T6: lote semeado antes de um selo que alcança este chunk plantaria a
         // grama no chão velho (flutuando sobre a cratera, enterrada no aterro).
         if (lote && edicoesTocamChunk(edicoesRelevo(), baseSelos ?? mapaJanela.edicoesGrama ?? 0, cx, cz)) lote = null;
-        if (!lote) lote = gramaDosChunks([[cx, cz]], mapaJanela.semente, memo, mapaJanela.relevo, estiloChao)[0].lote;
+        if (!lote) lote = gramaDosChunks([[cx, cz]], mapaJanela.semente, memo, mapaJanela.relevo, estiloChao, floraDaGrama)[0].lote;
         medicao.gramaMs += performance.now() - t;
       },
       () => {
@@ -2113,7 +2115,7 @@ export async function construirCenaJanela(
 
     const floraJanela = (): CenaFlora | null => {
       if (!sistemaFlora) return null;
-      const contagens = { tronco: 0, copa: 0, samambaia: 0, sub_bosque: 0, rocha: 0, tronco_caido: 0, galho: 0, raiz: 0, beira: 0, arbusto: 0, copa_caida: 0 };
+      const contagens = { tronco: 0, copa: 0, samambaia: 0, sub_bosque: 0, rocha: 0, tronco_caido: 0, galho: 0, raiz: 0, beira: 0, arbusto: 0, copa_caida: 0, cova: 0 };
       let arvores = 0;
       let subBosque = 0;
       let triangulos = 0;
@@ -2405,7 +2407,7 @@ export async function construirCenaJanela(
       ([cx, cz]) => !cache.has(chaveDe(cx, cz))
     );
     // Com o campo da janela (T6: já editado), a grama planta no chão de verdade.
-    const gramaChunks = gramaDosChunks(faltando, novoMapa.semente, undefined, novoMapa.relevo, estiloChao);
+    const gramaChunks = gramaDosChunks(faltando, novoMapa.semente, undefined, novoMapa.relevo, estiloChao, { vegetacao: dadosVegetacao, densidadeSub: DENSIDADE_SUB_BOSQUE_JOGO });
     novoMapa.edicoesGrama = (novoMapa.relevo as CampoEditavel | undefined)?.edicoes ?? 0;
     const prep = criarConteudo(novoMapa, novoMundo, { vegetacao: dadosVegetacao, gramaChunks });
     while (!prep.passo(Infinity)) {

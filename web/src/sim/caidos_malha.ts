@@ -71,7 +71,7 @@ const SECO_CLARO = '#9a8370';
 const TERRA = '#4a3626';
 const TERRA_CLARA = '#6e5238';
 
-class Oficina {
+export class Oficina {
   v: number[] = [];
   c: string[] = [];
   n: number[] = [];
@@ -298,7 +298,7 @@ const SECA_CLARA = '#a39280';
  * rente ao chão, meio enterrada). Afina de `r0` a `r1`; `ponta` fina (cone) ou
  * quebrada (o resto grosso, madeira clara à mostra).
  */
-function raiz(o: Oficina, de: V3, dir: V3, comp: number, r0: number, r1: number, opc: {
+export function raiz(o: Oficina, de: V3, dir: V3, comp: number, r0: number, r1: number, opc: {
   segs: number; lados: number; queda: number; chao?: number; ponta: 'fina' | 'quebrada'; cor: [string, string]; r: () => number;
 }): void {
   const d = unit(dir);
@@ -330,7 +330,7 @@ function raiz(o: Oficina, de: V3, dir: V3, comp: number, r0: number, r1: number,
   }
 }
 
-const entre = (r: () => number, [a, b]: readonly [number, number]): number => a + (b - a) * r();
+export const entre = (r: () => number, [a, b]: readonly [number, number]): number => a + (b - a) * r();
 
 /**
  * R6 — a raizeira sem torrão (antiga): do pé do tronco (`anel` na ponta da
@@ -521,11 +521,11 @@ function torraoRecente(o: Oficina, c0: V3, r: () => number): void {
   }
 }
 
-const RAIZ = '#5a4130';
+export const RAIZ = '#5a4130';
 const RAIZ_CLARA = '#86694c';
 
 /** Torrão: pirâmide dupla torta de terra (6 triângulos), normal para fora. */
-function torrao(o: Oficina, c: V3, tam: number, r: () => number): void {
+export function torrao(o: Oficina, c: V3, tam: number, r: () => number): void {
   const giro = r() * TAU;
   const anel: V3[] = [0, 1, 2].map((i) => {
     const a = giro + (TAU * i) / 3;

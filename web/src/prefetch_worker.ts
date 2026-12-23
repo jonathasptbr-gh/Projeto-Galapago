@@ -24,6 +24,7 @@ import type { ResumoFlora } from './sim/flora_plano';
 import estiloJson from '../../dados/estilo.json';
 import { lerEstilo } from './estilo';
 import { definirFatorChaoMata } from './sim/chao_mata';
+import { ARVORE_CAIDA } from './sim/arvore_deitada';
 import { MONTANHA } from './sim/mapa/montanha';
 
 /**
@@ -51,6 +52,11 @@ export interface MensagemChaoMata {
 /** M0: a opção MONTANHA da thread principal, mandada quando o Worker nasce. */
 export interface MensagemMontanha {
   montanhaLigada: boolean;
+}
+
+/** R37: a opção ÁRVORE CAÍDA da thread principal, mandada quando o Worker nasce. */
+export interface MensagemArvoreCaida {
+  arvoreCaidaNova: boolean;
 }
 
 /**
@@ -107,7 +113,7 @@ const pares = new ParesGuardados<{ mapa: DadosJanelaPreparados['mapa']; vegetaca
 
 const escopo = self as unknown as DedicatedWorkerGlobalScope;
 
-escopo.onmessage = (ev: MessageEvent<PedidoPreparo | MensagemResumoFlora | MensagemChaoMata | MensagemMontanha>) => {
+escopo.onmessage = (ev: MessageEvent<PedidoPreparo | MensagemResumoFlora | MensagemChaoMata | MensagemMontanha | MensagemArvoreCaida>) => {
   if ('resumoFlora' in ev.data) {
     resumoFlora = ev.data.resumoFlora;
     return;
@@ -118,6 +124,10 @@ escopo.onmessage = (ev: MessageEvent<PedidoPreparo | MensagemResumoFlora | Mensa
   }
   if ('montanhaLigada' in ev.data) {
     MONTANHA.ligada = ev.data.montanhaLigada;
+    return;
+  }
+  if ('arvoreCaidaNova' in ev.data) {
+    ARVORE_CAIDA.nova = ev.data.arvoreCaidaNova;
     return;
   }
   const { id, origemX, origemZ, semente, chunks, edicoes, estatico, soChunks } = ev.data;

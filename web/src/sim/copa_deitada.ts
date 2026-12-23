@@ -19,9 +19,10 @@
  *   muda.
  * - **Assenta**: a altura é espremida entre `COPA_DEITADA.base` (um pouco
  *   abaixo do topo do capim: o lado de baixo da copa amassou no chão) e
- *   `COPA_DEITADA.topo`; o comprimento e a largura vão à medida da copa
- *   deitada (`COPA_CAIDA`, a que o abrigo e o contato usam), com a escala
- *   presa em `COPA_DEITADA.escala` para o cartão de ramo não encolher demais.
+ *   `COPA_DEITADA.topo`; o comprimento e a largura guardam a proporção
+ *   da copa em pé, na escala do tronco (`sim/arvore_deitada`). No desenho
+ *   ANTIGA, vão à medida de `COPA_CAIDA` (a do abrigo e do contato), com a
+ *   escala presa em `COPA_DEITADA.escala`.
  *   O billboard do miolo não muda de tamanho (abre na tela, pela escala da
  *   instância): o tufo fica do tamanho do da mata.
  * - **Normal**: a inversa transposta da escala (a normal esférica da copa
@@ -44,7 +45,8 @@
  * RT2 (TG2, operador: "ainda densa"): ~50 % (`COPA_DEITADA.folhas`), com a
  * de 70 % ao lado para o operador comparar (`OTIM.copaCaidaRala`).
  */
-import { COPA_CAIDA, PREFIXO_COPA_CAIDA, TOPO_DO_CAPIM, type FormaCopaCaida } from './caidos_malha';
+import { COPA_CAIDA, PREFIXO_COPA_CAIDA, RECENTE, TOPO_DO_CAPIM, type FormaCopaCaida } from './caidos_malha';
+import { SEP, achatarEm, eixoDeitadoEm, pontoDeitado, type MedidaDeitada } from './arvore_deitada';
 
 /** Medidas da copa deitada (u, escala 1 da instância). */
 export const COPA_DEITADA = {
@@ -70,17 +72,14 @@ export const COPA_DEITADA = {
   folhasAntes: 0.7,
 } as const;
 
-/** Separador do nome: `Copas_caidas_<forma>@Folhas_<Espécie>_<n>`. */
-const SEP = '@';
-
-/** O nome da malha da copa deitada; sem a copa da espécie, só o da forma (a caída fica antiga). */
+/** O nome da malha da copa deitada (`Copas_caidas_<forma>@Folhas_<Espécie>_<n>`); sem a copa da espécie, só o da forma (a caída fica antiga). */
 export function nomeDaCopaCaida(forma: FormaCopaCaida, copa?: string | null): string {
   return copa ? `${PREFIXO_COPA_CAIDA}_${forma}${SEP}${copa}` : `${PREFIXO_COPA_CAIDA}_${forma}`;
 }
 
 /** Lê o nome: a malha da forma (`Copas_caidas_<forma>`) e a copa da espécie, se houver. */
 export function lerNomeDaCopaCaida(nome: string): { base: string; copa: string | null } {
-  const i = nome.indexOf(SEP);
+  const i = nome.startsWith(PREFIXO_COPA_CAIDA) ? nome.indexOf(SEP) : -1;
   return i < 0 ? { base: nome, copa: null } : { base: nome.slice(0, i), copa: nome.slice(i + 1) };
 }
 
@@ -121,13 +120,18 @@ export function rarearCopa<M extends MalhaCopaDeitavel>(m: M, folhas: number = C
   };
   const out = { ...m, v: por(m.v, 3)!, n: por(m.n, 3)!, c: por(m.c, 1)! };
   if (m.uv) out.uv = por(m.uv, 2);
-  if (m.b) out.b = por(m.b, 4);
+  // B53: os que ficam são os de sorteio baixo, que o outono derruba primeiro; espalhado de
+  // novo em 0–1, a caída perde as folhas no ritmo da árvore de pé, e não toda na metade dele.
+  if (m.b) out.b = por(m.b, 4)!.map((x, i) => (i % 4 === 3 ? x / folhas : x));
   if (m.p) out.p = por(m.p, 3);
   return out;
 }
 
-/** A copa deitada (mesmo tipo da de entrada, sem o pêndulo e com a fração `folhas` das folhas, B49c/RT2) e `tri`. */
-export function deitarCopa<M extends MalhaCopaDeitavel>(emPe: M, folhas: number = COPA_DEITADA.folhas): Omit<M, 'p'> & { tri: number } {
+/**
+ * A copa deitada (mesmo tipo da de entrada, sem o pêndulo e com a fração `folhas` das folhas, B49c/RT2) e `tri`.
+ * R37: com a `medida`, ela segue os galhos da árvore deitada inteira (`sim/arvore_deitada`) e guarda a abertura da de pé.
+ */
+export function deitarCopa<M extends MalhaCopaDeitavel>(emPe: M, folhas: number = COPA_DEITADA.folhas, medida: MedidaDeitada | null = null): Omit<M, 'p'> & { tri: number } {
   // A faixa da copa em pé (a inteira: a medida e a compressão não mudam com o B49c):
   // a altura pelo galho (a cortina conta de onde pende) e o raio.
   let y0 = Infinity, y1 = -Infinity, x0 = Infinity, x1 = -Infinity, r = 0;
@@ -144,13 +148,16 @@ export function deitarCopa<M extends MalhaCopaDeitavel>(emPe: M, folhas: number 
   const queda = (i: number): number => (m.p ? Math.max(0, m.p[i * 3]) : 0);
   const { meioComprimento: A, meiaLargura: B, base, topo, escala, chao } = COPA_DEITADA;
   const presa = (s: number): number => Math.min(escala[1], Math.max(escala[0], s));
-  const sX = presa(A / Math.max((y1 - y0) / 2, 1e-3));
-  const sZ = presa(B / Math.max(r, 1e-3));
+  const sX = medida ? medida.k : presa(A / Math.max((y1 - y0) / 2, 1e-3));
+  const sZ = medida ? medida.k : presa(B / Math.max(r, 1e-3));
   const sY = (topo - base) / Math.max(x1 - x0, 1e-3);
   const yMeio = (y0 + y1) / 2;
   /** Em pé → deitada: X = altura, Y = lado (−x) espremido, Z = z. */
-  const deitar = (x: number, y: number, z: number): [number, number, number] =>
-    [(y - yMeio) * sX, base + (x1 - x) * sY, z * sZ];
+  const deitar = (x: number, y: number, z: number): [number, number, number] => {
+    if (!medida) return [(y - yMeio) * sX, base + (x1 - x) * sY, z * sZ];
+    const g = pontoDeitado(medida, x, y, z, base);
+    return [g[0] - RECENTE.centroCopa, g[1], g[2]];
+  };
   const v: number[] = new Array(nv * 3);
   const n: number[] = new Array(nv * 3);
   for (let i = 0; i < nv; i++) {
@@ -173,7 +180,8 @@ export function deitarCopa<M extends MalhaCopaDeitavel>(emPe: M, folhas: number 
     v[i * 3 + 1] = p[1];
     v[i * 3 + 2] = p[2];
     // A normal pela inversa transposta (rotação × escala): (n.y/sX, −n.x/sY, n.z/sZ).
-    const nx = m.n[i * 3 + 1] / sX, ny = -m.n[i * 3] / sY, nz = m.n[i * 3 + 2] / sZ;
+    const s = medida ? medida.k * achatarEm(medida, eixoDeitadoEm(p[0] + RECENTE.centroCopa), -x, base) : sY;
+    const nx = m.n[i * 3 + 1] / sX, ny = -m.n[i * 3] / s, nz = m.n[i * 3 + 2] / sZ;
     const nl = Math.hypot(nx, ny, nz) || 1;
     n[i * 3] = nx / nl;
     n[i * 3 + 1] = ny / nl;
