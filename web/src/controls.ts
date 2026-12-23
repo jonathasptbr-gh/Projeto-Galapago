@@ -3,7 +3,7 @@ import { CAMERA_FRENTE, FRENTE_MAX, type VistaDaFrente } from './sim/camera3d';
 import { MARGEM_JANELA } from './sim/mapa/gerenciador';
 import { A_MAIS_MAX } from './sim/vista_larga';
 import { CameraVista } from './camera_vista';
-import { MARGEM_PROXIMA, cameraProxima, fimDoVeu, olhoDaVista, type VistaProxima } from './sim/camera_proxima';
+import { MARGEM_PROXIMA, cameraProxima, fimDoVeu, folgaDoLonge, olhoDaVista, type VistaProxima } from './sim/camera_proxima';
 
 const DEG = Math.PI / 180;
 /** A mola que leva o foco ao alvo: rigidez e freio. */
@@ -285,6 +285,18 @@ export class CameraRig {
     return {
       distancia: this.distance, olho: this.camera.olho, yaw: this.yaw, pitch, cima: this.camera.top, lado: this.camera.right,
     };
+  }
+
+  /** O rumo da câmera ao ponto (cena), em `out`: um só na ortográfica, o do ponto na perspectiva. */
+  rumoDoOlhar(x: number, y: number, z: number, out: THREE.Vector3): THREE.Vector3 {
+    if (this.camera.olho === Infinity) return this.camera.getWorldDirection(out);
+    return out.set(x, y, z).sub(this.camera.position).normalize();
+  }
+
+  /** Quantas vezes menor que no plano dela o ponto (cena) aparece na tela. */
+  folgaDoPonto(x: number, y: number, z: number): number {
+    const p = this.camera.position, b = this.back;
+    return folgaDoLonge((p.x - x) * b.x + (p.y - y) * b.y + (p.z - z) * b.z, this.camera.olho);
   }
 
   /**

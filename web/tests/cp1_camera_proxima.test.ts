@@ -5,6 +5,7 @@ import { ABERTURA_GRAUS, ALCANCE, CAMERA_PROXIMA, DESCE_MAX, faixaDoSumico, form
 import { pxPorUnidade } from '../src/sombra_cache';
 import { SEM_OCLUSAO_PADRAO, pitchSemOclusao } from '../src/sim/camera3d';
 import { MARGEM_JANELA } from '../src/sim/mapa/gerenciador';
+import { pontoVisto } from '../src/sim/marca';
 import { Rng } from '../src/sim/rng';
 
 const TELAS = [[390, 844], [844, 390]] as const;
@@ -146,6 +147,30 @@ describe('CP1: ligada', () => {
         const n = naTela(rig, p.x, p.y, p.z);
         expect(((n.x + 1) / 2) * tela[0]).toBeCloseTo(x, 3);
         expect(((1 - n.y) / 2) * tela[1]).toBeCloseTo(y, 3);
+      }
+    }
+  });
+
+  it('o dedo sobre um bicho, em qualquer canto e altura, cai onde a conta diz que ele é visto; longe, a folga cresce como ele encolhe', () => {
+    const r = new Rng(33);
+    for (const on of [true, false]) {
+      ligar(on);
+      for (let i = 0; i < 300; i++) {
+        const tela = TELAS[i % 2], yaw = r.range(-3, 3);
+        const rig = vista(tela, 6, yaw);
+        const rect = { left: 0, top: 0, width: tela[0], height: tela[1] };
+        // o pé no chão que a tela mostra, o chão dele até 1 u acima ou abaixo do dela
+        const pe = rig.screenToGround(r.range(0, tela[0]), r.range(0, tela[1]), rect, 1)!;
+        const y = 1 + r.range(-1, 1.5);
+        const n = naTela(rig, pe.x, y, pe.z);
+        const dedo = rig.screenToGround(((n.x + 1) / 2) * tela[0], ((1 - n.y) / 2) * tela[1], rect, 1)!;
+        const visto = pontoVisto({ x: pe.x, y: pe.z }, y - 1, rig.rumoDoOlhar(pe.x, y, pe.z, new THREE.Vector3()), 1);
+        expect(visto.x).toBeCloseTo(dedo.x, 4);
+        expect(visto.y).toBeCloseTo(dedo.z, 4);
+        const lado = (x: number, h: number, z: number): number =>
+          naTela(rig, x + 0.1 * Math.cos(yaw), h, z - 0.1 * Math.sin(yaw)).x - naTela(rig, x, h, z).x;
+        const encolhe = lado(3, 1, -7) / lado(pe.x, y, pe.z);
+        expect(rig.folgaDoPonto(pe.x, y, pe.z)).toBeCloseTo(Math.min(3, Math.max(1, encolhe)), 4);
       }
     }
   });

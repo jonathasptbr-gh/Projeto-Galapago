@@ -160,7 +160,7 @@ Arquivos: `camera_vista.ts`, `sim/camera_proxima.ts`
 - **Véu:** o mundo some na cor do horizonte antes de `ALCANCE`, ou antes da borda da janela do mapa (`fimDoVeu`); o plano de longe corta ali, e é isso que limita o custo na beira do paredão.
   - A janela troca mais cedo (`MARGEM_PROXIMA`), e na descida a vista baixa até achar chão (`pitchComChao`).
 - **Copa e tronco diante dela** somem pela distância à câmera (`faixaDoSumico`), por manchas presas ao mundo; a sombra fica. Arbusto e sub-bosque não somem.
-- **Toque:** o bicho e a comida longe aparecem menores, e a folga do dedo cresce com a distância (`folgaDoLonge`).
+- **Toque:** o bicho e a comida longe aparecem menores, e a folga do dedo cresce com a distância (`CameraRig.folgaDoPonto`).
 - **Sombra:** o mapa guardado, o preso ao mundo e a tesoura valem iguais. O atraso do sol se mede no chão mais perto da câmera (`chaoPerto`), o maior da tela: o mapa inteiro todo quadro começa um pouco mais cedo na pinça.
 
 **Conferir:** `cp1_camera_proxima.test.ts` e o e2e `sombra_teto`.
