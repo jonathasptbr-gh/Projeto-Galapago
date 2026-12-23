@@ -19,6 +19,7 @@ import { estadoRecorte, ligarRecorteDeChunks } from './recorte_chunks';
 import type { World } from './world';
 import { Ceu } from './ceu_view';
 import { atualizarFolhagem } from './folhagem_view';
+import { atualizarUrze } from './urze_view';
 import { arvoresDeFrutoPerto, atualizarFrutos, estadoRecorteFrutos, ligarRecorteDeFrutos, procurarComida, refazerFrutos } from './frutos_view';
 import { atualizarFolhasDoChao } from './folhas_chao_view';
 import { naBeira } from './sim/comer';
@@ -4708,6 +4709,7 @@ function loop(now: number): void {
     );
     // Item 2: frutos das árvores pelo calendário (`sim/frutos`).
     atualizarFrutos(fracaoDoAno(et));
+    atualizarUrze(fracaoDoAno(et));
     // R32: a folha seca que já caiu.
     atualizarFolhasDoChao(fracaoDoAno(et));
     desempenho.marca(F.ceu);

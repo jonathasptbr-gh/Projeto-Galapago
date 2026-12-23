@@ -3,9 +3,9 @@
  * campo alto e do prado. A malha, gerada em código, e a regra de onde nasce.
  * Não dá fruto, não esconde e não barra. Puro e determinístico.
  */
-import { misturarHex } from './cor';
+import { facePlanta, type MalhaPlanta } from './face_planta';
 import { sorteio } from './rng';
-import type { V3 } from './v3';
+import { cruz, mul, soma, sub, unit, type V3 } from './v3';
 import { climaEm } from './mapa/beira_plantas';
 import { MONTANHA, pesoDaMontanha, somaDaMontanha } from './mapa/montanha';
 import { hash2, ruidoValor, smoothstep } from './mapa/ruido';
@@ -15,46 +15,79 @@ import { SERRA_VIVA, serraEm, urzeNaSerra } from './mapa/serra_viva';
 export const URZE = { fora: false };
 
 export const PREFIXO_URZE = 'Urze';
-export const VARIANTES_URZE = 2;
-/** Raminhos por touceira e flores por raminho (um triângulo cada). */
-const RAMOS = 32;
-const FLORES = 6;
-/** Raio (u) da touceira na escala 1. */
+/** Raio (u) da touceira cheia na escala 1. */
 const RAIO = 0.72;
 
-const COR_PE = '#2e3b22', COR_FOLHA = '#56683a', COR_FLOR = ['#a24fd2', '#b96ce0', '#8f3fc2', '#c98be0'] as const;
+/** Uma idade da planta: hastes, alcance e altura (u), e o miolo que a velha abre (fração do raio). */
+interface Idade { hastes: number; raio: number; alto: number; miolo: number; troncos: number }
+const IDADES: readonly Idade[] = [
+  { hastes: 26, raio: 0.52, alto: 0.42, miolo: 0, troncos: 4 },
+  { hastes: 45, raio: RAIO, alto: 0.56, miolo: 0, troncos: 8 },
+  { hastes: 44, raio: 0.84, alto: 0.48, miolo: 0.34, troncos: 8 },
+];
+export const VARIANTES_URZE = IDADES.length;
+/** Meia largura (u) da fita da haste: as agulhas e os sininhos cabem nela. */
+const FITA = 0.066;
 
-export interface MalhaUrze { v: number[]; c: string[]; tri: number }
+const COR_LENHO = ['#4a3427', '#755239'] as const, COR_FLOR = ['#a8489f', '#b26cc6', '#7f4cb8'] as const;
 
-/** Uma touceira: raminhos verdes em pé, cada um com as flores miúdas em volta da ponta. */
+/** A touceira: `h` leva, por vértice, o lado da fita (0..1), a altura na haste (0..1) e o sorteio dela (0 = tronco, sem recorte). */
+export interface MalhaUrze extends MalhaPlanta { h: number[] }
+
+const entre = (a: V3, b: V3, t: number): V3 => soma(mul(a, 1 - t), mul(b, t));
+
+/**
+ * Uma touceira de *Calluna*: de um pé só saem troncos finos e deitados, que se
+ * abrem em hastes arqueadas. Cada haste são duas fitas cruzadas (a segunda, só na metade de cima); o material
+ * (`urze_view`) recorta nelas o talo, as agulhas e a espiga de sininhos.
+ */
 export function malhaUrze(variante: number): MalhaUrze {
-  const r = sorteio(0x0e2e + variante * 7919), v: number[] = [], c: string[] = [];
-  // Frente horária vista de cima e de fora, a convenção do asset.
-  const ramo = (pe: V3, topo: V3, raio: number, giro: number): void => {
-    for (let i = 0; i < 3; i++) {
-      const a = giro + (i * Math.PI * 2) / 3, b = giro + ((i + 1) * Math.PI * 2) / 3;
-      v.push(pe[0] + Math.cos(a) * raio, pe[1], pe[2] + Math.sin(a) * raio, pe[0] + Math.cos(b) * raio, pe[1], pe[2] + Math.sin(b) * raio, ...topo);
-      c.push(COR_PE, COR_PE, COR_FOLHA);
-    }
+  const r = sorteio(0x0e2e + variante * 7919), m: MalhaUrze = { v: [], c: [], n: [], tri: 0, h: [] };
+  const { hastes, raio, alto, miolo, troncos } = IDADES[variante];
+  const cheia = (p: V3): V3 => unit([p[0] / raio, 0.75, p[2] / raio]);
+  const tronco = (pe: V3, ponta: V3, meia: number, giro: number): void => {
+    const lado = mul(unit(cruz(unit(sub(ponta, pe)), [Math.cos(giro), 0.35, Math.sin(giro)])), meia);
+    facePlanta(m, [soma(pe, lado), sub(pe, lado), ponta], [COR_LENHO[0], COR_LENHO[0], COR_LENHO[1]], cheia(ponta));
+    m.h.push(0.5, 0, 0, 0.5, 0, 0, 0.5, 0, 0);
   };
-  const flor = (p: V3, raio: number, giro: number, cor: string): void => {
-    for (let i = 0; i < 3; i++) {
-      const a = giro + (i * Math.PI * 2) / 3;
-      v.push(p[0] + Math.cos(a) * raio, p[1] + (i === 0 ? -0.6 : 0.2) * raio, p[2] + Math.sin(a) * raio);
-      c.push(i === 0 ? misturarHex(cor, COR_FOLHA, 0.35) : cor);
-    }
-  };
-  for (let i = 0; i < RAMOS; i++) {
-    const d = Math.sqrt((i + 0.5) / RAMOS), a = i * 2.399963 + r() * 0.5, x = Math.cos(a) * d * RAIO, z = Math.sin(a) * d * RAIO;
-    const alto = (0.5 - 0.2 * d * d) * (0.8 + 0.35 * r()), abre = 0.13 * d, giro = r() * 6.3, cor = COR_FLOR[Math.floor(r() * COR_FLOR.length)];
-    ramo([x, 0, z], [x + Math.cos(a) * abre, alto, z + Math.sin(a) * abre], 0.1 + 0.04 * r(), giro);
-    // A espiga: as flores sobem em espiral pela metade de cima do raminho, menores na ponta.
-    for (let k = 0; k < FLORES; k++) {
-      const t = (k + 0.5) / FLORES, volta = giro + k * 2.4, longe = 0.075 * (1 - 0.7 * t), s = 0.45 + 0.6 * t;
-      flor([x + Math.cos(a) * abre * s + Math.cos(volta) * longe, alto * s, z + Math.sin(a) * abre * s + Math.sin(volta) * longe], 0.075 - 0.03 * t, volta + Math.PI, cor);
+  const garfos: V3[] = [];
+  for (let i = 0; i < troncos; i++) {
+    const a = (i * Math.PI * 2) / troncos + 0.5 * r(), longe = raio * (0.3 + 0.35 * miolo + 0.1 * r());
+    const garfo: V3 = [Math.cos(a) * longe, alto * (0.3 - 0.25 * miolo) + 0.03 * r(), Math.sin(a) * longe];
+    tronco([0, 0.01, 0], garfo, 0.03, a + 1.4);
+    tronco(garfo, [garfo[0] * 0.15, 0.02, garfo[2] * 0.15], 0.016, a + 1.4);
+    garfos.push(garfo);
+  }
+  for (let i = 0; i < hastes; i++) {
+    const d = miolo + (1 - miolo) * Math.sqrt((i + 0.5) / hastes), a = i * 2.399963 + 0.5 * r();
+    const topo: V3 = [Math.cos(a) * d * raio, alto * (1 - 0.42 * d * d) * (0.8 + 0.34 * r()), Math.sin(a) * d * raio];
+    const garfo = garfos.reduce((x, y) => (Math.hypot(x[0] - topo[0], x[2] - topo[2]) <= Math.hypot(y[0] - topo[0], y[2] - topo[2]) ? x : y));
+    // A haste sai de lado e levanta: o arco da urze.
+    const cotovelo: V3 = [garfo[0] + (topo[0] - garfo[0]) * 0.9, garfo[1] + (topo[1] - garfo[1]) * 0.12, garfo[2] + (topo[2] - garfo[2]) * 0.9];
+    const em = (t: number): V3 => entre(entre(garfo, cotovelo, t), entre(cotovelo, topo, t), t);
+    const giro = r() * 6.28, cor = COR_FLOR[Math.floor(r() * COR_FLOR.length)], sorte = 0.05 + 0.95 * r(), meia = FITA * (0.85 + 0.3 * r());
+    for (let q = 0; q < 2; q++) {
+      const g = giro + (q * Math.PI) / 2, lado: V3 = [Math.cos(g) * meia, 0, Math.sin(g) * meia];
+      const canto = (t: number, s: number): V3 => soma(em(t), mul(lado, s));
+      for (const [t0, t1] of q ? [[0.5, 1]] : [[0, 0.5], [0.5, 1]]) {
+        for (const tres of [[[t0, -1], [t0, 1], [t1, 1]], [[t0, -1], [t1, 1], [t1, -1]]] as const) {
+          const cantos = tres.map(([t, s]) => canto(t, s)) as [V3, V3, V3];
+          for (const k of facePlanta(m, cantos, [cor, cor, cor], cheia(cantos[2]))) m.h.push(0.5 + 0.5 * tres[k][1], tres[k][0], sorte);
+        }
+      }
     }
   }
-  return { v, c, tri: c.length / 3 };
+  return m;
+}
+
+/** O ano da urze (0 = começo da primavera): quanto está em flor, quanto da flor velha ficou parda no pé, e o bronze da folha no frio. */
+export function urzeNoAno(fracao: number): { flor: number; parda: number; bronze: number } {
+  const f = fracao - Math.floor(fracao), entraSai = (a: number, b: number, c: number, d: number, x: number): number => smoothstep(a, b, x) * (1 - smoothstep(c, d, x));
+  return {
+    flor: entraSai(0.3, 0.42, 0.62, 0.74, f),
+    parda: entraSai(0.62, 0.74, 1.02, 1.12, f < 0.3 ? f + 1 : f),
+    bronze: entraSai(0.68, 0.8, 0.98, 1.08, f < 0.3 ? f + 1 : f),
+  };
 }
 
 /** As malhas com os nomes do asset (`Urze_0`..). */
@@ -76,6 +109,12 @@ const FAIXA = [16, 32, 60, 98] as const;
 /** Serra do clima (0..1) do campo alto, fora da montanha. */
 const CAMPO_ALTO: readonly [number, number] = [0.02, 0.25];
 const S_URZE = 60013;
+
+/** A idade (`IDADES`) da touceira: jovem na beira da mancha, cheia no corpo, velha só no miolo. */
+const idadeNaMancha = (mancha: number, sorte: number): number => {
+  const idade = 0.6 * mancha + 0.4 * sorte;
+  return idade < 0.3 ? 0 : idade < 0.84 ? 1 : 2;
+};
 
 export interface TouceiraUrze { x: number; z: number; giro: number; escala: number; alto: number; variante: number }
 
@@ -100,7 +139,7 @@ export function urzeDaCelula(wx: number, wz: number, bioma: string, semente: num
   }
   if (sorte >= CHANCE * mancha * lugar * (naSerra && !naMontanha ? NA_SERRA.chance : 1)) return null;
   const escala = (naSerra && !naMontanha ? NA_SERRA.escala : 1) * (0.75 + 0.5 * hash2(wx, wz, S_URZE + 5)) * (0.7 + 0.3 * mancha);
-  return { x, z, giro: hash2(wx, wz, S_URZE + 6) * Math.PI * 2, escala, alto: 0.85 + 0.35 * hash2(wx, wz, S_URZE + 7), variante: Math.floor(hash2(wx, wz, S_URZE + 8) * VARIANTES_URZE) };
+  return { x, z, giro: hash2(wx, wz, S_URZE + 6) * Math.PI * 2, escala, alto: 0.85 + 0.35 * hash2(wx, wz, S_URZE + 7), variante: idadeNaMancha(mancha, hash2(wx, wz, S_URZE + 8)) };
 }
 
 /** LC2: o que diz se o ponto está debaixo de uma touceira da serra viva, onde o capim não nasce; guarda as células já lidas. */

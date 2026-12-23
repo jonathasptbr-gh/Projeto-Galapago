@@ -241,28 +241,28 @@ Por cima do sub-bosque comum entra uma **camada a mais**, só com plantas que j�
 
 ## Arbustos, plantas de chão e cogumelos
 
-Arquivos: `sim/flora_f2.ts`, `sim/urze.ts`
+Arquivos: `sim/flora_f2.ts`, `sim/urze.ts`, `sim/face_planta.ts`, `urze_view.ts`
 
 Somam ao sub-bosque. Espécie, nicho, escala e comida estão em `flora_especies.json` (`f2` e `cogumelos`); a regra, em [`flora_f2.ts`](../../web/src/sim/flora_f2.ts).
 
 | planta | onde | forma | comida |
 |---|---|---|---|
-| amora | margem, campo | varas em arco | fruto |
-| framboesa | mata, serra, campo | varas eretas | fruto |
+| amora; framboesa | margem, campo; mata, serra, campo | varas em arco; eretas | fruto |
 | mirtilo | serra em tapete, mata | moita baixa | fruto |
 | rosa-mosqueta | campo, margem | varas em arco, altas | fruto, no galho até o inverno |
 | azevinho; zimbro | mata; a SERRA VIVA | cone perene; moita rasteira azulada | **tóxico**; fruto, no galho pelo inverno |
 | morango | campo, margem, mata | roseta rente ao chão | fruto |
-| cenoura-selvagem | campo, margem | hastes com umbela | a raiz (cavar) |
-| boleto | perto de carvalho, castanheiro, conífera | chapéu largo | cogumelo |
-| mata-moscas | perto de conífera, bétula | chapéu vermelho | **tóxico** |
+| cenoura-selvagem (sem a cicuta: operador) | campo, margem | hastes com umbela | a raiz (cavar) |
+| boleto; mata-moscas | perto de carvalho, castanheiro, conífera; de conífera, bétula | chapéu largo; vermelho | cogumelo; **tóxico** |
 | ostra | casca do tronco caído | prateleira | cogumelo |
 
 - **Teto por chunk:** cada bloco sorteia no máximo `MAX_F2_POR_BLOCO` espécies de moita, pelo nicho do lugar. Segura as chamadas e faz manchas.
 - **Onde não nasce:** nos mesmos lugares proibidos ao [sub-bosque](#onde-cada-planta-nasce), mas a moita sobe na serra, também acima da linha de árvore.
 - **Colônia** (`coloniaEm`): dentro do bloco a moita só nasce onde o ruído dela passa do limiar. Fora dela há a **moita pequena** solta (`arbustoMiudoDaCelula`): espécie do mesmo bloco, menor e com metade dos frutos.
 - **Cogumelos** (`tufosDeCogumelo`, `cogumelosDoCaido`): tufo em volta do tronco certo, em chão seco; a ostra, nas âncoras do flanco do caído. Nascem e murcham no lugar, só no outono e começo do inverno: seguem só o calendário (decisão do operador).
-- **Urze** ([`urze.ts`](../../web/src/sim/urze.ts)): tapete roxo baixo, em manchas, na faixa do meio da montanha. Não dá fruto, não esconde e não barra. Na serra e no campo alto de fora, só com **URZE FORA DA MONTANHA** (ou, na serra, SERRA VIVA) em ⚙. A cenoura-selvagem entrou sem a cicuta (operador).
+- **Urze** ([`urze.ts`](../../web/src/sim/urze.ts)): tapete baixo, em manchas, na faixa do meio da montanha; na serra e no campo alto de fora, só com **URZE FORA DA MONTANHA** (na serra, também SERRA VIVA) em ⚙. Não dá fruto, não esconde e não barra.
+  - **Forma** ([`urze_view.ts`](../../web/src/urze_view.ts)): de um pé lenhoso saem hastes arqueadas; cada uma são duas fitas em que o shader recorta agulhas e sininhos, e longe a forma fica cheia, sem cintilar. Três idades: jovem na beira da mancha, cheia, e velha aberta no miolo.
+  - **Ano** (`urzeNoAno`): rosa e lilás do verão ao começo do outono, parda no inverno (com a folha bronze) e verde na primavera. Abre com o corpo, tomba no vento, molha e pega neve e fogo.
 - **Na [serra viva](mundo.md#serra-viva):** urze no solo raso e seco (`urzeNaSerra`), **zimbro** em manchas do lugar exposto (`zimbroDaCelula`), que esconde, e bosquetes tortos nas dobras e junto da mata (`arvoreNaSerra`).
 - A **forma** (`FORMAS_F2`) escolhe o material: vento por altura e abertura na passagem. O fogo queima a moita como o sub-bosque; a de cartões, da camada da beira, encurta com o capim do lugar.
 

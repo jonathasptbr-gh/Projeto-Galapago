@@ -102,6 +102,7 @@ import { aplicarRochaDaMontanha, ehRochaPintada, pintarSoCamadas } from './rocha
 import { BORDA_PADRAO } from './terreno_relevo_view';
 import { MONTANHA } from './sim/mapa/montanha';
 import { URZE, malhasDeUrze } from './sim/urze';
+import { materialDaUrze } from './urze_view';
 import { SERRA_VIVA } from './sim/mapa/serra_viva';
 import { ancorasDoZimbro, malhaDoZimbro } from './sim/zimbro';
 import { registrarSombraSimples, simplificarCopaDaSombra, type ModeloSombraSimples } from './copa_sombra_simples';
@@ -119,6 +120,8 @@ export interface MalhaFlora {
   n?: number[];
   /** T2b: pêndulo por vértice (queda, comprimento, fase) das cortinas do salgueiro. */
   p?: number[];
+  /** O recorte da haste por vértice, só na urze (`sim/urze`). */
+  h?: number[];
 }
 
 export interface FloraAsset {
@@ -527,6 +530,7 @@ export interface MateriaisFlora {
   taboa: THREE.MeshLambertMaterial;
   /** F2 (item 3): um material por forma de moita (`FORMAS_F2`). */
   f2: Record<FormaF2, THREE.MeshLambertMaterial>;
+  urze: THREE.MeshLambertMaterial;
   /** R6: a copa deitada da caída recente (o desenho do R6, sem a copa da espécie). */
   copaCaida: THREE.MeshLambertMaterial;
   /** T3: os uniformes do atlas e os pré-passes. */
@@ -663,6 +667,7 @@ export function criarMateriaisFlora(opcoes: Omit<OpcoesSistemaFlora, 'asset'>): 
   const copaCaida = makePlantaMaterial(opcoes.wind, passagem, 'copa-caida', FORMA_COPA_CAIDA);
   for (const mat of [subBosque, samambaia, taboa, f2.arbusto, f2.baixo, f2.erva, copaCaida]) aplicarFolhagem(mat, opcoes.folhagem, false);
   aplicarFolhagem(f2.perene, perene, false);
+  const urze = materialDaUrze(opcoes.wind, passagem, perene);
   aplicarNervura(subBosque);
 
   // Lote 12: sem `alphaTest` na malha (a flora não recorta), fragmento vazio (`OTIM.sombraFragmentoVazio`).
@@ -722,7 +727,7 @@ export function criarMateriaisFlora(opcoes: Omit<OpcoesSistemaFlora, 'asset'>): 
       sombraT3: criarSombraT3(uT3, folhas),
     };
   });
-  return { casca, ...rochas, cascaArvore, cascaBetulaCaida, copas, subBosque, samambaia, taboa, f2, copaCaida, sombraArvore, sombraArbusto, t3: { u: uT3, pre: prepassesT3 } };
+  return { casca, ...rochas, cascaArvore, cascaBetulaCaida, copas, subBosque, samambaia, taboa, f2, urze, copaCaida, sombraArvore, sombraArbusto, t3: { u: uT3, pre: prepassesT3 } };
 }
 
 /**
@@ -809,7 +814,7 @@ function materialDoTipo(tipo: TipoFlora, materiais: MateriaisFlora, nome = '', t
   if (tipo === 'arbusto') return materiais.f2[especieDaMalhaF2(nome)?.forma ?? 'arbusto'];
   if (tipo === 'copa_caida') return materiais.copaCaida;
   if (tipo === 'tronco_caido' && troncoDaCaida(nome)?.startsWith('Troncos_Betula_')) return materiais.cascaBetulaCaida;
-  if (tipo === 'urze') return materiais.f2.baixo;
+  if (tipo === 'urze') return materiais.urze;
   if (tipo === 'rocha' && materiais.rochaMontanha && ehRochaPintada(nome)) return materiais.rochaMontanha;
   return materiais.casca;
 }
@@ -882,6 +887,7 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
     geo.computeBoundingSphere();
     // L15: o material da samambaia lê `aFronde`; a histórica leva zeros.
     if (comFrondes(nome)) geo.setAttribute('aFronde', atributoFronde(malha));
+    if (malha.h) geo.setAttribute('aUrze', atributoT3(malha.h, 3));
     // R40: as nervuras da folha larga.
     const folhas = nome.startsWith('Sub_bosque_') ? uvDasFolhas(geo.getAttribute('position').count) : null;
     if (folhas) geo.setAttribute('uv', folhas);

@@ -7,9 +7,10 @@
  */
 import registro from '../../../dados/flora_especies.json';
 import { misturarHex } from './cor';
+import { facePlanta, type MalhaPlanta } from './face_planta';
 import type { EspecieF2, FormaF2 } from './flora_f2';
 import { sorteio } from './rng';
-import { cruz, ponto, sub, unit, type V3 } from './v3';
+import { cruz, sub, unit, type V3 } from './v3';
 import { hash2, ruidoValor, smoothstep } from './mapa/ruido';
 import { coberturaDaSerra } from './mapa/serra_viva';
 
@@ -23,23 +24,18 @@ const RAMINHOS = 9;
 const ALCANCE = 1.02;
 const COR_PE = '#26352c', COR_RAMO = '#466457', COR_PONTA = '#7f9f93';
 
-export interface MalhaZimbro { v: number[]; c: string[]; n: number[]; tri: number }
-
 /** A moita e as âncoras do fruto: ramos que saem do pé, deitam e levantam a ponta, cobertos de raminhos. */
-function fazer(): { malha: MalhaZimbro; ancoras: number[][] } {
-  const r = sorteio(0x21b0), m: MalhaZimbro = { v: [], c: [], n: [], tri: 0 }, ancoras: number[][] = [];
+function fazer(): { malha: MalhaPlanta; ancoras: number[][] } {
+  const r = sorteio(0x21b0), m: MalhaPlanta = { v: [], c: [], n: [], tri: 0 }, ancoras: number[][] = [];
   const folha = (pe: V3, ponta: V3, meia: number, giro: number, corPe: string, corPonta: string): void => {
     const eixo = unit(sub(ponta, pe)), lado = unit(cruz(eixo, unit([Math.cos(giro), 0.9, Math.sin(giro)])));
     const meio: V3 = [pe[0] + (ponta[0] - pe[0]) * 0.45, pe[1] + (ponta[1] - pe[1]) * 0.45, pe[2] + (ponta[2] - pe[2]) * 0.45];
     const a: V3 = [meio[0] + lado[0] * meia, meio[1] + lado[1] * meia, meio[2] + lado[2] * meia];
     const b: V3 = [meio[0] - lado[0] * meia, meio[1] - lado[1] * meia, meio[2] - lado[2] * meia];
     const corMeio = misturarHex(corPe, corPonta, 0.5);
-    for (const [q, cores] of [[[pe, a, ponta], [corPe, corMeio, corPonta]], [[pe, ponta, b], [corPe, corPonta, corMeio]]] as Array<[V3[], string[]]>) {
+    for (const [q, cores] of [[[pe, a, ponta], [corPe, corMeio, corPonta]], [[pe, ponta, b], [corPe, corPonta, corMeio]]] as Array<[[V3, V3, V3], [string, string, string]]>) {
       const cheia: V3 = unit([(q[0][0] + q[1][0] + q[2][0]) / 3, 0.75, (q[0][2] + q[1][2] + q[2][2]) / 3]);
-      // Frente horária vista de cima e de fora, a convenção do asset.
-      const ordem = ponto(cruz(sub(q[1], q[0]), sub(q[2], q[0])), cheia) > 0 ? [0, 2, 1] : [0, 1, 2];
-      for (const o of ordem) { m.v.push(...q[o]); m.c.push(cores[o]); m.n.push(...cheia); }
-      m.tri++;
+      facePlanta(m, q, cores, cheia);
     }
   };
   for (let i = 0; i < RAMOS; i++) {
@@ -57,7 +53,7 @@ function fazer(): { malha: MalhaZimbro; ancoras: number[][] } {
 }
 
 /** A malha com o nome do asset. */
-export function malhaDoZimbro(): Record<string, MalhaZimbro> {
+export function malhaDoZimbro(): Record<string, MalhaPlanta> {
   return { [MALHA_ZIMBRO]: fazer().malha };
 }
 /** As âncoras de fruto dela. */

@@ -9,7 +9,8 @@ import { gerarJanela } from '../src/sim/mapa/janela';
 import { gerarVegetacao } from '../src/sim/mapa/vegetacao';
 import { biomaDaArvore, biomaDaMoita, chanceDeArvore, folhaLargaNoAlto, moitaNoAlto, porteNoAlto, tortaPeloVento } from '../src/sim/mapa/flora_montanha';
 import { planejarFlora, resumoDaFlora } from '../src/sim/flora_plano';
-import { URZE, malhaUrze, malhasDeUrze, urzeDaCelula } from '../src/sim/urze';
+import { cruz, ponto, sub, type V3 } from '../src/sim/v3';
+import { URZE, malhaUrze, malhasDeUrze, urzeDaCelula, urzeNoAno } from '../src/sim/urze';
 import { DENSIDADE_ARVORES_JOGO } from '../src/sim/mapa/preparo';
 import { plantasDeAbrigo } from '../src/sim/mapa/mancha_contato';
 import { colisoresDaFlora } from '../src/sim/contato';
@@ -92,11 +93,47 @@ describe('MA3: os andares da montanha', () => {
     expect(Math.min(baixo, alto)).toBeGreaterThan(5);
   });
 
-  it('a touceira de urze é redonda e coberta de flor roxa', () => {
-    const { v, c } = malhaUrze(0), raio = Math.max(...v.filter((_, i) => i % 3 !== 1).map(Math.abs));
-    expect(raio).toBeLessThan(1);
-    const roxas = c.filter((h) => { const [r, g, b] = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)); return b > r && r > g + 30; });
-    expect(roxas.length / c.length).toBeGreaterThan(0.3);
+  it('a touceira nasce de um pé só e tem três idades: a jovem é menor, a velha é aberta no meio', () => {
+    const [jovem, cheia, velha] = [0, 1, 2].map((i) => {
+      const { v, h } = malhaUrze(i), pontas: number[] = [], pes: number[] = [];
+      for (let q = 0; q < h.length / 3; q++) {
+        const longe = Math.hypot(v[q * 3], v[q * 3 + 2]);
+        // A ponta da haste (altura 1) e o pé dos troncos (sorteio 0, rente ao chão).
+        if (h[q * 3 + 1] === 1) pontas.push(longe);
+        if (h[q * 3 + 2] === 0 && v[q * 3 + 1] < 0.02) pes.push(longe);
+      }
+      return { longe: Math.max(...pontas), perto: Math.min(...pontas), pe: Math.min(...pes) };
+    });
+    for (const u of [jovem, cheia, velha]) { expect(u.longe).toBeLessThan(1); expect(u.pe).toBeLessThan(0.04); }
+    expect(jovem.longe).toBeLessThan(0.8 * cheia.longe);
+    expect(velha.perto).toBeGreaterThan(cheia.perto + 0.15);
+  });
+
+  it('a velha fica no miolo da mancha e a jovem, na beira', () => {
+    URZE.fora = true;
+    const perto: number[][] = [[], [], []];
+    const tem = (x: number, z: number): boolean => !!urzeDaCelula(x, z, 'montanha', 42);
+    for (let z = 0; z < 120; z++) for (let x = 0; x < 120; x++) {
+      const u = urzeDaCelula(x, z, 'montanha', 42);
+      if (!u) continue;
+      let n = 0;
+      for (let b = -2; b <= 2; b++) for (let a = -2; a <= 2; a++) if (tem(x + a, z + b)) n++;
+      perto[u.variante].push(n);
+    }
+    const media = perto.map((l) => l.reduce((a, b) => a + b, 0) / l.length);
+    expect(Math.min(...perto.map((l) => l.length))).toBeGreaterThan(50);
+    expect(media[0]).toBeLessThan(media[1]);
+    expect(media[1]).toBeLessThan(media[2]);
+  });
+
+  it('floresce do verão ao começo do outono, fica parda no inverno e verde na primavera, sem salto', () => {
+    expect(urzeNoAno(0.5)).toEqual({ flor: 1, parda: 0, bronze: 0 });
+    expect(urzeNoAno(0.88)).toEqual({ flor: 0, parda: 1, bronze: 1 });
+    expect(urzeNoAno(0.2)).toEqual({ flor: 0, parda: 0, bronze: 0 });
+    for (let i = 0; i < 400; i++) {
+      const a = urzeNoAno(i / 400), b = urzeNoAno((i + 1) / 400);
+      for (const k of ['flor', 'parda', 'bronze'] as const) expect(Math.abs(a[k] - b[k])).toBeLessThan(0.05);
+    }
   });
 
   it('com a opção da urze, ela nasce na serra de fora da montanha', () => {
@@ -109,19 +146,27 @@ describe('MA3: os andares da montanha', () => {
   });
 
   it('a touceira é baixa, leve e com a face para fora', () => {
-    for (const { v, c, tri } of Object.values(malhasDeUrze())) {
+    for (const { v, c, n, h, tri } of Object.values(malhasDeUrze())) {
       expect(c).toHaveLength(v.length / 3);
       expect(tri).toBeLessThanOrEqual(300);
-      // Horária vista de cima: a normal do produto vetorial aponta para baixo.
-      let paraDentro = 0;
+      expect([n.length, h.length]).toEqual([v.length, v.length]);
       for (let i = 0; i < v.length; i += 9) {
-        const [ax, , az, bx, , bz, cx, , cz] = v.slice(i, i + 9);
-        if ((bz - az) * (cx - ax) - (bx - ax) * (cz - az) >= 0) paraDentro++;
+        const [a, b, d] = [0, 3, 6].map((k) => v.slice(i + k, i + k + 3)) as V3[];
+        // Horária vista de fora: o produto vetorial aponta contra a normal da moita.
+        expect(ponto(cruz(sub(b, a), sub(d, a)), n.slice(i, i + 3) as V3)).toBeLessThanOrEqual(1e-9);
+        if (h[i + 2] === 0) continue;
+        // O recorte acompanha a fita: dois cantos na mesma altura são os dois lados dela, à largura da fita.
+        const cantos = [a, b, d].map((q, k) => ({ q, lado: h[i + k * 3], alto: h[i + k * 3 + 1] }));
+        const par = cantos.flatMap((u, k) => cantos.slice(k + 1).filter((w) => w.alto === u.alto).map((w) => [u, w]));
+        expect(par).toHaveLength(1);
+        expect(par[0][0].lado + par[0][1].lado).toBe(1);
+        const largura = Math.hypot(...sub(par[0][0].q, par[0][1].q));
+        expect(largura).toBeGreaterThan(0.1);
+        expect(largura).toBeLessThan(0.16);
       }
-      // Só o lado de baixo de um raminho deitado olha para o chão.
-      expect(paraDentro / tri).toBeLessThan(0.1);
       const ys = v.filter((_, i) => i % 3 === 1), xs = v.filter((_, i) => i % 3 === 0);
-      expect(Math.min(...ys)).toBeGreaterThanOrEqual(0);
+      // A largura do tronco pode descer um pouco no chão.
+      expect(Math.min(...ys)).toBeGreaterThan(-0.02);
       expect(Math.max(...ys)).toBeLessThan(0.6);
       expect(Math.max(...xs)).toBeLessThan(1);
     }
