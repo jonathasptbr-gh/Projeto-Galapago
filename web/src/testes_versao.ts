@@ -4,11 +4,7 @@ import { CAMERA_PROXIMA } from './sim/camera_proxima';
 import { ARVORE_CAIDA } from './sim/arvore_deitada';
 import { FOLHA_POR_ESPECIE } from './sim/folhas_especie';
 import { FOLHAS_CHAO } from './sim/mapa/folhas_chao';
-import { MONTANHA } from './sim/mapa/montanha';
-import { MARGEM_FIRME, MARGEM_NO_CHAO, RELEVO_NOVO } from './sim/mapa/relevo_opcao';
 import { URZE } from './sim/urze';
-import { CHAO_PEDRAS } from './sim/mapa/chao_pedras';
-import { mostrarChaoPedras } from './chao_pedras_view';
 import { CAMERA_FRENTE } from './sim/camera3d';
 import { CONTATO_CORRIDA } from './sim/contato';
 import { TREMOR } from './controls';
@@ -51,6 +47,8 @@ export const CHAVES_APOSENTADAS: readonly string[] = [
   'galapago-sombra-grade', 'galapago-sombra-guardada', 'galapago-teto-sombra', 'galapago-teste-destaque-maduro',
   'galapago-teste-contorno-linha-ag1b', 'galapago-teste-espuma-correnteza-rt7', 'galapago-teste-rastro-v-rt7',
   'galapago-teste-contraste-criatura-lc3', 'galapago-teste-agua-acertos-cb5', 'galapago-teste-poca-grama-rt7',
+  'galapago-teste-montanha-m0', 'galapago-teste-relevo-novo-rt8', 'galapago-teste-chao-pedras-ma3b',
+  'galapago-teste-margem-no-chao-ds11', 'galapago-teste-margem-firme-b60',
 ];
 
 export function apagarChavesAposentadas(apagar: (chave: string) => void = apagarPreferencia): void {
@@ -135,38 +133,9 @@ export const TESTES_LIGA_DESLIGA: readonly TesteLigaDesliga[] = [
     ler: () => OTIM.boiaReage, escrever: (on) => { OTIM.boiaReage = on; },
   },
   {
-    // M0 e MA1: a primeira montanha, longe do início; muda chão, água e flora em volta dela.
-    botao: 'testeMontanha', nome: 'MONTANHA', param: 'montanha', chave: 'galapago-teste-montanha-m0',
-    ler: () => MONTANHA.ligada, escrever: (on) => { MONTANHA.ligada = on; },
-    recarrega: true,
-  },
-  {
-    // MA3: a urze também na serra e no campo alto fora da montanha (nela, a urze vem com a MONTANHA).
+    // MA3: a urze também na serra e no campo alto fora da montanha (nela, a urze é fixa).
     botao: 'testeUrze', nome: 'URZE FORA DA MONTANHA', param: 'urze', chave: 'galapago-teste-urze-ma3',
     ler: () => URZE.fora, escrever: (on) => { URZE.fora = on; },
-    recarrega: true,
-  },
-  {
-    // MA3b: a pedra solta do chão; só aparece com a MONTANHA ligada. Troca ao vivo.
-    botao: 'testeChaoPedras', nome: 'CHÃO DE PEDRAS', param: 'chaoPedras', chave: 'galapago-teste-chao-pedras-ma3b',
-    ler: () => CHAO_PEDRAS.ligado, escrever: (on) => mostrarChaoPedras(on),
-  },
-  {
-    // RT8: colinas, barrancos, ravinas e desníveis fora da montanha, com o rio sempre no vale.
-    botao: 'testeRelevoNovo', nome: 'RELEVO NOVO', param: 'relevoNovo', chave: 'galapago-teste-relevo-novo-rt8',
-    ler: () => RELEVO_NOVO.ligada, escrever: (on) => { RELEVO_NOVO.ligada = on; },
-    recarrega: true,
-  },
-  {
-    // DS11: a margem do rio recua onde o chão ao lado sobe e entra onde ele baixa.
-    botao: 'testeMargemNoChao', nome: 'MARGEM SEGUE O CHÃO', param: 'margemNoChao', chave: 'galapago-teste-margem-no-chao-ds11',
-    ler: () => MARGEM_NO_CHAO.ligada, escrever: (on) => { MARGEM_NO_CHAO.ligada = on; },
-    recarrega: true,
-  },
-  {
-    // B60: a terra da beira segura o nível da água e desce depois em barranco.
-    botao: 'testeMargemFirme', nome: 'MARGEM FIRME', param: 'margemFirme', chave: 'galapago-teste-margem-firme-b60',
-    ler: () => MARGEM_FIRME.ligada, escrever: (on) => { MARGEM_FIRME.ligada = on; },
     recarrega: true,
   },
   {

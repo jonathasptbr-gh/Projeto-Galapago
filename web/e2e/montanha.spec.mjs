@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { semDesenho } from './sem_desenho.mjs';
 
-// MA3: com a MONTANHA ligada o Worker monta outro chão. Um ciclo de importação
+// MA3: o Worker monta o chão da montanha. Um ciclo de importação
 // já o impediu de abrir, e o jogo parava no carregamento sem que nenhum teste de
 // tela notasse. Aqui o TELEPORTE leva à montanha e a janela chega por ele.
 test('MONTANHA: o teleporte chega e a janela vem do Worker, sem erro', async ({ page }) => {
@@ -24,10 +24,9 @@ test('MONTANHA: o teleporte chega e a janela vem do Worker, sem erro', async ({ 
   });
   await semDesenho(page);
   await page.setViewportSize({ width: 240, height: 420 });
-  await page.goto('/?semente=42&debug=1&montanha=1', { waitUntil: 'domcontentloaded' });
+  await page.goto('/?semente=42&debug=1', { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => window.__GALAPAGO__ || document.querySelector('#loading.err'), null, { timeout: 180_000 });
   await expect(page.locator('#loading')).not.toHaveClass(/err/);
-  await expect(page.locator('#testeMontanha')).toHaveText('MONTANHA: ON');
 
   const lugar = () => page.evaluate(() => {
     const r = JSON.parse(window.__GALAPAGO__.registro()), [x, z] = r.janela.origem;

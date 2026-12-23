@@ -27,15 +27,6 @@ export function apagarVidaGuardada(): void {
   apagarPreferencia(CHAVE_VIDA);
 }
 
-function mostrarAviso(texto: string): void {
-  const el = document.createElement('div');
-  el.textContent = texto;
-  el.style.cssText = 'position:fixed;left:50%;top:12px;transform:translateX(-50%);z-index:9999;max-width:calc(100% - 32px);'
-    + 'background:rgba(0,0,0,.78);color:#fff;font:12px/1.5 monospace;padding:10px 14px;border-radius:8px;white-space:pre-line;text-align:center';
-  el.addEventListener('pointerdown', () => el.remove());
-  document.body.appendChild(el);
-  setTimeout(() => el.remove(), 9000);
-}
 
 /**
  * Liga a gravação (chamar depois do boot, com o relógio e o corpo prontos) e
@@ -47,12 +38,11 @@ export function ligarSalvarVida(o: {
   posicao: () => PosicaoSalva | null;
   /** URL do recomeço (sem o canto da janela), para o APAGAR. */
   urlNova: () => string;
-  /** M0: com uma opção que muda o mundo ligada a vida guardada (de outro chão) não se grava nem se apaga. */
-  soLeitura: boolean;
+
   /** Outra aba tomou a posse do save (`dono_do_save`): esta não grava nem apaga. */
   perdeuPosse: () => boolean;
 }): { gravar(): void } {
-  let desligado = o.soLeitura;
+  let desligado = false;
   const gravar = (): void => {
     if (desligado || o.perdeuPosse()) return;
     if (o.sobrevivencia.morta()) {
@@ -72,10 +62,7 @@ export function ligarSalvarVida(o: {
 
   const apagarBtn = document.getElementById('vidaApagar') as HTMLButtonElement | null;
   apagarBtn?.addEventListener('click', () => {
-    if (o.soLeitura) {
-      mostrarAviso('COM A MONTANHA, O RELEVO NOVO OU A MARGEM DE TESTE LIGADOS, A VIDA SALVA FICA GUARDADA:\nNÃO SE LÊ, NÃO SE GRAVA E NÃO SE APAGA');
-      return;
-    }
+
     if (!confirm('Apagar a vida salva e recomeçar como bola de pelo?')) return;
     desligado = true;
     apagarVidaGuardada();
