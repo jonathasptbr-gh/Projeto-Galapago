@@ -78,18 +78,16 @@ Arquivos: `controls.ts`, `sim/camera3d.ts`, `sim/vista_larga.ts`
 - **A mão manda:** girar a vista (barra, dedos ou mouse, a partir de `GIRO_NA_MAO_PX`) no meio do caminho cala a CÂMERA AUTO até o próximo traço, ou até religá-la em ⚙. Um toque não é traço.
 - **Segundo dedo na tela** (com o primeiro desenhando, ou os dois juntos): para a CÂMERA AUTO até o próximo traço. Toque de um dedo, segurar e toque duplo não a param.
 - **Câmera na frente** (`FrenteDaCorrida`): perto, a vista começa a abrir o lado do caminho já no traço e chega lá sem pressa (`ADIANTO_MAX`). Entra do meio da pinça; longe, vale o meio-termo com o destino.
-  - Caminho para a esquerda, ela fica à direita; para cima, abaixo do centro; para baixo, acima: sempre com quase três quartos da tela à frente dela.
-- **O adianto** é a mesma fração da tela para todo lado (`FRENTE_MAX`); na tela deitada, baixa, para antes na vertical (`FOLGA_DO_TRANCO`).
+- **O adianto** é a mesma fração da tela para todo lado (`FRENTE_MAX`): caminho para a esquerda, ela fica à direita; para cima, abaixo do centro, com quase três quartos da tela à frente dela. Na tela deitada, baixa, para antes na vertical (`FOLGA_DO_TRANCO`).
   - Segue o rumo do caminho, não o comprimento nem a marcha: curto e a passo adianta igual, até o fim dele. Em S ou zigue-zague o rumo se anula e a vista fica no meio. Sem caminho (teclado), vale a velocidade.
 - **De perto a vista é elástica** (`FrenteDaCorrida.junto`): segue o passo dela por uma mola sem balanço, mais dura quando ela se afasta (`PASSO_FOLGA`). Arrancada, freada, pulo e golpe chegam macios. A outra mola só leva o adianto. O traço soma o deslocamento do dedo: a vista anda sem o entortar.
-- **Giro devagar de perto** (`calmaDoGiro`): deitada, a vista alcança mais longe e o mesmo grau varre mais tela. O teto vai de 45°/s longe a 24°/s na mínima: a imagem passa até `GIRO_PERTO` vezes mais depressa. A espera é a metade. O giro arranca e para aos poucos, sem o reforço da borda.
-- ⚙ › TESTES DA VERSÃO › **CÂMERA NA FRENTE** compara o adianto e o giro de perto com o jeito antigo. O giro com a mão é o mesmo nos dois.
+- **Giro devagar de perto** (`calmaDoGiro`): inclinada, a vista varre mais tela por grau. O teto vai de 45°/s longe a 24°/s na mínima: a imagem passa até `GIRO_PERTO` vezes mais depressa (1,85 no caminho para cima). A espera é a metade. Arranca e para aos poucos, sem o reforço da borda.
+- ⚙ › TESTES DA VERSÃO › **CÂMERA NA FRENTE** compara com o jeito antigo: ela no terço de baixo, o adianto e o giro de perto. O giro com a mão é o mesmo nos dois.
 - **Tremor** (`CameraRig.chacoalhar`): no esbarrão o quadro chacoalha e para em um terço de segundo. O foco não se move. ⚙ › TESTES DA VERSÃO › **CHACOALHAR NO ESBARRÃO** desliga.
 - **Ela nunca sai da tela** (`CameraRig.manterNaVista`, `limitesDaVista`): o adianto da rota e a mola param onde o corpo chegaria à borda, em qualquer zoom. De perto, só o tranco dela passa (`FOLGA_ELASTICA`): num golpe forte parte do corpo sai por um instante.
 - **Entre dois passos** (`Corpo.vista`): o corpo anda em passos de 1/60 s, e o quadro a mostra no ponto entre os dois últimos. Sem isso ela treme quando a tela não anda a 60 exatos. Desenho segue `vista`; regra de jogo lê `pos`.
 - **Celular deitado** (`escalaDaTela`): o animal tem o mesmo tamanho e a mesma inclinação que em pé, em toda a pinça. `CameraRig.height` é a altura da pinça, igual nos dois, e manda em tudo o que depende do zoom. A tela mostra `alturaNaTela`, só a parte que cabe.
-  - Girar não muda nada disso. Só quem abre já deitado no navegador vê o tamanho se acertar no primeiro giro, por causa das barras dele.
-  - A regra pede tela de toque: a janela baixa do computador fica com a vista de sempre.
+  - Girar não muda nada disso. Só quem abre já deitado no navegador vê o tamanho se acertar no primeiro giro, por causa das barras dele. A regra pede tela de toque: a janela baixa do computador fica com a vista de sempre.
 - **Tela larga do computador, bordas:** a janela do mapa troca mais cedo (`margemDaVista`). Na muito larga, o foco ainda recua até o canto caber (`manterNaJanela`). O canto não mostra o vazio.
 - **O que nasce, some ou vira ponto por distância** soma `VISTA_LARGA.aMais`, o que a tela larga do computador alcança além da do celular (0 no celular, em pé ou deitado): fauna, flor, bicho miúdo e pegadas. Distância nova desse tipo soma também.
 - **Girar com o dedo na tela** (`DedosNoGiro`): o dedo do traço e o da barra seguem de onde estavam, sem salto. A pinça em curso acaba ali.

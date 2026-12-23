@@ -96,7 +96,7 @@ export const TESTES_LIGA_DESLIGA: readonly TesteLigaDesliga[] = [
     ler: () => OTIM.aguaContornoLinha, escrever: (on) => { OTIM.aguaContornoLinha = on; },
   },
   {
-    // R24/B85: perto, a vista abre o lado do caminho e o giro automático é devagar. Desligado = o meio-termo com o destino e o giro de longe.
+    // R24/B85: perto, a vista abre o lado do caminho e o giro automático é devagar. Desligado = o meio-termo com o destino, o giro de longe e ela no terço de baixo.
     botao: 'testeCameraFrente', nome: 'CÂMERA NA FRENTE', param: 'cameraFrente', chave: 'galapago-teste-camera-frente-r24',
     ler: () => CAMERA_FRENTE.ligada, escrever: (on) => { CAMERA_FRENTE.ligada = on; },
   },

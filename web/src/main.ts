@@ -3853,7 +3853,7 @@ let telaAngulo = screen.orientation?.angle ?? 0;
 function resize(): void {
   telaLarga = window.innerWidth;
   telaAlta = window.innerHeight;
-  rig.setViewport(window.innerWidth, window.innerHeight, matchMedia('(pointer: coarse)').matches);
+  rig.setViewport(window.innerWidth, window.innerHeight, matchMedia('(any-pointer: coarse)').matches);
   VISTA_LARGA.aMais = vistaAMais(rig.aspect, rig.escala);
   pipeline.celularDeitado = rig.escala < 1;
   // 720p no lado menor: a janela (PC) ou o giro do aparelho mudam o `dpr`.
@@ -4100,8 +4100,8 @@ function syncViews(dt: number, dtReal: number, pausa: boolean): void {
   );
   // L1.13d: com céu, o `ceu.atualizar` deste quadro reescreve a mesma luz
   // inteira (posição, alvo e matrizes) e ninguém a lê antes dele.
-  // A sombra centra no centro da tela (na vista íntima ele fica à frente do
-  // animal: `CameraRig.centroTela`), como a caixa dela supõe.
+  // A sombra centra no centro da tela (`CameraRig.centroTela`; sem a CÂMERA NA
+  // FRENTE ele fica à frente do animal), como a caixa dela supõe.
   seguirFaixaSombra();
   if (!(tempo && clima && ceu)) world.updateSun(rig.centroTela);
 }

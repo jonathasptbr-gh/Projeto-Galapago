@@ -201,7 +201,7 @@ export interface VistaDaFrente {
 }
 
 /**
- * R24: no zoom próximo a vista vai para o lado (e para baixo) do caminho desde o traço: com o caminho para a
+ * R24: no zoom próximo a vista vai para o lado do caminho, igual em toda direção da tela, desde o traço: com o caminho para a
  * esquerda, ela fica à direita da tela, e a maior parte da tela é do que vem pela frente (operador, 2026-12-22).
  *
  * Vale o RUMO do caminho, não o comprimento nem a marcha: caminho curto ou a passo adianta tanto quanto corrida

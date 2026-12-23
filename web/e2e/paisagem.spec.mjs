@@ -3,6 +3,8 @@ import { semDesenho } from './sem_desenho.mjs';
 
 // R43: a tela deitada. As telas cabem fora do recorte da câmera do celular (`Emulation.setSafeAreaInsetsOverride`), e
 // girar no meio do traço não perde o caminho, o zoom nem o contexto. Jogo real, sem desenhar os triângulos.
+// A vista de celular deitado pede tela de toque.
+test.use({ hasTouch: true });
 let cdp;
 const errors = [];
 

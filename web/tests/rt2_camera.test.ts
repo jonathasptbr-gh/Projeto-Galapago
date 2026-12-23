@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import acoesJson from '../../dados/acoes.json';
 import terrenosJson from '../../dados/terrenos.json';
 import {
-  ALTURA_CAMERA_MAX, ALTURA_CAMERA_MIN, CameraRig, DESLOCA_TELA_INTIMO, TREMOR, aproximacao, calmaDoGiro, deslocamentoDaTela, limitesDaVista, margemDaVista,
+  ALTURA_CAMERA_MAX, ALTURA_CAMERA_MIN, CameraRig, TREMOR, aproximacao, calmaDoGiro, deslocamentoDaTela, limitesDaVista, margemDaVista,
 } from '../src/controls';
 import { CameraAuto, FRENTE_MAX, FRENTE_TRECHO, FrenteDaCorrida, GIRO_NA_MAO_PX, type QuadroCameraAuto } from '../src/sim/camera3d';
 import { Corpo, type Defs } from '../src/sim/corpo';
@@ -399,6 +399,14 @@ describe('B85: de perto a vista é elástica', () => {
       expect(r.y, de).toBeLessThan(0.8);
     }
   });
+  it('a corrida reta para o alto e para baixo da tela arranca tão macia quanto a de lado', () => {
+    for (const [w, h] of [[390, 844], [844, 390]]) for (const altura of [6, 9, 12]) for (const z of [-28, 28]) {
+      const r = seguir([[0, z]], w, h, altura, corre), de = `${w}×${h}, altura ${altura}, z ${z}`;
+      expect(r.a, de).toBeLessThan(40);
+      expect(r.rms, de).toBeLessThan(11);
+      expect(r.y, de).toBeLessThan(0.8);
+    }
+  });
   it('na virada para o lado contrário a vista não dispara (era 16 u/s, com ela a 5,8)', () => {
     for (const [w, h] of [[390, 844], [844, 390]]) {
       const r = seguir([[0, -7], [0.6, 15]], w, h, 6, corre);
@@ -462,11 +470,11 @@ describe('CÂMERA AUTO de perto: gira devagar', () => {
     });
   };
   /** A velocidade (alturas de tela por segundo) do ponto do alto da tela, com a vista (de perto, adiantada para cima) girando a `w` °/s em volta dela. */
-  const naTela = (altura: number, w: number): number => {
+  const naTela = (altura: number, w: number, frente = 0.4 * aproximacao(altura)): number => {
     const rig = new CameraRig();
     rig.setViewport(390, 844);
     rig.setHeight(altura);
-    const f = new FrenteDaCorrida(), adiante = (DESLOCA_TELA_INTIMO * aproximacao(altura)) / FRENTE_MAX;
+    const f = new FrenteDaCorrida(), adiante = frente / FRENTE_MAX;
     const adiantar = (): void => {
       f.rumo({ dx: -9 * adiante * Math.sin(rig.yaw), dz: -9 * adiante * Math.cos(rig.yaw), arco: 9, total: 9 }, altura, 1e3);
       const o = f.foco(rig.vistaDaFrente());
@@ -488,6 +496,8 @@ describe('CÂMERA AUTO de perto: gira devagar', () => {
       const g = Math.max(...girar(altura, 1, calmaDoGiro(altura)));
       expect(naTela(altura, g), `altura ${altura}`).toBeLessThan(longe * 1.52);
       expect(naTela(altura, g), `altura ${altura}`).toBeGreaterThan(longe * 1.3);
+      // Com o adianto inteiro para o alto, ela no pé da tela, passa um pouco disso.
+      expect(naTela(altura, g, FRENTE_MAX), `altura ${altura}`).toBeLessThan(longe * 1.85);
     }
     expect(calmaDoGiro(ALTURA_CAMERA_MAX)).toBe(1);
     expect(Math.max(...girar(6, 1, calmaDoGiro(6)))).toBeLessThan(25);
