@@ -20,6 +20,7 @@ const MOTIVO: Record<string, [number, (c: Custo) => boolean]> = {
   mata: [PESADO, (c) => c.arvores >= 6 && c.agua === 0],
   margem: [PIOR, (c) => c.agua >= 25 && c.junco > 1500 && c.salgueiros >= 1 && c.boia >= 1],
   encosta: [PESADO, (c) => c.queda > 1.5 && c.rocha_tri > 5000],
+  pedras: [PIOR, (c) => c.pedrisco > 2000 && c.salgueiros >= 1],
   alto: [PIOR, (c) => c.agua >= 10 && c.pedrisco > 2000 && c.salgueiros >= 1],
   lago: [PIOR, (c) => c.boia >= 15 && c.agua >= 25],
   // O peso não conta quanto a folha pinta: a urze vale pela quantidade.
@@ -28,10 +29,9 @@ const MOTIVO: Record<string, [number, (c: Custo) => boolean]> = {
   vagalumes: [PIOR, (c) => c.agua >= 10],
   neve: [PESADO, (c) => c.arvores >= 6],
   ravina: [MEDIANA, () => perto('ravina')],
-  barranco: [MEDIANA, () => perto('barranco')],
 };
 const estacao = (id: string) => cfg.estacoes.find((e) => e.id === id)!;
-const perto = (forma: 'ravina' | 'barranco'): boolean => {
+const perto = (forma: 'ravina'): boolean => {
   const e = estacao(forma), l = lugarDoRelevo(forma, s, e);
   return !!l && Math.hypot(l.x - e.x, l.z - e.z) < 1;
 };
@@ -61,7 +61,7 @@ describe('as estações do MAPA DE TESTES continuam sendo os piores lugares', ()
       expect(peso, dito).toBeGreaterThan(MOTIVO[e.id][0]);
       expect(MOTIVO[e.id][1](v.custo), dito).toBe(true);
     }
-    // Ela cabe ali e a câmera fica livre (a ravina e o barranco têm parede de propósito).
-    if (e.id !== 'ravina' && e.id !== 'barranco') expect(serveDeEstacao(g, e.x, e.z, e.yaw, s), dito).toBe(true);
+    // Ela cabe ali e a câmera fica livre (a ravina tem parede de propósito).
+    if (e.id !== 'ravina') expect(serveDeEstacao(g, e.x, e.z, e.yaw, s), dito).toBe(true);
   }), 30_000);
 });

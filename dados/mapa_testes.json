@@ -1,5 +1,5 @@
 {
-  "_leia": "MAPA DE TESTES (⚙ › MEDIÇÃO E TESTES): o mundo de ensaio, as estações e os roteiros. As estações são os piores lugares da semente, achados por bench/piores_lugares.mjs, e um leve de referência (urze, ravina e barranco valem pelo motivo, não pelo peso); tests/estacoes_pesadas.test.ts reprova a que deixar de ser pesada. x e z em metros do mundo, yaw da câmera em radianos; cena: clima (id de forcar do clima.json), mes, dia, hora, zoom, poca, cheia, fogo, vagalumes. esperado: 70% do menor custo do pior quadro entre em pé e deitado (piores_lugares.mjs medir); na leve, 150% do maior, e vale como teto. opcoes: param de TESTES DA VERSÃO ligadas no ensaio. A ordem das estações é a do menor caminho entre os teleportes, com a de mais chamadas primeiro (ela se repete no fim). gpu: as etapas do TESTE DE GPU, na ordem, até gpu_teto_s. curto: o roteiro da prova no navegador. A REVISÃO usa as estações campo, mata e lago pelo id.",
+  "_leia": "MAPA DE TESTES (⚙ › MEDIÇÃO E TESTES): o mundo de ensaio, as estações e os roteiros. As estações são os piores lugares da semente, achados por bench/piores_lugares.mjs, e um leve de referência (urze e ravina valem pelo motivo, não pelo peso); tests/estacoes_pesadas.test.ts reprova a que deixar de ser pesada. x e z em metros do mundo, yaw da câmera em radianos; cena: clima (id de forcar do clima.json), mes, dia, hora, zoom, poca, cheia, fogo, vagalumes. esperado: 70% do menor custo do pior quadro entre em pé e deitado (piores_lugares.mjs medir); na leve, 150% do maior, e vale como teto. opcoes: param de TESTES DA VERSÃO ligadas no ensaio. A ordem das estações é a do menor caminho entre os teleportes, com a de mais chamadas primeiro (ela se repete no fim). gpu: as etapas do TESTE DE GPU, na ordem, até gpu_teto_s. curto: o roteiro da prova no navegador. A REVISÃO usa as estações campo, mata e lago pelo id.",
   "formato": 3,
   "semente": 20261130,
   "sub_bosque": 3,
@@ -44,6 +44,16 @@
       "cena": { "clima": "limpo", "mes": 1, "hora": 10 },
       "por_que": "montanha: queda, espuma, rochas e formações",
       "esperado": { "chamadas": 205, "triangulos": 335000 }
+    },
+    {
+      "id": "pedras",
+      "rotulo": "CHÃO DE PEDRAS COM SALGUEIROS",
+      "x": -939,
+      "z": 361,
+      "yaw": 1.571,
+      "cena": { "clima": "limpo", "mes": 1, "hora": 10 },
+      "por_que": "montanha: cascalho e pedra no chão, salgueiros e água",
+      "esperado": { "chamadas": 160, "triangulos": 315000 }
     },
     {
       "id": "alto",
@@ -116,16 +126,6 @@
       "esperado": { "chamadas": 180, "triangulos": 330000 }
     },
     {
-      "id": "barranco",
-      "rotulo": "BARRANCO",
-      "x": -33,
-      "z": -419.3,
-      "yaw": -3.033,
-      "cena": { "clima": "limpo", "mes": 1, "hora": 10 },
-      "por_que": "a parede de terra do relevo novo",
-      "esperado": { "chamadas": 180, "triangulos": 380000 }
-    },
-    {
       "id": "campo",
       "rotulo": "CAMPO ABERTO (LEVE)",
       "x": 633,
@@ -152,7 +152,7 @@
   },
   "versoes": {
     "completo": {
-      "estacoes": [ "outono", "alto", "urze", "encosta", "vagalumes", "margem", "barranco", "mata", "neve", "ravina", "campo", "lago", "incendio" ],
+      "estacoes": [ "outono", "alto", "pedras", "urze", "encosta", "vagalumes", "margem", "mata", "neve", "ravina", "campo", "lago", "incendio" ],
       "corrida": true,
       "gpu": [
         {
