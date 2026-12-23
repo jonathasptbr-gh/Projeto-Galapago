@@ -45,6 +45,8 @@ const ATRITO = 8;
 const QUIQUES = 2;
 const DEVOLVE = 0.32;
 const DEIXA = 0.6;
+/** Degrau (u) que ela não sobe rolando nem voando mais baixo que ele. */
+const BEIRA = 0.22;
 /** O quanto (u/s), no máximo, o chão que sobe sob a pedra a levanta: no degrau ela bate, não voa. */
 const LEVANTA = 1.2;
 /** Vida (s) no chão e tempo (s) de sumir. */
@@ -220,7 +222,15 @@ export class PedrasSoltas {
     p.vy -= GRAVIDADE * dt;
     const dx = p.vx * dt, dz = p.vz * dt;
     p.x += dx; p.z += dz; p.y += p.vy * dt;
+    const antes = p.piso;
     p.piso = chao.altura(p.x, p.z) + p.raio * 0.5;
+    if (p.piso - antes > BEIRA && p.piso - p.y > BEIRA) {
+      // A beira de uma laje, mais alta que ela: bate e cai ali, em vez de subir.
+      p.x -= dx; p.z -= dz; p.piso = antes;
+      p.y = Math.max(p.y, antes);
+      p.vx = p.vz = p.vy = 0;
+      return;
+    }
     if (p.y < p.piso) {
       p.y = p.piso;
       const bate = p.vy - chaoSobe, quica = bate < -0.5 && p.quiques < QUIQUES;

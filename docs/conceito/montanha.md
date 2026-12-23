@@ -180,7 +180,7 @@ Como toda mudança na água, entra como opção desligada até o operador aprova
 
 ## Neve e gelo
 
-- **Falta** à [neve perene](../guias/clima.md#superfície-do-chão): seguir a temperatura da latitude (com o [GL2](biomas.md#o-que-falta), a linha desce nas faixas frias) e a crista exposta segurar menos (o vento varre).
+- **Falta** à [neve perene](../guias/clima.md#superfície-do-chão): seguir a temperatura da latitude, com o [GL2](biomas.md#o-que-falta): a linha desce nas faixas frias.
 - **Gelo:** lagos de circo e de altitude congelam pela regra do GL4; acima da neve perene, o ano todo. A cachoeira congela em colunas quando a média do dia fica abaixo de −5 °C (desenho próprio, depende do GL4).
 - **Geleira pequena** no circo das faixas frias fica de fora por ora: gelo azul com fendas pede malha própria.
 - A neve funda já freia a marcha (−35%, `superficie.json`).
