@@ -50,6 +50,23 @@ Regra de ouro: na faixa amena a latitude não esfria nada; só a altitude pesa, 
 
 **Quem usa depois:** a fauna lê a faixa como lê o bioma, a migração vale/serra segue a altitude fria, a zona sazonal é faixa × estação; no frio o fruto atrasa e o fogo tem menos o que queimar.
 
+## Relevo fora da montanha (RT8, aprovado)
+
+O mapa é plano e liso demais. Floresta, campo e serra ganham:
+
+| forma | tamanho | como |
+|---|---|---|
+| **colina** | 3–8 u de altura | morro suave, com topo e outro lado; uma a cada uma ou duas telas |
+| **barranco** | 1–3 u | degrau de terra na beira de rio e na encosta; o baixo se pula, o alto se contorna |
+| **ravina** | 2–4 u de fundo | vala estreita que desce para o rio, com um fio de água na chuva; abrigo e passagem |
+| **desnível** | até 1 u | o chão deixa de ser liso em toda parte |
+
+- **Passagem:** sempre há caminho a pé e nada prende. Perto do início, mais suave.
+- **Água:** o rio só desce, no fundo do vale, com o chão ao lado mais alto (a regra da montanha e a parte do B84 fora dela).
+- **Planta e chão** acompanham a forma, com raiz e terra à mostra no barranco. A serra baixa ganha os degraus da [decisão 9](montanha.md#decisões-para-o-operador).
+- **Entra** numa opção desligada, para comparar. Fixar muda o mapa e perde as crateras salvas; a vida continua.
+- **Cavernas, tocas e túneis** vêm depois, com conceito próprio.
+
 ## Perguntas abertas
 
 1. A conífera atual sai das faixas frias ou fica ao lado do abeto (GL3)?

@@ -60,7 +60,7 @@ Na ordem, com o "sim" do operador; em paralelo, só lotes sem arquivos em comum.
 | RT5 | **Árvore caída** (R36, R37) | touceira, tronco e copa refeitos com as peças da árvore em pé, e a cratera de onde saiu. Depois do RT4 |
 | RT6 | **Outono e inverno na flora** (R32, R35) | folhas secas no chão, se o peso permitir; só perdem a folha as espécies que perdem. Depois do RT4 |
 | RT7 | **Água: retoques** (R20, R33, DS9, DS10, DS11) | espuma na correnteza, vitória-régia que reage, V do rastro, poça na grama, margem que segue o chão; em opção desligada. Depois do CB5 |
-| RT8 | **Relevo do mapa todo** (R38, DS12) | morros, barrancos e ravinas fora da montanha, abrindo espaço para tocas e cavernas. Pede conceito com o operador antes; depois da MA4 |
+| RT8 | **Relevo do mapa todo** (R38, DS12) | colinas, barrancos, pequenas ravinas e desníveis na floresta, no campo e na serra, em opção desligada ([conceito](conceito/biomas.md#relevo-fora-da-montanha-rt8-aprovado)). Depois da MA3 e antes da MA4; cavernas, só com conceito próprio |
 | AC11b | **Modo Artístico: cortes** | o modo econômico: pintura com formas, cores e materiais da cena mudados antes do passe; os cortes C1–C12 do [estilo](conceito/estilo.md#cortes-do-modo-artístico); toda mecânica de jogo visível (frutos em destaque). Depois da fila do Natural |
 | AC9b | **Instância em 2 `vec4`** | no lugar da matriz de instância; mexe em todo patch que lê a matriz |
 
@@ -101,7 +101,7 @@ A ordem sai do E6; a lista é o estoque por sistema, não uma sequência. Cada g
 | GL5 | **Calota infinita** | deserto de neve sem alimento; avançar parece infinito, voltar tira rápido; antes, a precisão longe da origem (DS8) |
 | GL6, GL7 | **Sol pela latitude** (opcional) **e faixas quentes** (futuro) | dia longo no verão do frio, sol como bússola; estepe, deserto, savana, que pede rever o modelo de globo |
 | MA3 | **Natureza na montanha** (aprovada) | gramados, platôs e vegetação que rareia com a altura; rocha pura só nas paredes, cristas e no topo; e a urze, espécie nova. Depois da MA2 e do RT4 |
-| MA4 | **Formações e leitura no alto** | gigantes, pináculos, lajes, arco e duas rochas; tom da altitude, silhueta do lobo e caçadores que respeitem o paredão (hoje andam por ele) |
+| MA4 | **Formações e leitura no alto** | gigantes, pináculos, lajes, arco e duas rochas; tom da altitude, silhueta do lobo e caçadores que respeitem o paredão (hoje andam por ele). Depois do RT8 |
 | M1–M11 | **Bioma de montanha** | maciço, forma alpina, rocha, água de altitude, rotas, cachoeiras, lapas, flora alpina, neve e gelo, clima ([plano](conceito/montanha.md#proposta-de-roadmap)); espera a MA4 e o E6 |
 
 ## Pele — depois do músculo
