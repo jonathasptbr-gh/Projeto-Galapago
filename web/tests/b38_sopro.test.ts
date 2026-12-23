@@ -8,8 +8,8 @@ import { makeBarkMaterial, makeLeafMaterial } from '../src/world';
 import { UNIFORME_CAMPO_ARVORES } from '../src/vento_arvores_view';
 import { GLSL_VENTO_PORTE } from '../src/sim/vento_porte';
 import {
-  GLSL_SOPRO, SOPRO_ALCANCE, SOPRO_PONTA_TETO, SOPRO_VELOCIDADE, SOPRO_VIDA,
-  dadosDoSopro, soproEm,
+  GLSL_SOPRO, SOPRO_ALCANCE, SOPRO_ARRANQUE, SOPRO_FIM, SOPRO_PONTA_TETO, SOPRO_VIDA,
+  chegadaDoSopro, dadosDoSopro, frenteDoSopro, soproEm, velocidadeDoSopro,
 } from '../src/sim/sopro';
 import { soproBaixoNaPonta } from '../src/sim/sopro_baixo';
 import { materiaisDaGrama } from './apoio/grama';
@@ -39,8 +39,25 @@ describe('B38 — o sopro do bote (lógica pura)', () => {
     expect(d[5]).toBe(0);
   });
 
+  it('a frente arranca forte e perde velocidade sem parar, do começo ao fim, com o alcance de antes', () => {
+    expect(velocidadeDoSopro(0)).toBe(SOPRO_ARRANQUE);
+    let v = Infinity;
+    for (let t = 0; t < SOPRO_VIDA; t += 1 / 60) {
+      const agora = (frenteDoSopro(t + 1 / 60) - frenteDoSopro(t)) * 60;
+      expect(agora).toBeLessThan(v);
+      expect(agora).toBeGreaterThan(0);
+      expect(agora).toBeCloseTo(velocidadeDoSopro(t + 1 / 120), 1);
+      expect(chegadaDoSopro(frenteDoSopro(t))).toBeCloseTo(t, 9);
+      v = agora;
+    }
+    // Metade do caminho no primeiro quarto do tempo; no fim, menos de um décimo da saída.
+    expect(frenteDoSopro(SOPRO_VIDA / 4)).toBeGreaterThan(SOPRO_FIM / 2);
+    expect(v).toBeLessThan(SOPRO_ARRANQUE / 10);
+    expect(frenteDoSopro(SOPRO_VIDA)).toBeCloseTo(SOPRO_FIM, 9);
+  });
+
   it('empurra PARA FORA da linha do bote, dos dois lados e na ponta', () => {
-    const t = 1 / SOPRO_VELOCIDADE; // a crista a 1 m da linha
+    const t = chegadaDoSopro(1); // a crista a 1 m da linha
     const norte = soproEm(sopro(t), 11.5, 9);
     const sul = soproEm(sopro(t), 11.5, 11);
     const ponta = soproEm(sopro(t), 14, 10);
@@ -50,21 +67,21 @@ describe('B38 — o sopro do bote (lógica pura)', () => {
     expect(Math.abs(norte.x)).toBeLessThan(1e-6);
   });
 
-  it('é uma ONDA que corre para fora: perto primeiro, longe depois, e some em ~1,7 s', () => {
+  it('é uma ONDA que corre para fora: perto primeiro, longe depois, e some no fim', () => {
     const forte = (t: number, r: number): number => {
       const s = soproEm(sopro(t), 11.5, 10 + r);
       return Math.hypot(s.x, s.z);
     };
-    expect(forte(0.3, 1)).toBeGreaterThan(forte(0.3, 3.5) * 3);
-    expect(forte(3.5 / SOPRO_VELOCIDADE, 3.5)).toBeGreaterThan(forte(0.3, 3.5) * 3);
+    expect(forte(0.15, 1)).toBeGreaterThan(forte(0.15, 3.5) * 3);
+    expect(forte(chegadaDoSopro(3.5), 3.5)).toBeGreaterThan(forte(0.15, 3.5) * 3);
     // atrás da crista, o balanço de volta (empurrão para dentro)
-    expect(soproEm(sopro(2.5 / SOPRO_VELOCIDADE), 11.5, 11.2).z).toBeLessThan(0);
-    expect(forte(SOPRO_VIDA * 0.99, SOPRO_VIDA * 0.99 * SOPRO_VELOCIDADE)).toBeLessThan(0.05);
+    expect(soproEm(sopro(chegadaDoSopro(2.5)), 11.5, 11.2).z).toBeLessThan(0);
+    expect(forte(SOPRO_VIDA * 0.99, frenteDoSopro(SOPRO_VIDA * 0.99))).toBeLessThan(0.05);
     expect(forte(0.5, SOPRO_ALCANCE + 0.1)).toBe(0);
   });
 
   it('FORTE: no pico a grama deita (≥ metade da altura), sem passar do teto', () => {
-    const t = 1 / SOPRO_VELOCIDADE;
+    const t = chegadaDoSopro(1);
     const h = 0.5;
     // B50f: a ponta da grama é a do sopro baixo (o que o shader usa, `soproPonta`).
     let pico = 0;

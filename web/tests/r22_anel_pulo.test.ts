@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
-  AnelDoPulo, LINHAS_ANEL, MAX_ANEIS, MAX_LINHAS_ANEL, PECAS_ANEL, anguloDoRolo, bordaDoAnel, caminhoDaPeca, type QuadroAnel,
+  AnelDoPulo, LINHAS_ANEL, MAX_ANEIS, MAX_LINHAS_ANEL, PECAS_ANEL, anguloDoRolo, bordaDoAnel, caminhoDaPeca, prepararPeca, tempoDeQueda, type QuadroAnel,
 } from '../src/sim/anel_pulo';
 import { PONTOS_VEU, type LeChao } from '../src/sim/ar_vento';
-import { SOPRO_VELOCIDADE, foraDaLinha } from '../src/sim/sopro';
+import { chegadaDoSopro, foraDaLinha } from '../src/sim/sopro';
 import dados from '../../dados/vento_visivel.json';
 
 const A = dados.anel_pulo;
@@ -72,11 +72,19 @@ describe('R22 — as linhas do pulo saem num anel', () => {
     for (const semente of [1, 2, 3, 4]) {
       // Pulo parado: a direção e a distância de cada ponto saem direto da origem.
       const PARADO = [0, 0, 0, 0, 0];
-      let ultima = 0, pico = 0, antes: number[] = [];
+      let ultima = 0, pico = 0, antes: number[] = [], passo: number[] = [];
       rodar(3, [PARADO], (_a, t, linhas, _f, _p, alfa) => {
         if (linhas.length) ultima = t;
         const cabecas = linhas.map((l) => longe(l[0], PARADO));
-        if (antes.length === cabecas.length) cabecas.forEach((r, i) => expect(r).toBeGreaterThanOrEqual(antes[i] - 1e-5));
+        if (antes.length === cabecas.length) {
+          // Para fora, e cada passo menor que o anterior: freiam sem parar.
+          const agora = cabecas.map((r, i) => r - antes[i]);
+          agora.forEach((d, i) => {
+            expect(d).toBeGreaterThan(0);
+            if (passo.length === agora.length) expect(d).toBeLessThan(passo[i] + 1e-5);
+          });
+          passo = agora;
+        } else passo = [];
         antes = cabecas;
         linhas.forEach((l, i) => l.forEach((p, j) => {
           pico = Math.max(pico, alfa[i][j]);
@@ -88,10 +96,10 @@ describe('R22 — as linhas do pulo saem num anel', () => {
       expect(pico).toBeGreaterThan(0.2);
       expect(pico).toBeLessThan(0.5);
       expect(ultima).toBeGreaterThan(0.6);
-      expect(ultima).toBeLessThan((A.borda * (1 + A.frente) * A.some[1]) / SOPRO_VELOCIDADE + A.rabo_s + A.atraso_s + 0.05);
+      expect(ultima).toBeLessThan(chegadaDoSopro(A.borda * (1 + A.frente) * A.some[1]) + A.rabo_s + A.atraso_s + 0.05);
     }
     // O rolo, agora só das folhas, segue parando antes do topo.
-    expect(anguloDoRolo(99)).toBeLessThan(Math.PI);
+    expect(anguloDoRolo(99, 5)).toBeLessThan(Math.PI);
   });
 
   it('entra e sai sem piscar, e é um pouco mais forte no rumo do pulo', () => {
@@ -112,7 +120,7 @@ describe('R22 — as linhas do pulo saem num anel', () => {
     });
     expect(a.vivos).toBeGreaterThan(0);
     rodar(14, [PULO], (x, t) => {
-      if (t > 11) expect(x.vivos).toBe(0);
+      if (t > 12) expect(x.vivos).toBe(0);
     });
   });
 
@@ -152,37 +160,87 @@ describe('R22 — as linhas do pulo saem num anel', () => {
 });
 
 describe('R22 — as folhas do pulo', () => {
-  const P = { de: 1, borda: 2.6, rolo: 0.5, solta: 0.6, peso: 0.7, fase: 1, queda: 1.5, giro: 0 };
+  const F = A.pecas;
+  const BASE = {
+    a: 0, de: 1, cedo: false, borda: 2.6, rolo: 0.5, larga: 2, salto: 0.15, pega: 0.1, peso: 0.7, freia: 2.6,
+    vira: 0.2, fase: 1, ritmo: 5, giro: 0, roda: 1, repouso: 1.5,
+  };
+  /** O caminho de cada peça, casada pelo giro inicial e o tamanho (fixos), num pulo parado. */
+  const caminhos = (semente: number): Ponto[][] => {
+    const l: Ponto[][] = [];
+    rodar(4, [[0, 0, 0, 0, 0]], (_a, t, _l, _f, pecas) => {
+      // Até a primeira sumir, a ordem é fixa.
+      if (t > 0.5 && pecas.length === PECAS_ANEL) pecas.forEach((p, i) => (l[i] ??= []).push(p));
+    }, { semente });
+    return l;
+  };
 
-  it('são empurradas baixas para fora, sobem só na borda, são soltas perto do topo e caem sozinhas perto dela', () => {
-    const porPeca = new Map<number, Ponto[]>();
-    rodar(5, [PULO], (_a, _t, _l, _f, pecas) => {
-      if (pecas.length === PECAS_ANEL) pecas.forEach((p, i) => porPeca.set(i, [...(porPeca.get(i) ?? []), p]));
-    });
-    expect(porPeca.size).toBe(PECAS_ANEL);
-    for (const l of porPeca.values()) {
-      const alto = l.reduce((a, b) => (b.y > a.y ? b : a)), fim = l[l.length - 1], r = longe(alto, PULO);
-      expect(alto.y).toBeGreaterThan(0.45);
-      // Alta, só na borda; antes dela, rente ao chão.
-      for (const p of l) if (longe(p, PULO) < A.borda * (1 - A.frente) * 0.8) expect(p.y).toBeLessThan(0.2);
-      expect(r).toBeGreaterThan(A.borda * (1 - A.frente) * 0.85);
-      // Pousa perto da borda, nunca de volta onde estava.
-      expect(fim.y).toBeLessThan(0.35);
-      expect(Math.abs(longe(fim, PULO) - r)).toBeLessThan(0.6);
-      expect(Math.hypot(fim.x - l[0].x, fim.z - l[0].z)).toBeGreaterThan(0.25);
+  it('umas ficam baixas pelo caminho, outras sobem só perto da borda', () => {
+    let baixas = 0, altas = 0;
+    for (const semente of [1, 2, 3, 4]) for (const l of caminhos(semente)) {
+      const alto = l.reduce((a, b) => (b.y > a.y ? b : a));
+      if (alto.y < 0.3) baixas++;
+      else altas++;
+      for (const p of l) if (Math.hypot(p.x, p.z) < bordaDoAnel(Math.atan2(p.z, p.x)) * F.fica[0]) expect(p.y).toBeLessThan(F.chao + F.salto[1] + 0.01);
+    }
+    expect(baixas).toBeGreaterThan(0.2 * 4 * PECAS_ANEL);
+    expect(altas).toBeGreaterThan(0.45 * 4 * PECAS_ANEL);
+  });
+
+  it('caem dispersas: dentro e fora do anel, em punhados e falhas, e ainda em volta dele todo', () => {
+    for (let semente = 1; semente <= 12; semente++) {
+      const a = new AnelDoPulo(semente), fim = new Map<number, Ponto>();
+      const pos = new Float32Array(PECAS_ANEL * 3), cor = new Float32Array(PECAS_ANEL * 4), forma = pos.slice();
+      for (let i = 0; i < 540; i++) {
+        a.atualizar({ dt: 1 / 60, sopro: [0, 0, 0, 0, i / 60, 2.2, 5.5, 0], peca: () => ({ grama: false, cor: [1, 0, 0] }) }, () => CAMPO, () => 0);
+        const n = a.preencherPecas(O, pos, cor, forma);
+        // O tamanho é de cada peça: serve de nome.
+        for (let k = 0; k < n; k++) fim.set(forma[k * 3], { x: pos[k * 3], y: pos[k * 3 + 1], z: pos[k * 3 + 2] });
+      }
+      expect(fim.size).toBe(PECAS_ANEL);
+      const l = [...fim.values()], raios = l.map((p) => Math.hypot(p.x, p.z) / bordaDoAnel(Math.atan2(p.z, p.x)));
+      const media = raios.reduce((x, y) => x + y) / raios.length;
+      const desvio = Math.sqrt(raios.reduce((x, y) => x + (y - media) ** 2, 0) / raios.length);
+      // Antes, 0,05: uma borda.
+      expect(desvio).toBeGreaterThan(0.15);
+      expect(desvio).toBeLessThan(0.35);
+      expect(raios.filter((r) => r < 0.8).length).toBeGreaterThan(4);
+      expect(raios.filter((r) => r > 1.15).length).toBeGreaterThan(4);
+      const quartos = [0, 0, 0, 0], oitavas = new Array<number>(16).fill(0);
+      for (const p of l) {
+        const v = (Math.atan2(p.z, p.x) + Math.PI) / (2 * Math.PI);
+        quartos[Math.min(3, Math.floor(v * 4))]++;
+        oitavas[Math.min(15, Math.floor(v * 16))]++;
+      }
+      expect(Math.min(...quartos)).toBeGreaterThan(1);
+      expect(Math.max(...oitavas)).toBeGreaterThan(2 * (PECAS_ANEL / 16));
+      for (const p of l) expect(p.y).toBeLessThan(F.chao + 0.03);
     }
   });
 
-  it('solta, cai devagar no próprio peso, sem empurrão nem salto', () => {
-    let antes = caminhoDaPeca(P, 0);
-    for (let t = 0; t < 4; t += 1 / 60) {
-      const c = caminhoDaPeca(P, t);
-      expect(Math.hypot(c.fora - antes.fora, c.alto - antes.alto, c.lado - antes.lado)).toBeLessThan(0.08);
-      if (antes.solta && t > 2.3) expect(c.alto).toBeLessThanOrEqual(antes.alto + 1e-9);
-      if (antes.solta) expect((antes.alto - c.alto) * 60).toBeLessThan(P.peso + 0.01);
-      antes = c;
+  it('arrancam depressa e vão perdendo velocidade até encostar no chão, sem tranco', () => {
+    for (const cedo of [true, false]) for (const pega of F.pega_s) for (const peso of F.peso) for (const larga of F.larga) {
+      const p = prepararPeca({ ...BASE, cedo, pega, peso, larga, borda: cedo ? 1.8 : 2.6 });
+      if (!cedo) p.queda = tempoDeQueda(p);
+      const v: number[] = [];
+      let antes = caminhoDaPeca(p, 0), pico = 0;
+      for (let t = 1 / 60; t < 6; t += 1 / 60) {
+        const c = caminhoDaPeca(p, t);
+        v.push(Math.hypot(c.fora - antes.fora, c.alto - antes.alto, c.lado - antes.lado, c.fora * (c.a - antes.a)) * 60);
+        antes = c;
+      }
+      const maior = Math.max(...v);
+      pico = v.indexOf(maior) / 60;
+      expect(maior).toBeGreaterThan(2);
+      expect(pico).toBeLessThan(chegadaDoSopro(p.de) + 0.3);
+      // Nenhum salto de velocidade, nem ao entrar no rolo, nem ao sair, nem ao pousar.
+      for (let i = 1; i < v.length; i++) expect(Math.abs(v[i] - v[i - 1])).toBeLessThan(v[i] > v[i - 1] && i / 60 < pico + 0.02 ? 2.5 : 0.8);
+      const media = (de: number, ate: number): number => v.slice(de * 60, ate * 60).reduce((x, y) => x + y, 0) / ((ate - de) * 60);
+      expect(media(0, 0.6)).toBeGreaterThan(media(0.6, 1.4));
+      expect(media(0.6, 1.4)).toBeGreaterThan(media(2.4, 3.4));
+      expect(media(5, 6)).toBeLessThan(1e-2);
+      expect(antes.alto).toBeCloseTo(F.chao, 2);
     }
-    expect(antes.solta).toBe(true);
   });
 
   it('no barranco, no muro e na ladeira: solta, ela só desce, nunca entra no chão e pousa nele', () => {
@@ -194,8 +252,8 @@ describe('R22 — as folhas do pulo', () => {
         quantas = pecas.length;
         pecas.forEach((p, i) => {
           const q = antes.get(i);
-          // Aos 2,6 s o rolo já largou todas.
-          if (q && t > 2.6) sobe = Math.max(sobe, p.y - q.y);
+          // Aos 3 s o rolo já largou todas e nenhuma mais é empurrada.
+          if (q && t > 3) sobe = Math.max(sobe, p.y - q.y);
           if (q) expect(Math.abs(p.y - q.y)).toBeLessThan(0.2);
           expect(p.y).toBeGreaterThan(Math.min(altura(p.x - 0.7), altura(p.x), altura(p.x + 0.7)) - 0.25);
           antes.set(i, p);

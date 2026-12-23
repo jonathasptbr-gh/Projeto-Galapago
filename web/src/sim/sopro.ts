@@ -3,7 +3,7 @@
  *
  * Com a habilidade VENTO, o bote solta uma rajada LOCAL visível: uma onda que
  * sai da linha do bote (da decolagem ao pouso) e corre para fora, dobrando a
- * grama e balançando arbustos e copas por perto, e some em ~1,6 s.
+ * grama e balançando arbustos e copas por perto, cada vez mais devagar, até sumir.
  *
  * Por que precisa disto: as fontes do bote (`Vento.adicionarFonte`) só entram
  * no campo da CPU (`Vento.vetor`: fogo, partículas); os materiais da grama, da
@@ -14,7 +14,7 @@
  * `[0] = (ax, az, bx, bz)` — a linha do bote (m, coordenadas da cena) e
  * `[1] = (idade s, força, alcance m, 0)` — força 0: sem sopro. O empurrão
  * num ponto é RADIAL a partir da linha (para fora dela), na crista da onda
- * (que anda a `SOPRO_VELOCIDADE`) com um pequeno retorno atrás (o balanço de
+ * (`frenteDoSopro`) com um pequeno retorno atrás (o balanço de
  * volta), caindo com a idade e com a distância (`soproEm`). O `GLSL_SOPRO`
  * (dentro do `GLSL_VENTO_PORTE`) só declara o `uSopro`: a ponta das plantas
  * baixas mora em `sim/sopro_baixo`, a árvore no campo da CPU
@@ -23,12 +23,37 @@
 
 import { clamp01, smoothstep } from './rng';
 
-/** Velocidade (m/s) da crista da onda, a partir da linha do bote. */
-export const SOPRO_VELOCIDADE = 3.2;
+/**
+ * A FRENTE do sopro (operador, 2026-12-23: "mais rápido no início do movimento
+ * e ir diminuindo a velocidade até o fim"): sai a `SOPRO_ARRANQUE` (m/s) e o ar
+ * a freia pelo arrasto (∝ v²), que tira o mesmo tanto da velocidade a cada
+ * metro: cai a 1/e em `SOPRO_FREIO` (m). Não há trecho de velocidade constante.
+ * Tudo o que anda com o sopro lê a frente daqui, nunca `velocidade × tempo`.
+ */
+export const SOPRO_ARRANQUE = 9;
+export const SOPRO_FREIO = 2.2;
+/** Onde (m) está a frente `t` s depois do sopro. */
+export function frenteDoSopro(t: number): number {
+  return SOPRO_FREIO * Math.log(1 + (SOPRO_ARRANQUE / SOPRO_FREIO) * Math.max(0, t));
+}
+/** Quando (s) a frente chega a `r` m: a inversa de `frenteDoSopro`. */
+export function chegadaDoSopro(r: number): number {
+  return (SOPRO_FREIO / SOPRO_ARRANQUE) * (Math.exp(Math.max(0, r) / SOPRO_FREIO) - 1);
+}
+/** A velocidade (m/s) da frente `t` s depois do sopro. */
+export function velocidadeDoSopro(t: number): number {
+  return SOPRO_ARRANQUE / (1 + (SOPRO_ARRANQUE / SOPRO_FREIO) * Math.max(0, t));
+}
 /** Meia largura (m) da crista. */
 export const SOPRO_CRISTA = 0.9;
-/** Vida (s) do sopro: some de vez aqui (começa a sumir em 35% dela). */
-export const SOPRO_VIDA = 1.7;
+/** Onde (m) a frente já perdeu a força toda; começa a perder em 35% disso. */
+export const SOPRO_FIM = 5.44;
+/** Vida (s) do sopro: quando a frente chega a `SOPRO_FIM`. */
+export const SOPRO_VIDA = chegadaDoSopro(SOPRO_FIM);
+/** Quanto (1..0) resta da força com a frente a `r` m: depende da distância, não do tempo. */
+export function restoDoSopro(r: number): number {
+  return 1 - smoothstep(0.35 * SOPRO_FIM, SOPRO_FIM, r);
+}
 /** Alcance (m) a partir da linha: nada além disto (começa a cair em 55%). */
 export const SOPRO_ALCANCE = 5.5;
 /** O balanço de volta atrás da crista (fração da crista) e a distância dele (m). */
@@ -253,11 +278,11 @@ export function soproEm(d: ArrayLike<number>, x: number, z: number): { x: number
   if (!(forca > 0) || idade >= SOPRO_VIDA) return { x: 0, z: 0 };
   const { dx, dz, r } = foraDaLinha(d, 0, x, z);
   if (r > alcance || r < 1e-3) return { x: 0, z: 0 };
-  const frente = idade * SOPRO_VELOCIDADE;
+  const frente = frenteDoSopro(idade);
   const q = (r - frente) / SOPRO_CRISTA;
   const q2 = (r - frente + SOPRO_VOLTA_ATRAS) / SOPRO_CRISTA;
   const onda = Math.exp(-q * q) - SOPRO_VOLTA * Math.exp(-q2 * q2);
-  const k = forca * onda * (1 - smoothstep(0.35 * SOPRO_VIDA, SOPRO_VIDA, idade)) * (1 - smoothstep(0.55 * alcance, alcance, r));
+  const k = forca * onda * restoDoSopro(frente) * (1 - smoothstep(0.55 * alcance, alcance, r));
   return { x: (dx / r) * k, z: (dz / r) * k };
 }
 
@@ -402,10 +427,9 @@ export function parcelaDoSopro(d: ArrayLike<number>, x: number, z: number): Parc
   if (!(forca > 0) || idade >= SOPRO_VIDA_ARVORE) return null;
   const { dx, dz, r } = foraDaLinha(d, 0, x, z);
   if (r > alcance || r < 1e-3) return null;
-  const chegada = r / SOPRO_VELOCIDADE;
-  const tau = idade - chegada;
+  const tau = idade - chegadaDoSopro(r);
   if (!(tau > 0)) return null;
-  const k = forca * (1 - smoothstep(0.35 * SOPRO_VIDA, SOPRO_VIDA, chegada)) * (1 - smoothstep(0.55 * alcance, alcance, r))
+  const k = forca * restoDoSopro(r) * (1 - smoothstep(0.55 * alcance, alcance, r))
     * (1 - smoothstep(0.8 * SOPRO_VIDA_ARVORE, SOPRO_VIDA_ARVORE, idade));
   return { x: (dx / r) * k, z: (dz / r) * k, tau };
 }
