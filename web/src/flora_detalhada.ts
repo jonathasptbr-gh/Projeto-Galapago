@@ -98,6 +98,8 @@ import { registrarRecorteFlora } from './recorte_flora';
 import { MEDIUMP_COPA, comMediumpNoFragmento } from './fragmento_mediump';
 import { comChavesDaCopa, vigiarChavesDaCopa } from './flora_sombra_medicao';
 import { malhasDePedra } from './sim/pedra_malha';
+import { RELEVO_NOVO } from './sim/mapa/relevo_opcao';
+import { PREFIXO_BARRANCO, malhasDoBarranco } from './sim/barranco_malha';
 import { aplicarRochaDaMontanha, ehRochaPintada } from './rocha_montanha_view';
 import { BORDA_PADRAO } from './terreno_relevo_view';
 import { MONTANHA } from './sim/mapa/montanha';
@@ -179,7 +181,7 @@ export function comRaizes(asset: FloraAsset): FloraAsset {
   // T1: e as versões novas de tronco caído e os galhos (`sim/caidos_malha`).
   // E o pé do tronco da mata engrossado por regra (`sim/tronco_grosso`).
   // R6: os caídos, a recente e as copas deitadas. MA1: as pedras da montanha (`sim/pedra_malha`).
-  return { ...asset, meshes: { ...malhasDeRaiz(), ...malhasDaBeira(), ...malhasDeCaidos(), ...(MONTANHA.ligada ? malhasDePedra() : {}), ...(MONTANHA.ligada || URZE.fora ? malhasDeUrze() : {}), ...engrossarTroncosF1(asset.meshes) } };
+  return { ...asset, meshes: { ...malhasDeRaiz(), ...malhasDaBeira(), ...malhasDeCaidos(), ...(MONTANHA.ligada ? malhasDePedra() : {}), ...(RELEVO_NOVO.ligada ? malhasDoBarranco() : {}), ...(MONTANHA.ligada || URZE.fora ? malhasDeUrze() : {}), ...engrossarTroncosF1(asset.meshes) } };
 }
 
 /**
@@ -805,7 +807,7 @@ function materialDoTipo(tipo: TipoFlora, materiais: MateriaisFlora, nome = '', t
   if (tipo === 'arbusto') return materiais.f2[especieDaMalhaF2(nome)?.forma ?? 'arbusto'];
   if (tipo === 'copa_caida') return materiais.copaCaida;
   if (tipo === 'tronco_caido' && troncoDaCaida(nome)?.startsWith('Troncos_Betula_')) return materiais.cascaBetulaCaida;
-  if (tipo === 'urze') return materiais.f2.baixo;
+  if (tipo === 'urze' || nome.startsWith(PREFIXO_BARRANCO.capim)) return materiais.f2.baixo;
   if (tipo === 'rocha' && materiais.rochaMontanha && ehRochaPintada(nome)) return materiais.rochaMontanha;
   return materiais.casca;
 }

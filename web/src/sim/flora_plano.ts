@@ -27,6 +27,8 @@ import { aguaComBordaEm, decorDaMargemDoRelevo, margemVivaDoRelevo } from './map
 import { inclinacaoDaArvore, troncosNaCurva, type BordaEm, type Inclinacao } from './mapa/beira_mata';
 import { MONTANHA, encostaSemPlanta } from './mapa/montanha';
 import { raizesDosBarrancos } from './mapa/raizes_barranco';
+import { pecasDosBarrancos } from './mapa/pecas_barranco';
+import { PREFIXO_BARRANCO } from './barranco_malha';
 import { RELEVO_NOVO } from './mapa/relevo_opcao';
 import { coberturaDaMontanha, tomDoAlto } from './mapa/cobertura_montanha';
 import { lugarEm, trocaDoLugar } from './mapa/lugar_planta';
@@ -1389,9 +1391,9 @@ export function planejarFlora(
     }
 
     // RT8: a raiz à mostra na quina dos barrancos e das ravinas do relevo novo.
+    const naMata = (x: number, z: number): boolean => mapa.biomas?.[Math.floor(z) - mapa.origem[1]]?.[Math.floor(x) - mapa.origem[0]] === 'floresta';
     if (RELEVO_NOVO.ligada && raizes.length && opcoes.alturaChao) {
       const chaoR = opcoes.alturaChao;
-      const naMata = (x: number, z: number): boolean => mapa.biomas?.[Math.floor(z) - mapa.origem[1]]?.[Math.floor(x) - mapa.origem[0]] === 'floresta';
       for (const r of raizesDosBarrancos(x0, z0, x1, z1, mapa.semente, chaoR, naMata)) {
         if (crs.length && fundoDeCratera(crs, r.x, r.z)) continue;
         const qx = Math.floor(r.x * 16), qz = Math.floor(r.z * 16);
@@ -1402,6 +1404,30 @@ export function planejarFlora(
         });
         usadas.add(malha);
         contagens.raiz++;
+        subBosque++;
+      }
+    }
+
+    // RT8b: a raiz grossa, a pedra e o capim da parede, e os torrões no pé dela.
+    if (RELEVO_NOVO.ligada && opcoes.alturaChao) {
+      const chaoB = opcoes.alturaChao;
+      const malhas = { raiz: malhasDoPrefixo(asset, PREFIXO_BARRANCO.raiz), bloco: malhasDoPrefixo(asset, PREFIXO_BARRANCO.bloco), torrao: malhasDoPrefixo(asset, PREFIXO_BARRANCO.torrao), capim: malhasDoPrefixo(asset, PREFIXO_BARRANCO.capim), pedra: rochas };
+      for (const p of pecasDosBarrancos(x0, z0, x1, z1, mapa.semente, chaoB, naMata)) {
+        const lista = malhas[p.peca];
+        if (!lista.length || (crs.length && fundoDeCratera(crs, p.x, p.z)) || aguaComBordaEm(p.x, p.z, mapa.semente).borda > (p.peca === 'raiz' || p.peca === 'capim' ? -0.1 : -0.4)) continue;
+        const qx = Math.floor(p.x * 16), qz = Math.floor(p.z * 16), pedra = p.peca === 'pedra';
+        // Uma forma por bloco: cada malha a mais no chunk é uma chamada.
+        const malha = varianteNoBloco(lista, Math.floor(p.x), Math.floor(p.z), 1);
+        itens.push({
+          tipo: pedra ? 'rocha' : 'raiz', malha, x: p.x, y: chaoB(p.x, p.z) + p.sobe, z: p.z, giro: p.giro,
+          escala: [p.escala, p.escala * (pedra ? 0.8 : 1), p.escala], cor: 0.8 + 0.2 * hash2(qx, qz, SAL_SUB_COR),
+          // A pedra da parede é suja da terra em volta.
+          ...(pedra ? { tinta: [0.86, 0.74, 0.6] as const } : {}),
+          sombra: p.peca !== 'capim' && p.escala > 0.18, solta: true, margem: true,
+          ...(p.tomba > 0 ? { inclina: [p.tomba, -p.dx, -p.dz] as [number, number, number] } : {}),
+        });
+        usadas.add(malha);
+        contagens[pedra ? 'rocha' : 'raiz']++;
         subBosque++;
       }
     }
