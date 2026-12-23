@@ -1973,7 +1973,10 @@ const mundoCena: MundoCenaView = {
   grama: crescerDaGramaEm,
   // LC8: a sombra da mata e a grama da montanha escolhem a flor.
   sombra: (x, z) => (mapaJanela ? mataEm(x, z, mapaJanela.semente) : 0),
-  gramado: (x, z) => (MONTANHA.ligada && mapaJanela ? coberturaDaMontanha(x, z, mapaJanela.semente, (a, b) => alturaChaoEm({ x: a, z: b })).grama : 1),
+  gramado: (x, z) => {
+    const c = mapaJanela ? coberturaDaMontanha(x, z, mapaJanela.semente, (a, b) => alturaChaoEm({ x: a, z: b })) : null;
+    return c && c.peso > 0 ? c.grama : 1;
+  },
   // R17 (d): no fundo da cratera a flor e a moita saem, como a grama; e na parede da montanha e do barranco.
   semPlanta: (x, z) => (edicoesRelevo.length > 0 && fundoDeCratera(craterasAtuais(edicoesRelevo), x, z))
     || ((MONTANHA.ligada || RELEVO_NOVO.ligada) && !!mapaJanela && encostaSemPlanta(x, z, mapaJanela.semente, (a, b) => alturaChaoEm({ x: a, z: b }))),
