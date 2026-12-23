@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { ALTURA_CAMERA_MAX, CameraRig, aproximacao, margemDaVista } from './controls';
+import { ALTURA_CAMERA_MAX, CameraRig, aproximacao, calmaDoGiro, margemDaVista } from './controls';
 import { alivioNevoa, neblinaClimaDePerto } from './nevoa_perto';
 import { FAIXAS_SOMBRA, aplicarCaixaSombra, aposAssentar, faixaDaSombra, faltaMapaDaFaixa, ultimaCaixa, type FaixaSombra } from './caixa_sombra';
 import { Hud } from './hud';
@@ -69,7 +69,7 @@ import { pontoAlem, pontoAoLado } from './sim/lugar_a_vista';
 import { ProcuraLugar, type Proximo } from './procura_lugar';
 import { passoTraco, pontoEm } from './sim/trajetoria';
 import { v2, type Vec2 } from './sim/vec';
-import { ADIANTO_CAMINHO, CAMERA_FRENTE, CameraAuto, FrenteDaCorrida, PitchSemOclusaoMemo } from './sim/camera3d';
+import { ADIANTO_CAMINHO, CAMERA_FRENTE, CameraAuto, FRENTE_TRECHO, FrenteDaCorrida, PitchSemOclusaoMemo, type CaminhoAFrente } from './sim/camera3d';
 import { Clima, opcoesDeForcar, type EstadoClima, type OpcaoForcar } from './sim/clima';
 import { nevoaDoPantano } from './sim/pantano';
 import { Tempo, formatarHora, rotuloData, segundosDoJogoNovo, velocidadeValida } from './sim/tempo';
@@ -3792,17 +3792,25 @@ function girarNaMao(px: number): void {
   rig.rotatePixels(px);
 }
 
+/** Quanto a câmera é a de perto (R24): do meio da pinça para dentro, inteira; com CÂMERA NA FRENTE desligada, nada. */
+function vistaDePerto(): number {
+  return CAMERA_FRENTE.ligada ? Math.min(1, 2 * aproximacao(rig.height)) : 0;
+}
+
 /** Câmera automática (`CameraAuto`): vira a vista para o fim do caminho. */
 function atualizarCameraAuto(dt: number): void {
   if (!cameraAuto.ligada || !corpo || !gestos) return;
+  const perto = vistaDePerto();
+  const calma = perto > 0 ? calmaDoGiro(rig.height) : 1;
   let alvo: Vec2 | null = null;
-  if (!caminhoVale()) return;
-  if (corpo.traco.length) {
-    alvo = corpo.traco[corpo.traco.length - 1];
-  } else if (gestoPontosMundo.length) {
-    alvo = gestoPontosMundo[gestoPontosMundo.length - 1];
+  if (caminhoVale()) {
+    if (corpo.traco.length) alvo = corpo.traco[corpo.traco.length - 1];
+    else if (gestoPontosMundo.length) alvo = gestoPontosMundo[gestoPontosMundo.length - 1];
   }
-  if (!alvo) return;
+  if (!alvo) {
+    virarVista(cameraAuto.assentar(dt, perto, calma));
+    return;
+  }
   const alvoLocal = localDe(alvo);
   // `lookAt` não atualiza a matriz inversa; sem isto o NDC usaria a câmera do
   // quadro anterior (e a borda errada no primeiro quadro).
@@ -3815,7 +3823,13 @@ function atualizarCameraAuto(dt: number): void {
     desenhando: gestos.desenhando(),
     altura: rig.height,
     yaw: rig.yaw,
+    perto,
+    calma,
   });
+  virarVista(passo);
+}
+
+function virarVista(passo: number): void {
   if (passo === 0) return;
   rig.yaw = Math.atan2(Math.sin(rig.yaw + passo), Math.cos(rig.yaw + passo));
   rig.updatePosition();
@@ -3981,30 +3995,32 @@ function syncViews(dt: number, dtReal: number, pausa: boolean): void {
   let fx = local.x;
   let fy = chaoY + 0.55;
   let fz = local.y;
-  let adianteX = 0, adianteZ = 0;
+  let aFrente: CaminhoAFrente | null = null;
   if (corpo.traco.length >= 2 && caminhoVale()) {
     const total = corpo.totalTraco();
     const restante = Math.max(0, total - corpo.tracoT);
+    const arco = Math.min(restante, FRENTE_TRECHO * rig.height * PX);
+    const adiante = pontoEm(corpo.traco, corpo.tracoT + arco) ?? visto;
+    aFrente = { dx: (adiante.x - visto.x) / PX, dz: (adiante.y - visto.y) / PX, arco: arco / PX, total: total / PX };
     if (restante > 8) {
       const leadPx = Math.min(restante * 0.42, 10 * PX);
       const ahead = pontoEm(corpo.traco, Math.min(total, corpo.tracoT + leadPx));
       if (ahead) {
         const al = localDe(ahead);
         const ah = alturaChaoEm({ x: al.x, z: al.y }) + 0.55;
-        adianteX = al.x - local.x;
-        adianteZ = al.y - local.y;
-        fx = local.x + adianteX * ADIANTO_CAMINHO;
-        fz = local.y + adianteZ * ADIANTO_CAMINHO;
+        fx = local.x + (al.x - local.x) * ADIANTO_CAMINHO;
+        fz = local.y + (al.y - local.y) * ADIANTO_CAMINHO;
         fy = fy + (ah - fy) * ADIANTO_CAMINHO;
       }
     }
   }
-  // R24: perto, a vista vai para o lado da corrida; do meio da pinça para perto, só ela.
-  const perto = CAMERA_FRENTE.ligada ? Math.min(1, 2 * aproximacao(rig.height)) : 0;
+  // R24: perto, a vista vai para o lado do caminho; do meio da pinça para perto, só ela.
+  const perto = vistaDePerto();
   const junto = frenteDaCorrida.junto(dtReal);
+  if (!pausa) frenteDaCorrida.rumo(aFrente, rig.height, dtReal);
   if (perto > 0) {
     const f = frenteDaCorrida.foco({
-      adianteX, adianteZ, altura: rig.height, aspect: rig.aspect, yaw: rig.yaw, pitch: rig.pitch + rig.ajustePitch,
+      altura: rig.height, aspect: rig.aspect, yaw: rig.yaw, pitch: rig.pitch + rig.ajustePitch,
     });
     rig.focus.x += junto.x * perto;
     rig.focus.z += junto.z * perto;
@@ -4012,7 +4028,7 @@ function syncViews(dt: number, dtReal: number, pausa: boolean): void {
     fz = THREE.MathUtils.lerp(fz, local.y + f.z, perto);
     fy = THREE.MathUtils.lerp(fy, chaoY + 0.55, perto);
   }
-  rig.elasticFollow(fx, fy, fz, dtReal);
+  rig.elasticFollow(fx, fy, fz, dtReal, perto);
   atualizarCameraAuto(dtReal);
   // MORRO NÃO TAPA A CRIATURA (T4, decisão D4): se o chão entre a câmera e o
   // animal subir acima do eixo de visão, a câmera fica mais íngreme (sobe) só o

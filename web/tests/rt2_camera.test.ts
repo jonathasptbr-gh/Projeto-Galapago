@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest';
 import acoesJson from '../../dados/acoes.json';
 import terrenosJson from '../../dados/terrenos.json';
 import {
-  ALTURA_CAMERA_MAX, ALTURA_CAMERA_MIN, CameraRig, TREMOR, limitesDaVista, margemDaVista,
+  ALTURA_CAMERA_MAX, ALTURA_CAMERA_MIN, CameraRig, TREMOR, calmaDoGiro, deslocamentoDaTela, limitesDaVista, margemDaVista,
 } from '../src/controls';
-import { CameraAuto, FRENTE_MAX, FrenteDaCorrida, GIRO_NA_MAO_PX, type QuadroCameraAuto } from '../src/sim/camera3d';
+import { CameraAuto, FRENTE_MAX, FRENTE_TRECHO, FrenteDaCorrida, GIRO_NA_MAO_PX, type QuadroCameraAuto } from '../src/sim/camera3d';
 import { Corpo, type Defs } from '../src/sim/corpo';
 import { deslizarJanela, MARGEM_JANELA } from '../src/sim/mapa/gerenciador';
 import { Mundo, type Terrenos } from '../src/sim/mundo';
@@ -119,7 +119,7 @@ describe('CAM-2: o canto da vista fica dentro da janela', () => {
 
 describe('CF2: o giro da mão vale até o próximo traço', () => {
   const q = (yaw: number, mais: Partial<QuadroCameraAuto> = {}): QuadroCameraAuto =>
-    ({ dx: 300, dz: 0, ndcX: 0, desenhando: false, altura: 12, yaw, ...mais });
+    ({ dx: 300, dz: 0, ndcX: 0, desenhando: false, altura: 12, yaw, perto: 0, calma: 1, ...mais });
   const rodar = (c: CameraAuto, yaw: number, s: number, mais?: Partial<QuadroCameraAuto>): number => {
     for (let t = 0; t < s; t += DT) yaw = wrapPi(yaw + c.giro(DT, q(yaw, mais)));
     return yaw;
@@ -167,7 +167,7 @@ describe('CF2: o giro da mão vale até o próximo traço', () => {
 describe('CAM1b: o segundo dedo para a câmera automática até o fim daquele caminho', () => {
   it('pausada, não vira mais; o traço novo a religa', () => {
     const c = new CameraAuto(true);
-    const q: QuadroCameraAuto = { dx: 300, dz: 0, ndcX: 0, desenhando: false, altura: 12, yaw: 0 };
+    const q: QuadroCameraAuto = { dx: 300, dz: 0, ndcX: 0, desenhando: false, altura: 12, yaw: 0, perto: 1, calma: 0.6 };
     c.tracoNovo();
     for (let k = 0; k < 60; k++) c.giro(DT, q);
     expect(c.giro(DT, q)).not.toBe(0);
@@ -180,62 +180,165 @@ describe('CAM1b: o segundo dedo para a câmera automática até o fim daquele ca
   });
 });
 
-describe('R24: perto, a vista vai para o lado e para baixo da corrida', () => {
-  /** Corre `s` segundos no rumo (x, z) a `v` u/s, com a mola de verdade; devolve onde ela fica na tela. */
-  const correr = (x: number, z: number, v: number, altura: number, s = 3, w = 360, h = 780, yaw = 0): { x: number; y: number; repouso: number } => {
-    const rig = new CameraRig();
-    rig.setViewport(w, h);
-    rig.setHeight(altura);
-    rig.yaw = yaw;
-    const p = { x: 40, z: 40 };
-    rig.focusOn(p.x, 0, p.z);
-    const na = (): { x: number; y: number } => {
-      rig.camera.updateMatrixWorld();
-      const n = rig.focus.clone().set(p.x, 0, p.z).project(rig.camera);
-      return { x: n.x, y: n.y };
-    };
-    const repouso = na().y;
-    const f = new FrenteDaCorrida();
-    for (let k = 0; k < s * 60; k++) {
-      p.x += x * v * DT; p.z += z * v * DT;
-      f.medir(x * v * DT, z * v * DT, DT);
-      const o = f.foco({ adianteX: x * 6, adianteZ: z * 6, altura, aspect: rig.aspect, yaw: rig.yaw, pitch: rig.pitch });
-      const junto = f.junto(DT);
-      rig.focus.x += junto.x; rig.focus.z += junto.z;
-      rig.elasticFollow(p.x + o.x, 0, p.z + o.z, DT);
-    }
-    return { ...na(), repouso };
+/** Anda o caminho `pts` (unidades) a `v` u/s, desenhado em `tracoS` s, com a mola de verdade; devolve a tela quadro a quadro. */
+function andarCaminho(pts: [number, number][], v: number, altura: number, o: { w?: number; h?: number; yaw?: number; tracoS?: number; depois?: number } = {}): { x: number; y: number; t: number; anda: boolean }[] {
+  const { w = 390, h = 844, yaw = 0, tracoS = 0.5, depois = 0 } = o;
+  const rig = new CameraRig();
+  rig.setViewport(w, h);
+  rig.setHeight(altura);
+  rig.yaw = yaw;
+  const arcos = [0];
+  for (let k = 1; k < pts.length; k++) arcos.push(arcos[k - 1] + Math.hypot(pts[k][0] - pts[k - 1][0], pts[k][1] - pts[k - 1][1]));
+  const L = arcos[arcos.length - 1];
+  const em = (a: number): { x: number; z: number } => {
+    let k = 1;
+    while (k < pts.length - 1 && arcos[k] < a) k++;
+    const u = Math.max(0, Math.min(1, (a - arcos[k - 1]) / (arcos[k] - arcos[k - 1])));
+    return { x: 40 + pts[k - 1][0] + (pts[k][0] - pts[k - 1][0]) * u, z: 40 + pts[k - 1][1] + (pts[k][1] - pts[k - 1][1]) * u };
   };
-  it('na arrancada ela nem encosta no lado para onde corre', () => {
-    for (const s of [0.05, 0.1, 0.2, 0.3, 0.5]) expect(correr(-1, 0, 5.8, 7, s).x, `${s} s`).toBeGreaterThan(-0.12);
-    expect(correr(-1, 0, 5.8, 7, 0.5).x).toBeGreaterThan(0.1);
-  });
-  it('correndo para a esquerda ela fica à direita da tela; para baixo, em cima; em qualquer velocidade e zoom perto', () => {
-    for (const altura of [6, 9, 12]) for (const v of [3.4, 5.8]) {
-      const esq = correr(-1, 0, v, altura), dir = correr(1, 0, v, altura), baixo = correr(0, 1, v, altura), cima = correr(0, -1, v, altura);
-      const de = `altura ${altura}, ${v} u/s`;
-      expect(esq.x, de).toBeGreaterThan(0.35);
-      expect(esq.x, de).toBeLessThan(FRENTE_MAX.lado + 0.03);
-      expect(dir.x, de).toBeCloseTo(-esq.x, 6);
-      expect(baixo.y - baixo.repouso, de).toBeGreaterThan(0.4);
-      expect(baixo.y - baixo.repouso, de).toBeLessThan(FRENTE_MAX.baixo + 0.03);
-      expect(cima.y - cima.repouso, de).toBeLessThan(-0.2);
-      expect(cima.y - cima.repouso, de).toBeGreaterThan(-FRENTE_MAX.cima - 0.03);
+  const f = new FrenteDaCorrida();
+  let p = em(0), a = 0;
+  rig.focusOn(p.x, 0, p.z);
+  const saida: { x: number; y: number; t: number; anda: boolean }[] = [];
+  for (let t = 0, resto = depois; resto >= 0; t += DT) {
+    const total = L * Math.min(1, (t + DT) / tracoS);
+    const anda = a < L - 1e-9;
+    if (!anda) resto -= DT;
+    // com o dedo na tela o mundo anda devagar
+    a = Math.min(total, a + v * DT * (t < tracoS ? 0.35 : 1));
+    const q = em(a);
+    f.medir(q.x - p.x, q.z - p.z, DT);
+    p = q;
+    const arco = Math.min(total - a, FRENTE_TRECHO * altura), ad = em(a + arco);
+    f.rumo(anda ? { dx: ad.x - p.x, dz: ad.z - p.z, arco, total } : null, altura, DT);
+    const alvo = f.foco({ altura, aspect: rig.aspect, yaw: rig.yaw, pitch: rig.pitch }), junto = f.junto(DT);
+    rig.focus.x += junto.x; rig.focus.z += junto.z;
+    rig.elasticFollow(p.x + alvo.x, 0, p.z + alvo.z, DT, 1);
+    rig.camera.updateMatrixWorld();
+    const n = rig.focus.clone().set(p.x, 0, p.z).project(rig.camera);
+    saida.push({ x: n.x, y: n.y + deslocamentoDaTela(altura), t: t + DT, anda });
+  }
+  return saida;
+}
+
+describe('R24: perto, a vista abre o lado do caminho desde o traço', () => {
+  const RUMOS: [string, number, number][] = [['esquerda', -1, 0], ['direita', 1, 0], ['baixo', 0, 1], ['cima', 0, -1]];
+  /** Quanto ela foi para o lado oposto ao rumo (fração da meia tela). */
+  const oposto = (rumo: string, q: { x: number; y: number }): number =>
+    rumo === 'esquerda' ? q.x : rumo === 'direita' ? -q.x : rumo === 'baixo' ? q.y : -q.y;
+  const MAX: Record<string, number> = { esquerda: FRENTE_MAX.lado, direita: FRENTE_MAX.lado, baixo: FRENTE_MAX.baixo, cima: FRENTE_MAX.cima };
+
+  it('em 0,3 s depois do traço ela já está do lado oposto, a passo, no trote e na corrida, em pé e deitada', () => {
+    for (const [w, h] of [[390, 844], [844, 390]]) for (const altura of [6, 9, 12]) for (const v of [1.2, 3.4, 5.8]) for (const [rumo, x, z] of RUMOS) {
+      const de = `${w}×${h}, altura ${altura}, ${v} u/s, ${rumo}`;
+      const s = andarCaminho([[0, 0], [x * 6, z * 6]], v, altura, { w, h });
+      const em = (t: number): number => oposto(rumo, s[Math.round(t / DT) - 1]);
+      expect(em(0.5), de).toBeGreaterThan(0.5 * MAX[rumo]);
+      expect(em(0.8), de).toBeGreaterThan(0.75 * MAX[rumo]);
+      // nunca vai primeiro para o lado do caminho, e o adianto fica até o fim dele
+      for (const q of s) expect(oposto(rumo, q), `${de}, ${q.t}`).toBeGreaterThan(-0.04);
+      for (const q of s) if (q.anda && q.t > 0.8) expect(oposto(rumo, q), `${de}, ${q.t}`).toBeGreaterThan(0.75 * MAX[rumo]);
+      for (const q of s) expect(oposto(rumo, q), de).toBeLessThan(MAX[rumo] + 0.06);
     }
-    // com a vista girada, o lado é o da tela
-    expect(correr(0, -1, 5.8, 8, 3, 360, 780, Math.PI / 2).x).toBeLessThan(-0.35);
   });
-  it('parada, volta ao centro; na pausa, não se mexe; salto inválido não entra', () => {
+  it('num caminho curto também, antes de ela parar; parada, a vista volta ao centro devagar', () => {
+    const s = andarCaminho([[0, 0], [-1.2, 0]], 1.2, 6, { tracoS: 0.3, depois: 5 });
+    const fim = s.findIndex((q) => !q.anda);
+    expect(s[fim].x).toBeGreaterThan(0.4);
+    for (let k = fim + 1; k < s.length; k++) expect(Math.abs(s[k].x - s[k - 1].x) / DT).toBeLessThan(0.6);
+    expect(Math.abs(s[s.length - 1].x)).toBeLessThan(0.03);
+  });
+  it('com a vista girada, o lado é o da tela', () => {
+    expect(andarCaminho([[0, 0], [0, -6]], 3.4, 8, { yaw: Math.PI / 2 })[60].x).toBeLessThan(-0.4);
+  });
+  it('ida e volta e curva em S não chicoteiam a vista', () => {
+    const onda: [number, number][] = Array.from({ length: 61 }, (_, k) => [Math.sin(k / 60 * Math.PI * 4) * 0.8, -k / 6]);
+    const ziguezague: [number, number][] = Array.from({ length: 9 }, (_, k) => [k % 2 ? -1 : 0, 0]);
+    const bico: [number, number][] = [[0, 0], [-4, 0], [0, 0]];
+    for (const altura of [6, 9]) for (const v of [1.2, 3.4, 5.8]) for (const [nome, pts, trocas] of [['S', onda, 0], ['ziguezague', ziguezague, 0], ['bico', bico, 1]] as const) {
+      const s = andarCaminho(pts, v, altura);
+      let n = 0, lado = 0;
+      for (let k = 18; k < s.length; k++) {
+        // em 0,3 s, menos da metade da travessia de um lado ao outro
+        expect(Math.abs(s[k].x - s[k - 18].x), `${nome}, altura ${altura}, ${v} u/s`).toBeLessThan(FRENTE_MAX.lado);
+        const l = Math.abs(s[k].x) > 0.25 ? Math.sign(s[k].x) : lado;
+        if (lado && l !== lado) n++;
+        lado = l;
+      }
+      expect(n, `${nome}, altura ${altura}, ${v} u/s`).toBeLessThanOrEqual(trocas);
+    }
+  });
+  it('sem caminho (teclado) vale a velocidade; na pausa, não se mexe; salto inválido não entra', () => {
     const f = new FrenteDaCorrida();
-    const v = { adianteX: 0, adianteZ: 0, altura: 8, aspect: 0.5, yaw: 0, pitch: -0.5 };
-    for (let k = 0; k < 60; k++) f.medir(5 * DT, 0, DT);
+    const v = { altura: 8, aspect: 0.5, yaw: 0, pitch: -0.5 };
+    for (let k = 0; k < 90; k++) { f.medir(5 * DT, 0, DT); f.rumo(null, 8, DT); }
     const correndo = f.foco(v);
-    expect(correndo.x).toBeGreaterThan(0.9);
+    expect(correndo.x).toBeCloseTo(FRENTE_MAX.lado * 2, 2);
     f.medir(0, 0, 0);
     f.medir(Number.NaN, 0, DT);
+    f.rumo(null, 8, 0);
+    f.rumo({ dx: Number.NaN, dz: 0, arco: 2, total: 4 }, 8, DT);
     expect(f.foco(v)).toEqual(correndo);
-    for (let k = 0; k < 180; k++) f.medir(0, 0, DT);
+    for (let k = 0; k < 600; k++) { f.medir(0, 0, DT); f.rumo(null, 8, DT); }
     expect(f.foco(v).x).toBeCloseTo(0, 3);
+  });
+});
+
+describe('CÂMERA AUTO de perto: gira devagar', () => {
+  const GRAU = Math.PI / 180;
+  /** O giro (°/s) quadro a quadro para um caminho a 90°, com o fim dele na borda (o caso mais rápido). */
+  const girar = (altura: number, perto: number, calma: number): number[] => {
+    const c = new CameraAuto(true);
+    let yaw = 0;
+    return Array.from({ length: 480 }, () => {
+      const g = c.giro(DT, { dx: -200, dz: 0, ndcX: 1, desenhando: true, altura, yaw, perto, calma });
+      yaw += g;
+      return g / DT / GRAU;
+    });
+  };
+  /** A velocidade (alturas de tela por segundo) do ponto do alto da tela, com a vista girando a `w` °/s. */
+  const naTela = (altura: number, w: number): number => {
+    const rig = new CameraRig();
+    rig.setViewport(390, 844);
+    rig.setHeight(altura);
+    rig.camera.updateMatrixWorld();
+    const p = rig.screenToGround(0, 0, { left: -195, top: 0, width: 390, height: 844 } as DOMRect)!;
+    rig.yaw += w * GRAU * 0.001;
+    rig.updatePosition();
+    rig.camera.updateMatrixWorld();
+    p.project(rig.camera);
+    return Math.abs(p.x) / 2 * rig.aspect / 0.001;
+  };
+  it('a imagem nunca passa mais depressa que no giro calmo de longe', () => {
+    const longe = naTela(ALTURA_CAMERA_MAX, 45);
+    expect(longe).toBeLessThan(0.52);
+    for (const altura of [6, 8, 10, 12]) {
+      const g = Math.max(...girar(altura, 1, calmaDoGiro(altura)));
+      expect(naTela(altura, g), `altura ${altura}`).toBeLessThan(longe * 1.01);
+      expect(naTela(altura, g), `altura ${altura}`).toBeGreaterThan(longe * 0.9);
+    }
+    expect(calmaDoGiro(ALTURA_CAMERA_MAX)).toBe(1);
+    expect(Math.max(...girar(6, 1, calmaDoGiro(6)))).toBeLessThan(17);
+  });
+  it('arranca e para aos poucos, e chega ao rumo; longe, segue como era', () => {
+    const calma = calmaDoGiro(6), g = girar(6, 1, calma);
+    for (let k = 1; k < g.length; k++) expect(Math.abs(g[k] - g[k - 1]) / DT).toBeLessThan((45 * calma) / 0.8 + 1e-6);
+    expect(g.reduce((s, x) => s + x * DT, 0)).toBeGreaterThan(80);
+    expect(Math.max(...girar(18, 0, 1))).toBeGreaterThan(200);
+    // o caminho acaba no meio do giro: perto a vista assenta; longe para na hora; a mão para na hora
+    for (const [perto, primeiro] of [[1, true], [0, false]] as const) {
+      const c = new CameraAuto(true);
+      for (let k = 0; k < 90; k++) c.giro(DT, { dx: -200, dz: 0, ndcX: 0, desenhando: false, altura: 6, yaw: 0, perto, calma: 0.4 });
+      expect(c.assentar(DT, perto, 0.4) > 0).toBe(primeiro);
+      for (let k = 0; k < 60; k++) c.assentar(DT, perto, 0.4);
+      expect(c.assentar(DT, perto, 0.4)).toBe(0);
+    }
+    const c = new CameraAuto(true);
+    const q = { dx: -200, dz: 0, ndcX: 0, desenhando: false, altura: 6, yaw: 0, perto: 1, calma };
+    for (let k = 0; k < 90; k++) c.giro(DT, q);
+    expect(c.giro(DT, q)).toBeGreaterThan(0);
+    c.girouNaMao(GIRO_NA_MAO_PX);
+    expect(c.giro(DT, q)).toBe(0);
   });
 });
 

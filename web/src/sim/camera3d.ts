@@ -49,7 +49,14 @@ export interface QuadroCameraAuto {
   /** Altura da vista (o zoom). */
   altura: number;
   yaw: number;
+  /** Quanto a vista é a de perto: 0 longe, 1 do meio da pinça para dentro. */
+  perto: number;
+  /** O giro que passa na tela tão depressa quanto 1 na vista de longe (`calmaDoGiro`). */
+  calma: number;
 }
+
+/** Tempo (s) que o giro automático leva, perto, do zero ao teto. */
+const GIRO_ARRANCO_S = 0.8;
 
 /**
  * CÂMERA AUTO: aponta o "para cima" da tela para o fim do caminho, com forte suavização (tau ~1,2 s, teto de
@@ -57,6 +64,9 @@ export interface QuadroCameraAuto {
  *
  * - **Borda:** no retrato sobra pouca tela de lado. Com o alvo perto da lateral (|NDC.x| > 0,45) a espera cai
  *   depressa, o tau encurta e o teto sobe; o reforço é menor num caminho já fechado.
+ * - **Perto, devagar** (operador, 2026-12-22: tontura): o teto cai com `calma`, e a imagem nunca passa na tela mais
+ *   depressa que no giro sem borda de longe; o reforço da borda sai (`FrenteDaCorrida` já abre o lado do caminho), e
+ *   o giro arranca e para aos poucos.
  * - **A mão manda** (operador, 2026-12-22): quem gira a vista no meio do caminho, ou toca de novo na tela, fica com
  *   ela até o próximo traço.
  */
@@ -64,6 +74,8 @@ export class CameraAuto {
   private espera = 0;
   private naMao = false;
   private girado = 0;
+  /** O giro do último quadro (rad/s). */
+  private vel = 0;
 
   constructor(public ligada: boolean) {}
 
@@ -92,9 +104,25 @@ export class CameraAuto {
 
   /** Quanto girar o yaw neste quadro (rad). */
   giro(dt: number, q: QuadroCameraAuto): number {
-    if (!this.ligada || this.naMao || !(dt > 0)) return 0;
+    if (!(dt > 0)) return 0;
+    if (!this.ligada || this.naMao) return (this.vel = 0);
+    const teto = ((45 * Math.PI) / 180) * q.calma;
+    const pedido = this.pedido(dt, q, teto) / dt;
+    // Perto, a velocidade muda aos poucos; longe, na hora.
+    const passo = q.perto > 0 ? (teto * dt) / (GIRO_ARRANCO_S * q.perto) : Infinity;
+    this.vel = clamp(pedido, this.vel - passo, this.vel + passo);
+    return this.vel * dt;
+  }
+
+  /** O caminho acabou: longe, a vista para na hora; perto, aos poucos. */
+  assentar(dt: number, perto: number, calma: number): number {
+    return this.giro(dt, { dx: 0, dz: 0, ndcX: 0, desenhando: false, altura: 0, yaw: 0, perto, calma });
+  }
+
+  /** O giro do quadro antes do arranco (rad). */
+  private pedido(dt: number, q: QuadroCameraAuto, tetoCalmo: number): number {
     const borda = clamp01((Math.abs(q.ndcX) - 0.45) / 0.5);
-    const forca = borda * (q.desenhando ? 1 : 0.6);
+    const forca = borda * (q.desenhando ? 1 : 0.6) * (1 - q.perto);
     if (this.espera > 0) {
       this.espera = Math.max(0, this.espera - dt * (1 + 9 * forca));
       if (this.espera > 0) return 0;
@@ -104,7 +132,7 @@ export class CameraAuto {
     const delta = wrapPi(Math.atan2(-q.dx, -q.dz) - q.yaw);
     if (Math.abs(delta) < 0.0005) return 0;
     const tau = 1.2 - 0.85 * forca; // 1,2 s → 0,35 s na borda
-    const teto = ((45 + 170 * forca) * Math.PI * dt) / 180;
+    const teto = tetoCalmo * (1 + (170 / 45) * forca) * dt;
     return clamp(delta * (1 - Math.exp(-dt / tau)), -teto, teto);
   }
 }
@@ -114,18 +142,31 @@ export const CAMERA_FRENTE = { ligada: true };
 
 /** Até onde (fração da meia tela) o foco se adianta: de lado, para o alto da tela e para baixo. */
 export const FRENTE_MAX = { lado: 0.5, cima: 0.3, baixo: 0.7 };
-/** Quanto do ponto adiante no caminho entra (o mesmo da vista de longe) e quantos segundos de corrida se veem à frente. */
+/** Quanto do ponto adiante no caminho entra na vista de longe. */
 export const ADIANTO_CAMINHO = 0.62;
-const FRENTE_S = 0.5;
-/** Suavização (s) da velocidade medida, e do passo dela que leva a vista junto. */
+/** O trecho adiante (em alturas da vista) que dá o rumo da frente, e o traço que já a leva inteira. */
+export const FRENTE_TRECHO = 0.6;
+const FRENTE_TRACO = 0.12;
+/** Com menos caminho que isto (unidades) pela frente, o rumo que valia fica: ela chega sem a vista voltar. */
+const FRENTE_FIM = 0.3;
+/** Suavização (s): da velocidade medida, do passo dela que leva a vista junto, do rumo novo e da volta ao centro. */
 const FRENTE_TAU = 0.2;
-const JUNTO_TAU = 0.05;
+const JUNTO_TAU = 0.03;
+const RUMO_TAU = 0.12;
+const VOLTA_TAU = 1;
+/** Sem caminho (teclado), a velocidade (u/s) que já leva a vista inteira. */
+const FRENTE_VELOCIDADE = 1;
+
+/** O caminho à frente dela (unidades): do animal ao ponto adiante, o arco até ele e o caminho todo. */
+export interface CaminhoAFrente {
+  dx: number;
+  dz: number;
+  arco: number;
+  total: number;
+}
 
 /** A vista em que o foco vai se adiantar. */
 export interface VistaDaFrente {
-  /** Dela ao ponto adiante no caminho (unidades; 0 sem caminho). */
-  adianteX: number;
-  adianteZ: number;
   altura: number;
   aspect: number;
   yaw: number;
@@ -133,16 +174,22 @@ export interface VistaDaFrente {
 }
 
 /**
- * R24: no zoom próximo a vista vai para o lado (e para baixo) da corrida antes de girar: correndo para a esquerda,
- * ela fica à direita da tela e o que vem pela frente aparece. O adianto satura em `FRENTE_MAX`, em fração da TELA:
- * nunca a põe na borda, em qualquer zoom. A vista vai junto com o passo dela (`junto`) e a mola só leva o adianto:
- * pela mola sozinha, na arrancada ela correria para a borda da frente antes de a vista chegar.
+ * R24: no zoom próximo a vista vai para o lado (e para baixo) do caminho desde o traço: com o caminho para a
+ * esquerda, ela fica à direita da tela, e a maior parte da tela é do que vem pela frente (operador, 2026-12-22).
+ *
+ * Vale o RUMO do caminho, não o comprimento nem a marcha: caminho curto ou a passo adianta tanto quanto corrida
+ * longa, e o adianto dura até o fim dele. Num bico ou num S apertado o ponto adiante fica perto e o adianto encolhe,
+ * em vez de saltar de um lado ao outro. Sem caminho, vale a velocidade. A vista vai junto com o passo dela (`junto`)
+ * e a mola só leva o adianto: pela mola sozinha, na arrancada ela correria para a borda da frente.
  */
 export class FrenteDaCorrida {
   private vx = 0;
   private vz = 0;
   private faltaX = 0;
   private faltaZ = 0;
+  /** O rumo no chão do mundo, de 0 (centro) a 1 (adianto inteiro). */
+  private rx = 0;
+  private rz = 0;
 
   /** Quanto ela andou (unidades) em `dt` segundos de jogo. Na pausa não se mede: a vista fica. */
   medir(dx: number, dz: number, dt: number): void {
@@ -164,18 +211,37 @@ export class FrenteDaCorrida {
     return { x, z };
   }
 
+  /** Atualiza o rumo (`dt` real); `c` nulo é sem caminho. */
+  rumo(c: CaminhoAFrente | null, altura: number, dt: number): void {
+    if (!(dt > 0)) return;
+    let x: number;
+    let z: number;
+    let tau = RUMO_TAU;
+    if (c) {
+      if (!(c.arco > FRENTE_FIM) || !Number.isFinite(c.dx + c.dz)) return;
+      const forca = clamp01(c.total / (FRENTE_TRACO * altura)) / c.arco;
+      x = c.dx * forca;
+      z = c.dz * forca;
+    } else {
+      const v = Math.hypot(this.vx, this.vz);
+      const forca = 1 / Math.max(v, FRENTE_VELOCIDADE);
+      x = this.vx * forca;
+      z = this.vz * forca;
+      if (v * forca < Math.hypot(this.rx, this.rz)) tau = VOLTA_TAU;
+    }
+    const k = 1 - Math.exp(-dt / tau);
+    this.rx += (x - this.rx) * k;
+    this.rz += (z - this.rz) * k;
+  }
+
   /** Do animal ao foco (unidades, no chão). */
   foco(v: VistaDaFrente): { x: number; z: number } {
     const sen = Math.sin(v.yaw);
     const cos = Math.cos(v.yaw);
-    const x = v.adianteX * ADIANTO_CAMINHO + this.vx * FRENTE_S;
-    const z = v.adianteZ * ADIANTO_CAMINHO + this.vz * FRENTE_S;
     const meia = v.altura / 2;
-    const satura = (valor: number, max: number): number => max * Math.tanh(valor / max);
-    const lado = satura(x * cos - z * sen, FRENTE_MAX.lado * meia * v.aspect);
-    const fundo = meia / Math.max(0.1, -Math.sin(v.pitch));
-    const alto = -x * sen - z * cos;
-    const frente = satura(alto, (alto > 0 ? FRENTE_MAX.cima : FRENTE_MAX.baixo) * fundo);
+    const lado = (this.rx * cos - this.rz * sen) * FRENTE_MAX.lado * meia * v.aspect;
+    const alto = -this.rx * sen - this.rz * cos;
+    const frente = alto * (alto > 0 ? FRENTE_MAX.cima : FRENTE_MAX.baixo) * meia / Math.max(0.1, -Math.sin(v.pitch));
     return { x: lado * cos - frente * sen, z: -lado * sen - frente * cos };
   }
 }

@@ -5,6 +5,9 @@ const DEG = Math.PI / 180;
 /** A mola que leva o foco ao alvo: rigidez e freio. */
 const MOLA_K = 12;
 const MOLA_C = 5.8;
+/** A de perto, no chão: mais pronta e sem passar do ponto, para o adianto chegar com o traço. */
+const MOLA_PERTO_K = 36;
+const MOLA_PERTO_C = 12;
 
 /** R31: a câmera chacoalha no esbarrão (⚙ › TESTES DA VERSÃO). */
 export const TREMOR = { ligado: true };
@@ -65,6 +68,19 @@ export function pitchDaAltura(altura: number): number {
  */
 export function deslocamentoDaTela(altura: number): number {
   return DESLOCA_TELA_INTIMO * aproximacao(altura);
+}
+
+/** Até onde (alturas da vista, no chão) a tela mostra à frente do foco, nesta altura. */
+function fundoDaVista(altura: number): number {
+  return (1 + deslocamentoDaTela(altura)) / 2 / Math.sin(-pitchDaAltura(altura));
+}
+
+/**
+ * Quanto do giro de longe dá, nesta altura, a mesma velocidade da imagem no alto da tela: 1 na de partida, ~0,36 na
+ * mínima. Deitada, a vista alcança mais longe, e o mesmo grau varre mais tela.
+ */
+export function calmaDoGiro(altura: number): number {
+  return fundoDaVista(ALTURA_CAMERA_MAX) / fundoDaVista(altura);
 }
 
 /**
@@ -190,9 +206,10 @@ export class CameraRig {
 
   /**
    * Segue um alvo com mola-amortecedor (elástico). Arrancadas e recuos do alvo
-   * não sacodem a câmera: ela ganha velocidade aos poucos e assenta.
+   * não sacodem a câmera: ela ganha velocidade aos poucos e assenta. `perto`
+   * (0..1) passa à mola da vista próxima; a altura fica na de sempre.
    */
-  elasticFollow(x: number, y: number, z: number, dt: number): void {
+  elasticFollow(x: number, y: number, z: number, dt: number, perto = 0): void {
     // B37: alvo inválido não move a câmera; foco ou velocidade que ficaram
     // inválidos (ou longe demais, num salto de posição) vão direto ao alvo.
     if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) return;
@@ -209,15 +226,16 @@ export class CameraRig {
     const total = Number.isFinite(dt) ? Math.max(0, Math.min(0.1, dt)) : 0;
     const passos = Math.max(1, Math.ceil(total / (1 / 60)));
     const h = total / passos;
+    const mola = THREE.MathUtils.lerp(MOLA_K, MOLA_PERTO_K, perto) * h;
+    const freio = Math.exp(-THREE.MathUtils.lerp(MOLA_C, MOLA_PERTO_C, perto) * h);
+    const freioY = Math.exp(-MOLA_C * h);
     for (let i = 0; i < passos; i++) {
       const dx = x - this.focus.x;
       const dy = y - this.focus.y;
       const dz = z - this.focus.z;
-      this.followVel.x += dx * MOLA_K * h;
-      this.followVel.y += dy * MOLA_K * h;
-      this.followVel.z += dz * MOLA_K * h;
-      const damp = Math.exp(-MOLA_C * h);
-      this.followVel.multiplyScalar(damp);
+      this.followVel.x = (this.followVel.x + dx * mola) * freio;
+      this.followVel.y = (this.followVel.y + dy * MOLA_K * h) * freioY;
+      this.followVel.z = (this.followVel.z + dz * mola) * freio;
       this.focus.addScaledVector(this.followVel, h);
     }
     this.updatePosition();
