@@ -81,6 +81,9 @@ describe('estilo E5 — chão e grama pintados', () => {
     expect(chao.fragmentShader).toContain('estiloTerra(vChaoXZ)');
     expect(chao.fragmentShader).toContain('estiloTinta(quenteChao)');
     expect(chao.uniforms.uChaoTerra).toBeDefined();
+    // LC10: o ladrilho dos restos pinta a clareira.
+    expect(chao.uniforms.tRestos).toBeDefined();
+    expect(chao.fragmentShader).toContain('cor = mix(cor, terraSolta, terraRota);');
   });
 
   it('a arte pintada tem lâminas mais largas e cobre ao menos o mesmo que a antiga', () => {

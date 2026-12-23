@@ -3,6 +3,7 @@ import type { NuvensUniforms } from './nuvens';
 import { GLSL_ESTILO_CHAO, uniformsEstiloChao } from './estilo_chao';
 import { encadearRemendo, remendar } from './remendo';
 import { GLSL_QUEIMA_CHAO, UNIFORMES_QUEIMA_CHAO } from './queima_chao';
+import { LADO_RESTOS, RESTOS_U, TOM_TERRA, ladrilhoDosRestos } from './sim/chao_restos';
 import { numero, registro, secao, triplo } from './sim/cfg';
 import type { EstadoClima } from './sim/clima';
 import { ALTURA, LARGURA, X0, Z0 } from './sim/natureza';
@@ -171,6 +172,18 @@ function texturaDetalhe(): THREE.DataTexture {
   return tex;
 }
 
+/** LC10: o ladrilho da terra exposta (`sim/chao_restos`). */
+function texturaRestos(): THREE.DataTexture {
+  const tex = new THREE.DataTexture(ladrilhoDosRestos(), LADO_RESTOS, LADO_RESTOS, THREE.RGBAFormat);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.magFilter = THREE.LinearFilter;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.generateMipmaps = true;
+  tex.anisotropy = 4;
+  tex.needsUpdate = true;
+  return tex;
+}
+
 /** Splat vazio de 1×1: o uniform existe antes da primeira `atualizar`. */
 function texturaVazia(): THREE.DataTexture {
   const tex = new THREE.DataTexture(new Uint8Array([0, 0, 0, 0]), 1, 1, THREE.RGBAFormat);
@@ -302,6 +315,7 @@ const VERTICE_CODIGO = `#include <begin_vertex>
 const FRAGMENTO_DECL = `uniform sampler2D tSplat;
 uniform sampler2D tDetalhe;
 uniform sampler2D tMascaraGrama;
+uniform sampler2D tRestos;
 uniform vec2 uChaoOrigem;
 uniform vec2 uChaoTam;
 uniform float uDetalheEscala;
@@ -354,7 +368,28 @@ const FRAGMENTO_CODIGO = `#include <map_fragment>
       //    \`uChaoGrao\` dele fica (chão pintado, não granulado).
       cor *= uDetalheBase + uDetalheForca * mix(0.5, grao, uChaoGrao);
       cor *= estiloTinta(quenteChao);
-      cor = mix(cor, uChaoTerra * (0.85 + 0.30 * grao), terraChao);
+      // LC10: a terra da clareira, com torrão, pedrinha, graveto, raiz e folha
+      // seca (\`sim/chao_restos\`), úmida e escura junto da grama. A folha
+      // cresce com a serapilheira da estação, e a pata a varre e bate a terra.
+      vec3 terraSolta = uChaoTerra;
+      float terraRota = terraChao;
+      float luzResto = 1.0;
+      // As derivadas saem fora do if: dentro dele as implícitas são indefinidas na divisa.
+      vec2 restoUv = vChaoXZ * ${(1 / RESTOS_U).toFixed(5)}, restoDx = dFdx(restoUv), restoDy = dFdy(restoUv);
+      if (terraChao > 0.0) {
+        vec4 resto = textureGrad(tRestos, restoUv, restoDx, restoDy);
+        float batida = smoothstep(0.10, 0.55, sp.a) * uPegadaForca;
+        float folhaSolta = smoothstep(0.0, 0.12, resto.b - mix(0.7, 0.2, smoothstep(0.1, 0.5, sp.b))) * (1.0 - 0.85 * batida);
+        float restoDuro = smoothstep(0.35, 0.65, resto.g) * (1.0 - 0.6 * batida);
+        // A borda esfarela no torrão em vez de seguir uma linha.
+        terraRota = terraChao * max(smoothstep(0.0, 0.5, terraChao + (resto.r - ${TOM_TERRA.toFixed(2)}) * 1.6), smoothstep(0.3, 0.6, terraChao));
+        terraSolta = uChaoTerra * mix(0.74, 1.12, smoothstep(0.25, 0.8, terraChao)) * (1.0 - 0.22 * batida);
+        terraSolta = mix(terraSolta, mix(vec3(0.33, 0.31, 0.27), vec3(0.22, 0.14, 0.08), resto.a), restoDuro);
+        terraSolta = mix(terraSolta, uSerapilheiraCor, folhaSolta);
+        luzResto = mix(1.0, resto.r * ${(1 / TOM_TERRA).toFixed(4)}, 0.9);
+        terraSolta *= luzResto;
+      }
+      cor = mix(cor, terraSolta, terraRota);
 
       // 2) Umidade: escurece e esfria. O smoothstep faz a chuva LEVE aparecer
       //    (G=0,05 já pinta) sem transformar uma garoa em chão encharcado.
@@ -363,7 +398,7 @@ const FRAGMENTO_CODIGO = `#include <map_fragment>
 
       // 3) Serapilheira: folha seca com o grão do detalhe.
       float folhaChao = sp.b * uSerapilheiraForca * (0.55 + 0.45 * grao);
-      cor = mix(cor, uSerapilheiraCor * (0.82 + 0.40 * grao), folhaChao);
+      cor = mix(cor, uSerapilheiraCor * (0.82 + 0.40 * grao) * mix(1.0, luzResto, terraRota), folhaChao * (1.0 - 0.45 * terraRota));
 
       // 3b) Queimada (queima_chao.ts): a borda e o miolo levam o ruído do
       //     detalhe, então a célula não aparece. A brasa também acende
@@ -431,6 +466,7 @@ export function criarChao(mat: THREE.Material, cfg: unknown, _nuvens?: NuvensUni
   const uniforms: ChaoUniforms = {
     tSplat: { value: texturaVazia() },
     tDetalhe: { value: texturaDetalhe() },
+    tRestos: { value: texturaRestos() },
     // Escrita pela `grama_view.ts` (a máscara de 1 byte por célula): aqui ela
     // nasce 1×1 preto, que é "sem grama".
     tMascaraGrama: { value: texturaMascaraVazia() },

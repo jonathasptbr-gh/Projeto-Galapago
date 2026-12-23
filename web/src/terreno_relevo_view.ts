@@ -550,8 +550,8 @@ const ROCHA_MONTANHA = `corBioma *= luzBioma;
 
 /** A clareira de terra do estilo (`chao_view`) só pinta o gramado da montanha, e com a terra dela; na pedra e na terra ralas ela seria uma nódoa lisa. */
 const CLAREIRA_NA_MONTANHA = [
-  'cor = mix(cor, uChaoTerra * (0.85 + 0.30 * grao), terraChao);',
-  'cor = mix(cor, mix(uChaoTerra * (0.85 + 0.30 * grao), mtClareira, noMonte), terraChao * mix(1.0, mtVerde, noMonte));',
+  'cor = mix(cor, terraSolta, terraRota);',
+  'cor = mix(cor, mix(terraSolta, mtClareira, noMonte), mix(terraRota, terraChao * mtVerde, noMonte));\n      terraRota *= 1.0 - noMonte;',
 ] as const;
 
 /** A pisada na pedra é cascalho revirado, mais escuro; a terra batida é do chão de terra. */
