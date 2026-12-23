@@ -21,7 +21,7 @@ export const CELULA = 2;
 
 /** O que se soma em cada célula. */
 export const MEDIDAS = [
-  'cartoes', 'cerdas', 'junco', 'folhas', 'pedrisco', 'planta', 'planta_tri', 'copa_tri', 'rocha_tri', 'sombra_tri', 'arvores', 'salgueiros', 'boia', 'agua', 'queda',
+  'cartoes', 'cerdas', 'junco', 'folhas', 'pedrisco', 'planta', 'planta_tri', 'copa_tri', 'rocha_tri', 'sombra_tri', 'arvores', 'salgueiros', 'urze', 'boia', 'agua', 'queda',
 ] as const;
 export type Medida = (typeof MEDIDAS)[number];
 export type Custo = Record<Medida, number>;
@@ -92,6 +92,7 @@ export function gradeDaJanela(ox: number, oz: number, semente: number, chunks?: 
       daMatriz(f.matrizes, g.inicio, g.quantidade, copa ? 'copa_tri' : rocha ? 'rocha_tri' : 'planta_tri', tri);
       if (g.sombra) daMatriz(f.matrizes, g.inicio, g.quantidade, 'sombra_tri', tri);
       if (!copa && !rocha && g.tipo !== 'tronco') daMatriz(f.matrizes, g.inicio, g.quantidade, 'planta', 1);
+      if (g.tipo === 'urze') daMatriz(f.matrizes, g.inicio, g.quantidade, 'urze', 1);
       if (g.tipo === 'copa') daMatriz(f.matrizes, g.inicio, g.quantidade, 'arvores', 1);
       if (/^Folhas_Salgueiro/.test(g.malha)) daMatriz(f.matrizes, g.inicio, g.quantidade, 'salgueiros', 1);
     }

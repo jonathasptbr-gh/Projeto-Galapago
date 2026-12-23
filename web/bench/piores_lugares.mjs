@@ -76,6 +76,7 @@ const MOTIVOS = {
   junco: (c, p) => (c.agua >= 6 && c.boia >= 1 ? c.junco * 0.02 + p : 0),
   cachoeira: (c, p) => (c.queda > 1.5 ? c.queda + p : 0),
   rochas: (c, p) => c.rocha_tri + c.pedrisco * 20,
+  urze: (c, p) => (c.urze >= 10 ? c.urze + p : 0),
   leve: (c, p) => (c.agua === 0 ? 100 - p : 0),
 };
 

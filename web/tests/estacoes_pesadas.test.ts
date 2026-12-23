@@ -20,9 +20,10 @@ const MOTIVO: Record<string, [number, (c: Custo) => boolean]> = {
   mata: [PESADO, (c) => c.arvores >= 6 && c.agua === 0],
   margem: [PIOR, (c) => c.agua >= 25 && c.junco > 1500 && c.salgueiros >= 1 && c.boia >= 1],
   encosta: [PESADO, (c) => c.queda > 1.5 && c.rocha_tri > 5000],
-  pedras: [PIOR, (c) => c.pedrisco > 2000 && c.salgueiros >= 1],
-  alto: [PIOR, (c) => c.agua >= 10],
+  alto: [PIOR, (c) => c.agua >= 10 && c.pedrisco > 2000 && c.salgueiros >= 1],
   lago: [PIOR, (c) => c.boia >= 15 && c.agua >= 25],
+  // O peso não conta quanto a folha pinta: a urze vale pela quantidade.
+  urze: [MEDIANA, (c) => c.urze >= 120 && c.agua === 0],
   incendio: [PESADO, (c) => c.arvores >= 6 && c.agua === 0],
   vagalumes: [PIOR, (c) => c.agua >= 10],
   neve: [PESADO, (c) => c.arvores >= 6],

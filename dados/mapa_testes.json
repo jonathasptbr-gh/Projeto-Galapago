@@ -1,5 +1,5 @@
 {
-  "_leia": "MAPA DE TESTES (⚙ › MEDIÇÃO E TESTES): o mundo de ensaio, as estações e os roteiros. As estações são os piores lugares da semente, achados por bench/piores_lugares.mjs, e um leve de referência; tests/estacoes_pesadas.test.ts reprova a que deixar de ser pesada. x e z em metros do mundo, yaw da câmera em radianos; cena: clima (id de forcar do clima.json), mes, dia, hora, zoom, poca, cheia, fogo, vagalumes. esperado: 70% do menor custo do pior quadro entre em pé e deitado (piores_lugares.mjs medir); na leve, 150% do maior, e vale como teto. opcoes: param de TESTES DA VERSÃO ligadas no ensaio. A ordem das estações é a do menor caminho entre os teleportes, com a de mais chamadas primeiro (ela se repete no fim). gpu: as etapas do TESTE DE GPU, na ordem, até gpu_teto_s. curto: o roteiro da prova no navegador. A REVISÃO usa as estações campo, mata e lago pelo id.",
+  "_leia": "MAPA DE TESTES (⚙ › MEDIÇÃO E TESTES): o mundo de ensaio, as estações e os roteiros. As estações são os piores lugares da semente, achados por bench/piores_lugares.mjs, e um leve de referência (urze, ravina e barranco valem pelo motivo, não pelo peso); tests/estacoes_pesadas.test.ts reprova a que deixar de ser pesada. x e z em metros do mundo, yaw da câmera em radianos; cena: clima (id de forcar do clima.json), mes, dia, hora, zoom, poca, cheia, fogo, vagalumes. esperado: 70% do menor custo do pior quadro entre em pé e deitado (piores_lugares.mjs medir); na leve, 150% do maior, e vale como teto. opcoes: param de TESTES DA VERSÃO ligadas no ensaio. A ordem das estações é a do menor caminho entre os teleportes, com a de mais chamadas primeiro (ela se repete no fim). gpu: as etapas do TESTE DE GPU, na ordem, até gpu_teto_s. curto: o roteiro da prova no navegador. A REVISÃO usa as estações campo, mata e lago pelo id.",
   "formato": 3,
   "semente": 20261130,
   "sub_bosque": 3,
@@ -8,22 +8,22 @@
     {
       "id": "outono",
       "rotulo": "OUTONO NA MATA",
-      "x": 97,
-      "z": -407,
+      "x": -563,
+      "z": 757,
       "yaw": 0,
       "cena": { "clima": "nublado", "mes": 2, "dia": 20, "hora": 10 },
-      "por_que": "folhas no chão, muitas copas e sub-bosque: o quadro com mais chamadas da varredura",
-      "esperado": { "chamadas": 230, "triangulos": 410000 }
+      "por_que": "folhas no chão, muitas copas, salgueiros e sub-bosque, com um pouco de pedra e água: o quadro com mais chamadas da varredura",
+      "esperado": { "chamadas": 240, "triangulos": 505000 }
     },
     {
       "id": "mata",
       "rotulo": "MATA FECHADA",
-      "x": -291,
-      "z": 573,
+      "x": 577,
+      "z": -835,
       "yaw": 0,
       "cena": { "clima": "limpo", "mes": 1, "hora": 10 },
       "por_que": "mata sem água à vista: copas, moitas, sub-bosque e sombra densas",
-      "esperado": { "chamadas": 210, "triangulos": 420000 }
+      "esperado": { "chamadas": 240, "triangulos": 485000 }
     },
     {
       "id": "margem",
@@ -46,24 +46,24 @@
       "esperado": { "chamadas": 205, "triangulos": 335000 }
     },
     {
-      "id": "pedras",
-      "rotulo": "CHÃO DE PEDRAS COM SALGUEIROS",
-      "x": -939,
-      "z": 361,
-      "yaw": 1.571,
-      "cena": { "clima": "limpo", "mes": 1, "hora": 10 },
-      "por_que": "montanha: cascalho e pedra no chão, salgueiros e água",
-      "esperado": { "chamadas": 160, "triangulos": 315000 }
-    },
-    {
       "id": "alto",
       "rotulo": "ALTO DA MONTANHA",
       "x": -987,
       "z": 605,
       "yaw": 1.571,
       "cena": { "clima": "limpo", "mes": 1, "hora": 10 },
-      "por_que": "montanha: o segundo maior peso da varredura",
+      "por_que": "montanha: cascalho e pedra no chão, salgueiros e água, no mais pesado deles",
       "esperado": { "chamadas": 215, "triangulos": 385000 }
+    },
+    {
+      "id": "urze",
+      "rotulo": "URZE DA MONTANHA",
+      "x": -547,
+      "z": 429,
+      "yaw": 1.571,
+      "cena": { "clima": "limpo", "mes": 1, "hora": 10 },
+      "por_que": "o tapete de urze mais pesado: quase 200 touceiras na tela sobre a grama cheia",
+      "esperado": { "chamadas": 150, "triangulos": 365000 }
     },
     {
       "id": "lago",
@@ -152,7 +152,7 @@
   },
   "versoes": {
     "completo": {
-      "estacoes": [ "outono", "barranco", "margem", "vagalumes", "ravina", "neve", "campo", "lago", "mata", "incendio", "encosta", "alto", "pedras" ],
+      "estacoes": [ "outono", "alto", "urze", "encosta", "vagalumes", "margem", "barranco", "mata", "neve", "ravina", "campo", "lago", "incendio" ],
       "corrida": true,
       "gpu": [
         {
