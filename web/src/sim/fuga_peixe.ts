@@ -60,6 +60,20 @@ const folgaDela = (d: number): number => Math.min(1, 0.8 * d);
 
 const nadavel = (m: AguaDaFuga, x: number, z: number): boolean => m.prof(x, z) > MOLHADO && (!m.borda || m.borda(x, z) >= 0);
 
+/** Até onde (m) o peixe em seco alcança a água vizinha. */
+const AGUA_VIZINHA_M = 3;
+
+/** A água nadável mais perto de quem ficou no seco em `(x, z)`, de meio em meio metro; `null`: nenhuma ao alcance. */
+export function aguaVizinha(m: AguaDaFuga, x: number, z: number): Ponto | null {
+  for (let r = 0.5; r <= AGUA_VIZINHA_M; r += 0.5) {
+    for (let k = 0; k < 16; k++) {
+      const a = (k / 16) * Math.PI * 2, p = { x: x + Math.cos(a) * r, z: z + Math.sin(a) * r };
+      if (nadavel(m, p.x, p.z)) return p;
+    }
+  }
+  return null;
+}
+
 /** O mapa em volta de `(x, z)`, ainda vazio: `mapearFuga` o preenche. */
 export function mapaDeFuga(x: number, z: number, D: DefsFuga): MapaDeFuga {
   const r = Math.ceil(D.esconde_m), lado = 2 * r + 1;

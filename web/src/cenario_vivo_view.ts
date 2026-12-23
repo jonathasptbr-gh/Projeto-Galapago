@@ -254,6 +254,10 @@ const PARTE_CENA = { ico: 0, esquilo: 1, esquiloMove: 2, buraco: 3 } as const;
  * pássaro (0,5 m).
  */
 export const PISO_ESQUILO = 0.5;
+/** O queixo do esquilo, visto dos pés (unidades da malha e rad), e a altura (m) no tronco abaixo da qual ele pode tocar o chão. */
+const CABECA = { raio: 0.415, angulo: 0.268 } as const, PE_DO_TRONCO_M = 0.5;
+/** A queda (m/s) do esquilo desenhado, no máximo. */
+const QUEDA_MS = 6;
 /** R18e: o raio do buraco na casca (m) e a fração da largura do tronco em que ele cabe. */
 const BURACO = { raio: 0.075, cabe: 0.8 } as const;
 /** R25: da beira do buraco (onde o corpo começa a dobrar) ao meio dele, e até onde o esquilo anda para caber inteiro (unidades da malha). */
@@ -326,9 +330,10 @@ transformed = cenaP;`);
  * focinho para cima +, para baixo −). No tronco subindo, de frente para a
  * casca e de cabeça para cima (R25: e entra no buraco de cabeça); **saindo do buraco e
  * descendo, de costas para o tronco e de cabeça para baixo**; no chão, de nível.
+ * Sem a árvore, cai de nível, de costas para onde ela estava.
  */
 export function orientacaoDoEsquilo(s: Ser, t: number): { rumo: number; incl: number; noTronco: boolean; desce: boolean } {
-  const noTronco = s.estado === 'no_tronco' || s.sobe > 0;
+  const noTronco = s.estado === 'no_tronco' || (s.sobe > 0 && s.estado !== 'sem_arvore');
   if (noTronco) {
     const desce = s.saindo || s.recua || (s.estado === 'livre' && s.sobe > 0);
     return desce ? { rumo: s.ang, incl: -Math.PI / 2, noTronco, desce } : { rumo: s.ang + Math.PI, incl: Math.PI / 2, noTronco, desce };
@@ -336,6 +341,7 @@ export function orientacaoDoEsquilo(s: Ser, t: number): { rumo: number; incl: nu
   let rumo: number;
   if (s.estado === 'fugindo') rumo = Math.atan2(s.trZ - s.z, s.trX - s.x);
   else if (s.alvo) rumo = Math.atan2(s.alvo.z - s.z, s.alvo.x - s.x);
+  else if (s.estado === 'sem_arvore') rumo = s.ang;
   else rumo = s.fase * 6.28 + 0.4 * Math.sin(t * 0.3);
   return { rumo, incl: 0, noTronco, desce: false };
 }
@@ -716,7 +722,7 @@ export function criarCenarioVivoView(scene: THREE.Scene, semente: number, vento?
     nf++;
   };
   /** R34: o corpo de cada esquilo à vista (some quando ele entra no buraco). */
-  const esquilos = new Map<string, CorpoEsquilo & { x: number; z: number; h: number; v: number }>();
+  const esquilos = new Map<string, CorpoEsquilo & { x: number; y: number; z: number; h: number; v: number }>();
   /** R18e: o esquilo em forma (a qualquer distância) e o buraco na casca dele, quando está à vista. */
   const esquilo = (s: Ser, t: number, dt: number, m: MundoCenaView): void => {
     const or = orientacaoDoEsquilo(s, t);
@@ -744,11 +750,18 @@ export function criarCenarioVivoView(scene: THREE.Scene, semente: number, vento?
     const k = PISO_ESQUILO / COMPRIMENTO_BICHO.esquilo;
     let e = esquilos.get(s.id);
     if (!e) {
-      e = { fase: s.fase * 6.28, corre: 0, estica: 0, senta: 0, rumo: or.rumo, incl: or.incl, x: s.x, z: s.z, h: s.sobe, v: 0 };
+      e = { fase: s.fase * 6.28, corre: 0, estica: 0, senta: 0, rumo: or.rumo, incl: or.incl, x: s.x, y: yChao + s.sobe, z: s.z, h: s.sobe, v: 0 };
       esquilos.set(s.id, e);
     }
     e.rumo = virarPara(e.rumo, or.rumo, dt, 0.09);
     e.incl += (or.incl - e.incl) * (1 - Math.exp(-dt / 0.08));
+    // No pé do tronco ele se endireita: a cabeça chega ao chão e segue rente a ele, sem entrar.
+    let minimo = -Math.PI;
+    if (or.desce && s.sobe < PE_DO_TRONCO_M) {
+      const R = CABECA.raio * k, ao = s.trR + R, sob = m.altura(s.trX + Math.cos(s.ang) * ao, s.trZ + Math.sin(s.ang) * ao);
+      minimo = -Math.asin(Math.max(-1, Math.min(1, (s.sobe + yChao - Math.max(sob, yChao)) / R))) - CABECA.angulo;
+      e.incl = Math.max(e.incl, minimo);
+    }
     // R25: entrando, segue a subida pela casca e o buraco engole a cabeça, o corpo e a cauda; saindo, o contrário.
     const h = s.toca > 0 ? s.sobe + s.toca * (s.trG - s.sobe + k * (or.desce ? PASSA_BOCA.sai : PASSA_BOCA.entra)) : s.sobe;
     const naBoca = or.noTronco && s.buraco > 0.01 ? (s.trG - h) / k - PASSA_BOCA.meio : NaN;
@@ -765,8 +778,10 @@ export function criarCenarioVivoView(scene: THREE.Scene, semente: number, vento?
     const naArvore = Math.min(1, Math.abs(e.incl) / (Math.PI / 2));
     let { x, z } = s;
     if (or.noTronco) ({ x, z } = pontoNaCasca(s, Math.min(h, s.trG), CASCA_M + (0.012 - CASCA_M) * naArvore));
-    o.position.set(x, yChao + h, z);
-    o.rotation.set(0, -e.rumo, e.incl + p.incl * (1 - 0.6 * naArvore));
+    // (fora do tronco, o chão que a cratera baixou de uma vez: ele cai até o de agora)
+    e.y = or.noTronco ? yChao + h : Math.max(yChao + h, e.y - QUEDA_MS * dt);
+    o.position.set(x, e.y, z);
+    o.rotation.set(0, -e.rumo, Math.max(minimo, e.incl + p.incl * (1 - 0.6 * naArvore)));
     o.scale.setScalar(k);
     // (no tronco o salto é curto: ele não larga a casca)
     o.translateY(p.pula * k * (1 - 0.7 * naArvore));
