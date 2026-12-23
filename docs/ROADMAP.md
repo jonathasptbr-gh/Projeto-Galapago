@@ -4,10 +4,10 @@ Lista única do que fazer, só com o vivo; é a tela do operador. O método est�
 
 ## Agora
 
-- **Ajustes pedidos pelo operador:** RT2 (B85), RT3 (B86) e RT4 (B87). **Em andamento:** MA2; RT5; RT7; RT9; CB6 (sobras: B66, B81, B83 e bichos); revisão geral do dia (só leitura).
+- **Em andamento (6):** RT2 (B85), RT3 (B86 e B88), RT4 (B87), MA2, RT5 e RT7. **Esperando publicar:** RT9. **Encerrando:** revisão do dia. **Pausado:** CB6 (B66, B81, B83 e bichos), volta na próxima vaga; depois, o R43.
 - **Aprovados, conforme vagar:** o RT6, na próxima vaga; a MA3, depois da MA2. As 13 decisões da caça (D1 a D13): aprovadas como recomendadas.
 - **Varredura de prova**, uma vez, por volta de 2027-01-22, até US$ 50: as áreas que mais mudaram, revisadas por inteiro, com quem tente derrubar cada achado. Limpo: bem menos que 3 achados por mil linhas e nenhum tipo que o gate barra. Erro repetido: trocar a regra que falhou, não somar outra.
-- A gerência abre até **6 sessões de trabalho** ao mesmo tempo até 2026-12-23, 15h de Brasília; depois, **4**. Sessão parada só esperando a fila de publicação não conta (operador, 2026-12-22). Nunca duas nos mesmos arquivos.
+- A gerência abre até **6 sessões de trabalho** ao mesmo tempo até 2026-12-23, 15h de Brasília; depois, **4**. Só não conta a parada na fila de publicação; reaberta para ajuste e revisão contam (operador). Nunca duas nos mesmos arquivos.
 
 ## Decisões pendentes
 
