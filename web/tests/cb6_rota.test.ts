@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import acoesJson from '../../dados/acoes.json';
 import terrenosJson from '../../dados/terrenos.json';
 import { type Colisor, colisoresDe } from '../src/sim/contato';
@@ -129,6 +129,53 @@ describe('B81 — a rota acaba na mata fechada', () => {
     expect(c._saida![1]).toEqual(v2(de!.x - 8 * PX, de!.y + 4 * PX));
   }, 60_000);
 
+  it('o pulo no meio da saída não a deixa presa: no pouso ela procura outro caminho', () => {
+    let pulos = 0;
+    for (const [s, lago] of [[83, false], [26, true], [125, true], [150, true], [199, true], [217, true], [270, true]] as const) {
+      const { m, via } = cena(s, lago), c = criatura(s, via[0]);
+      c.tracar(desenho(via), m, true, []);
+      let pulou = false;
+      const chegou = ateOFim(c, m, 90, () => {
+        if (pulou || !c._saida?.length) return;
+        c.comandar({ acao: 'pular' } as never, m, []);
+        pulou = true;
+        if (c.noAr()) pulos++;
+      });
+      expect({ s, chegou }).toEqual({ s, chegou: true });
+    }
+    expect(pulos).toBeGreaterThan(2);
+  }, 60_000);
+
+  it('barrada no meio do caminho achado, ela procura outro; barrada sempre, desiste', () => {
+    for (const sempre of [false, true]) {
+      const { m, via } = cena(83, false), c = criatura(83, via[0]);
+      c.tracar(desenho(via), m, true, []);
+      let buscas = 0;
+      const procurar = c._procurarSaida.bind(c), limitar = Mundo.prototype.limitarSegmento;
+      c._procurarSaida = (...a) => { buscas++; return procurar(...a); };
+      let barrados = 0;
+      const espiao = vi.spyOn(Mundo.prototype, 'limitarSegmento').mockImplementation(function (this: Mundo, a, b, k) {
+        const barra = c._saida?.length && c._semFolga && (sempre || barrados < 2);
+        if (barra) barrados++;
+        return barra ? a : limitar.call(this, a, b, k);
+      });
+      const chegou = ateOFim(c, m, sempre ? 40 : 90);
+      espiao.mockRestore();
+      if (sempre) expect(buscas).toBe(4);
+      else expect([chegou, buscas >= 3, buscas < 6]).toEqual([true, true, true]);
+    }
+  }, 60_000);
+
+  it.each([1.5, 2, 2.5, 3, 3.6, 4.5])('o traço atravessa um anel fechado de %f m: ela dá a volta por fora e chega', (r) => {
+    for (const porte of [0.75, 1]) for (let s = 1; s <= 3; s++) {
+      const n = Math.ceil(r * 10), anel = Array.from({ length: n }, (_, i) => circulo('pedra', 22 + r * Math.cos((i / n) * 2 * Math.PI), 20 + r * Math.sin((i / n) * 2 * Math.PI), 0.36, 2));
+      const m = mundoCom([], anel), c = criatura(s, metros(12, 20), porte), fim = metros(34, 20.3);
+      c.tracar(desenho([c.pos, fim]), m, true, []);
+      expect({ s, porte, chegou: ateOFim(c, m, 60) }).toEqual({ s, porte, chegou: true });
+      expect(distance(c.pos, fim)).toBeLessThan(2 * PX);
+    }
+  }, 60_000);
+
   it('sem saída ela para, e não procura de novo a cada quadro', () => {
     for (let s = 1; s <= 4; s++) {
       const anel = Array.from({ length: 36 }, (_, i) => circulo('pedra', 12 + 2.5 * Math.cos((i / 18) * Math.PI), 20 + 2.5 * Math.sin((i / 18) * Math.PI), 0.3, 2));
@@ -142,6 +189,15 @@ describe('B81 — a rota acaba na mata fechada', () => {
       ateOFim(c, m, 2);
       expect(c.pos).toEqual(onde);
       expect(buscas).toBe(1);
+      // o traço que cresce só faz procurar de novo a cada 2 m
+      const pts = desenho([metros(12, 20), metros(24, 20), metros(24, 25)]);
+      for (let k = pts.length - 24; k <= pts.length; k++) {
+        c.tracar(pts.slice(0, k), m, false, []);
+        ateOFim(c, m, 0.1);
+      }
+      ateOFim(c, m, 12);
+      expect(buscas).toBeGreaterThan(1);
+      expect(buscas).toBeLessThan(5);
     }
   });
 });
