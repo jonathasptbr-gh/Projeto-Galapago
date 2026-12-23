@@ -627,7 +627,7 @@ export function criarMateriaisFlora(opcoes: Omit<OpcoesSistemaFlora, 'asset'>, p
   // vento forte em ondas, rígidos (`sim/vento_copa`).
   const passagem = opcoes.passagem ?? criarUniformesPassagem();
   // MA4c: a rocha grande da montanha, pintada como o paredão.
-  const rochaMontanha = MONTANHA.ligada ? criarRochaDaMontanha(opcoes.chao) : undefined;
+  const rochas = MONTANHA.ligada ? { rochaMontanha: criarRochaDaMontanha(opcoes.chao) } : {};
   const casca = makeBarkMaterial(opcoes.wind);
   aplicarNeveNoObjeto(casca, opcoes.chao, superficieJson);
   // L5: o tronco das árvores é a mesma casca com a curva da beira (atributo
@@ -737,9 +737,9 @@ export function criarMateriaisFlora(opcoes: Omit<OpcoesSistemaFlora, 'asset'>, p
     estiloPerene: deitada(perene, false),
     estiloBetula: deitada(betula, false),
   };
-  if (!previewF1) return { casca, rochaMontanha, cascaArvore, copa, copaBetula, copaSalgueiro, subBosque, samambaia, taboa, f2, copaCaida, copaDeitada, sombraArvore, sombraCopa, sombraArbusto, t3 };
+  if (!previewF1) return { casca, ...rochas, cascaArvore, copa, copaBetula, copaSalgueiro, subBosque, samambaia, taboa, f2, copaCaida, copaDeitada, sombraArvore, sombraCopa, sombraArbusto, t3 };
   const copaPerene = copaEstilo(perene);
-  return { casca, rochaMontanha, cascaArvore, copa, copaBetula, copaSalgueiro, subBosque, samambaia, taboa, f2, copaCaida, copaDeitada, copaPerene, sombraArvore, sombraCopa, sombraArbusto, t3 };
+  return { casca, ...rochas, cascaArvore, copa, copaBetula, copaSalgueiro, subBosque, samambaia, taboa, f2, copaCaida, copaDeitada, copaPerene, sombraArvore, sombraCopa, sombraArbusto, t3 };
 }
 
 /**
