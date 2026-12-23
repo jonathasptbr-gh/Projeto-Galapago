@@ -1,0 +1,132 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { MONTANHA, primeiraMontanha } from '../src/sim/mapa/montanha';
+import { TAMANHO_CHUNK } from '../src/sim/mapa/campo';
+import { alturaJogoEm, campoDoJogo, inclinacaoJogoEm } from '../src/sim/mapa/altura_jogo';
+import { buffersDoLote, gramaDoChunk, gramaDosChunks } from '../src/sim/mapa/grama_chunk';
+import { CARTAO_PEDRA, VARIANTES_CARTAO_PEDRA, pedrasDoChunk, type LotePedras } from '../src/sim/mapa/chao_pedras';
+import { gerarRegiao } from '../src/sim/mapa/regiao';
+import { aguaFixaEm } from '../src/sim/mapa/relevo';
+import { CELULA_CARTAO, atlasDasPedras, malhaDoChao } from '../src/sim/pedra_cartao';
+
+const SEMENTES = [42, 7, 203];
+/** Alguns chunks em volta do cume de cada semente. */
+const chunksDe = (s: number): Array<[number, number]> => {
+  const m = primeiraMontanha(s);
+  return [[60, 0], [0, 90], [-120, 30], [40, -150]].map(([a, b]) => [Math.floor((m.x + a) / TAMANHO_CHUNK), Math.floor((m.z + b) / TAMANHO_CHUNK)]);
+};
+const posicoes = (m: Float32Array): Array<[number, number, number]> =>
+  Array.from({ length: m.length / 16 }, (_, i) => [m[i * 16 + 12], m[i * 16 + 13], m[i * 16 + 14]]);
+
+describe('MA3b: chão de pedras', () => {
+  const lotes = new Map<number, Array<{ cx: number; cz: number; p: LotePedras | undefined }>>();
+  beforeAll(() => {
+    MONTANHA.ligada = true;
+    for (const s of SEMENTES) lotes.set(s, chunksDe(s).map(([cx, cz]) => ({ cx, cz, p: gramaDoChunk(cx, cz, s).pedras })));
+  });
+  afterAll(() => { MONTANHA.ligada = false; });
+
+  it('cobre a montanha em toda semente, e a mesma célula dá as mesmas pedras em qualquer pedido', () => {
+    for (const s of SEMENTES) {
+      const total = lotes.get(s)!.reduce((t, l) => t + (l.p ? l.p.tonsCartoes.length / 3 : 0), 0);
+      expect(total, `semente ${s}`).toBeGreaterThan(4 * 1200);
+      const [{ cx, cz, p }] = lotes.get(s)!;
+      const juntos = gramaDosChunks([[cx, cz], [cx + 1, cz]], s).find((g) => g.cx === cx)!.lote.pedras;
+      expect(juntos).toEqual(p);
+    }
+  });
+
+  it('nasce só onde não há gramado (com a borda desmanchada), fora da água e rente ao chão', () => {
+    for (const s of SEMENTES) for (const { cx, cz, p } of lotes.get(s)!) {
+      if (!p) continue;
+      const m = 4, r = gerarRegiao(cx * TAMANHO_CHUNK - m, cz * TAMANHO_CHUNK - m, TAMANHO_CHUNK + 2 * m, TAMANHO_CHUNK + 2 * m, s);
+      for (const [x, y, z] of posicoes(p.matrizesCartoes)) {
+        const i = Math.floor(x) - r.origem[0], j = Math.floor(z) - r.origem[1];
+        let perto = false;
+        for (let b = -3; b <= 3; b++) for (let a = -3; a <= 3; a++) if (r.celulas[j + b]?.[i + a] === '^') perto = true;
+        expect(perto, `${s}: ${x},${z}`).toBe(true);
+        expect(Math.abs(y - alturaJogoEm(x, z, s))).toBeLessThan(0.02);
+        const agua = aguaFixaEm(x, z, s);
+        expect(!agua || agua.nivel < y + 0.35, `${s}: água em ${x},${z}`).toBe(true);
+      }
+    }
+  });
+
+  it('a parede íngreme fica com pouca pedra solta; o chão manso, coberto', () => {
+    const celulas = { manso: 0, parede: 0 }, pedras = { manso: 0, parede: 0 };
+    for (const s of SEMENTES) for (const { cx, cz, p } of lotes.get(s)!) {
+      if (!p) continue;
+      const zona = (x: number, z: number): 'manso' | 'parede' | null => { const g = inclinacaoJogoEm(x, z, s); return g < 30 ? 'manso' : g > 60 ? 'parede' : null; };
+      for (let z = 0; z < TAMANHO_CHUNK; z += 0.5) for (let x = 0; x < TAMANHO_CHUNK; x += 0.5) {
+        const q = zona(cx * TAMANHO_CHUNK + x + 0.25, cz * TAMANHO_CHUNK + z + 0.25);
+        if (q) celulas[q] += 0.25;
+      }
+      for (const [x, , z] of posicoes(p.matrizesCartoes)) { const q = zona(x, z); if (q) pedras[q]++; }
+    }
+    expect(celulas.parede).toBeGreaterThan(20);
+    expect(pedras.manso / celulas.manso).toBeGreaterThan(5);
+    expect(pedras.parede / celulas.parede).toBeLessThan(0.4 * (pedras.manso / celulas.manso));
+  });
+
+  it('varia o desenho e a posição das pedras maiores, sem virar nenhuma do avesso', () => {
+    const p = lotes.get(42)!.find((l) => l.p && l.p.tonsPedras.length > 60)!.p!;
+    const desenhos = new Set(Array.from({ length: p.tonsCartoes.length / 3 }, (_, i) => p.tonsCartoes[i * 3]));
+    expect(desenhos.size).toBeGreaterThan(2 * VARIANTES_CARTAO_PEDRA);
+    expect(Math.max(...desenhos)).toBeLessThan(Object.keys(CARTAO_PEDRA).length * VARIANTES_CARTAO_PEDRA);
+    for (let i = 0; i < p.matrizesPedras.length; i += 16) {
+      const [a, b, c, , d, e, f, , g, h, k] = p.matrizesPedras.subarray(i, i + 16);
+      expect(a * (e * k - f * h) - b * (d * k - f * g) + c * (d * h - e * g)).toBeGreaterThan(0);
+    }
+  });
+
+  it('atravessa o Worker sem cópia, e some no fundo da cratera', () => {
+    const { cx, cz } = lotes.get(42)![0], lote = gramaDoChunk(cx, cz, 42);
+    expect(buffersDoLote(lote)).toContain(lote.pedras!.matrizesCartoes.buffer);
+    const x = cx * TAMANHO_CHUNK, z = cz * TAMANHO_CHUNK, campo = campoDoJogo(x, z, TAMANHO_CHUNK, TAMANHO_CHUNK, 42);
+    expect(pedrasDoChunk(cx, cz, 42, campo, () => false)).toBeNull();
+    const cratera = { x: x + 8, z: z + 8, raio: 4, altura: -2 };
+    const noFundo = (p: LotePedras): number => posicoes(p.matrizesCartoes).filter(([a, , b]) => Math.hypot(a - cratera.x, b - cratera.z) < 1).length;
+    expect(noFundo(pedrasDoChunk(cx, cz, 42, campo, () => true)!)).toBeGreaterThan(5);
+    expect(noFundo(pedrasDoChunk(cx, cz, 42, campo, () => true, [cratera])!)).toBe(0);
+  });
+
+  it('com a MONTANHA desligada não há pedra nenhuma', () => {
+    MONTANHA.ligada = false;
+    try {
+      for (const [cx, cz] of chunksDe(42)) {
+        expect(gramaDoChunk(cx, cz, 42).pedras).toBeUndefined();
+        expect(pedrasDoChunk(cx, cz, 42, null, () => true)).toBeNull();
+      }
+    } finally {
+      MONTANHA.ligada = true;
+    }
+  });
+});
+
+describe('MA3b: o atlas e a malha', () => {
+  it('todo cartão tem pedra, a normal é de face virada para a câmera e a borda da célula fica vazia', () => {
+    const a = atlasDasPedras(), [cw, ch] = CELULA_CARTAO;
+    expect(a.dados.length).toBe(a.largura * a.altura * 4);
+    for (let l = 0; l < a.altura / ch; l++) for (let c = 0; c < a.largura / cw; c++) {
+      let cheios = 0;
+      for (let y = 0; y < ch; y++) for (let x = 0; x < cw; x++) {
+        const k = ((l * ch + y) * a.largura + c * cw + x) * 4;
+        if (!a.dados[k + 3]) continue;
+        cheios++;
+        expect(x > 0 && y > 0 && x < cw - 1 && y < ch - 1).toBe(true);
+        expect(Math.hypot(a.dados[k] / 127.5 - 1, a.dados[k + 1] / 127.5 - 1)).toBeLessThan(1.02);
+      }
+      expect(cheios / (cw * ch), `cartão ${l},${c}`).toBeGreaterThan(0.1);
+    }
+  });
+
+  it('a malha é fechada e virada para fora', () => {
+    const m = malhaDoChao();
+    expect(m.v.length / 9).toBeLessThan(32);
+    let volume = 0;
+    for (let i = 0; i < m.v.length; i += 9) {
+      const [ax, ay, az, bx, by, bz, cx, cy, cz] = m.v.slice(i, i + 9);
+      volume += ax * (by * cz - bz * cy) - ay * (bx * cz - bz * cx) + az * (bx * cy - by * cx);
+    }
+    expect(volume / 6).toBeGreaterThan(1);
+  });
+});

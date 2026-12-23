@@ -53,6 +53,7 @@ import { ARVORE_CAIDA, gramaDasRecentes } from '../arvore_deitada';
 import { recentesDaRegiao } from '../flora_plano';
 import { gerarRegiao, type MemoChunks } from './regiao';
 import type { VegetacaoMapa } from './vegetacao';
+import { buffersDasPedras, pedrasDoChunk } from './chao_pedras';
 import { fundoDeCratera, seloTocaArea, type CampoEditavel, type EdicaoRelevo } from './edicao_relevo';
 
 /** Células de vizinhança dos campos da grama (os campos alcançam ~3). */
@@ -783,6 +784,12 @@ export function gramaDosChunks(
       if (f) g.lote.faixaJunco = f;
     }
   }
+  // MA3b: o chão sem gramado da montanha ganha pedra solta.
+  const semGramado = (x: number, z: number): boolean => regiao.celulas[z - regiao.origem[1]]?.[x - regiao.origem[0]] === '^';
+  for (const g of porChunk) {
+    const p = pedrasDoChunk(g.cx, g.cz, semente, campoRelevo, semGramado, crs);
+    if (p) g.lote.pedras = p;
+  }
   return porChunk;
 }
 
@@ -1039,5 +1046,6 @@ export function buffersDoLote(lote: LoteGrama): ArrayBuffer[] {
     ...(lote.baldes.trechos ? [lote.baldes.trechos.buffer as ArrayBuffer] : []),
     ...(lote.estiloCartoes ? [lote.estiloCartoes.buffer as ArrayBuffer] : []),
     ...(lote.estiloTufos ? [lote.estiloTufos.buffer as ArrayBuffer] : []),
+    ...(lote.pedras ? buffersDasPedras(lote.pedras) : []),
   ];
 }
