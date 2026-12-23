@@ -15,7 +15,7 @@ Lista única do que fazer, só com o vivo; é a tela do operador. O método est�
 2. **Bocas do relevo no Worker:** mandar as bocas junto com os pesos, como as bacias. Pico de 57 ms a frio ao entrar na água em célula nova, 1 quadro em 161 s. Em espera.
 3. **Poças refletindo só o céu:** poupa 2–5 ms na chuva (estimado) e tira o reflexo de árvores e do lobo nas poças. O operador escolheu medir antes de decidir: falta o TESTE DE GPU no aparelho, com poças na tela (etapa `agua-pocas-so-ceu`). Até lá, fica como está.
 4. **Núcleo e narrativa:** onde a premissa nova bate com decisões antigas, sem pressa (só trava o músculo): em que fase entra o elemento, velhice como clímax e corpo robô no final ([núcleo](conceito/nucleo.md#perguntas-abertas), [narrativa](conceito/narrativa.md#perguntas-abertas)).
-5. **Montanha crua (M0):** julgada baixa e lisa. A versão alta teve o rumo aprovado e segue na opção MONTANHA, desligada até a água (MA2) e a natureza (MA3) entrarem; fixar pede subir `VERSAO_GERADOR`.
+5. **Montanha crua (M0):** julgada baixa e lisa. A versão alta teve o rumo aprovado e segue na opção MONTANHA, desligada até a água (MA2) e a natureza (MA3) entrarem; fixar pede subir `VERSAO_GERADOR`. Cenas em ⚙ › [REVISÃO](guias/medicao.md#revisão).
 6. **ACERTOS DA ÁGUA:** (CB5) cratera no pântano, foz e giro na cheia e anéis sem pingo no ar, num botão de TESTES DA VERSÃO, desligado ([guia](guias/agua.md#acertos-da-água)). Aprovado, fica fixo.
 7. **Botões a julgar** (TESTES DA VERSÃO): FURO DAS COPAS, CONTATO NA CORRIDA, CHACOALHAR NO ESBARRÃO, SOM AMBIENTE, VENTO VISÍVEL e, depois do B85, CÂMERA NA FRENTE. Aprovados, ficam fixos.
 8. **Retoques da água:** os 4 botões do RT7 e o CONTORNO, desligados ([guia](guias/agua.md#retoques-da-água)). Hoje o rastro da pedra estica em riscos; os novos corrigem. Aprovados, ficam fixos; os 2 da correnteza tiram o CONTORNO.
@@ -53,7 +53,7 @@ Na ordem, com o "sim" do operador; em paralelo, só lotes sem arquivos em comum.
 | AC9b | **Instância em 2 `vec4`** | no lugar da matriz de instância; mexe em todo patch que lê a matriz |
 | LC1 | **Piloto da liberdade criativa** | dois lotes de teste, um verde e um amarelo, pelo [protocolo](PROTOCOLO-AGENTES.md#piloto-da-liberdade-criativa); depois, a decisão sobre o contrato. Abre o cardápio LC, já aprovado, na ordem abaixo |
 | LC2 | **Encher a serra** | urze, pedra, capim e o castelo de pedra ([lugares](conceito/biomas.md#lugares-aprovados-lc2-lc6-lc9-e-lc13-a-lc16)); hoje é o lugar mais vazio |
-| LC3, LC4 | **Contraste da criatura; botão REVISÃO** | achá-la em 1 segundo na mata, no inverno e à noite; cenas com antes e depois em ⚙ |
+| LC3 | **Contraste da criatura** | achá-la em 1 segundo na mata, no inverno e à noite |
 | LC8, LC10 | **Planta no lugar certo; terra exposta** | sub-bosque pelo bioma, sem flor na rocha nua; barranco, ravina e clareira sem listra nem mancha lisa |
 | LC5 | **Mata em zonas** | as mesmas árvores em bosque, borda e clareira |
 | LC6 | **Pântano como brejo de amieiros** | chão encharcado, poça escura, árvore de pé na água |

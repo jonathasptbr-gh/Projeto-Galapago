@@ -100,7 +100,7 @@ import { criarPegadasView, type PegadasView } from './pegadas_view';
 import { andarModelo, ritmoDoLobo, toqueDoLeitor, trajetoReto } from './patas_lobo';
 import { lamaNoPonto } from './pegadas_lama';
 import { type AmbienteFogo, type Fogo, AMBIENTE_NEUTRO, crescimentoDaEstacao, securaDoTempo } from './sim/fogo';
-import { neveDaCopaNaVolta, superficieNaVolta } from './sim/superficie_volta';
+import { neveDaCopaNaVolta, superficieDepoisDe, superficieNaVolta } from './sim/superficie_volta';
 import { CopasDoFogo, abrigoDePlantasDePe, aplicarSeloAoFogo, fogoDaJanela, juncoDePe, plantaQueimada, raioDaTempestade } from './sim/fogo_janela';
 import { Rng } from './sim/rng';
 import { criarFogoView, type FogoView } from './fogo_view';
@@ -162,7 +162,8 @@ import { MedidorTrabalho } from './medidor_trabalho';
 import { TesteGpuJogo, programasProntos } from './teste_gpu_jogo';
 import { censoInstancias, censoSombra, censoTela, type Categoria, type ContextoCenso } from './visibilidade';
 import { gramaDaFrente, gramaRecortada, opacosAntesDaGrama } from './visibilidade_etapas';
-import { CONFIG_MAPA, MapaTestes, irAoEnsaio, modoEnsaio, resultadoGuardado, voltarDoEnsaio } from './mapa_testes_view';
+import { CONFIG_MAPA, MapaTestes, irAoEnsaio, modoEnsaio, resultadoGuardado, voltarDoEnsaio, type ContextoMapa } from './mapa_testes_view';
+import { CONFIG_REVISAO, abrirRevisao, ligarBotaoRevisao, type Pose } from './revisao_view';
 import { MedidorStreaming } from './metrica_streaming';
 import {
   arred,
@@ -284,9 +285,12 @@ const bar = document.getElementById('bar') as HTMLElement;
 const pipeline = new Pipeline(canvas);
 /** AC21: a página é o mundo de ensaio do MAPA DE TESTES (sem ler nem gravar o save do jogador). */
 const ENSAIO = modoEnsaio();
+/** LC4: a REVISÃO, que passa as cenas à espera no mundo de ensaio. */
+const revisao = abrirRevisao(ENSAIO);
 // Testes da versão (⚙ MEDIÇÃO E TESTES).
 // AC21: no ensaio vale o padrão do código e o sub-bosque do `mapa_testes.json`, não a escolha do jogador nem a URL.
-if (ENSAIO) {
+if (revisao) revisao.aplicarOpcoes();
+else if (ENSAIO) {
   aplicarTestesIniciais('', () => null);
   definirFatorChaoMata(CONFIG_MAPA.sub_bosque);
 } else {
@@ -1087,7 +1091,7 @@ function iniciarEnsaio(): void {
     }
     return r;
   };
-  mapaTestes = new MapaTestes({
+  const contexto: ContextoMapa = {
     pronto: () => !!corpo && !!mundo && !!tempo && !!clima && !!coordenador,
     janelaPronta: () => !coordenador?.pendente && (coordenador?.prefetch?.fase ?? 'pronto') === 'pronto',
     programasProntos: () => programasProntos(pipeline.renderer),
@@ -1152,6 +1156,50 @@ function iniciarEnsaio(): void {
       versao: VERSAO, build: BUILD, qualidade, dpr: pipeline.dpr, buffer: pipeline.getSize(), modo, imagem: modoImagem.nome,
       configuracao: configuracaoDeTeste(), dispositivo: dispositivo(),
     }),
+  };
+  if (revisao) ligarRevisao(contexto);
+  else mapaTestes = new MapaTestes(contexto);
+}
+/** Horas do clima da cena que o chão já pegou: molha de todo e cobre de neve. */
+const HORAS_DO_CHAO = 24;
+/** A poça que a cena pede tem ao menos esta profundidade (m). */
+const POCA_DA_CENA = 0.02;
+/** LC4: a REVISÃO no mundo de ensaio, com o que o contexto do mapa já sabe fazer. */
+function ligarRevisao(m: ContextoMapa): void {
+  const pose = (): Pose => ({ ...m.posicao(), olhar: corpo ? [corpo.olhar.x, corpo.olhar.y] : [0, -1], yaw: rig.yaw, altura: rig.height });
+  revisao?.ligar({
+    pronto: m.pronto,
+    programasProntos: m.programasProntos,
+    livre: () => procuraLugar.livre(),
+    parar: () => procuraLugar.parar(),
+    pose,
+    porPose: (p) => {
+      m.porEm(p.x, p.z, p.yaw);
+      if (corpo) corpo.olhar = v2(...p.olhar);
+      rig.setHeight(p.altura);
+    },
+    montanha: (nome) => {
+      const l = lugaresDaMontanha(CONFIG_REVISAO.semente).find((x) => x.nome === nome);
+      return l ? { ...pose(), x: l.x, z: l.z, olhar: [...l.olhar], yaw: yawAtrasDe(l.olhar) } : null;
+    },
+    momento: (c, chegando) => {
+      const op = opcoesClima.find((o) => o.id === c.clima);
+      if (!op || !clima || !tempo || !superficie || !agua) return;
+      clima.forcar(op.estado, op.frioC);
+      // Parado: a luz do ANTES é a do DEPOIS.
+      tempo.definirVelocidade(0);
+      tempo.pularPara({ estacao: c.mes ?? op.estacao, diaDaEstacao: c.dia ?? 14, hora: c.hora ?? op.hora });
+      const e = tempo.estado(), copa = superficieDepoisDe(superficie, clima.atualizar(e), e.estacao, HORAS_DO_CHAO, folhagemJson);
+      if (world) world.folhagem.uNeveCopa.value = copa;
+      agua.cheia = agua.encharque = c.cheia ? 1 : 0;
+      const l = m.posicao();
+      const pocaPerto = (): boolean => [-3, -2, -1, 0, 1, 2, 3].some((dx) => [-3, -2, -1, 0, 1, 2, 3].some((dz) => profundidadeAguaEm(l.x + dx, l.z + dz) > POCA_DA_CENA));
+      for (let k = 0; chegando && c.poca && k < 4 && !pocaPerto(); k++) choverAgora(1, 10);
+      if (chegando && c.cratera && !edicoesRelevo.some((s) => Math.hypot(s.x - l.x, s.z - l.z) < 2 * DISTANCIA_SELO)) editarRelevo('cratera');
+      hud.setClimaForcado(op.rotulo);
+      atualizarHudTempo();
+    },
+    trocou: () => invalidarSombra('botao'),
   });
 }
 /**
@@ -1193,6 +1241,7 @@ function ligarMapaTestes(): void {
   linha('Também vai em mapa_testes no COPIAR REGISTRO.');
 }
 ligarMapaTestes();
+ligarBotaoRevisao(gravarSaveAgora, ENSAIO);
 function linhaTrabalho(): string {
   const media = medidorTrabalho.mediaMs;
   const potencial = medidorTrabalho.fpsPotencial;
@@ -2811,6 +2860,8 @@ const PARADA_MONTANHA = { pe: 'NO PÉ DO PAREDÃO', borda: 'NA BORDA DO PAREDÃO
   nascente: 'NA NASCENTE MAIS ALTA', cachoeira: 'NO PÉ DA MAIOR CACHOEIRA', lago: 'NO LAGO MAIS ALTO',
   margemPedra: 'MARGEM DE PEDRA', margemSuave: 'ENTRADA SUAVE DE SEIXO', margemComum: 'MARGEM COMUM NO PLATÔ', travessia: 'TRAVESSIA DE PEDRAS' } as const;
 let paradaMontanha = 0;
+/** O giro que põe a câmera atrás de quem olha para `olhar`. */
+const yawAtrasDe = (olhar: readonly [number, number]): number => Math.atan2(-olhar[0], -olhar[1]);
 document.getElementById('testePeMontanha')?.addEventListener('click', (ev) => {
   const b = ev.currentTarget as HTMLElement;
   if (!corpo || !mapaJanela) return;
@@ -2825,7 +2876,7 @@ document.getElementById('testePeMontanha')?.addEventListener('click', (ev) => {
     const lugares = lugaresDaMontanha(mapaJanela.semente), p = lugares[paradaMontanha++ % lugares.length];
     porNoPonto(p.x, p.z);
     corpo.olhar = v2(p.olhar[0], p.olhar[1]);
-    rig.yaw = Math.atan2(-p.olhar[0], -p.olhar[1]);
+    rig.yaw = yawAtrasDe(p.olhar);
     b.textContent = `MONTANHA: ${PARADA_MONTANHA[p.nome]} · O CHÃO LEVA ALGUNS SEGUNDOS`;
   }, 60);
 });
@@ -4211,6 +4262,7 @@ function loop(now: number): void {
   quadroDoLaco++;
   // AC21: o MAPA DE TESTES anda o roteiro (o intervalo é o do quadro inteiro anterior).
   mapaTestes?.quadro(now, intervalo);
+  revisao?.quadro(now);
   // Lote 8: quanto o carimbo do 1º quadro é anterior ao callback (o quadro foi
   // agendado durante a última tarefa do boot e só rodou depois dela).
   if (quadroDoLaco === 1) desempenho.marcosAbertura.atrasoRafQ1 = Math.max(0, inicioTrabalho - now);
@@ -4945,6 +4997,7 @@ function iniciarSistemas(copas?: CopaParticula[]): void {
     })(),
     // AC21: o MAPA DE TESTES (no ensaio), a ida (`curto`: o roteiro da prova) e o último resultado.
     mapaTestes: () => mapaTestes,
+    revisao: () => revisao?.estado ?? null,
     irAoMapaTestes: (curto = false) => irAoEnsaio(gravarSaveAgora, curto),
     mapaTestesResultado: resultadoGuardado,
     ensaio: ENSAIO,
@@ -5422,7 +5475,8 @@ async function boot(): Promise<void> {
   ligarModoCaminho();
   try {
     // AC21: o ensaio entra direto no mundo do mapa (sem tela, sem lembrar a semente).
-    const { semente, origem } = ENSAIO ? { semente: CONFIG_MAPA.semente, origem: null } : await escolherSemente();
+    const { semente, origem } = revisao ? { semente: CONFIG_REVISAO.semente, origem: revisao.origem() }
+      : ENSAIO ? { semente: CONFIG_MAPA.semente, origem: null } : await escolherSemente();
     await bootJanela(semente, origem);
   } catch (err) {
     console.error(err);

@@ -320,6 +320,31 @@ body.teclado #tecladoDica { display: block; }
 #sementeAviso:empty { display: none; }
 .aberturaDica { font-size: 9px; color: var(--dim); overflow-wrap: anywhere; }
 
+/* LC4: a REVISÃO — uma barra embaixo, com botões de dedo. Em pé, três linhas; deitada, uma só. */
+#revisaoBarra {
+  position: fixed; z-index: 5; display: grid; gap: 6px;
+  left: calc(8px + env(safe-area-inset-left)); right: calc(8px + env(safe-area-inset-right));
+  bottom: calc(8px + env(safe-area-inset-bottom)); max-width: 560px; margin: 0 auto; padding: 8px;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  background: rgba(6, 17, 12, 0.86); border: 1px solid var(--line); border-radius: 11px;
+}
+/* A energia mora no mesmo canto, e o ⚙ aberto cobre a barra. */
+body:has(#revisaoBarra) #energyWrap { display: none; }
+#revisaoTexto { grid-column: 1 / span 10; min-height: 48px; align-self: center; padding-left: 3px; }
+#revisaoTitulo { font-size: 13px; color: var(--gold); letter-spacing: 0.04em; }
+#revisaoOlhe { margin-top: 3px; font-size: 11px; line-height: 1.3; }
+#revisaoBarra button {
+  min-width: 0; min-height: 48px; padding: 4px; font: inherit; font-size: 13px; color: var(--ink);
+  background: rgba(255,255,255,0.05); border: 1px solid var(--line); border-radius: 8px;
+}
+#revisaoBarra button.on { border-color: var(--gold); color: #14210f; background: var(--gold); }
+#revisaoBarra button:disabled { opacity: 0.4; }
+#revisaoFechar { grid-column: span 2; }
+#revisaoAntes, #revisaoDepois { grid-column: span 6; }
+#revisaoAnterior { grid-column: span 2; }
+#revisaoBarra #revisaoPacote { grid-column: span 5; font-size: 11px; }
+#revisaoProxima { grid-column: span 5; }
+
 /*
  * R43: o CELULAR DEITADO — largura de sobra e pouca altura. A faixa de girar fica mais baixa, a barra da vida não
  * atravessa a tela, e os painéis trocam altura por largura. A tela larga do computador (alta) não entra aqui.
@@ -358,4 +383,11 @@ body.teclado #tecladoDica { display: block; }
     padding: 8px calc(16px + env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));
   }
   #aberturaForm { width: min(100%, 460px); gap: 6px; padding: 10px 14px; }
+
+  #revisaoBarra {
+    max-width: none; padding: 6px;
+    grid-template-columns: minmax(0, 1fr) repeat(2, 84px) 44px 76px 88px 44px;
+  }
+  #revisaoBarra #revisaoTexto, #revisaoBarra button, #revisaoBarra #revisaoPacote { grid-column: auto; }
+  #revisaoFechar { order: 1; }
 }

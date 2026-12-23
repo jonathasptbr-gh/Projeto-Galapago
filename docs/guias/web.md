@@ -86,7 +86,7 @@ Senão correm lado a lado o `gate` (tudo menos a suíte, e o bench), `testes` (a
 | `teste_gpu.spec.mjs` | o TESTE DE GPU roda, cancela e devolve o jogo | sim |
 | `sombra_teto.spec.mjs` | a sombra guardada é igual ao redesenho | sim |
 | `pwa.spec.mjs` | instalar, atualizar e abrir sem rede | sim |
-| `paisagem.spec.mjs`, `dois_dedos.spec.mjs`, `mapa_testes.spec.mjs`, `abertura.spec.mjs`, `vida_e_volta.spec.mjs`, `montanha.spec.mjs` | tela deitada e giro, gestos, roteiro, abertura, save, e a janela da MONTANHA vinda do Worker | não |
+| `paisagem.spec.mjs`, `dois_dedos.spec.mjs`, `mapa_testes.spec.mjs`, `revisao.spec.mjs`, `abertura.spec.mjs`, `vida_e_volta.spec.mjs`, `montanha.spec.mjs` | tela deitada e giro, gestos, roteiro, revisão, abertura, save, e a janela da MONTANHA vinda do Worker | não |
 | `carregamento_sem_engasgo.spec.mjs` | nada compila depois do aquecimento | não |
 
 - **Repartição:** `tools/e2e_partes.mjs` divide entre os jobs os testes e2e e os arquivos da suíte, pelos dois `tempos.json` (`--medir <run>` os regrava). Teste novo entra sozinho. Um teste não se divide entre jobs: o longo se parte em testes que abrem o jogo do zero.
