@@ -1753,6 +1753,10 @@ let microCtx: ContextoMicro | null = null;
 let escondidaS = 0;
 let escondidaAgora = false;
 let microJogador: JogadorMicro | null = null;
+/** A altura do chão ou do topo da laje sobre ele. */
+function alturaComLaje(x: number, z: number): number {
+  return Math.max(alturaChaoEm({ x, z }), alturaDaLajeEm(x, z));
+}
 /** B63: a água, o junco e a margem dos bichos; no trecho de uma cratera ou aterro, os da água da grade. */
 const aguaMicro = consultasComSelos({
   prof: (x, z) => profundidadeAguaEm(x, z),
@@ -1762,7 +1766,7 @@ const aguaMicro = consultasComSelos({
   // B51b: a margem aberta, onde a grama não nasce (L17: lama ou cascalho descoberto), para o sapo:
   // 0 sob o tapete; 0,5 no chão aberto, até 1 na lama (a das pegadas).
   lama: (x, z) => (crescerDaGramaEm(x, z) < 0.44 ? 0.5 + 0.5 * lamaNoPonto(superficie, cenaJanela?.conteudoAtual?.chunks, x, z) : 0),
-  altura: (x, z) => Math.max(alturaChaoEm({ x, z }), alturaDaLajeEm(x, z)),
+  altura: alturaComLaje,
   leito: (x, z) => (mapaJanela ? alturaDoLeito(mapaJanela, x, z) : GROUND_Y),
   lamina: (x, z) => {
     const i = indiceAguaEm(x, z);
@@ -1971,7 +1975,7 @@ const fugindoMicro: { x: number; z: number }[] = [];
 const mundoCena: MundoCenaView = {
   ...mundoMicro,
   // O chão das plantas e dos troncos, não a água que uma cratera juntou em volta deles (B63).
-  altura: (x, z) => Math.max(alturaChaoEm({ x, z }), alturaDaLajeEm(x, z)),
+  altura: alturaComLaje,
   // R10: as flores ficam dentro da grama local (mais alta na beira).
   grama: crescerDaGramaEm,
   // R17 (d): no fundo da cratera a flor e a moita saem, como a grama; na parede da montanha e do barranco, e na laje.
@@ -3100,7 +3104,7 @@ function alturaChaoGuardada(l: { x: number; z: number }): number {
   if (!col) c.m.set(l.x, (col = new Map()));
   let h = col.get(l.z);
   if (h === undefined) {
-    h = Math.max(alturaChaoEm(l), alturaDaLajeEm(l.x, l.z));
+    h = alturaComLaje(l.x, l.z);
     col.set(l.z, h);
     c.n++;
   }
