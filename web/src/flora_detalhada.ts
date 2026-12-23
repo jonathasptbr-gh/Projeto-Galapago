@@ -612,17 +612,22 @@ export interface SistemaFlora {
  * oclusão (pedido do operador: arbusto, sub-bosque, capim e grama não entram;
  * pedra, tronco caído, galho e raiz também não, em qualquer altitude — B68).
  */
+/** MA4c: o material da rocha grande: parado no vento, com a neve por cima da pintura (na âncora de cor, o último remendo roda primeiro). */
+export function criarRochaDaMontanha(chao: OpcoesSistemaFlora['chao']): THREE.MeshLambertMaterial {
+  const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
+  mat.name = 'rocha-montanha';
+  aplicarNeveNoObjeto(mat, chao, superficieJson);
+  aplicarRochaDaMontanha(mat, chao.tDetalhe ?? { value: null }, BORDA_PADRAO.escala[0]);
+  return mat;
+}
+
 export function criarMateriaisFlora(opcoes: Omit<OpcoesSistemaFlora, 'asset'>, previewF1 = false): MateriaisFlora {
   // L13: os uniformes da passada, da brisa e do vento forte (os da grama).
   // V3b: as copas, os troncos das árvores e os frutos também leem a brisa e o
   // vento forte em ondas, rígidos (`sim/vento_copa`).
   const passagem = opcoes.passagem ?? criarUniformesPassagem();
   // MA4c: a rocha grande da montanha, pintada como o paredão.
-  const rochaMontanha = MONTANHA.ligada ? makeBarkMaterial(opcoes.wind) : undefined;
-  if (rochaMontanha) {
-    aplicarRochaDaMontanha(rochaMontanha, opcoes.chao.tDetalhe ?? { value: null }, BORDA_PADRAO.escala[0]);
-    aplicarNeveNoObjeto(rochaMontanha, opcoes.chao, superficieJson);
-  }
+  const rochaMontanha = MONTANHA.ligada ? criarRochaDaMontanha(opcoes.chao) : undefined;
   const casca = makeBarkMaterial(opcoes.wind);
   aplicarNeveNoObjeto(casca, opcoes.chao, superficieJson);
   // L5: o tronco das árvores é a mesma casca com a curva da beira (atributo
