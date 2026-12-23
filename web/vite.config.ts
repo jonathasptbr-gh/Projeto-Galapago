@@ -3,19 +3,26 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig, type Plugin } from 'vite';
 import { dadosSemTextos } from './build/dados_sem_textos.js';
+import { ARQUIVO_IMPRESSAO, impressaoDoCodigo } from './build/impressao.js';
 import { hashesDoPublico, serviceWorkerVersionado } from './build/service_worker.js';
 import { calcularVersao, type Versao } from './build/versao.js';
 
 const raiz = fileURLToPath(new URL('.', import.meta.url));
 
-/** `dist/version.json` com a versão; o CI acrescenta o SHA no carimbo. */
+/** `dist/version.json` com a versão (o CI acrescenta o SHA no carimbo) e a impressão do código, que os e2e conferem. */
 function versaoNoBuild(v: Versao): Plugin {
+  let impressao = '';
   return {
     name: 'galapago-versao',
     apply: 'build',
+    // No começo: o que mudar durante o build fica de fora dele.
+    buildStart() {
+      impressao = impressaoDoCodigo(raiz);
+    },
     writeBundle(opcoes) {
       const dir = resolve(opcoes.dir ?? 'dist');
       writeFileSync(join(dir, 'version.json'), JSON.stringify({ versao: v.versao }) + '\n');
+      writeFileSync(join(dir, ARQUIVO_IMPRESSAO), JSON.stringify({ impressao }) + '\n');
     },
   };
 }
