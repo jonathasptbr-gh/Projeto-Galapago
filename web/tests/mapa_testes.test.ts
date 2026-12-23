@@ -90,6 +90,9 @@ describe('MAPA DE TESTES: as contas', () => {
     // O FPS da tela é o mesmo; a folga é que ordena.
     const m = (id: string, gpu: number | null) => ({ id, quadro: resumirMapa([16.7]), potencial: gpu === null ? null : potencialDe([5], [gpu]) });
     expect(doPiorAoMelhor([m('a', 8), m('b', 15), m('c', null)]).map((x) => x.id)).toEqual(['b', 'a']);
+    // Presos em 60 pela trava, o que caiu mais na tela vem antes.
+    const t = (id: string, ms: number) => ({ id, quadro: resumirMapa([ms]), potencial: potencialDe([5], [10], { media_ms: ms, p95_ms: ms }) });
+    expect(doPiorAoMelhor([t('c', 20), t('d', 30)]).map((x) => x.id)).toEqual(['d', 'c']);
   });
 
   it('as mais caras: cada etapa onde pesou mais, sem o pedaço junto do todo, sem ruído nem comparação', () => {
@@ -132,7 +135,7 @@ describe('MAPA DE TESTES: as contas', () => {
   });
 
   it('o calor é a queda do potencial da primeira estação', () => {
-    expect(quedaPorCalor(potencialDe([20], []), potencialDe([25], []))).toEqual({ frio: 50, quente: 40, queda_pct: 20 });
+    expect(quedaPorCalor(potencialDe([20], []), potencialDe([25], []))).toEqual({ frio: 50, quente: 40, queda_pct: 20, incerto: true });
     expect(quedaPorCalor(potencialDe([20], []), null)).toBeNull();
   });
 
@@ -149,7 +152,7 @@ describe('MAPA DE TESTES: as contas', () => {
     const t = linhasDoResultado(cheio), tudo = t.flatMap((x) => [x.titulo, ...x.linhas]).join('\n');
     expect(t).toHaveLength(4);
     expect(t[0].cores).toEqual(['vermelho']);
-    for (const parte of ['OUTONO: 50 (50) · folga -20%', 'limita: GPU · CPU 9,0 · GPU 20,0 ms · na tela 22 FPS (1% pior 15)', 'cena errada: 3 mil triângulos', 'grama: 9,5 ms (30% do quadro) em OUTONO', '50 → 41 FPS potencial (caiu 18%)', 'carregador',
+    for (const parte of ['OUTONO: 50 (50) · folga -20%', 'limita: GPU · CPU 9,0 · GPU 20,0 ms · na tela 22 FPS (1% pior 15)', 'cena errada: 3 mil triângulos', 'grama: 9,5 ms em OUTONO', '50 → 41 FPS potencial (caiu 18%)', 'carregador',
       'cena errada em OUTONO: ela ficou a 5 m', 'não conclusivo em OUTONO: chão', 'não deu tempo em OUTONO: plantas', 'parou a 9 m do fim']) expect(tudo).toContain(parte);
     const incerta = { ...cheio, do_pior_ao_melhor: [{ ...(cheio.do_pior_ao_melhor as object[])[0], potencial: potencialDe([9], [51.1], { media_ms: 16.6, p95_ms: 16.8 }), cor: 'incerto' }] } as unknown as ResultadoMapa;
     expect(linhasDoResultado(incerta)[0].linhas[0]).toContain('60 ou mais · MEDIDA INCERTA');

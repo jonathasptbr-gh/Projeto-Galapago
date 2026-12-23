@@ -660,6 +660,7 @@ export class RegistroDesempenho {
   readonly serie = new AnelSerie(CAMPOS_SERIE, CAP_SERIE);
   private proximaSerie = CADENCIA_SERIE_MS;
   /** Somas desde a última linha da série. */
+  private gpuEmRajada = false;
   private readonly desdeALinha = { quadros: 0, cpu: 0, render: 0, fora: 0, nFora: 0, gpu: 0, nGpu: 0 };
   /** O trabalho do quadro anterior, para o que passou fora do laço. */
   private trabalhoAntes = 0;
@@ -787,9 +788,10 @@ export class RegistroDesempenho {
     this.cursor = this.agora();
   }
 
-  /** Uma amostra do quadro na GPU (ms). */
-  amostraGpu(ms: number): void {
+  /** Uma amostra do quadro na GPU (ms); `rajada`: o custo medido no MAPA DE TESTES, e não a latência. */
+  amostraGpu(ms: number, rajada = false): void {
     if (this.emAbertura) return;
+    this.gpuEmRajada = rajada;
     this.desdeALinha.gpu += ms;
     this.desdeALinha.nGpu++;
   }
@@ -1329,8 +1331,8 @@ export class RegistroDesempenho {
     s.gravar(off, 14, m.fora / Math.max(1, m.nFora));
     s.gravar(off, 15, gpu);
     s.gravar(off, 16, m.quadros ? 1000 / Math.max(cpu, 1e-3) : 0);
-    // Fora do MAPA DE TESTES a GPU é latência: o potencial nunca contradiz o FPS da linha.
-    s.gravar(off, 17, m.quadros && m.nGpu ? deAcordoComATela(1000 / Math.max(cpu, gpu, 1e-3), a.fps > 0 ? { media_ms: 1000 / a.fps, p95_ms: a.p95 } : null).fps : -1);
+    // Fora do MAPA DE TESTES a GPU é latência: o potencial nunca contradiz o FPS da linha. Na rajada, é ela que derruba o FPS.
+    s.gravar(off, 17, m.quadros && m.nGpu ? deAcordoComATela(1000 / Math.max(cpu, gpu, 1e-3), a.fps > 0 && !this.gpuEmRajada ? { media_ms: 1000 / a.fps, p95_ms: a.p95 } : null).fps : -1);
     s.gravar(off, 18, a.x);
     s.gravar(off, 19, a.z);
     s.gravar(off, 20, a.lugar);

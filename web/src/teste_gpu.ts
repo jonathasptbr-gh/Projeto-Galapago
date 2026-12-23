@@ -32,6 +32,7 @@
  */
 
 import { percentilOrdenado } from './sim/estatistica';
+import { naoConclui } from './sim/mapa_testes';
 
 /** Uma etapa do desenho que dá para desligar ou reduzir por alguns segundos. */
 export interface EtapaGpu {
@@ -333,18 +334,19 @@ export function textoResultado(r: ResultadoCalculado): string[] {
   linhas.push(
     `Quadro parado (referência): ${fmt(r.ref_ms)} ms de desenho (${fmt(r.ref_cpu_ms)} ms de envio na CPU, o resto é GPU).`,
   );
+  const duvida = (e: LinhaResultado): string => (naoConclui(e) ? ', não conclusivo' : '');
   const cortes = r.etapas.filter((e) => !e.id.startsWith('dpr') && !e.id.startsWith('sombra-p'));
   const ordem = [...cortes].sort((a, b) => b.dif_ms - a.dif_ms);
   for (const e of ordem) {
     if (!(e.dif_ms > 0.05)) continue;
     const faixa = e.faixa_ms ? ` [${fmt(e.faixa_ms[0])} a ${fmt(e.faixa_ms[1])}]` : '';
-    linhas.push(`${e.rotulo}: custa ${fmt(e.dif_ms)} ms de ${fmt(e.ref_ms)} (${fmt(e.pct, 0)}%)${faixa}.`);
+    linhas.push(`${e.rotulo}: custa ${fmt(e.dif_ms)} ms de ${fmt(e.ref_ms)} (${fmt(e.pct, 0)}%)${faixa}${duvida(e)}.`);
   }
   // Diferença negativa: aplicar a etapa custa mais (o que ela tira ou troca economiza). Da pior para a menor.
   for (const e of [...ordem].reverse()) {
     if (!(e.dif_ms < -0.05)) continue;
     const faixa = e.faixa_ms ? ` [${fmt(-e.faixa_ms[1])} a ${fmt(-e.faixa_ms[0])}]` : '';
-    linhas.push(`${e.rotulo}: a etapa deixa o quadro ${fmt(-e.dif_ms)} ms mais lento que os ${fmt(e.ref_ms)} (${fmt(-e.pct, 0)}%)${faixa}.`);
+    linhas.push(`${e.rotulo}: a etapa deixa o quadro ${fmt(-e.dif_ms)} ms mais lento que os ${fmt(e.ref_ms)} (${fmt(-e.pct, 0)}%)${faixa}${duvida(e)}.`);
   }
   const nada = ordem.filter((e) => !(Math.abs(e.dif_ms) > 0.05)).map((e) => e.rotulo);
   if (nada.length) linhas.push(`Sem custo medível: ${nada.join(', ')}.`);
@@ -352,7 +354,7 @@ export function textoResultado(r: ResultadoCalculado): string[] {
     if (cortes.includes(e)) continue;
     const verbo = e.dif_ms >= 0 ? 'economiza' : 'custa a mais';
     const faixa = e.faixa_ms ? ` [${fmt(e.faixa_ms[0])} a ${fmt(e.faixa_ms[1])}]` : '';
-    linhas.push(`${e.rotulo}: ${verbo} ${fmt(Math.abs(e.dif_ms))} ms (${fmt(e.pct, 0)}%)${faixa}.`);
+    linhas.push(`${e.rotulo}: ${verbo} ${fmt(Math.abs(e.dif_ms))} ms (${fmt(e.pct, 0)}%)${faixa}${duvida(e)}.`);
   }
   if (Math.abs(r.deriva_pct) >= 5) {
     linhas.push(
