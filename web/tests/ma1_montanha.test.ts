@@ -19,7 +19,7 @@ import { DENSIDADE_ARVORES_JOGO } from '../src/sim/mapa/preparo';
 import { Rng } from '../src/sim/rng';
 import { floraDoJogo } from './apoio/flora';
 import { janelaComVegetacao } from './apoio/janelas_flora';
-import { gradeDaMontanha, type GradeMontanha } from './apoio/grade_montanha';
+import { FAIXAS_DA_GRADE, gradeDaMontanha, medirFaixa, type GradeMontanha } from './apoio/grade_montanha';
 
 /**
  * MA1: a montanha alta. Paredões que se leem do pé, um gigante, pedras por
@@ -38,6 +38,11 @@ function grade(s: number): GradeMontanha {
 
 describe('MA1: a forma', () => {
   // A grade inteira custa ~10 s por semente: na suíte, a que mais prendia, a padrão e a do B80.
+  it.each([7, 42, 203].flatMap((s) => FAIXAS_DA_GRADE.map((f) => [s, f])))('semente %i: as alturas da grade, faixa %i', (s, f) => {
+    MONTANHA.ligada = true;
+    expect(medirFaixa(s, primeiraMontanha(s), f).every(Number.isFinite)).toBe(true);
+  }, 60_000);
+
   it.each([7, 42, 203])('semente %i: 15 a 25% do núcleo é penhasco, o cume se alcança a pé e de nenhum lugar se deixa de voltar', (s) => {
     MONTANHA.ligada = true;
     const g = grade(s);

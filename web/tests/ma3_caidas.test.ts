@@ -19,11 +19,13 @@ const DENSIDADE = 6;
 afterEach(() => { MONTANHA.ligada = false; });
 
 describe('MA3: as caídas recentes da encosta', () => {
-  it.each([42, 7])('semente %i: cada cova da grama tem a sua árvore, e as que o alto tira não deixam cova', (s) => {
+  // Duas janelas por caso: as quatro juntas passam do limite no CI. A soma das duas metades é conferida no fim.
+  let covas = 0, rala = 0;
+  it.each([42, 7].flatMap((s) => [0.5, 3.7].map((g) => [s, g])))('semente %i, rumo %f: cada cova da grama tem a sua árvore, e as que o alto tira não deixam cova', (s, g) => {
     MONTANHA.ligada = true;
     const m = primeiraMontanha(s);
-    let covas = 0, rala = 0;
-    for (const g of [0.5, 3.7]) for (const r of [150, 220]) {
+    if (g === 0.5) covas = rala = 0;
+    for (const r of [150, 220]) {
       const mapa = gerarJanela(Math.round((m.x + r * Math.cos(g)) / 16) * 16 - 32, Math.round((m.z + r * Math.sin(g)) / 16) * 16 - 32, s);
       const vegetacao = gerarVegetacao(mapa, s, { densidade: DENSIDADE_ARVORES_JOGO });
       const chao = (x: number, z: number): number => alturaChao(mapa.relevo!, x, z, s);
@@ -34,6 +36,7 @@ describe('MA3: as caídas recentes da encosta', () => {
       covas += lista.length;
       rala += lista.filter((c) => folhaLargaNoAlto(c.x, c.z, s) < 0.9).length;
     }
+    if (g === 0.5) return;
     expect(covas).toBeGreaterThan(3);
     expect(rala).toBeGreaterThan(0);
   });
