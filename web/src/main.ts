@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { raioDoCanto } from './camera_vista';
-import { CAMERA_PROXIMA, faixaDoSumico, folgaDoLonge, formaAMais, pitchComChao } from './sim/camera_proxima';
+import { CAMERA_PROXIMA, faixaDoSumico, formaAMais, pitchComChao } from './sim/camera_proxima';
 import { ALTURA_CAMERA_MAX, CameraRig, aproximacao, calmaDoGiro, margemDaVista, vistaAMais, vistaDePerto } from './controls';
 import { VISTA_LARGA } from './sim/vista_larga';
 import { ligarTelaGira } from './tela_gira';
@@ -2442,7 +2442,7 @@ function tocaveisAgora(ponto: Vec2 | null): Tocavel[] {
   if (ponto && sobrevivencia.ligada() && tempo) {
     const l = localDe(ponto);
     const chaoDali = alturaChaoEm({ x: l.x, z: l.y });
-    const achado = procurarComida(l.x, chaoDali, l.y, fracaoDoAno(tempo.estado()), 0.9 * folgaDoTocavel(l.x, chaoDali, l.y), 2.2);
+    const achado = procurarComida(l.x, chaoDali, l.y, fracaoDoAno(tempo.estado()), 0.9 * rig.folgaDoPonto(l.x, chaoDali, l.y), 2.2);
     if (achado) {
       const id = `comida:${achado.x.toFixed(2)},${achado.z.toFixed(2)}`;
       especieDaComida.clear();
@@ -2455,7 +2455,7 @@ function tocaveisAgora(ponto: Vec2 | null): Tocavel[] {
 }
 
 function raioDaComida(l: { x: number; z: number }): number {
-  return raioDoToque(6, folgaDoTocavel(l.x, alturaChaoEm(l), l.z));
+  return raioDoToque(6, rig.folgaDoPonto(l.x, alturaChaoEm(l), l.z));
 }
 
 /** O meio do corpo de um animal, em m acima do pé (o toque mira o que se vê, não o pé). */
@@ -2465,18 +2465,9 @@ function vistoEm(pos: Vec2, raio: number): { pos: Vec2; visto: Vec2; raio: numbe
   const chao = corpo ? alturaChaoEm(paraCena(corpo.pos)) : 0;
   const c = paraCena(pos);
   const meio = alturaCorpoEm(c, profNadoDela()) + MEIO_CORPO_M;
-  rig.camera.getWorldDirection(_vTela);
-  const k = folgaDoTocavel(c.x, meio, c.z);
-  if (rig.vistaProxima()) _vTela.set(c.x, meio, c.z).sub(rig.camera.position).normalize();
+  rig.rumoDoOlhar(c.x, meio, c.z, _vTela);
+  const k = rig.folgaDoPonto(c.x, meio, c.z);
   return { pos, visto: pontoVisto(pos, meio - chao, _vTela, PX), raio: raioDoToque(raio, k) };
-}
-
-/** Quantas vezes menor que perto dela o ponto (cena) aparece na tela. */
-function folgaDoTocavel(x: number, y: number, z: number): number {
-  if (!rig.vistaProxima()) return 1;
-  const e = rig.camera.matrixWorld.elements;
-  const p = rig.camera.position;
-  return folgaDoLonge((p.x - x) * e[8] + (p.y - y) * e[9] + (p.z - z) * e[10], rig.camera.olho);
 }
 
 /** O raio (px da sim) com que a folga do dedo, fixa no chão, vale `k` vezes mais. */
