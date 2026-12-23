@@ -26,7 +26,7 @@ describe('malhas vazias fora da lista de desenho (L1.3b, L1.7)', () => {
     const fogo = criarFogoView(cena);
     const rota = new PathView(cima);
     const pocas = criarPocas(cena);
-    const nomes = ['caminho-pontos', 'fogo:chamas', 'fogo:chao', 'pocas_relevo'];
+    const nomes = ['caminho-pontos', 'fogo:chamas', 'pocas_relevo'];
     const vazias = nomes.map((n) => (cena.getObjectByName(n) ?? cima.getObjectByName(n))!);
     for (const o of vazias) expect(o.visible).toBe(false);
     const desfazer = aquecerJanelaInteira(cena, cima);

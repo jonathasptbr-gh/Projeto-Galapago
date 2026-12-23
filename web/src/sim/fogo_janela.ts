@@ -19,6 +19,7 @@ import {
 } from './fogo';
 import type { MapaGerado } from './mapa/janela';
 import type { VegetacaoMapa } from './mapa/vegetacao';
+import { abrigoDePlantasEm, type PlantaChao } from './mapa/mancha_contato';
 import { type EdicaoRelevo, contribuicao, crateras, fundoDeCratera } from './mapa/edicao_relevo';
 import type { Rng } from './rng';
 
@@ -107,6 +108,31 @@ export function aplicarSeloAoFogo(fogo: Fogo, e: EdicaoRelevo, todas: readonly E
     }
   }
   return n;
+}
+
+/**
+ * A moita de cartões (`moita_beira`, da beira e da mata) com pé em `(x, z)`
+ * perdeu metade da altura no fogo? Ela encurta com o capim do lugar.
+ */
+export function moitaQueimada(fogo: Fogo, x: number, z: number): boolean {
+  return fogo.capimQueimadoEm(x, z) > 0.5;
+}
+
+/** O fogo levou a planta de abrigo? A moita de cartões vai com o capim; as outras, com o arbusto da célula. */
+export function plantaQueimada(fogo: Fogo, p: Pick<PlantaChao, 'x' | 'z' | 'especie'>): boolean {
+  if (p.especie === 'moita_beira') return moitaQueimada(fogo, p.x, p.z);
+  const c = { x: Math.floor(p.x) - fogo.origem[0], y: Math.floor(p.z) - fogo.origem[1] };
+  return fogo.dentro(c) && fogo.arbustoQueimado(fogo.indice(c)) > 0.5;
+}
+
+/**
+ * `abrigoDePlantasEm` sem as plantas que o fogo levou: queimada não esconde, e
+ * volta a esconder com a rebrota. Só olha o fogo onde haveria abrigo.
+ */
+export function abrigoDePlantasDePe(plantas: readonly PlantaChao[], fogo: Fogo | null, x: number, z: number): number {
+  const v = abrigoDePlantasEm(plantas, x, z);
+  if (v <= 0 || !fogo?.nAtivos) return v;
+  return abrigoDePlantasEm(plantas.filter((p) => Math.hypot(x - p.x, z - p.z) < p.raio * 1.15 && !plantaQueimada(fogo, p)), x, z);
 }
 
 /** De quanto em quanto tempo (s) as copas são relidas do fogo. */

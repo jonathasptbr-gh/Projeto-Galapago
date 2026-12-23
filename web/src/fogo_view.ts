@@ -3,9 +3,9 @@
  *
  * Só lê a simulação (`sim/fogo.ts`); nenhuma regra mora aqui.
  *
- * 1. **Chão queimado:** um quadrado escuro deitado por célula atingida
- *    (queimando: brasa; carbonizada: preto; cinza: cinza; rebrota: encolhe
- *    com a marca). Um `InstancedMesh`. A grama em cima encurta (`queima_grama`).
+ * 1. **Chão queimado:** a cor da marca vai ao material do chão
+ *    (`queima_chao`), sem malha própria. A grama em cima encurta
+ *    (`queima_grama`).
  * 2. **Chamas:** poucas (teto `MAX_CHAMAS`), nas células queimando mais perto
  *    do foco da câmera; duas lâminas cruzadas aditivas que tremulam. A análise
  *    do P27 pede um teto fixo de chamas visíveis; o resto é cor no chão.
@@ -14,13 +14,16 @@
  *    fica carbonizado; o sub-bosque encolhe com o arbusto. O fruto do galho
  *    some com a folhagem (`queimarFrutos`). Volta com a rebrota. Mexe só nas matrizes/cores de instância dos
  *    `InstancedMesh` da flora (nome `flora:*`), guardando as originais, e só
- *    sobe à GPU o buffer da malha em que uma célula mudou.
+ *    sobe à GPU o buffer da malha em que uma célula mudou. A sombra da moita
+ *    de cartões (`mancha_contato_view`) sai e volta com ela.
  */
 
 import * as THREE from 'three';
 import type { Fogo } from './sim/fogo';
 import { queimarFrutos } from './frutos_view';
 import { pintarQueima } from './queima_grama';
+import { pintarQueimaChao } from './queima_chao';
+import { moitaQueimada } from './sim/fogo_janela';
 import { mostrarSeTem } from './malhas_vazias';
 import { subirAte } from './subir_atributo';
 
@@ -28,7 +31,6 @@ import { subirAte } from './subir_atributo';
 const SEM_CHAMAS: readonly number[] = [];
 
 export const MAX_CHAMAS = 48;
-const MAX_CHAO = 2400;
 const REFRESCO_CHAMAS_S = 1 / 6;
 const REFRESCO_FLORA_S = 1 / 3;
 const REFRESCO_CHAO_S = 1 / 5;
@@ -108,28 +110,6 @@ export function criarFogoView(raiz: THREE.Object3D): FogoView {
   grupo.name = 'fogo';
   raiz.add(grupo);
 
-  // --- chão ------------------------------------------------------------------
-  const geoChao = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
-  const matChao = new THREE.MeshBasicMaterial({
-    color: 0xffffff,
-    transparent: true,
-    opacity: 0.82,
-    depthWrite: false,
-    polygonOffset: true,
-    polygonOffsetFactor: -2,
-    polygonOffsetUnits: -2,
-  });
-  const chao = new THREE.InstancedMesh(geoChao, matChao, MAX_CHAO);
-  chao.name = 'fogo:chao';
-  // O atributo de cor por instância precisa existir antes do 1º desenho.
-  chao.setColorAt(0, new THREE.Color(1, 1, 1));
-  chao.count = 0;
-  mostrarSeTem(chao);
-  // Invisível sem fogo, mas o programa compila no desenho de aquecimento do boot.
-  chao.frustumCulled = false;
-  chao.renderOrder = 2;
-  grupo.add(chao);
-
   // --- chamas ----------------------------------------------------------------
   const matChama = new THREE.MeshBasicMaterial({
     color: 0xffffff,
@@ -165,7 +145,7 @@ export function criarFogoView(raiz: THREE.Object3D): FogoView {
 
   // --- flora -----------------------------------------------------------------
   const indices = new WeakMap<THREE.InstancedMesh, IndiceMalha>();
-  /** Alguma malha já saiu da original nesta sessão (sem fogo nenhum até aqui, a flora nem é percorrida). */
+  /** Já houve fogo nesta sessão (sem nenhum até aqui, a flora nem é percorrida). */
   let houveFogo = false;
 
   const indiceDe = (inst: THREE.InstancedMesh): IndiceMalha => {
@@ -183,13 +163,45 @@ export function criarFogoView(raiz: THREE.Object3D): FogoView {
     return idx;
   };
 
-  const malhasFlora = (): THREE.InstancedMesh[] => {
-    const out: THREE.InstancedMesh[] = [];
+  /** As malhas que a queima muda: as instâncias da flora e a sombra das moitas de cada chunk. */
+  const malhasQueQueimam = (): { flora: THREE.InstancedMesh[]; sombras: THREE.Mesh[] } => {
+    const flora: THREE.InstancedMesh[] = [], sombras: THREE.Mesh[] = [];
     raiz.traverse((o) => {
       const inst = o as THREE.InstancedMesh;
-      if (inst.isInstancedMesh && inst.name.startsWith('flora:')) out.push(inst);
+      if (inst.isInstancedMesh && inst.name.startsWith('flora:')) flora.push(inst);
+      else if (o.name === 'sombra-moita-beira') sombras.push(o as THREE.Mesh);
     });
-    return out;
+    return { flora, sombras };
+  };
+
+  /** Malha de sombra das moitas → a posição original e os quadriláteros recolhidos agora. */
+  const sombrasMexidas = new WeakMap<THREE.Mesh, { original: Float32Array; fora: Set<number> }>();
+
+  /**
+   * A moita que o fogo levou não faz sombra: os cartões dela (4 vértices cada,
+   * o meio em cima do pé) se recolhem a um ponto e voltam com a rebrota.
+   */
+  const aplicarSombraMoitas = (malha: THREE.Mesh, fogo: Fogo, haQueima: boolean): void => {
+    let m = sombrasMexidas.get(malha);
+    if (!haQueima && !m?.fora.size) return;
+    const attr = malha.geometry.getAttribute('position') as THREE.BufferAttribute;
+    if (!m) sombrasMexidas.set(malha, (m = { original: (attr.array as Float32Array).slice(), fora: new Set() }));
+    const p = m.original, atual = attr.array as Float32Array;
+    let mudou = false;
+    for (let o = 0; o < p.length; o += 12) {
+      const x = (p[o] + p[o + 3] + p[o + 6] + p[o + 9]) / 4, z = (p[o + 2] + p[o + 5] + p[o + 8] + p[o + 11]) / 4;
+      const some = moitaQueimada(fogo, x, z);
+      if (some === m.fora.has(o)) continue;
+      mudou = true;
+      if (some) {
+        m.fora.add(o);
+        for (let k = o; k < o + 12; k += 3) atual.set([x, p[o + 1], z], k);
+      } else {
+        m.fora.delete(o);
+        atual.set(p.subarray(o, o + 12), o);
+      }
+    }
+    if (mudou) attr.needsUpdate = true;
   };
 
   /** O estado de uma célula queimada nas instâncias do `tipo`; `null` = o fogo não mexe neste tipo. */
@@ -276,7 +288,6 @@ export function criarFogoView(raiz: THREE.Object3D): FogoView {
     // na hora da rebrota (B73), ela se acerta quando volta.
     for (const chave of idx.aplicadas.keys()) if (!alvo.has(chave)) conferir(chave, VIVA);
     if (!subir) return;
-    houveFogo = true;
     // Uma célula passou da tolerância: as outras da malha vão na mesma subida.
     let matriz = false;
     let tinta = false;
@@ -309,37 +320,10 @@ export function criarFogoView(raiz: THREE.Object3D): FogoView {
     }
     queimarFrutos(alvo);
     if (!alvo.size && !houveFogo) return;
-    for (const inst of malhasFlora()) aplicarMalha(inst, alvo);
-  };
-
-  const atualizarChao = (fogo: Fogo, alturaChao: AlturaChao): void => {
-    const [ox, oz] = fogo.origem;
-    let n = 0;
-    for (const i of fogo.ativos()) {
-      if (n >= MAX_CHAO) break;
-      const queimando = fogo.calor[i] > 0;
-      const marca = fogo.queimado[i];
-      if (!queimando && marca <= 0) continue;
-      const x = ox + (i % fogo.largura) + 0.5, z = oz + Math.floor(i / fogo.largura) + 0.5;
-      const estado = fogo.estado({ x: i % fogo.largura, y: Math.floor(i / fogo.largura) });
-      const s = queimando ? 1.05 : 0.45 + 0.6 * Math.min(1, marca);
-      pos.set(x, alturaChao(x, z) + 0.04, z);
-      esc.set(s, 1, s);
-      q.setFromAxisAngle(eixoY, hash01(x, z, 3) * Math.PI);
-      m.compose(pos, q, esc);
-      chao.setMatrixAt(n, m);
-      if (estado === 'queimando') cor.setRGB(0.32, 0.09, 0.03);
-      else if (estado === 'carbonizada') cor.setRGB(0.05, 0.045, 0.04);
-      else if (estado === 'cinza') cor.setRGB(0.3, 0.29, 0.27);
-      else cor.setRGB(0.22, 0.2, 0.15);
-      chao.setColorAt(n, cor);
-      n++;
-    }
-    chao.count = n;
-    mostrarSeTem(chao);
-    // Na rebrota a escala anda a cada refresco: sobem só as células marcadas, não o teto.
-    subirAte(chao.instanceMatrix, n);
-    subirAte(chao.instanceColor, n);
+    houveFogo = true;
+    const { flora, sombras } = malhasQueQueimam();
+    for (const inst of flora) aplicarMalha(inst, alvo);
+    for (const s of sombras) aplicarSombraMoitas(s, fogo, alvo.size > 0);
   };
 
   const escolherChamas = (fogo: Fogo, foco: { x: number; z: number }): void => {
@@ -393,9 +377,8 @@ export function criarFogoView(raiz: THREE.Object3D): FogoView {
     atualizar(fogo, tempo, dt, foco, alturaChao) {
       if (!fogo) {
         pintarQueima(null);
-        chao.count = 0;
+        pintarQueimaChao(null);
         chamas.count = 0;
-        mostrarSeTem(chao);
         mostrarSeTem(chamas);
         return;
       }
@@ -404,7 +387,7 @@ export function criarFogoView(raiz: THREE.Object3D): FogoView {
       tChao -= dt;
       if (trocou || (fogo.versao !== versaoChao && tChao <= 0)) {
         tChao = REFRESCO_CHAO_S;
-        atualizarChao(fogo, alturaChao);
+        pintarQueimaChao(fogo);
         versaoChao = fogo.versao;
         fogoChao = fogo;
         tGrama = 0;

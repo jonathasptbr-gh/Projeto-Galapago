@@ -915,7 +915,9 @@ const CARTAO_VERTICE_CODIGO = `#include <begin_vertex>
       // 15% da altura e 60% da largura e abria um corredor de terra). O
       // gradiente de A (duas amostras a mais) só é lido onde há pegada — fora
       // da trilha, que é quase todo o carpete, continua UMA amostra por vértice.
-      transformed.y *= (1.0 - uGramaEncurta * smoothstep(0.2, 0.6, vNeve)) * sobraNaPoca(cartaoMundo.xz) * sobraDaQueima(cartaoMundo.xz);
+      float cartaoQueima = sobraDaQueima(cartaoMundo.xz);
+      transformed.y *= (1.0 - uGramaEncurta * smoothstep(0.2, 0.6, vNeve)) * sobraNaPoca(cartaoMundo.xz) * cartaoQueima;
+      transformed.y -= afundaNaQueima(cartaoQueima);
       // B16: a altura da planta no mundo decide se ela é "alta" (só abre na
       // passagem) ou baixa (abre na passagem e a pegada segura o caminho).
       float cartaoH = length(cartaoRot[1]) * uGramaAltura;
@@ -1165,7 +1167,9 @@ const GRAMA_VERTICE_CODIGO = `#include <begin_vertex>
       // passagem do animal (sim/passagem), e a pegada segura o caminho aberto
       // o mesmo tempo de antes (sim/trilha_baixa): a ponta anda o mesmo que
       // a dobra antiga e desce o que a inclinação pede (comprimento mantido).
-      transformed.y *= (1.0 - uGramaEncurta * smoothstep(0.2, 0.6, vNeve)) * sobraNaPoca(gramaMundo.xz) * sobraDaQueima(gramaMundo.xz);
+      float gramaQueima = sobraDaQueima(gramaMundo.xz);
+      transformed.y *= (1.0 - uGramaEncurta * smoothstep(0.2, 0.6, vNeve)) * sobraNaPoca(gramaMundo.xz) * gramaQueima;
+      transformed.y -= afundaNaQueima(gramaQueima);
       // B16: na grama alta a passagem abre e volta sem a pegada segurar.
       float gramaH = length(gramaRot[1]) * uGramaAltura;
       float gramaAltaK = gramaAlta(gramaH);
