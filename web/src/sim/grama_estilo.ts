@@ -18,7 +18,7 @@
  * empatam até ~1e-7 (alguns tufos fixos na borda das clareiras, P3 aprovado).
  *
  * As instâncias com `some = 1` (que o shader encolhia a tamanho 0 e não
- * pintavam nada) SAEM do lote — depois de `yMin`/`yMax`, extensão e cortes
+ * pintavam nada; na clareira, pelo `estiloRala`) SAEM do lote — depois de `yMin`/`yMax`, extensão e cortes
  * terem sido calculados com elas (C7): o recorte e a ordem dos trechos não
  * mudam.
  */
@@ -52,6 +52,8 @@ const K_123 = f(12.3);
 const K_27 = f(2.7);
 const K_33T = f(3.3);
 const K_012 = f(0.12);
+/** LC10: a grama avança esta faixa do ruído clareira adentro, cada vez mais rala; a do chão pintado é `K_012`. */
+const K_RALA = f(0.155);
 const K_137 = f(1.37);
 const K_51 = f(5.1);
 const K_97 = f(9.7);
@@ -122,6 +124,15 @@ export function estiloQuente(x: number, z: number, p: ParamsEstiloGrama): number
 
 /** `estiloTerra(xz)`: clareira de terra, 0–1. */
 export function estiloTerra(x: number, z: number, p: ParamsEstiloGrama): number {
+  return faixaDaTerra(x, z, p, K_012);
+}
+
+/** LC10: quanto a clareira tira da grama, 0–1: nunca mais que `estiloTerra`, então só sobra lâmina na borda, nunca falta. */
+export function estiloRala(x: number, z: number, p: ParamsEstiloGrama): number {
+  return faixaDaTerra(x, z, p, K_RALA);
+}
+
+function faixaDaTerra(x: number, z: number, p: ParamsEstiloGrama, faixa: number): number {
   const e = f(p.terraEscala);
   const l = f(p.terraLimiar);
   const px = f(f(x * e) + K_317);
@@ -129,7 +140,7 @@ export function estiloTerra(x: number, z: number, p: ParamsEstiloGrama): number 
   const n = f(
     f(estiloRuido(px, pz) * K_07) + f(estiloRuido(f(f(px * K_27) + K_33T), f(f(pz * K_27) + K_33T)) * K_03)
   );
-  return smoothstep(l, f(f(l + K_012) - l), n);
+  return smoothstep(l, f(f(l + faixa) - l), n);
 }
 
 /** `estiloSome`: 1 onde a clareira sorteia a instância para fora (`step(hash, terra)`). */
@@ -165,7 +176,7 @@ export function estilizarCamada(
     const z = matrizes[i * 16 + 14];
     const salvo = !!salvos?.has(`${x},${z}`);
     const terra = salvo ? 0 : estiloTerra(x, z, p);
-    if (!salvo && estiloSome(x, z, terra)) continue;
+    if (terra > 0 && estiloSome(x, z, estiloRala(x, z, p))) continue;
     fica[i] = 1;
     q[i] = estiloQuente(x, z, p);
     t[i] = terra;
