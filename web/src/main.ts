@@ -4346,7 +4346,10 @@ function syncViews(dt: number, dtReal: number, pausa: boolean): void {
   VISTA_LARGA.forma = formaAMais(aproximacao(rig.height));
   if (MONTANHA.ligada && mapaJanela && corpo) {
     silhueta ??= criarSilhueta(world.wolf.root);
-    silhueta.atualizar(alturasDaCamera.chao, pedrasAltasPerto(corpo.pos), local.x, chaoY, local.y, corpo.olhar, rig.yaw, rig.pitch + rig.ajustePitch, corpo.porte, dtReal);
+    const v = rig.vistaProxima();
+    const l = v ? linhaDaVista(focoOclusao, rig.focus, v) : { yaw: rig.yaw, pitch: rig.pitch + rig.ajustePitch };
+    const ate = v ? Math.hypot(rig.camera.position.x - local.x, rig.camera.position.z - local.y) : Infinity;
+    silhueta.atualizar(alturasDaCamera.chao, pedrasAltasPerto(corpo.pos), local.x, chaoY, local.y, corpo.olhar, l.yaw, l.pitch, corpo.porte, dtReal, ate);
   }
   // L1.13d: com céu, o `ceu.atualizar` deste quadro reescreve a mesma luz
   // inteira (posição, alvo e matrizes) e ninguém a lê antes dele.

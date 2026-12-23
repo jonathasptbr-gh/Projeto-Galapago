@@ -382,21 +382,21 @@ const PASSO_PERTO = 0.5;
 const PASSO_LONGE = 1;
 const PERTO = 12;
 
-/** Uma pedra alta entra na frente do ponto? O raio cruza o cilindro entre a base e o topo dele. */
-export function pedraTapa(pedras: readonly { x: number; z: number; raio: number; de: number; ate: number }[], ponto: Vec3, yaw: number, pitch: number): boolean {
+/** Uma pedra alta entra na frente do ponto? O raio cruza o cilindro entre a base e o topo dele, antes de `ate` (u, no plano). */
+export function pedraTapa(pedras: readonly { x: number; z: number; raio: number; de: number; ate: number }[], ponto: Vec3, yaw: number, pitch: number, ate = Infinity): boolean {
   const sobe = Math.tan(-pitch), sx = Math.sin(yaw), sz = Math.cos(yaw);
   return pedras.some((p) => {
     const dx = p.x - ponto.x, dz = p.z - ponto.z, meio = dx * sx + dz * sz, lado = dx * sz - dz * sx;
     if (Math.abs(lado) >= p.raio) return false;
     const corda = Math.sqrt(p.raio * p.raio - lado * lado), sai = meio + corda;
-    return sai > 0 && ponto.y + sobe * sai > p.de && ponto.y + sobe * Math.max(0, meio - corda) < p.ate;
+    return sai > 0 && meio - corda < ate && ponto.y + sobe * sai > p.de && ponto.y + sobe * Math.max(0, meio - corda) < p.ate;
   });
 }
 
-/** MA4: o relevo entra na frente do ponto, visto da câmera ortográfica em `yaw` e `pitch`? */
-export function chaoTapa(chaoEm: (x: number, z: number) => number, ponto: Vec3, yaw: number, pitch: number): boolean {
+/** MA4: o relevo entra na frente do ponto, na linha dele à câmera (`yaw` e `pitch`), até `ate` (u, no plano)? */
+export function chaoTapa(chaoEm: (x: number, z: number) => number, ponto: Vec3, yaw: number, pitch: number, ate = Infinity): boolean {
   const sobe = Math.tan(-pitch), sx = Math.sin(yaw), sz = Math.cos(yaw);
-  for (let s = PASSO_PERTO; s <= ALCANCE_NA_MONTANHA; s += s < PERTO ? PASSO_PERTO : PASSO_LONGE) {
+  for (let s = PASSO_PERTO; s <= Math.min(ate, ALCANCE_NA_MONTANHA); s += s < PERTO ? PASSO_PERTO : PASSO_LONGE) {
     if (chaoEm(ponto.x + sx * s, ponto.z + sz * s) > ponto.y + sobe * s) return true;
   }
   return false;

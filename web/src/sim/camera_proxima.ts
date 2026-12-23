@@ -127,12 +127,12 @@ export function chaoMaisPerto(chaoEm: (x: number, z: number) => number, foco: Ve
   let perto = plano;
   for (const lado of [0, -v.lado, v.lado]) {
     const dx = -sen * frente + (cos * lado) / v.olho, dz = -cos * frente - (sen * lado) / v.olho;
-    for (let p = Math.max(PASSO_PERTO, plano - MORRO_PERTO); p < perto + PASSO_PERTO; p += PASSO_PERTO)
-      if (chaoEm(cx + dx * p, cz + dz * p) >= cy + dy * p) perto = Math.max(PASSO_PERTO, Math.min(perto, p - PASSO_PERTO));
+    for (let p = Math.max(PASSO_NA_LINHA, plano - MORRO_PERTO); p < perto + PASSO_NA_LINHA; p += PASSO_NA_LINHA)
+      if (chaoEm(cx + dx * p, cz + dz * p) >= cy + dy * p) perto = Math.max(PASSO_NA_LINHA, Math.min(perto, p - PASSO_NA_LINHA));
   }
   return perto;
 }
-const PASSO_PERTO = 0.5;
+const PASSO_NA_LINHA = 0.5;
 /** De quanto (unidades) antes do chão plano se procura: no começo da pinça a câmera está a milhares de unidades. */
 const MORRO_PERTO = 12;
 
