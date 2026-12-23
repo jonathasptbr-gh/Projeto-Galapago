@@ -206,7 +206,7 @@ export const OTIM = {
   copaSombraCincoAmostras: true,
   /**
    * R33 [escolha, desligada] [decisão: VITÓRIA-RÉGIA REAGE]: o nenúfar, o agrião e as folhas
-   * caídas se afastam do animal e sobem e descem com as ondas dele. Botão VITÓRIA-RÉGIA REAGE.
+   * caídas tombam sob o toque do animal e voltam balançando, e sobem e descem com as ondas dele. Botão VITÓRIA-RÉGIA REAGE.
    */
   boiaReage: false,
   /**

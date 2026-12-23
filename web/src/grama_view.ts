@@ -15,7 +15,7 @@ import { GLSL_PASSAGEM } from './sim/passagem';
 import { ABRE_TRILHA, DESLOCA_TRILHA, GLSL_TRILHA_BAIXA, PASSO_FORA } from './sim/trilha_baixa';
 import { GLSL_QUEIMA, UNIFORMES_QUEIMA } from './queima_grama';
 import { GLSL_POCA_GRAMA, UNIFORMES_POCA_GRAMA } from './poca_grama';
-import { BOIA_AFASTA, BOIA_ERGUE, BOIA_LEVA, GLSL_BOIA, criarOndasBoia } from './sim/boia_rastro';
+import { BOIA_AFUNDA, BOIA_DESLIZA, BOIA_ERGUE, BOIA_GIRA, BOIA_LEVA, BOIA_TOMBA, GLSL_BOIA, criarOndasBoia } from './sim/boia_rastro';
 import { GLSL_VENTO_PORTE, PORTES } from './sim/vento_porte';
 import { GLSL_FLOR_VENTO } from './sim/flor_vento';
 import { SOPRO_PONTA_TETO, alturaDoSopro } from './sim/sopro';
@@ -568,10 +568,14 @@ const BEIRA_VERTICE_CODIGO = `#include <begin_vertex>
           beiraEmpurra += passagemEm(beiraRepousoCopa.xz) * beiraAbre;
           transformed += inverse(beiraRot) * vec3(beiraEmpurra.x, 0.0, beiraEmpurra.y) * beiraPeso;
         } else if (uBoiaCaixa.z >= 0.0) {
-          // R33: a folha inteira se afasta do animal e da onda que passa; cada ponta sobe com a onda sob ela.
-          vec2 boiaVai = boiaCorpo(beiraBaseMundo.xz) * ${f3(BOIA_AFASTA)} + boiaOnda(beiraBaseMundo.xz).xy * ${f3(BOIA_LEVA)};
+          // R33: presa pelo talo, a folha tomba para o lado do toque, gira e quase não anda; cada ponta sobe com a onda sob ela.
+          vec3 boiaPesa = boiaToque(beiraBaseMundo.xz);
           vec3 boiaPonta = (modelMatrix * vec4(beiraBase + beiraRot * transformed, 1.0)).xyz;
-          transformed += inverse(beiraRot) * vec3(boiaVai.x, boiaOnda(boiaPonta.xz).z * ${f3(BOIA_ERGUE)}, boiaVai.y);
+          vec2 boiaBraco = boiaPonta.xz - beiraBaseMundo.xz;
+          float boiaGiro = ${f3(BOIA_GIRA)} * dot(boiaPesa.xy, vec2(cos(beiraFase * 9.0), sin(beiraFase * 9.0)));
+          vec2 boiaVai = boiaPesa.xy * ${f3(BOIA_DESLIZA)} + boiaOnda(beiraBaseMundo.xz).xy * ${f3(BOIA_LEVA)} + boiaGiro * vec2(-boiaBraco.y, boiaBraco.x);
+          float boiaSobe = dot(boiaBraco, boiaPesa.xy) * ${f3(BOIA_TOMBA)} - boiaPesa.z * ${f3(BOIA_AFUNDA)} + boiaOnda(boiaPonta.xz).z * ${f3(BOIA_ERGUE)};
+          transformed += inverse(beiraRot) * vec3(boiaVai.x, boiaSobe, boiaVai.y);
         }
       } else {
         // L7 (B15): o junco não é um par em X — o segundo quadrado é outro
@@ -1657,7 +1661,7 @@ export function criarSistemaGrama(
     // R33: as ondas que mexem o que boia (`sim/boia_rastro`); raio < 0: nada reage.
     uBoiaOndas: { value: ondasBoia.dados },
     uBoiaCaixa: { value: ondasBoia.caixa },
-    uBoiaCorpo: { value: ondasBoia.corpo },
+    uBoiaToques: { value: ondasBoia.toques },
   };
   // As manchas e as clareiras são do CHÃO (mesmo objeto): piso e lâmina concordam.
   const estiloReserva = uniformsEstiloChao();
