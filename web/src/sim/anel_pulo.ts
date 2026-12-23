@@ -31,7 +31,7 @@ const DIRECOES = A.direcoes;
 export const MAX_LINHAS_ANEL = A.aneis_de_linhas * A.linhas;
 export const PECAS_ANEL = F.por_anel;
 
-/** Distâncias (m) em que o chão é lido ao longo de cada linha. */
+/** Distâncias (m) em que o chão é lido ao longo de cada direção. */
 const COLUNAS = 8;
 const PASSO_CHAO = (A.borda * (1 + A.frente) + A.rolo + 0.6) / (COLUNAS - 1);
 /** O giro do rolo na borda (rad/s): entra nele na velocidade da frente. */
@@ -164,10 +164,13 @@ export interface QuadroAnel {
 export class AnelDoPulo {
   private readonly aneis: Anel[] = [];
   private readonly rng: Rng;
+  /** Sorteio só das linhas: mexer nelas não muda as peças. */
+  private readonly rngLinhas: Rng;
   private readonly antes = new Float32Array(8);
 
   constructor(semente = 31) {
     this.rng = new Rng(semente);
+    this.rngLinhas = new Rng(semente + 1);
   }
 
   get vivos(): number {
@@ -225,7 +228,7 @@ export class AnelDoPulo {
     const n = DIRECOES;
     const vira = r.next();
     const angulos = Array.from({ length: n }, (_v, i) => ((i + vira + r.range(-A.desvio, A.desvio)) / n) * 2 * Math.PI);
-    // Um jeito por direção, com linha ou sem: o número de linhas não muda o sorteio das peças.
+    // Um jeito por direção, com linha ou sem.
     const jeitos = angulos.map(() => ({ larga: r.range(0.7, 1.3), alfa: r.range(0.65, 1), atraso: r.range(0, A.atraso_s), fase: r.range(0, 100) }));
     const m = Math.floor(PECAS_ANEL * orc);
     this.aneis.push({
@@ -246,12 +249,12 @@ export class AnelDoPulo {
       linhas: [],
     });
     // Vãos desiguais em volta: repartidas por igual, liam como raios desenhados.
-    const pula = r.next();
+    const pula = this.rngLinhas.next();
     this.aneis[this.aneis.length - 1].linhas = Array.from({ length: LINHAS_ANEL }, (_v, k) => {
       const i = Math.floor(((k + pula) * n) / LINHAS_ANEL);
       const fina = k % A.fina_cada === 0, j = jeitos[i];
       return {
-        i, fim: bordaDoAnel(angulos[i]) * r.range(A.some[0], A.some[1]), fina, atraso: j.atraso, fase: j.fase,
+        i, fim: bordaDoAnel(angulos[i]) * this.rngLinhas.range(A.some[0], A.some[1]), fina, atraso: j.atraso, fase: j.fase,
         larga: (fina ? A.meia_largura : A.vapor_meia) * j.larga, alfa: (fina ? A.alfa : A.vapor_alfa) * j.alfa,
       };
     });
@@ -290,7 +293,7 @@ export class AnelDoPulo {
     return y[o] + ((n.lidas > 1 ? y[o + 1] : y[o]) - y[o]) * (h - k);
   }
 
-  /** O chão e o paredão numa direção qualquer: entre as duas linhas vizinhas. */
+  /** O chão e o paredão numa direção qualquer: entre as duas direções lidas vizinhas. */
   private entreLinhas(n: Anel, solo: Float64Array, a: number, fora: number): { y: number; ate: number } {
     const q = DIRECOES;
     const volta = 2 * Math.PI;
