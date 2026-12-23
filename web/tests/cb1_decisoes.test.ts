@@ -53,7 +53,8 @@ describe('câmera lenta: só com o traço sendo desenhado', () => {
       if (soltou) expect(g.planejando()).toBe(false);
     }
     expect(g.desenhando()).toBe(true);
-    expect(soltou).toBeGreaterThan(lim.desenho_parado_ms);
+    // Os últimos px do traço cabem no tremor: ela pode soltar até dois quadros antes.
+    expect(soltou).toBeGreaterThan(lim.desenho_parado_ms - 32);
     expect(soltou).toBeLessThanOrEqual(lim.desenho_parado_ms + 32);
     expect(anda(300).slice(1).every(Boolean)).toBe(true);
     g.soltar(1, v2(x, y), t);

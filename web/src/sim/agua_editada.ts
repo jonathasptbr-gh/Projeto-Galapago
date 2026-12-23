@@ -36,7 +36,8 @@ const LAMINA_MIN = 0.08, BEIRA_RASA = 0.1;
 export interface ConsultasDaAgua {
   prof(x: number, z: number): number;
   borda(x: number, z: number): number;
-  junco(x: number, z: number, raio: number): { x: number; z: number } | null;
+  /** O pé mais perto entre os que `vale` aceita. */
+  junco(x: number, z: number, raio: number, vale?: (p: { x: number; z: number }) => boolean): { x: number; z: number } | null;
   lama(x: number, z: number): number;
   /** A altura visível (m, mundo) do chão ou da água do mapa. */
   altura(x: number, z: number): number;
@@ -65,10 +66,11 @@ export function consultasComSelos(
       // A profundidade é a média da célula: na encosta do aterro o chão do ponto pode furar a lâmina. É beira.
       return b > BEIRA_RASA && aguaFina(x, z) ? BEIRA_RASA : b;
     },
-    // O junco do trecho que secou não é mais lugar de sapo.
+    // A cratera arranca o junco do fundo dela, e o do trecho que secou não é mais lugar de sapo: vale o próximo de pé.
     junco: (x, z, raio) => {
-      const j = m.junco(x, z, raio);
-      return j && trechoSolto(selos(), j.x, j.z) && bordaDaGrade(m.prof, j.x, j.z) < -1 ? null : j;
+      if (!selos().length) return m.junco(x, z, raio);
+      return m.junco(x, z, raio, (p) => !fundoDeCratera(crateras(), p.x, p.z)
+        && !(trechoSolto(selos(), p.x, p.z) && bordaDaGrade(m.prof, p.x, p.z) < -1));
     },
     // O fundo da cratera é terra revolvida: a grama não nasce ali.
     lama: (x, z) => {

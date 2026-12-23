@@ -31,6 +31,8 @@ const POSICAO: Record<string, (c: Corpo, p: Ponto) => void> = {
   _ultimaPosValida: (c, p) => { c._ultimaPosValida = p(); },
   _autoDestino: (c, p) => { c._autoDestino = p(); },
   _contornoPos: (c, p) => { c._contornoPos = p(); },
+  _saida: (c, p) => { c._saida = [p(), p()]; },
+  _saidaBarrada: (c, p) => { c._saidaBarrada = [p()]; },
 };
 
 /** Vetores sem lugar: a troca não pode mexer neles. */

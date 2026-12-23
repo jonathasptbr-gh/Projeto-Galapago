@@ -50,7 +50,7 @@ import { type Alvo, type AlvoReativo, montar as montarAlvos, sincronizar as sinc
 import {
   type Habilidade, type Seletor, type Tocavel, chaveHabilidade, imuneAoFogo, marcaValida, pontoVisto, resolverToque, seletorInicial,
 } from './sim/marca';
-import { type Comando as ComandoCorpo, Corpo, type Defs } from './sim/corpo';
+import { type Comando as ComandoCorpo, Corpo, TRACO_JA_ANDADO, type Defs } from './sim/corpo';
 import { colisoresDe, colisoresLocais, corridaContraArvore, distanciaAoEixo, marcarPontes, pontesMudaram, raioDoTroncoEmPe, type ColisorMundo } from './sim/contato';
 import { condicoesDoClima } from './sim/clima_fauna';
 import { traduzir } from './sim/comandos';
@@ -94,7 +94,7 @@ import { andarModelo, ritmoDoLobo, toqueDoLeitor, trajetoReto } from './patas_lo
 import { lamaNoPonto } from './pegadas_lama';
 import { type AmbienteFogo, type Fogo, AMBIENTE_NEUTRO, crescimentoDaEstacao, securaDoTempo } from './sim/fogo';
 import { neveDaCopaNaVolta, superficieNaVolta } from './sim/superficie_volta';
-import { CopasDoFogo, aplicarSeloAoFogo, fogoDaJanela, raioDaTempestade } from './sim/fogo_janela';
+import { CopasDoFogo, abrigoDePlantasDePe, aplicarSeloAoFogo, fogoDaJanela, juncoDePe, plantaQueimada, raioDaTempestade } from './sim/fogo_janela';
 import { Rng } from './sim/rng';
 import { criarFogoView, type FogoView } from './fogo_view';
 import { SomJogo } from './audio/som_jogo';
@@ -255,7 +255,7 @@ import { lugarDaCena, troncoDoEsquilo, type TroncoCena } from './sim/cenario_viv
 import type { UniformesVentoPorte } from './pendulo_view';
 import { biomaNoPonto } from './sim/flora_f2';
 import { juncoMaisPerto } from './sim/mapa/abrigo_junco';
-import { abrigoDePlantasEm, abrigoMaisPerto } from './sim/mapa/mancha_contato';
+import { abrigoMaisPerto, type PlantaChao } from './sim/mapa/mancha_contato';
 import { atualizarSolDaMancha } from './mancha_contato_view';
 
 const FIXED = 1 / 60;
@@ -1660,7 +1660,7 @@ function quadroDoPerigo(dt: number): void {
   perigoView ??= criarPerigoView(scene, sobrevivencia, mapaJanela.semente);
   const l = localDe(corpo.pos);
   const golpe = perigoView.quadro(dt, {
-    x: l.x, z: l.y, correndo: corpo.correndo(), noAr: corpo.noAr(),
+    x: l.x, z: l.y, correndo: corpo.correndo(), noAr: corpo.noAr(), invencivel: corpo.invencivel(),
     // Sem dar pé para ELA (o filhote nada antes), e fundo demais para o carnívoro entrar.
     escondido: profundidadeAguaDela(l.x, l.y) >= Math.max(profNadoDela(), perigoDadosJson.cacadores.saidas.terreno.agua_m),
     // B43 (c): a corrida máxima dela (fase × traço do E5): o carnívoro corre um pouco menos.
@@ -1696,7 +1696,7 @@ const aguaMicro = consultasComSelos({
   prof: (x, z) => profundidadeAguaEm(x, z),
   // B51: a distância para dentro da lâmina visível (a grade de 1 m molha também o capim da margem).
   borda: (x, z) => (mapaJanela ? aguaComBordaEm(x, z, mapaJanela.semente).borda : -Infinity),
-  junco: (x, z, raio) => (mapaJanela ? juncoMaisPerto(x, z, raio, mapaJanela.semente) : null),
+  junco: (x, z, raio, vale) => (mapaJanela ? juncoMaisPerto(x, z, raio, mapaJanela.semente, (p) => juncoDePe(p, fogo) !== null && (!vale || vale(p))) : null),
   // B51b: a margem aberta, onde a grama não nasce (L17: lama ou cascalho descoberto), para o sapo:
   // 0 sob o tapete; 0,5 no chão aberto, até 1 na lama (a das pegadas).
   lama: (x, z) => (crescerDaGramaEm(x, z) < 0.44 ? 0.5 + 0.5 * lamaNoPonto(superficie, cenaJanela?.conteudoAtual?.chunks, x, z) : 0),
@@ -2122,13 +2122,17 @@ function profundidadeAguaDela(x: number, z: number): number {
  * A consulta única de abrigo para esconder-se (E4b-2: o caçador só a vê de
  * perto; E3d: a microfauna não se assusta): a copa ou a caída (`abrigoEm`),
  * o arbusto e a moita (R14: o abrigo vem da planta, não do desenho da
- * sombra; `sim/mapa/mancha_contato`) e o junco da água (B40).
+ * sombra; `sim/mapa/mancha_contato`) e o junco da água (B40), menos os que o
+ * fogo levou.
  */
 function abrigoParaEsconder(x: number, z: number): boolean {
   if (abrigoEm(x, z) >= 0.5) return true;
-  if (abrigoDePlantasEm(cenaJanela?.abrigosPlantas() ?? [], x, z) >= 0.5) return true;
+  if (abrigoDePlantasDePe(cenaJanela?.abrigosPlantas() ?? [], fogo, x, z) >= 0.5) return true;
   return !!mundoMicro.junco(x, z, 1.2);
 }
+
+/** As plantas de abrigo que o fogo não levou (os botões LEVAR A UMA MOITA). */
+const abrigosDePe = (): PlantaChao[] => (cenaJanela?.abrigosPlantas() ?? []).filter((p) => !fogo || !plantaQueimada(fogo, p));
 
 /** R14: o nome da planta de abrigo no botão LEVAR A UMA MOITA. */
 const NOME_ABRIGO: Readonly<Record<string, string>> = {
@@ -2387,7 +2391,10 @@ function processar(evs: EventoGesto[]): void {
       const pts = pontosMundoGest();
       if (pts.length >= 2) {
         if (!tracoStarted) corpo.hesitarS = sobrevivencia.aoTraco('inicio', null);
-        corpo.tracar(pts, mundo, !tracoStarted, alvos);
+        const feito = corpo.tracar(pts, mundo, !tracoStarted, alvos) === TRACO_JA_ANDADO;
+        tracoStarted = false;
+        // Soltar o dedo parado no fim do traço que ela já andou não manda nada: a ida sozinha segue.
+        if (feito) continue;
         corpo.finalizarRota(alvos);
         // E3b: o instinto pode ignorar o traço que a afasta da comida; a afinidade baixa, largá-lo.
         sobrevivencia.aoTraco('fim', paraCena(pts[pts.length - 1]));
@@ -2653,7 +2660,7 @@ document.getElementById('testeLevarMoita')?.addEventListener('click', (ev) => {
   const b = ev.currentTarget as HTMLElement;
   if (!corpo || !mundo) return;
   const aqui = paraCena(corpo.pos);
-  const p = abrigoMaisPerto(cenaJanela?.abrigosPlantas() ?? [], aqui.x, aqui.z, 30);
+  const p = abrigoMaisPerto(abrigosDePe(), aqui.x, aqui.z, 30);
   if (!p) {
     procuraLugar.alem(b, 'LEVAR A UMA MOITA', naTerraAlem);
     return;
@@ -2673,7 +2680,7 @@ document.getElementById('testeMoitaBeira')?.addEventListener('click', (ev) => {
   const b = ev.currentTarget as HTMLElement;
   if (!corpo) return;
   const aqui = paraCena(corpo.pos);
-  const p = abrigoMaisPerto((cenaJanela?.abrigosPlantas() ?? []).filter((a) => a.especie === 'moita_beira' && !a.mata), aqui.x, aqui.z, Infinity);
+  const p = abrigoMaisPerto(abrigosDePe().filter((a) => a.especie === 'moita_beira' && !a.mata), aqui.x, aqui.z, Infinity);
   if (!p) {
     procuraLugar.alem(b, 'LEVAR A UMA MOITA DA BEIRA', naAguaAlem(null));
     return;
@@ -2767,7 +2774,9 @@ document.getElementById('testeRiachoLago')?.addEventListener('click', (ev) => {
   const semente = mapaJanela.semente;
   const r = encontroRioLago((x, z) => aguaFixaEm(x, z, semente), aqui.x, aqui.z);
   if (!r) {
-    b.textContent = 'LEVAR AO RIACHO QUE ENCONTRA O LAGO: NENHUM ATÉ 120 M';
+    const agua = (x: number, z: number) => aguaFixaEm(x, z, semente);
+    // A grade da busca é larga: basta o encontro estar perto de um ponto com água.
+    procuraLugar.alem(b, 'LEVAR AO RIACHO QUE ENCONTRA O LAGO', (vistos) => pontoAlem(vistos, (x, z) => !!agua(x, z) && !!encontroRioLago(agua, x, z, 8)));
     return;
   }
   porNoPonto(r.lago[0], r.lago[1]);
@@ -3172,8 +3181,7 @@ function ambienteDoFogo(dt: number): AmbienteFogo {
 }
 
 /**
- * Um quadro do fogo: rastro da corrida rápida (TESTE), raio da tempestade
- * seca, o passo da grade (com a água) e o desenho. Com o jogo pausado só o
+ * Um quadro do fogo: raio da tempestade seca, o passo da grade (com a água) e o desenho. Com o jogo pausado só o
  * desenho anda: as chamas ondulam, nada queima nem rebrota e raio não cai.
  */
 function atualizarFogo(dt: number, pausa: boolean): void {

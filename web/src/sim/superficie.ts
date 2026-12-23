@@ -570,9 +570,8 @@ export class Superficie {
    * Carimba uma pisada num ponto em UNIDADES DE MUNDO (x,z).
    * O disco tem borda suave; devolve `true` se algum canal mudou de fato.
    *
-   * O disco é pequeno de propósito (raio 0,26 e 0,30 por carimbo, desde
-   * 2026-11-30): a pegada ISOLADA aparece pela cor e pelo bump da casca de
-   * relevo, porque o deslocamento dela é por vértice (1 vértice por célula) e
+   * O disco é pequeno de propósito (`raio`, 0,4): a pegada ISOLADA aparece pela cor e pelo bump da casca de
+   * relevo, porque o deslocamento dela é por vértice (2 segmentos por célula) e
    * não consegue cavar um disco desse tamanho. A vala geométrica só nasce
    * depois de várias passadas no mesmo texel (A alto, `vala_borda`).
    */

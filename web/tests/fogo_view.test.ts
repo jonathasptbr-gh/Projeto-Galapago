@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { criarFogoView } from '../src/fogo_view';
+import { UNIFORMES_QUEIMA_CHAO } from '../src/queima_chao';
 import { AMBIENTE_NEUTRO, Fogo } from '../src/sim/fogo';
 
 const SECO = { ...AMBIENTE_NEUTRO, secura: 1, crescimento: 0 };
@@ -87,31 +88,28 @@ describe('chamas na troca de janela', () => {
 });
 
 describe('chão queimado na GPU', () => {
-  it('sobe só as células marcadas, a cada refresco da rebrota e com o fogo apagado', () => {
-    const { cena, fogo, andar } = cenario();
+  it('a textura da marca segue as células a cada refresco da rebrota, com menos subidas que refrescos, e se apaga com o fogo', () => {
+    const { fogo, andar } = cenario();
     fogo.definirCelula({ x: 5, y: 4 }, { capim: 1, arbusto: 0, arvore: 0, umidade: 0 });
-    const chao = cena.getObjectByName('fogo:chao') as THREE.InstancedMesh;
-    const attrs = [chao.instanceMatrix, chao.instanceColor!];
-    /** O que a GPU tem: o primeiro envio inteiro e, depois, só as faixas pedidas. */
-    const gpu = attrs.map((a) => ({ versao: a.version, dados: [...a.array] }));
+    const { tQueimaChao, uQueimaChaoCaixa } = UNIFORMES_QUEIMA_CHAO;
     fogo.acender({ x: 4, y: 4 }, SECO);
-    let subidas = 0;
+    andar(1);
+    const v0 = tQueimaChao.value.version;
+    let marcadas = 0;
     for (let i = 0; i < 900; i++) {
       andar(1, { ...SECO, crescimento: 1, dias: i < 300 ? 0 : 0.15 });
-      attrs.forEach((a, k) => {
-        if (a.version !== gpu[k].versao) {
-          expect(a.updateRanges).toEqual([{ start: 0, count: chao.count * a.itemSize }]);
-          const { start, count } = a.updateRanges[0];
-          for (let j = start; j < start + count; j++) gpu[k].dados[j] = a.array[j];
-          gpu[k].versao = a.version;
-          subidas++;
-        }
-        const usados = chao.count * a.itemSize;
-        expect(gpu[k].dados.slice(0, usados)).toEqual([...a.array.slice(0, usados)]);
-      });
+      const marca = fogo.queimado.findIndex((m) => m > 0) >= 0;
+      expect(uQueimaChaoCaixa.value.z > 0).toBe(marca);
+      if (!marca) continue;
+      const dados = tQueimaChao.value.image.data as Uint8Array;
+      // (a marca quase no fim já não chega a um degrau do byte)
+      fogo.queimado.forEach((m, c) => { if (m === 0 || m > 0.01) expect(dados[c * 4 + 3] > 0, `célula ${c}`).toBe(m > 0); });
+      marcadas++;
     }
-    expect(subidas).toBeGreaterThan(50);
-    expect(chao.count).toBe(0);
+    expect(marcadas).toBeGreaterThan(300);
+    expect(fogo.nAtivos).toBe(0);
+    expect(tQueimaChao.value.version - v0).toBeGreaterThan(20);
+    expect(tQueimaChao.value.version - v0).toBeLessThan(marcadas);
   });
 });
 

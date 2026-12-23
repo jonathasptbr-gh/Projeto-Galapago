@@ -14,6 +14,8 @@
  * Um save de outra versão do formato ou corrompido vira `null`, com o motivo:
  * quem chama começa uma vida nova e registra no console.
  */
+import calendarioJson from '../../../dados/calendario.json';
+import { SEGUNDOS_DIA } from './tempo';
 import { luaValida, type EstadoCiclo, type TrocaDeLua } from './fases';
 import type { EstadoNecessidades } from './necessidades';
 import { ehRegistro, finito } from './cfg';
@@ -63,8 +65,15 @@ export interface VidaSalva {
   posicao: PosicaoSalva | null;
 }
 
+/**
+ * O relógio negativo (o tempo voltou para antes do primeiro ano, R26) vai em
+ * `relogioAntesS`, com o mesmo instante do ano, positivo, em `relogioS`: uma
+ * versão antiga guardada no aparelho recusa o negativo e apagaria a vida.
+ */
 export function serializarVida(v: VidaSalva): string {
-  return JSON.stringify(v);
+  if (!(v.relogioS < 0)) return JSON.stringify(v);
+  const anoS = calendarioJson.escala.dias_por_mes * calendarioJson.escala.meses_por_ano * SEGUNDOS_DIA;
+  return JSON.stringify({ ...v, relogioS: ((v.relogioS % anoS) + anoS) % anoS, relogioAntesS: v.relogioS });
 }
 
 /**
@@ -112,7 +121,7 @@ export function lerVida(texto: string | null): { vida: VidaSalva | null; motivo?
         molhado: finito(s.molhado) ? clamp01(s.molhado) : 0,
         ...(luaValida(s.lua) ? { lua: s.lua } : {}),
       },
-      relogioS: bruto.relogioS,
+      relogioS: finito(bruto.relogioAntesS) && bruto.relogioAntesS < 0 ? bruto.relogioAntesS : bruto.relogioS,
       posicao,
     },
   };

@@ -32,12 +32,13 @@ Dados: `gestos.json`, `acoes.json`
 | dois dedos | giro ou zoom |
 
 - **Rota:** o traço curto anda, o longo trota (`caminhada_max_px`). A saída tem rampa; no fim sobra um pouco de inércia. Depois de `auto_espera_s` sem comando, ela passeia sozinha, devagar: vira no ritmo da rota, segue a fase, a fraqueza e o chão, e não entra em chamas que a queimam.
-- **Fim do traço com o dedo na tela:** ela chega e para (`Corpo.tracoFeito`). O dedo parado não recomeça nada; se ele segue desenhando, só o pedaço novo vale, a partir dela. O mesmo quando a rota é desfeita no meio do desenho.
+- **Fim do traço com o dedo na tela:** ela chega e para (`Corpo.tracoFeito`). O dedo parado não recomeça nada, nem no meio da ida sozinha à comida; se ele segue desenhando, só o pedaço novo vale, a partir dela. O mesmo quando a rota é desfeita no meio do desenho.
+- **Fim em cima de um obstáculo:** ela para encostada nele, onde começaria a se afastar do fim (`_passouDoFimCoberto`).
 - **O caminho andado não volta:** o avanço na rota (`rotaT`) só cresce, também no contorno e na ida e volta.
 - **O chão freia:** neve funda, lama e vau tiram velocidade.
 - **Sensibilidade do traço** (⚙ › CONTROLE E CÂMERA, `galapago-sens-traco`): multiplica o ganho por direção (`fatorSensibilidade`), que já é dobrado para os lados e para baixo. O traço sai igual em qualquer velocidade do dedo: não há teto por passo.
 - **O tempo do toque** é o do dedo (`timeStamp` do evento), não o do quadro que o tratou: com o jogo engasgado, um toque curto segue sendo toque. Depois de um quadro lento (`ENGASGO_MS`), o gesto só é decidido com a fila de toques vazia.
-- **Câmera lenta:** enquanto o traço é desenhado, o mundo todo anda a `planejamento.escala_tempo`: ela, caçadores, fome, relógio, água, vento. Com o dedo parado (`desenho_parado_ms`) ou fora da tela, volta ao normal. A câmera e o som não mudam.
+- **Câmera lenta:** enquanto o traço é desenhado, o mundo todo anda a `planejamento.escala_tempo`: ela, caçadores, fome, relógio, água, vento. Com o dedo parado (`desenho_parado_ms`, sem contar o tremor, `TREMOR_PX`) ou fora da tela, volta ao normal. A câmera e o som não mudam.
 - **Dois toques:** conta a hora em que o segundo dedo **desce** (`toque_duplo_janela_ms` depois do primeiro sair).
 - **Quem não obedece não desenha** (`Sobrevivencia.obedece`): morta, apagada (também a caminho da copa) ou com o relatório aberto, traço, toque e tecla não valem nem custam. Na pausa o gesto em curso acaba e o caminho já desenhado fica. Só o toque nela passa quando apagada.
 - **Cancelar:** `pointercancel` e aba escondida anulam o gesto inacabado, sem virar tiro.
@@ -177,7 +178,7 @@ Arquivos: `sim/marca.ts`, `sim/alvos.ts`
   - Pedido no ar, o bote espera o pouso (`buffer_s`).
 - **Trecho zerado barra a ação:** sem fome não há habilidade; sem sede não há bote nem corrida ([sobrevivência](#sobrevivência-e1)).
 - **Golpe do fim do traço** (no inimigo marcado): tem dano próprio (`criatura.dano.golpe`), sem fogo e sem gastar fome, com FOGO ligada ou não.
-- **Levou um golpe:** fica um instante sem poder ser atingida de novo (`invencivel_s`).
+- **Levou um golpe:** fica um instante sem poder ser atingida de novo (`invencivel_s`): o golpe de outro caçador erra.
 
 **Conferir:** ⚙ › SOBREVIVÊNCIA › **CHAMAR PREDADOR E PRESA** traz alvos na hora, com a sobrevivência ligada. Testes `e2b_controle.test.ts` e `b36_b37_bote.test.ts` e `cb1_decisoes.test.ts`.
 
@@ -188,7 +189,7 @@ Arquivos: `sim/marca.ts`, `sim/alvos.ts`
 
 ## Contato e pulo automático (R7)
 
-Arquivos: `sim/contato.ts`
+Arquivos: `sim/contato.ts`, `sim/saida_rota.ts`
 
 Números no bloco `contato` de [`acoes.json`](../../dados/acoes.json). A régua é o **porte**: os limites do corpo e do pulo são multiplicados pela escala da fase, então a bola de pelo pula metade do que o adulto pula. Os do contorno e da ponte valem em metros para todos.
 
@@ -205,7 +206,8 @@ Números no bloco `contato` de [`acoes.json`](../../dados/acoes.json). A régua 
 - **Pulo automático** (PULO AUTO, ligado; a escolha fica em `galapago-pulo-auto`): é um arco, não o bote, e gasta menos sede. Também sobe e desce degrau do relevo (`pulo_auto_sobe_m`, `pulo_auto_desce_m`) quando o caminho continua. Degrau maior pede o bote.
 - **Contorno:** barrada, ela escorrega pela tangente do colisor e mantém o sentido do giro até se afastar dele (`esquece_lado_m`). No canto entre dois obstáculos, vira.
 - **Rodear** (`_rodear`): se contorna `rodeia_m` sem avançar no traço (tronco com pedra na ponta, duas pedras juntas), segue a parede sempre do mesmo lado, passando ao vizinho no canto, até ver o traço depois do obstáculo. Numa cunha onde nenhum passo cabe, começa na hora.
-- **Cercada:** se em `desiste_volta_m` não vê a saída nem avança no traço, para ali, com a rota guardada.
+- **Saída** (`acharSaida`): se em `desiste_volta_m` a parede não a levou ao traço, procura uma vez o caminho mais curto até ele, numa grade fina de 12 m para cada lado, e anda por ele. Se o traço logo depois está num bolso fechado, vai ao primeiro ponto adiante que alcança.
+- **Caminho perdido** (o pulo a tirou dele, algo o barrou): procura outro, até `SAIDAS_BARRADAS_MAX` vezes. **Cercada**, sem caminho, para ali, com a rota guardada, e só procura de novo se o traço crescer.
 - Água, rocha do mapa e desnível usam o leque de desvios (`desvio_angulos`).
 - **Folga da árvore:** andando, ela passa um pouco longe do tronco; em vão estreito, passa rente.
 - **Esbarrão:** na corrida, e no freio do fim dela, não há folga, e o corpo conta mais fino contra a árvore (`raio_corpo_correndo_m`): raspar não é bater (⚙ › TESTES DA VERSÃO › **CONTATO NA CORRIDA** compara).
@@ -215,7 +217,7 @@ Números no bloco `contato` de [`acoes.json`](../../dados/acoes.json). A régua 
 - **Batida** num bicho: uma por traço, mesmo que ele ande e o dedo continue na tela.
 - **Troca de janela:** os colisores são refeitos, e o corpo acha na lista nova, pelo lugar, o tronco em que anda, a pedra que contorna e a árvore já batida (`_religarColisores`).
 
-**Conferir:** ⚙ › TELEPORTE › LUGARES › **CORRER CONTRA ÁRVORE** e **LEVAR À PONTE**. Testes `r7_contato.test.ts`, `b44b_ponte.test.ts`, `b48_esbarrao.test.ts`, `b70_esbarrao_certo.test.ts` e `b75_b76_contato.test.ts`.
+**Conferir:** ⚙ › TELEPORTE › LUGARES › **CORRER CONTRA ÁRVORE** e **LEVAR À PONTE**. Testes `r7_contato.test.ts`, `b44b_ponte.test.ts`, `b48_esbarrao.test.ts`, `b70_esbarrao_certo.test.ts`, `b75_b76_contato.test.ts`, `cb6_rota.test.ts` e `saida_rota.test.ts`.
 
 **Armadilhas:**
 
@@ -389,4 +391,5 @@ Recarregar a página continua a mesma vida, com a SOBREVIVÊNCIA ligada. A chave
 **Armadilhas:**
 
 - Campo novo na vida entra em `sim/salvar_vida.ts` com faixa e valor de começo, senão save antigo volta quebrado.
+- Uma versão antiga guardada no aparelho lê o mesmo save e apaga o que não entende: o que ela recusa vai em campo novo, como o relógio negativo (`relogioAntesS`).
 - A afinidade gravada é a de verdade, não a forçada pelo botão de teste.

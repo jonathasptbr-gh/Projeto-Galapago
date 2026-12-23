@@ -19,11 +19,15 @@ import {
 } from './fogo';
 import type { MapaGerado } from './mapa/janela';
 import type { VegetacaoMapa } from './mapa/vegetacao';
+import { abrigoDePlantasEm, type PlantaChao } from './mapa/mancha_contato';
 import { type EdicaoRelevo, contribuicao, crateras, fundoDeCratera } from './mapa/edicao_relevo';
 import type { Rng } from './rng';
 
 /** A partir deste rebaixo/aterro (unidades) a célula é terra exposta. */
 export const TERRA_EXPOSTA = 0.12;
+
+/** Os cantos da célula: a árvore dela pode estar em qualquer ponto. */
+const CANTOS = [[0, 0], [1, 0], [0, 1], [1, 1]] as const;
 
 /** Biomas com sub-bosque (o mesmo critério de `planejarFlora`). */
 const COM_SUB_BOSQUE = new Set(['floresta', 'planicie', 'margem', 'pantano']);
@@ -102,11 +106,42 @@ export function aplicarSeloAoFogo(fogo: Fogo, e: EdicaoRelevo, todas: readonly E
       const c = { x: x - ox, y: z - oz };
       if (!fogo.dentro(c)) continue;
       if (Math.abs(contribuicao(e, x + 0.5, z + 0.5)) < TERRA_EXPOSTA && !fundoDeCratera(crs, x + 0.5, z + 0.5)) continue;
-      fogo.removerCombustivel(c, true);
+      // A planta só sai no fundo da cratera; no aterro e na beira ela fica de pé.
+      fogo.removerCombustivel(c, true, CANTOS.some(([i, k]) => !fundoDeCratera(crs, x + i, z + k)));
       n++;
     }
   }
   return n;
+}
+
+/**
+ * A moita de cartões (`moita_beira`, da beira e da mata) com pé em `(x, z)`
+ * perdeu metade da altura no fogo? Ela encurta com o capim do lugar.
+ */
+export function moitaQueimada(fogo: Fogo, x: number, z: number): boolean {
+  return fogo.capimQueimadoEm(x, z) > 0.5;
+}
+
+/** O fogo levou a planta de abrigo? A moita de cartões vai com o capim; as outras, com o arbusto da célula. */
+export function plantaQueimada(fogo: Fogo, p: Pick<PlantaChao, 'x' | 'z' | 'especie'>): boolean {
+  if (p.especie === 'moita_beira') return moitaQueimada(fogo, p.x, p.z);
+  const c = { x: Math.floor(p.x) - fogo.origem[0], y: Math.floor(p.z) - fogo.origem[1] };
+  return fogo.dentro(c) && fogo.arbustoQueimado(fogo.indice(c)) > 0.5;
+}
+
+/**
+ * `abrigoDePlantasEm` sem as plantas que o fogo levou: queimada não esconde, e
+ * volta a esconder com a rebrota. Só olha o fogo onde haveria abrigo.
+ */
+export function abrigoDePlantasDePe(plantas: readonly PlantaChao[], fogo: Fogo | null, x: number, z: number): number {
+  const v = abrigoDePlantasEm(plantas, x, z);
+  if (v <= 0 || !fogo?.nAtivos) return v;
+  return abrigoDePlantasEm(plantas.filter((p) => Math.hypot(x - p.x, z - p.z) < p.raio * 1.15 && !plantaQueimada(fogo, p)), x, z);
+}
+
+/** O pé de junco que o fogo não levou (o cartão dele encurta com o capim do lugar), ou `null`. */
+export function juncoDePe<P extends { x: number; z: number }>(pe: P | null, fogo: Fogo | null): P | null {
+  return pe && fogo?.nAtivos && moitaQueimada(fogo, pe.x, pe.z) ? null : pe;
 }
 
 /** De quanto em quanto tempo (s) as copas são relidas do fogo. */
