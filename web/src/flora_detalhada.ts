@@ -385,7 +385,7 @@ export function reiniciarFolhagemT3ParaTeste(): void {
 /** A copa T3 pronta: as malhas e a textura do atlas (que vai aos uniformes de cada sistema). */
 interface CopaT3 { flora: FloraT3; atlas: THREE.Texture }
 let promessaT3: Promise<CopaT3 | null> | null = null;
-/** Os contornos do `flora_t3.bin`: a copa da sombra acha o ramo por eles (null: asset sem eles). */
+/** Os contornos do `flora_t3.bin`: a grade do atlas para a copa da sombra (null: asset sem eles). */
 let contornosT3: ContornosT3 | null = null;
 /** Busca `flora_t3.bin` uma vez (só quando a qualidade pede). */
 export function carregarFloraT3(): Promise<CopaT3 | null> {

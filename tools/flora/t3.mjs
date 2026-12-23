@@ -670,8 +670,8 @@ export function vaosDoRamo(atlas, especie, v = 0) {
  * polígono convexo (no espaço da célula, 0..1, y para baixo) que cobre tudo o
  * que o recorte da copa (`copa_t3_view`, `RECORTE`: alfa × (1 + 0,35·lod) ≥
  * 0,5) pode deixar passar. O jogo desenha o cartão inteiro (o ajustado não
- * rendeu no aparelho) e usa o polígono para achar o ramo na copa da sombra
- * (`copa_sombra_simples`). Conservador, como o da grama:
+ * rendeu no aparelho) e só usa a grade do atlas que vai junto (`colunas`,
+ * `linhas`, `recuo`), na copa da sombra (`copa_sombra_simples`). Conservador, como o da grama:
  *
  * - os mips 0..`niveis` do atlas INTEIRO (caixa 2×2, a do `generateMipmap`;
  *   a borda da célula lê o vizinho, como na GPU), cada um no filtro bilinear

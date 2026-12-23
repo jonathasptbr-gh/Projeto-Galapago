@@ -1,11 +1,15 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { LEITURA_PADRAO } from '../src/estilo_imagem';
-import { FORCA_NITIDEZ, GLSL_NITIDEZ, LINHA_NITIDEZ } from '../src/nitidez';
+import { FORCA_NITIDEZ, GLSL_NITIDEZ, LINHA_NITIDEZ, pedeFxaa } from '../src/nitidez';
 
 describe('AC4: nitidez no passe final', () => {
   it('a força é a do operador: o RCAS cheio', () => {
     expect(FORCA_NITIDEZ).toBe(1);
+  });
+
+  it('a ALTA em 720p (1,75) tem FXAA; com 2 pixels por pixel CSS, não', () => {
+    expect([1, 1.75, 2, 3].map(pedeFxaa)).toEqual([true, true, false, false]);
   });
 
   it('a linha entra logo depois da leitura da cena, e o Pixel/estilo2 recebem o passe sem ela', () => {

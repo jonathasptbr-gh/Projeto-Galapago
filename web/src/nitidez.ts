@@ -24,6 +24,15 @@
 /** Força (0–1): 1, o RCAS cheio (operador, 2026-12-17). */
 export const FORCA_NITIDEZ = 1;
 
+/**
+ * D-L9: o FXAA (9 amostras por pixel) sai quando a cena já tem 2 pixels ou
+ * mais por pixel CSS: o serrilhado nessa densidade some no celular. A ALTA em
+ * 720p (1,75 no S24) tem FXAA e nitidez.
+ */
+export function pedeFxaa(densidade: number): boolean {
+  return densidade < 2;
+}
+
 /** A linha que o passe final ganha logo depois da leitura da cena. */
 export const LINHA_NITIDEZ = 'if (uNitidez > 0.0) col = nitidez(col, vUv);';
 

@@ -113,6 +113,16 @@ describe('testes da versão (⚙ MEDIÇÃO E TESTES)', () => {
     expect(OTIM).toEqual(antes);
     apagarChavesAposentadas((c) => guardado.delete(c));
     expect([...guardado.keys()].sort()).toEqual([...vivas].sort());
+    // Ninguém mais lê a chave nem o parâmetro, e o boot apaga.
+    const raiz = new URL('../src/', import.meta.url);
+    const fontes = readdirSync(raiz, { recursive: true, encoding: 'utf8' }).filter((a) => a.endsWith('.ts') && a !== 'testes_versao.ts')
+      .map((a) => [a, readFileSync(new URL(a, raiz), 'utf8')] as const);
+    const params = [...new URLSearchParams(url).keys(), 'atributosCompactos', 'copaCaida', 'destaqueMaduro'];
+    for (const [a, texto] of fontes) {
+      for (const c of CHAVES_APOSENTADAS) expect(texto.includes(`'${c}'`), `${a}: ${c}`).toBe(false);
+      for (const p of params) expect(texto.includes(`get('${p}')`), `${a}: ${p}`).toBe(false);
+    }
+    expect(readFileSync(new URL('main.ts', raiz), 'utf8')).toContain('  apagarChavesAposentadas();\n');
   });
 
   it('a guarda das preferências vê a chamada quebrada em linhas e o leitor passado adiante', () => {

@@ -232,8 +232,9 @@ export function maiorBillboard(m: MalhaT3): number {
 }
 
 /**
- * Os contornos do `flora_t3.bin` (`tools/flora/t3.mjs`,
- * `contornosT3`): o polígono convexo de cada célula de ramo e de tufo do
+ * Os contornos do `flora_t3.bin` (`tools/flora/t3.mjs`, `contornosT3`). O
+ * jogo usa a grade do atlas (`colunas`, `linhas`, `recuo`), para a copa da
+ * sombra; `celulas` só é conferido na leitura. Cada célula: o polígono convexo de cada célula de ramo e de tufo do
  * atlas, no espaço da célula (x, y de 0 a 1, y para baixo), que cobre todo
  * alfa que o `RECORTE` deixa passar (mips 0..4, com margem), dentro da forma
  * de antes. `recuo` é a borda da célula que o uv pula (`uvCelula`).

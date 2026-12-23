@@ -23,7 +23,7 @@ const MAPA = gerarJanela(ORIGEM[0], ORIGEM[1], SEMENTE);
 const VEGETACAO = gerarVegetacaoDaJanela(MAPA);
 const T3 = lerT3();
 const MALHAS = T3.meshes;
-// A copa simples da sombra (AC15) acha o cartão de ramo pela célula do contorno.
+// A copa simples da sombra (AC15) acha o cartão de ramo pela grade do atlas.
 const CONTORNOS = lerContornosT3(T3)!;
 
 const tris = (g: THREE.BufferGeometry) => (g.index ? g.index.count : g.getAttribute('position').count) / 3;

@@ -16,9 +16,9 @@ import { AR_VENTO } from './sim/ar_vento';
  * Cada botão troca em tempo real, grava a escolha como as outras preferências e
  * mostra o estado no rótulo. A URL continua valendo e vence a preferência.
  *
- * R19 (operador, 2026-12-17): aqui ficam só as escolhas ainda abertas e
- * as entregas que o operador ainda não viu; a entrega aprovada perde o liga/desliga e fica fixa. Levar a um lugar ou disparar um
- * momento mora na aba TELEPORTE de ⚙ (LUGARES e MOMENTOS), com os mesmos ids.
+ * R19 (operador, 2026-12-17): aqui ficam só as escolhas ainda abertas e as
+ * entregas que o operador ainda não viu; a entrega aprovada perde o
+ * liga/desliga e fica fixa. Levar a um lugar ou disparar um momento mora na aba TELEPORTE de ⚙ (LUGARES e MOMENTOS), com os mesmos ids.
  *
  * T1b (operador, 2026-12-17): quem aplica o resultado de um teste do operador
  * tira, no mesmo commit, o liga/desliga do que foi aprovado. Saíram assim

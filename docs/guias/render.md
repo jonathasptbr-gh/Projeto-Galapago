@@ -184,7 +184,7 @@ O que foi medido ou estudado e recusado; o que depende do navegador ou do three 
 - **Sombra:** o mapa de 2048 e o de 3072 na ALTA e a forma opaca da copa foram recusados pelo operador no aparelho. Refazer o mapa a cada 2 quadros parado também saiu.
 - **Trocar o mapa de sombra soltando o antigo** aloca muita memória no meio da pinça e trava a GPU: por isso os dois ficam vivos.
 - **Mapa com a pose do foco:** mover a origem da profundidade a cada passo reamostra a borda da sombra das copas; preso ao mundo, ela para quieta.
-- **Copa no contorno:** poupa área recortada, mas não mediu ganho no aparelho e quase dobra os triângulos das copas na tela e no pré-passe (a sombra usa a copa simples e não muda). Fica desligada.
+- **Copa no contorno:** poupa área recortada, mas não mediu ganho no aparelho e quase dobra os triângulos das copas na tela e no pré-passe (a sombra usa a copa simples e não muda). Retirada.
 - **Cartão com mais vértices** (octógono, ramo de 5, tufo de 7): a área a mais poupada não paga o vértice.
 - **Pré-passe sem `invariant`** abre furos pontilhados; vale só para folhagem recortada com fragmento caro.
 - **Pixel e filtros:** o alvo de 1/4 custa quase o mesmo que o de 1/3 (sombra, vértices e chamadas não caem) e perde o salgueiro. Kuwahara generalizado custou um quadro inteiro e apaga a chuva; alpha-to-coverage estraga o fundo da água.
