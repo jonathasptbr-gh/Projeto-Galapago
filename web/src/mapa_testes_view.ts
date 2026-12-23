@@ -160,10 +160,12 @@ export interface ContextoMapa {
   custo(): CustoCena;
   /** O trabalho do quadro anterior e a parte que mais pesou. */
   trabalho(): Omit<QuadroCorrida, 'ms'>;
-  /** O próximo quadro refaz a sombra inteira, como quando ela anda. */
+  /** O próximo quadro refaz a sombra inteira: o pior quadro, para conferir a cena. */
   sombraInteira(): void;
-  /** Liga ou desliga a amostra da GPU em todo quadro; devolve a do último: o custo do quadro e o tempo do desenho sozinho (ms). */
-  amostrarGpu(liga: boolean): { readonly ms: number; readonly um: number };
+  /** Passes de sombra até agora e quantos refizeram o mapa inteiro. */
+  sombra(): { passes: number; refeitas: number };
+  /** Liga ou desliga a amostra da GPU em todo quadro, com a sombra refeita em `sombra` (fração) dos desenhos; devolve a do último: o custo do quadro e o tempo do desenho sozinho (ms). */
+  amostrarGpu(liga: boolean, sombra?: number): { readonly ms: number; readonly um: number };
   /** Manda correr pelos pontos. */
   correr(pontos: [number, number][]): void;
   pular(): void;
@@ -190,6 +192,8 @@ export interface MedidaMapa {
   potencial: Potencial | null;
   /** Os passes da GPU pelo cronômetro dela, onde existe. */
   gpu: ResumoMapa | null;
+  /** Em quantos dos quadros medidos o jogo refez a sombra inteira (fração), contados; `null`: sem sombra do sol. */
+  sombra_refeita: number | null;
   /** Um desenho sozinho até ler 1 pixel (mediana, ms): a latência, só para comparar com `gpu_ms`. */
   latencia_gpu_ms: number | null;
 }
@@ -206,8 +210,6 @@ export type ResultadoMapa = Record<string, unknown> & {
 const DESCARTE_GPU = 4;
 /** Rajadas descartadas no começo da amostra: a GPU ainda está em relógio baixo. */
 const DESCARTE_RAJADAS = 2;
-/** Um quadro a cada tantos refaz a sombra inteira: a proporção de uma caminhada no aparelho. */
-const SOMBRA_A_CADA = 4;
 /** A corrida acaba a esta distância do último ponto (m). */
 const CHEGOU_M = 2;
 
@@ -227,7 +229,9 @@ export class MapaTestes {
   private gpu: number[] = [];
   private gpuDescartar = 0;
   private medindo = false;
-  private quadroParado = 0;
+  /** Os passes de sombra no começo da medição. */
+  private sombraAntes: { passes: number; refeitas: number } | null = null;
+  private sombraRefeita: number | null = null;
   /** O trabalho de cada quadro medido e, depois deles, a amostra da GPU (`null` antes dela). */
   private cpu: number[] = [];
   private amostras: number[] | null = null;
@@ -351,7 +355,8 @@ export class MapaTestes {
     const s = (agora - this.entrou) / 1000, pronto = this.pronto();
     if (!pronto && s < p.tempos.aquecer_max_s) return;
     this.semPronto = !pronto;
-    this.quadroParado = 0;
+    this.sombraAntes = null;
+    this.sombraRefeita = null;
     this.chegadaS = r1(s);
     this.ctx.momento(lugarDo(p).cena, true);
     this.fase = new FaseParada(p.tipo === 'estacao' ? p.tempos : { ...p.tempos, medir_s: 0, medir_quadros: 0 });
@@ -362,9 +367,16 @@ export class MapaTestes {
     this.custoMax = { chamadas: 0, triangulos: 0 };
   }
 
-  /** Parada, a sombra fica guardada e o quadro sai leve demais: refaz a parte que a caminhada refaz. */
-  private comoAndando(): void {
-    if (this.quadroParado++ % SOMBRA_A_CADA === 0) this.ctx.sombraInteira();
+  /** A fração dos quadros medidos em que o jogo refez a sombra por conta própria (o sol andando já refaz, mesmo parada). */
+  private contarSombra(): void {
+    const s = this.ctx.sombra();
+    this.sombraAntes ??= s;
+    const passes = s.passes - this.sombraAntes.passes;
+    this.sombraRefeita = passes > 0 ? (s.refeitas - this.sombraAntes.refeitas) / passes : null;
+  }
+
+  private fracaoDaSombra(): number | null {
+    return this.sombraRefeita === null ? null : Number(this.sombraRefeita.toFixed(2));
   }
 
   private pronto(): boolean {
@@ -373,9 +385,9 @@ export class MapaTestes {
 
   private quadroEstacao(agora: number, intervalo: number, f: FaseParada, p: Extract<PassoMapa, { tipo: 'estacao' }>): void {
     this.ctx.manter(p.estacao.cena);
-    this.comoAndando();
     const era = f.fase, fase = f.quadro(agora, this.pronto());
     if (era === 'aquecer' && fase === 'medir') {
+      this.ctx.sombraInteira();
       this.cenaInicio = this.ctx.cenaAgora();
       this.gpuDescartar = DESCARTE_GPU;
     }
@@ -384,11 +396,12 @@ export class MapaTestes {
       this.ms.push(intervalo);
       this.cpu.push(this.ctx.trabalho().trabalho_ms);
       this.custoMax = maiorCusto(this.custoMax, this.ctx.custo());
+      this.contarSombra();
     }
     this.medindo = fase === 'medir';
     if (fase !== 'fim') return;
     // A GPU, em quadros à parte: esperar por ela muda o ritmo do que se mediu até aqui.
-    const amostra = this.ctx.amostrarGpu(true);
+    const amostra = this.ctx.amostrarGpu(true, this.sombraRefeita ?? 0);
     if (!this.amostras) {
       this.amostras = [];
       this.sozinhos = [];
@@ -418,6 +431,7 @@ export class MapaTestes {
       quadro,
       potencial: potencialDe(this.cpu, emPares(this.amostras ?? []), quadro),
       gpu: resumirMapa(this.gpu),
+      sombra_refeita: this.fracaoDaSombra(),
       latencia_gpu_ms: this.amostras ? (resumirMapa(this.sozinhos)?.p50_ms ?? null) : null,
     });
   }
@@ -429,6 +443,7 @@ export class MapaTestes {
       this.correndo = true;
       this.quadros = [];
       this.trocas = [];
+      this.contarSombra();
       this.distancia = 0;
       this.ultimaPos = this.ctx.posicao();
       this.ultimaJanela = this.ctx.janela();
@@ -451,12 +466,14 @@ export class MapaTestes {
     const [fx, fz] = c.ate[c.ate.length - 1], falta = Math.hypot(aqui.x - fx, aqui.z - fz);
     if (falta >= CHEGOU_M && s < c.max_s && this.quadros.length < c.max_quadros) return;
     this.correndo = false;
+    this.contarSombra();
     const quadro = resumirMapa(this.quadros.map((q) => q.ms));
     this.corrida = {
       rotulo: c.rotulo, s: r1(s), distancia_m: r1(this.distancia), chegou: falta < CHEGOU_M, falta_m: r1(falta),
       aviso: this.semPronto ? 'a cena não terminou de carregar' : falta < CHEGOU_M ? null : `parou a ${Math.round(falta)} m do fim`, custo: this.custoMax,
       quadro,
       potencial: potencialDe(this.quadros.map((q) => q.trabalho_ms), [], quadro),
+      sombra_refeita: this.fracaoDaSombra(),
       ...engasgosDaCorrida(this.quadros, this.trocas),
     };
     this.entrar(this.i + 1, agora);
@@ -466,7 +483,7 @@ export class MapaTestes {
     const tg = this.ctx.testeGpu;
     if (!this.etapasIniciadas) {
       this.ctx.manter(p.estacao.cena);
-      this.comoAndando();
+      this.ctx.sombraInteira();
       this.custoMax = maiorCusto(this.custoMax, this.ctx.custo());
       if (f.quadro(agora, this.pronto()) === 'aquecer') return;
       this.etapasIniciadas = true;
@@ -553,7 +570,7 @@ export class MapaTestes {
   /** O resultado (também parcial, na interrupção). */
   resultado(motivo: string | null, agora = performance.now()): { mapa_testes: ResultadoMapa } {
     const visitas = this.medidas.filter((m) => !m.repete);
-    const gpu = this.etapas.map((e) => ({ estacao: String(e.estacao), etapas: (e.resultado as { etapas?: EtapaMedida[] } | null)?.etapas ?? [] }));
+    const gpu = this.etapas.map((e) => ({ estacao: String(e.estacao), sombra_refeita: visitas.find((m) => m.estacao === e.estacao)?.sombra_refeita ?? null, etapas: (e.resultado as { etapas?: EtapaMedida[] } | null)?.etapas ?? [] }));
     if (this.bateria) this.energia.nivel_fim = this.bateria.level;
     const ritmos = visitas.flatMap((m) => (m.quadro ? [m.quadro.p50_ms] : []));
     if (ritmos.length) this.energia.tela_hz = Math.round(1000 / Math.max(1e-3, Math.min(...ritmos)));
@@ -575,7 +592,7 @@ export class MapaTestes {
         corrida: this.corrida,
         medidas: this.medidas,
         gpu: this.etapas,
-        metodo: 'potencial = 1000 / o maior entre a CPU (trabalho do quadro) e a GPU (rajada: o tempo de 5 desenhos seguidos menos o de 1, por desenho a mais), posto de acordo com o FPS da tela (contradiz; medido_fps é o cru); latencia_gpu_ms = um desenho sozinho até ler 1 pixel; quadro = intervalo entre quadros do jogo andando, sem a chegada nem o aquecimento; custo = o pior quadro, com a sombra; gpu = TESTE DE GPU na estação, dif_ms = referência − etapa',
+        metodo: 'potencial = 1000 / o maior entre a CPU (trabalho do quadro) e a GPU (rajada: o tempo de 5 desenhos seguidos menos o de 1, por desenho a mais, com a sombra refeita na fração sombra_refeita, contada no jogo), posto de acordo com o FPS da tela (contradiz; medido_fps é o cru); latencia_gpu_ms = um desenho sozinho até ler 1 pixel; quadro = intervalo entre quadros do jogo andando, sem a chegada nem o aquecimento; custo = o pior quadro, com a sombra; gpu = TESTE DE GPU na estação, dif_ms = referência − etapa, com a sombra refeita em todo quadro (o de sombra é um redesenho)',
         estacoes: this.cfg.estacoes,
         registro: this.registro(),
       },

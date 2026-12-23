@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { corDaMeta, custoDaRajada, deAcordoComATela, emPares, potencialDe, RAJADA } from '../src/sim/potencial';
+import { corDaMeta, custoDaRajada, deAcordoComATela, emPares, potencialDe, RAJADA, sombrasNaRajada } from '../src/sim/potencial';
 
 describe('FPS potencial', () => {
   it('é o do lado que demora mais, com a folga contra os 60', () => {
@@ -33,6 +33,21 @@ describe('FPS potencial', () => {
     expect(corDaMeta(p, 75)).toBe('incerto');
     // A ordem enviesa 12 contra 18: aos pares, o meio.
     expect(emPares([12, 18, 12, 18, 9])).toEqual([15, 15]);
+  });
+});
+
+describe('a sombra na rajada', () => {
+  it('dá na média a fração que o jogo refaz, sem passar dos desenhos a mais', () => {
+    for (const fracao of [0, 0.1, 0.3, 0.51, 0.95, 1]) {
+      let resto = 0, soma = 0;
+      for (let i = 0; i < 40; i++) {
+        const s = sombrasNaRajada(fracao, resto);
+        expect(s.sombras).toBeLessThanOrEqual(RAJADA - 1);
+        resto = s.resto;
+        soma += s.sombras;
+      }
+      expect(Math.abs(soma / (40 * (RAJADA - 1)) - fracao)).toBeLessThan(0.01);
+    }
   });
 });
 

@@ -102,6 +102,8 @@ describe('MAPA DE TESTES: as contas', () => {
       { estacao: 'y', etapas: [e('grama', 6), e('agua-luz', 4)] },
     ]);
     expect(r.map((x) => [x.id, x.estacao, x.ms])).toEqual([['agua', 'x', 9], ['grama', 'y', 6], ['agua-luz', 'y', 4]]);
+    // A sombra vale pela fração dos quadros em que o jogo a refaz.
+    expect(maisCaras([{ estacao: 'x', sombra_refeita: 0.5, etapas: [e('sombra', 8), e('grama', 5)] }]).map((x) => [x.id, x.ms, x.por_redesenho_ms])).toEqual([['grama', 5, undefined], ['sombra', 4, 8]]);
     expect(maisCaras([{ estacao: 'x', etapas: Array.from({ length: 9 }, (_, i) => e(`e${i}`, i + 1)) }])).toHaveLength(5);
   });
 
@@ -144,7 +146,7 @@ describe('MAPA DE TESTES: as contas', () => {
     const cheio = {
       ...base,
       do_pior_ao_melhor: [{ estacao: 'outono', rotulo: 'OUTONO', potencial: potencialDe([9], [20]), cor: 'vermelho', fps: 22.4, fps_1pc: 15, aviso: '3 mil triângulos' }],
-      mais_caras: [{ id: 'grama', rotulo: 'grama', ms: 9.5, pct: 30, estacao: 'outono' }],
+      mais_caras: [{ id: 'grama', rotulo: 'grama', ms: 9.5, pct: 30, estacao: 'outono' }, { id: 'sombra', rotulo: 'sombra', ms: 4, pct: 9, estacao: 'outono', por_redesenho_ms: 8 }],
       calor: { frio: 50, quente: 41, queda_pct: 18 }, energia: { carregando: true },
       gpu: [{ estacao: 'outono', aviso: 'ela ficou a 5 m do lugar', nao_medidas: ['plantas'], resultado: { etapas: [{ id: 'chao', rotulo: 'chão', dif_ms: 1, pct: 2, faixa_ms: [-15, 9] }] } }],
       corrida: { s: 40, aviso: 'parou a 9 m do fim', ...engasgosDaCorrida([{ ms: 90, trabalho_ms: 80, maior: 'grama', maior_ms: 70 }], [0]) },
@@ -152,7 +154,7 @@ describe('MAPA DE TESTES: as contas', () => {
     const t = linhasDoResultado(cheio), tudo = t.flatMap((x) => [x.titulo, ...x.linhas]).join('\n');
     expect(t).toHaveLength(4);
     expect(t[0].cores).toEqual(['vermelho']);
-    for (const parte of ['OUTONO: 50 (50) · folga -20%', 'limita: GPU · CPU 9,0 · GPU 20,0 ms · na tela 22 FPS (1% pior 15)', 'cena errada: 3 mil triângulos', 'grama: 9,5 ms em OUTONO', '50 → 41 FPS potencial (caiu 18%)', 'carregador',
+    for (const parte of ['OUTONO: 50 (50) · folga -20%', 'limita: GPU · CPU 9,0 · GPU 20,0 ms · na tela 22 FPS (1% pior 15)', 'cena errada: 3 mil triângulos', 'grama: 9,5 ms em OUTONO', 'sombra: 4,0 ms por quadro em média (8,0 por redesenho) em OUTONO', '50 → 41 FPS potencial (caiu 18%)', 'carregador',
       'cena errada em OUTONO: ela ficou a 5 m', 'não conclusivo em OUTONO: chão', 'não deu tempo em OUTONO: plantas', 'parou a 9 m do fim']) expect(tudo).toContain(parte);
     const incerta = { ...cheio, do_pior_ao_melhor: [{ ...(cheio.do_pior_ao_melhor as object[])[0], potencial: potencialDe([9], [51.1], { media_ms: 16.6, p95_ms: 16.8 }), cor: 'incerto' }] } as unknown as ResultadoMapa;
     expect(linhasDoResultado(incerta)[0].linhas[0]).toContain('60 ou mais · MEDIDA INCERTA');

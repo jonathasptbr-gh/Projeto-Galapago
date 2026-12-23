@@ -44,7 +44,7 @@ Arquivos: `teste_gpu.ts`, `teste_gpu_jogo.ts`, `flora_sombra_medicao.ts`
 Mede quanto cada etapa do desenho custa no aparelho, onde não há cronômetro de GPU. As etapas `zoom-perto` e `camera-proxima` não tiram nada: comparam a vista. A lista de etapas é `etapasDoJogo` ([`teste_gpu_jogo.ts`](../../web/src/teste_gpu_jogo.ts)); só entram as que o perfil e a cena usam (as das poças, só com poças na tela).
 
 - **Jogo parado:** espera não haver preparo de janela nem rota do lobo (com teto; `estavel` diz como começou). Dali em diante o quadro é do teste: sem corpo, streaming, relógio, clima nem câmera.
-- **Medida:** do início do `pipeline.render` até a leitura de 1 pixel voltar, com a GPU vazia antes, por desenho (`RAJADA_PADRAO` seguidos). Vale a diferença: o absoluto traz a espera fixa. A sombra se redesenha inteira a cada quadro, como explorando, menos nas etapas do mapa guardado.
+- **Medida:** do início do `pipeline.render` até a leitura de 1 pixel voltar, com a GPU vazia antes, por desenho (`RAJADA_PADRAO` seguidos). Vale a diferença: o absoluto traz a espera fixa. A sombra se refaz a cada quadro (menos nas etapas do mapa guardado): a parte dela é a de um redesenho.
 - **Blocos ABBA** (`INTERCALADO_PADRAO`): referência, etapa, etapa, referência… A etapa só se compara com as referências vizinhas, então a deriva do clock e o aquecimento caem igual dos dois lados.
 - **Programas prontos:** quadro só conta com todo programa da cena compilado (`programasProntos`); o que não fica pronto em `prontoMaxMs` é medido com aviso em `erros`.
 - **Restauração:** cada etapa devolve o seu desfazer e a base é conferida no fim. Fim, cancelar, fechar o painel, tocar outra opção, app no fundo, contexto perdido e erro passam pelo mesmo caminho.
@@ -70,7 +70,7 @@ Dados: `mapa_testes.json`
 - **Estação** é um lugar com um momento: clima, mês, hora, zoom, cheia, poça, fogo ou vagalumes. Uma é leve de propósito, a referência.
 - **Cena conferida:** a medida espera a janela em volta dela e os programas (com teto). O resultado avisa `cena errada` quando ela não está no ponto, a cena não carregou, falta o que ela pede (fogo, poça, vagalumes, cheia) ou o pior quadro fica abaixo do `esperado`, em chamadas ou triângulos.
 - **FPS potencial** é o número principal: 1000 / o maior entre a CPU (trabalho do quadro) e a GPU. A **folga** é o que sobra dos 16,7 ms.
-- **GPU em rajada:** (5 desenhos seguidos − 1 desenho) / 4, com 1 em 4 refazendo a sombra inteira, como andando. Um desenho só até ler 1 pixel é latência (`latencia_gpu_ms`): soma envio, sincronização e relógio baixo. É assim a `gpu_ms` da série no jogo comum.
+- **GPU em rajada:** (5 desenhos seguidos − 1 desenho) / 4, com a sombra refeita na fração `sombra_refeita`, contada na janela de FPS (o sol a refaz mesmo parada). Um desenho só é latência (`latencia_gpu_ms`): soma envio, sincronização e relógio baixo. É assim a `gpu_ms` do jogo comum.
 - **Trava** (`deAcordoComATela`): o potencial nunca fica abaixo do FPS da tela nem, onde ela caiu, acima de 60. Segurou 60 com medida mais de 10% pior, ou sem GPU: MEDIDA INCERTA, em cinza. `medido_fps` guarda o cru.
 - **Cores:** verde na meta do [contrato](../../AGENTS.md) (75 nos piores lugares, 90 no leve), vermelho abaixo de 66, amarelo no meio.
 - **Roteiro:** as estações, a corrida pela montanha, o TESTE DE GPU em 3 estações (etapas e ordem do JSON, até `gpu_teto_s`; as que sobram saem em `nao_medidas`) e a primeira estação de novo: o que o `medido_fps` perdeu é o **calor**. A primeira descansa `descanso_s` antes de medir.

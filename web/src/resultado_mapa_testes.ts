@@ -35,7 +35,7 @@ export function linhasDoResultado(r: ResultadoMapa): SecaoResultado[] {
   if (gpu.length) {
     s.push({
       titulo: 'O QUE MAIS CUSTA',
-      linhas: [...(caras.length ? caras.map((e, i) => `${i + 1}. ${e.rotulo}: ${n(e.ms)} ms em ${nome(e.estacao)}`) : ['nenhuma parte foi medida']),
+      linhas: [...(caras.length ? caras.map((e, i) => `${i + 1}. ${e.rotulo}: ${n(e.ms)} ms${e.por_redesenho_ms === undefined ? '' : ` por quadro em média (${n(e.por_redesenho_ms)} por redesenho)`} em ${nome(e.estacao)}`) : ['nenhuma parte foi medida']),
         ...gpu.filter((g) => g.aviso).map((g) => `⚠ cena errada em ${nome(g.estacao)}: ${g.aviso}`),
         ...duvida.map(({ g, etapas }) => `não conclusivo em ${nome(g.estacao)}: ${etapas.map((e) => e.rotulo).join(', ')}`),
         ...gpu.filter((g) => g.nao_medidas?.length).map((g) => `não deu tempo em ${nome(g.estacao)}: ${g.nao_medidas!.join(', ')}`)],

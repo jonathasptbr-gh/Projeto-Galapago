@@ -206,7 +206,9 @@ export const PARTE_DE: Readonly<Record<string, string>> = {
 export const SO_COMPARA: ReadonlySet<string> = new Set(['zoom-perto', 'camera-proxima']);
 
 export interface EtapaMedida { id: string; rotulo: string; dif_ms: number; pct: number; faixa_ms?: [number, number] }
-export interface CustoMedido { id: string; rotulo: string; ms: number; pct: number; estacao: string }
+export interface CustoMedido { id: string; rotulo: string; ms: number; pct: number; estacao: string;
+  /** Só na sombra: o custo de um redesenho; `ms` é a média por quadro. */
+  por_redesenho_ms?: number }
 
 /** Diferença menor que isto (ms) é etapa sem custo, não medida ruim. */
 const SEM_CUSTO_MS = 0.5;
@@ -214,14 +216,18 @@ const SEM_CUSTO_MS = 0.5;
 export const naoConclui = (e: Pick<EtapaMedida, 'faixa_ms'>): boolean =>
   !!e.faixa_ms && e.faixa_ms[0] <= 0 && e.faixa_ms[1] >= 0 && Math.max(-e.faixa_ms[0], e.faixa_ms[1]) > SEM_CUSTO_MS;
 
-/** As `n` etapas que mais custam, cada uma na estação em que pesou mais; a que cruza o zero de um bloco a outro é ruído. */
-export function maisCaras(gpu: readonly { estacao: string; etapas: readonly EtapaMedida[] }[], n = 5): CustoMedido[] {
+/**
+ * As `n` etapas que mais custam, cada uma na estação em que pesou mais; a que cruza o zero de um bloco a outro é ruído.
+ * O teste refaz a sombra em todo quadro: a etapa dela vale pela fração em que o jogo a refaz (`sombra_refeita`).
+ */
+export function maisCaras(gpu: readonly { estacao: string; sombra_refeita?: number | null; etapas: readonly EtapaMedida[] }[], n = 5): CustoMedido[] {
   const melhor = new Map<string, CustoMedido>();
   for (const g of gpu) {
     const tem = new Set(g.etapas.map((e) => e.id));
     for (const e of g.etapas) {
       if (SO_COMPARA.has(e.id) || tem.has(PARTE_DE[e.id]) || !(e.dif_ms > 0) || (e.faixa_ms && e.faixa_ms[0] <= 0)) continue;
-      if (e.dif_ms > (melhor.get(e.id)?.ms ?? 0)) melhor.set(e.id, { id: e.id, rotulo: e.rotulo, ms: r1(e.dif_ms), pct: r1(e.pct), estacao: g.estacao });
+      const vezes = e.id === 'sombra' ? (g.sombra_refeita ?? 1) : 1, ms = e.dif_ms * vezes;
+      if (ms > (melhor.get(e.id)?.ms ?? 0)) melhor.set(e.id, { id: e.id, rotulo: e.rotulo, ms: r1(ms), pct: r1(e.pct * vezes), estacao: g.estacao, ...(e.id === 'sombra' ? { por_redesenho_ms: r1(e.dif_ms) } : {}) });
     }
   }
   return [...melhor.values()].sort((a, b) => b.ms - a.ms).slice(0, n);

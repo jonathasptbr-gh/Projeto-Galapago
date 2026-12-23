@@ -9,6 +9,7 @@
  * e sobra quanto custa cada quadro a mais com ela ocupada.
  */
 import { percentilOrdenado } from './estatistica';
+import { clamp01 } from './rng';
 
 /** O quadro de 60 fps (ms). */
 const QUADRO_MS = 1000 / 60;
@@ -17,10 +18,16 @@ export const META_COMUM = 90;
 export const META_PIOR = 75;
 const VERMELHO = 66;
 
-/** Quadros seguidos na rajada longa; um deles refaz a sombra inteira, a proporção de uma caminhada no aparelho (1 em 4 dos que contam). */
+/** Desenhos seguidos na rajada longa. */
 export const RAJADA = 5;
 /** ms por quadro, do tempo de 1 desenho e do de `n` seguidos. */
 export const custoDaRajada = (um: number, varios: number, n = RAJADA): number => Math.max(0, (varios - um) / (n - 1));
+
+/** Quantos dos desenhos a mais refazem a sombra inteira, para dar na média a `fracao` do jogo; `resto` passa para a rajada seguinte. */
+export function sombrasNaRajada(fracao: number, resto: number, n = RAJADA): { sombras: number; resto: number } {
+  const quer = clamp01(fracao) * (n - 1) + resto, sombras = Math.min(n - 1, Math.floor(quer + 1e-9));
+  return { sombras, resto: quer - sombras };
+}
 
 /** O que a tela mostrou no mesmo lugar (ms entre quadros). */
 export interface NaTela { media_ms: number; p95_ms: number }
