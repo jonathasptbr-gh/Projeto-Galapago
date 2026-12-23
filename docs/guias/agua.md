@@ -269,7 +269,8 @@ Arquivos: `sim/boia_rastro.ts`, `poca_grama.ts`
 
 Nenhum dos dois põe malha nem chamada a mais.
 
-- **VITÓRIA-RÉGIA REAGE** (`OTIM.boiaReage`; ⚙ › TESTES DA VERSÃO, desligada): nenúfar, agrião e folhas caídas se afastam do corpo (`corpoNaBoia`) e sobem e descem com as ondas dos epicentros (`ondasDaBoia`), também as do peixe e do sapo. A passada que abre o junco não serve: a folha anda inteira e pularia com ele por cima.
+- **VITÓRIA-RÉGIA REAGE** (`OTIM.boiaReage`; ⚙ › TESTES DA VERSÃO, desligada): nenúfar, agrião e folhas caídas se afastam do corpo (`corpoNaBoia`) e sobem e descem com as ondas dos epicentros (`ondasDaBoia`), também as do peixe e do sapo.
+  A passada que abre o junco não serve: a folha anda inteira e pularia com ele por cima.
 - **Poça no gramado:** a grama e a flor encurtam onde há poça de chuva, até a água aparecer; a densidade não muda. A profundidade desenhada vai a uma textura de um byte por célula, que só sobe à GPU quando muda. Custa uma leitura por vértice da grama, e só com poça na janela.
 
 **Conferir:** ⚙ › TELEPORTE › LEVAR ÀS VITÓRIAS-RÉGIAS e LEVAR A UMA POÇA NO GRAMADO (se não há poça, chove na hora; o clima fica em CHUVA). Teste `rt7_agua_retoques.test.ts`.
