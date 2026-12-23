@@ -8,9 +8,8 @@ import { pitchSemOclusao, PitchSemOclusaoMemo, SEM_OCLUSAO_PADRAO } from '../src
 import { alturaEm, inclinacaoEm } from '../src/sim/niveis';
 import { SUPERFICIE, type Terrenos } from '../src/sim/mundo';
 import { gerarJanela } from '../src/sim/mapa/janela';
-import { NIVEL_MAR_RELEVO } from '../src/sim/mapa/relevo';
 import { gerarChunkRelevo, type ChunkRelevo } from '../src/sim/mapa/relevo_chunk';
-import { inclinacaoJogoEm } from '../src/sim/mapa/altura_jogo';
+import { Y_MAR_JOGO, inclinacaoJogoEm } from '../src/sim/mapa/altura_jogo';
 import { ENCOSTA_MAX_ARVORE, gerarVegetacao } from '../src/sim/mapa/vegetacao';
 import { hash2 } from '../src/sim/mapa/ruido';
 import { celulaInicial, gerarVegetacaoDaJanela, mundoDaJanela, origemDoSelo } from '../src/mundo_chunks';
@@ -42,8 +41,8 @@ function medirRelevo(chunks: readonly ChunkRelevo[]) {
         const wx = c.origem[0] + (x + fx) / r, wz = c.origem[1] + (z + fz) / r;
         const h = alturaEm(c, wx, wz);
         out.amostras++;
-        out.alturas[faixa(h, [NIVEL_MAR_RELEVO, 1, 2, 5, 8, 12])]++;
-        if (h >= NIVEL_MAR_RELEVO) {
+        out.alturas[faixa(h, [Y_MAR_JOGO, 1, 2, 5, 8, 12])]++;
+        if (h >= Y_MAR_JOGO) {
           out.terra++;
           out.inclinacoes[faixa(inclinacaoEm(c, wx, wz), [5, 15, 35, 45])]++;
         }

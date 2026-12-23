@@ -3,12 +3,13 @@ import fonte from '../../dados/relevo.json';
 import { criarCampoNiveis, indiceNivel } from '../src/sim/niveis';
 import { gerarChunk, hashChunk } from '../src/sim/mapa/chunk';
 import { hash2 } from '../src/sim/mapa/ruido';
-import { alturaDoPerfil, alturaProcedural, baseJogo, elevacaoRelevo, pesosEmBytes, NIVEL_MAR_RELEVO } from '../src/sim/mapa/relevo';
+import { alturaDoPerfil, alturaProcedural, baseJogo, elevacaoRelevo, pesosEmBytes } from '../src/sim/mapa/relevo';
+import { Y_MAR_JOGO } from '../src/sim/mapa/altura_jogo';
 import { gerarChunkRelevo, type ChunkRelevo } from '../src/sim/mapa/relevo_chunk';
 
 describe('relevo contínuo (perfil do jogo)', () => {
   it('o perfil é contínuo e monótono', () => {
-    expect(alturaDoPerfil(0)).toBe(NIVEL_MAR_RELEVO);
+    expect(alturaDoPerfil(0)).toBe(Y_MAR_JOGO);
     let anterior = -Infinity;
     for (let i = -1000; i <= 1000; i++) {
       const h = i / 1000, y = alturaDoPerfil(h);

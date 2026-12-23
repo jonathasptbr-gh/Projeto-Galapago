@@ -118,7 +118,6 @@ export function juncosDaBeiraDoRelevo(x0: number, z0: number, x1: number, z1: nu
 }
 
 export const RESOLUCAO_RELEVO = cfg.resolucao;
-export const NIVEL_MAR_RELEVO = cfg.nivelMar;
 export const VERSAO_RELEVO = cfg.versao;
 
 /** O perfil do jogo: deslocamento da elevação e os nós da curva altura × elevação. */

@@ -11,7 +11,7 @@ import { type ColisorMundo, colisoresDaFlora, colisoresDe, colisoresLocais, marc
 import { Corpo, type Defs } from '../src/sim/corpo';
 import { alturaJogoEm } from '../src/sim/mapa/altura_jogo';
 import { gerarJanela } from '../src/sim/mapa/janela';
-import { lugarNaTravessia } from '../src/sim/mapa/lugares_montanha';
+import { lugaresDaMontanha } from '../src/sim/mapa/lugares_montanha';
 import { MONTANHA } from '../src/sim/mapa/montanha';
 import { pedrasDaMontanha } from '../src/sim/mapa/pedras_montanha';
 import { aguaFixaEm } from '../src/sim/mapa/relevo';
@@ -266,20 +266,19 @@ describe('PT1: a travessia de pedras', () => {
     }
   });
 
-  it('cada travessia sai de um chunk só, e o TELEPORTE passa por todas, começando pela mais perto', () => {
+  it('cada travessia sai de um chunk só, e o TELEPORTE › MONTANHA a põe junto da margem, no seco e virada para a outra', () => {
     for (const s of SEMENTES) {
       const todas = travessias(s), t = todas[0], x = Math.floor(t.pedras[0].x / 16) * 16, z = Math.floor(t.pedras[0].z / 16) * 16;
       let vezes = 0;
       for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) vezes += colisoresDasTravessias(x + 16 * i, z + 16 * j, 16, s).filter((c) => c.ax === t.margens[0][0]).length;
       expect(vezes).toBe(1);
-      const vistas = new Set<string>(), de = { x: t.margens[0][0], z: t.margens[0][1] }, lugares = todas.map(() => lugarNaTravessia(s, de, vistas)!);
-      expect([lugares[0].x, lugares[0].z]).toEqual(t.margens[0]);
-      expect(new Set(lugares.map((p) => `${p.x},${p.z}`)).size).toBe(todas.length);
-      expect(lugarNaTravessia(s, de, vistas)).toEqual(lugares[0]);
-      for (const p of lugares) expect(aguaFixaEm(p.x, p.z, s)).toBeNull();
+      const p = lugaresDaMontanha(s).find((k) => k.nome === 'travessia')!, daqui = (m: readonly [number, number]): number => Math.hypot(m[0] - p.x, m[1] - p.z);
+      const la = [...todas].sort((a, b) => daqui(a.margens[0]) - daqui(b.margens[0]))[0];
+      expect(daqui(la.margens[0])).toBeLessThan(6);
+      expect((la.margens[1][0] - p.x) * p.olhar[0] + (la.margens[1][1] - p.z) * p.olhar[1]).toBeCloseTo(daqui(la.margens[1]), 6);
+      expect(aguaFixaEm(p.x, p.z, s)).toBeNull();
       MONTANHA.ligada = false;
       expect(colisoresDasTravessias(x, z, 16, s)).toEqual([]);
-      expect(lugarNaTravessia(s, de, vistas)).toBeNull();
     }
   }, 30_000);
 });

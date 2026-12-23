@@ -66,7 +66,7 @@ import { DENSIDADE_SUB_BOSQUE_JOGO } from './sim/mapa/preparo';
 import { CHAO_MATA } from './sim/chao_mata';
 import { MONTANHA, encostaSemPlanta } from './sim/mapa/montanha';
 import { URZE } from './sim/urze';
-import { lugaresDaMontanha, lugarNaTravessia } from './sim/mapa/lugares_montanha';
+import { lugaresDaMontanha } from './sim/mapa/lugares_montanha';
 import { lugarNaMata, MATA_LUGAR, MEIO_LONGE_AGUA, monteMaisPerto } from './sim/mapa/lugares_mata';
 import { mataEm } from './sim/mapa/beira_plantas';
 import { pontoAlem, pontoAoLado } from './sim/lugar_a_vista';
@@ -2887,29 +2887,6 @@ document.getElementById('testePeMontanha')?.addEventListener('click', (ev) => {
     corpo.olhar = v2(p.olhar[0], p.olhar[1]);
     rig.yaw = Math.atan2(-p.olhar[0], -p.olhar[1]);
     b.textContent = `MONTANHA: ${PARADA_MONTANHA[p.nome]} · O CHÃO LEVA ALGUNS SEGUNDOS`;
-  }, 60);
-});
-// PT1 (TELEPORTE › LUGARES): à margem de uma travessia de pedras, a mais perto que ainda não viu; o caminho quem traça é o jogador.
-const travessiasVistas = new Set<string>();
-document.getElementById('testeTravessia')?.addEventListener('click', (ev) => {
-  const b = ev.currentTarget as HTMLElement;
-  if (!corpo || !mapaJanela) return;
-  if (!MONTANHA.ligada) {
-    b.textContent = 'TRAVESSIA DE PEDRAS: LIGUE A MONTANHA EM TESTES DA VERSÃO';
-    return;
-  }
-  b.textContent = 'TRAVESSIA DE PEDRAS: LEVANDO…';
-  setTimeout(() => {
-    if (!corpo || !mapaJanela) return;
-    const p = lugarNaTravessia(mapaJanela.semente, paraCena(corpo.pos), travessiasVistas);
-    if (!p) {
-      b.textContent = 'TRAVESSIA DE PEDRAS: NENHUMA NESTA MONTANHA';
-      return;
-    }
-    porNoPonto(p.x, p.z);
-    corpo.olhar = v2(p.olhar[0], p.olhar[1]);
-    rig.yaw = Math.atan2(-p.olhar[0], -p.olhar[1]);
-    b.textContent = `TRAVESSIA DE ${p.pedras} PEDRAS: TRACE POR CIMA DELAS · O CHÃO LEVA ALGUNS SEGUNDOS`;
   }, 60);
 });
 // CAM1 (teste): põe ela logo ATRÁS da árvore de fruto mais perto (até 80 m),
