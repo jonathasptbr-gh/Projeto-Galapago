@@ -66,6 +66,8 @@ const EM_VOLTA = PE + 1;
 /** Quanto cada parte da cobertura que não é pedra solta conta como chão de pedra: a terra tem pedra esparsa, e a rocha a que ficou presa. */
 const NA_TERRA = 0.45;
 const NA_ROCHA = 1;
+/** Quanto da pedra solta a água leva da rocha em volta da cachoeira. */
+const LAVA_NA_QUEDA = 0.85;
 /** Pedras de malha por célula, no patamar, na encosta e a mais no pé do paredão: uma ou outra na tela, não um tapete. */
 const PEDRAS = { patamar: 0.022, encosta: 0.035, pe: 0.045 } as const;
 /** Meia largura (u) da pedra de malha. */
@@ -94,9 +96,9 @@ type Grade = (g: Float32Array, x: number, z: number) => number;
 export interface CobrePedra { solo: number; seixo: number; feitas: number }
 
 /** O que a cobertura da montanha (`coberturaDoChao`) dá para as pedras. Escreve em `saida`. */
-function pedraDaCobertura(c: CoberturaMontanha, saida: CobrePedra): CobrePedra {
+export function pedraDaCobertura(c: CoberturaMontanha, saida: CobrePedra): CobrePedra {
   const m = c.margem;
-  saida.solo = c.peso * (c.pedra + NA_TERRA * c.terra + NA_ROCHA * c.rocha);
+  saida.solo = c.peso * (c.pedra + NA_TERRA * c.terra + NA_ROCHA * c.rocha) * (1 - LAVA_NA_QUEDA * c.queda);
   saida.feitas = m ? c.peso * m.zona * m.pedra : 0;
   saida.seixo = m ? c.peso * (1 - c.rocha) * smoothstep(-MARGEM_FUNDO, -0.5, m.dist) * (SEIXO.suave * m.suave * smoothstep(0.35, 0.75, m.zona) + SEIXO.pedra * m.pedra * smoothstep(0.1, 0.6, m.zona)) : 0;
   return saida;
