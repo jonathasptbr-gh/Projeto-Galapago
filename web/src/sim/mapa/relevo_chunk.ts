@@ -20,7 +20,7 @@ export interface ChunkRelevo {
   semente: number;
   versao: number;
   campo: CampoNiveis;
-  pesos: Uint8Array; // RGBA intercalado, 33×33; soma de cada vértice = 255
+  pesos: Uint8Array; // RGBA intercalado, 33×33; soma de cada vértice = 255 (na montanha, `SOMA_NA_MONTANHA`)
   normais: Float32Array; // xyz intercalado, mesmos vértices; halo evita emenda de luz
 }
 
@@ -145,7 +145,7 @@ export function chaoDoChunk(c: Pick<ChunkRelevo, 'campo' | 'semente'>): (x: numb
 export const SOMA_NA_MONTANHA = 128;
 
 /** Grama da cobertura em que o chão por baixo dos fios começa a ser verde e em que é todo. */
-const VERDE_NO_CHAO: readonly [number, number] = [0.45, 0.95];
+const VERDE_NO_CHAO: readonly [number, number] = [0.6, 1];
 
 /**
  * MA3: na montanha a cor do chão sai da cobertura em cada vértice (0,5 u), não

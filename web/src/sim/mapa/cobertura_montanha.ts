@@ -29,9 +29,9 @@ export interface CoberturaMontanha {
 const RAREIA: readonly [number, number] = [9, 112];
 /** Quanto do chão manso fica sem grama embaixo e no alto (0..1), e o expoente da subida entre os dois. */
 const FALTA: readonly [number, number] = [-0.04, 0.93];
-const FALTA_CURVA = 0.95;
+const FALTA_CURVA = 1.3;
 /** Meia largura da passagem entre a mancha de grama e o chão nu. */
-const FRANJA = 0.16;
+const FRANJA = 0.2;
 /** Quanto a beira d'água e a dobra abrigada devolvem de grama, e a crista exposta tira. */
 const DA_AGUA = 0.6;
 const DO_ABRIGO = 0.2;
@@ -94,14 +94,14 @@ export function coberturaDoChao(
   }
   const u = subidaDaVegetacao(altura), s = sal(S_MANCHA, semente);
   const largo = ruidoValor(x / 21, z / 21, s), medio = ruidoValor(x / 7.3, z / 7.3, s + 1), fino = ruidoValor(x / 2.4, z / 2.4, s + 2);
-  const lugar = smoothstep(0.2, 0.8, 0.5 * largo + 0.34 * medio + 0.16 * fino);
+  const lugar = smoothstep(0.2, 0.8, 0.42 * largo + 0.34 * medio + 0.24 * fino);
   const falta = FALTA[0] + (FALTA[1] - FALTA[0]) * u ** FALTA_CURVA - abrigo(x, z, semente) * smoothstep(0, 0.12, u);
   const solo = smoothstep(falta - FRANJA, falta + FRANJA, lugar);
   const torto = GRAUS_RUIDO * (0.6 * medio + 0.4 * fino - 0.5), fim = GRAMA_GRAUS[0] + (GRAMA_GRAUS[1] - GRAMA_GRAUS[0]) * u + torto;
   const rocha = smoothstep(ROCHA_GRAUS[0], ROCHA_GRAUS[1], graus - torto);
   const grama = solo * (1 - smoothstep(fim - 7, fim + 2, graus)) * (1 - rocha);
   // O que sobra é terra embaixo e pedra solta no alto; a encosta solta é de pedra.
-  const solta = smoothstep(0.3, 0.7, 0.15 + 0.75 * u + 0.35 * smoothstep(18, 34, graus) + 0.7 * (medio - 0.5));
+  const solta = smoothstep(0, 1, 0.22 + 0.75 * u + 0.35 * smoothstep(18, 34, graus) + 0.5 * (medio - 0.5) + 0.8 * (fino - 0.5));
   const resto = 1 - grama - rocha;
   saida.grama = grama;
   saida.rocha = rocha;
@@ -126,7 +126,7 @@ export function coberturaDaMontanha(
 }
 
 /** Grama abaixo da qual a célula é serra (rocha e terra) e a partir da qual é campo: a grama acaba antes, pela cobertura. */
-const CELULA_VERDE: readonly [number, number] = [0.12, 0.4];
+const CELULA_VERDE: readonly [number, number] = [0.04, 0.2];
 
 /** 0..1: quanto a célula é serra na montanha: o que não é verde. */
 export function serraDaCobertura(c: CoberturaMontanha): number {
@@ -141,8 +141,13 @@ export function secaDaMontanha(altura: number, peso: number): number {
   return 0.45 * peso * smoothstep(MATA_ABRE[0], MATA_ABRE[1], altura);
 }
 
+/** 0..1: quanto o ponto já é do alto da montanha, para a planta ficar curta e amarela. 0 fora dela. */
+export function tomDoAlto(x: number, z: number, semente: number): number {
+  const peso = pesoDaMontanha(x, z, semente);
+  return peso > 0 ? peso * smoothstep(16, 90, somaDaMontanha(x, z, semente)) : 0;
+}
+
 /** Quanto da altura da grama sobra no ponto: inteira embaixo, curta no alto. 1 fora da montanha. */
 export function porteDaGrama(x: number, z: number, semente: number): number {
-  const peso = pesoDaMontanha(x, z, semente);
-  return peso > 0 ? 1 - 0.58 * peso * smoothstep(16, 90, somaDaMontanha(x, z, semente)) : 1;
+  return 1 - 0.58 * tomDoAlto(x, z, semente);
 }
