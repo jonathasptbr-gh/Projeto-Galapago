@@ -72,7 +72,7 @@ Arquivos: `controls.ts`, `sim/camera3d.ts`
 - **Vista íntima:** ao aproximar, o quadro sobe na mesma reta e o animal desce para o terço de baixo da tela. A vista passa por cima dele e mostra o que vem à frente (`DESLOCA_TELA_INTIMO`).
 - **O deslocamento é do quadro, não da câmera:** ela segue no raio do foco. Sombra e céu se centram em `CameraRig.centroTela`, que é o centro da tela no plano do foco.
 - **Giro:** a barra do topo da tela, dois dedos ou o botão direito do mouse, todos por `rotatePixels`.
-- **Morro na frente:** `pitchSemOclusao` ergue a câmera até o relevo não esconder a criatura (`SEM_OCLUSAO_PADRAO`).
+- **Morro na frente:** `pitchSemOclusao` ergue a câmera até o relevo não esconder a criatura (`SEM_OCLUSAO_PADRAO`). Com a MONTANHA ligada ela para em 74° (`SEM_OCLUSAO_MONTANHA`), e a [silhueta](render.md#silhueta-do-lobo) mostra o que ainda fica tapado.
 - **CÂMERA AUTO** (`CameraAuto`, em `camera3d.ts`; `galapago-camera-auto`, ligada por padrão): vira devagar para o fim da rota; mais rápido quando ele chega perto da borda lateral da tela, sobretudo durante o desenho. Chegou ao fim, a vista para (de perto, aos poucos), mesmo com o dedo na tela.
 - **A mão manda:** girar a vista (barra, dedos ou mouse, a partir de `GIRO_NA_MAO_PX`) no meio do caminho cala a CÂMERA AUTO até o próximo traço, ou até religá-la em ⚙. Um toque não é traço.
 - **Segundo dedo na tela** (com o primeiro desenhando, ou os dois juntos): para a CÂMERA AUTO até o próximo traço. Toque de um dedo, segurar e toque duplo não a param.

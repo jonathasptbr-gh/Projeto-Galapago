@@ -183,6 +183,8 @@ export interface Oferta { tipo: TipoOferta; x: number; z: number }
 
 export interface ConsultasCacador {
   livre(x: number, z: number): boolean;
+  /** MA4: parede íngreme no ponto (`ConsultasPerigo.parede`). */
+  parede?(x: number, z: number): boolean;
   queimando(x: number, z: number): boolean;
   /** Cobertura de copa (0..1): a mata (bosque, capão). */
   mata(x: number, z: number): number;
@@ -373,6 +375,8 @@ export function empurrar(c: Cacador, dx: number, dz: number, metros: number): vo
 export const FILHOTES = 2;
 /** O salto gasta fôlego (fecha distância, mas cansa). */
 const SALTO_FOLEGO = 0.1;
+/** De quanto em quanto (m) a reta entre ele e ela é olhada atrás de parede. */
+const PASSO_DA_PAREDE = 0.4;
 /** Estados em que o fôlego volta (na caça e no golpe, não). */
 const CALMO: ReadonlySet<Estado> = new Set<Estado>(['ronda', 'vigiar', 'recuar', 'comer', 'descanso', 'guardar', 'aviso', 'emboscada']);
 /** E4b-2: estados em que ela pode intimidá-lo (ele a encara ou vai nela). */
@@ -1026,13 +1030,20 @@ export class Cacadores {
   /**
    * E4b-2: o terreno entre os dois (null = ele alcança): a ponte do R6 (ninguém
    * sobe atrás), a água funda (ponto fraco do carnívoro), o desnível (ponto
-   * fraco do herbívoro) e o fogo no meio do caminho.
+   * fraco do herbívoro), a parede (MA4: ao alcance do salto, com ela no meio; de
+   * mais longe ele a contorna) e o fogo no meio do caminho.
    */
-  barreira(c: Cacador, j: JogadorCacador, q: ConsultasCacador): 'ponte' | 'agua' | 'desnivel' | 'fogo' | null {
+  barreira(c: Cacador, j: JogadorCacador, q: ConsultasCacador): 'ponte' | 'agua' | 'desnivel' | 'parede' | 'fogo' | null {
     const t = this.d.saidas.terreno;
     if (j.naPonte) return 'ponte';
     if (c.especie === 'carnivoro' && (j.profAgua ?? 0) > t.agua_m) return 'agua';
     if (c.especie === 'herbivoro' && q.altura && this.degrau(c, j, q.altura)) return 'desnivel';
+    if (q.parede) {
+      const dist = Math.hypot(j.x - c.x, j.z - c.z);
+      if (dist <= this.d.ataques.salto.alcance_m) for (let u = PASSO_DA_PAREDE; u < dist; u += PASSO_DA_PAREDE) {
+        if (q.parede(c.x + ((j.x - c.x) * u) / dist, c.z + ((j.z - c.z) * u) / dist)) return 'parede';
+      }
+    }
     const n = Math.max(0, Math.round(t.fogo_amostras));
     for (let k = 1; k <= n; k++) {
       const u = k / (n + 1);

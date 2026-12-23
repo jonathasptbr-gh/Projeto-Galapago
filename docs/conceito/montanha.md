@@ -59,7 +59,7 @@ O plano usa estas letras no resto do texto:
 - **B — forma:** crista afiada (`ridged` com o cubo da oitava, girado em cada uma); **terraços** de passo 1,8 u, em manchas de ~90 u, com rampa a cada ~10 u; **escarpas** de até 3,5 u numa linha de ruído cortada em trechos: a escarpa sempre termina.
 - **C — rocha pela inclinação:** estratos em faixas de ~1 u, terra seca entre 25° e 35°. Misturar a normal suavizada com a da face: só com a da face, a rocha sai em blocos.
 - **D — pedras:** tálus no pé do paredão e matacões no alto. Pedra de 12–20 triângulos no tálus e ~80 só no matacão, sombra só no matacão, teto por chunk: com 80 em todas, o quadro ganhava +30% de triângulos.
-- **E — leitura:** tom frio e claro com a altitude e **parede escura** com o topo marcado. A linha de contorno fina não entra na proposta (tem cara de mapa); só se o operador quiser.
+- **E — leitura:** **parede escura** com o topo marcado (o tom frio e claro com a altitude já existe). A linha de contorno fina não entra na proposta (tem cara de mapa); só se o operador quiser.
 
 C, D e E sobre o relevo de hoje quase não mudam nada: falta encosta. O primeiro conjunto que lê como serra na câmera do jogo é o dos cinco juntos.
 
@@ -213,8 +213,7 @@ Três tipos, e **todo pico tem pelo menos dois** (decisão 4), saindo de lados d
 - **De frente:** o paredão aparece a 0,63 da altura na partida e a 0,92 no zoom mais perto; com rocha, estratos e sombra lê bem.
 - **De costas:** some quando é mais íngreme que a câmera: ~51° na partida, ~23° no zoom mais perto. Só a **borda marcada** (parede escura e contorno claro no topo) mostra que ali há queda. É o ponto mais importante para o jogador não andar para um penhasco sem ver.
 - **Desfiladeiro:** de cima é uma faixa escura com o fio d'água no fundo; a névoa da corredeira e a sombra dão a profundidade.
-- **Lobo escondido:** na partida, o paredão entre a câmera e o lobo o esconde quando a altura passa de ~1,2 × a distância a ele. Hoje a câmera sobe, mas perto de um paredão alto isso vira vista de topo.
-  - Proposta: a **silhueta do lobo** aparece por cima do relevo (traço de cor), sem cortar o terreno.
+- **Lobo escondido:** na partida, o paredão entre a câmera e o lobo o esconde quando a altura passa de ~1,2 × a distância a ele. A câmera sobe até 74° e, daí, a silhueta dele aparece por cima do relevo ([desenho](../guias/render.md#silhueta-do-lobo)).
 
 ## Rocha, material e pedras
 
@@ -289,21 +288,15 @@ Bloco "Montanha — bioma completo". A próxima fatia vem antes do teste do esqu
 
 A montanha alta, com paredões, rampas, pedras, rios que só descem, cachoeiras e lagos do alto, já existe atrás da opção MONTANHA ([guia do mundo](../guias/mundo.md#montanha)), e o operador aprovou o rumo. Na câmera ortográfica a altura total não aparece: o que se lê é o **desnível dentro da tela**.
 
-Os gramados, a vegetação que rareia, a urze e as margens de pedra também já existem ali. Faltam dois **pedaços**, nesta ordem, cada um visto no celular, atrás da mesma opção:
+Os gramados, a vegetação que rareia, a urze e as margens de pedra também já existem ali. As duas rochas, as formações, o tom da altitude e a silhueta do lobo também. Falta um **pedaço**, visto no celular, atrás da mesma opção:
 
 1. **Chão de pedras com volume (MA3b).** Onde o terreno é de pedra, sem gramado, cor aplicada no plano não basta: o chão ganha um relevo 3D falso, feito de cartões (*billboards*) de pedras e cascalho sobre o terreno, do mesmo jeito que a grama cobre o campo.
    - Densidade e tamanho variam com a zona: cascalho miúdo no patamar, pedra média no tálus e no pé, lasca na encosta; sem repetição visível, sem fronteira reta, e a parede vertical segue com a rocha dela.
    - Ele **reage**: rastro onde ela passa, pedra empurrada pelo corpo, e pequeno deslizamento do caminho quando ela sobe por encosta solta (as pedras escorrem morro abaixo; no máximo atrasa um pouco o passo, sem derrubar nem prender).
    - A montanha fica tão cheia de detalhe quanto os outros biomas.
    - *Aceite:* de perto e de longe, nenhum trecho de chão de pedra parece plano pintado. *Prova:* elementos por tela contra a mata, triângulos, chamadas e tempo de quadro medidos, em 3 sementes.
-2. **Formações e leitura no alto (MA4).** Outros gigantes, pináculo raro (5–10 u, 1–3 por pico), laje rente ao chão no patamar, saliência larga e arco, as duas rochas (granito e estratificada), tom frio com a altitude, silhueta do lobo atrás da rocha.
-   - *Aceite:* dois paredões da mesma montanha não parecem o mesmo, do cume e da planície ela não parece morro, e o lobo nunca some da tela. *Prova:* capturas em 3 sementes; triângulos e chamadas medidos.
 
 **Gasto:** nenhuma compra.
-
-**Bloqueio:** lago, cachoeira e pináculo não fecham a única passagem; as rampas seguem livres até o cume.
-
-**Risco:** paredão entre a câmera e o lobo o esconde. Até o último pedaço, vale a câmera de hoje, que sobe sozinha; perto de um gigante ela vira vista de cima.
 
 ### Etapas
 
@@ -311,7 +304,7 @@ Os gramados, a vegetação que rareia, a urze e as margens de pedra também já 
 |---|------|---------|------------|
 | M1 | **Maciço e soerguimento** | campo do maciço (cadeias e isolados), soerguimento até ~100 u com sopé de ~290 u, picos, ruído girado; início intacto, também na crista de fora (hoje o vale de um rio vizinho pode cortá-la); frio pela altura em u; testes de emenda, sementes, área e rio que não sobe | próxima fatia, E6 |
 | M2 | **Forma alpina e anti-poço** | cristas, colos, circos, vales em U, terraços e escarpas em três escalas (B), duas rochas; queda limitada a ~6 u; teste de alcance e volta em 10 sementes | M1 |
-| M3 | **Rocha e leitura** | material pela inclinação, terra seca, grama cortada > 35°, parede escura com topo marcado, tom da altitude (C e E); silhueta do lobo atrás do relevo; sombra cobrindo o pico | M2 |
+| M3 | **Rocha e leitura** | material pela inclinação, terra seca, grama cortada > 35°, parede escura com topo marcado (C e E); sombra cobrindo o pico | M2 |
 | M4 | **Água de montanha e transições** | nascentes e lagos de circo, lago de altitude, vale em U com lagos em rosário, leque de cascalho no pé, cânion com saídas, entalhe na escarpa alta; recalibrar a foz (no protótipo, só a altura já mudou a forma dela) | M2 |
 | M5 | **Rotas e trilhas** | rede por maciço (≥ 2 por pico: serpentina, crista, degraus), colos garantidos, rampas nas escarpas, chão gasto das trilhas de animal | M4 (lê os rios) |
 | M6 | **Cachoeiras** | cortina, espuma, névoa, poço de mergulho, parede molhada e trilha lateral, nas três classes de altura | M4 |
