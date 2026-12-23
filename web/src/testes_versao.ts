@@ -7,6 +7,7 @@ import { MONTANHA } from './sim/mapa/montanha';
 import { URZE } from './sim/urze';
 import { CHAO_PEDRAS } from './sim/mapa/chao_pedras';
 import { mostrarChaoPedras } from './chao_pedras_view';
+import { CONTRASTE_CRIATURA } from './criatura_estilo';
 import { CAMERA_FRENTE } from './sim/camera3d';
 import { CONTATO_CORRIDA } from './sim/contato';
 import { TREMOR } from './controls';
@@ -152,6 +153,11 @@ export const TESTES_LIGA_DESLIGA: readonly TesteLigaDesliga[] = [
     // MA3b: a pedra solta do chão; só aparece com a MONTANHA ligada. Troca ao vivo.
     botao: 'testeChaoPedras', nome: 'CHÃO DE PEDRAS', param: 'chaoPedras', chave: 'galapago-teste-chao-pedras-ma3b',
     ler: () => CHAO_PEDRAS.ligado, escrever: (on) => mostrarChaoPedras(on),
+  },
+  {
+    // LC3: o pelo de dorso claro e pontas escuras. Troca ao vivo.
+    botao: 'testeContrasteCriatura', nome: 'CONTRASTE DA CRIATURA', param: 'contrasteCriatura', chave: 'galapago-teste-contraste-criatura-lc3',
+    ler: () => CONTRASTE_CRIATURA.ligado, escrever: (on) => { CONTRASTE_CRIATURA.ligado = on; },
   },
   {
     // R30: a água pela força dela e os bichos que há em volta, ou o ambiente de antes; troca ao vivo.

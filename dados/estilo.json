@@ -105,6 +105,7 @@
     "escuro": "#4d6569",
     "claro": "#dfcba0",
     "mancha": 0.16,
-    "rugosidade": 1
+    "rugosidade": 1,
+    "contraste": { "escuro": "#3a2418", "claro": "#fff3df", "manto": 1 }
   }
 }

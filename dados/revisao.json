@@ -23,6 +23,18 @@
         { "nome": "LAGO DO ALTO", "olhe": "a margem de pedra e de seixo", "montanha": "lago", "clima": "limpo" },
         { "nome": "TRAVESSIA DE PEDRAS", "olhe": "ela cruza o rio pulando de pedra em pedra", "montanha": "travessia", "clima": "limpo" }
       ]
+    },
+    {
+      "nome": "CONTRASTE DA CRIATURA",
+      "opcoes": ["contrasteCriatura"],
+      "cenas": [
+        { "nome": "CAMPO", "olhe": "dá para achá-la em 1 segundo?", "estacao": "campo", "clima": "limpo" },
+        { "nome": "MATA", "olhe": "ela sob as copas, na sombra e no sol", "estacao": "mata", "clima": "limpo" },
+        { "nome": "MARGEM", "olhe": "ela entre a terra, o junco e a água", "estacao": "lago", "clima": "limpo" },
+        { "nome": "NEVE", "olhe": "o dorso claro ainda se separa da neve?", "estacao": "campo", "clima": "neve", "hora": 10 },
+        { "nome": "LUA CHEIA", "olhe": "ela no escuro, sem brilho próprio", "estacao": "campo", "clima": "limpo", "hora": 23 },
+        { "nome": "CHUVA NA MATA", "olhe": "ela com o céu fechado", "estacao": "mata", "clima": "chuva" }
+      ]
     }
   ]
 }

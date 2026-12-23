@@ -84,6 +84,18 @@ O pelo recebe duas cores, azul-acinzentada e creme, com manchas largas presas à
 
 - Só os materiais `Main` e `Main_Light` do modelo mudam. Olhos e nariz ficam com o brilho do GLB.
 - Não há textura, contorno, luz em faixas nem passe extra. Modelo, escala, clipes e regras não mudam.
+- **CONTRASTE DA CRIATURA** (⚙ › TESTES DA VERSÃO, desligada; `contraste` em `estilo.json`): dorso marfim; pernas, focinho e ponta da cauda em castanho escuro. Troca ao vivo, sem recompilar. É só imagem: quem a caça não vê diferença.
+
+Diferença de claridade (L de 0 a 100) entre ela e o chão em volta, desligada → ligada:
+
+| campo | mata | margem | chuva na mata | cume | neve | lua cheia | lua nova | incêndio |
+|---|---|---|---|---|---|---|---|---|
+| −10 → +7 | −6 → +10 | −6 → +9 | −1 → +15 | 0 → +19 | −32 → −17 | −4 → +2 | 0 → +2 | −12 → +5 |
+
+- **Armadilha:** a distância de cor média não serve de prova. No campo ela cai (25 → 20), mas o cinza escuro se confunde com a sombra da grama e o claro não. Castanho por inteiro foi descartado: tem a claridade da grama.
+- **Medida:** repetida, ela varia menos de 1, e até 5 no incêndio, onde a chama se move.
+- **Recusada:** a luz de recorte na borda do corpo. Rendia 1 a 4 de claridade e fazia o marfim devolver mais luz do que recebia.
+- **Limite:** o ganho é na mata, na margem, na chuva e no cume. Na neve a diferença cai à metade e ainda se lê; no incêndio ela também cai. À noite a opção quase não ajuda: a lua nova deixa a tela quase preta.
 
 **Conferir:** teste `criatura_estilo.test.ts`.
 

@@ -1,6 +1,9 @@
 import * as THREE from 'three';
 import type { EstiloCriatura } from './estilo';
-import { encadearRemendo } from './remendo';
+import { antesDeDesenhar, encadearRemendo } from './remendo';
+
+/** LC3: o pelo que se separa do fundo (TESTES DA VERSÃO, desligado); vale no quadro seguinte à troca. */
+export const CONTRASTE_CRIATURA = { ligado: false };
 
 /**
  * E7: pinta o pelo do Lobo.glb, não o modelo. O GLB não tem textura/UV:
@@ -31,12 +34,25 @@ export function criarEstiloCriatura(root: THREE.Object3D, e: EstiloCriatura): vo
     uCriaturaClaro: { value: new THREE.Color(e.claro) },
     uCriaturaMancha: { value: e.mancha },
     uCriaturaRugosidade: { value: e.rugosidade },
+    uCriaturaManto: { value: 0 },
     uCriaturaMin: { value: minimo },
     uCriaturaInvTam: { value: new THREE.Vector3(
       1 / Math.max(tamanho.x, 1e-6), 1 / Math.max(tamanho.y, 1e-6), 1 / Math.max(tamanho.z, 1e-6)
     ) },
   };
+  // Os dois pelos trocam por uniform: com o manto em 0 a conta é a do pelo de sempre.
+  let vestido: boolean | null = null;
+  const vestir = (): void => {
+    const novo = CONTRASTE_CRIATURA.ligado, c = e.contraste;
+    if (novo === vestido) return;
+    vestido = novo;
+    uniforms.uCriaturaEscuro.value.set(novo ? c.escuro : e.escuro);
+    uniforms.uCriaturaClaro.value.set(novo ? c.claro : e.claro);
+    uniforms.uCriaturaManto.value = novo ? c.manto : 0;
+  };
+  vestir();
   for (const mat of materiais) {
+    antesDeDesenhar(mat, vestir);
     encadearRemendo(mat, 'criatura-pintada-e7', (shader) => {
       Object.assign(shader.uniforms, uniforms);
       shader.vertexShader = shader.vertexShader.replace(
@@ -57,6 +73,7 @@ export function criarEstiloCriatura(root: THREE.Object3D, e: EstiloCriatura): vo
         uniform vec3 uCriaturaClaro;
         uniform float uCriaturaMancha;
         uniform float uCriaturaRugosidade;
+        uniform float uCriaturaManto;
         varying vec3 vCriaturaPonto;`
       ).replace(
         '#include <color_fragment>',
@@ -67,6 +84,9 @@ export function criarEstiloCriatura(root: THREE.Object3D, e: EstiloCriatura): vo
         float mancha = sin(p.y * 9.0 + sin(p.z * 5.0)) * cos(p.x * 5.0 + p.z * 4.0);
         // No bind do GLB a altura é Z (o mesh gira -90° em X), NÃO Y.
         massa = clamp(massa + uCriaturaMancha * (0.65 * mancha + 0.35 * (p.z - 0.5)), 0.0, 1.0);
+        // LC3: dorso claro, que a luz do céu acende; pernas, focinho e ponta da cauda escuros (Y vai do focinho à cauda).
+        float manto = smoothstep(0.42, 0.60, p.z) * smoothstep(0.06, 0.16, p.y) * (1.0 - smoothstep(0.86, 0.95, p.y));
+        massa = mix(massa, manto * (0.92 + 0.08 * massa), uCriaturaManto);
         diffuseColor.rgb = mix(uCriaturaEscuro, uCriaturaClaro, massa);`
       ).replace(
         '#include <roughnessmap_fragment>',
