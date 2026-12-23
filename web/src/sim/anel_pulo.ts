@@ -2,9 +2,9 @@
  * O ANEL DO PULO (R22) — LÓGICA PURA: o vento do bote desenhado como o anel de
  * poeira de quem cai de uma altura, a cabeça de cogumelo de ponta-cabeça.
  *
- * - **Linhas:** nascem num anel afastado do corpo e correm rentes ao chão, cada
- *   uma na sua direção; na borda sobem e se enrolam para trás, como o começo de
- *   um laço, perdem a força quase no topo e se apagam ali. É um gancho: não fecha.
+ * - **Linhas:** poucas, curtas e ralas, nascem num anel afastado do corpo, correm
+ *   rentes ao chão, cada uma na sua direção, e se apagam antes da borda. Nenhuma
+ *   desenha a subida nem a volta: quem faz a curva são as folhas (operador, B88).
  * - **Peças** (folha ou lâmina de grama): empurradas para fora, baixas, pela
  *   mesma frente; só na borda o rolo as levanta e, quase no topo, as solta. Dali
  *   caem sozinhas, no próprio peso, balançando.
@@ -25,6 +25,8 @@ const F = A.pecas;
 /** Anéis vivos ao mesmo tempo (pulos seguidos). */
 export const MAX_ANEIS = A.aneis;
 export const LINHAS_ANEL = A.linhas;
+/** As direções em que o chão é lido em volta; só algumas levam linha. */
+const DIRECOES = A.direcoes;
 /** Linhas vivas ao mesmo tempo: as do anel sucedido somem logo. */
 export const MAX_LINHAS_ANEL = A.aneis_de_linhas * A.linhas;
 export const PECAS_ANEL = F.por_anel;
@@ -49,14 +51,6 @@ export function anguloDoRolo(t: number): number {
 /** Quanto a borda fica mais longe na direção `a` (rad, 0 = o rumo do pulo). */
 export function bordaDoAnel(a: number): number {
   return A.borda * (1 + A.frente * Math.cos(a));
-}
-
-/** O caminho de uma linha `t` s depois do sopro: `fora` (m, da linha do bote) e `alto` (m, acima do chão). */
-export function caminhoDaLinha(t: number, borda: number): { fora: number; alto: number } {
-  const chega = borda / SOPRO_VELOCIDADE;
-  if (t <= chega) return { fora: Math.max(A.nasce, SOPRO_VELOCIDADE * t), alto: A.altura };
-  const f = anguloDoRolo(t - chega);
-  return { fora: borda + A.rolo * Math.sin(f), alto: A.altura + A.rolo * (1 - Math.cos(f)) };
 }
 
 /** De `p`, parado, a `q`, já na velocidade `v` (por unidade de `u`, 0..1). */
@@ -113,7 +107,7 @@ export function tempoDeQueda(p: Rumo, chao: (fora: number) => number = () => 0):
   return b;
 }
 
-/** A peça `t` s depois do sopro: como no `caminhoDaLinha`, com `lado` (m), `giro` (rad), `alfa` e `solta` (o vento já a largou). */
+/** A peça `t` s depois do sopro: `fora` (m, da linha do bote), `alto` (m, acima do chão), `lado` (m), `giro` (rad), `alfa` e `solta` (o vento já a largou). */
 export function caminhoDaPeca(p: Rumo, t: number): { fora: number; alto: number; lado: number; giro: number; alfa: number; solta: boolean } {
   const parte = p.de / SOPRO_VELOCIDADE;
   const chega = p.borda / SOPRO_VELOCIDADE + F.atraso_s;
@@ -149,12 +143,12 @@ interface Anel {
   /** Quando outro pulo o sucedeu (idade dele); as linhas somem para não cruzar as novas. */
   sucedido: number;
   angulos: number[];
-  /** O jeito de cada linha: vapor largo ou traço fino, a força e quanto ela sai atrás das outras (s). */
-  jeitos: { fina: boolean; larga: number; alfa: number; atraso: number; fase: number }[];
-  /** O chão por linha e coluna; o das linhas não mergulha no barranco. */
+  /** Cada linha: a direção dela (em `angulos`), onde já sumiu (m), vapor largo ou traço fino, a força e quanto sai atrás das outras (s). */
+  linhas: { i: number; fim: number; fina: boolean; larga: number; alfa: number; atraso: number; fase: number }[];
+  /** O chão por direção e coluna; o do ar não mergulha no barranco. */
   chao: Float64Array; ar: Float64Array;
   lidas: number;
-  /** Até onde cada linha vai: um paredão a para. */
+  /** Até onde o vento vai em cada direção: um paredão o para. */
   ate: Float64Array;
   pecas: Peca[];
 }
@@ -228,20 +222,16 @@ export class AnelDoPulo {
     if (![s[0], s[1], dx, dz].every(Number.isFinite)) return;
     for (const a of this.aneis) if (a.sucedido < 0) a.sucedido = a.idade;
     if (this.aneis.length >= MAX_ANEIS) this.aneis.shift();
-    const n = LINHAS_ANEL;
+    const n = DIRECOES;
     const vira = r.next();
+    const angulos = Array.from({ length: n }, (_v, i) => ((i + vira + r.range(-A.desvio, A.desvio)) / n) * 2 * Math.PI);
+    // Um jeito por direção, com linha ou sem: o número de linhas não muda o sorteio das peças.
+    const jeitos = angulos.map(() => ({ larga: r.range(0.7, 1.3), alfa: r.range(0.65, 1), atraso: r.range(0, A.atraso_s), fase: r.range(0, 100) }));
     const m = Math.floor(PECAS_ANEL * orc);
     this.aneis.push({
       sopro: Float32Array.from(s), x: s[0] + dx / 2, z: s[1] + dz / 2, meia: Math.hypot(dx, dz) / 2, rumo: Math.atan2(dz, dx),
       idade: Math.max(0, s[4]), sucedido: -1,
-      angulos: Array.from({ length: n }, (_v, i) => ((i + vira + r.range(-A.desvio, A.desvio)) / n) * 2 * Math.PI),
-      jeitos: Array.from({ length: n }, (_v, i) => {
-        const fina = i % 2 === 0;
-        return {
-          fina, larga: (fina ? A.meia_largura : A.vapor_meia) * r.range(0.7, 1.3), alfa: (fina ? A.alfa : A.vapor_alfa) * r.range(0.65, 1),
-          atraso: r.range(0, A.atraso_s), fase: r.range(0, 100),
-        };
-      }),
+      angulos,
       chao: new Float64Array(n * COLUNAS), ar: new Float64Array(n * COLUNAS), lidas: 0, ate: new Float64Array(n).fill(Infinity),
       pecas: Array.from({ length: m }, (_v, i) => {
         const a = ((i + r.range(-0.4, 0.4)) / m) * 2 * Math.PI;
@@ -253,6 +243,17 @@ export class AnelDoPulo {
           sorte: r.next(), estado: 0, base: Number.NaN, grama: false, cor: [1, 1, 1],
         };
       }),
+      linhas: [],
+    });
+    // Vãos desiguais em volta: repartidas por igual, liam como raios desenhados.
+    const pula = r.next();
+    this.aneis[this.aneis.length - 1].linhas = Array.from({ length: LINHAS_ANEL }, (_v, k) => {
+      const i = Math.floor(((k + pula) * n) / LINHAS_ANEL);
+      const fina = k % A.fina_cada === 0, j = jeitos[i];
+      return {
+        i, fim: bordaDoAnel(angulos[i]) * r.range(A.some[0], A.some[1]), fina, atraso: j.atraso, fase: j.fase,
+        larga: (fina ? A.meia_largura : A.vapor_meia) * j.larga, alfa: (fina ? A.alfa : A.vapor_alfa) * j.alfa,
+      };
     });
   }
 
@@ -291,7 +292,7 @@ export class AnelDoPulo {
 
   /** O chão e o paredão numa direção qualquer: entre as duas linhas vizinhas. */
   private entreLinhas(n: Anel, solo: Float64Array, a: number, fora: number): { y: number; ate: number } {
-    const q = LINHAS_ANEL;
+    const q = DIRECOES;
     const volta = 2 * Math.PI;
     const de = (((a - n.angulos[0]) % volta) + volta) % volta;
     let i = q - 1;
@@ -309,23 +310,22 @@ export class AnelDoPulo {
     let n = 0;
     // Só os mais novos têm linhas: as do sucedido já somem.
     for (const anel of this.aneis.slice(-A.aneis_de_linhas)) {
-      anel.angulos.forEach((a, i) => {
-        const borda = bordaDoAnel(a);
-        const fim = borda / SOPRO_VELOCIDADE + A.some_s;
+      for (const { i, fim, fina, larga, alfa, atraso, fase } of anel.linhas) {
+        const a = anel.angulos[i];
         const nasce = A.nasce / SOPRO_VELOCIDADE;
-        const { fina, larga, alfa, atraso, fase } = anel.jeitos[i];
         const t = anel.idade - atraso;
         const some = anel.sucedido < 0 ? 1 : 1 - smoothstep(0, A.sucede_s, anel.idade - anel.sucedido);
-        const forca = smoothstep(nasce, nasce + 0.25, t) * (1 - smoothstep(fim - A.apaga_s, fim, t)) * some;
-        if (!(forca > 0)) return;
+        const forca = smoothstep(nasce, nasce + 0.25, t) * some;
+        // Acaba quando a ponta de trás chega aonde ela já sumiu.
+        if (!(forca > 0) || t - A.rabo_s >= fim / SOPRO_VELOCIDADE) continue;
         const passo = A.rabo_s / (PONTOS_VEU - 1);
         const por = (tj: number, o: number, em: Float32Array): number => {
-          const c = caminhoDaLinha(Math.max(nasce, tj), borda);
-          const p = this.ponto(anel, a, c.fora, 0);
+          const fora = SOPRO_VELOCIDADE * Math.max(nasce, tj);
+          const p = this.ponto(anel, a, fora, 0);
           em[o] = p.x - origem.x;
-          em[o + 1] = this.naColuna(anel.ar, anel, i, c.fora) + c.alto - origem.y;
+          em[o + 1] = this.naColuna(anel.ar, anel, i, fora) + A.altura - origem.y;
           em[o + 2] = p.z - origem.z;
-          return c.fora;
+          return fora;
         };
         for (let j = 0; j < PONTOS_VEU; j++) {
           const k = n * PONTOS_VEU + j;
@@ -335,12 +335,12 @@ export class AnelDoPulo {
           // Na ponta de trás, ainda parada no anel, o rumo é o da própria linha.
           por(Math.max(nasce, tj) + passo, k * 3, outro);
           fita[k * 4] = larga * (0.35 + 0.65 * Math.sin(Math.PI * clamp(q, 0.08, 0.92)));
-          fita[k * 4 + 1] = alfa * smoothstep(nasce, nasce + 0.15, tj) * (1 + A.frente * Math.cos(a)) * forca * Math.sin(Math.PI * clamp01(q * 0.92 + 0.08)) * clamp01((anel.ate[i] - fora) / 0.4);
+          fita[k * 4 + 1] = alfa * smoothstep(nasce, nasce + 0.15, tj) * (1 + A.frente * Math.cos(a)) * forca * Math.sin(Math.PI * clamp01(q * 0.92 + 0.08)) * clamp01((anel.ate[i] - fora) / 0.4) * (1 - smoothstep((A.nasce + fim) / 2, fim, fora));
           fita[k * 4 + 2] = SOPRO_VELOCIDADE * tj;
           fita[k * 4 + 3] = fina ? -1 - fase : fase;
         }
         n++;
-      });
+      }
     }
     return n;
   }
