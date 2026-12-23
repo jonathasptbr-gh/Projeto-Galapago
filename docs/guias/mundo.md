@@ -32,7 +32,7 @@ Arquivos: `sim/mapa/inicio.ts`
 
 Sem vida salva nem canto no link, a criatura começa na margem seca do lago da bacia da origem, do lado oposto à chegada dos rios e, entre os candidatos, onde há mais mata por perto.
 
-- O lugar é seco num quadrado de 5×5 células e fica longe do leito dos rios. Se nenhum ponto da margem serve, a busca abre em anéis em volta da origem.
+- O lugar é seco num quadrado de 5×5 células, longe do leito dos rios e, se houver, em chão manso (`chaoManso`), fora de colina e barranco. Se nenhum ponto da margem serve, a busca abre em anéis em volta da origem.
 - `mundo_sementes.test.ts` confere, em sementes fixas e sorteadas, que o começo é seco e que há lago, rios e lagoas em volta.
 
 ## Relevo
