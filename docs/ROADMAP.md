@@ -98,6 +98,7 @@ A ordem sai do E6; a lista é o estoque por sistema, não uma sequência. Cada g
 | GL5 | **Calota infinita** | deserto de neve sem alimento; avançar parece infinito, voltar tira rápido; antes, a precisão longe da origem (DS8) |
 | GL6, GL7 | **Sol pela latitude** (opcional) **e faixas quentes** (futuro) | dia longo no verão do frio, sol como bússola; estepe, deserto, savana, que pede rever o modelo de globo |
 | PT1 | **Travessia por pedras** (operador, 2026-12-22) | caminho que cruza o rio por rochas em linha: ela pula de uma a outra sozinha, guiada como no tronco-ponte, em qualquer fase; golpe no meio a derruba na água. Depois do CB6 e do dado da travessia na MA3 |
+| MA4b | **Cachoeiras com rocha** (operador, 2026-12-23) | laje na borda de toda queda, ombros e blocos de pedra, rocha rachada no chão em volta. Ramo `claude/ma4b-cachoeiras`, depois da MA4 |
 | MA4c | **Rochas naturais** (operador, 2026-12-23) | rocha grande presa à parede, bloco só com apoio, aresta gasta e a pintura do paredão. Ramo `claude/ma4c-rochas`, depois da MA4 |
 | M1–M11 | **Bioma de montanha** | maciço, forma alpina, rocha, água de altitude, rotas, cachoeiras, lapas, flora alpina, neve e gelo, clima ([plano](conceito/montanha.md#proposta-de-roadmap)); espera o E6 |
 

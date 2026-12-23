@@ -224,7 +224,7 @@ const ONDA_CURTA = 0.2;
 const MEIA_LAMINA_MIN = 0.6;
 const S_MARGEM = 13183;
 /** A lâmina do rio ocupa esta fração do raio do leito (`aguaEm`). */
-const AGUA_NO_RAIO = 0.7;
+export const AGUA_NO_RAIO = 0.7;
 /**
  * Olho d'água (A8b, 2026-12-12): a nascente abre num poço redondo de
  * `RAIO_OLHO` de lâmina (antes a lâmina de ~0,8 u acabava na ponta da linha,
@@ -462,7 +462,7 @@ const POCO_MENOR = 1;
 const QUEDA_MEIA: readonly [number, number] = [0.9, 2.2];
 const QUEDA_FUNDO = 0.35;
 /** A queda (u) por segmento acima da qual é cachoeira da montanha; as quedinhas da laje vão até `QUEDA_MAX`. */
-const MENOR_CACHOEIRA = 0.65;
+export const MENOR_CACHOEIRA = 0.65;
 /** O quanto a cortina é mais branca que a quedinha da laje (1). */
 const CORTINA_BRANCA = 1.9;
 /** Pontos de 2 u da corredeira mais longa entre duas quedas. */

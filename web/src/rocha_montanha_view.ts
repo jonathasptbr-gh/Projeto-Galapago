@@ -81,7 +81,7 @@ export const ROCHA_MONTANHA_GLSL = glslDaRocha(false);
 export const ALTO_DA_MONTANHA = 'smoothstep(30.0, 110.0, ';
 
 /** As malhas pintadas como o paredão: a cor do vértice delas é só um tom (`pedra_malha.TOM_MEDIO`). */
-const PINTADAS = /^(Lajes|Saliencias|Pinaculos|Arcos|Rochedos|Afloramentos)_/;
+const PINTADAS = /^(Lajes|Saliencias|Pinaculos|Arcos|Rochedos|Afloramentos|Soleiras|Ombros)_/;
 export const ehRochaPintada = (malha: string): boolean => PINTADAS.test(malha);
 
 /**

@@ -30,6 +30,8 @@ export interface Travessia {
 /** Raio (u) do topo de cada pedra e o maior vão (u) de água entre dois apoios: o pulo parado da bola de pelo, com folga. */
 export const RAIO_PASSO = 0.48;
 export const VAO_PASSO = 0.95;
+/** A distância (u) à travessia em que não nasce outra pedra que barre. */
+export const LONGE_DO_PASSO = 1.9;
 /** Quanto (u) o topo passa da água. */
 const FORA_DAGUA = 0.28;
 /** O rio que pede travessia: a menor altura (u) do maciço ali, a menor largura (u), a maior descida (u) da água ao longo de ±2 pontos e a maior encosta (graus) das margens. */
