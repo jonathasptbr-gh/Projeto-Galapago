@@ -8,7 +8,7 @@ import {
   type FolhagemCfg,
   type PaletaFolhagem,
 } from './sim/folhagem';
-import { FOLHAGENS, FOLHA_POR_ESPECIE, PORTE_NOVA, folhaCaida, paletaDaEspecie, type FolhagemDaEspecie } from './sim/folhas_especie';
+import { FOLHAGENS, PORTE_NOVA, folhaCaida, paletaDaEspecie, type FolhagemDaEspecie } from './sim/folhas_especie';
 import { glslHash } from './glsl_comum';
 import { encadearRemendo, remendar } from './remendo';
 import { ESCALA_ARVORE } from './sim/flora_plano';
@@ -75,7 +75,7 @@ const CFGS = new WeakMap<UniformesFolhagem, FolhagemCfg>();
 /** R35: as copas das árvores, uma por linha da tabela de espécies, na ordem de `FOLHAGENS`. */
 const ESPECIES = new WeakMap<UniformesFolhagem, UniformesFolhagem[]>();
 /** A data (em 1/8192 do ano) e o botão com que as copas das espécies foram escritas. */
-const ESCRITAS = new WeakMap<UniformesFolhagem, string>();
+const ESCRITAS = new WeakMap<UniformesFolhagem, number>();
 
 /**
  * R35: os uniformes da copa de uma espécie — os de todas (neve, chuva, sol),
@@ -278,7 +278,7 @@ export function atualizarFolhagem(
     : paletaDaEstacao(c, estacao));
   const p = paletaDe(cfg);
   const ano = fracaoAno ?? (Math.floor(Number.isFinite(estacao) ? estacao : 0) + 0.5) / 4;
-  const data = `${Math.round(ano * 8192)}|${FOLHA_POR_ESPECIE.ligada}`;
+  const data = Math.round(ano * 8192);
   const especies = ESPECIES.get(u);
   if (especies && ESCRITAS.get(u) !== data) {
     ESCRITAS.set(u, data);
@@ -290,7 +290,7 @@ export function atualizarFolhagem(
       e.uMistura.value = pe.mistura;
       e.uQueda.value = pe.queda;
       e.uQuedaT3.value = folhaCaida(f, ano);
-      e.uRetem.value.x = FOLHA_POR_ESPECIE.ligada ? f.retemNova : 0;
+      e.uRetem.value.x = f.retemNova;
     });
   }
   u.uCopaA.value.set(p.cor_a[0], p.cor_a[1], p.cor_a[2]);

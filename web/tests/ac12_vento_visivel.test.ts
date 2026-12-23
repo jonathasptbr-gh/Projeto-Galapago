@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
-  LIMIAR_RAJADA, MAX_LINHAS, MAX_PARTICULAS, PONTOS_LINHA, RAJADA_CHEIA, TIPO_FOLHA, TIPO_GOTA, TIPO_POEIRA,
+  LIMIAR_RAJADA, MAX_PARTICULAS, RAJADA_CHEIA, TIPO_GOTA, TIPO_POEIRA,
   VentoVisivel, corDaFolha, intensidadeDaRajada, intensidadeDoSopro, tipoDoChao, ventoVisivelEm,
   type AmostraChao, type QuadroVentoVisivel, type VentoDoQuadro,
 } from '../src/sim/vento_visivel';
 import { RAJADAS_MAX } from '../src/sim/vento_porte';
 import { dadosDoSopro } from '../src/sim/sopro';
-import { RAJADA_TESTE, TESTES_LIGA_DESLIGA, rotuloRajadaTeste } from '../src/testes_versao';
+import { RAJADA_TESTE, SOPRO_PULO_TESTE, rotuloRajadaTeste, rotuloSoproPulo } from '../src/testes_versao';
 
 /** Uma banda de rajada no shader da grama passando pela origem (`[s, forca, dx, dz]`, largura 8,5). */
 function bandas(forca: number): Float32Array {
@@ -27,7 +27,7 @@ const chao = (o: Partial<AmostraChao>): AmostraChao => ({
 });
 
 function quadro(v: VentoDoQuadro, extra: Partial<QuadroVentoVisivel> = {}): QuadroVentoVisivel {
-  return { dt: 1 / 60, focoX: 0, focoZ: 0, vento: v, posicaoEstacao: 1, ligado: true, ...extra };
+  return { dt: 1 / 60, focoX: 0, focoZ: 0, vento: v, ...extra };
 }
 
 describe('AC12 — vento visível', () => {
@@ -61,39 +61,27 @@ describe('AC12 — vento visível', () => {
     let consultas = 0;
     for (let i = 0; i < 600; i++) s.atualizar(quadro(vento(0.5)), () => (consultas++, chao({ terra: 1 })));
     expect(consultas).toBe(0);
-    expect(s.linhasVivas + s.particulasVivas).toBe(0);
+    expect(s.particulasVivas).toBe(0);
   });
 
   it('o pool tem teto: o vento forte sem parar nunca passa do orçamento', () => {
     const s = new VentoVisivel(2);
-    let maxL = 0, maxP = 0;
+    let maxP = 0;
     for (let i = 0; i < 1200; i++) {
       s.atualizar(quadro(vento(1.5, 2), { dt: 0.05 }), () => chao({ terra: 1 }));
-      maxL = Math.max(maxL, s.linhasVivas);
       maxP = Math.max(maxP, s.particulasVivas);
     }
-    expect(maxL).toBeGreaterThan(0);
-    expect(maxL).toBeLessThanOrEqual(MAX_LINHAS);
     expect(maxP).toBeGreaterThan(0);
     expect(maxP).toBeLessThanOrEqual(MAX_PARTICULAS);
     // A metade do orçamento (BAIXA) segura a metade.
     const b = new VentoVisivel(3);
     for (let i = 0; i < 1200; i++) {
       b.atualizar(quadro(vento(1.5, 2), { dt: 0.05, orcamento: 0.5 }), () => chao({ terra: 1 }));
-      expect(b.linhasVivas).toBeLessThanOrEqual(MAX_LINHAS / 2);
       expect(b.particulasVivas).toBeLessThanOrEqual(MAX_PARTICULAS / 2);
     }
-    // Os buffers do desenho têm o tamanho do pool; as linhas somem em < 1 s.
-    const pos = new Float32Array(MAX_LINHAS * PONTOS_LINHA * 3);
-    const outro = new Float32Array(MAX_LINHAS * PONTOS_LINHA * 3);
-    const alfa = new Float32Array(MAX_LINHAS * PONTOS_LINHA);
-    expect(s.preencherLinhas(pos, outro, alfa)).toBe(s.linhasVivas);
-    for (let i = 0; i < 60; i++) s.atualizar(quadro(vento(0)), () => chao({ terra: 1 }));
-    expect(s.linhasVivas).toBe(0);
-    // Desligado: tudo some na hora.
-    s.atualizar(quadro(vento(1.5, 2)), () => chao({ terra: 1 }));
-    s.atualizar(quadro(vento(1.5, 2), { ligado: false }), () => chao({ terra: 1 }));
-    expect(s.linhasVivas + s.particulasVivas).toBe(0);
+    // Passado o vento, o ar limpa.
+    for (let i = 0; i < 120; i++) s.atualizar(quadro(vento(0)), () => chao({ terra: 1 }));
+    expect(s.particulasVivas).toBe(0);
   });
 
   it('poeira só do chão seco: nunca da grama alta, da água, do chão úmido ou da neve', () => {
@@ -111,14 +99,13 @@ describe('AC12 — vento visível', () => {
       return [...s.nascidasPorTipo];
     };
     const grama = rodar(chao({ campo: 1 }));
-    expect(grama[TIPO_POEIRA]).toBe(0);
-    expect(grama[TIPO_FOLHA]).toBeGreaterThan(0);
+    expect(grama).toEqual([0, 0]);
     const agua = rodar(chao({ agua: true, terra: 1 }));
     expect(agua[TIPO_POEIRA]).toBe(0);
     expect(agua[TIPO_GOTA]).toBeGreaterThan(0);
     const seco = rodar(chao({ terra: 1 }));
     expect(seco[TIPO_POEIRA]).toBeGreaterThan(0);
-    expect(seco[TIPO_FOLHA] + seco[TIPO_GOTA]).toBe(0);
+    expect(seco[TIPO_GOTA]).toBe(0);
   });
 
   it('a poeira do sopro sai para fora na velocidade da frente e perde o embalo; a da rajada não', () => {
@@ -129,7 +116,7 @@ describe('AC12 — vento visível', () => {
       for (let i = 0; i < 150; i++) {
         s.atualizar(quadro(i < 100 ? v(i / 60) : vento(0)), () => seco);
         s.preencherParticulas(pos, cor, tam);
-        for (let k = 0; k < MAX_PARTICULAS; k++) if (s.tipoDaParticula(k) === TIPO_POEIRA) {
+        for (let k = 0; k < MAX_PARTICULAS; k++) if (tam[k] > 0) {
           if (!rastro[k]) quando[k] = i / 60;
           (rastro[k] ??= []).push({ x: pos[k * 3], z: pos[k * 3 + 2] });
         }
@@ -146,10 +133,9 @@ describe('AC12 — vento visível', () => {
       return vento(0, 0, d);
     });
     expect(sopro.length).toBeGreaterThan(10);
-    for (const p of sopro) {
-      expect(p.v1).toBeLessThan(0.3 * p.v0);
-      expect(p.fora).toBeGreaterThan(0);
-    }
+    for (const p of sopro) expect(p.v1).toBeLessThan(0.3 * p.v0);
+    // Quase todas: a volta fraca atrás da crista (`SOPRO_VOLTA`) puxa uma ou outra para dentro.
+    expect(sopro.filter((p) => p.fora > 0).length / sopro.length).toBeGreaterThan(0.95);
     const cedo = sopro.filter((p) => p.quando < 0.3).map((p) => p.v0), tarde = sopro.filter((p) => p.quando > 0.7).map((p) => p.v0);
     expect(media(cedo)).toBeGreaterThan(1.5 * media(tarde));
     const rajada = rodar(() => vento(1.5, 2));
@@ -170,17 +156,6 @@ describe('AC12 — vento visível', () => {
     const meio = corDaFolha(1.5, 0.1);
     const a = corDaFolha(1, 0.1), b = corDaFolha(2, 0.1);
     for (let c = 0; c < 3; c++) expect(meio[c]).toBeCloseTo((a[c] + b[c]) / 2, 6);
-    // As folhas que nascem levam a cor da estação do quadro.
-    const s = new VentoVisivel(9);
-    for (let i = 0; i < 300; i++) s.atualizar(quadro(vento(1.5, 2), { posicaoEstacao: 2, dt: 0.05 }), () => chao({ campo: 1 }));
-    let vistas = 0;
-    for (let i = 0; i < MAX_PARTICULAS; i++) {
-      if (s.tipoDaParticula(i) !== TIPO_FOLHA) continue;
-      const [r, g] = s.corDaParticula(i);
-      expect(r).toBeGreaterThan(g);
-      vistas++;
-    }
-    expect(vistas).toBeGreaterThan(0);
   });
 
   it('o sopro do bote acende o vento visível, para fora da linha do bote', () => {
@@ -195,12 +170,13 @@ describe('AC12 — vento visível', () => {
     expect(ventoVisivelEm(v, 0, 9).i).toBe(0);
   });
 
-
-  it('VENTO VISÍVEL fixo desde o R19 (sem botão); a RAJADA FORTE passa do limiar no dia limpo', () => {
-    expect(TESTES_LIGA_DESLIGA.find((x) => x.botao === 'testeVentoVisivel')).toBeUndefined();
+  it('os botões de teste: a RAJADA FORTE passa do limiar no dia limpo e o SOPRO DO PULO tem corrida', () => {
     // No limpo (clima 0,5) a banda sai × 1,2 × (0,7 + 0,25) do `main`.
     expect(RAJADA_TESTE.forca * 1.2 * (0.7 + 0.5 * 0.5)).toBeGreaterThan(RAJADA_CHEIA);
     expect(rotuloRajadaTeste(0)).toBe('RAJADA FORTE AGORA');
     expect(rotuloRajadaTeste(2)).toBe('RAJADA FORTE AGORA (2)');
+    expect(SOPRO_PULO_TESTE.avanco).toBeGreaterThan(1);
+    expect(rotuloSoproPulo(0)).toBe('SOPRO DO PULO AGORA');
+    expect(rotuloSoproPulo(3)).toBe('SOPRO DO PULO AGORA (3)');
   });
 });

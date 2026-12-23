@@ -1,6 +1,6 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { ANTIGAS, ancoraNaAntiga, antigaInteira, cadeiaDoFuste, nomeDaAntigaInteira, pecasDoTronco } from '../src/sim/arvore_antiga';
-import { ARVORE_CAIDA, formaDaCaida, troncoDaCaida, troncoDaRecente } from '../src/sim/arvore_deitada';
+import { formaDaCaida, troncoDaCaida, troncoDaRecente } from '../src/sim/arvore_deitada';
 import { RAIO_CAIDO } from '../src/sim/caidas';
 import { COMPRIMENTO_CAIDO, type MalhaCaido } from '../src/sim/caidos_malha';
 import { COGUMELOS_F2 } from '../src/sim/flora_f2';
@@ -33,7 +33,6 @@ function longeDaCasca(m: MalhaCaido, p: readonly number[]): number {
   }
   return d;
 }
-afterEach(() => { ARVORE_CAIDA.nova = true; });
 
 describe('RT5b — a malha da antiga', () => {
   it('a forma guarda o raio do contato, e a do corte de serra não muda', () => {
@@ -106,29 +105,18 @@ describe('RT5b — a malha da antiga', () => {
 describe('RT5b — no mapa', () => {
   // As duas últimas têm o tronco da oficina deitado no rio.
   const JANELAS: ReadonlyArray<[number, number, number]> = [[42, 176, -96], [7, 0, 0], [7, 160, 64], [5, 64, -128]];
-  const preparar = (j: readonly [number, number, number], nova: boolean) => {
-    ARVORE_CAIDA.nova = nova;
+  const preparar = (j: readonly [number, number, number]) => {
     const dados = prepararJanela(j[1], j[2], j[0], chunksDaJanela(j[1], j[2]), [], RESUMO), floras = dados.floras!;
     const itens = floras.flatMap(({ flora }) => flora.grupos
       .filter((g) => g.tipo === 'tronco_caido' && !g.malha.includes('recente'))
       .flatMap((g) => Array.from({ length: g.quantidade }, (_, k) => ({ malha: g.malha, m: flora.matrizes.slice((g.inicio + k) * 16, (g.inicio + k + 1) * 16) }))));
     return { floras, itens, arvores: dados.vegetacao.arvores };
   };
-  it('a antiga toma o tronco da árvore mais perto, também no rio; contato, ponte e água não mudam', () => {
+  it('a antiga toma o tronco da árvore mais perto, também no rio, e os cogumelos seguem no flanco', () => {
     let novas = 0, noRio = 0, ostras = 0;
     const especies = new Set<string>();
     for (const j of JANELAS) {
-      const n = preparar(j, true), a = preparar(j, false);
-      n.floras.forEach((f, i) => {
-        // Os mesmos obstáculos na água; o corte de cada um é o do tronco desenhado (B92).
-        const quais = (os: typeof f.obstaculos): unknown[] => os.map((o) => [o.pedra, o.x, o.z]);
-        expect(quais(f.obstaculos)).toEqual(quais(a.floras[i].obstaculos));
-        expect(f.colisores).toEqual(a.floras[i].colisores);
-        expect(f.caidas.filter((c) => c.tipo === 'antiga')).toEqual(a.floras[i].caidas.filter((c) => c.tipo === 'antiga'));
-      });
-      const lugares = (xs: typeof n.itens): string[] => xs.map((q) => `${formaDaCaida(q.malha)} ${q.m.join()}`).sort();
-      expect(lugares(n.itens)).toEqual(lugares(a.itens));
-      expect(a.itens.every((q) => !q.malha.includes('@'))).toBe(true);
+      const n = preparar(j);
       const ostra = COGUMELOS_F2.filter((c) => c.em === 'tronco_caido').map((c) => indiceDaEspecie(c.chave));
       for (const { malha, m } of n.itens) {
         const forma = formaDaCaida(malha), tronco = troncoDaCaida(malha);

@@ -27,8 +27,6 @@ import { numero, positivo, registro } from './sim/cfg';
  */
 
 export interface OclusaoCfg {
-  /** Abertura CHEIA do cone, em graus (50 = meio-ângulo de 25°). */
-  cone_angulo_graus?: number;
   /** Raio mínimo do cone (unidades): protege o corpo do animal. */
   cone_raio_min?: number;
   /** Folga junto ao animal: o cone só abre depois dela. */
@@ -49,7 +47,6 @@ export type OclusaoResolvida = Required<OclusaoCfg>;
 
 /** A reserva (`dados/camera3d.json` → `clareira`). */
 export const OCLUSAO_PADRAO: Readonly<OclusaoResolvida> = {
-  cone_angulo_graus: 50,
   cone_raio_min: 0.35,
   cone_folga: 0.8,
   tronco_min_y: 1.0,
@@ -59,14 +56,6 @@ export const OCLUSAO_PADRAO: Readonly<OclusaoResolvida> = {
   furo_perto_ate: 3,
   furo_longe_de: 12,
 };
-
-/**
- * R29 (⚙ › TESTES DA VERSÃO › FURO DAS COPAS): largo junto dela e estreito perto da câmera, para a árvore baixa abrir
- * o bastante e a alta não perder a copa toda. Desligado, o cone de antes, que só abre.
- */
-export const FURO_COPAS = { novo: true };
-/** Raio (unidades) que nenhum cone alcança: sem teto. */
-const SEM_TETO = 1000;
 
 export interface UniformesOclusao {
   uOclusaoCam: { value: THREE.Vector3 };
@@ -105,7 +94,6 @@ export function lerOclusao(cfg: unknown): OclusaoResolvida {
   const c = secaoClareira(cfg);
   const p = OCLUSAO_PADRAO;
   const r: OclusaoResolvida = {
-    cone_angulo_graus: angulo(c.cone_angulo_graus, p.cone_angulo_graus),
     cone_raio_min: positivo(c.cone_raio_min, p.cone_raio_min),
     cone_folga: positivo(c.cone_folga, p.cone_folga),
     tronco_min_y: positivo(c.tronco_min_y, p.tronco_min_y),
@@ -120,41 +108,28 @@ export function lerOclusao(cfg: unknown): OclusaoResolvida {
 
 /** `tan(meio-ângulo)` do cone. */
 export function coneTan(anguloGraus: number): number {
-  const a = angulo(anguloGraus, OCLUSAO_PADRAO.cone_angulo_graus);
+  const a = angulo(anguloGraus, OCLUSAO_PADRAO.furo_angulo_graus);
   return Math.tan(((a * 0.5) * Math.PI) / 180);
 }
 
 export function criarOclusao(cfg?: unknown): UniformesOclusao {
   const c = lerOclusao(cfg);
-  const u: UniformesOclusao = {
+  return {
     uOclusaoCam: { value: new THREE.Vector3(0, 60, 0) },
     uOclusaoAlvo: { value: new THREE.Vector3(0, 0, 0) },
-    uOclusaoConeTan: { value: 0 },
+    uOclusaoConeTan: { value: coneTan(c.furo_angulo_graus) },
     uOclusaoConeRaioMin: { value: c.cone_raio_min },
     uOclusaoConeFolga: { value: c.cone_folga },
     uOclusaoTroncoMinY: { value: c.tronco_min_y },
-    uOclusaoFuro: { value: new THREE.Vector4() },
+    // R29: largo junto dela e estreito perto da câmera, para a árvore baixa abrir o bastante e a alta não perder a copa toda.
+    uOclusaoFuro: { value: new THREE.Vector4(c.furo_raio_perto, c.furo_raio_longe, c.furo_perto_ate, c.furo_longe_de) },
     uOclusaoSome: { value: new THREE.Vector2(1e6, 2e6) },
   };
-  definirFuro(u, c);
-  FURO_APLICADO.set(u, { c, novo: FURO_COPAS.novo });
-  return u;
-}
-
-/** A configuração de cada conjunto de uniformes e o modo que ele mostra. */
-const FURO_APLICADO = new WeakMap<UniformesOclusao, { c: OclusaoResolvida; novo: boolean }>();
-
-/** Os números do furo pelo modo de agora (`FURO_COPAS`): só uniforme, nada recompila. */
-function definirFuro(u: UniformesOclusao, c: OclusaoResolvida): void {
-  u.uOclusaoConeTan.value = coneTan(FURO_COPAS.novo ? c.furo_angulo_graus : c.cone_angulo_graus);
-  if (FURO_COPAS.novo) u.uOclusaoFuro.value.set(c.furo_raio_perto, c.furo_raio_longe, c.furo_perto_ate, c.furo_longe_de);
-  else u.uOclusaoFuro.value.set(SEM_TETO, SEM_TETO, c.furo_perto_ate, c.furo_longe_de);
 }
 
 /**
  * Atualiza o cone do quadro: a câmera e o animal definem o eixo. O cone vai
  * até a câmera em qualquer zoom, então não há alcance nem peso a calcular.
- * O botão FURO DAS COPAS troca os números aqui.
  */
 export function atualizarOclusao(
   u: UniformesOclusao,
@@ -163,11 +138,6 @@ export function atualizarOclusao(
 ): void {
   u.uOclusaoCam.value.copy(cam);
   u.uOclusaoAlvo.value.copy(alvo);
-  const furo = FURO_APLICADO.get(u);
-  if (furo && furo.novo !== FURO_COPAS.novo) {
-    furo.novo = FURO_COPAS.novo;
-    definirFuro(u, furo.c);
-  }
 }
 
 // --- shader ----------------------------------------------------------------

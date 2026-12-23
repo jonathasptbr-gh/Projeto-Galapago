@@ -11,9 +11,6 @@ import { MONTANHA, pesoDaMontanha, somaDaMontanha } from './mapa/montanha';
 import { hash2, ruidoValor, smoothstep } from './mapa/ruido';
 import { SERRA_VIVA, serraEm, urzeNaSerra } from './mapa/serra_viva';
 
-/** A urze fora da montanha (serra e campo alto do resto do mundo): opção de teste, desligada. Na montanha ela existe sempre; na serra, também com a SERRA VIVA (LC2). */
-export const URZE = { fora: false };
-
 export const PREFIXO_URZE = 'Urze';
 /** Raio (u) da touceira cheia na escala 1. */
 const RAIO = 0.72;
@@ -125,7 +122,6 @@ export function urzeDaCelula(wx: number, wz: number, bioma: string, semente: num
   if (sorte >= CHANCE) return null;
   const naMontanha = MONTANHA.ligada && pesoDaMontanha(x, z, semente) >= 0.5;
   const naSerra = SERRA_VIVA.ligada && serraEm(x, z, semente) > 0;
-  if (!naMontanha && !URZE.fora && !naSerra) return null;
   const mancha = smoothstep(LIMIAR[0], LIMIAR[1], 0.75 * ruidoValor(x / MANCHA, z / MANCHA, S_URZE + 3 + semente) + 0.25 * ruidoValor(x / 2.6, z / 2.6, S_URZE + 4 + semente));
   if (sorte >= CHANCE * mancha) return null;
   let lugar: number;

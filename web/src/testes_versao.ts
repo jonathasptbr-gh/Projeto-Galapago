@@ -1,15 +1,5 @@
 import { apagarPreferencia, gravarPreferencia, lerPreferencia } from './armazenamento';
-import { ARVORE_CAIDA } from './sim/arvore_deitada';
-import { FOLHA_POR_ESPECIE } from './sim/folhas_especie';
-import { FOLHAS_CHAO } from './sim/mapa/folhas_chao';
-import { URZE } from './sim/urze';
 import { SERRA_VIVA } from './sim/mapa/serra_viva';
-import { CAMERA_FRENTE } from './sim/camera3d';
-import { CONTATO_CORRIDA } from './sim/contato';
-import { TREMOR } from './controls';
-import { FURO_COPAS } from './oclusao_view';
-import { SOM_AMBIENTE } from './sim/som_ambiente';
-import { AR_VENTO } from './sim/ar_vento';
 
 /**
  * TESTES DA VERSÃO (operador, 2026-12-16): todo teste que o operador faz numa
@@ -49,6 +39,9 @@ export const CHAVES_APOSENTADAS: readonly string[] = [
   'galapago-teste-montanha-m0', 'galapago-teste-relevo-novo-rt8', 'galapago-teste-chao-pedras-ma3b',
   'galapago-teste-margem-no-chao-ds11', 'galapago-teste-margem-firme-b60',
   'galapago-teste-camera-proxima-cp1', 'galapago-teste-boia-reage-rt7',
+  'galapago-teste-arvore-caida-r37', 'galapago-teste-folha-especie-r35', 'galapago-teste-folhas-chao-r32', 'galapago-teste-camera-frente-r24',
+  'galapago-teste-furo-copas-r29', 'galapago-teste-contato-corrida-r31', 'galapago-teste-tremor-r31', 'galapago-teste-urze-ma3',
+  'galapago-teste-som-ambiente-r30', 'galapago-teste-vento-visivel-r22',
 ];
 
 export function apagarChavesAposentadas(apagar: (chave: string) => void = apagarPreferencia): void {
@@ -84,67 +77,13 @@ export interface TesteLigaDesliga {
   readonly recarrega?: boolean;
 }
 
-/** Os liga/desliga vigentes. */
+/** Os liga/desliga vigentes; a lista pode ficar vazia. */
 export const TESTES_LIGA_DESLIGA: readonly TesteLigaDesliga[] = [
-  {
-    // R36 e R37: a caída recente com touceira de grama, cova e o tronco com galhos da espécie, contra a de antes. RT5b: e a antiga com o tronco da espécie, e o abrigo do tamanho da copa.
-    botao: 'testeArvoreCaida', nome: 'ÁRVORE CAÍDA', param: 'arvoreCaida', chave: 'galapago-teste-arvore-caida-r37', sim: 'NOVA', nao: 'ANTIGA',
-    ler: () => ARVORE_CAIDA.nova, escrever: (on) => { ARVORE_CAIDA.nova = on; },
-    recarrega: true,
-  },
-  {
-    // R35: a folha pela espécie (perene, semiperene, caduca; o novo segura folha seca), contra a de antes (só a conífera guarda a folha).
-    botao: 'testeFolhaEspecie', nome: 'FOLHA NO INVERNO', param: 'folhaEspecie', chave: 'galapago-teste-folha-especie-r35', sim: 'POR ESPÉCIE', nao: 'ANTIGA',
-    ler: () => FOLHA_POR_ESPECIE.ligada, escrever: (on) => { FOLHA_POR_ESPECIE.ligada = on; },
-  },
-  {
-    // R32: no outono, a folha seca sobre o chão e a grama em volta das árvores que a perdem.
-    botao: 'testeFolhasChao', nome: 'FOLHAS NO CHÃO', param: 'folhasChao', chave: 'galapago-teste-folhas-chao-r32',
-    ler: () => FOLHAS_CHAO.ligado, escrever: (on) => { FOLHAS_CHAO.ligado = on; },
-  },
-  {
-    // R24/B85: perto, a vista abre o lado do caminho e o giro automático é devagar. Desligado = o meio-termo com o destino, o giro de longe e ela no terço de baixo.
-    botao: 'testeCameraFrente', nome: 'CÂMERA NA FRENTE', param: 'cameraFrente', chave: 'galapago-teste-camera-frente-r24',
-    ler: () => CAMERA_FRENTE.ligada, escrever: (on) => { CAMERA_FRENTE.ligada = on; },
-  },
-  {
-    // R29: o furo largo junto dela e estreito perto da câmera, contra o cone que só abre.
-    botao: 'testeFuroCopas', nome: 'FURO DAS COPAS', param: 'furoCopas', chave: 'galapago-teste-furo-copas-r29', sim: 'NOVO', nao: 'ANTIGO',
-    ler: () => FURO_COPAS.novo, escrever: (on) => { FURO_COPAS.novo = on; },
-  },
-  {
-    // R31: correndo, o corpo conta mais fino contra a árvore.
-    botao: 'testeContatoCorrida', nome: 'CONTATO NA CORRIDA', param: 'contatoCorrida', chave: 'galapago-teste-contato-corrida-r31', sim: 'MENOR', nao: 'ANTIGO',
-    ler: () => CONTATO_CORRIDA.fino, escrever: (on) => { CONTATO_CORRIDA.fino = on; },
-  },
-  {
-    // R31: a câmera chacoalha quando ela bate na árvore correndo.
-    botao: 'testeTremor', nome: 'CHACOALHAR NO ESBARRÃO', param: 'tremor', chave: 'galapago-teste-tremor-r31',
-    ler: () => TREMOR.ligado, escrever: (on) => { TREMOR.ligado = on; },
-  },
-  {
-    // MA3: a urze também na serra e no campo alto fora da montanha (nela, a urze é fixa).
-    botao: 'testeUrze', nome: 'URZE FORA DA MONTANHA', param: 'urze', chave: 'galapago-teste-urze-ma3',
-    ler: () => URZE.fora, escrever: (on) => { URZE.fora = on; },
-    recarrega: true,
-  },
   {
     // LC2: a serra coberta: capim baixo, urze, zimbro, pedra que aflora em fiadas, castelos de pedra e árvores tortas de vento.
     botao: 'testeSerraViva', nome: 'SERRA VIVA', param: 'serraViva', chave: 'galapago-teste-serra-viva-lc2',
     ler: () => SERRA_VIVA.ligada, escrever: (on) => { SERRA_VIVA.ligada = on; },
     recarrega: true,
-  },
-  {
-    // R30: a água pela força dela e os bichos que há em volta, ou o ambiente de antes; troca ao vivo.
-    botao: 'testeSomAmbiente', nome: 'SOM AMBIENTE', param: 'somAmbiente', chave: 'galapago-teste-som-ambiente-r30',
-    ler: () => SOM_AMBIENTE.novo, escrever: (on) => { SOM_AMBIENTE.novo = on; },
-    sim: 'NOVO', nao: 'ANTES',
-  },
-  {
-    // R22: o vento como vapor e a folha e a grama numa mecânica só, ou as linhas e folhas de antes; troca ao vivo.
-    botao: 'testeArVento', nome: 'VENTO VISÍVEL', param: 'ventoVisivel', chave: 'galapago-teste-vento-visivel-r22',
-    ler: () => AR_VENTO.novo, escrever: (on) => { AR_VENTO.novo = on; },
-    sim: 'NOVO', nao: 'ANTES',
   },
 ];
 

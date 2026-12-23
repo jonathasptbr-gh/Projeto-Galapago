@@ -148,7 +148,7 @@ Dados: `folhagem.json`
 - **Por espécie** (`folhagens` de [`flora_especies.json`](../../dados/flora_especies.json), uma linha por variante da malha): a **perene** (conífera, azinheira) fica verde e escurece no inverno; a **semiperene** (alfeneiro, carvalho-cerquinho) perde metade.
 - **A caduca** fica nua, mas a faia e o carvalho-roble novos seguram parte da folha, seca.
 - **Quem lê a mesma linha:** a copa em pé, a caída (sempre adulta), a sombra, a folha no ar e o abrigo (`coberturaDaFolha`: a copa nua tapa metade); a neve do chão ainda conta a copa cheia.
-- **Na BAIXA**, cuja copa cai inteira ou não cai, a semiperene fica cheia. O botão **FOLHA NO INVERNO** volta à regra de antes, abrigo inclusive.
+- **Na BAIXA**, cuja copa cai inteira ou não cai, a semiperene fica cheia.
 - **Fontes:** folha seca retida em faia e carvalho novos ([Clemson](https://hgic.clemson.edu/winter-leaf-marcescence/)), alfeneiro semiperene ([Virginia Tech](https://dendro.cnre.vt.edu/dendrology/syllabus/factsheet.cfm?ID=1053)), azinheira perene ([PMC](https://pmc.ncbi.nlm.nih.gov/articles/PMC4885944)), salgueiro por último ([NC State](https://plants.ces.ncsu.edu/plants/salix-babylonica/common-name/weeping-willow)). As cores da macieira e da pereira e a metade do cerquinho são escolha de desenho.
 - **Neve na copa** acumula e derrete em tempo de jogo; a chuva não a lava.
 - **Folha molhada** escurece e brilha em segundos reais, e o brilho segue a [luz do céu](#céu-e-luz).
@@ -168,7 +168,7 @@ Arquivos: `folhas_chao_view.ts`, `cartoes_chao_view.ts`, `sim/folha_cartao.ts`, 
 - **Custo:** viaja no lote da grama do Worker e usa os uniforms dela; não projeta sombra. Um chunk são até duas malhas (`TRECHOS_FOLHAS`), e só as já caídas são desenhadas.
 - **Peso:** na mata mais cheia medida, ~4.800 peças por chunk (até 6.700) e ~5% a mais de triângulos na tela que os cartões antigos; o resto da janela fica fora do recorte da câmera.
 - **Outro cartão sobre o chão** usa `malhaDeCartoes` e `matrizDeitada`, com o seu material.
-- **Conferir:** ⚙ › TESTES DA VERSÃO › **FOLHAS NO CHÃO**; `__GALAPAGO__.folhasNoAr()`; no TESTE DE GPU, a etapa `folhas-chao`, que a etapa `grama` também soma. O chão segue sempre a regra por espécie, mesmo com FOLHA NO INVERNO na antiga.
+- **Conferir:** `__GALAPAGO__.folhasNoAr()`; no TESTE DE GPU, a etapa `folhas-chao`, que a etapa `grama` também soma.
 
 ## Partículas
 
@@ -311,7 +311,7 @@ O vento só aparece desenhado no sopro do bote e nas rajadas fortes. A brisa fic
 - **Folha e grama no ar** (`SoltasNoVento`), uma mecânica só: cada peça é puxada para a velocidade do ar no ponto (`arEm`: fundo, rajada e sopro do pulo), cai no seu peso com vaivém, sobe na rajada, pousa e some.
   - **Folha:** sai de uma copa. A quantidade é a soma das copas em volta (`pesoDaCopa`) × a queda da estação (`Particulas.folhasAgora`): sem árvore, só com perene ou de copa nua, nenhuma. Não passa da altura da copa de onde saiu. Ao chegar num lugar o ar já se enche.
   - **Grama:** só na rajada, sobre o campo sem neve; menor, fina, rente ao chão, na cor da grama da estação (`superficie.json`).
-- **Poeira** na terra seca e **gotículas** sobre a água (`tipoDoChao`), na rajada. **VENTO VISÍVEL** nos [testes da versão](medicao.md#testes-da-versão) volta às linhas, cristas e folhas de antes, para comparar.
+- **Poeira** na terra seca e **gotículas** sobre a água (`tipoDoChao`), na rajada.
 - **Anel do pulo** (`AnelDoPulo`), como a poeira de quem cai de uma altura, no compasso da onda que dobra a grama:
   - **Linhas:** poucas, curtas e ralas. Nascem num anel afastado do corpo, em volta da linha do bote, com vãos desiguais, e nunca se cruzam. Correm rentes ao chão e se apagam antes da borda; nenhuma desenha a subida nem a volta (decisão do operador).
   - **Folhas** (sob copa que solta folha; fora dela, lâminas de grama: `pecaDoRolo`): cada uma com peso, arranque e arrasto sorteados, em punhados e falhas. Umas ficam baixas pelo caminho; as outras o rolo levanta, cada uma na sua borda, e larga num ponto diferente.

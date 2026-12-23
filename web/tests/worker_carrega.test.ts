@@ -49,7 +49,7 @@ describe('o Worker do preparo', () => {
         postMessage: (m) => { base = m.dados.mapa.relevo.base; },
       };
       new Function('self', codigo)(escopo);
-      escopo.onmessage!({ data: { urzeFora: false, serraViva: false } });
+      escopo.onmessage!({ data: { serraViva: false } });
       escopo.onmessage!({ data: { id: 1, origemX: x, origemZ: z, semente: 42, chunks: [] } });
       const daqui = gerarJanela(x, z, 42).relevo!.base;
       expect(Buffer.compare(Buffer.from(base!.buffer, base!.byteOffset, base!.byteLength), Buffer.from(daqui.buffer, daqui.byteOffset, daqui.byteLength))).toBe(0);
@@ -64,7 +64,7 @@ describe('o Worker do preparo', () => {
       let dados: DadosJanelaPreparados | undefined;
       const escopo: { onmessage?: (ev: { data: unknown }) => void; postMessage: (m: { dados: DadosJanelaPreparados }) => void } = { postMessage: (m) => { dados = m.dados; } };
       new Function('self', codigo)(escopo);
-      escopo.onmessage!({ data: { urzeFora: false, serraViva: ligada } });
+      escopo.onmessage!({ data: { serraViva: ligada } });
       escopo.onmessage!({ data: { id: 1, origemX: ox, origemZ: oz, semente: 42, chunks } });
       SERRA_VIVA.ligada = ligada;
       const daqui = prepararJanela(ox, oz, 42, chunks, [], undefined, { estiloGrama: lerEstilo(estiloJson).chao }), resumo = (d: DadosJanelaPreparados): string => JSON.stringify([d.vegetacao.arvores, [...d.margens![0].pesos!], d.gramaChunks]);

@@ -2,7 +2,7 @@
  * Com a escala de render abaixo de 100% (pixel 1/3, Artístico) a cena é
  * desenhada num alvo menor que a tela. O ponto medido em px tem de encolher
  * junto, senão aparece maior na tela: vento visível, nuvem da cratera,
- * respingos, neve, folhas, vagalumes e estrelas (B74).
+ * respingos, neve, vagalumes e estrelas (B74).
  */
 import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
@@ -24,7 +24,7 @@ const NEVE: EstadoClima = {
   nuvens: 1, precipitacao: 1, vento: 0.5, neblina: 0, temperatura: -8, tipo: 'neve', rotulo: 'neve', chuva: 0, neve: 0.9,
 };
 
-/** O `gl_PointSize` (px do alvo) da neve e das folhas com a escala dada. */
+/** O `gl_PointSize` (px do alvo) da neve com a escala dada. */
 function tamanhos(escala: number): number[] {
   const cena = new THREE.Scene();
   const p = new Particulas(cena, particulasJson as never);
@@ -71,15 +71,15 @@ function vagalumeEEstrela(): (escala?: number) => number[] {
 
 describe('tamanho dos pontos com a escala de render', () => {
   beforeAll(() => {
-    // Só a textura da folha usa canvas; sem contexto 2D ela fica em branco.
+    // Só a textura da estrela usa canvas; sem contexto 2D ela fica em branco.
     vi.stubGlobal('document', { createElement: () => ({ width: 0, height: 0, getContext: () => null }) });
   });
   afterAll(() => { vi.unstubAllGlobals(); });
 
-  it('a neve e a folha ocupam a mesma parte da tela em qualquer escala', () => {
+  it('a neve ocupa a mesma parte da tela em qualquer escala', () => {
     const cheia = tamanhos(1);
-    expect(cheia).toHaveLength(2);
-    expect(Math.max(...cheia)).toBe(particulasJson.folhas.tamanho);
+    expect(cheia).toHaveLength(1);
+    expect(cheia[0]).toBeGreaterThan(1);
     for (const escala of [0.75, 0.5, 0.3533]) {
       tamanhos(escala).forEach((px, i) => expect(px / escala).toBeCloseTo(cheia[i], 6));
     }
@@ -99,9 +99,9 @@ describe('tamanho dos pontos com a escala de render', () => {
     expect(MAIN).toMatch(/const alturaAlvo = pipeline\.getSize\(\)\.h;/);
     expect(MAIN).toMatch(/respingosAgua\.atualizar\(tempoRastro, alturaAlvo,/);
     expect(MAIN).toMatch(/nuvemCratera\.atualizar\(time, refeitoPendente, alturaAlvo,/);
-    expect(MAIN).toMatch(/const alvo = pipeline\.getSize\(\);\s+ventoVisivel\.atualizar\(alvo\.w, alvo\.h, alvo\.dpr \* \(pipeline\.scale \/ 100\),/);
+    expect(MAIN).toMatch(/const alvo = pipeline\.getSize\(\);\s+ventoVisivel\.atualizar\(alvo\.h, alvo\.dpr \* \(pipeline\.scale \/ 100\),/);
     expect(MAIN).toMatch(/ceu\.luzCena,\s+pipeline\.scale \/ 100,/);
-    expect(MAIN).toMatch(/ceu\.atualizar\(et, climaAgora, rig\.centroTela, dt, pipeline\.scale \/ 100\);/);
+    expect(MAIN).toMatch(/ceu\.atualizar\(et, climaAgora, rig\.focus, dt, pipeline\.scale \/ 100\);/);
     expect(MAIN).toMatch(/\{ abalos: abalosMicro, vento: ventoMicro \}, pipeline\.scale \/ 100\);/);
   });
 });

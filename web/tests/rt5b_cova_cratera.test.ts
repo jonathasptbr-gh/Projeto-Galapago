@@ -1,7 +1,8 @@
-import { afterEach, describe, expect, it } from 'vitest';
-import { ARVORE_CAIDA, gramaDasRecentes, troncoDaRecente } from '../src/sim/arvore_deitada';
+import { describe, expect, it } from 'vitest';
+import { gramaDasRecentes, troncoDaRecente } from '../src/sim/arvore_deitada';
 import { recentesDaRegiao, resumoDaFlora } from '../src/sim/flora_plano';
 import { alturaChao } from '../src/sim/mapa/altura_jogo';
+import { gramaDosChunks } from '../src/sim/mapa/grama_chunk';
 import { cartoesDaBeira, type PlantaBeira } from '../src/sim/mapa/beira_plantas';
 import { TAMANHO_CHUNK } from '../src/sim/mapa/campo';
 import { SELO_RELEVO, type EdicaoRelevo } from '../src/sim/mapa/edicao_relevo';
@@ -17,8 +18,6 @@ const preparar = ([s, x, z]: readonly [number, number, number], edicoes: readonl
 interface Caida { chunk: [number, number]; m: number[] }
 const recentesDe = (d: DadosJanelaPreparados): Caida[] => d.floras!.flatMap((f) => f.flora.grupos.filter((g) => troncoDaRecente(g.malha))
   .flatMap((g) => Array.from({ length: g.quantidade }, (_, k) => ({ chunk: [f.cx, f.cz] as [number, number], m: [...f.flora.matrizes.slice((g.inicio + k) * 16, (g.inicio + k + 1) * 16)] }))));
-
-afterEach(() => { ARVORE_CAIDA.nova = true; });
 
 describe('RT5b — a cratera na divisa', () => {
   it('a caída recente deita como antes da cratera, no chunk da cratera ou no do lado', () => {
@@ -47,7 +46,7 @@ describe('RT5b — a moita de esconder na cova', () => {
     for (const j of [...JANELAS, [6, 0, 0], [11, 96, 96], [21, -96, 64], [99, 160, 0]] as const) {
       const d = preparar(j), s = j[0];
       const { tira } = gramaDasRecentes(recentesDaRegiao(d.mapa, d.vegetacao, DENSIDADE_SUB_BOSQUE_JOGO, (x, z) => alturaChao(d.mapa.relevo!, x, z, s), []));
-      const cartoes = (x: DadosJanelaPreparados): number => x.gramaChunks.reduce((n, g) => n + g.lote.beira, 0);
+      const cartoes = (g: DadosJanelaPreparados['gramaChunks']): number => g.reduce((n, g) => n + g.lote.beira, 0);
       const tiradas: PlantaBeira[] = [];
       d.floras!.forEach((f) => {
         for (const p of arbustosDoChunk(f.cx, f.cz, s)) {
@@ -59,10 +58,8 @@ describe('RT5b — a moita de esconder na cova', () => {
       naCova += tiradas.length;
       if (!tiradas.length) continue;
       // Na grama saem os cartões delas, e só eles.
-      ARVORE_CAIDA.nova = false;
-      const antes = cartoes(prepararJanela(j[1], j[2], s, chunksDaJanela(j[1], j[2])));
-      ARVORE_CAIDA.nova = true;
-      expect(antes - cartoes(d)).toBe(cartoesDaBeira(tiradas).length);
+      const antes = cartoes(gramaDosChunks(chunksDaJanela(j[1], j[2]), s, undefined, d.mapa.relevo));
+      expect(antes - cartoes(d.gramaChunks)).toBe(cartoesDaBeira(tiradas).length);
     }
     expect(naCova).toBeGreaterThan(0);
     expect(fora).toBeGreaterThan(20);

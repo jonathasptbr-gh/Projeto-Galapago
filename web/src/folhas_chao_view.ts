@@ -9,7 +9,7 @@ import { FolhasSoltas, type MundoDasFolhas, type PassoDasFolhas } from './sim/fo
 import { FORMAS_DE_FOLHA, PUNHADOS, atlasDasFolhas } from './sim/folha_cartao';
 import { FOLHAGENS } from './sim/folhas_especie';
 import { TAMANHO_CHUNK } from './sim/mapa/campo';
-import { FOLHAS_CHAO, LADO_TRECHO_FOLHAS, TRECHOS_FOLHAS, coresDasFolhas, folhasNoChao, type LoteFolhas } from './sim/mapa/folhas_chao';
+import { LADO_TRECHO_FOLHAS, TRECHOS_FOLHAS, coresDasFolhas, folhasNoChao, type LoteFolhas } from './sim/mapa/folhas_chao';
 import { GLSL_VENTO_PORTE } from './sim/vento_porte';
 
 /**
@@ -50,14 +50,14 @@ function caidos(dados: Float32Array, ate: number): number {
 }
 
 function contar(m: THREE.InstancedMesh, dados: Float32Array): void {
-  m.count = FOLHAS_CHAO.ligado ? caidos(dados, uFolhas.value.x) : 0;
+  m.count = caidos(dados, uFolhas.value.x);
   m.visible = m.count > 0;
 }
 
 /** As folhas na data (fração do ano): quantas estão no chão e quão podres. Chamada a cada quadro; só mexe nas malhas quando muda. */
 export function atualizarFolhasDoChao(ano: number): void {
   const { ate, podre } = folhasNoChao(ano);
-  const chave = FOLHAS_CHAO.ligado ? Math.round(ate * 4096) : 0;
+  const chave = Math.round(ate * 4096);
   uFolhas.value.y = podre;
   if (chave === desenhado) return;
   desenhado = chave;
@@ -69,9 +69,9 @@ export function atualizarFolhasDoChao(ano: number): void {
 export function moverFolhasDoChao(dt: number, p: Omit<PassoDasFolhas, 'ate'>, mundo: MundoDasFolhas): void {
   const malha = malhaNoAr, [ate, podre] = uFolhas.value.toArray();
   if (!malha) return;
-  folhasSoltas.passo(dt, { ...p, ate: FOLHAS_CHAO.ligado ? ate : 0, solta: p.solta * (1 - 0.7 * podre) }, mundo);
+  folhasSoltas.passo(dt, { ...p, ate, solta: p.solta * (1 - 0.7 * podre) }, mundo);
   malha.count = folhasSoltas.voando;
-  malha.visible = FOLHAS_CHAO.ligado && malha.count > 0;
+  malha.visible = malha.count > 0;
   if (!malha.visible) return;
   for (const [a, n] of [[malha.instanceMatrix, 16], [malha.instanceColor!, 3]] as const) {
     a.clearUpdateRanges();

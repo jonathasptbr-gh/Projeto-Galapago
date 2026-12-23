@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  aguaCorrente, EscutaDaAgua, BatidaPassada, CHAVE_SOM_LIGADO, CHAVE_SOM_VOLUME, contatoNosEventos, Dor,
+  BatidaPassada, CHAVE_SOM_LIGADO, CHAVE_SOM_VOLUME, contatoNosEventos, distanciaDaAgua, Dor,
   EstadoSom, escolherPasso, Folego, fogoMaisPerto, ganhoPorDistancia, gravarPrefsSom, lerPrefsSom, matoAlto,
   mixAmbiente, Passada, rotuloSom, rotuloVolume, SEQUENCIA_TESTE,
   type ChaoSom,
@@ -72,63 +72,12 @@ describe('AU1 — volume pela distância', () => {
     }
   });
 
-  describe('a água que se ouve', () => {
-    const VOZ = { volume: 0.7, volumeLago: 0.45, limiarRio: 0.15 };
-    const ouvir = (agua: (x: number, z: number) => number, corr: (x: number, z: number) => number, x: number, z: number, e = new EscutaDaAgua(24)) => {
-      let r = null;
-      for (let k = 0; k < 30; k++) r = e.ouvir(agua, corr, x, z, VOZ, D);
-      return r;
-    };
-    /** Um rio que serpenteia, de 3 u, com a corrente fraca na beira. */
-    const meio = (z: number, s: number): number => 6 + 2.5 * Math.sin(z / 7 + s) + Math.sin(z / 3.1 + 2 * s);
-    const rio = (s: number) => (x: number, z: number): number => (Math.abs(x - meio(z, s)) < 1.5 ? 0.3 : 0);
-    const corrente = (s: number) => (x: number, z: number): number => (Math.abs(x - meio(z, s)) < 1.1 ? 0.5 : 0.02);
-
-    it('a distância é a da água, e longe dela não há som', () => {
-      const aguaEm = (x: number): number => (x >= 6 ? 0.5 : 0);
-      expect(ouvir(aguaEm, () => 0, 0.5, 0.5)!.d).toBeCloseTo(5.5, 6);
-      expect(ouvir(aguaEm, () => 0, 7.5, 0.5)!.d).toBe(0);
-      expect(ouvir(() => 0, () => 0, 0, 0)).toBeNull();
-    });
-    it('ao longo do rio o som não pula nem vira lago', () => {
-      for (const s of [0, 1, 2, 3, 4]) {
-        const e = new EscutaDaAgua(24);
-        let antes: number | null = null;
-        for (let z = 0; z < 60; z += 0.5) {
-          const o = ouvir(rio(s), corrente(s), meio(z, s) - 5, z, e)!;
-          expect(o.corrente).toBeGreaterThan(0.95);
-          if (antes !== null) expect(Math.abs(20 * Math.log10(o.volume / antes))).toBeLessThan(2);
-          antes = o.volume;
-        }
-      }
-    });
-    it('a poça e o filme da chuva não tomam o lugar do rio nem soam sozinhos', () => {
-      const comPoca = (x: number, z: number): number => rio(0)(x, z) || (Math.hypot(x, z) < 3 ? 0.06 : 0.025);
-      const seco = ouvir(rio(0), corrente(0), 1, 0)!, molhado = ouvir(comPoca, (x, z) => (rio(0)(x, z) ? corrente(0)(x, z) : 0), 1, 0)!;
-      expect(molhado.volume).toBeCloseTo(seco.volume, 9);
-      expect(molhado.corrente).toBeCloseTo(seco.corrente, 9);
-      expect(ouvir(() => 0.06, () => 0, 0, 0)).toBeNull();
-    });
-    it('a chuva que desce a encosta depressa não é rio, e reler as correntes não cala o som', () => {
-      const filme = (x: number, z: number): number => rio(0)(x, z) || 0.04;
-      expect(ouvir(() => 0.04, () => 1, 0, 0)).toBeNull();
-      const e = new EscutaDaAgua(24), lago = (x: number): number => (x < 2 ? 0.4 : 0);
-      const agua = (x: number, z: number): number => Math.max(filme(x, z), lago(x));
-      for (let k = 0; k < 40; k++) e.ouvir(agua, corrente(0), -8, 0, VOZ, D);
-      const v = e.ouvir(agua, corrente(0), -8, 0, VOZ, D)!;
-      for (let k = 0; k < 200; k++) expect(e.ouvir(agua, corrente(0), -8, 0, VOZ, D)).toEqual(v);
-    });
-    it('o lago soa parado, e a água pequena soa menos', () => {
-      const lago = ouvir((x) => (x > 4 ? 0.4 : 0), () => 0, 0, 0)!;
-      const pocinha = ouvir((x, z) => (Math.hypot(x - 5, z) < 1 ? 0.4 : 0), () => 0, 0, 0)!;
-      expect(lago.corrente).toBe(0);
-      expect(pocinha.volume).toBeLessThan(lago.volume * 0.5);
-    });
-  });
-
-  it('rio (correnteza) e lago (parado)', () => {
-    expect(aguaCorrente(0, 0.15)).toBe(0);
-    expect(aguaCorrente(0.3, 0.15)).toBe(1);
+  it('a beira: a distância é a da água; a poça rasa e o filme da chuva não contam', () => {
+    const aguaEm = (x: number): number => (x >= 3 ? 0.5 : 0.06);
+    expect(distanciaDaAgua(aguaEm, 0.5, 0.5, 3)).toBeCloseTo(2.5, 6);
+    expect(distanciaDaAgua(aguaEm, 3.5, 0.5, 3)).toBe(0);
+    expect(distanciaDaAgua(aguaEm, -5, 0.5, 3)).toBe(Infinity);
+    expect(distanciaDaAgua(() => 0.06, 0, 0, 3)).toBe(Infinity);
   });
 
   it('o fogo mais perto queimando, e quantos no raio', () => {
@@ -144,8 +93,8 @@ describe('AU1 — volume pela distância', () => {
 
 describe('AU1 — dia e noite', () => {
   const A = DEFS_SOM.ambiente;
-  const base = { vento: 0.5, chuva: 0, neve: 0, distAgua: 5 };
-  it('de dia pássaros; à noite insetos e sapos perto da água', () => {
+  const base = { vento: 0.5, chuva: 0, neve: 0 };
+  it('de dia pássaros; à noite insetos e sapos', () => {
     const dia = mixAmbiente({ ...base, luzSolar: 1 }, A);
     const noite = mixAmbiente({ ...base, luzSolar: 0 }, A);
     expect(dia.passaros).toBeGreaterThan(0.9);
@@ -162,12 +111,10 @@ describe('AU1 — dia e noite', () => {
     expect(mixAmbiente({ ...dia, neve: 1 }, A).passaros).toBeLessThan(0.6 * mixAmbiente(dia, A).passaros);
   });
 
-  it('sapos só perto da água; a chuva cala os pássaros; o vento segue a força', () => {
-    expect(mixAmbiente({ ...base, luzSolar: 0, distAgua: Infinity }, A).sapos).toBe(0);
+  it('a chuva cala os pássaros; o vento segue a força', () => {
     expect(mixAmbiente({ ...base, luzSolar: 1, chuva: 1 }, A).passaros).toBeLessThan(0.2);
     const calmo = mixAmbiente({ ...base, luzSolar: 1, vento: 0.25 }, A);
     const forte = mixAmbiente({ ...base, luzSolar: 1, vento: 2.2 }, A);
-    expect(forte.vento).toBeGreaterThan(calmo.vento);
     expect(forte.taxaVento).toBeGreaterThan(calmo.taxaVento);
     expect(mixAmbiente({ ...base, luzSolar: 1, chuva: 0.7 }, A).chuva).toBeCloseTo(0.7);
   });
@@ -306,7 +253,7 @@ describe('AU1b — sons mais sutis', () => {
   const entrada = (over: Partial<EntradaSom>): EntradaSom => ({
     dt: 1 / 60, camera: { pos: { x: 0, y: 5, z: 5 }, frente: { x: 0, y: 0, z: -1 }, cima: { x: 0, y: 1, z: 0 } },
     criatura: { x: 0, y: 0, z: 0 }, escala: 1, correndo: true, pausa: false, chao: () => chao({ campo: 0.8 }),
-    eventos: [], sinais: null, luzSolar: 1, vento: 0.5, chuva: 0, neve: 0, aguaEm: () => 0, correnteEm: () => 0, aguaSom: () => null, bichos: () => [], fogoPerto: () => null,
+    eventos: [], sinais: null, luzSolar: 1, vento: 0.5, chuva: 0, neve: 0, aguaEm: () => 0, aguaSom: () => null, bichos: () => [], fogoPerto: () => null,
     ...over,
   });
 

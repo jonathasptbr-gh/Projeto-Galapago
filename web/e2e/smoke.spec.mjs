@@ -221,21 +221,6 @@ test('opções abrem pela HUD real', async ({ page }) => {
   // Reabrir: tudo recolhido de novo, nada guardado.
   await page.getByRole('button', { name: 'Opções', exact: true }).click();
   await expect(page.locator('#configPanel details.grupo[open]')).toHaveCount(0);
-  // TESTES DA VERSÃO: o botão troca o rótulo, a chave e a preferência; dois cliques voltam.
-  await page.locator('#configPanel summary', { hasText: 'MEDIÇÃO E TESTES' }).click();
-  await expect(page.locator('#testeTremor')).toHaveText('CHACOALHAR NO ESBARRÃO: ON');
-  const testes = await page.evaluate(() => {
-    const g = window.__GALAPAGO__;
-    const clicar = () => {
-      document.getElementById('testeTremor').click();
-      g.pipeline.render(g.world.group.parent, g.rig.camera);
-      return [document.getElementById('testeTremor').textContent, localStorage.getItem('galapago-teste-tremor-r31')];
-    };
-    return { ida: clicar(), volta: clicar(), perdido: g.pipeline.renderer.getContext().isContextLost() };
-  });
-  expect(testes.ida).toEqual(['CHACOALHAR NO ESBARRÃO: OFF', '0']);
-  expect(testes.volta).toEqual(['CHACOALHAR NO ESBARRÃO: ON', '1']);
-  expect(testes.perdido).toBe(false);
   // CAMINHO: PONTILHADO / SÓ DESTINO (opção do jogador em CONTROLE E CÂMERA, 2026-12-17).
   const modoCaminho = await page.evaluate(() => {
     const b = document.getElementById('caminhoModo');

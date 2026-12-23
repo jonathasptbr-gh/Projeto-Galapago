@@ -2,7 +2,7 @@ import { describe, expect, it, onTestFinished } from 'vitest';
 import acoesJson from '../../dados/acoes.json';
 import terrenosJson from '../../dados/terrenos.json';
 import {
-  ALTURA_CAMERA_MAX, ALTURA_CAMERA_MIN, CameraRig, TREMOR, aproximacao, calmaDoGiro, deslocamentoDaTela, limitesDaVista, margemDaVista,
+  ALTURA_CAMERA_MAX, ALTURA_CAMERA_MIN, CameraRig, aproximacao, calmaDoGiro, limitesDaVista, margemDaVista,
 } from '../src/controls';
 import { CameraAuto, FRENTE_MAX, FRENTE_TRECHO, FrenteDaCorrida, GIRO_NA_MAO_PX, type QuadroCameraAuto } from '../src/sim/camera3d';
 import { CAMERA_PROXIMA, MARGEM_PROXIMA } from '../src/sim/camera_proxima';
@@ -224,7 +224,7 @@ function andarCaminho(pts: [number, number][], v: number, altura: number, o: { w
     rig.elasticFollow(p.x + alvo.x - falta.x, 0, p.z + alvo.z - falta.z, DT, 1);
     rig.camera.updateMatrixWorld();
     const n = rig.focus.clone().set(p.x, 0, p.z).project(rig.camera);
-    saida.push({ x: n.x, y: n.y + deslocamentoDaTela(altura), t: t + DT, anda, px: p.x, fx: rig.focus.x });
+    saida.push({ x: n.x, y: n.y, t: t + DT, anda, px: p.x, fx: rig.focus.x });
   }
   return saida;
 }
@@ -546,10 +546,10 @@ describe('CÂMERA AUTO de perto: gira devagar', () => {
 });
 
 describe('R31: a câmera chacoalha no esbarrão', () => {
-  it('o quadro treme pouco, morre em 0,35 s e não leva o foco nem o centro da tela', () => {
+  it('o quadro treme pouco, morre em 0,35 s e não leva o foco', () => {
     const rig = new CameraRig();
     rig.focusOn(3, 1, 4);
-    const parada = rig.camera.position.clone(), centro = rig.centroTela.clone();
+    const parada = rig.camera.position.clone();
     rig.chacoalhar();
     let maior = 0, trocas = 0, antes = 0;
     for (let k = 0; k < 20; k++) {
@@ -560,21 +560,11 @@ describe('R31: a câmera chacoalha no esbarrão', () => {
       if (d.x * antes < 0) trocas++;
       antes = d.x;
       expect(rig.focus.toArray()).toEqual([3, 1, 4]);
-      expect(rig.centroTela.equals(centro)).toBe(true);
     }
     expect(maior).toBeGreaterThan(0.008);
     expect(maior).toBeLessThan(0.025);
     expect(trocas).toBeGreaterThan(3);
     rig.passoTremor(0.1);
-    rig.updatePosition();
-    expect(rig.camera.position.equals(parada)).toBe(true);
-  });
-  it('desligado, não treme', () => {
-    const rig = new CameraRig();
-    const parada = rig.camera.position.clone();
-    TREMOR.ligado = false;
-    try { rig.chacoalhar(); } finally { TREMOR.ligado = true; }
-    rig.passoTremor(DT);
     rig.updatePosition();
     expect(rig.camera.position.equals(parada)).toBe(true);
   });

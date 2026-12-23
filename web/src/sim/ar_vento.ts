@@ -22,12 +22,9 @@ import { soproEm, velocidadeDoSopro } from './sopro';
 import { rajadaEm } from './vento_porte';
 import { misturaDeEstacao } from './tempo';
 import { corDaFolha, ventoVisivelEm, type AmostraChao, type VentoDoQuadro } from './vento_visivel';
-import { FOLHAGENS, FOLHA_POR_ESPECIE } from './folhas_especie';
+import { FOLHAGENS } from './folhas_especie';
 import { soltaFolha, type CopaDaFolha } from './folhas_queda';
 import dados from '../../../dados/vento_visivel.json';
-
-/** Botão VENTO VISÍVEL: o R22 (novo) ou as linhas e folhas de antes. */
-export const AR_VENTO = { novo: true };
 
 const V = dados.veus;
 const S = dados.soltas;
@@ -285,7 +282,7 @@ export class SoltasNoVento {
   /** As cores da folha desta copa: no outono, as da espécie (`folhas_especie`). */
   private coresDe(c: CopaDaFolha): CoresPorEstacao {
     const f = c.folhagem;
-    if (f === undefined || !FOLHA_POR_ESPECIE.ligada || !FOLHAGENS[f].seca.length) return this.coresFolha;
+    if (f === undefined || !FOLHAGENS[f].seca.length) return this.coresFolha;
     return (this.coresEspecie[f] ??= this.coresFolha.map((l, e) => (e === 2 ? FOLHAGENS[f].seca : l)));
   }
 

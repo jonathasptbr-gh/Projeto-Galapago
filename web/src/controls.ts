@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { CAMERA_FRENTE, FRENTE_MAX, type VistaDaFrente } from './sim/camera3d';
+import { FRENTE_MAX, type VistaDaFrente } from './sim/camera3d';
 import { MARGEM_JANELA } from './sim/mapa/gerenciador';
 import { A_MAIS_MAX } from './sim/vista_larga';
 import { CameraVista } from './camera_vista';
@@ -15,9 +15,7 @@ const MOLA_PERTO_C = 10;
 /** O mais depressa (alturas da vista por segundo) que a mola de perto leva o adianto de um lado ao outro. */
 const ADIANTO_MAX = 0.45;
 
-/** R31: a câmera chacoalha no esbarrão (⚙ › TESTES DA VERSÃO). */
-export const TREMOR = { ligado: true };
-/** Duração (s) e tamanho (fração da altura da vista) do tremor. */
+/** R31: duração (s) e tamanho (fração da altura da vista) do tremor do esbarrão. */
 const TREMOR_S = 0.35;
 const TREMOR_FORCA = 0.018;
 /** B37: alvo a mais que isto (m) do foco é um salto de posição: o foco vai direto. */
@@ -46,11 +44,8 @@ export const ALTURA_CAMERA_PADRAO = ALTURA_CAMERA_MAX;
 export const PITCH_LONGE_GRAUS = -60 + (25 * (25 - ALTURA_CAMERA_MAX)) / 17;
 /** Pitch (graus) na altura mínima (era −32,1° até a 0.1.45 e −26,1° na 0.1.46). */
 export const PITCH_PERTO_GRAUS = -23;
-/**
- * Sem a CÂMERA NA FRENTE, quanto a tela sobe na altura mínima, em fração da
- * meia altura: o foco fica em NDC y = −0,4, a 30% da altura da tela a partir de baixo.
- */
-export const DESLOCA_TELA_INTIMO = 0.4;
+/** Quanto (fração da meia altura) a vista adiantada alcança além do meio da tela na altura mínima (`fundoDaVista`). */
+const FUNDO_A_MAIS = 0.4;
 
 /** Da câmera ortográfica ao foco (unidades): longe o bastante para nenhuma copa ficar atrás dela. */
 export const DISTANCIA_LONGE = 60;
@@ -90,17 +85,9 @@ export function pitchDaAltura(altura: number): number {
   return (PITCH_LONGE_GRAUS + (PITCH_PERTO_GRAUS - PITCH_LONGE_GRAUS) * aproximacao(altura)) * DEG;
 }
 
-/**
- * Quanto a tela sobe (fração da meia altura) nesta altura: nada, com a CÂMERA
- * NA FRENTE; sem ela, 0 na de partida a 0,4 na mínima, em reta.
- */
-export function deslocamentoDaTela(altura: number): number {
-  return CAMERA_FRENTE.ligada ? 0 : DESLOCA_TELA_INTIMO * aproximacao(altura);
-}
-
 /** Até onde (alturas da vista, no chão) a tela mostra à frente do animal, nesta altura, com a vista adiantada. */
 function fundoDaVista(altura: number): number {
-  return (1 + DESLOCA_TELA_INTIMO * aproximacao(altura)) / 2 / Math.sin(-pitchDaAltura(altura));
+  return (1 + FUNDO_A_MAIS * aproximacao(altura)) / 2 / Math.sin(-pitchDaAltura(altura));
 }
 
 /**
@@ -173,14 +160,8 @@ export function margemDaVista(aspect: number, escala = 1): number {
 
 export class CameraRig {
   readonly camera = new CameraVista(-1, 1, 1, -1, 1, 200);
+  /** O ponto do chão no centro da tela; a sombra do sol e o céu centram nele. */
   readonly focus = new THREE.Vector3();
-  /**
-   * O ponto do chão do foco (y = `focus.y`) no CENTRO da tela. É o foco,
-   * salvo sem a CÂMERA NA FRENTE, em que a tela sobe e o centro fica à frente
-   * do animal. A sombra do sol e o céu centram aqui (a caixa da sombra é pela
-   * tela, `caixa_sombra`).
-   */
-  readonly centroTela = new THREE.Vector3();
   yaw = 0;
   pitch = -60 * DEG;
   /**
@@ -203,11 +184,8 @@ export class CameraRig {
   private proxima = false;
   aspect = 1;
   private tremorT = 0;
-  /** O `deslocamentoDaTela` do quadro de agora. */
-  private desloca = 0;
   private readonly euler = new THREE.Euler(0, 0, 0, 'YXZ');
   private readonly back = new THREE.Vector3();
-  private readonly cima = new THREE.Vector3();
   private readonly raycaster = new THREE.Raycaster();
   private readonly plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
   private readonly ndc = new THREE.Vector2();
@@ -248,15 +226,10 @@ export class CameraRig {
 
   updateProjection(): void {
     const hh = this.alturaNaTela / 2;
-    // Sem a CÂMERA NA FRENTE a tela sobe: a câmera continua no raio do foco (o cone
-    // de oclusão, o tilt-shift pela distância e o modo pixel seguem iguais),
-    // só o quadro é deslocado para cima e o foco desce na tela.
-    this.desloca = deslocamentoDaTela(this.height);
-    const s = hh * this.desloca;
     this.camera.left = -hh * this.aspect;
     this.camera.right = hh * this.aspect;
-    this.camera.top = hh + s;
-    this.camera.bottom = -hh + s;
+    this.camera.top = hh;
+    this.camera.bottom = -hh;
     this.proxima = cameraProxima();
     this.camera.olho = olhoDaVista(aproximacao(this.height), ALTURA_CAMERA_MIN);
     this.distance = DISTANCIA_LONGE;
@@ -323,8 +296,8 @@ export class CameraRig {
   }
 
   updatePosition(): void {
-    // CÂMERA NA FRENTE mudou em ⚙, ou a CÂMERA PRÓXIMA, com o modo de imagem ou no TESTE DE GPU.
-    if (this.desloca !== deslocamentoDaTela(this.height) || this.proxima !== cameraProxima()) return this.updateProjection();
+    // A CÂMERA PRÓXIMA mudou, com o modo de imagem ou no TESTE DE GPU.
+    if (this.proxima !== cameraProxima()) return this.updateProjection();
     this.euler.set(this.pitch + this.ajustePitch, this.yaw, 0, 'YXZ');
     this.back.set(0, 0, 1).applyEuler(this.euler);
     this.seguirAEla();
@@ -336,15 +309,6 @@ export class CameraRig {
       const a = TREMOR_FORCA * this.height * (this.tremorT / TREMOR_S) ** 2;
       this.camera.translateX(a * Math.sin(t * 75));
       this.camera.translateY(a * 0.7 * Math.sin(t * 58 + 1));
-    }
-    // Centro da tela no plano do foco: sobe `s` no "cima" da câmera e desce
-    // pelo raio da vista (−back) até y = focus.y.
-    const s = (this.camera.top + this.camera.bottom) / 2;
-    this.centroTela.copy(this.focus);
-    if (s !== 0) {
-      this.cima.set(0, 1, 0).applyEuler(this.euler);
-      const t = this.back.y < -1e-6 || this.back.y > 1e-6 ? (this.cima.y * s) / this.back.y : 0;
-      this.centroTela.addScaledVector(this.cima, s).addScaledVector(this.back, -t);
     }
   }
 
@@ -403,8 +367,8 @@ export class CameraRig {
     const sen = Math.abs(Math.sin(this.yaw));
     const cos = Math.abs(Math.cos(this.yaw));
     const recuo = (v: number, meia: number): number => (2 * meia >= lado ? 0 : THREE.MathUtils.clamp(v, meia, lado - meia) - v);
-    const dx = recuo(this.centroTela.x - origem.x, cos * hw + sen * fundo + FOLGA_CANTO);
-    const dz = recuo(this.centroTela.z - origem.y, sen * hw + cos * fundo + FOLGA_CANTO);
+    const dx = recuo(this.focus.x - origem.x, cos * hw + sen * fundo + FOLGA_CANTO);
+    const dz = recuo(this.focus.z - origem.y, sen * hw + cos * fundo + FOLGA_CANTO);
     if (!Number.isFinite(dx + dz) || (dx === 0 && dz === 0)) return;
     this.focus.x += dx;
     this.focus.z += dz;
@@ -449,7 +413,7 @@ export class CameraRig {
 
   /** R31: o tranco do esbarrão, que morre em `TREMOR_S`. */
   chacoalhar(): void {
-    if (TREMOR.ligado) this.tremorT = TREMOR_S;
+    this.tremorT = TREMOR_S;
   }
 
   /** O tremor anda com o tempo real do quadro (antes do `updatePosition` final). */

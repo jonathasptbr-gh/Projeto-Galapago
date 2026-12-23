@@ -85,20 +85,16 @@ export interface EntradaAmbiente {
   chuva: number;
   /** Neve caindo 0..1. */
   neve: number;
-  /** Distância da criatura à água mais perto (m); `Infinity` sem água. */
-  distAgua: number;
 }
 
 export interface DefsAmbiente {
   vento: { minimo: number; maximo: number; taxa_min: number; taxa_max: number };
   passaros: FaixaLuz;
   insetos: FaixaLuz;
-  sapos: { perto_agua_m: number };
 }
 
 /** Volumes relativos (0..1) das camadas de ambiente, antes do volume de cada uma. */
 export interface MixAmbiente {
-  vento: number;
   /** Taxa de reprodução do vento (mais forte, mais agudo). */
   taxaVento: number;
   chuva: number;
@@ -109,8 +105,7 @@ export interface MixAmbiente {
 
 /**
  * O ambiente pela hora e pelo clima: os pássaros cantam com luz e calam na
- * chuva, na neve e na ventania; insetos e sapos tomam a noite (os sapos perto
- * da água). Na neve caindo os insetos se abrigam todos e os pássaros, metade,
+ * chuva, na neve e na ventania; insetos e sapos tomam a noite. Na neve caindo os insetos se abrigam todos e os pássaros, metade,
  * como na tabela de clima da fauna (`microfauna.json`).
  */
 export function mixAmbiente(e: Readonly<EntradaAmbiente>, d: Readonly<DefsAmbiente>): MixAmbiente {
@@ -120,20 +115,13 @@ export function mixAmbiente(e: Readonly<EntradaAmbiente>, d: Readonly<DefsAmbien
   const dia = smoothstep(d.passaros.luz_ini, d.passaros.luz_cheia, e.luzSolar);
   const noite = 1 - smoothstep(d.insetos.luz_ini, d.insetos.luz_cheia, e.luzSolar);
   const calaVento = 1 - smoothstep(0.55, 0.9, forca);
-  const agua = Number.isFinite(e.distAgua) ? 1 - smoothstep(d.sapos.perto_agua_m * 0.4, d.sapos.perto_agua_m, e.distAgua) : 0;
   return {
-    vento: 0.15 + 0.85 * forca,
     taxaVento: d.vento.taxa_min + (d.vento.taxa_max - d.vento.taxa_min) * forca,
     chuva,
     passaros: dia * (1 - 0.85 * chuva) * (1 - 0.5 * neve) * calaVento,
     insetos: noite * (1 - 0.7 * chuva) * (1 - neve) * calaVento,
-    sapos: noite * agua * (1 - 0.3 * chuva),
+    sapos: noite * (1 - 0.3 * chuva),
   };
-}
-
-/** Rio (correnteza) ou lago (parado), pela velocidade da corrente no ponto. */
-export function aguaCorrente(corrente: number, limiarRio: number): number {
-  return smoothstep(limiarRio * 0.3, limiarRio, corrente);
 }
 
 /**
@@ -256,89 +244,17 @@ export interface PontoPerto {
   d: number;
 }
 
-/** A água que se ouve de um ponto. */
-export interface AguaOuvida extends PontoPerto {
-  /** 0 = parada (lago) … 1 = correndo (rio). */
-  corrente: number;
-  /** Volume 0..1, já com a distância. */
-  volume: number;
-}
+/** Fundura (u) a partir da qual a água faz beira: a poça rasa e o filme da chuva não. */
+const PROF_BEIRA = 0.1;
 
-/** Fundura (u) a partir da qual a água parada soa como lago: a poça e o filme da chuva não têm voz. */
-const LAGO_SOA_PROF = 0.1;
-/** Quantas células (u²) de água parada, perto, dão o lago inteiro. */
-const LAGO_CHEIO = 12;
-/** Fundura (u) mínima da água que corre: o filme de chuva que desce a encosta não é rio. */
-const RIO_SOA_PROF = 0.08;
-/** Correntes lidas por busca, e depois de quantas buscas uma guardada é relida. */
-const CORRENTES_POR_BUSCA = 60, BUSCAS_ATE_RELER = 60;
-
-/**
- * A água em volta, célula a célula (as do MAPA, de 1 u, não as de um anel em
- * volta dela): o rio e a água parada somam cada um a sua voz, então andar um
- * passo muda o som um pouco, e a poça mais perto não cala o rio. O lugar do som
- * é o meio do que se ouve. As correntes ficam guardadas: a do rio não muda.
- */
-export class EscutaDaAgua {
-  private readonly correntes = new Map<number, { v: number; em: number }>();
-  private buscas = 0;
-  /** As células do raio, da mais perto para a mais longe. */
-  private readonly volta: ReadonlyArray<readonly [number, number]>;
-
-  constructor(private readonly raio: number) {
-    const r = Math.ceil(raio), v: [number, number][] = [];
-    for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) if (Math.hypot(i, j) <= r) v.push([i, j]);
-    this.volta = v.sort((a, b) => a[0] ** 2 + a[1] ** 2 - b[0] ** 2 - b[1] ** 2 || a[1] - b[1] || a[0] - b[0]);
+/** A distância (u) à água mais perto, pelas células do mapa (1 u); `Infinity` sem nenhuma até `raio`. */
+export function distanciaDaAgua(aguaEm: (x: number, z: number) => number, x: number, z: number, raio: number): number {
+  let d = Infinity;
+  for (let j = Math.floor(z - raio); j <= z + raio; j++) for (let i = Math.floor(x - raio); i <= x + raio; i++) {
+    const q = Math.max(0, Math.hypot(i + 0.5 - x, j + 0.5 - z) - 0.5);
+    if (q <= raio && q < d && aguaEm(i + 0.5, j + 0.5) >= PROF_BEIRA) d = q;
   }
-
-  ouvir(
-    aguaEm: (x: number, z: number) => number, correnteEm: (x: number, z: number) => number,
-    x: number, z: number, d: Readonly<{ volume: number; volumeLago: number; limiarRio: number }>, dist: Readonly<Distancia>,
-  ): AguaOuvida | null {
-    this.buscas++;
-    if (this.correntes.size > 20000) this.correntes.clear();
-    let novas = 0;
-    let dRio = Infinity, dLago = Infinity, lago = 0, sx = 0, sz = 0, peso = 0;
-    const cx = Math.floor(x), cz = Math.floor(z);
-    for (const [di, dj] of this.volta) {
-      const i = cx + di, j = cz + dj;
-      const q = Math.max(0, Math.hypot(i + 0.5 - x, j + 0.5 - z) - 0.5);
-      if (q > this.raio) continue;
-      const prof = aguaEm(i + 0.5, j + 0.5);
-      if (prof < RIO_SOA_PROF) continue;
-      const chave = i * 1048576 + j;
-      let c = this.correntes.get(chave);
-      // Uma cratera solta o trecho e muda a corrente dele: relida de tempos em
-      // tempos. A conta é cara: as de longe ficam para a próxima busca.
-      if ((!c || this.buscas - c.em > BUSCAS_ATE_RELER) && novas < CORRENTES_POR_BUSCA) {
-        novas++;
-        this.correntes.set(chave, c = { v: aguaCorrente(correnteEm(i + 0.5, j + 0.5), d.limiarRio), em: this.buscas });
-      }
-      if (!c) continue;
-      const v = c.v;
-      // Perto do raio a célula entra e sai devagar.
-      const w = (1 - q / this.raio) ** 2;
-      if (v > 0.5) dRio = Math.min(dRio, q);
-      else if (prof >= LAGO_SOA_PROF) {
-        dLago = Math.min(dLago, q);
-        lago += w;
-      } else continue;
-      const p = w ** 4;
-      sx += (i + 0.5) * p;
-      sz += (j + 0.5) * p;
-      peso += p;
-    }
-    if (!(peso > 0)) return null;
-    const rio = d.volume * ganhoPorDistancia(dRio, dist);
-    const parada = d.volumeLago * ganhoPorDistancia(dLago, dist) * Math.min(1, lago / LAGO_CHEIO);
-    const soma = rio * rio + parada * parada;
-    return {
-      x: sx / peso, z: sz / peso, d: Math.min(dRio, dLago),
-      // A beira lenta do rio é água parada também: o rio, sozinho, já a cobre.
-      corrente: soma > 0 ? smoothstep(0, 0.5, (rio * rio) / soma) : 0,
-      volume: Math.max(rio, parada),
-    };
-  }
+  return d;
 }
 
 /** O fogo queimando mais perto (células de 1 m a partir de `origem`) e quantas queimam no raio. */

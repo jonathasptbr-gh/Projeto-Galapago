@@ -10,7 +10,7 @@ import { criarSistemaGrama } from '../src/grama_view';
 import { compilar } from './apoio/shader';
 import { FOLHAGENS, folhagemDaArvore } from '../src/sim/folhas_especie';
 import { FORMAS_DE_FOLHA, GRUPINHOS, MEIA_NA_CELULA, PUNHADOS, atlasDasFolhas } from '../src/sim/folha_cartao';
-import { ALCANCE_FOLHAS, FOLHAS_CHAO, alcanceDaFolha, coresDasFolhas, folhasDoChunk, folhasNoChao, quandoCai } from '../src/sim/mapa/folhas_chao';
+import { ALCANCE_FOLHAS, alcanceDaFolha, coresDasFolhas, folhasDoChunk, folhasNoChao, quandoCai } from '../src/sim/mapa/folhas_chao';
 import { COPA_NO_AR } from '../src/sim/mapa/estatico_janela';
 import { desfolhaGradual } from '../src/sim/folhagem';
 import { gramaDosChunks } from '../src/sim/mapa/grama_chunk';
@@ -232,34 +232,28 @@ describe('R32: a vista', () => {
   };
   const total = (l: { folhas: { dados: Float32Array } }): number => l.folhas.dados.length / 3;
 
-  it('desenha só as que já caíram, some fora da época e obedece ao botão num chunk novo', () => {
+  it('desenha só as que já caíram e some fora da época, também num chunk novo', () => {
     const { lote, nova } = montar();
-    try {
-      atualizarFolhasDoChao(0.3);
-      const a = nova();
-      expect(a.folhas.length).toBeGreaterThan(0);
-      expect(a.n()).toBe(0);
-      atualizarFolhasDoChao(0.62);
-      const { ate } = folhasNoChao(0.62);
-      const caidas = Array.from(lote.folhas.dados).filter((v, i) => i % 3 === 1 && v < ate).length;
-      expect(caidas).toBeGreaterThan(0);
-      expect(caidas).toBeLessThan(total(lote));
-      expect(a.n()).toBe(caidas);
-      // A caixa do recorte contém os cartões dela.
-      for (const f of a.folhas) for (let i = 0; i < f.instanceMatrix.count; i++) {
-        const [px, py, pz] = [12, 13, 14].map((k) => f.instanceMatrix.array[i * 16 + k]);
-        expect(f.boundingBox!.containsPoint(new THREE.Vector3(px, py, pz))).toBe(true);
-      }
-      for (const f of a.folhas) for (let i = 0; i < f.count; i++) expect(f.instanceColor!.getY(i)).toBeLessThan(ate);
-      expect(nova().n()).toBe(caidas);
-      FOLHAS_CHAO.ligado = false;
-      atualizarFolhasDoChao(0.62);
-      const b = nova();
-      expect([a.n(), b.n()]).toEqual([0, 0]);
-      FOLHAS_CHAO.ligado = true;
-      atualizarFolhasDoChao(0.8);
-      expect([a.n(), b.n()]).toEqual([total(lote), total(lote)]);
-    } finally { FOLHAS_CHAO.ligado = true; }
+    atualizarFolhasDoChao(0.3);
+    const a = nova();
+    expect(a.folhas.length).toBeGreaterThan(0);
+    expect(a.n()).toBe(0);
+    atualizarFolhasDoChao(0.62);
+    const { ate } = folhasNoChao(0.62);
+    const caidas = Array.from(lote.folhas.dados).filter((v, i) => i % 3 === 1 && v < ate).length;
+    expect(caidas).toBeGreaterThan(0);
+    expect(caidas).toBeLessThan(total(lote));
+    expect(a.n()).toBe(caidas);
+    // A caixa do recorte contém os cartões dela.
+    for (const f of a.folhas) for (let i = 0; i < f.instanceMatrix.count; i++) {
+      const [px, py, pz] = [12, 13, 14].map((k) => f.instanceMatrix.array[i * 16 + k]);
+      expect(f.boundingBox!.containsPoint(new THREE.Vector3(px, py, pz))).toBe(true);
+    }
+    for (const f of a.folhas) for (let i = 0; i < f.count; i++) expect(f.instanceColor!.getY(i)).toBeLessThan(ate);
+    expect(nova().n()).toBe(caidas);
+    const b = nova();
+    atualizarFolhasDoChao(0.8);
+    expect([a.n(), b.n()]).toEqual([total(lote), total(lote)]);
   });
 
   it('compilar o programa no boot não cala as folhas do chunk (0, 0)', () => {

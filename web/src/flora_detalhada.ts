@@ -50,7 +50,7 @@ import { ESPECIES_F1 } from './sim/mapa/flora_f1';
 import { malhasDeRaiz } from './sim/raiz_malha';
 import { malhasDaBeira } from './sim/beira_malha';
 import { COPA_CAIDA, malhasDeCaidos, type MalhaCaido } from './sim/caidos_malha';
-import { ARVORE_CAIDA, MALHA_COVA, formaDaCaida, malhaDaCova, nomeDaRecenteInteira, recenteInteira, troncoDaCaida, troncoDaRecente, type MedidaDeitada } from './sim/arvore_deitada';
+import { MALHA_COVA, formaDaCaida, malhaDaCova, nomeDaRecenteInteira, recenteInteira, troncoDaCaida, troncoDaRecente, type MedidaDeitada } from './sim/arvore_deitada';
 import { antigaInteira, lerTronco, troncoLido } from './sim/arvore_antiga';
 import { deitarCopa, lerNomeDaCopaCaida, nomeDaCopaCaida } from './sim/copa_deitada';
 import { FORMAS_COPA_CAIDA } from './sim/caidos_malha';
@@ -101,7 +101,7 @@ import { malhasDePedra } from './sim/pedra_malha';
 import { TINTA_NO_VERTICE, aplicarRochaDaMontanha, ehRochaPintada, pintarSoCamadas } from './rocha_montanha_view';
 import { BORDA_PADRAO } from './terreno_relevo_view';
 import { MONTANHA } from './sim/mapa/montanha';
-import { URZE, malhasDeUrze } from './sim/urze';
+import { malhasDeUrze } from './sim/urze';
 import { materialDaUrze } from './urze_view';
 import { SERRA_VIVA } from './sim/mapa/serra_viva';
 import { ancorasDoZimbro, malhaDoZimbro } from './sim/zimbro';
@@ -184,8 +184,8 @@ export function comRaizes(asset: FloraAsset): FloraAsset {
   // T1: e as versões novas de tronco caído e os galhos (`sim/caidos_malha`).
   // E o pé do tronco da mata engrossado por regra (`sim/tronco_grosso`).
   // R6: os caídos, a recente e as copas deitadas. MA1: as pedras da montanha (`sim/pedra_malha`).
-  // LC2: a urze e as pedras vêm também com a serra viva, que traz o zimbro (`sim/zimbro`) e os frutos dele.
-  return { ...asset, ...(SERRA_VIVA.ligada ? { ancoras: { ...asset.ancoras, ...ancorasDoZimbro() } } : {}), meshes: { ...malhasDeRaiz(), ...malhasDaBeira(), ...malhasDeCaidos(), ...malhasDePedra(), ...(MONTANHA.ligada || URZE.fora || SERRA_VIVA.ligada ? malhasDeUrze() : {}), ...(SERRA_VIVA.ligada ? malhaDoZimbro() : {}), ...engrossarTroncosF1(asset.meshes) } };
+  // MA3: a urze. LC2: a serra viva traz o zimbro (`sim/zimbro`) e os frutos dele.
+  return { ...asset, ...(SERRA_VIVA.ligada ? { ancoras: { ...asset.ancoras, ...ancorasDoZimbro() } } : {}), meshes: { ...malhasDeRaiz(), ...malhasDaBeira(), ...malhasDeCaidos(), ...malhasDePedra(), ...malhasDeUrze(), ...(SERRA_VIVA.ligada ? malhaDoZimbro() : {}), ...engrossarTroncosF1(asset.meshes) } };
 }
 
 /**
@@ -988,7 +988,7 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
   function deitadaDe(nome: string, fonte: 't3' | 'estilo'): AtributosMalha | null {
     const copa = lerNomeDaCopaCaida(nome).copa;
     if (!copa) return null;
-    const medida = ARVORE_CAIDA.nova ? medidaDeitada(copa.replace('Folhas_', 'Troncos_')) : null;
+    const medida = medidaDeitada(copa.replace('Folhas_', 'Troncos_'));
     // A forma do nome não muda a copa: as três da espécie dividem a mesma conta.
     const chave = `${copa}|${fonte}`;
     const pronto = feitosDeitada.get(chave);
@@ -1386,7 +1386,7 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
     // A copa deitada (B49b) só existe com o nome composto (forma@copa da espécie).
     const deitadas = folhas.map((f) => nomeDaCopaCaida(FORMAS_COPA_CAIDA[0], f));
     // R37: e a bétula caída inteira, a única com casca própria.
-    const inteiras = ARVORE_CAIDA.nova ? folhas.filter((f) => f.startsWith('Folhas_Betula_')).map(nomeDaRecenteInteira) : [];
+    const inteiras = folhas.filter((f) => f.startsWith('Folhas_Betula_')).map(nomeDaRecenteInteira);
     const sombraDe = (tipo: TipoFlora): string =>
       tipo === 'tronco' || tipo === 'copa' ? 'arvore' : tipo === 'arbusto' || tipo === 'sub_bosque' || tipo === 'samambaia' ? 'arbusto' : 'padrao';
     const vistos = new Set<string>();

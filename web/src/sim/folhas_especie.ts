@@ -14,9 +14,6 @@ import { desfolhaGradual, paletaDaEstacao, type FolhagemCfg, type PaletaFolhagem
 import { hash2 } from './mapa/ruido';
 import { smoothstep } from './rng';
 
-/** Botão FOLHA NO INVERNO: a tabela, ou a regra de antes (só a conífera guarda a folha). */
-export const FOLHA_POR_ESPECIE = { ligada: true };
-
 export type TipoDeFolha = 'caduca' | 'semiperene' | 'perene';
 
 export interface FolhagemDaEspecie {
@@ -100,26 +97,16 @@ export function folhagemDaMalha(nome: string): FolhagemDaEspecie {
   return linhaDe(m ? m[1].toLowerCase() : '', m ? Number(m[2]) : 0);
 }
 
-/** O que cai desta folhagem agora: com o botão desligado, tudo menos a perene de antes (a conífera). */
-function caiDe(f: FolhagemDaEspecie): number {
-  return FOLHA_POR_ESPECIE.ligada ? f.cai : f.especie === 'conifera' ? 0 : 1;
-}
-
 /** O porte (altura da árvore ÷ a da espécie) em que ela segura toda a sua parte e em que já não segura nada. */
 export const PORTE_NOVA: readonly [number, number] = [0.7, 1.05];
-/** O que a árvore deste porte solta por ano na regra por espécie, com o botão de ⚙ como estiver (o lote do chão vem do Worker). */
-export function caiNoChao(f: FolhagemDaEspecie, porte = 1): number {
-  return f.cai * (1 - f.retemNova * (1 - smoothstep(PORTE_NOVA[0], PORTE_NOVA[1], porte)));
-}
-
 /** A parte que a árvore deste porte segura no galho (0 na adulta). */
 export function retidaNoPorte(f: FolhagemDaEspecie, porte: number): number {
-  return FOLHA_POR_ESPECIE.ligada ? f.retemNova * (1 - smoothstep(PORTE_NOVA[0], PORTE_NOVA[1], porte)) : 0;
+  return f.retemNova * (1 - smoothstep(PORTE_NOVA[0], PORTE_NOVA[1], porte));
 }
 
 /** A fração da copa que já caiu na fração do ano `f`, sem contar o que a árvore nova segura. */
 export function folhaCaida(folhagem: FolhagemDaEspecie, f: number): number {
-  return caiDe(folhagem) * desfolhaGradual(f, (FOLHA_POR_ESPECIE.ligada && folhagem.janela) || undefined);
+  return folhagem.cai * desfolhaGradual(f, folhagem.janela || undefined);
 }
 
 /** Quanta folha esta árvore ainda tem (0–1) na fração do ano `f`. */
@@ -127,16 +114,16 @@ export function folhaNaCopa(folhagem: FolhagemDaEspecie, porte: number, f: numbe
   return 1 - folhaCaida(folhagem, f) * (1 - retidaNoPorte(folhagem, porte));
 }
 
-/** Quanta folha a árvore solta por ano (0–1): o peso dela na folha do ar. */
+/** Quanta folha a árvore solta por ano (0–1): o peso dela na folha do ar e na do chão. */
 export function folhaQueCai(folhagem: FolhagemDaEspecie, porte = 1): number {
-  return caiDe(folhagem) * (1 - retidaNoPorte(folhagem, porte));
+  return folhagem.cai * (1 - retidaNoPorte(folhagem, porte));
 }
 
 /** O que os galhos nus ainda tapam (a chuva e a neve no ar, o sono e a vista de quem caça). */
 export const ABRIGO_DOS_GALHOS = 0.5;
-/** Quanto a copa desta árvore tapa agora, de `ABRIGO_DOS_GALHOS` (nua) a 1 (cheia; com o botão desligado, sempre). */
+/** Quanto a copa desta árvore tapa agora, de `ABRIGO_DOS_GALHOS` (nua) a 1 (cheia). */
 export function coberturaDaFolha(folhagem: FolhagemDaEspecie, porte: number, f: number): number {
-  return !FOLHA_POR_ESPECIE.ligada ? 1 : ABRIGO_DOS_GALHOS + (1 - ABRIGO_DOS_GALHOS) * folhaNaCopa(folhagem, porte, f);
+  return ABRIGO_DOS_GALHOS + (1 - ABRIGO_DOS_GALHOS) * folhaNaCopa(folhagem, porte, f);
 }
 
 /**
@@ -145,16 +132,11 @@ export function coberturaDaFolha(folhagem: FolhagemDaEspecie, porte: number, f: 
  * fica com a copa, senão metade das árvores ficaria nua e a outra, cheia.
  */
 export function paletaDaEspecie(cfg: FolhagemCfg, f: FolhagemDaEspecie, ano: number, paletaDe: (c: FolhagemCfg) => PaletaFolhagem): PaletaFolhagem {
-  const p = paletaDe(cfgDaEspecie(cfg, f));
-  if (FOLHA_POR_ESPECIE.ligada) return { ...p, queda: f.folha === 'semiperene' ? 0 : folhaCaida(f, ano) };
-  return caiDe(f) > 0 ? p : { ...p, queda: 0, mistura: 0 };
+  return { ...paletaDe(cfgDaEspecie(cfg, f)), queda: f.folha === 'semiperene' ? 0 : folhaCaida(f, ano) };
 }
 
 const CFGS = new WeakMap<FolhagemCfg, FolhagemCfg[]>();
-/**
- * A folhagem de `folhagem.json` com as cores da espécie por cima. Guardada: o
- * desenho pede a cada quadro. Com o botão desligado, só a bétula (R21) tem as dela.
- */
+/** A folhagem de `folhagem.json` com as cores da espécie por cima. Guardada: o desenho pede a cada quadro. */
 function cfgDaEspecie(cfg: FolhagemCfg, f: FolhagemDaEspecie): FolhagemCfg {
   let feitos = CFGS.get(cfg);
   if (!feitos) {
@@ -169,6 +151,5 @@ function cfgDaEspecie(cfg: FolhagemCfg, f: FolhagemDaEspecie): FolhagemCfg {
     }));
     CFGS.set(cfg, feitos);
   }
-  if (FOLHA_POR_ESPECIE.ligada || f.especie === 'betula') return feitos[f.indice];
-  return cfg;
+  return feitos[f.indice];
 }

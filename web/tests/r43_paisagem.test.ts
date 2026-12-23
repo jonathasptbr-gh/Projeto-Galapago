@@ -150,7 +150,7 @@ describe('R43: a tela deitada mostra mais dos lados', () => {
         rig.camera.updateMatrixWorld();
         for (const y of [ALTURA_ACIMA, -ALTURA_ABAIXO]) for (const [x, z] of [[0, 0], [w, 0], [0, h], [w, h]]) {
           const q = rig.screenToGround(x, z, { left: 0, top: 0, width: w, height: h } as DOMRect, y)!;
-          expect(Math.hypot(q.x - rig.centroTela.x, q.z - rig.centroTela.z)).toBeLessThanOrEqual(d.meiaX);
+          expect(Math.hypot(q.x - rig.focus.x, q.z - rig.focus.z)).toBeLessThanOrEqual(d.meiaX);
         }
       }
     }

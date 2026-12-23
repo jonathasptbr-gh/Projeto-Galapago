@@ -10,7 +10,7 @@ import { gerarVegetacao } from '../src/sim/mapa/vegetacao';
 import { biomaDaArvore, biomaDaMoita, chanceDeArvore, folhaLargaNoAlto, moitaNoAlto, porteNoAlto, tortaPeloVento } from '../src/sim/mapa/flora_montanha';
 import { planejarFlora, resumoDaFlora } from '../src/sim/flora_plano';
 import { cruz, ponto, sub, type V3 } from '../src/sim/v3';
-import { URZE, malhaUrze, malhasDeUrze, urzeDaCelula, urzeNoAno } from '../src/sim/urze';
+import { malhaUrze, malhasDeUrze, urzeDaCelula, urzeNoAno } from '../src/sim/urze';
 import { DENSIDADE_ARVORES_JOGO } from '../src/sim/mapa/preparo';
 import { plantasDeAbrigo } from '../src/sim/mapa/mancha_contato';
 import { colisoresDaFlora } from '../src/sim/contato';
@@ -18,7 +18,7 @@ import { floraDoJogo } from './apoio/flora';
 
 const SEMENTES = [42, 20261130, 12, 1, 2, 99, 3, 7, 11, 1234];
 
-afterEach(() => { MONTANHA.ligada = false; URZE.fora = false; });
+afterEach(() => { MONTANHA.ligada = false; });
 
 /** Pontos da montanha, de 3 em 3 u, com a altura do maciço. */
 function pontos(s: number, ver: (x: number, z: number, h: number) => void): void {
@@ -72,13 +72,12 @@ describe('MA3: os andares da montanha', () => {
     expect(Math.hypot(sx, sz) / tortas).toBeGreaterThan(0.8);
   });
 
-  it('desligada, nada muda: a mesma chance, o mesmo tamanho, árvore reta e nenhuma urze', () => {
+  it('desligada, nada muda: a mesma chance, o mesmo tamanho, árvore reta', () => {
     const m = primeiraMontanha(42);
     expect(chanceDeArvore(0.035, m.x, m.z, 42)).toBe(0.035);
     expect([porteNoAlto(m.x, m.z, 42), moitaNoAlto(m.x, m.z, 42), folhaLargaNoAlto(m.x, m.z, 42)]).toEqual([1, 1, 1]);
     expect(tortaPeloVento(m.x, m.z, 42)).toBeNull();
     expect(biomaDaMoita('planicie', m.x, m.z, 42)).toBe('planicie');
-    for (let i = 0; i < 2000; i++) expect(urzeDaCelula(i % 50, Math.floor(i / 50), 'montanha', 42)).toBeNull();
   });
 
   it('o bioma das plantas vira o da serra só do meio da encosta para cima', () => {
@@ -110,7 +109,6 @@ describe('MA3: os andares da montanha', () => {
   });
 
   it('a velha fica no miolo da mancha e a jovem, na beira', () => {
-    URZE.fora = true;
     const perto: number[][] = [[], [], []];
     const tem = (x: number, z: number): boolean => !!urzeDaCelula(x, z, 'montanha', 42);
     for (let z = 0; z < 120; z++) for (let x = 0; x < 120; x++) {
@@ -136,8 +134,7 @@ describe('MA3: os andares da montanha', () => {
     }
   });
 
-  it('com a opção da urze, ela nasce na serra de fora da montanha', () => {
-    URZE.fora = true;
+  it('nasce também na serra de fora da montanha, e só no bioma dela', () => {
     let n = 0;
     for (let i = 0; i < 10_000; i++) if (urzeDaCelula(i % 100, Math.floor(i / 100), 'montanha', 42)) n++;
     expect(n).toBeGreaterThan(500);

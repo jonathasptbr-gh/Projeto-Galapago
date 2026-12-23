@@ -1,21 +1,17 @@
-import { afterEach, describe, expect, it, onTestFinished } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import {
   ALTURA_CAMERA_MAX,
   ALTURA_CAMERA_MIN,
   ALTURA_CAMERA_PADRAO,
   CameraRig,
-  DESLOCA_TELA_INTIMO,
   PITCH_LONGE_GRAUS,
   PITCH_PERTO_GRAUS,
 } from '../src/controls';
-import { CAMERA_FRENTE } from '../src/sim/camera3d';
-import { CAMERA_PROXIMA } from '../src/sim/camera_proxima';
 
 const DEG = Math.PI / 180;
 
 describe('câmera ortográfica do port', () => {
-  afterEach(() => { CAMERA_FRENTE.ligada = true; });
   it('começa na distância máxima (18,75) e projeta uma câmera ortográfica', () => {
     const rig = new CameraRig();
     rig.setViewport(720, 1280);
@@ -70,74 +66,6 @@ describe('câmera ortográfica do port', () => {
       expect(Math.hypot(n.x, n.y), `${w}x${h} altura ${a}`).toBeLessThan(1e-6);
       rig.manterNaVista(5, 3, -7, 1 / 60, 1);
       expect(rig.focus.toArray()).toEqual([5, 3, -7]);
-    }
-  });
-
-  it('CÂMERA NA FRENTE vale na hora: desligada o quadro sobe, ligada ele volta ao centro', () => {
-    const rig = new CameraRig();
-    rig.setHeight(ALTURA_CAMERA_MIN);
-    const y = (): number => {
-      rig.updatePosition();
-      rig.camera.updateMatrixWorld();
-      return rig.focus.clone().project(rig.camera).y;
-    };
-    expect(y()).toBeCloseTo(0, 6);
-    CAMERA_FRENTE.ligada = false;
-    try { expect(y()).toBeCloseTo(-DESLOCA_TELA_INTIMO, 6); } finally { CAMERA_FRENTE.ligada = true; }
-    expect(y()).toBeCloseTo(0, 6);
-  });
-
-  it('sem a CÂMERA NA FRENTE, na vista íntima o foco fica no terço de baixo da tela; na de partida, no centro', () => {
-    // A conta exata é a da ortográfica; a de perto está em `cp1_camera_proxima`.
-    CAMERA_PROXIMA.ligada = false;
-    onTestFinished(() => { CAMERA_PROXIMA.ligada = true; });
-    CAMERA_FRENTE.ligada = false;
-    const rig = new CameraRig();
-    rig.setViewport(411, 839);
-    for (const yaw of [0, 1.1, -2.5]) {
-      rig.yaw = yaw;
-      rig.focusOn(5, 3, -7);
-      rig.setHeight(ALTURA_CAMERA_MIN);
-      rig.camera.updateMatrixWorld();
-      const ndc = rig.focus.clone().project(rig.camera);
-      expect(ndc.x).toBeCloseTo(0, 6);
-      expect(ndc.y).toBeCloseTo(-DESLOCA_TELA_INTIMO, 6);
-      expect(ndc.y).toBeLessThan(-1 / 3); // terço de baixo
-      // O centro da tela cai no plano do foco, à frente do animal.
-      const c = rig.centroTela.clone();
-      expect(c.y).toBeCloseTo(3, 6);
-      const cn = c.clone().project(rig.camera);
-      expect(cn.x).toBeCloseTo(0, 6);
-      expect(cn.y).toBeCloseTo(0, 6);
-      const frente = new THREE.Vector3();
-      rig.camera.getWorldDirection(frente);
-      frente.y = 0;
-      expect(c.clone().sub(rig.focus).dot(frente)).toBeGreaterThan(2);
-      // A câmera continua no raio do foco (cone de oclusão, tilt-shift).
-      const dirAoFoco = rig.focus.clone().sub(rig.camera.position).normalize();
-      expect(dirAoFoco.dot(rig.camera.getWorldDirection(new THREE.Vector3()))).toBeCloseTo(1, 9);
-      // A pinça pela tela acha o mesmo chão (o raio respeita o quadro deslocado).
-      const rect = { left: 0, top: 0, width: 411, height: 839 } as DOMRect;
-      const sy = ((1 - ndc.y) / 2) * 839;
-      const chao = rig.screenToGround(205.5, sy, rect, 3);
-      expect(chao).not.toBeNull();
-      expect(chao!.distanceTo(rig.focus)).toBeLessThan(1e-4);
-
-      rig.setHeight(ALTURA_CAMERA_MAX);
-      rig.camera.updateMatrixWorld();
-      expect(rig.focus.clone().project(rig.camera).y).toBeCloseTo(0, 6);
-      expect(rig.centroTela.distanceTo(rig.focus)).toBeLessThan(1e-9);
-      // Gradual desde o início da pinça: o foco desce na tela em reta com a altura.
-      let antes = 0;
-      for (let h = ALTURA_CAMERA_MAX - 0.5; h >= ALTURA_CAMERA_MIN; h -= 0.5) {
-        rig.setHeight(h);
-        rig.camera.updateMatrixWorld();
-        const y = rig.focus.clone().project(rig.camera).y;
-        const t = (ALTURA_CAMERA_MAX - h) / (ALTURA_CAMERA_MAX - ALTURA_CAMERA_MIN);
-        expect(y).toBeCloseTo(-DESLOCA_TELA_INTIMO * t, 6);
-        expect(y).toBeLessThan(antes);
-        antes = y;
-      }
     }
   });
 });
