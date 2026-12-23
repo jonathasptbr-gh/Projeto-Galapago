@@ -7,7 +7,7 @@ import { SOMBRA_UMA_AMOSTRA } from './sombra_amostras';
 import { invalidarSombra } from './sombra_cache';
 import { CARTAO_PEDRA, CHAO_PEDRAS, LADO_TRECHO, TRECHOS_PEDRAS, VARIANTES_CARTAO_PEDRA, type LotePedras } from './sim/mapa/chao_pedras';
 import { TAMANHO_CHUNK } from './sim/mapa/campo';
-import { CELULA_CARTAO, PE_CARTAO, atlasDasPedras, malhaDoChao } from './sim/pedra_cartao';
+import { CELULA_CARTAO, PE_CARTAO, TOM_MINIMO, atlasDasPedras, malhaDoChao } from './sim/pedra_cartao';
 
 /**
  * CHÃO DE PEDRAS NA TELA (MA3b): os cartões de pedra miúda e as pedras de malha
@@ -47,6 +47,10 @@ const FRENTE = 0.16;
 const DESTACA = 0.5;
 /** Abaixo disto (cosseno entre a vista e o chão) o plano da encosta não puxa mais o cartão: chão visto de raspão. */
 const RASPAO = 0.3;
+/** A cor da sombra de contato, em vezes a da terra. */
+const ESCURO_PE = 0.45;
+/** Quanto (rad) o cartão tomba para um lado ou outro: o mesmo desenho não repete a mesma linha. */
+const TOMBA = 0.45;
 /** Recorte do cartão. */
 const ALFA = 0.45;
 /** Quanto (u) a caixa do trecho passa das posições: a meia largura do maior cartão e da maior pedra. */
@@ -61,7 +65,7 @@ varying vec4 vPedraSolo;
 const LER_SOLO = (mundo: string): string => `vPedraSolo = texture2D(tSplat, (${mundo}.xz - uChaoOrigem) / max(uChaoTam, vec2(0.001)));`;
 
 const CARTAO_VERTICE_DECL = `${DECL}varying vec2 vPedraUv;
-varying float vPedraLado;
+varying vec3 vPedraLado;
 `;
 const CARTAO_VERTICE = `#include <begin_vertex>
       vPedra = vec3(0.0);
@@ -73,7 +77,10 @@ const CARTAO_VERTICE = `#include <begin_vertex>
         float pdLado = fract(vPedra.x) < 0.25 ? 1.0 : -1.0;
         float pdQual = floor(vPedra.x);
         float pdLinha = floor(pdQual / ${VARIANTES_CARTAO_PEDRA.toFixed(1)});
-        vPedraLado = pdLado;
+        float pdTomba = (fract(vPedra.y * 23.7) - 0.5) * ${(2 * TOMBA).toFixed(2)};
+        vec2 pdGiro = vec2(cos(pdTomba), sin(pdTomba));
+        vec2 pdPlano = vec2(position.x * pdGiro.x - position.y * pdGiro.y, position.x * pdGiro.y + position.y * pdGiro.x);
+        vPedraLado = vec3(pdLado, pdGiro);
         vPedraUv = vec2((pdQual - pdLinha * ${VARIANTES_CARTAO_PEDRA.toFixed(1)} + 0.5 + position.x * pdLado) / ${VARIANTES_CARTAO_PEDRA.toFixed(1)}, (pdLinha + uv.y) / ${Object.keys(CARTAO_PEDRA).length.toFixed(1)});
         vec3 pdDireita = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]);
         vec3 pdCima = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
@@ -81,10 +88,10 @@ const CARTAO_VERTICE = `#include <begin_vertex>
         mat3 pdRot = mat3(instanceMatrix[0].xyz, instanceMatrix[1].xyz, instanceMatrix[2].xyz);
         float pdLargo = max(length(pdRot[1]), 1e-4);
         vec3 pdNormal = pdRot[1] / pdLargo;
-        vec3 pdPonto = pdDireita * position.x + pdCima * position.y;
+        vec3 pdPonto = pdDireita * pdPlano.x + pdCima * pdPlano.y;
         // Sobre o plano do chão, na linha da vista; o alto do cartão fica mais à frente dele.
         float pdChao = -dot(pdPonto, pdNormal) / max(dot(pdFrente, pdNormal), ${RASPAO.toFixed(2)});
-        pdPonto += pdFrente * (pdChao * mix(1.0, ${(1 - DESTACA).toFixed(2)}, step(0.0, position.y)) + ${FRENTE.toFixed(2)});
+        pdPonto += pdFrente * (pdChao * mix(1.0, ${(1 - DESTACA).toFixed(2)}, step(0.0, pdPlano.y)) + ${FRENTE.toFixed(2)});
         transformed = (pdPonto * pdRot) / pdLargo;
         ${LER_SOLO('(modelMatrix * vec4(instanceMatrix[3].xyz, 1.0))')}
       }
@@ -107,13 +114,16 @@ vec3 corDaPedra(float tom, float paraCima) {
 `;
 const CARTAO_FRAGMENTO_DECL = `uniform sampler2D tPedras;
 varying vec2 vPedraUv;
-varying float vPedraLado;
+varying vec3 vPedraLado;
 ${FRAGMENTO_DECL}`;
 const CARTAO_FRAGMENTO = `vec4 pdTexel = texture2D(tPedras, vPedraUv, -0.4);
       if (pdTexel.a < ${ALFA.toFixed(2)}) discard;
-      vec3 pdVista = vec3((pdTexel.r * 2.0 - 1.0) * vPedraLado, pdTexel.g * 2.0 - 1.0, 0.0);
+      vec3 pdVista = vec3((pdTexel.r * 2.0 - 1.0) * vPedraLado.x, pdTexel.g * 2.0 - 1.0, 0.0);
+      pdVista.xy = vec2(pdVista.x * vPedraLado.y - pdVista.y * vPedraLado.z, pdVista.x * vPedraLado.z + pdVista.y * vPedraLado.y);
       pdVista.z = sqrt(max(0.0, 1.0 - dot(pdVista.xy, pdVista.xy)));
-      diffuseColor.rgb = corDaPedra(pdTexel.b, dot(pdVista, (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz));`;
+      diffuseColor.rgb = corDaPedra(pdTexel.b, dot(pdVista, (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz));
+      // A sombra de contato: o chão escuro onde a pedra encosta.
+      diffuseColor.rgb = mix(uPedraTerra * ${ESCURO_PE.toFixed(2)}, diffuseColor.rgb, smoothstep(0.02, ${TOM_MINIMO.toFixed(2)}, pdTexel.b));`;
 const CARTAO_NORMAL = `vec3 normal = normalize(pdVista);
       vec3 nonPerturbedNormal = normal;`;
 
@@ -128,7 +138,7 @@ const MALHA_VERTICE = `#include <begin_vertex>
       vPedraTom = aTomPedra;
       #ifdef USE_INSTANCING
         // O pé escuro: a altura do vértice sobre o meio da pedra, já na posição em que ela caiu.
-        vPedraTom *= mix(0.35, 1.0, smoothstep(-0.55, 0.3, (mat3(instanceMatrix) * position).y / max(length(instanceMatrix[0].xyz), 1e-4)));
+        vPedraTom *= mix(0.35, 1.0, smoothstep(-0.55, 0.3, (mat3(instanceMatrix) * position).y / max(length(vec3(instanceMatrix[0].y, instanceMatrix[1].y, instanceMatrix[2].y)), 1e-4)));
         ${LER_SOLO('(modelMatrix * vec4(instanceMatrix[3].xyz, 1.0))')}
       #endif`;
 const MALHA_FRAGMENTO_DECL = `varying float vPedraTom;
