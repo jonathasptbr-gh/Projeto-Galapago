@@ -84,7 +84,7 @@ vec2 pendSoproDe(vec4 s0, vec4 s1, vec2 p, float atraso) {
   vec2 sd = p - (sa + sab * st);
   float sr = length(sd);
   if (sr > s1.z || sr < 1e-3) return vec2(0.0);
-  float sf = ${f4(SOPRO_FREIO)} * log(1.0 + ${(SOPRO_ARRANQUE / SOPRO_FREIO).toFixed(6)} * idade);
+  float sf = ${f4(SOPRO_FREIO)} * log(1.0 + ${(SOPRO_ARRANQUE / SOPRO_FREIO).toFixed(6)} * max(idade, 0.0));
   float sq = (sr - sf) / ${f4(SOPRO_CRISTA)};
   float sq2 = (sr - sf + ${f4(SOPRO_VOLTA_ATRAS)}) / ${f4(SOPRO_CRISTA)};
   float sOnda = exp(-sq * sq) - ${f4(SOPRO_VOLTA)} * exp(-sq2 * sq2);
