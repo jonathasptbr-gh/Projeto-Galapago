@@ -215,6 +215,12 @@ test('sombra guardada na CÂMERA PRÓXIMA: o mapa é o do redesenho', async ({ p
     }
   };
   await assentar();
+  // No começo da pinça a câmera está a centenas de unidades: a névoa da cena vai junto, senão cobriria tudo.
+  await page.evaluate(altura, 17);
+  await quadros(10);
+  const longe = await page.evaluate(() => ({ camera: window.__GALAPAGO__.rig.distance, nevoa: window.__GALAPAGO__.scene.fog.near }));
+  expect(longe.camera).toBeGreaterThan(200);
+  expect(longe.nevoa).toBeGreaterThan(longe.camera - 60);
   await passo('meio da pinça', altura, 20, 11);
   await passo('fim da pinça', altura, 20, 6);
   expect(await page.evaluate(() => window.__GALAPAGO__.rig.camera.isPerspectiveCamera)).toBe(true);
