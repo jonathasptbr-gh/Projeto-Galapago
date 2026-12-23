@@ -29,8 +29,9 @@
  *   segue a forma achatada: o lado de cima acende como o topo da copa em pé).
  * - **Salgueiro**: o vértice da cortina (`p.x` > 0, a queda abaixo do galho)
  *   pende do galho deitado até o capim e, ao chegar nele, escorre para fora
- *   em leque (a gravidade da copa deitada, como no R6). O pêndulo sai: a
- *   caída não balança.
+ *   em leque (a gravidade da copa deitada, como no R6). Na árvore inteira
+ *   (com a medida) cada cordão cai a prumo, vira e deita em curva, em volta
+ *   da copa (B91, `cordoesDeitados`). O pêndulo sai: a caída não balança.
  *
  * Atlas (`uv`), billboard e sorteio da queda (`b`) e cor (`c`) ficam como na
  * copa em pé.
@@ -45,6 +46,8 @@
  * RT2 (TG2, operador: "ainda densa"): ~50 %.
  */
 import { COPA_CAIDA, PREFIXO_COPA_CAIDA, RECENTE, TOPO_DO_CAPIM, type FormaCopaCaida } from './caidos_malha';
+import { smoothstep, sorteio } from './rng';
+import { unit, type V3 } from './v3';
 import { SEP, achatarEm, eixoDeitadoEm, pontoDeitado, type MedidaDeitada } from './arvore_deitada';
 
 /** Medidas da copa deitada (u, escala 1 da instância). */
@@ -124,6 +127,98 @@ export function rarearCopa<M extends MalhaCopaDeitavel>(m: M, folhas: number = C
   return out;
 }
 
+/** A cortina do salgueiro na árvore deitada (u da deitada, escala 1). */
+export const CORTINA_DEITADA = {
+  /** O trecho deitado encolhe (a mecha amontoa) e não passa disto. */
+  amontoa: 0.6,
+  sobraMax: 1.15,
+  /** A altura em que ela começa a virar, e a camada em que cada uma pousa sobre as outras. */
+  curva: 0.4,
+  camada: 0.22,
+  /** Quanto a ponta desce abaixo do tapete de capim: some nele, e na beira encosta na água. */
+  ponta: 0.16,
+  /** O começo escorre por cima do galho antes de cair a prumo (u de cordão). */
+  galho: 0.7,
+  /** Quanto o rumo sai do "para fora" (rad) e quanto vira por u no chão. */
+  desvio: 0.9,
+  enrola: 2.3,
+  /** O lado da folha que sobra em altura, deitada. */
+  achata: 0.55,
+  passo: 0.05,
+} as const;
+
+/** Um cordão deitado: a linha dele, amostrada a cada `passo` de comprimento, e o rumo em cada ponto. */
+interface Cordao {
+  /** O cordão em pé: x e z do meio dele, pela queda `q` (reta). */
+  meio: (q: number) => [number, number];
+  /** Ponto, rumo no chão (dx, dz) e quanto desce (0 deitado, 1 a prumo). */
+  linha: { p: V3; dx: number; dz: number; desce: number }[];
+  /** Para onde a normal dele pende. */
+  luz: V3;
+}
+
+/**
+ * B91 — Os cordões da copa em pé `em` (cada um tem a sua fase) na árvore
+ * deitada: caem a prumo do galho, viram perto do chão e deitam em curva, em
+ * volta da copa.
+ */
+function cordoesDeitados(em: MalhaCopaDeitavel, medida: MedidaDeitada): Map<number, Cordao> {
+  const p = em.p!, de = new Map<number, number[]>(), sai = new Map<number, Cordao>();
+  for (let i = 0; i < em.c.length; i++) {
+    if (p[i * 3 + 1] <= 0) continue;
+    const g = de.get(p[i * 3 + 2]);
+    if (g) g.push(i); else de.set(p[i * 3 + 2], [i]);
+  }
+  const C = CORTINA_DEITADA;
+  for (const [fase, is] of de) {
+    // O meio do cordão: a reta de x e de z pela queda.
+    let q = 0, x = 0, z = 0, topo = 0, qq = 0, qx = 0, qz = 0;
+    for (const i of is) { q += p[i * 3]; x += em.v[i * 3]; z += em.v[i * 3 + 2]; topo += em.v[i * 3 + 1] + p[i * 3]; }
+    q /= is.length; x /= is.length; z /= is.length; topo /= is.length;
+    for (const i of is) { const d = p[i * 3] - q; qq += d * d; qx += d * (em.v[i * 3] - x); qz += d * (em.v[i * 3 + 2] - z); }
+    const kx = qx / Math.max(qq, 1e-6), kz = qz / Math.max(qq, 1e-6);
+    const meio = (d: number): [number, number] => [x + kx * (d - q), z + kz * (d - q)];
+    const [ox, oz] = meio(0), g = pontoDeitado(medida, ox, topo, oz, COPA_DEITADA.base);
+    const r = sorteio(Math.round(fase * 1e4) + 0x5a19);
+    const cama = COPA_DEITADA.chao + C.camada * r();
+    // Para fora do meio da copa, com desvio, e virando sempre para o mesmo lado.
+    let rumo = Math.atan2(g[2], g[0] - RECENTE.centroCopa) + (r() - 0.5) * 2 * C.desvio;
+    const enrola = (r() < 0.5 ? -1 : 1) * C.enrola * (0.5 + r());
+    const comprido = p[is[0] * 3 + 1] * medida.k * 1.1, prumo = Math.max(0, g[1] - cama);
+    const sobra = Math.max(comprido - prumo, 0), deita = Math.min(C.sobraMax * (0.75 + 0.25 * r()), sobra * C.amontoa);
+    const n = Math.max(2, Math.ceil(comprido / C.passo)), passo = comprido / n;
+    // Cada cordão pega a luz de um jeito: sem isso, deitados, leem como um tapete só.
+    const luz: V3 = [Math.cos(rumo) * 0.7 + (r() - 0.5) * 0.9, 0, Math.sin(rumo) * 0.7 + (r() - 0.5) * 0.9];
+    let P: V3 = [g[0] - RECENTE.centroCopa, Math.max(g[1] + 0.06, cama), g[2]];
+    const linha: Cordao['linha'] = [];
+    for (let k = 0; k <= n; k++) {
+      const piso = cama - C.ponta * (k / n) ** 2;
+      const desce = smoothstep(0, C.curva, P[1] - piso) * smoothstep(-0.15, C.galho, k * passo), noChao = 1 - desce;
+      linha.push({ p: P, dx: Math.cos(rumo), dz: Math.sin(rumo), desce });
+      // No chão, o passo encolhe para a sobra caber; no ar, inteiro.
+      const anda = passo * noChao * (sobra > 0 ? deita / sobra : 0);
+      P = [P[0] + Math.cos(rumo) * anda, Math.max(piso, P[1] - passo * Math.max(desce, k * passo < C.galho ? 0.12 : 0.25)), P[2] + Math.sin(rumo) * anda];
+      rumo += enrola * anda;
+    }
+    sai.set(fase, { meio, linha, luz });
+  }
+  return sai;
+}
+
+/** O vértice da cortina na árvore deitada, e a normal dele. A folha (o triângulo que começa na queda `qFolha`) guarda o tamanho. */
+function naCortina(c: Cordao, k: number, x: number, z: number, q: number, qFolha: number): { p: V3; n: V3 } {
+  const { linha } = c, C = CORTINA_DEITADA, u = Math.min(linha.length - 1.001, (qFolha * k) / C.passo), i = Math.floor(u), f = u - i;
+  const a = linha[i], b = linha[i + 1];
+  const [mx, mz] = c.meio(q), lado = (x - mx) * k, alto = (z - mz) * k, sobe = Math.sqrt(Math.max(0, 1 - a.desce * a.desce));
+  const ao = (q - qFolha) * k;
+  // O referencial do cordão: ao longo dele, de lado (sempre no plano do chão) e o que sobra.
+  const T: V3 = [a.dx * sobe, -a.desce, a.dz * sobe], L: V3 = [-a.dz, 0, a.dx], N: V3 = [a.dx * a.desce, sobe, a.dz * a.desce];
+  const altoN = alto * a.desce + Math.abs(alto) * C.achata * (1 - a.desce);
+  const p: V3 = [0, 1, 2].map((j) => a.p[j] + (b.p[j] - a.p[j]) * f + T[j] * ao + L[j] * lado + N[j] * altoN) as V3;
+  p[1] = Math.max(COPA_DEITADA.chao - C.ponta, p[1]);
+  return { p, n: unit([c.luz[0] + L[0] * lado * 3, 0.35 + 0.35 * sobe, c.luz[2] + L[2] * lado * 3]) };
+}
+
 /**
  * A copa deitada (mesmo tipo da de entrada, sem o pêndulo e com a fração `folhas` das folhas, B49c/RT2) e `tri`.
  * R37: com a `medida`, ela segue os galhos da árvore deitada inteira (`sim/arvore_deitada`) e guarda a abertura da de pé.
@@ -157,9 +252,20 @@ export function deitarCopa<M extends MalhaCopaDeitavel>(emPe: M, folhas: number 
   };
   const v: number[] = new Array(nv * 3);
   const n: number[] = new Array(nv * 3);
+  const cordoes = medida && emPe.p ? cordoesDeitados(emPe, medida) : null;
   for (let i = 0; i < nv; i++) {
     const x = m.v[i * 3], y = m.v[i * 3 + 1], z = m.v[i * 3 + 2];
     const q = queda(i);
+    const cordao = m.p && m.p[i * 3 + 1] > 0 ? cordoes?.get(m.p[i * 3 + 2]) : undefined;
+    if (cordao) {
+      const t = i - (i % 3), qs = [queda(t), queda(t + 1), queda(t + 2)], q0 = Math.min(...qs);
+      // A fita do raminho é um triângulo só, do galho à ponta: não dobra, e some no galho.
+      const fita = Math.max(...qs) - q0 > 0.5 * m.p![i * 3 + 1];
+      const g = naCortina(cordao, medida!.k, x, z, fita ? q0 : q, q0);
+      v.splice(i * 3, 3, ...g.p);
+      n.splice(i * 3, 3, ...g.n);
+      continue;
+    }
     let p: [number, number, number];
     if (q > 0) {
       // A cortina pende do galho deitado e escorre no chão, para fora (leque).

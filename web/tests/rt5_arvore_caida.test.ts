@@ -4,7 +4,7 @@ import {
   recenteInteira, troncoDaCaida, troncoDaRecente, tufosDaTouceira, vetorNoMundo,
 } from '../src/sim/arvore_deitada';
 import { abrigoDeCaidas } from '../src/sim/caidas';
-import { COPA_CAIDA, RECENTE } from '../src/sim/caidos_malha';
+import { COPA_CAIDA, RECENTE, TOPO_DO_CAPIM } from '../src/sim/caidos_malha';
 import { deitarCopa } from '../src/sim/copa_deitada';
 import { copaCaidaDoTronco, faixaYDaMalha, recentesDaRegiao, resumoDaFlora, vegetacaoEmVolta } from '../src/sim/flora_plano';
 import { DENSIDADE_SUB_BOSQUE_JOGO, chunksDaJanela, prepararJanela, type DadosJanelaPreparados } from '../src/sim/mapa/preparo';
@@ -90,6 +90,49 @@ describe('R37 — o tronco e a copa da espécie, deitados', () => {
     expect(topo).toBeLessThan(1.7);
     // A cortina do salgueiro escorre no chão, longe do galho.
     expect(perto / n).toBeGreaterThan(e === 'Salgueiro_0' ? 0.8 : 0.9);
+  });
+
+  it('B91 — salgueiro: os cordões caem, fazem curva e pousam em volta da copa, com a folha do tamanho dela e a luz de cima', () => {
+    const m = medida('Troncos_Salgueiro_0'), em = T3.Folhas_Salgueiro_0, d = deitarCopa(em, 1, m);
+    const P = (v: ArrayLike<number>, i: number): number[] => [v[i * 3], v[i * 3 + 1], v[i * 3 + 2]];
+    const longe = (a: number[], b: number[]): number => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+    const porCordao = new Map<number, number[]>();
+    let miolo = 0, fora = 0, altos = 0, n = 0;
+    for (let i = 0; i < em.c.length; i++) {
+      const r = Math.hypot(d.v[i * 3], d.v[i * 3 + 2]);
+      if (!(em.p![i * 3 + 1] > 0)) { miolo = Math.max(miolo, r); continue; }
+      fora = Math.max(fora, r);
+      n++;
+      // Nenhuma folha com a normal para baixo (saíam quase pretas).
+      expect(d.n[i * 3 + 1]).toBeGreaterThan(0);
+      if (em.p![i * 3] > 0.8 * em.p![i * 3 + 1] && d.v[i * 3 + 1] > TOPO_DO_CAPIM + 0.25) altos++;
+      const f = em.p![i * 3 + 2];
+      if (!porCordao.has(f)) porCordao.set(f, []);
+      // As folhas do raminho: a fita inteira tem dois pontos só.
+      const t = i - (i % 3), fita = [0, 1, 2].some((k) => Math.abs(em.p![(t + k) * 3] - em.p![i * 3]) > 0.5 * em.p![i * 3 + 1]);
+      if (fita) expect(longe(P(d.v, t), P(d.v, t + 2)) + longe(P(d.v, t), P(d.v, t + 1))).toBeLessThan(1);
+      if (i % 3 === 0 && !fita) porCordao.get(f)!.push(i);
+    }
+    expect(fora).toBeLessThan(miolo + 1.3);
+    expect(altos / n).toBeLessThan(0.03);
+    let curvos = 0, folhas = 0, iguais = 0;
+    for (const is of porCordao.values()) {
+      is.sort((a, b) => em.p![a * 3] - em.p![b * 3]);
+      const a = P(d.v, is[0]), b = P(d.v, is[is.length - 1]);
+      let desvio = 0;
+      for (const i of is) {
+        const q = P(d.v, i), u = [0, 1, 2].map((k) => b[k] - a[k]), l = Math.hypot(...u) || 1, w = [0, 1, 2].map((k) => q[k] - a[k]);
+        const t = (w[0] * u[0] + w[1] * u[1] + w[2] * u[2]) / l;
+        desvio = Math.max(desvio, Math.sqrt(Math.max(0, w[0] ** 2 + w[1] ** 2 + w[2] ** 2 - t * t)));
+        folhas++;
+        const real = longe(P(d.v, i), P(d.v, i + 2)), pe = longe(P(em.v, i), P(em.v, i + 2)) * m.k;
+        if (real > 0.6 * pe && real < 1.4 * pe) iguais++;
+      }
+      if (desvio > 0.08) curvos++;
+    }
+    expect(porCordao.size).toBeGreaterThan(200);
+    expect(curvos / porCordao.size).toBeGreaterThan(0.75);
+    expect(iguais / folhas).toBeGreaterThan(0.9);
   });
 
   it('a malha inteira soma a touceira; o nome volta ao tronco', () => {
