@@ -56,7 +56,8 @@ import { recentesDaRegiao } from '../flora_plano';
 import { gerarRegiao, type MemoChunks } from './regiao';
 import { ALCANCE_FOLHAS, buffersDasFolhas, folhasDoChunk } from './folhas_chao';
 import { arvoresNaArea, type VegetacaoMapa } from './vegetacao';
-import { buffersDasPedras, pedrasDoChunk } from './chao_pedras';
+import { buffersDasPedras, lajesDoChunk, pedrasDoChunk } from './chao_pedras';
+import { sobreALaje, type Laje } from './lajes_montanha';
 import { fundoDeCratera, removerArvoresDasCrateras, seloTocaArea, type CampoEditavel, type EdicaoRelevo } from './edicao_relevo';
 
 /** Células de vizinhança dos campos da grama (os campos alcançam ~3). */
@@ -799,7 +800,9 @@ export function gramaDosChunks(
   );
   const chao = (x: number, z: number): number => alturaChaoGrampeada(campoRelevo, x, z);
   const lote = gramaDaRegiao(regiao, semente, chao, cartoesBeira, dasCaidas, chaoDoChunk({ campo: campoRelevo, semente }));
-  const porChunk = repartir(lote, chunks, crs);
+  // MA4d: a grama não atravessa as lajes da montanha. Uma cratera no chunk vizinho também tira a laje que alcança este.
+  const lajes = chunks.map(([cx, cz]) => lajesDoChunk(cx, cz, semente, (relevo as CampoEditavel | undefined)?.crateras));
+  const porChunk = repartir(lote, chunks, crs, lajes);
   if (dasCaidas) {
     // Só no chunk que tem touceira: a chave de cada tufo custa mais que o estilo dele.
     for (const g of porChunk) {
@@ -821,8 +824,8 @@ export function gramaDosChunks(
     }
   }
   // MA3b: o chão de pedra e de terra da montanha ganha pedra solta.
-  for (const g of porChunk) {
-    const p = pedrasDoChunk(g.cx, g.cz, semente, campoRelevo, crs);
+  for (const [i, g] of porChunk.entries()) {
+    const p = pedrasDoChunk(g.cx, g.cz, semente, campoRelevo, crs, undefined, lajes[i]);
     if (p) g.lote.pedras = p;
   }
   if (flora?.densidadeArvores) {
@@ -908,6 +911,7 @@ export function repartir(
   lote: LoteGrama,
   chunks: ReadonlyArray<readonly [number, number]>,
   crateras: readonly EdicaoRelevo[] = [],
+  lajes: ReadonlyArray<readonly Laje[]> = [],
 ): GramaChunk[] {
   const n = chunks.length;
   // O índice de cada chunk pedido no retângulo que envolve todos (-1: não pedido).
@@ -948,6 +952,7 @@ export function repartir(
       const cz = Math.floor(Math.floor(z) / TAMANHO_CHUNK);
       let k = cx >= cx0 && cx <= cx1 && cz >= cz0 && cz <= cz1 ? indice[(cz - cz0) * nx + cx - cx0] : -1;
       if (k >= 0 && crateras.length && fundoDeCratera(crateras, x, z)) k = -1;
+      if (k >= 0 && lajes[k]?.length && lajes[k].some((l) => sobreALaje(l, x, z))) k = -1;
       dono[li][i] = k;
       baldeLote[li][i] = b;
       if (k < 0) continue;
