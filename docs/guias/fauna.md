@@ -36,7 +36,7 @@ Dados: `microfauna.json`
 **Quantos são** (bloco `populacao`): células em volta dela, cada uma com no máximo uma espécie, sorteada pelo habitat, a estação e a noite. Nenhuma densidade é zero. O comido volta depois de um dia de jogo.
 
 - **À vista ninguém troca de estalo** (`vista_m`, o alcance da tela), nem no cenário vivo. Na virada do dia cada célula muda no seu tempo (`virada_s`). Quem sai vai ao refúgio, à copa ou para fora da vista; a nuvem se apaga. Quem chega sai do refúgio ou vem voando.
-- **Leitura aos poucos:** no máximo `celulas_por_quadro` células novas e `leituras_por_quadro` leituras do mundo, as mais perto primeiro. A busca do lugar do sapo e do peixe para no meio e segue no quadro seguinte.
+- **Leitura aos poucos:** até `celulas_por_quadro` células novas e `leituras_por_quadro` leituras por quadro, as mais perto primeiro; a busca do lugar do sapo e do peixe segue no quadro seguinte. Sem os rios dali, que vêm do Worker (`entorno`), o anel novo espera, aqui e no cenário vivo.
 
 **Conferir:** ⚙ › SOBREVIVÊNCIA › **MICROFAUNA EM VOLTA**; ⚙ › TELEPORTE › LUGARES › **LEVAR AOS BICHOS**. O registro traz `microfauna`, com o custo da leitura. Testes `e3d_microfauna.test.ts` e `cb3_bichos.test.ts`.
 

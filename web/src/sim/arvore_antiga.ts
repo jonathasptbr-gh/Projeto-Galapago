@@ -163,16 +163,22 @@ export function ancoraNaAntiga(forma: string, a: readonly number[]): V3 {
 /** As peças de cada tronco: as três formas da espécie usam as mesmas. */
 const lidos = new WeakMap<object, { pecas: Peca[]; fuste: Peca[] }>();
 
-/** A malha da caída antiga `forma`, do tronco em pé da espécie. */
-export function antigaInteira(forma: string, tronco: { v: ArrayLike<number>; c: readonly string[] }): MalhaCaido {
-  const F = ANTIGAS[forma], L = COMPRIMENTO_CAIDO[forma], r = sorteio(0x7c1d50 + forma.length + F.longos);
-  const o = new Oficina();
+/** Lê as peças do tronco em pé, uma vez por tronco: metade da conta da antiga, que o jogo faz num quadro antes (DO1). */
+export function lerTronco(tronco: { v: ArrayLike<number>; c: readonly string[] }): { pecas: Peca[]; fuste: Peca[] } {
   let lido = lidos.get(tronco);
   if (!lido) {
     const p = pecasDoTronco(tronco);
     lidos.set(tronco, (lido = { pecas: p, fuste: cadeiaDoFuste(p) }));
   }
-  const { pecas, fuste } = lido;
+  return lido;
+}
+export const troncoLido = (tronco: object): boolean => lidos.has(tronco);
+
+/** A malha da caída antiga `forma`, do tronco em pé da espécie. */
+export function antigaInteira(forma: string, tronco: { v: ArrayLike<number>; c: readonly string[] }): MalhaCaido {
+  const F = ANTIGAS[forma], L = COMPRIMENTO_CAIDO[forma], r = sorteio(0x7c1d50 + forma.length + F.longos);
+  const o = new Oficina();
+  const { pecas, fuste } = lerTronco(tronco);
   const alto = fuste[fuste.length - 1].alto[1];
   // O pé que abre em raízes e a ponta fina ficam de fora: apodreceram.
   const y0 = Math.max(0.05 * alto + 0.1, fuste[0].baixo[1] + 0.05), y1 = y0 + 0.88 * (alto - y0);
