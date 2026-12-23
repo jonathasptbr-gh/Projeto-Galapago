@@ -71,6 +71,9 @@ const RAIO_PEDRA: readonly [number, number] = [0.09, 0.3];
 /** A margem de seixo: até onde (u) ela sobe da lâmina, da mais estreita à mais larga, e até onde desce por baixo dela. */
 const MARGEM_LARGA: readonly [number, number] = [1.8, 5];
 const MARGEM_FUNDO = 1.3;
+/** O fundo (u) em que o seixo acaba, e a queda da água por unidade em que não há nenhum. */
+const RASO = 0.45;
+const QUEDA = 0.6;
 /** Quanto da margem de pedra sobra na mansa (chão plano e gramado) fora das entradas. */
 const MARGEM_MANSA = 0.12;
 /** Até onde (u) da lâmina a pedra fica molhada. */
@@ -186,14 +189,18 @@ export function pedrasDoChunk(
         const px = x + ((q % VAGAS) - 0.25 + 1.5 * h(1)) / VAGAS, pz = z + (Math.floor(q / VAGAS) - 0.25 + 1.5 * h(2)) / VAGAS;
         const c = cobertura(px, pz, ler(solo, px, pz), ler(encosta, px, pz), ler(seco, px, pz));
         // Perto da lâmina a grade de 1 u não basta: vale a água no ponto.
-        const longe = beira && ler(seco, px, pz) < 2 ? -aguaComBordaEm(px, pz, semente).borda : ler(seco, px, pz);
-        const margem = beira ? seixoDaMargem(px, pz, longe, ler(solo, px, pz), ler(encosta, px, pz)) : 0;
-        if (h(3) >= Math.max(margem, longe > 0.1 ? c.chance : 0)) continue;
+        const naGrade = ler(seco, px, pz), agua = beira && naGrade > -MARGEM_FUNDO - 0.6 && naGrade < 1.2 ? aguaComBordaEm(px, pz, semente) : null;
+        const longe = agua ? -agua.borda : naGrade;
+        const seixo = beira && h(3) < seixoDaMargem(px, pz, longe, ler(solo, px, pz), ler(encosta, px, pz));
+        if (!seixo && (longe <= 0.1 || h(10) >= c.chance)) continue;
         if ((crateras.length && fundoDeCratera(crateras, px, pz)) || ocupado(px, pz, 0)) continue;
-        if (h(10) < margem || longe <= 0.1) {
+        if (seixo) {
+          const y = alturaChao(campo, px, pz, semente), [gx, gz] = gradiente(px, pz), a = agua?.agua;
+          // Só no raso, fora da queda, e nunca numa parede que a grade de 1 u não viu.
+          if (Math.hypot(gx, gz) > ESCORRE[0] || (a && (a.nivel - y > RASO || a.declive > QUEDA || (a.queda ?? 0) > 0.1))) continue;
           // Seixo: miúdo e regular junto da água, um pouco maior para fora.
           const largura = LARGURA_SEIXO * (LARGURA_CARTAO[0] + (LARGURA_CARTAO[1] - LARGURA_CARTAO[0]) * h(4) ** 2) * (0.85 + 0.3 * smoothstep(0, 3, longe));
-          const y = alturaChao(campo, px, pz, semente), [gx, gz] = gradiente(px, pz), molhada = 1 - smoothstep(0.15, MOLHADO, longe + 0.4 * (h(9) - 0.5));
+          const molhada = 1 - smoothstep(0.15, MOLHADO, longe + 0.4 * (h(9) - 0.5));
           deitar(cartoes, px, y, pz, 0, largura, largura, largura, gx, gz);
           tons.push(CARTAO_PEDRA.seixo * VARIANTES_CARTAO_PEDRA + Math.floor(h(6) * VARIANTES_CARTAO_PEDRA) + (h(7) < 0.5 ? 0.5 : 0), h(8), molhada > 0 ? -molhada : 0.3 * h(9));
           anotar(y);
@@ -254,17 +261,17 @@ function seixoDaMargem(x: number, z: number, longe: number, solo: number, encost
   const largo = ruidoValor(x / 9, z / 9, S_BORDA + 3), treme = ruidoValor(x / 1.6, z / 1.6, S_BORDA + 4) - 0.5;
   const ate = MARGEM_LARGA[0] + (MARGEM_LARGA[1] - MARGEM_LARGA[0]) * smoothstep(0.2, 0.8, largo) + 1.6 * treme;
   const zona = smoothstep(-MARGEM_FUNDO, -0.5, longe + 0.8 * treme) * (1 - smoothstep(0.55 * ate, ate, longe));
-  const mansa = (1 - solo) * (1 - smoothstep(0.15, 0.4, encosta)), entrada = smoothstep(0.56, 0.66, ruidoValor(x / 6, z / 6, S_BORDA + 5) + 0.12 * treme);
+  const mansa = (1 - solo) * (1 - smoothstep(0.15, 0.4, encosta)), entrada = smoothstep(0.62, 0.72, ruidoValor(x / 6, z / 6, S_BORDA + 5) + 0.12 * treme);
   return zona * (1 - mansa * (1 - MARGEM_MANSA) * (1 - entrada)) * (1 - smoothstep(ESCORRE[0], ESCORRE[1], encosta));
 }
 
 /** Quanto (0..1) do ponto é pedra solta que o corpo empurra: o chão sem gramado e a margem de seixo. */
-export function pedraSoltaEm(x: number, z: number, semente: number, semGramado: boolean): number {
+export function pedraSoltaEm(x: number, z: number, semente: number, semGramado: boolean, encosta: number): number {
   if (!MONTANHA.ligada || !CHAO_PEDRAS.ligado) return 0;
   if (semGramado) return 1;
   if (somaDaMontanha(x, z, semente) < SOMA_MINIMA) return 0;
   const { borda } = aguaComBordaEm(x, z, semente);
-  return borda > -MARGEM_LARGA[1] - 1 ? seixoDaMargem(x, z, -borda, 0, 0) : 0;
+  return borda > -MARGEM_LARGA[1] - 1 ? seixoDaMargem(x, z, -borda, 0, encosta) : 0;
 }
 
 function tipoDoCartao(sorte: number, inclinado: number, pe: number): TipoCartaoPedra {

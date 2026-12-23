@@ -119,7 +119,7 @@ const CARTAO_VERTICE = `#include <begin_vertex>
           pdMexe += normalize(pdFora + 0.04 * vec2(cos(pdLadoFora), sin(pdLadoFora)) + vec2(1e-4, 0.0)) * (${ABRE.toFixed(2)} * pdPisada);
         }
         // Sob o corpo e no caminho ela fica mais baixa: não cobre as patas.
-        pdPonto *= 1.0 - ${AFUNDA.toFixed(2)} * max(pdPisada, min(1.0, length(pdPassa)));
+        pdPonto *= 1.0 - ${AFUNDA.toFixed(2)} * min(1.0, pdPisada + length(pdLarga));
         // Rente à encosta: o que anda no plano sobe ou desce com ela.
         pdPonto += vec3(pdMexe.x, -dot(pdNormal.xz, pdMexe) / max(pdNormal.y, 0.2), pdMexe.y) / pdLargo;
         transformed = (pdPonto * pdRot) / pdLargo;
@@ -136,7 +136,7 @@ varying vec4 vPedraSolo;
 vec3 corDaPedra(float tom, float paraCima) {
   vec3 cor = mix(uPedraEscura, uPedraClara, clamp(tom * (0.75 + 0.5 * vPedra.y), 0.0, 1.0));
   cor = mix(cor, cor * uPedraQuente, fract(vPedra.y * 7.31));
-  cor = mix(cor, uPedraTerra, clamp(vPedra.z * 0.75 + 0.4 * (1.0 - smoothstep(0.15, 0.5, tom)), 0.0, 0.9));
+  cor = mix(cor, uPedraTerra, clamp(max(vPedra.z, 0.0) * 0.75 + 0.4 * (1.0 - smoothstep(0.15, 0.5, tom)), 0.0, 0.9));
   // Molhada: pela chuva no chão ou pela água ao lado (z negativo).
   cor *= 1.0 - max(0.35 * vPedraSolo.g, 0.45 * clamp(-vPedra.z, 0.0, 1.0));
   return mix(cor, vec3(0.9, 0.94, 1.0), smoothstep(0.12, 0.4, vPedraSolo.r) * smoothstep(0.2, 0.6, paraCima));
