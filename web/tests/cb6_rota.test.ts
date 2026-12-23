@@ -152,8 +152,15 @@ describe('B81 — a rota acaba na mata fechada', () => {
       c.tracar(desenho(via), m, true, []);
       let buscas = 0;
       const procurar = c._procurarSaida.bind(c), limitar = Mundo.prototype.limitarSegmento;
-      c._procurarSaida = (...a) => { buscas++; return procurar(...a); };
-      let barrados = 0;
+      c._procurarSaida = (...a) => {
+        buscas++;
+        const r = procurar(...a);
+        // O caminho novo passa longe de onde o outro foi barrado.
+        for (const b of c._saidaBarrada) for (const p of r) expect(distance(p, b)).toBeGreaterThan(6);
+        if (c._saidaBarrada.length && r.length) comBarrada++;
+        return r;
+      };
+      let barrados = 0, comBarrada = 0;
       const espiao = vi.spyOn(Mundo.prototype, 'limitarSegmento').mockImplementation(function (this: Mundo, a, b, k) {
         const barra = c._saida?.length && c._semFolga && (sempre || barrados < 2);
         if (barra) barrados++;
@@ -161,6 +168,7 @@ describe('B81 — a rota acaba na mata fechada', () => {
       });
       const chegou = ateOFim(c, m, sempre ? 40 : 90);
       espiao.mockRestore();
+      expect(comBarrada).toBeGreaterThan(0);
       if (sempre) expect(buscas).toBe(4);
       else expect([chegou, buscas >= 3, buscas < 6]).toEqual([true, true, true]);
     }
@@ -174,6 +182,26 @@ describe('B81 — a rota acaba na mata fechada', () => {
       expect({ s, porte, chegou: ateOFim(c, m, 60) }).toEqual({ s, porte, chegou: true });
       expect(distance(c.pos, fim)).toBeLessThan(2 * PX);
     }
+  }, 60_000);
+
+  it('o traço que passa do anel e volta por cima de si mesmo é andado até a ponta', () => {
+    let saidas = 0;
+    for (const s of [6, 35, 1, 2, 3, 4]) {
+      const rng = new Rng(s), r = 1.6 + rng.next() * 1.2, dy = rng.range(-0.3, 0.3), xf = 32 + rng.range(0, 1), n = Math.ceil((2 * Math.PI * r) / 0.45);
+      const anel = Array.from({ length: n }, (_, i) => circulo('pedra', 20 + r * Math.cos((i / n) * 2 * Math.PI), 20 + r * Math.sin((i / n) * 2 * Math.PI), 0.3, 2));
+      const m = mundoCom([], anel), c = criatura(s, metros(12, 20 + dy), 1);
+      c.tracar(desenho([c.pos, metros(xf, 20 + dy), metros(20 + r + 0.6, 20 + dy + 0.02), metros(24, 30)]), m, true, []);
+      let longe = 0, em: Vec2[] | null = null;
+      expect(ateOFim(c, m, 40, () => {
+        longe = Math.max(longe, c.pos.x / PX);
+        // Chegando ao traço, o avanço passa para onde o caminho a deixou.
+        if (em && !c._saida) expect(c.rotaT).toBeGreaterThanOrEqual(c._saidaS);
+        em = c._saida?.length === 1 ? c._saida : null;
+        if (em) saidas++;
+      })).toBe(true);
+      expect({ s, ponta: longe > xf - 2 }).toEqual({ s, ponta: true });
+    }
+    expect(saidas).toBeGreaterThan(0);
   }, 60_000);
 
   it('sem saída ela para, e não procura de novo a cada quadro', () => {
