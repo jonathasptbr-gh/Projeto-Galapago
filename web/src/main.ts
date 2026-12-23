@@ -125,7 +125,7 @@ import { pedrasAltasDa, receberFormas, type FormasDaMontanha, type PedraAlta } f
 import { pedirPreparoDoBoot, type PreparoBoot, type WorkerPreparo } from './preparo_boot';
 import { alturaVisivelPeloTeto, copasDeBuffer, type CopaParticula } from './sim/mapa/estatico_janela';
 import { instalarBacias, type Bacia } from './sim/mapa/hidrografia';
-import { temperaturaMedia } from './sim/mapa/temperatura';
+import { temperaturaSobre } from './sim/mapa/temperatura';
 import { resumoDaFlora } from './flora_detalhada';
 import { escolherSemente, urlSemMundo } from './abertura';
 import { VERSAO, iniciarVersao } from './versao';
@@ -433,7 +433,7 @@ const sobrevivencia = criarSobrevivencia({
     const { x, z } = paraCena(corpo.pos);
     const r = world.wolf.root.position;
     return {
-      arC: climaAgora.temperatura, lugarC: temperaturaMedia(x, z, mapaJanela.semente), chuva: climaAgora.chuva,
+      arC: climaAgora.temperatura, lugarC: temperaturaSobre(x, z, mapaJanela.semente, alturaChaoEm({ x, z })), chuva: climaAgora.chuva,
       copa: abrigoEm(r.x, r.z), aguaProf: correSobreAgua() || corpo.saltoDePedra() ? 0 : profundidadeAguaDela(x, z),
       toca: false, luzSolar: tempo.estado().luzSolar,
       mata: amostraChaoVento(r.x, r.z)?.mata ?? 0, // E5b: a mata abriga da chuva
@@ -4707,7 +4707,7 @@ function loop(now: number): void {
       superficieAcc += dtJogo;
       superficieReal += dt;
       if (superficieReal >= CADENCIA_SUPERFICIE && superficieAcc > 0) {
-        superficie.passo(superficieAcc, climaAgora, et.estacao);
+        superficie.passo(superficieAcc, climaAgora, et.estacao, et.posicaoEstacao);
         superficieAcc = 0;
         superficieReal = 0;
         // A água que encheu uma cratera derrete a neve que cai nela (ou que a volta ao jogo pôs ali).
