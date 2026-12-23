@@ -2180,8 +2180,6 @@ export class Corpo {
       this._rodeiaS = -1;
       this._largarSaida();
     }
-    // o pulo a tira do caminho: no pouso ela procura outro
-    if (this.noAr() && this._saida?.length) this._saida = null;
     this._contornoPos = base;
     if (this._rodeiaS < 0 && this._deslizeC && this._contornoPx > this._contato.rodeia_m * mundo.celulaPx) this._rodeiaS = this._depoisDoObstaculo(mundo);
     let novo = this._rodeiaS >= 0 && !this.noAr() ? this._rodear(base, passo, mundo) : this._passoComDesvio(base, this._dirSuave, passo, destino, mundo, contorno);
@@ -2758,7 +2756,8 @@ export class Corpo {
     this._saidaS = this.totalRota;
     if (saida.length) {
       const fim = saida[saida.length - 1];
-      this._saidaS = pontos.reduce((m, a) => (distance(a.p, fim) < distance(m.p, fim) - 0.5 ? a : m)).s;
+      // o primeiro ali (a grade arredonda até 1,42 px): o traço que volta por cima de si mesmo não perde a ponta
+      this._saidaS = pontos.find((a) => distance(a.p, fim) <= 1.5)?.s ?? this._rodeiaS;
     }
     return saida;
   }
