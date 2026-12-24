@@ -2,7 +2,7 @@
  * MA4d: a malha 3D das lajes de um chunk (`lajes_montanha`), numa geometria só:
  * topo, quina gasta em volta e corpo que entra no chão. Puro; roda no Worker.
  */
-import { TOM_MEDIO } from '../pedra_malha';
+import { TOM_MEDIO } from '../pedra_peca';
 import type { MalhaKit } from './kit_rocha';
 import type { Laje } from './lajes_montanha';
 import { hash2 } from './ruido';

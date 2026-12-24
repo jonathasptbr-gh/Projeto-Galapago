@@ -43,6 +43,7 @@ import { formaDaCaida } from './arvore_deitada';
 import { RAIZES_CAIDO, TOPOS_RECENTE, eixoDaCaida } from './caidas';
 import { PREFIXO_RECENTE } from './caidos_malha';
 import { DA_AGUA, PREFIXO_PEDRA, TOPO_DAGUA } from './pedra_malha';
+import { MIUDA_UNICA, TOPO_UNICA, malhaUnica, sementeDoLugar } from './pedra_unica';
 import { clamp01 } from './rng';
 
 /** `travessia` (PT1): não barra nem entra na grade; é a ponte de pedras, de margem a margem (`sim/travessia`). */
@@ -529,6 +530,12 @@ export function colisoresDaFlora(itens: readonly ItemColisor[]): ColisorMundo[] 
     const [sx, sy, sz] = [Math.abs(it.escala[0] ?? 1), Math.abs(it.escala[1] ?? 1), Math.abs(it.escala[2] ?? 1)];
     if (it.pes) {
       for (const p of it.pes) out.push({ tipo: 'pedra', ax: p.x, az: p.z, bx: p.x, bz: p.z, raio: p.raio, altura: p.altura ?? ALTURA_DO_PE * sy });
+    } else if (it.malha.startsWith(PREFIXO_PEDRA.solta)) {
+      // RC1: a pegada da forma dela, comprida ou redonda.
+      const { ux, uz, meia, r } = malhaUnica(sementeDoLugar(it.x, it.z), Number(it.malha.slice(it.malha.lastIndexOf('_') + 1)), Math.max(sx, sz) < MIUDA_UNICA).pegada, c = Math.cos(it.giro), s = Math.sin(it.giro);
+      if (!(r * sx > 0.03)) continue;
+      const dx = (ux * c + uz * s) * meia * sx, dz = (uz * c - ux * s) * meia * sx;
+      out.push({ tipo: 'pedra', ax: it.x - dx, az: it.z - dz, bx: it.x + dx, bz: it.z + dz, raio: r * sx, altura: TOPO_UNICA * sy });
     } else if (it.tipo === 'rocha') {
       const raio = PEDRA.raio * Math.max(sx, sz);
       if (!(raio > 0.03)) continue;

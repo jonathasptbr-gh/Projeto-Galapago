@@ -109,7 +109,7 @@ describe('aquecer as geometrias da flora (lote 8)', () => {
     grupo.add(c.grupo);
     const nomes = new Set(floras[0].flora.grupos.map((g) => `flora:${g.malha}`));
     c.grupo.traverse((o) => {
-      if ((o as THREE.InstancedMesh).isInstancedMesh && o.name.startsWith('flora:')) expect(nomes.has(o.name)).toBe(true);
+      if ((o as THREE.InstancedMesh).isInstancedMesh && o.name.startsWith('flora:') && !o.userData.pedras) expect(nomes.has(o.name)).toBe(true);
     });
   });
 });

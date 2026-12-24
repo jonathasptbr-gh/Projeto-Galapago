@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import { encadearRemendo, remendar } from './remendo';
 import { ALFA_DO_KIT } from './sim/mapa/kit_rocha';
 import { PAREDOES_NOVOS } from './sim/mapa/relevo_opcao';
-import { TOM_MEDIO } from './sim/pedra_malha';
+import { TOM_MEDIO } from './sim/pedra_peca';
 import { GRANITO_GLSL, type DivisaDasRochas } from './sim/mapa/rochas_montanha';
 
 /** O cosseno de um ângulo em graus, no formato do GLSL. */
@@ -120,8 +120,8 @@ vec3 rochaDoKit(sampler2D tex, highp vec3 p, vec3 n, float alfa) {
 /** Faixa de altura (u) em que o tom do alto entra. */
 export const ALTO_DA_MONTANHA = 'smoothstep(30.0, 110.0, ';
 
-/** As malhas pintadas como o paredão: a cor do vértice delas é só um tom (`pedra_malha.TOM_MEDIO`). */
-const PINTADAS = /^(Lajes|Saliencias|Pinaculos|Arcos|Rochedos|Afloramentos|Soleiras|Ombros|Passos|Quebradas|Lavadas|Calhaus)_/;
+/** As malhas pintadas como o paredão: a cor do vértice delas é só um tom (`pedra_peca.TOM_MEDIO`). */
+const PINTADAS = /^(Soltas|Cascalhos|Lajes|Saliencias|Pinaculos|Arcos|Afloramentos|Soleiras|Ombros|Passos|Quebradas|Lavadas|Calhaus)_/;
 export const ehRochaPintada = (malha: string): boolean => PINTADAS.test(malha);
 
 /** O azul da cor da instância que manda ler a tinta do vértice (`aTinta`): a malha é de várias pedras (`sim/pedras_fundidas`). */
