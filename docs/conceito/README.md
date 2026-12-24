@@ -42,9 +42,9 @@ Cada linha já tem o seu item no [roadmap](../ROADMAP.md) (coluna *item*), que d
 | DS1 | 22 | sombra da copa com 1 amostra em vez de 5 (etapa `copas-sombra-1-amostra`): 0,5–1,5 ms estimados, borda da sombra um pouco mais dura | desempenho, item 22 |
 | DS2 | 22 | com o sol baixo a sombra é redesenhada em todo quadro (`SOL_BAIXO`); reaproveitá-la pouparia até ~14 ms ao amanhecer e ao entardecer, estimados | desempenho, item 22 |
 | DS3 | 22 | tronco simplificado no zoom afastado: tronco e galho são 40–55 % dos triângulos da árvore; a etapa `troncos` mede o teto | desempenho, item 22 |
-| DS4 | 22 | um desenho por espécie na janela, juntando os trechos; antes, medir a CPU do `render` | desempenho, item 22 |
+| DS4 | 22 | um desenho por espécie na janela, juntando os trechos; prioridade baixa: no aparelho, lugar com o dobro de chamadas gasta quase a mesma CPU | desempenho, item 22 |
 | DS6 | 22 | grama mais larga e com menos lâminas no zoom afastado, no mesmo volume; esbarra na regra da densidade, então só com o sim do operador | grama |
-| DS7 | 22 | reflexo da água em meia resolução ou reaproveitado: só experimento, com a imagem parada igual e sem fantasma andando | água |
+| DS7 | OT | **água mais barata**, o maior peso do jogo: perto de metade do quadro onde há água na tela, e dois terços disso é o reflexo da cena na margem. Reflexo em meia resolução ou reaproveitado; depois, a cópia da cena e a refração. Opção desligada, imagem parada igual, sem fantasma andando | água |
 | DS8 | GL5 | precisão longe da origem (além de ~20 mil células): sombra do sol, grão do chão, cor sorteada de folhas, grama e flores e a queda das folhas (`glslHash`, por seno); caminho: hash inteiro, como o `aguaHash`. Antes do GL5 ou junto | mundo |
 | DS12 | — | umidade mais esticada, para andar no eixo x trocar de bioma mais depressa | mundo |
 | DS13 | 21 | espécies novas de sub-bosque: giesta (arbusto de flor amarela, no campo) e sabugueiro (arbusto alto de margem, com fruto). A urze já foi para a MA3 | flora |
@@ -52,4 +52,9 @@ Cada linha já tem o seu item no [roadmap](../ROADMAP.md) (coluna *item*), que d
 | LC18 | GL3 | tundra completa, depois dos bolsões frios ([ficha](../estudos/liberdade-biomas/README.md#tundra)) | biomas |
 | LC19 | GL5 | calota de gelo ([ficha](../estudos/liberdade-biomas/README.md#calota)) | biomas |
 | LC20 | GL7 | estepe seca no lugar de savana e deserto ([ficha](../estudos/liberdade-biomas/README.md#estepe-seca-faixa-quente-por-último)) | biomas |
+| DS17 | OT | **medir melhor**: no MAPA DE TESTES, partes da água na encosta, no lago e no chão de pedras, no lugar das etapas de rocha (não pesam); mais blocos no OUTONO, que saiu inconclusivo; e achar por que lago e vagalumes, que beiravam 60, caíram: calor ou código | medição |
+| DS18 | OT | **chão e relevo**: ~1/6 do quadro na encosta e no outono, quase nada na margem; achar o que o material faz por pixel onde não aparece (musgo, folhas, neve, lama, pedra) e pular ali, com a mesma imagem | relevo, desenho |
+| DS19 | OT | **sombra**: cada redesenho custa de 1/7 a 1/4 do quadro, e o sol andando o pede a cada 1 a 3 quadros; na encosta, em todos. Baratear o redesenho: P1 e P2 da [visibilidade](../estudos/visibilidade/README.md), DS1 e a altura medida na parede. Mapa em 4096 e sem pular quadro (operador) | sombra |
+| DS20 | OT | **quadro da troca de janela**: correndo, perde-se quadro em 2 de cada 3 trocas, porque troca, cenário vivo, fogo e a primeira subida das malhas caem juntos; repartir em quadros vizinhos. Com o B102 | desempenho |
+| DS21 | OT | **abertura**: ~15 s até a tela sair, com uma parada de quase 3 s na leitura de um arquivo; achar a causa, repartir ou levar ao Worker; a RC1b ajuda, por baixar menos | boot |
 | DS14 | 22 | ritmo do quadro: o Chrome do Android para em 60 Hz e talvez suba a 120 com o dedo na tela; medir com e sem toque e decidir se trava em 60. `depth: false` no canvas pouparia só memória | desempenho, item 22 |

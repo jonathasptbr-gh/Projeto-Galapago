@@ -5,11 +5,12 @@ Lista única do que fazer, só com o vivo; é a tela do operador. O método est�
 ## Agora
 
 - **Prioridade:** a meta de folga. O operador roda o MAPA DE TESTES no aparelho; a DO1 corta o que ele mostrar. Agora: a água na tempestade, o chão da montanha e os engasgos da corrida.
-- **Em andamento:** subida de barrancos (BG2) e publicação rápida (PB1).
-- **Próximas vagas:** ES1 (escalada), SM1 (sons) e FC1 (modo foco). **Depois, nesta ordem (operador):** barrancos com volume (RT8b), LC6, LC7, LC9 e LC12, LC17, LC13 a LC16, AC11b e AC9b.
-- As 13 decisões da caça: aprovadas como recomendadas.
+
+- **Em andamento:** montanha de pedra fixa (MA4), que a sessão de publicação (PB2) põe no ar; criatura (CR1: B101 já, ES1 depois da montanha); sons (SM1).
+- **Próximas, com o sim do operador:** água da montanha (R47 e R48, por imagens), FL1 com B100. **Em seguida:** LC5b, R46 e FC1.
+- **Depois, nesta ordem (operador):** barrancos com volume (RT8b), LC6, LC7, LC9 e LC12, LC17, LC13 a LC16, AC11b e AC9b.
 - **Varredura de prova**, uma vez, por volta de 2027-01-22, até US$ 50: as áreas que mais mudaram, revisadas por inteiro, com quem tente derrubar cada achado. Limpo: bem menos que 3 achados por mil linhas e nenhum tipo que o gate barra. Erro repetido: trocar a regra que falhou, não somar outra.
-- A gerência abre até **4 sessões de trabalho** ao mesmo tempo, e de preferência 2 ou 3, em áreas separadas (operador). Só não conta a parada na fila de publicação. Publicação em conjunto, uma ou duas por dia; conserto urgente sai na hora.
+- A gerência mantém **2 ou 3 sessões de trabalho** ao mesmo tempo, em áreas separadas, no modelo mais leve que dê conta, e fecha as decisões antes de abrir (operador). Não conta a parada na fila de publicação. Publicação em conjunto, uma ou duas por dia; conserto urgente sai na hora.
 - **As 4 vagas (operador):** conteúdo novo; retoques; bugs; e um otimizador permanente, que corta custo e confere o de cada lote. Retoque novo entra na fila da vaga dele e não interrompe as outras, salvo no que ainda está em construção. Vaga vazia ajuda a fila maior.
 
 ## Decisões pendentes
@@ -54,6 +55,7 @@ Na ordem, com o "sim" do operador; em paralelo, só lotes sem arquivos em comum.
 | ES1 | **Escalada** | três alturas fixas (anda, pula, agarra e puxa), traço que mostra o arco do pulo e o ponto em que não passa, fiel ao caminho, apoio igual ao topo desenhado ([núcleo](conceito/nucleo.md#escalada-decidido-pelo-operador)); antes do foco; opção desligada |
 | FC1 | **Modo foco** | parar o dedo no desenho acinzenta a tela e marca comida, água, abrigo, perigo e rastro nas cores das barras ([núcleo](conceito/nucleo.md#modo-foco-decidido-pelo-operador)); opção desligada |
 | RC1b | **As `Rochas_*` fora do asset** | ninguém mais as planta, e elas ainda são baixadas e aquecidas: tirar de `flora.json` e `flora_estilo.json` |
+| OT | **Fila de otimização** | um lote por linha do [Estacionamento](conceito/README.md#estacionamento), nesta ordem, com a montanha fixa no ar: medir (DS17), água (DS7), chão (DS18), sombra (DS19), troca de janela (B102 e DS20), abertura (DS21) |
 | CP1 | **Câmera próxima: o que falta** | movimento e arbusto colado na câmera ([estudo](estudos/camera-perspectiva/README.md)) |
 | AC11b | **Modo Artístico: cortes** | o modo econômico: pintura com formas, cores e materiais da cena mudados antes do passe; os cortes C1–C12 do [estilo](conceito/estilo.md#cortes-do-modo-artístico); toda mecânica de jogo visível (frutos em destaque). Depois da fila do Natural |
 | AC9b | **Instância em 2 `vec4`** | no lugar da matriz de instância; mexe em todo patch que lê a matriz |
