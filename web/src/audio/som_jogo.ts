@@ -21,10 +21,6 @@ import type { SoproDoBote } from '../sim/sopro';
 import { MotorSom, type Ponto3 } from './motor_som';
 
 export const DEFS_SOM = defsJson;
-type DefPasso = (typeof defsJson.passos.tipos)['grama'];
-/** SM1: o som de antes de um item trocado (só no teste): golpe com `cortes` ou laço; sem arquivo, o coaxo sintetizado. */
-type DefAntigo = { arquivo: string; taxa: number } & Partial<Pick<DefPasso, 'cortes' | 'golpe' | 'corte_hz' | 'ganhos'>>;
-export const SONS_ANTIGOS = defsJson.antigos as Partial<Record<ItemTeste, DefAntigo>>;
 
 /** O que a sobrevivência conta ao som (`Sobrevivencia.sinaisSom`). */
 export interface SinaisSom {
@@ -76,10 +72,6 @@ export const ARQUIVOS_SOM: readonly string[] = [
   'passo_grama', 'passo_pedra', 'passo_folhas', 'passo_neve', 'passo_agua', 'comer', 'gole', 'respiracao', 'ganido',
   'passo_terra', 'ofego', 'mergulho', 'vento_pulo', 'vento', 'passaros', 'insetos', 'sapo', 'rio', 'chuva', 'trovao', 'fogo',
 ];
-/** SM1: os de antes, só para comparar no TESTAR SONS; baixam quando a lista abre. */
-export const ARQUIVOS_ANTIGOS: readonly string[] = [
-  'vento_antigo', 'rio_antigo', 'fogo_antigo', 'passo_folhas_antigo', 'passo_agua_antigo', 'gole_antigo',
-];
 
 /** Quanto (s) um laço toca na sequência e sozinho, e quanto o teste espera um som que ainda baixa. */
 const LACO_NA_FILA_S = 1.8, LACO_SOZINHO_S = 6, ESPERA_SOM_S = 8;
@@ -114,7 +106,7 @@ export class SomJogo {
   private sementeGolpe = 1;
   private readonly ventoDoPulo = new VentoDoPulo(DEFS_SOM.criatura.vento_pulo.forca_cheia, DEFS_SOM.criatura.vento_pulo.metros_cheio, DEFS_SOM.criatura.vento_pulo.piso);
   private readonly trovao = new Trovao(DEFS_SOM.ambiente.trovao.atraso_s, DEFS_SOM.ambiente.trovao.volume_longe);
-  private teste: { itens: readonly ItemTeste[]; antigo: boolean; i: number; t: number; tocou: number; espera: number; fim?: (tocou: boolean) => void } | null = null;
+  private teste: { itens: readonly ItemTeste[]; i: number; t: number; tocou: number; espera: number; fim?: (tocou: boolean) => void } | null = null;
   /** O teste anda no relógio real (o `dt` do jogo é preso em 0,1 s). */
   private testeMs = 0;
   /** Último passo tocado (o teste e o registro leem). */
@@ -135,20 +127,11 @@ export class SomJogo {
     this.motor.camada('fogo', a.fogo.arquivo, true);
     this.motor.camada('respiracao', c.respiracao.arquivo, true, c.respiracao.taxa);
     this.motor.camada('dormir', c.dormir.arquivo, true, c.dormir.taxa, c.dormir.corte_hz);
-    // Os laços de antes: as camadas só montam quando o teste as pede.
-    for (const [item, d] of Object.entries(SONS_ANTIGOS)) {
-      if (!d.cortes && d.arquivo) this.motor.camada(`antigo:${item}`, d.arquivo, item !== 'vento', d.taxa, 16000);
-    }
   }
 
   /** Baixa os sons aos poucos (chamar depois da primeira imagem). */
   carregar(): Promise<void> {
     return this.motor.carregar(ARQUIVOS_SOM);
-  }
-
-  /** Baixa os sons de antes (quem abre a lista do TESTAR SONS). */
-  carregarAntigos(): Promise<void> {
-    return this.motor.carregar(ARQUIVOS_ANTIGOS);
   }
 
   /** Primeiro toque/tecla: o navegador deixa o som sair. */
@@ -165,16 +148,16 @@ export class SomJogo {
     this.motor.setGeral(this.estado.ganhoGeral);
   }
 
-  /** ⚙ › TELEPORTE › TESTAR SONS: um som (o de agora ou o `antigo`) ou, sem `item`, todos em sequência. `fim` diz se tocou (ou se o arquivo não veio). */
-  testar(item?: ItemTeste, antigo = false, fim?: (tocou: boolean) => void): void {
+  /** ⚙ › TELEPORTE › TESTAR SONS: um som ou, sem `item`, todos em sequência. `fim` diz se tocou (ou se o arquivo não veio). */
+  testar(item?: ItemTeste, fim?: (tocou: boolean) => void): void {
     this.acabarTeste(true);
     this.destravar();
     this.motor.calarGolpes();
-    this.teste = { itens: item ? [item] : SEQUENCIA_TESTE, antigo, i: 0, t: 0, tocou: -1, espera: 0, fim };
+    this.teste = { itens: item ? [item] : SEQUENCIA_TESTE, i: 0, t: 0, tocou: -1, espera: 0, fim };
     this.testeMs = performance.now();
   }
 
-  /** O teste acaba com as camadas caladas: as `antigo:*` não são do jogo, e só o teste mexe nelas. */
+  /** O teste acaba com as camadas caladas; o jogo sobe de novo as dele. */
   private acabarTeste(tocou: boolean): void {
     const t = this.teste;
     if (!t) return;
@@ -368,26 +351,21 @@ export class SomJogo {
     this.motor.posicionar(id, p);
   }
 
-  /** O som de um item do teste, no volume que tem no jogo: o de agora ou, no `antigo`, o de antes, no mesmo volume (nos laços, também no mesmo filtro). */
-  private somDoTeste(item: ItemTeste, antigo: boolean, lado: Ponto3): SomDoTeste {
+  /** O som de um item do teste, no volume que tem no jogo. */
+  private somDoTeste(item: ItemTeste, lado: Ponto3): SomDoTeste {
     const A = DEFS_SOM.ambiente, C = DEFS_SOM.criatura, P = DEFS_SOM.passos, W = DEFS_SOM.area;
-    const velho = antigo ? SONS_ANTIGOS[item] : undefined;
-    const golpe = (d: { arquivo: string }, volume: number, varia: number, agora: () => void): SomDoTeste => {
-      if (!velho) return { arquivo: d.arquivo, golpe: agora };
-      if (!velho.cortes) return { arquivo: '', golpe: () => this.motor.coaxar(lado, volume, this.sementeGolpe++) };
-      return { arquivo: velho.arquivo, golpe: () => this.golpe(velho, lado, volume, varia) };
-    };
+    const golpe = (d: { arquivo: string }, toca: () => void): SomDoTeste => ({ arquivo: d.arquivo, golpe: toca });
     const laco = (camada: string, d: { arquivo: string; taxa?: number }, volume: number, corte?: number): SomDoTeste =>
-      ({ arquivo: (velho ?? d).arquivo, camada: velho ? `antigo:${item}` : camada, volume, taxa: (velho ?? d).taxa ?? 1, corte });
+      ({ arquivo: d.arquivo, camada, volume, taxa: d.taxa ?? 1, corte });
     switch (item) {
-      case 'rocar': return golpe(P.rocar, P.rocar.volume, 0.08, () => this.rocar(lado, P.rocar.volume));
-      case 'comer': return golpe(C.comer, C.comer.volume, 0.05, () => this.comer(lado, 1));
-      case 'beber': return golpe(C.beber, C.beber.volume, 0.08, () => this.gole(lado, 1));
-      case 'ganido': return golpe(C.ganido, C.ganido.volume, 0, () => this.ganido(lado));
-      case 'mergulho': return golpe(C.mergulho, C.mergulho.volume, 0.08, () => this.mergulho(lado));
-      case 'vento_pulo': return golpe(C.vento_pulo, C.vento_pulo.volume, 0.05, () => this.soprar(lado, 1));
-      case 'trovao': return golpe(A.trovao, A.trovao.volume, 0, () => this.trovejar(1));
-      case 'sapos': return golpe(A.sapos, A.sapos.volume, 0.1, () => this.coaxo(lado, A.sapos.volume));
+      case 'rocar': return golpe(P.rocar, () => this.rocar(lado, P.rocar.volume));
+      case 'comer': return golpe(C.comer, () => this.comer(lado, 1));
+      case 'beber': return golpe(C.beber, () => this.gole(lado, 1));
+      case 'ganido': return golpe(C.ganido, () => this.ganido(lado));
+      case 'mergulho': return golpe(C.mergulho, () => this.mergulho(lado));
+      case 'vento_pulo': return golpe(C.vento_pulo, () => this.soprar(lado, 1));
+      case 'trovao': return golpe(A.trovao, () => this.trovejar(1));
+      case 'sapos': return golpe(A.sapos, () => this.coaxo(lado, A.sapos.volume));
       case 'respiracao': return laco('respiracao', C.respiracao, C.respiracao.volume);
       case 'dormir': return laco('dormir', C.dormir, C.dormir.volume);
       case 'corredeira': return laco('agua', A.agua, W.agua.volume, W.agua.corte_cheio_hz);
@@ -400,8 +378,7 @@ export class SomJogo {
         const tipo = item.slice(6) as TipoPasso;
         // SM2: três passos andando e três correndo, cada um no volume dele.
         const volume = (n: number): number => (n < ANDANDO_NO_TESTE ? P.volume : P.volume_correndo);
-        return velho?.cortes ? { arquivo: velho.arquivo, golpe: (n) => this.golpe(velho, lado, volume(n), 0.06) }
-          : { arquivo: P.tipos[tipo].arquivo, golpe: (n) => this.passo(tipo, lado, volume(n)) };
+        return { arquivo: P.tipos[tipo].arquivo, golpe: (n) => this.passo(tipo, lado, volume(n)) };
       }
     }
   }
@@ -413,13 +390,13 @@ export class SomJogo {
     const cri = e.criatura;
     // Ao lado da criatura (à direita da câmera), para ouvir que é posicional.
     const lado = { x: cri.x - e.camera.frente.z * 2, y: cri.y, z: cri.z + e.camera.frente.x * 2 };
-    const som = this.somDoTeste(item, t.antigo, lado);
+    const som = this.somDoTeste(item, lado);
     this.motor.calarCamadas();
     this.trovao.esquecer();
     const agora = performance.now();
     const passou = Math.min(0.25, (agora - this.testeMs) / 1000);
     this.testeMs = agora;
-    const falta = !!som.arquivo && !this.motor.pronto(som.arquivo);
+    const falta = !this.motor.pronto(som.arquivo);
     if (falta && t.espera < ESPERA_SOM_S) {
       t.espera += passou;
       return;

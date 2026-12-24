@@ -9,8 +9,8 @@ import {
   type ChaoSom,
 } from '../src/sim/som';
 import { MotorSom } from '../src/audio/motor_som';
-import { ARQUIVOS_ANTIGOS, ARQUIVOS_SOM, DEFS_SOM, SomJogo, SONS_ANTIGOS, type EntradaSom } from '../src/audio/som_jogo';
-import { gruposDoTeste } from '../src/audio/som_ui';
+import { ARQUIVOS_SOM, DEFS_SOM, SomJogo, type EntradaSom } from '../src/audio/som_jogo';
+import { botoesDoTeste } from '../src/audio/som_ui';
 import { passoDoSoproDoBote, soproDoBote, type SoproDoBote } from '../src/sim/sopro';
 import { SOB_DEMANDA } from '../build/service_worker';
 
@@ -212,12 +212,12 @@ describe('AU1 — arquivos e créditos', () => {
 
   it('todo som existe, é pequeno, tem crédito CC0 e baixa sob demanda', () => {
     let total = 0;
-    for (const nome of [...ARQUIVOS_SOM, ...ARQUIVOS_ANTIGOS]) {
+    for (const nome of ARQUIVOS_SOM) {
       const f = path.join(pasta, `${nome}.ogg`);
       expect(fs.existsSync(f), nome).toBe(true);
       const b = fs.statSync(f).size;
       expect(b, nome).toBeLessThan(100 * 1024);
-      if (!ARQUIVOS_ANTIGOS.includes(nome)) total += b;
+      total += b;
       expect(creditos, nome).toContain(`\`${nome}.ogg\``);
       expect(SOB_DEMANDA).toContain(`audio/${nome}.ogg`);
     }
@@ -227,7 +227,7 @@ describe('AU1 — arquivos e créditos', () => {
 
   it('nenhum .ogg sobrando sem uso', () => {
     const ogg = fs.readdirSync(pasta).filter((f) => f.endsWith('.ogg')).map((f) => f.slice(0, -4)).sort();
-    expect(ogg).toEqual([...ARQUIVOS_SOM, ...ARQUIVOS_ANTIGOS].sort());
+    expect(ogg).toEqual([...ARQUIVOS_SOM].sort());
   });
 
   it('todo corte cabe no arquivo dele', () => {
@@ -239,7 +239,7 @@ describe('AU1 — arquivos e créditos', () => {
     const { passos, criatura, ambiente } = DEFS_SOM;
     const golpes = [
       ...Object.values(passos.tipos), passos.rocar, criatura.comer, criatura.beber, criatura.mergulho, criatura.vento_pulo, ambiente.sapos,
-      { ...ambiente.trovao, cortes: [0] }, ...Object.values(SONS_ANTIGOS).flatMap((d) => (d.cortes ? [{ arquivo: d.arquivo, cortes: d.cortes, golpe: d.golpe! }] : [])),
+      { ...ambiente.trovao, cortes: [0] },
     ];
     for (const g of golpes) for (const c of g.cortes) expect(c + g.golpe, `${g.arquivo} ${c}`).toBeLessThanOrEqual(duracao(g.arquivo) + 0.12);
   });
@@ -356,22 +356,20 @@ describe('AU1b — sons mais sutis', () => {
     expect(rampas()[0]).toEqual(['fixo', 0.5, 10]);
   });
 
-  it('SM2: no TESTAR SONS o passo sai nos volumes do jogo, andando e depois correndo, no novo e no antigo', () => {
+  it('SM2: no TESTAR SONS o passo sai nos volumes do jogo, andando e depois correndo', () => {
     let ms = 0;
     const relogio = vi.spyOn(performance, 'now').mockImplementation(() => ms);
     const P = DEFS_SOM.passos;
-    for (const antigo of [false, true]) {
-      const { som, golpes } = jogo();
-      som.motor.pronto = () => true;
-      som.testar('passo:terra', antigo);
-      for (let i = 0; i < 400 && som.testando; i++) {
-        ms += 20;
-        som.quadro(entrada({}));
-      }
-      const d = antigo ? SONS_ANTIGOS['passo:terra']! : P.tipos.terra;
-      const volumes = golpes.map((g) => g.volume / d.ganhos![d.cortes!.indexOf(g.inicio)]);
-      expect(volumes).toEqual([P.volume, P.volume, P.volume, P.volume_correndo, P.volume_correndo, P.volume_correndo].map((v) => expect.closeTo(v)));
+    const { som, golpes } = jogo();
+    som.motor.pronto = () => true;
+    som.testar('passo:terra');
+    for (let i = 0; i < 400 && som.testando; i++) {
+      ms += 20;
+      som.quadro(entrada({}));
     }
+    const d = P.tipos.terra;
+    const volumes = golpes.map((g) => g.volume / d.ganhos[d.cortes.indexOf(g.inicio)]);
+    expect(volumes).toEqual([P.volume, P.volume, P.volume, P.volume_correndo, P.volume_correndo, P.volume_correndo].map((v) => expect.closeTo(v)));
     relogio.mockRestore();
   });
 
@@ -480,16 +478,13 @@ describe('AU1b — sons mais sutis', () => {
     expect([0.5, 1, 0.9, 0.8, 0.7, 0].filter((c) => ja.quadro(1 / 60, c, () => 0) > 0)).toHaveLength(1);
   });
 
-  it('SM1: a lista tem todo som; o trocado traz o novo e o antigo, e o antigo não baixa com o jogo', async () => {
-    const botoes = gruposDoTeste().flatMap((g) => g.botoes);
-    for (const item of SEQUENCIA_TESTE) {
-      const dele = botoes.filter((b) => b.item === item).map((b) => b.antigo);
-      expect(dele, item).toEqual(SONS_ANTIGOS[item] ? [false, true] : [false]);
-    }
+  it('TESTAR SONS: um botão por som, e o último toca todos', () => {
+    const botoes = botoesDoTeste();
+    expect(botoes.map((b) => b.item)).toEqual([...SEQUENCIA_TESTE, undefined]);
     expect(new Set(botoes.map((b) => b.rotulo)).size).toBe(botoes.length);
-    for (const d of Object.values(SONS_ANTIGOS)) if (d.arquivo) expect([...ARQUIVOS_ANTIGOS, ...ARQUIVOS_SOM]).toContain(d.arquivo);
-    expect(ARQUIVOS_SOM.filter((n) => ARQUIVOS_ANTIGOS.includes(n))).toEqual([]);
-    // Aberta a lista com o jogo ainda baixando os dele, os antigos entram na mesma fila.
+  });
+
+  it('o som pedido com outros ainda baixando entra na mesma fila', async () => {
     const pedidos: string[] = [];
     vi.stubGlobal('fetch', (url: string) => {
       pedidos.push(url);
@@ -497,25 +492,23 @@ describe('AU1b — sons mais sutis', () => {
     });
     const m = new MotorSom();
     const jogoTodo = m.carregar(['vento', 'rio']);
-    void m.carregar(['vento_antigo']);
+    void m.carregar(['fogo']);
     await jogoTodo;
     vi.unstubAllGlobals();
-    expect(pedidos.map((u) => u.replace(/^.*audio\/|\.ogg.*$/g, ''))).toEqual(['vento', 'rio', 'vento_antigo']);
+    expect(pedidos.map((u) => u.replace(/^.*audio\/|\.ogg.*$/g, ''))).toEqual(['vento', 'rio', 'fogo']);
   });
 
-  it('SM1: cada botão toca o arquivo dele, o novo e o antigo', () => {
+  it('SM1: cada botão toca o arquivo dele', () => {
     let ms = 0;
     const relogio = vi.spyOn(performance, 'now').mockImplementation(() => ms);
-    for (const b of gruposDoTeste().flatMap((g) => g.botoes)) {
+    for (const b of botoesDoTeste()) {
       if (!b.item) continue;
       const { som, golpes } = jogo();
       som.motor.pronto = () => true;
-      let coaxos = 0;
-      som.motor.coaxar = () => (coaxos++, true);
       const lacos = new Set<string>();
       const camadas = (som.motor as unknown as { camadas: Map<string, { arquivo: string; alvo: number }> }).camadas;
       const fins: boolean[] = [];
-      som.testar(b.item, b.antigo, (tocou) => fins.push(tocou));
+      som.testar(b.item, (tocou) => fins.push(tocou));
       for (let i = 0; i < 600 && som.testando; i++) {
         ms += 20;
         som.quadro(entrada({}));
@@ -523,35 +516,30 @@ describe('AU1b — sons mais sutis', () => {
       }
       expect(som.testando, b.rotulo).toBeNull();
       expect(fins, b.rotulo).toEqual([true]);
-      // Acabado o teste, o jogo não herda a camada de antes.
-      for (const [id, c] of camadas) if (id.startsWith('antigo:')) expect(c.alvo, id).toBe(0);
+      // Acabado o teste, nenhuma camada fica soando.
+      for (const [id, c] of camadas) expect(c.alvo, id).toBe(0);
       const tocou = new Set([...golpes.map((g) => g.arquivo), ...lacos]);
-      const velho = SONS_ANTIGOS[b.item];
-      if (b.antigo && !velho!.arquivo) expect([coaxos > 0, tocou.size]).toEqual([true, 0]);
-      else if (b.antigo) expect([...tocou], b.rotulo).toEqual([velho!.arquivo]);
-      else {
-        expect(tocou.size, b.rotulo).toBe(1);
-        expect(ARQUIVOS_SOM).toContain([...tocou][0]);
-      }
+      expect(tocou.size, b.rotulo).toBe(1);
+      expect(ARQUIVOS_SOM).toContain([...tocou][0]);
     }
     // Desligar o som no meio também cala a camada; o arquivo que não vem encerra o teste com aviso, e a sequência passa por todos.
     const { som } = jogo();
     som.motor.pronto = () => true;
-    som.testar('vento', true);
+    som.testar('vento');
     som.quadro(entrada({}));
-    const antigo = (som.motor as unknown as { camadas: Map<string, { alvo: number; taxa: number }> }).camadas.get('antigo:vento')!;
-    expect(antigo.alvo).toBeGreaterThan(0);
+    const vento = (som.motor as unknown as { camadas: Map<string, { alvo: number; taxa: number }> }).camadas.get('vento')!;
+    expect(vento.alvo).toBeGreaterThan(0);
     som.definir({ ligado: false });
     som.quadro(entrada({}));
-    expect([antigo.alvo, som.testando]).toEqual([0, null]);
+    expect([vento.alvo, som.testando]).toEqual([0, null]);
     som.definir({ ligado: true });
     som.motor.pronto = () => false;
     const veio: boolean[] = [];
-    som.testar('vento', true, (tocou) => veio.push(tocou));
+    som.testar('vento', (tocou) => veio.push(tocou));
     for (let i = 0; i < 1000 && som.testando; i++) {
       ms += 20;
       som.quadro(entrada({}));
-      expect(antigo.alvo).toBe(0);
+      expect(vento.alvo).toBe(0);
     }
     expect(veio).toEqual([false]);
     som.motor.pronto = () => true;

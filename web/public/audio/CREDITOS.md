@@ -43,17 +43,3 @@ Editorial), digitalizada e publicada em CC0 no Archive.org.
 | `chuva.ogg` | chuva | AMB Rain Loop 1 | Kresiek the Furry (XeonFolf) | <https://opengameart.org/content/amb-rain-loop-1> | CC0 |
 | `passaros.ogg` | pássaros de dia | Ambient Bird Sounds | isaiah658 | <https://opengameart.org/content/ambient-bird-sounds> | CC0 |
 | `insetos.ogg` | insetos à noite | Crickets Ambient Noise - loopable | Wolfgang_ (Ted Kerr) | <https://opengameart.org/content/crickets-ambient-noise-loopable> | CC0 |
-
-## Os de antes, só para comparar no TESTAR SONS
-
-Do OpenGameArt; o jogo não os usa e saem quando os novos forem aprovados.
-
-| arquivo | obra original | autor | página | licença |
-|---|---|---|---|---|
-| `vento_antigo.ogg`, `rio_antigo.ogg` | Park ambiences | Thimras | <https://opengameart.org/content/park-ambiences> | CC0 |
-| `fogo_antigo.ogg` | Fire Crackling | AntumDeluge | <https://opengameart.org/content/fire-crackling> | CC0 |
-| `passo_folhas_antigo.ogg` | 20 Rustles of dry leaves | qubodup | <https://opengameart.org/content/20-rustles-dry-leaves> | CC0 |
-| `passo_agua_antigo.ogg`, `gole_antigo.ogg` | Water Splash and sand footsteps | Peludo | <https://opengameart.org/content/water-splash-and-sand-footsteps> | CC0 |
-
-O coaxo de antes é sintetizado na hora (`coaxar`, em `audio/motor_som.ts`):
-obra própria do projeto, CC0.

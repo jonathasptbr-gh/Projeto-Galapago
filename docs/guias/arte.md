@@ -168,7 +168,7 @@ Gravações reais de natureza, macias e próximas, como num documentário: posic
 
 **Conferir:** ⚙ › TELEPORTE › **TESTAR SONS** abre a lista, com um botão por som e todos em sequência.
 
-- Cada um sai no volume que tem no jogo (o passo, três vezes andando e três correndo); no trocado, NOVO e ANTIGO se comparam no mesmo volume.
+- Cada um sai no volume que tem no jogo (o passo, três vezes andando e três correndo).
 - Também LEVAR A UMA CORREDEIRA, SOPRO DO PULO AGORA e `__GALAPAGO__.som()`. Testes `som.test.ts` e `r30_som_ambiente.test.ts`.
 
 ## Modelo 3D pronto
