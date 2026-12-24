@@ -28,12 +28,12 @@ Cada uma só muda com o operador (regra do operador).
 - **O roadmap é a lista única.** O operador aprova um item; o agente executa até o fim (código, teste, guia, roadmap, commit e publicação) e só para em **decisão de design**, **gasto** ou **mudança de escopo**.
 - **Conceito antes da fila:** nenhum item entra sem o conceito polido com o operador; versão crua é execução barata de um conceito sólido, não conceito raso.
 - **Camadas** esqueleto → músculo → pele: detalhe que aparece no meio vai para o Estacionamento do roadmap com uma linha, e o trabalho segue.
-- **Uma sessão = um lote:** publica, relata e para.
+- **Uma sessão = um lote:** entrega o ramo verde e revisado, relata e para. Com sessão de publicação aberta, quem publica é ela; sem ela, a própria sessão.
 - **Papéis** ([detalhe](docs/PROTOCOLO-AGENTES.md#papéis)):
 
 | papel | faz | lê ao abrir |
 |---|---|---|
-| trabalho | executa um lote, passa-o pela [revisão](docs/PROTOCOLO-AGENTES.md#revisar), publica e relata | este contrato, §Começar, §Verificar, §Documentar, §Revisar e §Publicar do protocolo, a linha do item, o guia do sistema |
+| trabalho | executa um lote, passa-o pela [revisão](docs/PROTOCOLO-AGENTES.md#revisar), entrega o ramo (ou publica, sem sessão de publicação) e relata | este contrato, §Começar, §Verificar, §Documentar, §Revisar e §Publicar do protocolo, a linha do item, o guia do sistema |
 | gerência | mantém §Agora e §Bugs do roadmap e abre sessões; não escreve código | roadmap, §Executar ou delegar, §Publicar, §Relatar, §Papéis e §Abrir uma sessão |
 | direção | mantém foco, camadas, Estacionamento e conceito; não escreve código | conceito e roadmap |
 
