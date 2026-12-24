@@ -195,7 +195,7 @@ Arquivos: `atributos_compactos.ts`, `recorte_chunks.ts`, `recorte_flora.ts`
 
 Arquivos: `lajes_view.ts`, `sim/mapa/lajes_montanha.ts`, `sim/mapa/laje_malha.ts`, `sim/mapa/kit_rocha.ts`, `sim/mapa/montanha_pedra.ts`, `sim/mapa/malha_pedra.ts`, `chao_pedras_view.ts`, `sim/mapa/chao_pedras.ts`, `sim/pedra_cartao.ts`, `sim/pedra_laje.ts`, `sim/pedras_soltas.ts`
 
-Onde não há gramado, o chão da [montanha](mundo.md#montanha) é rocha firme coberta de cascalho miúdo, com uma ou outra pedra destacada, pequena. Só há lá e, com a [SERRA VIVA](mundo.md#serra-viva), na serra. Não barra nem muda o chão; no jogo só mexe no ritmo do passo, no deslizamento.
+Onde não há gramado, o chão da [montanha](mundo.md#montanha) é rocha firme coberta de cascalho miúdo, com uma ou outra pedra destacada, pequena. Só há lá e, pouco, na [serra](mundo.md#serra). Não barra nem muda o chão; no jogo só mexe no ritmo do passo, no deslizamento.
 
 - **Chão firme** (`lajeDoChao`): lajes rentes de contorno irregular, com fenda fina e falhada. É uma textura de normal, tom e fenda que o shader do terreno lê no chão de pedra: a luz mostra o relevo, o chão continua plano, e nada nele se mexe.
 - **Lajes grandes** (`lajes_montanha.ts`): placas maciças de 2 a 8 u, com beira quebrada e degrau baixo (`DEGRAU_MAX`), assentadas no plano do chão, acima de todo vértice dele, do pé ao cume e na parede. Cobrem mais quanto mais alto (`PARTE`); o cascalho fica nas frestas e nos pés de encosta.

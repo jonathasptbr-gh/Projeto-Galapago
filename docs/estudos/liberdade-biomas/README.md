@@ -18,13 +18,12 @@ Fonte dos itens LC, pelos [princípios](../../conceito/estilo.md#princípios) do
 
 ## Serra: o que falta
 
-- **Já existe** (opção SERRA VIVA): a charneca de capim curto, urze, zimbro, pedra que aflora, árvore torta e castelo de pedra ([mundo](../../guias/mundo.md#serra-viva)).
+- **Já existe:** degraus de rocha e coroa de pedra, urzal, capim dourado, moitas no abrigo, pinheiro só, árvore torta e poça na laje ([mundo](../../guias/mundo.md#serra)).
 - **Chão e água:** olho-d'água que escorre na laje.
-- **Plantas:** capim-de-tufo (cobertura), giesta (flor amarela), líquen e musgo (cor da pedra).
-- **Animais:** borboleta na urze, pássaro de chão que levanta voo; depois, cabra e águia.
+- **Plantas:** líquen e musgo (cor da pedra).
+- **Animais:** pássaro de chão que levanta voo, lagarto na pedra ao sol; depois, cabra e águia.
 - **Clima, som e luz:** vento mais forte e grave, sombra de nuvem correndo no chão, geada cedo.
-- **Interação:** urze solta pólen ao passar; pedra solta rola; pássaro escondido estoura do capim; poça rasa na laje dá de beber; galho seco estala.
-- **Peças:** novas: 2 (giesta, capim-de-tufo).
+- **Interação:** urze solta pólen ao passar; pedra solta rola; pássaro escondido estoura do capim; a poça da laje dá de beber; galho seco estala.
 - **No jogo:** vista larga e exposição ao frio.
 - **Modelo real:** charneca subalpina, com arbusto anão dominante, e campos de blocos: [USGS](https://www1.usgs.gov/csas/nvcs/unitDetails/860272), [Serviço Florestal](https://www.fs.usda.gov/wildflowers/regions/intermountain/HighlineTrail/alpine.shtml).
 

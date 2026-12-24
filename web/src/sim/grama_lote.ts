@@ -211,6 +211,8 @@ export interface OpcoesInstanciar {
    * `TRILHO_RALEIA` dos fios (sobra o tapete baixo, ralo) e as flores.
    */
   gastarNaAgua?: (x: number, z: number) => number;
+  /** O ponto está debaixo de planta fechada (a urze da serra)? Ali nasce o tapete, e não a cerda, que não se veria. */
+  sobPlanta?: (x: number, z: number) => boolean;
   /** LC5: quantas vezes a chance da flor vale no lugar (a clareira da mata). */
   florir?: (x: number, z: number) => number;
   /** N3b: os cartões da beira (junco e ciperácea), já abertos em molhos. */
@@ -502,6 +504,9 @@ export function instanciarGrama(
     tufos = tufos.filter((t) => ruidoValor(t.x / 0.21, t.z / 0.21, S_GASTO) >= TRILHO_RALEIA * gastar(t.x, t.z));
     flores = flores.filter((fl) => gastar(fl.x, fl.z) < 0.15);
   }
+
+  const sobPlanta = opcoes.sobPlanta;
+  if (sobPlanta) tufos = tufos.filter((t) => !sobPlanta(t.x, t.z));
 
   const recentes = opcoes.recentes;
   if (recentes) {

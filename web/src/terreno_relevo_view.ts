@@ -33,7 +33,6 @@ import { LARGURA_BANCO } from './sim/mapa/hidrografia';
 import { MONTANHA } from './sim/mapa/montanha';
 import { blocosNoCampo } from './sim/mapa/relevo';
 import { PAREDOES_NOVOS } from './sim/mapa/relevo_opcao';
-import { SERRA_VIVA } from './sim/mapa/serra_viva';
 import { ALTO_DA_MONTANHA, COR_LAJE, COR_LAJE_ESCURA, ROCHA_MONTANHA_GLSL, UNIFORMS_ROCHAS, cosGraus } from './rocha_montanha_view';
 import { RELEVO_NOVO } from './sim/mapa/relevo_opcao';
 import { COBRE_LAJE, LADO_LAJE, lajeDoChao } from './sim/pedra_laje';
@@ -613,14 +612,12 @@ const ROCHA_MONTANHA = `corBioma *= luzBioma;
           }
         }`;
 
-/** Na serra nova não há clareira de terra: a marca de rocha do vértice (`relevo_chunk.MARCA_DA_SERRA`) a apaga. */
+/** Na serra não há clareira de terra: a marca de rocha do vértice (`relevo_chunk.MARCA_DA_SERRA`) a apaga. */
 const CLAREIRA_NA_SERRA = [
   'float pesoTerra = grama * faceUp * uChaoTerraForca;',
   'float pesoTerra = grama * faceUp * uChaoTerraForca * (1.0 - serraMarca);',
 ] as const;
-const MARCA_NO_CHAO = [
-  ['float leitoMarca = 1.0;', 'float leitoMarca = 1.0;\n      float serraMarca = smoothstep(0.02, 0.07, vPesosBioma.y);'],
-] as const;
+const MARCA_NO_CHAO = ['float leitoMarca = 1.0;', 'float leitoMarca = 1.0;\n      float serraMarca = smoothstep(0.02, 0.07, vPesosBioma.y);'] as const;
 /** A clareira de terra do estilo (`chao_view`) só pinta o gramado da montanha, e com a terra dela; na pedra e na terra ralas ela seria uma nódoa lisa. */
 const CLAREIRA_NA_MONTANHA = [
   'cor = mix(cor, terraSolta, terraRota);',
@@ -663,7 +660,7 @@ const TERRA_NO_BARRANCO = `float btFace = 1.0 - smoothstep(${cosGraus(46)}, ${co
         }
         `;
 
-/** LC2: a tinta quente e fria do gramado quase não pega na pedra da serra viva. Antes da luz: a parede da montanha, que vem depois, já desconta a tinta dela. */
+/** A tinta quente e fria do gramado quase não pega na pedra da serra. Antes da luz: a parede da montanha, que vem depois, já desconta a tinta dela. */
 const SEM_TINTA_NA_SERRA = `corBioma /= mix(vec3(1.0), max(estiloTinta(estiloQuente(vChaoXZ)), vec3(0.3)), 0.8 * pesoFino.y FORA_DA_MONTANHA);
         corBioma *= luzBioma;`;
 
@@ -678,8 +675,7 @@ const FUNDO_DA_FENDA = [
 
 /** O código da cor do chão; na MONTANHA, com a rocha dela e com a encosta decidida pela cobertura (a soma dos pesos diz quanto o ponto é de montanha: `SOMA_NA_MONTANHA`). */
 function fragmentoDoChao(): string {
-  const nova = SERRA_VIVA.nova ? MARCA_NO_CHAO.reduce((t, [de, para]) => t.replace(de, para), FRAGMENTO_CODIGO) : FRAGMENTO_CODIGO;
-  const base = SERRA_VIVA.ligada ? nova.replace('corBioma *= luzBioma;', SEM_TINTA_NA_SERRA) : nova;
+  const base = FRAGMENTO_CODIGO.replace(...MARCA_NO_CHAO).replace('corBioma *= luzBioma;', SEM_TINTA_NA_SERRA);
   const codigo = RELEVO_NOVO.ligada
     ? base.replace(ROCHA_DA_ENCOSTA, '').replace(ANTES_DA_AGUA, TERRA_NO_BARRANCO + ANTES_DA_AGUA) : base;
   if (!MONTANHA.ligada) return codigo.replaceAll(' FORA_DA_MONTANHA', '');
@@ -703,8 +699,8 @@ function texturaDaLaje(): THREE.DataTexture {
   return tex;
 }
 
-/** LC2: o chão de pedra da serra viva, quente e perto da terra: o cinza azulado de sempre, em mancha entre o capim, parecia água, e a tinta fria do gramado o fazia parecer de novo (`SEM_TINTA_NA_SERRA`). */
-const COR_SERRA_VIVA = ['#857f74', '#968c7c'] as const;
+/** O chão de pedra da serra, quente e perto da terra: o cinza azulado de sempre, em mancha entre o capim, parecia água, e a tinta fria do gramado o fazia parecer de novo (`SEM_TINTA_NA_SERRA`). */
+const COR_DA_SERRA = ['#857f74', '#968c7c'] as const;
 
 /**
  * Acrescenta ao material do chão (DEPOIS de `criarChao`) a mistura de
@@ -713,7 +709,7 @@ const COR_SERRA_VIVA = ['#857f74', '#968c7c'] as const;
  */
 export function comBiomasRelevo(mat: THREE.Material, borda = BORDA_PADRAO): Record<string, THREE.IUniform> {
   const cores = (i: 0 | 1): THREE.Color[] =>
-    SIMBOLOS_PESO.map((s) => new THREE.Color((SERRA_VIVA.ligada && s === '^' ? COR_SERRA_VIVA : coresDe(s))[i]));
+    SIMBOLOS_PESO.map((s) => new THREE.Color((s === '^' ? COR_DA_SERRA : coresDe(s))[i]));
   const uniforms: Record<string, THREE.IUniform> = {
     uBiomaA: { value: cores(0) },
     uBiomaB: { value: cores(1) },
@@ -752,7 +748,7 @@ export function comBiomasRelevo(mat: THREE.Material, borda = BORDA_PADRAO): Reco
     fragmentoDecl: NO_QUADRADO + (MONTANHA.ligada ? `${FRAGMENTO_DECL}\nuniform sampler2D tLaje;\n${ROCHA_MONTANHA_GLSL}` : FRAGMENTO_DECL),
     fragmento: [
       ['#include <map_fragment>', fragmentoDoChao()],
-      ...(SERRA_VIVA.nova ? [CLAREIRA_NA_SERRA] : []),
+      CLAREIRA_NA_SERRA,
       ...(MONTANHA.ligada ? [CLAREIRA_NA_MONTANHA, PISADA_NA_MONTANHA, ['#include <normal_fragment_begin>', NORMAL_DA_LAJE] as const] : []),
       // A2: o alfa da cena marca o leito sob a água (a lâmina só desvia o que é leito).
       ['#include <opaque_fragment>', '#include <opaque_fragment>\n      gl_FragColor.a = leitoMarca;'],

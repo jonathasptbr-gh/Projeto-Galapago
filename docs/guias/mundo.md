@@ -55,14 +55,14 @@ Colinas, barrancos, ravinas e desníveis fora da montanha, em todo mundo.
 - **Formas:** colina de 3 a 8 u (`colinaDaCelula`), às vezes com um lado cortado em barranco; barranco na beira do rio; ravina de 2 a 4 u que desce até a água (`ravinaDaCelula`); ondas de até ~2 u em toda parte; degraus na serra baixa. Perto do início tudo é mais suave.
 - **Passagem:** sempre há caminho a pé e nada prende (`rt8_passagem.test.ts`). A parede é de terra em faixas (na serra, de rocha), com raízes na quina da de terra e sem planta de chão nem moita (`encostaSemPlanta`); a grama só falta na parede.
 
-## Serra viva
+## Serra
 
-Arquivos: `sim/mapa/serra_viva.ts`, `sim/mapa/lugares_serra.ts`, `sim/zimbro.ts`, `sim/mapa/serra_nova.ts`, `sim/mapa/bancadas_serra.ts`
+Arquivos: `sim/mapa/serra.ts`, `sim/mapa/zonas_serra.ts`, `sim/mapa/grade_memo.ts`, `sim/mapa/lugares_serra.ts`, `sim/zimbro.ts`
 
-A serra coberta como charneca, só com **SERRA VIVA** ligada em ⚙ (nasce desligada; trocar recarrega). O chão não muda de altura; desligada, tudo é o de sempre. TELEPORTE › SERRA leva ao topo, à encosta, à borda com a mata e à passagem para a montanha.
-- **Cobertura** (`coberturaDaSerra`): capim, terra ou rocha, pela exposição (altura e vento), umidade (dobra e água) e inclinação. O capim é ralo, curto e seco no exposto e alto na dobra; sob a urze não há fio. O chão nu leva a pedra miúda da montanha (`chao_pedras.ts`).
-- **Ilha pequena** (`LARGA`): com pouca serra em volta, ela não é exposta: a grama e a mata do vizinho sobem por cima dela. **Pedra e castelo:** na [arte](arte.md#pedras-da-serra-viva). **Plantas:** na [flora](flora.md#arbustos-plantas-de-chão-e-cogumelos).
-- **SERRA NOVA** (opção desligada, liga a da serra viva): degraus de rocha atravessados ao vento (`bancadas_serra`), com pinheiro só, que seguem raros pelo pé da montanha; entre eles, as `zonasDaSerra`, sem terra nua. Bichos do campo, urze que queima mais, poça na laje ([estudo](../estudos/serra/README.md)).
+**Um jardim baixo penteado pelo vento, entre degraus de rocha**, de vista aberta. Uma planta cede a outra, nunca à terra nua. TELEPORTE › SERRA leva ao topo, à encosta, à borda com a mata e à passagem para a montanha.
+- **Zonas** (`zonasDaSerra`): a rocha aflora em degraus atravessados ao vento, a cada `ENTRE_FIADAS`. De um ao outro, sempre: o abrigo ao pé da face (zimbro, giesta, framboesa, mirtilo), o urzal, o capim dourado e a relva curta. O ruído só entorta as beiras. A `GradeMemo` guarda as zonas por nó.
+- **Degraus** (`bancadasNaArea`): blocos rachados que se sobem andando e entram na relva de um lado; às vezes um pinheiro só na ponta. Seguem raros pelo pé da montanha, até `PE_ATE`. No topo, a coroa ([arte](arte.md#pedras-da-serra)).
+- **Lugar** (`expostoEm`, `umidoEm`): o alto e a encosta de frente para o vento são secos; na dobra úmida a urze cede ao capim verde e ao bosquete. A **ilha pequena** (`LARGA`) segue o vizinho. Bichos do campo, urze que queima mais, poça na laje.
 
 ## Montanha
 

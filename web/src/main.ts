@@ -75,7 +75,7 @@ import { encostaSemPlanta, pesoDaMontanha } from './sim/mapa/montanha';
 import { PAREDOES_NOVOS } from './sim/mapa/relevo_opcao';
 import { MATA_ZONAS, naClareira, pisoDaMata, sombraNaZona } from './sim/mapa/mata_zonas';
 import { PARADAS_DA_MATA, lugarDaMata } from './sim/mapa/lugares_mata_zonas';
-import { SERRA_VIVA, serraEm } from './sim/mapa/serra_viva';
+import { serraEm } from './sim/mapa/serra';
 import { pedraSoltaEm } from './sim/mapa/chao_pedras';
 import { chunksDasLajes } from './sim/mapa/chao_pedras';
 import { alturaDaLajeEm, lajeSob, versaoDasLajes } from './sim/mapa/lajes_montanha';
@@ -337,7 +337,7 @@ const respingosAgua = new RespingosAguaView(scene);
 const ventoVisivel = new VentoVisivelView(scene);
 /** R22: o vapor do vento e a folha e a grama que ele leva. */
 const arVento = new ArVentoView(scene, paletaLinear(particulasJson.folhas.cores), superficieJson.visual.grama.cores);
-/** MA3b: o cascalho que a pata joga para trás e o do deslizamento (na montanha e, com a SERRA VIVA, na serra). */
+/** MA3b: o cascalho que a pata joga para trás e o do deslizamento (na montanha e na serra). */
 let pedrasSoltas: PedrasSoltasView | null = null;
 const chaoDasPedras = {
   // O leito, não a lâmina: a pedra que cai na água afunda.
@@ -1834,8 +1834,8 @@ const mundoMicro: MundoMicroView = {
   entorno: (x, z, raio) => !coordenador?.workerAtivo || coordenador.workerFalhou || esperaBacias.pronto(x, z, raio, mapaJanela?.semente ?? 42),
   // R6: larvas e insetos na casca do tronco caído antigo.
   troncoAntigo: (x, z) => troncoAntigoEm(caidasDaJanela(), x, z),
-  // Serra nova: abelha, borboleta, cigarra, rato e ave de chão no urzal; o canto deles vem junto.
-  coberta: (x, z) => SERRA_VIVA.nova && serraEm(x, z, mapaJanela?.semente ?? 42) > 0.5,
+  // Serra: abelha, borboleta, cigarra, rato e ave de chão no urzal; o canto deles vem junto.
+  coberta: (x, z) => serraEm(x, z, mapaJanela?.semente ?? 42) > 0.5,
   // LC5: borboleta, abelha e grilo na clareira; esquilo, cigarra e rato no bosque; o canto vem junto.
   relva: relvaDaMata,
   // R18: fugindo de um abalo, o bicho do chão procura a consulta única de esconder-se.
@@ -3105,7 +3105,7 @@ for (const [botao, nome, forma] of [['testeColina', 'LEVAR A UMA COLINA', 'colin
     }, 60);
   });
 }
-// LC2 (TELEPORTE › LUGARES): a serra, uma parada por toque, com a SERRA NOVA ligada ou não (para comparar).
+// LC2 (TELEPORTE › LUGARES): a serra, uma parada por toque.
 {
   const NOME = { topo: 'NO TOPO', encosta: 'NA ENCOSTA', borda: 'NA BORDA COM A MATA', montanha: 'NA PASSAGEM PARA A MONTANHA' } as const;
   let vez = 0;
@@ -3123,7 +3123,7 @@ for (const [botao, nome, forma] of [['testeColina', 'LEVAR A UMA COLINA', 'colin
       porNoPonto(p.x, p.z);
       corpo.olhar = v2(p.olhar[0], p.olhar[1]);
       rig.yaw = yawAtrasDe(p.olhar);
-      b.textContent = `SERRA: ${NOME[parada]}${SERRA_VIVA.nova ? '' : ' · SERRA NOVA DESLIGADA'}`;
+      b.textContent = `SERRA: ${NOME[parada]}`;
     }, 60);
   });
 }
@@ -3654,8 +3654,8 @@ function novoWorkerPreparo(): Worker {
   const w = new Worker(new URL('./prefetch_worker.ts', import.meta.url), { type: 'module' });
   // FL1: o fator do chão da mata, antes de qualquer pedido (as mensagens chegam em ordem).
   w.postMessage({ fatorChaoMata: CHAO_MATA.fator });
-  // LC2 e LC5: e a mesma serra e a mesma mata.
-  w.postMessage({ serraViva: SERRA_VIVA.ligada, serraNova: SERRA_VIVA.nova, mataZonas: MATA_ZONAS.ligada, paredoesNovos: PAREDOES_NOVOS.ligada });
+  // LC5 e MA4: e a mesma mata e a mesma montanha.
+  w.postMessage({ mataZonas: MATA_ZONAS.ligada, paredoesNovos: PAREDOES_NOVOS.ligada });
   return w;
 }
 

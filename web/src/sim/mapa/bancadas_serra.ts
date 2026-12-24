@@ -1,5 +1,5 @@
 /**
- * AS BANCADAS DA SERRA NOVA: a rocha em camadas que sai do chão em degraus
+ * AS BANCADAS DA SERRA: a rocha em camadas que sai do chão em degraus
  * atravessados ao vento. O lado do vento sobe rente à relva e entra nela; o
  * lado abrigado quebra em blocos encaixados, com degraus mais baixos na frente
  * e pedras caídas adiante. No topo de cada serra, a coroa de pedra.
@@ -16,8 +16,8 @@ import { chaveDoMundo, pesoDaMontanha, somaDaMontanha } from './montanha';
 import { CASTELO, castelosNaArea, type Castelo } from './pedras_serra';
 import { distanciaDaAguaDoRelevo } from './relevo';
 import { sal } from './campo';
-import { ENTRE_FIADAS, SERRA_VIVA, expostoEm, naFiada, pontoDaFiada, rumoDasFiadas, serraEm } from './serra_viva';
-import { TRECHO, afloraEm, degrauDoTrecho } from './serra_nova';
+import { ENTRE_FIADAS, expostoEm, naFiada, pontoDaFiada, rumoDasFiadas, serraEm } from './serra';
+import { TRECHO, afloraEm, degrauDoTrecho } from './zonas_serra';
 import { clamp01, hash2, smoothstep } from './ruido';
 
 const S_BANCO = 64063;
@@ -214,7 +214,7 @@ const DOIS = 0.35;
 /** As células (`x,z`) dos pinheiros solitários do retângulo: na ponta do degrau, do lado abrigado, longe da pedra e do castelo. */
 export function pinheirosNaArea(x0: number, z0: number, x1: number, z1: number, semente: number): Set<string> {
   const out = new Set<string>();
-  if (!SERRA_VIVA.nova || !Number.isFinite(semente)) return out;
+  if (!Number.isFinite(semente)) return out;
   const s = sal(S_BANCO + 17, semente), r = rumoDasFiadas(semente);
   for (const [k, i] of trechosNaArea(x0, z0, x1, z1, semente)) {
     const h = (q: number): number => hash2(k * 32 + q, i, s), degrau = degrauDoTrecho(k, i, semente);
@@ -249,9 +249,9 @@ function trechosNaArea(x0: number, z0: number, x1: number, z1: number, semente: 
 
 const pedrasDoTrecho = (k: number, i: number, semente: number): Laje[] => guardado(`${k},${i}`, semente, () => fazerTrecho(k, i, semente));
 
-/** As pedras da serra nova que podem tocar o retângulo. */
+/** As pedras da serra que podem tocar o retângulo. */
 export function bancadasNaArea(x0: number, z0: number, x1: number, z1: number, semente: number): Laje[] {
-  if (!SERRA_VIVA.nova || !Number.isFinite(semente)) return [];
+  if (!Number.isFinite(semente)) return [];
   const out: Laje[] = [], toca = (l: Laje): boolean => l.x + l.raio > x0 && l.x - l.raio < x1 && l.z + l.raio > z0 && l.z - l.raio < z1;
   for (const [k, i] of trechosNaArea(x0, z0, x1, z1, semente)) for (const l of pedrasDoTrecho(k, i, semente)) if (toca(l)) out.push(l);
   for (const c of castelosNaArea(x0, z0, x1, z1, semente)) for (const l of coroaDoCastelo(c, semente)) if (toca(l)) out.push(l);
