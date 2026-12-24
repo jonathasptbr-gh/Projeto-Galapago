@@ -86,7 +86,7 @@ inteira, inclusive a parte que aparece: a proposta poupa menos que isso.
 - **Por quê:** 105 a 261 mil fragmentos por quadro na beira d'água, boa parte multiplicando a cor por 1.
 - **Ganho:** no máximo o custo da etapa `grama-sem-sombra-junco`, só perto de junco.
 - **Risco à imagem:** nenhum, com a borda do corte além da largura.
-- **Depende de:** nada; por ser na água, entra como opção desligada até o operador aprovar.
+- **Depende de:** nada.
 
 ### P8 — Bichos fora da vista sem matriz nem subida
 

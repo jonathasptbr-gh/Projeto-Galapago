@@ -165,8 +165,6 @@ Ela **vira cachoeira** se a altura cabe no limite da decisão 6; se não cabe, a
 
 ## Água de altitude
 
-Como toda mudança na água, entra como opção desligada até o operador aprovar (regra do operador).
-
 - **Nascentes:** fonte de cada afluente; vazão sazonal quando o GL2 existir (cheia de degelo na primavera, fio no fim do verão).
 - **Lagos de circo:** raio 6–15 u, fundo de 1–2 u, nível = a soleira do circo; transbordam por ela numa queda. Água parada e escura, beira de pedra e cascalho, sem junco acima da linha de árvore.
 - **Lago de altitude:** o terminal de uma bacia dentro do núcleo. É o lago de hoje com beira de montanha: menos pântano, mais cascalho e laje.

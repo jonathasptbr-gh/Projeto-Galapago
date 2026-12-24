@@ -19,8 +19,8 @@ Cada uma só muda com o operador (regra do operador).
 - **Desempenho:** resolução travada em 720p no lado curto; pré-passe da grama é padrão. A meta de ~250 mil triângulos e menos de 150 chamadas por quadro é do modo Artístico; o Natural não tem teto de triângulos.
 - **Meta de folga:** no S24 Ultra, já quente, FPS potencial (o pior entre CPU e GPU) de 90 ou mais no jogo comum e de 75 ou mais nos piores lugares do teste. Entrega que estoura a meta não sai sem otimizar, sem perder qualidade visual.
 - **Sem retrocompatibilidade até a primeira versão oficial:** save, mundo, edição e cratera podem se perder a cada atualização. Nada de migração nem código para save antigo; o velho é descartado e não trava o jogo. Quem muda o mundo sobe a `VERSAO_GERADOR` no próprio lote, sem esperar outro.
-- **Água:** toda mudança na água entra como opção desligada até o operador aprovar.
-- **Testes do operador:** o que ele precisa testar ganha um botão em ⚙ (MEDIÇÃO E TESTES; lugar ou momento no TELEPORTE) no mesmo commit; aprovado, o liga/desliga sai e o valor fica fixo, sem chave guardada nem parâmetro na URL. As seções de ⚙ abrem recolhidas.
+- **Versão nova sempre fixa:** toda mudança, na água também, entra já valendo, sem opção de voltar nem comparação de duas versões no jogo. O que ele não gostar se reverte; por isso cada mudança visível sai num merge que se reverte sozinho.
+- **Testes do operador:** o que ele precisa testar ganha um botão em ⚙ (MEDIÇÃO E TESTES; lugar ou momento no TELEPORTE) no mesmo commit: leva ao lugar ou dispara o momento, nunca liga e desliga a mudança. As seções de ⚙ abrem recolhidas.
 - **PC** só testa desempenho e movimento, sem teclas novas para ações. **Esqueleto:** sem arte nova; tudo atrás da opção SOBREVIVÊNCIA em ⚙, desligada por padrão (desligada, o jogo e o lobo são os de sempre).
 
 ## Como trabalhamos

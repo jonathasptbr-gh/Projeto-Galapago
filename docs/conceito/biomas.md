@@ -43,7 +43,6 @@ Regra de ouro: na faixa amena a latitude não esfria nada; só a altitude pesa, 
 - **GL4 — Água fria e gelo.** Hoje a água segue líquida em qualquer frio.
   - Lago congelado no inverno da boreal e o ano todo na calota: a placa, o andar por cima e o gelo fino que quebra. A queda usa o molhado e o frio que a criatura já tem.
   - Turfeira mais comum no frio; rio menor ou ausente na calota.
-  - Entra como opção desligada, como toda mudança na água (regra do operador).
 - **GL5 — Calota infinita.** A decisão 4. Ideia para a ilusão: além da borda, o relevo repete uma faixa estreita, e a distância de volta nunca cresce.
 - **GL6 — Sol pela latitude** (opcional). Dia longo no verão do frio, sol baixo no inverno: o sol vira bússola. Hoje a latitude do céu é fixa (`latitude_graus`, −30) e o norte é `−z`.
 - **GL7 — Faixas quentes** (futuro). Estepe, deserto e savana. O eixo de hoje só esfria, então pede rever o modelo.

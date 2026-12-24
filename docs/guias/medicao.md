@@ -2,7 +2,7 @@
 
 Tudo fica em ⚙ › **MEDIÇÃO E TESTES** e ⚙ › **TELEPORTE**. O que o quadro faz está em [render](render.md); tempo de simulação em Node, no [bench](web.md#tempo-é-no-bench).
 
-**Regra do operador:** o que ele precisa testar ganha um botão no mesmo commit, com o estado no rótulo, nunca só um parâmetro na URL. Lugar ou momento vai no TELEPORTE. Aprovado, o liga/desliga sai e o valor fica fixo, sem chave guardada nem parâmetro.
+**Regra do operador:** o que ele precisa testar ganha um botão no mesmo commit, nunca só um parâmetro na URL. Lugar ou momento vai no TELEPORTE. A mudança entra fixa, sem liga/desliga para comparar; o que ele não gostar se reverte.
 
 ## Painel de debug
 

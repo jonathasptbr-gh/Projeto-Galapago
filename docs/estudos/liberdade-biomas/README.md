@@ -9,7 +9,7 @@ Fonte dos itens LC, pelos [princípios](../../conceito/estilo.md#princípios) do
 
 - **Peças:** tudo nasce de código, sem compra. A contagem de peça nova é de malhas ou cartões a criar.
 - **Custo:** nenhum lugar passa do mais pesado de hoje (cerca de 620 mil triângulos e 330 chamadas em pé, no outono do RT6). No máximo 8 malhas de planta novas por bioma e 3 por trecho de mapa. Tudo a medir antes de fixar.
-- **Água, relevo e bioma novo** entram como opção desligada. Mudança no gerador que perde save pede o sim antes.
+- **Água, relevo e bioma novo** entram fixos, um por vez, para reverter sozinhos. Mudança no gerador que perde save pede o sim antes.
 - **Transição:** nunca uma linha. O vizinho entra em línguas e bolsões, primeiro no chão, depois na moita, por fim na árvore.
 - **Bolsão frio:** a serra e a montanha recebem antes as peças de mata fria, taiga, turfeira e tundra. É assim que o jogador as vê sem horas de trote.
 - **Bicho** citado além da microfauna espera os itens 7 a 9 do roadmap. **Fruto e abrigo** seguem as regras que já existem.
@@ -23,10 +23,10 @@ Fonte dos itens LC, pelos [princípios](../../conceito/estilo.md#princípios) do
 - **Plantas:** amieiro de vários troncos (abrigo), salgueiro-arbusto (moita), cárice em tufo (degrau seco), taboa e junco (esconderijo), íris amarela (flor), hortelã-d'água (cheiro), samambaia-real (sombra), musgo no tronco.
 - **Animais:** sapo, libélula, peixe na poça funda; girino na primavera; depois, garça e javali.
 - **Clima, som e luz:** névoa ao amanhecer, coaxo que cala quando ela chega, vagalume, luz verde filtrada.
-- **Interação:** tufo afunda um pouco e volta; lama guarda a pegada; bolha sobe onde ela pisa; sapos pulam em sequência; tronco podre cede; o cheiro da lama a esconde do caçador (regra nova, com opção).
+- **Interação:** tufo afunda um pouco e volta; lama guarda a pegada; bolha sobe onde ela pisa; sapos pulam em sequência; tronco podre cede; o cheiro da lama a esconde do caçador (regra nova).
 - **Lugar memorável:** o **amieiro-ilha**, uma árvore velha num tufo largo e seco no meio da água, bom para dormir.
 - **Transição:** ao campo, os tufos baixam até virar capim; ao rio, o junco de hoje.
-- **Peças:** reaproveita junco, taboa, lama, névoa e bichos. Novas: 4 (amieiro, tufo de cárice, íris, samambaia-real) e a cor da água, em opção.
+- **Peças:** reaproveita junco, taboa, lama, névoa e bichos. Novas: 4 (amieiro, tufo de cárice, íris, samambaia-real) e a cor da água.
 - **No jogo:** água e esconderijo fartos; anda-se devagar e o molhado esfria.
 - **Modelo real:** campo de cárice em tufos com água parada entre eles, usado por anfíbios: [Maine](https://www.maine.gov/dacf/mnap/features/communities/sedgemeadow.htm), [Minnesota](https://files.dnr.state.mn.us/natural_resources/npc/wet_meadow_carr/wms83.pdf).
 
