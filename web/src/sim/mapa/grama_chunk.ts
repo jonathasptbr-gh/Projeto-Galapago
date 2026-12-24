@@ -882,13 +882,13 @@ export function gramaDosChunks(
 }
 
 /**
- * B87 e MA3: a mancha quente do estilo no lugar: a grama do monte alto e a do
- * alto da montanha puxam para ela, e o capim ali é mais amarelo.
+ * B87 e MA3: a mancha quente do estilo no lugar: a grama do alto da
+ * montanha puxa para ela, e a do monte alto só um pouco, a partir do verde em volta.
  */
 export function quenteNoLugar(semente: number): (quente: number, x: number, z: number) => number {
   const doMonte = tomDosMontes(semente);
   return (quente, x, z) => {
-    const q = quente + doMonte(x, z) * (TOM_DO_MONTE - quente) + (MATA_ZONAS.ligada ? tomNaMata(x, z, semente) : 0);
+    const q = quente + doMonte(x, z) * TOM_DO_MONTE + (MATA_ZONAS.ligada ? tomNaMata(x, z, semente) : 0);
     const alto = MONTANHA.ligada ? q + tomDoAlto(x, z, semente) * (TOM_DO_ALTO - q) : q;
     if (SERRA_VIVA.nova) return alto + secaDaSerra(x, z, semente) * (TOM_DOURADO - alto);
     return SERRA_VIVA.ligada ? alto + SECA_DA_SERRA * secaDaSerra(x, z, semente) * (TOM_DO_ALTO - alto) : alto;
@@ -913,8 +913,8 @@ const TOM_DOURADO = 1.9;
 const SEM_CLAREIRA = 0.3;
 /** O tom quente da grama no cume (1 é o da mancha mais quente do campo). */
 const TOM_DO_ALTO = 1.25;
-/** O tom quente da grama no miolo do monte alto. */
-const TOM_DO_MONTE = 1.05;
+/** Quanto a grama do miolo do monte alto é mais quente que a do lugar dela. */
+const TOM_DO_MONTE = 0.12;
 
 /** Os pontos da forma de cada camada fixa (a largura da cerda vem do mesmo JSON da vista). */
 let formas: { cartao: number[]; cerda: number[]; flor: number[] } | null = null;

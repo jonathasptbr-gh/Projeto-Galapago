@@ -127,7 +127,7 @@ describe('R27: a grama alta', () => {
     }
   });
 
-  it('B87: a grama do monte sai com o tom mais quente que a do campo, no mesmo lugar', () => {
+  it('B87: a grama do monte sai só um pouco mais quente que a do lugar dela', () => {
     const [x, z] = terra(42), tom = tomDosMontes(42), cs: Array<[number, number]> = [[x / 16, z / 16], [x / 16 + 1, z / 16], [x / 16, z / 16 + 1], [x / 16 + 1, z / 16 + 1]];
     const estilo = { manchaEscala: 0.05, terraEscala: 0.1, terraLimiar: 2 };
     let noMonte = 0, n = 0, maisFrio = 0;
@@ -137,11 +137,13 @@ describe('R27: a grama alta', () => {
       const quente = lote.estiloTufos![i * 2] - tomNaMata(px, pz, 42);
       if (t === 0) { expect(quente).toBeCloseTo(base, 5); continue; }
       if (quente < base - 1e-6) maisFrio++;
-      if (t > 0.9) { noMonte += quente; n++; }
+      if (t > 0.9) { noMonte += quente - base; n++; }
     }
     expect(n).toBeGreaterThan(20);
     expect(maisFrio).toBe(0);
-    expect(noMonte / n).toBeGreaterThan(0.95);
+    // Pedido do operador: o amarelo forte destoava do verde em volta.
+    expect(noMonte / n).toBeGreaterThan(0.05);
+    expect(noMonte / n).toBeLessThan(0.15);
   });
 
   it('a grama desenhada cresce ali, e as flores leem o mesmo fator', () => {
