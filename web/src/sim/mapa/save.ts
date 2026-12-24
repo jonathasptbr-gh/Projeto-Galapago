@@ -28,9 +28,10 @@ export const VERSAO_SAVE = 2;
  * 4 (2026-12-23): a montanha, o relevo novo (colinas, barrancos, ravinas) e as margens que seguem e seguram o chão, em todo mundo.
  * 5 (2026-12-24): a serra de degraus de rocha e coroa de pedra, que barra.
  * 6 (2026-12-24): a mata em zonas; as árvores mudam de lugar.
+ * 7 (2026-12-24): a pedra solta tem forma única, e muda o que ela barra.
  * Edições de outro gerador não batem com o chão: quem carrega as descarta.
  */
-export const VERSAO_GERADOR = 6;
+export const VERSAO_GERADOR = 7;
 
 export type TipoEdicao = 'escavado' | 'arvore_removida';
 
