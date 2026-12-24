@@ -129,11 +129,14 @@ export const TETO_FLORES = 1200;
  * Carpete: o cartão é a camada que FECHA o piso (o tufo de cerda é fino demais
  * para isso — 4 lâminas de 7 cm de largura deixam o chão aparecer entre elas,
  * que é a queixa do operador). A densidade segue a mesma aglomeração dos tufos,
- * mas em faixa própria: com `cartoes` 20 a média é 20 e a faixa, 13..28.
+ * mas em faixa própria: com `cartoes` 20 a faixa é `CARTOES_FECHAM`..28; a moita
+ * sorteia de 13 para cima, e a célula que sairia rala leva o que fecha o piso.
  */
 export const CARTOES_MIN = 13;
 export const CARTOES_MAX = 28;
-/** `cartoes` de referência: com 20 a densidade cai em 13..28 por célula. */
+/** O mínimo por célula: com menos, no miolo da moita rala o chão aparecia entre os cartões, até no plano. */
+export const CARTOES_FECHAM = 17;
+/** `cartoes` de referência: com 20 a densidade cai na faixa acima. */
 const CARTOES_MEDIA = 20;
 
 /** Cores por estação na ordem do ano (primavera, verão, outono, inverno). */
@@ -1099,10 +1102,10 @@ export function semearTufos(
 /**
  * Quantos cartões do carpete a célula recebe. Mesma aglomeração de baixa
  * frequência dos tufos (moita cheia, clareira rala), mas em faixa própria:
- * `cartoes` é a MÉDIA e a quadra a espalha em `CARTOES_MIN..CARTOES_MAX`.
+ * `cartoes` é a referência e a quadra a espalha até `CARTOES_MAX`, sem descer de `CARTOES_FECHAM`.
  */
 export function cartoesDaCelula(cx: number, cy: number, porCelula: number): number {
-  const desejado = CARTOES_MIN - 0.5 + (CARTOES_MAX - CARTOES_MIN) * densidadeDaCelula(cx, cy);
+  const desejado = Math.max(CARTOES_FECHAM, CARTOES_MIN - 0.5 + (CARTOES_MAX - CARTOES_MIN) * densidadeDaCelula(cx, cy));
   return Math.max(0, Math.round((porCelula * desejado) / CARTOES_MEDIA));
 }
 

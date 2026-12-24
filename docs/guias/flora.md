@@ -178,7 +178,7 @@ Dados: `caidas.json`
 
 Há dois tipos, sorteados pela célula (`caidaRecente`, `proporcao_recente`). A caída não envelhece. As que deitam dentro do rio são sempre antigas.
 
-- **Recente** ([`arvore_deitada.ts`](../../web/src/sim/arvore_deitada.ts)): a árvore da espécie deitada, touceira (raízes de pé, com tufos da grama do jogo, que a clareira não tira), tronco da árvore em pé com os galhos (o fuste engrossa até o raio do contato) e copa.
+- **Recente** ([`arvore_deitada.ts`](../../web/src/sim/arvore_deitada.ts)): a árvore da espécie deitada, touceira (raízes de pé, com o carpete e os tufos da grama do lugar, que a clareira não tira), tronco da árvore em pé com os galhos (o fuste engrossa até o raio do contato) e copa.
   O desenho acompanha a encosta (`assenta`), menos na ponte; contato e ponte não. As raízes barram e o tronco se pula onde é baixo ([contato](criatura.md#contato-e-pulo-automático-r7)).
 - **Cova** (`covaDaCaida`): malha rasa atrás da touceira, no plano do chão dali, sem grama, planta nem moita de esconder dentro (pedra fica). É só desenho: não muda relevo, água nem save. Não abre em degrau nem com a borda na água.
 - **Antiga** ([`arvore_antiga.ts`](../../web/src/sim/arvore_antiga.ts)): o tronco da espécie mais perto, seco, com musgo e galhos partidos, em três formas: rolada, arrancada com raízes nuas, partida e oca. A longa, do corte de serra (`Troncos_caidos_1`), tem desenho próprio.
@@ -310,9 +310,10 @@ O gramado é cheio: o chão não aparece entre as lâminas. A densidade não se 
 
 - **Semeio:** `gramaDosChunks` calcula vários chunks numa região só, com `MARGEM_GRAMA_CHUNK` células de vizinhança, e reparte. O sorteio é por célula de mundo, então o fio nasce no mesmo lugar em qualquer janela.
 - **Moitas e clareiras** vêm de um ruído largo (`BLOCO_DENSIDADE`). Na borda do gramado os tufos encolhem e se adensam (`fatorOrla`, `ORLA_RAIO`), para a divisa ser irregular e não um degrau.
-- **Altura:** o fio nasce na mesma consulta de altura do chão desenhado; não flutua na encosta. Fundo de cratera não tem grama.
+- **Altura e encosta:** o fio nasce na altura do chão desenhado, menos no fundo da cratera. A base do cartão e da cerda se deita no triângulo do chão até ~45° (`seguirEncosta`; na quina do barranco volta a ser reta), e a altura segue em pé.
+  A célula rala leva pelo menos `CARTOES_FECHAM` cartões. O empurrão do vento e da passagem desconta essa subida (`paraLocalXZ`). `bg2_grama_encosta.test.ts`.
 - **Textura em código** ([`grama_textura.ts`](../../web/src/grama_textura.ts)): sem arquivo, de semente fixa e quase cinza, porque a cor vem da estação. Verde aqui escureceria tudo.
-- **Luz:** a normal aponta sempre para cima, dos dois lados. A sombra entre lâminas é pintada (base escura, ponta clara); a grama recebe sombra (menos a flor) e não projeta.
+- **Luz:** a normal aponta sempre para cima, dos dois lados (com a da face, metade dos cartões sairia escura). A sombra entre lâminas é pintada (base escura, ponta clara); a grama recebe sombra (menos a flor) e não projeta.
 - **Neve** encurta e branqueia a ponta; **umidade** escurece; clareira de terra e mancha de cor são as mesmas do chão.
 - **Vento:** em cartão e cerda a força é `visual.grama.vento`; de `PORTES.capim` eles só usam teto e ritmo. A flor e as plantas da beira tiram a força de [`PORTES`](clima.md#plantas-baixas-no-vento).
 
@@ -324,7 +325,6 @@ O gramado é cheio: o chão não aparece entre as lâminas. A densidade não se 
 
 - Movimento novo no shader da grama pede somar o teto dele em `FOLGA_DINAMICA`; senão a planta some na borda da tela. Folga fixa não cobria o cartão grande da beira. O que só existe às vezes entra como o sopro do pulo (`folgaDoSopro`), só enquanto vive.
 - O carpete lê o splat uma vez por vértice fora da trilha (com fogo ou com [poça na janela](agua.md#retoques-da-água), mais uma). Leitura a mais multiplica por dezenas de milhares de instâncias.
-- Com a normal da face, metade dos cartões sairia escura.
 - Teto por janela fazia a mesma área ter grama diferente conforme a janela. Hoje não há corte.
 - As contas de `sim/grama_estilo.ts` repetem o GLSL do chão em float32: mudar um lado só separa a lâmina da mancha do piso.
 

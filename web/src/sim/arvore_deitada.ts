@@ -278,8 +278,16 @@ function aneis(o: Oficina, pontas: number, voltas: number, em: (k: number, j: nu
 
 /** Um tufo da grama do jogo plantado na touceira: o pé, para onde cresce e o tamanho. */
 export interface TufoTouceira { p: V3; n: V3; tam: number }
+/** Um cartão do carpete na touceira: `tam` é a largura e `alto` a altura, em vezes as do cartão do chão. */
+export interface CartaoTouceira extends TufoTouceira { alto: number }
 
-function touceira(o: Oficina): TufoTouceira[] {
+/**
+ * O carpete da touceira, por anel do prato: [distância do centro, cartões, quanto o cartão sai da face].
+ * Cartões mais estreitos que os do chão, para não passar da borda, e em número que fecha a face.
+ */
+const CARPETE_TOUCEIRA: readonly (readonly [number, number, number])[] = [[0.96, 18, 0.35], [0.8, 18, 0.9], [0.62, 14, 1.2], [0.42, 10, 1.3], [0.2, 6, 1.3]];
+
+function touceira(o: Oficina): { tufos: TufoTouceira[]; cartoes: CartaoTouceira[] } {
   const r = sorteio(0x7c1d36);
   const { pontas } = PRATO;
   const prato = formarPrato(r);
@@ -335,7 +343,16 @@ function touceira(o: Oficina): TufoTouceira[] {
     nasce(k, 0.78, 0.9);
     if (k % 2) nasce(k, 0.55, 1.3);
   }
-  return tufos;
+  const cartoes: CartaoTouceira[] = [];
+  CARPETE_TOUCEIRA.forEach(([t, quantos, sai], anel) => {
+    for (let i = 0; i < quantos; i++) {
+      const k = Math.floor(((i + (anel % 2) / 2) * pontas) / quantos) % pontas, rad = prato.radial(k), p = prato.em(k, t, 1);
+      // A de baixo encosta no capim do chão.
+      if (p[1] < 0.12) continue;
+      cartoes.push({ p, n: unit([sai, rad[1] * 0.6 + 0.35, rad[2] * 0.6]), tam: 0.5 + 0.2 * r(), alto: 0.75 + 0.45 * r() });
+    }
+  });
+  return { tufos, cartoes };
 }
 
 /** A malha da cova (uma só, para todas as recentes). */
@@ -368,12 +385,13 @@ function cova(o: Oficina): void {
   }
 }
 
-let feita: { malha: MalhaCaido; tufos: TufoTouceira[] } | null = null;
-function aTouceira(): { malha: MalhaCaido; tufos: TufoTouceira[] } {
+interface Touceira { malha: MalhaCaido; tufos: TufoTouceira[]; cartoes: CartaoTouceira[] }
+let feita: Touceira | null = null;
+function aTouceira(): Touceira {
   if (!feita) {
     const o = new Oficina();
-    const tufos = touceira(o);
-    feita = { malha: o.malha(), tufos };
+    const grama = touceira(o);
+    feita = { malha: o.malha(), ...grama };
   }
   return feita;
 }
@@ -389,6 +407,8 @@ export function malhaDaCova(): MalhaCaido {
 }
 /** A grama da touceira, nas coordenadas da caída (escala 1). */
 export const tufosDaTouceira = (): readonly TufoTouceira[] => aTouceira().tufos;
+/** O carpete da touceira, nas mesmas coordenadas. */
+export const cartoesDaTouceira = (): readonly CartaoTouceira[] => aTouceira().cartoes;
 /** Triângulos da touceira (o tronco da espécie soma os dele). */
 export const trisDaTouceira = (): number => aTouceira().malha.tri;
 
@@ -461,29 +481,32 @@ export interface RecenteNoChao {
 
 /** Um tufo da grama do jogo fora do semeio: o pé no mundo, o giro, o tombo e o tamanho. */
 export interface TufoSolto { x: number; y: number; z: number; giro: number; tombo: number; tam: number }
+/** Um cartão do carpete fora do semeio (`CartaoTouceira`). */
+export interface CartaoSolto extends TufoSolto { alto: number }
 
-/** R36: a grama em volta das recentes: onde a cova a tira (`folga` = meio cartão) e os tufos das touceiras. */
+/** R36: a grama em volta das recentes: onde a cova a tira (`folga` = meio cartão) e os tufos e cartões das touceiras. */
 export function gramaDasRecentes(recentes: readonly RecenteNoChao[]): {
   tira: (x: number, z: number, folga: number) => boolean;
   tufos: TufoSolto[];
+  cartoes: CartaoSolto[];
 } {
   const covas = recentes.flatMap((r) =>
     (r.cova ? [{ x: r.cova.x, z: r.cova.z, c: Math.cos(r.giro), s: Math.sin(r.giro), e: r.escala }] : []));
-  const tufos: TufoSolto[] = [];
-  for (const r of recentes) {
-    for (const t of tufosDaTouceira()) {
-      const p = vetorNoMundo(t.p, r.giro, r.escala, r.assenta), n = vetorNoMundo(t.n, r.giro, 1, r.assenta);
-      tufos.push({
-        x: r.x + p[0], y: r.y + p[1], z: r.z + p[2],
-        giro: Math.atan2(n[0], n[2]), tombo: Math.acos(clamp(n[1], -1, 1)), tam: t.tam * r.escala,
-      });
-    }
-  }
+  const noMundo = (r: RecenteNoChao, t: TufoTouceira): TufoSolto => {
+    const p = vetorNoMundo(t.p, r.giro, r.escala, r.assenta), n = vetorNoMundo(t.n, r.giro, 1, r.assenta);
+    return {
+      x: r.x + p[0], y: r.y + p[1], z: r.z + p[2],
+      giro: Math.atan2(n[0], n[2]), tombo: Math.acos(clamp(n[1], -1, 1)), tam: t.tam * r.escala,
+    };
+  };
+  const tufos = recentes.flatMap((r) => tufosDaTouceira().map((t) => noMundo(r, t)));
+  const cartoes = recentes.flatMap((r) => cartoesDaTouceira().map((t) => ({ ...noMundo(r, t), alto: t.alto * r.escala })));
   return {
     tira: (x, z, folga) => covas.some((v) => {
       const dx = x - v.x, dz = z - v.z;
       return Math.hypot((dx * v.c - dz * v.s) / (COVA.a * v.e + folga), (dx * v.s + dz * v.c) / (COVA.b * v.e + folga)) < 1.06;
     }),
     tufos,
+    cartoes,
   };
 }

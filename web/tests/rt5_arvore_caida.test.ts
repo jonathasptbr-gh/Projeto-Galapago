@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import superficieJson from '../../dados/superficie.json';
 import {
-  COVA, assentar, DEITADA, MALHA_COVA, covaDaCaida, deitarTronco, gramaDasRecentes, medirDeitada, nomeDaRecenteInteira,
-  recenteInteira, troncoDaRecente, tufosDaTouceira, vetorNoMundo,
+  COVA, PRATO, assentar, DEITADA, MALHA_COVA, covaDaCaida, deitarTronco, gramaDasRecentes, medirDeitada, nomeDaRecenteInteira,
+  cartoesDaTouceira, recenteInteira, troncoDaRecente, tufosDaTouceira, vetorNoMundo,
 } from '../src/sim/arvore_deitada';
 import { abrigoDeCaidas } from '../src/sim/caidas';
 import { RECENTE, TOPO_DO_CAPIM } from '../src/sim/caidos_malha';
@@ -9,6 +10,7 @@ import { deitarCopa } from '../src/sim/copa_deitada';
 import { copaCaidaDoTronco, faixaYDaMalha, recentesDaRegiao, resumoDaFlora, vegetacaoEmVolta } from '../src/sim/flora_plano';
 import { DENSIDADE_SUB_BOSQUE_JOGO, chunksDaJanela, prepararJanela, type DadosJanelaPreparados } from '../src/sim/mapa/preparo';
 import { estilizarLote } from '../src/sim/grama_estilo';
+import { instanciarGrama, prepararCamposGrama } from '../src/sim/grama_lote';
 import { gramaDosChunks } from '../src/sim/mapa/grama_chunk';
 import { TAMANHO_CHUNK } from '../src/sim/mapa/campo';
 import { alturaChao } from '../src/sim/mapa/altura_jogo';
@@ -211,9 +213,10 @@ describe('R36 — a touceira com grama do jogo e a cova', () => {
     const d = janela(j), nova = d.gramaChunks, { lista } = recentes(j);
     // A grama do mesmo chão sem saber das caídas.
     const antes = gramaDosChunks(chunksDaJanela(j[1], j[2]), j[0], undefined, d.mapa.relevo);
-    const { tira, tufos } = gramaDasRecentes(lista);
+    const { tira, tufos, cartoes } = gramaDasRecentes(lista);
     expect(lista.length).toBeGreaterThan(0);
     expect(tufos.length).toBe(lista.length * tufosDaTouceira().length);
+    expect(cartoes.length).toBe(lista.length * cartoesDaTouceira().length);
     const pontos = (g: typeof nova, qual: 'Tufos' | 'Cartoes'): Set<string> => new Set(g.flatMap(({ lote }) => {
       const m = qual === 'Tufos' ? lote.matrizesTufos : lote.matrizesCartoes, out: string[] = [];
       for (let i = 0; i < m.length; i += 16) out.push(`${m[i + 12].toFixed(3)},${m[i + 14].toFixed(3)}`);
@@ -227,7 +230,7 @@ describe('R36 — a touceira com grama do jogo e a cova', () => {
       }
       for (const p of n) if (!a.has(p)) {
         const [x, z] = p.split(',').map(Number);
-        expect(tufos.some((t) => Math.hypot(t.x - x, t.z - z) < 0.002), p).toBe(true);
+        expect((qual === 'Tufos' ? tufos : cartoes).some((t) => Math.hypot(t.x - x, t.z - z) < 0.002), p).toBe(true);
       }
     }
   });
@@ -253,6 +256,34 @@ describe('R36 — a touceira com grama do jogo e a cova', () => {
     }
   });
 
+  it('BG2: a face da touceira que era o chão fica coberta pelo carpete do gramado', () => {
+    const cartoes = cartoesDaTouceira();
+    for (let a = 0; a < 24; a++) for (const t of [0.15, 0.4, 0.65, 0.9]) {
+      const y = PRATO.y + Math.sin((a / 24) * 2 * Math.PI) * PRATO.raio * PRATO.achata * t, z = Math.cos((a / 24) * 2 * Math.PI) * PRATO.raio * t;
+      if (y < 0.15) continue;
+      const perto = cartoes.filter((c) => Math.hypot(c.p[1] - y, c.p[2] - z) < 0.3);
+      expect(perto.length, `${y.toFixed(2)},${z.toFixed(2)}`).toBeGreaterThanOrEqual(2);
+    }
+    // Crescem para fora da face, nunca para dentro da terra.
+    for (const c of cartoes) expect(c.n[0]).toBeGreaterThan(0.2);
+  });
+
+  it('BG2: na mancha de grama alta, o carpete e os tufos da touceira crescem junto', () => {
+    const solto = { x: 2.5, y: 0.4, z: 2.5, giro: 0.3, tombo: 0, tam: 0.6 };
+    const recentes = { tira: () => false, tufos: [solto], cartoes: [{ ...solto, alto: 1 }] };
+    const campos = prepararCamposGrama([',,,,', ',,,,', ',,,,', ',,,,'], { origem: [0, 0] });
+    const alturas = (k: number): number[] => {
+      const l = instanciarGrama(campos, superficieJson, { recentes, crescerNaAgua: () => k });
+      return [l.matrizesCartoes, l.matrizesTufos].map((m) => {
+        for (let o = 0; o < m.length; o += 16) if (m[o + 12] === 2.5 && m[o + 14] === 2.5) return m[o + 5];
+        return NaN;
+      });
+    };
+    const [c1, t1] = alturas(1), [c2, t2] = alturas(2);
+    expect(c2 / c1).toBeCloseTo(2, 5);
+    expect(t2 / t1).toBeCloseTo(2, 5);
+  });
+
   it('o recorte da vegetação de um chunk traz a árvore e o POI do vizinho encostado, não o de longe', () => {
     const arv = (x: number, z: number) => ({ x, z }) as never, poi = (x: number, raio: number) => ({ x, z: 8, raio }) as never;
     const v = vegetacaoEmVolta(0, 0, 16, { arvores: [arv(8, 8), arv(-5, 8), arv(21, 21), arv(-7, 8), arv(8, 23)], pois: [poi(-10, 5), poi(-10, 3)] } as never);
@@ -261,15 +292,15 @@ describe('R36 — a touceira com grama do jogo e a cova', () => {
   });
 
   it('a touceira fica com a grama toda também na clareira de terra', () => {
-    const d = janela(JANELAS[0]), { tufos } = gramaDasRecentes(recentes(JANELAS[0]).lista);
+    const d = janela(JANELAS[0]), { tufos, cartoes } = gramaDasRecentes(recentes(JANELAS[0]).lista), grama = [...tufos, ...cartoes];
     // Tudo clareira: some a grama do chão, fica a da touceira.
     const p = { manchaEscala: 0.1, terraEscala: 0.1, terraLimiar: -1 };
     let ficaram = 0, esperados = 0;
     for (const { cx, cz, lote } of d.gramaChunks) {
       const e = estilizarLote(structuredClone(lote), p);
-      const n = tufos.filter((t) => Math.floor(t.x / TAMANHO_CHUNK) === cx && Math.floor(t.z / TAMANHO_CHUNK) === cz).length;
+      const n = grama.filter((t) => Math.floor(t.x / TAMANHO_CHUNK) === cx && Math.floor(t.z / TAMANHO_CHUNK) === cz).length;
       expect(!!lote.touceiras).toBe(n > 0);
-      ficaram += e.tufos;
+      ficaram += e.tufos + e.cartoes;
       esperados += n;
     }
     expect(esperados).toBeGreaterThan(0);

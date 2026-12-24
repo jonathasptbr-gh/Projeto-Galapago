@@ -227,13 +227,16 @@ const f3 = (n: number): string => n.toFixed(3);
 /**
  * Funções comuns aos três shaders da grama (cartão, cerda, beira): o vento por
  * porte (`sim/vento_porte`), a passagem do animal (`sim/passagem`) e a volta
- * de um deslocamento de MUNDO para o espaço local da instância (matriz de
- * rotação × escala: colunas ortogonais).
+ * de um deslocamento de MUNDO para o espaço local da instância. Na encosta as
+ * colunas x e z sobem com o chão (`seguirEncosta`): sem descontar a subida, a
+ * planta abria e balançava menos quanto mais íngreme. Na instância tombada
+ * (o eixo y fora do prumo) a coluna z é o próprio tombo, e vale inteira.
  */
 const GLSL_COMUM = `${GLSL_QUEIMA}${GLSL_POCA_GRAMA}${GLSL_VENTO_PORTE}${GLSL_PASSAGEM}${GLSL_TRILHA_BAIXA}
-vec2 paraLocalXZ(mat3 r, vec2 w) {
-  vec3 m = vec3(w.x, 0.0, w.y);
-  return vec2(dot(r[0], m) / max(dot(r[0], r[0]), 1e-6), dot(r[2], m) / max(dot(r[2], r[2]), 1e-6));
+vec2 paraLocalXZ(mat3 rot, vec2 w) {
+  vec3 k = vec3(1.0, step(1e-6 * rot[1].y * rot[1].y, dot(rot[1].xz, rot[1].xz)), 1.0);
+  vec3 a = rot[0] * k, b = rot[2] * k, m = vec3(w.x, 0.0, w.y);
+  return vec2(dot(a, m) / max(dot(a, a), 1e-6), dot(b, m) / max(dot(b, b), 1e-6));
 }
 `;
 
@@ -1394,7 +1397,7 @@ const FOLGA_CONTA = 0.05;
  * termo, em todos os eixos: o fio deitado da beira leva parte do empurrão
  * para o y). Cartão e cerda: vento (teto do capim), passagem
  * (`ABRE_PASSAGEM.capim` × |passada| ≤ 1) e trilha (`DESLOCA_TRILHA`, que
- * `empurraBaixo` não passa). Beira: vento e passagem do maior porte e o
+ * `empurraBaixo` não passa); na encosta sobe no máximo o que anda (`ENCOSTA_MAX` = 1). Beira: vento e passagem do maior porte e o
  * `BOIA_VIES` (o vértice anda no raio da câmera). Flor: só o vento. O sopro do
  * pulo depende da altura da planta e entra à parte (`folgaDoSopro`).
  */
