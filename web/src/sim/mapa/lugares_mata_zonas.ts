@@ -19,7 +19,7 @@ export interface LugarDaMata { x: number; z: number; /** Para onde ela e a câme
 /** Até onde (u) a procura vai, de uma vez para a outra, o passo dela em volta da clareira (u) e quantos rumos olha. */
 const ALCANCE = [130, 260, 520] as const;
 const PASSO = 1.5;
-const RUMOS = 16;
+const RUMOS_EM_VOLTA = 16;
 /** Quantos lugares de cada clareira passam pela conferência das árvores, que é a parte cara. */
 const TENTA = 4;
 /** Folga (u) da água e a inclinação (graus) em que ela fica de pé à vontade. */
@@ -80,7 +80,7 @@ function mostra(parada: ParadaDaMata, p: LugarDaMata, semente: number): boolean 
 type Le = (x: number, z: number) => Zona;
 type Rumo = readonly [number, number];
 type Nota = LugarDaMata & { nota: number };
-const RUMO: readonly Rumo[] = Array.from({ length: RUMOS }, (_, k) => [Math.cos((k * 2 * Math.PI) / RUMOS), Math.sin((k * 2 * Math.PI) / RUMOS)] as const);
+const RUMO: readonly Rumo[] = Array.from({ length: RUMOS_EM_VOLTA }, (_, k) => [Math.cos((k * 2 * Math.PI) / RUMOS_EM_VOLTA), Math.sin((k * 2 * Math.PI) / RUMOS_EM_VOLTA)] as const);
 /** A média de `f` à frente do ponto, de 1,5 a `ate` unidades. */
 function aFrenteDe(x: number, z: number, [dx, dz]: Rumo, ate: number, f: (x: number, z: number) => number): number {
   let soma = 0, n = 0;
@@ -108,7 +108,7 @@ const naTrilha = (nota: (x: number, z: number, r: Rumo, le: Le) => number, minim
 
 const ACHA: Readonly<Record<ParadaDaMata, (n: No, le: Le) => Nota[]>> = {
   // Mata fechada em toda a volta: ela está na trilha, que não tem árvore.
-  bosque: naTrilha((x, z, r, le) => RUMO.reduce((s, v) => s - aFrenteDe(x, z, v, 10, (a, b) => le(a, b).ceu) / RUMOS, 1) - 0.2 * aFrenteDe(x, z, r, 10, (a, b) => le(a, b).trilha), 0.86),
+  bosque: naTrilha((x, z, r, le) => RUMO.reduce((s, v) => s - aFrenteDe(x, z, v, 10, (a, b) => le(a, b).ceu) / RUMOS_EM_VOLTA, 1) - 0.2 * aFrenteDe(x, z, r, 10, (a, b) => le(a, b).trilha), 0.86),
   // De dentro da clareira para fora: relva, flor, moita, arvoreta e o bosque atrás.
   borda: (n, le) => RUMO.map((r) => {
     const x = n.x + r[0] * (n.raio - 2.4), z = n.z + r[1] * (n.raio - 2.4);

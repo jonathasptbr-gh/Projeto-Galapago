@@ -51,7 +51,7 @@ Não há copa de reserva por decisão do operador: a T3 tem de funcionar. Shader
 
 ## Onde cada planta nasce
 
-Arquivos: `sim/mapa/vegetacao.ts`, `sim/mapa/clareiras.ts`, `sim/mapa/moitas_mata.ts`, `sim/mapa/flora_f1.ts`, `sim/flora_plano.ts`, `sim/raiz_malha.ts`, `sim/mapa/grama_alta.ts`, `sim/mapa/flora_montanha.ts`, `sim/mapa/mata_zonas.ts`
+Arquivos: `sim/mapa/vegetacao.ts`, `sim/mapa/clareiras.ts`, `sim/mapa/moitas_mata.ts`, `sim/mapa/flora_f1.ts`, `sim/flora_plano.ts`, `sim/raiz_malha.ts`, `sim/mapa/grama_alta.ts`, `sim/mapa/flora_montanha.ts`, `sim/mapa/mata_zonas.ts`, `sim/mapa/lugares_mata_zonas.ts`
 
 Dados: `flora_especies.json`
 
@@ -76,11 +76,11 @@ Dados: `flora_especies.json`
 - **Sub-bosque** (`SUB_BOSQUE`): samambaia, planta de folha larga, rocha, tronco caído e galho, com chance e escala por célula. Samambaia e folha larga, poucas (operador). Não há na serra. Fica fora da célula de árvore, dos POIs (exceção acima), das crateras e da faixa da água (`SUB_LONGE_AGUA`).
 - **Grama alta** ([`grama_alta.ts`](../../web/src/sim/mapa/grama_alta.ts)): o capim alto da beira também no campo e na mata, em **tufos** soltos e em **montes** do porte da faixa alta da beira (mesmo `CRESCE_MAX`), em grupos de até quatro. É a grama do lugar que cresce, sem instância a mais; não esconde nem dá fruto.
   - O monte aparece de cima pelo tom mais quente (`tomDosMontes`, na mancha do estilo) e pelo grupo, não pelo tamanho. Quando a criatura passa, **abre para os lados e volta** com a mesma passagem do capim da beira.
-- **MATA EM ZONAS** (opção desligada, [`mata_zonas.ts`](../../web/src/sim/mapa/mata_zonas.ts), [estudo](../estudos/mata/README.md)): `zonaEm` dá a luz do ponto, e dela saem árvore, porte, planta de chão, moita, flor, tom e altura da grama, som do passo e habitat dos bichos; `marcosNaArea` põe o tronco e a pedra. Desligada, todo fator é 1. Galho caído só existe em floresta e margem, sem sombra; cratera ganha escombros de rocha.
+- **MATA EM ZONAS** (opção desligada, [`mata_zonas.ts`](../../web/src/sim/mapa/mata_zonas.ts), [estudo](../estudos/mata/README.md)): `zonaEm` dá a luz do ponto, que manda em planta, grama, passo e bicho. Galho caído só existe em floresta e margem, sem sombra; cratera ganha escombros de rocha.
 - **Raízes do barranco:** pendem da borda na parede da beira ([`raiz_malha.ts`](../../web/src/sim/raiz_malha.ts)). `ancoraDaRaiz` as prende no chão desenhado; em parede menos inclinada esticam para fora, não deitam.
 - **Variantes por chunk:** `VARIANTES_POR_BLOCO` limita quantas malhas diferentes de caído e de galho cada bloco usa. O mundo usa todas; cada malha a mais num chunk é uma chamada a mais.
 
-**Conferir:** `vegetacao_mapa.test.ts` e `flora_detalhada.test.ts` provam a regra em várias sementes; `flora_worker.test.ts`, que o Worker e a thread principal dão o mesmo plano; `mata_zonas.test.ts` e `mata_zonas_lugares.test.ts`, as zonas. ⚙ › TELEPORTE › LUGARES › **MATA** passa por bosque, borda, clareira, trilha e árvore velha (`lugares_mata_zonas`).
+**Conferir:** `vegetacao_mapa.test.ts` e `flora_detalhada.test.ts` provam a regra em várias sementes; `flora_worker.test.ts`, que o Worker e a thread principal dão o mesmo plano; `mata_zonas.test.ts`, as zonas (⚙ › TELEPORTE › **MATA**).
 
 **Armadilhas:**
 

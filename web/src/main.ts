@@ -1826,6 +1826,8 @@ const aguaMicro = consultasComSelos({
 }, () => edicoesRelevo, () => craterasAtuais(edicoesRelevo));
 /** DO1: os bichos e as plantas novos esperam as bacias que o Worker manda com a janela. */
 const esperaBacias = new EsperaBacias();
+/** LC5: o ponto é relva de uma clareira da mata? */
+const relvaDaMata = (x: number, z: number): boolean => !!mapaJanela && naClareira(x, z, mapaJanela.semente);
 const mundoMicro: MundoMicroView = {
   ...aguaMicro,
   entorno: (x, z, raio) => !coordenador?.workerAtivo || coordenador.workerFalhou || esperaBacias.pronto(x, z, raio, mapaJanela?.semente ?? 42),
@@ -1834,7 +1836,7 @@ const mundoMicro: MundoMicroView = {
   // Serra nova: abelha, borboleta, cigarra, rato e ave de chão no urzal; o canto deles vem junto.
   coberta: (x, z) => SERRA_VIVA.nova && serraEm(x, z, mapaJanela?.semente ?? 42) > 0.5,
   // LC5: borboleta, abelha e grilo na clareira; esquilo, cigarra e rato no bosque; o canto vem junto.
-  relva: (x, z) => !!mapaJanela && naClareira(x, z, mapaJanela.semente),
+  relva: relvaDaMata,
   // R18: fugindo de um abalo, o bicho do chão procura a consulta única de esconder-se.
   abrigo: (x, z) => abrigoParaEsconder(x, z),
   // R18: o fogo queima quem está numa célula em chamas.
@@ -2034,7 +2036,7 @@ const mundoCena: MundoCenaView = {
   grama: crescerDaGramaEm,
   // LC8: a sombra da mata e a grama da montanha escolhem a flor.
   sombra: (x, z) => (mapaJanela ? sombraNaZona(mataEm(x, z, mapaJanela.semente), x, z, mapaJanela.semente) : 0),
-  clareira: (x, z) => !!mapaJanela && naClareira(x, z, mapaJanela.semente),
+  clareira: relvaDaMata,
   gramado: (x, z) => {
     const c = mapaJanela ? coberturaDaMontanha(x, z, mapaJanela.semente, (a, b) => alturaChaoEm({ x: a, z: b })) : null;
     return c && c.peso > 0 ? c.grama : 1;
