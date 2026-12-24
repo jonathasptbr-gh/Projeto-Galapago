@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { MONTANHA, RAIO_MACICO, primeiraMontanha } from '../src/sim/mapa/montanha';
+import { MONTANHA, primeiraMontanha } from '../src/sim/mapa/montanha';
 import { inicioDoMundo } from '../src/sim/mapa/inicio';
 import { BASE_DAS_FORMAS, aguaFixaEm, alturaProcedural } from '../src/sim/mapa/relevo';
 import { colinaDaCelula, ravinaDaCelula, type Ravina } from '../src/sim/mapa/relevo_formas';
@@ -83,17 +83,17 @@ describe('RT8: relevo novo', () => {
     expect(pior, `em ${onde}`).toBeLessThan(1.6);
   });
 
-  it('com a MONTANHA ligada, a montanha não muda', () => {
+  it.each([42, 7])('semente %i: com a MONTANHA ligada, a montanha não muda até onde a coroa dela começa', (s) => {
     MONTANHA.ligada = true;
-    for (const s of [42, 7]) {
-      const m = primeiraMontanha(s), h = (): number[] => Array.from({ length: 400 }, (_, k) => {
-        const r = (RAIO_MACICO - 1) * Math.sqrt(k / 400), a = k * 2.4;
-        return alturaProcedural(m.x + r * Math.cos(a), m.z + r * Math.sin(a), s);
-      });
-      const antes = h();
-      RELEVO_NOVO.ligada = true;
-      expect(h()).toEqual(antes);
-      RELEVO_NOVO.ligada = false;
-    }
+    const m = primeiraMontanha(s), h = (): number[] => Array.from({ length: 800 }, (_, k) => {
+      // De 455 u em diante o vale da montanha acaba e o lado do rio é o do relevo novo.
+      // Vinte lugares de 40 pontos: a rocha fria custa por lugar.
+      const l = Math.floor(k / 40), r = 454 * Math.sqrt((l + 1) / 20) - 4, a = l * 2.4;
+      return alturaProcedural(m.x + r * Math.cos(a) + (k % 40) * 0.1, m.z + r * Math.sin(a), s);
+    });
+    RELEVO_NOVO.ligada = false;
+    const antes = h();
+    RELEVO_NOVO.ligada = true;
+    expect(h()).toEqual(antes);
   });
 });

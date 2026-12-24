@@ -94,10 +94,12 @@ describe('M0: água e árvores da primeira montanha', () => {
     expect(difere).toBe(0);
   });
 
-  it.each(SEMENTES)('semente %i: o alto é serra e nenhuma árvore passa da linha das árvores', (s) => {
+  it.each([42, 20261130, 99, 7, 1234])('semente %i: o alto é serra e nenhuma árvore passa da linha das árvores', (s) => {
     MONTANHA.ligada = true;
     const m = primeiraMontanha(s);
-    expect(biomaDaCelula(Math.floor(m.x), Math.floor(m.z), s)).toBe('montanha');
+    // Patamar e caminho de grama são planície; o resto do alto, montanha.
+    const alto = Array.from({ length: 200 }, (_, k) => biomaDaCelula(Math.floor(m.x + 5 * Math.sqrt(k) * Math.cos(k * 2.4)), Math.floor(m.z + 5 * Math.sqrt(k) * Math.sin(k * 2.4)), s));
+    expect(alto.filter((b) => b === 'montanha').length).toBeGreaterThan(150);
     const canto = (v: number): number => Math.round((v - 40) / 16) * 16;
     let arvores = 0, altas = 0;
     // O cume e quatro lugares do sopé, onde a encosta cruza a linha das árvores.

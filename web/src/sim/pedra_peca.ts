@@ -21,7 +21,7 @@ export function poliedro(planos: readonly Plano[], tri: (a: V3, b: V3, c: V3, n:
 /** O tom de cada camada da rocha em camadas e o do granito: multiplica a cor do paredão (1, a mesma). */
 export const GRANITO = 1;
 export const CAMADAS = [1, 0.86, 1.1, 0.93] as const;
-/** O tom da soleira e das pedras da queda, sempre molhadas. */
+/** O tom das pedras da queda, sempre molhadas. */
 export const MOLHADA = 0.72;
 /** O cinza linear que vale tom 1 na cor do vértice (sobra folga para clarear). */
 export const TOM_MEDIO = 0.5;

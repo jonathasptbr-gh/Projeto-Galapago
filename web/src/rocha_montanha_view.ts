@@ -1,13 +1,12 @@
 /**
  * A ROCHA DA MONTANHA no shader (MA1, MA4, MA4c): a cor do paredão, por posição
  * de mundo e normal, numa função só. O chão (`terreno_relevo_view`) e as rochas
- * grandes (rochedo, afloramento, formações) a usam com os mesmos números:
+ * grandes (rochedo, formações) a usam com os mesmos números:
  * estrato, fenda e placa passam de um ao outro sem costura.
  */
 import * as THREE from 'three';
 import { encadearRemendo, remendar } from './remendo';
 import { ALFA_DO_KIT } from './sim/mapa/kit_rocha';
-import { PAREDOES_NOVOS } from './sim/mapa/relevo_opcao';
 import { TOM_MEDIO } from './sim/pedra_peca';
 import { GRANITO_GLSL, type DivisaDasRochas } from './sim/mapa/rochas_montanha';
 
@@ -87,7 +86,7 @@ vec3 tomDoAltoDaMontanha(vec3 mtC, float quanto) {
 export const ROCHA_MONTANHA_GLSL = glslDaRocha(false);
 
 /**
- * A rocha dos blocos dos paredões novos (`sim/mapa/kit_rocha`): cor quente
+ * A rocha dos blocos da montanha (`sim/mapa/kit_rocha`): cor quente
  * quase lisa, com veios finos e claros no sentido de cada face, que ondulam e
  * se afastam. O capim do topo entra pelo alfa do vértice, de borda recortada.
  */
@@ -121,7 +120,7 @@ vec3 rochaDoKit(sampler2D tex, highp vec3 p, vec3 n, float alfa) {
 export const ALTO_DA_MONTANHA = 'smoothstep(30.0, 110.0, ';
 
 /** As malhas pintadas como o paredão: a cor do vértice delas é só um tom (`pedra_peca.TOM_MEDIO`). */
-const PINTADAS = /^(Soltas|Cascalhos|Lajes|Saliencias|Pinaculos|Arcos|Afloramentos|Soleiras|Ombros|Passos|Quebradas|Lavadas|Calhaus)_/;
+const PINTADAS = /^(Soltas|Cascalhos|Lajes|Pinaculos|Arcos|Passos|Quebradas|Lavadas|Calhaus)_/;
 export const ehRochaPintada = (malha: string): boolean => PINTADAS.test(malha);
 
 /** O azul da cor da instância que manda ler a tinta do vértice (`aTinta`): a malha é de várias pedras (`sim/pedras_fundidas`). */
@@ -136,7 +135,7 @@ export const TINTA_NO_VERTICE = 9;
  * de rocha, o nível e o limo (`pedra_malha.tintaDaPedraDaAgua`): até um palmo acima dela, a rocha é escura e verde.
  */
 export function aplicarRochaDaMontanha(mat: THREE.Material, detalhe: THREE.IUniform, borda: number, daLaje?: readonly [number, number]): void {
-  const deitada = daLaje ?? [0.72, 0.92], kit = !!daLaje && PAREDOES_NOVOS.ligada;
+  const deitada = daLaje ?? [0.72, 0.92], kit = !!daLaje;
   encadearRemendo(mat, `rocha-montanha-${deitada[0]}${kit ? '-kit' : ''}`, (shader) => remendar(shader, {
     uniforms: { ...UNIFORMS_ROCHAS, tRocha: detalhe, uRochaEscura: { value: new THREE.Color(COR_LAJE_ESCURA) }, uRochaClara: { value: new THREE.Color(COR_LAJE) } },
     verticeDecl: 'varying highp vec3 vRochaPos;\nvarying vec3 vRochaNormal;\nvarying highp vec3 vRochaAgua;\nattribute highp vec2 aTinta;\n',

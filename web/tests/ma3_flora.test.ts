@@ -17,23 +17,26 @@ import { plantasDeAbrigo } from '../src/sim/mapa/mancha_contato';
 import { colisoresDaFlora } from '../src/sim/contato';
 import { floraDoJogo } from './apoio/flora';
 
-const SEMENTES = [42, 20261130, 12, 1, 2, 99, 3, 7, 11, 1234];
+/** As dos casos que leem a montanha inteira: segundos cada um. */
+const PESADAS = [42, 20261130, 99, 7, 1234];
 
 afterEach(() => { MONTANHA.ligada = false; });
 
-/** Pontos da montanha, de 3 em 3 u, com a altura do maciço. */
-function pontos(s: number, ver: (x: number, z: number, h: number) => void): void {
+/** Pontos da montanha, de 3 em 3 u, com a altura do maciço; `z0` e `z1`: só a faixa entre eles, a contar do cume. */
+function pontos(s: number, ver: (x: number, z: number, h: number) => void, z0 = -300, z1 = 300): void {
   const m = primeiraMontanha(s);
-  for (let z = Math.floor(m.z) - 300; z < m.z + 300; z += 3) for (let x = Math.floor(m.x) - 300; x < m.x + 300; x += 3) {
+  for (let z = Math.floor(m.z) + z0; z < Math.floor(m.z) + z1; z += 3) for (let x = Math.floor(m.x) - 300; x < m.x + 300; x += 3) {
     if (Math.hypot(x - m.x, z - m.z) < 300) ver(x, z, somaDaMontanha(x, z, s));
   }
 }
 
 describe('MA3: os andares da montanha', () => {
-  it.each(SEMENTES)('semente %i: a chance de árvore cai com a altura e acaba na linha; a urze fica no meio', (s) => {
-    MONTANHA.ligada = true;
-    // Faixas: pé, encosta, meio e alto.
+  describe.each(PESADAS)('semente %i', (s) => {
+    // Faixas de altura: pé, encosta, meio e alto.
     const F = [10, 24, 45, 66, 200], arvore = [0, 0, 0, 0], urze = [0, 0, 0, 0], n = [0, 0, 0, 0];
+    // A rocha fria custa por área: a montanha se lê em quatro partes, e o último caso junta.
+    it.each([-300, -150, 0, 150])('a flora se lê, de %i u em diante', (z0) => {
+    MONTANHA.ligada = true;
     pontos(s, (x, z, h) => {
       if (h < 3) return;
       const f = F.findIndex((q) => h < q);
@@ -41,15 +44,19 @@ describe('MA3: os andares da montanha', () => {
       n[f - 1]++;
       arvore[f - 1] += chanceDeArvore(0.035, x, z, s);
       if (urzeDaCelula(x, z, 'planicie', s)) urze[f - 1]++;
+    }, z0, z0 + 150);
+    expect(arvore[3]).toBe(0);
     });
+    it('a chance de árvore cai com a altura e acaba na linha; a urze cobre a encosta e rareia no alto', () => {
     const a = arvore.map((v, i) => v / n[i]), u = urze.map((v, i) => v / n[i]);
     expect(a[1]).toBeGreaterThan(a[2] * 1.5);
     expect(a[2]).toBeGreaterThan(0);
     expect(a[3]).toBe(0);
     expect(u[1] + u[2]).toBeGreaterThan(0.1);
-    expect(u[2]).toBeGreaterThan(u[0]);
-    expect(u[2]).toBeGreaterThan(u[3]);
+    expect(u[1]).toBeGreaterThan(u[0]);
+    expect(Math.min(u[1], u[2])).toBeGreaterThan(1.2 * u[3]);
     expect(u[2]).toBeLessThan(0.5);
+    });
   });
 
   it('a árvore e a moita encolhem, a folha larga some e a árvore pende toda para o mesmo lado', () => {
@@ -174,13 +181,12 @@ describe('MA3: os andares da montanha', () => {
     expect(malhaUrze(0)).toEqual(malhaUrze(0));
   });
 
-  it.each([42, 7, 1])('semente %i: no plano da flora há urze e árvore baixa; a urze não esconde nem barra', (s) => {
-    MONTANHA.ligada = true;
-    const m = primeiraMontanha(s), chao = (a: number, b: number): number => alturaJogoEm(a, b, s);
-    // Uma janela por rumo, onde o maciço passa de 38 u.
+  describe.each([42, 7, 1])('semente %i', (s) => {
     let urze = 0, arvores = 0;
-    const flora = resumoDaFlora(floraDoJogo());
-    for (const a of [0, 2.1, 4.2]) {
+    // Uma janela por rumo, onde o maciço passa de 38 u.
+    it.each([0, 2.1, 4.2])('no rumo %f a árvore é baixa e a urze não esconde nem barra', (a) => {
+      MONTANHA.ligada = true;
+      const m = primeiraMontanha(s), chao = (x: number, z: number): number => alturaJogoEm(x, z, s), flora = resumoDaFlora(floraDoJogo());
       let r = 40;
       while (somaDaMontanha(m.x + Math.cos(a) * r, m.z + Math.sin(a) * r, s) > 38) r += 4;
       const canto = (v: number): number => Math.round((v - 40) / 16) * 16;
@@ -193,8 +199,10 @@ describe('MA3: os andares da montanha', () => {
       urze += itens.length;
       expect(plantasDeAbrigo(itens)).toEqual([]);
       expect(colisoresDaFlora(itens)).toEqual([]);
-    }
-    expect(urze).toBeGreaterThan(30);
-    expect(arvores).toBeGreaterThan(5);
+    });
+    it('no plano da flora há urze e árvore', () => {
+      expect(urze).toBeGreaterThan(30);
+      expect(arvores).toBeGreaterThan(5);
+    });
   });
 });

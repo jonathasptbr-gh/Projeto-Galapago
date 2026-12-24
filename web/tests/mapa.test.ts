@@ -433,12 +433,13 @@ describe('início do mundo', () => {
 });
 
 describe('cotas globais do mundo', () => {
-  it('2048² passo 24: biomas da G2 nas faixas, sem mar, e um cume de 6+ níveis', () => {
-    const c = { oceano: 0, margem: 0, montanha: 0, floresta: 0, planicie: 0, pantano: 0 };
-    let amostras = 0, brejos = 0;
-    let maiorNivel = 0;
-    let menorNivel = Infinity;
-    for (let z = -1024; z < 1024; z += 24) {
+  const c = { oceano: 0, margem: 0, montanha: 0, floresta: 0, planicie: 0, pantano: 0 };
+  let amostras = 0, brejos = 0;
+  let maiorNivel = 0;
+  let menorNivel = Infinity;
+  // Em quatro partes, porque a que tem a montanha é lenta; o último caso junta.
+  it.each([-1024, -520, -16, 488])('2048² passo 24: o mundo se lê, de z %i em diante', (z0) => {
+    for (let z = z0; z < (z0 === 488 ? 1024 : z0 + 504); z += 24) {
       for (let x = -1024; x < 1024; x += 24) {
         const h = elevacao(x, z);
         const bioma = rotuloBioma(pesosHabitat(x, z, h));
@@ -450,6 +451,11 @@ describe('cotas globais do mundo', () => {
         menorNivel = Math.min(menorNivel, nivel);
       }
     }
+    expect(c.oceano).toBe(0);
+  });
+
+  it('2048² passo 24: biomas da G2 nas faixas, sem mar, e um cume de 6+ níveis', () => {
+    expect(amostras).toBe(86 * 86);
     const fracao = (bioma: keyof typeof c): number => c[bioma] / amostras;
     console.log(
       `[global] serra=${(fracao('montanha') * 100).toFixed(1)}% · ` +

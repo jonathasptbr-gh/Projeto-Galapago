@@ -98,9 +98,9 @@ describe('o corte é o da malha desenhada', () => {
   });
 
   it('FORMA_PEDRA tem a altura e a pegada de cada pedra que a água corta', () => {
-    for (const [prefixo, f] of Object.entries(FORMA_PEDRA)) for (let i = 0; i < ({ Ombros: 2, Passos: 8, Quebradas: 8, Lavadas: 8, Calhaus: 8 }[prefixo] ?? 3); i++) {
+    for (const [prefixo, f] of Object.entries(FORMA_PEDRA)) for (let i = 0; i < ({ Passos: 8, Quebradas: 8, Lavadas: 8, Calhaus: 8 }[prefixo] ?? 3); i++) {
       // A rocha partida varia mais de uma variante a outra.
-      const { v } = MALHAS[`${prefixo}_${i}`], mais = prefixo === 'Calhaus' ? 0.09 : /^(Ombros|Passos|Quebradas|Lavadas)$/.test(prefixo) ? 0.05 : 0;
+      const { v } = MALHAS[`${prefixo}_${i}`], mais = prefixo === 'Calhaus' ? 0.09 : /^(Passos|Quebradas|Lavadas)$/.test(prefixo) ? 0.05 : 0;
       let topo = 0;
       for (let k = 1; k < v.length; k += 3) topo = Math.max(topo, v[k]);
       expect(Math.abs(topo - f.alto), prefixo).toBeLessThan(0.08 + mais);

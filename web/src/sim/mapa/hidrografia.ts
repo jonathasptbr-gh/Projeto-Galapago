@@ -24,7 +24,7 @@ import { clamp01, hash2, ruidoValor, smoothstep } from './ruido';
 import { chaveInteira } from '../vec';
 import { chaveDoMundo, pesoDaMontanha, somaDaMontanha } from './montanha';
 import { FORA_LAGOA, barrancoDaBeira } from './relevo_formas';
-import { MARGEM_FIRME, MARGEM_NO_CHAO, PAREDOES_NOVOS } from './relevo_opcao';
+import { MARGEM_FIRME, MARGEM_NO_CHAO } from './relevo_opcao';
 import { DERIVA_LAGO, avancoDaOndaAlta, inclinacaoEm, receitaDaBeira } from '../beira_viva';
 
 /**
@@ -2900,9 +2900,9 @@ function formaLagoa(
   return l;
 }
 
-/** Soma (u) da montanha a partir da qual, com MONTANHA DE PEDRA, não há lagoa ao lado do rio nem do lago: entre as rochas ela parece rio cortado, ou um poço. */
+/** Soma (u) da montanha a partir da qual não há lagoa ao lado do rio nem do lago: entre as rochas ela parece rio cortado, ou um poço. */
 const SEM_LAGOA = 0.5;
-const entreAsRochas = (x: number, z: number, semente: number): boolean => PAREDOES_NOVOS.ligada && somaDaMontanha(x, z, semente) > SEM_LAGOA;
+const entreAsRochas = (x: number, z: number, semente: number): boolean => somaDaMontanha(x, z, semente) > SEM_LAGOA;
 
 /** N5: uma lagoa como arco (para os testes e a leitura de fora). */
 export interface LagoaArco {

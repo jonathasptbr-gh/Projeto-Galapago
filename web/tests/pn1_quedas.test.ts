@@ -1,14 +1,13 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { altoDoBloco, dentroDoBloco, facesDoBloco } from '../src/sim/mapa/blocos_pedra';
-import { type Cachoeira, cachoeirasNaArea, pedrasDaCachoeira } from '../src/sim/mapa/cachoeiras';
+import { type Cachoeira, cachoeirasNaArea } from '../src/sim/mapa/cachoeiras';
 import { MONTANHA, primeiraMontanha } from '../src/sim/mapa/montanha';
 import { type Bloco, blocosPerto, chaoDoMiolo, pedraEm } from '../src/sim/mapa/montanha_pedra';
 import { LONGE_DO_RELEVO, aguaFixaEm, alturaProcedural } from '../src/sim/mapa/relevo';
-import { PAREDOES_NOVOS } from '../src/sim/mapa/relevo_opcao';
 
-const antes = { montanha: MONTANHA.ligada, pedra: PAREDOES_NOVOS.ligada };
-beforeAll(() => { MONTANHA.ligada = true; PAREDOES_NOVOS.ligada = true; });
-afterAll(() => { MONTANHA.ligada = antes.montanha; PAREDOES_NOVOS.ligada = antes.pedra; });
+const antes = MONTANHA.ligada;
+beforeAll(() => { MONTANHA.ligada = true; });
+afterAll(() => { MONTANHA.ligada = antes; });
 
 const quedas = (semente: number): Cachoeira[] => {
   const m = primeiraMontanha(semente);
@@ -26,7 +25,6 @@ function boca(q: Cachoeira, semente: number): Array<{ x: number; z: number; nive
 
 describe.each([42, 7, 1])('MONTANHA DE PEDRA: as cachoeiras (semente %i)', (semente) => {
   it('a boca de cada queda tem mais da metade livre para a água, com a soleira logo abaixo dela', () => {
-    expect(PAREDOES_NOVOS.ligada).toBe(true);
     const lista = quedas(semente);
     expect(lista.length).toBeGreaterThan(12);
     let rasas = 0, lajes = 0, pontos = 0;
@@ -45,10 +43,9 @@ describe.each([42, 7, 1])('MONTANHA DE PEDRA: as cachoeiras (semente %i)', (seme
     expect(lajes / pontos).toBeGreaterThan(0.4);
   });
 
-  it('as pedras dela apoiam no chão, são da família da encosta e substituem as de antes', () => {
+  it('as pedras dela apoiam no chão e são da família da encosta', () => {
     let vistas = 0;
     for (const q of quedas(semente)) {
-      expect(pedrasDaCachoeira(q, semente)).toEqual([]);
       const [x, z] = q.linha[0], dela = blocosPerto(x, z, 5, semente, LONGE_DO_RELEVO).filter((c: Bloco) => c.lugar === 'queda');
       vistas += dela.length;
       for (const c of dela) {

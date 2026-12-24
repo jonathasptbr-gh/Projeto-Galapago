@@ -31,7 +31,9 @@ import type { MapaGerado } from './janela';
 import { bocasDaJanela, type BocasJanela } from './bocas_janela';
 import { ladoDaCurva } from './margem_chunk';
 import { larguraDaPraia } from './grama_chunk';
-import { aguaComBordaEm, aguaFixaEm, baciasDoRelevo, hidroDoRelevo, margemVivaDoRelevo, tetoAguaFixaEm } from './relevo';
+import { coberturaDaMontanha, coberturaVazia } from './cobertura_montanha';
+import { chaveDoMundo, pesoDaMontanha } from './montanha';
+import { alturaProcedural, aguaComBordaEm, aguaFixaEm, baciasDoRelevo, hidroDoRelevo, margemVivaDoRelevo, tetoAguaFixaEm } from './relevo';
 import type { Bacia } from './hidrografia';
 import { ALTURA_NIVEL, TRONCO_BASE } from '../natureza';
 import { Superficie, type CopaCenario, type SuperficieConfig, type SuperficieEstatica } from '../superficie';
@@ -72,6 +74,34 @@ export interface EstaticoJanela {
    * o Worker fica com as dele.
    */
   bacias?: Bacia[];
+  /** Quanto cada meia unidade da janela é grama na montanha (`relvaDaJanela`); ausente sem montanha nela. */
+  relva?: Uint8Array;
+}
+
+/** Os pontos da relva por unidade. */
+const RELVA_POR_U = 2;
+/** A relva da última janela: a seguinte, quase toda por cima dela, só faz a faixa nova. */
+let relvaAnterior: { chave: number; janela: Pick<MapaGerado, 'origem' | 'largura' | 'altura'>; relva: Uint8Array } | null = null;
+/** A grama da montanha (0..255) na janela: ler a rocha a frio, no quadro, custa dezenas de ms por mancha de flor. */
+export function relvaDaJanela({ origem, largura, altura, semente }: Pick<MapaGerado, 'origem' | 'largura' | 'altura' | 'semente'>): Uint8Array | undefined {
+  const n = largura * RELVA_POR_U, c = coberturaVazia(), chao = (x: number, z: number): number => alturaProcedural(x, z, semente);
+  const chave = chaveDoMundo(semente), antes = relvaAnterior?.chave === chave ? relvaAnterior : null;
+  let out: Uint8Array | undefined;
+  for (let k = 0; k < altura * RELVA_POR_U; k++) for (let i = 0; i < n; i++) {
+    const x = origem[0] + (i + 0.5) / RELVA_POR_U, z = origem[1] + (k + 0.5) / RELVA_POR_U;
+    if (pesoDaMontanha(x, z, semente) <= 0) continue;
+    out ??= new Uint8Array(n * altura * RELVA_POR_U).fill(255);
+    out[k * n + i] = Math.round(255 * ((antes && relvaEm(antes.relva, antes.janela, x, z)) ?? coberturaDaMontanha(x, z, semente, chao, c).grama));
+  }
+  // A cópia fica: a outra vai transferida para a thread principal.
+  if (out) relvaAnterior = { chave, janela: { origem: [origem[0], origem[1]], largura, altura }, relva: out.slice() };
+  return out;
+}
+
+/** A grama (0..1) no ponto, da `relva` da janela; `null` fora dela. */
+export function relvaEm(relva: Uint8Array, { origem, largura, altura }: Pick<MapaGerado, 'origem' | 'largura' | 'altura'>, x: number, z: number): number | null {
+  const i = Math.floor((x - origem[0]) * RELVA_POR_U), k = Math.floor((z - origem[1]) * RELVA_POR_U), n = largura * RELVA_POR_U;
+  return i < 0 || k < 0 || i >= n || k >= altura * RELVA_POR_U ? null : relva[k * n + i] / 255;
 }
 
 /** B52: folga em volta da janela para as bacias mandadas (o alcance da hidrografia, 32, com sobra). */
@@ -347,8 +377,9 @@ export function copasDeBuffer(b: Float64Array): CopaParticula[] {
 
 /** O estático inteiro da janela (água e banhado), para o Worker. */
 export function estaticoDaJanela(mapa: MapaGerado, cfgAgua: unknown = {}, vegetacao?: VegetacaoMapa): EstaticoJanela {
-  const banhado = banhadoDaJanela(mapa);
+  const banhado = banhadoDaJanela(mapa), relva = relvaDaJanela(mapa);
   return {
+    ...(relva ? { relva } : {}),
     agua: aguaEstaticaDaJanela(mapa, cfgAgua),
     bocas: bocasDaJanela(mapa.origem, mapa.largura, mapa.altura, mapa.semente),
     bacias: baciasDoRelevo(
@@ -369,6 +400,7 @@ export function buffersDoEstatico(e: EstaticoJanela): ArrayBuffer[] {
   const a = e.agua;
   const out = [a.chao.buffer, a.rioIdx.buffer, a.rioPar.buffer, a.bolsao.buffer] as ArrayBuffer[];
   if (e.banhado) out.push(e.banhado.buffer as ArrayBuffer);
+  if (e.relva) out.push(e.relva.buffer as ArrayBuffer);
   if (e.copas) out.push(e.copas.buffer as ArrayBuffer);
   if (e.bocas) out.push(e.bocas.inicio.buffer as ArrayBuffer, e.bocas.dados.buffer as ArrayBuffer);
   if (e.superficie) {

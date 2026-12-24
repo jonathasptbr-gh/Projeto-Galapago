@@ -6,11 +6,11 @@ import { MONTANHA, primeiraMontanha } from '../src/sim/mapa/montanha';
 import { caminhoEm, pedraEm } from '../src/sim/mapa/montanha_pedra';
 import { LONGE_DO_RELEVO, naPedraDaMontanha, planoDoRelevo, rampasDoRelevo } from '../src/sim/mapa/relevo';
 import { gerarChunkRelevo, type ChunkRelevo } from '../src/sim/mapa/relevo_chunk';
-import { PAREDOES_NOVOS } from '../src/sim/mapa/relevo_opcao';
+
 import { geometriaTerrenoRelevo } from '../src/terreno_relevo_view';
 
-beforeAll(() => { MONTANHA.ligada = PAREDOES_NOVOS.ligada = true; });
-afterAll(() => { MONTANHA.ligada = PAREDOES_NOVOS.ligada = false; });
+beforeAll(() => { MONTANHA.ligada = true; });
+afterAll(() => { MONTANHA.ligada = false; });
 
 /** O maior erro (u) entre o chão desenhado e o do jogo onde não há bloco, e quantos cantos têm bloco. */
 function conferir(c: ChunkRelevo): { erro: number; comBloco: number } {
@@ -51,11 +51,9 @@ describe('MONTANHA DE PEDRA: o chão desenhado é o do jogo', () => {
     for (let i = 0; i < inteira.pos.length; i += 3) expect(cedida.pos[i + 1] - inteira.pos[i + 1]).toBeCloseTo(deltaEm([cova], cx * 16 + inteira.pos[i], cz * 16 + inteira.pos[i + 2]), 6);
   });
 
-  it('em cima da rocha não se cava', () => {
+  it('em cima da rocha não se cava; no meio do caminho, sim', () => {
     const m = primeiraMontanha(42), i = Array.from({ length: 200 }, (_, k) => k).find((k) => pedraEm(m.x + 60 + k, m.z, 42, LONGE_DO_RELEVO).bloco)!;
     expect(naPedraDaMontanha(m.x + 60 + i, m.z, 2.1, 42)).toBe(true);
-    PAREDOES_NOVOS.ligada = false;
-    expect(naPedraDaMontanha(m.x + 60 + i, m.z, 2.1, 42)).toBe(false);
-    PAREDOES_NOVOS.ligada = true;
+    expect(rampasDoRelevo(42).flat().some(([x, z]) => caminhoEm(x, z, 42, LONGE_DO_RELEVO).beira < -2.2 && !naPedraDaMontanha(x, z, 2.1, 42))).toBe(true);
   });
 });

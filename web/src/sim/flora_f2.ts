@@ -24,6 +24,7 @@ import registro from '../../../dados/flora_especies.json';
 import { hash2, ruidoValor, smoothstep } from './mapa/ruido';
 import { elevacao, rotuloBioma, umidade } from './mapa/campo';
 import { pesosHabitat } from './mapa/habitat';
+import type { MapaGerado } from './mapa/janela';
 import { chaveDoMundo } from './mapa/montanha';
 import { aguaFixaEm } from './mapa/relevo';
 import { biomaDaMoita } from './mapa/flora_montanha';
@@ -95,6 +96,13 @@ export function biomaNoPonto(x: number, z: number, semente: number): string {
   if (aguaFixaEm(x + 0.5, z + 0.5, semente)) return 'oceano';
   const u = umidade(x, z, h, semente);
   return biomaDaMoita(rotuloBioma(pesosHabitat(x, z, h, u, undefined, undefined, semente)), x, z, semente);
+}
+
+/** O mesmo, da célula já pronta na janela: na montanha, refazê-la lê a rocha a frio (dezenas de ms). Fora da janela, `biomaNoPonto`. */
+export function biomaNaJanela(mapa: Pick<MapaGerado, 'biomas' | 'origem' | 'semente'>, x: number, z: number): string {
+  const i = Math.floor(x), k = Math.floor(z), b = mapa.biomas[k - mapa.origem[1]]?.[i - mapa.origem[0]];
+  if (b === undefined) return biomaNoPonto(i, k, mapa.semente);
+  return b === 'oceano' || aguaFixaEm(i + 0.5, k + 0.5, mapa.semente) ? 'oceano' : biomaDaMoita(b, i, k, mapa.semente);
 }
 
 const memoBlocos = new Map<string, readonly EspecieF2[]>();

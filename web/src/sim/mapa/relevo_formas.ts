@@ -11,8 +11,7 @@
 import { sitioBacia, baciaEm } from './bacia';
 import { SERRA_DO_CLIMA, elevacao, sal } from './campo';
 import { MONTANHA, RAIO_MACICO, VAGAS, chaveDoMundo, primeiraMontanha, vagaDoPonto } from './montanha';
-import { perfil } from './paredoes';
-import { PAREDOES_NOVOS, RELEVO_NOVO } from './relevo_opcao';
+import { RELEVO_NOVO } from './relevo_opcao';
 import { clamp01, fbm, hash2, ruidoValor, smoothstep } from './ruido';
 import { TAU } from '../vec';
 
@@ -173,12 +172,15 @@ function forcaDoLugar(x: number, z: number, semente: number): number {
   return f * smoothstep(RAIO_MACICO, FORA_DA_MONTANHA, Math.hypot(x - m.x, z - m.z));
 }
 
-/** 0..1: a força da correção do lado do rio: na montanha de pedra ela entra onde o vale da montanha acaba, antes das formas. */
+/** 0..1: a força da correção do lado do rio: na montanha ela entra onde o vale da montanha acaba, antes das formas. */
 function ladoDoLugar(x: number, z: number, semente: number, forca: number): number {
-  if (!MONTANHA.ligada || !PAREDOES_NOVOS.ligada) return Math.min(1, forca / INICIO_SUAVE);
+  if (!MONTANHA.ligada) return Math.min(1, forca / INICIO_SUAVE);
   const m = primeiraMontanha(semente);
   return smoothstep(LADO_NA_MONTANHA[0], LADO_NA_MONTANHA[1], Math.hypot(x - m.x, z - m.z));
 }
+
+/** O degrau de perfil patamar e parede: `f` em desníveis; devolve quanto o chão se afasta da encosta lisa, em desníveis. */
+const perfil = (f: number, patamar: number, parede: number): number => patamar * f + (1 - patamar) * smoothstep(1 - parede, 1, f) - f;
 
 function no(i: number, j: number, semente: number, base: ChaoDeBase): number {
   const x = i * TRELICA, z = j * TRELICA, v = vagaDoPonto(i / 2, j / 2) * 4;

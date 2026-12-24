@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { encadearRemendo, remendar } from './remendo';
 import { fracao, positivo, registro, secao, triploAparado } from './sim/cfg';
 import { ALTURA, LARGURA, X0, Z0 } from './sim/natureza';
-import { PAREDOES_NOVOS } from './sim/mapa/relevo_opcao';
+
 
 /**
  * NEVE NOS OBJETOS — a neve do chão pousando em pedras, troncos e troncos
@@ -201,13 +201,12 @@ export function aplicarNeveNoObjeto(
     uNeveTrilha: { value: new THREE.Vector3(...COR_TRILHA) },
   };
 
-  const daParede = laje && PAREDOES_NOVOS.ligada ? NEVE_NA_PAREDE : '';
-  encadearRemendo(mat, laje ? `neve-obj-laje${daParede && '-kit'}` : 'neve-obj', (shader) => remendar(shader, {
+  encadearRemendo(mat, laje ? 'neve-obj-laje' : 'neve-obj', (shader) => remendar(shader, {
     uniforms,
     verticeDecl: VERTICE_DECL,
     vertice: [['#include <begin_vertex>', VERTICE_CODIGO]],
     fragmentoDecl: FRAGMENTO_DECL,
-    fragmento: [['#include <color_fragment>', laje ? FRAGMENTO_CODIGO.replace('vec3 neveCor =', `${MOLHADA}${POCA}vec3 neveCor =`).replace('float neveGrao =', `${daParede}${VARRIDA}\n      float neveGrao =`) : FRAGMENTO_CODIGO]],
+    fragmento: [['#include <color_fragment>', laje ? FRAGMENTO_CODIGO.replace('vec3 neveCor =', `${MOLHADA}${POCA}vec3 neveCor =`).replace('float neveGrao =', `${NEVE_NA_PAREDE}${VARRIDA}\n      float neveGrao =`) : FRAGMENTO_CODIGO]],
   }));
 
   return uniforms;

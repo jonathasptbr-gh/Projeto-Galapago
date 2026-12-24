@@ -41,7 +41,7 @@ Quando o relevo ou uma pedra alta (matacão, pináculo, arco) entra na frente do
 
 São as malhas dele no mesmo esqueleto, com `GreaterDepth`, trazidas 0,9 u para a câmera: sem isso o corpo se veria através de si mesmo.
 
-Apagada, não se desenha. Planta não a acende, e a copa se abre pelo cone de oclusão. A saliência vista de lado ainda pode cobri-lo por um instante.
+Apagada, não se desenha. Planta não a acende, e a copa se abre pelo cone de oclusão.
 
 ## Névoa de perto
 
@@ -198,8 +198,7 @@ Arquivos: `lajes_view.ts`, `sim/mapa/lajes_montanha.ts`, `sim/mapa/laje_malha.ts
 Onde não há gramado, o chão da [montanha](mundo.md#montanha) é rocha firme coberta de cascalho miúdo, com uma ou outra pedra destacada, pequena. Só há lá e, pouco, na [serra](mundo.md#serra). Não barra nem muda o chão; no jogo só mexe no ritmo do passo, no deslizamento.
 
 - **Chão firme** (`lajeDoChao`): lajes rentes de contorno irregular, com fenda fina e falhada. É uma textura de normal, tom e fenda que o shader do terreno lê no chão de pedra: a luz mostra o relevo, o chão continua plano, e nada nele se mexe.
-- **Lajes grandes** (`lajes_montanha.ts`): placas maciças de 2 a 8 u, com beira quebrada e degrau baixo (`DEGRAU_MAX`), assentadas no plano do chão, acima de todo vértice dele, do pé ao cume e na parede. Cobrem mais quanto mais alto (`PARTE`); o cascalho fica nas frestas e nos pés de encosta.
-  - O chão se parte em grupos (`GRUPO`), e cada grupo em lajes que se encaixam, compridas na curva de nível; onde o chão é torto a laje se parte em duas. Às vezes há outra mais fina por cima. Nenhuma é cópia de outra.
+- **Blocos assentados** (`lajes_montanha.ts`): os da [serra](mundo.md#serra), que seguem pelo pé da montanha, com beira quebrada, no plano do chão e acima de todo vértice dele; o cascalho fica nas frestas. Nenhum é cópia de outro. Os da montanha são chão e se desenham por `malha_pedra.ts`.
   - Não barram: o corpo passa por cima, na altura do topo (`alturaDaLajeEm`), e a troca de laje é suavizada (`AlturaDoCorpo`). Em cima delas não há chute nem rastro no cascalho, nem grama.
   - Uma malha por chunk, feita no Worker (`malhaDasLajes`), com o material do paredão, molhada pela chuva, com poça, musgo embaixo e neve no alto. A que uma cratera alcança sai.
 - **Lote:** `pedrasDoChunk` sorteia por célula de mundo e vai dentro do lote da grama (`LoteGrama.pedras`): nasce no Worker com ela, é refeito com ela depois de uma cratera e sai com ela.

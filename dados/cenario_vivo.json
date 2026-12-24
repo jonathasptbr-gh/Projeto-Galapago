@@ -32,6 +32,7 @@
     "celula_m": 5,
     "raio_m": 36,
     "max_plantas": 720,
+    "ms_por_quadro": 3,
     "raio_mancha": [0.8, 2.2],
     "plantas": [5, 12],
     "estacao": [

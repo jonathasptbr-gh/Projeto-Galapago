@@ -3,7 +3,11 @@ import { MONTANHA, primeiraMontanha } from '../../src/sim/mapa/montanha';
 import { FAIXAS_DA_GRADE, gradeDaMontanha, medirFaixa } from './grade_montanha';
 import { saiDoRecanto } from './saida_do_recanto';
 
-/** Os casos da volta na montanha, por semente: 15 a 25% do núcleo é penhasco, o cume se alcança a pé e nada prende. */
+/**
+ * Os casos da volta na montanha, por semente. Parede ela tem de ter (15% do núcleo ou mais) e não há teto: o que a
+ * segura é que nada prende, o cume se alcança a pé, todo caminho se anda de ponta a ponta sem sair da largura dele e
+ * quase todo o chão andável se alcança.
+ */
 export function provarVolta(sementes: readonly number[]): void {
   afterEach(() => { MONTANHA.ligada = false; });
 
@@ -14,14 +18,15 @@ export function provarVolta(sementes: readonly number[]): void {
     }, 60_000);
 
     // Andando, pulando para cima e caindo dos paredões, com as pedras que barram no lugar.
-    it('nada prende e o cume se alcança a pé', () => {
+    it('nada prende, o cume se alcança a pé e os caminhos estão livres', () => {
       MONTANHA.ligada = true;
       const g = gradeDaMontanha(s, primeiraMontanha(s));
       // O canto que a grade aponta vale se for miúdo e a criatura sair dele no jogo.
       expect(g.presos.filter((p) => p.area > 1 || !saiDoRecanto(s, p.x, p.z))).toEqual([]);
       expect(g.cumeAPe).toBe(true);
+      expect(g.cortados).toEqual([]);
+      expect(g.alcance).toBeGreaterThan(0.98);
       expect(g.penhasco).toBeGreaterThan(0.15);
-      expect(g.penhasco).toBeLessThan(0.25);
     }, 60_000);
   });
 }

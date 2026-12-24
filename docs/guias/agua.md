@@ -42,7 +42,7 @@ Arquivos: `sim/mapa/hidrografia.ts`, `sim/mapa/lamina_beira.ts`, `sim/mapa/bocas
 - **Lago pelo relevo:** o contorno recua onde o terreno sobe e avança onde desce (`contornoDoLago`). O raso vai de pouco menos de 1 u a cerca de 3 u; mais largo, o junco fecha o lago inteiro.
 - **Delta:** o rio que chega ao lago avança um lóbulo de terra baixa com um canal estreito; em rio largo, uma barra divide a saída (`deltaDoRio`). No pântano não há: o lóbulo fecharia um lago de 5 u. A pluma de água corrente começa na ponta do delta.
 - **Lagoas** da várzea, da planície e do banhado saem de uma forma só (`formaLagoa`): meia-lua com dique, ligada ou não ao rio. As da várzea se alternam de lado (`alternaEnseada`): uma de frente para a outra foi recusada.
-- **Entre as rochas** (MONTANHA DE PEDRA ligada) não há lagoa: ao lado do rio ela pareceria rio cortado, ou um poço (`entreAsRochas`). Teste `pn1_rios.test.ts`.
+- **Entre as rochas** da montanha não há lagoa: ao lado do rio ela pareceria rio cortado, ou um poço (`entreAsRochas`). Teste `pn1_rios.test.ts`.
 - **Banhado:** anel em volta do pântano, setores em volta dos outros lagos e os brejos de passagem. Só a água da bacia de pântano é turva (`turbidezPantano`).
 - Lama, umidade e névoa do banhado estão no [clima](clima.md#superfície-do-chão).
 
@@ -336,6 +336,7 @@ Arquivos: `sim/mapa/margem_montanha.ts`, `sim/mapa/travessias_montanha.ts`, `sim
   - **Miúdas** (`grupoDePedras`): de 3 a 8 em volta da pedra do meio da água, da grande sozinha na margem, da travessia e da margem de onde ela parte, mais rio acima; uma em quatro fica no fundo. Não barram, não fazem espuma e ficam fora do caminho dela.
   - No lago, a rocha nasce a até `PERTO_NO_LAGO` da margem, quase sempre. Fora da montanha, o seixo da beira (até `PEDRA_MEDIA`) é o de sempre.
 - **Travessias** (`travessiasDaMontanha`): de 2 a 5 pedras de topo chato, com vãos de até `VAO_PASSO`, que qualquer fase pula. Cada uma sai do eixo para um lado e tem altura, tamanho, giro e desenho próprios; se um vão passa do pulo, o desvio encolhe.
+  Os lugares saem do rio e do chão liso; a encosta de pedra e os blocos se abrem no corredor de cada uma (`chegadaDaTravessia`), e dos dois lados se chega a pé.
   O dado traz as pedras em ordem e as duas margens, e nenhuma outra pedra que barre nasce perto delas. O corpo o recebe com os colisores do chunk (`colisoresDasTravessias`) e pula de uma a outra ([contato](criatura.md#contato-e-pulo-automático-r7)).
 
 **Conferir:** ⚙ › TELEPORTE › **MONTANHA**, até MARGEM DE PEDRA, ENTRADA SUAVE, MARGEM COMUM e TRAVESSIA.

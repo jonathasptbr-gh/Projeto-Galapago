@@ -7,7 +7,8 @@ import { chunkDeCelula, gerarChunk } from '../src/sim/mapa/chunk';
 import { barraDoLago, descreverBacia } from '../src/sim/mapa/hidrografia';
 import { inicioDoMundo } from '../src/sim/mapa/inicio';
 import { gerarJanela } from '../src/sim/mapa/janela';
-import { aguaFixaEm, aguaPodeTocarArea, alturaProcedural, baseJogo, hidroDoRelevo } from '../src/sim/mapa/relevo';
+import { LONGE_DO_RELEVO, aguaFixaEm, aguaPodeTocarArea, alturaProcedural, baseJogo, hidroDoRelevo } from '../src/sim/mapa/relevo';
+import { pedraEm } from '../src/sim/mapa/montanha_pedra';
 import { gerarChunkRelevo } from '../src/sim/mapa/relevo_chunk';
 import { geometriaAguaInterior } from '../src/terreno_relevo_view';
 import { campoAguaDaJanela } from '../src/mundo_chunks';
@@ -89,9 +90,9 @@ describe('G1 — bacias fechadas, rio e lago no mesmo mundo', () => {
     expect(aguaFixaEm(remoto.lagoX, remoto.lagoZ)?.tipo).toBe('lago');
   });
 
-  it('cada rio começa na nascente, desce sem subir, mantém água até o lago e não atravessa divisor', () => {
+  it.each([-3, -2, -1, 0, 1, 2, 3])('bacias da linha %i: cada rio começa na nascente, desce sem subir, mantém água até o lago e não atravessa divisor', (gz) => {
     let rios = 0;
-    for (let gz = -3; gz <= 3; gz++) for (let gx = -3; gx <= 3; gx++) {
+    for (let gx = -3; gx <= 3; gx++) {
       const b = descreverBacia(gx, gz, S, baseJogo);
       expect(b.rios.length).toBeGreaterThan(0);
       for (const r of b.rios) {
@@ -114,7 +115,8 @@ describe('G1 — bacias fechadas, rio e lago no mesmo mundo', () => {
           if (barraDoLago(b, x, z) > -0.3) continue;
           const agua = aguaFixaEm(x, z);
           expect(agua, `trecho molhado ${gx},${gz}:${i}`).not.toBeNull();
-          expect(alturaProcedural(x, z, S)).toBeLessThan(agua!.nivel);
+          // Na montanha uma pedra da queda pode sair da água: conta o leito sob ela.
+          if (!pedraEm(x, z, S, LONGE_DO_RELEVO).bloco) expect(alturaProcedural(x, z, S)).toBeLessThan(agua!.nivel);
         }
         if (!r.afluente) {
           expect(r.niveis.at(-1)).toBe(b.nivelLago);
@@ -135,7 +137,7 @@ describe('G1 — bacias fechadas, rio e lago no mesmo mundo', () => {
         expect(achou, `foz do afluente ${gx},${gz}`).toBe(true);
       }
     }
-    expect(rios).toBeGreaterThan(49);
+    expect(rios).toBeGreaterThan(7);
   });
 
   it('rio principal longo e sinuoso atravessa muitos chunks até o lago; afluentes formam rede', () => {
@@ -176,7 +178,7 @@ describe('G1 — bacias fechadas, rio e lago no mesmo mundo', () => {
     expect(perto / total).toBeGreaterThan(0.4);
   });
 
-  it('borda entre chunks e regiões, 10.000 pares de mundo, não depende da ordem', () => {
+  it('a borda entre chunks é a do mundo, na malha e no nível', () => {
     const b = baciaInicial();
     const { cx, cz } = chunkDeCelula(Math.floor(b.lagoX), Math.floor(b.lagoZ));
     const a = gerarChunkRelevo(cx, cz, S);
@@ -194,8 +196,14 @@ describe('G1 — bacias fechadas, rio e lago no mesmo mundo', () => {
       expect(ca.nivel[j * 16 + 15]).toBe(nivelEm(cx * 16 + 15, cz * 16 + j));
       expect(cb.nivel[j * 16]).toBe(nivelEm(cx * 16 + 16, cz * 16 + j));
     }
+    expect(aguaPodeTocarArea(Math.floor(b.lagoX / 16) * 16, Math.floor(b.lagoZ / 16) * 16, 16, 16, S)).toBe(true);
+  });
+
+  let naPedra = 0;
+  // 10.000 pares, em oito faixas: a que cruza a montanha lê a rocha a frio.
+  it.each([0, 1, 2, 3, 4, 5, 6, 7])('faixa %i: borda entre chunks e regiões, 1.250 pares de mundo, não depende da ordem', (faixa) => {
     const pontos: Array<[number, number]> = [];
-    for (let i = 0; i < 10_000; i++) {
+    for (let i = 1250 * faixa; i < 1250 * (faixa + 1); i++) {
       const x = (i % 100) * 16 - 800;
       const z = Math.floor(i / 100) * 16 - 800;
       pontos.push([x, z]);
@@ -210,9 +218,11 @@ describe('G1 — bacias fechadas, rio e lago no mesmo mundo', () => {
       const zz = z + (i * 0.6180339887 % 16);
       const left = alturaProcedural(x - 0.001, zz, S);
       const right = alturaProcedural(x + 0.001, zz, S);
-      expect(Math.abs(left - right), `degrau na emenda ${x},${zz}`).toBeLessThan(0.04);
+      // A face do bloco da montanha é a prumo mesmo: ali só se pede que os dois lados sejam o mundo, sem emenda.
+      if (pedraEm(x - 0.001, zz, S, LONGE_DO_RELEVO).bloco || pedraEm(x + 0.001, zz, S, LONGE_DO_RELEVO).bloco) naPedra++;
+      else expect(Math.abs(left - right), `degrau na emenda ${x},${zz}`).toBeLessThan(0.04);
     }
-    expect(aguaPodeTocarArea(Math.floor(b.lagoX / 16) * 16, Math.floor(b.lagoZ / 16) * 16, 16, 16, S)).toBe(true);
+    expect(naPedra).toBeLessThan(1000);
   });
 
   it('A5 — foz: chega serpenteando, entra uma vez, sem joelho, e a boca abre sem trecho de largura constante', () => {

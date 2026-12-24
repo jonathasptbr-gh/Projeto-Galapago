@@ -5,11 +5,16 @@
  * (`MundoMicro.entorno`), e nenhuma bacia é descrita na thread principal.
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { CenarioVivo } from '../src/sim/cenario_vivo';
+import { CenarioVivo, DEFS_CENA } from '../src/sim/cenario_vivo';
 import { ESPERA_BACIAS_S, EsperaBacias } from '../src/sim/espera_bacias';
-import { MARGEM_BACIAS } from '../src/sim/mapa/estatico_janela';
+import { MARGEM_BACIAS, relvaDaJanela, relvaEm } from '../src/sim/mapa/estatico_janela';
+import { climaEm, mataEm } from '../src/sim/mapa/beira_plantas';
+import { coberturaDaMontanha } from '../src/sim/mapa/cobertura_montanha';
 import { baciasProntas, instalarBacias, trocarMemoriaHidro, type Bacia, type MemoriaHidro } from '../src/sim/mapa/hidrografia';
-import { aguaComBordaEm, baciasDoRelevo } from '../src/sim/mapa/relevo';
+import { biomaNaJanela, biomaNoPonto } from '../src/sim/flora_f2';
+import { gerarJanela } from '../src/sim/mapa/janela';
+import { MONTANHA, primeiraMontanha } from '../src/sim/mapa/montanha';
+import { aguaComBordaEm, alturaProcedural, baciasDoRelevo } from '../src/sim/mapa/relevo';
 import { Microfauna, type JogadorMicro, type MundoMicro } from '../src/sim/microfauna';
 
 const L = 80;
@@ -35,6 +40,64 @@ function descritas(): number {
 let fora: MemoriaHidro;
 beforeEach(() => { fora = trocarMemoriaHidro(); });
 afterEach(() => { trocarMemoriaHidro(fora); });
+
+describe('o cenário vivo lê aos poucos', () => {
+  const jog: JogadorMicro = { x: 40, z: 40, movendo: true, correndo: false, noAr: false, nadando: false, escondida: false };
+
+  it('onde ler uma célula custa caro, as manchas se leem por `ms_por_quadro` em cada quadro, e até a última ficam as plantas de antes; onde é barato, num quadro só', () => {
+    const cena = new CenarioVivo(42), M = DEFS_CENA.manchas, porQuadro = Math.ceil(M.ms_por_quadro);
+    // Cada leitura do bioma leva `custa` ms.
+    let biomas = 0, custa = 0, agora = 0;
+    const mundo = { prof: () => 0, bioma: () => { biomas++; agora += custa; return 'planicie'; }, junco: () => null, tronco: () => null, altura: () => 0, relogio: () => agora };
+    const passo = (x: number): void => cena.passo(1 / 60, { ...jog, x }, { posicao: 0.3, noite: false }, mundo);
+    passo(40);
+    const antes = cena.plantas;
+    expect(antes.length).toBeGreaterThan(0);
+    for (let i = 0; i < 90; i++) passo(40);
+    custa = 1;
+    // Longe: o anel inteiro é novo.
+    let quadros = 0;
+    for (; cena.plantas === antes && quadros < 200; quadros++) {
+      biomas = 0;
+      passo(540);
+      if (cena.plantas === antes) expect(biomas).toBeLessThanOrEqual(3 * porQuadro);
+    }
+    expect(quadros).toBeGreaterThan(20);
+    expect(quadros).toBeLessThan(120);
+    expect(cena.plantas.every((p) => Math.abs(p.x - 540) < 45)).toBe(true);
+  });
+
+  it.each([42, 7])('semente %i: o bioma da janela é o que se leria a frio, na montanha e fora dela', (s) => {
+    MONTANHA.ligada = true;
+    const m = primeiraMontanha(s), c = (v: number): number => Math.floor(v / 16) * 16;
+    for (const [ox, oz] of [[c(m.x + 60), c(m.z)], [c(m.x + 700), c(m.z)]]) {
+      const mapa = gerarJanela(ox, oz, s);
+      for (let k = -6; k < L + 6; k += 9) for (let i = -6; i < L + 6; i += 9) expect(biomaNaJanela(mapa, ox + i + 0.4, oz + k + 0.7), `${i},${k}`).toBe(biomaNoPonto(ox + i, oz + k, s));
+    }
+  });
+
+  it.each([42, 7])('semente %i: a relva que o Worker manda é a grama da montanha, também na faixa nova da janela seguinte', (s) => {
+    MONTANHA.ligada = true;
+    const m = primeiraMontanha(s), z = Math.floor(m.z), alturas = { largura: 24, altura: 24, semente: s };
+    const vistas = new Set<number>();
+    for (const x of [Math.floor(m.x) + 60, Math.floor(m.x) + 76]) {
+      const janela = { ...alturas, origem: [x, z] as [number, number] }, relva = relvaDaJanela(janela)!;
+      for (let k = 0.25; k < 24; k += 1.5) for (let i = 0.25; i < 24; i += 1.5) {
+        const g = coberturaDaMontanha(x + i, z + k, s, (a, b) => alturaProcedural(a, b, s)).grama;
+        expect(relvaEm(relva, janela, x + i, z + k), `${i},${k}`).toBeCloseTo(g, 2);
+        vistas.add(Math.round(g));
+      }
+      expect(relvaEm(relva, janela, x - 1, z)).toBeNull();
+    }
+    expect([...vistas].sort()).toEqual([0, 1]);
+    // O atalho de `mataEm` pela secura do alto não muda a conta.
+    const matas = Array.from({ length: 300 }, (_, i) => [m.x + (i * 37) % 560, m.z + (i * 91) % 400] as const).map(([x, y]) => [mataEm(x, y, s), climaEm(x, y, s).mata]);
+    for (const [a, b] of matas) expect(a).toBe(b);
+    expect(matas.some(([a]) => a === 0) && matas.some(([a]) => a > 0)).toBe(true);
+    // Longe da montanha não há o que mandar.
+    expect(relvaDaJanela({ ...alturas, origem: [Math.floor(m.x) + 5000, z] })).toBeUndefined();
+  });
+});
 
 describe.each(LUGARES)('DO1 — sem bacia no quadro (semente %i, janela %i, %i)', (semente, ox, oz) => {
   const jog: JogadorMicro = { x: ox + 40, z: oz + 40, movendo: true, correndo: true, noAr: false, nadando: false, escondida: false };

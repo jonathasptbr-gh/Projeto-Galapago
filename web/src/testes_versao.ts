@@ -1,6 +1,6 @@
 import { apagarPreferencia, gravarPreferencia, lerPreferencia } from './armazenamento';
 import { OTIM } from './otim';
-import { PAREDOES_NOVOS } from './sim/mapa/relevo_opcao';
+
 
 /**
  * TESTES DA VERSÃO (operador, 2026-12-16): todo teste que o operador faz numa
@@ -37,7 +37,7 @@ export const CHAVES_APOSENTADAS: readonly string[] = [
   'galapago-sombra-grade', 'galapago-sombra-guardada', 'galapago-teto-sombra', 'galapago-teste-destaque-maduro',
   'galapago-teste-contorno-linha-ag1b', 'galapago-teste-espuma-correnteza-rt7', 'galapago-teste-rastro-v-rt7',
   'galapago-teste-contraste-criatura-lc3', 'galapago-teste-agua-acertos-cb5', 'galapago-teste-poca-grama-rt7',
-  'galapago-teste-montanha-m0', 'galapago-teste-relevo-novo-rt8', 'galapago-teste-chao-pedras-ma3b',
+  'galapago-teste-montanha-m0', 'galapago-teste-paredoes-novos-pn1', 'galapago-teste-relevo-novo-rt8', 'galapago-teste-chao-pedras-ma3b',
   'galapago-teste-margem-no-chao-ds11', 'galapago-teste-margem-firme-b60',
   'galapago-teste-camera-proxima-cp1', 'galapago-teste-boia-reage-rt7',
   'galapago-teste-arvore-caida-r37', 'galapago-teste-folha-especie-r35', 'galapago-teste-folhas-chao-r32', 'galapago-teste-camera-frente-r24',
@@ -89,12 +89,6 @@ export const TESTES_LIGA_DESLIGA: readonly TesteLigaDesliga[] = [
     // DO1: menos leituras no reflexo da água onde há mata na beira.
     botao: 'testeReflexoEnxuto', nome: 'REFLEXO ENXUTO', param: 'reflexoEnxuto', chave: 'galapago-teste-reflexo-enxuto-do1',
     ler: () => OTIM.reflexoEnxuto, escrever: (on) => { OTIM.reflexoEnxuto = on; },
-  },
-  {
-    // PN1: a montanha inteira de rocha, partida em blocos de três portes, com caminhos gramados do pé ao cume.
-    botao: 'testeParedoesNovos', nome: 'MONTANHA DE PEDRA', param: 'paredoesNovos', chave: 'galapago-teste-paredoes-novos-pn1',
-    ler: () => PAREDOES_NOVOS.ligada, escrever: (on) => { PAREDOES_NOVOS.ligada = on; },
-    recarrega: true,
   },
 ];
 

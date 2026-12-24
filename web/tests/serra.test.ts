@@ -4,6 +4,7 @@ import { resumoDaFlora } from '../src/flora_detalhada';
 import { chunksDasLajes, lajesDoChunk, pedrasDoChunk } from '../src/sim/mapa/chao_pedras';
 import { prepararJanela } from '../src/sim/mapa/preparo';
 import { floraDoJogo } from './apoio/flora';
+import { lugarDeSerra } from './apoio/lugar_de_serra';
 import { clareirasPerto } from '../src/sim/mapa/clareiras';
 import { malhaDasLajes } from '../src/sim/mapa/laje_malha';
 import { castelosNaArea, peTirado } from '../src/sim/mapa/pedras_serra';
@@ -14,20 +15,11 @@ import { primeiraMontanha, somaDaMontanha } from '../src/sim/mapa/montanha';
 import { fogoDaJanela } from '../src/sim/fogo_janela';
 import { gerarJanela } from '../src/sim/mapa/janela';
 import { habitatEm } from '../src/sim/microfauna';
-import { coberturaDaSerra, serraEm, urzeNaSerra } from '../src/sim/mapa/serra';
+import { coberturaDaSerra, urzeNaSerra } from '../src/sim/mapa/serra';
 import { moitaDoAbrigo, zonasDaSerra } from '../src/sim/mapa/zonas_serra';
 import { urzeDaCelula } from '../src/sim/urze';
 
 const SEMENTES = [42, 7, 3, 11];
-/** Um quadrado de 32 u todo de serra, perto da origem. */
-function lugarDeSerra(s: number): [number, number] {
-  for (let r = 0; r < 24; r++) for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) {
-    if (Math.max(Math.abs(i), Math.abs(j)) !== r) continue;
-    const x = i * 32, z = j * 32;
-    if ([[0, 0], [32, 0], [0, 32], [32, 32], [16, 16]].every(([a, b]) => serraEm(x + a, z + b, s) > 0.8)) return [x, z];
-  }
-  throw new Error(`sem serra na semente ${s}`);
-}
 
 describe('a serra', () => {
   it.each(SEMENTES)('semente %i: chão vestido, urzal, abrigo e degraus que se sobem', (s) => {
@@ -73,17 +65,15 @@ describe('a serra', () => {
     expect(total).toBeLessThan(40);
   });
 
-  it('os degraus seguem pelo pé da montanha, mais raros que na serra, e param onde a rocha dela começa', () => {
-    for (const s of SEMENTES.slice(0, 2)) {
-      const m = primeiraMontanha(s), [x0, z0] = lugarDeSerra(s);
-      let no = 0;
-      for (let g = 0; g < 10; g++) {
-        const x = m.x + 330 * Math.cos(g / 1.6), z = m.z + 330 * Math.sin(g / 1.6);
-        for (const l of bancadasNaArea(x - 12, z - 12, x + 12, z + 12, s)) { no++; expect(somaDaMontanha(l.x, l.z, s)).toBeLessThanOrEqual(12); }
-      }
-      expect(no / 10).toBeGreaterThan(3);
-      expect(no / 10).toBeLessThan(0.6 * bancadasNaArea(x0 + 4, z0 + 4, x0 + 28, z0 + 28, s).length);
+  it.each(SEMENTES.slice(0, 2))('semente %i: os degraus seguem pelo pé da montanha, mais raros que na serra, e param onde a rocha dela começa', (s) => {
+    const m = primeiraMontanha(s), [x0, z0] = lugarDeSerra(s);
+    let no = 0;
+    for (let g = 0; g < 10; g++) {
+      const x = m.x + 330 * Math.cos(g / 1.6), z = m.z + 330 * Math.sin(g / 1.6);
+      for (const l of bancadasNaArea(x - 12, z - 12, x + 12, z + 12, s)) { no++; expect(somaDaMontanha(l.x, l.z, s)).toBeLessThanOrEqual(12); }
     }
+    expect(no / 10).toBeGreaterThan(3);
+    expect(no / 10).toBeLessThan(0.6 * bancadasNaArea(x0 + 4, z0 + 4, x0 + 28, z0 + 28, s).length);
   });
 
   it('coberta, tem os bichos do campo; nua, os da pedra', () => {

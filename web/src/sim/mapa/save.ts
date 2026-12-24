@@ -29,9 +29,10 @@ export const VERSAO_SAVE = 2;
  * 5 (2026-12-24): a serra de degraus de rocha e coroa de pedra, que barra.
  * 6 (2026-12-24): a mata em zonas; as árvores mudam de lugar.
  * 7 (2026-12-24): a pedra solta tem forma única, e muda o que ela barra.
+ * 8 (2026-12-24): a montanha de rocha em blocos, com caminhos gramados do pé ao cume.
  * Edições de outro gerador não batem com o chão: quem carrega as descarta.
  */
-export const VERSAO_GERADOR = 7;
+export const VERSAO_GERADOR = 8;
 
 export type TipoEdicao = 'escavado' | 'arvore_removida';
 

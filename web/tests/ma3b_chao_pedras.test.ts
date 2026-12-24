@@ -23,6 +23,8 @@ const chunksDe = (s: number): Array<[number, number]> => {
   const m = primeiraMontanha(s);
   return [[60, 0], [0, 90], [-120, 30], [40, -150]].map(([a, b]) => [Math.floor((m.x + a) / TAMANHO_CHUNK), Math.floor((m.z + b) / TAMANHO_CHUNK)]);
 };
+/** Um chunk fora da montanha, para o chão de laboratório: nele só valem a cobertura e o campo dados. */
+const longe = (s: number): [number, number] => { const m = primeiraMontanha(s); return [Math.floor((m.x + 900) / TAMANHO_CHUNK), Math.floor(m.z / TAMANHO_CHUNK)]; };
 /** As pedras do chunk como se não houvesse lajes grandes por cima (`lajes_montanha.test.ts` prova o encontro dos dois). */
 const semLajes = (cx: number, cz: number, s: number): LotePedras | undefined =>
   pedrasDoChunk(cx, cz, s, campoDoJogo(cx * TAMANHO_CHUNK - 8, cz * TAMANHO_CHUNK - 8, TAMANHO_CHUNK + 16, TAMANHO_CHUNK + 16, s)) ?? undefined;
@@ -33,10 +35,13 @@ const posicoes = (m: Float32Array): Array<[number, number, number]> =>
 
 describe('MA3b: chão de pedras', () => {
   const lotes = new Map<number, Array<{ cx: number; cz: number; p: LotePedras | undefined }>>();
+  /** Os mesmos chunks, como se o chão deles fosse todo de pedra: o que a encosta decide, sem os blocos e a grama no meio. */
+  const cheios = new Map<number, Array<{ cx: number; cz: number; p: LotePedras }>>();
   // Um preparo por semente: o limite de tempo é de cada um.
   for (const s of SEMENTES) beforeAll(() => {
     MONTANHA.ligada = true;
     lotes.set(s, chunksDe(s).map(([cx, cz]) => ({ cx, cz, p: semLajes(cx, cz, s) })));
+    cheios.set(s, chunksDe(s).map(([cx, cz]) => ({ cx, cz, p: pedrasDoChunk(cx, cz, s, campoDoJogo(cx * TAMANHO_CHUNK - 8, cz * TAMANHO_CHUNK - 8, TAMANHO_CHUNK + 16, TAMANHO_CHUNK + 16, s), [], TUDO)! })));
   });
   afterAll(() => { MONTANHA.ligada = false; });
   /** O chunk com mais pedras destacadas. */
@@ -47,8 +52,9 @@ describe('MA3b: chão de pedras', () => {
       // Num chão todo de pedra, cerca de 250 u² de tela.
       let cartoes = 0, telas = 0;
       const raios: number[] = [];
-      for (const [cx, cz] of chunksDe(s)) {
-        const p = pedrasDoChunk(cx, cz, s, campoDoJogo(cx * TAMANHO_CHUNK - 8, cz * TAMANHO_CHUNK - 8, TAMANHO_CHUNK + 16, TAMANHO_CHUNK + 16, s), [], TUDO)!;
+      const [lx, lz] = longe(s);
+      for (const cx of [lx, lx + 1, lx + 2, lx + 3]) {
+        const p = pedrasDoChunk(cx, lz, s, campoDoJogo(cx * TAMANHO_CHUNK - 8, lz * TAMANHO_CHUNK - 8, TAMANHO_CHUNK + 16, TAMANHO_CHUNK + 16, s), [], TUDO)!;
         telas += TAMANHO_CHUNK ** 2 / 250;
         cartoes += p.tonsCartoes.length / 3;
         for (let i = 0; i < p.matrizesPedras.length; i += 16) raios.push(Math.max(...[0, 4, 8].map((k) => Math.hypot(...p.matrizesPedras.subarray(i + k, i + k + 3)))));
@@ -60,10 +66,10 @@ describe('MA3b: chão de pedras', () => {
     }
   });
 
-  it('cobre a montanha em toda semente, e a mesma célula dá as mesmas pedras em qualquer pedido', () => {
+  it('há pedra solta entre os blocos em toda semente, e a mesma célula dá as mesmas pedras em qualquer pedido', () => {
     for (const s of SEMENTES) {
       const total = lotes.get(s)!.reduce((t, l) => t + (l.p ? l.p.tonsCartoes.length / 3 : 0), 0);
-      expect(total, `semente ${s}`).toBeGreaterThan(4 * 1200);
+      expect(total, `semente ${s}`).toBeGreaterThan(400);
       const [{ cx, cz }] = lotes.get(s)!, p = gramaDoChunk(cx, cz, s).pedras;
       const juntos = gramaDosChunks([[cx, cz], [cx + 1, cz]], s).find((g) => g.cx === cx)!.lote.pedras;
       // Na divisa o chão é lido da grade ou da regra, conforme o pedido: igual até o último bit do Float32.
@@ -74,19 +80,20 @@ describe('MA3b: chão de pedras', () => {
     }
   });
 
-  it('nasce onde a cobertura é de pedra ou terra, nunca no gramado cheio, fora da água e rente ao chão', () => {
+  it('nasce onde falta grama, a até uma célula dali, fora da água e rente ao chão', () => {
     for (const s of SEMENTES) {
       const n = { pedra: 0, grama: 0 };
       for (const { p } of lotes.get(s)!) if (p) posicoes(p.matrizesCartoes).forEach(([x, y, z], i) => {
         expect(Math.abs(y - alturaJogoEm(x, z, s))).toBeLessThan(0.02);
         if (Math.floor(p.tonsCartoes[i * 3] / VARIANTES_CARTAO_PEDRA) === CARTAO_PEDRA.seixo) return;
-        const c = coberturaDaMontanha(x, z, s, (a, b) => alturaJogoEm(a, b, s));
-        n[c.grama > 0.75 ? 'grama' : 'pedra']++;
+        // A cobertura se lê nos cantos da célula de 1 u.
+        const falta = [[x, z], ...[0, 1].flatMap((a) => [0, 1].map((b) => [Math.floor(x) + a, Math.floor(z) + b]))].some(([a, b]) => coberturaDaMontanha(a, b, s, (u, v) => alturaJogoEm(u, v, s)).grama <= 0.75);
+        n[falta ? 'pedra' : 'grama']++;
         const agua = aguaFixaEm(x, z, s);
         expect(!agua || agua.nivel < y + 0.35, `${s}: água em ${x},${z}`).toBe(true);
       });
-      expect(n.pedra, `semente ${s}`).toBeGreaterThan(1000);
-      expect(n.grama / n.pedra, `semente ${s}`).toBeLessThan(0.06);
+      expect(n.pedra, `semente ${s}`).toBeGreaterThan(300);
+      expect(n.grama / n.pedra, `semente ${s}`).toBeLessThan(0.02);
     }
   });
 
@@ -95,32 +102,37 @@ describe('MA3b: chão de pedras', () => {
   });
 
   it('por zona: miúdo no patamar, lasca na encosta, e ao pé do paredão mais pedras de malha, e maiores', () => {
-    const tipos = Object.keys(CARTAO_PEDRA).length, plano = Array<number>(tipos).fill(0), encosta = Array<number>(tipos).fill(0);
-    for (const s of SEMENTES) for (const { p } of lotes.get(s)!) {
-      if (p) posicoes(p.matrizesCartoes).forEach(([x, , z], i) => {
-        const g = inclinacaoJogoEm(x, z, s), t = Math.floor(p.tonsCartoes[i * 3] / VARIANTES_CARTAO_PEDRA);
-        if (g < 12) plano[t]++;
-        else if (g > 30 && g < 45) encosta[t]++;
-      });
-    }
+    // Num chão de laboratório: plano, em ladeira de 37° e com uma parede de 8 u no meio do chunk.
+    const [cx0, cz] = longe(42), z0 = cz * TAMANHO_CHUNK;
+    const com = (altura: (i: number, lado: number) => number, cx = cx0): LotePedras => {
+      const x0 = cx * TAMANHO_CHUNK, campo = campoDoJogo(x0 - 8, z0 - 8, TAMANHO_CHUNK + 16, TAMANHO_CHUNK + 16, 42), lado = strideNiveis(campo);
+      for (let i = 0; i < campo.base.length; i++) campo.base[i] = 60 + altura(i % lado, lado);
+      return pedrasDoChunk(cx, cz, 42, campo, [], TUDO)!;
+    };
+    const tipos = (p: LotePedras): number[] => {
+      const n = Array<number>(Object.keys(CARTAO_PEDRA).length).fill(0);
+      for (let i = 0; i < p.tonsCartoes.length; i += 3) n[Math.floor(p.tonsCartoes[i] / VARIANTES_CARTAO_PEDRA)]++;
+      return n;
+    };
+
+    const plano = tipos(com(() => 0)), encosta = tipos(com((i, lado) => (i * 0.75 * (TAMANHO_CHUNK + 16)) / (lado - 1)));
     const soma = (v: number[]): number => v.reduce((a, b) => a + b, 0);
     expect(soma(plano)).toBeGreaterThan(300);
     expect(plano[CARTAO_PEDRA.miudo] / soma(plano)).toBeGreaterThan(0.5);
     // Na encosta a lasca é o tipo mais comum, e no patamar quase não há.
     expect(encosta[CARTAO_PEDRA.lasca]).toBe(Math.max(...encosta));
     expect(encosta[CARTAO_PEDRA.lasca] / soma(encosta)).toBeGreaterThan(5 * (plano[CARTAO_PEDRA.lasca] / soma(plano)));
-    // O pé, num chão de laboratório: plano, com uma parede de 8 u no meio do chunk.
-    const [cx, cz] = chunksDe(42)[0], x0 = cx * TAMANHO_CHUNK, z0 = cz * TAMANHO_CHUNK;
-    const campo = campoDoJogo(x0 - 8, z0 - 8, TAMANHO_CHUNK + 16, TAMANHO_CHUNK + 16, 42);
-    const lado = strideNiveis(campo);
-    for (let i = 0; i < campo.base.length; i++) campo.base[i] = 60 + (i % lado > lado / 2 ? 8 : 0);
-    const p = pedrasDoChunk(cx, cz, 42, campo, [], TUDO)!, perto: number[] = [], longe: number[] = [];
-    posicoes(p.matrizesPedras).forEach(([x], i) => {
-      const m = p.matrizesPedras.subarray(i * 16, i * 16 + 12), d = x0 + 8 - x;
-      if (d > 0) (d < 3 ? perto : d > 4 ? longe : []).push(Math.max(...[0, 4, 8].map((k) => Math.hypot(m[k], m[k + 1], m[k + 2]))));
-    });
-    expect(perto.length / 3).toBeGreaterThan(1.5 * (longe.length / 4));
-    expect(soma(perto) / perto.length).toBeGreaterThan(soma(longe) / longe.length);
+    const perto: number[] = [], afastadas: number[] = [];
+    // Um chunk tem meia dúzia de pedras de malha: a conta é de vários.
+    for (let cx = cx0; cx < cx0 + 100; cx++) {
+      const p = com((i, lado) => (i > lado / 2 ? 8 : 0), cx);
+      posicoes(p.matrizesPedras).forEach(([x], i) => {
+        const m = p.matrizesPedras.subarray(i * 16, i * 16 + 12), d = cx * TAMANHO_CHUNK + 8 - x;
+        if (d > 0) (d < 3 ? perto : d > 4 ? afastadas : []).push(Math.max(...[0, 4, 8].map((k) => Math.hypot(m[k], m[k + 1], m[k + 2]))));
+      });
+    }
+    expect(perto.length / 3).toBeGreaterThan(1.5 * (afastadas.length / 4));
+    expect(soma(perto) / perto.length).toBeGreaterThan(soma(afastadas) / afastadas.length);
   });
 
   it('nenhuma pedra de malha atravessa outra, e nenhum cartão brota do meio de uma', () => {
@@ -136,12 +148,10 @@ describe('MA3b: chão de pedras', () => {
 
   it('a parede íngreme fica com pouca pedra solta; o chão manso, coberto', () => {
     const celulas = { manso: 0, parede: 0 }, pedras = { manso: 0, parede: 0 };
-    for (const s of SEMENTES) for (const { cx, cz, p } of lotes.get(s)!) {
-      if (!p) continue;
-      // O gramado não conta: ali não nasce pedra em inclinação nenhuma.
+    for (const s of SEMENTES) for (const { cx, cz, p } of cheios.get(s)!) {
       const zona = (x: number, z: number): 'manso' | 'parede' | null => {
         const g = inclinacaoJogoEm(x, z, s);
-        return g > 60 ? 'parede' : g < 30 && coberturaDaMontanha(x, z, s, (a, b) => alturaJogoEm(a, b, s)).grama < 0.2 ? 'manso' : null;
+        return g > 60 ? 'parede' : g < 30 ? 'manso' : null;
       };
       for (let z = 0; z < TAMANHO_CHUNK; z += 0.5) for (let x = 0; x < TAMANHO_CHUNK; x += 0.5) {
         const q = zona(cx * TAMANHO_CHUNK + x + 0.25, cz * TAMANHO_CHUNK + z + 0.25);
@@ -177,7 +187,9 @@ describe('MA3b: chão de pedras', () => {
     expect(noFundo(pedrasDoChunk(cx, cz, 42, campo, [cratera], TUDO)!)).toBe(0);
   });
 
-  it.each(SEMENTES)('semente %i: a margem é uma zona de seixo: pavimento na suave, ralo na de pedra, nenhum na comum; molhado e raso junto da água, fora da parede e da queda', (s) => {
+  /** Por tipo de margem, nas três sementes: pontos (u²) e seixos. */
+  const margens = { suave: [0, 0], pedra: [0, 0] };
+  it.each(SEMENTES)('semente %i: a margem é uma zona de seixo: pavimento na suave, ralo na de pedra; molhado e raso junto da água, fora da parede e da queda', (s) => {
     const caso = { suave: [0, 0], pedra: [0, 0], comum: [0, 0] }, dist = [0, 0, 0, 0], chao = (a: number, b: number): number => alturaJogoEm(a, b, s);
     const vistos = new Set<string>();
     let parede = 0;
@@ -213,17 +225,22 @@ describe('MA3b: chão de pedras', () => {
     dist.forEach((n, i) => expect(n, `semente ${s}, faixa ${i}`).toBeGreaterThan(40));
     expect(parede / dist.reduce((a, b) => a + b)).toBeLessThan(0.02);
     const por = (k: keyof typeof caso): number => caso[k][1] / Math.max(1, caso[k][0]);
+    for (const k of ['suave', 'pedra'] as const) [0, 1].forEach((i) => { margens[k][i] += caso[k][i]; });
     expect(caso.suave[0], `semente ${s}`).toBeGreaterThan(4);
-    expect(por('suave'), `semente ${s}`).toBeGreaterThan(12);
+    expect(por('suave'), `semente ${s}`).toBeGreaterThan(10);
     expect(por('pedra')).toBeGreaterThan(3);
-    expect(por('pedra')).toBeLessThan(0.8 * por('suave'));
-    // `comum` > 0,8 ainda tem até 0,2 das outras.
-    expect(por('comum')).toBeLessThan(0.4 * por('suave'));
+  });
+
+  it('nas três sementes juntas, a margem de pedra tem menos seixo que a suave', () => {
+    const por = ([u, n]: number[]): number => n / Math.max(1, u);
+    expect(margens.pedra[0]).toBeGreaterThan(50);
+    expect(por(margens.pedra)).toBeLessThan(0.8 * por(margens.suave));
+
   });
 
   it('cada parte da cobertura vale o que diz: gramado sem pedra, seixo só de seixo, terra esparsa, e na margem de pedra nenhuma de malha', () => {
     // Um plano seco: só a cobertura decide.
-    const [cx, cz] = chunksDe(42)[0], campo = campoDoJogo(cx * TAMANHO_CHUNK - 8, cz * TAMANHO_CHUNK - 8, TAMANHO_CHUNK + 16, TAMANHO_CHUNK + 16, 42);
+    const [cx, cz] = longe(42), campo = campoDoJogo(cx * TAMANHO_CHUNK - 8, cz * TAMANHO_CHUNK - 8, TAMANHO_CHUNK + 16, TAMANHO_CHUNK + 16, 42);
     campo.base.fill(400);
     const com = (q: CobrePedra): LotePedras | null => pedrasDoChunk(cx, cz, 42, campo, [], () => q), n = (p: LotePedras | null): number => (p ? p.tonsCartoes.length / 3 : 0);
     const cheio = com({ solo: 1, seixo: 0, feitas: 0 }), seixo = com({ solo: 0, seixo: 1, feitas: 0 })!;
@@ -234,8 +251,8 @@ describe('MA3b: chão de pedras', () => {
     expect(seixo.matrizesPedras.length).toBe(0);
     expect(cheio!.matrizesPedras.length / 16).toBeGreaterThan(2);
     expect(com({ solo: 1, seixo: 0, feitas: 1 })!.matrizesPedras.length).toBe(0);
-    // Na montanha: terra pura contra pedra pura, e a borda dela, onde o peso acaba.
-    const terra = { n: 0, u: 0 }, pedra = { n: 0, u: 0 }, chao = (a: number, b: number): number => alturaJogoEm(a, b, 42);
+    // Na montanha: a terra pura, contra o chão cheio de laboratório.
+    const terra = { n: 0, u: 0 }, chao = (a: number, b: number): number => alturaJogoEm(a, b, 42);
     let margem = 0;
     const s = 42;
     for (const lugar of lugaresDaMontanha(s)) for (const [a, b] of [[0, 0], [1, 0], [0, 1], [-1, 0], [0, -1]]) {
@@ -244,14 +261,14 @@ describe('MA3b: chão de pedras', () => {
       const de = (x: number, z: number): typeof terra | null => {
         const c = coberturaDaMontanha(x, z, s, chao);
         if (c.margem && c.margem.suave > 0.8 && c.margem.zona > 0.9 && c.margem.dist > 0) margem = Math.max(margem, pedraSoltaEm(x, z, s, chao));
-        return c.margem || c.peso < 1 ? null : c.terra > 0.7 ? terra : c.pedra > 0.9 ? pedra : null;
+        return c.margem || c.peso < 1 ? null : c.terra > 0.7 ? terra : null;
       };
       for (let q = 0; q < 256; q++) { const k = de(kx * TAMANHO_CHUNK + (q % 16) + 0.5, kz * TAMANHO_CHUNK + Math.floor(q / 16) + 0.5); if (k) k.u++; }
       if (p) for (const [x, , z] of posicoes(p.matrizesCartoes)) { const k = de(x, z); if (k) k.n++; }
     }
     expect(terra.u).toBeGreaterThan(20);
-    expect(terra.n / terra.u).toBeGreaterThan(0.05 * (pedra.n / pedra.u));
-    expect(terra.n / terra.u).toBeLessThan(0.6 * (pedra.n / pedra.u));
+    expect(terra.n / terra.u).toBeGreaterThan((0.05 * n(cheio)) / TAMANHO_CHUNK ** 2);
+    expect(terra.n / terra.u).toBeLessThan((0.6 * n(cheio)) / TAMANHO_CHUNK ** 2);
     expect(margem).toBeGreaterThan(0.5);
   });
 

@@ -42,11 +42,12 @@ test('MAPA DE TESTES: roteiro curto, volta ao save intacto e repetível', async 
     localStorage.setItem('galapago-debug-gpu', '1');
     localStorage.setItem('galapago-caminho-so-destino', '1');
   });
-  // O botão guarda a escolha e recarrega o jogo com ela.
-  await expect(page.locator('#testeParedoesNovos')).toHaveText('MONTANHA DE PEDRA: OFF');
-  await Promise.all([page.waitForEvent('load'), page.evaluate(() => document.getElementById('testeParedoesNovos').click())]);
+  // O botão guarda a escolha, e a recarga abre com ela.
+  await expect(page.locator('#testeReflexoEnxuto')).toHaveText('REFLEXO ENXUTO: OFF');
+  await page.evaluate(() => document.getElementById('testeReflexoEnxuto').click());
+  await page.reload({ waitUntil: 'domcontentloaded' });
   await esperarJogo();
-  await expect(page.locator('#testeParedoesNovos')).toHaveText('MONTANHA DE PEDRA: ON');
+  await expect(page.locator('#testeReflexoEnxuto')).toHaveText('REFLEXO ENXUTO: ON');
   // A escolha de um botão que saiu some na abertura.
   expect(await page.evaluate(() => localStorage.getItem('galapago-teste-sub-bosque'))).toBeNull();
   await page.evaluate(() => {
@@ -91,7 +92,7 @@ test('MAPA DE TESTES: roteiro curto, volta ao save intacto e repetível', async 
   expect(m.dpr).toBeGreaterThan(0);
   // A configuração do ensaio é a fixa do mapa (3×, o resto no padrão), não a do jogador; e vai no JSON.
   expect(m.configuracao.sub_bosque).toBe(3);
-  expect(m.configuracao.testes.paredoesNovos).toBe(false);
+  expect(m.configuracao.testes.reflexoEnxuto).toBe(false);
   expect(m.configuracao.qualidade).toBe(m.qualidade);
   // O ESPERAR GPU guardado pelo jogador não vale no ensaio; o modo é o padrão.
   expect(m.configuracao.esperar_gpu).toBe(false);
@@ -101,7 +102,7 @@ test('MAPA DE TESTES: roteiro curto, volta ao save intacto e repetível', async 
   expect(m.configuracao.escolhas_ignoradas).toMatchObject({ 'galapago-caminho-so-destino': '1' });
   expect(m.configuracao.hud.caminho_so_destino).toBe(false);
   // Na volta vale a do jogador.
-  await expect(page.locator('#testeParedoesNovos')).toHaveText('MONTANHA DE PEDRA: ON');
+  await expect(page.locator('#testeReflexoEnxuto')).toHaveText('REFLEXO ENXUTO: ON');
   expect(m.medidas.map((x) => [x.estacao, x.repete])).toEqual([['mata', false], ['campo', false], ['mata', true]]);
   for (const x of m.medidas) {
     expect(x.quadro.quadros).toBeGreaterThan(0);

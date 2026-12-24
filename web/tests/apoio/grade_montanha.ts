@@ -3,10 +3,11 @@
  * a regra de andar, pular e cair (`sim/mundo.ts`): o que é penhasco, se o cume
  * se alcança a pé e onde a criatura ficaria presa.
  */
-import { REGRA_MONTANHA, REGRA_RELEVO, recantoDaMontanha } from '../../src/sim/mundo';
+import { REGRA_MONTANHA, REGRA_RELEVO } from '../../src/sim/mundo';
 import { CONTATO_PADRAO } from '../../src/sim/contato';
 import { chaveDoMundo } from '../../src/sim/mapa/montanha';
-import { alturaProcedural } from '../../src/sim/mapa/relevo';
+import { caminhosDaMontanha } from '../../src/sim/mapa/montanha_pedra';
+import { LONGE_DO_RELEVO, alturaProcedural } from '../../src/sim/mapa/relevo';
 import { pedrasDaMontanha } from '../../src/sim/mapa/pedras_montanha';
 
 const MEIO = 260;
@@ -22,6 +23,10 @@ export interface GradeMontanha {
   /** Fração do núcleo acima de 45°. */
   penhasco: number;
   cumeAPe: boolean;
+  /** Os caminhos que não se andam do cume à beira da grade sem sair da largura deles: o último ponto a que se chega. */
+  cortados: Array<{ caminho: number; x: number; z: number }>;
+  /** Fração do chão andável do núcleo a que a criatura chega, a pé, pulando ou caindo. */
+  alcance: number;
   /** Áreas (u²) a que se chega e de onde não se volta à base. */
   presos: Array<{ x: number; z: number; area: number }>;
   /** Saltos para baixo que a regra recusa por acabarem num recanto. */
@@ -43,6 +48,32 @@ export function medirFaixa(semente: number, m: { x: number; z: number }, f: numb
     a.feitas.add(f);
   }
   return a.H;
+}
+
+/** Anda cada caminho do cume para baixo, de triângulo em triângulo e só por dentro da largura dele: os que param antes da beira da grade. */
+function caminhosCortados(semente: number, chao: Uint8Array, N: number, x0: number, z0: number): GradeMontanha['cortados'] {
+  const cortados: GradeMontanha['cortados'] = [], dentro = (v: number): boolean => v > 2 && v < N / 2 - 2;
+  caminhosDaMontanha(semente, LONGE_DO_RELEVO).forEach((c, caminho) => {
+    /** O ponto do eixo mais adiante perto de cada triângulo da faixa do caminho. */
+    const faixa = new Map<number, number>();
+    let fim = 0;
+    for (let k = 0; k < c.x.length && dentro(c.x[k] - x0) && dentro(c.z[k] - z0); k++) {
+      fim = k;
+      const u = (c.x[k] - x0) * 2, v = (c.z[k] - z0) * 2, r = 2 * c.meia[k];
+      for (let j = Math.floor(v - r); j <= v + r; j++) for (let i = Math.floor(u - r); i <= u + r; i++) for (const t of [0, 1]) {
+        if (Math.hypot(i + (t ? 0.33 : 0.67) - u, j + (t ? 0.67 : 0.33) - v) <= r && chao[(j * N + i) * 2 + t] === 1) faixa.set((j * N + i) * 2 + t, k);
+      }
+    }
+    const fila = [...faixa].filter(([, k]) => k < 3).map(([t]) => t), vistos = new Set(fila);
+    let longe = 0;
+    while (fila.length) {
+      const w = fila.pop()!, i = (w >> 1) % N;
+      longe = Math.max(longe, faixa.get(w)!);
+      for (const v of w & 1 ? [w ^ 1, i > 0 ? w - 3 : -1, w + 2 * N - 1] : [w ^ 1, i < N - 1 ? w + 3 : -1, w - 2 * N + 1]) if (faixa.has(v) && !vistos.has(v)) { vistos.add(v); fila.push(v); }
+    }
+    if (longe < fim) cortados.push({ caminho, x: c.x[longe], z: c.z[longe] });
+  });
+  return cortados;
 }
 
 export function gradeDaMontanha(semente: number, m: { x: number; z: number }): GradeMontanha {
@@ -98,7 +129,7 @@ export function gradeDaMontanha(semente: number, m: { x: number; z: number }): G
     }
     return { de, tam };
   };
-  const { de, tam } = areas(chao), livre = areas(semPedra), basta = recantoDaMontanha() * 8;
+  const { de, tam } = areas(chao), livre = areas(semPedra), basta = REGRA_MONTANHA.recanto * 8;
   const alto = (i: number, j: number): number => (H[j * n + i] + H[(j + 1) * n + i + 1] + H[j * n + i + 1]) / 3;
   // A folga em volta do pouso (`Mundo.noRecanto`): o chão ligado a ele, sem as pedras.
   const folgas = new Map<number, boolean>(), rf = REGRA_MONTANHA.folgaRaio * 2;
@@ -158,5 +189,12 @@ export function gradeDaMontanha(semente: number, m: { x: number; z: number }): G
   const ci = Math.round((m.x - x0) * 2), cj = Math.round((m.z - z0) * 2);
   let cumeAPe = false;
   for (let j = cj - 4; j <= cj + 4; j++) for (let i = ci - 4; i <= ci + 4; i++) if (de[(j * N + i) * 2] === base) cumeAPe = true;
-  return { penhasco: ingreme / nucleo, cumeAPe, presos: [...presos.values()], recantos };
+  let andavel = 0, chega = 0;
+  for (let t = 0; t < T; t++) {
+    const i = (t >> 1) % N, j = Math.floor((t >> 1) / N);
+    if (chao[t] !== 1 || Math.hypot(x0 + i / 2 - m.x, z0 + j / 2 - m.z) >= NUCLEO) continue;
+    andavel++;
+    if (vaiA.has(de[t])) chega++;
+  }
+  return { penhasco: ingreme / nucleo, cumeAPe, cortados: caminhosCortados(semente, chao, N, x0, z0), alcance: chega / andavel, presos: [...presos.values()], recantos };
 }

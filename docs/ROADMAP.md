@@ -29,10 +29,10 @@ Os relatados pelo operador e os defeitos que as sessões acham; cada um sai da t
 | # | bug | onde | estado |
 |---|-----|------|--------|
 | B58 | o socorro da borda, aquecido no boot, deixa a memória da 1ª janela residente no Worker (~9–16 MB contra ~1,1 MB ocioso); se o registro mostrar peso, encerrar e recriar após minutos sem uso | coordenador de janelas | a observar |
-| B84 | rio em cima de crista: resta só na coroa em volta da montanha (505 a 541 u do cume, onde nem o acerto dela nem o do relevo novo valem), 0 a 6 trechos por semente, o pior com 1,6 u: semente 7, de (55, 828) a (75, 863); com MONTANHA DE PEDRA ligada, corrigido: a linha sai quando ela for fixada | água, relevo | aberto |
+| B84 | rio em cima de crista na coroa em volta da montanha: quase todo corrigido pela montanha de pedra; em 2 de 10 sementes resta um ponto, a 541–548 u do cume, com até 1 u: semente 2, em (-1070, -484), e semente 1, em (-271, -1064) | água, relevo | aberto |
 | B99 | na chuva, a casca de lama sobe 5 cm sobre o chão inteiro: cobre o verde entre os fios da grama e alisa a terra da trilha; ler a máscara de grama ali e nas pegadas. Muda a chuva no jogo todo: fotos antes | clima, desenho | aberto |
 | B100 | a folha que o vento do pulo levanta sai com cor diferente da grama e das folhas do lugar (operador); devia ler a cor dali, com bioma, mancha e estação | clima, flora | aberto |
-| B102 | travadas: o cenário vivo (`vida_cenario`) prepara plantas e bichos num quadro só ao trocar de janela e ao voltar ao jogo; e o salto para a montanha congela na câmera e nele. Repartir em quadros ou levar ao Worker | desempenho | aberto; o salto, na MA4 |
+| B102 | travadas do cenário vivo (`vida_cenario`) ao trocar de janela e ao voltar ao jogo: as manchas já se leem aos poucos; falta medir no aparelho o que sobra dos bichos, do desenho das plantas e, na montanha, das manchas além da janela | desempenho | aberto |
 | B103 | a perna da filhote estica como elástico ao andar, também no plano, e mais na encosta (visto em ensaio, com meio porte): o ritmo do clipe e o limite da trava da pata (`trava_max`) não seguem o porte. No adulto sobra pouco, só em parede de ~70°: passo descendo na diagonal e galope de lado | criatura | aberto |
 
 ## Esqueleto — o jogo em versão crua (Agora)

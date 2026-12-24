@@ -5,9 +5,10 @@ import { mundoDaJanela } from '../src/mundo_chunks';
 import { Cacadores, type Cacador, type ConsultasCacador, type DefsCacadores, type Especie, type JogadorCacador } from '../src/sim/cacadores';
 import { inicioDoMundo } from '../src/sim/mapa/inicio';
 import { gerarJanela } from '../src/sim/mapa/janela';
-import { lugaresDaMontanha } from './apoio/lugares_montanha';
+import { lugarDaMontanha } from '../src/sim/mapa/lugares_montanha';
 import { lugarDoRelevo } from '../src/sim/mapa/lugares_relevo';
 import { MONTANHA } from '../src/sim/mapa/montanha';
+import { planoDoRelevo } from '../src/sim/mapa/relevo';
 import { RELEVO_NOVO } from '../src/sim/mapa/relevo_opcao';
 import { Perigo, moverContornando, type ConsultasPerigo, type DefsPerigo } from '../src/sim/perigo';
 
@@ -105,8 +106,8 @@ function doJogo(x: number, z: number, s: number, teto?: number): Consultas {
 }
 
 describe('MA4: no chão do jogo', () => {
-  const caca = (s: number, x: number, z: number, olhar: readonly [number, number], teto?: number): void => {
-    const q = doJogo(x, z, s, teto);
+  interface Lugar { x: number; z: number; olhar: readonly [number, number] }
+  const caca = (q: Consultas, { x, z, olhar }: Lugar): void => {
     // Ela além da parede; ele, a presa e o grupo do lado de cá, indo para lá de vários pontos.
     let tocou = 0;
     for (const lado of [-3, 0, 3]) for (const esp of ['carnivoro', 'herbivoro'] as const) {
@@ -121,24 +122,40 @@ describe('MA4: no chão do jogo', () => {
       }
     }
     expect(tocou).toBeGreaterThan(0);
+  };
+  const presa = (s: number, q: Consultas, { x, z }: Lugar): void => {
     const p = new Perigo(PERIGO, s);
     p.proxPresa = 0;
+    let vista = 0;
     for (let t = 0; t < 20; t += DT) {
       p.passo(DT, 1, { x, z, correndo: false, noAr: false, escondido: false }, q);
-      if (p.presa) expect(q.parede!(p.presa.x, p.presa.z)).toBe(false);
+      if (!p.presa) continue;
+      vista++;
+      expect(q.parede!(p.presa.x, p.presa.z)).toBe(false);
     }
+    expect(vista).toBeGreaterThan(0);
   };
 
-  it.each([42, 7, 1234, 99])('semente %i: no pé do paredão gigante, ninguém sobe a parede', (s) => {
-    MONTANHA.ligada = true;
-    const pe = lugaresDaMontanha(s)[0];
-    caca(s, pe.x, pe.z, pe.olhar);
+  describe.each([42, 7, 1234, 99])('semente %i, no pé do paredão gigante', (s) => {
+    let pe: Lugar, q: Consultas;
+    // O plano da montanha leva segundos: num caso só dele, os outros o encontram pronto.
+    it('o plano dela fica pronto', () => { MONTANHA.ligada = true; expect(planoDoRelevo(s).gigantes.length).toBeGreaterThan(1); });
+    it('a janela tem a parede de um lado e chão do outro', () => {
+      MONTANHA.ligada = true;
+      pe = lugarDaMontanha(s, 'pe')!;
+      q = doJogo(pe.x, pe.z, s);
+      expect(q.livre(pe.x, pe.z)).toBe(true);
+      expect(Array.from({ length: 24 }, (_, i) => 1 + i / 2).some((u) => q.parede!(pe.x + pe.olhar[0] * u, pe.z + pe.olhar[1] * u))).toBe(true);
+    });
+    it('nem caçador nem o grupo sobem a parede', () => { MONTANHA.ligada = true; caca(q, pe); });
+    it('nem a presa', () => { MONTANHA.ligada = true; presa(s, q, pe); });
   });
 
   it.each([42, 7, 1234, 99])('semente %i: no barranco do RELEVO NOVO também não', (s) => {
     RELEVO_NOVO.ligada = true;
-    const [x, z] = inicioDoMundo(s), b = lugarDoRelevo('barranco', s, { x, z })!;
+    const [x, z] = inicioDoMundo(s), b = lugarDoRelevo('barranco', s, { x, z })!, q = doJogo(b.x, b.z, s, 45);
     // O barranco quase todo se sobe a pé: a forma dele prova o contorno com a parede a 45°.
-    caca(s, b.x, b.z, b.olhar, 45);
+    caca(q, b);
+    presa(s, q, b);
   });
 });

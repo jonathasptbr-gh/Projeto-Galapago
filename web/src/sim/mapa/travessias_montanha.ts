@@ -5,11 +5,11 @@
  * guiar os pulos lê daqui a ordem e as duas margens.
  */
 import type { ColisorMundo } from '../contato';
-import { alturaJogoEm, inclinacaoJogoEm } from './altura_jogo';
+import { inclinacaoJogoEm } from './altura_jogo';
 import { sal } from './campo';
 import { baciasDescritasNaArea, type Rio } from './hidrografia';
 import { MONTANHA, RAIO_MACICO, primeiraMontanha, somaDaMontanha } from './montanha';
-import { aguaFixaEm, baseJogo } from './relevo';
+import { LONGE_DO_RELEVO, aguaFixaEm, baseJogo } from './relevo';
 import { distAoSegmento } from '../rng';
 import { hash2 } from './ruido';
 
@@ -44,6 +44,10 @@ const SOMA_MIN = 3;
 const LARGURA_MIN = 3.3;
 const CALMO = 0.6;
 const MARGEM_GRAUS = 30;
+/** A chegada a pé: até quantos u da margem, terra adentro, a encosta de pedra se abre, e até onde o chão se confere, com a maior encosta (graus) nele. */
+const CHEGADA = 4;
+const CONFERE = 2;
+const CHEGADA_GRAUS = 45;
 /** O maior degrau (u) entre o topo e a margem. */
 const DEGRAU = 0.8;
 /** Pontos do rio (2 u cada) entre uma travessia e a seguinte, e a chance de cada lugar que serve. */
@@ -55,6 +59,13 @@ const ALCANCE = 6;
 /** Duas travessias de rios que se juntam a menos que isto (u) uma da outra: fica a de sorteio maior. */
 const SEPARA = 6;
 
+/** A inclinação (graus) do chão liso, cortado pela água e sem a rocha da montanha. */
+function inclinacaoLisa(x: number, z: number, semente: number): number {
+  const y = (a: number, b: number): number => LONGE_DO_RELEVO.chao(a, b, semente);
+  return (Math.atan(Math.hypot(y(x + 0.5, z) - y(x - 0.5, z), y(x, z + 0.5) - y(x, z - 0.5))) * 180) / Math.PI;
+}
+
+/** A travessia que cabe no ponto `i` do rio, pelo rio e pelo chão liso: a rocha da montanha se abre para ela (`chegadaDaTravessia`). */
 function travessiaNo(r: Rio, i: number, semente: number): Travessia | null {
   const [x, z] = [r.pontos[i * 2], r.pontos[i * 2 + 1]], dx = r.pontos[i * 2 + 2] - r.pontos[i * 2 - 2], dz = r.pontos[i * 2 + 3] - r.pontos[i * 2 - 1], l = Math.hypot(dx, dz) || 1;
   const nx = -dz / l, nz = dx / l;
@@ -67,7 +78,7 @@ function travessiaNo(r: Rio, i: number, semente: number): Travessia | null {
   const vao = (largura - 2 * RAIO_PASSO * n) / (n + 1), topo = agua.nivel + (FORA_DAGUA[0] + FORA_DAGUA[1]) / 2;
   const em = (q: number): [number, number] => [x + nx * q, z + nz * q];
   const margens = [em(-a - 0.35), em(b + 0.35)] as const;
-  if (margens.some(([p, q]) => inclinacaoJogoEm(p, q, semente) > MARGEM_GRAUS || Math.abs(alturaJogoEm(p, q, semente) - topo) > DEGRAU || aguaFixaEm(p, q, semente))) return null;
+  if (margens.some(([p, q]) => inclinacaoLisa(p, q, semente) > MARGEM_GRAUS || Math.abs(LONGE_DO_RELEVO.chao(p, q, semente) - topo) > DEGRAU || aguaFixaEm(p, q, semente))) return null;
   const h = (q: number): number => hash2(Math.floor(x * 4), Math.floor(z * 4), S_TRAVESSIA + 10 + q), comeca = h(0) < 0.5 ? 1 : -1;
   // Uma para cada lado do eixo, cada uma o seu tanto; se um vão passa do pulo, o desvio encolhe.
   for (let quanto = 1; ; quanto = quanto > 0.1 ? quanto * 0.8 : 0) {
@@ -82,8 +93,15 @@ function travessiaNo(r: Rio, i: number, semente: number): Travessia | null {
   }
 }
 
-/** As de cada rio já descrito: o rio é da semente e da opção, e some com a memória das bacias. */
-const doRio = new WeakMap<Rio, Travessia[]>();
+/** No chão de verdade se chega a ela a pé, dos dois lados? */
+function chegaSe({ margens: [a, b] }: Travessia, semente: number): boolean {
+  const l = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / l, uz = (b[1] - a[1]) / l;
+  for (let d = 0; d <= CONFERE; d += 0.4) for (const [x, z] of [[a[0] - ux * d, a[1] - uz * d], [b[0] + ux * d, b[1] + uz * d]]) if (inclinacaoJogoEm(x, z, semente) > (d ? CHEGADA_GRAUS : MARGEM_GRAUS)) return false;
+  return true;
+}
+
+/** Os lugares de cada rio já descrito, e os que valem no chão de verdade: o rio é da semente e da opção, e some com a memória das bacias. */
+const lugares = new WeakMap<Rio, Travessia[]>(), doRio = new WeakMap<Rio, Travessia[]>();
 
 /** O rio, no ponto `i`, pede travessia? Só do traço dele: o chão ainda pode recusá-la. */
 function podeAli(r: Rio, i: number, semente: number, s: number): boolean {
@@ -115,10 +133,31 @@ export function pertoDeTravessia(x: number, z: number, alcance: number, semente:
   return d;
 }
 
+/** Distância (u, até `alcance`) ao corredor de uma travessia: ela e a chegada, `CHEGADA` u terra adentro dos dois lados. Ali não há bloco nem parede da montanha de pedra. */
+export function chegadaDaTravessia(x: number, z: number, alcance: number, semente: number): number {
+  const longe = alcance + CHEGADA + 1;
+  let d = alcance;
+  for (const b of baciasDescritasNaArea(x - longe, z - longe, x + longe, z + longe, semente, baseJogo)) for (const r of b.rios) {
+    const c = r.caixa;
+    if (!r.lago || c[0] > x + longe || c[2] < x - longe || c[1] > z + longe || c[3] < z - longe) continue;
+    for (const { margens: [p, q] } of lugaresDoRio(r, semente)) {
+      const l = Math.hypot(q[0] - p[0], q[1] - p[1]), ux = (CHEGADA * (q[0] - p[0])) / l, uz = (CHEGADA * (q[1] - p[1])) / l;
+      d = Math.min(d, distAoSegmento(x, z, p[0] - ux, p[1] - uz, q[0] + ux, q[1] + uz));
+    }
+  }
+  return d;
+}
+
 function travessiasDoRio(r: Rio, semente: number): Travessia[] {
   let lista = doRio.get(r);
+  if (!lista) doRio.set(r, lista = lugaresDoRio(r, semente).filter((t) => chegaSe(t, semente)));
+  return lista;
+}
+
+function lugaresDoRio(r: Rio, semente: number): Travessia[] {
+  let lista = lugares.get(r);
   if (lista) return lista;
-  doRio.set(r, lista = []);
+  lugares.set(r, lista = []);
   const n = r.niveis.length - 1, s = sal(S_TRAVESSIA, semente);
   for (let i = 3; r.lago && i < n - 2; i++) {
     if (!podeAli(r, i, semente, s)) continue;

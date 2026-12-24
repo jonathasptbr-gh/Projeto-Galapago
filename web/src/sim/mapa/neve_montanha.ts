@@ -11,7 +11,7 @@
 import { misturaDeEstacao } from '../tempo';
 import { sal } from './campo';
 import { RAIO_MACICO, primeiraMontanha, somaDaMontanha } from './montanha';
-import { PAREDOES_NOVOS } from './relevo_opcao';
+
 import { clamp01, ruidoValor, smoothstep } from './ruido';
 
 /** A linha da neve (u de frieza) em cada estação: primavera, verão, outono, inverno. */
@@ -78,12 +78,9 @@ const DA_AGUA = 160;
 export function friezaEm(x: number, z: number, semente: number, chao: (x: number, z: number) => number): number {
   const y = chao(x, z);
   const a = chao(x - PERTO, z), b = chao(x + PERTO, z), c = chao(x, z - PERTO), d = chao(x, z + PERTO);
-  let gx = (b - a) / (2 * PERTO), gz = (d - c) / (2 * PERTO);
-  // Na montanha de pedra o chão é plano até encostar na parede: vale o lado mais manso, senão o pé dela não teria neve.
-  if (PAREDOES_NOVOS.ligada) {
-    gx = (Math.abs(y - a) < Math.abs(b - y) ? y - a : b - y) / PERTO;
-    gz = (Math.abs(y - c) < Math.abs(d - y) ? y - c : d - y) / PERTO;
-  }
+  // O chão é plano até encostar na parede: vale o lado mais manso, senão o pé dela não teria neve.
+  const gx = (Math.abs(y - a) < Math.abs(b - y) ? y - a : b - y) / PERTO;
+  const gz = (Math.abs(y - c) < Math.abs(d - y) ? y - c : d - y) / PERTO;
   const graus = (Math.atan(Math.hypot(gx, gz)) * 180) / Math.PI;
   const cova = Math.max(-VARRIDA, Math.min(1, ((a + b + c + d) / 4 - y) / COVA_CHEIA));
   const volta = (somaDaMontanha(x + LONGE, z, semente) + somaDaMontanha(x - LONGE, z, semente)

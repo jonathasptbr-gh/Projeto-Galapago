@@ -2,7 +2,7 @@ import { baciasDescritasNaArea } from '../../src/sim/mapa/hidrografia';
 import { RAIO_MACICO, primeiraMontanha } from '../../src/sim/mapa/montanha';
 import { aguaFixaEm, alturaProcedural, baseJogo } from '../../src/sim/mapa/relevo';
 
-/** Até onde (u) do cume vale a regra da montanha (`ma2_rios`) e a coroa em volta dela, onde o B84 só fecha com a MONTANHA DE PEDRA. */
+/** Até onde (u) do cume vale a regra da montanha (`ma2_rios`) e a coroa em volta dela, onde o B84 quase fechou. */
 const COROA = RAIO_MACICO + 60;
 
 /**

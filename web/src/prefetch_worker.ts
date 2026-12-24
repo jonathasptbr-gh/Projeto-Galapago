@@ -24,8 +24,9 @@ import type { ResumoFlora } from './sim/flora_plano';
 import estiloJson from '../../dados/estilo.json';
 import { lerEstilo } from './estilo';
 import { definirFatorChaoMata } from './sim/chao_mata';
-import { PAREDOES_NOVOS } from './sim/mapa/relevo_opcao';
+
 import { formasDaMontanha, receberFormas, type FormasDaMontanha } from './sim/mapa/formacoes_montanha';
+import { lugarPedido, type PedidoLugar } from './sim/mapa/lugares_montanha';
 
 /**
  * L2.3: os números do estilo do chão, lidos do MESMO `estilo.json` pela MESMA
@@ -49,10 +50,6 @@ export interface MensagemChaoMata {
   fatorChaoMata: number;
 }
 
-/** MA4: a opção que muda o mundo (montanha de pedra) da thread principal, mandada quando o Worker nasce. */
-export interface MensagemMontanha {
-  paredoesNovos: boolean;
-}
 
 /** MA4: pede as formas da montanha da semente (o plano leva segundos); a resposta é uma `MensagemFormas`. */
 export interface PedidoFormas { formasDe: number }
@@ -113,7 +110,11 @@ const pares = new ParesGuardados<{ mapa: DadosJanelaPreparados['mapa']; vegetaca
 
 const escopo = self as unknown as DedicatedWorkerGlobalScope;
 
-escopo.onmessage = (ev: MessageEvent<PedidoPreparo | MensagemResumoFlora | MensagemChaoMata | MensagemMontanha | PedidoFormas | MensagemFormas>) => {
+escopo.onmessage = (ev: MessageEvent<PedidoPreparo | MensagemResumoFlora | MensagemChaoMata | PedidoFormas | MensagemFormas | PedidoLugar>) => {
+  if ('lugarDe' in ev.data) {
+    escopo.postMessage(lugarPedido(ev.data));
+    return;
+  }
   if ('formasDe' in ev.data) {
     const semente = ev.data.formasDe;
     escopo.postMessage({ semente, formas: formasDaMontanha(semente) } satisfies MensagemFormas);
@@ -131,10 +132,7 @@ escopo.onmessage = (ev: MessageEvent<PedidoPreparo | MensagemResumoFlora | Mensa
     definirFatorChaoMata(ev.data.fatorChaoMata);
     return;
   }
-  if ('paredoesNovos' in ev.data) {
-    PAREDOES_NOVOS.ligada = ev.data.paredoesNovos;
-    return;
-  }
+
   const { id, origemX, origemZ, semente, chunks, edicoes, estatico, soChunks } = ev.data;
   const janela = !soChunks && ev.data.janela !== false;
   const t0 = performance.now();

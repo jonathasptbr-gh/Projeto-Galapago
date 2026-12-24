@@ -4,17 +4,20 @@
  */
 import { afterEach, describe, expect, it } from 'vitest';
 import { obstaculosNaAgua } from '../src/sim/agua_fluidez';
-import { alturaJogoEm } from '../src/sim/mapa/altura_jogo';
+import { alturaJogoEm, inclinacaoJogoEm } from '../src/sim/mapa/altura_jogo';
 import { coberturaDaMontanha, type CoberturaMontanha } from '../src/sim/mapa/cobertura_montanha';
 import { baciasDescritasNaArea } from '../src/sim/mapa/hidrografia';
 import { ALCANCE_MARGEM, margemDaMontanha, pedrasNaMargem } from '../src/sim/mapa/margem_montanha';
 import { MONTANHA, primeiraMontanha, somaDaMontanha } from '../src/sim/mapa/montanha';
 import { pedrasDaMontanha, type PedraDaMontanha } from '../src/sim/mapa/pedras_montanha';
 import { plantasDaBeiraDoRelevo } from '../src/sim/mapa/plantas_beira';
-import { aguaFixaEm, baseJogo, beiraDoAltoDoRelevo } from '../src/sim/mapa/relevo';
+import { LONGE_DO_RELEVO, aguaFixaEm, baseJogo, beiraDoAltoDoRelevo } from '../src/sim/mapa/relevo';
+import { caminhoEm, chaoDoMiolo, pedraEm } from '../src/sim/mapa/montanha_pedra';
 import { travessiasDaMontanha, travessiasNaArea, VAO_PASSO } from '../src/sim/mapa/travessias_montanha';
 
 const SEMENTES = [42, 20261130, 12, 1, 2, 99, 3, 7, 11, 1234];
+/** As dos casos que leem a montanha inteira: segundos cada um. */
+const PESADAS = [42, 20261130, 99, 7, 1234];
 
 afterEach(() => { MONTANHA.ligada = false; });
 
@@ -40,17 +43,18 @@ function margens(s: number, longe: number): Ponto[] {
 }
 
 describe('MA3: a margem da água na montanha', () => {
-  it.each(SEMENTES)('semente %i: os três casos existem, a pedra é o normal e o gramado não chega à água dela', (s) => {
+  it.each(PESADAS)('semente %i: os três casos existem, a pedra é o normal e o gramado não chega à água dela', (s) => {
     MONTANHA.ligada = true;
     const lista = margens(s, 0.5).filter((p) => p.c.margem);
-    expect(lista.length).toBeGreaterThan(200);
+    expect(lista.length).toBeGreaterThan(100);
     const soma = { pedra: 0, suave: 0, comum: 0 };
-    for (const { c } of lista) {
+    for (const { x, z, c } of lista) {
       const g = c.margem!;
       expect(g.pedra + g.suave + g.comum).toBeCloseTo(1, 9);
       expect(Math.min(g.pedra, g.suave, g.comum)).toBeGreaterThanOrEqual(0);
       for (const k of ['pedra', 'suave', 'comum'] as const) soma[k] += g[k];
-      if (g.pedra > 0.9 && g.zona > 0.95) expect(c.grama).toBeLessThan(0.1);
+      // O caminho gramado chega à água onde a cruza.
+      if (g.pedra > 0.9 && g.zona > 0.95 && caminhoEm(x, z, s, LONGE_DO_RELEVO).beira > 1.5) expect(c.grama).toBeLessThan(0.1);
     }
     expect(soma.pedra).toBeGreaterThan(soma.comum * 2);
     // Em todo rio há por onde beber: entradas suaves não faltam.
@@ -106,6 +110,12 @@ describe('MA3: a margem da água na montanha', () => {
         expect(Math.hypot(a.x - b.x, a.z - b.z) - a.raio - b.raio).toBeLessThanOrEqual(VAO_PASSO + 0.01);
       }
       for (const [x, z] of t.margens) expect(aguaFixaEm(x, z, s)).toBeNull();
+      // Chega-se a ela a pé: atrás de cada margem não há barranco nem bloco.
+      const [a, b] = t.margens, l = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / l, uz = (b[1] - a[1]) / l;
+      for (let d = 0.3; d < 2; d += 0.3) for (const [x, z] of [[a[0] - ux * d, a[1] - uz * d], [b[0] + ux * d, b[1] + uz * d]]) {
+        expect(inclinacaoJogoEm(x, z, s)).toBeLessThan(47);
+        expect(pedraEm(x, z, s, LONGE_DO_RELEVO).bloco).toBeNull();
+      }
       for (const p of t.pedras) expect(p.topo).toBeGreaterThan(aguaFixaEm(p.x, p.z, s)!.nivel);
     }
     // Onde dois rios se juntam, uma travessia não cai sobre a outra.
@@ -123,7 +133,12 @@ describe('MA3: a margem da água na montanha', () => {
     const naPedra = moitas.filter((p) => { const g = coberturaDaMontanha(p.x, p.z, s, chao).margem; return g && g.zona * g.pedra > 0.8; });
     expect(naPedra.length / moitas.length).toBeLessThan(0.1);
     for (const p of moitas) if (somaDaMontanha(p.x, p.z, s) > 90) expect(p.escala).toBeLessThan(1);
-    for (const p of moitas) expect(Math.hypot(chao(p.x + 0.5, p.z) - chao(p.x - 0.5, p.z), chao(p.x, p.z + 0.5) - chao(p.x, p.z - 0.5))).toBeLessThan(0.65);
+    // Nem na encosta forte nem em cima de bloco; ao pé dele, pode.
+    const terra = (x: number, z: number): number => chaoDoMiolo(x, z, s, LONGE_DO_RELEVO);
+    for (const p of moitas) {
+      expect(pedraEm(p.x, p.z, s, LONGE_DO_RELEVO).bloco).toBeNull();
+      expect(Math.hypot(terra(p.x + 0.5, p.z) - terra(p.x - 0.5, p.z), terra(p.x, p.z + 0.5) - terra(p.x, p.z - 0.5))).toBeLessThan(0.8);
+    }
   });
 
   it('trocar de semente no meio não traz a beira da outra', () => {

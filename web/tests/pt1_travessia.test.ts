@@ -219,8 +219,8 @@ describe('PT1: a travessia de pedras', () => {
     }
   });
 
-  it('o traço que o dedo ainda desenha, com a janela do mapa trocando no meio, atravessa igual', () => {
-    for (const s of [42, 7, 1]) for (const fase of FASES) {
+  it.each([42, 7, 1])('semente %i: o traço que o dedo ainda desenha, com a janela do mapa trocando no meio, atravessa igual', (s) => {
+    for (const fase of FASES) {
       const k = cena(s, 0, fase.porte), pts = traco(k, false, 1.5, 0.2), c = criatura(fase, pts[0]);
       const v: number[] = [];
       let n = 3, trocou = false, molhou = false;
@@ -635,8 +635,7 @@ describe('PT1: a travessia de pedras', () => {
     }
   });
 
-  it('cada travessia sai de um chunk só, e o TELEPORTE › MONTANHA a põe junto da margem, no seco e virada para a outra', () => {
-    for (const s of SEMENTES) {
+  it.each(SEMENTES)('semente %i: cada travessia sai de um chunk só, e o TELEPORTE › MONTANHA a põe junto da margem, no seco e virada para a outra', (s) => {
       const todas = travessias(s), t = todas[0], x = Math.floor(t.pedras[0].x / 16) * 16, z = Math.floor(t.pedras[0].z / 16) * 16;
       let vezes = 0;
       for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) vezes += colisoresDasTravessias(x + 16 * i, z + 16 * j, 16, s).filter((c) => c.ax === t.margens[0][0]).length;
@@ -648,6 +647,5 @@ describe('PT1: a travessia de pedras', () => {
       expect(aguaFixaEm(p.x, p.z, s)).toBeNull();
       MONTANHA.ligada = false;
       expect(colisoresDasTravessias(x, z, 16, s)).toEqual([]);
-    }
-  }, 30_000);
+  });
 });

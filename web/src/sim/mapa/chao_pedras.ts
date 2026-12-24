@@ -10,16 +10,17 @@
  */
 import type { CampoNiveis } from '../niveis';
 import { alturaChao } from './altura_jogo';
+import { bancadasNaArea } from './bancadas_serra';
 import { TAMANHO_CHUNK } from './campo';
 import { matrizDeitada } from './cartao_deitado';
 import { fundoDeCratera, seloTocaArea, type EdicaoRelevo } from './edicao_relevo';
 import { coberturaDaMontanha, coberturaDoChao, coberturaVazia, type CoberturaMontanha } from './cobertura_montanha';
 import { comBlocos, malhaDasLajes, type LoteLajes } from './laje_malha';
-import { lajesNaArea, sobreALaje, type Laje } from './lajes_montanha';
+import { sobreALaje, type Laje } from './lajes_montanha';
 import { MONTANHA, RAIO_MACICO, pesoDaMontanha, primeiraMontanha } from './montanha';
 import { pedraDoChunk } from './malha_pedra';
 import { INGREME, pedraEm, quedaDoMiolo } from './montanha_pedra';
-import { PAREDOES_NOVOS } from './relevo_opcao';
+
 import { PAREDE } from './pedras_montanha';
 import { castelosNaArea } from './pedras_serra';
 import { LONGE_DO_RELEVO, aguaComBordaEm, aguaPodeTocarArea, rampaDoRelevo } from './relevo';
@@ -109,14 +110,14 @@ const naLaje = (lajes: readonly Laje[], x: number, z: number): boolean => lajes.
 
 /** As lajes que tocam o chunk, sem as que uma cratera alcança. */
 export function lajesDoChunk(cx: number, cz: number, semente: number, crateras: readonly EdicaoRelevo[] = []): Laje[] {
-  const x0 = cx * TAMANHO_CHUNK, z0 = cz * TAMANHO_CHUNK, l = lajesNaArea(x0, z0, x0 + TAMANHO_CHUNK, z0 + TAMANHO_CHUNK, semente);
+  const x0 = cx * TAMANHO_CHUNK, z0 = cz * TAMANHO_CHUNK, l = bancadasNaArea(x0, z0, x0 + TAMANHO_CHUNK, z0 + TAMANHO_CHUNK, semente);
   return crateras.length ? l.filter((q) => !crateras.some((c) => seloTocaArea(c, q.x - q.raio, q.z - q.raio, 2 * q.raio, 2 * q.raio))) : l;
 }
 
 /** Os chunks tocados pelas lajes que a cratera `e` tira: além dos que ela mesma alcança, também se refazem. */
 export function chunksDasLajes(e: EdicaoRelevo, semente: number): Array<[number, number]> {
   const out = new Map<string, [number, number]>(), chunk = (v: number): number => Math.floor(v / TAMANHO_CHUNK), r = e.raio + 1;
-  for (const l of lajesNaArea(e.x - r, e.z - r, e.x + r, e.z + r, semente)) {
+  for (const l of bancadasNaArea(e.x - r, e.z - r, e.x + r, e.z + r, semente)) {
     if (!seloTocaArea(e, l.x - l.raio, l.z - l.raio, 2 * l.raio, 2 * l.raio)) continue;
     // O círculo que barra do bloco alto mora no chunk do meio do castelo.
     if (l.barra) for (const c of castelosNaArea(l.x, l.z, l.x, l.z, semente)) out.set(`${chunk(c.x)},${chunk(c.z)}`, [chunk(c.x), chunk(c.z)]);
@@ -239,7 +240,7 @@ export function pedrasDoChunk(
         // A grade tremida: as pedras não se amontoam nem deixam buraco grande.
         const px = x + ((q % VAGAS) - 0.25 + 1.5 * h(1)) / VAGAS, pz = z + (Math.floor(q / VAGAS) - 0.25 + 1.5 * h(2)) / VAGAS;
         // Sob os blocos do paredão ninguém os vê.
-        if ((lajes.length && naLaje(lajes, px, pz)) || (PAREDOES_NOVOS.ligada && monte && (pedraEm(px, pz, semente, LONGE_DO_RELEVO).bloco || quedaDoMiolo(px, pz, semente, LONGE_DO_RELEVO) > INGREME))) continue;
+        if ((lajes.length && naLaje(lajes, px, pz)) || (monte && (pedraEm(px, pz, semente, LONGE_DO_RELEVO).bloco || quedaDoMiolo(px, pz, semente, LONGE_DO_RELEVO) > INGREME))) continue;
         const c = cobertura(px, pz, ler(solo, px, pz), ler(encosta, px, pz), ler(seco, px, pz));
         // Perto da lâmina a grade de 1 u não basta: vale a água no ponto.
         const naGrade = ler(seco, px, pz), agua = beira && naGrade > -MARGEM_FUNDO - 0.6 && naGrade < 1.2 ? aguaComBordaEm(px, pz, semente) : null;
@@ -275,8 +276,7 @@ export function pedrasDoChunk(
     cortes[t + 1] = tons.length / 3;
   }
   const minhas = lajes.filter((l) => l.x >= x0 && l.x < x1 && l.z >= z0 && l.z < z1);
-  const kit = PAREDOES_NOVOS.ligada && monte
-    ? pedraDoChunk(cx, cz, semente, LONGE_DO_RELEVO, crateras) : null;
+  const kit = monte ? pedraDoChunk(cx, cz, semente, LONGE_DO_RELEVO, crateras) : null;
   if (!cartoes.length && !pedras.length && !minhas.length && !kit) return null;
   return {
     ...(kit ? { lajes: comBlocos(malhaDasLajes(minhas, x0, z0), kit) } : minhas.length ? { lajes: malhaDasLajes(minhas, x0, z0) } : {}),

@@ -10,7 +10,7 @@ import { climaEm } from './mapa/beira_plantas';
 import { MONTANHA, pesoDaMontanha, somaDaMontanha } from './mapa/montanha';
 import { INGREME, caminhoEm, pedraEm, quedaDoMiolo } from './mapa/montanha_pedra';
 import { LONGE_DO_RELEVO } from './mapa/relevo';
-import { PAREDOES_NOVOS } from './mapa/relevo_opcao';
+
 import { hash2, ruidoValor, smoothstep } from './mapa/ruido';
 import { serraEm, urzeNaSerra } from './mapa/serra';
 
@@ -180,7 +180,7 @@ export function urzeDaCelula(wx: number, wz: number, bioma: string, semente: num
     return { tapete: true, x, z, giro: hash2(wx, wz, S_URZE + 6) * Math.PI * 2, escala: NO_URZAL.escala * (0.8 + 0.4 * hash2(wx, wz, S_URZE + 5)) * (0.72 + 0.28 * lugar), alto: NO_URZAL.alto * (0.85 + 0.35 * hash2(wx, wz, S_URZE + 7)), variante: idadeNaMancha(0.9 * lugar, hash2(wx, wz, S_URZE + 8)) };
   }
   const mancha = smoothstep(LIMIAR[0], LIMIAR[1], 0.75 * ruidoValor(x / MANCHA, z / MANCHA, S_URZE + 3 + semente) + 0.25 * ruidoValor(x / 2.6, z / 2.6, S_URZE + 4 + semente));
-  const pe = naMontanha && PAREDOES_NOVOS.ligada && somaDaMontanha(x, z, semente) > 0 ? noPeDaRocha(x, z, semente) : 0;
+  const pe = naMontanha && somaDaMontanha(x, z, semente) > 0 ? noPeDaRocha(x, z, semente) : 0;
   if (pe < 0 || sorte >= Math.max(CHANCE * mancha, pe)) return null;
   let lugar: number;
   if (naMontanha) {

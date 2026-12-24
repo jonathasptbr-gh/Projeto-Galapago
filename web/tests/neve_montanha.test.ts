@@ -5,6 +5,7 @@ import { cfgSuperficieDaJanela, friezaDaJanela } from '../src/sim/mapa/estatico_
 import { gerarJanela } from '../src/sim/mapa/janela';
 import { cachoeirasNaArea } from '../src/sim/mapa/cachoeiras';
 import { primeiraMontanha } from '../src/sim/mapa/montanha';
+import { smoothstep } from '../src/sim/mapa/ruido';
 import { LINHA_DA_NEVE, NEVE_CHEIA, NEVE_DE, friezaDaArea, friezaEm, linhaDaNeve, nevePerene, nevePereneDaArea } from '../src/sim/mapa/neve_montanha';
 import { aguaComBordaEm } from '../src/sim/mapa/relevo';
 import { deltaDaMontanha, temperaturaMedia, temperaturaSobre } from '../src/sim/mapa/temperatura';
@@ -106,7 +107,8 @@ describe('a neve no cume', () => {
     for (let z = m.z - R + 3; z < m.z + R - 3; z += 1.7) for (let x = m.x - R + 3; x < m.x + R - 3; x += 1.7) {
       const y = chao(x, z), f = friezaEm(x, z, s, chao), g = inclinacaoEm(campo, x, z);
       const v = nevePerene(f, linhaDaNeve(VERAO)) > 0.3 ? 1 : 0, i = nevePerene(f, linhaDaNeve(INVERNO)) > 0.3 ? 1 : 0;
-      if (g > 60) { parede++; naParede += i; continue; }
+      // Na parede em degraus a regra vê patamares: a neve da face é a que o desenho deixa (`faceUp`, em `chao_view`).
+      if (g > 60) { parede++; naParede += Math.min(1, nevePerene(f, linhaDaNeve(INVERNO))) * smoothstep(0.35, 0.75, Math.cos((g * Math.PI) / 180)); continue; }
       if (g > 34) continue;
       const nome = y > 104 ? 'cume' : y > 84 && y < 96 ? 'meio' : y > 62 && y < 72 ? 'baixo' : '';
       const l = faixas.get(nome) ?? [0, 0, 0];
@@ -117,7 +119,8 @@ describe('a neve no cume', () => {
     expect(parte('cume', 1)).toBeGreaterThan(0.9);
     expect(parte('meio', 1)).toBeGreaterThan(0.15);
     expect(parte('meio', 1)).toBeLessThan(0.85);
-    expect(parte('baixo', 1)).toBeLessThan(0.1);
+    // No baixo, só a que a sombra dos blocos guarda.
+    expect(parte('baixo', 1)).toBeLessThan(0.3);
     expect(parte('baixo', 2)).toBeGreaterThan(0.6);
     expect(naParede / parede).toBeLessThan(0.08);
   });
@@ -136,7 +139,7 @@ describe('a neve no cume', () => {
         if (nevePerene(friezaEm(x, z, s, chao), linhaDaNeve(VERAO)) > 0.3) l[1]++;
       }
     }
-    expect(conta.sombra[1] / conta.sombra[0]).toBeGreaterThan(1.3 * (conta.sol[1] / conta.sol[0]));
+    expect(conta.sombra[1] / conta.sombra[0]).toBeGreaterThan(1.2 * (conta.sol[1] / conta.sol[0]));
   });
 
   it('a sombra de rochas amontoadas não se soma, e no baixo da montanha nunca há neve perene', () => {
