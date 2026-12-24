@@ -6,11 +6,13 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { configurarQualidadeAgua, copiarFundoAgua, ligarFundoAgua, materialAguaRasa } from '../src/agua_relevo_view';
+import { OTIM } from '../src/otim';
 import { compilar } from './apoio/shader';
 
 afterEach(() => {
   configurarQualidadeAgua(true, true, 'cheio');
   ligarFundoAgua(null);
+  OTIM.reflexoEnxuto = false;
 });
 
 /** O renderer de mentira: alvo do tamanho do fundo, cópias contadas. */
@@ -60,5 +62,18 @@ describe('AC17 — REFLEXO da cena', () => {
     // O programa é o mesmo, e o laço do raio para em 16.
     expect(mat.customProgramCacheKey()).toBe(chave);
     expect(sh.fragmentShader).toContain('for (int k = 0; k < 16; k++) {\n    if (float(k) >= passos) break;');
+  });
+
+  it('DO1, REFLEXO ENXUTO: a opção chega ao raio no desenho seguinte, ligada e desligada', () => {
+    const { desenhar, sh } = montar();
+    configurarQualidadeAgua(true, true, 'cheio');
+    const cedo = (ligado: boolean): number => {
+      OTIM.reflexoEnxuto = ligado;
+      desenhar();
+      return sh.uniforms.uAguaRefCedo.value as number;
+    };
+    expect(cedo(false)).toBe(0);
+    expect(cedo(true)).toBeGreaterThan(0);
+    expect(cedo(false)).toBe(0);
   });
 });

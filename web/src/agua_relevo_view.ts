@@ -106,6 +106,12 @@ const MODOS_REFLEXO: Readonly<Record<ModoReflexo, { passos: number; refino: numb
   ceu: { passos: 0, refino: 0, alcance: 0 },
 };
 
+/**
+ * DO1 (`OTIM.reflexoEnxuto`): ao refinar, a sobra de profundidade que o trecho que falta ainda desfaz, por unidade
+ * de raio. Acima disso é a borda de um objeto, não um acerto, e o refino para ali.
+ */
+const SUBIDA_DO_ACERTO = 8;
+
 /** O quanto da onda sobra no reflexo com a nitidez no máximo. */
 const CALMA_NITIDA = 0.35;
 
@@ -154,6 +160,8 @@ export const luzAgua = {
   uAguaRefRefino: { value: 0 },
   uAguaRefAlcance: { value: MODOS_REFLEXO.cheio.alcance },
   uAguaRefNitidez: { value: ESTILO_PADRAO.agua.reflexoNitidez },
+  // DO1 (`OTIM.reflexoEnxuto`): 0 = o acerto de sempre.
+  uAguaRefCedo: { value: 0 },
   uAguaZenite: { value: new THREE.Color('#78b4cf') },
   // B2: direções reais e radiâncias separadas, nunca a luz ambiente misturada.
   uAguaAstroSol: { value: new THREE.Vector3(0, 1, 0) },
@@ -405,6 +413,7 @@ export function copiarFundoAgua(
   const modo = MODOS_REFLEXO[reflexoModo];
   const raio = querReflexo && profundidadeCopiada && !!camera;
   luzAgua.uAguaRefPassos.value = raio ? modo.passos : 0;
+  luzAgua.uAguaRefCedo.value = OTIM.reflexoEnxuto ? SUBIDA_DO_ACERTO : 0;
   luzAgua.uAguaRefRefino.value = modo.refino;
   luzAgua.uAguaRefAlcance.value = modo.alcance;
 }
@@ -674,6 +683,7 @@ uniform float uAguaRefPassos;
 uniform float uAguaRefRefino;
 uniform float uAguaRefAlcance;
 uniform float uAguaRefNitidez;
+uniform float uAguaRefCedo;
 uniform vec3 uAguaZenite;
 uniform vec3 uAguaAstroSol;
 uniform vec3 uAguaAstroLua;
@@ -868,7 +878,8 @@ vec4 aguaReflexoTela(vec3 origem, vec3 dir) {
     vec2 uv = s.xy * 0.5 + 0.5;
     if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) break;
     if (s.z < uAguaPlano.x || s.z > uAguaPlano.y) break;
-    float diff = s.z - aguaProfCena(uv);
+    float profAqui = aguaProfCena(uv);
+    float diff = s.z - profAqui;
     // Também aceita a travessia de trás para frente: o raio sobe da água e
     // pode reencontrar a face superior visível de uma copa depois da silhueta.
     // A profundidade não contém a face inferior oculta; só aceitar a entrada
@@ -878,23 +889,47 @@ vec4 aguaReflexoTela(vec3 origem, vec3 dir) {
     if (atrasAnt != atras) {
       float lo = tAnt;
       float hi = t;
+      // A profundidade da cena e o erro em hi: já lidos, servem ao fim do refino.
+      float profHi = profAqui;
+      float erroHi = abs(diff);
+      bool soBorda = false;
       for (int m = 0; m < 6; m++) {
         if (float(m) >= uAguaRefRefino) break;
         float meio = 0.5 * (lo + hi);
         vec3 sm = aguaNaTela(s0 + ds * meio);
-        bool atrasMeio = sm.z - aguaProfCena(sm.xy * 0.5 + 0.5) > 0.015;
-        if (atrasMeio == atrasAnt) lo = meio; else hi = meio;
+        float profMeio = aguaProfCena(sm.xy * 0.5 + 0.5);
+        float diffMeio = sm.z - profMeio;
+        if ((diffMeio > 0.015) == atrasAnt) lo = meio;
+        else {
+          hi = meio;
+          profHi = profMeio;
+          erroHi = abs(diffMeio);
+        }
+        // DO1: a sobra é grande demais para o trecho que falta: borda de objeto, não acerto.
+        // Na perspectiva (uAguaOlho) não: ali mudaria até 4% dos pixels da água.
+        if (uAguaRefCedo > 0.0 && uAguaOlho <= 0.0 && erroHi > 0.18 + uAguaRefCedo * (hi - lo)) {
+          soBorda = true;
+          break;
+        }
+      }
+      if (soBorda) {
+        tAnt = t;
+        dAnt = diff;
+        continue;
       }
       vec3 sh = aguaNaTela(s0 + ds * hi);
       vec2 uvh = sh.xy * 0.5 + 0.5;
-      float prof = aguaProfCena(uvh);
+      float prof = profHi;
+      if (uAguaRefCedo <= 0.0) prof = aguaProfCena(uvh);
       float erro = abs(sh.z - prof);
       // Reconstrói a altura do acerto: nada submerso pode virar reflexo.
       if (uAguaOlho > 0.0) sh.xy *= prof / uAguaOlho;
       float altura = uAguaCamPos.y + uAguaCamDireita.y * sh.x * uAguaMeiaTela.x +
                      uAguaCamCima.y * sh.y * uAguaMeiaTela.y + uAguaCamDir.y * prof;
-      vec4 amostra = textureLod(tAguaFundo, uvh, 0.0);
-      if (erro < 0.18 && altura > origem.y + 0.015 && amostra.a > 0.5) {
+      bool acerto = erro < 0.18 && altura > origem.y + 0.015;
+      vec4 amostra = vec4(0.0);
+      if (acerto || uAguaRefCedo <= 0.0) amostra = textureLod(tAguaFundo, uvh, 0.0);
+      if (acerto && amostra.a > 0.5) {
         float fracao = hi / alcance;
         // ALTA: desfoque pela nitidez/distância, com vizinhos de profundidade
         // compatível. MÉDIA não paga essas quatro amostras adicionais.
