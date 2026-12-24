@@ -98,27 +98,33 @@ function medir(runs) {
   }
 }
 
+/** A lista que o pedido (`rapidos` ou `3/7`) roda: os rápidos e as partes dos lentos somam todos os testes. */
+export function escolher(pedido, testes, tempos, quais = RAPIDOS) {
+  const [, i, n] = pedido.match(/^(\d+)\/(\d+)$/) ?? [];
+  const { rapidos, lentos } = separar(testes, quais);
+  const partes = pedido === 'rapidos' ? repartir(rapidos, tempos, 1) : repartir(lentos, tempos, +n);
+  const minha = pedido === 'rapidos' ? partes[0] : partes[i - 1];
+  // Lista vazia faria o Playwright rodar todos, ou nenhum.
+  if (!minha.testes.length) throw new Error(`${pedido}: ficou sem teste (${testes.length} testes)`);
+  return { minha, partes };
+}
+
 function principal(args) {
   if (args[0] === '--medir' && args.length > 1) return medir(args.slice(1));
-  const [, i, n] = (args[0] ?? '').match(/^(\d+)\/(\d+)$/) ?? [];
-  const soRapidos = args[0] === 'rapidos';
-  if (!soRapidos && !(+i >= 1 && +i <= +n)) throw new Error('uso: node tools/e2e_partes.mjs rapidos | <parte>/<total> | --medir <run>…');
+  const pedido = args[0] ?? '', [, i, n] = pedido.match(/^(\d+)\/(\d+)$/) ?? [];
+  if (pedido !== 'rapidos' && !(+i >= 1 && +i <= +n)) throw new Error('uso: node tools/e2e_partes.mjs rapidos | <parte>/<total> | --medir <run>…');
   const listar = (...resto) => execFileSync('pnpm', ['exec', 'playwright', 'test', '--list', ...resto], { cwd: `${RAIZ}/web`, encoding: 'utf8', maxBuffer: 1 << 26 });
   const tudo = listar();
   const testes = lerLista(tudo);
   conferirTotal(tudo, testes.length, 'a lista inteira');
-  const { rapidos, lentos } = separar(testes);
-  const partes = repartir(soRapidos ? rapidos : lentos, JSON.parse(readFileSync(TEMPOS, 'utf8')), soRapidos ? 1 : +n);
-  const minha = partes[soRapidos ? 0 : i - 1], nome = soRapidos ? 'rápidos' : `parte ${i}/${n}`;
-  // Lista vazia faria o Playwright rodar todos, ou nenhum.
-  if (!minha.testes.length) throw new Error(`${nome}: ficou sem teste (${testes.length} testes)`);
+  const { minha, partes } = escolher(pedido, testes, JSON.parse(readFileSync(TEMPOS, 'utf8')));
   const pasta = mkdtempSync(join(tmpdir(), 'e2e-parte-'));
   try {
     const arquivo = join(pasta, 'parte.txt');
     writeFileSync(arquivo, `${minha.testes.join('\n')}\n`);
-    conferirTotal(listar('--test-list', arquivo), minha.testes.length, nome);
+    conferirTotal(listar('--test-list', arquivo), minha.testes.length, pedido);
   } finally { rmSync(pasta, { recursive: true }); }
-  console.error(`${nome}: ${minha.testes.length} de ${testes.length} testes, ~${Math.round(minha.s)} s (partes: ${partes.map((p) => Math.round(p.s)).join(', ')})`);
+  console.error(`${pedido}: ${minha.testes.length} de ${testes.length} testes, ~${Math.round(minha.s)} s (partes: ${partes.map((p) => Math.round(p.s)).join(', ')})`);
   console.log(minha.testes.join('\n'));
 }
 
