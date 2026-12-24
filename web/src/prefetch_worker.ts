@@ -24,6 +24,7 @@ import type { ResumoFlora } from './sim/flora_plano';
 import estiloJson from '../../dados/estilo.json';
 import { lerEstilo } from './estilo';
 import { definirFatorChaoMata } from './sim/chao_mata';
+import { PAREDOES_NOVOS } from './sim/mapa/relevo_opcao';
 import { SERRA_VIVA } from './sim/mapa/serra_viva';
 import { formasDaMontanha, receberFormas, type FormasDaMontanha } from './sim/mapa/formacoes_montanha';
 
@@ -52,6 +53,7 @@ export interface MensagemChaoMata {
 /** LC2: a opção que muda o mundo (SERRA VIVA) da thread principal, mandada quando o Worker nasce. */
 export interface MensagemMontanha {
   serraViva: boolean;
+  paredoesNovos?: boolean;
   serraNova?: boolean;
 }
 
@@ -134,6 +136,7 @@ escopo.onmessage = (ev: MessageEvent<PedidoPreparo | MensagemResumoFlora | Mensa
   }
   if ('serraViva' in ev.data) {
     SERRA_VIVA.ligada = ev.data.serraViva;
+    PAREDOES_NOVOS.ligada = ev.data.paredoesNovos ?? false;
     SERRA_VIVA.nova = ev.data.serraNova ?? false;
     return;
   }

@@ -5,7 +5,7 @@ import { mundoDaJanela } from '../src/mundo_chunks';
 import { Cacadores, type Cacador, type ConsultasCacador, type DefsCacadores, type Especie, type JogadorCacador } from '../src/sim/cacadores';
 import { inicioDoMundo } from '../src/sim/mapa/inicio';
 import { gerarJanela } from '../src/sim/mapa/janela';
-import { lugaresDaMontanha } from '../src/sim/mapa/lugares_montanha';
+import { lugaresDaMontanha } from './apoio/lugares_montanha';
 import { lugarDoRelevo } from '../src/sim/mapa/lugares_relevo';
 import { MONTANHA } from '../src/sim/mapa/montanha';
 import { RELEVO_NOVO } from '../src/sim/mapa/relevo_opcao';

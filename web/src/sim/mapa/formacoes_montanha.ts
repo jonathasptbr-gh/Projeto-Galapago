@@ -13,7 +13,9 @@ import { ALTURA_JANELA, LARGURA_JANELA, sal } from './campo';
 import { clareirasPerto } from './clareiras';
 import { MONTANHA, RAIO_MACICO, chaveDoMundo, primeiraMontanha, somaDaMontanha } from './montanha';
 import { receberPlano, type Plano } from './paredoes';
-import { distanciaDaAguaDoRelevo, granitoDoRelevo, planoDoRelevo, rampaDoRelevo, rampasDoRelevo } from './relevo';
+import { PAREDOES_NOVOS } from './relevo_opcao';
+import { NA_TRILHA, caminhoEm, chaoDoMiolo, quedaDoMiolo } from './montanha_pedra';
+import { LONGE_DO_RELEVO, distanciaDaAguaDoRelevo, granitoDoRelevo, planoDoRelevo, rampaDoRelevo, rampasDoRelevo } from './relevo';
 import { hash2, smoothstep } from './ruido';
 
 export interface Formacao {
@@ -82,6 +84,8 @@ const ENTRE_ARCOS = 90;
 const DA_RAMPA: readonly [number, number] = [6, 45];
 /** Inclinação (graus) do chão em que uma formação se firma, e o desnível (u) entre os dois pés do arco. */
 const FIRME = 27;
+/** Na montanha de pedra, a maior queda (u/u) do miolo num patamar. */
+const NO_PATAMAR = 0.5;
 const DESNIVEL_ARCO = 0.9;
 /** Quanto (u) para cada lado do arco o chão do vão tem de se andar, e a inclinação (graus) até a qual vale. */
 const PELO_VAO = 3;
@@ -108,7 +112,7 @@ function guardar(semente: number, f: readonly Formacao[]): readonly Formacao[] {
 /** As formações da montanha da semente. */
 export function formacoesDaMontanha(semente: number): readonly Formacao[] {
   if (!MONTANHA.ligada) return NENHUMA;
-  return memo.get(chaveDoMundo(semente)) ?? guardar(semente, [...arcos(semente), ...pinaculos(semente)]);
+  return memo.get(chaveDoMundo(semente)) ?? guardar(semente, [...(PAREDOES_NOVOS.ligada ? arcosNaTrilha(semente) : arcos(semente)), ...pinaculos(semente)]);
 }
 
 /** O que se sabe da montanha inteira: o plano dos paredões (com a divisa das rochas) e as formações. */
@@ -159,26 +163,36 @@ export function noPeDaFormacao(x: number, z: number, semente: number, folga = VA
   return Math.hypot(x - m.x, z - m.z) < RAIO_MACICO && formacoesDaMontanha(semente).some((f) => Math.hypot(x - f.x, z - f.z) < 9 && f.pes.some((p) => Math.hypot(x - p.x, z - p.z) < p.raio + folga));
 }
 
+/** Na montanha de pedra, quanto (u) o pé entra no chão do centro dele para tocar o miolo em toda a volta: entre os blocos nada fica à mostra. */
+function fincado(x: number, z: number, escala: number, semente: number): number {
+  let fundo = Infinity;
+  for (let k = 0; k < 8; k++) fundo = Math.min(fundo, chaoDoMiolo(x + FECHA * escala * Math.cos((k * Math.PI) / 4), z + FECHA * escala * Math.sin((k * Math.PI) / 4), semente, LONGE_DO_RELEVO));
+  return Math.max(0, alturaJogoEm(x, z, semente) - fundo) + ENTERRA / 2;
+}
+
 /** O lugar serve para um pé de escala `escala`: firme, seco, fora da rampa e da clareira, e sem fechar passagem. */
 function firma(x: number, z: number, escala: number, semente: number, chao: (x: number, z: number) => number): boolean {
-  return inclinacaoJogoEm(x, z, semente) < FIRME && rampaDoRelevo(x, z, semente) <= 0 && distanciaDaAguaDoRelevo(x, z, LONGE_DA_AGUA, semente) >= LONGE_DA_AGUA
+  return rampaDoRelevo(x, z, semente) <= 0 && distanciaDaAguaDoRelevo(x, z, LONGE_DA_AGUA, semente) >= LONGE_DA_AGUA
     && clareirasPerto(x, z, x, z, semente, LONGE_DA_CLAREIRA).every((c) => Math.hypot(c.x - x, c.z - z) > c.raio + LONGE_DA_CLAREIRA)
-    && !fechaPassagem(x, z, escala, chao) && !fechaCanto(x, z, escala, chao);
+    // Na montanha de pedra ele é mais um bloco no patamar, fincado no miolo (`fincado`): basta não tocar a trilha.
+    && (PAREDOES_NOVOS.ligada ? quedaDoMiolo(x, z, semente, LONGE_DO_RELEVO) < NO_PATAMAR && caminhoEm(x, z, semente, LONGE_DO_RELEVO).beira > FECHA * escala + NA_TRILHA
+      : inclinacaoJogoEm(x, z, semente) < FIRME && !fechaPassagem(x, z, escala, chao) && !fechaCanto(x, z, escala, chao));
 }
 
 function pinaculos(semente: number): Formacao[] {
   const m = primeiraMontanha(semente), s = sal(S_PINACULO, semente), out: Formacao[] = [];
-  const chao = (x: number, z: number): number => alturaJogoEm(x, z, semente);
+  // Na montanha de pedra a nota lê o morro liso, sem água nem blocos, que custam a fazer; quem ganha ainda tem de ser firme no chão de verdade.
+  const chao = (x: number, z: number): number => alturaJogoEm(x, z, semente), morro = PAREDOES_NOVOS.ligada ? (x: number, z: number): number => somaDaMontanha(x, z, semente) : chao;
   m.cumes.forEach((c, i) => {
     const quer = 1 + Math.floor(POR_CUME * hash2(i, 0, s)), achados: Array<Formacao & { nota: number }> = [];
     for (let k = 1; k <= CANDIDATOS; k++) {
       const h = (q: number): number => hash2(i * 1000 + k, q, s), a = TAU * h(1), d = DO_CUME + (NO_RAIO * c.raio - DO_CUME) * Math.sqrt(h(2));
       const x = c.x + d * Math.cos(a), z = c.z + d * Math.sin(a), escala = PINACULO_ESCALA[0] + (PINACULO_ESCALA[1] - PINACULO_ESCALA[0]) * h(3);
-      if (inclinacaoJogoEm(x, z, semente) >= FIRME) continue;
+      if (!PAREDOES_NOVOS.ligada && inclinacaoJogoEm(x, z, semente) >= FIRME) continue;
       // Na crista e na quina ele se recorta contra o vale: ganha quem está mais acima do chão em volta.
-      const y = chao(x, z);
+      const y = morro(x, z);
       let volta = 0;
-      for (let q = 0; q < 8; q++) volta += chao(x + 6 * Math.cos((q * Math.PI) / 4), z + 6 * Math.sin((q * Math.PI) / 4)) / 8;
+      for (let q = 0; q < 8; q++) volta += morro(x + 6 * Math.cos((q * Math.PI) / 4), z + 6 * Math.sin((q * Math.PI) / 4)) / 8;
       const alto = PINACULO_ALTO[0] + (PINACULO_ALTO[1] - PINACULO_ALTO[0]) * h(4) ** 1.3;
       achados.push({
         tipo: 'pinaculo', x, z, escala, alto: (alto + ENTERRA) / (TOPO_PINACULO * escala), giro: TAU * h(5), afunda: ENTERRA,
@@ -190,10 +204,35 @@ function pinaculos(semente: number): Formacao[] {
     for (const { nota: _nota, ...f } of achados) {
       if (postos >= quer) break;
       if (out.some((o) => Math.hypot(o.x - f.x, o.z - f.z) < ENTRE_PINACULOS) || !firma(f.x, f.z, f.escala, semente, chao)) continue;
-      out.push(f);
+      if (PAREDOES_NOVOS.ligada) {
+        // O que ele se finca a mais, cresce: de fora tem a mesma altura.
+        const afunda = fincado(f.x, f.z, f.escala, semente);
+        out.push({ ...f, afunda, alto: f.alto + (afunda - f.afunda) / (TOPO_PINACULO * f.escala) });
+      } else out.push(f);
       postos++;
     }
   });
+  return out;
+}
+
+/** Na montanha de pedra o arco é um portão da trilha: candidatos, a menor e a maior escala, a maior meia largura (u) do caminho ali e quanto (u) um pé pode ficar mais alto que ela. */
+const PORTAO = { candidatos: 160, escala: [1.3, 1.55], meia: 2.7, sobe: 2 } as const;
+
+function arcosNaTrilha(semente: number): Formacao[] {
+  const s = sal(S_ARCO, semente), eixos = rampasDoRelevo(semente), out: Formacao[] = [];
+  const chao = (x: number, z: number): number => alturaJogoEm(x, z, semente);
+  for (let k = 0; k < PORTAO.candidatos && out.length < ARCOS; k++) {
+    const h = (q: number): number => hash2(k, q, s), eixo = eixos[Math.floor(h(0) * eixos.length)], i = 2 + Math.floor(h(1) * (eixo.length - 4)), [x, z] = eixo[i], lisa = somaDaMontanha(x, z, semente);
+    if (lisa < ARCO_ALTURA[0] || lisa > ARCO_ALTURA[1] || out.some((o) => Math.hypot(o.x - x, o.z - z) < ENTRE_ARCOS)) continue;
+    if (caminhoEm(x, z, semente, LONGE_DO_RELEVO).beira < -PORTAO.meia || distanciaDaAguaDoRelevo(x, z, LONGE_DA_AGUA, semente) < LONGE_DA_AGUA) continue;
+    // De través na trilha, um pé de cada lado, fora do meio dela.
+    const dx = eixo[i + 1][0] - eixo[i - 1][0], dz = eixo[i + 1][1] - eixo[i - 1][1], giro = Math.atan2(dx, dz), ux = Math.cos(giro), uz = -Math.sin(giro), escala = PORTAO.escala[0] + (PORTAO.escala[1] - PORTAO.escala[0]) * h(2);
+    const pes = [1, -1].map((e) => ({ x: x + e * ux * ARCO.pe * escala, z: z + e * uz * ARCO.pe * escala, raio: ARCO.raio * escala })), h0 = chao(x, z), altos = pes.map((p) => chao(p.x, p.z)), baixo = Math.min(...altos);
+    if (Math.max(...altos) > h0 + PORTAO.sobe || baixo < h0 - DESNIVEL_ARCO || pes.some((p) => caminhoEm(p.x, p.z, semente, LONGE_DO_RELEVO).meio < p.raio + NA_TRILHA)) continue;
+    let anda = true;
+    for (let u = -PELO_VAO; u <= PELO_VAO && anda; u += 0.5) anda = inclinacaoJogoEm(x - uz * u, z + ux * u, semente) < ANDA_NO_VAO;
+    if (anda) out.push({ tipo: 'arco', x, z, escala, alto: 0.95 + 0.25 * h(4), giro, afunda: Math.max(0, h0 - baixo) + 0.3, granito: granitoDoRelevo(x, z, semente) > 0.5, pes });
+  }
   return out;
 }
 

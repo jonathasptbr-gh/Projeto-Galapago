@@ -18,6 +18,7 @@ import { TAMANHO_CHUNK } from './campo';
 import { coberturaDaMontanha, coberturaVazia } from './cobertura_montanha';
 import { noPeDaFormacao } from './formacoes_montanha';
 import { MONTANHA, RAIO_MACICO, chaveDoMundo, primeiraMontanha, somaDaMontanha } from './montanha';
+import { PAREDOES_NOVOS } from './relevo_opcao';
 import { RESOLUCAO_RELEVO, aguaPodeTocarArea, distanciaDaAguaDoRelevo } from './relevo';
 import { clamp01, hash2, ruidoValor, smoothstep } from './ruido';
 
@@ -273,6 +274,8 @@ function fazerGrupo(gx: number, gz: number, semente: number): Laje[] {
     if (p.length < 3 || area(p) < AREA_MIN) continue;
     const h = (q: number): number => hash2(gx * 97 + i, gz * 89 + j, S_LAJE + 100 + q + semente);
     for (const laje of assentar(p, h, semente, chao)) {
+    // Nos paredões novos a parede é dos blocos.
+    if (PAREDOES_NOVOS.ligada && Math.hypot(laje.a, laje.b) > 0.9) continue;
     const c = coberturaDaMontanha(laje.x, laje.z, semente, chao, cob), rocha = c.pedra + c.rocha + 0.5 * c.terra;
     if (c.peso <= 0 || c.grama > COM_GRAMA || h(90) > smoothstep(COM_ROCHA[0], COM_ROCHA[1], rocha) || c.margem || c.queda > 0) continue;
     if (temAgua && distanciaDaAguaDoRelevo(laje.x, laje.z, laje.raio + DA_AGUA, semente) < laje.raio + DA_AGUA) continue;
@@ -295,7 +298,7 @@ let mundoDosGrupos = Number.NaN;
 /** As lajes que podem tocar o retângulo `[x0, x1) × [z0, z1)`. */
 export function lajesNaArea(x0: number, z0: number, x1: number, z1: number, semente: number): Laje[] {
   const daSerra = bancadasNaArea(x0, z0, x1, z1, semente);
-  if (!MONTANHA.ligada) return daSerra;
+  if (!MONTANHA.ligada || PAREDOES_NOVOS.ligada) return daSerra;
   const m = primeiraMontanha(semente);
   if (Math.hypot(Math.max(x0 - m.x, 0, m.x - x1), Math.max(z0 - m.z, 0, m.z - z1)) >= RAIO_MACICO) return daSerra;
   const mundo = chaveDoMundo(semente);

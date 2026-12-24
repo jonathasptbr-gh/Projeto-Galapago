@@ -4,6 +4,7 @@ import { type Vec2, type Vec2i, cellKey, distance, lerp } from './vec';
 import { alturaEm as alturaDoCampo, inclinacaoEm, type CampoNiveis } from './niveis';
 import { ALTURA_NIVEL } from './natureza';
 import { MONTANHA } from './mapa/montanha';
+import { PAREDOES_NOVOS } from './mapa/relevo_opcao';
 import relevoJson from '../../../dados/relevo.json';
 
 export const SUPERFICIE = 'superficie';
@@ -30,11 +31,16 @@ export const REGRA_MONTANHA = {
   puloDesce: 6,
   /** Chão andável (u²) menor que isto, cercado de falésia, é recanto: não se cai nele de onde não se volta. */
   recanto: 400,
+  /** O mesmo na montanha de pedra, de patamares maiores entre paredes. */
+  recantoNaPedra: 1200,
   /** Chão andável (u²) que o pouso precisa ter ligado a ele a até `folgaRaio` u: numa língua estreita, uma pedra tapa a saída. */
   folga: 10,
   folgaRaio: 3,
 };
 
+
+/** O recanto (u²) do mundo de agora. */
+export const recantoDaMontanha = (): number => (PAREDOES_NOVOS.ligada ? REGRA_MONTANHA.recantoNaPedra : REGRA_MONTANHA.recanto);
 
 export type Camada = typeof SUPERFICIE | typeof SUBSOLO;
 
@@ -359,7 +365,7 @@ export class Mundo {
     const u = (this.origem.x + pos.x / this.celulaPx - r.origem[0]) / passo, v = (this.origem.y + pos.y / this.celulaPx - r.origem[1]) / passo;
     const i0 = Math.floor(u), j0 = Math.floor(v);
     // Os triângulos da treliça: 0 é o de cima da diagonal; 1, o de baixo.
-    const fila = [((j0 * nx + i0) << 1) | (u - i0 >= v - j0 ? 0 : 1)], vistos = new Set(fila), basta = REGRA_MONTANHA.recanto / (passo * passo * 0.5);
+    const fila = [((j0 * nx + i0) << 1) | (u - i0 >= v - j0 ? 0 : 1)], vistos = new Set(fila), basta = recantoDaMontanha() / (passo * passo * 0.5);
     const raio2 = (REGRA_MONTANHA.folgaRaio / passo) ** 2;
     let falta = REGRA_MONTANHA.folga / (passo * passo * 0.5);
     for (let k = 0; k < fila.length; k++) {

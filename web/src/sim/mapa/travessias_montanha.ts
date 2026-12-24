@@ -10,6 +10,7 @@ import { sal } from './campo';
 import { baciasDescritasNaArea, type Rio } from './hidrografia';
 import { MONTANHA, RAIO_MACICO, primeiraMontanha, somaDaMontanha } from './montanha';
 import { aguaFixaEm, baseJogo } from './relevo';
+import { distAoSegmento } from '../rng';
 import { hash2 } from './ruido';
 
 export interface PedraDaTravessia {
@@ -84,15 +85,43 @@ function travessiaNo(r: Rio, i: number, semente: number): Travessia | null {
 /** As de cada rio já descrito: o rio é da semente e da opção, e some com a memória das bacias. */
 const doRio = new WeakMap<Rio, Travessia[]>();
 
+/** O rio, no ponto `i`, pede travessia? Só do traço dele: o chão ainda pode recusá-la. */
+function podeAli(r: Rio, i: number, semente: number, s: number): boolean {
+  const x = r.pontos[i * 2], z = r.pontos[i * 2 + 1];
+  return !!r.lago && r.lago[i] <= 0.3 && r.niveis[i - 2] - r.niveis[i + 2] <= CALMO && somaDaMontanha(x, z, semente) > SOMA_MIN && hash2(Math.floor(x), Math.floor(z), s) < CHANCE;
+}
+
+const possiveis = new WeakMap<Rio, Array<readonly [number, number, number, number]>>();
+/**
+ * Distância (u, até `alcance`) a onde uma travessia pode nascer, margem a margem.
+ * Sai só do rio: os blocos da montanha de pedra a leem, e a travessia lê o chão com eles.
+ */
+export function pertoDeTravessia(x: number, z: number, alcance: number, semente: number): number {
+  let d = alcance;
+  for (const b of baciasDescritasNaArea(x - alcance, z - alcance, x + alcance, z + alcance, semente, baseJogo)) for (const r of b.rios) {
+    const c = r.caixa;
+    if (!r.lago || c[0] > x + alcance || c[2] < x - alcance || c[1] > z + alcance || c[3] < z - alcance) continue;
+    let l = possiveis.get(r);
+    if (!l) {
+      possiveis.set(r, l = []);
+      const s = sal(S_TRAVESSIA, semente);
+      for (let i = 3; i < r.niveis.length - 3; i++) if (podeAli(r, i, semente, s)) {
+        const px = r.pontos[i * 2], pz = r.pontos[i * 2 + 1], tx = r.pontos[i * 2 + 2] - r.pontos[i * 2 - 2], tz = r.pontos[i * 2 + 3] - r.pontos[i * 2 - 1], q = (r.raios[i] + 1) / (Math.hypot(tx, tz) || 1);
+        l.push([px - tz * q, pz + tx * q, px + tz * q, pz - tx * q]);
+      }
+    }
+    for (const t of l) d = Math.min(d, distAoSegmento(x, z, ...t));
+  }
+  return d;
+}
+
 function travessiasDoRio(r: Rio, semente: number): Travessia[] {
   let lista = doRio.get(r);
   if (lista) return lista;
   doRio.set(r, lista = []);
   const n = r.niveis.length - 1, s = sal(S_TRAVESSIA, semente);
   for (let i = 3; r.lago && i < n - 2; i++) {
-    const x = r.pontos[i * 2], z = r.pontos[i * 2 + 1];
-    if (r.lago[i] > 0.3 || r.niveis[i - 2] - r.niveis[i + 2] > CALMO || somaDaMontanha(x, z, semente) <= SOMA_MIN) continue;
-    if (hash2(Math.floor(x), Math.floor(z), s) >= CHANCE) continue;
+    if (!podeAli(r, i, semente, s)) continue;
     const t = travessiaNo(r, i, semente);
     if (t) { lista.push(t); i += ENTRE; }
   }

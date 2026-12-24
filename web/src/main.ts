@@ -45,7 +45,7 @@ import { fixarTempoDaBeira } from './beira_viva_view';
 import { adiarEpicentros, avancarRastroAgua, criarRastroAgua, tempoDoPasso, densidadeAneisChuva, fluxoVisual, obstaculosNoCorte, obstaculosMaisPerto,
   velocidadeCorrenteza, type BocaPluma, type ObstaculoAgua, type ObstaculoNoCorte } from './sim/agua_fluidez';
 import { plantasDaBeiraDoRelevo } from './sim/mapa/plantas_beira';
-import { aguaComBordaEm, aguaFixaEm, baciasDoRelevo, tetoAguaFixaEm } from './sim/mapa/relevo';
+import { aguaComBordaEm, aguaFixaEm, baciasDoRelevo, naPedraDaMontanha, tetoAguaFixaEm } from './sim/mapa/relevo';
 import { corpoNaBoia, ondasDaBoia } from './sim/boia_rastro';
 import { pintarPocaNaGrama, pocasNoGramado } from './poca_grama';
 import { encontroRioLago, pantanoPerto, pedraNoRio, pedraPorFundura, pontosPertoDaPedra, rotaDeNado, troncoNaAgua } from './sim/agua_esteira';
@@ -72,6 +72,7 @@ import { caidaProvavel, cascaDaArvore, galhoDaArvore } from './sim/flora_plano';
 import { DENSIDADE_SUB_BOSQUE_JOGO } from './sim/mapa/preparo';
 import { CHAO_MATA, definirFatorChaoMata } from './sim/chao_mata';
 import { encostaSemPlanta, pesoDaMontanha } from './sim/mapa/montanha';
+import { PAREDOES_NOVOS } from './sim/mapa/relevo_opcao';
 import { naClareira, pisoDaMata, sombraNaZona } from './sim/mapa/mata_zonas';
 import { PARADAS_DA_MATA, lugarDaMata } from './sim/mapa/lugares_mata_zonas';
 import { SERRA_VIVA, serraEm } from './sim/mapa/serra_viva';
@@ -81,7 +82,7 @@ import { alturaDaLajeEm, lajeSob, versaoDasLajes } from './sim/mapa/lajes_montan
 import { PedrasSoltasView } from './chao_pedras_view';
 
 import { lugarDaLamina } from './sim/mapa/lamina_beira';
-import { lugaresDaMontanha, lugaresDasFormacoes } from './sim/mapa/lugares_montanha';
+import { NOMES_DA_MONTANHA, lugarDaMontanha, lugaresDasFormacoes } from './sim/mapa/lugares_montanha';
 import { lugarDoRelevo, type FormaDoRelevo } from './sim/mapa/lugares_relevo';
 import { PARADAS_DA_SERRA, lugarDaSerra } from './sim/mapa/lugares_serra';
 import { lugarNaMata, MATA_LUGAR, MEIO_LONGE_AGUA, monteMaisPerto } from './sim/mapa/lugares_mata';
@@ -1281,7 +1282,7 @@ function ligarRevisao(m: ContextoMapa): void {
       rig.setHeight(p.altura);
     },
     montanha: (nome) => {
-      const l = lugaresDaMontanha(CONFIG_REVISAO.semente).find((x) => x.nome === nome);
+      const parada = NOMES_DA_MONTANHA.find((q) => q === nome), l = parada && lugarDaMontanha(CONFIG_REVISAO.semente, parada);
       return l ? { ...pose(), x: l.x, z: l.z, olhar: [...l.olhar], yaw: yawAtrasDe(l.olhar) } : null;
     },
     serra: (nome) => {
@@ -3068,7 +3069,8 @@ function botaoDaMontanha(id: string, titulo: string, proximo: (semente: number) 
 }
 let paradaMontanha = 0;
 botaoDaMontanha('testePeMontanha', 'MONTANHA', (semente) => {
-  const lugares = lugaresDaMontanha(semente), p = lugares[paradaMontanha++ % lugares.length];
+  let p = null;
+  while (!p) p = lugarDaMontanha(semente, NOMES_DA_MONTANHA[paradaMontanha++ % NOMES_DA_MONTANHA.length]);
   return { ...p, rotulo: PARADA_MONTANHA[p.nome] };
 });
 // A lista de cada volta: na seguinte, outro pináculo, outro arco, outra laje.
@@ -3561,7 +3563,7 @@ function editarRelevo(tipo: TipoEdicaoRelevo, impacto?: { x: number; z: number }
   const recusa = recusaEdicao(edicoesRelevo, selo, (x, z) => {
     const lx = x - m.origem[0], lz = z - m.origem[1];
     return lx < 0 || lz < 0 || lx >= m.largura || lz >= m.altura;
-  });
+  }) ?? (naPedraDaMontanha(selo.x, selo.z, 0.7 * selo.raio, m.semente) ? 'a rocha não cede' : null);
   if (recusa) {
     hud.setRelevo(textoRelevo(`recusado: ${recusa}`));
     return;
@@ -3653,7 +3655,7 @@ function novoWorkerPreparo(): Worker {
   // FL1: o fator do chão da mata, antes de qualquer pedido (as mensagens chegam em ordem).
   w.postMessage({ fatorChaoMata: CHAO_MATA.fator });
   // LC2: e a mesma serra.
-  w.postMessage({ serraViva: SERRA_VIVA.ligada, serraNova: SERRA_VIVA.nova });
+  w.postMessage({ serraViva: SERRA_VIVA.ligada, serraNova: SERRA_VIVA.nova, paredoesNovos: PAREDOES_NOVOS.ligada });
   return w;
 }
 

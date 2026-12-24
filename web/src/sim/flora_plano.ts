@@ -1227,7 +1227,7 @@ export function planejarFlora(
       if (!bioma || mapa.celulas?.[lz]?.[lx] === '~' || !((mapa.alturas?.[lz]?.[lx] ?? 0) > 0) || celulasDeArvore.has(`${wx},${wz}`)) continue;
       const u = urzeDaCelula(wx, wz, bioma, mapa.semente);
       if (!u || dentroDePoi(vegetacao.pois, u.x, u.z, true) || (crs.length && fundoDeCratera(crs, u.x, u.z))) continue;
-      if (aguaComBordaEm(u.x, u.z, mapa.semente).borda > -SUB_LONGE_AGUA || noParedao(u.x, u.z) || semSolo(u.x, u.z, 0.55 + 0.45 * hash2(wx, wz, SAL_SUB_COR + 3)) || sobPedra(pedrasSerra, u.x, u.z, 0.12) || naLajeDaMontanha(u.x, u.z, mapa.semente)) continue;
+      if (aguaComBordaEm(u.x, u.z, mapa.semente).borda > -SUB_LONGE_AGUA || (!u.noPe && noParedao(u.x, u.z)) || semSolo(u.x, u.z, 0.55 + 0.45 * hash2(wx, wz, SAL_SUB_COR + 3)) || sobPedra(pedrasSerra, u.x, u.z, 0.12) || naLajeDaMontanha(u.x, u.z, mapa.semente)) continue;
       const malha = urzes[u.variante % urzes.length];
       itens.push({
         tipo: 'urze', malha, x: u.x, y: (opcoes.alturaChao ? opcoes.alturaChao(u.x, u.z) : (mapa.alturas![lz][lx]) * ALTURA_NIVEL) - 0.03, z: u.z,

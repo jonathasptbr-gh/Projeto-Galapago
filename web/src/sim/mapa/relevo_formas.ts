@@ -12,7 +12,7 @@ import { sitioBacia, baciaEm } from './bacia';
 import { SERRA_DO_CLIMA, elevacao, sal } from './campo';
 import { MONTANHA, RAIO_MACICO, VAGAS, chaveDoMundo, primeiraMontanha, vagaDoPonto } from './montanha';
 import { perfil } from './paredoes';
-import { RELEVO_NOVO } from './relevo_opcao';
+import { PAREDOES_NOVOS, RELEVO_NOVO } from './relevo_opcao';
 import { clamp01, fbm, hash2, ruidoValor, smoothstep } from './ruido';
 import { TAU } from '../vec';
 
@@ -40,6 +40,8 @@ const LADO_ALTO = 1;
 const LADO_LONGE = 12;
 const LADO_VINCO = 0.3;
 const LADO_SOME: readonly [number, number] = [17, 38];
+/** A faixa (u do cume) em que a correção assume o lugar do vale da montanha (`pesoDaMontanha`). */
+const LADO_NA_MONTANHA: readonly [number, number] = [455, 490];
 
 /** Até onde (u) a distância às lagoas é medida (a caixa delas acaba aí): antes disso elas apagam as formas. */
 export const FORA_LAGOA = 4;
@@ -171,6 +173,13 @@ function forcaDoLugar(x: number, z: number, semente: number): number {
   return f * smoothstep(RAIO_MACICO, FORA_DA_MONTANHA, Math.hypot(x - m.x, z - m.z));
 }
 
+/** 0..1: a força da correção do lado do rio: na montanha de pedra ela entra onde o vale da montanha acaba, antes das formas. */
+function ladoDoLugar(x: number, z: number, semente: number, forca: number): number {
+  if (!MONTANHA.ligada || !PAREDOES_NOVOS.ligada) return Math.min(1, forca / INICIO_SUAVE);
+  const m = primeiraMontanha(semente);
+  return smoothstep(LADO_NA_MONTANHA[0], LADO_NA_MONTANHA[1], Math.hypot(x - m.x, z - m.z));
+}
+
 function no(i: number, j: number, semente: number, base: ChaoDeBase): number {
   const x = i * TRELICA, z = j * TRELICA, v = vagaDoPonto(i / 2, j / 2) * 4;
   if (nos[v] !== x || nos[v + 1] !== z) {
@@ -277,7 +286,8 @@ export function barrancoDaBeira(x: number, z: number, semente: number): number {
 
 function calcularLisa(x: number, z: number, semente: number, base: ChaoDeBase): number {
   const forca = forcaDoLugar(x, z, semente);
-  if (forca <= 0) return 0;
+  const doLado = ladoDoLugar(x, z, semente, forca);
+  if (forca <= 0 && doLado <= 0) return 0;
   const rente = foraDaBeira(x, z, semente, base);
   if (rente <= 0) return 0;
   const { calha: fora, lagoa } = base.fora(x, z, semente);
@@ -291,8 +301,9 @@ function calcularLisa(x: number, z: number, semente: number, base: ChaoDeBase): 
     const alvo = perto.nivel + LADO_ALTO * smoothstep(0, LADO_LONGE, perto.dist);
     const falta = alvo - base.chao(x, z, semente);
     // O máximo suave: a correção nasce sem vinco onde o chão cruza o nível.
-    soma += 0.5 * (falta + Math.sqrt(falta * falta + LADO_VINCO)) * seco * smoothstep(RENTE, 3.5, fora) * (1 - smoothstep(LADO_SOME[0], LADO_SOME[1], perto.dist)) * Math.min(1, forca / INICIO_SUAVE);
+    soma += 0.5 * (falta + Math.sqrt(falta * falta + LADO_VINCO)) * seco * smoothstep(RENTE, 3.5, fora) * (1 - smoothstep(LADO_SOME[0], LADO_SOME[1], perto.dist)) * doLado;
   }
+  if (forca <= 0) return soma;
   // O vale: longe da água o chão é mais alto; em trechos a beira sobe de uma vez, em barranco.
   const vale = forca * alturaDoVale(x, z, semente);
   const manso = livre * smoothstep(3, VALE_FIM, perto.dist);

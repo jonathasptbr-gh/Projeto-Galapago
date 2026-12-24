@@ -12,7 +12,9 @@ import { rochaDaCachoeira } from './cachoeiras';
 import { sal } from './campo';
 import { ALCANCE_MARGEM, margemDaMontanha, margemPodeChegar, semGramaNaMargem, type MargemMontanha } from './margem_montanha';
 import { MONTANHA, chaveDoMundo, pesoDaMontanha, somaDaMontanha } from './montanha';
-import { distanciaDaAguaDoRelevo } from './relevo';
+import { PAREDOES_NOVOS } from './relevo_opcao';
+import { INGREME, caminhoEm, encostaDePedra, pedraEm, quedaDoMiolo } from './montanha_pedra';
+import { LONGE_DO_RELEVO, distanciaDaAguaDoRelevo } from './relevo';
 import { clamp01, ruidoValor, smoothstep } from './ruido';
 
 export interface CoberturaMontanha {
@@ -105,6 +107,19 @@ export function subidaDaVegetacao(altura: number): number {
   return clamp01((altura - RAREIA[0]) / (RAREIA[1] - RAREIA[0]));
 }
 
+/** Na montanha de pedra: a partir de que queda (u/u) do miolo a grama rareia e some, e a altura (u) em que o patamar deixa de ser verde. */
+const GRAMA_NA_QUEDA: readonly [number, number] = [0.55, INGREME];
+const VERDE_ATE: readonly [number, number] = [64, 92];
+
+/** Na montanha de pedra: quanto (0..1) do ponto é grama, fora do caminho; o resto é rocha. Negativo onde ela não manda. */
+function gramaNoPatamar(x: number, z: number, semente: number): number {
+  const { bloco, miolo } = pedraEm(x, z, semente, LONGE_DO_RELEVO);
+  if (bloco) return 0;
+  if (encostaDePedra(x, z, semente, LONGE_DO_RELEVO) < 0.15) return -1;
+  const s = sal(S_MANCHA, semente) + 5, falta = 0.65 * ruidoValor(x / 6, z / 6, s) + 0.35 * ruidoValor(x / 1.7, z / 1.7, s + 1);
+  return (1 - smoothstep(GRAMA_NA_QUEDA[0], GRAMA_NA_QUEDA[1], quedaDoMiolo(x, z, semente, LONGE_DO_RELEVO))) * smoothstep(-0.12, 0.12, 1 - smoothstep(VERDE_ATE[0], VERDE_ATE[1], miolo) - 0.9 * falta);
+}
+
 /** A cobertura no ponto, dada a altura (u) e a inclinação (graus) do chão ali. Escreve em `saida`. */
 export function coberturaDoChao(
   x: number, z: number, semente: number, altura: number, graus: number,
@@ -116,6 +131,13 @@ export function coberturaDoChao(
   if (saida.peso <= 0) {
     saida.grama = 1;
     saida.terra = saida.pedra = saida.rocha = 0;
+    return saida;
+  }
+  const patamar = PAREDOES_NOVOS.ligada && somaDaMontanha(x, z, semente) > 0 ? gramaNoPatamar(x, z, semente) : -1;
+  if (patamar >= 0) {
+    saida.grama = patamar;
+    saida.rocha = 1 - patamar;
+    saida.terra = saida.pedra = 0;
     return saida;
   }
   const u = subidaDaVegetacao(altura), s = sal(S_MANCHA, semente);
@@ -140,6 +162,16 @@ export function coberturaDoChao(
     grama *= 1 - saida.queda;
     rocha += (1 - rocha) * saida.queda;
   }
+  if (PAREDOES_NOVOS.ligada) {
+    // O caminho é gramado de ponta a ponta, com a trilha de terra pisada no meio.
+    const c = caminhoEm(x, z, semente, LONGE_DO_RELEVO), dentro = 1 - smoothstep(0, 1.5, c.beira);
+    if (dentro > 0) {
+      const trilha = 1 - smoothstep(0.35, 0.95, c.meio + 0.9 * (medio - 0.5) + 0.5 * (fino - 0.5));
+      grama = Math.max(grama, dentro * (1 - 0.35 * smoothstep(0.75, 1, u) * fino)) * (1 - 0.9 * trilha);
+      rocha *= 1 - dentro;
+      barro = Math.max(barro, dentro);
+    }
+  }
   // O que sobra é terra embaixo e pedra solta no alto; a encosta solta é de pedra.
   const solta = smoothstep(0, 1, 0.22 + 0.75 * u + 0.35 * smoothstep(18, 34, graus) + 0.5 * (medio - 0.5) + 0.8 * (fino - 0.5));
   const resto = 1 - grama - rocha;
@@ -153,6 +185,8 @@ export function coberturaDoChao(
 
 /** Meio passo (u) da inclinação que a cobertura lê: a do chão em volta, não a de um triângulo. */
 const MEIO = 1;
+/** Nos paredões novos, menor: a grama do patamar vai até a beira do degrau. */
+const MEIO_NO_DEGRAU = 0.5;
 
 /**
  * A cobertura no ponto, lendo o chão desenhado (`chao`): a porta para quem põe
@@ -162,7 +196,8 @@ export function coberturaDaMontanha(
   x: number, z: number, semente: number, chao: (x: number, z: number) => number, saida?: CoberturaMontanha,
 ): CoberturaMontanha {
   if (!MONTANHA.ligada || pesoDaMontanha(x, z, semente) <= 0) return coberturaDoChao(x, z, semente, 0, 0, saida);
-  const g = Math.hypot(chao(x + MEIO, z) - chao(x - MEIO, z), chao(x, z + MEIO) - chao(x, z - MEIO)) / (2 * MEIO);
+  const m = PAREDOES_NOVOS.ligada ? MEIO_NO_DEGRAU : MEIO;
+  const g = Math.hypot(chao(x + m, z) - chao(x - m, z), chao(x, z + m) - chao(x, z - m)) / (2 * m);
   return coberturaDoChao(x, z, semente, chao(x, z), (Math.atan(g) * 180) / Math.PI, saida);
 }
 

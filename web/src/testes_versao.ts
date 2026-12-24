@@ -1,5 +1,6 @@
 import { apagarPreferencia, gravarPreferencia, lerPreferencia } from './armazenamento';
 import { OTIM } from './otim';
+import { PAREDOES_NOVOS } from './sim/mapa/relevo_opcao';
 import { SERRA_VIVA } from './sim/mapa/serra_viva';
 
 /**
@@ -95,6 +96,12 @@ export const TESTES_LIGA_DESLIGA: readonly TesteLigaDesliga[] = [
     // SERRA NOVA: a charneca do vento — degraus de rocha, urzal, giesta e capim dourado, sem terra nua. Traz a base da SERRA VIVA e vale por cima dela.
     botao: 'testeSerraNova', nome: 'SERRA NOVA', param: 'serraNova', chave: 'galapago-teste-serra-nova',
     ler: () => SERRA_VIVA.nova, escrever: (on) => { SERRA_VIVA.nova = on; },
+    recarrega: true,
+  },
+  {
+    // PN1: a montanha inteira de rocha, partida em blocos de três portes, com caminhos gramados do pé ao cume.
+    botao: 'testeParedoesNovos', nome: 'MONTANHA DE PEDRA', param: 'paredoesNovos', chave: 'galapago-teste-paredoes-novos-pn1',
+    ler: () => PAREDOES_NOVOS.ligada, escrever: (on) => { PAREDOES_NOVOS.ligada = on; },
     recarrega: true,
   },
 ];

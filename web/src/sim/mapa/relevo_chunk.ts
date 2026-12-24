@@ -27,6 +27,8 @@ export interface ChunkRelevo {
   /** LC5: a terra da trilha de bicho por vértice (0..255); sem trilha no chunk, `null`. */
   trilha?: Uint8Array | null;
   normais: Float32Array; // xyz intercalado, mesmos vértices; halo evita emenda de luz
+  /** `blocosNoCampo` já feito pelo Worker; sem o campo, faz-se na hora. */
+  blocos?: Float32Array | null;
 }
 
 export interface OpcoesChunkRelevo {

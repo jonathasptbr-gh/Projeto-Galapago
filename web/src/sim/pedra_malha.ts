@@ -111,8 +111,8 @@ function porPedra(out: MalhaPedra, forma: FormaPedra, faces: number, centro: V3,
 /** O tom de cada camada da rocha em camadas e o do granito: multiplica a cor do paredão (1, a mesma). */
 const GRANITO = 1;
 const CAMADAS = [1, 0.86, 1.1, 0.93] as const;
-/** O tom da soleira, sempre molhada. */
-const MOLHADA = 0.72;
+/** O tom da soleira e das pedras da queda, sempre molhadas. */
+export const MOLHADA = 0.72;
 /** O cinza linear que vale tom 1 na cor do vértice (sobra folga para clarear). */
 export const TOM_MEDIO = 0.5;
 /** A aresta gasta: a largura (u) dela em cada rocha e quanto clareia, virada para cima, ou escurece, para baixo. */

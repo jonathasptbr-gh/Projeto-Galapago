@@ -15,6 +15,7 @@ import { desenhoLivre } from './grupo_pedras';
 import { AGUA_NO_RAIO, MENOR_CACHOEIRA, baciasDescritasNaArea, type Rio } from './hidrografia';
 import { MONTANHA, RAIO_MACICO, chaveDoMundo, primeiraMontanha } from './montanha';
 import { aguaFixaEm, baseJogo, rampaDoRelevo } from './relevo';
+import { PAREDOES_NOVOS } from './relevo_opcao';
 import { clamp01, hash2, ruidoValor, smoothstep } from './ruido';
 import { LONGE_DO_PASSO, travessiasNaArea } from './travessias_montanha';
 
@@ -162,6 +163,8 @@ export function pedrasDaCachoeira(q: Cachoeira, semente: number): readonly Pedra
 }
 
 function montar(q: Cachoeira, semente: number): PedraDaQueda[] {
+  // Na montanha de pedra, as dela são blocos (`blocos_queda`).
+  if (PAREDOES_NOVOS.ligada) return [];
   const out: PedraDaQueda[] = [], n = q.linha.length - 1, s = sal(S_QUEDA, semente);
   const [bx, bz] = q.linha[0], [px, pz] = q.linha[n];
   let sorteios = 0;

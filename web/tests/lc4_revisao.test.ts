@@ -8,7 +8,7 @@ import revisaoJson from '../../dados/revisao.json';
 import superficieJson from '../../dados/superficie.json';
 import { Clima, opcoesDeForcar } from '../src/sim/clima';
 
-import { lugaresDaMontanha } from '../src/sim/mapa/lugares_montanha';
+import { lugaresDaMontanha } from './apoio/lugares_montanha';
 import { PARADAS_DA_SERRA } from '../src/sim/mapa/lugares_serra';
 import { PARADAS_DA_MATA } from '../src/sim/mapa/lugares_mata_zonas';
 import { cantoDaJanela, cenaVizinha, filaDaRevisao, opcoesDaCena, pacoteSeguinte, type CenaRevisao, type ConfigRevisao } from '../src/sim/revisao';

@@ -12,7 +12,7 @@ import { type ColisorMundo, colisoresDaFlora, colisoresDe, colisoresLocais, dist
 import { Corpo, type Defs } from '../src/sim/corpo';
 import { alturaJogoEm } from '../src/sim/mapa/altura_jogo';
 import { gerarJanela } from '../src/sim/mapa/janela';
-import { lugaresDaMontanha } from '../src/sim/mapa/lugares_montanha';
+import { lugaresDaMontanha } from './apoio/lugares_montanha';
 import { MONTANHA } from '../src/sim/mapa/montanha';
 import { pedrasDaMontanha } from '../src/sim/mapa/pedras_montanha';
 import { aguaFixaEm } from '../src/sim/mapa/relevo';

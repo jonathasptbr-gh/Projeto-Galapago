@@ -8,6 +8,12 @@ export const RELEVO_NOVO = {
 };
 
 /**
+ * A opção MONTANHA DE PEDRA (⚙ › TESTES DA VERSÃO), desligada: a montanha inteira de rocha em blocos, com caminhos gramados do pé ao cume (`montanha_pedra`).
+ * Muda chão, pedras e lajes: quem a troca recarrega o jogo, e o Worker recebe o mesmo valor.
+ */
+export const PAREDOES_NOVOS = { ligada: false };
+
+/**
  * DS11: a lâmina do rio recua no lado em que o chão sobe e avança no que ele
  * baixa (`hidrografia.fatorDaMargem`). Fixa.
  */

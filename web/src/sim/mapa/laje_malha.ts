@@ -3,6 +3,7 @@
  * topo, quina gasta em volta e corpo que entra no chão. Puro; roda no Worker.
  */
 import { TOM_MEDIO } from '../pedra_malha';
+import type { MalhaKit } from './kit_rocha';
 import type { Laje } from './lajes_montanha';
 import { hash2 } from './ruido';
 
@@ -14,6 +15,8 @@ export interface LoteLajes {
   /** RGBA por vértice: o tom que multiplica a cor da rocha. */
   cores: Uint8Array;
   indices: Uint16Array | Uint32Array;
+  /** Quantos índices, do primeiro em diante, são as peças grandes dos paredões novos: só elas fazem sombra. */
+  blocos?: number;
 }
 
 /** Largura e queda (u) da quina gasta. */
@@ -27,6 +30,20 @@ const DA_SERRA = { quina: 0.12, claro: 1.4, face: [0.74, 0.36], tufo: 0.42, folh
 const CAPIM = [[0.3, 0.46, 0.1], [0.78, 1.12, 0.24]] as const;
 /** Quanto o musgo puxa cada canal da cor da rocha. */
 const MUSGO = [0.62, 0.86, 0.42] as const;
+
+/** O lote com os blocos dos paredões novos na mesma malha. */
+export function comBlocos(l: LoteLajes, kit: MalhaKit): LoteLajes {
+  const nv = l.posicoes.length / 3, total = nv + kit.pos.length / 3, ng = kit.grandes.length, ni = ng + l.indices.length;
+  const posicoes = new Float32Array(total * 3), normais = new Int8Array(total * 4), cores = new Uint8Array(total * 4);
+  const indices = total > 65535 ? new Uint32Array(ni + kit.ind.length) : new Uint16Array(ni + kit.ind.length);
+  posicoes.set(l.posicoes); posicoes.set(kit.pos, nv * 3);
+  normais.set(l.normais); normais.set(kit.nor, nv * 4);
+  cores.set(l.cores); cores.set(kit.cor, nv * 4);
+  for (let i = 0; i < ng; i++) indices[i] = kit.grandes[i] + nv;
+  indices.set(l.indices, ng);
+  for (let i = 0; i < kit.ind.length; i++) indices[ni + i] = kit.ind[i] + nv;
+  return { lajes: l.lajes, posicoes, normais, cores, indices, blocos: ng };
+}
 
 /** As arestas da laje com um tufo na beira. */
 const comTufo = (l: Laje, i: number): boolean => !!l.serra && hash2(i, Math.floor(l.x * 16) * 31 + Math.floor(l.z * 16), 66239) < DA_SERRA.tufo;

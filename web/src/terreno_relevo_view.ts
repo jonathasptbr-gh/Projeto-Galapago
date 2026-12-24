@@ -25,12 +25,14 @@
  */
 
 import * as THREE from 'three';
-import { indiceNivel } from './sim/niveis';
+import { indiceNivel, normalDoVertice } from './sim/niveis';
 import { SOMA_NA_MONTANHA, TIRA_DA_QUEDA, type ChunkRelevo } from './sim/mapa/relevo_chunk';
 import { MARGEM_MAX } from './sim/agua_margem';
 import { CANAIS_VIVA, laminaDoCampo, margemETetoDoCampo, tetoDoRecuo, vivaDoCampo, type LaminaAgua } from './sim/mapa/margem_chunk';
 import { LARGURA_BANCO } from './sim/mapa/hidrografia';
 import { MONTANHA } from './sim/mapa/montanha';
+import { blocosNoCampo } from './sim/mapa/relevo';
+import { PAREDOES_NOVOS } from './sim/mapa/relevo_opcao';
 import { SERRA_VIVA } from './sim/mapa/serra_viva';
 import { ALTO_DA_MONTANHA, COR_LAJE, COR_LAJE_ESCURA, ROCHA_MONTANHA_GLSL, UNIFORMS_ROCHAS, cosGraus } from './rocha_montanha_view';
 import { RELEVO_NOVO } from './sim/mapa/relevo_opcao';
@@ -162,7 +164,7 @@ export function geometriaTerrenoRelevo(c: ChunkRelevo): THREE.BufferGeometry {
   const lado = nx + 1;
   const total = lado * (nz + 1);
   const pos = new Float32Array(total * 3);
-  const indices = new Uint16Array(nx * nz * 6);
+  let indices = new Uint16Array(nx * nz * 6);
   for (let z = 0; z <= nz; z++) {
     for (let x = 0; x <= nx; x++) {
       const i = z * lado + x;
@@ -185,9 +187,21 @@ export function geometriaTerrenoRelevo(c: ChunkRelevo): THREE.BufferGeometry {
       }
     }
   }
+  let normais = c.normais;
+  const blocos = c.blocos !== undefined ? c.blocos : blocosNoCampo(campo, c.semente);
+  if (blocos) {
+    // O chão que se desenha é o do jogo sem os blocos: eles têm a malha deles.
+    const semBlocos = { ...campo, base: campo.base.map((y, i) => y - blocos[i]) };
+    normais = new Float32Array(total * 3);
+    for (let z = 0; z <= nz; z++) for (let x = 0; x <= nx; x++) {
+      const i = z * lado + x, n = normalDoVertice(semBlocos, x, z);
+      pos[i * 3 + 1] = semBlocos.base[indiceNivel(campo, x, z)];
+      normais.set([n.x, n.y, n.z], i * 3);
+    }
+  }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  geo.setAttribute('normal', new THREE.BufferAttribute(c.normais, 3));
+  geo.setAttribute('normal', new THREE.BufferAttribute(normais, 3));
   geo.setAttribute('pesosBioma', new THREE.BufferAttribute(c.pesos, 4, true));
   // LC5: a trilha de bicho da mata; sem o atributo o shader lê 0.
   if (c.trilha) geo.setAttribute('trilhaChao', new THREE.BufferAttribute(c.trilha, 1, true));
@@ -221,6 +235,7 @@ export function geometriaTerrenoRelevo(c: ChunkRelevo): THREE.BufferGeometry {
   geo.computeBoundingSphere();
   return geo;
 }
+
 
 /** A malha do terreno de um chunk (o material é o do chão, compartilhado). */
 export function malhaTerrenoRelevo(c: ChunkRelevo, material: THREE.Material): THREE.Mesh {
@@ -667,6 +682,15 @@ const TERRA_NO_BARRANCO = `float btFace = 1.0 - smoothstep(${cosGraus(46)}, ${co
 const SEM_TINTA_NA_SERRA = `corBioma /= mix(vec3(1.0), max(estiloTinta(estiloQuente(vChaoXZ)), vec3(0.3)), 0.8 * pesoFino.y FORA_DA_MONTANHA);
         corBioma *= luzBioma;`;
 
+/** Nos paredões novos, o que se vê da parede é o fundo das fendas entre os blocos: escuro. */
+const FUNDO_DA_FENDA = [
+  'corBioma = mix(corBioma, mtQuedaCor, mtQueda);',
+  `corBioma = mix(corBioma, mtQuedaCor, mtQueda);
+          // O pé da parede, entre o gramado e o primeiro bloco, é terra, e não rocha esticada.
+          corBioma = mix(corBioma, mtTerra * 0.8 * luzBioma, 0.85 * noMonte * mtRocha * (1.0 - mtQueda) * smoothstep(${cosGraus(56)}, ${cosGraus(47)}, normalize(vChaoNormal).y));
+          corBioma *= 1.0 - 0.55 * noMonte * (1.0 - mtQueda) * (1.0 - smoothstep(${cosGraus(64)}, ${cosGraus(50)}, normalize(vChaoNormal).y));`,
+] as const;
+
 /** O código da cor do chão; na MONTANHA, com a rocha dela e com a encosta decidida pela cobertura (a soma dos pesos diz quanto o ponto é de montanha: `SOMA_NA_MONTANHA`). */
 function fragmentoDoChao(): string {
   const nova = SERRA_VIVA.nova ? MARCA_NO_CHAO.reduce((t, [de, para]) => t.replace(de, para), FRAGMENTO_CODIGO) : FRAGMENTO_CODIGO;
@@ -681,7 +705,7 @@ function fragmentoDoChao(): string {
       vec2 mtRelevo = vec2(0.0);
       vec3 mtClareira = vec3(0.0), mtCascalho = vec3(0.0), mtLimpa = vec3(1.0);`)
     .replace(MARGEM_NA_MONTANHA[0], MARGEM_NA_MONTANHA[1])
-    .replace('corBioma *= luzBioma;', ROCHA_MONTANHA);
+    .replace('corBioma *= luzBioma;', PAREDOES_NOVOS.ligada ? ROCHA_MONTANHA.replace(FUNDO_DA_FENDA[0], FUNDO_DA_FENDA[1]) : ROCHA_MONTANHA);
 }
 
 function texturaDaLaje(): THREE.DataTexture {

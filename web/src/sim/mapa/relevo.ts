@@ -39,10 +39,15 @@ import {
 export type { AguaFixa, BocaRio, DecorMargem, HidroCelula, MargemViva } from './hidrografia';
 import type { PlantaBeira } from './beira_plantas';
 import { CHAO_MATA } from '../chao_mata';
-import { chaveDoMundo, comMontanha } from './montanha';
+import { MONTANHA, RAIO_MACICO, chaveDoMundo, comMontanha, primeiraMontanha, somaDaMontanha } from './montanha';
+import { indiceNivel, type CampoNiveis } from '../niveis';
+import { pedraEm } from './montanha_pedra';
+import { PAREDOES_NOVOS } from './relevo_opcao';
 import { divisaDaMontanha, gigantesDaMontanha, eixosDasRampas, naRampaDaMontanha, paredaoEm, planoDaMontanha, type Gigante, type LongeDaAgua, type Plano } from './paredoes';
 import { granitoEm, type DivisaDasRochas } from './rochas_montanha';
 import { formasDoRelevo, type ChaoDeBase } from './relevo_formas';
+import { cachoeirasNaArea } from './cachoeiras';
+import { pertoDeTravessia } from './travessias_montanha';
 export type { PlantaBeira } from './beira_plantas';
 
 /** Margem viva (A8b) no ponto: lado da curva do rio e perto da nascente. */
@@ -180,8 +185,35 @@ const chaoComAgua = (x: number, z: number, semente: number): number =>
   (aguaPodeTocar(x, z, 0, 0, semente, baseJogo) ? aguaEm(x, z, semente, baseJogo).chao : baseJogo(x, z, semente));
 /** Distância (u, até `alcance`) à água do maciço liso, e o chão dele, para os degraus e as rampas da montanha. */
 const longeDaAgua: LongeDaAgua = Object.assign(
-  (x: number, z: number, alcance: number, semente: number) => distanciaDaAguaEm(x, z, alcance, semente, baseJogo), { chao: chaoComAgua });
+  (x: number, z: number, alcance: number, semente: number) => distanciaDaAguaEm(x, z, alcance, semente, baseJogo), {
+    chao: chaoComAgua,
+    nivel: (x: number, z: number, semente: number) => aguaFixaEm(x, z, semente)?.nivel ?? null,
+    quedas: (x0: number, z0: number, x1: number, z1: number, semente: number) => cachoeirasNaArea(x0, z0, x1, z1, semente),
+    passo: (x: number, z: number, semente: number) => pertoDeTravessia(x, z, 6, semente),
+  });
 
+/** O que a montanha de pedra lê do mundo. */
+export const LONGE_DO_RELEVO = longeDaAgua;
+/** Quanto (u) os blocos da montanha de pedra sobem do chão em cada ponto do campo, na ordem de `base`; `null` sem nenhum. */
+export function blocosNoCampo(c: CampoNiveis, semente: number): Float32Array | null {
+  const m = primeiraMontanha(semente), [x0, z0] = c.origem;
+  if (!PAREDOES_NOVOS.ligada || !MONTANHA.ligada || Math.hypot(Math.max(x0 - m.x, 0, m.x - x0 - c.largura), Math.max(z0 - m.z, 0, m.z - z0 - c.altura)) >= RAIO_MACICO) return null;
+  let sobem: Float32Array | null = null;
+  for (let j = -1; j <= c.altura * c.resolucao + 1; j++) for (let i = -1; i <= c.largura * c.resolucao + 1; i++) {
+    const x = x0 + i / c.resolucao, z = z0 + j / c.resolucao;
+    if (somaDaMontanha(x, z, semente) <= 0) continue;
+    const { alto, miolo } = pedraEm(x, z, semente, longeDaAgua);
+    if (alto > miolo) (sobem ??= new Float32Array(c.base.length))[indiceNivel(c, i, j)] = alto - miolo;
+  }
+  return sobem;
+}
+/** Há bloco da montanha de pedra a até `raio` (u) do ponto? Ali não se cava. */
+export function naPedraDaMontanha(x: number, z: number, raio: number, semente: number): boolean {
+  if (!PAREDOES_NOVOS.ligada || somaDaMontanha(x, z, semente) <= 0) return false;
+  const tem = (a: number, b: number): boolean => pedraEm(a, b, semente, longeDaAgua).bloco !== null;
+  for (let k = 0; k < 8; k++) if (tem(x + raio * Math.cos((k * Math.PI) / 4), z + raio * Math.sin((k * Math.PI) / 4))) return true;
+  return tem(x, z);
+}
 /** Distância (u, até `alcance`) à água no ponto, contínua (a `borda` de `aguaComBordaEm` acaba na caixa do rio). */
 export const distanciaDaAguaDoRelevo = (x: number, z: number, alcance: number, semente: number): number => longeDaAgua(x, z, alcance, semente);
 

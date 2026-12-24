@@ -11,6 +11,9 @@ import { sal } from './campo';
 import { naFaixa } from '../rng';
 import { TAU } from '../vec';
 import { abrirPassagens, naPassagem, type Passagem } from './passagens_montanha';
+import type { Queda } from './blocos_queda';
+import { type Caminho, caminhoEm, caminhosDaMontanha, pedraEm, receberCaminhos } from './montanha_pedra';
+import { PAREDOES_NOVOS } from './relevo_opcao';
 import { granitoEm, type DivisaDasRochas } from './rochas_montanha';
 import { hash2, ruidoValor, smoothstep } from './ruido';
 
@@ -89,6 +92,10 @@ export interface Gigante { x: number; z: number; c: number; s: number; soma: num
 export interface LongeDaAgua {
   (x: number, z: number, alcance: number, semente: number): number;
   chao(x: number, z: number, semente: number): number;
+  /** O nível (u) da água no ponto, ou `null` no seco; as cachoeiras da área; e a distância (u, até 6) à travessia de pedras. */
+  nivel(x: number, z: number, semente: number): number | null;
+  quedas(x0: number, z0: number, x1: number, z1: number, semente: number): readonly Queda[];
+  passo(x: number, z: number, semente: number): number;
 }
 
 /**
@@ -100,7 +107,7 @@ export interface LongeDaAgua {
 interface Rampa { rumo: number; fase: number; altura: Float64Array }
 
 /** O plano dos paredões de uma montanha: as rampas, os gigantes, a divisa das duas rochas e as passagens abertas nos degraus. */
-export interface Plano { rampas: readonly Rampa[]; gigantes: readonly Gigante[]; divisa: DivisaDasRochas; passagens: readonly Passagem[] }
+export interface Plano { rampas: readonly Rampa[]; gigantes: readonly Gigante[]; divisa: DivisaDasRochas; passagens: readonly Passagem[]; caminhos?: readonly Caminho[] }
 
 const memoPlano = new Map<number, Plano>();
 let ultimoMundo = Number.NaN;
@@ -114,7 +121,8 @@ function planoDosParedoes(semente: number, longe: LongeDaAgua): Plano {
     const rampas = criarRampas(semente, longe);
     const gigantes = criarGigantes(semente, longe, rampas);
     const sem: Plano = { rampas, gigantes, divisa: criarDivisa(semente, gigantes), passagens: [] }, m = primeiraMontanha(semente);
-    p = { ...sem, passagens: abrirPassagens(m.x, m.z, RAIO_MACICO, {
+    // Na montanha de pedra os caminhos já ligam tudo, e o patamar sem volta a regra do pulo recusa.
+    p = PAREDOES_NOVOS.ligada ? { ...sem, caminhos: caminhosDaMontanha(semente, longe) } : { ...sem, passagens: abrirPassagens(m.x, m.z, RAIO_MACICO, {
       com: (x, z, passagens) => longe.chao(x, z, semente) + calcularParedao(m, x, z, semente, longe, { ...sem, passagens }),
       liso: (x, z) => longe.chao(x, z, semente),
       dentro: (x, z) => somaDaMontanha(x, z, semente) > SOBE_DEGRAU[0],
@@ -135,7 +143,9 @@ function guardarPlano(mundo: number, p: Plano): void {
 export const planoDaMontanha = planoDosParedoes;
 /** Recebe o plano que outra thread já fez. */
 export function receberPlano(semente: number, p: Plano): void {
-  if (!memoPlano.has(chaveDoMundo(semente))) guardarPlano(chaveDoMundo(semente), p);
+  if (memoPlano.has(chaveDoMundo(semente))) return;
+  if (p.caminhos) receberCaminhos(semente, p.caminhos);
+  guardarPlano(chaveDoMundo(semente), p);
 }
 
 /** O rumo (rad) da rampa a `r` u do cume: serpenteia. */
@@ -274,6 +284,7 @@ export function divisaDaMontanha(semente: number, longe: LongeDaAgua): DivisaDas
 
 /** O eixo de cada rampa, do cume a `FIM_DA_RAMPA`, um ponto a cada `PASSO_RAMPA` u: por ele se sobe andando. */
 export function eixosDasRampas(semente: number, longe: LongeDaAgua): Array<Array<readonly [number, number]>> {
+  if (PAREDOES_NOVOS.ligada) return caminhosDaMontanha(semente, longe).map((c) => Array.from(c.x, (x, i) => [x, c.z[i]] as const));
   const m = primeiraMontanha(semente);
   return planoDosParedoes(semente, longe).rampas.map((p) => Array.from(p.altura, (_, k) => {
     const r = k * PASSO_RAMPA, a = rumoDaRampa(p, r);
@@ -288,6 +299,7 @@ export function perfil(f: number, patamar: number, parede: number): number {
 
 /** 0..1: quanto `(x, z)` está numa rampa da montanha (ali não cai pedra que barre). */
 export function naRampaDaMontanha(x: number, z: number, semente: number, longe: LongeDaAgua): number {
+  if (PAREDOES_NOVOS.ligada) return 1 - smoothstep(-0.8, 0.4, caminhoEm(x, z, semente, longe).beira);
   const m = primeiraMontanha(semente), dx = x - m.x, dz = z - m.z;
   const { rampas, passagens } = planoDosParedoes(semente, longe);
   medirRampas(rampas, dx, dz, Math.hypot(dx, dz), 0);
@@ -297,10 +309,23 @@ export function naRampaDaMontanha(x: number, z: number, semente: number, longe: 
 /** Memória do último ponto de cada vaga (`x`, `z`, soma), como a do maciço liso (`montanha.ts`): só poupa conta. */
 let vagas: Float64Array | null = null;
 let sementeDasVagas = Number.NaN;
+/** O mesmo, da MONTANHA DE PEDRA. */
+const vagasDaPedra = new Float64Array(VAGAS * 3);
+let mundoDaPedra: ReturnType<typeof chaveDoMundo> | null = null;
 
 /** O que os degraus somam ao chão em `(x, z)`; `longe` é a distância à água. */
 export function paredaoEm(x: number, z: number, semente: number, longe: LongeDaAgua): number {
   if (!MONTANHA.ligada) return 0;
+  if (PAREDOES_NOVOS.ligada) {
+    if (somaDaMontanha(x, z, semente) <= 0) return 0;
+    const v = vagaDoPonto(x, z) * 3, mundo = chaveDoMundo(semente);
+    if (mundo !== mundoDaPedra) {
+      vagasDaPedra.fill(Number.NaN);
+      mundoDaPedra = mundo;
+    }
+    if (vagasDaPedra[v] !== x || vagasDaPedra[v + 1] !== z) vagasDaPedra.set([x, z, pedraEm(x, z, semente, longe).alto - longe.chao(x, z, semente)], v);
+    return vagasDaPedra[v + 2];
+  }
   const m = primeiraMontanha(semente);
   // No sopé não há degrau nem rampa: nem se pede o plano.
   if (Math.hypot(x - m.x, z - m.z) >= RAIO_MACICO || somaDaMontanha(x, z, semente) <= SOBE_RAMPA[0]) return 0;

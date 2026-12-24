@@ -10,7 +10,7 @@ import { alturaJogoEm, campoDoJogo, inclinacaoJogoEm } from '../src/sim/mapa/alt
 import { buffersDoLote, gramaDoChunk, gramaDosChunks } from '../src/sim/mapa/grama_chunk';
 import { CARTAO_PEDRA, VARIANTES_CARTAO_PEDRA, pedraSoltaEm, pedrasDoChunk, type CobrePedra, type LotePedras } from '../src/sim/mapa/chao_pedras';
 import { coberturaDaMontanha } from '../src/sim/mapa/cobertura_montanha';
-import { lugaresDaMontanha } from '../src/sim/mapa/lugares_montanha';
+import { lugaresDaMontanha } from './apoio/lugares_montanha';
 import { aguaComBordaEm, aguaFixaEm } from '../src/sim/mapa/relevo';
 import { strideNiveis } from '../src/sim/niveis';
 import { LADO_LAJE, lajeDoChao } from '../src/sim/pedra_laje';
