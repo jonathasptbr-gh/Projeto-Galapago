@@ -122,12 +122,13 @@ test('TESTE DE GPU: o botão abre o teste e cancela; tudo volta (0 bytes de dife
   expect(depois.dif).toBe(0);
 });
 
-// Todas as etapas, um terço em cada teste: uma a cada três, na ordem do jogo.
-for (const terco of [0, 1, 2]) test(`TESTE DE GPU: o terço ${terco + 1} das etapas roda, referência 3×, e restaura o jogo (0 bytes de diferença)`, async ({ page }) => {
+// Todas as etapas, um sexto em cada teste: uma a cada seis, na ordem do jogo.
+const PARTES = 6;
+for (let parte = 0; parte < PARTES; parte++) test(`TESTE DE GPU: o sexto ${parte + 1} das etapas roda, referência 3×, e restaura o jogo (0 bytes de diferença)`, async ({ page }) => {
   // As etapas são as que o jogo pôs na fila (`etapasDoJogo`, pelo perfil e pela
   // cena): etapa nova não mexe aqui. A prova é que cada uma roda, sai no
   // resultado e devolve o jogo como estava.
-  const { total, todas, etapas } = await page.evaluate((terco) => {
+  const { total, todas, etapas } = await page.evaluate(([parte, PARTES]) => {
     const g = window.__GALAPAGO__;
     // A fila inteira, lida sem rodar nenhuma etapa.
     g.testeGpu.iniciar();
@@ -140,12 +141,12 @@ for (const terco of [0, 1, 2]) test(`TESTE DE GPU: o terço ${terco + 1} das eta
       aquecerMs: 0, aquecerQuadros: 1, medirMs: 0, medirQuadros: 2, esperaMaxMs: 0,
       // 2 blocos (referência, etapa) de 1 quadro: o CI desenha ~1–2 s por quadro.
       intercalado: { blocos: 2, quadros: 1, descartar: 0 },
-      // Um dos terços, o que anda, vai em rajada, como no aparelho.
-      rajada: todas.indexOf('sombra-andando') % 3 === terco ? 2 : 1,
-    }, todas.filter((_, i) => i % 3 === terco));
+      // Uma das partes, a que anda, vai em rajada, como no aparelho.
+      rajada: todas.indexOf('sombra-andando') % PARTES === parte ? 2 : 1,
+    }, todas.filter((_, i) => i % PARTES === parte));
     return { total: g.testeGpu.teste.progresso.total, todas, etapas: ids() };
-  }, terco);
-  expect(etapas).toEqual(todas.filter((_, i) => i % 3 === terco));
+  }, [parte, PARTES]);
+  expect(etapas).toEqual(todas.filter((_, i) => i % PARTES === parte));
   // Uma de cada parte da lista; com céu limpo, as das poças ficam de fora.
   expect(todas).toEqual(expect.arrayContaining(['sombra', 'grama', 'copas', 'agua', 'agua-reflexo-ceu', 'ceu', 'lobo', 'vis-grama-recorte', 'sombra-andando', 'dpr-1', 'dpr-1.5']));
   expect(todas).not.toContain('agua-caustica-nova');
