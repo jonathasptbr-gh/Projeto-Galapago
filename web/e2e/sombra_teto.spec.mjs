@@ -56,6 +56,8 @@ test.beforeEach(async ({ page }) => {
     return r.debug.pendente == null && (r.debug.pref == null || r.debug.pref.fase === 'pronto') && !!window.__GALAPAGO__.cenaJanela;
   }), { timeout: 180_000 }).toBe(true);
   await pararRelogio(page);
+  // A prova é o mapa de sombra: a tela por software custaria a maior parte do quadro.
+  await desenhar(page, 'sombra');
 
   quadros = async (n) => {
     for (let i = 0; i < n; i++) await page.clock.runFor(16);
@@ -65,7 +67,7 @@ test.beforeEach(async ({ page }) => {
   // Controle: o lobo escondido só no redesenho de referência (a conferência tem de ver a diferença).
   conferir = async (rotulo, controle = false) => {
     const r = await page.evaluate(([rot, ctl]) => {
-      const g = window.__GALAPAGO__;
+      const g = window.__GALAPAGO__, P = WebGL2RenderingContext.prototype;
       const conf = (window.__confSombra ??= g.conferenciaSombra());
       const sol = g.world.sun;
       const c = g.cacheSombra;
@@ -94,7 +96,11 @@ test.beforeEach(async ({ page }) => {
         Math.max(e.regiao[0], e2.regiao[0]), Math.max(e.regiao[1], e2.regiao[1]),
         Math.min(e.regiao[2], e2.regiao[2]), Math.min(e.regiao[3], e2.regiao[3]),
       ] : [0, 0, 0, 0];
+      // A comparação é um desenho num alvo do tamanho da região: sempre de verdade.
+      const guardadas = Object.fromEntries(Object.keys(window.__glReal).map((f) => [f, P[f]]));
+      Object.assign(P, window.__glReal);
       const cmp = conf.comparar(a, b, regiao);
+      Object.assign(P, guardadas);
       conf.soltar(a);
       conf.soltar(b);
       return {
@@ -162,7 +168,7 @@ test('sombra guardada sem teto: o mapa é o do redesenho depois de chuva, neve, 
   await quadros(12);
   await relogio(false);
   await page.evaluate(ACOES.velocidade, 1);
-  await desenhar(page, true);
+  await desenhar(page, 'sombra');
   await page.evaluate(() => window.__GALAPAGO__.invalidarSombra('preparo'));
   await quadros(12);
   // Chuva e neve (clima forçado, como o botão).
