@@ -1,6 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { bancadasNaArea, coroaDoCastelo, pinheirosNaArea } from '../src/sim/mapa/bancadas_serra';
-import { lajesDoChunk, pedrasDoChunk } from '../src/sim/mapa/chao_pedras';
+import { resumoDaFlora } from '../src/flora_detalhada';
+import { chunksDasLajes, lajesDoChunk, pedrasDoChunk } from '../src/sim/mapa/chao_pedras';
+import { prepararJanela } from '../src/sim/mapa/preparo';
+import { floraDoJogo } from './apoio/flora';
 import { clareirasPerto } from '../src/sim/mapa/clareiras';
 import { malhaDasLajes } from '../src/sim/mapa/laje_malha';
 import { castelosNaArea, peTirado } from '../src/sim/mapa/pedras_serra';
@@ -167,6 +170,16 @@ describe('serra nova', () => {
     }
     expect(moitas).toBeGreaterThan(60);
     expect(perto / moitas).toBeGreaterThan(0.97);
+  });
+
+  it('a cratera no chunk vizinho também tira a barreira do bloco, e o chunk do castelo se refaz', () => {
+    const cratera = { x: 196.39, z: -346.39, raio: 3, altura: -1 }, c = castelosNaArea(180, -356, 196, -340, 42)[0], asset = resumoDaFlora(floraDoJogo());
+    const chunk = [Math.floor(c.x / 16), Math.floor(c.z / 16)] as [number, number], l = coroaDoCastelo(c, 42).filter((q) => q.barra).find((q) => Math.hypot(q.x - 191.39, q.z + 346.39) < 0.2)!;
+    const barra = (edicoes: typeof cratera[]): boolean => prepararJanela(160, -368, 42, [chunk], edicoes, asset, { semGrama: true }).floras![0].colisores!
+      .some((q) => q.tipo === 'pedra' && Math.hypot(q.ax - l.x, q.az - l.z) < 0.1);
+    expect(barra([])).toBe(true);
+    expect(barra([cratera])).toBe(false);
+    expect(chunksDasLajes(cratera, 42)).toContainEqual(chunk);
   });
 
   it('a cratera tira o bloco alto e a barreira dele juntos, e o capim volta à marca', () => {

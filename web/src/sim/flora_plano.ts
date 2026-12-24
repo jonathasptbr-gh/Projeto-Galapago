@@ -1243,7 +1243,7 @@ export function planejarFlora(
       itens.push({
         tipo: 'rocha', malha, x: p.x, y: chaoS(p.x, p.z) - p.afunda, z: p.z, giro: p.giro, escala: [p.escala, p.escala * p.alto, p.escala],
         cor: porRocha ? 1 : 0.78 + 0.22 * hash2(cx, cz, SAL_SUB_COR), sombra: p.forma !== 'laje' && p.escala > 0.25,
-        ...(porRocha ? {} : { tinta: tintaDaPedra(p.rocha, 0) }), ...(p.pes ? { pes: p.pes.filter((q) => !peTirado(crs, q)) } : { solta: true }), ...(p.abrigo ? { abrigo: p.abrigo } : {}),
+        ...(porRocha ? {} : { tinta: tintaDaPedra(p.rocha, 0) }), ...(p.pes ? { pes: p.pes.filter((q) => !peTirado(crsEmVolta, q)) } : { solta: true }), ...(p.abrigo ? { abrigo: p.abrigo } : {}),
       });
       usadas.add(malha);
       contagens.rocha++;

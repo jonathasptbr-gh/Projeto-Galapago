@@ -18,6 +18,7 @@ import { malhaDasLajes, type LoteLajes } from './laje_malha';
 import { lajesNaArea, sobreALaje, type Laje } from './lajes_montanha';
 import { MONTANHA, RAIO_MACICO, pesoDaMontanha, primeiraMontanha } from './montanha';
 import { PAREDE } from './pedras_montanha';
+import { castelosNaArea } from './pedras_serra';
 import { aguaComBordaEm, aguaPodeTocarArea, rampaDoRelevo } from './relevo';
 import { hash2, ruidoValor, smoothstep } from './ruido';
 import { SERRA_VIVA, coberturaDaSerra, coberturaDaSerraEm, serraEm, serraVazia, type CoberturaSerra } from './serra_viva';
@@ -114,6 +115,8 @@ export function chunksDasLajes(e: EdicaoRelevo, semente: number): Array<[number,
   const out = new Map<string, [number, number]>(), chunk = (v: number): number => Math.floor(v / TAMANHO_CHUNK), r = e.raio + 1;
   for (const l of lajesNaArea(e.x - r, e.z - r, e.x + r, e.z + r, semente)) {
     if (!seloTocaArea(e, l.x - l.raio, l.z - l.raio, 2 * l.raio, 2 * l.raio)) continue;
+    // O círculo que barra do bloco alto mora no chunk do meio do castelo.
+    if (l.barra) for (const c of castelosNaArea(l.x, l.z, l.x, l.z, semente)) out.set(`${chunk(c.x)},${chunk(c.z)}`, [chunk(c.x), chunk(c.z)]);
     for (let cz = chunk(l.z - l.raio); cz <= chunk(l.z + l.raio); cz++) for (let cx = chunk(l.x - l.raio); cx <= chunk(l.x + l.raio); cx++) out.set(`${cx},${cz}`, [cx, cz]);
   }
   return [...out.values()];
