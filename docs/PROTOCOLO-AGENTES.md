@@ -35,7 +35,7 @@ O [contrato](../AGENTS.md) diz o que vale; aqui fica o como.
 | e2e local (nuvem) | `pnpm exec playwright test e2e/<spec>` em `web/`: só os specs do que mudou |
 | tempo da simulação; custo nos piores lugares | `tools/bench.sh` (no CI, aviso que não bloqueia); `node bench/piores_lugares.mjs comparar` em `web/` ([guia](guias/medicao.md#trocar-uma-estação)) |
 | captura de tela | `tools/captura.sh` ([guia web](guias/web.md#captura-de-tela)) |
-| publicado? | `tools/estado.sh --ci`; log de falha: `node tools/ci-log.mjs <run_id>` |
+| juntar lotes; publicado? | `node tools/juntar.mjs` (§Publicar); `tools/estado.sh --ci`; log de falha: `node tools/ci-log.mjs <run_id>` |
 | saúde do método (opcional) | `tools/reavaliar.sh` (`tools/reavaliar.mjs`, `tools/reavaliar_contas.mjs`) |
 | modelo do Sketchfab | `node tools/sketchfab.mjs` ([guia de arte](guias/arte.md)) |
 
@@ -95,12 +95,12 @@ Lote só de documentação ou trivial (texto, número, uma linha) dispensa a rev
 
 - Gate verde (`tools/testes.sh`), revisão feita (§Revisar) e, na nuvem, o e2e local dos specs que exercitam a mudança, uma vez. O resto é do CI: o site espera gate, suíte, build e o e2e rápido; os e2e lentos correm depois, no mesmo commit.
 - **Depois de um rebase:** repetir o gate; se só entrou documentação, basta `tools/docs.sh`. O e2e local, só se o conflito foi em código que ele exercita.
-- **CI vermelho** tem dono, a sessão que publicou: conserta ou reverte antes de o próximo entrar. Lento vermelho não segura o site, mas conta: ela o confere (`tools/estado.sh --ci`) e o resolve antes do seu lote seguinte. Rodada que cedeu a vez: vale a do commit mais novo.
-- **Fila:** com mais de uma sessão, a gerência dá a ordem. Lotes prontos ao mesmo tempo e sem arquivos em comum vão **num push só** (até 3):
-  - a gerência escolhe quem empurra; essa sessão põe os commits dos outros ramos sobre o `main`, roda o gate uma vez e publica;
-  - cada commit fica com o seu lote, para reverter um sem os outros; se o CI cair, o dono do teste que falhou conserta, e sem dono claro sai o último lote que entrou.
+- **CI vermelho** tem dono, a sessão que publicou (num conjunto, a do lote culpado): conserta ou reverte antes de o próximo entrar. Lento vermelho não segura o site, mas ela o resolve antes do seu lote seguinte (`tools/estado.sh --ci`). Rodada que cedeu: vale a do commit mais novo.
+- **Fila:** com mais de uma sessão, a gerência dá a ordem. Lotes prontos ao mesmo tempo vão **num push só**: ela escolhe quem empurra e passa os ramos, verdes e revisados; o relatório de cada um sai com a versão do conjunto.
+  - `node tools/juntar.mjs conferir <ramo>…` acusa conflito cedo; `juntar <destino> <ramo>…` faz um merge por lote, com os commits de cada um. Nele rodam o gate uma vez e os e2e que os lotes tocam. Se o `main` andar, juntar de novo com outro destino, nunca `rebase` (desmancha os merges);
+  - conflito de código volta às donas dos ramos. Conjunto que falha: `culpado <ramo>… -- <comando do teste>` acha o lote, que sai e volta à dona; os outros seguem. Publicado, um lote sai com `git revert -m 1 <merge>` e só volta num ramo refeito a partir do `main`.
 - Na sessão na nuvem o operador autorizou push direto em `main`; o branch `claude/*` da sessão não publica. Clone raso: `git fetch --unshallow` antes do build (senão a versão sai `.dev`).
-- Sempre `git pull --rebase origin main` antes do push; depois `git push origin HEAD:main`.
+- Lote sozinho: sempre `git pull --rebase origin main` antes do push; conjunto: `git fetch origin main`. Depois, `git push origin HEAD:main`.
 - O push vai num comando sozinho, exatamente assim: é o único que o operador liberou para todas as sessões (`.claude/settings.json`); forçar fica de fora.
 - No roadmap, mexer só na linha do próprio item e nas das sobras do lote; bug novo leva o próximo número livre, conferido depois desse `pull`.
 - Conferir com `tools/estado.sh --ci` que o site serve o jogo do HEAD. Push só de documentação roda só o guardião e não publica: o site segue no último código aprovado.
