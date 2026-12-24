@@ -15,11 +15,21 @@ import { fileURLToPath } from 'node:url';
 const RAIZ = process.env.JUNTAR_RAIZ ?? fileURLToPath(new URL('..', import.meta.url));
 const git = (...a) => execFileSync('git', a, { cwd: RAIZ, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 const sha = (ref) => git('rev-parse', '--verify', '--quiet', `${ref}^{commit}`);
-/** O commit de um ramo: o de origin/, ou o nome como veio (ramo local, SHA). */
+const existe = (ref) => { try { return sha(ref); } catch { return null; } };
+/** O commit de um ramo: o de origin/, ou o nome como veio (ramo local, SHA). Cópia local diferente é recusada: qual vale? */
 const achar = (ramo) => {
-  for (const ref of [`origin/${ramo}`, ramo]) try { return sha(ref); } catch { /* tenta o próximo */ }
-  throw new Error(`ramo que não existe: ${ramo}`);
+  const remoto = existe(`origin/${ramo}`), local = existe(ramo);
+  if (!remoto && !local) throw new Error(`ramo que não existe: ${ramo}`);
+  if (remoto && local && remoto !== local) throw new Error(`${ramo}: o ramo local (${local.slice(0, 8)}) difere do origin (${remoto.slice(0, 8)}); empurre, ou peça origin/${ramo}`);
+  return remoto ?? local;
 };
+/** O lote com parte dos commits já no main: revertido lá, o que ele tinha antes sumiria calado na junção. */
+const jaNoMain = (base, commit) => git('rev-list', '--first-parent', '--merges', base).split('\n').filter(Boolean)
+  .some((m) => {
+    const lote = existe(`${m}^2`);
+    if (!lote || spawnSync('git', ['merge-base', '--is-ancestor', lote, commit], { cwd: RAIZ }).status !== 0) return false;
+    return git('log', '--format=%H', '--fixed-strings', `--grep=This reverts commit ${m}`, `${m}..${base}`) !== '';
+  });
 
 /** Junta `b` sobre `a` sem tocar na árvore: `{ commit }`, ou `{ conflitos: [arquivos] }`. */
 function unir(a, b, mensagem) {
@@ -59,8 +69,8 @@ export function conferir(base, lotes) {
 }
 
 /**
- * O menor começo da lista que falha, por bisseção: `passa(n)` diz se a base com os `n` primeiros lotes passa.
- * Devolve o índice do lote que o quebrou, -1 se a base já falha, ou `null` se o conjunto inteiro passa.
+ * Um lote que quebra a lista, por bisseção: `passa(n)` diz se a base com os `n` primeiros lotes passa. Com dois
+ * culpados acha um; tirado ele, rodar de novo. Devolve o índice do lote com que a lista deixa de passar, -1 se a base já falha, ou `null` se o conjunto inteiro passa.
  */
 export function primeiroQueFalha(total, passa) {
   if (passa(total)) return null;
@@ -79,10 +89,15 @@ function culpado(base, lotes, comando) {
   const roda = (quais) => {
     const r = empilhar(base, quais);
     if (r.conflitos) throw new Error(`conflito em ${r.ramo}: ${r.conflitos.join(', ')}`);
-    execFileSync('git', ['checkout', '--quiet', '--detach', r.ponta], { cwd: pasta });
+    // Sobra do comando anterior (arquivo gerado ou mudado) não entra na rodada seguinte.
+    execFileSync('git', ['checkout', '--quiet', '--force', '--detach', r.ponta], { cwd: pasta });
+    execFileSync('git', ['clean', '-fdq'], { cwd: pasta });
     if (existsSync(join(pasta, 'web/pnpm-lock.yaml'))) execFileSync('pnpm', ['install', '--frozen-lockfile', '--prefer-offline'], { cwd: join(pasta, 'web'), stdio: 'ignore' });
-    const ok = spawnSync(comando[0], comando.slice(1), { cwd: pasta, stdio: 'ignore' }).status === 0;
+    const s = spawnSync(comando[0], comando.slice(1), { cwd: pasta, encoding: 'utf8', maxBuffer: 1 << 28 });
+    if (s.status === null || s.status === 126 || s.status === 127) throw new Error(`o comando não rodou: ${s.error?.message ?? s.stderr}`);
+    const ok = s.status === 0;
     console.log(`${ok ? 'passa' : 'FALHA'}: main${quais.map((l) => ` + ${l.ramo}`).join('')}`);
+    if (!ok) console.error(`${s.stdout}${s.stderr}`.trim().split('\n').slice(-20).join('\n'));
     return ok;
   };
   try {
@@ -106,6 +121,10 @@ function principal(args) {
     throw new Error('uso: node tools/juntar.mjs conferir <ramo>… | juntar <destino> <ramo>… | culpado <ramo>… -- <comando>');
   }
   const lotes = nomes.map((ramo) => ({ ramo, commit: achar(ramo) }));
+  for (const l of lotes) {
+    if (jaNoMain(base, l.commit)) throw new Error(`${l.ramo}: já entrou e foi revertido; a dona refaz os commits num ramo novo a partir do main`);
+    console.log(`${l.commit.slice(0, 8)} ${l.ramo}`);
+  }
   if (modo === 'culpado') return console.log(culpado(base, lotes, comando));
   const conflitos = conferir(base, lotes);
   if (conflitos.length) throw new Error(`conflito:\n  ${conflitos.join('\n  ')}`);
