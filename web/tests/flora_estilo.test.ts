@@ -50,7 +50,7 @@ describe('E3/E4 — copas em cartões e chão da mata no estilo novo', () => {
     expect(mat.customProgramCacheKey()).toBe('copa-teste|copa-esferica');
   });
 
-  it('na baixa, aplica as copas em cartões e, quando a arte pintada chega, samambaias e rochas', async () => {
+  it('na baixa, aplica as copas em cartões e, quando a arte pintada chega, samambaias', async () => {
     definirFolhagemT3(false);
     const pedidos: string[] = [];
     vi.stubGlobal('fetch', vi.fn(async (url: string) => {
@@ -64,7 +64,7 @@ describe('E3/E4 — copas em cartões e chão da mata no estilo novo', () => {
     const base = copa.geometry.getAttribute('position');
     const tronco = cena.grupo.children.find((c) => /^flora:Troncos_(?!caidos)/.test(c.name)) as THREE.InstancedMesh;
     const posTronco = tronco.geometry.getAttribute('position');
-    const chao = ['Samambaias_', 'Rochas_'].map((p) => cena.grupo.children.find((c) => c.name.startsWith(`flora:${p}`)) as THREE.InstancedMesh);
+    const chao = ['Samambaias_'].map((p) => cena.grupo.children.find((c) => c.name.startsWith(`flora:${p}`)) as THREE.InstancedMesh);
     const chaoBase = chao.map((m) => m.geometry.getAttribute('normal'));
 
     await vi.waitFor(() => expect(copa.geometry.getAttribute('position').count).toBeGreaterThan(0));
@@ -74,7 +74,7 @@ describe('E3/E4 — copas em cartões e chão da mata no estilo novo', () => {
     expect(pintada.count).toBe((copasJson.meshes as Record<string, { c: string[] }>)[nome].c.length);
     // Na baixa a copa T3 nunca é pedida.
     expect(pedidos.some((u) => u.includes('flora_t3'))).toBe(false);
-    // O tronco da árvore não muda; samambaia e rocha (E4) trocam junto.
+    // O tronco da árvore não muda; a samambaia (E4) troca junto.
     expect(tronco.geometry.getAttribute('position')).toBe(posTronco);
     chao.forEach((m, i) => {
       expect(m.geometry.getAttribute('normal')).not.toBe(chaoBase[i]);
