@@ -10,6 +10,7 @@
  */
 import { sal } from './campo';
 import { ENTRE_FIADAS, expostoEm, naFiada, serraPorCima, umidoEm } from './serra_viva';
+import { trechoAbriga } from './bancadas_serra';
 import { chaveDoMundo } from './montanha';
 import { hash2, ruidoValor, smoothstep } from './ruido';
 
@@ -50,7 +51,7 @@ export interface Zonas {
 /** O que o vento e a rocha fazem do ponto. */
 export function zonasDaSerra(x: number, z: number, semente: number, saida: Zonas = { d: 0, abrigo: 0, urze: 0, dourado: 0, relva: 0 }): Zonas {
   const { t, w } = naFiada(x, z, semente), k = Math.floor(w / ENTRE_FIADAS), d = w - k * ENTRE_FIADAS, i = Math.floor(t / TRECHO), s = sal(S_ZONA, semente);
-  const degrau = degrauDoTrecho(k, i, semente);
+  const degrau = trechoAbriga(k, i, semente) ? degrauDoTrecho(k, i, semente) : null;
   const atras = degrau ? 1 - smoothstep(degrau.meia - 0.4, degrau.meia + 0.9, Math.abs(t - degrau.t)) : 0;
   const largo = ruidoValor(x / 13, z / 13, s), medio = ruidoValor(x / 4.6, z / 4.6, s + 1), fino = ruidoValor(x / 1.5, z / 1.5, s + 2);
   const umido = umidoEm(x, z, semente);

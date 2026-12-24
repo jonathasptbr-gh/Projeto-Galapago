@@ -34,7 +34,7 @@ import { lugarEm, trocaDoLugar } from './mapa/lugar_planta';
 import { biomaDaMoita, folhaLargaNoAlto, moitaNoAlto, tortaPeloVento } from './mapa/flora_montanha';
 import { MALHA_GIESTA, PREFIXO_URZE, urzeDaCelula } from './urze';
 import { pedrasDaMontanha } from './mapa/pedras_montanha';
-import { pedrasDaSerra, sobPedra } from './mapa/pedras_serra';
+import { pedrasDaSerra, peTirado, sobPedra } from './mapa/pedras_serra';
 import { SERRA_VIVA, serraPorCima } from './mapa/serra_viva';
 import { moitaDoAbrigo } from './mapa/serra_nova';
 import { ZIMBRO, zimbroDaCelula } from './zimbro';
@@ -1243,7 +1243,7 @@ export function planejarFlora(
       itens.push({
         tipo: 'rocha', malha, x: p.x, y: chaoS(p.x, p.z) - p.afunda, z: p.z, giro: p.giro, escala: [p.escala, p.escala * p.alto, p.escala],
         cor: porRocha ? 1 : 0.78 + 0.22 * hash2(cx, cz, SAL_SUB_COR), sombra: p.forma !== 'laje' && p.escala > 0.25,
-        ...(porRocha ? {} : { tinta: tintaDaPedra(p.rocha, 0) }), ...(p.pes ? { pes: p.pes } : { solta: true }), ...(p.abrigo ? { abrigo: p.abrigo } : {}),
+        ...(porRocha ? {} : { tinta: tintaDaPedra(p.rocha, 0) }), ...(p.pes ? { pes: p.pes.filter((q) => !peTirado(crs, q)) } : { solta: true }), ...(p.abrigo ? { abrigo: p.abrigo } : {}),
       });
       usadas.add(malha);
       contagens.rocha++;

@@ -146,7 +146,7 @@ export function pedrasDoChunk(
   const x0 = cx * TAMANHO_CHUNK, z0 = cz * TAMANHO_CHUNK, x1 = x0 + TAMANHO_CHUNK, z1 = z0 + TAMANHO_CHUNK;
   const m = primeiraMontanha(semente), monte = MONTANHA.ligada && Math.hypot(Math.max(x0 - m.x, 0, m.x - x1), Math.max(z0 - m.z, 0, m.z - z1)) < RAIO_MACICO;
   const meio = TAMANHO_CHUNK / 2, serra = SERRA_VIVA.ligada && [0, 1, 2].some((b) => [0, 1, 2].some((a) => serraEm(x0 + a * meio, z0 + b * meio, semente) > 0.4));
-  if (!monte && !serra && !cobre) return null;
+  if (!monte && !serra && !cobre && !lajes.length) return null;
 
   const n = TAMANHO_CHUNK + 1;
   // O chão nos cantos, com margem para achar a parede; dentro do chunk, a encosta em cada canto.

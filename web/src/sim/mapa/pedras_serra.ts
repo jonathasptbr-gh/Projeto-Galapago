@@ -11,6 +11,7 @@ import { coroaDoCastelo } from './bancadas_serra';
 import { elevacao, sal } from './campo';
 import { clareirasPerto } from './clareiras';
 import { MONTANHA, chaveDoMundo, pesoDaMontanha } from './montanha';
+import { seloTocaArea, type EdicaoRelevo } from './edicao_relevo';
 import { distanciaDaAguaDoRelevo, granitoDoRelevo } from './relevo';
 import { hash2, ruidoValor, smoothstep } from './ruido';
 import { ENTRE_FIADAS, SERRA_VIVA, expostoEm, naFiada, pontoDaFiada, rumoDasFiadas, rumoDoVento, serraEm } from './serra_viva';
@@ -214,11 +215,19 @@ function doCastelo(c: Castelo, semente: number, chao: Chao, out: PedraDaSerra[])
   por({ forma: 'laje', x: c.x + Math.cos(c.abre) * 2.4, z: c.z + Math.sin(c.abre) * 2.4, escala: 0.95, alto: 1, giro: 0.4, afunda: 0 });
 }
 
+/** Quanto do raio do bloco alto é o círculo que barra. */
+const NO_PE = 0.86;
+/** A cratera (qualquer das `crs`) tirou o bloco deste pé? A mesma conta de `lajesDoChunk`. */
+export const peTirado = (crs: readonly EdicaoRelevo[], p: { x: number; z: number; raio: number }): boolean => {
+  const r = p.raio / NO_PE;
+  return crs.some((c) => seloTocaArea(c, p.x - r, p.z - r, 2 * r, 2 * r));
+};
+
 /** Na serra nova a pedra é laje (`bancadas_serra`); daqui sai só o chão do vão de cada castelo, que abriga e leva os círculos dos blocos altos. */
 function vaosDosCastelos(x0: number, z0: number, x1: number, z1: number, semente: number, chao: Chao): PedraDaSerra[] {
   return castelosNaArea(x0, z0, x1, z1, semente).filter((c) => c.x >= x0 && c.x < x1 && c.z >= z0 && c.z < z1).map((c) => ({
     forma: 'laje' as const, x: c.x, z: c.z, escala: 1.1, alto: 1, giro: 1.3, afunda: 0.6, topo: 0, rocha: rochaEm(c.x, c.z, semente), abrigo: CASTELO.vao, castelo: true as const,
-    pes: coroaDoCastelo(c, semente).filter((l) => l.barra).map((l) => ({ x: l.x, z: l.z, raio: 0.86 * l.raio, altura: l.a * l.x + l.b * l.z + l.c - chao(l.x, l.z) })),
+    pes: coroaDoCastelo(c, semente).filter((l) => l.barra).map((l) => ({ x: l.x, z: l.z, raio: NO_PE * l.raio, altura: l.a * l.x + l.b * l.z + l.c - chao(l.x, l.z) })),
   }));
 }
 

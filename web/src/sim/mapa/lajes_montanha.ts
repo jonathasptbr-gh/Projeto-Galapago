@@ -326,18 +326,6 @@ export function sobreALaje(l: Laje, x: number, z: number, folga = 0): boolean {
   return folga > 0 ? dentro || d2 <= folga * folga : dentro && d2 >= folga * folga;
 }
 
-/** Pergunta repetida sobre uma lista de lajes: as de cada célula de 2 u ficam à mão. */
-export function sobLajes(lajes: readonly Laje[]): ((x: number, z: number) => boolean) | null {
-  if (!lajes.length) return null;
-  const grade = new Map<string, Laje[]>();
-  return (x, z) => {
-    const i = Math.floor(x / 2), j = Math.floor(z / 2), chave = `${i},${j}`;
-    let l = grade.get(chave);
-    if (!l) grade.set(chave, l = lajes.filter((q) => Math.abs(q.x - 2 * i - 1) < q.raio + 1 && Math.abs(q.z - 2 * j - 1) < q.raio + 1));
-    return l.some((q) => sobreALaje(q, x, z, 0));
-  };
-}
-
 /** O ponto está sobre alguma laje da montanha ou da serra nova, com ou sem ela na cena? */
 export const naLajeDaMontanha = (x: number, z: number, semente: number): boolean => lajesNaArea(x - 0.01, z - 0.01, x + 0.01, z + 0.01, semente).some((l) => sobreALaje(l, x, z));
 

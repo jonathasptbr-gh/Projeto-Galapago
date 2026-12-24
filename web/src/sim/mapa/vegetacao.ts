@@ -428,9 +428,9 @@ function vegetacaoNaArea(mapa: MapaGerado, semente: number, opcoes: OpcoesVegeta
           ? alturaProcedural(wx + 0.5, wz + 0.5, semente) >= LINHA_ARVORE_MONTANHA
           : celula.bioma === 'montanha' && celula.nivel >= LINHA_ARVORE;
       if (
-        !acimaDaLinha &&
+        // O pinheiro solitário da serra vai até o topo dela.
         declive <= DECLIVE_ARVORE &&
-        (solitario || (probabilidade > 0 && hash2(wx, wz, SAL_ARVORE) < probabilidade))
+        (solitario || (!acimaDaLinha && probabilidade > 0 && hash2(wx, wz, SAL_ARVORE) < probabilidade))
       ) {
         const especie = escolherEspecie(celula.bioma, hash2(wx, wz, SAL_ESPECIE));
         const ax = wx + jitter(wx, wz, SAL_ARVORE_X);

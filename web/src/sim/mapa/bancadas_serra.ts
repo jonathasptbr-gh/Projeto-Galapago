@@ -27,15 +27,19 @@ const ALCANCE = 11;
 /** A maior face (u) em que ela ainda sobe andando, e a maior inclinação do topo (tangente). */
 const FACE = 0.95;
 const TOMBA = 0.3;
+/** O mais alto (u) que a beira de um bloco que não barra fica do chão. */
+const DEGRAU = 1.2;
 const DA_AGUA = 1.6;
 
 type Chao = (x: number, z: number) => number;
 
 /** A pedra de contorno `cantos` com o topo no plano `y = a·x + b·z + c`; `null` se ela não aparece. */
-function pedra(cantos: Ponto[], [a, b, c]: readonly [number, number, number], h: (q: number) => number, chao: Chao, musgo: number, barra = false): Laje | null {
+function pedra(cantos: Ponto[], [a, b, pedido]: readonly [number, number, number], h: (q: number) => number, chao: Chao, musgo: number, barra = false): Laje | null {
   const inteira = area(cantos) > 0 ? cantos : [...cantos].reverse(), p = quebrar(inteira, h);
-  let x = 0, z = 0, raio = 0, livre = Infinity, alto = -Infinity;
+  let x = 0, z = 0, raio = 0, livre = Infinity, alto = -Infinity, c = pedido;
   for (const [px, pz] of p) { x += px / p.length; z += pz / p.length; }
+  // Alto demais em algum canto, o bloco inteiro afunda até o degrau que ela sobe.
+  if (!barra) for (const [px, pz] of p) c = Math.min(c, chao(px, pz) + DEGRAU - a * px - b * pz);
   const cos = 1 / Math.hypot(1, a, b), fundo: number[] = [];
   for (let i = 0; i < p.length; i++) {
     const [px, pz] = p[i], [qx, qz] = p[(i + 1) % p.length], face = a * px + b * pz + c - chao(px, pz);
@@ -103,6 +107,26 @@ function deDegrau(x: number, z: number, semente: number, sorte: number): number 
   return pe ? 1 : 0;
 }
 
+/** Para que lado (1: sotavento) a camada quebra. Com o morro subindo forte para sotavento ela quebra para o outro: a face nunca olha para dentro da encosta. */
+function ladoDaFace(meio: { x: number; z: number }, semente: number): 1 | -1 {
+  const r = rumoDasFiadas(semente), nx = -Math.sin(r), nz = Math.cos(r), chao: Chao = (x, z) => alturaJogoEm(x, z, semente);
+  return (chao(meio.x + 2 * nx, meio.z + 2 * nz) - chao(meio.x - 2 * nx, meio.z - 2 * nz)) / 4 > 0.16 ? -1 : 1;
+}
+
+const abrigos = new Map<number, boolean>();
+let mundoDosAbrigos = Number.NaN;
+/** Há pedra no trecho, com a face para o lado sem vento? Só ali a planta acha abrigo. */
+export function trechoAbriga(k: number, i: number, semente: number): boolean {
+  const mundo = chaveDoMundo(semente), chave = k * 1048576 + i;
+  if (mundo !== mundoDosAbrigos || abrigos.size > 20_000) { abrigos.clear(); mundoDosAbrigos = mundo; }
+  let v = abrigos.get(chave);
+  if (v === undefined) {
+    const degrau = degrauDoTrecho(k, i, semente);
+    abrigos.set(chave, v = !!degrau && pedrasDoTrecho(k, i, semente).length > 0 && ladoDaFace(pontoDaFiada(k, degrau.t, semente), semente) > 0);
+  }
+  return v;
+}
+
 function fazerTrecho(k: number, i: number, semente: number): Laje[] {
   const banco = degrauDoTrecho(k, i, semente);
   if (!banco) return [];
@@ -113,8 +137,7 @@ function fazerTrecho(k: number, i: number, semente: number): Laje[] {
   if (clareirasPerto(meio.x - 5, meio.z - 5, meio.x + 5, meio.z + 5, semente, 1).length) return [];
   const chao: Chao = (x, z) => alturaJogoEm(x, z, semente), s = sal(S_BANCO, semente);
   const r = rumoDasFiadas(semente), nx = -Math.sin(r), nz = Math.cos(r);
-  // Com o morro subindo forte para sotavento, a camada quebra para o outro lado: a face nunca olha para dentro da encosta.
-  const sobe = (chao(meio.x + 2 * nx, meio.z + 2 * nz) - chao(meio.x - 2 * nx, meio.z - 2 * nz)) / 4, lado = sobe > 0.16 ? -1 : 1;
+  const lado = ladoDaFace(meio, semente);
   // No pé da montanha o chão é de campo e a grama, alta: o degrau é o do lugar exposto, para não sumir nela.
   const exposto = Math.max(expostoEm(meio.x, meio.z, semente), pesoDaMontanha(meio.x, meio.z, semente)), out: Laje[] = [];
   /** O ponto a `t` u ao longo da fiada e `u` u para o lado da face. */
@@ -185,7 +208,7 @@ function guardado(chave: string, semente: number, faz: () => Laje[]): Laje[] {
 }
 
 /** Chance do trecho com degrau ter pinheiro, e a de ele ter um companheiro menor. */
-const PINHEIRO = 0.6;
+const PINHEIRO = 0.4;
 const DOIS = 0.35;
 
 /** As células (`x,z`) dos pinheiros solitários do retângulo: na ponta do degrau, do lado abrigado, longe da pedra e do castelo. */
