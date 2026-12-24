@@ -842,7 +842,7 @@ export function gramaDosChunks(
   if (dasCaidas) {
     // Só no chunk que tem touceira: a chave de cada tufo custa mais que o estilo dele.
     for (const g of porChunk) {
-      const daqui = dasCaidas.tufos.filter((t) => Math.floor(t.x / TAMANHO_CHUNK) === g.cx && Math.floor(t.z / TAMANHO_CHUNK) === g.cz);
+      const daqui = [...dasCaidas.tufos, ...dasCaidas.cartoes].filter((t) => Math.floor(t.x / TAMANHO_CHUNK) === g.cx && Math.floor(t.z / TAMANHO_CHUNK) === g.cz);
       if (daqui.length) g.lote.touceiras = new Set(daqui.map((t) => `${Math.fround(t.x)},${Math.fround(t.z)}`));
     }
   }
