@@ -5669,10 +5669,9 @@ async function bootJanela(semente: number, origemUrl: [number, number] | null): 
   if (voltou && salva) {
     const ali = { x: voltou.x * PX, y: voltou.z * PX }, [ox, oz] = mapaJanela.origem;
     // Guardada em outro chão (gerador antigo), o ponto pode ter virado parede ou bloco da coroa da serra: ela volta no firme mais perto.
-    const naCoroa = (p: Vec2): boolean => naCoroaDaSerra(ox + p.x / PX, oz + p.y / PX, semente, 0.3);
-    corpo.pos = salva.gerador === VERSAO_GERADOR && !naCoroa(ali) ? ali : chaoFirmePerto(mundo, ali, {
+    corpo.pos = salva.gerador === VERSAO_GERADOR ? ali : chaoFirmePerto(mundo, ali, {
       agua: (p) => !!aguaFixaEm(ox + p.x / PX, oz + p.y / PX, semente),
-      tapado: (p) => naCoroa(p) || noPeDaFormacao(ox + p.x / PX, oz + p.y / PX, semente) || dentroDeRochedo(ox + p.x / PX, oz + p.y / PX, semente, (x, z) => alturaChaoEm({ x, z })),
+      tapado: (p) => naCoroaDaSerra(ox + p.x / PX, oz + p.y / PX, semente, 0.3) || noPeDaFormacao(ox + p.x / PX, oz + p.y / PX, semente) || dentroDeRochedo(ox + p.x / PX, oz + p.y / PX, semente, (x, z) => alturaChaoEm({ x, z })),
     }, mapaJanela.largura, mapaJanela.altura) ?? corpo.pos;
     if (Math.hypot(salva.olharX, salva.olharZ) > 0.01) corpo.olhar = v2(salva.olharX, salva.olharZ);
   }
