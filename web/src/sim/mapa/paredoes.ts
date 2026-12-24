@@ -11,6 +11,7 @@ import { sal } from './campo';
 import { naFaixa } from '../rng';
 import { TAU } from '../vec';
 import { abrirPassagens, naPassagem, type Passagem } from './passagens_montanha';
+import type { Queda } from './blocos_queda';
 import { type Caminho, caminhoEm, caminhosDaMontanha, pedraEm, receberCaminhos } from './montanha_pedra';
 import { PAREDOES_NOVOS } from './relevo_opcao';
 import { granitoEm, type DivisaDasRochas } from './rochas_montanha';
@@ -91,6 +92,10 @@ export interface Gigante { x: number; z: number; c: number; s: number; soma: num
 export interface LongeDaAgua {
   (x: number, z: number, alcance: number, semente: number): number;
   chao(x: number, z: number, semente: number): number;
+  /** O nível (u) da água no ponto, ou `null` no seco; as cachoeiras da área; e a distância (u, até 6) à travessia de pedras. */
+  nivel(x: number, z: number, semente: number): number | null;
+  quedas(x0: number, z0: number, x1: number, z1: number, semente: number): readonly Queda[];
+  passo(x: number, z: number, semente: number): number;
 }
 
 /**
@@ -304,11 +309,23 @@ export function naRampaDaMontanha(x: number, z: number, semente: number, longe: 
 /** Memória do último ponto de cada vaga (`x`, `z`, soma), como a do maciço liso (`montanha.ts`): só poupa conta. */
 let vagas: Float64Array | null = null;
 let sementeDasVagas = Number.NaN;
+/** O mesmo, da MONTANHA DE PEDRA. */
+const vagasDaPedra = new Float64Array(VAGAS * 3);
+let mundoDaPedra: ReturnType<typeof chaveDoMundo> | null = null;
 
 /** O que os degraus somam ao chão em `(x, z)`; `longe` é a distância à água. */
 export function paredaoEm(x: number, z: number, semente: number, longe: LongeDaAgua): number {
   if (!MONTANHA.ligada) return 0;
-  if (PAREDOES_NOVOS.ligada) return somaDaMontanha(x, z, semente) > 0 ? pedraEm(x, z, semente, longe).alto - longe.chao(x, z, semente) : 0;
+  if (PAREDOES_NOVOS.ligada) {
+    if (somaDaMontanha(x, z, semente) <= 0) return 0;
+    const v = vagaDoPonto(x, z) * 3, mundo = chaveDoMundo(semente);
+    if (mundo !== mundoDaPedra) {
+      vagasDaPedra.fill(Number.NaN);
+      mundoDaPedra = mundo;
+    }
+    if (vagasDaPedra[v] !== x || vagasDaPedra[v + 1] !== z) vagasDaPedra.set([x, z, pedraEm(x, z, semente, longe).alto - longe.chao(x, z, semente)], v);
+    return vagasDaPedra[v + 2];
+  }
   const m = primeiraMontanha(semente);
   // No sopé não há degrau nem rampa: nem se pede o plano.
   if (Math.hypot(x - m.x, z - m.z) >= RAIO_MACICO || somaDaMontanha(x, z, semente) <= SOBE_RAMPA[0]) return 0;

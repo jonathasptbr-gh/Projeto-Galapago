@@ -94,6 +94,13 @@ export function altoDoBloco(planos: readonly Plano[], x: number, z: number): num
   return teto > piso ? teto : -Infinity;
 }
 
+/** Até onde (u, na horizontal) o bloco vai do meio do alto dele. */
+export function alcanceDoBloco(planos: readonly Plano[], p: Pose): number {
+  let q = 0;
+  for (const f of facesDoBloco(planos, [p.x, p.y - p.desce / 2, p.z], 24)) for (const { p: v } of f) q = Math.max(q, (v[0] - p.x) ** 2 + (v[2] - p.z) ** 2);
+  return Math.sqrt(q);
+}
+
 /** O quanto (u) o ponto está dentro do bloco; negativo fora. A conta para quando já não passa de `piso`. */
 export function dentroDoBloco(planos: readonly Plano[], p: V3, piso = -Infinity): number {
   let q = Infinity;

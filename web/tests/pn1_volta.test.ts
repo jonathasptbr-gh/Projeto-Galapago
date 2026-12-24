@@ -7,6 +7,7 @@ import { LONGE_DO_RELEVO, alturaProcedural } from '../src/sim/mapa/relevo';
 import { PAREDOES_NOVOS } from '../src/sim/mapa/relevo_opcao';
 import { alturaEm } from '../src/sim/niveis';
 import { FAIXAS_DA_GRADE, gradeDaMontanha, medirFaixa } from './apoio/grade_montanha';
+import { riosNoVale } from './apoio/rios_no_vale';
 
 /** PN1: da montanha de pedra sempre se volta, com a opção ligada de verdade: na regra do pulo, no chão e no que o Worker manda. */
 const antes = [MONTANHA.ligada, PAREDOES_NOVOS.ligada];
@@ -42,6 +43,16 @@ describe.each([6, 1234])('semente %i', (s) => {
     const g = gradeDaMontanha(s, primeiraMontanha(s));
     expect(g.presos).toEqual([]);
     expect(g.cumeAPe).toBe(true);
+  }, 60_000);
+});
+
+describe('os rios da coroa da montanha (B84)', () => {
+  // Desligada, a 7 tem 16 trechos em cima de crista e a 99, 11.
+  it.each([7, 99])('semente %i: correm com o chão ao lado mais alto', (s) => {
+    const m = primeiraMontanha(s), R = 600, r = riosNoVale(m.x - R, m.z - R, m.x + R, m.z + R, s, 4, 455, R);
+    expect(r.pontos).toBeGreaterThan(500);
+    expect(r.crista).toBe(0);
+    expect(r.umLado / r.pontos).toBeLessThan(0.03);
   }, 60_000);
 });
 

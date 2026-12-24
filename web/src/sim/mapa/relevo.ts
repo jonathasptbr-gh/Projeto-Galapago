@@ -44,6 +44,8 @@ import { chaoDoMiolo } from './montanha_pedra';
 import { divisaDaMontanha, gigantesDaMontanha, eixosDasRampas, naRampaDaMontanha, paredaoEm, planoDaMontanha, type Gigante, type LongeDaAgua, type Plano } from './paredoes';
 import { granitoEm, type DivisaDasRochas } from './rochas_montanha';
 import { formasDoRelevo, type ChaoDeBase } from './relevo_formas';
+import { cachoeirasNaArea } from './cachoeiras';
+import { pertoDeTravessia } from './travessias_montanha';
 export type { PlantaBeira } from './beira_plantas';
 
 /** Margem viva (A8b) no ponto: lado da curva do rio e perto da nascente. */
@@ -181,7 +183,12 @@ const chaoComAgua = (x: number, z: number, semente: number): number =>
   (aguaPodeTocar(x, z, 0, 0, semente, baseJogo) ? aguaEm(x, z, semente, baseJogo).chao : baseJogo(x, z, semente));
 /** Distância (u, até `alcance`) à água do maciço liso, e o chão dele, para os degraus e as rampas da montanha. */
 const longeDaAgua: LongeDaAgua = Object.assign(
-  (x: number, z: number, alcance: number, semente: number) => distanciaDaAguaEm(x, z, alcance, semente, baseJogo), { chao: chaoComAgua });
+  (x: number, z: number, alcance: number, semente: number) => distanciaDaAguaEm(x, z, alcance, semente, baseJogo), {
+    chao: chaoComAgua,
+    nivel: (x: number, z: number, semente: number) => aguaFixaEm(x, z, semente)?.nivel ?? null,
+    quedas: (x0: number, z0: number, x1: number, z1: number, semente: number) => cachoeirasNaArea(x0, z0, x1, z1, semente),
+    passo: (x: number, z: number, semente: number) => pertoDeTravessia(x, z, 6, semente),
+  });
 
 /** O que a montanha de pedra lê do mundo. */
 export const LONGE_DO_RELEVO = longeDaAgua;
