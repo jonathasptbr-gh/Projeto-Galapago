@@ -8,6 +8,9 @@ import { sorteio } from './rng';
 import { cruz, mul, soma, sub, unit, type V3 } from './v3';
 import { climaEm } from './mapa/beira_plantas';
 import { MONTANHA, pesoDaMontanha, somaDaMontanha } from './mapa/montanha';
+import { TOPO_GRAMADO, caminhoEm, pedraEm } from './mapa/montanha_pedra';
+import { LONGE_DO_RELEVO } from './mapa/relevo';
+import { PAREDOES_NOVOS } from './mapa/relevo_opcao';
 import { hash2, ruidoValor, smoothstep } from './mapa/ruido';
 import { SERRA_VIVA, serraEm, urzeNaSerra } from './mapa/serra_viva';
 
@@ -107,13 +110,26 @@ const FAIXA = [16, 32, 60, 98] as const;
 const CAMPO_ALTO: readonly [number, number] = [0.02, 0.25];
 const S_URZE = 60013;
 
+/** Na montanha de pedra ela cobre também o pé da rocha: até onde (u) dela, a faixa do ruído das manchas dali, o lado (u) delas e a altura (u) em que acaba. */
+const NO_PE_DA_ROCHA = { ate: 1.7, limiar: [0.42, 0.56], lado: 9, alto: [70, 95], trilha: 1.5 } as const;
+
+/** Quanto (0..1) o ponto é tapete de urze no pé da rocha; negativo na trilha e em cima da rocha nua. */
+function noPeDaRocha(x: number, z: number, semente: number): number {
+  const p = pedraEm(x, z, semente, LONGE_DO_RELEVO), r = NO_PE_DA_ROCHA;
+  if (p.bloco) return p.solta || p.bloco.verde < TOPO_GRAMADO ? -1 : 0;
+  if (p.solta || caminhoEm(x, z, semente, LONGE_DO_RELEVO).meio < r.trilha) return -1;
+  const junto = [0, 1, 2, 3, 4, 5].some((k) => pedraEm(x + r.ate * Math.cos(k * 1.047), z + r.ate * Math.sin(k * 1.047), semente, LONGE_DO_RELEVO).bloco);
+  return junto ? smoothstep(r.limiar[0], r.limiar[1], ruidoValor(x / r.lado, z / r.lado, S_URZE + 9 + semente)) * (1 - smoothstep(r.alto[0], r.alto[1], somaDaMontanha(x, z, semente))) : 0;
+}
+
 /** A idade (`IDADES`) da touceira: jovem na beira da mancha, cheia no corpo, velha só no miolo. */
 const idadeNaMancha = (mancha: number, sorte: number): number => {
   const idade = 0.6 * mancha + 0.4 * sorte;
   return idade < 0.3 ? 0 : idade < 0.84 ? 1 : 2;
 };
 
-export interface TouceiraUrze { x: number; z: number; giro: number; escala: number; alto: number; variante: number }
+/** `noPe`: nasce no pé da rocha da montanha de pedra, onde a parede ao lado não é o chão dela. */
+export interface TouceiraUrze { x: number; z: number; giro: number; escala: number; alto: number; variante: number; noPe: boolean }
 
 /** A touceira da célula `(wx, wz)` do bioma dado, ou `null`. */
 export function urzeDaCelula(wx: number, wz: number, bioma: string, semente: number): TouceiraUrze | null {
@@ -123,7 +139,8 @@ export function urzeDaCelula(wx: number, wz: number, bioma: string, semente: num
   const naMontanha = MONTANHA.ligada && pesoDaMontanha(x, z, semente) >= 0.5;
   const naSerra = SERRA_VIVA.ligada && serraEm(x, z, semente) > 0;
   const mancha = smoothstep(LIMIAR[0], LIMIAR[1], 0.75 * ruidoValor(x / MANCHA, z / MANCHA, S_URZE + 3 + semente) + 0.25 * ruidoValor(x / 2.6, z / 2.6, S_URZE + 4 + semente));
-  if (sorte >= CHANCE * mancha) return null;
+  const pe = naMontanha && PAREDOES_NOVOS.ligada && somaDaMontanha(x, z, semente) > 0 ? noPeDaRocha(x, z, semente) : 0;
+  if (pe < 0 || sorte >= CHANCE * Math.max(mancha, pe)) return null;
   let lugar: number;
   if (naMontanha) {
     const h = somaDaMontanha(x, z, semente);
@@ -133,9 +150,9 @@ export function urzeDaCelula(wx: number, wz: number, bioma: string, semente: num
   } else {
     lugar = bioma === 'montanha' ? 1 : smoothstep(CAMPO_ALTO[0], CAMPO_ALTO[1], climaEm(x, z, semente).serra);
   }
-  if (sorte >= CHANCE * mancha * lugar * (naSerra && !naMontanha ? NA_SERRA.chance : 1)) return null;
-  const escala = (naSerra && !naMontanha ? NA_SERRA.escala : 1) * (0.75 + 0.5 * hash2(wx, wz, S_URZE + 5)) * (0.7 + 0.3 * mancha);
-  return { x, z, giro: hash2(wx, wz, S_URZE + 6) * Math.PI * 2, escala, alto: 0.85 + 0.35 * hash2(wx, wz, S_URZE + 7), variante: idadeNaMancha(mancha, hash2(wx, wz, S_URZE + 8)) };
+  if (sorte >= CHANCE * pe && sorte >= CHANCE * mancha * lugar * (naSerra && !naMontanha ? NA_SERRA.chance : 1)) return null;
+  const escala = (naSerra && !naMontanha ? NA_SERRA.escala : 1) * (0.75 + 0.5 * hash2(wx, wz, S_URZE + 5)) * (0.7 + 0.3 * Math.max(mancha, pe));
+  return { x, z, giro: hash2(wx, wz, S_URZE + 6) * Math.PI * 2, escala, alto: 0.85 + 0.35 * hash2(wx, wz, S_URZE + 7), variante: idadeNaMancha(Math.max(mancha, pe), hash2(wx, wz, S_URZE + 8)), noPe: pe > 0 };
 }
 
 /** LC2: o que diz se o ponto está debaixo de uma touceira da serra viva, onde o capim não nasce; guarda as células já lidas. */

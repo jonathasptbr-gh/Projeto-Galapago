@@ -22,6 +22,8 @@ const FACE = 1;
 const ESTREITA = 0.26;
 const QUINA_A_PRUMO = 1.5;
 const PE = 0.4;
+/** O tom do lado da fenda. */
+const NA_FENDA = 0.5;
 
 /** `grandes` são os triângulos das faces das peças grandes, os únicos que fazem sombra; `ind`, os outros. */
 export interface MalhaKit { pos: number[]; nor: number[]; cor: number[]; grandes: number[]; ind: number[] }
@@ -47,6 +49,11 @@ function face(m: MalhaKit, ind: number[], a: P3, b: P3, c: P3, d: P3, tomAlto: n
   ind.push(i, j, k, j, q, k);
 }
 
+/** O fundo de uma fenda: um pano de parede escuro de `a` a `b`, da altura deles até `y`. */
+export function porFundo(m: MalhaKit, a: P3, b: P3, y: number, tom: number): void {
+  face(m, m.ind, a, b, [a[0], y, a[2]], [b[0], y, b[2]], tom * PE, tom * PE, 0);
+}
+
 export interface Bloco {
   /** O contorno do topo e o do pé, ponto a ponto (área positiva em x, z), com a altura de cada um. */
   topo: readonly P3[];
@@ -62,6 +69,8 @@ export interface Bloco {
   chanfro: number;
   /** Peça grande: faz sombra. */
   grande: boolean;
+  /** Que faces são o lado de uma fenda: escuras de cima a baixo, sem quina clara. */
+  fendas?: readonly boolean[];
   /** Outra peça cobre o topo desta: ele não se desenha. */
   semTopo?: boolean;
 }
@@ -105,7 +114,7 @@ export function porBloco(m: MalhaKit, b: Bloco): void {
     else if (b.faces[i] && (a !== dentro[i] || c !== dentro[j])) face(m, m.ind, dentro[i], dentro[j], a, c, b.tom * 1.02, b.tom * 0.8, b.verde);
     // Cada face com o seu tom: é o que separa as colunas à sombra.
     const quina = Math.hypot(b.topo[j][0] - b.topo[i][0], b.topo[j][2] - b.topo[i][2]) < ESTREITA;
-    const f = quina ? QUINA_A_PRUMO : FACE * (0.8 + 0.34 * ((Math.abs(b.topo[i][0] * 7.13 + b.topo[i][2] * 3.77)) % 1));
+    const f = b.fendas?.[i] ? NA_FENDA : quina ? QUINA_A_PRUMO : FACE * (0.8 + 0.34 * ((Math.abs(b.topo[i][0] * 7.13 + b.topo[i][2] * 3.77)) % 1));
     if (b.faces[i]) face(m, daFace, a, c, b.pe[i], b.pe[j], b.tom * f, b.tom * f * PE, 0);
   }
 }

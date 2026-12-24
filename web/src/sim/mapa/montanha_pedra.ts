@@ -347,6 +347,14 @@ function naCasa(w: Mundo, porte: number, i: number, j: number, semente: number, 
   return c;
 }
 
+/** A chance de a grande deixar tira para as menores, a largura (u) dela, e até onde (u) da grama a pequena não falta. */
+const COM_DEGRAUS = 0.75;
+const DEGRAUS: readonly [number, number] = [0.8, 2.6];
+const BORDA = 2;
+/** O quanto (u) a menor junto da grama passa dela. */
+const DEGRAU: readonly [number, number] = [0.15, 1.3];
+const naBorda = (w: Mundo, x: number, z: number, semente: number, longe: LongeDaAgua): boolean => [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => !ehRocha(w, x + BORDA * a, z + BORDA * b, semente, longe));
+
 function fazer(w: Mundo, porte: number, i: number, j: number, semente: number, longe: LongeDaAgua): Bloco | null {
   const { lado, chance, raio } = PORTES[porte], h = (q: number): number => hash2(i, j, S + 7 + 1000 * porte + q + semente);
   if (h(0) > Math.max(chance[0], chance[1])) return null;
@@ -355,14 +363,16 @@ function fazer(w: Mundo, porte: number, i: number, j: number, semente: number, l
   let r = raio[0] + (raio[1] - raio[0]) * h(3);
   for (let p = porte + 1; p < PORTES.length; p++) for (const g of dasCasas(w, p, x, z, PORTES[p].raio[1] + r + 1, semente, longe)) {
     const d = Math.hypot(g.x - x, g.z - z) - g.raio;
-    if (d < FOLGA + (porte ? 0.7 * r : 0) || (!porte && d < COROA && h(4) < FALTA_NA_COROA)) return null;
+    if (d < FOLGA + (porte ? 0.7 * r : 0) || (!porte && d < COROA && h(4) < FALTA_NA_COROA && !naBorda(w, x, z, semente, longe))) return null;
   }
   const rocha = ehRocha(w, x, z, semente, longe);
   if (porte) {
     // Cabe inteira na rocha, ou encolhe, ou não nasce: não tapa caminho nem água.
     const cabe = (q: number): boolean => Array.from({ length: 10 }, (_, k) => (k * Math.PI) / 5).every((g) => ehRocha(w, x + q * Math.cos(g), z + q * Math.sin(g), semente, longe) && ehRocha(w, x + 0.5 * q * Math.cos(g), z + 0.5 * q * Math.sin(g), semente, longe));
     if (!rocha) return null;
-    while (!cabe(r + 0.5)) { r *= 0.8; if (r < 0.9 * PORTES[porte].raio[0]) return null; }
+    // A maioria das grandes deixa entre ela e a grama uma tira para as menores.
+    const folga = 0.5 + (porte > 1 && h(6) < COM_DEGRAUS ? DEGRAUS[0] + (DEGRAUS[1] - DEGRAUS[0]) * h(8) : 0);
+    while (!cabe(r + folga)) { r *= 0.8; if (r < 0.9 * PORTES[porte].raio[0]) return null; }
   }
   return { x, z, porte, raio: r, peso: PESA * r * r, rocha, feito: false, y: 0, a: 0, b: 0, verde: 0, cortes: [], soltas: null, i, j };
 }
@@ -432,9 +442,11 @@ function quebrar(c: Bloco, h: (q: number) => number, crista: number): Corte[] {
     // Ombros: o alto é pequeno, e a rocha cai em facetas para todo lado, com um degrau dentro.
     for (let k = 0; k < 3; k++) corte(g + (k * Math.PI * 2) / 3 + 0.9 * h(23 + k), 0.12 + 0.38 * h(26 + k), 0, -0.3 - 0.65 * h(29 + k));
     if (grande) corte(g + 1 + 4 * h(33), 0.3 * h(34), -0.4 - 1.1 * h(35), 0);
+    if (c.porte === GIGANTE) corte(g + 2.4 + 2 * h(36), 0.15 + 0.3 * h(37), -0.5 - 1.2 * h(38), 0.2 * (h(39) - 0.5));
     return out;
   }
   if (grande || h(22) < 0.4) corte(g, 0.5 * h(23) - 0.25, (h(24) < 0.5 ? -1 : 1) * (0.3 + 0.65 * h(25)), verde ? 0 : 0.26 * (h(26) - 0.5));
+  if (c.porte === GIGANTE) corte(g + (h(50) < 0.5 ? 0.25 : Math.PI - 0.25), 0.4 + 0.15 * h(51), -0.5 - 1.1 * h(52), verde ? 0 : 0.2 * (h(53) - 0.5));
   if (grande && !verde) corte(g + 1.2 + 0.8 * h(27), 0.45 * h(28) - 0.1, (h(29) < 0.5 ? -1 : 1) * (0.25 + 0.6 * h(30)), 0.26 * (h(31) - 0.5));
   for (let k = 0; k < (grande && !verde ? 3 : 1); k++) if (h(32 + k) < 0.75) corte(g + 0.7 + (k * Math.PI * 2) / 3 + 1.3 * h(36 + k), 0.42 + 0.3 * h(40 + k), -(0.5 + (grande ? 2.6 : 0.9) * h(44 + k) ** 1.5), -0.25 * h(48 + k));
   return out;
@@ -481,9 +493,15 @@ function comTopo(w: Mundo, c: Bloco, semente: number, longe: LongeDaAgua): Bloco
     else y = Math.min(y, caminho.h + 0.1 + 0.35 * h(5) + 6 * (1 - junto));
   }
   // Ao lado do chão vivo a rocha nunca fica abaixo dele: a grama não termina no ar.
+  const vivos = perto(w, x, z, c.raio + 3.6, semente, longe).filter((v) => !v.rocha);
+  if (vivos.length && c.porte < 2) {
+    // As menores junto da grama são os degraus: descem da parede até ela.
+    const v = vivos.reduce((p, q) => (Math.hypot(p.x - x, p.z - z) <= Math.hypot(q.x - x, q.z - z) ? p : q));
+    y = Math.min(y, chaoVivo(w, v.x, v.z, semente, longe) + (DEGRAU[0] + (DEGRAU[1] - DEGRAU[0]) * h(11)) * (1 + 0.8 * c.porte) + 0.5 * Math.max(0, Math.hypot(v.x - x, v.z - z) - c.raio - 1));
+  }
   c.y = y;
   let falta = 0;
-  for (const v of perto(w, x, z, c.raio + 3.6, semente, longe)) if (!v.rocha) {
+  for (const v of vivos) {
     // Na divisa com ele, e um pouco para cada lado e para lá.
     const dx = v.x - x, dz = v.z - z, l = Math.hypot(dx, dz), ate = (l * l + c.peso - v.peso) / (2 * l), piso = chaoVivo(w, v.x, v.z, semente, longe) + 0.12 + 0.3 * h(6);
     for (const [q, lado] of [[ate, 0], [ate, 1.2], [ate, -1.2], [ate + 0.7, 0]]) falta = Math.max(falta, piso - topoDoBloco(c, x + (dx * q - dz * lado) / l, z + (dz * q + dx * lado) / l));

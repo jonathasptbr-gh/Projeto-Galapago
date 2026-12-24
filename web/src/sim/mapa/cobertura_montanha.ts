@@ -111,10 +111,10 @@ export function subidaDaVegetacao(altura: number): number {
 const SOLO_NO_PATAMAR = 0.12;
 
 /** Até onde (u) o chão da malha sobe junto do bloco, e o desnível (u) entre dois topos gramados que a grama ainda cobre. */
-const JUNTO_DO_BLOCO = 0.42;
+const JUNTO_DO_BLOCO = 0.3;
 const EMENDA = 0.32;
 /** Quanto do pé do bloco é grama; o resto é terra. */
-const NO_PE = 0.62;
+const NO_PE = 0.86;
 
 /** Na montanha de pedra: 0 é chão vivo, 1 é rocha nua (ou encosta nela), 2 é topo gramado, longe da quina, e 3 é o chão vivo no pé do bloco. */
 function naPedra(x: number, z: number, semente: number): 0 | 1 | 2 | 3 {
