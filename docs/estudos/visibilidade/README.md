@@ -1,11 +1,11 @@
 # Visibilidade — quem não é visto, não é lembrado (AC20)
 
 Estado: aberto
-Destino: [decisão pendente 1 do roadmap](../../ROADMAP.md#decisões-pendentes); o que for feito vai ao [guia do desenho](../../guias/render.md).
+Destino: fila OT do [roadmap](../../ROADMAP.md#agora); o que for feito vai ao [guia do desenho](../../guias/render.md).
 
 O que o jogo desenha ou calcula para a tela sem aparecer nela, sombras incluídas, e o que
 dá para cortar com a mesma imagem ao olho normal. Nada daqui está ligado no jogo: o
-operador escolhe quais das 8 propostas viram lote.
+operador liberou todos os cortes que não mudam a imagem: P1, P2, P3, P6, P7 e P8 (P4 e P5 não compensam).
 
 ## Para escolher
 
