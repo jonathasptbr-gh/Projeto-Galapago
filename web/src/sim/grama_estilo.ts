@@ -206,7 +206,7 @@ export function estilizarCamada(
  * vieram — calculadas com todas as instâncias (C7). Onde `cheio` diz sim não há clareira.
  */
 export function estilizarLote(lote: LoteGrama, p: ParamsEstiloGrama, cheio?: (x: number, z: number) => boolean): LoteGrama {
-  const c = estilizarCamada(lote.matrizesCartoes, lote.cartoes, lote.baldes.cortesCartoes, p, undefined, cheio);
+  const c = estilizarCamada(lote.matrizesCartoes, lote.cartoes, lote.baldes.cortesCartoes, p, lote.touceiras, cheio);
   const t = estilizarCamada(lote.matrizesTufos, lote.tufos, lote.baldes.cortesTufos, p, lote.touceiras, cheio);
   lote.matrizesCartoes = c.matrizes;
   lote.cartoes = c.n;

@@ -35,11 +35,12 @@ import {
   type Flor,
   type Tufo,
 } from './vegetacao';
+import relevoJson from '../../../dados/relevo.json';
 import { clamp01, ruidoValor, smoothstep } from './mapa/ruido';
 import { CARTAO_JUNCO, JUNCO_ENTERRA, quadrosDoJunco, type CartaoBeira } from './mapa/beira_plantas';
 import type { ParamsEstiloGrama } from './grama_estilo';
 import type { LoteFolhas } from './mapa/folhas_chao';
-import type { TufoSolto } from './arvore_deitada';
+import type { CartaoSolto, TufoSolto } from './arvore_deitada';
 import type { LotePedras } from './mapa/chao_pedras';
 
 /** O que a cena sabe do terreno além das células (2026-11-30). */
@@ -156,7 +157,7 @@ export interface LoteGrama {
   estiloDe?: ParamsEstiloGrama;
   /** B87: a semente do mundo do lote do chunk: o tom do lugar (`grama_chunk.estilizarNoLugar`) sai dela. */
   semente?: number;
-  /** R36: os pés (`x,z` em float32) dos tufos das touceiras: têm terra própria, e a clareira não os tira. */
+  /** R36: os pés (`x,z` em float32) dos tufos e cartões das touceiras: têm terra própria, e a clareira não os tira. */
   touceiras?: ReadonlySet<string>;
   /** L2.3: quantas instâncias saíram por `some = 1` (contador). */
   estiloSumiram?: number;
@@ -214,8 +215,8 @@ export interface OpcoesInstanciar {
   florir?: (x: number, z: number) => number;
   /** N3b: os cartões da beira (junco e ciperácea), já abertos em molhos. */
   beira?: readonly CartaoBeira[];
-  /** R36: a cova da árvore caída (sem grama) e os tufos da touceira dela (`sim/arvore_deitada`). */
-  recentes?: { tira: (x: number, z: number, folga: number) => boolean; tufos: readonly TufoSolto[] };
+  /** R36: a cova da árvore caída (sem grama) e os tufos e cartões da touceira dela (`sim/arvore_deitada`). */
+  recentes?: { tira: (x: number, z: number, folga: number) => boolean; tufos: readonly TufoSolto[]; cartoes: readonly CartaoSolto[] };
 }
 
 /** CB2: fração do crescimento da altura que vai para a largura (capim cheio, não fino). */
@@ -358,6 +359,44 @@ function compor(
   out[o + 15] = 1;
 }
 
+/** Quantos vértices do chão por unidade: a treliça de `niveis.alturaEm`. */
+const TRELICA = relevoJson.resolucao;
+/** A maior subida (u por u) que a planta acompanha; dali à da parede em que a grama já sumiu, ela volta a ficar reta. */
+export const ENCOSTA_MAX = 1;
+const ENCOSTA_PAREDE = 1.6;
+/**
+ * A subida do chão (dy por u em x e em z) no triângulo do ponto, em `out`. Lê só os
+ * três vértices dele: não passa da borda do campo, então vale igual em qualquer janela.
+ */
+export function subidaDoChao(chao: (x: number, z: number) => number, x: number, z: number, out: [number, number]): [number, number] {
+  const u = x * TRELICA, v = z * TRELICA, ix = Math.floor(u), iz = Math.floor(v);
+  const x0 = ix / TRELICA, z0 = iz / TRELICA, x1 = (ix + 1) / TRELICA, z1 = (iz + 1) / TRELICA;
+  const a = chao(x0, z0), d = chao(x1, z1);
+  if (u - ix >= v - iz) {
+    const b = chao(x1, z0);
+    out[0] = (b - a) * TRELICA; out[1] = (d - b) * TRELICA;
+  } else {
+    const s = chao(x0, z1);
+    out[0] = (d - s) * TRELICA; out[1] = (s - a) * TRELICA;
+  }
+  return out;
+}
+/** Cisalha os eixos x e z locais da instância `i`: a base acompanha um plano que sobe `gx`, `gz` por u, e o eixo y não muda. */
+function cisalhar(out: Float32Array, i: number, gx: number, gz: number): void {
+  const o = i * 16;
+  out[o + 1] += gx * out[o] + gz * out[o + 2];
+  out[o + 9] += gx * out[o + 8] + gz * out[o + 10];
+}
+/**
+ * Deita a base da instância `i` na encosta; a altura segue em pé.
+ * De base horizontal, metade do cartão entrava no morro e a outra metade ficava no ar, com o chão à vista.
+ */
+function seguirEncosta(out: Float32Array, i: number, [sx, sz]: readonly [number, number]): void {
+  // Na quina do barranco o triângulo é quase em pé: seguindo-o, o cartão esticava e ficava pendurado.
+  const k = 1 - smoothstep(ENCOSTA_MAX, ENCOSTA_PAREDE, Math.hypot(sx, sz));
+  cisalhar(out, i, k * sx, k * sz);
+}
+
 /** L7: o junco segue a encosta até esta inclinação do chão (dy por u de distância). */
 const JUNCO_ENCOSTA_MAX = 1;
 
@@ -376,8 +415,7 @@ export function juncoNoChao(out: Float32Array, i: number, b: CartaoBeira, chao: 
   const lim = (v: number): number => Math.max(-JUNCO_ENCOSTA_MAX, Math.min(JUNCO_ENCOSTA_MAX, v));
   const gx = lim((chao(b.x + 0.15, b.z) - chao(b.x - 0.15, b.z)) / 0.3);
   const gz = lim((chao(b.x, b.z + 0.15) - chao(b.x, b.z - 0.15)) / 0.3);
-  out[o + 1] = gx * out[o] + gz * out[o + 2];
-  out[o + 9] = gx * out[o + 8] + gz * out[o + 10];
+  cisalhar(out, i, gx, gz);
   const [px, pz] = b.pende ?? [0, 0];
   out[o + 4] = sY * px;
   out[o + 5] = sY * Math.sqrt(Math.max(0, 1 - px * px - pz * pz));
@@ -411,6 +449,8 @@ export function instanciarGrama(
   f.limite = SEM_TETO;
 
   const perto = opcoes.pertoDaAgua;
+  const chao = opcoes.alturaChao;
+  const sub: [number, number] = [0, 0];
   const extras = {
     densidade: campos.densidade,
     interior: campos.interior,
@@ -420,7 +460,6 @@ export function instanciarGrama(
   let tufos = semearTufos(campos.mascara, campos.largura, campos.altura, g, extras);
   let cartoes = semearCartoes(campos.mascara, campos.largura, campos.altura, g, extras);
   let flores = semearFlores(campos.mascara, campos.largura, campos.altura, f, opcoes.florir);
-  const chao = opcoes.alturaChao;
   if (perto) {
     // R2 (ajuste do operador): na parede de terra perto da água (o barranco)
     // não nasce grama — a encosta do chão desenhado acima de ~45° apaga o fio
@@ -479,7 +518,8 @@ export function instanciarGrama(
   const crescer = opcoes.crescerNaAgua;
   const larguraCartao = g.cartao_largura * g.escala_cartao;
   const alturaCartao = g.cartao_altura * g.escala_cartao;
-  const matrizesCartoes = new Float32Array(cartoes.length * 16);
+  const painel = recentes?.cartoes ?? [], totalCartoes = cartoes.length + painel.length;
+  const matrizesCartoes = new Float32Array(totalCartoes * 16);
   for (let i = 0; i < cartoes.length; i++) {
     const c: Cartao = cartoes[i];
     // Espelhar a largura em metade dos cartões dobra a variedade da textura
@@ -493,7 +533,12 @@ export function instanciarGrama(
     const w = Math.max(0.05, larguraCartao * c.escala * orla * kw) * espelho;
     const h = Math.max(0.02, alturaCartao * c.altura * orla * k);
     compor(matrizesCartoes, i, c.x, plantarEm(c.x, c.z), c.z, c.giro, w, h, Math.abs(w));
+    if (chao) seguirEncosta(matrizesCartoes, i, subidaDoChao(chao, c.x, c.z, sub));
   }
+  // O carpete e os tufos da touceira crescem o mesmo que a grama do lugar dela.
+  const noLugar = (s: TufoSolto): number => (crescer ? Math.max(1, crescer(s.x, s.z)) : 1);
+  painel.forEach((s, i) => compor(matrizesCartoes, cartoes.length + i, s.x, s.y, s.z, s.giro,
+    larguraCartao * s.tam * (i % 2 ? -1 : 1), alturaCartao * s.alto * noLugar(s), larguraCartao * s.tam, s.tombo));
 
   // --- cerdas --------------------------------------------------------------
   const alturaDe = (t: Tufo): number => {
@@ -523,10 +568,11 @@ export function instanciarGrama(
       escala,
       tombo
     );
+    if (chao) seguirEncosta(matrizesTufos, i, subidaDoChao(chao, t.x, t.z, sub));
   }
 
   const alturaMedia = (g.altura[0] + g.altura[1]) / 2;
-  soltos.forEach((s, i) => compor(matrizesTufos, tufos.length + i, s.x, s.y, s.z, s.giro, s.tam, alturaMedia * s.tam, s.tam, s.tombo));
+  soltos.forEach((s, i) => compor(matrizesTufos, tufos.length + i, s.x, s.y, s.z, s.giro, s.tam, alturaMedia * s.tam * noLugar(s), s.tam, s.tombo));
 
   // --- flores --------------------------------------------------------------
   const matrizesFlores = new Float32Array(flores.length * 16);
@@ -558,10 +604,7 @@ export function instanciarGrama(
     // B2/R6b: o que boia deita na superfície — cisalha os eixos x e z locais
     // pela inclinação do nível (o rio desce na correnteza): y += gx·dx + gz·dz.
     if (b.inclina && !b.tampa) {
-      const [gx, gz] = b.inclina;
-      const o = i * 16;
-      matrizesBeira[o + 1] = gx * matrizesBeira[o] + gz * matrizesBeira[o + 2];
-      matrizesBeira[o + 9] = gx * matrizesBeira[o + 8] + gz * matrizesBeira[o + 10];
+      cisalhar(matrizesBeira, i, ...b.inclina);
     }
     tonsBeira[i * 3] = b.tipo;
     tonsBeira[i * 3 + 1] = b.tom;
@@ -581,7 +624,7 @@ export function instanciarGrama(
   };
   const yMin = new Float32Array(nb).fill(Infinity);
   const yMax = new Float32Array(nb).fill(-Infinity);
-  const c = ordenarPorBalde(matrizesCartoes, cartoes.length, nb, baldeDe, yMin, yMax);
+  const c = ordenarPorBalde(matrizesCartoes, totalCartoes, nb, baldeDe, yMin, yMax);
   const t = ordenarPorBalde(matrizesTufos, totalTufos, nb, baldeDe, yMin, yMax);
   const fl = ordenarPorBalde(matrizesFlores, flores.length, nb, baldeDe, yMin, yMax);
   // R5b: o nível da água do junco vai junto dos tons (4º número) e se separa
@@ -608,7 +651,7 @@ export function instanciarGrama(
 
   return {
     matrizesCartoes: c.matrizes,
-    cartoes: cartoes.length,
+    cartoes: totalCartoes,
     matrizesTufos: t.matrizes,
     tufos: totalTufos,
     matrizesFlores: fl.matrizes,
