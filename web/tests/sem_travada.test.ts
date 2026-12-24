@@ -7,12 +7,14 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { CenarioVivo, DEFS_CENA } from '../src/sim/cenario_vivo';
 import { ESPERA_BACIAS_S, EsperaBacias } from '../src/sim/espera_bacias';
-import { MARGEM_BACIAS } from '../src/sim/mapa/estatico_janela';
+import { MARGEM_BACIAS, relvaDaJanela, relvaEm } from '../src/sim/mapa/estatico_janela';
+import { climaEm, mataEm } from '../src/sim/mapa/beira_plantas';
+import { coberturaDaMontanha } from '../src/sim/mapa/cobertura_montanha';
 import { baciasProntas, instalarBacias, trocarMemoriaHidro, type Bacia, type MemoriaHidro } from '../src/sim/mapa/hidrografia';
 import { biomaNaJanela, biomaNoPonto } from '../src/sim/flora_f2';
 import { gerarJanela } from '../src/sim/mapa/janela';
 import { MONTANHA, primeiraMontanha } from '../src/sim/mapa/montanha';
-import { aguaComBordaEm, baciasDoRelevo } from '../src/sim/mapa/relevo';
+import { aguaComBordaEm, alturaProcedural, baciasDoRelevo } from '../src/sim/mapa/relevo';
 import { Microfauna, type JogadorMicro, type MundoMicro } from '../src/sim/microfauna';
 
 const L = 80;
@@ -69,6 +71,28 @@ describe('o cenário vivo lê aos poucos', () => {
       const mapa = gerarJanela(ox, oz, s);
       for (let k = -6; k < L + 6; k += 9) for (let i = -6; i < L + 6; i += 9) expect(biomaNaJanela(mapa, ox + i + 0.4, oz + k + 0.7), `${i},${k}`).toBe(biomaNoPonto(ox + i, oz + k, s));
     }
+  });
+
+  it.each([42, 7])('semente %i: a relva que o Worker manda é a grama da montanha, também na faixa nova da janela seguinte', (s) => {
+    MONTANHA.ligada = true;
+    const m = primeiraMontanha(s), z = Math.floor(m.z), alturas = { largura: 24, altura: 24, semente: s };
+    const vistas = new Set<number>();
+    for (const x of [Math.floor(m.x) + 60, Math.floor(m.x) + 76]) {
+      const janela = { ...alturas, origem: [x, z] as [number, number] }, relva = relvaDaJanela(janela)!;
+      for (let k = 0.25; k < 24; k += 1.5) for (let i = 0.25; i < 24; i += 1.5) {
+        const g = coberturaDaMontanha(x + i, z + k, s, (a, b) => alturaProcedural(a, b, s)).grama;
+        expect(relvaEm(relva, janela, x + i, z + k), `${i},${k}`).toBeCloseTo(g, 2);
+        vistas.add(Math.round(g));
+      }
+      expect(relvaEm(relva, janela, x - 1, z)).toBeNull();
+    }
+    expect([...vistas].sort()).toEqual([0, 1]);
+    // O atalho de `mataEm` pela secura do alto não muda a conta.
+    const matas = Array.from({ length: 300 }, (_, i) => [m.x + (i * 37) % 560, m.z + (i * 91) % 400] as const).map(([x, y]) => [mataEm(x, y, s), climaEm(x, y, s).mata]);
+    for (const [a, b] of matas) expect(a).toBe(b);
+    expect(matas.some(([a]) => a === 0) && matas.some(([a]) => a > 0)).toBe(true);
+    // Longe da montanha não há o que mandar.
+    expect(relvaDaJanela({ ...alturas, origem: [Math.floor(m.x) + 5000, z] })).toBeUndefined();
   });
 });
 

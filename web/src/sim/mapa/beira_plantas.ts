@@ -269,7 +269,15 @@ export function inclinacaoDoNivel(
  * floresta dá ~1; a de um rio no campo, ~0.
  */
 export function mataEm(x: number, z: number, semente: number): number {
+  // No alto da montanha a secura já responde, sem ler a rocha (dezenas de ms a frio).
+  if (mataDaUmidade(umidadeNaBorda(x, z, elevacao(x, z, semente), semente)) === 0) return 0;
   return climaEm(x, z, semente).mata;
+}
+
+/** A umidade do clima com o ruído de borda e a secura do alto da montanha. */
+function umidadeNaBorda(x: number, z: number, h: number, semente: number): number {
+  const peso = pesoDaMontanha(x, z, semente);
+  return umidade(x, z, h, semente) + ruidoBordaU(x, z, semente) - (peso > 0 ? secaDaMontanha(baseJogo(x, z, semente), peso) : 0);
 }
 
 /** Mata e serra (0..1) do ponto, como em `pesosBioma` (sem a água). */
@@ -280,7 +288,7 @@ export function climaEm(x: number, z: number, semente: number): { mata: number; 
   // Na montanha, pelo maciço liso: quem pergunta (a beira, a grama alta) está em chão manso.
   const altura = peso > 0 ? baseJogo(x, z, semente) : 0;
   const bordaH = peso > 0 ? bordaDaMontanha(h + ruido, peso, serraDaCobertura(coberturaDoChao(x, z, semente, altura, 0))) : h + ruido;
-  const bordaU = umidade(x, z, h, semente) + ruidoBordaU(x, z, semente) - (peso > 0 ? secaDaMontanha(altura, peso) : 0);
+  const bordaU = umidadeNaBorda(x, z, h, semente);
   const serra = serraDoClima(bordaH);
   return { mata: (1 - serra) * mataDaUmidade(bordaU) * mataDaAltitude(bordaH), serra };
 }

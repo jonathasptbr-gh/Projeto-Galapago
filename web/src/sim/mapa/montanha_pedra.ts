@@ -209,43 +209,69 @@ function tracar(semente: number, longe: LongeDaAgua, k: number, rumo: number, la
   return { x: xs, z: zs, voltas, chegou };
 }
 
+/** As alturas do caminho, a do cume parada, sem subir nem descer mais que `DESCE_MAX`. */
+function alisar(alto: Float64Array): void {
+  const n = alto.length, d = DESCE_MAX * PASSO_DO_TRACO;
+  for (let i = 1; i < n; i++) alto[i] = Math.max(alto[i - 1] - d, Math.min(alto[i - 1] + d, alto[i]));
+  for (let i = n - 2; i > 0; i--) alto[i] = Math.max(alto[i + 1] - d, Math.min(alto[i + 1] + d, alto[i]));
+}
+
+/** Os dois trechos a menos disto (u) se tocam; e o desnível (u) que ali se deixa: tanto no encontro e tanto por u de distância. */
+const TOCAM = 3;
+const DESNIVEL: readonly [number, number] = [0.3, 0.4];
+/**
+ * Onde dois caminhos (ou duas pernas do mesmo) se cruzam em níveis diferentes, um cortaria o outro com um degrau:
+ * os dois vão ao encontro, aos poucos, sem passar de `DESCE_MAX`. Sem cruzamento assim, nada muda.
+ */
+function acertarCruzamentos(caminhos: readonly Caminho[]): void {
+  const pares: Array<{ p: Float64Array; i: number; o: Float64Array; k: number; cabe: number }> = [];
+  let corta = false;
+  caminhos.forEach((p, q) => caminhos.slice(q).forEach((o, r) => {
+    for (let i = 0; i < p.x.length; i++) for (let k = r ? 0 : i + MESMA_PERNA + 1; k < o.x.length; k++) {
+      const d = Math.hypot(p.x[i] - o.x[k], p.z[i] - o.z[k]);
+      if (d >= TOCAM) continue;
+      pares.push({ p: p.h, i, o: o.h, k, cabe: DESNIVEL[0] + DESNIVEL[1] * d });
+      corta ||= d < APERTADO && Math.abs(p.h[i] - o.h[k]) > OUTRO_NIVEL;
+    }
+  }));
+  if (!corta) return;
+  /** Aproxima as duas alturas, meio a meio, até caberem; o cume não sai do lugar. */
+  const junta = (p: Float64Array, i: number, o: Float64Array, k: number, cabe: number): void => {
+    const passa = Math.abs(p[i] - o[k]) - cabe;
+    if (passa <= 0.02) return;
+    corta = true;
+    const move = Math.sign(o[k] - p[i]) * passa;
+    if (i) p[i] += k ? move / 2 : move;
+    if (k) o[k] -= i ? move / 2 : move;
+  };
+  for (let v = 0; corta && v < 2000; v++) {
+    corta = false;
+    for (const { p, i, o, k, cabe } of pares) junta(p, i, o, k, cabe);
+    for (const { h } of caminhos) for (let i = 1; i < h.length; i++) junta(h, i - 1, h, i, DESCE_MAX * PASSO_DO_TRACO);
+  }
+}
+
 /** A altura e a largura do caminho ao longo do traço. */
 function nivelar(semente: number, longe: LongeDaAgua, k: number, { x: xs, z: zs, voltas }: Traco, outros: readonly Caminho[]): Caminho {
   const s0 = sal(S, semente), h = (q: number): number => hash2(k, q, s0), chao = (x: number, z: number): number => longe.chao(x, z, semente);
-  const n = xs.length, encosta = Float64Array.from(xs, (_, i) => chao(xs[i], zs[i])), meia = new Float64Array(n);
+  const n = xs.length, alto = Float64Array.from(xs, (_, i) => chao(xs[i], zs[i])), meia = new Float64Array(n);
   const clareiras: number[] = [...voltas];
   for (let i = 1, proxima = ENTRE_CLAREIRAS[0]; i < n; i++) if (i * PASSO_DO_TRACO > proxima) { clareiras.push(i); proxima += ENTRE_CLAREIRAS[0] + (ENTRE_CLAREIRAS[1] - ENTRE_CLAREIRAS[0]) * h(3000 + i); }
   // A clareira é um patamar.
-  for (const c of clareiras) for (let i = Math.max(0, c - 4); i <= Math.min(n - 1, c + 4); i++) encosta[i] = chao(xs[c], zs[c]);
+  for (const c of clareiras) for (let i = Math.max(0, c - 4); i <= Math.min(n - 1, c + 4); i++) alto[i] = chao(xs[c], zs[c]);
   // Junto da água o chão é o dela, e no encontro com outro caminho é o dele: este desce ou sobe até lá.
-  const pontos: Array<{ i: number; y: number; perto: number }> = [];
   for (let i = 0; i < n; i++) {
     let y = longe(xs[i], zs[i], 3, semente) < 3 ? chao(xs[i], zs[i]) : NaN, perto = ENCONTRO;
     for (const o of outros) for (let j = 0; j < o.x.length; j++) { const d = Math.hypot(o.x[j] - xs[i], o.z[j] - zs[i]); if (d < perto) { perto = d; y = o.h[j]; } }
-    if (y === y) pontos.push({ i, y, perto });
-  }
-  const levar = (lista: typeof pontos): Float64Array => {
-    const alto = Float64Array.from(encosta);
-    for (const { i, y } of lista) for (let j = Math.max(0, i - 40); j < Math.min(n, i + 41); j++) {
+    if (y === y) for (let j = Math.max(0, i - 40); j < Math.min(n, i + 41); j++) {
       const d = Math.abs(i - j) * PASSO_DO_TRACO * DESCE_MAX * 0.9;
       alto[j] = Math.max(y - d, Math.min(y + d, alto[j]));
     }
-    alto[0] = chao(xs[0], zs[0]);
-    // A altura é a da encosta, sem subir nem descer mais que `DESCE_MAX`.
-    for (let v = 0; v < 2; v++) {
-      for (let i = 1; i < n; i++) alto[i] = Math.max(alto[i - 1] - DESCE_MAX * PASSO_DO_TRACO, Math.min(alto[i - 1] + DESCE_MAX * PASSO_DO_TRACO, alto[i]));
-      for (let i = n - 2; i > 0; i--) alto[i] = Math.max(alto[i + 1] - DESCE_MAX * PASSO_DO_TRACO, Math.min(alto[i + 1] + DESCE_MAX * PASSO_DO_TRACO, alto[i]));
-    }
-    return alto;
-  };
-  /** O maior desnível (u) onde este caminho cruza outro: ali um cortaria o outro. */
-  const degrau = (alto: Float64Array): number => pontos.reduce((g, p) => (p.perto < APERTADO ? Math.max(g, Math.abs(alto[p.i] - p.y)) : g), 0);
-  let alto = levar(pontos);
-  if (degrau(alto) > OUTRO_NIVEL) {
-    // O trecho paralelo, mais longe, desfez o encontro: o mais perto por último, que é o que vale.
-    const outro = levar([...pontos].sort((a, b) => b.perto - a.perto));
-    if (degrau(outro) < degrau(alto)) alto = outro;
   }
+  alto[0] = chao(xs[0], zs[0]);
+  // A altura é a da encosta, sem subir nem descer mais que `DESCE_MAX`.
+  for (let v = 0; v < 2; v++) alisar(alto);
+
 
   for (let i = 0; i < n; i++) meia[i] = LARGO[0] + (LARGO[1] - LARGO[0]) * ruidoValor(i / 9, k, s0 + 5);
   for (const c of clareiras) {
@@ -262,6 +288,7 @@ function mundoDe(semente: number, longe: LongeDaAgua): Mundo {
   if (w) return w;
   const pronto = prontos.get(c), caminhos: Caminho[] = [...(pronto ?? [])];
   if (!pronto) for (let k = 0; k < CAMINHOS; k++) caminhos.push(escolher(semente, longe, k, caminhos));
+  if (!pronto) acertarCruzamentos(caminhos);
   const grade = new Map<number, number[]>();
   // Duas pernas lado a lado em níveis diferentes dão lugar à rocha entre elas.
   if (!pronto) caminhos.forEach((p, q) => caminhos.forEach((o, r) => {
@@ -673,7 +700,9 @@ function fazer(w: Mundo, porte: number, i: number, j: number, semente: number, l
     const { planos, alcance } = assentar(FORMAS.coluna[Math.floor(h(q + 8) * FORMAS.coluna.length)], p, y0);
     if ((longeDaTrilha || !tapaTrilha(w, planos, ex, ez, alcance, semente, longe)) && !(junto && tapaAgua(planos, ex, ez, alcance, nivel))) encostados.push({ ...base, porte: Math.max(0, porte - 1), x: ex, z: ez, raio: e, familia: 'coluna', pose: p, planos, alcance, verde: h(q + 9) < 0.6 * capim ? 0.5 + 0.2 * h(q + 5) : 0, tom: 0.84 + 0.3 * h(q + 6), j: j + 0.1 * (t + 1), encostados: [] });
   }
-  return { ...base, x, z, raio: r, familia, pose, planos, alcance, verde, tom: 0.84 + 0.3 * h(16), encostados };
+  // Na chegada à travessia não fica nem a encostada.
+  const livres = encostados.filter((e) => foraDaChegada(e.x, e.z, e.raio, semente, longe));
+  return { ...base, x, z, raio: r, familia, pose, planos, alcance, verde, tom: 0.84 + 0.3 * h(16), encostados: livres };
 }
 
 /** Os blocos do porte com o meio a até `alcance` u do ponto. */
@@ -686,7 +715,11 @@ function dasCasas(w: Mundo, porte: number, x: number, z: number, alcance: number
   return out;
 }
 
-/** As pedras da cachoeira, menos a que taparia a trilha. */
+/** A pedra de meia largura `raio` deixa livre a chegada à travessia? */
+const foraDaChegada = (x: number, z: number, raio: number, semente: number, longe: LongeDaAgua): boolean =>
+  longe(x, z, CORREDOR_ATE, semente) >= CORREDOR_ATE || longe.chegada(x, z, semente) > Math.min(5.9, raio + 0.9);
+
+/** As pedras da cachoeira, menos a que taparia a trilha ou a chegada à travessia. */
 function daQueda(w: Mundo, q: Queda, semente: number, longe: LongeDaAgua): readonly Bloco[] {
   const e = q.linha[0].join();
   let t = w.quedas.get(e);
@@ -696,7 +729,7 @@ function daQueda(w: Mundo, q: Queda, semente: number, longe: LongeDaAgua): reado
   w.quedas.set(e, t = blocosDaQueda(q, {
     chao: (x, z) => mioloEm(w, x, z, semente, longe), nivel: (x, z) => longe.nivel(x, z, semente), passo: (x, z) => longe.passo(x, z, semente),
     boca: (x, z) => bocas.reduce((d, { linha: [[a, b]], meia }) => Math.min(d, Math.hypot(x - a, z - b) - meia[0]), Infinity),
-  }, semente).filter((c) => !tapaTrilha(w, c.planos, c.x, c.z, c.alcance, semente, longe)));
+  }, semente).filter((c) => foraDaChegada(c.x, c.z, c.raio, semente, longe) && !tapaTrilha(w, c.planos, c.x, c.z, c.alcance, semente, longe)));
   return t;
 }
 

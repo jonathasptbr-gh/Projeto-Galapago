@@ -83,7 +83,7 @@ import { alturaDaLajeEm, lajeSob, versaoDasLajes } from './sim/mapa/lajes_montan
 import { PedrasSoltasView } from './chao_pedras_view';
 
 import { lugarDaLamina } from './sim/mapa/lamina_beira';
-import { NOMES_DA_MONTANHA, lugarDaMontanha, type LugarDaFormacao } from './sim/mapa/lugares_montanha';
+import { NOMES_DA_MONTANHA, lugarDaMontanha, lugarPedido, type LugarDaFormacao, type MensagemLugar, type PedidoLugar } from './sim/mapa/lugares_montanha';
 import { lugarDoRelevo, type FormaDoRelevo } from './sim/mapa/lugares_relevo';
 import { PARADAS_DA_SERRA, lugarDaSerra } from './sim/mapa/lugares_serra';
 import { lugarNaMata, MATA_LUGAR, MEIO_LONGE_AGUA, monteMaisPerto } from './sim/mapa/lugares_mata';
@@ -128,10 +128,10 @@ import { herdarSobreposicao, type Herdado } from './sim/continuidade';
 import type { MapaGerado } from './sim/mapa/janela';
 import { GerenciadorJanela, MARGEM_JANELA, origemDaJanela } from './sim/mapa/gerenciador';
 import { ALTURA_JANELA, LARGURA_JANELA, TAMANHO_CHUNK } from './sim/mapa/campo';
-import type { MensagemFormas, MensagemLugar, PedidoFormas, PedidoLugar } from './prefetch_worker';
+import type { MensagemFormas, PedidoFormas } from './prefetch_worker';
 import { pedrasAltasDa, receberFormas, type FormasDaMontanha, type PedraAlta } from './sim/mapa/formacoes_montanha';
 import { pedirPreparoDoBoot, type PreparoBoot, type WorkerPreparo } from './preparo_boot';
-import { MARGEM_BACIAS, alturaVisivelPeloTeto, copasDeBuffer, type CopaParticula } from './sim/mapa/estatico_janela';
+import { MARGEM_BACIAS, alturaVisivelPeloTeto, copasDeBuffer, relvaEm, type CopaParticula } from './sim/mapa/estatico_janela';
 import { instalarBacias, type Bacia } from './sim/mapa/hidrografia';
 import { temperaturaSobre } from './sim/mapa/temperatura';
 import { resumoDaFlora } from './flora_detalhada';
@@ -2053,6 +2053,9 @@ const mundoCena: MundoCenaView = {
   sombra: (x, z) => (mapaJanela ? sombraNaZona(mataEm(x, z, mapaJanela.semente), x, z, mapaJanela.semente) : 0),
   clareira: relvaDaMata,
   gramado: (x, z) => {
+    // A do Worker primeiro: a conta aqui lê a rocha a frio.
+    const relva = mapaJanela && relvaDoMapa.get(mapaJanela), pronta = mapaJanela && relva ? relvaEm(relva, mapaJanela, x, z) : null;
+    if (pronta !== null) return pronta;
     const c = mapaJanela ? coberturaDaMontanha(x, z, mapaJanela.semente, (a, b) => alturaChaoEm({ x: a, z: b })) : null;
     return c && c.peso > 0 ? c.grama : 1;
   },
@@ -3074,7 +3077,7 @@ function botaoDaMontanha(id: string, titulo: string, proximo: (semente: number) 
 }
 let paradaMontanha = 0;
 botaoDaMontanha('testePeMontanha', 'MONTANHA', async (semente) => {
-  const N = NOMES_DA_MONTANHA, p = (await procurarNaMontanha({ lugarDe: semente, nomes: [...N.slice(paradaMontanha), ...N.slice(0, paradaMontanha)] }))?.lugar;
+  const N = NOMES_DA_MONTANHA, p = (await procurarNaMontanha({ lugarDe: semente, nomes: [...N.slice(paradaMontanha), ...N.slice(0, paradaMontanha)] })).lugar;
   if (!p) return null;
   paradaMontanha = (N.indexOf(p.nome) + 1) % N.length;
   return { ...p, rotulo: PARADA_MONTANHA[p.nome] };
@@ -3082,7 +3085,7 @@ botaoDaMontanha('testePeMontanha', 'MONTANHA', async (semente) => {
 // A lista de cada volta: na seguinte, outro pináculo, outro arco, outra laje.
 let formacoesAVer: LugarDaFormacao[] = [], voltaDasFormacoes = 0;
 botaoDaMontanha('testeFormacoes', 'FORMAÇÕES', async (semente) => {
-  if (!formacoesAVer.length) formacoesAVer = (await procurarNaMontanha({ lugarDe: semente, volta: voltaDasFormacoes++ }))?.formacoes ?? [];
+  if (!formacoesAVer.length) formacoesAVer = (await procurarNaMontanha({ lugarDe: semente, volta: voltaDasFormacoes++ })).formacoes;
   const p = formacoesAVer.shift();
   return p ? { ...p, rotulo: `${PARADA_FORMACAO[p.nome]} · ${p.granito ? 'GRANITO' : 'ROCHA EM CAMADAS'}` } : null;
 });
@@ -3348,6 +3351,8 @@ const vegetacaoDoMapa = new WeakMap<MapaGerado, VegetacaoMapa>();
 const extrasDoMapa = new WeakMap<MapaGerado, ExtrasJanela>();
 /** B39: as bocas do rastro que o Worker calculou para cada mapa (não dependem dos selos). */
 const bocasDoMapa = new WeakMap<MapaGerado, BocasJanela>();
+/** A grama da montanha na janela, idem (`relvaDaJanela`). */
+const relvaDoMapa = new WeakMap<MapaGerado, Uint8Array>();
 /**
  * B52: as bacias que o Worker descreveu para a janela entram na memória da
  * hidrografia daqui (as mesmas contas: a água e a grama saem iguais), antes
@@ -3670,15 +3675,20 @@ function novoWorkerPreparo(): Worker {
  * montanha, andando ou pelo TELEPORTE, já as encontra prontas.
  */
 let formasProntas: MensagemFormas | null = null;
-/** Procura um lugar da montanha num Worker à parte (na thread principal travaria o jogo por segundos); `null` se ele falhar. */
-function procurarNaMontanha(pedido: PedidoLugar): Promise<MensagemLugar | null> {
+/** Procura um lugar da montanha num Worker à parte (na thread principal travaria o jogo por segundos). */
+function procurarNaMontanha(pedido: PedidoLugar): Promise<MensagemLugar> {
   return new Promise((ok) => {
-    const w = novoWorkerPreparo(), acabar = (r: MensagemLugar | null): void => {
-      w.terminate();
-      ok(r);
-    };
-    w.onmessage = (ev: MessageEvent<MensagemLugar>) => acabar(ev.data);
-    w.onerror = () => acabar(null);
+    // Sem Worker, a conta é daqui mesmo, com a tela parada enquanto dura.
+    const aqui = (): void => ok(Promise.resolve(pedido).then(lugarPedido));
+    let w: Worker;
+    try {
+      w = novoWorkerPreparo();
+    } catch {
+      aqui();
+      return;
+    }
+    w.onmessage = (ev: MessageEvent<MensagemLugar>) => { w.terminate(); ok(ev.data); };
+    w.onerror = () => { w.terminate(); aqui(); };
     if (formasProntas) w.postMessage(formasProntas);
     w.postMessage(pedido);
   });
@@ -3793,6 +3803,7 @@ function criarCoordenador(
       extras: (mapa, vegetacao, estatico): ExtrasJanela => {
         instalarBaciasDoEstatico(mapa, estatico);
         if (estatico?.bocas) bocasDoMapa.set(mapa, estatico.bocas);
+        if (estatico?.relva) relvaDoMapa.set(mapa, estatico.relva);
         const extras: ExtrasJanela = {
           mapa,
           selos: edicoesRelevo.length,

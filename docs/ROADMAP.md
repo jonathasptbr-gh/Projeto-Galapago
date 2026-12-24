@@ -5,7 +5,6 @@ Lista única do que fazer, só com o vivo; é a tela do operador. O método est�
 ## Agora
 
 - **Prioridade:** a meta de folga. O operador roda o MAPA DE TESTES no aparelho; a DO1 corta o que ele mostrar. Agora: a água na tempestade, o chão da montanha e os engasgos da corrida.
-
 - **Em andamento:** montanha de pedra fixa (MA4), que a sessão de publicação (PB2) põe no ar; criatura (CR1: B101 já, ES1 depois da montanha); sons (SM1).
 - **Próximas, com o sim do operador:** água da montanha (R47 e R48, por imagens), FL1 com B100. **Em seguida:** LC5b, R46 e FC1.
 - **Depois, nesta ordem (operador):** barrancos com volume (RT8b), LC6, LC7, LC9 e LC12, LC17, LC13 a LC16, AC11b e AC9b.
@@ -33,7 +32,7 @@ Os relatados pelo operador e os defeitos que as sessões acham; cada um sai da t
 | B99 | na chuva, a casca de lama sobe 5 cm sobre o chão inteiro: cobre o verde entre os fios da grama e alisa a terra da trilha; ler a máscara de grama ali e nas pegadas. Muda a chuva no jogo todo: fotos antes | clima, desenho | aberto |
 | B100 | a folha que o vento do pulo levanta sai com cor diferente da grama e das folhas do lugar (operador); devia ler a cor dali, com bioma, mancha e estação | clima, flora | aberto |
 | B101 | andando de lado numa encosta, o corpo tomba com o chão, como aranha na parede (operador): de frente ele segue a subida; de lado fica quase a prumo, e as pernas compensam, a de cima dobrada e a de baixo esticada | criatura | aberto |
-| B102 | travadas do cenário vivo (`vida_cenario`) ao trocar de janela e ao voltar ao jogo: as manchas já se leem aos poucos; falta medir no aparelho o que sobra dos bichos e do desenho das plantas | desempenho | aberto |
+| B102 | travadas do cenário vivo (`vida_cenario`) ao trocar de janela e ao voltar ao jogo: as manchas já se leem aos poucos; falta medir no aparelho o que sobra dos bichos, do desenho das plantas e, na montanha, das manchas além da janela | desempenho | aberto |
 
 ## Esqueleto — o jogo em versão crua (Agora)
 

@@ -166,13 +166,18 @@ export function lugaresDasFormacoes(semente: number, volta = 0): LugarDaFormacao
   return out;
 }
 
-/** O primeiro dos lugares `nomes` que a montanha tem. */
-export function primeiroLugarDaMontanha(semente: number, nomes: ReadonlyArray<LugarDaMontanha['nome']>): LugarDaMontanha | null {
+/** Pede um lugar da montanha para o TELEPORTE (o primeiro de `nomes` que ela tem) ou, sem `nomes`, a `volta`-ésima lista das formações: lê a rocha a frio, por segundos. */
+export interface PedidoLugar { lugarDe: number; nomes?: ReadonlyArray<LugarDaMontanha['nome']>; volta?: number }
+export interface MensagemLugar { lugar: LugarDaMontanha | null; formacoes: LugarDaFormacao[] }
+
+/** A resposta ao pedido, no Worker ou, sem ele, em quem pediu. */
+export function lugarPedido({ lugarDe, nomes, volta }: PedidoLugar): MensagemLugar {
+  if (!nomes) return { lugar: null, formacoes: lugaresDasFormacoes(lugarDe, volta) };
   for (const nome of nomes) {
-    const l = lugarDaMontanha(semente, nome);
-    if (l) return l;
+    const lugar = lugarDaMontanha(lugarDe, nome);
+    if (lugar) return { lugar, formacoes: [] };
   }
-  return null;
+  return { lugar: null, formacoes: [] };
 }
 
 /** Um dos lugares, sem fazer a conta dos outros; `null` se a montanha não o tem. */
