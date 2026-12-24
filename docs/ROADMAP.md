@@ -5,8 +5,8 @@ Lista única do que fazer, só com o vivo; é a tela do operador. O método est�
 ## Agora
 
 - **Prioridade:** a meta de folga. O operador roda o MAPA DE TESTES no aparelho; a DO1 corta o que ele mostrar. Agora: a sombra. Até a meta bater, os itens do LC5 em diante ficam parados.
-- **Em andamento:** paredões da montanha refeitos em blocos e degraus (MA4), serra redesenhada do zero (SN1), botões aprovados virando fixos e câmera próxima (CP1).
-- **Depois, nesta ordem (operador):** topo das cachoeiras, barrancos com volume (RT8b), fundo liso do paredão na câmera próxima, LC5, LC6, LC7, LC9 e LC12, LC17, LC13 a LC16, AC11b e AC9b.
+- **Em andamento:** montanha toda de pedra, com caminhos gramados e o topo das cachoeiras (MA4), serra redesenhada do zero (SN1), botões aprovados virando fixos e câmera próxima (CP1).
+- **Depois, nesta ordem (operador):** RC1 (rochas novas no resto do jogo), barrancos com volume (RT8b), fundo liso do paredão na câmera próxima, LC5, LC6, LC7, LC9 e LC12, LC17, LC13 a LC16, AC11b e AC9b.
 - As 13 decisões da caça: aprovadas como recomendadas.
 - **Varredura de prova**, uma vez, por volta de 2027-01-22, até US$ 50: as áreas que mais mudaram, revisadas por inteiro, com quem tente derrubar cada achado. Limpo: bem menos que 3 achados por mil linhas e nenhum tipo que o gate barra. Erro repetido: trocar a regra que falhou, não somar outra.
 - A gerência abre até **4 sessões de trabalho** ao mesmo tempo. Só não conta a parada na fila de publicação; reaberta para ajuste e revisão contam (operador). Nunca duas nos mesmos arquivos.
@@ -47,6 +47,7 @@ Na ordem, com o "sim" do operador; em paralelo, só lotes sem arquivos em comum.
 
 | # | item | o que entrega |
 |---|------|---------------|
+| RC1 | **Rochas novas no resto do jogo** | as famílias, os portes e a mistura da montanha de pedra levados ao campo, às margens, à mata e à serra; nenhuma rocha repetida na mesma cena, medido; sem subir o custo |
 | CP1 | **Câmera próxima: o que falta** | depois do julgamento do botão: movimento, arbusto colado na câmera e custo ([estudo](estudos/camera-perspectiva/README.md)) |
 | AC11b | **Modo Artístico: cortes** | o modo econômico: pintura com formas, cores e materiais da cena mudados antes do passe; os cortes C1–C12 do [estilo](conceito/estilo.md#cortes-do-modo-artístico); toda mecânica de jogo visível (frutos em destaque). Depois da fila do Natural |
 | AC9b | **Instância em 2 `vec4`** | no lugar da matriz de instância; mexe em todo patch que lê a matriz |
