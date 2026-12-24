@@ -27,7 +27,7 @@ O desenho é anterior à decisão 1: as alturas dele são de um pico de 50 u, e 
 
 - **Relevo:** bacias de 256 u ([`bacia.ts`](../../web/src/sim/mapa/bacia.ts)); `elevacao` de 0 a 1, do fundo ao divisor, com serras de crista numa faixa de ruído ([`campo.ts`](../../web/src/sim/mapa/campo.ts)). O perfil `jogo` de [`relevo.json`](../../dados/relevo.json) leva 0,5 a 5 u e 1,0 a 12 u.
 - **Bioma:** o peso `montanha` do código é a **serra** de hoje, pela elevação (0,48–0,64). Aqui ela se chama **serra baixa**, e o bioma novo, **montanha**; no código, o campo novo seria *macico* e o peso, outro índice.
-- **Andar e pular** (`regra` de `relevo.json`): acima de 45° não se entra; de 35° a 45° a marcha cai até a metade; o pulo sobe 0,8 u e desce qualquer altura. A queda não machuca: a barra da vida existe, o dano de queda não.
+- **Andar e pular** (`regra` de `relevo.json`): acima de 70° não se entra; de 35° a 70° a marcha cai até 40% e, correndo, ela sobe aos saltos; o pulo sobe 0,8 u e desce qualquer altura. A queda não machuca: a barra da vida existe, o dano de queda não.
 - **Água:** o rio segue o fundo do vale e **o nível nunca sobe**; a energia vem do declive; na serra há laje, quedinhas de 0,14–0,6 u e garganta com saídas ([água](../guias/agua.md)).
 - **Temperatura:** `deltaAltitude` lê `nivelContinuo` = 1 + 7·h, saturado em 8; o topo da serra amena fica a −9 °C ([clima](../guias/clima.md)). Quem lê é só o frio da criatura; clima, neve e flora ainda não ([GL2 e GL3](biomas.md)).
 - **Flora:** árvore rala na serra, nenhuma acima do nível 5,5 (~7 u) nem em encosta de mais de 30°. A grama só olha a inclinação perto da água. Os modelos frios estão prontos, fora do mapa ([flora](../guias/flora.md)).

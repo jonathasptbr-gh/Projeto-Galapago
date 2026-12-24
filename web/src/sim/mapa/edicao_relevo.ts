@@ -38,8 +38,8 @@ export interface EdicaoRelevo {
 export type CampoEditavel = CampoNiveis & { edicoes?: number; crateras?: EdicaoRelevo[]; selos?: EdicaoRelevo[] };
 
 /**
- * Selos de teste da T6. Raio e profundidade dão encosta de ~22° (andável:
- * a falésia começa em 45°); dois selos empilhados chegam perto de 44°.
+ * Selos de teste da T6. Raio e profundidade dão encosta de ~22° (andável
+ * em marcha cheia); dois selos empilhados chegam perto de 44°.
  */
 export const SELO_RELEVO: Record<TipoEdicaoRelevo, { raio: number; altura: number }> = {
   cratera: { raio: 3, altura: -0.8 },
