@@ -5,7 +5,7 @@ Lista única do que fazer, só com o vivo; é a tela do operador. O método est�
 ## Agora
 
 - **Prioridade:** a meta de folga. O operador roda o MAPA DE TESTES no aparelho; a DO1 corta o que ele mostrar. Agora: a água na tempestade, o chão da montanha e os engasgos da corrida.
-- **Em andamento:** montanha de pedra fixa (MA4), que a sessão de publicação (PB1) põe no ar; criatura (CR1: B101 já, ES1 depois da montanha); sons (SM1).
+- **Em andamento:** montanha de pedra fixa (MA4), que a sessão de publicação (PB2) põe no ar; criatura (CR1: B101 já, ES1 depois da montanha); sons (SM1).
 - **Próximas, com o sim do operador:** água da montanha (R47 e R48, por imagens), FL1 com B100. **Em seguida:** LC5b, R46 e FC1.
 - **Depois, nesta ordem (operador):** barrancos com volume (RT8b), LC6, LC7, LC9 e LC12, LC17, LC13 a LC16, AC11b e AC9b.
 - **Varredura de prova**, uma vez, por volta de 2027-01-22, até US$ 50: as áreas que mais mudaram, revisadas por inteiro, com quem tente derrubar cada achado. Limpo: bem menos que 3 achados por mil linhas e nenhum tipo que o gate barra. Erro repetido: trocar a regra que falhou, não somar outra.
