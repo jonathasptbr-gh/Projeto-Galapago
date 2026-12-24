@@ -95,7 +95,7 @@ Lote só de documentação ou trivial (texto, número, uma linha) dispensa a rev
 
 - Gate verde (`tools/testes.sh`), revisão feita (§Revisar) e, na nuvem, o e2e local dos specs que exercitam a mudança, uma vez. O resto é do CI: o site espera gate, suíte, build e o e2e rápido; os e2e lentos correm depois, no mesmo commit.
 - **Depois de um rebase:** repetir o gate; se só entrou documentação, basta `tools/docs.sh`. O e2e local, só se o conflito foi em código que ele exercita.
-- **CI vermelho** tem dono, a sessão que publicou: conserta ou reverte antes de o próximo entrar. Lento vermelho não segura o site, mas é vermelho: ela confere `tools/estado.sh --ci` até a rodada lenta acabar, e o conserto vem antes do lote seguinte dela. Se a rodada cedeu a vez, vale a do commit mais novo.
+- **CI vermelho** tem dono, a sessão que publicou: conserta ou reverte antes de o próximo entrar. Lento vermelho não segura o site, mas conta: ela o confere (`tools/estado.sh --ci`) e o resolve antes do seu lote seguinte. Rodada que cedeu a vez: vale a do commit mais novo.
 - **Fila:** com mais de uma sessão, a gerência dá a ordem. Lotes prontos ao mesmo tempo e sem arquivos em comum vão **num push só** (até 3):
   - a gerência escolhe quem empurra; essa sessão põe os commits dos outros ramos sobre o `main`, roda o gate uma vez e publica;
   - cada commit fica com o seu lote, para reverter um sem os outros; se o CI cair, o dono do teste que falhou conserta, e sem dono claro sai o último lote que entrou.
