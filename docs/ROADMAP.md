@@ -19,6 +19,7 @@ Lista única do que fazer, só com o vivo; é a tela do operador. O método est�
 3. **Poças refletindo só o céu:** poupa 2–5 ms na chuva (estimado) e tira o reflexo de árvores e do lobo nas poças. O operador escolheu medir antes de decidir: falta o TESTE DE GPU no aparelho, com poças na tela (etapa `agua-pocas-so-ceu`). Até lá, fica como está.
 4. **Núcleo e narrativa:** onde a premissa nova bate com decisões antigas, sem pressa (só trava o músculo): em que fase entra o elemento, velhice como clímax e corpo robô no final ([núcleo](conceito/nucleo.md#perguntas-abertas), [narrativa](conceito/narrativa.md#perguntas-abertas)).
 5. **POÇAS POR MUDANÇA** (DO1): na chuva, a malha das poças se refaz ~5× menos; a lâmina fica no máximo 3 mm ou 1 s atrás ([guia](guias/agua.md#linha-dágua-e-poças)). Desligada até o operador comparar na margem, com tempestade.
+6. **REFLEXO POR BLOCO** (DO1): o reflexo na água pula o que não acerta nada, com a mesma imagem ([guia](guias/agua.md#reflexo)). Desligada até o TESTE DE GPU no aparelho dizer o ganho (etapa `agua-raio-blocos`).
 
 ## Bugs
 

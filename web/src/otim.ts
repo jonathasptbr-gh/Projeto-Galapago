@@ -210,6 +210,11 @@ export const OTIM = {
    */
   pocasPorMudanca: false,
   /**
+   * DO1 [escolha, desligada] [decisão: REFLEXO POR BLOCO]: o raio do reflexo pula os trechos que passam na frente
+   * de tudo, lidos de uma vez num passe do tamanho da tela em blocos (`agua_raio_blocos`). A mesma imagem. Botão REFLEXO POR BLOCO.
+   */
+  raioPorBloco: false,
+  /**
    * AC16 [medição] [decisão: Poças refletindo só o céu]: a lâmina das poças e da cheia (a da chuva, que cobre o
    * chão todo) marcha o raio do reflexo por tela como lagos e rios (o de
    * hoje). Só o TESTE DE GPU desliga (etapa `agua-pocas-so-ceu`): as poças

@@ -36,6 +36,7 @@ import { clamp01 } from './sim/rng';
 import { texturaDaCaustica } from './agua_caustica';
 import { comChavesDaAgua, definesDaAgua } from './agua_medicao';
 import { OTIM } from './otim';
+import { atualizarBlocosDoRaio, blocosDoRaio, GLSL_BLOCOS_DO_RAIO, type CameraDoRaio } from './agua_raio_blocos';
 import { GLSL_CORRENTEZA, LACO_OBSTACULOS, LACO_RASTRO, MAX_OBSTACULOS_AGUA, PEDRAS_DO_VERTICE } from './agua_correnteza';
 import { criarRastroNaTela, rastroNaTela } from './sim/agua_rastro';
 import { BEIRA_CHEIA, LIMIAR_MARGEM_POCA, celulaDaCheia, fluxoVisualGrade, profundidadeCheia, zonaDaCheia, coberturaNaCheia, obraMargemDaGrade, misturarFluxos, pesoEmpocada, profundidadePlana,
@@ -105,6 +106,9 @@ const MODOS_REFLEXO: Readonly<Record<ModoReflexo, { passos: number; refino: numb
   ceu: { passos: 0, refino: 0, alcance: 0 },
 };
 
+/** O quanto da onda sobra no reflexo com a nitidez no máximo. */
+const CALMA_NITIDA = 0.35;
+
 // Os dois materiais (rio fixo por chunk e grade editável) dividem estes
 // uniformes. A animação corre na GPU, sem reconstruir malha a cada quadro.
 export const luzAgua = {
@@ -138,6 +142,7 @@ export const luzAgua = {
   // o raio refletido tem `uAguaRefPassos` passos (0 = só o céu pintado), refino,
   // alcance e nitidez. `uAguaZenite` e `uAguaCeu` (horizonte) pintam o céu.
   tAguaProf: { value: null as THREE.Texture | null },
+  ...blocosDoRaio,
   uAguaCamPos: { value: new THREE.Vector3(0, 20, 10) },
   uAguaCamDir: { value: new THREE.Vector3(0, -0.78, -0.62) },
   uAguaCamDireita: { value: new THREE.Vector3(1, 0, 0) },
@@ -336,6 +341,15 @@ function atualizarCameraAgua(camera: THREE.Camera): void {
   luzAgua.uAguaPlano.value.set(o.near, o.far);
 }
 
+/** A câmera do quadro, para os blocos do raio (os vetores são os dos uniforms). */
+function cameraDoRaio(): CameraDoRaio {
+  const u = luzAgua;
+  return {
+    pos: u.uAguaCamPos.value, dir: u.uAguaCamDir.value, direita: u.uAguaCamDireita.value, cima: u.uAguaCamCima.value,
+    meiaTela: u.uAguaMeiaTela.value, plano: u.uAguaPlano.value, olho: u.uAguaOlho.value,
+  };
+}
+
 /**
  * `onBeforeRender` das lâminas de lago/rio: na primeira do quadro, copia o alvo
  * atual (só a cena opaca e o que veio antes) para o fundo e, para o reflexo por
@@ -375,6 +389,13 @@ export function copiarFundoAgua(
         f.profundidade !== alvo.depthTexture && f.alvoProf.depthTexture === f.profundidade &&
         f.alvoProf.width === alvo.width && f.alvoProf.height === alvo.height) {
       renderer.copyTextureToTexture(alvo.depthTexture, f.profundidade);
+      blocosDoRaio.uAguaBlocos.value = 0;
+      if (OTIM.raioPorBloco && camera) {
+        const modo = MODOS_REFLEXO[reflexoModo];
+        atualizarBlocosDoRaio(renderer, f.profundidade, alvo.width, alvo.height, cameraDoRaio(), {
+          passos: modo.passos, alcance: modo.alcance, calma: 1 - (1 - CALMA_NITIDA) * luzAgua.uAguaRefNitidez.value,
+        });
+      }
       renderer.setRenderTarget(alvo);
       luzAgua.tAguaProf.value = f.profundidade;
       profundidadeCopiada = true;
@@ -642,7 +663,7 @@ uniform sampler2D tAguaCaustica;
 uniform vec3 uAguaTurva;
 uniform vec3 uAguaAbsorcaoTurva;
 uniform sampler2D tAguaProf;
-uniform vec3 uAguaCamPos;
+${GLSL_BLOCOS_DO_RAIO}uniform vec3 uAguaCamPos;
 uniform vec3 uAguaCamDir;
 uniform vec3 uAguaCamDireita;
 uniform vec3 uAguaCamCima;
@@ -824,10 +845,23 @@ vec4 aguaReflexoTela(vec3 origem, vec3 dir) {
   float passos = uAguaRefPassos;
   float alcance = max(uAguaRefAlcance, 1e-3);
   float tAnt = 0.04;
-  vec3 inicio = aguaNaTela(s0 + ds * tAnt);
-  float dAnt = inicio.z - aguaProfCena(inicio.xy * 0.5 + 0.5);
+  // DO1: os trechos do raio que passam na frente de tudo não precisam ser andados.
+  bvec4 livre = aguaTrechosLivres(origem.y, dir.y, ds.xy);
+  if (all(livre)) return vec4(0.0);
+  float dAnt = -1.0;
+  if (!livre.x) {
+    vec3 inicio = aguaNaTela(s0 + ds * tAnt);
+    dAnt = inicio.z - aguaProfCena(inicio.xy * 0.5 + 0.5);
+  }
   for (int k = 0; k < 16; k++) {
     if (float(k) >= passos) break;
+    if ((k & 3) == 0 && dAnt <= 0.015 && livre[k >> 2]) {
+      float fim = float(k + 4) / passos;
+      tAnt = alcance * fim * fim + 0.04;
+      dAnt = -1.0;
+      k += 3;
+      continue;
+    }
     float f = (float(k) + 1.0) / passos;
     float t = alcance * f * f + 0.04;
     vec3 s = aguaNaTela(s0 + ds * t);
@@ -1081,7 +1115,7 @@ ${LACO_OBSTACULOS}      aguaEspumaLinha = max(aguaEspumaLinha, espumaFluxo * cla
     // não acerta vale o céu pintado (gradiente horizonte → zênite, como o domo).
     // Fresnel estilizado: a câmera vê a água de cima, onde o Fresnel físico
     // seria ~2% e o espelho sumiria; aqui ele nunca some e cresce rasante.
-    float calma = mix(1.0, 0.35, uAguaRefNitidez);
+    float calma = mix(1.0, ${CALMA_NITIDA}, uAguaRefNitidez);
     vec3 normalRef = normalize(vec3(normalAgua.x * calma, 1.0, normalAgua.z * calma));
     vec3 dirRef = reflect(-vistaAgua, normalRef);
     vec3 refletido = mix(uAguaCeu, uAguaZenite, smoothstep(-0.06, 0.6, dirRef.y));
