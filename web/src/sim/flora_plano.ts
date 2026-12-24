@@ -22,6 +22,7 @@ import {
   type EdicaoRelevo,
 } from './mapa/edicao_relevo';
 import { clamp01, hash2, ruidoValor, smoothstep } from './mapa/ruido';
+import { distAoSegmento } from './rng';
 import { plantasDaBeiraDoRelevo } from './mapa/plantas_beira';
 import { aguaComBordaEm, decorDaMargemDoRelevo, granitoDoRelevo, margemVivaDoRelevo } from './mapa/relevo';
 import { aguaDaPedra, desenhoNaDisputa, grupoDePedras, pisoDaMiuda, type Disputa } from './mapa/grupo_pedras';
@@ -468,6 +469,10 @@ function antigaDaEspecie(malha: string, x: number, z: number, arvores: readonly 
   const nome = copa ? nomeDaAntigaInteira(malha, copa) : malha, tronco = troncoDaCaida(nome);
   return tronco && asset.meshes[tronco] ? nome : malha;
 }
+
+/** LC5: o marco da clareira da mata pega neste ponto: fora de POI, da beira da água e da encosta íngreme? */
+export const marcoPega = (x: number, z: number, semente: number, pois: VegetacaoMapa['pois'], chao: (x: number, z: number) => number): boolean =>
+  !dentroDePoi(pois, x, z) && aguaComBordaEm(x, z, semente).borda <= -1.6 && !paredaoEm(x, z, semente, chao);
 
 /**
  * B49: a caída do chão com a malha, a posição, o giro e a escala dados
@@ -1239,12 +1244,16 @@ export function planejarFlora(
     const chaoM = opcoes.alturaChao, doTronco = SUB_BOSQUE.find((s) => s.tipo === 'tronco_caido')!, caidos = malhasSub.get('tronco_caido') ?? [];
     for (const n of marcosNaArea(mapa.origem[0] + margem, mapa.origem[1] + margem, mapa.origem[0] + mapa.largura - margem, mapa.origem[1] + mapa.altura - margem, mapa.semente)) {
       const wx = Math.floor(n.x), wz = Math.floor(n.z);
-      if (dentroDePoi(vegetacao.pois, n.x, n.z) || aguaComBordaEm(n.x, n.z, mapa.semente).borda > -1.6 || noParedao(n.x, n.z) || (crs.length && fundoDeCratera(crs, n.x, n.z))) continue;
+      if (!marcoPega(n.x, n.z, mapa.semente, vegetacao.pois, chaoM) || (crs.length && fundoDeCratera(crs, n.x, n.z))) continue;
       if (n.motivo === 'tronco' && caidos.length) {
         const malha = antigaDaEspecie(varianteNoBloco(caidos, wx, wz, VARIANTES_POR_BLOCO.tronco_caido), n.x, n.z, vegetacao.arvores, 'floresta', asset);
         const { x, z } = n, escala = (ESCALA_CAIDO[formaDaCaida(malha)] ?? 1) * 0.5 * (doTronco.escalaMin + doTronco.escalaMax) * TRONCO_DO_MARCO * n.escala;
-        // Deita no primeiro rumo em que não vira ponte; sem nenhum, o marco é a pedra.
-        const giro = Array.from({ length: 8 }, (_, q) => n.giro + (q * Math.PI) / 4).find((g) => !caidaSeriaPonte(malha, x, z, g, escala, mapa.semente, noChao.chaoSemSelos));
+        // Deita no primeiro rumo em que não vira ponte, de preferência sem atravessar árvore; sem nenhum, o marco é a pedra.
+        const rumos = Array.from({ length: 8 }, (_, q) => n.giro + (q * Math.PI) / 4).filter((g) => !caidaSeriaPonte(malha, x, z, g, escala, mapa.semente, noChao.chaoSemSelos));
+        const giro = rumos.find((g) => {
+          const { raio, x1, z1 } = eixoDaCaida({ malha, x, z, giro: g, escala: [escala] });
+          return vegetacao.arvores.every((a) => distAoSegmento(a.x, a.z, x, z, x1, z1) > raio + 0.35);
+        }) ?? rumos[0];
         if (giro !== undefined) {
           itens.push({ tipo: 'tronco_caido', malha, x, y: chaoM(x, z) - 0.02, z, giro, escala: [escala, escala, escala], cor: 0.82 + 0.18 * hash2(wx, wz, SAL_SUB_COR), sombra: n.escala === 1, caida: 'antiga' });
           usadas.add(malha);

@@ -5,12 +5,13 @@
  * ZONAS ligada ou não, para comparar, com as árvores que o mostram e sem tronco em
  * cima dela nos dois casos. Puro em `(semente, de onde)`.
  */
-import { inclinacaoJogoEm } from './altura_jogo';
+import { marcoPega } from '../flora_plano';
+import { alturaJogoEm, inclinacaoJogoEm } from './altura_jogo';
 import { MATA_ZONAS, motivosNaArea, zonaEm, type No, type Zona } from './mata_zonas';
 import { DENSIDADE_ARVORES_JOGO } from './preparo';
 import { gerarRegiao } from './regiao';
 import { distanciaDaAguaDoRelevo } from './relevo';
-import { arvoresNaArea, type ArvoreMapa } from './vegetacao';
+import { arvoresNaArea, gerarVegetacao, type ArvoreMapa } from './vegetacao';
 
 export const PARADAS_DA_MATA = ['bosque', 'borda', 'clareira', 'trilha', 'velha'] as const;
 export type ParadaDaMata = (typeof PARADAS_DA_MATA)[number];
@@ -69,8 +70,11 @@ function mostra(parada: ParadaDaMata, p: LugarDaMata, semente: number): boolean 
     : conta(-6, 1, 2.5) === 0 && (parada === 'borda' ? conta(2, 13, 7, baixa) >= 2 && conta(5, 16, 9, (a) => !baixa(a)) >= 2
       : parada !== 'velha' || conta(DA_VELHA - 2, DA_VELHA + 2, 2) > 0);
   if (!serve || !livre(arvores)) return false;
-  // O marco da clareira nasce no seco.
-  if (parada === 'clareira' && distanciaDaAguaDoRelevo(p.x + DO_MARCO * p.olhar[0], p.z + DO_MARCO * p.olhar[1], SECO, semente) < SECO) return false;
+  if (parada === 'clareira') {
+    const x = p.x + DO_MARCO * p.olhar[0], z = p.z + DO_MARCO * p.olhar[1], L = 24;
+    const { pois } = gerarVegetacao(gerarRegiao(Math.floor(x) - L / 2, Math.floor(z) - L / 2, L, L, semente), semente, { densidade: DENSIDADE_ARVORES_JOGO });
+    if (!marcoPega(x, z, semente, pois, (a, b) => alturaJogoEm(a, b, semente))) return false;
+  }
   MATA_ZONAS.ligada = false;
   try {
     return livre(arvoresEmVolta(p, semente, 4));
