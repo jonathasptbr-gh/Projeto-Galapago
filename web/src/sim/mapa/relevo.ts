@@ -47,7 +47,7 @@ import { divisaDaMontanha, gigantesDaMontanha, eixosDasRampas, naRampaDaMontanha
 import { granitoEm, type DivisaDasRochas } from './rochas_montanha';
 import { formasDoRelevo, type ChaoDeBase } from './relevo_formas';
 import { cachoeirasNaArea } from './cachoeiras';
-import { pertoDeTravessia } from './travessias_montanha';
+import { chegadaDaTravessia, pertoDeTravessia } from './travessias_montanha';
 export type { PlantaBeira } from './beira_plantas';
 
 /** Margem viva (A8b) no ponto: lado da curva do rio e perto da nascente. */
@@ -190,6 +190,7 @@ const longeDaAgua: LongeDaAgua = Object.assign(
     nivel: (x: number, z: number, semente: number) => aguaFixaEm(x, z, semente)?.nivel ?? null,
     quedas: (x0: number, z0: number, x1: number, z1: number, semente: number) => cachoeirasNaArea(x0, z0, x1, z1, semente),
     passo: (x: number, z: number, semente: number) => pertoDeTravessia(x, z, 6, semente),
+    chegada: (x: number, z: number, semente: number) => chegadaDaTravessia(x, z, 6, semente),
   });
 
 /** O que a montanha de pedra lê do mundo. */

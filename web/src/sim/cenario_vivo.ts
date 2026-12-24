@@ -90,6 +90,8 @@ export interface DefsCena {
     celula_m: number;
     raio_m: number;
     max_plantas: number;
+    /** Células novas lidas por quadro, no máximo. */
+    celulas_por_quadro: number;
     raio_mancha: [number, number];
     plantas: [number, number];
     /** [primavera, verão, outono, inverno]. */
@@ -411,10 +413,11 @@ export class CenarioVivo {
     return out;
   }
 
-  /** Monta as manchas e os seres do anel em volta de `(x, z)`. */
-  refazer(x: number, z: number, m: MundoCena, ctx: ContextoCena): void {
-    this.refazerManchas(x, z, m, ctx.posicao);
+  /** Monta as manchas e os seres do anel em volta de `(x, z)`; `false`: faltam células além do `limite`, e o próximo quadro segue. */
+  refazer(x: number, z: number, m: MundoCena, ctx: ContextoCena, limite = Infinity): boolean {
+    if (!this.refazerManchas(x, z, m, ctx.posicao, limite)) return false;
     this.refazerSeres(x, z, m, ctx);
+    return true;
   }
 
   /** AC19: só as manchas (a abertura as monta atrás da tela de carregamento; o `refazer` seguinte as acha prontas). */
@@ -427,16 +430,20 @@ export class CenarioVivo {
     this.reverAte = this.relogio + REVER_MANCHAS_S;
   }
 
-  private refazerManchas(x: number, z: number, m: MundoCena, posicao: number): void {
+  /** Lê no máximo `limite` células novas; `false`: falta lê-las, e até lá ficam as manchas de antes. */
+  private refazerManchas(x: number, z: number, m: MundoCena, posicao: number, limite = Infinity): boolean {
     const M = this.defs.manchas;
     const cel = M.celula_m, r = M.raio_m;
     // Só refaz quando muda a célula dela ou a posição na roda (a virada anda devagar).
     const chave = `${Math.floor(x / cel)},${Math.floor(z / cel)},${Math.round(posicao * 200)}`;
-    if (chave === this.chaveRefeita && this.relogio >= this.reverAte) return;
+    if (chave === this.chaveRefeita && this.relogio >= this.reverAte) return true;
+    const anel = celulasDoAnel(x, z, r, cel), novas = anel.filter(({ i, k }) => !this.celulasMancha.has(`${i},${k}`));
+    for (const { i, k } of novas.slice(0, limite)) this.manchaDaCelula(i, k, m, posicao);
+    if (novas.length > limite) return false;
     this.chaveRefeita = chave;
     const achadas: { d: number; plantas: Planta[] }[] = [];
     const floridos: { x: number; z: number; flores: Planta[] }[] = [];
-    for (const { i, k, d } of celulasDoAnel(x, z, r, cel)) {
+    for (const { i, k, d } of anel) {
       const mc = this.manchaDaCelula(i, k, m, posicao);
       if (!mc) continue;
       achadas.push({ d, plantas: mc.plantas });
@@ -453,9 +460,10 @@ export class CenarioVivo {
     }
     this.floridos = floridos;
     // A mancha pronta devolve as mesmas plantas: a mesma lista não pede desenho novo.
-    if (plantas.length === this.plantas.length && plantas.every((p, n) => p === this.plantas[n])) return;
+    if (plantas.length === this.plantas.length && plantas.every((p, n) => p === this.plantas[n])) return true;
     this.plantas = plantas;
     this.versaoPlantas++;
+    return true;
   }
 
   /** Há mancha com flor a até `raio` m de `(x, z)`? */
@@ -627,8 +635,8 @@ export class CenarioVivo {
     this.relogio += Math.max(0, dt);
     this.horas.avancar(dt);
     if ((this.refazS -= dt) <= 0 && entornoPronto(m, j, Math.max(this.defs.manchas.raio_m, this.defs.populacao.raio_m + VISTA_LARGA.aMais))) {
-      this.refazS = this.defs.populacao.refaz_s;
-      this.refazer(j.x, j.z, m, ctx);
+      // Uma célula na rocha da montanha custa ms: o anel novo inteiro, num quadro só, travava a chegada.
+      this.refazS = this.refazer(j.x, j.z, m, ctx, this.defs.manchas.celulas_por_quadro) ? this.defs.populacao.refaz_s : 0;
     }
     if (extra.abalos) for (const a of extra.abalos) this.abalo(a);
     this.passoDoFogo(dt, m);

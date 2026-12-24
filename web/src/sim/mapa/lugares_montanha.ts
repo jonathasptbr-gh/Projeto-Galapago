@@ -166,6 +166,15 @@ export function lugaresDasFormacoes(semente: number, volta = 0): LugarDaFormacao
   return out;
 }
 
+/** O primeiro dos lugares `nomes` que a montanha tem. */
+export function primeiroLugarDaMontanha(semente: number, nomes: ReadonlyArray<LugarDaMontanha['nome']>): LugarDaMontanha | null {
+  for (const nome of nomes) {
+    const l = lugarDaMontanha(semente, nome);
+    if (l) return l;
+  }
+  return null;
+}
+
 /** Um dos lugares, sem fazer a conta dos outros; `null` se a montanha não o tem. */
 export function lugarDaMontanha(semente: number, nome: LugarDaMontanha['nome']): LugarDaMontanha | null {
   const m = primeiraMontanha(semente), g = giganteDoRelevo(semente);

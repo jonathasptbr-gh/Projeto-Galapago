@@ -29,20 +29,23 @@ describe('MA4: o relevo tapa o lobo?', () => {
     expect([pedraTapa(pedra(5), p, 0, -30 * GRAU, 12), pedraTapa(pedra(14), p, 0, -30 * GRAU, 12), pedraTapa(pedra(14), p, 0, -30 * GRAU)]).toEqual([true, false, true]);
   });
 
-  it.each([42, 7, 1234])('semente %i: a até 60 u de todo gigante que fica do lado da câmera, em qualquer zoom, ou ela se vê ou a silhueta acende', (s) => {
+  it.each([42, 7, 1234])('semente %i: com a encosta de blocos do lado da câmera, em qualquer zoom, ou ela se vê ou a silhueta acende', (s) => {
     MONTANHA.ligada = true;
-    const chao = (x: number, z: number): number => alturaJogoEm(x, z, s);
+    const chao = (x: number, z: number): number => alturaJogoEm(x, z, s), m = primeiraMontanha(s);
     let tapada = 0, olhados = 0;
     const some: string[] = [];
-    for (const g of gigantesDoRelevo(s)) for (let u = 0; u < 60; u += 3) for (let v = -20; v <= 20; v += 10) {
-      const x = g.x + g.c * u - g.s * v, z = g.z + g.s * u + g.c * v;
+    for (let k = 0; k < 160; k++) {
+      // Da coroa do cume à beira da montanha, com a câmera do lado de cima.
+      const d = 30 + 1.2 * k, a = k * 2.4, g = { c: Math.cos(a), s: Math.sin(a) }, x = m.x + d * g.c, z = m.z + d * g.s;
       if (inclinacaoJogoEm(x, z, s) > 35) continue;
       const y = chao(x, z), yaw = Math.atan2(-g.c, -g.s);
       for (const zoom of [-23, -35, -51]) {
         const pitch = pitchSemOclusao(chao, { x, y: y + 0.55, z }, yaw, zoom * GRAU, SEM_OCLUSAO_MONTANHA);
         expect(pitch).toBeGreaterThanOrEqual(-74 * GRAU - 1e-9);
         olhados++;
-        if (chaoTapa(chao, { x, y: y + 0.4, z }, yaw, pitch)) { tapada++; continue; }
+        // No zoom pedido a parede a taparia: a câmera sobe por cima dela, ou a silhueta acende.
+        if (chaoTapa(chao, { x, y: y + 0.4, z }, yaw, zoom * GRAU)) tapada++;
+        if (chaoTapa(chao, { x, y: y + 0.4, z }, yaw, pitch)) continue;
         // Conta à parte, até a câmera (60 u): nada passa mais de meio u acima do raio.
         for (let d = 0.25; d < 60 * Math.cos(pitch); d += 0.25) {
           if (chao(x - g.c * d, z - g.s * d) > y + 0.4 + Math.tan(-pitch) * d + 0.5) { some.push(`${x.toFixed(0)},${z.toFixed(0)} a ${zoom}°, parede a ${d} u`); break; }

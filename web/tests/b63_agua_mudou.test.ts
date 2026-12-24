@@ -326,7 +326,7 @@ describe('DS18 — a mancha de flor acompanha a água da cratera com ela parada'
     const prof = (x: number, z: number): number => (Math.hypot(x, z) < raio ? 0.4 : 0);
     const m = { ...SEM_MAPA, prof, bioma: () => 'planicie', aguaMudou: () => solto, tronco: () => null } as unknown as MundoCena;
     const cv = new CenarioVivo(semente);
-    const jogar18 = (s: number): void => { for (let t = 0; t < s; t += 0.25) cv.passo(0.25, j, c18, m); };
+    const jogar18 = (s: number): void => { for (let t = 0; t < s; t += 1 / 24) cv.passo(1 / 24, j, c18, m); };
     jogar18(3);
     const antes = cv.versaoPlantas;
     expect(cv.plantas.length).toBeGreaterThan(20);

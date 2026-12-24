@@ -74,7 +74,7 @@ describe('a volta de uma vida guardada em outro chão', () => {
     let casos = 0;
     for (const semente of [42, 7]) {
       const m = primeiraMontanha(semente), chao = (x: number, z: number): number => alturaJogoEm(x, z, semente);
-      const rochedos = pedrasDaMontanha(m.x + 20, m.z + 20, m.x + 90, m.z + 90, semente, chao).filter((p) => p.barra && !p.pes && p.escala > 1).slice(0, 4);
+      const x0 = Math.floor(m.x) + 20, z0 = Math.floor(m.z) + 20, rochedos = pedrasDaMontanha(x0, z0, x0 + 70, z0 + 70, semente, chao).filter((p) => p.barra && !p.pes && p.escala > 1).slice(0, 4);
       for (const r of rochedos) {
         const { mundo, pos, foi } = volta(vidaAntiga(semente, r.x, r.z)), [ox, oz] = canto(r.x, r.z);
         casos++;

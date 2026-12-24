@@ -63,6 +63,8 @@ export interface LongeDaAgua {
   nivel(x: number, z: number, semente: number): number | null;
   quedas(x0: number, z0: number, x1: number, z1: number, semente: number): readonly Queda[];
   passo(x: number, z: number, semente: number): number;
+  /** A distância (u, até 6) ao corredor por onde se chega à travessia. */
+  chegada(x: number, z: number, semente: number): number;
 }
 
 /**

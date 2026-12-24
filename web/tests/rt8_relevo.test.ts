@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { MONTANHA, RAIO_MACICO, primeiraMontanha } from '../src/sim/mapa/montanha';
+import { MONTANHA, primeiraMontanha } from '../src/sim/mapa/montanha';
 import { inicioDoMundo } from '../src/sim/mapa/inicio';
 import { BASE_DAS_FORMAS, aguaFixaEm, alturaProcedural } from '../src/sim/mapa/relevo';
 import { colinaDaCelula, ravinaDaCelula, type Ravina } from '../src/sim/mapa/relevo_formas';
@@ -83,11 +83,12 @@ describe('RT8: relevo novo', () => {
     expect(pior, `em ${onde}`).toBeLessThan(1.6);
   });
 
-  it('com a MONTANHA ligada, a montanha não muda', () => {
+  it('com a MONTANHA ligada, a montanha não muda até onde a coroa dela começa', () => {
     MONTANHA.ligada = true;
     for (const s of [42, 7]) {
       const m = primeiraMontanha(s), h = (): number[] => Array.from({ length: 400 }, (_, k) => {
-        const r = (RAIO_MACICO - 1) * Math.sqrt(k / 400), a = k * 2.4;
+        // De 455 u em diante o vale da montanha acaba e o lado do rio é o do relevo novo.
+        const r = 454 * Math.sqrt(k / 400), a = k * 2.4;
         return alturaProcedural(m.x + r * Math.cos(a), m.z + r * Math.sin(a), s);
       });
       const antes = h();

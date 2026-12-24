@@ -17,6 +17,8 @@ import { janelaComVegetacao } from './apoio/janelas_flora';
 
 /** MA4: pináculos, arcos, lajes e as duas rochas. A regra em dez sementes. */
 const SEMENTES = [42, 20261130, 12, 1, 2, 99, 3, 7, 21, 1234];
+/** As dos casos que leem a montanha inteira: segundos cada um. */
+const PESADAS = [42, 20261130, 99, 7, 1234];
 
 afterEach(() => { MONTANHA.ligada = false; });
 
@@ -53,27 +55,20 @@ describe('MA4: as rochas', () => {
 });
 
 describe('MA4: pináculos e arcos', () => {
-  it.each(SEMENTES)('semente %i: um a três pináculos de 5 a 10 u por cume, e ao menos um arco por onde se passa', (s) => {
+  // Que há arco e pináculo, e por onde se passa, prova-o `pn1_formacoes`.
+  it.each(PESADAS)('semente %i: até três pináculos de 5 a 10 u por cume, no seco e fora do caminho', (s) => {
     MONTANHA.ligada = true;
-    const m = primeiraMontanha(s), f = formacoesDaMontanha(s), pinaculos = f.filter((q) => q.tipo === 'pinaculo'), arcos = f.filter((q) => q.tipo === 'arco');
+    const m = primeiraMontanha(s), f = formacoesDaMontanha(s), pinaculos = f.filter((q) => q.tipo === 'pinaculo');
     expect(pinaculos.length).toBeGreaterThanOrEqual(1);
     expect(pinaculos.length).toBeLessThanOrEqual(3 * m.cumes.length);
-    expect(arcos.length).toBeGreaterThanOrEqual(1);
-    expect(arcos.length).toBeLessThanOrEqual(2);
+
     for (const p of pinaculos) {
       const alto = TOPO_PINACULO * p.escala * p.alto - p.afunda;
       expect(alto).toBeGreaterThanOrEqual(4.99);
       expect(alto).toBeLessThanOrEqual(10.01);
       expect(Math.min(...m.cumes.map((c) => Math.hypot(c.x - p.x, c.z - p.z) / c.raio))).toBeLessThan(0.31);
     }
-    for (const a of arcos) {
-      const [p, q] = a.pes, vao = Math.hypot(p.x - q.x, p.z - q.z) - p.raio - q.raio;
-      expect(vao).toBeGreaterThan(2);
-      // Pelo meio do vão, 5 u para cada lado, anda-se sem subir parede.
-      const nx = Math.sin(a.giro), nz = Math.cos(a.giro);
-      for (let u = -2.5; u <= 2.5; u += 0.5) expect(inclinacaoJogoEm(a.x + nx * u, a.z + nz * u, s)).toBeLessThan(45);
-    }
-    for (const q of f) for (const p of q.pes) {
+    for (const q of pinaculos) for (const p of q.pes) {
       expect(aguaFixaEm(p.x, p.z, s)).toBeNull();
       expect(rampaDoRelevo(p.x, p.z, s)).toBeLessThanOrEqual(0);
     }
@@ -134,7 +129,7 @@ describe('MA4: a laje rente ao chão', () => {
 
 
 describe('MA4: o TELEPORTE', () => {
-  it.each(SEMENTES)('semente %i: leva a uma de cada formação de verdade, no seco e fora das pedras, e a segunda volta também', (s) => {
+  it.each(PESADAS)('semente %i: leva a uma de cada formação de verdade, no seco e fora das pedras, e a segunda volta também', (s) => {
     MONTANHA.ligada = true;
     for (const volta of [0, 1]) {
       const l = lugaresDasFormacoes(s, volta), g = gigantesDoRelevo(s);

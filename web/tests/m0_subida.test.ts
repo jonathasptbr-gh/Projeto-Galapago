@@ -10,9 +10,9 @@ import { Rng } from '../src/sim/rng';
 import { v2, type Vec2 } from '../src/sim/vec';
 
 /**
- * M0: o corpo do jogo sobe a montanha da borda do maciço ao cume, pelo caminho
- * da rampa, com a regra de andar da janela (o caminho das dez sementes está em
- * `m0_montanha`; aqui, três: a padrão, uma com lagoa e a de mais recantos). Sem as árvores: no jogo o
+ * M0: o corpo do jogo sobe a montanha do pé ao cume, pelo meio de um caminho
+ * gramado, com a regra de andar da janela (o caminho das dez sementes está em
+ * `m0_montanha`; aqui, três). Sem as árvores: no jogo o
  * traço as contorna, e aqui o que se prova é o chão. Se ele a prende ou pede
  * pulo, o teste cai.
  */

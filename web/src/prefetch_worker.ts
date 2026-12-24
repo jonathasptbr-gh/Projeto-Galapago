@@ -26,6 +26,7 @@ import { lerEstilo } from './estilo';
 import { definirFatorChaoMata } from './sim/chao_mata';
 
 import { formasDaMontanha, receberFormas, type FormasDaMontanha } from './sim/mapa/formacoes_montanha';
+import { lugaresDasFormacoes, primeiroLugarDaMontanha, type LugarDaFormacao, type LugarDaMontanha } from './sim/mapa/lugares_montanha';
 
 /**
  * L2.3: os números do estilo do chão, lidos do MESMO `estilo.json` pela MESMA
@@ -54,6 +55,9 @@ export interface MensagemChaoMata {
 export interface PedidoFormas { formasDe: number }
 /** MA4: as formas prontas: a resposta do pedido, e o que a thread principal repassa aos outros Workers. */
 export interface MensagemFormas { semente: number; formas: FormasDaMontanha }
+/** Pede um lugar da montanha para o TELEPORTE (o primeiro de `nomes` que ela tem) ou, sem `nomes`, a `volta`-ésima lista das formações: lê a rocha a frio, por segundos. */
+export interface PedidoLugar { lugarDe: number; nomes?: ReadonlyArray<LugarDaMontanha['nome']>; volta?: number }
+export interface MensagemLugar { lugar: LugarDaMontanha | null; formacoes: LugarDaFormacao[] }
 
 /**
  * M-L4: memória entre pedidos — os chunks do mapa (até `TETO_CHUNKS_MEMORIA`,
@@ -109,7 +113,12 @@ const pares = new ParesGuardados<{ mapa: DadosJanelaPreparados['mapa']; vegetaca
 
 const escopo = self as unknown as DedicatedWorkerGlobalScope;
 
-escopo.onmessage = (ev: MessageEvent<PedidoPreparo | MensagemResumoFlora | MensagemChaoMata | PedidoFormas | MensagemFormas>) => {
+escopo.onmessage = (ev: MessageEvent<PedidoPreparo | MensagemResumoFlora | MensagemChaoMata | PedidoFormas | MensagemFormas | PedidoLugar>) => {
+  if ('lugarDe' in ev.data) {
+    const { lugarDe, nomes, volta } = ev.data;
+    escopo.postMessage({ lugar: nomes ? primeiroLugarDaMontanha(lugarDe, nomes) : null, formacoes: nomes ? [] : lugaresDasFormacoes(lugarDe, volta) } satisfies MensagemLugar);
+    return;
+  }
   if ('formasDe' in ev.data) {
     const semente = ev.data.formasDe;
     escopo.postMessage({ semente, formas: formasDaMontanha(semente) } satisfies MensagemFormas);

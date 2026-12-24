@@ -219,8 +219,8 @@ describe('PT1: a travessia de pedras', () => {
     }
   });
 
-  it('o traço que o dedo ainda desenha, com a janela do mapa trocando no meio, atravessa igual', () => {
-    for (const s of [42, 7, 1]) for (const fase of FASES) {
+  it.each([42, 7, 1])('semente %i: o traço que o dedo ainda desenha, com a janela do mapa trocando no meio, atravessa igual', (s) => {
+    for (const fase of FASES) {
       const k = cena(s, 0, fase.porte), pts = traco(k, false, 1.5, 0.2), c = criatura(fase, pts[0]);
       const v: number[] = [];
       let n = 3, trocou = false, molhou = false;

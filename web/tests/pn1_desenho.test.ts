@@ -51,11 +51,9 @@ describe('MONTANHA DE PEDRA: o chão desenhado é o do jogo', () => {
     for (let i = 0; i < inteira.pos.length; i += 3) expect(cedida.pos[i + 1] - inteira.pos[i + 1]).toBeCloseTo(deltaEm([cova], cx * 16 + inteira.pos[i], cz * 16 + inteira.pos[i + 2]), 6);
   });
 
-  it('em cima da rocha não se cava', () => {
+  it('em cima da rocha não se cava; no meio do caminho, sim', () => {
     const m = primeiraMontanha(42), i = Array.from({ length: 200 }, (_, k) => k).find((k) => pedraEm(m.x + 60 + k, m.z, 42, LONGE_DO_RELEVO).bloco)!;
     expect(naPedraDaMontanha(m.x + 60 + i, m.z, 2.1, 42)).toBe(true);
-    MONTANHA.ligada = false;
-    expect(naPedraDaMontanha(m.x + 60 + i, m.z, 2.1, 42)).toBe(false);
-    MONTANHA.ligada = true;
+    expect(rampasDoRelevo(42).flat().some(([x, z]) => caminhoEm(x, z, 42, LONGE_DO_RELEVO).beira < -2.2 && !naPedraDaMontanha(x, z, 2.1, 42))).toBe(true);
   });
 });

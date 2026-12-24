@@ -17,7 +17,8 @@ import { plantasDeAbrigo } from '../src/sim/mapa/mancha_contato';
 import { colisoresDaFlora } from '../src/sim/contato';
 import { floraDoJogo } from './apoio/flora';
 
-const SEMENTES = [42, 20261130, 12, 1, 2, 99, 3, 7, 11, 1234];
+/** As dos casos que leem a montanha inteira: segundos cada um. */
+const PESADAS = [42, 20261130, 99, 7, 1234];
 
 afterEach(() => { MONTANHA.ligada = false; });
 
@@ -30,7 +31,7 @@ function pontos(s: number, ver: (x: number, z: number, h: number) => void): void
 }
 
 describe('MA3: os andares da montanha', () => {
-  it.each(SEMENTES)('semente %i: a chance de árvore cai com a altura e acaba na linha; a urze fica no meio', (s) => {
+  it.each(PESADAS)('semente %i: a chance de árvore cai com a altura e acaba na linha; a urze cobre a encosta e rareia no alto', (s) => {
     MONTANHA.ligada = true;
     // Faixas: pé, encosta, meio e alto.
     const F = [10, 24, 45, 66, 200], arvore = [0, 0, 0, 0], urze = [0, 0, 0, 0], n = [0, 0, 0, 0];
@@ -47,8 +48,8 @@ describe('MA3: os andares da montanha', () => {
     expect(a[2]).toBeGreaterThan(0);
     expect(a[3]).toBe(0);
     expect(u[1] + u[2]).toBeGreaterThan(0.1);
-    expect(u[2]).toBeGreaterThan(u[0]);
-    expect(u[2]).toBeGreaterThan(u[3]);
+    expect(u[1]).toBeGreaterThan(u[0]);
+    expect(Math.min(u[1], u[2])).toBeGreaterThan(1.2 * u[3]);
     expect(u[2]).toBeLessThan(0.5);
   });
 

@@ -15,7 +15,8 @@ import type { PlantaBeira } from './beira_plantas';
 import { coberturaDaMontanha, coberturaVazia } from './cobertura_montanha';
 import { noPeDaFormacao } from './formacoes_montanha';
 import { distAoSegmento } from '../rng';
-import { alturaProcedural } from './relevo';
+import { pedraEm } from './montanha_pedra';
+import { LONGE_DO_RELEVO, alturaProcedural } from './relevo';
 import { hash2, ruidoValor, smoothstep } from './ruido';
 import { travessiasNaArea } from './travessias_montanha';
 
@@ -118,7 +119,7 @@ export function beiraNoAlto(plantas: PlantaBeira[], semente: number): PlantaBeir
       if (p.tipo !== 'arbusto' || !encostaSemPlanta(p.x, p.z, semente, chao)) out.push(p);
       continue;
     }
-    if (Math.hypot(chao(p.x + 0.5, p.z) - chao(p.x - 0.5, p.z), chao(p.x, p.z + 0.5) - chao(p.x, p.z - 0.5)) > INGREME) continue;
+    if (Math.hypot(chao(p.x + 0.5, p.z) - chao(p.x - 0.5, p.z), chao(p.x, p.z + 0.5) - chao(p.x, p.z - 0.5)) > INGREME || pedraEm(p.x, p.z, semente, LONGE_DO_RELEVO).bloco) continue;
     const { margem } = coberturaDaMontanha(p.x, p.z, semente, chao, c);
     const fica = (1 - (margem ? margem.zona * margem.pedra : 0)) * (1 - BEIRA_FALTA * peso * smoothstep(BEIRA_RALA[0], BEIRA_RALA[1], alturaDaPlanta(p.x, p.z, semente)));
     if (hash2(Math.floor(p.x * 16), Math.floor(p.z * 16), S_BEIRA) < fica) out.push({ ...p, escala: p.escala * moitaNoAlto(p.x, p.z, semente) });

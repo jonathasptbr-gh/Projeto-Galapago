@@ -337,6 +337,7 @@ Arquivos: `sim/mapa/margem_montanha.ts`, `sim/mapa/travessias_montanha.ts`, `sim
   - **Miúdas** (`grupoDePedras`): de 3 a 8 em volta da pedra do meio da água, da grande sozinha na margem, da travessia e da margem de onde ela parte, mais rio acima; uma em quatro fica no fundo. Não barram, não fazem espuma e ficam fora do caminho dela.
   - No lago, a rocha nasce a até `PERTO_NO_LAGO` da margem, quase sempre. Fora da montanha, o seixo da beira (até `PEDRA_MEDIA`) é o de sempre.
 - **Travessias** (`travessiasDaMontanha`): de 2 a 5 pedras de topo chato, com vãos de até `VAO_PASSO`, que qualquer fase pula. Cada uma sai do eixo para um lado e tem altura, tamanho, giro e desenho próprios; se um vão passa do pulo, o desvio encolhe.
+  Os lugares saem do rio e do chão liso; a encosta de pedra e os blocos se abrem no corredor de cada uma (`chegadaDaTravessia`), e dos dois lados se chega a pé.
   O dado traz as pedras em ordem e as duas margens, e nenhuma outra pedra que barre nasce perto delas. O corpo o recebe com os colisores do chunk (`colisoresDasTravessias`) e pula de uma a outra ([contato](criatura.md#contato-e-pulo-automático-r7)).
 
 **Conferir:** ⚙ › TELEPORTE › **MONTANHA**, até MARGEM DE PEDRA, ENTRADA SUAVE, MARGEM COMUM e TRAVESSIA.

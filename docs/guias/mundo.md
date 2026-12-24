@@ -73,7 +73,7 @@ Uma montanha por semente, de ~120 u, longe do começo do jogo. O plano do bioma 
 - **Lugar** (`primeiraMontanha`): o encontro de três divisores mais perto da origem cujo disco de `RAIO_MACICO` não toca as 3×3 bacias do início. Os rios nascem nela e descem aos lagos do pé.
 - **Maciço liso** (`comMontanha`): sopé largo, um cume principal e dois ou três menores, com sulcos e cristas. Entra em `baseJogo`, antes da hidrografia: os rios são traçados sobre ele.
 - **Blocos** (`montanha_pedra`, `blocos_pedra`): pedras convexas enterradas umas nas outras: as grandes tomam o paredão, as menores fazem o contorno. Debaixo há um miolo (`chaoDoMiolo`); o chão é o mais alto dos dois (`paredaoEm`), somado **depois** da água.
-- **Caminhos** (`caminhosDaMontanha`): três trilhas gramadas vão do cume ao pé entre patamares, degraus e paredes. Por elas se sobe a pé, sem pular, e nenhuma pedra as fecha. O capim nasce também nas juntas (`matoDoBloco`).
+- **Caminhos** (`caminhosDaMontanha`): três trilhas gramadas vão do cume ao pé entre patamares, degraus e paredes. Por elas se sobe a pé, sem pular, nenhuma pedra as fecha, e onde duas se cruzam a altura é uma só. O capim nasce também nas juntas (`matoDoBloco`).
 - **Rios na encosta** (`pesoDaMontanha`): a água só desce e corre no fundo de um vale, sem baixada cheia, garganta nem barranco; nas bacias dos rios dela, a baixada é [encaixada](agua.md).
   - **Caminho:** andar por cima de espigão e atravessar pedra dura custa caro (`espinhaDoVale`): o rio procura a dobra da encosta e dá voltas.
   - **Nascente:** se o caminho passa por chão mais baixo que o destino ou volta a subir mais de `LOMBADA`, o rio nasce depois dali. Dois rios não correm lado a lado (`encontroDosRios`): o que encosta no principal deságua nele, e o que encosta em outro não nasce.
@@ -91,7 +91,7 @@ Uma montanha por semente, de ~120 u, longe do começo do jogo. O plano do bioma 
 - **Plantas:** o capim do alto é curto (`porteDaGrama`), menos no bolsão abrigado, e amarelo (`tomDoAlto`); as outras rareiam por andares ([flora](flora.md#onde-cada-planta-nasce)). Nenhuma árvore nasce acima de `LINHA_ARVORE_MONTANHA`, e nenhuma planta de chão acima de 30° (`encostaSemPlanta`).
 - **Rocha da parede** (`rochaDaMontanha`, em `rocha_montanha_view.ts`), a mesma no chão e na rocha grande, sem costura: projetada de lado, em estratos ou, no granito, em placas claras. Com a altura, clareiam e esfriam. A soma dos pesos do vértice diz quanto é montanha (`SOMA_NA_MONTANHA`).
   - A pedra solta por cima do chão é o [chão de pedras](render.md#chão-de-pedras).
-- **TELEPORTE › MONTANHA** alterna os `NOMES_DA_MONTANHA`: pé e borda do gigante, cume, rampa, água e margens. **FORMAÇÕES DA MONTANHA** (`lugaresDasFormacoes`): cada gigante, um pináculo, um arco e uma laje; na outra volta, outros. Sem o plano do Worker, esperam.
+- **TELEPORTE › MONTANHA** alterna os `NOMES_DA_MONTANHA`: pé e borda do gigante, cume, rampa, água e margens. **FORMAÇÕES DA MONTANHA** (`lugaresDasFormacoes`): cada gigante, um pináculo, um arco e uma laje; na outra volta, outros. A procura é num Worker (`PedidoLugar`).
 
 **Armadilhas:**
 

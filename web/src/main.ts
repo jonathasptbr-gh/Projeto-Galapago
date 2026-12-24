@@ -83,7 +83,7 @@ import { alturaDaLajeEm, lajeSob, versaoDasLajes } from './sim/mapa/lajes_montan
 import { PedrasSoltasView } from './chao_pedras_view';
 
 import { lugarDaLamina } from './sim/mapa/lamina_beira';
-import { NOMES_DA_MONTANHA, lugarDaMontanha, lugaresDasFormacoes } from './sim/mapa/lugares_montanha';
+import { NOMES_DA_MONTANHA, lugarDaMontanha, type LugarDaFormacao } from './sim/mapa/lugares_montanha';
 import { lugarDoRelevo, type FormaDoRelevo } from './sim/mapa/lugares_relevo';
 import { PARADAS_DA_SERRA, lugarDaSerra } from './sim/mapa/lugares_serra';
 import { lugarNaMata, MATA_LUGAR, MEIO_LONGE_AGUA, monteMaisPerto } from './sim/mapa/lugares_mata';
@@ -128,7 +128,7 @@ import { herdarSobreposicao, type Herdado } from './sim/continuidade';
 import type { MapaGerado } from './sim/mapa/janela';
 import { GerenciadorJanela, MARGEM_JANELA, origemDaJanela } from './sim/mapa/gerenciador';
 import { ALTURA_JANELA, LARGURA_JANELA, TAMANHO_CHUNK } from './sim/mapa/campo';
-import type { MensagemFormas, PedidoFormas } from './prefetch_worker';
+import type { MensagemFormas, MensagemLugar, PedidoFormas, PedidoLugar } from './prefetch_worker';
 import { pedrasAltasDa, receberFormas, type FormasDaMontanha, type PedraAlta } from './sim/mapa/formacoes_montanha';
 import { pedirPreparoDoBoot, type PreparoBoot, type WorkerPreparo } from './preparo_boot';
 import { MARGEM_BACIAS, alturaVisivelPeloTeto, copasDeBuffer, type CopaParticula } from './sim/mapa/estatico_janela';
@@ -287,7 +287,7 @@ import {
 import { criarCenarioVivoView, type CenarioVivoView, type MundoCenaView } from './cenario_vivo_view';
 import { lugarDaCena, troncoDoEsquilo, type TroncoCena } from './sim/cenario_vivo';
 import type { UniformesVentoPorte } from './pendulo_view';
-import { biomaNoPonto } from './sim/flora_f2';
+import { biomaNaJanela } from './sim/flora_f2';
 import { juncoMaisPerto } from './sim/mapa/abrigo_junco';
 import { abrigoMaisPerto, type PlantaChao } from './sim/mapa/mancha_contato';
 import { atualizarSolDaMancha } from './mancha_contato_view';
@@ -405,7 +405,7 @@ const tomDaBarra = criarTomDaBarra({
   bioma: () => {
     if (!corpo || !mapaJanela) return null;
     const l = localDe(corpo.pos);
-    return biomaNoPonto(l.x, l.y, mapaJanela.semente);
+    return biomaNaJanela(mapaJanela, l.x, l.y);
   },
 });
 /** E1: vida e necessidades; a morte guarda as edições e recomeça na origem da semente. */
@@ -1447,7 +1447,8 @@ function pedrasAltasPerto(pos: { x: number; y: number }): PedraAlta[] {
   }
   if (!m.montanha) return out;
   if (altasDaMontanha?.de !== m.montanha) {
-    altasDaMontanha = { de: m.montanha, pedras: m.montanha.formacoes.flatMap((f) => pedrasAltasDa(f, (x, z) => alturaDoLeito(m, x, z))) };
+    // Só as que a janela tem: o chão das outras teria de ser feito aqui, a frio, e travava a chegada por segundos.
+    altasDaMontanha = { de: m.montanha, pedras: m.montanha.formacoes.filter((f) => !naoSeDesenha(f.x, f.z)).flatMap((f) => pedrasAltasDa(f, chao)) };
   }
   return out.concat(altasDaMontanha.pedras);
 }
@@ -1862,7 +1863,7 @@ const mundoMicro: MundoMicroView = {
     }
     return melhor;
   },
-  bioma: (x, z) => (mapaJanela ? biomaNoPonto(x, z, mapaJanela.semente) : 'planicie'),
+  bioma: (x, z) => (mapaJanela ? biomaNaJanela(mapaJanela, x, z) : 'planicie'),
   lago: (x, z) => !!mapaJanela && aguaComBordaEm(x, z, mapaJanela.semente).agua?.tipo === 'lago',
   // As pedras grandes na água: o peixe se esconde no vão entre duas.
   pedras: (x, z, raio) => {
@@ -3051,47 +3052,39 @@ const PARADA_MONTANHA = { pe: 'NO PÉ DO PAREDÃO', borda: 'NA BORDA DO PAREDÃO
 /** O giro que põe a câmera atrás de quem olha para `olhar`. */
 const yawAtrasDe = (olhar: readonly [number, number]): number => Math.atan2(-olhar[0], -olhar[1]);
 const PARADA_FORMACAO = { gigante: 'PAREDÃO GIGANTE', pinaculo: 'PINÁCULO', arco: 'ARCO', laje: 'LAJE' } as const;
-function botaoDaMontanha(id: string, titulo: string, proximo: (semente: number) => { x: number; z: number; olhar: readonly [number, number]; rotulo: string }): void {
+function botaoDaMontanha(id: string, titulo: string, proximo: (semente: number) => Promise<{ x: number; z: number; olhar: readonly [number, number]; rotulo: string } | null>): void {
   let esperando = false;
   document.getElementById(id)?.addEventListener('click', (ev) => {
     const b = ev.currentTarget as HTMLElement;
-    if (!corpo || !mapaJanela) return;
-
-    if (esperando) return;
+    if (!corpo || !mapaJanela || esperando) return;
     esperando = true;
-    const levar = (): void => {
+    b.textContent = `${titulo}: PROCURANDO…`;
+    // O plano ainda no Worker: espera por ele, sem fazer a conta (segundos) de novo.
+    const semente = mapaJanela.semente;
+    void (planoNoWorker ?? Promise.resolve()).then(() => proximo(semente)).catch(() => null).then((p) => {
       esperando = false;
-      if (!corpo || !mapaJanela) return;
-      const p = proximo(mapaJanela.semente);
+      if (!p) b.textContent = `${titulo}: NÃO ACHOU, TOQUE DE NOVO`;
+      if (!p || !corpo || !mapaJanela) return;
       porNoPonto(p.x, p.z);
       corpo.olhar = v2(p.olhar[0], p.olhar[1]);
       rig.yaw = yawAtrasDe(p.olhar);
       b.textContent = `${titulo}: ${p.rotulo} · CHEGANDO`;
-    };
-    // É longe: a busca do lugar pode segurar o quadro, e o rótulo avisa antes.
-    const avisar = (): void => {
-      b.textContent = `${titulo}: LEVANDO…`;
-      setTimeout(levar, 60);
-    };
-    // O plano ainda no Worker: espera por ele, sem fazer a conta (segundos) aqui.
-    if (planoNoWorker) {
-      b.textContent = `${titulo}: PROCURANDO…`;
-      void planoNoWorker.then(avisar);
-    } else avisar();
+    });
   });
 }
 let paradaMontanha = 0;
-botaoDaMontanha('testePeMontanha', 'MONTANHA', (semente) => {
-  let p = null;
-  while (!p) p = lugarDaMontanha(semente, NOMES_DA_MONTANHA[paradaMontanha++ % NOMES_DA_MONTANHA.length]);
+botaoDaMontanha('testePeMontanha', 'MONTANHA', async (semente) => {
+  const N = NOMES_DA_MONTANHA, p = (await procurarNaMontanha({ lugarDe: semente, nomes: [...N.slice(paradaMontanha), ...N.slice(0, paradaMontanha)] }))?.lugar;
+  if (!p) return null;
+  paradaMontanha = (N.indexOf(p.nome) + 1) % N.length;
   return { ...p, rotulo: PARADA_MONTANHA[p.nome] };
 });
 // A lista de cada volta: na seguinte, outro pináculo, outro arco, outra laje.
-let formacoesAVer: ReturnType<typeof lugaresDasFormacoes> = [], voltaDasFormacoes = 0;
-botaoDaMontanha('testeFormacoes', 'FORMAÇÕES', (semente) => {
-  if (!formacoesAVer.length) formacoesAVer = lugaresDasFormacoes(semente, voltaDasFormacoes++);
-  const p = formacoesAVer.shift()!;
-  return { ...p, rotulo: `${PARADA_FORMACAO[p.nome]} · ${p.granito ? 'GRANITO' : 'ROCHA EM CAMADAS'}` };
+let formacoesAVer: LugarDaFormacao[] = [], voltaDasFormacoes = 0;
+botaoDaMontanha('testeFormacoes', 'FORMAÇÕES', async (semente) => {
+  if (!formacoesAVer.length) formacoesAVer = (await procurarNaMontanha({ lugarDe: semente, volta: voltaDasFormacoes++ }))?.formacoes ?? [];
+  const p = formacoesAVer.shift();
+  return p ? { ...p, rotulo: `${PARADA_FORMACAO[p.nome]} · ${p.granito ? 'GRANITO' : 'ROCHA EM CAMADAS'}` } : null;
 });
 // RT8 (TELEPORTE › LUGARES): a colina, o barranco e a ravina mais perto dela; cada toque, outro lugar.
 for (const [botao, nome, forma] of [['testeColina', 'LEVAR A UMA COLINA', 'colina'], ['testeBarranco', 'LEVAR A UM BARRANCO', 'barranco'],
@@ -3677,6 +3670,19 @@ function novoWorkerPreparo(): Worker {
  * montanha, andando ou pelo TELEPORTE, já as encontra prontas.
  */
 let formasProntas: MensagemFormas | null = null;
+/** Procura um lugar da montanha num Worker à parte (na thread principal travaria o jogo por segundos); `null` se ele falhar. */
+function procurarNaMontanha(pedido: PedidoLugar): Promise<MensagemLugar | null> {
+  return new Promise((ok) => {
+    const w = novoWorkerPreparo(), acabar = (r: MensagemLugar | null): void => {
+      w.terminate();
+      ok(r);
+    };
+    w.onmessage = (ev: MessageEvent<MensagemLugar>) => acabar(ev.data);
+    w.onerror = () => acabar(null);
+    if (formasProntas) w.postMessage(formasProntas);
+    w.postMessage(pedido);
+  });
+}
 /** Cumprida quando o Worker responde ou falha; null: não há o que esperar. */
 let planoNoWorker: Promise<void> | null = null;
 const workersDoPreparo = new Set<Worker>();

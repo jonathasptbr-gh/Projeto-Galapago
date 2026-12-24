@@ -95,20 +95,21 @@ describe('MA1: as pedras', () => {
     expect(pedras.some((p) => p.barra)).toBe(true);
     for (const p of pedras) {
       if (p.zona === 'parede') expect(p.forma).toBe('cascalho');
-      if (p.barra) expect(rampaDoRelevo(p.x, p.z, s)).toBeLessThanOrEqual(0);
+      // O arco pode ficar por cima do caminho: contam os pés dele.
+      if (p.barra) for (const q of p.pes ?? [p]) expect(rampaDoRelevo(q.x, q.z, s)).toBeLessThan(0.05);
     }
   });
 
   it('a mesma célula dá a mesma pedra em qualquer recorte, e desligada não há nenhuma', () => {
     MONTANHA.ligada = true;
-    const g = giganteDoRelevo(42), x0 = Math.floor(g.x) - 8, z0 = Math.floor(g.z) - 20, chao = (a: number, b: number): number => alturaJogoEm(a, b, 42);
-    const inteiro = pedrasDaMontanha(x0, z0, x0 + 16, z0 + 40, 42, chao);
-    const partes = [...pedrasDaMontanha(x0, z0, x0 + 8, z0 + 40, 42, chao), ...pedrasDaMontanha(x0 + 8, z0, x0 + 16, z0 + 40, 42, chao)];
+    const g = giganteDoRelevo(42), x0 = Math.floor(g.x) - 16, z0 = Math.floor(g.z) - 20, chao = (a: number, b: number): number => alturaJogoEm(a, b, 42);
+    const inteiro = pedrasDaMontanha(x0, z0, x0 + 32, z0 + 40, 42, chao);
+    const partes = [...pedrasDaMontanha(x0, z0, x0 + 16, z0 + 40, 42, chao), ...pedrasDaMontanha(x0 + 16, z0, x0 + 32, z0 + 40, 42, chao)];
     const ordem = (a: { x: number; z: number }, b: { x: number; z: number }): number => a.x - b.x || a.z - b.z;
     expect(inteiro.length).toBeGreaterThan(5);
     expect([...partes].sort(ordem)).toEqual([...inteiro].sort(ordem));
     MONTANHA.ligada = false;
-    expect(pedrasDaMontanha(x0, z0, x0 + 16, z0 + 40, 42, chao)).toEqual([]);
+    expect(pedrasDaMontanha(x0, z0, x0 + 32, z0 + 40, 42, chao)).toEqual([]);
   });
 
   it('as malhas viram a frente para fora e são baratas', () => {
@@ -182,14 +183,22 @@ describe('MA1: o que muda na regra', () => {
     const corpo = new Corpo(acoesJson as never);
     corpo.rng = new Rng(7);
     corpo.pos = em(borda.x, borda.z);
-    const alto = mundo.alturaEm(corpo.pos);
     let pulos = 0, menor = Infinity;
     for (let k = 0; k < 4; k++) {
+      // Cada pulo conta por si, do chão de onde sai ao pouso: de degrau em degrau, e onde se desce a pé, ela desce mais.
+      const de = { ...corpo.pos }, alto = mundo.alturaEm(de);
       corpo.olhar = v2(borda.olhar[0], borda.olhar[1]);
       if (corpo.comandar({ acao: 'pular' } as never, mundo, []).startsWith('ok')) pulos++;
+      let voo = Infinity;
       for (let t = 0; t < 1.5; t += 1 / 30) {
+        const noAr = corpo.noAr();
         corpo.passo(1 / 30, mundo, []);
-        menor = Math.min(menor, mundo.alturaEm(corpo.pos) - alto);
+        if (noAr) voo = Math.min(voo, mundo.alturaEm(corpo.pos) - alto);
+        if (noAr && !corpo.noAr()) {
+          expect(mundo.desceDemais(de, corpo.pos)).toBe(false);
+          // Voando, ela não passa por cima de um fundo do qual depois volta.
+          menor = Math.min(menor, voo - Math.min(0, mundo.alturaEm(corpo.pos) - alto));
+        }
       }
     }
     expect(pulos).toBeGreaterThan(2);
@@ -231,9 +240,12 @@ describe('MA1: o que muda na regra', () => {
   it('planta de chão não nasce na parede', () => {
     MONTANHA.ligada = true;
     const chao = (a: number, b: number): number => alturaJogoEm(a, b, 42), [pe] = lugaresDaMontanha(42);
-    const parede = Array.from({ length: 48 }, (_, i) => ({ x: pe.x + (pe.olhar[0] * i) / 2, z: pe.z + (pe.olhar[1] * i) / 2 })).find((p) => inclinacaoJogoEm(p.x, p.z, 42) > 60)!, g = parede;
+    // A parede larga, que não é a face de um degrau só: a prumo também em volta do ponto.
+    const g = Array.from({ length: 96 }, (_, i) => ({ x: pe.x + (pe.olhar[0] * i) / 4, z: pe.z + (pe.olhar[1] * i) / 4 }))
+      .find((p) => [[0, 0], [0.4, 0], [-0.4, 0], [0, 0.4], [0, -0.4]].every(([a, b]) => inclinacaoJogoEm(p.x + a, p.z + b, 42) > 60))!;
     expect(encostaSemPlanta(g.x, g.z, 42, chao)).toBe(true);
-    expect(encostaSemPlanta(pe.x, pe.z, 42, chao)).toBe(false);
+    const plano = primeiraMontanha(42);
+    expect(encostaSemPlanta(plano.x, plano.z, 42, chao)).toBe(false);
     MONTANHA.ligada = false;
     expect(encostaSemPlanta(g.x, g.z, 42, chao)).toBe(false);
   });

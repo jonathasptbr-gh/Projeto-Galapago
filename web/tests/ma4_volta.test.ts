@@ -6,4 +6,4 @@ import { provarVolta } from './apoio/volta_montanha';
  */
 // Prenderam enquanto a regra era escrita: uma pela parede, duas por um canto de chão entre a pedra e a queda; a 6 e a
 // 1234, por um patamar grande cercado de parede, que hoje a regra do pulo recusa.
-provarVolta([20261130, 1234, 21, 6]);
+provarVolta([20261130, 1234, 21, 6, 99]);

@@ -82,6 +82,9 @@ const ANDAR = 9;
 const PAREDE: readonly [number, number] = [0.4, 0.82];
 /** Largura (u) de chão vivo na beira d'água, e até onde (u) a encosta dali não tem andar. */
 const BEIRA: readonly [number, number] = [2.6, 6];
+/** Na chegada à travessia de pedras a encosta se abre: de quantos u do corredor em diante ela volta, e onde está inteira; e até quantos u da água isso se confere. */
+const CORREDOR: readonly [number, number] = [1.2, 4];
+const CORREDOR_ATE = 10;
 const JUNTO_DA_AGUA: readonly [number, number] = [5, 16];
 /** O desnível (u) para trás ou para a frente do bloco que faz do lugar um pé ou uma beira de parede. */
 const DEGRAU = 1.3;
@@ -209,27 +212,40 @@ function tracar(semente: number, longe: LongeDaAgua, k: number, rumo: number, la
 /** A altura e a largura do caminho ao longo do traço. */
 function nivelar(semente: number, longe: LongeDaAgua, k: number, { x: xs, z: zs, voltas }: Traco, outros: readonly Caminho[]): Caminho {
   const s0 = sal(S, semente), h = (q: number): number => hash2(k, q, s0), chao = (x: number, z: number): number => longe.chao(x, z, semente);
-  const n = xs.length, alto = Float64Array.from(xs, (_, i) => chao(xs[i], zs[i])), meia = new Float64Array(n);
+  const n = xs.length, encosta = Float64Array.from(xs, (_, i) => chao(xs[i], zs[i])), meia = new Float64Array(n);
   const clareiras: number[] = [...voltas];
   for (let i = 1, proxima = ENTRE_CLAREIRAS[0]; i < n; i++) if (i * PASSO_DO_TRACO > proxima) { clareiras.push(i); proxima += ENTRE_CLAREIRAS[0] + (ENTRE_CLAREIRAS[1] - ENTRE_CLAREIRAS[0]) * h(3000 + i); }
   // A clareira é um patamar.
-  for (const c of clareiras) for (let i = Math.max(0, c - 4); i <= Math.min(n - 1, c + 4); i++) alto[i] = chao(xs[c], zs[c]);
+  for (const c of clareiras) for (let i = Math.max(0, c - 4); i <= Math.min(n - 1, c + 4); i++) encosta[i] = chao(xs[c], zs[c]);
   // Junto da água o chão é o dela, e no encontro com outro caminho é o dele: este desce ou sobe até lá.
+  const pontos: Array<{ i: number; y: number; perto: number }> = [];
   for (let i = 0; i < n; i++) {
     let y = longe(xs[i], zs[i], 3, semente) < 3 ? chao(xs[i], zs[i]) : NaN, perto = ENCONTRO;
     for (const o of outros) for (let j = 0; j < o.x.length; j++) { const d = Math.hypot(o.x[j] - xs[i], o.z[j] - zs[i]); if (d < perto) { perto = d; y = o.h[j]; } }
-    if (y === y) for (let j = Math.max(0, i - 40); j < Math.min(n, i + 41); j++) {
+    if (y === y) pontos.push({ i, y, perto });
+  }
+  const levar = (lista: typeof pontos): Float64Array => {
+    const alto = Float64Array.from(encosta);
+    for (const { i, y } of lista) for (let j = Math.max(0, i - 40); j < Math.min(n, i + 41); j++) {
       const d = Math.abs(i - j) * PASSO_DO_TRACO * DESCE_MAX * 0.9;
       alto[j] = Math.max(y - d, Math.min(y + d, alto[j]));
     }
+    alto[0] = chao(xs[0], zs[0]);
+    // A altura é a da encosta, sem subir nem descer mais que `DESCE_MAX`.
+    for (let v = 0; v < 2; v++) {
+      for (let i = 1; i < n; i++) alto[i] = Math.max(alto[i - 1] - DESCE_MAX * PASSO_DO_TRACO, Math.min(alto[i - 1] + DESCE_MAX * PASSO_DO_TRACO, alto[i]));
+      for (let i = n - 2; i > 0; i--) alto[i] = Math.max(alto[i + 1] - DESCE_MAX * PASSO_DO_TRACO, Math.min(alto[i + 1] + DESCE_MAX * PASSO_DO_TRACO, alto[i]));
+    }
+    return alto;
+  };
+  /** O maior desnível (u) onde este caminho cruza outro: ali um cortaria o outro. */
+  const degrau = (alto: Float64Array): number => pontos.reduce((g, p) => (p.perto < APERTADO ? Math.max(g, Math.abs(alto[p.i] - p.y)) : g), 0);
+  let alto = levar(pontos);
+  if (degrau(alto) > OUTRO_NIVEL) {
+    // O trecho paralelo, mais longe, desfez o encontro: o mais perto por último, que é o que vale.
+    const outro = levar([...pontos].sort((a, b) => b.perto - a.perto));
+    if (degrau(outro) < degrau(alto)) alto = outro;
   }
-  alto[0] = chao(xs[0], zs[0]);
-  // A altura é a da encosta, sem subir nem descer mais que `DESCE_MAX`.
-  for (let v = 0; v < 2; v++) {
-    for (let i = 1; i < n; i++) alto[i] = Math.max(alto[i - 1] - DESCE_MAX * PASSO_DO_TRACO, Math.min(alto[i - 1] + DESCE_MAX * PASSO_DO_TRACO, alto[i]));
-    for (let i = n - 2; i > 0; i--) alto[i] = Math.max(alto[i + 1] - DESCE_MAX * PASSO_DO_TRACO, Math.min(alto[i + 1] + DESCE_MAX * PASSO_DO_TRACO, alto[i]));
-  }
-
 
   for (let i = 0; i < n; i++) meia[i] = LARGO[0] + (LARGO[1] - LARGO[0]) * ruidoValor(i / 9, k, s0 + 5);
   for (const c of clareiras) {
@@ -365,14 +381,15 @@ function chaoVivo(c: NoCaminho, h: number, agua: number): number {
 }
 
 /** Quanto (0..1) o ponto é encosta de pedra: fora do caminho, da beira d'água e do campo do pé. */
-function encostaAli(w: Mundo, x: number, z: number, semente: number, c: NoCaminho, agua: number): number {
+function encostaAli(w: Mundo, x: number, z: number, semente: number, c: NoCaminho, agua: number, longe: LongeDaAgua): number {
   const s0 = sal(S + 1, semente), pe = ROCHA_DE + ROCHA_RUIDO * (ruidoValor(x / 26, z / 26, s0) - 0.5) + 3 * (ruidoValor(x / 7, z / 7, s0 + 1) - 0.5);
   let q = smoothstep(pe - 1, pe + 5, somaDaMontanha(x, z, semente));
   if (q <= 0) return 0;
   q *= entrePernas(w, x, z, c) ? smoothstep(APERTADO, APERTADO + 1, c.meio) : smoothstep(0.3, 2.6, c.beira);
   if (q <= 0) return 0;
   const beira = BEIRA[0] + (BEIRA[1] - BEIRA[0]) * smoothstep(0.35, 0.75, ruidoValor(x / 19, z / 19, s0 + 2));
-  return q * smoothstep(beira, beira + 3, agua);
+  q *= smoothstep(beira, beira + 3, agua);
+  return q > 0 && agua < CORREDOR_ATE ? q * smoothstep(CORREDOR[0], CORREDOR[1], longe.chegada(x, z, semente)) : q;
 }
 
 /** A altura da encosta em andares: o patamar quase plano e a parede. */
@@ -396,7 +413,7 @@ function noDoMiolo(w: Mundo, x: number, z: number, semente: number, longe: Longe
   // Fora da montanha o chão é o de sempre, ponto a ponto.
   const c = noCaminho(w, x, z), [h, agua] = somaDaMontanha(x, z, semente) > ROCHA_DE - ROCHA_RUIDO ? chaoEAgua(w, x, z, semente, longe) : [longe.chao(x, z, semente), daAgua(w, x, z, LONGE_MESMO, semente, longe)], vivo = chaoVivo(c, h, agua);
   if (somaDaMontanha(x, z, semente) <= 0) return vivo;
-  const q = encostaAli(w, x, z, semente, c, agua);
+  const q = encostaAli(w, x, z, semente, c, agua, longe);
   if (q <= 0) return vivo;
   const seco = smoothstep(JUNTO_DA_AGUA[0], JUNTO_DA_AGUA[1], agua);
   let y = h + (andar(x, z, h, sal(S + 2, semente)) - h) * seco;
@@ -558,7 +575,7 @@ function fazer(w: Mundo, porte: number, i: number, j: number, semente: number, l
   // O que taparia caminho ou água afasta-se morro acima e encolhe, até caber; ou falta.
   const naMargem = porte < 2 && (tapa || h(19) < NA_MARGEM), livre = (a: number, b: number, q: number): boolean => {
     const c = noCaminho(w, a, b);
-    return (c.beira > 0.85 * q || (porte < 2 && lugar !== 'parede' && c.meio > q + NA_TRILHA) || (lugar === 'parede' && porte < 2 && c.meio > q + NA_TRILHA && (c.beira > 0 || entrePernas(w, a, b, c)))) && (daAgua(w, a, b, q + 1.4, semente, longe) >= q + 1.2 || (naMargem && longe(a, b, q + 1.4, semente) >= (naLinha ? 0.1 : 0.55 * q) && (naLinha || noSeco(a, b, q, (u, v) => longe.nivel(u, v, semente))) && longe.passo(a, b, semente) > q + 0.9));
+    return (c.beira > 0.85 * q || (porte < 2 && lugar !== 'parede' && c.meio > q + NA_TRILHA) || (lugar === 'parede' && porte < 2 && c.meio > q + NA_TRILHA && (c.beira > 0 || entrePernas(w, a, b, c)))) && (daAgua(w, a, b, q + 1.4, semente, longe) >= q + 1.2 || (naMargem && longe(a, b, q + 1.4, semente) >= (naLinha ? 0.1 : 0.55 * q) && (naLinha || noSeco(a, b, q, (u, v) => longe.nivel(u, v, semente))) && longe.passo(a, b, semente) > q + 0.9)) && (daAgua(w, a, b, CORREDOR_ATE, semente, longe) >= CORREDOR_ATE || longe.chegada(a, b, semente) > Math.min(5.9, q + 0.9));
   };
   for (let t = 0; !livre(x, z, r); t++) {
     if (t === 4) return semLugar();
@@ -734,5 +751,5 @@ export const caminhoEm = (x: number, z: number, semente: number, longe: LongeDaA
 /** Quanto (0..1) o ponto é encosta de pedra. */
 export function encostaDePedra(x: number, z: number, semente: number, longe: LongeDaAgua): number {
   const w = mundoDe(semente, longe);
-  return encostaAli(w, x, z, semente, noCaminho(w, x, z), daAgua(w, x, z, LONGE_MESMO, semente, longe));
+  return encostaAli(w, x, z, semente, noCaminho(w, x, z), daAgua(w, x, z, LONGE_MESMO, semente, longe), longe);
 }

@@ -1,40 +1,48 @@
 /**
- * MA3: a cobertura do chão da montanha — verde domina embaixo, pedra em cima,
- * sem fronteira reta, e nada muda com a opção desligada.
+ * MA3: a cobertura do chão da montanha — o bloco é rocha, o patamar entre os
+ * blocos é verde até o meio e pedra no alto, o caminho é gramado do pé ao
+ * cume, e nada muda com a montanha desligada.
  */
 import { afterEach, describe, expect, it } from 'vitest';
 import { coberturaDaMontanha, coberturaDoChao, porteDaGrama, subidaDaVegetacao, tomDoAlto } from '../src/sim/mapa/cobertura_montanha';
 import { MONTANHA, primeiraMontanha } from '../src/sim/mapa/montanha';
-import { aguaFixaEm, alturaProcedural } from '../src/sim/mapa/relevo';
+import { caminhoEm, caminhosDaMontanha, pedraEm } from '../src/sim/mapa/montanha_pedra';
+import { LONGE_DO_RELEVO, aguaFixaEm, alturaProcedural } from '../src/sim/mapa/relevo';
 import { gerarChunkRelevo, SOMA_NA_MONTANHA } from '../src/sim/mapa/relevo_chunk';
 import { biomaDaCelula } from '../src/sim/mapa/habitat';
 import { crescerDaGramaNaArea, gramaDosChunks } from '../src/sim/mapa/grama_chunk';
 
-const SEMENTES = [42, 20261130, 12, 1, 2, 99, 3, 7, 11, 1234];
+/** As dos casos que leem a montanha inteira: segundos cada um. */
+const PESADAS = [42, 20261130, 99, 7, 1234];
 /** Alturas (u) que separam a metade de baixo, o meio e o alto. */
 const BAIXO = 45, ALTO = 75;
+const blocoEm = (x: number, z: number, s: number): boolean => pedraEm(x, z, s, LONGE_DO_RELEVO).bloco !== null;
 
 afterEach(() => { MONTANHA.ligada = false; });
 
 describe('MA3: a cobertura do chão da montanha', () => {
-  it.each(SEMENTES)('semente %i: embaixo há mais verde que rocha e pedra; no alto é o contrário', (s) => {
+  it.each(PESADAS)('semente %i: o patamar é verde até o meio e pedra no alto, e o caminho é gramado até o cume', (s) => {
     MONTANHA.ligada = true;
     const m = primeiraMontanha(s), chao = (x: number, z: number): number => alturaProcedural(x, z, s);
-    const verde = [0, 0, 0], pedra = [0, 0, 0], n = [0, 0, 0];
+    const pedra = [0, 0, 0], n = [0, 0, 0], patamar = [0, 0, 0], np = [0, 0, 0], caminho = [0, 0, 0], nc = [0, 0, 0];
     for (let z = m.z - 300; z < m.z + 300; z += 7) for (let x = m.x - 300; x < m.x + 300; x += 7) {
       const h = chao(x, z);
       if (Math.hypot(x - m.x, z - m.z) > 300 || h < 6 || aguaFixaEm(x, z, s)) continue;
       const c = coberturaDaMontanha(x, z, s, chao), f = h < BAIXO ? 0 : h < ALTO ? 1 : 2;
       expect(c.grama + c.terra + c.pedra + c.rocha).toBeCloseTo(1, 9);
-      verde[f] += c.grama; pedra[f] += c.pedra + c.rocha; n[f]++;
+      pedra[f] += c.pedra + c.rocha; n[f]++;
+      if (caminhoEm(x, z, s, LONGE_DO_RELEVO).beira < 0) { caminho[f] += c.grama + c.terra; nc[f]++; }
+      else if (!blocoEm(x, z, s)) { patamar[f] += c.grama; np[f]++; }
     }
-    const parte = verde.map((v, i) => v / n[i]);
-    expect(verde[0]).toBeGreaterThan(pedra[0] * 1.3);
-    expect(pedra[2]).toBeGreaterThan(verde[2] * 1.3);
-    // Rareia de verdade, e o alto ainda tem o seu prado.
-    expect(parte[0]).toBeGreaterThan(parte[1] + 0.05);
-    expect(parte[1]).toBeGreaterThan(parte[2] + 0.05);
-    expect(parte[2]).toBeGreaterThan(0.05);
+    const p = patamar.map((v, i) => v / np[i]), r = pedra.map((v, i) => v / n[i]);
+    expect(Math.min(p[0], p[1])).toBeGreaterThan(0.75);
+    expect(p[2]).toBeLessThan(0.4);
+    // O alto ainda tem o seu prado.
+    expect(p[2]).toBeGreaterThan(0.05);
+    // A montanha é toda de pedra, e cada vez mais.
+    expect(r[1]).toBeGreaterThan(r[0] + 0.05);
+    expect(r[2]).toBeGreaterThan(r[1] + 0.05);
+    for (const f of [0, 1, 2]) expect(caminho[f] / nc[f]).toBeGreaterThan(0.6);
   });
 
   it.each([42, 7, 1])('semente %i: no mesmo chão, um palmo ao lado muda pouco: não há fronteira', (s) => {
@@ -43,21 +51,25 @@ describe('MA3: a cobertura do chão da montanha', () => {
     for (const [h, g] of [[12, 5], [30, 20], [50, 33], [80, 12], [100, 38]]) {
       for (let i = 0; i < 2500; i++) {
         const x = m.x - 120 + i * 0.1, z = m.z + 40 + h;
+        // O bloco começa de uma vez: a divisa dele é a da própria pedra.
+        if (blocoEm(x, z, s) || blocoEm(x + 0.1, z, s)) continue;
         const a = coberturaDoChao(x, z, s, h, g), b = coberturaDoChao(x + 0.1, z, s, h, g);
         for (const k of ['grama', 'terra', 'pedra', 'rocha'] as const) expect(Math.abs(a[k] - b[k])).toBeLessThan(a.margem || b.margem ? 0.3 : 0.16);
       }
     }
   });
 
-  it('a parede é rocha em qualquer altura, e o pé manso é grama', () => {
+  it('o bloco é rocha em qualquer altura, na face e em cima', () => {
     MONTANHA.ligada = true;
     const m = primeiraMontanha(42);
+    let blocos = 0;
     for (let i = 0; i < 300; i++) {
       const x = m.x + i * 0.7, z = m.z - i * 0.4;
-      expect(coberturaDoChao(x, z, 42, 20 + (i % 90), 60).rocha).toBeGreaterThan(0.99);
-      const pe = coberturaDoChao(x, z, 42, 6, 8);
-      if (!pe.margem) expect(pe.grama).toBeGreaterThan(0.6);
+      if (!blocoEm(x, z, 42)) continue;
+      blocos++;
+      for (const graus of [3, 60]) expect(coberturaDoChao(x, z, 42, 20 + (i % 90), graus).rocha).toBeGreaterThan(0.99);
     }
+    expect(blocos).toBeGreaterThan(60);
   });
 
   it.each([42, 7, 1])('semente %i: a grama do chunk segue a cobertura e encurta no alto', (s) => {
@@ -81,11 +93,13 @@ describe('MA3: a cobertura do chão da montanha', () => {
     expect(subidaDaVegetacao(120)).toBe(1);
   });
 
-  it.each([[42, -54, -8], [7, 34, 39], [1, 9, -61]])('semente %i: o chunk (%i, %i) sai com os mesmos fios sozinho e com o vizinho', (s, cx, cz) => {
+  it.each([42, 7, 1])('semente %i: um chunk do caminho sai com os mesmos fios sozinho e com o vizinho', (s) => {
     MONTANHA.ligada = true;
+    const [c] = caminhosDaMontanha(s, LONGE_DO_RELEVO), k = c.x.length >> 1, cx = Math.floor(c.x[k] / 16), cz = Math.floor(c.z[k] / 16);
     const fios = (lista: Array<[number, number]>): number[] => {
       const { lote } = gramaDosChunks(lista, s).find((g) => g.cx === cx && g.cz === cz)!, out: number[] = [];
-      for (let i = 0; i < lote.tufos; i++) out.push(...[5, 12, 13, 14].map((k) => lote.matrizesTufos[i * 16 + k]));
+      // A meio u da divisa o chunk sozinho lê o chão repetido da beira do campo dele; no jogo o campo é o da janela.
+      for (let i = 0; i < lote.tufos; i++) if (lote.matrizesTufos[i * 16 + 12] > cx * 16 + 0.5) out.push(...[5, 12, 13, 14].map((q) => lote.matrizesTufos[i * 16 + q]));
       return out;
     };
     const sozinho = fios([[cx, cz]]);

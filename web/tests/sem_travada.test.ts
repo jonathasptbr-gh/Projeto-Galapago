@@ -5,10 +5,13 @@
  * (`MundoMicro.entorno`), e nenhuma bacia é descrita na thread principal.
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { CenarioVivo } from '../src/sim/cenario_vivo';
+import { CenarioVivo, DEFS_CENA } from '../src/sim/cenario_vivo';
 import { ESPERA_BACIAS_S, EsperaBacias } from '../src/sim/espera_bacias';
 import { MARGEM_BACIAS } from '../src/sim/mapa/estatico_janela';
 import { baciasProntas, instalarBacias, trocarMemoriaHidro, type Bacia, type MemoriaHidro } from '../src/sim/mapa/hidrografia';
+import { biomaNaJanela, biomaNoPonto } from '../src/sim/flora_f2';
+import { gerarJanela } from '../src/sim/mapa/janela';
+import { MONTANHA, primeiraMontanha } from '../src/sim/mapa/montanha';
 import { aguaComBordaEm, baciasDoRelevo } from '../src/sim/mapa/relevo';
 import { Microfauna, type JogadorMicro, type MundoMicro } from '../src/sim/microfauna';
 
@@ -35,6 +38,39 @@ function descritas(): number {
 let fora: MemoriaHidro;
 beforeEach(() => { fora = trocarMemoriaHidro(); });
 afterEach(() => { trocarMemoriaHidro(fora); });
+
+describe('o cenário vivo lê aos poucos', () => {
+  const jog: JogadorMicro = { x: 40, z: 40, movendo: true, correndo: false, noAr: false, nadando: false, escondida: false };
+
+  it('no máximo `celulas_por_quadro` células novas de manchas por quadro; até a última ficam as plantas de antes', () => {
+    const cena = new CenarioVivo(42), porQuadro = DEFS_CENA.manchas.celulas_por_quadro;
+    let biomas = 0;
+    const mundo = { prof: () => 0, bioma: () => { biomas++; return 'planicie'; }, junco: () => null, tronco: () => null, altura: () => 0 };
+    const passo = (x: number): void => cena.passo(1 / 60, { ...jog, x }, { posicao: 0.3, noite: false }, mundo);
+    for (let i = 0; i < 90; i++) passo(40);
+    const antes = cena.plantas;
+    expect(antes.length).toBeGreaterThan(0);
+    // Longe: o anel inteiro é novo.
+    let quadros = 0;
+    for (; cena.plantas === antes && quadros < 200; quadros++) {
+      biomas = 0;
+      passo(540);
+      if (cena.plantas === antes) expect(biomas).toBeLessThanOrEqual(3 * porQuadro);
+    }
+    expect(quadros).toBeGreaterThan(20);
+    expect(quadros).toBeLessThan(120);
+    expect(cena.plantas.every((p) => Math.abs(p.x - 540) < 45)).toBe(true);
+  });
+
+  it.each([42, 7])('semente %i: o bioma da janela é o que se leria a frio, na montanha e fora dela', (s) => {
+    MONTANHA.ligada = true;
+    const m = primeiraMontanha(s), c = (v: number): number => Math.floor(v / 16) * 16;
+    for (const [ox, oz] of [[c(m.x + 60), c(m.z)], [c(m.x + 700), c(m.z)]]) {
+      const mapa = gerarJanela(ox, oz, s);
+      for (let k = -6; k < L + 6; k += 9) for (let i = -6; i < L + 6; i += 9) expect(biomaNaJanela(mapa, ox + i + 0.4, oz + k + 0.7), `${i},${k}`).toBe(biomaNoPonto(ox + i, oz + k, s));
+    }
+  });
+});
 
 describe.each(LUGARES)('DO1 — sem bacia no quadro (semente %i, janela %i, %i)', (semente, ox, oz) => {
   const jog: JogadorMicro = { x: ox + 40, z: oz + 40, movendo: true, correndo: true, noAr: false, nadando: false, escondida: false };
