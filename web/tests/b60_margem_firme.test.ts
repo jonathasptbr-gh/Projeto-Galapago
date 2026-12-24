@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { TAMANHO_CHUNK } from '../src/sim/mapa/campo';
 import { aguaEm, baciasDescritasNaArea } from '../src/sim/mapa/hidrografia';
 import { inicioDoMundo } from '../src/sim/mapa/inicio';
-import { LAMINA_MIN, beirasDosRios, lugarDaLamina } from '../src/sim/mapa/lamina_beira';
+import { LAMINA_MIN, beirasDosRios, lugarDaLamina } from './apoio/lamina_beira';
 import { MONTANHA, primeiraMontanha } from '../src/sim/mapa/montanha';
 import { aguaFixaEm, alturaProcedural, baseJogo } from '../src/sim/mapa/relevo';
 import { alturaEm } from '../src/sim/niveis';

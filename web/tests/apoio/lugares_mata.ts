@@ -4,11 +4,11 @@
  * procura na janela, pelas células, o ponto mais perto de onde ela está. B54:
  * só serve o ponto com árvore na tela.
  */
-import { aFrente, aVista } from '../lugar_a_vista';
-import type { MapaGerado } from './janela';
-import { aguaComBordaEm } from './relevo';
-import { mataEm } from './beira_plantas';
-import { FORMAS_ALTAS, manchaDaCelula, type ManchaAlta } from './grama_alta';
+import { aFrente, aVista } from './lugar_a_vista';
+import type { MapaGerado } from '../../src/sim/mapa/janela';
+import { aguaComBordaEm } from '../../src/sim/mapa/relevo';
+import { mataEm } from '../../src/sim/mapa/beira_plantas';
+import { FORMAS_ALTAS, manchaDaCelula, type ManchaAlta } from '../../src/sim/mapa/grama_alta';
 
 /** R27: o monte de grama alta (o centro na grama) mais perto de `(x, z)` na janela, ou `null`. */
 export function monteMaisPerto(mapa: MapaGerado, x: number, z: number): ManchaAlta | null {

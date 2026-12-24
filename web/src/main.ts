@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { ateOPlano, raioDoCanto } from './camera_vista';
 import { CAMERA_PROXIMA, eixoDaLinha, faixaDoSumico, forcaDasSerras, formaAMais, linhaDaVista, pitchComChao } from './sim/camera_proxima';
-import { ALTURA_CAMERA_MAX, ALTURA_CAMERA_MIN, CameraRig, DISTANCIA_LONGE, aproximacao, calmaDoGiro, margemDaVista, vistaAMais, vistaDePerto } from './controls';
+import { ALTURA_CAMERA_MIN, CameraRig, DISTANCIA_LONGE, aproximacao, calmaDoGiro, margemDaVista, vistaAMais, vistaDePerto } from './controls';
 import { VISTA_LARGA } from './sim/vista_larga';
 import { ligarTelaGira } from './tela_gira';
 import { alivioNevoa, neblinaClimaDePerto } from './nevoa_perto';
@@ -44,12 +44,9 @@ import {
 import { fixarTempoDaBeira } from './beira_viva_view';
 import { adiarEpicentros, avancarRastroAgua, criarRastroAgua, tempoDoPasso, densidadeAneisChuva, fluxoVisual, obstaculosNoCorte, obstaculosMaisPerto,
   velocidadeCorrenteza, type BocaPluma, type ObstaculoAgua, type ObstaculoNoCorte } from './sim/agua_fluidez';
-import { plantasDaBeiraDoRelevo } from './sim/mapa/plantas_beira';
 import { aguaComBordaEm, aguaFixaEm, baciasDoRelevo, naPedraDaMontanha, tetoAguaFixaEm } from './sim/mapa/relevo';
 import { corpoNaBoia, ondasDaBoia } from './sim/boia_rastro';
-import { pintarPocaNaGrama, pocasNoGramado } from './poca_grama';
-import { encontroRioLago, pantanoPerto, pedraNoRio, pedraPorFundura, pontosPertoDaPedra, rotaDeNado, troncoNaAgua } from './sim/agua_esteira';
-import { beiraComReflexo } from './sim/beira_reflexo';
+import { pintarPocaNaGrama } from './poca_grama';
 import { bocasDaChave, bocasDaTabela, chaveBocas, type BocasJanela } from './sim/mapa/bocas_janela';
 import { chover, pesoCheia } from './sim/chuva_agua';
 import { type Alvo, type AlvoReativo, montar as montarAlvos, sincronizar as sincronizarAlvos } from './sim/alvos';
@@ -58,19 +55,18 @@ import {
 } from './sim/marca';
 import { type Comando as ComandoCorpo, Corpo, TRACO_JA_ANDADO, type Defs } from './sim/corpo';
 import { tracarDoDedo } from './sim/traco_dedo';
-import { colisoresDe, colisoresLocais, corridaContraArvore, distanciaAoEixo, marcarPontes, pontesMudaram, raioDoTroncoEmPe, type ColisorMundo } from './sim/contato';
+import { colisoresDe, colisoresLocais, marcarPontes, pontesMudaram, raioDoTroncoEmPe, type ColisorMundo } from './sim/contato';
 import { condicoesDoClima } from './sim/clima_fauna';
 import { traduzir } from './sim/comandos';
 import { BarraGiro, DedosNoGiro, DoisDedos } from './sim/dois_dedos';
 import { fatorSensibilidade, Gestos, sensibilidadeTraco, type EventoGesto, type GestoCancelado } from './sim/gestos';
-import { SUPERFICIE, type AguaDoCorpo, type Mundo, type Terrenos } from './sim/mundo';
+import type { AguaDoCorpo, Mundo, Terrenos } from './sim/mundo';
 import { X0, Z0 } from './sim/natureza';
 import { PROF_NADO, VAU_RASO, alturaNaAgua, fatorVau, fundoDoFio, type Agua } from './sim/agua';
 import { AlturaDoCorpo, type Apoio } from './sim/altura_corpo';
 import { InclinacaoDoCorpo } from './sim/inclina_corpo';
-import { abrigoDeCaidas, caidaMaisPerto, ponteDeCaidas, pontoDeVista, troncoAntigoEm, type FormaCaida, type TipoCaida } from './sim/caidas';
-import { caidaProvavel, cascaDaArvore, galhoDaArvore } from './sim/flora_plano';
-import { DENSIDADE_SUB_BOSQUE_JOGO } from './sim/mapa/preparo';
+import { abrigoDeCaidas, ponteDeCaidas, troncoAntigoEm, type FormaCaida } from './sim/caidas';
+import { cascaDaArvore, galhoDaArvore } from './sim/flora_plano';
 import { CHAO_MATA, definirFatorChaoMata } from './sim/chao_mata';
 import { encostaSemPlanta, pesoDaMontanha } from './sim/mapa/montanha';
 
@@ -82,15 +78,13 @@ import { chunksDasLajes } from './sim/mapa/chao_pedras';
 import { alturaDaLajeEm, lajeSob, versaoDasLajes } from './sim/mapa/lajes_montanha';
 import { PedrasSoltasView } from './chao_pedras_view';
 
-import { lugarDaLamina } from './sim/mapa/lamina_beira';
-import { NOMES_DA_MONTANHA, lugarDaMontanha, lugarPedido, type LugarDaFormacao, type MensagemLugar, type PedidoLugar } from './sim/mapa/lugares_montanha';
-import { lugarDoRelevo, type FormaDoRelevo } from './sim/mapa/lugares_relevo';
+import { NOMES_DA_MONTANHA, lugarDaMontanha } from './sim/mapa/lugares_montanha';
 import { PARADAS_DA_SERRA, lugarDaSerra } from './sim/mapa/lugares_serra';
-import { lugarNaMata, MATA_LUGAR, MEIO_LONGE_AGUA, monteMaisPerto } from './sim/mapa/lugares_mata';
 import { mataEm } from './sim/mapa/beira_plantas';
 import { coberturaDaMontanha } from './sim/mapa/cobertura_montanha';
-import { pontoAlem, pontoAoLado } from './sim/lugar_a_vista';
-import { ProcuraLugar, type Proximo } from './procura_lugar';
+import { ProcuraLugar } from './procura_lugar';
+import { pontoLivre } from './sim/saida_a_pe';
+import { BIOMAS_DO_TELEPORTE, ehDoBioma, lugarPedido, type BiomaDoTeleporte, type LugarDoBioma, type MensagemLugar, type ParteDaMontanha, type PedidoLugar } from './sim/mapa/lugares_bioma';
 import { passoTraco, pontoEm } from './sim/trajetoria';
 import { v2, type Vec2 } from './sim/vec';
 import { ADIANTO_CAMINHO, CameraAuto, FRENTE_MAX, FRENTE_TRECHO, FrenteDaCorrida, PitchSemOclusaoMemo, SEM_OCLUSAO_MONTANHA, type CaminhoAFrente, type OpcoesSemOclusao } from './sim/camera3d';
@@ -120,7 +114,7 @@ import { CopasDoFogo, abrigoDePlantasDePe, aplicarSeloAoFogo, fogoDaJanela, junc
 import { Rng, smoothstep } from './sim/rng';
 import { criarFogoView, type FogoView } from './fogo_view';
 import { SomJogo } from './audio/som_jogo';
-import { CORREDEIRA_LUGAR, aguaQueSoa, corredeiraMaisPerto, type AguaQueSoa } from './sim/som_ambiente';
+import { aguaQueSoa, type AguaQueSoa } from './sim/som_ambiente';
 import { ligarSomNaTela } from './audio/som_ui';
 import { fogoMaisPerto, type ChaoSom } from './sim/som';
 import type { Superficie } from './sim/superficie';
@@ -246,7 +240,7 @@ import { ESMAECER, ESTADO_ESMAECER } from './sombra_esmaecer';
 import { calibracaoPedida, criarPainelCalibracao, type PainelCalibracao } from './calibracao_view';
 import { SALTOS_CALIBRACAO, linhasCalibracao, saltoParaProximaEstacao } from './sim/calibracao';
 import {
-  RAJADA_TESTE, SOPRO_PULO_TESTE, alvoDaVirada, apagarChavesAposentadas, aplicarTestesIniciais, estadoDosTestes, ligarBotoesTestes, rotuloPedraFundura, rotuloRajadaTeste, rotuloSoproPulo, rotuloRioPedra, rotuloNado, rotuloTroncoAgua, rotuloVirada,
+  RAJADA_TESTE, SOPRO_PULO_TESTE, alvoDaVirada, apagarChavesAposentadas, aplicarTestesIniciais, estadoDosTestes, ligarBotoesTestes, rotuloRajadaTeste, rotuloSoproPulo, rotuloVirada,
 } from './testes_versao';
 import { DOBRA_RAJADA_ENTRADA, UNIFORME_RAJADAS_ARVORE } from './sim/dobra_arvore';
 import { passoCampoArvores } from './vento_arvores_view';
@@ -282,14 +276,14 @@ import { CACADORES_TESTE, golpesDela } from './sim/cacadores';
 import perigoDadosJson from '../../dados/perigo.json';
 import { criarMicrofaunaView, type MicrofaunaView, type MundoMicroView } from './microfauna_view';
 import {
-  DEFS_MICRO, aguaComPeixes, defsPeixeRio, lugarComBichos, sapoNaLama, temFeixe, type Bicho, type ContextoMicro, type JogadorMicro,
+  DEFS_MICRO, type ContextoMicro, type JogadorMicro,
 } from './sim/microfauna';
 import { criarCenarioVivoView, type CenarioVivoView, type MundoCenaView } from './cenario_vivo_view';
-import { lugarDaCena, troncoDoEsquilo, type TroncoCena } from './sim/cenario_vivo';
+import { troncoDoEsquilo, type TroncoCena } from './sim/cenario_vivo';
 import type { UniformesVentoPorte } from './pendulo_view';
 import { biomaNaJanela } from './sim/flora_f2';
 import { juncoMaisPerto } from './sim/mapa/abrigo_junco';
-import { ABRIGO_DE_PEDRA, abrigoMaisPerto, type PlantaChao } from './sim/mapa/mancha_contato';
+import { ABRIGO_DE_PEDRA, type PlantaChao } from './sim/mapa/mancha_contato';
 import { atualizarSolDaMancha } from './mancha_contato_view';
 
 const FIXED = 1 / 60;
@@ -1975,70 +1969,6 @@ document.getElementById('chamarMicro')?.addEventListener('click', (ev) => {
   const n = microfauna.chamar(l.x, l.y, mundoMicro);
   (ev.currentTarget as HTMLElement).textContent = `MICROFAUNA EM VOLTA (TESTE): ${n}`;
 });
-/** R25: há um feixe de juncos na água do peixe? (se ele vai até lá, é o temperamento dele que diz) */
-const comFeixe = (p: Bicho): boolean => temFeixe(mundoMicro, p.casaX, p.casaZ);
-// B51 (TELEPORTE › LUGARES): o raso com peixe (pela regra do anel) mais perto, de preferência com juncos ao alcance dele;
-// ela fica parada no seco a 2,5 m.
-document.getElementById('testeAguaPeixes')?.addEventListener('click', (ev) => {
-  const b = ev.currentTarget as HTMLElement;
-  if (!corpo || !microfauna || !microCtx) return;
-  const aqui = localDe(corpo.pos);
-  const r = aguaComPeixes(microfauna.sim, aqui.x, aqui.y, mundoMicro, microCtx, 80, 2.5, comFeixe)
-    ?? aguaComPeixes(microfauna.sim, aqui.x, aqui.y, mundoMicro, microCtx);
-  if (!r) {
-    procuraLugar.alem(b, 'LEVAR À ÁGUA COM PEIXES', naAguaAlem(null));
-    return;
-  }
-  porNoPonto(r.lobo.x, r.lobo.z);
-  microfauna.sim.refazer(r.lobo.x, r.lobo.z, mundoMicro, microCtx);
-  b.textContent = `LEVAR À ÁGUA COM PEIXES: ${r.n} A ${Math.round(Math.hypot(r.peixe.x - aqui.x, r.peixe.z - aqui.y))} M`;
-});
-// B51d (TELEPORTE › LUGARES): o peixe na corrente forte do rio, com juncos na mesma água,
-// mais perto; sem juncos, só a corrente forte. Ela fica no seco a 2,5 m.
-document.getElementById('testePeixeRio')?.addEventListener('click', (ev) => {
-  const b = ev.currentTarget as HTMLElement;
-  if (!corpo || !microfauna || !microCtx) return;
-  const aqui = localDe(corpo.pos);
-  const PR = defsPeixeRio();
-  const forte = (p: Bicho): boolean => !!p.corrente && p.corrente.v >= PR.forte_ms;
-  const r = aguaComPeixes(microfauna.sim, aqui.x, aqui.y, mundoMicro, microCtx, 120, 2.5, (p) => forte(p) && comFeixe(p))
-    ?? aguaComPeixes(microfauna.sim, aqui.x, aqui.y, mundoMicro, microCtx, 120, 2.5, forte);
-  if (!r) {
-    procuraLugar.alem(b, 'LEVAR AO PEIXE NO RIO', naAguaAlem('rio'));
-    return;
-  }
-  porNoPonto(r.lobo.x, r.lobo.z);
-  microfauna.sim.refazer(r.lobo.x, r.lobo.z, mundoMicro, microCtx);
-  b.textContent = `LEVAR AO PEIXE NO RIO: ${r.n} A ${Math.round(Math.hypot(r.peixe.x - aqui.x, r.peixe.z - aqui.y))} M`;
-});
-// B51b (TELEPORTE › LUGARES): o sapo na lama aberta da margem mais perto; ela fica parada no seco a ~3 m.
-document.getElementById('testeSapoLama')?.addEventListener('click', (ev) => {
-  const b = ev.currentTarget as HTMLElement;
-  if (!corpo || !microfauna || !microCtx) return;
-  const aqui = localDe(corpo.pos);
-  const r = sapoNaLama(microfauna.sim, aqui.x, aqui.y, mundoMicro, microCtx);
-  if (!r) {
-    procuraLugar.alem(b, 'LEVAR AO SAPO NA LAMA', naAguaAlem(null));
-    return;
-  }
-  porNoPonto(r.lobo.x, r.lobo.z);
-  microfauna.sim.refazer(r.lobo.x, r.lobo.z, mundoMicro, microCtx);
-  b.textContent = `LEVAR AO SAPO NA LAMA: A ${Math.round(Math.hypot(r.sapo.x - aqui.x, r.sapo.z - aqui.y))} M`;
-});
-// R18 (TELEPORTE › LUGARES): o lugar com pássaro e bichos de terra mais perto; ela fica parada no seco a 4 m.
-document.getElementById('testeLevarBichos')?.addEventListener('click', (ev) => {
-  const b = ev.currentTarget as HTMLElement;
-  if (!corpo || !microfauna || !microCtx) return;
-  const aqui = localDe(corpo.pos);
-  const r = lugarComBichos(microfauna.sim, aqui.x, aqui.y, mundoMicro, microCtx);
-  if (!r) {
-    procuraLugar.alem(b, 'LEVAR AOS BICHOS', naTerraAlem);
-    return;
-  }
-  porNoPonto(r.lobo.x, r.lobo.z);
-  microfauna.sim.refazer(r.lobo.x, r.lobo.z, mundoMicro, microCtx);
-  b.textContent = `LEVAR AOS BICHOS: ${r.n} (${r.passaros} PÁSSARO${r.passaros > 1 ? 'S' : ''}) A ${Math.round(Math.hypot(r.centro.x - aqui.x, r.centro.z - aqui.y))} M`;
-});
 
 /** E3e: o cenário vivo (vagalumes, borboletas, libélulas, esquilos e manchas; `cenario_vivo_view.ts`). Só visual. */
 let cenarioVivo: CenarioVivoView | null = null;
@@ -2116,30 +2046,6 @@ function quadroDoCenario(dt: number, etapa?: (e: number) => void): void {
   etapa?.(E.vida_cenario);
   // AC19: a parte da rasteira (o chão das plantas novas e o refazer), medida pelo próprio cenário.
   desempenho.etapa(E.vida_plantas, cenarioVivo.plantasMs());
-}
-// R25/R34 (TELEPORTE › LUGARES): o grupo de borboletas nas flores e o esquilo mais perto; ela fica parada no seco a 4 e a 5 m.
-for (const [id, nome, esp, longe, alem] of [
-  ['testeBorboletas', 'LEVAR ÀS BORBOLETAS', 'borboleta', 4, () => naTerraAlem],
-  ['testeEsquilo', 'LEVAR A UM ESQUILO', 'esquilo', 5, () => naMataAlem],
-] as const) {
-  document.getElementById(id)?.addEventListener('click', (ev) => {
-    const b = ev.currentTarget as HTMLElement;
-    if (!corpo || !mapaJanela || !microCtx || !tempo) return;
-    const e = tempo.estado(), posicao = e.posicaoEstacao ?? e.estacao;
-    // De noite os dois dormem, e no inverno não há borboleta: não adianta procurar.
-    if (microCtx.noite || (esp === 'borboleta' && Math.round(posicao) % 4 === 3)) {
-      b.textContent = `${nome}: SÓ DE DIA${esp === 'borboleta' ? ', FORA DO INVERNO' : ''}`;
-      return;
-    }
-    const aqui = localDe(corpo.pos);
-    const r = lugarDaCena(mapaJanela.semente, esp, aqui.x, aqui.y, mundoCena, { posicao, noite: false }, 72, longe);
-    if (!r) {
-      procuraLugar.alem(b, nome, alem());
-      return;
-    }
-    porNoPonto(r.lobo.x, r.lobo.z);
-    b.textContent = `${nome}: ${esp === 'borboleta' ? `${r.n} ` : ''}A ${Math.round(Math.hypot(r.ser.x - aqui.x, r.ser.z - aqui.y))} M`;
-  });
 }
 // R25/R28 (MEDIÇÃO E TESTES): o susto de uma cratera, sem cavar: os bichos a até 6 m dela fogem agora.
 document.getElementById('testeAssustar')?.addEventListener('click', () => {
@@ -2295,14 +2201,8 @@ function abrigoParaEsconder(x: number, z: number): boolean {
   return !!mundoMicro.junco(x, z, 1.2);
 }
 
-/** As plantas de abrigo que o fogo não levou (os botões LEVAR A UMA MOITA). */
+/** As plantas de abrigo que o fogo não levou. */
 const abrigosDePe = (): PlantaChao[] => (cenaJanela?.abrigosPlantas() ?? []).filter((p) => !fogo || !plantaQueimada(fogo, p));
-
-/** R14: o nome da planta de abrigo no botão LEVAR A UMA MOITA. */
-const NOME_ABRIGO: Readonly<Record<string, string>> = {
-  amora: 'AMORA', framboesa: 'FRAMBOESA', rosa_mosqueta: 'ROSA-MOSQUETA', azevinho: 'AZEVINHO', zimbro: 'ZIMBRO', castelo: 'CASTELO DE PEDRA',
-  sub_bosque: 'SUB-BOSQUE', samambaia: 'SAMAMBAIA', mirtilo: 'MIRTILO', betula_ana: 'BÉTULA-ANÃ', moita_beira: 'MOITA DE ESCONDER',
-};
 
 /**
  * Abrigo no ponto (0–1): a copa das árvores (E3b/E3d) ou, no R6, a árvore
@@ -2645,28 +2545,6 @@ function porNoPonto(x: number, z: number): void {
   corpo.porEm(simDeMundo(x, z));
 }
 
-/** B54: ela cabe ali (mundo), no seco, dentro da janela e fora de árvore, pedra e tronco? */
-function chaoLivre(x: number, z: number): boolean {
-  return profundidadeAguaEm(x, z) < 0.04 && cabeAli(x, z);
-}
-/** Idem, no seco ou na água. */
-function cabeAli(x: number, z: number): boolean {
-  if (!mundo || !corpo) return false;
-  const p = simDeMundo(x, z), celula = mundo.celulaDe(p);
-  if (!mundo.dentro(celula) || mundo.bloqueio(celula, SUPERFICIE) === 'terreno') return false;
-  const corpoPx = corpo.limitesContato().raioCorpo * PX;
-  return !colisoresDe(mundo).perto(p, p, 2 * PX).some((c) => distanciaAoEixo(p, c) < c.raio + corpoPx);
-}
-
-/** B54: o chão `livre` a `dist` m do alvo mais perto que tem um, no rumo `rumo` se der; `d` = a distância até o alvo. */
-function aoLadoDoMaisPerto(alvos: readonly { x: number; z: number }[], de: { x: number; z: number }, dist: number, rumo: number, livre = chaoLivre): { x: number; z: number; d: number } | null {
-  for (const { a, d } of alvos.map((a) => ({ a, d: Math.hypot(a.x - de.x, a.z - de.z) })).sort((p, q) => p.d - q.d)) {
-    const p = pontoAoLado(a, dist, rumo, livre);
-    if (p) return { ...p, d };
-  }
-  return null;
-}
-
 /** Adianta `segundos` de chuva na água da janela, de uma vez. */
 function choverAgora(intensidade: number, segundos: number): void {
   if (!agua) return;
@@ -2676,11 +2554,6 @@ function choverAgora(intensidade: number, segundos: number): void {
   }
 }
 
-/**
- * Ela no miolo da janela (fora da margem que troca), nenhuma troca em preparo e todo chunk
- * montado: a pedra, o tronco e a moita só existem para os botões depois disso.
- */
-const janelaEmVoltaDela = (): boolean => faltaMontar() === 0;
 /** Quantos chunks da janela faltam montar; -1: ela não está no miolo ou há troca em preparo. */
 function faltaMontar(): number {
   if (!corpo || !mapaJanela || !cenaJanela || coordenador?.pendente) return -1;
@@ -2695,7 +2568,7 @@ function faltaMontar(): number {
 /** Sem nada andar na fila por isto (ms), o que falta montar está fora da vista e ninguém vai pedir. */
 const FILA_QUIETA_MS = 5000;
 let filaVista = { estado: '', desde: 0 };
-/** MAPA DE TESTES: a janela em volta dela inteira e nada em preparo, ou a fila quieta (parada, ela não pede o que a vista não toca). */
+/** MAPA DE TESTES e TELEPORTE: a janela em volta dela inteira e nada em preparo, ou a fila quieta (parada, ela não pede o que a vista não toca). */
 function janelaPronta(): boolean {
   const faltam = faltaMontar(), pre = coordenador?.prefetch;
   if (faltam < 0) return false;
@@ -2704,45 +2577,48 @@ function janelaPronta(): boolean {
   if (estado !== filaVista.estado) filaVista = { estado, desde: agora };
   return agora - filaVista.desde >= FILA_QUIETA_MS;
 }
-/** B54: os lugares que a janela não tem são procurados nas seguintes. */
-const procuraLugar = new ProcuraLugar({
+/** TL1 (TELEPORTE › LUGARES): um botão por bioma; cada toque, outro lugar dele, num ponto de onde ela anda livre. */
+const NOME_DO_BIOMA: Readonly<Record<BiomaDoTeleporte, string>> = { campo: 'CAMPO', mata: 'MATA', serra: 'SERRA', montanha: 'MONTANHA',
+  pantano: 'PÂNTANO', rio: 'RIO', lago: 'LAGO', colina: 'COLINAS', ravina: 'RAVINAS' };
+const NOME_DA_PARTE: Readonly<Record<ParteDaMontanha, string>> = { pe: 'NO PÉ', encosta: 'NA ENCOSTA', trilha: 'NA TRILHA', cume: 'NO CUME' };
+const procuraLugar = new ProcuraLugar<BiomaDoTeleporte, LugarDoBioma>({
   onde: () => (corpo ? paraCena(corpo.pos) : { x: 0, z: 0 }),
   por: (p) => porNoPonto(p.x, p.z),
-  pronta: janelaEmVoltaDela,
-  mandou: () => !!corpo?.emRota(),
+  candidato: async (bioma, de, vistos, vez) => {
+    // O plano da montanha ainda no Worker: espera por ele, sem fazer a conta (segundos) de novo.
+    if (bioma === 'montanha') await planoNoWorker;
+    return mapaJanela ? pedirLugar({ lugarDe: mapaJanela.semente, bioma, de, vistos, vez }) : null;
+  },
+  pronta: janelaPronta,
+  *ponto(l) {
+    if (!mundo || !corpo || !mapaJanela) return null;
+    // Os colisores de agora: a flora do último chunk entra no corpo só no quadro seguinte.
+    sincronizarContato();
+    const semente = mapaJanela.semente;
+    return yield* pontoLivre({ mundo, porte: corpo.porte, agua: profundidadeAguaEm, plantas: abrigosDePe() }, l, l.raio, (x, z) => ehDoBioma(l, x, z, semente));
+  },
+  chegou: (l, p) => {
+    if (corpo && l.mira) {
+      const d = Math.hypot(l.mira.x - p.x, l.mira.z - p.z) || 1, olhar = [(l.mira.x - p.x) / d, (l.mira.z - p.z) / d] as const;
+      corpo.olhar = v2(...olhar);
+      rig.yaw = yawAtrasDe(olhar);
+    }
+    return l.parte ? NOME_DA_PARTE[l.parte] : 'TOQUE DE NOVO PARA OUTRO';
+  },
+  cobrir: (on) => {
+    cobreBusca = on;
+    const tela = document.getElementById('loading');
+    if (on && tela) tela.textContent = 'indo para lá…';
+    if (on || (!esperandoSalto && !telaCobrindo)) tela?.classList.toggle('off', !on);
+  },
   depois: (f, ms) => void setTimeout(f, ms),
+  agora: () => performance.now(),
 });
-for (const caixa of ['lugaresBox', 'momentosBox']) {
-  document.getElementById(caixa)?.addEventListener('click', (ev) => {
-    const b = (ev.target as HTMLElement).closest('button');
-    if (b && procuraLugar.apertou(b)) ev.stopPropagation();
-  }, true);
-}
-/** B54: além da janela, o próximo ponto na água do `tipo` (ou de qualquer), a `dentro` m da beira ao menos. */
-const naAguaAlem = (tipo: 'rio' | 'lago' | null, dentro = 0, mata = 0): Proximo => (vistos) => {
-  const semente = mapaJanela?.semente ?? 42;
-  return pontoAlem(vistos, (x, z) => {
-    const { agua, borda } = aguaComBordaEm(x, z, semente);
-    return !!agua && borda >= dentro && (!tipo || agua.tipo === tipo) && (mata <= 0 || mataEm(x, z, semente) >= mata);
+for (const bioma of BIOMAS_DO_TELEPORTE) {
+  document.getElementById(`ir_${bioma}`)?.addEventListener('click', (ev) => {
+    if (corpo && mapaJanela) procuraLugar.tocar(ev.currentTarget as HTMLElement, NOME_DO_BIOMA[bioma], bioma);
   });
-};
-/** Idem, em qualquer chão seco. */
-const naTerraAlem: Proximo = (vistos) => pontoAlem(vistos, (x, z) => aguaComBordaEm(x, z, mapaJanela?.semente ?? 42).borda < -2);
-/** Idem, no miolo da mata, longe da água. */
-const naMataAlem: Proximo = (vistos) => {
-  const semente = mapaJanela?.semente ?? 42;
-  return pontoAlem(vistos, (x, z) => mataEm(x, z, semente) >= MATA_LUGAR && aguaComBordaEm(x, z, semente).borda <= -MEIO_LONGE_AGUA);
-};
-
-/** As árvores da janela (mundo), as que os lugares do TELEPORTE prometem. */
-const arvoresDaJanela = (mapa: MapaGerado): VegetacaoMapa['arvores'] => (vegetacaoDoMapa.get(mapa) ?? gerarVegetacaoDaJanela(mapa)).arvores;
-
-/** Dos pontos em volta de uma pedra ou tronco: o primeiro no raso (4 a 45 cm). */
-const pontoRaso = (pts: [number, number][]): [number, number] | undefined =>
-  pts.find(([x, z]) => { const p = profundidadeAguaEm(x, z); return p >= 0.04 && p <= 0.45; });
-/** O primeiro deles no seco. */
-const pontoSeco = (pts: [number, number][]): [number, number] | undefined =>
-  pts.find(([x, z]) => profundidadeAguaEm(x, z) < 0.04);
+}
 
 /**
  * E2b — o TOQUE só vale num alvo válido: marca (trava de mira), desmarca
@@ -2851,355 +2727,8 @@ for (const [botao, t] of [['testeCeder', 'ceder'], ['testeEsconder', 'esconder']
     (ev.currentTarget as HTMLElement).textContent = perigoView?.testeSaida(t as TesteSaida) ?? 'LIGUE SOBREVIVÊNCIA';
   });
 }
-// R14 (teste): leva ela à moita ou ao arbusto mais perto (até 30 m); parada dentro, fica escondida.
-document.getElementById('testeLevarMoita')?.addEventListener('click', (ev) => {
-  const b = ev.currentTarget as HTMLElement;
-  if (!corpo || !mundo) return;
-  const aqui = paraCena(corpo.pos);
-  const p = abrigoMaisPerto(abrigosDePe(), aqui.x, aqui.z, 30);
-  if (!p) {
-    procuraLugar.alem(b, 'LEVAR A UMA MOITA', naTerraAlem);
-    return;
-  }
-  // B54: posta ao lado, ela só anda o último metro; a pé desde longe podia parar no caminho.
-  const ao = pontoAoLado(p, p.raio + 1, rig.yaw, chaoLivre);
-  if (!ao) {
-    procuraLugar.alem(b, 'LEVAR A UMA MOITA', naTerraAlem);
-    return;
-  }
-  porNoPonto(ao.x, ao.z);
-  moverPara([simDeMundo(p.x, p.z)]);
-  b.textContent = `LEVAR A UMA MOITA: ${NOME_ABRIGO[p.especie] ?? p.especie.toUpperCase()} A ${Math.round(Math.hypot(p.x - aqui.x, p.z - aqui.z))} M`;
-});
-// R14b (teste): põe ela ao lado da moita da beira de rio ou lago mais perto (na janela), de frente para ela.
-document.getElementById('testeMoitaBeira')?.addEventListener('click', (ev) => {
-  const b = ev.currentTarget as HTMLElement;
-  if (!corpo) return;
-  const aqui = paraCena(corpo.pos);
-  const p = abrigoMaisPerto(abrigosDePe().filter((a) => a.especie === 'moita_beira' && !a.mata), aqui.x, aqui.z, Infinity);
-  if (!p) {
-    procuraLugar.alem(b, 'LEVAR A UMA MOITA DA BEIRA', naAguaAlem(null));
-    return;
-  }
-  const d = Math.hypot(p.x - aqui.x, p.z - aqui.z);
-  // A 1,2 raio da borda, no seco, do lado da câmera se der: a moita e a mancha à frente dela.
-  const ao = pontoAoLado(p, p.raio * 2.2, rig.yaw, chaoLivre);
-  if (!ao) {
-    procuraLugar.alem(b, 'LEVAR A UMA MOITA DA BEIRA', naAguaAlem(null));
-    return;
-  }
-  porNoPonto(ao.x, ao.z);
-  b.textContent = `LEVAR A UMA MOITA DA BEIRA: ${Math.round(d)} M`;
-});
-// FL1 (teste): põe ela no meio da mata (floresta longe da água) ou na beira de um rio dentro da mata, o mais perto na janela.
-for (const [botao, qual, nome] of [['testeMeioMata', 'meio', 'LEVAR AO MEIO DA MATA'], ['testeBeiraMata', 'beira', 'LEVAR À BEIRA DE RIO NA MATA']] as const) {
-  document.getElementById(botao)?.addEventListener('click', (ev) => {
-    const b = ev.currentTarget as HTMLElement;
-    if (!corpo || !mapaJanela) return;
-    const aqui = paraCena(corpo.pos);
-    const p = lugarNaMata(mapaJanela, qual, aqui.x, aqui.z, arvoresDaJanela(mapaJanela), rig.yaw, chaoLivre);
-    if (!p) {
-      procuraLugar.alem(b, nome, qual === 'meio' ? naMataAlem : naAguaAlem('rio', 0, MATA_LUGAR));
-      return;
-    }
-    porNoPonto(p.x, p.z);
-    rig.setHeight(ALTURA_CAMERA_MAX);
-    b.textContent = `${nome}: ${Math.round(Math.hypot(p.x - aqui.x, p.z - aqui.z))} M · ${CHAO_MATA.fator}×`;
-  });
-}
-// R27 (teste): leva ela ao lado do monte de grama alta mais perto na janela.
-document.getElementById('testeGramaAlta')?.addEventListener('click', (ev) => {
-  const b = ev.currentTarget as HTMLElement;
-  if (!corpo || !mapaJanela) return;
-  const aqui = paraCena(corpo.pos);
-  const m = monteMaisPerto(mapaJanela, aqui.x, aqui.z);
-  const ao = m && pontoAoLado(m, m.raio + 0.9, rig.yaw, chaoLivre);
-  if (!m || !ao) {
-    procuraLugar.alem(b, 'LEVAR À GRAMA ALTA', naTerraAlem);
-    return;
-  }
-  porNoPonto(ao.x, ao.z);
-  b.textContent = `LEVAR À GRAMA ALTA: ${Math.round(Math.hypot(m.x - aqui.x, m.z - aqui.z))} M`;
-});
-// B50 (teste): leva ela ao lado do salgueiro mais perto da janela (as cortinas em pêndulo).
-document.getElementById('testeSalgueiro')?.addEventListener('click', (ev) => {
-  const b = ev.currentTarget as HTMLElement;
-  if (!corpo || !mapaJanela) return;
-  const aqui = paraCena(corpo.pos);
-  // Do lado da câmera se der, no seco (B54: o salgueiro da margem a punha na água).
-  const ao = aoLadoDoMaisPerto(arvoresDaJanela(mapaJanela).filter((a) => a.especie === 'salgueiro' && !a.especieF1), aqui, 3, rig.yaw);
-  if (!ao) {
-    procuraLugar.alem(b, 'LEVAR A UM SALGUEIRO', naAguaAlem(null));
-    return;
-  }
-  porNoPonto(ao.x, ao.z);
-  b.textContent = `LEVAR A UM SALGUEIRO: ${Math.round(ao.d)} M`;
-});
-// AC17 (TELEPORTE › LUGARES): a árvore da margem mais perto com a água entre
-// ela e a câmera (o reflexo dela cai no lago); ela fica no seco do lado da câmera.
-document.getElementById('testeLagoArvores')?.addEventListener('click', (ev) => {
-  const b = ev.currentTarget as HTMLElement;
-  if (!corpo || !mapaJanela) return;
-  const aqui = paraCena(corpo.pos), arvores = arvoresDaJanela(mapaJanela), semente = mapaJanela.semente;
-  const r = beiraComReflexo(arvores, aqui.x, aqui.z,
-    { x: Math.sin(rig.yaw), z: Math.cos(rig.yaw) }, profundidadeAguaEm, (x, z) => aguaFixaEm(x, z, semente)?.tipo === 'lago', chaoLivre);
-  // a árvore prometida aparece no zoom de partida
-  if (r) rig.setHeight(ALTURA_CAMERA_MAX);
-  if (!r) {
-    // B54: sem árvore do outro lado da água, a margem de lago com árvore na tela.
-    const p = lugarNaMata(mapaJanela, 'lago', aqui.x, aqui.z, arvores, rig.yaw, chaoLivre);
-    if (!p) {
-      procuraLugar.alem(b, 'LEVAR À BEIRA DO LAGO COM ÁRVORES', naAguaAlem('lago'));
-      return;
-    }
-    porNoPonto(p.x, p.z);
-    rig.setHeight(ALTURA_CAMERA_MAX);
-    b.textContent = `LEVAR À BEIRA DO LAGO COM ÁRVORES: ${Math.round(Math.hypot(p.x - aqui.x, p.z - aqui.z))} M (SEM REFLEXO)`;
-    return;
-  }
-  porNoPonto(r.lobo.x, r.lobo.z);
-  b.textContent = `LEVAR À BEIRA DO LAGO COM ÁRVORES: ${Math.round(Math.hypot(r.arvore.x - aqui.x, r.arvore.z - aqui.z))} M`;
-});
-// AG1b (teste): o encontro de riacho com lago mais perto (até 120 m), onde a
-// 0.1.175 mostrou a lâmina sobre a lama e o riacho em degraus: ela fica no lago,
-// ao lado da boca do riacho.
-document.getElementById('testeRiachoLago')?.addEventListener('click', (ev) => {
-  const b = ev.currentTarget as HTMLElement;
-  if (!corpo || !mapaJanela) return;
-  const aqui = paraCena(corpo.pos);
-  const semente = mapaJanela.semente;
-  const r = encontroRioLago((x, z) => aguaFixaEm(x, z, semente), aqui.x, aqui.z);
-  if (!r) {
-    const agua = (x: number, z: number) => aguaFixaEm(x, z, semente);
-    // A grade da busca é larga: basta o encontro estar perto de um ponto com água.
-    procuraLugar.alem(b, 'LEVAR AO RIACHO QUE ENCONTRA O LAGO', (vistos) => pontoAlem(vistos, (x, z) => !!agua(x, z) && !!encontroRioLago(agua, x, z, 8)));
-    return;
-  }
-  porNoPonto(r.lago[0], r.lago[1]);
-  b.textContent = `LEVAR AO RIACHO QUE ENCONTRA O LAGO: ${Math.round(Math.hypot(r.lago[0] - aqui.x, r.lago[1] - aqui.z))} M`;
-});
-// CB5 (TELEPORTE › LUGARES): a água turva do pântano (a cratera e a cheia ali).
-document.getElementById('testePantano')?.addEventListener('click', (ev) => {
-  const b = ev.currentTarget as HTMLElement;
-  if (!corpo || !mapaJanela) return;
-  const aqui = paraCena(corpo.pos), semente = mapaJanela.semente;
-  // A busca vai longe e pode levar um segundo: o rótulo avisa antes.
-  b.textContent = 'LEVAR A UM PÂNTANO: PROCURANDO…';
-  setTimeout(() => {
-    if (!corpo) return;
-    const p = pantanoPerto((x, z) => aguaFixaEm(x, z, semente), aqui.x, aqui.z);
-    if (!p) {
-      b.textContent = 'LEVAR A UM PÂNTANO: NENHUM ATÉ 600 M';
-      return;
-    }
-    porNoPonto(p[0], p[1]);
-    b.textContent = `LEVAR A UM PÂNTANO: ${Math.round(Math.hypot(p[0] - aqui.x, p[1] - aqui.z))} M`;
-  }, 60);
-});
-// R30 (TELEPORTE › LUGARES): a margem da água branca cheia mais perto, para ouvir a corredeira no volume dela.
-document.getElementById('testeCorredeira')?.addEventListener('click', (ev) => {
-  const b = ev.currentTarget as HTMLElement;
-  if (!corpo || !mapaJanela) return;
-  const m = mapaJanela, aqui = paraCena(corpo.pos);
-  const margemDe = (p: { x: number; z: number }): { x: number; z: number } | null => pontoAoLado(p, 2, rig.yaw, chaoLivre);
-  const p = corredeiraMaisPerto({ x: m.origem[0], z: m.origem[1], largura: m.largura, altura: m.altura }, aqui.x, aqui.z, aguaSomEm, (q) => !!margemDe(q));
-  const ao = p && margemDe(p);
-  if (!ao) {
-    procuraLugar.alem(b, 'LEVAR A UMA CORREDEIRA', (vistos) => pontoAlem(vistos, (x, z) => {
-      const a = aguaQueSoa(aguaFixaEm(x, z, m.semente));
-      return !!a && Math.max(a.branca, a.queda) >= CORREDEIRA_LUGAR;
-    }));
-    return;
-  }
-  porNoPonto(ao.x, ao.z);
-  b.textContent = `LEVAR A UMA CORREDEIRA: ${Math.round(Math.hypot(ao.x - aqui.x, ao.z - aqui.z))} M`;
-});
-// R33 (TELEPORTE › LUGARES): a vitória-régia mais perto, com ela na água ao lado.
-document.getElementById('testeVitoriaRegia')?.addEventListener('click', (ev) => {
-  const b = ev.currentTarget as HTMLElement, nome = 'LEVAR ÀS VITÓRIAS-RÉGIAS';
-  if (!corpo || !mapaJanela) return;
-  const aqui = paraCena(corpo.pos), { origem: [ox, oz], largura, altura, semente } = mapaJanela;
-  const nenufares = plantasDaBeiraDoRelevo(ox, oz, ox + largura, oz + altura, semente).filter((p) => p.tipo === 'nenufar'
-    && Math.hypot(p.x - aqui.x, p.z - aqui.z) > 2 && Math.min(p.x - ox, p.z - oz, ox + largura - p.x, oz + altura - p.z) > 6);
-  // Na água: em terra não há onda, só o empurrão.
-  const ao = aoLadoDoMaisPerto(nenufares, aqui, 1.1, rig.yaw, (x, z) => profundidadeAguaEm(x, z) > 0.1 && cabeAli(x, z));
-  if (!ao) { procuraLugar.alem(b, nome, naAguaAlem('lago', 1)); return; }
-  porNoPonto(ao.x, ao.z);
-  b.textContent = `${nome}: ${Math.round(ao.d)} M`;
-});
-// DS10 (TELEPORTE › LUGARES): a poça de chuva no gramado mais perto; sem nenhuma, chove na hora até encher.
-// O clima fica em CHUVA, na estação dela (como no botão CLIMA): no tempo aberto a poça seca em menos de um minuto, e no inverno cairia neve.
-document.getElementById('testePocaGramado')?.addEventListener('click', (ev) => {
-  const b = ev.currentTarget as HTMLElement, nome = 'LEVAR A UMA POÇA NO GRAMADO';
-  if (!corpo || !agua || !mapaJanela || !world?.grama) return;
-  const daJanela = agua, { origem } = mapaJanela, aqui = paraCena(corpo.pos), grama = world.grama.mascara.image.data as Uint8Array;
-  const pelado = (x: number, z: number): boolean => edicoesRelevo.length > 0 && fundoDeCratera(craterasAtuais(edicoesRelevo), x, z);
-  const noGramado = (x: number, z: number): boolean => chaoLivre(x, z) && !pelado(x, z)
-    && grama[Math.floor(z - origem[1]) * daJanela.largura + Math.floor(x - origem[0])] > 0;
-  const achar = (): ReturnType<typeof aoLadoDoMaisPerto> => aoLadoDoMaisPerto(pocasNoGramado(daJanela, grama, origem, pelado), aqui, 1.5, rig.yaw, noGramado);
-  let ao = achar();
-  for (let k = 0; !ao && k < 4; k++) {
-    choverAgora(1, 10);
-    ao = achar();
-  }
-  if (!ao) { procuraLugar.alem(b, nome, naTerraAlem); return; }
-  const chuva = opcoesClima.findIndex((o) => o.estado === 'chuva');
-  if (chuva >= 0) {
-    climaForcado = chuva + 1;
-    porClimaForcado();
-  }
-  porNoPonto(ao.x, ao.z);
-  b.textContent = `${nome}: ${Math.round(ao.d)} M`;
-});
-// M0/B54/MA1/MA4 (TELEPORTE › LUGARES): os lugares da montanha e as formações dela, um por toque.
-const PARADA_MONTANHA = { pe: 'NO PÉ DO PAREDÃO', borda: 'NA BORDA DO PAREDÃO', cume: 'NO CUME', subida: 'NA RAMPA QUE SOBE AO CUME',
-  nascente: 'NA NASCENTE MAIS ALTA', cachoeira: 'NO PÉ DA MAIOR CACHOEIRA', lago: 'NO LAGO MAIS ALTO',
-  margemPedra: 'MARGEM DE PEDRA', margemSuave: 'ENTRADA SUAVE DE SEIXO', margemComum: 'MARGEM COMUM NO PLATÔ', travessia: 'TRAVESSIA DE PEDRAS' } as const;
 /** O giro que põe a câmera atrás de quem olha para `olhar`. */
 const yawAtrasDe = (olhar: readonly [number, number]): number => Math.atan2(-olhar[0], -olhar[1]);
-const PARADA_FORMACAO = { gigante: 'PAREDÃO GIGANTE', pinaculo: 'PINÁCULO', arco: 'ARCO', laje: 'LAJE' } as const;
-function botaoDaMontanha(id: string, titulo: string, proximo: (semente: number) => Promise<{ x: number; z: number; olhar: readonly [number, number]; rotulo: string } | null>): void {
-  let esperando = false;
-  document.getElementById(id)?.addEventListener('click', (ev) => {
-    const b = ev.currentTarget as HTMLElement;
-    if (!corpo || !mapaJanela || esperando) return;
-    esperando = true;
-    b.textContent = `${titulo}: PROCURANDO…`;
-    // O plano ainda no Worker: espera por ele, sem fazer a conta (segundos) de novo.
-    const semente = mapaJanela.semente;
-    void (planoNoWorker ?? Promise.resolve()).then(() => proximo(semente)).catch(() => null).then((p) => {
-      esperando = false;
-      if (!p) b.textContent = `${titulo}: NÃO ACHOU, TOQUE DE NOVO`;
-      if (!p || !corpo || !mapaJanela) return;
-      porNoPonto(p.x, p.z);
-      corpo.olhar = v2(p.olhar[0], p.olhar[1]);
-      rig.yaw = yawAtrasDe(p.olhar);
-      b.textContent = `${titulo}: ${p.rotulo} · CHEGANDO`;
-    });
-  });
-}
-let paradaMontanha = 0;
-botaoDaMontanha('testePeMontanha', 'MONTANHA', async (semente) => {
-  const N = NOMES_DA_MONTANHA, p = (await procurarNaMontanha({ lugarDe: semente, nomes: [...N.slice(paradaMontanha), ...N.slice(0, paradaMontanha)] })).lugar;
-  if (!p) return null;
-  paradaMontanha = (N.indexOf(p.nome) + 1) % N.length;
-  return { ...p, rotulo: PARADA_MONTANHA[p.nome] };
-});
-// A lista de cada volta: na seguinte, outro pináculo, outro arco, outra laje.
-let formacoesAVer: LugarDaFormacao[] = [], voltaDasFormacoes = 0;
-botaoDaMontanha('testeFormacoes', 'FORMAÇÕES', async (semente) => {
-  if (!formacoesAVer.length) formacoesAVer = (await procurarNaMontanha({ lugarDe: semente, volta: voltaDasFormacoes++ })).formacoes;
-  const p = formacoesAVer.shift();
-  return p ? { ...p, rotulo: `${PARADA_FORMACAO[p.nome]} · ${p.granito ? 'GRANITO' : 'ROCHA EM CAMADAS'}` } : null;
-});
-// RT8 (TELEPORTE › LUGARES): a colina, o barranco e a ravina mais perto dela; cada toque, outro lugar.
-for (const [botao, nome, forma] of [['testeColina', 'LEVAR A UMA COLINA', 'colina'], ['testeBarranco', 'LEVAR A UM BARRANCO', 'barranco'],
-  ['testeRavina', 'LEVAR A UMA RAVINA', 'ravina']] as const satisfies readonly (readonly [string, string, FormaDoRelevo])[]) {
-  const vistos: { x: number; z: number }[] = [];
-  document.getElementById(botao)?.addEventListener('click', (ev) => {
-    const b = ev.currentTarget as HTMLElement;
-    if (!corpo || !mapaJanela) return;
-
-    b.textContent = `${nome}: PROCURANDO…`;
-    setTimeout(() => {
-      if (!corpo || !mapaJanela) return;
-      const p = lugarDoRelevo(forma, mapaJanela.semente, paraCena(corpo.pos), vistos);
-      if (!p) {
-        vistos.length = 0;
-        b.textContent = `${nome}: NENHUM PERTO, TOQUE DE NOVO`;
-        return;
-      }
-      vistos.push(p);
-      porNoPonto(p.x, p.z);
-      corpo.olhar = v2(p.olhar[0], p.olhar[1]);
-      rig.yaw = Math.atan2(-p.olhar[0], -p.olhar[1]);
-      b.textContent = `${nome}: ${p.alto.toFixed(1).replace('.', ',')} M DE ALTURA`;
-    }, 60);
-  });
-}
-// LC2 (TELEPORTE › LUGARES): a serra, uma parada por toque.
-{
-  const NOME = { topo: 'NO TOPO', encosta: 'NA ENCOSTA', borda: 'NA BORDA COM A MATA', montanha: 'NA PASSAGEM PARA A MONTANHA' } as const;
-  let vez = 0;
-  document.getElementById('testeSerra')?.addEventListener('click', (ev) => {
-    const b = ev.currentTarget as HTMLElement;
-    if (!corpo || !mapaJanela) return;
-    b.textContent = 'SERRA: PROCURANDO…';
-    setTimeout(() => {
-      if (!corpo || !mapaJanela) return;
-      const parada = PARADAS_DA_SERRA[vez++ % PARADAS_DA_SERRA.length], p = lugarDaSerra(parada, mapaJanela.semente, paraCena(corpo.pos));
-      if (!p) {
-        b.textContent = `SERRA: ${NOME[parada]} NÃO HÁ POR PERTO, TOQUE DE NOVO`;
-        return;
-      }
-      porNoPonto(p.x, p.z);
-      corpo.olhar = v2(p.olhar[0], p.olhar[1]);
-      rig.yaw = yawAtrasDe(p.olhar);
-      b.textContent = `SERRA: ${NOME[parada]}`;
-    }, 60);
-  });
-}
-// LC5 (TELEPORTE › LUGARES): a mata em zonas, uma parada por toque.
-{
-  const NOME = { bosque: 'NO BOSQUE', borda: 'NA BORDA', clareira: 'NA CLAREIRA', trilha: 'NA TRILHA DE BICHO', velha: 'NA ÁRVORE VELHA' } as const;
-  let vez = 0;
-  document.getElementById('testeMataLugares')?.addEventListener('click', (ev) => {
-    const b = ev.currentTarget as HTMLElement;
-    if (!corpo || !mapaJanela) return;
-    b.textContent = 'MATA: PROCURANDO…';
-    setTimeout(() => {
-      if (!corpo || !mapaJanela) return;
-      const parada = PARADAS_DA_MATA[vez++ % PARADAS_DA_MATA.length], p = lugarDaMata(parada, mapaJanela.semente, paraCena(corpo.pos));
-      if (!p) {
-        b.textContent = `MATA: ${NOME[parada]} NÃO HÁ POR PERTO, TOQUE DE NOVO`;
-        return;
-      }
-      porNoPonto(p.x, p.z);
-      corpo.olhar = v2(p.olhar[0], p.olhar[1]);
-      rig.yaw = yawAtrasDe(p.olhar);
-      b.textContent = `MATA: ${NOME[parada]}`;
-    }, 60);
-  });
-}
-// B60 (TELEPORTE › LUGARES): onde a água fica mais alta no ar com a MARGEM FIRME desligada; cada toque, outro lugar.
-{
-  const nome = 'LEVAR À ÁGUA ACIMA DA TERRA', vistos: { x: number; z: number }[] = [];
-  document.getElementById('testeLaminaBeira')?.addEventListener('click', (ev) => {
-    const b = ev.currentTarget as HTMLElement;
-    if (!corpo || !mapaJanela) return;
-    b.textContent = `${nome}: PROCURANDO…`;
-    setTimeout(() => {
-      if (!corpo || !mapaJanela) return;
-      const p = lugarDaLamina(mapaJanela.semente, paraCena(corpo.pos), vistos);
-      if (!p) {
-        vistos.length = 0;
-        b.textContent = `${nome}: NENHUM PERTO, TOQUE DE NOVO`;
-        return;
-      }
-      vistos.push(p);
-      porNoPonto(p.x, p.z);
-      corpo.olhar = v2(p.olhar[0], p.olhar[1]);
-      rig.yaw = Math.atan2(-p.olhar[0], -p.olhar[1]);
-      b.textContent = `${nome}: ${Math.round(p.alto * 100)} CM SEM A MARGEM FIRME`;
-    }, 60);
-  });
-}
-// CAM1 (teste): põe ela logo ATRÁS da árvore de fruto mais perto (até 80 m),
-// do lado oposto ao da câmera: a copa fica entre as duas e some no cone, com
-// os frutos do galho junto.
-document.getElementById('testeArvoreFrutos')?.addEventListener('click', (ev) => {
-  const b = ev.currentTarget as HTMLElement;
-  if (!corpo) return;
-  const aqui = paraCena(corpo.pos);
-  // A câmera fica em +(sen yaw, cos yaw) do foco: ela vai 2,5 m para o outro lado.
-  const ao = aoLadoDoMaisPerto(arvoresDeFrutoPerto(aqui.x, aqui.z, 80), aqui, 2.5, rig.yaw + Math.PI);
-  if (!ao) {
-    procuraLugar.alem(b, 'LEVAR A UMA ÁRVORE COM FRUTOS', naTerraAlem);
-    return;
-  }
-  porNoPonto(ao.x, ao.z);
-  b.textContent = `LEVAR A UMA ÁRVORE COM FRUTOS: ${Math.round(ao.d)} M`;
-});
 document.getElementById('motivoTeste')?.addEventListener('click', (ev) => {
   CACADORES_TESTE.motivo = proximoMotivo(CACADORES_TESTE.motivo);
   (ev.currentTarget as HTMLElement).textContent = `MOTIVO (TESTE): ${rotuloMotivo(CACADORES_TESTE.motivo)}`;
@@ -3678,22 +3207,35 @@ function novoWorkerPreparo(): Worker {
  * montanha, andando ou pelo TELEPORTE, já as encontra prontas.
  */
 let formasProntas: MensagemFormas | null = null;
-/** Procura um lugar da montanha num Worker à parte (na thread principal travaria o jogo por segundos). */
-function procurarNaMontanha(pedido: PedidoLugar): Promise<MensagemLugar> {
+/** O Worker dos lugares do TELEPORTE, do primeiro toque em diante (guarda os rios e o relevo que já leu), e os pedidos sem resposta, na ordem. */
+let workerDeLugar: Worker | null = null;
+let lugaresPedidos: { pedido: PedidoLugar; ok: (l: LugarDoBioma | null) => void }[] = [];
+/** Pede ao Worker o próximo lugar do bioma (na thread principal travaria o jogo por segundos). */
+function pedirLugar(pedido: PedidoLugar): Promise<LugarDoBioma | null> {
   return new Promise((ok) => {
+    lugaresPedidos.push({ pedido, ok });
     // Sem Worker, a conta é daqui mesmo, com a tela parada enquanto dura.
-    const aqui = (): void => ok(Promise.resolve(pedido).then(lugarPedido));
-    let w: Worker;
-    try {
-      w = novoWorkerPreparo();
-    } catch {
-      aqui();
-      return;
+    const aqui = (): void => { for (const p of lugaresPedidos.splice(0)) p.ok(lugarPedido(p.pedido).lugar); };
+    if (!workerDeLugar) {
+      let w: Worker;
+      try {
+        w = novoWorkerPreparo();
+      } catch {
+        aqui();
+        return;
+      }
+      w.onmessage = (ev: MessageEvent<MensagemLugar>) => lugaresPedidos.shift()?.ok(ev.data.lugar);
+      w.onerror = () => {
+        w.terminate();
+        workersDoPreparo.delete(w);
+        workerDeLugar = null;
+        aqui();
+      };
+      if (formasProntas) w.postMessage(formasProntas);
+      workersDoPreparo.add(w);
+      workerDeLugar = w;
     }
-    w.onmessage = (ev: MessageEvent<MensagemLugar>) => { w.terminate(); ok(ev.data); };
-    w.onerror = () => { w.terminate(); aqui(); };
-    if (formasProntas) w.postMessage(formasProntas);
-    w.postMessage(pedido);
+    workerDeLugar.postMessage(pedido);
   });
 }
 /** Cumprida quando o Worker responde ou falha; null: não há o que esperar. */
@@ -4562,7 +4104,7 @@ let telaCobrindo = false;
 /** Tira a tela de carregamento (desvanece em 0,5 s) e anota quando, para o registro. */
 function tirarTela(): void {
   // DO1: num salto a tela é a de espera; o laço chama de novo quando ele acaba.
-  if (esperandoSalto) return;
+  if (esperandoSalto || cobreBusca) return;
   const el = document.getElementById('loading');
   telaCobrindo = false;
   desempenho.emAbertura = false;
@@ -4662,6 +4204,8 @@ let tEtapaAgua = 0;
 /** DO1: a tela de espera do salto está na frente, e a cena de lá já foi desenhada uma vez atrás dela. */
 let esperandoSalto = false;
 let quadrosDoSalto = 0;
+/** TL1: a busca do TELEPORTE ainda ensaia o ponto: a tela de espera fica até ela acabar. */
+let cobreBusca = false;
 /**
  * DO1: um quadro do SALTO (ela foi posta fora da janela): o jogo para atrás da
  * tela de espera e só a janela de lá anda, no orçamento de sempre. `true`
@@ -4672,7 +4216,7 @@ function quadroDoSalto(): boolean {
   if (!coordenador?.salto || !corpo) {
     if (esperandoSalto && ++quadrosDoSalto >= 2) {
       esperandoSalto = false;
-      if (!telaCobrindo) tela?.classList.add('off');
+      if (!telaCobrindo && !cobreBusca) tela?.classList.add('off');
     }
     return false;
   }
@@ -5810,62 +5354,6 @@ async function boot(): Promise<void> {
     atualizarHudTempo();
   });
   ligarBotoesCenario();
-  // R8: LOBO NO RIO COM PEDRA — o lobo vai para o lado da pedra (ou tronco) no
-  // rio mais rápido da janela, para ver o V e a espuma da frente.
-  const rioPedra = document.getElementById('testeRioPedra');
-  rioPedra?.addEventListener('click', () => {
-    if (!corpo || !cenaJanela) return;
-    // B45b: a pedra a céu aberto (sem copa por cima) vence a de baixo do salgueiro.
-    const o = pedraNoRio(cenaJanela.obstaculosAgua(), (x, z) => profundidadeAguaEm(x, z) >= 0.05, (x, z) => abrigoEm(x, z) < 0.2);
-    if (!o) { procuraLugar.alem(rioPedra, rotuloRioPedra(), naAguaAlem('rio')); return; }
-    const pts = pontosPertoDaPedra(o);
-    porNoPonto(...(pontoRaso(pts) ?? pontoSeco(pts) ?? pts[0]));
-    rioPedra.textContent = rotuloRioPedra(o.corr?.v ?? 0, !!o.pedra);
-  });
-  // AG1b: as pedras por fundura (a seção na linha d'água menor que a pedra; a
-  // pedra inteira abaixo da água, sem marca): o lobo ao lado, no raso.
-  for (const [id, fundura] of [['testePedraMeia', 'meia'], ['testePedraSubmersa', 'submersa']] as const) {
-    const b = document.getElementById(id);
-    b?.addEventListener('click', () => {
-      if (!corpo || !cenaJanela) return;
-      const o = pedraPorFundura(cenaJanela.obstaculosAgua(), fundura, (x, z) => abrigoEm(x, z) < 0.2);
-      if (!o) { procuraLugar.alem(b, rotuloPedraFundura(fundura), naAguaAlem(null)); return; }
-      const pts = pontosPertoDaPedra(o);
-      porNoPonto(...(pontoRaso(pts) ?? pontoSeco(pts) ?? pts[0]));
-      b.textContent = rotuloPedraFundura(fundura, (o.forca ?? 1) ** 2);
-    });
-  }
-  // B45: LOBO NO TRONCO NA ÁGUA (ao lado do tronco deitado no rio mais rápido)
-  // e LOBO NADANDO NO RIO / NA ÁGUA PARADA (um trecho reto de nado, `rotaDeNado`).
-  const tronco = document.getElementById('testeTroncoAgua');
-  tronco?.addEventListener('click', () => {
-    if (!corpo || !cenaJanela) return;
-    const o = troncoNaAgua(cenaJanela.obstaculosAgua(), (x, z) => profundidadeAguaEm(x, z) >= 0.05);
-    if (!o) { procuraLugar.alem(tronco, rotuloTroncoAgua(), naAguaAlem('rio')); return; }
-    const pts = pontosPertoDaPedra(o);
-    porNoPonto(...(pontoRaso(pts) ?? pts[0]));
-    tronco.textContent = rotuloTroncoAgua(o.corr?.v ?? 0);
-  });
-  for (const [id, rio] of [['testeNadaRio', true], ['testeNadaLago', false]] as const) {
-    const b = document.getElementById(id);
-    b?.addEventListener('click', () => {
-      if (!corpo || !mundo) return;
-      const aqui = paraCena(corpo.pos);
-      const r = rotaDeNado((x, z) => {
-        const prof = profundidadeAguaEm(x, z);
-        if (!(prof > 0)) return null;
-        const [cx, cz] = correnteVisualEm(x, z);
-        const v = Math.hypot(cx, cz);
-        return { prof, v, fx: v > 1e-6 ? cx / v : 0, fz: v > 1e-6 ? cz / v : 0 };
-      }, aqui.x, aqui.z, rio);
-      if (!r) { procuraLugar.alem(b, rotuloNado(rio), naAguaAlem(rio ? 'rio' : 'lago', rio ? 1.5 : 3)); return; }
-      porNoPonto(r.de[0], r.de[1]);
-      const res = moverPara([simDeMundo(r.para[0], r.para[1])]);
-      b.dataset.resposta = res;
-      if (res.startsWith('recusado')) { porNoPonto(aqui.x, aqui.z); procuraLugar.alem(b, rotuloNado(rio), naAguaAlem(rio ? 'rio' : 'lago', rio ? 1.5 : 3)); return; }
-      b.textContent = rotuloNado(rio, r.v);
-    });
-  }
   ligarBotoesFrutos(() => (tempo ? fracaoDoAno(tempo.estado()) : null));
   // AC12: RAJADA FORTE AGORA — uma banda forte atrás do animal, no rumo do vento.
   const rajadaBotao = document.getElementById('testeRajada');
@@ -5886,88 +5374,6 @@ async function boot(): Promise<void> {
     const o = corpo.olhar, d = SOPRO_PULO_TESTE.avanco * PX_CELULA;
     soproBote = soproDoBote(origemMundo, corpo.pos, { x: corpo.pos.x + o.x * d, y: corpo.pos.y + o.y * d }, PX, PULO_VENTO.forca);
     soproPuloBotao.textContent = rotuloSoproPulo(++soprosTeste);
-  });
-  /**
-   * B49: nenhuma do tipo na janela — o candidato mais perto além dela
-   * (`caidaProvavel`, a regra do mapa); se ali não nasceu, o de outro rumo.
-   */
-  const caidaAlem = (tipo: TipoCaida | 'ponte'): Proximo => (vistos) => {
-    const semente = mapaJanela?.semente ?? gerente?.semente ?? 42;
-    for (let n = vistos.length - 1; n < vistos.length + 11; n++) {
-      const de = { x: vistos[0].x + 40 * n * Math.cos(n * 2.4), z: vistos[0].z + 40 * n * Math.sin(n * 2.4) };
-      const p = caidaProvavel(de.x, de.z, semente, tipo, DENSIDADE_SUB_BOSQUE_JOGO);
-      if (p && !vistos.some((v) => Math.max(Math.abs(v.x - p.x), Math.abs(v.z - p.z)) < 24)) return p;
-    }
-    return null;
-  };
-  // R6: LEVAR À CAÍDA RECENTE / ANTIGA — o animal ao lado da caída do tipo mais perto (na janela).
-  for (const [id, tipo, rotulo] of [['testeCaidaRecente', 'recente', 'LEVAR À CAÍDA RECENTE'], ['testeCaidaAntiga', 'antiga', 'LEVAR À CAÍDA ANTIGA']] as const) {
-    const b = document.getElementById(id);
-    b?.addEventListener('click', () => {
-      if (!corpo) return;
-      const aqui = paraCena(corpo.pos);
-      const f = caidaMaisPerto(caidasDaJanela(), aqui.x, aqui.z, tipo);
-      if (!f) {
-        // B49: as caídas ficaram raras — sem nenhuma na janela, vai aonde a regra do mapa põe uma.
-        procuraLugar.alem(b, rotulo, caidaAlem(tipo));
-        return;
-      }
-      const p = pontoDeVista(f);
-      porNoPonto(p.x, p.z);
-      b.textContent = `${rotulo} (${Math.round(Math.hypot(p.x - aqui.x, p.z - aqui.z))} M)`;
-    });
-  }
-  // B44b: LEVAR À PONTE — o animal na cabeceira (no seco) do tronco-ponte mais perto, com o traço ao longo dele.
-  const ponteBotao = document.getElementById('testePonte');
-  ponteBotao?.addEventListener('click', () => {
-    if (!corpo || !mundo) return;
-    const aqui = paraCena(corpo.pos);
-    const meio = (f: FormaCaida): { x: number; z: number } => ({ x: (f.x0 + f.x1) / 2, z: (f.z0 + f.z1) / 2 });
-    let f: FormaCaida | null = null;
-    let dm = Infinity;
-    for (const k of caidasDaJanela()) {
-      const m = meio(k);
-      if (ponteEm(m.x, m.z) === null) continue;
-      const d = Math.hypot(m.x - aqui.x, m.z - aqui.z);
-      if (d < dm) { dm = d; f = k; }
-    }
-    if (!f) {
-      // B49: a ponte é rara — sem nenhuma na janela, vai ao tronco do rio mais perto.
-      procuraLugar.alem(ponteBotao, 'LEVAR À PONTE', caidaAlem('ponte'));
-      return;
-    }
-    const l = Math.hypot(f.x1 - f.x0, f.z1 - f.z0) || 1;
-    const ux = (f.x1 - f.x0) / l, uz = (f.z1 - f.z0) / l;
-    // a cabeceira no seco (a ponta da raiz ou a outra), 1 m antes do tronco
-    const ini0 = { x: f.x0 - ux, z: f.z0 - uz }, ini1 = { x: f.x1 + ux, z: f.z1 + uz };
-    const daRaiz = profundidadeAguaEm(ini0.x, ini0.z) <= profundidadeAguaEm(ini1.x, ini1.z);
-    const [ini, fim] = daRaiz ? [ini0, ini1] : [ini1, ini0];
-    porNoPonto(ini.x, ini.z);
-    const pontos: Vec2[] = [];
-    for (let i = 1; i <= 24; i++) pontos.push(simDeMundo(ini.x + ((fim.x - ini.x) * i) / 24, ini.z + ((fim.z - ini.z) * i) / 24));
-    moverPara(pontos);
-    ponteBotao.textContent = `LEVAR À PONTE (${Math.round(dm)} M)`;
-  });
-  // B48: CORRER CONTRA ÁRVORE — o lobo a 7 m da árvore mais perto com um
-  // corredor livre, correndo (corrida acelerada) num traço que passa por ela.
-  const correrArvore = document.getElementById('testeCorrerArvore');
-  correrArvore?.addEventListener('click', () => {
-    if (!corpo || !mundo) return;
-    const m = mundo;
-    const r = corridaContraArvore(colisoresDe(m).lista(), corpo.pos, PX, (a, b) => m.caminhoLivre(a, b, SUPERFICIE));
-    if (!r) {
-      procuraLugar.alem(correrArvore, 'CORRER CONTRA ÁRVORE', naTerraAlem);
-      return;
-    }
-    corpo.porEm(r.de);
-    corpo.comandar({ acao: 'soltar_segurar' } as ComandoCorpo, m, alvos);
-    corpo._esbarradas.clear();
-    const pontos: Vec2[] = [];
-    for (let i = 1; i <= 30; i++) pontos.push({ x: r.de.x + ((r.ate.x - r.de.x) * i) / 30, y: r.de.y + ((r.ate.y - r.de.y) * i) / 30 });
-    moverPara(pontos);
-    const res = corpo.comandar({ acao: 'segurar' } as ComandoCorpo, m, alvos);
-    correrArvore.dataset.resposta = res;
-    correrArvore.textContent = res.startsWith('recusado') ? `CORRER CONTRA ÁRVORE: ${res.toUpperCase()}` : 'CORRER CONTRA ÁRVORE';
   });
   ligarModoCaminho();
   try {

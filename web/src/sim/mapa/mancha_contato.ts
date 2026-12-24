@@ -240,20 +240,6 @@ export function abrigoDePlantasEm(plantas: readonly PlantaChao[], x: number, z: 
   return melhor;
 }
 
-/** A planta de abrigo mais perto de (x, z) até `raio` u (o centro dela), ou `null`. */
-export function abrigoMaisPerto(plantas: readonly PlantaChao[], x: number, z: number, raio: number): PlantaChao | null {
-  let melhor: PlantaChao | null = null;
-  let dMin = raio;
-  for (const q of plantas) {
-    const d = Math.hypot(x - q.x, z - q.z);
-    if (d <= dMin) {
-      dMin = d;
-      melhor = q;
-    }
-  }
-  return melhor;
-}
-
 /**
  * R14b: os arbustos da beira do chunk `(cx, cz)` (as plantas da beira guardadas
  * por ladrilho em `relevo`, a mesma consulta da grama e da taboa). FL1c: e as

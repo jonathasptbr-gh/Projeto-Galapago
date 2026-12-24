@@ -1,0 +1,72 @@
+import { describe, expect, it } from 'vitest';
+import { inicioDoMundo } from '../src/sim/mapa/inicio';
+import { BIOMAS_DO_TELEPORTE, OUTRO_LUGAR, PARTES_DA_MONTANHA, candidatoDoBioma, ehDoBioma, type BiomaDoTeleporte, type LugarDoBioma } from '../src/sim/mapa/lugares_bioma';
+import { aguaFixaEm } from '../src/sim/mapa/relevo';
+import { colisoresDe, type Colisor } from '../src/sim/contato';
+import { pontoLivre, type PontoXZ } from '../src/sim/saida_a_pe';
+import { v2 } from '../src/sim/vec';
+import { chaoEmVolta } from './apoio/janela_do_jogo';
+
+/** O TELEPORTE: um botão por bioma; cada toque, outro lugar dele, de onde ela anda (o próprio `Corpo` ensaia, no chão da janela de lá). */
+
+/** Toques seguidos no mesmo botão, como o jogo os faz: candidato, janela, ponto; lugar sem ponto é descartado. */
+function toques(bioma: BiomaDoTeleporte, semente: number, quantos: number, vez = 0): { l: LugarDoBioma; p: PontoXZ }[] {
+  const [x, z] = inicioDoMundo(semente), vistos: PontoXZ[] = [], foi: { l: LugarDoBioma; p: PontoXZ }[] = [];
+  let de: PontoXZ = { x, z };
+  for (let t = 0; t < quantos + 2 && foi.length < quantos; t++) {
+    const l = candidatoDoBioma(bioma, semente, de, vistos, vez + foi.length)!;
+    expect(l, `${bioma} ${semente}`).not.toBeNull();
+    const conta = pontoLivre(chaoEmVolta(l.x, l.z, semente), l, l.raio, (a, b) => ehDoBioma(l, a, b, semente));
+    let r = conta.next();
+    while (!r.done) r = conta.next();
+    vistos.push(r.value ?? l);
+    if (r.value) foi.push({ l, p: (de = r.value) });
+  }
+  return foi;
+}
+
+function confere(foi: { l: LugarDoBioma; p: PontoXZ }[], semente: number, quantos: number): void {
+  expect(foi).toHaveLength(quantos);
+  foi.forEach(({ l, p }, i) => {
+    expect(ehDoBioma(l, p.x, p.z, semente)).toBe(true);
+    expect(aguaFixaEm(p.x, p.z, semente)).toBeNull();
+    // O candidato fica a `OUTRO_LUGAR` dos já vistos; o ponto exato, dentro do raio dele.
+    for (const v of foi.slice(0, i)) expect(Math.hypot(v.p.x - p.x, v.p.z - p.z)).toBeGreaterThan(OUTRO_LUGAR - l.raio);
+  });
+}
+
+describe('TL1 — cada toque, outro lugar do bioma, de onde ela anda', () => {
+  const casos = [42, 7, 2024].flatMap((s) => BIOMAS_DO_TELEPORTE.filter((b) => b !== 'montanha').map((b) => [b, s] as const));
+  it.each(casos)('%s, semente %i', (bioma, semente) => confere(toques(bioma, semente, 2), semente, 2));
+
+  // A rocha é cara: uma parte da montanha por caso.
+  const daMontanha = [42, 7].flatMap((s) => PARTES_DA_MONTANHA.map((p, i) => [p, s, i] as const));
+  it.each(daMontanha)('montanha (%s), semente %i', (parte, semente, vez) => {
+    const foi = toques('montanha', semente, 1, vez);
+    confere(foi, semente, 1);
+    expect(foi[0].l.parte).toBe(parte);
+  });
+});
+
+describe('TL1 — o ponto ruim é recusado', () => {
+  it('cercada de pedras ela não fica: o ponto sai da cerca, e sem outro não há ponto', () => {
+    const s = 42, l = toques('campo', s, 1)[0].p, chao = chaoEmVolta(l.x, l.z, s), px = chao.mundo.celulaPx;
+    const livre = (raio: number, serve = (_x: number, _z: number): boolean => true): PontoXZ | null => {
+      const conta = pontoLivre(chao, l, raio, serve);
+      let r = conta.next();
+      while (!r.done) r = conta.next();
+      return r.value;
+    };
+    expect(livre(1)).not.toBeNull();
+    expect(livre(1, () => false)).toBeNull();
+    // Uma volta de pedras altas, encostadas, a 4 u do ponto.
+    const o = chao.mundo.origem, cerca = Array.from({ length: 24 }, (_, i): Colisor => {
+      const a = (i * Math.PI) / 12, p = v2((l.x + 4 * Math.cos(a) - o.x) * px, (l.z + 4 * Math.sin(a) - o.y) * px);
+      return { tipo: 'pedra', a: p, b: p, raio: 0.8 * px, altura: 9 };
+    });
+    colisoresDe(chao.mundo).definir('cerca', cerca);
+    expect(livre(1)).toBeNull();
+    const fora = livre(12)!;
+    expect(Math.hypot(fora.x - l.x, fora.z - l.z)).toBeGreaterThan(4);
+  });
+});

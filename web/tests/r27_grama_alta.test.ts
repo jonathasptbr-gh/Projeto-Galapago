@@ -12,7 +12,7 @@ import { arbustoMiudoDaCelula, BLOCO_F2, especiesDoBloco } from '../src/sim/flor
 import { gerarJanela } from '../src/sim/mapa/janela';
 import { estiloQuente } from '../src/sim/grama_estilo';
 import { tomNaMata } from '../src/sim/mapa/mata_zonas';
-import { monteMaisPerto } from '../src/sim/mapa/lugares_mata';
+import { monteMaisPerto } from './apoio/lugares_mata';
 
 /** R27: a grama do lugar cresce em tufos e montes longe da água, e a moita pequena solta. */
 const SEMENTES = [1, 7, 42, 99, 1234, 2024];

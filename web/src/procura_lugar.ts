@@ -1,50 +1,53 @@
 /**
- * B54: a busca dos lugares do TELEPORTE além da janela. Cada botão procura na
- * janela montada; sem o lugar ali, `alem` a leva ao próximo ponto em que a
- * regra do mapa diz que pode haver um, espera a janela chegar e aperta o botão
- * de novo, até achar ou esgotar `TENTATIVAS` — aí ela volta e o botão avisa.
- * O jogador mandar nela, ou apertar outro lugar, encerra a busca.
+ * TL1: a ida do TELEPORTE a um bioma. A regra do mapa dá um candidato, ela vai
+ * para lá atrás da tela de espera e, com a janela pronta, o ponto exato sai do
+ * chão de verdade (`sim/saida_a_pe.ts`), um pedaço por quadro. Lugar sem ponto
+ * bom é descartado e a busca segue; sem nenhum, ela volta para onde estava. Cada
+ * toque no mesmo bioma leva a outro lugar.
  */
-import type { PontoXZ } from './sim/lugar_a_vista';
+import type { PontoXZ } from './sim/saida_a_pe';
 
-/** Quantas janelas a mais um aperto olha antes de desistir. */
-export const TENTATIVAS = 8;
+/** Quantos lugares um toque experimenta antes de desistir. */
+export const TENTATIVAS = 6;
 /** De quanto em quanto (ms) se confere se a janela chegou, e o teto da espera. */
-const CONFERE_MS = 150;
+const CONFERE_MS = 100;
 export const ESPERA_MS = 30_000;
-/** A pausa (ms) que deixa o PROCURANDO aparecer antes da conta do próximo ponto. */
-const PINTA_MS = 40;
+/** Quanto (ms) do quadro o ensaio do ponto usa. */
+const FATIA_MS = 8;
+/** Quantos lugares já visitados de cada bioma se guardam. */
+const LEMBRA = 40;
 
-/** O próximo ponto a tentar, longe dos `vistos` (o 1º é de onde ela saiu); `null` = não há. */
-export type Proximo = (vistos: readonly PontoXZ[]) => PontoXZ | null;
-
-export interface MeiosDaBusca {
+export interface MeiosDaBusca<B, L extends PontoXZ> {
   onde: () => PontoXZ;
   por: (p: PontoXZ) => void;
+  /** O próximo candidato do bioma, longe dos `vistos`. */
+  candidato: (bioma: B, de: PontoXZ, vistos: readonly PontoXZ[], vez: number) => Promise<L | null>;
   /** A janela em volta dela já chegou, com tudo o que há nela? */
   pronta: () => boolean;
-  /** O jogador mandou nela desde que foi posta ali? */
-  mandou: () => boolean;
-  /** `setTimeout`, trocável no teste. */
+  /** O ponto exato do lugar, cedendo a vez a cada pedaço da conta. */
+  ponto: (l: L) => Generator<void, PontoXZ | null>;
+  /** Ela ficou no ponto `p` do lugar `l`; o que o botão diz disso. */
+  chegou: (l: L, p: PontoXZ) => string;
+  /** Liga e desliga a tela de espera por cima da busca. */
+  cobrir: (on: boolean) => void;
+  /** `setTimeout` e o relógio (ms), trocáveis no teste. */
   depois: (f: () => void, ms: number) => void;
+  agora: () => number;
 }
 
-interface Botao { textContent: string | null; click: () => void }
-interface Busca { b: Botao; nome: string; vistos: PontoXZ[] }
+interface Botao { textContent: string | null }
+interface Busca<B> { b: Botao; nome: string; bioma: B; de: PontoXZ; tentou: number }
 
-export class ProcuraLugar {
-  private busca: Busca | null = null;
-  /** O clique em curso é da própria busca (o do jogador começa outra). */
-  private reapertando = false;
-  private seguiu = false;
-  constructor(private readonly m: MeiosDaBusca) {}
+export class ProcuraLugar<B, L extends PontoXZ> {
+  private busca: Busca<B> | null = null;
+  private readonly visitas = new Map<B, { vistos: PontoXZ[]; vez: number }>();
+  constructor(private readonly m: MeiosDaBusca<B, L>) {}
 
-  /** O jogador apertou `b`: se é o que já procura, nada a fazer (`true`); outro encerra a busca. */
-  apertou(b: unknown): boolean {
-    if (this.reapertando || !this.busca) return false;
-    if (this.busca.b === b) return true;
-    this.parar();
-    return false;
+  /** O jogador tocou no botão `b` do bioma; com uma ida em curso, o toque não faz nada. */
+  tocar(b: Botao, nome: string, bioma: B): void {
+    if (this.busca) return;
+    b.textContent = `${nome}: PROCURANDO…`;
+    void this.tentar((this.busca = { b, nome, bioma, de: this.m.onde(), tentou: 0 }));
   }
 
   /** Nada sendo procurado e a janela em volta dela inteira. */
@@ -52,63 +55,63 @@ export class ProcuraLugar {
     return !this.busca && this.m.pronta();
   }
 
-  /** Outro lugar foi apertado, ela morreu ou o jogador a levou: a busca em curso acaba onde está. */
+  /** Ela morreu, ou outra coisa a levou: a ida acaba onde está. */
   parar(): void {
-    if (this.reapertando || !this.busca) return;
-    this.busca.b.textContent = `${this.busca.nome}: BUSCA INTERROMPIDA`;
-    this.busca = null;
+    if (this.busca) this.acabar(this.busca, 'BUSCA INTERROMPIDA');
   }
 
-  /** O botão `b` não achou `nome` na janela: procura além dela. */
-  alem(b: Botao, nome: string, proximo: Proximo): void {
-    this.seguiu = true;
-    let busca = this.busca;
-    if (!busca) {
-      busca = this.busca = { b, nome, vistos: [this.m.onde()] };
-      this.m.por(busca.vistos[0]); // o traço em que ela vinha acaba aqui
-      if (!this.m.pronta()) {
-        // apertado com a janela ainda chegando: primeiro olha esta inteira
-        b.textContent = `${nome}: PROCURANDO…`;
-        return this.esperar(busca, 0);
-      }
+  private acabar(busca: Busca<B>, diz: string): void {
+    busca.b.textContent = `${busca.nome}: ${diz}`;
+    this.busca = null;
+    this.m.cobrir(false);
+  }
+
+  private desistir(busca: Busca<B>): void {
+    if (busca.tentou) this.m.por(busca.de);
+    this.acabar(busca, 'NÃO ACHEI, TOQUE DE NOVO');
+  }
+
+  private async tentar(busca: Busca<B>): Promise<void> {
+    if (busca.tentou >= TENTATIVAS) return this.desistir(busca);
+    const v = this.visitas.get(busca.bioma) ?? { vistos: [], vez: 0 };
+    this.visitas.set(busca.bioma, v);
+    const pedir = (): Promise<L | null> => this.m.candidato(busca.bioma, busca.de, v.vistos, v.vez).catch(() => null);
+    let l = await pedir();
+    // Já viu todos: começa outra volta.
+    if (!l && v.vistos.length && this.busca === busca) {
+      v.vistos.length = 0;
+      l = await pedir();
     }
-    const n = busca.vistos.length;
-    if (n > TENTATIVAS) return this.desistir(busca);
-    b.textContent = `${nome}: PROCURANDO… ${n}/${TENTATIVAS}`;
-    this.m.depois(() => {
-      if (this.busca !== busca) return;
-      if (this.m.mandou()) return this.parar();
-      const p = proximo(busca.vistos);
-      if (!p) return this.desistir(busca);
-      busca.vistos.push(p);
-      this.m.por(p);
-      this.esperar(busca, 0);
-    }, PINTA_MS);
+    if (this.busca !== busca) return;
+    if (!l) return this.desistir(busca);
+    busca.tentou++;
+    this.m.cobrir(true);
+    this.m.por(l);
+    this.esperar(busca, l, v, this.m.agora() + ESPERA_MS);
   }
 
-  private desistir(busca: Busca): void {
-    const n = busca.vistos.length;
-    if (n > 1) this.m.por(busca.vistos[0]);
-    busca.b.textContent = `${busca.nome}: NÃO ACHEI POR PERTO (${n} ${n > 1 ? 'JANELAS' : 'JANELA'})`;
-    this.busca = null;
-  }
-
-  private esperar(busca: Busca, ms: number): void {
+  private esperar(busca: Busca<B>, l: L, v: { vistos: PontoXZ[]; vez: number }, ate: number): void {
     this.m.depois(() => {
       if (this.busca !== busca) return;
-      if (this.m.mandou()) return this.parar();
-      if (!this.m.pronta()) return ms < ESPERA_MS ? this.esperar(busca, ms + CONFERE_MS) : this.desistir(busca);
-      this.reapertando = true;
-      this.seguiu = false;
-      try {
-        busca.b.click();
-      } finally {
-        this.reapertando = false;
-      }
-      if (this.seguiu) return;
-      const [de] = busca.vistos, aqui = this.m.onde();
-      busca.b.textContent += ` · FICA A ${Math.round(Math.hypot(aqui.x - de.x, aqui.z - de.z))} M DE ONDE ESTAVA`;
-      this.busca = null;
+      if (this.m.pronta()) return this.ensaiar(busca, l, v, this.m.ponto(l));
+      if (this.m.agora() >= ate) return this.desistir(busca);
+      this.esperar(busca, l, v, ate);
     }, CONFERE_MS);
+  }
+
+  private ensaiar(busca: Busca<B>, l: L, v: { vistos: PontoXZ[]; vez: number }, conta: Generator<void, PontoXZ | null>): void {
+    const fim = this.m.agora() + FATIA_MS;
+    let r = conta.next();
+    while (!r.done && this.m.agora() < fim) r = conta.next();
+    if (!r.done) {
+      this.m.depois(() => { if (this.busca === busca) this.ensaiar(busca, l, v, conta); }, 0);
+      return;
+    }
+    v.vistos.push(r.value ?? { x: l.x, z: l.z });
+    if (v.vistos.length > LEMBRA) v.vistos.shift();
+    if (!r.value) return void this.tentar(busca);
+    v.vez++;
+    this.m.por(r.value);
+    this.acabar(busca, this.m.chegou(l, r.value));
   }
 }

@@ -21,7 +21,7 @@ import {
   abrigoDePlantasEm, arbustosDoChunk, moitasDaBeira, quadrosDaMataNoChunk, RAIO_PLANTA, PASSO_SOMBRA_MOITA, sombraDasMoitas,
 } from '../src/sim/mapa/mancha_contato';
 import { TAMANHO_CHUNK } from '../src/sim/mapa/campo';
-import { lugarNaMata } from '../src/sim/mapa/lugares_mata';
+import { lugarNaMata } from './apoio/lugares_mata';
 import { FATOR_CHAO_MATA_PADRAO, MISTURA_EXTRA, MOITA_MATA, definirFatorChaoMata } from '../src/sim/chao_mata';
 import { clareirasPerto } from '../src/sim/mapa/clareiras';
 import { SELO_RELEVO } from '../src/sim/mapa/edicao_relevo';

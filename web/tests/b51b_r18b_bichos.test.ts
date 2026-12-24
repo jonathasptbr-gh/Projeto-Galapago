@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import {
-  DEFS_MICRO, LAMA_SAPO_FOLGA, Microfauna, lamaDoSapo, margemAberta, sapoNaLama, type ContextoMicro, type MundoMicro,
+  DEFS_MICRO, LAMA_SAPO_FOLGA, Microfauna, lamaDoSapo, margemAberta, type ContextoMicro, type MundoMicro,
 } from '../src/sim/microfauna';
 import {
   AVES, COMPRIMENTO_MALHA, ONDA_MICRO, PISO_LEITURA, aveDe, criarMicrofaunaView, geometriaDasFormas,
@@ -80,15 +80,6 @@ describe('B51b — o sapo na margem aberta', () => {
     expect(n).toBeGreaterThan(3);
   });
 
-  it('LEVAR AO SAPO NA LAMA: ela fica no seco, a ~3 m, do lado oposto à água', () => {
-    const mf = new Microfauna(7);
-    const r = sapoNaLama(mf, 10, 60, mundo, ctx)!;
-    expect(r).not.toBeNull();
-    expect(margemAberta(mundo, r.sapo.x, r.sapo.z)).toBe(true);
-    expect(mundo.prof(r.lobo.x, r.lobo.z)).toBe(0);
-    expect(Math.hypot(r.lobo.x - r.sapo.x, r.lobo.z - r.sapo.z)).toBeCloseTo(3.2, 5);
-    expect(r.lobo.x).toBeLessThan(r.sapo.x);
-  });
 });
 
 describe('B51b/R18d — tamanho real com piso de leitura', () => {

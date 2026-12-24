@@ -11,8 +11,7 @@ import { travessiasDaMontanha, type Travessia } from './travessias_montanha';
 import { RAIO_MACICO, chaveDoMundo, primeiraMontanha, somaDaMontanha } from './montanha';
 import { pedrasDaMontanha } from './pedras_montanha';
 import { baciasDescritasNaArea } from './hidrografia';
-import { LONGE_DO_RELEVO, aguaFixaEm, baseJogo, giganteDoRelevo, gigantesDoRelevo, granitoDoRelevo, rampasDoRelevo } from './relevo';
-import { formacoesDaMontanha } from './formacoes_montanha';
+import { LONGE_DO_RELEVO, aguaFixaEm, baseJogo, giganteDoRelevo, rampasDoRelevo } from './relevo';
 
 
 /** Inclinação (graus) da parede, e a maior do chão em que ela fica de pé à vontade. */
@@ -129,55 +128,6 @@ function pertoDe(p: { x: number; z: number }, olho: readonly [number, number], d
     if (livre) return achado;
   }
   return achado;
-}
-
-/** Um lugar de onde se vê uma formação (MA4), e a rocha de que ela é. */
-export interface LugarDaFormacao extends Pick<LugarDaMontanha, 'x' | 'z' | 'olhar'> {
-  nome: 'gigante' | 'pinaculo' | 'arco' | 'laje';
-  granito: boolean;
-}
-
-/** A que distância (u) de cada uma ela para. */
-const DA_FORMACAO = { pinaculo: 5, arco: 5, laje: 1.5 } as const;
-/** Lado (u) do quadrado em volta de cada gigante em que se procura a laje. */
-const EM_VOLTA = 72;
-
-/** MA4: um lugar de cada formação, na ordem em que o botão passa: todos os gigantes e, das outras, a `volta`-ésima. */
-export function lugaresDasFormacoes(semente: number, volta = 0): LugarDaFormacao[] {
-  const gigantes = gigantesDoRelevo(semente), out: LugarDaFormacao[] = [];
-  const granito = (x: number, z: number): boolean => granitoDoRelevo(x, z, semente) > 0.5;
-  for (const g of gigantes) out.push({ nome: 'gigante', granito: granito(g.x, g.z), ...daParede(g, 1, DO_PE, semente), olhar: [-g.c, -g.s] });
-  const g = gigantes[volta % gigantes.length], x0 = Math.floor(g.x - EM_VOLTA / 2), z0 = Math.floor(g.z - EM_VOLTA / 2);
-  const pedras = pedrasDaMontanha(x0, z0, x0 + EM_VOLTA, z0 + EM_VOLTA, semente, (a, b) => alturaJogoEm(a, b, semente)).sort((a, b) => b.escala - a.escala);
-  for (const nome of ['pinaculo', 'arco', 'laje'] as const) {
-    const todas = nome === 'pinaculo' || nome === 'arco' ? formacoesDaMontanha(semente).filter((f) => f.tipo === nome) : pedras.filter((p) => p.forma === nome);
-    for (let i = 0; i < todas.length; i++) {
-      const f = todas[(volta + i) % todas.length], de = DA_FORMACAO[nome], nx = Math.sin(f.giro) * de, nz = Math.cos(f.giro) * de;
-      // O arco se vê de frente, com o vão aberto: dos dois lados, o que tiver a câmera livre mais perto.
-      const ao = nome === 'arco'
-        ? [pertoDe({ x: f.x + nx, z: f.z + nz }, [f.x, f.z], 0, semente), pertoDe({ x: f.x - nx, z: f.z - nz }, [f.x, f.z], 0, semente)]
-          .filter((l) => l !== null).sort((a, b) => Math.hypot(a.x - f.x, a.z - f.z) - Math.hypot(b.x - f.x, b.z - f.z))[0] ?? null
-        : pertoDe(f, [f.x, f.z], de, semente);
-      if (!ao) continue;
-      out.push({ nome, granito: granito(f.x, f.z), ...ao });
-      break;
-    }
-  }
-  return out;
-}
-
-/** Pede um lugar da montanha para o TELEPORTE (o primeiro de `nomes` que ela tem) ou, sem `nomes`, a `volta`-ésima lista das formações: lê a rocha a frio, por segundos. */
-export interface PedidoLugar { lugarDe: number; nomes?: ReadonlyArray<LugarDaMontanha['nome']>; volta?: number }
-export interface MensagemLugar { lugar: LugarDaMontanha | null; formacoes: LugarDaFormacao[] }
-
-/** A resposta ao pedido, no Worker ou, sem ele, em quem pediu. */
-export function lugarPedido({ lugarDe, nomes, volta }: PedidoLugar): MensagemLugar {
-  if (!nomes) return { lugar: null, formacoes: lugaresDasFormacoes(lugarDe, volta) };
-  for (const nome of nomes) {
-    const lugar = lugarDaMontanha(lugarDe, nome);
-    if (lugar) return { lugar, formacoes: [] };
-  }
-  return { lugar: null, formacoes: [] };
 }
 
 /** Um dos lugares, sem fazer a conta dos outros; `null` se a montanha não o tem. */

@@ -1,0 +1,161 @@
+/**
+ * TL1: os lugares do TELEPORTE, um botão por bioma ou região. A regra do mapa dá o
+ * CANDIDATO: o ponto do bioma mais perto dela, longe dos já visitados, em anéis cada
+ * vez maiores. O ponto exato, de onde ela anda livre, sai do chão pronto da janela de
+ * lá (`sim/saida_a_pe.ts`): nenhuma rocha da montanha se lê aqui. Puro em
+ * `(semente, de onde, visitados)`.
+ */
+import { caminhoEm, caminhosDaMontanha } from './montanha_pedra';
+import { pesoDaMontanha, primeiraMontanha, somaDaMontanha } from './montanha';
+import { serraEm } from './serra';
+import { biomaDaCelula } from './habitat';
+import { lugarDoRelevo } from './lugares_relevo';
+import { hash2 } from './ruido';
+import { LONGE_DO_RELEVO, aguaFixaEm, distanciaDaAguaDoRelevo, gigantesDoRelevo } from './relevo';
+import type { PontoXZ } from '../saida_a_pe';
+
+/** Os biomas e regiões, na ordem dos botões. */
+export const BIOMAS_DO_TELEPORTE = ['campo', 'mata', 'serra', 'montanha', 'pantano', 'rio', 'lago', 'colina', 'ravina'] as const;
+export type BiomaDoTeleporte = (typeof BIOMAS_DO_TELEPORTE)[number];
+/** As partes da montanha, uma por toque. */
+export const PARTES_DA_MONTANHA = ['pe', 'encosta', 'trilha', 'cume'] as const;
+export type ParteDaMontanha = (typeof PARTES_DA_MONTANHA)[number];
+
+export interface LugarDoBioma extends PontoXZ {
+  bioma: BiomaDoTeleporte;
+  /** Da montanha, qual parte dela. */
+  parte?: ParteDaMontanha;
+  /** O que ela e a câmera olham dali. */
+  mira?: PontoXZ;
+  /** Até onde (u) do ponto o lugar ainda é ele: é onde se procura o chão livre. */
+  raio: number;
+}
+
+/** A que distância (u) de todo lugar visitado o próximo fica. */
+export const OUTRO_LUGAR = 60;
+/** O passo (u) entre dois pontos da procura e até onde (u) ela vai. */
+const PASSO = 10;
+const ALCANCE = 1800;
+/** Meio (u) do bioma: a esta distância do candidato ainda é ele, dos quatro lados. */
+const DENTRO = 6;
+/** Da água (u): longe dela, no campo, na mata e na serra; e até onde é a beira, no rio, no lago e no pântano. */
+const LONGE_DA_AGUA = 4;
+const DA_BEIRA = 5;
+/** Turbidez da água do pântano. */
+const TURVA = 0.9;
+
+const longe = (p: PontoXZ, vistos: readonly PontoXZ[]): boolean => vistos.every((v) => Math.hypot(v.x - p.x, v.z - p.z) >= OUTRO_LUGAR);
+
+/** A água que serve ao bioma da beira, a até `DA_BEIRA` u do ponto seco. */
+function aguaDaBeira(bioma: 'pantano' | 'rio' | 'lago', x: number, z: number, semente: number): PontoXZ | null {
+  if (aguaFixaEm(x, z, semente) || distanciaDaAguaDoRelevo(x, z, DA_BEIRA, semente) >= DA_BEIRA) return null;
+  for (const d of [2.5, DA_BEIRA]) for (let k = 0; k < 12; k++) {
+    const p = { x: x + d * Math.cos((k * Math.PI) / 6), z: z + d * Math.sin((k * Math.PI) / 6) }, a = aguaFixaEm(p.x, p.z, semente);
+    if (!a) continue;
+    const turva = (a.turvo ?? 0) > TURVA;
+    if (bioma === 'pantano' ? turva : a.tipo === bioma && !turva) return p;
+  }
+  return null;
+}
+
+/** O ponto é do bioma? Só a regra: se ela cabe e anda ali, diz o chão pronto. */
+export function ehDoBioma(l: Pick<LugarDoBioma, 'bioma' | 'parte'>, x: number, z: number, semente: number): boolean {
+  if (l.bioma === 'montanha') {
+    if (somaDaMontanha(x, z, semente) <= 0 || aguaFixaEm(x, z, semente)) return false;
+    return l.parte !== 'trilha' || caminhoEm(x, z, semente, LONGE_DO_RELEVO).beira <= 0;
+  }
+  if (pesoDaMontanha(x, z, semente) > 0) return false;
+  switch (l.bioma) {
+    case 'rio': case 'lago': case 'pantano': return aguaDaBeira(l.bioma, x, z, semente) !== null;
+    case 'colina': case 'ravina': return !aguaFixaEm(x, z, semente);
+    case 'serra': return serraEm(x, z, semente) >= 0.75 && distanciaDaAguaDoRelevo(x, z, LONGE_DA_AGUA, semente) >= LONGE_DA_AGUA;
+    default: return biomaDaCelula(Math.floor(x), Math.floor(z), semente) === (l.bioma === 'mata' ? 'floresta' : 'planicie')
+      && distanciaDaAguaDoRelevo(x, z, LONGE_DA_AGUA, semente) >= LONGE_DA_AGUA;
+  }
+}
+
+/** Onde (fração da altura do cume) fica a encosta, e a inclinação (u/u) do maciço liso que ainda se anda à vontade. */
+const NA_ENCOSTA: readonly [number, number] = [0.15, 0.8];
+const MANSA = 0.55;
+/** Quantos sorteios da encosta e da trilha antes de desistir da parte. */
+const SORTEIOS = 240;
+/** O trecho (fração, do cume ao pé) do caminho que é trilha: as pontas são o cume e o pé. */
+const NA_TRILHA: readonly [number, number] = [0.12, 0.88];
+
+/** Os candidatos de uma parte da montanha, na ordem; só o plano dela e o maciço liso, sem ler a rocha. */
+function* naMontanha(parte: ParteDaMontanha, semente: number): Generator<Omit<LugarDoBioma, 'bioma' | 'parte'>> {
+  const m = primeiraMontanha(semente), sorte = (k: number, q: number): number => hash2(k, q, semente);
+  if (parte === 'cume') {
+    for (const c of m.cumes) yield { x: c.x, z: c.z, raio: 16 };
+    return;
+  }
+  const caminhos = caminhosDaMontanha(semente, LONGE_DO_RELEVO);
+  if (parte === 'pe') {
+    // O pé de cada paredão gigante, olhando a parede, e o começo de cada caminho.
+    const paredes = gigantesDoRelevo(semente).map((g) => ({ x: g.x + 14 * g.c, z: g.z + 14 * g.s, mira: { x: g.x, z: g.z }, raio: 24 }));
+    const comecos = caminhos.map((c) => ({ x: c.x[c.x.length - 1], z: c.z[c.z.length - 1], mira: { x: m.x, z: m.z }, raio: 16 }));
+    for (let i = 0; i < Math.max(paredes.length, comecos.length); i++) {
+      if (paredes[i]) yield paredes[i];
+      if (comecos[i]) yield comecos[i];
+    }
+    return;
+  }
+  for (let k = 0; k < SORTEIOS; k++) {
+    if (parte === 'trilha') {
+      const c = caminhos[k % caminhos.length], n = c.x.length - 1, i = Math.round(n * (NA_TRILHA[0] + (NA_TRILHA[1] - NA_TRILHA[0]) * sorte(k, 1)));
+      const acima = Math.max(0, i - 6);
+      yield { x: c.x[i], z: c.z[i], mira: { x: c.x[acima], z: c.z[acima] }, raio: 12 };
+      continue;
+    }
+    const a = sorte(k, 2) * 2 * Math.PI, r = 40 + 320 * Math.sqrt(sorte(k, 3)), x = m.x + r * Math.cos(a), z = m.z + r * Math.sin(a);
+    const alto = somaDaMontanha(x, z, semente) / m.cumes[0].alto, chao = (px: number, pz: number): number => LONGE_DO_RELEVO.chao(px, pz, semente);
+    if (alto < NA_ENCOSTA[0] || alto > NA_ENCOSTA[1] || caminhoEm(x, z, semente, LONGE_DO_RELEVO).beira < 8) continue;
+    if (Math.hypot(chao(x + 3, z) - chao(x - 3, z), chao(x, z + 3) - chao(x, z - 3)) / 6 < MANSA) yield { x, z, mira: { x: m.x, z: m.z }, raio: 24 };
+  }
+}
+
+/** O próximo candidato da montanha: da parte da `vez` ou, se ela acabou, da seguinte. */
+function daMontanha(semente: number, vistos: readonly PontoXZ[], vez: number): LugarDoBioma | null {
+  for (let i = 0; i < PARTES_DA_MONTANHA.length; i++) {
+    const p = PARTES_DA_MONTANHA[(vez + i) % PARTES_DA_MONTANHA.length];
+    for (const l of naMontanha(p, semente)) if (longe(l, vistos)) return { ...l, bioma: 'montanha', parte: p };
+  }
+  return null;
+}
+
+/**
+ * O próximo lugar do bioma a experimentar: o mais perto de `de` que fica a `OUTRO_LUGAR` u ou
+ * mais dela e dos `vistos`; `null` se não sobrou nenhum. `vez`: quantas vezes ela já foi ao
+ * bioma, que na montanha escolhe a parte.
+ */
+export function candidatoDoBioma(
+  bioma: BiomaDoTeleporte, semente: number, de: PontoXZ, vistos: readonly PontoXZ[] = [], vez = 0,
+): LugarDoBioma | null {
+  const fora = [de, ...vistos];
+  if (bioma === 'montanha') return daMontanha(semente, fora, vez);
+  if (bioma === 'colina' || bioma === 'ravina') {
+    const p = lugarDoRelevo(bioma, semente, de, fora, OUTRO_LUGAR);
+    return p && { bioma, x: p.x, z: p.z, mira: { x: p.x + 10 * p.olhar[0], z: p.z + 10 * p.olhar[1] }, raio: bioma === 'ravina' ? 5 : 8 };
+  }
+  // Na beira o candidato é um ponto só; nos outros, o meio do bioma.
+  const beira = bioma === 'rio' || bioma === 'lago' || bioma === 'pantano';
+  const serve = (x: number, z: number): boolean => ehDoBioma({ bioma }, x, z, semente)
+    && (beira || ([[DENTRO, 0], [-DENTRO, 0], [0, DENTRO], [0, -DENTRO]] as const).every(([a, b]) => ehDoBioma({ bioma }, x + a, z + b, semente)));
+  const ci = Math.round(de.x / PASSO), ck = Math.round(de.z / PASSO);
+  for (let anel = Math.floor(OUTRO_LUGAR / PASSO); anel * PASSO <= ALCANCE; anel++) {
+    let melhor: PontoXZ | null = null, dm = Infinity;
+    for (let j = -anel; j <= anel; j++) for (let i = -anel; i <= anel; i += Math.abs(j) === anel ? 1 : 2 * anel) {
+      const p = { x: (ci + i) * PASSO, z: (ck + j) * PASSO }, d = Math.hypot(p.x - de.x, p.z - de.z);
+      if (d < dm && longe(p, fora) && serve(p.x, p.z)) { melhor = p; dm = d; }
+    }
+    if (melhor) return { ...melhor, bioma, mira: beira ? aguaDaBeira(bioma, melhor.x, melhor.z, semente) ?? undefined : undefined, raio: beira ? 12 : 20 };
+  }
+  return null;
+}
+
+/** O pedido de um candidato ao Worker (a procura do pântano e o plano da montanha levam segundos); a resposta é uma `MensagemLugar`. */
+export interface PedidoLugar { lugarDe: number; bioma: BiomaDoTeleporte; de: PontoXZ; vistos: readonly PontoXZ[]; vez: number }
+export interface MensagemLugar { lugar: LugarDoBioma | null }
+
+/** A resposta ao pedido, no Worker ou, sem ele, em quem pediu. */
+export const lugarPedido = ({ lugarDe, bioma, de, vistos, vez }: PedidoLugar): MensagemLugar => ({ lugar: candidatoDoBioma(bioma, lugarDe, de, vistos, vez) });

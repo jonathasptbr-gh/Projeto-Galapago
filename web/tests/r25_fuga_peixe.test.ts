@@ -8,7 +8,7 @@ import { FUNDO_QUE_ESCONDE, escolherFuga, mapaDeFuga, mapearFuga, rotaPelaAgua, 
 import { juncoMaisPerto } from '../src/sim/mapa/abrigo_junco';
 import { gerarJanela } from '../src/sim/mapa/janela';
 import { aguaComBordaEm } from '../src/sim/mapa/relevo';
-import { DEFS_MICRO, Microfauna, defsPeixeRio, temFeixe, type Bicho, type ContextoMicro, type JogadorMicro, type MundoMicro } from '../src/sim/microfauna';
+import { DEFS_MICRO, Microfauna, defsPeixeRio, type Bicho, type ContextoMicro, type JogadorMicro, type MundoMicro } from '../src/sim/microfauna';
 import { distAoSegmento } from '../src/sim/rng';
 
 const D = defsPeixeRio();
@@ -89,7 +89,6 @@ describe('R25 — o peixe foge para longe, até um feixe de juncos', () => {
       expect(g.onde).toBeNull();
       expect(Math.hypot(fim(g.rota).x, fim(g.rota).z)).toBeGreaterThan(8);
     }
-    expect(temFeixe(m, 2, 0)).toBe(false);
     // O cardume se espalha também ali.
     expect(new Set([0, 0.3, 0.6, 0.9].map((fase) => JSON.stringify(fim(escolherFuga(lido(m, 2, 0), m, de, { x: 0, z: 0 }, fase, D, D.esconde_m).rota)))).size).toBeGreaterThan(1);
   });

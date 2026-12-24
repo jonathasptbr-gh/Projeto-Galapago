@@ -9,7 +9,7 @@ import {
   TOPO_DO_CAPIM, ergueRecente, malhasDeCaidos,
 } from '../src/sim/caidos_malha';
 import {
-  ENCOSTA, PROPORCAO_RECENTE, abrigoDeCaidas, caidaMaisPerto, caidaRecente, formasDeCaidas, ponteDeCaidas, pontoDeVista,
+  ENCOSTA, PROPORCAO_RECENTE, abrigoDeCaidas, caidaRecente, formasDeCaidas, ponteDeCaidas,
   troncoAntigoEm, type FormaCaida,
 } from '../src/sim/caidas';
 import { habitatEm, type MundoMicro } from '../src/sim/microfauna';
@@ -234,15 +234,6 @@ describe('R6 — para que serve', () => {
     expect(habitatEm(m, 2, 3)).toBe('mata');
   });
 
-  it('LEVAR À CAÍDA: a mais perto do tipo pedido, e um ponto ao lado dela, fora do tronco', () => {
-    const a = forma('antiga'), r = { ...forma('recente'), x0: 20, x1: 25.4 };
-    expect(caidaMaisPerto([a, r], 0, 0, 'recente')).toBe(r);
-    expect(caidaMaisPerto([a, r], 30, 0, 'antiga')).toBe(a);
-    expect(caidaMaisPerto([a], 0, 0, 'recente')).toBeNull();
-    const p = pontoDeVista(a);
-    expect(abrigoDeCaidas([a], p.x, p.z, VERAO)).toBe(0);
-    expect(Math.hypot(p.x - 2.15, p.z)).toBeLessThan(2);
-  });
 });
 
 describe('RT2 — o tronco da recente fica acima do capim', () => {

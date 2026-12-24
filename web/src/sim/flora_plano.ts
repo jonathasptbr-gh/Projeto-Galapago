@@ -48,7 +48,7 @@ import { fundirPedras, seFunde, type PedrasFundidas } from './pedras_fundidas';
 import { PREFIXO_BEIRA } from './beira_malha';
 import { PREFIXO_RAIZ, RAIZ_DESCE_POR_SAIR, RAIZ_ESTICA_MAX, RAIZ_PAREDE } from './raiz_malha';
 import { ALTURA_NIVEL } from './natureza';
-import { alturaChao, baseNaPegada } from './mapa/altura_jogo';
+import { baseNaPegada } from './mapa/altura_jogo';
 import type { MapaGerado } from './mapa/janela';
 import type { ArvoreMapa, VegetacaoMapa } from './mapa/vegetacao';
 import { ESPECIES_F1, type EspecieF1 } from './mapa/flora_f1';
@@ -487,54 +487,6 @@ export function caidaSeriaPonte(
     if (alturaChao && topo - alturaChao(px, pz) > 2 * raio + VAO_PONTE) return true;
   }
   return false;
-}
-
-/**
- * B49: onde deve haver uma caída do tipo pedido perto de (x, z), além da
- * janela (os botões LEVAR À CAÍDA RECENTE / ANTIGA / À PONTE, quando a janela
- * não tem nenhuma): a mesma regra do mapa sem a flora — a célula sorteada para
- * caída (`CAIDAS_DADOS.probChao` × a densidade do sub-bosque), do tipo, no
- * seco; a ponte, o tronco do rio (`troncosNaCurva`). É candidato: o bioma, a
- * árvore na célula ou a clareira podem tirá-lo, e a busca do TELEPORTE, com a
- * janela já lá, acha a caída de fato ou segue. Até `raio` u; `null` sem nenhum.
- */
-export function caidaProvavel(
-  x: number, z: number, semente: number, tipo: TipoCaida | 'ponte', densidadeSub: number, raio = 400,
-): { x: number; z: number } | null {
-  if (tipo === 'ponte') {
-    const bordaEm: BordaEm = (px, pz) => aguaComBordaEm(px, pz, semente);
-    const chao = (px: number, pz: number): number => alturaChao(null, px, pz, semente);
-    // Em anéis de blocos de 64 u, do mais perto para fora.
-    for (let anel = 0; anel * 64 <= raio; anel++) {
-      let melhor: { x: number; z: number } | null = null, dm = Infinity;
-      for (let i = -anel; i <= anel; i++) for (let k = -anel; k <= anel; k++) {
-        if (Math.max(Math.abs(i), Math.abs(k)) !== anel) continue;
-        const bx = Math.floor(x / 64) * 64 + i * 64, bz = Math.floor(z / 64) * 64 + k * 64;
-        for (const t of troncosNaCurva(bx, bz, bx + 64, bz + 64, semente, bordaEm, (px, pz) => margemVivaDoRelevo(px, pz, semente), chao)) {
-          const d = Math.hypot(t.x - x, t.z - z);
-          if (d < dm) { dm = d; melhor = { x: t.x, z: t.z }; }
-        }
-      }
-      if (melhor) return melhor;
-    }
-    return null;
-  }
-  const prob = CAIDAS_DADOS.probChao * densidadeSub;
-  const x0 = Math.floor(x), z0 = Math.floor(z);
-  for (let anel = 0; anel <= raio; anel++) {
-    let melhor: { x: number; z: number } | null = null, dm = Infinity;
-    for (let i = -anel; i <= anel; i++) for (let k = -anel; k <= anel; k++) {
-      if (Math.max(Math.abs(i), Math.abs(k)) !== anel) continue;
-      const wx = x0 + i, wz = z0 + k;
-      if (hash2(wx, wz, SAL_CAIDA_CHAO) >= prob) continue;
-      if (caidaRecente(wx, wz) !== (tipo === 'recente')) continue;
-      if (aguaComBordaEm(wx + 0.5, wz + 0.5, semente).borda > -1.5) continue;
-      const d = Math.hypot(wx + 0.5 - x, wz + 0.5 - z);
-      if (d < dm) { dm = d; melhor = { x: wx + 0.5, z: wz + 0.5 }; }
-    }
-    if (melhor) return melhor;
-  }
-  return null;
 }
 
 /** Os galhos caídos nascem só no chão destes biomas (debaixo da mata). */

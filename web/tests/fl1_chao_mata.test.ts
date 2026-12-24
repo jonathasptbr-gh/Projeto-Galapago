@@ -19,7 +19,7 @@ import { aguaComBordaEm } from '../src/sim/mapa/relevo';
 import { moitasDaMataDoRelevo } from '../src/sim/mapa/moitas_mata';
 import { mataEm, MATA_CAMPO } from '../src/sim/mapa/beira_plantas';
 import { CenarioVivo, DEFS_CENA, type MundoCena } from '../src/sim/cenario_vivo';
-import { lugarNaMata, BEIRA_FAIXA, MEIO_LONGE_AGUA } from '../src/sim/mapa/lugares_mata';
+import { lugarNaMata, BEIRA_FAIXA, MEIO_LONGE_AGUA } from './apoio/lugares_mata';
 import {
   BEIRA_EXTRA, CHAO_MATA, ESCALA_EXTRA, FATOR_CHAO_MATA_PADRAO, camadasExtras, definirFatorChaoMata, lerFatorChaoMata,
 } from '../src/sim/chao_mata';
