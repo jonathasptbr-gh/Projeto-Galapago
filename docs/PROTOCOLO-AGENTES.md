@@ -118,7 +118,7 @@ Mensagens ao operador, em português, marcadas no início:
 Fora sempre: seção vazia, pedido óbvio ("teste no aparelho"), número que não muda decisão e repetição. O link do jogo vai sem debug; o PWA já está instalado, e o encaminhamento do link ao app depende do Android.
 
 Sessão aberta pela gerência manda o relatório inteiro por `send_message` (`@parent`) neste formato: **entregue** (uma ou duas frases), **commit e versão**, **como testar** (com o link), **sem verificar**, **descartado** (achado ou sobra, com o motivo; se houver), **decisão pendente** (ou "nenhuma").
-Lote que não cabe na sessão: o relatório diz o que está pronto, o que falta e traz preenchido o prompt de [§Abrir uma sessão](#abrir-uma-sessão) para a próxima. No chat da sessão, uma linha só. A gerência traduz para o operador.
+Lote que não cabe na sessão, ou sessão pesada ([sessão limpa](#papéis)): commit e push no ramo, e o relatório diz o que está pronto, o que falta e traz preenchido o prompt de [§Abrir uma sessão](#abrir-uma-sessão) para a próxima. No chat da sessão, uma linha só. A gerência traduz para o operador.
 
 ## Piloto da liberdade criativa
 
@@ -133,17 +133,17 @@ Só nos lotes que a gerência marcar, por dois lotes de teste; o [contrato](../A
 
 O que cada papel faz e quem abre sessões está no [contrato](../AGENTS.md#como-trabalhamos); aqui, o detalhe.
 
-- **Gerência:** transforma itens em lotes, abre as sessões de trabalho, recolhe os relatórios e arquiva. Junta o que chegou na rodada (mensagem do operador, relatórios) num só commit de roadmap, não um por observação.
-- **Gerência, limites:** troca de sessão perto de 60 % do contexto, com o roadmap como passagem; mudança no contrato ou no protocolo chega ao operador como proposta, não como commit.
+- **Gerência:** transforma itens em lotes, abre as sessões, recolhe os relatórios e arquiva. Junta o que chegou na rodada num só commit de roadmap. Mudança no contrato ou no protocolo chega ao operador como proposta, não como commit.
+- **Sessão limpa** (operador, sem perguntar): reler conversa longa é o maior gasto. A gerência troca de sessão quando fecha um ciclo (tema publicado, série de decisões, análise grande) ou perto de metade do contexto.
+  - **De trabalho:** a cada relato, olhar `context_usage` (`get_session`). Passou da metade, compactou, errou muito ou bateu no [teto](#reparar): sessão nova, a partir de um commit no ramo. Perto do fim, deixar terminar.
 - **Direção:** aberta pelo operador ao lado da gerência, não acima: fecha o conceito com o operador antes de um item entrar na fila. O que ela fecha chega à gerência pelo operador.
 - Retoque no mesmo assunto, pouco depois da entrega e com contexto moderado, volta à sessão que fez o lote; com muito tempo, contexto grande ou outros lotes nos mesmos arquivos, sessão nova.
 
 ## Abrir uma sessão
 
 Para quem abre (gerência ou operador). Na nuvem, `create_session` (mesmo ambiente e repositório) com o prompt abaixo; sem a ferramenta, o prompt vai na resposta, num bloco de código para copiar.
-Na troca de sessão da própria gerência: perguntar ao operador se há observações e, com o sinal verde, abrir; a nova arquiva a anterior (`archive_session`).
+Na troca, a passagem leva o que o roadmap não diz: promessas e perguntas em aberto ao operador, sessões vivas com id e ramo, erros já achados. A nova gerência avisa as sessões vivas do seu id e só então arquiva a anterior (`archive_session`); a de trabalho, quem arquiva é a gerência.
 O prompt preenchido é efêmero: não vai ao repositório.
-
 ```md
 # Projeto Galápago — <item> (sessão nova)
 
