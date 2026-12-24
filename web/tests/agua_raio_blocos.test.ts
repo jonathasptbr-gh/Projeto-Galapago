@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { alturaDoPixel, INCLINACAO_COBERTA, rumoDoRaio, type CameraDoRaio } from '../src/agua_raio_blocos';
+import { alturaDeReferencia, alturaDoPixel, INCLINACAO_COBERTA, rumoDoRaio, type CameraDoRaio } from '../src/agua_raio_blocos';
 
 /** A câmera ortográfica do jogo, olhando para `alvo` com esta inclinação e giro. */
 function camera(pitch: number, yaw: number, olho = 0): { c: CameraDoRaio; tres: THREE.OrthographicCamera } {
@@ -45,6 +45,13 @@ describe('DO1: raio do reflexo por bloco', () => {
       expect(Math.abs(y - r.rumo[1])).toBeLessThanOrEqual(r.folga);
       expect(sobe).toBeGreaterThanOrEqual(r.sobe);
     }
+  });
+
+  it('a referência fica perto da cena, também no alto da montanha (o meio-float erra pouco)', () => {
+    const { c } = camera(0.9, 0.6);
+    expect(Math.abs(alturaDeReferencia(c) - 3)).toBeLessThan(1);
+    c.pos.y += 120;
+    expect(Math.abs(alturaDeReferencia(c) - 123)).toBeLessThan(1);
   });
 
   it('não vale na perspectiva nem com a câmera que não olha para baixo', () => {

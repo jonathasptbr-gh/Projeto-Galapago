@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { DISTANCIA_LONGE } from './controls';
 
 /**
  * DO1 — RAIO DO REFLEXO POR BLOCO (`OTIM.raioPorBloco`; guia em `docs/guias/agua.md#reflexo`).
@@ -20,8 +21,10 @@ import * as THREE from 'three';
 export const LADO_BLOCO = 16;
 /** A maior inclinação da onda que o bloco cobre; acima dela o pixel anda o raio inteiro. */
 export const INCLINACAO_COBERTA = 0.075;
-/** Folga (u) para o arredondamento do meio-float nos três passes. */
+/** Folga (u) para o arredondamento do meio-float nos passes: até 64 u da referência ele erra no máximo 0,031 por passe. */
 const FOLGA_ALTURA = 0.06;
+/** Folga (px) do pixel fracionário, em volta do bloco. */
+const FOLGA_PX = 3;
 /** Altura de "nunca livre" e de "nada ali" (cabem em meio-float). */
 const TETO = 1000;
 
@@ -30,19 +33,19 @@ export const blocosDoRaio = {
   tAguaBlocos: { value: null as THREE.Texture | null },
   /** Rumo do raio na água lisa, na tela (meia tela por u), e a folga nos dois eixos. */
   uAguaBlocoRumo: { value: new THREE.Vector4() },
-  /** O mínimo que o raio sobe por u andada. */
-  uAguaBlocoSobe: { value: 0 },
+  /** O mínimo que o raio sobe por u andada, e a altura de referência dos blocos (`alturaDeReferencia`). */
+  uAguaBlocoSobe: { value: new THREE.Vector2() },
 };
 
 export const GLSL_BLOCOS_DO_RAIO = /* glsl */`
 uniform float uAguaBlocos;
 uniform highp sampler2D tAguaBlocos;
 uniform vec4 uAguaBlocoRumo;
-uniform float uAguaBlocoSobe;
+uniform vec2 uAguaBlocoSobe;
 // Os quatro trechos do raio (4 passos cada) que passam na frente de tudo.
 bvec4 aguaTrechosLivres(float altura, float sobe, vec2 rumo) {
-  if (uAguaBlocos < 0.5 || sobe < uAguaBlocoSobe || any(greaterThan(abs(rumo - uAguaBlocoRumo.xy), uAguaBlocoRumo.zw))) return bvec4(false);
-  return greaterThanEqual(vec4(altura), texelFetch(tAguaBlocos, ivec2(gl_FragCoord.xy) / ${LADO_BLOCO}, 0));
+  if (uAguaBlocos < 0.5 || sobe < uAguaBlocoSobe.x || any(greaterThan(abs(rumo - uAguaBlocoRumo.xy), uAguaBlocoRumo.zw))) return bvec4(false);
+  return greaterThanEqual(vec4(altura - uAguaBlocoSobe.y), texelFetch(tAguaBlocos, ivec2(gl_FragCoord.xy) / ${LADO_BLOCO}, 0));
 }
 `;
 
@@ -99,7 +102,7 @@ void main() {
   for (int k = -1; k < 16; k++) {
     if (float(k) >= uRaio.x) break;
     float f = (float(k) + 1.0) / uRaio.x, t = uRaio.y * f * f + 0.04;
-    vec2 a = canto + (uRumoPx.xy - uRumoPx.zw) * t - 1.0, b = canto + ${LADO_BLOCO}.0 + (uRumoPx.xy + uRumoPx.zw) * t + 1.0;
+    vec2 a = canto + (uRumoPx.xy - uRumoPx.zw) * t - ${FOLGA_PX}.0, b = canto + ${LADO_BLOCO}.0 + (uRumoPx.xy + uRumoPx.zw) * t + ${FOLGA_PX}.0;
     float vao = max(b.x - a.x, b.y - a.y);
     int lado = vao <= ${2 * LADO_BLOCO}.0 ? 1 : vao <= ${4 * LADO_BLOCO}.0 ? 2 : 4;
     ivec2 fim = (n + lado - 1) / lado - 1;
@@ -162,6 +165,14 @@ export function rumoDoRaio(c: CameraDoRaio, calma: number): { rumo: [number, num
   return sobe > 0 ? { rumo: [em(c.direita), em(c.cima)], folga, sobe } : null;
 }
 
+/**
+ * A altura de que os blocos guardam a diferença. O meio-float perde precisão longe do zero, e o alto da
+ * montanha passa de 100 u: perto da cena, o erro fica dentro de `FOLGA_ALTURA`.
+ */
+export function alturaDeReferencia(c: CameraDoRaio): number {
+  return c.pos.y + c.dir.y * DISTANCIA_LONGE;
+}
+
 /** A altura do mundo do que o pixel mostra: `x·px + y·py + z·profundidade + w`. */
 export function alturaDoPixel(c: CameraDoRaio, w: number, h: number, saida = new THREE.Vector4()): THREE.Vector4 {
   const mx = c.direita.y * c.meiaTela.x, my = c.cima.y * c.meiaTela.y;
@@ -210,9 +221,10 @@ export function atualizarBlocosDoRaio(
   f.livre.setSize(W, H);
   const mx = c.meiaTela.x, my = c.meiaTela.y;
   b.uAguaBlocoRumo.value.set(r.rumo[0] / mx, r.rumo[1] / my, r.folga / mx, r.folga / my);
-  b.uAguaBlocoSobe.value = r.sobe;
+  const base = alturaDeReferencia(c);
+  b.uAguaBlocoSobe.value.set(r.sobe, base);
   f.mAltura.uniforms.tProf.value = prof;
-  alturaDoPixel(c, w, h, f.mAltura.uniforms.uAltura.value);
+  alturaDoPixel(c, w, h, f.mAltura.uniforms.uAltura.value).w -= base;
   f.mLivre.uniforms.uRumoPx.value.copy(b.uAguaBlocoRumo.value).multiply(_px.set(w / 2, h / 2, w / 2, h / 2));
   f.mLivre.uniforms.uRaio.value.set(raio.passos, raio.alcance, r.sobe);
   for (const [para, material] of [[f.altura, f.mAltura], [f.niveis, f.mNiveis], [f.livre, f.mLivre]] as const) {
