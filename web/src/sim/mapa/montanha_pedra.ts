@@ -7,7 +7,6 @@
  * dos dois, e a malha (`malha_pedra`) sai dos mesmos planos. Puro em `(x, z, semente)`.
  */
 import { FORMAS, type Familia, type Pose, altoDoBloco, assentar } from './blocos_pedra';
-import { clamp01 } from '../rng';
 import { PASSO_NA_AGUA, type Queda, blocosDaQueda, noSeco, tapaAgua } from './blocos_queda';
 import type { Plano } from '../rocha_gasta';
 import { sal } from './campo';
