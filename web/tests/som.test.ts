@@ -373,6 +373,16 @@ describe('AU1b — sons mais sutis', () => {
     relogio.mockRestore();
   });
 
+  it('SM2: o passo fica bem abaixo do de antes (0,1 e 0,14), e o roçar só um pouco acima dele', () => {
+    const P = DEFS_SOM.passos;
+    expect(P.volume).toBeLessThanOrEqual(0.05);
+    expect(P.volume_correndo).toBeLessThanOrEqual(0.07);
+    for (const [roca, passo] of [[P.rocar.volume, P.volume], [P.rocar.volume_contato, P.volume_correndo]]) {
+      expect(roca).toBeGreaterThan(passo);
+      expect(roca).toBeLessThanOrEqual(passo * 2);
+    }
+  });
+
   it('os volumes do AU1b ficam abaixo dos da 0.1.119', () => {
     const { passos, criatura, ambiente } = DEFS_SOM;
     // Os volumes da 0.1.119 (AU1), antes do AU1b.

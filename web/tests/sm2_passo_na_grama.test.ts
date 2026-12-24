@@ -15,7 +15,7 @@ const PERTO = 0.4, VISTA = 5, NU = 1;
  * SM2: o passo comparado com a grama que o jogo desenha (as instâncias do lote),
  * ponto a ponto, no outono, quando a serapilheira cobre o mundo inteiro.
  */
-function passosNaJanela(ox: number, oz: number, s: number) {
+function passosNaJanela(ox: number, oz: number, s: number, vao = 1.1) {
   const m = gerarJanela(ox, oz, s), [cx, cz] = [ox / 16 + 2, oz / 16 + 2];
   const fios = new Map<string, [number, number][]>();
   for (const { lote } of gramaDosChunks([[cx, cz]], s, undefined, m.relevo)) {
@@ -29,7 +29,9 @@ function passosNaJanela(ox: number, oz: number, s: number) {
   const area = crescerDaGramaNaArea(ox, oz, 80, 80, s);
   const grama = gramaDesenhada(m, () => area, (x, z) => alturaChaoGrampeada(m.relevo!, x, z));
   const vista: TipoPasso[] = [], peloBioma: TipoPasso[] = [], nua: boolean[] = [];
-  for (let z = cz * 16 + 1.3; z < cz * 16 + 15; z += 1.1) for (let x = cx * 16 + 1.3; x < cx * 16 + 15; x += 1.1) {
+  // De meio em meio, o ponto cai na divisa das células, onde o fio passa de uma para a outra.
+  const inicio = vao === 0.5 ? 1 : 1.3;
+  for (let z = cz * 16 + inicio; z < cz * 16 + 15; z += vao) for (let x = cx * 16 + inicio; x < cx * 16 + 15; x += vao) {
     const i = Math.floor(x), k = Math.floor(z);
     if (m.celulas[k - oz][i - ox] === '~') continue;
     let n = 0, emVolta = 0;
@@ -61,6 +63,13 @@ describe('SM2 — onde se vê grama, o passo é o da grama', () => {
     // Só pelo bioma e pela estação, esses mesmos pontos soavam a pedra ou a folha seca.
     expect(peloBioma).not.toContain('grama');
   });
+
+  it.each([1234, 777])('na borda estreita do capim da montanha, o passo ainda é o da grama (semente %i)', (s) => {
+    const p = primeiraMontanha(s), canto = (v: number): number => Math.round(v / 16) * 16;
+    const { vista } = passosNaJanela(canto(p.x + 110), canto(p.z - 40), s, 0.5);
+    expect(vista.length).toBeGreaterThan(150);
+    expect(new Set(vista)).toEqual(new Set(['grama']));
+  }, 90_000);
 
   it.each([42, 1234])('na montanha de pedra, o chão nu não vira grama (semente %i)', (s) => {
     const p = primeiraMontanha(s), canto = (v: number): number => Math.round(v / 16) * 16;

@@ -174,6 +174,9 @@ export const GRAMA_SOME = 0.45;
 /** Largura do recorte: o limiar anda ± metade disto. */
 export const RECORTE = 0.25;
 const S_RECORTE = 71057;
+/** A grama de altura `k` (0..1) ainda nasce neste ponto da borda? O ruído de posição leva junto o fio e o cartão vizinhos. */
+export const gramaNaBorda = (k: number, x: number, z: number, some = GRAMA_SOME): boolean =>
+  k + (ruidoValor(x / 0.6, z / 0.6, S_RECORTE) - 0.5) * RECORTE >= some;
 /** CB3: fração dos fios que somem no miolo do trilho do bebedouro. */
 const TRILHO_RALEIA = 0.65;
 const S_GASTO = 71093;
@@ -485,9 +488,8 @@ export function instanciarGrama(
           out.push(it);
           continue;
         }
-        // A borda: o mesmo limiar para fios e cartões, recortado pelo ruído
-        // de posição (o fio e o cartão vizinhos somem juntos).
-        if (k + (ruidoValor(it.x / 0.6, it.z / 0.6, S_RECORTE) - 0.5) * RECORTE < some) continue;
+        // A borda: o mesmo limiar para fios e cartões, recortado pelo ruído.
+        if (!gramaNaBorda(k, it.x, it.z, some)) continue;
         it.orla *= base + (1 - base) * k;
         out.push(it);
       }
