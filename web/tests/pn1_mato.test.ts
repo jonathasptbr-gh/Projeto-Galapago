@@ -31,8 +31,8 @@ describe('PN1: o capim nas juntas da rocha', () => {
       }
     }
 
-    expect(pior).toBeLessThan(0.06);
-    expect(altos.length).toBeGreaterThan(0.15 * blocos);
+    expect(pior).toBeLessThan(0.18);
+    expect(altos.length).toBeGreaterThan(0.2 * blocos);
     expect(Math.max(...altos)).toBeGreaterThan(2 * Math.min(...altos));
   });
 });

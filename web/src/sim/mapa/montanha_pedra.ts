@@ -453,10 +453,10 @@ const DEGRAU_DA_MARGEM = 0.4;
 const DA_MARGEM: readonly [number, number] = [0.6, 1];
 /** Onde (u, do meio da casa) ela procura o vão. */
 const VAOS = [[0, 0], [0.55, 0.25], [-0.25, 0.55], [-0.55, -0.25], [0.25, -0.55]] as const;
-/** Algum dos maiores passa do chão no ponto? */
-function coberto(w: Mundo, x: number, z: number, semente: number, longe: LongeDaAgua): boolean {
+/** Algum dos maiores que o `porte` passa do chão no ponto? */
+function coberto(w: Mundo, x: number, z: number, semente: number, longe: LongeDaAgua, porte = 0): boolean {
   const y = mioloEm(w, x, z, semente, longe);
-  for (let p = 1; p < PORTES.length; p++) for (const g of dasCasas(w, p, x, z, 3 * PORTES[p].raio[1], semente, longe)) if (altoDoBloco(g.planos, x, z) > y || g.encostados.some((e) => altoDoBloco(e.planos, x, z) > y)) return true;
+  for (let p = porte + 1; p < PORTES.length; p++) for (const g of dasCasas(w, p, x, z, 3 * PORTES[p].raio[1], semente, longe)) if (altoDoBloco(g.planos, x, z) > y || g.encostados.some((e) => altoDoBloco(e.planos, x, z) > y)) return true;
   return false;
 }
 
@@ -515,13 +515,13 @@ function fazer(w: Mundo, porte: number, i: number, j: number, semente: number, l
   // Na parede, a miúda é a que fecha: onde nenhuma maior cobre o chão, ela nasce sempre, e do tamanho do vão.
   let tapa = false;
   let naLinha = false;
-  if (!naEscada && !porte && daAgua(w, x, z, RENTE + 1, semente, longe) < RENTE + 1) for (const [a, b] of VAOS) {
+  if (!naEscada && porte < 2 && daAgua(w, x, z, RENTE + 1, semente, longe) < RENTE + 1) for (const [a, b] of VAOS) {
     const vx = x + a, vz = z + b, d = longe(vx, vz, RENTE, semente);
     if (d <= 0 || d >= RENTE) continue;
     const ix = longe(vx - 0.2, vz, 2, semente) - longe(vx + 0.2, vz, 2, semente), iz = longe(vx, vz - 0.2, 2, semente) - longe(vx, vz + 0.2, 2, semente), l = Math.hypot(ix, iz);
     if (l < 0.1) continue;
     const c = ix / l, s = iz / l, px = vx + (d - NA_LINHA) * c, pz = vz + (d - NA_LINHA) * s, alto = y0(px - 0.4 * c, pz - 0.4 * s);
-    if (alto - y0(px + 0.6 * c, pz + 0.6 * s) < DEGRAU_DA_MARGEM || coberto(w, px, pz, semente, longe)) continue;
+    if (alto - y0(px + 0.6 * c, pz + 0.6 * s) < DEGRAU_DA_MARGEM || coberto(w, px, pz, semente, longe, porte)) continue;
     tapa = naLinha = true;
     x = px; z = pz; gx = c; gz = s; queda = 1; lugar = 'parede'; aqui = alto;
     break;

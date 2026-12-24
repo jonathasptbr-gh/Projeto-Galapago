@@ -10,14 +10,16 @@ import type { LongeDaAgua } from './paredoes';
 import { hash2 } from './ruido';
 
 /** Em quantos rumos se procura a junta em volta do alto do bloco, e o passo (u) da busca. */
-const RAIOS = 9;
+const RAIOS = 12;
 const PASSO = 0.14;
 /** A chance de um tufo na junta reta, e quanto ela cresce no canto apertado e no bloco verde. */
-const CHANCE = 0.4;
+const CHANCE = 0.8;
 const NO_CANTO = 1.5;
 const NO_VERDE = 0.25;
 /** A altura (u) do tufo: a menor, o sorteio e quanto o canto apertado acrescenta. */
-const ALTO = [0.18, 0.3, 0.7] as const;
+const ALTO = [0.28, 0.42, 0.8] as const;
+/** Quanto (u) o pé fica para fora da junta: dentro dela metade das folhas sumiria na rocha. */
+const FORA = 0.09;
 /** Até que altura (u) do mundo há capim, e a menor distância (u) entre dois tufos. */
 const ATE = 78;
 const ENTRE = 0.45;
@@ -46,6 +48,7 @@ export function matoDoBloco(c: Bloco, outros: readonly Bloco[], semente: number,
       while (!achou && dentroDoBloco(c.planos, noAlto(mx + (r + PASSO) * vx, mz + (r + PASSO) * vz), -0.01) > -0.01) { r += PASSO; achou = coberto(noAlto(mx + r * vx, mz + r * vz)) >= 0; }
       if (!achou) continue;
       for (let t = 0, meio = PASSO / 2; t < 4; t++, meio /= 2) r += coberto(noAlto(mx + r * vx, mz + r * vz)) >= 0 ? -meio : meio;
+      r = Math.max(0, r - FORA);
       const x = mx + r * vx, z = mz + r * vz;
       let aperto = 0;
       for (let t = 0; t < 8; t++) if (coberto(noAlto(x + APERTO * Math.cos((t * Math.PI) / 4), z + APERTO * Math.sin((t * Math.PI) / 4))) > 0) aperto += 1 / 8;
