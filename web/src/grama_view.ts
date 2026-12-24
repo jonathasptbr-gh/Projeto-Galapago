@@ -17,7 +17,7 @@ import { GLSL_QUEIMA, UNIFORMES_QUEIMA } from './queima_grama';
 import { GLSL_POCA_GRAMA, UNIFORMES_POCA_GRAMA } from './poca_grama';
 import { BOIA_AFUNDA, BOIA_DESLIZA, BOIA_ERGUE, BOIA_GIRA, BOIA_LEVA, BOIA_TOMBA, GLSL_BOIA, criarOndasBoia } from './sim/boia_rastro';
 import { GLSL_VENTO_PORTE, PORTES } from './sim/vento_porte';
-import { GLSL_FLOR_VENTO } from './sim/flor_vento';
+import { FLOR_ACENO, GLSL_FLOR_VENTO } from './sim/flor_vento';
 import { SOPRO_PONTA_TETO, alturaDoSopro } from './sim/sopro';
 import { UNIFORMES_FORTE, UNIFORME_SOPRO_BAIXO, criarUniformesPassagem } from './flora_vento';
 import { ALTURA, LARGURA } from './sim/natureza';
@@ -1249,7 +1249,7 @@ varying float vFlorCartao;
 varying vec2 vFlorUv;
 varying vec2 vFlorBase;
 varying vec3 vNormalCima;
-${GLSL_QUEIMA}${GLSL_POCA_GRAMA}${GLSL_VENTO_PORTE}${GLSL_FLOR_VENTO}`;
+${GLSL_QUEIMA}${GLSL_POCA_GRAMA}${GLSL_VENTO_PORTE}${GLSL_PASSAGEM}${GLSL_FLOR_VENTO}`;
 
 const FLOR_VERTICE_CODIGO = `#include <begin_vertex>
       // Cabinhi (y < 1) x pétala (y >= 1.02): separa o verde da cor sorteada.
@@ -1281,7 +1281,13 @@ const FLOR_VERTICE_CODIGO = `#include <begin_vertex>
         * (uFlor * florVento / florEscala * pow(max(position.y, 0.0) / 1.5, 1.5));
       // B38: o sopro do bote (do mundo ao local). R11: pela mola rápida do
       // B41 (curva com um tempinho e volta, sem salto).
+      // FL1: e o aceno quando a criatura passa; a ponta desce o que a
+      // inclinação pede, para o cabinho não esticar.
+      vec2 florAcena = florAceno(florMundo, florH);
+      float florK = min(length(florAcena) / max(florH, 1e-3), 0.95);
+      transformed.y *= sqrt(max(1.0 - florK * florK, 0.0));
       vec2 florSopro = soproFlor(florMundo, florH);
+      florSopro += florAcena;
       vec3 florSoproM = vec3(florSopro.x, 0.0, florSopro.y);
       transformed.xz += vec2(dot(florRot[0], florSoproM), dot(florRot[2], florSoproM)) / (florEscala * florEscala)
         * (uFlor * pow(max(position.y, 0.0) / 1.5, 1.5));
@@ -1409,6 +1415,8 @@ export interface SistemaGrama {
 
 /** Ordem das camadas na `BaldesGrama.extensao` (`sim/grama_caixas`). */
 const CAMADAS_GRAMA = ['cartoes', 'tufos', 'flores', 'beira'] as const;
+/** A flor mais alta (u): `tamanho` × a maior escala do semeio (1,2) × 1,5 de `pontosFlor`. */
+const FLOR_ALTURA_TETO = 0.2;
 /** Sobra para a conta em float32 da GPU e o arredondamento das matrizes. */
 const FOLGA_CONTA = 0.05;
 /**
@@ -1417,13 +1425,13 @@ const FOLGA_CONTA = 0.05;
  * para o y). Cartão e cerda: vento (teto do capim), passagem
  * (`ABRE_PASSAGEM.capim` × |passada| ≤ 1) e trilha (`DESLOCA_TRILHA`, que
  * `empurraBaixo` não passa); na encosta sobe no máximo o que anda (`ENCOSTA_MAX` = 1). Beira: vento e passagem do maior porte e o
- * `BOIA_VIES` (o vértice anda no raio da câmera). Flor: só o vento. O sopro do
+ * `BOIA_VIES` (o vértice anda no raio da câmera). Flor: o vento e o aceno. O sopro do
  * pulo depende da altura da planta e entra à parte (`folgaDoSopro`).
  */
 export const FOLGA_DINAMICA: Record<(typeof CAMADAS_GRAMA)[number], number> = {
   cartoes: PORTES.capim.teto + ABRE_PASSAGEM.capim + DESLOCA_TRILHA + FOLGA_CONTA,
   tufos: PORTES.capim.teto + ABRE_PASSAGEM.capim + DESLOCA_TRILHA + FOLGA_CONTA,
-  flores: PORTES.capim.teto + FOLGA_CONTA,
+  flores: PORTES.capim.teto + FLOR_ACENO * FLOR_ALTURA_TETO + FOLGA_CONTA,
   beira:
     Math.max(PORTES.junco.teto, PORTES.ciperacea.teto, PORTES.arbusto.teto) +
     Math.max(ABRE_PASSAGEM.junco, ABRE_PASSAGEM.ciperacea, ABRE_PASSAGEM.arbusto) +

@@ -13,11 +13,16 @@
  *   vezes em ~1,5 s, sopros seguidos somam), na escala da ponta da grama
  *   (`SOPRO_PONTA` × h, teto macio em `SOPRO_PONTA_TETO` × h).
  *
- * A conta mora no shader (`GLSL_FLOR_VENTO`, `florEmpurra`), gerado destas
+ * **Aceno (FL1):** quando a criatura passa, a flor se inclina de leve para
+ * longe do corpo e volta. Lê a memória da passada da vegetação alta
+ * (`sim/passagem`: a mesma mola curta) com um contato próprio, do tamanho da
+ * criatura (`FLOR_CONTATO`); a ponta anda no máximo `FLOR_ACENO` × a altura.
+ *
+ * A conta mora no shader (`GLSL_FLOR_VENTO`, `florEmpurra` e `florAceno`), gerado destas
  * constantes, e é usada pela camada `flores` da grama (`grama_view`) e pela
  * rasteira do cenário vivo (`cenario_vivo_view`), dentro do patch que cada
  * uma já tinha (nenhuma chamada nem passada a mais). Precisa do
- * `GLSL_VENTO_PORTE` declarado antes.
+ * `GLSL_VENTO_PORTE` e do `GLSL_PASSAGEM` declarados antes.
  */
 import { PORTES } from './vento_porte';
 
@@ -25,6 +30,11 @@ import { PORTES } from './vento_porte';
 export const PORTE_FLOR = PORTES.capim;
 /** Altura mínima (m) da conta, a mesma da grama. */
 export const FLOR_ALTURA_MIN = 0.05;
+
+/** Quanto (fração da altura) a ponta da flor anda, no máximo, quando a criatura passa: um aceno. */
+export const FLOR_ACENO = 0.4;
+/** O contato do aceno (u): inteiro até `[0]` do centro da criatura, nenhum a partir de `[1]`. */
+export const FLOR_CONTATO: readonly [number, number] = [0.2, 0.55];
 
 const f3 = (n: number): string => n.toFixed(3);
 
@@ -42,5 +52,8 @@ float ventoFlor(vec2 p, float altura) {
 }
 vec2 florEmpurra(vec2 p, float altura) {
   return uVentoDir * ventoFlor(p, altura) + soproFlor(p, altura);
+}
+vec2 florAceno(vec2 p, float altura) {
+  return passagemRaio(p, vec2(${f3(FLOR_CONTATO[0])}, ${f3(FLOR_CONTATO[1])})) * (${f3(FLOR_ACENO)} * max(altura, ${f3(FLOR_ALTURA_MIN)}));
 }
 `;

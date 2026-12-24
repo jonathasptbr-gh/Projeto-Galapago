@@ -4,6 +4,7 @@ import floraJson from '../public/data/flora.json';
 import { geometriaRasteira, GLSL_RASTEIRA_VENTO } from '../src/cenario_vivo_view';
 import { TRI_GRUPO, TRI_HASTE, uvDasFolhas } from '../src/nervura_view';
 import { GLSL_FLOR_VENTO } from '../src/sim/flor_vento';
+import { GLSL_PASSAGEM, Passagem } from '../src/sim/passagem';
 import { fasesNoTempo } from '../src/sim/vento_forte';
 import { BRISAS_MAX, GLSL_VENTO_PORTE, GLSL_VENTO_TOPO, RAJADAS_MAX } from '../src/sim/vento_porte';
 import { makeGeometry } from '../src/world';
@@ -12,7 +13,7 @@ import { Glsl, trecho } from './apoio/glsl';
 type V3 = [number, number, number];
 
 describe('R39 — o caule da flor rasteira', () => {
-  const g = new Glsl(`${GLSL_VENTO_TOPO}${GLSL_VENTO_PORTE}${GLSL_FLOR_VENTO}
+  const g = new Glsl(`${GLSL_VENTO_TOPO}${GLSL_VENTO_PORTE}${GLSL_PASSAGEM}${GLSL_FLOR_VENTO}
     vec3 alvo(vec3 position, vec3 pe, mat3 rasteiraRot, vec2 aRasteira, float aParte) {
       vec3 transformed = position;
       vec3 rasteiraBase = pe;
@@ -31,6 +32,8 @@ describe('R39 — o caule da flor rasteira', () => {
         uVentoDir: [0.8, -0.6], uVentoBase: forca, uVentoTime: t, uForteFases: fasesNoTempo(t), uForteRef: [0, 0],
         uRajadas: [0.2, 0.9, 0.11, 0.04, ...Array(RAJADAS_MAX * 4 - 4).fill(0)], uBrisas: [0, 0, 1.2, 0.35, ...Array(BRISAS_MAX * 4 - 4).fill(0)],
         uSoproBaixo: Array(40).fill(0), uSopro: Array(8).fill(0),
+        // Sem passada: o aceno (FL1) não entra.
+        uPassagem: new Passagem().dados, uPassagemCaixa: new Passagem().caixa, uPassagemGrupos: new Passagem().grupos,
       });
       const em = (p: V3, parte: number): V3 => g.funcao('alvo')(p, flor, rot, [topo, 1], parte) as unknown as V3;
       const cabeca = em([0, 0, 0], 1);

@@ -4,8 +4,8 @@ Lista única do que fazer, só com o vivo; é a tela do operador. O método est�
 
 ## Agora
 
-- **Prioridade (operador, 24/12):** depois da MA4 e da FL1, **só desempenho**, com exclusividade, até a meta de folga: a fila OT, até 6 sessões ao mesmo tempo se preciso. Os biomas e a ambientação já satisfazem: ali, só ajuste pontual.
-- **Em andamento:** flor que se afasta e folhas do pulo (FL1 e B100); volume dos sons e passo macio (SM2).
+- **Prioridade (operador, 24/12):** **só desempenho**, com exclusividade, até a meta de folga: a fila OT, até 6 sessões ao mesmo tempo se preciso. Os biomas e a ambientação já satisfazem: ali, só ajuste pontual.
+- **Em andamento:** volume dos sons e passo macio (SM2).
 - **Logo que a montanha publicar (operador):** teleporte por bioma e uma versão só no jogo (TL1 e TV1), numa sessão.
 - **Frentes da OT, sem arquivos em comum:** medir (DS17), água (DS7), sombra e grama (DS19 e visibilidade), chão (DS18), troca de janela (B102 e DS20), abertura (DS21).
 - **Depois do desempenho:** água da montanha (R47 e R48, por imagens, em etapas), escalada (ES1), B99 com LC5b, R46 e FC1.
@@ -33,6 +33,8 @@ Os relatados pelo operador e os defeitos que as sessões acham; cada um sai da t
 | B99 | na chuva, a casca de lama sobe 5 cm sobre o chão inteiro: cobre o verde entre os fios da grama e alisa a terra da trilha; ler a máscara de grama ali e nas pegadas. Muda a chuva no jogo todo: fotos antes | clima, desenho | aberto |
 | B102 | travadas do cenário vivo (`vida_cenario`) ao trocar de janela e ao voltar ao jogo: as manchas já se leem aos poucos; falta medir no aparelho o que sobra dos bichos, do desenho das plantas e, na montanha, das manchas além da janela | desempenho | aberto |
 | B103 | a perna da filhote estica como elástico ao andar, também no plano, e mais na encosta (visto em ensaio, com meio porte): o ritmo do clipe e o limite da trava da pata (`trava_max`) não seguem o porte. No adulto sobra pouco, só em parede de ~70°: passo descendo na diagonal e galope de lado | criatura | aberto |
+| B104 | a lâmina de capim que a rajada solta no ar (`soltarGrama`) ainda usa a paleta crua da estação, sem mancha, mata nem luz do chão: a mesma falta que o B100 corrigiu no vento do pulo (`lugarDaPeca`) | vento visível | aberto |
+| B105 | na passagem, a dobra salta num quadro quando nasce uma amostra nova da passada (a cada 0,3 u): na grama alta e, por herança, na flor; flor quase na linha do corpo pode trocar de lado | passagem | a olhar no aparelho |
 
 ## Esqueleto — o jogo em versão crua (Agora)
 
@@ -48,7 +50,6 @@ Na ordem, com o "sim" do operador; em paralelo, só lotes sem arquivos em comum.
 
 | # | item | o que entrega |
 |---|------|---------------|
-| FL1 | **Flor que se afasta** | a flor do campo se inclina de leve quando ela passa, e volta (operador) |
 | LC5b | **Trilha de terra real** | cor da terra do lugar, menos lama, e só escura na chuva; pedrinha em 3D e as folhas de verdade do chão, verdes ou marrons pela estação, no lugar das desenhadas; a raiz segue desenho (operador); imagem antes |
 | SM2 | **Volume entre os sons e passo macio** | os sons novos estão aceitáveis (operador); o passo dela fica bem mais baixo em todo chão, só um pouco mais alto na água e ao atravessar arbusto; na grama, sempre macio: às vezes sai "muito batido", como em terra ou pedra. Os outros animais já estão bons |
 | TV1 | **Uma versão só no jogo** | com a montanha no ar: POÇAS POR MUDANÇA e REFLEXO ENXUTO ficam fixos e os botões saem; sai a REVISÃO, com o ANTES e o DEPOIS (operador); o TESTE DE GPU fica, porque mede e não recarrega o mapa |
