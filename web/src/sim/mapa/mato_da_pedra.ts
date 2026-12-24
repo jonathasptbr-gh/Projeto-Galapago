@@ -13,7 +13,7 @@ import { hash2 } from './ruido';
 const RAIOS = 12;
 const PASSO = 0.14;
 /** A chance de um tufo na junta reta, e quanto ela cresce no canto apertado e no bloco verde. */
-const CHANCE = 0.8;
+const NA_JUNTA = 0.8;
 const NO_CANTO = 1.5;
 const NO_VERDE = 0.25;
 /** A altura (u) do tufo: a menor, o sorteio e quanto o canto apertado acrescenta. */
@@ -53,7 +53,7 @@ export function matoDoBloco(c: Bloco, outros: readonly Bloco[], semente: number,
       let aperto = 0;
       for (let t = 0; t < 8; t++) if (coberto(noAlto(x + APERTO * Math.cos((t * Math.PI) / 4), z + APERTO * Math.sin((t * Math.PI) / 4))) > 0) aperto += 1 / 8;
       const canto = Math.max(0, aperto - 0.5);
-      if (h(q + 1) > CHANCE + NO_CANTO * canto + (c.verde > 0.4 ? NO_VERDE : 0) || out.some((o) => Math.hypot(o.x - x, o.z - z) < ENTRE)) continue;
+      if (h(q + 1) > NA_JUNTA + NO_CANTO * canto + (c.verde > 0.4 ? NO_VERDE : 0) || out.some((o) => Math.hypot(o.x - x, o.z - z) < ENTRE)) continue;
       out.push({ x, y: noAlto(x, z)[1], z, alto: ALTO[0] + ALTO[1] * h(q + 2) ** 1.5 + ALTO[2] * canto });
     }
   });
