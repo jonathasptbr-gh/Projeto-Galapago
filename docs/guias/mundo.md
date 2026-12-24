@@ -62,7 +62,7 @@ Arquivos: `sim/mapa/serra_viva.ts`, `sim/mapa/lugares_serra.ts`, `sim/zimbro.ts`
 A serra coberta como charneca, só com **SERRA VIVA** ligada em ⚙ (nasce desligada; trocar recarrega). O chão não muda de altura; desligada, tudo é o de sempre. TELEPORTE › SERRA leva ao topo, à encosta, à borda com a mata e à passagem para a montanha.
 - **Cobertura** (`coberturaDaSerra`): capim, terra ou rocha, pela exposição (altura e vento), umidade (dobra e água) e inclinação. O capim é ralo, curto e seco no exposto e alto na dobra; sob a urze não há fio. O chão nu leva a pedra miúda da montanha (`chao_pedras.ts`).
 - **Ilha pequena** (`LARGA`): com pouca serra em volta, ela não é exposta: a grama e a mata do vizinho sobem por cima dela. **Pedra e castelo:** na [arte](arte.md#pedras-da-serra-viva). **Plantas:** na [flora](flora.md#arbustos-plantas-de-chão-e-cogumelos).
-- **SERRA NOVA** (opção à parte, desligada, que liga a base da serra viva): degraus de rocha atravessados ao vento (`bancadas_serra`), com pinheiro solitário, que seguem raros pelo pé da montanha; entre eles, abrigo, urzal, capim dourado e relva (`zonasDaSerra`), sem terra nua. Tem os bichos do campo, urze que queima mais (`urzal`) e poça na laje ([estudo](../estudos/serra/README.md)).
+- **SERRA NOVA** (opção desligada, liga a da serra viva): degraus de rocha atravessados ao vento (`bancadas_serra`), com pinheiro só, que seguem raros pelo pé da montanha; entre eles, as `zonasDaSerra`, sem terra nua. Bichos do campo, urze que queima mais, poça na laje ([estudo](../estudos/serra/README.md)).
 
 ## Montanha
 
