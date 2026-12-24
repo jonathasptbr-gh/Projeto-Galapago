@@ -120,6 +120,11 @@ describe('B101 — de lado na encosta as pernas compensam', () => {
     const plano = await naRampa(0, 0, -1), manso = await naRampa(20, 0, -1), parede = await naRampa(70, 0, -1);
     expect(afasta(manso.w)).toBeGreaterThan(0.85 * afasta(plano.w));
     expect(afasta(parede.w)).toBeLessThan(0.4 * afasta(plano.w));
+    // Na diagonal também: o afastamento se mede pelo lado dela, e não por um eixo do mundo.
+    const d = await naRampa(70, 0.5, -1), v = osso(d.w, 'FFL').sub(osso(d.w, 'FFR')), lado = Math.abs(v.x + 0.5 * v.z) / Math.hypot(1, 0.5);
+    expect(lado).toBeLessThan(0.6 * afasta(plano.w));
+    // Ao longo do corpo elas só se separam o que a perna dobra pela perpendicular dele (~7 cm).
+    expect(Math.abs(0.5 * v.x - v.z) / Math.hypot(1, 0.5)).toBeLessThan(0.1);
     // O giro da pata, da pose do plano à da encosta de 45°, é o do chão.
     const q = (w: Awaited<ReturnType<typeof lobo>>) => w.root.getObjectByName('FFR')!.getWorldQuaternion(new THREE.Quaternion());
     const giro = q((await naRampa(45, 0, -1)).w).multiply(q(plano.w).invert());
