@@ -40,6 +40,8 @@ async function rodarScriptCom(script, rotas, ...args) {
   } finally { servidor.close(); }
 }
 
+/** Um run dos lentos: `fim` é o estado, ou a conclusão de quem acabou. */
+const lento = (id, letra, fim) => ({ id, name: 'Lentos', run_number: id, event: 'push', head_sha: letra.repeat(40), ...(/^(queued|in_progress)$/.test(fim) ? { status: fim, conclusion: null } : { status: 'completed', conclusion: fim }) });
 const job = (name, conclusion) => ({ name, conclusion, status: conclusion ? 'completed' : 'in_progress' });
 
 test('--ci --resumo mostra o site desconhecido e sai com erro', () => {
@@ -54,19 +56,24 @@ test('--ci --resumo mostra o CI, o deploy do Pages e o site quando tudo responde
   const run = { id: 70, head_sha: sha, name: 'web', run_number: 7, status: 'completed', conclusion: 'success', event: 'push', html_url: 'https://exemplo.invalid/7' };
   const rotas = {
     '/actions/runs': { workflow_runs: [run] },
-    '/actions/workflows/web.yml/runs': { workflow_runs: [{ ...run, id: 72, head_sha: 'c'.repeat(40) }, { ...run, id: 71, head_sha: 'b'.repeat(40) }, run] },
-    '/actions/runs/70/jobs': { jobs: [job('gate', 'success'), job('publicar', 'success'), job('lentos / e2e (1)', 'failure'), job('lentos / e2e (2)', null)] },
-    '/actions/runs/71/jobs': { jobs: [job('gate', 'success'), job('lentos', 'cancelled')] },
-    '/actions/runs/72/jobs': { jobs: [job('gate', 'success'), job('lentos', 'skipped')] },
+    '/actions/runs/70/jobs': { jobs: [job('gate', 'success'), job('publicar', 'success')] },
+    '/actions/workflows/lentos.yml/runs': { workflow_runs: [lento(75, 'e', 'queued'), lento(74, 'd', 'in_progress'), lento(73, 'c', 'success'), lento(72, 'b', 'cancelled'), lento(71, 'f', 'success')] },
+    '/actions/runs/75/jobs': { jobs: [] },
+    '/actions/runs/74/jobs': { jobs: [job('vez', 'success'), job('e2e (1)', null)] },
+    '/actions/runs/73/jobs': { jobs: [job('vez', 'success'), job('e2e', 'skipped')] },
+    '/actions/runs/72/jobs': { jobs: [job('vez', 'success'), job('e2e (1)', 'success'), job('e2e (8)', 'cancelled')] },
     '/deployments': [{ id: 5, sha, created_at: '2026-01-02T03:04:05Z' }],
     '/deployments/5/statuses': [{ state: 'success' }],
     '/version.json': { versao: '0.1.9', sha, run: 7 },
   };
   const r = await rodarCom(rotas, '--ci', '--resumo');
   assert.match(r.stdout, /CI do HEAD \w+: web #7 completed\/success/);
-  assert.match(r.stdout, /segura o site: verde/, 'o vermelho dos lentos não mancha o que publica');
-  assert.match(r.stdout, /CI do HEAD, e2e lentos: VERMELHO \(lentos \/ e2e \(1\)\) · faltam 1 de 2/);
-  assert.match(r.stdout, /e2e lentos no main, a última rodada: aaaaaaa — VERMELHO/, 'pula a que cedeu a vez e a só de docs');
+  assert.match(r.stdout, /segura o site: verde/);
+  assert.match(r.stdout, /no main, eeeeeee: na fila/);
+  assert.match(r.stdout, /no main, ddddddd: correndo/);
+  assert.doesNotMatch(r.stdout, /ccccccc/, 'a que cedeu a vez não conta');
+  assert.match(r.stdout, /no main, bbbbbbb: VERMELHO \(e2e \(8\): interrompido ou sem tempo\)/, 'a última que acabou aparece atrás da que corre');
+  assert.doesNotMatch(r.stdout, /fffffff/);
   assert.match(r.stdout, /deploy do Pages: aaaaaaa em 2026-01-02T03:04:05Z — success/);
   assert.match(r.stdout, /site serve: versão 0\.1\.9 · aaaaaaa/);
   assert.equal(r.status, 0, r.stdout);

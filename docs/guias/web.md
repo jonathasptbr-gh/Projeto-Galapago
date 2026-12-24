@@ -78,7 +78,7 @@ Tempo de parede não se afirma no gate: em paralelo, o cronômetro mede a carga.
 Os testes de navegador moram em `web/e2e/` e rodam sobre o build, que tem de ser o do código de agora (`build_em_dia.mjs`). No CI ([`web.yml`](../../.github/workflows/web.yml)) o job `mudancas` vê se o push é só de documentação (`tools/so_docs.sh`): aí roda só o guardião e nada é publicado.
 Senão correm lado a lado o `gate` (tudo menos a suíte, e o bench), `testes` (a suíte em pedaços, `tools/testes.sh suite --shard`) e o `build`, que carimba o SHA e sobe um artefato: todos os e2e o testam.
 Com gate, suíte, build e o e2e **rápido** (`RAPIDOS`, em `tools/e2e_partes.mjs`) verdes, o `publicar` o manda ao Pages.
-Os **lentos** não seguram o site: são os outros, em [`lentos.yml`](../../.github/workflows/lentos.yml), logo depois do rápido. Uma rodada por vez: a que ainda espera cede à do commit mais novo, e a que corre vai até o fim. `tools/estado.sh --ci` mostra os dois resultados e a última rodada lenta do `main`.
+Os **lentos** não seguram o site: são os outros, em [`lentos.yml`](../../.github/workflows/lentos.yml), num run à parte. Uma rodada por vez, até o fim; a que esperava cede (`tools/vez_lentos.sh`) se o `main` já tem código mais novo. `tools/estado.sh --ci` mostra os dois resultados e a última rodada lenta do `main`.
 
 | spec | confere | desenha |
 |---|---|---|

@@ -82,22 +82,33 @@ function andar(m: Mundo, pts: Vec2[], semente: number): { parada: number; pulos:
 }
 
 describe('PN1: os caminhos', () => {
-  it.each([42, 7, 2024])('semente %i: o lobo vai do pé ao cume e volta pelo meio deles, sem parar e com no máximo um pulo por trecho', (semente) => {
+  const SEMENTES = [42, 7, 2024], PARTES = 4, trechos = new Map<number, number>();
+  // Um trecho a cada quatro em cada caso: a caminhada inteira já passou de 40 s no CI.
+  it.each(SEMENTES.flatMap((s) => Array.from({ length: PARTES }, (_, k) => [s, k])))('semente %i: o lobo vai do pé ao cume e volta pelo meio deles, sem parar e com no máximo um pulo por trecho (parte %i)', (semente, parte) => {
     const falhas: string[] = [];
-    let trechos = 0;
+    let n = 0;
     for (const [q, c] of caminhosDaMontanha(semente, LONGE_DO_RELEVO).entries()) for (let i = 0; i + 1 < c.x.length; i += TRECHO) {
+      if (n++ % PARTES !== parte) continue;
       const ate = Math.min(c.x.length - 1, i + TRECHO), x0 = Math.round((c.x[i] + c.x[ate]) / 2 - JANELA / 2), z0 = Math.round((c.z[i] + c.z[ate]) / 2 - JANELA / 2);
       const m = Mundo.criar({ celula_px: PX, celulas: Array.from({ length: JANELA }, () => ','.repeat(JANELA)), relevo: criarCampoNiveis([0, 0], JANELA, JANELA, 2, (x, z) => alturaJogoEm(x0 + x, z0 + z, semente)) }, terrenosJson as unknown as Terrenos);
       const pts = Array.from({ length: ate - i + 1 }, (_, k) => v2((c.x[i + k] - x0) * PX, (c.z[i + k] - z0) * PX));
       for (const via of [pts, [...pts].reverse()]) {
         const r = andar(m, via, semente);
-        trechos++;
+        trechos.set(semente, (trechos.get(semente) ?? 0) + 1);
         if (r.falta > 0.6 || r.parada > 0.3 || r.pulos > 1) falhas.push(`caminho ${q}, passo ${i} (${c.x[i].toFixed(0)}, ${c.z[i].toFixed(0)}): ${JSON.stringify(r)}`);
       }
     }
     expect(falhas).toEqual([]);
-    expect(trechos).toBeGreaterThan(60);
+    expect(n).toBeGreaterThan(PARTES);
   }, 40_000);
+
+  it('as partes somam os caminhos inteiros, na ida e na volta', () => {
+    for (const s of SEMENTES) {
+      const inteiros = caminhosDaMontanha(s, LONGE_DO_RELEVO).reduce((n, c) => n + Math.ceil((c.x.length - 1) / TRECHO), 0);
+      expect(trechos.get(s)).toBe(2 * inteiros);
+      expect(trechos.get(s)).toBeGreaterThan(60);
+    }
+  });
 });
 
 describe('PN1: a encosta em andares', () => {
@@ -125,16 +136,24 @@ describe('PN1: a encosta em andares', () => {
 });
 
 describe('PN1: a regra de ouro', () => {
-  it.each([42, 7, 2024, 1234])('semente %i: na montanha o chão é rocha ou gramado; o cascalho é detalhe', (semente) => {
+  // Uma linha a cada três em cada caso, e a conta da montanha inteira no fim de cada semente.
+  const PARTES = 3, contas = new Map<number, { area: number; liso: number; rocha: number }[]>();
+  it.each([42, 7, 2024, 1234].flatMap((s) => Array.from({ length: PARTES }, (_, k) => [s, k])))('semente %i: na montanha o chão é rocha ou gramado; o cascalho é detalhe (parte %i)', (semente, parte) => {
     const m = primeiraMontanha(semente);
-    let area = 0, liso = 0, rocha = 0;
-    for (let z = m.z - 260; z < m.z + 260; z += 4.3) for (let x = m.x - 260; x < m.x + 260; x += 4.3) {
+    let area = 0, liso = 0, rocha = 0, linha = 0;
+    for (let z = m.z - 260; z < m.z + 260; z += 4.3) if (linha++ % PARTES === parte) for (let x = m.x - 260; x < m.x + 260; x += 4.3) {
       if (somaDaMontanha(x, z, semente) < 18 || distanciaDaAguaDoRelevo(x, z, 6, semente) < 6) continue;
       area++;
       const c = coberturaDaMontanha(x, z, semente, (a, b) => alturaJogoEm(a, b, semente));
       if (pedraEm(x, z, semente, L).bloco) rocha++;
       else if (c.grama + c.rocha < 0.5 && caminhoEm(x, z, semente, L).meio > 1.5) liso++;
     }
+    contas.set(semente, [...contas.get(semente) ?? [], { area, liso, rocha }]);
+    expect(area).toBeGreaterThan(0);
+    if (parte < PARTES - 1) return;
+    const partes = contas.get(semente)!;
+    expect(partes).toHaveLength(PARTES);
+    [area, liso, rocha] = (['area', 'liso', 'rocha'] as const).map((k) => partes.reduce((n, c) => n + c[k], 0));
     if (process.env.VER) console.log('T ouro', semente, 'rocha', (rocha / area).toFixed(3), 'liso', (liso / area).toFixed(4));
     expect(liso / area).toBeLessThan(0.02);
     expect(rocha / area).toBeGreaterThan(0.35);

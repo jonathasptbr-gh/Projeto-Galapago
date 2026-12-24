@@ -4,7 +4,7 @@ name: Web
 # guardiões dos docs e do código + testes + build — roda UMA vez; o build que os e2e
 # testam é o mesmo que vai para o GitHub Pages, carimbado com o SHA em
 # version.json. Jobs: gate ‖ testes ‖ (build → e2e rápido) → publicar, que exige
-# esses verdes; os e2e lentos (lentos.yml) correm depois do rápido e não seguram o
+# esses verdes; os e2e lentos correm à parte (lentos.yml) e não seguram o
 # site. Push só de documentação roda só o guardião.
 on:
   push:
@@ -25,8 +25,8 @@ permissions:
 jobs:
   # Push só de documentação (tools/so_docs.sh) não muda o jogo: roda só o
   # guardião dos docs e não publica nada. O site segue no último código
-  # aprovado, e quem publica um commit de código é só o run dele, com os e2e
-  # dele verdes (DS19: antes o push de docs levava junto o código em teste).
+  # aprovado, e quem publica um commit de código é só o run dele, com o e2e
+  # rápido dele verde (DS19: antes o push de docs levava junto o código em teste).
   mudancas:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -125,36 +125,8 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - uses: pnpm/action-setup@v4
-        with:
-          version: 11
-      - uses: actions/setup-node@v4
-        with:
-          node-version-file: .nvmrc
-          cache: pnpm
-          cache-dependency-path: web/pnpm-lock.yaml
-      - name: Instalar
-        working-directory: web
-        run: pnpm install --frozen-lockfile
-      - name: Build
-        working-directory: web
-        run: pnpm build
-      - name: Carimbar a revisão no build
-        run: |
-          # O build já gravou {"versao":"0.S.P"}; o carimbo soma o SHA.
-          VERSAO=$(node -p "require('./web/dist/version.json').versao")
-          case "$VERSAO" in *.dev) echo "versão sem número no CI: $VERSAO"; exit 1;; esac
-          printf '{"versao":"%s","sha":"%s","run":%s,"ref":"%s"}\n' \
-            "$VERSAO" "$GITHUB_SHA" "$GITHUB_RUN_NUMBER" "$GITHUB_REF_NAME" > web/dist/version.json
-          cat web/dist/version.json
-      # O mesmo artefato serve aos e2e, ao Pages e à revisão de PR.
-      - name: Artefato do build
-        uses: actions/upload-artifact@v7
-        with:
-          name: web-dist
-          path: web/dist
-          retention-days: 7
-          if-no-files-found: error
+      # O mesmo artefato serve ao e2e rápido, ao Pages e à revisão de PR.
+      - uses: ./.github/actions/build
 
   # O que segura a publicação além do gate, da suíte e do build: o jogo abre e desenha, anda pelo
   # toque, troca de janela, traz a versão certa e o aparelho consegue atualizar (`RAPIDOS`).
@@ -169,16 +141,6 @@ jobs:
         with:
           lista: rapidos
           nome: rapido
-
-  # Os outros e2e, no mesmo commit, sem segurar o site. Uma rodada por vez em cada ramo: a que ainda
-  # espera cede à do commit mais novo (sai como cancelada), e a que já corre vai até o fim. O push só de
-  # documentação pula este job e não tira ninguém da fila.
-  lentos:
-    needs: [build, rapido]
-    uses: ./.github/workflows/lentos.yml
-    concurrency:
-      group: lentos-${{ github.ref }}
-      cancel-in-progress: false
 
   publicar:
     needs: [gate, testes, build, rapido]
