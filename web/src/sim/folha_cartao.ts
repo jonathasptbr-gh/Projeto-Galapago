@@ -31,6 +31,8 @@ function meiaLargura(forma: FormaDeFolha, u: number): number {
   return 0.58 * curva ** 0.75 * (1 - 0.18 * u);
 }
 
+export const MEDIA_DO_ATLAS = { claro: 0.599, veio: 0.448 } as const;
+
 /** RGBA: o tom (R), qual das duas cores da espécie (G) e a cobertura (A). */
 export function atlasDasFolhas(): { dados: Uint8Array; largura: number; altura: number } {
   const largura = CELULA * PUNHADOS, altura = CELULA * FORMAS_DE_FOLHA.length;

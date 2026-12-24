@@ -157,19 +157,16 @@ describe('o desenho lê a tabela', () => {
 
 describe('a folha no ar', () => {
   const copa = (f: { indice: number }) => ({ x: 0, z: 0, raio: 3, topo: 6, chao: 0, porte: 1.2, folhagem: f.indice });
-  it('sai na quantidade e, no outono, na cor da espécie', () => {
+  it('sai na quantidade e, no outono, cai da copa na cor da espécie', () => {
     const cheia = pesoDaCopa(copa(da('Tilia_0')));
     for (const f of FOLHAGENS) {
       expect(pesoDaCopa(copa(f)), f.nome).toBeCloseTo(cheia * f.cai, 6);
       if (!f.cai) continue;
       const s = new SoltasNoVento([[[0, 0, 1]], [[0, 0, 1]], [[0, 0, 1]], []], [[[0, 1, 0]], [[0, 1, 0]], [[0, 1, 0]], [[0, 1, 0]]], 1);
       const calmo = { base: 0.6, bandas: new Float32Array(16), dir: { x: 1, z: 0 }, sopro: new Float32Array(8) };
-      s.atualizar({ dt: 1 / 30, foco: { x: 0, y: 0, z: 0 }, vento: calmo as never, intensidade: 0.5, posicaoEstacao: 2.5, copas: [copa(f)] }, () => null, () => 0);
-      const igual = (cor: readonly number[], de: readonly number[]): boolean => de.every((v, k) => Math.abs(v - cor[k]) < 1e-6);
-      const outono = s.pecaDoRolo(2, 0, 0, 0.3), verao = s.pecaDoRolo(1, 0, 0, 0.3);
-      expect(outono.grama).toBe(false);
-      expect(f.seca.some((c) => igual(outono.cor, c)), `${f.nome} seca`).toBe(true);
-      expect(igual(verao.cor, [0, 0, 1]), `${f.nome} no verão`).toBe(true);
+      s.atualizar({ dt: 1 / 30, foco: { x: 0, y: 0, z: 0 }, vento: calmo as never, intensidade: 0.5, posicaoEstacao: 2, copas: [copa(f)] }, () => null, () => 0);
+      expect(s.todas.length, f.nome).toBeGreaterThan(0);
+      for (const p of s.todas) expect(f.seca.some((c) => [p.r, p.g, p.b].every((v, k) => Math.abs(v - c[k]) < 1e-6)), `${f.nome} seca`).toBe(true);
     }
   });
 });

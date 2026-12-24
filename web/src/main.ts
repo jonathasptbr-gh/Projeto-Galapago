@@ -21,7 +21,7 @@ import { Ceu } from './ceu_view';
 import { atualizarFolhagem } from './folhagem_view';
 import { atualizarUrze } from './urze_view';
 import { arvoresDeFrutoPerto, atualizarFrutos, estadoRecorteFrutos, ligarRecorteDeFrutos, procurarComida, refazerFrutos } from './frutos_view';
-import { atualizarFolhasDoChao, folhasSoltas, moverFolhasDoChao } from './folhas_chao_view';
+import { atualizarFolhasDoChao, folhasDoChaoAgora, folhasSoltas, moverFolhasDoChao } from './folhas_chao_view';
 import { naBeira } from './sim/comer';
 import { estadoRecorteFlora, ligarRecorteFloraNaTela } from './recorte_flora';
 import { fracaoDoAno } from './sim/frutos';
@@ -31,7 +31,7 @@ import { Particulas, type ModoParticulas } from './particulas_view';
 import { RespingosAguaView } from './agua_respingos_view';
 import { VentoVisivelView } from './vento_visivel_view';
 import { ArVentoView, paletaLinear } from './ar_vento_view';
-import { FOLHA, GRAMA } from './sim/ar_vento';
+import { FOLHA, GRAMA, lugarDaPeca } from './sim/ar_vento';
 import type { AmostraChao } from './sim/vento_visivel';
 import { indicePesoJanela } from './sim/mapa/janela';
 import { NuvemCrateraView } from './nuvem_cratera_view';
@@ -1623,7 +1623,7 @@ function passoVentoVisivel(dt: number, aqui: Vec2, posicaoEstacao: number): void
   ventoVisivel.simulacao.atualizar({ dt, focoX: aqui.x, focoZ: aqui.y, vento: ventoAqui, orcamento }, amostraChaoVento);
   const foco = rig.focus;
   arVento.veus.atualizar(dt, foco, ventoAqui, alturaDoAr, orcamento);
-  arVento.anel.atualizar({ dt, sopro: ventoAqui.sopro, orcamento, peca: (x, z, s) => arVento.soltas.pecaDoRolo(posicaoEstacao, x, z, s) }, amostraChaoVento, alturaDoAr);
+  arVento.anel.atualizar({ dt, sopro: ventoAqui.sopro, orcamento, peca: (x, z, s) => arVento.soltas.pecaDoRolo(x, z, s, lugarDaPeca(x, z, ESTILO.chao, amostraChaoVento(x, z)?.umidade ?? 0, folhasDoChaoAgora().ate, world!.grama?.quenteEm(x, z))) }, amostraChaoVento, alturaDoAr);
   if (particulas) arVento.soltas.atualizar({ dt, foco, vento: ventoAqui, posicaoEstacao, orcamento, ...particulas.folhasAgora }, amostraChaoVento, alturaDoAr);
 }
 
@@ -5058,7 +5058,8 @@ function loop(now: number): void {
   // AC12: os buffers do vento visível (escondido quando nada vive: custo zero na calmaria).
   const alvo = pipeline.getSize();
   ventoVisivel.atualizar(alvo.h, alvo.dpr * (pipeline.scale / 100), ceu?.luzCena ?? world!.hemi.color);
-  arVento.atualizar(rig.focus, alvo.w, alvo.h, alvo.dpr * (pipeline.scale / 100), ceu?.luzCena ?? world!.hemi.color);
+  arVento.atualizar(rig.focus, alvo.w, alvo.h, alvo.dpr * (pipeline.scale / 100), ceu?.luzCena ?? world!.hemi.color,
+    ceu && world!.grama ? { grama: world!.grama.uniforms, luz: ceu.luzNoChao } : undefined);
   desempenho.marca(F.particulas);
   // Nuvens: a máscara anda com o vento e fica mais densa com o céu fechado.
   if (world.nuvens) {

@@ -46,6 +46,7 @@ export function criarGrama(
     mascara,
     atualizar: sistema.atualizar,
     uniforms: sistema.uniforms,
+    quenteEm: sistema.quenteEm,
     tufos: lote.tufos,
     cartoes: lote.cartoes,
     flores: lote.flores,

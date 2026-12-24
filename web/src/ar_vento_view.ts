@@ -6,12 +6,18 @@
  *   um ruído procedural que anda com a fita e a esgarça (sem textura);
  * - **soltas**: `Points` do tamanho da peça em metros; o fragmento recorta a
  *   folha (amêndoa) ou a lâmina de grama, que gira e mostra a face e o fio.
+ *   As que o pulo levanta têm a cor do lugar: as contas e a luz da grama e das
+ *   folhas do chão.
  * As posições vão relativas ao foco (o objeto fica nele): longe da origem o
  * float32 do vértice não treme.
  */
 import * as THREE from 'three';
+import { GLSL_ESTILO_CHAO } from './estilo_chao';
+import { GLSL_COR_FOLHA_CHAO, folhasDoChaoAgora } from './folhas_chao_view';
 import { glslRuido } from './glsl_comum';
+import { GLSL_COR_MEDIA_GRAMA } from './grama_view';
 import { MAX_SOLTAS, MAX_VEUS, PONTOS_VEU, SoltasNoVento, VeusDoVento, type CoresPorEstacao } from './sim/ar_vento';
+import { MEDIA_DO_ATLAS } from './sim/folha_cartao';
 import { AnelDoPulo, MAX_ANEIS, MAX_LINHAS_ANEL, PECAS_ANEL } from './sim/anel_pulo';
 import { subirAte } from './subir_atributo';
 
@@ -21,6 +27,18 @@ const MAX_PECAS = MAX_SOLTAS + MAX_ANEIS * PECAS_ANEL;
 
 const dinamico = (dados: Float32Array, n: number): THREE.BufferAttribute =>
   new THREE.BufferAttribute(dados, n).setUsage(THREE.DynamicDrawUsage);
+
+/** Os uniforms da grama que a cor do lugar lê; são copiados dela a cada quadro. */
+const DA_GRAMA_VETOR = ['uGramaA', 'uGramaB', 'uGramaBaseCor', 'uChaoQuente', 'uChaoFrio'] as const;
+const DA_GRAMA_NUMERO = ['uGramaVariacao', 'uGramaMatiz', 'uGramaBaseTom', 'uGramaPontaTom', 'uGramaMolhado', 'uChaoMancha'] as const;
+/** Em que ponto do gradiente da lâmina a peça do pulo é pintada: um pouco acima da média do gramado, para se ver sobre ele. */
+const ALTURA_DA_PECA = 0.7;
+
+/** O que pinta o que o pulo levanta: a grama do mundo e a luz que o chão recebe (o `Lambert` de uma face para cima). */
+export interface CorDoLugar {
+  grama: Readonly<Record<string, THREE.IUniform>>;
+  luz: THREE.Color;
+}
 
 /** Paletas em hex (sRGB) para rgb linear, o que o material recebe. */
 export function paletaLinear(cores: readonly (readonly string[])[]): CoresPorEstacao {
@@ -112,23 +130,41 @@ export class ArVentoView {
     geoS.setAttribute('forma', dinamico(this.sForma, 3));
     this.pontos = new THREE.Points(geoS, new THREE.ShaderMaterial({
       transparent: true, depthWrite: false,
-      uniforms: { uAltura: { value: 1 }, uPiso: { value: 2 }, uLuz: { value: new THREE.Color(1, 1, 1) } },
+      uniforms: {
+        uAltura: { value: 1 }, uPiso: { value: 2 }, uPodre: { value: 0 },
+        uLuz: { value: new THREE.Color(1, 1, 1) }, uLuzChao: { value: new THREE.Color(1, 1, 1) },
+        ...Object.fromEntries(DA_GRAMA_VETOR.map((n) => [n, { value: new THREE.Vector3(1, 1, 1) }])),
+        ...Object.fromEntries(DA_GRAMA_NUMERO.map((n) => [n, { value: 0 }])),
+      },
       vertexShader: `
         attribute vec4 cor;
         attribute vec3 forma;
         uniform float uAltura;
         uniform float uPiso;
+        uniform float uPodre;
+        uniform vec3 uLuz;
+        uniform vec3 uLuzChao;
+        ${DA_GRAMA_VETOR.filter((n) => n.startsWith('uGrama')).map((n) => `uniform vec3 ${n};`).join('\n        ')}
+        ${DA_GRAMA_NUMERO.filter((n) => n.startsWith('uGrama')).map((n) => `uniform float ${n};`).join('\n        ')}
         varying vec4 vCor;
         varying vec3 vForma;
+        ${GLSL_ESTILO_CHAO}
+        ${GLSL_COR_MEDIA_GRAMA}
+        ${GLSL_COR_FOLHA_CHAO}
         void main() {
           gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
           float px = forma.x * uAltura * projectionMatrix[1][1] * 0.5 / gl_Position.w;
           gl_PointSize = max(uPiso, px);
-          vForma = vec3(forma.yz, gl_PointSize);
-          vCor = cor;
+          // forma.z: o modo (MODO_PECA) e, na fração, a umidade do lugar.
+          float modo = floor(forma.z + 0.05);
+          float umido = clamp((forma.z - modo) * 2.5, 0.0, 1.0);
+          vForma = vec3(forma.y, modo == 1.0 || modo == 3.0 ? 1.0 : 0.0, gl_PointSize);
+          vec3 rgb = cor.rgb * uLuz;
+          if (modo == 2.0 || modo == 3.0) rgb = corMediaDaGrama(cor.r, cor.g, ${ALTURA_DA_PECA.toFixed(2)}) * (1.0 - uGramaMolhado * umido) * uLuzChao;
+          else if (modo == 4.0) rgb = corFolhaNoChao(cor.rgb, cor.rgb, 0.0, ${MEDIA_DO_ATLAS.claro.toFixed(3)}, uPodre, umido) * uLuzChao;
+          vCor = vec4(rgb, cor.a);
         }`,
       fragmentShader: `
-        uniform vec3 uLuz;
         varying vec4 vCor;
         varying vec3 vForma;
         void main() {
@@ -142,7 +178,7 @@ export class ArVentoView {
           float meia = max(larg * (1.0 - r.x * r.x), 1.1 / vForma.z);
           if (abs(r.x) > 1.0 || abs(r.y) > meia || vCor.a < 0.02) discard;
           float sombra = face < 0.0 ? 0.78 : 1.0;
-          gl_FragColor = vec4(vCor.rgb * uLuz * sombra, vCor.a);
+          gl_FragColor = vec4(vCor.rgb * sombra, vCor.a);
           #include <colorspace_fragment>
         }`,
     }));
@@ -156,7 +192,7 @@ export class ArVentoView {
   }
 
   /** Sobe os buffers do quadro; `largura`/`altura`/`dpr`: o alvo da cena, como no `VentoVisivelView`. */
-  atualizar(origem: THREE.Vector3, largura: number, altura: number, dpr: number, luz: THREE.Color): void {
+  atualizar(origem: THREE.Vector3, largura: number, altura: number, dpr: number, luz: THREE.Color, lugar?: CorDoLugar): void {
     const so = this.veus.preencher(origem, this.pos, this.outro, this.fita), p0 = so * PONTOS_VEU;
     const nV = so + this.anel.preencherLinhas(origem, this.pos.subarray(p0 * 3), this.outro.subarray(p0 * 3), this.fita.subarray(p0 * 4));
     this.malhaVeus.visible = nV > 0;
@@ -191,6 +227,12 @@ export class ArVentoView {
       u.uAltura.value = altura;
       u.uPiso.value = Math.max(2, 3 * dpr);
       (u.uLuz.value as THREE.Color).copy(luz);
+      (u.uLuzChao.value as THREE.Color).copy(lugar?.luz ?? luz);
+      u.uPodre.value = folhasDoChaoAgora().podre;
+      if (lugar) {
+        for (const n of DA_GRAMA_VETOR) (u[n].value as THREE.Vector3).copy(lugar.grama[n].value as THREE.Vector3);
+        for (const n of DA_GRAMA_NUMERO) u[n].value = lugar.grama[n].value as number;
+      }
     }
   }
 }
