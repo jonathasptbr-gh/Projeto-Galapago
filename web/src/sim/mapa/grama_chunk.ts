@@ -18,6 +18,7 @@
 
 import superficieJson from '../../../../dados/superficie.json';
 import {
+  gramaNaBorda,
   instanciarGrama,
   prepararCamposGrama,
   type LoteGrama,
@@ -242,6 +243,8 @@ export function margemDaGramaNaArea(
 export interface CrescerDaGrama {
   /** O mesmo número da grama desenhada: `MargemDaGrama.crescer` perto da água e a grama alta (R27) longe dela; 1 no resto. */
   crescer: (x: number, z: number) => number;
+  /** SM2: `MargemDaGrama.perto`, 1 sem água na área. */
+  perto: (x: number, z: number) => number;
   /** Quantos pontos da grade já foram lidos do mundo — medição. */
   lidos: () => number;
 }
@@ -261,7 +264,7 @@ export function crescerDaGramaNaArea(
 ): CrescerDaGrama {
   const grade = gradeDaMargem(x0, z0, largura, altura, semente);
   const alta = campoGramaAlta(semente), altura1 = alturaDaGrama(alta, semente);
-  if (!grade) return { crescer: (x, z) => altura1(1, x, z), lidos: () => 0 };
+  if (!grade) return { crescer: (x, z) => altura1(1, x, z), perto: () => 1, lidos: () => 0 };
   return {
     crescer: (x, z) => {
       // Longe da beira só a grama alta (R27) muda o fator, com ou sem água na área.
@@ -270,6 +273,12 @@ export function crescerDaGramaNaArea(
       const k = grade.margem.crescer(x, z);
       // A busca da beira (`temBeira`) pode varrer a área: só quando a resposta depende dela.
       return altura1(k === 1 || !grade.temBeira() ? 1 : k, x, z);
+    },
+    perto: (x, z) => {
+      if (grade.distancia(x, z) >= TRILHO_ALCANCE + 0.8) return 1;
+      grade.alocar();
+      const k = grade.margem.perto(x, z);
+      return k === 1 || !grade.temBeira() ? 1 : k;
     },
     lidos: grade.lidos,
   };
@@ -718,6 +727,40 @@ export function gramaDaRegiao(
     sobPlanta: regiao.celulas.some((l) => l.includes('^')) ? sobUrzeDaSerra(semente, SOB_A_COPA, urzalPlantado(semente, chaoExato)) : undefined,
     florir: MATA_ZONAS.ligada ? (x, z) => florNaMata(x, z, semente) : undefined,
   });
+}
+
+/** Até onde (u) do meio dela as patas pisam: a grama ao lado também é a que se vê e se ouve. */
+const PATAS = 0.4;
+/** Até onde (u) o fio nasce para fora da célula de grama dele. */
+const PASSA_DA_CELULA = 0.3;
+/** Onde se lê em volta dela: no meio, a meio caminho e na ponta, para não pular uma faixa estreita de grama. */
+const EM_VOLTA: readonly (readonly [number, number])[] = [[0, 0], ...[1, 0.5].flatMap((r) => [0, 1, 2, 3, 4, 5, 6, 7].map((i) => [r * PATAS * Math.cos((i * Math.PI) / 4), r * PATAS * Math.sin((i * Math.PI) / 4)] as const))];
+
+/**
+ * SM2: ela pisa grama desenhada no ponto da janela? As regras de `gramaDaRegiao`
+ * (célula, cobertura da montanha e da serra, margem e trilha), lidas só onde se
+ * pergunta: o passo que se ouve segue o que se vê. A urze da serra conta como grama. `margem` é `crescerDaGramaNaArea`
+ * na área do ponto. A cratera e a laje, que tiram a grama depois, ficam com quem chama;
+ * a clareira do estilo, a cova da árvore caída e o capim queimado não contam: ali o chão nu ainda soa a grama.
+ */
+export function gramaDesenhada(
+  janela: MapaGerado, margem: (x: number, z: number) => Pick<CrescerDaGrama, 'perto'>, chao: (x: number, z: number) => number,
+): (x: number, z: number) => boolean {
+  const { origem, semente } = janela, monte = gramaPelaCobertura(janela, semente, chao);
+  const urze = sobUrzeDaSerra(semente);
+  const simboloEm = (x: number, z: number): string | undefined => janela.celulas[Math.floor(z) - origem[1]]?.[Math.floor(x) - origem[0]];
+  const comGrama = (x: number, z: number): boolean => {
+    const simbolo = simboloEm(x, z), aqui: [number, number] = [Math.floor(x), Math.floor(z)];
+    return !!simbolo && celulasComCapimDaSerra(celulasComGramaNaAgua([simbolo], aqui, semente), aqui, semente)[0] === ',';
+  };
+  const p = PASSA_DA_CELULA;
+  const noPonto = (x: number, z: number): boolean => {
+    if (!comGrama(x, z)) {
+      if (!comGrama(x - p, z) && !comGrama(x + p, z) && !comGrama(x, z - p) && !comGrama(x, z + p)) return false;
+    } else if (simboloEm(x, z) === '^' && urze(x, z)) return true;
+    return gramaNaBorda((monte ? monte(x, z) : 1) * margem(x, z).perto(x, z) * (MATA_ZONAS.ligada ? gramaNaTrilha(x, z, semente) : 1), x, z);
+  };
+  return (x, z) => EM_VOLTA.some(([a, b]) => noPonto(x + a, z + b));
 }
 
 /** Um chunk e o seu lote. */

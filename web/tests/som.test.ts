@@ -3,26 +3,30 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  BatidaPassada, caiuNaAgua, CHAVE_SOM_LIGADO, CHAVE_SOM_VOLUME, contatoNosEventos, distanciaDaAgua, Dor,
-  EstadoSom, escolherPasso, Folego, fogoMaisPerto, ganhoPorDistancia, gravarPrefsSom, lerPrefsSom, matoAlto,
+  BatidaPassada, caiuNaAgua, CHAVE_SOM_LIGADO, CHAVE_SOM_VOLUME, contatoNosEventos, Dor,
+  EstadoSom, escolherPasso, Folego, fogoMaisPerto, ganhoPorDistancia, gravarPrefsSom, lerPrefsSom,
   mixAmbiente, Passada, rotuloSom, rotuloVolume, SEQUENCIA_TESTE, Trovao, VentoDoPulo,
   type ChaoSom,
 } from '../src/sim/som';
 import { MotorSom } from '../src/audio/motor_som';
-import { ARQUIVOS_ANTIGOS, ARQUIVOS_SOM, DEFS_SOM, SomJogo, SONS_ANTIGOS, type EntradaSom } from '../src/audio/som_jogo';
-import { gruposDoTeste } from '../src/audio/som_ui';
+import { ARQUIVOS_SOM, DEFS_SOM, SomJogo, type EntradaSom } from '../src/audio/som_jogo';
+import { botoesDoTeste } from '../src/audio/som_ui';
 import { passoDoSoproDoBote, soproDoBote, type SoproDoBote } from '../src/sim/sopro';
 import { SOB_DEMANDA } from '../build/service_worker';
 
 const RAIZ = fileURLToPath(new URL('..', import.meta.url));
 const L = DEFS_SOM.passos.limiar;
 const chao = (c: Partial<ChaoSom>): ChaoSom => ({
-  profAgua: 0, terra: 0, rocha: 0, mata: 0, campo: 0, umidade: 0, neve: 0, lama: 0, serapilheira: 0, copa: 0, ...c,
+  profAgua: 0, terra: 0, rocha: 0, mata: 0, campo: 0, umidade: 0, neve: 0, lama: 0, serapilheira: 0, copa: 0, grama: false, arbusto: false, ...c,
 });
 
 describe('AU1 — passo por terreno', () => {
   it('grama, terra, pedra, folhas, neve, água rasa e lama', () => {
     expect(escolherPasso(chao({ campo: 0.8 }), L)).toBe('grama');
+    // SM2: a grama desenhada vence o bioma, a estação e a lama; a água e a neve a cobrem.
+    expect(escolherPasso(chao({ grama: true, rocha: 0.9, terra: 0.1, serapilheira: 1, lama: 1 }), L)).toBe('grama');
+    expect(escolherPasso(chao({ grama: true, neve: 0.6 }), L)).toBe('neve');
+    expect(escolherPasso(chao({ grama: true, profAgua: 0.1 }), L)).toBe('agua');
     expect(escolherPasso(chao({ terra: 0.9, campo: 0.05 }), L)).toBe('terra');
     expect(escolherPasso(chao({ rocha: 0.7, campo: 0.2 }), L)).toBe('pedra');
     expect(escolherPasso(chao({ mata: 0.6, campo: 0.2, serapilheira: 0.6 }), L)).toBe('folhas');
@@ -73,14 +77,6 @@ describe('AU1 — volume pela distância', () => {
       expect(g).toBeLessThanOrEqual(antes + 1e-12);
       antes = g;
     }
-  });
-
-  it('a beira: a distância é a da água; a poça rasa e o filme da chuva não contam', () => {
-    const aguaEm = (x: number): number => (x >= 3 ? 0.5 : 0.06);
-    expect(distanciaDaAgua(aguaEm, 0.5, 0.5, 3)).toBeCloseTo(2.5, 6);
-    expect(distanciaDaAgua(aguaEm, 3.5, 0.5, 3)).toBe(0);
-    expect(distanciaDaAgua(aguaEm, -5, 0.5, 3)).toBe(Infinity);
-    expect(distanciaDaAgua(() => 0.06, 0, 0, 3)).toBe(Infinity);
   });
 
   it('o fogo mais perto queimando, e quantos no raio', () => {
@@ -216,12 +212,12 @@ describe('AU1 — arquivos e créditos', () => {
 
   it('todo som existe, é pequeno, tem crédito CC0 e baixa sob demanda', () => {
     let total = 0;
-    for (const nome of [...ARQUIVOS_SOM, ...ARQUIVOS_ANTIGOS]) {
+    for (const nome of ARQUIVOS_SOM) {
       const f = path.join(pasta, `${nome}.ogg`);
       expect(fs.existsSync(f), nome).toBe(true);
       const b = fs.statSync(f).size;
       expect(b, nome).toBeLessThan(100 * 1024);
-      if (!ARQUIVOS_ANTIGOS.includes(nome)) total += b;
+      total += b;
       expect(creditos, nome).toContain(`\`${nome}.ogg\``);
       expect(SOB_DEMANDA).toContain(`audio/${nome}.ogg`);
     }
@@ -231,7 +227,7 @@ describe('AU1 — arquivos e créditos', () => {
 
   it('nenhum .ogg sobrando sem uso', () => {
     const ogg = fs.readdirSync(pasta).filter((f) => f.endsWith('.ogg')).map((f) => f.slice(0, -4)).sort();
-    expect(ogg).toEqual([...ARQUIVOS_SOM, ...ARQUIVOS_ANTIGOS].sort());
+    expect(ogg).toEqual([...ARQUIVOS_SOM].sort());
   });
 
   it('todo corte cabe no arquivo dele', () => {
@@ -243,7 +239,7 @@ describe('AU1 — arquivos e créditos', () => {
     const { passos, criatura, ambiente } = DEFS_SOM;
     const golpes = [
       ...Object.values(passos.tipos), passos.rocar, criatura.comer, criatura.beber, criatura.mergulho, criatura.vento_pulo, ambiente.sapos,
-      { ...ambiente.trovao, cortes: [0] }, ...Object.values(SONS_ANTIGOS).flatMap((d) => (d.cortes ? [{ arquivo: d.arquivo, cortes: d.cortes, golpe: d.golpe! }] : [])),
+      { ...ambiente.trovao, cortes: [0] },
     ];
     for (const g of golpes) for (const c of g.cortes) expect(c + g.golpe, `${g.arquivo} ${c}`).toBeLessThanOrEqual(duracao(g.arquivo) + 0.12);
   });
@@ -264,8 +260,8 @@ describe('AU1b — sons mais sutis', () => {
     const som = new SomJogo((k) => m.get(k) ?? null, (k, v) => m.set(k, v));
     som.estado.toque();
     som.motor.destravar = () => {};
-    const golpes: { arquivo: string; volume: number }[] = [];
-    som.motor.tocar = (g) => (golpes.push({ arquivo: g.arquivo, volume: g.volume }), true);
+    const golpes: { arquivo: string; volume: number; inicio: number }[] = [];
+    som.motor.tocar = (g) => (golpes.push({ arquivo: g.arquivo, volume: g.volume, inicio: g.inicio }), true);
     return { som, golpes, m };
   };
   const entrada = (over: Partial<EntradaSom>): EntradaSom => ({
@@ -274,6 +270,12 @@ describe('AU1b — sons mais sutis', () => {
     eventos: [], sinais: null, luzSolar: 1, vento: 0.5, chuva: 0, neve: 0, sopro: null, clarao: 0, aguaEm: () => 0, aguaSom: () => null, bichos: () => [], fogoPerto: () => null,
     ...over,
   });
+
+  /** O volume pedido ao passo, sem o ganho do corte que saiu. */
+  const volumeSemGanho = (tipo: 'grama', g: { volume: number; inicio: number }): number => {
+    const d = DEFS_SOM.passos.tipos[tipo];
+    return g.volume / d.ganhos[d.cortes.indexOf(g.inicio)];
+  };
 
   it('o passo dispara uma vez por ciclo de passada do trote', () => {
     expect(B.Gallop).toHaveLength(1);
@@ -294,41 +296,91 @@ describe('AU1b — sons mais sutis', () => {
       som.quadro(entrada({ criatura: { x: i * 0.1, y: 0, z: 0 }, passada: { clipe: 'Gallop', fase: (i / 30) % 1 } }));
     }
     expect(som.passos).toBe(3);
-    expect(golpes.every((g) => g.volume <= DEFS_SOM.passos.volume_correndo)).toBe(true);
+    expect(golpes.map((g) => volumeSemGanho('grama', g))).toEqual([1, 1, 1].map(() => expect.closeTo(DEFS_SOM.passos.volume_correndo)));
     // Sem clipe (animal sem passada), o mesmo trajeto conta pela distância: um passo a cada 0,55 m.
     const sem = jogo();
     for (let i = 0; i <= 90; i++) sem.som.quadro(entrada({ criatura: { x: i * 0.1, y: 0, z: 0 } }));
     expect(sem.som.passos).toBe(16);
   });
 
-  it('o roçar só dispara em mato alto ou no contato', () => {
-    const L = DEFS_SOM.passos.limiar;
-    expect(matoAlto(chao({ campo: 0.8 }), Infinity, R, L.agua_prof)).toBe(false);
-    expect(matoAlto(chao({ mata: 0.7 }), Infinity, R, L.agua_prof)).toBe(true);
-    expect(matoAlto(chao({ campo: 0.8, capim: 2.4 }), Infinity, R, L.agua_prof)).toBe(true);
-    expect(matoAlto(chao({ campo: 0.8, capim: 1.2 }), Infinity, R, L.agua_prof)).toBe(false);
-    expect(matoAlto(chao({ campo: 0.8 }), 1.5, R, L.agua_prof)).toBe(true);
-    expect(matoAlto(chao({ campo: 0.8, profAgua: 0.2 }), 0, R, L.agua_prof)).toBe(false);
+  it('o roçar só dispara ao atravessar um arbusto ou no contato', () => {
     expect(contatoNosEventos(['rota:nova', 'sprint:on'], R.contatos)).toBe(false);
     expect(contatoNosEventos(['esbarrao:arvore'], R.contatos)).toBe(true);
     expect(contatoNosEventos(['batida:pedra3'], R.contatos)).toBe(true);
     expect(contatoNosEventos(['pulo:auto'], R.contatos)).toBe(true);
-    // No jogo: na grama baixa, só passos; no sub-bosque, só roçar; o contato roça uma vez.
+    // No jogo: na mata e na grama, só passos; no arbusto, só roçar, menos dentro da água; o contato roça uma vez.
     const ciclo = (som: SomJogo, chaoF: () => ChaoSom, eventos: (i: number) => string[] = () => []) => {
       for (let i = 0; i <= 60; i++) som.quadro(entrada({ chao: chaoF, eventos: eventos(i), passada: { clipe: 'Gallop', fase: (i / 30) % 1 } }));
     };
     const a = jogo();
-    ciclo(a.som, () => chao({ campo: 0.8 }));
+    ciclo(a.som, () => chao({ mata: 0.8, grama: true }));
     expect(a.som.rocares).toBe(0);
     expect(a.som.passos).toBe(2);
     const b = jogo();
-    ciclo(b.som, () => chao({ mata: 0.7 }));
+    ciclo(b.som, () => chao({ grama: true, arbusto: true }));
     expect(b.som.rocares).toBe(2);
     expect(b.som.passos).toBe(0);
     expect(b.golpes.every((g) => g.arquivo === R.arquivo)).toBe(true);
+    const n = jogo();
+    ciclo(n.som, () => chao({ arbusto: true, profAgua: 0.2 }));
+    expect([n.som.rocares, n.som.ultimoPasso]).toEqual([0, 'agua']);
     const c = jogo();
     ciclo(c.som, () => chao({ campo: 0.8 }), (i) => (i === 10 || i === 12 ? ['esbarrao:arvore'] : []));
     expect(c.som.rocares).toBe(1);
+  });
+
+  it('SM2: cada corte do passo e do roçar tem o seu ganho e entra suave', () => {
+    for (const [nome, d] of [...Object.entries(DEFS_SOM.passos.tipos), ['rocar', R] as const]) {
+      expect(d.ganhos.length, nome).toBe(d.cortes.length);
+      expect(d.ataque_s, nome).toBeGreaterThanOrEqual(0.015);
+    }
+    // A grama é a mais macia: entra devagar e sem o agudo do cascalho.
+    expect(DEFS_SOM.passos.tipos.grama.ataque_s).toBeGreaterThanOrEqual(0.03);
+    expect(DEFS_SOM.passos.tipos.grama.corte_hz).toBeLessThanOrEqual(1400);
+  });
+
+  it('SM2: o motor sobe o golpe do zero no ataque pedido; sem ele, entra cheio', () => {
+    const rampas = (ataqueS?: number): [string, number, number][] => {
+      const feito: [string, number, number][] = [];
+      const no = { connect: () => {}, disconnect: () => {}, start: () => {}, stop: () => {}, playbackRate: { value: 1 }, frequency: { value: 0 }, gain: {
+        setValueAtTime: (v: number, t: number) => feito.push(['fixo', v, t]), linearRampToValueAtTime: (v: number, t: number) => feito.push(['rampa', v, t]),
+      } };
+      const motor = new MotorSom();
+      const ctx = { state: 'running', currentTime: 10, createBufferSource: () => ({ ...no }), createGain: () => no, createBiquadFilter: () => ({ ...no }) };
+      Object.assign(motor, { ctx, geral: no, ganhoGeral: 1 });
+      (motor as unknown as { buffers: Map<string, unknown> }).buffers.set('a', { duration: 5 });
+      expect(motor.tocar({ arquivo: 'a', inicio: 1, dur: 0.4, volume: 0.5, ataqueS })).toBe(true);
+      return feito.slice(0, 2);
+    };
+    expect(rampas(0.04)).toEqual([['fixo', 0, 10], ['rampa', 0.5, 10.04]]);
+    expect(rampas()[0]).toEqual(['fixo', 0.5, 10]);
+  });
+
+  it('SM2: no TESTAR SONS o passo sai nos volumes do jogo, andando e depois correndo', () => {
+    let ms = 0;
+    const relogio = vi.spyOn(performance, 'now').mockImplementation(() => ms);
+    const P = DEFS_SOM.passos;
+    const { som, golpes } = jogo();
+    som.motor.pronto = () => true;
+    som.testar('passo:terra');
+    for (let i = 0; i < 400 && som.testando; i++) {
+      ms += 20;
+      som.quadro(entrada({}));
+    }
+    const d = P.tipos.terra;
+    const volumes = golpes.map((g) => g.volume / d.ganhos[d.cortes.indexOf(g.inicio)]);
+    expect(volumes).toEqual([P.volume, P.volume, P.volume, P.volume_correndo, P.volume_correndo, P.volume_correndo].map((v) => expect.closeTo(v)));
+    relogio.mockRestore();
+  });
+
+  it('SM2: o passo fica bem abaixo do de antes (0,1 e 0,14), e o roçar só um pouco acima dele', () => {
+    const P = DEFS_SOM.passos;
+    expect(P.volume).toBeLessThanOrEqual(0.05);
+    expect(P.volume_correndo).toBeLessThanOrEqual(0.07);
+    for (const [roca, passo] of [[P.rocar.volume, P.volume], [P.rocar.volume_contato, P.volume_correndo]]) {
+      expect(roca).toBeGreaterThan(passo);
+      expect(roca).toBeLessThanOrEqual(passo * 2);
+    }
   });
 
   it('os volumes do AU1b ficam abaixo dos da 0.1.119', () => {
@@ -436,16 +488,13 @@ describe('AU1b — sons mais sutis', () => {
     expect([0.5, 1, 0.9, 0.8, 0.7, 0].filter((c) => ja.quadro(1 / 60, c, () => 0) > 0)).toHaveLength(1);
   });
 
-  it('SM1: a lista tem todo som; o trocado traz o novo e o antigo, e o antigo não baixa com o jogo', async () => {
-    const botoes = gruposDoTeste().flatMap((g) => g.botoes);
-    for (const item of SEQUENCIA_TESTE) {
-      const dele = botoes.filter((b) => b.item === item).map((b) => b.antigo);
-      expect(dele, item).toEqual(SONS_ANTIGOS[item] ? [false, true] : [false]);
-    }
+  it('TESTAR SONS: um botão por som, e o último toca todos', () => {
+    const botoes = botoesDoTeste();
+    expect(botoes.map((b) => b.item)).toEqual([...SEQUENCIA_TESTE, undefined]);
     expect(new Set(botoes.map((b) => b.rotulo)).size).toBe(botoes.length);
-    for (const d of Object.values(SONS_ANTIGOS)) if (d.arquivo) expect([...ARQUIVOS_ANTIGOS, ...ARQUIVOS_SOM]).toContain(d.arquivo);
-    expect(ARQUIVOS_SOM.filter((n) => ARQUIVOS_ANTIGOS.includes(n))).toEqual([]);
-    // Aberta a lista com o jogo ainda baixando os dele, os antigos entram na mesma fila.
+  });
+
+  it('o som pedido com outros ainda baixando entra na mesma fila', async () => {
     const pedidos: string[] = [];
     vi.stubGlobal('fetch', (url: string) => {
       pedidos.push(url);
@@ -453,25 +502,23 @@ describe('AU1b — sons mais sutis', () => {
     });
     const m = new MotorSom();
     const jogoTodo = m.carregar(['vento', 'rio']);
-    void m.carregar(['vento_antigo']);
+    void m.carregar(['fogo']);
     await jogoTodo;
     vi.unstubAllGlobals();
-    expect(pedidos.map((u) => u.replace(/^.*audio\/|\.ogg.*$/g, ''))).toEqual(['vento', 'rio', 'vento_antigo']);
+    expect(pedidos.map((u) => u.replace(/^.*audio\/|\.ogg.*$/g, ''))).toEqual(['vento', 'rio', 'fogo']);
   });
 
-  it('SM1: cada botão toca o arquivo dele, o novo e o antigo', () => {
+  it('SM1: cada botão toca o arquivo dele', () => {
     let ms = 0;
     const relogio = vi.spyOn(performance, 'now').mockImplementation(() => ms);
-    for (const b of gruposDoTeste().flatMap((g) => g.botoes)) {
+    for (const b of botoesDoTeste()) {
       if (!b.item) continue;
       const { som, golpes } = jogo();
       som.motor.pronto = () => true;
-      let coaxos = 0;
-      som.motor.coaxar = () => (coaxos++, true);
       const lacos = new Set<string>();
       const camadas = (som.motor as unknown as { camadas: Map<string, { arquivo: string; alvo: number }> }).camadas;
       const fins: boolean[] = [];
-      som.testar(b.item, b.antigo, (tocou) => fins.push(tocou));
+      som.testar(b.item, (tocou) => fins.push(tocou));
       for (let i = 0; i < 600 && som.testando; i++) {
         ms += 20;
         som.quadro(entrada({}));
@@ -479,35 +526,30 @@ describe('AU1b — sons mais sutis', () => {
       }
       expect(som.testando, b.rotulo).toBeNull();
       expect(fins, b.rotulo).toEqual([true]);
-      // Acabado o teste, o jogo não herda a camada de antes.
-      for (const [id, c] of camadas) if (id.startsWith('antigo:')) expect(c.alvo, id).toBe(0);
+      // Acabado o teste, nenhuma camada fica soando.
+      for (const [id, c] of camadas) expect(c.alvo, id).toBe(0);
       const tocou = new Set([...golpes.map((g) => g.arquivo), ...lacos]);
-      const velho = SONS_ANTIGOS[b.item];
-      if (b.antigo && !velho!.arquivo) expect([coaxos > 0, tocou.size]).toEqual([true, 0]);
-      else if (b.antigo) expect([...tocou], b.rotulo).toEqual([velho!.arquivo]);
-      else {
-        expect(tocou.size, b.rotulo).toBe(1);
-        expect(ARQUIVOS_SOM).toContain([...tocou][0]);
-      }
+      expect(tocou.size, b.rotulo).toBe(1);
+      expect(ARQUIVOS_SOM).toContain([...tocou][0]);
     }
     // Desligar o som no meio também cala a camada; o arquivo que não vem encerra o teste com aviso, e a sequência passa por todos.
     const { som } = jogo();
     som.motor.pronto = () => true;
-    som.testar('vento', true);
+    som.testar('vento');
     som.quadro(entrada({}));
-    const antigo = (som.motor as unknown as { camadas: Map<string, { alvo: number; taxa: number }> }).camadas.get('antigo:vento')!;
-    expect(antigo.alvo).toBeGreaterThan(0);
+    const vento = (som.motor as unknown as { camadas: Map<string, { alvo: number; taxa: number }> }).camadas.get('vento')!;
+    expect(vento.alvo).toBeGreaterThan(0);
     som.definir({ ligado: false });
     som.quadro(entrada({}));
-    expect([antigo.alvo, som.testando]).toEqual([0, null]);
+    expect([vento.alvo, som.testando]).toEqual([0, null]);
     som.definir({ ligado: true });
     som.motor.pronto = () => false;
     const veio: boolean[] = [];
-    som.testar('vento', true, (tocou) => veio.push(tocou));
+    som.testar('vento', (tocou) => veio.push(tocou));
     for (let i = 0; i < 1000 && som.testando; i++) {
       ms += 20;
       som.quadro(entrada({}));
-      expect(antigo.alvo).toBe(0);
+      expect(vento.alvo).toBe(0);
     }
     expect(veio).toEqual([false]);
     som.motor.pronto = () => true;

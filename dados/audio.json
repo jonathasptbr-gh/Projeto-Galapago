@@ -1,26 +1,27 @@
 {
-  "_leia": "AU1 — áudio mínimo (docs/guias/arte.md#som). Volumes 0..1 multiplicam o volume geral do jogador. Distâncias em metros (unidades da cena), medidas da FONTE até a CRIATURA; o pan vem da câmera (o ouvinte). Os arquivos estão em web/public/audio (origem em CREDITOS.md); 'cortes' são os inícios (s) de cada golpe dentro do arquivo, e 'golpe' a duração tocada.",
-  "_leia_au1b": "AU1b (operador, 2026-12-17): passos quase calados e no compasso da passada — 'batidas' são as frações do ciclo do clipe de marcha em que sai um passo (o trote, clipe Gallop, uma vez por ciclo; 'metros_por_passo' só vale para animal sem clipe). O 'rocar' (o passo_folhas abafado) toca no lugar do passo em mato alto (sub-bosque: mata >= 'mata'; capim alto da beira: água a até 'beira_m') e num contato do corpo ('contatos': prefixos de evento). Sons de bicho mais baixos. Aprovado no teste guiado (2026-12-17); no T1b saíram o botão SOM: AU1b / AU1 e os volumes da 0.1.119.",
+  "_leia": "AU1 — áudio mínimo (docs/guias/arte.md#som). Volumes 0..1 multiplicam o volume geral do jogador. Distâncias em metros (unidades da cena), medidas da FONTE até a CRIATURA; o pan vem da câmera (o ouvinte). Os arquivos estão em web/public/audio (origem em CREDITOS.md); 'cortes' são os inícios (s) de cada golpe dentro do arquivo, 'golpe' a duração tocada, 'ganhos' o acerto de cada corte para todos soarem no mesmo volume e 'ataque_s' a entrada suave (s). O volume que se ouve não é o número daqui: medir com tools/audio/medir.py.",
+  "_leia_au1b": "AU1b (operador, 2026-12-17): passos quase calados e no compasso da passada — 'batidas' são as frações do ciclo do clipe de marcha em que sai um passo (o trote, clipe Gallop, uma vez por ciclo; 'metros_por_passo' só vale para animal sem clipe). SM2: onde se vê grama o passo é o da grama; o 'rocar' (o passo_folhas abafado) toca no lugar dele só ao atravessar um arbusto e num contato do corpo ('contatos': prefixos de evento). Ele e a água soam um pouco acima dos outros passos. Sons de bicho mais baixos. Aprovado no teste guiado (2026-12-17); no T1b saíram o botão SOM: AU1b / AU1 e os volumes da 0.1.119.",
   "padrao": { "ligado": true, "volume": 0.7 },
   "distancia": { "ref": 3, "max": 40, "queda": 1 },
   "passos": {
     "metros_por_passo": 0.55,
-    "volume": 0.1,
-    "volume_correndo": 0.14,
+    "volume": 0.04,
+    "volume_correndo": 0.056,
     "batidas": { "Walk": [0.048], "Gallop": [0.185] },
     "rocar": {
       "arquivo": "passo_folhas", "cortes": [0, 0.45, 0.9, 1.35, 1.8, 2.25], "golpe": 0.42, "taxa": 0.8, "corte_hz": 1400,
-      "volume": 0.2, "volume_contato": 0.28, "mata": 0.45, "beira_m": 2.5, "capim": 1.7, "pausa_contato_s": 0.4,
+      "ataque_s": 0.03, "ganhos": [1.1, 1.23, 1.34, 1.07, 1.02, 0.99],
+      "volume": 0.07, "volume_contato": 0.1, "pausa_contato_s": 0.4,
       "contatos": ["esbarrao:arvore", "batida:", "pulo:auto"]
     },
     "tipos": {
-      "grama": { "arquivo": "passo_grama", "cortes": [0.03, 0.45, 0.77, 1.1, 1.48, 1.82], "golpe": 0.28, "taxa": 1, "corte_hz": 0 },
-      "terra": { "arquivo": "passo_terra", "cortes": [0, 0.16, 0.32, 0.48, 0.64], "golpe": 0.15, "taxa": 1, "corte_hz": 3000 },
-      "pedra": { "arquivo": "passo_pedra", "cortes": [0.04, 0.41, 0.74, 1.07, 1.76], "golpe": 0.3, "taxa": 1.1, "corte_hz": 0 },
-      "folhas": { "arquivo": "passo_folhas", "cortes": [0, 0.45, 0.9, 1.35, 1.8, 2.25], "golpe": 0.4, "taxa": 1.1, "corte_hz": 0 },
-      "neve": { "arquivo": "passo_neve", "cortes": [0.06, 0.84, 1.59, 2.36, 3.16], "golpe": 0.35, "taxa": 1.1, "corte_hz": 0 },
-      "agua": { "arquivo": "passo_agua", "cortes": [0, 0.5, 1, 1.5, 2, 2.5], "golpe": 0.48, "taxa": 1, "corte_hz": 0 },
-      "lama": { "arquivo": "passo_agua", "cortes": [0, 0.5, 1, 1.5, 2, 2.5], "golpe": 0.45, "taxa": 0.75, "corte_hz": 1200 }
+      "grama": { "arquivo": "passo_grama", "cortes": [0.88, 1.12, 1.37, 1.77], "golpe": 0.26, "taxa": 0.85, "corte_hz": 1100, "ataque_s": 0.04, "ganhos": [2, 1.49, 1.4, 0.64] },
+      "terra": { "arquivo": "passo_terra", "cortes": [0, 0.16, 0.32, 0.48, 0.64], "golpe": 0.15, "taxa": 0.9, "corte_hz": 1500, "ataque_s": 0.02, "ganhos": [0.63, 0.56, 0.63, 0.62, 0.6] },
+      "pedra": { "arquivo": "passo_pedra", "cortes": [0.04, 0.41, 0.74, 1.07, 1.76], "golpe": 0.28, "taxa": 1, "corte_hz": 2200, "ataque_s": 0.015, "ganhos": [0.51, 0.39, 0.38, 0.34, 0.37] },
+      "folhas": { "arquivo": "passo_folhas", "cortes": [0, 0.45, 0.9, 1.35, 1.8, 2.25], "golpe": 0.4, "taxa": 1, "corte_hz": 2500, "ataque_s": 0.03, "ganhos": [1.12, 1.25, 1.28, 1.15, 1.08, 1.13] },
+      "neve": { "arquivo": "passo_neve", "cortes": [0.88, 1.63, 2.48, 3.26], "golpe": 0.35, "taxa": 1, "corte_hz": 2500, "ataque_s": 0.03, "ganhos": [2.38, 1.89, 3.46, 2.61] },
+      "agua": { "arquivo": "passo_agua", "cortes": [0, 0.5, 1, 1.5, 2, 2.5], "golpe": 0.48, "taxa": 1, "corte_hz": 3500, "ataque_s": 0.015, "ganhos": [0.56, 0.6, 0.74, 0.6, 0.58, 0.6] },
+      "lama": { "arquivo": "passo_agua", "cortes": [0, 0.5, 1, 1.5, 2, 2.5], "golpe": 0.45, "taxa": 0.75, "corte_hz": 1200, "ataque_s": 0.02, "ganhos": [0.45, 0.55, 0.81, 0.47, 0.46, 0.59] }
     },
     "limiar": { "agua_prof": 0.03, "neve": 0.3, "lama": 0.45, "rocha": 0.5, "folhas_serapilheira": 0.4, "folhas_copa": 0.35 }
   },
@@ -55,19 +56,5 @@
     },
     "rampa_agua_s": 1.2,
     "rampa_bichos_s": 3
-  },
-  "_leia_antigos": "SM1: o som de antes de cada item trocado, só para comparar em TESTAR SONS (o jogo não usa). Aprovado o novo, sai este bloco com os arquivos *_antigo.ogg.",
-  "antigos": {
-    "passo:terra": { "arquivo": "passo_grama", "cortes": [0.03, 0.45, 0.77, 1.1, 1.48, 1.82], "golpe": 0.28, "taxa": 0.8, "corte_hz": 1800 },
-    "passo:folhas": { "arquivo": "passo_folhas_antigo", "cortes": [0.24, 1.28, 2.85, 3.93, 4.5], "golpe": 0.32, "taxa": 1.2, "corte_hz": 0 },
-    "passo:agua": { "arquivo": "passo_agua_antigo", "cortes": [0], "golpe": 0.55, "taxa": 1.2, "corte_hz": 0 },
-    "passo:lama": { "arquivo": "passo_agua_antigo", "cortes": [0], "golpe": 0.45, "taxa": 0.7, "corte_hz": 1200 },
-    "rocar": { "arquivo": "passo_folhas_antigo", "cortes": [0.24, 1.28, 2.85, 3.93, 4.5], "golpe": 0.42, "taxa": 0.8, "corte_hz": 1400 },
-    "beber": { "arquivo": "gole_antigo", "cortes": [0.68], "golpe": 0.32, "taxa": 1.7, "corte_hz": 2200 },
-    "respiracao": { "arquivo": "respiracao", "taxa": 1.15 },
-    "vento": { "arquivo": "vento_antigo", "taxa": 1 },
-    "corredeira": { "arquivo": "rio_antigo", "taxa": 1 },
-    "sapos": { "arquivo": "", "taxa": 1 },
-    "fogo": { "arquivo": "fogo_antigo", "taxa": 1 }
   }
 }

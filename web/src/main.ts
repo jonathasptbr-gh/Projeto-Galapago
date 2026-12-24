@@ -239,7 +239,7 @@ import particulasJson from '../../dados/particulas.json';
 import superficieJson from '../../dados/superficie.json';
 import terrenosJson from '../../dados/terrenos.json';
 import estiloJson from '../../dados/estilo.json';
-import { crescerDaGramaNaArea, type CrescerDaGrama } from './sim/mapa/grama_chunk';
+import { crescerDaGramaNaArea, gramaDesenhada, type CrescerDaGrama } from './sim/mapa/grama_chunk';
 import { feixesDoHorario, lerEstilo } from './estilo';
 import { definirFolhagemT3, falhasDaCopa, floraIncompleta, instalarQuedaSeguraT3 } from './flora_detalhada';
 import { ESMAECER, ESTADO_ESMAECER } from './sombra_esmaecer';
@@ -289,7 +289,7 @@ import { lugarDaCena, troncoDoEsquilo, type TroncoCena } from './sim/cenario_viv
 import type { UniformesVentoPorte } from './pendulo_view';
 import { biomaNaJanela } from './sim/flora_f2';
 import { juncoMaisPerto } from './sim/mapa/abrigo_junco';
-import { abrigoMaisPerto, type PlantaChao } from './sim/mapa/mancha_contato';
+import { ABRIGO_DE_PEDRA, abrigoMaisPerto, type PlantaChao } from './sim/mapa/mancha_contato';
 import { atualizarSolDaMancha } from './mancha_contato_view';
 
 const FIXED = 1 / 60;
@@ -582,8 +582,8 @@ const passadaLobo = new Passada();
 const amostrasPatas: AmostraPata[] = [];
 /** L17: a margem da grama por área de 32 u, para `__GALAPAGO__.gramaEm` (captura) e o cenário vivo (R10). */
 const gramaCaptura = new Map<string, CrescerDaGrama>();
-/** L17: o fator de crescer da grama no ponto (o capim da beira e a grama alta; abaixo de 0,45 não nasce). */
-function crescerDaGramaEm(x: number, z: number): number {
+/** A margem da grama da área de 32 u do ponto. */
+function margemDaGramaEm(x: number, z: number): CrescerDaGrama {
   const x0 = Math.floor(x / 32) * 32, z0 = Math.floor(z / 32) * 32;
   const semente = mapaJanela?.semente ?? gerente?.semente ?? 42;
   const chave = `${semente}:${x0}:${z0}`;
@@ -594,8 +594,10 @@ function crescerDaGramaEm(x: number, z: number): number {
     if (gramaCaptura.size > 256) gramaCaptura.clear();
     gramaCaptura.set(chave, area);
   }
-  return area.crescer(x, z);
+  return area;
 }
+/** L17: o fator de crescer da grama no ponto (o capim da beira e a grama alta; abaixo de 0,45 não nasce). */
+const crescerDaGramaEm = (x: number, z: number): number => margemDaGramaEm(x, z).crescer(x, z);
 /** As patas que pousaram neste quadro (lidas logo depois do mixer, em `syncViews`). */
 let pousosLobo: PataNoChao[] = [];
 let pegadasView: PegadasView | null = null;
@@ -4589,7 +4591,19 @@ ligarSomNaTela(som);
 const somPos = new THREE.Vector3();
 const somFrente = new THREE.Vector3();
 const somCima = new THREE.Vector3();
-const somChao: ChaoSom = { profAgua: 0, terra: 0, rocha: 0, mata: 0, campo: 0, umidade: 0, neve: 0, lama: 0, serapilheira: 0, copa: 0 };
+/** SM2: a grama desenhada da janela, para o passo soar o que se vê. */
+let somGrama: { mapa: MapaGerado; em: (x: number, z: number) => boolean } | null = null;
+function pisaGrama(x: number, z: number): boolean {
+  const m = mapaJanela;
+  // O fundo da cratera e a laje não têm grama.
+  if (!m || lajeSob(x, z) || (edicoesRelevo.length > 0 && fundoDeCratera(craterasAtuais(edicoesRelevo), x, z))) return false;
+  if (somGrama?.mapa !== m) somGrama = { mapa: m, em: gramaDesenhada(m, margemDaGramaEm, (px, pz) => alturaDoPonto(m, px, pz)) };
+  return somGrama.em(x, z);
+}
+/** SM2: o arbusto ou a moita que ela atravessa (o vão de pedra que abriga não roça). */
+const atravessaArbusto = (x: number, z: number): boolean =>
+  abrigoDePlantasDePe((cenaJanela?.abrigosPlantas() ?? []).filter((p) => p.especie !== ABRIGO_DE_PEDRA && Math.abs(p.x - x) < 2 && Math.abs(p.z - z) < 2), fogo, x, z) >= 0.5;
+const somChao: ChaoSom = { profAgua: 0, terra: 0, rocha: 0, mata: 0, campo: 0, umidade: 0, neve: 0, lama: 0, serapilheira: 0, copa: 0, grama: false, arbusto: false };
 const memoSom = novoMemoAgua();
 /** R30: a água num ponto, para o som (`AguaEm`). */
 function aguaSomEm(x: number, z: number): AguaQueSoa | null | undefined {
@@ -4622,8 +4636,8 @@ function quadroDoSom(dt: number, eventos: readonly string[], pausa: boolean): vo
       somChao.profAgua = profundidadeAguaEm(r.x, r.z);
       somChao.terra = a.terra; somChao.rocha = a.rocha; somChao.mata = a.mata; somChao.campo = a.campo;
       somChao.umidade = a.umidade; somChao.neve = a.neve; somChao.copa = a.copa; 
-      // No fundo da cratera a grama alta não é desenhada.
-      somChao.capim = edicoesRelevo.length > 0 && fundoDeCratera(craterasAtuais(edicoesRelevo), r.x, r.z) ? 1 : crescerDaGramaEm(r.x, r.z);
+      somChao.grama = pisaGrama(r.x, r.z);
+      somChao.arbusto = atravessaArbusto(r.x, r.z);
       somChao.serapilheira = s?.serapilheira ?? 0;
       somChao.piso = mapaJanela ? pisoDaMata(r.x, r.z, mapaJanela.semente) : null;
       somChao.lama = superficie ? superficie.lamaEm(r.x, r.z) : 0;

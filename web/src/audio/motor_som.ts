@@ -52,6 +52,8 @@ export interface Golpe {
   volume: number;
   taxa?: number;
   corteHz?: number;
+  /** SM2: entrada suave (s): sem ela, o corte que começa no meio da gravação estala. */
+  ataqueS?: number;
   pos?: Ponto3 | null;
 }
 
@@ -308,7 +310,10 @@ export class MotorSom {
     const t = ctx.currentTime;
     const dur = Math.max(0.05, Math.min(g.dur, buf.duration - g.inicio));
     const real = dur / (g.taxa ?? 1);
-    gan.gain.setValueAtTime(g.volume, t);
+    if (g.ataqueS) {
+      gan.gain.setValueAtTime(0, t);
+      gan.gain.linearRampToValueAtTime(g.volume, t + Math.min(g.ataqueS, real * 0.75));
+    } else gan.gain.setValueAtTime(g.volume, t);
     gan.gain.setValueAtTime(g.volume, t + real * 0.75);
     gan.gain.linearRampToValueAtTime(0, t + real);
     let saida: AudioNode = f;
@@ -340,57 +345,6 @@ export class MotorSom {
   /** Corta os golpes que ainda soam (o teste passa de um som longo a outro). */
   calarGolpes(): void {
     for (const f of this.soando) f.stop();
-  }
-
-  /**
-   * SM1: só o ANTIGO do teste de sons usa; sai com ele.
-   * Coaxo de sapo SINTETIZADO (CC0 próprio): um trem de 3–6 pulsos de um tom
-   * grave e áspero, passado num passa-banda — o "rrr-ib" de um sapo pequeno.
-   */
-  coaxar(pos: Ponto3 | null, volume: number, semente: number): boolean {
-    const ctx = this.ctx, geral = this.geral;
-    if (!ctx || !geral || ctx.state !== 'running' || this.ganhoGeral <= 0) return false;
-    const t = ctx.currentTime + 0.01;
-    const r = (k: number): number => {
-      const x = Math.sin(semente * 12.9898 + k * 78.233) * 43758.5453;
-      return x - Math.floor(x);
-    };
-    const osc = ctx.createOscillator();
-    osc.type = 'sawtooth';
-    const f0 = 180 + 160 * r(1);
-    const pulsos = 3 + Math.floor(r(2) * 4);
-    const passo = 0.035 + 0.02 * r(3);
-    osc.frequency.setValueAtTime(f0, t);
-    osc.frequency.linearRampToValueAtTime(f0 * 1.25, t + pulsos * passo);
-    const banda = ctx.createBiquadFilter();
-    banda.type = 'bandpass';
-    banda.frequency.value = 700 + 600 * r(4);
-    banda.Q.value = 4;
-    const gan = ctx.createGain();
-    gan.gain.setValueAtTime(0, t);
-    for (let i = 0; i < pulsos; i++) {
-      const a = t + i * passo;
-      gan.gain.linearRampToValueAtTime(volume, a + passo * 0.25);
-      gan.gain.linearRampToValueAtTime(volume * 0.05, a + passo * 0.9);
-    }
-    gan.gain.linearRampToValueAtTime(0, t + pulsos * passo + 0.03);
-    osc.connect(banda);
-    banda.connect(gan);
-    const p = pos ? this.novoPanner(pos) : null;
-    if (p) {
-      gan.connect(p);
-      p.connect(geral);
-    } else gan.connect(geral);
-    osc.start(t);
-    osc.stop(t + pulsos * passo + 0.05);
-    osc.onended = () => {
-      osc.disconnect();
-      banda.disconnect();
-      gan.disconnect();
-      p?.disconnect();
-    };
-    this.golpes++;
-    return true;
   }
 
   /** Quantas camadas tocam agora (fontes vivas). */
