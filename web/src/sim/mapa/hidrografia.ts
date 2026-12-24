@@ -24,7 +24,7 @@ import { clamp01, hash2, ruidoValor, smoothstep } from './ruido';
 import { chaveInteira } from '../vec';
 import { chaveDoMundo, pesoDaMontanha, somaDaMontanha } from './montanha';
 import { FORA_LAGOA, barrancoDaBeira } from './relevo_formas';
-import { MARGEM_FIRME, MARGEM_NO_CHAO } from './relevo_opcao';
+import { MARGEM_FIRME, MARGEM_NO_CHAO, PAREDOES_NOVOS } from './relevo_opcao';
 import { DERIVA_LAGO, avancoDaOndaAlta, inclinacaoEm, receitaDaBeira } from '../beira_viva';
 
 /**
@@ -656,6 +656,7 @@ function lagoasDaPlanicie(
       const c = pontoAoLongo(l, acc, (k + 0.5 + 0.6 * (hh(0) - 0.5)) * PASSO_LAGOA_PLANICIE, j);
       j = c.j;
       const { x: px, z: pz } = c;
+      if (entreAsRochas(px, pz, semente)) continue;
       const nx = -c.dz * sg, nz = c.dx * sg;
       const meia = MEIA_LAGOA[0] + (MEIA_LAGOA[1] - MEIA_LAGOA[0]) * hh(5);
       // O ápice entre a flecha mínima (atrás do dique) e o alcance.
@@ -2899,6 +2900,10 @@ function formaLagoa(
   return l;
 }
 
+/** Soma (u) da montanha a partir da qual, com MONTANHA DE PEDRA, não há lagoa ao lado do rio nem do lago: entre as rochas ela parece rio cortado, ou um poço. */
+const SEM_LAGOA = 0.5;
+const entreAsRochas = (x: number, z: number, semente: number): boolean => PAREDOES_NOVOS.ligada && somaDaMontanha(x, z, semente) > SEM_LAGOA;
+
 /** N5: uma lagoa como arco (para os testes e a leitura de fora). */
 export interface LagoaArco {
   /** Centro e raio do arco do eixo, rumo do ápice (rad) e meio ângulo. */
@@ -2991,6 +2996,7 @@ function lagoasDoRio(r: Rio, semente: number, base: BaseRelevo): Float64Array[] 
       const c = pontoAoLongo(r.fino, acc, (k + 0.5 + 0.6 * (hh(0) - 0.5)) * PASSO_LAGOA, i);
       i = c.j;
       const { x: px, z: pz } = c;
+      if (entreAsRochas(px, pz, semente)) continue;
       // Normal do lado: (−dz, dx) aponta para `lado` > 0.
       const nx = -c.dz * sg, nz = c.dx * sg;
       const s = (i + c.u) / nf;
@@ -4535,7 +4541,7 @@ function criarPocaDoLago(b: Bacia, i: number, j: number, semente: number, base: 
   const s = sal(S_POCA_LAGO, semente);
   const cx = (i + 0.15 + 0.7 * hash2(i, j, s)) * PASSO_POCA_LAGO;
   const cz = (j + 0.15 + 0.7 * hash2(i, j, s + 1)) * PASSO_POCA_LAGO;
-  if (!candidatoDoLago(b, i, j, semente, base)) return null;
+  if (entreAsRochas(cx, cz, semente) || !candidatoDoLago(b, i, j, semente, base)) return null;
   // Uma lagoa por vizinhança: só o candidato de maior prioridade entre os
   // que se alcançam (sem se fundir em mancha).
   const prio = hash2(i, j, s + 7);
