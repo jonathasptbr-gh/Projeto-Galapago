@@ -72,6 +72,7 @@ import { caidaProvavel, cascaDaArvore, galhoDaArvore } from './sim/flora_plano';
 import { DENSIDADE_SUB_BOSQUE_JOGO } from './sim/mapa/preparo';
 import { CHAO_MATA, definirFatorChaoMata } from './sim/chao_mata';
 import { encostaSemPlanta, pesoDaMontanha } from './sim/mapa/montanha';
+import { MATA_ZONAS, naClareira, sombraNaZona } from './sim/mapa/mata_zonas';
 import { SERRA_VIVA, serraEm } from './sim/mapa/serra_viva';
 import { pedraSoltaEm } from './sim/mapa/chao_pedras';
 import { chunksDasLajes } from './sim/mapa/chao_pedras';
@@ -2025,7 +2026,8 @@ const mundoCena: MundoCenaView = {
   // R10: as flores ficam dentro da grama local (mais alta na beira).
   grama: crescerDaGramaEm,
   // LC8: a sombra da mata e a grama da montanha escolhem a flor.
-  sombra: (x, z) => (mapaJanela ? mataEm(x, z, mapaJanela.semente) : 0),
+  sombra: (x, z) => (mapaJanela ? sombraNaZona(mataEm(x, z, mapaJanela.semente), x, z, mapaJanela.semente) : 0),
+  clareira: (x, z) => !!mapaJanela && naClareira(x, z, mapaJanela.semente),
   gramado: (x, z) => {
     const c = mapaJanela ? coberturaDaMontanha(x, z, mapaJanela.semente, (a, b) => alturaChaoEm({ x: a, z: b })) : null;
     return c && c.peso > 0 ? c.grama : 1;
@@ -3619,8 +3621,8 @@ function novoWorkerPreparo(): Worker {
   const w = new Worker(new URL('./prefetch_worker.ts', import.meta.url), { type: 'module' });
   // FL1: o fator do chão da mata, antes de qualquer pedido (as mensagens chegam em ordem).
   w.postMessage({ fatorChaoMata: CHAO_MATA.fator });
-  // LC2: e a mesma serra.
-  w.postMessage({ serraViva: SERRA_VIVA.ligada, serraNova: SERRA_VIVA.nova });
+  // LC2 e LC5: e a mesma serra e a mesma mata.
+  w.postMessage({ serraViva: SERRA_VIVA.ligada, serraNova: SERRA_VIVA.nova, mataZonas: MATA_ZONAS.ligada });
   return w;
 }
 

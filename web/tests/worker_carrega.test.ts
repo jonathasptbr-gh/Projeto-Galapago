@@ -10,6 +10,7 @@ import { gerarJanela } from '../src/sim/mapa/janela';
 import { primeiraMontanha } from '../src/sim/mapa/montanha';
 import { castelosNaArea } from '../src/sim/mapa/pedras_serra';
 import { prepararJanela, type DadosJanelaPreparados } from '../src/sim/mapa/preparo';
+import { MATA_ZONAS } from '../src/sim/mapa/mata_zonas';
 import { SERRA_VIVA } from '../src/sim/mapa/serra_viva';
 
 /**
@@ -31,7 +32,7 @@ describe('o Worker do preparo', () => {
     const pacote = (Array.isArray(saida) ? saida[0] : saida) as { output: { type: string; code?: string }[] };
     codigo = pacote.output.find((o) => o.type === 'chunk')!.code!;
   }, 30_000);
-  afterEach(() => { SERRA_VIVA.ligada = false; });
+  afterEach(() => { SERRA_VIVA.ligada = MATA_ZONAS.ligada = false; });
 
   it('o pacote carrega, sem ler constante de um módulo que ainda não rodou', () => {
     const escopo: Record<string, unknown> = { console, performance, postMessage: () => {}, addEventListener: () => {} };
@@ -68,6 +69,22 @@ describe('o Worker do preparo', () => {
       escopo.onmessage!({ data: { id: 1, origemX: ox, origemZ: oz, semente: 42, chunks } });
       SERRA_VIVA.ligada = ligada;
       const daqui = prepararJanela(ox, oz, 42, chunks, [], undefined, { estiloGrama: lerEstilo(estiloJson).chao }), resumo = (d: DadosJanelaPreparados): string => JSON.stringify([d.vegetacao.arvores, [...d.margens![0].pesos!], d.gramaChunks]);
+      expect(resumo(dados!)).toBe(resumo(daqui));
+      return resumo(daqui);
+    });
+    expect(doLigado[0]).not.toBe(doLigado[1]);
+  });
+
+  it('LC5: a MATA EM ZONAS chega ao Worker, que faz as mesmas árvores e a mesma grama da thread principal', () => {
+    const chunks = [[36, -52]] as const, [ox, oz] = [544, -864];
+    const doLigado = [false, true].map((ligada) => {
+      let dados: DadosJanelaPreparados | undefined;
+      const escopo: { onmessage?: (ev: { data: unknown }) => void; postMessage: (m: { dados: DadosJanelaPreparados }) => void } = { postMessage: (m) => { dados = m.dados; } };
+      new Function('self', codigo)(escopo);
+      escopo.onmessage!({ data: { serraViva: false, mataZonas: ligada } });
+      escopo.onmessage!({ data: { id: 1, origemX: ox, origemZ: oz, semente: 20261130, chunks } });
+      MATA_ZONAS.ligada = ligada;
+      const daqui = prepararJanela(ox, oz, 20261130, chunks, [], undefined, { estiloGrama: lerEstilo(estiloJson).chao }), resumo = (d: DadosJanelaPreparados): string => JSON.stringify([d.vegetacao.arvores, d.gramaChunks]);
       expect(resumo(dados!)).toBe(resumo(daqui));
       return resumo(daqui);
     });

@@ -35,6 +35,7 @@ import { biomaDaMoita, folhaLargaNoAlto, moitaNoAlto, tortaPeloVento } from './m
 import { MALHA_GIESTA, PREFIXO_URZE, urzeDaCelula } from './urze';
 import { pedrasDaMontanha } from './mapa/pedras_montanha';
 import { pedrasDaSerra, peTirado, sobPedra } from './mapa/pedras_serra';
+import { TRONCO_DO_MARCO, chaoDaZona, motivosNaArea } from './mapa/mata_zonas';
 import { SERRA_VIVA, serraPorCima } from './mapa/serra_viva';
 import { moitaDoAbrigo } from './mapa/serra_nova';
 import { ZIMBRO, zimbroDaCelula } from './zimbro';
@@ -1059,8 +1060,9 @@ export function planejarFlora(
       const { nivel, bioma } = celula;
 
       const folhaLarga = folhaNoSubBosque(wx, wz, mapa.semente);
+      const naZona = (tipo: TipoFlora): number => (tipo === 'samambaia' || tipo === 'sub_bosque' || tipo === 'galho' ? chaoDaZona(tipo, wx + 0.5, wz + 0.5, mapa.semente) : 1);
       for (const spec of SUB_BOSQUE) {
-        if (hash2(wx, wz, spec.sal) >= spec.prob * densidadeSub * (spec.tipo === 'rocha' ? 1 : folhaLarga)) continue;
+        if (hash2(wx, wz, spec.sal) >= spec.prob * densidadeSub * (spec.tipo === 'rocha' ? 1 : folhaLarga) * naZona(spec.tipo)) continue;
         const lista = malhasSub.get(spec.tipo) ?? [];
         if (!lista.length) continue;
         if (spec.tipo === 'galho' && !BIOMAS_GALHO.has(bioma)) continue;
@@ -1170,8 +1172,9 @@ export function planejarFlora(
         const bioma = biomaDaMoita(doMapa, wx, wz, mapa.semente);
         // Na serra nova a moita só nasce no abrigo da pedra.
         if (SERRA_VIVA.nova && serraPorCima(wx + 0.5, wz + 0.5, mapa.semente) > 0.5) continue;
-        const daColonia = especieF2DaCelula(wx, wz, bioma, mapa.semente, densidadeSub);
-        const sorteada = daColonia ?? arbustoMiudoDaCelula(wx, wz, bioma, mapa.semente, densidadeSub);
+        const quantas = densidadeSub * chaoDaZona('moita', wx + 0.5, wz + 0.5, mapa.semente);
+        const daColonia = especieF2DaCelula(wx, wz, bioma, mapa.semente, quantas);
+        const sorteada = daColonia ?? arbustoMiudoDaCelula(wx, wz, bioma, mapa.semente, quantas);
         if (!sorteada) continue;
         const e = certaNoLugar(sorteada.chave, 1, wx, wz, doMapa)?.especie ?? sorteada;
         const malha = malhasF2.get(e.chave)!;
@@ -1228,6 +1231,36 @@ export function planejarFlora(
       usadas.add(malha);
       contagens.urze++;
       subBosque++;
+    }
+  }
+
+  // --- LC5: o marco da clareira da mata (`sim/mapa/mata_zonas`): o tronco caído ou a pedra; a árvore velha é da vegetação ---
+  if (densidadeSub > 0 && opcoes.alturaChao) {
+    const chaoM = opcoes.alturaChao, doTronco = SUB_BOSQUE.find((s) => s.tipo === 'tronco_caido')!, caidos = malhasSub.get('tronco_caido') ?? [];
+    for (const n of motivosNaArea(mapa.origem[0] + margem, mapa.origem[1] + margem, mapa.origem[0] + mapa.largura - margem, mapa.origem[1] + mapa.altura - margem, mapa.semente)) {
+      const wx = Math.floor(n.x), wz = Math.floor(n.z);
+      if (n.motivo === 'tronco' && caidos.length) {
+        const malha = antigaDaEspecie(varianteNoBloco(caidos, wx, wz, VARIANTES_POR_BLOCO.tronco_caido), n.x, n.z, vegetacao.arvores, 'floresta', asset);
+        const lugar = lugarNoChao(doTronco, malha, wx, wz, noChao);
+        if (!lugar || lugar.ponte) continue;
+        const { x, z, giro } = lugar, escala = lugar.escala * TRONCO_DO_MARCO;
+        itens.push({ tipo: 'tronco_caido', malha, x, y: chaoM(x, z) - 0.02, z, giro, escala: [escala, escala, escala], cor: 0.82 + 0.18 * hash2(wx, wz, SAL_SUB_COR), sombra: true, caida: 'antiga' });
+        usadas.add(malha);
+        contagens.tronco_caido++;
+        subBosque++;
+      } else if (n.motivo === 'pedra' && asset.meshes[`${PREFIXO_PEDRA.calhau}_0`]) {
+        if (dentroDePoi(vegetacao.pois, n.x, n.z) || aguaComBordaEm(n.x, n.z, mapa.semente).borda > -1.6 || noParedao(n.x, n.z) || (crs.length && fundoDeCratera(crs, n.x, n.z))) continue;
+        const rocha = rochaDaBeira(n.x, n.z, mapa.semente), h = (q: number): number => hash2(wx, wz, SAL_LIMO + 40 + q), desenho = h(0) < 0.5 ? 0 : 1, escala = 0.75 + 0.45 * h(1);
+        const por = (forma: FormaPedra, x: number, z: number, e: number, alto: number, giro: number, afunda: number, qual: number, solta: boolean): void => {
+          const malha = `${PREFIXO_PEDRA[forma]}_${2 * qual + rocha}`;
+          itens.push({ tipo: 'rocha', malha, x, y: (solta ? pisoDaMiuda(chaoM, x, z) : chaoM(x, z)) - 0.02 - afunda, z, giro, escala: [e, e * alto, e], cor: 1, sombra: e > 0.15, ...(solta ? { solta } : {}), tinta: tintaNaAgua(x, z, e, mapa.semente, rocha) });
+          usadas.add(malha);
+          contagens.rocha++;
+          subBosque++;
+        };
+        por('quebrada', n.x, n.z, escala, ALTO_DO_DESENHO[desenho], n.giro, 0.14 * escala, desenho, false);
+        for (const m of grupoDePedras(n.x, n.z, 0.75 * escala, mapa.semente, chaoM, (q) => h(10 + q))) if (!crs.length || !fundoDeCratera(crs, m.x, m.z)) por('calhau', m.x, m.z, m.escala, m.alto, m.giro, m.afunda, m.desenho, true);
+      }
     }
   }
 
@@ -1306,9 +1339,10 @@ export function planejarFlora(
         const wz = mapa.origem[1] + lz;
         if (celulasDeArvore.has(`${wx},${wz}`)) continue;
         if (bioma !== 'floresta' && mataEm(wx + 0.5, wz + 0.5, mapa.semente) < MATA_MINIMA) continue;
+        const naZona = chaoDaZona('miuda', wx + 0.5, wz + 0.5, mapa.semente);
         for (let c = 1; c <= extras; c++) {
           const qx = wx * 13 + c * 7919, qz = wz * 11 - c * 104729;
-          if (hash2(qx, qz, SAL_FL1) >= chance) continue;
+          if (hash2(qx, qz, SAL_FL1) >= chance * naZona) continue;
           // O que nasce: pela mistura, com o mesmo sorteio em qualquer chunk.
           let u = hash2(qx, qz, SAL_FL1 + 1) * pesoTotal;
           let qual = MISTURA_EXTRA[0][0];

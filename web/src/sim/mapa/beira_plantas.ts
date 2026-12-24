@@ -516,6 +516,8 @@ const S_MOITA_MATA = 91019;
 export function moitasDaMata(
   x0: number, z0: number, x1: number, z1: number, semente: number, bordaEm: (x: number, z: number) => number,
   camadas = camadasExtras(), ocupado: (x: number, z: number) => boolean = () => false,
+  /** LC5: quantas vezes a chance da touceira vale no lugar (a mata em zonas). */
+  vezes?: (x: number, z: number) => number,
 ): PlantaBeira[] {
   const out: PlantaBeira[] = [];
   if (camadas <= 0) return out;
@@ -533,17 +535,18 @@ export function moitasDaMata(
     for (let i = i0; i <= i1; i++) {
       for (let k = k0; k <= k1; k++) {
         const sorte = hash2(i, k, s);
-        if (sorte >= M.chance) continue;
+        if (!vezes && sorte >= M.chance) continue;
         const cx = desl + (i + M.centro + hash2(i, k, s + 1) * (1 - 2 * M.centro)) * G;
         const cz = desl + (k + M.centro + hash2(i, k, s + 2) * (1 - 2 * M.centro)) * G;
         // Toda a touceira longe do retângulo: nada a emitir.
         if (cx + alcance < x0 || cx - alcance >= x1 || cz + alcance < z0 || cz - alcance >= z1) continue;
         // B87: a mata tem mais touceiras, e maiores; o campo e a borda da mata, menos.
         const naMata = climaNaGrade(clima, cx, cz, semente).mata >= M.mataMin;
-        if (!naMata && sorte >= M.chanceAberto) continue;
+        const cheia = vezes ? vezes(cx, cz) : 1;
+        if (sorte >= (naMata ? M.chance : M.chanceAberto) * cheia) continue;
         if (elevacao(cx, cz, semente) <= 0 || !foraDaSerra(cx, cz)) continue;
         const [n0, n1] = naMata ? M.porTouceira : M.porTouceiraAberto;
-        const n = n0 + Math.min(n1 - n0, Math.floor(hash2(i, k, s + 3) * (n1 - n0 + 1)));
+        const n = n0 + Math.min(n1 - n0, Math.floor(hash2(i, k, s + 3) * (n1 - n0 + 1))) + (cheia > 1.05 ? 2 : 0);
         const a0 = hash2(i, k, s + 4) * Math.PI * 2;
         for (let j = 0; j < n; j++) {
           // A do meio (j = 0) fica no centro, a maior; as outras num anel em

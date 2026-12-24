@@ -47,6 +47,7 @@ import { MONTANHA, pesoDaMontanha } from './montanha';
 import { RELEVO_NOVO } from './relevo_opcao';
 import { sobUrzeDaSerra } from '../urze';
 import { pedrasDaSerra, sobPedras } from './pedras_serra';
+import { MATA_ZONAS, florNaMata, porteNaMata, tomNaMata } from './mata_zonas';
 import { SERRA_VIVA, celulasComCapimDaSerra, gramaNaSerra, porteDaSerra, secaDaSerra, serraPorCima, serraVazia } from './serra_viva';
 import type { MapaGerado } from './janela';
 import { arbustosDoChunk } from './mancha_contato';
@@ -283,6 +284,10 @@ const GRAMA_MIN = 0.45;
 
 /** R27 e MA3: quantas vezes a grama cresce no ponto, dado o fator da margem: com as manchas altas, e na montanha mais curta morro acima. */
 function alturaDaGrama(alta: (x: number, z: number) => number, semente: number): (margem: number, x: number, z: number) => number {
+  if (MATA_ZONAS.ligada) return (margem, x, z) => {
+    const k = comGramaAlta(margem, alta, x, z);
+    return k <= GRAMA_MIN ? k : Math.max(GRAMA_MIN, k * porteDaGrama(x, z, semente) * (SERRA_VIVA.ligada ? porteDaSerra(x, z, semente) : 1) * porteNaMata(x, z, semente));
+  };
   if (!MONTANHA.ligada && !SERRA_VIVA.ligada) return (margem, x, z) => comGramaAlta(margem, alta, x, z);
   return (margem, x, z) => {
     const k = comGramaAlta(margem, alta, x, z);
@@ -704,6 +709,7 @@ export function gramaDaRegiao(
     // R27: as manchas de grama alta ficam além do capim da beira; onde a grama da margem é outra, vale a da margem.
     crescerNaAgua: (x, z) => altura1(margem ? margem.crescer(x, z) : 1, x, z),
     gastarNaAgua: margem?.gastar,
+    florir: MATA_ZONAS.ligada ? (x, z) => florNaMata(x, z, semente) : undefined,
   });
 }
 
@@ -876,7 +882,7 @@ export function gramaDosChunks(
 export function quenteNoLugar(semente: number): (quente: number, x: number, z: number) => number {
   const doMonte = tomDosMontes(semente);
   return (quente, x, z) => {
-    const q = quente + doMonte(x, z) * (TOM_DO_MONTE - quente);
+    const q = quente + doMonte(x, z) * (TOM_DO_MONTE - quente) + (MATA_ZONAS.ligada ? tomNaMata(x, z, semente) : 0);
     const alto = MONTANHA.ligada ? q + tomDoAlto(x, z, semente) * (TOM_DO_ALTO - q) : q;
     if (SERRA_VIVA.nova) return alto + secaDaSerra(x, z, semente) * (TOM_DOURADO - alto);
     return SERRA_VIVA.ligada ? alto + SECA_DA_SERRA * secaDaSerra(x, z, semente) * (TOM_DO_ALTO - alto) : alto;

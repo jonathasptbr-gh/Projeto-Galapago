@@ -1,4 +1,5 @@
 import { apagarPreferencia, gravarPreferencia, lerPreferencia } from './armazenamento';
+import { MATA_ZONAS } from './sim/mapa/mata_zonas';
 import { SERRA_VIVA } from './sim/mapa/serra_viva';
 
 /**
@@ -89,6 +90,12 @@ export const TESTES_LIGA_DESLIGA: readonly TesteLigaDesliga[] = [
     // SERRA NOVA: a charneca do vento — degraus de rocha, urzal, giesta e capim dourado, sem terra nua. Traz a base da SERRA VIVA e vale por cima dela.
     botao: 'testeSerraNova', nome: 'SERRA NOVA', param: 'serraNova', chave: 'galapago-teste-serra-nova',
     ler: () => SERRA_VIVA.nova, escrever: (on) => { SERRA_VIVA.nova = on; },
+    recarrega: true,
+  },
+  {
+    // LC5: a mata em bosque, borda e clareira, com trilhas de bicho e um marco em cada clareira.
+    botao: 'testeMataZonas', nome: 'MATA EM ZONAS', param: 'mataZonas', chave: 'galapago-teste-mata-zonas-lc5',
+    ler: () => MATA_ZONAS.ligada, escrever: (on) => { MATA_ZONAS.ligada = on; },
     recarrega: true,
   },
 ];

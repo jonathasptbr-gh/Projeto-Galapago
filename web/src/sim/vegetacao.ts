@@ -1175,7 +1175,9 @@ export function semearFlores(
   mascara: Uint8Array,
   largura: number,
   altura: number,
-  cfg: FlorCfg = {}
+  cfg: FlorCfg = {},
+  /** LC5: quantas vezes a chance da flor vale no lugar. */
+  vezes?: (x: number, z: number) => number
 ): Flor[] {
   const por = limitado(cfg.por_celula, PADRAO_FLOR.por_celula, 0, 1);
   const [x0, z0] = cfg.origem ?? PADRAO_FLOR.origem;
@@ -1198,7 +1200,7 @@ export function semearFlores(
     const giro = r() * Math.PI * 2;
     const escala = 0.8 + r() * 0.4;
     const cor = Math.min(nCores - 1, Math.floor(r() * nCores));
-    if (sorte < por && n % passo === 0 && out.length < teto) {
+    if (sorte < por * (vezes ? vezes(x0 + cx + 0.5, z0 + cy + 0.5) : 1) && n % passo === 0 && out.length < teto) {
       out.push({ x: x0 + cx + jx, z: z0 + cy + jz, giro, escala, cor });
     }
     n++;

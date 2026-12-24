@@ -1,0 +1,86 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { resumoDaFlora } from '../src/flora_detalhada';
+import { climaEm } from '../src/sim/mapa/beira_plantas';
+import { gerarJanela } from '../src/sim/mapa/janela';
+import { MATA_ZONAS, arvoreDaZona, chaoDaZona, motivosNaArea, tomNaMata, zonaEm } from '../src/sim/mapa/mata_zonas';
+import { pesoDaMontanha } from '../src/sim/mapa/montanha';
+import { prepararJanela } from '../src/sim/mapa/preparo';
+import { gerarVegetacao } from '../src/sim/mapa/vegetacao';
+import { floraDoJogo } from './apoio/flora';
+
+const SEMENTES = [42, 7, 3, 20261130];
+/** Uma janela de 80 u quase toda de mata, perto da origem e longe da montanha. */
+function janelaDeMata(s: number): [number, number] {
+  for (let r = 1; r < 24; r++) for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) {
+    if (Math.max(Math.abs(i), Math.abs(j)) !== r) continue;
+    const x = i * 80, z = j * 80;
+    if ([5, 25, 55, 75].every((a) => [5, 25, 55, 75].every((b) => climaEm(x + a, z + b, s).mata > 0.75 && pesoDaMontanha(x + a, z + b, s) === 0))) return [x, z];
+  }
+  throw new Error(`sem mata na semente ${s}`);
+}
+
+describe('LC5: a mata em zonas', () => {
+  beforeEach(() => { MATA_ZONAS.ligada = true; });
+  afterEach(() => { MATA_ZONAS.ligada = false; });
+
+  it('desligada, nada muda no lugar', () => {
+    MATA_ZONAS.ligada = false;
+    const [x, z] = janelaDeMata(42);
+    expect(zonaEm(x + 20, z + 20, 42).peso).toBe(0);
+    expect(chaoDaZona('moita', x + 20, z + 20, 42)).toBe(1);
+    expect(tomNaMata(x + 20, z + 20, 42)).toBe(0);
+    expect(arvoreDaZona(zonaEm(x + 20, z + 20, 42), x, z, 42)).toBeNull();
+    expect(motivosNaArea(x, z, x + 80, z + 80, 42)).toEqual([]);
+  });
+
+  it.each(SEMENTES)('a mata tem bosque, borda, clareira e trilha, e a beira da clareira é torta (semente %i)', (s) => {
+    const [x0, z0] = janelaDeMata(s);
+    let bosque = 0, borda = 0, clareira = 0, trilha = 0;
+    for (let z = 0; z < 80; z++) for (let x = 0; x < 80; x++) {
+      const q = zonaEm(x0 + x, z0 + z, s);
+      if (q.clareira > 0.5) clareira++; else if (q.trilha > 0.5) trilha++; else if (q.luz > 0.14) borda++; else bosque++;
+    }
+    for (const [n, a, b] of [[bosque, 0.3, 0.8], [borda, 0.08, 0.45], [clareira, 0.05, 0.3], [trilha, 0.02, 0.2]]) {
+      expect(n / 6400).toBeGreaterThan(a);
+      expect(n / 6400).toBeLessThan(b);
+    }
+    // A distância da beira ao meio da clareira, em 24 rumos: nem círculo, nem reta.
+    const tortas = motivosNaArea(x0, z0, x0 + 80, z0 + 80, s).map((n) => {
+      const r = Array.from({ length: 24 }, (_, k) => {
+        const a = (k * Math.PI) / 12;
+        let d = 0;
+        while (d < 14 && zonaEm(n.x + d * Math.cos(a), n.z + d * Math.sin(a), s).clareira > 0.5) d += 0.1;
+        return d;
+      }), media = r.reduce((t, v) => t + v, 0) / r.length;
+      return Math.sqrt(r.reduce((t, v) => t + (v - media) ** 2, 0) / r.length) / Math.max(media, 0.1);
+    });
+    expect(tortas.length).toBeGreaterThan(2);
+    expect(tortas.reduce((t, v) => t + v, 0) / tortas.length).toBeGreaterThan(0.12);
+  });
+
+  it.each(SEMENTES)('a mesma quantidade de árvore, sem perder fruto nem abrigo, em menos desenhos (semente %i)', (s) => {
+    const [x, z] = janelaDeMata(s), res = resumoDaFlora(floraDoJogo());
+    const [hoje, zonas] = [false, true].map((on) => {
+      MATA_ZONAS.ligada = on;
+      const d = prepararJanela(x, z, s, undefined, [], res, { semGrama: true }), floras = d.floras!;
+      const soma = (f: (q: (typeof floras)[number]) => number): number => floras.reduce((t, q) => t + f(q), 0);
+      return { arvores: d.vegetacao.arvores.length, frutos: soma((q) => q.flora.frutos.length), grupos: soma((q) => q.flora.grupos.length), abrigos: soma((q) => q.abrigos!.length) };
+    });
+    console.info(s, x, z, JSON.stringify([hoje, zonas]));
+    expect(zonas.arvores / hoje.arvores).toBeGreaterThan(0.88);
+    expect(zonas.arvores / hoje.arvores).toBeLessThan(1.15);
+    expect(zonas.frutos).toBeGreaterThan(0.95 * hoje.frutos);
+    expect(zonas.abrigos).toBeGreaterThan(0.95 * hoje.abrigos);
+    expect(zonas.grupos).toBeLessThan(1.03 * hoje.grupos);
+  });
+
+  it('nenhuma árvore no meio da clareira, só a velha dela, e as janelas vizinhas concordam', () => {
+    const s = 42, [x, z] = janelaDeMata(s), a = gerarVegetacao(gerarJanela(x, z, s), s, { densidade: 0.18 }).arvores, b = gerarVegetacao(gerarJanela(x + 16, z, s), s, { densidade: 0.18 }).arvores;
+    for (const t of a) {
+      const q = zonaEm(Math.floor(t.x) + 0.5, Math.floor(t.z) + 0.5, s);
+      if (q.clareira > 0.5 && q.peso === 1 && t.especie !== 'salgueiro' && t.especie !== 'arvoreta') expect(t.faixaPorte).toBe(4);
+    }
+    const dentro = (l: typeof a): string[] => l.filter((t) => t.x > x + 18 && t.x < x + 78 && t.z > z + 2 && t.z < z + 78).map((t) => JSON.stringify(t));
+    expect(dentro(a)).toEqual(dentro(b));
+  });
+});

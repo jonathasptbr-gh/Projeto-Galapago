@@ -11,6 +11,7 @@ import { SEMENTE_MUNDO, TAMANHO_CHUNK } from './campo';
 import { clareirasPerto } from './clareiras';
 import { beiraNoAlto } from './flora_montanha';
 import { miolosDosMontes } from './grama_alta';
+import { MATA_ZONAS, moitasNaZona, semMoita } from './mata_zonas';
 import { aguaComBordaEm, guardarPorLadrilho } from './relevo';
 
 /**
@@ -18,16 +19,19 @@ import { aguaComBordaEm, guardarPorLadrilho } from './relevo';
  * com o ponto no retângulo, guardadas por ladrilho de chunk como as da beira
  * (a grama, o abrigo e a sombra pedem o mesmo chunk). Nada no 1×.
  */
-const moitasMataDoLadrilho = guardarPorLadrilho((tx, tz, semente) => {
+const guardadas = (): ReturnType<typeof guardarPorLadrilho> => guardarPorLadrilho((tx, tz, semente) => {
   const L = TAMANHO_CHUNK;
   const x0 = tx * L, z0 = tz * L;
   const clareiras = clareirasPerto(x0, z0, x0 + L, z0 + L, semente), noMonte = miolosDosMontes(semente);
   return beiraNoAlto(moitasDaMata(x0, z0, x0 + L, z0 + L, semente, (x, z) => aguaComBordaEm(x, z, semente).borda, undefined,
-    (x, z) => clareiras.some((c) => Math.hypot(x - c.x, z - c.z) < c.raio + 1) || noMonte(x, z)), semente);
+    (x, z) => clareiras.some((c) => Math.hypot(x - c.x, z - c.z) < c.raio + 1) || noMonte(x, z) || semMoita(x, z, semente),
+    MATA_ZONAS.ligada ? (x, z) => moitasNaZona(x, z, semente) : undefined), semente);
 });
+/** LC5: uma memória para cada mata, a de sempre e a em zonas. */
+const DE_SEMPRE = guardadas(), EM_ZONAS = guardadas();
 export function moitasDaMataDoRelevo(x0: number, z0: number, x1: number, z1: number, semente = SEMENTE_MUNDO): PlantaBeira[] {
   if (CHAO_MATA.fator <= 1) return [];
-  const L = TAMANHO_CHUNK;
+  const L = TAMANHO_CHUNK, moitasMataDoLadrilho = MATA_ZONAS.ligada ? EM_ZONAS : DE_SEMPRE;
   const out: PlantaBeira[] = [];
   for (let tx = Math.floor(x0 / L); tx * L < x1; tx++) {
     for (let tz = Math.floor(z0 / L); tz * L < z1; tz++) {

@@ -955,6 +955,9 @@ varying float vQuente;
 ${HASH_GLSL}
 ${GLSL_ESTILO_CHAO}`;
 
+/** LC5: a mancha quente/fria da grama; abaixo de 0 ela é a mais fria, e escurece: o chão do bosque (`sim/mapa/mata_zonas`). */
+const TINTA_DA_GRAMA = 'estiloTinta(max(vQuente, 0.0)) * (1.0 + 0.34 * min(vQuente, 0.0))';
+
 /**
  * Cor PINTADA da lâmina (E5): a cor da estação com menos
  * variação por tufo, tingida pela mancha quente/fria, da base escura e fria
@@ -962,7 +965,7 @@ ${GLSL_ESTILO_CHAO}`;
  * Sem o grão fino: o gramado lê como pincelada, não granulado.
  */
 const COR_PINTADA = (hash: string, ao: string): string => `vec3 corPintada = mix(uGramaA, uGramaB, 0.5 + (${hash} - 0.5) * uGramaVariacao);
-      corPintada *= mix(vec3(1.0), estiloTinta(vQuente), uGramaMatiz);
+      corPintada *= mix(vec3(1.0), ${TINTA_DA_GRAMA}, uGramaMatiz);
       corPintada *= mix(uGramaBaseTom * mix(vec3(1.0), uGramaBaseCor, uGramaMatiz), vec3(uGramaPontaTom), smoothstep(0.0, 1.0, vUvY));
       corPintada *= mix(1.0, ${ao}, uGramaVariacao);`;
 
@@ -1057,7 +1060,7 @@ const LAMINA_MINIMA_VERTICE = `#include <project_vertex>
 const LAMINA_FUNDO_ALTURA = 0.3;
 const LAMINA_FUNDO_TOM = 0.75;
 const LAMINA_MINIMA_FRAGMENTO = `#ifdef ${DEFINE_LAMINA_MINIMA}
-      vec3 laminaFundo = mix(uGramaA, uGramaB, 0.5) * mix(vec3(1.0), estiloTinta(vQuente), uGramaMatiz);
+      vec3 laminaFundo = mix(uGramaA, uGramaB, 0.5) * mix(vec3(1.0), ${TINTA_DA_GRAMA}, uGramaMatiz);
       laminaFundo *= mix(uGramaBaseTom * mix(vec3(1.0), uGramaBaseCor, uGramaMatiz), vec3(uGramaPontaTom), ${LAMINA_FUNDO_ALTURA.toFixed(3)});
       laminaFundo *= ${LAMINA_FUNDO_TOM.toFixed(3)} * mix(1.0, 0.93, uGramaVariacao);
       corPintada = mix(laminaFundo, corPintada, clamp(vLaminaLarg.x / max(vLaminaLarg.y, 1e-4), 0.0, 1.0));
