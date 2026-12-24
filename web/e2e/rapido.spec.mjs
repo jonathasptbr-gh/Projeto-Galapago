@@ -33,9 +33,10 @@ test('RÁPIDO: a versão é a do build, o toque faz andar e a janela troca, sem 
 
   await page.evaluate(() => {
     const c = window.__GALAPAGO__.corpo;
+    // Nesta ordem: `cancelarRota` devolve a espera da autonomia, e ela vaguearia sozinha.
+    c.cancelarRota();
     c._autoEspera = 1e9;
     c.autonomia = 'parado';
-    c.cancelarRota();
   });
   const lugar = () => page.evaluate(() => {
     const g = window.__GALAPAGO__, [x, z] = g.janela.origem;

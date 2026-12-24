@@ -37,13 +37,13 @@ function grade(s: number): GradeMontanha {
 }
 
 describe('MA1: a forma', () => {
-  // A grade inteira custa ~10 s por semente: na suíte, a que mais prendia, a padrão e a do B80.
-  it.each([7, 42, 203].flatMap((s) => FAIXAS_DA_GRADE.map((f) => [s, f])))('semente %i: as alturas da grade, faixa %i', (s, f) => {
+  // A semente padrão; a que mais prendia e a do B80 passam pela mesma prova em `ma4_volta_2`.
+  it.each([42].flatMap((s) => FAIXAS_DA_GRADE.map((f) => [s, f])))('semente %i: as alturas da grade, faixa %i', (s, f) => {
     MONTANHA.ligada = true;
     expect(medirFaixa(s, primeiraMontanha(s), f).every(Number.isFinite)).toBe(true);
   }, 60_000);
 
-  it.each([7, 42, 203])('semente %i: 15 a 25% do núcleo é penhasco, o cume se alcança a pé e de nenhum lugar se deixa de voltar', (s) => {
+  it.each([42])('semente %i: 15 a 25% do núcleo é penhasco, o cume se alcança a pé e de nenhum lugar se deixa de voltar', (s) => {
     MONTANHA.ligada = true;
     const g = grade(s);
     expect(g.penhasco).toBeGreaterThan(0.15);

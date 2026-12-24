@@ -2,7 +2,7 @@
 // Reparte os e2e (e a suíte do Vitest, por web/tests/apoio/partes.ts) entre os jobs do CI pelo tempo de cada um.
 //   node tools/e2e_partes.mjs rapidos         a lista dos que seguram a publicação (para `playwright test --test-list`)
 //   node tools/e2e_partes.mjs 3/7             a parte 3 de 7 dos outros, os lentos
-//   node tools/e2e_partes.mjs --medir <run>…  regrava os dois tempos.json com a média desses runs do CI
+//   node tools/e2e_partes.mjs --medir <run>…  regrava os dois tempos.json com a média desses runs do CI (os do Web e os do Lentos)
 // Teste novo entra sozinho: sem tempo medido, conta TEMPO_NOVO e vai para a parte mais leve.
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -87,7 +87,7 @@ function medir(runs) {
   for (const run of runs) {
     for (const linha of gh(`runs/${run}/jobs?per_page=100`, '--jq', '.jobs[]|[.id,.name]|@tsv').split('\n').filter(Boolean)) {
       const [job, nome] = linha.split('\t');
-      if (/(^|\/ )e2e\b/.test(nome)) e2e.push(...lerTempos(gh(`jobs/${job}/logs`)));
+      if (nome.startsWith('e2e')) e2e.push(...lerTempos(gh(`jobs/${job}/logs`)));
       if (nome.startsWith('testes')) suite.push(...lerTemposSuite(gh(`jobs/${job}/logs`)));
     }
   }

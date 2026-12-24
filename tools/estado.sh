@@ -80,22 +80,19 @@ const api = async (u) => {
   return j;
 };
 const curto = (s) => (s || '').slice(0, 7);
-/** Os jobs do run: os que seguram o site e os e2e lentos (`lentos` ou `lentos / …`). */
-const partes = async (run) => {
-  const { jobs = [] } = await api(`actions/runs/${run.id}/jobs?per_page=100`);
-  const lento = (j) => /^lentos( \/|$)/.test(j.name);
-  return { site: jobs.filter((j) => !lento(j)), lentos: jobs.filter(lento) };
-};
+const jobsDe = async (run) => (await api(`actions/runs/${run.id}/jobs?per_page=100`)).jobs ?? [];
+/** Cancelado também é vermelho: é o que o GitHub responde quando o job estoura o tempo. */
+const RUIM = ['failure', 'timed_out', 'startup_failure', 'cancelled'];
 /** Vermelho vem primeiro, mesmo com o resto ainda correndo. */
-const situacao = (jobs) => {
-  const ruins = jobs.filter((j) => ['failure', 'timed_out', 'startup_failure'].includes(j.conclusion)).map((j) => j.name);
-  const faltam = jobs.filter((j) => j.status !== 'completed').length;
-  const resto = faltam ? ` · faltam ${faltam} de ${jobs.length}` : '';
-  if (ruins.length) return `VERMELHO (${ruins.join(', ')})${resto}`;
-  if (faltam) return `correndo${resto}`;
-  if (jobs.some((j) => j.conclusion === 'cancelled')) return 'cancelado (cedeu a vez a um commit mais novo, ou parado à mão)';
-  return jobs.some((j) => j.conclusion === 'success') ? 'verde' : 'não rodou';
+const situacao = (run, jobs) => {
+  const ruins = jobs.filter((j) => RUIM.includes(j.conclusion)).map((j) => j.name + (j.conclusion === 'cancelled' ? ': interrompido ou sem tempo' : ''));
+  const corre = run.status !== 'completed' ? ' · ainda correndo' : '';
+  if (ruins.length || RUIM.includes(run.conclusion)) return `VERMELHO (${ruins.join(', ') || run.conclusion})${corre}`;
+  if (corre) return jobs.some((j) => j.status !== 'queued') ? 'correndo' : 'na fila';
+  if (run.name === 'Lentos' && !rodou(jobs)) return 'não rodou (só documentação, ou cedeu a vez a um commit mais novo)';
+  return 'verde';
 };
+const rodou = (jobs) => jobs.some((j) => j.name.startsWith('e2e') && j.conclusion !== 'skipped');
 const resumo = process.env.RESUMO === '1';
 const capturado = [];
 const logOriginal = console.log;
@@ -113,21 +110,22 @@ if (process.env.CI === '1') {
     if (!runs.length) { console.log(`CI do HEAD ${curto(head)}: nenhum run (commit fora do remoto ou fora dos gatilhos do workflow)`); return; }
     for (const x of runs) {
       console.log(`CI do HEAD ${curto(head)}: ${x.name} #${x.run_number} ${x.status}/${x.conclusion ?? '-'} (${x.event}) — ${x.html_url}`);
-      const { site, lentos } = await partes(x);
-      console.log(`CI do HEAD, segura o site: ${situacao(site)}`);
-      console.log(`CI do HEAD, e2e lentos: ${situacao(lentos)}`);
+      console.log(`CI do HEAD, ${x.name === 'Lentos' ? 'e2e lentos' : 'segura o site'}: ${situacao(x, await jobsDe(x))}`);
     }
   });
-  // O HEAD pode ser só documentação, ou os lentos dele terem cedido a vez: vale a última rodada que correu.
+  // O HEAD pode ser só documentação, ou ter cedido a vez: vale a última rodada que correu. Com uma em curso,
+  // também a última que acabou, para o vermelho dela não sumir.
   await tenta('e2e lentos no main', async () => {
-    const { workflow_runs: runs = [] } = await api('actions/workflows/web.yml/runs?branch=main&event=push&per_page=15');
+    const { workflow_runs: runs = [] } = await api('actions/workflows/lentos.yml/runs?branch=main&event=push&per_page=20');
+    let em = 'nenhuma rodada nos últimos runs';
     for (const x of runs) {
-      const { lentos } = await partes(x);
-      if (!lentos.some((j) => j.status !== 'completed' || ['success', 'failure', 'timed_out'].includes(j.conclusion))) continue;
-      console.log(`e2e lentos no main, a última rodada: ${curto(x.head_sha)} — ${situacao(lentos)}`);
-      return;
+      const jobs = await jobsDe(x);
+      if (x.status === 'completed' && !rodou(jobs) && !RUIM.includes(x.conclusion)) continue;
+      em = '';
+      console.log(`e2e lentos no main, ${curto(x.head_sha)}: ${situacao(x, jobs)}`);
+      if (x.status === 'completed') break;
     }
-    console.log('e2e lentos no main: nenhuma rodada nos últimos runs');
+    if (em) console.log(`e2e lentos no main: ${em}`);
   });
   await tenta('deploy do Pages', async () => {
     const deps = await api('deployments?environment=github-pages&per_page=1');
@@ -153,11 +151,11 @@ if (process.env.METRICAS === '1') {
   console.log('== métricas (medidas agora)');
   await tenta('métricas', async () => {
     const { workflow_runs } = await api('actions/runs?per_page=20');
-    const runs = (workflow_runs || []).filter((x) => x.status === 'completed');
+    const runs = (workflow_runs || []).filter((x) => x.status === 'completed' && x.name !== 'Lentos');
     if (!runs.length) { console.log('CI: nenhum run concluído'); return; }
     const verdes = runs.filter((x) => x.conclusion === 'success').length;
     const dur = runs.map((x) => Math.round((new Date(x.updated_at) - new Date(x.run_started_at)) / 1000)).sort((a, b) => a - b);
-    console.log(`runs concluídos (últimos ${runs.length}, todos os workflows): ${verdes} verde(s), ${runs.length - verdes} vermelho(s) · mediana ${dur[Math.floor(dur.length / 2)]} s`);
+    console.log(`runs concluídos (últimos ${runs.length}, fora os lentos): ${verdes} verde(s), ${runs.length - verdes} vermelho(s) · mediana ${dur[Math.floor(dur.length / 2)]} s`);
     for (const x of runs.slice(0, 5)) {
       const s = Math.round((new Date(x.updated_at) - new Date(x.run_started_at)) / 1000);
       console.log(`  ${x.name} #${x.run_number} ${x.conclusion === 'success' ? 'ok    ' : 'falhou'} ${String(s).padStart(4)} s · ${curto(x.head_sha)} · ${x.event}`);
