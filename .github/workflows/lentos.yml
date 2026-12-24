@@ -5,7 +5,7 @@ name: Lentos
 # do lote conserta ou reverte.
 on:
   push:
-    branches: [main]
+    branches: [main, claude/pb1-ensaio]
     paths:
       - 'web/**'
       - 'dados/**'
