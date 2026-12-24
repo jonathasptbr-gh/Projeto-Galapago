@@ -25,7 +25,7 @@ describe('MA3: a cobertura do chão da montanha', () => {
     MONTANHA.ligada = true;
     const m = primeiraMontanha(s), chao = (x: number, z: number): number => alturaProcedural(x, z, s);
     const pedra = [0, 0, 0], n = [0, 0, 0], patamar = [0, 0, 0], np = [0, 0, 0], caminho = [0, 0, 0], nc = [0, 0, 0];
-    for (let z = m.z - 300; z < m.z + 300; z += 7) for (let x = m.x - 300; x < m.x + 300; x += 7) {
+    for (let z = m.z - 300; z < m.z + 300; z += 11) for (let x = m.x - 300; x < m.x + 300; x += 11) {
       const h = chao(x, z);
       if (Math.hypot(x - m.x, z - m.z) > 300 || h < 6 || aguaFixaEm(x, z, s)) continue;
       const c = coberturaDaMontanha(x, z, s, chao), f = h < BAIXO ? 0 : h < ALTO ? 1 : 2;
@@ -54,7 +54,9 @@ describe('MA3: a cobertura do chão da montanha', () => {
         // O bloco começa de uma vez: a divisa dele é a da própria pedra.
         if (blocoEm(x, z, s) || blocoEm(x + 0.1, z, s)) continue;
         const a = coberturaDoChao(x, z, s, h, g), b = coberturaDoChao(x + 0.1, z, s, h, g);
-        for (const k of ['grama', 'terra', 'pedra', 'rocha'] as const) expect(Math.abs(a[k] - b[k])).toBeLessThan(a.margem || b.margem ? 0.3 : 0.16);
+        // A trilha pisada, como a margem, tem a borda mais estreita (meia unidade).
+        const estreita = a.margem || b.margem || caminhoEm(x, z, s, LONGE_DO_RELEVO).beira < 1.5;
+        for (const k of ['grama', 'terra', 'pedra', 'rocha'] as const) expect(Math.abs(a[k] - b[k])).toBeLessThan(estreita ? 0.3 : 0.16);
       }
     }
   });

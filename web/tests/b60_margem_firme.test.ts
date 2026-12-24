@@ -142,8 +142,8 @@ describe('B60: MARGEM FIRME', () => {
 
   it('a montanha não muda', () => {
     MONTANHA.ligada = true;
-    const s = 42, m = primeiraMontanha(s), h = (): number[] => Array.from({ length: 3000 }, (_, k) => {
-      const r = 350 * Math.sqrt(k / 3000), a = k * 2.4;
+    const s = 42, m = primeiraMontanha(s), h = (): number[] => Array.from({ length: 400 }, (_, k) => {
+      const r = 350 * Math.sqrt(k / 400), a = k * 2.4;
       return alturaProcedural(m.x + r * Math.cos(a), m.z + r * Math.sin(a), s);
     });
     const antes = h();

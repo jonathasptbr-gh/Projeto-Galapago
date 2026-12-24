@@ -272,7 +272,6 @@ function nivelar(semente: number, longe: LongeDaAgua, k: number, { x: xs, z: zs,
   // A altura é a da encosta, sem subir nem descer mais que `DESCE_MAX`.
   for (let v = 0; v < 2; v++) alisar(alto);
 
-
   for (let i = 0; i < n; i++) meia[i] = LARGO[0] + (LARGO[1] - LARGO[0]) * ruidoValor(i / 9, k, s0 + 5);
   for (const c of clareiras) {
     const r = CLAREIRA[0] + (CLAREIRA[1] - CLAREIRA[0]) * h(6000 + c);

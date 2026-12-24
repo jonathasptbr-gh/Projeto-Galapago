@@ -1,7 +1,7 @@
 /** MA4: onde as trilhas da montanha se cruzam, e a rocha onde se chega à travessia. */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { MONTANHA } from '../src/sim/mapa/montanha';
-import { blocosPerto, caminhosDaMontanha } from '../src/sim/mapa/montanha_pedra';
+import { caminhosDaMontanha, pedraEm } from '../src/sim/mapa/montanha_pedra';
 import { LONGE_DO_RELEVO } from '../src/sim/mapa/relevo';
 import { travessiasDaMontanha } from '../src/sim/mapa/travessias_montanha';
 
@@ -30,7 +30,7 @@ describe.each([6, 8, 42, 11])('semente %i', (s) => {
       const l = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / l, uz = (b[1] - a[1]) / l;
       for (const [x, z, de] of [[a[0], a[1], -1], [b[0], b[1], 1]]) for (let d = 0; d <= 4; d += 0.5) {
         const px = x + de * d * ux, pz = z + de * d * uz;
-        expect(blocosPerto(px, pz, 1, s, LONGE_DO_RELEVO).filter((c) => Math.hypot(c.x - px, c.z - pz) < 0.9), `${px}, ${pz}`).toHaveLength(0);
+        expect(pedraEm(px, pz, s, LONGE_DO_RELEVO).bloco, `${px}, ${pz}`).toBeNull();
       }
     }
   });
