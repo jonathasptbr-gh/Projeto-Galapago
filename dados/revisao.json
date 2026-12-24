@@ -25,6 +25,18 @@
         { "nome": "ÁRVORE VELHA", "olhe": "o marco que se vê de longe", "mata": "velha", "clima": "limpo" },
         { "nome": "NEVE NA CLAREIRA", "olhe": "a clareira branca entre as árvores", "mata": "clareira", "clima": "neve", "hora": 10 }
       ]
+    },
+    {
+      "nome": "MONTANHA DE PEDRA",
+      "opcoes": ["paredoesNovos"],
+      "cenas": [
+        { "nome": "PÉ DO PAREDÃO", "olhe": "blocos grandes e pequenos, sem plano liso", "montanha": "pe", "clima": "limpo" },
+        { "nome": "CAMINHO QUE SOBE", "olhe": "a trilha gramada entre as rochas", "montanha": "subida", "clima": "ensolarado" },
+        { "nome": "CACHOEIRA", "olhe": "a água cai livre entre as pedras", "montanha": "cachoeira", "clima": "limpo" },
+        { "nome": "LAGO DO ALTO", "olhe": "a rocha em volta da água", "montanha": "lago", "clima": "limpo" },
+        { "nome": "TRAVESSIA", "olhe": "ela cruza o rio e segue entre os blocos?", "montanha": "travessia", "clima": "limpo" },
+        { "nome": "CUME NA NEVE", "olhe": "a neve no topo das rochas", "montanha": "cume", "clima": "neve", "hora": 10 }
+      ]
     }
   ]
 }
