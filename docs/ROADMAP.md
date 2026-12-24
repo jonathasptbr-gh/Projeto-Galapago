@@ -54,6 +54,7 @@ Na ordem, com o "sim" do operador; em paralelo, só lotes sem arquivos em comum.
 | ES1 | **Escalada** | três alturas fixas (anda, pula, agarra e puxa), traço que mostra o arco do pulo e o ponto em que não passa, fiel ao caminho, apoio igual ao topo desenhado ([núcleo](conceito/nucleo.md#escalada-decidido-pelo-operador)); antes do foco; opção desligada |
 | FC1 | **Modo foco** | parar o dedo no desenho acinzenta a tela e marca comida, água, abrigo, perigo e rastro nas cores das barras ([núcleo](conceito/nucleo.md#modo-foco-decidido-pelo-operador)); opção desligada |
 | RC1b | **As `Rochas_*` fora do asset** | ninguém mais as planta, e elas ainda são baixadas e aquecidas: tirar de `flora.json` e `flora_estilo.json` |
+| OT | **Fila de otimização** | um lote por linha do [Estacionamento](conceito/README.md#estacionamento), nesta ordem, com a montanha fixa no ar: medir (DS17), água (DS7), chão (DS18), sombra (DS19), troca de janela (B102 e DS20), abertura (DS21) |
 | CP1 | **Câmera próxima: o que falta** | movimento e arbusto colado na câmera ([estudo](estudos/camera-perspectiva/README.md)) |
 | AC11b | **Modo Artístico: cortes** | o modo econômico: pintura com formas, cores e materiais da cena mudados antes do passe; os cortes C1–C12 do [estilo](conceito/estilo.md#cortes-do-modo-artístico); toda mecânica de jogo visível (frutos em destaque). Depois da fila do Natural |
 | AC9b | **Instância em 2 `vec4`** | no lugar da matriz de instância; mexe em todo patch que lê a matriz |
