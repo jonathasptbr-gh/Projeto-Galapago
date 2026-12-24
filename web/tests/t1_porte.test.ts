@@ -4,6 +4,7 @@ import { gerarJanela } from '../src/sim/mapa/janela';
 import { serraEm } from '../src/sim/mapa/serra';
 import { gerarVegetacao, type ArvoreMapa } from '../src/sim/mapa/vegetacao';
 import { JANELAS_3_SEMENTES as JANELAS, janelaComVegetacao } from './apoio/janelas_flora';
+import { MAIOR_A_VELHA } from '../src/sim/mapa/mata_zonas';
 import { FAIXAS_PORTE, FAIXA_MAX, LARGURA_EXPOENTE, porteDaArvore } from '../src/sim/mapa/porte';
 import { chunksDaJanela, prepararJanela } from '../src/sim/mapa/preparo';
 import { ESCALA_ARVORE, resumoDaFlora, type FloraTipada } from '../src/sim/flora_plano';
@@ -64,15 +65,19 @@ const escalaY = (m: Float32Array, k: number): number => Math.hypot(m[k * 16 + 4]
 describe('T1 — porte das árvores', () => {
   it('as cinco faixas aparecem na mata, com a anciã rara e a muda comum fora dela', () => {
     const porFaixa = new Map<string, number[]>();
-    let n = 0;
+    let n = 0, velhas = 0;
     for (const [s, x, z] of JANELAS) {
       for (const a of arvoresDe(s, x, z)) {
         n++;
         // Na serra o vento encolhe a árvore por igual (`serra_mundo.test.ts`).
         if (serraEm(a.x, a.z, s) > 0) continue;
         expect(a.porte).toBeGreaterThan(FAIXAS_PORTE[0] * 0.9);
-        expect(a.porte).toBeLessThan(FAIXAS_PORTE[4] * 1.1);
-        expect(a.largura!).toBeCloseTo(Math.pow(a.porte!, LARGURA_EXPOENTE), 9);
+        // LC5: a árvore velha que marca a clareira passa das outras anciãs.
+        expect(a.porte).toBeLessThan(FAIXAS_PORTE[4] * 1.1 * MAIOR_A_VELHA);
+        // Ela cresce por igual, na altura e na largura.
+        const velha = Math.abs(a.largura! - Math.pow(a.porte!, LARGURA_EXPOENTE)) > 1e-9, k = velha ? MAIOR_A_VELHA : 1;
+        if (velha) { velhas++; expect(a.faixaPorte).toBe(4); }
+        expect(a.largura! / k).toBeCloseTo(Math.pow(a.porte! / k, LARGURA_EXPOENTE), 9);
         const max = FAIXA_MAX[a.especieF1 ?? a.especie];
         if (max !== undefined) expect(a.faixaPorte).toBeLessThanOrEqual(max);
         const lista = porFaixa.get(String(a.faixaPorte)) ?? [];
@@ -81,6 +86,7 @@ describe('T1 — porte das árvores', () => {
       }
     }
     expect(n).toBeGreaterThan(300);
+    expect(velhas).toBeLessThan(0.03 * n);
     for (let f = 0; f < FAIXAS_PORTE.length; f++) expect(porFaixa.get(String(f))?.length ?? 0, `faixa ${f}`).toBeGreaterThan(5);
     // A média sobe: a árvore típica é maior que a de antes (porte 1).
     const todos = [...porFaixa.values()].flat();

@@ -1,7 +1,6 @@
 import { apagarPreferencia, gravarPreferencia, lerPreferencia } from './armazenamento';
 import { OTIM } from './otim';
 import { PAREDOES_NOVOS } from './sim/mapa/relevo_opcao';
-import { MATA_ZONAS } from './sim/mapa/mata_zonas';
 
 /**
  * TESTES DA VERSÃO (operador, 2026-12-16): todo teste que o operador faz numa
@@ -43,7 +42,7 @@ export const CHAVES_APOSENTADAS: readonly string[] = [
   'galapago-teste-camera-proxima-cp1', 'galapago-teste-boia-reage-rt7',
   'galapago-teste-arvore-caida-r37', 'galapago-teste-folha-especie-r35', 'galapago-teste-folhas-chao-r32', 'galapago-teste-camera-frente-r24',
   'galapago-teste-furo-copas-r29', 'galapago-teste-contato-corrida-r31', 'galapago-teste-tremor-r31', 'galapago-teste-urze-ma3',
-  'galapago-teste-som-ambiente-r30', 'galapago-teste-vento-visivel-r22',
+  'galapago-teste-som-ambiente-r30', 'galapago-teste-vento-visivel-r22', 'galapago-teste-mata-zonas-lc5',
 ];
 
 export function apagarChavesAposentadas(apagar: (chave: string) => void = apagarPreferencia): void {
@@ -85,12 +84,6 @@ export const TESTES_LIGA_DESLIGA: readonly TesteLigaDesliga[] = [
     // DO1: na chuva, a malha das poças se refaz quando a água muda o bastante, e não sem parar.
     botao: 'testePocasMudanca', nome: 'POÇAS POR MUDANÇA', param: 'pocasPorMudanca', chave: 'galapago-teste-pocas-por-mudanca-do1',
     ler: () => OTIM.pocasPorMudanca, escrever: (on) => { OTIM.pocasPorMudanca = on; },
-  },
-  {
-    // LC5: a mata em bosque, borda e clareira, com trilhas de bicho e um marco em cada clareira.
-    botao: 'testeMataZonas', nome: 'MATA EM ZONAS', param: 'mataZonas', chave: 'galapago-teste-mata-zonas-lc5',
-    ler: () => MATA_ZONAS.ligada, escrever: (on) => { MATA_ZONAS.ligada = on; },
-    recarrega: true,
   },
   {
     // PN1: a montanha inteira de rocha, partida em blocos de três portes, com caminhos gramados do pé ao cume.

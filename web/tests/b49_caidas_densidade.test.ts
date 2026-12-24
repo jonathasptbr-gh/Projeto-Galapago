@@ -80,9 +80,10 @@ describe('B49 — os números num bloco de dados', () => {
 });
 
 describe('B49 — a densidade na semente 42 (3×3 janelas em volta de (96, 144))', () => {
-  it.each(JANELAS)('janela %i,%i: caídas de 0 a 12, troncos no rio até 5, pontes até 5', (ox, oz) => {
+  it.each(JANELAS)('janela %i,%i: caídas de 0 a 14, troncos no rio até 5, pontes até 5', (ox, oz) => {
     const c = contar(ox, oz);
-    expect(c.recentes + c.antigas).toBeLessThanOrEqual(12);
+    // LC5: com os troncos que marcam as clareiras da mata.
+    expect(c.recentes + c.antigas).toBeLessThanOrEqual(14);
     expect(c.rio).toBeLessThanOrEqual(5);
     expect(c.pontes).toBeLessThanOrEqual(5);
   });
