@@ -26,6 +26,7 @@ import {
 } from './campo';
 import { TAU, chaveInteira } from '../vec';
 import { POI_GRADE, POI_INICIO_RAIO, clareiraDaGrade, jitter } from './clareiras';
+import { pinheirosNaArea } from './bancadas_serra';
 import { inicioDoMundo } from './inicio';
 import type { MapaGerado } from './janela';
 import { hash2, smoothstep } from './ruido';
@@ -404,10 +405,12 @@ function vegetacaoNaArea(mapa: MapaGerado, semente: number, opcoes: OpcoesVegeta
   const fatorArvore = Number.isFinite(densidadePedida) && densidadePedida >= 0 ? densidadePedida : 1;
   const arvores: ArvoreMapa[] = [];
   const memo: MemoCelulas = new Map();
+  const pinheiros = pinheirosNaArea(area.x0 - folga, area.z0 - folga, area.x0 + area.largura + folga, area.z0 + area.altura + folga, semente);
 
   for (let wz = area.z0 - folga; wz < area.z0 + area.altura + folga; wz++) {
     for (let wx = area.x0 - folga; wx < area.x0 + area.largura + folga; wx++) {
-      if (hash2(wx, wz, SAL_ARVORE) >= DENSIDADE_MAXIMA * fatorArvore && hash2(wx, wz, SAL_CILIAR) >= CILIAR_DENSIDADE * fatorArvore) continue;
+      const solitario = pinheiros.size > 0 && fatorArvore > 0 && pinheiros.has(`${wx},${wz}`);
+      if (!solitario && hash2(wx, wz, SAL_ARVORE) >= DENSIDADE_MAXIMA * fatorArvore && hash2(wx, wz, SAL_CILIAR) >= CILIAR_DENSIDADE * fatorArvore) continue;
       const celula = celulaDeMundo(mapa, wx, wz, semente, memo);
       if (celula.nivel <= 0) continue;
 
@@ -425,10 +428,9 @@ function vegetacaoNaArea(mapa: MapaGerado, semente: number, opcoes: OpcoesVegeta
           ? alturaProcedural(wx + 0.5, wz + 0.5, semente) >= LINHA_ARVORE_MONTANHA
           : celula.bioma === 'montanha' && celula.nivel >= LINHA_ARVORE;
       if (
-        probabilidade > 0 &&
         !acimaDaLinha &&
         declive <= DECLIVE_ARVORE &&
-        hash2(wx, wz, SAL_ARVORE) < probabilidade
+        (solitario || (probabilidade > 0 && hash2(wx, wz, SAL_ARVORE) < probabilidade))
       ) {
         const especie = escolherEspecie(celula.bioma, hash2(wx, wz, SAL_ESPECIE));
         const ax = wx + jitter(wx, wz, SAL_ARVORE_X);
@@ -436,7 +438,7 @@ function vegetacaoNaArea(mapa: MapaGerado, semente: number, opcoes: OpcoesVegeta
         if (especie && inclinacaoJogoEm(ax, az, semente) <= ENCOSTA_MAX_ARVORE) {
           temArvore = true;
           // MA3: na encosta da montanha as árvores são as da serra (a conífera e a arvoreta).
-          const especieF1 = escolherArvoreF1(biomaDaArvore(celula.bioma, ax, az, semente), wx, wz);
+          const especieF1 = solitario ? 'conifera' : escolherArvoreF1(biomaDaArvore(celula.bioma, ax, az, semente), wx, wz);
           arvores.push({
             x: ax,
             z: az,

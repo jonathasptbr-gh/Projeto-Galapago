@@ -60,6 +60,7 @@ import { gerarRegiao, type MemoChunks } from './regiao';
 import { ALCANCE_FOLHAS, buffersDasFolhas, folhasDoChunk } from './folhas_chao';
 import { arvoresNaArea, type VegetacaoMapa } from './vegetacao';
 import { buffersDasPedras, lajesDoChunk, pedrasDoChunk } from './chao_pedras';
+import { bancadasNaArea } from './bancadas_serra';
 import { lajesNaArea, sobLajes, sobreALaje, type Laje } from './lajes_montanha';
 import { fundoDeCratera, removerArvoresDasCrateras, seloTocaArea, type CampoEditavel, type EdicaoRelevo } from './edicao_relevo';
 
@@ -312,7 +313,7 @@ function gramaPelaCobertura(r: MapaGerado, semente: number, chao: (x: number, z:
   const pedras = serra ? pedrasDaSerra(x0 - 2, z0 - 2, x0 + r.largura + 2, z0 + r.altura + 2, semente, chao) : [];
   const nx = r.largura * 2 + 3, nz = r.altura * 2 + 3, lido = new Float32Array(nx * nz).fill(NaN);
   const c = coberturaVazia(), urze = serra && sobUrzeDaSerra(semente), sob = sobPedras(SERRA_VIVA.nova ? [] : pedras, FOLGA_DA_PEDRA);
-  const blocos = serra && SERRA_VIVA.nova ? sobLajes(lajesNaArea(x0 - 1, z0 - 1, x0 + r.largura + 1, z0 + r.altura + 1, semente)) : null;
+  const blocos = SERRA_VIVA.nova ? sobLajes((serra ? lajesNaArea : bancadasNaArea)(x0 - 1, z0 - 1, x0 + r.largura + 1, z0 + r.altura + 1, semente)) : null;
   const em = (i: number, k: number): number => {
     const q = k * nx + i;
     if (Number.isNaN(lido[q])) {

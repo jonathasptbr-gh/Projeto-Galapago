@@ -51,7 +51,7 @@ Na ordem, com o "sim" do operador; em paralelo, só lotes sem arquivos em comum.
 | AC11b | **Modo Artístico: cortes** | o modo econômico: pintura com formas, cores e materiais da cena mudados antes do passe; os cortes C1–C12 do [estilo](conceito/estilo.md#cortes-do-modo-artístico); toda mecânica de jogo visível (frutos em destaque). Depois da fila do Natural |
 | AC9b | **Instância em 2 `vec4`** | no lugar da matriz de instância; mexe em todo patch que lê a matriz |
 | LC1 | **Piloto da liberdade criativa** | dois lotes de teste, um verde e um amarelo, pelo [protocolo](PROTOCOLO-AGENTES.md#piloto-da-liberdade-criativa); depois, a decisão sobre o contrato. Abre o cardápio LC, já aprovado, na ordem abaixo |
-| LC2b | **Serra: o que falta** | giesta, capim-de-tufo, líquen e musgo na pedra, pássaro de chão, poça na laje, pólen da urze ([ficha](estudos/liberdade-biomas/README.md#serra-o-que-falta)); a SERRA VIVA espera o sim do operador |
+| LC2b | **Serra: o que falta** | capim-de-tufo, líquen e musgo na pedra, pássaro de chão, poça na laje, pólen da urze ([ficha](estudos/liberdade-biomas/README.md#serra-o-que-falta)); a SERRA NOVA ([estudo](estudos/serra/README.md)) espera o sim do operador no aparelho; com ele, sai a SERRA VIVA |
 | LC5 | **Mata em zonas** | as mesmas árvores em bosque, borda e clareira |
 | LC6 | **Pântano como brejo de amieiros** | chão encharcado, poça escura, árvore de pé na água |
 | LC7 | **Noite pela lua** | lua cheia clara, lua nova escura |

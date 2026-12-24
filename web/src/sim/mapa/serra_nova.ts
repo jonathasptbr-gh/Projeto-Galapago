@@ -10,6 +10,7 @@
  */
 import { sal } from './campo';
 import { ENTRE_FIADAS, expostoEm, naFiada, serraPorCima, umidoEm } from './serra_viva';
+import { chaveDoMundo } from './montanha';
 import { hash2, ruidoValor, smoothstep } from './ruido';
 
 /** Comprimento (u) de um trecho de degrau com o vão que o separa do vizinho, e o do degrau (u): sempre sobra passagem. */
@@ -69,16 +70,38 @@ export function zonasDaSerra(x: number, z: number, semente: number, saida: Zonas
 
 const aqui: Zonas = { d: 0, abrigo: 0, urze: 0, dourado: 0, relva: 0 };
 
+/** Nó da grade do capim (u): o porte e o dourado se leem por cima dela, que cada fio pergunta os dois. */
+const GRADE_DO_CAPIM = 0.5;
+const nosDoCapim = new Map<number, readonly [number, number]>();
+let mundoDoCapim = Number.NaN;
+
+/** O valor `qual` (0 porte, 1 dourado) entre os quatro nós em volta. */
+function doCapim(qual: 0 | 1, x: number, z: number, semente: number): number {
+  const mundo = chaveDoMundo(semente);
+  if (mundo !== mundoDoCapim || nosDoCapim.size > 120_000) { nosDoCapim.clear(); mundoDoCapim = mundo; }
+  const u = x / GRADE_DO_CAPIM, v = z / GRADE_DO_CAPIM, i = Math.floor(u), k = Math.floor(v), fx = u - i, fz = v - k;
+  const no = (a: number, b: number): number => {
+    const chave = a * 1048576 + b;
+    let q = nosDoCapim.get(chave);
+    if (!q) nosDoCapim.set(chave, q = [porteNoPonto(a * GRADE_DO_CAPIM, b * GRADE_DO_CAPIM, semente), douradoNoPonto(a * GRADE_DO_CAPIM, b * GRADE_DO_CAPIM, semente)]);
+    return q[qual];
+  };
+  return (no(i, k) * (1 - fx) + no(i + 1, k) * fx) * (1 - fz) + (no(i, k + 1) * (1 - fx) + no(i + 1, k + 1) * fx) * fz;
+}
+
 /** Quanto da altura da grama fica: curta na relva e debaixo da urze, alta no abrigo e no capim dourado. */
-export function porteDaCharneca(x: number, z: number, semente: number): number {
+export const porteDaCharneca = (x: number, z: number, semente: number): number => doCapim(0, x, z, semente);
+/** Quanto (0..1) o capim puxa para o dourado. */
+export const douradoDaCharneca = (x: number, z: number, semente: number): number => doCapim(1, x, z, semente);
+
+function porteNoPonto(x: number, z: number, semente: number): number {
   const serra = serraPorCima(x, z, semente);
   if (serra <= 0) return 1;
   const q = zonasDaSerra(x, z, semente, aqui);
   return 1 + serra * (0.12 * q.dourado + 0.1 * q.abrigo - 0.42 * q.relva - 0.4 * q.urze - 0.1);
 }
 
-/** Quanto (0..1) o capim puxa para o dourado. */
-export function douradoDaCharneca(x: number, z: number, semente: number): number {
+function douradoNoPonto(x: number, z: number, semente: number): number {
   const serra = serraPorCima(x, z, semente);
   if (serra <= 0) return 0;
   const q = zonasDaSerra(x, z, semente, aqui);

@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { bancadasNaArea } from '../src/sim/mapa/bancadas_serra';
+import { bancadasNaArea, pinheirosNaArea } from '../src/sim/mapa/bancadas_serra';
 import { alturaJogoEm } from '../src/sim/mapa/altura_jogo';
 import { sobreALaje } from '../src/sim/mapa/lajes_montanha';
+import { primeiraMontanha, somaDaMontanha } from '../src/sim/mapa/montanha';
 import { SERRA_VIVA, coberturaDaSerra, serraEm } from '../src/sim/mapa/serra_viva';
 import { moitaDoAbrigo, zonasDaSerra } from '../src/sim/mapa/serra_nova';
 import { urzeDaCelula } from '../src/sim/urze';
@@ -53,6 +54,35 @@ describe('serra nova', () => {
     console.log(s, x0, z0, { nu: nu / n, urzal: urzal / n, pedras: pedras.length, urzes, moitas });
     expect(urzes).toBeGreaterThan(100);
     expect(moitas).toBeGreaterThan(10);
+  });
+
+  it('o pinheiro é raro, longe da pedra e o mesmo em qualquer janela', () => {
+    let total = 0;
+    for (const s of SEMENTES) {
+      const [x0, z0] = lugarDeSerra(s), todos = pinheirosNaArea(x0, z0, x0 + 32, z0 + 32, s);
+      for (const c of todos) {
+        const [x, z] = c.split(',').map(Number);
+        if (x < x0 || z < z0 || x >= x0 + 32 || z >= z0 + 32) continue;
+        total++;
+        expect(pinheirosNaArea(x, z, x + 1, z + 1, s).has(c)).toBe(true);
+        expect(bancadasNaArea(x, z, x + 1, z + 1, s).some((l) => sobreALaje(l, x + 0.5, z + 0.5, 0.6))).toBe(false);
+      }
+    }
+    expect(total).toBeGreaterThan(3);
+    expect(total).toBeLessThan(40);
+  });
+
+  it('os degraus seguem pelo pé da montanha, mais raros que na serra, e param onde a rocha dela começa', () => {
+    for (const s of SEMENTES) {
+      const m = primeiraMontanha(s), [x0, z0] = lugarDeSerra(s);
+      let no = 0;
+      for (let g = 0; g < 24; g++) {
+        const x = m.x + 330 * Math.cos(g / 3.82), z = m.z + 330 * Math.sin(g / 3.82);
+        for (const l of bancadasNaArea(x - 12, z - 12, x + 12, z + 12, s)) { no++; expect(somaDaMontanha(l.x, l.z, s)).toBeLessThanOrEqual(12); }
+      }
+      expect(no / 24).toBeGreaterThan(3);
+      expect(no / 24).toBeLessThan(0.6 * bancadasNaArea(x0 + 4, z0 + 4, x0 + 28, z0 + 28, s).length);
+    }
   });
 
   it('a mesma pedra sai igual, seja qual for o retângulo que a pede', () => {

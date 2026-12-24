@@ -42,6 +42,8 @@ export interface Laje {
   musgo: number;
   /** Alta demais para subir: barra, e o corpo não anda por cima. */
   barra?: true;
+  /** Bloco da serra nova: quina larga e clara, cada face no seu tom e tufo nas juntas. */
+  serra?: true;
 }
 
 /** Lado (u) da célula dos grupos, o quanto o sítio foge do meio dela e meia largura (u) do canal entre dois grupos. */
@@ -85,7 +87,7 @@ const S_LAJE = 66107;
 export type Ponto = readonly [number, number];
 
 /** Corta o polígono convexo `p` pelo semiplano `nx·x + nz·z ≤ d`. */
-function cortar(p: Ponto[], nx: number, nz: number, d: number): Ponto[] {
+export function cortar(p: Ponto[], nx: number, nz: number, d: number): Ponto[] {
   const out: Ponto[] = [];
   for (let i = 0; i < p.length; i++) {
     const a = p[i], b = p[(i + 1) % p.length], fa = nx * a[0] + nz * a[1] - d, fb = nx * b[0] + nz * b[1] - d;

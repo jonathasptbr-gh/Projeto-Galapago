@@ -3,7 +3,9 @@
 Estado: aberto
 Destino: o julgamento do operador; o feito vai ao [guia do mundo](../../guias/mundo.md#serra-viva) e o que falta vira linha do roadmap.
 
-O operador achou a serra uma colcha de retalhos, sem identidade e com cara de abandono. O rumo proposto está no jogo, na opção SERRA NOVA, desligada.
+O operador aprovou o rumo e os três ajustes, já feitos: pedra rachada, pinheiros sozinhos e a passagem para a montanha. Falta o julgamento no aparelho.
+
+Ele achou a serra uma colcha de retalhos, sem identidade e com cara de abandono. O rumo proposto está no jogo, na opção SERRA NOVA, desligada.
 
 ## Por que parecia abandono
 
@@ -19,13 +21,13 @@ O operador achou a serra uma colcha de retalhos, sem identidade e com cara de ab
 
 Um vento só, o de sempre do mundo. A rocha aflora em degraus atravessados a ele, a cada 12 u, e de um degrau ao outro a ordem é sempre a mesma:
 
-1. **Degrau:** blocos encaixados que entram na relva de um lado e quebram do outro, com pedras caídas na frente.
+1. **Degrau:** blocos encaixados, de quina gasta e clara, rachados, com tufos de capim nas juntas, que entram na relva de um lado e quebram do outro, com pedras caídas na frente.
 2. **Abrigo:** ao pé da face, onde o vento não bate, zimbro, giesta, framboesa e mirtilo. É a comida e o esconderijo.
 3. **Urzal:** o tapete roxo, a maior das comunidades.
 4. **Capim dourado:** onde a urze abre.
 5. **Relva curta:** sobe até o degrau seguinte.
 
-Na dobra úmida a urze cede ao capim verde e ao bosquete de árvores tortas. Uma planta sempre cede a outra, nunca à terra nua; o ruído só entorta as beiras.
+Na ponta de alguns degraus, do lado abrigado, um pinheiro sozinho. Na dobra úmida a urze cede ao capim verde e ao bosquete de árvores tortas. Uma planta sempre cede a outra, nunca à terra nua; o ruído só entorta as beiras.
 
 ## Paleta, marcos e vida
 
@@ -40,7 +42,8 @@ Na dobra úmida a urze cede ao capim verde e ao bosquete de árvores tortas. Uma
 
 ## Bordas
 
-- **Mata:** a urze rareia e as árvores voltam pela dobra úmida. **Campo:** o dourado passa ao verde e os degraus somem. **Montanha:** a mesma rocha em camadas; a serra é a versão baixa, que se atravessa andando.
+- **Mata:** a urze rareia e as árvores voltam pela dobra úmida. **Campo:** o dourado passa ao verde e os degraus somem.
+- **Montanha:** a mesma rocha; a serra é a parte baixa e aberta, que se atravessa andando. Os degraus e os pinheiros seguem pelo pé dela, mais raros na beira e mais juntos onde a rocha começa; dali para cima mandam as lajes e os paredões.
 
 ## O que sai
 

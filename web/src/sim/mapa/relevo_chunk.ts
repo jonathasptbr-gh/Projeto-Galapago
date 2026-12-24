@@ -200,7 +200,7 @@ function pesosDaSerra(pesos: Uint8Array, campo: CampoNiveis, semente: number): v
     if (SERRA_VIVA.nova) {
       // Debaixo do capim e da urze o chão é o do campo e o da mata, que escurece sob o tapete.
       // Um pouco de rocha sempre fica: é ela que diz ao shader que ali não há clareira (`CLAREIRA_NA_SERRA`).
-      const nu = c.peso > 0 ? 1 - c.grama : 0, marca = MARCA_DA_SERRA * smoothstep(0.15, 0.4, c.peso), muda = daSerra * fora, urzal = c.peso > 0 ? zonasDaSerra(x, z, semente).urze : 0, sombra = 0.25 + 0.4 * urzal, humo = 0.3 * urzal * (1 - nu);
+      const nu = c.peso > 0 ? 1 - c.grama : 0, marca = MARCA_DA_SERRA * smoothstep(0.15, 0.4, c.peso), muda = daSerra * fora, urzal = c.peso > 0 ? zonasDaSerra(x, z, semente).urze : 0, sombra = 0.25 + 0.4 * urzal, humo = (0.16 + 0.16 * urzal) * (1 - nu);
       for (let q = 0; q < 4; q++) p[q] = pesos[k + q] / 255;
       // O húmus escuro debaixo da urze.
       p[0] += muda * (humo + (c.peso > 0 ? c.terra : 0));
