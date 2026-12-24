@@ -86,6 +86,11 @@ export const TESTES_LIGA_DESLIGA: readonly TesteLigaDesliga[] = [
     ler: () => OTIM.pocasPorMudanca, escrever: (on) => { OTIM.pocasPorMudanca = on; },
   },
   {
+    // DO1: menos leituras no reflexo da água onde há mata na beira.
+    botao: 'testeReflexoEnxuto', nome: 'REFLEXO ENXUTO', param: 'reflexoEnxuto', chave: 'galapago-teste-reflexo-enxuto-do1',
+    ler: () => OTIM.reflexoEnxuto, escrever: (on) => { OTIM.reflexoEnxuto = on; },
+  },
+  {
     // PN1: a montanha inteira de rocha, partida em blocos de três portes, com caminhos gramados do pé ao cume.
     botao: 'testeParedoesNovos', nome: 'MONTANHA DE PEDRA', param: 'paredoesNovos', chave: 'galapago-teste-paredoes-novos-pn1',
     ler: () => PAREDOES_NOVOS.ligada, escrever: (on) => { PAREDOES_NOVOS.ligada = on; },

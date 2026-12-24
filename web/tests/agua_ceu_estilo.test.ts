@@ -112,8 +112,9 @@ describe('estilo E6 — água e céu', () => {
     // uma silhueta distante não é uma interseção, e leito nunca vira reflexo.
     expect(s.fragmentShader).not.toContain('float tremor');
     expect(s.fragmentShader).toContain('if (atrasAnt != atras)');
-    expect(s.fragmentShader).toContain('if (atrasMeio == atrasAnt) lo = meio; else hi = meio;');
-    expect(s.fragmentShader).toContain('erro < 0.18 && altura > origem.y + 0.015 && amostra.a > 0.5');
+    expect(s.fragmentShader).toContain('if ((diffMeio > 0.015) == atrasAnt) lo = meio;');
+    expect(s.fragmentShader).toContain('bool acerto = erro < 0.18 && altura > origem.y + 0.015;');
+    expect(s.fragmentShader).toContain('if (acerto && amostra.a > 0.5) {');
     expect(s.fragmentShader).toContain('uAguaRefRefino > 3.0 && raioPx > 0.75');
     const u = s.uniforms;
     configurarEstiloAgua(ESTILO_PADRAO.agua);
