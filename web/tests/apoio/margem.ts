@@ -22,14 +22,18 @@ function ladosNoPonto(r: Rio, i: number): LadoDeRio[] {
   return [-1, 1].map((lado) => ({ x, z, nx: (-sz / l) * lado, nz: (sx / l) * lado }));
 }
 
+/** Os lados do rio `r` a cada `passo` pontos do eixo, sem os 10% finais (a foz); `t`: a fração do rio. */
+export function ladosDoRio(r: Rio, passo: number): Array<LadoDeRio & { t: number }> {
+  const out: Array<LadoDeRio & { t: number }> = [], nf = r.fino.length / 2 - 1;
+  for (let i = 4; i < nf * 0.9; i += passo) for (const l of ladosNoPonto(r, i)) out.push({ ...l, t: i / nf });
+  return out;
+}
+
 /** Lados dos rios a cada `passo` pontos do eixo, sem os 10% finais (a foz). */
 export function ladosDeRio(s: number, passo = 4, bacias = BACIAS_6): LadoDeRio[] {
   const out: LadoDeRio[] = [];
   for (const [gx, gz] of bacias) {
-    for (const r of descreverBacia(gx, gz, s, baseJogo).rios) {
-      const nf = r.fino.length / 2 - 1;
-      for (let i = 4; i < nf * 0.9; i += passo) out.push(...ladosNoPonto(r, i));
-    }
+    for (const r of descreverBacia(gx, gz, s, baseJogo).rios) for (const { t: _, ...l } of ladosDoRio(r, passo)) out.push(l);
   }
   return out;
 }

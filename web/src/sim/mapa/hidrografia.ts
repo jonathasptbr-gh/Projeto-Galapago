@@ -2275,6 +2275,14 @@ const BAIXADA_ALTO = 0.045;
  */
 const ALCANCE_VARZEA = 10;
 
+/** B60: a maior parede de barranco fora da garganta (u); o chão mais alto sobe em encosta por cima dela. */
+const PAREDE_MAX = 1.2;
+
+/** Quanto da subida `alto` da margem é parede (u): no barranco, a fração `parede` da receita, até `PAREDE_MAX`. */
+function alturaDaParede(r: Rio, s: number, alto: number, { barranco, parede }: ReceitaMargem): number {
+  return Math.min(alto * (1 - barranco * (1 - parede)), alto - barranco * (1 - gargantaDoRio(r, s)) * Math.max(0, alto - PAREDE_MAX));
+}
+
 /**
  * Chão depois do corte do rio `r` (leito e flancos do vale) sobre `original`,
  * dado o ponto `p` dele mais próximo. `leito`, se dado, substitui o do rio.
@@ -2304,7 +2312,7 @@ function chaoCortado(
     if (p.distancia <= raioRio(r, p.s) * fator * AGUA_NO_RAIO + PRAIA_BEIRA) return vale;
     return vale + (noVale.chao - vale) * monte;
   }
-  const { barranco, gramado, cascalho, parede, varzea, largVarzea } = receita;
+  const { barranco, gramado, cascalho, varzea, largVarzea } = receita;
   const leito0 = leito ?? Math.max(LEITO_MIN, p.nivel - profundidade(p.s, r.fundo1));
   // N2: poço na curva e raso entre as curvas — o fundo do trecho reto sobe
   // (`RASO_ENTRE` da profundidade) e o da curva cheia desce (`POCO_CURVA`),
@@ -2388,8 +2396,7 @@ function chaoCortado(
   // R2: o barranco sobe em parede só uma fração `parede` da altura; o resto
   // vem em encosta mansa por cima (degrau baixo com a rampa atrás, ou a
   // parede inteira). Fora do barranco a fração é 1 (perfil da A8c).
-  const frac = 1 - barranco * (1 - parede);
-  const h1 = alto * frac;
+  const h1 = alturaDaParede(r, p.s, alto, receita);
   // R1: o gramado abre a subida em encosta mansa (até `GRAMADO_ALARGA` vezes
   // mais larga, nunca menos de ~1,5 u) com expoente baixo.
   // N6: o vale tem a escala do rio — onde o rio corta a soleira no plano,
@@ -3919,10 +3926,9 @@ export function margemVivaEm(x: number, z: number, semente: number, base: BaseRe
         corrente = energiaDoRio(rr, p.s);
         // R7c: `s` é linear no índice da linha fina (segmentos quase iguais).
         aoLongo = p.s * comprimentoFino(rr);
-        // Topo da parede (R2): a margem sobe `frac` da altura em parede (ver
-        // `chaoCortado`), a partir da faixa rasa logo abaixo do nível.
+        // Topo da parede (R2), a partir da faixa rasa logo abaixo do nível.
         const raso = p.nivel - 0.03;
-        topoParede = raso + Math.max(0, original - raso) * (1 - barranco * (1 - receita.parede));
+        topoParede = raso + alturaDaParede(rr, p.s, Math.max(0, original - raso), receita);
       }
     }
   }

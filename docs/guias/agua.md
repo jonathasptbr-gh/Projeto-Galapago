@@ -52,7 +52,7 @@ Arquivos: `sim/mapa/hidrografia.ts`, `sim/mapa/lamina_beira.ts`, `sim/mapa/bocas
 
 - **Leito em concha** até a beira, que fica `LABIO` abaixo do nível, e uma praia submersa de `PRAIA_BEIRA`. Só depois o chão sobe.
 - **Seção assimétrica:** o fundo encosta no lado de fora da curva, com poço ali e raso entre as curvas. A profundidade do rio não passa de `PROF_MAX_RIO`: fora da cheia, rio não obriga a nadar.
-- **Parede:** baixa na água calma e alta com energia ou garganta (`paredeEm`). A energia vem do declive e do tamanho do rio (`energiaDoRio`).
+- **Parede:** baixa na água calma e alta com energia ou garganta (`paredeEm`); fora da garganta, até `PAREDE_MAX`, com encosta por cima. A energia vem do declive e do tamanho do rio (`energiaDoRio`).
 - A curva lida é a de pouco acima no rio (`ATRASO_CURVA`), porque a correnteza cava depois dela. A curva zera na foz: ali não há barranco nem cascalho de curva.
 
 `receitaEm` escolhe o que é cada lado do rio, trecho a trecho:

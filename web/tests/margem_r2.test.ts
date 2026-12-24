@@ -243,7 +243,8 @@ describe('R2 — raízes no chão desenhado', () => {
       const { regiao, relevo } = relevoDoChunkNaJanela(cx, cz, d.mapa, new Map(), []);
       const h = (x: number, z: number): number => alturaChao(relevo.campo, x, z, S);
       const plano = planejarFlora(regiao, entradaFloraDoChunk(cx, cz, TAMANHO_CHUNK, d.vegetacao).vegetacao, resumo, { alturaChao: h });
-      for (const it of plano.itens.filter((i) => i.tipo === 'raiz')) {
+      // As tombadas são as dos barrancos do relevo (RT8), noutra pose: a conta daqui é a da raiz de pé.
+      for (const it of plano.itens.filter((i) => i.tipo === 'raiz' && !i.inclina)) {
         n++;
         const m = raizes[it.malha];
         const s = Math.sin(it.giro), c = Math.cos(it.giro);
