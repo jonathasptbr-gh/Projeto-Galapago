@@ -153,7 +153,7 @@ O mapa da ALTA tem a densidade de 4096 (regra do operador). É só um mapa; os c
 
 Arquivos: `camera_vista.ts`, `sim/camera_proxima.ts`
 
-Na pinça a perspectiva abre do zero, na partida, a `ABERTURA_GRAUS` na mínima. Artístico e Pixel seguem na ortográfica (`CAMERA_PROXIMA.cabe`).
+Na pinça a perspectiva abre do zero, na partida, a `ABERTURA_GRAUS` na mínima: 20° deixa copa na frente, e 45° mostra o fim do mundo, com 2 a 3 vezes os triângulos. Artístico e Pixel seguem na ortográfica (`CAMERA_PROXIMA.cabe`).
 
 - **Medida nela, não no foco:** a câmera fica a `olho` unidades da criatura. No plano dela a tela mostra o mesmo que a ortográfica; tamanho, lugar na tela, limites, adianto e elasticidade são os mesmos, na corrida e com o celular deitado também.
 - **Uma câmera só** (`CameraVista`): `olho` infinito é a ortográfica do three. Conta nova que use a direção da vista ou a profundidade trata as duas: o raio de um ponto da tela vem de `raioDoCanto`, e o do toque, de `screenToGround`.

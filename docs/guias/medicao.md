@@ -75,7 +75,7 @@ Dados: `mapa_testes.json`
 - **Cores:** verde na meta do [contrato](../../AGENTS.md) (75 nos piores lugares, 90 no leve), vermelho abaixo de 66, amarelo no meio.
 - **Roteiro:** as estações, a corrida pela montanha, o TESTE DE GPU em 3 estações (etapas e ordem do JSON, até `gpu_teto_s`; as que sobram saem em `nao_medidas`) e a primeira estação de novo: o que o `medido_fps` perdeu é o **calor**. A primeira descansa `descanso_s` antes de medir.
 - **Engasgo** na corrida é o quadro acima de 25 ms e de 1,6 vez a mediana; cada um vai para a troca de janela mais perto, com a parte do trabalho que mais pesou nele. Quando a maior parte do intervalo passa fora do laço, ele sai como desenho na GPU e navegador.
-- **Resultado:** na volta abre uma tela, da menor folga à maior, com quem limita, CPU, GPU e o FPS na tela, as 5 etapas que mais custam, as não conclusivas, o calor e os engasgos. **COPIAR RESULTADO** leva tudo, com o registro do ensaio; VER O ÚLTIMO RESULTADO a reabre enquanto a aba viver.
+- **Resultado:** tela na volta, da menor folga à maior: quem limita, CPU, GPU, FPS na tela, as 5 etapas mais caras, as não conclusivas, o calor e os engasgos. **COPIAR** (ou **BAIXAR**, em arquivo) leva tudo, com o registro do ensaio; VER O ÚLTIMO RESULTADO reabre enquanto a aba viver.
 - A tela fica acesa onde o navegador deixa, e o painel pede para tirar do carregador. Nenhum navegador diz se a economia de energia está ligada: `energia` traz o ritmo da tela (`tela_hz`). A vida fica protegida (`amparar`), o relógio a 1× e a câmera automática desligada.
 - Cancelar ou o app no fundo volta ao save do jogador com o que já se mediu. Se o ensaio não abrir, a tela de erro tem VOLTAR AO SEU JOGO.
 

@@ -60,8 +60,7 @@ O guardião (`tools/docs.mjs`) diz a regra, o arquivo e a linha do que falta. A 
 
 O que é proibido está no [contrato](../AGENTS.md#regras-do-código).
 
-- Conferir o diff antes do commit.
-- Mudança alheia ou inesperada: parar e perguntar, não absorver nem descartar.
+- Conferir o diff antes do commit. Mudança alheia ou inesperada: parar e perguntar, não absorver nem descartar.
 - Conflito em pull ou push: mostrar o trecho e pedir decisão. Só no roadmap, vale o `main`, e a sessão edita as próprias linhas sem parar.
 
 ## Documentar
@@ -119,22 +118,14 @@ Fora sempre: seção vazia, pedido óbvio ("teste no aparelho"), número que nã
 Sessão aberta pela gerência manda o relatório inteiro por `send_message` (`@parent`) neste formato: **entregue** (uma ou duas frases), **commit e versão**, **como testar** (com o link), **sem verificar**, **descartado** (achado ou sobra, com o motivo; se houver), **decisão pendente** (ou "nenhuma").
 Lote que não cabe na sessão, ou sessão pesada ([sessão limpa](#papéis)): commit e push no ramo, e o relatório diz o que está pronto, o que falta e traz preenchido o prompt de [§Abrir uma sessão](#abrir-uma-sessão) para a próxima. No chat da sessão, uma linha só. A gerência traduz para o operador.
 
-## Piloto da liberdade criativa
-
-Só nos lotes que a gerência marcar, por dois lotes de teste; o [contrato](../AGENTS.md) só muda depois do sim do operador. A peça cumpre os [princípios](conceito/estilo.md#princípios); na dúvida entre dois níveis, vale o mais restrito.
-- **Verde, faz e publica:** planta, pedra ou bicho pequeno em bioma que existe; variação, cor, posição ou reação; som CC0 no volume de hoje. Um elemento por commit e até 5% a mais de triângulos ou chamadas no lugar mais pesado.
-- **Amarelo, faz e deixa desligado** (uma opção por pacote em ⚙, com TELEPORTE): bioma, água, relevo, luz, noite, cor geral, aparência da criatura, árvore nova, regra nova de comida, abrigo ou perigo.
-- **Vermelho, pergunta antes:** gasto, remoção, densidade da grama, metas de desempenho, controles, câmera, premissa, narrativa, perda de save, algo já recusado, contrato.
-- **Revisão:** até 6 cenas numeradas, com antes e depois. Ele responde números ("1 3 sim, 2 não, 5 menos"); "menos" vale uma rodada, e o segundo vira conversa. Silêncio nunca é sim: o amarelo segue desligado.
-- **Desfazer e freio:** no verde, reverter o commit; no amarelo recusado, tirar o código e pôr o motivo nas Armadilhas. Com 3 pacotes amarelos à espera ou 10 verdes não olhados, só se corrige bug.
-
 ## Papéis
 
 O que cada papel faz e quem abre sessões está no [contrato](../AGENTS.md#como-trabalhamos); aqui, o detalhe.
 
 - **Gerência:** transforma itens em lotes, abre as sessões, recolhe os relatórios e arquiva. Junta o que chegou na rodada num só commit de roadmap. Mudança no contrato ou no protocolo chega ao operador como proposta, não como commit.
 - **Sessão limpa** (operador, sem perguntar): reler conversa longa é o maior gasto. A gerência troca de sessão quando fecha um ciclo (tema publicado, série de decisões, análise grande) ou perto de metade do contexto.
-  - **De trabalho:** a cada relato, olhar `context_usage` (`get_session`). Passou da metade, compactou, errou muito ou bateu no [teto](#reparar): sessão nova, a partir de um commit no ramo. Perto do fim, deixar terminar.
+  - **De trabalho:** trocar ao passar de 200 mil tokens ou 40 pontos (`context_usage` e `cost_usd` do `get_session`), compactar ou bater no [teto](#reparar). Ela se mede a cada commit, para nele e entrega a passagem; só segue se faltar apenas gate e entrega.
+  - **Dividir antes de abrir:** item que não cabe nisso (cenário, mundo, água) vira etapas escritas pela gerência, cada uma com aceite próprio, ramo que possa ser publicado (opção desligada, se preciso) e sessão nova.
   - **Avaliação do ciclo** (operador): a cada reinício do limite de 5 h, a gerência marca o seguinte e abre uma sessão que mede as outras. Ajuste de método ela adota e põe à prova; contrato, metas e revisão seguem com o operador. Na troca, a gerência nova remarca.
 - **Direção:** aberta pelo operador ao lado da gerência, não acima: fecha o conceito com o operador antes de um item entrar na fila. O que ela fecha chega à gerência pelo operador.
 - Retoque no mesmo assunto, pouco depois da entrega e com contexto moderado, volta à sessão que fez o lote; com muito tempo, contexto grande ou outros lotes nos mesmos arquivos, sessão nova.
@@ -149,8 +140,8 @@ O prompt preenchido é efêmero: não vai ao repositório. Título (operador): `
 
 Executar só **<item>** do roadmap (docs/ROADMAP.md#<âncora>): <resultado aceitável>.
 Decisões já tomadas pelo operador: <...>. O que não presumir: <...>.
-Estado medido: HEAD <sha>, site serve <sha>, CI <verde/vermelho>, árvore <limpa/suja>.
-Confirmar com `tools/estado.sh --ci`: medição anterior não é verificação.
+Estado medido: HEAD <sha>, site serve <sha>, CI <verde/vermelho>; confirmar com `tools/estado.sh --ci`.
+A cada commit, medir-se (`get_session` sem id): 200 mil tokens, 40 pontos ou compactou, parar e passar adiante.
 
 Ler: AGENTS.md; protocolo §Começar, §Verificar, §Documentar, §Revisar,
 §Publicar; guia <sistema> §<seções>; <arquivos de código>. Não ler: acervo inteiro, material passado.
