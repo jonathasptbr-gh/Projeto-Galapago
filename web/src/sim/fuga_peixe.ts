@@ -1,8 +1,9 @@
 /**
- * R25: a FUGA DO PEIXE. Assustado, ele nada pela água até um feixe de juncos
- * e some dentro dele; sem junco ao alcance, vai para o fundo ou para a sombra
- * de uma copa. O caminho nunca cruza o seco. Até onde ele vai é do
- * temperamento dele (`temperamentoDoPeixe`): a maioria se esconde perto.
+ * R25: a FUGA DO PEIXE. Assustado, ele nada pela água até um esconderijo e
+ * some dentro dele: um feixe de juncos, o vão entre duas pedras grandes ou,
+ * só no lago, a água funda. Sem esconderijo ao alcance ele nada para longe, à
+ * vista. O caminho nunca cruza o seco. Até onde ele vai é do temperamento
+ * dele (`temperamentoDoPeixe`): a maioria se esconde perto.
  *
  * A água em volta da casa é lida uma vez, de dentro para fora e em partes
  * (`mapearFuga`): cada quadro lê um pouco, e o susto usa o que já houver.
@@ -19,8 +20,12 @@ export interface AguaDaFuga {
   prof(x: number, z: number): number;
   borda?(x: number, z: number): number;
   junco(x: number, z: number, raio: number): { x: number; z: number } | null;
-  copa?(x: number, z: number, raio: number): { x: number; z: number; raio: number } | null;
+  /** O ponto é água de lago (não de rio nem de poça)? */
+  lago?(x: number, z: number): boolean;
+  /** As pedras que barram a até `raio` m do ponto. */
+  pedras?(x: number, z: number, raio: number): PedraNaAgua[];
 }
+export interface PedraNaAgua { x: number; z: number; raio: number }
 interface Ponto { x: number; z: number }
 
 /** Os números da fuga (`peixe_rio` de `dados/microfauna.json`). */
@@ -72,11 +77,21 @@ export interface MapaDeFuga {
   /** O caminho (m) desde a primeira. */
   anda: Float32Array;
   fundo: Float32Array;
+  /** 1 onde o fundo do lago esconde (`FUNDO_QUE_ESCONDE`). */
+  some: Uint8Array;
   /** As células alcançadas, da mais perto à mais longe. */
   ordem: number[];
   /** Os pés de junco na água: o ponto, a célula dele, o fundo ali e quantos há no feixe (com ele). */
   juncos: { x: number; z: number; celula: number; fundo: number; pes: number }[];
 }
+
+/**
+ * Daqui (m) para o fundo o peixe do lago mal se vê: a lâmina deixa passar
+ * menos de um quarto do verde do leito e quase nada do vermelho (`agua.absorcao` de `estilo.json`).
+ */
+export const FUNDO_QUE_ESCONDE = 1;
+/** A pedra que esconde tem ao menos este raio (m), e o vão entre duas mede de `[0]` a `[1]` m. */
+export const PEDRA_QUE_ESCONDE = 0.45, VAO_QUE_ESCONDE = [0.1, 0.9] as const;
 
 /** Quantas leituras valem a água de uma célula e um ladrilho novo de junco (as de `LEITURAS`, em `microfauna.ts`). */
 const LE_AGUA = 2, LE_JUNCO = 10;
@@ -112,7 +127,7 @@ export function mapaDeFuga(x: number, z: number, D: DefsFuga): MapaDeFuga {
   const r = Math.ceil(D.esconde_m), lado = 2 * r + 1;
   return {
     x0: Math.floor(x) - r, z0: Math.floor(z) - r, lado, pai: new Int16Array(lado * lado).fill(-1), anda: new Float32Array(lado * lado),
-    fundo: new Float32Array(lado * lado), ordem: [], juncos: [],
+    fundo: new Float32Array(lado * lado), some: new Uint8Array(lado * lado), ordem: [], juncos: [],
   };
 }
 
@@ -135,6 +150,7 @@ export function* mapearFuga(mapa: MapaDeFuga, m: AguaDaFuga, D: DefsFuga): Gener
     const c = ordem[k];
     const { x, z } = centro(mapa, c);
     mapa.fundo[c] = m.prof(x, z);
+    if (mapa.fundo[c] >= FUNDO_QUE_ESCONDE && m.lago?.(x, z)) mapa.some[c] = 1;
     const ladrilho = `${Math.floor(x / LADO_LADRILHO_BEIRA)},${Math.floor(z / LADO_LADRILHO_BEIRA)}`;
     let leu = 0;
     if (!ladrilhos.has(ladrilho)) {
@@ -224,7 +240,7 @@ function ramo(mapa: MapaDeFuga, de: number, ate: number): number[] {
 
 /** Só há água de `p` a `q` (sem contar o próprio `p`)? */
 export function trechoMolhado(m: AguaDaFuga, p: Ponto, q: Ponto): boolean {
-  const n = Math.ceil(Math.hypot(q.x - p.x, q.z - p.z) / 0.5);
+  const n = Math.ceil(Math.hypot(q.x - p.x, q.z - p.z) / 0.25);
   for (let k = 1; k <= n; k++) if (m.prof(p.x + ((q.x - p.x) * k) / n, p.z + ((q.z - p.z) * k) / n) <= MOLHADO) return false;
   return true;
 }
@@ -254,27 +270,82 @@ export function rotaPelaAgua(mapa: MapaDeFuga, m: AguaDaFuga, de: Ponto, ate: Po
   return rota;
 }
 
-/** Para onde o peixe foge: os pontos do caminho, o último o esconderijo; `junco` diz se é dentro de um feixe. */
-export interface Fuga { rota: Ponto[]; junco: boolean }
+/** Onde ele some. */
+export type Esconderijo = 'junco' | 'pedras' | 'fundo';
+/** Para onde o peixe foge: os pontos do caminho; no último ele se esconde (`onde`) ou, sem esconderijo (`null`), segue à vista. */
+export interface Fuga { rota: Ponto[]; onde: Esconderijo | null; cercado?: true }
 
-/** O quanto (m de nota) vale a sombra de uma copa, e cada metro de caminho a menos ou a mais que o alcance dele. */
-const SOMBRA = 3, FORA_DO_ALCANCE = 0.5;
+/** O quanto (m de nota) vale cada metro de caminho a menos ou a mais que o alcance dele. */
+const FORA_DO_ALCANCE = 0.5;
 /** Sem lugar no alcance, ele tenta mais longe, tantas vezes o alcance de cada vez. */
 const ALARGA = 1.6;
+/** O que ele nada ao menos (m) numa arrancada à vista, e quanto (m) ela o deixa mais longe dela. */
+const ARRANCADA_MIN = 1.5, GANHO_MIN = 1.5;
+/** Quantos lugares ele prova, e a que distância (m) de um que não deu fica o próximo. */
+const PROVAS = 12, OUTRO_LUGAR_M = 2;
 
 /**
  * A fuga de quem está em `de` com ela em `ela`, até `alcance` m de caminho. O
- * feixe melhor é longe dela, cheio, em água funda e perto do alcance dele, e
- * o caminho não passa por ela; `fase` (0–1) espalha o cardume pelos pés do
- * feixe. Sem feixe ali, o fundo ou a sombra; sem nada, o alcance se alarga.
- * Cercado, mergulha onde está.
+ * feixe ou vão melhor é longe dela, em água funda e perto do alcance dele, e
+ * o caminho não passa por ela; `fase` (0–1) espalha o cardume. Sem eles, o
+ * fundo do lago; sem nada, o alcance se alarga. Sem esconderijo nenhum, nada
+ * para longe; cercado, dispara por um lado (`disparar`).
  */
 export function escolherFuga(mapa: MapaDeFuga, m: AguaDaFuga, de: Ponto, ela: Ponto, fase: number, D: DefsFuga, alcance: number): Fuga {
+  const vaos = vaosDePedra(m, de, D.esconde_m);
   for (let ate = alcance; ; ate *= ALARGA) {
-    const f = fugaAte(mapa, m, de, ela, fase, D, Math.min(ate, D.esconde_m));
+    const f = fugaAte(mapa, m, de, ela, fase, D, Math.min(ate, D.esconde_m), vaos);
     if (f) return f;
-    if (ate >= D.esconde_m) return { rota: [{ x: de.x, z: de.z }], junco: false };
+    if (ate < D.esconde_m) continue;
+    const longe = nadarParaLonge(mapa, m, de, ela);
+    return longe ? { rota: longe, onde: null } : { rota: disparar(mapa, m, de, ela), onde: null, cercado: true };
   }
+}
+
+/** Os vãos com água entre duas pedras grandes a até `raio` m de `de`. */
+export function vaosDePedra(m: AguaDaFuga, de: Ponto, raio: number): Ponto[] {
+  const pedras = (m.pedras?.(de.x, de.z, raio) ?? []).filter((p) => p.raio >= PEDRA_QUE_ESCONDE), vaos: Ponto[] = [];
+  pedras.forEach((p, k) => {
+    for (const q of pedras.slice(k + 1)) {
+      const d = Math.hypot(q.x - p.x, q.z - p.z), vao = d - p.raio - q.raio;
+      if (vao < VAO_QUE_ESCONDE[0] || vao > VAO_QUE_ESCONDE[1]) continue;
+      const u = (p.raio + vao / 2) / d, meio = { x: p.x + (q.x - p.x) * u, z: p.z + (q.z - p.z) * u };
+      if (nadavel(m, meio.x, meio.z)) vaos.push(meio);
+    }
+  });
+  return vaos;
+}
+
+/** O caminho para a água mais longe dela, sem passar por ela; `null`: nenhuma o deixa bem mais longe do que já está. */
+function nadarParaLonge(mapa: MapaDeFuga, m: AguaDaFuga, de: Ponto, ela: Ponto): Ponto[] | null {
+  const agora = Math.hypot(de.x - ela.x, de.z - ela.z);
+  return arrancar(mapa, m, de, ela, folgaDela(agora), agora + GANHO_MIN);
+}
+
+/** Cercado: a arrancada para o lado mais longe dela, rente a ela se preciso. Numa poça sem espaço, fica onde está. */
+export function disparar(mapa: MapaDeFuga, m: AguaDaFuga, de: Ponto, ela: Ponto): Ponto[] {
+  return arrancar(mapa, m, de, ela, 0.4, 0) ?? arrancar(mapa, m, de, ela, 0, 0) ?? [{ x: de.x, z: de.z }];
+}
+
+function arrancar(mapa: MapaDeFuga, m: AguaDaFuga, de: Ponto, ela: Ponto, folga: number, aoMenos: number): Ponto[] | null {
+  const pontos = mapa.ordem.map((c) => {
+    const p = centro(mapa, c), d = Math.hypot(p.x - ela.x, p.z - ela.z);
+    return { ...p, nota: d < aoMenos || Math.hypot(p.x - de.x, p.z - de.z) < ARRANCADA_MIN ? -Infinity : d };
+  });
+  return provar(pontos, OUTRO_LUGAR_M, (p) => rotaPelaAgua(mapa, m, de, p, ela, folga))?.rota ?? null;
+}
+
+/** O melhor lugar da lista com caminho; cada prova fica a mais de `separa` m das que não deram. */
+function provar<T extends Ponto & { nota: number }>(lista: T[], separa: number, rotaAte: (p: T) => Ponto[] | null): { ponto: T; rota: Ponto[] } | null {
+  const naoDeu: T[] = [];
+  for (const p of lista.sort((a, b) => b.nota - a.nota)) {
+    if (p.nota === -Infinity || naoDeu.length >= PROVAS) return null;
+    if (naoDeu.some((q) => Math.hypot(q.x - p.x, q.z - p.z) < separa)) continue;
+    const rota = rotaAte(p);
+    if (rota) return { ponto: p, rota };
+    naoDeu.push(p);
+  }
+  return null;
 }
 
 /** O caminho (m) de `de`, seguido de cada ponto da `rota`. */
@@ -282,9 +353,7 @@ function comprimento(de: Ponto, rota: readonly Ponto[]): number {
   return rota.reduce((s, p, k) => s + Math.hypot(p.x - (rota[k - 1] ?? de).x, p.z - (rota[k - 1] ?? de).z), 0);
 }
 
-function fugaAte(mapa: MapaDeFuga, m: AguaDaFuga, de: Ponto, ela: Ponto, fase: number, D: DefsFuga, alcance: number): Fuga | null {
-  const a = celulaEm(mapa, de.x, de.z);
-  if (a < 0) return null;
+function fugaAte(mapa: MapaDeFuga, m: AguaDaFuga, de: Ponto, ela: Ponto, fase: number, D: DefsFuga, alcance: number, vaos: readonly Ponto[]): Fuga | null {
   const folga = folgaDela(Math.hypot(de.x - ela.x, de.z - ela.z));
   const nota = (x: number, z: number, fundo: number, pesoDoFundo: number): number => {
     const d = Math.hypot(x - ela.x, z - ela.z), reto = Math.hypot(x - de.x, z - de.z);
@@ -296,29 +365,22 @@ function fugaAte(mapa: MapaDeFuga, m: AguaDaFuga, de: Ponto, ela: Ponto, fase: n
     const rota = rotaPelaAgua(mapa, m, de, p, ela, folga);
     return rota && comprimento(de, rota) <= 1.25 * alcance ? rota : null;
   };
-  const tentar = <T extends Ponto & { nota: number }>(lista: T[]): { ponto: T; rota: Ponto[] } | null => {
-    lista.sort((p, q) => q.nota - p.nota);
-    for (const p of lista.slice(0, 12)) {
-      if (p.nota === -Infinity) return null;
-      const rota = rotaAte(p);
-      if (rota) return { ponto: p, rota };
-    }
-    return null;
-  };
-  const feixe = tentar(mapa.juncos.map((j) => ({ x: j.x, z: j.z, nota: nota(j.x, j.z, j.fundo, 4) + 3 * Math.min(1, j.pes / CHEIO) })));
   /** O cardume se espalha: a fase escolhe um dos pontos a até `raio` m do melhor. */
-  const espalhar = (melhor: { ponto: Ponto; rota: Ponto[] }, pontos: Ponto[], raio: number): Ponto[] => {
+  const espalhar = (melhor: { ponto: Ponto; rota: Ponto[] }, pontos: readonly Ponto[], raio: number): Ponto[] => {
     const perto = pontos.filter((q) => Math.hypot(q.x - melhor.ponto.x, q.z - melhor.ponto.z) <= raio);
     const dele = perto[Math.floor(fase * perto.length) % perto.length];
     return (dele && rotaAte(dele)) || melhor.rota;
   };
-  if (feixe) return { rota: espalhar(feixe, mapa.juncos, FEIXE_M), junco: true };
-  const copa = m.copa?.(de.x, de.z, alcance);
-  const aguas = mapa.ordem.map((c) => {
+  const abrigos = [
+    ...mapa.juncos.map((j) => ({ x: j.x, z: j.z, onde: 'junco' as const, nota: nota(j.x, j.z, j.fundo, 4) + 3 * Math.min(1, j.pes / CHEIO) })),
+    ...vaos.map((v) => ({ x: v.x, z: v.z, onde: 'pedras' as const, nota: nota(v.x, v.z, m.prof(v.x, v.z), 4) + 3 })),
+  ];
+  const abrigo = provar(abrigos, 0, rotaAte);
+  if (abrigo) return { rota: abrigo.ponto.onde === 'junco' ? espalhar(abrigo, mapa.juncos, FEIXE_M) : abrigo.rota, onde: abrigo.ponto.onde };
+  const fundos = mapa.ordem.filter((c) => mapa.some[c]).map((c) => {
     const p = centro(mapa, c);
-    return { ...p, nota: nota(p.x, p.z, mapa.fundo[c], 8) + (copa && Math.hypot(p.x - copa.x, p.z - copa.z) < copa.raio ? SOMBRA : 0) };
+    return { ...p, nota: nota(p.x, p.z, mapa.fundo[c], 8) };
   });
-  const fundo = tentar(aguas);
-  // (o cardume se espalha no fundo ou na sombra, sem ir ao raso do lado)
-  return fundo && { rota: espalhar(fundo, aguas.filter((p) => p.nota > fundo.ponto.nota - 2), 1.5), junco: false };
+  const fundo = provar(fundos, OUTRO_LUGAR_M, rotaAte);
+  return fundo && { rota: espalhar(fundo, fundos.filter((p) => p.nota > fundo.ponto.nota - 2), 1.5), onde: 'fundo' };
 }

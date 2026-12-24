@@ -1863,6 +1863,16 @@ const mundoMicro: MundoMicroView = {
     return melhor;
   },
   bioma: (x, z) => (mapaJanela ? biomaNoPonto(x, z, mapaJanela.semente) : 'planicie'),
+  lago: (x, z) => !!mapaJanela && aguaComBordaEm(x, z, mapaJanela.semente).agua?.tipo === 'lago',
+  // As pedras grandes na água: o peixe se esconde no vão entre duas.
+  pedras: (x, z, raio) => {
+    if (!mundo) return [];
+    const p = simDeMundo(x, z);
+    return colisoresDe(mundo).perto(p, p, raio * PX).filter((c) => c.tipo === 'pedra').map((c) => {
+      const l = localDe(c.a);
+      return { x: l.x, z: l.y, raio: c.raio / PX };
+    });
+  },
   // B51d: a corrente do rio (a desenhada: rápida no meio, parada na beira); fora do rio (lago, poça da várzea), nenhuma.
   corrente: (x, z) => {
     if (!mapaJanela) return null;

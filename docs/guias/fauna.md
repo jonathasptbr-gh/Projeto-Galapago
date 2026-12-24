@@ -26,7 +26,7 @@ Dados: `microfauna.json`
 | rato | campo e mata | bote ou corrida | a toca, um disco escuro |
 | pássaro | campo, beira e mata, no chão ou na copa | bote ou corrida | voa e pousa longe, à vista |
 | sapo | margem aberta | bote ou corrida | a água, onde mergulha |
-| peixe | raso do lago e do rio | bote ou corrida | um feixe de juncos, quase sempre perto; senão, o fundo ou a sombra |
+| peixe | raso do lago e do rio | bote ou corrida | juncos, quase sempre perto, o vão entre pedras grandes ou o fundo do lago |
 
 - **Susto:** só ela andando perto (`susto_m`) ou quase encostada. Parada, ou no ar, não assusta. A caminhada não pega ninguém que foge; nadando, nada se pega.
 - **Pássaro no alto:** só se pega o que está ao alcance do pulo dela na fase (`alcance_corpo_m` soma o corpo). Na copa ou no alto do voo, nem o bote nem a mira o alcançam; saindo do chão ou pousando, sim.
@@ -100,11 +100,11 @@ Arquivos: `sim/fuga_peixe.ts`, `sim/agua_editada.ts`
 **Peixe** (bloco `peixe_rio` e `raso_*`):
 
 - **No lago** nada em volta da casa, no raso, afastado da beira visível, com um arranque de vez em quando. Pode vir em cardume. **No rio** fica parado contra a corrente forte, com a cauda na velocidade da água e o cardume em fila; no rio calmo nada como no lago.
-- **Assustado,** nada pela água, sem cortar pela terra nem passar por ela, até um feixe de juncos. Prefere o cheio, longe dela e fundo. Desce chegando e só some dentro dele.
+- **Assustado,** nada pela água, sem cortar pela terra nem passar por ela, até um **esconderijo**, e só some dentro dele: um feixe de juncos (prefere o cheio, longe dela), o vão entre duas pedras grandes (`PEDRA_QUE_ESCONDE`, `VAO_QUE_ESCONDE`) ou, só no lago, água de `FUNDO_QUE_ESCONDE` ou mais.
 - **Temperamento** (`temperamentoDoPeixe`): a semente do peixe diz até onde ele vai (a maioria perto, poucos longe), quando se assusta, a demora e a velocidade. A cada susto só o alcance varia um pouco.
-- **Sem juncos ao alcance dele,** some no fundo ou na sombra ali perto; sem isso, o alcance alarga até `esconde_m`; cercado, mergulha onde está. Se ela lhe corta o caminho (`cortaACaminho`), escolhe outro, até `DESVIOS_SEGUIDOS` vezes, e mergulha. Se a água seca, também escolhe outro.
+- **Sem esconderijo até `esconde_m`,** nada para longe, de trecho em trecho (`lerAdiante`), até achar um ou sair da vista; sem saída, fica à vista. Se ela lhe corta o caminho (`cortaACaminho`), escolhe outro, até `DESVIOS_SEGUIDOS` vezes, e dispara por um lado.
 - **O mapa da fuga** (`mapearFuga`) é um por célula, lido aos poucos quando ela se aproxima, com o que sobra do limite de leituras do quadro.
-- **Volta** nadando para casa, com ela longe da casa e do esconderijo. Aparece aos poucos, fundo e transparente. O pego some na hora.
+- **Volta** nadando para casa, com ela longe da casa e dele; se casa ficou longe demais, passa a morar ali. Aparece aos poucos, fundo e transparente. O pego some na hora.
 
 **Sapo:** fica na margem de lama ou cascalho, com água visível perto; sem margem aberta, na linha d'água ao lado do junco. Sem os dois, a célula não tem sapo. Dá um pulinho de vez em quando.
 
@@ -119,7 +119,7 @@ Arquivos: `sim/fuga_peixe.ts`, `sim/agua_editada.ts`
 
 Arranque, fuga e mergulho abrem **ondas na lâmina**, na mesma ondulação do [rastro](agua.md#rastro-e-obstáculos) (`ONDA_MICRO`).
 
-**Conferir:** ⚙ › TELEPORTE › LUGARES › **LEVAR À ÁGUA COM PEIXES**, **LEVAR AO PEIXE NO RIO** e **LEVAR AO SAPO NA LAMA**. Testes `b51_agua_micro.test.ts`, `b51c_peixes_sapos.test.ts`, `b51d_peixes_rio.test.ts`, `r25_fuga_peixe.test.ts`, `cb6_bichos.test.ts` e `b63_agua_mudou.test.ts`.
+**Conferir:** ⚙ › TELEPORTE › LUGARES › **LEVAR À ÁGUA COM PEIXES**, **LEVAR AO PEIXE NO RIO** e **LEVAR AO SAPO NA LAMA**. Testes `b51_agua_micro`, `b51c_peixes_sapos`, `b51d_peixes_rio`, `r25_fuga_peixe`, `bg2_peixe_esconde`, `cb6_bichos` e `b63_agua_mudou`.
 
 **Armadilhas:**
 

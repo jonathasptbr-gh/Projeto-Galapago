@@ -4,7 +4,7 @@ import aguaJson from '../../dados/agua.json';
 import { NADO, criarMicrofaunaView, type MundoMicroView } from '../src/microfauna_view';
 import { campoAguaDaJanela, origemDoSelo } from '../src/mundo_chunks';
 import { biomaNoPonto } from '../src/sim/flora_f2';
-import { escolherFuga, mapaDeFuga, mapearFuga, rotaPelaAgua, temperamentoDoPeixe, trechoMolhado, type AguaDaFuga, type MapaDeFuga } from '../src/sim/fuga_peixe';
+import { FUNDO_QUE_ESCONDE, escolherFuga, mapaDeFuga, mapearFuga, rotaPelaAgua, temperamentoDoPeixe, trechoMolhado, type AguaDaFuga, type MapaDeFuga } from '../src/sim/fuga_peixe';
 import { juncoMaisPerto } from '../src/sim/mapa/abrigo_junco';
 import { gerarJanela } from '../src/sim/mapa/janela';
 import { aguaComBordaEm } from '../src/sim/mapa/relevo';
@@ -42,7 +42,7 @@ describe('R25 — o peixe foge para longe, até um feixe de juncos', () => {
     const mapa = lido(m, 4, 3), fins = new Set<string>();
     for (const fase of [0, 0.3, 0.6, 0.9]) {
       const f = escolherFuga(mapa, m, { x: 4, z: 3 }, { x: 6.5, z: 1 }, fase, D, D.esconde_m);
-      expect(f.junco).toBe(true);
+      expect(f.onde).toBe('junco');
       expect(Math.hypot(fim(f.rota).x - 5, fim(f.rota).z - 11)).toBeLessThan(0.5);
       fins.add(`${fim(f.rota).x},${fim(f.rota).z}`);
     }
@@ -64,21 +64,30 @@ describe('R25 — o peixe foge para longe, até um feixe de juncos', () => {
     expect(naAgua(m, de, f.rota)).toBe(true);
   });
 
-  it('o caminho não passa por ela; cercado, mergulha onde está', () => {
+  it('o caminho não passa por ela; cercado, dispara por um lado, à vista', () => {
     const corrego = comJuncos((_x, z) => (Math.abs(z) < 1 ? 0.3 : 0), [...feixe(9, 0), ...feixe(-6, 0)]), de = { x: 0, z: 0 };
     // Ela no meio do córrego, entre ele e o feixe da direita: vai para o da esquerda.
     expect(fim(escolherFuga(lido(corrego, 0, 0), corrego, de, { x: 2, z: 0 }, 0, D, D.esconde_m).rota).x).toBeLessThan(-5);
-    const poca = comJuncos((x, z) => (Math.hypot(x, z) < 1.5 ? 0.2 : 0), []);
+    const poca = comJuncos((x, z) => (Math.hypot(x, z) < 2.5 ? 0.2 : 0), []);
     const f = escolherFuga(lido(poca, 0, 0), poca, de, { x: 1, z: 0 }, 0, D, D.esconde_m);
-    expect(f).toEqual({ rota: [de], junco: false });
+    expect(f.onde).toBeNull();
+    expect(fim(f.rota).x).toBeLessThan(0);
+    // Sem um metro e meio de água para onde ir, fica onde está.
+    const pocinha = comJuncos((x, z) => (Math.hypot(x, z) < 0.8 ? 0.2 : 0), []);
+    expect(escolherFuga(lido(pocinha, 0, 0), pocinha, de, { x: 1, z: 0 }, 0, D, D.esconde_m).rota).toEqual([de]);
   });
 
-  it('sem junco ao alcance: o ponto mais fundo e longe dela', () => {
-    const m = comJuncos((x) => (x < 0 ? 0 : Math.min(1, 0.1 + x * 0.1)), []), de = { x: 2, z: 0 };
+  it('no lago, sem junco ao alcance: some só onde a água é funda, longe dela', () => {
+    const m = { ...comJuncos((x) => (x < 0 ? 0 : Math.min(1.4, 0.1 + x * 0.12)), []), lago: () => true }, de = { x: 2, z: 0 };
     const f = escolherFuga(lido(m, 2, 0), m, de, { x: 0, z: 0 }, 0.4, D, D.esconde_m);
-    expect(f.junco).toBe(false);
-    expect(fim(f.rota).x).toBeGreaterThan(8);
-    expect(m.prof(fim(f.rota).x, 0)).toBeGreaterThan(0.85);
+    expect(f.onde).toBe('fundo');
+    expect(m.prof(fim(f.rota).x, 0)).toBeGreaterThanOrEqual(FUNDO_QUE_ESCONDE);
+    // A mesma água num rio, ou o lago raso: não some, vai para longe dela.
+    for (const outra of [{ ...m, lago: () => false }, { ...m, prof: (x: number) => Math.min(0.9, m.prof(x, 0)) }]) {
+      const g = escolherFuga(lido(outra, 2, 0), outra, de, { x: 0, z: 0 }, 0.4, D, D.esconde_m);
+      expect(g.onde).toBeNull();
+      expect(Math.hypot(fim(g.rota).x, fim(g.rota).z)).toBeGreaterThan(8);
+    }
     expect(temFeixe(m, 2, 0)).toBe(false);
     // O cardume se espalha também ali.
     expect(new Set([0, 0.3, 0.6, 0.9].map((fase) => JSON.stringify(fim(escolherFuga(lido(m, 2, 0), m, de, { x: 0, z: 0 }, fase, D, D.esconde_m).rota)))).size).toBeGreaterThan(1);
@@ -246,7 +255,11 @@ describe('R25 — os casos vizinhos da fuga', () => {
     expect(b.rota).not.toBeNull();
     seco = true;
     muda.aguaDaFugaMudou(6.5, 0, m);
-    expect(b.estado).toBe('escondido');
+    expect(b.estado).toBe('fugindo');
+    rodar(10, ela(-16, 0), 'escondido');
+    expect(Math.min(Math.hypot(b.x - 10, b.z), Math.hypot(b.x - 3, b.z - 7))).toBeLessThan(0.5);
+    seco = false;
+    muda.aguaDaFugaMudou(6.5, 0, m);
     rodar(40, ela(-16, 0), 'livre');
     rodar(20, ela(-16, 0));
     expect(Math.hypot(b.x - 2, b.z)).toBeLessThan(0.01);
@@ -274,22 +287,28 @@ describe('CB7 — o temperamento de cada peixe', () => {
     expect(new Set(peixes.map((f) => temperamentoDoPeixe(f, 1, D).velocidade)).size).toBeGreaterThan(1900);
   });
 
-  it('sem junco no alcance ele fica no fundo ou na sombra perto, em vez de atravessar até o junco longe', () => {
-    const lago = (x: number): number => (x < 0 ? 0 : 0.3), de = { x: 3, z: 0 }, dela = { x: 0.5, z: 0 };
-    const m = comJuncos(lago, feixe(12, 0)), mapa = lido(m, 3, 0);
-    expect(escolherFuga(mapa, m, de, dela, 0.5, D, 11).junco).toBe(true);
+  it('com fundo de lago no alcance ele fica perto, em vez de atravessar até o junco longe; a sombra da copa não esconde', () => {
+    const de = { x: 3, z: 0 }, dela = { x: 0.5, z: 0 };
+    const m = { ...comJuncos((x) => (x < 0 ? 0 : x > 4 ? 1.2 : 0.3), feixe(12, 0)), lago: () => true }, mapa = lido(m, 3, 0);
+    expect(escolherFuga(mapa, m, de, dela, 0.5, D, 11).onde).toBe('junco');
     const perto = escolherFuga(mapa, m, de, dela, 0.5, D, 2.5);
-    expect(perto.junco).toBe(false);
+    expect(perto.onde).toBe('fundo');
     expect(Math.hypot(fim(perto.rota).x - 3, fim(perto.rota).z)).toBeLessThan(3.2);
-    // Um poço fundo de um lado e a copa do outro: cada um chama, sem o outro.
-    const poco = comJuncos((x, z) => (x < 0 ? 0 : z > 1 && x < 5 ? 0.9 : 0.3), []);
-    expect(fim(escolherFuga(lido(poco, 3, 0), poco, de, dela, 0.5, D, 2.5).rota).z).toBeGreaterThan(0.9);
-    const sombra = { ...m, copa: () => ({ x: 3, z: -3, raio: 2, topo: 3 }) };
-    const f = fim(escolherFuga(mapa, sombra, de, dela, 0, D, 2.5).rota);
-    expect(Math.hypot(f.x - 3, f.z + 3)).toBeLessThan(2.5);
+    const sombra = { ...comJuncos((x) => (x < 0 ? 0 : 0.3), []), lago: () => true, copa: () => ({ x: 3, z: -3, raio: 2, topo: 3 }) };
+    expect(escolherFuga(lido(sombra, 3, 0), sombra, de, dela, 0, D, 2.5).onde).toBeNull();
   });
 
-  it('sem nada no alcance, alarga; dois peixes assustados juntos não saem iguais', () => {
+  it('no rio, some no vão entre duas pedras grandes; pedra miúda, sozinha ou longe da outra não esconde', () => {
+    const rio = (pedras: { x: number; z: number; raio: number }[]) => ({ ...comJuncos((_x, z) => (Math.abs(z) < 2 ? 0.4 : 0), []), pedras: () => pedras });
+    const de = { x: 0, z: 0 }, dela = { x: -2.5, z: 0 };
+    const vai = (pedras: { x: number; z: number; raio: number }[]) => { const m = rio(pedras); return escolherFuga(lido(m, 0, 0), m, de, dela, 0, D, D.esconde_m); };
+    const f = vai([{ x: 6, z: -0.8, raio: 0.6 }, { x: 6, z: 0.8, raio: 0.6 }]);
+    expect(f.onde).toBe('pedras');
+    expect(fim(f.rota)).toMatchObject({ x: 6, z: 0 });
+    for (const nao of [[{ x: 6, z: 0, raio: 0.9 }], [{ x: 6, z: -0.4, raio: 0.2 }, { x: 6, z: 0.4, raio: 0.2 }], [{ x: 6, z: -1.5, raio: 0.6 }, { x: 6, z: 1.5, raio: 0.6 }]]) expect(vai(nao).onde).toBeNull();
+  });
+
+  it('sem nada no alcance, vai longe; dois peixes assustados juntos não saem iguais', () => {
     // Uma língua estreita de água: ela perto demais de tudo o que há a 2 m.
     const canal = comJuncos((_x, z) => (Math.abs(z) < 1 ? 0.3 : 0), []), de = { x: 0, z: 0 };
     const f = fim(escolherFuga(lido(canal, 0, 0), canal, de, { x: -0.9, z: 0 }, 0, D, 1.5).rota);
@@ -340,8 +359,8 @@ describe('CB7 — o temperamento no jogo (`passo`, `abalo`, a mira do bote)', ()
   it('a volta comprida não cabe no alcance curto: ele não contorna a terra até o junco do outro lado', () => {
     const m = comJuncos((x, z) => (x < 0 || (x >= 4 && x < 4.6 && z < 5 && z > -9) ? 0 : 0.4), feixe(5.2, 0));
     const f = (a: number) => escolherFuga(lido(m, 3, 0), m, { x: 3, z: 0 }, longe, 0.5, D, a);
-    expect(f(3).junco).toBe(false);
-    expect(f(D.esconde_m).junco).toBe(true);
+    expect(f(3).rota.length).toBeGreaterThan(0);
+    expect(f(D.esconde_m).onde).toBe('junco');
   });
 
   it('a demora e a velocidade são as dele, e a mira do bote acerta onde ele vai estar', () => {
@@ -374,7 +393,7 @@ describe('CB7 — o temperamento no jogo (`passo`, `abalo`, a mira do bote)', ()
   });
 
   it('o mesmo peixe, assustado de novo, vai um pouco mais ou um pouco menos longe', () => {
-    const m = comJuncos(lago, []), f = fases.find((q) => tem(q).alcance > 4 && tem(q).alcance < 5)!, { mf, b } = peixe(f, m), foi: number[] = [];
+    const m = { ...comJuncos((x) => (x < 0 ? 0 : x < 4 ? 0.4 : 1.2), []), lago: () => true }, f = fases.find((q) => tem(q).alcance > 4 && tem(q).alcance < 5)!, { mf, b } = peixe(f, m), foi: number[] = [];
     for (let n = 1; n <= 6; n++) {
       Object.assign(b, { estado: 'livre', x: 3, z: 0, rota: null });
       susto(mf, m);
@@ -410,7 +429,7 @@ describe('R25 — no mundo, em qualquer semente', () => {
         const f = escolherFuga(mapaDele, m, p, j, p.fase, D, D.esconde_m);
         expect(naAgua(m, p, f.rota)).toBe(true);
         n++;
-        if (f.junco) noJunco++;
+        if (f.onde === 'junco') noJunco++;
         if (Math.hypot(fim(f.rota).x - j.x, fim(f.rota).z - j.z) >= 5) longe++;
         const dele = temperamentoDoPeixe(p.fase, 1, D).alcance, g = escolherFuga(mapaDele, m, p, j, p.fase, D, dele);
         expect(naAgua(m, p, g.rota)).toBe(true);
