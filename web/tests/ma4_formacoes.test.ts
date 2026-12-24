@@ -88,9 +88,12 @@ describe('MA4: pináculos e arcos', () => {
     }
   });
 
-  it.each([[100, 0], [100, 1], [103, 0], [103, 1]])('semente %i, metade %i: nem o sub-bosque nasce dentro do pé de uma formação', (s, metade) => {
+  // Em quartos: no runner lento do CI a metade passava do prazo.
+  it.each([100, 103].flatMap((s) => [0, 1, 2, 3].map((q) => [s, q])))('semente %i, quarto %i: nem o sub-bosque nasce dentro do pé de uma formação', (s, quarto) => {
     MONTANHA.ligada = true;
-    for (const f of formacoesDaMontanha(s).filter((_, i) => i % 2 === metade)) {
+    const minhas = formacoesDaMontanha(s).filter((_, i) => i % 4 === quarto);
+    expect(minhas.length).toBeGreaterThan(0);
+    for (const f of minhas) {
       const { mapa, veg } = janelaComVegetacao(s, Math.round((f.x - 40) / 16) * 16, Math.round((f.z - 40) / 16) * 16, DENSIDADE_ARVORES_JOGO);
       // A pedra da própria montanha pode encostar no pé; a do sub-bosque, não.
       const dela = new Set(pedrasDaMontanha(f.x - 60, f.z - 60, f.x + 60, f.z + 60, s, chaoDe(s)).map((p) => `${p.x},${p.z}`));
