@@ -1,0 +1,28 @@
+name: Lentos
+
+# Os e2e demorados, chamados pelo web.yml depois do e2e rápido, sobre o MESMO build
+# (o artefato `web-dist` do run) e o mesmo commit. Não seguram a publicação: vermelho aqui
+# aparece no run e em `tools/estado.sh --ci`, e o dono do lote conserta ou reverte.
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  # Repartidos pelo tempo de cada teste (tools/e2e_partes.mjs): teste novo entra sozinho
+  # na parte mais leve. A conta roda 20 jobs ao mesmo tempo.
+  e2e:
+    name: e2e (${{ matrix.parte }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        parte: [1, 2, 3, 4, 5, 6, 7, 8]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/e2e
+        with:
+          lista: ${{ matrix.parte }}/${{ strategy.job-total }}
+          nome: ${{ matrix.parte }}

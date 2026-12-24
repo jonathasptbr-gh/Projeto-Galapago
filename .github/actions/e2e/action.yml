@@ -1,0 +1,71 @@
+name: E2E sobre o build do run
+description: Prepara o navegador, baixa o `web-dist` e roda uma lista do tools/e2e_partes.mjs
+inputs:
+  lista:
+    description: "`rapidos` ou `<parte>/<total>` dos lentos"
+    required: true
+  nome:
+    description: Nome do artefato de falha
+    required: true
+runs:
+  using: composite
+  steps:
+    - uses: pnpm/action-setup@v4
+      with:
+        version: 11
+    - uses: actions/setup-node@v4
+      with:
+        node-version-file: .nvmrc
+        cache: pnpm
+        cache-dependency-path: web/pnpm-lock.yaml
+    - name: Instalar
+      shell: bash
+      working-directory: web
+      run: pnpm install --frozen-lockfile
+    # O Chromium do Playwright só muda com a versão do pacote (lockfile).
+    - name: Cache do Chromium do Playwright
+      id: chromium
+      uses: actions/cache@v4
+      with:
+        path: ~/.cache/ms-playwright
+        key: playwright-${{ runner.os }}-${{ hashFiles('web/pnpm-lock.yaml') }}
+    - name: Instalar Chromium do Playwright
+      if: steps.chromium.outputs.cache-hit != 'true'
+      shell: bash
+      working-directory: web
+      run: pnpm exec playwright install chromium
+    # A imagem do runner já traz as bibliotecas (tem o Chrome). O `apt` só entra se faltar
+    # alguma: com o espelho lento ele levou 11 min e derrubou o run.
+    - name: Dependências do sistema do Chromium
+      shell: bash
+      working-directory: web
+      run: |
+        binarios=$(find ~/.cache/ms-playwright -type f \( -name chrome -o -name chrome-headless-shell -o -name headless_shell \))
+        test -n "$binarios"
+        faltam=$(ldd $binarios | grep 'not found' || true)
+        if [ -z "$faltam" ]; then echo 'nada a instalar'; exit 0; fi
+        echo "$faltam"
+        pnpm exec playwright install-deps chromium
+    - name: Baixar o build
+      uses: actions/download-artifact@v5
+      with:
+        name: web-dist
+        path: web/dist
+    - name: E2E ${{ inputs.lista }} (sobre o build do job build)
+      shell: bash
+      env:
+        LISTA: ${{ inputs.lista }}
+      run: |
+        node tools/e2e_partes.mjs "$LISTA" > "$RUNNER_TEMP/parte.txt"
+        cd web
+        pnpm exec playwright test --test-list "$RUNNER_TEMP/parte.txt"
+    - name: Evidências do navegador em caso de falha
+      if: failure()
+      uses: actions/upload-artifact@v7
+      with:
+        name: playwright-falha-${{ inputs.nome }}
+        path: |
+          web/test-results/
+          web/playwright-report/
+        retention-days: 7
+        if-no-files-found: ignore
