@@ -1,6 +1,6 @@
 /**
- * O KIT DE ROCHA: o bloco de faces planas de que são feitos os paredões
- * novos (`paredoes_novos`). Um prisma de contorno qualquer, com o topo plano e
+ * O KIT DE ROCHA: o bloco de faces planas de que é feita a montanha de
+ * pedra (`malha_pedra`). Um prisma de contorno qualquer, com o topo plano e
  * torto, as quinas chanfradas mais claras e o pé escuro; e o tufo que nasce
  * nele. Tudo vai para uma malha só, no formato das lajes (`laje_malha`), e sai
  * com elas numa chamada.
@@ -83,7 +83,12 @@ export function porBloco(m: MalhaKit, b: Bloco): void {
   }
   const cima: P3 = ny > 0 ? [nx, ny, nz] : [-nx, -ny, -nz];
   const anel = dentro.map((p) => vertice(m, p, cima, b.tom * 1.06, b.verde));
-  for (let i = 1; i + 1 < n; i++) daFace.push(anel[0], anel[i + 1], anel[i]);
+  // O leque sai de um canto; no contorno que entra em algum ponto, sai do meio.
+  const entra = dentro.some((p, i) => { const q = dentro[(i + 1) % n], r = dentro[(i + 2) % n]; return (q[0] - p[0]) * (r[2] - q[2]) - (q[2] - p[2]) * (r[0] - q[0]) < 0; });
+  if (entra) {
+    const meio = vertice(m, [mx, my, mz], cima, b.tom * 1.06, b.verde);
+    for (let i = 0; i < n; i++) daFace.push(meio, anel[(i + 1) % n], anel[i]);
+  } else for (let i = 1; i + 1 < n; i++) daFace.push(anel[0], anel[i + 1], anel[i]);
   for (let i = 0; i < n; i++) {
     const j = (i + 1) % n;
     const beira = (k: number): P3 => (dentro[k] === b.topo[k] ? b.topo[k] : [b.topo[k][0], b.topo[k][1] - 0.8 * b.chanfro, b.topo[k][2]]), a = beira(i), c = beira(j);

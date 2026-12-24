@@ -147,8 +147,8 @@ export const TESTES_LIGA_DESLIGA: readonly TesteLigaDesliga[] = [
     recarrega: true,
   },
   {
-    // PN1: a parede da montanha feita de blocos: colunas, fendas e patamares com capim.
-    botao: 'testeParedoesNovos', nome: 'PAREDÕES NOVOS', param: 'paredoesNovos', chave: 'galapago-teste-paredoes-novos-pn1',
+    // PN1: a montanha inteira de rocha, partida em blocos de três portes, com caminhos gramados do pé ao cume.
+    botao: 'testeParedoesNovos', nome: 'MONTANHA DE PEDRA', param: 'paredoesNovos', chave: 'galapago-teste-paredoes-novos-pn1',
     ler: () => PAREDOES_NOVOS.ligada, escrever: (on) => { PAREDOES_NOVOS.ligada = on; },
     recarrega: true,
   },

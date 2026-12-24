@@ -3,6 +3,7 @@ import { criarRochaDaMontanha } from './flora_detalhada';
 import { comSombraDeNuvens, type NuvensUniforms } from './nuvens';
 import { TAMANHO_CHUNK } from './sim/mapa/campo';
 import type { LoteLajes } from './sim/mapa/laje_malha';
+import { PAREDOES_NOVOS } from './sim/mapa/relevo_opcao';
 
 /**
  * AS LAJES GRANDES NA TELA (MA4d): uma malha por chunk, já pronta do Worker, no
@@ -12,6 +13,8 @@ import type { LoteLajes } from './sim/mapa/laje_malha';
 export function materialDasLajes(chao: Record<string, THREE.IUniform>, nuvens?: NuvensUniforms): THREE.MeshLambertMaterial {
   const mat = criarRochaDaMontanha(chao, true);
   mat.name = 'laje-montanha';
+  // Na montanha de pedra, o fundo de uma junta é rocha, e não o céu.
+  if (PAREDOES_NOVOS.ligada) mat.side = THREE.DoubleSide;
   if (nuvens) comSombraDeNuvens(mat, nuvens);
   return mat;
 }

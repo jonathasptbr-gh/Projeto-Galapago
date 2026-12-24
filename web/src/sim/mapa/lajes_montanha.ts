@@ -292,7 +292,7 @@ let mundoDosGrupos = Number.NaN;
 
 /** As lajes que podem tocar o retângulo `[x0, x1) × [z0, z1)`. */
 export function lajesNaArea(x0: number, z0: number, x1: number, z1: number, semente: number): Laje[] {
-  if (!MONTANHA.ligada) return [];
+  if (!MONTANHA.ligada || PAREDOES_NOVOS.ligada) return [];
   const m = primeiraMontanha(semente);
   if (Math.hypot(Math.max(x0 - m.x, 0, m.x - x1), Math.max(z0 - m.z, 0, m.z - z1)) >= RAIO_MACICO) return [];
   const mundo = 2 * chaveDoMundo(semente) + (PAREDOES_NOVOS.ligada ? 1 : 0);

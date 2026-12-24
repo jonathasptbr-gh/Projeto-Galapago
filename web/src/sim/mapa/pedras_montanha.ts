@@ -9,7 +9,8 @@ import { FECHA, VAO_DA_FORMACAO, fechaCanto, fechaPassagem, formacoesDaMontanha,
 import { PAREDOES_NOVOS } from './relevo_opcao';
 import { pedrasNaMargem, type MargemMontanha } from './margem_montanha';
 import { MONTANHA, RAIO_MACICO, primeiraMontanha, somaDaMontanha } from './montanha';
-import { aguaFixaEm, beiraDoAltoDoRelevo, granitoDoRelevo, rampaDoRelevo } from './relevo';
+import { pedraEm } from './montanha_pedra';
+import { LONGE_DO_RELEVO, aguaFixaEm, beiraDoAltoDoRelevo, granitoDoRelevo, rampaDoRelevo } from './relevo';
 import { desenhoNaDisputa, grupoDePedras, type Disputa } from './grupo_pedras';
 import { LONGE_DO_PASSO, travessiasNaArea, type Travessia } from './travessias_montanha';
 import { AFLORAMENTO, FUNDO_DO_ROCHEDO, ALTO_DO_DESENHO, LAJE, TOPO_DAGUA, TOPO_PASSO, type FormaPedra } from '../pedra_malha';
@@ -353,7 +354,7 @@ export function pedrasDaMontanha(
     // Rumo da descida.
     const dx = g > 0.02 ? -gx / g : Math.cos(giro), dz = g > 0.02 ? -gz / g : Math.sin(giro);
     // Os paredões novos são feitos dos próprios blocos.
-    if (g > PAREDE && PAREDOES_NOVOS.ligada) continue;
+    if (PAREDOES_NOVOS.ligada && (g > PAREDE || pedraEm(x, z, semente, LONGE_DO_RELEVO).bloco)) continue;
     if (g > PAREDE) {
       if (sorte < CHANCE.afloramento) {
         const p = afloramento(x, z, y, g, dx, dz, granitoDoRelevo(x, z, semente) > 0.5, h, relevo);

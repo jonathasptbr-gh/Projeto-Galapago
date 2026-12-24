@@ -13,6 +13,7 @@ import { ALTURA_JANELA, LARGURA_JANELA, sal } from './campo';
 import { clareirasPerto } from './clareiras';
 import { MONTANHA, RAIO_MACICO, chaveDoMundo, primeiraMontanha, somaDaMontanha } from './montanha';
 import { receberPlano, type Plano } from './paredoes';
+import { PAREDOES_NOVOS } from './relevo_opcao';
 import { distanciaDaAguaDoRelevo, granitoDoRelevo, planoDoRelevo, rampaDoRelevo, rampasDoRelevo } from './relevo';
 import { hash2, smoothstep } from './ruido';
 
@@ -107,7 +108,7 @@ function guardar(semente: number, f: readonly Formacao[]): readonly Formacao[] {
 
 /** As formações da montanha da semente. */
 export function formacoesDaMontanha(semente: number): readonly Formacao[] {
-  if (!MONTANHA.ligada) return NENHUMA;
+  if (!MONTANHA.ligada || PAREDOES_NOVOS.ligada) return NENHUMA;
   return memo.get(chaveDoMundo(semente)) ?? guardar(semente, [...arcos(semente), ...pinaculos(semente)]);
 }
 

@@ -8,7 +8,7 @@ export const RELEVO_NOVO = {
 };
 
 /**
- * A opção PAREDÕES NOVOS (⚙ › TESTES DA VERSÃO), desligada: a parede da montanha em blocos (`paredoes_novos`), com degraus no pé (`paredoes`).
+ * A opção MONTANHA DE PEDRA (⚙ › TESTES DA VERSÃO), desligada: a montanha inteira de rocha em blocos, com caminhos gramados do pé ao cume (`montanha_pedra`).
  * Muda chão, pedras e lajes: quem a troca recarrega o jogo, e o Worker recebe o mesmo valor.
  */
 export const PAREDOES_NOVOS = { ligada: false };

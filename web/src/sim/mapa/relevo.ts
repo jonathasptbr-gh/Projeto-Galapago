@@ -39,7 +39,8 @@ import {
 export type { AguaFixa, BocaRio, DecorMargem, HidroCelula, MargemViva } from './hidrografia';
 import type { PlantaBeira } from './beira_plantas';
 import { CHAO_MATA } from '../chao_mata';
-import { chaveDoMundo, comMontanha } from './montanha';
+import { MONTANHA, RAIO_MACICO, chaveDoMundo, comMontanha, primeiraMontanha } from './montanha';
+import { soloDoChunk } from './montanha_pedra';
 import { divisaDaMontanha, gigantesDaMontanha, eixosDasRampas, naRampaDaMontanha, paredaoEm, planoDaMontanha, type Gigante, type LongeDaAgua, type Plano } from './paredoes';
 import { granitoEm, type DivisaDasRochas } from './rochas_montanha';
 import { formasDoRelevo, type ChaoDeBase } from './relevo_formas';
@@ -182,6 +183,14 @@ const chaoComAgua = (x: number, z: number, semente: number): number =>
 const longeDaAgua: LongeDaAgua = Object.assign(
   (x: number, z: number, alcance: number, semente: number) => distanciaDaAguaEm(x, z, alcance, semente, baseJogo), { chao: chaoComAgua });
 
+/** O que a montanha de pedra lê do mundo. */
+export const LONGE_DO_RELEVO = longeDaAgua;
+/** O chão que se desenha num retângulo da montanha de pedra (`montanha_pedra.soloDoChunk`); `null` se ela não chega nele. */
+export function soloDaMontanha(x0: number, z0: number, largura: number, altura: number, r: number, semente: number): { vivo: Uint8Array; alto: Float32Array } | null {
+  const m = primeiraMontanha(semente);
+  if (!MONTANHA.ligada || Math.hypot(Math.max(x0 - m.x, 0, m.x - x0 - largura), Math.max(z0 - m.z, 0, m.z - z0 - altura)) >= RAIO_MACICO) return null;
+  return soloDoChunk(x0, z0, largura, altura, r, semente, longeDaAgua);
+}
 /** Distância (u, até `alcance`) à água no ponto, contínua (a `borda` de `aguaComBordaEm` acaba na caixa do rio). */
 export const distanciaDaAguaDoRelevo = (x: number, z: number, alcance: number, semente: number): number => longeDaAgua(x, z, alcance, semente);
 

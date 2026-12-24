@@ -31,6 +31,7 @@ import { MARGEM_MAX } from './sim/agua_margem';
 import { CANAIS_VIVA, laminaDoCampo, margemETetoDoCampo, tetoDoRecuo, vivaDoCampo, type LaminaAgua } from './sim/mapa/margem_chunk';
 import { LARGURA_BANCO } from './sim/mapa/hidrografia';
 import { MONTANHA } from './sim/mapa/montanha';
+import { soloDaMontanha } from './sim/mapa/relevo';
 import { PAREDOES_NOVOS } from './sim/mapa/relevo_opcao';
 import { SERRA_VIVA } from './sim/mapa/serra_viva';
 import { ALTO_DA_MONTANHA, COR_LAJE, COR_LAJE_ESCURA, ROCHA_MONTANHA_GLSL, UNIFORMS_ROCHAS, cosGraus } from './rocha_montanha_view';
@@ -163,7 +164,7 @@ export function geometriaTerrenoRelevo(c: ChunkRelevo): THREE.BufferGeometry {
   const lado = nx + 1;
   const total = lado * (nz + 1);
   const pos = new Float32Array(total * 3);
-  const indices = new Uint16Array(nx * nz * 6);
+  let indices = new Uint16Array(nx * nz * 6);
   for (let z = 0; z <= nz; z++) {
     for (let x = 0; x <= nx; x++) {
       const i = z * lado + x;
@@ -186,9 +187,26 @@ export function geometriaTerrenoRelevo(c: ChunkRelevo): THREE.BufferGeometry {
       }
     }
   }
+  let normais = c.normais;
+  const solo = PAREDOES_NOVOS.ligada ? soloDaMontanha(campo.origem[0], campo.origem[1], campo.largura, campo.altura, r, c.semente) : null;
+  if (solo) {
+    // Onde há rocha, o chão não se desenha; na borda ele entra por baixo do bloco, à altura do caminho.
+    const { vivo, alto } = solo, fica: number[] = [];
+    for (let i = 0; i < total; i++) if (!vivo[i] && alto[i] === alto[i]) pos[i * 3 + 1] = alto[i] - 0.03;
+    for (let k = 0; k < indices.length; k += 3) if (vivo[indices[k]] || vivo[indices[k + 1]] || vivo[indices[k + 2]]) fica.push(indices[k], indices[k + 1], indices[k + 2]);
+    if (fica.length < indices.length) {
+      indices = Uint16Array.from(fica);
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      g.setIndex(new THREE.BufferAttribute(indices, 1));
+      g.computeVertexNormals();
+      const novas = g.getAttribute('normal').array;
+      normais = Float32Array.from(c.normais, (v, i) => (vivo[Math.floor(i / 3)] && !cercado(vivo, lado, Math.floor(i / 3)) ? novas[i] : v)) as typeof c.normais;
+    }
+  }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  geo.setAttribute('normal', new THREE.BufferAttribute(c.normais, 3));
+  geo.setAttribute('normal', new THREE.BufferAttribute(normais, 3));
   geo.setAttribute('pesosBioma', new THREE.BufferAttribute(c.pesos, 4, true));
   // Faixa de terra molhada (água A1): 0 a `MARGEM_MAX` unidades em terra, 1 na
   // linha d'água; acima de 1 é o leito (A2), até 2 a `MARGEM_MAX` dentro da
@@ -219,6 +237,12 @@ export function geometriaTerrenoRelevo(c: ChunkRelevo): THREE.BufferGeometry {
   geo.computeBoundingBox();
   geo.computeBoundingSphere();
   return geo;
+}
+
+/** Todos os cantos em volta de `i` são chão vivo? */
+function cercado(vivo: Uint8Array, lado: number, i: number): boolean {
+  for (const d of [-1, 1, -lado, lado, -lado - 1, lado + 1]) if (vivo[i + d] === 0) return false;
+  return true;
 }
 
 /** A malha do terreno de um chunk (o material é o do chão, compartilhado). */

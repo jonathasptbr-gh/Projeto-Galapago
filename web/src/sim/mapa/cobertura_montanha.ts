@@ -13,7 +13,8 @@ import { sal } from './campo';
 import { ALCANCE_MARGEM, margemDaMontanha, margemPodeChegar, semGramaNaMargem, type MargemMontanha } from './margem_montanha';
 import { MONTANHA, chaveDoMundo, pesoDaMontanha, somaDaMontanha } from './montanha';
 import { PAREDOES_NOVOS } from './relevo_opcao';
-import { distanciaDaAguaDoRelevo } from './relevo';
+import { TOPO_GRAMADO, caminhoEm, pedraEm } from './montanha_pedra';
+import { LONGE_DO_RELEVO, distanciaDaAguaDoRelevo } from './relevo';
 import { clamp01, ruidoValor, smoothstep } from './ruido';
 
 export interface CoberturaMontanha {
@@ -109,6 +110,23 @@ export function subidaDaVegetacao(altura: number): number {
 /** Nos paredões novos o chão deitado segura mais solo: o patamar é verde. */
 const SOLO_NO_PATAMAR = 0.12;
 
+/** Até onde (u) o chão da malha sobe junto do bloco, e o desnível (u) entre dois topos gramados que a grama ainda cobre. */
+const JUNTO_DO_BLOCO = 0.42;
+const EMENDA = 0.32;
+/** Quanto do pé do bloco é grama; o resto é terra. */
+const NO_PE = 0.62;
+
+/** Na montanha de pedra: 0 é chão vivo, 1 é rocha nua (ou encosta nela), 2 é topo gramado, longe da quina, e 3 é o chão vivo no pé do bloco. */
+function naPedra(x: number, z: number, semente: number): 0 | 1 | 2 | 3 {
+  const aqui = pedraEm(x, z, semente, LONGE_DO_RELEVO), verde = !!aqui.bloco && aqui.bloco.verde > TOPO_GRAMADO;
+  if (aqui.bloco && !verde) return 1;
+  for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+    const q = pedraEm(x + a * JUNTO_DO_BLOCO, z + b * JUNTO_DO_BLOCO, semente, LONGE_DO_RELEVO);
+    if (verde ? Math.abs(q.alto - aqui.alto) > EMENDA : q.bloco) return verde ? 1 : 3;
+  }
+  return verde ? 2 : 0;
+}
+
 /** A cobertura no ponto, dada a altura (u) e a inclinação (graus) do chão ali. Escreve em `saida`. */
 export function coberturaDoChao(
   x: number, z: number, semente: number, altura: number, graus: number,
@@ -120,6 +138,14 @@ export function coberturaDoChao(
   if (saida.peso <= 0) {
     saida.grama = 1;
     saida.terra = saida.pedra = saida.rocha = 0;
+    return saida;
+  }
+  const pedra = PAREDOES_NOVOS.ligada ? naPedra(x, z, semente) : 0;
+  if (pedra) {
+    saida.rocha = pedra === 1 ? 1 : 0;
+    saida.grama = pedra === 2 ? 1 : pedra === 3 ? NO_PE : 0;
+    saida.terra = pedra === 3 ? 1 - NO_PE : 0;
+    saida.pedra = 0;
     return saida;
   }
   const u = subidaDaVegetacao(altura), s = sal(S_MANCHA, semente);
@@ -143,6 +169,16 @@ export function coberturaDoChao(
     saida.queda = rochaDaCachoeira(x, z, semente);
     grama *= 1 - saida.queda;
     rocha += (1 - rocha) * saida.queda;
+  }
+  if (PAREDOES_NOVOS.ligada) {
+    // O caminho é gramado de ponta a ponta, com a trilha de terra pisada no meio.
+    const c = caminhoEm(x, z, semente, LONGE_DO_RELEVO), dentro = 1 - smoothstep(0, 1.5, c.beira);
+    if (dentro > 0) {
+      const trilha = 1 - smoothstep(0.35, 0.95, c.meio + 0.9 * (medio - 0.5) + 0.5 * (fino - 0.5));
+      grama = Math.max(grama, dentro * (1 - 0.35 * smoothstep(0.75, 1, u) * fino)) * (1 - 0.9 * trilha);
+      rocha *= 1 - dentro;
+      barro = Math.max(barro, dentro);
+    }
   }
   // O que sobra é terra embaixo e pedra solta no alto; a encosta solta é de pedra.
   const solta = smoothstep(0, 1, 0.22 + 0.75 * u + 0.35 * smoothstep(18, 34, graus) + 0.5 * (medio - 0.5) + 0.8 * (fino - 0.5));

@@ -17,10 +17,11 @@ import { coberturaDaMontanha, coberturaDoChao, coberturaVazia, type CoberturaMon
 import { comBlocos, malhaDasLajes, type LoteLajes } from './laje_malha';
 import { lajesNaArea, sobreALaje, type Laje } from './lajes_montanha';
 import { MONTANHA, RAIO_MACICO, pesoDaMontanha, primeiraMontanha } from './montanha';
-import { ANDA, DE_PAREDE, paredeDoChunk } from './paredoes_novos';
+import { pedraDoChunk } from './malha_pedra';
+import { pedraEm } from './montanha_pedra';
 import { PAREDOES_NOVOS } from './relevo_opcao';
 import { PAREDE } from './pedras_montanha';
-import { aguaComBordaEm, aguaPodeTocarArea, rampaDoRelevo } from './relevo';
+import { LONGE_DO_RELEVO, aguaComBordaEm, aguaPodeTocarArea, rampaDoRelevo } from './relevo';
 import { hash2, ruidoValor, smoothstep } from './ruido';
 import { SERRA_VIVA, coberturaDaSerra, coberturaDaSerraEm, serraEm, serraVazia, type CoberturaSerra } from './serra_viva';
 
@@ -236,7 +237,7 @@ export function pedrasDoChunk(
         // A grade tremida: as pedras não se amontoam nem deixam buraco grande.
         const px = x + ((q % VAGAS) - 0.25 + 1.5 * h(1)) / VAGAS, pz = z + (Math.floor(q / VAGAS) - 0.25 + 1.5 * h(2)) / VAGAS;
         // Sob os blocos do paredão ninguém os vê.
-        if ((lajes.length && naLaje(lajes, px, pz)) || (PAREDOES_NOVOS.ligada && ler(encosta, px, pz) > DE_PAREDE)) continue;
+        if ((lajes.length && naLaje(lajes, px, pz)) || (PAREDOES_NOVOS.ligada && monte && pedraEm(px, pz, semente, LONGE_DO_RELEVO).bloco)) continue;
         const c = cobertura(px, pz, ler(solo, px, pz), ler(encosta, px, pz), ler(seco, px, pz));
         // Perto da lâmina a grade de 1 u não basta: vale a água no ponto.
         const naGrade = ler(seco, px, pz), agua = beira && naGrade > -MARGEM_FUNDO - 0.6 && naGrade < 1.2 ? aguaComBordaEm(px, pz, semente) : null;
@@ -272,8 +273,8 @@ export function pedrasDoChunk(
     cortes[t + 1] = tons.length / 3;
   }
   const minhas = lajes.filter((l) => l.x >= x0 && l.x < x1 && l.z >= z0 && l.z < z1);
-  const kit = PAREDOES_NOVOS.ligada && monte && encosta.some((g) => g > ANDA)
-    ? paredeDoChunk(cx, cz, semente, (x, z) => alturaChao(campo, x, z, semente), crateras.length ? (x, z) => crateras.some((c) => seloTocaArea(c, x - 2, z - 2, 4, 4)) : undefined) : null;
+  const kit = PAREDOES_NOVOS.ligada && monte
+    ? pedraDoChunk(cx, cz, semente, LONGE_DO_RELEVO, crateras.length ? (x, z) => crateras.some((c) => seloTocaArea(c, x - 2, z - 2, 4, 4)) : undefined) : null;
   if (!cartoes.length && !pedras.length && !minhas.length && !kit) return null;
   return {
     ...(kit ? { lajes: comBlocos(malhaDasLajes(minhas, x0, z0), kit) } : minhas.length ? { lajes: malhaDasLajes(minhas, x0, z0) } : {}),
