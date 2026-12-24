@@ -54,6 +54,13 @@ export const PREFETCH_ORCAMENTO_MS = 5;
 export const PREFETCH_DISCORDANCIA_QUADROS = 60;
 /** Pedido ao Worker sem resposta por mais que isto é solto. */
 export const PREFETCH_VIGIA_MS = 15000;
+/**
+ * Vencido o prazo, os quadros e o tempo (ms) a mais antes de soltar o pedido: a
+ * página que ficou parada (segundo plano, quadro de vários segundos) ainda tem a
+ * resposta por ler, ou o Worker, parado com ela, por fazer.
+ */
+export const PREFETCH_VIGIA_QUADROS = 2;
+export const PREFETCH_VIGIA_FOLGA_MS = 1000;
 /** Quantas células da borda da `Mundo` ainda deixam o shift adiado. */
 export const BORDA_ESPERA_CELULAS = 2;
 /** Tarefa acima disto (ms) vira um `GALAPAGO_TAREFA` no console. */

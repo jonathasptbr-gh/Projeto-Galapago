@@ -48,6 +48,8 @@ import {
   PREFETCH_FOLGA,
   PREFETCH_ORCAMENTO_MS,
   PREFETCH_VIGIA_MS,
+  PREFETCH_VIGIA_FOLGA_MS,
+  PREFETCH_VIGIA_QUADROS,
   PX_CELULA,
   direcaoPeloMovimento,
   naBordaDaMundo,
@@ -318,6 +320,8 @@ interface PedidoJanela {
   janela: boolean;
   selos: number;
   enviadoEm: number;
+  /** Quadros desde que o prazo venceu, e quando foi o primeiro deles. */
+  vencido?: { quadros: number; desde: number };
 }
 
 /** Uma janela em preparo (W1 ou W2). */
@@ -1492,6 +1496,14 @@ export class CoordenadorFila<C extends ConteudoFila> implements CoordenadorStrea
     log.info('GALAPAGO_CHUNK_SINC', { chunk: [cx, cz], ms: Number(ms.toFixed(1)), dados: comDados });
   }
 
+  /** O pedido passou do prazo, e a página, se esteve parada, já teve quadros e tempo para ler a resposta. */
+  private semResposta(voo: PedidoJanela | null): voo is PedidoJanela {
+    if (!voo || this.agora() - voo.enviadoEm <= PREFETCH_VIGIA_MS) return false;
+    const v = (voo.vencido ??= { quadros: 0, desde: this.agora() });
+    v.quadros++;
+    return v.quadros > PREFETCH_VIGIA_QUADROS && this.agora() - v.desde >= PREFETCH_VIGIA_FOLGA_MS;
+  }
+
   /** A fila por chunk, um pouco por quadro (depois de `atualizarJanela`). */
   atualizarPrefetch(): void {
     const { log } = this.deps;
@@ -1500,7 +1512,7 @@ export class CoordenadorFila<C extends ConteudoFila> implements CoordenadorStrea
     this.verSelos();
     this.ultimoRecurso();
     const voo = this.emVooJanela;
-    if (voo && this.agora() - voo.enviadoEm > PREFETCH_VIGIA_MS) {
+    if (this.semResposta(voo)) {
       // Worker travado/perdido: solta o pedido. B21: se ele ainda está na fila
       // do Worker, nada sai até ele responder (a resposta, mesmo atrasada, serve).
       log.aviso('GALAPAGO_PREFETCH_ERRO', 'pedido sem resposta em 15 s');
@@ -1513,7 +1525,7 @@ export class CoordenadorFila<C extends ConteudoFila> implements CoordenadorStrea
       this.protecaoSuja = true;
     }
     const vooS = this.emVooSocorro;
-    if (vooS && this.agora() - vooS.enviadoEm > PREFETCH_VIGIA_MS) {
+    if (this.semResposta(vooS)) {
       // AC18: o socorro travou: sai de vez (a fila continua com o dela).
       this.socorroFalhou = true;
       this.socorro?.encerrar();
