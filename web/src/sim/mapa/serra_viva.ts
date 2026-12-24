@@ -21,9 +21,13 @@ import { clamp01, hash2, ruidoValor, smoothstep } from './ruido';
 
 /** A opção SERRA VIVA (⚙ › TESTES DA VERSÃO), desligada. Muda chão, grama e flora: quem a troca recarrega o jogo, e o Worker recebe o mesmo valor. */
 export const SERRA_VIVA = {
-  ligada: false,
-  /** SERRA NOVA (⚙): a charneca do vento (`serra_nova`) por cima da mesma base; liga as duas. */
+  /** O botão dela. */
+  viva: false,
+  /** SERRA NOVA: degraus de rocha, urzal e capim dourado. Traz a base da serra viva. */
   nova: false,
+  /** A serra coberta, por um botão ou pelo outro. */
+  get ligada(): boolean { return this.viva || this.nova; },
+  set ligada(on: boolean) { this.viva = on; },
 };
 
 export interface CoberturaSerra {
