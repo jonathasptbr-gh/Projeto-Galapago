@@ -35,6 +35,8 @@ Cada linha já tem o seu item no [roadmap](../ROADMAP.md) (coluna *item*), que d
 | R16 | 11 | resumo da vida em números na tela da morte (dias, comidas, caças, fugas, dano por causa); rever depois do E6 | morte, HUD |
 | R44 | — | fio de água no fundo da ravina na chuva (pedido do RT8 que não entrou; conferir antes quanto a chuva simulada já junta ali) | água, relevo |
 | R45 | — | bichos e presa deitarem o corpo na encosta, como ela: hoje seguem nivelados, e no barranco em pé metade do corpo entra na terra | fauna |
+| R46 | — | **visão a distância** (operador): na câmera baixa e no zoom largo do alto da montanha, ver o relevo real além da janela: perto o jogo; no meio malha simples com a cor do lugar e árvore em cartão; longe só relevo e massa de copas, na bruma. Sem grama, bicho nem sombra; imagem antes | desenho, mundo |
+| R47 | — | **nascente do tamanho do rio** (operador): a água que sai é a que chega. Lago do alto com paredão que chora por muitas frestas; fonte que jorra da fresta; lago de mata represado, borbulhando; brejo de fios só para riacho fino. Diques de tronco e pedra nos rios de mata | água, relevo, flora |
 | R38 | — | cavernas, tocas e túneis simples no relevo novo, importantes para a narrativa e para vários elementos de interação; pedem conceito próprio | relevo, mundo, conceito |
 | DS1 | 22 | sombra da copa com 1 amostra em vez de 5 (etapa `copas-sombra-1-amostra`): 0,5–1,5 ms estimados, borda da sombra um pouco mais dura | desempenho, item 22 |
 | DS2 | 22 | com o sol baixo a sombra é redesenhada em todo quadro (`SOL_BAIXO`); reaproveitá-la pouparia até ~14 ms ao amanhecer e ao entardecer, estimados | desempenho, item 22 |
