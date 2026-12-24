@@ -169,9 +169,9 @@ Vida só visual: nada disto alimenta. Usa o habitat e a grade da microfauna, com
 - **Se a árvore sai** (`perderArvore`), ele cai até o chão e corre para outra perto, onde passa a morar. Sem outra, foge pelo seco até sair da vista. O que está dentro do buraco sai com ela.
 - **Corpo** (`moverEsquilo`): corre aos saltos, com os pares de patas juntos, a espinha que estica e arqueia e a cauda esticada atrás, ondulando. Parado, a cauda volta ao S e treme de vez em quando, e ele às vezes se senta e olha.
 
-**Manchas de flor e folhagem rasteira** (bloco `manchas`): cada bioma tem uma ou duas flores por estação. Na virada, cada célula muda no seu próprio ponto. Nada na água nem no fundo da cratera.
+**Manchas de flor e folhagem rasteira** (bloco `manchas`): cada bioma tem uma ou duas flores por estação. Na virada, cada célula muda no seu próprio ponto. Nada na água, que elas acompanham (`REVER_MANCHAS_S`), nem no fundo da cratera.
 - **O lugar escolhe a flor** (bloco `lugar`): na sombra da mata, a de sol vira violeta ou campainha. Na montanha, onde falta grama, vira a almofada baixa da fenda, cor de musgo seco.
-- **Preparo aos poucos:** até `celulas_por_quadro` células novas por quadro. O chão de cada planta (`PREPARO_PLANTAS`) vale até a troca de janela ou a edição (`chaoMudou`); na cratera, só as dali. A lista só aparece inteira. Na montanha, a grama vem do Worker (`relvaDaJanela`). As manchas seguem a água (`REVER_MANCHAS_S`).
+- **Preparo aos poucos:** até `celulas_por_quadro` células novas por quadro. O chão de cada planta (`PREPARO_PLANTAS`) vale até a troca de janela ou a edição (`chaoMudou`); na cratera, só as dali. A lista só aparece inteira. Na montanha, a grama vem do Worker (`relvaDaJanela`).
 - **Dentro da grama:** o topo da flor fica numa fração da altura do capim, e algumas ficam meio escondidas. O caule vai até o chão, e a folhagem é uma roseta de folhas que sai dele, com capim em volta ou no chão nu. Balança com o [capim ao lado](clima.md#plantas-baixas-no-vento).
 
 **Desenho:** no máximo cinco chamadas, sem sombra: pontos, vagalumes, formas (esquilo, buraco e corpos), asas e rasteira.
