@@ -1,9 +1,11 @@
 import { expect, test } from '@playwright/test';
-import { desenhar } from './sem_desenho.mjs';
+import { desenhar, semDesenho } from './sem_desenho.mjs';
 
 // Sem mocks de rede, Worker, renderer ou simulação. O reposicionamento abaixo
 // prepara SOMENTE o cenário curto de streaming; não é um percurso humano completo.
 // Cada parte é um teste, com o jogo aberto do zero: no CI elas se repartem entre os jobs.
+// O boot desenha do começo ao fim. As outras só desenham onde o quadro é a prova: um quadro por software já levou
+// 120 s no runner, e o clique, o Worker e a caminhada não dependem dele.
 let errors, consoleLog, streaming, workers, responses, consoleTasks, scenario;
 let dedo, arrastarDedo, assertRendered;
 
@@ -58,7 +60,10 @@ test.beforeEach(async ({ page }) => {
     document.addEventListener('webglcontextlost', () => window.__e2eContextLosses++, true);
   });
 
+  // Religa o desenho e exige um quadro inteiro de verdade: contexto vivo, chamadas e triângulos.
   assertRendered = async () => {
+    await desenhar(page, true);
+    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
     await expect.poll(() => page.evaluate(() => window.__GALAPAGO__?.pipeline.getStats().calls ?? 0), {
       message: 'O renderer real deve emitir draw calls; boot com canvas vazio não passa',
       // O primeiro quadro desenhado depois de uma troca já passou de 45 s no runner.
@@ -73,8 +78,9 @@ test.beforeEach(async ({ page }) => {
   };
 });
 
-/** Abre o jogo com a autonomia parada; o laço, o desenho e o streaming seguem rodando. */
+/** Abre o jogo com a autonomia parada e sem desenhar; o laço, a cena e o streaming seguem rodando. */
 async function abrir(page) {
+  await semDesenho(page);
   await page.goto('/?semente=42&debug=1', { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => window.__GALAPAGO__ || document.querySelector('#loading.err'));
   await expect(page.locator('#loading')).toHaveClass(/off/);
@@ -85,11 +91,10 @@ async function abrir(page) {
   });
 }
 
-/** Passa pela troca de janela real sem desenhar: o teste segue com a origem deslocada, como no jogo andado. */
+/** Passa pela troca de janela real: o teste segue com a origem deslocada, como no jogo andado. */
 async function trocarJanela(page) {
-  await desenhar(page, false);
   const antes = await page.evaluate(() => window.__GALAPAGO__.janela.origem);
-  await expect.poll(() => streaming.some((e) => e.tag === 'GALAPAGO_PREFETCH'), { timeout: 90_000 }).toBe(true);
+  await expect.poll(() => streaming.some((e) => e.tag === 'GALAPAGO_PREFETCH'), { timeout: 180_000 }).toBe(true);
   await page.evaluate(() => {
     const g = window.__GALAPAGO__;
     // Chão seco e plano logo depois da faixa que dispara a troca (52 indo para +).
@@ -102,7 +107,6 @@ async function trocarJanela(page) {
     throw new Error('sem chão seco e plano depois da borda');
   });
   await expect.poll(() => page.evaluate(() => window.__GALAPAGO__.janela.origem), { timeout: 180_000 }).not.toEqual(antes);
-  await desenhar(page, true);
   await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
 }
 
@@ -188,6 +192,7 @@ test('opções abrem pela HUD real', async ({ page }) => {
   await expect(page.locator('#modo')).toHaveText('MODO: NATURAL');
   await expect(page.locator('#imagem')).toHaveCount(0);
   await expect(page.locator('#qualidade')).toHaveCount(0);
+  await desenhar(page, true);
   const imagem = await page.evaluate(() => {
     const g = window.__GALAPAGO__;
     const botao = document.getElementById('modo');
@@ -211,6 +216,7 @@ test('opções abrem pela HUD real', async ({ page }) => {
   expect(imagem.natural).toMatchObject({ texto: 'MODO: NATURAL', w: imagem.cheio, salvo: 'natural' });
   expect(imagem.pixel.w).toBeLessThan(imagem.cheio * 0.4);
   expect(imagem.normal.w).toBe(imagem.cheio);
+  await desenhar(page, false);
   for (const k of ['artistico', 'natural', 'pixel', 'normal']) expect(imagem[k].calls).toBeGreaterThan(0);
   expect(imagem.perdido).toBe(false);
   // Toque fora do painel fecha e não chega ao jogo (o lobo não ganha rota).
@@ -260,7 +266,7 @@ test('cenário preparado cruza a borda pelo loop e consome o prefetch real', asy
   const prontas = () => streaming.filter((event) => event.tag === 'GALAPAGO_PREFETCH').map((event) => event.data);
   await expect.poll(() => prontas().some((data) => passo(origin, data.origem) === 16), {
     message: 'O Worker real precisa responder e a montagem fatiada da próxima janela precisa concluir',
-    timeout: 90_000,
+    timeout: 180_000,
   }).toBe(true);
   await expect(page.locator('#debug')).toContainText('pref pronto', { timeout: 180_000 });
   expect(workers.some((url) => /prefetch_worker[^/]*\.js$/.test(new URL(url).pathname))).toBe(true);
@@ -374,8 +380,7 @@ test('cenário preparado cruza a borda pelo loop e consome o prefetch real', asy
   expect(pegada.janelaNova).toBe(true);
   expect(pegada.maior, 'pegadas da área comum atravessam a troca de janela').toBeGreaterThan(0);
   await assertRendered();
-  // A rota atravessa a troca e termina (~2,5 células, ~6 quadros). Daqui em diante só se confere estado:
-  // sem desenhar, a lentidão do runner (já passou de 30 s por quadro) não decide.
+  // A rota atravessa a troca e termina (~2,5 células, ~6 quadros).
   await desenhar(page, false);
   await expect.poll(() => page.evaluate(() => window.__GALAPAGO__.corpo.emRota()), {
     message: 'a rota do cenário do shift termina depois da troca',
@@ -408,6 +413,7 @@ test('gestos: o mouse não desenha, o dedo desenha e o toque interrompido anula 
       await dedo('touchEnd');
     }
     await assertRendered();
+    await desenhar(page, false);
   });
 
   await test.step('toque interrompido (pointercancel) anula o caminho desenhado (B2)', async () => {
