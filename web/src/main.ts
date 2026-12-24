@@ -1775,7 +1775,7 @@ function quadroDoPerigo(dt: number): void {
   perigoView ??= criarPerigoView(scene, sobrevivencia, mapaJanela.semente);
   const l = localDe(corpo.pos);
   const golpe = perigoView.quadro(dt, {
-    x: l.x, z: l.y, correndo: corpo.correndo(), noAr: corpo.noAr(), invencivel: corpo.invencivel(),
+    x: l.x, z: l.y, correndo: corpo.correndo(), noAr: corpo.noAr() && !corpo.naEncostaPulando(), invencivel: corpo.invencivel(),
     // Sem dar pé para ELA (o filhote nada antes), e fundo demais para o carnívoro entrar.
     escondido: profundidadeAguaDela(l.x, l.y) >= Math.max(profNadoDela(), perigoDadosJson.cacadores.saidas.terreno.agua_m),
     // B43 (c): a corrida máxima dela (fase × traço do E5): o carnívoro corre um pouco menos.

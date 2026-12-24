@@ -74,9 +74,10 @@ export type Modo = 'trote' | 'corrida' | 'teclado';
 export interface Andada { chegou: boolean; tempo: number; /** O maior desvio (u) da reta. */ fora: number; saltos: number }
 
 /** Ela faz a travessia, por um traço ou pelo teclado, em até `limite` s. */
-export function andar(m: Mundo, t: Travessia, modo: Modo, limite = 14): Andada {
+export function andar(m: Mundo, t: Travessia, modo: Modo, limite = 14, puloAuto = true): Andada {
   const c = new Corpo(acoes), l = Math.hypot(t.ate.x - t.de.x, t.ate.y - t.de.y), ux = (t.ate.x - t.de.x) / l, uy = (t.ate.y - t.de.y) / l;
   c.rng = new Rng(5);
+  c.puloAuto = puloAuto;
   c.pos = { ...t.de };
   if (modo !== 'teclado') c.comandar({ acao: 'mover', pontos: Array.from({ length: 13 }, (_, i) => v2(t.de.x + (ux * l * i) / 12, t.de.y + (uy * l * i) / 12)) }, m, []);
   else c.dirigir(v2(ux, uy));

@@ -43,7 +43,7 @@ Medido em 5 sementes, hoje e com um protótipo dos [elementos](#os-cinco-element
 | altura máxima da serra | 11–12 u | 24–26 u | 15–18 u | 26–31 u |
 | desnível num quadro de 32 u (mediana) | 3–5 u | 9–13 u | 5,5–8 u | 11–15,5 u |
 | serra acima de 35° | ≤ 0,5% | 4–43% | 5–14% | 12–42% |
-| serra acima de 45° (falésia) | 0% | 1–23% | 3–9% | 7–29% |
+| serra acima de 45° | 0% | 1–23% | 3–9% | 7–29% |
 | chão andável isolado (poço) | 0% | 0–0,5% | 0,01–0,23% | 0,1–1,8% |
 
 1. **Planalto baixo:** a serra fica a ~7 u (mediana), com lombadas de 1–3 u e inclinação mediana de 5–12°. O divisor é largo e o topo, saturado.
@@ -138,7 +138,7 @@ No fim da temperada fria (fator 1,36) a neve perene desce para menos da metade d
 
 O que dá a altura é a **mudança de andar** (mata, anã, prado, rocha, neve) a cada ~2–3 telas de subida, os paredões de frente e a sombra longa no fim da tarde.
 
-**No lobo:** a rota fácil de ~600 u a ≤ 30° leva ~3 min de trote (3,4 u/s); a de crista, a 35–45°, quase o dobro, porque a marcha cai.
+**No lobo:** a rota fácil de ~600 u a ≤ 30° leva ~3 min de trote (3,4 u/s); a de crista, a 35–45°, um pouco mais, porque a marcha cai com a encosta.
 
 ## Zonas de transição
 

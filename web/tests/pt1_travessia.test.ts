@@ -515,8 +515,13 @@ describe('PT1: a travessia de pedras', () => {
   });
 
   it('se o desvio até as pedras dá num barranco que a fase não desce, ela segue o traço em vez de travar', () => {
-    const q = sorteio(0, 1, 45), k = cena(99, 0, FASES[0].porte), pts = deDedo(k, q.volta, q.fora, q.graus, RUIDO_U, q.r)!, c = criatura(FASES[0], pts[0]);
+    const q = sorteio(0, 2, 25), k = cena(99, 0, FASES[0].porte), pts = deDedo(k, q.volta, q.fora, q.graus, RUIDO_U, q.r)!, c = criatura(FASES[0], pts[0]);
+    // O que barra só quem vai pelo desvio: a parede que se abriu depois de ele ser escolhido.
+    const passo = k.m.passoIngreme.bind(k.m);
+    let barrou = 0;
+    k.m.passoIngreme = (a, b, camada) => passo(a, b, camada) || (c._atraiCortes.length > 0 && !c._semAtracao && !c.noAr() && ++barrou > 0);
     seguirDedo(k, c, pts, q.dedo);
+    expect(barrou).toBeGreaterThan(0);
     expect(c._semAtracao).toBe(true);
     expect(c.emRota()).toBe(false);
     expect(distance(c.pos, pts[pts.length - 1])).toBeLessThan(PX);

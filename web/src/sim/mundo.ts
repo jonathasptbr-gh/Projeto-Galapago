@@ -356,12 +356,24 @@ export class Mundo {
   /**
    * MA1: onde o bote mirado em `alvo` cai. Na borda alta demais o pouso é
    * escolhido antes do voo: recuar só no fim mostraria a queda pela parede e
-   * a volta. Sem a MONTANHA, o próprio alvo.
+   * a volta. Encosta acima (mais que `puloSobe`), o `alcance` (px) se conta ao longo do chão.
    */
-  alvoDoBote(origem: Vec2, alvo: Vec2): Vec2 {
+  alvoDoBote(origem: Vec2, mira: Vec2, alcance: number): Vec2 {
+    const alvo = this.aoLongoDaSubida(origem, mira, alcance);
     if (!MONTANHA.ligada || !this.relevo) return alvo;
     if (!this.falesiaEm(alvo) && !this.desceDemais(origem, alvo)) return alvo;
     return this.pouso(origem, alvo, distance(origem, alvo), SUPERFICIE);
+  }
+
+  /** O ponto da reta até onde o salto de `alcance` px rumo a `alvo` chega, com a subida contada nele. */
+  private aoLongoDaSubida(origem: Vec2, alvo: Vec2, alcance: number): Vec2 {
+    if (!this.relevo) return alvo;
+    const l = distance(origem, alvo) / this.celulaPx, y0 = this.apoioEm(origem);
+    for (let k = 20; k > 0; k--) {
+      const p = k === 20 ? alvo : lerp(origem, alvo, k / 20), dy = this.apoioEm(p) - y0;
+      if (dy <= REGRA_RELEVO.puloSobe || Math.hypot((l * k) / 20, dy) * this.celulaPx <= alcance) return p;
+    }
+    return origem;
   }
 
   /** O chão andável ligado a `pos` acaba antes de `recanto` u², ou é apertado em volta dele? A borda da janela conta como saída. */

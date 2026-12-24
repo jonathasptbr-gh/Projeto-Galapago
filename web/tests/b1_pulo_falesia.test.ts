@@ -21,14 +21,14 @@ const ALT = 4;
 const GRAMA = Array.from({ length: ALT }, () => ','.repeat(LARG));
 
 function mundoCom(y: (x: number) => number): Mundo {
-  const relevo = criarCampoNiveis([0, 0], LARG, ALT, 2, y);
+  const relevo = criarCampoNiveis([0, 0], LARG, ALT, 4, y);
   return Mundo.criar({ celula_px: 32, celulas: GRAMA, relevo }, terrenos);
 }
 
 /** Paredão: chão em 0,4 até x = 5 células, topo em 6,4 a partir de 5,5. */
 const paredao = (x: number): number => (x <= 5 ? 0.4 : x >= 5.5 ? 6.4 : 0.4 + (x - 5) * 12);
-/** Ressalto baixo: 0,4 → 1,0 (dentro do pulo). */
-const ressalto = (x: number): number => (x <= 5 ? 0.4 : x >= 5.5 ? 1.0 : 0.4 + (x - 5) * 1.2);
+/** Ressalto baixo (dentro do pulo), mais em pé que a encosta que se sobe a pé. */
+const ressalto = (x: number): number => 0.4 + Math.min(1, Math.max(0, (x - 5) * 4)) * 0.78;
 
 function pularContra(m: Mundo): { c: Corpo; decolagem: number } {
   const c = new Corpo(acoes);

@@ -424,6 +424,8 @@ export class Corpo {
   miraAuto: ((de: Vec2, dir: Vec2, alcance: number) => Vec2 | null) | null = null;
   /** E2b: o bote em curso (o pulo manual), de onde para onde. */
   _bote = false;
+  /** O alcance (px) deste bote, contado ao longo do chão na subida. */
+  _boteAlcance = 0;
   /** MA1: o pouso deste bote já passou por `Mundo.alvoDoBote`. */
   private _boteMirado = false;
   _boteDe: Vec2 = v2(0, 0);
@@ -1491,6 +1493,7 @@ export class Corpo {
     this._boteMirado = false;
     this._boteDe = { ...this.pos };
     this._boteAte = ate;
+    this._boteAlcance = comprimento * (r.mirou ? miraX : 1);
     this._boteRotaS = r.mirou || !naRota || parou ? -1 : rotaS;
     this._boteRota = this._boteRotaS >= 0 ? this.rota : null;
     const v = sub(r.ate, this.pos);
@@ -1511,7 +1514,7 @@ export class Corpo {
   _voarBote(mundo: Mundo): void {
     if (!this._boteMirado) {
       this._boteMirado = true;
-      const mira = this._boteAte, ate = Number.isFinite(mira.x) && Number.isFinite(mira.y) ? mundo.alvoDoBote(this._boteDe, mira) : mira;
+      const mira = this._boteAte, ate = Number.isFinite(mira.x) && Number.isFinite(mira.y) ? mundo.alvoDoBote(this._boteDe, mira, this._boteAlcance) : mira;
       // Recuado para a borda, ele não cai no ponto do caminho que mirou: a rota não salta com ele.
       if (ate !== mira) this._boteRotaS = -1;
       this._boteAte = ate;
@@ -2267,30 +2270,35 @@ export class Corpo {
 
   /** O fator da marcha pela encosta, sem saltar de um triângulo do chão para o outro. */
   _fatorEncosta(mundo: Mundo, dt: number): number {
-    this._encostaF += (mundo.fatorInclinacao(this.pos) - this._encostaF) * (1 - Math.exp(-Math.max(dt, 0) / ENCOSTA_AMACIA_S));
+    // Em cima do tronco-ponte a encosta é a de baixo dele.
+    this._encostaF += ((this._naPonte ? 1 : mundo.fatorInclinacao(this.pos)) - this._encostaF) * (1 - Math.exp(-Math.max(dt, 0) / ENCOSTA_AMACIA_S));
     return this._encostaF;
   }
 
   /** Está no salto curto da encosta? */
-  _naEncostaPulando(): boolean {
+  naEncostaPulando(): boolean {
     return this._puloEncosta && this.noAr();
   }
 
   /**
-   * PULO DA ENCOSTA: correndo barranco acima, ela sobe em saltos curtos, mais
-   * depressa que a corrida que a encosta freia. O pouso é chão que se alcança
+   * PULO DA ENCOSTA: correndo barranco acima, ela sobe em saltos curtos onde são
+   * mais depressa que a corrida que a encosta freia. O pouso é chão que se alcança
    * a pé, sem colisor no caminho; `resta` é o que falta do traço (px).
    */
   _tentarPuloEncosta(mundo: Mundo, base: Vec2, dir: Vec2, resta = Infinity): boolean {
     const d = this.defs.pular?.encosta;
-    if (!d || !mundo.relevo || !this.puloAuto || this.noAr() || !this._correndo()) return false;
+    if (!d || !mundo.relevo || !this.puloAuto || this._naPonte || this.noAr() || !this._correndo()) return false;
     if (this.bloqueio.pular || (this._recargas['pular'] ?? 0) > 0 || length(dir) < 0.01) return false;
     const lento = Math.tan(degToRad(REGRA_RELEVO.lentoDeGraus)), px = mundo.celulaPx, rumo = normalized(dir);
     const sobe = (p: Vec2): number => mundo.apoioEm(p) - mundo.apoioEm(base);
     // a subida logo à frente dá o comprimento do salto no plano
-    const perto = px * 0.25, m = sobe(add(base, mul(rumo, perto))) / (perto / px);
+    const logo = add(base, mul(rumo, px * 0.25)), m = sobe(logo) / 0.25;
     if (m <= lento) return false;
-    const vel = (this.velocidadeBase() * this._fatorEmbalo() * this._fatorSprint() * this._fatorTerreno() * d.fator) / Math.hypot(1, m);
+    // no plano, a mesma conta de `fatorInclinacao`, sem a queda da encosta
+    const f = (d.fator * Math.hypot(1, lento)) / Math.hypot(1, m);
+    // o empate não paga a sede do salto
+    if (f <= mundo.fatorInclinacao(logo) * 1.05) return false;
+    const vel = this.velocidadeBase() * this._fatorEmbalo() * this._fatorSprint() * this._fatorTerreno() * f;
     const pouso = add(base, mul(rumo, vel * d.dura_s));
     if (resta < vel * d.dura_s || distance(mundo.limitarSegmento(base, pouso, SUPERFICIE), pouso) >= 0.01) return false;
     this._iniciarPulo();
@@ -2495,7 +2503,7 @@ export class Corpo {
     // velocidade que leva ao pouso do outro lado do obstáculo.
     if (this._esbarraoT > 0) passo *= clamp(this._contato.esbarrao_fator, 0, 1);
     if (!this.noAr()) this._puloAutoVel = 0;
-    else if (this._naEncostaPulando()) passo = this._puloAutoVel * dt;
+    else if (this.naEncostaPulando()) passo = this._puloAutoVel * dt;
     else if (this._puloAutoVel > 0) passo = Math.max(passo, this._puloAutoVel * dt);
     // ALVO: o ponto MAIS LONGE da estrada que a linha reta alcança andando
     let alvo = this._alvoVisivel(base, mundo);
@@ -3460,7 +3468,7 @@ export class Corpo {
     const giroMax = Math.max(this.rotaCfg.giro_max_graus_s ?? 720, 0);
     this._dirSuave = this._suavizarDirecao(this._dirSuave, this._direta, dt, suavidade, giroMax);
     this._tentarPuloEncosta(mundo, base, this._dirSuave);
-    if (this._naEncostaPulando()) passo = this._puloAutoVel * dt;
+    if (this.naEncostaPulando()) passo = this._puloAutoVel * dt;
     this._contatoUltimo = null;
     let novo = this._passoDireto(base, this._dirSuave, passo, mundo);
     // Correndo no teclado ela também esbarra (balança e solta fruto), mas

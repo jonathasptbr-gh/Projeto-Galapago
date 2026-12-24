@@ -68,6 +68,26 @@ function intervalos(marcas: { x: number; pata: number; cx: number }[], de: numbe
   });
 }
 
+describe('BG2 — na encosta as patas seguem o plano do corpo', () => {
+  it('inclinada, cada pata tem a altura de no plano, e a trava a leva ao longo do chão', async () => {
+    const w = await lobo(), leitor = w.patas!;
+    w.setClip('Walk');
+    for (const t of [0, 0.13, 0.31]) {
+      w.mixer.update(t);
+      w.root.rotation.set(0, 0.6, 0, 'YXZ');
+      const plano = leitor.ler().map((p) => p.h);
+      w.root.rotation.set(-0.9, 0.6, 0.3, 'YXZ');
+      const antes = leitor.ler().map((p) => ({ ...p }));
+      antes.forEach((p, i) => expect(p.h).toBeCloseTo(plano[i], 5));
+      leitor.fixar([0.05, 0.02, -0.04, 0.03, 0.03, -0.05, -0.02, -0.03]);
+      leitor.ler().forEach((p, i) => {
+        expect(Math.abs(p.h - antes[i].h)).toBeLessThan(0.012);
+        expect(Math.hypot(p.x - antes[i].x, p.z - antes[i].z)).toBeGreaterThan(0.02);
+      });
+    }
+  });
+});
+
 describe('CRIA-02 — o lobo cresce: as patas seguem pousando', () => {
   type Lobo = Awaited<ReturnType<typeof lobo>>;
   /** A troca de porte do jogo (`sobrevivencia.ts`): escala, pé e um leitor novo com o apoio na escala. */
