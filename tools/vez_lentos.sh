@@ -13,3 +13,4 @@ if g merge-base --is-ancestor "$commit" "$ponta" 2>/dev/null \
   && [ "$(g rev-parse "$commit^{commit}")" != "$(g rev-parse "$ponta^{commit}")" ] \
   && [ "$(tools/so_docs.sh "$commit" "$ponta")" != true ]; then echo cede; exit 0; fi
 echo roda
+# ensaio a
