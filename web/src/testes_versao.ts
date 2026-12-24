@@ -82,13 +82,13 @@ export const TESTES_LIGA_DESLIGA: readonly TesteLigaDesliga[] = [
   {
     // LC2: a serra coberta: capim baixo, urze, zimbro, pedra que aflora em fiadas, castelos de pedra e árvores tortas de vento.
     botao: 'testeSerraViva', nome: 'SERRA VIVA', param: 'serraViva', chave: 'galapago-teste-serra-viva-lc2',
-    ler: () => SERRA_VIVA.ligada, escrever: (on) => { SERRA_VIVA.ligada = on; },
+    ler: () => SERRA_VIVA.ligada && !SERRA_VIVA.nova, escrever: (on) => { SERRA_VIVA.ligada = on; },
     recarrega: true,
   },
   {
-    // SERRA NOVA: a charneca do vento — degraus de rocha, urzal, giesta e capim dourado, sem terra nua. Liga também a base da SERRA VIVA.
+    // SERRA NOVA: a charneca do vento — degraus de rocha, urzal, giesta e capim dourado, sem terra nua. Usa a base da SERRA VIVA, cujo botão não vale com ela.
     botao: 'testeSerraNova', nome: 'SERRA NOVA', param: 'serraNova', chave: 'galapago-teste-serra-nova',
-    ler: () => SERRA_VIVA.nova, escrever: (on) => { SERRA_VIVA.nova = on; if (on) SERRA_VIVA.ligada = true; },
+    ler: () => SERRA_VIVA.nova, escrever: (on) => { if (on || SERRA_VIVA.nova) SERRA_VIVA.ligada = on; SERRA_VIVA.nova = on; },
     recarrega: true,
   },
 ];

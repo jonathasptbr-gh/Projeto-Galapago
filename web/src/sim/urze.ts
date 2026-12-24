@@ -154,7 +154,7 @@ export interface TouceiraUrze { x: number; z: number; giro: number; escala: numb
 export function urzeDaCelula(wx: number, wz: number, bioma: string, semente: number): TouceiraUrze | null {
   if (bioma !== 'montanha' && bioma !== 'planicie') return null;
   const x = wx + 0.1 + 0.8 * hash2(wx, wz, S_URZE + 1), z = wz + 0.1 + 0.8 * hash2(wx, wz, S_URZE + 2), sorte = hash2(wx, wz, S_URZE);
-  if (sorte >= (SERRA_VIVA.nova ? NO_URZAL.chance : CHANCE)) return null;
+  if (sorte >= CHANCE) return null;
   const naMontanha = MONTANHA.ligada && pesoDaMontanha(x, z, semente) >= 0.5;
   const naSerra = SERRA_VIVA.ligada && serraEm(x, z, semente) > 0;
   if (naSerra && !naMontanha && SERRA_VIVA.nova) {
