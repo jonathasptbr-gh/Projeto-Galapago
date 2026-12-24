@@ -4,17 +4,17 @@ Lista única do que fazer, só com o vivo; é a tela do operador. O método est�
 
 ## Agora
 
-- **Prioridade:** a meta de folga. O operador roda o MAPA DE TESTES no aparelho; a DO1 corta o que ele mostrar. Agora: a água na tempestade, o chão da montanha e os engasgos da corrida.
-- **Em andamento:** montanha de pedra fixa (MA4), que a sessão de publicação (PB2) põe no ar; criatura (CR1: B101 já, ES1 depois da montanha); sons (SM1).
-- **Próximas, com o sim do operador:** água da montanha (R47 e R48, por imagens, dividida em etapas), FL1 com B100. **Em seguida:** LC5b, R46 e FC1.
-- **Depois, nesta ordem (operador):** barrancos com volume (RT8b), LC6, LC7, LC9 e LC12, LC17, LC13 a LC16, AC11b e AC9b.
+- **Prioridade (operador, 24/12):** depois da MA4 e da FL1, **só desempenho**, com exclusividade, até a meta de folga: a fila OT, até 6 sessões ao mesmo tempo se preciso. Os biomas e a ambientação já satisfazem: ali, só ajuste pontual.
+- **Em andamento:** montanha de pedra fixa (MA4), que a sessão de publicação (PB2) põe no ar; flor que se afasta e folhas do pulo (FL1 e B100); volume dos sons e passo macio (SM2).
+- **Frentes da OT, sem arquivos em comum:** medir (DS17), água (DS7), sombra e grama (DS19 e visibilidade), chão (DS18), troca de janela (B102 e DS20), abertura (DS21).
+- **Depois do desempenho:** água da montanha (R47 e R48, por imagens, em etapas), escalada (ES1), B99 com LC5b, R46 e FC1.
+- **E então, nesta ordem (operador):** barrancos com volume (RT8b), LC6, LC7, LC9 e LC12, LC17, LC13 a LC16, AC11b e AC9b.
 - **Varredura de prova**, uma vez, por volta de 2027-01-22, até US$ 50: as áreas que mais mudaram, revisadas por inteiro, com quem tente derrubar cada achado. Limpo: bem menos que 3 achados por mil linhas e nenhum tipo que o gate barra. Erro repetido: trocar a regra que falhou, não somar outra.
-- A gerência mantém **2 ou 3 sessões de trabalho** ao mesmo tempo, em áreas separadas, no modelo mais leve que dê conta, e fecha as decisões antes de abrir (operador). Não conta a parada na fila de publicação. Publicação em conjunto, uma ou duas por dia; conserto urgente sai na hora.
-- **As 4 vagas (operador):** conteúdo novo; retoques; bugs; e um otimizador permanente, que corta custo e confere o de cada lote. Retoque novo entra na fila da vaga dele e não interrompe as outras, salvo no que ainda está em construção. Vaga vazia ajuda a fila maior.
+- A gerência mantém **2 ou 3 sessões de trabalho** ao mesmo tempo, **até 6 na fase de desempenho**, em áreas separadas, no modelo mais leve que dê conta, e fecha as decisões antes de abrir (operador). Publicação em conjunto, uma ou duas por dia; conserto urgente sai na hora.
 
 ## Decisões pendentes
 
-1. **Visibilidade (AC20):** quais das 8 propostas do [estudo](estudos/visibilidade/README.md) viram lote; o cruzamento com o MAPA DE TESTES da 0.1.213 já está lá.
+1. **Cortes sem mudar a imagem: liberados todos** (operador, 24/12), sem perguntar um a um, com antes e depois que o prove; da [visibilidade](estudos/visibilidade/README.md), P1, P2, P3, P6, P7 e P8. Segue com ele o que muda a imagem, e a água entra desligada.
 2. **Bocas do relevo no Worker:** mandar as bocas junto com os pesos, como as bacias. Pico de 57 ms a frio ao entrar na água em célula nova, 1 quadro em 161 s. Em espera.
 3. **Poças refletindo só o céu:** poupa 2–5 ms na chuva (estimado) e tira o reflexo de árvores e do lobo nas poças. O operador escolheu medir antes de decidir: falta o TESTE DE GPU no aparelho, com poças na tela (etapa `agua-pocas-so-ceu`). Até lá, fica como está.
 4. **Núcleo e narrativa:** onde a premissa nova bate com decisões antigas, sem pressa (só trava o músculo): em que fase entra o elemento, velhice como clímax e corpo robô no final ([núcleo](conceito/nucleo.md#perguntas-abertas), [narrativa](conceito/narrativa.md#perguntas-abertas)).
@@ -31,8 +31,8 @@ Os relatados pelo operador e os defeitos que as sessões acham; cada um sai da t
 | B84 | rio em cima de crista na coroa em volta da montanha: quase todo corrigido pela montanha de pedra; em 2 de 10 sementes resta um ponto, a 541–548 u do cume, com até 1 u: semente 2, em (-1070, -484), e semente 1, em (-271, -1064) | água, relevo | aberto |
 | B99 | na chuva, a casca de lama sobe 5 cm sobre o chão inteiro: cobre o verde entre os fios da grama e alisa a terra da trilha; ler a máscara de grama ali e nas pegadas. Muda a chuva no jogo todo: fotos antes | clima, desenho | aberto |
 | B100 | a folha que o vento do pulo levanta sai com cor diferente da grama e das folhas do lugar (operador); devia ler a cor dali, com bioma, mancha e estação | clima, flora | aberto |
-| B101 | andando de lado numa encosta, o corpo tomba com o chão, como aranha na parede (operador): de frente ele segue a subida; de lado fica quase a prumo, e as pernas compensam, a de cima dobrada e a de baixo esticada | criatura | aberto |
 | B102 | travadas do cenário vivo (`vida_cenario`) ao trocar de janela e ao voltar ao jogo: as manchas já se leem aos poucos; falta medir no aparelho o que sobra dos bichos, do desenho das plantas e, na montanha, das manchas além da janela | desempenho | aberto |
+| B103 | a perna da filhote estica como elástico ao andar, também no plano, e mais na encosta (visto em ensaio, com meio porte): o ritmo do clipe e o limite da trava da pata (`trava_max`) não seguem o porte. No adulto sobra pouco, só em parede de ~70°: passo descendo na diagonal e galope de lado | criatura | aberto |
 
 ## Esqueleto — o jogo em versão crua (Agora)
 
@@ -50,17 +50,13 @@ Na ordem, com o "sim" do operador; em paralelo, só lotes sem arquivos em comum.
 |---|------|---------------|
 | FL1 | **Flor que se afasta** | a flor do campo se inclina de leve quando ela passa, e volta (operador) |
 | LC5b | **Trilha de terra real** | cor da terra do lugar, menos lama, e só escura na chuva; pedrinha em 3D e as folhas de verdade do chão, verdes ou marrons pela estação, no lugar das desenhadas; a raiz segue desenho (operador); imagem antes |
-| SM1 | **Revisão dos sons** | todos os áudios revistos (passos, água, vozes de fundo no vento ou no rio) e os que faltam, como o vento do pulo; cada um para ouvir em TESTAR SONS |
+| SM2 | **Volume entre os sons e passo macio** | os sons novos estão aceitáveis (operador); o passo dela fica bem mais baixo em todo chão, só um pouco mais alto na água e ao atravessar arbusto; na grama, sempre macio: às vezes sai "muito batido", como em terra ou pedra. Os outros animais já estão bons |
+| SM1b | **Sons: o que falta** | com os novos aprovados em TESTAR SONS, saem os antigos (`antigos` no `audio.json`, `*_antigo.ogg`, `coaxar`) e os botões de comparar; canto de pássaros de uma gravação contínua: o de hoje é uma montagem, com emendas secas e uma pausa |
 | ES1 | **Escalada** | três alturas fixas (anda, pula, agarra e puxa), traço que mostra o arco do pulo e o ponto em que não passa, fiel ao caminho, apoio igual ao topo desenhado ([núcleo](conceito/nucleo.md#escalada-decidido-pelo-operador)); antes do foco; opção desligada |
 | FC1 | **Modo foco** | parar o dedo no desenho acinzenta a tela e marca comida, água, abrigo, perigo e rastro nas cores das barras ([núcleo](conceito/nucleo.md#modo-foco-decidido-pelo-operador)); opção desligada |
-| RC1b | **As `Rochas_*` fora do asset** | ninguém mais as planta, e elas ainda são baixadas e aquecidas: tirar de `flora.json` e `flora_estilo.json` |
 | OT | **Fila de otimização** | um lote por linha do [Estacionamento](conceito/README.md#estacionamento), nesta ordem, com a montanha fixa no ar: medir (DS17), água (DS7), chão (DS18), sombra (DS19), troca de janela (B102 e DS20), abertura (DS21) |
-| CP1 | **Câmera próxima: o que falta** | movimento e arbusto colado na câmera ([estudo](estudos/camera-perspectiva/README.md)) |
 | AC11b | **Modo Artístico: cortes** | o modo econômico: pintura com formas, cores e materiais da cena mudados antes do passe; os cortes C1–C12 do [estilo](conceito/estilo.md#cortes-do-modo-artístico); toda mecânica de jogo visível (frutos em destaque). Depois da fila do Natural |
 | AC9b | **Instância em 2 `vec4`** | no lugar da matriz de instância; mexe em todo patch que lê a matriz |
-| LC1 | **Piloto da liberdade criativa** | dois lotes de teste, um verde e um amarelo, pelo [protocolo](PROTOCOLO-AGENTES.md#piloto-da-liberdade-criativa); depois, a decisão sobre o contrato. Abre o cardápio LC, já aprovado, na ordem abaixo |
-| LC2b | **Serra: o que falta** | líquen e musgo na pedra, pássaro de chão, lagarto na pedra ao sol e rapina, neve junta atrás do degrau, sombra dos blocos altos da coroa (com a dos paredões), pastagem no capim dourado, pólen da urze ([ficha](estudos/liberdade-biomas/README.md#serra-o-que-falta)) |
-| LC5b | **Mata: o que falta** | toco e muda junto da árvore velha, a mata do pé da montanha, cervo na borda e som abafado |
 | LC6 | **Pântano como brejo de amieiros** | chão encharcado, poça escura, árvore de pé na água |
 | LC7 | **Noite pela lua** | lua cheia clara, lua nova escura |
 | LC9, LC12 | **Bolsões frios; vida no cume** | peças frias na serra e na montanha; líquen, neve na fenda e ninho no alto |

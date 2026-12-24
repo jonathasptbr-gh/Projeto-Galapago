@@ -149,15 +149,19 @@ Gravações reais de natureza, macias e próximas, como num documentário: posic
 - **Distância:** a câmera é o ouvinte e dá o lado; o volume cai pela distância da fonte até a **criatura**.
 - **Passos:** quase calados e no compasso da passada: saem quando a fase do clipe que toca (`WolfActor.faseMarcha`) cruza as `batidas`. Parado, no pulo ou no ataque, nada. Animal sem clipe pisa por distância andada.
 - **Chão do passo**, na ordem: água rasa, neve, lama, pedra, folhas, terra ou grama (na mata, `pisoDaMata` diz folha no bosque seco e terra na trilha). Em mato alto (sub-bosque, grama alta, capim da beira) o passo vira um roçar abafado; esbarrão, empurrão e pulo automático também roçam.
-- **Criatura:** comer a cada mordida, goles, respiração cansada depois de correr, ganido na dor, respiração lenta dormindo. Comer, beber, cansaço, sono e dor só com a SOBREVIVÊNCIA ligada (`Sobrevivencia.sinaisSom`).
+- **Criatura:** comer a cada mordida, goles, ofego depois de correr, ganido na dor, respiração lenta dormindo. O pulo que acaba em água funda (`mergulho.prof`) respinga.
+- **Vento do pulo** (`VentoDoPulo`): cada [sopro](clima.md#sopro-do-bote-e-do-pulo) solta uma lufada, uma vez só, só com a habilidade VENTO ligada, como o sopro. O volume segue a força e o comprimento do pulo: a filhote sopra mais baixo que a adulta correndo. A gravação já vem com a curva do sopro: abre num instante e o ar freia.
+- **Trovão** (`Trovao`): vem de 0,8 a 3 s depois do clarão da tempestade; quanto mais tarde, mais baixo.
+- Comer, beber, cansaço, sono e dor só com a SOBREVIVÊNCIA ligada (`Sobrevivencia.sinaisSom`).
 - **Ambiente** ([`sim/som_ambiente.ts`](../../web/src/sim/som_ambiente.ts), bloco `area`): segue o lugar, com volume e posição em rampa. O fundo é o vento, que nunca some, mais a chuva e o fogo mais perto. O vento fraco sai grave (`corte_calmo_hz`): aberto, ele tem o timbre da água.
   - **Água:** o som nasce de queda rápida com corrente (`forcaDoSom`), em rio de qualquer largura: a água branca do declive (`corredeira`) com a velocidade, ou a queda d'água (`AguaFixa.queda`). Rio e riacho calmos, lago, lagoa, poça, pântano e o trecho solto por cratera calam.
   - **Volume da água:** sai do lugar do trecho (`EscutaDoRio`) e cai com a distância. O teto (`area.agua.volume`) fica abaixo dos passos e das mordidas.
-  - **Bichos:** canto, grilos e coaxo vêm dos pássaros, insetos, cigarras e sapos da [microfauna](fauna.md#comida-mínima-e-microfauna-e3d) em volta; escondido ou fugindo, cala. O canto pede luz e tempo calmo; grilo e sapo, noite (a cigarra também de dia, baixa). Rato e peixe não têm som. O coaxo é sintetizado.
+  - **Bichos:** canto, grilos e coaxo vêm dos pássaros, insetos, cigarras e sapos da [microfauna](fauna.md#comida-mínima-e-microfauna-e3d) em volta; escondido ou fugindo, cala. O canto pede luz e tempo calmo; grilo e sapo, noite (a cigarra também de dia, baixa). Rato e peixe não têm som.
 - **Controles:** ⚙ › SOM (`galapago-som-ligado`, `galapago-som-volume`). Nada sai antes do primeiro gesto, por regra do navegador; com a aba escondida o contexto suspende.
 - **Carga:** os arquivos baixam um por vez depois da abertura, [sob demanda](web.md#pwa-e-publicação); o que falhar é pedido de novo, cada vez mais espaçado. Camada calada por um tempo para de tocar.
+- **Som novo:** fita antiga traz a voz de quem anuncia a tomada, e gravação de parque, conversa ao fundo: passar um detector de voz no trecho cortado. O volume se nivela pelo que se ouve (`preparar.py`, ponderação A), porque o celular não toca o grave.
 
-**Conferir:** TESTAR SONS e LEVAR A UMA CORREDEIRA no [TELEPORTE](medicao.md#teleporte) e `__GALAPAGO__.som()`.
+**Conferir:** ⚙ › TELEPORTE › **TESTAR SONS** abre a lista, com um botão por som e todos em sequência; no trocado, NOVO e ANTIGO se comparam no mesmo volume. Também LEVAR A UMA CORREDEIRA, SOPRO DO PULO AGORA e `__GALAPAGO__.som()`. Testes `som.test.ts` e `r30_som_ambiente.test.ts`.
 
 ## Modelo 3D pronto
 

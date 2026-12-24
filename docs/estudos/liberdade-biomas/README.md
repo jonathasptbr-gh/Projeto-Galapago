@@ -16,17 +16,6 @@ Fonte dos itens LC, pelos [princípios](../../conceito/estilo.md#princípios) do
 
 **Ordem sugerida:** serra, pântano, mata fria, taiga com turfeira, vale cárstico, tundra, calota, estepe.
 
-## Serra: o que falta
-
-- **Já existe:** degraus de rocha e coroa de pedra, urzal, capim dourado, moitas no abrigo, pinheiro só, árvore torta e poça na laje ([mundo](../../guias/mundo.md#serra)).
-- **Chão e água:** olho-d'água que escorre na laje.
-- **Plantas:** líquen e musgo (cor da pedra).
-- **Animais:** pássaro de chão que levanta voo, lagarto na pedra ao sol; depois, cabra e águia.
-- **Clima, som e luz:** vento mais forte e grave, sombra de nuvem correndo no chão, geada cedo.
-- **Interação:** urze solta pólen ao passar; pedra solta rola; pássaro escondido estoura do capim; a poça da laje dá de beber; galho seco estala.
-- **No jogo:** vista larga e exposição ao frio.
-- **Modelo real:** charneca subalpina, com arbusto anão dominante, e campos de blocos: [USGS](https://www1.usgs.gov/csas/nvcs/unitDetails/860272), [Serviço Florestal](https://www.fs.usda.gov/wildflowers/regions/intermountain/HighlineTrail/alpine.shtml).
-
 ## Pântano: o brejo de amieiros (refazer)
 
 - **Identidade:** mata baixa de pé na água escura. O lago é aberto; aqui se anda de moita em moita.
@@ -34,7 +23,7 @@ Fonte dos itens LC, pelos [princípios](../../conceito/estilo.md#princípios) do
 - **Plantas:** amieiro de vários troncos (abrigo), salgueiro-arbusto (moita), cárice em tufo (degrau seco), taboa e junco (esconderijo), íris amarela (flor), hortelã-d'água (cheiro), samambaia-real (sombra), musgo no tronco.
 - **Animais:** sapo, libélula, peixe na poça funda; girino na primavera; depois, garça e javali.
 - **Clima, som e luz:** névoa ao amanhecer, coaxo que cala quando ela chega, vagalume, luz verde filtrada.
-- **Interação:** tufo afunda um pouco e volta; lama guarda a pegada; bolha sobe onde ela pisa; sapos pulam em sequência; tronco podre cede; o cheiro da lama a esconde do caçador (regra nova, amarelo).
+- **Interação:** tufo afunda um pouco e volta; lama guarda a pegada; bolha sobe onde ela pisa; sapos pulam em sequência; tronco podre cede; o cheiro da lama a esconde do caçador (regra nova, com opção).
 - **Lugar memorável:** o **amieiro-ilha**, uma árvore velha num tufo largo e seco no meio da água, bom para dormir.
 - **Transição:** ao campo, os tufos baixam até virar capim; ao rio, o junco de hoje.
 - **Peças:** reaproveita junco, taboa, lama, névoa e bichos. Novas: 4 (amieiro, tufo de cárice, íris, samambaia-real) e a cor da água, em opção.

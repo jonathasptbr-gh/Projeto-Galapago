@@ -462,6 +462,7 @@ export function criarSobrevivencia(opts: {
     // refeito na pose do clipe (sem a trava da pata do quadro) e o apoio de
     // descanso vem da medida de nascença, na escala nova.
     if (lobo.patas && base.apoio) {
+      lobo.patas.soltar();
       lobo.mixer.update(0);
       const k = p.escala / base.escala;
       const novo = criarLeitorPatas(lobo.root, lobo.foot);

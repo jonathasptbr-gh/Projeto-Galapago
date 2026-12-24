@@ -12,6 +12,7 @@
  */
 
 import * as THREE from 'three';
+import type { ChaoDasPatas } from './sim/inclina_corpo';
 import {
   CLIPES_LOBO,
   ritmoDoClipe,
@@ -45,10 +46,17 @@ export interface LeitorPatas {
   ler(saida?: AmostraPata[]): AmostraPata[];
   /**
    * L17: empurra cada pata `desvio` (x, z no mundo, o `ToquePatas.desvio`) e
-   * dobra a perna até ela. Chamar depois do `ler` do mesmo quadro; o próximo
-   * `mixer.update` reescreve os ossos, então não acumula.
+   * dobra a perna até ela. Com `chao` (B101), a pata também sai do plano do
+   * corpo para o do chão: de lado na encosta a perna de cima dobra e a de
+   * baixo estica. Chamar depois do `ler` do mesmo quadro.
    */
-  fixar(desvio: ArrayLike<number>): void;
+  fixar(desvio: ArrayLike<number>, chao?: ChaoDasPatas): void;
+  /**
+   * Devolve os ossos à pose de antes do `fixar`. Chamar antes do
+   * `mixer.update`: ele só reescreve o osso cujo valor mudou no clipe, e no
+   * parado ou na pausa o `fixar` somaria de novo.
+   */
+  soltar(): void;
 }
 
 const toques = new WeakMap<LeitorPatas, ToquePatas>();
@@ -62,6 +70,13 @@ export function toqueDoLeitor(leitor: LeitorPatas): ToquePatas {
   let t = toques.get(leitor);
   if (!t) toques.set(leitor, (t = new ToquePatas({ apoio: leitor.apoio })));
   return t;
+}
+
+/** Os pousos no ponto em que a pata ficou à vista, depois do `fixar`: na encosta ela sai do ponto do clipe. */
+export function pousosAVista(leitor: LeitorPatas, pousos: PataNoChao[]): PataNoChao[] {
+  if (!pousos.length) return pousos;
+  const v = leitor.ler();
+  return pousos.map((p) => ({ ...p, x: v[p.pata].x, z: v[p.pata].z }));
 }
 
 /**
@@ -105,8 +120,8 @@ export function criarLeitorPatas(root: THREE.Object3D, foot: number): LeitorPata
     const alvo = root.getObjectByName(al);
     return cima && baixo && alvo ? { cima, baixo, alvo } : null;
   });
-  const fixar = pernas.every((p) => p) ? criarTrava(root, pernas as Perna[]) : () => {};
-  return { apoio: [r[0].h, r[1].h, r[2].h, r[3].h], ler, fixar };
+  const trava = pernas.every((p) => p) ? criarTrava(root, (pernas as Perna[]).map((p, i) => ({ ...p, pe: pes[i], ponta: pontas[i] }))) : { fixar: () => {}, soltar: () => {} };
+  return { apoio: [r[0].h, r[1].h, r[2].h, r[3].h], ler, ...trava };
 }
 
 interface Perna {
@@ -115,8 +130,10 @@ interface Perna {
   alvo: THREE.Object3D;
 }
 
-/** Desvio menor que isto (u) não mexe na perna. */
-const DESVIO_MIN = 1e-4;
+/** Desvio menor que isto (u) não mexe na perna, nem giro menor que isto (rad) na pata. */
+const DESVIO_MIN = 1e-4, GIRO_MIN = 1e-3;
+/** O menor ângulo do joelho (rad) a que a encosta leva a perna: a pata erguida sobe menos em vez de fechar mais. */
+const JOELHO_MIN = 0.6;
 
 /**
  * L17: IK de dois ossos por perna. Para o desvio (dx, dz) da pata `i`: o
@@ -124,8 +141,10 @@ const DESVIO_MIN = 1e-4;
  * ter o comprimento que alcança o alvo, no mesmo plano de dobra da animação;
  * a coxa gira no quadril até a ponta da canela apontar para o alvo. Longe
  * demais (perna esticada), a perna estica até onde dá e a pata fica no alvo.
+ * B101: com `chao`, a pata troca o plano do corpo pelo do chão, na mesma
+ * altura acima dele, e a sola gira com ele.
  */
-function criarTrava(root: THREE.Object3D, pernas: Perna[]): (desvio: ArrayLike<number>) => void {
+function criarTrava(root: THREE.Object3D, pernas: (Perna & { pe: THREE.Object3D; ponta: THREE.Object3D })[]): Pick<LeitorPatas, 'fixar' | 'soltar'> {
   root.updateMatrixWorld(true);
   // A ponta da canela, no espaço dela: a cabeça do alvo (constante no clipe).
   const pontas = pernas.map((p) => p.baixo.worldToLocal(new THREE.Vector3().setFromMatrixPosition(p.alvo.matrixWorld)));
@@ -141,6 +160,17 @@ function criarTrava(root: THREE.Object3D, pernas: Perna[]): (desvio: ArrayLike<n
   const qGiro = new THREE.Quaternion();
   const l0 = new THREE.Vector3();
   const l1 = new THREE.Vector3();
+  const P = new THREE.Vector3();
+  const Q = new THREE.Vector3();
+  const nCorpo = new THREE.Vector3();
+  const nChao = new THREE.Vector3();
+  const qSola = new THREE.Quaternion();
+  const guardados = pernas.flatMap((p) => [p.cima, p.baixo, p.alvo]).map((o) => ({ o, p: new THREE.Vector3(), q: new THREE.Quaternion() }));
+  let mexeu = false;
+  const soltar = (): void => {
+    if (mexeu) for (const g of guardados) { g.o.position.copy(g.p); g.o.quaternion.copy(g.q); }
+    mexeu = false;
+  };
   /** Gira o osso `o` por `giro` (no mundo), mantendo a posição. */
   const girar = (o: THREE.Object3D, giro: THREE.Quaternion) => {
     o.getWorldQuaternion(qMundo);
@@ -148,29 +178,54 @@ function criarTrava(root: THREE.Object3D, pernas: Perna[]): (desvio: ArrayLike<n
     o.quaternion.copy(qPai.invert().multiply(giro).multiply(qMundo));
     o.updateMatrixWorld(true);
   };
-  return (desvio) => {
+  const fixar = (desvio: ArrayLike<number>, chao?: ChaoDasPatas): void => {
+    // Outro `fixar` sem o `soltar` no meio parte da pose que vê, mas volta à do clipe.
+    if (!mexeu) for (const g of guardados) { g.p.copy(g.o.position); g.q.copy(g.o.quaternion); }
     let atual = false;
     const e = root.matrixWorld.elements;
+    // Quanto sobem por u, em x e z, o plano do corpo e o do chão; e o lado dela na horizontal.
+    const bx = -e[4] / e[5], bz = -e[6] / e[5], gx = chao ? chao.x : bx, gz = chao ? chao.z : bz, acima = chao ? chao.acima : 0, junta = chao ? 1 - chao.afasta : 0;
+    const le = Math.hypot(e[0], e[2]) || 1, ex = e[0] / le, ez = e[2] / le;
+    qSola.setFromUnitVectors(nCorpo.set(-bx, 1, -bz).normalize(), nChao.set(-gx, 1, -gz).normalize());
+    const gira = nCorpo.angleTo(nChao) > GIRO_MIN;
     for (let i = 0; i < 4; i++) {
-      const dx = desvio[i * 2], dz = desvio[i * 2 + 1];
-      if (!(Math.abs(dx) > DESVIO_MIN || Math.abs(dz) > DESVIO_MIN)) continue;
+      let dx = desvio[i * 2], dz = desvio[i * 2 + 1];
+      if (!gira && !(Math.abs(dx) > DESVIO_MIN || Math.abs(dz) > DESVIO_MIN)) continue;
       if (!atual) root.updateMatrixWorld(true);
-      atual = true;
-      const { cima, baixo, alvo } = pernas[i];
+      atual = mexeu = true;
+      const { cima, baixo, alvo, pe, ponta } = pernas[i];
       A.setFromMatrixPosition(cima.matrixWorld);
       B.setFromMatrixPosition(baixo.matrixWorld);
       C.setFromMatrixPosition(alvo.matrixWorld);
-      // Ela anda no plano de apoio, não na horizontal.
-      T.set(C.x + dx, C.y - (e[4] * dx + e[6] * dz) / e[5], C.z + dz);
+      // O meio da pata (P) vai do plano do corpo ao do chão (Q), à mesma distância dele.
+      P.setFromMatrixPosition(pe.matrixWorld).add(Q.setFromMatrixPosition(ponta.matrixWorld)).multiplyScalar(0.5);
+      const h = (P.x - e[12]) * nCorpo.x + (P.y - e[13]) * nCorpo.y + (P.z - e[14]) * nCorpo.z;
+      dx += P.x - nCorpo.x * h - e[12];
+      dz += P.z - nCorpo.z * h - e[14];
+      const perto = junta * (dx * ex + dz * ez);
+      dx -= perto * ex;
+      dz -= perto * ez;
+      // Pela perpendicular do corpo: na vertical, com ele deitado para a frente, a pata andaria ao longo dele.
+      const cai = (acima + (gx - bx) * dx + (gz - bz) * dz) / (nCorpo.y - gx * nCorpo.x - gz * nCorpo.z);
+      Q.set(e[12] + dx, e[13] + bx * dx + bz * dz, e[14] + dz).addScaledVector(nCorpo, cai).addScaledVector(nChao, h);
+      // A sola gira em volta do meio da pata, e o tornozelo vai junto.
+      T.subVectors(C, P);
+      if (gira) T.applyQuaternion(qSola);
+      T.add(Q);
+      const la = A.distanceTo(B), lb = B.distanceTo(C);
+      if (gira && la > 1e-6 && lb > 1e-6) {
+        const perna = T.distanceTo(A), menor = Math.min(A.distanceTo(C), Math.sqrt(la * la + lb * lb - 2 * la * lb * Math.cos(JOELHO_MIN)));
+        if (perna > 1e-6 && perna < menor) T.sub(A).multiplyScalar(menor / perna).add(A);
+      }
       // A pata vai para T (no espaço do pai do alvo).
       l0.copy(C);
       l1.copy(T);
       alvo.parent!.worldToLocal(l0);
       alvo.parent!.worldToLocal(l1);
       alvo.position.add(l1.sub(l0));
-      alvo.updateMatrixWorld(true);
+      if (gira) girar(alvo, qSola);
+      else alvo.updateMatrixWorld(true);
       // Joelho: o ângulo que dá a distância quadril–alvo, no plano de dobra do clipe.
-      const la = A.distanceTo(B), lb = B.distanceTo(C);
       if (!(la > 1e-6 && lb > 1e-6)) continue;
       const d = Math.min(la + lb - 1e-5, Math.max(Math.abs(la - lb) + 1e-5, A.distanceTo(T)));
       u.subVectors(A, B);
@@ -188,6 +243,7 @@ function criarTrava(root: THREE.Object3D, pernas: Perna[]): (desvio: ArrayLike<n
       girar(cima, qGiro.setFromUnitVectors(u, w));
     }
   };
+  return { fixar, soltar };
 }
 
 /**
@@ -245,6 +301,7 @@ export function andarModelo(
     lobo.root.rotation.set(0, Math.PI + Math.atan2(-Math.cos(q.rumo), -Math.sin(q.rumo)), 0);
     lobo.setClip(q.clipe);
     lobo.setMarcha(ritmoDoLobo(q.clipe, q.vel));
+    leitor.soltar();
     lobo.mixer.update(dt);
     for (const p of toque.amostrar(leitor.ler(amostras), dt, q.vel, q.rumo)) {
       todas.push(p);
