@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { PARADAS_DA_MATA, lugarDaMata } from '../src/sim/mapa/lugares_mata_zonas';
-import { marcosNaArea, motivosNaArea, naClareira, pisoDaMata, tomNaMata, zonaEm } from '../src/sim/mapa/mata_zonas';
+import { marcosNaArea, motivosNaArea, naClareira, pisoDaMata, terraDaTrilha, tomNaMata, zonaEm } from '../src/sim/mapa/mata_zonas';
 import { habitatEm, type MundoMicro } from '../src/sim/microfauna';
 import { escolherPasso, matoAlto, type ChaoSom } from '../src/sim/som';
 
@@ -14,6 +14,8 @@ describe('LC5: as paradas, os marcos, o passo e os bichos da mata em zonas', () 
     const a = (p: keyof typeof l, d: number) => zonaEm(l[p].x + d * l[p].olhar[0], l[p].z + d * l[p].olhar[1], s);
     expect(a('bosque', 0).luz).toBeLessThan(0.27);
     expect(a('trilha', 0).trilha).toBeGreaterThan(0.89);
+    // A trilha some no capim e reaparece: a parada é onde a terra se vê.
+    expect(terraDaTrilha(l.trilha.x, l.trilha.z, s)).toBeGreaterThan(0.69);
     expect(a('borda', 0).clareira).toBeGreaterThan(0.75);
     expect(a('borda', 11).luz).toBeLessThan(0.25);
     expect(a('clareira', 3.4).clareira).toBeGreaterThan(0.89);

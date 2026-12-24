@@ -39,7 +39,7 @@ import { alturaChaoGrampeada, campoDoJogo } from './altura_jogo';
 import { TAMANHO_CHUNK } from './campo';
 import { aguaComBordaEm, aguaPodeTocarArea, alturaProcedural, margemVivaDoRelevo } from './relevo';
 import { moitasDaMataDoRelevo } from './moitas_mata';
-import { cartoesDaBeira, MOLHO_RAIO, type CartaoBeira, type PlantaBeira } from './beira_plantas';
+import { CARTAO_ARBUSTO, CARTAO_ARBUSTO_FLOR, cartoesDaBeira, MOLHO_RAIO, type CartaoBeira, type PlantaBeira } from './beira_plantas';
 import { chaoDoChunk } from './relevo_chunk';
 import { CRESCE_MAX, campoGramaAlta, tomDosMontes } from './grama_alta';
 import { coberturaDaMontanha, coberturaVazia, porteDaGrama, tomDoAlto } from './cobertura_montanha';
@@ -47,7 +47,7 @@ import { MONTANHA, pesoDaMontanha } from './montanha';
 import { RELEVO_NOVO } from './relevo_opcao';
 import { sobUrzeDaSerra } from '../urze';
 import { pedrasDaSerra, sobPedras } from './pedras_serra';
-import { MATA_ZONAS, florNaMata, gramaNaTrilha, porteNaMata, tomNaMata, tomboNaTrilha } from './mata_zonas';
+import { MATA_ZONAS, florNaMata, gramaNaTrilha, porteNaMata, tomNaMata, tomboNaTrilha, trilhaLimpa } from './mata_zonas';
 import { SERRA_VIVA, celulasComCapimDaSerra, gramaNaSerra, porteDaSerra, secaDaSerra, serraPorCima, serraVazia } from './serra_viva';
 import type { MapaGerado } from './janela';
 import { arbustosDoChunk } from './mancha_contato';
@@ -705,7 +705,7 @@ export function gramaDaRegiao(
   const perto = monte ? (x: number, z: number): number => monte(x, z) * (margem ? margem.perto(x, z) : 1) : margem?.perto ?? (RELEVO_NOVO.ligada ? () => 1 : undefined);
   const naMata = MATA_ZONAS.ligada;
   return instanciarGrama(campos, superficieJson, {
-    beira: naMata ? beira?.filter((b) => gramaNaTrilha(b.x, b.z, semente) > 0.7) : beira,
+    beira: naMata ? beira?.filter((b) => b.tipo === CARTAO_ARBUSTO || b.tipo === CARTAO_ARBUSTO_FLOR || !trilhaLimpa(b.x, b.z, semente)) : beira,
     recentes,
     alturaChao,
     // RT8: com o relevo novo a regra da parede de terra (`instanciarGrama`) vale também longe da água.

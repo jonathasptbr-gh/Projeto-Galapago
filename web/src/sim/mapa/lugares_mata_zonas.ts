@@ -6,7 +6,7 @@
  */
 import { marcoPega } from '../flora_plano';
 import { alturaJogoEm, inclinacaoJogoEm } from './altura_jogo';
-import { motivosNaArea, zonaEm, type No, type Zona } from './mata_zonas';
+import { motivosNaArea, terraDaTrilha, zonaEm, type No, type Zona } from './mata_zonas';
 import { DENSIDADE_ARVORES_JOGO } from './preparo';
 import { gerarRegiao } from './regiao';
 import { distanciaDaAguaDoRelevo } from './relevo';
@@ -39,7 +39,7 @@ export function lugarDaMata(parada: ParadaDaMata, semente: number, de: { x: numb
       .map((n) => ({ n, d: Math.hypot(n.x - de.x, n.z - de.z) })).filter((p) => p.d <= ate && !vistas.has(p.n)).sort((a, b) => a.d - b.d);
     for (const { n } of perto) {
       vistas.add(n);
-      const bons = ACHA[parada](n, (x, z) => zonaEm(x, z, semente)).sort((a, b) => b.nota - a.nota)
+      const bons = ACHA[parada](n, (x, z) => zonaEm(x, z, semente), (x, z) => terraDaTrilha(x, z, semente)).sort((a, b) => b.nota - a.nota)
         .filter((l) => inclinacaoJogoEm(l.x, l.z, semente) < MANSO && distanciaDaAguaDoRelevo(l.x, l.z, SECO, semente) >= SECO).slice(0, TENTA);
       for (const { x, z, olhar } of bons) if (mostra(parada, { x, z, olhar }, semente)) return { x, z, olhar };
     }
@@ -71,6 +71,8 @@ function mostra(parada: ParadaDaMata, p: LugarDaMata, semente: number): boolean 
 }
 
 type Le = (x: number, z: number) => Zona;
+/** Quanto (0..1) do ponto é terra de trilha: ela some no capim e reaparece. */
+type Terra = (x: number, z: number) => number;
 type Rumo = readonly [number, number];
 type Nota = LugarDaMata & { nota: number };
 const RUMO: readonly Rumo[] = Array.from({ length: RUMOS_EM_VOLTA }, (_, k) => [Math.cos((k * 2 * Math.PI) / RUMOS_EM_VOLTA), Math.sin((k * 2 * Math.PI) / RUMOS_EM_VOLTA)] as const);
@@ -89,17 +91,17 @@ const doMarco = (motivo: (n: No) => boolean, longe: number) => (n: No, le: Le): 
   }).filter((l) => l.nota >= 0.6);
 
 /** Um ponto de trilha em volta da clareira, no escuro da mata, com a melhor nota à frente. */
-const naTrilha = (nota: (x: number, z: number, r: Rumo, le: Le) => number, minima: number) => (n: No, le: Le): Nota[] => {
+const naTrilha = (nota: (x: number, z: number, r: Rumo, le: Le, terra: Terra) => number, minima: number, sobTerra = 0) => (n: No, le: Le, terra: Terra): Nota[] => {
   const out: Nota[] = [];
   for (let d = n.raio + 5; d < n.raio + 11; d += PASSO) for (const [dx, dz] of RUMO) {
     const x = n.x + dx * d, z = n.z + dz * d, q = le(x, z);
-    if (q.peso < 0.95 || q.trilha < 0.9 || q.luz > 0.26) continue;
-    out.push(RUMO.map((r) => ({ x, z, olhar: r, nota: nota(x, z, r, le) })).reduce((a, b) => (b.nota > a.nota ? b : a)));
+    if (q.peso < 0.95 || q.trilha < 0.9 || q.luz > 0.26 || terra(x, z) < sobTerra) continue;
+    out.push(RUMO.map((r) => ({ x, z, olhar: r, nota: nota(x, z, r, le, terra) })).reduce((a, b) => (b.nota > a.nota ? b : a)));
   }
   return out.filter((l) => l.nota >= minima);
 };
 
-const ACHA: Readonly<Record<ParadaDaMata, (n: No, le: Le) => Nota[]>> = {
+const ACHA: Readonly<Record<ParadaDaMata, (n: No, le: Le, terra: Terra) => Nota[]>> = {
   // Mata fechada em toda a volta: ela está na trilha, que não tem árvore.
   bosque: naTrilha((x, z, r, le) => RUMO.reduce((s, v) => s - aFrenteDe(x, z, v, 10, (a, b) => le(a, b).ceu) / RUMOS_EM_VOLTA, 1) - 0.2 * aFrenteDe(x, z, r, 10, (a, b) => le(a, b).trilha), 0.86),
   // De dentro da clareira para fora: relva, flor, moita, arvoreta e o bosque atrás.
@@ -108,6 +110,6 @@ const ACHA: Readonly<Record<ParadaDaMata, (n: No, le: Le) => Nota[]>> = {
     return { x, z, olhar: r, nota: le(x, z).clareira - le(x + r[0] * 11, z + r[1] * 11).luz - aFrenteDe(x, z, r, 11, (a, b) => le(a, b).trilha) };
   }).filter((l) => l.nota >= 0.8),
   clareira: doMarco((n) => n.motivo !== 'velha', DO_MARCO),
-  trilha: naTrilha((x, z, r, le) => aFrenteDe(x, z, r, 7.5, (a, b) => le(a, b).trilha), 0.55),
+  trilha: naTrilha((x, z, r, _le, terra) => aFrenteDe(x, z, r, 7.5, terra), 0.4, 0.7),
   velha: doMarco((n) => n.motivo === 'velha', DA_VELHA),
 };

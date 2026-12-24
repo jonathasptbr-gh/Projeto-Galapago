@@ -10,12 +10,19 @@ import { climaEm } from '../src/sim/mapa/beira_plantas';
 import { TAMANHO_CHUNK } from '../src/sim/mapa/campo';
 import { gerarJanela } from '../src/sim/mapa/janela';
 import { lugarEm } from '../src/sim/mapa/lugar_planta';
-import { MATA_ZONAS, marcosNaArea, motivosNaArea, terraDaTrilha, tomNaMata, zonaEm } from '../src/sim/mapa/mata_zonas';
+import { MATA_ZONAS, marcosNaArea, motivosNaArea, terraDaTrilha, tomNaMata, trilhaLimpa, zonaEm } from '../src/sim/mapa/mata_zonas';
 import { moitasDaMataDoRelevo } from '../src/sim/mapa/moitas_mata';
 import { pesoDaMontanha } from '../src/sim/mapa/montanha';
 import { DENSIDADE_ARVORES_JOGO, DENSIDADE_SUB_BOSQUE_JOGO, prepararJanela } from '../src/sim/mapa/preparo';
 import { gerarVegetacao } from '../src/sim/mapa/vegetacao';
+import * as THREE from 'three';
+import superficieJson from '../../dados/superficie.json';
+import { criarChao } from '../src/chao_view';
+import { arbustosDoChunk } from '../src/sim/mapa/mancha_contato';
+import { gerarChunkRelevo } from '../src/sim/mapa/relevo_chunk';
+import { comBiomasRelevo, geometriaTerrenoRelevo } from '../src/terreno_relevo_view';
 import { floraDoJogo } from './apoio/flora';
+import { compilar } from './apoio/shader';
 
 /** LC5: a regra das zonas no plano pronto da flora e da grama: o que o jogo desenha, e não só a conta. */
 const SEMENTES = [42, 7, 3, 20261130];
@@ -156,6 +163,37 @@ describe('LC5: as zonas no que o jogo desenha', () => {
       if (a !== b) difere++;
     }
     expect(difere).toBeGreaterThan(20);
+  });
+
+  it('no miolo da trilha não há moita: nem folha, nem abrigo, nem sombra, na beira da água e longe dela', () => {
+    let beira = 0, tirada = 0;
+    for (const s of [42, 7]) for (let a = -10; a < 10; a++) for (let b = -10; b < 10; b++) {
+      for (const p of arbustosDoChunk(a, b, s)) { beira++; expect(trilhaLimpa(p.x, p.z, s)).toBe(false); }
+      MATA_ZONAS.ligada = false;
+      const todas = arbustosDoChunk(a, b, s).filter((p) => !p.mata);
+      MATA_ZONAS.ligada = true;
+      tirada += todas.filter((p) => trilhaLimpa(p.x, p.z, s)).length;
+    }
+    expect(beira).toBeGreaterThan(500);
+    // A regra tem o que tirar.
+    expect(tirada).toBeGreaterThan(0);
+  }, 40_000);
+
+  it('a terra da trilha chega ao chão desenhado: o vértice e o material', () => {
+    const p = lugarDaMata('trilha', 42, { x: 0, z: 0 })!, L = TAMANHO_CHUNK;
+    const geo = geometriaTerrenoRelevo(gerarChunkRelevo(Math.floor(p.x / L), Math.floor(p.z / L), 42)), atr = geo.getAttribute('trilhaChao');
+    expect(atr.count).toBe(geo.getAttribute('position').count);
+    let perto = 0;
+    const pos = geo.getAttribute('position');
+    for (let i = 0; i < pos.count; i++) if (Math.hypot(pos.getX(i) - p.x, pos.getZ(i) - p.z) < 0.4) perto = Math.max(perto, atr.getX(i));
+    expect(perto).toBeGreaterThan(0.6);
+    const mat = new THREE.MeshLambertMaterial();
+    criarChao(mat, superficieJson);
+    comBiomasRelevo(mat);
+    const { vertexShader: v, fragmentShader: f } = compilar(mat);
+    expect(v).toContain('vTrilhaChao = trilhaChao;');
+    expect(f).toContain('float terraChao = max(terraTrilha,');
+    expect(f).toContain('float batida = max(0.4 * terraTrilha,');
   });
 
   it('na clareira a mancha tem mais flor', () => {

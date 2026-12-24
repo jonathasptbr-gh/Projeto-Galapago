@@ -213,7 +213,7 @@ export function moitasNaZona(x: number, z: number, semente: number): number {
 /** A moita não fecha a trilha nem o miolo da clareira. */
 export const semMoita = (x: number, z: number, semente: number): boolean => {
   const q = zonaEm(x, z, semente);
-  return q.peso > 0.5 && (q.trilha > 0.3 || q.clareira > 0.75);
+  return (q.peso > 0.5 && (q.trilha > 0.3 || q.clareira > 0.75)) || trilhaLimpa(x, z, semente);
 };
 
 /** Nó da grade da grama (u), o mesmo dos vértices do chão: o porte, o tom, a flor e a terra da trilha se leem por cima dela. */
@@ -278,6 +278,8 @@ const SEM_FIO: readonly [number, number] = [0.3, 0.62];
 export const terraDaTrilha = (x: number, z: number, semente: number): number => doCapim(3, x, z, semente);
 /** Quanto (0..1) da grama fica: nenhuma no miolo pisado da trilha. */
 export const gramaNaTrilha = (x: number, z: number, semente: number): number => 1 - smoothstep(SEM_FIO[0], SEM_FIO[1], terraDaTrilha(x, z, semente));
+/** Nem moita nem cartão de beira nasce no miolo pisado. */
+export const trilhaLimpa = (x: number, z: number, semente: number): boolean => gramaNaTrilha(x, z, semente) <= 0.7;
 /** Quanto (0..1) o fio tomba: o da beira da trilha cai sobre a terra. */
 export const tomboNaTrilha = (x: number, z: number, semente: number): number => 0.18 * smoothstep(0.04, 0.25, terraDaTrilha(x, z, semente));
 /** A terra da trilha nos vértices do chão do chunk de canto `(x0, z0)` (0..255), ou `null` onde não passa nenhuma. */
