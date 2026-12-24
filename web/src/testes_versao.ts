@@ -87,6 +87,11 @@ export const TESTES_LIGA_DESLIGA: readonly TesteLigaDesliga[] = [
     ler: () => OTIM.pocasPorMudanca, escrever: (on) => { OTIM.pocasPorMudanca = on; },
   },
   {
+    // DO1: menos leituras no reflexo da água onde há mata na beira.
+    botao: 'testeReflexoEnxuto', nome: 'REFLEXO ENXUTO', param: 'reflexoEnxuto', chave: 'galapago-teste-reflexo-enxuto-do1',
+    ler: () => OTIM.reflexoEnxuto, escrever: (on) => { OTIM.reflexoEnxuto = on; },
+  },
+  {
     // LC5: a mata em bosque, borda e clareira, com trilhas de bicho e um marco em cada clareira.
     botao: 'testeMataZonas', nome: 'MATA EM ZONAS', param: 'mataZonas', chave: 'galapago-teste-mata-zonas-lc5',
     ler: () => MATA_ZONAS.ligada, escrever: (on) => { MATA_ZONAS.ligada = on; },
