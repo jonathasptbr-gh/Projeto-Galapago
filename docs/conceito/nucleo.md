@@ -30,12 +30,28 @@ O antigo vínculo com a criatura vira a sintonia da IA com o corpo que ela habit
 - **Linguagem corporal** para o que não está na barra: medo, vontades e personalidade (postura, orelhas, andar, som). O medo não entra na barra.
 - **Salvamento de emergência:** poucas cargas, invisíveis e raras, que só se ativam em condições específicas. Gastas, a morte não tem volta.
 
-### Modo foco e barra em arcos (ideia em estudo, nada decidido)
+### Modo foco (decidido pelo operador)
+
+- **Entrar:** desenhando a rota, o dedo para na tela por cerca de 1 segundo (o tremor não conta). Segurar parado sem ter desenhado continua sendo da habilidade, e segurar com rota, da corrida.
+- **Sair:** voltar a desenhar, e a rota segue de onde estava, ou soltar o dedo, e ela anda a rota desenhada. A cor volta na hora.
+- **No foco:** a tela acinzenta aos poucos e o tempo quase para (~0,2×). Não custa nada à criatura.
+- **A marca tem a cor da barra que ela enche**, lida da mesma fonte (`CORES_BARRA`, com o tom do bioma), nunca copiada:
+
+| marca | cor | o que é |
+|---|---|---|
+| comida | amarelo da fome | fruto, pasto que ela come, presa e carcaça |
+| água | azul da sede | água que se bebe |
+| descanso | roxo do sono | abrigo que faz dormir melhor: hoje copa cheia e árvore caída; no futuro a toca, que recupera mais e se marca mais forte |
+| perigo | vermelho da vida | o que a fere: caçador, fogo |
+| rastro e ponto de interesse | branco | o que não enche barra nenhuma |
+
+- **Alcance:** só o que está por perto; o escondido atrás de algo aparece mais fraco. Não revela o mapa.
+- Forma ou símbolo acompanha a cor, para ler sem depender só dela.
+
+### Barra em arcos (ideia em estudo, nada decidido)
 
 O conceito da barra (a vida como corpo que aperta as necessidades) vale, mas a leitura pesa: a vida parece moldura, o vazio parece dano e a faixa ocupa a tela toda.
 
-- **Entrada no modo foco:** um caminho curto com o dedo quase parado por alguns segundos. Não é o segurar parado, que continua sendo da habilidade.
-- **No foco:** a tela acinzenta, os pontos de interesse (comida, rastros, água, perigo) ganham cor e o tempo quase para (~0,2×), para ler o ambiente.
 - **Barras em arcos no chão**, em volta do animal, um nível para cada: vida por fora, depois fome, sede e sono, sempre nessa ordem e com espaço entre os níveis. Cada arco estica e encolhe com o valor.
 - **A vida que cai consome as necessidades**, mas o máximo delas não muda: a ideia é reabastecer a vida, e não um limite menor. Isso troca a regra de hoje, em que o ferimento baixa o teto dos três trechos.
 - **A capacidade é o ângulo** (de 180° a ~300°), para comparar níveis de raios diferentes. Cresce por espécie e treino, e cada arquétipo ganha uma silhueta de barra.

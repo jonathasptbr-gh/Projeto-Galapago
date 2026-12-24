@@ -132,6 +132,8 @@ describe('estilo E6 — água e céu', () => {
       getRenderTarget: () => alvo,
       copyFramebufferToTexture: () => chamadas.push('cor'),
       copyTextureToTexture: (de: unknown, para: unknown) => chamadas.push(de === depthCena && para === profundidade ? 'prof' : 'errado'),
+      // Sem alvo de meio-float não há blocos, e o raio anda inteiro.
+      extensions: { has: () => false },
       setRenderTarget: (t: unknown) => chamadas.push(t === alvo ? 'religa' : 'errado'),
     } as unknown as THREE.WebGLRenderer;
     const camera = new THREE.OrthographicCamera(-8, 8, 4.5, -4.5, 1, 200);

@@ -483,3 +483,49 @@ describe('sujeira', () => {
     expect(semByte).toBeGreaterThan(0);
   });
 });
+
+describe('passoEmPartes: um quarto da grade por passo (DO1)', () => {
+  const nevando = clima({ temperatura: -5, neve: 0.6, precipitacao: 0.6 }), chovendo = clima({ temperatura: 12, chuva: 0.7 });
+  /** O maior afastamento entre os bytes das duas. */
+  const longe = (a: Superficie, b: Superficie): number => a.textura.reduce((m, v, i) => Math.max(m, Math.abs(v - b.textura[i])), 0);
+  const novas = (): Superficie[] => [new Superficie(config(), mapa()), new Superficie(config(), mapa())];
+
+  it('no fim da volta é o mesmo chão do passo inteiro, e no meio dela a diferença não se vê', () => {
+    for (const c of [nevando, chovendo, clima({ temperatura: 20 })]) {
+      const [inteira, partes] = novas();
+      for (const s of [inteira, partes]) { s.passo(H, chovendo, 0); s.pisar(X0 + 3, Z0 + 3); }
+      for (let i = 1; i <= 4000; i++) {
+        inteira.passo(7.5, c, 1);
+        partes.passoEmPartes(7.5, c, 1);
+        expect(longe(inteira, partes)).toBeLessThanOrEqual(i % 4 === 0 ? 1 : 3);
+      }
+    }
+  });
+
+  it('a textura só fica suja no fim da volta; a pisada, na hora', () => {
+    const [, s] = novas();
+    s.consumirSujo();
+    const sujos = [];
+    for (let i = 0; i < 8; i++) { s.passoEmPartes(25, clima({ temperatura: -5, neve: 1 }), 3); sujos.push(s.consumirSujo()); }
+    expect(sujos.filter((_, i) => i % 4 !== 3)).not.toContain(true);
+    expect(sujos).toContain(true);
+    s.passoEmPartes(7.5, nevando, 3);
+    s.consumirSujo();
+    s.pisar(X0 + 3, Z0 + 3);
+    expect(s.consumirSujo()).toBe(true);
+  });
+
+  it('o relógio acelerado anda a grade inteira, e a troca de janela não perde o que as partes deviam', () => {
+    const [inteira, partes] = novas();
+    inteira.passo(H, nevando, 3);
+    partes.passoEmPartes(H, nevando, 3);
+    expect(longe(inteira, partes)).toBe(0);
+    for (let i = 0; i < 2; i++) { inteira.passo(29, nevando, 3); partes.passoEmPartes(29, nevando, 3); }
+    const [a, b] = novas();
+    a.copiarSobreposicaoDe(inteira);
+    b.copiarSobreposicaoDe(partes);
+    expect(longe(a, b)).toBeLessThanOrEqual(1);
+    const p = centroTexel(LARG * RES - 1, ALT * RES - 1);
+    expect(b.amostrar(p.x, p.z).neve).toBeCloseTo(a.amostrar(p.x, p.z).neve, 6);
+  });
+});

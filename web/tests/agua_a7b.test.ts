@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, onTestFinished } from 'vitest';
+import { OTIM } from '../src/otim';
 import * as THREE from 'three';
 import aguaJson from '../../dados/agua.json';
 import superficieJson from '../../dados/superficie.json';
@@ -18,7 +19,7 @@ import {
 } from '../src/sim/mapa/edicao_relevo';
 import { chaoDaCelula, criarCampoNiveis } from '../src/sim/niveis';
 import type { MapaGerado } from '../src/sim/mapa/janela';
-import { criarPocas, geometriaPocas, INTERVALO_POCAS } from '../src/agua_relevo_view';
+import { criarPocas, geometriaPocas, IDADE_POCAS, INTERVALO_POCAS } from '../src/agua_relevo_view';
 
 describe('A7b — água de grade só onde o relevo mudou', () => {
   it('o trecho solto é o selo + 1,5 célula (era 8 células fixas)', () => {
@@ -128,6 +129,51 @@ describe('A7b — malha das poças: cache e profundidade visual', () => {
     g.definirAgua({ x: 4, y: 4 }, 0);
     pocas.atualizar(g, mapa, INTERVALO_POCAS);
     expect(prof()).toBeGreaterThan(0.1);
+    pocas.dispose();
+  });
+
+  it('DO1, POÇAS POR MUDANÇA: o que não se vê não refaz a malha; andar o bastante, a câmera nova ou a idade refazem', () => {
+    onTestFinished(() => { OTIM.pocasPorMudanca = false; });
+    const { mapa, g } = cena();
+    const grupo = new THREE.Group();
+    const pocas = criarPocas(grupo, { orcamentoMs: Infinity });
+    const malha = grupo.children[0] as THREE.Mesh;
+    let regiao = { x0: 0, z0: 0, x1: 8, z1: 8 };
+    /** Um intervalo; a malha se refez? */
+    const anda = (prof: number, x = 4): boolean => {
+      g.definirAgua({ x, y: 4 }, prof);
+      const antes = malha.geometry;
+      pocas.atualizar(g, mapa, INTERVALO_POCAS, regiao);
+      return malha.geometry !== antes;
+    };
+    g.definirAgua({ x: 4, y: 4 }, 0.1);
+    pocas.atualizar(g, mapa, 0, regiao);
+    // Desligada: qualquer milésimo refaz.
+    expect(anda(0.1005)).toBe(true);
+    OTIM.pocasPorMudanca = true;
+    expect(anda(0.101)).toBe(false);
+    expect(anda(0.2)).toBe(true);
+    for (let k = 0; k < 60; k++) anda(0.2);
+    expect(anda(0.2)).toBe(false);
+    regiao = { ...regiao, x1: 7 };
+    expect(anda(0.2)).toBe(true);
+    // Uma célula seca que enche.
+    expect([anda(0.03, 2), anda(0.03, 2)]).toContain(true);
+    for (let k = 0; k < 60; k++) anda(0.03, 2);
+    // Uma mudança miúda só, e a água para: a malha sai na hora (idade vencida), no meio da relaxação, e o resto dela chega na idade seguinte.
+    let ultima = 0;
+    g.definirAgua({ x: 2, y: 4 }, 0.0305);
+    for (let k = 0; k < 20; k++) {
+      const antes = malha.geometry;
+      pocas.atualizar(g, mapa, INTERVALO_POCAS, regiao);
+      ultima += +(malha.geometry !== antes);
+    }
+    expect(ultima).toBe(2);
+    // Mudança miúda e contínua: no máximo a idade.
+    let refez = 0;
+    for (let k = 0; k < 20; k++) refez += +anda(0.03 + (k % 2) * 0.0008, 2);
+    expect(refez).toBeGreaterThanOrEqual(2);
+    expect(refez).toBeLessThanOrEqual(Math.ceil((20 * INTERVALO_POCAS) / IDADE_POCAS));
     pocas.dispose();
   });
 });

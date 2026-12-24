@@ -149,7 +149,7 @@ Os números são a seção `chuva` de [`agua.json`](../../dados/agua.json); a va
 
 ## Lâmina
 
-Arquivos: `agua_relevo_view.ts`, `agua_caustica.ts`, `agua_medicao.ts`, `sim/beira_reflexo.ts`
+Arquivos: `agua_relevo_view.ts`, `agua_raio_blocos.ts`, `agua_caustica.ts`, `agua_medicao.ts`, `sim/beira_reflexo.ts`
 
 [`agua_relevo_view.ts`](../../web/src/agua_relevo_view.ts) desenha tudo com um material (`materialAguaRasa`).
 
@@ -174,6 +174,9 @@ A lâmina fixa tem uma malha por chunk (`laminaDoCampo`, no Worker); a da grade,
 
 - **Por tela:** `aguaReflexoTela` anda o raio na cópia da cena, refina o acerto e confere distância, altura sobre a água e se não é leito. Onde falha, vale o céu pintado.
 - O que está fora da tela ou atrás de outro objeto não reflete.
+- **Por bloco** (`agua_raio_blocos.ts`): três passes minúsculos dizem, por bloco de `LADO_BLOCO` px e por trecho do raio, onde ele passa na frente de tudo. O pixel lê uma vez e pula esses trechos.
+  - A imagem é a mesma do raio inteiro (teste `agua_raio.spec.mjs`). O ganho é grande na água aberta e pequeno onde há mata na beira.
+  - Só na câmera ortográfica. Onde a onda inclina mais que `INCLINACAO_COBERTA` (rastro do animal), o pixel anda o raio inteiro.
 - **Sol e lua:** o brilho usa uma onda capilar própria (`aguaCapilar`), que só inclina a luz. Os vértices não se movem por ela.
 - Numa câmera ortográfica todo ponto vê o astro no mesmo ângulo: sai um campo de cintilações, não uma estrada de sol.
 
@@ -213,6 +216,7 @@ A lâmina da grade tem margem própria: onde a profundidade cruza `LIMIAR_MARGEM
 
 - **Lâmina fixa:** a malha passa um anel além da água, e o shader recorta pela distância.
 - **Lâmina da grade:** cobre poças, trecho solto e cheia. `criarPocas` monta a malha em pedaços, dentro de `ORCAMENTO_POCAS_MS` por quadro, na região da câmera.
+  - Na chuva ela se refaz sem parar. Com POÇAS POR MUDANÇA (desligada), só quando a lâmina anda `MUDANCA_POCAS`, quando muda a região, a cheia ou o relevo, ou a cada `IDADE_POCAS`.
 - **Poça sem bolha:** a profundidade desenhada segue a simulada com atraso (`relaxarProfundidade`): a poça cresce, não pipoca. `suavizarProfundidade` só arredonda a beira.
 - Na troca de janela a malha da grade sai inteira num quadro só. Editar o relevo recomeça a obra; mudar a região da câmera, no máximo uma vez por obra.
 - **Cheia:** `zonaDaCheia` e `profundidadeCheia` estendem a lâmina sobre a terra baixa ligada ao rio. A terra alagada junto do rio fica coberta em qualquer nível, da subida até a margem secar (`coberturaNaCheia`).

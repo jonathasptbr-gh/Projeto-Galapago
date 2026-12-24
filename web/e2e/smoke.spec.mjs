@@ -61,6 +61,8 @@ test.beforeEach(async ({ page }) => {
   assertRendered = async () => {
     await expect.poll(() => page.evaluate(() => window.__GALAPAGO__?.pipeline.getStats().calls ?? 0), {
       message: 'O renderer real deve emitir draw calls; boot com canvas vazio não passa',
+      // O primeiro quadro desenhado depois de uma troca já passou de 45 s no runner.
+      timeout: 180_000,
     }).toBeGreaterThan(0);
     expect(await page.evaluate(() => ({
       lost: window.__GALAPAGO__.pipeline.renderer.getContext().isContextLost(),
@@ -317,6 +319,12 @@ test('cenário preparado cruza a borda pelo loop e consome o prefetch real', asy
     const g = window.__GALAPAGO__;
     const result = g.corpo.tracar([start, end], g.mundo, true, g.alvos);
     g.corpo.finalizarRota(g.alvos);
+    window.__e2eQuadros = 0;
+    const conta = () => {
+      window.__e2eQuadros++;
+      requestAnimationFrame(conta);
+    };
+    requestAnimationFrame(conta);
     return { result, route: g.corpo.emRota() };
   }, scenario);
   expect(command.result).toMatch(/^ok: rota/);
@@ -325,11 +333,14 @@ test('cenário preparado cruza a borda pelo loop e consome o prefetch real', asy
   // num commit só de docs): o laço limita o dt a 0,1 s por quadro e o trote
   // precisa de ~0,9 s de sim (80 px, rampa 0,3 s) até a borda — ~11
   // quadros. Com SwiftShader a 5–10 s/quadro, 60 s de relógio não davam.
+  // No run 1138 um quadro só levou 120 s, e a troca veio depois dos 180 s de então:
+  // a espera conta quadros (240 são 4 s a 60 FPS), e o relógio é só o teto.
   // A asserção não muda: só os passos reais disparam a troca.
-  await expect.poll(() => page.evaluate(() => window.__GALAPAGO__.janela.origem), {
-    message: 'Só os passos reais do corpo/main devem disparar a troca da janela',
-    timeout: 180_000,
-  }).toEqual(scenario.target);
+  await expect.poll(() => page.evaluate((alvo) => String(window.__GALAPAGO__.janela.origem) === alvo || window.__e2eQuadros >= 240, String(scenario.target)), {
+    message: 'A troca da janela, ou os 240 quadros sem ela',
+    timeout: 480_000,
+  }).toBe(true);
+  expect(await page.evaluate(() => window.__GALAPAGO__.janela.origem), 'Só os passos reais do corpo/main devem disparar a troca da janela').toEqual(scenario.target);
   // O registro sai numa fatia do quadro seguinte ao da troca, e um quadro do runner já levou 77 s: a mesma margem dela.
   await expect.poll(() => streaming.some((event) => event.tag === 'GALAPAGO_JANELA'
     && event.data.prefetch === true
@@ -363,7 +374,9 @@ test('cenário preparado cruza a borda pelo loop e consome o prefetch real', asy
   expect(pegada.janelaNova).toBe(true);
   expect(pegada.maior, 'pegadas da área comum atravessam a troca de janela').toBeGreaterThan(0);
   await assertRendered();
-  // A rota atravessa a troca e termina (~2,5 células, ~6 quadros; o runner já desenhou a 9 s/quadro).
+  // A rota atravessa a troca e termina (~2,5 células, ~6 quadros). Daqui em diante só se confere estado:
+  // sem desenhar, a lentidão do runner (já passou de 30 s por quadro) não decide.
+  await desenhar(page, false);
   await expect.poll(() => page.evaluate(() => window.__GALAPAGO__.corpo.emRota()), {
     message: 'a rota do cenário do shift termina depois da troca',
     timeout: 180_000,

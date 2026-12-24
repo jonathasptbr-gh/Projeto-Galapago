@@ -35,6 +35,8 @@ import { fracao } from './sim/cfg';
 import { clamp01 } from './sim/rng';
 import { texturaDaCaustica } from './agua_caustica';
 import { comChavesDaAgua, definesDaAgua } from './agua_medicao';
+import { OTIM } from './otim';
+import { atualizarBlocosDoRaio, blocosDoRaio, GLSL_BLOCOS_DO_RAIO, type CameraDoRaio } from './agua_raio_blocos';
 import { GLSL_CORRENTEZA, LACO_OBSTACULOS, LACO_RASTRO, MAX_OBSTACULOS_AGUA, PEDRAS_DO_VERTICE } from './agua_correnteza';
 import { criarRastroNaTela, rastroNaTela } from './sim/agua_rastro';
 import { BEIRA_CHEIA, LIMIAR_MARGEM_POCA, celulaDaCheia, fluxoVisualGrade, profundidadeCheia, zonaDaCheia, coberturaNaCheia, obraMargemDaGrade, misturarFluxos, pesoEmpocada, profundidadePlana,
@@ -56,6 +58,21 @@ export const PELICULA = 0.012;
  * muda pouco e a borda não salta.
  */
 export const INTERVALO_POCAS = 0.15;
+/** DO1 (`OTIM.pocasPorMudanca`): o quanto a lâmina anda (u) antes de a malha se refazer, e a idade (s) em que ela se refaz de todo modo. */
+export const MUDANCA_POCAS = 0.003;
+export const IDADE_POCAS = 1;
+
+/** Alguma célula da região andou mais que `MUDANCA_POCAS` entre a lâmina da malha e a de agora? A película que cruza o limiar com menos que isso espera a idade. */
+export function mudouPocas(daMalha: ArrayLike<number>, agora: ArrayLike<number>, largura: number, regiao?: RegiaoPocas): boolean {
+  const altura = agora.length / largura;
+  // Os cantos da malha leem uma célula além da região.
+  const x0 = Math.max(0, (regiao?.x0 ?? 0) - 1), x1 = Math.min(largura, (regiao?.x1 ?? largura) + 1);
+  const z0 = Math.max(0, (regiao?.z0 ?? 0) - 1), z1 = Math.min(altura, (regiao?.z1 ?? altura) + 1);
+  for (let z = z0; z < z1; z++) {
+    for (let i = z * largura + x0; i < z * largura + x1; i++) if (Math.abs(daMalha[i] - agora[i]) > MUDANCA_POCAS) return true;
+  }
+  return false;
+}
 
 const RASA = new THREE.Color('#4f9bc0');
 const FUNDA = new THREE.Color('#245f86');
@@ -88,6 +105,9 @@ const MODOS_REFLEXO: Readonly<Record<ModoReflexo, { passos: number; refino: numb
   reduzido: { passos: 12, refino: 3, alcance: 10 },
   ceu: { passos: 0, refino: 0, alcance: 0 },
 };
+
+/** O quanto da onda sobra no reflexo com a nitidez no máximo. */
+const CALMA_NITIDA = 0.35;
 
 // Os dois materiais (rio fixo por chunk e grade editável) dividem estes
 // uniformes. A animação corre na GPU, sem reconstruir malha a cada quadro.
@@ -122,6 +142,7 @@ export const luzAgua = {
   // o raio refletido tem `uAguaRefPassos` passos (0 = só o céu pintado), refino,
   // alcance e nitidez. `uAguaZenite` e `uAguaCeu` (horizonte) pintam o céu.
   tAguaProf: { value: null as THREE.Texture | null },
+  ...blocosDoRaio,
   uAguaCamPos: { value: new THREE.Vector3(0, 20, 10) },
   uAguaCamDir: { value: new THREE.Vector3(0, -0.78, -0.62) },
   uAguaCamDireita: { value: new THREE.Vector3(1, 0, 0) },
@@ -320,6 +341,15 @@ function atualizarCameraAgua(camera: THREE.Camera): void {
   luzAgua.uAguaPlano.value.set(o.near, o.far);
 }
 
+/** A câmera do quadro, para os blocos do raio (os vetores são os dos uniforms). */
+function cameraDoRaio(): CameraDoRaio {
+  const u = luzAgua;
+  return {
+    pos: u.uAguaCamPos.value, dir: u.uAguaCamDir.value, direita: u.uAguaCamDireita.value, cima: u.uAguaCamCima.value,
+    meiaTela: u.uAguaMeiaTela.value, plano: u.uAguaPlano.value, olho: u.uAguaOlho.value,
+  };
+}
+
 /**
  * `onBeforeRender` das lâminas de lago/rio: na primeira do quadro, copia o alvo
  * atual (só a cena opaca e o que veio antes) para o fundo e, para o reflexo por
@@ -359,6 +389,13 @@ export function copiarFundoAgua(
         f.profundidade !== alvo.depthTexture && f.alvoProf.depthTexture === f.profundidade &&
         f.alvoProf.width === alvo.width && f.alvoProf.height === alvo.height) {
       renderer.copyTextureToTexture(alvo.depthTexture, f.profundidade);
+      blocosDoRaio.uAguaBlocos.value = 0;
+      if (camera) {
+        const modo = MODOS_REFLEXO[reflexoModo];
+        atualizarBlocosDoRaio(renderer, f.profundidade, alvo.width, alvo.height, cameraDoRaio(), {
+          passos: modo.passos, alcance: modo.alcance, calma: 1 - (1 - CALMA_NITIDA) * luzAgua.uAguaRefNitidez.value,
+        });
+      }
       renderer.setRenderTarget(alvo);
       luzAgua.tAguaProf.value = f.profundidade;
       profundidadeCopiada = true;
@@ -626,7 +663,7 @@ uniform sampler2D tAguaCaustica;
 uniform vec3 uAguaTurva;
 uniform vec3 uAguaAbsorcaoTurva;
 uniform sampler2D tAguaProf;
-uniform vec3 uAguaCamPos;
+${GLSL_BLOCOS_DO_RAIO}uniform vec3 uAguaCamPos;
 uniform vec3 uAguaCamDir;
 uniform vec3 uAguaCamDireita;
 uniform vec3 uAguaCamCima;
@@ -808,10 +845,23 @@ vec4 aguaReflexoTela(vec3 origem, vec3 dir) {
   float passos = uAguaRefPassos;
   float alcance = max(uAguaRefAlcance, 1e-3);
   float tAnt = 0.04;
-  vec3 inicio = aguaNaTela(s0 + ds * tAnt);
-  float dAnt = inicio.z - aguaProfCena(inicio.xy * 0.5 + 0.5);
+  // DO1: os trechos do raio que passam na frente de tudo não precisam ser andados.
+  bvec4 livre = aguaTrechosLivres(origem.y, dir.y, ds.xy);
+  if (all(livre)) return vec4(0.0);
+  float dAnt = -1.0;
+  if (!livre.x) {
+    vec3 inicio = aguaNaTela(s0 + ds * tAnt);
+    dAnt = inicio.z - aguaProfCena(inicio.xy * 0.5 + 0.5);
+  }
   for (int k = 0; k < 16; k++) {
     if (float(k) >= passos) break;
+    if ((k & 3) == 0 && dAnt <= 0.015 && livre[k >> 2]) {
+      float fim = float(k + 4) / passos;
+      tAnt = alcance * fim * fim + 0.04;
+      dAnt = -1.0;
+      k += 3;
+      continue;
+    }
     float f = (float(k) + 1.0) / passos;
     float t = alcance * f * f + 0.04;
     vec3 s = aguaNaTela(s0 + ds * t);
@@ -1065,7 +1115,7 @@ ${LACO_OBSTACULOS}      aguaEspumaLinha = max(aguaEspumaLinha, espumaFluxo * cla
     // não acerta vale o céu pintado (gradiente horizonte → zênite, como o domo).
     // Fresnel estilizado: a câmera vê a água de cima, onde o Fresnel físico
     // seria ~2% e o espelho sumiria; aqui ele nunca some e cresce rasante.
-    float calma = mix(1.0, 0.35, uAguaRefNitidez);
+    float calma = mix(1.0, ${CALMA_NITIDA}, uAguaRefNitidez);
     vec3 normalRef = normalize(vec3(normalAgua.x * calma, 1.0, normalAgua.z * calma));
     vec3 dirRef = reflect(-vistaAgua, normalRef);
     vec3 refletido = mix(uAguaCeu, uAguaZenite, smoothstep(-0.06, 0.6, dirRef.y));
@@ -1615,6 +1665,10 @@ export function criarPocas(grupo: THREE.Object3D, opcoes: { orcamentoMs?: number
   let versaoVisual = 0;
   /** A7c: o recorte da câmera da última malha (`undefined` = janela inteira). */
   let ultimaRegiao: RegiaoPocas | undefined;
+  /** DO1: a lâmina, a cheia e o relevo com que a última malha foi feita, e a idade dela (s). */
+  let daMalha = new Float32Array(0), cheiaDaMalha = 0, selosDaMalha: unknown = null, idade = 0;
+  /** DO1: a lâmina andou e a malha ainda não: ela se refaz na idade, mesmo com a água já parada. */
+  let devendo = false;
   const mesmaRegiao = (a?: RegiaoPocas, b?: RegiaoPocas): boolean =>
     a === b || (!!a && !!b && a.x0 === b.x0 && a.z0 === b.z0 && a.x1 === b.x1 && a.z1 === b.z1);
   /**
@@ -1641,6 +1695,12 @@ export function criarPocas(grupo: THREE.Object3D, opcoes: { orcamentoMs?: number
     ultimoMapa = mapa;
     ultimaVersao = agua.versao;
     ultimaRegiao = regiao && { ...regiao };
+    if (daMalha.length !== visual.length) daMalha = new Float32Array(visual.length);
+    daMalha.set(visual);
+    cheiaDaMalha = agua.sobeCheia;
+    selosDaMalha = selosDe(mapa);
+    idade = 0;
+    devendo = false;
   };
   const avancar = (): void => {
     if (!obra) return;
@@ -1672,6 +1732,7 @@ export function criarPocas(grupo: THREE.Object3D, opcoes: { orcamentoMs?: number
     atualizar(agua, mapa, dt, regiao, bocasEm): void {
       bocas = bocasEm;
       acumulado += Math.max(0, dt);
+      idade += Math.max(0, dt);
       if (ultimaAgua !== agua || ultimoMapa !== mapa || visual.length !== agua.agua.length) {
         // Janela nova: parte da água que ela já tem (sem encher do zero).
         // A malha velha é da janela antiga: a nova sai inteira, já.
@@ -1712,7 +1773,12 @@ export function criarPocas(grupo: THREE.Object3D, opcoes: { orcamentoMs?: number
       const mudou = relaxarProfundidade(visual, agua.agua, acumulado, agua.rios);
       if (mudou > 0) versaoVisual++;
       acumulado = 0;
-      if (mudou === 0 && ultimaVersao === agua.versao && !novaRegiao) return;
+      if (mudou === 0 && ultimaVersao === agua.versao && !novaRegiao && !devendo) return;
+      if (OTIM.pocasPorMudanca && !novaRegiao && idade < IDADE_POCAS && agua.sobeCheia === cheiaDaMalha
+        && selosDe(mapa) === selosDaMalha && !mudouPocas(daMalha, visual, agua.largura, regiao)) {
+        devendo = true;
+        return;
+      }
       // N2: janela seca (nenhuma profundidade desenhada passa do limiar) e a
       // malha já vazia: a nova também sairia vazia. Só a memória anda.
       if ((mesh.geometry.getAttribute('position')?.count ?? 0) === 0 && !temPoca(visual)) {

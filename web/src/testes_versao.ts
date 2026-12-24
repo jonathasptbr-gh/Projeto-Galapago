@@ -1,4 +1,5 @@
 import { apagarPreferencia, gravarPreferencia, lerPreferencia } from './armazenamento';
+import { OTIM } from './otim';
 import { PAREDOES_NOVOS } from './sim/mapa/relevo_opcao';
 import { MATA_ZONAS } from './sim/mapa/mata_zonas';
 import { SERRA_VIVA } from './sim/mapa/serra_viva';
@@ -81,6 +82,11 @@ export interface TesteLigaDesliga {
 
 /** Os liga/desliga vigentes; a lista pode ficar vazia. */
 export const TESTES_LIGA_DESLIGA: readonly TesteLigaDesliga[] = [
+  {
+    // DO1: na chuva, a malha das poças se refaz quando a água muda o bastante, e não sem parar.
+    botao: 'testePocasMudanca', nome: 'POÇAS POR MUDANÇA', param: 'pocasPorMudanca', chave: 'galapago-teste-pocas-por-mudanca-do1',
+    ler: () => OTIM.pocasPorMudanca, escrever: (on) => { OTIM.pocasPorMudanca = on; },
+  },
   {
     // LC2: a serra coberta: capim baixo, urze, zimbro, pedra que aflora em fiadas, castelos de pedra e árvores tortas de vento.
     botao: 'testeSerraViva', nome: 'SERRA VIVA', param: 'serraViva', chave: 'galapago-teste-serra-viva-lc2',

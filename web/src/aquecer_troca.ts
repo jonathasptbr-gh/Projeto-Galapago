@@ -33,7 +33,7 @@ const DESLOCAMENTOS: ReadonlyArray<readonly [number, number]> = [
 /**
  * Roda a herança da troca (e a do fogo) da janela `atual` para cópias dela
  * deslocadas, uma vez por direção. Devolve os ms gastos. `atual` e `fogo` só
- * são lidos.
+ * são lidos: no boot o chão vivo ainda não deve passo nenhum (`quitar`).
  */
 export function aquecerTroca(
   atual: EstadoJanela,

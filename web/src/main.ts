@@ -4896,7 +4896,7 @@ function loop(now: number): void {
       superficieAcc += dtJogo;
       superficieReal += dt;
       if (superficieReal >= CADENCIA_SUPERFICIE && superficieAcc > 0) {
-        superficie.passo(superficieAcc, climaAgora, et.estacao, et.posicaoEstacao);
+        superficie.passoEmPartes(superficieAcc, climaAgora, et.estacao, et.posicaoEstacao);
         superficieAcc = 0;
         superficieReal = 0;
         // A água que encheu uma cratera derrete a neve que cai nela (ou que a volta ao jogo pôs ali).
