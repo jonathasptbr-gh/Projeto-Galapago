@@ -4616,6 +4616,8 @@ function quadroDoSom(dt: number, eventos: readonly string[], pausa: boolean): vo
     vento: climaAgora?.vento ?? 0.5,
     chuva: climaAgora?.chuva ?? 0,
     neve: climaAgora?.neve ?? 0,
+    sopro: soproBote,
+    clarao: ceu?.relampago ?? 0,
     aguaEm: profundidadeAguaEm,
     aguaSom: aguaSomEm,
     bichos: () => microfauna?.sim.bichos.values() ?? [],

@@ -1,7 +1,7 @@
 /**
  * AU1 — o motor de som (Web Audio). Executa o que `som_jogo.ts` decide:
  * camadas em laço (vento, chuva, água, pássaros, insetos, fogo, respiração,
- * sono) e golpes curtos (passos, comer, beber, ganido, coaxo sintetizado).
+ * sono) e golpes curtos (passos, comer, beber, ganido, coaxo, trovão).
  *
  * - O `AudioContext` só nasce no primeiro toque do jogador (autoplay).
  * - Os arquivos são baixados um por vez, depois do boot (`carregar`), e
@@ -69,16 +69,22 @@ export class MotorSom {
   /** Bytes baixados. */
   bytes = 0;
   private carregando = false;
+  /** Tudo o que já foi pedido: um pedido feito durante outro entra na mesma fila. */
+  private readonly pedidos = new Set<string>();
+  /** Os golpes que ainda soam (`calarGolpes`). */
+  private readonly soando = new Set<AudioBufferSourceNode>();
   private esperaMs = ESPERA_MS;
+  private nova: ReturnType<typeof setTimeout> | null = null;
 
   constructor(private readonly pasta = 'audio/') {}
 
   /** Baixa os arquivos um por vez (não disputa a rede com o boot); o que falhar volta a ser pedido mais tarde. */
   async carregar(nomes: readonly string[]): Promise<void> {
+    for (const nome of nomes) this.pedidos.add(nome);
     if (this.carregando) return;
     this.carregando = true;
     let faltou = false;
-    for (const nome of nomes) {
+    for (const nome of this.pedidos) {
       if (this.brutos.has(nome) || this.buffers.has(nome)) continue;
       try {
         const r = await fetch(urlDoArquivo(`${this.pasta}${nome}.ogg`));
@@ -92,8 +98,11 @@ export class MotorSom {
       }
     }
     this.carregando = false;
-    if (!faltou) return;
-    setTimeout(() => void this.carregar(nomes), this.esperaMs);
+    if (!faltou || this.nova) return;
+    this.nova = setTimeout(() => {
+      this.nova = null;
+      void this.carregar([]);
+    }, this.esperaMs);
     this.esperaMs = Math.min(this.esperaMs * 2, ESPERA_MAX_MS);
   }
 
@@ -248,6 +257,11 @@ export class MotorSom {
     if (corteHz !== undefined) c.corteHz = corteHz;
   }
 
+  /** Volume 0 em todas as camadas (cada uma cala na rampa dela). */
+  calarCamadas(): void {
+    for (const c of this.camadas.values()) c.alvo = 0;
+  }
+
   posicionar(id: string, pos: Ponto3): void {
     const c = this.camadas.get(id);
     if (!c) return;
@@ -312,7 +326,9 @@ export class MotorSom {
       p.connect(geral);
     } else gan.connect(geral);
     f.start(t, Math.max(0, g.inicio), dur + 0.02);
+    this.soando.add(f);
     f.onended = () => {
+      this.soando.delete(f);
       f.disconnect();
       gan.disconnect();
       p?.disconnect();
@@ -321,7 +337,13 @@ export class MotorSom {
     return true;
   }
 
+  /** Corta os golpes que ainda soam (o teste passa de um som longo a outro). */
+  calarGolpes(): void {
+    for (const f of this.soando) f.stop();
+  }
+
   /**
+   * SM1: só o ANTIGO do teste de sons usa; sai com ele.
    * Coaxo de sapo SINTETIZADO (CC0 próprio): um trem de 3–6 pulsos de um tom
    * grave e áspero, passado num passa-banda — o "rrr-ib" de um sapo pequeno.
    */

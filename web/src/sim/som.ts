@@ -11,6 +11,7 @@
  */
 
 import { clamp01, smoothstep } from './rng';
+import type { SoproDoBote } from './sopro';
 
 export type TipoPasso = 'grama' | 'terra' | 'pedra' | 'folhas' | 'neve' | 'agua' | 'lama';
 
@@ -288,6 +289,59 @@ export function mordidasNovas(antes: number, agora: number): number {
   return agora > antes ? agora - antes : 0;
 }
 
+/**
+ * SM1 — o vento do pulo: um som por sopro (`sim/sopro`, `SoproDoBote`), 0..1
+ * pela força do ar e pelo comprimento do pulo (a filhote pula menos que a
+ * adulta correndo, e o ar a empurra igual). O sopro é o mesmo objeto do começo ao fim; o que já vinha de
+ * antes de o som ligar não toca.
+ */
+export class VentoDoPulo {
+  private ouvido: object | null = null;
+  constructor(private readonly forcaCheia: number, private readonly metrosCheio: number, private readonly piso: number) {}
+  quadro(sopro: Readonly<SoproDoBote> | null): number {
+    if (!sopro || sopro === this.ouvido) return 0;
+    this.ouvido = sopro;
+    if (sopro.idade >= 0.3) return 0;
+    const metros = Math.hypot(sopro.b.x - sopro.a.x, sopro.b.y - sopro.a.y);
+    // O pulo curto, rente a um tronco, ainda move a grama: o som tem piso.
+    return clamp01(sopro.forca / this.forcaCheia) * (this.piso + (1 - this.piso) * clamp01(metros / this.metrosCheio));
+  }
+}
+
+/** SM1 — a queda na água: um respingo quando o pulo acaba em água de `prof` m ou mais. */
+export function caiuNaAgua(eventos: readonly string[], prof: () => number, minimo: number): boolean {
+  return eventos.includes('pulo:off') && prof() >= minimo;
+}
+
+/** SM1 — o trovão: vem um pouco depois do clarão (`clarao` 0..1); quanto mais tarde, mais longe e mais baixo. */
+export class Trovao {
+  private antes = 0;
+  private faltaS = 0;
+  private volume = 0;
+  constructor(private readonly atrasoS: readonly number[], private readonly longe: number) {}
+  /** Som desligado ou em teste: o trovão que vinha não fica para depois. */
+  esquecer(): void {
+    this.volume = 0;
+  }
+  /** O volume (0..1) do trovão que soa neste quadro; 0 em todos os outros. */
+  quadro(dt: number, clarao: number, sorteio: () => number): number {
+    const acendeu = clarao > this.antes + 0.2;
+    this.antes = clarao;
+    if (acendeu && this.volume === 0) {
+      const k = sorteio();
+      this.faltaS = this.atrasoS[0] + (this.atrasoS[1] - this.atrasoS[0]) * k;
+      this.volume = 1 + (this.longe - 1) * k;
+      return 0;
+    }
+    if (this.volume === 0) return 0;
+    this.faltaS -= dt;
+    if (this.faltaS > 0) return 0;
+    const v = this.volume;
+    this.volume = 0;
+    return v;
+  }
+}
+
 // ---------- preferências ----------
 
 export const CHAVE_SOM_LIGADO = 'galapago-som-ligado';
@@ -343,10 +397,28 @@ export function rotuloVolume(volume: number): string {
   return `${Math.round(clamp01(volume) * 100)} %`;
 }
 
-/** A sequência do TESTAR SONS (⚙ › TESTES DA VERSÃO): cada som, um por vez. */
+/** Os sons do TESTAR SONS (⚙ › TELEPORTE), na ordem em que tocam em sequência. */
 export const SEQUENCIA_TESTE = [
   'passo:grama', 'passo:terra', 'passo:pedra', 'passo:folhas', 'passo:neve', 'passo:agua', 'passo:lama', 'rocar',
-  'comer', 'beber', 'respiracao', 'ganido', 'dormir',
-  'vento', 'chuva', 'corredeira', 'passaros', 'insetos', 'sapos', 'fogo',
+  'comer', 'beber', 'respiracao', 'ganido', 'dormir', 'mergulho', 'vento_pulo',
+  'vento', 'chuva', 'trovao', 'corredeira', 'passaros', 'insetos', 'sapos', 'fogo',
 ] as const;
 export type ItemTeste = (typeof SEQUENCIA_TESTE)[number];
+
+/** O nome de cada som no botão. */
+export const NOME_TESTE: Record<ItemTeste, string> = {
+  'passo:grama': 'PASSO NA GRAMA', 'passo:terra': 'PASSO NA TERRA', 'passo:pedra': 'PASSO NA PEDRA',
+  'passo:folhas': 'PASSO NAS FOLHAS', 'passo:neve': 'PASSO NA NEVE', 'passo:agua': 'PASSO NA ÁGUA',
+  'passo:lama': 'PASSO NA LAMA', rocar: 'ROÇAR NO MATO', comer: 'COMER', beber: 'BEBER', respiracao: 'OFEGO',
+  ganido: 'GANIDO', dormir: 'DORMIR', mergulho: 'QUEDA NA ÁGUA', vento_pulo: 'VENTO DO PULO', vento: 'VENTO',
+  chuva: 'CHUVA', trovao: 'TROVÃO', corredeira: 'CORREDEIRA', passaros: 'PÁSSAROS', insetos: 'INSETOS', sapos: 'SAPO', fogo: 'FOGO',
+};
+
+/** Como o teste toca um golpe: a cada `vao` s, `vezes` vezes, por `dur` s ao todo. */
+export function compassoDoTeste(item: ItemTeste): { vao: number; vezes: number; dur: number } {
+  if (item === 'ganido') return { vao: 2, vezes: 1, dur: 1.8 };
+  if (item === 'mergulho') return { vao: 1.2, vezes: 2, dur: 2.4 };
+  if (item === 'vento_pulo') return { vao: 2.2, vezes: 2, dur: 4.4 };
+  if (item === 'trovao') return { vao: 9, vezes: 1, dur: 9 };
+  return { vao: 0.55, vezes: 3, dur: 1.8 };
+}
