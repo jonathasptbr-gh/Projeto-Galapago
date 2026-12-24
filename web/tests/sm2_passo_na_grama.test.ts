@@ -8,8 +8,8 @@ import { pisoDaMata } from '../src/sim/mapa/mata_zonas';
 import { escolherPasso, type TipoPasso } from '../src/sim/som';
 
 const L = DEFS_SOM.passos.limiar;
-/** Fios e cartões a até `PERTO` u dela para a grama contar como vista ali. */
-const PERTO = 0.4, VISTA = 5;
+/** Fios e cartões a até `PERTO` u dela para a grama contar como vista ali; sem nenhum a `NU` u, o chão é nu (menos que isso é vão entre os fios). */
+const PERTO = 0.4, VISTA = 5, NU = 1;
 
 /**
  * SM2: o passo comparado com a grama que o jogo desenha (as instâncias do lote),
@@ -32,8 +32,12 @@ function passosNaJanela(ox: number, oz: number, s: number) {
   for (let z = cz * 16 + 1.3; z < cz * 16 + 15; z += 1.1) for (let x = cx * 16 + 1.3; x < cx * 16 + 15; x += 1.1) {
     const i = Math.floor(x), k = Math.floor(z);
     if (m.celulas[k - oz][i - ox] === '~') continue;
-    let n = 0;
-    for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) for (const [fx, fz] of fios.get(`${i + a},${k + b}`) ?? []) if (Math.hypot(fx - x, fz - z) < PERTO) n++;
+    let n = 0, emVolta = 0;
+    for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) for (const [fx, fz] of fios.get(`${i + a},${k + b}`) ?? []) {
+      const d = Math.hypot(fx - x, fz - z);
+      if (d < PERTO) n++;
+      if (d < NU) emVolta++;
+    }
     const peso = (q: number): number => m.pesos[indicePesoJanela(i - ox, k - oz, q)];
     const chao = {
       profAgua: 0, terra: peso(0), rocha: peso(1), mata: peso(2), campo: peso(3), umidade: 0, neve: 0, lama: 0,
@@ -42,7 +46,7 @@ function passosNaJanela(ox: number, oz: number, s: number) {
     if (n >= VISTA) {
       vista.push(escolherPasso({ ...chao, grama: grama(x, z) }, L));
       peloBioma.push(escolherPasso({ ...chao, grama: false }, L));
-    } else if (n === 0) nua.push(grama(x, z));
+    } else if (emVolta === 0) nua.push(grama(x, z));
   }
   return { vista, peloBioma, nua };
 }
@@ -60,8 +64,8 @@ describe('SM2 — onde se vê grama, o passo é o da grama', () => {
 
   it.each([42, 1234])('na montanha de pedra, o chão nu não vira grama (semente %i)', (s) => {
     const p = primeiraMontanha(s), canto = (v: number): number => Math.round(v / 16) * 16;
-    const { nua } = passosNaJanela(canto(p.x + 150), canto(p.z - 40), s);
-    expect(nua.length).toBeGreaterThan(10);
-    expect(nua.filter(Boolean).length / nua.length).toBeLessThan(0.1);
-  });
+    const nua = [[150, 40], [-150, 0], [0, 150]].flatMap(([x, z]) => passosNaJanela(canto(p.x + x), canto(p.z + z), s).nua);
+    expect(nua.length).toBeGreaterThan(60);
+    expect(nua.filter(Boolean).length / nua.length).toBeLessThan(0.03);
+  }, 90_000);
 });
