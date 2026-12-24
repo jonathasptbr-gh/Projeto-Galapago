@@ -3,7 +3,11 @@ import { bancadasNaArea, pinheirosNaArea } from '../src/sim/mapa/bancadas_serra'
 import { alturaJogoEm } from '../src/sim/mapa/altura_jogo';
 import { sobreALaje } from '../src/sim/mapa/lajes_montanha';
 import { primeiraMontanha, somaDaMontanha } from '../src/sim/mapa/montanha';
-import { SERRA_VIVA, coberturaDaSerra, serraEm } from '../src/sim/mapa/serra_viva';
+import { PARADAS_DA_SERRA, lugarDaSerra } from '../src/sim/mapa/lugares_serra';
+import { fogoDaJanela } from '../src/sim/fogo_janela';
+import { gerarJanela } from '../src/sim/mapa/janela';
+import { habitatEm } from '../src/sim/microfauna';
+import { SERRA_VIVA, coberturaDaSerra, serraEm, urzeNaSerra } from '../src/sim/mapa/serra_viva';
 import { moitaDoAbrigo, zonasDaSerra } from '../src/sim/mapa/serra_nova';
 import { urzeDaCelula } from '../src/sim/urze';
 
@@ -83,6 +87,36 @@ describe('serra nova', () => {
       expect(no / 24).toBeGreaterThan(3);
       expect(no / 24).toBeLessThan(0.6 * bancadasNaArea(x0 + 4, z0 + 4, x0 + 28, z0 + 28, s).length);
     }
+  });
+
+  it('as paradas do TELEPORTE são as mesmas com ela ligada ou não, e a da montanha fica na passagem', () => {
+    for (const s of SEMENTES) for (const p of PARADAS_DA_SERRA) {
+      SERRA_VIVA.nova = true;
+      const l = lugarDaSerra(p, s, { x: 0, z: 0 });
+      expect(SERRA_VIVA.nova).toBe(true);
+      SERRA_VIVA.nova = false;
+      expect(lugarDaSerra(p, s, { x: 0, z: 0 })).toEqual(l);
+      expect(l).not.toBeNull();
+      if (p === 'montanha') { const m = primeiraMontanha(s); expect(Math.abs(Math.hypot(l!.x - m.x, l!.z - m.z) - 500)).toBeLessThan(45); }
+    }
+  });
+
+  it('coberta, tem os bichos do campo; nua, os da pedra', () => {
+    const m = { prof: () => 0, bioma: () => 'montanha', junco: () => null };
+    expect(habitatEm(m, 0, 0)).toBe('pedra');
+    expect(habitatEm({ ...m, coberta: () => true }, 0, 0)).toBe('campo');
+    expect(habitatEm({ ...m, bioma: () => 'floresta', coberta: () => true }, 0, 0)).toBe('mata');
+  });
+
+  it('o fogo acha mais lenha na urze que no capim em volta', () => {
+    const [x0, z0] = lugarDeSerra(42), mapa = gerarJanela(x0, z0, 42), fogo = fogoDaJanela(mapa, null);
+    const lenha: [number[], number[]] = [[], []];
+    for (let z = 2; z < 30; z++) for (let x = 2; x < 30; x++) {
+      const u = urzeNaSerra(x0 + x + 0.5, z0 + z + 0.5, 42);
+      if (u > 0.6 || u < 0.3) lenha[u > 0.6 ? 0 : 1].push(fogo.carga.arbusto[z * mapa.largura + x]);
+    }
+    const media = (v: number[]): number => v.reduce((a, b) => a + b, 0) / v.length;
+    expect(media(lenha[0])).toBeGreaterThan(media(lenha[1]) + 0.2);
   });
 
   it('a mesma pedra sai igual, seja qual for o retângulo que a pede', () => {

@@ -72,7 +72,7 @@ import { caidaProvavel, cascaDaArvore, galhoDaArvore } from './sim/flora_plano';
 import { DENSIDADE_SUB_BOSQUE_JOGO } from './sim/mapa/preparo';
 import { CHAO_MATA, definirFatorChaoMata } from './sim/chao_mata';
 import { encostaSemPlanta, pesoDaMontanha } from './sim/mapa/montanha';
-import { SERRA_VIVA } from './sim/mapa/serra_viva';
+import { SERRA_VIVA, serraEm } from './sim/mapa/serra_viva';
 import { pedraSoltaEm } from './sim/mapa/chao_pedras';
 import { chunksDasLajes } from './sim/mapa/chao_pedras';
 import { alturaDaLajeEm, lajeSob, versaoDasLajes } from './sim/mapa/lajes_montanha';
@@ -1825,6 +1825,8 @@ const mundoMicro: MundoMicroView = {
   entorno: (x, z, raio) => !coordenador?.workerAtivo || coordenador.workerFalhou || esperaBacias.pronto(x, z, raio, mapaJanela?.semente ?? 42),
   // R6: larvas e insetos na casca do tronco caído antigo.
   troncoAntigo: (x, z) => troncoAntigoEm(caidasDaJanela(), x, z),
+  // Serra nova: abelha, borboleta, cigarra, rato e ave de chão no urzal; o canto deles vem junto.
+  coberta: (x, z) => SERRA_VIVA.nova && serraEm(x, z, mapaJanela?.semente ?? 42) > 0.5,
   // R18: fugindo de um abalo, o bicho do chão procura a consulta única de esconder-se.
   abrigo: (x, z) => abrigoParaEsconder(x, z),
   // R18: o fogo queima quem está numa célula em chamas.
@@ -3090,9 +3092,9 @@ for (const [botao, nome, forma] of [['testeColina', 'LEVAR A UMA COLINA', 'colin
     }, 60);
   });
 }
-// LC2 (TELEPORTE › LUGARES): a serra, uma parada por toque, com a SERRA VIVA ligada ou não (para comparar).
+// LC2 (TELEPORTE › LUGARES): a serra, uma parada por toque, com a SERRA NOVA ligada ou não (para comparar).
 {
-  const NOME = { topo: 'NO TOPO', encosta: 'NA ENCOSTA', borda: 'NA BORDA COM A MATA' } as const;
+  const NOME = { topo: 'NO TOPO', encosta: 'NA ENCOSTA', borda: 'NA BORDA COM A MATA', montanha: 'NA PASSAGEM PARA A MONTANHA' } as const;
   let vez = 0;
   document.getElementById('testeSerra')?.addEventListener('click', (ev) => {
     const b = ev.currentTarget as HTMLElement;
@@ -3108,7 +3110,7 @@ for (const [botao, nome, forma] of [['testeColina', 'LEVAR A UMA COLINA', 'colin
       porNoPonto(p.x, p.z);
       corpo.olhar = v2(p.olhar[0], p.olhar[1]);
       rig.yaw = yawAtrasDe(p.olhar);
-      b.textContent = `SERRA: ${NOME[parada]}${SERRA_VIVA.ligada ? '' : ' · SERRA VIVA DESLIGADA'}`;
+      b.textContent = `SERRA: ${NOME[parada]}${SERRA_VIVA.nova ? '' : ' · SERRA NOVA DESLIGADA'}`;
     }, 60);
   });
 }

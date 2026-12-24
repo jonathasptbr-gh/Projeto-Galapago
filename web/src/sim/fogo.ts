@@ -56,7 +56,7 @@ export type Camada = (typeof CAMADAS)[number];
 export type EstadoQueima = 'viva' | 'queimando' | 'carbonizada' | 'cinza' | 'rebrota';
 
 /** Bioma de habitat que a ficha conhece (nomes de design). */
-export type BiomaFogo = 'campo' | 'floresta' | 'margem' | 'pantano' | 'serra' | 'serra_viva' | 'agua';
+export type BiomaFogo = 'campo' | 'floresta' | 'margem' | 'pantano' | 'serra' | 'serra_viva' | 'urzal' | 'agua';
 
 export interface FichaCombustivel {
   /** Carga de cada camada (0..1). */
@@ -127,6 +127,7 @@ export const PADRAO = {
     serra: { capim: 0.3, arbusto: 0.1, umidade: 0.2 },
     // LC2: o capim, a urze e o zimbro da serra viva; onde ela é pedra e terra rala vale a serra.
     serra_viva: { capim: 0.7, arbusto: 0.35, umidade: 0.15 },
+    urzal: { capim: 0.8, arbusto: 0.7, umidade: 0.1 },
     agua: { capim: 0.0, arbusto: 0.0, umidade: 1.0 },
   },
   especies: {

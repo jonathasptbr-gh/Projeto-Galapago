@@ -54,7 +54,7 @@ const CANAL: readonly [number, number] = [0.05, 0.22];
 const TAMANHO: readonly [number, number] = [2.7, 5.4];
 const COMPRIDA: readonly [number, number] = [1.25, 1.75];
 /** Meia largura (u) da fresta entre duas lajes. */
-const FRESTA: readonly [number, number] = [0.02, 0.1];
+export const FRESTA: readonly [number, number] = [0.02, 0.1];
 /** Quanto o topo passa do ponto mais alto do chão embaixo (u), e a grossura a mais, sorteada. */
 const PASSA = 0.03;
 const GROSSA = 0.17;

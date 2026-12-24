@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { encadearRemendo, remendar } from './remendo';
+import { SERRA_VIVA } from './sim/mapa/serra_viva';
 import { fracao, positivo, registro, secao, triploAparado } from './sim/cfg';
 import { ALTURA, LARGURA, X0, Z0 } from './sim/natureza';
 
@@ -82,6 +83,11 @@ const VARRIDA = `float neveVento = 0.62 * texture2D(tDetalhe, vec2(0.0869 * vNev
 
 /** O molhado na rocha: a umidade do splat escurece, como no cascalho em volta. */
 const MOLHADA = `diffuseColor.rgb *= 1.0 - 0.35 * smoothstep(0.02, 0.35, neveSp.g);
+      `;
+
+/** Na serra nova a chuva empoça nos baixos do topo plano: espelho escuro, com o claro do céu. */
+const POCA = `float pocaLaje = smoothstep(0.1, 0.4, neveSp.g) * smoothstep(0.93, 0.98, vNeveUp) * smoothstep(0.545, 0.565, neveVento);
+      diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 0.3 + vec3(0.06, 0.1, 0.14), pocaLaje);
       `;
 
 /** Largura do `smoothstep` da neve em R (constante de shader, como o resto). */
@@ -193,7 +199,7 @@ export function aplicarNeveNoObjeto(
     verticeDecl: VERTICE_DECL,
     vertice: [['#include <begin_vertex>', VERTICE_CODIGO]],
     fragmentoDecl: FRAGMENTO_DECL,
-    fragmento: [['#include <color_fragment>', laje ? FRAGMENTO_CODIGO.replace('vec3 neveCor =', `${MOLHADA}vec3 neveCor =`).replace('float neveGrao =', `${VARRIDA}\n      float neveGrao =`) : FRAGMENTO_CODIGO]],
+    fragmento: [['#include <color_fragment>', laje ? FRAGMENTO_CODIGO.replace('vec3 neveCor =', `${MOLHADA}${SERRA_VIVA.nova ? POCA : ''}vec3 neveCor =`).replace('float neveGrao =', `${VARRIDA}\n      float neveGrao =`) : FRAGMENTO_CODIGO]],
   }));
 
   return uniforms;

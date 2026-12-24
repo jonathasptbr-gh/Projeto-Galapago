@@ -51,7 +51,7 @@ Retalho de capim, terra lisa, clareira de barro, cascalho solto, muda isolada, l
 
 ## O que o protótipo não tem
 
-- Bichos, sons, poça na laje, neve junta atrás do degrau, líquen e musgo desenhados.
+- Lagarto, rapina, neve junta atrás do degrau, líquen e musgo desenhados. Os bichos são os do campo, com as aves da montanha.
 - Sombra lançada pelos blocos altos da coroa: a malha das lajes só recebe sombra.
-- Fogo e pastagem afinados para o capim dourado.
+- Pastagem afinada para o capim dourado.
 - FPS no aparelho.

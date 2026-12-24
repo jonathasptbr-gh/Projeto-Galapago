@@ -10,7 +10,7 @@
  */
 import { alturaJogoEm } from './altura_jogo';
 import { clareirasPerto } from './clareiras';
-import { area, cortar, quebrar, sobreALaje, type Laje, type Ponto } from './lajes_montanha';
+import { FRESTA, area, cortar, quebrar, sobreALaje, type Laje, type Ponto } from './lajes_montanha';
 import { noPeDaFormacao } from './formacoes_montanha';
 import { chaveDoMundo, pesoDaMontanha, somaDaMontanha } from './montanha';
 import { CASTELO, castelosNaArea, type Castelo } from './pedras_serra';
@@ -47,9 +47,8 @@ function pedra(cantos: Ponto[], [a, b, c]: readonly [number, number, number], h:
   return alto < 0.08 ? null : { borda: p.flat(), x, z, raio, livre, a, b, c, fundo, tom: h(83), musgo: clamp01(musgo), serra: true, ...(barra ? { barra: true } : {}) };
 }
 
-/** Área (u²) acima da qual o bloco racha, e a fresta (u): às vezes larga, e o capim nasce nela. */
+/** Área (u²) acima da qual o bloco racha; a `FRESTA` às vezes é larga. */
 const RACHA = 1.35;
-const FRESTA: readonly [number, number] = [0.02, 0.1];
 
 /** 1 no círculo, perto de 0 no caco comprido. */
 function cheio(p: readonly Ponto[]): number {

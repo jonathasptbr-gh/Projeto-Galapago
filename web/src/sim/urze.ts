@@ -131,7 +131,7 @@ const CHANCE = 0.8;
 /** LC2: na serra viva a mancha é mais aberta, com touceiras maiores. */
 const NA_SERRA = { chance: 0.62, escala: 1.18 } as const;
 /** Na serra nova o urzal é um tapete fechado, partido só pelas zonas do vento (`serra_nova`). */
-const NO_URZAL = { chance: 0.95, escala: 1.35, alto: 0.68 } as const;
+const NO_URZAL = { chance: 0.78, escala: 1.44, alto: 0.65 } as const;
 /** Quanto do raio da touceira não tem capim por baixo. */
 const SEM_CAPIM = 0.62;
 /** Na serra nova só o pé da touceira fica sem capim: o curto fecha o vão entre uma e outra. */

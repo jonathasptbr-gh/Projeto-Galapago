@@ -3,14 +3,15 @@
   "semente": 20261130,
   "pacotes": [
     {
-      "nome": "SERRA VIVA",
-      "opcoes": ["serraViva"],
+      "nome": "SERRA NOVA",
+      "opcoes": ["serraNova"],
       "cenas": [
-        { "nome": "TOPO DA SERRA", "olhe": "capim baixo, zimbro e pedra no alto que estava nu", "serra": "topo", "clima": "limpo" },
-        { "nome": "ENCOSTA", "olhe": "a urze em manchas, com falhas e bordas", "serra": "encosta", "clima": "ensolarado" },
+        { "nome": "TOPO DA SERRA", "olhe": "a coroa de pedra, rachada, com capim nas juntas", "serra": "topo", "clima": "limpo" },
+        { "nome": "ENCOSTA", "olhe": "degraus de pedra, urze, capim dourado, pinheiro só", "serra": "encosta", "clima": "ensolarado" },
         { "nome": "BORDA COM A MATA", "olhe": "a passagem da serra para a mata, sem linha reta", "serra": "borda", "clima": "limpo" },
-        { "nome": "VENTANIA DE OUTONO", "olhe": "o capim seco e as árvores tortas no vento", "serra": "encosta", "clima": "ventania" },
-        { "nome": "NEVE NO TOPO", "olhe": "a neve sobre a pedra, a urze e o capim", "serra": "topo", "clima": "neve", "hora": 10 }
+        { "nome": "VENTANIA DE OUTONO", "olhe": "o capim dourado e a urze no vento", "serra": "encosta", "clima": "ventania" },
+        { "nome": "NEVE NO TOPO", "olhe": "a neve sobre a pedra, a urze e o capim", "serra": "topo", "clima": "neve", "hora": 10 },
+        { "nome": "PASSAGEM PARA A MONTANHA", "olhe": "os degraus de pedra seguem até o pé dela?", "serra": "montanha", "clima": "limpo" }
       ]
     }
   ]
