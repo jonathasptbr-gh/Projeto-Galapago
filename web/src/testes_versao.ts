@@ -85,6 +85,12 @@ export const TESTES_LIGA_DESLIGA: readonly TesteLigaDesliga[] = [
     ler: () => SERRA_VIVA.ligada, escrever: (on) => { SERRA_VIVA.ligada = on; },
     recarrega: true,
   },
+  {
+    // SERRA NOVA: a charneca do vento — degraus de rocha, urzal, giesta e capim dourado, sem terra nua. Liga também a base da SERRA VIVA.
+    botao: 'testeSerraNova', nome: 'SERRA NOVA', param: 'serraNova', chave: 'galapago-teste-serra-nova',
+    ler: () => SERRA_VIVA.nova, escrever: (on) => { SERRA_VIVA.nova = on; if (on) SERRA_VIVA.ligada = true; },
+    recarrega: true,
+  },
 ];
 
 /**

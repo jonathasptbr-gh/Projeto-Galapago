@@ -3618,7 +3618,7 @@ function novoWorkerPreparo(): Worker {
   // FL1: o fator do chão da mata, antes de qualquer pedido (as mensagens chegam em ordem).
   w.postMessage({ fatorChaoMata: CHAO_MATA.fator });
   // LC2: e a mesma serra.
-  w.postMessage({ serraViva: SERRA_VIVA.ligada });
+  w.postMessage({ serraViva: SERRA_VIVA.ligada, serraNova: SERRA_VIVA.nova });
   return w;
 }
 

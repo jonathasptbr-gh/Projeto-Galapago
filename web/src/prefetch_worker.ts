@@ -52,6 +52,7 @@ export interface MensagemChaoMata {
 /** LC2: a opção que muda o mundo (SERRA VIVA) da thread principal, mandada quando o Worker nasce. */
 export interface MensagemMontanha {
   serraViva: boolean;
+  serraNova?: boolean;
 }
 
 /** MA4: pede as formas da montanha da semente (o plano leva segundos); a resposta é uma `MensagemFormas`. */
@@ -133,6 +134,7 @@ escopo.onmessage = (ev: MessageEvent<PedidoPreparo | MensagemResumoFlora | Mensa
   }
   if ('serraViva' in ev.data) {
     SERRA_VIVA.ligada = ev.data.serraViva;
+    SERRA_VIVA.nova = ev.data.serraNova ?? false;
     return;
   }
   const { id, origemX, origemZ, semente, chunks, edicoes, estatico, soChunks } = ev.data;

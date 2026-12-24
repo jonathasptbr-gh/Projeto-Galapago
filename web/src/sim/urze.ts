@@ -23,6 +23,9 @@ const IDADES: readonly Idade[] = [
   { hastes: 44, raio: 0.84, alto: 0.48, miolo: 0.34, troncos: 8 },
 ];
 export const VARIANTES_URZE = IDADES.length;
+/** O nome da malha da giesta, que vai no material da urze, e o que se soma ao sorteio da haste dela para o shader a reconhecer. */
+export const MALHA_GIESTA = 'Giesta_0';
+export const SORTE_DA_GIESTA = 2;
 /** Meia largura (u) da fita da haste: as agulhas e os sininhos cabem nela. */
 const FITA = 0.066;
 
@@ -92,6 +95,34 @@ export function malhasDeUrze(): Record<string, MalhaUrze> {
   return Object.fromEntries(Array.from({ length: VARIANTES_URZE }, (_, i) => [`${PREFIXO_URZE}_${i}`, malhaUrze(i)]));
 }
 
+const COR_GIESTA = ['#e8b81e', '#f2cc3a', '#d99a12'] as const;
+
+/** A giesta (serra nova): moita alta de hastes verdes e finas em leque, cobertas de flor amarela na primavera. */
+export function malhaDaGiesta(): MalhaUrze {
+  const r = sorteio(0x61e5), m: MalhaUrze = { v: [], c: [], n: [], tri: 0, h: [] };
+  const HASTES = 62, L = 0.95, A = 1.28;
+  for (let i = 0; i < HASTES; i++) {
+    const d = Math.sqrt((i + 0.5) / HASTES), a = i * 2.399963 + 0.5 * r(), pe: V3 = [Math.cos(a) * 0.16 * d, 0, Math.sin(a) * 0.16 * d];
+    const topo: V3 = [Math.cos(a) * d * L, A * (1 - 0.5 * d * d) * (0.82 + 0.3 * r()), Math.sin(a) * d * L], ombro: V3 = [topo[0] * 0.55, topo[1] * 0.72, topo[2] * 0.55];
+    const em = (t: number): V3 => entre(entre(pe, ombro, t), entre(ombro, topo, t), t), cheia = unit([topo[0], 0.7, topo[2]]);
+    const cor = COR_GIESTA[Math.floor(r() * COR_GIESTA.length)], sorte = SORTE_DA_GIESTA + 0.05 + 0.95 * r(), meia = 0.085 * (0.85 + 0.3 * r()), giro = r() * 6.28;
+    for (let q = 0; q < 2; q++) {
+      const g = giro + (q * Math.PI) / 2, lado: V3 = [Math.cos(g) * meia, 0, Math.sin(g) * meia], canto = (t: number, s: number): V3 => soma(em(t), mul(lado, s));
+      for (const [t0, t1] of q ? [[0.45, 1]] : [[0.12, 0.55], [0.55, 1]]) for (const tres of [[[t0, -1], [t0, 1], [t1, 1]], [[t0, -1], [t1, 1], [t1, -1]]] as const) {
+        const cantos = tres.map(([t, s]) => canto(t, s)) as [V3, V3, V3];
+        for (const k of facePlanta(m, cantos, [cor, cor, cor], cheia)) m.h.push(0.5 + 0.5 * tres[k][1], tres[k][0], sorte);
+      }
+    }
+  }
+  return m;
+}
+
+/** Quanto (0..1) a giesta está em flor: do fim do inverno ao fim da primavera. */
+export function giestaNoAno(fracao: number): number {
+  const f = fracao - Math.floor(fracao);
+  return Math.max(smoothstep(0.02, 0.09, f) * (1 - smoothstep(0.27, 0.36, f)), 0.12 * smoothstep(0.02, 0.09, f) * (1 - smoothstep(0.4, 0.5, f)));
+}
+
 /** Tamanho (u) das manchas e faixa do ruído em que elas se abrem. */
 const MANCHA = 11;
 const LIMIAR: readonly [number, number] = [0.54, 0.66];
@@ -99,8 +130,12 @@ const LIMIAR: readonly [number, number] = [0.54, 0.66];
 const CHANCE = 0.8;
 /** LC2: na serra viva a mancha é mais aberta, com touceiras maiores. */
 const NA_SERRA = { chance: 0.62, escala: 1.18 } as const;
+/** Na serra nova o urzal é um tapete fechado, partido só pelas zonas do vento (`serra_nova`). */
+const NO_URZAL = { chance: 0.95, escala: 1.35, alto: 0.68 } as const;
 /** Quanto do raio da touceira não tem capim por baixo. */
 const SEM_CAPIM = 0.62;
+/** Na serra nova só o pé da touceira fica sem capim: o curto fecha o vão entre uma e outra. */
+const SO_O_PE = 0.27;
 /** Altura (u) na montanha em que a urze aparece, em que é plena, em que rareia e em que acaba. */
 const FAIXA = [16, 32, 60, 98] as const;
 /** Serra do clima (0..1) do campo alto, fora da montanha. */
@@ -119,9 +154,14 @@ export interface TouceiraUrze { x: number; z: number; giro: number; escala: numb
 export function urzeDaCelula(wx: number, wz: number, bioma: string, semente: number): TouceiraUrze | null {
   if (bioma !== 'montanha' && bioma !== 'planicie') return null;
   const x = wx + 0.1 + 0.8 * hash2(wx, wz, S_URZE + 1), z = wz + 0.1 + 0.8 * hash2(wx, wz, S_URZE + 2), sorte = hash2(wx, wz, S_URZE);
-  if (sorte >= CHANCE) return null;
+  if (sorte >= (SERRA_VIVA.nova ? NO_URZAL.chance : CHANCE)) return null;
   const naMontanha = MONTANHA.ligada && pesoDaMontanha(x, z, semente) >= 0.5;
   const naSerra = SERRA_VIVA.ligada && serraEm(x, z, semente) > 0;
+  if (naSerra && !naMontanha && SERRA_VIVA.nova) {
+    const lugar = urzeNaSerra(x, z, semente);
+    if (sorte >= NO_URZAL.chance * lugar) return null;
+    return { x, z, giro: hash2(wx, wz, S_URZE + 6) * Math.PI * 2, escala: NO_URZAL.escala * (0.8 + 0.4 * hash2(wx, wz, S_URZE + 5)) * (0.72 + 0.28 * lugar), alto: NO_URZAL.alto * (0.85 + 0.35 * hash2(wx, wz, S_URZE + 7)), variante: idadeNaMancha(0.9 * lugar, hash2(wx, wz, S_URZE + 8)) };
+  }
   const mancha = smoothstep(LIMIAR[0], LIMIAR[1], 0.75 * ruidoValor(x / MANCHA, z / MANCHA, S_URZE + 3 + semente) + 0.25 * ruidoValor(x / 2.6, z / 2.6, S_URZE + 4 + semente));
   if (sorte >= CHANCE * mancha) return null;
   let lugar: number;
@@ -147,7 +187,7 @@ export function sobUrzeDaSerra(semente: number): (x: number, z: number) => boole
       const chave = `${cx + a},${cz + b}`;
       let u = lidas.get(chave);
       if (u === undefined) lidas.set(chave, u = urzeDaCelula(cx + a, cz + b, 'montanha', semente));
-      if (u && Math.hypot(u.x - x, u.z - z) < SEM_CAPIM * RAIO * u.escala) return true;
+      if (u && Math.hypot(u.x - x, u.z - z) < (SERRA_VIVA.nova ? SO_O_PE : SEM_CAPIM) * RAIO * u.escala) return true;
     }
     return false;
   };

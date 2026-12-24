@@ -32,10 +32,11 @@ import { RELEVO_NOVO } from './mapa/relevo_opcao';
 import { coberturaDaMontanha, tomDoAlto } from './mapa/cobertura_montanha';
 import { lugarEm, trocaDoLugar } from './mapa/lugar_planta';
 import { biomaDaMoita, folhaLargaNoAlto, moitaNoAlto, tortaPeloVento } from './mapa/flora_montanha';
-import { PREFIXO_URZE, urzeDaCelula } from './urze';
+import { MALHA_GIESTA, PREFIXO_URZE, urzeDaCelula } from './urze';
 import { pedrasDaMontanha } from './mapa/pedras_montanha';
 import { pedrasDaSerra, sobPedra } from './mapa/pedras_serra';
-import { SERRA_VIVA } from './mapa/serra_viva';
+import { SERRA_VIVA, serraPorCima } from './mapa/serra_viva';
+import { moitaDoAbrigo } from './mapa/serra_nova';
 import { ZIMBRO, zimbroDaCelula } from './zimbro';
 import { noPeDaFormacao } from './mapa/formacoes_montanha';
 import { naLajeDaMontanha } from './mapa/lajes_montanha';
@@ -1165,6 +1166,8 @@ export function planejarFlora(
         const wz = mapa.origem[1] + lz;
         if (celulasDeArvore.has(`${wx},${wz}`)) continue;
         const bioma = biomaDaMoita(doMapa, wx, wz, mapa.semente);
+        // Na serra nova a moita só nasce no abrigo da pedra.
+        if (SERRA_VIVA.nova && serraPorCima(wx + 0.5, wz + 0.5, mapa.semente) > 0.5) continue;
         const daColonia = especieF2DaCelula(wx, wz, bioma, mapa.semente, densidadeSub);
         const sorteada = daColonia ?? arbustoMiudoDaCelula(wx, wz, bioma, mapa.semente, densidadeSub);
         if (!sorteada) continue;
@@ -1246,7 +1249,24 @@ export function planejarFlora(
       contagens.rocha++;
       subBosque++;
     }
-    if (asset.meshes[malhaZimbro]) for (let lz = margem; lz < mapa.altura - margem; lz++) for (let lx = margem; lx < mapa.largura - margem; lx++) {
+    if (SERRA_VIVA.nova) for (let lz = margem; lz < mapa.altura - margem; lz++) for (let lx = margem; lx < mapa.largura - margem; lx++) {
+      // SERRA NOVA: o jardim do abrigo, atrás de cada degrau (`serra_nova.moitaDoAbrigo`).
+      const wx = mapa.origem[0] + lx, wz = mapa.origem[1] + lz;
+      if (mapa.celulas?.[lz]?.[lx] === '~' || !((mapa.alturas?.[lz]?.[lx] ?? 0) > 0) || celulasDeArvore.has(`${wx},${wz}`)) continue;
+      const u = moitaDoAbrigo(wx, wz, mapa.semente);
+      if (!u || dentroDePoi(vegetacao.pois, u.x, u.z, true) || (crs.length && fundoDeCratera(crs, u.x, u.z)) || naLajeDaMontanha(u.x, u.z, mapa.semente) || noParedao(u.x, u.z)) continue;
+      if (aguaComBordaEm(u.x, u.z, mapa.semente).borda > -SUB_LONGE_AGUA - u.escala) continue;
+      const y = chaoS(u.x, u.z) - 0.04, escala: [number, number, number] = [u.escala, u.escala * u.alto, u.escala], cor = 0.84 + 0.16 * hash2(wx, wz, SAL_SUB_COR);
+      const e = u.especie === 'giesta' ? null : u.especie === 'zimbro' ? ZIMBRO : ESPECIES_F2.find((f) => f.chave === u.especie)!, malha = e ? malhaDaEspecieF2(e) : MALHA_GIESTA;
+      if (!asset.meshes[malha]) continue;
+      itens.push({ tipo: e ? 'arbusto' : 'urze', malha, x: u.x, y, z: u.z, giro: u.giro, escala, cor, sombra: !e || e.sombra });
+      const ancoras = e && asset.ancoras?.[malha];
+      if (e && ancoras) pontosDoFruto({ especie: e.chave, ancoras, x: u.x, y, z: u.z, giro: u.giro, escala, planta: e.forma }, chaoS, null, frutos);
+      usadas.add(malha);
+      contagens[e ? 'arbusto' : 'urze']++;
+      subBosque++;
+    }
+    else if (asset.meshes[malhaZimbro]) for (let lz = margem; lz < mapa.altura - margem; lz++) for (let lx = margem; lx < mapa.largura - margem; lx++) {
       const wx = mapa.origem[0] + lx, wz = mapa.origem[1] + lz;
       if (mapa.celulas?.[lz]?.[lx] === '~' || !((mapa.alturas?.[lz]?.[lx] ?? 0) > 0) || celulasDeArvore.has(`${wx},${wz}`)) continue;
       const u = zimbroDaCelula(wx, wz, mapa.semente);

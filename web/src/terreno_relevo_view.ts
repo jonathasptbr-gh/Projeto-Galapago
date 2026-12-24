@@ -598,6 +598,14 @@ const ROCHA_MONTANHA = `corBioma *= luzBioma;
           }
         }`;
 
+/** Na serra nova não há clareira de terra: a marca de rocha do vértice (`relevo_chunk.MARCA_DA_SERRA`) a apaga. */
+const CLAREIRA_NA_SERRA = [
+  'float pesoTerra = grama * faceUp * uChaoTerraForca;',
+  'float pesoTerra = grama * faceUp * uChaoTerraForca * (1.0 - serraMarca);',
+] as const;
+const MARCA_NO_CHAO = [
+  ['float leitoMarca = 1.0;', 'float leitoMarca = 1.0;\n      float serraMarca = smoothstep(0.02, 0.07, vPesosBioma.y);'],
+] as const;
 /** A clareira de terra do estilo (`chao_view`) só pinta o gramado da montanha, e com a terra dela; na pedra e na terra ralas ela seria uma nódoa lisa. */
 const CLAREIRA_NA_MONTANHA = [
   'cor = mix(cor, terraSolta, terraRota);',
@@ -646,7 +654,8 @@ const SEM_TINTA_NA_SERRA = `corBioma /= mix(vec3(1.0), max(estiloTinta(estiloQue
 
 /** O código da cor do chão; na MONTANHA, com a rocha dela e com a encosta decidida pela cobertura (a soma dos pesos diz quanto o ponto é de montanha: `SOMA_NA_MONTANHA`). */
 function fragmentoDoChao(): string {
-  const base = SERRA_VIVA.ligada ? FRAGMENTO_CODIGO.replace('corBioma *= luzBioma;', SEM_TINTA_NA_SERRA) : FRAGMENTO_CODIGO;
+  const nova = SERRA_VIVA.nova ? MARCA_NO_CHAO.reduce((t, [de, para]) => t.replace(de, para), FRAGMENTO_CODIGO) : FRAGMENTO_CODIGO;
+  const base = SERRA_VIVA.ligada ? nova.replace('corBioma *= luzBioma;', SEM_TINTA_NA_SERRA) : nova;
   const codigo = RELEVO_NOVO.ligada
     ? base.replace(ROCHA_DA_ENCOSTA, '').replace(ANTES_DA_AGUA, TERRA_NO_BARRANCO + ANTES_DA_AGUA) : base;
   if (!MONTANHA.ligada) return codigo.replaceAll(' FORA_DA_MONTANHA', '');
@@ -719,6 +728,7 @@ export function comBiomasRelevo(mat: THREE.Material, borda = BORDA_PADRAO): Reco
     fragmentoDecl: NO_QUADRADO + (MONTANHA.ligada ? `${FRAGMENTO_DECL}\nuniform sampler2D tLaje;\n${ROCHA_MONTANHA_GLSL}` : FRAGMENTO_DECL),
     fragmento: [
       ['#include <map_fragment>', fragmentoDoChao()],
+      ...(SERRA_VIVA.nova ? [CLAREIRA_NA_SERRA] : []),
       ...(MONTANHA.ligada ? [CLAREIRA_NA_MONTANHA, PISADA_NA_MONTANHA, ['#include <normal_fragment_begin>', NORMAL_DA_LAJE] as const] : []),
       // A2: o alfa da cena marca o leito sob a água (a lâmina só desvia o que é leito).
       ['#include <opaque_fragment>', '#include <opaque_fragment>\n      gl_FragColor.a = leitoMarca;'],

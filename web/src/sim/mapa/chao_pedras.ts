@@ -177,7 +177,7 @@ export function pedrasDoChunk(
     // Fora do maciço não há rampa, e a primeira pergunta traça as da montanha inteira.
     if (monte || cobre) rampa[k] = rampaDoRelevo(x0 + i, z0 + j, semente);
   }
-  if (!algum) return null;
+  if (!algum && !lajes.length) return null;
   const ler: Grade = (g, x, z) => {
     const u = x - x0, v = z - z0, i = Math.max(0, Math.min(n - 2, Math.floor(u))), j = Math.max(0, Math.min(n - 2, Math.floor(v))), fx = u - i, fz = v - j, k = j * n + i;
     return (g[k] * (1 - fx) + g[k + 1] * fx) * (1 - fz) + (g[k + n] * (1 - fx) + g[k + n + 1] * fx) * fz;

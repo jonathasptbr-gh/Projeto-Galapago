@@ -60,7 +60,7 @@ import { gerarRegiao, type MemoChunks } from './regiao';
 import { ALCANCE_FOLHAS, buffersDasFolhas, folhasDoChunk } from './folhas_chao';
 import { arvoresNaArea, type VegetacaoMapa } from './vegetacao';
 import { buffersDasPedras, lajesDoChunk, pedrasDoChunk } from './chao_pedras';
-import { sobreALaje, type Laje } from './lajes_montanha';
+import { lajesNaArea, sobLajes, sobreALaje, type Laje } from './lajes_montanha';
 import { fundoDeCratera, removerArvoresDasCrateras, seloTocaArea, type CampoEditavel, type EdicaoRelevo } from './edicao_relevo';
 
 /** Células de vizinhança dos campos da grama (os campos alcançam ~3). */
@@ -311,7 +311,8 @@ function gramaPelaCobertura(r: MapaGerado, semente: number, chao: (x: number, z:
   if (!monte && !serra) return undefined;
   const pedras = serra ? pedrasDaSerra(x0 - 2, z0 - 2, x0 + r.largura + 2, z0 + r.altura + 2, semente, chao) : [];
   const nx = r.largura * 2 + 3, nz = r.altura * 2 + 3, lido = new Float32Array(nx * nz).fill(NaN);
-  const c = coberturaVazia(), urze = serra && sobUrzeDaSerra(semente), sob = sobPedras(pedras, FOLGA_DA_PEDRA);
+  const c = coberturaVazia(), urze = serra && sobUrzeDaSerra(semente), sob = sobPedras(SERRA_VIVA.nova ? [] : pedras, FOLGA_DA_PEDRA);
+  const blocos = serra && SERRA_VIVA.nova ? sobLajes(lajesNaArea(x0 - 1, z0 - 1, x0 + r.largura + 1, z0 + r.altura + 1, semente)) : null;
   const em = (i: number, k: number): number => {
     const q = k * nx + i;
     if (Number.isNaN(lido[q])) {
@@ -332,8 +333,9 @@ function gramaPelaCobertura(r: MapaGerado, semente: number, chao: (x: number, z:
     return lido[q];
   };
   return (x, z) => {
-    if (serra && hash2(Math.floor(x * 16), Math.floor(z * 16), S_RALO) < RALO_NA_SERRA && serraPorCima(x, z, semente) > 0.5 + 0.3 * hash2(Math.floor(x * 16), Math.floor(z * 16), S_RALO + 1)) return 0;
+    if (serra && !SERRA_VIVA.nova && hash2(Math.floor(x * 16), Math.floor(z * 16), S_RALO) < RALO_NA_SERRA && serraPorCima(x, z, semente) > 0.5 + 0.3 * hash2(Math.floor(x * 16), Math.floor(z * 16), S_RALO + 1)) return 0;
     if (pedras.length && sob(x, z)) return 0;
+    if (blocos && blocos(x, z)) return 0;
     const u = Math.min(nx - 2, Math.max(0, (x - x0 + 0.5) * 2)), v = Math.min(nz - 2, Math.max(0, (z - z0 + 0.5) * 2));
     const i = Math.floor(u), k = Math.floor(v), fx = u - i, fz = v - k;
     return (em(i, k) * (1 - fx) + em(i + 1, k) * fx) * (1 - fz) + (em(i, k + 1) * (1 - fx) + em(i + 1, k + 1) * fx) * fz;
@@ -875,13 +877,15 @@ export function quenteNoLugar(semente: number): (quente: number, x: number, z: n
   return (quente, x, z) => {
     const q = quente + doMonte(x, z) * (TOM_DO_MONTE - quente);
     const alto = MONTANHA.ligada ? q + tomDoAlto(x, z, semente) * (TOM_DO_ALTO - q) : q;
+    if (SERRA_VIVA.nova) return alto + secaDaSerra(x, z, semente) * (TOM_DOURADO - alto);
     return SERRA_VIVA.ligada ? alto + SECA_DA_SERRA * secaDaSerra(x, z, semente) * (TOM_DO_ALTO - alto) : alto;
   };
 }
 
 /** O estilo do lote (`estilizarLote`) com o tom do lugar dele: no preparo do chunk e na vista, que o refaz quando os números mudam. */
 export function estilizarNoLugar(lote: LoteGrama, p: ParamsEstiloGrama): LoteGrama {
-  estilizarLote(lote, p);
+  const semente = lote.semente;
+  estilizarLote(lote, p, SERRA_VIVA.nova && semente !== undefined ? (x, z) => serraPorCima(x, z, semente) > SEM_CLAREIRA : undefined);
   if (lote.semente === undefined) return lote;
   const tom = quenteNoLugar(lote.semente);
   for (const [m, e] of [[lote.matrizesCartoes, lote.estiloCartoes!], [lote.matrizesTufos, lote.estiloTufos!]] as const) {
@@ -891,6 +895,9 @@ export function estilizarNoLugar(lote: LoteGrama, p: ParamsEstiloGrama): LoteGra
 }
 /** LC2: quanto do tom do cume o capim mais exposto da serra viva puxa. */
 const SECA_DA_SERRA = 0.75;
+/** O tom do capim dourado da serra nova, e a serra do clima a partir da qual ela não tem clareira de terra. */
+const TOM_DOURADO = 1.9;
+const SEM_CLAREIRA = 0.3;
 /** O tom quente da grama no cume (1 é o da mancha mais quente do campo). */
 const TOM_DO_ALTO = 1.25;
 /** O tom quente da grama no miolo do monte alto. */
