@@ -148,10 +148,7 @@ export class CameraAuto {
   }
 }
 
-/** R24: a vista à frente da corrida no zoom próximo (⚙ › TESTES DA VERSÃO › CÂMERA NA FRENTE). */
-export const CAMERA_FRENTE = { ligada: true };
-
-/** Até onde (fração da meia tela) o foco se adianta, igual para todo lado da tela (operador, 2026-12-23). */
+/** R24, a vista à frente da corrida no zoom próximo: até onde (fração da meia tela) o foco se adianta, igual para todo lado da tela (operador, 2026-12-23). */
 export const FRENTE_MAX = 0.48;
 /** Quanto do ponto adiante no caminho entra na vista de longe. */
 export const ADIANTO_CAMINHO = 0.62;

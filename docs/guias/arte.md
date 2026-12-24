@@ -143,7 +143,6 @@ Gravações reais de natureza, macias e próximas, como num documentário: posic
   - **Água:** o som nasce de queda rápida com corrente (`forcaDoSom`), em rio de qualquer largura: a água branca do declive (`corredeira`) com a velocidade, ou a queda d'água (`AguaFixa.queda`). Rio e riacho calmos, lago, lagoa, poça, pântano e o trecho solto por cratera calam.
   - **Volume da água:** sai do lugar do trecho (`EscutaDoRio`) e cai com a distância. O teto (`area.agua.volume`) fica abaixo dos passos e das mordidas.
   - **Bichos:** canto, grilos e coaxo vêm dos pássaros, insetos, cigarras e sapos da [microfauna](fauna.md#comida-mínima-e-microfauna-e3d) em volta; escondido ou fugindo, cala. O canto pede luz e tempo calmo; grilo e sapo, noite (a cigarra também de dia, baixa). Rato e peixe não têm som. O coaxo é sintetizado.
-  - **SOM AMBIENTE** nos [testes da versão](medicao.md#testes-da-versão) volta ao ambiente de antes, para comparar.
 - **Controles:** ⚙ › SOM (`galapago-som-ligado`, `galapago-som-volume`). Nada sai antes do primeiro gesto, por regra do navegador; com a aba escondida o contexto suspende.
 - **Carga:** os arquivos baixam um por vez depois da abertura, [sob demanda](web.md#pwa-e-publicação); o que falhar é pedido de novo, cada vez mais espaçado. Camada calada por um tempo para de tocar.
 

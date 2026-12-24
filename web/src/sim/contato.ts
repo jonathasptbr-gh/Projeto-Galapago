@@ -125,9 +125,6 @@ export interface DefsContato {
   ponte_centro_fracao?: number;
 }
 
-/** R31: contato mais fino com as árvores na corrida (⚙ › TESTES DA VERSÃO › CONTATO NA CORRIDA). */
-export const CONTATO_CORRIDA = { fino: true };
-
 export const CONTATO_PADRAO: Required<DefsContato> = {
   raio_corpo_m: 0.2,
   raio_corpo_correndo_m: 0.1,
@@ -179,7 +176,7 @@ export function limitesDoPorte(d: Required<DefsContato>, porte: number): Limites
   const p = Number.isFinite(porte) && porte > 0 ? porte : 1;
   return {
     raioCorpo: d.raio_corpo_m * p,
-    raioCorrendo: (CONTATO_CORRIDA.fino ? Math.min(d.raio_corpo_correndo_m, d.raio_corpo_m) : d.raio_corpo_m) * p,
+    raioCorrendo: Math.min(d.raio_corpo_correndo_m, d.raio_corpo_m) * p,
     passaPorCima: d.passa_por_cima_m * p,
     sobe: d.pulo_auto_sobe_m * p,
     desce: d.pulo_auto_desce_m * p,

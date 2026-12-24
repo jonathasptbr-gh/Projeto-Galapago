@@ -161,7 +161,7 @@ Dados: `camera3d.json`
 
 Um **cone** nasce no animal e abre até a câmera; a copa e o tronco dentro dele somem num pontilhado, com beira suave. É o mesmo cone em todo zoom. Na [câmera próxima](render.md#câmera-próxima), a copa diante dela some inteira.
 
-- **Forma:** abre depressa junto dela (`furo_angulo_graus`) até `furo_raio_perto` e estreita para `furo_raio_longe` perto da câmera. A copa baixa abre o bastante e a alta não some inteira. ⚙ › TESTES DA VERSÃO › **FURO DAS COPAS** compara com o cone que só abre.
+- **Forma:** abre depressa junto dela (`furo_angulo_graus`) até `furo_raio_perto` e estreita para `furo_raio_longe` perto da câmera. A copa baixa abre o bastante e a alta não some inteira.
 - Recebem o cone a copa, a casca do tronco em pé acima de `tronco_min_y` e o fruto preso ao galho. Pedra, tronco caído, galho, raiz, arbusto, sub-bosque e capim, nunca.
 - O fruto usa o centro da instância e `aOclusaoFruto` (1 no galho, 0 no chão, caindo, na moita e no cogumelo). Sem isso ele flutuava na copa transparente.
 
@@ -199,7 +199,7 @@ Há dois tipos, sorteados pela célula (`caidaRecente`, `proporcao_recente`). A 
 
 **Quantas:** `caidas.json` tem a chance no chão, a do rio e a **ponte como raridade**: a caída que deitaria sobre água ou vala só fica numa parte das vezes (`ponteFica`).
 
-**Conferir:** ⚙ › TELEPORTE › LUGARES › **LEVAR À CAÍDA RECENTE**, **ANTIGA** ou **À PONTE**; em TESTES DA VERSÃO, **ÁRVORE CAÍDA** (`ARVORE_CAIDA`) compara com o tronco liso e torrão. Sem nenhuma na janela, a busca segue sozinha para as janelas do candidato provável (`caidaProvavel`).
+**Conferir:** ⚙ › TELEPORTE › LUGARES › **LEVAR À CAÍDA RECENTE**, **ANTIGA** ou **À PONTE**. Sem nenhuma na janela, a busca segue sozinha para as janelas do candidato provável (`caidaProvavel`).
 
 **Armadilhas:**
 
@@ -259,7 +259,7 @@ Somam ao sub-bosque. Espécie, nicho, escala e comida estão em `flora_especies.
 - **O lugar escolhe a planta** (`lugar_planta.ts`, `lugares`): sombra, umidade e altura. A sorteada fora do lugar dá a vez à certa dali, no mesmo ponto; se a que sai esconde, a que entra também. Olha o clima (`mataEm`), não a árvore vizinha, que daria emenda entre chunks.
 - **Colônia** (`coloniaEm`): dentro do bloco a moita só nasce onde o ruído dela passa do limiar. Fora dela há a **moita pequena** solta (`arbustoMiudoDaCelula`): espécie do mesmo bloco, menor e com metade dos frutos.
 - **Cogumelos** (`tufosDeCogumelo`, `cogumelosDoCaido`): tufo em volta do tronco certo, em chão seco; a ostra, nas âncoras do flanco do caído. Nascem e murcham no lugar, só no outono e começo do inverno: seguem só o calendário (decisão do operador).
-- **Urze** ([`urze.ts`](../../web/src/sim/urze.ts)): tapete baixo, em manchas, na faixa do meio da montanha; na serra e no campo alto de fora, só com **URZE FORA DA MONTANHA** (na serra, também SERRA VIVA) em ⚙. Não dá fruto, não esconde e não barra.
+- **Urze** ([`urze.ts`](../../web/src/sim/urze.ts)): tapete baixo, em manchas, na faixa do meio da montanha, na serra e no campo alto de fora. Não dá fruto, não esconde e não barra.
   - **Forma** ([`urze_view.ts`](../../web/src/urze_view.ts)): de um pé lenhoso saem hastes arqueadas; cada uma são duas fitas em que o shader recorta agulhas e sininhos, e longe a forma fica cheia, sem cintilar. Três idades: jovem na beira da mancha, cheia, e velha aberta no miolo.
   - **Ano** (`urzeNoAno`): rosa e lilás do verão ao começo do outono, parda no inverno (com a folha bronze) e verde na primavera. Abre com o corpo, tomba no vento, molha e pega neve e fogo.
 - **Na [serra viva](mundo.md#serra-viva):** urze no solo raso e seco (`urzeNaSerra`), **zimbro** em manchas do lugar exposto (`zimbroDaCelula`), que esconde, e bosquetes tortos nas dobras e junto da mata (`arvoreNaSerra`).
@@ -363,7 +363,7 @@ A cor é **pintada** na arte, ao contrário da grama, para a planta se separar d
 
 **O que boia** (nenúfar, agrião, folhas):
 
-- Deitado no nível da água, sem vento; sobe com a cheia. Reage ao animal só na opção [VITÓRIA-RÉGIA REAGE](agua.md#retoques-da-água).
+- Deitado no nível da água, sem vento; sobe com a cheia. [Reage ao animal](agua.md#retoques-da-água).
 - `BOIA_VIES` puxa o vértice para a câmera: a lâmina ondula e cortava a folha. Na tela ele quase não anda (centésimos de unidade na borda).
 - `ALFA_BOIA` marca o cartão para a água não o refletir: não há espaço entre a folha e a lâmina.
 - As folhas de um cartão não se tocam (`BOIA_VAO`, `BOIA_RAIO_PX`).

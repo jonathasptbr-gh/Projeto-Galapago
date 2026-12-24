@@ -1,15 +1,15 @@
 /**
- * CÂMERA PRÓXIMA (CP1; ⚙ › TESTES DA VERSÃO): ao aproximar, a câmera chega perto de verdade, com perspectiva leve.
+ * CÂMERA PRÓXIMA (CP1): ao aproximar, a câmera chega perto de verdade, com perspectiva leve.
  * Aqui, só as contas; a câmera é a `CameraRig` (`controls.ts`) e a projeção, a `CameraVista`.
  *
- * `olho` é a distância da câmera a ELA: `Infinity` é a ortográfica de sempre. No plano dela a tela mostra sempre as
+ * `olho` é a distância da câmera a ELA: `Infinity` é a ortográfica. No plano dela a tela mostra sempre as
  * mesmas unidades que a ortográfica, então o zoom, os limites e o adianto valem iguais nas duas.
  */
 import type { Vec3 } from './vec3';
 import { clamp, clamp01, smoothstep } from './rng';
 
-/** `cabe`: o quadro de agora aceita a perspectiva (o Artístico e o Pixel são presos à grade da ortográfica). */
-export const CAMERA_PROXIMA = { ligada: false, cabe: true };
+/** `ligada` só se desliga no TESTE DE GPU e nos testes, para comparar. `cabe`: o quadro de agora aceita a perspectiva (o Artístico e o Pixel são presos à grade da ortográfica). */
+export const CAMERA_PROXIMA = { ligada: true, cabe: true };
 
 export function cameraProxima(): boolean {
   return CAMERA_PROXIMA.ligada && CAMERA_PROXIMA.cabe;

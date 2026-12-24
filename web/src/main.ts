@@ -31,7 +31,7 @@ import { Particulas, type ModoParticulas } from './particulas_view';
 import { RespingosAguaView } from './agua_respingos_view';
 import { VentoVisivelView } from './vento_visivel_view';
 import { ArVentoView, paletaLinear } from './ar_vento_view';
-import { AR_VENTO, FOLHA, GRAMA } from './sim/ar_vento';
+import { FOLHA, GRAMA } from './sim/ar_vento';
 import type { AmostraChao } from './sim/vento_visivel';
 import { indicePesoJanela } from './sim/mapa/janela';
 import { NuvemCrateraView } from './nuvem_cratera_view';
@@ -69,11 +69,9 @@ import { PROF_NADO, VAU_RASO, alturaNaAgua, fatorVau, fundoDoFio, type Agua } fr
 import { AlturaDoCorpo, type Apoio } from './sim/altura_corpo';
 import { abrigoDeCaidas, caidaMaisPerto, ponteDeCaidas, pontoDeVista, troncoAntigoEm, type FormaCaida, type TipoCaida } from './sim/caidas';
 import { caidaProvavel, cascaDaArvore, galhoDaArvore } from './sim/flora_plano';
-import { ARVORE_CAIDA } from './sim/arvore_deitada';
 import { DENSIDADE_SUB_BOSQUE_JOGO } from './sim/mapa/preparo';
 import { CHAO_MATA, definirFatorChaoMata } from './sim/chao_mata';
 import { encostaSemPlanta, pesoDaMontanha } from './sim/mapa/montanha';
-import { URZE } from './sim/urze';
 import { PAREDOES_NOVOS } from './sim/mapa/relevo_opcao';
 import { SERRA_VIVA } from './sim/mapa/serra_viva';
 import { pedraSoltaEm } from './sim/mapa/chao_pedras';
@@ -92,7 +90,7 @@ import { pontoAlem, pontoAoLado } from './sim/lugar_a_vista';
 import { ProcuraLugar, type Proximo } from './procura_lugar';
 import { passoTraco, pontoEm } from './sim/trajetoria';
 import { v2, type Vec2 } from './sim/vec';
-import { ADIANTO_CAMINHO, CAMERA_FRENTE, CameraAuto, FRENTE_MAX, FRENTE_TRECHO, FrenteDaCorrida, PitchSemOclusaoMemo, SEM_OCLUSAO_MONTANHA, type CaminhoAFrente, type OpcoesSemOclusao } from './sim/camera3d';
+import { ADIANTO_CAMINHO, CameraAuto, FRENTE_MAX, FRENTE_TRECHO, FrenteDaCorrida, PitchSemOclusaoMemo, SEM_OCLUSAO_MONTANHA, type CaminhoAFrente, type OpcoesSemOclusao } from './sim/camera3d';
 import { Clima, opcoesDeForcar, type EstadoClima, type OpcaoForcar } from './sim/clima';
 import { nevoaDoPantano } from './sim/pantano';
 import { Tempo, formatarHora, rotuloData, segundosDoJogoNovo, velocidadeValida } from './sim/tempo';
@@ -333,9 +331,9 @@ const scene = new THREE.Scene();
 congelarFixo(scene);
 const pocas = criarPocas(scene);
 const respingosAgua = new RespingosAguaView(scene);
-/** AC12: o vento visível (linhas, folhas, poeira, gotículas e cristas) no sopro e nas rajadas fortes. */
+/** AC12: o vento visível (poeira e gotículas) no sopro e nas rajadas fortes. */
 const ventoVisivel = new VentoVisivelView(scene);
-/** R22: o vapor do vento e a folha e a grama que ele leva (botão VENTO VISÍVEL). */
+/** R22: o vapor do vento e a folha e a grama que ele leva. */
 const arVento = new ArVentoView(scene, paletaLinear(particulasJson.folhas.cores), superficieJson.visual.grama.cores);
 /** MA3b: o cascalho que a pata joga para trás e o do deslizamento (na montanha e, com a SERRA VIVA, na serra). */
 let pedrasSoltas: PedrasSoltasView | null = null;
@@ -1606,23 +1604,14 @@ function alturaDoAr(x: number, z: number): number | null {
   return alturaVisivelPeloTeto(m, x, z);
 }
 
-/** AC12: um passo do vento visível com os MESMOS dados que a grama (bandas, fundo, sopro). */
+/** AC12, R22: um passo do vento visível com os MESMOS dados que a grama (bandas, fundo, sopro). */
 function passoVentoVisivel(dt: number, aqui: Vec2, posicaoEstacao: number): void {
   if (!world?.grama) return;
   const g = world.grama.uniforms;
   const ventoAqui = { bandas: g.uRajadas.value as Float32Array, base: g.uVentoBase.value as number,
     dirX: world.wind.dir.value.x, dirZ: world.wind.dir.value.y, sopro: g.uSopro.value as Float32Array };
   const orcamento = qualidade === 'baixa' ? 0.5 : 1;
-  ventoVisivel.simulacao.atualizar({
-    dt, focoX: aqui.x, focoZ: aqui.y, vento: ventoAqui, posicaoEstacao, ligado: true, orcamento, arNovo: AR_VENTO.novo,
-  }, amostraChaoVento);
-  if (particulas) particulas.folhasDaqui = !AR_VENTO.novo;
-  if (!AR_VENTO.novo) {
-    arVento.veus.limpar();
-    arVento.soltas.limpar();
-    arVento.anel.limpar();
-    return;
-  }
+  ventoVisivel.simulacao.atualizar({ dt, focoX: aqui.x, focoZ: aqui.y, vento: ventoAqui, orcamento }, amostraChaoVento);
   const foco = rig.focus;
   arVento.veus.atualizar(dt, foco, ventoAqui, alturaDoAr, orcamento);
   arVento.anel.atualizar({ dt, sopro: ventoAqui.sopro, orcamento, peca: (x, z, s) => arVento.soltas.pecaDoRolo(posicaoEstacao, x, z, s) }, amostraChaoVento, alturaDoAr);
@@ -1728,8 +1717,8 @@ function atualizarFluidez(dt: number, pausa: boolean): void {
   const epicentros = adiarEpicentros(historicoAgua.epicentros, atrasoRastro).concat(ondasMicro);
   if (world?.grama) {
     const u = world.grama.uniforms, boia = { dados: u.uBoiaOndas.value as Float32Array, caixa: u.uBoiaCaixa.value as Float32Array, toques: u.uBoiaToques.value as Float32Array };
-    ondasDaBoia(OTIM.boiaReage ? epicentros : null, time, boia);
-    if (OTIM.boiaReage && corpo) {
+    ondasDaBoia(epicentros, time, boia);
+    if (corpo) {
       const { x, z } = paraCena(corpo.pos);
       corpoNaBoia(boia, x, z, !corpo.noAr(), pausa ? 0 : dt);
     }
@@ -3629,10 +3618,8 @@ function novoWorkerPreparo(): Worker {
   const w = new Worker(new URL('./prefetch_worker.ts', import.meta.url), { type: 'module' });
   // FL1: o fator do chão da mata, antes de qualquer pedido (as mensagens chegam em ordem).
   w.postMessage({ fatorChaoMata: CHAO_MATA.fator });
-  // MA3 e LC2: e a mesma urze fora da montanha e a mesma serra.
-  w.postMessage({ urzeFora: URZE.fora, serraViva: SERRA_VIVA.ligada, paredoesNovos: PAREDOES_NOVOS.ligada });
-  // R37: e as mesmas árvores caídas (a grama abre a cova delas).
-  w.postMessage({ arvoreCaidaNova: ARVORE_CAIDA.nova });
+  // LC2: e a mesma serra.
+  w.postMessage({ serraViva: SERRA_VIVA.ligada, paredoesNovos: PAREDOES_NOVOS.ligada });
   return w;
 }
 
@@ -4166,15 +4153,10 @@ function girarNaMao(px: number): void {
   rig.rotatePixels(px);
 }
 
-/** Quanto a câmera é a de perto (R24): do meio da pinça para dentro, inteira; com CÂMERA NA FRENTE desligada, nada. */
-function pertoAgora(): number {
-  return CAMERA_FRENTE.ligada ? vistaDePerto(rig.height) : 0;
-}
-
 /** Câmera automática (`CameraAuto`): vira a vista para o fim do caminho. */
 function atualizarCameraAuto(dt: number): void {
   if (!cameraAuto.ligada || !corpo || !gestos) return;
-  const perto = pertoAgora();
+  const perto = vistaDePerto(rig.height);
   const calma = perto > 0 ? calmaDoGiro(rig.height) : 1;
   let alvo: Vec2 | null = null;
   if (caminhoVale()) {
@@ -4416,7 +4398,7 @@ function syncViews(dt: number, dtReal: number, pausa: boolean): void {
     }
   }
   // R24: perto, a vista vai para o lado do caminho; do meio da pinça para perto, só ela.
-  const perto = pertoAgora();
+  const perto = vistaDePerto(rig.height);
   const vista = rig.vistaDaFrente();
   const junto = frenteDaCorrida.junto(dtReal, vista);
   if (!pausa) frenteDaCorrida.rumo(aFrente, rig.height, dtReal);
@@ -4490,10 +4472,9 @@ function syncViews(dt: number, dtReal: number, pausa: boolean): void {
   }
   // L1.13d: com céu, o `ceu.atualizar` deste quadro reescreve a mesma luz
   // inteira (posição, alvo e matrizes) e ninguém a lê antes dele.
-  // A sombra centra no centro da tela (`CameraRig.centroTela`; sem a CÂMERA NA
-  // FRENTE ele fica à frente do animal), como a caixa dela supõe.
+  // A sombra centra no centro da tela (`CameraRig.focus`), como a caixa dela supõe.
   seguirFaixaSombra();
-  if (!(tempo && clima && ceu)) world.updateSun(rig.centroTela);
+  if (!(tempo && clima && ceu)) world.updateSun(rig.focus);
 }
 
 /** Lote 8: quadros do laço desde o boot (a abertura olha os primeiros). */
@@ -4578,7 +4559,6 @@ function quadroDoSom(dt: number, eventos: readonly string[], pausa: boolean): vo
     chuva: climaAgora?.chuva ?? 0,
     neve: climaAgora?.neve ?? 0,
     aguaEm: profundidadeAguaEm,
-    correnteEm: (x, z) => Math.hypot(...correnteVisualEm(x, z)),
     aguaSom: aguaSomEm,
     bichos: () => microfauna?.sim.bichos.values() ?? [],
     fogoPerto: (x, z, raio) => (fogo && fogo.nAtivos > 0 ? fogoMaisPerto(fogo.origem, fogo.largura, fogo.calor, fogo.ativos(), x, z, raio) : null),
@@ -4836,7 +4816,7 @@ function loop(now: number): void {
     climaAgora = clima.atualizar(et);
     ceu.aproximacao = aproximacao(rig.height);
     ceu.distanciaFoco = rig.distance;
-    ceu.atualizar(et, climaAgora, rig.centroTela, dt, pipeline.scale / 100);
+    ceu.atualizar(et, climaAgora, rig.focus, dt, pipeline.scale / 100);
     // R14: a mancha de contato puxada para o lado oposto ao sol (sem sol volta ao pé).
     atualizarSolDaMancha(ceu.forcaSolVisivel, ceu.luminaresAgua.sol);
     // R4: no banhado a névoa baixa engrossa de madrugada e de manhã cedo, mais
@@ -4999,7 +4979,7 @@ function loop(now: number): void {
   }
   // AC12: os buffers do vento visível (escondido quando nada vive: custo zero na calmaria).
   const alvo = pipeline.getSize();
-  ventoVisivel.atualizar(alvo.w, alvo.h, alvo.dpr * (pipeline.scale / 100), ceu?.luzCena ?? world!.hemi.color);
+  ventoVisivel.atualizar(alvo.h, alvo.dpr * (pipeline.scale / 100), ceu?.luzCena ?? world!.hemi.color);
   arVento.atualizar(rig.focus, alvo.w, alvo.h, alvo.dpr * (pipeline.scale / 100), ceu?.luzCena ?? world!.hemi.color);
   desempenho.marca(F.particulas);
   // Nuvens: a máscara anda com o vento e fica mais densa com o céu fechado.

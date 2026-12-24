@@ -32,7 +32,7 @@ import { RELEVO_NOVO } from './mapa/relevo_opcao';
 import { coberturaDaMontanha, tomDoAlto } from './mapa/cobertura_montanha';
 import { lugarEm, trocaDoLugar } from './mapa/lugar_planta';
 import { biomaDaMoita, folhaLargaNoAlto, moitaNoAlto, tortaPeloVento } from './mapa/flora_montanha';
-import { PREFIXO_URZE, URZE, urzeDaCelula } from './urze';
+import { PREFIXO_URZE, urzeDaCelula } from './urze';
 import { pedrasDaMontanha } from './mapa/pedras_montanha';
 import { pedrasDaSerra, sobPedra } from './mapa/pedras_serra';
 import { SERRA_VIVA } from './mapa/serra_viva';
@@ -53,7 +53,7 @@ import { idadeDoBosque } from './mapa/porte';
 import { COMPRIMENTO_CAIDO, PREFIXO_RECENTE, RECENTE, type FormaCopaCaida } from './caidos_malha';
 import { lerNomeDaCopaCaida, nomeDaCopaCaida } from './copa_deitada';
 import { ancoraNaAntiga, nomeDaAntigaInteira } from './arvore_antiga';
-import { ARVORE_CAIDA, MALHA_COVA, assentar, copaNoChao, covaDaCaida, formaDaCaida, gramaDasRecentes, malhaDaCova, medirDeitada, nomeDaRecenteInteira, trisDaTouceira, troncoDaCaida, troncoDaRecente, vetorNoMundo, type CopaNoChao, type MedidaDeitada, type RecenteNoChao } from './arvore_deitada';
+import { MALHA_COVA, assentar, copaNoChao, covaDaCaida, formaDaCaida, gramaDasRecentes, malhaDaCova, medirDeitada, nomeDaRecenteInteira, trisDaTouceira, troncoDaCaida, troncoDaRecente, vetorNoMundo, type CopaNoChao, type MedidaDeitada, type RecenteNoChao } from './arvore_deitada';
 import { CAIDAS_DADOS, VAO_PONTE, caidaRecente, eixoDaCaida, ponteFica, type TipoCaida } from './caidas';
 import { pontosDoCogumelo, pontosDoFruto } from './frutos';
 import { arbustoMiudoDaCelula, BLOCO_F2, ESCALA_MIUDO, cogumelosDoCaido, ESPECIES_F2, especieF2DaCelula, especiesDoBloco, malhaDaEspecieF2, tufosDeCogumelo, type EspecieF2 } from './flora_f2';
@@ -462,7 +462,6 @@ export function malhaDaCopaCaida(
 
 /** RT5b: a caída antiga com o tronco da árvore mais perto; a de desenho próprio, ou sem espécie no asset, fica como é. */
 function antigaDaEspecie(malha: string, x: number, z: number, arvores: readonly ArvoreMapa[], bioma: string, asset: AssetPlanoFlora): string {
-  if (!ARVORE_CAIDA.nova) return malha;
   const { copa } = lerNomeDaCopaCaida(malhaDaCopaCaida(x, z, arvores, bioma, asset));
   const nome = copa ? nomeDaAntigaInteira(malha, copa) : malha, tronco = troncoDaCaida(nome);
   return tronco && asset.meshes[tronco] ? nome : malha;
@@ -1018,7 +1017,7 @@ export function planejarFlora(
   const margem = 1;
   const noParedao = (x: number, z: number): boolean => paredaoEm(x, z, mapa.semente, opcoes.alturaChao);
   const noChao: LugarDoChao = { semente: mapa.semente, pois: vegetacao.pois, crs, chaoDeAntes, noParedao };
-  const naCova = ARVORE_CAIDA.nova && opcoes.alturaChao && asset.meshes[MALHA_RECENTE]
+  const naCova = opcoes.alturaChao && asset.meshes[MALHA_RECENTE]
     ? gramaDasRecentes(recentesDaRegiao(mapa, vegetacao, densidadeSub, opcoes.alturaChao, crsEmVolta)).tira : null;
   /** MA3: na montanha a moita pega onde há grama, e só de vez em quando na pedra. */
   const semSolo = (x: number, z: number, sorte: number): boolean => {
@@ -1071,7 +1070,7 @@ export function planejarFlora(
         // B49b: a copa deitada é a copa em pé da espécie, que o jogo deita (`sim/copa_deitada`);
         // sem ela no asset, a caída fica antiga.
         const recente = !!copaCaida && !!lerNomeDaCopaCaida(copaCaida).copa;
-        if (recente) malha = ARVORE_CAIDA.nova ? nomeDaRecenteInteira(lerNomeDaCopaCaida(copaCaida).copa!) : MALHA_RECENTE;
+        if (recente) malha = nomeDaRecenteInteira(lerNomeDaCopaCaida(copaCaida).copa!);
         else if (spec.tipo === 'tronco_caido') malha = antigaDaEspecie(malha, wx + 0.5, wz + 0.5, vegetacao.arvores, bioma, asset);
         const lugar = lugarNoChao(spec, malha, wx, wz, noChao);
         if (!lugar) continue;
@@ -1084,7 +1083,7 @@ export function planejarFlora(
           porMoita(troca, x, z, giro, nivel, 0.86 + 0.14 * hash2(wx, wz, SAL_SUB_COR));
           continue;
         }
-        const assenta = recente && ARVORE_CAIDA.nova && !lugar.ponte && chaoDeAntes ? assentar(x, z, giro, escala, chaoDeAntes) : null;
+        const assenta = recente && !lugar.ponte && chaoDeAntes ? assentar(x, z, giro, escala, chaoDeAntes) : null;
         const tronco = troncoDaRecente(malha), copaVista = tronco ? copaCaidaDoTronco(asset, tronco) : null;
         itens.push({
           tipo: spec.tipo,
@@ -1121,24 +1120,21 @@ export function planejarFlora(
         contagens[spec.tipo]++;
         subBosque++;
         if (recente && copaCaida) {
-          // R6: a copa deitada, na mesma rotação e escala do tronco, assentada
-          // no chão sob o centro dela (`RECENTE.centroCopa` ao longo do +X).
+          // R6, R37: a copa deitada anda com o tronco: a mesma matriz, no meio
+          // dela (`RECENTE.centroCopa` ao longo do +X).
           const it = itens[itens.length - 1];
-          const d = RECENTE.centroCopa * escala;
-          // R37: na inteira, a copa anda com o tronco: a mesma matriz, no meio dela.
-          const meio = ARVORE_CAIDA.nova ? vetorNoMundo([RECENTE.centroCopa, 0, 0], it.giro, escala, assenta) : null;
-          const cx = meio ? x + meio[0] : x + Math.cos(it.giro) * d, cz = meio ? z + meio[2] : z - Math.sin(it.giro) * d;
+          const meio = vetorNoMundo([RECENTE.centroCopa, 0, 0], it.giro, escala, assenta);
           itens.push({
             ...(assenta ? { assenta } : {}),
-            tipo: 'copa_caida', malha: copaCaida, x: cx,
-            y: meio ? it.y + meio[1] : (opcoes.alturaChao ? opcoes.alturaChao(cx, cz) : it.y) - 0.02, z: cz,
+            tipo: 'copa_caida', malha: copaCaida, x: x + meio[0],
+            y: it.y + meio[1], z: z + meio[2],
             giro: it.giro, escala: [escala, escala, escala],
             cor: 0.9 + hash2(wx, wz, SAL_SUB_COR + 1) * 0.1, sombra: false,
           });
           usadas.add(copaCaida);
           contagens.copa_caida++;
           // R36: a cova de onde ela saiu.
-          const cova = ARVORE_CAIDA.nova && opcoes.alturaChao ? covaDaCaida(x, z, giro, escala, opcoes.alturaChao, bordaDaAgua(mapa.semente)) : null;
+          const cova = opcoes.alturaChao ? covaDaCaida(x, z, giro, escala, opcoes.alturaChao, bordaDaAgua(mapa.semente)) : null;
           if (cova) {
             itens.push({
               tipo: 'cova', malha: MALHA_COVA, x: cova.x, y: cova.y, z: cova.z, giro, escala: [escala, escala, escala],
@@ -1212,7 +1208,7 @@ export function planejarFlora(
 
   // --- MA3: a urze (`sim/urze`), tapete baixo da serra e do campo alto -------
   const urzes = malhasDoPrefixo(asset, PREFIXO_URZE);
-  if (urzes.length && densidadeSub > 0 && Number.isFinite(mapa.semente) && (MONTANHA.ligada || URZE.fora || SERRA_VIVA.ligada)) {
+  if (urzes.length && densidadeSub > 0 && Number.isFinite(mapa.semente)) {
     for (let lz = margem; lz < mapa.altura - margem; lz++) for (let lx = margem; lx < mapa.largura - margem; lx++) {
       const bioma = mapa.biomas?.[lz]?.[lx], wx = mapa.origem[0] + lx, wz = mapa.origem[1] + lz;
       if (!bioma || mapa.celulas?.[lz]?.[lx] === '~' || !((mapa.alturas?.[lz]?.[lx] ?? 0) > 0) || celulasDeArvore.has(`${wx},${wz}`)) continue;

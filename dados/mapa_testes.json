@@ -132,8 +132,8 @@
       "z": -347,
       "yaw": 1.571,
       "cena": { "clima": "limpo", "mes": 1, "hora": 10 },
-      "por_que": "a referência: grama e nada mais",
-      "esperado": { "chamadas": 110, "triangulos": 195000 },
+      "por_que": "a referência: grama e touceiras de urze, sem árvore nem água",
+      "esperado": { "chamadas": 120, "triangulos": 268000 },
       "leve": true
     }
   ],

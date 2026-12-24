@@ -5,6 +5,7 @@ import { GLSL_ESTILO_CHAO, uniformsEstiloChao } from '../src/estilo_chao';
 import { criarSistemaGrama, materialFaixaJunco } from '../src/grama_view';
 import { materialDasFormas, pontoDaCabeca } from '../src/microfauna_view';
 import { LAMA_BEIRA_GLSL, cascaPodeAparecer, criarMaterialRelevo } from '../src/relevo_view';
+import { TOQUES_BOIA } from '../src/sim/boia_rastro';
 import { GLSL_CURVA, curvarPonto } from '../src/sim/curva_arvore';
 import { pontosBeira, pontosDaBeira } from '../src/sim/grama_caixas';
 import { estiloQuente, estiloTerra } from '../src/sim/grama_estilo';
@@ -111,7 +112,7 @@ describe('a forma do cartão da beira', () => {
   const I = new THREE.Matrix4();
   g.por({
     modelMatrix: I.elements, cameraPosition: [0, 5, 9], uVentoTime: 0, uVentoDir: [1, 0], uVentoBase: 0, uBeiraCheia: 0, uSemMoitaMata: 0, uQueimaCaixa: [0, 0, 0, 0],
-    uRajadas: Array(16).fill(0), uSoproBaixo: Array(40).fill(0), uPassagemCaixa: [0, 0, -1], uBoiaCaixa: [0, 0, -1],
+    uRajadas: Array(16).fill(0), uSoproBaixo: Array(40).fill(0), uPassagemCaixa: [0, 0, -1], uBoiaCaixa: [0, 0, 0], uBoiaToques: Array(4 * (TOQUES_BOIA + 1)).fill(0),
   });
   g.por({ uBrisas: Array(numeros(vs, 'uBrisas')).fill(0) });
   const cartao = pontosBeira();

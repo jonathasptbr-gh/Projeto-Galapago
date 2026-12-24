@@ -4,7 +4,7 @@ import { MotorSom } from '../src/audio/motor_som';
 import { velocidadeCorrenteza, corredeira } from '../src/sim/agua_fluidez';
 import { aguaFixaEm } from '../src/sim/mapa/relevo';
 import {
-  AmbienteDaArea, SOM_AMBIENTE, aguaQueSoa, corredeiraMaisPerto, forcaDoSom, vozesDaArea,
+  AmbienteDaArea, aguaQueSoa, corredeiraMaisPerto, forcaDoSom, vozesDaArea,
   type AguaQueSoa, type BichoQueSoa, type EntradaArea,
 } from '../src/sim/som_ambiente';
 
@@ -38,10 +38,10 @@ describe('R30 — a água soa pela força dela', () => {
     expect(naMargem({ ...CHEIA, v: 0.5 })).toBe(0);
     expect(naMargem({ ...CHEIA, branca: 0 })).toBe(0);
     expect(naMargem({ v: 0.3, branca: 0, queda: 1 })).toBeCloseTo(cheia, 2);
-    // Colada nela, dentro da água, com queda e tudo: o teto, bem abaixo do de antes.
+    // Colada nela, dentro da água, com queda e tudo: o teto, que fica baixo.
     const dentro = rodar(novo(), 15, { aguaSom: () => ({ v: 9, branca: 5, queda: 5 }) }).agua.volume;
     expect(dentro).toBeLessThanOrEqual(W.agua.volume);
-    expect(W.agua.volume).toBeLessThan(DEFS_SOM.ambiente.agua.volume / 2);
+    expect(W.agua.volume).toBeLessThan(0.35);
   });
 
   it('a água parada do mapa não tem voz: lago, lagoa, pântano e poça', () => {
@@ -236,13 +236,10 @@ describe('R30 — os bichos que se ouvem são os que há em volta', () => {
   });
 });
 
-describe('R30 — o motor e o botão SOM AMBIENTE', () => {
-  afterEach(() => {
-    SOM_AMBIENTE.novo = true;
-    vi.restoreAllMocks();
-  });
+describe('R30 — o motor', () => {
+  afterEach(() => { vi.restoreAllMocks(); });
 
-  it('cada ambiente toca as camadas dele, com arquivo, e cala as do outro', () => {
+  it('toca as camadas do lugar, com arquivo, e o teleporte cala a água na hora', () => {
     const camadas = new Map<string, boolean>();
     vi.spyOn(MotorSom.prototype, 'camada').mockImplementation((id, _arquivo, posicional) => void camadas.set(id, posicional));
     const som = new SomJogo(() => null, () => {});
@@ -262,7 +259,7 @@ describe('R30 — o motor e o botão SOM AMBIENTE', () => {
         som.quadro({
           dt: 1 / 30, camera: { pos: { x: 0, y: 5, z: 5 }, frente: { x: 0, y: 0, z: -1 }, cima: { x: 0, y: 1, z: 0 } }, criatura: { x, y: 0, z: 0 },
           escala: 1, correndo: false, passada: null, pausa: false, chao: () => null, eventos: [], sinais: null, luzSolar: 0.3, vento: 0.4, chuva: 0, neve: 0,
-          aguaEm: (px) => (px >= 2 && px < 60 ? 0.3 : 0), correnteEm: () => 1.6, aguaSom: (px) => (px >= 2 && px < 60 ? CHEIA : null), bichos: () => bichos, fogoPerto: () => null,
+          aguaEm: (px) => (px >= 2 && px < 60 ? 0.3 : 0), aguaSom: (px) => (px >= 2 && px < 60 ? CHEIA : null), bichos: () => bichos, fogoPerto: () => null,
         });
       }
       return [...vol].filter(([, v]) => v > 0).map(([id]) => id).sort();
@@ -280,10 +277,6 @@ describe('R30 — o motor e o botão SOM AMBIENTE', () => {
     // O teleporte para longe da água não leva a dela junto, nem por um quadro.
     tocar(300, 1);
     expect(vol.get('agua')).toBe(0);
-    SOM_AMBIENTE.novo = false;
-    expect(tocar()).toEqual(['agua', 'insetos', 'passaros', 'vento']);
-    SOM_AMBIENTE.novo = true;
-    expect(tocar()).toEqual(['agua', 'aves', 'aves2', 'grilos', 'vento']);
   });
 });
 

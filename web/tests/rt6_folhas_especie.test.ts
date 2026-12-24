@@ -3,7 +3,7 @@
  * semiperene rareia, a caduca fica nua e a faia e o carvalho novos seguram
  * folha seca; copa em pé, caída, sombra, folha no ar e abrigo leem a mesma regra.
  */
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
 import floraJson from '../public/data/flora.json';
 import floraF1 from '../public/data/flora_f1.json';
@@ -11,9 +11,8 @@ import camera3dJson from '../../dados/camera3d.json';
 import folhagemJson from '../../dados/folhagem.json';
 import particulasJson from '../../dados/particulas.json';
 import {
-  ABRIGO_DOS_GALHOS, FOLHAGENS, FOLHA_POR_ESPECIE, coberturaDaFolha, folhaCaida, folhaNaCopa, folhagemDaArvore, folhagemDaMalha, varianteEm,
+  ABRIGO_DOS_GALHOS, FOLHAGENS, coberturaDaFolha, folhaCaida, folhaNaCopa, folhagemDaArvore, folhagemDaMalha, varianteEm,
 } from '../src/sim/folhas_especie';
-import { desfolhaGradual } from '../src/sim/folhagem';
 import { soltaFolha } from '../src/sim/folhas_queda';
 import { atualizarFolhagem, criarFolhagem } from '../src/folhagem_view';
 import { copaDaCaida, copaDaMalha, criarMateriaisFlora } from '../src/flora_detalhada';
@@ -32,8 +31,6 @@ import { compilar } from './apoio/shader';
 
 const INVERNO = 0.85, VERAO = 0.4, OUTONO = 0.62;
 const da = (malha: string) => folhagemDaMalha(`Folhas_${malha}`);
-
-afterEach(() => { FOLHA_POR_ESPECIE.ligada = true; });
 
 describe('a tabela das espécies', () => {
   const malhas = [...Object.keys(floraJson.meshes), ...Object.keys(floraF1.meshes)].filter((n) => /^Folhas_[A-Z][a-z]+_\d+$/.test(n));
@@ -79,15 +76,6 @@ describe('o inverno', () => {
   it('o salgueiro perde a folha depois dos outros', () => {
     expect(folhaCaida(da('Salgueiro_0'), OUTONO)).toBeLessThan(folhaCaida(da('Tilia_0'), OUTONO) / 2);
   });
-
-  it('desligado, é a regra de antes: só a conífera guarda a folha', () => {
-    FOLHA_POR_ESPECIE.ligada = false;
-    for (const f of FOLHAGENS) for (const t of [0.04, VERAO, OUTONO, INVERNO]) {
-      expect(folhaCaida(f, t), f.nome).toBe(f.especie === 'conifera' ? 0 : desfolhaGradual(t));
-      expect(folhaNaCopa(f, 0.6, t)).toBe(1 - folhaCaida(f, t));
-      expect(coberturaDaFolha(f, 0.6, t), 'o abrigo de antes não olhava a folha').toBe(1);
-    }
-  });
 });
 
 describe('o desenho lê a tabela', () => {
@@ -117,7 +105,7 @@ describe('o desenho lê a tabela', () => {
     }
   });
 
-  it('a perene segue verde e escurece no inverno; desligado, volta à queda e às cores de todas', () => {
+  it('a perene segue verde e escurece no inverno', () => {
     const { m, em } = montar();
     const u = (malha: string) => compilar(copaDaMalha(m, malha).t3).uniforms as unknown as { uCopaA: { value: THREE.Vector3 }; uMistura: { value: number }; uQuedaT3: { value: number }; uRetem: { value: THREE.Vector2 } };
     em(VERAO);
@@ -126,12 +114,6 @@ describe('o desenho lê a tabela', () => {
     const azinheira = u('Folhas_Carvalho_1');
     expect(azinheira.uCopaA.value.y).toBeGreaterThan(azinheira.uCopaA.value.x);
     expect(azinheira.uCopaA.value.length()).toBeLessThan(verao.length());
-    FOLHA_POR_ESPECIE.ligada = false;
-    em(INVERNO);
-    expect(azinheira.uQuedaT3.value).toBe(1);
-    expect(azinheira.uCopaA.value.toArray()).toEqual(folhagemJson.estacoes[3].cor_a);
-    expect(u('Folhas_Mata_0').uRetem.value.x).toBe(0);
-    expect(u('Folhas_Conifera_0').uMistura.value).toBe(0);
   });
 
   it('a árvore nova é a de escala menor que a da espécie, na sombra e no desenho', () => {
@@ -217,17 +199,12 @@ describe('a mata de verdade', () => {
     const em = (ano: number): void => p.atualizar(0.1, { diaNoAno: ano * 112, diasPorAno: 112, hora: 0, posicaoEstacao: ano * 4 } as never, clima as never, new THREE.Vector3(), { x: 1, y: 0, forca: 0.4 }, new THREE.Color(1, 1, 1));
     em(VERAO);
     for (const c of copas) expect(p.coberturaEm(c.x, c.z)).toBeCloseTo(1, 5);
-    // A mesma pergunta no mesmo ponto: a data e o botão mudam a resposta com a criatura parada.
+    // A mesma pergunta no mesmo ponto: a data muda a resposta com a criatura parada.
     const nua = copas.find((c) => FOLHAGENS[c.folhagem].folha === 'caduca' && copas.every((o) => o === c || Math.hypot(o.x - c.x, o.z - c.z) > o.raio))!;
     const parada = (): number => p.coberturaEm(nua.x, nua.z);
     expect(parada()).toBeCloseTo(1, 5);
     em(INVERNO);
     expect(parada()).toBeLessThan(0.99);
-    FOLHA_POR_ESPECIE.ligada = false;
-    em(INVERNO);
-    expect(parada()).toBeCloseTo(1, 5);
-    FOLHA_POR_ESPECIE.ligada = true;
-    em(INVERNO);
     for (const c of copas) {
       expect(p.coberturaEm(c.x, c.z)).toBeGreaterThanOrEqual(coberturaDaFolha(FOLHAGENS[c.folhagem], c.porte, INVERNO) - 1e-9);
       expect(p.coberturaEm(c.x, c.z)).toBeLessThanOrEqual(1);

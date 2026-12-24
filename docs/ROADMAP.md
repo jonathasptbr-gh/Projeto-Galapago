@@ -4,12 +4,13 @@ Lista única do que fazer, só com o vivo; é a tela do operador. O método est�
 
 ## Agora
 
-- **Prioridade:** a meta de folga. O operador roda o MAPA DE TESTES no aparelho; a DO1 corta o que ele mostrar. Agora: a sombra. Até a meta bater, os itens do LC5 em diante ficam parados.
-- **Em andamento:** paredões da montanha refeitos em blocos e degraus (MA4), serra redesenhada do zero (SN1), botões aprovados virando fixos e câmera próxima (CP1).
-- **Depois, nesta ordem (operador):** topo das cachoeiras, barrancos com volume (RT8b), fundo liso do paredão na câmera próxima, LC5, LC6, LC7, LC9 e LC12, LC17, LC13 a LC16, AC11b e AC9b.
+- **Prioridade:** a meta de folga. O operador roda o MAPA DE TESTES no aparelho; a DO1 corta o que ele mostrar. Agora: a água na tempestade, os vagalumes, o chão da montanha e os engasgos da corrida.
+- **Em andamento:** montanha toda de pedra, com caminhos gramados e o topo das cachoeiras (MA4) e serra redesenhada do zero (SN1).
+- **Depois, nesta ordem (operador):** RC1 (rochas novas no resto do jogo), barrancos com volume (RT8b), fundo liso do paredão na câmera próxima, LC5, LC6, LC7, LC9 e LC12, LC17, LC13 a LC16, AC11b e AC9b.
 - As 13 decisões da caça: aprovadas como recomendadas.
 - **Varredura de prova**, uma vez, por volta de 2027-01-22, até US$ 50: as áreas que mais mudaram, revisadas por inteiro, com quem tente derrubar cada achado. Limpo: bem menos que 3 achados por mil linhas e nenhum tipo que o gate barra. Erro repetido: trocar a regra que falhou, não somar outra.
 - A gerência abre até **4 sessões de trabalho** ao mesmo tempo. Só não conta a parada na fila de publicação; reaberta para ajuste e revisão contam (operador). Nunca duas nos mesmos arquivos.
+- **As 4 vagas (operador):** conteúdo novo; retoques; bugs; e um otimizador permanente, que corta custo e confere o de cada lote. Retoque novo entra na fila da vaga dele e não interrompe as outras, salvo no que ainda está em construção. Vaga vazia ajuda a fila maior.
 
 ## Decisões pendentes
 
@@ -17,8 +18,6 @@ Lista única do que fazer, só com o vivo; é a tela do operador. O método est�
 2. **Bocas do relevo no Worker:** mandar as bocas junto com os pesos, como as bacias. Pico de 57 ms a frio ao entrar na água em célula nova, 1 quadro em 161 s. Em espera.
 3. **Poças refletindo só o céu:** poupa 2–5 ms na chuva (estimado) e tira o reflexo de árvores e do lobo nas poças. O operador escolheu medir antes de decidir: falta o TESTE DE GPU no aparelho, com poças na tela (etapa `agua-pocas-so-ceu`). Até lá, fica como está.
 4. **Núcleo e narrativa:** onde a premissa nova bate com decisões antigas, sem pressa (só trava o músculo): em que fase entra o elemento, velhice como clímax e corpo robô no final ([núcleo](conceito/nucleo.md#perguntas-abertas), [narrativa](conceito/narrativa.md#perguntas-abertas)).
-5. **Botões a julgar** (TESTES DA VERSÃO): FURO DAS COPAS, CONTATO NA CORRIDA, CHACOALHAR NO ESBARRÃO, SOM AMBIENTE, VENTO VISÍVEL, CÂMERA PRÓXIMA (CP1) e, depois do B85, CÂMERA NA FRENTE. Aprovados, ficam fixos.
-6. **VITÓRIA-RÉGIA REAGE:** o movimento recusado (2026-12-23) foi refeito; desligada até o operador julgar ([guia](guias/agua.md#retoques-da-água)).
 
 ## Bugs
 
@@ -47,7 +46,8 @@ Na ordem, com o "sim" do operador; em paralelo, só lotes sem arquivos em comum.
 
 | # | item | o que entrega |
 |---|------|---------------|
-| CP1 | **Câmera próxima: o que falta** | depois do julgamento do botão: movimento, arbusto colado na câmera e custo ([estudo](estudos/camera-perspectiva/README.md)) |
+| RC1 | **Rochas novas no resto do jogo** | as famílias, os portes e a mistura da montanha de pedra levados ao campo, às margens, à mata e à serra; nenhuma rocha repetida na mesma cena, medido; sem subir o custo |
+| CP1 | **Câmera próxima: o que falta** | o fundo liso na beira do paredão, movimento e arbusto colado na câmera ([estudo](estudos/camera-perspectiva/README.md)) |
 | AC11b | **Modo Artístico: cortes** | o modo econômico: pintura com formas, cores e materiais da cena mudados antes do passe; os cortes C1–C12 do [estilo](conceito/estilo.md#cortes-do-modo-artístico); toda mecânica de jogo visível (frutos em destaque). Depois da fila do Natural |
 | AC9b | **Instância em 2 `vec4`** | no lugar da matriz de instância; mexe em todo patch que lê a matriz |
 | LC1 | **Piloto da liberdade criativa** | dois lotes de teste, um verde e um amarelo, pelo [protocolo](PROTOCOLO-AGENTES.md#piloto-da-liberdade-criativa); depois, a decisão sobre o contrato. Abre o cardápio LC, já aprovado, na ordem abaixo |

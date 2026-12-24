@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import acoesJson from '../../dados/acoes.json';
 import terrenosJson from '../../dados/terrenos.json';
 import { BRISAS_MAX } from '../src/sim/brisas';
-import { type Colisor, CONTATO_CORRIDA, colisoresDe } from '../src/sim/contato';
+import { type Colisor, colisoresDe } from '../src/sim/contato';
 import { Corpo, type Defs } from '../src/sim/corpo';
 import { arvoreBatida } from '../src/sim/derrubar';
 import { DENSIDADE_ARVORES_JOGO } from '../src/sim/mapa/preparo';
@@ -105,19 +105,13 @@ describe('B70 — correndo em volta da pedra com árvore perto', () => {
     expect(correrReto(m, 3, 7).esbarrou).toBe(false);
   });
 
-  it('R31: correndo, raspar no tronco não é esbarrão; de frente é, e o modo antigo volta ao que era', () => {
+  it('R31: correndo, raspar no tronco não é esbarrão; de frente é', () => {
     const passa = (lado: number): boolean => {
       const m = campoAberto();
       colisoresDe(m).definir('arvores', [circulo('arvore', 10, 6.5 + lado, 0.3)]);
       return !correrReto(m, 3).esbarrou;
     };
-    try {
-      expect([0, 0.24, 0.36, 0.5].map(passa)).toEqual([false, false, true, true]);
-      CONTATO_CORRIDA.fino = false;
-      expect([0, 0.24, 0.36, 0.5].map(passa)).toEqual([false, false, false, true]);
-    } finally {
-      CONTATO_CORRIDA.fino = true;
-    }
+    expect([0, 0.24, 0.36, 0.5].map(passa)).toEqual([false, false, true, true]);
   });
 
   it('no teclado, correr contra a árvore a balança, e ela escorrega sem parar', () => {

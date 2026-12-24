@@ -23,9 +23,6 @@ import { encaixeDaMalha, pontosNoCorte } from './tronco_grosso';
 import { TAU } from './vec';
 import { cruz, mul, ponto, soma, sub, unit, type V3 } from './v3';
 
-/** R37, RT5b: as caídas feitas da árvore em pé e o abrigo do tamanho da copa (padrão), ou o desenho de antes; troca com o jogo recarregado, e o Worker recebe o mesmo valor. */
-export const ARVORE_CAIDA = { nova: true };
-
 /** O separador dos nomes `<caída>@<malha da espécie>` (o tronco inteiro e a copa deitada). */
 export const SEP = '@';
 /** A malha da recente inteira: a da recente e o tronco da espécie. */

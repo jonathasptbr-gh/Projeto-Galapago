@@ -12,17 +12,6 @@
         { "nome": "VENTANIA DE OUTONO", "olhe": "o capim seco e as árvores tortas no vento", "serra": "encosta", "clima": "ventania" },
         { "nome": "NEVE NO TOPO", "olhe": "a neve sobre a pedra, a urze e o capim", "serra": "topo", "clima": "neve", "hora": 10 }
       ]
-    },
-    {
-      "nome": "CÂMERA PRÓXIMA",
-      "opcoes": ["cameraProxima"],
-      "cenas": [
-        { "nome": "CAMPO", "olhe": "parece perto? Gire a vista e faça a pinça", "estacao": "campo", "clima": "limpo", "zoom": 6 },
-        { "nome": "MATA", "olhe": "nenhuma copa tapa a frente dela", "estacao": "mata", "clima": "limpo", "zoom": 6 },
-        { "nome": "MEIO DA PINÇA", "olhe": "aproxime e afaste: nada dá salto?", "estacao": "mata", "clima": "limpo", "zoom": 12 },
-        { "nome": "MARGEM", "olhe": "trace até o alto da tela: o caminho obedece?", "estacao": "lago", "clima": "limpo", "zoom": 6 },
-        { "nome": "NOITE NA MATA", "olhe": "dá para ler o caminho no escuro", "estacao": "mata", "clima": "limpo", "hora": 23, "zoom": 6 }
-      ]
     }
   ]
 }

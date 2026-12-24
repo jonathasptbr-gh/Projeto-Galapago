@@ -32,13 +32,13 @@
     "ganido": { "arquivo": "ganido", "volume": 0.35, "queda_vida": 0.02, "pausa_s": 1.5 }
   },
   "ambiente": {
-    "vento": { "arquivo": "vento", "volume": 0.5, "minimo": 0.25, "maximo": 2.2, "taxa_min": 0.85, "taxa_max": 1.15 },
+    "vento": { "arquivo": "vento", "minimo": 0.25, "maximo": 2.2, "taxa_min": 0.85, "taxa_max": 1.15 },
     "chuva": { "arquivo": "chuva", "volume": 0.6 },
-    "agua": { "arquivo": "rio", "volume": 0.7, "raio_busca": 24, "busca_s": 0.5, "corrente_rio": 0.15, "corte_lago_hz": 600, "volume_lago": 0.45 },
+    "agua": { "arquivo": "rio" },
     "passaros": { "arquivo": "passaros", "volume": 0.2, "luz_ini": 0.15, "luz_cheia": 0.6 },
     "insetos": { "arquivo": "insetos", "volume": 0.18, "luz_ini": 0.05, "luz_cheia": 0.4 },
-    "sapos": { "volume": 0.15, "perto_agua_m": 20, "coaxos_por_s": 0.7 },
-    "fogo": { "arquivo": "fogo", "volume": 0.8, "raio": 30, "cheio_com": 8 }
+    "sapos": { "volume": 0.15, "coaxos_por_s": 0.7 },
+    "fogo": { "arquivo": "fogo", "volume": 0.8, "raio": 30, "cheio_com": 8, "busca_s": 0.5 }
   },
   "_leia_area": "R30: o ambiente que segue o lugar (web/src/sim/som_ambiente.ts). 'vento': 'piso' é a fração do volume na calmaria; o corte (Hz) abre da calmaria à ventania. 'agua': só soa a queda rápida com corrente; 'volume' é o teto, 'v' (u/s) onde a corrente passa a contar, e o corte (Hz) abre do trecho fraco ao cheio. 'escuta': o raio (u) olhado em volta, as células por quadro e quantas delas são lidas do mapa. 'bichos': a soma dos bichos à mostra em volta (cada um pelo ganho da distância) em que o coro está a 63 %; 'segundo' é a cópia do canto que cobre as pausas da gravação. As rampas em segundos.",
   "area": {

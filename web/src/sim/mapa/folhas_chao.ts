@@ -12,7 +12,7 @@
  */
 import type { CampoNiveis } from '../niveis';
 import { GRUPINHOS, MEIA_NA_CELULA, PUNHADOS } from '../folha_cartao';
-import { FOLHAGENS, caiNoChao, folhagemDaArvore, type FolhagemDaEspecie } from '../folhas_especie';
+import { FOLHAGENS, folhaQueCai, folhagemDaArvore, type FolhagemDaEspecie } from '../folhas_especie';
 import { QUEDA_DO_ANO } from '../folhagem';
 import { clamp01, naFaixa } from '../rng';
 import { alturaChao } from './altura_jogo';
@@ -24,9 +24,6 @@ import { campoGramaAlta } from './grama_alta';
 import { aguaComBordaEm, aguaPodeTocarArea } from './relevo';
 import { hash2, ruidoValor, smoothstep } from './ruido';
 import type { ArvoreMapa } from './vegetacao';
-
-/** O desenho das folhas, para comparar em ⚙: o lote é gerado de qualquer forma e a vista o esconde. */
-export const FOLHAS_CHAO = { ligado: true };
 
 /** Trechos do chunk (faixas de 8 u em x): a câmera descarta os que estão fora da tela. */
 export const TRECHOS_FOLHAS = 2;
@@ -102,7 +99,7 @@ export function folhasDoChunk(
     .map((a) => {
       const f = folhagemDaArvore(a);
       const r = raioDaCopa(a);
-      return { x: a.x, z: a.z, r, longe: alcanceDaFolha(r), f, cai: caiNoChao(f, a.porte) };
+      return { x: a.x, z: a.z, r, longe: alcanceDaFolha(r), f, cai: folhaQueCai(f, a.porte) };
     })
     .filter((a) => a.cai > 0 && Math.hypot(Math.max(x0 - a.x, 0, a.x - x0 - TAMANHO_CHUNK), Math.max(z0 - a.z, 0, a.z - z0 - TAMANHO_CHUNK)) < a.longe);
   if (!fontes.length) return null;

@@ -1,10 +1,10 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import {
-  ARVORE_CAIDA, COVA, assentar, DEITADA, MALHA_COVA, covaDaCaida, deitarTronco, formaDaCaida, gramaDasRecentes, medirDeitada, nomeDaRecenteInteira,
-  recenteInteira, troncoDaCaida, troncoDaRecente, tufosDaTouceira, vetorNoMundo,
+  COVA, assentar, DEITADA, MALHA_COVA, covaDaCaida, deitarTronco, gramaDasRecentes, medirDeitada, nomeDaRecenteInteira,
+  recenteInteira, troncoDaRecente, tufosDaTouceira, vetorNoMundo,
 } from '../src/sim/arvore_deitada';
 import { abrigoDeCaidas } from '../src/sim/caidas';
-import { COPA_CAIDA, RECENTE, TOPO_DO_CAPIM } from '../src/sim/caidos_malha';
+import { RECENTE, TOPO_DO_CAPIM } from '../src/sim/caidos_malha';
 import { deitarCopa } from '../src/sim/copa_deitada';
 import { copaCaidaDoTronco, faixaYDaMalha, recentesDaRegiao, resumoDaFlora, vegetacaoEmVolta } from '../src/sim/flora_plano';
 import { DENSIDADE_SUB_BOSQUE_JOGO, chunksDaJanela, prepararJanela, type DadosJanelaPreparados } from '../src/sim/mapa/preparo';
@@ -27,21 +27,16 @@ const medida = (n: string) => {
 const JANELAS: ReadonlyArray<[number, number, number]> = [[42, 176, -96], [7, 0, 0], [1234, 160, -160]];
 const PLANTA = /^(Samambaias|Sub_bosque|F2_|Frio_)/;
 const memo = new Map<string, DadosJanelaPreparados>();
-function janela([s, x, z]: readonly [number, number, number], nova: boolean): DadosJanelaPreparados {
-  const k = `${s}:${x}:${z}:${nova}`;
-  if (!memo.has(k)) {
-    ARVORE_CAIDA.nova = nova;
-    memo.set(k, prepararJanela(x, z, s, chunksDaJanela(x, z), [], RESUMO));
-    ARVORE_CAIDA.nova = true;
-  }
+function janela([s, x, z]: readonly [number, number, number]): DadosJanelaPreparados {
+  const k = `${s}:${x}:${z}`;
+  if (!memo.has(k)) memo.set(k, prepararJanela(x, z, s, chunksDaJanela(x, z), [], RESUMO));
   return memo.get(k)!;
 }
 const recentes = (j: readonly [number, number, number]) => {
-  const { mapa, vegetacao } = janela(j, true);
+  const { mapa, vegetacao } = janela(j);
   const chao = (x: number, z: number): number => alturaChao(mapa.relevo!, x, z, j[0]);
   return { chao, lista: recentesDaRegiao(mapa, vegetacao, 0.5, chao, []) };
 };
-afterEach(() => { ARVORE_CAIDA.nova = true; });
 
 describe('R37 — o tronco e a copa da espécie, deitados', () => {
   it.each(TRONCOS)('%s: acima do chão, no raio do contato, no comprimento de sempre', (n) => {
@@ -146,34 +141,6 @@ describe('R37 — o tronco e a copa da espécie, deitados', () => {
   });
 });
 
-describe('R37 — só o desenho muda', () => {
-  it.each(JANELAS)('semente %i, janela %i,%i: contato, ponte, abrigo e o resto da flora iguais aos da antiga', (...j) => {
-    const nova = janela(j, true).floras!, antes = janela(j, false).floras!;
-    const { tira } = gramaDasRecentes(recentes(j).lista);
-    let caidas = 0;
-    nova.forEach((f, i) => {
-      const a = antes[i];
-      expect(f.colisores).toEqual(a.colisores);
-      // RT5b: a elipse da copa segue a espécie; o eixo, o raio e o tipo, não.
-      const semCopa = (x: typeof f): object[] => x.caidas.map((c) => ({ ...c, copa: undefined }));
-      expect(semCopa(f)).toEqual(semCopa(a));
-      expect(f.obstaculos).toEqual(a.obstaculos);
-      // A caída feita do tronco da espécie muda a ordem dos grupos; sem nenhuma, o plano é o mesmo.
-      if (f.flora.grupos.some((g) => troncoDaRecente(g.malha))) caidas++;
-      if (!f.flora.grupos.some((g) => troncoDaCaida(g.malha))) expect(f.flora.matrizes).toEqual(a.flora.matrizes);
-      // A planta de dentro da cova saiu, com o abrigo dela; as outras ficam iguais.
-      expect(f.abrigos).toEqual(a.abrigos!.filter((p) => !tira(p.x, p.z, 0)));
-      // RT5b: a antiga de cada espécie é uma malha; aqui conta a forma.
-      const outros = (x: typeof f): string[] => x.flora.grupos.filter((g) => !/caidas_|recente|^Cova/.test(g.malha))
-        .flatMap((g) => Array.from({ length: g.quantidade }, (_, k) => [...x.flora.matrizes.subarray((g.inicio + k) * 16, (g.inicio + k + 1) * 16)])
-          .filter((m) => !PLANTA.test(g.malha) || !tira(m[12], m[14], 0))
-          .map((m) => `${formaDaCaida(g.malha)} ${m.join()}`)).sort();
-      expect(outros(f)).toEqual(outros(a));
-    });
-    expect(caidas).toBeGreaterThan(0);
-  });
-});
-
 describe('R37 — na encosta', () => {
   it('o assento põe o meio da copa na altura do chão dali', () => {
     const chao = (x: number, z: number): number => 0.25 * x - 0.1 * z;
@@ -185,7 +152,7 @@ describe('R37 — na encosta', () => {
 
   it.each(JANELAS)('semente %i, janela %i,%i: a copa anda presa ao tronco', (...j) => {
     let vistas = 0;
-    for (const f of janela(j, true).floras!) {
+    for (const f of janela(j).floras!) {
       const de = (re: RegExp): number[][] => f.flora.grupos.filter((g) => re.test(g.malha))
         .flatMap((g) => Array.from({ length: g.quantidade }, (_, k) => [...f.flora.matrizes.subarray((g.inicio + k) * 16, (g.inicio + k + 1) * 16)]));
       const copas = de(/^Copas_caidas/);
@@ -217,11 +184,11 @@ describe('RT5b — o abrigo é do tamanho da copa que se vê', () => {
     if (!n.includes('Salgueiro')) expect(b).toBeLessThan(z * 1.25);
   });
 
-  it('nas janelas, a caída recente abriga na ponta da copa larga; no desenho ANTIGA, a medida única', () => {
+  it('nas janelas, a caída recente abriga na ponta da copa larga', () => {
     for (const j of JANELAS) {
-      const de = (nova: boolean) => janela(j, nova).floras!.flatMap((f) => f.caidas).filter((c) => c.tipo === 'recente');
+      const caidasRecentes = janela(j).floras!.flatMap((f) => f.caidas).filter((c) => c.tipo === 'recente');
       // A elipse é a da espécie do tronco desenhado ali, na escala dele.
-      for (const { flora, caidas } of janela(j, true).floras!) for (const g of flora.grupos) {
+      for (const { flora, caidas } of janela(j).floras!) for (const g of flora.grupos) {
         const tronco = troncoDaRecente(g.malha);
         for (let k = 0; tronco && k < g.quantidade; k++) {
           const m = flora.matrizes.subarray((g.inicio + k) * 16), c = caidas.find((q) => Math.hypot(q.x0 - m[12], q.z0 - m[14]) < 1e-3)!;
@@ -230,19 +197,20 @@ describe('RT5b — o abrigo é do tamanho da copa que se vê', () => {
             .toEqual([a * s, b * s, centro * s].map((q) => q.toFixed(4)));
         }
       }
-      for (const c of de(true)) {
+      for (const c of caidasRecentes) {
         const lado = c.copa!.b * 0.6, p = [c.copa!.x - c.copa!.dz * lado, c.copa!.z + c.copa!.dx * lado] as const;
         expect(abrigoDeCaidas([c], ...p, 0.4)).toBeGreaterThan(0.9);
       }
-      for (const c of de(false)) expect(c.copa!.b / c.copa!.a).toBeCloseTo(COPA_CAIDA.meiaLargura / COPA_CAIDA.meioComprimento, 6);
-      expect(de(true).length).toBeGreaterThan(0);
+      expect(caidasRecentes.length).toBeGreaterThan(0);
     }
   });
 });
 
 describe('R36 — a touceira com grama do jogo e a cova', () => {
   it.each(JANELAS)('semente %i, janela %i,%i: a grama só muda na cova e na touceira', (...j) => {
-    const nova = janela(j, true).gramaChunks, antes = janela(j, false).gramaChunks, { lista } = recentes(j);
+    const d = janela(j), nova = d.gramaChunks, { lista } = recentes(j);
+    // A grama do mesmo chão sem saber das caídas.
+    const antes = gramaDosChunks(chunksDaJanela(j[1], j[2]), j[0], undefined, d.mapa.relevo);
     const { tira, tufos } = gramaDasRecentes(lista);
     expect(lista.length).toBeGreaterThan(0);
     expect(tufos.length).toBe(lista.length * tufosDaTouceira().length);
@@ -265,12 +233,11 @@ describe('R36 — a touceira com grama do jogo e a cova', () => {
   });
 
   it.each(JANELAS)('semente %i, janela %i,%i: os tufos da touceira estão lá, na altura deles, e a cova fica sem grama', (...j) => {
-    const d = janela(j, true), { tira, tufos } = gramaDasRecentes(recentes(j).lista);
+    const d = janela(j), { tira, tufos } = gramaDasRecentes(recentes(j).lista);
     const cs = new Set(d.gramaChunks.map((g) => `${g.cx},${g.cz}`));
     const dentro = tufos.filter((t) => cs.has(`${Math.floor(t.x / TAMANHO_CHUNK)},${Math.floor(t.z / TAMANHO_CHUNK)}`));
-    const plantados = (x: typeof d): number[][] => x.gramaChunks.flatMap(({ lote: { matrizesTufos: m, tufos: n } }) =>
+    const nova = d.gramaChunks.flatMap(({ lote: { matrizesTufos: m, tufos: n } }) =>
       Array.from({ length: n }, (_, i) => [m[i * 16 + 12], m[i * 16 + 13], m[i * 16 + 14]]));
-    const nova = plantados(d);
     expect(dentro.length).toBeGreaterThan(0);
     const daTouceira = new Set<number[]>();
     for (const t of dentro) {
@@ -279,7 +246,6 @@ describe('R36 — a touceira com grama do jogo e a cova', () => {
       daTouceira.add(p!);
     }
     expect(nova.filter((p) => !daTouceira.has(p) && tira(p[0], p[2], -0.01))).toEqual([]);
-    if (j[0] !== 1234) expect(plantados(janela(j, false)).some((p) => tira(p[0], p[2], 0))).toBe(true);
     // No prato: acima do chão da árvore, nunca no ar.
     for (const r of recentes(j).lista) for (const t of gramaDasRecentes([r]).tufos) {
       expect((t.y - r.y) / r.escala).toBeGreaterThan(-0.2);
@@ -295,7 +261,7 @@ describe('R36 — a touceira com grama do jogo e a cova', () => {
   });
 
   it('a touceira fica com a grama toda também na clareira de terra', () => {
-    const d = janela(JANELAS[0], true), { tufos } = gramaDasRecentes(recentes(JANELAS[0]).lista);
+    const d = janela(JANELAS[0]), { tufos } = gramaDasRecentes(recentes(JANELAS[0]).lista);
     // Tudo clareira: some a grama do chão, fica a da touceira.
     const p = { manchaEscala: 0.1, terraEscala: 0.1, terraLimiar: -1 };
     let ficaram = 0, esperados = 0;
@@ -311,7 +277,7 @@ describe('R36 — a touceira com grama do jogo e a cova', () => {
   });
 
   it('o chunk semeado sozinho na thread principal tem os mesmos tufos do Worker', () => {
-    const j = JANELAS[0], d = janela(j, true), r = recentes(j).lista[0];
+    const j = JANELAS[0], d = janela(j), r = recentes(j).lista[0];
     const cx = Math.floor(r.x / TAMANHO_CHUNK), cz = Math.floor(r.z / TAMANHO_CHUNK);
     const doWorker = d.gramaChunks.find((g) => g.cx === cx && g.cz === cz)!.lote;
     const flora = { vegetacao: vegetacaoEmVolta(cx, cz, TAMANHO_CHUNK, d.vegetacao), densidadeSub: DENSIDADE_SUB_BOSQUE_JOGO };
@@ -322,38 +288,37 @@ describe('R36 — a touceira com grama do jogo e a cova', () => {
     expect(chaves(so)).toEqual(chaves(doWorker));
   });
 
-  it('R32: nenhuma folha seca fica no ar sobre a cova, onde antes dela havia', () => {
-    let antes = 0;
+  it('R32: nenhuma folha seca fica no ar sobre a cova, e em volta dela há', () => {
+    let emVolta = 0;
     for (const j of JANELAS) {
       const { tira } = gramaDasRecentes(recentes(j).lista);
-      const naCova = (nova: boolean): number => janela(j, nova).gramaChunks.reduce((n, { lote: { folhas: l } }) => {
-        for (let i = 0; l && i < l.matrizes.length; i += 16) if (tira(l.matrizes[i + 12], l.matrizes[i + 14], 0.3)) n++;
+      const folhas = (folga: number): number => janela(j).gramaChunks.reduce((n, { lote: { folhas: l } }) => {
+        for (let i = 0; l && i < l.matrizes.length; i += 16) if (tira(l.matrizes[i + 12], l.matrizes[i + 14], folga)) n++;
         return n;
       }, 0);
-      antes += naCova(false);
-      expect(naCova(true)).toBe(0);
+      emVolta += folhas(1.5);
+      expect(folhas(0.3)).toBe(0);
     }
-    expect(antes).toBeGreaterThan(0);
+    expect(emVolta).toBeGreaterThan(0);
   });
 
-  it.each([...JANELAS, [1, 176, -96] as const])('semente %i, janela %i,%i: nenhuma planta de pé na cova', (...j) => {
+  it.each([...JANELAS, [1, 176, -96] as const])('semente %i, janela %i,%i: nenhuma planta de pé na cova, nem o abrigo dela', (...j) => {
     const { tira } = gramaDasRecentes(recentes(j).lista);
-    const naCova = (nova: boolean): number => {
-      let n = 0;
-      for (const f of janela(j, nova).floras!) for (const g of f.flora.grupos) {
+    let plantas = 0;
+    for (const f of janela(j).floras!) {
+      expect(f.abrigos!.filter((p) => tira(p.x, p.z, 0))).toEqual([]);
+      for (const g of f.flora.grupos) {
         if (!PLANTA.test(g.malha)) continue;
-        for (let i = g.inicio; i < g.inicio + g.quantidade; i++) if (tira(f.flora.matrizes[i * 16 + 12], f.flora.matrizes[i * 16 + 14], -0.01)) n++;
+        plantas += g.quantidade;
+        for (let i = g.inicio; i < g.inicio + g.quantidade; i++) expect(tira(f.flora.matrizes[i * 16 + 12], f.flora.matrizes[i * 16 + 14], -0.01)).toBe(false);
       }
-      return n;
-    };
-    expect(naCova(true)).toBe(0);
-    // Na semente 1 uma planta nascia dentro dela.
-    if (j[0] === 1) expect(naCova(false)).toBeGreaterThan(0);
+    }
+    expect(plantas).toBeGreaterThan(0);
   });
 
   it.each(JANELAS)('semente %i, janela %i,%i: a cova desenhada é a que abre a grama, rente ao chão e no seco', (...j) => {
     const { chao, lista } = recentes(j);
-    const covas = janela(j, true).floras!.flatMap((f) => f.flora.grupos.filter((g) => g.malha === MALHA_COVA)
+    const covas = janela(j).floras!.flatMap((f) => f.flora.grupos.filter((g) => g.malha === MALHA_COVA)
       .flatMap((g) => Array.from({ length: g.quantidade }, (_, k) => [...f.flora.matrizes.subarray((g.inicio + k) * 16 + 12, (g.inicio + k) * 16 + 15)])));
     const esperadas = lista.filter((r) => r.cova);
     // A da semente 1234 caiu num chão torto: sem cova, e com a grama inteira.

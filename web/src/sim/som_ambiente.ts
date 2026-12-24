@@ -16,9 +16,6 @@ import { clamp01, smoothstep } from './rng';
 import { corredeira, velocidadeCorrenteza } from './agua_fluidez';
 import type { AguaFixa } from './mapa/hidrografia';
 
-/** SOM AMBIENTE em ⚙ › MEDIÇÃO E TESTES: o que segue o lugar, ou o de antes (R30, até o operador aprovar). */
-export const SOM_AMBIENTE = { novo: true };
-
 /** O rio num ponto, para o som: a velocidade (u/s), a água branca do declive (`corredeira`) e a da queda (0..1). */
 export interface AguaQueSoa { v: number; branca: number; queda: number }
 
@@ -202,7 +199,7 @@ export class FonteEmRampa {
   }
 }
 
-export interface EntradaArea extends Omit<EntradaAmbiente, 'distAgua'> {
+export interface EntradaArea extends EntradaAmbiente {
   dt: number;
   x: number;
   z: number;
@@ -278,8 +275,8 @@ export class AmbienteDaArea {
       for (const s of bichos) if (s.esp === 'sapo' && s.estado === 'livre' && s.alfa > 0.5) this.sapos.push(s);
       this.somaSapos = vozesDaArea(this.sapos, ['sapo'], e.x, e.z, b.distancia).soma;
     }
-    const mix = mixAmbiente({ ...e, distAgua: 0 }, A);
-    const escuro = mixAmbiente({ ...e, luzSolar: 0, distAgua: 0 }, A);
+    const mix = mixAmbiente(e, A);
+    const escuro = mixAmbiente({ ...e, luzSolar: 0 }, A);
     const canto = mix.passaros * coroDaArea(this.aves.soma, d.bichos.passaros_soma);
     this.passaros.andar(e.dt, A.passaros.volume * canto, this.aves.soma > 0 ? this.aves : null, d.rampa_bichos_s);
     const noite = mix.insetos * coroDaArea(this.grilos.soma, d.bichos.insetos_soma);

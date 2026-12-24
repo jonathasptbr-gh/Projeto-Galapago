@@ -17,8 +17,8 @@ export const SOB_DEMANDA: readonly string[] = [
     'vento', 'passaros', 'insetos', 'rio', 'chuva', 'fogo'].map((n) => `audio/${n}.ogg`),
 ];
 
-/** Fora da lista do SW (rede sempre): o próprio script, o carimbo do CI e o crédito dos sons, que o jogo não lê. */
-const FORA = new Set(['sw.js', 'version.json', 'audio/CREDITOS.md']);
+/** Fora da lista do SW (rede sempre): o próprio script, o carimbo do CI, a impressão do código e o crédito dos sons, que o jogo não lê. */
+const FORA = new Set(['sw.js', 'version.json', 'impressao.json', 'audio/CREDITOS.md']);
 
 /** Lista determinística do diretório, incluindo dados/modelos públicos. */
 function arquivos(dir: string, prefixo = ''): string[] {

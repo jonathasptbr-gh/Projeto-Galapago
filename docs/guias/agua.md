@@ -270,7 +270,7 @@ Arquivos: `sim/boia_rastro.ts`, `poca_grama.ts`
 
 Nenhum dos dois põe malha nem chamada a mais.
 
-- **VITÓRIA-RÉGIA REAGE** (`OTIM.boiaReage`; ⚙ › TESTES DA VERSÃO, desligada): nenúfar, agrião e folhas caídas, presos por um talo, tombam e afundam na borda tocada, giram um pouco e voltam balançando no lugar (`corpoNaBoia`: a mola é do lugar tocado). Afastar a folha inteira foi recusado.
+- **Vitória-régia reage:** nenúfar, agrião e folhas caídas, presos por um talo, tombam e afundam na borda tocada, giram um pouco e voltam balançando no lugar (`corpoNaBoia`: a mola é do lugar tocado; a folha longe dela não faz a conta). Afastar a folha inteira foi recusado.
 - **Com as ondas** elas também sobem e descem: as dos epicentros (`ondasDaBoia`), do animal, do peixe e do sapo.
 - **Poça no gramado:** a grama e a flor encurtam onde há poça de chuva, até a água aparecer; a densidade não muda. A profundidade desenhada vai a uma textura de um byte por célula, que só sobe à GPU quando muda. Custa uma leitura por vértice da grama, e só com poça na janela.
 

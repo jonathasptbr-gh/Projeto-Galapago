@@ -1,11 +1,11 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import {
-  AR_VENTO, FOLHA, GRAMA, MAX_GRAMA, MAX_SOLTAS, MAX_VEUS, PONTOS_VEU, SoltasNoVento, VeusDoVento, corDaEstacao, folhasNoAr, pesoDaCopa,
+  FOLHA, GRAMA, MAX_GRAMA, MAX_SOLTAS, MAX_VEUS, PONTOS_VEU, SoltasNoVento, VeusDoVento, corDaEstacao, folhasNoAr, pesoDaCopa,
   type LeChao, type QuadroSoltas,
 } from '../src/sim/ar_vento';
 import { ArVentoView, paletaLinear } from '../src/ar_vento_view';
-import { TIPO_FOLHA_SOPRO, VentoVisivel, type AmostraChao, type VentoDoQuadro } from '../src/sim/vento_visivel';
+import type { AmostraChao, VentoDoQuadro } from '../src/sim/vento_visivel';
 import type { CopaDaFolha } from '../src/sim/folhas_queda';
 import { folhagemDaMalha } from '../src/sim/folhas_especie';
 import particulas from '../../dados/particulas.json';
@@ -99,19 +99,6 @@ describe('R22 — o vento é vapor', () => {
       v.atualizar(1 / 60, { x: 500, z: 0 }, CALMO, morro);
       expect(v.vivos).toBe(0);
     }
-  });
-
-  it('com o novo, as linhas e as folhas de antes somem, na rajada e no pulo', () => {
-    const conta = (vento: VentoDoQuadro, arNovo: boolean): VentoVisivel => {
-      const v = new VentoVisivel(5);
-      for (let i = 0; i < 40; i++) v.atualizar({ dt: 1 / 30, focoX: 0, focoZ: 0, vento, posicaoEstacao: 2, ligado: true, arNovo }, campo);
-      return v;
-    };
-    expect(conta(RAJADA, false).nascidasLinhas).toBeGreaterThan(0);
-    expect(conta(RAJADA, true).nascidasLinhas).toBe(0);
-    expect(conta(RAJADA, true).nascidasParticulas).toBe(0);
-    expect(conta(SOPRO, false).nascidasPorTipo[TIPO_FOLHA_SOPRO]).toBeGreaterThan(0);
-    expect(conta(SOPRO, true).nascidasParticulas).toBe(0);
   });
 });
 
@@ -282,7 +269,6 @@ describe('R22 — a grama e a folha na mesma mecânica', () => {
 });
 
 describe('R22 — o desenho', () => {
-  afterEach(() => { AR_VENTO.novo = true; });
   it('duas chamadas, escondidas sem nada no ar, com o que vive colado no começo e relativo ao foco', () => {
     const cena = new THREE.Scene(), v = new ArVentoView(cena, FOLHAS, GRAMAS), luz = new THREE.Color(1, 1, 1);
     const foco = new THREE.Vector3(1e5, 3, -1e5);

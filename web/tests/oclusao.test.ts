@@ -1,7 +1,6 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import {
-  FURO_COPAS,
   OCLUSAO_PADRAO,
   aplicarOclusao,
   atualizarOclusao,
@@ -43,12 +42,11 @@ const ALVO = new THREE.Vector3(4, 0.5, 4);
 describe('oclusão — configuração', () => {
   it('lê a seção `clareira` do camera3d.json (só o cone, sem máscara)', () => {
     const c = lerOclusao(cameraJson);
-    expect(c.cone_angulo_graus).toBe(50);
+    expect(c.furo_angulo_graus).toBe(80);
     expect(c.cone_raio_min).toBe(0.35);
     expect(c.cone_folga).toBe(0.8);
     expect(c.tronco_min_y).toBe(1.0);
     expect(Object.keys(c).sort()).toEqual([
-      'cone_angulo_graus',
       'cone_folga',
       'cone_raio_min',
       'furo_angulo_graus',
@@ -64,8 +62,8 @@ describe('oclusão — configuração', () => {
     expect(lerOclusao(undefined)).toEqual(OCLUSAO_PADRAO);
     expect(lerOclusao({})).toEqual(OCLUSAO_PADRAO);
     expect(lerOclusao({ clareira: {} })).toEqual(OCLUSAO_PADRAO);
-    expect(lerOclusao({ cone_angulo_graus: 0 }).cone_angulo_graus).toBe(50);
-    expect(lerOclusao({ cone_angulo_graus: 120 }).cone_angulo_graus).toBe(50);
+    expect(lerOclusao({ furo_angulo_graus: 0 }).furo_angulo_graus).toBe(80);
+    expect(lerOclusao({ furo_angulo_graus: 200 }).furo_angulo_graus).toBe(80);
     expect(lerOclusao({ cone_folga: 0 }).cone_folga).toBe(0.8);
     expect(lerOclusao({ cone_raio_min: -1 }).cone_raio_min).toBe(0.35);
     // Os campos dos modelos antigos são ignorados (nem chegam a existir).
@@ -141,29 +139,14 @@ function raioDoFuro(u: UniformesOclusao, dist: number): number {
 }
 
 describe('R29: o furo largo junto dela e estreito perto da câmera', () => {
-  afterEach(() => { FURO_COPAS.novo = true; });
-  it('na copa baixa abre mais que o de antes; na alta, bem menos, e nunca volta a crescer', () => {
-    const novo = criarOclusao(cameraJson);
-    FURO_COPAS.novo = false;
-    const antes = criarOclusao(cameraJson);
-    for (const d of [2, 3, 4, 5]) expect(raioDoFuro(novo, d), `a ${d}`).toBeGreaterThan(1.3 * raioDoFuro(antes, d) - 0.3);
-    for (const d of [8, 12, 20, 60]) expect(raioDoFuro(novo, d), `a ${d}`).toBeLessThan(raioDoFuro(antes, d));
-    expect(raioDoFuro(novo, 3)).toBeGreaterThan(1.7 * raioDoFuro(antes, 3));
-    expect(raioDoFuro(novo, 60)).toBeCloseTo(1.3, 6);
-    for (let d = 4; d < 60; d += 0.5) expect(raioDoFuro(novo, d + 0.5)).toBeLessThanOrEqual(raioDoFuro(novo, d));
-    // o de antes, igual ao que era: 25° sem teto
-    for (const d of [0.5, 3, 20, 60]) expect(raioDoFuro(antes, d)).toBeCloseTo(Math.max(0.35, Math.tan((25 * Math.PI) / 180) * Math.max(0, d - 0.8)), 9);
-  });
-  it('o botão troca os números no quadro seguinte, nos mesmos uniformes', () => {
+  it('na copa baixa abre mais que um cone de 25° sem teto; na alta, bem menos, e nunca volta a crescer', () => {
     const u = criarOclusao(cameraJson);
-    const furo = u.uOclusaoFuro.value;
-    FURO_COPAS.novo = false;
-    atualizarOclusao(u, CAM, ALVO);
-    expect(raioDoFuro(u, 60)).toBeGreaterThan(20);
-    FURO_COPAS.novo = true;
-    atualizarOclusao(u, CAM, ALVO);
+    const cone = (d: number): number => Math.max(0.35, Math.tan((25 * Math.PI) / 180) * Math.max(0, d - 0.8));
+    for (const d of [2, 3, 4, 5]) expect(raioDoFuro(u, d), `a ${d}`).toBeGreaterThan(1.3 * cone(d) - 0.3);
+    for (const d of [8, 12, 20, 60]) expect(raioDoFuro(u, d), `a ${d}`).toBeLessThan(cone(d));
+    expect(raioDoFuro(u, 3)).toBeGreaterThan(1.7 * cone(3));
     expect(raioDoFuro(u, 60)).toBeCloseTo(1.3, 6);
-    expect(u.uOclusaoFuro.value).toBe(furo);
+    for (let d = 4; d < 60; d += 0.5) expect(raioDoFuro(u, d + 0.5)).toBeLessThanOrEqual(raioDoFuro(u, d));
   });
 });
 

@@ -24,12 +24,9 @@ import type { ResumoFlora } from './sim/flora_plano';
 import estiloJson from '../../dados/estilo.json';
 import { lerEstilo } from './estilo';
 import { definirFatorChaoMata } from './sim/chao_mata';
-import { ARVORE_CAIDA } from './sim/arvore_deitada';
 import { PAREDOES_NOVOS } from './sim/mapa/relevo_opcao';
 import { SERRA_VIVA } from './sim/mapa/serra_viva';
 import { formasDaMontanha, receberFormas, type FormasDaMontanha } from './sim/mapa/formacoes_montanha';
-
-import { URZE } from './sim/urze';
 
 /**
  * L2.3: os números do estilo do chão, lidos do MESMO `estilo.json` pela MESMA
@@ -53,16 +50,10 @@ export interface MensagemChaoMata {
   fatorChaoMata: number;
 }
 
-/** MA3 e LC2: as opções que mudam o mundo (URZE FORA DA MONTANHA e SERRA VIVA) da thread principal, mandadas quando o Worker nasce. */
+/** LC2: a opção que muda o mundo (SERRA VIVA) da thread principal, mandada quando o Worker nasce. */
 export interface MensagemMontanha {
-  urzeFora: boolean;
   serraViva: boolean;
   paredoesNovos?: boolean;
-}
-
-/** R37: a opção ÁRVORE CAÍDA da thread principal, mandada quando o Worker nasce. */
-export interface MensagemArvoreCaida {
-  arvoreCaidaNova: boolean;
 }
 
 /** MA4: pede as formas da montanha da semente (o plano leva segundos); a resposta é uma `MensagemFormas`. */
@@ -124,7 +115,7 @@ const pares = new ParesGuardados<{ mapa: DadosJanelaPreparados['mapa']; vegetaca
 
 const escopo = self as unknown as DedicatedWorkerGlobalScope;
 
-escopo.onmessage = (ev: MessageEvent<PedidoPreparo | MensagemResumoFlora | MensagemChaoMata | MensagemMontanha | MensagemArvoreCaida | PedidoFormas | MensagemFormas>) => {
+escopo.onmessage = (ev: MessageEvent<PedidoPreparo | MensagemResumoFlora | MensagemChaoMata | MensagemMontanha | PedidoFormas | MensagemFormas>) => {
   if ('formasDe' in ev.data) {
     const semente = ev.data.formasDe;
     escopo.postMessage({ semente, formas: formasDaMontanha(semente) } satisfies MensagemFormas);
@@ -142,14 +133,9 @@ escopo.onmessage = (ev: MessageEvent<PedidoPreparo | MensagemResumoFlora | Mensa
     definirFatorChaoMata(ev.data.fatorChaoMata);
     return;
   }
-  if ('urzeFora' in ev.data) {
-    URZE.fora = ev.data.urzeFora;
+  if ('serraViva' in ev.data) {
     SERRA_VIVA.ligada = ev.data.serraViva;
     PAREDOES_NOVOS.ligada = ev.data.paredoesNovos ?? false;
-    return;
-  }
-  if ('arvoreCaidaNova' in ev.data) {
-    ARVORE_CAIDA.nova = ev.data.arvoreCaidaNova;
     return;
   }
   const { id, origemX, origemZ, semente, chunks, edicoes, estatico, soChunks } = ev.data;

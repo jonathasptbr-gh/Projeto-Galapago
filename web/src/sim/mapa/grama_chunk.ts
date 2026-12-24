@@ -54,7 +54,7 @@ import { FAIXA_JUNCO, faixaDoJuncoNoChunk, pesDeJuncoNaArea, plantasDosPes } fro
 import { fendaDaLaje, LARGURA_BANCO, rochaDaLaje } from './hidrografia';
 import { hash2, ruidoValor, smoothstep } from './ruido';
 import { AVANCO_MAX, ONDA_AMP, beiraAnda, inclinacaoEm, microRelevoEm, receitaDaBeira } from '../beira_viva';
-import { ARVORE_CAIDA, gramaDasRecentes } from '../arvore_deitada';
+import { gramaDasRecentes } from '../arvore_deitada';
 import { recentesDaRegiao } from '../flora_plano';
 import { gerarRegiao, type MemoChunks } from './regiao';
 import { ALCANCE_FOLHAS, buffersDasFolhas, folhasDoChunk } from './folhas_chao';
@@ -723,7 +723,6 @@ export interface FloraDaGrama { vegetacao: VegetacaoMapa; densidadeSub: number; 
  * flora (`planejarFlora`, `craterasEmVolta`).
  */
 function gramaDasCaidas(regiao: MapaGerado, semente: number, campo: CampoNiveis, flora: FloraDaGrama): ReturnType<typeof gramaDasRecentes> | undefined {
-  if (!ARVORE_CAIDA.nova) return undefined;
   const caidas = recentesDaRegiao(regiao, flora.vegetacao, flora.densidadeSub, chaoDoChunk({ campo, semente }), (campo as CampoEditavel).crateras ?? []);
   return caidas.length ? gramaDasRecentes(caidas) : undefined;
 }
@@ -733,7 +732,7 @@ export function arbustosForaDasCovas(
   cx: number, cz: number, semente: number, crateras: readonly EdicaoRelevo[], campo: CampoNiveis | undefined, flora: FloraDaGrama, memo?: MemoChunks,
 ): PlantaBeira[] {
   const todos = arbustosDoChunk(cx, cz, semente, crateras);
-  if (!todos.length || !campo || !ARVORE_CAIDA.nova) return todos;
+  if (!todos.length || !campo) return todos;
   const m = MARGEM_GRAMA_CHUNK, lado = TAMANHO_CHUNK + 2 * m;
   const regiao = gerarRegiao(cx * TAMANHO_CHUNK - m, cz * TAMANHO_CHUNK - m, lado, lado, semente, memo);
   const covas = gramaDasCaidas(regiao, semente, campo, flora);

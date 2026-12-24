@@ -90,7 +90,7 @@ async function trocarJanela(page) {
   await expect.poll(() => streaming.some((e) => e.tag === 'GALAPAGO_PREFETCH'), { timeout: 90_000 }).toBe(true);
   await page.evaluate(() => {
     const g = window.__GALAPAGO__;
-    // Chão seco e plano logo depois da faixa que dispara a troca (56 indo para +).
+    // Chão seco e plano logo depois da faixa que dispara a troca (52 indo para +).
     for (const c of Array.from({ length: 6 * 41 }, (_, k) => ({ x: 58 + Math.floor(k / 41), y: 20 + (k % 41) }))) {
       const perto = [-2, -1, 0, 1, 2].flatMap((i) => [-2, -1, 0, 1, 2].map((j) => ({ x: c.x + i, y: c.y + j })));
       if (!perto.every((p) => g.mundo.andavel(p, 'superficie') && g.mundo.altura(p) === g.mundo.altura(c) && g.mundo.celulas[p.y]?.[p.x] !== '~')) continue;
@@ -221,21 +221,6 @@ test('opções abrem pela HUD real', async ({ page }) => {
   // Reabrir: tudo recolhido de novo, nada guardado.
   await page.getByRole('button', { name: 'Opções', exact: true }).click();
   await expect(page.locator('#configPanel details.grupo[open]')).toHaveCount(0);
-  // TESTES DA VERSÃO: o botão troca o rótulo, a chave e a preferência; dois cliques voltam.
-  await page.locator('#configPanel summary', { hasText: 'MEDIÇÃO E TESTES' }).click();
-  await expect(page.locator('#testeBoiaReage')).toHaveText('VITÓRIA-RÉGIA REAGE: OFF');
-  const testes = await page.evaluate(() => {
-    const g = window.__GALAPAGO__;
-    const clicar = () => {
-      document.getElementById('testeBoiaReage').click();
-      g.pipeline.render(g.world.group.parent, g.rig.camera);
-      return [document.getElementById('testeBoiaReage').textContent, g.otim.boiaReage, localStorage.getItem('galapago-teste-boia-reage-rt7')];
-    };
-    return { ida: clicar(), volta: clicar(), perdido: g.pipeline.renderer.getContext().isContextLost() };
-  });
-  expect(testes.ida).toEqual(['VITÓRIA-RÉGIA REAGE: ON', true, '1']);
-  expect(testes.volta).toEqual(['VITÓRIA-RÉGIA REAGE: OFF', false, '0']);
-  expect(testes.perdido).toBe(false);
   // CAMINHO: PONTILHADO / SÓ DESTINO (opção do jogador em CONTROLE E CÂMERA, 2026-12-17).
   const modoCaminho = await page.evaluate(() => {
     const b = document.getElementById('caminhoModo');
@@ -253,6 +238,16 @@ test('opções abrem pela HUD real', async ({ page }) => {
 
 test('cenário preparado cruza a borda pelo loop e consome o prefetch real', async ({ page }) => {
   await abrir(page);
+  // Ela nasce depois do disparo da troca (`MARGEM_PROXIMA`): volta para o miolo, e só a travessia abaixo troca a janela.
+  await page.evaluate(() => {
+    const g = window.__GALAPAGO__, c = g.mundo.celulaDe(g.corpo.pos);
+    for (let d = 0; d < 20; d++) for (const y of [c.y - d, c.y + d]) for (const x of [50, 49, 48, 47]) {
+      if (y < 30 || y > 49 || !g.mundo.andavel({ x, y }, 'superficie')) continue;
+      g.corpo.pos = g.mundo.centro({ x, y });
+      return;
+    }
+    throw new Error('sem chão andável antes do disparo da troca');
+  });
   // A fila prepara a próxima janela (W1, um chunk da atual) e, se o corpo
   // andou antes da pausa, a seguinte (W2, um chunk depois da W1). A ORDEM
   // em que ficam prontas depende da CPU: no runner só a W1 termina até
@@ -283,14 +278,15 @@ test('cenário preparado cruza a borda pelo loop e consome o prefetch real', asy
     const g = window.__GALAPAGO__;
     const axisX = dx !== 0;
     const positive = (axisX ? dx : dz) > 0;
-    // A troca acontece a MARGEM_SHIFT (24, desde 2026-12-03) da borda: em
-    // 56 indo para + e em 24 indo para −; a faixa atravessa o disparo.
-    const indices = positive ? [53, 54, 55, 56, 57, 58] : [26, 25, 24, 23, 22, 21];
+    // A troca acontece a `MARGEM_PROXIMA` (28) da borda: em 52 indo para +
+    // e em 28 indo para −; a faixa atravessa o disparo.
+    const indices = positive ? [49, 50, 51, 52, 53, 54] : [30, 29, 28, 27, 26, 25];
     // Faixa de três células de largura, toda andável e na mesma cota:
     // a estrada orgânica pode oscilar sem encontrar tronco ou falésia.
+    // No outro eixo, longe das duas bordas que também trocam a janela.
     // Primeiro em seco; sem faixa seca (um rio corre ao longo da borda),
     // uma faixa toda dentro d'água — desde o vau (2026-12-04) ela é andável.
-    for (const seca of [true, false]) for (let row = 24; row <= 55; row++) {
+    for (const seca of [true, false]) for (let row = 29; row <= 50; row++) {
       const cell = (along, across = row) => axisX ? { x: along, y: across } : { x: across, y: along };
       const height = g.mundo.altura(cell(indices[0]));
       const cells = indices.flatMap((index) => [-1, 0, 1].map((offset) => cell(index, row + offset)));
