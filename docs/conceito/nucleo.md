@@ -48,6 +48,21 @@ O antigo vínculo com a criatura vira a sintonia da IA com o corpo que ela habit
 - **Alcance:** só o que está por perto; o escondido atrás de algo aparece mais fraco. Não revela o mapa.
 - Forma ou símbolo acompanha a cor, para ler sem depender só dela.
 
+### Escalada (decidido pelo operador)
+
+Quem joga sabe, antes de ir, se dá para passar. Vale em toda pedra e degrau, e não só na montanha.
+
+- **Três alturas fixas**, medidas do pé ao topo do apoio e multiplicadas pelo porte da fase:
+  - **degrau baixo:** sobe andando;
+  - **altura média:** pula de apoio em apoio;
+  - **altura maior, até um limite:** agarra a borda com as patas da frente e se puxa.
+- Parede mais alta que isso, sem apoio no meio, não passa.
+- **O traço responde:** enquanto se desenha, o pontilhado vira arco onde ela pula e muda de cor no ponto exato em que não passa.
+- **Fiel ao caminho:** ela usa os apoios mais próximos do traço, em qualquer direção; não dá a volta nem escolhe outra rota. É menos preso que a [ponte](../guias/criatura.md): a automação só cuida do gesto.
+- **Pulo com cara de pulo:** mira, agacha, salta e pousa com as patas na pedra e o corpo inclinado; nunca se joga contra o bloco.
+- **Descida:** as mesmas regras, com limite de queda.
+- **Pedra é o que se vê:** o apoio é o topo desenhado, sem parede invisível. O pulo gasta sede, como hoje.
+
 ### Barra em arcos (ideia em estudo, nada decidido)
 
 O conceito da barra (a vida como corpo que aperta as necessidades) vale, mas a leitura pesa: a vida parece moldura, o vazio parece dano e a faixa ocupa a tela toda.
