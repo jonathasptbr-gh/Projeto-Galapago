@@ -6,6 +6,7 @@ Lista única do que fazer, só com o vivo; é a tela do operador. O método est�
 
 - **Prioridade (operador, 24/12):** depois da MA4 e da FL1, **só desempenho**, com exclusividade, até a meta de folga: a fila OT, até 6 sessões ao mesmo tempo se preciso. Os biomas e a ambientação já satisfazem: ali, só ajuste pontual.
 - **Em andamento:** montanha de pedra fixa (MA4), que a sessão de publicação (PB2) põe no ar; flor que se afasta e folhas do pulo (FL1 e B100); volume dos sons e passo macio (SM2).
+- **Logo que a montanha publicar (operador):** teleporte por bioma e uma versão só no jogo (TL1 e TV1), numa sessão.
 - **Frentes da OT, sem arquivos em comum:** medir (DS17), água (DS7), sombra e grama (DS19 e visibilidade), chão (DS18), troca de janela (B102 e DS20), abertura (DS21).
 - **Depois do desempenho:** água da montanha (R47 e R48, por imagens, em etapas), escalada (ES1), B99 com LC5b, R46 e FC1.
 - **E então, nesta ordem (operador):** barrancos com volume (RT8b), LC6, LC7, LC9 e LC12, LC17, LC13 a LC16, AC11b e AC9b.
@@ -52,6 +53,7 @@ Na ordem, com o "sim" do operador; em paralelo, só lotes sem arquivos em comum.
 | LC5b | **Trilha de terra real** | cor da terra do lugar, menos lama, e só escura na chuva; pedrinha em 3D e as folhas de verdade do chão, verdes ou marrons pela estação, no lugar das desenhadas; a raiz segue desenho (operador); imagem antes |
 | SM2 | **Volume entre os sons e passo macio** | os sons novos estão aceitáveis (operador); o passo dela fica bem mais baixo em todo chão, só um pouco mais alto na água e ao atravessar arbusto; na grama, sempre macio: às vezes sai "muito batido", como em terra ou pedra. Os outros animais já estão bons |
 | TV1 | **Uma versão só no jogo** | com a montanha no ar: POÇAS POR MUDANÇA e REFLEXO ENXUTO ficam fixos e os botões saem; sai a REVISÃO, com o ANTES e o DEPOIS (operador); o TESTE DE GPU fica, porque mede e não recarrega o mapa |
+| TL1 | **Teleporte por bioma** | um botão por bioma ou região (campo, mata, serra, montanha, pântano, rio, lago, colinas e ravinas), sem pontos fixos; tocar de novo leva a **outro** lugar do mesmo bioma. Destino conferido antes: dali ela anda livre, sem ficar presa, como hoje na montanha (operador) |
 | SM1b | **Sons: o que falta** | os antigos e os botões de comparar saem com a SM2 (aprovado); falta o canto de pássaros de uma gravação contínua: o de hoje é uma montagem, com emendas secas e uma pausa |
 | ES1 | **Escalada** | três alturas fixas (anda, pula, agarra e puxa), traço que mostra o arco do pulo e o ponto em que não passa, fiel ao caminho, apoio igual ao topo desenhado ([núcleo](conceito/nucleo.md#escalada-decidido-pelo-operador)); antes do foco |
 | FC1 | **Modo foco** | parar o dedo no desenho acinzenta a tela e marca comida, água, abrigo, perigo e rastro nas cores das barras ([núcleo](conceito/nucleo.md#modo-foco-decidido-pelo-operador)) |

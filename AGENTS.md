@@ -20,7 +20,7 @@ Cada uma só muda com o operador (regra do operador).
 - **Meta de folga:** no S24 Ultra, já quente, FPS potencial (o pior entre CPU e GPU) de 90 ou mais no jogo comum e de 75 ou mais nos piores lugares do teste. Entrega que estoura a meta não sai sem otimizar, sem perder qualidade visual.
 - **Sem retrocompatibilidade até a primeira versão oficial:** save, mundo, edição e cratera podem se perder a cada atualização. Nada de migração nem código para save antigo; o velho é descartado e não trava o jogo. Quem muda o mundo sobe a `VERSAO_GERADOR` no próprio lote, sem esperar outro.
 - **Versão nova sempre fixa:** toda mudança, na água também, entra já valendo, sem opção de voltar nem comparação de duas versões no jogo. O que ele não gostar se reverte; por isso cada mudança visível sai num merge que se reverte sozinho.
-- **Testes do operador:** o que ele precisa testar ganha um botão em ⚙ (MEDIÇÃO E TESTES; lugar ou momento no TELEPORTE) no mesmo commit: leva ao lugar ou dispara o momento, nunca liga e desliga a mudança. As seções de ⚙ abrem recolhidas.
+- **Testes do operador:** o que ele precisa testar ganha um botão em ⚙ (MEDIÇÃO E TESTES; momento no TELEPORTE) no mesmo commit, que nunca liga e desliga a mudança. O TELEPORTE leva por bioma ou região, não a ponto fixo de um teste. As seções de ⚙ abrem recolhidas.
 - **PC** só testa desempenho e movimento, sem teclas novas para ações. **Esqueleto:** sem arte nova; tudo atrás da opção SOBREVIVÊNCIA em ⚙, desligada por padrão (desligada, o jogo e o lobo são os de sempre).
 
 ## Como trabalhamos
