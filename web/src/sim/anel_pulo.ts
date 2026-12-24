@@ -19,7 +19,7 @@
 import { Rng, clamp, clamp01, smoothstep } from './rng';
 import { chegadaDoSopro, frenteDoSopro, mesmoSopro, velocidadeDoSopro } from './sopro';
 import { tipoDoChao } from './vento_visivel';
-import { PONTOS_VEU, type LeAltura, type LeChao } from './ar_vento';
+import { PONTOS_VEU, type LeAltura, type LeChao, type PecaDoLugar } from './ar_vento';
 import dados from '../../../dados/vento_visivel.json';
 
 const A = dados.anel_pulo;
@@ -83,6 +83,7 @@ interface Peca extends PecaDoAnel {
   /** Até onde (m) ela vai (`limite`), com `lidas` colunas do chão lidas. */
   ate: number; lidas: number;
   grama: boolean; cor: readonly number[];
+  modo?: number; umido?: number;
 }
 
 /** O tempo de vento que a peça já sentiu `s` s depois de a frente a alcançar: ela arranca do zero, no `pega` dela. */
@@ -215,7 +216,7 @@ export interface QuadroAnel {
   sopro: ArrayLike<number>;
   orcamento?: number;
   /** A peça que há no chão neste ponto: folha sob copa que solta folha, lâmina fora dela. */
-  peca: (x: number, z: number, sorteio: number) => { grama: boolean; cor: readonly number[] };
+  peca: (x: number, z: number, sorteio: number) => PecaDoLugar;
 }
 
 export class AnelDoPulo {
@@ -458,7 +459,8 @@ export class AnelDoPulo {
         cor[n * 4 + 3] = c.alfa;
         forma[n * 3] = p.tam;
         forma[n * 3 + 1] = c.giro;
-        forma[n * 3 + 2] = p.grama ? 1 : 0;
+        // O modo (`MODO_PECA`) e, na fração, a umidade do lugar.
+        forma[n * 3 + 2] = p.modo === undefined ? +p.grama : p.modo + 0.4 * (p.umido ?? 0);
         n++;
       }
     }

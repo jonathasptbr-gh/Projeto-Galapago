@@ -21,8 +21,11 @@ import { Rng, clamp, clamp01, smoothstep } from './rng';
 import { soproEm, velocidadeDoSopro } from './sopro';
 import { rajadaEm } from './vento_porte';
 import { misturaDeEstacao } from './tempo';
-import { corDaFolha, ventoVisivelEm, type AmostraChao, type VentoDoQuadro } from './vento_visivel';
+import { ventoVisivelEm, type AmostraChao, type VentoDoQuadro } from './vento_visivel';
 import { FOLHAGENS } from './folhas_especie';
+import { MEDIA_DO_ATLAS } from './folha_cartao';
+import { estiloQuente, type ParamsEstiloGrama } from './grama_estilo';
+import { quandoCai } from './mapa/folhas_chao';
 import { soltaFolha, type CopaDaFolha } from './folhas_queda';
 import dados from '../../../dados/vento_visivel.json';
 
@@ -41,6 +44,27 @@ export function arEm(v: VentoDoQuadro, x: number, z: number): { x: number; z: nu
   const s = soproEm(v.sopro, x, z);
   const f = velocidadeDoSopro(v.sopro[4]);
   return { x: v.dirX * vel + s.x * f, z: v.dirZ * vel + s.z * f, rajada };
+}
+
+/** O que o desenho faz com a cor da peça: a dela no ar (R22) ou a do lugar (o vento do pulo). */
+export const MODO_PECA = { folhaNoAr: 0, laminaNoAr: 1, folhaDoCapim: 2, capim: 3, folhaSeca: 4 } as const;
+
+/** Onde a peça do pulo estava: a mancha da grama ali, a umidade e até que data já caiu folha no chão (0: nenhuma). */
+export interface LugarDaPeca { quente: number; umidade: number; caiu: number }
+
+/** `cor`: rgb na folha seca; nas da cor da grama, a mancha e o tufo. */
+export interface PecaDoLugar {
+  grama: boolean;
+  cor: readonly number[];
+  modo?: number;
+  umido?: number;
+}
+
+/** O lugar em (x, z): `quente` é o que o fio de grama dali leva no `aEstilo.x`. */
+export function lugarDaPeca(x: number, z: number, estilo: ParamsEstiloGrama, umidade: number, caiu: number, fio?: number): LugarDaPeca {
+  // Sem fio por perto, só a mancha do campo: o tom do bioma não se calcula aqui,
+  // porque em região fria a consulta ao mundo travava o quadro.
+  return { quente: fio ?? estiloQuente(x, z, estilo), umidade, caiu };
 }
 
 // --- véus -------------------------------------------------------------------
@@ -268,15 +292,21 @@ export class SoltasNoVento {
     return tipo === undefined ? this.lista.length : this.lista.reduce((n, s) => n + (s.tipo === tipo ? 1 : 0), 0);
   }
 
-  /** A peça que o anel do pulo leva (`anel_pulo`): folha sob copa que solta folha, grama fora dela. */
-  pecaDoRolo(posicaoEstacao: number, x: number, z: number, sorteio: number): { grama: boolean; cor: readonly number[] } {
+  /**
+   * A peça que o anel do pulo leva (`anel_pulo`), na cor do lugar: folha sob
+   * copa que solta folha, lâmina fora dela. A folha é a seca da espécie quando
+   * a dela já caiu no chão; senão, como a lâmina, é da cor da grama dali.
+   */
+  pecaDoRolo(x: number, z: number, sorteio: number, lugar: LugarDaPeca): PecaDoLugar {
     const copa = this.perto.find(({ c }) => Math.hypot(x - c.x, z - c.z) < c.raio)?.c;
-    const grama = !copa;
-    // No inverno a folha é a do chão, seca: a cor do rolo de antes.
-    if (!grama && !this.coresFolha[misturaDeEstacao(posicaoEstacao, 4).para]?.length) return { grama, cor: corDaFolha(posicaoEstacao, sorteio) };
-    const cor = corDaEstacao(copa ? this.coresDe(copa) : this.coresGrama, posicaoEstacao, sorteio);
-    // A lâmina que rola rente ao chão some no meio da grama se tiver a luz dela: mesmo matiz, mais clara.
-    return { grama, cor: grama ? cor.map((c) => c * S.grama.tom_rolo) : cor };
+    const especie = copa?.folhagem === undefined ? undefined : FOLHAGENS[copa.folhagem];
+    const [a, b = a] = especie?.seca ?? [];
+    if (especie && a && lugar.caiu > quandoCai(especie, 0.1)) {
+      const tom = 0.72 + 0.5 * ((sorteio * 13) % 1);
+      return { grama: false, modo: MODO_PECA.folhaSeca, umido: lugar.umidade, cor: a.map((v, k) => (v + (b[k] - v) * MEDIA_DO_ATLAS.veio) * tom) };
+    }
+    // Quem pinta é o shader da grama (`ar_vento_view`): aqui vão a mancha do lugar e o tufo.
+    return { grama: !copa, modo: copa ? MODO_PECA.folhaDoCapim : MODO_PECA.capim, umido: lugar.umidade, cor: [lugar.quente, sorteio, 0] };
   }
 
   /** As cores da folha desta copa: no outono, as da espécie (`folhas_especie`). */

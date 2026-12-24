@@ -315,6 +315,7 @@ O vento só aparece desenhado no sopro do bote e nas rajadas fortes. A brisa fic
 - **Anel do pulo** (`AnelDoPulo`), como a poeira de quem cai de uma altura, no compasso da onda que dobra a grama:
   - **Linhas:** poucas, curtas e ralas. Nascem num anel afastado do corpo, em volta da linha do bote, com vãos desiguais, e nunca se cruzam. Correm rentes ao chão e se apagam antes da borda; nenhuma desenha a subida nem a volta (decisão do operador).
   - **Folhas** (sob copa que solta folha; fora dela, lâminas de grama: `pecaDoRolo`): cada uma com peso, arranque e arrasto sorteados, em punhados e falhas. Umas ficam baixas pelo caminho; as outras o rolo levanta, cada uma na sua borda, e larga num ponto diferente.
+  - **Cor do lugar** (`lugarDaPeca`): lâmina e folha verde pela conta da grama (`GLSL_COR_MEDIA_GRAMA`), com a mancha do fio carregado ali (`quenteEm`); com a folha da espécie já no chão, a seca dela (`GLSL_COR_FOLHA_CHAO`). Luz do chão (`luzNoChao`), sem sombra de planta ou nuvem.
   - Caem dos dois lados do anel, num círculo solto e não numa borda (decisão do operador), e encostam devagar. O anel vai um pouco mais longe no rumo do pulo. Seguem o relevo e param no paredão. No pulo seguinte, as linhas velhas somem logo.
 - **Custo fixo:** até três chamadas de desenho, com teto de véus e de peças (metade na BAIXA, menos as linhas do pulo), escondidas quando nada vive.
 
@@ -333,8 +334,7 @@ Uma grade de fogo por janela. Cada célula tem três camadas de combustível: ca
 - **Não pega** no que está úmido: margem e banhado são barreira. Água e neve no chão da célula apagam; cratera e aterro são aceiro (`Fogo.exposta`). A planta que fica de pé neles guarda o que o fogo deixou dela, e volta com a rebrota.
 - **Chuva e neve caindo:** a tempestade apaga em instantes; a chuva comum, devagar, e o fogo quase não passa adiante (`chuva_apaga`, `chuva_abafa`); a garoa não apaga. A neve caindo só enfraquece as chamas (`neve_enfraquece`). Decisão do operador.
 - **Estação:** o verão e o fim do outono secam; chuva recente desconta.
-- **Malha fora de cena** na rebrota se acerta quando volta: cada uma guarda o que o fogo escreveu nela.
-- **Vento forte** apaga foco pequeno sem árvore.
+- **Malha fora de cena** na rebrota se acerta quando volta: cada uma guarda o que o fogo escreveu nela. **Vento forte** apaga foco pequeno sem árvore.
 - **Rebrota** em sucessão, em dias de jogo: capim, arbusto, árvore, em prazos do operador. Rápida na primavera, parada no inverno.
 - **Quem sente:** com SOBREVIVÊNCIA ligada, a criatura, a presa e os caçadores sobre uma célula em chamas, no chão ou no bote que passa por cima ([presa e fogo](fauna.md#presa-e-fogo-e4)). A criatura com a habilidade FOGO [não se queima](criatura.md#sobrevivência-e1). A microfauna queima nela e foge do impacto do tiro.
 - **Desenho** ([`fogo_view.ts`](../../web/src/fogo_view.ts)): chamas até `MAX_CHAMAS` perto do foco, grama que encurta e afunda no chão (`queima_grama.ts`), copa que some no lugar dela e volta com a rebrota, com os frutos do galho (`queimarFrutos`). Sem copa, a árvore não solta folha nem segura a chuva e a neve.

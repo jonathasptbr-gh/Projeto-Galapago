@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   LIMIAR_RAJADA, MAX_PARTICULAS, RAJADA_CHEIA, TIPO_GOTA, TIPO_POEIRA,
-  VentoVisivel, corDaFolha, intensidadeDaRajada, intensidadeDoSopro, tipoDoChao, ventoVisivelEm,
+  VentoVisivel, intensidadeDaRajada, intensidadeDoSopro, tipoDoChao, ventoVisivelEm,
   type AmostraChao, type QuadroVentoVisivel, type VentoDoQuadro,
 } from '../src/sim/vento_visivel';
 import { RAJADAS_MAX } from '../src/sim/vento_porte';
@@ -143,20 +143,6 @@ describe('AC12 — vento visível', () => {
     for (const p of rajada) expect(p.v1).toBeCloseTo(p.v0, 1);
   });
 
-  it('a cor da folha segue a estação: verde no verão, alaranjada no outono', () => {
-    for (const k of [0.1, 0.5, 0.9]) {
-      const verao = corDaFolha(1, k);
-      expect(verao[1]).toBeGreaterThan(verao[0]);
-      expect(verao[1]).toBeGreaterThan(verao[2]);
-      const outono = corDaFolha(2, k);
-      expect(outono[0]).toBeGreaterThan(outono[1]);
-      expect(outono[1]).toBeGreaterThan(outono[2]);
-    }
-    // Na virada (verão → outono a 50 %) a cor fica no meio: contínua.
-    const meio = corDaFolha(1.5, 0.1);
-    const a = corDaFolha(1, 0.1), b = corDaFolha(2, 0.1);
-    for (let c = 0; c < 3; c++) expect(meio[c]).toBeCloseTo((a[c] + b[c]) / 2, 6);
-  });
 
   it('o sopro do bote acende o vento visível, para fora da linha do bote', () => {
     const d = new Float32Array(8);

@@ -216,6 +216,8 @@ export class Ceu {
   private readonly hemiChaoDiaAgora = new THREE.Color();
   /** A luz do cenário num tom só: partículas e superfícies sem iluminação leem. */
   readonly luzCena = new THREE.Color(1, 1, 1);
+  /** A luz que o `Lambert` dá a uma face para cima, sem sombra: quem não é iluminado e imita o chão (`ar_vento_view`). */
+  readonly luzNoChao = new THREE.Color(1, 1, 1);
   /**
    * A6: luz das gotas d'água (respingos A5d), a difusa real da cena — céu
    * (hemisférica) mais o luminar pela altura dele —, escalada para o meio-dia
@@ -567,6 +569,14 @@ export class Ceu {
     const pisoNoite = pal.luzMinimaNoite * (1 - 0.35 * nuvens);
     this.hemi.intensity =
       Math.max(pisoNoite, pal.hemiDia * claro * (1 - 0.15 * nuvens)) + this.clarao * 2.6;
+
+    // As mesmas três luzes do material do chão: o luminar, a hemisférica e a envolvente, sobre π.
+    const alto = this.dirLuminar.y;
+    this.luzNoChao
+      .copy(this.sol.color).multiplyScalar(this.sol.intensity * Math.max(0, alto))
+      .add(this.corAux.copy(this.hemi.color).multiplyScalar(this.hemi.intensity))
+      .add(this.corAux.copy(this.envolve.groundColor).lerp(this.envolve.color, 0.5 * alto + 0.5).multiplyScalar(this.envolve.intensity))
+      .multiplyScalar(1 / Math.PI);
 
     this.luzGotas
       .copy(this.hemi.color)

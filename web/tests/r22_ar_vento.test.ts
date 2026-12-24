@@ -103,15 +103,12 @@ describe('R22 — o vento é vapor', () => {
 });
 
 describe('R22 — o anel do pulo leva a mesma folha e a mesma grama', () => {
-  it('sob a copa que solta folha, folha; no campo ou sob conífera, lâmina na cor da grama', () => {
-    const peca = (copas: CopaDaFolha[]): { grama: boolean; verde: boolean } => {
-      const { grama, cor } = rodar(novas(), 0.1, { copas }).pecaDoRolo(1, 0, 0, 0.3);
-      return { grama, verde: GRAMAS[1].some((g) => Math.abs(g[0] / g[1] - cor[0] / cor[1]) < 1e-5) };
-    };
+  it('sob a copa que solta folha, folha; no campo ou sob conífera, lâmina', () => {
+    const grama = (copas: CopaDaFolha[]): boolean => rodar(novas(), 0.1, { copas }).pecaDoRolo(0, 0, 0.3, { quente: 0, umidade: 0, caiu: 0 }).grama;
     const larga = { raio: 12 };
-    expect(peca([])).toEqual({ grama: true, verde: true });
-    expect(peca(mata(1, 0, 0, { ...larga, folhagem: CONIFERA }))).toEqual({ grama: true, verde: true });
-    expect(peca(mata(1, 0, 0, larga))).toEqual({ grama: false, verde: false });
+    expect(grama([])).toBe(true);
+    expect(grama(mata(1, 0, 0, { ...larga, folhagem: CONIFERA }))).toBe(true);
+    expect(grama(mata(1, 0, 0, larga))).toBe(false);
   });
 });
 

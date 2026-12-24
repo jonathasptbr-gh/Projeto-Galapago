@@ -22,7 +22,6 @@
 import { Rng, clamp, clamp01, smoothstep } from './rng';
 import { SOPRO_VIDA, frenteDoSopro, soproEm, velocidadeDoSopro } from './sopro';
 import { partesDoVento, rajadaEm } from './vento_porte';
-import { misturaDeEstacao } from './tempo';
 
 /** A rajada (escala das bandas da grama) em que o vento começa a aparecer. */
 export const LIMIAR_RAJADA = 0.7;
@@ -136,26 +135,6 @@ function pontoDoVento(rng: Rng, s: ArrayLike<number>, focoX: number, focoZ: numb
   return { x: focoX + Math.cos(a) * r, z: focoZ + Math.sin(a) * r };
 }
 
-/** Paletas (rgb 0..1) da folha solta por estação: primavera, verão, outono, inverno. */
-export const PALETA_FOLHA: readonly (readonly (readonly [number, number, number])[])[] = [
-  [[0.6, 0.8, 0.36], [0.7, 0.85, 0.42], [0.52, 0.74, 0.32]],
-  [[0.33, 0.58, 0.22], [0.27, 0.5, 0.18], [0.4, 0.64, 0.26]],
-  [[0.86, 0.52, 0.17], [0.78, 0.38, 0.15], [0.88, 0.65, 0.22]],
-  [[0.55, 0.42, 0.27], [0.62, 0.48, 0.3], [0.47, 0.36, 0.24]],
-];
-
-/**
- * A cor da folha na posição contínua do ano (`EstadoTempo.posicaoEstacao`:
- * `estacao − 1 + peso da virada`, a MESMA rampa da grama, do chão e das copas)
- * e um sorteio 0..1 que escolhe o tom.
- */
-export function corDaFolha(posicaoEstacao: number, sorteio: number): [number, number, number] {
-  const { de, para, t } = misturaDeEstacao(posicaoEstacao, 4);
-  const k = clamp(Math.floor((Number.isFinite(sorteio) ? sorteio : 0) * 3), 0, 2);
-  const a = PALETA_FOLHA[de][k];
-  const b = PALETA_FOLHA[para][k];
-  return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
-}
 
 /** Cor da poeira (terra seca clara) e da gotícula (rgb 0..1). */
 export const COR_POEIRA: readonly [number, number, number] = [0.78, 0.68, 0.5];

@@ -2093,6 +2093,7 @@ export async function construirCenaJanela(
       },
       atualizar: (estacao, clima) => sistemaGrama.atualizar(estacao, clima),
       uniforms: sistemaGrama.uniforms,
+      quenteEm: sistemaGrama.quenteEm,
       get tufos(): number {
         return soma((g) => g.tufos);
       },

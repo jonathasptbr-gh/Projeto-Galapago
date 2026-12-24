@@ -15,7 +15,7 @@
   "vaivem_ms": 0.45, "vaivem_rajada": 0.8, "sustenta_ms": 1.5,
   "ritmo": [1.4, 2.6], "giro": 0.5, "giro_vento": 1.3,
   "folha": {"por_copa": 5, "raio_ref": 2, "peso": [0.25, 2.5], "tempo_no_ar": 5, "mais_na_rajada": 2, "queda": [0.7, 1.1], "tamanho": [0.13, 0.19]},
-  "grama": {"max": 80, "candidatos_s": 40, "raio": 8, "campo_min": 0.3, "altura": [0.15, 0.45], "sobe": 1.5, "queda": [0.5, 0.8], "tamanho": [0.09, 0.15], "tom": [0.75, 1.05], "tom_rolo": 1.3}
+  "grama": {"max": 80, "candidatos_s": 40, "raio": 8, "campo_min": 0.3, "altura": [0.15, 0.45], "sobe": 1.5, "queda": [0.5, 0.8], "tamanho": [0.09, 0.15], "tom": [0.75, 1.05]}
  },
  "anel_pulo": {
   "aneis": 12, "aneis_de_linhas": 3, "direcoes": 16, "linhas": 9, "desvio": 0.12, "nasce": 0.8, "borda": 2.6, "frente": 0.18,

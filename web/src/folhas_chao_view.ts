@@ -65,6 +65,11 @@ export function atualizarFolhasDoChao(ano: number): void {
   for (const [m, dados] of vivas) contar(m, dados);
 }
 
+/** Até que data já caíram as folhas do chão (0: nenhuma) e quanto apodreceram. */
+export function folhasDoChaoAgora(): { ate: number; podre: number } {
+  return { ate: uFolhas.value.x, podre: uFolhas.value.y };
+}
+
 /** Um quadro das folhas que se movem: `p.solta` e `p.ate` completam-se aqui com o calendário. */
 export function moverFolhasDoChao(dt: number, p: Omit<PassoDasFolhas, 'ate'>, mundo: MundoDasFolhas): void {
   const malha = malhaNoAr, [ate, podre] = uFolhas.value.toArray();
@@ -137,20 +142,29 @@ const VERTICE = `#include <begin_vertex>
       }
       #endif`;
 
+/**
+ * A cor da folha seca: as duas da espécie pelo veio, o marrom de podre, o claro
+ * do desenho e o molhado. Também pinta a folha que o vento do pulo levanta
+ * (`ar_vento_view`).
+ */
+export const GLSL_COR_FOLHA_CHAO = `vec3 corFolhaNoChao(vec3 a, vec3 b, float veio, float claro, float podre, float umido) {
+  vec3 cor = mix(a, b, veio);
+  // Podre: o marrom escuro da terra, umas folhas antes das outras.
+  cor = mix(cor, vec3(0.075, 0.043, 0.022), podre * (0.72 + 0.24 * veio));
+  return cor * (0.12 + 1.25 * claro) * (1.0 - 0.4 * umido);
+}
+`;
+
 const FRAGMENTO_DECL = `uniform sampler2D tFolhas;
 uniform vec2 uFolhas;
 varying vec2 vFolhaUv;
 varying vec3 vFolhaA;
 varying vec3 vFolhaB;
 varying vec4 vFolhaSolo;
-`;
+${GLSL_COR_FOLHA_CHAO}`;
 const FRAGMENTO = `vec4 flTexel = texture2D(tFolhas, vFolhaUv, -0.5);
       if (flTexel.a < ${ALFA.toFixed(2)}) discard;
-      vec3 flCor = mix(vFolhaA, vFolhaB, flTexel.g);
-      // Podre: o marrom escuro da terra, umas folhas antes das outras.
-      flCor = mix(flCor, vec3(0.075, 0.043, 0.022), uFolhas.y * (0.72 + 0.24 * flTexel.g));
-      flCor *= 0.12 + 1.25 * flTexel.r;
-      flCor *= 1.0 - 0.4 * vFolhaSolo.g;
+      vec3 flCor = corFolhaNoChao(vFolhaA, vFolhaB, flTexel.g, flTexel.r, uFolhas.y, vFolhaSolo.g);
       diffuseColor.rgb = mix(flCor, vec3(0.9, 0.94, 1.0), 0.92 * smoothstep(0.12, 0.45, vFolhaSolo.r));`;
 /** A luz do chão, igual nas duas faces: a mesma da grama. */
 const NORMAL = `vec3 normal = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);

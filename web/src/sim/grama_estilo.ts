@@ -122,6 +122,37 @@ export function estiloQuente(x: number, z: number, p: ParamsEstiloGrama): number
   return smoothstep(K_03, K_QUENTE_FAIXA, n);
 }
 
+/**
+ * A mancha (`aEstilo.x`, já com o tom do lugar) dos fios do lote (cartões e
+ * cerdas) numa grade de 1 u, de `lado` células com canto em (x0, z0); célula
+ * sem fio fica `NaN`. Ler o fio não consulta o mundo.
+ */
+export function gradeDosFios(lote: LoteGrama, x0: number, z0: number, lado: number): Float32Array {
+  const grade = new Float32Array(lado * lado).fill(Number.NaN);
+  for (const [m, e] of [[lote.matrizesCartoes, lote.estiloCartoes], [lote.matrizesTufos, lote.estiloTufos]] as const) {
+    if (!e) continue;
+    for (let i = 0, j = 0; i < e.length; i += PASSO_ESTILO, j += 16) {
+      const cx = Math.floor(m[j + 12] - x0), cz = Math.floor(m[j + 14] - z0);
+      if (cx >= 0 && cz >= 0 && cx < lado && cz < lado) grade[cz * lado + cx] = e[i];
+    }
+  }
+  return grade;
+}
+
+/** A mancha na célula de (x, z) ou, vazia ela, na célula com fio mais perto (até 2 u). */
+export function quenteNaGrade(grade: Float32Array, x0: number, z0: number, lado: number, x: number, z: number): number | undefined {
+  const cx = Math.floor(x - x0), cz = Math.floor(z - z0);
+  for (let r = 0; r <= 2; r++) {
+    for (let k = Math.max(0, cz - r); k <= Math.min(lado - 1, cz + r); k++) {
+      for (let i = Math.max(0, cx - r); i <= Math.min(lado - 1, cx + r); i++) {
+        const q = grade[k * lado + i];
+        if (!Number.isNaN(q)) return q;
+      }
+    }
+  }
+  return undefined;
+}
+
 /** `estiloTerra(xz)`: clareira de terra, 0–1. */
 export function estiloTerra(x: number, z: number, p: ParamsEstiloGrama): number {
   return faixaDaTerra(x, z, p, K_012);

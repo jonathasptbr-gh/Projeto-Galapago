@@ -41,7 +41,7 @@ import { SOMBRA_UMA_AMOSTRA } from './sombra_amostras';
 import { compactarGeometria } from './atributos_compactos';
 import { MEDIUMP_GRAMA, comMediumpNoFragmento } from './fragmento_mediump';
 import { CHEIA_MAX, pesoCheia } from './sim/chuva_agua';
-import { PASSO_ESTILO, mesmoEstilo, type ParamsEstiloGrama } from './sim/grama_estilo';
+import { PASSO_ESTILO, gradeDosFios, mesmoEstilo, quenteNaGrade, type ParamsEstiloGrama } from './sim/grama_estilo';
 import { estilizarNoLugar } from './sim/mapa/grama_chunk';
 
 /**
@@ -146,6 +146,8 @@ export interface Grama {
    * nos MESMOS objetos do vento das árvores: a grama balança junto com a copa.
    */
   uniforms: Record<string, THREE.IUniform>;
+  /** B100: `SistemaGrama.quenteEm`. */
+  quenteEm(x: number, z: number): number | undefined;
   /** Quantos tufos de cerda foram semeados (orçamento/relatório). */
   tufos: number;
   /** Quantos cartões do carpete foram semeados (orçamento/relatório). */
@@ -1065,12 +1067,24 @@ const LAMINA_MINIMA_VERTICE = `#include <project_vertex>
 const LAMINA_FUNDO_ALTURA = 0.3;
 const LAMINA_FUNDO_TOM = 0.75;
 const LAMINA_MINIMA_FRAGMENTO = `#ifdef ${DEFINE_LAMINA_MINIMA}
-      vec3 laminaFundo = mix(uGramaA, uGramaB, 0.5);
-${tingirGrama('laminaFundo')}
-      laminaFundo *= mix(uGramaBaseTom * mix(vec3(1.0), uGramaBaseCor, uGramaMatiz), vec3(uGramaPontaTom), ${LAMINA_FUNDO_ALTURA.toFixed(3)});
-      laminaFundo *= ${LAMINA_FUNDO_TOM.toFixed(3)} * mix(1.0, 0.93, uGramaVariacao);
+      vec3 laminaFundo = corMediaDaGrama(vQuente, 0.5, ${LAMINA_FUNDO_ALTURA.toFixed(3)});
       corPintada = mix(laminaFundo, corPintada, clamp(vLaminaLarg.x / max(vLaminaLarg.y, 1e-4), 0.0, 1.0));
 #endif`;
+
+/**
+ * A cor do gramado num lugar, sem a lâmina: a mancha e o bosque de lá (`vQuente`,
+ * o `aEstilo.x` dos fios), o tufo `sorte` e o ponto `altura` do gradiente. Pede
+ * os uniforms da grama e `GLSL_ESTILO_CHAO` antes. Também pinta o que o vento do
+ * pulo levanta (`ar_vento_view`).
+ */
+export const GLSL_COR_MEDIA_GRAMA = `vec3 corMediaDaGrama(float vQuente, float sorte, float altura) {
+      vec3 cor = mix(uGramaA, uGramaB, 0.5 + (sorte - 0.5) * uGramaVariacao);
+${tingirGrama('cor')}
+      cor *= mix(uGramaBaseTom * mix(vec3(1.0), uGramaBaseCor, uGramaMatiz), vec3(uGramaPontaTom), altura);
+      cor *= ${LAMINA_FUNDO_TOM.toFixed(3)} * mix(1.0, 0.93, uGramaVariacao);
+      return cor;
+}
+`;
 
 const GRAMA_VERTICE_DECL = `${LAMINA_MINIMA_DECL}uniform sampler2D tSplat;
 uniform vec2 uChaoOrigem;
@@ -1201,7 +1215,8 @@ varying float vUmido;
 varying vec3 vNormalCima;
 varying float vQuente;
 ${HASH_GLSL}
-${GLSL_ESTILO_CHAO}`;
+${GLSL_ESTILO_CHAO}
+${GLSL_COR_MEDIA_GRAMA}`;
 
 /**
  * Depois do `color_fragment`. A base entra mais escura que a ponta — o
@@ -1374,6 +1389,8 @@ export interface SistemaGrama {
    * chão é da janela, a grama é de cada chunk.
    */
   malhas(lote: LoteGrama, origem: [number, number]): MalhasGrama;
+  /** B100: a mancha (`aEstilo.x`) do fio carregado em (x, z), ou do mais perto a até 2 u. */
+  quenteEm(x: number, z: number): number | undefined;
   /** MA3b: uma instância degenerada de cada material do chão de pedras, para compilar no boot. */
   pedrasDeAquecer(): { grupo: THREE.Group; soltar(): void };
   /** R32: um cartão degenerado das folhas no chão, para compilar no boot. */
@@ -1800,6 +1817,19 @@ export function criarSistemaGrama(
   // R32: as folhas no chão leem os mesmos uniforms.
   const sistemaFolhas = criarSistemaFolhas(uniforms, nuvens);
 
+  // B100: os lotes na cena, com o canto deles, para `quenteEm`; a grade de
+  // cada um nasce na primeira consulta.
+  const carregados = new Set<{ x: number; z: number; lado: number; lote: LoteGrama; grade?: Float32Array }>();
+  const quenteEm = (x: number, z: number): number | undefined => {
+    for (const c of carregados) {
+      if (x < c.x || z < c.z || x >= c.x + c.lado || z >= c.z + c.lado) continue;
+      c.grade ??= gradeDosFios(c.lote, c.x, c.z, c.lado);
+      const q = quenteNaGrade(c.grade, c.x, c.z, c.lado, x, z);
+      if (q !== undefined) return q;
+    }
+    return undefined;
+  };
+
   const malhas = (lote: LoteGrama, origemLote: [number, number]): MalhasGrama => {
     const grupo = new THREE.Group();
     grupo.name = 'grama';
@@ -2010,6 +2040,8 @@ export function criarSistemaGrama(
     const pedras = lote.pedras ? pedrasDaCena().malhas(lote.pedras, origemLote) : null;
     const folhas = lote.folhas ? sistemaFolhas.malhas(lote.folhas, origemLote) : null;
     if (folhas) grupo.add(folhas.grupo);
+    const carregado = { x: origemLote[0], z: origemLote[1], lado: baldes.colunas * baldes.lado, lote };
+    carregados.add(carregado);
     return {
       grupo,
       pedras: pedras?.grupo ?? null,
@@ -2019,6 +2051,7 @@ export function criarSistemaGrama(
       flores: lote.flores,
       beira: lote.beira ?? 0,
       dispose: (): void => {
+        carregados.delete(carregado);
         for (const malha of [...camadas.cartoes, ...camadas.tufos, ...camadas.flores, ...camadas.beira]) malha.dispose();
         sombra?.geometry.dispose();
         pedras?.soltar();
@@ -2057,6 +2090,7 @@ export function criarSistemaGrama(
   return {
     uniforms,
     malhas,
+    quenteEm,
     pedrasDeAquecer: () => pedrasDaCena().aquecer(),
     folhasDeAquecer: sistemaFolhas.aquecer,
     folhasNoAr: sistemaFolhas.noAr,
