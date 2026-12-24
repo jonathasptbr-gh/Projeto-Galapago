@@ -9,7 +9,7 @@ Lista única do que fazer, só com o vivo; é a tela do operador. O método est�
 - **Próximas vagas:** ES1 (escalada), SM1 (sons) e FC1 (modo foco). **Depois, nesta ordem (operador):** barrancos com volume (RT8b), LC6, LC7, LC9 e LC12, LC17, LC13 a LC16, AC11b e AC9b.
 - As 13 decisões da caça: aprovadas como recomendadas.
 - **Varredura de prova**, uma vez, por volta de 2027-01-22, até US$ 50: as áreas que mais mudaram, revisadas por inteiro, com quem tente derrubar cada achado. Limpo: bem menos que 3 achados por mil linhas e nenhum tipo que o gate barra. Erro repetido: trocar a regra que falhou, não somar outra.
-- A gerência abre até **4 sessões de trabalho** ao mesmo tempo. Só não conta a parada na fila de publicação; reaberta para ajuste e revisão contam (operador). Nunca duas nos mesmos arquivos.
+- A gerência abre até **4 sessões de trabalho** ao mesmo tempo, e de preferência 2 ou 3, em áreas separadas (operador). Só não conta a parada na fila de publicação. Publicação em conjunto, uma ou duas por dia; conserto urgente sai na hora.
 - **As 4 vagas (operador):** conteúdo novo; retoques; bugs; e um otimizador permanente, que corta custo e confere o de cada lote. Retoque novo entra na fila da vaga dele e não interrompe as outras, salvo no que ainda está em construção. Vaga vazia ajuda a fila maior.
 
 ## Decisões pendentes
@@ -30,6 +30,7 @@ Os relatados pelo operador e os defeitos que as sessões acham; cada um sai da t
 | B58 | o socorro da borda, aquecido no boot, deixa a memória da 1ª janela residente no Worker (~9–16 MB contra ~1,1 MB ocioso); se o registro mostrar peso, encerrar e recriar após minutos sem uso | coordenador de janelas | a observar |
 | B84 | rio em cima de crista: resta só na coroa em volta da montanha (505 a 541 u do cume, onde nem o acerto dela nem o do relevo novo valem), 0 a 6 trechos por semente, o pior com 1,6 u: semente 7, de (55, 828) a (75, 863); com MONTANHA DE PEDRA ligada, corrigido: a linha sai quando ela for fixada | água, relevo | aberto |
 | B98 | a mesma pilha de lajes repetida na mesma tela, no campo e na serra; a quantidade está boa (operador) | rocha | no RC1 (SN1) |
+| B99 | na chuva, a casca de lama sobe 5 cm sobre o chão inteiro: cobre o verde entre os fios da grama e alisa a terra da trilha; ler a máscara de grama ali e nas pegadas. Muda a chuva no jogo todo: fotos antes | clima, desenho | aberto |
 
 ## Esqueleto — o jogo em versão crua (Agora)
 
