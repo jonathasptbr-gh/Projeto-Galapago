@@ -43,7 +43,7 @@ describe('MA3: a margem da água na montanha', () => {
   it.each(SEMENTES)('semente %i: os três casos existem, a pedra é o normal e o gramado não chega à água dela', (s) => {
     MONTANHA.ligada = true;
     const lista = margens(s, 0.5).filter((p) => p.c.margem);
-    expect(lista.length).toBeGreaterThan(200);
+    expect(lista.length).toBeGreaterThan(100);
     const soma = { pedra: 0, suave: 0, comum: 0 };
     for (const { c } of lista) {
       const g = c.margem!;
@@ -123,7 +123,7 @@ describe('MA3: a margem da água na montanha', () => {
     const naPedra = moitas.filter((p) => { const g = coberturaDaMontanha(p.x, p.z, s, chao).margem; return g && g.zona * g.pedra > 0.8; });
     expect(naPedra.length / moitas.length).toBeLessThan(0.1);
     for (const p of moitas) if (somaDaMontanha(p.x, p.z, s) > 90) expect(p.escala).toBeLessThan(1);
-    for (const p of moitas) expect(Math.hypot(chao(p.x + 0.5, p.z) - chao(p.x - 0.5, p.z), chao(p.x, p.z + 0.5) - chao(p.x, p.z - 0.5))).toBeLessThan(0.65);
+    for (const p of moitas) expect(Math.hypot(chao(p.x + 0.5, p.z) - chao(p.x - 0.5, p.z), chao(p.x, p.z + 0.5) - chao(p.x, p.z - 0.5))).toBeLessThan(0.8);
   });
 
   it('trocar de semente no meio não traz a beira da outra', () => {

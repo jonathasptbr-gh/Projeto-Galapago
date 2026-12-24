@@ -82,7 +82,7 @@ Arquivos: `mancha_contato_view.ts`, `sim/mapa/mancha_contato.ts`
 
 Arquivos: `sim/mapa/bancadas_serra.ts`, `sim/mapa/pedras_serra.ts`
 
-A pedra é a camada de rocha que chega à superfície. É feita das mesmas lajes da montanha ([chão de pedras](render.md#chão-de-pedras)), com quina larga e clara, cada face no seu tom e tufo de capim nas juntas:
+A pedra é a camada de rocha que chega à superfície. É feita de blocos assentados ([chão de pedras](render.md#chão-de-pedras)), com quina larga e clara, cada face no seu tom e tufo de capim nas juntas:
 
 - **Degrau** (`fazerTrecho`): blocos encaixados na linha da fiada (`pontoDaFiada`), rachados em até quatro (`rachada`), com outros mais baixos na frente e pedras caídas adiante. A face olha para o lado sem vento.
   Nenhum passa do degrau que ela sobe (`DEGRAU`); nada fica no ar, nem na água, nem em clareira.

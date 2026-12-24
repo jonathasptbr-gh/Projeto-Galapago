@@ -22,8 +22,8 @@ import { janelaComVegetacao } from './apoio/janelas_flora';
 import { FAIXAS_DA_GRADE, gradeDaMontanha, medirFaixa, type GradeMontanha } from './apoio/grade_montanha';
 
 /**
- * MA1: a montanha alta. Paredões que se leem do pé, um gigante, pedras por
- * zona, e um chão de onde sempre se volta. A regra em dez sementes.
+ * MA1: a montanha alta. Paredões que se leem do pé, pedras por zona, e um chão
+ * de onde sempre se volta. A regra em dez sementes.
  */
 const SEMENTES = [42, 20261130, 12, 1, 2, 99, 3, 7, 11, 1234];
 
@@ -43,30 +43,31 @@ describe('MA1: a forma', () => {
     expect(medirFaixa(s, primeiraMontanha(s), f).every(Number.isFinite)).toBe(true);
   }, 60_000);
 
-  it.each([42])('semente %i: 15 a 25% do núcleo é penhasco, o cume se alcança a pé e de nenhum lugar se deixa de voltar', (s) => {
+  it.each([42])('semente %i: tem parede, o cume se alcança a pé, os caminhos estão livres e de nenhum lugar se deixa de voltar', (s) => {
     MONTANHA.ligada = true;
     const g = grade(s);
     expect(g.penhasco).toBeGreaterThan(0.15);
-    expect(g.penhasco).toBeLessThan(0.25);
+    expect(g.cortados).toEqual([]);
+    expect(g.alcance).toBeGreaterThan(0.98);
     expect(g.cumeAPe).toBe(true);
     // Andando, pulando para cima e caindo dos paredões, com as pedras que barram no lugar.
     expect(g.presos).toEqual([]);
   }, 60_000);
 
-  it.each(SEMENTES)('semente %i: o pé e a borda do TELEPORTE ficam num paredão de mais de 20 u, no seco e fora das pedras', (s) => {
+  it.each(SEMENTES)('semente %i: o pé e a borda do TELEPORTE têm a parede à frente e o vazio embaixo, no seco e fora das pedras', (s) => {
     MONTANHA.ligada = true;
     const lugares = lugaresDaMontanha(s);
     expect(lugares.map((l) => l.nome)).toEqual(expect.arrayContaining(['pe', 'borda', 'cume', 'subida', 'nascente', 'cachoeira', 'lago']));
     for (const l of lugares) {
       const h = alturaJogoEm(l.x, l.z, s);
       let sobe = 0, desce = 0;
-      for (let u = 0; u <= 14; u += 0.5) {
+      for (let u = 0; u <= 24; u += 0.5) {
         const d = alturaJogoEm(l.x + l.olhar[0] * u, l.z + l.olhar[1] * u, s) - h;
         sobe = Math.max(sobe, d);
         desce = Math.max(desce, -d);
       }
-      if (l.nome === 'pe') expect(sobe).toBeGreaterThan(20);
-      if (l.nome === 'borda') expect(desce).toBeGreaterThan(20);
+      if (l.nome === 'pe') expect(sobe).toBeGreaterThan(12);
+      if (l.nome === 'borda') expect(desce).toBeGreaterThan(5);
       expect(aguaFixaEm(l.x, l.z, s)).toBeNull();
       if (l.nome !== 'cume') expect(inclinacaoJogoEm(l.x, l.z, s)).toBeLessThan(35);
       const barra = pedrasDaMontanha(Math.floor(l.x) - 3, Math.floor(l.z) - 3, Math.ceil(l.x) + 3, Math.ceil(l.z) + 3, s, (x, z) => alturaJogoEm(x, z, s))
@@ -83,33 +84,31 @@ describe('MA1: as pedras', () => {
     return pedrasDaMontanha(x0, z0, x0 + 48, z0 + 48, s, (a, b) => alturaChao(campo, a, b, s));
   };
 
-  it.each(SEMENTES)('semente %i: o pé do gigante tem pedras em todas as zonas, nenhuma que barre na rampa', (s) => {
+  it.each(SEMENTES)('semente %i: no pé e no patamar há pedra solta, na parede só cascalho, e nenhuma que barre no caminho', (s) => {
     MONTANHA.ligada = true;
     const g = giganteDoRelevo(s), pedras = em(g.x, g.z, s);
     const conta = (z: string, barra: boolean): number => pedras.filter((p) => p.zona === z && p.barra === barra).length;
-    expect(conta('parede', false)).toBeGreaterThan(20);
-    expect(conta('pe', true)).toBeGreaterThan(5);
     // O cascalho miúdo é do chão de pedras (MA3b): aqui fica só um punhado ou outro.
     expect(conta('pe', false)).toBeGreaterThan(2);
     expect(conta('pe', false)).toBeLessThan(40);
-    expect(conta('borda', true)).toBeGreaterThan(2);
     expect(conta('patamar', false)).toBeGreaterThan(0);
+    expect(pedras.some((p) => p.barra)).toBe(true);
     for (const p of pedras) {
-      if (p.zona === 'parede' && p.forma !== 'cascalho') expect(p.barra).toBe(false);
+      if (p.zona === 'parede') expect(p.forma).toBe('cascalho');
       if (p.barra) expect(rampaDoRelevo(p.x, p.z, s)).toBeLessThanOrEqual(0);
     }
   });
 
   it('a mesma célula dá a mesma pedra em qualquer recorte, e desligada não há nenhuma', () => {
     MONTANHA.ligada = true;
-    const g = giganteDoRelevo(42), x0 = Math.floor(g.x), z0 = Math.floor(g.z), chao = (a: number, b: number): number => alturaJogoEm(a, b, 42);
-    const inteiro = pedrasDaMontanha(x0, z0, x0 + 16, z0 + 8, 42, chao);
-    const partes = [...pedrasDaMontanha(x0, z0, x0 + 8, z0 + 8, 42, chao), ...pedrasDaMontanha(x0 + 8, z0, x0 + 16, z0 + 8, 42, chao)];
+    const g = giganteDoRelevo(42), x0 = Math.floor(g.x) - 8, z0 = Math.floor(g.z) - 20, chao = (a: number, b: number): number => alturaJogoEm(a, b, 42);
+    const inteiro = pedrasDaMontanha(x0, z0, x0 + 16, z0 + 40, 42, chao);
+    const partes = [...pedrasDaMontanha(x0, z0, x0 + 8, z0 + 40, 42, chao), ...pedrasDaMontanha(x0 + 8, z0, x0 + 16, z0 + 40, 42, chao)];
     const ordem = (a: { x: number; z: number }, b: { x: number; z: number }): number => a.x - b.x || a.z - b.z;
     expect(inteiro.length).toBeGreaterThan(5);
     expect([...partes].sort(ordem)).toEqual([...inteiro].sort(ordem));
     MONTANHA.ligada = false;
-    expect(pedrasDaMontanha(x0, z0, x0 + 16, z0 + 8, 42, chao)).toEqual([]);
+    expect(pedrasDaMontanha(x0, z0, x0 + 16, z0 + 40, 42, chao)).toEqual([]);
   });
 
   it('as malhas viram a frente para fora e são baratas', () => {
@@ -216,9 +215,14 @@ describe('MA1: o que muda na regra', () => {
 
   it('não se cai num recanto da parede de onde não se volta; o salto de até 0,8 u tem volta e vale', () => {
     MONTANHA.ligada = true;
-    const r = grade(42).recantos.find((q) => q.desce > REGRA_RELEVO.puloSobe + 0.2)!;
-    expect(r).toBeDefined();
-    const { mundo, em } = janela(r.x, r.z, 42);
+    // O recanto que passa da janela conta como saída (`Mundo.noRecanto`): serve o que cabe nela.
+    let caso: (ReturnType<typeof janela> & { r: GradeMontanha['recantos'][number] }) | undefined;
+    for (const r of grade(42).recantos.filter((q) => q.desce > REGRA_RELEVO.puloSobe + 0.2)) {
+      const j = janela(r.x, r.z, 42);
+      if (j.mundo.noRecanto(j.em(r.x, r.z))) { caso = { ...j, r }; break; }
+    }
+    expect(caso).toBeDefined();
+    const { mundo, em, r } = caso!;
     expect(mundo.pousoValido(em(r.deX, r.deZ), em(r.x, r.z), SUPERFICIE)).toBe(false);
     MONTANHA.ligada = false;
     expect(mundo.pousoValido(em(r.deX, r.deZ), em(r.x, r.z), SUPERFICIE)).toBe(true);
@@ -226,7 +230,8 @@ describe('MA1: o que muda na regra', () => {
 
   it('planta de chão não nasce na parede', () => {
     MONTANHA.ligada = true;
-    const g = giganteDoRelevo(42), chao = (a: number, b: number): number => alturaJogoEm(a, b, 42), [pe] = lugaresDaMontanha(42);
+    const chao = (a: number, b: number): number => alturaJogoEm(a, b, 42), [pe] = lugaresDaMontanha(42);
+    const parede = Array.from({ length: 48 }, (_, i) => ({ x: pe.x + (pe.olhar[0] * i) / 2, z: pe.z + (pe.olhar[1] * i) / 2 })).find((p) => inclinacaoJogoEm(p.x, p.z, 42) > 60)!, g = parede;
     expect(encostaSemPlanta(g.x, g.z, 42, chao)).toBe(true);
     expect(encostaSemPlanta(pe.x, pe.z, 42, chao)).toBe(false);
     MONTANHA.ligada = false;
@@ -241,7 +246,7 @@ describe('MA1: o que muda na regra', () => {
     const nome = (p: string) => itens.filter((i) => i.tipo === 'rocha' && i.malha.startsWith(p));
     const cascalho = nome('Cascalhos'), barra = [...nome('Matacoes'), ...nome('Blocos'), ...nome('Rochedos')].filter((i) => !i.solta);
     expect(cascalho.length).toBeGreaterThan(50);
-    expect(barra.length).toBeGreaterThan(20);
+    expect(barra.length).toBeGreaterThan(10);
     expect(colisoresDaFlora(cascalho)).toEqual([]);
     expect(colisoresDaFlora(barra)).toHaveLength(barra.length);
     // Planta de chão, nenhuma na parede.

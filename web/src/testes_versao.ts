@@ -37,7 +37,7 @@ export const CHAVES_APOSENTADAS: readonly string[] = [
   'galapago-sombra-grade', 'galapago-sombra-guardada', 'galapago-teto-sombra', 'galapago-teste-destaque-maduro',
   'galapago-teste-contorno-linha-ag1b', 'galapago-teste-espuma-correnteza-rt7', 'galapago-teste-rastro-v-rt7',
   'galapago-teste-contraste-criatura-lc3', 'galapago-teste-agua-acertos-cb5', 'galapago-teste-poca-grama-rt7',
-  'galapago-teste-montanha-m0', 'galapago-teste-relevo-novo-rt8', 'galapago-teste-chao-pedras-ma3b',
+  'galapago-teste-montanha-m0', 'galapago-teste-paredoes-novos-pn1', 'galapago-teste-relevo-novo-rt8', 'galapago-teste-chao-pedras-ma3b',
   'galapago-teste-margem-no-chao-ds11', 'galapago-teste-margem-firme-b60',
   'galapago-teste-camera-proxima-cp1', 'galapago-teste-boia-reage-rt7',
   'galapago-teste-arvore-caida-r37', 'galapago-teste-folha-especie-r35', 'galapago-teste-folhas-chao-r32', 'galapago-teste-camera-frente-r24',

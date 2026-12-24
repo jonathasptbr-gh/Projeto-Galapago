@@ -1436,7 +1436,7 @@ export function planejarFlora(
       const cx = Math.floor(p.x), cz = Math.floor(p.z);
       if (p.barra && !p.pes && celulasDeArvore.has(`${cx},${cz}`)) continue;
       if (dentroDePoi(vegetacao.pois, p.x, p.z) || (crs.length && fundoDeCratera(crs, p.x, p.z))) continue;
-      const daAgua = p.zona === 'margem' || p.zona === 'agua' || p.zona === 'miuda' || p.zona === 'queda';
+      const daAgua = p.zona === 'margem' || p.zona === 'agua' || p.zona === 'miuda';
       if (!daAgua && aguaComBordaEm(p.x, p.z, mapa.semente).borda > -SUB_LONGE_AGUA - p.escala) continue;
       const lista = malhasDoPrefixo(asset, PREFIXO_PEDRA[p.forma]);
       if (!lista.length) continue;
@@ -1444,13 +1444,13 @@ export function planejarFlora(
       const malha = p.desenho !== undefined ? `${PREFIXO_PEDRA[p.forma]}_${2 * p.desenho + p.rocha}` : varianteNoBloco(porRocha ? lista.filter((_, i) => i % 2 === p.rocha) : lista, cx, cz, 1);
       itens.push({
         tipo: 'rocha', malha, x: p.x, y: (p.zona === 'miuda' ? pisoDaMiuda(chaoP, p.x, p.z) : chaoP(p.x, p.z)) - p.afunda, z: p.z, giro: p.giro,
-        escala: [p.largo ?? p.escala, p.escala * p.alto, p.escala],
+        escala: [p.escala, p.escala * p.alto, p.escala],
         // A grande é pintada como o paredão, com a altitude dela: aqui, só o tom.
         cor: porRocha ? 1 : 0.78 + 0.22 * hash2(cx, cz, SAL_SUB_COR),
         sombra: p.forma !== 'cascalho' && p.escala > 0.15,
         ...(p.inclina ? { inclina: p.inclina } : {}),
         ...(p.barra ? {} : { solta: true }),
-        ...(porRocha ? (p.desenho !== undefined || p.zona === 'queda' ? { tinta: tintaNaAgua(p.x, p.z, p.escala, mapa.semente, p.desenho === undefined ? undefined : p.rocha) } : {}) : { tinta: tintaDaPedra(p.rocha, tomDoAlto(p.x, p.z, mapa.semente)) }),
+        ...(porRocha ? (p.desenho !== undefined ? { tinta: tintaNaAgua(p.x, p.z, p.escala, mapa.semente, p.rocha) } : {}) : { tinta: tintaDaPedra(p.rocha, tomDoAlto(p.x, p.z, mapa.semente)) }),
         ...(p.pes ? { pes: p.pes } : {}),
       });
       usadas.add(malha);

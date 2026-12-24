@@ -4,7 +4,7 @@ Estado: decidido-não-implementado
 
 O operador quer altitudes elevadas, picos e montanhas como **bioma à parte**, com zonas de transição para os rios não quebrarem: cachoeiras, lagos, neve e gelo, trilhas, várias rotas de subida, penhascos e desfiladeiros (decisão do operador).
 
-As [11 decisões](#decisões-para-o-operador) estão fechadas. O resto do texto é o desenho que as cumpre, com números **não medidos no jogo**. A primeira montanha já existe, com ~120 u, paredões e pedras, atrás de uma opção ([guia do mundo](../guias/mundo.md#montanha)).
+As [11 decisões](#decisões-para-o-operador) estão fechadas. O resto do texto é o desenho que as cumpre, com números **não medidos no jogo**. A primeira montanha já existe, com ~120 u, toda de pedra ([guia do mundo](../guias/mundo.md#montanha)).
 
 A [próxima fatia](#próxima-fatia-natureza-e-formações) traz a natureza e as formações; a ordem do resto está na [proposta de roadmap](#proposta-de-roadmap).
 

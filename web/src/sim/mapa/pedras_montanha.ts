@@ -17,7 +17,7 @@ import { FUNDO_DO_ROCHEDO, ALTO_DO_DESENHO, LAJE, TOPO_DAGUA, TOPO_PASSO, type F
 import { distAoSegmento } from '../rng';
 import { hash2, ruidoValor, smoothstep } from './ruido';
 
-export type ZonaPedra = 'parede' | 'pe' | 'borda' | 'patamar' | 'sope' | 'margem' | 'agua' | 'miuda' | 'formacao' | 'queda';
+export type ZonaPedra = 'parede' | 'pe' | 'borda' | 'patamar' | 'sope' | 'margem' | 'agua' | 'miuda' | 'formacao';
 
 export interface PedraDaMontanha {
   forma: FormaPedra;
@@ -28,8 +28,7 @@ export interface PedraDaMontanha {
   escala: number;
   alto: number;
   giro: number;
-  /** MA4c: a meia escala ao longo da parede, quando não é `escala`. */
-  largo?: number;
+
   /** Quanto (u) ela entra no chão. */
   afunda: number;
   /** Inclinação da pedra: [ângulo, dx, dz] (`ItemFlora.inclina`). */
@@ -260,7 +259,7 @@ function pedrasDaAgua(x0: number, z0: number, x1: number, z1: number, semente: n
 export function dentroDeRochedo(x: number, z: number, semente: number, chao: (x: number, z: number) => number): boolean {
   if (!MONTANHA.ligada) return false;
   const R = 8, i = Math.floor(x), j = Math.floor(z);
-  return pedrasDaMontanha(i - R, j - R, i + R, j + R, semente, chao).some((p) => p.barra && !p.pes && Math.hypot(p.x - x, p.z - z) < Math.max(p.largo ?? 0, p.escala));
+  return pedrasDaMontanha(i - R, j - R, i + R, j + R, semente, chao).some((p) => p.barra && !p.pes && Math.hypot(p.x - x, p.z - z) < p.escala);
 }
 
 /** As pedras com a célula em `[x0, x1) × [z0, z1)`; `chao` é a altura do chão desenhado. */

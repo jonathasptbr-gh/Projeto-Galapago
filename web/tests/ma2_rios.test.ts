@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { aguaEm, baciasDescritasNaArea, esquecerBacias, type Rio } from '../src/sim/mapa/hidrografia';
 import { MONTANHA, RAIO_MACICO, pesoDaMontanha, primeiraMontanha, somaDaMontanha } from '../src/sim/mapa/montanha';
 import { aguaFixaEm, alturaProcedural, baseJogo, rampasDoRelevo } from '../src/sim/mapa/relevo';
+import { REGRA_RELEVO } from '../src/sim/mundo';
 
 /**
  * MA2 (B84): na montanha todo rio só desce e corre no fundo de um vale. Medido
@@ -151,7 +152,7 @@ describe('MA2: os rios da montanha', () => {
   });
 
   // A beira do rio, que a rampa não molda, cortava uma das duas nestas sementes.
-  it.each([1, 215, 304])('semente %i: as duas rampas se andam da base ao cume, também onde cruzam um rio', (s) => {
+  it.each([1, 215, 304])('semente %i: os caminhos se andam da base ao cume, também onde cruzam um rio', (s) => {
     MONTANHA.ligada = true;
     for (const eixo of rampasDoRelevo(s)) {
       const fim = eixo.findIndex(([x, z]) => somaDaMontanha(x, z, s) < 6), pontos = eixo.slice(1, fim < 0 ? undefined : fim);
@@ -171,8 +172,8 @@ describe('MA2: os rios da montanha', () => {
         const k = `${i},${j}`;
         if (visto.has(k) || !faixa.has(k)) return;
         const a = h(i, j), b = h(i + 1, j), c = h(i, j + 1), d = h(i + 1, j + 1);
-        // Os dois triângulos da célula abaixo de 45°.
-        if (Math.max(Math.hypot(b - a, d - b), Math.hypot(d - c, c - a)) > 0.5) return;
+        // Os dois triângulos da célula abaixo do que ela sobe a pé.
+        if (Math.max(Math.hypot(b - a, d - b), Math.hypot(d - c, c - a)) > 0.5 * Math.tan((REGRA_RELEVO.andarMaxGraus * Math.PI) / 180)) return;
         visto.add(k);
         fila.push([i, j]);
       };

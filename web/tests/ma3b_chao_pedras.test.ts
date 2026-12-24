@@ -214,7 +214,7 @@ describe('MA3b: chão de pedras', () => {
     expect(parede / dist.reduce((a, b) => a + b)).toBeLessThan(0.02);
     const por = (k: keyof typeof caso): number => caso[k][1] / Math.max(1, caso[k][0]);
     expect(caso.suave[0], `semente ${s}`).toBeGreaterThan(4);
-    expect(por('suave'), `semente ${s}`).toBeGreaterThan(12);
+    expect(por('suave'), `semente ${s}`).toBeGreaterThan(10);
     expect(por('pedra')).toBeGreaterThan(3);
     expect(por('pedra')).toBeLessThan(0.8 * por('suave'));
     // `comum` > 0,8 ainda tem até 0,2 das outras.

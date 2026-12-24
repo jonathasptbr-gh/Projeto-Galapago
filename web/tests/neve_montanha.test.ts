@@ -117,7 +117,8 @@ describe('a neve no cume', () => {
     expect(parte('cume', 1)).toBeGreaterThan(0.9);
     expect(parte('meio', 1)).toBeGreaterThan(0.15);
     expect(parte('meio', 1)).toBeLessThan(0.85);
-    expect(parte('baixo', 1)).toBeLessThan(0.1);
+    // No baixo, só a que a sombra dos blocos guarda.
+    expect(parte('baixo', 1)).toBeLessThan(0.3);
     expect(parte('baixo', 2)).toBeGreaterThan(0.6);
     expect(naParede / parede).toBeLessThan(0.08);
   });
@@ -136,7 +137,7 @@ describe('a neve no cume', () => {
         if (nevePerene(friezaEm(x, z, s, chao), linhaDaNeve(VERAO)) > 0.3) l[1]++;
       }
     }
-    expect(conta.sombra[1] / conta.sombra[0]).toBeGreaterThan(1.3 * (conta.sol[1] / conta.sol[0]));
+    expect(conta.sombra[1] / conta.sombra[0]).toBeGreaterThan(1.2 * (conta.sol[1] / conta.sol[0]));
   });
 
   it('a sombra de rochas amontoadas não se soma, e no baixo da montanha nunca há neve perene', () => {

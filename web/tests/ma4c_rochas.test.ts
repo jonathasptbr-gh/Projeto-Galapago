@@ -1,16 +1,17 @@
-/** MA4c: na parede a rocha grande é a própria parede que sobressai; bloco exposto, só onde tem apoio. */
+/** MA4c: a rocha solta grande só fica no chão, com apoio; a parede é dos blocos (`montanha_pedra`). */
 import * as THREE from 'three';
 import { afterEach, describe, expect, it } from 'vitest';
 import { alturaJogoEm } from '../src/sim/mapa/altura_jogo';
 import { MONTANHA } from '../src/sim/mapa/montanha';
 import { GRANDE, pedrasDaMontanha, type PedraDaMontanha } from '../src/sim/mapa/pedras_montanha';
-import { giganteDoRelevo, granitoDoRelevo } from '../src/sim/mapa/relevo';
-import { FUNDO_DO_ROCHEDO, PREFIXO_PEDRA, malhaPedra, malhasDePedra } from '../src/sim/pedra_malha';
+import { pedraEm } from '../src/sim/mapa/montanha_pedra';
+import { LONGE_DO_RELEVO, giganteDoRelevo } from '../src/sim/mapa/relevo';
+import { FUNDO_DO_ROCHEDO, malhaPedra, malhasDePedra } from '../src/sim/pedra_malha';
 import { chanfrar, facesDoPoliedro, normalGasta, type Plano } from '../src/sim/rocha_gasta';
 import type { V3 } from '../src/sim/v3';
 import { ehRochaPintada } from '../src/rocha_montanha_view';
 import { criarRochaDaMontanha } from '../src/flora_detalhada';
-import { foraDoChao } from './apoio/volume_rocha';
+
 
 afterEach(() => { MONTANHA.ligada = false; });
 
@@ -18,47 +19,32 @@ const inclinacao = (p: { x: number; z: number }, chao: (x: number, z: number) =>
   (Math.atan(Math.hypot(chao(p.x + 0.6, p.z) - chao(p.x - 0.6, p.z), chao(p.x, p.z + 0.6) - chao(p.x, p.z - 0.6)) / 1.2) * 180) / Math.PI;
 
 describe('MA4c: rochas naturais', () => {
-  it.each([42, 7, 99, 1234, 6, 20261130])('semente %i: na parede, enterrada e virada para a descida; o bloco grande tem apoio', (s) => {
+  it.each([42, 7, 99, 1234, 6, 20261130])('semente %i: na parede e em cima de bloco, nenhuma pedra solta grande; o rochedo tem apoio', (s) => {
     MONTANHA.ligada = true;
-    const g = giganteDoRelevo(s), chao = (x: number, z: number): number => alturaJogoEm(x, z, s), malhas = malhasDePedra();
+    const g = giganteDoRelevo(s), chao = (x: number, z: number): number => alturaJogoEm(x, z, s);
     const x0 = Math.floor(g.x) - 20, z0 = Math.floor(g.z) - 20, janela = (dx: number): PedraDaMontanha[] => pedrasDaMontanha(x0 + dx, z0, x0 + dx + 40, z0 + 40, s, chao);
-    const pedras = janela(0), fora: number[] = [];
+    const pedras = janela(0);
+    expect(pedras.length).toBeGreaterThan(10);
     for (const p of pedras) {
-      if (p.forma === 'afloramento') {
-        expect(p.barra).toBe(false);
-        expect(inclinacao(p, chao)).toBeGreaterThan(40);
-        const f = foraDoChao(p, malhas[`${PREFIXO_PEDRA.afloramento}_${p.rocha}`], chao);
-        expect(f).toBeLessThan(0.4);
-        fora.push(f);
-        // +Z da malha aponta para onde o chão desce.
-        expect(chao(p.x + 0.6 * Math.sin(p.giro), p.z + 0.6 * Math.cos(p.giro))).toBeLessThan(chao(p.x - 0.6 * Math.sin(p.giro), p.z - 0.6 * Math.cos(p.giro)) - 0.9);
-        // As fendas do granito são a prumo e as camadas, deitadas.
-        const largura = (p.largo ?? p.escala) / (p.escala * p.alto);
-        if (granitoDoRelevo(p.x, p.z, s) > 0.5) expect(largura).toBeLessThan(1);
-        else expect(largura).toBeGreaterThan(1.1);
-      } else if (p.zona === 'parede' && p.forma !== 'saliencia' && p.forma !== 'cascalho') expect(p.escala).toBeLessThan(GRANDE);
-      else if (p.forma === 'rochedo') {
-        expect(p.escala).toBeGreaterThanOrEqual(GRANDE);
-        expect(p.barra).toBe(true);
-        expect(inclinacao(p, chao)).toBeLessThan(50);
-        // Assentado em volta toda: o chão nunca fica abaixo de onde a malha acaba.
-        for (let i = 0; i < 8; i++) {
-          const c = Math.cos((i * Math.PI) / 4), q = Math.sin((i * Math.PI) / 4), r = 0.85 * p.escala, tomba = Math.sin(p.inclina?.[0] ?? 0) * r * (p.inclina ? c * p.inclina[1] + q * p.inclina[2] : 0);
-          expect(chao(p.x, p.z) - p.afunda - FUNDO_DO_ROCHEDO * p.escala * p.alto - tomba - chao(p.x + r * c, p.z + r * q)).toBeLessThan(0.2);
-        }
+      if (p.zona === 'parede') expect(p.forma).toBe('cascalho');
+      if (p.forma !== 'rochedo') continue;
+      expect(p.escala).toBeGreaterThanOrEqual(GRANDE);
+      expect(p.barra).toBe(true);
+      expect(inclinacao(p, chao)).toBeLessThan(50);
+      expect(pedraEm(p.x, p.z, s, LONGE_DO_RELEVO).bloco).toBeNull();
+      // Assentado em volta toda: o chão nunca fica abaixo de onde a malha acaba.
+      for (let i = 0; i < 8; i++) {
+        const c = Math.cos((i * Math.PI) / 4), q = Math.sin((i * Math.PI) / 4), r = 0.85 * p.escala, tomba = Math.sin(p.inclina?.[0] ?? 0) * r * (p.inclina ? c * p.inclina[1] + q * p.inclina[2] : 0);
+        expect(chao(p.x, p.z) - p.afunda - FUNDO_DO_ROCHEDO * p.escala * p.alto - tomba - chao(p.x + r * c, p.z + r * q)).toBeLessThan(0.2);
       }
     }
-    expect(fora.length).toBeGreaterThan(12);
-    fora.sort((a, b) => a - b);
-    expect(fora[fora.length >> 1]).toBeLessThan(0.25);
-    expect(fora[fora.length >> 1]).toBeGreaterThan(0.04);
     const miolo = (l: PedraDaMontanha[]): string[] => l.filter((p) => p.x > x0 + 14 && p.x < x0 + 30).map((p) => JSON.stringify(p)).sort();
     expect(miolo(janela(7))).toEqual(miolo(pedras));
   }, 60_000);
 
   it('as malhas grandes: normal unitária e para fora, tamanho do corpo que barram, e as duas rochas diferentes', () => {
-    for (const forma of ['rochedo', 'afloramento'] as const) for (let v = 0; v < 4; v++) {
-      const m = malhaPedra(forma, v);
+    for (let v = 0; v < 4; v++) {
+      const m = malhaPedra('rochedo', v);
       expect(m.n!.length).toBe(m.v.length);
       expect(m.c.length * 3).toBe(m.v.length);
       expect(m.tri).toBeLessThan(800);
@@ -76,7 +62,9 @@ describe('MA4c: rochas naturais', () => {
       }
       // Só uma lasca de chanfro, com a normal da face vizinha, passa de rasante.
       expect(torto / todo).toBeLessThan(0.002);
-      if (forma === 'rochedo') { expect(topo).toBeGreaterThan(0.85); expect(topo).toBeLessThan(1.25); expect(longe).toBeLessThan(1.25); }
+      expect(topo).toBeGreaterThan(0.85);
+      expect(topo).toBeLessThan(1.25);
+      expect(longe).toBeLessThan(1.25);
     }
     expect(malhaPedra('rochedo', 0).v).not.toEqual(malhaPedra('rochedo', 2).v);
     // Toda forma de rocha grande é pintada como o paredão; a pequena, não.
