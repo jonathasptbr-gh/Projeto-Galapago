@@ -6,6 +6,7 @@ import { criarSistemaGrama } from '../src/grama_view';
 import { ENCOSTA_MAX, subidaDoChao, type LoteGrama } from '../src/sim/grama_lote';
 import { alturaChaoGrampeada, campoDoJogo } from '../src/sim/mapa/altura_jogo';
 import { gramaDosChunks } from '../src/sim/mapa/grama_chunk';
+import { gramaNaTrilha } from '../src/sim/mapa/mata_zonas';
 import { gerarRegiao } from '../src/sim/mapa/regiao';
 import { inclinacaoEm } from '../src/sim/niveis';
 import { coberturaDaGrama } from './apoio/cobertura_grama';
@@ -23,7 +24,7 @@ const estilo = { manchaEscala: e.mancha_escala, terraEscala: e.terra_escala, ter
 const PITCH = (50.8 * Math.PI) / 180;
 const LADO = 32;
 
-/** Os pontos no meio do gramado (longe da borda, da clareira de terra e da parede) e quanto chão se vê, a câmera morro acima. */
+/** Os pontos no meio do gramado (longe da borda, da clareira de terra, da trilha e da parede) e quanto chão se vê, a câmera morro acima. */
 function medir(semente: number, cx: number, cz: number): { graus: number; nu: number; maiorVao: number }[] {
   const x0 = cx * 16, z0 = cz * 16, campo = campoDoJogo(x0, z0, LADO, LADO, semente);
   const gs = gramaDosChunks([[cx, cz], [cx + 1, cz], [cx, cz + 1], [cx + 1, cz + 1]], semente, undefined, campo, estilo);
@@ -38,7 +39,8 @@ function medir(semente: number, cx: number, cz: number): { graus: number; nu: nu
     for (let dz = -1.5; dz <= 1.5; dz += 0.5) for (let dx = -1.5; dx <= 1.5; dx += 0.5) {
       const g = inclinacaoEm(campo, x0 + x + dx, z0 + z + dz);
       graus += g / 49;
-      serve &&= g < 40 && estiloTerra(x0 + x + dx, z0 + z + dz, estilo) === 0;
+      // LC5: no miolo da trilha de bicho não há fio, de propósito.
+      serve &&= g < 40 && estiloTerra(x0 + x + dx, z0 + z + dz, estilo) === 0 && gramaNaTrilha(x0 + x + dx, z0 + z + dz, semente) === 1;
     }
     if (!serve) continue;
     const [sx, sz] = subidaDoChao(chao, x0 + x, z0 + z, [0, 0]);

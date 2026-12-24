@@ -126,7 +126,8 @@ describe('N3b — beira de junco', () => {
     // grupos de instância. Agora uma malha por chunk com beira e ~4 tri por
     // cartão: o dobro de plantas por menos da metade dos triângulos.
     expect(cartoes).toBeGreaterThan(1500);
-    expect(cartoes * 4).toBeLessThan(27000);
+    // LC5: as moitas da borda das clareiras entram na conta (27 168).
+    expect(cartoes * 4).toBeLessThan(28000);
     // B3 (lote L2): o que boia só nasce na vaga de 2 × 2 células, espaçado
     // (antes mais de 50 nenúfares sobrepostos; agora 39 que não se cobrem).
     expect(planos).toBeGreaterThan(25);
