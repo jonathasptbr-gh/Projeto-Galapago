@@ -32,7 +32,7 @@ Os relatados pelo operador e os defeitos que as sessões acham; cada um sai da t
 | B99 | na chuva, a casca de lama sobe 5 cm sobre o chão inteiro: cobre o verde entre os fios da grama e alisa a terra da trilha; ler a máscara de grama ali e nas pegadas. Muda a chuva no jogo todo: fotos antes | clima, desenho | aberto |
 | B100 | a folha que o vento do pulo levanta sai com cor diferente da grama e das folhas do lugar (operador); devia ler a cor dali, com bioma, mancha e estação | clima, flora | aberto |
 | B102 | travadas: o cenário vivo (`vida_cenario`) prepara plantas e bichos num quadro só ao trocar de janela e ao voltar ao jogo; e o salto para a montanha congela na câmera e nele. Repartir em quadros ou levar ao Worker | desempenho | aberto; o salto, na MA4 |
-| B103 | a perna da filhote estica como elástico ao andar, também no plano, e mais na encosta (visto em ensaio, com meio porte): o ritmo do clipe e o limite da trava da pata (`trava_max`) não seguem o porte | criatura | aberto |
+| B103 | a perna da filhote estica como elástico ao andar, também no plano, e mais na encosta (visto em ensaio, com meio porte): o ritmo do clipe e o limite da trava da pata (`trava_max`) não seguem o porte. No adulto sobra pouco, só em parede de ~70°: passo descendo na diagonal e galope de lado | criatura | aberto |
 
 ## Esqueleto — o jogo em versão crua (Agora)
 
