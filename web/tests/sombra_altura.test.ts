@@ -96,7 +96,7 @@ describe('quanto a sombra cai (DO1)', () => {
   it('na ladeira, a pedra grande instanciada conta pelo lugar dela, não pela ladeira inteira', () => {
     const g = grade(chaoDe(-32, -32, 64, (x) => x * 0.6));
     const pedras = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 2), undefined, 2);
-    pedras.name = 'flora:Rochedos_3';
+    pedras.name = 'flora:Afloramentos_3';
     // Unitária na malha, 8 u de largura na instância: uma no alto, outra embaixo.
     for (const [i, x] of [-16, 16].entries()) pedras.setMatrixAt(i, new THREE.Matrix4().makeScale(4, 4, 4).setPosition(x, x * 0.6, 0));
     pedras.updateMatrixWorld();

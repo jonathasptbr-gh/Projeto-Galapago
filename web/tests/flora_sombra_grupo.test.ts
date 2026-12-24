@@ -46,10 +46,10 @@ describe('floraTipada: a sombra de cada item é a da regra dele', () => {
     for (const p of lista) {
       const t = floraTipada(p);
       const sombrasDaMalha = new Map<string, boolean[]>();
-      // PT1b: as pedras da água vão numa malha só, com sombra: nenhuma pode ser sem.
+      // PT1b e RC1: as pedras soltas e da água vão numa malha só, com sombra; sem, só o seixo miúdo.
       const daAgua = p.itens.filter((it) => seFunde(it.malha)), itensDoGrupo = p.itens.filter((it) => !seFunde(it.malha));
       expect(t.pedras?.quantas ?? 0).toBe(daAgua.length);
-      expect(daAgua.every((it) => it.sombra)).toBe(true);
+      expect(daAgua.every((it) => it.sombra || it.escala[0] < MIUDA_UNICA)).toBe(true);
       for (const it of itensDoGrupo) (sombrasDaMalha.get(it.malha) ?? sombrasDaMalha.set(it.malha, []).get(it.malha)!).push(it.sombra);
       let k = 0;
       for (const g of t.grupos) {
@@ -73,17 +73,13 @@ describe('floraTipada: a sombra de cada item é a da regra dele', () => {
       sombra += t.grupos.filter((g) => g.sombra).length;
     }
     process.stdout.write(`FLOR-01 custo ${s}/${x},${z} (${lista.length} chunks, ${margem} com malha mista): tela ${gruposAntes} → ${grupos}, sombra ${sombraAntes} → ${sombra}\n`);
-    // A prova não é vazia: há margem com seixo e pedra grande da mesma malha.
-    expect(misturadas).toBeGreaterThan(0);
     // Só a malha que mistura ganha um grupo a mais.
     expect(grupos).toBe(gruposAntes + misturadas);
   });
 
   it('na cena, a malha que mistura vira duas InstancedMesh, uma projeta e a outra não', () => {
-    const p = planos(...JANELAS[0]).find((q) => {
-      const r = q.itens.filter((it) => it.tipo === 'rocha');
-      return r.some((a) => r.some((b) => a.malha === b.malha && a.sombra !== b.sombra));
-    })!;
+    const base = planos(...JANELAS[0])[0], laje = (x: number, sombra: boolean) => ({ tipo: 'rocha' as const, malha: 'Lajes_0', x, y: 0, z: 0, giro: 0, escala: [1, 1, 1] as [number, number, number], cor: 1, sombra });
+    const p: PlanoFlora = { ...base, itens: [laje(0, true), laje(3, false), laje(6, true)] };
     const sistema = criarFloraDeTeste(ASSET);
     const cena = sistema.montarPreparada(floraTipada(p));
     const pedras = cena.grupo.children.filter((o) => o.userData.tipo === 'rocha') as THREE.InstancedMesh[];

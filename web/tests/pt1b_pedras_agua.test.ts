@@ -10,6 +10,7 @@ import { DENSIDADE_ARVORES_JOGO } from '../src/sim/mapa/preparo';
 import { aguaFixaEm, beiraDoAltoDoRelevo } from '../src/sim/mapa/relevo';
 import { RAIO_PASSO, VAO_PASSO, travessiasDaMontanha } from '../src/sim/mapa/travessias_montanha';
 import { TOPO_PASSO, malhaPedra } from '../src/sim/pedra_malha';
+import { MIUDA_UNICA, sementeDoLugar } from '../src/sim/pedra_unica';
 import { distAoSegmento } from '../src/sim/rng';
 import { floraDoJogo } from './apoio/flora';
 import { janelaComVegetacao } from './apoio/janelas_flora';
@@ -67,13 +68,13 @@ describe('PT1b: as malhas', () => {
 describe('PT1b: uma malha só por chunk', () => {
   it('a malha fundida é cada pedra no lugar dela, com a normal e a tinta, e o resto do plano segue nos grupos', () => {
     const item = (malha: string, x: number, extra = {}): ItemFlora => ({ tipo: 'rocha', malha, x, y: 2, z: 5, giro: 0.7, escala: [0.5, 0.8, 0.6], cor: 1, sombra: true, tinta: [3, 2.5, 1.6], ...extra });
-    const itens = [item('Calhaus_3', 1), item('Rochas_0', 4, { tinta: undefined }), item('Quebradas_0', 9, { inclina: [0.2, 0.6, 0.8], tinta: [2, 2.5, 1.3] })];
+    const itens = [item('Calhaus_3', 1), item('Lajes_0', 4, { tinta: undefined }), item('Quebradas_0', 9, { inclina: [0.2, 0.6, 0.8], tinta: [2, 2.5, 1.3] })];
     const f = floraTipada({ itens, arvores: 0, subBosque: 0, contagens: {} as never, malhas: [], triangulos: 0, frutos: [] }), p = f.pedras!;
-    expect(f.grupos.map((g) => g.malha)).toEqual(['Rochas_0']);
+    expect(f.grupos.map((g) => g.malha)).toEqual(['Lajes_0']);
     expect(p.quantas).toBe(2);
     let w = 0;
     for (const it of [itens[0], itens[2]]) {
-      const { v, n } = malhaPedra(it.malha.startsWith('Calhaus') ? 'calhau' : 'quebrada', Number(it.malha.split('_')[1])), m = new Float32Array(16);
+      const { v, n } = malhaPedra(it.malha.startsWith('Calhaus') ? 'calhau' : 'quebrada', Number(it.malha.split('_')[1]), sementeDoLugar(it.x, it.z), Math.max(it.escala[0], it.escala[2]) < MIUDA_UNICA), m = new Float32Array(16);
       if (it.inclina) comporInclinado(m, 0, it.x, it.y, it.z, it.giro, ...it.inclina as [number, number, number], ...it.escala as [number, number, number]);
       else comporGiroY(m, 0, it.x, it.y, it.z, it.giro, ...it.escala as [number, number, number]);
       const M = new THREE.Matrix4().fromArray(m), N = new THREE.Matrix3().getNormalMatrix(M);
