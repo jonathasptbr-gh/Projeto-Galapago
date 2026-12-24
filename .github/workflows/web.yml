@@ -1,8 +1,8 @@
 name: Web
 
 # Um só fluxo (etapa 2, 2026-12-02). O gate completo — tools/testes.sh:
-# guardiões dos docs e do código + testes + build — roda UMA vez; o build que os e2e
-# testam é o mesmo que vai para o GitHub Pages, carimbado com o SHA em
+# guardiões dos docs e do código + testes + build — roda UMA vez; o build que o e2e
+# rápido testa é o mesmo que vai para o GitHub Pages, carimbado com o SHA em
 # version.json. Jobs: gate ‖ testes ‖ (build → e2e rápido) → publicar, que exige
 # esses verdes; os e2e lentos correm à parte (lentos.yml) e não seguram o
 # site. Push só de documentação roda só o guardião.
@@ -44,8 +44,8 @@ jobs:
           if [ "$GITHUB_EVENT_NAME" = push ]; then so_docs=$(tools/so_docs.sh "$ANTES" "$GITHUB_SHA"); fi
           echo "so_docs=$so_docs" | tee -a "$GITHUB_OUTPUT"
 
-  # O gate e o build correm lado a lado; os e2e se repartem em jobs, todos sobre o
-  # MESMO build (o artefato `web-dist`), que é o que vai para o Pages.
+  # O gate e o build correm lado a lado; o e2e rápido testa o MESMO build (o artefato
+  # `web-dist`) que vai para o Pages. Os lentos refazem o build do mesmo commit.
   gate:
     needs: mudancas
     runs-on: ubuntu-24.04
@@ -113,9 +113,9 @@ jobs:
       - name: Suíte ${{ matrix.parte }}/${{ strategy.job-total }}
         run: tools/testes.sh suite --shard=${{ matrix.parte }}/${{ strategy.job-total }}
 
-  # O build que os e2e testam e o Pages publica (~1 min). O gate refaz o
+  # O build que o e2e rápido testa e o Pages publica (~1 min). O gate refaz o
   # `pnpm build` por conta própria (é parte do tools/testes.sh), mas o
-  # artefato sai daqui: assim os e2e não esperam o vitest.
+  # artefato sai daqui: assim o e2e rápido não espera o vitest.
   build:
     needs: mudancas
     if: needs.mudancas.outputs.so_docs != 'true'
