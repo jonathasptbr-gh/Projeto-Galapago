@@ -98,7 +98,7 @@ describe('o junco que a cratera arrancou', () => {
         for (const a of [0, 1.57, 3.14, 4.71]) {
           const f = escolherFuga(mp, m, p, { x: p.casaX + 2.8 * Math.cos(a), z: p.casaZ + 2.8 * Math.sin(a) }, p.fase, D, D.esconde_m);
           fugas++;
-          if (f.junco && arrancado(f.rota[f.rota.length - 1])) noJunco++;
+          if (f.onde === 'junco' && arrancado(f.rota[f.rota.length - 1])) noJunco++;
         }
       }
     }

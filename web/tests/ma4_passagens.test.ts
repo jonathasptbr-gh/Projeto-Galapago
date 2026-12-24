@@ -18,7 +18,7 @@ it('o poço fundo e largo ganha uma passagem que cruza a parede; com rampa, raso
   expect(resto).toEqual([]);
   expect(Math.hypot(p.ax, p.az)).toBeLessThan(20);
   expect(Math.hypot(p.bx, p.bz)).toBeGreaterThan(20);
-  // Por ela se anda: o chão com a passagem nunca passa de 45°.
+  // Por ela se anda sem parede: o chão com a passagem nunca passa de 45°.
   const h = poco(20, 5), chao = (x: number, z: number): number => h(x, z) * (1 - naPassagem([p], x, z));
   for (let t = 0; t < 1; t += 0.02) {
     const x = p.ax + t * (p.bx - p.ax), z = p.az + t * (p.bz - p.az);

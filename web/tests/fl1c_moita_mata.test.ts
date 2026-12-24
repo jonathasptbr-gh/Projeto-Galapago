@@ -105,7 +105,8 @@ describe('FL1c: a moita da beira é a principal da camada nova da mata', () => {
     const antes = (MISTURA_FL1_ANTES.samambaia + MISTURA_FL1_ANTES.sub_bosque) / (peso.f2 + peso.mirtilo + peso.morango);
     const razao = ss / f2 / antes;
     process.stdout.write(`FL1c samambaia + folha larga a mais (3×): ${ss} contra ${f2} moitas F2 → ${razao.toFixed(2)} da razão do FL1\n`);
-    expect(razao).toBeGreaterThan(0.1);
+    // LC5: nas zonas a planta de sombra sai da borda e da clareira, e a razão cai um pouco (0,09).
+    expect(razao).toBeGreaterThan(0.08);
     expect(razao).toBeLessThan(0.22);
   });
 });
@@ -128,7 +129,8 @@ describe('FL1c: em touceiras, com clareiras', () => {
     const de3a6 = tam.filter((n) => n >= 3 && n <= 6).length;
     const sozinhas = tam.filter((n) => n === 1).length;
     process.stdout.write(`FL1c touceiras (2×): ${tam.length} grupos · ${de3a6} de 3 a 6 · ${sozinhas} moitas sozinhas · maior ${Math.max(...tam)}\n`);
-    expect(de3a6 / tam.length).toBeGreaterThan(0.6);
+    // LC5: a trilha e a clareira também cortam (0,58 medido).
+    expect(de3a6 / tam.length).toBeGreaterThan(0.55);
     expect(Math.max(...tam)).toBeLessThanOrEqual(12);
   });
 
@@ -337,7 +339,8 @@ describe('FL1c: custo por chunk', () => {
       linhas.push(`${f}×: ${(m / chunks).toFixed(1)} moitas/chunk · ${(cartoes / chunks).toFixed(0)} cartões (${Math.round((4 * cartoes) / chunks)} tri na tela) · ${Math.round(sombra / chunks)} tri na sombra · 0 chamadas novas`);
       // Mais leve que o domo de antes (35 por moita).
       expect(sombra / m).toBeLessThan(35);
-      if (f === 2) expect(m / chunks).toBeLessThan(15);
+      // LC5: a borda das clareiras é de moita (18 por chunk; a cena da mata não passa dos 833 mil triângulos).
+      if (f === 2) expect(m / chunks).toBeLessThan(19);
     }
     process.stdout.write(`FL1c custo da moita da mata (chunks inteiros das janelas 42/96,144 e 99/160,-96):\n  ${linhas.join('\n  ')}\n`);
   });

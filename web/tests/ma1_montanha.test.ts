@@ -163,14 +163,14 @@ describe('MA1: o que muda na regra', () => {
     expect(mundo.pousoValido(a, b, SUPERFICIE)).toBe(true);
   });
 
-  it('entre 6 e 12 u também não: o limite é o da regra', () => {
+  it('entre 6 e 12 u também não, onde não se desce a pé: o limite é o da regra', () => {
     MONTANHA.ligada = true;
     const g = giganteDoRelevo(42), { mundo, em } = janela(g.x, g.z, 42);
     let achou = 0;
     for (let l = -20; l <= 20; l += 2) for (let u = -20; u < 20; u += 0.5) for (const v of [2, 3, 4]) {
       const a = em(g.x + g.c * u - g.s * l, g.z + g.s * u + g.c * l), b = em(g.x + g.c * (u + v) - g.s * l, g.z + g.s * (u + v) + g.c * l);
       const desce = mundo.alturaEm(a) - mundo.alturaEm(b);
-      if (desce < 6.2 || desce > 11.5 || mundo.falesiaEm(b)) continue;
+      if (desce < 6.2 || desce > 11.5 || mundo.falesiaEm(b) || mundo.caminhoLivre(a, b, SUPERFICIE)) continue;
       achou++;
       expect(mundo.pousoValido(a, b, SUPERFICIE)).toBe(false);
     }

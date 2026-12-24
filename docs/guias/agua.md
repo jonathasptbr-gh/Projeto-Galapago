@@ -43,6 +43,7 @@ Arquivos: `sim/mapa/hidrografia.ts`, `sim/mapa/lamina_beira.ts`, `sim/mapa/bocas
 - **Lago pelo relevo:** o contorno recua onde o terreno sobe e avança onde desce (`contornoDoLago`). O raso vai de pouco menos de 1 u a cerca de 3 u; mais largo, o junco fecha o lago inteiro.
 - **Delta:** o rio que chega ao lago avança um lóbulo de terra baixa com um canal estreito; em rio largo, uma barra divide a saída (`deltaDoRio`). No pântano não há: o lóbulo fecharia um lago de 5 u. A pluma de água corrente começa na ponta do delta.
 - **Lagoas** da várzea, da planície e do banhado saem de uma forma só (`formaLagoa`): meia-lua com dique, ligada ou não ao rio. As da várzea se alternam de lado (`alternaEnseada`): uma de frente para a outra foi recusada.
+- **Entre as rochas** (MONTANHA DE PEDRA ligada) não há lagoa: ao lado do rio ela pareceria rio cortado, ou um poço (`entreAsRochas`). Teste `pn1_rios.test.ts`.
 - **Banhado:** anel em volta do pântano, setores em volta dos outros lagos e os brejos de passagem. Só a água da bacia de pântano é turva (`turbidezPantano`).
 - Lama, umidade e névoa do banhado estão no [clima](clima.md#superfície-do-chão).
 
@@ -177,6 +178,7 @@ A lâmina fixa tem uma malha por chunk (`laminaDoCampo`, no Worker); a da grade,
 - **Por bloco** (`agua_raio_blocos.ts`): três passes minúsculos dizem, por bloco de `LADO_BLOCO` px e por trecho do raio, onde ele passa na frente de tudo. O pixel lê uma vez e pula esses trechos.
   - A imagem é a mesma do raio inteiro (teste `agua_raio.spec.mjs`). O ganho é grande na água aberta e pequeno onde há mata na beira.
   - Só na câmera ortográfica. Onde a onda inclina mais que `INCLINACAO_COBERTA` (rastro do animal), o pixel anda o raio inteiro.
+- **REFLEXO ENXUTO** (desligado): o refino larga o trecho cuja sobra de profundidade passa de `SUBIDA_DO_ACERTO` × o que falta (borda de objeto) e não relê o que já leu. Muda até ~1% de toda a água na tela, nas silhuetas refletidas. Ao aproximar, só vale o não reler: a imagem é igual.
 - **Sol e lua:** o brilho usa uma onda capilar própria (`aguaCapilar`), que só inclina a luz. Os vértices não se movem por ela.
 - Numa câmera ortográfica todo ponto vê o astro no mesmo ângulo: sai um campo de cintilações, não uma estrada de sol.
 

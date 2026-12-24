@@ -23,6 +23,7 @@ import { lugarNaMata, BEIRA_FAIXA, MEIO_LONGE_AGUA } from '../src/sim/mapa/lugar
 import {
   BEIRA_EXTRA, CHAO_MATA, ESCALA_EXTRA, FATOR_CHAO_MATA_PADRAO, camadasExtras, definirFatorChaoMata, lerFatorChaoMata,
 } from '../src/sim/chao_mata';
+import { MATA_ZONAS } from '../src/sim/mapa/mata_zonas';
 import { floraDoJogo } from './apoio/flora';
 
 const RESUMO = resumoDaFlora(floraDoJogo());
@@ -40,7 +41,7 @@ function plano(s: number, x: number, z: number, fator: number): PlanoFlora {
   return planos.get(k)!;
 }
 const PLANTA = new Set(['samambaia', 'sub_bosque', 'arbusto']);
-afterEach(() => definirFatorChaoMata(FATOR_CHAO_MATA_PADRAO));
+afterEach(() => { definirFatorChaoMata(FATOR_CHAO_MATA_PADRAO); if (!MATA_ZONAS.ligada) planos.clear(); MATA_ZONAS.ligada = true; });
 
 /** O bioma da célula de um item. */
 function biomaDe(mapa: MapaGerado, x: number, z: number): string | undefined {
@@ -143,6 +144,9 @@ describe('FL1: a camada a mais da flora', () => {
   });
 
   it('espalhado por igual: a camada a mais não faz mancha (dispersão de Poisson por bloco de 8 u)', () => {
+    // O sorteio de base, sem as zonas da mata (LC5), que o juntam na borda das clareiras.
+    MATA_ZONAS.ligada = false;
+    planos.clear();
     for (const [s, x, z] of [[42, 96, 144], [99, 160, -96]] as const) {
       const { mapa } = janela(s, x, z);
       // Blocos 8×8 inteiros de floresta.

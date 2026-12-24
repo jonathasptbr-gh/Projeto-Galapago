@@ -958,9 +958,10 @@ varying float vQuente;
 ${HASH_GLSL}
 ${GLSL_ESTILO_CHAO}`;
 
-/** LC5: a mancha quente/fria da grama; abaixo de 0, o chão do bosque (`sim/mapa/mata_zonas`): até -1 escurece em musgo, daí a -2 vira folha morta; de 2 a 3, a terra batida da trilha. */
-const TINTA_DA_GRAMA = 'estiloTinta(clamp(vQuente, 0.0, 2.0))';
-const CHAO_DO_BOSQUE = 'mix(mix(mix(vec3(1.0), vec3(0.5, 0.52, 0.4), clamp(-vQuente, 0.0, 1.0)), vec3(1.75, 0.46, 1.0), 0.85 * clamp(-1.0 - vQuente, 0.0, 1.0)), vec3(0.95, 0.56, 4.0), 0.85 * clamp(vQuente - 2.0, 0.0, 1.0))';
+/** LC5: a sombra do bosque (`sim/mapa/mata_zonas`) no tom da grama: abaixo de 0 ela escurece, sempre verde. */
+const CHAO_DO_BOSQUE = 'mix(vec3(1.0), vec3(0.42, 0.52, 0.4), clamp(-vQuente, 0.0, 1.0))';
+/** A mancha quente/fria da grama sobre a cor `cor`, com a sombra do bosque. */
+const tingirGrama = (cor: string): string => `      ${cor} *= mix(vec3(1.0), estiloTinta(max(vQuente, 0.0)), uGramaMatiz) * ${CHAO_DO_BOSQUE};`;
 
 /**
  * Cor PINTADA da lâmina (E5): a cor da estação com menos
@@ -969,7 +970,7 @@ const CHAO_DO_BOSQUE = 'mix(mix(mix(vec3(1.0), vec3(0.5, 0.52, 0.4), clamp(-vQue
  * Sem o grão fino: o gramado lê como pincelada, não granulado.
  */
 const COR_PINTADA = (hash: string, ao: string): string => `vec3 corPintada = mix(uGramaA, uGramaB, 0.5 + (${hash} - 0.5) * uGramaVariacao);
-      corPintada *= mix(vec3(1.0), ${TINTA_DA_GRAMA}, uGramaMatiz) * ${CHAO_DO_BOSQUE};
+${tingirGrama('corPintada')}
       corPintada *= mix(uGramaBaseTom * mix(vec3(1.0), uGramaBaseCor, uGramaMatiz), vec3(uGramaPontaTom), smoothstep(0.0, 1.0, vUvY));
       corPintada *= mix(1.0, ${ao}, uGramaVariacao);`;
 
@@ -1064,7 +1065,8 @@ const LAMINA_MINIMA_VERTICE = `#include <project_vertex>
 const LAMINA_FUNDO_ALTURA = 0.3;
 const LAMINA_FUNDO_TOM = 0.75;
 const LAMINA_MINIMA_FRAGMENTO = `#ifdef ${DEFINE_LAMINA_MINIMA}
-      vec3 laminaFundo = mix(uGramaA, uGramaB, 0.5) * mix(vec3(1.0), ${TINTA_DA_GRAMA}, uGramaMatiz) * ${CHAO_DO_BOSQUE};
+      vec3 laminaFundo = mix(uGramaA, uGramaB, 0.5);
+${tingirGrama('laminaFundo')}
       laminaFundo *= mix(uGramaBaseTom * mix(vec3(1.0), uGramaBaseCor, uGramaMatiz), vec3(uGramaPontaTom), ${LAMINA_FUNDO_ALTURA.toFixed(3)});
       laminaFundo *= ${LAMINA_FUNDO_TOM.toFixed(3)} * mix(1.0, 0.93, uGramaVariacao);
       corPintada = mix(laminaFundo, corPintada, clamp(vLaminaLarg.x / max(vLaminaLarg.y, 1e-4), 0.0, 1.0));

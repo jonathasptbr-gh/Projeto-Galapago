@@ -13,6 +13,7 @@
 import { CAMADAS, FUNDO_DO_ROCHEDO, GASTO, GRANITO, MOLHADA, NADA_ESCONDIDO, porPeca, type Escondida, type MalhaPedra } from './pedra_peca';
 import { malhaUnica, sementeDaForma } from './pedra_unica';
 import { sorteio } from './rng';
+import { PAREDOES_NOVOS } from './mapa/relevo_opcao';
 import type { Plano } from './rocha_gasta';
 import { mul, ponto, soma, unit, type V3 } from './v3';
 
@@ -190,6 +191,8 @@ function formacao(out: MalhaPedra, forma: FormaPedra, variante: number, r: () =>
       for (const e of [1, -1]) for (let i = 0; i < 4; i++) placa([e * (pe - 0.12 * i), -0.5 + 1.05 * i, 0.1 * (r() - 0.5)], [raio * (1 - 0.06 * i), 0.58, raio * (0.9 - 0.05 * i)], r() * 3, i);
       placa([0, alto - 0.55, 0], [pe + 1.05, 0.5, 0.95], 0.03, 2);
       placa([0.5, alto + 0.2, 0], [pe * 0.75, 0.42, 0.75], -0.06, 1);
+    } else if (PAREDOES_NOVOS.ligada) {
+      ponteDeRocha(peca, r);
     } else {
       for (let i = 0; i <= 8; i++) {
         const t = (i / 8) * Math.PI, l = raio * (1 - 0.32 * Math.sin(t));
@@ -211,6 +214,32 @@ function formacao(out: MalhaPedra, forma: FormaPedra, variante: number, r: () =>
       } else peca(planos, c, e, 0.12 * (r() - 0.5), GRANITO);
     }
   }
+}
+
+/** O arco da montanha de pedra: dois pés de portes diferentes, encostados na parede de fora, e dois blocos grandes que se travam numa junta torta, fora do meio. */
+function ponteDeRocha(peca: (planos: readonly Plano[], c: V3, e: V3, giro: number, tom: number) => void, r: () => number): void {
+  const { pe, raio, alto } = ARCO, treme = (q: number): number => q * (r() - 0.5);
+  /** Uma caixa torta de quinas partidas; `topo` e `fundo` inclinam essas faces no rumo do vão. */
+  const bloco = (topo: number, fundo: number, cantos = 5): Plano[] => [
+    { n: unit([topo, 1, treme(0.3)]), d: 0.95 }, { n: unit([fundo, -1, treme(0.15)]), d: 0.97 },
+    { n: unit([1, treme(0.3), treme(0.4)]), d: 0.96 }, { n: unit([-1, treme(0.3), treme(0.4)]), d: 0.96 }, { n: unit([treme(0.3), treme(0.25), 1]), d: 0.94 }, { n: unit([treme(0.3), treme(0.25), -1]), d: 0.94 },
+    ...Array.from({ length: cantos }, (_, i): Plano => { const a = ((i + 0.6 * r()) / cantos) * Math.PI * 2; return { n: unit([Math.cos(a), 0.15 + 0.7 * r(), Math.sin(a)]), d: 1.08 + 0.12 * r() }; }),
+  ];
+  // De um lado, um pé inteiriço; do outro, dois blocos, o de cima mais para dentro. Cada um com o encosto de fora.
+  peca(bloco(-0.25, 0), [pe + 0.05, 0.95, 0], [raio * 0.98, 2.35, raio * 0.95], treme(0.2), GRANITO + treme(0.12));
+  peca(bloco(-0.5, 0), [pe + 1, 0.15, 0.35], [raio * 0.75, 1.55, raio * 0.8], treme(0.6), GRANITO + treme(0.16));
+  peca(bloco(0.12, 0), [-pe - 0.1, 0.2, 0.05], [raio, 1.7, raio], treme(0.3), GRANITO + treme(0.12));
+  peca(bloco(0.2, 0.1), [-pe + 0.12, 2.35, -0.08], [raio * 0.86, 0.95, raio * 0.8], treme(0.5), GRANITO + treme(0.12));
+  peca(bloco(0.6, 0), [-pe - 1, -0.1, -0.4], [raio * 0.8, 1.05, raio * 0.7], treme(0.6), GRANITO + treme(0.16));
+  // O vão: o bloco comprido passa do meio e o menor se apoia nele; por baixo os dois sobem para o meio.
+  const junta = 0.55 + treme(0.3), longo = bloco(-0.3, 1, 6), curto = bloco(0.5, -0.9);
+  longo[2] = { n: unit([1, 0.42, treme(0.3)]), d: 0.86 };
+  curto[3] = { n: unit([-1, -0.42, treme(0.3)]), d: 0.86 };
+  peca(longo, [(junta - pe - 0.75) / 2, alto - 0.2, 0], [(junta + pe + 0.75) / 2 + 0.25, 0.92, raio * 0.92], treme(0.12), GRANITO + treme(0.1));
+  peca(curto, [(junta + pe + 0.7) / 2, alto - 0.35, 0.05], [(pe + 0.7 - junta) / 2 + 0.3, 0.76, raio * 0.82], treme(0.16), GRANITO + treme(0.1));
+  // Uma laje quebrada deitada sobre a junta e uma cunha no ombro.
+  peca(bloco(0.5, 0), [junta + 0.5, alto + 0.42, -0.12], [0.95, 0.34, 0.62], treme(0.7), GRANITO + treme(0.16));
+  peca(bloco(-0.7, 0.2), [pe + 0.75, 2.75, -0.1], [0.55, 0.5, 0.5], treme(1), GRANITO + treme(0.16));
 }
 
 /** O quanto cada desenho é alto, contra a meia largura: a pedra comprida é baixa. */

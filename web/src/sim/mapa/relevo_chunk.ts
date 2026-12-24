@@ -6,6 +6,7 @@ import { alturaEm, criarCampoNiveis, indiceNivel, normalDoVertice, type CampoNiv
 import { TAMANHO_CHUNK, SEMENTE_MUNDO, materiaisDoBioma } from './campo';
 import { pesosHabitat } from './habitat';
 import { coberturaDaMontanha, coberturaVazia } from './cobertura_montanha';
+import { trilhaDoChunk } from './mata_zonas';
 import { MONTANHA, RAIO_MACICO, pesoDaMontanha, primeiraMontanha } from './montanha';
 import { alturaChao, alturaJogoEm, dentroDoCampo } from './altura_jogo';
 import { alturaProcedural, pesosEmBytes, RESOLUCAO_RELEVO, VERSAO_RELEVO } from './relevo';
@@ -23,6 +24,8 @@ export interface ChunkRelevo {
   versao: number;
   campo: CampoNiveis;
   pesos: Uint8Array; // RGBA intercalado, 33×33; soma de cada vértice = 255 (na montanha, `SOMA_NA_MONTANHA`)
+  /** LC5: a terra da trilha de bicho por vértice (0..255); sem trilha no chunk, `null`. */
+  trilha?: Uint8Array | null;
   normais: Float32Array; // xyz intercalado, mesmos vértices; halo evita emenda de luz
   /** `blocosNoCampo` já feito pelo Worker; sem o campo, faz-se na hora. */
   blocos?: Float32Array | null;
@@ -49,6 +52,8 @@ export interface OpcoesChunkRelevo {
    * de `pesosJogo` + crateras (que leem a hidrografia nas células de água).
    */
   pesos?: Uint8Array;
+  /** LC5: a trilha do chunk (`ChunkRelevo.trilha`) já calculada, pelo Worker. */
+  trilha?: Uint8Array | null;
 }
 
 /** Lado do recorte da regra que os pesos leem (chunk + 1 de cada lado). */
@@ -268,5 +273,6 @@ export function gerarChunkRelevo(
     const normal = normalDoVertice(campo, x, z);
     normais.set([normal.x, normal.y, normal.z], (z * lado + x) * 3);
   }
-  return { cx, cz, semente, versao: VERSAO_RELEVO, campo, pesos, normais };
+  const trilha = opcoes.trilha !== undefined ? opcoes.trilha : trilhaDoChunk(ox, oz, TAMANHO_CHUNK, r, semente);
+  return { cx, cz, semente, versao: VERSAO_RELEVO, campo, pesos, trilha, normais };
 }

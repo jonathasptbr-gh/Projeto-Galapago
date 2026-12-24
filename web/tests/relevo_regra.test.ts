@@ -43,17 +43,17 @@ function rodar(c: Corpo, m: Mundo, s: number): string[] {
 
 describe('T3 — regra por inclinação (mapa com relevo)', () => {
   it('a regra lê os números do JSON (D2/D3) e o nível vale 0,4 u', () => {
-    expect(REGRA_RELEVO).toEqual({ andarMaxGraus: 45, lentoDeGraus: 35, fatorLento: 0.5, puloSobe: 0.8 });
+    expect(REGRA_RELEVO).toEqual({ andarMaxGraus: 70, lentoDeGraus: 35, fatorLento: 0.4, puloSobe: 0.8 });
     expect(ALTURA_NIVEL).toBe(0.4);
   });
 
-  it('anda em encosta até 45° nos dois sentidos; acima, não sobe', () => {
-    for (const graus of [10, 30, 40, 44]) {
+  it('anda em encosta até 70° nos dois sentidos; acima, não sobe', () => {
+    for (const graus of [10, 30, 45, 60, 69]) {
       const m = mundoCom(rampa(graus));
       expect(distance(m.limitarSegmento(v2(40, 48), v2(400, 48), SUPERFICIE), v2(400, 48)), `${graus}° sobe`).toBeLessThan(0.5);
       expect(distance(m.limitarSegmento(v2(400, 48), v2(40, 48), SUPERFICIE), v2(40, 48)), `${graus}° desce`).toBeLessThan(0.5);
     }
-    for (const graus of [46, 60, 80]) {
+    for (const graus of [71, 75, 80]) {
       const m = mundoCom(rampa(graus));
       expect(distance(m.limitarSegmento(v2(40, 48), v2(400, 48), SUPERFICIE), v2(40, 48)), `${graus}° sobe`).toBeLessThan(0.5);
       expect(m.caminhoLivre(v2(40, 48), v2(400, 48), SUPERFICIE)).toBe(false);
@@ -61,15 +61,15 @@ describe('T3 — regra por inclinação (mapa com relevo)', () => {
       expect(m.caminhoLivre(v2(400, 48), v2(40, 48), SUPERFICIE), `${graus}° escapa descendo`).toBe(true);
     }
     // Quem JÁ está na falésia sai pela curva de nível ou descendo, nunca subindo.
-    const m = mundoCom(rampa(60));
+    const m = mundoCom(rampa(75));
     expect(m.caminhoLivre(v2(100, 10), v2(100, 110), SUPERFICIE)).toBe(true);
     expect(m.caminhoLivre(v2(100, 48), v2(60, 48), SUPERFICIE)).toBe(true);
     expect(m.caminhoLivre(v2(100, 48), v2(140, 48), SUPERFICIE)).toBe(false);
   });
 
   it('a falésia é da SUPERFÍCIE: do plano não se entra nela nem em zigue-zague', () => {
-    // Planalto em 1,6 até x = 5, queda de 1,2 u em meia célula (67°).
-    const m = mundoCom((x) => (x <= 5 ? 1.6 : x >= 5.5 ? 0.4 : 1.6 - (x - 5) * 2.4));
+    // Planalto em 2 até x = 5, queda de 1,6 u em meia célula (73°).
+    const m = mundoCom((x) => (x <= 5 ? 2 : x >= 5.5 ? 0.4 : 2 - (x - 5) * 3.2));
     for (const dz of [0, 20, 60, 120]) {
       const fim = m.limitarSegmento(v2(140, 48), v2(200, 48 + dz), SUPERFICIE);
       expect(fim.x, `diagonal ${dz}`).toBeLessThan(160);
@@ -88,16 +88,18 @@ describe('T3 — regra por inclinação (mapa com relevo)', () => {
     const m = mundoCom(() => 0.4, celulas);
     const fim = m.limitarSegmento(v2(48, 48), v2(400, 48), SUPERFICIE);
     expect(fim.x).toBeLessThan(5 * 32);
-    const ingreme = mundoCom(rampa(70));
+    const ingreme = mundoCom(rampa(75));
     expect(ingreme.passoIngreme(v2(40, 48), v2(80, 48), SUPERFICIE)).toBe(true);
     expect(ingreme.passoIngreme(v2(40, 48), v2(80, 48), SUBSOLO)).toBe(false);
   });
 
-  it('encosta de 35–45° deixa a marcha mais lenta (D2)', () => {
+  it('encosta de 35–70° deixa a marcha mais lenta (D2), medida ao longo do chão', () => {
     expect(mundoCom(rampa(20)).fatorInclinacao(v2(100, 48))).toBe(1);
     expect(mundoCom(rampa(35)).fatorInclinacao(v2(100, 48))).toBeCloseTo(1, 3);
-    expect(mundoCom(rampa(40)).fatorInclinacao(v2(100, 48))).toBeCloseTo(0.75, 2);
-    expect(mundoCom(rampa(44.5)).fatorInclinacao(v2(100, 48))).toBeLessThan(0.6);
+    // No plano, a encosta de g graus mostra cos(g) do que ela anda.
+    const aoLongo = (g: number): number => (mundoCom(rampa(g)).fatorInclinacao(v2(100, 48)) * Math.cos((35 * Math.PI) / 180)) / Math.cos((g * Math.PI) / 180);
+    expect(aoLongo(52.5)).toBeCloseTo(0.7, 2);
+    expect(aoLongo(69.9)).toBeCloseTo(0.4, 2);
     const andado = (graus: number): number => {
       const m = mundoCom(rampa(graus));
       const c = corpoEm(40);
@@ -106,22 +108,22 @@ describe('T3 — regra por inclinação (mapa com relevo)', () => {
       return c.pos.x - 40;
     };
     const plano = andado(0);
-    const ingreme = andado(42);
+    const ingreme = andado(50);
     expect(plano).toBeGreaterThan(20);
     expect(ingreme).toBeLessThan(plano * 0.8);
     expect(ingreme).toBeGreaterThan(plano * 0.45);
   });
 
-  it('pouso do pulo (D3, 0,8 u desde a T4): até 0,8 u acima; descer, qualquer altura', () => {
-    const m = mundoCom((x) => (x < 5 ? 0.4 : x < 9 ? 1.1 : 1.4));
+  it('pouso do pulo (D3, 0,8 u desde a T4): até 0,8 u acima, ou aonde se sobe a pé; descer, qualquer altura', () => {
+    const m = mundoCom((x) => (x < 5 ? 0.4 : x < 9 ? 1.1 : 1.4), GRAMA, 4);
     expect(m.pousoValido(v2(48, 48), v2(200, 48), SUPERFICIE)).toBe(true); // +0,7
     expect(m.pousoValido(v2(48, 48), v2(330, 48), SUPERFICIE)).toBe(false); // +1,0
     expect(m.pousoValido(v2(330, 48), v2(48, 48), SUPERFICIE)).toBe(true); // desce
   });
 
   it('pulo automático DESCE a falésia que não dá para andar (R7: até 0,9 m × porte), e segue', () => {
-    // Planalto em 1,2 até x = 5, queda de 0,8 u em meia célula (58°), chão em 0,4.
-    const m = mundoCom((x) => (x <= 5 ? 1.2 : x >= 5.5 ? 0.4 : 1.2 - (x - 5) * 1.6));
+    // Planalto em 1,2 até x = 5, queda de 0,8 u num quarto de célula (73°), chão em 0,4.
+    const m = mundoCom((x) => (x <= 5 ? 1.2 : 0.4), GRAMA, 4);
     const c = corpoEm(100);
     c.puloAuto = true;
     expect(c.comandar({ acao: 'mover', pontos: [v2(360, 48)] }, m, []).startsWith('ok')).toBe(true);
@@ -131,8 +133,8 @@ describe('T3 — regra por inclinação (mapa com relevo)', () => {
   });
 
   it('pulo automático SOBE o ressalto de 0,4 u que não dá para andar (R7: até 0,45 m × porte)', () => {
-    // 0,4 u num quarto de célula (58°): falésia, baixa para o pulo automático.
-    const m = mundoCom((x) => (x <= 5 ? 0.4 : x >= 5.1 ? 0.8 : 0.4 + (x - 5) * 4), GRAMA, 4);
+    // Uma aresta de 0,75 u num quarto de célula (72°) e, atrás dela, o chão 0,4 u acima: baixo para o pulo automático.
+    const m = mundoCom((x) => (x <= 5 ? 0.4 : x < 5.4 ? 1.15 : 0.8), GRAMA, 4);
     expect(m.caminhoLivre(v2(100, 48), v2(300, 48), SUPERFICIE)).toBe(false);
     const c = corpoEm(100);
     c.puloAuto = true;
@@ -143,7 +145,7 @@ describe('T3 — regra por inclinação (mapa com relevo)', () => {
   });
 
   it('pulo automático NÃO sobe falésia mais alta que o pulo; desligado, para na beira', () => {
-    const subida = (x: number): number => (x <= 5 ? 0.4 : x >= 5.5 ? 1.6 : 0.4 + (x - 5) * 2.4);
+    const subida = (x: number): number => (x <= 5 ? 0.4 : x >= 5.5 ? 2 : 0.4 + (x - 5) * 3.2);
     const m = mundoCom(subida);
     const c = corpoEm(48);
     c.puloAuto = true;
@@ -152,7 +154,7 @@ describe('T3 — regra por inclinação (mapa com relevo)', () => {
     expect(evs).not.toContain('pulo:auto');
     expect(c.pos.x).toBeLessThan(5.5 * 32);
     const c2 = corpoEm(100);
-    const m2 = mundoCom((x) => (x <= 5 ? 1.6 : x >= 5.5 ? 0.4 : 1.6 - (x - 5) * 2.4));
+    const m2 = mundoCom((x) => (x <= 5 ? 2 : x >= 5.5 ? 0.4 : 2 - (x - 5) * 3.2));
     c2.comandar({ acao: 'mover', pontos: [v2(360, 48)] }, m2, []);
     expect(rodar(c2, m2, 3)).not.toContain('pulo:auto');
     expect(c2.pos.x).toBeLessThan(5.5 * 32);

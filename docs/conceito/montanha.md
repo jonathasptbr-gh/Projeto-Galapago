@@ -27,7 +27,7 @@ O desenho é anterior à decisão 1: as alturas dele são de um pico de 50 u, e 
 
 - **Relevo:** bacias de 256 u ([`bacia.ts`](../../web/src/sim/mapa/bacia.ts)); `elevacao` de 0 a 1, do fundo ao divisor, com serras de crista numa faixa de ruído ([`campo.ts`](../../web/src/sim/mapa/campo.ts)). O perfil `jogo` de [`relevo.json`](../../dados/relevo.json) leva 0,5 a 5 u e 1,0 a 12 u.
 - **Bioma:** o peso `montanha` do código é a **serra** de hoje, pela elevação (0,48–0,64). Aqui ela se chama **serra baixa**, e o bioma novo, **montanha**; no código, o campo novo seria *macico* e o peso, outro índice.
-- **Andar e pular** (`regra` de `relevo.json`): acima de 45° não se entra; de 35° a 45° a marcha cai até a metade; o pulo sobe 0,8 u e desce qualquer altura. A queda não machuca: a barra da vida existe, o dano de queda não.
+- **Andar e pular** (`regra` de `relevo.json`): acima de 70° não se entra; de 35° a 70° a marcha cai até 40% e, correndo, ela sobe aos saltos; o pulo sobe 0,8 u e desce qualquer altura. A queda não machuca: a barra da vida existe, o dano de queda não.
 - **Água:** o rio segue o fundo do vale e **o nível nunca sobe**; a energia vem do declive; na serra há laje, quedinhas de 0,14–0,6 u e garganta com saídas ([água](../guias/agua.md)).
 - **Temperatura:** `deltaAltitude` lê `nivelContinuo` = 1 + 7·h, saturado em 8; o topo da serra amena fica a −9 °C ([clima](../guias/clima.md)). Quem lê é só o frio da criatura; clima, neve e flora ainda não ([GL2 e GL3](biomas.md)).
 - **Flora:** árvore rala na serra, nenhuma acima do nível 5,5 (~7 u) nem em encosta de mais de 30°. A grama só olha a inclinação perto da água. Os modelos frios estão prontos, fora do mapa ([flora](../guias/flora.md)).
@@ -43,7 +43,7 @@ Medido em 5 sementes, hoje e com um protótipo dos [elementos](#os-cinco-element
 | altura máxima da serra | 11–12 u | 24–26 u | 15–18 u | 26–31 u |
 | desnível num quadro de 32 u (mediana) | 3–5 u | 9–13 u | 5,5–8 u | 11–15,5 u |
 | serra acima de 35° | ≤ 0,5% | 4–43% | 5–14% | 12–42% |
-| serra acima de 45° (falésia) | 0% | 1–23% | 3–9% | 7–29% |
+| serra acima de 45° | 0% | 1–23% | 3–9% | 7–29% |
 | chão andável isolado (poço) | 0% | 0–0,5% | 0,01–0,23% | 0,1–1,8% |
 
 1. **Planalto baixo:** a serra fica a ~7 u (mediana), com lombadas de 1–3 u e inclinação mediana de 5–12°. O divisor é largo e o topo, saturado.
@@ -138,7 +138,7 @@ No fim da temperada fria (fator 1,36) a neve perene desce para menos da metade d
 
 O que dá a altura é a **mudança de andar** (mata, anã, prado, rocha, neve) a cada ~2–3 telas de subida, os paredões de frente e a sombra longa no fim da tarde.
 
-**No lobo:** a rota fácil de ~600 u a ≤ 30° leva ~3 min de trote (3,4 u/s); a de crista, a 35–45°, quase o dobro, porque a marcha cai.
+**No lobo:** a rota fácil de ~600 u a ≤ 30° leva ~3 min de trote (3,4 u/s); a de crista, a 35–45°, um pouco mais, porque a marcha cai com a encosta.
 
 ## Zonas de transição
 

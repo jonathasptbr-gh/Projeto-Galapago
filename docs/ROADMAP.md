@@ -9,7 +9,7 @@ Lista única do que fazer, só com o vivo; é a tela do operador. O método est�
 - **Próximas vagas:** ES1 (escalada), SM1 (sons) e FC1 (modo foco). **Depois, nesta ordem (operador):** barrancos com volume (RT8b), LC6, LC7, LC9 e LC12, LC17, LC13 a LC16, AC11b e AC9b.
 - As 13 decisões da caça: aprovadas como recomendadas.
 - **Varredura de prova**, uma vez, por volta de 2027-01-22, até US$ 50: as áreas que mais mudaram, revisadas por inteiro, com quem tente derrubar cada achado. Limpo: bem menos que 3 achados por mil linhas e nenhum tipo que o gate barra. Erro repetido: trocar a regra que falhou, não somar outra.
-- A gerência abre até **4 sessões de trabalho** ao mesmo tempo. Só não conta a parada na fila de publicação; reaberta para ajuste e revisão contam (operador). Nunca duas nos mesmos arquivos.
+- A gerência abre até **4 sessões de trabalho** ao mesmo tempo, e de preferência 2 ou 3, em áreas separadas (operador). Só não conta a parada na fila de publicação. Publicação em conjunto, uma ou duas por dia; conserto urgente sai na hora.
 - **As 4 vagas (operador):** conteúdo novo; retoques; bugs; e um otimizador permanente, que corta custo e confere o de cada lote. Retoque novo entra na fila da vaga dele e não interrompe as outras, salvo no que ainda está em construção. Vaga vazia ajuda a fila maior.
 
 ## Decisões pendentes
@@ -19,6 +19,7 @@ Lista única do que fazer, só com o vivo; é a tela do operador. O método est�
 3. **Poças refletindo só o céu:** poupa 2–5 ms na chuva (estimado) e tira o reflexo de árvores e do lobo nas poças. O operador escolheu medir antes de decidir: falta o TESTE DE GPU no aparelho, com poças na tela (etapa `agua-pocas-so-ceu`). Até lá, fica como está.
 4. **Núcleo e narrativa:** onde a premissa nova bate com decisões antigas, sem pressa (só trava o músculo): em que fase entra o elemento, velhice como clímax e corpo robô no final ([núcleo](conceito/nucleo.md#perguntas-abertas), [narrativa](conceito/narrativa.md#perguntas-abertas)).
 5. **POÇAS POR MUDANÇA** (DO1): na chuva, a malha das poças se refaz ~5× menos; a lâmina fica no máximo 3 mm ou 1 s atrás ([guia](guias/agua.md#linha-dágua-e-poças)). Desligada até o operador comparar na margem, com tempestade.
+6. **REFLEXO ENXUTO** (DO1): ~28% menos leituras no reflexo da margem com tempestade (~10% na encosta e no lago); muda até ~1% da água na tela, nas silhuetas refletidas. Desligado até o operador comparar na margem, com a câmera toda afastada: ao aproximar, a imagem é igual.
 
 ## Bugs
 
@@ -28,9 +29,7 @@ Os relatados pelo operador e os defeitos que as sessões acham; cada um sai da t
 |---|-----|------|--------|
 | B58 | o socorro da borda, aquecido no boot, deixa a memória da 1ª janela residente no Worker (~9–16 MB contra ~1,1 MB ocioso); se o registro mostrar peso, encerrar e recriar após minutos sem uso | coordenador de janelas | a observar |
 | B84 | rio em cima de crista: resta só na coroa em volta da montanha (505 a 541 u do cume, onde nem o acerto dela nem o do relevo novo valem), 0 a 6 trechos por semente, o pior com 1,6 u: semente 7, de (55, 828) a (75, 863); com MONTANHA DE PEDRA ligada, corrigido: a linha sai quando ela for fixada | água, relevo | aberto |
-| B95 | montanha de pedra: rio que morre numa faixa de terra a um passo do lago, barranco de terra lisa na margem e poça funda ao lado do rio (operador) | água, relevo | na MA4 |
-| B96 | capim longo nasce na quina das pedras da montanha; devia sair das fendas e junções (operador) | flora, rocha | na MA4 |
-| B97 | peixe some à vista no raso; sumir no fundo só em lago fundo, e no rio só em juncos ou entre pedras grandes (operador) | fauna | na BG2 |
+| B99 | na chuva, a casca de lama sobe 5 cm sobre o chão inteiro: cobre o verde entre os fios da grama e alisa a terra da trilha; ler a máscara de grama ali e nas pegadas. Muda a chuva no jogo todo: fotos antes | clima, desenho | aberto |
 
 ## Esqueleto — o jogo em versão crua (Agora)
 
@@ -55,7 +54,7 @@ Na ordem, com o "sim" do operador; em paralelo, só lotes sem arquivos em comum.
 | AC9b | **Instância em 2 `vec4`** | no lugar da matriz de instância; mexe em todo patch que lê a matriz |
 | LC1 | **Piloto da liberdade criativa** | dois lotes de teste, um verde e um amarelo, pelo [protocolo](PROTOCOLO-AGENTES.md#piloto-da-liberdade-criativa); depois, a decisão sobre o contrato. Abre o cardápio LC, já aprovado, na ordem abaixo |
 | LC2b | **Serra: o que falta** | líquen e musgo na pedra, pássaro de chão, lagarto na pedra ao sol e rapina, neve junta atrás do degrau, sombra dos blocos altos da coroa (com a dos paredões), pastagem no capim dourado, pólen da urze ([ficha](estudos/liberdade-biomas/README.md#serra-o-que-falta)) |
-| LC5 | **Mata em zonas** | as mesmas árvores em bosque, borda e clareira: a MATA EM ZONAS ([estudo](estudos/mata/README.md)), desligada, espera o sim do operador no aparelho; faltam toco e muda junto da árvore velha, a mata do pé da montanha, cervo na borda e som abafado |
+| LC5b | **Mata: o que falta** | toco e muda junto da árvore velha, a mata do pé da montanha, cervo na borda e som abafado |
 | LC6 | **Pântano como brejo de amieiros** | chão encharcado, poça escura, árvore de pé na água |
 | LC7 | **Noite pela lua** | lua cheia clara, lua nova escura |
 | LC9, LC12 | **Bolsões frios; vida no cume** | peças frias na serra e na montanha; líquen, neve na fenda e ninho no alto |

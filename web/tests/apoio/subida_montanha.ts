@@ -10,7 +10,7 @@ import { aguaFixaEm, rampasDoRelevo } from '../../src/sim/mapa/relevo';
 
 /** Quanto (u) a busca se afasta do eixo da rampa. */
 const LARGO = 28;
-/** Inclinação (graus) máxima de um passo do caminho: folga para a falésia de 45°. */
+/** Inclinação (graus) máxima de um passo do caminho: o da rampa desenhada, bem menos que a falésia. */
 const GRAUS_MAX = 41;
 /** Quanto custa (u) a mais cada u dentro d'água, e o peso da distância que falta (acima de 1: busca mais curta, caminho pouco pior). */
 const CUSTO_AGUA = 3;

@@ -1,0 +1,67 @@
+import { describe, expect, it } from 'vitest';
+import { InclinacaoDoCorpo } from '../src/sim/inclina_corpo';
+import { chaoDoLugar, lugares, travessias, PX } from './apoio/subida_barranco';
+
+const DT = 1 / 60;
+const graus = (r: number): number => (r * 180) / Math.PI;
+/** Parada em (0, 0) sobre o chão dado, até assentar. */
+function parada(chao: ((x: number, z: number) => number) | null, fx: number, fz: number, salto = 0): InclinacaoDoCorpo {
+  const i = new InclinacaoDoCorpo();
+  for (let t = 0; t < 1; t += DT) i.quadro(DT, chao, 0, 0, fx, fz, 1, salto);
+  return i;
+}
+
+describe('BG2: o corpo se deita na encosta', () => {
+  const rampa = (g: number) => (x: number): number => Math.tan((g * Math.PI) / 180) * x;
+
+  it('sobe com a frente erguida, desce com ela baixa e de lado tomba para o chão', () => {
+    for (const g of [20, 45, 65]) {
+      expect(graus(parada(rampa(g), 1, 0).frente)).toBeCloseTo(g, 1);
+      expect(graus(parada(rampa(g), -1, 0).frente)).toBeCloseTo(-g, 1);
+      // Olhando para -z a direita é +x, o lado alto.
+      const l = parada(rampa(g), 0, -1);
+      expect(graus(l.lado)).toBeCloseTo(g, 1);
+      expect(l.frente).toBeCloseTo(0, 6);
+      expect(parada(rampa(g), 0, 1).lado).toBeCloseTo(-l.lado, 6);
+    }
+  });
+
+  it('nivelada em cima do que não é chão e no alto do salto', () => {
+    expect(parada(null, 1, 0).frente).toBe(0);
+    expect(parada(rampa(40), 1, 0, 2).frente).toBeCloseTo(0, 6);
+  });
+
+  it('na quina a barriga não entra no chão, e no côncavo o corpo sobe até as patas', () => {
+    expect(parada((x) => -2 * Math.abs(x), 1, 0).sobe).toBeGreaterThanOrEqual(-0.13);
+    expect(parada((x) => 2 * Math.abs(x), 1, 0).sobe).toBeGreaterThan(0.1);
+  });
+
+  it.each([42, 7, 1234])('semente %i: subindo e descendo barrancos e ravinas, as patas ficam no chão e o corpo não treme', (s) => {
+    let pior = 0, soma = 0, n = 0, giro = 0;
+    for (const forma of ['barranco', 'ravina'] as const) for (const [x, z] of lugares(forma, s, 3)) {
+      const m = chaoDoLugar(x, z, 26, s), chao = (a: number, b: number): number => m.alturaEm({ x: a * PX, y: b * PX });
+      for (const t of travessias(m, 6, 45, 70, () => false, 8)) {
+        const i = new InclinacaoDoCorpo(), dx = (t.ate.x - t.de.x) / PX / 6, dz = (t.ate.y - t.de.y) / PX / 6;
+        let antes = Number.NaN, vel = 0;
+        // Na encosta ela anda a menos de 1,5 u/s no plano.
+        for (let d = 0; d < 6; d += 1.5 * DT) {
+          const px = t.de.x / PX + dx * d, pz = t.de.y / PX + dz * d;
+          i.quadro(DT, chao, px, pz, dx, dz, 1);
+          for (const a of [0.31, -0.18]) {
+            const e = a * Math.cos(i.frente), erro = Math.abs(chao(px, pz) + i.sobe + a * Math.sin(i.frente) - chao(px + dx * e, pz + dz * e));
+            pior = Math.max(pior, erro);
+            soma += erro;
+            n++;
+          }
+          if (!Number.isNaN(antes)) { const v = (i.frente - antes) / DT; if (d > 0.1) giro = Math.max(giro, Math.abs(v - vel)); vel = v; }
+          antes = i.frente;
+        }
+      }
+    }
+    expect(n).toBeGreaterThan(1000);
+    // O médio de 1 cm e o pior, na quina, de 17 cm; o giro muda até ~45°/s de um quadro para o outro.
+    expect(soma / n).toBeLessThan(0.02);
+    expect(pior).toBeLessThan(0.22);
+    expect(graus(giro)).toBeLessThan(70);
+  });
+});

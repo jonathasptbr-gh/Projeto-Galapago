@@ -73,7 +73,7 @@ describe('B51c — o nado sem cortes', () => {
   });
 
   it('na vista: o peixe nasce transparente e aparece; assustado, foge e some aos poucos', () => {
-    const m: MundoMicroView = { ...mundo, lama: undefined, altura: () => 0 };
+    const m: MundoMicroView = { ...mundo, lama: undefined, altura: () => 0, lago: () => true, prof: (x) => (x < 20 ? 0 : x < 30 ? 0.25 : 2) };
     const cena = new THREE.Scene();
     const v = criarMicrofaunaView(cena, 42);
     const malha = cena.getObjectByName('microfauna-agua') as THREE.InstancedMesh;

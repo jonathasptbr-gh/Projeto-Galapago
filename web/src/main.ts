@@ -67,13 +67,14 @@ import { SUPERFICIE, type AguaDoCorpo, type Mundo, type Terrenos } from './sim/m
 import { X0, Z0 } from './sim/natureza';
 import { PROF_NADO, VAU_RASO, alturaNaAgua, fatorVau, fundoDoFio, type Agua } from './sim/agua';
 import { AlturaDoCorpo, type Apoio } from './sim/altura_corpo';
+import { InclinacaoDoCorpo } from './sim/inclina_corpo';
 import { abrigoDeCaidas, caidaMaisPerto, ponteDeCaidas, pontoDeVista, troncoAntigoEm, type FormaCaida, type TipoCaida } from './sim/caidas';
 import { caidaProvavel, cascaDaArvore, galhoDaArvore } from './sim/flora_plano';
 import { DENSIDADE_SUB_BOSQUE_JOGO } from './sim/mapa/preparo';
 import { CHAO_MATA, definirFatorChaoMata } from './sim/chao_mata';
 import { encostaSemPlanta, pesoDaMontanha } from './sim/mapa/montanha';
 import { PAREDOES_NOVOS } from './sim/mapa/relevo_opcao';
-import { MATA_ZONAS, naClareira, pisoDaMata, sombraNaZona } from './sim/mapa/mata_zonas';
+import { naClareira, pisoDaMata, sombraNaZona } from './sim/mapa/mata_zonas';
 import { PARADAS_DA_MATA, lugarDaMata } from './sim/mapa/lugares_mata_zonas';
 import { serraEm } from './sim/mapa/serra';
 import { pedraSoltaEm } from './sim/mapa/chao_pedras';
@@ -1755,6 +1756,7 @@ const mundoDoPerigo: MundoDoPerigo = {
   queimando: queimandoEm,
   chamasAFerem,
   altura: (x, z) => alturaCorpoEm({ x, z }),
+  encosta: (x, z) => mundo?.fatorInclinacao({ x: (x - origemMundo.x) * PX, y: (z - origemMundo.y) * PX }) ?? 1,
   apoio: (x, z) => lajeSob(x, z) ?? 'chao',
   // E4b-1: o lugar de afinidade — mata (copa) do carnívoro, água do herbívoro.
   mata: (x, z) => particulas?.mataEm(x, z) ?? 0,
@@ -1774,7 +1776,7 @@ function quadroDoPerigo(dt: number): void {
   perigoView ??= criarPerigoView(scene, sobrevivencia, mapaJanela.semente);
   const l = localDe(corpo.pos);
   const golpe = perigoView.quadro(dt, {
-    x: l.x, z: l.y, correndo: corpo.correndo(), noAr: corpo.noAr(), invencivel: corpo.invencivel(),
+    x: l.x, z: l.y, correndo: corpo.correndo(), noAr: corpo.noAr() && !corpo.naEncostaPulando(), invencivel: corpo.invencivel(),
     // Sem dar pé para ELA (o filhote nada antes), e fundo demais para o carnívoro entrar.
     escondido: profundidadeAguaDela(l.x, l.y) >= Math.max(profNadoDela(), perigoDadosJson.cacadores.saidas.terreno.agua_m),
     // B43 (c): a corrida máxima dela (fase × traço do E5): o carnívoro corre um pouco menos.
@@ -1861,6 +1863,16 @@ const mundoMicro: MundoMicroView = {
     return melhor;
   },
   bioma: (x, z) => (mapaJanela ? biomaNoPonto(x, z, mapaJanela.semente) : 'planicie'),
+  lago: (x, z) => !!mapaJanela && aguaComBordaEm(x, z, mapaJanela.semente).agua?.tipo === 'lago',
+  // As pedras grandes na água: o peixe se esconde no vão entre duas.
+  pedras: (x, z, raio) => {
+    if (!mundo) return [];
+    const p = simDeMundo(x, z);
+    return colisoresDe(mundo).perto(p, p, raio * PX).filter((c) => c.tipo === 'pedra').map((c) => {
+      const l = localDe(c.a);
+      return { x: l.x, z: l.y, raio: c.raio / PX };
+    });
+  },
   // B51d: a corrente do rio (a desenhada: rápida no meio, parada na beira); fora do rio (lago, poça da várzea), nenhuma.
   corrente: (x, z) => {
     if (!mapaJanela) return null;
@@ -3128,7 +3140,7 @@ for (const [botao, nome, forma] of [['testeColina', 'LEVAR A UMA COLINA', 'colin
     }, 60);
   });
 }
-// LC5 (TELEPORTE › LUGARES): a mata em zonas, uma parada por toque, com a MATA EM ZONAS ligada ou não (para comparar).
+// LC5 (TELEPORTE › LUGARES): a mata em zonas, uma parada por toque.
 {
   const NOME = { bosque: 'NO BOSQUE', borda: 'NA BORDA', clareira: 'NA CLAREIRA', trilha: 'NA TRILHA DE BICHO', velha: 'NA ÁRVORE VELHA' } as const;
   let vez = 0;
@@ -3146,7 +3158,7 @@ for (const [botao, nome, forma] of [['testeColina', 'LEVAR A UMA COLINA', 'colin
       porNoPonto(p.x, p.z);
       corpo.olhar = v2(p.olhar[0], p.olhar[1]);
       rig.yaw = yawAtrasDe(p.olhar);
-      b.textContent = `MATA: ${NOME[parada]}${MATA_ZONAS.ligada ? '' : ' · MATA EM ZONAS DESLIGADA'}`;
+      b.textContent = `MATA: ${NOME[parada]}`;
     }, 60);
   });
 }
@@ -3655,8 +3667,8 @@ function novoWorkerPreparo(): Worker {
   const w = new Worker(new URL('./prefetch_worker.ts', import.meta.url), { type: 'module' });
   // FL1: o fator do chão da mata, antes de qualquer pedido (as mensagens chegam em ordem).
   w.postMessage({ fatorChaoMata: CHAO_MATA.fator });
-  // LC5 e MA4: e a mesma mata e a mesma montanha.
-  w.postMessage({ mataZonas: MATA_ZONAS.ligada, paredoesNovos: PAREDOES_NOVOS.ligada });
+  // MA4: e a mesma montanha.
+  w.postMessage({ paredoesNovos: PAREDOES_NOVOS.ligada });
   return w;
 }
 
@@ -4352,7 +4364,7 @@ function atualizarPegadas(dt: number, dtJogo: number): void {
   pegadasView.atualizar(pipeline.renderer, pegadas.lista, pegadas.versao, c.x, c.z, dt);
 }
 
-const alturaDela = new AlturaDoCorpo();
+const alturaDela = new AlturaDoCorpo(), inclinacaoDela = new InclinacaoDoCorpo();
 /** A altura em que ela se apoia, sem salto ao trocar de apoio (ponte, lâmina, chão). */
 function alturaDoApoio(dt: number, x: number, z: number): number {
   // PT1: no salto entre pedras, da altura de um apoio à do outro, e não a da água embaixo.
@@ -4363,6 +4375,11 @@ function alturaDoApoio(dt: number, x: number, z: number): number {
   const lamina = correSobreAgua() ? laminaEm(x, z) : -Infinity;
   const laje = lajeSob(x, z);
   const apoio: Apoio = lamina > y ? 'lamina' : salto || apoioAltoEm(x, z) !== null ? 'ponte' : laje && y === alturaDaLajeEm(x, z) ? laje : 'chao';
+  const olhar = corpo!.olhar, prof = profNadoDela();
+  // Na encosta o corpo se deita no chão; em cima do tronco, da pedra da travessia e da lâmina, não.
+  const chao = apoio === 'ponte' || apoio === 'lamina' ? null
+    : (px: number, pz: number): number => Math.max(apoio === 'chao' ? -Infinity : alturaDaLajeEm(px, pz), alturaCorpoSemPonte({ x: px, z: pz }, prof));
+  inclinacaoDela.quadro(dt, chao, x, z, olhar.x, olhar.y, corpo!.porte, corpo!.z / PX);
   return alturaDela.quadro(dt, apoio, Math.max(y, lamina), x, z);
 }
 
@@ -4373,9 +4390,9 @@ function syncViews(dt: number, dtReal: number, pausa: boolean): void {
   const visto = corpo.vista(acc / FIXED);
   const local = localDe(visto);
   const chaoY = alturaDoApoio(dt, local.x, local.y);
-  const y = chaoY + visto.z / PX;
+  const y = chaoY + inclinacaoDela.sobe + visto.z / PX;
   world.wolf.root.position.set(local.x, y - world.wolf.foot, local.y);
-  world.wolf.root.rotation.y = Math.PI + Math.atan2(-corpo.olhar.x, -corpo.olhar.y);
+  world.wolf.root.rotation.set(-inclinacaoDela.frente, Math.PI + Math.atan2(-corpo.olhar.x, -corpo.olhar.y), -inclinacaoDela.lado, 'YXZ');
   // ANDAR NÃO É SÓ ROTA (2026-11-29): a inércia de chegada, a perseguição e o
   // VAGAR da autonomia movem o corpo com `emRota()` falso. Antes o clipe caía
   // em Idle e o lobo "travava duro" escorregando pelo chão.
@@ -4405,7 +4422,7 @@ function syncViews(dt: number, dtReal: number, pausa: boolean): void {
   vistaAnterior.y = visto.y;
   // Suaviza a medida: a arrancada e o tranco não dão salto no ritmo do clipe.
   velMarcha += (velPx - velMarcha) * (1 - Math.exp(-Math.max(dt, 0) / 0.12));
-  world.wolf.setMarcha(andando ? ritmoDoLobo(clipe, velMarcha / PX) : 1);
+  world.wolf.setMarcha(andando ? ritmoDoLobo(clipe, velMarcha / PX / inclinacaoDela.noPlano) : 1);
   world.wolf.mixer.update(dt);
   // As patas logo depois do mixer: o pouso e a trava (os ossos já presos
   // para o render e para quem ler os pés depois neste quadro).

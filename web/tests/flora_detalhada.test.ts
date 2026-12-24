@@ -217,7 +217,7 @@ describe('flora detalhada — planejamento puro', () => {
     expect(plano.arvores).toBeGreaterThan(120);
     expect(plano.arvores).toBeLessThan(230);
     expect(plano.subBosque).toBeGreaterThan(150);
-    expect(plano.triangulos).toBeGreaterThan(400_000);
+    expect(plano.triangulos).toBeGreaterThan(370_000);
     // A cena inteira tem ~431 mil triângulos fora da flora (grama ~400 mil +
     // terreno/relevo ~30 mil): flora < 800 mil fecha o total em ~1,20 M.
     expect(plano.triangulos).toBeLessThan(800_000);

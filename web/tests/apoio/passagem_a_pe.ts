@@ -2,7 +2,7 @@ import { alturaProcedural, aguaFixaEm } from '../../src/sim/mapa/relevo';
 
 /**
  * RT8: a praça de `lado` u a partir de `(x0, z0)` vista por quem anda: em cada
- * célula de 0,5 u, se o chão passa de 45° (falésia). `presas` são as células
+ * célula de 0,5 u, se o chão passa de 45° (mais rígido que a falésia do jogo: a passagem é mansa). `presas` são as células
  * de onde não se chega ao maior trecho a pé, nem andando nem saltando uma
  * parede para baixo; `ilhadas`, as que só se alcançam subindo parede. As duas
  * em fração do chão que se anda. A água sustenta: atravessa-se nadando.

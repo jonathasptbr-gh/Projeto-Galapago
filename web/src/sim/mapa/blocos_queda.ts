@@ -35,6 +35,8 @@ const FECHADA = 0.2;
 const COM_ESPIGAO = 0.65;
 /** A altura (u) de cada pedaço do espigão. */
 const PEDACO = 1.7;
+/** Quantas vezes a meia largura dele, e mais um pouco, o bloco alcança em planta. */
+const ESTICADO = 1.6;
 /** Quanto (u) o espigão sai da cortina. */
 const SAI = 0.3;
 /** A altura (u) de queda por ombro de cada lado, e o maior número deles. */
@@ -48,16 +50,31 @@ const EM_VOLTA = Array.from({ length: 12 }, (_, k) => [Math.cos((k * Math.PI) / 
 export const noSeco = (x: number, z: number, r: number, nivel: (x: number, z: number) => number | null): boolean =>
   nivel(x, z) === null && EM_VOLTA.every(([a, b]) => nivel(x + 1.05 * r * a, z + 1.05 * r * b) === null);
 
-/** O bloco passa da água desenhada em algum ponto dela a até `alcance` u? `nivel` lê o ponto `(a, b)` da grade de `PASSO_NA_AGUA`. */
-export function tapaAgua(planos: readonly Plano[], x: number, z: number, alcance: number, nivel: (a: number, b: number) => number | null): boolean {
+/** O bloco passa da água desenhada em algum ponto dela a até `alcance` u? `nivel` lê o ponto `(a, b)` da grade de `PASSO_NA_AGUA`. Com `rente`, a pedra da margem pode entrar um passo da grade na água, se dali em diante ainda há mais dois. */
+export function tapaAgua(planos: readonly Plano[], x: number, z: number, alcance: number, nivel: (a: number, b: number) => number | null, rente = false): boolean {
   // Numa grade fixa do mundo: quem lê a água pode guardá-la.
   for (let b = Math.ceil((z - alcance) / PASSO_NA_AGUA); b * PASSO_NA_AGUA <= z + alcance; b++) for (let a = Math.ceil((x - alcance) / PASSO_NA_AGUA); a * PASSO_NA_AGUA <= x + alcance; a++) {
     const alto = altoDoBloco(planos, a * PASSO_NA_AGUA, b * PASSO_NA_AGUA);
     if (alto === -Infinity) continue;
     const agua = nivel(a, b);
-    if (agua !== null && alto > agua) return true;
+    if (agua !== null && alto > agua && !(rente && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([p, q]) => nivel(a + p, b + q) === null && nivel(a - p, b - q) !== null && nivel(a - 2 * p, b - 2 * q) !== null))) return true;
   }
   return false;
+}
+
+/** A parte da largura da água que fica livre em qualquer ponto da queda. */
+const LIVRE = 0.55;
+/** Tira os blocos que, somados, fechariam a água numa seção dela: primeiro o que mais tapa. */
+function abrir(blocos: Bloco[], secoes: readonly (readonly (readonly [number, number, number])[])[]): Bloco[] {
+  let ficam = blocos;
+  for (const secao of secoes) for (;;) {
+    const tapa = ficam.map((b) => secao.reduce((q, [x, z, nivel]) => q + (altoDoBloco(b.planos, x, z) > nivel ? 1 : 0), 0));
+    const fechados = secao.filter(([x, z, nivel]) => ficam.some((b) => altoDoBloco(b.planos, x, z) > nivel)).length;
+    if (fechados <= (1 - LIVRE) * secao.length) break;
+    const pior = tapa.indexOf(Math.max(...tapa));
+    ficam = ficam.filter((_, i) => i !== pior);
+  }
+  return ficam;
 }
 
 export function blocosDaQueda(q: Queda, onde: LugarDaQueda, semente: number): Bloco[] {
@@ -82,6 +99,8 @@ export function blocosDaQueda(q: Queda, onde: LugarDaQueda, semente: number): Bl
   const ponha = (familia: Familia, porte: number, pose: Pose, tom: number): void => {
     if (onde.passo(pose.x, pose.z) < Math.max(pose.largo, pose.fundo) + 0.9) return;
     const formas = FORMAS[familia], { planos, alcance } = assentar(formas[Math.floor(h() * formas.length)], pose, onde.chao, false);
+    // O que se estica até o chão, deitado, viraria uma viga.
+    if (alcance > ESTICADO * Math.max(pose.largo, pose.fundo) + 0.9) return;
     out.push({
       porte, lugar: 'queda', familia, pose, x: pose.x, z: pose.z, raio: Math.max(pose.largo, pose.fundo), i: i0 + 7 * out.length, j: j0, planos, alcance, verde: 0, tom: tom * (0.92 + 0.16 * h()), encostados: [],
     });
@@ -150,5 +169,14 @@ export function blocosDaQueda(q: Queda, onde: LugarDaQueda, semente: number): Bl
     const y = nivel === null ? onde.chao(p.x, p.z) + 0.5 * r : nivel + 0.12 + 0.28 * h(), giro = h() * Math.PI * 2;
     ponha(h() < 0.7 ? 'matacao' : 'bloco', r > 0.5 ? 1 : 0, { x: p.x, y, z: p.z, dx: Math.cos(giro), dz: Math.sin(giro), deita: 0.4 * (h() - 0.5), tomba: 0.4 * (h() - 0.5), largo: r, fundo: r * (0.8 + 0.4 * h()), alto: r, desce: Math.max(0.3, y - fundo(p.x, p.z, r)) + 0.3 }, MOLHADA);
   }
-  return out;
+  const secoes: (readonly [number, number, number])[][] = [];
+  for (let ao = -1.5; ao <= comprida + 2.5; ao += 0.4) {
+    const secao: (readonly [number, number, number])[] = [], { meia } = em(ao, 0);
+    for (let lado = -meia - 0.4; lado <= meia + 0.4; lado += 0.2) {
+      const p = em(ao, lado), nivel = onde.nivel(p.x, p.z);
+      if (nivel !== null) secao.push([p.x, p.z, nivel]);
+    }
+    if (secao.length) secoes.push(secao);
+  }
+  return abrir(out, secoes);
 }

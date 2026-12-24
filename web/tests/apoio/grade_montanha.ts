@@ -51,15 +51,16 @@ export function gradeDaMontanha(semente: number, m: { x: number; z: number }): G
   // 4 MB por semente: quem chama guarda o resultado, não as alturas.
   alturas.delete(chaveDoMundo(semente));
   const T = N * N * 2, limite = Math.tan((REGRA_RELEVO.andarMaxGraus * Math.PI) / 180);
+  // O penhasco é forma do mapa: mais de 45°, seja qual for a encosta que se sobe a pé.
   // 0: falésia; 1: anda; 2: pedra que barra. Triângulo 0, o de cima da diagonal; 1, o de baixo.
   const chao = new Uint8Array(T);
   let nucleo = 0, ingreme = 0;
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
     const a = H[j * n + i], b = H[j * n + i + 1], c = H[(j + 1) * n + i], d = H[(j + 1) * n + i + 1];
-    const g0 = Math.hypot(b - a, d - b) * 2 <= limite, g1 = Math.hypot(d - c, c - a) * 2 <= limite, k = (j * N + i) * 2;
-    if (g0) chao[k] = 1;
-    if (g1) chao[k + 1] = 1;
-    if (Math.hypot(x0 + i / 2 - m.x, z0 + j / 2 - m.z) < NUCLEO) { nucleo += 2; ingreme += Number(!g0) + Number(!g1); }
+    const g0 = Math.hypot(b - a, d - b) * 2, g1 = Math.hypot(d - c, c - a) * 2, k = (j * N + i) * 2;
+    if (g0 <= limite) chao[k] = 1;
+    if (g1 <= limite) chao[k + 1] = 1;
+    if (Math.hypot(x0 + i / 2 - m.x, z0 + j / 2 - m.z) < NUCLEO) { nucleo += 2; ingreme += Number(g0 > 1) + Number(g1 > 1); }
   }
   const na = (x: number, z: number): number => {
     const u = (x - x0) * 2, v = (z - z0) * 2, i = Math.min(N - 1, Math.max(0, Math.floor(u))), j = Math.min(N - 1, Math.max(0, Math.floor(v)));

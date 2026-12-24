@@ -67,7 +67,7 @@ Arquivos: `sim/mapa/serra.ts`, `sim/mapa/zonas_serra.ts`, `sim/mapa/grade_memo.t
 ## Montanha
 
 Arquivos: `sim/mapa/montanha.ts`, `sim/mapa/blocos_pedra.ts`, `sim/mapa/blocos_queda.ts`, `sim/mapa/cobertura_montanha.ts`, `sim/mapa/paredoes.ts`, `sim/mapa/passagens_montanha.ts`, `sim/mapa/pedras_montanha.ts`, `sim/mapa/formacoes_montanha.ts`, `sim/mapa/lugares_montanha.ts`
-Arquivos: `sim/mapa/rochas_montanha.ts`, `sim/mapa/cachoeiras.ts`, `sim/pedra_malha.ts`, `sim/rocha_gasta.ts`, `rocha_montanha_view.ts`
+Arquivos: `sim/mapa/rochas_montanha.ts`, `sim/mapa/mato_da_pedra.ts`, `sim/mapa/cachoeiras.ts`, `sim/pedra_malha.ts`, `sim/rocha_gasta.ts`, `rocha_montanha_view.ts`
 
 Uma montanha por semente, de ~120 u, longe do começo do jogo. O plano do bioma inteiro está no [conceito](../conceito/montanha.md).
 - **Lugar** (`primeiraMontanha`): o encontro de três divisores mais perto da origem cujo disco de `RAIO_MACICO` não toca as 3×3 bacias do início. Os rios nascem nela e descem aos lagos do pé.
@@ -79,10 +79,10 @@ Uma montanha por semente, de ~120 u, longe do começo do jogo. O plano do bioma 
   - **Nascente:** se o caminho passa por chão mais baixo que o destino ou volta a subir mais de `LOMBADA`, o rio nasce depois dali. Dois rios não correm lado a lado (`encontroDosRios`): o que encosta no principal deságua nele, e o que encosta em outro não nasce.
   - **Vale** (`medirVale`): o nível fica abaixo dos dois lados (`cavarVale`, `CAVA_LADO`), e o corte diminui com a distância até `FIM_DO_VALE`; onde o chão ainda é baixo, a margem se ergue e desce mansa por fora.
   - **Cachoeiras** (`cachoeirasDoRio`): o rio desce em poços ligados por quedas. Por montanha, dezenas de 1 a 4,5 u, de 1 a 7 de 6 a 15 u e, rara, uma maior; entre duas há sempre um trecho plano. A cortina é branca e mais larga que o rio, com um poço ao pé.
-  - **Rocha da queda** (`pedrasDaCachoeira`): soleira de lajes de lado a lado na borda, sem barrar, e blocos no poço; na larga, pedras que dividem a cortina; de `COM_OMBROS` para cima, ombros. Em volta, laje rachada (`rochaDaCachoeira`). Com MONTANHA DE PEDRA são blocos (`blocosDaQueda`).
+  - **Rocha da queda** (`pedrasDaCachoeira`): soleira de lajes de lado a lado na borda, sem barrar, e blocos no poço; na larga, pedras dividem a cortina; de `COM_OMBROS` para cima, ombros. Em volta, laje rachada. Com MONTANHA DE PEDRA, `blocosDaQueda`: metade da largura livre.
   - **Lagos do alto** (`lagosDoAlto`): onde o rio é manso, na parte alta, ele alarga num lago plano de 4 a 9,5 u de raio e 1 a 2 u de fundo, de 3 a 12 por montanha. A água para nele e sai pela outra ponta.
 - **Pedras** (`pedrasDaMontanha`), feitas em código (`pedra_malha.ts`), por zona: parede, pé, borda, patamar e sopé. As soltas têm [forma única](arte.md#pedras-soltas), e a partir de `GRANDE` só com apoio; o cascalho vem em punhados raros. As da água têm [desenho próprio](agua.md#margem-na-montanha).
-- **Afloramento:** na parede, a rocha grande é a própria parede que sobressai, com 80 a 90% do volume enterrado. No granito, costelas a prumo; na rocha em camadas, prateleiras deitadas. Onde a parede vira ou acaba, encolhe ou não nasce. Com MONTANHA DE PEDRA, dá lugar aos blocos.
+- **Afloramento:** na parede, a rocha grande é a própria parede que sobressai, com 80 a 90% do volume enterrado. Granito: costelas a prumo; em camadas: prateleiras. Com MONTANHA DE PEDRA, dá lugar aos blocos; a margem ganha pedra miúda, e o capim nasce nas juntas (`matoDoBloco`).
 - **Volta** (`abrirPassagens`): onde a parede fecharia um patamar maior que o recanto do pulo, o degrau some numa faixa. O plano da montanha (1,5 a 3 s) sai de um Worker próprio logo após o boot e vai às outras threads (`receberFormas`).
 - **Duas rochas** (`granitoDoRelevo`): uma linha que ondula entre os gigantes separa o granito (contrafortes, matacões, fendas a prumo) da rocha em camadas (ressaltos deitados, blocos). Forma, pedra e cor leem a mesma conta.
 - **Formações** (`formacoesDaMontanha`): um a três pináculos de 5 a 10 u por cume e um ou dois arcos por onde se passa. Com MONTANHA DE PEDRA o arco é um portão da trilha e o pináculo se finca entre os blocos. São uma lista só; a laje e a saliência, muitas, saem por célula.
@@ -105,10 +105,10 @@ Arquivos: `sim/mundo.ts`
 
 A regra está em `regra`, dentro de [`relevo.json`](../../dados/relevo.json); [`mundo.ts`](../../web/src/sim/mundo.ts) a aplica.
 
-- **Encosta:** até `lento_de_graus` a marcha é cheia; daí a `andar_max_graus` cai aos poucos até `fator_lento`.
+- **Encosta:** até `lento_de_graus` a marcha é cheia; daí a `andar_max_graus`, quase a pique, ela sobe e desce, e a velocidade ao longo do chão cai aos poucos até `fator_lento` (`fatorInclinacao`). Os bichos freiam igual.
 - **Falésia** (acima de `andar_max_graus`): não se entra nela andando, nem subindo nem descendo: a regra é da inclinação do chão. Quem já está nela (pouso, empurrão) só sai descendo ou de lado.
-- **Pulo:** pousa até `pulo_sobe` acima do ponto de saída e desce qualquer altura; nunca pousa na falésia.
 - **Pulo na MONTANHA:** `desceDemais` recusa a descida maior que `puloDesce` e a que acaba num chão de menos de `recantoDaMontanha` u² cercado de falésia ou apertado (`folga`): o salto para antes, na borda, e o bote já nasce mirando ali (`alvoDoBote`).
+- **Pulo:** pousa até `pulo_sobe` acima do ponto de saída, ou aonde a reta se suba a pé (`sobeDemais`), e desce qualquer altura; nunca pousa na falésia.
 - **Água** é andável, com vau e nado, e a funda sustenta: ali o leito não barra ([água](agua.md#água-simulada)). Fora da janela não se anda.
 
 ## Streaming dos chunks

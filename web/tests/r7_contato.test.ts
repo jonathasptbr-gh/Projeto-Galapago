@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import acoesJson from '../../dados/acoes.json';
 import terrenosJson from '../../dados/terrenos.json';
 import { Corpo, type Defs } from '../src/sim/corpo';
@@ -6,7 +6,7 @@ import {
   CONTATO_DADOS, type Colisor, colisoresDaFlora, colisoresDe, decidir, distanciaAoEixo, limitesDoPorte,
 } from '../src/sim/contato';
 import { arvoreBatida } from '../src/sim/derrubar';
-import { type ObjetoMapa, type Terrenos, Mundo } from '../src/sim/mundo';
+import { type ObjetoMapa, type Terrenos, Mundo, REGRA_RELEVO } from '../src/sim/mundo';
 import { criarCampoNiveis } from '../src/sim/niveis';
 import { Rng } from '../src/sim/rng';
 import { type Vec2, v2 } from '../src/sim/vec';
@@ -315,6 +315,11 @@ describe('R7 — colisores da flora', () => {
 });
 
 describe('R7 — degrau do relevo', () => {
+  // O degrau é um corte a pique; a treliça mais fina ainda o desenha a 50–67°, que ela já sobe a pé.
+  const teto = REGRA_RELEVO.andarMaxGraus;
+  beforeAll(() => { REGRA_RELEVO.andarMaxGraus = 45; });
+  afterAll(() => { REGRA_RELEVO.andarMaxGraus = teto; });
+
   const LARG = 16;
   const GRAMA = Array.from({ length: 4 }, () => ','.repeat(LARG));
   /** Degrau de `dh` m em x = 5–5,1 células (falésia). */
