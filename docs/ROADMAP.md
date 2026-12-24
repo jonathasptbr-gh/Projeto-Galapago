@@ -34,6 +34,7 @@ Os relatados pelo operador e os defeitos que as sessões acham; cada um sai da t
 | B103 | a perna da filhote estica como elástico ao andar, também no plano, e mais na encosta (visto em ensaio, com meio porte): o ritmo do clipe e o limite da trava da pata (`trava_max`) não seguem o porte. No adulto sobra pouco, só em parede de ~70°: passo descendo na diagonal e galope de lado | criatura | aberto |
 | B104 | a lâmina de capim que a rajada solta no ar (`soltarGrama`) ainda usa a paleta crua da estação, sem mancha, mata nem luz do chão: a mesma falta que o B100 corrigiu no vento do pulo (`lugarDaPeca`) | vento visível | aberto |
 | B105 | na passagem, a dobra salta num quadro quando nasce uma amostra nova da passada (a cada 0,3 u): na grama alta e, por herança, na flor; flor quase na linha do corpo pode trocar de lado | passagem | a olhar no aparelho |
+| B106 | planta baixa da mata, de folhas pequenas, escuras e pontudas, sem galho nem haste que as segure: as folhas parecem soltas no ar, há bastante tempo (operador, com foto). Espécie a confirmar; suspeita: azevinho | flora | aberto, sem pressa |
 
 ## Esqueleto — o jogo em versão crua (Agora)
 
