@@ -27,6 +27,7 @@ describe('PN1: o capim nas juntas da rocha', () => {
           expect(Math.abs(dentroDoBloco(c.planos, [t.x, t.y, t.z]))).toBeLessThan(0.05);
           pior = Math.max(pior, Math.min(terra, vizinho));
           altos.push(t.alto);
+          expect(LONGE_DO_RELEVO.nivel(t.x, t.z, s) ?? -Infinity).toBeLessThan(t.y);
         }
       }
     }
