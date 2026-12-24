@@ -79,12 +79,17 @@ describe('MA4: pináculos e arcos', () => {
     }
   });
 
-  it.each([[100, 0], [100, 1], [103, 0], [103, 1]])('semente %i, metade %i: nem o sub-bosque nasce dentro do pé de uma formação', (s, metade) => {
+  // Em quartos: no runner lento do CI a metade passava do prazo.
+  it.each([100, 103].flatMap((s) => [0, 1, 2, 3].map((q) => [s, q])))('semente %i, quarto %i: nem o sub-bosque nasce dentro do pé de uma formação', (s, quarto) => {
     MONTANHA.ligada = true;
-    for (const f of formacoesDaMontanha(s).filter((_, i) => i % 2 === metade)) {
+    const minhas = formacoesDaMontanha(s).filter((_, i) => i % 4 === quarto);
+    expect(minhas.length).toBeGreaterThan(0);
+    for (const f of minhas) {
       const { mapa, veg } = janelaComVegetacao(s, Math.round((f.x - 40) / 16) * 16, Math.round((f.z - 40) / 16) * 16, DENSIDADE_ARVORES_JOGO);
+      // A pedra da própria montanha pode encostar no pé; a do sub-bosque, não.
+      const dela = new Set(pedrasDaMontanha(f.x - 60, f.z - 60, f.x + 60, f.z + 60, s, chaoDe(s)).map((p) => `${p.x},${p.z}`));
       const dentro = planejarFlora(mapa, veg, resumoDaFlora(floraDoJogo()), { alturaChao: chaoDe(s) }).itens
-        .filter((i) => (i.malha.startsWith('Rochas_') || i.tipo === 'tronco_caido' || i.tipo === 'galho') && noPeDaFormacao(i.x, i.z, s, 0.3));
+        .filter((i) => ((i.malha.startsWith('Soltas_') && !dela.has(`${i.x},${i.z}`)) || i.tipo === 'tronco_caido' || i.tipo === 'galho') && noPeDaFormacao(i.x, i.z, s, 0.3));
       expect(dentro.map((i) => i.malha)).toEqual([]);
     }
   }, 40_000);
@@ -155,8 +160,8 @@ describe('MA4: desligada, o mundo é o de sempre', () => {
       h.str(i.malha);
       h.arr([i.x, i.y, i.z, i.giro, ...i.escala, i.cor]);
       expect(i.pes).toBeUndefined();
-      // PT1b: só a pedra da água leva tinta fora da montanha.
-      if (!/^(Quebradas|Lavadas|Calhaus)_/.test(i.malha)) expect(i.tinta).toBeUndefined();
+      // Fora da montanha, só a pedra solta e a da água levam tinta.
+      if (!/^(Soltas|Quebradas|Lavadas|Calhaus)_/.test(i.malha)) expect(i.tinta).toBeUndefined();
     }
     return h.valor;
   };

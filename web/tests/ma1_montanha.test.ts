@@ -244,7 +244,7 @@ describe('MA1: o que muda na regra', () => {
     const { mapa, veg } = janelaComVegetacao(42, Math.round((pe.x - 40) / 16) * 16, Math.round((pe.z - 40) / 16) * 16, DENSIDADE_ARVORES_JOGO);
     const { itens } = planejarFlora(mapa, veg, resumoDaFlora(floraDoJogo()), { alturaChao: chao });
     const nome = (p: string) => itens.filter((i) => i.tipo === 'rocha' && i.malha.startsWith(p));
-    const cascalho = nome('Cascalhos'), barra = [...nome('Matacoes'), ...nome('Blocos'), ...nome('Rochedos')].filter((i) => !i.solta);
+    const cascalho = nome('Cascalhos'), barra = nome('Soltas').filter((i) => !i.solta);
     expect(cascalho.length).toBeGreaterThan(50);
     expect(barra.length).toBeGreaterThan(10);
     expect(colisoresDaFlora(cascalho)).toEqual([]);

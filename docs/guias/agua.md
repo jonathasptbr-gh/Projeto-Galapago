@@ -330,8 +330,8 @@ Arquivos: `sim/mapa/margem_montanha.ts`, `sim/mapa/travessias_montanha.ts`, `sim
 
 - **Pedras** (`pedrasDaAgua`, em `pedras_montanha.ts`): a que passa de `BARRA_DE` barra, e entre duas delas sobra `VAO_LIVRE`: sempre há por onde beber. As menores ela pisa, e não fazem espuma. As pedras comuns da beira não nascem ali, fora o anel da nascente; a moita da beira também não.
 - **Rochas no meio da água:** ocasionais, mais comuns na corrente. O topo sai da água, barram e entram na lista de obstáculos, que lhes dá espuma e rastro.
-- **A rocha na água,** dentro e fora da montanha: `quebrada` na água calma e na margem, `lavada` (quina comida) na corrente forte e no poço da cachoeira, e `calhau` na média, quatro desenhos por tipo de [rocha](mundo.md#montanha).
-  - Vizinhas não repetem o desenho, salvo entre uma queda e a margem ou outra queda: a de maior sorteio escolhe antes (`desenhoNaDisputa`).
+- **A rocha na água,** dentro e fora da montanha: `quebrada` na água calma e na margem, `lavada` (quina comida) na corrente forte e no poço da cachoeira, e `calhau` na média. Quatro proporções por tipo de [rocha](mundo.md#montanha), e as faces de cada uma são [só dela](arte.md#pedras-soltas).
+  - Vizinhas não repetem a proporção, salvo entre uma queda e a margem ou outra queda: a de maior sorteio escolhe antes (`desenhoNaDisputa`).
   - A cor da instância leva a rocha da malha e o nível da água (`tintaDaPedraDaAgua`): o shader da rocha escurece até um palmo acima dele e põe limo na linha, menos na corrente forte.
   - Todas as de um chunk são uma malha só, montada no Worker (`fundirPedras`): uma chamada de desenho, com a tinta por vértice.
   - **Miúdas** (`grupoDePedras`): de 3 a 8 em volta da pedra do meio da água, da grande sozinha na margem, da travessia e da margem de onde ela parte, mais rio acima; uma em quatro fica no fundo. Não barram, não fazem espuma e ficam fora do caminho dela.

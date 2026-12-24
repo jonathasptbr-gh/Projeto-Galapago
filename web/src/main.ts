@@ -1442,7 +1442,7 @@ function pedrasAltasPerto(pos: { x: number; y: number }): PedraAlta[] {
   const m = mapaJanela!, chao = alturasDaCamera.chao, out: PedraAlta[] = [];
   for (const c of colisoresDe(mundo!).perto(pos, pos, PEDRA_PERTO * PX)) {
     if (c.tipo !== 'pedra' || c.altura < PEDRA_ALTA) continue;
-    const x = c.a.x / PX + origemMundo.x, z = c.a.y / PX + origemMundo.y, de = chao(x, z);
+    const x = (c.a.x + c.b.x) / 2 / PX + origemMundo.x, z = (c.a.y + c.b.y) / 2 / PX + origemMundo.y, de = chao(x, z);
     out.push({ x, z, raio: c.raio / PX, de, ate: de + c.altura });
   }
   if (!m.montanha) return out;

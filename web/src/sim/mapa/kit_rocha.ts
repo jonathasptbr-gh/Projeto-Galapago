@@ -6,7 +6,7 @@
  * Puro; roda no Worker. O alfa da cor diz ao shader o que o vértice é: 255 é
  * laje; daí para baixo, rocha do kit, e quanto dela é verde (`alfaDoKit`).
  */
-import { TOM_MEDIO } from '../pedra_malha';
+import { TOM_MEDIO } from '../pedra_peca';
 import { clamp01 } from '../rng';
 
 /** O alfa do vértice do kit com `verde` (0..1) de musgo ou capim. O shader lê de volta (`rocha_montanha_view`). */

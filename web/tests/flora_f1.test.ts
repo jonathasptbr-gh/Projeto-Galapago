@@ -7,10 +7,11 @@ import { validarFlora, type FloraAsset } from '../src/flora_detalhada';
 import { troncoDaCaida } from '../src/sim/arvore_deitada';
 import { planejarFlora, variantesDaEspecie } from '../src/sim/flora_plano';
 import { gerarVegetacaoDaJanela, origemDoSelo } from '../src/mundo_chunks';
+import { malhasDePedra } from '../src/sim/pedra_malha';
 import floraJson from '../public/data/flora.json';
 import f1Json from '../public/data/flora_f1.json';
 
-const CONGELADA = floraJson as unknown as FloraAsset;
+const CONGELADA = { ...floraJson, meshes: { ...malhasDePedra(), ...floraJson.meshes } } as unknown as FloraAsset;
 const F1 = validarFlora(f1Json);
 const UNIDA: FloraAsset = { meshes: { ...CONGELADA.meshes, ...F1.meshes } };
 

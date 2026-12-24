@@ -25,7 +25,8 @@ const FAMILIAS: readonly Familia[] = ['coluna', 'bloco', 'matacao'];
 /** Um plano de normal `(x, y, z)` a `d` da origem. */
 const plano = (x: number, y: number, z: number, d: number): Plano => { const l = Math.hypot(x, y, z); return { n: [x / l, y / l, z / l], d: d / l }; };
 
-function criar(familia: Familia, k: number): Forma {
+/** A forma `k` da família: cada número dá uma, sem fim (`pedra_unica`); a montanha usa as `FORMAS`. */
+export function criarForma(familia: Familia, k: number): Forma {
   const h = (q: number): number => hash2(k, q, S + 100 * FAMILIAS.indexOf(familia)), sorte = (q: number, a: number, b: number): number => a + (b - a) * h(q);
   const lado = h(0) < 0.5 ? -1 : 1, planos: Plano[] = [];
   if (familia === 'coluna') {
@@ -56,7 +57,7 @@ function criar(familia: Familia, k: number): Forma {
   return { planos };
 }
 
-export const FORMAS: Readonly<Record<Familia, readonly Forma[]>> = Object.fromEntries(FAMILIAS.map((f) => [f, Array.from({ length: DE_CADA }, (_, k) => criar(f, k))])) as unknown as Record<Familia, Forma[]>;
+export const FORMAS: Readonly<Record<Familia, readonly Forma[]>> = Object.fromEntries(FAMILIAS.map((f) => [f, Array.from({ length: DE_CADA }, (_, k) => criarForma(f, k))])) as unknown as Record<Familia, Forma[]>;
 
 export interface Pose {
   /** O meio do alto. */

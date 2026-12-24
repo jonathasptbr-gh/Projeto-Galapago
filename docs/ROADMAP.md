@@ -5,7 +5,7 @@ Lista única do que fazer, só com o vivo; é a tela do operador. O método est�
 ## Agora
 
 - **Prioridade:** a meta de folga. O operador roda o MAPA DE TESTES no aparelho; a DO1 corta o que ele mostrar. Agora: a água na tempestade, o chão da montanha e os engasgos da corrida.
-- **Em andamento:** rochas novas no resto do jogo (RC1, na SN1), subida de barrancos (BG2) e publicação rápida (PB1).
+- **Em andamento:** subida de barrancos (BG2) e publicação rápida (PB1).
 - **Próximas vagas:** ES1 (escalada), SM1 (sons) e FC1 (modo foco). **Depois, nesta ordem (operador):** barrancos com volume (RT8b), LC6, LC7, LC9 e LC12, LC17, LC13 a LC16, AC11b e AC9b.
 - As 13 decisões da caça: aprovadas como recomendadas.
 - **Varredura de prova**, uma vez, por volta de 2027-01-22, até US$ 50: as áreas que mais mudaram, revisadas por inteiro, com quem tente derrubar cada achado. Limpo: bem menos que 3 achados por mil linhas e nenhum tipo que o gate barra. Erro repetido: trocar a regra que falhou, não somar outra.
@@ -29,8 +29,10 @@ Os relatados pelo operador e os defeitos que as sessões acham; cada um sai da t
 |---|-----|------|--------|
 | B58 | o socorro da borda, aquecido no boot, deixa a memória da 1ª janela residente no Worker (~9–16 MB contra ~1,1 MB ocioso); se o registro mostrar peso, encerrar e recriar após minutos sem uso | coordenador de janelas | a observar |
 | B84 | rio em cima de crista na coroa em volta da montanha: quase todo corrigido pela montanha de pedra; em 2 de 10 sementes resta um ponto, a 541–548 u do cume, com até 1 u: semente 2, em (-1070, -484), e semente 1, em (-271, -1064) | água, relevo | aberto |
-| B98 | a mesma pilha de lajes repetida na mesma tela, no campo e na serra; a quantidade está boa (operador) | rocha | no RC1 (SN1) |
 | B99 | na chuva, a casca de lama sobe 5 cm sobre o chão inteiro: cobre o verde entre os fios da grama e alisa a terra da trilha; ler a máscara de grama ali e nas pegadas. Muda a chuva no jogo todo: fotos antes | clima, desenho | aberto |
+| B100 | a folha que o vento do pulo levanta sai com cor diferente da grama e das folhas do lugar (operador); devia ler a cor dali, com bioma, mancha e estação | clima, flora | aberto |
+| B101 | andando de lado numa encosta, o corpo tomba com o chão, como aranha na parede (operador): de frente ele segue a subida; de lado fica quase a prumo, e as pernas compensam, a de cima dobrada e a de baixo esticada | criatura | aberto |
+| B102 | travadas: o cenário vivo (`vida_cenario`) prepara plantas e bichos num quadro só ao trocar de janela e ao voltar ao jogo; e o salto para a montanha congela na câmera e nele. Repartir em quadros ou levar ao Worker | desempenho | aberto; o salto, na MA4 |
 
 ## Esqueleto — o jogo em versão crua (Agora)
 
@@ -46,10 +48,12 @@ Na ordem, com o "sim" do operador; em paralelo, só lotes sem arquivos em comum.
 
 | # | item | o que entrega |
 |---|------|---------------|
+| FL1 | **Flor que se afasta** | a flor do campo se inclina de leve quando ela passa, e volta (operador) |
+| LC5b | **Trilha de terra real** | cor da terra do lugar, menos lama, e só escura na chuva; pedrinha em 3D e as folhas de verdade do chão, verdes ou marrons pela estação, no lugar das desenhadas; a raiz segue desenho (operador); imagem antes |
 | SM1 | **Revisão dos sons** | todos os áudios revistos (passos, água, vozes de fundo no vento ou no rio) e os que faltam, como o vento do pulo; cada um para ouvir em TESTAR SONS |
 | ES1 | **Escalada** | três alturas fixas (anda, pula, agarra e puxa), traço que mostra o arco do pulo e o ponto em que não passa, fiel ao caminho, apoio igual ao topo desenhado ([núcleo](conceito/nucleo.md#escalada-decidido-pelo-operador)); antes do foco; opção desligada |
 | FC1 | **Modo foco** | parar o dedo no desenho acinzenta a tela e marca comida, água, abrigo, perigo e rastro nas cores das barras ([núcleo](conceito/nucleo.md#modo-foco-decidido-pelo-operador)); opção desligada |
-| RC1 | **Rochas novas no resto do jogo** | as famílias, os portes e a mistura da montanha de pedra levados ao campo, às margens, à mata e à serra; nenhuma rocha repetida na mesma cena, medido; sem subir o custo |
+| RC1b | **As `Rochas_*` fora do asset** | ninguém mais as planta, e elas ainda são baixadas e aquecidas: tirar de `flora.json` e `flora_estilo.json` |
 | CP1 | **Câmera próxima: o que falta** | movimento e arbusto colado na câmera ([estudo](estudos/camera-perspectiva/README.md)) |
 | AC11b | **Modo Artístico: cortes** | o modo econômico: pintura com formas, cores e materiais da cena mudados antes do passe; os cortes C1–C12 do [estilo](conceito/estilo.md#cortes-do-modo-artístico); toda mecânica de jogo visível (frutos em destaque). Depois da fila do Natural |
 | AC9b | **Instância em 2 `vec4`** | no lugar da matriz de instância; mexe em todo patch que lê a matriz |

@@ -31,7 +31,7 @@ const ORCAMENTO = 12000;
 /** Folga (u) acima do topo: na planta, o que o shader e a copa simples põem além da malha; no chão e na pedra, só a neve e a lama. */
 const FOLGA_PLANTA = 2;
 const FOLGA_FIRME = 0.5;
-const FIRME = /^(?:terreno_gerado|pedra-chao|sombra-moita-beira|flora:(?:Rochedos|Blocos|Matacoes|Rochas)_\d+)$/;
+const FIRME = /^(?:terreno_gerado|pedra-chao|sombra-moita-beira|flora:Pedras_da_agua)$/;
 /** A altura (u) que conta para o giro da luz quando a sombra sai do chão conhecido. */
 const ALTURA_SEM_FIM = 60;
 /** Instância mais larga que isto (u) é cortada em células; a menor vale pela caixa dela. */
