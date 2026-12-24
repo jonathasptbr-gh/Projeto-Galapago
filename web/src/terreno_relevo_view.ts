@@ -190,19 +190,10 @@ export function geometriaTerrenoRelevo(c: ChunkRelevo): THREE.BufferGeometry {
   let normais = c.normais;
   const solo = PAREDOES_NOVOS.ligada ? soloDaMontanha(campo.origem[0], campo.origem[1], campo.largura, campo.altura, r, c.semente) : null;
   if (solo) {
-    // Onde há rocha, o chão não se desenha; na borda ele entra por baixo do bloco, à altura do caminho.
-    const { vivo, alto } = solo, fica: number[] = [];
-    for (let i = 0; i < total; i++) if (vivo[i] !== 1 && alto[i] === alto[i]) pos[i * 3 + 1] = alto[i] - 0.03;
-    for (let k = 0; k < indices.length; k += 3) if (vivo[indices[k]] || vivo[indices[k + 1]] || vivo[indices[k + 2]]) fica.push(indices[k], indices[k + 1], indices[k + 2]);
-    if (fica.length < indices.length) {
-      indices = Uint16Array.from(fica);
-      const g = new THREE.BufferGeometry();
-      g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-      g.setIndex(new THREE.BufferAttribute(indices, 1));
-      g.computeVertexNormals();
-      const novas = g.getAttribute('normal').array;
-      normais = Float32Array.from(c.normais, (v, i) => (vivo[Math.floor(i / 3)] && !cercado(vivo, lado, Math.floor(i / 3)) ? novas[i] : v)) as typeof c.normais;
-    }
+    // O chão que se desenha é o miolo: os blocos por cima dele têm a malha deles.
+    const { alto } = solo;
+    for (let i = 0; i < total; i++) if (alto[i] === alto[i]) pos[i * 3 + 1] = alto[i];
+    normais = Float32Array.from(c.normais, (v, i) => (alto[Math.floor(i / 3)] === alto[Math.floor(i / 3)] ? solo.normais[i] : v)) as typeof c.normais;
   }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
@@ -239,11 +230,6 @@ export function geometriaTerrenoRelevo(c: ChunkRelevo): THREE.BufferGeometry {
   return geo;
 }
 
-/** Todos os cantos em volta de `i` são chão vivo? */
-function cercado(vivo: Uint8Array, lado: number, i: number): boolean {
-  for (const d of [-1, 1, -lado, lado, -lado - 1, lado + 1]) if (vivo[i + d] === 0) return false;
-  return true;
-}
 
 /** A malha do terreno de um chunk (o material é o do chão, compartilhado). */
 export function malhaTerrenoRelevo(c: ChunkRelevo, material: THREE.Material): THREE.Mesh {

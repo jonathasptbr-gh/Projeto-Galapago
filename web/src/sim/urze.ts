@@ -8,7 +8,7 @@ import { sorteio } from './rng';
 import { cruz, mul, soma, sub, unit, type V3 } from './v3';
 import { climaEm } from './mapa/beira_plantas';
 import { MONTANHA, pesoDaMontanha, somaDaMontanha } from './mapa/montanha';
-import { TOPO_GRAMADO, caminhoEm, pedraEm } from './mapa/montanha_pedra';
+import { INGREME, caminhoEm, pedraEm, quedaDoMiolo } from './mapa/montanha_pedra';
 import { LONGE_DO_RELEVO } from './mapa/relevo';
 import { PAREDOES_NOVOS } from './mapa/relevo_opcao';
 import { hash2, ruidoValor, smoothstep } from './mapa/ruido';
@@ -111,13 +111,12 @@ const CAMPO_ALTO: readonly [number, number] = [0.02, 0.25];
 const S_URZE = 60013;
 
 /** Na montanha de pedra ela cobre também o pé da rocha: até onde (u) dela, a faixa do ruído das manchas dali, o lado (u) delas e a altura (u) em que acaba. */
-const NO_PE_DA_ROCHA = { ate: 1.7, limiar: [0.42, 0.56], lado: 9, alto: [70, 95], trilha: 1.5 } as const;
+const NO_PE_DA_ROCHA = { ate: 3, limiar: [0.34, 0.5], lado: 9, alto: [70, 95], trilha: 1.5 } as const;
 
 /** Quanto (0..1) o ponto é tapete de urze no pé da rocha; negativo na trilha e em cima da rocha nua. */
 function noPeDaRocha(x: number, z: number, semente: number): number {
   const p = pedraEm(x, z, semente, LONGE_DO_RELEVO), r = NO_PE_DA_ROCHA;
-  if (p.bloco) return p.solta || p.bloco.verde < TOPO_GRAMADO ? -1 : 0;
-  if (p.solta || caminhoEm(x, z, semente, LONGE_DO_RELEVO).meio < r.trilha) return -1;
+  if (p.bloco || quedaDoMiolo(x, z, semente, LONGE_DO_RELEVO) > INGREME || caminhoEm(x, z, semente, LONGE_DO_RELEVO).meio < r.trilha) return -1;
   const junto = [0, 1, 2, 3, 4, 5].some((k) => pedraEm(x + r.ate * Math.cos(k * 1.047), z + r.ate * Math.sin(k * 1.047), semente, LONGE_DO_RELEVO).bloco);
   return junto ? smoothstep(r.limiar[0], r.limiar[1], ruidoValor(x / r.lado, z / r.lado, S_URZE + 9 + semente)) * (1 - smoothstep(r.alto[0], r.alto[1], somaDaMontanha(x, z, semente))) : 0;
 }

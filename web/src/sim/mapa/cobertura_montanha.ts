@@ -13,7 +13,7 @@ import { sal } from './campo';
 import { ALCANCE_MARGEM, margemDaMontanha, margemPodeChegar, semGramaNaMargem, type MargemMontanha } from './margem_montanha';
 import { MONTANHA, chaveDoMundo, pesoDaMontanha, somaDaMontanha } from './montanha';
 import { PAREDOES_NOVOS } from './relevo_opcao';
-import { TOPO_GRAMADO, caminhoEm, pedraEm } from './montanha_pedra';
+import { INGREME, caminhoEm, encostaDePedra, pedraEm, quedaDoMiolo } from './montanha_pedra';
 import { LONGE_DO_RELEVO, distanciaDaAguaDoRelevo } from './relevo';
 import { clamp01, ruidoValor, smoothstep } from './ruido';
 
@@ -107,24 +107,17 @@ export function subidaDaVegetacao(altura: number): number {
   return clamp01((altura - RAREIA[0]) / (RAREIA[1] - RAREIA[0]));
 }
 
-/** Nos paredões novos o chão deitado segura mais solo: o patamar é verde. */
-const SOLO_NO_PATAMAR = 0.12;
+/** Na montanha de pedra: a partir de que queda (u/u) do miolo a grama rareia e some, e a altura (u) em que o patamar deixa de ser verde. */
+const GRAMA_NA_QUEDA: readonly [number, number] = [0.55, INGREME];
+const VERDE_ATE: readonly [number, number] = [64, 92];
 
-/** Até onde (u) o chão da malha sobe junto do bloco, e o desnível (u) entre dois topos gramados que a grama ainda cobre. */
-const JUNTO_DO_BLOCO = 0.3;
-const EMENDA = 0.32;
-/** Quanto do pé do bloco é grama; o resto é terra. */
-const NO_PE = 0.86;
-
-/** Na montanha de pedra: 0 é chão vivo, 1 é rocha nua (ou encosta nela), 2 é topo gramado, longe da quina, e 3 é o chão vivo no pé do bloco. */
-function naPedra(x: number, z: number, semente: number): 0 | 1 | 2 | 3 {
-  const aqui = pedraEm(x, z, semente, LONGE_DO_RELEVO), verde = !!aqui.bloco && aqui.bloco.verde > TOPO_GRAMADO;
-  if (aqui.solta || (aqui.bloco && !verde)) return 1;
-  for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-    const q = pedraEm(x + a * JUNTO_DO_BLOCO, z + b * JUNTO_DO_BLOCO, semente, LONGE_DO_RELEVO);
-    if (verde ? Math.abs(q.alto - aqui.alto) > EMENDA : q.bloco) return verde ? 1 : 3;
-  }
-  return verde ? 2 : 0;
+/** Na montanha de pedra: quanto (0..1) do ponto é grama, fora do caminho; o resto é rocha. Negativo onde ela não manda. */
+function gramaNoPatamar(x: number, z: number, semente: number): number {
+  const { bloco, miolo } = pedraEm(x, z, semente, LONGE_DO_RELEVO);
+  if (bloco) return 0;
+  if (encostaDePedra(x, z, semente, LONGE_DO_RELEVO) < 0.15) return -1;
+  const s = sal(S_MANCHA, semente) + 5, falta = 0.65 * ruidoValor(x / 6, z / 6, s) + 0.35 * ruidoValor(x / 1.7, z / 1.7, s + 1);
+  return (1 - smoothstep(GRAMA_NA_QUEDA[0], GRAMA_NA_QUEDA[1], quedaDoMiolo(x, z, semente, LONGE_DO_RELEVO))) * smoothstep(-0.12, 0.12, 1 - smoothstep(VERDE_ATE[0], VERDE_ATE[1], miolo) - 0.9 * falta);
 }
 
 /** A cobertura no ponto, dada a altura (u) e a inclinação (graus) do chão ali. Escreve em `saida`. */
@@ -140,12 +133,11 @@ export function coberturaDoChao(
     saida.terra = saida.pedra = saida.rocha = 0;
     return saida;
   }
-  const pedra = PAREDOES_NOVOS.ligada ? naPedra(x, z, semente) : 0;
-  if (pedra) {
-    saida.rocha = pedra === 1 ? 1 : 0;
-    saida.grama = pedra === 2 ? 1 : pedra === 3 ? NO_PE : 0;
-    saida.terra = pedra === 3 ? 1 - NO_PE : 0;
-    saida.pedra = 0;
+  const patamar = PAREDOES_NOVOS.ligada && somaDaMontanha(x, z, semente) > 0 ? gramaNoPatamar(x, z, semente) : -1;
+  if (patamar >= 0) {
+    saida.grama = patamar;
+    saida.rocha = 1 - patamar;
+    saida.terra = saida.pedra = 0;
     return saida;
   }
   const u = subidaDaVegetacao(altura), s = sal(S_MANCHA, semente);
@@ -154,7 +146,7 @@ export function coberturaDoChao(
   const largo = ruidoValor(gx / 21, gz / 21, s), medio = ruidoValor(gz / 7.3, gx / 7.3, s + 1);
   const lugar = smoothstep(0.2, 0.8, 0.42 * largo + 0.34 * medio + 0.24 * fino);
   const falta = FALTA[0] + (FALTA[1] - FALTA[0]) * u ** FALTA_CURVA - abrigo(x, z, semente) * smoothstep(0, 0.12, u);
-  const solo = smoothstep(falta - FRANJA, falta + FRANJA, PAREDOES_NOVOS.ligada ? lugar + SOLO_NO_PATAMAR * (1 - u) * (1 - smoothstep(16, 28, graus)) : lugar);
+  const solo = smoothstep(falta - FRANJA, falta + FRANJA, lugar);
   const torto = GRAUS_RUIDO * (0.6 * medio + 0.4 * fino - 0.5), fim = GRAMA_GRAUS[0] + (GRAMA_GRAUS[1] - GRAMA_GRAUS[0]) * u + torto;
   let rocha = smoothstep(ROCHA_GRAUS[0], ROCHA_GRAUS[1], graus - torto);
   let grama = solo * (1 - smoothstep(fim - 7, fim + 2, graus)) * (1 - rocha), lavada = 0, barro = 0;

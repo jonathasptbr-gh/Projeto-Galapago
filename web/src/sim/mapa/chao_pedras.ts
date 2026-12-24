@@ -18,7 +18,7 @@ import { comBlocos, malhaDasLajes, type LoteLajes } from './laje_malha';
 import { lajesNaArea, sobreALaje, type Laje } from './lajes_montanha';
 import { MONTANHA, RAIO_MACICO, pesoDaMontanha, primeiraMontanha } from './montanha';
 import { pedraDoChunk } from './malha_pedra';
-import { pedraEm } from './montanha_pedra';
+import { INGREME, pedraEm, quedaDoMiolo } from './montanha_pedra';
 import { PAREDOES_NOVOS } from './relevo_opcao';
 import { PAREDE } from './pedras_montanha';
 import { LONGE_DO_RELEVO, aguaComBordaEm, aguaPodeTocarArea, rampaDoRelevo } from './relevo';
@@ -237,7 +237,7 @@ export function pedrasDoChunk(
         // A grade tremida: as pedras não se amontoam nem deixam buraco grande.
         const px = x + ((q % VAGAS) - 0.25 + 1.5 * h(1)) / VAGAS, pz = z + (Math.floor(q / VAGAS) - 0.25 + 1.5 * h(2)) / VAGAS;
         // Sob os blocos do paredão ninguém os vê.
-        if ((lajes.length && naLaje(lajes, px, pz)) || (PAREDOES_NOVOS.ligada && monte && pedraEm(px, pz, semente, LONGE_DO_RELEVO).bloco)) continue;
+        if ((lajes.length && naLaje(lajes, px, pz)) || (PAREDOES_NOVOS.ligada && monte && (pedraEm(px, pz, semente, LONGE_DO_RELEVO).bloco || quedaDoMiolo(px, pz, semente, LONGE_DO_RELEVO) > INGREME))) continue;
         const c = cobertura(px, pz, ler(solo, px, pz), ler(encosta, px, pz), ler(seco, px, pz));
         // Perto da lâmina a grade de 1 u não basta: vale a água no ponto.
         const naGrade = ler(seco, px, pz), agua = beira && naGrade > -MARGEM_FUNDO - 0.6 && naGrade < 1.2 ? aguaComBordaEm(px, pz, semente) : null;
