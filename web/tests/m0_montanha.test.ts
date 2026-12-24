@@ -36,14 +36,15 @@ afterEach(() => {
 });
 
 describe('M0: a primeira montanha', () => {
-  it.each(SEMENTES)('semente %i: desligada depois de ligada, o lugar dela volta a ser o de sempre (é o que deixa os testes comparar os dois mundos)', (s) => {
+  // É o que deixa os testes comparar os dois mundos. Em quadrantes: a rocha fria custa por área.
+  it.each(SEMENTES.flatMap((s) => [0, 1, 2, 3].map((q) => [s, q])))('semente %i, quadrante %i: desligada depois de ligada, o lugar dela volta a ser o de sempre', (s, q) => {
     MONTANHA.ligada = false;
-    const m = primeiraMontanha(s);
-    const antes = amostra(m.x, m.z, 60, 40, s);
+    const m = primeiraMontanha(s), ler = (): number[] => amostra(m.x, m.z, 300, 40, s, (x, z) => (x < m.x ? 0 : 1) + (z < m.z ? 0 : 2) === q);
+    const antes = ler();
     MONTANHA.ligada = true;
-    expect(amostra(m.x, m.z, 60, 40, s)).not.toEqual(antes);
+    expect(ler()).not.toEqual(antes);
     MONTANHA.ligada = false;
-    expect(amostra(m.x, m.z, 60, 40, s)).toEqual(antes);
+    expect(ler()).toEqual(antes);
   });
 
   // A 617871687 já entrou 6 u nelas, por uma quina entre dois pontos da borda.
