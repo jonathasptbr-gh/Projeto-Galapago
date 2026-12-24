@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 import { semDesenho } from './sem_desenho.mjs';
 
@@ -131,11 +132,24 @@ test('MAPA DE TESTES: roteiro curto, volta ao save intacto e repetível', async 
   expect(await page.evaluate(() => JSON.parse(window.__GALAPAGO__.registro()).mapa_testes.estado)).toBe('fim');
   await expect(page.locator('#mapaTestesTela')).toContainText('DO PIOR AO MELHOR');
   await expect(page.locator('#mapaTestesTela #mapaTestesCopiar')).toHaveText('COPIAR RESULTADO');
+  // BAIXAR RESULTADO entrega em arquivo o mesmo texto do copiar.
+  const baixarIgualAoCopiar = async () => {
+    await page.evaluate(() => { navigator.clipboard.writeText = async (t) => { window.__copiado = t; }; });
+    await page.locator('#mapaTestesCopiar').click();
+    const [arquivo] = await Promise.all([page.waitForEvent('download'), page.locator('#mapaTestesBaixar').click()]);
+    expect(arquivo.suggestedFilename()).toMatch(/^galapago-mapa-testes-.+-\d{4}-\d\d-\d\d-\d\dh\d\dm\d\d\.json$/);
+    expect(arquivo.suggestedFilename()).toContain(m.versao);
+    expect(readFileSync(await arquivo.path(), 'utf8')).toBe(await page.evaluate(() => window.__copiado));
+    expect(JSON.parse(await page.evaluate(() => window.__copiado)).mapa_testes.medidas).toEqual(m.medidas);
+    await expect(page.locator('#mapaTestesBaixar')).toHaveText('BAIXADO: VEJA EM DOWNLOADS');
+  };
+  await baixarIgualAoCopiar();
   await page.evaluate(() => document.getElementById('mapaTestesFechar').click());
   await expect(page.locator('#mapaTestesTela')).toHaveCount(0);
   // Reabre em ⚙ › MEDIÇÃO E TESTES.
   await page.evaluate(() => document.getElementById('mapaTestesResultado').click());
   await expect(page.locator('#mapaTestesTela')).toHaveCount(1);
+  await baixarIgualAoCopiar();
 
   await test.step('duas rodadas: as mesmas posições, climas e horas', async () => {
     const b = await rodar();
