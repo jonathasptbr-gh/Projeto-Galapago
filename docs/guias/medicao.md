@@ -157,4 +157,4 @@ A que nasce desligada, ou é escolha visual, diz no comentário o que espera: `[
 | `prepasseCartoes`, `prepasseCopasT3`, `recorteFloraTela`, `nitidezFinal` | ligadas | só etapa |
 | `floraIndexadaTela` | ligada | medir com `tools/captura/id_triangulos.mjs` |
 | `copaVentoNoVertice`, `campoVentoArvores`, `copaSombraCincoAmostras`, `aguaPocasComRaio`, `sombraJunco` | ligadas | só medição: a etapa as desliga |
-| `pocasPorMudanca`, `raioPorBloco` | desligadas | escolhas na água: [poças](agua.md#linha-dágua-e-poças) e [reflexo](agua.md#reflexo) |
+| `pocasPorMudanca` | desligada | escolha na água: [poças](agua.md#linha-dágua-e-poças) |

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { DISTANCIA_LONGE } from './controls';
 
 /**
- * DO1 — RAIO DO REFLEXO POR BLOCO (`OTIM.raioPorBloco`; guia em `docs/guias/agua.md#reflexo`).
+ * DO1 — RAIO DO REFLEXO POR BLOCO (guia em `docs/guias/agua.md#reflexo`; a imagem igual à do raio inteiro, em `e2e/agua_raio.spec.mjs`).
  *
  * O raio do reflexo por tela (A3) anda até 16 passos por pixel, e na água
  * aberta quase nenhum acerta. Aqui, um passe do tamanho da tela em blocos de

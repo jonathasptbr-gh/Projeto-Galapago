@@ -87,11 +87,6 @@ export const TESTES_LIGA_DESLIGA: readonly TesteLigaDesliga[] = [
     ler: () => OTIM.pocasPorMudanca, escrever: (on) => { OTIM.pocasPorMudanca = on; },
   },
   {
-    // DO1: o raio do reflexo na água pula os trechos em que não há o que acertar; a imagem é a mesma.
-    botao: 'testeRaioBloco', nome: 'REFLEXO POR BLOCO', param: 'raioPorBloco', chave: 'galapago-teste-raio-por-bloco-do1',
-    ler: () => OTIM.raioPorBloco, escrever: (on) => { OTIM.raioPorBloco = on; },
-  },
-  {
     // LC2: a serra coberta: capim baixo, urze, zimbro, pedra que aflora em fiadas, castelos de pedra e árvores tortas de vento.
     botao: 'testeSerraViva', nome: 'SERRA VIVA', param: 'serraViva', chave: 'galapago-teste-serra-viva-lc2',
     ler: () => SERRA_VIVA.viva, escrever: (on) => { SERRA_VIVA.viva = on; },

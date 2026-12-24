@@ -61,6 +61,8 @@ test.beforeEach(async ({ page }) => {
   assertRendered = async () => {
     await expect.poll(() => page.evaluate(() => window.__GALAPAGO__?.pipeline.getStats().calls ?? 0), {
       message: 'O renderer real deve emitir draw calls; boot com canvas vazio não passa',
+      // O primeiro quadro desenhado depois de uma troca já passou de 45 s no runner.
+      timeout: 180_000,
     }).toBeGreaterThan(0);
     expect(await page.evaluate(() => ({
       lost: window.__GALAPAGO__.pipeline.renderer.getContext().isContextLost(),
@@ -372,7 +374,9 @@ test('cenário preparado cruza a borda pelo loop e consome o prefetch real', asy
   expect(pegada.janelaNova).toBe(true);
   expect(pegada.maior, 'pegadas da área comum atravessam a troca de janela').toBeGreaterThan(0);
   await assertRendered();
-  // A rota atravessa a troca e termina (~2,5 células, ~6 quadros; o runner já desenhou a 9 s/quadro).
+  // A rota atravessa a troca e termina (~2,5 células, ~6 quadros). Daqui em diante só se confere estado:
+  // sem desenhar, a lentidão do runner (já passou de 30 s por quadro) não decide.
+  await desenhar(page, false);
   await expect.poll(() => page.evaluate(() => window.__GALAPAGO__.corpo.emRota()), {
     message: 'a rota do cenário do shift termina depois da troca',
     timeout: 180_000,

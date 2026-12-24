@@ -390,7 +390,7 @@ export function copiarFundoAgua(
         f.alvoProf.width === alvo.width && f.alvoProf.height === alvo.height) {
       renderer.copyTextureToTexture(alvo.depthTexture, f.profundidade);
       blocosDoRaio.uAguaBlocos.value = 0;
-      if (OTIM.raioPorBloco && camera) {
+      if (camera) {
         const modo = MODOS_REFLEXO[reflexoModo];
         atualizarBlocosDoRaio(renderer, f.profundidade, alvo.width, alvo.height, cameraDoRaio(), {
           passos: modo.passos, alcance: modo.alcance, calma: 1 - (1 - CALMA_NITIDA) * luzAgua.uAguaRefNitidez.value,

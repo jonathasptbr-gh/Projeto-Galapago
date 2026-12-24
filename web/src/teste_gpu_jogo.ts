@@ -92,7 +92,6 @@ const CHAVES_OTIM = [
   'prepasseCopasT3', 'sombraPresaAoMundo', 'laminaMinima', 'cartaoAjustado', 'ordemOpacos', 'nitidezFinal',
   'mediumpFragmento', 'sombraJunco', 'copaVentoNoVertice', 'copaSombraCincoAmostras', 'campoVentoArvores',
   'aguaPocasComRaio',
-  'raioPorBloco',
 ] as const;
 
 /** Esconde os objetos da cena que `filtro` aceita; o desfazer devolve o `visible` de cada um. */
@@ -210,7 +209,6 @@ function etapasDaAgua(ctx: ContextoTesteGpu): EtapaGpu[] {
     'agua-sem-pocas': pocas,
     'agua-pocas-so-ceu': pocas && raio,
     'agua-reflexo-ceu': raio,
-    'agua-raio-blocos': raio,
   };
   const todas: EtapaGpu[] = [
     {
@@ -231,12 +229,6 @@ function etapasDaAgua(ctx: ContextoTesteGpu): EtapaGpu[] {
       id: 'agua-reflexo-ceu',
       rotulo: 'água: reflexo só do céu (sem o raio na cena, AC16)',
       aplicar: perfilCom((p) => [p.refracaoAgua, p.causticas, 'ceu', p.fluidezAgua]),
-    },
-    {
-      // O contrário do que está ligado: desligado hoje, o negativo é o ganho dos blocos.
-      id: 'agua-raio-blocos',
-      rotulo: OTIM.raioPorBloco ? 'água: o raio do reflexo sem os blocos (DO1)' : 'água: o raio do reflexo por bloco (DO1)',
-      aplicar: () => trocarOtim({ raioPorBloco: !OTIM.raioPorBloco }),
     },
   ];
   return todas.filter((e) => vale[e.id] ?? true);
