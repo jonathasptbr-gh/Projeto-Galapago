@@ -201,7 +201,7 @@ Cada caçador vive num lugar e ataca por um **motivo que se lê na postura e no 
 - **Herbívoro de manada:** maior, pardo, com chifres e a manada em volta, junto da água.
 - Aparecem a uma distância que a deixa fora da área deles (`lugar_m`), e somem quando ela se afasta do lugar. Às vezes têm cria ali.
 - **Filhotes e manada** (`Cacadores.grupos`) andam em volta do lugar. Se ele foge ou morre, correm dela. Ele e o grupo só surgem e somem fora da vista: seguido ou encurralado, segue fugindo; na volta vêm andando de lá.
-- **Contornar** (`moverContornando`, também da presa): olha à frente e segue por um lado até a reta abrir de verdade. A parede íngreme (`parede`) também não é chão para eles; quem ficou em cima de uma sai descendo. A encosta (`encosta`) os freia como a ela, menos no golpe.
+- **Contornar** (`moverContornando`, também da presa): olha à frente e segue por um lado até a reta abrir de verdade. A parede íngreme (`parede`) também não é chão para eles; quem ficou em cima sai descendo. A `encosta` os freia como a ela, menos no golpe, que a acerta nos saltos dali.
 - **Área:** em volta do lugar ele age; fora dela, recua e a ignora. O carnívoro faminto caça um pouco além.
 
 | motivo | o que se vê |
