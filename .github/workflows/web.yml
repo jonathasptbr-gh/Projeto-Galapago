@@ -1,11 +1,11 @@
 name: Web
 
 # Um só fluxo (etapa 2, 2026-12-02). O gate completo — tools/testes.sh:
-# guardiões dos docs e do código + testes + build — roda UMA vez; o build que os e2e
-# aprovam é o mesmo que vai para o GitHub Pages, carimbado com o SHA em
-# version.json. Substitui o par web.yml + pages.yml, que repetia teste/build e
-# não rodava o guardião. Jobs: gate ‖ testes ‖ build → e2e → publicar, que exige
-# todos verdes. Push só de documentação roda só o guardião.
+# guardiões dos docs e do código + testes + build — roda UMA vez; o build que o e2e
+# rápido testa é o mesmo que vai para o GitHub Pages, carimbado com o SHA em
+# version.json. Jobs: gate ‖ testes ‖ (build → e2e rápido) → publicar, que exige
+# esses verdes; os e2e lentos correm à parte (lentos.yml) e não seguram o
+# site. Push só de documentação roda só o guardião.
 on:
   push:
     branches: [main]
@@ -25,8 +25,8 @@ permissions:
 jobs:
   # Push só de documentação (tools/so_docs.sh) não muda o jogo: roda só o
   # guardião dos docs e não publica nada. O site segue no último código
-  # aprovado, e quem publica um commit de código é só o run dele, com os e2e
-  # dele verdes (DS19: antes o push de docs levava junto o código em teste).
+  # aprovado, e quem publica um commit de código é só o run dele, com o e2e
+  # rápido dele verde (DS19: antes o push de docs levava junto o código em teste).
   mudancas:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -44,10 +44,8 @@ jobs:
           if [ "$GITHUB_EVENT_NAME" = push ]; then so_docs=$(tools/so_docs.sh "$ANTES" "$GITHUB_SHA"); fi
           echo "so_docs=$so_docs" | tee -a "$GITHUB_OUTPUT"
 
-  # Divisão de 2026-12-17: o job único (gate + bench + e2e em série) levava
-  # 17–25 min de 35 e o sombra_teto tinha saído do CI. Agora o gate e o build
-  # correm lado a lado; os e2e se repartem em jobs, todos sobre o MESMO build
-  # (o artefato `web-dist`), que é o que vai para o Pages — só com tudo verde.
+  # O gate e o build correm lado a lado; o e2e rápido testa o MESMO build (o artefato
+  # `web-dist`) que vai para o Pages. Os lentos refazem o build do mesmo commit.
   gate:
     needs: mudancas
     runs-on: ubuntu-24.04
@@ -96,7 +94,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        parte: [1, 2, 3]
+        parte: [1, 2, 3, 4, 5, 6]
     steps:
       - uses: actions/checkout@v7
         with:
@@ -115,9 +113,9 @@ jobs:
       - name: Suíte ${{ matrix.parte }}/${{ strategy.job-total }}
         run: tools/testes.sh suite --shard=${{ matrix.parte }}/${{ strategy.job-total }}
 
-  # O build que os e2e testam e o Pages publica (~1 min). O gate refaz o
+  # O build que o e2e rápido testa e o Pages publica (~1 min). O gate refaz o
   # `pnpm build` por conta própria (é parte do tools/testes.sh), mas o
-  # artefato sai daqui: assim os e2e não esperam o vitest.
+  # artefato sai daqui: assim o e2e rápido não espera o vitest.
   build:
     needs: mudancas
     if: needs.mudancas.outputs.so_docs != 'true'
@@ -127,108 +125,26 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - uses: pnpm/action-setup@v4
-        with:
-          version: 11
-      - uses: actions/setup-node@v4
-        with:
-          node-version-file: .nvmrc
-          cache: pnpm
-          cache-dependency-path: web/pnpm-lock.yaml
-      - name: Instalar
-        working-directory: web
-        run: pnpm install --frozen-lockfile
-      - name: Build
-        working-directory: web
-        run: pnpm build
-      - name: Carimbar a revisão no build
-        run: |
-          # O build já gravou {"versao":"0.S.P"}; o carimbo soma o SHA.
-          VERSAO=$(node -p "require('./web/dist/version.json').versao")
-          case "$VERSAO" in *.dev) echo "versão sem número no CI: $VERSAO"; exit 1;; esac
-          printf '{"versao":"%s","sha":"%s","run":%s,"ref":"%s"}\n' \
-            "$VERSAO" "$GITHUB_SHA" "$GITHUB_RUN_NUMBER" "$GITHUB_REF_NAME" > web/dist/version.json
-          cat web/dist/version.json
-      # O mesmo artefato serve aos e2e, ao Pages e à revisão de PR.
-      - name: Artefato do build
-        uses: actions/upload-artifact@v7
-        with:
-          name: web-dist
-          path: web/dist
-          retention-days: 7
-          if-no-files-found: error
+      # O mesmo artefato serve ao e2e rápido, ao Pages e à revisão de PR.
+      - uses: ./.github/actions/build
 
-  # Os e2e repartidos pelo tempo de cada teste (tools/e2e_partes.mjs), todos sobre o
-  # mesmo build: teste novo entra sozinho na parte mais leve. São 8, mais os 3
-  # da suíte; a conta roda 20 jobs ao mesmo tempo, então dois runs juntos esperam um pouco.
-  e2e:
+  # O que segura a publicação além do gate, da suíte e do build: o jogo abre e desenha, anda pelo
+  # toque, troca de janela, traz a versão certa e o aparelho consegue atualizar (`RAPIDOS`).
+  rapido:
     needs: build
-    name: e2e (${{ matrix.parte }})
+    name: e2e rápido
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
-    strategy:
-      fail-fast: false
-      matrix:
-        parte: [1, 2, 3, 4, 5, 6, 7, 8]
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v4
+      - uses: ./.github/actions/e2e
         with:
-          version: 11
-      - uses: actions/setup-node@v4
-        with:
-          node-version-file: .nvmrc
-          cache: pnpm
-          cache-dependency-path: web/pnpm-lock.yaml
-      - name: Instalar
-        working-directory: web
-        run: pnpm install --frozen-lockfile
-      # O Chromium do Playwright só muda com a versão do pacote (lockfile).
-      - name: Cache do Chromium do Playwright
-        id: chromium
-        uses: actions/cache@v4
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ hashFiles('web/pnpm-lock.yaml') }}
-      - name: Instalar Chromium do Playwright
-        if: steps.chromium.outputs.cache-hit != 'true'
-        working-directory: web
-        run: pnpm exec playwright install chromium
-      # A imagem do runner já traz as bibliotecas (tem o Chrome). O `apt` só entra se faltar
-      # alguma: com o espelho lento ele levou 11 min e derrubou o run.
-      - name: Dependências do sistema do Chromium
-        working-directory: web
-        run: |
-          binarios=$(find ~/.cache/ms-playwright -type f \( -name chrome -o -name chrome-headless-shell -o -name headless_shell \))
-          test -n "$binarios"
-          faltam=$(ldd $binarios | grep 'not found' || true)
-          if [ -z "$faltam" ]; then echo 'nada a instalar'; exit 0; fi
-          echo "$faltam"
-          pnpm exec playwright install-deps chromium
-      - name: Baixar o build
-        uses: actions/download-artifact@v5
-        with:
-          name: web-dist
-          path: web/dist
-      - name: E2E ${{ matrix.parte }}/${{ strategy.job-total }} (sobre o build do job build)
-        run: |
-          node tools/e2e_partes.mjs ${{ matrix.parte }}/${{ strategy.job-total }} > "$RUNNER_TEMP/parte.txt"
-          cd web
-          pnpm exec playwright test --test-list "$RUNNER_TEMP/parte.txt"
-      - name: Evidências do navegador em caso de falha
-        if: failure()
-        uses: actions/upload-artifact@v7
-        with:
-          name: playwright-falha-${{ matrix.parte }}
-          path: |
-            web/test-results/
-            web/playwright-report/
-          retention-days: 7
-          if-no-files-found: ignore
+          lista: rapidos
+          nome: rapido
 
   publicar:
-    needs: [gate, testes, build, e2e]
-    # Job pulado ou vermelho antes deste (push só de docs, e2e que falhou) o pula.
+    needs: [gate, testes, build, rapido]
+    # Job pulado ou vermelho antes deste (push só de docs, teste que falhou) o pula. Os lentos ficam de fora.
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 15

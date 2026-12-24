@@ -16,6 +16,7 @@ import { SELO_RELEVO, aplicarEdicoes } from '../src/sim/mapa/edicao_relevo';
 import { campoGramaAlta } from '../src/sim/mapa/grama_alta';
 import { crescerDaGramaNaArea, margemDaGramaNaArea } from '../src/sim/mapa/grama_chunk';
 import { aguaComBordaEm } from '../src/sim/mapa/relevo';
+import { porteDaSerra } from '../src/sim/mapa/zonas_serra';
 import { PREPARO_PLANTAS, criarCenarioVivoView, type MundoCenaView } from '../src/cenario_vivo_view';
 import type { JogadorMicro } from '../src/sim/microfauna';
 import type { Agua } from '../src/sim/agua';
@@ -182,8 +183,8 @@ describe('AC19 — a grama da beira por ponto', () => {
       const ref = margemDaGramaNaArea(x0, z0, 32, 32, SEMENTE_MUNDO);
       if (!ref) continue;
       const nova = crescerDaGramaNaArea(x0, z0, 32, 32, SEMENTE_MUNDO), alta = campoGramaAlta(SEMENTE_MUNDO);
-      // R27: a grama alta soma ao fator da margem, menos onde a margem encurta a grama.
-      const esperado = (x: number, z: number): number => { const k = ref.crescer(x, z); return k < 1 ? k : Math.max(k, alta(x, z)); };
+      // R27: a grama alta soma ao fator da margem, menos onde a margem encurta a grama; na serra vale ainda o porte das zonas.
+      const esperado = (x: number, z: number): number => { const m = ref.crescer(x, z), k = m < 1 ? m : Math.max(m, alta(x, z)); return k <= 0.45 ? k : Math.max(0.45, k * porteDaSerra(x, z, SEMENTE_MUNDO)); };
       expect(nova.lidos()).toBe(0);
       let naBeira = 0;
       for (let i = 0; i < 400; i++) {

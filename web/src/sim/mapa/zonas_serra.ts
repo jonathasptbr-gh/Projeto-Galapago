@@ -1,17 +1,17 @@
 /**
- * SERRA NOVA: a charneca do vento — o desenho da serra baixa de fora da
+ * As zonas da serra: a charneca do vento — o desenho da serra baixa de fora da
  * montanha por uma ordem só. O vento de sempre (`rumoDoVento`) manda: a rocha
  * aflora em degraus atravessados a ele (`bancadas_serra`), e a partir de cada
  * degrau, para sotavento, vêm o abrigo (zimbro, giesta, mirtilo, framboesa), o
  * urzal, o capim dourado e a relva curta que sobe até o degrau seguinte. O chão
  * é todo vestido: uma planta cede à outra, nunca à terra nua.
  *
- * Puro em `(x, z, semente)`. Só vale com `SERRA_VIVA.nova`.
+ * Puro em `(x, z, semente)`.
  */
 import { sal } from './campo';
-import { ENTRE_FIADAS, expostoEm, naFiada, serraPorCima, umidoEm } from './serra_viva';
+import { ENTRE_FIADAS, expostoEm, naFiada, serraPorCima, umidoEm } from './serra';
 import { trechoAbriga } from './bancadas_serra';
-import { chaveDoMundo } from './montanha';
+import { GradeMemo, NO_DA_SERRA } from './grade_memo';
 import { hash2, ruidoValor, smoothstep } from './ruido';
 
 /** Comprimento (u) de um trecho de degrau com o vão que o separa do vizinho, e o do degrau (u): sempre sobra passagem. */
@@ -48,8 +48,24 @@ export interface Zonas {
   relva: number;
 }
 
+const guardadas = new GradeMemo(NO_DA_SERRA, 5, (x, z, semente, saida, o) => {
+  const q = zonasNoPonto(x, z, semente);
+  saida[o] = q.d;
+  saida[o + 1] = q.abrigo;
+  saida[o + 2] = q.urze;
+  saida[o + 3] = q.dourado;
+  saida[o + 4] = q.relva;
+});
+
 /** O que o vento e a rocha fazem do ponto. */
-export function zonasDaSerra(x: number, z: number, semente: number, saida: Zonas = { d: 0, abrigo: 0, urze: 0, dourado: 0, relva: 0 }): Zonas {
+export function zonasDaSerra(x: number, z: number, semente: number): Zonas {
+  const i = x / NO_DA_SERRA, k = z / NO_DA_SERRA;
+  if (!Number.isInteger(i) || !Number.isInteger(k)) return zonasNoPonto(x, z, semente);
+  const o = guardadas.no(i, k, semente), v = guardadas.dados;
+  return { d: v[o], abrigo: v[o + 1], urze: v[o + 2], dourado: v[o + 3], relva: v[o + 4] };
+}
+
+function zonasNoPonto(x: number, z: number, semente: number): Zonas {
   const { t, w } = naFiada(x, z, semente), k = Math.floor(w / ENTRE_FIADAS), d = w - k * ENTRE_FIADAS, i = Math.floor(t / TRECHO), s = sal(S_ZONA, semente);
   const degrau = trechoAbriga(k, i, semente) ? degrauDoTrecho(k, i, semente) : null;
   const atras = degrau ? 1 - smoothstep(degrau.meia - 0.4, degrau.meia + 0.9, Math.abs(t - degrau.t)) : 0;
@@ -61,53 +77,25 @@ export function zonasDaSerra(x: number, z: number, semente: number, saida: Zonas
   // O urzal é mais cheio no meio do caminho entre dois degraus; o ruído largo o parte em mantos com beira.
   const meio = smoothstep(0.8, 3, torto) * (1 - smoothstep(8, 11, torto));
   const urze = smoothstep(0.43, 0.56, 0.58 * largo + 0.28 * medio + 0.14 * fino + 0.16 * (meio - 0.5) - 0.35 * smoothstep(0.35, 0.8, umido) - 0.2 * relva - 0.12 * abrigo);
-  saida.d = d;
-  saida.abrigo = abrigo;
-  saida.urze = urze;
-  saida.relva = relva * (1 - urze);
-  saida.dourado = (1 - urze) * (1 - 0.7 * relva) * (1 - 0.8 * abrigo) * (1 - smoothstep(0.25, 0.7, umido)) * smoothstep(0.25, 0.6, 0.6 * medio + 0.4 * (1 - largo));
-  return saida;
+  const dourado = (1 - urze) * (1 - 0.7 * relva) * (1 - 0.8 * abrigo) * (1 - smoothstep(0.25, 0.7, umido)) * smoothstep(0.25, 0.6, 0.6 * medio + 0.4 * (1 - largo));
+  return { d, abrigo, urze, dourado, relva: relva * (1 - urze) };
 }
 
-const aqui: Zonas = { d: 0, abrigo: 0, urze: 0, dourado: 0, relva: 0 };
+/** O porte e o dourado do capim pela mesma grade, que cada fio pergunta os dois. */
+const doCapim = new GradeMemo(NO_DA_SERRA, 2, (x, z, semente, saida, o) => {
+  const serra = serraPorCima(x, z, semente);
+  saida[o] = 1;
+  saida[o + 1] = 0;
+  if (serra <= 0) return;
+  const q = zonasDaSerra(x, z, semente);
+  saida[o] = 1 + serra * (0.12 * q.dourado + 0.1 * q.abrigo - 0.42 * q.relva - 0.4 * q.urze - 0.1);
+  saida[o + 1] = serra * (0.35 + 0.65 * q.dourado) * (1 - 0.7 * q.abrigo) * (1 - 0.6 * smoothstep(0.3, 0.8, umidoEm(x, z, semente)));
+});
 
-/** Nó da grade do capim (u): o porte e o dourado se leem por cima dela, que cada fio pergunta os dois. */
-const GRADE_DO_CAPIM = 0.5;
-const nosDoCapim = new Map<number, readonly [number, number]>();
-let mundoDoCapim = Number.NaN;
-
-/** O valor `qual` (0 porte, 1 dourado) entre os quatro nós em volta. */
-function doCapim(qual: 0 | 1, x: number, z: number, semente: number): number {
-  const mundo = chaveDoMundo(semente);
-  if (mundo !== mundoDoCapim || nosDoCapim.size > 120_000) { nosDoCapim.clear(); mundoDoCapim = mundo; }
-  const u = x / GRADE_DO_CAPIM, v = z / GRADE_DO_CAPIM, i = Math.floor(u), k = Math.floor(v), fx = u - i, fz = v - k;
-  const no = (a: number, b: number): number => {
-    const chave = a * 1048576 + b;
-    let q = nosDoCapim.get(chave);
-    if (!q) nosDoCapim.set(chave, q = [porteNoPonto(a * GRADE_DO_CAPIM, b * GRADE_DO_CAPIM, semente), douradoNoPonto(a * GRADE_DO_CAPIM, b * GRADE_DO_CAPIM, semente)]);
-    return q[qual];
-  };
-  return (no(i, k) * (1 - fx) + no(i + 1, k) * fx) * (1 - fz) + (no(i, k + 1) * (1 - fx) + no(i + 1, k + 1) * fx) * fz;
-}
-
-/** Quanto da altura da grama fica: curta na relva e debaixo da urze, alta no abrigo e no capim dourado. */
-export const porteDaCharneca = (x: number, z: number, semente: number): number => doCapim(0, x, z, semente);
+/** Quanto da altura da grama fica (1 fora da serra): curta na relva e debaixo da urze, alta no abrigo e no capim dourado. */
+export const porteDaSerra = (x: number, z: number, semente: number): number => doCapim.entre(0, x, z, semente);
 /** Quanto (0..1) o capim puxa para o dourado. */
-export const douradoDaCharneca = (x: number, z: number, semente: number): number => doCapim(1, x, z, semente);
-
-function porteNoPonto(x: number, z: number, semente: number): number {
-  const serra = serraPorCima(x, z, semente);
-  if (serra <= 0) return 1;
-  const q = zonasDaSerra(x, z, semente, aqui);
-  return 1 + serra * (0.12 * q.dourado + 0.1 * q.abrigo - 0.42 * q.relva - 0.4 * q.urze - 0.1);
-}
-
-function douradoNoPonto(x: number, z: number, semente: number): number {
-  const serra = serraPorCima(x, z, semente);
-  if (serra <= 0) return 0;
-  const q = zonasDaSerra(x, z, semente, aqui);
-  return serra * (0.35 + 0.65 * q.dourado) * (1 - 0.7 * q.abrigo) * (1 - 0.6 * smoothstep(0.3, 0.8, umidoEm(x, z, semente)));
-}
+export const douradoDaSerra = (x: number, z: number, semente: number): number => doCapim.entre(1, x, z, semente);
 
 export type EspecieDoAbrigo = 'zimbro' | 'mirtilo' | 'framboesa' | 'giesta';
 /** Chance por célula de 1 u no miolo do abrigo, e a da giesta solta no aberto. */
@@ -122,7 +110,7 @@ export function moitaDoAbrigo(wx: number, wz: number, semente: number): PeDoAbri
   if (h(0) >= NO_ABRIGO) return null;
   const x = wx + 0.1 + 0.8 * h(1), z = wz + 0.1 + 0.8 * h(2);
   if (serraPorCima(x, z, semente) < 0.55) return null;
-  const q = zonasDaSerra(x, z, semente, aqui);
+  const q = zonasDaSerra(x, z, semente);
   const pe = { x, z, giro: h(3) * Math.PI * 2, alto: 0.88 + 0.26 * h(5) };
   if (h(0) < NO_ABRIGO * q.abrigo) {
     const { t, w } = naFiada(x, z, semente), dona = hash2(Math.floor(w / ENTRE_FIADAS), Math.floor(t / TRECHO), s + 9);

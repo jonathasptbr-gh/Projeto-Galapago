@@ -1,9 +1,9 @@
 /**
- * ZIMBRO (LC2): o arbusto rasteiro da serra viva. Perene, azulado, espalha-se
- * rente ao chão no solo raso; esconde quem se deita nele e dá um fruto azul
- * que fica no galho pelo inverno. A malha, gerada em código, e a regra de onde
- * nasce. É uma moita da F2 (material, passagem, fruto e abrigo), fora do
- * sorteio dela: só nasce por aqui. Puro e determinístico.
+ * ZIMBRO (LC2): o arbusto rasteiro da serra. Perene, azulado, espalha-se
+ * rente ao chão no abrigo da pedra (`mapa/zonas_serra`, a regra de onde nasce);
+ * esconde quem se deita nele e dá um fruto azul que fica no galho pelo inverno.
+ * A malha, gerada em código. É uma moita da F2 (material, passagem, fruto e
+ * abrigo), fora do sorteio dela. Puro e determinístico.
  */
 import registro from '../../../dados/flora_especies.json';
 import { misturarHex } from './cor';
@@ -11,8 +11,6 @@ import { facePlanta, type MalhaPlanta } from './face_planta';
 import type { EspecieF2, FormaF2 } from './flora_f2';
 import { sorteio } from './rng';
 import { cruz, sub, unit, type V3 } from './v3';
-import { hash2, ruidoValor, smoothstep } from './mapa/ruido';
-import { coberturaDaSerra } from './mapa/serra_viva';
 
 const DADOS = registro.serra.zimbro;
 export const ZIMBRO: EspecieF2 = { ...DADOS, chave: 'zimbro', forma: DADOS.forma as FormaF2, escala: [DADOS.escala[0], DADOS.escala[1]] };
@@ -59,25 +57,4 @@ export function malhaDoZimbro(): Record<string, MalhaPlanta> {
 /** As âncoras de fruto dela. */
 export function ancorasDoZimbro(): Record<string, number[][]> {
   return { [MALHA_ZIMBRO]: fazer().ancoras };
-}
-
-/** Chance por célula de 1 u no miolo da mancha. */
-const CHANCE = 0.075;
-const S_ZIMBRO = 63029;
-
-export interface PeZimbro { x: number; z: number; giro: number; escala: number; alto: number }
-
-/** O zimbro da célula `(wx, wz)`, ou `null`: em manchas, no solo raso, mais baixo quanto mais vento. */
-export function zimbroDaCelula(wx: number, wz: number, semente: number): PeZimbro | null {
-  const sorte = hash2(wx, wz, S_ZIMBRO);
-  if (sorte >= CHANCE) return null;
-  const x = wx + 0.1 + 0.8 * hash2(wx, wz, S_ZIMBRO + 1), z = wz + 0.1 + 0.8 * hash2(wx, wz, S_ZIMBRO + 2), s = S_ZIMBRO + semente;
-  const { escala: lado, limiar } = ZIMBRO.colonia;
-  const mancha = smoothstep(limiar - 0.08, limiar + 0.12, 0.7 * ruidoValor(x / lado, z / lado, s + 3) + 0.3 * ruidoValor(x / 3.4, z / 3.4, s + 4));
-  if (sorte >= CHANCE * mancha) return null;
-  const c = coberturaDaSerra(x, z, semente, 0);
-  const lugar = smoothstep(0.55, 0.85, c.peso) * smoothstep(0.2, 0.42, c.exposto) * (1 - 0.7 * smoothstep(0.75, 1, c.exposto)) * (1 - smoothstep(0.5, 0.85, c.umido));
-  if (sorte >= CHANCE * mancha * lugar) return null;
-  const [a, b] = ZIMBRO.escala, h = hash2(wx, wz, S_ZIMBRO + 5);
-  return { x, z, giro: hash2(wx, wz, S_ZIMBRO + 6) * Math.PI * 2, escala: a + (b - a) * h * (0.6 + 0.4 * mancha), alto: (1.15 - 0.45 * c.exposto) * (0.9 + 0.2 * hash2(wx, wz, S_ZIMBRO + 7)) };
 }

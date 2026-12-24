@@ -256,7 +256,7 @@ Os andares saem da **temperatura** (GL3), então sobem e descem com a faixa do g
 - **Cair:** até ~6 u (decisão 5); acima de 3 u, um pouso pesado de ~0,5 s (só animação e pausa, sem dano).
 - **Frio:** ela já sente a temperatura do lugar, com dano lento abaixo de 6 °C. Pela tabela, acima de ~63 u isso valeria até no verão: subir passa a ter preço, a calibrar junto com o M1.
 - **Abrigo:** a lapa corta vento e neve. A regra do frio já aceita uma toca ([`frio_sono.ts`](../../web/src/sim/frio_sono.ts)), que hoje não existe no mapa.
-- **Escalar parede:** não. Fica como possível habilidade do [núcleo](nucleo.md), decidida lá.
+- **Escalar:** de apoio em apoio, pela [escalada](nucleo.md#escalada-decidido-pelo-operador). Parede lisa sem apoio, não.
 
 ## Clima de montanha
 

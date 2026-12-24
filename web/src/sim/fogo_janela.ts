@@ -20,7 +20,7 @@ import {
 import type { MapaGerado } from './mapa/janela';
 import type { VegetacaoMapa } from './mapa/vegetacao';
 import { ABRIGO_DE_PEDRA, abrigoDePlantasEm, type PlantaChao } from './mapa/mancha_contato';
-import { SERRA_VIVA, coberturaDaSerra, urzeNaSerra } from './mapa/serra_viva';
+import { coberturaDaSerra, urzeNaSerra } from './mapa/serra';
 import { type EdicaoRelevo, contribuicao, crateras, fundoDeCratera } from './mapa/edicao_relevo';
 import type { Rng } from './rng';
 
@@ -77,11 +77,11 @@ export function fogoDaJanela(
         f = fichaAgua();
       } else {
         const arvore = arvores[i];
-        const c2 = SERRA_VIVA.ligada && rotulo === 'montanha' ? coberturaDaSerra(mapa.origem[0] + x + 0.5, mapa.origem[1] + z + 0.5, mapa.semente, 0) : null;
+        const c2 = rotulo === 'montanha' ? coberturaDaSerra(mapa.origem[0] + x + 0.5, mapa.origem[1] + z + 0.5, mapa.semente, 0) : null;
         if (c2 && c2.peso > 0.5 && c2.grama > 0.5) {
-          // Na serra nova, a urze: lenhosa e seca, queima mais e demora mais a voltar que o capim em volta.
-          const urzal = SERRA_VIVA.nova && urzeNaSerra(mapa.origem[0] + x + 0.5, mapa.origem[1] + z + 0.5, mapa.semente) > 0.5;
-          f = ficha(urzal ? 'urzal' : 'serra_viva', arvore ?? null, false);
+          // Na serra, a urze: lenhosa e seca, queima mais e demora mais a voltar que o capim em volta.
+          const urzal = urzeNaSerra(mapa.origem[0] + x + 0.5, mapa.origem[1] + z + 0.5, mapa.semente) > 0.5;
+          f = ficha(urzal ? 'urzal' : 'charneca', arvore ?? null, false);
         } else if (arvore !== undefined) {
           f = ficha(biomaFogoDoRotulo(rotulo), arvore, COM_SUB_BOSQUE.has(rotulo));
         } else {

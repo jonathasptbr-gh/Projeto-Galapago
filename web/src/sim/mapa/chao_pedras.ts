@@ -1,5 +1,5 @@
 /**
- * CHÃO DE PEDRAS (MA3b): onde a cobertura (`cobertura_montanha.ts`) é de pedra, o chão da montanha (e o solo nu da serra viva, LC2) é coberto por
+ * CHÃO DE PEDRAS (MA3b): onde a cobertura (`cobertura_montanha.ts`) é de pedra, o chão da montanha (e o solo nu da serra) é coberto por
  * pedra solta, do modo como a grama cobre o campo — cartões de pedra miúda e,
  * entre eles, pedras maiores de malha. Puro: cada célula de mundo sorteia as
  * suas pedras, então a mesma célula dá as mesmas pedras em qualquer chunk ou
@@ -24,7 +24,7 @@ import { PAREDE } from './pedras_montanha';
 import { castelosNaArea } from './pedras_serra';
 import { LONGE_DO_RELEVO, aguaComBordaEm, aguaPodeTocarArea, rampaDoRelevo } from './relevo';
 import { hash2, ruidoValor, smoothstep } from './ruido';
-import { SERRA_VIVA, coberturaDaSerra, coberturaDaSerraEm, serraEm, serraVazia, type CoberturaSerra } from './serra_viva';
+import { coberturaDaSerra, coberturaDaSerraEm, serraEm, serraVazia, type CoberturaSerra } from './serra';
 
 
 /** As linhas do atlas de cartões (`sim/pedra_cartao`), na ordem. */
@@ -136,7 +136,7 @@ export function pedraDaCobertura(c: CoberturaMontanha, saida: CobrePedra): Cobre
 
 const daRegra: CoberturaMontanha = coberturaVazia(), daSerra: CoberturaSerra = serraVazia();
 
-/** LC2: quanto (0..1) do chão nu da serra viva tem pedra solta: mais no solo raso das fiadas, quase nada na terra. */
+/** Quanto (0..1) do chão nu da serra tem pedra solta: mais no solo raso das fiadas, quase nada na terra. */
 const NA_SERRA = { rocha: 0.34, terra: 0.12 } as const;
 const soloDaSerra = (c: CoberturaSerra): number => smoothstep(0.5, 0.8, c.peso) * (NA_SERRA.rocha * c.rocha + NA_SERRA.terra * c.terra);
 
@@ -148,10 +148,9 @@ export function pedrasDoChunk(
   cx: number, cz: number, semente: number, campo: CampoNiveis | null | undefined,
   crateras: readonly EdicaoRelevo[] = [], cobre?: (x: number, z: number) => CobrePedra, lajes: readonly Laje[] = [],
 ): LotePedras | null {
-  if (!MONTANHA.ligada && !SERRA_VIVA.ligada) return null;
   const x0 = cx * TAMANHO_CHUNK, z0 = cz * TAMANHO_CHUNK, x1 = x0 + TAMANHO_CHUNK, z1 = z0 + TAMANHO_CHUNK;
   const m = primeiraMontanha(semente), monte = MONTANHA.ligada && Math.hypot(Math.max(x0 - m.x, 0, m.x - x1), Math.max(z0 - m.z, 0, m.z - z1)) < RAIO_MACICO;
-  const meio = TAMANHO_CHUNK / 2, serra = SERRA_VIVA.ligada && [0, 1, 2].some((b) => [0, 1, 2].some((a) => serraEm(x0 + a * meio, z0 + b * meio, semente) > 0.4));
+  const meio = TAMANHO_CHUNK / 2, serra = [0, 1, 2].some((b) => [0, 1, 2].some((a) => serraEm(x0 + a * meio, z0 + b * meio, semente) > 0.4));
   if (!monte && !serra && !cobre && !lajes.length) return null;
 
   const n = TAMANHO_CHUNK + 1;
@@ -313,9 +312,8 @@ function cobertura(x: number, z: number, solo: number, encosta: number, seco: nu
 
 /** Quanto (0..1) do ponto é pedra solta que o corpo empurra: o chão de pedra e a margem de seixo. `chao`: a altura do chão. */
 export function pedraSoltaEm(x: number, z: number, semente: number, chao: (x: number, z: number) => number): number {
-  if (!MONTANHA.ligada && !SERRA_VIVA.ligada) return 0;
   const c = coberturaDaMontanha(x, z, semente, chao, daRegra);
-  if (c.peso <= 0) return SERRA_VIVA.ligada && serraEm(x, z, semente) > 0.5 ? soloDaSerra(coberturaDaSerraEm(x, z, semente, chao, daSerra)) : 0;
+  if (c.peso <= 0) return serraEm(x, z, semente) > 0.5 ? soloDaSerra(coberturaDaSerraEm(x, z, semente, chao, daSerra)) : 0;
   const q = pedraDaCobertura(c, { solo: 0, seixo: 0, feitas: 0 });
   return Math.min(1, q.solo + q.seixo);
 }

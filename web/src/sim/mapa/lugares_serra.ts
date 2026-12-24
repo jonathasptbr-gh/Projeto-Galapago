@@ -1,15 +1,16 @@
 /**
  * LC2: os lugares da serra a que o TELEPORTE leva, na ordem: o topo (junto do
- * castelo de pedra), a encosta (capim, urze e pedra que aflora), a borda com a
- * mata e a passagem para a montanha. A procura vai em anéis em volta dela e lê só a regra, com a SERRA VIVA
- * ligada ou não. Puro em `(semente, de onde)`.
+ * castelo de pedra), a encosta (urzal, capim dourado e degrau), a borda com a
+ * mata e a passagem para a montanha. A procura vai em anéis em volta dela e lê
+ * só a regra. Puro em `(semente, de onde)`.
  */
 import { alturaJogoEm, inclinacaoJogoEm } from './altura_jogo';
 import { climaEm } from './beira_plantas';
 import { MONTANHA, RAIO_MACICO, pesoDaMontanha, primeiraMontanha } from './montanha';
 import { CASTELO, castelosNaArea } from './pedras_serra';
 import { distanciaDaAguaDoRelevo } from './relevo';
-import { SERRA_VIVA, coberturaDaSerra, serraEm, urzeNaSerra } from './serra_viva';
+import { zonasDaSerra } from './zonas_serra';
+import { expostoEm, serraEm } from './serra';
 
 export const PARADAS_DA_SERRA = ['topo', 'encosta', 'borda', 'montanha'] as const;
 export type ParadaDaSerra = (typeof PARADAS_DA_SERRA)[number];
@@ -33,7 +34,7 @@ const olhando = (dx: number, dz: number): readonly [number, number] => {
   return [dx / l, dz / l];
 };
 /** As médias de `f` em volta do ponto, por rumo. */
-const emVolta = (x: number, z: number, raio: number, f: (px: number, pz: number) => number): number[] =>
+const emVolta = <T>(x: number, z: number, raio: number, f: (px: number, pz: number) => T): T[] =>
   Array.from({ length: RUMOS }, (_, k) => f(x + raio * Math.cos((k * 2 * Math.PI) / RUMOS), z + raio * Math.sin((k * 2 * Math.PI) / RUMOS)));
 const media = (v: number[]): number => v.reduce((a, b) => a + b, 0) / v.length;
 
@@ -49,13 +50,14 @@ function doTopo(de: { x: number; z: number }, semente: number): LugarDaSerra | n
   return melhor;
 }
 
-/** Morro acima, onde o capim, a urze e o solo raso dividem o chão. */
+/** Morro acima, onde o urzal, o capim dourado e o abrigo de um degrau dividem o chão. */
 function daEncosta(x: number, z: number, semente: number): LugarDaSerra | null {
   if (serraEm(x, z, semente) < 0.95) return null;
-  const { exposto } = coberturaDaSerra(x, z, semente, 0);
+  const exposto = expostoEm(x, z, semente);
   if (exposto < 0.35 || exposto > 0.75 || !serve(x, z, semente)) return null;
-  const grama = media(emVolta(x, z, VISTA / 2, (px, pz) => coberturaDaSerra(px, pz, semente, 0).grama));
-  if (grama < 0.4 || grama > 0.75 || media(emVolta(x, z, VISTA / 2, (px, pz) => urzeNaSerra(px, pz, semente))) < 0.45) return null;
+  const zonas = [VISTA / 4, VISTA / 2].flatMap((r) => emVolta(x, z, r, (px, pz) => zonasDaSerra(px, pz, semente)));
+  const urze = media(zonas.map((q) => q.urze));
+  if (urze < 0.35 || urze > 0.7 || media(zonas.map((q) => q.dourado)) < 0.15 || !zonas.some((q) => q.abrigo > 0.5)) return null;
   // Longe do castelo: ao lado dele a encosta seria o topo outra vez.
   if (castelosNaArea(x, z, x, z, semente, LONGE_DO_CASTELO).length) return null;
   const dx = alturaJogoEm(x + 4, z, semente) - alturaJogoEm(x - 4, z, semente), dz = alturaJogoEm(x, z + 4, semente) - alturaJogoEm(x, z - 4, semente);
@@ -91,17 +93,6 @@ function daMontanha(de: { x: number; z: number }, semente: number): LugarDaSerra
 
 /** A parada pedida mais perto de `de`, ou `null` se não há no alcance. */
 export function lugarDaSerra(parada: ParadaDaSerra, semente: number, de: { x: number; z: number }): LugarDaSerra | null {
-  // O lugar é o mesmo com a SERRA NOVA ligada ou não: é nele que as duas se comparam.
-  const nova = SERRA_VIVA.nova;
-  SERRA_VIVA.nova = false;
-  try {
-    return procurar(parada, semente, de);
-  } finally {
-    SERRA_VIVA.nova = nova;
-  }
-}
-
-function procurar(parada: ParadaDaSerra, semente: number, de: { x: number; z: number }): LugarDaSerra | null {
   if (parada === 'topo') return doTopo(de, semente);
   if (parada === 'montanha') return daMontanha(de, semente);
   const acha = parada === 'encosta' ? daEncosta : daBorda;

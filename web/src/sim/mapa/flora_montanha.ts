@@ -2,12 +2,12 @@
  * MA3: os andares de plantas da montanha, por regra contínua da altura do
  * maciço — mata aberta no sopé, bosquetes de árvore baixa e torta na encosta,
  * depois só moita rasteira, urze e capim. Fora da montanha nada muda,
- * a não ser a árvore da serra viva (LC2): em bosquetes, menor e torta pelo vento.
+ * a não ser a árvore da serra (LC2): em bosquetes, menor e torta pelo vento.
  */
 import { bancadasNaArea } from './bancadas_serra';
 import { sobreALaje } from './lajes_montanha';
 import { CASTELO, castelosNaArea } from './pedras_serra';
-import { SERRA_VIVA, arvoreNaSerra, rumoDoVento, serraEm, ventoNaArvore } from './serra_viva';
+import { arvoreNaSerra, rumoDoVento, serraEm, ventoNaArvore } from './serra';
 import { LINHA_ARVORE_MONTANHA, MONTANHA, encostaSemPlanta, pesoDaMontanha, somaDaMontanha } from './montanha';
 import { RELEVO_NOVO } from './relevo_opcao';
 import type { Inclinacao } from './beira_mata';
@@ -28,7 +28,7 @@ const BOSQUETE = 0.34;
 /** Altura (u) em que a árvore começa a encolher e em que tem o menor tamanho, e quanto sobra dele. */
 const ENCOLHE: readonly [number, number] = [16, 60];
 const MENOR = 0.42;
-/** LC2: idem na árvore da serra viva mais batida de vento. */
+/** LC2: idem na árvore da serra mais batida de vento. */
 const MENOR_NA_SERRA = 0.62;
 /** Altura (u) em que a samambaia e a folha larga começam a faltar e em que acabam. */
 const FOLHA: readonly [number, number] = [14, 40];
@@ -50,12 +50,10 @@ function alturaDaPlanta(x: number, z: number, semente: number): number {
 /** A chance de árvore na célula: a do bioma no pé e a dos bosquetes na encosta. Fora da montanha, a do bioma. */
 export function chanceDeArvore(doBioma: number, x: number, z: number, semente: number): number {
   const peso = pesoDaMontanha(x, z, semente);
-  if (SERRA_VIVA.ligada) {
-    // O castelo de pedra fica limpo: a árvore no meio dele tiraria a pedra e o abrigo.
-    if (serraEm(x, z, semente) > 0.5 && castelosNaArea(x, z, x, z, semente).some((c) => Math.hypot(c.x - x, c.z - z) < CASTELO.ocupa)) return 0;
-    if (SERRA_VIVA.nova && bancadasNaArea(x - 0.8, z - 0.8, x + 0.8, z + 0.8, semente).some((l) => sobreALaje(l, x, z, 0.6))) return 0;
-    doBioma = arvoreNaSerra(doBioma, x, z, semente);
-  }
+  // O castelo de pedra fica limpo: a árvore no meio dele tiraria a pedra e o abrigo.
+  if (serraEm(x, z, semente) > 0.5 && castelosNaArea(x, z, x, z, semente).some((c) => Math.hypot(c.x - x, c.z - z) < CASTELO.ocupa)) return 0;
+  if (bancadasNaArea(x - 0.8, z - 0.8, x + 0.8, z + 0.8, semente).some((l) => sobreALaje(l, x, z, 0.6))) return 0;
+  doBioma = arvoreNaSerra(doBioma, x, z, semente);
   if (peso <= 0) return doBioma;
   if (noPeDaFormacao(x, z, semente)) return 0;
   const h = alturaDaPlanta(x, z, semente), alto = peso * smoothstep(ABRE[0], ABRE[1], h);
@@ -72,14 +70,13 @@ export function biomaDaArvore(bioma: string, x: number, z: number, semente: numb
 /** Quanto do tamanho da árvore sobra ali (1 fora da montanha). */
 export function porteNoAlto(x: number, z: number, semente: number): number {
   const peso = pesoDaMontanha(x, z, semente);
-  const daSerra = SERRA_VIVA.ligada ? 1 - (1 - MENOR_NA_SERRA) * ventoNaArvore(x, z, semente) : 1;
+  const daSerra = 1 - (1 - MENOR_NA_SERRA) * ventoNaArvore(x, z, semente);
   return peso > 0 ? daSerra * (1 - (1 - MENOR) * peso * smoothstep(ENCOLHE[0], ENCOLHE[1], alturaDaPlanta(x, z, semente))) : daSerra;
 }
 
 /** A árvore do alto torta pelo vento: toda a encosta pende para o mesmo lado, cada uma um tanto; `null` onde é reta. */
 export function tortaPeloVento(x: number, z: number, semente: number): Inclinacao | null {
   const peso = pesoDaMontanha(x, z, semente);
-  if (peso < 0.5 && !SERRA_VIVA.ligada) return null;
   const forca = peso < 0.5 ? ventoNaArvore(x, z, semente) : smoothstep(ENTORTA[0], ENTORTA[1], alturaDaPlanta(x, z, semente));
   if (forca <= 0.05) return null;
   const qx = Math.floor(x * 16), qz = Math.floor(z * 16), rumo = rumoDoVento(semente) + (hash2(qx, qz, S_TORTA + 1) - 0.5) * 1.2;

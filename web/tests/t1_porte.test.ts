@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { formaDaCaida } from '../src/sim/arvore_deitada';
 import { gerarJanela } from '../src/sim/mapa/janela';
+import { serraEm } from '../src/sim/mapa/serra';
 import { gerarVegetacao, type ArvoreMapa } from '../src/sim/mapa/vegetacao';
 import { JANELAS_3_SEMENTES as JANELAS, janelaComVegetacao } from './apoio/janelas_flora';
 import { FAIXAS_PORTE, FAIXA_MAX, LARGURA_EXPOENTE, porteDaArvore } from '../src/sim/mapa/porte';
@@ -67,6 +68,8 @@ describe('T1 — porte das árvores', () => {
     for (const [s, x, z] of JANELAS) {
       for (const a of arvoresDe(s, x, z)) {
         n++;
+        // Na serra o vento encolhe a árvore por igual (`serra_mundo.test.ts`).
+        if (serraEm(a.x, a.z, s) > 0) continue;
         expect(a.porte).toBeGreaterThan(FAIXAS_PORTE[0] * 0.9);
         expect(a.porte).toBeLessThan(FAIXAS_PORTE[4] * 1.1);
         expect(a.largura!).toBeCloseTo(Math.pow(a.porte!, LARGURA_EXPOENTE), 9);
@@ -239,7 +242,8 @@ describe('L5 — a árvore da beira curva para a água', () => {
           // A matriz é a da árvore de pé: o +Y local segue vertical.
           expect(Math.abs(m[k * 16 + 4]) + Math.abs(m[k * 16 + 6])).toBeLessThan(1e-6);
           const A = flora.curvas[k * 4 + 2];
-          if (!A || g.tipo !== 'tronco') continue;
+          // Na serra, longe da água, a curva é a do vento.
+          if (!A || g.tipo !== 'tronco' || serraEm(m[k * 16 + 12], m[k * 16 + 14], s) > 0) continue;
           curvas++;
           expect(A).toBeGreaterThanOrEqual(INCLINA_MIN * CURVA_FATOR - 1e-6);
           expect(A).toBeLessThanOrEqual(INCLINA_MAX * CURVA_FATOR + 1e-6);

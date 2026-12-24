@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { bancadasNaArea, coroaDoCastelo, pinheirosNaArea } from '../src/sim/mapa/bancadas_serra';
 import { resumoDaFlora } from '../src/flora_detalhada';
 import { chunksDasLajes, lajesDoChunk, pedrasDoChunk } from '../src/sim/mapa/chao_pedras';
@@ -11,12 +11,11 @@ import { gerarVegetacao } from '../src/sim/mapa/vegetacao';
 import { alturaJogoEm } from '../src/sim/mapa/altura_jogo';
 import { sobreALaje } from '../src/sim/mapa/lajes_montanha';
 import { primeiraMontanha, somaDaMontanha } from '../src/sim/mapa/montanha';
-import { PARADAS_DA_SERRA, lugarDaSerra } from '../src/sim/mapa/lugares_serra';
 import { fogoDaJanela } from '../src/sim/fogo_janela';
 import { gerarJanela } from '../src/sim/mapa/janela';
 import { habitatEm } from '../src/sim/microfauna';
-import { SERRA_VIVA, coberturaDaSerra, serraEm, urzeNaSerra } from '../src/sim/mapa/serra_viva';
-import { moitaDoAbrigo, zonasDaSerra } from '../src/sim/mapa/serra_nova';
+import { coberturaDaSerra, serraEm, urzeNaSerra } from '../src/sim/mapa/serra';
+import { moitaDoAbrigo, zonasDaSerra } from '../src/sim/mapa/zonas_serra';
 import { urzeDaCelula } from '../src/sim/urze';
 
 const SEMENTES = [42, 7, 3, 11];
@@ -30,16 +29,7 @@ function lugarDeSerra(s: number): [number, number] {
   throw new Error(`sem serra na semente ${s}`);
 }
 
-describe('serra nova', () => {
-  const antes = { ...SERRA_VIVA };
-  beforeEach(() => { SERRA_VIVA.ligada = SERRA_VIVA.nova = true; });
-  afterEach(() => { Object.assign(SERRA_VIVA, antes); });
-
-  it('desligada, não há bancada', () => {
-    SERRA_VIVA.nova = false;
-    expect(bancadasNaArea(-200, -200, 200, 200, 42)).toEqual([]);
-  });
-
+describe('a serra', () => {
   it.each(SEMENTES)('semente %i: chão vestido, urzal, abrigo e degraus que se sobem', (s) => {
     const [x0, z0] = lugarDeSerra(s);
     let nu = 0, urzal = 0, n = 0;
@@ -93,18 +83,6 @@ describe('serra nova', () => {
       }
       expect(no / 10).toBeGreaterThan(3);
       expect(no / 10).toBeLessThan(0.6 * bancadasNaArea(x0 + 4, z0 + 4, x0 + 28, z0 + 28, s).length);
-    }
-  });
-
-  it('as paradas do TELEPORTE são as mesmas com ela ligada ou não, e a da montanha fica na passagem', () => {
-    for (const s of SEMENTES) for (const p of PARADAS_DA_SERRA) {
-      SERRA_VIVA.nova = true;
-      const l = lugarDaSerra(p, s, { x: 0, z: 0 });
-      expect(SERRA_VIVA.nova).toBe(true);
-      SERRA_VIVA.nova = false;
-      expect(lugarDaSerra(p, s, { x: 0, z: 0 })).toEqual(l);
-      expect(l).not.toBeNull();
-      if (p === 'montanha') { const m = primeiraMontanha(s); expect(Math.abs(Math.hypot(l!.x - m.x, l!.z - m.z) - 500)).toBeLessThan(45); }
     }
   });
 

@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { baciasDescritasNaArea, descreverBacia, distanciaALinha, esquecerBacias, tetoNivelAguaEm, type Bacia, type Passagem } from '../src/sim/mapa/hidrografia';
-import { MONTANHA, RAIO_MACICO, primeiraMontanha } from '../src/sim/mapa/montanha';
+import { descreverBacia, distanciaALinha, esquecerBacias, tetoNivelAguaEm, type Bacia, type Passagem } from '../src/sim/mapa/hidrografia';
 import { aguaComBordaEm, alturaProcedural, baseJogo } from '../src/sim/mapa/relevo';
 import { gerarChunkRelevo } from '../src/sim/mapa/relevo_chunk';
 import { laminaDoCampo } from '../src/sim/mapa/margem_chunk';
@@ -63,10 +62,7 @@ function degrausNaTroca(s: number): number[] {
 
 describe('B60 — baixada encaixada', () => {
   beforeEach(() => esquecerBacias());
-  afterEach(() => {
-    MONTANHA.ligada = false;
-    esquecerBacias();
-  });
+  afterEach(() => esquecerBacias());
 
   it.each(SEMENTES)('semente %i: a lagoa acaba na soleira, sem lâmina no ar, e não some', (s) => {
     const agora = maiorLaminaNoAr(s);
@@ -83,18 +79,6 @@ describe('B60 — baixada encaixada', () => {
     const agora = laminasNoAr(s);
     expect(agora).toHaveLength(antes.length);
     antes.forEach((molhados, i) => expect(agora[i].molhados, `${agora[i].x},${agora[i].z}`).toBeGreaterThan(molhados * 0.6));
-  }, 60_000);
-
-  it.each([22, 42, 12].flatMap((s) => [[s, 0], [s, 1], [s, 2]]))('semente %i: com a MONTANHA ligada, as lagoas das bacias em volta dela também acabam na soleira (terço %i)', (s, terco) => {
-    MONTANHA.ligada = true;
-    const m = primeiraMontanha(s), R = RAIO_MACICO;
-    const lagoas = baciasDescritasNaArea(m.x - R, m.z - R, m.x + R, m.z + R, s, baseJogo)
-      .flatMap((b) => b.rios.flatMap((r) => r.passagens)).filter((pa) => pa.lagoa || pa.lagoas.length).filter((_, i) => i % 3 === terco);
-    expect(lagoas.length).toBeGreaterThan(0);
-    for (const pa of lagoas) {
-      const l = laminaDaBaixada(pa, s);
-      expect(l.alto, `${l.x},${l.z}`).toBeLessThan(0.6);
-    }
   }, 60_000);
 
   it('o chão desce em rampa de um aterro ao outro, sem degrau na troca', () => {

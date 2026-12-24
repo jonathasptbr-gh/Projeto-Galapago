@@ -156,7 +156,7 @@ import { invalidarSombra } from './sombra_cache';
 import { criarEsmaecer, marcarEsmaecivel } from './sombra_esmaecer';
 import { compilarFaltantes, registrarAquecimento } from './aquecer_programas';
 import { MONTANHA } from './sim/mapa/montanha';
-import { celulasComCapimDaSerra } from './sim/mapa/serra_viva';
+import { celulasComCapimDaSerra } from './sim/mapa/serra';
 import { MEDIUMP_CHAO, comMediumpNoFragmento } from './fragmento_mediump';
 import { criarEstiloCriatura } from './criatura_estilo';
 
