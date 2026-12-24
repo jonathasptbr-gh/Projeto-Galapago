@@ -27,9 +27,7 @@ pnpm exec playwright test e2e/smoke.spec.mjs   # um spec só
 # na raiz do clone:
 tools/docs.sh            # guardião da documentação
 node tools/codigo.mjs    # guardião do código
-node tools/quebra.mjs    # quebra e vê: o que os testes não percebem
 tools/testes.sh          # o gate: docs, código, testes e build
-tools/bench.sh           # tempo medido sozinho, fora do gate
 ```
 
 O Playwright abre o próprio preview. Onde o Chromium da máquina tem outra revisão, `GALAPAGO_CHROMIUM` aponta o executável, para os e2e e para a captura. Teste e build não provam a imagem nem o FPS no aparelho.
@@ -78,7 +76,9 @@ Tempo de parede não se afirma no gate: em paralelo, o cronômetro mede a carga.
 ### e2e e CI
 
 Os testes de navegador moram em `web/e2e/` e rodam sobre o build, que tem de ser o do código de agora (`build_em_dia.mjs`). No CI ([`web.yml`](../../.github/workflows/web.yml)) o job `mudancas` vê se o push é só de documentação (`tools/so_docs.sh`): aí roda só o guardião e nada é publicado.
-Senão correm lado a lado o `gate` (tudo menos a suíte, e o bench), `testes` (a suíte em pedaços, `tools/testes.sh suite --shard`) e o `build`, que carimba o SHA e sobe um artefato: todos os e2e o testam e o `publicar` o manda ao Pages, só com tudo verde.
+Senão correm lado a lado o `gate` (tudo menos a suíte, e o bench), `testes` (a suíte em pedaços, `tools/testes.sh suite --shard`) e o `build`, que carimba o SHA e sobe o artefato que o e2e rápido testa (os lentos refazem o build do mesmo commit).
+Com gate, suíte, build e o e2e **rápido** (`RAPIDOS`, em `tools/e2e_partes.mjs`) verdes, o `publicar` o manda ao Pages.
+Os **lentos** não seguram o site: são os outros, em [`lentos.yml`](../../.github/workflows/lentos.yml), num run à parte. Uma rodada por vez, até o fim; a que esperava cede (`tools/vez_lentos.sh`) se o `main` já tem código mais novo. `tools/estado.sh --ci` mostra os dois resultados e a última rodada lenta do `main`.
 
 | spec | confere | desenha |
 |---|---|---|
@@ -86,12 +86,12 @@ Senão correm lado a lado o `gate` (tudo menos a suíte, e o bench), `testes` (a
 | `teste_gpu.spec.mjs`, `mapa_testes_etapas.spec.mjs` | o TESTE DE GPU roda, cancela e devolve o jogo; cada etapa tira algo | sim |
 | `sombra_teto.spec.mjs`, `agua_raio.spec.mjs` | a sombra guardada é igual ao redesenho; o reflexo por bloco, ao do raio inteiro | sim |
 | `pwa.spec.mjs` | instalar, atualizar e abrir sem rede | sim |
-| `paisagem.spec.mjs`, `dois_dedos.spec.mjs`, `mapa_testes.spec.mjs`, `revisao.spec.mjs`, `abertura.spec.mjs`, `vida_e_volta.spec.mjs`, `montanha.spec.mjs`, `relevo.spec.mjs` | tela deitada e giro, gestos, roteiro, revisão, abertura, save, e a janela da MONTANHA e a do RELEVO NOVO vindas do Worker | não |
+| `rapido.spec.mjs`, `paisagem.spec.mjs`, `dois_dedos.spec.mjs`, `mapa_testes.spec.mjs`, `revisao.spec.mjs`, `abertura.spec.mjs`, `vida_e_volta.spec.mjs`, `montanha.spec.mjs`, `relevo.spec.mjs` | versão, andar e troca de janela; tela deitada e giro, gestos, roteiro, revisão, abertura, save, e a janela da MONTANHA e a do RELEVO NOVO vindas do Worker | não |
 | `carregamento_sem_engasgo.spec.mjs` | nada compila depois do aquecimento | não |
 
 - **Repartição:** `tools/e2e_partes.mjs` divide entre os jobs os testes e2e e os arquivos da suíte, pelos dois `tempos.json` (`--medir <run>` os regrava). Teste novo entra sozinho. Um teste não se divide entre jobs: o longo se parte em testes que abrem o jogo do zero.
 - **Sem desenho:** quadro por software leva 1–3 s. O spec que só confere estado chama `semDesenho` (`web/e2e/sem_desenho.mjs`): cena, sombra e programas rodam, só o desenho dos triângulos não. Quem lê pixel desenha.
-- Commit de código só vai ao ar pelo run dele, com os e2e dele verdes; run que falha se repete. Os deploys esperam em fila, e não publica quem já tem um descendente no ar (`tools/ordem_publicacao.mjs`): runs terminam fora de ordem.
+- Commit de código só vai ao ar pelo run dele, com o e2e rápido dele verde; run que falha se repete. Os deploys esperam em fila, e não publica quem já tem um descendente no ar (`tools/ordem_publicacao.mjs`): runs terminam fora de ordem.
 
 ### Captura de tela
 

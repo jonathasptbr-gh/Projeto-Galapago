@@ -1,0 +1,69 @@
+name: Lentos
+
+# Os e2e demorados, no mesmo commit que o web.yml publica, num run à parte: não seguram o site, e um teste
+# rápido que falhou se repete sem esperar por eles. Vermelho aqui aparece em `tools/estado.sh --ci`, e o dono
+# do lote conserta ou reverte.
+on:
+  push:
+    # Sem `paths`: quem decide é o job `vez`. Um commit que não disparasse este run faria o anterior ceder a ninguém.
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Uma rodada por vez em cada ramo, e todas esperam: sem `queue: max` a que chega cancela a que esperava, mesmo
+# sendo de um commit mais velho. Quem cede é o job `vez`, que olha o histórico.
+concurrency:
+  group: lentos-${{ github.ref }}
+  cancel-in-progress: false
+  queue: max
+
+jobs:
+  # Só documentação, ou já há commit de código mais novo no ramo (a rodada dele cobre este): o resto não roda.
+  vez:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      vez: ${{ steps.ver.outputs.vez }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - id: ver
+        env:
+          ANTES: ${{ github.event_name == 'push' && github.event.before || '' }}
+        run: |
+          git fetch -q origin "$GITHUB_REF"
+          vez=$(tools/vez_lentos.sh "$ANTES" "$GITHUB_SHA" FETCH_HEAD)
+          echo "vez=$vez" | tee -a "$GITHUB_OUTPUT"
+
+  build:
+    needs: vez
+    if: needs.vez.outputs.vez == 'roda'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: ./.github/actions/build
+
+  # Repartidos pelo tempo de cada teste (tools/e2e_partes.mjs): teste novo entra sozinho na parte mais leve.
+  # São 8, mais os ~9 do web.yml; a conta roda 20 jobs ao mesmo tempo.
+  e2e:
+    needs: build
+    name: e2e (${{ matrix.parte }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        parte: [1, 2, 3, 4, 5, 6, 7, 8]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/e2e
+        with:
+          lista: ${{ matrix.parte }}/${{ strategy.job-total }}
+          nome: ${{ matrix.parte }}

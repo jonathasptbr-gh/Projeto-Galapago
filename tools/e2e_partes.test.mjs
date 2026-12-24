@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { TEMPO_NOVO, conferirTotal, lerLista, lerTempos, lerTemposSuite, medias, repartir } from './e2e_partes.mjs';
+import { TEMPO_NOVO, conferirTotal, escolher, lerLista, lerTempos, lerTemposSuite, medias, repartir, separar } from './e2e_partes.mjs';
 
 const T = (nome) => `[chromium] › ${nome}`;
 
@@ -20,6 +20,22 @@ test('a repartição é a mesma em todo job, venha a lista em que ordem vier', (
   const testes = ['x', 'y', 'z', 'w', 'v'].map(T);
   const tempos = { [T('x')]: 10, [T('y')]: 10 };
   assert.deepEqual(repartir(testes, tempos, 3), repartir([...testes].reverse(), tempos, 3));
+});
+
+test('os rápidos e os lentos se completam, e o rápido que mudou de nome reprova', () => {
+  const testes = ['a.spec.mjs › um', 'a.spec.mjs › um e meio', 'b.spec.mjs › dois', 'b.spec.mjs › três', 'ab.spec.mjs › um'].map(T);
+  const { rapidos, lentos } = separar(testes, ['a.spec.mjs › um', 'b.spec.mjs']);
+  assert.deepEqual(rapidos, [testes[0], testes[2], testes[3]]);
+  assert.deepEqual(lentos, [testes[1], testes[4]]);
+  assert.throws(() => separar(testes, ['a.spec.mjs › um', 'c.spec.mjs']), /não existe: c\.spec\.mjs/);
+});
+
+test('os rápidos e as partes dos lentos somam todos os testes, uma vez cada', () => {
+  const testes = Array.from({ length: 9 }, (_, i) => T(`${i < 2 ? 'r' : 'a'}.spec.mjs › caso ${i}`));
+  const roda = (pedido) => escolher(pedido, testes, {}, ['r.spec.mjs']).minha.testes;
+  assert.deepEqual(roda('rapidos').sort(), testes.slice(0, 2));
+  assert.deepEqual(['rapidos', '1/3', '2/3', '3/3'].flatMap(roda).sort(), [...testes].sort());
+  assert.throws(() => roda('8/8'), /8\/8: ficou sem teste/);
 });
 
 test('os demorados se separam, e o teste novo vai para a parte mais leve', () => {
