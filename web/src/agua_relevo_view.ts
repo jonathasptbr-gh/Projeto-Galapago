@@ -906,7 +906,8 @@ vec4 aguaReflexoTela(vec3 origem, vec3 dir) {
           erroHi = abs(diffMeio);
         }
         // DO1: a sobra é grande demais para o trecho que falta: borda de objeto, não acerto.
-        if (uAguaRefCedo > 0.0 && erroHi > 0.18 + uAguaRefCedo * (hi - lo)) {
+        // Na perspectiva (uAguaOlho) não: ali mudaria até 4% dos pixels da água.
+        if (uAguaRefCedo > 0.0 && uAguaOlho <= 0.0 && erroHi > 0.18 + uAguaRefCedo * (hi - lo)) {
           soBorda = true;
           break;
         }
