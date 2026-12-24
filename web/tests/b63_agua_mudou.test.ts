@@ -211,8 +211,8 @@ describe('B63 — a cratera ou o aterro muda a água, e os bichos dela vão junt
       seco = true;
       rodar();
       expect(noJunco()).toBe(0);
-      // Quem estava a caminho parou antes do seco.
-      for (const b of mf.bichos.values()) if (b.esp === 'peixe') expect(b.x).toBeLessThanOrEqual(0);
+      // Quem estava a caminho parou antes do seco (fora do trecho solto a água de verdade não seca).
+      for (const b of mf.bichos.values()) if (b.esp === 'peixe' && m.aguaMudou!(b.x, b.z, 0)) expect(b.x).toBeLessThanOrEqual(0);
     }
     expect(usavam).toBeGreaterThan(0);
   });

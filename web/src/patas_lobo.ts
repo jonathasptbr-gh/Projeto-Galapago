@@ -84,14 +84,16 @@ export function criarLeitorPatas(root: THREE.Object3D, foot: number): LeitorPata
   const b = new THREE.Vector3();
   const ler = (saida: AmostraPata[] = []): AmostraPata[] => {
     root.updateMatrixWorld(true);
-    const plano = root.matrixWorld.elements[13] + foot;
+    // O plano de apoio é o do corpo: na encosta ele se inclina com ela.
+    const e = root.matrixWorld.elements, l = Math.hypot(e[4], e[5], e[6]), nx = e[4] / l, ny = e[5] / l, nz = e[6] / l;
+    const acima = (p: THREE.Vector3): number => (p.x - e[12]) * nx + (p.y - e[13]) * ny + (p.z - e[14]) * nz;
     for (let i = 0; i < 4; i++) {
       a.setFromMatrixPosition(pes[i].matrixWorld);
       b.setFromMatrixPosition(pontas[i].matrixWorld);
       const s = (saida[i] ??= { x: 0, z: 0, h: 0 });
       s.x = (a.x + b.x) / 2;
       s.z = (a.z + b.z) / 2;
-      s.h = Math.min(a.y, b.y) - plano;
+      s.h = Math.min(acima(a), acima(b)) - foot;
     }
     saida.length = 4;
     return saida;
@@ -148,6 +150,7 @@ function criarTrava(root: THREE.Object3D, pernas: Perna[]): (desvio: ArrayLike<n
   };
   return (desvio) => {
     let atual = false;
+    const e = root.matrixWorld.elements;
     for (let i = 0; i < 4; i++) {
       const dx = desvio[i * 2], dz = desvio[i * 2 + 1];
       if (!(Math.abs(dx) > DESVIO_MIN || Math.abs(dz) > DESVIO_MIN)) continue;
@@ -157,7 +160,8 @@ function criarTrava(root: THREE.Object3D, pernas: Perna[]): (desvio: ArrayLike<n
       A.setFromMatrixPosition(cima.matrixWorld);
       B.setFromMatrixPosition(baixo.matrixWorld);
       C.setFromMatrixPosition(alvo.matrixWorld);
-      T.set(C.x + dx, C.y, C.z + dz);
+      // Ela anda no plano de apoio, não na horizontal.
+      T.set(C.x + dx, C.y - (e[4] * dx + e[6] * dz) / e[5], C.z + dz);
       // A pata vai para T (no espaço do pai do alvo).
       l0.copy(C);
       l1.copy(T);
@@ -238,7 +242,7 @@ export function andarModelo(
   for (const q of trajeto) {
     lobo.root.position.set(q.x, y, q.z);
     // A mesma conta do `main.ts` (olhar = frente em (x, z)).
-    lobo.root.rotation.y = Math.PI + Math.atan2(-Math.cos(q.rumo), -Math.sin(q.rumo));
+    lobo.root.rotation.set(0, Math.PI + Math.atan2(-Math.cos(q.rumo), -Math.sin(q.rumo)), 0);
     lobo.setClip(q.clipe);
     lobo.setMarcha(ritmoDoLobo(q.clipe, q.vel));
     lobo.mixer.update(dt);

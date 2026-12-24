@@ -68,6 +68,13 @@ describe('MA4: a regra', () => {
     expect(semMuro).toBeGreaterThan(0);
   });
 
+  it('a encosta o freia andando, e não no golpe: ele pousa onde mirou', () => {
+    const { cs, c } = cacando('carnivoro', 0, 0, { ...RESTO, livre: () => true, altura: () => 0, encosta: () => 0.3 });
+    Object.assign(c, { golpeT: 0.2, gx: 3, gz: 0, ataque: null });
+    for (let t = 0; t < 0.2; t += DT) cs.passo(DT, 1, jog(9, 0), { ...RESTO, livre: () => true, altura: () => 0, encosta: () => 0.3 });
+    expect(c.x).toBeGreaterThan(2.7);
+  });
+
   it('sem a parede nas consultas, tudo como antes: o carnívoro atravessa e fere', () => {
     const q: Consultas = { ...RESTO, livre: () => true, altura: COM_MURO.altura };
     const { cs, c } = cacando('carnivoro', 0, 0, q);
@@ -88,18 +95,18 @@ describe('MA4: a regra', () => {
   });
 });
 
-/** As consultas do jogo (`main.mundoDoPerigo`) numa janela em volta do ponto. */
-function doJogo(x: number, z: number, s: number): Consultas {
+/** As consultas do jogo (`main.mundoDoPerigo`) numa janela em volta do ponto; `teto` põe a parede em outra inclinação. */
+function doJogo(x: number, z: number, s: number, teto?: number): Consultas {
   const ox = Math.round((x - 40) / 16) * 16, oz = Math.round((z - 40) / 16) * 16;
   const mundo = mundoDaJanela(gerarJanela(ox, oz, s), terrenosJson as never, { arvores: [], pois: [] } as never);
   const px = (a: number, b: number) => ({ x: (a - ox) * 32, y: (b - oz) * 32 });
-  const parede = (a: number, b: number): boolean => mundo.falesiaEm(px(a, b));
+  const parede = (a: number, b: number): boolean => (teto ? mundo.inclinacaoNo(px(a, b)) > teto : mundo.falesiaEm(px(a, b)));
   return { ...RESTO, parede, livre: (a, b) => mundo.andavel({ x: Math.floor(a - ox), y: Math.floor(b - oz) }, 'superficie') && !parede(a, b), altura: (a, b) => mundo.alturaEm(px(a, b)) };
 }
 
 describe('MA4: no chão do jogo', () => {
-  const caca = (s: number, x: number, z: number, olhar: readonly [number, number]): void => {
-    const q = doJogo(x, z, s);
+  const caca = (s: number, x: number, z: number, olhar: readonly [number, number], teto?: number): void => {
+    const q = doJogo(x, z, s, teto);
     // Ela além da parede; ele, a presa e o grupo do lado de cá, indo para lá de vários pontos.
     let tocou = 0;
     for (const lado of [-3, 0, 3]) for (const esp of ['carnivoro', 'herbivoro'] as const) {
@@ -131,6 +138,7 @@ describe('MA4: no chão do jogo', () => {
   it.each([42, 7, 1234, 99])('semente %i: no barranco do RELEVO NOVO também não', (s) => {
     RELEVO_NOVO.ligada = true;
     const [x, z] = inicioDoMundo(s), b = lugarDoRelevo('barranco', s, { x, z })!;
-    caca(s, b.x, b.z, b.olhar);
+    // O barranco quase todo se sobe a pé: a forma dele prova o contorno com a parede a 45°.
+    caca(s, b.x, b.z, b.olhar, 45);
   });
 });

@@ -443,7 +443,7 @@ const POCO_MAX = 5;
 const QUEDA_LONGE = 6;
 /**
  * R5: a borda da queda ocupa `QUEDA_LARGURA` u de caminho por u de altura (o
- * degrau do leito fica a ~34°, abaixo da falésia de 45°: o lobo desce e sobe
+ * degrau do leito fica a ~34°, encosta mansa: o lobo desce e sobe
  * o rio a pé). Ver `pontoNoRio`.
  */
 const QUEDA_LARGURA = 2.2;

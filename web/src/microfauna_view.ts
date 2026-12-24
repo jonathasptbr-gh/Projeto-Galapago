@@ -176,10 +176,10 @@ export const NADO = {
   entraS: 1.4, saiS: 0.9, fundoSai: 0.07,
   /**
    * R25: chegando ao esconderijo (a `desceM` m dele) desce rumo ao fundo, até
-   * `desceAte` da lâmina (no máximo `desceMax` m), a `desceMs` m/s; só some
+   * `desceAte` da lâmina (no máximo `desceMax` m; no fundo do lago, `desceNoLago`), a `desceMs` m/s; só some
    * depois de entrar no feixe (a `dentroM` m do ponto).
    */
-  desceM: 3, desceAte: 0.6, desceMax: 0.4, desceMs: 0.6, dentroM: 0.25,
+  desceM: 3, desceAte: 0.6, desceMax: 0.4, desceNoLago: 1, desceMs: 0.6, dentroM: 0.25,
 } as const;
 
 /** B51c: o peixe desenhado (posição, velocidade, rumo, fase da cauda, entrar/sair). */
@@ -1199,7 +1199,7 @@ export function criarMicrofaunaView(scene: THREE.Scene, semente: number): Microf
           passoDoPeixe(v, dt, px, pz, fuga, b.estado === 'escondido' && !fuga ? 0 : 1, flanco, b.estado === 'livre' && !b.rota ? contra : null);
           if (!salta && (seco || m.prof(b.x, b.z) <= 0.03)) naLama(v, dt, m);
           else v.sup = alturaDe(b.id, b.x, b.z, m);
-          const fundo = falta < NADO.desceM ? Math.min(NADO.desceMax, NADO.desceAte * m.prof(v.x, v.z)) * (1 - smoothstep(0.8, NADO.desceM, falta)) : 0;
+          const fundo = b.onde && falta < NADO.desceM ? Math.min(b.onde === 'fundo' ? NADO.desceNoLago : NADO.desceMax, NADO.desceAte * m.prof(v.x, v.z)) * (1 - smoothstep(0.8, NADO.desceM, falta)) : 0;
           v.desce += Math.max(-NADO.desceMs * dt, Math.min(NADO.desceMs * dt, fundo - v.desce));
           na = desenharPeixe(v, na);
           continue;

@@ -18,7 +18,7 @@ const PASSO_AMOSTRA = 4;
 export const REGRA_RELEVO = {
   /** Passo mais íngreme que isto é falésia: bloqueia nos dois sentidos. */
   andarMaxGraus: relevoJson.regra.andar_max_graus,
-  /** Daqui até `andarMaxGraus` a marcha cai linearmente até `fatorLento`. */
+  /** Daqui até `andarMaxGraus` a marcha, medida ao longo do chão, cai linearmente até `fatorLento`. */
   lentoDeGraus: relevoJson.regra.lento_de_graus,
   fatorLento: relevoJson.regra.fator_lento,
   /** O pulo pousa até esta altura (unidades) acima da decolagem. */
@@ -248,16 +248,19 @@ export class Mundo {
   }
 
   /**
-   * Fator da marcha pela encosta no ponto (D2): 1 até `lentoDeGraus`, cai
-   * linearmente até `fatorLento` em `andarMaxGraus`. Sem relevo, 1.
+   * Fator da marcha (no plano) pela encosta no ponto (D2): 1 até
+   * `lentoDeGraus`; daí a velocidade AO LONGO do chão cai linearmente até
+   * `fatorLento` em `andarMaxGraus`, e a do plano leva também a projeção: sem
+   * ela a encosta quase a pique se subiria tão depressa quanto o plano. Sem
+   * relevo, 1.
    */
   fatorInclinacao(pos: Vec2): number {
     if (!this.relevo) return 1;
     const graus = this.inclinacaoNo(pos);
     const { lentoDeGraus: a, andarMaxGraus: b, fatorLento } = REGRA_RELEVO;
     if (graus <= a || this.sustentadoEm(pos)) return 1;
-    if (graus >= b) return fatorLento;
-    return 1 - ((graus - a) / (b - a)) * (1 - fatorLento);
+    const g = Math.min(graus, b), rad = Math.PI / 180;
+    return ((1 - ((g - a) / (b - a)) * (1 - fatorLento)) * Math.cos(g * rad)) / Math.cos(a * rad);
   }
 
   andavel(c: Vec2i, camada: Camada): boolean {
@@ -327,9 +330,14 @@ export class Mundo {
     // Na falésia não se pousa.
     if (this.relevo) {
       if (this.falesiaEm(destino) || this.desceDemais(origem, destino)) return false;
-      return this.apoioEm(destino) - this.apoioEm(origem) <= REGRA_RELEVO.puloSobe + 1e-6;
+      return !this.sobeDemais(origem, destino);
     }
     return this.altura(c) - this.altura(this.celulaDe(origem)) <= 1;
+  }
+
+  /** O salto passa de `puloSobe`, e a reta não se sobe a pé (na encosta ela sobe pulando)? */
+  sobeDemais(origem: Vec2, destino: Vec2): boolean {
+    return this.apoioEm(destino) - this.apoioEm(origem) > REGRA_RELEVO.puloSobe + 1e-6 && !this.caminhoLivre(origem, destino, SUPERFICIE);
   }
 
   /**
@@ -340,19 +348,32 @@ export class Mundo {
   desceDemais(origem: Vec2, destino: Vec2): boolean {
     if (!MONTANHA.ligada || !this.relevo) return false;
     const desce = this.apoioEm(origem) - this.apoioEm(destino);
-    if (desce > REGRA_MONTANHA.puloDesce) return true;
+    // A encosta que se desce a pé também se desce pulando.
+    if (desce > REGRA_MONTANHA.puloDesce) return !this.caminhoLivre(origem, destino, SUPERFICIE);
     return desce > REGRA_RELEVO.puloSobe && this.noRecanto(destino);
   }
 
   /**
    * MA1: onde o bote mirado em `alvo` cai. Na borda alta demais o pouso é
    * escolhido antes do voo: recuar só no fim mostraria a queda pela parede e
-   * a volta. Sem a MONTANHA, o próprio alvo.
+   * a volta. Encosta acima (mais que `puloSobe`), o `alcance` (px) se conta ao longo do chão.
    */
-  alvoDoBote(origem: Vec2, alvo: Vec2): Vec2 {
+  alvoDoBote(origem: Vec2, mira: Vec2, alcance: number): Vec2 {
+    const alvo = this.aoLongoDaSubida(origem, mira, alcance);
     if (!MONTANHA.ligada || !this.relevo) return alvo;
     if (!this.falesiaEm(alvo) && !this.desceDemais(origem, alvo)) return alvo;
     return this.pouso(origem, alvo, distance(origem, alvo), SUPERFICIE);
+  }
+
+  /** O ponto da reta até onde o salto de `alcance` px rumo a `alvo` chega, com a subida contada nele. */
+  private aoLongoDaSubida(origem: Vec2, alvo: Vec2, alcance: number): Vec2 {
+    if (!this.relevo) return alvo;
+    const l = distance(origem, alvo) / this.celulaPx, y0 = this.apoioEm(origem);
+    for (let k = 20; k > 0; k--) {
+      const p = k === 20 ? alvo : lerp(origem, alvo, k / 20), dy = this.apoioEm(p) - y0;
+      if (dy <= REGRA_RELEVO.puloSobe || Math.hypot((l * k) / 20, dy) * this.celulaPx <= alcance) return p;
+    }
+    return origem;
   }
 
   /** O chão andável ligado a `pos` acaba antes de `recanto` u², ou é apertado em volta dele? A borda da janela conta como saída. */
