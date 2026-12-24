@@ -66,6 +66,56 @@ describe('subirAte — só o começo usado do buffer', () => {
   });
 });
 
+describe('subirAte — o que não mudou não sobe de novo', () => {
+  const novo = () => {
+    const gpu = novaGpu(), a = new THREE.InstancedBufferAttribute(new Float32Array(30), 3), d = a.array as Float32Array;
+    /** Um quadro: escreve, manda e (se desenha) confere a GPU; devolve os bytes. */
+    const quadro = (valores: number[], desenha = true): number => {
+      d.set(valores);
+      const n = valores.length / 3, antes = gpu.conta.bytes;
+      subirAte(a, n);
+      if (desenha) {
+        gpu.subir(a);
+        expect(gpu.ler(a, n)).toEqual(local(a, n));
+      }
+      return gpu.conta.bytes - antes;
+    };
+    quadro([1, 2, 3, 4, 5, 6]);
+    quadro([1, 2, 3, 4, 5, 6]);
+    return { gpu, a, d, quadro };
+  };
+
+  it('igual não sobe; um número diferente sobe; voltar a uma contagem menor ou já mandada também não', () => {
+    const { quadro } = novo();
+    expect(quadro([1, 2, 3, 4, 5, 6])).toBe(0);
+    expect(quadro([1, 2, 3, 4, 5, 7])).toBe(24);
+    expect(quadro([1, 2, 3])).toBe(0);
+    expect(quadro([1, 2, 3, 4, 5, 7])).toBe(0);
+    expect(quadro([1, 2, 3, 4, 5, 7, 8, 9, 9])).toBe(36);
+  });
+
+  it('o que mudou enquanto o objeto estava escondido sobe quando ele volta', () => {
+    const { quadro } = novo();
+    quadro([9, 9, 9, 4, 5, 6], false);
+    // De volta ao que a GPU tinha antes, com menos itens, e depois com todos.
+    quadro([1, 2, 3], false);
+    expect(quadro([1, 2, 3])).toBe(12);
+    expect(quadro([1, 2, 3, 7, 7, 7])).toBe(24);
+  });
+
+  it('o envio de outro código e o contexto refeito não deixam a cópia velha valendo', () => {
+    const { gpu, a, d, quadro } = novo();
+    d.set([5, 5, 5, 5, 5, 5]);
+    a.needsUpdate = true;
+    gpu.subir(a);
+    expect(quadro([1, 2, 3, 4, 5, 6])).toBe(24);
+    const outra = novaGpu();
+    subirAte(a, 2);
+    outra.subir(a);
+    expect(outra.ler(a, 2)).toEqual([1, 2, 3, 4, 5, 6]);
+  });
+});
+
 /** Sobe o que o three subiria num desenho; devolve os bytes enviados e os que a contagem pede. */
 function desenhar(cena: THREE.Object3D, gpu: ReturnType<typeof novaGpu>): { enviados: number; pedidos: number } {
   let pedidos = 0;
@@ -125,7 +175,8 @@ describe('as vistas sobem só o que desenham', () => {
       (camada as unknown as { atualizar(f: number): void }).atualizar(f);
       const r = desenhar(cena, gpu);
       if (r.pedidos === 0) continue;
-      if (!primeiro) expect(r.enviados).toBe(r.pedidos);
+      // O que não mudou de uma contagem para a outra não sobe (`desenhar` confere a GPU).
+      if (!primeiro) expect(r.enviados).toBeLessThanOrEqual(r.pedidos);
       primeiro = false;
       contagens.add(camada.malha.count);
     }
