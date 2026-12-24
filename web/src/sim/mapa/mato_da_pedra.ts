@@ -50,6 +50,7 @@ export function matoDoBloco(c: Bloco, outros: readonly Bloco[], semente: number,
       for (let t = 0, meio = PASSO / 2; t < 4; t++, meio /= 2) r += coberto(noAlto(mx + r * vx, mz + r * vz)) >= 0 ? -meio : meio;
       r = Math.max(0, r - FORA);
       const x = mx + r * vx, z = mz + r * vz;
+      if ((longe.nivel(x, z, semente) ?? -Infinity) > noAlto(x, z)[1] - 0.05) continue;
       let aperto = 0;
       for (let t = 0; t < 8; t++) if (coberto(noAlto(x + APERTO * Math.cos((t * Math.PI) / 4), z + APERTO * Math.sin((t * Math.PI) / 4))) > 0) aperto += 1 / 8;
       const canto = Math.max(0, aperto - 0.5);

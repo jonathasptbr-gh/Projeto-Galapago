@@ -476,7 +476,17 @@ function tapaTrilha(w: Mundo, planos: readonly Plano[], x: number, z: number, al
   return false;
 }
 
-function fazer(w: Mundo, porte: number, i: number, j: number, semente: number, longe: LongeDaAgua): Bloco | null {
+/** A até quantos u de uma cachoeira a margem é dela: ali as pedras são as de `blocosDaQueda`. */
+const DA_QUEDA = 3;
+function naQueda(x: number, z: number, semente: number, longe: LongeDaAgua): boolean {
+  return longe.quedas(x - 12, z - 12, x + 12, z + 12, semente).some(({ linha, meia }) => linha.some(([ax, az], k) => {
+    const [bx, bz] = linha[Math.min(k + 1, linha.length - 1)], dx = bx - ax, dz = bz - az, t = clamp01(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1));
+    return Math.hypot(x - ax - t * dx, z - az - t * dz) < meia[k] + DA_QUEDA;
+  }));
+}
+
+/** Sem `procuraLinha`, a casa cuja pedra de margem não coube tenta a pedra comum. */
+function fazer(w: Mundo, porte: number, i: number, j: number, semente: number, longe: LongeDaAgua, procuraLinha = true): Bloco | null {
   const { lado, chance, raio } = PORTES[porte], h = (q: number): number => hash2(i, j, S + 7 + 1000 * porte + q + semente), y0 = (a: number, b: number): number => mioloEm(w, a, b, semente, longe);
   if (porte && h(0) > Math.max(...chance)) return null;
   const u = (i + 0.5 + FIADA * ((j & 1) - 0.5) + TREME * (h(1) - 0.5)) * lado, v = (j + 0.5 + TREME * (h(2) - 0.5)) * lado;
@@ -515,13 +525,13 @@ function fazer(w: Mundo, porte: number, i: number, j: number, semente: number, l
   // Na parede, a miúda é a que fecha: onde nenhuma maior cobre o chão, ela nasce sempre, e do tamanho do vão.
   let tapa = false;
   let naLinha = false;
-  if (!naEscada && porte < 2 && daAgua(w, x, z, RENTE + 1, semente, longe) < RENTE + 1) for (const [a, b] of VAOS) {
+  if (procuraLinha && !naEscada && porte < 2 && daAgua(w, x, z, RENTE + 1, semente, longe) < RENTE + 1) for (const [a, b] of VAOS) {
     const vx = x + a, vz = z + b, d = longe(vx, vz, RENTE, semente);
     if (d <= 0 || d >= RENTE) continue;
     const ix = longe(vx - 0.2, vz, 2, semente) - longe(vx + 0.2, vz, 2, semente), iz = longe(vx, vz - 0.2, 2, semente) - longe(vx, vz + 0.2, 2, semente), l = Math.hypot(ix, iz);
     if (l < 0.1) continue;
     const c = ix / l, s = iz / l, px = vx + (d - NA_LINHA) * c, pz = vz + (d - NA_LINHA) * s, alto = y0(px - 0.4 * c, pz - 0.4 * s);
-    if (alto - y0(px + 0.6 * c, pz + 0.6 * s) < DEGRAU_DA_MARGEM || coberto(w, px, pz, semente, longe, porte)) continue;
+    if (alto - y0(px + 0.6 * c, pz + 0.6 * s) < DEGRAU_DA_MARGEM || coberto(w, px, pz, semente, longe, porte) || naQueda(px, pz, semente, longe)) continue;
     tapa = naLinha = true;
     x = px; z = pz; gx = c; gz = s; queda = 1; lugar = 'parede'; aqui = alto;
     break;
@@ -536,6 +546,7 @@ function fazer(w: Mundo, porte: number, i: number, j: number, semente: number, l
   }
   if (naEscada) { /* Já se decidiu. */ } else if (tapa) { const [de, ate] = naLinha ? DA_MARGEM : TAPA; r = de + (ate - de) * h(3); }
   else if (h(0) > chance[LUGARES.indexOf(lugar)] * (lugar === 'aberto' ? 1 + 3 * alto01 : 1)) return null;
+  const semLugar = (): Bloco | null => (naLinha ? fazer(w, porte, i, j, semente, longe, false) : null);
   // O que cairia dentro de um maior falta, ou pousa nele.
   let sobre: Bloco | null = null;
   if (!tapa) for (let p = porte + 1; p < PORTES.length; p++) for (const g of dasCasas(w, p, x, z, PORTES[p].raio[1], semente, longe)) if (Math.hypot(g.x - x, g.z - z) < DENTRO * g.raio) {
@@ -550,7 +561,7 @@ function fazer(w: Mundo, porte: number, i: number, j: number, semente: number, l
     return (c.beira > 0.85 * q || (porte < 2 && lugar !== 'parede' && c.meio > q + NA_TRILHA) || (lugar === 'parede' && porte < 2 && c.meio > q + NA_TRILHA && (c.beira > 0 || entrePernas(w, a, b, c)))) && (daAgua(w, a, b, q + 1.4, semente, longe) >= q + 1.2 || (naMargem && longe(a, b, q + 1.4, semente) >= (naLinha ? 0.1 : 0.55 * q) && (naLinha || noSeco(a, b, q, (u, v) => longe.nivel(u, v, semente))) && longe.passo(a, b, semente) > q + 0.9));
   };
   for (let t = 0; !livre(x, z, r); t++) {
-    if (t === 4) return null;
+    if (t === 4) return semLugar();
     const c = noCaminho(w, x, z), q = c.beira < 6 ? 0.45 * r : 0;
     // Para longe da beira do caminho, que é para onde a folga cresce.
     const vx = noCaminho(w, x + 0.3, z).beira - noCaminho(w, x - 0.3, z).beira, vz = noCaminho(w, x, z + 0.3).beira - noCaminho(w, x, z - 0.3).beira, l = Math.hypot(vx, vz) || 1;
@@ -617,8 +628,8 @@ function fazer(w: Mundo, porte: number, i: number, j: number, semente: number, l
     }
     return v;
   }, junto = daAgua(w, x, z, Math.min(LONGE_MESMO, 2 * alcance + 1), semente, longe) < Math.min(LONGE_MESMO, 2 * alcance + 0.9);
-  if (junto && tapaAgua(planos, x, z, alcance, nivel, naLinha)) return null;
-  if (!longeDaTrilha && tapaTrilha(w, planos, x, z, alcance, semente, longe)) return null;
+  if (junto && tapaAgua(planos, x, z, alcance, nivel, naLinha)) return semLugar();
+  if (!longeDaTrilha && tapaTrilha(w, planos, x, z, alcance, semente, longe)) return semLugar();
   const encostados: Bloco[] = [], base = { porte, lugar, i, j };
   // A coluna comprida parte-se em trechos, um em cima do outro: o de baixo tem o tamanho dela, e cada um acima recua, vira um pouco e sai para um lado.
   if (lugar === 'parede' && porte && desce > TRECHO[1]) {

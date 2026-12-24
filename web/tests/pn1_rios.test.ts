@@ -20,7 +20,7 @@ describe('PN1: os rios da montanha de pedra', () => {
     for (const b of baciasDoRelevo(m.x - R, m.z - R, m.x + R, m.z + R, s)) {
       for (const l of [...lagoasDoBanhado(b, s, baseJogo), ...b.rios.flatMap((r) => lagoasDaVarzea(r, s, baseJogo))]) {
         // O ápice do arco.
-        expect(somaDaMontanha(l.cx + l.raio * Math.cos(l.rumo), l.cz + l.raio * Math.sin(l.rumo), s)).toBeLessThan(5);
+        expect(somaDaMontanha(l.cx + l.raio * Math.cos(l.rumo), l.cz + l.raio * Math.sin(l.rumo), s)).toBeLessThan(0.6);
       }
       // O olho d'água, de poucos cm de fundo, fica de fora.
       for (const { fino } of b.rios) if (qual++ % 2 === metade) for (let i = 1, anda = -NASCENTE; i < fino.length / 2 - 1; i++) {
