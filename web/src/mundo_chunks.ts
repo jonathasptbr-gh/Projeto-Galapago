@@ -1702,7 +1702,7 @@ export async function construirCenaJanela(
             alturaChao: chaoDoChunk,
             // T6: o fundo das crateras fica sem planta e com escombros.
             crateras: craterasDoChunk(cx, cz, TAMANHO_CHUNK, selos),
-            craterasEmVolta: crateras(((relevoChunk?.campo ?? mapaJanela.relevo) as CampoEditavel | undefined)?.selos ?? []),
+            selosEmVolta: ((relevoChunk?.campo ?? mapaJanela.relevo) as CampoEditavel | undefined)?.selos,
           });
           // A5: anéis na água em volta das rochas/troncos da margem (uma vez por chunk).
           obstaculos = obstaculosNaAgua(flora.plano.itens, (x, z) => aguaFixaEm(x, z, mapaJanela.semente));

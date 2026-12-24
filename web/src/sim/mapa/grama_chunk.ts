@@ -722,11 +722,11 @@ export interface FloraDaGrama { vegetacao: VegetacaoMapa; densidadeSub: number; 
 
 /**
  * R36: as covas e touceiras de uma região. O chão leva todos os selos da
- * janela, dentro e fora do campo, e todas as crateras dele: a mesma conta da
- * flora (`planejarFlora`, `craterasEmVolta`).
+ * janela, dentro e fora do campo: a mesma conta da flora (`planejarFlora`,
+ * `selosEmVolta`).
  */
 function gramaDasCaidas(regiao: MapaGerado, semente: number, campo: CampoNiveis, flora: FloraDaGrama): ReturnType<typeof gramaDasRecentes> | undefined {
-  const caidas = recentesDaRegiao(regiao, flora.vegetacao, flora.densidadeSub, chaoDoChunk({ campo, semente }), (campo as CampoEditavel).crateras ?? []);
+  const caidas = recentesDaRegiao(regiao, flora.vegetacao, flora.densidadeSub, chaoDoChunk({ campo, semente }), (campo as CampoEditavel).selos ?? []);
   return caidas.length ? gramaDasRecentes(caidas) : undefined;
 }
 

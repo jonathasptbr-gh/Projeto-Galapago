@@ -203,7 +203,7 @@ Há dois tipos, sorteados pela célula (`caidaRecente`, `proporcao_recente`). A 
 
 **Armadilhas:**
 
-- A grama e a flora acham as recentes pela mesma regra (`lugarNoChao`, `recentesDaRegiao`): filtro posto só num lado deixa cova com grama ou buraco sem cova. O chão delas leva os selos de fora do chunk (`chaoDoChunk`) e desconta todas as crateras.
+- A grama e a flora acham as recentes pela mesma regra (`lugarNoChao`, `recentesDaRegiao`): filtro posto só num lado deixa cova com grama ou buraco sem cova. O chão leva os selos de fora do chunk. A caída deita sem as crateras; se é ponte ou está na parede, decide o chão sem selo nenhum.
 - Quatro contas leem a mesma forma: desenho, contato, abrigo e ponte. Mudar raio ou comprimento da malha pede mudar `RAIO_CAIDO`, `RAIZES_CAIDO` e a medida da forma.
 - Copa deitada feita de cartões próprios foi recusada: não parecia a folhagem da mata. As chances são baixas porque o operador achou caídas em excesso.
 

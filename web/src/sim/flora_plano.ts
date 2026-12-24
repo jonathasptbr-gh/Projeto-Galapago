@@ -552,8 +552,11 @@ export interface OpcoesPlanoFlora {
    * nascem pedras pequenas de escombro (a terra vem dos pesos do chão).
    */
   crateras?: readonly EdicaoRelevo[];
-  /** Todas as crateras que `alturaChao` traz, também as de fora do chunk: a árvore caída deita no chão de antes delas. Ausente: `crateras`. */
-  craterasEmVolta?: readonly EdicaoRelevo[];
+  /**
+   * Todos os selos que `alturaChao` traz, crateras e aterros, também os de fora do chunk: a árvore caída deita no
+   * chão de antes das crateras, e nenhum selo a faz virar ponte. Ausente: `crateras`.
+   */
+  selosEmVolta?: readonly EdicaoRelevo[];
   /** Pedras e plantas da margem viva dos rios (A8b); `false` desliga. */
   margemViva?: boolean;
   /**
@@ -777,9 +780,9 @@ interface LugarDoChao {
   semente: number;
   pois: VegetacaoMapa['pois'];
   crs: readonly EdicaoRelevo[];
-  /** O chão sem as crateras (a caída não vira ponte por causa delas). */
-  chaoDeAntes?: (x: number, z: number) => number;
-  noParedao: (x: number, z: number) => boolean;
+  chao?: (x: number, z: number) => number;
+  /** O chão sem selo nenhum, o da caída: nem o vão da cratera nem o aterro a fazem ponte ou parede. */
+  chaoSemSelos?: (x: number, z: number) => number;
 }
 
 /** Onde a planta de chão da célula fica (posição, giro e escala), ou `null` se o ponto não a aceita. */
@@ -805,10 +808,10 @@ function lugarNoChao(
   // Chão da beira: a célula seca pode ter a posição sorteada dentro do
   // contorno real da água (ou rente a ele) — a moita lia como tufo no rio.
   if (comSemente && aguaComBordaEm(x, z, em.semente).borda > -SUB_LONGE_AGUA) return null;
-  if (em.noParedao(x, z)) return null;
+  if (paredaoEm(x, z, em.semente, spec.tipo === 'tronco_caido' ? em.chaoSemSelos : em.chao)) return null;
   const giro = hash2(wx, wz, SAL_SUB_GIRO) * Math.PI * 2;
   // B49: a caída que deitaria sobre água ou vala (seria ponte) é rara.
-  const ponte = spec.tipo === 'tronco_caido' && comSemente && caidaSeriaPonte(malha, x, z, giro, escala, em.semente, em.chaoDeAntes);
+  const ponte = spec.tipo === 'tronco_caido' && comSemente && caidaSeriaPonte(malha, x, z, giro, escala, em.semente, em.chaoSemSelos);
   return ponte && !ponteFica(wx, wz) ? null : { x, z, giro, escala, ponte };
 }
 
@@ -821,14 +824,13 @@ const folhaNoSubBosque = (wx: number, wz: number, semente: number): number => (N
  */
 export function recentesDaRegiao(
   mapa: MapaGerado, vegetacao: VegetacaoMapa, densidadeSub: number,
-  chao: (x: number, z: number) => number, crs: readonly EdicaoRelevo[],
+  chao: (x: number, z: number) => number, selos: readonly EdicaoRelevo[],
 ): RecenteNoChao[] {
   const spec = SUB_BOSQUE.find((s) => s.tipo === 'tronco_caido')!;
   const comArvore = celulasComArvore(vegetacao);
-  const chaoDeAntes = semCrateras(chao, crs);
+  const crs = crateras(selos), chaoDeAntes = semSelos(chao, crs);
   const em: LugarDoChao = {
-    semente: mapa.semente, pois: vegetacao.pois, crs, chaoDeAntes,
-    noParedao: (x, z) => paredaoEm(x, z, mapa.semente, chao),
+    semente: mapa.semente, pois: vegetacao.pois, crs, chao, chaoSemSelos: semSelos(chao, selos),
   };
   const out: RecenteNoChao[] = [];
   for (let lz = 1; lz < mapa.altura - 1; lz++) {
@@ -852,9 +854,9 @@ export function recentesDaRegiao(
 const bordaDaAgua = (semente: number) => (x: number, z: number): number =>
   (Number.isFinite(semente) ? aguaComBordaEm(x, z, semente).borda : -Infinity);
 
-/** O chão como era antes das crateras do jogador. */
-const semCrateras = (chao: (x: number, z: number) => number, crs: readonly EdicaoRelevo[]): ((x: number, z: number) => number) =>
-  (crs.length ? (x, z) => chao(x, z) - deltaEm(crs, x, z) : chao);
+/** O chão como era antes dos `selos` do jogador. */
+const semSelos = (chao: (x: number, z: number) => number, selos: readonly EdicaoRelevo[]): ((x: number, z: number) => number) =>
+  (selos.length ? (x, z) => chao(x, z) - deltaEm(selos, x, z) : chao);
 
 /** MA1 e RT8: nenhuma planta de chão na parede da montanha nem na do barranco. */
 const paredaoEm = (x: number, z: number, semente: number, chao?: (x: number, z: number) => number): boolean =>
@@ -902,10 +904,10 @@ export function planejarFlora(
   const variantesPorEspecie = new Map<EspecieFlora, number[]>();
   for (const especie of ESPECIES) variantesPorEspecie.set(especie, variantesDaEspecie(asset, especie));
 
-  const crs = opcoes.crateras ?? [], crsEmVolta = opcoes.craterasEmVolta ?? crs;
-  // O chão sem as crateras: o vão que uma delas abre sob a ponta de um tronco caído não o tira do lugar.
+  const crs = opcoes.crateras ?? [], selosEmVolta = opcoes.selosEmVolta ?? crs;
+  // O tronco caído deita no chão de antes das crateras.
   const chaoEditado = opcoes.alturaChao;
-  const chaoDeAntes = chaoEditado && semCrateras(chaoEditado, crsEmVolta);
+  const chaoDeAntes = chaoEditado && semSelos(chaoEditado, crateras(selosEmVolta));
   // R6: beira de mata (árvore inclinada, raízes, troncos caídos na curva de fora).
   const beiraDeMata = opcoes.margemViva !== false && Number.isFinite(mapa.semente);
   const bordaEm: BordaEm = (x, z) => aguaComBordaEm(x, z, mapa.semente);
@@ -1017,9 +1019,9 @@ export function planejarFlora(
   let subBosque = 0;
   const margem = 1;
   const noParedao = (x: number, z: number): boolean => paredaoEm(x, z, mapa.semente, opcoes.alturaChao);
-  const noChao: LugarDoChao = { semente: mapa.semente, pois: vegetacao.pois, crs, chaoDeAntes, noParedao };
+  const noChao: LugarDoChao = { semente: mapa.semente, pois: vegetacao.pois, crs, chao: chaoEditado, chaoSemSelos: chaoEditado && semSelos(chaoEditado, selosEmVolta) };
   const naCova = opcoes.alturaChao && asset.meshes[MALHA_RECENTE]
-    ? gramaDasRecentes(recentesDaRegiao(mapa, vegetacao, densidadeSub, opcoes.alturaChao, crsEmVolta)).tira : null;
+    ? gramaDasRecentes(recentesDaRegiao(mapa, vegetacao, densidadeSub, opcoes.alturaChao, selosEmVolta)).tira : null;
   /** MA3: na montanha a moita pega onde há grama, e só de vez em quando na pedra. */
   const semSolo = (x: number, z: number, sorte: number): boolean => {
     if (!MONTANHA.ligada || !opcoes.alturaChao) return false;
