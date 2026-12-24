@@ -702,6 +702,8 @@ export function gramaDaRegiao(
   const margem = margemDaGramaNaArea(regiao.origem[0], regiao.origem[1], regiao.largura, regiao.altura, semente);
   const altura1 = alturaDaGrama(campoGramaAlta(semente), semente), monte = gramaPelaCobertura(regiao, semente, chaoExato);
   const perto = monte ? (x: number, z: number): number => monte(x, z) * (margem ? margem.perto(x, z) : 1) : margem?.perto ?? (RELEVO_NOVO.ligada ? () => 1 : undefined);
+  // R27: as manchas de grama alta ficam além do capim da beira; onde a grama da margem é outra, vale a da margem.
+  const crescerNaAgua = (x: number, z: number): number => altura1(margem ? margem.crescer(x, z) : 1, x, z);
   const naMata = MATA_ZONAS.ligada;
   return instanciarGrama(campos, superficieJson, {
     beira: naMata ? beira?.filter((b) => b.tipo === CARTAO_ARBUSTO || b.tipo === CARTAO_ARBUSTO_FLOR || !trilhaLimpa(b.x, b.z, semente)) : beira,
@@ -710,9 +712,8 @@ export function gramaDaRegiao(
     // RT8: com o relevo novo a regra da parede de terra (`instanciarGrama`) vale também longe da água.
     // LC5: e na trilha de bicho da mata não nasce fio; o da beira dela tomba sobre a terra.
     pertoDaAgua: naMata ? (x, z) => (perto ? perto(x, z) : 1) * gramaNaTrilha(x, z, semente) : perto,
-    deitarNaAgua: naMata ? (x, z) => Math.max(margem ? margem.deitar(x, z) : 0, tomboNaTrilha(x, z, semente)) : margem?.deitar,
-    // R27: as manchas de grama alta ficam além do capim da beira; onde a grama da margem é outra, vale a da margem.
-    crescerNaAgua: (x, z) => altura1(margem ? margem.crescer(x, z) : 1, x, z),
+    deitarNaAgua: naMata ? (x, z) => Math.max(margem ? margem.deitar(x, z) : 0, tomboNaTrilha(x, z, semente, crescerNaAgua)) : margem?.deitar,
+    crescerNaAgua,
     gastarNaAgua: margem?.gastar,
     sobPlanta: regiao.celulas.some((l) => l.includes('^')) ? sobUrzeDaSerra(semente, SOB_A_COPA, urzalPlantado(semente, chaoExato)) : undefined,
     florir: MATA_ZONAS.ligada ? (x, z) => florNaMata(x, z, semente) : undefined,

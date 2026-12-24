@@ -283,9 +283,12 @@ export const trilhaLimpa = (x: number, z: number, semente: number): boolean => g
 /**
  * Quanto (0..1) o fio tomba: o da beira da trilha cai sobre a terra. O alto fica em pé:
  * deitado, ele alarga a caixa do bloco, e a câmera desenha blocos que estão fora da tela.
+ * `porte` é quantas vezes o capim cresce ali; só é lido na beira da trilha.
  */
-export const tomboNaTrilha = (x: number, z: number, semente: number): number =>
-  0.18 * smoothstep(0.04, 0.25, terraDaTrilha(x, z, semente)) * (1 - smoothstep(0.9, 1.15, porteNaMata(x, z, semente)));
+export function tomboNaTrilha(x: number, z: number, semente: number, porte: (x: number, z: number) => number): number {
+  const t = 0.18 * smoothstep(0.04, 0.25, terraDaTrilha(x, z, semente));
+  return t > 0 ? t * (1 - smoothstep(0.9, 1.15, porte(x, z))) : 0;
+}
 /** A terra da trilha nos vértices do chão do chunk de canto `(x0, z0)` (0..255), ou `null` onde não passa nenhuma. */
 export function trilhaDoChunk(x0: number, z0: number, tamanho: number, resolucao: number, semente: number): Uint8Array | null {
   if (!MATA_ZONAS.ligada || !Number.isFinite(semente)) return null;
