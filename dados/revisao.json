@@ -3,18 +3,6 @@
   "semente": 20261130,
   "pacotes": [
     {
-      "nome": "MATA EM ZONAS",
-      "opcoes": ["mataZonas"],
-      "cenas": [
-        { "nome": "BOSQUE", "olhe": "copa fechada, chão escuro, folha e musgo", "mata": "bosque", "clima": "limpo" },
-        { "nome": "BORDA", "olhe": "flor, moita, arvoreta e a mata atrás", "mata": "borda", "clima": "limpo" },
-        { "nome": "CLAREIRA", "olhe": "luz, relva, flor e o marco no meio", "mata": "clareira", "clima": "ensolarado" },
-        { "nome": "TRILHA DE BICHO", "olhe": "a trilha chama para dentro da mata?", "mata": "trilha", "clima": "limpo" },
-        { "nome": "ÁRVORE VELHA", "olhe": "o marco que se vê de longe", "mata": "velha", "clima": "limpo" },
-        { "nome": "NEVE NA CLAREIRA", "olhe": "a clareira branca entre as árvores", "mata": "clareira", "clima": "neve", "hora": 10 }
-      ]
-    },
-    {
       "nome": "MONTANHA DE PEDRA",
       "opcoes": ["paredoesNovos"],
       "cenas": [

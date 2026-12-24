@@ -63,7 +63,7 @@ describe('no Worker', () => {
     vi.stubGlobal('self', escopo);
     await import('../src/prefetch_worker');
     PAREDOES_NOVOS.ligada = false;
-    escopo.onmessage!({ data: { mataZonas: false, paredoesNovos: true } });
+    escopo.onmessage!({ data: { paredoesNovos: true } });
     expect(PAREDOES_NOVOS.ligada).toBe(true);
     const c = caminhosDaMontanha(semente, LONGE_DO_RELEVO)[0], x = c.x[60], z = c.z[60];
     escopo.onmessage!({ data: { id: 1, origemX: 16 * Math.floor(x / 16) - 32, origemZ: 16 * Math.floor(z / 16) - 32, semente, chunks: [] } satisfies PedidoPreparo });

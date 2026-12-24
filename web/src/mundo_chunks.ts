@@ -1525,6 +1525,8 @@ export async function construirCenaJanela(
     /** L4: nasce com os dados do Worker (padrão: veio o lote da grama). */
     comDados: boolean = loteDado !== null
   ): ChunkCena => {
+    /** LC5: a trilha que o Worker já calculou, para o chunk refeito por um selo. */
+    let trilhaDada: MargemChunk['trilha'];
     if (mapaJanela.montanha) {
       receberFormas(mapaJanela.semente, mapaJanela.montanha);
       pintarRochas(mapaJanela.montanha.plano.divisa);
@@ -1634,7 +1636,7 @@ export async function construirCenaJanela(
       () => {
         if (!regiao) return;
         const t = performance.now();
-        relevoChunk = relevoDoChunkComRegiao(cx, cz, mapaJanela, regiao, selosDoRelevo, pesosDoWorker());
+        relevoChunk = relevoDoChunkComRegiao(cx, cz, mapaJanela, regiao, selosDoRelevo, pesosDoWorker(), aguaDada ? aguaDada.trilha : trilhaDada);
         if (aguaDada?.blocos !== undefined) relevoChunk.blocos = aguaDada.blocos;
         medicao.terrenoMs += performance.now() - t;
       },
@@ -1838,6 +1840,8 @@ export async function construirCenaJanela(
         if (feitos > 0 || !temDados) return false;
         if (!selosAlcancamChunk(edicoesRelevo(), desdeDoWorker(), cx, cz)) return false;
         lote = null;
+        // LC5: a trilha não depende dos selos.
+        if (aguaDada) trilhaDada = aguaDada.trilha;
         aguaDada = undefined;
         floraDada = undefined;
         baseSelos = undefined;

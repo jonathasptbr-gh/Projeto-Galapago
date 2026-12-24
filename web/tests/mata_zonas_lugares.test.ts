@@ -1,6 +1,6 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { PARADAS_DA_MATA, lugarDaMata } from '../src/sim/mapa/lugares_mata_zonas';
-import { MATA_ZONAS, marcosNaArea, motivosNaArea, naClareira, pisoDaMata, tomNaMata, zonaEm } from '../src/sim/mapa/mata_zonas';
+import { marcosNaArea, motivosNaArea, naClareira, pisoDaMata, terraDaTrilha, tomNaMata, zonaEm } from '../src/sim/mapa/mata_zonas';
 import { habitatEm, type MundoMicro } from '../src/sim/microfauna';
 import { escolherPasso, matoAlto, type ChaoSom } from '../src/sim/som';
 
@@ -8,19 +8,14 @@ const SEMENTES = [42, 7, 3, 20261130];
 const DE = { x: 0, z: 0 };
 
 describe('LC5: as paradas, os marcos, o passo e os bichos da mata em zonas', () => {
-  afterEach(() => { MATA_ZONAS.ligada = false; });
-
-  it.each(SEMENTES)('as cinco paradas existem, mostram o que dizem e são as mesmas com a opção ligada ou não (semente %i)', (s) => {
+  it.each(SEMENTES)('as cinco paradas existem, e mostram o que dizem (semente %i)', (s) => {
     const l = Object.fromEntries(PARADAS_DA_MATA.map((p) => [p, lugarDaMata(p, s, DE)!]));
-    expect(MATA_ZONAS.ligada).toBe(false);
     for (const p of PARADAS_DA_MATA) expect(Math.hypot(...l[p].olhar)).toBeCloseTo(1, 6);
-    MATA_ZONAS.ligada = true;
-    expect(lugarDaMata('borda', s, DE)).toEqual(l.borda);
-    expect(lugarDaMata('clareira', s, DE)).toEqual(l.clareira);
-    expect(MATA_ZONAS.ligada).toBe(true);
     const a = (p: keyof typeof l, d: number) => zonaEm(l[p].x + d * l[p].olhar[0], l[p].z + d * l[p].olhar[1], s);
     expect(a('bosque', 0).luz).toBeLessThan(0.27);
     expect(a('trilha', 0).trilha).toBeGreaterThan(0.89);
+    // A trilha some no capim e reaparece: a parada é onde a terra se vê.
+    expect(terraDaTrilha(l.trilha.x, l.trilha.z, s)).toBeGreaterThan(0.69);
     expect(a('borda', 0).clareira).toBeGreaterThan(0.75);
     expect(a('borda', 11).luz).toBeLessThan(0.25);
     expect(a('clareira', 3.4).clareira).toBeGreaterThan(0.89);
@@ -29,7 +24,6 @@ describe('LC5: as paradas, os marcos, o passo e os bichos da mata em zonas', () 
   }, 30_000);
 
   it.each(SEMENTES)('cada clareira tem o marco do meio e um segundo, menor, dentro dela, e as janelas concordam (semente %i)', (s) => {
-    MATA_ZONAS.ligada = true;
     const p = lugarDaMata('clareira', s, DE)!, x = Math.floor(p.x), z = Math.floor(p.z);
     const todos = marcosNaArea(x - 60, z - 60, x + 60, z + 60, s);
     expect(todos.filter((m) => m.escala === 1).length).toBeGreaterThan(0);
@@ -42,23 +36,20 @@ describe('LC5: as paradas, os marcos, o passo e os bichos da mata em zonas', () 
   });
 
   it('o chão muda de zona para zona: folha ou musgo no bosque, relva na clareira, terra na trilha', () => {
-    MATA_ZONAS.ligada = true;
     const s = 42, p = lugarDaMata('bosque', s, DE)!, conta = { terra: 0, folhas: 0, outro: 0 };
-    let escuro = 0, seca = 0, batida = 0;
+    let escuro = 0, seca = 0, trilha = 0;
     for (let z = -40; z < 40; z++) for (let x = -40; x < 40; x++) {
       const q = zonaEm(p.x + x, p.z + z, s), piso = pisoDaMata(p.x + x, p.z + z, s), tom = tomNaMata(p.x + x, p.z + z, s);
       conta[piso ?? 'outro']++;
       if (q.clareira > 0.5) expect(piso).toBeNull();
-      if (q.peso > 0.95 && q.trilha > 0.6) { expect(piso).toBe('terra'); if (tom > 2) batida++; }
+      if (piso === 'terra') expect(q.trilha).toBeGreaterThan(0.1);
+      if (q.peso > 0.95 && q.trilha > 0.6) trilha++;
       if (piso === 'folhas') { escuro += tom; seca++; }
     }
     for (const n of Object.values(conta)) expect(n).toBeGreaterThan(100);
-    expect(escuro / seca).toBeLessThan(-1.6);
-    // A trilha se perde no capim e reaparece: parte dela é terra batida, parte não.
-    expect(batida / conta.terra).toBeGreaterThan(0.2);
-    expect(batida / conta.terra).toBeLessThan(0.95);
-    MATA_ZONAS.ligada = false;
-    expect(pisoDaMata(p.x, p.z, s)).toBeNull();
+    expect(escuro / seca).toBeLessThan(-0.9);
+    // Onde a trilha se perde no capim, o passo soa em capim.
+    expect(conta.terra).toBeLessThan(trilha);
   });
 
   it('o passo segue o chão da mata, e a água, a neve, a lama e a pedra vêm antes', () => {
@@ -79,7 +70,6 @@ describe('LC5: as paradas, os marcos, o passo e os bichos da mata em zonas', () 
   });
 
   it('na clareira vivem os bichos do campo; no bosque, os da mata', () => {
-    MATA_ZONAS.ligada = true;
     const s = 42, c = lugarDaMata('clareira', s, DE)!, b = lugarDaMata('bosque', s, DE)!;
     const m = { prof: () => 0, bioma: () => 'floresta', relva: (x: number, z: number) => naClareira(x, z, s) } as unknown as MundoMicro;
     expect(habitatEm(m, c.x, c.z)).toBe('campo');

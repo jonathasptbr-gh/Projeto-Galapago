@@ -31,7 +31,8 @@ const UMIDADE: Readonly<Record<string, number>> = { pantano: 1, margem: 0.8, flo
 
 export function lugarEm(x: number, z: number, bioma: string, semente: number): LugarDaPlanta {
   const c = climaEm(x, z, semente);
-  return { bioma, sombra: sombraNaZona(c.mata, x, z, semente), umido: UMIDADE[bioma] ?? UMIDADE.planicie, alto: bioma === 'montanha' ? Math.max(c.serra, 0.5) : c.serra };
+  // No brejo quem escolhe é a água: a clareira da mata não muda as plantas dele.
+  return { bioma, sombra: bioma === 'pantano' ? c.mata : sombraNaZona(c.mata, x, z, semente), umido: UMIDADE[bioma] ?? UMIDADE.planicie, alto: bioma === 'montanha' ? Math.max(c.serra, 0.5) : c.serra };
 }
 
 /** Meia largura da passagem entre servir e não servir: na borda da mata as duas se misturam. */
