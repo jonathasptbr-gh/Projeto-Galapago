@@ -37,15 +37,25 @@ const GRADE = 16;
 const ROCHA_DE = 11;
 const ROCHA_RUIDO = 9;
 /**
- * Os três portes: o lado (u) da grade, a chance de haver um na casa e o raio (u).
- * As grandes fazem o paredão, as médias o apoiam, e as pequenas enchem só o que
- * sobra: o contorno, as juntas e o pé.
+ * Os quatro portes: o lado (u) da grade, o raio (u) e a chance de haver um na
+ * casa, no pedregal e no paredão. As gigantes e as grandes fazem o paredão, as
+ * médias o apoiam, e as pequenas enchem só o que sobra: o contorno, as juntas,
+ * o pé e as beiradas.
  */
 const PORTES = [
-  { lado: 1.75, chance: 0.9, raio: [0.2, 0.95] },
-  { lado: 4.4, chance: 0.62, raio: [1.5, 2.6] },
-  { lado: 8.2, chance: 0.86, raio: [2.5, 4.6] },
+  { lado: 1.75, chance: [0.85, 0.6], raio: [0.2, 0.95] },
+  { lado: 4.4, chance: [0.85, 0.6], raio: [1.3, 2.6] },
+  { lado: 7.8, chance: [0.55, 0.97], raio: [2.6, 4.6] },
+  { lado: 13, chance: [-0.2, 0.95], raio: [4.8, 6.8] },
 ] as const;
+const GIGANTE = PORTES.length - 1;
+/** A queda (u por u) da encosta que faz dela pedregal ou paredão, e o quanto o ruído do lugar muda isso. */
+const PAREDAO: readonly [number, number] = [0.3, 1.05];
+const LUGAR = 1.1;
+/** O quanto (u) o chão passa da média em volta para ser crista, e o pico (u) que a rocha dali ganha. */
+const CRISTA: readonly [number, number] = [0.8, 3.2];
+const EM_VOLTA = 11;
+const PICO = 5.5;
 const TREME = 0.7;
 /** O rumo da grade: as fendas não correm com os eixos da tela; e o quanto (casas) uma fiada foge da outra. */
 const GIRO: readonly [number, number] = [Math.cos(0.45), Math.sin(0.45)];
@@ -54,8 +64,8 @@ const FIADA = 0.4;
 const PESA = 0.92;
 const FOLGA = 0.4;
 /** Em volta das maiores (u), a chance de a pequena faltar: ali a maior encosta direto na outra. */
-const COROA = 1.5;
-const FALTA_NA_COROA = 0.55;
+const COROA = 2.2;
+const FALTA_NA_COROA = 0.72;
 /** Até onde (u) da maior a menor é contorno dela: sobe só uma parte da parede. */
 const CONTORNO = 2.2;
 
@@ -73,8 +83,10 @@ const S = 91009;
 
 export interface Caminho { x: Float64Array; z: Float64Array; h: Float64Array; meia: Float64Array }
 
-/** Uma rocha: o sítio, o porte (0 a 2), o raio e o que pesa na divisa; se é rocha ou chão vivo; e o plano do topo (altura no sítio e a queda por u em x e z). */
-export interface Bloco { x: number; z: number; porte: number; raio: number; peso: number; rocha: boolean; feito: boolean; y: number; a: number; b: number; verde: number; cortes: readonly Corte[]; i: number; j: number }
+/** Uma rocha: o sítio, o porte (0 a 3), o raio e o que pesa na divisa; se é rocha ou chão vivo; e o plano do topo (altura no sítio e a queda por u em x e z). */
+export interface Bloco { x: number; z: number; porte: number; raio: number; peso: number; rocha: boolean; feito: boolean; y: number; a: number; b: number; verde: number; cortes: readonly Corte[]; soltas: readonly Solta[] | null; i: number; j: number }
+/** Uma rocha pousada noutra: o eixo dela e o quanto se alonga nele, os lados (rumo e distância), o fundo, a cintura e o topo, que se inclina. */
+export interface Solta { x: number; z: number; c: number; s: number; longa: number; lados: ReadonlyArray<readonly [number, number, number]>; fundo: number; meio: number; y: number; a: number; b: number; tom: number }
 /** Uma quebra do topo: do lado de lá da reta (normal e distância ao sítio) ele sobe `sobe` u e mais `torce` por u. */
 export interface Corte { nx: number; nz: number; d: number; sobe: number; torce: number }
 
@@ -91,7 +103,7 @@ const chave = (i: number, j: number): number => (i + 32768) * 65536 + j + 32768;
 /** O lado (u) da telha e o do azulejo, e o maior alcance (u) de uma rocha. */
 const TELHA = 8;
 const AZULEJO = 2;
-export const ALCANCE_DA_ROCHA = 10;
+export const ALCANCE_DA_ROCHA = 13;
 
 /** Quantos rumos se tentam para cada caminho; a que distância (u) dois trechos já se atrapalham, e a quantos passos do cume isso começa a contar. */
 const RUMOS = 9;
@@ -209,7 +221,13 @@ function nivelar(semente: number, longe: LongeDaAgua, k: number, { x: xs, z: zs,
 /** Os cantos da treliça do chunk em chão vivo (1) e na rocha (0), e a altura do chão vivo em todos: o que se desenha de chão. */
 export function soloDoChunk(x0: number, z0: number, largura: number, altura: number, r: number, semente: number, longe: LongeDaAgua): { vivo: Uint8Array; alto: Float32Array } {
   const w = mundoDe(semente, longe), nx = largura * r + 1, nz = altura * r + 1, vivo = new Uint8Array(nx * nz), alto = new Float32Array(nx * nz).fill(Number.NaN);
-  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) if (!celulaEm(w, x0 + i / r, z0 + j / r, semente, longe).rocha) vivo[j * nx + i] = 1;
+  // A tira de chão mais estreita que a malha também conta: onde há sítio vivo por perto, olha-se em volta do ponto.
+  const meio = 0.5 / r, em = [[meio, 0], [-meio, 0], [0, meio], [0, -meio]];
+  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
+    const x = x0 + i / r, z = z0 + j / r;
+    if (!celulaEm(w, x, z, semente, longe).rocha) vivo[j * nx + i] = 1;
+    else if (w.donos.get(chave(Math.floor(x / AZULEJO), Math.floor(z / AZULEJO)))!.some((c) => !c.rocha) && em.some(([a, b]) => !celulaEm(w, x + a, z + b, semente, longe).rocha)) vivo[j * nx + i] = 2;
+  }
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
     const k = j * nx + i;
     let perto = false;
@@ -313,6 +331,12 @@ function ehRocha(w: Mundo, x: number, z: number, semente: number, longe: LongeDa
   return longe(x, z, BEIRA[1] + 1, semente) > BEIRA[0] + (BEIRA[1] - BEIRA[0]) * smoothstep(0.35, 0.75, ruidoValor(x / 19, z / 19, s0 + 2));
 }
 
+/** Quanto o lugar é paredão (1) ou pedregal (0): a queda da encosta, com trechos de um e de outro. */
+function paredaoAli(x: number, z: number, semente: number, longe: LongeDaAgua): number {
+  const e = 5, queda = Math.hypot(longe.chao(x + e, z, semente) - longe.chao(x - e, z, semente), longe.chao(x, z + e, semente) - longe.chao(x, z - e, semente)) / (2 * e);
+  return clamp01(smoothstep(PAREDAO[0], PAREDAO[1], queda) + LUGAR * (ruidoValor(x / 31, z / 31, sal(S + 3, semente)) - 0.5)) * smoothstep(ROCHA_DE, 34, somaDaMontanha(x, z, semente));
+}
+
 /** A rocha da casa `(i, j)` do porte, ou nada: a que falta, a que cai dentro de uma maior e a grande que não cabe inteira. */
 function naCasa(w: Mundo, porte: number, i: number, j: number, semente: number, longe: LongeDaAgua): Bloco | null {
   const e = chave(i, j), m = w.casas[porte], ja = m.get(e);
@@ -325,8 +349,9 @@ function naCasa(w: Mundo, porte: number, i: number, j: number, semente: number, 
 
 function fazer(w: Mundo, porte: number, i: number, j: number, semente: number, longe: LongeDaAgua): Bloco | null {
   const { lado, chance, raio } = PORTES[porte], h = (q: number): number => hash2(i, j, S + 7 + 1000 * porte + q + semente);
-  if (h(0) > chance) return null;
+  if (h(0) > Math.max(chance[0], chance[1])) return null;
   const u = (i + 0.5 + FIADA * ((j & 1) - 0.5) + TREME * (h(1) - 0.5)) * lado, v = (j + 0.5 + TREME * (h(2) - 0.5)) * lado, x = u * GIRO[0] - v * GIRO[1], z = u * GIRO[1] + v * GIRO[0];
+  if (h(0) > chance[0] + (chance[1] - chance[0]) * paredaoAli(x, z, semente, longe)) return null;
   let r = raio[0] + (raio[1] - raio[0]) * h(3);
   for (let p = porte + 1; p < PORTES.length; p++) for (const g of dasCasas(w, p, x, z, PORTES[p].raio[1] + r + 1, semente, longe)) {
     const d = Math.hypot(g.x - x, g.z - z) - g.raio;
@@ -339,7 +364,7 @@ function fazer(w: Mundo, porte: number, i: number, j: number, semente: number, l
     if (!rocha) return null;
     while (!cabe(r + 0.5)) { r *= 0.8; if (r < 0.9 * PORTES[porte].raio[0]) return null; }
   }
-  return { x, z, porte, raio: r, peso: PESA * r * r, rocha, feito: false, y: 0, a: 0, b: 0, verde: 0, cortes: [], i, j };
+  return { x, z, porte, raio: r, peso: PESA * r * r, rocha, feito: false, y: 0, a: 0, b: 0, verde: 0, cortes: [], soltas: null, i, j };
 }
 
 /** As rochas do porte com o sítio a até `alcance` u do ponto. */
@@ -359,7 +384,7 @@ function daTelha(w: Mundo, i: number, j: number, semente: number, longe: LongeDa
   if (!t) {
     if (w.telhas.size > 8000) w.telhas.clear();
     const x = (i + 0.5) * TELHA, z = (j + 0.5) * TELHA;
-    t = [2, 1, 0].flatMap((p) => dasCasas(w, p, x, z, 0.71 * TELHA, semente, longe)).filter((c) => Math.floor(c.x / TELHA) === i && Math.floor(c.z / TELHA) === j);
+    t = [3, 2, 1, 0].flatMap((p) => dasCasas(w, p, x, z, 0.71 * TELHA, semente, longe)).filter((c) => Math.floor(c.x / TELHA) === i && Math.floor(c.z / TELHA) === j);
     w.telhas.set(e, t);
   }
   return t;
@@ -380,14 +405,38 @@ function andar(x: number, z: number, y: number, s0: number): number {
   return y + alto * (k + p - u + 0.42);
 }
 
-/** As quebras do topo: a rocha grande não é um tampo liso. Uma junta que a atravessa, com as duas metades em níveis e caimentos diferentes, e cantos lascados, mais baixos. */
-function quebrar(c: Bloco, h: (q: number) => number): Corte[] {
+/**
+ * As quebras do topo, que dão a forma à rocha: nenhuma é um tampo liso. A
+ * família sai do lugar: na crista, o dente (duas águas) e a cunha (uma só);
+ * no paredão e no pé, a de ombros gastos e a de dois ou mais níveis, com
+ * juntas e cantos lascados. A gramada só se parte em níveis.
+ */
+function quebrar(c: Bloco, h: (q: number) => number, crista: number): Corte[] {
   const out: Corte[] = [], verde = c.verde > TOPO_GRAMADO, corte = (g: number, d: number, sobe: number, torce: number): void => { out.push({ nx: Math.cos(g), nz: Math.sin(g), d: d * c.raio, sobe, torce }); };
-  if (!c.porte || (c.porte === 1 && h(20) < 0.35)) return out;
-  const g = h(21) * Math.PI * 2, grande = c.porte === 2;
+  if (!c.porte) { if (h(20) < 0.5) corte(h(21) * Math.PI * 2, 0.1, 0, -0.3 - 0.5 * h(22)); return out; }
+  const g = h(21) * Math.PI * 2, grande = c.porte > 1, familia = h(19) - 0.45 * crista;
+  if (!verde && familia < 0.17) {
+    // Dente: duas águas, e um ombro na ponta.
+    corte(g, 0.05 + 0.2 * h(23), 0, -0.55 - 0.6 * h(24));
+    corte(g + Math.PI - 0.5 + h(25), 0.1 + 0.25 * h(26), 0, -0.4 - 0.6 * h(27));
+    corte(g + 1.2 + 0.7 * h(28), 0.45, 0, -0.5 - 0.4 * h(29));
+    return out;
+  }
+  if (!verde && familia < 0.34) {
+    // Cunha: uma água só, com uma lasca saindo no alto dela.
+    corte(g, -0.35 + 0.3 * h(23), 0, -0.45 - 0.4 * h(24));
+    corte(g + Math.PI - 0.6 + 1.2 * h(25), 0.3 + 0.2 * h(26), -0.3 - (grande ? 1.4 : 0.6) * h(27), -0.15);
+    return out;
+  }
+  if (!verde && familia < 0.68) {
+    // Ombros: o alto é pequeno, e a rocha cai em facetas para todo lado, com um degrau dentro.
+    for (let k = 0; k < 3; k++) corte(g + (k * Math.PI * 2) / 3 + 0.9 * h(23 + k), 0.12 + 0.38 * h(26 + k), 0, -0.3 - 0.65 * h(29 + k));
+    if (grande) corte(g + 1 + 4 * h(33), 0.3 * h(34), -0.4 - 1.1 * h(35), 0);
+    return out;
+  }
   if (grande || h(22) < 0.4) corte(g, 0.5 * h(23) - 0.25, (h(24) < 0.5 ? -1 : 1) * (0.3 + 0.65 * h(25)), verde ? 0 : 0.26 * (h(26) - 0.5));
   if (grande && !verde) corte(g + 1.2 + 0.8 * h(27), 0.45 * h(28) - 0.1, (h(29) < 0.5 ? -1 : 1) * (0.25 + 0.6 * h(30)), 0.26 * (h(31) - 0.5));
-  for (let k = 0; k < (grande ? 3 : 1); k++) if (h(32 + k) < 0.75) corte(g + 0.7 + (k * Math.PI * 2) / 3 + 1.3 * h(36 + k), 0.42 + 0.3 * h(40 + k), -(0.5 + (grande ? 2.6 : 0.9) * h(44 + k) ** 1.5), -0.25 * h(48 + k));
+  for (let k = 0; k < (grande && !verde ? 3 : 1); k++) if (h(32 + k) < 0.75) corte(g + 0.7 + (k * Math.PI * 2) / 3 + 1.3 * h(36 + k), 0.42 + 0.3 * h(40 + k), -(0.5 + (grande ? 2.6 : 0.9) * h(44 + k) ** 1.5), -0.25 * h(48 + k));
   return out;
 }
 
@@ -404,7 +453,7 @@ function comTopo(w: Mundo, c: Bloco, semente: number, longe: LongeDaAgua): Bloco
   if (c.verde > TOPO_GRAMADO) { y = base + 0.3 * (h(0) - 0.5); deita = 0.03; }
   // O contorno: a menor encostada na maior, morro abaixo dela, sobe só uma parte da parede, em degraus.
   let pai: Bloco | null = null, d = CONTORNO;
-  if (c.porte < 2) for (const g of perto(w, x, z, PORTES[2].raio[1] + CONTORNO, semente, longe)) {
+  if (c.porte < GIGANTE) for (const g of perto(w, x, z, PORTES[GIGANTE].raio[1] + CONTORNO, semente, longe)) {
     const q = Math.hypot(g.x - x, g.z - z) - g.raio;
     if (g.porte > c.porte && q < d) { d = q; pai = g; }
   }
@@ -412,7 +461,7 @@ function comTopo(w: Mundo, c: Bloco, semente: number, longe: LongeDaAgua): Bloco
     comTopo(w, pai, semente, longe);
     const pe = Math.min(base, encosta + 0.4), sobe = pai.y - pe;
     if (encosta < longe.chao(pai.x, pai.z, semente) + 0.3 && sobe > 1.2) {
-      y = Math.min(y, pe + sobe * (0.08 + (0.3 + 0.3 * c.porte) * h(8)));
+      y = Math.min(y, pe + sobe * (0.08 + (0.25 + 0.25 * c.porte) * h(8)));
       if (h(9) < 0.75) c.verde = 0;
       if (!c.verde) deita = 0.1 + 0.3 * h(3);
     }
@@ -420,7 +469,10 @@ function comTopo(w: Mundo, c: Bloco, semente: number, longe: LongeDaAgua): Bloco
   const g = h(4) * Math.PI * 2;
   c.a = deita * Math.cos(g);
   c.b = deita * Math.sin(g);
-  c.cortes = quebrar(c, h);
+  // Na crista as maiores sobem em picos; as outras ficam no pé deles.
+  const media = (longe.chao(x + EM_VOLTA, z, semente) + longe.chao(x - EM_VOLTA, z, semente) + longe.chao(x, z + EM_VOLTA, semente) + longe.chao(x, z - EM_VOLTA, semente)) / 4, crista = smoothstep(CRISTA[0], CRISTA[1], encosta - media) * seco;
+  if (c.porte) y += crista * PICO * h(10) ** 2 * (c.porte > 1 ? 1 : 0.5);
+  c.cortes = quebrar(c, h, crista);
   // O caminho é um banco na encosta: morro acima a rocha é parede; abaixo, uma beirada de blocos que não o tapa.
   const beira = caminho.beira - c.raio;
   if (beira < 6) {
@@ -429,15 +481,97 @@ function comTopo(w: Mundo, c: Bloco, semente: number, longe: LongeDaAgua): Bloco
     else y = Math.min(y, caminho.h + 0.1 + 0.35 * h(5) + 6 * (1 - junto));
   }
   // Ao lado do chão vivo a rocha nunca fica abaixo dele: a grama não termina no ar.
-  let vivo = -Infinity;
-  for (const v of perto(w, x, z, c.raio + 3.2, semente, longe)) if (!v.rocha) vivo = Math.max(vivo, chaoVivo(w, v.x, v.z, semente, longe));
-  if (vivo > -Infinity) {
-    // Ali também não há canto lascado, e a metade que baixa conta.
-    c.cortes = c.cortes.filter((k) => k.sobe > -1 && Math.abs(k.d) < 0.4 * c.raio);
-    vivo += 0.12 + 0.3 * h(6) + (deita + 0.1) * c.raio + c.cortes.reduce((q, k) => q + Math.max(0, -k.sobe), 0);
+  c.y = y;
+  let falta = 0;
+  for (const v of perto(w, x, z, c.raio + 3.6, semente, longe)) if (!v.rocha) {
+    // Na divisa com ele, e um pouco para cada lado e para lá.
+    const dx = v.x - x, dz = v.z - z, l = Math.hypot(dx, dz), ate = (l * l + c.peso - v.peso) / (2 * l), piso = chaoVivo(w, v.x, v.z, semente, longe) + 0.12 + 0.3 * h(6);
+    for (const [q, lado] of [[ate, 0], [ate, 1.2], [ate, -1.2], [ate + 0.7, 0]]) falta = Math.max(falta, piso - topoDoBloco(c, x + (dx * q - dz * lado) / l, z + (dz * q + dx * lado) / l));
   }
-  c.y = Math.max(y, vivo);
+  c.y += falta;
   return c;
+}
+
+/** Quantas tentativas de rocha pousada, por porte da de baixo; o raio (u) delas; e a folga (u) até o caminho. */
+const TENTA = [0, 1, 3, 5] as const;
+const SOLTA: readonly [number, number] = [0.45, 1.7];
+const LONGE_DO_CAMINHO = 1.4;
+/** A fração do contorno em que fica o topo da pousada; dali para fora ela cai até a cintura. */
+const ALTO_DA_SOLTA = 0.66;
+
+/** O ponto no contorno da pousada: 0 no meio, 1 na beira. */
+function dentroDaSolta(p: Solta, x: number, z: number): number {
+  const u = ((x - p.x) * p.c + (z - p.z) * p.s) / p.longa, v = (z - p.z) * p.c - (x - p.x) * p.s;
+  let q = 0;
+  for (const [nx, nz, d] of p.lados) q = Math.max(q, (nx * u + nz * v) / d);
+  return q;
+}
+
+/** Os cantos da pousada, na ordem dos lados. */
+export function cantosDaSolta(p: Solta): Array<[number, number]> {
+  return p.lados.map(([ax, az, ad], i) => {
+    const [bx, bz, bd] = p.lados[(i + 1) % p.lados.length], det = ax * bz - az * bx, u = ((ad * bz - bd * az) / det) * p.longa, v = (bd * ax - ad * bx) / det;
+    return [p.x + u * p.c - v * p.s, p.z + u * p.s + v * p.c];
+  });
+}
+
+/** A altura `y` do apoio em `(x, z)` com as rochas pousadas nele. */
+function comSoltas(y: number, soltas: readonly Solta[], x: number, z: number): number {
+  for (const p of soltas) {
+    const q = dentroDaSolta(p, x, z);
+    if (q < 1) y = Math.max(y, p.y + p.a * (x - p.x) + p.b * (z - p.z) - (p.y - p.meio) * clamp01((q - ALTO_DA_SOLTA) / (1 - ALTO_DA_SOLTA)));
+  }
+  return y;
+}
+
+/** A pedra caída no gramado do pé da parede: a chance, o raio (u) e a folga (u) até a trilha. */
+const CAIDA = 0.6;
+const CAIDA_RAIO: readonly [number, number] = [0.35, 0.8];
+const LONGE_DA_TRILHA = 1.3;
+
+/** As rochas pousadas em `c`: encostadas na parede de uma vizinha mais alta, ou soltas no topo, e umas sobre as outras; no chão vivo, só as caídas no pé da parede. Só onde há apoio. */
+export function soltasDe(c: Bloco, semente: number, longe: LongeDaAgua): readonly Solta[] {
+  if (c.soltas) return c.soltas;
+  const out: Solta[] = [];
+  c.soltas = out;
+  const w = mundoDe(semente, longe), h = (q: number): number => hash2(c.i, c.j, S + 500 + 1000 * c.porte + q + semente);
+  const caminho = noCaminho(w, c.x, c.z), chao = (x: number, z: number): number => (c.rocha ? topoDoBloco(c, x, z) : chaoVivo(w, x, z, semente, longe));
+  if (c.rocha ? !c.porte || caminho.beira < c.raio + LONGE_DO_CAMINHO : h(39) > CAIDA || caminho.meio < LONGE_DA_TRILHA + CAIDA_RAIO[1]) return out;
+  if (!c.rocha && (somaDaMontanha(c.x, c.z, semente) <= 0 || longe(c.x, c.z, 4, semente) < 4)) return out;
+  const vizinhas = perto(w, c.x, c.z, c.raio + ALCANCE_DA_ROCHA, semente, longe).filter((v) => v !== c).map((v) => {
+    const l = Math.hypot(v.x - c.x, v.z - c.z);
+    return { v: comTopo(w, v, semente, longe), nx: (v.x - c.x) / l, nz: (v.z - c.z) / l, ate: (l * l + c.peso - v.peso) / (2 * l) };
+  }).filter((v) => v.ate < 1.6 * c.raio + 1);
+  const paredes = vizinhas.filter((v) => v.v.rocha && v.ate < c.raio + 0.6 && topoDoBloco(v.v, c.x + v.nx * v.ate, c.z + v.nz * v.ate) - chao(c.x + v.nx * v.ate, c.z + v.nz * v.ate) > 1.8);
+  if (!c.rocha && !paredes.length) return out;
+  for (let t = 0; t < (c.rocha ? TENTA[c.porte] : 2); t++) {
+    const q = 40 * t, sobre = out.length && h(q) < 0.4 ? out[out.length - 1] : null;
+    if (!sobre && h(q + 1) > (paredes.length ? 0.85 : 0.4)) continue;
+    const r = sobre ? 0.62 * sobre.lados[0][2] : !c.rocha ? CAIDA_RAIO[0] + (CAIDA_RAIO[1] - CAIDA_RAIO[0]) * h(q + 2) : (SOLTA[0] + (SOLTA[1] - SOLTA[0]) * h(q + 2) ** 1.6) * (c.porte > 1 ? 1 : 0.6), longa = 1 + 0.7 * h(q + 3), g = h(q + 4) * Math.PI * 2, n = 5 + Math.floor(3 * h(q + 5));
+    let x = c.x, z = c.z;
+    if (sobre) { x = sobre.x + 0.25 * r * Math.cos(g); z = sobre.z + 0.25 * r * Math.sin(g); }
+    else if (paredes.length) {
+      const p = paredes[Math.floor(h(q + 6) * paredes.length)], d = p.ate - 0.75 * r, lado = 0.8 * c.raio * (h(q + 7) - 0.5);
+      x += p.nx * d - p.nz * lado; z += p.nz * d + p.nx * lado;
+    } else { const d = 0.6 * c.raio * h(q + 7); x += d * Math.cos(g * 3); z += d * Math.sin(g * 3); }
+    const lados = Array.from({ length: n }, (_, k): [number, number, number] => { const a = ((k + 0.3 * (h(q + 10 + k) - 0.5)) * Math.PI * 2) / n; return [Math.cos(a), Math.sin(a), r * (0.88 + 0.17 * h(q + 18 + k))]; });
+    const deita = 0.1 + 0.4 * h(q + 26), rumo = h(q + 27) * Math.PI * 2, p: Solta = { x, z, c: Math.cos(g), s: Math.sin(g), longa, lados, fundo: 0, meio: 0, y: 0, a: deita * Math.cos(rumo), b: deita * Math.sin(rumo), tom: 0.84 + 0.34 * h(q + 28) };
+    let baixo = Infinity, alto = comSoltas(chao(x, z), out, x, z), cabe = true;
+    for (const [px, pz] of cantosDaSolta(p)) {
+      const y = comSoltas(chao(px, pz), out, px, pz);
+      // Passa da divisa só para dentro de quem é mais alta que ela.
+      for (const v of vizinhas) if ((px - c.x) * v.nx + (pz - c.z) * v.nz > v.ate - 0.1 && (!v.v.rocha || topoDoBloco(v.v, px, pz) < y + 1.6 * r)) cabe = false;
+      baixo = Math.min(baixo, y);
+      alto = Math.max(alto, y);
+    }
+    if (!cabe || alto - baixo > 1.1 * r || (sobre && comSoltas(chao(x, z), out, x, z) < sobre.meio)) continue;
+    const alta = r * (0.7 + 0.8 * h(q + 29));
+    p.fundo = baixo - 0.15;
+    p.y = alto + alta;
+    p.meio = alto + 0.4 * alta;
+    out.push(p);
+  }
+  return out;
 }
 
 /** Quem é dono do ponto: a rocha de menor distância ao quadrado menos o peso. As divisas são retas, e a maior empurra a menor. */
@@ -469,10 +603,11 @@ export function topoDoBloco(c: Bloco, x: number, z: number): number {
   return y;
 }
 
-/** O que há em `(x, z)`: rocha (e o bloco) ou chão vivo, e a altura. */
-export function pedraEm(x: number, z: number, semente: number, longe: LongeDaAgua): { bloco: Bloco | null; alto: number } {
+/** O que há em `(x, z)`: rocha (e o bloco) ou chão vivo, a altura, e se é a de uma pousada. */
+export function pedraEm(x: number, z: number, semente: number, longe: LongeDaAgua): { bloco: Bloco | null; alto: number; solta: boolean } {
   const w = mundoDe(semente, longe), c = celulaEm(w, x, z, semente, longe);
-  return c.rocha ? { bloco: c, alto: topoDoBloco(c, x, z) } : { bloco: null, alto: chaoVivo(w, x, z, semente, longe) };
+  const nua = c.rocha ? topoDoBloco(c, x, z) : chaoVivo(w, x, z, semente, longe), alto = comSoltas(nua, soltasDe(c, semente, longe), x, z);
+  return { bloco: c.rocha ? c : null, alto, solta: alto > nua };
 }
 
 /** A altura do chão vivo no ponto, haja rocha nele ou não: a grama entra por baixo do bloco. */

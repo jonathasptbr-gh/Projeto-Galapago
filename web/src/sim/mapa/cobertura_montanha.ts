@@ -119,7 +119,7 @@ const NO_PE = 0.62;
 /** Na montanha de pedra: 0 é chão vivo, 1 é rocha nua (ou encosta nela), 2 é topo gramado, longe da quina, e 3 é o chão vivo no pé do bloco. */
 function naPedra(x: number, z: number, semente: number): 0 | 1 | 2 | 3 {
   const aqui = pedraEm(x, z, semente, LONGE_DO_RELEVO), verde = !!aqui.bloco && aqui.bloco.verde > TOPO_GRAMADO;
-  if (aqui.bloco && !verde) return 1;
+  if (aqui.solta || (aqui.bloco && !verde)) return 1;
   for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
     const q = pedraEm(x + a * JUNTO_DO_BLOCO, z + b * JUNTO_DO_BLOCO, semente, LONGE_DO_RELEVO);
     if (verde ? Math.abs(q.alto - aqui.alto) > EMENDA : q.bloco) return verde ? 1 : 3;

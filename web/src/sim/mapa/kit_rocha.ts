@@ -62,6 +62,8 @@ export interface Bloco {
   chanfro: number;
   /** Peça grande: faz sombra. */
   grande: boolean;
+  /** Outra peça cobre o topo desta: ele não se desenha. */
+  semTopo?: boolean;
 }
 
 /** Soma um bloco à malha. */
@@ -72,7 +74,13 @@ export function porBloco(m: MalhaKit, b: Bloco): void {
   // O topo recuado nas quinas que se veem; a quina desce do recuo à beira. A que o vizinho encosta fica viva.
   const exposta = (i: number): boolean => b.expostas?.[i] ?? true, daFace = b.grande ? m.grandes : m.ind;
   const dentro = b.topo.map((p, i): P3 => {
-    if (!exposta(i) && !exposta((i + n - 1) % n)) return p;
+    const u = (i + n - 1) % n;
+    if (!exposta(i) && !exposta(u)) return p;
+    if (exposta(i) !== exposta(u)) {
+      // Ponta de uma aresta que encosta: recua ao longo dela, e a peça do outro lado recua igual.
+      const q = b.topo[exposta(i) ? u : (i + 1) % n], w = Math.min(0.35, b.chanfro / (Math.hypot(q[0] - p[0], q[2] - p[2]) || 1));
+      return [p[0] + (q[0] - p[0]) * w, p[1] + (q[1] - p[1]) * w, p[2] + (q[2] - p[2]) * w];
+    }
     const l = Math.hypot(p[0] - mx, p[2] - mz) || 1, k = Math.min(0.35, b.chanfro / l);
     return [p[0] + (mx - p[0]) * k, p[1] + (my - p[1]) * k, p[2] + (mz - p[2]) * k];
   });
@@ -82,10 +90,10 @@ export function porBloco(m: MalhaKit, b: Bloco): void {
     nx += (p[2] - q[2]) * (p[1] + q[1]); ny += (p[0] - q[0]) * (p[2] + q[2]); nz += (p[1] - q[1]) * (p[0] + q[0]);
   }
   const cima: P3 = ny > 0 ? [nx, ny, nz] : [-nx, -ny, -nz];
-  const anel = dentro.map((p) => vertice(m, p, cima, b.tom * 1.06, b.verde));
+  const anel = b.semTopo ? [] : dentro.map((p) => vertice(m, p, cima, b.tom * 1.06, b.verde));
   // O leque sai de um canto; no contorno que entra em algum ponto, sai do meio.
   const entra = dentro.some((p, i) => { const q = dentro[(i + 1) % n], r = dentro[(i + 2) % n]; return (q[0] - p[0]) * (r[2] - q[2]) - (q[2] - p[2]) * (r[0] - q[0]) < 0; });
-  if (entra) {
+  if (b.semTopo) { /* Coberto. */ } else if (entra) {
     const meio = vertice(m, [mx, my, mz], cima, b.tom * 1.06, b.verde);
     for (let i = 0; i < n; i++) daFace.push(meio, anel[(i + 1) % n], anel[i]);
   } else for (let i = 1; i + 1 < n; i++) daFace.push(anel[0], anel[i + 1], anel[i]);

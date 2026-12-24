@@ -5,9 +5,9 @@ import { Corpo, type Defs } from '../src/sim/corpo';
 import { alturaJogoEm } from '../src/sim/mapa/altura_jogo';
 import { TAMANHO_CHUNK } from '../src/sim/mapa/campo';
 import { coberturaDaMontanha } from '../src/sim/mapa/cobertura_montanha';
-import { pedraDoChunk } from '../src/sim/mapa/malha_pedra';
+import { contornoDoBloco, pedraDoChunk } from '../src/sim/mapa/malha_pedra';
 import { primeiraMontanha, somaDaMontanha } from '../src/sim/mapa/montanha';
-import { caminhoEm, caminhosDaMontanha, pedraEm } from '../src/sim/mapa/montanha_pedra';
+import { caminhoEm, caminhosDaMontanha, pedraEm, rochasPerto, soltasDe, topoDoBloco } from '../src/sim/mapa/montanha_pedra';
 import { LONGE_DO_RELEVO, distanciaDaAguaDoRelevo, soloDaMontanha } from '../src/sim/mapa/relevo';
 import { PAREDOES_NOVOS } from '../src/sim/mapa/relevo_opcao';
 import { Mundo, type Terrenos } from '../src/sim/mundo';
@@ -97,6 +97,48 @@ function andar(m: Mundo, pts: Vec2[], semente: number): { parada: number; pulos:
   const fim = pts[pts.length - 1];
   return { parada, pulos, falta: Math.hypot(c.pos.x - fim.x, c.pos.y - fim.y) / PX };
 }
+
+describe('PN1: escala e variedade', () => {
+  it.each([42, 7])('semente %i: gigantes no paredão, pequenas em volta, rocha pousada com apoio, e quase nenhuma forma repetida na mesma cena', (semente) => {
+    const m = primeiraMontanha(semente), todas = rochasPerto(m.x, m.z, 200, semente, LONGE_DO_RELEVO).filter((c) => c.rocha);
+    // A área do topo por porte: as duas maiores são quase todo o paredão, e as pequenas são a maioria em número.
+    const area = [0, 0, 0, 0], quantas = [0, 0, 0, 0], ingreme = [0, 0], suave = [0, 0];
+    const queda = (x: number, z: number): number => Math.hypot(LONGE_DO_RELEVO.chao(x + 6, z, semente) - LONGE_DO_RELEVO.chao(x - 6, z, semente), LONGE_DO_RELEVO.chao(x, z + 6, semente) - LONGE_DO_RELEVO.chao(x, z - 6, semente)) / 12;
+    const formas: Array<{ x: number; z: number; r: number[]; y: number[] }> = [];
+    let soltas = 0;
+    for (const c of todas) {
+      const p = contornoDoBloco(c, semente, LONGE_DO_RELEVO);
+      let a = 0;
+      p.forEach((q, i) => { const o = p[(i + 1) % p.length]; a += (q.x * o.z - o.x * q.z) / 2; });
+      area[c.porte] += Math.abs(a);
+      quantas[c.porte]++;
+      const q = queda(c.x, c.z), onde = q > 0.8 ? ingreme : q < 0.45 ? suave : null;
+      if (onde) onde[c.porte > 1 ? 1 : 0] += Math.abs(a);
+      if (c.porte) formas.push({ x: c.x, z: c.z, y: Array.from({ length: 16 }, (_, k) => topoDoBloco(c, c.x + 0.8 * c.raio * Math.cos((k * Math.PI) / 8), c.z + 0.8 * c.raio * Math.sin((k * Math.PI) / 8)) - c.y), r: Array.from({ length: 16 }, (_, k) => {
+        const u = Math.cos((k * Math.PI) / 8), v = Math.sin((k * Math.PI) / 8);
+        // Até onde o raio sai do contorno.
+        return Math.min(...p.map((q, i) => { const o = p[(i + 1) % p.length], nx = o.z - q.z, nz = q.x - o.x, d = nx * u + nz * v; return d > 1e-6 ? (nx * (q.x - c.x) + nz * (q.z - c.z)) / d : 99; }));
+      }) });
+      for (const s of soltasDe(c, semente, LONGE_DO_RELEVO)) { soltas++; expect(s.fundo).toBeLessThan(s.meio); expect(pedraEm(s.x, s.z, semente, LONGE_DO_RELEVO).alto).toBeGreaterThanOrEqual(s.y - 1e-6); }
+    }
+    const total = area[0] + area[1] + area[2] + area[3], grandes = (o: number[]): number => o[1] / (o[0] + o[1]);
+    // Iguais são duas rochas a menos de 15 u em que nem o contorno nem o relevo do topo diferem, na média, mais que 8% do tamanho.
+    let iguais = 0, pares = 0;
+    formas.forEach((a, i) => formas.slice(i + 1).forEach((b) => {
+      if (Math.hypot(a.x - b.x, a.z - b.z) > 15) return;
+      pares++;
+      const media = a.r.reduce((q, v) => q + v, 0) / 16, longe = (u: number[], v: number[]): number => u.reduce((q, n, k) => q + Math.abs(n - v[k]), 0) / 16 / media;
+      if (longe(a.r, b.r) < 0.08 && longe(a.y, b.y) < 0.08) iguais++;
+    }));
+    if (process.env.VER) console.log('T formas', semente, quantas.join(), area.map((q) => (q / total).toFixed(2)).join(), 'íngreme', grandes(ingreme).toFixed(2), 'suave', grandes(suave).toFixed(2), 'soltas', soltas, 'pares', pares, 'iguais', iguais);
+    expect(grandes(ingreme)).toBeGreaterThan(0.5);
+    expect(grandes(ingreme)).toBeGreaterThan(grandes(suave) + 0.1);
+    expect(quantas[0]).toBeGreaterThan(quantas[2] + quantas[3]);
+    expect(Math.min(...quantas)).toBeGreaterThan(5);
+    expect(soltas).toBeGreaterThan(30);
+    expect(iguais / pares).toBeLessThan(0.001);
+  }, 40_000);
+});
 
 describe('PN1: os caminhos', () => {
   it.each([42, 7, 2024])('semente %i: o lobo vai do pé ao cume e volta pelo meio deles, sem parar e com no máximo um pulo por trecho', (semente) => {

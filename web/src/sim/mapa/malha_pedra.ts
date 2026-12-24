@@ -6,7 +6,7 @@
  */
 import { TAMANHO_CHUNK } from './campo';
 import { type MalhaKit, malhaVazia, porBloco, porTufo } from './kit_rocha';
-import { ALCANCE_DA_ROCHA, type Bloco, rochasPerto, topoDoBloco, vivoEm } from './montanha_pedra';
+import { ALCANCE_DA_ROCHA, type Bloco, type Solta, cantosDaSolta, rochasPerto, soltasDe, topoDoBloco, vivoEm } from './montanha_pedra';
 import type { LongeDaAgua } from './paredoes';
 import { hash2 } from './ruido';
 
@@ -20,14 +20,14 @@ const ENTRA = 0.5;
 const CANTO = 0.25;
 /** Por u de altura, o quanto a face recua para cima, e o máximo (u). */
 const DEITA = 0.05;
-const DEITA_MAX = [0.3, 0.5, 0.9] as const;
+const DEITA_MAX = [0.3, 0.5, 0.9, 1.3] as const;
 /** O degrau (u) a partir do qual o canto recua, e quanto por u dali para cima. */
 const RECUA_DE = 1.2;
 const RECUA_POR_U = 0.25;
 /** A altura (u) de cada peça da coluna, e o recuo (u) de uma para a outra. */
 const PECA: readonly [number, number] = [2.6, 6.5];
 /** Por porte, a chance de a coluna se partir em cada altura: a grande é quase sempre inteira. */
-const PARTE_SE = [0.45, 0.6, 0.4] as const;
+const PARTE_SE = [0.45, 0.6, 0.45, 0.5] as const;
 const RECUO: readonly [number, number] = [0.06, 0.3];
 /** O quanto (u) o topo entra por baixo do vizinho mais alto, que recua: sem vão no pé da parede. */
 const SOB = 0.95;
@@ -65,8 +65,9 @@ export function contornoDoBloco(c: Bloco, semente: number, longe: LongeDaAgua): 
 export function pedraDoChunk(cx: number, cz: number, semente: number, longe: LongeDaAgua, fora?: (x: number, z: number) => boolean): MalhaKit | null {
   const x0 = cx * TAMANHO_CHUNK, z0 = cz * TAMANHO_CHUNK, out = malhaVazia();
   for (const c of rochasPerto(x0 + TAMANHO_CHUNK / 2, z0 + TAMANHO_CHUNK / 2, 0.71 * TAMANHO_CHUNK, semente, longe)) {
-    if (!c.rocha || c.x < x0 || c.x >= x0 + TAMANHO_CHUNK || c.z < z0 || c.z >= z0 + TAMANHO_CHUNK || fora?.(c.x, c.z)) continue;
-    por(out, c, x0, z0, semente, longe);
+    if (c.x < x0 || c.x >= x0 + TAMANHO_CHUNK || c.z < z0 || c.z >= z0 + TAMANHO_CHUNK || fora?.(c.x, c.z)) continue;
+    if (c.rocha) por(out, c, x0, z0, semente, longe);
+    for (const p of soltasDe(c, semente, longe)) porSolta(out, p, x0, z0);
   }
   return out.pos.length ? out : null;
 }
@@ -99,6 +100,20 @@ function por(out: MalhaKit, inteira: Bloco, x0: number, z0: number, semente: num
   for (const l of partes) porLaje(out, l.c, l.p, vizinhas, partes.length === 1, x0, z0, semente, longe);
 }
 
+/** O alto da rocha pousada (fração do contorno), o pé dela, que entra por baixo, e o chanfro (u). */
+const ALTO_SOLTA = 0.66;
+const PE_SOLTA = 0.8;
+const CHANFRO_SOLTA = 0.07;
+
+/** A rocha pousada: da cintura para baixo ela fecha, para cima cai em facetas do topo. */
+function porSolta(out: MalhaKit, p: Solta, x0: number, z0: number): void {
+  const cantos = cantosDaSolta(p), sim = cantos.map(() => true), nao = cantos.map(() => false);
+  const anel = (k: number, y: (x: number, z: number) => number): P3[] => cantos.map(([x, z]) => { const X = p.x + (x - p.x) * k, Z = p.z + (z - p.z) * k; return [X - x0, y(X, Z), Z - z0]; });
+  const topo = (x: number, z: number): number => p.y + p.a * (x - p.x) + p.b * (z - p.z), cintura = anel(1, (x, z) => Math.max(p.fundo + 0.2, topo(x, z) - (p.y - p.meio)));
+  porBloco(out, { topo: anel(ALTO_SOLTA, topo), pe: cintura, faces: sim, tom: p.tom, verde: 0, chanfro: CHANFRO_SOLTA, grande: true });
+  porBloco(out, { topo: cintura, pe: anel(PE_SOLTA, () => p.fundo), faces: sim, expostas: nao, tom: 0.86 * p.tom, verde: 0, chanfro: 0, grande: true, semTopo: true });
+}
+
 function porLaje(out: MalhaKit, c: Bloco, p: Canto[], vizinhas: readonly Bloco[], inteira: boolean, x0: number, z0: number, semente: number, longe: LongeDaAgua): void {
   const n = p.length;
   const h = (q: number): number => hash2(c.i, c.j, S + 1000 * c.porte + q + semente);
@@ -125,6 +140,14 @@ function porLaje(out: MalhaKit, c: Bloco, p: Canto[], vizinhas: readonly Bloco[]
 
   // Em cada canto, o mais baixo dos que se encontram ali: é igual para todos eles, e a fenda entre dois altos desce até lá dos dois lados.
   const baixo = p.map((q, k) => Math.min(maisBaixo(q.x, q.z, vizinhas, semente, longe), ...[q, p[(k + n - 1) % n]].map((e) => (e.junta ? topoDoBloco(e.viz!, q.x, q.z) : Infinity)))), aberto = p.map((q, k) => topoDoBloco(c, q.x, q.z) - baixo[k] > PASSA);
+  const fendido = p.map((q, k) => topoDoBloco(c, q.x, q.z) - baixo[k] > RECUA_DE);
+  // O canto entra por baixo da vizinha mais alta. Na ponta de uma junta quem diz é a altura ali, e não a da aresta: as duas irmãs respondem igual.
+  const entra = p.map((q, k) => {
+    const u = p[(k + n - 1) % n];
+    if (!q.junta && !u.junta) return alto[k] || alto[(k + n - 1) % n];
+    const v = q.junta ? (u.junta ? null : u.viz) : q.viz;
+    return !!v?.rocha && topoDoBloco(v, q.x, q.z) > topoDoBloco(c, q.x, q.z) + PASSA;
+  });
   // As quinas de fora partidas: a face estreita entre duas à vista é a que pega a luz.
   interface V { x: number; z: number; k: number; quina: boolean; px: number; pz: number }
   const vs: V[] = [];
@@ -133,7 +156,7 @@ function porLaje(out: MalhaKit, c: Bloco, p: Canto[], vizinhas: readonly Bloco[]
     if (cai[k] && cai[(k + n - 1) % n] && !b.junta && !a.junta && corta > 0.05) vs.push({ x: b.x + ((a.x - b.x) * corta) / l0, z: b.z + ((a.z - b.z) * corta) / l0, k, quina: true, px: b.x, pz: b.z }, { x: b.x + ((q.x - b.x) * corta) / l1, z: b.z + ((q.z - b.z) * corta) / l1, k, quina: false, px: b.x, pz: b.z });
     else vs.push({ x: b.x, z: b.z, k, quina: false, px: b.x, pz: b.z });
   }
-  const m = vs.length, tom = 0.84 + 0.3 * h(1), cotas: number[] = [];
+  const m = vs.length, tom = 0.78 + 0.4 * h(1), cotas: number[] = [];
   // As peças da coluna, do chão ao topo.
   for (let y = fundo + ENTRA; inteira;) {
     y += (PECA[0] + (PECA[1] - PECA[0]) * h(40 + cotas.length)) * (0.8 + 0.5 * c.porte);
@@ -146,13 +169,13 @@ function porLaje(out: MalhaKit, c: Bloco, p: Canto[], vizinhas: readonly Bloco[]
     const ultimo = t === cotas.length - 1, topo: P3[] = [], pe: P3[] = [], faces: boolean[] = [], expostas: boolean[] = [];
     const deita = Math.min(DEITA_MAX[c.porte], DEITA * (0.4 + h(3)) * Math.max(0, c.y - fundo)) * ((t + 1) / cotas.length) + recuo;
     for (let k = 0; k < m; k++) {
-      const v = vs[k], u = (v.k + n - 1) % n, sob = alto[v.k] || alto[u], solta = aberto[v.k] && !p[v.k].junta && !p[u].junta && (cai[v.k] || cai[u] || !sob);
+      const v = vs[k], u = (v.k + n - 1) % n, sob = entra[v.k], solta = aberto[v.k] && !p[v.k].junta && !p[u].junta && (cai[v.k] || cai[u] || !sob);
       // O canto que mal passa do vizinho mal recua: senão a fenda ao lado ficaria sem fundo.
       const cabe = solta ? RECUA_POR_U * Math.max(0, topoDoBloco(c, v.x, v.z) - baixo[v.k] - RECUA_DE) : 0;
       const l = Math.hypot(c.x - v.x, c.z - v.z) || 1, w = solta ? Math.min(0.3, Math.min(cabe, deita) / l) : sob ? -SOB / l : 0, X = v.x + (c.x - v.x) * w, Z = v.z + (c.z - v.z) * w, w0 = solta ? Math.min(0.3, Math.min(cabe, recuo) / l) : 0;
       const y = Math.min(topoDoBloco(c, X, Z), ultimo ? Infinity : cotas[t] + c.a * (X - c.x) + c.b * (Z - c.z));
-      // Entre dois blocos altos as quinas recuam e abrem uma fenda: a face dela vai do canto aberto ao fechado.
-      const seg = vs[(k + 1) % m], fenda = !v.quina && !p[v.k].junta && deita > 0.03 && (solta || aberto[seg.k]);
+      // Entre dois blocos altos as quinas recuam e abrem uma fenda: a face dela vai do canto aberto ao fechado, também na terceira rocha do canto, que não recua.
+      const seg = vs[(k + 1) % m], fenda = !v.quina && !p[v.k].junta && (fendido[v.k] || fendido[seg.k]);
       const face = v.quina || cai[v.k] || fenda, ate = Math.min(baixo[v.k], baixo[(v.k + 1) % n], baixo[(v.k + n - 1) % n]) - ENTRA, livre = v.quina ? Math.min(desce[v.k], desce[(v.k + n - 1) % n]) : desce[v.k];
       topo.push([X - x0, y, Z - z0]);
       // A primeira peça que se vê nasce na divisa da célula; as de cima, já recuadas.

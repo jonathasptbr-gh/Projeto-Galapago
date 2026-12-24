@@ -95,8 +95,10 @@ const ROCHA_DO_KIT = `
 vec3 rochaDoKit(sampler2D tex, highp vec3 p, vec3 n, float alfa) {
   float ktTopo = step(0.75, n.y);
   vec2 ktLado = normalize(vec2(-n.z, n.x) + 1e-4);
-  // Ao longo da face e através dela; no topo, um rumo só para todos.
-  highp vec2 ktUv = mix(vec2(dot(p.xz, ktLado), p.y), vec2(dot(p.xz, vec2(0.83, 0.56)), dot(p.xz, vec2(-0.56, 0.83))), ktTopo);
+  // Ao longo da face e através dela; no topo, o rumo vira com o caimento de cada um.
+  float ktGira = 0.6 + 5.0 * n.x + 7.0 * n.z;
+  vec2 ktRumo = vec2(cos(ktGira), sin(ktGira));
+  highp vec2 ktUv = mix(vec2(dot(p.xz, ktLado), p.y), vec2(dot(p.xz, ktRumo), dot(p.xz, vec2(-ktRumo.y, ktRumo.x))), ktTopo);
   float ktFace = fract(sin(dot(floor(n * 6.0 + 0.5), vec3(12.9, 78.2, 37.7))) * 4375.5);
   ktUv.x += ktUv.y * (ktFace - 0.5) * 0.35;
   float ktOnda = texture2D(tex, ktUv * vec2(0.11, 0.035) + ktFace).r, ktGrao = texture2D(tex, ktUv * vec2(0.6, 0.16) + ktFace * 3.0).r;
@@ -105,6 +107,9 @@ vec3 rochaDoKit(sampler2D tex, highp vec3 p, vec3 n, float alfa) {
   float ktVeio = (1.0 - smoothstep(0.035, 0.06 + ktLarg, ktF)) * step(0.3, ktK) * smoothstep(0.9, 0.3, ktLarg);
   vec3 ktCor = vec3(KIT_COR) * (0.9 + 0.12 * ktK + 0.3 * (ktGrao - 0.5));
   // A face a prumo quase só recebe a luz do céu: mais clara, para o volume ler na sombra.
+  // Rachas: poucas, escuras, compridas, tortas pela mesma onda.
+  float ktR = ktUv.x * 0.31 + ktUv.y * 0.07 + (ktOnda - 0.5) * 1.7, ktRl = fwidth(ktR), ktRacha = (1.0 - smoothstep(0.006, 0.012 + ktRl, abs(fract(ktR) - 0.5))) * step(0.45, fract(sin(floor(ktR) * 7.13 + ktFace * 9.0) * 4375.5)) * smoothstep(0.35, 0.1, ktRl);
+  ktCor *= 1.0 - 0.45 * ktRacha;
   ktCor *= (1.0 + 0.17 * ktVeio) * mix(vec3(1.55, 1.46, 1.36), vec3(1.0), ktTopo);
   float ktVerde = clamp((KIT_CHEIO - alfa) / (KIT_CHEIO - KIT_VERDE), 0.0, 1.0);
   float ktTufo = texture2D(tex, p.xz * 0.9).r;

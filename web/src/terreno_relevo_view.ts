@@ -192,7 +192,7 @@ export function geometriaTerrenoRelevo(c: ChunkRelevo): THREE.BufferGeometry {
   if (solo) {
     // Onde há rocha, o chão não se desenha; na borda ele entra por baixo do bloco, à altura do caminho.
     const { vivo, alto } = solo, fica: number[] = [];
-    for (let i = 0; i < total; i++) if (!vivo[i] && alto[i] === alto[i]) pos[i * 3 + 1] = alto[i] - 0.03;
+    for (let i = 0; i < total; i++) if (vivo[i] !== 1 && alto[i] === alto[i]) pos[i * 3 + 1] = alto[i] - 0.03;
     for (let k = 0; k < indices.length; k += 3) if (vivo[indices[k]] || vivo[indices[k + 1]] || vivo[indices[k + 2]]) fica.push(indices[k], indices[k + 1], indices[k + 2]);
     if (fica.length < indices.length) {
       indices = Uint16Array.from(fica);
