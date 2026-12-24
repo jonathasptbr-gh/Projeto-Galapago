@@ -43,7 +43,8 @@ import { cartoesDaBeira, MOLHO_RAIO, type CartaoBeira, type PlantaBeira } from '
 import { chaoDoChunk } from './relevo_chunk';
 import { CRESCE_MAX, campoGramaAlta, tomDosMontes } from './grama_alta';
 import { coberturaDaMontanha, coberturaVazia, porteDaGrama, tomDoAlto } from './cobertura_montanha';
-import { MONTANHA, pesoDaMontanha } from './montanha';
+import { MONTANHA, encostaSemPlanta, pesoDaMontanha } from './montanha';
+import { clareirasPerto } from './clareiras';
 import { RELEVO_NOVO } from './relevo_opcao';
 import { SOB_A_COPA, sobUrzeDaSerra } from '../urze';
 import { MATA_ZONAS, florNaMata, porteNaMata, tomNaMata } from './mata_zonas';
@@ -61,7 +62,7 @@ import { gerarRegiao, type MemoChunks } from './regiao';
 import { ALCANCE_FOLHAS, buffersDasFolhas, folhasDoChunk } from './folhas_chao';
 import { arvoresNaArea, type VegetacaoMapa } from './vegetacao';
 import { buffersDasPedras, lajesDoChunk, pedrasDoChunk } from './chao_pedras';
-import { sobreALaje, type Laje } from './lajes_montanha';
+import { naLajeDaMontanha, sobreALaje, type Laje } from './lajes_montanha';
 import { fundoDeCratera, removerArvoresDasCrateras, seloTocaArea, type CampoEditavel, type EdicaoRelevo } from './edicao_relevo';
 
 /** Células de vizinhança dos campos da grama (os campos alcançam ~3). */
@@ -667,6 +668,13 @@ export function celulasComGramaNaAgua(
   return saida ?? celulas;
 }
 
+/** A touceira do urzal que o plano da flora aceita: a que ele recusa (laje, parede, pedra da montanha, clareira, água) não tira cerda nenhuma. */
+const urzalPlantado = (semente: number, chao: (x: number, z: number) => number) => ({ x, z }: { x: number; z: number }): boolean => {
+  if (naLajeDaMontanha(x, z, semente) || encostaSemPlanta(x, z, semente, chao) || aguaComBordaEm(x, z, semente).borda > -1) return false;
+  if (clareirasPerto(x, z, x, z, semente).some((c) => Math.hypot(x - c.x, z - c.z) <= c.raio + 0.8)) return false;
+  return !MONTANHA.ligada || pesoDaMontanha(x, z, semente) <= 0 || coberturaDaMontanha(x, z, semente, chao).grama >= 0.35;
+};
+
 /**
  * O lote de uma região inteira, na densidade de projeto (sem teto por janela):
  * a água rasa do gramado recebe grama (R1, os fios que entram nela), o plantio
@@ -700,7 +708,7 @@ export function gramaDaRegiao(
     // R27: as manchas de grama alta ficam além do capim da beira; onde a grama da margem é outra, vale a da margem.
     crescerNaAgua: (x, z) => altura1(margem ? margem.crescer(x, z) : 1, x, z),
     gastarNaAgua: margem?.gastar,
-    sobPlanta: regiao.celulas.some((l) => l.includes('^')) ? sobUrzeDaSerra(semente, SOB_A_COPA) : undefined,
+    sobPlanta: regiao.celulas.some((l) => l.includes('^')) ? sobUrzeDaSerra(semente, SOB_A_COPA, urzalPlantado(semente, chaoExato)) : undefined,
     florir: MATA_ZONAS.ligada ? (x, z) => florNaMata(x, z, semente) : undefined,
   });
 }

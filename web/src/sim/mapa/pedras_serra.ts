@@ -101,6 +101,11 @@ export const peTirado = (crs: readonly EdicaoRelevo[], p: { x: number; z: number
   return crs.some((c) => seloTocaArea(c, p.x - r, p.z - r, 2 * r, 2 * r));
 };
 
+/** O ponto está dentro de um bloco alto de alguma coroa, com a folga `folga` (u) do corpo? */
+export const naCoroaDaSerra = (x: number, z: number, semente: number, folga: number): boolean =>
+  castelosNaArea(x - CASTELO.ocupa, z - CASTELO.ocupa, x + CASTELO.ocupa, z + CASTELO.ocupa, semente)
+    .some((c) => coroaDoCastelo(c, semente).some((l) => l.barra && Math.hypot(x - l.x, z - l.z) < NO_PE * l.raio + folga));
+
 /**
  * O chão do vão de cada castelo com o ponto em `[x0, x1) × [z0, z1)`: abriga e
  * leva os círculos dos blocos altos, que barram. A pedra que se vê é laje

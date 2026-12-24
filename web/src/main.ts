@@ -272,6 +272,7 @@ import { posicaoNaJanela, type VidaSalva } from './sim/salvar_vida';
 import { chaoFirmePerto } from './sim/chao_firme';
 import { noPeDaFormacao } from './sim/mapa/formacoes_montanha';
 import { dentroDeRochedo } from './sim/mapa/pedras_montanha';
+import { naCoroaDaSerra } from './sim/mapa/pedras_serra';
 import { criarTomDaBarra } from './barra_tom';
 import { acaoDoCorpo, urlDoRecomeco } from './sim/necessidades';
 import { QUEM, criarPerigoView, proximoMotivo, rotuloMotivo, type MundoDoPerigo, type PerigoView, type Quem, type TesteSaida } from './perigo_view';
@@ -5667,10 +5668,11 @@ async function bootJanela(semente: number, origemUrl: [number, number] | null): 
   const voltou = posicaoNaJanela(salva, semente, mapaJanela.origem, mapaJanela.largura, mapaJanela.altura);
   if (voltou && salva) {
     const ali = { x: voltou.x * PX, y: voltou.z * PX }, [ox, oz] = mapaJanela.origem;
-    // Guardada em outro chão (gerador antigo), o ponto pode ter virado parede: ela volta no firme mais perto.
-    corpo.pos = salva.gerador === VERSAO_GERADOR ? ali : chaoFirmePerto(mundo, ali, {
+    // Guardada em outro chão (gerador antigo), o ponto pode ter virado parede ou bloco da coroa da serra: ela volta no firme mais perto.
+    const naCoroa = (p: Vec2): boolean => naCoroaDaSerra(ox + p.x / PX, oz + p.y / PX, semente, 0.3);
+    corpo.pos = salva.gerador === VERSAO_GERADOR && !naCoroa(ali) ? ali : chaoFirmePerto(mundo, ali, {
       agua: (p) => !!aguaFixaEm(ox + p.x / PX, oz + p.y / PX, semente),
-      tapado: (p) => noPeDaFormacao(ox + p.x / PX, oz + p.y / PX, semente) || dentroDeRochedo(ox + p.x / PX, oz + p.y / PX, semente, (x, z) => alturaChaoEm({ x, z })),
+      tapado: (p) => naCoroa(p) || noPeDaFormacao(ox + p.x / PX, oz + p.y / PX, semente) || dentroDeRochedo(ox + p.x / PX, oz + p.y / PX, semente, (x, z) => alturaChaoEm({ x, z })),
     }, mapaJanela.largura, mapaJanela.altura) ?? corpo.pos;
     if (Math.hypot(salva.olharX, salva.olharZ) > 0.01) corpo.olhar = v2(salva.olharX, salva.olharZ);
   }

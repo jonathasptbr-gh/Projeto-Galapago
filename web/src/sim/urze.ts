@@ -194,8 +194,8 @@ export function urzeDaCelula(wx: number, wz: number, bioma: string, semente: num
   return { x, z, giro: hash2(wx, wz, S_URZE + 6) * Math.PI * 2, escala, alto: 0.85 + 0.35 * hash2(wx, wz, S_URZE + 7), variante: idadeNaMancha(Math.max(mancha, pe), hash2(wx, wz, S_URZE + 8)), ...(pe > 0 ? { noPe: true } : {}) };
 }
 
-/** O que diz se o ponto está debaixo de uma touceira do tapete da serra, até `parte` do raio dela (no pé o capim não nasce); guarda as células já lidas. */
-export function sobUrzeDaSerra(semente: number, parte = SO_O_PE): (x: number, z: number) => boolean {
+/** O que diz se o ponto está debaixo de uma touceira do tapete da serra, até `parte` do raio dela (no pé o capim não nasce); guarda as células já lidas. `nasce` diz se o plano da flora aceita a touceira ali. */
+export function sobUrzeDaSerra(semente: number, parte = SO_O_PE, nasce?: (u: TouceiraUrze) => boolean): (x: number, z: number) => boolean {
   const lidas = new Map<number, TouceiraUrze | null>();
   return (x, z) => {
     const cx = Math.floor(x), cz = Math.floor(z);
@@ -205,7 +205,7 @@ export function sobUrzeDaSerra(semente: number, parte = SO_O_PE): (x: number, z:
       if (u === undefined) {
         u = urzeDaCelula(cx + a, cz + b, 'montanha', semente);
         // Abaixo de meia serra a célula é de outro bioma, que pode não ter urze nenhuma.
-        if (u && (!u.tapete || serraEm(u.x, u.z, semente) <= 0.5)) u = null;
+        if (u && (!u.tapete || serraEm(u.x, u.z, semente) <= 0.5 || (nasce && !nasce(u)))) u = null;
         lidas.set(chave, u);
       }
       if (u && Math.hypot(u.x - x, u.z - z) < parte * RAIO * u.escala) return true;

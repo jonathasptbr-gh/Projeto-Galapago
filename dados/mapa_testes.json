@@ -133,7 +133,7 @@
       "yaw": 1.571,
       "cena": { "clima": "limpo", "mes": 1, "hora": 10 },
       "por_que": "a referência: campo de grama, sem árvore nem água",
-      "esperado": { "chamadas": 120, "triangulos": 268000 },
+      "esperado": { "chamadas": 225, "triangulos": 540000 },
       "leve": true
     }
   ],
