@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Reparte os e2e (e a suíte do Vitest, por web/tests/apoio/partes.ts) entre os jobs do CI pelo tempo de cada um.
-//   node tools/e2e_partes.mjs 3/7             a lista da parte 3 de 7 (para `playwright test --test-list`)
+//   node tools/e2e_partes.mjs rapidos         a lista dos que seguram a publicação (para `playwright test --test-list`)
+//   node tools/e2e_partes.mjs 3/7             a parte 3 de 7 dos outros, os lentos
 //   node tools/e2e_partes.mjs --medir <run>…  regrava os dois tempos.json com a média desses runs do CI
 // Teste novo entra sozinho: sem tempo medido, conta TEMPO_NOVO e vai para a parte mais leve.
 import { execFileSync } from 'node:child_process';
@@ -12,6 +13,11 @@ import { fileURLToPath } from 'node:url';
 const RAIZ = fileURLToPath(new URL('..', import.meta.url));
 const TEMPOS = fileURLToPath(new URL('../web/e2e/tempos.json', import.meta.url));
 const TEMPOS_SUITE = fileURLToPath(new URL('../web/tests/tempos.json', import.meta.url));
+/**
+ * Os e2e que seguram a publicação: um spec inteiro ou `spec › título`. O jogo abre e desenha, anda pelo toque,
+ * troca de janela, traz a versão certa, e o aparelho consegue atualizar. Todo o resto roda depois, no mesmo commit.
+ */
+export const RAPIDOS = ['rapido.spec.mjs', 'pwa.spec.mjs', 'smoke.spec.mjs › boot da seed 42 com assets e desenho reais'];
 /** Segundos de quem ainda não foi medido: como o de um teste que desenha de verdade. */
 export const TEMPO_NOVO = 120;
 /** Arquivo da suíte abaixo disto (segundos) fica fora do tempos.json e conta como `ARQUIVO_LEVE`. */
@@ -33,6 +39,15 @@ export function lerLista(saida) {
 export function conferirTotal(saida, esperados, oque) {
   const total = Number(saida.match(/^Total: (\d+) tests? in /m)?.[1] ?? NaN);
   if (total !== esperados) throw new Error(`${oque}: o Playwright acha ${total} testes, e a lista tem ${esperados}; ver títulos com " › ", espaço duplo ou quebra de linha`);
+}
+
+/** Separa os rápidos dos lentos. Nome da lista que não acha teste reprova: o teste mudou de título e deixaria de segurar. */
+export function separar(testes, rapidos = RAPIDOS) {
+  const casa = (t, r) => { const nome = t.replace(/^\[[^\]]+\] › /, ''); return nome === r || nome.startsWith(`${r} › `); };
+  const sem = rapidos.filter((r) => !testes.some((t) => casa(t, r)));
+  if (sem.length) throw new Error(`e2e rápido que não existe: ${sem.join('; ')}`);
+  const eh = (t) => rapidos.some((r) => casa(t, r));
+  return { rapidos: testes.filter(eh), lentos: testes.filter((t) => !eh(t)) };
 }
 
 /** O mais demorado primeiro, sempre para a parte mais leve. O resultado não depende da ordem de `testes`. */
@@ -72,7 +87,7 @@ function medir(runs) {
   for (const run of runs) {
     for (const linha of gh(`runs/${run}/jobs?per_page=100`, '--jq', '.jobs[]|[.id,.name]|@tsv').split('\n').filter(Boolean)) {
       const [job, nome] = linha.split('\t');
-      if (nome.startsWith('e2e')) e2e.push(...lerTempos(gh(`jobs/${job}/logs`)));
+      if (/(^|\/ )e2e\b/.test(nome)) e2e.push(...lerTempos(gh(`jobs/${job}/logs`)));
       if (nome.startsWith('testes')) suite.push(...lerTemposSuite(gh(`jobs/${job}/logs`)));
     }
   }
@@ -86,22 +101,24 @@ function medir(runs) {
 function principal(args) {
   if (args[0] === '--medir' && args.length > 1) return medir(args.slice(1));
   const [, i, n] = (args[0] ?? '').match(/^(\d+)\/(\d+)$/) ?? [];
-  if (!(+i >= 1 && +i <= +n)) throw new Error('uso: node tools/e2e_partes.mjs <parte>/<total> | --medir <run>…');
+  const soRapidos = args[0] === 'rapidos';
+  if (!soRapidos && !(+i >= 1 && +i <= +n)) throw new Error('uso: node tools/e2e_partes.mjs rapidos | <parte>/<total> | --medir <run>…');
   const listar = (...resto) => execFileSync('pnpm', ['exec', 'playwright', 'test', '--list', ...resto], { cwd: `${RAIZ}/web`, encoding: 'utf8', maxBuffer: 1 << 26 });
   const tudo = listar();
   const testes = lerLista(tudo);
   conferirTotal(tudo, testes.length, 'a lista inteira');
-  const partes = repartir(testes, JSON.parse(readFileSync(TEMPOS, 'utf8')), +n);
-  const minha = partes[i - 1];
+  const { rapidos, lentos } = separar(testes);
+  const partes = repartir(soRapidos ? rapidos : lentos, JSON.parse(readFileSync(TEMPOS, 'utf8')), soRapidos ? 1 : +n);
+  const minha = partes[soRapidos ? 0 : i - 1], nome = soRapidos ? 'rápidos' : `parte ${i}/${n}`;
   // Lista vazia faria o Playwright rodar todos, ou nenhum.
-  if (!minha.testes.length) throw new Error(`a parte ${i}/${n} ficou sem teste (${testes.length} testes)`);
+  if (!minha.testes.length) throw new Error(`${nome}: ficou sem teste (${testes.length} testes)`);
   const pasta = mkdtempSync(join(tmpdir(), 'e2e-parte-'));
   try {
     const arquivo = join(pasta, 'parte.txt');
     writeFileSync(arquivo, `${minha.testes.join('\n')}\n`);
-    conferirTotal(listar('--test-list', arquivo), minha.testes.length, `a parte ${i}/${n}`);
+    conferirTotal(listar('--test-list', arquivo), minha.testes.length, nome);
   } finally { rmSync(pasta, { recursive: true }); }
-  console.error(`parte ${i}/${n}: ${minha.testes.length} de ${testes.length} testes, ~${Math.round(minha.s)} s (partes: ${partes.map((p) => Math.round(p.s)).join(', ')})`);
+  console.error(`${nome}: ${minha.testes.length} de ${testes.length} testes, ~${Math.round(minha.s)} s (partes: ${partes.map((p) => Math.round(p.s)).join(', ')})`);
   console.log(minha.testes.join('\n'));
 }
 

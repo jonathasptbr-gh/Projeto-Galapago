@@ -2,11 +2,12 @@
 # Estado MEDIDO do projeto: o que este script não imprimiu nesta sessão não se
 # cita. Uso: tools/estado.sh [--ci] [--metricas] [--resumo]
 #   (sem opção)  clone local: HEAD, árvore, distância do origin/main local
-#   --ci         CI do SHA do HEAD, último deploy do Pages e o SHA que o site
+#   --ci         CI do SHA do HEAD, com o que segura o site e os e2e lentos em
+#                separado; os lentos mais recentes do main; último deploy do Pages e o SHA que o site
 #                SERVE (version.json) — publicado só se o site servir o HEAD
 #                ou um commit que só difere dele em documentação (so_docs.sh)
 #   --metricas   runs recentes concluídos: verdes/vermelhos e duração
-#   --resumo     abrevia para abrir sessão: ≤6 linhas, uma por assunto
+#   --resumo     abrevia para abrir sessão: uma linha por assunto
 # Sai com 1 se alguma consulta (CI, deploy, site, métricas) falhou: o
 # "desconhecido" não passa por publicado. ESTADO_API/ESTADO_SITE trocam os
 # endereços (testes).
@@ -79,6 +80,22 @@ const api = async (u) => {
   return j;
 };
 const curto = (s) => (s || '').slice(0, 7);
+/** Os jobs do run: os que seguram o site e os e2e lentos (`lentos` ou `lentos / …`). */
+const partes = async (run) => {
+  const { jobs = [] } = await api(`actions/runs/${run.id}/jobs?per_page=100`);
+  const lento = (j) => /^lentos( \/|$)/.test(j.name);
+  return { site: jobs.filter((j) => !lento(j)), lentos: jobs.filter(lento) };
+};
+/** Vermelho vem primeiro, mesmo com o resto ainda correndo. */
+const situacao = (jobs) => {
+  const ruins = jobs.filter((j) => ['failure', 'timed_out', 'startup_failure'].includes(j.conclusion)).map((j) => j.name);
+  const faltam = jobs.filter((j) => j.status !== 'completed').length;
+  const resto = faltam ? ` · faltam ${faltam} de ${jobs.length}` : '';
+  if (ruins.length) return `VERMELHO (${ruins.join(', ')})${resto}`;
+  if (faltam) return `correndo${resto}`;
+  if (jobs.some((j) => j.conclusion === 'cancelled')) return 'cancelado (cedeu a vez a um commit mais novo, ou parado à mão)';
+  return jobs.some((j) => j.conclusion === 'success') ? 'verde' : 'não rodou';
+};
 const resumo = process.env.RESUMO === '1';
 const capturado = [];
 const logOriginal = console.log;
@@ -94,7 +111,23 @@ if (process.env.CI === '1') {
   await tenta('CI do HEAD', async () => {
     const { workflow_runs: runs = [] } = await api(`actions/runs?head_sha=${head}&per_page=10`);
     if (!runs.length) { console.log(`CI do HEAD ${curto(head)}: nenhum run (commit fora do remoto ou fora dos gatilhos do workflow)`); return; }
-    for (const x of runs) console.log(`CI do HEAD ${curto(head)}: ${x.name} #${x.run_number} ${x.status}/${x.conclusion ?? '-'} (${x.event}) — ${x.html_url}`);
+    for (const x of runs) {
+      console.log(`CI do HEAD ${curto(head)}: ${x.name} #${x.run_number} ${x.status}/${x.conclusion ?? '-'} (${x.event}) — ${x.html_url}`);
+      const { site, lentos } = await partes(x);
+      console.log(`CI do HEAD, segura o site: ${situacao(site)}`);
+      console.log(`CI do HEAD, e2e lentos: ${situacao(lentos)}`);
+    }
+  });
+  // O HEAD pode ser só documentação, ou os lentos dele terem cedido a vez: vale a última rodada que correu.
+  await tenta('e2e lentos no main', async () => {
+    const { workflow_runs: runs = [] } = await api('actions/workflows/web.yml/runs?branch=main&event=push&per_page=15');
+    for (const x of runs) {
+      const { lentos } = await partes(x);
+      if (!lentos.some((j) => j.status !== 'completed' || ['success', 'failure', 'timed_out'].includes(j.conclusion))) continue;
+      console.log(`e2e lentos no main, a última rodada: ${curto(x.head_sha)} — ${situacao(lentos)}`);
+      return;
+    }
+    console.log('e2e lentos no main: nenhuma rodada nos últimos runs');
   });
   await tenta('deploy do Pages', async () => {
     const deps = await api('deployments?environment=github-pages&per_page=1');
@@ -112,7 +145,7 @@ if (process.env.CI === '1') {
     // Push só de documentação não publica: o site segue no último commit de código.
     const mesmoJogo = !igual && execFileSync('tools/so_docs.sh', [v.sha ?? '', head], { encoding: 'utf8' }).trim() === 'true';
     console.log(`site serve: ${v.versao ? "versão " + v.versao + " · " : ""}${curto(v.sha)} (run #${v.run}) — ${igual ? 'É o HEAD local' : mesmoJogo ? `É o jogo do HEAD local (${curto(head)} só difere em documentação)` : 'NÃO é o HEAD local ' + curto(head)}`);
-    if (!igual && !mesmoJogo) console.log('  (quem publica é o run do último commit de código, com os e2e verdes: push só de documentação não publica; depois, o CDN leva alguns minutos)');
+    if (!igual && !mesmoJogo) console.log('  (quem publica é o run do último commit de código, com o e2e rápido verde: push só de documentação não publica; depois, o CDN leva alguns minutos)');
   });
 }
 
@@ -133,7 +166,7 @@ if (process.env.METRICAS === '1') {
 }
 if (resumo) {
   console.log = logOriginal;
-  const assuntos = /^(CI do HEAD|site serve|(último )?deploy do Pages|credencial|runs concluídos|CI: |métricas)/;
+  const assuntos = /^(CI do HEAD|e2e lentos|site serve|(último )?deploy do Pages|credencial|runs concluídos|CI: |métricas)/;
   for (const l of capturado.filter((x) => assuntos.test(x))) logOriginal('  ' + l);
 }
 EOF
