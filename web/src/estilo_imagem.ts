@@ -51,6 +51,8 @@ const VERT_TELA = `
   }
 `;
 
+/** A primeira leitura do passe final: o `vUv` do alvo pequeno nasce antes dela. */
+export const LEITURA_FUNDO = 'float dCru = depthAt(vUv);';
 export const LEITURA_PADRAO = 'vec3 col = uFxaa > 0.5 ? fxaa(vUv) : texture2D(tScene, vUv).rgb;';
 
 /**
@@ -63,12 +65,13 @@ export function fragmentoDoAlvoPequeno(base: string, cor: string): string {
   const f = trocarUma(base, 'varying vec2 vUv;', `varying vec2 vUvTela;
         uniform vec4 uPixM;
         uniform vec2 uPixT;`);
-  return trocarUma(f, LEITURA_PADRAO, `vec2 texelCont = vec2(
+  const g = trocarUma(f, LEITURA_FUNDO, `vec2 texelCont = vec2(
             uPixM.x * vUvTela.x + uPixM.y * vUvTela.y,
             uPixM.z * vUvTela.x + uPixM.w * vUvTela.y) + uPixT;
           vec2 texelPx = floor(texelCont);
           vec2 vUv = (texelPx + 0.5) / uResolution;
-          vec3 col = ${cor};`);
+          ${LEITURA_FUNDO}`);
+  return trocarUma(g, LEITURA_PADRAO, `vec3 col = ${cor};`);
 }
 
 /** Passe final do pixel: a ampliação crua, um texel por vez. */

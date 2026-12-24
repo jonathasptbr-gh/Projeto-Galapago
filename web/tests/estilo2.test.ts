@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { describe, expect, it, vi } from 'vitest';
-import { LEITURA_PADRAO, trocarUma } from '../src/estilo_imagem';
+import { LEITURA_FUNDO, LEITURA_PADRAO, trocarUma } from '../src/estilo_imagem';
 import { ESTILO2_INICIAL, Estilo2, fragmentoXbr } from '../src/estilo2';
 import { ESTILOS2, PINTURA_PADRAO, estilo2DaUrl, pinturaDaUrl } from '../src/sim/estilo2';
 import { LEITURA_XBR, LINHA_BRUMA, PALETA, etapasPintura, fragmentoFinalPintura, fragmentoPintura } from '../src/estilo_pintura';
@@ -30,7 +30,7 @@ describe('ESTILO2: parâmetro do endereço', () => {
 
 describe('ESTILO2: trechos de shader', () => {
   const render = readFileSync(new URL('../src/render.ts', import.meta.url), 'utf8');
-  const base = `varying vec2 vUv;\nconst vec3 LUMA = vec3(1.0);\nvoid main(){ ${LEITURA_PADRAO}\n  gl_FragColor = vec4(srgb, 1.0);\n}`;
+  const base = `varying vec2 vUv;\nconst vec3 LUMA = vec3(1.0);\nvoid main(){ ${LEITURA_FUNDO} ${LEITURA_PADRAO}\n  gl_FragColor = vec4(srgb, 1.0);\n}`;
 
   it('as âncoras do passe final existem uma vez no render.ts', () => {
     expect(render.split(LEITURA_PADRAO).length - 1).toBe(1);
@@ -44,6 +44,15 @@ describe('ESTILO2: trechos de shader', () => {
     expect(f).not.toContain(LEITURA_PADRAO);
   });
 
+  it('no passe final de verdade, nada usa o vUv antes de o alvo pequeno o declarar', () => {
+    const daqui = render.indexOf(`void main() {\n          ${LEITURA_FUNDO}`);
+    expect(daqui).toBeGreaterThan(0);
+    const f = fragmentoXbr(`varying vec2 vUv;\n${render.slice(daqui, render.indexOf('gl_FragColor = vec4(srgb, 1.0);'))}`);
+    const corpo = f.slice(f.indexOf('vec2 texelCont'));
+    expect(corpo.search(/\bvUv\b/)).toBe(corpo.indexOf('vec2 vUv = ') + 5);
+    expect(f.slice(0, f.indexOf('vec2 texelCont'))).not.toMatch(/\bvUv\b/);
+  });
+
   it('trocarUma: exata, uma ocorrência só', () => {
     expect(trocarUma('a X b', 'X', 'Y')).toBe('a Y b');
     expect(() => trocarUma('nada', 'X', 'Y')).toThrow();
@@ -53,7 +62,7 @@ describe('ESTILO2: trechos de shader', () => {
 
 describe('AC11a: pintura', () => {
   const render = readFileSync(new URL('../src/render.ts', import.meta.url), 'utf8');
-  const base = `varying vec2 vUv;\nconst vec3 LUMA = vec3(1.0);\nvoid main() { ${LEITURA_PADRAO}\n  ${LINHA_BRUMA}\n  gl_FragColor = vec4(srgb, 1.0);\n}`;
+  const base = `varying vec2 vUv;\nconst vec3 LUMA = vec3(1.0);\nvoid main() { ${LEITURA_FUNDO} ${LEITURA_PADRAO}\n  ${LINHA_BRUMA}\n  gl_FragColor = vec4(srgb, 1.0);\n}`;
 
   it('a linha da bruma lisa existe uma vez no render.ts', () => {
     expect(render.split(LINHA_BRUMA).length - 1).toBe(1);

@@ -1,8 +1,11 @@
+import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { ALTURA_CAMERA_MAX, ALTURA_CAMERA_MIN, CameraRig, aproximacao, limitesDaVista, margemDaVista, pitchDaAltura } from '../src/controls';
-import { ABERTURA_GRAUS, ALCANCE, CAMERA_PROXIMA, DESCE_MAX, eixoDaLinha, faixaDoSumico, formaAMais, linhaDaVista, olhoDaVista, pitchComChao } from '../src/sim/camera_proxima';
+import climaJson from '../../dados/clima.json';
+import { ABERTURA_GRAUS, ALCANCE, CAMERA_PROXIMA, DESCE_MAX, eixoDaLinha, faixaDoSumico, forcaDasSerras, formaAMais, linhaDaVista, olhoDaVista, pitchComChao } from '../src/sim/camera_proxima';
 import { ateOPlano, raioDoCanto } from '../src/camera_vista';
+import { LINHA_NITIDEZ } from '../src/nitidez';
 import { pxPorUnidade } from '../src/sombra_cache';
 import { SEM_OCLUSAO_PADRAO, pitchSemOclusao } from '../src/sim/camera3d';
 import { MARGEM_JANELA } from '../src/sim/mapa/gerenciador';
@@ -211,6 +214,70 @@ describe('CP1: ligada', () => {
       expect(prof).toBeLessThan(rig.fimDoVeu - 10);
       expect(rig.fimDoVeu).toBeCloseTo(rig.distance + ALCANCE, 6);
     }
+  });
+
+  it('o véu fecha exatamente no plano de longe, em toda a pinça: o domo do céu, atrás dele, pode sair', () => {
+    for (let h = ALTURA_CAMERA_MIN; h < ALTURA_CAMERA_MAX; h += 0.25) {
+      const rig = vista(TELAS[0], h);
+      rig.fecharNoVeu({ x: 3 - 40, y: -7 - 40 }, 80);
+      if (Number.isFinite(rig.fimDoVeu)) expect(rig.camera.far).toBeCloseTo(rig.fimDoVeu, 6);
+    }
+  });
+
+  it('beira do paredão: as serras além do véu entram com a pinça e caem na parte da tela que era lisa', () => {
+    const clima = climaJson.estados;
+    expect(forcaDasSerras(0, 0)).toBe(0);
+    expect(forcaDasSerras(1, clima.limpo.neblina)).toBe(1);
+    // a neblina do clima cobre o que está mais longe que o chão que ela já cobriu
+    expect(forcaDasSerras(1, clima.tempestade.neblina)).toBeLessThan(0.3);
+    expect(forcaDasSerras(1, clima.neblina.neblina)).toBe(0);
+    ligar(false);
+    expect(forcaDasSerras(1, 0)).toBe(0);
+    ligar(true);
+    const principal = readFileSync(new URL('../src/main.ts', import.meta.url), 'utf8');
+    expect(principal).toContain('q.serras = forcaDasSerras(q.aproximacao, climaAgora?.neblina ?? 0);');
+    expect(principal).toContain('ceu.cobrirComVeu(Number.isFinite(q.fimDoVeu));');
+    const fonte = readFileSync(new URL('../src/render.ts', import.meta.url), 'utf8');
+    const [, base, passo, sobe] = /abaixo = (-[\d.]+) - ([\d.]+) \* k \+ \(morro - 0\.5\) \* ([\d.]+) - queda/.exec(fonte)!.map(Number);
+    const copa = Number(/abaixo \+ \(copa - 0\.5\) \* ([\d.]+)\)\)/.exec(fonte)![1]);
+    // o pixel olha as camadas da mais baixa que pode cobri-lo (morro e copa sobem até metade do que variam) para trás
+    const frente = /frente = floor\(\((-[\d.]+) - queda\) \/ ([\d.]+)\)/.exec(fonte)!.map(Number);
+    expect(frente[1]).toBeCloseTo(base + (sobe + copa) / 2, 6);
+    expect(frente[2]).toBe(passo);
+    // a de trás das três o cobre sempre, menos um fio
+    expect(2 * passo + 0.011).toBeGreaterThanOrEqual(sobe + copa);
+    expect(fonte).toContain('float k = frente - 2.0 + float(i);');
+    // quase paradas quando ela anda: com o passo inteiro dela o contorno fervia
+    expect(fonte).toContain('uCamPos.xz * 0.03 + raio.xz / reto * longe;');
+    // de 0,3 da pinça ao fim: antes disso as serras mal entraram
+    for (const tela of TELAS) for (const pinca of [0.3, 0.4, 0.5, 0.6, 0.8, 1]) {
+      const rig = vista(tela, ALTURA_CAMERA_MAX + (ALTURA_CAMERA_MIN - ALTURA_CAMERA_MAX) * pinca);
+      // na beira a vista já desceu o que podia
+      rig.ajustePitch = -DESCE_MAX;
+      rig.updatePosition();
+      rig.camera.updateMatrixWorld();
+      const queda = (y: number): number => {
+        const d = new THREE.Vector3();
+        raioDoCanto(rig.camera, 0, y, rig.camera.position, d);
+        return d.y / Math.hypot(d.x, d.z);
+      };
+      const [alto, meio] = [queda(1), queda(0)];
+      const cristas = Array.from({ length: 30 }, (_, k) => base - passo * k);
+      // na altura média do morro, ao menos uma crista cai entre o alto e o meio da tela; nenhuma sobe até o horizonte
+      expect(cristas.some((c) => c < alto && c > meio)).toBe(true);
+      expect(Math.max(...cristas) + sobe / 2).toBeLessThan(0);
+    }
+  });
+
+  it('o pixel vazio lê menos texturas que antes: as das cristas não passam das do FXAA e da nitidez, que ele pula', () => {
+    const fonte = readFileSync(new URL('../src/render.ts', import.meta.url), 'utf8');
+    const corpo = fonte.slice(fonte.indexOf('vec3 alemDoVeu('), fonte.indexOf('return mix(uVeuCor, cor, uSerras)'));
+    const camadas = Number(/i < (\d+)/.exec(corpo)![1]);
+    expect(camadas * corpo.split('texture2D(').length - camadas).toBeLessThanOrEqual(5 + 4);
+    expect(fonte).toMatch(/vec3 fxaa\(vec2 uv\) \{\n\s*if \(vazio\) return uVeuCor;/);
+    expect(LINHA_NITIDEZ).toContain('!vazio');
+    // só o pixel sem nada desenhado, e só com as serras ligadas
+    expect(fonte).toContain('vazio = dCru >= 1.0 && uSerras > 0.0;');
   });
 
   it('na descida a vista baixa até achar chão, e só até o limite', () => {

@@ -10,6 +10,7 @@
  */
 
 import { aguaComBordaEm, aguaFixaEm, aguaPodeTocarArea, bocasDoRelevo, margemVivaDoRelevo } from './relevo';
+import type { MargemViva } from './hidrografia';
 import { fluxoVisual } from '../agua_fluidez';
 import { indiceNivel } from '../niveis';
 import { MARGEM_MAX, distanciaMargem, haloMargem } from '../agua_margem';
@@ -146,6 +147,9 @@ export function margemDoCampo(c: ChunkRelevo): Float32Array | null {
   return margemETetoDoCampo(c)?.margem ?? null;
 }
 
+/** O lado da curva que o chão desenha (> 0: a praia de dentro); o barranco íngreme (A8c) conta como a margem de fora, terra exposta. */
+export const ladoDaCurva = (v: Pick<MargemViva, 'curva' | 'barranco'>): number => Math.min(v.curva, v.curva * (1 - v.barranco) - v.barranco);
+
 /**
  * Margem viva (A8b) nos vértices do chunk, em grupos de `CANAIS_VIVA` — ver
  * `MargemViva` —, ou `null` sem água. Só os vértices a menos de
@@ -172,9 +176,8 @@ export function vivaDoCampo(c: ChunkRelevo, margem: Float32Array | null, conta?:
     const i = z * (nx + 1) + x;
     if (conta ? conta[i] === 0 : !naFaixa(margem[i])) continue;
     const v = margemVivaDoRelevo((ox * r + x) / r, (oz * r + z) / r, c.semente);
-    // O barranco íngreme (A8c) pinta como a margem de fora: terra exposta.
     const k = i * CANAIS_VIVA;
-    res[k] = Math.min(v.curva, v.curva * (1 - v.barranco) - v.barranco);
+    res[k] = ladoDaCurva(v);
     res[k + 1] = v.nascente;
     // R1: o gramado até a água tira a lama e a terra molhada da beira.
     res[k + 2] = v.gramado;

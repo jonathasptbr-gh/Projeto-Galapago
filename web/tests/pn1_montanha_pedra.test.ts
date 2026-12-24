@@ -100,6 +100,30 @@ describe('PN1: os caminhos', () => {
   }, 40_000);
 });
 
+describe('PN1: a encosta em andares', () => {
+  it.each([42, 7, 2024])('semente %i: não se serrilha: em 6 u em linha reta, no máximo um sobe e desce de mais de 3 u', (semente) => {
+    const m = primeiraMontanha(semente);
+    let linhas = 0, serra = 0;
+    for (let z = m.z - 200; z < m.z + 200; z += 9.7) for (let x = m.x - 200; x < m.x + 200; x += 9.7) for (const [a, b] of [[0.5, 0], [0, 0.5]]) {
+      if (somaDaMontanha(x, z, semente) < 18 || distanciaDaAguaDoRelevo(x, z, 9, semente) < 9 || caminhoEm(x, z, semente, L).beira < 12) continue;
+      linhas++;
+      let vira = 0, extremo = chaoDoMiolo(x, z, semente, L), rumo = 0;
+      for (let u = 1; u <= 12; u++) {
+        const y = chaoDoMiolo(x + a * u, z + b * u, semente, L), d = y - extremo;
+        if (Math.sign(d) === rumo || rumo === 0 ? Math.abs(d) > 0 : Math.abs(d) > 3) {
+          if (rumo && Math.sign(d) !== rumo) vira++;
+          rumo = Math.sign(d);
+          extremo = y;
+        }
+      }
+      if (vira > 1) serra++;
+    }
+    if (process.env.VER) console.log('T serra', semente, linhas, serra);
+    expect(linhas).toBeGreaterThan(300);
+    expect(serra / linhas).toBeLessThan(0.002);
+  }, 40_000);
+});
+
 describe('PN1: a regra de ouro', () => {
   it.each([42, 7, 2024, 1234])('semente %i: na montanha o chão é rocha ou gramado; o cascalho é detalhe', (semente) => {
     const m = primeiraMontanha(semente);

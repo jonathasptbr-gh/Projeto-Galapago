@@ -47,6 +47,7 @@ import { MONTANHA, pesoDaMontanha } from './montanha';
 import { RELEVO_NOVO } from './relevo_opcao';
 import { sobUrzeDaSerra } from '../urze';
 import { pedrasDaSerra, sobPedras } from './pedras_serra';
+import { MATA_ZONAS, florNaMata, porteNaMata, tomNaMata } from './mata_zonas';
 import { SERRA_VIVA, celulasComCapimDaSerra, gramaNaSerra, porteDaSerra, secaDaSerra, serraPorCima, serraVazia } from './serra_viva';
 import type { MapaGerado } from './janela';
 import { arbustosDoChunk } from './mancha_contato';
@@ -147,6 +148,9 @@ const S_TRILHO = 71089;
 const DESCIDA_LAMA = 0.45;
 /** Até onde (u, de cada lado) procura o fim da mancha ao longo da beira. */
 const DESCIDA_VARRE = 6;
+/** Largura (u, da linha d'água) da praia pintada no banco de cascalho (a conta de `terreno_relevo_view`). */
+export const larguraDaPraia = (cascalho: number): number => 0.55 + LARGURA_BANCO * cascalho;
+
 /** Meia largura (u) do trilho inteiro e a borda em que ele some (~1,2–1,8 u de largura). */
 const DESCIDA_MEIA = 0.4;
 const DESCIDA_BORDA = 0.5;
@@ -162,7 +166,7 @@ const DESCIDA_BORDA = 0.5;
  * água: sobrava ~0,6 u de chão liso (o verde do campo sem grama).
  */
 export function meioDaPraia(cascalho: number): number {
-  const largura = 0.55 + LARGURA_BANCO * cascalho;
+  const largura = larguraDaPraia(cascalho);
   return (largura * 0.7 + largura + 0.25) / 2;
 }
 const BANCO_GRAMA_ANTES = 0.55;
@@ -280,6 +284,10 @@ const GRAMA_MIN = 0.45;
 
 /** R27 e MA3: quantas vezes a grama cresce no ponto, dado o fator da margem: com as manchas altas, e na montanha mais curta morro acima. */
 function alturaDaGrama(alta: (x: number, z: number) => number, semente: number): (margem: number, x: number, z: number) => number {
+  if (MATA_ZONAS.ligada) return (margem, x, z) => {
+    const k = comGramaAlta(margem, alta, x, z);
+    return k <= GRAMA_MIN ? k : Math.max(GRAMA_MIN, k * porteDaGrama(x, z, semente) * (SERRA_VIVA.ligada ? porteDaSerra(x, z, semente) : 1) * porteNaMata(x, z, semente));
+  };
   if (!MONTANHA.ligada && !SERRA_VIVA.ligada) return (margem, x, z) => comGramaAlta(margem, alta, x, z);
   return (margem, x, z) => {
     const k = comGramaAlta(margem, alta, x, z);
@@ -311,7 +319,7 @@ function gramaPelaCobertura(r: MapaGerado, semente: number, chao: (x: number, z:
   if (!monte && !serra) return undefined;
   const pedras = serra ? pedrasDaSerra(x0 - 2, z0 - 2, x0 + r.largura + 2, z0 + r.altura + 2, semente, chao) : [];
   const nx = r.largura * 2 + 3, nz = r.altura * 2 + 3, lido = new Float32Array(nx * nz).fill(NaN);
-  const c = coberturaVazia(), urze = serra && sobUrzeDaSerra(semente), sob = sobPedras(pedras, FOLGA_DA_PEDRA);
+  const c = coberturaVazia(), urze = serra && sobUrzeDaSerra(semente), sob = sobPedras(SERRA_VIVA.nova ? [] : pedras, FOLGA_DA_PEDRA);
   const em = (i: number, k: number): number => {
     const q = k * nx + i;
     if (Number.isNaN(lido[q])) {
@@ -332,7 +340,7 @@ function gramaPelaCobertura(r: MapaGerado, semente: number, chao: (x: number, z:
     return lido[q];
   };
   return (x, z) => {
-    if (serra && hash2(Math.floor(x * 16), Math.floor(z * 16), S_RALO) < RALO_NA_SERRA && serraPorCima(x, z, semente) > 0.5 + 0.3 * hash2(Math.floor(x * 16), Math.floor(z * 16), S_RALO + 1)) return 0;
+    if (serra && !SERRA_VIVA.nova && hash2(Math.floor(x * 16), Math.floor(z * 16), S_RALO) < RALO_NA_SERRA && serraPorCima(x, z, semente) > 0.5 + 0.3 * hash2(Math.floor(x * 16), Math.floor(z * 16), S_RALO + 1)) return 0;
     if (pedras.length && sob(x, z)) return 0;
     const u = Math.min(nx - 2, Math.max(0, (x - x0 + 0.5) * 2)), v = Math.min(nz - 2, Math.max(0, (z - z0 + 0.5) * 2));
     const i = Math.floor(u), k = Math.floor(v), fx = u - i, fz = v - k;
@@ -701,6 +709,7 @@ export function gramaDaRegiao(
     // R27: as manchas de grama alta ficam além do capim da beira; onde a grama da margem é outra, vale a da margem.
     crescerNaAgua: (x, z) => altura1(margem ? margem.crescer(x, z) : 1, x, z),
     gastarNaAgua: margem?.gastar,
+    florir: MATA_ZONAS.ligada ? (x, z) => florNaMata(x, z, semente) : undefined,
   });
 }
 
@@ -719,11 +728,11 @@ export interface FloraDaGrama { vegetacao: VegetacaoMapa; densidadeSub: number; 
 
 /**
  * R36: as covas e touceiras de uma região. O chão leva todos os selos da
- * janela, dentro e fora do campo, e todas as crateras dele: a mesma conta da
- * flora (`planejarFlora`, `craterasEmVolta`).
+ * janela, dentro e fora do campo: a mesma conta da flora (`planejarFlora`,
+ * `selosEmVolta`).
  */
 function gramaDasCaidas(regiao: MapaGerado, semente: number, campo: CampoNiveis, flora: FloraDaGrama): ReturnType<typeof gramaDasRecentes> | undefined {
-  const caidas = recentesDaRegiao(regiao, flora.vegetacao, flora.densidadeSub, chaoDoChunk({ campo, semente }), (campo as CampoEditavel).crateras ?? []);
+  const caidas = recentesDaRegiao(regiao, flora.vegetacao, flora.densidadeSub, chaoDoChunk({ campo, semente }), (campo as CampoEditavel).selos ?? []);
   return caidas.length ? gramaDasRecentes(caidas) : undefined;
 }
 
@@ -873,15 +882,17 @@ export function gramaDosChunks(
 export function quenteNoLugar(semente: number): (quente: number, x: number, z: number) => number {
   const doMonte = tomDosMontes(semente);
   return (quente, x, z) => {
-    const q = quente + doMonte(x, z) * (TOM_DO_MONTE - quente);
+    const q = quente + doMonte(x, z) * (TOM_DO_MONTE - quente) + (MATA_ZONAS.ligada ? tomNaMata(x, z, semente) : 0);
     const alto = MONTANHA.ligada ? q + tomDoAlto(x, z, semente) * (TOM_DO_ALTO - q) : q;
+    if (SERRA_VIVA.nova) return alto + secaDaSerra(x, z, semente) * (TOM_DOURADO - alto);
     return SERRA_VIVA.ligada ? alto + SECA_DA_SERRA * secaDaSerra(x, z, semente) * (TOM_DO_ALTO - alto) : alto;
   };
 }
 
 /** O estilo do lote (`estilizarLote`) com o tom do lugar dele: no preparo do chunk e na vista, que o refaz quando os números mudam. */
 export function estilizarNoLugar(lote: LoteGrama, p: ParamsEstiloGrama): LoteGrama {
-  estilizarLote(lote, p);
+  const semente = lote.semente;
+  estilizarLote(lote, p, SERRA_VIVA.nova && semente !== undefined ? (x, z) => serraPorCima(x, z, semente) > SEM_CLAREIRA : undefined);
   if (lote.semente === undefined) return lote;
   const tom = quenteNoLugar(lote.semente);
   for (const [m, e] of [[lote.matrizesCartoes, lote.estiloCartoes!], [lote.matrizesTufos, lote.estiloTufos!]] as const) {
@@ -891,6 +902,9 @@ export function estilizarNoLugar(lote: LoteGrama, p: ParamsEstiloGrama): LoteGra
 }
 /** LC2: quanto do tom do cume o capim mais exposto da serra viva puxa. */
 const SECA_DA_SERRA = 0.75;
+/** O tom do capim dourado da serra nova, e a serra do clima a partir da qual ela não tem clareira de terra. */
+const TOM_DOURADO = 1.9;
+const SEM_CLAREIRA = 0.3;
 /** O tom quente da grama no cume (1 é o da mancha mais quente do campo). */
 const TOM_DO_ALTO = 1.25;
 /** O tom quente da grama no miolo do monte alto. */

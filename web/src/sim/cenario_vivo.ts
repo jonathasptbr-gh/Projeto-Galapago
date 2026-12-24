@@ -137,6 +137,8 @@ export interface MundoCena extends MundoMicro {
   tronco(x: number, z: number, raio: number): TroncoCena | null;
   /** LC8: a sombra de mata no ponto (0–1; sem ela, a do bioma: 1 na floresta). */
   sombra?(x: number, z: number): number;
+  /** LC5: o ponto é clareira da mata: a mancha de flor é a do campo, e nunca falta. */
+  clareira?(x: number, z: number): boolean;
   /** LC8: quanto do chão é grama (0–1; 1 fora da montanha e sem esta consulta). */
   gramado?(x: number, z: number): number;
 }
@@ -342,21 +344,22 @@ export class CenarioVivo {
     const chave = `${i},${k},${est}`;
     const pronta = this.manchas.get(chave);
     if (pronta) return pronta.plantas.length ? pronta : null;
-    const tipo = tipoDeMancha(c.bioma, est, this.defs);
+    const florida = m.clareira?.(c.x, c.z) ?? false;
+    const tipo = tipoDeMancha(florida ? 'planicie' : c.bioma, est, this.defs);
     const fase = M.estacao[est] ?? M.estacao[0];
     const vazia = { flor: false, x: c.x, z: c.z, plantas: [] as Planta[] };
     if (this.manchas.size > 3000) this.manchas.clear();
     // FL1: na mata, a rasteira a mais espalhada pela célula inteira (com ou sem mancha).
     const sombra = m.sombra?.(c.x, c.z) ?? (c.bioma === 'floresta' ? 1 : 0);
     const extras = c.hab === 'mata' ? this.rasteiraExtra(i, k, M.celula_m, tipo, fase, est, m, sombra) : [];
-    if (!tipo || hash2(i, k, this.semente ^ (SAL + 12)) >= tipo.densidade) {
+    if (!tipo || (!florida && hash2(i, k, this.semente ^ (SAL + 12)) >= tipo.densidade)) {
       const soExtras = { flor: false, x: c.x, z: c.z, plantas: extras };
       this.manchas.set(chave, extras.length ? soExtras : vazia);
       return extras.length ? soExtras : null;
     }
     const h = (n: number): number => hash2(i * 31 + n, k * 17 - n, this.semente ^ (SAL + 13));
     const raio = M.raio_mancha[0] + (M.raio_mancha[1] - M.raio_mancha[0]) * h(1);
-    const n = Math.max(1, Math.round((M.plantas[0] + (M.plantas[1] - M.plantas[0]) * h(2)) * fase.plantas_x));
+    const n = Math.max(1, Math.round((M.plantas[0] + (M.plantas[1] - M.plantas[0]) * h(2)) * fase.plantas_x * (florida ? 2.6 : 1)));
     const plantas: Planta[] = [];
     let flor = false;
     for (let j = 0; j < n; j++) {

@@ -357,6 +357,16 @@ describe('T6 — cena: só o chunk sujo é refeito, e a cratera sobrevive à tro
     expect(cena.refeitosPendentes).toBe(0);
   });
 
+  it('B32: o segundo tiro num dos chunks segura os outros do primeiro, e todos trocam no mesmo quadro', async () => {
+    const { cena, sujos } = await cenaEditada();
+    expect(sujos.length).toBeGreaterThan(1);
+    cena.refazerChunks(sujos);
+    cena.refazerChunks([sujos[0]]);
+    let trocados = 0;
+    while (!trocados && cena.refeitosPendentes > 0) trocados = cena.processarRefeitos(0);
+    expect(trocados).toBe(sujos.length);
+  });
+
   it('a janela seguinte mostra a mesma cratera da edição', async () => {
     const [ox, oz] = origemDoSelo(SEMENTE);
     const { cena, edicoes, sujos, depois } = await cenaEditada();

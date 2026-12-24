@@ -57,11 +57,12 @@ Colinas, barrancos, ravinas e desníveis fora da montanha, em todo mundo.
 
 ## Serra viva
 
-Arquivos: `sim/mapa/serra_viva.ts`, `sim/mapa/lugares_serra.ts`, `sim/zimbro.ts`
+Arquivos: `sim/mapa/serra_viva.ts`, `sim/mapa/lugares_serra.ts`, `sim/zimbro.ts`, `sim/mapa/serra_nova.ts`, `sim/mapa/bancadas_serra.ts`
 
-A serra coberta como charneca, só com **SERRA VIVA** ligada em ⚙ (nasce desligada; trocar recarrega). O chão não muda de altura; desligada, tudo é o de sempre. TELEPORTE › SERRA leva ao topo, à encosta e à borda com a mata.
+A serra coberta como charneca, só com **SERRA VIVA** ligada em ⚙ (nasce desligada; trocar recarrega). O chão não muda de altura; desligada, tudo é o de sempre. TELEPORTE › SERRA leva ao topo, à encosta, à borda com a mata e à passagem para a montanha.
 - **Cobertura** (`coberturaDaSerra`): capim, terra ou rocha, pela exposição (altura e vento), umidade (dobra e água) e inclinação. O capim é ralo, curto e seco no exposto e alto na dobra; sob a urze não há fio. O chão nu leva a pedra miúda da montanha (`chao_pedras.ts`).
 - **Ilha pequena** (`LARGA`): com pouca serra em volta, ela não é exposta: a grama e a mata do vizinho sobem por cima dela. **Pedra e castelo:** na [arte](arte.md#pedras-da-serra-viva). **Plantas:** na [flora](flora.md#arbustos-plantas-de-chão-e-cogumelos).
+- **SERRA NOVA** (opção desligada, liga a da serra viva): degraus de rocha atravessados ao vento (`bancadas_serra`), com pinheiro só, que seguem raros pelo pé da montanha; entre eles, as `zonasDaSerra`, sem terra nua. Bichos do campo, urze que queima mais, poça na laje ([estudo](../estudos/serra/README.md)).
 
 ## Montanha
 
@@ -69,7 +70,6 @@ Arquivos: `sim/mapa/montanha.ts`, `sim/mapa/blocos_pedra.ts`, `sim/mapa/blocos_q
 Arquivos: `sim/mapa/rochas_montanha.ts`, `sim/mapa/cachoeiras.ts`, `sim/pedra_malha.ts`, `sim/rocha_gasta.ts`, `rocha_montanha_view.ts`
 
 Uma montanha por semente, de ~120 u, longe do começo do jogo. O plano do bioma inteiro está no [conceito](../conceito/montanha.md).
-
 - **Lugar** (`primeiraMontanha`): o encontro de três divisores mais perto da origem cujo disco de `RAIO_MACICO` não toca as 3×3 bacias do início. Os rios nascem nela e descem aos lagos do pé.
 - **Maciço liso** (`comMontanha`): sopé largo, um cume principal e dois ou três menores, com sulcos e cristas. Entra em `baseJogo`, antes da hidrografia: os rios são traçados sobre ele.
 - **Paredões** (`paredaoEm`): degraus de 8 a 16 u, dois ou três gigantes de 26 a 34 u em rumos diferentes e o relevo fino, somados **depois** da água e sumindo perto dela (`distanciaDaAguaEm`). De 15 a 25% do núcleo passa de 45°.
@@ -85,13 +85,13 @@ Uma montanha por semente, de ~120 u, longe do começo do jogo. O plano do bioma 
 - **Afloramento:** na parede, a rocha grande é a própria parede que sobressai, com 80 a 90% do volume enterrado. No granito, costelas a prumo; na rocha em camadas, prateleiras deitadas. Onde a parede vira ou acaba, encolhe ou não nasce. Com MONTANHA DE PEDRA, dá lugar aos blocos.
 - **Volta** (`abrirPassagens`): onde a parede fecharia um patamar maior que o recanto do pulo, o degrau some numa faixa. O plano da montanha (1,5 a 3 s) sai de um Worker próprio logo após o boot e vai às outras threads (`receberFormas`).
 - **Duas rochas** (`granitoDoRelevo`): uma linha que ondula entre os gigantes separa o granito (contrafortes, matacões, fendas a prumo) da rocha em camadas (ressaltos deitados, blocos). Forma, pedra e cor leem a mesma conta.
-- **Formações** (`formacoesDaMontanha`): um a três pináculos de 5 a 10 u por cume e um ou dois arcos por onde se passa. Saem de uma lista da montanha inteira. A laje rente ao chão e a saliência da parede alta são muitas e saem por célula, com as pedras.
+- **Formações** (`formacoesDaMontanha`): um a três pináculos de 5 a 10 u por cume e um ou dois arcos por onde se passa. Com MONTANHA DE PEDRA o arco é um portão da trilha e o pináculo se finca entre os blocos. São uma lista só; a laje e a saliência, muitas, saem por célula.
 - **O que barra:** matacão, bloco, pináculo e os dois pés do arco; cascalho, laje, saliência e pedra da parede, não. Nada que barre cai na rampa nem onde fecharia uma passagem (`fechaPassagem`) ou deixaria um canto de chão preso entre a pedra e a queda (`fechaCanto`).
 - **Cobertura do chão** (`coberturaDaMontanha`): cada ponto é parte grama, parte terra, parte pedra solta e parte rocha, sem fronteira, pela altura, inclinação, água perto, abrigo da dobra e ruído. Bioma, cor do chão, grama e flora leem daqui.
 - **Plantas:** o capim do alto é curto (`porteDaGrama`), menos no bolsão abrigado, e amarelo (`tomDoAlto`); as outras rareiam por andares ([flora](flora.md#onde-cada-planta-nasce)). Nenhuma árvore nasce acima de `LINHA_ARVORE_MONTANHA`, e nenhuma planta de chão acima de 30° (`encostaSemPlanta`).
 - **Rocha da parede** (`rochaDaMontanha`, em `rocha_montanha_view.ts`), a mesma no chão e na rocha grande, sem costura: projetada de lado, em estratos ou, no granito, em placas claras. Com a altura, clareiam e esfriam. A soma dos pesos do vértice diz quanto é montanha (`SOMA_NA_MONTANHA`).
   - A pedra solta por cima do chão é o [chão de pedras](render.md#chão-de-pedras). Com MONTANHA DE PEDRA (desligada), três caminhos gramados vão do cume ao pé entre patamares, degraus e paredes (`montanha_pedra`), com blocos (`blocos_pedra`) enterrados uns nos outros. O chão é o mais alto dos dois.
-- **TELEPORTE › MONTANHA** alterna os `lugaresDaMontanha`: pé e borda do gigante, cume, rampa, água e margens. **FORMAÇÕES DA MONTANHA** (`lugaresDasFormacoes`): cada gigante, um pináculo, um arco, uma laje e uma saliência; na outra volta, outros. Sem o plano do Worker, esperam.
+- **TELEPORTE › MONTANHA** alterna os `NOMES_DA_MONTANHA`: pé e borda do gigante, cume, rampa, água e margens. **FORMAÇÕES DA MONTANHA** (`lugaresDasFormacoes`): cada gigante, um pináculo, um arco, uma laje e uma saliência; na outra volta, outros. Sem o plano do Worker, esperam.
 
 **Armadilhas:**
 
@@ -189,7 +189,7 @@ Sem edição, nada se grava. Falha do armazenamento só avisa no console.
 **Save de versão mais nova** é recusado e fica protegido: esta versão não grava por cima. **Save de gerador antigo** perde as edições, porque o chão sob elas mudou.
 
 **Armadilhas:**
-- Montar os chunks no quadro do selo trava o jogo; o atraso é de propósito e a nuvem o cobre.
+- Montar os chunks no quadro do selo trava o jogo; o atraso é de propósito e a nuvem o cobre. Os chunks de um tiro trocam juntos; o 2º tiro num deles segura os outros (`tirarDaFila`), senão a cratera aparece cortada na divisa.
 - O chunk refeito pela cratera tem a grama plantada numa região só dele (`gramaPorChunk`); no streaming, o lote é plantado junto. Misturar os dois modos espelha outros cartões.
 
 ## Nuvem da cratera

@@ -144,6 +144,10 @@ export interface MundoMicro {
   troncoAntigo?(x: number, z: number): boolean;
   /** R18: o ponto é esconderijo (a consulta única de esconder-se: copa, caída, moita, junco)? */
   abrigo?(x: number, z: number): boolean;
+  /** Na montanha do mapa, o ponto é chão coberto (a serra nova), com a vida do campo, e não pedra nua? */
+  coberta?(x: number, z: number): boolean;
+  /** LC5: na mata, o ponto é relva de clareira, com a vida do campo? */
+  relva?(x: number, z: number): boolean;
   /** R18: a célula do ponto está em chamas? */
   queimando?(x: number, z: number): boolean;
   /** R18: a copa mais perto até `raio` m: o centro e a altura (m, mundo) onde a copa começa; ou `null`. */
@@ -304,8 +308,8 @@ export function habitatEm(m: MundoMicro, x: number, z: number, defs: DefsMicro =
   if (m.troncoAntigo?.(x, z)) return 'tronco';
   const b = m.bioma(x, z);
   if (b === 'oceano') return null;
-  if (b === 'montanha') return 'pedra';
-  if (b === 'floresta') return 'mata';
+  if (b === 'montanha') return m.coberta?.(x, z) ? 'campo' : 'pedra';
+  if (b === 'floresta') return m.relva?.(x, z) ? 'campo' : 'mata';
   if (b === 'pantano') return 'beira';
   return 'campo';
 }

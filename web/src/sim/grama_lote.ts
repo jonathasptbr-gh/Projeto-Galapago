@@ -210,6 +210,8 @@ export interface OpcoesInstanciar {
    * `TRILHO_RALEIA` dos fios (sobra o tapete baixo, ralo) e as flores.
    */
   gastarNaAgua?: (x: number, z: number) => number;
+  /** LC5: quantas vezes a chance da flor vale no lugar (a clareira da mata). */
+  florir?: (x: number, z: number) => number;
   /** N3b: os cartões da beira (junco e ciperácea), já abertos em molhos. */
   beira?: readonly CartaoBeira[];
   /** R36: a cova da árvore caída (sem grama) e os tufos da touceira dela (`sim/arvore_deitada`). */
@@ -417,7 +419,7 @@ export function instanciarGrama(
   };
   let tufos = semearTufos(campos.mascara, campos.largura, campos.altura, g, extras);
   let cartoes = semearCartoes(campos.mascara, campos.largura, campos.altura, g, extras);
-  let flores = semearFlores(campos.mascara, campos.largura, campos.altura, f);
+  let flores = semearFlores(campos.mascara, campos.largura, campos.altura, f, opcoes.florir);
   const chao = opcoes.alturaChao;
   if (perto) {
     // R2 (ajuste do operador): na parede de terra perto da água (o barranco)

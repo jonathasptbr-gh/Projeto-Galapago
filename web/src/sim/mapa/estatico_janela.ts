@@ -19,6 +19,7 @@
 import { Agua } from '../agua';
 import { velocidadeCorrenteza } from '../agua_fluidez';
 import { bolsoesDaJanela } from '../chuva_agua';
+import { smoothstep } from '../rng';
 import type { Vec2i } from '../vec';
 import { Y_MAR_JOGO, alturaChao, alturaChaoGrampeada, alturaJogoEm, chaoMedioDaCelula } from './altura_jogo';
 import { friezaDaArea } from './neve_montanha';
@@ -28,7 +29,9 @@ import { folhagemDaArvore } from '../folhas_especie';
 import type { CampoEditavel } from './edicao_relevo';
 import type { MapaGerado } from './janela';
 import { bocasDaJanela, type BocasJanela } from './bocas_janela';
-import { aguaComBordaEm, aguaFixaEm, baciasDoRelevo, hidroDoRelevo, tetoAguaFixaEm } from './relevo';
+import { ladoDaCurva } from './margem_chunk';
+import { larguraDaPraia } from './grama_chunk';
+import { aguaComBordaEm, aguaFixaEm, baciasDoRelevo, hidroDoRelevo, margemVivaDoRelevo, tetoAguaFixaEm } from './relevo';
 import type { Bacia } from './hidrografia';
 import { ALTURA_NIVEL, TRONCO_BASE } from '../natureza';
 import { Superficie, type CopaCenario, type SuperficieConfig, type SuperficieEstatica } from '../superficie';
@@ -103,6 +106,26 @@ export function copasDoChao(copas: readonly CopaParticula[]): CopaCenario[] {
   return copas.map((c) => ({ x: c.x, z: c.z, raio: c.raio * (COPA_NO_CHAO / COPA_NO_AR) }));
 }
 
+/** Faixa (u) além da praia em que a lama volta: mais que um texel do chão (0,5 u). */
+const PRAIA_SOME = 0.7;
+
+/**
+ * B94: a praia (0..1) no ponto — o banco de cascalho e a praia da curva de
+ * dentro, até onde o chão os pinta (`largPraia` em `terreno_relevo_view`;
+ * mudar uma pede mudar a outra). A lama do banhado não cobre a praia: ela é
+ * pedra lavada, e a mancha a cortava numa borda quase reta.
+ */
+export function praiaNoPonto(x: number, z: number, semente: number): number {
+  const dist = -aguaComBordaEm(x, z, semente).borda;
+  if (!(dist < larguraDaPraia(1) + PRAIA_SOME)) return 0;
+  const v = margemVivaDoRelevo(x, z, semente);
+  const curva = smoothstep(0.1, 0.7, ladoDaCurva(v));
+  const peso = smoothstep(0, 0.3, Math.max(curva, v.cascalho));
+  if (!(peso > 0)) return 0;
+  const largura = Math.max(0.4 + 1.5 * curva, larguraDaPraia(v.cascalho));
+  return peso * (1 - smoothstep(largura, largura + PRAIA_SOME, dist));
+}
+
 /**
  * L4: os arrays estáticos da `Superficie` da
  * janela (a conta do construtor), com o banhado já medido.
@@ -118,6 +141,7 @@ export function superficieEstaticaDaJanela(
     celulas: mapa.celulas,
     copas: copasDaSuperficie(vegetacao),
     banhado,
+    praia: (x, z) => praiaNoPonto(x, z, mapa.semente),
     frieza: friezaDaJanela(mapa),
   }, selosDoCampo(mapa));
 }

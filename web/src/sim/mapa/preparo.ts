@@ -290,7 +290,7 @@ export function prepararJanela(
         densidadeSubBosque: DENSIDADE_SUB_BOSQUE_JOGO,
         alturaChao: chao,
         crateras: crs,
-        craterasEmVolta: crateras((relevo.campo as CampoEditavel).selos ?? []),
+        selosEmVolta: (relevo.campo as CampoEditavel).selos,
       });
       // R14b: as moitas da beira (cartões da grama): abrigo e sombra do sol (R14c: sem mancha).
       const arbustos = arbustosForaDasCovas(cx, cz, semente, crs, mapa.relevo, floraDaGrama, memo);

@@ -25,6 +25,7 @@ import estiloJson from '../../dados/estilo.json';
 import { lerEstilo } from './estilo';
 import { definirFatorChaoMata } from './sim/chao_mata';
 import { PAREDOES_NOVOS } from './sim/mapa/relevo_opcao';
+import { MATA_ZONAS } from './sim/mapa/mata_zonas';
 import { SERRA_VIVA } from './sim/mapa/serra_viva';
 import { formasDaMontanha, receberFormas, type FormasDaMontanha } from './sim/mapa/formacoes_montanha';
 
@@ -54,6 +55,9 @@ export interface MensagemChaoMata {
 export interface MensagemMontanha {
   serraViva: boolean;
   paredoesNovos?: boolean;
+  serraNova?: boolean;
+  /** LC5: a MATA EM ZONAS. */
+  mataZonas?: boolean;
 }
 
 /** MA4: pede as formas da montanha da semente (o plano leva segundos); a resposta é uma `MensagemFormas`. */
@@ -136,6 +140,8 @@ escopo.onmessage = (ev: MessageEvent<PedidoPreparo | MensagemResumoFlora | Mensa
   if ('serraViva' in ev.data) {
     SERRA_VIVA.ligada = ev.data.serraViva;
     PAREDOES_NOVOS.ligada = ev.data.paredoesNovos ?? false;
+    SERRA_VIVA.nova = ev.data.serraNova ?? false;
+    MATA_ZONAS.ligada = ev.data.mataZonas ?? false;
     return;
   }
   const { id, origemX, origemZ, semente, chunks, edicoes, estatico, soChunks } = ev.data;

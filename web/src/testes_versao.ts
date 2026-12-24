@@ -1,5 +1,6 @@
 import { apagarPreferencia, gravarPreferencia, lerPreferencia } from './armazenamento';
 import { PAREDOES_NOVOS } from './sim/mapa/relevo_opcao';
+import { MATA_ZONAS } from './sim/mapa/mata_zonas';
 import { SERRA_VIVA } from './sim/mapa/serra_viva';
 
 /**
@@ -83,7 +84,19 @@ export const TESTES_LIGA_DESLIGA: readonly TesteLigaDesliga[] = [
   {
     // LC2: a serra coberta: capim baixo, urze, zimbro, pedra que aflora em fiadas, castelos de pedra e árvores tortas de vento.
     botao: 'testeSerraViva', nome: 'SERRA VIVA', param: 'serraViva', chave: 'galapago-teste-serra-viva-lc2',
-    ler: () => SERRA_VIVA.ligada, escrever: (on) => { SERRA_VIVA.ligada = on; },
+    ler: () => SERRA_VIVA.viva, escrever: (on) => { SERRA_VIVA.viva = on; },
+    recarrega: true,
+  },
+  {
+    // SERRA NOVA: a charneca do vento — degraus de rocha, urzal, giesta e capim dourado, sem terra nua. Traz a base da SERRA VIVA e vale por cima dela.
+    botao: 'testeSerraNova', nome: 'SERRA NOVA', param: 'serraNova', chave: 'galapago-teste-serra-nova',
+    ler: () => SERRA_VIVA.nova, escrever: (on) => { SERRA_VIVA.nova = on; },
+    recarrega: true,
+  },
+  {
+    // LC5: a mata em bosque, borda e clareira, com trilhas de bicho e um marco em cada clareira.
+    botao: 'testeMataZonas', nome: 'MATA EM ZONAS', param: 'mataZonas', chave: 'galapago-teste-mata-zonas-lc5',
+    ler: () => MATA_ZONAS.ligada, escrever: (on) => { MATA_ZONAS.ligada = on; },
     recarrega: true,
   },
   {

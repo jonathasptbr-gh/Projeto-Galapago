@@ -37,6 +37,8 @@ export interface CenaRevisao extends MomentoCena {
   montanha?: string;
   /** Parada do TELEPORTE › SERRA (`lugares_serra`), a mais perto do começo do mundo. */
   serra?: string;
+  /** Parada do TELEPORTE › MATA (`lugares_mata_zonas`), a mais perto do começo do mundo. */
+  mata?: string;
 }
 
 export interface PacoteRevisao {

@@ -4,6 +4,8 @@
  * depois só moita rasteira, urze e capim. Fora da montanha nada muda,
  * a não ser a árvore da serra viva (LC2): em bosquetes, menor e torta pelo vento.
  */
+import { bancadasNaArea } from './bancadas_serra';
+import { sobreALaje } from './lajes_montanha';
 import { CASTELO, castelosNaArea } from './pedras_serra';
 import { SERRA_VIVA, arvoreNaSerra, rumoDoVento, serraEm, ventoNaArvore } from './serra_viva';
 import { LINHA_ARVORE_MONTANHA, MONTANHA, encostaSemPlanta, pesoDaMontanha, somaDaMontanha } from './montanha';
@@ -51,6 +53,7 @@ export function chanceDeArvore(doBioma: number, x: number, z: number, semente: n
   if (SERRA_VIVA.ligada) {
     // O castelo de pedra fica limpo: a árvore no meio dele tiraria a pedra e o abrigo.
     if (serraEm(x, z, semente) > 0.5 && castelosNaArea(x, z, x, z, semente).some((c) => Math.hypot(c.x - x, c.z - z) < CASTELO.ocupa)) return 0;
+    if (SERRA_VIVA.nova && bancadasNaArea(x - 0.8, z - 0.8, x + 0.8, z + 0.8, semente).some((l) => sobreALaje(l, x, z, 0.6))) return 0;
     doBioma = arvoreNaSerra(doBioma, x, z, semente);
   }
   if (peso <= 0) return doBioma;

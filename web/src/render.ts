@@ -47,6 +47,8 @@ export interface QuadroEstilo {
   /** CÂMERA PRÓXIMA: a profundidade em que o véu fecha o mundo (infinita: sem véu) e a cor dele, a do horizonte. */
   fimDoVeu: number;
   veu: THREE.Color;
+  /** A força das serras pintadas além do véu (`alemDoVeu`), 0–1. */
+  serras: number;
 }
 
 /**
@@ -303,6 +305,7 @@ export class Pipeline {
       uOlho: { value: 60 },
       uVeu: { value: new THREE.Vector2(...SEM_VEU) },
       uVeuCor: { value: new THREE.Color() },
+      uSerras: { value: 0 },
       uTiltIni: { value: 3 },
       uTiltFim: { value: 9 },
       uTiltRaio: { value: 3 },
@@ -359,7 +362,11 @@ export class Pipeline {
         uniform float uTiltFim;
         uniform vec2 uVeu;
         uniform vec3 uVeuCor;
+        uniform float uSerras;
+        uniform sampler2D tNuvem;
         varying vec2 vUv;
+        // Nada foi desenhado no pixel, e o véu já fechou.
+        bool vazio;
         ${GLSL_ATMOSFERA}
 
         float depthAt(vec2 uv) {
@@ -378,6 +385,7 @@ export class Pipeline {
         }
         // FXAA leve (variante clássica de 9 amostras), na cor LINEAR da cena.
         vec3 fxaa(vec2 uv) {
+          if (vazio) return uVeuCor;
           vec2 px = 1.0 / uResolution;
           vec3 cNW = texture2D(tScene, uv + vec2(-1.0, -1.0) * px).rgb;
           vec3 cNE = texture2D(tScene, uv + vec2(1.0, -1.0) * px).rgb;
@@ -404,14 +412,41 @@ export class Pipeline {
           return (lB < lMin || lB > lMax) ? a : b;
         }
 ${GLSL_NITIDEZ}
+        // Além do véu, na beira do paredão: cristas de mata uma abaixo da outra,
+        // a de trás mais clara, cada uma desfeita em névoa no pé. As alturas são
+        // fixas, e o pixel só olha as três que podem cobri-lo: em qualquer pinça
+        // há crista à vista. O desenho sai da textura de nuvem pelo rumo, quase
+        // parado quando ela anda, como o que está longe. Uma textura deitada no
+        // fundo do vale parecia água.
+        vec3 alemDoVeu(vec2 uv) {
+          vec3 raio = raioVista(uv);
+          float reto = max(length(raio.xz), 0.05);
+          float queda = raio.y / reto;
+          vec3 cor = uVeuCor;
+          float frente = floor((-0.38 - queda) / 0.115);
+          for (int i = 0; i < 3; i++) {
+            float k = frente - 2.0 + float(i);
+            if (k < 0.0) continue;
+            float longe = 150.0 / (1.0 + 0.6 * k);
+            vec2 q = uCamPos.xz * 0.03 + raio.xz / reto * longe;
+            float morro = texture2D(tNuvem, q * 0.0035 + 0.31 * k).r;
+            float copa = texture2D(tNuvem, q * 0.11 + 0.17 * k).r;
+            float abaixo = -0.5 - 0.115 * k + (morro - 0.5) * 0.22 - queda;
+            float nevoa = 0.75 * smoothstep(0.0, 0.2, abaixo);
+            vec3 mata = uVeuCor * mix(vec3(0.80, 0.87, 0.82), vec3(0.42, 0.53, 0.42), min(k * 0.5, 1.0));
+            cor = mix(cor, mix(mata, uVeuCor, nevoa), smoothstep(0.0, 0.004, abaixo + (copa - 0.5) * 0.02));
+          }
+          return mix(uVeuCor, cor, uSerras);
+        }
 
         void main() {
+          float dCru = depthAt(vUv);
+          vazio = dCru >= 1.0 && uSerras > 0.0;
           vec3 col = uFxaa > 0.5 ? fxaa(vUv) : texture2D(tScene, vUv).rgb;
           ${LINHA_NITIDEZ}
 
           // Tilt-shift (E2): longe do foco em profundidade, mistura a cena
           // desfocada do passe em meia resolução; o alfa dele são os feixes.
-          float dCru = depthAt(vUv);
           float prof = lin(dCru);
           float feixe = 0.0;
           if (uMeioAtivo > 0.5) {
@@ -441,7 +476,8 @@ ${GLSL_NITIDEZ}
             }
           }
           // CÂMERA PRÓXIMA: o véu fecha tudo antes da borda do mundo carregado.
-          col = mix(col, uVeuCor, smoothstep(uVeu.x, uVeu.y, prof));
+          float veu = smoothstep(uVeu.x, uVeu.y, prof);
+          if (veu > 0.0) col = mix(col, uSerras > 0.0 ? alemDoVeu(vUv) : uVeuCor, veu);
           vec2 p = (vUv - 0.5) * vec2(uAspecto, 1.0);
           float lado = smoothstep(-0.25, 0.85, dot(p, uLadoDir));
           col += uLadoCor * lado * lado * uLadoForca;
@@ -699,6 +735,7 @@ ${GLSL_NITIDEZ}
     if (Number.isFinite(q.fimDoVeu)) veu.set(q.fimDoVeu - VEU, q.fimDoVeu);
     else veu.set(...SEM_VEU);
     (u.uVeuCor.value as THREE.Color).copy(q.veu);
+    u.uSerras.value = perspectiva ? q.serras : 0;
     u.uTempo.value = q.tempo;
 
     // Feixes: o ar aceso pelo mapa de sombra do sol e pelas nuvens.

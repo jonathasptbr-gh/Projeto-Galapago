@@ -8,6 +8,7 @@
 import registro from '../../../../dados/flora_especies.json';
 import { ESPECIES_F2, especiesDoBloco, BLOCO_F2, type EspecieF2 } from '../flora_f2';
 import { climaEm } from './beira_plantas';
+import { sombraNaZona } from './mata_zonas';
 import { ABRIGA, RAIO_PLANTA } from './mancha_contato';
 import { hash2, smoothstep } from './ruido';
 
@@ -30,7 +31,7 @@ const UMIDADE: Readonly<Record<string, number>> = { pantano: 1, margem: 0.8, flo
 
 export function lugarEm(x: number, z: number, bioma: string, semente: number): LugarDaPlanta {
   const c = climaEm(x, z, semente);
-  return { bioma, sombra: c.mata, umido: UMIDADE[bioma] ?? UMIDADE.planicie, alto: bioma === 'montanha' ? Math.max(c.serra, 0.5) : c.serra };
+  return { bioma, sombra: sombraNaZona(c.mata, x, z, semente), umido: UMIDADE[bioma] ?? UMIDADE.planicie, alto: bioma === 'montanha' ? Math.max(c.serra, 0.5) : c.serra };
 }
 
 /** Meia largura da passagem entre servir e não servir: na borda da mata as duas se misturam. */

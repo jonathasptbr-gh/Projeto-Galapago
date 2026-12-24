@@ -1,17 +1,17 @@
 /**
  * LC2: os lugares da serra a que o TELEPORTE leva, na ordem: o topo (junto do
- * castelo de pedra), a encosta (capim, urze e pedra que aflora) e a borda com a
- * mata. A procura vai em anéis em volta dela e lê só a regra, com a SERRA VIVA
+ * castelo de pedra), a encosta (capim, urze e pedra que aflora), a borda com a
+ * mata e a passagem para a montanha. A procura vai em anéis em volta dela e lê só a regra, com a SERRA VIVA
  * ligada ou não. Puro em `(semente, de onde)`.
  */
 import { alturaJogoEm, inclinacaoJogoEm } from './altura_jogo';
 import { climaEm } from './beira_plantas';
-import { pesoDaMontanha } from './montanha';
+import { MONTANHA, RAIO_MACICO, pesoDaMontanha, primeiraMontanha } from './montanha';
 import { CASTELO, castelosNaArea } from './pedras_serra';
 import { distanciaDaAguaDoRelevo } from './relevo';
-import { coberturaDaSerra, serraEm, urzeNaSerra } from './serra_viva';
+import { SERRA_VIVA, coberturaDaSerra, serraEm, urzeNaSerra } from './serra_viva';
 
-export const PARADAS_DA_SERRA = ['topo', 'encosta', 'borda'] as const;
+export const PARADAS_DA_SERRA = ['topo', 'encosta', 'borda', 'montanha'] as const;
 export type ParadaDaSerra = (typeof PARADAS_DA_SERRA)[number];
 export interface LugarDaSerra { x: number; z: number; /** Para onde ela e a câmera olham (unitário, no plano). */ olhar: readonly [number, number] }
 
@@ -26,8 +26,8 @@ const MANSO = 24;
 /** Distância (u) da encosta ao castelo de pedra. */
 const LONGE_DO_CASTELO = 22;
 
-const serve = (x: number, z: number, semente: number): boolean => pesoDaMontanha(x, z, semente) <= 0
-  && inclinacaoJogoEm(x, z, semente) < MANSO && distanciaDaAguaDoRelevo(x, z, SECO, semente) >= SECO;
+const serve = (x: number, z: number, semente: number): boolean => pesoDaMontanha(x, z, semente) <= 0 && seguro(x, z, semente);
+const seguro = (x: number, z: number, semente: number): boolean => inclinacaoJogoEm(x, z, semente) < MANSO && distanciaDaAguaDoRelevo(x, z, SECO, semente) >= SECO;
 const olhando = (dx: number, dz: number): readonly [number, number] => {
   const l = Math.hypot(dx, dz) || 1;
   return [dx / l, dz / l];
@@ -72,9 +72,38 @@ function daBorda(x: number, z: number, semente: number): LugarDaSerra | null {
   return { x, z, olhar: olhando(Math.cos(a), Math.sin(a)) };
 }
 
+/** Onde a serra encosta na montanha, olhando para ela: em qualquer distância, a mais perto. */
+function daMontanha(de: { x: number; z: number }, semente: number): LugarDaSerra | null {
+  if (!MONTANHA.ligada) return null;
+  const m = primeiraMontanha(semente);
+  let melhor: LugarDaSerra | null = null, perto = Infinity;
+  for (let k = 0; k < 360; k++) {
+    const c = Math.cos((k * Math.PI) / 180), s = Math.sin((k * Math.PI) / 180);
+    for (let r = RAIO_MACICO; r > RAIO_MACICO - 80; r -= 8) {
+      const x = m.x + r * c, z = m.z + r * s, d = Math.hypot(x - de.x, z - de.z);
+      if (d >= perto || serraEm(x, z, semente) < 0.5 || !seguro(x, z, semente)) continue;
+      melhor = { x, z, olhar: [-c, -s] };
+      perto = d;
+    }
+  }
+  return melhor;
+}
+
 /** A parada pedida mais perto de `de`, ou `null` se não há no alcance. */
 export function lugarDaSerra(parada: ParadaDaSerra, semente: number, de: { x: number; z: number }): LugarDaSerra | null {
+  // O lugar é o mesmo com a SERRA NOVA ligada ou não: é nele que as duas se comparam.
+  const nova = SERRA_VIVA.nova;
+  SERRA_VIVA.nova = false;
+  try {
+    return procurar(parada, semente, de);
+  } finally {
+    SERRA_VIVA.nova = nova;
+  }
+}
+
+function procurar(parada: ParadaDaSerra, semente: number, de: { x: number; z: number }): LugarDaSerra | null {
   if (parada === 'topo') return doTopo(de, semente);
+  if (parada === 'montanha') return daMontanha(de, semente);
   const acha = parada === 'encosta' ? daEncosta : daBorda;
   for (let anel = 0; anel * PASSO <= ALCANCE; anel++) for (let j = -anel; j <= anel; j++) for (let i = -anel; i <= anel; i += Math.abs(j) === anel ? 1 : 2 * anel || 1) {
     const p = acha(Math.round(de.x / PASSO + i) * PASSO, Math.round(de.z / PASSO + j) * PASSO, semente);

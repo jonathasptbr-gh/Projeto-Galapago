@@ -13,6 +13,7 @@
  * Puro em `(x, z, semente)`; memória por grupo.
  */
 import { alturaJogoEm } from './altura_jogo';
+import { bancadasNaArea } from './bancadas_serra';
 import { TAMANHO_CHUNK } from './campo';
 import { coberturaDaMontanha, coberturaVazia } from './cobertura_montanha';
 import { noPeDaFormacao } from './formacoes_montanha';
@@ -40,6 +41,10 @@ export interface Laje {
   /** 0..1: o tom sorteado, e quanto musgo tem. */
   tom: number;
   musgo: number;
+  /** Alta demais para subir: barra, e o corpo não anda por cima. */
+  barra?: true;
+  /** Bloco da serra nova: quina larga e clara, cada face no seu tom e tufo nas juntas. */
+  serra?: true;
 }
 
 /** Lado (u) da célula dos grupos, o quanto o sítio foge do meio dela e meia largura (u) do canal entre dois grupos. */
@@ -50,7 +55,7 @@ const CANAL: readonly [number, number] = [0.05, 0.22];
 const TAMANHO: readonly [number, number] = [2.7, 5.4];
 const COMPRIDA: readonly [number, number] = [1.25, 1.75];
 /** Meia largura (u) da fresta entre duas lajes. */
-const FRESTA: readonly [number, number] = [0.02, 0.1];
+export const FRESTA: readonly [number, number] = [0.02, 0.1];
 /** Quanto o topo passa do ponto mais alto do chão embaixo (u), e a grossura a mais, sorteada. */
 const PASSA = 0.03;
 const GROSSA = 0.17;
@@ -80,10 +85,10 @@ const NA_BEIRA = 0.15;
 const S_GRUPO = 66029;
 const S_LAJE = 66107;
 
-type Ponto = readonly [number, number];
+export type Ponto = readonly [number, number];
 
 /** Corta o polígono convexo `p` pelo semiplano `nx·x + nz·z ≤ d`. */
-function cortar(p: Ponto[], nx: number, nz: number, d: number): Ponto[] {
+export function cortar(p: Ponto[], nx: number, nz: number, d: number): Ponto[] {
   const out: Ponto[] = [];
   for (let i = 0; i < p.length; i++) {
     const a = p[i], b = p[(i + 1) % p.length], fa = nx * a[0] + nz * a[1] - d, fb = nx * b[0] + nz * b[1] - d;
@@ -93,7 +98,7 @@ function cortar(p: Ponto[], nx: number, nz: number, d: number): Ponto[] {
   return out;
 }
 
-function area(p: readonly Ponto[]): number {
+export function area(p: readonly Ponto[]): number {
   let s = 0;
   for (let i = 0; i < p.length; i++) { const a = p[i], b = p[(i + 1) % p.length]; s += a[0] * b[1] - b[0] * a[1]; }
   return s / 2;
@@ -112,7 +117,7 @@ const sitio = (gx: number, gz: number, semente: number): Ponto => [
 ];
 
 /** O contorno quebrado: cantos partidos e uma lasca que falta no meio da aresta comprida. */
-function quebrar(p: readonly Ponto[], h: (q: number) => number): Ponto[] {
+export function quebrar(p: readonly Ponto[], h: (q: number) => number): Ponto[] {
   const n = p.length, out: Ponto[] = [];
   for (let i = 0; i < n; i++) {
     const antes = p[(i + n - 1) % n], aqui = p[i], depois = p[(i + 1) % n];
@@ -292,12 +297,13 @@ let mundoDosGrupos = Number.NaN;
 
 /** As lajes que podem tocar o retângulo `[x0, x1) × [z0, z1)`. */
 export function lajesNaArea(x0: number, z0: number, x1: number, z1: number, semente: number): Laje[] {
-  if (!MONTANHA.ligada || PAREDOES_NOVOS.ligada) return [];
+  const daSerra = bancadasNaArea(x0, z0, x1, z1, semente);
+  if (!MONTANHA.ligada || PAREDOES_NOVOS.ligada) return daSerra;
   const m = primeiraMontanha(semente);
-  if (Math.hypot(Math.max(x0 - m.x, 0, m.x - x1), Math.max(z0 - m.z, 0, m.z - z1)) >= RAIO_MACICO) return [];
-  const mundo = 2 * chaveDoMundo(semente) + (PAREDOES_NOVOS.ligada ? 1 : 0);
+  if (Math.hypot(Math.max(x0 - m.x, 0, m.x - x1), Math.max(z0 - m.z, 0, m.z - z1)) >= RAIO_MACICO) return daSerra;
+  const mundo = chaveDoMundo(semente);
   if (mundo !== mundoDosGrupos || grupos.size > 3000) { grupos.clear(); mundoDosGrupos = mundo; }
-  const out: Laje[] = [], F = GRUPO;
+  const out: Laje[] = daSerra, F = GRUPO;
   for (let gz = Math.floor((z0 - F) / GRUPO); gz * GRUPO < z1 + F; gz++) for (let gx = Math.floor((x0 - F) / GRUPO); gx * GRUPO < x1 + F; gx++) {
     const chave = gx * 1048576 + gz;
     let g = grupos.get(chave);
@@ -323,7 +329,7 @@ export function sobreALaje(l: Laje, x: number, z: number, folga = 0): boolean {
   return folga > 0 ? dentro || d2 <= folga * folga : dentro && d2 >= folga * folga;
 }
 
-/** O ponto está sobre alguma laje da montanha, com ou sem ela na cena? */
+/** O ponto está sobre alguma laje da montanha ou da serra nova, com ou sem ela na cena? */
 export const naLajeDaMontanha = (x: number, z: number, semente: number): boolean => lajesNaArea(x - 0.01, z - 0.01, x + 0.01, z + 0.01, semente).some((l) => sobreALaje(l, x, z));
 
 /** As lajes desenhadas, por chunk: a cena as entrega quando monta o chunk (`entregarLajes`) e as tira com ele. */
@@ -359,7 +365,7 @@ export function lajeSob(x: number, z: number): Laje | null {
   const cx = Math.floor(x / TAMANHO_CHUNK), cz = Math.floor(z / TAMANHO_CHUNK);
   for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
     const lista = naCena.get(daCena(cx + i, cz + j))?.at(-1);
-    if (lista) for (const l of lista) if (sobreALaje(l, x, z) && (!qual || topo(l, x, z) > topo(qual, x, z))) qual = l;
+    if (lista) for (const l of lista) if (!l.barra && sobreALaje(l, x, z) && (!qual || topo(l, x, z) > topo(qual, x, z))) qual = l;
   }
   return qual;
 }

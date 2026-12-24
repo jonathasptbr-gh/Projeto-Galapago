@@ -6,7 +6,7 @@ Lista única do que fazer, só com o vivo; é a tela do operador. O método est�
 
 - **Prioridade:** a meta de folga. O operador roda o MAPA DE TESTES no aparelho; a DO1 corta o que ele mostrar. Agora: a água na tempestade, os vagalumes, o chão da montanha e os engasgos da corrida.
 - **Em andamento:** montanha toda de pedra, com caminhos gramados e o topo das cachoeiras (MA4) e serra redesenhada do zero (SN1).
-- **Depois, nesta ordem (operador):** RC1 (rochas novas no resto do jogo), barrancos com volume (RT8b), fundo liso do paredão na câmera próxima, LC5, LC6, LC7, LC9 e LC12, LC17, LC13 a LC16, AC11b e AC9b.
+- **Depois, nesta ordem (operador):** RC1 (rochas novas no resto do jogo), barrancos com volume (RT8b), LC5, LC6, LC7, LC9 e LC12, LC17, LC13 a LC16, AC11b e AC9b.
 - As 13 decisões da caça: aprovadas como recomendadas.
 - **Varredura de prova**, uma vez, por volta de 2027-01-22, até US$ 50: as áreas que mais mudaram, revisadas por inteiro, com quem tente derrubar cada achado. Limpo: bem menos que 3 achados por mil linhas e nenhum tipo que o gate barra. Erro repetido: trocar a regra que falhou, não somar outra.
 - A gerência abre até **4 sessões de trabalho** ao mesmo tempo. Só não conta a parada na fila de publicação; reaberta para ajuste e revisão contam (operador). Nunca duas nos mesmos arquivos.
@@ -26,11 +26,8 @@ Os relatados pelo operador e os defeitos que as sessões acham; cada um sai da t
 | # | bug | onde | estado |
 |---|-----|------|--------|
 | B58 | o socorro da borda, aquecido no boot, deixa a memória da 1ª janela residente no Worker (~9–16 MB contra ~1,1 MB ocioso); se o registro mostrar peso, encerrar e recriar após minutos sem uso | coordenador de janelas | a observar |
-| B60 | riacho flutuante e morros cortados (operador, 2026-12-20): a água no ar está corrigida ([margem firme](guias/agua.md#perfil-da-margem)); sobram paredes junto ao rio: rampa que não cabe (2,1 u), curva em degraus (2,6 u), volta do meandro, margem a raio + 11 u | água, relevo | aberto |
+| B60 | morros cortados (operador, 2026-12-20): acima de 2,5 u junto ao rio, quase toda parede é a garganta (até 5,1 u: semente 9, -85/-280): decidir se ela baixa. Fora dela: rampa que não cabe, volta do meandro, margem a raio + 11 u. Muda o chão: espera a `VERSAO_GERADOR` | água, relevo | aberto |
 | B84 | rio em cima de crista: resta só na coroa em volta da montanha (505 a 541 u do cume, onde nem o acerto dela nem o do relevo novo valem), 0 a 6 trechos por semente, o pior com 1,6 u: semente 7, de (55, 828) a (75, 863); com MONTANHA DE PEDRA ligada, corrigido: a linha sai quando ela for fixada | água, relevo | aberto |
-| B83 | depois do fogo, o aterro perto do pé pode sumir com o tronco caído (achado no CB4) | fogo, cratera | medido em Node; não entrou no RT5 |
-| B32 | cratera em terra cortada por uma borda reta por alguns quadros, até a próxima troca de janela (suspeita: máscara da grama da janela) | cratera, grama | a confirmar no aparelho |
-| B94 | a lama do banhado (umidade fixa do `superficie.ts`) cobre o banco de cascalho e corta a praia numa borda quase reta e miúda; ex.: semente 42, -71,-86 (achado na revisão do B93) | margem, superfície | a decidir |
 
 ## Esqueleto — o jogo em versão crua (Agora)
 
@@ -47,12 +44,12 @@ Na ordem, com o "sim" do operador; em paralelo, só lotes sem arquivos em comum.
 | # | item | o que entrega |
 |---|------|---------------|
 | RC1 | **Rochas novas no resto do jogo** | as famílias, os portes e a mistura da montanha de pedra levados ao campo, às margens, à mata e à serra; nenhuma rocha repetida na mesma cena, medido; sem subir o custo |
-| CP1 | **Câmera próxima: o que falta** | o fundo liso na beira do paredão, movimento e arbusto colado na câmera ([estudo](estudos/camera-perspectiva/README.md)) |
+| CP1 | **Câmera próxima: o que falta** | movimento e arbusto colado na câmera ([estudo](estudos/camera-perspectiva/README.md)) |
 | AC11b | **Modo Artístico: cortes** | o modo econômico: pintura com formas, cores e materiais da cena mudados antes do passe; os cortes C1–C12 do [estilo](conceito/estilo.md#cortes-do-modo-artístico); toda mecânica de jogo visível (frutos em destaque). Depois da fila do Natural |
 | AC9b | **Instância em 2 `vec4`** | no lugar da matriz de instância; mexe em todo patch que lê a matriz |
 | LC1 | **Piloto da liberdade criativa** | dois lotes de teste, um verde e um amarelo, pelo [protocolo](PROTOCOLO-AGENTES.md#piloto-da-liberdade-criativa); depois, a decisão sobre o contrato. Abre o cardápio LC, já aprovado, na ordem abaixo |
-| LC2b | **Serra: o que falta** | giesta, capim-de-tufo, líquen e musgo na pedra, pássaro de chão, poça na laje, pólen da urze ([ficha](estudos/liberdade-biomas/README.md#serra-o-que-falta)); a SERRA VIVA espera o sim do operador |
-| LC5 | **Mata em zonas** | as mesmas árvores em bosque, borda e clareira |
+| LC2b | **Serra: o que falta** | capim-de-tufo, líquen e musgo na pedra, pássaro de chão, neve junta atrás do degrau, sombra dos blocos altos (com a dos paredões), pólen da urze ([ficha](estudos/liberdade-biomas/README.md#serra-o-que-falta)); a SERRA NOVA ([estudo](estudos/serra/README.md)) espera o sim do operador no aparelho; com ele, sai a SERRA VIVA |
+| LC5 | **Mata em zonas** | as mesmas árvores em bosque, borda e clareira: a MATA EM ZONAS ([estudo](estudos/mata/README.md)), desligada, espera o sim do operador no aparelho; faltam toco e muda junto da árvore velha, a mata do pé da montanha, cervo na borda e som abafado |
 | LC6 | **Pântano como brejo de amieiros** | chão encharcado, poça escura, árvore de pé na água |
 | LC7 | **Noite pela lua** | lua cheia clara, lua nova escura |
 | LC9, LC12 | **Bolsões frios; vida no cume** | peças frias na serra e na montanha; líquen, neve na fenda e ninho no alto |

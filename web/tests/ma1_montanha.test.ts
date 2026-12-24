@@ -5,7 +5,7 @@ import { mundoDaJanela } from '../src/mundo_chunks';
 import { REGRA_MONTANHA, REGRA_RELEVO, SUPERFICIE, type Mundo } from '../src/sim/mundo';
 import { alturaChao, alturaJogoEm, campoDoJogo, inclinacaoJogoEm } from '../src/sim/mapa/altura_jogo';
 import { gerarJanela } from '../src/sim/mapa/janela';
-import { lugaresDaMontanha } from '../src/sim/mapa/lugares_montanha';
+import { lugaresDaMontanha } from './apoio/lugares_montanha';
 import { MONTANHA, encostaSemPlanta, primeiraMontanha } from '../src/sim/mapa/montanha';
 import { pedrasDaMontanha, type PedraDaMontanha } from '../src/sim/mapa/pedras_montanha';
 import { aguaFixaEm, giganteDoRelevo, rampaDoRelevo } from '../src/sim/mapa/relevo';

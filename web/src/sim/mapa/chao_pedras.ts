@@ -21,6 +21,7 @@ import { pedraDoChunk } from './malha_pedra';
 import { INGREME, pedraEm, quedaDoMiolo } from './montanha_pedra';
 import { PAREDOES_NOVOS } from './relevo_opcao';
 import { PAREDE } from './pedras_montanha';
+import { castelosNaArea } from './pedras_serra';
 import { LONGE_DO_RELEVO, aguaComBordaEm, aguaPodeTocarArea, rampaDoRelevo } from './relevo';
 import { hash2, ruidoValor, smoothstep } from './ruido';
 import { SERRA_VIVA, coberturaDaSerra, coberturaDaSerraEm, serraEm, serraVazia, type CoberturaSerra } from './serra_viva';
@@ -117,6 +118,8 @@ export function chunksDasLajes(e: EdicaoRelevo, semente: number): Array<[number,
   const out = new Map<string, [number, number]>(), chunk = (v: number): number => Math.floor(v / TAMANHO_CHUNK), r = e.raio + 1;
   for (const l of lajesNaArea(e.x - r, e.z - r, e.x + r, e.z + r, semente)) {
     if (!seloTocaArea(e, l.x - l.raio, l.z - l.raio, 2 * l.raio, 2 * l.raio)) continue;
+    // O círculo que barra do bloco alto mora no chunk do meio do castelo.
+    if (l.barra) for (const c of castelosNaArea(l.x, l.z, l.x, l.z, semente)) out.set(`${chunk(c.x)},${chunk(c.z)}`, [chunk(c.x), chunk(c.z)]);
     for (let cz = chunk(l.z - l.raio); cz <= chunk(l.z + l.raio); cz++) for (let cx = chunk(l.x - l.raio); cx <= chunk(l.x + l.raio); cx++) out.set(`${cx},${cz}`, [cx, cz]);
   }
   return [...out.values()];
@@ -149,7 +152,7 @@ export function pedrasDoChunk(
   const x0 = cx * TAMANHO_CHUNK, z0 = cz * TAMANHO_CHUNK, x1 = x0 + TAMANHO_CHUNK, z1 = z0 + TAMANHO_CHUNK;
   const m = primeiraMontanha(semente), monte = MONTANHA.ligada && Math.hypot(Math.max(x0 - m.x, 0, m.x - x1), Math.max(z0 - m.z, 0, m.z - z1)) < RAIO_MACICO;
   const meio = TAMANHO_CHUNK / 2, serra = SERRA_VIVA.ligada && [0, 1, 2].some((b) => [0, 1, 2].some((a) => serraEm(x0 + a * meio, z0 + b * meio, semente) > 0.4));
-  if (!monte && !serra && !cobre) return null;
+  if (!monte && !serra && !cobre && !lajes.length) return null;
 
   const n = TAMANHO_CHUNK + 1;
   // O chão nos cantos, com margem para achar a parede; dentro do chunk, a encosta em cada canto.
@@ -180,7 +183,7 @@ export function pedrasDoChunk(
     // Fora do maciço não há rampa, e a primeira pergunta traça as da montanha inteira.
     if (monte || cobre) rampa[k] = rampaDoRelevo(x0 + i, z0 + j, semente);
   }
-  if (!algum) return null;
+  if (!algum && !lajes.length) return null;
   const ler: Grade = (g, x, z) => {
     const u = x - x0, v = z - z0, i = Math.max(0, Math.min(n - 2, Math.floor(u))), j = Math.max(0, Math.min(n - 2, Math.floor(v))), fx = u - i, fz = v - j, k = j * n + i;
     return (g[k] * (1 - fx) + g[k + 1] * fx) * (1 - fz) + (g[k + n] * (1 - fx) + g[k + n + 1] * fx) * fz;

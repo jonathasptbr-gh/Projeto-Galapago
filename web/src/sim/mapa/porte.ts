@@ -76,8 +76,9 @@ export interface Porte {
  */
 export function porteDaArvore(
   bioma: string, especie: string, wx: number, wz: number, x: number, z: number, semente: number,
+  /** LC5: os pesos da zona da mata, no lugar dos do bioma. */
+  pesos: readonly number[] = PESOS_PORTE[bioma] ?? PESOS_PADRAO,
 ): Porte {
-  const pesos = PESOS_PORTE[bioma] ?? PESOS_PADRAO;
   const idade = idadeDoBosque(x, z, semente);
   // A idade desloca o sorteio: bosque velho puxa para as faixas altas.
   let u = hash2(wx, wz, SAL_PORTE) + (idade - 0.5) * 2 * PESO_BOSQUE;

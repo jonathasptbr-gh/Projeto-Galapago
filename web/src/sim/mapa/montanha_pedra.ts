@@ -58,7 +58,7 @@ const FIADA = 0.4;
 const DENTRO = 0.62;
 const POUSA = 0.22;
 /** O quanto (u) do meio do caminho fica livre de pedra miúda: ela entra pela beira dele. */
-const NA_TRILHA = 1.5;
+export const NA_TRILHA = 1.5;
 
 /** A chance de uma pedra pequena encostar na água; as outras deixam por onde beber. */
 const NA_MARGEM = 0.6;
@@ -375,10 +375,14 @@ function encostaAli(w: Mundo, x: number, z: number, semente: number, c: NoCaminh
 /** A altura da encosta em andares: o patamar quase plano e a parede. */
 function andar(x: number, z: number, y: number, s0: number): number {
   // Onde o ruído manda, dois andares numa parede só; o ruído curto faz a parede avançar e recuar.
-  const alto = ANDAR * (1 + 0.7 * smoothstep(0.52, 0.6, ruidoValor(x / 60, z / 60, s0 + 10)));
-  const u = y / alto + 0.7 * (ruidoValor(x / 38, z / 38, s0 + 11) - 0.5) + 0.24 * (ruidoValor(x / 9, z / 9, s0 + 12) - 0.5), k = Math.floor(u), f = u - k;
-  const p = 0.1 * Math.min(1, f / PAREDE[0]) + 0.9 * smoothstep(PAREDE[0], PAREDE[1], f);
-  return y + alto * (k + p - u + 0.42);
+  const anda = 0.7 * (ruidoValor(x / 38, z / 38, s0 + 11) - 0.5) + 0.24 * (ruidoValor(x / 9, z / 9, s0 + 12) - 0.5);
+  const perfil = (alto: number): number => {
+    const u = y / alto + anda, k = Math.floor(u), f = u - k;
+    return alto * (k + 0.1 * Math.min(1, f / PAREDE[0]) + 0.9 * smoothstep(PAREDE[0], PAREDE[1], f) - u + 0.42);
+  };
+  // Misturam-se os perfis, não as alturas do andar: estas, mudando, fariam a encosta plana atravessar vários andares, um serrilhado de paredes.
+  const dois = smoothstep(0.5, 0.62, ruidoValor(x / 60, z / 60, s0 + 10));
+  return y + (dois < 1 ? perfil(ANDAR) * (1 - dois) : 0) + (dois > 0 ? perfil(1.7 * ANDAR) * dois : 0);
 }
 
 /** Quanto (0..1) o lado de cima do caminho é escada de grama ali; `sobe` é o quanto (u) a encosta passa dele. */

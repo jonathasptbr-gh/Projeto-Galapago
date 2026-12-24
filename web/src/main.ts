@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { ateOPlano, raioDoCanto } from './camera_vista';
-import { CAMERA_PROXIMA, eixoDaLinha, faixaDoSumico, formaAMais, linhaDaVista, pitchComChao } from './sim/camera_proxima';
+import { CAMERA_PROXIMA, eixoDaLinha, faixaDoSumico, forcaDasSerras, formaAMais, linhaDaVista, pitchComChao } from './sim/camera_proxima';
 import { ALTURA_CAMERA_MAX, ALTURA_CAMERA_MIN, CameraRig, DISTANCIA_LONGE, aproximacao, calmaDoGiro, margemDaVista, vistaAMais, vistaDePerto } from './controls';
 import { VISTA_LARGA } from './sim/vista_larga';
 import { ligarTelaGira } from './tela_gira';
@@ -73,14 +73,16 @@ import { DENSIDADE_SUB_BOSQUE_JOGO } from './sim/mapa/preparo';
 import { CHAO_MATA, definirFatorChaoMata } from './sim/chao_mata';
 import { encostaSemPlanta, pesoDaMontanha } from './sim/mapa/montanha';
 import { PAREDOES_NOVOS } from './sim/mapa/relevo_opcao';
-import { SERRA_VIVA } from './sim/mapa/serra_viva';
+import { MATA_ZONAS, naClareira, pisoDaMata, sombraNaZona } from './sim/mapa/mata_zonas';
+import { PARADAS_DA_MATA, lugarDaMata } from './sim/mapa/lugares_mata_zonas';
+import { SERRA_VIVA, serraEm } from './sim/mapa/serra_viva';
 import { pedraSoltaEm } from './sim/mapa/chao_pedras';
 import { chunksDasLajes } from './sim/mapa/chao_pedras';
 import { alturaDaLajeEm, lajeSob, versaoDasLajes } from './sim/mapa/lajes_montanha';
 import { PedrasSoltasView } from './chao_pedras_view';
 
 import { lugarDaLamina } from './sim/mapa/lamina_beira';
-import { lugaresDaMontanha, lugaresDasFormacoes } from './sim/mapa/lugares_montanha';
+import { NOMES_DA_MONTANHA, lugarDaMontanha, lugaresDasFormacoes } from './sim/mapa/lugares_montanha';
 import { lugarDoRelevo, type FormaDoRelevo } from './sim/mapa/lugares_relevo';
 import { PARADAS_DA_SERRA, lugarDaSerra } from './sim/mapa/lugares_serra';
 import { lugarNaMata, MATA_LUGAR, MEIO_LONGE_AGUA, monteMaisPerto } from './sim/mapa/lugares_mata';
@@ -1280,11 +1282,15 @@ function ligarRevisao(m: ContextoMapa): void {
       rig.setHeight(p.altura);
     },
     montanha: (nome) => {
-      const l = lugaresDaMontanha(CONFIG_REVISAO.semente).find((x) => x.nome === nome);
+      const parada = NOMES_DA_MONTANHA.find((q) => q === nome), l = parada && lugarDaMontanha(CONFIG_REVISAO.semente, parada);
       return l ? { ...pose(), x: l.x, z: l.z, olhar: [...l.olhar], yaw: yawAtrasDe(l.olhar) } : null;
     },
     serra: (nome) => {
       const parada = PARADAS_DA_SERRA.find((q) => q === nome), l = parada && lugarDaSerra(parada, CONFIG_REVISAO.semente, { x: 0, z: 0 });
+      return l ? { ...pose(), x: l.x, z: l.z, olhar: [...l.olhar], yaw: yawAtrasDe(l.olhar) } : null;
+    },
+    mata: (nome) => {
+      const parada = PARADAS_DA_MATA.find((q) => q === nome), l = parada && lugarDaMata(parada, CONFIG_REVISAO.semente, { x: 0, z: 0 });
       return l ? { ...pose(), x: l.x, z: l.z, olhar: [...l.olhar], yaw: yawAtrasDe(l.olhar) } : null;
     },
     momento: (c, chegando) => {
@@ -1821,11 +1827,17 @@ const aguaMicro = consultasComSelos({
 }, () => edicoesRelevo, () => craterasAtuais(edicoesRelevo));
 /** DO1: os bichos e as plantas novos esperam as bacias que o Worker manda com a janela. */
 const esperaBacias = new EsperaBacias();
+/** LC5: o ponto é relva de uma clareira da mata? */
+const relvaDaMata = (x: number, z: number): boolean => !!mapaJanela && naClareira(x, z, mapaJanela.semente);
 const mundoMicro: MundoMicroView = {
   ...aguaMicro,
   entorno: (x, z, raio) => !coordenador?.workerAtivo || coordenador.workerFalhou || esperaBacias.pronto(x, z, raio, mapaJanela?.semente ?? 42),
   // R6: larvas e insetos na casca do tronco caído antigo.
   troncoAntigo: (x, z) => troncoAntigoEm(caidasDaJanela(), x, z),
+  // Serra nova: abelha, borboleta, cigarra, rato e ave de chão no urzal; o canto deles vem junto.
+  coberta: (x, z) => SERRA_VIVA.nova && serraEm(x, z, mapaJanela?.semente ?? 42) > 0.5,
+  // LC5: borboleta, abelha e grilo na clareira; esquilo, cigarra e rato no bosque; o canto vem junto.
+  relva: relvaDaMata,
   // R18: fugindo de um abalo, o bicho do chão procura a consulta única de esconder-se.
   abrigo: (x, z) => abrigoParaEsconder(x, z),
   // R18: o fogo queima quem está numa célula em chamas.
@@ -2024,7 +2036,8 @@ const mundoCena: MundoCenaView = {
   // R10: as flores ficam dentro da grama local (mais alta na beira).
   grama: crescerDaGramaEm,
   // LC8: a sombra da mata e a grama da montanha escolhem a flor.
-  sombra: (x, z) => (mapaJanela ? mataEm(x, z, mapaJanela.semente) : 0),
+  sombra: (x, z) => (mapaJanela ? sombraNaZona(mataEm(x, z, mapaJanela.semente), x, z, mapaJanela.semente) : 0),
+  clareira: relvaDaMata,
   gramado: (x, z) => {
     const c = mapaJanela ? coberturaDaMontanha(x, z, mapaJanela.semente, (a, b) => alturaChaoEm({ x: a, z: b })) : null;
     return c && c.peso > 0 ? c.grama : 1;
@@ -3056,7 +3069,8 @@ function botaoDaMontanha(id: string, titulo: string, proximo: (semente: number) 
 }
 let paradaMontanha = 0;
 botaoDaMontanha('testePeMontanha', 'MONTANHA', (semente) => {
-  const lugares = lugaresDaMontanha(semente), p = lugares[paradaMontanha++ % lugares.length];
+  let p = null;
+  while (!p) p = lugarDaMontanha(semente, NOMES_DA_MONTANHA[paradaMontanha++ % NOMES_DA_MONTANHA.length]);
   return { ...p, rotulo: PARADA_MONTANHA[p.nome] };
 });
 // A lista de cada volta: na seguinte, outro pináculo, outro arco, outra laje.
@@ -3091,9 +3105,9 @@ for (const [botao, nome, forma] of [['testeColina', 'LEVAR A UMA COLINA', 'colin
     }, 60);
   });
 }
-// LC2 (TELEPORTE › LUGARES): a serra, uma parada por toque, com a SERRA VIVA ligada ou não (para comparar).
+// LC2 (TELEPORTE › LUGARES): a serra, uma parada por toque, com a SERRA NOVA ligada ou não (para comparar).
 {
-  const NOME = { topo: 'NO TOPO', encosta: 'NA ENCOSTA', borda: 'NA BORDA COM A MATA' } as const;
+  const NOME = { topo: 'NO TOPO', encosta: 'NA ENCOSTA', borda: 'NA BORDA COM A MATA', montanha: 'NA PASSAGEM PARA A MONTANHA' } as const;
   let vez = 0;
   document.getElementById('testeSerra')?.addEventListener('click', (ev) => {
     const b = ev.currentTarget as HTMLElement;
@@ -3109,7 +3123,29 @@ for (const [botao, nome, forma] of [['testeColina', 'LEVAR A UMA COLINA', 'colin
       porNoPonto(p.x, p.z);
       corpo.olhar = v2(p.olhar[0], p.olhar[1]);
       rig.yaw = yawAtrasDe(p.olhar);
-      b.textContent = `SERRA: ${NOME[parada]}${SERRA_VIVA.ligada ? '' : ' · SERRA VIVA DESLIGADA'}`;
+      b.textContent = `SERRA: ${NOME[parada]}${SERRA_VIVA.nova ? '' : ' · SERRA NOVA DESLIGADA'}`;
+    }, 60);
+  });
+}
+// LC5 (TELEPORTE › LUGARES): a mata em zonas, uma parada por toque, com a MATA EM ZONAS ligada ou não (para comparar).
+{
+  const NOME = { bosque: 'NO BOSQUE', borda: 'NA BORDA', clareira: 'NA CLAREIRA', trilha: 'NA TRILHA DE BICHO', velha: 'NA ÁRVORE VELHA' } as const;
+  let vez = 0;
+  document.getElementById('testeMataLugares')?.addEventListener('click', (ev) => {
+    const b = ev.currentTarget as HTMLElement;
+    if (!corpo || !mapaJanela) return;
+    b.textContent = 'MATA: PROCURANDO…';
+    setTimeout(() => {
+      if (!corpo || !mapaJanela) return;
+      const parada = PARADAS_DA_MATA[vez++ % PARADAS_DA_MATA.length], p = lugarDaMata(parada, mapaJanela.semente, paraCena(corpo.pos));
+      if (!p) {
+        b.textContent = `MATA: ${NOME[parada]} NÃO HÁ POR PERTO, TOQUE DE NOVO`;
+        return;
+      }
+      porNoPonto(p.x, p.z);
+      corpo.olhar = v2(p.olhar[0], p.olhar[1]);
+      rig.yaw = yawAtrasDe(p.olhar);
+      b.textContent = `MATA: ${NOME[parada]}${MATA_ZONAS.ligada ? '' : ' · MATA EM ZONAS DESLIGADA'}`;
     }, 60);
   });
 }
@@ -3618,8 +3654,8 @@ function novoWorkerPreparo(): Worker {
   const w = new Worker(new URL('./prefetch_worker.ts', import.meta.url), { type: 'module' });
   // FL1: o fator do chão da mata, antes de qualquer pedido (as mensagens chegam em ordem).
   w.postMessage({ fatorChaoMata: CHAO_MATA.fator });
-  // LC2: e a mesma serra.
-  w.postMessage({ serraViva: SERRA_VIVA.ligada, paredoesNovos: PAREDOES_NOVOS.ligada });
+  // LC2 e LC5: e a mesma serra e a mesma mata.
+  w.postMessage({ serraViva: SERRA_VIVA.ligada, serraNova: SERRA_VIVA.nova, mataZonas: MATA_ZONAS.ligada, paredoesNovos: PAREDOES_NOVOS.ligada });
   return w;
 }
 
@@ -3951,6 +3987,7 @@ const quadroEstilo: QuadroEstilo = {
   aproximacao: 0,
   fimDoVeu: Infinity,
   veu: new THREE.Color(),
+  serras: 0,
 };
 const corFeixeLua = new THREE.Color();
 
@@ -3994,6 +4031,8 @@ function atualizarEstiloDoQuadro(): void {
   q.tempo = time;
   q.fimDoVeu = rig.fimDoVeu;
   if (scene.fog) q.veu.copy(scene.fog.color);
+  q.serras = forcaDasSerras(q.aproximacao, climaAgora?.neblina ?? 0);
+  ceu.cobrirComVeu(Number.isFinite(q.fimDoVeu));
   q.sombra = world.sun.shadow;
   q.nuvens = world.nuvens;
   pipeline.atualizarEstilo(q);
@@ -4550,6 +4589,7 @@ function quadroDoSom(dt: number, eventos: readonly string[], pausa: boolean): vo
       // No fundo da cratera a grama alta não é desenhada.
       somChao.capim = edicoesRelevo.length > 0 && fundoDeCratera(craterasAtuais(edicoesRelevo), r.x, r.z) ? 1 : crescerDaGramaEm(r.x, r.z);
       somChao.serapilheira = s?.serapilheira ?? 0;
+      somChao.piso = mapaJanela ? pisoDaMata(r.x, r.z, mapaJanela.semente) : null;
       somChao.lama = superficie ? superficie.lamaEm(r.x, r.z) : 0;
       return somChao;
     },

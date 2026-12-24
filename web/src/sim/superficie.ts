@@ -65,6 +65,10 @@ export interface MapaSuperficie {
    * a marcha (`velocidade.lama`). Ausente: nada muda.
    */
   banhado?: ArrayLike<number>;
+  /** B94: praia (0..1) no ponto do mundo: ali a lama do banhado não aparece. Só é lida onde ela apareceria. */
+  praia?: (x: number, z: number) => number;
+  /** O estático do Worker, ainda que feito antes de uma cratera: a lama e o piso dele valem, a exposição (as copas) não. */
+  deOutrosSelos?: SuperficieEstatica | null;
   /** A frieza da neve perene por texel, e depois a borda de cada um (`neve_montanha.friezaDaArea`). Ausente: nenhuma. */
   frieza?: Float32Array;
 }
@@ -360,30 +364,31 @@ export class Superficie {
     this.neve = new Float32Array(n);
     this.serapilheira = new Float32Array(n);
     this.pegada = new Float32Array(n);
-    const pronto = estatico && estatico.chave === this.chaveEstatica() &&
-      estatico.exposicao.length === n && estatico.lama.length === n && estatico.piso.length === n ? estatico : null;
+    const serve = (e: SuperficieEstatica | null | undefined): SuperficieEstatica | null => (e && e.chave === this.chaveEstatica() &&
+      e.exposicao.length === n && e.lama.length === n && e.piso.length === n ? e : null);
+    const pronto = serve(estatico), chao = pronto ?? serve(mapa?.deOutrosSelos);
     const frieza = pronto ? pronto.frieza : mapa?.frieza;
     this.frieza = frieza?.length === 2 * n ? frieza : null;
     this.pisoNeve = this.frieza && new Float32Array(n);
-    if (pronto) {
+    if (chao) {
       // O que `preencherLama` deixa: a umidade no piso (0 fora do banhado) e
       // o texel com o byte dela em G (os outros canais nascem 0).
-      this.exposicao = pronto.exposicao;
-      this.lama = pronto.lama;
-      this.piso = pronto.piso;
-      this.umidade = pronto.piso.slice();
+      this.lama = chao.lama;
+      this.piso = chao.piso;
+      this.umidade = chao.piso.slice();
       const t = this.textura;
       for (let k = 0; k < n; k++) {
         const u = this.piso[k];
         if (u > 0) t[k * 4 + 1] = Math.round(clamp01(u) * 255);
       }
-      return;
+    } else {
+      this.umidade = new Float32Array(n);
+      this.lama = new Float32Array(n);
+      this.piso = new Float32Array(n);
+      this.preencherLama(mapa?.banhado, mapa?.praia);
     }
-    this.umidade = new Float32Array(n);
-    this.exposicao = new Float32Array(n);
-    this.lama = new Float32Array(n);
-    this.piso = new Float32Array(n);
-    this.preencherLama(mapa?.banhado);
+    this.exposicao = pronto?.exposicao ?? new Float32Array(n);
+    if (pronto) return;
     this.definirCopas(Array.isArray(mapa?.copas) ? mapa.copas : []);
   }
 
@@ -464,7 +469,7 @@ export class Superficie {
    * centros das células, para a borda não sair em degraus de 1 u): cheia a
    * partir de banhado 0,5, nada abaixo de 0,1. O chão já nasce no piso.
    */
-  private preencherLama(banhado: ArrayLike<number> | undefined): void {
+  private preencherLama(banhado: ArrayLike<number> | undefined, praia: MapaSuperficie['praia']): void {
     if (!banhado || banhado.length < this.largura * this.altura) return;
     const res = this.cfg.resolucao;
     const L = this.largura, A = this.altura;
@@ -488,8 +493,10 @@ export class Superficie {
         // N1: o banhado é úmido em toda parte, mas a lama à vista fica nos
         // baixos (manchas de ~4 u pelo mundo, ~1/3 do chão); entre eles o
         // piso fica abaixo da casca de lama: chão escuro sob a vegetação.
-        const baixo = smoothstep(0.52, 0.66, ruidoValor(
-          (this.cfg.x0 + (i + 0.5) / res) / 4.5, (this.cfg.z0 + (j + 0.5) / res) / 4.5, SAL_BAIXO_BANHADO));
+        const x = this.cfg.x0 + (i + 0.5) / res, z = this.cfg.z0 + (j + 0.5) / res;
+        let baixo = smoothstep(0.52, 0.66, ruidoValor(x / 4.5, z / 4.5, SAL_BAIXO_BANHADO));
+        // B94: a praia é pedra lavada: a mancha para na borda dela.
+        if (baixo > 0 && praia) baixo *= 1 - praia(x, z);
         const entre = this.cfg.umidade.banhado_entre;
         this.piso[k] = Math.fround(lama * piso * (entre + (1 - entre) * baixo));
         this.umidade[k] = this.piso[k];

@@ -18,6 +18,8 @@ import {
   PREFETCH_DISCORDANCIA_QUADROS,
   PREFETCH_ORCAMENTO_MS,
   PREFETCH_VIGIA_MS,
+  PREFETCH_VIGIA_FOLGA_MS,
+  PREFETCH_VIGIA_QUADROS,
   PX_CELULA,
   type JanelaTrocada,
   type OuvintePreparo,
@@ -530,6 +532,10 @@ describe('fila por chunk — Worker', () => {
     const p1 = m.porta().pedidos[0];
     m.relogio.t += PREFETCH_VIGIA_MS + 1;
     m.quadro(0, 0);
+    m.relogio.t += PREFETCH_VIGIA_FOLGA_MS;
+    for (let i = 1; i < PREFETCH_VIGIA_QUADROS; i++) m.quadro(0, 0);
+    expect(m.doTag('GALAPAGO_PREFETCH_ERRO')).toHaveLength(0);
+    m.quadro(0, 0);
     expect(m.doTag('GALAPAGO_PREFETCH_ERRO')).toHaveLength(1);
     for (let i = 0; i < 5; i++) m.quadro(0, 0);
     expect(m.porta().pedidos).toHaveLength(1);
@@ -537,6 +543,18 @@ describe('fila por chunk — Worker', () => {
     // A janela recebeu os dados do pedido velho e o seguinte saiu.
     expect(m.coord.prefetch?.mapa?.origem).toEqual([16, 0]);
     expect(m.porta().pedidos).toHaveLength(2);
+  });
+
+  it('a página parada por mais que o prazo não acusa o Worker: a resposta chega nos quadros seguintes', () => {
+    const m = montar({ pos: [50, 40] });
+    m.quadro(8, 0);
+    const p1 = m.porta().pedidos[0];
+    m.relogio.t += 6 * PREFETCH_VIGIA_MS;
+    for (let i = 0; i < 20; i++) m.quadro(0, 0);
+    m.porta().responder(p1);
+    for (let i = 0; i < 5; i++) m.quadro(0, 0);
+    expect(m.doTag('GALAPAGO_PREFETCH_ERRO')).toHaveLength(0);
+    expect(m.coord.prefetch?.mapa?.origem).toEqual([16, 0]);
   });
 
   it('falha do Worker: encerra, responde null às crateras e cai no síncrono na borda', () => {
@@ -923,6 +941,9 @@ describe('fila por chunk — troca', () => {
     expect(m.socorro()!.pedidos).toHaveLength(2);
     // O socorro trava: o vigia (15 s) o tira e solta o voo atual e o largado.
     m.relogio.t += 16_000;
+    for (let i = 0; i <= PREFETCH_VIGIA_QUADROS; i++) m.quadro(0, 0);
+    expect(m.socorro()!.encerrada).toBe(false);
+    m.relogio.t += PREFETCH_VIGIA_FOLGA_MS;
     m.quadro(0, 0);
     expect(m.doTag('GALAPAGO_SOCORRO').some((l) => (l.dados as { erro?: string }).erro === 'pedido sem resposta em 15 s')).toBe(true);
     expect(m.socorro()!.encerrada).toBe(true);

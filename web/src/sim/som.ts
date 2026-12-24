@@ -29,6 +29,8 @@ export interface ChaoSom {
   copa: number;
   /** R27: quantas vezes a grama do ponto cresceu (`crescerDaGramaEm`; ausente = 1). */
   capim?: number;
+  /** LC5: o chão da mata em zonas (`pisoDaMata`): vem depois da água, da neve, da lama e da pedra. */
+  piso?: 'terra' | 'folhas' | null;
 }
 
 export interface LimiaresPasso {
@@ -40,12 +42,16 @@ export interface LimiaresPasso {
   folhas_copa: number;
 }
 
+/** LC5: ela pisa o chão próprio da mata em zonas? No fundo de cratera a terra passa da mata, e vale a terra. */
+const naMataEmZonas = (c: Readonly<ChaoSom>): boolean => !!c.piso && c.mata > c.terra;
+
 /** O som do passo pelo chão: água > neve > lama > pedra > folhas > grama/terra. */
 export function escolherPasso(c: Readonly<ChaoSom>, l: Readonly<LimiaresPasso>): TipoPasso {
   if (c.profAgua >= l.agua_prof) return 'agua';
   if (c.neve >= l.neve) return 'neve';
   if (c.lama >= l.lama) return 'lama';
   if (c.rocha >= l.rocha && c.rocha >= c.campo && c.rocha >= c.mata) return 'pedra';
+  if (naMataEmZonas(c)) return c.piso!;
   if (c.serapilheira >= l.folhas_serapilheira || (c.copa >= l.folhas_copa && c.mata >= c.campo)) return 'folhas';
   if (c.terra > c.campo + c.mata) return 'terra';
   return 'grama';
@@ -179,11 +185,12 @@ export interface DefsRocar {
 
 /**
  * Mato alto sob a criatura: o sub-bosque (peso de mata), a grama alta (R27) ou
- * o capim da beira (água a até `beira_m`, sem estar dentro dela).
+ * o capim da beira (água a até `beira_m`, sem estar dentro dela). LC5: na trilha
+ * e no bosque de folha da mata em zonas o peso de mata não conta: ouve-se o chão.
  */
 export function matoAlto(c: Readonly<ChaoSom>, distAgua: number, d: Readonly<DefsRocar>, aguaProf: number): boolean {
   if (c.profAgua >= aguaProf) return false;
-  return c.mata >= d.mata || (c.capim ?? 1) >= d.capim || (Number.isFinite(distAgua) && distAgua <= d.beira_m);
+  return (c.mata >= d.mata && !naMataEmZonas(c)) || (c.capim ?? 1) >= d.capim || (Number.isFinite(distAgua) && distAgua <= d.beira_m);
 }
 
 /** Algum evento do corpo é um contato (esbarrão, empurrão, pulo automático)? */

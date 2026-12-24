@@ -30,13 +30,13 @@ const FAZ_SOMBRA = 1;
 const MATO = 0.2;
 const MATO_ATE = 78;
 /** Até onde (u) fora do chunk há bloco que toca um dele; e o quanto (u) fora de outro bloco já não escurece. */
-const EM_VOLTA = 16;
+const TOCA_O_CHUNK = 16;
 const LONGE = -0.35;
 const S = 92003;
 
 /** Os blocos com o meio no chunk, a partir do canto dele; `null` sem nenhum. `fora` tira os que uma cratera alcança. */
 export function pedraDoChunk(cx: number, cz: number, semente: number, longe: LongeDaAgua, fora?: (x: number, z: number) => boolean): MalhaKit | null {
-  const x0 = cx * TAMANHO_CHUNK, z0 = cz * TAMANHO_CHUNK, out = malhaVazia(), todos = blocosPerto(x0 + TAMANHO_CHUNK / 2, z0 + TAMANHO_CHUNK / 2, 0.71 * TAMANHO_CHUNK + EM_VOLTA, semente, longe);
+  const x0 = cx * TAMANHO_CHUNK, z0 = cz * TAMANHO_CHUNK, out = malhaVazia(), todos = blocosPerto(x0 + TAMANHO_CHUNK / 2, z0 + TAMANHO_CHUNK / 2, 0.71 * TAMANHO_CHUNK + TOCA_O_CHUNK, semente, longe);
   for (const c of todos) {
     if (c.x < x0 || c.x >= x0 + TAMANHO_CHUNK || c.z < z0 || c.z >= z0 + TAMANHO_CHUNK || fora?.(c.x, c.z)) continue;
     por(out, c, todos, x0, z0, semente, longe);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { executarRefeitos, type ChunkRefeito } from '../src/mundo_chunks';
+import { executarRefeitos, tirarDaFila, type ChunkRefeito } from '../src/mundo_chunks';
 import {
   COMPOSICAO_NUVEM,
   MAX_NUVEM,
@@ -48,6 +48,23 @@ describe('M-L9 — fila dos chunks refeitos (executarRefeitos)', () => {
     expect(cache.get('a')!.id).toBe('a-novo');
     expect(fila).toHaveLength(0);
     expect(soltos).toEqual([]);
+  });
+
+  it('B32: o 2º tiro num chunk do 1º segura os outros dele: a 1ª cratera nunca aparece cortada na divisa', () => {
+    const cache = new Map<string, Falso>(['a', 'b', 'c', 'longe'].map((k) => [k, falso(`${k}-velho`, 1)]));
+    const entra = (chave: string, id: string, lote: number, jobs: number): ChunkRefeito<Falso> => ({ chave, velho: cache.get(chave)!, novo: falso(id, jobs), lote });
+    // O 1º tiro pegou a divisa de a e b; outro, longe, segue por conta própria.
+    const fila = [entra('a', 'a-1', 1, 1), entra('b', 'b-1', 1, 9), entra('longe', 'longe-2', 2, 1)];
+    expect(tirarDaFila(fila, 'b', 3)?.novo.id).toBe('b-1');
+    expect(tirarDaFila(fila, 'c', 3)).toBeNull();
+    fila.push(entra('b', 'b-3', 3, 4), entra('c', 'c-3', 3, 2));
+    const telas: string[] = [];
+    let t = 0;
+    while (fila.length) {
+      executarRefeitos(fila, 5, (r) => cache.get(r.chave) === r.velho, (r) => void cache.set(r.chave, r.novo), () => {}, () => (t += 10));
+      telas.push(['a', 'b', 'c', 'longe'].map((k) => cache.get(k)!.id).join(' '));
+    }
+    expect([...new Set(telas)]).toEqual(['a-velho b-velho c-velho longe-velho', 'a-velho b-velho c-velho longe-2', 'a-1 b-3 c-3 longe-2']);
   });
 
   it('com orçamento folgado monta vários; velho que saiu do cache solta o novo sem montar', () => {
