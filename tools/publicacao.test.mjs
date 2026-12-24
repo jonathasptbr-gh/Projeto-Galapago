@@ -43,6 +43,15 @@ test('so_docs: o que é e o que não é push só de documentação', () => {
     assert.equal(vez('', base, codigo), 'cede');
     assert.equal(vez('', codigo, base), 'roda', 'run repetido depois de a ponta recuar');
     assert.equal(vez('', codigo, 'nada'), 'roda');
+    gravar('docs/b.md', 'z'); commit();
+    gravar('docs/b.md', 'y');
+    const voltou = commit();
+    assert.equal(vez(codigo, depois, voltou), 'docs');
+    assert.equal(vez(docs, codigo, voltou), 'roda');
+    fs.rmSync(path.join(dir, 'docs/b.md'));
+    const igual = commit();
+    assert.equal(vez(docs, codigo, igual), 'roda', 'docs que voltaram atrás: a ponta é igual ao código, e ninguém mais o roda');
+    gravar('docs/b.md', 'y'); commit();
     gravar('web/public/audio/CREDITOS.md', 'x');
     const publico = commit();
     assert.equal(ver(depois, publico), 'false', 'o .md de web/public vai ao ar');

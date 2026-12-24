@@ -5,14 +5,8 @@ name: Lentos
 # do lote conserta ou reverte.
 on:
   push:
+    # Sem `paths`: quem decide é o job `vez`. Um commit que não disparasse este run faria o anterior ceder a ninguém.
     branches: [main]
-    paths:
-      - 'web/**'
-      - 'dados/**'
-      - 'docs/**'
-      - 'tools/**'
-      - '*.md'
-      - '.github/**'
   pull_request:
   workflow_dispatch:
 
