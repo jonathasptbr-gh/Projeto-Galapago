@@ -6,7 +6,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { coberturaDaMontanha, coberturaDoChao, porteDaGrama, subidaDaVegetacao, tomDoAlto } from '../src/sim/mapa/cobertura_montanha';
 import { MONTANHA, primeiraMontanha } from '../src/sim/mapa/montanha';
-import { caminhoEm, caminhosDaMontanha, pedraEm, quedaDoMiolo } from '../src/sim/mapa/montanha_pedra';
+import { caminhoEm, caminhosDaMontanha, encostaDePedra, pedraEm, quedaDoMiolo } from '../src/sim/mapa/montanha_pedra';
 import { LONGE_DO_RELEVO, aguaFixaEm, alturaProcedural } from '../src/sim/mapa/relevo';
 import { gerarChunkRelevo, SOMA_NA_MONTANHA } from '../src/sim/mapa/relevo_chunk';
 import { biomaDaCelula } from '../src/sim/mapa/habitat';
@@ -66,6 +66,23 @@ describe('MA3: a cobertura do chão da montanha', () => {
         for (const k of ['grama', 'terra', 'pedra', 'rocha'] as const) expect(Math.abs(a[k] - b[k])).toBeLessThan(estreita ? 0.3 : 0.16);
       }
     }
+  });
+
+  it.each([42, 7, 1])('semente %i: do caminho para a encosta de pedra a cobertura passa aos poucos', (s) => {
+    MONTANHA.ligada = true;
+    let naPassagem = 0;
+    for (const c of caminhosDaMontanha(s, LONGE_DO_RELEVO)) for (let i = 4; i < c.x.length - 1; i += 12) {
+      const dx = c.x[i + 1] - c.x[i], dz = c.z[i + 1] - c.z[i], l = Math.hypot(dx, dz), em = (d: number): [number, number] => [c.x[i] - (dz / l) * d, c.z[i] + (dx / l) * d];
+      for (let d = 1; d < 7; d += 0.1) {
+        const [x, z] = em(d), [u, v] = em(d + 0.1), e = encostaDePedra(x, z, s, LONGE_DO_RELEVO);
+        if (e <= 0.02 || e >= 0.35 || blocoEm(x, z, s) || blocoEm(u, v, s)) continue;
+        if (Math.abs(quedaDoMiolo(x, z, s, LONGE_DO_RELEVO) - quedaDoMiolo(u, v, s, LONGE_DO_RELEVO)) > 0.02) continue;
+        naPassagem++;
+        const a = coberturaDoChao(x, z, s, c.h[i], 20), b = coberturaDoChao(u, v, s, c.h[i], 20);
+        for (const k of ['grama', 'terra', 'pedra', 'rocha', 'queda'] as const) expect(Math.abs(a[k] - b[k]), `${k} em ${x}, ${z}`).toBeLessThan(0.36);
+      }
+    }
+    expect(naPassagem).toBeGreaterThan(60);
   });
 
   it('o bloco é rocha em qualquer altura, na face e em cima', () => {

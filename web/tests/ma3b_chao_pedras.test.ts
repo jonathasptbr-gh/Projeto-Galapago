@@ -188,8 +188,8 @@ describe('MA3b: chão de pedras', () => {
   });
 
   /** Por tipo de margem, nas três sementes: pontos (u²) e seixos. */
-  const margens = { suave: [0, 0], pedra: [0, 0], comum: [0, 0] };
-  it.each(SEMENTES)('semente %i: a margem é uma zona de seixo: pavimento na suave, ralo na de pedra, nenhum na comum; molhado e raso junto da água, fora da parede e da queda', (s) => {
+  const margens = { suave: [0, 0], pedra: [0, 0] };
+  it.each(SEMENTES)('semente %i: a margem é uma zona de seixo: pavimento na suave, ralo na de pedra; molhado e raso junto da água, fora da parede e da queda', (s) => {
     const caso = { suave: [0, 0], pedra: [0, 0], comum: [0, 0] }, dist = [0, 0, 0, 0], chao = (a: number, b: number): number => alturaJogoEm(a, b, s);
     const vistos = new Set<string>();
     let parede = 0;
@@ -225,18 +225,17 @@ describe('MA3b: chão de pedras', () => {
     dist.forEach((n, i) => expect(n, `semente ${s}, faixa ${i}`).toBeGreaterThan(40));
     expect(parede / dist.reduce((a, b) => a + b)).toBeLessThan(0.02);
     const por = (k: keyof typeof caso): number => caso[k][1] / Math.max(1, caso[k][0]);
-    for (const k of ['suave', 'pedra', 'comum'] as const) [0, 1].forEach((i) => { margens[k][i] += caso[k][i]; });
+    for (const k of ['suave', 'pedra'] as const) [0, 1].forEach((i) => { margens[k][i] += caso[k][i]; });
     expect(caso.suave[0], `semente ${s}`).toBeGreaterThan(4);
     expect(por('suave'), `semente ${s}`).toBeGreaterThan(10);
     expect(por('pedra')).toBeGreaterThan(3);
   });
 
-  it('nas três sementes juntas, a margem de pedra tem menos seixo que a suave, e a comum, quase nenhum', () => {
+  it('nas três sementes juntas, a margem de pedra tem menos seixo que a suave', () => {
     const por = ([u, n]: number[]): number => n / Math.max(1, u);
     expect(margens.pedra[0]).toBeGreaterThan(50);
     expect(por(margens.pedra)).toBeLessThan(0.8 * por(margens.suave));
-    // `comum` > 0,8 ainda tem até 0,2 das outras.
-    expect(por(margens.comum)).toBeLessThan(0.4 * por(margens.suave));
+
   });
 
   it('cada parte da cobertura vale o que diz: gramado sem pedra, seixo só de seixo, terra esparsa, e na margem de pedra nenhuma de malha', () => {

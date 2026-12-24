@@ -178,6 +178,7 @@ export function coberturaDoChao(
   }
   // O que sobra é terra embaixo e pedra solta no alto; a encosta solta é de pedra.
   const solta = smoothstep(0, 1, 0.22 + 0.75 * u + 0.35 * smoothstep(18, 34, graus) + 0.5 * (medio - 0.5) + 0.8 * (fino - 0.5));
+  saida.queda *= 1 - vale;
   grama += (verde - grama) * vale;
   rocha += (1 - verde - rocha) * vale;
   const resto = Math.max(0, 1 - grama - rocha);
