@@ -72,5 +72,13 @@ describe('sons', () => {
     rede = vem;
     await vi.advanceTimersByTimeAsync(600_000);
     expect([pedidos, som.bytes]).toEqual([7, 16]);
+    // Vários pedidos com a rede caída esperam numa fila só.
+    const outro = new MotorSom();
+    rede = cai;
+    pedidos = 0;
+    for (let i = 0; i < 5; i++) await outro.carregar(['vento']);
+    expect(pedidos).toBe(5);
+    await vi.advanceTimersByTimeAsync(5_000 * 2 ** 5);
+    expect(pedidos).toBeLessThan(5 + 7);
   });
 });

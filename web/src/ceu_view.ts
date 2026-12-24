@@ -630,6 +630,11 @@ export class Ceu {
     this.sol.shadow.camera.updateMatrixWorld();
   }
 
+  /** O brilho (0..1) do relâmpago agora: o trovão vem atrás dele. */
+  get relampago(): number {
+    return this.clarao;
+  }
+
   /**
    * Relâmpago: só o clarão, sem raio desenhado. Sorteia o próximo em 4–12 s
    * quando é tempestade de verdade (chuva forte, vento e céu fechado); o

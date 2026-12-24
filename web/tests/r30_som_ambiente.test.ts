@@ -252,13 +252,12 @@ describe('R30 — o motor', () => {
       corte.set(id, c);
     };
     som.motor.posicionar = (id, p) => void lugar.set(id, p.x);
-    som.motor.coaxar = () => true;
     const bichos = [bicho('passaro', 4, 0), bicho('cigarra', 6, 0), bicho('insetos', 6, 0)];
     const tocar = (x = 0, quadros = 300): string[] => {
       for (let i = 0; i < quadros; i++) {
         som.quadro({
           dt: 1 / 30, camera: { pos: { x: 0, y: 5, z: 5 }, frente: { x: 0, y: 0, z: -1 }, cima: { x: 0, y: 1, z: 0 } }, criatura: { x, y: 0, z: 0 },
-          escala: 1, correndo: false, passada: null, pausa: false, chao: () => null, eventos: [], sinais: null, luzSolar: 0.3, vento: 0.4, chuva: 0, neve: 0,
+          escala: 1, correndo: false, passada: null, pausa: false, chao: () => null, eventos: [], sinais: null, luzSolar: 0.3, vento: 0.4, chuva: 0, neve: 0, sopro: null, clarao: 0,
           aguaEm: (px) => (px >= 2 && px < 60 ? 0.3 : 0), aguaSom: (px) => (px >= 2 && px < 60 ? CHEIA : null), bichos: () => bichos, fogoPerto: () => null,
         });
       }

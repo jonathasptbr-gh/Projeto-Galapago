@@ -9,27 +9,29 @@
     "volume_correndo": 0.14,
     "batidas": { "Walk": [0.048], "Gallop": [0.185] },
     "rocar": {
-      "arquivo": "passo_folhas", "cortes": [0.24, 1.28, 2.85, 3.93, 4.5], "golpe": 0.42, "taxa": 0.8, "corte_hz": 1400,
+      "arquivo": "passo_folhas", "cortes": [0, 0.45, 0.9, 1.35, 1.8, 2.25], "golpe": 0.42, "taxa": 0.8, "corte_hz": 1400,
       "volume": 0.2, "volume_contato": 0.28, "mata": 0.45, "beira_m": 2.5, "capim": 1.7, "pausa_contato_s": 0.4,
       "contatos": ["esbarrao:arvore", "batida:", "pulo:auto"]
     },
     "tipos": {
       "grama": { "arquivo": "passo_grama", "cortes": [0.03, 0.45, 0.77, 1.1, 1.48, 1.82], "golpe": 0.28, "taxa": 1, "corte_hz": 0 },
-      "terra": { "arquivo": "passo_grama", "cortes": [0.03, 0.45, 0.77, 1.1, 1.48, 1.82], "golpe": 0.28, "taxa": 0.8, "corte_hz": 1800 },
+      "terra": { "arquivo": "passo_terra", "cortes": [0, 0.16, 0.32, 0.48, 0.64], "golpe": 0.15, "taxa": 1, "corte_hz": 3000 },
       "pedra": { "arquivo": "passo_pedra", "cortes": [0.04, 0.41, 0.74, 1.07, 1.76], "golpe": 0.3, "taxa": 1.1, "corte_hz": 0 },
-      "folhas": { "arquivo": "passo_folhas", "cortes": [0.24, 1.28, 2.85, 3.93, 4.5], "golpe": 0.32, "taxa": 1.2, "corte_hz": 0 },
+      "folhas": { "arquivo": "passo_folhas", "cortes": [0, 0.45, 0.9, 1.35, 1.8, 2.25], "golpe": 0.4, "taxa": 1.1, "corte_hz": 0 },
       "neve": { "arquivo": "passo_neve", "cortes": [0.06, 0.84, 1.59, 2.36, 3.16], "golpe": 0.35, "taxa": 1.1, "corte_hz": 0 },
-      "agua": { "arquivo": "passo_agua", "cortes": [0], "golpe": 0.55, "taxa": 1.2, "corte_hz": 0 },
-      "lama": { "arquivo": "passo_agua", "cortes": [0], "golpe": 0.45, "taxa": 0.7, "corte_hz": 1200 }
+      "agua": { "arquivo": "passo_agua", "cortes": [0, 0.5, 1, 1.5, 2, 2.5], "golpe": 0.48, "taxa": 1, "corte_hz": 0 },
+      "lama": { "arquivo": "passo_agua", "cortes": [0, 0.5, 1, 1.5, 2, 2.5], "golpe": 0.45, "taxa": 0.75, "corte_hz": 1200 }
     },
     "limiar": { "agua_prof": 0.03, "neve": 0.3, "lama": 0.45, "rocha": 0.5, "folhas_serapilheira": 0.4, "folhas_copa": 0.35 }
   },
   "criatura": {
     "comer": { "arquivo": "comer", "cortes": [0.59, 1.1, 1.81, 2.29], "golpe": 0.45, "volume": 0.3 },
-    "beber": { "arquivo": "gole", "cortes": [0.68], "golpe": 0.32, "taxa": 1.7, "corte_hz": 2200, "volume": 0.22, "intervalo_s": 0.42 },
-    "respiracao": { "arquivo": "respiracao", "volume": 0.2, "taxa": 1.15, "corrida_para_ofegar_s": 4, "ofego_sobe_s": 6, "ofego_desce_s": 10, "sono_baixo": 0.2 },
+    "beber": { "arquivo": "gole", "cortes": [0, 0.2, 0.4, 0.6, 0.8, 1], "golpe": 0.19, "taxa": 1, "corte_hz": 4000, "volume": 0.22, "intervalo_s": 0.42 },
+    "respiracao": { "arquivo": "ofego", "volume": 0.2, "taxa": 1, "corrida_para_ofegar_s": 4, "ofego_sobe_s": 6, "ofego_desce_s": 10, "sono_baixo": 0.2 },
     "dormir": { "arquivo": "respiracao", "volume": 0.12, "taxa": 0.62, "corte_hz": 700 },
-    "ganido": { "arquivo": "ganido", "volume": 0.35, "queda_vida": 0.02, "pausa_s": 1.5 }
+    "ganido": { "arquivo": "ganido", "volume": 0.35, "queda_vida": 0.02, "pausa_s": 1.5 },
+    "mergulho": { "arquivo": "mergulho", "cortes": [0, 1.1, 2.2], "golpe": 1.05, "volume": 0.3, "prof": 0.25 },
+    "vento_pulo": { "arquivo": "vento_pulo", "cortes": [0, 2, 4], "golpe": 2, "volume": 0.35, "forca_cheia": 2.2, "metros_cheio": 4.5, "piso": 0.35 }
   },
   "ambiente": {
     "vento": { "arquivo": "vento", "minimo": 0.25, "maximo": 2.2, "taxa_min": 0.85, "taxa_max": 1.15 },
@@ -37,7 +39,8 @@
     "agua": { "arquivo": "rio" },
     "passaros": { "arquivo": "passaros", "volume": 0.2, "luz_ini": 0.15, "luz_cheia": 0.6 },
     "insetos": { "arquivo": "insetos", "volume": 0.18, "luz_ini": 0.05, "luz_cheia": 0.4 },
-    "sapos": { "volume": 0.15, "coaxos_por_s": 0.7 },
+    "sapos": { "arquivo": "sapo", "cortes": [0, 0.45, 0.9, 1.35, 1.8, 2.25], "golpe": 0.42, "volume": 0.15, "coaxos_por_s": 0.7 },
+    "trovao": { "arquivo": "trovao", "golpe": 9, "volume": 0.35, "atraso_s": [0.8, 3], "volume_longe": 0.5 },
     "fogo": { "arquivo": "fogo", "volume": 0.8, "raio": 30, "cheio_com": 8, "busca_s": 0.5 }
   },
   "_leia_area": "R30: o ambiente que segue o lugar (web/src/sim/som_ambiente.ts). 'vento': 'piso' é a fração do volume na calmaria; o corte (Hz) abre da calmaria à ventania. 'agua': só soa a queda rápida com corrente; 'volume' é o teto, 'v' (u/s) onde a corrente passa a contar, e o corte (Hz) abre do trecho fraco ao cheio. 'escuta': o raio (u) olhado em volta, as células por quadro e quantas delas são lidas do mapa. 'bichos': a soma dos bichos à mostra em volta (cada um pelo ganho da distância) em que o coro está a 63 %; 'segundo' é a cópia do canto que cobre as pausas da gravação. As rampas em segundos.",
@@ -52,5 +55,19 @@
     },
     "rampa_agua_s": 1.2,
     "rampa_bichos_s": 3
+  },
+  "_leia_antigos": "SM1: o som de antes de cada item trocado, só para comparar em TESTAR SONS (o jogo não usa). Aprovado o novo, sai este bloco com os arquivos *_antigo.ogg.",
+  "antigos": {
+    "passo:terra": { "arquivo": "passo_grama", "cortes": [0.03, 0.45, 0.77, 1.1, 1.48, 1.82], "golpe": 0.28, "taxa": 0.8, "corte_hz": 1800 },
+    "passo:folhas": { "arquivo": "passo_folhas_antigo", "cortes": [0.24, 1.28, 2.85, 3.93, 4.5], "golpe": 0.32, "taxa": 1.2, "corte_hz": 0 },
+    "passo:agua": { "arquivo": "passo_agua_antigo", "cortes": [0], "golpe": 0.55, "taxa": 1.2, "corte_hz": 0 },
+    "passo:lama": { "arquivo": "passo_agua_antigo", "cortes": [0], "golpe": 0.45, "taxa": 0.7, "corte_hz": 1200 },
+    "rocar": { "arquivo": "passo_folhas_antigo", "cortes": [0.24, 1.28, 2.85, 3.93, 4.5], "golpe": 0.42, "taxa": 0.8, "corte_hz": 1400 },
+    "beber": { "arquivo": "gole_antigo", "cortes": [0.68], "golpe": 0.32, "taxa": 1.7, "corte_hz": 2200 },
+    "respiracao": { "arquivo": "respiracao", "taxa": 1.15 },
+    "vento": { "arquivo": "vento_antigo", "taxa": 1 },
+    "corredeira": { "arquivo": "rio_antigo", "taxa": 1 },
+    "sapos": { "arquivo": "", "taxa": 1 },
+    "fogo": { "arquivo": "fogo_antigo", "taxa": 1 }
   }
 }
