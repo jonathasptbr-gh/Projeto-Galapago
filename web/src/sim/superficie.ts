@@ -294,6 +294,10 @@ const REPOE_HORA = 0.03;
 /** A linha da neve anda isto (u) antes de o piso ser refeito; um salto maior que `LINHA_SALTA` (o relógio adiantado) neva na hora. */
 const LINHA_ANDA = 0.25;
 const LINHA_SALTA = 4;
+/** O laço varre a grade em tantas partes, uma por passo: neve, umidade e serapilheira mudam em horas de jogo. */
+const PARTES = 4;
+/** Passo (s de jogo) a partir do qual a grade vai inteira: com o relógio acelerado as partes se afastariam. */
+const PASSO_INTEIRO_S = 30;
 
 /** Fator de meia-vida: `0.5 ** (dt/3600/h)`, com reserva para h inválido. */
 function meiaVida(dt: number, horas: number): number {
@@ -339,6 +343,11 @@ export class Superficie {
   /** A linha da neve do último passo, mesmo longe dela: a janela seguinte a herda. */
   private linhaDoAno = Number.NaN;
   private sujo = false;
+  /** `passoEmPartes`: o tempo que cada parte ainda não andou, a da vez, se algum byte mudou nesta volta e o clima da última. */
+  private readonly devendo = new Float64Array(PARTES);
+  private parte = 0;
+  private mudouNaVolta = false;
+  private ultimo: { clima: EstadoClima; estacao: number; posicao: number } | null = null;
 
   /**
    * `estatico` (L4): os arrays que o Worker já
@@ -529,9 +538,47 @@ export class Superficie {
    * ou negativo não muda nada. `posicao` é a do ano, contínua: move a linha da neve perene.
    */
   passo(dt: number, clima: EstadoClima, estacao: number, posicao: number = estacao): void {
-    const d = Number.isFinite(dt) && dt > 0 ? dt : 0;
-    if (d <= 0) return;
+    if (!(Number.isFinite(dt) && dt > 0)) return;
     this.porLinhaDaNeve(this.linhaDoAno = linhaDaNeve(posicao));
+    if (this.varrer(dt, clima, estacao, 0, this.neve.length)) this.sujo = true;
+  }
+
+  /**
+   * O `passo` do laço: uma parte da grade por chamada, com o tempo que ela ficou
+   * devendo. A textura só fica suja no fim da volta; a pisada segue na hora.
+   */
+  passoEmPartes(dt: number, clima: EstadoClima, estacao: number, posicao: number = estacao): void {
+    if (!(Number.isFinite(dt) && dt > 0)) return;
+    this.porLinhaDaNeve(this.linhaDoAno = linhaDaNeve(posicao));
+    this.ultimo = { clima, estacao, posicao };
+    for (let i = 0; i < PARTES; i++) this.devendo[i] += dt;
+    if (dt >= PASSO_INTEIRO_S) this.quitar();
+    else this.andarParte();
+  }
+
+  /** Anda a parte da vez até agora; no fim da volta, a textura leva o que mudou. */
+  private andarParte(): void {
+    const i = this.parte, n = this.neve.length, u = this.ultimo!;
+    if (this.varrer(this.devendo[i], u.clima, u.estacao, Math.floor((n * i) / PARTES), Math.floor((n * (i + 1)) / PARTES))) this.mudouNaVolta = true;
+    this.devendo[i] = 0;
+    this.parte = (i + 1) % PARTES;
+    if (this.parte !== 0) return;
+    if (this.mudouNaVolta) this.sujo = true;
+    this.mudouNaVolta = false;
+  }
+
+  /** Todas as partes até agora (antes de a janela seguinte copiar esta). */
+  private quitar(): void {
+    if (!this.ultimo) return;
+    this.parte = 0;
+    for (let i = 0; i < PARTES; i++) this.andarParte();
+  }
+
+  /** Avança os texels `[k0, k1)` em `dt` s de jogo; `true` se algum byte da textura mudou. */
+  private varrer(dt: number, clima: EstadoClima, estacao: number, k0: number, k1: number): boolean {
+    const d = Number.isFinite(dt) && dt > 0 ? dt : 0;
+    if (d <= 0) return false;
+    let mudou = false;
     const pisoNeve = this.pisoNeve;
 
     const horas = d / 3600;
@@ -552,9 +599,8 @@ export class Superficie {
     const litterIdade = meiaVida(d, cfg.serapilheira.meia_vida_h);
     const pegadaIdade = meiaVida(d, cfg.pisada.meia_vida_h);
     const pegadaSolta = meiaVida(d, cfg.pisada.meia_vida_sem_neve_h);
-    const n = this.textura.length / 4;
 
-    for (let k = 0; k < n; k++) {
+    for (let k = k0; k < k1; k++) {
       const r0 = this.neve[k];
       const g0 = this.umidade[k];
       const b0 = this.serapilheira[k];
@@ -606,9 +652,10 @@ export class Superficie {
         // Sujo só quando um BYTE da textura muda: a secagem e a serapilheira
         // mexem nos floats de quase todo texel a cada passo, mas a GPU só vê os
         // bytes — antes a textura subia (com mipmaps) a cada quadro à toa.
-        if (this.escreverTexel(k)) this.sujo = true;
+        if (this.escreverTexel(k)) mudou = true;
       }
     }
+    return mudou;
   }
 
   /**
@@ -705,6 +752,7 @@ export class Superficie {
     const dx = (this.cfg.x0 - anterior.cfg.x0) * res;
     const dz = (this.cfg.z0 - anterior.cfg.z0) * res;
     if (!Number.isInteger(dx) || !Number.isInteger(dz)) return 0;
+    anterior.quitar();
     // A faixa nova já nasce com a neve perene.
     this.porLinhaDaNeve(anterior.linhaDoAno);
     const i0 = Math.max(0, -dx);
@@ -887,6 +935,7 @@ export class Superficie {
       this.pegada[k] = 0;
       this.escreverTexel(k);
     }
+    this.devendo.fill(0);
     this.sujo = true;
   }
 
