@@ -28,9 +28,11 @@ export interface ChaoSom {
   lama: number;
   serapilheira: number;
   copa: number;
-  /** R27: quantas vezes a grama do ponto cresceu (`crescerDaGramaEm`; ausente = 1). */
-  capim?: number;
-  /** LC5: o chão da mata em zonas (`pisoDaMata`): vem depois da água, da neve, da lama e da pedra. */
+  /** SM2: há grama desenhada no ponto (`gramaDesenhada`). */
+  grama: boolean;
+  /** SM2: ela está dentro de um arbusto ou de uma moita. */
+  arbusto: boolean;
+  /** LC5: o chão da mata em zonas (`pisoDaMata`): vem depois da água, da neve, da grama, da lama e da pedra. */
   piso?: 'terra' | 'folhas' | null;
 }
 
@@ -46,10 +48,16 @@ export interface LimiaresPasso {
 /** LC5: ela pisa o chão próprio da mata em zonas? No fundo de cratera a terra passa da mata, e vale a terra. */
 const naMataEmZonas = (c: Readonly<ChaoSom>): boolean => !!c.piso && c.mata > c.terra;
 
-/** O som do passo pelo chão: água > neve > lama > pedra > folhas > grama/terra. */
+/**
+ * O som do passo pelo chão: água > neve > grama > lama > pedra > folhas > terra.
+ * SM2 (operador): onde se vê grama o passo é o da grama. O peso do bioma não
+ * sabe dela: a serra é `rocha` com o capim por cima, e no outono a
+ * serapilheira sobe em todo o campo.
+ */
 export function escolherPasso(c: Readonly<ChaoSom>, l: Readonly<LimiaresPasso>): TipoPasso {
   if (c.profAgua >= l.agua_prof) return 'agua';
   if (c.neve >= l.neve) return 'neve';
+  if (c.grama) return 'grama';
   if (c.lama >= l.lama) return 'lama';
   if (c.rocha >= l.rocha && c.rocha >= c.campo && c.rocha >= c.mata) return 'pedra';
   if (naMataEmZonas(c)) return c.piso!;
@@ -177,23 +185,6 @@ export class BatidaPassada {
   }
 }
 
-export interface DefsRocar {
-  mata: number;
-  beira_m: number;
-  capim: number;
-  contatos: readonly string[];
-}
-
-/**
- * Mato alto sob a criatura: o sub-bosque (peso de mata), a grama alta (R27) ou
- * o capim da beira (água a até `beira_m`, sem estar dentro dela). LC5: na trilha
- * e no bosque de folha da mata em zonas o peso de mata não conta: ouve-se o chão.
- */
-export function matoAlto(c: Readonly<ChaoSom>, distAgua: number, d: Readonly<DefsRocar>, aguaProf: number): boolean {
-  if (c.profAgua >= aguaProf) return false;
-  return (c.mata >= d.mata && !naMataEmZonas(c)) || (c.capim ?? 1) >= d.capim || (Number.isFinite(distAgua) && distAgua <= d.beira_m);
-}
-
 /** Algum evento do corpo é um contato (esbarrão, empurrão, pulo automático)? */
 export function contatoNosEventos(eventos: readonly string[], prefixos: readonly string[]): boolean {
   return eventos.some((e) => prefixos.some((p) => e.startsWith(p)));
@@ -250,19 +241,6 @@ export interface PontoPerto {
   x: number;
   z: number;
   d: number;
-}
-
-/** Fundura (u) a partir da qual a água faz beira: a poça rasa e o filme da chuva não. */
-const PROF_BEIRA = 0.1;
-
-/** A distância (u) à água mais perto, pelas células do mapa (1 u); `Infinity` sem nenhuma até `raio`. */
-export function distanciaDaAgua(aguaEm: (x: number, z: number) => number, x: number, z: number, raio: number): number {
-  let d = Infinity;
-  for (let j = Math.floor(z - raio); j <= z + raio; j++) for (let i = Math.floor(x - raio); i <= x + raio; i++) {
-    const q = Math.max(0, Math.hypot(i + 0.5 - x, j + 0.5 - z) - 0.5);
-    if (q <= raio && q < d && aguaEm(i + 0.5, j + 0.5) >= PROF_BEIRA) d = q;
-  }
-  return d;
 }
 
 /** O fogo queimando mais perto (células de 1 m a partir de `origem`) e quantas queimam no raio. */
@@ -414,11 +392,15 @@ export const NOME_TESTE: Record<ItemTeste, string> = {
   chuva: 'CHUVA', trovao: 'TROVÃO', corredeira: 'CORREDEIRA', passaros: 'PÁSSAROS', insetos: 'INSETOS', sapos: 'SAPO', fogo: 'FOGO',
 };
 
+/** Quantos passos o teste dá andando, antes dos de corrida. */
+export const ANDANDO_NO_TESTE = 3;
+
 /** Como o teste toca um golpe: a cada `vao` s, `vezes` vezes, por `dur` s ao todo. */
 export function compassoDoTeste(item: ItemTeste): { vao: number; vezes: number; dur: number } {
   if (item === 'ganido') return { vao: 2, vezes: 1, dur: 1.8 };
   if (item === 'mergulho') return { vao: 1.2, vezes: 2, dur: 2.4 };
   if (item === 'vento_pulo') return { vao: 2.2, vezes: 2, dur: 4.4 };
   if (item === 'trovao') return { vao: 9, vezes: 1, dur: 9 };
+  if (item.startsWith('passo:')) return { vao: 0.55, vezes: 2 * ANDANDO_NO_TESTE, dur: 3.45 };
   return { vao: 0.55, vezes: 3, dur: 1.8 };
 }

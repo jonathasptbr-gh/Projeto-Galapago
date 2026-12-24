@@ -11,8 +11,8 @@
 import defsJson from '../../../dados/audio.json';
 import { gravarPreferencia, lerPreferencia } from '../armazenamento';
 import {
-  BatidaPassada, caiuNaAgua, compassoDoTeste, contatoNosEventos, distanciaDaAgua, Dor, EstadoSom, escolherPasso, Folego,
-  ganhoPorDistancia, gravarPrefsSom, lerPrefsSom, matoAlto, mordidasNovas, Passada,
+  BatidaPassada, caiuNaAgua, ANDANDO_NO_TESTE, compassoDoTeste, contatoNosEventos, Dor, EstadoSom, escolherPasso, Folego,
+  ganhoPorDistancia, gravarPrefsSom, lerPrefsSom, mordidasNovas, Passada,
   SEQUENCIA_TESTE, Trovao, VentoDoPulo,
   type ChaoSom, type Distancia, type ItemTeste, type PontoPerto, type PrefsSom, type TipoPasso,
 } from '../sim/som';
@@ -23,7 +23,7 @@ import { MotorSom, type Ponto3 } from './motor_som';
 export const DEFS_SOM = defsJson;
 type DefPasso = (typeof defsJson.passos.tipos)['grama'];
 /** SM1: o som de antes de um item trocado (só no teste): golpe com `cortes` ou laço; sem arquivo, o coaxo sintetizado. */
-type DefAntigo = { arquivo: string; taxa: number } & Partial<Pick<DefPasso, 'cortes' | 'golpe' | 'corte_hz'>>;
+type DefAntigo = { arquivo: string; taxa: number } & Partial<Pick<DefPasso, 'cortes' | 'golpe' | 'corte_hz' | 'ganhos'>>;
 export const SONS_ANTIGOS = defsJson.antigos as Partial<Record<ItemTeste, DefAntigo>>;
 
 /** O que a sobrevivência conta ao som (`Sobrevivencia.sinaisSom`). */
@@ -84,8 +84,8 @@ export const ARQUIVOS_ANTIGOS: readonly string[] = [
 /** Quanto (s) um laço toca na sequência e sozinho, e quanto o teste espera um som que ainda baixa. */
 const LACO_NA_FILA_S = 1.8, LACO_SOZINHO_S = 6, ESPERA_SOM_S = 8;
 
-/** Um som do teste: um laço (a camada e o volume) ou um golpe. */
-type SomDoTeste = { arquivo: string; golpe: () => void } | { arquivo: string; camada: string; volume: number; taxa: number; corte?: number };
+/** Um som do teste: um laço (a camada e o volume) ou um golpe (o `n`-ésimo do compasso). */
+type SomDoTeste = { arquivo: string; golpe: (n: number) => void } | { arquivo: string; camada: string; volume: number; taxa: number; corte?: number };
 
 export class SomJogo {
   readonly motor = new MotorSom();
@@ -192,12 +192,12 @@ export class SomJogo {
     return x - Math.floor(x);
   }
 
-  /** Um dos cortes do arquivo, com a taxa variando `varia` para cada lado. */
-  private golpe(d: { arquivo: string; cortes?: readonly number[]; golpe?: number; taxa?: number; corte_hz?: number }, pos: Ponto3, volume: number, varia: number): void {
-    const cortes = d.cortes ?? [0];
+  /** Um dos cortes do arquivo, no ganho dele, com a taxa variando `varia` para cada lado. */
+  private golpe(d: { arquivo: string; cortes?: readonly number[]; ganhos?: readonly number[]; golpe?: number; taxa?: number; corte_hz?: number; ataque_s?: number }, pos: Ponto3, volume: number, varia: number): void {
+    const cortes = d.cortes ?? [0], i = Math.floor(this.rnd() * cortes.length);
     this.motor.tocar({
-      arquivo: d.arquivo, inicio: cortes[Math.floor(this.rnd() * cortes.length)] ?? 0, dur: d.golpe ?? 1, volume,
-      taxa: (d.taxa ?? 1) * (1 - varia + 2 * varia * this.rnd()), corteHz: d.corte_hz, pos,
+      arquivo: d.arquivo, inicio: cortes[i] ?? 0, dur: d.golpe ?? 1, volume: volume * (d.ganhos?.[i] ?? 1),
+      taxa: (d.taxa ?? 1) * (1 - varia + 2 * varia * this.rnd()), corteHz: d.corte_hz, ataqueS: d.ataque_s, pos,
     });
   }
 
@@ -287,8 +287,8 @@ export class SomJogo {
     } else bate = this.passada.andar(d, e.escala);
     if (bate) {
       const chao = e.chao();
-      // Em mato alto o passo vira um roçar leve; fora dele, o passo quase calado.
-      if (chao && matoAlto(chao, distanciaDaAgua(e.aguaEm, cri.x, cri.z, R.beira_m), R, P.limiar.agua_prof)) this.rocar(cri, R.volume);
+      // Atravessando um arbusto no seco o passo vira um roçar leve; fora dele, o passo quase calado.
+      if (chao?.arbusto && chao.profAgua < P.limiar.agua_prof) this.rocar(cri, R.volume);
       else if (chao) this.passo(escolherPasso(chao, P.limiar), cri, e.correndo ? P.volume_correndo : P.volume);
     }
     // --- o contato (esbarrão, empurrão, pulo automático): um roçar, com pausa.
@@ -368,7 +368,7 @@ export class SomJogo {
     this.motor.posicionar(id, p);
   }
 
-  /** O som de um item do teste: o de agora ou, no `antigo`, o de antes, no mesmo volume (nos laços, também no mesmo filtro). */
+  /** O som de um item do teste, no volume que tem no jogo: o de agora ou, no `antigo`, o de antes, no mesmo volume (nos laços, também no mesmo filtro). */
   private somDoTeste(item: ItemTeste, antigo: boolean, lado: Ponto3): SomDoTeste {
     const A = DEFS_SOM.ambiente, C = DEFS_SOM.criatura, P = DEFS_SOM.passos, W = DEFS_SOM.area;
     const velho = antigo ? SONS_ANTIGOS[item] : undefined;
@@ -398,7 +398,10 @@ export class SomJogo {
       case 'fogo': return laco('fogo', A.fogo, A.fogo.volume);
       default: {
         const tipo = item.slice(6) as TipoPasso;
-        return golpe(P.tipos[tipo], P.volume_correndo, 0.06, () => this.passo(tipo, lado, P.volume_correndo));
+        // SM2: três passos andando e três correndo, cada um no volume dele.
+        const volume = (n: number): number => (n < ANDANDO_NO_TESTE ? P.volume : P.volume_correndo);
+        return velho?.cortes ? { arquivo: velho.arquivo, golpe: (n) => this.golpe(velho, lado, volume(n), 0.06) }
+          : { arquivo: P.tipos[tipo].arquivo, golpe: (n) => this.passo(tipo, lado, volume(n)) };
       }
     }
   }
@@ -433,7 +436,7 @@ export class SomJogo {
       const n = Math.floor(t.t / c.vao);
       if (n !== t.tocou && n < c.vezes) {
         t.tocou = n;
-        som.golpe();
+        som.golpe(n);
       }
       dur = c.dur;
     }

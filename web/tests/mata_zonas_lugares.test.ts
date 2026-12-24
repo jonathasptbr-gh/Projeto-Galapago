@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { PARADAS_DA_MATA, lugarDaMata } from '../src/sim/mapa/lugares_mata_zonas';
 import { marcosNaArea, motivosNaArea, naClareira, pisoDaMata, terraDaTrilha, tomNaMata, zonaEm } from '../src/sim/mapa/mata_zonas';
 import { habitatEm, type MundoMicro } from '../src/sim/microfauna';
-import { escolherPasso, matoAlto, type ChaoSom } from '../src/sim/som';
+import { escolherPasso, type ChaoSom } from '../src/sim/som';
 
 const SEMENTES = [42, 7, 3, 20261130];
 const DE = { x: 0, z: 0 };
@@ -54,12 +54,10 @@ describe('LC5: as paradas, os marcos, o passo e os bichos da mata em zonas', () 
 
   it('o passo segue o chão da mata, e a água, a neve, a lama e a pedra vêm antes', () => {
     const L = { agua_prof: 0.05, neve: 0.3, lama: 0.5, rocha: 0.5, folhas_serapilheira: 0.5, folhas_copa: 0.5 };
-    const c = (o: Partial<ChaoSom>): ChaoSom => ({ profAgua: 0, terra: 0, rocha: 0, mata: 0.9, campo: 0, umidade: 0, neve: 0, lama: 0, serapilheira: 0, copa: 0.9, ...o });
-    const R = { mata: 0.45, capim: 1.5, beira_m: 1 } as Parameters<typeof matoAlto>[2];
-    expect(matoAlto(c({}), Infinity, R, L.agua_prof)).toBe(true);
-    expect(matoAlto(c({ piso: 'terra' }), Infinity, R, L.agua_prof)).toBe(false);
-    expect(matoAlto(c({ piso: 'terra', capim: 2 }), Infinity, R, L.agua_prof)).toBe(true);
-    expect(matoAlto(c({ piso: 'terra' }), 0.5, R, L.agua_prof)).toBe(true);
+    const c = (o: Partial<ChaoSom>): ChaoSom => ({ profAgua: 0, terra: 0, rocha: 0, mata: 0.9, campo: 0, umidade: 0, neve: 0, lama: 0, serapilheira: 0, copa: 0.9, grama: false, arbusto: false, ...o });
+    // Onde se vê o capim, na trilha ou no bosque, ouve-se o capim.
+    expect(escolherPasso(c({ piso: 'terra', grama: true }), L)).toBe('grama');
+    expect(escolherPasso(c({ piso: 'folhas', grama: true }), L)).toBe('grama');
     // No fundo de cratera a mata é 0 e a terra é 1.
     expect(escolherPasso(c({ piso: 'folhas', mata: 0, terra: 1, copa: 0 }), L)).toBe('terra');
     expect(escolherPasso(c({ piso: 'terra' }), L)).toBe('terra');

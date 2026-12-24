@@ -52,6 +52,8 @@ export interface Golpe {
   volume: number;
   taxa?: number;
   corteHz?: number;
+  /** SM2: entrada suave (s): sem ela, o corte que começa no meio da gravação estala. */
+  ataqueS?: number;
   pos?: Ponto3 | null;
 }
 
@@ -308,7 +310,10 @@ export class MotorSom {
     const t = ctx.currentTime;
     const dur = Math.max(0.05, Math.min(g.dur, buf.duration - g.inicio));
     const real = dur / (g.taxa ?? 1);
-    gan.gain.setValueAtTime(g.volume, t);
+    if (g.ataqueS) {
+      gan.gain.setValueAtTime(0, t);
+      gan.gain.linearRampToValueAtTime(g.volume, t + Math.min(g.ataqueS, real * 0.75));
+    } else gan.gain.setValueAtTime(g.volume, t);
     gan.gain.setValueAtTime(g.volume, t + real * 0.75);
     gan.gain.linearRampToValueAtTime(0, t + real);
     let saida: AudioNode = f;

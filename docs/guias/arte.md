@@ -147,21 +147,29 @@ Gravações reais de natureza, macias e próximas, como num documentário: posic
 - **Partes:** [`sim/som.ts`](../../web/src/sim/som.ts) decide (puro, testado); [`audio/motor_som.ts`](../../web/src/audio/motor_som.ts) toca no Web Audio (camadas em laço, golpes curtos); [`audio/som_jogo.ts`](../../web/src/audio/som_jogo.ts) lê o retrato do quadro; [`audio/som_ui.ts`](../../web/src/audio/som_ui.ts) cuida do ⚙ e da pausa.
 - **Volumes, distâncias, cortes e limiares** moram em [`dados/audio.json`](../../dados/audio.json); origem e licença, em [`CREDITOS.md`](../../web/public/audio/CREDITOS.md). Os arquivos se refazem por [`tools/audio/preparar.py`](../../tools/audio/preparar.py).
 - **Distância:** a câmera é o ouvinte e dá o lado; o volume cai pela distância da fonte até a **criatura**.
-- **Passos:** quase calados e no compasso da passada: saem quando a fase do clipe que toca (`WolfActor.faseMarcha`) cruza as `batidas`. Parado, no pulo ou no ataque, nada. Animal sem clipe pisa por distância andada.
-- **Chão do passo**, na ordem: água rasa, neve, lama, pedra, folhas, terra ou grama (na mata, `pisoDaMata` diz folha no bosque seco e terra na trilha). Em mato alto (sub-bosque, grama alta, capim da beira) o passo vira um roçar abafado; esbarrão, empurrão e pulo automático também roçam.
+- **Passos:** macios, quase calados, bem abaixo dos outros sons (a altura do vento calmo), e no compasso da passada: saem quando a fase do clipe que toca (`WolfActor.faseMarcha`) cruza as `batidas`. Parado, no pulo ou no ataque, nada. Animal sem clipe pisa por distância andada.
+- **Chão do passo**, na ordem: água rasa, neve, grama, lama, pedra, folhas ou terra (na trilha da mata, `pisoDaMata` diz terra).
+  - **Regra do operador:** onde se vê grama, o passo é o da grama. Quem responde é `gramaDesenhada`, a regra do semeio, não o bioma nem a estação.
+- **Roçar:** ao atravessar um arbusto (as plantas de [abrigo](#sombra-e-abrigo-das-plantas-baixas)) o passo vira um roçar abafado; esbarrão, empurrão e pulo automático também roçam. Ele e a água soam só um pouco acima dos outros passos.
 - **Criatura:** comer a cada mordida, goles, ofego depois de correr, ganido na dor, respiração lenta dormindo. O pulo que acaba em água funda (`mergulho.prof`) respinga.
 - **Vento do pulo** (`VentoDoPulo`): cada [sopro](clima.md#sopro-do-bote-e-do-pulo) solta uma lufada, uma vez só, só com a habilidade VENTO ligada, como o sopro. O volume segue a força e o comprimento do pulo: a filhote sopra mais baixo que a adulta correndo. A gravação já vem com a curva do sopro: abre num instante e o ar freia.
 - **Trovão** (`Trovao`): vem de 0,8 a 3 s depois do clarão da tempestade; quanto mais tarde, mais baixo.
 - Comer, beber, cansaço, sono e dor só com a SOBREVIVÊNCIA ligada (`Sobrevivencia.sinaisSom`).
 - **Ambiente** ([`sim/som_ambiente.ts`](../../web/src/sim/som_ambiente.ts), bloco `area`): segue o lugar, com volume e posição em rampa. O fundo é o vento, que nunca some, mais a chuva e o fogo mais perto. O vento fraco sai grave (`corte_calmo_hz`): aberto, ele tem o timbre da água.
   - **Água:** o som nasce de queda rápida com corrente (`forcaDoSom`), em rio de qualquer largura: a água branca do declive (`corredeira`) com a velocidade, ou a queda d'água (`AguaFixa.queda`). Rio e riacho calmos, lago, lagoa, poça, pântano e o trecho solto por cratera calam.
-  - **Volume da água:** sai do lugar do trecho (`EscutaDoRio`) e cai com a distância. O teto (`area.agua.volume`) fica abaixo dos passos e das mordidas.
+  - **Volume da água:** sai do lugar do trecho (`EscutaDoRio`) e cai com a distância. O teto (`area.agua.volume`) fica na altura das mordidas.
   - **Bichos:** canto, grilos e coaxo vêm dos pássaros, insetos, cigarras e sapos da [microfauna](fauna.md#comida-mínima-e-microfauna-e3d) em volta; escondido ou fugindo, cala. O canto pede luz e tempo calmo; grilo e sapo, noite (a cigarra também de dia, baixa). Rato e peixe não têm som.
 - **Controles:** ⚙ › SOM (`galapago-som-ligado`, `galapago-som-volume`). Nada sai antes do primeiro gesto, por regra do navegador; com a aba escondida o contexto suspende.
 - **Carga:** os arquivos baixam um por vez depois da abertura, [sob demanda](web.md#pwa-e-publicação); o que falhar é pedido de novo, cada vez mais espaçado. Camada calada por um tempo para de tocar.
 - **Som novo:** fita antiga traz a voz de quem anuncia a tomada, e gravação de parque, conversa ao fundo: passar um detector de voz no trecho cortado. O volume se nivela pelo que se ouve (`preparar.py`, ponderação A), porque o celular não toca o grave.
+- **Proporção entre os sons:** o número do JSON não se compara, porque cada gravação tem o seu nível.
+  - [`tools/audio/medir.py`](../../tools/audio/medir.py) dá o que se ouve de cada som, já com corte, filtro, taxa e volume.
+  - Os `ganhos` põem os cortes de um passo no mesmo volume; o `ataque_s` tira o estalo do corte que começa no meio da gravação.
 
-**Conferir:** ⚙ › TELEPORTE › **TESTAR SONS** abre a lista, com um botão por som e todos em sequência; no trocado, NOVO e ANTIGO se comparam no mesmo volume. Também LEVAR A UMA CORREDEIRA, SOPRO DO PULO AGORA e `__GALAPAGO__.som()`. Testes `som.test.ts` e `r30_som_ambiente.test.ts`.
+**Conferir:** ⚙ › TELEPORTE › **TESTAR SONS** abre a lista, com um botão por som e todos em sequência.
+
+- Cada um sai no volume que tem no jogo (o passo, três vezes andando e três correndo); no trocado, NOVO e ANTIGO se comparam no mesmo volume.
+- Também LEVAR A UMA CORREDEIRA, SOPRO DO PULO AGORA e `__GALAPAGO__.som()`. Testes `som.test.ts` e `r30_som_ambiente.test.ts`.
 
 ## Modelo 3D pronto
 
