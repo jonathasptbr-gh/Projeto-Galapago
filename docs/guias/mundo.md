@@ -57,11 +57,12 @@ Colinas, barrancos, ravinas e desníveis fora da montanha, em todo mundo.
 
 ## Serra viva
 
-Arquivos: `sim/mapa/serra_viva.ts`, `sim/mapa/lugares_serra.ts`, `sim/zimbro.ts`
+Arquivos: `sim/mapa/serra_viva.ts`, `sim/mapa/lugares_serra.ts`, `sim/zimbro.ts`, `sim/mapa/serra_nova.ts`, `sim/mapa/bancadas_serra.ts`
 
 A serra coberta como charneca, só com **SERRA VIVA** ligada em ⚙ (nasce desligada; trocar recarrega). O chão não muda de altura; desligada, tudo é o de sempre. TELEPORTE › SERRA leva ao topo, à encosta e à borda com a mata.
 - **Cobertura** (`coberturaDaSerra`): capim, terra ou rocha, pela exposição (altura e vento), umidade (dobra e água) e inclinação. O capim é ralo, curto e seco no exposto e alto na dobra; sob a urze não há fio. O chão nu leva a pedra miúda da montanha (`chao_pedras.ts`).
 - **Ilha pequena** (`LARGA`): com pouca serra em volta, ela não é exposta: a grama e a mata do vizinho sobem por cima dela. **Pedra e castelo:** na [arte](arte.md#pedras-da-serra-viva). **Plantas:** na [flora](flora.md#arbustos-plantas-de-chão-e-cogumelos).
+- **SERRA NOVA** (opção à parte, desligada, que liga a base da serra viva): degraus de rocha atravessados ao vento (`bancadas_serra`, na malha única das lajes) e, de um ao outro, abrigo, urzal, capim dourado e relva (`zonasDaSerra`), sem terra nua nem clareira ([estudo](../estudos/serra/README.md)).
 
 ## Montanha
 
@@ -69,7 +70,6 @@ Arquivos: `sim/mapa/montanha.ts`, `sim/mapa/cobertura_montanha.ts`, `sim/mapa/pa
 Arquivos: `sim/mapa/rochas_montanha.ts`, `sim/mapa/cachoeiras.ts`, `sim/pedra_malha.ts`, `sim/rocha_gasta.ts`, `rocha_montanha_view.ts`
 
 Uma montanha por semente, de ~120 u, longe do começo do jogo. O plano do bioma inteiro está no [conceito](../conceito/montanha.md).
-
 - **Lugar** (`primeiraMontanha`): o encontro de três divisores mais perto da origem cujo disco de `RAIO_MACICO` não toca as 3×3 bacias do início. Os rios nascem nela e descem aos lagos do pé.
 - **Maciço liso** (`comMontanha`): sopé largo, um cume principal e dois ou três menores, com sulcos e cristas. Entra em `baseJogo`, antes da hidrografia: os rios são traçados sobre ele.
 - **Paredões** (`paredaoEm`): degraus de 8 a 16 u, dois ou três gigantes de 26 a 34 u em rumos diferentes e o relevo fino, somados **depois** da água e sumindo perto dela (`distanciaDaAguaEm`). De 15 a 25% do núcleo passa de 45°.

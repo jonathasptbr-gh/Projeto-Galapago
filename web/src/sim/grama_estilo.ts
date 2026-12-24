@@ -164,7 +164,8 @@ export function estilizarCamada(
   n: number,
   cortes: Uint32Array,
   p: ParamsEstiloGrama,
-  salvos?: ReadonlySet<string>
+  salvos?: ReadonlySet<string>,
+  cheio?: (x: number, z: number) => boolean
 ): { matrizes: Float32Array; estilo: Float32Array; n: number; cortes: Uint32Array; sumiram: number } {
   const fica = new Uint8Array(n);
   const q = new Float32Array(n);
@@ -174,7 +175,7 @@ export function estilizarCamada(
     // A base em float32 é a do buffer (o que o `instanceMatrix[3]` dá na GPU).
     const x = matrizes[i * 16 + 12];
     const z = matrizes[i * 16 + 14];
-    const salvo = !!salvos?.has(`${x},${z}`);
+    const salvo = !!salvos?.has(`${x},${z}`) || !!cheio?.(x, z);
     const terra = salvo ? 0 : estiloTerra(x, z, p);
     if (terra > 0 && estiloSome(x, z, estiloRala(x, z, p))) continue;
     fica[i] = 1;
@@ -202,11 +203,11 @@ export function estilizarCamada(
 /**
  * Estiliza o lote (cartões e tufos; flor e beira não leem o estilo). Muda o
  * lote no lugar e o devolve. `yMin`/`yMax` e a extensão por balde ficam como
- * vieram — calculadas com todas as instâncias (C7).
+ * vieram — calculadas com todas as instâncias (C7). Onde `cheio` diz sim não há clareira.
  */
-export function estilizarLote(lote: LoteGrama, p: ParamsEstiloGrama): LoteGrama {
-  const c = estilizarCamada(lote.matrizesCartoes, lote.cartoes, lote.baldes.cortesCartoes, p);
-  const t = estilizarCamada(lote.matrizesTufos, lote.tufos, lote.baldes.cortesTufos, p, lote.touceiras);
+export function estilizarLote(lote: LoteGrama, p: ParamsEstiloGrama, cheio?: (x: number, z: number) => boolean): LoteGrama {
+  const c = estilizarCamada(lote.matrizesCartoes, lote.cartoes, lote.baldes.cortesCartoes, p, undefined, cheio);
+  const t = estilizarCamada(lote.matrizesTufos, lote.tufos, lote.baldes.cortesTufos, p, lote.touceiras, cheio);
   lote.matrizesCartoes = c.matrizes;
   lote.cartoes = c.n;
   lote.baldes.cortesCartoes = c.cortes;

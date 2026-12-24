@@ -15,11 +15,16 @@
  */
 import { elevacao, mataDaUmidade, ruidoBordaH, ruidoBordaU, sal, serraDoClima, umidade } from './campo';
 import { chaveDoMundo, pesoDaMontanha } from './montanha';
+import { douradoDaCharneca, porteDaCharneca, zonasDaSerra } from './serra_nova';
 import { distanciaDaAguaDoRelevo } from './relevo';
 import { clamp01, hash2, ruidoValor, smoothstep } from './ruido';
 
 /** A opção SERRA VIVA (⚙ › TESTES DA VERSÃO), desligada. Muda chão, grama e flora: quem a troca recarrega o jogo, e o Worker recebe o mesmo valor. */
-export const SERRA_VIVA = { ligada: false };
+export const SERRA_VIVA = {
+  ligada: false,
+  /** SERRA NOVA (⚙): a charneca do vento (`serra_nova`) por cima da mesma base; liga as duas. */
+  nova: false,
+};
 
 export interface CoberturaSerra {
   /** 0..1: quanto o ponto é serra (a do clima, fora da montanha); com 0 os outros campos não valem. */
@@ -145,6 +150,8 @@ export const serraPorCima = (x: number, z: number, semente: number): number => e
 
 /** Para onde (rad) correm as camadas da rocha, uma direção por mundo. */
 export function rumoDasFiadas(semente: number): number {
+  // Na serra nova os degraus se atravessam ao vento, com `w` a crescer para sotavento.
+  if (SERRA_VIVA.nova) return rumoDoVento(semente) - Math.PI / 2 + 0.5 * (hash2(semente, 2, S_FIADA) - 0.5);
   return hash2(semente, 2, S_FIADA) * Math.PI;
 }
 
@@ -183,6 +190,14 @@ export function coberturaDaSerra(x: number, z: number, semente: number, graus: n
     return saida;
   }
   const exposto = saida.exposto = expostoEm(x, z, semente), umido = saida.umido = umidoEm(x, z, semente);
+  if (SERRA_VIVA.nova) {
+    // O chão é todo vestido: só a parede é de rocha, e o pé do degrau tem um pouco de terra e pedrisco.
+    const parede = smoothstep(ROCHA_GRAUS[0], ROCHA_GRAUS[1], graus), q = zonasDaSerra(x, z, semente), pe = 0.5 * q.abrigo * (1 - smoothstep(0.5, 1.5, q.d));
+    saida.grama = (1 - parede) * (1 - pe);
+    saida.rocha = parede + (1 - parede) * pe * 0.5;
+    saida.terra = (1 - parede) * pe * 0.5;
+    return saida;
+  }
   const s = sal(S_MANCHA, semente);
   const fino = ruidoValor(x / 2.1, z / 2.1, s + 2), gx = 0.8 * x - 0.6 * z + 1.8 * (fino - 0.5), gz = 0.6 * x + 0.8 * z - 1.8 * (fino - 0.5);
   const largo = ruidoValor(gx / 19, gz / 19, s), medio = ruidoValor(gz / 6.7, gx / 6.7, s + 1);
@@ -214,6 +229,7 @@ const TUFO = 0.95;
 export function gramaNaSerra(x: number, z: number, semente: number, chao: (x: number, z: number) => number, c: CoberturaSerra): number {
   coberturaDaSerraEm(x, z, semente, chao, c);
   const vale = smoothstep(VALE[0], VALE[1], c.peso);
+  if (SERRA_VIVA.nova) return 1 - vale * (1 - smoothstep(0.1, 0.55, c.grama));
   if (vale <= 0) return 1;
   const solto = TUFO * (ruidoValor(x / 1.3, z / 1.3, sal(S_MANCHA + 5, semente)) - 0.5) * smoothstep(0.02, 0.2, c.grama);
   return 1 - vale * (1 - smoothstep(TAPETE[0], TAPETE[1], c.grama + solto));
@@ -224,12 +240,14 @@ const CURTA = 0.56;
 
 /** Quanto da altura da grama sobra: curta no exposto, inteira na dobra e fora da serra. */
 export function porteDaSerra(x: number, z: number, semente: number): number {
+  if (SERRA_VIVA.nova) return porteDaCharneca(x, z, semente);
   const serra = serraPorCima(x, z, semente);
   return serra > 0 ? 1 - (1 - CURTA) * serra * smoothstep(0.1, 0.75, expostoEm(x, z, semente)) : 1;
 }
 
 /** 0..1: quanto o capim é seco e amarelo no ponto. */
 export function secaDaSerra(x: number, z: number, semente: number): number {
+  if (SERRA_VIVA.nova) return douradoDaCharneca(x, z, semente);
   const serra = serraPorCima(x, z, semente);
   return serra > 0 ? serra * smoothstep(0.15, 0.8, expostoEm(x, z, semente)) : 0;
 }
@@ -244,6 +262,7 @@ export function celulasComCapimDaSerra(celulas: string[], origem: readonly [numb
 
 /** 0..1: quanto a urze pega no ponto: o solo raso e seco do meio da encosta, nem a dobra úmida nem a rocha. */
 export function urzeNaSerra(x: number, z: number, semente: number): number {
+  if (SERRA_VIVA.nova) return smoothstep(0.3, 0.6, serraEm(x, z, semente)) * zonasDaSerra(x, z, semente).urze;
   const c = coberturaDaSerra(x, z, semente, 0);
   return smoothstep(0.12, 0.45, c.peso) * smoothstep(0.12, 0.38, c.exposto) * (1 - 0.6 * smoothstep(0.7, 1, c.exposto)) * (1 - smoothstep(0.45, 0.8, c.umido)) * (1 - 0.85 * smoothstep(0.35, 0.8, c.rocha));
 }

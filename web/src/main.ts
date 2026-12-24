@@ -3629,7 +3629,7 @@ function novoWorkerPreparo(): Worker {
   // FL1: o fator do chão da mata, antes de qualquer pedido (as mensagens chegam em ordem).
   w.postMessage({ fatorChaoMata: CHAO_MATA.fator });
   // MA3 e LC2: e a mesma urze fora da montanha e a mesma serra.
-  w.postMessage({ urzeFora: URZE.fora, serraViva: SERRA_VIVA.ligada });
+  w.postMessage({ urzeFora: URZE.fora, serraViva: SERRA_VIVA.ligada, serraNova: SERRA_VIVA.nova });
   // R37: e as mesmas árvores caídas (a grama abre a cova delas).
   w.postMessage({ arvoreCaidaNova: ARVORE_CAIDA.nova });
   return w;

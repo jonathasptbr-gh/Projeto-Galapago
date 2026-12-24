@@ -56,6 +56,7 @@ export interface MensagemChaoMata {
 export interface MensagemMontanha {
   urzeFora: boolean;
   serraViva: boolean;
+  serraNova?: boolean;
 }
 
 /** R37: a opção ÁRVORE CAÍDA da thread principal, mandada quando o Worker nasce. */
@@ -143,6 +144,7 @@ escopo.onmessage = (ev: MessageEvent<PedidoPreparo | MensagemResumoFlora | Mensa
   if ('urzeFora' in ev.data) {
     URZE.fora = ev.data.urzeFora;
     SERRA_VIVA.ligada = ev.data.serraViva;
+    SERRA_VIVA.nova = ev.data.serraNova ?? false;
     return;
   }
   if ('arvoreCaidaNova' in ev.data) {

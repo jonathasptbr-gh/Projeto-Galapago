@@ -101,7 +101,7 @@ import { malhasDePedra } from './sim/pedra_malha';
 import { TINTA_NO_VERTICE, aplicarRochaDaMontanha, ehRochaPintada, pintarSoCamadas } from './rocha_montanha_view';
 import { BORDA_PADRAO } from './terreno_relevo_view';
 import { MONTANHA } from './sim/mapa/montanha';
-import { URZE, malhasDeUrze } from './sim/urze';
+import { MALHA_GIESTA, URZE, malhaDaGiesta, malhasDeUrze } from './sim/urze';
 import { materialDaUrze } from './urze_view';
 import { SERRA_VIVA } from './sim/mapa/serra_viva';
 import { ancorasDoZimbro, malhaDoZimbro } from './sim/zimbro';
@@ -185,7 +185,7 @@ export function comRaizes(asset: FloraAsset): FloraAsset {
   // E o pé do tronco da mata engrossado por regra (`sim/tronco_grosso`).
   // R6: os caídos, a recente e as copas deitadas. MA1: as pedras da montanha (`sim/pedra_malha`).
   // LC2: a urze e as pedras vêm também com a serra viva, que traz o zimbro (`sim/zimbro`) e os frutos dele.
-  return { ...asset, ...(SERRA_VIVA.ligada ? { ancoras: { ...asset.ancoras, ...ancorasDoZimbro() } } : {}), meshes: { ...malhasDeRaiz(), ...malhasDaBeira(), ...malhasDeCaidos(), ...malhasDePedra(), ...(MONTANHA.ligada || URZE.fora || SERRA_VIVA.ligada ? malhasDeUrze() : {}), ...(SERRA_VIVA.ligada ? malhaDoZimbro() : {}), ...engrossarTroncosF1(asset.meshes) } };
+  return { ...asset, ...(SERRA_VIVA.ligada ? { ancoras: { ...asset.ancoras, ...ancorasDoZimbro() } } : {}), meshes: { ...malhasDeRaiz(), ...malhasDaBeira(), ...malhasDeCaidos(), ...malhasDePedra(), ...(MONTANHA.ligada || URZE.fora || SERRA_VIVA.ligada ? malhasDeUrze() : {}), ...(SERRA_VIVA.ligada ? malhaDoZimbro() : {}), ...(SERRA_VIVA.nova ? { [MALHA_GIESTA]: malhaDaGiesta() } : {}), ...engrossarTroncosF1(asset.meshes) } };
 }
 
 /**
