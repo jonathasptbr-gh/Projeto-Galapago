@@ -85,6 +85,8 @@ export interface ConsultasPerigo {
   parede?(x: number, z: number): boolean;
   /** Altura do chão onde o corpo pisa (u). */
   altura?(x: number, z: number): number;
+  /** Quanto da marcha sobra na encosta do ponto (`Mundo.fatorInclinacao`): a dela vale para os bichos. */
+  encosta?(x: number, z: number): number;
   /** Célula queimando agora. */
   queimando(x: number, z: number): boolean;
   /** A célula em chamas a fere (a habilidade FOGO a deixa imune; os bichos, não). */
@@ -134,8 +136,10 @@ const OLHA_M = 0.6, ENDIREITA_M = 1.2, ESQUECE_M = 1;
 /**
  * Anda `passo` m na direção (dx, dz), contornando o que não é livre (a presa e os caçadores). Olha um pouco à
  * frente e contorna sempre pelo mesmo lado até a reta abrir: escolher de novo a cada quadro o fazia tremer na quina.
+ * A encosta o freia; `lancado` (o golpe, o empurrão), não.
  */
-export function moverContornando(b: Andante, dx: number, dz: number, passo: number, q: Pick<ConsultasPerigo, 'livre' | 'parede' | 'altura'>): boolean {
+export function moverContornando(b: Andante, dx: number, dz: number, passo: number, q: Pick<ConsultasPerigo, 'livre' | 'parede' | 'altura' | 'encosta'>, lancado = false): boolean {
+  if (!lancado) passo *= q.encosta?.(b.x, b.z) ?? 1;
   const dist = Math.hypot(dx, dz);
   if (!(passo > 0) || dist < 1e-9) return false;
   const base = Math.atan2(dz, dx);

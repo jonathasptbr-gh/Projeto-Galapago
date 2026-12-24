@@ -188,6 +188,8 @@ export interface ConsultasCacador {
   livre(x: number, z: number): boolean;
   /** MA4: parede íngreme no ponto (`ConsultasPerigo.parede`). */
   parede?(x: number, z: number): boolean;
+  /** Quanto da marcha sobra na encosta (`ConsultasPerigo.encosta`). */
+  encosta?(x: number, z: number): number;
   queimando(x: number, z: number): boolean;
   /** Cobertura de copa (0..1): a mata (bosque, capão). */
   mata(x: number, z: number): number;
@@ -692,7 +694,7 @@ export class Cacadores {
     if (c.empurrao) {
       // Desliza freando, em vez de saltar o empurrão inteiro num quadro.
       const p = c.empurrao, t1 = Math.min(EMPURRAO_S, p.t + dt);
-      moverContornando(c, p.x, p.z, Math.hypot(p.x, p.z) * (empurrado(t1) - empurrado(p.t)), q);
+      moverContornando(c, p.x, p.z, Math.hypot(p.x, p.z) * (empurrado(t1) - empurrado(p.t)), q, true);
       c.rumo = Math.atan2(-p.z, -p.x);
       p.t = t1;
       if (t1 >= EMPURRAO_S) c.empurrao = undefined;
@@ -707,7 +709,7 @@ export class Cacadores {
     if (c.golpeT > 0) {
       // O golpe: o corpo vai rápido até o fim do salto ou da linha.
       const u = Math.min(1, dt / c.golpeT);
-      moverContornando(c, c.gx - c.x, c.gz - c.z, Math.hypot(c.gx - c.x, c.gz - c.z) * u, q);
+      moverContornando(c, c.gx - c.x, c.gz - c.z, Math.hypot(c.gx - c.x, c.gz - c.z) * u, q, true);
       c.golpeT = Math.max(0, c.golpeT - dt);
       return;
     }

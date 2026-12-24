@@ -105,10 +105,10 @@ Arquivos: `sim/mundo.ts`
 
 A regra está em `regra`, dentro de [`relevo.json`](../../dados/relevo.json); [`mundo.ts`](../../web/src/sim/mundo.ts) a aplica.
 
-- **Encosta:** até `lento_de_graus` a marcha é cheia; daí a `andar_max_graus` cai aos poucos até `fator_lento`.
+- **Encosta:** até `lento_de_graus` a marcha é cheia; daí a `andar_max_graus`, quase a pique, ela sobe e desce, e a velocidade ao longo do chão cai aos poucos até `fator_lento` (`fatorInclinacao`). Os bichos freiam igual.
 - **Falésia** (acima de `andar_max_graus`): não se entra nela andando, nem subindo nem descendo: a regra é da inclinação do chão. Quem já está nela (pouso, empurrão) só sai descendo ou de lado.
-- **Pulo:** pousa até `pulo_sobe` acima do ponto de saída e desce qualquer altura; nunca pousa na falésia.
 - **Pulo na MONTANHA:** `desceDemais` recusa a descida maior que `puloDesce` e a que acaba num chão de menos de `recantoDaMontanha` u² cercado de falésia ou apertado (`folga`): o salto para antes, na borda, e o bote já nasce mirando ali (`alvoDoBote`).
+- **Pulo:** pousa até `pulo_sobe` acima do ponto de saída, ou aonde a reta se suba a pé (`sobeDemais`), e desce qualquer altura; nunca pousa na falésia.
 - **Água** é andável, com vau e nado, e a funda sustenta: ali o leito não barra ([água](agua.md#água-simulada)). Fora da janela não se anda.
 
 ## Streaming dos chunks

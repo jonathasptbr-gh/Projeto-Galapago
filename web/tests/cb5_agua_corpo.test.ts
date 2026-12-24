@@ -12,7 +12,7 @@ import { FATOR_NADO, PROF_NADO, alturaNaAgua, fatorVau, fundoDoFio } from '../sr
 import { avancarRastroAgua, criarRastroAgua, tempoDoPasso } from '../src/sim/agua_fluidez';
 import { SELO_RELEVO, aplicarEdicoes } from '../src/sim/mapa/edicao_relevo';
 import { gerarJanela } from '../src/sim/mapa/janela';
-import { SUPERFICIE, type Terrenos } from '../src/sim/mundo';
+import { REGRA_RELEVO, SUPERFICIE, type Terrenos } from '../src/sim/mundo';
 import { patasNoChao } from '../src/sim/pegadas';
 import { aguaSobreSelo, campoAguaDaJanela, mundoDaJanela } from '../src/mundo_chunks';
 import { chuva } from './apoio/agua';
@@ -98,13 +98,15 @@ describe('CB5 — nadando, vale a superfície', () => {
   it('em seco e sem água ligada, a regra do relevo é a de sempre', () => {
     const { mundo, centro } = cenasDeCratera(5, 1)[0];
     mundo.agua = { lamina: () => null, profNado: () => PROF_NADO };
-    let falesias = 0;
+    let ingremes = 0;
     for (const d of rumos) for (let r = 0; r < 5; r += 0.25) {
       const p = { x: centro.x + d.x * r * PX, y: centro.y + d.y * r * PX };
-      if (mundo.inclinacaoNo(p) > 45.001) { falesias++; expect(mundo.falesiaEm(p)).toBe(true); }
+      const g = mundo.inclinacaoNo(p);
+      if (g > 45) { ingremes++; expect(mundo.fatorInclinacao(p)).toBeLessThan(0.8); }
+      if (Math.abs(g - REGRA_RELEVO.andarMaxGraus) > 0.001) expect(mundo.falesiaEm(p)).toBe(g > REGRA_RELEVO.andarMaxGraus);
       expect(mundo.apoioEm(p)).toBe(mundo.alturaEm(p));
     }
-    expect(falesias).toBeGreaterThan(0);
+    expect(ingremes).toBeGreaterThan(0);
   });
 });
 
