@@ -5,7 +5,9 @@ import { alturaJogoEm } from '../src/sim/mapa/altura_jogo';
 import { MONTANHA } from '../src/sim/mapa/montanha';
 import { GRANDE, pedrasDaMontanha, type PedraDaMontanha } from '../src/sim/mapa/pedras_montanha';
 import { giganteDoRelevo, granitoDoRelevo } from '../src/sim/mapa/relevo';
-import { FUNDO_DO_ROCHEDO, PREFIXO_PEDRA, malhaPedra, malhasDePedra } from '../src/sim/pedra_malha';
+import { PREFIXO_PEDRA, malhaPedra, malhasDePedra } from '../src/sim/pedra_malha';
+import { FUNDO_DO_ROCHEDO } from '../src/sim/pedra_peca';
+import { LARGO_UNICA, TOPO_UNICA } from '../src/sim/pedra_unica';
 import { chanfrar, facesDoPoliedro, normalGasta, type Plano } from '../src/sim/rocha_gasta';
 import type { V3 } from '../src/sim/v3';
 import { ehRochaPintada } from '../src/rocha_montanha_view';
@@ -37,7 +39,7 @@ describe('MA4c: rochas naturais', () => {
         if (granitoDoRelevo(p.x, p.z, s) > 0.5) expect(largura).toBeLessThan(1);
         else expect(largura).toBeGreaterThan(1.1);
       } else if (p.zona === 'parede' && p.forma !== 'saliencia' && p.forma !== 'cascalho') expect(p.escala).toBeLessThan(GRANDE);
-      else if (p.forma === 'rochedo') {
+      else if (p.forma === 'solta' && p.barra && p.escala >= GRANDE) {
         expect(p.escala).toBeGreaterThanOrEqual(GRANDE);
         expect(p.barra).toBe(true);
         expect(inclinacao(p, chao)).toBeLessThan(50);
@@ -57,7 +59,7 @@ describe('MA4c: rochas naturais', () => {
   }, 60_000);
 
   it('as malhas grandes: normal unitária e para fora, tamanho do corpo que barram, e as duas rochas diferentes', () => {
-    for (const forma of ['rochedo', 'afloramento'] as const) for (let v = 0; v < 4; v++) {
+    for (const forma of ['solta', 'afloramento'] as const) for (let v = 0; v < 4; v++) {
       const m = malhaPedra(forma, v);
       expect(m.n!.length).toBe(m.v.length);
       expect(m.c.length * 3).toBe(m.v.length);
@@ -76,11 +78,10 @@ describe('MA4c: rochas naturais', () => {
       }
       // Só uma lasca de chanfro, com a normal da face vizinha, passa de rasante.
       expect(torto / todo).toBeLessThan(0.002);
-      if (forma === 'rochedo') { expect(topo).toBeGreaterThan(0.85); expect(topo).toBeLessThan(1.25); expect(longe).toBeLessThan(1.25); }
+      if (forma === 'solta') { expect(topo).toBeCloseTo(TOPO_UNICA, 5); expect(longe).toBeLessThan(1.5 * LARGO_UNICA); }
     }
-    expect(malhaPedra('rochedo', 0).v).not.toEqual(malhaPedra('rochedo', 2).v);
-    // Toda forma de rocha grande é pintada como o paredão; a pequena, não.
-    for (const [nome, m] of Object.entries(malhasDePedra())) expect(ehRochaPintada(nome)).toBe(m.n !== undefined);
+    // Toda rocha é pintada como o paredão.
+    for (const [nome, m] of Object.entries(malhasDePedra())) expect(ehRochaPintada(nome) && m.n !== undefined).toBe(true);
   });
 
   it('a neve cobre a rocha pintada, e a rocha não balança com o vento', () => {

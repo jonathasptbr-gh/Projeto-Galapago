@@ -30,7 +30,7 @@ import { inclinacaoDaArvore, troncosNaCurva, type BordaEm, type Inclinacao } fro
 import { MONTANHA, encostaSemPlanta, pesoDaMontanha } from './mapa/montanha';
 import { raizesDosBarrancos } from './mapa/raizes_barranco';
 import { RELEVO_NOVO } from './mapa/relevo_opcao';
-import { coberturaDaMontanha, tomDoAlto } from './mapa/cobertura_montanha';
+import { coberturaDaMontanha } from './mapa/cobertura_montanha';
 import { lugarEm, trocaDoLugar } from './mapa/lugar_planta';
 import { biomaDaMoita, folhaLargaNoAlto, moitaNoAlto, tortaPeloVento } from './mapa/flora_montanha';
 import { MALHA_GIESTA, PREFIXO_URZAL, PREFIXO_URZE, urzeDaCelula } from './urze';
@@ -42,7 +42,8 @@ import { moitaDoAbrigo } from './mapa/zonas_serra';
 import { ZIMBRO } from './zimbro';
 import { noPeDaFormacao } from './mapa/formacoes_montanha';
 import { naLajeDaMontanha } from './mapa/lajes_montanha';
-import { ALTO_DO_DESENHO, POR_ROCHA, PREFIXO_PEDRA, tintaDaPedraDaAgua, type FormaPedra } from './pedra_malha';
+import { ALTO_DO_DESENHO, PREFIXO_PEDRA, tintaDaPedraDaAgua, type FormaPedra } from './pedra_malha';
+import { LUGARES_DA_PEDRA, type LugarDaPedra } from './pedra_unica';
 import { fundirPedras, seFunde, type PedrasFundidas } from './pedras_fundidas';
 import { PREFIXO_BEIRA } from './beira_malha';
 import { PREFIXO_RAIZ, RAIZ_DESCE_POR_SAIR, RAIZ_ESTICA_MAX, RAIZ_PAREDE } from './raiz_malha';
@@ -350,7 +351,7 @@ const SUB_BOSQUE: readonly SpecSubBosque[] = [
   // R27 e B87: a samambaia e a folha larga cederam lugar à moita de esconder (`chao_mata.MOITA_MATA`), à moita pequena (`arbustoMiudoDaCelula`) e à grama alta (`mapa/grama_alta`).
   { tipo: 'samambaia', prefixo: 'Samambaias', sal: 41003, prob: 0.014, escalaMin: 0.55, escalaMax: 1.13, sombra: true },
   { tipo: 'sub_bosque', prefixo: 'Sub_bosque', sal: 42013, prob: 0.021, escalaMin: 0.55, escalaMax: 1.3, sombra: true },
-  { tipo: 'rocha', prefixo: 'Rochas', sal: 43003, prob: 0.015, escalaMin: 0.2, escalaMax: 0.69, sombra: true },
+  { tipo: 'rocha', prefixo: PREFIXO_PEDRA.solta, sal: 43003, prob: 0.015, escalaMin: 0.2, escalaMax: 0.69, sombra: true },
   // T1: a escala do caído é `ESCALA_CAIDO` da malha × 0,65–1,15 (a idade do
   // bosque puxa para cima); os galhos só no chão da mata.
   // B49: a chance vem de `dados/caidas.json` (era 0,006: caídas em excesso).
@@ -377,10 +378,6 @@ export const ESCALA_CAIDO: Readonly<Record<string, number>> = { Troncos_caidos: 
 export const BLOCO_VARIANTE = 16;
 export const VARIANTES_POR_BLOCO: Readonly<Partial<Record<TipoFlora, number>>> = { tronco_caido: 2, galho: 1 };
 const SAL_BLOCO = 46021;
-/** MA4: a pedra solta sobre o granito é mais clara e fria; sobre a rocha em camadas, mais quente. */
-const TINTA_DA_ROCHA: Readonly<Record<0 | 1, readonly [number, number, number]>> = { 0: [1.04, 1.02, 1.02], 1: [1, 0.93, 0.83] };
-/** O tom da altitude na pedra (1: o alto): mais clara e fria, como o chão (`terreno_relevo_view`). */
-const TINTA_DO_ALTO = [1.06, 1.12, 1.2] as const;
 /** PT1b: o declive da água em que a corrente come a quina da pedra, a escala da pedra da beira que já é média, a que já é grande, e a célula (u) que troca o desenho. */
 const CORRENTE_FORTE = 0.05;
 const PEDRA_MEDIA = 0.17;
@@ -388,10 +385,6 @@ const PEDRA_GRANDE = 0.34;
 /** Distância (u) em que duas grandes da beira não têm o mesmo desenho, e até onde a sozinha não tem outra. */
 const PERTO_NA_BEIRA = 3;
 const SAL_LIMO = 58417;
-/** A tinta da pedra pequena da montanha. */
-function tintaDaPedra(rocha: 0 | 1, alto: number): [number, number, number] {
-  return [0, 1, 2].map((q) => TINTA_DA_ROCHA[rocha][q] * (1 + (TINTA_DO_ALTO[q] - 1) * alto)) as [number, number, number];
-}
 /** PT1b: a tinta da pedra da água: a rocha da malha, o nível e o limo, menos na corrente forte. */
 function tintaNaAgua(x: number, z: number, escala: number, semente: number, rocha?: 0 | 1): [number, number, number] {
   const agua = aguaDaPedra(x, z, 0.9 * escala + 0.15, semente);
@@ -401,6 +394,9 @@ function tintaNaAgua(x: number, z: number, escala: number, semente: number, roch
 /** A rocha da pedra da beira: na montanha, a de lá; fora, em manchas, sem pedir o plano da montanha, que custa segundos. */
 const rochaDaBeira = (x: number, z: number, semente: number): 0 | 1 =>
   (pesoDaMontanha(x, z, semente) > 0 ? granitoDoRelevo(x, z, semente) : ruidoValor(x / 45, z / 45, SAL_LIMO + semente)) > 0.5 ? 0 : 1;
+/** RC1: a malha da pedra solta: a rocha e o lugar; a forma, quem dá é o lugar exato (`pedra_unica`). */
+const pedraSolta = (lugar: LugarDaPedra, rocha: 0 | 1): string => `${PREFIXO_PEDRA.solta}_${2 * LUGARES_DA_PEDRA.indexOf(lugar) + rocha}`;
+const lugarDaPedra = (bioma: string): LugarDaPedra => (bioma === 'montanha' || bioma === 'serra' ? 'encosta' : bioma === 'floresta' ? 'mata' : 'campo');
 function varianteNoBloco(lista: readonly string[], wx: number, wz: number, porBloco?: number): string {
   const sorte = hash2(wx, wz, SAL_SUB_VARIANTE);
   if (!porBloco || porBloco >= lista.length) return lista[Math.floor(sorte * lista.length) % lista.length];
@@ -1094,6 +1090,8 @@ export function planejarFlora(
           porMoita(troca, x, z, giro, nivel, 0.86 + 0.14 * hash2(wx, wz, SAL_SUB_COR));
           continue;
         }
+        const rocha = rochaDaBeira(x, z, mapa.semente), ePedra = spec.tipo === 'rocha', chaoDela = opcoes.alturaChao?.(x, z) ?? 0;
+        if (ePedra) malha = pedraSolta(lugarDaPedra(bioma), rocha);
         const assenta = recente && !lugar.ponte && chaoDeAntes ? assentar(x, z, giro, escala, chaoDeAntes) : null;
         const tronco = troncoDaRecente(malha), copaVista = tronco ? copaCaidaDoTronco(asset, tronco) : null;
         itens.push({
@@ -1104,8 +1102,10 @@ export function planejarFlora(
           z,
           giro,
           escala: [escala, escala, escala],
-          cor: 0.82 + hash2(wx, wz, SAL_SUB_COR) * 0.18,
+          cor: ePedra ? 1 : 0.82 + hash2(wx, wz, SAL_SUB_COR) * 0.18,
           sombra: spec.sombra,
+          // Na mata o pé dela é úmido e tem limo.
+          ...(ePedra ? { tinta: tintaDaPedraDaAgua(rocha, bioma === 'floresta' ? { nivel: chaoDela + 0.15 * escala, limo: 1 } : undefined) } : {}),
           ...(assenta ? { assenta } : {}),
           ...(spec.tipo === 'tronco_caido' ? { caida: recente ? 'recente' as const : 'antiga' as const } : {}),
           ...(copaVista ? { copaVista } : {}),
@@ -1404,12 +1404,11 @@ export function planejarFlora(
 
   // Escombros: pedras pequenas no fundo das crateras, dentro do miolo do mapa
   // (a margem de 1 célula é do vizinho, como no sub-bosque).
-  const rochas = malhasDoPrefixo(asset, 'Rochas');
-  if (crs.length && rochas.length) {
+  if (crs.length) {
     const x0 = mapa.origem[0] + margem, z0 = mapa.origem[1] + margem;
     const x1 = mapa.origem[0] + mapa.largura - margem, z1 = mapa.origem[1] + mapa.altura - margem;
     for (const e of escombrosDasCrateras(crs, x0, z0, x1, z1)) {
-      const malha = rochas[Math.floor(hash2(Math.floor(e.x * 10), Math.floor(e.z * 10), SAL_SUB_VARIANTE) * rochas.length) % rochas.length];
+      const rocha = rochaDaBeira(e.x, e.z, mapa.semente), malha = pedraSolta('encosta', rocha);
       itens.push({
         tipo: 'rocha',
         malha,
@@ -1418,7 +1417,8 @@ export function planejarFlora(
         z: e.z,
         giro: e.giro,
         escala: [e.escala, e.escala * 0.8, e.escala],
-        cor: 0.7,
+        cor: 1,
+        tinta: tintaDaPedraDaAgua(rocha),
         sombra: true,
         escombro: true,
       });
@@ -1439,17 +1439,16 @@ export function planejarFlora(
       if (!daAgua && aguaComBordaEm(p.x, p.z, mapa.semente).borda > -SUB_LONGE_AGUA - p.escala) continue;
       const lista = malhasDoPrefixo(asset, PREFIXO_PEDRA[p.forma]);
       if (!lista.length) continue;
-      const porRocha = POR_ROCHA.has(p.forma);
-      const malha = p.desenho !== undefined ? `${PREFIXO_PEDRA[p.forma]}_${2 * p.desenho + p.rocha}` : varianteNoBloco(porRocha ? lista.filter((_, i) => i % 2 === p.rocha) : lista, cx, cz, 1);
+      const malha = p.forma === 'solta' ? pedraSolta(p.zona === 'sope' ? 'campo' : 'encosta', p.rocha) : p.desenho !== undefined ? `${PREFIXO_PEDRA[p.forma]}_${2 * p.desenho + p.rocha}` : varianteNoBloco(lista.filter((_, i) => i % 2 === p.rocha), cx, cz, 1);
       itens.push({
         tipo: 'rocha', malha, x: p.x, y: (p.zona === 'miuda' ? pisoDaMiuda(chaoP, p.x, p.z) : chaoP(p.x, p.z)) - p.afunda, z: p.z, giro: p.giro,
         escala: [p.largo ?? p.escala, p.escala * p.alto, p.escala],
-        // A grande é pintada como o paredão, com a altitude dela: aqui, só o tom.
-        cor: porRocha ? 1 : 0.78 + 0.22 * hash2(cx, cz, SAL_SUB_COR),
+        // Pintada como o paredão, com a altitude dela: aqui, só o tom.
+        cor: 1,
         sombra: p.forma !== 'cascalho' && p.escala > 0.15,
         ...(p.inclina ? { inclina: p.inclina } : {}),
         ...(p.barra ? {} : { solta: true }),
-        ...(porRocha ? (p.desenho !== undefined || p.zona === 'queda' ? { tinta: tintaNaAgua(p.x, p.z, p.escala, mapa.semente, p.desenho === undefined ? undefined : p.rocha) } : {}) : { tinta: tintaDaPedra(p.rocha, tomDoAlto(p.x, p.z, mapa.semente)) }),
+        ...(p.desenho !== undefined || p.zona === 'queda' ? { tinta: tintaNaAgua(p.x, p.z, p.escala, mapa.semente, p.desenho === undefined ? undefined : p.rocha) } : p.forma === 'solta' || p.forma === 'cascalho' ? { tinta: tintaDaPedraDaAgua(p.rocha) } : {}),
         ...(p.pes ? { pes: p.pes } : {}),
       });
       usadas.add(malha);
@@ -1498,7 +1497,7 @@ export function planejarFlora(
         if (grande && margemVivaDoRelevo(d.x, d.z, s).nascente <= 0 && todas.every((o) => o === ela || Math.hypot(o.x - d.x, o.z - d.z) > PERTO_NA_BEIRA)) for (const m of grupoDePedras(d.x, d.z, 0.75 * d.escala, s, chao, (q) => hash2(qx, qz, SAL_LIMO + 1 + q))) if (!crs.length || !fundoDeCratera(crs, m.x, m.z)) por('calhau', m.x, m.z, m.escala, m.alto, m.giro, m.afunda, m.desenho, true);
         continue;
       }
-      const lista = d.tipo === 'rocha' ? rochas : d.tipo === 'planta' ? plantas : d.tipo === 'raiz' ? raizes : samambaias;
+      const rocha = rochaDaBeira(d.x, d.z, mapa.semente), lista = d.tipo === 'rocha' ? [pedraSolta('campo', rocha)] : d.tipo === 'planta' ? plantas : d.tipo === 'raiz' ? raizes : samambaias;
       if (!lista.length) continue;
       const qx = Math.floor(d.x * 16), qz = Math.floor(d.z * 16);
       const malha = lista[Math.floor(hash2(qx, qz, SAL_SUB_VARIANTE) * lista.length) % lista.length];
@@ -1523,7 +1522,8 @@ export function planejarFlora(
         z: pz,
         giro: d.giro,
         escala: [d.escala, d.escala * achata, d.escala * estica],
-        cor: d.tipo === 'rocha' ? 0.66 + 0.2 * hash2(qx, qz, SAL_SUB_COR) : 0.85 + 0.15 * hash2(qx, qz, SAL_SUB_COR),
+        cor: d.tipo === 'rocha' ? 1 : 0.85 + 0.15 * hash2(qx, qz, SAL_SUB_COR),
+        ...(d.tipo === 'rocha' ? { tinta: tintaNaAgua(d.x, d.z, d.escala, mapa.semente, rocha) } : {}),
         sombra: d.tipo !== 'raiz' && d.escala > 0.15,
         margem: true,
       });
@@ -1751,7 +1751,7 @@ function comporItem(item: ItemFlora, matrizes: Float32Array, cores: Float32Array
 function pedrasNumaMalha(itens: readonly ItemFlora[]): PedrasFundidas {
   const matrizes = new Float32Array(itens.length * 16), tintas = new Float32Array(itens.length * 3);
   for (const [k, item] of itens.entries()) comporItem(item, matrizes, tintas, k);
-  return fundirPedras(itens.map((i) => i.malha), matrizes, tintas);
+  return fundirPedras(itens, matrizes, tintas);
 }
 
 /**
