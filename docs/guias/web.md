@@ -27,9 +27,7 @@ pnpm exec playwright test e2e/smoke.spec.mjs   # um spec só
 # na raiz do clone:
 tools/docs.sh            # guardião da documentação
 node tools/codigo.mjs    # guardião do código
-node tools/quebra.mjs    # quebra e vê: o que os testes não percebem
 tools/testes.sh          # o gate: docs, código, testes e build
-tools/bench.sh           # tempo medido sozinho, fora do gate
 ```
 
 O Playwright abre o próprio preview. Onde o Chromium da máquina tem outra revisão, `GALAPAGO_CHROMIUM` aponta o executável, para os e2e e para a captura. Teste e build não provam a imagem nem o FPS no aparelho.
@@ -78,7 +76,9 @@ Tempo de parede não se afirma no gate: em paralelo, o cronômetro mede a carga.
 ### e2e e CI
 
 Os testes de navegador moram em `web/e2e/` e rodam sobre o build, que tem de ser o do código de agora (`build_em_dia.mjs`). No CI ([`web.yml`](../../.github/workflows/web.yml)) o job `mudancas` vê se o push é só de documentação (`tools/so_docs.sh`): aí roda só o guardião e nada é publicado.
-Senão correm lado a lado o `gate` (tudo menos a suíte, e o bench), `testes` (a suíte em pedaços, `tools/testes.sh suite --shard`) e o `build`, que carimba o SHA e sobe um artefato: todos os e2e o testam. Com gate, suíte, build e o e2e **rápido** (`RAPIDOS`, em `tools/e2e_partes.mjs`) verdes, o `publicar` o manda ao Pages. Os **lentos** não seguram o site: são os outros, em [`lentos.yml`](../../.github/workflows/lentos.yml), logo depois do rápido. Uma rodada por vez: a que ainda espera cede à do commit mais novo, e a que corre vai até o fim. `tools/estado.sh --ci` mostra os dois resultados e a última rodada lenta do `main`.
+Senão correm lado a lado o `gate` (tudo menos a suíte, e o bench), `testes` (a suíte em pedaços, `tools/testes.sh suite --shard`) e o `build`, que carimba o SHA e sobe um artefato: todos os e2e o testam.
+Com gate, suíte, build e o e2e **rápido** (`RAPIDOS`, em `tools/e2e_partes.mjs`) verdes, o `publicar` o manda ao Pages.
+Os **lentos** não seguram o site: são os outros, em [`lentos.yml`](../../.github/workflows/lentos.yml), logo depois do rápido. Uma rodada por vez: a que ainda espera cede à do commit mais novo, e a que corre vai até o fim. `tools/estado.sh --ci` mostra os dois resultados e a última rodada lenta do `main`.
 
 | spec | confere | desenha |
 |---|---|---|
