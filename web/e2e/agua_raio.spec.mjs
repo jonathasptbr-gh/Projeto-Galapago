@@ -2,6 +2,7 @@
  * O raio do reflexo por bloco (`agua_raio_blocos.ts`) dá a MESMA imagem do raio inteiro. A água do quadro é
  * desenhada três vezes no mesmo alvo e do mesmo estado: com os blocos, sem eles (o raio inteiro, que a
  * perspectiva ainda usa) e com tudo dado como livre, que apaga o reflexo e prova que a conta o enxerga.
+ * Um quarto desenho, com o REFLEXO ENXUTO, só pode mudar poucos pixels.
  */
 import { readFileSync } from 'node:fs';
 import { test, expect } from '@playwright/test';
@@ -19,7 +20,7 @@ const CENAS = [
 /** Compara os desenhos da água do próximo quadro. */
 const comparar = () => new Promise((pronto, falha) => {
   const g = window.__GALAPAGO__.pipeline.renderer.getContext(), P = WebGL2RenderingContext.prototype;
-  const soma = { desenhos: 0, comBlocos: 0, pintados: 0, contraInteiro: 0, semReflexo: 0 };
+  const soma = { desenhos: 0, comBlocos: 0, pintados: 0, contraInteiro: 0, semReflexo: 0, enxuto: 0 };
   const guardadas = {};
   for (const f of ['drawElements', 'drawArrays']) {
     const d = guardadas[f] = P[f];
@@ -41,6 +42,11 @@ const comparar = () => new Promise((pronto, falha) => {
       const comBlocos = foto();
       g.uniform1f(u, 0);
       const inteiro = foto();
+      const uCedo = g.getUniformLocation(pr, 'uAguaRefCedo'), cedo = g.getUniform(pr, uCedo);
+      g.uniform1f(u, ligado);
+      g.uniform1f(uCedo, 8);
+      const enxuto = foto();
+      g.uniform1f(uCedo, cedo);
       g.uniform1f(u, 1);
       g.uniform2f(uSobe, sobe[0], -1e4);
       const tudoLivre = foto();
@@ -53,6 +59,7 @@ const comparar = () => new Promise((pronto, falha) => {
       for (let i = 3; i < comBlocos.length; i += 4) if (comBlocos[i]) soma.pintados++;
       soma.contraInteiro += diferentes(comBlocos, inteiro);
       soma.semReflexo += diferentes(comBlocos, tudoLivre);
+      for (let i = 0; i < enxuto.length; i += 4) if ([0, 1, 2].some((c) => enxuto[i + c] !== comBlocos[i + c])) soma.enxuto++;
     };
   }
   // O nosso pedido entra na fila depois do quadro do jogo já pedido: o segundo vê um quadro inteiro.
@@ -78,5 +85,6 @@ test('ÁGUA: o reflexo com os blocos é idêntico ao do raio inteiro', async ({ 
     expect(r.pintados, 'há água na tela').toBeGreaterThan(5000);
     expect(r.contraInteiro, 'canais diferentes do raio inteiro').toBe(0);
     expect(r.semReflexo, 'sem o reflexo a imagem mudaria').toBeGreaterThan(100);
+    expect(r.enxuto / r.pintados, 'pixels que o REFLEXO ENXUTO muda').toBeLessThan(0.02);
   });
 });
