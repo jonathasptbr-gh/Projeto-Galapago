@@ -26,7 +26,7 @@ Os relatados pelo operador e os defeitos que as sessões acham; cada um sai da t
 | # | bug | onde | estado |
 |---|-----|------|--------|
 | B58 | o socorro da borda, aquecido no boot, deixa a memória da 1ª janela residente no Worker (~9–16 MB contra ~1,1 MB ocioso); se o registro mostrar peso, encerrar e recriar após minutos sem uso | coordenador de janelas | a observar |
-| B60 | morros cortados (operador, 2026-12-20): paredes de até 5,1 u junto ao rio (semente 9, -85/-280): na curva de fora, `chaoCortado` ergue o barranco inteiro de uma vez. Com teto de 1,2 u, 400 viram 161. Muda o chão: espera a `VERSAO_GERADOR` | água, relevo | aberto |
+| B60 | morros cortados (operador, 2026-12-20): paredes de até 5,1 u junto ao rio (semente 9, -85/-280): `chaoCortado` ergue o barranco de uma vez (teto de 1,2 u: 400 viram 161); sobram rampa que não cabe, volta do meandro, margem a raio + 11 u. Muda o chão: espera a `VERSAO_GERADOR` | água, relevo | aberto |
 | B84 | rio em cima de crista: resta só na coroa em volta da montanha (505 a 541 u do cume, onde nem o acerto dela nem o do relevo novo valem), 0 a 6 trechos por semente, o pior com 1,6 u: semente 7, de (55, 828) a (75, 863) | água, relevo | aberto |
 
 ## Esqueleto — o jogo em versão crua (Agora)

@@ -904,10 +904,10 @@ export function planejarFlora(
   const variantesPorEspecie = new Map<EspecieFlora, number[]>();
   for (const especie of ESPECIES) variantesPorEspecie.set(especie, variantesDaEspecie(asset, especie));
 
-  const crs = opcoes.crateras ?? [], selosEmVolta = opcoes.selosEmVolta ?? crs;
+  const crs = opcoes.crateras ?? [], selosEmVolta = opcoes.selosEmVolta ?? crs, crsEmVolta = crateras(selosEmVolta);
   // O tronco caído deita no chão de antes das crateras.
   const chaoEditado = opcoes.alturaChao;
-  const chaoDeAntes = chaoEditado && semSelos(chaoEditado, crateras(selosEmVolta));
+  const chaoDeAntes = chaoEditado && semSelos(chaoEditado, crsEmVolta);
   // R6: beira de mata (árvore inclinada, raízes, troncos caídos na curva de fora).
   const beiraDeMata = opcoes.margemViva !== false && Number.isFinite(mapa.semente);
   const bordaEm: BordaEm = (x, z) => aguaComBordaEm(x, z, mapa.semente);
