@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { MONTANHA, primeiraMontanha } from '../src/sim/mapa/montanha';
 import { FAIXAS_DA_GRADE, gradeDaMontanha, medirFaixa } from './apoio/grade_montanha';
+import { saiDoRecanto } from './apoio/saida_do_recanto';
 
 /** MA4: o chão com as formações e as pedras no lugar. As três sementes da MA1 passam pela mesma grade em `ma1_montanha`. */
 afterEach(() => { MONTANHA.ligada = false; });
@@ -16,7 +17,8 @@ describe.each([20261130, 1234, 21, 6, 103, 713, 4])('semente %i', (s) => {
   it('nada prende e o cume se alcança a pé', () => {
     MONTANHA.ligada = true;
     const g = gradeDaMontanha(s, primeiraMontanha(s));
-    expect(g.presos).toEqual([]);
+    // O canto que a grade aponta vale se for miúdo e a criatura sair dele no jogo.
+    expect(g.presos.filter((p) => p.area > 1 || !saiDoRecanto(s, p.x, p.z))).toEqual([]);
     expect(g.cumeAPe).toBe(true);
     expect(g.penhasco).toBeGreaterThan(0.15);
     expect(g.penhasco).toBeLessThan(0.25);
