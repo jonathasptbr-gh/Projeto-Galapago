@@ -72,7 +72,8 @@ import { caidaProvavel, cascaDaArvore, galhoDaArvore } from './sim/flora_plano';
 import { DENSIDADE_SUB_BOSQUE_JOGO } from './sim/mapa/preparo';
 import { CHAO_MATA, definirFatorChaoMata } from './sim/chao_mata';
 import { encostaSemPlanta, pesoDaMontanha } from './sim/mapa/montanha';
-import { MATA_ZONAS, naClareira, sombraNaZona } from './sim/mapa/mata_zonas';
+import { MATA_ZONAS, naClareira, pisoDaMata, sombraNaZona } from './sim/mapa/mata_zonas';
+import { PARADAS_DA_MATA, lugarDaMata } from './sim/mapa/lugares_mata_zonas';
 import { SERRA_VIVA, serraEm } from './sim/mapa/serra_viva';
 import { pedraSoltaEm } from './sim/mapa/chao_pedras';
 import { chunksDasLajes } from './sim/mapa/chao_pedras';
@@ -1287,6 +1288,10 @@ function ligarRevisao(m: ContextoMapa): void {
       const parada = PARADAS_DA_SERRA.find((q) => q === nome), l = parada && lugarDaSerra(parada, CONFIG_REVISAO.semente, { x: 0, z: 0 });
       return l ? { ...pose(), x: l.x, z: l.z, olhar: [...l.olhar], yaw: yawAtrasDe(l.olhar) } : null;
     },
+    mata: (nome) => {
+      const parada = PARADAS_DA_MATA.find((q) => q === nome), l = parada && lugarDaMata(parada, CONFIG_REVISAO.semente, { x: 0, z: 0 });
+      return l ? { ...pose(), x: l.x, z: l.z, olhar: [...l.olhar], yaw: yawAtrasDe(l.olhar) } : null;
+    },
     momento: (c, chegando) => {
       // Relógio parado: a luz do ANTES é a do DEPOIS.
       porMomento(c, chegando, 0);
@@ -1828,6 +1833,8 @@ const mundoMicro: MundoMicroView = {
   troncoAntigo: (x, z) => troncoAntigoEm(caidasDaJanela(), x, z),
   // Serra nova: abelha, borboleta, cigarra, rato e ave de chão no urzal; o canto deles vem junto.
   coberta: (x, z) => SERRA_VIVA.nova && serraEm(x, z, mapaJanela?.semente ?? 42) > 0.5,
+  // LC5: borboleta, abelha e grilo na clareira; esquilo, cigarra e rato no bosque; o canto vem junto.
+  relva: (x, z) => !!mapaJanela && naClareira(x, z, mapaJanela.semente),
   // R18: fugindo de um abalo, o bicho do chão procura a consulta única de esconder-se.
   abrigo: (x, z) => abrigoParaEsconder(x, z),
   // R18: o fogo queima quem está numa célula em chamas.
@@ -3113,6 +3120,28 @@ for (const [botao, nome, forma] of [['testeColina', 'LEVAR A UMA COLINA', 'colin
       corpo.olhar = v2(p.olhar[0], p.olhar[1]);
       rig.yaw = yawAtrasDe(p.olhar);
       b.textContent = `SERRA: ${NOME[parada]}${SERRA_VIVA.nova ? '' : ' · SERRA NOVA DESLIGADA'}`;
+    }, 60);
+  });
+}
+// LC5 (TELEPORTE › LUGARES): a mata em zonas, uma parada por toque, com a MATA EM ZONAS ligada ou não (para comparar).
+{
+  const NOME = { bosque: 'NO BOSQUE', borda: 'NA BORDA', clareira: 'NA CLAREIRA', trilha: 'NA TRILHA DE BICHO', velha: 'NA ÁRVORE VELHA' } as const;
+  let vez = 0;
+  document.getElementById('testeMataLugares')?.addEventListener('click', (ev) => {
+    const b = ev.currentTarget as HTMLElement;
+    if (!corpo || !mapaJanela) return;
+    b.textContent = 'MATA: PROCURANDO…';
+    setTimeout(() => {
+      if (!corpo || !mapaJanela) return;
+      const parada = PARADAS_DA_MATA[vez++ % PARADAS_DA_MATA.length], p = lugarDaMata(parada, mapaJanela.semente, paraCena(corpo.pos));
+      if (!p) {
+        b.textContent = `MATA: ${NOME[parada]} NÃO HÁ POR PERTO, TOQUE DE NOVO`;
+        return;
+      }
+      porNoPonto(p.x, p.z);
+      corpo.olhar = v2(p.olhar[0], p.olhar[1]);
+      rig.yaw = yawAtrasDe(p.olhar);
+      b.textContent = `MATA: ${NOME[parada]}${MATA_ZONAS.ligada ? '' : ' · MATA EM ZONAS DESLIGADA'}`;
     }, 60);
   });
 }
@@ -4556,6 +4585,7 @@ function quadroDoSom(dt: number, eventos: readonly string[], pausa: boolean): vo
       // No fundo da cratera a grama alta não é desenhada.
       somChao.capim = edicoesRelevo.length > 0 && fundoDeCratera(craterasAtuais(edicoesRelevo), r.x, r.z) ? 1 : crescerDaGramaEm(r.x, r.z);
       somChao.serapilheira = s?.serapilheira ?? 0;
+      somChao.piso = mapaJanela ? pisoDaMata(r.x, r.z, mapaJanela.semente) : null;
       somChao.lama = superficie ? superficie.lamaEm(r.x, r.z) : 0;
       return somChao;
     },

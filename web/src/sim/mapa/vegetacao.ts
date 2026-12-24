@@ -35,7 +35,7 @@ import { aguaComBordaEm, aguaFixaEm, alturaProcedural } from './relevo';
 import { pesosHabitat } from './habitat';
 import { LINHA_ARVORE_MONTANHA, pesoDaMontanha } from './montanha';
 import { biomaDaArvore, chanceDeArvore, porteNoAlto } from './flora_montanha';
-import { MAIS_ARVORE, MATA_ZONAS, VELHA, arvoreDaZona, arvoresNaZona, velhasNaArea, zonaEm } from './mata_zonas';
+import { MAIOR_A_VELHA, MAIS_ARVORE, MATA_ZONAS, VELHA, arvoreDaZona, arvoresNaZona, velhasNaArea, zonaEm } from './mata_zonas';
 import { porteDaArvore } from './porte';
 import { BASE_DA_F1, escolherArvoreF1, type EspecieF1 } from './flora_f1';
 
@@ -458,7 +458,7 @@ function vegetacaoNaArea(mapa: MapaGerado, semente: number, opcoes: OpcoesVegeta
             raio: 0.55 + hash2(wx, wz, SAL_RAIO) * 0.4,
             giro: hash2(wx, wz, SAL_GIRO) * TAU,
             tom: 0.85 + hash2(wx, wz, SAL_TOM) * 0.3,
-            ...comPorte(porteDaArvore(celula.bioma, especieF1 ?? especie, wx, wz, ax, az, semente, daZona?.portes), porteNoAlto(ax, az, semente)),
+            ...comPorte(porteDaArvore(celula.bioma, especieF1 ?? especie, wx, wz, ax, az, semente, daZona?.portes), porteNoAlto(ax, az, semente) * (velha ? MAIOR_A_VELHA : 1)),
           });
         }
       }

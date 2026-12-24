@@ -29,6 +29,8 @@ export interface ChaoSom {
   copa: number;
   /** R27: quantas vezes a grama do ponto cresceu (`crescerDaGramaEm`; ausente = 1). */
   capim?: number;
+  /** LC5: o chão da mata em zonas (`pisoDaMata`): vem depois da água, da neve, da lama e da pedra. */
+  piso?: 'terra' | 'folhas' | null;
 }
 
 export interface LimiaresPasso {
@@ -46,6 +48,7 @@ export function escolherPasso(c: Readonly<ChaoSom>, l: Readonly<LimiaresPasso>):
   if (c.neve >= l.neve) return 'neve';
   if (c.lama >= l.lama) return 'lama';
   if (c.rocha >= l.rocha && c.rocha >= c.campo && c.rocha >= c.mata) return 'pedra';
+  if (c.piso) return c.piso;
   if (c.serapilheira >= l.folhas_serapilheira || (c.copa >= l.folhas_copa && c.mata >= c.campo)) return 'folhas';
   if (c.terra > c.campo + c.mata) return 'terra';
   return 'grama';

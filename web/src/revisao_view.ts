@@ -82,6 +82,8 @@ export interface ContextoRevisao {
   montanha(nome: string): Pose | null;
   /** A parada do TELEPORTE › SERRA. */
   serra(nome: string): Pose | null;
+  /** A parada do TELEPORTE › MATA. */
+  mata(nome: string): Pose | null;
   /** Encerra a busca do TELEPORTE em curso. */
   parar(): void;
   /** Clima, relógio parado, chão e cheia da cena; `chegando`, também a poça e a cratera (a troca não mexe no terreno). */
@@ -210,6 +212,7 @@ export class Revisao {
         if (!p && est) p = { ...base, x: est.x, z: est.z, yaw: est.yaw };
         if (!p && c.montanha) p = ctx.montanha(c.montanha);
         if (!p && c.serra) p = ctx.serra(c.serra);
+        if (!p && c.mata) p = ctx.mata(c.mata);
         this.falhou = !p && !c.lugar;
         ctx.porPose(p ?? base);
         this.entrarEm(p || !c.lugar ? 'chegar' : 'procurar');

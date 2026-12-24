@@ -35,7 +35,7 @@ import { biomaDaMoita, folhaLargaNoAlto, moitaNoAlto, tortaPeloVento } from './m
 import { MALHA_GIESTA, PREFIXO_URZE, urzeDaCelula } from './urze';
 import { pedrasDaMontanha } from './mapa/pedras_montanha';
 import { pedrasDaSerra, peTirado, sobPedra } from './mapa/pedras_serra';
-import { TRONCO_DO_MARCO, chaoDaZona, motivosNaArea } from './mapa/mata_zonas';
+import { TRONCO_DO_MARCO, chaoDaZona, marcosNaArea } from './mapa/mata_zonas';
 import { SERRA_VIVA, serraPorCima } from './mapa/serra_viva';
 import { moitaDoAbrigo } from './mapa/serra_nova';
 import { ZIMBRO, zimbroDaCelula } from './zimbro';
@@ -1237,23 +1237,23 @@ export function planejarFlora(
   // --- LC5: o marco da clareira da mata (`sim/mapa/mata_zonas`): o tronco caído ou a pedra; a árvore velha é da vegetação ---
   if (densidadeSub > 0 && opcoes.alturaChao) {
     const chaoM = opcoes.alturaChao, doTronco = SUB_BOSQUE.find((s) => s.tipo === 'tronco_caido')!, caidos = malhasSub.get('tronco_caido') ?? [];
-    for (const n of motivosNaArea(mapa.origem[0] + margem, mapa.origem[1] + margem, mapa.origem[0] + mapa.largura - margem, mapa.origem[1] + mapa.altura - margem, mapa.semente)) {
+    for (const n of marcosNaArea(mapa.origem[0] + margem, mapa.origem[1] + margem, mapa.origem[0] + mapa.largura - margem, mapa.origem[1] + mapa.altura - margem, mapa.semente)) {
       const wx = Math.floor(n.x), wz = Math.floor(n.z);
       if (n.motivo === 'tronco' && caidos.length) {
         const malha = antigaDaEspecie(varianteNoBloco(caidos, wx, wz, VARIANTES_POR_BLOCO.tronco_caido), n.x, n.z, vegetacao.arvores, 'floresta', asset);
         const lugar = lugarNoChao(doTronco, malha, wx, wz, noChao);
         if (!lugar || lugar.ponte) continue;
-        const { x, z, giro } = lugar, escala = lugar.escala * TRONCO_DO_MARCO;
+        const { x, z, giro } = lugar, escala = lugar.escala * TRONCO_DO_MARCO * n.escala;
         itens.push({ tipo: 'tronco_caido', malha, x, y: chaoM(x, z) - 0.02, z, giro, escala: [escala, escala, escala], cor: 0.82 + 0.18 * hash2(wx, wz, SAL_SUB_COR), sombra: true, caida: 'antiga' });
         usadas.add(malha);
         contagens.tronco_caido++;
         subBosque++;
       } else if (n.motivo === 'pedra' && asset.meshes[`${PREFIXO_PEDRA.calhau}_0`]) {
         if (dentroDePoi(vegetacao.pois, n.x, n.z) || aguaComBordaEm(n.x, n.z, mapa.semente).borda > -1.6 || noParedao(n.x, n.z) || (crs.length && fundoDeCratera(crs, n.x, n.z))) continue;
-        const rocha = rochaDaBeira(n.x, n.z, mapa.semente), h = (q: number): number => hash2(wx, wz, SAL_LIMO + 40 + q), desenho = h(0) < 0.5 ? 0 : 1, escala = 0.75 + 0.45 * h(1);
+        const rocha = rochaDaBeira(n.x, n.z, mapa.semente), h = (q: number): number => hash2(wx, wz, SAL_LIMO + 40 + q), desenho = 0, escala = n.escala * (0.85 + 0.45 * h(1));
         const por = (forma: FormaPedra, x: number, z: number, e: number, alto: number, giro: number, afunda: number, qual: number, solta: boolean): void => {
           const malha = `${PREFIXO_PEDRA[forma]}_${2 * qual + rocha}`;
-          itens.push({ tipo: 'rocha', malha, x, y: (solta ? pisoDaMiuda(chaoM, x, z) : chaoM(x, z)) - 0.02 - afunda, z, giro, escala: [e, e * alto, e], cor: 1, sombra: e > 0.15, ...(solta ? { solta } : {}), tinta: tintaNaAgua(x, z, e, mapa.semente, rocha) });
+          itens.push({ tipo: 'rocha', malha, x, y: (solta ? pisoDaMiuda(chaoM, x, z) : chaoM(x, z)) - 0.02 - afunda, z, giro, escala: [e, e * alto, e], cor: 1, sombra: !solta && n.escala === 1, ...(solta ? { solta } : {}), tinta: tintaDaPedraDaAgua(rocha, { nivel: chaoM(x, z) + 0.6 * e, limo: 1 }) });
           usadas.add(malha);
           contagens.rocha++;
           subBosque++;

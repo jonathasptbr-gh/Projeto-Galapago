@@ -359,7 +359,7 @@ export class CenarioVivo {
     }
     const h = (n: number): number => hash2(i * 31 + n, k * 17 - n, this.semente ^ (SAL + 13));
     const raio = M.raio_mancha[0] + (M.raio_mancha[1] - M.raio_mancha[0]) * h(1);
-    const n = Math.max(1, Math.round((M.plantas[0] + (M.plantas[1] - M.plantas[0]) * h(2)) * fase.plantas_x * (florida ? 1.6 : 1)));
+    const n = Math.max(1, Math.round((M.plantas[0] + (M.plantas[1] - M.plantas[0]) * h(2)) * fase.plantas_x * (florida ? 2.6 : 1)));
     const plantas: Planta[] = [];
     let flor = false;
     for (let j = 0; j < n; j++) {
