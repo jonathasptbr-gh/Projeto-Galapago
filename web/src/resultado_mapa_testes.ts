@@ -1,9 +1,9 @@
 /**
  * A tela do resultado do MAPA DE TESTES, por cima do jogo, na volta do ensaio: os lugares do
- * pior ao melhor, o que mais custa, o calor e os engasgos, e um só botão que copia tudo
+ * pior ao melhor, o que mais custa, o calor e os engasgos, e os botões que copiam ou baixam tudo
  * (medidas, TESTE DE GPU, engasgos e registro). As linhas saem de `linhasDoResultado`, pura.
  */
-import { copiarTexto } from './copiar_baixar';
+import { baixarTexto, copiarTexto } from './copiar_baixar';
 import type { ResultadoMapa } from './mapa_testes_view';
 import { naoConclui, type CustoMedido, type EngasgosCorrida, type EtapaMedida } from './sim/mapa_testes';
 import type { Cor, Potencial } from './sim/potencial';
@@ -62,6 +62,14 @@ export function linhasDoResultado(r: ResultadoMapa): SecaoResultado[] {
 const ESTILO = 'position:fixed;inset:0;z-index:9999;overflow:auto;background:#10151a;color:#eef3f0;'
   + 'font:15px/1.5 system-ui,sans-serif;padding:max(16px,env(safe-area-inset-top)) 16px 24px;box-sizing:border-box';
 const BOTAO = 'display:block;width:100%;min-height:52px;margin:10px 0;border:0;border-radius:10px;font:600 17px system-ui,sans-serif';
+/** COPIAR e BAIXAR: lado a lado onde cabem, um sob o outro na tela estreita. */
+const BOTAO_PAR = `${BOTAO};flex:1 1 170px;width:auto;margin:0;background:#ffd166;color:#10151a`;
+
+/** O arquivo do BAIXAR: a versão do ensaio e a data e a hora do aparelho. */
+function nomeDoArquivo(versao: string, d: Date): string {
+  const dois = (v: number): string => String(v).padStart(2, '0');
+  return `galapago-mapa-testes-${versao}-${d.getFullYear()}-${dois(d.getMonth() + 1)}-${dois(d.getDate())}-${dois(d.getHours())}h${dois(d.getMinutes())}m${dois(d.getSeconds())}.json`;
+}
 
 /** Abre a tela; fechar volta ao jogo, que já está atrás. */
 export function mostrarResultadoDoMapa(r: ResultadoMapa): void {
@@ -82,12 +90,25 @@ export function mostrarResultadoDoMapa(r: ResultadoMapa): void {
   const energia = r.energia as { tela_hz?: number; economia?: string } | null;
   if (energia?.tela_hz) por('div', `melhor ritmo na tela: ${energia.tela_hz} quadros/s · economia de energia: ${energia.economia ?? '?'}`, 'opacity:.75');
   por('div', `${r.estado === 'fim' ? 'completo' : `interrompido (${String(r.motivo)})`} em ${Math.round(r.duracao_s / 6) / 10} min · versão ${String(r.versao)}`, 'opacity:.75');
-  const copiar = por('button', 'COPIAR RESULTADO', `${BOTAO};background:#ffd166;color:#10151a`);
+  const par = por('div', '', 'display:flex;flex-wrap:wrap;gap:8px;margin:10px 0');
+  const copiar = por('button', 'COPIAR RESULTADO', BOTAO_PAR);
   copiar.id = 'mapaTestesCopiar';
+  const baixar = por('button', 'BAIXAR RESULTADO', BOTAO_PAR);
+  baixar.id = 'mapaTestesBaixar';
+  par.append(copiar, baixar);
+  const tudo = (): string => JSON.stringify({ mapa_testes: r });
   copiar.addEventListener('click', () => {
-    void copiarTexto(JSON.stringify({ mapa_testes: r })).then((ok) => {
+    void copiarTexto(tudo()).then((ok) => {
       copiar.textContent = ok ? 'COPIADO: COLE NO CHAT' : 'NÃO COPIOU: TENTE DE NOVO';
     });
+  });
+  baixar.addEventListener('click', () => {
+    try {
+      baixarTexto(nomeDoArquivo(String(r.versao), new Date()), tudo(), 'application/json');
+      baixar.textContent = 'BAIXADO: VEJA EM DOWNLOADS';
+    } catch {
+      baixar.textContent = 'NÃO BAIXOU: USE O COPIAR';
+    }
   });
   for (const s of linhasDoResultado(r)) {
     por('div', s.titulo, 'margin-top:16px;font-weight:700;color:#ffd166');

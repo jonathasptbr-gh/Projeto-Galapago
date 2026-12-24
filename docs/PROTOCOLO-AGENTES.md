@@ -60,8 +60,7 @@ O guardião (`tools/docs.mjs`) diz a regra, o arquivo e a linha do que falta. A 
 
 O que é proibido está no [contrato](../AGENTS.md#regras-do-código).
 
-- Conferir o diff antes do commit.
-- Mudança alheia ou inesperada: parar e perguntar, não absorver nem descartar.
+- Conferir o diff antes do commit. Mudança alheia ou inesperada: parar e perguntar, não absorver nem descartar.
 - Conflito em pull ou push: mostrar o trecho e pedir decisão. Só no roadmap, vale o `main`, e a sessão edita as próprias linhas sem parar.
 
 ## Documentar
@@ -112,8 +111,7 @@ Mensagens ao operador, em português, marcadas no início:
 
 - **DECISÃO**: só o que o agente não pode escolher; numerada, com opções, a recomendada e o que acontece sem resposta. O operador responde numa linha ("1a 2b").
 - **ENTREGA**: até ~5 linhas: o que muda para o operador, a versão publicada ([como se calcula](guias/web.md#versão-do-jogo)), commit e link do jogo; onde ver só quando não é visível; risco só se for real e específico; achado ou sobra descartada, com o motivo, se houver.
-- **AVISO**: o que mudou o plano (atraso, bloqueio, limite de uso).
-- **ESTADO**: quadro geral, quando o operador pedir.
+- **AVISO**: o que mudou o plano (atraso, bloqueio, limite de uso). **ESTADO**: quadro geral, quando o operador pedir.
 
 Fora sempre: seção vazia, pedido óbvio ("teste no aparelho"), número que não muda decisão e repetição. O link do jogo vai sem debug; o PWA já está instalado, e o encaminhamento do link ao app depende do Android.
 
@@ -135,7 +133,9 @@ O que cada papel faz e quem abre sessões está no [contrato](../AGENTS.md#como-
 
 - **Gerência:** transforma itens em lotes, abre as sessões, recolhe os relatórios e arquiva. Junta o que chegou na rodada num só commit de roadmap. Mudança no contrato ou no protocolo chega ao operador como proposta, não como commit.
 - **Sessão limpa** (operador, sem perguntar): reler conversa longa é o maior gasto. A gerência troca de sessão quando fecha um ciclo (tema publicado, série de decisões, análise grande) ou perto de metade do contexto.
-  - **De trabalho:** a cada relato, olhar `context_usage` (`get_session`). Passou da metade, compactou, errou muito ou bateu no [teto](#reparar): sessão nova, a partir de um commit no ramo. Perto do fim, deixar terminar.
+  - **De trabalho:** trocar ao passar de 200 mil tokens ou 40 pontos (`context_usage` e `cost_usd` do `get_session`), compactar ou bater no [teto](#reparar). Ela se mede a cada commit, para nele e entrega a passagem; só segue se faltar apenas gate e entrega.
+  - **Dividir antes de abrir:** item que não cabe nisso (cenário, mundo, água) vira etapas escritas pela gerência, cada uma com aceite próprio, ramo que possa ser publicado (opção desligada, se preciso) e sessão nova.
+  - **Avaliação do ciclo** (operador): a cada reinício do limite de 5 h, a gerência marca o seguinte e abre uma sessão que mede as outras. Ajuste de método ela adota e põe à prova; contrato, metas e revisão seguem com o operador. Na troca, a gerência nova remarca.
 - **Direção:** aberta pelo operador ao lado da gerência, não acima: fecha o conceito com o operador antes de um item entrar na fila. O que ela fecha chega à gerência pelo operador.
 - Retoque no mesmo assunto, pouco depois da entrega e com contexto moderado, volta à sessão que fez o lote; com muito tempo, contexto grande ou outros lotes nos mesmos arquivos, sessão nova.
 
@@ -149,8 +149,8 @@ O prompt preenchido é efêmero: não vai ao repositório. Título (operador): `
 
 Executar só **<item>** do roadmap (docs/ROADMAP.md#<âncora>): <resultado aceitável>.
 Decisões já tomadas pelo operador: <...>. O que não presumir: <...>.
-Estado medido: HEAD <sha>, site serve <sha>, CI <verde/vermelho>, árvore <limpa/suja>.
-Confirmar com `tools/estado.sh --ci`: medição anterior não é verificação.
+Estado medido: HEAD <sha>, site serve <sha>, CI <verde/vermelho>; confirmar com `tools/estado.sh --ci`.
+A cada commit, medir-se (`get_session` sem id): 200 mil tokens, 40 pontos ou compactou, parar e passar adiante.
 
 Ler: AGENTS.md; protocolo §Começar, §Verificar, §Documentar, §Revisar,
 §Publicar; guia <sistema> §<seções>; <arquivos de código>. Não ler: acervo inteiro, material passado.
