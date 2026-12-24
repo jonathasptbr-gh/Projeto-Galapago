@@ -325,10 +325,11 @@ test('cenário preparado cruza a borda pelo loop e consome o prefetch real', asy
   // num commit só de docs): o laço limita o dt a 0,1 s por quadro e o trote
   // precisa de ~0,9 s de sim (80 px, rampa 0,3 s) até a borda — ~11
   // quadros. Com SwiftShader a 5–10 s/quadro, 60 s de relógio não davam.
+  // No run 1138 um quadro só levou 120 s: a troca aconteceu e os 180 s já tinham vencido.
   // A asserção não muda: só os passos reais disparam a troca.
   await expect.poll(() => page.evaluate(() => window.__GALAPAGO__.janela.origem), {
     message: 'Só os passos reais do corpo/main devem disparar a troca da janela',
-    timeout: 180_000,
+    timeout: 360_000,
   }).toEqual(scenario.target);
   // O registro sai numa fatia do quadro seguinte ao da troca, e um quadro do runner já levou 77 s: a mesma margem dela.
   await expect.poll(() => streaming.some((event) => event.tag === 'GALAPAGO_JANELA'
