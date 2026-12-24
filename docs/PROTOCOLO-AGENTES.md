@@ -143,7 +143,7 @@ O que cada papel faz e quem abre sessões está no [contrato](../AGENTS.md#como-
 
 Para quem abre (gerência ou operador). Na nuvem, `create_session` (mesmo ambiente e repositório) com o prompt abaixo; sem a ferramenta, o prompt vai na resposta, num bloco de código para copiar.
 Na troca, a passagem leva o que o roadmap não diz: promessas e perguntas em aberto ao operador, sessões vivas com id e ramo, erros já achados. A nova gerência avisa as sessões vivas do seu id e só então arquiva a anterior (`archive_session`); a de trabalho, quem arquiva é a gerência.
-O prompt preenchido é efêmero: não vai ao repositório.
+O prompt preenchido é efêmero: não vai ao repositório. Título (operador): `⭐ GERÊNCIA`, `🚀 Publicação`, `🧭 DIREÇÃO`, `🔨 <assunto> (<item>)`; parada, `💤`.
 ```md
 # Projeto Galápago — <item> (sessão nova)
 
