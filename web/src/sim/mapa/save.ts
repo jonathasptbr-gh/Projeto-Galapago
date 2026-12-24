@@ -30,7 +30,7 @@ export const VERSAO_SAVE = 2;
  * 6 (2026-12-24): a mata em zonas; as árvores mudam de lugar.
  * Edições de outro gerador não batem com o chão: quem carrega as descarta.
  */
-export const VERSAO_GERADOR = 6;
+export const VERSAO_GERADOR = 7;
 
 export type TipoEdicao = 'escavado' | 'arvore_removida';
 
