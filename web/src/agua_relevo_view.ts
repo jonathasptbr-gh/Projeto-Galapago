@@ -1633,6 +1633,8 @@ export function criarPocas(grupo: THREE.Object3D, opcoes: { orcamentoMs?: number
   let ultimaRegiao: RegiaoPocas | undefined;
   /** DO1: a lâmina, a cheia e o relevo com que a última malha foi feita, e a idade dela (s). */
   let daMalha = new Float32Array(0), cheiaDaMalha = 0, selosDaMalha: unknown = null, idade = 0;
+  /** DO1: a lâmina andou e a malha ainda não: ela se refaz na idade, mesmo com a água já parada. */
+  let devendo = false;
   const mesmaRegiao = (a?: RegiaoPocas, b?: RegiaoPocas): boolean =>
     a === b || (!!a && !!b && a.x0 === b.x0 && a.z0 === b.z0 && a.x1 === b.x1 && a.z1 === b.z1);
   /**
@@ -1664,6 +1666,7 @@ export function criarPocas(grupo: THREE.Object3D, opcoes: { orcamentoMs?: number
     cheiaDaMalha = agua.sobeCheia;
     selosDaMalha = selosDe(mapa);
     idade = 0;
+    devendo = false;
   };
   const avancar = (): void => {
     if (!obra) return;
@@ -1736,9 +1739,12 @@ export function criarPocas(grupo: THREE.Object3D, opcoes: { orcamentoMs?: number
       const mudou = relaxarProfundidade(visual, agua.agua, acumulado, agua.rios);
       if (mudou > 0) versaoVisual++;
       acumulado = 0;
-      if (mudou === 0 && ultimaVersao === agua.versao && !novaRegiao) return;
+      if (mudou === 0 && ultimaVersao === agua.versao && !novaRegiao && !devendo) return;
       if (OTIM.pocasPorMudanca && !novaRegiao && idade < IDADE_POCAS && agua.sobeCheia === cheiaDaMalha
-        && selosDe(mapa) === selosDaMalha && !mudouPocas(daMalha, visual, agua.largura, regiao)) return;
+        && selosDe(mapa) === selosDaMalha && !mudouPocas(daMalha, visual, agua.largura, regiao)) {
+        devendo = true;
+        return;
+      }
       // N2: janela seca (nenhuma profundidade desenhada passa do limiar) e a
       // malha já vazia: a nova também sairia vazia. Só a memória anda.
       if ((mesh.geometry.getAttribute('position')?.count ?? 0) === 0 && !temPoca(visual)) {

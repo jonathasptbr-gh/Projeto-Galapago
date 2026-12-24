@@ -160,6 +160,15 @@ describe('A7b — malha das poças: cache e profundidade visual', () => {
     // Uma célula seca que enche.
     expect([anda(0.03, 2), anda(0.03, 2)]).toContain(true);
     for (let k = 0; k < 60; k++) anda(0.03, 2);
+    // Uma mudança miúda só, e a água para: a malha sai na hora (idade vencida), no meio da relaxação, e o resto dela chega na idade seguinte.
+    let ultima = 0;
+    g.definirAgua({ x: 2, y: 4 }, 0.0305);
+    for (let k = 0; k < 20; k++) {
+      const antes = malha.geometry;
+      pocas.atualizar(g, mapa, INTERVALO_POCAS, regiao);
+      ultima += +(malha.geometry !== antes);
+    }
+    expect(ultima).toBe(2);
     // Mudança miúda e contínua: no máximo a idade.
     let refez = 0;
     for (let k = 0; k < 20; k++) refez += +anda(0.03 + (k % 2) * 0.0008, 2);
