@@ -13,7 +13,7 @@
  *
  * É chamada no INSTANTE da troca (não no preparo da janela seguinte): o que o
  * animal fez enquanto o preparo esperava também atravessa. Pura: sem DOM e sem
- * `three`; só lê a anterior e escreve na nova (nenhuma referência é mantida).
+ * `three`; põe o chão da anterior em dia (`Superficie`), lê o resto e escreve na nova (nenhuma referência é mantida).
  */
 
 import type { Agua } from './agua';
