@@ -635,8 +635,7 @@ describe('PT1: a travessia de pedras', () => {
     }
   });
 
-  it('cada travessia sai de um chunk só, e o TELEPORTE › MONTANHA a põe junto da margem, no seco e virada para a outra', () => {
-    for (const s of SEMENTES) {
+  it.each(SEMENTES)('semente %i: cada travessia sai de um chunk só, e o TELEPORTE › MONTANHA a põe junto da margem, no seco e virada para a outra', (s) => {
       const todas = travessias(s), t = todas[0], x = Math.floor(t.pedras[0].x / 16) * 16, z = Math.floor(t.pedras[0].z / 16) * 16;
       let vezes = 0;
       for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) vezes += colisoresDasTravessias(x + 16 * i, z + 16 * j, 16, s).filter((c) => c.ax === t.margens[0][0]).length;
@@ -648,6 +647,5 @@ describe('PT1: a travessia de pedras', () => {
       expect(aguaFixaEm(p.x, p.z, s)).toBeNull();
       MONTANHA.ligada = false;
       expect(colisoresDasTravessias(x, z, 16, s)).toEqual([]);
-    }
-  }, 30_000);
+  });
 });

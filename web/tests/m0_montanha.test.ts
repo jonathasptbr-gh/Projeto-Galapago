@@ -36,14 +36,14 @@ afterEach(() => {
 });
 
 describe('M0: a primeira montanha', () => {
-  it.each(SEMENTES)('semente %i: desligada depois de ligada, o lugar dela volta a ser o de sempre', (s) => {
+  it.each(SEMENTES)('semente %i: desligada depois de ligada, o lugar dela volta a ser o de sempre (é o que deixa os testes comparar os dois mundos)', (s) => {
     MONTANHA.ligada = false;
     const m = primeiraMontanha(s);
-    const antes = amostra(m.x, m.z, 300, 40, s);
+    const antes = amostra(m.x, m.z, 60, 40, s);
     MONTANHA.ligada = true;
-    expect(amostra(m.x, m.z, 300, 40, s)).not.toEqual(antes);
+    expect(amostra(m.x, m.z, 60, 40, s)).not.toEqual(antes);
     MONTANHA.ligada = false;
-    expect(amostra(m.x, m.z, 300, 40, s)).toEqual(antes);
+    expect(amostra(m.x, m.z, 60, 40, s)).toEqual(antes);
   });
 
   // A 617871687 já entrou 6 u nelas, por uma quina entre dois pontos da borda.

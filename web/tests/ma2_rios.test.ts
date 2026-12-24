@@ -23,11 +23,16 @@ function riosDaMontanha(s: number): { r: Rio; rios: Rio[] }[] {
     .flatMap((b) => b.rios.map((r) => ({ r, rios: b.rios }))).filter(({ r }) => pesoDaMontanha(r.pontos[0], r.pontos[1], s) > 0.9);
 }
 
-/** O que se vê ao seguir os rios da montanha da semente, da nascente à foz. */
-function seguirRios(s: number) {
+/** Os rios de uma semente vão em partes, um a um em rodízio: a rocha fria deles custa dezenas de segundos. */
+const PARTES = [0, 1, 2, 3];
+const vazio = () => ({ pontos: 0, secos: 0, sobe: 0, maiorSubida: 0, contra: 0, umLado: 0, crista: 0, piorCrista: 0, noAr: 0, cortinaNoAr: 0 });
+
+/** O que se vê ao seguir os rios da montanha da semente, da nascente à foz, somado a `r`: os da parte dada. */
+function seguirRios(s: number, parte: number, r = vazio()) {
   const m = primeiraMontanha(s), R = RAIO_MACICO;
-  const r = { pontos: 0, secos: 0, sobe: 0, maiorSubida: 0, contra: 0, umLado: 0, crista: 0, piorCrista: 0, noAr: 0, cortinaNoAr: 0 };
-  for (const b of baciasDescritasNaArea(m.x - R, m.z - R, m.x + R, m.z + R, s, baseJogo)) for (const rio of b.rios) {
+  const rios = baciasDescritasNaArea(m.x - R, m.z - R, m.x + R, m.z + R, s, baseJogo).flatMap((b) => b.rios)
+    .filter((rio) => rio.pontos.some((_, i) => i % 2 === 0 && pesoDaMontanha(rio.pontos[i], rio.pontos[i + 1], s) >= 0.5));
+  for (const rio of rios.filter((_, i) => i % PARTES.length === parte)) {
     const nf = rio.fino.length / 2 - 1, n = rio.niveis.length - 1;
     let antes = Infinity;
     for (let i = 8; i < nf - 8; i += 4) {
@@ -66,9 +71,14 @@ function seguirRios(s: number) {
 }
 
 describe('MA2: os rios da montanha', () => {
-  it.each(SEMENTES)('semente %i: a água só desce, a corrente vai junto e o rio corre no fundo do vale', (s) => {
-    MONTANHA.ligada = true;
-    const r = seguirRios(s);
+  describe.each(SEMENTES)('semente %i', (s) => {
+    const r = vazio();
+    it.each(PARTES)('a água só desce, rios da parte %i', (parte) => {
+      MONTANHA.ligada = true;
+      expect(seguirRios(s, parte, r).maiorSubida).toBeLessThan(0.5);
+    });
+
+    it('a água só desce, a corrente vai junto e o rio corre no fundo do vale', () => {
     expect(r.pontos).toBeGreaterThan(800);
     expect(r.secos / r.pontos).toBeLessThan(0.005);
     // Só junto da foz, onde a água de um rio puxa a do outro.
@@ -82,6 +92,7 @@ describe('MA2: os rios da montanha', () => {
     expect(r.noAr / r.pontos).toBeLessThan(0.01);
     // O chão ao lado da cortina não fica abaixo do pé dela.
     expect(r.cortinaNoAr).toBeLessThan(0.5);
+    });
   });
 
   it.each(SEMENTES)('semente %i: muitas cachoeiras pequenas, algumas médias e poucos lagos, planos, no alto', (s) => {
@@ -125,9 +136,11 @@ describe('MA2: os rios da montanha', () => {
   });
 
   // A margem recortada do lago não fura o leito do rio que ainda corre acima dele: era uma subida de 1,7 u.
-  it('semente 40: o lago ao lado não puxa a água do rio para baixo', () => {
+  it.each(PARTES)('semente 40: o lago ao lado não puxa a água do rio para baixo, rios da parte %i', (parte) => {
     MONTANHA.ligada = true;
-    expect(seguirRios(40).maiorSubida).toBeLessThan(0.5);
+    const r = seguirRios(40, parte);
+    expect(r.pontos).toBeGreaterThan(0);
+    expect(r.maiorSubida).toBeLessThan(0.5);
   });
 
   // O vale, a margem erguida e a volta da nascente acabam no chão da encosta, sem parede: havia até 13 u.

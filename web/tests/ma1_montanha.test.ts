@@ -135,12 +135,19 @@ describe('MA1: o que muda na regra', () => {
     return { mundo, em: (a, b) => v2((a - ox) * 32, (b - oz) * 32) };
   };
 
-  it('do alto do gigante não se pula ao pé; num degrau de até 6 u, sim', () => {
+  it('do alto do gigante não se pula ao pé', () => {
     MONTANHA.ligada = true;
     const [pe, borda] = lugaresDaMontanha(42), { mundo, em } = janela(pe.x, pe.z, 42);
     const a = em(borda.x, borda.z), b = em(pe.x, pe.z);
     expect(mundo.alturaEm(a) - mundo.alturaEm(b)).toBeGreaterThan(REGRA_MONTANHA.puloDesce);
     expect(mundo.pousoValido(a, b, SUPERFICIE)).toBe(false);
+    // Desligada, o pulo desce qualquer altura, como sempre.
+    MONTANHA.ligada = false;
+    expect(mundo.pousoValido(a, b, SUPERFICIE)).toBe(true);
+  });
+
+  it('num degrau de até 6 u se pula', () => {
+    MONTANHA.ligada = true;
     // Um par de pontos do patamar com 2 a 6 u de diferença, os dois em chão largo (nem toda semente tem um junto do pé).
     let achou = 0;
     const s = 99, [pe2] = lugaresDaMontanha(s), outra = janela(pe2.x, pe2.z, s);
@@ -158,9 +165,6 @@ describe('MA1: o que muda na regra', () => {
       break;
     }
     expect(achou).toBe(1);
-    // Desligada, o pulo desce qualquer altura, como sempre.
-    MONTANHA.ligada = false;
-    expect(mundo.pousoValido(a, b, SUPERFICIE)).toBe(true);
   });
 
   it('entre 6 e 12 u também não, onde não se desce a pé: o limite é o da regra', () => {
