@@ -14,15 +14,40 @@ function parada(chao: ((x: number, z: number) => number) | null, fx: number, fz:
 describe('BG2: o corpo se deita na encosta', () => {
   const rampa = (g: number) => (x: number): number => Math.tan((g * Math.PI) / 180) * x;
 
-  it('sobe com a frente erguida, desce com ela baixa e de lado tomba para o chão', () => {
+  it('sobe com a frente erguida, desce com ela baixa e de lado fica quase a prumo, com as patas no chão', () => {
     for (const g of [20, 45, 65]) {
       expect(graus(parada(rampa(g), 1, 0).frente)).toBeCloseTo(g, 1);
       expect(graus(parada(rampa(g), -1, 0).frente)).toBeCloseTo(-g, 1);
       // Olhando para -z a direita é +x, o lado alto.
       const l = parada(rampa(g), 0, -1);
-      expect(graus(l.lado)).toBeCloseTo(g, 1);
+      expect(graus(l.lado)).toBeGreaterThan(0);
+      expect(graus(l.lado)).toBeLessThan(g <= 45 ? 10 : 20);
       expect(l.frente).toBeCloseTo(0, 6);
       expect(parada(rampa(g), 0, 1).lado).toBeCloseTo(-l.lado, 6);
+      // As pernas recebem a rampa inteira, e ela agacha para a de baixo alcançar.
+      expect(l.chao.x).toBeCloseTo(Math.tan((g * Math.PI) / 180), 3);
+      expect(l.chao.z).toBeCloseTo(0, 6);
+      expect(l.sobe).toBeLessThan(-0.02);
+      expect(parada(rampa(g), 1, 0).sobe).toBeCloseTo(0, 6);
+    }
+  });
+
+  it('na diagonal mistura os dois: girando na encosta, nem o corpo nem as patas saltam', () => {
+    for (const g of [25, 45, 65]) {
+      let antes: InclinacaoDoCorpo | null = null, maior = 0;
+      for (let a = 0; a <= 360; a += 2) {
+        const r = (a * Math.PI) / 180, i = parada(rampa(g), Math.cos(r), Math.sin(r));
+        expect(i.chao.x).toBeCloseTo(Math.tan((g * Math.PI) / 180), 3);
+        if (antes) maior = Math.max(maior, Math.abs(graus(i.frente - antes.frente)), Math.abs(graus(i.lado - antes.lado)), 100 * Math.abs(i.sobe - antes.sobe), 20 * Math.abs(i.chao.afasta - antes.chao.afasta));
+        antes = i;
+      }
+      // Com 2° de rumo, a pose muda poucos graus (cm, no agachar).
+      expect(maior).toBeLessThan(5);
+      const d = parada(rampa(g), 1, -1), l = parada(rampa(g), 0, -1);
+      expect(d.frente).toBeGreaterThan(0.2);
+      expect(graus(d.frente)).toBeLessThan(g);
+      expect(d.lado).toBeGreaterThan(0);
+      expect(d.lado).toBeLessThan(l.lado);
     }
   });
 
@@ -48,7 +73,7 @@ describe('BG2: o corpo se deita na encosta', () => {
           const px = t.de.x / PX + dx * d, pz = t.de.y / PX + dz * d;
           i.quadro(DT, chao, px, pz, dx, dz, 1);
           for (const a of [0.31, -0.18]) {
-            const e = a * Math.cos(i.frente), erro = Math.abs(chao(px, pz) + i.sobe + a * Math.sin(i.frente) - chao(px + dx * e, pz + dz * e));
+            const e = a * Math.cos(i.frente), erro = Math.abs(chao(px, pz) + i.sobe + i.chao.acima + a * Math.sin(i.frente) - chao(px + dx * e, pz + dz * e));
             pior = Math.max(pior, erro);
             soma += erro;
             n++;

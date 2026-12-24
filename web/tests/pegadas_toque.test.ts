@@ -10,7 +10,8 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone as clonarEsqueleto } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { describe, expect, it } from 'vitest';
-import { andarModelo, criarLeitorPatas, ritmoDoLobo, toqueDoLeitor, trajetoReto, type QuadroTrajeto } from '../src/patas_lobo';
+import { andarModelo, criarLeitorPatas, pousosAVista, ritmoDoLobo, toqueDoLeitor, trajetoReto, type QuadroTrajeto } from '../src/patas_lobo';
+import { InclinacaoDoCorpo } from '../src/sim/inclina_corpo';
 import { porteDoLobo } from '../src/sim/necessidades';
 import {
   CLIPE_LOBO_GALOPE,
@@ -67,6 +68,102 @@ function intervalos(marcas: { x: number; pata: number; cx: number }[], de: numbe
     return xs.slice(1).map((x, k) => x - xs[k]);
   });
 }
+
+describe('B101 — de lado na encosta as pernas compensam', () => {
+  const osso = (w: Awaited<ReturnType<typeof lobo>>, n: string) => new THREE.Vector3().setFromMatrixPosition(w.root.getObjectByName(n)!.matrixWorld);
+  /** De quadril a tornozelo (u): dianteiras e traseiras, esquerda e direita. */
+  const pernas = (w: Awaited<ReturnType<typeof lobo>>) => ['FrontUpperLegL IKFrontLegL', 'FrontUpperLegR IKFrontLegR', 'BackUpperLegL IKBackLegL', 'BackUpperLegR IKBackLegR']
+    .map((p) => { const [a, b] = p.split(' '); return osso(w, a).distanceTo(osso(w, b)); });
+  /** O lobo parado, olhando para (fx, fz), na rampa que sobe para +x. */
+  async function naRampa(g: number, fx: number, fz: number, porte = 1, quadros = 30) {
+    const w = await lobo(), t = Math.tan((g * Math.PI) / 180), i = new InclinacaoDoCorpo(), patas = w.patas!;
+    w.root.scale.multiplyScalar(porte);
+    w.setClip('Idle');
+    for (let k = 0; k < quadros; k++) {
+      i.quadro(DT, (x) => t * x, 0, 0, fx, fz, porte);
+      w.root.position.set(0, i.sobe - w.foot * porte, 0);
+      w.root.rotation.set(-i.frente, Math.PI + Math.atan2(-fx, -fz), -i.lado, 'YXZ');
+      patas.soltar();
+      w.mixer.update(DT);
+      patas.ler();
+      patas.fixar(new Float64Array(8), i.chao);
+    }
+    // A distância de cada pata ao chão, pela perpendicular.
+    const chao = patas.ler().map((_, k) => {
+      const n = PES[k], p = osso(w, n).add(osso(w, `${n}_end`)).multiplyScalar(0.5);
+      return (p.y - t * p.x) * Math.cos((g * Math.PI) / 180);
+    });
+    return { w, chao, pernas: pernas(w) };
+  }
+  const PES = ['FFL', 'FFR', 'FFBL', 'FFBR'];
+
+  it('as quatro patas pisam no chão, a perna de cima dobra e a de baixo fica esticada', async () => {
+    for (const porte of [1, 0.5]) {
+      const plano = await naRampa(0, 0, -1, porte);
+      for (const g of [20, 45, 70]) {
+        // Olhando para -z a direita (1 e 3) é o lado alto.
+        const r = await naRampa(g, 0, -1, porte);
+        r.chao.forEach((h, k) => expect(Math.abs(h - plano.chao[k])).toBeLessThan(0.012 * porte));
+        for (const k of [0, 2]) {
+          expect(r.pernas[k + 1]).toBeLessThan(r.pernas[k] - 0.03 * porte);
+          expect(r.pernas[k]).toBeGreaterThan(plano.pernas[k] - 0.02 * porte);
+        }
+      }
+      // Na diagonal também pisam.
+      const d = await naRampa(45, 1, -1, porte);
+      d.chao.forEach((h, k) => expect(Math.abs(h - plano.chao[k])).toBeLessThan(0.012 * porte));
+    }
+  });
+
+  it('na parede as patas se juntam sob o corpo, com a sola deitada no chão', async () => {
+    const afasta = (w: Awaited<ReturnType<typeof lobo>>) => Math.abs(osso(w, 'FFL').x - osso(w, 'FFR').x);
+    const plano = await naRampa(0, 0, -1), manso = await naRampa(20, 0, -1), parede = await naRampa(70, 0, -1);
+    expect(afasta(manso.w)).toBeGreaterThan(0.85 * afasta(plano.w));
+    expect(afasta(parede.w)).toBeLessThan(0.5 * afasta(plano.w));
+    // O giro da pata, da pose do plano à da encosta de 45°, é o do chão.
+    const q = (w: Awaited<ReturnType<typeof lobo>>) => w.root.getObjectByName('FFR')!.getWorldQuaternion(new THREE.Quaternion());
+    const giro = q((await naRampa(45, 0, -1)).w).multiply(q(plano.w).invert());
+    const normal = new THREE.Vector3(0, 1, 0).applyQuaternion(giro);
+    expect(normal.angleTo(new THREE.Vector3(-1, 1, 0))).toBeLessThan(0.03);
+  });
+
+  it.each([30, 45, 55])('andando de lado a %i°, o joelho não fecha, a perna alcança e a marca fica debaixo da pata', async (g) => {
+    const w = await lobo(), t = Math.tan((g * Math.PI) / 180), i = new InclinacaoDoCorpo(), patas = w.patas!, toque = toqueDoLeitor(patas);
+    // A perna toda esticada, medida na pose de descanso.
+    const OSSOS = [['FrontUpperLegL', 'FrontLowerLegL', 'IKFrontLegL'], ['FrontUpperLegR', 'FrontLowerLegR', 'IKFrontLegR'], ['BackUpperLegL', 'BackLowerLegL', 'IKBackLegL'], ['BackUpperLegR', 'BackLowerLegR', 'IKBackLegR']];
+    const inteira = OSSOS.map(([c, b, a]) => osso(w, c).distanceTo(osso(w, b)) + osso(w, b).distanceTo(osso(w, a)));
+    w.setClip('Walk');
+    let joelho = 9, solta = 0, longe = 0, marcas = 0;
+    for (let k = 0; k < 180; k++) {
+      const z = -PASSO * DT * k;
+      i.quadro(DT, (x) => t * x, 0, z, 0, -1, 1);
+      w.root.position.set(0, i.sobe - w.foot, z);
+      w.root.rotation.set(-i.frente, Math.PI, -i.lado, 'YXZ');
+      w.setMarcha(ritmoDoLobo('Walk', PASSO));
+      patas.soltar();
+      w.mixer.update(DT);
+      const pousos = toque.amostrar(patas.ler(), DT, PASSO, -Math.PI / 2);
+      patas.fixar(toque.desvio, i.chao);
+      const pes = patas.ler();
+      for (const p of pousosAVista(patas, pousos)) { marcas++; longe = Math.max(longe, Math.hypot(p.x - pes[p.pata].x, p.z - pes[p.pata].z)); }
+      OSSOS.forEach(([c, b, a], n) => {
+        const A = osso(w, c), B = osso(w, b), C = osso(w, a);
+        joelho = Math.min(joelho, A.clone().sub(B).angleTo(C.clone().sub(B)));
+        solta = Math.max(solta, A.distanceTo(C) / inteira[n]);
+      });
+    }
+    expect(joelho).toBeGreaterThan(0.55);
+    expect(solta).toBeLessThan(1.04);
+    expect(marcas).toBeGreaterThan(8);
+    expect(longe).toBeLessThan(1e-6);
+  });
+
+  it('parada, a pose não anda de um quadro para o outro: o soltar desfaz o fixar', async () => {
+    const a = await naRampa(45, 0, -1, 1, 60), b = await naRampa(45, 0, -1, 1, 61);
+    a.chao.forEach((h, k) => expect(b.chao[k]).toBeCloseTo(h, 4));
+    a.pernas.forEach((l, k) => expect(Math.abs(b.pernas[k] - l)).toBeLessThan(0.002));
+  });
+});
 
 describe('BG2 — na encosta as patas seguem o plano do corpo', () => {
   it('inclinada, cada pata tem a altura de no plano, e a trava a leva ao longo do chão', async () => {

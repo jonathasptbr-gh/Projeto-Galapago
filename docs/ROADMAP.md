@@ -6,7 +6,7 @@ Lista única do que fazer, só com o vivo; é a tela do operador. O método est�
 
 - **Prioridade:** a meta de folga. O operador roda o MAPA DE TESTES no aparelho; a DO1 corta o que ele mostrar. Agora: a água na tempestade, o chão da montanha e os engasgos da corrida.
 - **Em andamento:** montanha de pedra fixa (MA4), que a sessão de publicação (PB1) põe no ar.
-- **Próximas, com o sim do operador:** criatura (B101 e depois ES1), água da montanha (R47 e R48, por imagens), FL1 com B100. **Em seguida:** LC5b, R46, SM1 e FC1.
+- **Próximas, com o sim do operador:** criatura (ES1), água da montanha (R47 e R48, por imagens), FL1 com B100. **Em seguida:** LC5b, R46, SM1 e FC1.
 - **Depois, nesta ordem (operador):** barrancos com volume (RT8b), LC6, LC7, LC9 e LC12, LC17, LC13 a LC16, AC11b e AC9b.
 - **Varredura de prova**, uma vez, por volta de 2027-01-22, até US$ 50: as áreas que mais mudaram, revisadas por inteiro, com quem tente derrubar cada achado. Limpo: bem menos que 3 achados por mil linhas e nenhum tipo que o gate barra. Erro repetido: trocar a regra que falhou, não somar outra.
 - A gerência abre até **4 sessões de trabalho** ao mesmo tempo, e de preferência 2 ou 3, em áreas separadas (operador). Só não conta a parada na fila de publicação. Publicação em conjunto, uma ou duas por dia; conserto urgente sai na hora.
@@ -31,8 +31,8 @@ Os relatados pelo operador e os defeitos que as sessões acham; cada um sai da t
 | B84 | rio em cima de crista: resta só na coroa em volta da montanha (505 a 541 u do cume, onde nem o acerto dela nem o do relevo novo valem), 0 a 6 trechos por semente, o pior com 1,6 u: semente 7, de (55, 828) a (75, 863); com MONTANHA DE PEDRA ligada, corrigido: a linha sai quando ela for fixada | água, relevo | aberto |
 | B99 | na chuva, a casca de lama sobe 5 cm sobre o chão inteiro: cobre o verde entre os fios da grama e alisa a terra da trilha; ler a máscara de grama ali e nas pegadas. Muda a chuva no jogo todo: fotos antes | clima, desenho | aberto |
 | B100 | a folha que o vento do pulo levanta sai com cor diferente da grama e das folhas do lugar (operador); devia ler a cor dali, com bioma, mancha e estação | clima, flora | aberto |
-| B101 | andando de lado numa encosta, o corpo tomba com o chão, como aranha na parede (operador): de frente ele segue a subida; de lado fica quase a prumo, e as pernas compensam, a de cima dobrada e a de baixo esticada | criatura | aberto |
 | B102 | travadas: o cenário vivo (`vida_cenario`) prepara plantas e bichos num quadro só ao trocar de janela e ao voltar ao jogo; e o salto para a montanha congela na câmera e nele. Repartir em quadros ou levar ao Worker | desempenho | aberto; o salto, na MA4 |
+| B103 | a perna da filhote estica como elástico ao andar, também no plano, e mais na encosta (visto em ensaio, com meio porte): o ritmo do clipe e o limite da trava da pata (`trava_max`) não seguem o porte | criatura | aberto |
 
 ## Esqueleto — o jogo em versão crua (Agora)
 
