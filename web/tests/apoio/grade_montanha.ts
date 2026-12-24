@@ -3,7 +3,7 @@
  * a regra de andar, pular e cair (`sim/mundo.ts`): o que é penhasco, se o cume
  * se alcança a pé e onde a criatura ficaria presa.
  */
-import { REGRA_MONTANHA, REGRA_RELEVO } from '../../src/sim/mundo';
+import { REGRA_MONTANHA, REGRA_RELEVO, recantoDaMontanha } from '../../src/sim/mundo';
 import { CONTATO_PADRAO } from '../../src/sim/contato';
 import { chaveDoMundo } from '../../src/sim/mapa/montanha';
 import { alturaProcedural } from '../../src/sim/mapa/relevo';
@@ -97,7 +97,7 @@ export function gradeDaMontanha(semente: number, m: { x: number; z: number }): G
     }
     return { de, tam };
   };
-  const { de, tam } = areas(chao), livre = areas(semPedra), basta = REGRA_MONTANHA.recanto * 8;
+  const { de, tam } = areas(chao), livre = areas(semPedra), basta = recantoDaMontanha() * 8;
   const alto = (i: number, j: number): number => (H[j * n + i] + H[(j + 1) * n + i + 1] + H[j * n + i + 1]) / 3;
   // A folga em volta do pouso (`Mundo.noRecanto`): o chão ligado a ele, sem as pedras.
   const folgas = new Map<number, boolean>(), rf = REGRA_MONTANHA.folgaRaio * 2;

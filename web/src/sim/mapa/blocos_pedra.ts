@@ -94,10 +94,13 @@ export function altoDoBloco(planos: readonly Plano[], x: number, z: number): num
   return teto > piso ? teto : -Infinity;
 }
 
-/** O quanto (u) o ponto está dentro do bloco; negativo fora. */
-export function dentroDoBloco(planos: readonly Plano[], p: V3): number {
+/** O quanto (u) o ponto está dentro do bloco; negativo fora. A conta para quando já não passa de `piso`. */
+export function dentroDoBloco(planos: readonly Plano[], p: V3, piso = -Infinity): number {
   let q = Infinity;
-  for (const { n, d } of planos) q = Math.min(q, d - ponto(n, p));
+  for (let i = 0; i < planos.length && q > piso; i++) {
+    const { n, d } = planos[i], falta = d - n[0] * p[0] - n[1] * p[1] - n[2] * p[2];
+    if (falta < q) q = falta;
+  }
   return q;
 }
 

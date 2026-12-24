@@ -11,7 +11,7 @@ import { sal } from './campo';
 import { naFaixa } from '../rng';
 import { TAU } from '../vec';
 import { abrirPassagens, naPassagem, type Passagem } from './passagens_montanha';
-import { caminhoEm, caminhosDaMontanha, pedraEm } from './montanha_pedra';
+import { type Caminho, caminhoEm, caminhosDaMontanha, pedraEm, receberCaminhos } from './montanha_pedra';
 import { PAREDOES_NOVOS } from './relevo_opcao';
 import { granitoEm, type DivisaDasRochas } from './rochas_montanha';
 import { hash2, ruidoValor, smoothstep } from './ruido';
@@ -102,7 +102,7 @@ export interface LongeDaAgua {
 interface Rampa { rumo: number; fase: number; altura: Float64Array }
 
 /** O plano dos paredões de uma montanha: as rampas, os gigantes, a divisa das duas rochas e as passagens abertas nos degraus. */
-export interface Plano { rampas: readonly Rampa[]; gigantes: readonly Gigante[]; divisa: DivisaDasRochas; passagens: readonly Passagem[] }
+export interface Plano { rampas: readonly Rampa[]; gigantes: readonly Gigante[]; divisa: DivisaDasRochas; passagens: readonly Passagem[]; caminhos?: readonly Caminho[] }
 
 const memoPlano = new Map<number, Plano>();
 let ultimoMundo = Number.NaN;
@@ -116,8 +116,8 @@ function planoDosParedoes(semente: number, longe: LongeDaAgua): Plano {
     const rampas = criarRampas(semente, longe);
     const gigantes = criarGigantes(semente, longe, rampas);
     const sem: Plano = { rampas, gigantes, divisa: criarDivisa(semente, gigantes), passagens: [] }, m = primeiraMontanha(semente);
-    // Na montanha de pedra os caminhos já ligam tudo.
-    p = PAREDOES_NOVOS.ligada ? sem : { ...sem, passagens: abrirPassagens(m.x, m.z, RAIO_MACICO, {
+    // Na montanha de pedra os caminhos já ligam tudo, e o patamar sem volta a regra do pulo recusa.
+    p = PAREDOES_NOVOS.ligada ? { ...sem, caminhos: caminhosDaMontanha(semente, longe) } : { ...sem, passagens: abrirPassagens(m.x, m.z, RAIO_MACICO, {
       com: (x, z, passagens) => longe.chao(x, z, semente) + calcularParedao(m, x, z, semente, longe, { ...sem, passagens }),
       liso: (x, z) => longe.chao(x, z, semente),
       dentro: (x, z) => somaDaMontanha(x, z, semente) > SOBE_DEGRAU[0],
@@ -138,7 +138,9 @@ function guardarPlano(mundo: number, p: Plano): void {
 export const planoDaMontanha = planoDosParedoes;
 /** Recebe o plano que outra thread já fez. */
 export function receberPlano(semente: number, p: Plano): void {
-  if (!memoPlano.has(chaveDoMundo(semente))) guardarPlano(chaveDoMundo(semente), p);
+  if (memoPlano.has(chaveDoMundo(semente))) return;
+  if (p.caminhos) receberCaminhos(semente, p.caminhos);
+  guardarPlano(chaveDoMundo(semente), p);
 }
 
 /** O rumo (rad) da rampa a `r` u do cume: serpenteia. */

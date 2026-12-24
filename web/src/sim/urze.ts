@@ -111,7 +111,7 @@ const CAMPO_ALTO: readonly [number, number] = [0.02, 0.25];
 const S_URZE = 60013;
 
 /** Na montanha de pedra ela cobre também o pé da rocha: até onde (u) dela, a faixa do ruído das manchas dali, o lado (u) delas e a altura (u) em que acaba. */
-const NO_PE_DA_ROCHA = { ate: 3, limiar: [0.34, 0.5], lado: 9, alto: [70, 95], trilha: 1.5 } as const;
+const NO_PE_DA_ROCHA = { ate: 3, limiar: [0.3, 0.42], lado: 13, alto: [70, 95], trilha: 1.5 } as const;
 
 /** Quanto (0..1) o ponto é tapete de urze no pé da rocha; negativo na trilha e em cima da rocha nua. */
 function noPeDaRocha(x: number, z: number, semente: number): number {
@@ -139,7 +139,7 @@ export function urzeDaCelula(wx: number, wz: number, bioma: string, semente: num
   const naSerra = SERRA_VIVA.ligada && serraEm(x, z, semente) > 0;
   const mancha = smoothstep(LIMIAR[0], LIMIAR[1], 0.75 * ruidoValor(x / MANCHA, z / MANCHA, S_URZE + 3 + semente) + 0.25 * ruidoValor(x / 2.6, z / 2.6, S_URZE + 4 + semente));
   const pe = naMontanha && PAREDOES_NOVOS.ligada && somaDaMontanha(x, z, semente) > 0 ? noPeDaRocha(x, z, semente) : 0;
-  if (pe < 0 || sorte >= CHANCE * Math.max(mancha, pe)) return null;
+  if (pe < 0 || sorte >= Math.max(CHANCE * mancha, pe)) return null;
   let lugar: number;
   if (naMontanha) {
     const h = somaDaMontanha(x, z, semente);
@@ -149,7 +149,7 @@ export function urzeDaCelula(wx: number, wz: number, bioma: string, semente: num
   } else {
     lugar = bioma === 'montanha' ? 1 : smoothstep(CAMPO_ALTO[0], CAMPO_ALTO[1], climaEm(x, z, semente).serra);
   }
-  if (sorte >= CHANCE * pe && sorte >= CHANCE * mancha * lugar * (naSerra && !naMontanha ? NA_SERRA.chance : 1)) return null;
+  if (sorte >= pe && sorte >= CHANCE * mancha * lugar * (naSerra && !naMontanha ? NA_SERRA.chance : 1)) return null;
   const escala = (naSerra && !naMontanha ? NA_SERRA.escala : 1) * (0.75 + 0.5 * hash2(wx, wz, S_URZE + 5)) * (0.7 + 0.3 * Math.max(mancha, pe));
   return { x, z, giro: hash2(wx, wz, S_URZE + 6) * Math.PI * 2, escala, alto: 0.85 + 0.35 * hash2(wx, wz, S_URZE + 7), variante: idadeNaMancha(Math.max(mancha, pe), hash2(wx, wz, S_URZE + 8)), noPe: pe > 0 };
 }
