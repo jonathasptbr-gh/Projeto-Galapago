@@ -5,15 +5,15 @@
  * `pedra_unica`. Puro.
  */
 import { clamp01 } from './rng';
-import { chanfrar, facesDoPoliedro, normalGasta, type Plano } from './rocha_gasta';
+import { facesDoPoliedro, normalGasta, pecaGasta, type Plano } from './rocha_gasta';
 import { cruz, mul, ponto, soma, sub, unit, type V3 } from './v3';
 
 /** `v` em trios, `c` uma cor por vértice, frente horária vista de fora, a convenção que `makeGeometry` inverte. */
 export interface MalhaPedra { v: number[]; c: string[]; tri: number; n?: number[] }
 
 /** O poliedro da interseção dos planos, em triângulos: cada face é um leque. */
-export function poliedro(planos: readonly Plano[], tri: (a: V3, b: V3, c: V3, n: V3, i: number) => void): void {
-  facesDoPoliedro(planos).forEach((face, i) => {
+export function poliedro(planos: readonly Plano[], tri: (a: V3, b: V3, c: V3, n: V3, i: number) => void, faces = facesDoPoliedro(planos)): void {
+  faces.forEach((face, i) => {
     for (let j = 1; j + 1 < face.length; j++) tri(face[0], face[j], face[j + 1], planos[i].n, i);
   });
 }
@@ -27,8 +27,8 @@ export const MOLHADA = 0.72;
 export const TOM_MEDIO = 0.5;
 /** A aresta gasta: a largura (u) dela em cada rocha e quanto clareia, virada para cima, ou escurece, para baixo. */
 export const GASTO = [0.045, 0.03] as const;
-export const CLAREIA = 0.28;
-export const ESCURECE = 0.4;
+const CLAREIA = 0.28;
+const ESCURECE = 0.4;
 
 export function cinza(tom: number): string {
   const l = clamp01(tom * TOM_MEDIO), s = l <= 0.0031308 ? l * 12.92 : 1.055 * l ** (1 / 2.4) - 0.055;
@@ -40,7 +40,7 @@ export function cinza(tom: number): string {
 export interface Escondida { aresta: (n: V3) => boolean; enterrada: (p: V3) => boolean }
 export const NADA_ESCONDIDO: Escondida = { aresta: () => false, enterrada: () => false };
 /** Na pedra miúda ninguém vê a quina gasta. */
-export const SO_FACES: Escondida = { aresta: () => false, enterrada: (p) => p[1] < -FUNDO_DO_ROCHEDO };
+export const SO_FACES: Escondida = { aresta: () => false, enterrada: () => false };
 /** A altura, na malha, abaixo da qual o rochedo não tem face: ali é sempre chão. */
 export const FUNDO_DO_ROCHEDO = 0.3;
 /** Uma peça convexa de rocha grande: `planos` no espaço dela, levados por `leva` (afim); as arestas saem gastas. */
@@ -50,16 +50,17 @@ export function porPeca(out: MalhaPedra, planos: readonly Plano[], leva: (p: V3)
   const g = Math.min(0.1, gasto / Math.min(Math.hypot(...ex), Math.hypot(...ey), Math.hypot(...ez)));
   const [cx, cy, cz] = [cruz(ey, ez), cruz(ez, ex), cruz(ex, ey)], vira = ponto(ex, cx) < 0 ? -1 : 1;
   const levaNormal = (n: V3): V3 => mul(unit(soma(soma(mul(cx, n[0]), mul(cy, n[1])), mul(cz, n[2]))), vira);
-  poliedro(chanfrar(planos, g, (n) => !some.aresta(levaNormal(n))), (a, b, d, n, i) => {
+  const gasta = pecaGasta(planos, g, (n) => !some.aresta(levaNormal(n)));
+  poliedro(gasta.planos, (a, b, d, n, i) => {
     const pts = [a, b, d].map(leva) as [V3, V3, V3];
     if (pts.every(some.enterrada)) return;
     const nf = levaNormal(n), t = cruz(sub(pts[1], pts[0]), sub(pts[2], pts[0]));
-    if (Math.hypot(...t) < 1e-6) return;
+    if (ponto(t, t) < 1e-12) return;
     const aresta = i >= planos.length, y = nf[1];
     const ns = aresta ? [a, b, d].map((p) => levaNormal(normalGasta(planos, p, g, n))) : [nf, nf, nf];
     const luz = (aresta ? (y > -0.15 ? 1 + CLAREIA : 1 - ESCURECE) : y > 0 ? 1 + 0.12 * y : 1 + ESCURECE * y) + 0.24 * (Math.abs((n[0] * 7.3 + n[2] * 3.1) % 1) - 0.5);
     const cor = cinza(tom * luz), ordem = ponto(t, nf) > 0 ? [0, 2, 1] : [0, 1, 2];
     for (const q of ordem) { out.v.push(...pts[q]); out.n!.push(...ns[q]); out.c.push(cor); }
     out.tri++;
-  });
+  }, gasta.faces);
 }

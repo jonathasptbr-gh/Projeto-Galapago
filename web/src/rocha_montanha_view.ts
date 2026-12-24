@@ -120,7 +120,7 @@ vec3 rochaDoKit(sampler2D tex, highp vec3 p, vec3 n, float alfa) {
 /** Faixa de altura (u) em que o tom do alto entra. */
 export const ALTO_DA_MONTANHA = 'smoothstep(30.0, 110.0, ';
 
-/** As malhas pintadas como o paredão: a cor do vértice delas é só um tom (`pedra_malha.TOM_MEDIO`). */
+/** As malhas pintadas como o paredão: a cor do vértice delas é só um tom (`pedra_peca.TOM_MEDIO`). */
 const PINTADAS = /^(Soltas|Cascalhos|Lajes|Saliencias|Pinaculos|Arcos|Afloramentos|Soleiras|Ombros|Passos|Quebradas|Lavadas|Calhaus)_/;
 export const ehRochaPintada = (malha: string): boolean => PINTADAS.test(malha);
 

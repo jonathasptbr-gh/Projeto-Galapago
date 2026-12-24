@@ -5,7 +5,7 @@ Lista única do que fazer, só com o vivo; é a tela do operador. O método est�
 ## Agora
 
 - **Prioridade:** a meta de folga. O operador roda o MAPA DE TESTES no aparelho; a DO1 corta o que ele mostrar. Agora: a água na tempestade, o chão da montanha e os engasgos da corrida.
-- **Em andamento:** montanha toda de pedra (MA4), rochas novas no resto do jogo (RC1, na SN1), subida de barrancos (BG2) e publicação rápida (PB1).
+- **Em andamento:** montanha toda de pedra (MA4), subida de barrancos (BG2) e publicação rápida (PB1).
 - **Próximas vagas:** ES1 (escalada), SM1 (sons) e FC1 (modo foco). **Depois, nesta ordem (operador):** barrancos com volume (RT8b), LC6, LC7, LC9 e LC12, LC17, LC13 a LC16, AC11b e AC9b.
 - As 13 decisões da caça: aprovadas como recomendadas.
 - **Varredura de prova**, uma vez, por volta de 2027-01-22, até US$ 50: as áreas que mais mudaram, revisadas por inteiro, com quem tente derrubar cada achado. Limpo: bem menos que 3 achados por mil linhas e nenhum tipo que o gate barra. Erro repetido: trocar a regra que falhou, não somar outra.
@@ -31,7 +31,6 @@ Os relatados pelo operador e os defeitos que as sessões acham; cada um sai da t
 | B95 | montanha de pedra: rio que morre numa faixa de terra a um passo do lago, barranco de terra lisa na margem e poça funda ao lado do rio (operador) | água, relevo | na MA4 |
 | B96 | capim longo nasce na quina das pedras da montanha; devia sair das fendas e junções (operador) | flora, rocha | na MA4 |
 | B97 | peixe some à vista no raso; sumir no fundo só em lago fundo, e no rio só em juncos ou entre pedras grandes (operador) | fauna | na BG2 |
-| B98 | a mesma pilha de lajes repetida na mesma tela, no campo e na serra; a quantidade está boa (operador) | rocha | no RC1 (SN1) |
 
 ## Esqueleto — o jogo em versão crua (Agora)
 
@@ -50,7 +49,7 @@ Na ordem, com o "sim" do operador; em paralelo, só lotes sem arquivos em comum.
 | SM1 | **Revisão dos sons** | todos os áudios revistos (passos, água, vozes de fundo no vento ou no rio) e os que faltam, como o vento do pulo; cada um para ouvir em TESTAR SONS |
 | ES1 | **Escalada** | três alturas fixas (anda, pula, agarra e puxa), traço que mostra o arco do pulo e o ponto em que não passa, fiel ao caminho, apoio igual ao topo desenhado ([núcleo](conceito/nucleo.md#escalada-decidido-pelo-operador)); antes do foco; opção desligada |
 | FC1 | **Modo foco** | parar o dedo no desenho acinzenta a tela e marca comida, água, abrigo, perigo e rastro nas cores das barras ([núcleo](conceito/nucleo.md#modo-foco-decidido-pelo-operador)); opção desligada |
-| RC1b | **Lajes e afloramentos sem repetição** | as duas formas de laje e as quatro de afloramento da montanha antiga ainda se repetem; dar a cada uma a forma do lugar dela, como a pedra solta |
+| RC1b | **Lajes e afloramentos sem repetição** | as duas formas de laje e as quatro de afloramento da montanha antiga ainda se repetem; dar a cada uma a forma do lugar dela, como a pedra solta; tirar do asset as `Rochas_*`, que ninguém planta mais |
 | CP1 | **Câmera próxima: o que falta** | movimento e arbusto colado na câmera ([estudo](estudos/camera-perspectiva/README.md)) |
 | AC11b | **Modo Artístico: cortes** | o modo econômico: pintura com formas, cores e materiais da cena mudados antes do passe; os cortes C1–C12 do [estilo](conceito/estilo.md#cortes-do-modo-artístico); toda mecânica de jogo visível (frutos em destaque). Depois da fila do Natural |
 | AC9b | **Instância em 2 `vec4`** | no lugar da matriz de instância; mexe em todo patch que lê a matriz |

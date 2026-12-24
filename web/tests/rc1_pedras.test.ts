@@ -90,6 +90,8 @@ describe('RC1: cada pedra com a forma dela', () => {
       const [c] = colisoresDaFlora([{ tipo: 'rocha', malha: `Soltas_${variante}`, x, z, giro, escala: [e, e, e] }]), { v } = malhaUnica(sementeDoLugar(x, z), variante), dx = c.bx - c.ax, dz = c.bz - c.az, l2 = dx * dx + dz * dz;
       if (l2 > 0.05) compridas++;
       expect(c.altura).toBeCloseTo(TOPO_UNICA * e, 6);
+      // Não barra além da pedra vista.
+      expect(Math.sqrt(l2) / 2 + c.raio).toBeLessThanOrEqual(LARGO_UNICA * e + 1e-6);
       let fora = 0, passa = 0;
       for (let i = 0; i < v.length; i += 3) if (v[i + 1] > 0.02) {
         const px = x + e * (v[i] * Math.cos(giro) + v[i + 2] * Math.sin(giro)), pz = z + e * (v[i + 2] * Math.cos(giro) - v[i] * Math.sin(giro));

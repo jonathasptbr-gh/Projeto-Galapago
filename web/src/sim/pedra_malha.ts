@@ -11,12 +11,12 @@
  * horária vista de fora, a convenção que `makeGeometry` inverte).
  */
 import { CAMADAS, FUNDO_DO_ROCHEDO, GASTO, GRANITO, MOLHADA, NADA_ESCONDIDO, porPeca, type Escondida, type MalhaPedra } from './pedra_peca';
-import { malhaUnica } from './pedra_unica';
+import { malhaUnica, sementeDaForma } from './pedra_unica';
 import { sorteio } from './rng';
 import type { Plano } from './rocha_gasta';
 import { mul, ponto, soma, unit, type V3 } from './v3';
 
-/** Matacão: arredondado, muitas faces. Bloco: caixa quebrada, quinas vivas. Cascalho: punhado de pedras miúdas numa malha só. Passo: o matacão de topo chato, da travessia. MA4: a laje rente ao chão e as formações: o pináculo, o arco e a saliência da parede. MA4c: a rocha grande: o rochedo (bloco exposto, com apoio) e o afloramento (a própria parede que sobressai, quase todo enterrado). MA4b: a soleira de onde a cachoeira cai e o ombro que a emoldura. */
+/** Solta: a de forma própria (`pedra_unica`). Cascalho: punhado de pedras miúdas numa malha só. Passo: a de topo chato, da travessia. MA4: a laje rente ao chão e as formações: o pináculo, o arco e a saliência da parede. MA4c: o afloramento (a própria parede que sobressai, quase todo enterrado). MA4b: a soleira de onde a cachoeira cai e o ombro que a emoldura. */
 export const PREFIXO_PEDRA = { solta: 'Soltas', cascalho: 'Cascalhos', passo: 'Passos', quebrada: 'Quebradas', lavada: 'Lavadas', calhau: 'Calhaus', laje: 'Lajes', saliencia: 'Saliencias', pinaculo: 'Pinaculos', arco: 'Arcos', afloramento: 'Afloramentos', soleira: 'Soleiras', ombro: 'Ombros' } as const;
 export type FormaPedra = keyof typeof PREFIXO_PEDRA;
 /** Versões de cada forma; das grandes há uma (`POR_ROCHA`) ou mais por rocha: as pares, granito; as ímpares, em camadas. */
@@ -288,7 +288,7 @@ const FUNDO_DA_AGUA = 0.4;
 /** A malha da forma; na solta e na da água, a `semente` do lugar (`pedra_unica.sementeDoLugar`) dá uma forma só dele. */
 export function malhaPedra(forma: FormaPedra, variante: number, semente = 0x9e11 + variante * 7919 + forma.length * 104729, miuda = false): MalhaPedra {
   if (forma === 'solta') return malhaUnica(semente, variante, miuda);
-  const r = sorteio(semente);
+  const r = sorteio(sementeDaForma(semente, miuda));
   const out: MalhaPedra = { v: [], c: [], tri: 0 };
   if (forma === 'passo' || forma === 'quebrada' || forma === 'lavada' || forma === 'calhau') pedraDaAgua(out, forma, variante, r);
   else if (forma !== 'cascalho') formacao(out, forma, variante, r);
@@ -304,7 +304,7 @@ export function malhaPedra(forma: FormaPedra, variante: number, semente = 0x9e11
   return out;
 }
 
-/** As malhas com os nomes do asset (`Matacoes_0`..). */
+/** As malhas com os nomes do asset (`Soltas_0`..). */
 export function malhasDePedra(): Record<string, MalhaPedra> {
   const out: Record<string, MalhaPedra> = {};
   for (const forma of Object.keys(PREFIXO_PEDRA) as FormaPedra[]) {

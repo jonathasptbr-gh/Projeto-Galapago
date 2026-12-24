@@ -41,8 +41,8 @@ describe('PT1b: as malhas', () => {
           expect(Math.hypot(...n)).toBeCloseTo(1, 5);
           todo += area;
           if (p[0] * n[0] + p[1] * n[1] + p[2] * n[2] > 0) torto += area;
-          x = Math.max(x, Math.abs(a[0]));
-          z = Math.max(z, Math.abs(a[2]));
+          x = Math.max(x, ...[a, b, c].map((q) => Math.abs(q[0])));
+          z = Math.max(z, ...[a, b, c].map((q) => Math.abs(q[2])));
         }
         expect(torto / todo).toBeLessThan(0.01);
         razoes.push(x / z);

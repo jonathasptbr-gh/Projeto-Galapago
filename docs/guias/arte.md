@@ -82,11 +82,11 @@ Arquivos: `mancha_contato_view.ts`, `sim/mapa/mancha_contato.ts`
 
 Arquivos: `sim/pedra_unica.ts`, `sim/pedra_peca.ts`
 
-A pedra do campo, da mata, do sopé, da margem e da cratera tem uma forma só dela: `sementeDoLugar(x, z)` sorteia a malha, sem lista de modelos. A menos de 24 u nenhuma se repete, nem girada ou noutro tamanho (`rc1_pedras.test.ts`).
+A pedra do campo, da mata, do sopé, da margem e da cratera tem uma forma só dela: `sementeDoLugar(x, z)` sorteia a malha, sem lista de modelos. A menos de 24 u nenhuma maior que a pata se repete, nem girada ou noutro tamanho (`rc1_pedras.test.ts`).
 
 - **Composição** (`COMPOSICOES`): um bloco, dois encostados, um partido por uma fenda, um baixo e comprido, três portes ou, só na rocha em camadas e mais rara, bancos na mesma rocha. Os blocos são das famílias da montanha de pedra (`criarForma`).
 - **Lugar** (`LUGARES_DA_PEDRA`): na encosta a quina é viva; no campo, gasta e quente; na mata, arredondada, escura e com limo no pé. A cor é a do paredão ([montanha](mundo.md#montanha)).
-- **Custo:** as de um chunk vão com as [da água](agua.md#margem-na-montanha) numa malha só. Abaixo de `MIUDA_UNICA` é um bloco sem quina gasta.
+- **Custo:** as de um chunk vão com as [da água](agua.md#margem-na-montanha) numa malha só. Abaixo de `MIUDA_UNICA`, menor que a pata, a pedra sai de um conjunto fixo (`sementeDaForma`), sem quina gasta: são muitas, e montar cada uma atrasaria o chão.
 - **O que barra** (`Unica.pegada`): uma cápsula no rumo mais comprido da pedra vista, com a altura do topo dela.
 
 ## Pedras da serra

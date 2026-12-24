@@ -28,6 +28,10 @@ export const LARGO_UNICA = 0.88;
 export const TOPO_UNICA = 0.8;
 /** Da escala daqui para baixo ela é uma peça só, sem aresta gasta: de perto ninguém a vê maior que a pata. */
 export const MIUDA_UNICA = 0.42;
+/** A miúda sai de um conjunto destas formas por desenho, guardadas prontas: são muitas, e a repetição delas não se reconhece. */
+const FORMAS_MIUDAS = 24;
+/** A semente da forma: a do lugar, ou, na miúda, uma do conjunto. */
+export const sementeDaForma = (semente: number, miuda: boolean): number => (miuda ? semente % FORMAS_MIUDAS : semente);
 
 interface Peca { planos: Plano[]; tom: number }
 
@@ -48,7 +52,10 @@ function escolher(rocha: 0 | 1, sorte: number): Composicao {
   return COMPOSICOES[pesos.findIndex((v) => (q -= v) < 0)] ?? 'so';
 }
 
-/** A composição da pedra desta semente. */
+/**
+ * A composição da pedra desta semente.
+ * @soTeste prova que todas as composições aparecem.
+ */
 export const composicaoDa = (semente: number, rocha: 0 | 1): Composicao => escolher(rocha, sorteio(semente)());
 
 /** A pegada na escala 1: o eixo mais comprido (unitário, em x e z da malha), a meia medida reta dele e o raio das pontas. */
@@ -57,7 +64,8 @@ export interface Unica extends MalhaPedra { n: number[]; pegada: Pegada }
 const guardadas = new Map<string, Unica>();
 
 /** A malha da pedra, guardada: a mesma serve ao desenho e ao que barra. `variante`: 2 × o lugar + a rocha. */
-export function malhaUnica(semente: number, variante: number, miuda = false): Unica {
+export function malhaUnica(doLugar: number, variante: number, miuda = false): Unica {
+  const semente = sementeDaForma(doLugar, miuda);
   const chave = `${semente},${variante},${miuda}`;
   let m = guardadas.get(chave);
   if (!m) {
@@ -127,7 +135,8 @@ function fazer(semente: number, rocha: 0 | 1, lugar: number, miuda: boolean): Ma
     }
   }
   const out = { v: [] as number[], n: [] as number[], c: [] as string[], tri: 0 };
-  const some: Escondida = miuda ? SO_FACES : { aresta: (n) => n[1] < -0.3, enterrada: (p) => p[1] < -FUNDO_DO_ROCHEDO };
+  // Na encosta o chão foge por baixo da pedra: lá ela é fechada.
+  const some: Escondida = miuda ? SO_FACES : { aresta: (n) => n[1] < -0.3, enterrada: (p) => lugar > 0 && p[1] < -FUNDO_DO_ROCHEDO };
   for (const p of pecas) porPeca(out, p.planos, (v) => v, p.tom, miuda ? 0 : gasto, some);
   return medir(out);
 }

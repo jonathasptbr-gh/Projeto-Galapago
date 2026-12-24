@@ -1090,7 +1090,7 @@ export function planejarFlora(
           porMoita(troca, x, z, giro, nivel, 0.86 + 0.14 * hash2(wx, wz, SAL_SUB_COR));
           continue;
         }
-        const rocha = rochaDaBeira(x, z, mapa.semente), ePedra = spec.tipo === 'rocha', chaoDela = opcoes.alturaChao?.(x, z) ?? 0;
+        const ePedra = spec.tipo === 'rocha', rocha = ePedra ? rochaDaBeira(x, z, mapa.semente) : 0, chaoDela = ePedra ? opcoes.alturaChao?.(x, z) ?? 0 : 0;
         if (ePedra) malha = pedraSolta(lugarDaPedra(bioma), rocha);
         const assenta = recente && !lugar.ponte && chaoDeAntes ? assentar(x, z, giro, escala, chaoDeAntes) : null;
         const tronco = troncoDaRecente(malha), copaVista = tronco ? copaCaidaDoTronco(asset, tronco) : null;
