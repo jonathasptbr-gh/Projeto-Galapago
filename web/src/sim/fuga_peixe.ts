@@ -247,15 +247,16 @@ export function trechoMolhado(m: AguaDaFuga, p: Ponto, q: Ponto): boolean {
 
 /**
  * O caminho pela água de `de` a `ate`, em poucos pontos (sem o de partida):
- * corta reto onde a água deixa e nunca passa a menos de `folga` m de `longe`.
+ * corta reto onde a água deixa, nunca passa a menos de `folga` m de `longe` nem por dentro de `pedras`.
  * `null`: não há, ou a água que havia secou.
  */
-export function rotaPelaAgua(mapa: MapaDeFuga, m: AguaDaFuga, de: Ponto, ate: Ponto, longe: Ponto | null = null, folga = 0): Ponto[] | null {
+export function rotaPelaAgua(mapa: MapaDeFuga, m: AguaDaFuga, de: Ponto, ate: Ponto, longe: Ponto | null = null, folga = 0, pedras: readonly PedraNaAgua[] = []): Ponto[] | null {
   const a = celulaEm(mapa, de.x, de.z), b = celulaEm(mapa, ate.x, ate.z);
   if (a < 0 || b < 0) return null;
   const pts: Ponto[] = [de, ...ramo(mapa, a, b).slice(1, -1).map((c) => centro(mapa, c)), ate];
   const livre = (p: Ponto, q: Ponto): boolean => {
     if (longe && distAoSegmento(longe.x, longe.z, p.x, p.z, q.x, q.z) < folga) return false;
+    if (pedras.some((k) => distAoSegmento(k.x, k.z, p.x, p.z, q.x, q.z) < k.raio)) return false;
     return trechoMolhado(m, p, q);
   };
   const rota: Ponto[] = [];
@@ -302,15 +303,22 @@ export function escolherFuga(mapa: MapaDeFuga, m: AguaDaFuga, de: Ponto, ela: Po
   }
 }
 
+/** Um vão: o meio dele, as duas pedras e, dos dois lados, por onde se entra (o lado mais perto primeiro). */
+interface Vao extends Ponto { par: PedraNaAgua[]; portas: Ponto[] }
+
 /** Os vãos com água entre duas pedras grandes a até `raio` m de `de`. */
-export function vaosDePedra(m: AguaDaFuga, de: Ponto, raio: number): Ponto[] {
-  const pedras = (m.pedras?.(de.x, de.z, raio) ?? []).filter((p) => p.raio >= PEDRA_QUE_ESCONDE), vaos: Ponto[] = [];
+function vaosDePedra(m: AguaDaFuga, de: Ponto, raio: number): Vao[] {
+  const pedras = (m.pedras?.(de.x, de.z, raio) ?? []).filter((p) => p.raio >= PEDRA_QUE_ESCONDE), vaos: Vao[] = [];
   pedras.forEach((p, k) => {
     for (const q of pedras.slice(k + 1)) {
       const d = Math.hypot(q.x - p.x, q.z - p.z), vao = d - p.raio - q.raio;
       if (vao < VAO_QUE_ESCONDE[0] || vao > VAO_QUE_ESCONDE[1]) continue;
       const u = (p.raio + vao / 2) / d, meio = { x: p.x + (q.x - p.x) * u, z: p.z + (q.z - p.z) * u };
-      if (nadavel(m, meio.x, meio.z)) vaos.push(meio);
+      if (!nadavel(m, meio.x, meio.z)) continue;
+      const fora = Math.max(p.raio, q.raio) + 0.3, px = (-(q.z - p.z) / d) * fora, pz = ((q.x - p.x) / d) * fora;
+      const portas = [{ x: meio.x + px, z: meio.z + pz }, { x: meio.x - px, z: meio.z - pz }].filter((e) => nadavel(m, e.x, e.z))
+        .sort((e, f) => Math.hypot(e.x - de.x, e.z - de.z) - Math.hypot(f.x - de.x, f.z - de.z));
+      if (portas.length) vaos.push({ ...meio, par: [p, q], portas });
     }
   });
   return vaos;
@@ -353,7 +361,7 @@ function comprimento(de: Ponto, rota: readonly Ponto[]): number {
   return rota.reduce((s, p, k) => s + Math.hypot(p.x - (rota[k - 1] ?? de).x, p.z - (rota[k - 1] ?? de).z), 0);
 }
 
-function fugaAte(mapa: MapaDeFuga, m: AguaDaFuga, de: Ponto, ela: Ponto, fase: number, D: DefsFuga, alcance: number, vaos: readonly Ponto[]): Fuga | null {
+function fugaAte(mapa: MapaDeFuga, m: AguaDaFuga, de: Ponto, ela: Ponto, fase: number, D: DefsFuga, alcance: number, vaos: readonly Vao[]): Fuga | null {
   const folga = folgaDela(Math.hypot(de.x - ela.x, de.z - ela.z));
   const nota = (x: number, z: number, fundo: number, pesoDoFundo: number): number => {
     const d = Math.hypot(x - ela.x, z - ela.z), reto = Math.hypot(x - de.x, z - de.z);
@@ -365,6 +373,14 @@ function fugaAte(mapa: MapaDeFuga, m: AguaDaFuga, de: Ponto, ela: Ponto, fase: n
     const rota = rotaPelaAgua(mapa, m, de, p, ela, folga);
     return rota && comprimento(de, rota) <= 1.25 * alcance ? rota : null;
   };
+  /** Pela porta do vão, sem atravessar as pedras dele. */
+  const rotaAoVao = (v: Vao): Ponto[] | null => {
+    for (const porta of v.portas) {
+      const rota = rotaPelaAgua(mapa, m, de, porta, ela, folga, v.par);
+      if (rota && comprimento(de, rota) <= 1.25 * alcance) return [...rota, { x: v.x, z: v.z }];
+    }
+    return null;
+  };
   /** O cardume se espalha: a fase escolhe um dos pontos a até `raio` m do melhor. */
   const espalhar = (melhor: { ponto: Ponto; rota: Ponto[] }, pontos: readonly Ponto[], raio: number): Ponto[] => {
     const perto = pontos.filter((q) => Math.hypot(q.x - melhor.ponto.x, q.z - melhor.ponto.z) <= raio);
@@ -372,10 +388,10 @@ function fugaAte(mapa: MapaDeFuga, m: AguaDaFuga, de: Ponto, ela: Ponto, fase: n
     return (dele && rotaAte(dele)) || melhor.rota;
   };
   const abrigos = [
-    ...mapa.juncos.map((j) => ({ x: j.x, z: j.z, onde: 'junco' as const, nota: nota(j.x, j.z, j.fundo, 4) + 3 * Math.min(1, j.pes / CHEIO) })),
-    ...vaos.map((v) => ({ x: v.x, z: v.z, onde: 'pedras' as const, nota: nota(v.x, v.z, m.prof(v.x, v.z), 4) + 3 })),
+    ...mapa.juncos.map((j) => ({ x: j.x, z: j.z, onde: 'junco' as const, vao: null, nota: nota(j.x, j.z, j.fundo, 4) + 3 * Math.min(1, j.pes / CHEIO) })),
+    ...vaos.map((v) => ({ x: v.x, z: v.z, onde: 'pedras' as const, vao: v, nota: nota(v.x, v.z, m.prof(v.x, v.z), 4) + 3 })),
   ];
-  const abrigo = provar(abrigos, 0, rotaAte);
+  const abrigo = provar(abrigos, 0, (p) => (p.vao ? rotaAoVao(p.vao) : rotaAte(p)));
   if (abrigo) return { rota: abrigo.ponto.onde === 'junco' ? espalhar(abrigo, mapa.juncos, FEIXE_M) : abrigo.rota, onde: abrigo.ponto.onde };
   const fundos = mapa.ordem.filter((c) => mapa.some[c]).map((c) => {
     const p = centro(mapa, c);

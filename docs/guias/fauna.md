@@ -102,9 +102,9 @@ Arquivos: `sim/fuga_peixe.ts`, `sim/agua_editada.ts`
 - **No lago** nada em volta da casa, no raso, afastado da beira visível, com um arranque de vez em quando. Pode vir em cardume. **No rio** fica parado contra a corrente forte, com a cauda na velocidade da água e o cardume em fila; no rio calmo nada como no lago.
 - **Assustado,** nada pela água, sem cortar pela terra nem passar por ela, até um **esconderijo**, e só some dentro dele: um feixe de juncos (prefere o cheio, longe dela), o vão entre duas pedras grandes (`PEDRA_QUE_ESCONDE`, `VAO_QUE_ESCONDE`) ou, só no lago, água de `FUNDO_QUE_ESCONDE` ou mais.
 - **Temperamento** (`temperamentoDoPeixe`): a semente do peixe diz até onde ele vai (a maioria perto, poucos longe), quando se assusta, a demora e a velocidade. A cada susto só o alcance varia um pouco.
-- **Sem esconderijo até `esconde_m`,** nada para longe, de trecho em trecho (`lerAdiante`), até achar um ou sair da vista; sem saída, fica à vista. Se ela lhe corta o caminho (`cortaACaminho`), escolhe outro, até `DESVIOS_SEGUIDOS` vezes, e dispara por um lado.
+- **Sem esconderijo até `esconde_m`,** nada para longe, de trecho em trecho (`lerAdiante`), seja qual for o temperamento, até achar um ou sair da vista; sem saída, fica à vista. Se ela lhe corta o caminho (`cortaACaminho`), escolhe outro, até `DESVIOS_SEGUIDOS` vezes, e dispara por um lado.
 - **O mapa da fuga** (`mapearFuga`) é um por célula, lido aos poucos quando ela se aproxima, com o que sobra do limite de leituras do quadro.
-- **Volta** nadando para casa, com ela longe da casa e dele; se casa ficou longe demais, passa a morar ali. Aparece aos poucos, fundo e transparente. O pego some na hora.
+- **Volta** nadando para casa, com ela longe da casa e dele. Sem caminho, o que está à vista passa a morar ali e o escondido reaparece em casa. O que a regra não quer mais (a estação) foge e só sai da lista escondido ou fora da vista. Aparece aos poucos, fundo e transparente. O pego some na hora.
 
 **Sapo:** fica na margem de lama ou cascalho, com água visível perto; sem margem aberta, na linha d'água ao lado do junco. Sem os dois, a célula não tem sapo. Dá um pulinho de vez em quando.
 

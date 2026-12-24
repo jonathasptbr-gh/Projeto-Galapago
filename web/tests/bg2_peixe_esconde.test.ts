@@ -4,6 +4,7 @@ import { campoAguaDaJanela, origemDoSelo } from '../src/mundo_chunks';
 import { biomaNoPonto } from '../src/sim/flora_f2';
 import { FUNDO_QUE_ESCONDE, type PedraNaAgua } from '../src/sim/fuga_peixe';
 import { juncoMaisPerto } from '../src/sim/mapa/abrigo_junco';
+import { alturaJogoEm } from '../src/sim/mapa/altura_jogo';
 import { gerarJanela } from '../src/sim/mapa/janela';
 import { aguaComBordaEm } from '../src/sim/mapa/relevo';
 import { DEFS_MICRO, Microfauna, novoBicho, type Bicho, type ContextoMicro, type MundoMicro } from '../src/sim/microfauna';
@@ -23,10 +24,24 @@ function aguaDaSemente(semente: number, tipo: 'lago' | 'rio'): { x: number; z: n
   throw new Error(`semente ${semente} sem ${tipo}`);
 }
 
+/** O lago mais fundo a até 800 m da origem. */
+function lagoFundo(semente: number): { x: number; z: number } {
+  const [ox, oz] = origemDoSelo(semente);
+  let melhor = { x: 0, z: 0 }, fundo = 0;
+  for (let x = ox - 800; x <= ox + 800; x += 20) for (let z = oz - 800; z <= oz + 800; z += 20) {
+    const b = aguaComBordaEm(x, z, semente);
+    if (b.agua?.tipo !== 'lago' || b.borda < 1) continue;
+    const f = b.agua.nivel - alturaJogoEm(x, z, semente);
+    if (f > fundo) { fundo = f; melhor = { x, z }; }
+  }
+  return melhor;
+}
+
 /** Com o junco do mapa, sem ele, ou sem ele e com pares de pedras grandes espalhados pela água, de 12 em 12 m. */
 type Cena = 'junco' | 'nada' | 'pedras';
-function mundoDa(semente: number, tipo: 'lago' | 'rio', cena: Cena): { m: MundoMicro; x0: number; z0: number; x1: number; z1: number } {
-  const meio = aguaDaSemente(semente, tipo), ox = Math.round((meio.x - 40) / 16) * 16, oz = Math.round((meio.z - 40) / 16) * 16, pedras = cena === 'pedras';
+type Agua = 'lago' | 'rio' | 'lago fundo';
+function mundoDa(semente: number, tipo: Agua, cena: Cena): { m: MundoMicro; x0: number; z0: number; x1: number; z1: number } {
+  const meio = tipo === 'lago fundo' ? lagoFundo(semente) : aguaDaSemente(semente, tipo), ox = Math.round((meio.x - 40) / 16) * 16, oz = Math.round((meio.z - 40) / 16) * 16, pedras = cena === 'pedras';
   const mapa = gerarJanela(ox, oz, semente), agua = campoAguaDaJanela(mapa, aguaJson);
   const todas: PedraNaAgua[] = [];
   if (pedras) for (let x = ox; x < ox + mapa.largura; x += 12) for (let z = oz; z < oz + mapa.altura; z += 12) todas.push({ x, z, raio: 0.6 }, { x: x + 1.7, z, raio: 0.6 });
@@ -75,16 +90,22 @@ function perseguir(m: MundoMicro, casa: Bicho, veloz: number, n: number): { sumi
 }
 
 describe('BG2 — o peixe só some onde se esconde', () => {
-  // (o lago da 42 não tem peixe na janela)
-  const casos = [42, 7, 1234, 5, 9001, 21].flatMap((s) => (['rio', 'lago'] as const).map((t) => [s, t] as const)).filter(([s, t]) => s !== 42 || t === 'rio');
+  const casos: [number, Agua][] = [[42, 'rio'], ...[7, 1234, 5, 9001, 21].flatMap((s): [number, Agua][] => [[s, 'rio'], [s, 'lago']]), [1234, 'lago fundo'], [5, 'lago fundo']];
   it.each(casos)('semente %i, %s: perseguido, nunca some no meio do nada, e ainda se pesca', (semente, tipo) => {
     const conta: Record<string, number> = {};
     let pegos = 0, n = 0, seco = 0;
-    for (const cena of ['junco', 'nada', 'pedras'] as const) {
+    for (const cena of tipo === 'lago fundo' ? ['nada'] as const : ['junco', 'nada', 'pedras'] as const) {
       const { m, x0, z0, x1, z1 } = mundoDa(semente, tipo, cena), cel = DEFS_MICRO.populacao.celula_m, anel = new Microfauna(semente);
-      for (let i = Math.ceil((x0 + 14) / cel); i * cel < x1 - 14; i++) for (let k = Math.ceil((z0 + 14) / cel); k * cel < z1 - 14; k++) {
+      const peixes: Bicho[] = [];
+      if (tipo !== 'lago fundo') for (let i = Math.ceil((x0 + 14) / cel); i * cel < x1 - 14; i++) for (let k = Math.ceil((z0 + 14) / cel); k * cel < z1 - 14; k++) {
         const p = anel.daCelula(i, k, m, ctx).find((q) => q.esp === 'peixe');
-        if (!p) continue;
+        if (p) peixes.push(p);
+      }
+      // (o raso do lago fundo é uma faixa estreita: os peixes vão a ela)
+      if (tipo === 'lago fundo') for (let x = x0 + 14.5; x < x1 - 14; x += 3) for (let z = z0 + 14.5; z < z1 - 14 && peixes.length < 5; z += 3) {
+        if (m.lago!(x, z) && m.prof(x, z) < 0.45 && m.borda!(x, z) > 0.6 && [[8, 0], [-8, 0], [0, 8], [0, -8]].some(([a, b]) => m.prof(x + a, z + b) > 1)) peixes.push(novoBicho('lago', 'peixe', x, z, x, z, hash2(x, z, 5), true));
+      }
+      for (const p of peixes) {
         for (const veloz of [2.5, 7]) {
           const r = perseguir(m, p, veloz, ++n);
           // (o caminho é conferido de 0,25 em 0,25 m: a quina de uma célula seca pode ficar no meio)
@@ -96,9 +117,60 @@ describe('BG2 — o peixe só some onde se esconde', () => {
         }
       }
     }
-    expect(conta['nada:à vista'], JSON.stringify(conta)).toBeGreaterThan(0);
+    const texto = JSON.stringify(conta);
+    if (tipo !== 'lago fundo') expect(conta['junco:junco'], texto).toBeGreaterThan(0);
+    if (tipo === 'rio') expect(conta['pedras:pedras'], texto).toBeGreaterThan(0);
+    if (tipo === 'lago fundo') expect(conta['nada:fundo'], texto).toBeGreaterThan(0);
+    else expect(conta['nada:à vista'], texto).toBeGreaterThan(0);
     expect(seco * DT * 3.6).toBeLessThan(0.3);
-    expect(n).toBeGreaterThan(5);
+    expect(n, texto).toBeGreaterThan(tipo === 'lago fundo' ? 1 : 5);
     expect(pegos).toBeGreaterThan(0);
   }, 60_000);
+
+  /** Um lago raso e comprido, sem esconderijo; `seco`: o trecho que secou. */
+  const raso = (seco = (_x: number): boolean => false): MundoMicro => ({ prof: (x, z) => (Math.abs(z) < 6 && !seco(x) ? 0.3 : 0), bioma: () => 'planicie', junco: () => null, lago: () => true });
+  const parada = { x: 0, z: 7, movendo: false, correndo: false, noAr: false, nadando: false, escondida: false };
+
+  it('na troca de estação, o peixe à vista que a regra não quer mais foge, e só sai da lista fora da vista', () => {
+    let foram = 0;
+    for (let s = 0; s < 6; s++) {
+      const mf = new Microfauna(s), m = raso(), inverno = { ...ctx, estacao: 3 };
+      for (let k = 0; k < 90; k++) mf.passo(DT, parada, ctx, m, null);
+      const eram = [...mf.bichos.values()].filter((b) => b.esp === 'peixe').length;
+      expect(eram).toBeGreaterThan(3);
+      let antes = new Map<string, number>();
+      for (let k = 0; k < 900; k++) {
+        mf.passo(DT, parada, inverno, m, null);
+        const agora = new Map([...mf.bichos.values()].filter((b) => b.esp === 'peixe').map((b) => [b.id, Math.hypot(b.x - parada.x, b.z - parada.z)] as const));
+        for (const [id, d] of antes) if (!agora.has(id)) { foram++; expect(d).toBeGreaterThan(VISTA - 0.5); }
+        antes = agora;
+      }
+    }
+    expect(foram).toBeGreaterThan(0);
+  });
+
+  it('parado à vista longe de casa: volta quando ela sai, e não fica no trecho que secou', () => {
+    let seco = Infinity;
+    const m = raso((x) => x < 0 || x > 16 || x > seco), mf = new Microfauna(3), b = novoBicho('teste:peixe', 'peixe', 3, 0, 3, 0, 0.4, true);
+    const rodar = (s: number, j: typeof parada): void => {
+      for (let t = 0; t < s; t += DT) {
+        for (const id of mf.bichos.keys()) if (id !== b.id) mf.bichos.delete(id);
+        mf.bichos.set(b.id, b);
+        mf.passo(DT, j, ctx, m, null);
+        expect(b.estado, `${b.x} ${b.z} ${b.onde} ${j.x}`).not.toBe('escondido');
+      }
+    };
+    const perto = { ...parada, x: 1, z: 0 }, longe = { ...parada, x: -6, z: 0 };
+    rodar(2, longe);
+    rodar(0.2, { ...perto, movendo: true });
+    rodar(10, perto);
+    expect(b.x).toBeGreaterThan(12);
+    expect(b.estado).toBe('livre');
+    seco = b.x - 1.5;
+    (mf as unknown as { aguaDaFugaMudou(x: number, z: number, w: MundoMicro): void }).aguaDaFugaMudou(12, 0, m);
+    rodar(40, longe);
+    expect(b.estado).toBe('livre');
+    expect(m.prof(b.x, b.z)).toBeGreaterThan(0.03);
+    expect(Math.hypot(b.x - b.casaX, b.z - b.casaZ)).toBeLessThan(0.01);
+  });
 });

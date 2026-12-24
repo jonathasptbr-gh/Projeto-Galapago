@@ -9,6 +9,7 @@ import { juncoMaisPerto } from '../src/sim/mapa/abrigo_junco';
 import { gerarJanela } from '../src/sim/mapa/janela';
 import { aguaComBordaEm } from '../src/sim/mapa/relevo';
 import { DEFS_MICRO, Microfauna, defsPeixeRio, temFeixe, type Bicho, type ContextoMicro, type JogadorMicro, type MundoMicro } from '../src/sim/microfauna';
+import { distAoSegmento } from '../src/sim/rng';
 
 const D = defsPeixeRio();
 const DT = 1 / 30;
@@ -305,6 +306,10 @@ describe('CB7 — o temperamento de cada peixe', () => {
     const f = vai([{ x: 6, z: -0.8, raio: 0.6 }, { x: 6, z: 0.8, raio: 0.6 }]);
     expect(f.onde).toBe('pedras');
     expect(fim(f.rota)).toMatchObject({ x: 6, z: 0 });
+    // Pedras em fila com ele: entra de lado, sem passar por dentro de nenhuma.
+    const par = [{ x: 4.15, z: 0, raio: 0.6 }, { x: 5.85, z: 0, raio: 0.6 }], g = vai(par);
+    expect(g.onde).toBe('pedras');
+    [de, ...g.rota].slice(1).forEach((q, k) => { const p = k ? g.rota[k - 1] : de; for (const s of par) expect(distAoSegmento(s.x, s.z, p.x, p.z, q.x, q.z)).toBeGreaterThanOrEqual(0.599); });
     for (const nao of [[{ x: 6, z: 0, raio: 0.9 }], [{ x: 6, z: -0.4, raio: 0.2 }, { x: 6, z: 0.4, raio: 0.2 }], [{ x: 6, z: -1.5, raio: 0.6 }, { x: 6, z: 1.5, raio: 0.6 }]]) expect(vai(nao).onde).toBeNull();
   });
 
@@ -356,11 +361,11 @@ describe('CB7 — o temperamento no jogo (`passo`, `abalo`, a mira do bote)', ()
     for (const f of vaoLonge) expect(nadou(f)).toBeGreaterThan(8);
   });
 
-  it('a volta comprida não cabe no alcance curto: ele não contorna a terra até o junco do outro lado', () => {
-    const m = comJuncos((x, z) => (x < 0 || (x >= 4 && x < 4.6 && z < 5 && z > -9) ? 0 : 0.4), feixe(5.2, 0));
-    const f = (a: number) => escolherFuga(lido(m, 3, 0), m, { x: 3, z: 0 }, longe, 0.5, D, a);
-    expect(f(3).rota.length).toBeGreaterThan(0);
-    expect(f(D.esconde_m).onde).toBe('junco');
+  it('a volta comprida não cabe no alcance curto: com esconderijo ali ele não contorna a terra; sem, o alcance alarga e ele contorna', () => {
+    const terra = (x: number, z: number): number => (x < 0 || (x >= 4 && x < 4.6 && z < 5 && z > -9) ? 0 : 0.4);
+    const f = (pes: P[]) => { const m = comJuncos(terra, pes); return fim(escolherFuga(lido(m, 3, 0), m, { x: 3, z: 0 }, longe, 0.5, D, 3).rota); };
+    expect(f([...feixe(5.2, 0), ...feixe(2, 2.2)]).x).toBeLessThan(3);
+    expect(f(feixe(5.2, 0)).x).toBeGreaterThan(4.6);
   });
 
   it('a demora e a velocidade são as dele, e a mira do bote acerta onde ele vai estar', () => {

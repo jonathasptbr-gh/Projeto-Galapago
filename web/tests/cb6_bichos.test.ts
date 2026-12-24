@@ -179,7 +179,7 @@ describe('CB6 — o peixe que ela cerca', () => {
     const m: MundoMicro = { prof: AGUAS[agua], bioma: () => 'planicie', junco: () => null };
     for (let n = 0; n < 24; n++) for (const v of [5, 9]) {
       const mf = new Microfauna(n), { b, so } = sozinho(mf, 1, 0.3, (n * 0.37) % 1);
-      let jx = b.x + 7 * Math.cos(n * 0.7), jz = b.z + 7 * Math.sin(n * 0.7), rota = '', t = 0;
+      let jx = b.x + 7 * Math.cos(n * 0.7), jz = b.z + 7 * Math.sin(n * 0.7), rota = '', t = 0, ia = Number.NaN;
       const trocas: number[] = [];
       for (; t < 12; t += DT) {
         // Ela corre para a frente dele, sempre no caminho.
@@ -190,11 +190,14 @@ describe('CB6 — o peixe que ela cerca', () => {
         mf.passo(DT, jog({ x: jx, z: jz, movendo: true }), ctx, m, null);
         so();
         expect(b.estado, `caso ${n} a ${v} m/s`).not.toBe('escondido');
-        if (b.estado === 'fugindo' && rota !== `${b.refX},${b.refZ}`) trocas.push(t);
+        // Meia-volta: o alvo novo fica para trás do que ele seguia.
+        const rumo = Math.atan2(b.refZ - b.z, b.refX - b.x);
+        if (b.estado === 'fugindo' && rota !== `${b.refX},${b.refZ}` && Math.cos(rumo - ia) < -0.5) trocas.push(t);
+        if (b.estado === 'fugindo') ia = rumo;
         rota = `${b.refX},${b.refZ}`;
       }
-      const em3s = Math.max(...trocas.map((a) => trocas.filter((c) => c >= a && c < a + 3).length));
-      expect(em3s, `caso ${n} a ${v} m/s`).toBeLessThanOrEqual(7);
+      const em3s = Math.max(0, ...trocas.map((a) => trocas.filter((c) => c >= a && c < a + 3).length));
+      expect(em3s, `caso ${n} a ${v} m/s`).toBeLessThanOrEqual(5);
     }
   });
 });
