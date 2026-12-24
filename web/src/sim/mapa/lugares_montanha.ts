@@ -5,7 +5,7 @@
  * margem e uma travessia de pedras. Puro na semente.
  */
 import { alturaJogoEm, inclinacaoJogoEm } from './altura_jogo';
-import { coberturaDaMontanha, coberturaVazia, subidaDaVegetacao } from './cobertura_montanha';
+import { subidaDaVegetacao } from './cobertura_montanha';
 import { margemDaMontanha, type MargemMontanha } from './margem_montanha';
 import { travessiasDaMontanha, type Travessia } from './travessias_montanha';
 import { RAIO_MACICO, chaveDoMundo, primeiraMontanha, somaDaMontanha } from './montanha';
@@ -13,7 +13,7 @@ import { pedrasDaMontanha } from './pedras_montanha';
 import { baciasDescritasNaArea } from './hidrografia';
 import { LONGE_DO_RELEVO, aguaFixaEm, baseJogo, giganteDoRelevo, gigantesDoRelevo, granitoDoRelevo, rampasDoRelevo } from './relevo';
 import { formacoesDaMontanha } from './formacoes_montanha';
-import { PAREDOES_NOVOS } from './relevo_opcao';
+
 
 /** Inclinação (graus) da parede, e a maior do chão em que ela fica de pé à vontade. */
 const PAREDE = 45;
@@ -28,7 +28,7 @@ const PASSO = 0.5;
 const ALCANCE = 40;
 /** O quanto (u por u) o chão atrás dela pode subir sem entrar na frente da câmera. */
 const CAMERA_LIVRE = 0.6;
-/** Soma (u) do maciço onde a rampa entra nos paredões. */
+/** Soma (u) do maciço onde o caminho entra na rocha. */
 const SOMA_DA_SUBIDA = 14;
 /** Altura (u) do maciço a partir da qual se procura cada caso de margem. */
 const SOMA_DA_MARGEM = 6;
@@ -48,7 +48,7 @@ export interface LugarDaMontanha {
 /** Um ponto da água da montanha e para onde se olha dali: rio abaixo (nascente), rio acima (cachoeira) ou o meio (lago). */
 interface PontoDagua { x: number; z: number; olho: readonly [number, number]; nota: number }
 
-/** Na montanha de pedra, a margem lida do morro sem os blocos: fazê-los em cada ponto dos rios levaria uns 20 s. */
+/** A margem lida do morro sem os blocos: fazê-los em cada ponto dos rios levaria uns 20 s. */
 function margemSemBlocos(x: number, z: number, semente: number): MargemMontanha {
   const y = (a: number, b: number): number => LONGE_DO_RELEVO.chao(a, b, semente), alto = y(x, z), g = Math.hypot(y(x + 1, z) - y(x - 1, z), y(x, z + 1) - y(x, z - 1)) / 2;
   return margemDaMontanha(x, z, semente, alto, (Math.atan(g) * 180) / Math.PI, 1 - subidaDaVegetacao(alto), { zona: 0, dist: 0, forca: 0, pedra: 0, suave: 0, comum: 0 });
@@ -56,8 +56,7 @@ function margemSemBlocos(x: number, z: number, semente: number): MargemMontanha 
 
 /** A nascente mais alta, a maior queda e o lago mais alto dos rios da montanha; o que não existir fica de fora. */
 function aguasDaMontanha(semente: number): Partial<Record<Exclude<LugarDagua, 'travessia'>, PontoDagua>> {
-  const m = primeiraMontanha(semente), R = RAIO_MACICO, c = coberturaVazia(), out: ReturnType<typeof aguasDaMontanha> = {};
-  const chao = (x: number, z: number): number => alturaJogoEm(x, z, semente);
+  const m = primeiraMontanha(semente), R = RAIO_MACICO, out: ReturnType<typeof aguasDaMontanha> = {};
   const melhor = (nome: keyof typeof out, p: PontoDagua): void => { if (p.nota > (out[nome]?.nota ?? 0)) out[nome] = p; };
   for (const b of baciasDescritasNaArea(m.x - R, m.z - R, m.x + R, m.z + R, semente, baseJogo)) for (const r of b.rios) {
     if (!r.lago) continue;
@@ -76,8 +75,8 @@ function aguasDaMontanha(semente: number): Partial<Record<Exclude<LugarDagua, 't
       for (const e of [1, -1]) {
         let q = 0;
         while (q < 12 && aguaFixaEm(x - (dz / l) * e * q, z + (dx / l) * e * q, semente)) q += 0.5;
-        const px = x - (dz / l) * e * (q + 0.6), pz = z + (dx / l) * e * (q + 0.6), g = PAREDOES_NOVOS.ligada ? margemSemBlocos(px, pz, semente) : coberturaDaMontanha(px, pz, semente, chao, c).margem;
-        if (!g || g.zona < 0.5) continue;
+        const px = x - (dz / l) * e * (q + 0.6), pz = z + (dx / l) * e * (q + 0.6), g = margemSemBlocos(px, pz, semente);
+        if (g.zona < 0.5) continue;
         const p = { x: px, z: pz, olho: [x, z] as const };
         melhor('margemPedra', { ...p, nota: g.pedra + 0.3 * g.forca });
         melhor('margemSuave', { ...p, nota: g.suave });
@@ -134,13 +133,13 @@ function pertoDe(p: { x: number; z: number }, olho: readonly [number, number], d
 
 /** Um lugar de onde se vê uma formação (MA4), e a rocha de que ela é. */
 export interface LugarDaFormacao extends Pick<LugarDaMontanha, 'x' | 'z' | 'olhar'> {
-  nome: 'gigante' | 'pinaculo' | 'arco' | 'laje' | 'saliencia';
+  nome: 'gigante' | 'pinaculo' | 'arco' | 'laje';
   granito: boolean;
 }
 
 /** A que distância (u) de cada uma ela para. */
-const DA_FORMACAO = { pinaculo: 5, arco: 5, laje: 1.5, saliencia: 5 } as const;
-/** Lado (u) do quadrado em volta de cada gigante em que se procuram a laje e a saliência. */
+const DA_FORMACAO = { pinaculo: 5, arco: 5, laje: 1.5 } as const;
+/** Lado (u) do quadrado em volta de cada gigante em que se procura a laje. */
 const EM_VOLTA = 72;
 
 /** MA4: um lugar de cada formação, na ordem em que o botão passa: todos os gigantes e, das outras, a `volta`-ésima. */
@@ -150,7 +149,7 @@ export function lugaresDasFormacoes(semente: number, volta = 0): LugarDaFormacao
   for (const g of gigantes) out.push({ nome: 'gigante', granito: granito(g.x, g.z), ...daParede(g, 1, DO_PE, semente), olhar: [-g.c, -g.s] });
   const g = gigantes[volta % gigantes.length], x0 = Math.floor(g.x - EM_VOLTA / 2), z0 = Math.floor(g.z - EM_VOLTA / 2);
   const pedras = pedrasDaMontanha(x0, z0, x0 + EM_VOLTA, z0 + EM_VOLTA, semente, (a, b) => alturaJogoEm(a, b, semente)).sort((a, b) => b.escala - a.escala);
-  for (const nome of ['pinaculo', 'arco', 'laje', 'saliencia'] as const) {
+  for (const nome of ['pinaculo', 'arco', 'laje'] as const) {
     const todas = nome === 'pinaculo' || nome === 'arco' ? formacoesDaMontanha(semente).filter((f) => f.tipo === nome) : pedras.filter((p) => p.forma === nome);
     for (let i = 0; i < todas.length; i++) {
       const f = todas[(volta + i) % todas.length], de = DA_FORMACAO[nome], nx = Math.sin(f.giro) * de, nz = Math.cos(f.giro) * de;
@@ -178,7 +177,7 @@ export function lugarDaMontanha(semente: number, nome: LugarDaMontanha['nome']):
     const p = aguaDaMontanha(semente, nome), achado = p && pertoDe(p, p.olho, 1.5, semente);
     return achado ? { nome, ...achado } : null;
   }
-  // O começo da rampa: de fora para dentro, o primeiro ponto dela na altura dos paredões.
+  // O começo da rampa: de fora para dentro, o primeiro ponto dela na altura da rocha.
   const eixo = rampasDoRelevo(semente)[0];
   const subida = [...eixo].reverse().find(([x, z]) => somaDaMontanha(x, z, semente) >= SOMA_DA_SUBIDA && serve(x, z, semente)) ?? eixo[eixo.length - 1];
   const rs = Math.min(RAIO_MACICO, Math.hypot(m.x - subida[0], m.z - subida[1])) || 1;

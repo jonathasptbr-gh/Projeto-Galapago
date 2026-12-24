@@ -42,7 +42,7 @@ import { CHAO_MATA } from '../chao_mata';
 import { MONTANHA, RAIO_MACICO, chaveDoMundo, comMontanha, primeiraMontanha, somaDaMontanha } from './montanha';
 import { indiceNivel, type CampoNiveis } from '../niveis';
 import { pedraEm } from './montanha_pedra';
-import { PAREDOES_NOVOS } from './relevo_opcao';
+
 import { divisaDaMontanha, gigantesDaMontanha, eixosDasRampas, naRampaDaMontanha, paredaoEm, planoDaMontanha, type Gigante, type LongeDaAgua, type Plano } from './paredoes';
 import { granitoEm, type DivisaDasRochas } from './rochas_montanha';
 import { formasDoRelevo, type ChaoDeBase } from './relevo_formas';
@@ -180,7 +180,7 @@ export function aguaComBordaEm(x: number, z: number, semente = SEMENTE_MUNDO): {
   return { agua, borda };
 }
 
-/** O chão já cortado pela água, sem os paredões. */
+/** O chão já cortado pela água, sem a rocha da montanha. */
 const chaoComAgua = (x: number, z: number, semente: number): number =>
   (aguaPodeTocar(x, z, 0, 0, semente, baseJogo) ? aguaEm(x, z, semente, baseJogo).chao : baseJogo(x, z, semente));
 /** Distância (u, até `alcance`) à água do maciço liso, e o chão dele, para os degraus e as rampas da montanha. */
@@ -197,7 +197,7 @@ export const LONGE_DO_RELEVO = longeDaAgua;
 /** Quanto (u) os blocos da montanha de pedra sobem do chão em cada ponto do campo, na ordem de `base`; `null` sem nenhum. */
 export function blocosNoCampo(c: CampoNiveis, semente: number): Float32Array | null {
   const m = primeiraMontanha(semente), [x0, z0] = c.origem;
-  if (!PAREDOES_NOVOS.ligada || !MONTANHA.ligada || Math.hypot(Math.max(x0 - m.x, 0, m.x - x0 - c.largura), Math.max(z0 - m.z, 0, m.z - z0 - c.altura)) >= RAIO_MACICO) return null;
+  if (!MONTANHA.ligada || Math.hypot(Math.max(x0 - m.x, 0, m.x - x0 - c.largura), Math.max(z0 - m.z, 0, m.z - z0 - c.altura)) >= RAIO_MACICO) return null;
   let sobem: Float32Array | null = null;
   for (let j = -1; j <= c.altura * c.resolucao + 1; j++) for (let i = -1; i <= c.largura * c.resolucao + 1; i++) {
     const x = x0 + i / c.resolucao, z = z0 + j / c.resolucao;
@@ -209,7 +209,7 @@ export function blocosNoCampo(c: CampoNiveis, semente: number): Float32Array | n
 }
 /** Há bloco da montanha de pedra a até `raio` (u) do ponto? Ali não se cava. */
 export function naPedraDaMontanha(x: number, z: number, raio: number, semente: number): boolean {
-  if (!PAREDOES_NOVOS.ligada || somaDaMontanha(x, z, semente) <= 0) return false;
+  if (somaDaMontanha(x, z, semente) <= 0) return false;
   const tem = (a: number, b: number): boolean => pedraEm(a, b, semente, longeDaAgua).bloco !== null;
   for (let k = 0; k < 8; k++) if (tem(x + raio * Math.cos((k * Math.PI) / 4), z + raio * Math.sin((k * Math.PI) / 4))) return true;
   return tem(x, z);
@@ -230,13 +230,13 @@ export const rampasDoRelevo = (semente: number): Array<Array<readonly [number, n
 export const gigantesDoRelevo = (semente: number): readonly Gigante[] => gigantesDaMontanha(semente, longeDaAgua);
 export const giganteDoRelevo = (semente: number): Gigante => gigantesDoRelevo(semente)[0];
 
-/** MA4: o plano dos paredões da montanha da semente (`paredoes.Plano`). */
+/** MA4: o plano da montanha da semente (`paredoes.Plano`). */
 export const planoDoRelevo = (semente: number): Plano => planoDaMontanha(semente, longeDaAgua);
 /** MA4: a divisa das duas rochas da montanha da semente, e quanto (0..1) a rocha no ponto é granito. */
 export const divisaDoRelevo = (semente: number): DivisaDasRochas => divisaDaMontanha(semente, longeDaAgua);
 export const granitoDoRelevo = (x: number, z: number, semente: number): number => granitoEm(divisaDoRelevo(semente), x, z);
 
-/** O chão antes do relevo novo (RT8): cortado pela água, com os paredões da montanha. */
+/** O chão antes do relevo novo (RT8): cortado pela água, com a rocha da montanha. */
 const chaoSemFormas = (x: number, z: number, semente: number): number => chaoComAgua(x, z, semente) + paredaoEm(x, z, semente, longeDaAgua);
 /** O que as formas do relevo novo leem do mundo. */
 export const BASE_DAS_FORMAS: ChaoDeBase = {

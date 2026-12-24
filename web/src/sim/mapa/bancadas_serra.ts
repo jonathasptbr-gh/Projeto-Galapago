@@ -48,7 +48,7 @@ function pedra(cantos: Ponto[], [a, b, pedido]: readonly [number, number, number
     alto = Math.max(alto, face);
     fundo.push(Math.max(0.12, face * cos + ENTRA));
   }
-  return alto < 0.08 ? null : { borda: p.flat(), x, z, raio, livre, a, b, c, fundo, tom: h(83), musgo: clamp01(musgo), serra: true, ...(barra ? { barra: true } : {}) };
+  return alto < 0.08 ? null : { borda: p.flat(), x, z, raio, livre, a, b, c, fundo, tom: h(83), musgo: clamp01(musgo), ...(barra ? { barra: true } : {}) };
 }
 
 /** Área (u²) acima da qual o bloco racha; a `FRESTA` às vezes é larga. */

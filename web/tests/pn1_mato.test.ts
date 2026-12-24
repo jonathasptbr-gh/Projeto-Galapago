@@ -4,15 +4,15 @@ import { matoDoBloco } from '../src/sim/mapa/mato_da_pedra';
 import { MONTANHA, primeiraMontanha } from '../src/sim/mapa/montanha';
 import { blocosPerto, chaoDoMiolo } from '../src/sim/mapa/montanha_pedra';
 import { LONGE_DO_RELEVO } from '../src/sim/mapa/relevo';
-import { PAREDOES_NOVOS } from '../src/sim/mapa/relevo_opcao';
 
-afterEach(() => { MONTANHA.ligada = false; PAREDOES_NOVOS.ligada = false; });
+
+afterEach(() => { MONTANHA.ligada = false; });
 
 /** PN1: o capim da rocha só nasce onde dois blocos, ou o bloco e a terra, se encontram. */
 describe('PN1: o capim nas juntas da rocha', () => {
   it.each([42, 7, 20261130])('semente %i: cada tufo está numa junta, e há de vários tamanhos', (s) => {
     MONTANHA.ligada = true;
-    PAREDOES_NOVOS.ligada = true;
+
     const m = primeiraMontanha(s), altos: number[] = [];
     let blocos = 0, pior = 0;
     for (const [dx, dz] of [[90, 0], [-70, 90], [20, -120], [-130, -60]]) {

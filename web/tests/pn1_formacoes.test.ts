@@ -5,11 +5,11 @@ import { NOMES_DA_MONTANHA, lugarDaMontanha, lugaresDasFormacoes } from '../src/
 import { MONTANHA, primeiraMontanha } from '../src/sim/mapa/montanha';
 import { caminhoEm } from '../src/sim/mapa/montanha_pedra';
 import { LONGE_DO_RELEVO, aguaFixaEm, distanciaDaAguaDoRelevo, planoDoRelevo } from '../src/sim/mapa/relevo';
-import { PAREDOES_NOVOS } from '../src/sim/mapa/relevo_opcao';
+
 import { ARCO } from '../src/sim/pedra_malha';
 
-beforeAll(() => { MONTANHA.ligada = PAREDOES_NOVOS.ligada = true; });
-afterAll(() => { MONTANHA.ligada = PAREDOES_NOVOS.ligada = false; });
+beforeAll(() => { MONTANHA.ligada = true; });
+afterAll(() => { MONTANHA.ligada = false; });
 
 /** Meia largura (u) da trilha pisada: o corpo passa por ela sem tocar os pés do arco. */
 const TRILHA = 1.2;

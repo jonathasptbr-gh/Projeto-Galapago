@@ -3,18 +3,18 @@ import { alturaJogoEm } from '../src/sim/mapa/altura_jogo';
 import { lagoasDaVarzea, lagoasDoBanhado } from '../src/sim/mapa/hidrografia';
 import { MONTANHA, RAIO_MACICO, primeiraMontanha, somaDaMontanha } from '../src/sim/mapa/montanha';
 import { aguaFixaEm, baciasDoRelevo, baseJogo } from '../src/sim/mapa/relevo';
-import { PAREDOES_NOVOS } from '../src/sim/mapa/relevo_opcao';
 
-afterEach(() => { MONTANHA.ligada = false; PAREDOES_NOVOS.ligada = false; });
+
+afterEach(() => { MONTANHA.ligada = false; });
 
 /** O começo (u) do rio que não se mede. */
 const NASCENTE = 7;
 
-/** PN1: com MONTANHA DE PEDRA nada atravessa a água, e não há água solta ao lado do rio ou do lago que pareça rio cortado. */
+/** PN1: na montanha nada atravessa a água, e não há água solta ao lado do rio ou do lago que pareça rio cortado. */
 describe('PN1: os rios da montanha de pedra', () => {
   it.each([20261130, 42, 12, 99, 1234].flatMap((s) => [[s, 0], [s, 1]]))('semente %i, metade %i: todo rio corre sem corte, e nenhuma lagoa fica entre as rochas', (s, metade) => {
     MONTANHA.ligada = true;
-    PAREDOES_NOVOS.ligada = true;
+
     const m = primeiraMontanha(s), R = RAIO_MACICO, cortes: string[] = [];
     let pontos = 0, qual = 0;
     for (const b of baciasDoRelevo(m.x - R, m.z - R, m.x + R, m.z + R, s)) {

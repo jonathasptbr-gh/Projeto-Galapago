@@ -32,7 +32,7 @@ import { CANAIS_VIVA, laminaDoCampo, margemETetoDoCampo, tetoDoRecuo, vivaDoCamp
 import { LARGURA_BANCO } from './sim/mapa/hidrografia';
 import { MONTANHA } from './sim/mapa/montanha';
 import { blocosNoCampo } from './sim/mapa/relevo';
-import { PAREDOES_NOVOS } from './sim/mapa/relevo_opcao';
+
 import { ALTO_DA_MONTANHA, COR_LAJE, COR_LAJE_ESCURA, ROCHA_MONTANHA_GLSL, UNIFORMS_ROCHAS, cosGraus } from './rocha_montanha_view';
 import { RELEVO_NOVO } from './sim/mapa/relevo_opcao';
 import { COBRE_LAJE, LADO_LAJE, lajeDoChao } from './sim/pedra_laje';
@@ -613,6 +613,10 @@ const ROCHA_MONTANHA = `corBioma *= luzBioma;
           mtLimpa = mtTinta;
           corBioma = mix(mix(corBioma, mtChao, (pesoFino.x + pesoFino.y) * noMonte * mtSeco), mtCor, mtRocha);
           corBioma = mix(corBioma, mtQuedaCor, mtQueda);
+          // O pé da parede, entre o gramado e o primeiro bloco, é terra, e não rocha esticada.
+          corBioma = mix(corBioma, mtTerra * 0.8 * luzBioma, 0.85 * noMonte * mtRocha * (1.0 - mtQueda) * smoothstep(${cosGraus(56)}, ${cosGraus(47)}, normalize(vChaoNormal).y));
+          // O que se vê da parede é o fundo das fendas entre os blocos: escuro.
+          corBioma *= 1.0 - 0.55 * noMonte * (1.0 - mtQueda) * (1.0 - smoothstep(${cosGraus(64)}, ${cosGraus(50)}, normalize(vChaoNormal).y));
           // O tom da altitude: só na montanha.
           corBioma = tomDoAltoDaMontanha(corBioma, noMonte * ${ALTO_DA_MONTANHA}vChaoY));
           }
@@ -679,15 +683,6 @@ const TERRA_NO_BARRANCO = `float btFace = 1.0 - smoothstep(${cosGraus(46)}, ${co
 const SEM_TINTA_NA_SERRA = `corBioma /= mix(vec3(1.0), max(estiloTinta(estiloQuente(vChaoXZ)), vec3(0.3)), 0.8 * pesoFino.y FORA_DA_MONTANHA);
         corBioma *= luzBioma;`;
 
-/** Nos paredões novos, o que se vê da parede é o fundo das fendas entre os blocos: escuro. */
-const FUNDO_DA_FENDA = [
-  'corBioma = mix(corBioma, mtQuedaCor, mtQueda);',
-  `corBioma = mix(corBioma, mtQuedaCor, mtQueda);
-          // O pé da parede, entre o gramado e o primeiro bloco, é terra, e não rocha esticada.
-          corBioma = mix(corBioma, mtTerra * 0.8 * luzBioma, 0.85 * noMonte * mtRocha * (1.0 - mtQueda) * smoothstep(${cosGraus(56)}, ${cosGraus(47)}, normalize(vChaoNormal).y));
-          corBioma *= 1.0 - 0.55 * noMonte * (1.0 - mtQueda) * (1.0 - smoothstep(${cosGraus(64)}, ${cosGraus(50)}, normalize(vChaoNormal).y));`,
-] as const;
-
 /** O código da cor do chão; na MONTANHA, com a rocha dela e com a encosta decidida pela cobertura (a soma dos pesos diz quanto o ponto é de montanha: `SOMA_NA_MONTANHA`). */
 function fragmentoDoChao(): string {
   const base = FRAGMENTO_CODIGO.replace(...MARCA_NO_CHAO).replace('corBioma *= luzBioma;', SEM_TINTA_NA_SERRA);
@@ -701,7 +696,7 @@ function fragmentoDoChao(): string {
       vec2 mtRelevo = vec2(0.0);
       vec3 mtClareira = vec3(0.0), mtCascalho = vec3(0.0), mtLimpa = vec3(1.0);`)
     .replace(MARGEM_NA_MONTANHA[0], MARGEM_NA_MONTANHA[1])
-    .replace('corBioma *= luzBioma;', PAREDOES_NOVOS.ligada ? ROCHA_MONTANHA.replace(FUNDO_DA_FENDA[0], FUNDO_DA_FENDA[1]) : ROCHA_MONTANHA);
+    .replace('corBioma *= luzBioma;', ROCHA_MONTANHA);
 }
 
 function texturaDaLaje(): THREE.DataTexture {

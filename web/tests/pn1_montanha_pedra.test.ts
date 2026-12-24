@@ -9,15 +9,13 @@ import { pedraDoChunk } from '../src/sim/mapa/malha_pedra';
 import { primeiraMontanha, somaDaMontanha } from '../src/sim/mapa/montanha';
 import { INGREME, blocosPerto, caminhoEm, caminhosDaMontanha, chaoDoMiolo, pedraEm, quedaDoMiolo } from '../src/sim/mapa/montanha_pedra';
 import { LONGE_DO_RELEVO, distanciaDaAguaDoRelevo } from '../src/sim/mapa/relevo';
-import { PAREDOES_NOVOS } from '../src/sim/mapa/relevo_opcao';
+
 import { Mundo, type Terrenos } from '../src/sim/mundo';
 import { criarCampoNiveis } from '../src/sim/niveis';
 import { Rng } from '../src/sim/rng';
 import { type Vec2, v2 } from '../src/sim/vec';
 
-const ligada = PAREDOES_NOVOS.ligada;
-PAREDOES_NOVOS.ligada = true;
-afterAll(() => { PAREDOES_NOVOS.ligada = ligada; });
+
 
 const L = LONGE_DO_RELEVO;
 

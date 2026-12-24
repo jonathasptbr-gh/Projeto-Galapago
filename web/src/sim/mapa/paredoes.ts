@@ -1,44 +1,24 @@
 /**
- * MA1: os degraus da montanha — paredões de 8 a 16 u, um gigante de ~30 u, as
- * rampas por onde se sobe e o relevo fino da rocha. Somam-se ao chão DEPOIS da
- * água (`relevo.alturaProcedural`): os rios são traçados sobre o maciço liso e
- * o degrau some perto deles, então nenhum fica no ar nem sobe.
+ * MA1: o plano da montanha — as faces mais altas (os gigantes, que as paradas
+ * do TELEPORTE usam), a divisa das duas rochas, que sai delas, e os caminhos —
+ * e o que a rocha (`montanha_pedra`) soma ao chão DEPOIS da água
+ * (`relevo.alturaProcedural`): os rios são traçados sobre o maciço liso.
  *
- * Puro em `(x, z, semente)`; zero fora da montanha e com a opção desligada.
+ * Puro em `(x, z, semente)`; zero fora da montanha e sem ela.
  */
-import { type Macico, MONTANHA, RAIO_MACICO, VAGAS, chaveDoMundo, cristas, primeiraMontanha, somaDaMontanha, vagaDoPonto } from './montanha';
+import { MONTANHA, RAIO_MACICO, VAGAS, chaveDoMundo, primeiraMontanha, somaDaMontanha, vagaDoPonto } from './montanha';
 import { sal } from './campo';
 import { naFaixa } from '../rng';
 import { TAU } from '../vec';
-import { abrirPassagens, naPassagem, type Passagem } from './passagens_montanha';
+
 import type { Queda } from './blocos_queda';
 import { type Caminho, caminhoEm, caminhosDaMontanha, pedraEm, receberCaminhos } from './montanha_pedra';
-import { PAREDOES_NOVOS } from './relevo_opcao';
-import { granitoEm, type DivisaDasRochas } from './rochas_montanha';
-import { hash2, ruidoValor, smoothstep } from './ruido';
+import type { DivisaDasRochas } from './rochas_montanha';
+import { hash2, smoothstep } from './ruido';
 
-/** Desnível (u) de um degrau: o patamar sobe `RAMPA_PATAMAR` dele, e a parede, o resto. */
-const DEGRAU = 16;
-const RAMPA_PATAMAR = 0.2;
-/** Fração da subida em que a parede cabe: quanto menor, mais a pique. */
-const PAREDE = 0.3;
-/** O degrau fica metade acima, metade abaixo da encosta lisa: junto da água e da rampa ele some para os dois lados. */
-const CENTRO = (1 - RAMPA_PATAMAR) * (1 - PAREDE) * 0.5;
-/** Soma (u) do maciço em que os degraus começam e em que são inteiros. */
-const SOBE_DEGRAU: readonly [number, number] = [10, 20];
-/** O mesmo para a rampa, que segue até o sopé: onde o maciço já é baixo o relevo por baixo ainda empina o chão. */
-const SOBE_RAMPA: readonly [number, number] = [2, 7];
-/** Faixa do ruído em que o degrau existe: abaixo dela a encosta é rampa. */
-const ONDE: readonly [number, number] = [0.13, 0.25];
-
-/** Os gigantes: quantos no máximo, o desnível (u) do primeiro, meia largura (u) ao longo da encosta e a do sumiço nas pontas, e a parede (fração da subida). */
+/** Os gigantes: quantos no máximo e o desnível (u) do primeiro. */
 const GIGANTES = 3;
 const GIGANTE = 34;
-const GIGANTE_LARGO: readonly [number, number] = [34, 56];
-/** Até onde (u, morro acima e abaixo) ele vale inteiro e onde acaba: a soma lisa pode voltar à faixa dele mais longe. */
-const GIGANTE_FUNDO: readonly [number, number] = [36, 64];
-const GIGANTE_PAREDE = 0.15;
-const GIGANTE_PATAMAR = 0.1;
 /** Soma lisa (u) no meio da parede do primeiro gigante. */
 const GIGANTE_SOMA = 52;
 /** MA4: os outros gigantes: o desnível (u), a altura (soma lisa, u) do meio da parede e a largura (× a do primeiro), sorteados nestas faixas; o quanto o lugar tem de estar livre e íngreme, e o maior cosseno entre os rumos de dois. */
@@ -49,17 +29,15 @@ const OUTRO_LIVRE = 0.75;
 const OUTRO_QUEDA = 0.5;
 const COS_ENTRE_GIGANTES = 0.35;
 
-/** MA4: os contrafortes do gigante de parede dobrada: quanto (fração da subida) avançam e recuam, e o comprimento (u) de cada um. */
-const DOBRA = 0.22;
-const LONGO_DA_DOBRA = 13;
-
-/** Rampas: quantas sobem da base ao cume, a meia largura (u) livre e onde o degrau volta inteiro. */
+/** Rampas: as faixas de encosta mansa da base ao cume, que os gigantes evitam: quantas, e a meia largura (u) delas e do sumiço. */
 const RAMPAS = 2;
 const RAMPA_LARGA: readonly [number, number] = [3.5, 13];
 /** A inclinação (u por u) máxima da rampa: ~33°. */
 const RAMPA_MAX = 0.65;
 /** Até onde (u, do cume) a rampa vai: além do último cume menor, onde já não há degrau. */
 const FIM_DA_RAMPA = 336;
+/** Soma lisa (u) acima da qual a beira do rio conta no custo da rampa. */
+const SOBE_RAMPA = 2;
 /** O custo de cada ponto do eixo por u/u que a beira do rio passa de `RAMPA_MAX`: a rampa cruza o rio onde ele deixa. */
 const BEIRA_INGREME = 40;
 /** Passo (u) da altura guardada da rampa, rumos comparados e o cosseno do menor ângulo entre duas. */
@@ -67,28 +45,17 @@ const PASSO_RAMPA = 2;
 const RUMOS = 48;
 const COS_ENTRE_RAMPAS = -0.2;
 
-/** Distância (u) do eixo do rio (ou da beira do lago) em que o degrau começa e em que é inteiro. */
+/** Distância (u) do eixo do rio (ou da beira do lago) em que a encosta começa a contar como livre e em que é inteira. */
 const LONGE_DA_AGUA: readonly [number, number] = [6, 20];
 
-/** Relevo fino (u): no patamar, e a mais na parede. */
-const FINO_PATAMAR = 0.35;
-const FINO_PAREDE = 2.2;
-/** MA4: na rocha em camadas a parede tem um ressalto a cada `ESTRATO` u de altura, com esta força; no granito, contrafortes a prumo largos (u). */
-const ESTRATO = 3.6;
-const FORCA_ESTRATO = 0.6;
-const FINO_GRANITO = 3.4;
-
-const S_ONDE = 14083;
-const S_FASE = 14107;
-const S_FINO = 14143;
 const S_RAMPA = 14159;
 const S_GIGANTE = 14173;
 const S_ROCHA = 14197;
 
-/** Um paredão gigante: o meio da parede, o rumo (do cume para fora), a soma lisa ali, o desnível, a largura (× a do primeiro) e se a parede é dobrada em contrafortes. */
-export interface Gigante { x: number; z: number; c: number; s: number; soma: number; alto: number; largo: number; dobrada: boolean }
+/** Um paredão gigante, a face mais alta de um lado da montanha: o meio dela, o rumo (do cume para fora), a soma lisa ali, o desnível e a largura (× a do primeiro). */
+export interface Gigante { x: number; z: number; c: number; s: number; soma: number; alto: number; largo: number }
 
-/** Distância (u) à água em `(x, z)`, contínua, até `alcance`; `chao` é o chão ali, com a água e sem os paredões. */
+/** Distância (u) à água em `(x, z)`, contínua, até `alcance`; `chao` é o chão ali, com a água e sem a rocha. */
 export interface LongeDaAgua {
   (x: number, z: number, alcance: number, semente: number): number;
   chao(x: number, z: number, semente: number): number;
@@ -106,8 +73,8 @@ export interface LongeDaAgua {
  */
 interface Rampa { rumo: number; fase: number; altura: Float64Array }
 
-/** O plano dos paredões de uma montanha: as rampas, os gigantes, a divisa das duas rochas e as passagens abertas nos degraus. */
-export interface Plano { rampas: readonly Rampa[]; gigantes: readonly Gigante[]; divisa: DivisaDasRochas; passagens: readonly Passagem[]; caminhos?: readonly Caminho[] }
+/** O plano de uma montanha: os gigantes, a divisa das duas rochas e os caminhos do pé ao cume. */
+export interface Plano { gigantes: readonly Gigante[]; divisa: DivisaDasRochas; caminhos: readonly Caminho[] }
 
 const memoPlano = new Map<number, Plano>();
 let ultimoMundo = Number.NaN;
@@ -118,15 +85,8 @@ function planoDosParedoes(semente: number, longe: LongeDaAgua): Plano {
   if (mundo === ultimoMundo && ultimoPlano) return ultimoPlano;
   let p = memoPlano.get(mundo);
   if (!p) {
-    const rampas = criarRampas(semente, longe);
-    const gigantes = criarGigantes(semente, longe, rampas);
-    const sem: Plano = { rampas, gigantes, divisa: criarDivisa(semente, gigantes), passagens: [] }, m = primeiraMontanha(semente);
-    // Na montanha de pedra os caminhos já ligam tudo, e o patamar sem volta a regra do pulo recusa.
-    p = PAREDOES_NOVOS.ligada ? { ...sem, caminhos: caminhosDaMontanha(semente, longe) } : { ...sem, passagens: abrirPassagens(m.x, m.z, RAIO_MACICO, {
-      com: (x, z, passagens) => longe.chao(x, z, semente) + calcularParedao(m, x, z, semente, longe, { ...sem, passagens }),
-      liso: (x, z) => longe.chao(x, z, semente),
-      dentro: (x, z) => somaDaMontanha(x, z, semente) > SOBE_DEGRAU[0],
-    }) };
+    const gigantes = criarGigantes(semente, longe, criarRampas(semente, longe));
+    p = { gigantes, divisa: criarDivisa(semente, gigantes), caminhos: caminhosDaMontanha(semente, longe) };
     guardarPlano(mundo, p);
   }
   ultimoMundo = mundo;
@@ -144,7 +104,7 @@ export const planoDaMontanha = planoDosParedoes;
 /** Recebe o plano que outra thread já fez. */
 export function receberPlano(semente: number, p: Plano): void {
   if (memoPlano.has(chaveDoMundo(semente))) return;
-  if (p.caminhos) receberCaminhos(semente, p.caminhos);
+  receberCaminhos(semente, p.caminhos);
   guardarPlano(chaveDoMundo(semente), p);
 }
 
@@ -179,7 +139,7 @@ function criarRampas(semente: number, longe: LongeDaAgua): Rampa[] {
       const d = longe(x, z, LONGE_DA_AGUA[1], semente);
       if (k % 2 === 0) custo += 2 * (1 - smoothstep(2, 16, d));
       // Perto da água a rampa não mexe no chão: a beira tem de ser mansa por si, de frente e de lado.
-      if (d < LONGE_DA_AGUA[1] && lisa[k] > SOBE_RAMPA[0]) {
+      if (d < LONGE_DA_AGUA[1] && lisa[k] > SOBE_RAMPA) {
         const g = Math.hypot(longe.chao(x + 1, z, semente) - longe.chao(x - 1, z, semente), longe.chao(x, z + 1, semente) - longe.chao(x, z - 1, semente)) / 2;
         custo += BEIRA_INGREME * Math.max(0, g - RAMPA_MAX) * (1 - smoothstep(LONGE_DA_AGUA[0], LONGE_DA_AGUA[1], d));
       }
@@ -199,38 +159,30 @@ function criarRampas(semente: number, longe: LongeDaAgua): Rampa[] {
   return out;
 }
 
-/** Num ponto da montanha: 0 no meio de uma rampa e 1 fora delas, e quanto (u) a rampa muda a encosta lisa. */
-const naRampa = { fora: 1, soma: 0 };
-function medirRampas(rampas: readonly Rampa[], dx: number, dz: number, r: number, lisa: number): void {
-  naRampa.fora = 1;
-  naRampa.soma = 0;
-  const ang = Math.atan2(dz, dx);
-  let pesos = 0;
+/** 0 no meio de uma das rampas e 1 fora delas; `(dx, dz)` a partir do cume. */
+function foraDasRampas(rampas: readonly Rampa[], dx: number, dz: number): number {
+  const r = Math.hypot(dx, dz), ang = Math.atan2(dz, dx);
+  let fora = 1;
   for (const p of rampas) {
     let d = (ang - rumoDaRampa(p, r)) % TAU;
     if (d > Math.PI) d -= TAU;
     else if (d < -Math.PI) d += TAU;
     // A distância à linha da rampa, pela volta do cume; do outro lado dele não há rampa.
     const longe = Math.abs(d) >= Math.PI / 2 ? r : r * Math.sin(Math.abs(d));
-    const fora = smoothstep(RAMPA_LARGA[0], RAMPA_LARGA[1], longe);
-    const w = 1 - fora, k = r / PASSO_RAMPA, i = Math.floor(k);
-    naRampa.fora = Math.min(naRampa.fora, fora);
-    if (w <= 0 || i + 1 >= p.altura.length) continue;
-    naRampa.soma += w * (p.altura[i] + (p.altura[i + 1] - p.altura[i]) * (k - i) - lisa);
-    pesos += w;
+    fora = Math.min(fora, smoothstep(RAMPA_LARGA[0], RAMPA_LARGA[1], longe));
   }
-  if (pesos > 1) naRampa.soma /= pesos;
+  return fora;
 }
 
-/** Os gigantes da montanha: o primeiro, na encosta mais livre; MA4: até mais dois, noutras faces, cada um com a sua altura, largura e feitio. */
+/** Os gigantes da montanha: o primeiro, na encosta mais livre; MA4: até mais dois, noutras faces, cada um com a sua altura e largura. */
 function criarGigantes(semente: number, longe: LongeDaAgua, rampas: readonly Rampa[]): Gigante[] {
   const s0 = sal(S_GIGANTE, semente), h = (q: number): number => hash2(q, 7, s0);
 
-  const out = lugaresDoGigante(semente, longe, rampas, { soma: GIGANTE_SOMA, alto: GIGANTE, largo: 1, dobrada: false }, []).slice(0, 1);
+  const out = lugaresDoGigante(semente, longe, rampas, { soma: GIGANTE_SOMA, alto: GIGANTE, largo: 1 }, []).slice(0, 1);
 
   for (let k = 1; k < GIGANTES; k++) {
-    // O segundo é dobrado em contrafortes; o terceiro, reto como o primeiro.
-    const f = { soma: naFaixa(OUTRO_SOMA, h(4 * k)), alto: naFaixa(OUTRO_ALTO, h(4 * k + 1)), largo: naFaixa(OUTRO_LARGO, h(4 * k + 2)), dobrada: k === 1 };
+
+    const f = { soma: naFaixa(OUTRO_SOMA, h(4 * k)), alto: naFaixa(OUTRO_ALTO, h(4 * k + 1)), largo: naFaixa(OUTRO_LARGO, h(4 * k + 2)) };
     const g = lugaresDoGigante(semente, longe, rampas, f, out)[0];
     if (g) out.push(g);
   }
@@ -247,7 +199,7 @@ function criarDivisa(semente: number, gigantes: readonly Gigante[]): DivisaDasRo
 }
 
 /** Os lugares de um gigante de feitio `f`, do melhor ao pior: na encosta mais longe da água e das rampas, onde a soma lisa é `f.soma`; vazio se nenhum longe dos `outros` serve (o primeiro sempre tem lugar). */
-function lugaresDoGigante(semente: number, longe: LongeDaAgua, rampas: readonly Rampa[], f: Pick<Gigante, 'soma' | 'alto' | 'largo' | 'dobrada'>, outros: readonly Gigante[]): Gigante[] {
+function lugaresDoGigante(semente: number, longe: LongeDaAgua, rampas: readonly Rampa[], f: Pick<Gigante, 'soma' | 'alto' | 'largo'>, outros: readonly Gigante[]): Gigante[] {
   const m = primeiraMontanha(semente), s0 = sal(S_GIGANTE, semente);
   const achados: Array<{ nota: number; g: Gigante }> = [];
   for (let i = 0; i < 48; i++) {
@@ -260,8 +212,7 @@ function lugaresDoGigante(semente: number, longe: LongeDaAgua, rampas: readonly 
     let livre = 1;
     for (let u = -40; u <= 40; u += 10) {
       const px = x - s * u, pz = z + c * u;
-      medirRampas(rampas, px - m.x, pz - m.z, Math.hypot(px - m.x, pz - m.z), 0);
-      livre = Math.min(livre, naRampa.fora, smoothstep(0, 24, longe(px, pz, 24, semente)));
+      livre = Math.min(livre, foraDasRampas(rampas, px - m.x, pz - m.z), smoothstep(0, 24, longe(px, pz, 24, semente)));
     }
     // A encosta íngreme dá parede curta e alta; a inclinação é a da faixa do gigante.
     const queda = somaDaMontanha(x - 12 * c, z - 12 * s, semente) - somaDaMontanha(x + 12 * c, z + 12 * s, semente);
@@ -282,110 +233,26 @@ export function divisaDaMontanha(semente: number, longe: LongeDaAgua): DivisaDas
   return planoDosParedoes(semente, longe).divisa;
 }
 
-/** O eixo de cada rampa, do cume a `FIM_DA_RAMPA`, um ponto a cada `PASSO_RAMPA` u: por ele se sobe andando. */
-export function eixosDasRampas(semente: number, longe: LongeDaAgua): Array<Array<readonly [number, number]>> {
-  if (PAREDOES_NOVOS.ligada) return caminhosDaMontanha(semente, longe).map((c) => Array.from(c.x, (x, i) => [x, c.z[i]] as const));
-  const m = primeiraMontanha(semente);
-  return planoDosParedoes(semente, longe).rampas.map((p) => Array.from(p.altura, (_, k) => {
-    const r = k * PASSO_RAMPA, a = rumoDaRampa(p, r);
-    return [m.x + r * Math.cos(a), m.z + r * Math.sin(a)] as const;
-  }));
-}
+/** O eixo de cada caminho, do cume ao pé: por ele se sobe andando. */
+export const eixosDasRampas = (semente: number, longe: LongeDaAgua): Array<Array<readonly [number, number]>> =>
+  caminhosDaMontanha(semente, longe).map((c) => Array.from(c.x, (x, i) => [x, c.z[i]] as const));
 
-/** O degrau de perfil patamar e parede: `u` em desníveis; devolve quanto o chão se afasta da encosta lisa, em desníveis. */
-export function perfil(f: number, patamar: number, parede: number): number {
-  return patamar * f + (1 - patamar) * smoothstep(1 - parede, 1, f) - f;
-}
-
-/** 0..1: quanto `(x, z)` está numa rampa da montanha (ali não cai pedra que barre). */
-export function naRampaDaMontanha(x: number, z: number, semente: number, longe: LongeDaAgua): number {
-  if (PAREDOES_NOVOS.ligada) return 1 - smoothstep(-0.8, 0.4, caminhoEm(x, z, semente, longe).beira);
-  const m = primeiraMontanha(semente), dx = x - m.x, dz = z - m.z;
-  const { rampas, passagens } = planoDosParedoes(semente, longe);
-  medirRampas(rampas, dx, dz, Math.hypot(dx, dz), 0);
-  return Math.max(1 - naRampa.fora, naPassagem(passagens, x, z));
-}
+/** 0..1: quanto `(x, z)` está num caminho da montanha (ali não cai pedra que barre). */
+export const naRampaDaMontanha = (x: number, z: number, semente: number, longe: LongeDaAgua): number =>
+  1 - smoothstep(-0.8, 0.4, caminhoEm(x, z, semente, longe).beira);
 
 /** Memória do último ponto de cada vaga (`x`, `z`, soma), como a do maciço liso (`montanha.ts`): só poupa conta. */
-let vagas: Float64Array | null = null;
-let sementeDasVagas = Number.NaN;
-/** O mesmo, da MONTANHA DE PEDRA. */
-const vagasDaPedra = new Float64Array(VAGAS * 3);
-let mundoDaPedra: ReturnType<typeof chaveDoMundo> | null = null;
+const vagas = new Float64Array(VAGAS * 3);
+let mundoDasVagas: ReturnType<typeof chaveDoMundo> | null = null;
 
-/** O que os degraus somam ao chão em `(x, z)`; `longe` é a distância à água. */
+/** O que os blocos e o miolo deles somam ao chão em `(x, z)`; `longe` é a distância à água. */
 export function paredaoEm(x: number, z: number, semente: number, longe: LongeDaAgua): number {
-  if (!MONTANHA.ligada) return 0;
-  if (PAREDOES_NOVOS.ligada) {
-    if (somaDaMontanha(x, z, semente) <= 0) return 0;
-    const v = vagaDoPonto(x, z) * 3, mundo = chaveDoMundo(semente);
-    if (mundo !== mundoDaPedra) {
-      vagasDaPedra.fill(Number.NaN);
-      mundoDaPedra = mundo;
-    }
-    if (vagasDaPedra[v] !== x || vagasDaPedra[v + 1] !== z) vagasDaPedra.set([x, z, pedraEm(x, z, semente, longe).alto - longe.chao(x, z, semente)], v);
-    return vagasDaPedra[v + 2];
+  if (!MONTANHA.ligada || somaDaMontanha(x, z, semente) <= 0) return 0;
+  const v = vagaDoPonto(x, z) * 3, mundo = chaveDoMundo(semente);
+  if (mundo !== mundoDasVagas) {
+    vagas.fill(Number.NaN);
+    mundoDasVagas = mundo;
   }
-  const m = primeiraMontanha(semente);
-  // No sopé não há degrau nem rampa: nem se pede o plano.
-  if (Math.hypot(x - m.x, z - m.z) >= RAIO_MACICO || somaDaMontanha(x, z, semente) <= SOBE_RAMPA[0]) return 0;
-  if (!vagas || semente !== sementeDasVagas) {
-    vagas = (vagas ?? new Float64Array(VAGAS * 3)).fill(Number.NaN);
-    sementeDasVagas = semente;
-  }
-  const v = vagaDoPonto(x, z) * 3;
-  if (vagas[v] !== x || vagas[v + 1] !== z) {
-    vagas[v + 2] = calcularParedao(m, x, z, semente, longe, planoDosParedoes(semente, longe));
-    vagas[v] = x;
-    vagas[v + 1] = z;
-  }
+  if (vagas[v] !== x || vagas[v + 1] !== z) vagas.set([x, z, pedraEm(x, z, semente, longe).alto - longe.chao(x, z, semente)], v);
   return vagas[v + 2];
-}
-
-function calcularParedao(m: Macico, x: number, z: number, semente: number, longe: LongeDaAgua, { rampas, gigantes, divisa, passagens }: Plano): number {
-  const dx = x - m.x, dz = z - m.z, r = Math.hypot(dx, dz);
-  const lisa = somaDaMontanha(x, z, semente);
-  if (lisa <= SOBE_RAMPA[0]) return 0;
-  const seco = smoothstep(LONGE_DA_AGUA[0], LONGE_DA_AGUA[1], longe(x, z, LONGE_DA_AGUA[1], semente));
-  if (seco <= 0) return 0;
-  const c = r > 0 ? dx / r : 1, s = r > 0 ? dz / r : 0;
-  const so = sal(S_ONDE, semente), sf = sal(S_FASE, semente), sn = sal(S_FINO, semente);
-  medirRampas(rampas, dx, dz, r, lisa);
-  // Na passagem o degrau some como na rampa: fica a encosta lisa.
-  const fora = passagens.length ? Math.min(naRampa.fora, 1 - naPassagem(passagens, x, z)) : naRampa.fora;
-  const alto = smoothstep(SOBE_DEGRAU[0], SOBE_DEGRAU[1], lisa);
-  const n9 = ruidoValor(x / 9, z / 9, sf + 1) - 0.5, n3 = ruidoValor(x / 3.1, z / 3.1, sf + 2) - 0.5;
-  let soma = naRampa.soma * smoothstep(SOBE_RAMPA[0], SOBE_RAMPA[1], lisa), parede = 0, resto = 1;
-
-  // Cada gigante toma o lugar dos degraus na faixa dele.
-  for (const g of gigantes) {
-    const ao = -(x - g.x) * g.s + (z - g.z) * g.c, lado = Math.abs(ao) / g.largo, frente = (x - g.x) * g.c + (z - g.z) * g.s;
-    if (lado >= GIGANTE_LARGO[1] || Math.abs(frente) >= GIGANTE_FUNDO[1]) continue;
-    const v = (lisa - g.soma) / g.alto + 0.05 * n9 + 0.03 * n3 + (g.dobrada ? DOBRA * (ruidoValor(ao / LONGO_DA_DOBRA, 0.5, so + 2) - 0.5) : 0);
-    const dele = (1 - smoothstep(GIGANTE_LARGO[0], GIGANTE_LARGO[1], lado)) * (1 - smoothstep(GIGANTE_FUNDO[0], GIGANTE_FUNDO[1], Math.abs(frente)));
-    resto = Math.min(resto, 1 - dele * (1 - smoothstep(0.42, 0.62, Math.abs(v))));
-    if (Math.abs(v) >= 0.5) continue;
-    const fv = v + 0.5, meio = 0.5 - GIGANTE_PAREDE / 2, forca = dele * fora;
-    soma += forca * g.alto * (GIGANTE_PATAMAR * fv + (1 - GIGANTE_PATAMAR) * smoothstep(meio, 1 - meio, fv) - fv);
-    parede = Math.max(parede, forca * smoothstep(meio - 0.03, meio + 0.03, fv) * (1 - smoothstep(1 - meio - 0.03, 1 - meio + 0.03, fv)));
-  }
-
-  const onde = 0.7 * ruidoValor(c * 1.6 + 30 + lisa / 60, s * 1.6 + 30, so) + 0.3 * ruidoValor(x / 34, z / 34, so + 1);
-  const forca = alto * smoothstep(ONDE[0], ONDE[1], onde) * fora * resto;
-  if (forca > 0) {
-    const u = lisa / DEGRAU + 0.4 * (ruidoValor(x / 46, z / 46, sf) - 0.5) + 0.17 * n9 + 0.1 * n3;
-    const f = u - Math.floor(u);
-    soma += forca * DEGRAU * (perfil(f, RAMPA_PATAMAR, PAREDE) + CENTRO);
-    parede = Math.max(parede, forca * smoothstep(1 - PAREDE - 0.04, 1 - PAREDE + 0.04, f));
-  }
-  const granito = parede > 0 ? granitoEm(divisa, x, z) : 0;
-  soma += (cristas(x, z, sn, 1 / 4.3) - 0.5) * (FINO_PATAMAR * alto * (0.3 + 0.7 * fora) + FINO_PAREDE * parede * (1 - 0.6 * granito));
-  if (parede > 0) {
-    if (granito > 0) soma += granito * parede * FINO_GRANITO * (cristas(x, z, sn + 7, 1 / 9) - 0.5);
-    if (granito < 1) {
-      const e = (lisa + soma) / ESTRATO, f = e - Math.floor(e);
-      soma += (1 - granito) * parede * FORCA_ESTRATO * ESTRATO * (smoothstep(0.35, 1, f) - f);
-    }
-  }
-  return soma * seco;
 }

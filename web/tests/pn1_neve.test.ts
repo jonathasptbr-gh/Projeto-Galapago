@@ -4,10 +4,10 @@ import { MONTANHA, primeiraMontanha } from '../src/sim/mapa/montanha';
 import { caminhoEm, pedraEm } from '../src/sim/mapa/montanha_pedra';
 import { friezaDaArea, linhaDaNeve, nevePereneDaArea } from '../src/sim/mapa/neve_montanha';
 import { LONGE_DO_RELEVO, distanciaDaAguaDoRelevo } from '../src/sim/mapa/relevo';
-import { PAREDOES_NOVOS } from '../src/sim/mapa/relevo_opcao';
 
-beforeAll(() => { MONTANHA.ligada = PAREDOES_NOVOS.ligada = true; });
-afterAll(() => { MONTANHA.ligada = PAREDOES_NOVOS.ligada = false; });
+
+beforeAll(() => { MONTANHA.ligada = true; });
+afterAll(() => { MONTANHA.ligada = false; });
 
 describe('MONTANHA DE PEDRA: a neve', () => {
   it.each([42, 7])('semente %i: no inverno, no alto, ela cobre o caminho até o pé da parede', (s) => {

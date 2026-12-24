@@ -21,7 +21,7 @@ export const FORMA_PEDRA: Readonly<Record<string, FormaDaPedra>> = {
   Quebradas: { meia: 0.09, r: 0.64, alto: 1, quina: 3, fundo: 0.4 },
   Lavadas: { meia: 0.14, r: 0.62, alto: 1, quina: 2.6, fundo: 0.4 },
   Calhaus: { meia: 0.08, r: 0.66, alto: 1, quina: 2.6, fundo: 0.4 },
-  Ombros: { meia: 0.05, r: 0.88, alto: 1.4, quina: 2.4, fundo: 0.57 },
+
 };
 export const formaDaPedra = (malha: string | undefined): FormaDaPedra =>
   FORMA_PEDRA[(malha ?? '').replace(/_\d+$/, '')] ?? FORMA_PEDRA.Rochas;

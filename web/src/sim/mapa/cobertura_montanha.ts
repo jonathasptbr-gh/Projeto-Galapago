@@ -12,7 +12,7 @@ import { rochaDaCachoeira } from './cachoeiras';
 import { sal } from './campo';
 import { ALCANCE_MARGEM, margemDaMontanha, margemPodeChegar, semGramaNaMargem, type MargemMontanha } from './margem_montanha';
 import { MONTANHA, chaveDoMundo, pesoDaMontanha, somaDaMontanha } from './montanha';
-import { PAREDOES_NOVOS } from './relevo_opcao';
+
 import { INGREME, caminhoEm, encostaDePedra, pedraEm, quedaDoMiolo } from './montanha_pedra';
 import { LONGE_DO_RELEVO, distanciaDaAguaDoRelevo } from './relevo';
 import { clamp01, ruidoValor, smoothstep } from './ruido';
@@ -133,7 +133,7 @@ export function coberturaDoChao(
     saida.terra = saida.pedra = saida.rocha = 0;
     return saida;
   }
-  const patamar = PAREDOES_NOVOS.ligada && somaDaMontanha(x, z, semente) > 0 ? gramaNoPatamar(x, z, semente) : -1;
+  const patamar = somaDaMontanha(x, z, semente) > 0 ? gramaNoPatamar(x, z, semente) : -1;
   if (patamar >= 0) {
     saida.grama = patamar;
     saida.rocha = 1 - patamar;
@@ -162,15 +162,13 @@ export function coberturaDoChao(
     grama *= 1 - saida.queda;
     rocha += (1 - rocha) * saida.queda;
   }
-  if (PAREDOES_NOVOS.ligada) {
-    // O caminho é gramado de ponta a ponta, com a trilha de terra pisada no meio.
-    const c = caminhoEm(x, z, semente, LONGE_DO_RELEVO), dentro = 1 - smoothstep(0, 1.5, c.beira);
-    if (dentro > 0) {
-      const trilha = 1 - smoothstep(0.35, 0.95, c.meio + 0.9 * (medio - 0.5) + 0.5 * (fino - 0.5));
-      grama = Math.max(grama, dentro * (1 - 0.35 * smoothstep(0.75, 1, u) * fino)) * (1 - 0.9 * trilha);
-      rocha *= 1 - dentro;
-      barro = Math.max(barro, dentro);
-    }
+  // O caminho é gramado de ponta a ponta, com a trilha de terra pisada no meio.
+  const c = caminhoEm(x, z, semente, LONGE_DO_RELEVO), dentro = 1 - smoothstep(0, 1.5, c.beira);
+  if (dentro > 0) {
+    const trilha = 1 - smoothstep(0.35, 0.95, c.meio + 0.9 * (medio - 0.5) + 0.5 * (fino - 0.5));
+    grama = Math.max(grama, dentro * (1 - 0.35 * smoothstep(0.75, 1, u) * fino)) * (1 - 0.9 * trilha);
+    rocha *= 1 - dentro;
+    barro = Math.max(barro, dentro);
   }
   // O que sobra é terra embaixo e pedra solta no alto; a encosta solta é de pedra.
   const solta = smoothstep(0, 1, 0.22 + 0.75 * u + 0.35 * smoothstep(18, 34, graus) + 0.5 * (medio - 0.5) + 0.8 * (fino - 0.5));
@@ -183,10 +181,8 @@ export function coberturaDoChao(
   return saida;
 }
 
-/** Meio passo (u) da inclinação que a cobertura lê: a do chão em volta, não a de um triângulo. */
-const MEIO = 1;
-/** Nos paredões novos, menor: a grama do patamar vai até a beira do degrau. */
-const MEIO_NO_DEGRAU = 0.5;
+/** Meio passo (u) da inclinação que a cobertura lê: curto, para a grama do patamar ir até a beira do degrau. */
+const MEIO = 0.5;
 
 /**
  * A cobertura no ponto, lendo o chão desenhado (`chao`): a porta para quem põe
@@ -196,8 +192,7 @@ export function coberturaDaMontanha(
   x: number, z: number, semente: number, chao: (x: number, z: number) => number, saida?: CoberturaMontanha,
 ): CoberturaMontanha {
   if (!MONTANHA.ligada || pesoDaMontanha(x, z, semente) <= 0) return coberturaDoChao(x, z, semente, 0, 0, saida);
-  const m = PAREDOES_NOVOS.ligada ? MEIO_NO_DEGRAU : MEIO;
-  const g = Math.hypot(chao(x + m, z) - chao(x - m, z), chao(x, z + m) - chao(x, z - m)) / (2 * m);
+  const g = Math.hypot(chao(x + MEIO, z) - chao(x - MEIO, z), chao(x, z + MEIO) - chao(x, z - MEIO)) / (2 * MEIO);
   return coberturaDoChao(x, z, semente, chao(x, z), (Math.atan(g) * 180) / Math.PI, saida);
 }
 

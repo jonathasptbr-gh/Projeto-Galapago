@@ -42,7 +42,7 @@ const S_BOSQUETE = 59009;
 const S_TORTA = 59021;
 const S_BEIRA = 59033;
 
-/** A altura (u) que as plantas leem: a do maciço liso, sem os degraus dos paredões. */
+/** A altura (u) que as plantas leem: a do maciço liso, sem a rocha. */
 function alturaDaPlanta(x: number, z: number, semente: number): number {
   return somaDaMontanha(x, z, semente);
 }

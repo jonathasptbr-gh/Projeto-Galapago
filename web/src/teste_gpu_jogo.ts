@@ -574,7 +574,7 @@ export function etapasDoJogo(ctx: ContextoTesteGpu): EtapaGpu[] {
     },
     {
       id: 'formacoes',
-      rotulo: 'só as formações (lajes, saliências, pináculos, arcos, rochedos)',
+      rotulo: 'só as formações (lajes, pináculos, arcos, rochedos)',
       aplicar: semBlocos(() => esconder(cena, (o) => FORMACOES.test(o.name.slice(o.name.indexOf('|') + 1)))),
     },
     {
@@ -720,7 +720,7 @@ export function etapasDoJogo(ctx: ContextoTesteGpu): EtapaGpu[] {
 }
 
 /** As malhas de flora que são formação da montanha (`rocha_montanha_view`), pelo nome. */
-const FORMACOES = /^(flora:)?(Lajes|Saliencias|Pinaculos|Arcos|Rochedos|Afloramentos|Soleiras|Ombros)_/;
+const FORMACOES = /^(flora:)?(Lajes|Pinaculos|Arcos|Rochedos)_/;
 
 /** Uma etapa que zera números do shader da água: na hora e a cada quadro, porque o estilo do quadro os refaz. */
 function zerarNaAgua(nomes: readonly NumeroDaAgua[]): Pick<EtapaGpu, 'aplicar' | 'porQuadro'> {

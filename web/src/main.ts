@@ -73,7 +73,7 @@ import { caidaProvavel, cascaDaArvore, galhoDaArvore } from './sim/flora_plano';
 import { DENSIDADE_SUB_BOSQUE_JOGO } from './sim/mapa/preparo';
 import { CHAO_MATA, definirFatorChaoMata } from './sim/chao_mata';
 import { encostaSemPlanta, pesoDaMontanha } from './sim/mapa/montanha';
-import { PAREDOES_NOVOS } from './sim/mapa/relevo_opcao';
+
 import { naClareira, pisoDaMata, sombraNaZona } from './sim/mapa/mata_zonas';
 import { PARADAS_DA_MATA, lugarDaMata } from './sim/mapa/lugares_mata_zonas';
 import { serraEm } from './sim/mapa/serra';
@@ -3050,7 +3050,7 @@ const PARADA_MONTANHA = { pe: 'NO PÉ DO PAREDÃO', borda: 'NA BORDA DO PAREDÃO
   margemPedra: 'MARGEM DE PEDRA', margemSuave: 'ENTRADA SUAVE DE SEIXO', margemComum: 'MARGEM COMUM NO PLATÔ', travessia: 'TRAVESSIA DE PEDRAS' } as const;
 /** O giro que põe a câmera atrás de quem olha para `olhar`. */
 const yawAtrasDe = (olhar: readonly [number, number]): number => Math.atan2(-olhar[0], -olhar[1]);
-const PARADA_FORMACAO = { gigante: 'PAREDÃO GIGANTE', pinaculo: 'PINÁCULO', arco: 'ARCO', laje: 'LAJE', saliencia: 'SALIÊNCIA DA PAREDE' } as const;
+const PARADA_FORMACAO = { gigante: 'PAREDÃO GIGANTE', pinaculo: 'PINÁCULO', arco: 'ARCO', laje: 'LAJE' } as const;
 function botaoDaMontanha(id: string, titulo: string, proximo: (semente: number) => { x: number; z: number; olhar: readonly [number, number]; rotulo: string }): void {
   let esperando = false;
   document.getElementById(id)?.addEventListener('click', (ev) => {
@@ -3667,8 +3667,7 @@ function novoWorkerPreparo(): Worker {
   const w = new Worker(new URL('./prefetch_worker.ts', import.meta.url), { type: 'module' });
   // FL1: o fator do chão da mata, antes de qualquer pedido (as mensagens chegam em ordem).
   w.postMessage({ fatorChaoMata: CHAO_MATA.fator });
-  // MA4: e a mesma montanha.
-  w.postMessage({ paredoesNovos: PAREDOES_NOVOS.ligada });
+
   return w;
 }
 
