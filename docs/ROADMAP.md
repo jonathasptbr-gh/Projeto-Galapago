@@ -5,7 +5,7 @@ Lista única do que fazer, só com o vivo; é a tela do operador. O método est�
 ## Agora
 
 - **Prioridade (operador, 24/12):** depois da MA4 e da FL1, **só desempenho**, com exclusividade, até a meta de folga: a fila OT, até 6 sessões ao mesmo tempo se preciso. Os biomas e a ambientação já satisfazem: ali, só ajuste pontual.
-- **Em andamento:** montanha de pedra fixa (MA4), que a sessão de publicação (PB2) põe no ar; flor que se afasta e folhas do pulo (FL1 e B100); volume dos sons e passo macio (SM2).
+- **Em andamento:** flor que se afasta e folhas do pulo (FL1 e B100); volume dos sons e passo macio (SM2).
 - **Logo que a montanha publicar (operador):** teleporte por bioma e uma versão só no jogo (TL1 e TV1), numa sessão.
 - **Frentes da OT, sem arquivos em comum:** medir (DS17), água (DS7), sombra e grama (DS19 e visibilidade), chão (DS18), troca de janela (B102 e DS20), abertura (DS21).
 - **Depois do desempenho:** água da montanha (R47 e R48, por imagens, em etapas), escalada (ES1), B99 com LC5b, R46 e FC1.
