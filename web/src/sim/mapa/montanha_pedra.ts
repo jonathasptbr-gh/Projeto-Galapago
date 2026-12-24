@@ -446,6 +446,11 @@ function naCasa(w: Mundo, porte: number, i: number, j: number, semente: number, 
 const QUINA_DA_ESCADA = [0.8, 1] as const;
 /** O tamanho (u) da miúda que fecha um vão da parede. */
 const TAPA: readonly [number, number] = [0.85, 1.4];
+/** A pedra da margem, que reveste o degrau rente à água: até onde (u) dela se procura, a que distância (u) da linha fica o meio, o menor degrau (u) e o tamanho (u). */
+const RENTE = 1.2;
+const NA_LINHA = 0.3;
+const DEGRAU_DA_MARGEM = 0.4;
+const DA_MARGEM: readonly [number, number] = [0.6, 1];
 /** Onde (u, do meio da casa) ela procura o vão. */
 const VAOS = [[0, 0], [0.55, 0.25], [-0.25, 0.55], [-0.55, -0.25], [0.25, -0.55]] as const;
 /** Algum dos maiores passa do chão no ponto? */
@@ -509,7 +514,19 @@ function fazer(w: Mundo, porte: number, i: number, j: number, semente: number, l
   const alto01 = smoothstep(55, 95, aqui);
   // Na parede, a miúda é a que fecha: onde nenhuma maior cobre o chão, ela nasce sempre, e do tamanho do vão.
   let tapa = false;
-  if (!naEscada && !porte && lugar !== 'aberto') for (const [a, b] of VAOS) {
+  let naLinha = false;
+  if (!naEscada && !porte && daAgua(w, x, z, RENTE + 1, semente, longe) < RENTE + 1) for (const [a, b] of VAOS) {
+    const vx = x + a, vz = z + b, d = longe(vx, vz, RENTE, semente);
+    if (d <= 0 || d >= RENTE) continue;
+    const ix = longe(vx - 0.2, vz, 2, semente) - longe(vx + 0.2, vz, 2, semente), iz = longe(vx, vz - 0.2, 2, semente) - longe(vx, vz + 0.2, 2, semente), l = Math.hypot(ix, iz);
+    if (l < 0.1) continue;
+    const c = ix / l, s = iz / l, px = vx + (d - NA_LINHA) * c, pz = vz + (d - NA_LINHA) * s, alto = y0(px - 0.4 * c, pz - 0.4 * s);
+    if (alto - y0(px + 0.6 * c, pz + 0.6 * s) < DEGRAU_DA_MARGEM || coberto(w, px, pz, semente, longe)) continue;
+    tapa = naLinha = true;
+    x = px; z = pz; gx = c; gz = s; queda = 1; lugar = 'parede'; aqui = alto;
+    break;
+  }
+  if (!tapa && !naEscada && !porte && lugar !== 'aberto') for (const [a, b] of VAOS) {
     // Procura o vão pela casa toda.
     const vx = x + a, vz = z + b, ix = y0(vx - e, vz) - y0(vx + e, vz), iz = y0(vx, vz - e) - y0(vx, vz + e), q = Math.hypot(ix, iz) / (2 * e);
     if (q < 0.62 || coberto(w, vx, vz, semente, longe)) continue;
@@ -517,7 +534,7 @@ function fazer(w: Mundo, porte: number, i: number, j: number, semente: number, l
     x = vx; z = vz; gx = ix; gz = iz; queda = q; lugar = 'parede'; aqui = y0(x, z);
     break;
   }
-  if (naEscada) { /* Já se decidiu. */ } else if (tapa) r = TAPA[0] + (TAPA[1] - TAPA[0]) * h(3);
+  if (naEscada) { /* Já se decidiu. */ } else if (tapa) { const [de, ate] = naLinha ? DA_MARGEM : TAPA; r = de + (ate - de) * h(3); }
   else if (h(0) > chance[LUGARES.indexOf(lugar)] * (lugar === 'aberto' ? 1 + 3 * alto01 : 1)) return null;
   // O que cairia dentro de um maior falta, ou pousa nele.
   let sobre: Bloco | null = null;
@@ -528,9 +545,9 @@ function fazer(w: Mundo, porte: number, i: number, j: number, semente: number, l
   const g0 = queda > 0.05 ? Math.atan2(gz, gx) : h(5) * Math.PI * 2, gira = g0 + (h(6) - 0.5) * (lugar === 'parede' ? 0.7 : lugar === 'aberto' ? 6 : 1.3), dx = Math.cos(gira), dz = Math.sin(gira);
   const familia: Familia = naEscada ? 'bloco' : sobre || lugar === 'aberto' ? (h(7) < 0.75 ? 'matacao' : 'bloco') : lugar === 'parede' ? (porte === 3 || h(7) < 0.72 ? 'coluna' : 'bloco') : lugar === 'beira' ? (h(7) < 0.75 ? 'bloco' : 'coluna') : h(7) < 0.6 ? 'bloco' : 'matacao';
   // O que taparia caminho ou água afasta-se morro acima e encolhe, até caber; ou falta.
-  const naMargem = porte < 2 && h(19) < NA_MARGEM, livre = (a: number, b: number, q: number): boolean => {
+  const naMargem = porte < 2 && (tapa || h(19) < NA_MARGEM), livre = (a: number, b: number, q: number): boolean => {
     const c = noCaminho(w, a, b);
-    return (c.beira > 0.85 * q || (porte < 2 && lugar !== 'parede' && c.meio > q + NA_TRILHA) || (lugar === 'parede' && porte < 2 && c.meio > q + NA_TRILHA && (c.beira > 0 || entrePernas(w, a, b, c)))) && (daAgua(w, a, b, q + 1.4, semente, longe) >= q + 1.2 || (naMargem && longe(a, b, q + 1.4, semente) >= 0.55 * q && noSeco(a, b, q, (u, v) => longe.nivel(u, v, semente)) && longe.passo(a, b, semente) > q + 0.9));
+    return (c.beira > 0.85 * q || (porte < 2 && lugar !== 'parede' && c.meio > q + NA_TRILHA) || (lugar === 'parede' && porte < 2 && c.meio > q + NA_TRILHA && (c.beira > 0 || entrePernas(w, a, b, c)))) && (daAgua(w, a, b, q + 1.4, semente, longe) >= q + 1.2 || (naMargem && longe(a, b, q + 1.4, semente) >= (naLinha ? 0.1 : 0.55 * q) && (naLinha || noSeco(a, b, q, (u, v) => longe.nivel(u, v, semente))) && longe.passo(a, b, semente) > q + 0.9));
   };
   for (let t = 0; !livre(x, z, r); t++) {
     if (t === 4) return null;
@@ -541,7 +558,7 @@ function fazer(w: Mundo, porte: number, i: number, j: number, semente: number, l
     r *= 0.88;
   }
   const aqui1 = y0(x, z);
-  const largo = r * (0.8 + 0.4 * h(8)), fundo = r * (0.75 + 0.45 * h(9)), frente = y0(x + fundo * dx, z + fundo * dz), atras = y0(x - fundo * dx, z - fundo * dz);
+  const largo = r * (0.8 + 0.4 * h(8)), fundo = r * (naLinha ? 0.55 : 0.75 + 0.45 * h(9)), frente = y0(x + fundo * dx, z + fundo * dz), atras = y0(x - fundo * dx, z - fundo * dz);
   aqui = aqui1;
   const rente = daAgua(w, x, z, r + 1.2, semente, longe) < r + 1.2;
   let y = aqui, deita = rente ? 0.02 : 0.05 + 0.2 * h(10), tomba = 0.16 * (h(11) - 0.5), desce: number, verde = 0;
@@ -575,8 +592,8 @@ function fazer(w: Mundo, porte: number, i: number, j: number, semente: number, l
     tomba = 0.5 * (h(11) - 0.5);
     desce = y - Math.min(aqui, frente);
   }
-  // Morro abaixo do caminho, nenhum passa do nível dele: não o tapa de quem olha.
-  const trilha = noCaminho(w, x, z), abaixo = longe.chao(x, z, semente) < trilha.h - 0.2;
+  // Morro abaixo do caminho, nenhum passa do nível dele: não o tapa de quem olha. Onde a encosta em andares já passa, há parede a revestir.
+  const trilha = noCaminho(w, x, z), abaixo = longe.chao(x, z, semente) < trilha.h - 0.2 && aqui < trilha.h + 0.6;
   if (abaixo && trilha.beira < 9) { const teto = trilha.h + 0.3 * h(18) + 0.8 * Math.max(0, trilha.beira - 3); if (y > teto) { desce -= y - teto; y = teto; } }
   const meia = Math.max(largo, fundo);
   // Até o chão mais baixo debaixo dele, contando o quanto o pé sai para a frente.
@@ -600,7 +617,7 @@ function fazer(w: Mundo, porte: number, i: number, j: number, semente: number, l
     }
     return v;
   }, junto = daAgua(w, x, z, Math.min(LONGE_MESMO, 2 * alcance + 1), semente, longe) < Math.min(LONGE_MESMO, 2 * alcance + 0.9);
-  if (junto && tapaAgua(planos, x, z, alcance, nivel)) return null;
+  if (junto && tapaAgua(planos, x, z, alcance, nivel, naLinha)) return null;
   if (!longeDaTrilha && tapaTrilha(w, planos, x, z, alcance, semente, longe)) return null;
   const encostados: Bloco[] = [], base = { porte, lugar, i, j };
   // A coluna comprida parte-se em trechos, um em cima do outro: o de baixo tem o tamanho dela, e cada um acima recua, vira um pouco e sai para um lado.
