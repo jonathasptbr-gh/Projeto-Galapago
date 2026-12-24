@@ -1,7 +1,6 @@
 import { apagarPreferencia, gravarPreferencia, lerPreferencia } from './armazenamento';
 import { OTIM } from './otim';
 import { PAREDOES_NOVOS } from './sim/mapa/relevo_opcao';
-import { SERRA_VIVA } from './sim/mapa/serra_viva';
 
 /**
  * TESTES DA VERSÃO (operador, 2026-12-16): todo teste que o operador faz numa
@@ -85,18 +84,6 @@ export const TESTES_LIGA_DESLIGA: readonly TesteLigaDesliga[] = [
     // DO1: na chuva, a malha das poças se refaz quando a água muda o bastante, e não sem parar.
     botao: 'testePocasMudanca', nome: 'POÇAS POR MUDANÇA', param: 'pocasPorMudanca', chave: 'galapago-teste-pocas-por-mudanca-do1',
     ler: () => OTIM.pocasPorMudanca, escrever: (on) => { OTIM.pocasPorMudanca = on; },
-  },
-  {
-    // LC2: a serra coberta: capim baixo, urze, zimbro, pedra que aflora em fiadas, castelos de pedra e árvores tortas de vento.
-    botao: 'testeSerraViva', nome: 'SERRA VIVA', param: 'serraViva', chave: 'galapago-teste-serra-viva-lc2',
-    ler: () => SERRA_VIVA.viva, escrever: (on) => { SERRA_VIVA.viva = on; },
-    recarrega: true,
-  },
-  {
-    // SERRA NOVA: a charneca do vento — degraus de rocha, urzal, giesta e capim dourado, sem terra nua. Traz a base da SERRA VIVA e vale por cima dela.
-    botao: 'testeSerraNova', nome: 'SERRA NOVA', param: 'serraNova', chave: 'galapago-teste-serra-nova',
-    ler: () => SERRA_VIVA.nova, escrever: (on) => { SERRA_VIVA.nova = on; },
-    recarrega: true,
   },
   {
     // PN1: a montanha inteira de rocha, partida em blocos de três portes, com caminhos gramados do pé ao cume.

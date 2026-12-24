@@ -315,9 +315,11 @@ describe('preparo puro da janela — o que o Worker entrega', () => {
     expect(new Set(buffers).size).toBe(buffers.length);
     expect(dados.margens).toHaveLength(25);
     expect(dados.chunksMapa!.length).toBeGreaterThanOrEqual(25);
-    // Vazio só o da beira, no chunk sem planta de beira.
-    const vazios = new Set(dados.gramaChunks.filter((g) => g.lote.beira === 0)
-      .flatMap((g) => [g.lote.matrizesBeira.buffer, g.lote.tonsBeira.buffer, g.lote.aguaBeira!.buffer]));
+    // Vazio só o da beira, no chunk sem planta de beira, e o das pedras soltas, no chunk que só tem laje.
+    const vazios = new Set([
+      ...dados.gramaChunks.filter((g) => g.lote.beira === 0).flatMap((g) => [g.lote.matrizesBeira.buffer, g.lote.tonsBeira.buffer, g.lote.aguaBeira!.buffer]),
+      ...dados.gramaChunks.flatMap((g) => (g.lote.pedras?.lajes ? [g.lote.pedras.matrizesPedras.buffer, g.lote.pedras.tonsPedras.buffer] : [])),
+    ]);
     for (const b of buffers) if (!vazios.has(b)) expect(b.byteLength).toBeGreaterThan(0);
   });
 

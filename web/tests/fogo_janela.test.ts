@@ -5,6 +5,7 @@ import { gerarVegetacaoDaJanela, origemDoSelo } from '../src/mundo_chunks';
 import { SELO_RELEVO } from '../src/sim/mapa/edicao_relevo';
 import { aplicarSeloAoFogo, fogoDaJanela, raioDaTempestade } from '../src/sim/fogo_janela';
 import { Rng } from '../src/sim/rng';
+import { coberturaDaSerra, urzeNaSerra } from '../src/sim/mapa/serra';
 import { biomaFogoDoRotulo, fichaDaCelula } from '../src/sim/fogo';
 import fogoJson from '../../dados/fogo.json';
 
@@ -44,13 +45,14 @@ describe('fichas da janela', () => {
       const x = Math.floor(a.x) - OX, z = Math.floor(a.z) - OZ;
       if (x >= 0 && z >= 0 && x < MAPA.largura && z < MAPA.altura) arvores.set(z * MAPA.largura + x, a.especie);
     }
+    const coberta = (x: number, z: number): boolean => { const c = coberturaDaSerra(x, z, MAPA.semente, 0); return c.peso > 0.5 && c.grama > 0.5; };
     const sub = new Set(['floresta', 'planicie', 'margem', 'pantano']);
     for (let z = 0; z < MAPA.altura; z++) {
       for (let x = 0; x < MAPA.largura; x++) {
         const rotulo = MAPA.biomas[z]?.[x] ?? 'planicie';
         const agua = rotulo === 'oceano' || MAPA.celulas[z]?.[x] === '~';
         const ficha = fichaDaCelula(
-          agua ? 'agua' : biomaFogoDoRotulo(rotulo),
+          agua ? 'agua' : rotulo !== 'montanha' || !coberta(OX + x + 0.5, OZ + z + 0.5) ? biomaFogoDoRotulo(rotulo) : urzeNaSerra(OX + x + 0.5, OZ + z + 0.5, MAPA.semente) > 0.5 ? 'urzal' : 'charneca',
           agua ? null : arvores.get(z * MAPA.largura + x) ?? null,
           !agua && sub.has(rotulo),
           fogoJson,

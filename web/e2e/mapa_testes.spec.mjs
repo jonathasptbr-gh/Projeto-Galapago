@@ -34,7 +34,7 @@ test('MAPA DE TESTES: roteiro curto, volta ao save intacto e repetível', async 
     return { semente: r.janela.semente, x: r.janela.origem[0] + r.corpo.pos[0] / 32, z: r.janela.origem[1] + r.corpo.pos[1] / 32 };
   });
 
-  // O jogador com uma configuração de teste fora do padrão: a serra viva ligada no botão e uma escolha aposentada.
+  // O jogador com uma configuração de teste fora do padrão: a mata em zonas ligada no botão e uma escolha aposentada.
   await page.goto('/?semente=42&debug=1', { waitUntil: 'domcontentloaded' });
   await page.evaluate(() => {
     localStorage.setItem('galapago-teste-sub-bosque', '1');
@@ -42,10 +42,10 @@ test('MAPA DE TESTES: roteiro curto, volta ao save intacto e repetível', async 
     localStorage.setItem('galapago-caminho-so-destino', '1');
   });
   // O botão guarda a escolha e recarrega o jogo com ela.
-  await expect(page.locator('#testeSerraViva')).toHaveText('SERRA VIVA: OFF');
-  await Promise.all([page.waitForEvent('load'), page.evaluate(() => document.getElementById('testeSerraViva').click())]);
+  await expect(page.locator('#testeParedoesNovos')).toHaveText('MONTANHA DE PEDRA: OFF');
+  await Promise.all([page.waitForEvent('load'), page.evaluate(() => document.getElementById('testeParedoesNovos').click())]);
   await esperarJogo();
-  await expect(page.locator('#testeSerraViva')).toHaveText('SERRA VIVA: ON');
+  await expect(page.locator('#testeParedoesNovos')).toHaveText('MONTANHA DE PEDRA: ON');
   // A escolha de um botão que saiu some na abertura.
   expect(await page.evaluate(() => localStorage.getItem('galapago-teste-sub-bosque'))).toBeNull();
   await page.evaluate(() => {
@@ -90,7 +90,7 @@ test('MAPA DE TESTES: roteiro curto, volta ao save intacto e repetível', async 
   expect(m.dpr).toBeGreaterThan(0);
   // A configuração do ensaio é a fixa do mapa (3×, o resto no padrão), não a do jogador; e vai no JSON.
   expect(m.configuracao.sub_bosque).toBe(3);
-  expect(m.configuracao.testes.serraViva).toBe(false);
+  expect(m.configuracao.testes.paredoesNovos).toBe(false);
   expect(m.configuracao.qualidade).toBe(m.qualidade);
   // O ESPERAR GPU guardado pelo jogador não vale no ensaio; o modo é o padrão.
   expect(m.configuracao.esperar_gpu).toBe(false);
@@ -100,7 +100,7 @@ test('MAPA DE TESTES: roteiro curto, volta ao save intacto e repetível', async 
   expect(m.configuracao.escolhas_ignoradas).toMatchObject({ 'galapago-caminho-so-destino': '1' });
   expect(m.configuracao.hud.caminho_so_destino).toBe(false);
   // Na volta vale a do jogador.
-  await expect(page.locator('#testeSerraViva')).toHaveText('SERRA VIVA: ON');
+  await expect(page.locator('#testeParedoesNovos')).toHaveText('MONTANHA DE PEDRA: ON');
   expect(m.medidas.map((x) => [x.estacao, x.repete])).toEqual([['mata', false], ['campo', false], ['mata', true]]);
   for (const x of m.medidas) {
     expect(x.quadro.quadros).toBeGreaterThan(0);

@@ -144,7 +144,7 @@ export interface MundoMicro {
   troncoAntigo?(x: number, z: number): boolean;
   /** R18: o ponto é esconderijo (a consulta única de esconder-se: copa, caída, moita, junco)? */
   abrigo?(x: number, z: number): boolean;
-  /** Na montanha do mapa, o ponto é chão coberto (a serra nova), com a vida do campo, e não pedra nua? */
+  /** Na montanha do mapa, o ponto é chão coberto (a serra), com a vida do campo, e não pedra nua? */
   coberta?(x: number, z: number): boolean;
   /** LC5: na mata, o ponto é relva de clareira, com a vida do campo? */
   relva?(x: number, z: number): boolean;

@@ -99,7 +99,7 @@ describe('BG2: a planta acompanha o chão', () => {
 
   it('na quina, onde o triângulo é quase parede, a planta não estica pendurada', () => {
     // Um barranco do mapa (semente 42).
-    const campo = campoDoJogo(208, -32, 64, 64, 42), chunks: [number, number][] = [[15, 0], [16, 0], [15, 1], [16, 1]];
+    const campo = campoDoJogo(64, -224, 64, 64, 42), chunks: [number, number][] = [[5, -13], [6, -13], [5, -12], [6, -12]];
     let naParede = 0;
     for (const { lote } of gramaDosChunks(chunks, 42, undefined, campo, estilo)) {
       const m = lote.matrizesCartoes;

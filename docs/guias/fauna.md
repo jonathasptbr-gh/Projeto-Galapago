@@ -33,7 +33,7 @@ Dados: `microfauna.json`
 - **Mira do bote:** sem marca, ele mira o bicho mais perto num cone à frente, onde ele vai estar no pouso (`mira_cone_graus`).
 - **Quem come:** inseto e cigarra, só com fome; o que foge é comido mesmo com ela saciada. Os dois só se a [dieta](criatura.md#comer-beber-dormir-e-afinidade-e3b) come bicho.
 
-**Quantos são** (bloco `populacao`): células em volta dela, cada uma com no máximo uma espécie, sorteada pelo habitat (na serra coberta e na clareira da mata, o do campo), a estação e a noite. Nenhuma densidade é zero. O comido volta depois de um dia de jogo.
+**Quantos são** (bloco `populacao`): células em volta dela, cada uma com no máximo uma espécie, sorteada pelo habitat (na serra e na clareira da mata, o do campo), a estação e a noite. Nenhuma densidade é zero. O comido volta depois de um dia de jogo.
 
 - **À vista ninguém troca de estalo** (`vista_m`, o alcance da tela), nem no cenário vivo. Na virada do dia cada célula muda no seu tempo (`virada_s`). Quem sai vai ao refúgio, à copa ou para fora da vista; a nuvem se apaga. Quem chega sai do refúgio ou vem voando.
 - **Leitura aos poucos:** até `celulas_por_quadro` células novas e `leituras_por_quadro` leituras por quadro, as mais perto primeiro; a busca do lugar do sapo e do peixe segue no quadro seguinte. Sem os rios dali, que vêm do Worker (`entorno`), o anel novo espera, aqui e no cenário vivo.

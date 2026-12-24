@@ -43,7 +43,7 @@ export interface Laje {
   musgo: number;
   /** Alta demais para subir: barra, e o corpo não anda por cima. */
   barra?: true;
-  /** Bloco da serra nova: quina larga e clara, cada face no seu tom e tufo nas juntas. */
+  /** Bloco da serra: quina larga e clara, cada face no seu tom e tufo nas juntas. */
   serra?: true;
 }
 
@@ -329,7 +329,7 @@ export function sobreALaje(l: Laje, x: number, z: number, folga = 0): boolean {
   return folga > 0 ? dentro || d2 <= folga * folga : dentro && d2 >= folga * folga;
 }
 
-/** O ponto está sobre alguma laje da montanha ou da serra nova, com ou sem ela na cena? */
+/** O ponto está sobre alguma laje da montanha ou da serra, com ou sem ela na cena? */
 export const naLajeDaMontanha = (x: number, z: number, semente: number): boolean => lajesNaArea(x - 0.01, z - 0.01, x + 0.01, z + 0.01, semente).some((l) => sobreALaje(l, x, z));
 
 /** As lajes desenhadas, por chunk: a cena as entrega quando monta o chunk (`entregarLajes`) e as tira com ele. */

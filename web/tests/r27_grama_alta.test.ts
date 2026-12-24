@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { smoothstep } from '../src/sim/mapa/ruido';
 import { ALTA_LONGE_AGUA, ALTA_SERRA_MAX, campoGramaAlta, CRESCE_MAX, crescerNaMancha, FORMAS_ALTAS, manchaDaCelula, tomDosMontes, type ManchaAlta } from '../src/sim/mapa/grama_alta';
 import { elevacao } from '../src/sim/mapa/campo';
+import { douradoDaSerra } from '../src/sim/mapa/zonas_serra';
 import { climaEm } from '../src/sim/mapa/beira_plantas';
 import { aguaComBordaEm } from '../src/sim/mapa/relevo';
 import { CRESCE_LONGE, CRESCE_PERTO, crescerDaGramaNaArea, gramaDosChunks } from '../src/sim/mapa/grama_chunk';
@@ -133,6 +134,8 @@ describe('R27: a grama alta', () => {
     let noMonte = 0, n = 0, maisFrio = 0;
     for (const { lote } of gramaDosChunks(cs, 42, undefined, undefined, estilo)) for (let i = 0; i < lote.tufos; i++) {
       const px = lote.matrizesTufos[i * 16 + 12], pz = lote.matrizesTufos[i * 16 + 14], t = tom(px, pz), base = estiloQuente(px, pz, estilo);
+      // Na serra o capim dourado também esquenta o tom.
+      if (douradoDaSerra(px, pz, 42) > 0) continue;
       // LC5: sem o verde de sombra da mata, que anda o monte e o campo por igual.
       const quente = lote.estiloTufos![i * 2] - tomNaMata(px, pz, 42);
       if (t === 0) { expect(quente).toBeCloseTo(base, 5); continue; }

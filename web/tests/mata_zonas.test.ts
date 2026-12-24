@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { resumoDaFlora } from '../src/flora_detalhada';
 import { climaEm } from '../src/sim/mapa/beira_plantas';
 import { gerarJanela } from '../src/sim/mapa/janela';
-import { MATA_ZONAS, gramaNaTrilha, motivosNaArea, terraDaTrilha, tomboNaTrilha, zonaEm } from '../src/sim/mapa/mata_zonas';
+import { MATA_ZONAS, gramaNaTrilha, motivosNaArea, porteNaMata, terraDaTrilha, tomboNaTrilha, zonaEm } from '../src/sim/mapa/mata_zonas';
 import { pesoDaMontanha } from '../src/sim/mapa/montanha';
 import { prepararJanela } from '../src/sim/mapa/preparo';
 import { gerarVegetacao } from '../src/sim/mapa/vegetacao';
@@ -32,7 +32,10 @@ describe('LC5: a mata em zonas', () => {
       if (t <= 0.62) continue;
       terra++;
       expect(gramaNaTrilha(a, b, s)).toBe(0);
-      expect(tomboNaTrilha(a, b, s)).toBeGreaterThan(0.1);
+      // Só o capim baixo tomba; o alto fica em pé.
+      const porte = porteNaMata(a, b, s);
+      if (porte <= 0.9) expect(tomboNaTrilha(a, b, s)).toBeGreaterThan(0.1);
+      if (porte >= 1.15) expect(tomboNaTrilha(a, b, s)).toBe(0);
       // Terra em toda a volta, a 2 u: larga demais para trilha de bicho.
       if (Array.from({ length: 8 }, (_, k) => (k * Math.PI) / 4).every((r) => terraDaTrilha(a + 2 * Math.cos(r), b + 2 * Math.sin(r), s) > 0.5)) larga++;
     }
