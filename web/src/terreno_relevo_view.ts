@@ -25,13 +25,13 @@
  */
 
 import * as THREE from 'three';
-import { indiceNivel } from './sim/niveis';
+import { indiceNivel, normalDoVertice } from './sim/niveis';
 import { SOMA_NA_MONTANHA, TIRA_DA_QUEDA, type ChunkRelevo } from './sim/mapa/relevo_chunk';
 import { MARGEM_MAX } from './sim/agua_margem';
 import { CANAIS_VIVA, laminaDoCampo, margemETetoDoCampo, tetoDoRecuo, vivaDoCampo, type LaminaAgua } from './sim/mapa/margem_chunk';
 import { LARGURA_BANCO } from './sim/mapa/hidrografia';
 import { MONTANHA } from './sim/mapa/montanha';
-import { soloDaMontanha } from './sim/mapa/relevo';
+import { blocosNoCampo } from './sim/mapa/relevo';
 import { PAREDOES_NOVOS } from './sim/mapa/relevo_opcao';
 import { SERRA_VIVA } from './sim/mapa/serra_viva';
 import { ALTO_DA_MONTANHA, COR_LAJE, COR_LAJE_ESCURA, ROCHA_MONTANHA_GLSL, UNIFORMS_ROCHAS, cosGraus } from './rocha_montanha_view';
@@ -188,12 +188,16 @@ export function geometriaTerrenoRelevo(c: ChunkRelevo): THREE.BufferGeometry {
     }
   }
   let normais = c.normais;
-  const solo = PAREDOES_NOVOS.ligada ? soloDaMontanha(campo.origem[0], campo.origem[1], campo.largura, campo.altura, r, c.semente) : null;
-  if (solo) {
-    // O chão que se desenha é o miolo: os blocos por cima dele têm a malha deles.
-    const { alto } = solo;
-    for (let i = 0; i < total; i++) if (alto[i] === alto[i]) pos[i * 3 + 1] = alto[i];
-    normais = Float32Array.from(c.normais, (v, i) => (alto[Math.floor(i / 3)] === alto[Math.floor(i / 3)] ? solo.normais[i] : v)) as typeof c.normais;
+  const blocos = c.blocos !== undefined ? c.blocos : blocosNoCampo(campo, c.semente);
+  if (blocos) {
+    // O chão que se desenha é o do jogo sem os blocos: eles têm a malha deles.
+    const semBlocos = { ...campo, base: campo.base.map((y, i) => y - blocos[i]) };
+    normais = new Float32Array(total * 3);
+    for (let z = 0; z <= nz; z++) for (let x = 0; x <= nx; x++) {
+      const i = z * lado + x, n = normalDoVertice(semBlocos, x, z);
+      pos[i * 3 + 1] = semBlocos.base[indiceNivel(campo, x, z)];
+      normais.set([n.x, n.y, n.z], i * 3);
+    }
   }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));

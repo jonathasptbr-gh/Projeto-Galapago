@@ -24,6 +24,8 @@ export interface ChunkRelevo {
   campo: CampoNiveis;
   pesos: Uint8Array; // RGBA intercalado, 33×33; soma de cada vértice = 255 (na montanha, `SOMA_NA_MONTANHA`)
   normais: Float32Array; // xyz intercalado, mesmos vértices; halo evita emenda de luz
+  /** `blocosNoCampo` já feito pelo Worker; sem o campo, faz-se na hora. */
+  blocos?: Float32Array | null;
 }
 
 export interface OpcoesChunkRelevo {

@@ -45,7 +45,7 @@ import { fixarTempoDaBeira } from './beira_viva_view';
 import { adiarEpicentros, avancarRastroAgua, criarRastroAgua, tempoDoPasso, densidadeAneisChuva, fluxoVisual, obstaculosNoCorte, obstaculosMaisPerto,
   velocidadeCorrenteza, type BocaPluma, type ObstaculoAgua, type ObstaculoNoCorte } from './sim/agua_fluidez';
 import { plantasDaBeiraDoRelevo } from './sim/mapa/plantas_beira';
-import { aguaComBordaEm, aguaFixaEm, baciasDoRelevo, tetoAguaFixaEm } from './sim/mapa/relevo';
+import { aguaComBordaEm, aguaFixaEm, baciasDoRelevo, naPedraDaMontanha, tetoAguaFixaEm } from './sim/mapa/relevo';
 import { corpoNaBoia, ondasDaBoia } from './sim/boia_rastro';
 import { pintarPocaNaGrama, pocasNoGramado } from './poca_grama';
 import { encontroRioLago, pantanoPerto, pedraNoRio, pedraPorFundura, pontosPertoDaPedra, rotaDeNado, troncoNaAgua } from './sim/agua_esteira';
@@ -3563,7 +3563,7 @@ function editarRelevo(tipo: TipoEdicaoRelevo, impacto?: { x: number; z: number }
   const recusa = recusaEdicao(edicoesRelevo, selo, (x, z) => {
     const lx = x - m.origem[0], lz = z - m.origem[1];
     return lx < 0 || lz < 0 || lx >= m.largura || lz >= m.altura;
-  });
+  }) ?? (naPedraDaMontanha(selo.x, selo.z, 0.7 * selo.raio, m.semente) ? 'a rocha não cede' : null);
   if (recusa) {
     hud.setRelevo(textoRelevo(`recusado: ${recusa}`));
     return;

@@ -8,6 +8,7 @@ import { type V3, cruz, ponto, sub } from '../v3';
 import { dentroDoBloco, facesDoBloco } from './blocos_pedra';
 import { TAMANHO_CHUNK } from './campo';
 import { type MalhaKit, malhaVazia, porTufo, vertice } from './kit_rocha';
+import { deltaEm, type EdicaoRelevo } from './edicao_relevo';
 import { type Bloco, blocosPerto, chaoDoMiolo } from './montanha_pedra';
 import type { LongeDaAgua } from './paredoes';
 import { hash2, smoothstep } from './ruido';
@@ -34,13 +35,14 @@ const TOCA_O_CHUNK = 16;
 const LONGE = -0.35;
 const S = 92003;
 
-/** Os blocos com o meio no chunk, a partir do canto dele; `null` sem nenhum. `fora` tira os que uma cratera alcança. */
-export function pedraDoChunk(cx: number, cz: number, semente: number, longe: LongeDaAgua, fora?: (x: number, z: number) => boolean): MalhaKit | null {
+/** Os blocos com o meio no chunk, a partir do canto dele; `null` sem nenhum. Eles cedem com o chão das `crateras`, como a altura do jogo. */
+export function pedraDoChunk(cx: number, cz: number, semente: number, longe: LongeDaAgua, crateras: readonly EdicaoRelevo[] = []): MalhaKit | null {
   const x0 = cx * TAMANHO_CHUNK, z0 = cz * TAMANHO_CHUNK, out = malhaVazia(), todos = blocosPerto(x0 + TAMANHO_CHUNK / 2, z0 + TAMANHO_CHUNK / 2, 0.71 * TAMANHO_CHUNK + TOCA_O_CHUNK, semente, longe);
   for (const c of todos) {
-    if (c.x < x0 || c.x >= x0 + TAMANHO_CHUNK || c.z < z0 || c.z >= z0 + TAMANHO_CHUNK || fora?.(c.x, c.z)) continue;
+    if (c.x < x0 || c.x >= x0 + TAMANHO_CHUNK || c.z < z0 || c.z >= z0 + TAMANHO_CHUNK) continue;
     por(out, c, todos, x0, z0, semente, longe);
   }
+  if (crateras.length) for (let i = 0; i < out.pos.length; i += 3) out.pos[i + 1] += deltaEm(crateras, x0 + out.pos[i], z0 + out.pos[i + 2]);
   return out.pos.length ? out : null;
 }
 

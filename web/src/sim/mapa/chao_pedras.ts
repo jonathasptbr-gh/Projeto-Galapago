@@ -277,7 +277,7 @@ export function pedrasDoChunk(
   }
   const minhas = lajes.filter((l) => l.x >= x0 && l.x < x1 && l.z >= z0 && l.z < z1);
   const kit = PAREDOES_NOVOS.ligada && monte
-    ? pedraDoChunk(cx, cz, semente, LONGE_DO_RELEVO, crateras.length ? (x, z) => crateras.some((c) => seloTocaArea(c, x - 2, z - 2, 4, 4)) : undefined) : null;
+    ? pedraDoChunk(cx, cz, semente, LONGE_DO_RELEVO, crateras) : null;
   if (!cartoes.length && !pedras.length && !minhas.length && !kit) return null;
   return {
     ...(kit ? { lajes: comBlocos(malhaDasLajes(minhas, x0, z0), kit) } : minhas.length ? { lajes: malhaDasLajes(minhas, x0, z0) } : {}),

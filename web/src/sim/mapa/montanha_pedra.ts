@@ -272,7 +272,10 @@ function mundoDe(semente: number, longe: LongeDaAgua): Mundo {
 }
 
 /** Recebe os caminhos que outra thread já fez: refazê-los custa segundos. */
-export function receberCaminhos(semente: number, caminhos: readonly Caminho[]): void { prontos.set(chaveDoMundo(semente), caminhos); }
+export function receberCaminhos(semente: number, caminhos: readonly Caminho[]): void {
+  if (prontos.size > 8) prontos.clear();
+  prontos.set(chaveDoMundo(semente), caminhos);
+}
 
 /** Os caminhos da montanha da semente. */
 export const caminhosDaMontanha = (semente: number, longe: LongeDaAgua): readonly Caminho[] => mundoDe(semente, longe).caminhos;

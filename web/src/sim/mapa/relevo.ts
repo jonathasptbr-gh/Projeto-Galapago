@@ -40,7 +40,9 @@ export type { AguaFixa, BocaRio, DecorMargem, HidroCelula, MargemViva } from './
 import type { PlantaBeira } from './beira_plantas';
 import { CHAO_MATA } from '../chao_mata';
 import { MONTANHA, RAIO_MACICO, chaveDoMundo, comMontanha, primeiraMontanha, somaDaMontanha } from './montanha';
-import { chaoDoMiolo } from './montanha_pedra';
+import { indiceNivel, type CampoNiveis } from '../niveis';
+import { pedraEm } from './montanha_pedra';
+import { PAREDOES_NOVOS } from './relevo_opcao';
 import { divisaDaMontanha, gigantesDaMontanha, eixosDasRampas, naRampaDaMontanha, paredaoEm, planoDaMontanha, type Gigante, type LongeDaAgua, type Plano } from './paredoes';
 import { granitoEm, type DivisaDasRochas } from './rochas_montanha';
 import { formasDoRelevo, type ChaoDeBase } from './relevo_formas';
@@ -192,19 +194,25 @@ const longeDaAgua: LongeDaAgua = Object.assign(
 
 /** O que a montanha de pedra lê do mundo. */
 export const LONGE_DO_RELEVO = longeDaAgua;
-/** O chão que se desenha num retângulo da montanha de pedra (o miolo, sem os blocos): a altura e a normal de cada canto da treliça, `NaN` fora dela; `null` se ela não chega nele. */
-export function soloDaMontanha(x0: number, z0: number, largura: number, altura: number, r: number, semente: number): { alto: Float32Array; normais: Float32Array } | null {
-  const m = primeiraMontanha(semente);
-  if (!MONTANHA.ligada || Math.hypot(Math.max(x0 - m.x, 0, m.x - x0 - largura), Math.max(z0 - m.z, 0, m.z - z0 - altura)) >= RAIO_MACICO) return null;
-  const nx = largura * r + 1, nz = altura * r + 1, alto = new Float32Array(nx * nz).fill(Number.NaN), normais = new Float32Array(nx * nz * 3), y = (x: number, z: number): number => chaoDoMiolo(x, z, semente, longeDaAgua);
-  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
-    const x = x0 + i / r, z = z0 + j / r, k = j * nx + i, e = 1 / r;
+/** Quanto (u) os blocos da montanha de pedra sobem do chão em cada ponto do campo, na ordem de `base`; `null` sem nenhum. */
+export function blocosNoCampo(c: CampoNiveis, semente: number): Float32Array | null {
+  const m = primeiraMontanha(semente), [x0, z0] = c.origem;
+  if (!PAREDOES_NOVOS.ligada || !MONTANHA.ligada || Math.hypot(Math.max(x0 - m.x, 0, m.x - x0 - c.largura), Math.max(z0 - m.z, 0, m.z - z0 - c.altura)) >= RAIO_MACICO) return null;
+  let sobem: Float32Array | null = null;
+  for (let j = -1; j <= c.altura * c.resolucao + 1; j++) for (let i = -1; i <= c.largura * c.resolucao + 1; i++) {
+    const x = x0 + i / c.resolucao, z = z0 + j / c.resolucao;
     if (somaDaMontanha(x, z, semente) <= 0) continue;
-    const gx = (y(x - e, z) - y(x + e, z)) / (2 * e), gz = (y(x, z - e) - y(x, z + e)) / (2 * e), l = Math.hypot(gx, 1, gz);
-    alto[k] = y(x, z);
-    normais.set([gx / l, 1 / l, gz / l], 3 * k);
+    const { alto, miolo } = pedraEm(x, z, semente, longeDaAgua);
+    if (alto > miolo) (sobem ??= new Float32Array(c.base.length))[indiceNivel(c, i, j)] = alto - miolo;
   }
-  return { alto, normais };
+  return sobem;
+}
+/** Há bloco da montanha de pedra a até `raio` (u) do ponto? Ali não se cava. */
+export function naPedraDaMontanha(x: number, z: number, raio: number, semente: number): boolean {
+  if (!PAREDOES_NOVOS.ligada || somaDaMontanha(x, z, semente) <= 0) return false;
+  const tem = (a: number, b: number): boolean => pedraEm(a, b, semente, longeDaAgua).bloco !== null;
+  for (let k = 0; k < 8; k++) if (tem(x + raio * Math.cos((k * Math.PI) / 4), z + raio * Math.sin((k * Math.PI) / 4))) return true;
+  return tem(x, z);
 }
 /** Distância (u, até `alcance`) à água no ponto, contínua (a `borda` de `aguaComBordaEm` acaba na caixa do rio). */
 export const distanciaDaAguaDoRelevo = (x: number, z: number, alcance: number, semente: number): number => longeDaAgua(x, z, alcance, semente);
