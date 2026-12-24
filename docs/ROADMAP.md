@@ -31,6 +31,7 @@ Os relatados pelo operador e os defeitos que as sessões acham; cada um sai da t
 | B84 | rio em cima de crista: resta só na coroa em volta da montanha (505 a 541 u do cume, onde nem o acerto dela nem o do relevo novo valem), 0 a 6 trechos por semente, o pior com 1,6 u: semente 7, de (55, 828) a (75, 863); com MONTANHA DE PEDRA ligada, corrigido: a linha sai quando ela for fixada | água, relevo | aberto |
 | B98 | a mesma pilha de lajes repetida na mesma tela, no campo e na serra; a quantidade está boa (operador) | rocha | no RC1 (SN1) |
 | B99 | na chuva, a casca de lama sobe 5 cm sobre o chão inteiro: cobre o verde entre os fios da grama e alisa a terra da trilha; ler a máscara de grama ali e nas pegadas. Muda a chuva no jogo todo: fotos antes | clima, desenho | aberto |
+| B100 | a folha que o vento do pulo levanta sai com cor diferente da grama e das folhas do lugar (operador); devia ler a cor dali, com bioma, mancha e estação | clima, flora | aberto |
 
 ## Esqueleto — o jogo em versão crua (Agora)
 
@@ -46,6 +47,8 @@ Na ordem, com o "sim" do operador; em paralelo, só lotes sem arquivos em comum.
 
 | # | item | o que entrega |
 |---|------|---------------|
+| FL1 | **Flor que se afasta** | a flor do campo se inclina de leve quando ela passa, e volta (operador) |
+| LC5b | **Trilha de terra real** | cor da terra do lugar, menos lama, e só escura na chuva; pedrinha em 3D e as folhas de verdade do chão, verdes ou marrons pela estação, no lugar das desenhadas; a raiz segue desenho (operador); imagem antes |
 | SM1 | **Revisão dos sons** | todos os áudios revistos (passos, água, vozes de fundo no vento ou no rio) e os que faltam, como o vento do pulo; cada um para ouvir em TESTAR SONS |
 | ES1 | **Escalada** | três alturas fixas (anda, pula, agarra e puxa), traço que mostra o arco do pulo e o ponto em que não passa, fiel ao caminho, apoio igual ao topo desenhado ([núcleo](conceito/nucleo.md#escalada-decidido-pelo-operador)); antes do foco; opção desligada |
 | FC1 | **Modo foco** | parar o dedo no desenho acinzenta a tela e marca comida, água, abrigo, perigo e rastro nas cores das barras ([núcleo](conceito/nucleo.md#modo-foco-decidido-pelo-operador)); opção desligada |
