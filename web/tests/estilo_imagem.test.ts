@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { LEITURA_PADRAO, fragmentoPixel } from '../src/estilo_imagem';
+import { LEITURA_FUNDO, LEITURA_PADRAO, fragmentoPixel } from '../src/estilo_imagem';
 import { DEGRAUS_PIXEL, afimDeTresPontos, alturaEmDegrau, anguloEmDegrau, travarNaGrade } from '../src/sim/imagem';
 
 describe('Pixel 1/3: câmera em degraus', () => {
@@ -62,7 +62,7 @@ describe('Pixel 1/3: câmera em degraus', () => {
     const fonte = readFileSync(new URL('../src/render.ts', import.meta.url), 'utf8');
     expect(fonte.split(LEITURA_PADRAO).length - 1).toBe(1);
     expect(fonte.split('varying vec2 vUv;').length - 1).toBeGreaterThanOrEqual(1);
-    const base = `varying vec2 vUv;\nvoid main(){ ${LEITURA_PADRAO} }`;
+    const base = `varying vec2 vUv;\nvoid main(){ ${LEITURA_FUNDO} ${LEITURA_PADRAO} }`;
     const f = fragmentoPixel(base);
     expect(f).toContain('uniform vec4 uPixM;');
     expect(f).not.toContain('fxaa(');

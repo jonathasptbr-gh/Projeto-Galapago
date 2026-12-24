@@ -35,6 +35,14 @@ const FOLGA_BORDA = 0.5;
 /** A distância da borda (células) em que a janela do mapa anda: a tela alcança ~24 no plano. */
 export const MARGEM_PROXIMA = 28;
 
+/** A neblina do clima em que as serras além do véu começam a sumir e em que somem. */
+const SERRAS_NA_NEBLINA = [0.1, 0.45] as const;
+
+/** A força das serras pintadas além do véu: entram com a pinça, porque a ortográfica não as tem, e somem na neblina do clima. */
+export function forcaDasSerras(aprox: number, neblina: number): number {
+  return cameraProxima() ? smoothstep(0, 0.4, aprox) * (1 - smoothstep(...SERRAS_NA_NEBLINA, neblina)) : 0;
+}
+
 /** A vista em perspectiva para as contas do chão. */
 export interface VistaProxima {
   /** Do foco à câmera. */

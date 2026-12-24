@@ -256,6 +256,11 @@ export class Ceu {
   /** Da câmera ao foco: a névoa da cena é medida para `DISTANCIA_LONGE` e anda com ela. */
   distanciaFoco = DISTANCIA_LONGE;
 
+  /** Câmera próxima: o véu fecha tudo no plano de longe, e o domo atrás dele não ganha pixel: nem se desenha. */
+  cobrirComVeu(coberto: boolean): void {
+    this.domo.visible = !coberto;
+  }
+
   constructor(
     scene: THREE.Scene,
     world: World,

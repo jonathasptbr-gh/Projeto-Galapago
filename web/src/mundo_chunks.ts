@@ -81,6 +81,7 @@ import {
   alturaVisivel,
   aplicarAguaEstatica,
   banhadoDaJanela,
+  praiaNoPonto,
   cfgSuperficieDaJanela,
   copasDaSuperficie,
   copasDoChao,
@@ -522,6 +523,8 @@ export function superficieDaJanela(mapa: MapaGerado, vegetacao: VegetacaoMapa, e
       }
       return banhado;
     },
+    praia: (x, z) => praiaNoPonto(x, z, mapa.semente),
+    deOutrosSelos: estatico?.superficie,
     get frieza() {
       return friezaDaJanela(mapa);
     },

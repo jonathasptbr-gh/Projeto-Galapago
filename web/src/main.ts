@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { ateOPlano, raioDoCanto } from './camera_vista';
-import { CAMERA_PROXIMA, eixoDaLinha, faixaDoSumico, formaAMais, linhaDaVista, pitchComChao } from './sim/camera_proxima';
+import { CAMERA_PROXIMA, eixoDaLinha, faixaDoSumico, forcaDasSerras, formaAMais, linhaDaVista, pitchComChao } from './sim/camera_proxima';
 import { ALTURA_CAMERA_MAX, ALTURA_CAMERA_MIN, CameraRig, DISTANCIA_LONGE, aproximacao, calmaDoGiro, margemDaVista, vistaAMais, vistaDePerto } from './controls';
 import { VISTA_LARGA } from './sim/vista_larga';
 import { ligarTelaGira } from './tela_gira';
@@ -3952,6 +3952,7 @@ const quadroEstilo: QuadroEstilo = {
   aproximacao: 0,
   fimDoVeu: Infinity,
   veu: new THREE.Color(),
+  serras: 0,
 };
 const corFeixeLua = new THREE.Color();
 
@@ -3995,6 +3996,8 @@ function atualizarEstiloDoQuadro(): void {
   q.tempo = time;
   q.fimDoVeu = rig.fimDoVeu;
   if (scene.fog) q.veu.copy(scene.fog.color);
+  q.serras = forcaDasSerras(q.aproximacao, climaAgora?.neblina ?? 0);
+  ceu.cobrirComVeu(Number.isFinite(q.fimDoVeu));
   q.sombra = world.sun.shadow;
   q.nuvens = world.nuvens;
   pipeline.atualizarEstilo(q);

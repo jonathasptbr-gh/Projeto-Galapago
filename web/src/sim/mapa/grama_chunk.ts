@@ -147,6 +147,9 @@ const S_TRILHO = 71089;
 const DESCIDA_LAMA = 0.45;
 /** Até onde (u, de cada lado) procura o fim da mancha ao longo da beira. */
 const DESCIDA_VARRE = 6;
+/** Largura (u, da linha d'água) da praia pintada no banco de cascalho (a conta de `terreno_relevo_view`). */
+export const larguraDaPraia = (cascalho: number): number => 0.55 + LARGURA_BANCO * cascalho;
+
 /** Meia largura (u) do trilho inteiro e a borda em que ele some (~1,2–1,8 u de largura). */
 const DESCIDA_MEIA = 0.4;
 const DESCIDA_BORDA = 0.5;
@@ -162,7 +165,7 @@ const DESCIDA_BORDA = 0.5;
  * água: sobrava ~0,6 u de chão liso (o verde do campo sem grama).
  */
 export function meioDaPraia(cascalho: number): number {
-  const largura = 0.55 + LARGURA_BANCO * cascalho;
+  const largura = larguraDaPraia(cascalho);
   return (largura * 0.7 + largura + 0.25) / 2;
 }
 const BANCO_GRAMA_ANTES = 0.55;

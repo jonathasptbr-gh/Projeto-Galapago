@@ -34,7 +34,7 @@ export function pedeFxaa(densidade: number): boolean {
 }
 
 /** A linha que o passe final ganha logo depois da leitura da cena. */
-export const LINHA_NITIDEZ = 'if (uNitidez > 0.0) col = nitidez(col, vUv);';
+export const LINHA_NITIDEZ = 'if (uNitidez > 0.0 && !vazio) col = nitidez(col, vUv);';
 
 /**
  * GLSL do RCAS (FSR 1, `FsrRcasF`), na cor LINEAR da cena: o limitador do RCAS

@@ -240,6 +240,11 @@ describe('estilo E6 — água e céu', () => {
       const fog = scene.fog as THREE.Fog;
       expect(fog.color.equals(new THREE.Color(ESTILO_PADRAO.ceu.horizonteDia))).toBe(true);
       const distancias = [fog.near, fog.far];
+      // CÂMERA PRÓXIMA: com o véu fechado o domo não se desenha, e volta com a ortográfica.
+      ceu.cobrirComVeu(true);
+      expect(domo.visible).toBe(false);
+      ceu.cobrirComVeu(false);
+      expect(domo.visible).toBe(true);
       // CÂMERA PRÓXIMA: a névoa se mede da criatura; a câmera mais longe ou mais perto a leva junto.
       ceu.distanciaFoco = 400;
       atualizar();
