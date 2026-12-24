@@ -74,11 +74,11 @@ describe('MA4c: rochas naturais', () => {
         todo += area;
         if (lado > 0) torto += area;
         topo = Math.max(topo, a[1]);
-        longe = Math.max(longe, Math.hypot(a[0], a[2]));
+        if (a[1] > 0) longe = Math.max(longe, Math.hypot(a[0], a[2]));
       }
       // Só uma lasca de chanfro, com a normal da face vizinha, passa de rasante.
       expect(torto / todo).toBeLessThan(0.002);
-      if (forma === 'solta') { expect(topo).toBeCloseTo(TOPO_UNICA, 5); expect(longe).toBeLessThan(1.5 * LARGO_UNICA); }
+      if (forma === 'solta') { expect(topo).toBeGreaterThan(0.8 * TOPO_UNICA); expect(topo).toBeLessThan(TOPO_UNICA + 1e-6); expect(longe).toBeLessThan(LARGO_UNICA + 1e-6); }
     }
     // Toda rocha é pintada como o paredão.
     for (const [nome, m] of Object.entries(malhasDePedra())) expect(ehRochaPintada(nome) && m.n !== undefined).toBe(true);

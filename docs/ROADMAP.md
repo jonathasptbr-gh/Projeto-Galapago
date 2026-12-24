@@ -50,7 +50,7 @@ Na ordem, com o "sim" do operador; em paralelo, só lotes sem arquivos em comum.
 | SM1 | **Revisão dos sons** | todos os áudios revistos (passos, água, vozes de fundo no vento ou no rio) e os que faltam, como o vento do pulo; cada um para ouvir em TESTAR SONS |
 | ES1 | **Escalada** | três alturas fixas (anda, pula, agarra e puxa), traço que mostra o arco do pulo e o ponto em que não passa, fiel ao caminho, apoio igual ao topo desenhado ([núcleo](conceito/nucleo.md#escalada-decidido-pelo-operador)); antes do foco; opção desligada |
 | FC1 | **Modo foco** | parar o dedo no desenho acinzenta a tela e marca comida, água, abrigo, perigo e rastro nas cores das barras ([núcleo](conceito/nucleo.md#modo-foco-decidido-pelo-operador)); opção desligada |
-| RC1 | **Rochas novas no resto do jogo** | as famílias, os portes e a mistura da montanha de pedra levados ao campo, às margens, à mata e à serra; nenhuma rocha repetida na mesma cena, medido; sem subir o custo |
+| RC1b | **Lajes e afloramentos sem repetição** | as duas formas de laje e as quatro de afloramento da montanha antiga ainda se repetem; dar a cada uma a forma do lugar dela, como a pedra solta |
 | CP1 | **Câmera próxima: o que falta** | movimento e arbusto colado na câmera ([estudo](estudos/camera-perspectiva/README.md)) |
 | AC11b | **Modo Artístico: cortes** | o modo econômico: pintura com formas, cores e materiais da cena mudados antes do passe; os cortes C1–C12 do [estilo](conceito/estilo.md#cortes-do-modo-artístico); toda mecânica de jogo visível (frutos em destaque). Depois da fila do Natural |
 | AC9b | **Instância em 2 `vec4`** | no lugar da matriz de instância; mexe em todo patch que lê a matriz |

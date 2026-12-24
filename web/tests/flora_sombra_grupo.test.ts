@@ -1,11 +1,12 @@
 /**
- * Lote 6 (FLOR-01): a mesma malha de pedra serve ao seixo miúdo (sem sombra) e
- * à pedra grande (com sombra) da margem. `floraTipada` agrupa por malha E
+ * Lote 6 (FLOR-01): a mesma malha pode servir a um item sem sombra e a outro
+ * com sombra. `floraTipada` agrupa por malha E
  * sombra: cada instância projeta (ou não) pela regra do próprio item, e não
  * pela do primeiro item da malha no chunk.
  */
 import { describe, expect, it } from 'vitest';
 import { craterasDoChunk, entradaFloraDoChunk, floraTipada, planejarFlora, resumoDaFlora, type PlanoFlora } from '../src/sim/flora_plano';
+import { MIUDA_UNICA } from '../src/sim/pedra_unica';
 import { seFunde } from '../src/sim/pedras_fundidas';
 import { TAMANHO_CHUNK } from '../src/sim/mapa/campo';
 import { alturaChao } from '../src/sim/mapa/altura_jogo';
