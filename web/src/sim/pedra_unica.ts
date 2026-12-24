@@ -52,15 +52,9 @@ function escolher(rocha: 0 | 1, sorte: number): Composicao {
   return COMPOSICOES[pesos.findIndex((v) => (q -= v) < 0)] ?? 'so';
 }
 
-/**
- * A composição da pedra desta semente.
- * @soTeste prova que todas as composições aparecem.
- */
-export const composicaoDa = (semente: number, rocha: 0 | 1): Composicao => escolher(rocha, sorteio(semente)());
-
 /** A pegada na escala 1: o eixo mais comprido (unitário, em x e z da malha), a meia medida reta dele e o raio das pontas. */
 export interface Pegada { ux: number; uz: number; meia: number; r: number }
-export interface Unica extends MalhaPedra { n: number[]; pegada: Pegada }
+export interface Unica extends MalhaPedra { n: number[]; pegada: Pegada; comp: Composicao }
 const guardadas = new Map<string, Unica>();
 
 /** A malha da pedra, guardada: a mesma serve ao desenho e ao que barra. `variante`: 2 × o lugar + a rocha. */
@@ -89,7 +83,7 @@ function pegadaDe(v: readonly number[]): Pegada {
 }
 
 /** A malha: meia largura `LARGO_UNICA`, topo `TOPO_UNICA`, o fundo sob o chão. */
-function fazer(semente: number, rocha: 0 | 1, lugar: number, miuda: boolean): MalhaPedra & { n: number[] } {
+function fazer(semente: number, rocha: 0 | 1, lugar: number, miuda: boolean): Omit<Unica, 'pegada'> {
   const r = sorteio(semente), sorteada = escolher(rocha, r()), comp: Composicao = miuda ? 'so' : sorteada, { gasto, quinas } = DESGASTE[lugar];
   const entre = (a: number, b: number): number => a + (b - a) * r();
   const familia = (): Familia => FAMILIA[rocha][Math.floor(r() * 4)];
@@ -138,7 +132,7 @@ function fazer(semente: number, rocha: 0 | 1, lugar: number, miuda: boolean): Ma
   // Na encosta o chão foge por baixo da pedra: lá ela é fechada.
   const some: Escondida = miuda ? SO_FACES : { aresta: (n) => n[1] < -0.3, enterrada: (p) => lugar > 0 && p[1] < -FUNDO_DO_ROCHEDO };
   for (const p of pecas) porPeca(out, p.planos, (v) => v, p.tom, miuda ? 0 : gasto, some);
-  return medir(out);
+  return { ...medir(out), comp };
 }
 
 /** Centra a pegada, e leva a meia largura e o topo às medidas da escala 1; o que está sob o chão desce o mesmo tanto. */

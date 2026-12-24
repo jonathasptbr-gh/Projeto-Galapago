@@ -57,12 +57,7 @@ function cortar(inteira: V3[], planos: readonly Plano[], de: number, i: number):
 /** Quanto (u) um ponto pode fugir do plano e ainda ser dele. */
 const NO_PLANO = 1e-5;
 
-/** Os planos com um chanfro de largura `gasto` em cada aresta convexa que `vista` aceita, pela direção para onde ela aponta. */
-export function chanfrar(planos: readonly Plano[], gasto: number, vista: (n: V3) => boolean = () => true): Plano[] {
-  return pecaGasta(planos, gasto, vista).planos;
-}
-
-/** Os planos já com os chanfros (`chanfrar`) e a face de cada um: a da peça só perde a beira, e o chanfro nasce entre as duas faces dele. */
+/** Os planos com um chanfro de largura `gasto` em cada aresta convexa que `vista` aceita, pela direção para onde ela aponta, e a face de cada um: a da peça só perde a beira, e o chanfro nasce entre as duas faces dele. */
 export function pecaGasta(planos: readonly Plano[], gasto: number, vista: (n: V3) => boolean): { planos: Plano[]; faces: V3[][] } {
   const faces = facesDoPoliedro(planos), out = [...planos], donos: [number, number][] = [];
   for (let i = 0; i < planos.length; i++) for (let k = i + 1; k < planos.length; k++) {

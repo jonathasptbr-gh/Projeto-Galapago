@@ -8,8 +8,8 @@ import { giganteDoRelevo, granitoDoRelevo } from '../src/sim/mapa/relevo';
 import { PREFIXO_PEDRA, malhaPedra, malhasDePedra } from '../src/sim/pedra_malha';
 import { FUNDO_DO_ROCHEDO } from '../src/sim/pedra_peca';
 import { LARGO_UNICA, TOPO_UNICA } from '../src/sim/pedra_unica';
-import { chanfrar, facesDoPoliedro, normalGasta, type Plano } from '../src/sim/rocha_gasta';
-import type { V3 } from '../src/sim/v3';
+import { facesDoPoliedro, normalGasta, pecaGasta, type Plano } from '../src/sim/rocha_gasta';
+import { cruz, sub, type V3 } from '../src/sim/v3';
 import { ehRochaPintada } from '../src/rocha_montanha_view';
 import { criarRochaDaMontanha } from '../src/flora_detalhada';
 import { foraDoChao } from './apoio/volume_rocha';
@@ -95,9 +95,12 @@ describe('MA4c: rochas naturais', () => {
 
   it('o chanfro: a face segue plana e a normal passa de uma à outra', () => {
     const cubo: Plano[] = ([[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]] as V3[]).map((n) => ({ n, d: 1 }));
-    const gasto = chanfrar(cubo, 0.1);
+    const { planos: gasto, faces } = pecaGasta(cubo, 0.1, () => true);
     expect(gasto.length).toBe(6 + 12);
-    for (const face of facesDoPoliedro(gasto)) for (const p of face) expect(Math.max(...p.map(Math.abs))).toBeLessThanOrEqual(1 + 1e-9);
+    // As faces saem do atalho iguais às da conta inteira.
+    const area = (f: V3[]): number => f.reduce((s, p, i) => (i > 1 ? s + Math.hypot(...cruz(sub(f[i - 1], f[0]), sub(p, f[0]))) / 2 : s), 0);
+    for (const [i, face] of facesDoPoliedro(gasto).entries()) expect(area(faces[i])).toBeCloseTo(area(face), 9);
+    for (const face of faces) for (const p of face) expect(Math.max(...p.map(Math.abs))).toBeLessThanOrEqual(1 + 1e-9);
     expect(normalGasta(cubo, [1, 0.2, 0], 0.1, [1, 0, 0])).toEqual([1, 0, 0]);
     const quina = normalGasta(cubo, [0.93, 0.93, 0], 0.1, [0.7, 0.7, 0]);
     expect(quina[0]).toBeCloseTo(quina[1], 6);

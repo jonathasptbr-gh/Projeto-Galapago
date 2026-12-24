@@ -6,7 +6,7 @@ import { MONTANHA, primeiraMontanha } from '../src/sim/mapa/montanha';
 import { pedrasDaMontanha } from '../src/sim/mapa/pedras_montanha';
 import { decorDaMargemDoRelevo } from '../src/sim/mapa/relevo';
 import { malhaPedra } from '../src/sim/pedra_malha';
-import { COMPOSICOES, LARGO_UNICA, MIUDA_UNICA, TOPO_UNICA, composicaoDa, malhaUnica, sementeDoLugar } from '../src/sim/pedra_unica';
+import { COMPOSICOES, LARGO_UNICA, MIUDA_UNICA, TOPO_UNICA, malhaUnica, sementeDoLugar } from '../src/sim/pedra_unica';
 
 afterEach(() => { MONTANHA.ligada = false; });
 
@@ -46,7 +46,7 @@ describe('RC1: cada pedra com a forma dela', () => {
     let tris = 0;
     for (let s = 1; s <= 600; s++) {
       const m = malhaUnica(s * 7919, s % 6);
-      vistas.add(composicaoDa(s * 7919, (s % 2) as 0 | 1));
+      vistas.add(m.comp);
       let topo = 0, longe = 0, fundo = 0;
       for (let i = 0; i < m.v.length; i += 3) { topo = Math.max(topo, m.v[i + 1]); fundo = Math.min(fundo, m.v[i + 1]); if (m.v[i + 1] > 0) longe = Math.max(longe, Math.hypot(m.v[i], m.v[i + 2])); }
       expect(m.v.every(Number.isFinite) && m.n.every(Number.isFinite)).toBe(true);
