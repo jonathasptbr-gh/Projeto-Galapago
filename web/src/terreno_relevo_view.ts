@@ -189,6 +189,8 @@ export function geometriaTerrenoRelevo(c: ChunkRelevo): THREE.BufferGeometry {
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   geo.setAttribute('normal', new THREE.BufferAttribute(c.normais, 3));
   geo.setAttribute('pesosBioma', new THREE.BufferAttribute(c.pesos, 4, true));
+  // LC5: a trilha de bicho da mata; sem o atributo o shader lê 0.
+  if (c.trilha) geo.setAttribute('trilhaChao', new THREE.BufferAttribute(c.trilha, 1, true));
   // Faixa de terra molhada (água A1): 0 a `MARGEM_MAX` unidades em terra, 1 na
   // linha d'água; acima de 1 é o leito (A2), até 2 a `MARGEM_MAX` dentro da
   // água. Zero (o padrão sem atributo) = seco.
@@ -235,6 +237,8 @@ export function malhaTerrenoRelevo(c: ChunkRelevo, material: THREE.Material): TH
 // --- material: mistura dos pesos no fragmento --------------------------------
 
 const VERTICE_DECL = `attribute vec4 pesosBioma;
+attribute float trilhaChao;
+varying float vTrilhaChao;
 attribute float beiraAgua;
 attribute vec4 margemViva;
 attribute float margemCorte;
@@ -257,6 +261,7 @@ varying float vChaoY;
 
 const VERTICE_CODIGO = `#include <begin_vertex>
       vPesosBioma = pesosBioma;
+      vTrilhaChao = trilhaChao;
       vBeiraAgua = beiraAgua;
       vMargemViva = margemViva;
       vMargemCorte = margemCorte;
@@ -287,6 +292,7 @@ uniform vec3 uMusgo;
 uniform vec3 uCamada;
 uniform vec3 uLaje;
 uniform vec3 uLajeEscura;
+varying float vTrilhaChao;
 varying vec4 vPesosBioma;
 varying float vBeiraAgua;
 varying vec4 vMargemViva;
@@ -598,6 +604,15 @@ const ROCHA_MONTANHA = `corBioma *= luzBioma;
           }
         }`;
 
+/** LC5: a trilha de bicho da mata é a terra da clareira (`chao_view`), mais batida, com a beira roída pelo grão. */
+const TERRA_NA_TRILHA = [
+  [
+    'float terraChao = pesoTerra > 0.0 ? estiloTerra(vChaoXZ) * pesoTerra : 0.0;',
+    `float terraTrilha = vTrilhaChao > 0.0 ? smoothstep(0.16, 0.42, vTrilhaChao + (grao - 0.5) * 0.3 * smoothstep(0.0, 0.1, vTrilhaChao)) * faceUp : 0.0;
+      float terraChao = max(terraTrilha, pesoTerra > 0.0 ? estiloTerra(vChaoXZ) * pesoTerra : 0.0);`,
+  ],
+  ['float batida = smoothstep(0.10, 0.55, sp.a) * uPegadaForca;', 'float batida = max(0.4 * terraTrilha, smoothstep(0.10, 0.55, sp.a) * uPegadaForca);'],
+] as const;
 /** Na serra nova não há clareira de terra: a marca de rocha do vértice (`relevo_chunk.MARCA_DA_SERRA`) a apaga. */
 const CLAREIRA_NA_SERRA = [
   'float pesoTerra = grama * faceUp * uChaoTerraForca;',
@@ -728,6 +743,7 @@ export function comBiomasRelevo(mat: THREE.Material, borda = BORDA_PADRAO): Reco
     fragmentoDecl: NO_QUADRADO + (MONTANHA.ligada ? `${FRAGMENTO_DECL}\nuniform sampler2D tLaje;\n${ROCHA_MONTANHA_GLSL}` : FRAGMENTO_DECL),
     fragmento: [
       ['#include <map_fragment>', fragmentoDoChao()],
+      ...TERRA_NA_TRILHA,
       ...(SERRA_VIVA.nova ? [CLAREIRA_NA_SERRA] : []),
       ...(MONTANHA.ligada ? [CLAREIRA_NA_MONTANHA, PISADA_NA_MONTANHA, ['#include <normal_fragment_begin>', NORMAL_DA_LAJE] as const] : []),
       // A2: o alfa da cena marca o leito sob a água (a lâmina só desvia o que é leito).

@@ -8,18 +8,22 @@
  * baixa, moita, arvoreta e fruteira) e bosque (copa fechada e planta de sombra).
  * Cada nó tem as suas espécies donas, então cada bosque tem a sua cara.
  *
- * Puro em `(x, z, semente)`. Só vale com `MATA_ZONAS.ligada`; fora da mata e na
- * montanha o peso é 0 e tudo é o de sempre.
+ * Puro em `(x, z, semente)`. Fora da mata e na montanha o peso é 0 e nada muda.
  */
 import { climaEm } from './beira_plantas';
 import { sal } from './campo';
 import type { EspecieF1 } from './flora_f1';
 import { chaveDoMundo, pesoDaMontanha } from './montanha';
-import { distAoSegmento } from '../rng';
+import { aguaComBordaEm } from './relevo';
+import { clamp, distAoSegmento } from '../rng';
 import { hash2, ruidoValor, smoothstep } from './ruido';
 import type { Especie } from './vegetacao';
 
-export const MATA_ZONAS = { ligada: false };
+/** As zonas, fixas em todo mundo. */
+export const MATA_ZONAS = {
+  /** @soTeste os testes desligam-nas para comparar com a mata do sorteio por igual. */
+  ligada: true,
+};
 
 /** Lado da célula da grade dos nós (u). */
 export const ENTRE_NOS = 23;
@@ -94,10 +98,12 @@ export interface Zona {
   clareira: number;
   /** 0..1: quanto é trilha de bicho. */
   trilha: number;
+  /** 0..1: quanto é o miolo pisado dela, que tem a mesma largura onde a torção do ruído a alarga. */
+  pisada: number;
   /** O nó mais perto, que dá as espécies do bosque. */
   no: No | null;
 }
-export const FORA_DA_MATA: Zona = { peso: 0, luz: 1, ceu: 1, clareira: 0, trilha: 0, no: null };
+export const FORA_DA_MATA: Zona = { peso: 0, luz: 1, ceu: 1, clareira: 0, trilha: 0, pisada: 0, no: null };
 
 /** O último ponto lido: cada célula pergunta por ele uma vez para cada planta. */
 const ultimo = { x: Number.NaN, z: Number.NaN, mundo: Number.NaN, zona: FORA_DA_MATA };
@@ -115,10 +121,18 @@ function lerZona(x: number, z: number, semente: number): Zona {
   if (monte >= 0.3) return FORA_DA_MATA;
   const { mata } = climaEm(x, z, semente), peso = smoothstep(MATA[0], MATA[1], mata) * (1 - smoothstep(0, 0.3, monte));
   if (peso <= 0) return FORA_DA_MATA;
-  const s = sal(S_TORCE, semente), torto = (q: number): number =>
-    TORCE[0] * (ruidoValor(x / 6.5, z / 6.5, s + q) - 0.5) + TORCE[1] * (ruidoValor(x / 1.9, z / 1.9, s + q + 1) - 0.5);
+  const s = sal(S_TORCE, semente), torto = (q: number, dx = 0, dz = 0): number =>
+    TORCE[0] * (ruidoValor((x + dx) / 6.5, (z + dz) / 6.5, s + q) - 0.5) + TORCE[1] * (ruidoValor((x + dx) / 1.9, (z + dz) / 1.9, s + q + 1) - 0.5);
   const px = x + torto(0), pz = z + torto(2), [i, k] = celulaDoNo(px, pz);
   let clareira = 0, aberto = 0, trilha = Infinity, perto = Infinity, no: No | null = null;
+  /** A direção (unitária) através da trilha mais perto. */
+  let ax = 0, az = 0;
+  const ligar = (n: No, o: No): void => {
+    const d = distAoSegmento(px, pz, n.x, n.z, o.x, o.z);
+    if (d >= trilha) return;
+    const l = Math.hypot(o.x - n.x, o.z - n.z);
+    trilha = d; ax = (n.z - o.z) / l; az = (o.x - n.x) / l;
+  };
   for (let b = k - 1; b <= k + 1; b++) for (let a = i - 1; a <= i + 1; a++) {
     const n = noDaCelula(a, b, semente), d = Math.hypot(px - n.x, pz - n.z);
     if (d < perto) { perto = d; no = n; }
@@ -126,12 +140,19 @@ function lerZona(x: number, z: number, semente: number): Zona {
       clareira = Math.max(clareira, 1 - smoothstep(n.raio - 1.2, n.raio + 0.4, d));
       aberto = Math.max(aberto, 1 - smoothstep(n.raio - 1, n.raio + BORDA, d));
     }
-    if (a <= i && n.trilhas[0]) { const o = noDaCelula(a + 1, b, semente); trilha = Math.min(trilha, distAoSegmento(px, pz, n.x, n.z, o.x, o.z)); }
-    if (b <= k && n.trilhas[1]) { const o = noDaCelula(a, b + 1, semente); trilha = Math.min(trilha, distAoSegmento(px, pz, n.x, n.z, o.x, o.z)); }
+    if (a <= i && n.trilhas[0]) ligar(n, noDaCelula(a + 1, b, semente));
+    if (b <= k && n.trilhas[1]) ligar(n, noDaCelula(a, b + 1, semente));
   }
   const caminho = (1 - smoothstep(TRILHA[0], TRILHA[1], trilha)) * (1 - clareira);
+  let pisada = 0;
+  if (caminho > 0) {
+    // Quanto a distância à trilha muda por unidade andada: abaixo de 1, o ruído a esticou.
+    const e = 0.4, atraves = (q: number, w: number): number => (x + q + torto(0, q, w)) * ax + (z + w + torto(2, q, w)) * az, aqui = px * ax + pz * az;
+    const muda = Math.hypot(atraves(e, 0) - aqui, atraves(0, e) - aqui) / e;
+    pisada = (1 - smoothstep(TRILHA[0], TRILHA[1], trilha / clamp(muda, 0.05, 1))) * (1 - clareira);
+  }
   const ceu = Math.max(aberto, 0.55 * (1 - smoothstep(ORLA[0], ORLA[1], mata)));
-  return { peso, clareira, trilha: caminho, no, ceu, luz: Math.max(ceu, 0.25 * caminho) };
+  return { peso, clareira, trilha: caminho, pisada, no, ceu, luz: Math.max(ceu, 0.25 * caminho) };
 }
 
 const mistura = (peso: number, f: number): number => 1 + peso * (f - 1);
@@ -179,7 +200,7 @@ export function chaoDaZona(planta: PlantaDoChao, x: number, z: number, semente: 
     : planta === 'sub_bosque' ? 1.5 * sombra * (1 - 0.6 * umidoNoBosque(x, z, semente))
       : planta === 'galho' ? 1.4 * sombra
         : planta === 'miuda' ? 0.7 + 0.6 * borda
-          : 1.25 + 1.5 * borda - 1.15 * q.clareira;
+          : 1.2 + 1.35 * borda - 1.1 * q.clareira;
   return mistura(q.peso, f);
 }
 
@@ -195,38 +216,38 @@ export const semMoita = (x: number, z: number, semente: number): boolean => {
   return q.peso > 0.5 && (q.trilha > 0.3 || q.clareira > 0.75);
 };
 
-/** Nó da grade da grama (u): o porte, o tom e a flor se leem por cima dela. */
-const GRADE = 0.8;
-type Capim = readonly [porte: number, tom: number, flor: number];
+/** Nó da grade da grama (u), o mesmo dos vértices do chão: o porte, o tom, a flor e a terra da trilha se leem por cima dela. */
+const GRADE = 0.5;
+type Capim = readonly [porte: number, tom: number, flor: number, terra: number];
 const nosDoCapim = new Map<number, Capim>();
 let mundoDoCapim = Number.NaN;
-const NEUTRO: Capim = [1, 0, 1];
+const NEUTRO: Capim = [1, 0, 1, 0];
 /** Os quatro nós da última leitura. */
 const quatro = { i: Number.NaN, k: Number.NaN, mundo: Number.NaN, a: NEUTRO, b: NEUTRO, c: NEUTRO, d: NEUTRO };
 
-/** O tom do capim no fundo do bosque (`grama_view`): até -1, musgo escuro; daí a -2, folha morta; e o da trilha, acima de 2: terra batida. */
-const CHAO_DE_MUSGO = -1.4;
-const CHAO_DE_FOLHA = -2.9;
-const TERRA_BATIDA = 3.2;
+/** O tom do capim no fundo do bosque (`grama_view`), sempre verde: a sombra seca e a úmida, mais funda. */
+const SOMBRA_SECA = -1.3;
+const SOMBRA_UMIDA = -1.8;
 
 function capimNoPonto(x: number, z: number, semente: number): Capim {
   const q = zonaEm(x, z, semente);
   if (q.peso <= 0) return NEUTRO;
   const borda = smoothstep(0.1, 0.35, q.luz) * (1 - q.clareira);
-  // O capim cresce alto na beira da clareira, em tufos, e é baixo na sombra e na trilha.
+  // O capim cresce alto na beira da clareira e na da trilha, em tufos, e é baixo na sombra.
   const s = sal(S_PISADA, semente), beira = smoothstep(0.6, 0.8, q.ceu) * (1 - smoothstep(0.6, 1, q.clareira)) * smoothstep(0.35, 0.6, ruidoValor(x / 2.6, z / 2.6, s));
-  // A trilha se perde no capim e reaparece adiante.
-  const pisada = q.trilha * smoothstep(0.22, 0.36, ruidoValor(x / 6, z / 6, s + 1));
-  const porte = (0.72 + 0.3 * borda + 0.2 * q.clareira + 0.75 * beira) * (1 - 0.6 * pisada);
-  // Na sombra, musgo onde é úmido e folha morta onde é seco; ao sol, claro; a trilha, palha pisada.
-  const chao = (CHAO_DE_FOLHA + (CHAO_DE_MUSGO - CHAO_DE_FOLHA) * umidoNoBosque(x, z, semente)) * (1 - smoothstep(0.05, 0.4, q.ceu));
-  const tom = (chao + 0.12 * q.clareira) * (1 - pisada) + TERRA_BATIDA * pisada;
-  return [mistura(q.peso, porte), q.peso * tom, mistura(q.peso, 0.1 + 1.4 * borda + q.clareira * (2 + 10 * smoothstep(0.45, 0.6, ruidoValor(x / 3, z / 3, s + 2))))];
+  // A trilha é terra batida; some no capim e reaparece adiante. Rente à água quem manda é a margem.
+  const solta = q.pisada * smoothstep(0.22, 0.36, ruidoValor(x / 6, z / 6, s + 1));
+  const terra = solta > 0 ? solta * smoothstep(0.4, 1.6, -aguaComBordaEm(x, z, semente).borda) : 0;
+  const naBeira = smoothstep(0.02, 0.2, terra) * smoothstep(0.4, 0.62, ruidoValor(x / 1.1, z / 1.1, s + 3));
+  const porte = 0.72 + 0.3 * borda + 0.2 * q.clareira + 0.75 * beira + 0.35 * naBeira;
+  // Na sombra, verde fundo; ao sol, claro.
+  const tom = (SOMBRA_SECA + (SOMBRA_UMIDA - SOMBRA_SECA) * umidoNoBosque(x, z, semente)) * (1 - smoothstep(0.05, 0.4, q.ceu)) + 0.12 * q.clareira;
+  return [mistura(q.peso, porte), q.peso * tom, mistura(q.peso, 0.1 + 1.4 * borda + q.clareira * (2 + 10 * smoothstep(0.45, 0.6, ruidoValor(x / 3, z / 3, s + 2)))), q.peso * terra];
 }
 
-/** O porte (0), o tom (1) ou a flor (2) do capim entre os quatro nós em volta. */
-function doCapim(qual: 0 | 1 | 2, x: number, z: number, semente: number): number {
-  if (!MATA_ZONAS.ligada) return qual === 1 ? 0 : 1;
+/** O porte (0), o tom (1), a flor (2) do capim ou a terra da trilha (3) entre os quatro nós em volta. */
+function doCapim(qual: 0 | 1 | 2 | 3, x: number, z: number, semente: number): number {
+  if (!MATA_ZONAS.ligada) return NEUTRO[qual];
   const mundo = chaveDoMundo(semente);
   if (mundo !== mundoDoCapim || nosDoCapim.size > 120_000) { nosDoCapim.clear(); mundoDoCapim = mundo; }
   const u = x / GRADE, v = z / GRADE, i = Math.floor(u), k = Math.floor(v), fx = u - i, fz = v - k;
@@ -251,11 +272,28 @@ export const tomNaMata = (x: number, z: number, semente: number): number => doCa
 /** Quantas vezes a flor da grama nasce. */
 export const florNaMata = (x: number, z: number, semente: number): number => doCapim(2, x, z, semente);
 
+/** A terra (0..1) a partir da qual o fio começa a sumir, e em que já não há nenhum. */
+const SEM_FIO: readonly [number, number] = [0.3, 0.62];
+/** Quanto (0..1) do ponto é terra da trilha de bicho. */
+export const terraDaTrilha = (x: number, z: number, semente: number): number => doCapim(3, x, z, semente);
+/** Quanto (0..1) da grama fica: nenhuma no miolo pisado da trilha. */
+export const gramaNaTrilha = (x: number, z: number, semente: number): number => 1 - smoothstep(SEM_FIO[0], SEM_FIO[1], terraDaTrilha(x, z, semente));
+/** Quanto (0..1) o fio tomba: o da beira da trilha cai sobre a terra. */
+export const tomboNaTrilha = (x: number, z: number, semente: number): number => 0.18 * smoothstep(0.04, 0.25, terraDaTrilha(x, z, semente));
+/** A terra da trilha nos vértices do chão do chunk de canto `(x0, z0)` (0..255), ou `null` onde não passa nenhuma. */
+export function trilhaDoChunk(x0: number, z0: number, tamanho: number, resolucao: number, semente: number): Uint8Array | null {
+  if (!MATA_ZONAS.ligada || !Number.isFinite(semente)) return null;
+  const n = tamanho * resolucao + 1, out = new Uint8Array(n * n);
+  let alguma = false;
+  for (let k = 0; k < n; k++) for (let i = 0; i < n; i++) if ((out[k * n + i] = Math.round(255 * terraDaTrilha(x0 + i / resolucao, z0 + k / resolucao, semente)))) alguma = true;
+  return alguma ? out : null;
+}
+
 /** O que ela pisa na mata: a terra batida da trilha, a folha morta do bosque seco, ou `null` onde vale o de sempre. */
 export function pisoDaMata(x: number, z: number, semente: number): 'terra' | 'folhas' | null {
   const q = zonaEm(x, z, semente);
   if (q.peso <= 0.5) return null;
-  if (q.trilha > 0.5) return 'terra';
+  if (gramaNaTrilha(x, z, semente) < 0.5) return 'terra';
   return q.ceu < 0.2 && umidoNoBosque(x, z, semente) < 0.5 ? 'folhas' : null;
 }
 

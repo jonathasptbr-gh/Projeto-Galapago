@@ -10,7 +10,7 @@ import { climaEm } from '../src/sim/mapa/beira_plantas';
 import { TAMANHO_CHUNK } from '../src/sim/mapa/campo';
 import { gerarJanela } from '../src/sim/mapa/janela';
 import { lugarEm } from '../src/sim/mapa/lugar_planta';
-import { MATA_ZONAS, marcosNaArea, motivosNaArea, tomNaMata, zonaEm } from '../src/sim/mapa/mata_zonas';
+import { MATA_ZONAS, marcosNaArea, motivosNaArea, terraDaTrilha, tomNaMata, zonaEm } from '../src/sim/mapa/mata_zonas';
 import { moitasDaMataDoRelevo } from '../src/sim/mapa/moitas_mata';
 import { pesoDaMontanha } from '../src/sim/mapa/montanha';
 import { DENSIDADE_ARVORES_JOGO, DENSIDADE_SUB_BOSQUE_JOGO, prepararJanela } from '../src/sim/mapa/preparo';
@@ -38,7 +38,7 @@ function planoDe(x: number, z: number, s: number, ligada: boolean) {
 }
 
 describe('LC5: as zonas no que o jogo desenha', () => {
-  afterEach(() => { MATA_ZONAS.ligada = false; });
+  afterEach(() => { MATA_ZONAS.ligada = true; });
 
   it.each(SEMENTES)('cada planta está na sua zona, o marco nasce e a moita não fecha a trilha (semente %i)', (s) => {
     const area = { bosque: 0, relva: 0 }, n = { samambaia: [0, 0], sub_bosque: [0, 0], galho: [0, 0] };
@@ -92,25 +92,27 @@ describe('LC5: as zonas no que o jogo desenha', () => {
     expect(vistas).toBeGreaterThan(5);
   }, 60_000);
 
-  it('a grama da clareira tem mais flor, a da trilha é mais baixa e a luz da clareira chega à planta', () => {
-    const s = 42, [x, z] = janelasDeMata(s, 1)[0], n = motivosNaArea(x + 16, z + 16, x + 64, z + 64, s)[0] ?? (MATA_ZONAS.ligada = true, motivosNaArea(x + 16, z + 16, x + 64, z + 64, s)[0]);
+  it('a grama da clareira tem mais flor, a da sombra é mais baixa, só a terra da trilha não tem fio e a luz da clareira chega à planta', () => {
+    const s = 42, [x, z] = janelasDeMata(s, 1)[0], n = motivosNaArea(x + 16, z + 16, x + 64, z + 64, s)[0];
     const cx = Math.floor(n.x / TAMANHO_CHUNK), cz = Math.floor(n.z / TAMANHO_CHUNK);
     const [hoje, zonas] = [false, true].map((on) => {
       MATA_ZONAS.ligada = on;
       const d = prepararJanela(x, z, s, [[cx, cz]], [], undefined, {}).gramaChunks![0] as unknown as { lote: { flores: number; matrizesTufos: Float32Array; tufos: number } };
       const l = d.lote ?? (d as unknown as typeof d.lote);
       MATA_ZONAS.ligada = true;
-      let trilha = 0, qt = 0;
+      let sombra = 0, qt = 0, naTerra = 0, foraDaTerra = 0;
       for (let i = 0; i < l.tufos; i++) {
-        const m = l.matrizesTufos, q = zonaEm(m[16 * i + 12], m[16 * i + 14], s);
-        if (q.trilha > 0.7 || q.luz < 0.05) { trilha += Math.hypot(m[16 * i + 4], m[16 * i + 5], m[16 * i + 6]); qt++; }
+        const m = l.matrizesTufos, a = m[16 * i + 12], b = m[16 * i + 14], terra = terraDaTrilha(a, b, s);
+        if (terra > 0.62) naTerra++; else if (terra < 0.2) foraDaTerra++;
+        if (zonaEm(a, b, s).luz < 0.05) { sombra += Math.hypot(m[16 * i + 4], m[16 * i + 5], m[16 * i + 6]); qt++; }
       }
-      return { flores: l.flores, tufos: l.tufos, alto: trilha / qt };
+      return { flores: l.flores, naTerra, foraDaTerra, alto: sombra / qt };
     });
-    expect(zonas.tufos).toBe(hoje.tufos);
+    expect(hoje.naTerra).toBeGreaterThan(50);
+    expect(zonas.naTerra).toBe(0);
+    expect(zonas.foraDaTerra).toBe(hoje.foraDaTerra);
     expect(zonas.flores).toBeGreaterThan(1.3 * hoje.flores);
     expect(zonas.alto).toBeLessThan(0.9 * hoje.alto);
-    MATA_ZONAS.ligada = true;
     expect(lugarEm(n.x, n.z, 'floresta', s).sombra).toBeLessThan(0.2);
   }, 30_000);
 
@@ -143,12 +145,10 @@ describe('LC5: as zonas no que o jogo desenha', () => {
 
   it('o chão da zona chega ao tom da grama, e trocar de semente não deixa o capim da outra', () => {
     const [x, z] = janelasDeMata(42, 1)[0];
-    let escuro = 0, pisado = 0;
-    MATA_ZONAS.ligada = true;
+    let escuro = 0;
     const tom = quenteNoLugar(42);
-    for (let b = 0.5; b < 80; b++) for (let a = 0.5; a < 80; a++) { const t = tom(0.5, x + a, z + b); if (t < -1) escuro++; else if (t > 2) pisado++; }
+    for (let b = 0.5; b < 80; b++) for (let a = 0.5; a < 80; a++) { const t = tom(0.5, x + a, z + b); if (t < -0.5) escuro++; expect(t).toBeLessThan(1.5); }
     expect(escuro).toBeGreaterThan(300);
-    expect(pisado).toBeGreaterThan(20);
     let difere = 0;
     for (let k = 0; k < 40; k++) {
       const px = x + 2 * k + 0.3, a = tomNaMata(px, z + 40, 42), b = tomNaMata(px, z + 40, 7);

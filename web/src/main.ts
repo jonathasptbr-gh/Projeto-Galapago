@@ -72,7 +72,7 @@ import { caidaProvavel, cascaDaArvore, galhoDaArvore } from './sim/flora_plano';
 import { DENSIDADE_SUB_BOSQUE_JOGO } from './sim/mapa/preparo';
 import { CHAO_MATA, definirFatorChaoMata } from './sim/chao_mata';
 import { encostaSemPlanta, pesoDaMontanha } from './sim/mapa/montanha';
-import { MATA_ZONAS, naClareira, pisoDaMata, sombraNaZona } from './sim/mapa/mata_zonas';
+import { naClareira, pisoDaMata, sombraNaZona } from './sim/mapa/mata_zonas';
 import { PARADAS_DA_MATA, lugarDaMata } from './sim/mapa/lugares_mata_zonas';
 import { SERRA_VIVA, serraEm } from './sim/mapa/serra_viva';
 import { pedraSoltaEm } from './sim/mapa/chao_pedras';
@@ -3125,7 +3125,7 @@ for (const [botao, nome, forma] of [['testeColina', 'LEVAR A UMA COLINA', 'colin
     }, 60);
   });
 }
-// LC5 (TELEPORTE › LUGARES): a mata em zonas, uma parada por toque, com a MATA EM ZONAS ligada ou não (para comparar).
+// LC5 (TELEPORTE › LUGARES): a mata em zonas, uma parada por toque.
 {
   const NOME = { bosque: 'NO BOSQUE', borda: 'NA BORDA', clareira: 'NA CLAREIRA', trilha: 'NA TRILHA DE BICHO', velha: 'NA ÁRVORE VELHA' } as const;
   let vez = 0;
@@ -3143,7 +3143,7 @@ for (const [botao, nome, forma] of [['testeColina', 'LEVAR A UMA COLINA', 'colin
       porNoPonto(p.x, p.z);
       corpo.olhar = v2(p.olhar[0], p.olhar[1]);
       rig.yaw = yawAtrasDe(p.olhar);
-      b.textContent = `MATA: ${NOME[parada]}${MATA_ZONAS.ligada ? '' : ' · MATA EM ZONAS DESLIGADA'}`;
+      b.textContent = `MATA: ${NOME[parada]}`;
     }, 60);
   });
 }
@@ -3652,8 +3652,8 @@ function novoWorkerPreparo(): Worker {
   const w = new Worker(new URL('./prefetch_worker.ts', import.meta.url), { type: 'module' });
   // FL1: o fator do chão da mata, antes de qualquer pedido (as mensagens chegam em ordem).
   w.postMessage({ fatorChaoMata: CHAO_MATA.fator });
-  // LC2 e LC5: e a mesma serra e a mesma mata.
-  w.postMessage({ serraViva: SERRA_VIVA.ligada, serraNova: SERRA_VIVA.nova, mataZonas: MATA_ZONAS.ligada });
+  // LC2: e a mesma serra.
+  w.postMessage({ serraViva: SERRA_VIVA.ligada, serraNova: SERRA_VIVA.nova });
   return w;
 }
 

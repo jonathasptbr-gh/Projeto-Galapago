@@ -89,7 +89,7 @@
       "id": "incendio",
       "rotulo": "INCÊNDIO NA MATA",
       "x": -211,
-      "z": 537,
+      "z": 539,
       "yaw": 1.571,
       "cena": { "clima": "ensolarado", "mes": 1, "hora": 13, "fogo": true },
       "por_que": "mata com fogo em volta: chama, fumaça, luz e queimado",

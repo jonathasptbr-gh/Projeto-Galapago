@@ -1634,7 +1634,7 @@ export async function construirCenaJanela(
       () => {
         if (!regiao) return;
         const t = performance.now();
-        relevoChunk = relevoDoChunkComRegiao(cx, cz, mapaJanela, regiao, selosDoRelevo, pesosDoWorker());
+        relevoChunk = relevoDoChunkComRegiao(cx, cz, mapaJanela, regiao, selosDoRelevo, pesosDoWorker(), aguaDada?.trilha);
         medicao.terrenoMs += performance.now() - t;
       },
       // 1b. Distância à margem da água (um `aguaComBordaEm` por vértice do

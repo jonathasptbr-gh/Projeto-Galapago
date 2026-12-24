@@ -51,7 +51,7 @@ Na ordem, com o "sim" do operador; em paralelo, só lotes sem arquivos em comum.
 | AC9b | **Instância em 2 `vec4`** | no lugar da matriz de instância; mexe em todo patch que lê a matriz |
 | LC1 | **Piloto da liberdade criativa** | dois lotes de teste, um verde e um amarelo, pelo [protocolo](PROTOCOLO-AGENTES.md#piloto-da-liberdade-criativa); depois, a decisão sobre o contrato. Abre o cardápio LC, já aprovado, na ordem abaixo |
 | LC2b | **Serra: o que falta** | capim-de-tufo, líquen e musgo na pedra, pássaro de chão, neve junta atrás do degrau, sombra dos blocos altos (com a dos paredões), pólen da urze ([ficha](estudos/liberdade-biomas/README.md#serra-o-que-falta)); a SERRA NOVA ([estudo](estudos/serra/README.md)) espera o sim do operador no aparelho; com ele, sai a SERRA VIVA |
-| LC5 | **Mata em zonas** | as mesmas árvores em bosque, borda e clareira: a MATA EM ZONAS ([estudo](estudos/mata/README.md)), desligada, espera o sim do operador no aparelho; faltam toco e muda junto da árvore velha, a mata do pé da montanha, cervo na borda e som abafado |
+| LC5b | **Mata: o que falta** | toco e muda junto da árvore velha, a mata do pé da montanha, cervo na borda e som abafado |
 | LC6 | **Pântano como brejo de amieiros** | chão encharcado, poça escura, árvore de pé na água |
 | LC7 | **Noite pela lua** | lua cheia clara, lua nova escura |
 | LC9, LC12 | **Bolsões frios; vida no cume** | peças frias na serra e na montanha; líquen, neve na fenda e ninho no alto |

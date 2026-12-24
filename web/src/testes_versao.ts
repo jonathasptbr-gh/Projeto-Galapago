@@ -1,6 +1,5 @@
 import { apagarPreferencia, gravarPreferencia, lerPreferencia } from './armazenamento';
 import { OTIM } from './otim';
-import { MATA_ZONAS } from './sim/mapa/mata_zonas';
 import { SERRA_VIVA } from './sim/mapa/serra_viva';
 
 /**
@@ -43,7 +42,7 @@ export const CHAVES_APOSENTADAS: readonly string[] = [
   'galapago-teste-camera-proxima-cp1', 'galapago-teste-boia-reage-rt7',
   'galapago-teste-arvore-caida-r37', 'galapago-teste-folha-especie-r35', 'galapago-teste-folhas-chao-r32', 'galapago-teste-camera-frente-r24',
   'galapago-teste-furo-copas-r29', 'galapago-teste-contato-corrida-r31', 'galapago-teste-tremor-r31', 'galapago-teste-urze-ma3',
-  'galapago-teste-som-ambiente-r30', 'galapago-teste-vento-visivel-r22',
+  'galapago-teste-som-ambiente-r30', 'galapago-teste-vento-visivel-r22', 'galapago-teste-mata-zonas-lc5',
 ];
 
 export function apagarChavesAposentadas(apagar: (chave: string) => void = apagarPreferencia): void {
@@ -96,12 +95,6 @@ export const TESTES_LIGA_DESLIGA: readonly TesteLigaDesliga[] = [
     // SERRA NOVA: a charneca do vento — degraus de rocha, urzal, giesta e capim dourado, sem terra nua. Traz a base da SERRA VIVA e vale por cima dela.
     botao: 'testeSerraNova', nome: 'SERRA NOVA', param: 'serraNova', chave: 'galapago-teste-serra-nova',
     ler: () => SERRA_VIVA.nova, escrever: (on) => { SERRA_VIVA.nova = on; },
-    recarrega: true,
-  },
-  {
-    // LC5: a mata em bosque, borda e clareira, com trilhas de bicho e um marco em cada clareira.
-    botao: 'testeMataZonas', nome: 'MATA EM ZONAS', param: 'mataZonas', chave: 'galapago-teste-mata-zonas-lc5',
-    ler: () => MATA_ZONAS.ligada, escrever: (on) => { MATA_ZONAS.ligada = on; },
     recarrega: true,
   },
 ];

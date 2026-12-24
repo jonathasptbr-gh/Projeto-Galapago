@@ -75,8 +75,11 @@ Dados: `flora_especies.json`
 - **POIs** (clareira e ninho) vêm de uma grade grande de mundo; a clareira do início é fixa. Neles não nasce árvore nem sub-bosque, e nada os marca no chão. No início as plantas baixas nascem, menos em cima dela (`RAIO_NASCER`).
 - **Sub-bosque** (`SUB_BOSQUE`): samambaia, planta de folha larga, rocha, tronco caído e galho, com chance e escala por célula. Samambaia e folha larga, poucas (operador). Não há na serra. Fica fora da célula de árvore, dos POIs (exceção acima), das crateras e da faixa da água (`SUB_LONGE_AGUA`).
 - **Grama alta** ([`grama_alta.ts`](../../web/src/sim/mapa/grama_alta.ts)): o capim alto da beira também no campo e na mata, em **tufos** soltos e em **montes** do porte da faixa alta da beira (mesmo `CRESCE_MAX`), em grupos de até quatro. É a grama do lugar que cresce, sem instância a mais; não esconde nem dá fruto.
-  - O monte aparece de cima pelo tom mais quente (`tomDosMontes`, na mancha do estilo) e pelo grupo, não pelo tamanho. Quando a criatura passa, **abre para os lados e volta** com a mesma passagem do capim da beira.
-- **MATA EM ZONAS** (opção desligada, [`mata_zonas.ts`](../../web/src/sim/mapa/mata_zonas.ts), [estudo](../estudos/mata/README.md)): `zonaEm` dá a luz do ponto, que manda em planta, grama, passo e bicho.
+  - O monte aparece de cima pelo tom mais quente (`tomDosMontes`, na mancha do estilo) e pelo grupo. Quando a criatura passa, **abre para os lados e volta** com a mesma passagem do capim da beira.
+- **A mata em zonas** ([`mata_zonas.ts`](../../web/src/sim/mapa/mata_zonas.ts)): `zonaEm` dá a luz que chega ao chão, e ela manda em planta, grama, passo e bicho. **Bosque** fechado com espécie dona, **borda** de fruteira, moita e capim alto, **clareira** de relva com flor e um marco (árvore velha, tronco ou pedra).
+  - **Trilha de bicho:** liga as clareiras, some no capim e reaparece. É terra à mostra (`terraDaTrilha`, no atributo `trilhaChao` do chão, com o desenho da clareira de terra); o miolo não tem fio e o capim da beira tomba sobre ela.
+  - A densidade da grama só cai nesse miolo (operador). No bosque o capim é verde de sombra: marrom, só a folha caída (operador).
+  - A quantidade de árvore, fruto e abrigo é a do sorteio por igual; `MATA_ZONAS.ligada = false`, só em teste, traz a mata de comparação.
 - **Raízes do barranco:** pendem da borda na parede da beira ([`raiz_malha.ts`](../../web/src/sim/raiz_malha.ts)). `ancoraDaRaiz` as prende no chão desenhado; em parede menos inclinada esticam para fora, não deitam.
 - **Variantes por chunk:** `VARIANTES_POR_BLOCO` limita quantas malhas diferentes de caído e de galho cada bloco usa. O mundo usa todas; cada malha a mais num chunk é uma chamada a mais. Galho só em floresta e margem, sem sombra; cratera ganha escombros de rocha.
 
@@ -111,8 +114,7 @@ Arquivos: `sim/mapa/porte.ts`, `sim/tronco_grosso.ts`, `sim/curva_arvore.ts`
 **Armadilhas:**
 
 - `GLSL_CURVA` e `curvarPonto` mudam juntos, senão o fruto solta do galho.
-- `CURVA_FATOR` foi acertado com o operador, em ~4 a 12°: com 1,6 a árvore lia caindo; com 0,35 quase não se via.
-- Tombar a árvore inteira, rígida, faz as folhas caírem de lado: recusado.
+- `CURVA_FATOR` foi acertado com o operador, em ~4 a 12°: com 1,6 a árvore lia caindo; com 0,35 quase não se via. Tombar a árvore inteira, rígida, faz as folhas caírem de lado: recusado.
 - `aCurva` obriga cada chunk a ter a sua geometria de tronco e copa; os vértices são os compartilhados. Soltar a do chunk não pode soltar os buffers comuns.
 
 ## Copa de ramos e billboards
@@ -365,8 +367,7 @@ A cor é **pintada** na arte, ao contrário da grama, para a planta se separar d
 
 - Deitado no nível da água, sem vento; sobe com a cheia. [Reage ao animal](agua.md#retoques-da-água).
 - `BOIA_VIES` puxa o vértice para a câmera: a lâmina ondula e cortava a folha. Na tela ele quase não anda (centésimos de unidade na borda).
-- `ALFA_BOIA` marca o cartão para a água não o refletir: não há espaço entre a folha e a lâmina.
-- As folhas de um cartão não se tocam (`BOIA_VAO`, `BOIA_RAIO_PX`).
+- `ALFA_BOIA` marca o cartão para a água não o refletir: não há espaço entre a folha e a lâmina. As folhas de um cartão não se tocam (`BOIA_VAO`, `BOIA_RAIO_PX`).
 
 **Arbusto:** painéis em pé num anel (`ARBUSTO_ANEL`) em volta de um no miolo, com duas **copas deitadas** por cima, que é o que a câmera alta vê. A folha é cheia no miolo e rareia na margem (`arbustoFica`). A moita da mata usa os mesmos cartões, marcada no tom (`TOM_MOITA_MATA`).
 
@@ -375,6 +376,5 @@ A cor é **pintada** na arte, ao contrário da grama, para a planta se separar d
 **Armadilhas:**
 
 - Escalar o alfa do junco no shader, em vez de pintar o mip, foi recusado.
-- O canal livre da cor tem três usos: no junco é o segundo plano (`codificaPar`), no arbusto marca a copa deitada, no resto é zero.
-- O cartão deitado reaproveita a malha em pé: um quadro vira o plano e o outro colapsa num ponto.
+- O canal livre da cor tem três usos: no junco é o segundo plano (`codificaPar`), no arbusto marca a copa deitada, no resto é zero. O cartão deitado reaproveita a malha em pé: um quadro vira o plano e o outro colapsa num ponto.
 - A copa deitada do arbusto não boia: fica fora do viés, do alfa e da cheia.

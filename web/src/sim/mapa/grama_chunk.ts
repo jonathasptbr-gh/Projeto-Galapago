@@ -47,7 +47,7 @@ import { MONTANHA, pesoDaMontanha } from './montanha';
 import { RELEVO_NOVO } from './relevo_opcao';
 import { sobUrzeDaSerra } from '../urze';
 import { pedrasDaSerra, sobPedras } from './pedras_serra';
-import { MATA_ZONAS, florNaMata, porteNaMata, tomNaMata } from './mata_zonas';
+import { MATA_ZONAS, florNaMata, gramaNaTrilha, porteNaMata, tomNaMata, tomboNaTrilha } from './mata_zonas';
 import { SERRA_VIVA, celulasComCapimDaSerra, gramaNaSerra, porteDaSerra, secaDaSerra, serraPorCima, serraVazia } from './serra_viva';
 import type { MapaGerado } from './janela';
 import { arbustosDoChunk } from './mancha_contato';
@@ -286,7 +286,10 @@ const GRAMA_MIN = 0.45;
 function alturaDaGrama(alta: (x: number, z: number) => number, semente: number): (margem: number, x: number, z: number) => number {
   if (MATA_ZONAS.ligada) return (margem, x, z) => {
     const k = comGramaAlta(margem, alta, x, z);
-    return k <= GRAMA_MIN ? k : Math.max(GRAMA_MIN, k * porteDaGrama(x, z, semente) * (SERRA_VIVA.ligada ? porteDaSerra(x, z, semente) : 1) * porteNaMata(x, z, semente));
+    if (k <= GRAMA_MIN) return k;
+    // O capim alto da beira e o dos montes têm o porte deles também na mata.
+    const daMata = 1 + (porteNaMata(x, z, semente) - 1) * (1 - smoothstep(1, 1.3, k));
+    return Math.max(GRAMA_MIN, k * porteDaGrama(x, z, semente) * (SERRA_VIVA.ligada ? porteDaSerra(x, z, semente) : 1) * daMata);
   };
   if (!MONTANHA.ligada && !SERRA_VIVA.ligada) return (margem, x, z) => comGramaAlta(margem, alta, x, z);
   return (margem, x, z) => {
@@ -699,13 +702,16 @@ export function gramaDaRegiao(
   });
   const margem = margemDaGramaNaArea(regiao.origem[0], regiao.origem[1], regiao.largura, regiao.altura, semente);
   const altura1 = alturaDaGrama(campoGramaAlta(semente), semente), monte = gramaPelaCobertura(regiao, semente, chaoExato);
+  const perto = monte ? (x: number, z: number): number => monte(x, z) * (margem ? margem.perto(x, z) : 1) : margem?.perto ?? (RELEVO_NOVO.ligada ? () => 1 : undefined);
+  const naMata = MATA_ZONAS.ligada;
   return instanciarGrama(campos, superficieJson, {
-    beira,
+    beira: naMata ? beira?.filter((b) => gramaNaTrilha(b.x, b.z, semente) > 0.7) : beira,
     recentes,
     alturaChao,
     // RT8: com o relevo novo a regra da parede de terra (`instanciarGrama`) vale também longe da água.
-    pertoDaAgua: monte ? (x, z) => monte(x, z) * (margem ? margem.perto(x, z) : 1) : margem?.perto ?? (RELEVO_NOVO.ligada ? () => 1 : undefined),
-    deitarNaAgua: margem?.deitar,
+    // LC5: e na trilha de bicho da mata não nasce fio; o da beira dela tomba sobre a terra.
+    pertoDaAgua: naMata ? (x, z) => (perto ? perto(x, z) : 1) * gramaNaTrilha(x, z, semente) : perto,
+    deitarNaAgua: naMata ? (x, z) => Math.max(margem ? margem.deitar(x, z) : 0, tomboNaTrilha(x, z, semente)) : margem?.deitar,
     // R27: as manchas de grama alta ficam além do capim da beira; onde a grama da margem é outra, vale a da margem.
     crescerNaAgua: (x, z) => altura1(margem ? margem.crescer(x, z) : 1, x, z),
     gastarNaAgua: margem?.gastar,

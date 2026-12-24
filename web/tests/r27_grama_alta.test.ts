@@ -10,6 +10,7 @@ import { instanciarGrama, prepararCamposGrama } from '../src/sim/grama_lote';
 import { arbustoMiudoDaCelula, BLOCO_F2, especiesDoBloco } from '../src/sim/flora_f2';
 import { gerarJanela } from '../src/sim/mapa/janela';
 import { estiloQuente } from '../src/sim/grama_estilo';
+import { tomNaMata } from '../src/sim/mapa/mata_zonas';
 import { monteMaisPerto } from '../src/sim/mapa/lugares_mata';
 
 /** R27: a grama do lugar cresce em tufos e montes longe da água, e a moita pequena solta. */
@@ -131,7 +132,9 @@ describe('R27: a grama alta', () => {
     const estilo = { manchaEscala: 0.05, terraEscala: 0.1, terraLimiar: 2 };
     let noMonte = 0, n = 0, maisFrio = 0;
     for (const { lote } of gramaDosChunks(cs, 42, undefined, undefined, estilo)) for (let i = 0; i < lote.tufos; i++) {
-      const px = lote.matrizesTufos[i * 16 + 12], pz = lote.matrizesTufos[i * 16 + 14], t = tom(px, pz), quente = lote.estiloTufos![i * 2], base = estiloQuente(px, pz, estilo);
+      const px = lote.matrizesTufos[i * 16 + 12], pz = lote.matrizesTufos[i * 16 + 14], t = tom(px, pz), base = estiloQuente(px, pz, estilo);
+      // LC5: sem o verde de sombra da mata, que anda o monte e o campo por igual.
+      const quente = lote.estiloTufos![i * 2] - tomNaMata(px, pz, 42);
       if (t === 0) { expect(quente).toBeCloseTo(base, 5); continue; }
       if (quente < base - 1e-6) maisFrio++;
       if (t > 0.9) { noMonte += quente; n++; }

@@ -1,8 +1,8 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { resumoDaFlora } from '../src/flora_detalhada';
 import { climaEm } from '../src/sim/mapa/beira_plantas';
 import { gerarJanela } from '../src/sim/mapa/janela';
-import { MATA_ZONAS, arvoreDaZona, chaoDaZona, motivosNaArea, tomNaMata, zonaEm } from '../src/sim/mapa/mata_zonas';
+import { MATA_ZONAS, gramaNaTrilha, motivosNaArea, terraDaTrilha, tomboNaTrilha, zonaEm } from '../src/sim/mapa/mata_zonas';
 import { pesoDaMontanha } from '../src/sim/mapa/montanha';
 import { prepararJanela } from '../src/sim/mapa/preparo';
 import { gerarVegetacao } from '../src/sim/mapa/vegetacao';
@@ -20,17 +20,25 @@ function janelaDeMata(s: number): [number, number] {
 }
 
 describe('LC5: a mata em zonas', () => {
-  beforeEach(() => { MATA_ZONAS.ligada = true; });
-  afterEach(() => { MATA_ZONAS.ligada = false; });
+  afterEach(() => { MATA_ZONAS.ligada = true; });
 
-  it('desligada, nada muda no lugar', () => {
-    MATA_ZONAS.ligada = false;
-    const [x, z] = janelaDeMata(42);
-    expect(zonaEm(x + 20, z + 20, 42).peso).toBe(0);
-    expect(chaoDaZona('moita', x + 20, z + 20, 42)).toBe(1);
-    expect(tomNaMata(x + 20, z + 20, 42)).toBe(0);
-    expect(arvoreDaZona(zonaEm(x + 20, z + 20, 42), x, z, 42)).toBeNull();
-    expect(motivosNaArea(x, z, x + 80, z + 80, 42)).toEqual([]);
+  it.each(SEMENTES)('a trilha é terra estreita, sem fio no miolo, some no capim e reaparece (semente %i)', (s) => {
+    const [x0, z0] = janelaDeMata(s);
+    let trilha = 0, terra = 0, larga = 0;
+    for (let z = 0; z < 80; z += 0.5) for (let x = 0; x < 80; x += 0.5) {
+      const a = x0 + x, b = z0 + z, t = terraDaTrilha(a, b, s), q = zonaEm(a, b, s);
+      if (q.trilha > 0.7) trilha++;
+      if (q.clareira > 0.95) expect(t).toBeLessThan(0.3);
+      if (t <= 0.62) continue;
+      terra++;
+      expect(gramaNaTrilha(a, b, s)).toBe(0);
+      expect(tomboNaTrilha(a, b, s)).toBeGreaterThan(0.1);
+      // Terra em toda a volta, a 2 u: larga demais para trilha de bicho.
+      if (Array.from({ length: 8 }, (_, k) => (k * Math.PI) / 4).every((r) => terraDaTrilha(a + 2 * Math.cos(r), b + 2 * Math.sin(r), s) > 0.5)) larga++;
+    }
+    expect(terra / trilha).toBeGreaterThan(0.25);
+    expect(terra / trilha).toBeLessThan(0.95);
+    expect(larga / terra).toBeLessThan(0.01);
   });
 
   it.each(SEMENTES)('a mata tem bosque, borda, clareira e trilha, e a beira da clareira é torta (semente %i)', (s) => {

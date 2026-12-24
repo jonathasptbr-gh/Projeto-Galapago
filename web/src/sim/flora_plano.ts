@@ -1244,7 +1244,8 @@ export function planejarFlora(
     const chaoM = opcoes.alturaChao, doTronco = SUB_BOSQUE.find((s) => s.tipo === 'tronco_caido')!, caidos = malhasSub.get('tronco_caido') ?? [];
     for (const n of marcosNaArea(mapa.origem[0] + margem, mapa.origem[1] + margem, mapa.origem[0] + mapa.largura - margem, mapa.origem[1] + mapa.altura - margem, mapa.semente)) {
       const wx = Math.floor(n.x), wz = Math.floor(n.z);
-      if (!marcoPega(n.x, n.z, mapa.semente, vegetacao.pois, chaoM) || (crs.length && fundoDeCratera(crs, n.x, n.z))) continue;
+      // No chão sem os selos: o aterro do jogador não tira o marco do lugar (B83).
+      if (!marcoPega(n.x, n.z, mapa.semente, vegetacao.pois, noChao.chaoSemSelos ?? chaoM) || (crs.length && fundoDeCratera(crs, n.x, n.z))) continue;
       if (n.motivo === 'tronco' && caidos.length) {
         const malha = antigaDaEspecie(varianteNoBloco(caidos, wx, wz, VARIANTES_POR_BLOCO.tronco_caido), n.x, n.z, vegetacao.arvores, 'floresta', asset);
         const { x, z } = n, escala = (ESCALA_CAIDO[formaDaCaida(malha)] ?? 1) * 0.5 * (doTronco.escalaMin + doTronco.escalaMax) * TRONCO_DO_MARCO * n.escala;
@@ -1266,7 +1267,7 @@ export function planejarFlora(
         const rocha = rochaDaBeira(n.x, n.z, mapa.semente), h = (q: number): number => hash2(wx, wz, SAL_LIMO + 40 + q), desenho = 0, escala = n.escala * (0.85 + 0.45 * h(1));
         const por = (forma: FormaPedra, x: number, z: number, e: number, alto: number, giro: number, afunda: number, qual: number, solta: boolean): void => {
           const malha = `${PREFIXO_PEDRA[forma]}_${2 * qual + rocha}`;
-          itens.push({ tipo: 'rocha', malha, x, y: (solta ? pisoDaMiuda(chaoM, x, z) : chaoM(x, z)) - 0.02 - afunda, z, giro, escala: [e, e * alto, e], cor: 1, sombra: !solta && n.escala === 1, ...(solta ? { solta } : {}), tinta: tintaDaPedraDaAgua(rocha, solta ? undefined : { nivel: chaoM(x, z) + 0.15 * e, limo: 1 }) });
+          itens.push({ tipo: 'rocha', malha, x, y: (solta ? pisoDaMiuda(chaoM, x, z) : chaoM(x, z)) - 0.02 - afunda, z, giro, escala: [e, e * alto, e], cor: 1, sombra: true, ...(solta ? { solta } : {}), tinta: tintaDaPedraDaAgua(rocha, solta ? undefined : { nivel: chaoM(x, z) + 0.15 * e, limo: 1 }) });
           usadas.add(malha);
           contagens.rocha++;
           subBosque++;

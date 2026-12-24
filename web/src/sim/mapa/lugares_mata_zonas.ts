@@ -1,13 +1,12 @@
 /**
  * LC5: os lugares da mata em zonas a que o TELEPORTE e a REVISÃO levam, na ordem:
  * o bosque, a borda, a clareira, a trilha de bicho e a árvore velha. A procura vai
- * das clareiras mais perto dela para as mais longe; o lugar é o mesmo com a MATA EM
- * ZONAS ligada ou não, para comparar, com as árvores que o mostram e sem tronco em
- * cima dela nos dois casos. Puro em `(semente, de onde)`.
+ * das clareiras mais perto dela para as mais longe; o lugar tem as árvores que o
+ * mostram e nenhum tronco em cima dela. Puro em `(semente, de onde)`.
  */
 import { marcoPega } from '../flora_plano';
 import { alturaJogoEm, inclinacaoJogoEm } from './altura_jogo';
-import { MATA_ZONAS, motivosNaArea, zonaEm, type No, type Zona } from './mata_zonas';
+import { motivosNaArea, zonaEm, type No, type Zona } from './mata_zonas';
 import { DENSIDADE_ARVORES_JOGO } from './preparo';
 import { gerarRegiao } from './regiao';
 import { distanciaDaAguaDoRelevo } from './relevo';
@@ -34,23 +33,18 @@ const EM_VOLTA = 16;
 const SEM_TRONCO = 1.5;
 
 export function lugarDaMata(parada: ParadaDaMata, semente: number, de: { x: number; z: number }): LugarDaMata | null {
-  const ligada = MATA_ZONAS.ligada, vistas = new Set<No>();
-  MATA_ZONAS.ligada = true;
-  try {
-    for (const ate of ALCANCE) {
-      const perto = motivosNaArea(de.x - ate, de.z - ate, de.x + ate, de.z + ate, semente)
-        .map((n) => ({ n, d: Math.hypot(n.x - de.x, n.z - de.z) })).filter((p) => p.d <= ate && !vistas.has(p.n)).sort((a, b) => a.d - b.d);
-      for (const { n } of perto) {
-        vistas.add(n);
-        const bons = ACHA[parada](n, (x, z) => zonaEm(x, z, semente)).sort((a, b) => b.nota - a.nota)
-          .filter((l) => inclinacaoJogoEm(l.x, l.z, semente) < MANSO && distanciaDaAguaDoRelevo(l.x, l.z, SECO, semente) >= SECO).slice(0, TENTA);
-        for (const { x, z, olhar } of bons) if (mostra(parada, { x, z, olhar }, semente)) return { x, z, olhar };
-      }
+  const vistas = new Set<No>();
+  for (const ate of ALCANCE) {
+    const perto = motivosNaArea(de.x - ate, de.z - ate, de.x + ate, de.z + ate, semente)
+      .map((n) => ({ n, d: Math.hypot(n.x - de.x, n.z - de.z) })).filter((p) => p.d <= ate && !vistas.has(p.n)).sort((a, b) => a.d - b.d);
+    for (const { n } of perto) {
+      vistas.add(n);
+      const bons = ACHA[parada](n, (x, z) => zonaEm(x, z, semente)).sort((a, b) => b.nota - a.nota)
+        .filter((l) => inclinacaoJogoEm(l.x, l.z, semente) < MANSO && distanciaDaAguaDoRelevo(l.x, l.z, SECO, semente) >= SECO).slice(0, TENTA);
+      for (const { x, z, olhar } of bons) if (mostra(parada, { x, z, olhar }, semente)) return { x, z, olhar };
     }
-    return null;
-  } finally {
-    MATA_ZONAS.ligada = ligada;
   }
+  return null;
 }
 
 /** As árvores em volta do lugar, à frente dela (`f`, u) e ao lado (`l`, u). */
@@ -59,9 +53,9 @@ function arvoresEmVolta(p: LugarDaMata, semente: number, raio: number): { a: Arv
   return arvoresNaArea(gerarRegiao(x0, z0, 2 * raio, 2 * raio, semente), semente, DENSIDADE_ARVORES_JOGO, { x0, z0, largura: 2 * raio, altura: 2 * raio }, 0)
     .map((a) => ({ a, f: (a.x - p.x) * dx + (a.z - p.z) * dz, l: Math.abs((a.x - p.x) * dz - (a.z - p.z) * dx) }));
 }
-/** As árvores que nascem ali mostram a parada, e nenhum tronco cai em cima dela, com a opção ligada ou não? */
+/** As árvores que nascem ali mostram a parada, e nenhum tronco cai em cima dela? */
 function mostra(parada: ParadaDaMata, p: LugarDaMata, semente: number): boolean {
-  const arvores = arvoresEmVolta(p, semente, EM_VOLTA), livre = (v: typeof arvores): boolean => v.every((q) => Math.hypot(q.f, q.l) > SEM_TRONCO);
+  const arvores = arvoresEmVolta(p, semente, EM_VOLTA);
   const conta = (de: number, ate: number, lado: number, serve: (a: ArvoreMapa) => boolean = () => true): number =>
     arvores.filter((q) => q.f >= de && q.f <= ate && q.l <= lado && serve(q.a)).length;
   const baixa = (a: ArvoreMapa): boolean => ['arvoreta', 'macieira', 'cerejeira'].includes(a.especieF1 ?? a.especie);
@@ -69,18 +63,11 @@ function mostra(parada: ParadaDaMata, p: LugarDaMata, semente: number): boolean 
   const serve = parada === 'bosque' ? conta(-10, 10, 8) >= 7
     : conta(-6, 1, 2.5) === 0 && (parada === 'borda' ? conta(2, 13, 7, baixa) >= 2 && conta(5, 16, 9, (a) => !baixa(a)) >= 2
       : parada !== 'velha' || conta(DA_VELHA - 2, DA_VELHA + 2, 2) > 0);
-  if (!serve || !livre(arvores)) return false;
-  if (parada === 'clareira') {
-    const x = p.x + DO_MARCO * p.olhar[0], z = p.z + DO_MARCO * p.olhar[1], L = 24;
-    const { pois } = gerarVegetacao(gerarRegiao(Math.floor(x) - L / 2, Math.floor(z) - L / 2, L, L, semente), semente, { densidade: DENSIDADE_ARVORES_JOGO });
-    if (!marcoPega(x, z, semente, pois, (a, b) => alturaJogoEm(a, b, semente))) return false;
-  }
-  MATA_ZONAS.ligada = false;
-  try {
-    return livre(arvoresEmVolta(p, semente, 4));
-  } finally {
-    MATA_ZONAS.ligada = true;
-  }
+  if (!serve || arvores.some((q) => Math.hypot(q.f, q.l) <= SEM_TRONCO)) return false;
+  if (parada !== 'clareira') return true;
+  const x = p.x + DO_MARCO * p.olhar[0], z = p.z + DO_MARCO * p.olhar[1], L = 24;
+  const { pois } = gerarVegetacao(gerarRegiao(Math.floor(x) - L / 2, Math.floor(z) - L / 2, L, L, semente), semente, { densidade: DENSIDADE_ARVORES_JOGO });
+  return marcoPega(x, z, semente, pois, (a, b) => alturaJogoEm(a, b, semente));
 }
 
 type Le = (x: number, z: number) => Zona;
