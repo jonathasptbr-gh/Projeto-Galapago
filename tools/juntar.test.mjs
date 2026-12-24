@@ -37,6 +37,12 @@ test('junta com um merge por lote, sem mexer na árvore, e um lote se reverte se
     git('checkout', '-q', 'conjunto');
     git('revert', '--no-edit', '-m', '1', 'conjunto~1');
     assert.ok(!fs.existsSync(path.join(dir, 'x.txt')) && fs.existsSync(path.join(dir, 'y.txt')));
+    // Publicado e revertido: juntar de novo o mesmo ramo traria só o conserto, sem o que o lote tinha.
+    const main = git('rev-parse', 'main');
+    git('update-ref', 'refs/heads/main', 'conjunto');
+    assert.match(roda('conferir', 'x').stderr, /x: já entrou e foi revertido/);
+    assert.equal(roda('conferir', 'y').status, 0);
+    git('update-ref', 'refs/heads/main', main);
     const ponta = git('rev-parse', 'conjunto');
     assert.notEqual(roda('juntar', 'conjunto', 'x').status, 0, 'não passa por cima de um ramo que existe');
     assert.equal(git('rev-parse', 'conjunto'), ponta);
@@ -55,6 +61,9 @@ test('acusa todos os conflitos, com o arquivo e os dois lotes, e não cria o ram
     assert.equal(git('branch', '--list', 'conjunto'), '');
     assert.equal(roda('conferir', 'x', 'z').status, 0);
     assert.match(roda('conferir', 'nada').stderr, /não existe: nada/);
+    git('update-ref', 'refs/remotes/origin/x', 'main');
+    assert.match(roda('conferir', 'x').stderr, /x: o ramo local .* difere do origin/);
+    assert.equal(roda('conferir', 'origin/x').status, 0);
   });
 });
 
@@ -67,6 +76,8 @@ test('acha o lote culpado, e diz quando ele só falha junto com outro', () => {
     assert.equal(acha('! test -e s.txt || ! test -e q.txt'), 's falha só junto com os que vieram antes dele (p, q, r)');
     assert.equal(acha('false'), 'o main sozinho já falha');
     assert.equal(acha('true'), 'o conjunto passa: a falha não se repetiu');
+    assert.equal(acha('echo sobra > sobra.txt; ! test -e r.txt'), 'culpado: r');
+    assert.match(roda('culpado', 'p', '--', 'comando-que-nao-existe').stderr, /o comando não rodou/);
     assert.equal(git('worktree', 'list').split('\n').length, 1, 'não deixa clone para trás');
   });
 });
