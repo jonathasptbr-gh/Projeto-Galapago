@@ -7,6 +7,7 @@ import { formacoesDaMontanha, noPeDaFormacao } from '../src/sim/mapa/formacoes_m
 import { gerarJanela } from '../src/sim/mapa/janela';
 import { alturaJogoEm } from '../src/sim/mapa/altura_jogo';
 import { dentroDeRochedo, pedrasDaMontanha } from '../src/sim/mapa/pedras_montanha';
+import { naCoroaDaSerra } from '../src/sim/mapa/pedras_serra';
 import { RAIO_MACICO, primeiraMontanha } from '../src/sim/mapa/montanha';
 import { aguaFixaEm } from '../src/sim/mapa/relevo';
 import { VERSAO_GERADOR } from '../src/sim/mapa/save';
@@ -33,11 +34,18 @@ function volta(texto: string) {
   const mundo = mundoDaJanela(mapa, terrenosJson as never, { arvores: [], pois: [] } as never), ali = posicaoNaJanela(p, p.semente, mapa.origem, mapa.largura, mapa.altura)!;
   const [ox, oz] = mapa.origem, pos = { x: ali.x * PX, y: ali.z * PX };
   const agua = (q: { x: number; y: number }): boolean => !!aguaFixaEm(ox + q.x / PX, oz + q.y / PX, p.semente);
-  const tapado = (q: { x: number; y: number }): boolean => noPeDaFormacao(ox + q.x / PX, oz + q.y / PX, p.semente) || dentroDeRochedo(ox + q.x / PX, oz + q.y / PX, p.semente, (x, z) => alturaJogoEm(x, z, p.semente));
+  const tapado = (q: { x: number; y: number }): boolean => naCoroaDaSerra(ox + q.x / PX, oz + q.y / PX, p.semente, 0.3) || noPeDaFormacao(ox + q.x / PX, oz + q.y / PX, p.semente) || dentroDeRochedo(ox + q.x / PX, oz + q.y / PX, p.semente, (x, z) => alturaJogoEm(x, z, p.semente));
   return { vida: vida!, mundo, pos, agua, tapado, foi: chaoFirmePerto(mundo, pos, { agua, tapado }, mapa.largura, mapa.altura) };
 }
 
 describe('a volta de uma vida guardada em outro chão', () => {
+  it.each([[42, -209, -222.4], [7, -246.4, -295]])('semente %i: entre os blocos altos da coroa da serra, volta ao lado dela', (semente, x, z) => {
+    const { pos, foi, tapado } = volta(vidaAntiga(semente, x, z));
+    expect(tapado(pos)).toBe(true);
+    expect(tapado(foi!)).toBe(false);
+    expect(Math.hypot(foi!.x - pos.x, foi!.y - pos.y) / PX).toBeLessThan(8);
+  });
+
   it.each([42, 7, 1234])('semente %i: em parede, pé de formação ou recanto ela volta no chão firme mais perto; no chão bom, onde estava', (semente) => {
     let mudou = 0, ficou = 0;
     {

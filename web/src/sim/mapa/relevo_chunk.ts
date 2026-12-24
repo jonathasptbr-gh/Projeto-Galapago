@@ -11,8 +11,8 @@ import { alturaChao, alturaJogoEm, dentroDoCampo } from './altura_jogo';
 import { alturaProcedural, pesosEmBytes, RESOLUCAO_RELEVO, VERSAO_RELEVO } from './relevo';
 import { gerarRegiao, type MemoChunks } from './regiao';
 import { smoothstep } from './ruido';
-import { zonasDaSerra } from './serra_nova';
-import { SERRA_VIVA, coberturaDaSerraEm, serraVazia } from './serra_viva';
+import { zonasDaSerra } from './zonas_serra';
+import { coberturaDaSerraEm, serraVazia } from './serra';
 import type { MapaGerado } from './janela';
 import { aplicarEdicoes, contribuicao, crateras, terraDeCratera, type CampoEditavel, type EdicaoRelevo } from './edicao_relevo';
 
@@ -154,12 +154,8 @@ export const TIRA_DA_QUEDA = 0.34;
 /** Grama da cobertura em que o chão por baixo dos fios começa a ser verde e em que é todo. */
 const VERDE_NO_CHAO: readonly [number, number] = [0.6, 1];
 
-/** LC2: serra do clima em que o chão deixa de ser o do campo e em que é todo o da serra viva: antes de a grama abrir falhas (`gramaNaSerra`), ou o verde de baixo aparece em nódoa. */
-const CAMPO_NA_SERRA: readonly [number, number] = [0.25, 0.48];
-/** Quanto de rocha o chão vestido da serra nova sempre tem. */
+/** Quanto de rocha o chão vestido da serra sempre tem. */
 const MARCA_DA_SERRA = 0.12;
-/** LC2: quanto do chão nu mais fundo de terra já tem a cor da pedra; no solo raso é toda dela. */
-const PEDRA_NO_CHAO = 0.6;
 
 /**
  * MA3: na montanha a cor do chão sai da cobertura em cada vértice (0,5 u), não
@@ -188,8 +184,8 @@ function pesosDaMontanha(pesos: Uint8Array, campo: CampoNiveis, semente: number)
 }
 
 /**
- * LC2: na serra viva a parte de rocha que o bioma dava ao vértice se divide pela
- * cobertura entre terra rala e pedra. Os outros planos ficam, então a passagem para a mata e o campo é a de sempre.
+ * Na serra a parte de rocha que o bioma dava ao vértice vira o chão do campo e
+ * o da mata, com terra e pedra só onde a cobertura diz. Os outros planos ficam, então a passagem para a mata e o campo é a de sempre.
  */
 function pesosDaSerra(pesos: Uint8Array, campo: CampoNiveis, semente: number): void {
   const [ox, oz] = campo.origem, n = campo.largura * campo.resolucao, chao = chaoDoChunk({ campo, semente }), c = serraVazia(), p = [0, 0, 0, 0];
@@ -199,27 +195,15 @@ function pesosDaSerra(pesos: Uint8Array, campo: CampoNiveis, semente: number): v
     const x = ox + ix / campo.resolucao, z = oz + iz / campo.resolucao, fora = 1 - pesoDaMontanha(x, z, semente);
     if (fora <= 0) continue;
     coberturaDaSerraEm(x, z, semente, chao, c);
-    if (SERRA_VIVA.nova) {
-      // Debaixo do capim e da urze o chão é o do campo e o da mata, que escurece sob o tapete.
-      // Um pouco de rocha sempre fica: é ela que diz ao shader que ali não há clareira (`CLAREIRA_NA_SERRA`).
-      const nu = c.peso > 0 ? 1 - c.grama : 0, marca = MARCA_DA_SERRA * smoothstep(0.15, 0.4, c.peso), muda = daSerra * fora, urzal = c.peso > 0 ? zonasDaSerra(x, z, semente).urze : 0, sombra = 0.25 + 0.4 * urzal, humo = (0.16 + 0.16 * urzal) * (1 - nu);
-      for (let q = 0; q < 4; q++) p[q] = pesos[k + q] / 255;
-      // O húmus escuro debaixo da urze.
-      p[0] += muda * (humo + (c.peso > 0 ? c.terra : 0));
-      p[1] = Math.max(0, p[1] + muda * Math.max(marca, c.peso > 0 ? c.rocha : 0) - muda);
-      p[2] += muda * (1 - nu - humo) * sombra;
-      p[3] += muda * (1 - nu - humo) * (1 - sombra);
-      pesosEmBytes(p).forEach((b, q) => { pesos[k + q] = b; });
-      continue;
-    }
-    // O vértice sem serra no clima ainda pode ter a rocha de uma célula vizinha: vira campo. Na serra o verde é
-    // só dos fios, que por serem ralos deixam ver o chão.
-    const verde = 1 - smoothstep(CAMPO_NA_SERRA[0], CAMPO_NA_SERRA[1], c.peso), nu = 1 - verde, rocha = PEDRA_NO_CHAO + (1 - PEDRA_NO_CHAO) * c.rocha / Math.max(1e-3, c.terra + c.rocha), muda = daSerra * fora;
+    // Debaixo do capim e da urze o chão é o do campo e o da mata, que escurece sob o tapete.
+    // Um pouco de rocha sempre fica: é ela que diz ao shader que ali não há clareira (`CLAREIRA_NA_SERRA`).
+    const nu = c.peso > 0 ? 1 - c.grama : 0, marca = MARCA_DA_SERRA * smoothstep(0.15, 0.4, c.peso), muda = daSerra * fora, urzal = c.peso > 0 ? zonasDaSerra(x, z, semente).urze : 0, sombra = 0.25 + 0.4 * urzal, humo = (0.16 + 0.16 * urzal) * (1 - nu);
     for (let q = 0; q < 4; q++) p[q] = pesos[k + q] / 255;
-    p[0] += muda * nu * (1 - rocha);
-    p[1] = Math.max(0, p[1] + muda * (nu * rocha - 1));
-    p[2] += muda * verde * 0.45 * c.umido;
-    p[3] += muda * verde * (1 - 0.45 * c.umido);
+    // O húmus escuro debaixo da urze.
+    p[0] += muda * (humo + (c.peso > 0 ? c.terra : 0));
+    p[1] = Math.max(0, p[1] + muda * Math.max(marca, c.peso > 0 ? c.rocha : 0) - muda);
+    p[2] += muda * (1 - nu - humo) * sombra;
+    p[3] += muda * (1 - nu - humo) * (1 - sombra);
     pesosEmBytes(p).forEach((b, q) => { pesos[k + q] = b; });
   }
 }
@@ -262,7 +246,7 @@ export function gerarChunkRelevo(
     pesos = opcoes.pesos;
   } else {
     pesos = pesosJogo(opcoes.regiao ?? regiaoDosPesos(cx, cz, semente, opcoes.memo), r, lado);
-    if (SERRA_VIVA.ligada) pesosDaSerra(pesos, campo, semente);
+    pesosDaSerra(pesos, campo, semente);
     if (MONTANHA.ligada) pesosDaMontanha(pesos, campo, semente);
     // Fundo de cratera: terra revolvida, sem a cor do bioma.
     const crs = fonte ? (fonte as CampoEditavel).crateras ?? [] : crateras(opcoes.edicoes ?? []);

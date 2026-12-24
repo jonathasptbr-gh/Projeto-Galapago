@@ -195,13 +195,13 @@ Arquivos: `atributos_compactos.ts`, `recorte_chunks.ts`, `recorte_flora.ts`
 
 Arquivos: `lajes_view.ts`, `sim/mapa/lajes_montanha.ts`, `sim/mapa/laje_malha.ts`, `sim/mapa/kit_rocha.ts`, `sim/mapa/montanha_pedra.ts`, `sim/mapa/malha_pedra.ts`, `chao_pedras_view.ts`, `sim/mapa/chao_pedras.ts`, `sim/pedra_cartao.ts`, `sim/pedra_laje.ts`, `sim/pedras_soltas.ts`
 
-Onde não há gramado, o chão da [montanha](mundo.md#montanha) é rocha firme coberta de cascalho miúdo, com uma ou outra pedra destacada, pequena. Só há lá e, com a [SERRA VIVA](mundo.md#serra-viva), na serra. Não barra nem muda o chão; no jogo só mexe no ritmo do passo, no deslizamento.
+Onde não há gramado, o chão da [montanha](mundo.md#montanha) é rocha firme coberta de cascalho miúdo, com uma ou outra pedra destacada, pequena. Só há lá e, pouco, na [serra](mundo.md#serra). Não barra nem muda o chão; no jogo só mexe no ritmo do passo, no deslizamento.
 
 - **Chão firme** (`lajeDoChao`): lajes rentes de contorno irregular, com fenda fina e falhada. É uma textura de normal, tom e fenda que o shader do terreno lê no chão de pedra: a luz mostra o relevo, o chão continua plano, e nada nele se mexe.
 - **Lajes grandes** (`lajes_montanha.ts`): placas maciças de 2 a 8 u, com beira quebrada e degrau baixo (`DEGRAU_MAX`), assentadas no plano do chão, acima de todo vértice dele, do pé ao cume e na parede. Cobrem mais quanto mais alto (`PARTE`); o cascalho fica nas frestas e nos pés de encosta.
   - O chão se parte em grupos (`GRUPO`), e cada grupo em lajes que se encaixam, compridas na curva de nível; onde o chão é torto a laje se parte em duas. Às vezes há outra mais fina por cima. Nenhuma é cópia de outra.
   - Não barram: o corpo passa por cima, na altura do topo (`alturaDaLajeEm`), e a troca de laje é suavizada (`AlturaDoCorpo`). Em cima delas não há chute nem rastro no cascalho, nem grama.
-  - Uma malha por chunk, feita no Worker (`malhaDasLajes`), com o material do paredão, molhada pela chuva, com musgo embaixo e neve no alto. A que uma cratera alcança sai.
+  - Uma malha por chunk, feita no Worker (`malhaDasLajes`), com o material do paredão, molhada pela chuva, com poça, musgo embaixo e neve no alto. A que uma cratera alcança sai.
 - **Lote:** `pedrasDoChunk` sorteia por célula de mundo e vai dentro do lote da grama (`LoteGrama.pedras`): nasce no Worker com ela, é refeito com ela depois de uma cratera e sai com ela.
 - **Onde:** onde a [cobertura](mundo.md#montanha) é de pedra, esparsa na terra e quase nenhuma no gramado, sem fronteira. Fora da água, salvo o seixo; acima de ~45° a pedra rareia, e na parede (~54°) fica só a que prendeu. Em volta da cachoeira quase não há.
 - **Zonas:** miúda no patamar e na trilha, lasca na encosta, um pouco mais grossa ao pé do paredão (`CARTAO_PEDRA`, `tipoDoCartao`). Metade dos desenhos de cada tipo é rala (`RALO`): a mancha rala mostra a rocha, com pedrinhas espalhadas.

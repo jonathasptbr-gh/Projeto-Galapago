@@ -132,7 +132,7 @@ describe('as lajes grandes da montanha', () => {
     expect(alem).toBeGreaterThan(5);
   });
 
-  it('são as mesmas em qualquer chunk e ordem; a que uma cratera alcança sai; sem a montanha não há nenhuma', () => {
+  it('são as mesmas em qualquer chunk e ordem; a que uma cratera alcança sai; sem a montanha só há as da serra', () => {
     const m = primeiraMontanha(42), cx = Math.floor(m.x / TAMANHO_CHUNK), cz = Math.floor(m.z / TAMANHO_CHUNK), daqui = lajesDoChunk(cx, cz, 42), ali = lajesDoChunk(cx + 1, cz, 42);
     const comuns = daqui.filter((l) => l.x + l.raio > (cx + 1) * TAMANHO_CHUNK);
     expect(comuns.length).toBeGreaterThan(0);
@@ -142,7 +142,7 @@ describe('as lajes grandes da montanha', () => {
     expect(depois.length).toBeLessThan(daqui.length);
     expect(depois.some((l) => sobreALaje(l, cratera.x, cratera.z))).toBe(false);
     MONTANHA.ligada = false;
-    try { expect(lajesDoChunk(cx, cz, 42)).toEqual([]); } finally { MONTANHA.ligada = true; }
+    try { expect(lajesDoChunk(cx, cz, 42).filter((l) => !l.serra)).toEqual([]); } finally { MONTANHA.ligada = true; }
   });
 
   it('o cascalho fica nas frestas: nenhum cartão no meio de uma laje, e o lote leva a malha sem cópia', () => {

@@ -55,14 +55,14 @@ Colinas, barrancos, ravinas e desníveis fora da montanha, em todo mundo.
 - **Formas:** colina de 3 a 8 u (`colinaDaCelula`), às vezes com um lado cortado em barranco; barranco na beira do rio; ravina de 2 a 4 u que desce até a água (`ravinaDaCelula`); ondas de até ~2 u em toda parte; degraus na serra baixa. Perto do início tudo é mais suave.
 - **Passagem:** sempre há caminho a pé e nada prende (`rt8_passagem.test.ts`). A parede é de terra em faixas (na serra, de rocha), com raízes na quina da de terra e sem planta de chão nem moita (`encostaSemPlanta`); a grama só falta na parede.
 
-## Serra viva
+## Serra
 
-Arquivos: `sim/mapa/serra_viva.ts`, `sim/mapa/lugares_serra.ts`, `sim/zimbro.ts`, `sim/mapa/serra_nova.ts`, `sim/mapa/bancadas_serra.ts`
+Arquivos: `sim/mapa/serra.ts`, `sim/mapa/zonas_serra.ts`, `sim/mapa/grade_memo.ts`, `sim/mapa/lugares_serra.ts`, `sim/zimbro.ts`
 
-A serra coberta como charneca, só com **SERRA VIVA** ligada em ⚙ (nasce desligada; trocar recarrega). O chão não muda de altura; desligada, tudo é o de sempre. TELEPORTE › SERRA leva ao topo, à encosta, à borda com a mata e à passagem para a montanha.
-- **Cobertura** (`coberturaDaSerra`): capim, terra ou rocha, pela exposição (altura e vento), umidade (dobra e água) e inclinação. O capim é ralo, curto e seco no exposto e alto na dobra; sob a urze não há fio. O chão nu leva a pedra miúda da montanha (`chao_pedras.ts`).
-- **Ilha pequena** (`LARGA`): com pouca serra em volta, ela não é exposta: a grama e a mata do vizinho sobem por cima dela. **Pedra e castelo:** na [arte](arte.md#pedras-da-serra-viva). **Plantas:** na [flora](flora.md#arbustos-plantas-de-chão-e-cogumelos).
-- **SERRA NOVA** (opção desligada, liga a da serra viva): degraus de rocha atravessados ao vento (`bancadas_serra`), com pinheiro só, que seguem raros pelo pé da montanha; entre eles, as `zonasDaSerra`, sem terra nua. Bichos do campo, urze que queima mais, poça na laje ([estudo](../estudos/serra/README.md)).
+**Um jardim baixo penteado pelo vento, entre degraus de rocha**, de vista aberta. Uma planta cede a outra, nunca à terra nua. TELEPORTE › SERRA leva ao topo, à encosta, à borda com a mata e à passagem para a montanha.
+- **Zonas** (`zonasDaSerra`): a rocha aflora em degraus atravessados ao vento, a cada `ENTRE_FIADAS`. De um ao outro, sempre: o abrigo ao pé da face (zimbro, giesta, framboesa, mirtilo), o urzal, o capim dourado e a relva curta. O ruído só entorta as beiras. A `GradeMemo` guarda as zonas por nó.
+- **Degraus** (`bancadasNaArea`): blocos rachados que se sobem andando e entram na relva de um lado; às vezes um pinheiro só na ponta. Seguem raros pelo pé da montanha, até `PE_ATE`. No topo, a coroa ([arte](arte.md#pedras-da-serra)).
+- **Lugar** (`expostoEm`, `umidoEm`): o alto e a encosta de frente para o vento são secos; na dobra úmida a urze cede ao capim verde e ao bosquete. A **ilha pequena** (`LARGA`) segue o vizinho. Bichos do campo, urze que queima mais, poça na laje.
 
 ## Montanha
 
@@ -79,10 +79,10 @@ Uma montanha por semente, de ~120 u, longe do começo do jogo. O plano do bioma 
   - **Nascente:** se o caminho passa por chão mais baixo que o destino ou volta a subir mais de `LOMBADA`, o rio nasce depois dali. Dois rios não correm lado a lado (`encontroDosRios`): o que encosta no principal deságua nele, e o que encosta em outro não nasce.
   - **Vale** (`medirVale`): o nível fica abaixo dos dois lados (`cavarVale`, `CAVA_LADO`), e o corte diminui com a distância até `FIM_DO_VALE`; onde o chão ainda é baixo, a margem se ergue e desce mansa por fora.
   - **Cachoeiras** (`cachoeirasDoRio`): o rio desce em poços ligados por quedas. Por montanha, dezenas de 1 a 4,5 u, de 1 a 7 de 6 a 15 u e, rara, uma maior; entre duas há sempre um trecho plano. A cortina é branca e mais larga que o rio, com um poço ao pé.
-  - **Rocha da queda** (`pedrasDaCachoeira`): soleira de lajes de lado a lado na borda, sem barrar, e blocos no poço; na larga, pedras dividem a cortina; de `COM_OMBROS` para cima, ombros. Em volta, laje rachada (`rochaDaCachoeira`). Com MONTANHA DE PEDRA, `blocosDaQueda`: metade da largura fica livre.
+  - **Rocha da queda** (`pedrasDaCachoeira`): soleira de lajes de lado a lado na borda, sem barrar, e blocos no poço; na larga, pedras dividem a cortina; de `COM_OMBROS` para cima, ombros. Em volta, laje rachada. Com MONTANHA DE PEDRA, `blocosDaQueda`: metade da largura livre.
   - **Lagos do alto** (`lagosDoAlto`): onde o rio é manso, na parte alta, ele alarga num lago plano de 4 a 9,5 u de raio e 1 a 2 u de fundo, de 3 a 12 por montanha. A água para nele e sai pela outra ponta.
 - **Pedras** (`pedrasDaMontanha`), feitas em código (`pedra_malha.ts`), por zona: parede, pé, borda, patamar e sopé. Pequenas: matacão, bloco e punhados raros de cascalho. A partir de `GRANDE`, só com apoio: o rochedo, de peças de aresta gasta (`rocha_gasta.ts`). As da água têm [desenho próprio](agua.md#margem-na-montanha).
-- **Afloramento:** na parede, a rocha grande é a própria parede que sobressai, com 80 a 90% do volume enterrado. No granito, costelas a prumo; na rocha em camadas, prateleiras deitadas. Com MONTANHA DE PEDRA, dá lugar aos blocos; a margem ganha pedra miúda, e o capim nasce nas juntas (`matoDoBloco`).
+- **Afloramento:** na parede, a rocha grande é a própria parede que sobressai, com 80 a 90% do volume enterrado. Granito: costelas a prumo; em camadas: prateleiras. Com MONTANHA DE PEDRA, dá lugar aos blocos; a margem ganha pedra miúda, e o capim nasce nas juntas (`matoDoBloco`).
 - **Volta** (`abrirPassagens`): onde a parede fecharia um patamar maior que o recanto do pulo, o degrau some numa faixa. O plano da montanha (1,5 a 3 s) sai de um Worker próprio logo após o boot e vai às outras threads (`receberFormas`).
 - **Duas rochas** (`granitoDoRelevo`): uma linha que ondula entre os gigantes separa o granito (contrafortes, matacões, fendas a prumo) da rocha em camadas (ressaltos deitados, blocos). Forma, pedra e cor leem a mesma conta.
 - **Formações** (`formacoesDaMontanha`): um a três pináculos de 5 a 10 u por cume e um ou dois arcos por onde se passa. Com MONTANHA DE PEDRA o arco é um portão da trilha e o pináculo se finca entre os blocos. São uma lista só; a laje e a saliência, muitas, saem por célula.

@@ -78,15 +78,15 @@ Arquivos: `mancha_contato_view.ts`, `sim/mapa/mancha_contato.ts`
 - Sombra da moita por um domo fechado foi recusada: opaco e mais largo que a planta, ele escurecia a moita inteira e o chão em volta, até do lado do sol.
 - A camada de cima da mancha fica acima das pontas do capim. Mais baixa, a ponta, que é o que a câmera alta vê, não escurecia.
 
-## Pedras da serra viva
+## Pedras da serra
 
-Arquivos: `sim/mapa/pedras_serra.ts`
+Arquivos: `sim/mapa/bancadas_serra.ts`, `sim/mapa/pedras_serra.ts`
 
-Com a [serra viva](mundo.md#serra-viva) ligada, a pedra é o próprio chão que sobressai (`pedrasDaSerra`):
+A pedra é a camada de rocha que chega à superfície. É feita das mesmas lajes da montanha ([chão de pedras](render.md#chão-de-pedras)), com quina larga e clara, cada face no seu tom e tufo de capim nas juntas:
 
-- **Fiadas** (`pontoDaFiada`): a camada de rocha chega à superfície em linhas quase paralelas. Cada nó é um lombo baixo e enterrado, com lajes rentes do lado de cima e um ou dois blocos do lado de baixo. De cada três nós, um é vão: a fiada nunca fecha a passagem.
-- **Assentar:** pedra sem apoio na encosta afunda, encolhe ou não nasce. Os círculos que barram levam a altura real dela, e a baixa se pula.
-- **Castelo de pedra** (`casteloDaCelula`): no topo mais alto de cada `LONGE` u, torres em ferradura aberta para sotavento. O vão do meio abriga, e o fogo não o leva.
+- **Degrau** (`fazerTrecho`): blocos encaixados na linha da fiada (`pontoDaFiada`), rachados em até quatro (`rachada`), com outros mais baixos na frente e pedras caídas adiante. A face olha para o lado sem vento.
+  Nenhum passa do degrau que ela sobe (`DEGRAU`); nada fica no ar, nem na água, nem em clareira.
+- **Coroa** (`coroaDoCastelo`): no topo mais alto de cada `LONGE` u, blocos altos em ferradura aberta para sotavento, com degraus na volta. Só os altos barram (`vaosDosCastelos`). O vão do meio abriga, e o fogo não o leva. A cratera tira o bloco e a barreira juntos.
 
 ## Aparência da criatura
 

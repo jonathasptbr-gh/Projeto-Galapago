@@ -26,7 +26,6 @@ import { lerEstilo } from './estilo';
 import { definirFatorChaoMata } from './sim/chao_mata';
 import { PAREDOES_NOVOS } from './sim/mapa/relevo_opcao';
 import { MATA_ZONAS } from './sim/mapa/mata_zonas';
-import { SERRA_VIVA } from './sim/mapa/serra_viva';
 import { formasDaMontanha, receberFormas, type FormasDaMontanha } from './sim/mapa/formacoes_montanha';
 
 /**
@@ -51,13 +50,10 @@ export interface MensagemChaoMata {
   fatorChaoMata: number;
 }
 
-/** LC2: a opção que muda o mundo (SERRA VIVA) da thread principal, mandada quando o Worker nasce. */
-export interface MensagemMontanha {
-  serraViva: boolean;
+/** LC5 e MA4: as opções que mudam o mundo (MATA EM ZONAS, montanha de pedra) da thread principal, mandadas quando o Worker nasce. */
+export interface MensagemMata {
+  mataZonas: boolean;
   paredoesNovos?: boolean;
-  serraNova?: boolean;
-  /** LC5: a MATA EM ZONAS. */
-  mataZonas?: boolean;
 }
 
 /** MA4: pede as formas da montanha da semente (o plano leva segundos); a resposta é uma `MensagemFormas`. */
@@ -119,7 +115,7 @@ const pares = new ParesGuardados<{ mapa: DadosJanelaPreparados['mapa']; vegetaca
 
 const escopo = self as unknown as DedicatedWorkerGlobalScope;
 
-escopo.onmessage = (ev: MessageEvent<PedidoPreparo | MensagemResumoFlora | MensagemChaoMata | MensagemMontanha | PedidoFormas | MensagemFormas>) => {
+escopo.onmessage = (ev: MessageEvent<PedidoPreparo | MensagemResumoFlora | MensagemChaoMata | MensagemMata | PedidoFormas | MensagemFormas>) => {
   if ('formasDe' in ev.data) {
     const semente = ev.data.formasDe;
     escopo.postMessage({ semente, formas: formasDaMontanha(semente) } satisfies MensagemFormas);
@@ -137,11 +133,9 @@ escopo.onmessage = (ev: MessageEvent<PedidoPreparo | MensagemResumoFlora | Mensa
     definirFatorChaoMata(ev.data.fatorChaoMata);
     return;
   }
-  if ('serraViva' in ev.data) {
-    SERRA_VIVA.ligada = ev.data.serraViva;
+  if ('mataZonas' in ev.data) {
+    MATA_ZONAS.ligada = ev.data.mataZonas;
     PAREDOES_NOVOS.ligada = ev.data.paredoesNovos ?? false;
-    SERRA_VIVA.nova = ev.data.serraNova ?? false;
-    MATA_ZONAS.ligada = ev.data.mataZonas ?? false;
     return;
   }
   const { id, origemX, origemZ, semente, chunks, edicoes, estatico, soChunks } = ev.data;

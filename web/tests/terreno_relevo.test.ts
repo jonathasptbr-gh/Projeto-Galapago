@@ -5,6 +5,7 @@ import { criarChao } from '../src/chao_view';
 import { alturaEm, indiceNivel } from '../src/sim/niveis';
 import { elevacao, nivelDeJogo } from '../src/sim/mapa/campo';
 import { gerarJanela } from '../src/sim/mapa/janela';
+import { serraEm } from '../src/sim/mapa/serra';
 import { hash2 } from '../src/sim/mapa/ruido';
 import { alturaProcedural, aguaFixaEm } from '../src/sim/mapa/relevo';
 import { gerarChunkRelevo, regiaoDosPesos } from '../src/sim/mapa/relevo_chunk';
@@ -139,6 +140,8 @@ describe('T2/T4 — perfil `jogo` alinhado à regra', () => {
             expect(bytes[0] / 255).toBeGreaterThanOrEqual(0.74);
             continue;
           }
+          // Na serra o peso é o da cobertura dela.
+          if (serraEm(cx * 16 + j + 0.5, cz * 16 + k + 0.5, SEMENTE) > 0) continue;
           terras++;
           for (let p = 0; p < 4; p++) {
             expect(bytes[p] / 255).toBeCloseTo(regiao.pesos[p * n + ri], 1);

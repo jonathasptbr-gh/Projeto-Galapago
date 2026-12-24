@@ -1,0 +1,37 @@
+name: Build carimbado
+description: Instala, faz o build, grava o commit em version.json e sobe o artefato `web-dist` do run
+runs:
+  using: composite
+  steps:
+    - uses: pnpm/action-setup@v4
+      with:
+        version: 11
+    - uses: actions/setup-node@v4
+      with:
+        node-version-file: .nvmrc
+        cache: pnpm
+        cache-dependency-path: web/pnpm-lock.yaml
+    - name: Instalar
+      shell: bash
+      working-directory: web
+      run: pnpm install --frozen-lockfile
+    - name: Build
+      shell: bash
+      working-directory: web
+      run: pnpm build
+    - name: Carimbar a revisão no build
+      shell: bash
+      run: |
+        # O build já gravou {"versao":"0.S.P"}; o carimbo soma o SHA.
+        VERSAO=$(node -p "require('./web/dist/version.json').versao")
+        case "$VERSAO" in *.dev) echo "versão sem número no CI: $VERSAO"; exit 1;; esac
+        printf '{"versao":"%s","sha":"%s","run":%s,"ref":"%s"}\n' \
+          "$VERSAO" "$GITHUB_SHA" "$GITHUB_RUN_NUMBER" "$GITHUB_REF_NAME" > web/dist/version.json
+        cat web/dist/version.json
+    - name: Artefato do build
+      uses: actions/upload-artifact@v7
+      with:
+        name: web-dist
+        path: web/dist
+        retention-days: 7
+        if-no-files-found: error

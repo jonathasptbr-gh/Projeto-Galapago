@@ -5,7 +5,7 @@ Lista única do que fazer, só com o vivo; é a tela do operador. O método est�
 ## Agora
 
 - **Prioridade:** a meta de folga. O operador roda o MAPA DE TESTES no aparelho; a DO1 corta o que ele mostrar. Agora: a água na tempestade, o chão da montanha e os engasgos da corrida.
-- **Em andamento:** montanha toda de pedra (MA4), serra nova fixa (SN1) e grama rala na encosta e nas raízes, com a subida de barrancos (BG2).
+- **Em andamento:** montanha toda de pedra (MA4) e grama rala na encosta e nas raízes, com a subida de barrancos (BG2).
 - **Próximas vagas:** SM1 (sons) e FC1 (modo foco). **Depois, nesta ordem (operador):** RC1 (rochas novas no resto do jogo), barrancos com volume (RT8b), LC6, LC7, LC9 e LC12, LC17, LC13 a LC16, AC11b e AC9b.
 - As 13 decisões da caça: aprovadas como recomendadas.
 - **Varredura de prova**, uma vez, por volta de 2027-01-22, até US$ 50: as áreas que mais mudaram, revisadas por inteiro, com quem tente derrubar cada achado. Limpo: bem menos que 3 achados por mil linhas e nenhum tipo que o gate barra. Erro repetido: trocar a regra que falhou, não somar outra.
@@ -50,7 +50,7 @@ Na ordem, com o "sim" do operador; em paralelo, só lotes sem arquivos em comum.
 | AC11b | **Modo Artístico: cortes** | o modo econômico: pintura com formas, cores e materiais da cena mudados antes do passe; os cortes C1–C12 do [estilo](conceito/estilo.md#cortes-do-modo-artístico); toda mecânica de jogo visível (frutos em destaque). Depois da fila do Natural |
 | AC9b | **Instância em 2 `vec4`** | no lugar da matriz de instância; mexe em todo patch que lê a matriz |
 | LC1 | **Piloto da liberdade criativa** | dois lotes de teste, um verde e um amarelo, pelo [protocolo](PROTOCOLO-AGENTES.md#piloto-da-liberdade-criativa); depois, a decisão sobre o contrato. Abre o cardápio LC, já aprovado, na ordem abaixo |
-| LC2b | **Serra: o que falta** | capim-de-tufo, líquen e musgo na pedra, pássaro de chão, neve junta atrás do degrau, sombra dos blocos altos (com a dos paredões), pólen da urze ([ficha](estudos/liberdade-biomas/README.md#serra-o-que-falta)); a SERRA NOVA ([estudo](estudos/serra/README.md)) espera o sim do operador no aparelho; com ele, sai a SERRA VIVA |
+| LC2b | **Serra: o que falta** | líquen e musgo na pedra, pássaro de chão, lagarto na pedra ao sol e rapina, neve junta atrás do degrau, sombra dos blocos altos da coroa (com a dos paredões), pastagem no capim dourado, pólen da urze ([ficha](estudos/liberdade-biomas/README.md#serra-o-que-falta)) |
 | LC5 | **Mata em zonas** | as mesmas árvores em bosque, borda e clareira: a MATA EM ZONAS ([estudo](estudos/mata/README.md)), desligada, espera o sim do operador no aparelho; faltam toco e muda junto da árvore velha, a mata do pé da montanha, cervo na borda e som abafado |
 | LC6 | **Pântano como brejo de amieiros** | chão encharcado, poça escura, árvore de pé na água |
 | LC7 | **Noite pela lua** | lua cheia clara, lua nova escura |
