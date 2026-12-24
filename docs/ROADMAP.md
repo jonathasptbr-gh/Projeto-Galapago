@@ -6,7 +6,7 @@ Lista única do que fazer, só com o vivo; é a tela do operador. O método est�
 
 - **Prioridade:** a meta de folga. O operador roda o MAPA DE TESTES no aparelho; a DO1 corta o que ele mostrar. Agora: a água na tempestade, o chão da montanha e os engasgos da corrida.
 - **Em andamento:** montanha de pedra fixa (MA4), que a sessão de publicação (PB2) põe no ar; criatura (CR1: B101 já, ES1 depois da montanha); sons (SM1).
-- **Próximas, com o sim do operador:** água da montanha (R47 e R48, por imagens, dividida em etapas), FL1 com B100. **Em seguida:** LC5b, R46 e FC1.
+- **Próximas, com o sim do operador:** água da montanha (R47 e R48, por imagens, dividida em etapas), FL1 com B100. **Em seguida:** B99 com LC5b, R46 e FC1.
 - **Depois, nesta ordem (operador):** barrancos com volume (RT8b), LC6, LC7, LC9 e LC12, LC17, LC13 a LC16, AC11b e AC9b.
 - **Varredura de prova**, uma vez, por volta de 2027-01-22, até US$ 50: as áreas que mais mudaram, revisadas por inteiro, com quem tente derrubar cada achado. Limpo: bem menos que 3 achados por mil linhas e nenhum tipo que o gate barra. Erro repetido: trocar a regra que falhou, não somar outra.
 - A gerência mantém **2 ou 3 sessões de trabalho** ao mesmo tempo, em áreas separadas, no modelo mais leve que dê conta, e fecha as decisões antes de abrir (operador). Não conta a parada na fila de publicação. Publicação em conjunto, uma ou duas por dia; conserto urgente sai na hora.
@@ -53,14 +53,9 @@ Na ordem, com o "sim" do operador; em paralelo, só lotes sem arquivos em comum.
 | SM1 | **Revisão dos sons** | todos os áudios revistos (passos, água, vozes de fundo no vento ou no rio) e os que faltam, como o vento do pulo; cada um para ouvir em TESTAR SONS |
 | ES1 | **Escalada** | três alturas fixas (anda, pula, agarra e puxa), traço que mostra o arco do pulo e o ponto em que não passa, fiel ao caminho, apoio igual ao topo desenhado ([núcleo](conceito/nucleo.md#escalada-decidido-pelo-operador)); antes do foco; opção desligada |
 | FC1 | **Modo foco** | parar o dedo no desenho acinzenta a tela e marca comida, água, abrigo, perigo e rastro nas cores das barras ([núcleo](conceito/nucleo.md#modo-foco-decidido-pelo-operador)); opção desligada |
-| RC1b | **As `Rochas_*` fora do asset** | ninguém mais as planta, e elas ainda são baixadas e aquecidas: tirar de `flora.json` e `flora_estilo.json` |
 | OT | **Fila de otimização** | um lote por linha do [Estacionamento](conceito/README.md#estacionamento), nesta ordem, com a montanha fixa no ar: medir (DS17), água (DS7), chão (DS18), sombra (DS19), troca de janela (B102 e DS20), abertura (DS21) |
-| CP1 | **Câmera próxima: o que falta** | movimento e arbusto colado na câmera ([estudo](estudos/camera-perspectiva/README.md)) |
 | AC11b | **Modo Artístico: cortes** | o modo econômico: pintura com formas, cores e materiais da cena mudados antes do passe; os cortes C1–C12 do [estilo](conceito/estilo.md#cortes-do-modo-artístico); toda mecânica de jogo visível (frutos em destaque). Depois da fila do Natural |
 | AC9b | **Instância em 2 `vec4`** | no lugar da matriz de instância; mexe em todo patch que lê a matriz |
-| LC1 | **Piloto da liberdade criativa** | dois lotes de teste, um verde e um amarelo, pelo [protocolo](PROTOCOLO-AGENTES.md#piloto-da-liberdade-criativa); depois, a decisão sobre o contrato. Abre o cardápio LC, já aprovado, na ordem abaixo |
-| LC2b | **Serra: o que falta** | líquen e musgo na pedra, pássaro de chão, lagarto na pedra ao sol e rapina, neve junta atrás do degrau, sombra dos blocos altos da coroa (com a dos paredões), pastagem no capim dourado, pólen da urze ([ficha](estudos/liberdade-biomas/README.md#serra-o-que-falta)) |
-| LC5b | **Mata: o que falta** | toco e muda junto da árvore velha, a mata do pé da montanha, cervo na borda e som abafado |
 | LC6 | **Pântano como brejo de amieiros** | chão encharcado, poça escura, árvore de pé na água |
 | LC7 | **Noite pela lua** | lua cheia clara, lua nova escura |
 | LC9, LC12 | **Bolsões frios; vida no cume** | peças frias na serra e na montanha; líquen, neve na fenda e ninho no alto |
@@ -125,6 +120,7 @@ O detalhe de cada pedido fica no [Estacionamento](conceito/README.md#estacioname
 ## Fora do roadmap (confirmados)
 
 - Descartados: evolução por vivência (P5), fatia vertical (P7), loop diário (P8), troca do modelo do lobo (P29), plano de otimização do Godot (P25). O esqueleto não é a fatia vertical: a fatia é um pedaço polido; o esqueleto é o jogo inteiro em versão crua.
-- Não escolhidos: F4 (colmeia e mel); copas de reserva; sombra de copa opaca (D-L3, rejeitada no aparelho; a simplificada e rendada do AC15 está no jogo); aquarela e chão pintado do ESTILO2; menos grama por qualidade (D-L1); drone (a premissa do núcleo o tirou).
+- Não escolhidos: o resto da serra e da mata, o da câmera próxima, a limpeza das `Rochas_*` antigas e o piloto da liberdade criativa.
+- Também não: F4 (colmeia e mel); copas de reserva; sombra de copa opaca (D-L3, rejeitada no aparelho; a simplificada e rendada do AC15 está no jogo); aquarela e chão pintado do ESTILO2; menos grama por qualidade (D-L1); drone (a premissa do núcleo o tirou).
 - Endereço de teste separado do jogo (DS15): não. O corte de serra do tronco caído com galhos (`Troncos_caidos_1`) fica; trocá-lo por raiz partida mudaria a imagem.
 - Próximo jogo (civilizado estilo Pokémon utópico): fora de escopo; gancho no item 19. Criatura coletiva (enxame que é um indivíduo só): ideia de DLC.
