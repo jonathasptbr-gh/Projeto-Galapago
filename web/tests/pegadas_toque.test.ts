@@ -119,7 +119,7 @@ describe('B101 — de lado na encosta as pernas compensam', () => {
     const afasta = (w: Awaited<ReturnType<typeof lobo>>) => Math.abs(osso(w, 'FFL').x - osso(w, 'FFR').x);
     const plano = await naRampa(0, 0, -1), manso = await naRampa(20, 0, -1), parede = await naRampa(70, 0, -1);
     expect(afasta(manso.w)).toBeGreaterThan(0.85 * afasta(plano.w));
-    expect(afasta(parede.w)).toBeLessThan(0.5 * afasta(plano.w));
+    expect(afasta(parede.w)).toBeLessThan(0.4 * afasta(plano.w));
     // O giro da pata, da pose do plano à da encosta de 45°, é o do chão.
     const q = (w: Awaited<ReturnType<typeof lobo>>) => w.root.getObjectByName('FFR')!.getWorldQuaternion(new THREE.Quaternion());
     const giro = q((await naRampa(45, 0, -1)).w).multiply(q(plano.w).invert());
@@ -127,22 +127,23 @@ describe('B101 — de lado na encosta as pernas compensam', () => {
     expect(normal.angleTo(new THREE.Vector3(-1, 1, 0))).toBeLessThan(0.03);
   });
 
-  it.each([30, 45, 55])('andando de lado a %i°, o joelho não fecha, a perna alcança e a marca fica debaixo da pata', async (g) => {
+  it.each([[30, 90], [45, 90], [55, 90], [60, 45], [60, 135]])('andando a %i°, com rumo de %i° (0: subindo, 90: de lado), o joelho não fecha, a perna alcança e a marca fica debaixo da pata', async (g, rumo) => {
     const w = await lobo(), t = Math.tan((g * Math.PI) / 180), i = new InclinacaoDoCorpo(), patas = w.patas!, toque = toqueDoLeitor(patas);
     // A perna toda esticada, medida na pose de descanso.
     const OSSOS = [['FrontUpperLegL', 'FrontLowerLegL', 'IKFrontLegL'], ['FrontUpperLegR', 'FrontLowerLegR', 'IKFrontLegR'], ['BackUpperLegL', 'BackLowerLegL', 'IKBackLegL'], ['BackUpperLegR', 'BackLowerLegR', 'IKBackLegR']];
     const inteira = OSSOS.map(([c, b, a]) => osso(w, c).distanceTo(osso(w, b)) + osso(w, b).distanceTo(osso(w, a)));
     w.setClip('Walk');
+    const fx = Math.cos((rumo * Math.PI) / 180), fz = -Math.sin((rumo * Math.PI) / 180);
     let joelho = 9, solta = 0, longe = 0, marcas = 0;
     for (let k = 0; k < 180; k++) {
-      const z = -PASSO * DT * k;
-      i.quadro(DT, (x) => t * x, 0, z, 0, -1, 1);
-      w.root.position.set(0, i.sobe - w.foot, z);
-      w.root.rotation.set(-i.frente, Math.PI, -i.lado, 'YXZ');
-      w.setMarcha(ritmoDoLobo('Walk', PASSO));
+      const x = fx * PASSO * DT * k, z = fz * PASSO * DT * k;
+      i.quadro(DT, (a) => t * a, x, z, fx, fz, 1);
+      w.root.position.set(x, t * x + i.sobe - w.foot, z);
+      w.root.rotation.set(-i.frente, Math.PI + Math.atan2(-fx, -fz), -i.lado, 'YXZ');
+      w.setMarcha(ritmoDoLobo('Walk', PASSO / i.noPlano));
       patas.soltar();
       w.mixer.update(DT);
-      const pousos = toque.amostrar(patas.ler(), DT, PASSO, -Math.PI / 2);
+      const pousos = toque.amostrar(patas.ler(), DT, PASSO, Math.atan2(fz, fx));
       patas.fixar(toque.desvio, i.chao);
       const pes = patas.ler();
       for (const p of pousosAVista(patas, pousos)) { marcas++; longe = Math.max(longe, Math.hypot(p.x - pes[p.pata].x, p.z - pes[p.pata].z)); }

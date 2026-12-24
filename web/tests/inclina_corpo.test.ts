@@ -51,6 +51,12 @@ describe('BG2: o corpo se deita na encosta', () => {
     }
   });
 
+  it('inclinada para a frente, a mesma rampa de lado pede menos das pernas: as patas se juntam menos', () => {
+    const p = (frente: number) => { const i = new InclinacaoDoCorpo(); for (let k = 0; k < 60; k++) i.quadro(DT, (x, z) => frente * x + z, 0, 0, 1, 0, 1); return i.chao.afasta; };
+    expect(p(0)).toBeLessThan(0.85);
+    expect(p(0.5)).toBeGreaterThan(p(0) + 0.05);
+  });
+
   it('nivelada em cima do que não é chão e no alto do salto', () => {
     expect(parada(null, 1, 0).frente).toBe(0);
     expect(parada(rampa(40), 1, 0, 2).frente).toBeCloseTo(0, 6);
