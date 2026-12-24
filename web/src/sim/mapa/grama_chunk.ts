@@ -39,7 +39,7 @@ import { alturaChaoGrampeada, campoDoJogo } from './altura_jogo';
 import { TAMANHO_CHUNK } from './campo';
 import { aguaComBordaEm, aguaPodeTocarArea, alturaProcedural, margemVivaDoRelevo } from './relevo';
 import { moitasDaMataDoRelevo } from './moitas_mata';
-import { cartoesDaBeira, MOLHO_RAIO, type CartaoBeira, type PlantaBeira } from './beira_plantas';
+import { CARTAO_ARBUSTO, CARTAO_ARBUSTO_FLOR, cartoesDaBeira, MOLHO_RAIO, type CartaoBeira, type PlantaBeira } from './beira_plantas';
 import { chaoDoChunk } from './relevo_chunk';
 import { CRESCE_MAX, campoGramaAlta, tomDosMontes } from './grama_alta';
 import { coberturaDaMontanha, coberturaVazia, porteDaGrama, tomDoAlto } from './cobertura_montanha';
@@ -47,7 +47,7 @@ import { MONTANHA, encostaSemPlanta, pesoDaMontanha } from './montanha';
 import { clareirasPerto } from './clareiras';
 import { RELEVO_NOVO } from './relevo_opcao';
 import { SOB_A_COPA, sobUrzeDaSerra } from '../urze';
-import { MATA_ZONAS, florNaMata, porteNaMata, tomNaMata } from './mata_zonas';
+import { MATA_ZONAS, florNaMata, gramaNaTrilha, porteNaMata, tomNaMata, tomboNaTrilha, trilhaLimpa } from './mata_zonas';
 import { celulasComCapimDaSerra, gramaNaSerra, serraPorCima, serraVazia } from './serra';
 import { douradoDaSerra, porteDaSerra } from './zonas_serra';
 import type { MapaGerado } from './janela';
@@ -287,7 +287,10 @@ const GRAMA_MIN = 0.45;
 function alturaDaGrama(alta: (x: number, z: number) => number, semente: number): (margem: number, x: number, z: number) => number {
   if (MATA_ZONAS.ligada) return (margem, x, z) => {
     const k = comGramaAlta(margem, alta, x, z);
-    return k <= GRAMA_MIN ? k : Math.max(GRAMA_MIN, k * porteDaGrama(x, z, semente) * porteDaSerra(x, z, semente) * porteNaMata(x, z, semente));
+    if (k <= GRAMA_MIN) return k;
+    // O capim alto da beira e o dos montes têm o porte deles também na mata.
+    const daMata = 1 + (porteNaMata(x, z, semente) - 1) * (1 - smoothstep(1, 1.3, k));
+    return Math.max(GRAMA_MIN, k * porteDaGrama(x, z, semente) * porteDaSerra(x, z, semente) * daMata);
   };
   return (margem, x, z) => {
     const k = comGramaAlta(margem, alta, x, z);
@@ -698,15 +701,19 @@ export function gramaDaRegiao(
   });
   const margem = margemDaGramaNaArea(regiao.origem[0], regiao.origem[1], regiao.largura, regiao.altura, semente);
   const altura1 = alturaDaGrama(campoGramaAlta(semente), semente), monte = gramaPelaCobertura(regiao, semente, chaoExato);
+  const perto = monte ? (x: number, z: number): number => monte(x, z) * (margem ? margem.perto(x, z) : 1) : margem?.perto ?? (RELEVO_NOVO.ligada ? () => 1 : undefined);
+  // R27: as manchas de grama alta ficam além do capim da beira; onde a grama da margem é outra, vale a da margem.
+  const crescerNaAgua = (x: number, z: number): number => altura1(margem ? margem.crescer(x, z) : 1, x, z);
+  const naMata = MATA_ZONAS.ligada;
   return instanciarGrama(campos, superficieJson, {
-    beira,
+    beira: naMata ? beira?.filter((b) => b.tipo === CARTAO_ARBUSTO || b.tipo === CARTAO_ARBUSTO_FLOR || !trilhaLimpa(b.x, b.z, semente)) : beira,
     recentes,
     alturaChao,
     // RT8: com o relevo novo a regra da parede de terra (`instanciarGrama`) vale também longe da água.
-    pertoDaAgua: monte ? (x, z) => monte(x, z) * (margem ? margem.perto(x, z) : 1) : margem?.perto ?? (RELEVO_NOVO.ligada ? () => 1 : undefined),
-    deitarNaAgua: margem?.deitar,
-    // R27: as manchas de grama alta ficam além do capim da beira; onde a grama da margem é outra, vale a da margem.
-    crescerNaAgua: (x, z) => altura1(margem ? margem.crescer(x, z) : 1, x, z),
+    // LC5: e na trilha de bicho da mata não nasce fio; o da beira dela tomba sobre a terra.
+    pertoDaAgua: naMata ? (x, z) => (perto ? perto(x, z) : 1) * gramaNaTrilha(x, z, semente) : perto,
+    deitarNaAgua: naMata ? (x, z) => Math.max(margem ? margem.deitar(x, z) : 0, tomboNaTrilha(x, z, semente, crescerNaAgua)) : margem?.deitar,
+    crescerNaAgua,
     gastarNaAgua: margem?.gastar,
     sobPlanta: regiao.celulas.some((l) => l.includes('^')) ? sobUrzeDaSerra(semente, SOB_A_COPA, urzalPlantado(semente, chaoExato)) : undefined,
     florir: MATA_ZONAS.ligada ? (x, z) => florNaMata(x, z, semente) : undefined,
@@ -876,13 +883,13 @@ export function gramaDosChunks(
 }
 
 /**
- * B87 e MA3: a mancha quente do estilo no lugar: a grama do monte alto e a do
- * alto da montanha puxam para ela, e o capim ali é mais amarelo.
+ * B87 e MA3: a mancha quente do estilo no lugar: a grama do alto da
+ * montanha puxa para ela, e a do monte alto só um pouco, a partir do verde em volta.
  */
 export function quenteNoLugar(semente: number): (quente: number, x: number, z: number) => number {
   const doMonte = tomDosMontes(semente);
   return (quente, x, z) => {
-    const q = quente + doMonte(x, z) * (TOM_DO_MONTE - quente) + (MATA_ZONAS.ligada ? tomNaMata(x, z, semente) : 0);
+    const q = quente + doMonte(x, z) * TOM_DO_MONTE + (MATA_ZONAS.ligada ? tomNaMata(x, z, semente) : 0);
     const alto = MONTANHA.ligada ? q + tomDoAlto(x, z, semente) * (TOM_DO_ALTO - q) : q;
     return alto + douradoDaSerra(x, z, semente) * (TOM_DOURADO - alto);
   };
@@ -904,8 +911,8 @@ const TOM_DOURADO = 1.9;
 const SEM_CLAREIRA = 0.3;
 /** O tom quente da grama no cume (1 é o da mancha mais quente do campo). */
 const TOM_DO_ALTO = 1.25;
-/** O tom quente da grama no miolo do monte alto. */
-const TOM_DO_MONTE = 1.05;
+/** Quanto a grama do miolo do monte alto é mais quente que a do lugar dela. */
+const TOM_DO_MONTE = 0.12;
 
 /** Os pontos da forma de cada camada fixa (a largura da cerda vem do mesmo JSON da vista). */
 let formas: { cartao: number[]; cerda: number[]; flor: number[] } | null = null;

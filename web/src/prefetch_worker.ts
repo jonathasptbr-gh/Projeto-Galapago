@@ -25,7 +25,6 @@ import estiloJson from '../../dados/estilo.json';
 import { lerEstilo } from './estilo';
 import { definirFatorChaoMata } from './sim/chao_mata';
 import { PAREDOES_NOVOS } from './sim/mapa/relevo_opcao';
-import { MATA_ZONAS } from './sim/mapa/mata_zonas';
 import { formasDaMontanha, receberFormas, type FormasDaMontanha } from './sim/mapa/formacoes_montanha';
 
 /**
@@ -50,10 +49,9 @@ export interface MensagemChaoMata {
   fatorChaoMata: number;
 }
 
-/** LC5 e MA4: as opções que mudam o mundo (MATA EM ZONAS, montanha de pedra) da thread principal, mandadas quando o Worker nasce. */
-export interface MensagemMata {
-  mataZonas: boolean;
-  paredoesNovos?: boolean;
+/** MA4: a opção que muda o mundo (montanha de pedra) da thread principal, mandada quando o Worker nasce. */
+export interface MensagemMontanha {
+  paredoesNovos: boolean;
 }
 
 /** MA4: pede as formas da montanha da semente (o plano leva segundos); a resposta é uma `MensagemFormas`. */
@@ -115,7 +113,7 @@ const pares = new ParesGuardados<{ mapa: DadosJanelaPreparados['mapa']; vegetaca
 
 const escopo = self as unknown as DedicatedWorkerGlobalScope;
 
-escopo.onmessage = (ev: MessageEvent<PedidoPreparo | MensagemResumoFlora | MensagemChaoMata | MensagemMata | PedidoFormas | MensagemFormas>) => {
+escopo.onmessage = (ev: MessageEvent<PedidoPreparo | MensagemResumoFlora | MensagemChaoMata | MensagemMontanha | PedidoFormas | MensagemFormas>) => {
   if ('formasDe' in ev.data) {
     const semente = ev.data.formasDe;
     escopo.postMessage({ semente, formas: formasDaMontanha(semente) } satisfies MensagemFormas);
@@ -133,9 +131,8 @@ escopo.onmessage = (ev: MessageEvent<PedidoPreparo | MensagemResumoFlora | Mensa
     definirFatorChaoMata(ev.data.fatorChaoMata);
     return;
   }
-  if ('mataZonas' in ev.data) {
-    MATA_ZONAS.ligada = ev.data.mataZonas;
-    PAREDOES_NOVOS.ligada = ev.data.paredoesNovos ?? false;
+  if ('paredoesNovos' in ev.data) {
+    PAREDOES_NOVOS.ligada = ev.data.paredoesNovos;
     return;
   }
   const { id, origemX, origemZ, semente, chunks, edicoes, estatico, soChunks } = ev.data;

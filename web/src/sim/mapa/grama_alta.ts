@@ -9,7 +9,7 @@
  * - **tufo**: pequeno e espalhado;
  * - **monte**: do porte da faixa alta da beira (a altura `CRESCE_MAX` e a
  *   largura dela), alto no miolo e descendo até a borda. Nasce em grupos de
- *   até quatro, e o tom mais quente (`tomDosMontes`) o destaca do campo.
+ *   até quatro, e o tom é só um pouco mais quente que o do lugar (`tomDosMontes`).
  *
  * Quando a criatura passa, abre para os lados e volta, pelo mesmo caminho da
  * beira (`passagem`). Não a esconde e não dá fruto.
@@ -94,7 +94,7 @@ export function miolosDosMontes(semente: number): (x: number, z: number) => bool
   };
 }
 
-/** B87: 0..1, quanto o ponto é do alto de um monte: a grama ali puxa para o tom quente, que o destaca do campo sem o fazer maior. */
+/** B87: 0..1, quanto o ponto é do alto de um monte: a grama ali é um pouco mais quente que a do lugar. */
 export function tomDosMontes(semente: number): (x: number, z: number) => number {
   const monte = monteDoPonto(semente);
   return (x, z) => {

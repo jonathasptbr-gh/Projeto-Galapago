@@ -16,6 +16,7 @@ import {
 import { buffersDoLote, gramaDosChunks, quenteNoLugar } from '../src/sim/mapa/grama_chunk';
 import { tomDosMontes } from '../src/sim/mapa/grama_alta';
 import { criarSistemaGrama } from '../src/grama_view';
+import { materiaisDaGrama } from './apoio/grama';
 import { compilar } from './apoio/shader';
 
 /**
@@ -290,6 +291,15 @@ describe('L2.3 — estilo da grama por instância', () => {
     for (let b = 0; b < 3; b++) expect(r.cortes[b + 1]).toBeGreaterThanOrEqual(r.cortes[b]);
     expect(r.cortes[2]).toBe(r.cortes[1]);
     expect(r.sumiram + r.n).toBe(5);
+  });
+
+  it('LC5: a sombra do bosque só escurece a grama, sempre mais verde que vermelha e que azul', () => {
+    const { cartoes, tufos } = materiaisDaGrama(criarSistemaGrama({}, superficieJson));
+    for (const m of [cartoes, tufos]) {
+      const [, r, g, b] = compilar(m).fragmentShader.match(/mix\(vec3\(1\.0\), vec3\(([\d.]+), ([\d.]+), ([\d.]+)\), clamp\(-vQuente, 0\.0, 1\.0\)\)/)!.map(Number);
+      expect(g).toBeLessThan(1);
+      expect(g).toBeGreaterThan(Math.max(r, b));
+    }
   });
 
   it('a vista: geometria por malha com os MESMOS atributos de forma + aEstilo, o programa o lê, dispose sem soltar a forma', () => {
