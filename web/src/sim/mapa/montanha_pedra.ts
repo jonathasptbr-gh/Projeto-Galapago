@@ -6,7 +6,7 @@
  * beira do patamar e no pé dela, matacões soltos. O chão do jogo é o mais alto
  * dos dois, e a malha (`malha_pedra`) sai dos mesmos planos. Puro em `(x, z, semente)`.
  */
-import { FORMAS, type Familia, type Pose, alcanceDoBloco, altoDoBloco, planosDoBloco } from './blocos_pedra';
+import { FORMAS, type Familia, type Pose, altoDoBloco, assentar } from './blocos_pedra';
 import { PASSO_NA_AGUA, type Queda, blocosDaQueda, noSeco, tapaAgua } from './blocos_queda';
 import type { Plano } from '../rocha_gasta';
 import { sal } from './campo';
@@ -581,7 +581,9 @@ function fazer(w: Mundo, porte: number, i: number, j: number, semente: number, l
   // Deitado, o pé sai para a frente: endireita até ele também caber.
   while (deita > 0.02 && !livre(x + desce * Math.sin(deita) * dx, z + desce * Math.sin(deita) * dz, 0.85 * meia)) deita = deita > 0.06 ? 0.6 * deita : 0.02;
   const pose: Pose = { x, y, z, dx, dz, deita, tomba, largo, fundo, alto: r, desce }, forma = FORMAS[familia][Math.floor(h(15) * FORMAS[familia].length)];
-  let planos = planosDoBloco(forma, pose), alcance = alcanceDoBloco(planos, pose);
+  // O que pousa noutro assenta nele.
+  const debaixo = sobre ? (a: number, b: number): number => Math.max(y0(a, b), altoDoBloco(sobre.planos, a, b)) : y0;
+  let { planos, alcance } = assentar(forma, pose, debaixo);
   const longeDaTrilha = trilha.beira > alcance + 2 * meia, nivel = (a: number, b: number): number | null => {
     const e = chave(a, b);
     let v = w.agua.get(e);
@@ -602,11 +604,11 @@ function fazer(w: Mundo, porte: number, i: number, j: number, semente: number, l
     cortes.forEach((cai, k) => {
       const q = 220 + 10 * k, menos = tamanho(k + 1), lado = 1.6 * menos * (h(q) - 0.5), s = cai * sd - menos * h(q + 1), ex = x + s * dx - lado * dz, ez = z + s * dz + lado * dx, vira = (h(q + 2) - 0.5) * (k + 1 < n ? 0.7 : 0.15), vx = dx * Math.cos(vira) - dz * Math.sin(vira), vz = dz * Math.cos(vira) + dx * Math.sin(vira);
       const p: Pose = { x: ex, y: y - cai, z: ez, dx: vx, dz: vz, deita, tomba, largo: largo - menos, fundo: fundo - menos, alto: r, desce: desce - cai };
-      const planos = planosDoBloco(FORMAS.coluna[Math.floor(h(q + 3) * FORMAS.coluna.length)], p), alcance = alcanceDoBloco(planos, p);
+      const { planos, alcance } = assentar(FORMAS.coluna[Math.floor(h(q + 3) * FORMAS.coluna.length)], p, y0);
       if ((longeDaTrilha || !tapaTrilha(w, planos, ex, ez, alcance, semente, longe)) && !(junto && tapaAgua(planos, ex, ez, alcance, nivel))) encostados.push({ ...base, x: ex, z: ez, raio: r, familia: 'coluna', pose: p, planos, alcance, verde: h(q + 4) < 0.5 * capim ? 0.4 + 0.2 * h(q + 5) : 0, tom: 0.84 + 0.3 * h(q + 6), j: j + 0.01 * (k + 1), encostados: [] });
     });
     // O de cima, o próprio bloco, é o mais recuado.
-    if (encostados.length) { pose.largo -= recua; pose.fundo -= recua; planos = planosDoBloco(forma, pose); alcance = alcanceDoBloco(planos, pose); }
+    if (encostados.length) { pose.largo -= recua; pose.fundo -= recua; ({ planos, alcance } = assentar(forma, pose, debaixo)); }
   }
   // A alta leva ainda outras encostadas na frente, cada uma até uma altura: a parede quebra-se em degraus.
   if (lugar === 'parede' && porte && desce > ALTA) for (let t = 0, n = Math.min(MAIS_ENCOSTADOS, porte + Math.floor((desce - ALTA) / ENTRE_ENCOSTADOS)); t < n; t++) {
@@ -616,7 +618,7 @@ function fazer(w: Mundo, porte: number, i: number, j: number, semente: number, l
     const px = ex + (desce - cai) * sd * dx, pz = ez + (desce - cai) * sd * dz;
     if (noCaminho(w, px, pz).meio < e + NA_TRILHA || longe(px, pz, e + 1.4, semente) < e + 1.2) continue;
     const p: Pose = { x: ex, y: y - cai, z: ez, dx: vx, dz: vz, deita: deita * (0.6 + 0.8 * h(q + 5)), tomba: 0.14 * (h(q + 6) - 0.5), largo: e * (0.85 + 0.4 * h(q + 7)), fundo: e, alto: e, desce: desce - cai };
-    const planos = planosDoBloco(FORMAS.coluna[Math.floor(h(q + 8) * FORMAS.coluna.length)], p), alcance = alcanceDoBloco(planos, p);
+    const { planos, alcance } = assentar(FORMAS.coluna[Math.floor(h(q + 8) * FORMAS.coluna.length)], p, y0);
     if ((longeDaTrilha || !tapaTrilha(w, planos, ex, ez, alcance, semente, longe)) && !(junto && tapaAgua(planos, ex, ez, alcance, nivel))) encostados.push({ ...base, porte: Math.max(0, porte - 1), x: ex, z: ez, raio: e, familia: 'coluna', pose: p, planos, alcance, verde: h(q + 9) < 0.6 * capim ? 0.5 + 0.2 * h(q + 5) : 0, tom: 0.84 + 0.3 * h(q + 6), j: j + 0.1 * (t + 1), encostados: [] });
   }
   return { ...base, x, z, raio: r, familia, pose, planos, alcance, verde, tom: 0.84 + 0.3 * h(16), encostados };

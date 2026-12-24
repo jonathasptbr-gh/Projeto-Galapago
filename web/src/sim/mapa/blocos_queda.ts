@@ -7,7 +7,7 @@
  */
 import { MOLHADA } from '../pedra_malha';
 import type { Plano } from '../rocha_gasta';
-import { FORMAS, type Familia, type Pose, alcanceDoBloco, altoDoBloco, planosDoBloco } from './blocos_pedra';
+import { FORMAS, type Familia, type Pose, altoDoBloco, assentar } from './blocos_pedra';
 import { sal } from './campo';
 import type { Bloco } from './montanha_pedra';
 import { hash2 } from './ruido';
@@ -81,9 +81,9 @@ export function blocosDaQueda(q: Queda, onde: LugarDaQueda, semente: number): Bl
   for (let i = 0; i < n; i++) comprida += Math.hypot(q.linha[i + 1][0] - q.linha[i][0], q.linha[i + 1][1] - q.linha[i][1]);
   const ponha = (familia: Familia, porte: number, pose: Pose, tom: number): void => {
     if (onde.passo(pose.x, pose.z) < Math.max(pose.largo, pose.fundo) + 0.9) return;
-    const formas = FORMAS[familia], planos = planosDoBloco(formas[Math.floor(h() * formas.length)], pose);
+    const formas = FORMAS[familia], { planos, alcance } = assentar(formas[Math.floor(h() * formas.length)], pose, onde.chao, false);
     out.push({
-      porte, lugar: 'queda', familia, pose, x: pose.x, z: pose.z, raio: Math.max(pose.largo, pose.fundo), i: i0 + 7 * out.length, j: j0, planos, alcance: alcanceDoBloco(planos, pose), verde: 0, tom: tom * (0.92 + 0.16 * h()), encostados: [],
+      porte, lugar: 'queda', familia, pose, x: pose.x, z: pose.z, raio: Math.max(pose.largo, pose.fundo), i: i0 + 7 * out.length, j: j0, planos, alcance, verde: 0, tom: tom * (0.92 + 0.16 * h()), encostados: [],
     });
   };
   /** O chão mais baixo a até `r` u do ponto. */

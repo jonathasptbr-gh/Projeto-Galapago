@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { altoDoBloco } from '../src/sim/mapa/blocos_pedra';
+import { altoDoBloco, dentroDoBloco, facesDoBloco } from '../src/sim/mapa/blocos_pedra';
 import { type Cachoeira, cachoeirasNaArea, pedrasDaCachoeira } from '../src/sim/mapa/cachoeiras';
 import { MONTANHA, primeiraMontanha } from '../src/sim/mapa/montanha';
 import { type Bloco, blocosPerto, chaoDoMiolo, pedraEm } from '../src/sim/mapa/montanha_pedra';
@@ -59,6 +59,17 @@ describe.each([42, 7, 1])('MONTANHA DE PEDRA: as cachoeiras (semente %i)', (seme
       }
     }
     expect(vistas).toBeGreaterThan(60);
+  });
+
+  it('nenhum bloco tem o fundo no ar: ele entra no chão ou noutro bloco', () => {
+    const m = primeiraMontanha(semente), blocos = blocosPerto(m.x, m.z, 60, semente, LONGE_DO_RELEVO);
+    expect(blocos.length).toBeGreaterThan(2000);
+    const noAr = blocos.filter((c) => {
+      const p = c.pose, faces = facesDoBloco(c.planos, [p.x, p.y - p.desce / 2, p.z], 24);
+      return faces[faces.length - 1].some(({ p: v }) => v[1] > chaoDoMiolo(v[0], v[2], semente, LONGE_DO_RELEVO) + 0.3
+        && !blocosPerto(v[0], v[2], 10, semente, LONGE_DO_RELEVO).some((o) => o !== c && dentroDoBloco(o.planos, v) > -0.1));
+    });
+    expect(noAr.length / blocos.length, noAr.slice(0, 5).map((c) => `${c.lugar} ${c.x}, ${c.z}`).join('; ')).toBeLessThan(0.001);
   });
 
   it('o alcance do bloco cobre o bloco inteiro, e o corpo pisa no que se vê', () => {

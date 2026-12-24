@@ -94,11 +94,21 @@ export function altoDoBloco(planos: readonly Plano[], x: number, z: number): num
   return teto > piso ? teto : -Infinity;
 }
 
-/** Até onde (u, na horizontal) o bloco vai do meio do alto dele. */
-export function alcanceDoBloco(planos: readonly Plano[], p: Pose): number {
-  let q = 0;
-  for (const f of facesDoBloco(planos, [p.x, p.y - p.desce / 2, p.z], 24)) for (const { p: v } of f) q = Math.max(q, (v[0] - p.x) ** 2 + (v[2] - p.z) ** 2);
-  return Math.sqrt(q);
+/** Quanto (u) o fundo do bloco fica abaixo do chão, e as vezes em que se tenta. */
+const ENTERRADO = 0.15;
+const TENTA = 4;
+/**
+ * Os planos do bloco e até onde (u, na horizontal) ele vai do meio do alto. Desce
+ * a pose até o fundo entrar no chão em todos os cantos; com `endireita`, o que
+ * o pé levava para longe dele fica mais a prumo.
+ */
+export function assentar(f: Forma, p: Pose, chao: (x: number, z: number) => number, endireita = true): { planos: Plano[]; alcance: number } {
+  for (let t = 0; ; t++) {
+    const planos = planosDoBloco(f, p), faces = facesDoBloco(planos, [p.x, p.y - p.desce / 2, p.z], 24), falta = faces[faces.length - 1].reduce((m, { p: v }) => Math.max(m, v[1] - chao(v[0], v[2]) + ENTERRADO), 0);
+    if (falta <= 0 || t === TENTA) return { planos, alcance: Math.sqrt(faces.reduce((m, c) => c.reduce((q, { p: v }) => Math.max(q, (v[0] - p.x) ** 2 + (v[2] - p.z) ** 2), m), 0)) };
+    p.desce += falta;
+    if (endireita) p.deita *= 0.6;
+  }
 }
 
 /** O quanto (u) o ponto está dentro do bloco; negativo fora. A conta para quando já não passa de `piso`. */
