@@ -574,7 +574,7 @@ export function etapasDoJogo(ctx: ContextoTesteGpu): EtapaGpu[] {
     },
     {
       id: 'formacoes',
-      rotulo: 'só as formações (lajes, saliências, pináculos, arcos, rochedos)',
+      rotulo: 'só as formações (lajes, saliências, pináculos, arcos)',
       aplicar: semBlocos(() => esconder(cena, (o) => FORMACOES.test(o.name.slice(o.name.indexOf('|') + 1)))),
     },
     {

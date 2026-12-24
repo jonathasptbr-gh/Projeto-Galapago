@@ -1,4 +1,4 @@
-import type { MalhaPedra } from '../../src/sim/pedra_malha';
+import type { MalhaPedra } from '../../src/sim/pedra_peca';
 import { comporGiroY, comporInclinado } from '../../src/sim/flora_plano';
 import type { PedraDaMontanha } from '../../src/sim/mapa/pedras_montanha';
 

@@ -5,7 +5,7 @@
  * pé; dos dois lados, ombros em degraus; no poço, o que já caiu, junto das
  * margens, com o meio livre para a água. Puro: uma lista por queda.
  */
-import { MOLHADA } from '../pedra_malha';
+import { MOLHADA } from '../pedra_peca';
 import type { Plano } from '../rocha_gasta';
 import { FORMAS, type Familia, type Pose, altoDoBloco, assentar } from './blocos_pedra';
 import { sal } from './campo';

@@ -33,10 +33,13 @@ const SEMENTE = 42;
 const ORIGEM = origemDoSelo(SEMENTE);
 const MAPA = gerarJanela(ORIGEM[0], ORIGEM[1], SEMENTE);
 const VEGETACAO = gerarVegetacaoDaJanela(MAPA);
+import { malhasDePedra } from '../src/sim/pedra_malha';
+import { seFunde } from '../src/sim/pedras_fundidas';
 import floraJson from '../public/data/flora.json';
 import { compilar } from './apoio/shader';
 
-const ASSET: FloraAsset = floraJson as unknown as FloraAsset;
+// As pedras são feitas no jogo, não no asset.
+const ASSET = { ...floraJson, meshes: { ...malhasDePedra(), ...floraJson.meshes } } as unknown as FloraAsset;
 
 const ESPECIES = ['mata', 'tilia', 'betula', 'arvoreta', 'salgueiro'] as const satisfies readonly EspecieFlora[];
 
@@ -316,6 +319,11 @@ describe('flora detalhada — cena three sem WebGL', () => {
     for (const filho of daFlora) {
       const inst = filho as THREE.InstancedMesh;
       expect(inst.isInstancedMesh).toBe(true);
+      // RC1: cada pedra tem a sua forma, e o plano a conta pela da variante.
+      if (inst.userData.pedras) {
+        for (const i of cena.plano.itens) if (seFunde(i.malha)) triangulos += (ASSET.meshes[i.malha] as { tri: number }).tri;
+        continue;
+      }
       expect(inst.geometry.getAttribute('position')).toBeDefined();
       expect(inst.geometry.getAttribute('normal')).toBeDefined();
       expect(inst.geometry.getAttribute('color')).toBeDefined();
@@ -400,6 +408,7 @@ describe('flora detalhada — cena three sem WebGL', () => {
           : tipo === 'sub_bosque' ? sistema.materiais.subBosque
           : tipo === 'beira' ? sistema.materiais.taboa
           : tipo === 'tronco' ? sistema.materiais.cascaArvore
+          : inst.userData.pedras ? sistema.materiais.rochaMontanha
           : sistema.materiais.casca;
         expect(inst.material, inst.name).toBe(esperado);
         // B9: a copa caduca sem T3 faz sombra com a queda; o tronco, só com a curva.

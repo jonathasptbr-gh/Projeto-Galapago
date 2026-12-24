@@ -1,10 +1,12 @@
 /**
- * PT1b: as pedras da água de um chunk numa malha só, já no lugar delas: com
- * quatro desenhos de cada forma por rocha, uma malha por desenho seria uma
- * chamada de desenho cada. Puro: o Worker a monta junto do plano da flora.
+ * As pedras soltas e as da água de um chunk numa malha só, já no lugar delas:
+ * cada uma tem a forma que o lugar sorteia (`pedra_unica`), e uma malha por
+ * forma seria uma chamada de desenho por pedra. Puro: o Worker a monta junto
+ * do plano da flora.
  */
 import { hexParaRgb01, paraLinear } from './cor';
 import { DA_AGUA, PREFIXO_PEDRA, malhaPedra, type FormaPedra } from './pedra_malha';
+import { MIUDA_UNICA, corDoLugar, sementeDaForma, sementeDoLugar } from './pedra_unica';
 
 /**
  * Por vértice, em 28 bytes: a posição (3), a normal e a cor linear normalizadas (3, o quarto byte sobra) e a tinta
@@ -12,43 +14,65 @@ import { DA_AGUA, PREFIXO_PEDRA, malhaPedra, type FormaPedra } from './pedra_mal
  */
 export interface PedrasFundidas { posicoes: Float32Array; normais: Int8Array; cores: Uint8Array; tintas: Float32Array; indices: Uint32Array; /** A esfera que as contém: x, y, z e raio. */ esfera: [number, number, number, number]; quantas: number }
 
-const FORMAS = new Map<string, FormaPedra>([...DA_AGUA, 'passo' as const].map((f) => [PREFIXO_PEDRA[f], f]));
+const FORMAS = new Map<string, FormaPedra>([...DA_AGUA, 'passo' as const, 'solta' as const].map((f) => [PREFIXO_PEDRA[f], f]));
 /** A malha é de uma pedra que se funde? */
 export const seFunde = (malha: string): boolean => FORMAS.has(malha.slice(0, malha.lastIndexOf('_')));
 
 /** A malha com cada vértice uma vez e os triângulos por índice, de frente para o three (0, 2, 1). */
 interface Molde { v: number[]; n: number[]; c: number[]; i: number[] }
-const moldes = new Map<string, Molde>();
-function moldeDe(malha: string): Molde {
-  let m = moldes.get(malha);
-  if (!m) {
-    const k = malha.lastIndexOf('_'), { v, n, c } = malhaPedra(FORMAS.get(malha.slice(0, k))!, Number(malha.slice(k + 1)));
-    const vistos = new Map<string, number>();
-    m = { v: [], n: [], c: [], i: [] };
-    for (let t = 0; t < c.length; t += 3) for (const a of [t, t + 2, t + 1]) {
-      const p = v.slice(3 * a, 3 * a + 3), nor = n!.slice(3 * a, 3 * a + 3), chave = [...p, ...nor, c[a]].join();
-      let q = vistos.get(chave);
-      if (q === undefined) {
-        vistos.set(chave, q = vistos.size);
-        m.v.push(...p);
-        m.n.push(...nor);
-        m.c.push(...hexParaRgb01(c[a]).map((w) => Math.round(255 * paraLinear(w))));
-      }
-      m.i.push(q);
+/** Uma pedra a fundir: a malha diz a forma e a variante; o lugar, a semente; a escala, se é miúda. */
+export interface PedraAFundir { malha: string; x: number; z: number; escala: readonly number[] }
+/** Os moldes das miúdas, que são poucos (`sementeDaForma`). */
+const miudas = new Map<string, Molde>();
+function moldeDe({ malha, x, z, escala }: PedraAFundir): Molde {
+  const miuda = Math.max(escala[0], escala[2]) < MIUDA_UNICA, semente = sementeDaForma(sementeDoLugar(x, z), miuda);
+  if (!miuda) return montar(malha, semente, false);
+  const chave = `${malha},${semente}`;
+  let m = miudas.get(chave);
+  if (!m) miudas.set(chave, m = montar(malha, semente, true));
+  return m;
+}
+function montar(malha: string, semente: number, miuda: boolean): Molde {
+  const k = malha.lastIndexOf('_'), forma = FORMAS.get(malha.slice(0, k))!, variante = Number(malha.slice(k + 1)), cor = forma === 'solta' ? corDoLugar(variante) : [1, 1, 1];
+  const { v, n, c } = malhaPedra(forma, variante, semente, miuda);
+  const m: Molde = { v: [], n: [], c: [], i: [] }, cores = new Map<string, number[]>();
+  // Tabela aberta por espalhamento: o vértice igual é o de mesma posição, normal e cor.
+  let casas = 64;
+  while (casas < 2 * c.length) casas *= 2;
+  const tabela = new Int32Array(casas).fill(-1), de: number[] = [];
+  for (let t = 0; t < c.length; t += 3) for (let e = 0; e < 3; e++) {
+    const a = t + ((3 - e) % 3), k3 = 3 * a;
+    let casa = (Math.imul((v[k3] * 1e6) | 0, 73856093) ^ Math.imul((v[k3 + 1] * 1e6) | 0, 19349663) ^ Math.imul((v[k3 + 2] * 1e6) | 0, 83492791) ^ Math.imul((n![k3] * 1e6) | 0, 50331653) ^ Math.imul((n![k3 + 1] * 1e6) | 0, 12582917)) >>> 0;
+    casa = (casa ^ (casa >>> 15)) & (casas - 1);
+    let q = tabela[casa];
+    while (q >= 0) {
+      const b = 3 * de[q];
+      if (v[b] === v[k3] && v[b + 1] === v[k3 + 1] && v[b + 2] === v[k3 + 2] && n![b] === n![k3] && n![b + 1] === n![k3 + 1] && n![b + 2] === n![k3 + 2] && c[de[q]] === c[a]) break;
+      q = tabela[casa = (casa + 1) & (casas - 1)];
     }
-    moldes.set(malha, m);
+    if (q < 0) {
+      tabela[casa] = q = de.length;
+      de.push(a);
+      let rgb = cores.get(c[a]);
+      if (!rgb) cores.set(c[a], rgb = hexParaRgb01(c[a]).map((w, i) => Math.min(255, Math.round(255 * paraLinear(w) * cor[i]))));
+      m.v.push(v[k3], v[k3 + 1], v[k3 + 2]);
+      m.n.push(n![k3], n![k3 + 1], n![k3 + 2]);
+      m.c.push(rgb[0], rgb[1], rgb[2]);
+    }
+    m.i.push(q);
   }
   return m;
 }
 
-/** As pedras de `malhas`, com as matrizes (16) e as tintas (3) de cada uma em sequência. */
-export function fundirPedras(malhas: readonly string[], matrizes: Float32Array, tintas: Float32Array): PedrasFundidas {
-  const soma = (de: (m: Molde) => number): number => malhas.reduce((q, m) => q + de(moldeDe(m)), 0), total = soma((m) => m.v.length / 3);
-  const out: PedrasFundidas = { posicoes: new Float32Array(3 * total), normais: new Int8Array(4 * total), cores: new Uint8Array(4 * total), tintas: new Float32Array(2 * total), indices: new Uint32Array(soma((m) => m.i.length)), esfera: [0, 0, 0, 0], quantas: malhas.length };
+/** As `pedras`, com as matrizes (16) e as tintas (3) de cada uma em sequência. */
+export function fundirPedras(pedras: readonly PedraAFundir[], matrizes: Float32Array, tintas: Float32Array): PedrasFundidas {
+  const moldes = pedras.map(moldeDe);
+  const soma = (de: (m: Molde) => number): number => moldes.reduce((q, m) => q + de(m), 0), total = soma((m) => m.v.length / 3);
+  const out: PedrasFundidas = { posicoes: new Float32Array(3 * total), normais: new Int8Array(4 * total), cores: new Uint8Array(4 * total), tintas: new Float32Array(2 * total), indices: new Uint32Array(soma((m) => m.i.length)), esfera: [0, 0, 0, 0], quantas: pedras.length };
   const nor = [0, 0, 0];
   let o = 0, w = 0;
-  for (const [i, malha] of malhas.entries()) {
-    const { v, n, c, i: faces } = moldeDe(malha), m = matrizes.subarray(i * 16, i * 16 + 16), nivel = tintas[i * 3 + 1], resto = 4 * tintas[i * 3] + tintas[i * 3 + 2];
+  for (const [i, molde] of moldes.entries()) {
+    const { v, n, c, i: faces } = molde, m = matrizes.subarray(i * 16, i * 16 + 16), nivel = tintas[i * 3 + 1], resto = 4 * tintas[i * 3] + tintas[i * 3 + 2];
     // A normal pela matriz da instância, como o shader: cada eixo pelo quadrado da escala dele.
     const [ex, ey, ez] = [0, 4, 8].map((k) => m[k] ** 2 + m[k + 1] ** 2 + m[k + 2] ** 2);
     for (const q of faces) out.indices[w++] = o + q;
