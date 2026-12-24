@@ -35,7 +35,7 @@ import { aguaComBordaEm, aguaFixaEm, alturaProcedural } from './relevo';
 import { pesosHabitat } from './habitat';
 import { LINHA_ARVORE_MONTANHA, pesoDaMontanha } from './montanha';
 import { biomaDaArvore, chanceDeArvore, porteNoAlto } from './flora_montanha';
-import { MAIOR_A_VELHA, MAIS_ARVORE, MATA_ZONAS, VELHA, arvoreDaZona, arvoresNaZona, velhasNaArea, zonaEm } from './mata_zonas';
+import { FORA_DA_MATA, MAIOR_A_VELHA, MAIS_ARVORE, MATA_ZONAS, VELHA, arvoreDaZona, arvoresNaZona, velhasNaArea, zonaEm } from './mata_zonas';
 import { porteDaArvore } from './porte';
 import { BASE_DA_F1, escolherArvoreF1, type EspecieF1 } from './flora_f1';
 
@@ -427,7 +427,8 @@ function vegetacaoNaArea(mapa: MapaGerado, semente: number, opcoes: OpcoesVegeta
       // como o hash é o mesmo, a mata reduzida é um SUBCONJUNTO da padrão (a
       // mesma célula que perdeu a árvore não ganha outra).
       let temArvore = false;
-      const zona = zonaEm(wx + 0.5, wz + 0.5, semente);
+      // A margem, o pântano e o campo ficam com as árvores deles.
+      const zona = celula.bioma === 'floresta' ? zonaEm(wx + 0.5, wz + 0.5, semente) : FORA_DA_MATA;
       const densidade = chanceDeArvore(DENSIDADE_ARVORE[celula.bioma] ?? 0, wx + 0.5, wz + 0.5, semente) * arvoresNaZona(zona);
       const probabilidade = densidade * fatorArvore;
       const acimaDaLinha =

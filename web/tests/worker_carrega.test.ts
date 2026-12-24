@@ -12,6 +12,10 @@ import { castelosNaArea } from '../src/sim/mapa/pedras_serra';
 import { prepararJanela, type DadosJanelaPreparados } from '../src/sim/mapa/preparo';
 import { MATA_ZONAS } from '../src/sim/mapa/mata_zonas';
 import { SERRA_VIVA } from '../src/sim/mapa/serra_viva';
+import { resumoDaFlora } from '../src/sim/flora_plano';
+import { floraDoJogo } from './apoio/flora';
+
+const RESUMO = resumoDaFlora(floraDoJogo());
 
 /**
  * B87: um ciclo de importação no preparo das janelas só aparece no pacote do
@@ -75,16 +79,17 @@ describe('o Worker do preparo', () => {
     expect(doLigado[0]).not.toBe(doLigado[1]);
   });
 
-  it('LC5: a MATA EM ZONAS chega ao Worker, que faz as mesmas árvores e a mesma grama da thread principal', () => {
+  it('LC5: a MATA EM ZONAS chega ao Worker, que faz as mesmas árvores, plantas e marcos e a mesma grama da thread principal', () => {
     const chunks = [[36, -52]] as const, [ox, oz] = [544, -864];
     const doLigado = [false, true].map((ligada) => {
       let dados: DadosJanelaPreparados | undefined;
       const escopo: { onmessage?: (ev: { data: unknown }) => void; postMessage: (m: { dados: DadosJanelaPreparados }) => void } = { postMessage: (m) => { dados = m.dados; } };
       new Function('self', codigo)(escopo);
+      escopo.onmessage!({ data: { resumoFlora: RESUMO } });
       escopo.onmessage!({ data: { serraViva: false, mataZonas: ligada } });
       escopo.onmessage!({ data: { id: 1, origemX: ox, origemZ: oz, semente: 20261130, chunks } });
       MATA_ZONAS.ligada = ligada;
-      const daqui = prepararJanela(ox, oz, 20261130, chunks, [], undefined, { estiloGrama: lerEstilo(estiloJson).chao }), resumo = (d: DadosJanelaPreparados): string => JSON.stringify([d.vegetacao.arvores, d.gramaChunks]);
+      const daqui = prepararJanela(ox, oz, 20261130, chunks, [], RESUMO, { estiloGrama: lerEstilo(estiloJson).chao }), resumo = (d: DadosJanelaPreparados): string => JSON.stringify([d.vegetacao.arvores, d.gramaChunks, d.floras!]);
       expect(resumo(dados!)).toBe(resumo(daqui));
       return resumo(daqui);
     });

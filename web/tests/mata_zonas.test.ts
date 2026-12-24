@@ -66,7 +66,6 @@ describe('LC5: a mata em zonas', () => {
       const soma = (f: (q: (typeof floras)[number]) => number): number => floras.reduce((t, q) => t + f(q), 0);
       return { arvores: d.vegetacao.arvores.length, frutos: soma((q) => q.flora.frutos.length), grupos: soma((q) => q.flora.grupos.length), abrigos: soma((q) => q.abrigos!.length) };
     });
-    console.info(s, x, z, JSON.stringify([hoje, zonas]));
     expect(zonas.arvores / hoje.arvores).toBeGreaterThan(0.88);
     expect(zonas.arvores / hoje.arvores).toBeLessThan(1.15);
     expect(zonas.frutos).toBeGreaterThan(0.95 * hoje.frutos);

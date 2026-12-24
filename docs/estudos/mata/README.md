@@ -47,7 +47,7 @@ Na clareira vivem os bichos do campo (borboleta, abelha, grilo), com o canto del
 
 ## O que não muda
 
-Densidade da grama; quantidade de árvore por área; fruto e abrigo; margem de rio, serra e montanha; e o mundo inteiro com a opção desligada.
+Densidade da grama; quantidade de árvore por área; fruto e abrigo no total da mata (o fruto muda de lugar: fica na borda, e há trecho com mais e trecho com menos); as árvores da margem, do pântano, da serra e da montanha; e o mundo inteiro com a opção desligada.
 
 ## O que falta
 

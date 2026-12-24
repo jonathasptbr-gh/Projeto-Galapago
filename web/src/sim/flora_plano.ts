@@ -1239,27 +1239,32 @@ export function planejarFlora(
     const chaoM = opcoes.alturaChao, doTronco = SUB_BOSQUE.find((s) => s.tipo === 'tronco_caido')!, caidos = malhasSub.get('tronco_caido') ?? [];
     for (const n of marcosNaArea(mapa.origem[0] + margem, mapa.origem[1] + margem, mapa.origem[0] + mapa.largura - margem, mapa.origem[1] + mapa.altura - margem, mapa.semente)) {
       const wx = Math.floor(n.x), wz = Math.floor(n.z);
+      if (dentroDePoi(vegetacao.pois, n.x, n.z) || aguaComBordaEm(n.x, n.z, mapa.semente).borda > -1.6 || noParedao(n.x, n.z) || (crs.length && fundoDeCratera(crs, n.x, n.z))) continue;
       if (n.motivo === 'tronco' && caidos.length) {
         const malha = antigaDaEspecie(varianteNoBloco(caidos, wx, wz, VARIANTES_POR_BLOCO.tronco_caido), n.x, n.z, vegetacao.arvores, 'floresta', asset);
-        const lugar = lugarNoChao(doTronco, malha, wx, wz, noChao);
-        if (!lugar || lugar.ponte) continue;
-        const { x, z, giro } = lugar, escala = lugar.escala * TRONCO_DO_MARCO * n.escala;
-        itens.push({ tipo: 'tronco_caido', malha, x, y: chaoM(x, z) - 0.02, z, giro, escala: [escala, escala, escala], cor: 0.82 + 0.18 * hash2(wx, wz, SAL_SUB_COR), sombra: true, caida: 'antiga' });
-        usadas.add(malha);
-        contagens.tronco_caido++;
-        subBosque++;
-      } else if (n.motivo === 'pedra' && asset.meshes[`${PREFIXO_PEDRA.calhau}_0`]) {
-        if (dentroDePoi(vegetacao.pois, n.x, n.z) || aguaComBordaEm(n.x, n.z, mapa.semente).borda > -1.6 || noParedao(n.x, n.z) || (crs.length && fundoDeCratera(crs, n.x, n.z))) continue;
+        const { x, z } = n, escala = (ESCALA_CAIDO[formaDaCaida(malha)] ?? 1) * 0.5 * (doTronco.escalaMin + doTronco.escalaMax) * TRONCO_DO_MARCO * n.escala;
+        // Deita no primeiro rumo em que não vira ponte; sem nenhum, o marco é a pedra.
+        const giro = Array.from({ length: 8 }, (_, q) => n.giro + (q * Math.PI) / 4).find((g) => !caidaSeriaPonte(malha, x, z, g, escala, mapa.semente, noChao.chaoSemSelos));
+        if (giro !== undefined) {
+          itens.push({ tipo: 'tronco_caido', malha, x, y: chaoM(x, z) - 0.02, z, giro, escala: [escala, escala, escala], cor: 0.82 + 0.18 * hash2(wx, wz, SAL_SUB_COR), sombra: n.escala === 1, caida: 'antiga' });
+          usadas.add(malha);
+          contagens.tronco_caido++;
+          subBosque++;
+          continue;
+        }
+      }
+      if (asset.meshes[`${PREFIXO_PEDRA.calhau}_0`]) {
         const rocha = rochaDaBeira(n.x, n.z, mapa.semente), h = (q: number): number => hash2(wx, wz, SAL_LIMO + 40 + q), desenho = 0, escala = n.escala * (0.85 + 0.45 * h(1));
         const por = (forma: FormaPedra, x: number, z: number, e: number, alto: number, giro: number, afunda: number, qual: number, solta: boolean): void => {
           const malha = `${PREFIXO_PEDRA[forma]}_${2 * qual + rocha}`;
-          itens.push({ tipo: 'rocha', malha, x, y: (solta ? pisoDaMiuda(chaoM, x, z) : chaoM(x, z)) - 0.02 - afunda, z, giro, escala: [e, e * alto, e], cor: 1, sombra: !solta && n.escala === 1, ...(solta ? { solta } : {}), tinta: tintaDaPedraDaAgua(rocha, { nivel: chaoM(x, z) + 0.6 * e, limo: 1 }) });
+          itens.push({ tipo: 'rocha', malha, x, y: (solta ? pisoDaMiuda(chaoM, x, z) : chaoM(x, z)) - 0.02 - afunda, z, giro, escala: [e, e * alto, e], cor: 1, sombra: !solta && n.escala === 1, ...(solta ? { solta } : {}), tinta: tintaDaPedraDaAgua(rocha, solta ? undefined : { nivel: chaoM(x, z) + 0.15 * e, limo: 1 }) });
           usadas.add(malha);
           contagens.rocha++;
           subBosque++;
         };
-        por('quebrada', n.x, n.z, escala, ALTO_DO_DESENHO[desenho], n.giro, 0.14 * escala, desenho, false);
-        for (const m of grupoDePedras(n.x, n.z, 0.75 * escala, mapa.semente, chaoM, (q) => h(10 + q))) if (!crs.length || !fundoDeCratera(crs, m.x, m.z)) por('calhau', m.x, m.z, m.escala, m.alto, m.giro, m.afunda, m.desenho, true);
+        por(n.escala === 1 ? 'quebrada' : 'calhau', n.x, n.z, escala, ALTO_DO_DESENHO[desenho], n.giro, 0.14 * escala, desenho, false);
+        // Só o marco do meio tem as miúdas em volta: elas entram na malha fundida, que faz sombra.
+        if (n.escala === 1) for (const m of grupoDePedras(n.x, n.z, 0.75 * escala, mapa.semente, chaoM, (q) => h(10 + q))) if (!crs.length || !fundoDeCratera(crs, m.x, m.z)) por('calhau', m.x, m.z, m.escala, m.alto, m.giro, m.afunda, m.desenho, true);
       }
     }
   }

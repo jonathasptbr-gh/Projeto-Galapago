@@ -69,6 +69,8 @@ function mostra(parada: ParadaDaMata, p: LugarDaMata, semente: number): boolean 
     : conta(-6, 1, 2.5) === 0 && (parada === 'borda' ? conta(2, 13, 7, baixa) >= 2 && conta(5, 16, 9, (a) => !baixa(a)) >= 2
       : parada !== 'velha' || conta(DA_VELHA - 2, DA_VELHA + 2, 2) > 0);
   if (!serve || !livre(arvores)) return false;
+  // O marco da clareira nasce no seco.
+  if (parada === 'clareira' && distanciaDaAguaDoRelevo(p.x + DO_MARCO * p.olhar[0], p.z + DO_MARCO * p.olhar[1], SECO, semente) < SECO) return false;
   MATA_ZONAS.ligada = false;
   try {
     return livre(arvoresEmVolta(p, semente, 4));

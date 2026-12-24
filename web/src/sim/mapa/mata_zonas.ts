@@ -48,11 +48,11 @@ const S_PISADA = 67061;
 
 export type Motivo = 'velha' | 'tronco' | 'pedra';
 type EspecieDaMata = Especie | EspecieF1;
-export interface No { x: number; z: number; /** 0: só o cruzamento das trilhas. */ raio: number; motivo: Motivo; dona: EspecieDaMata; companheira: EspecieDaMata; fruteira: EspecieDaMata; giro: number }
+export interface No { x: number; z: number; /** 0: só o cruzamento das trilhas. */ raio: number; motivo: Motivo; dona: EspecieDaMata; companheira: EspecieDaMata; fruteira: EspecieDaMata; giro: number; /** A trilha até o nó seguinte da linha e o da coluna existe? */ trilhas: readonly [boolean, boolean] }
 
-/** As donas do bosque e quanto cada uma sai; a companheira é a da mesma linha. */
+/** As donas do bosque e quanto cada uma sai; a companheira é a da mesma linha. As que dão fruto saem mais: a mata não perde comida. */
 const DONAS: ReadonlyArray<readonly [EspecieDaMata, EspecieDaMata, number]> = [
-  ['carvalho', 'tilia', 0.36], ['castanheiro', 'carvalho', 0.24], ['betula', 'carvalho', 0.16], ['tilia', 'castanheiro', 0.16], ['mata', 'carvalho', 0.08],
+  ['carvalho', 'tilia', 0.42], ['castanheiro', 'carvalho', 0.28], ['betula', 'carvalho', 0.13], ['tilia', 'castanheiro', 0.12], ['mata', 'carvalho', 0.05],
 ];
 
 const nos = new Map<number, No>();
@@ -74,6 +74,7 @@ export function noDaCelula(i: number, k: number, semente: number): No {
     x: a * COS - b * SEN, z: a * SEN + b * COS,
     raio: h(2) < CHANCE_CLAREIRA ? RAIO[0] + (RAIO[1] - RAIO[0]) * h(3) : 0,
     motivo: m < 0.4 ? 'velha' : m < 0.7 ? 'tronco' : 'pedra', dona, companheira, fruteira: doGrupo(6) < 0.55 ? 'macieira' : 'cerejeira', giro: h(7) * Math.PI * 2,
+    trilhas: [h(10) < CHANCE_TRILHA, h(11) < CHANCE_TRILHA],
   };
   nos.set(chave, no);
   return no;
@@ -96,13 +97,13 @@ export interface Zona {
   /** O nó mais perto, que dá as espécies do bosque. */
   no: No | null;
 }
-const FORA: Zona = { peso: 0, luz: 1, ceu: 1, clareira: 0, trilha: 0, no: null };
+export const FORA_DA_MATA: Zona = { peso: 0, luz: 1, ceu: 1, clareira: 0, trilha: 0, no: null };
 
 /** O último ponto lido: cada célula pergunta por ele uma vez para cada planta. */
-const ultimo = { x: Number.NaN, z: Number.NaN, mundo: Number.NaN, zona: FORA };
+const ultimo = { x: Number.NaN, z: Number.NaN, mundo: Number.NaN, zona: FORA_DA_MATA };
 /** A zona do ponto. */
 export function zonaEm(x: number, z: number, semente: number): Zona {
-  if (!MATA_ZONAS.ligada || !Number.isFinite(semente)) return FORA;
+  if (!MATA_ZONAS.ligada || !Number.isFinite(semente)) return FORA_DA_MATA;
   const mundo = chaveDoMundo(semente);
   if (ultimo.x === x && ultimo.z === z && ultimo.mundo === mundo) return ultimo.zona;
   Object.assign(ultimo, { x, z, mundo, zona: lerZona(x, z, semente) });
@@ -111,12 +112,12 @@ export function zonaEm(x: number, z: number, semente: number): Zona {
 
 function lerZona(x: number, z: number, semente: number): Zona {
   const monte = pesoDaMontanha(x, z, semente);
-  if (monte >= 0.3) return FORA;
+  if (monte >= 0.3) return FORA_DA_MATA;
   const { mata } = climaEm(x, z, semente), peso = smoothstep(MATA[0], MATA[1], mata) * (1 - smoothstep(0, 0.3, monte));
-  if (peso <= 0) return FORA;
+  if (peso <= 0) return FORA_DA_MATA;
   const s = sal(S_TORCE, semente), torto = (q: number): number =>
     TORCE[0] * (ruidoValor(x / 6.5, z / 6.5, s + q) - 0.5) + TORCE[1] * (ruidoValor(x / 1.9, z / 1.9, s + q + 1) - 0.5);
-  const px = x + torto(0), pz = z + torto(2), [i, k] = celulaDoNo(px, pz), sNo = sal(S_NO, semente);
+  const px = x + torto(0), pz = z + torto(2), [i, k] = celulaDoNo(px, pz);
   let clareira = 0, aberto = 0, trilha = Infinity, perto = Infinity, no: No | null = null;
   for (let b = k - 1; b <= k + 1; b++) for (let a = i - 1; a <= i + 1; a++) {
     const n = noDaCelula(a, b, semente), d = Math.hypot(px - n.x, pz - n.z);
@@ -125,8 +126,8 @@ function lerZona(x: number, z: number, semente: number): Zona {
       clareira = Math.max(clareira, 1 - smoothstep(n.raio - 1.2, n.raio + 0.4, d));
       aberto = Math.max(aberto, 1 - smoothstep(n.raio - 1, n.raio + BORDA, d));
     }
-    if (a <= i && hash2(a, b, sNo + 10) < CHANCE_TRILHA) { const o = noDaCelula(a + 1, b, semente); trilha = Math.min(trilha, distAoSegmento(px, pz, n.x, n.z, o.x, o.z)); }
-    if (b <= k && hash2(a, b, sNo + 11) < CHANCE_TRILHA) { const o = noDaCelula(a, b + 1, semente); trilha = Math.min(trilha, distAoSegmento(px, pz, n.x, n.z, o.x, o.z)); }
+    if (a <= i && n.trilhas[0]) { const o = noDaCelula(a + 1, b, semente); trilha = Math.min(trilha, distAoSegmento(px, pz, n.x, n.z, o.x, o.z)); }
+    if (b <= k && n.trilhas[1]) { const o = noDaCelula(a, b + 1, semente); trilha = Math.min(trilha, distAoSegmento(px, pz, n.x, n.z, o.x, o.z)); }
   }
   const caminho = (1 - smoothstep(TRILHA[0], TRILHA[1], trilha)) * (1 - clareira);
   const ceu = Math.max(aberto, 0.55 * (1 - smoothstep(ORLA[0], ORLA[1], mata)));
@@ -135,12 +136,11 @@ function lerZona(x: number, z: number, semente: number): Zona {
 
 const mistura = (peso: number, f: number): number => 1 + peso * (f - 1);
 
-/** Quantas vezes a chance de árvore do bioma vale na zona: nenhuma na relva e na trilha, mais no bosque. A média da mata fica em 1. */
-export const MAIS_ARVORE = 1.2;
-const NA_BORDA = 1.2;
+/** Quantas vezes a chance de árvore do bioma vale na zona: nenhuma na relva e na trilha, mais no resto. A média da mata fica em 1. */
+export const MAIS_ARVORE = 1.18;
 export function arvoresNaZona(q: Zona): number {
   if (q.peso <= 0) return 1;
-  return mistura(q.peso, q.clareira > 0.1 || q.trilha > 0.4 ? 0 : MAIS_ARVORE + (NA_BORDA - MAIS_ARVORE) * smoothstep(0.05, 0.4, q.luz));
+  return mistura(q.peso, q.clareira > 0.1 || q.trilha > 0.4 ? 0 : MAIS_ARVORE);
 }
 
 /** A luz (0..1) a partir da qual a árvore é das que gostam de sol: as pequenas. */
@@ -155,7 +155,7 @@ export function arvoreDaZona(q: Zona, wx: number, wz: number, semente: number): 
   const s = sal(S_ARVORE, semente), u = hash2(wx, wz, s + 1), quadra = hash2(Math.floor(wx / 16), Math.floor(wz / 16), s + 2);
   if (hash2(wx, wz, s) >= q.peso) return null;
   // Quem acompanha a dona vem em quadras do tamanho do chunk: a mata mistura, e cada chunk desenha poucas espécies.
-  if (q.luz > DA_BORDA) return { especie: quadra < 0.8 ? q.no.fruteira : 'arvoreta', portes: PORTE_BORDA };
+  if (q.luz > DA_BORDA) return { especie: quadra < 0.9 ? q.no.fruteira : 'arvoreta', portes: PORTE_BORDA };
   return { especie: quadra < 0.3 && u < 0.5 ? q.no.companheira : q.no.dona, portes: PORTE_BOSQUE };
 }
 
@@ -175,11 +175,11 @@ export function chaoDaZona(planta: PlantaDoChao, x: number, z: number, semente: 
   if (q.peso <= 0) return 1;
   if (q.trilha > 0.4) return 1 - q.peso;
   const sombra = 1 - smoothstep(0.1, 0.45, q.luz), borda = smoothstep(0.15, 0.4, q.luz) * (1 - q.clareira);
-  const f = planta === 'samambaia' ? 5.5 * sombra * umidoNoBosque(x, z, semente)
+  const f = planta === 'samambaia' ? 4.2 * sombra * umidoNoBosque(x, z, semente)
     : planta === 'sub_bosque' ? 1.5 * sombra * (1 - 0.6 * umidoNoBosque(x, z, semente))
       : planta === 'galho' ? 1.4 * sombra
         : planta === 'miuda' ? 0.7 + 0.6 * borda
-          : 1.4 + 1.5 * borda - 1.3 * q.clareira;
+          : 1.25 + 1.5 * borda - 1.15 * q.clareira;
   return mistura(q.peso, f);
 }
 
@@ -200,6 +200,9 @@ const GRADE = 0.8;
 type Capim = readonly [porte: number, tom: number, flor: number];
 const nosDoCapim = new Map<number, Capim>();
 let mundoDoCapim = Number.NaN;
+const NEUTRO: Capim = [1, 0, 1];
+/** Os quatro nós da última leitura. */
+const quatro = { i: Number.NaN, k: Number.NaN, mundo: Number.NaN, a: NEUTRO, b: NEUTRO, c: NEUTRO, d: NEUTRO };
 
 /** O tom do capim no fundo do bosque (`grama_view`): até -1, musgo escuro; daí a -2, folha morta; e o da trilha, acima de 2: terra batida. */
 const CHAO_DE_MUSGO = -1.4;
@@ -208,13 +211,13 @@ const TERRA_BATIDA = 3.2;
 
 function capimNoPonto(x: number, z: number, semente: number): Capim {
   const q = zonaEm(x, z, semente);
-  if (q.peso <= 0) return [1, 0, 1];
+  if (q.peso <= 0) return NEUTRO;
   const borda = smoothstep(0.1, 0.35, q.luz) * (1 - q.clareira);
   // O capim cresce alto na beira da clareira, em tufos, e é baixo na sombra e na trilha.
   const s = sal(S_PISADA, semente), beira = smoothstep(0.6, 0.8, q.ceu) * (1 - smoothstep(0.6, 1, q.clareira)) * smoothstep(0.35, 0.6, ruidoValor(x / 2.6, z / 2.6, s));
   // A trilha se perde no capim e reaparece adiante.
   const pisada = q.trilha * smoothstep(0.22, 0.36, ruidoValor(x / 6, z / 6, s + 1));
-  const porte = (0.72 + 0.3 * borda + 0.2 * q.clareira + 0.9 * beira) * (1 - 0.6 * pisada);
+  const porte = (0.72 + 0.3 * borda + 0.2 * q.clareira + 0.75 * beira) * (1 - 0.6 * pisada);
   // Na sombra, musgo onde é úmido e folha morta onde é seco; ao sol, claro; a trilha, palha pisada.
   const chao = (CHAO_DE_FOLHA + (CHAO_DE_MUSGO - CHAO_DE_FOLHA) * umidoNoBosque(x, z, semente)) * (1 - smoothstep(0.05, 0.4, q.ceu));
   const tom = (chao + 0.12 * q.clareira) * (1 - pisada) + TERRA_BATIDA * pisada;
@@ -227,13 +230,18 @@ function doCapim(qual: 0 | 1 | 2, x: number, z: number, semente: number): number
   const mundo = chaveDoMundo(semente);
   if (mundo !== mundoDoCapim || nosDoCapim.size > 120_000) { nosDoCapim.clear(); mundoDoCapim = mundo; }
   const u = x / GRADE, v = z / GRADE, i = Math.floor(u), k = Math.floor(v), fx = u - i, fz = v - k;
-  const no = (a: number, b: number): number => {
-    const chave = a * 1048576 + b;
-    let c = nosDoCapim.get(chave);
-    if (!c) nosDoCapim.set(chave, c = capimNoPonto(a * GRADE, b * GRADE, semente));
-    return c[qual];
-  };
-  return (no(i, k) * (1 - fx) + no(i + 1, k) * fx) * (1 - fz) + (no(i, k + 1) * (1 - fx) + no(i + 1, k + 1) * fx) * fz;
+  // As lâminas vêm em ordem: a seguinte costuma cair entre os mesmos quatro nós.
+  if (quatro.i !== i || quatro.k !== k || quatro.mundo !== mundo) {
+    const no = (a: number, b: number): Capim => {
+      const chave = a * 1048576 + b;
+      let c = nosDoCapim.get(chave);
+      if (!c) nosDoCapim.set(chave, c = capimNoPonto(a * GRADE, b * GRADE, semente));
+      return c;
+    };
+    Object.assign(quatro, { i, k, mundo, a: no(i, k), b: no(i + 1, k), c: no(i, k + 1), d: no(i + 1, k + 1) });
+  }
+  const { a, b, c, d } = quatro;
+  return (a[qual] * (1 - fx) + b[qual] * fx) * (1 - fz) + (c[qual] * (1 - fx) + d[qual] * fx) * fz;
 }
 
 /** Quantas vezes a grama cresce na zona. */
