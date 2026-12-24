@@ -189,7 +189,7 @@ Sem edição, nada se grava. Falha do armazenamento só avisa no console.
 **Save de versão mais nova** é recusado e fica protegido: esta versão não grava por cima. **Save de gerador antigo** perde as edições, porque o chão sob elas mudou.
 
 **Armadilhas:**
-- Montar os chunks no quadro do selo trava o jogo; o atraso é de propósito e a nuvem o cobre.
+- Montar os chunks no quadro do selo trava o jogo; o atraso é de propósito e a nuvem o cobre. Os chunks de um tiro trocam juntos; o 2º tiro num deles segura os outros (`tirarDaFila`), senão a cratera aparece cortada na divisa.
 - O chunk refeito pela cratera tem a grama plantada numa região só dele (`gramaPorChunk`); no streaming, o lote é plantado junto. Misturar os dois modos espelha outros cartões.
 
 ## Nuvem da cratera

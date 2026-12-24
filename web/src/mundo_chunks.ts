@@ -927,11 +927,24 @@ export interface ChunkRefeito<C = ChunkCena> {
   readonly velho: C;
   readonly novo: C & { passoJob(): boolean };
   /** Os chunks do mesmo tiro trocam juntos (sem meia cratera com a borda do chunk). */
-  readonly lote: number;
+  lote: number;
   /** O novo terminou de montar (espera os outros do lote). */
   pronto?: boolean;
   /** M-L6: os dados do Worker ainda não chegaram: o novo não monta. */
   espera?: () => boolean;
+}
+
+/**
+ * B32: um selo novo pega o chunk `chave` que ainda montava: ele sai da fila (é
+ * devolvido, para o descarte) e os outros do tiro dele passam a esperar o tiro
+ * novo, `lote`. Trocando antes, mostrariam a 1ª cratera cortada na divisa.
+ */
+export function tirarDaFila<C>(fila: Array<ChunkRefeito<C>>, chave: string, lote: number): ChunkRefeito<C> | null {
+  const i = fila.findIndex((r) => r.chave === chave);
+  if (i < 0) return null;
+  const [antigo] = fila.splice(i, 1);
+  for (const r of fila) if (r.lote === antigo.lote) r.lote = lote;
+  return antigo;
 }
 
 /** O que uma passada da fila de chunks refeitos fez. */
@@ -2299,11 +2312,8 @@ export async function construirCenaJanela(
       if (!velho) continue;
       const x0 = cx * TAMANHO_CHUNK, z0 = cz * TAMANHO_CHUNK;
       // Um novo deste chunk ainda montando fica velho também: sai da fila.
-      const i = filaRefeitos.findIndex((r) => r.chave === chave);
-      if (i >= 0) {
-        const [antigo] = filaRefeitos.splice(i, 1);
-        filaDescarte.push({ passos: antigo.novo.passosDescarte(), proximo: 0 });
-      }
+      const antigo = tirarDaFila(filaRefeitos, chave, lote);
+      if (antigo) filaDescarte.push({ passos: antigo.novo.passosDescarte(), proximo: 0 });
       // B13 (2026-12-14): fora do campo da janela atual, o chunk que a janela
       // em preparo usa é refeito com o campo dela (já com o selo); antes ficava
       // com a normal da divisa velha até ser despejado.
