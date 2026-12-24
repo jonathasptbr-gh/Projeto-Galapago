@@ -6,6 +6,7 @@ import { comBiomasRelevo } from '../src/terreno_relevo_view';
 import { compilar } from './apoio/shader';
 import { MONTANHA, primeiraMontanha } from '../src/sim/mapa/montanha';
 import { TAMANHO_CHUNK } from '../src/sim/mapa/campo';
+import { serraEm } from '../src/sim/mapa/serra';
 import { alturaJogoEm, campoDoJogo, inclinacaoJogoEm } from '../src/sim/mapa/altura_jogo';
 import { buffersDoLote, gramaDoChunk, gramaDosChunks } from '../src/sim/mapa/grama_chunk';
 import { CARTAO_PEDRA, VARIANTES_CARTAO_PEDRA, pedraSoltaEm, pedrasDoChunk, type CobrePedra, type LotePedras } from '../src/sim/mapa/chao_pedras';
@@ -269,12 +270,15 @@ describe('MA3b: chão de pedras', () => {
 
   });
 
-  it('com a MONTANHA desligada não há pedra nenhuma', () => {
+  it('no campo, sem montanha nem serra, não há pedra nenhuma', () => {
     MONTANHA.ligada = false;
     try {
-      for (const [cx, cz] of chunksDe(42)) {
+      const noCampo: [number, number][] = [];
+      for (let cx = -20; cx < 20; cx++) for (let cz = -4; cz < 4; cz++) if ([0, 8, 16].every((a) => [0, 8, 16].every((b) => serraEm(cx * 16 + a, cz * 16 + b, 42) === 0))) noCampo.push([cx, cz]);
+      expect(noCampo.length).toBeGreaterThan(8);
+      for (const [cx, cz] of noCampo.slice(0, 8)) {
         expect(gramaDoChunk(cx, cz, 42).pedras).toBeUndefined();
-        expect(pedrasDoChunk(cx, cz, 42, null, [], TUDO)).toBeNull();
+        expect(pedrasDoChunk(cx, cz, 42, null)).toBeNull();
       }
     } finally {
       MONTANHA.ligada = true;

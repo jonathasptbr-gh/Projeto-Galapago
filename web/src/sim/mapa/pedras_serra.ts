@@ -6,17 +6,15 @@
 import { coroaDoCastelo } from './bancadas_serra';
 import { elevacao, sal } from './campo';
 import { clareirasPerto } from './clareiras';
-import { MONTANHA, chaveDoMundo, pesoDaMontanha } from './montanha';
+import { chaveDoMundo, pesoDaMontanha } from './montanha';
 import { seloTocaArea, type EdicaoRelevo } from './edicao_relevo';
-import { distanciaDaAguaDoRelevo, granitoDoRelevo } from './relevo';
+import { distanciaDaAguaDoRelevo } from './relevo';
 import { hash2 } from './ruido';
 import { rumoDoVento } from './serra';
 
 export interface VaoDoCastelo {
   x: number;
   z: number;
-  /** Granito (0) ou rocha em camadas (1). */
-  rocha: 0 | 1;
   /** Os círculos que barram. */
   pes: ReadonlyArray<{ x: number; z: number; raio: number; altura: number }>;
 }
@@ -95,8 +93,6 @@ export function castelosNaArea(x0: number, z0: number, x1: number, z1: number, s
 
 type Chao = (x: number, z: number) => number;
 
-const rochaEm = (x: number, z: number, semente: number): 0 | 1 => (MONTANHA.ligada && granitoDoRelevo(x, z, semente) > 0.5 ? 0 : 1);
-
 /** Quanto do raio do bloco alto é o círculo que barra. */
 const NO_PE = 0.86;
 /** A cratera (qualquer das `crs`) tirou o bloco deste pé? A mesma conta de `lajesDoChunk`. */
@@ -113,7 +109,7 @@ export const peTirado = (crs: readonly EdicaoRelevo[], p: { x: number; z: number
 export function vaosDosCastelos(x0: number, z0: number, x1: number, z1: number, semente: number, chao: Chao): VaoDoCastelo[] {
   if (!Number.isFinite(semente)) return [];
   return castelosNaArea(x0, z0, x1, z1, semente).filter((c) => c.x >= x0 && c.x < x1 && c.z >= z0 && c.z < z1).map((c) => ({
-    x: c.x, z: c.z, rocha: rochaEm(c.x, c.z, semente),
+    x: c.x, z: c.z,
     pes: coroaDoCastelo(c, semente).filter((l) => l.barra).map((l) => ({ x: l.x, z: l.z, raio: NO_PE * l.raio, altura: l.a * l.x + l.b * l.z + l.c - chao(l.x, l.z) })),
   }));
 }

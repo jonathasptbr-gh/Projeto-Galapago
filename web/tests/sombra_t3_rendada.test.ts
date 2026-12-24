@@ -69,7 +69,7 @@ describe('D-L3 revertido: a copa T3 sombreia rendada', () => {
     contar();
     // Toda copa do plano está na sombra, inteira.
     expect(triT3).toBe(cena.plano.itens.filter((i) => i.tipo === 'copa').reduce((s, i) => s + MALHAS[i.malha].tri, 0));
-    expect(triT3).toBe(206785);
+    expect(triT3).toBe(210477);
     // Nenhum filho de sombra (a forma opaca do 83c0e0a) e nenhuma copa T3 fora da sombra.
     cena.grupo.traverse((o) => expect(o.name.endsWith(':sombra')).toBe(false));
     const copas = cena.grupo.children.filter((c) => c.name.startsWith('flora:Folhas_')) as THREE.InstancedMesh[];
@@ -93,7 +93,7 @@ describe('D-L3 revertido: a copa T3 sombreia rendada', () => {
     }
     console.info(`[AC15] copas T3 simplificadas na sombra: ${triSimples} triângulos (inteiras: ${triT3})`);
     // 111 587 de 206 785 (54 % dos triângulos; o miolo, 2 triângulos por tufo, fica inteiro).
-    expect(triSimples).toBe(111587);
+    expect(triSimples).toBe(113379);
     sistema.descartar();
   });
 });

@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { MONTANHA, LINHA_ARVORE_MONTANHA, primeiraMontanha, somaDaMontanha } from '../src/sim/mapa/montanha';
 import { alturaJogoEm } from '../src/sim/mapa/altura_jogo';
 import { gerarJanela } from '../src/sim/mapa/janela';
+import { arvoreNaSerra, serraEm } from '../src/sim/mapa/serra';
 import { gerarVegetacao } from '../src/sim/mapa/vegetacao';
 import { biomaDaArvore, biomaDaMoita, chanceDeArvore, folhaLargaNoAlto, moitaNoAlto, porteNoAlto, tortaPeloVento } from '../src/sim/mapa/flora_montanha';
 import { planejarFlora, resumoDaFlora } from '../src/sim/flora_plano';
@@ -72,8 +73,11 @@ describe('MA3: os andares da montanha', () => {
     expect(Math.hypot(sx, sz) / tortas).toBeGreaterThan(0.8);
   });
 
-  it('desligada, nada muda: a mesma chance, o mesmo tamanho, árvore reta', () => {
-    const m = primeiraMontanha(42);
+  it('desligada, o lugar dela é serra comum, e no campo nada muda: a mesma chance, o mesmo tamanho, árvore reta', () => {
+    const monte = primeiraMontanha(42);
+    expect(chanceDeArvore(0.035, monte.x, monte.z, 42)).toBe(arvoreNaSerra(0.035, monte.x, monte.z, 42));
+    const m = { x: monte.x, z: monte.z };
+    while (serraEm(m.x, m.z, 42) > 0) m.x += 4;
     expect(chanceDeArvore(0.035, m.x, m.z, 42)).toBe(0.035);
     expect([porteNoAlto(m.x, m.z, 42), moitaNoAlto(m.x, m.z, 42), folhaLargaNoAlto(m.x, m.z, 42)]).toEqual([1, 1, 1]);
     expect(tortaPeloVento(m.x, m.z, 42)).toBeNull();

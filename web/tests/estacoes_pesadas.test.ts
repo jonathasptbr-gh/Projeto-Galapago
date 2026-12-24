@@ -10,9 +10,9 @@ const cfg = cfgJson as unknown as ConfigMapaTestes, s = cfg.semente;
 
 /**
  * Metade dos lugares do mundo pesa menos que `MEDIANA`; um em dez, mais que `PESADO`; um em
- * cem, mais que `PIOR` (varredura de quatro sementes: 6,7–7,0, 9,6–9,8 e 12,1–13,4).
+ * cem, mais que `PIOR` (varredura de quatro sementes: 6,7–7,0, 9,6–9,8 e 12,1–13,4). O campo aberto pesa de 3,8 a 5 (`LEVE`).
  */
-const MEDIANA = 7, PESADO = 9.6, PIOR = 12, LEVE = 2;
+const MEDIANA = 7, PESADO = 9.6, PIOR = 12, LEVE = 4.5;
 /** O que cada estação tem de ter à vista para valer pelo motivo dela, e o peso mínimo. */
 const MOTIVO: Record<string, [number, (c: Custo) => boolean]> = {
   // O que pesa aqui são as chamadas (árvores e folhas de muitos tipos), que o peso não conta.

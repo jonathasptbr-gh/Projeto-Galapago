@@ -15,6 +15,7 @@ import { gerarVegetacao, type VegetacaoMapa } from '../src/sim/mapa/vegetacao';
 import { DENSIDADE_ARVORES_JOGO } from '../src/sim/mapa/preparo';
 import { alturaJogoEm } from '../src/sim/mapa/altura_jogo';
 import { aguaComBordaEm } from '../src/sim/mapa/relevo';
+import { moitaDoAbrigo } from '../src/sim/mapa/zonas_serra';
 import { planejarFlora, resumoDaFlora, type ItemFlora, type PlanoFlora } from '../src/sim/flora_plano';
 import { criarMateriaisFlora, FORMAS_F2 } from '../src/flora_detalhada';
 import { criarFolhagem } from '../src/folhagem_view';
@@ -136,7 +137,8 @@ describe('item 3 — a regra no mapa', () => {
 
   it.each(JANELAS)('semente %i em (%i, %i): nicho, fora da água e da clareira, teto por chunk', (s, x, z) => {
     const { mapa, veg, plano: p } = janela(s, x, z);
-    const itens = arbustos(p);
+    // Na serra quem escolhe a moita é o abrigo do degrau (`serra.test.ts`), não o nicho.
+    const itens = arbustos(p).filter((it) => !moitaDoAbrigo(Math.floor(it.x), Math.floor(it.z), s));
     expect(itens.length).toBeGreaterThan(30);
     const porBloco = new Map<string, Set<string>>();
     for (const it of itens) {

@@ -1283,7 +1283,7 @@ export function planejarFlora(
   if (densidadeSub > 0 && opcoes.alturaChao && Number.isFinite(mapa.semente)) {
     const chaoS = opcoes.alturaChao, x0 = mapa.origem[0] + margem, z0 = mapa.origem[1] + margem, x1 = mapa.origem[0] + mapa.largura - margem, z1 = mapa.origem[1] + mapa.altura - margem;
     for (const v of vaos) {
-      const malha = `${PREFIXO_PEDRA.laje}_${v.rocha}`;
+      const malha = `${PREFIXO_PEDRA.laje}_1`;
       if (v.x < x0 || v.x >= x1 || v.z < z0 || v.z >= z1 || !asset.meshes[malha]) continue;
       if (dentroDePoi(vegetacao.pois, v.x, v.z) || (crs.length && fundoDeCratera(crs, v.x, v.z))) continue;
       // Enterrada: só leva o abrigo e os círculos que barram.

@@ -128,11 +128,11 @@
     {
       "id": "campo",
       "rotulo": "CAMPO ABERTO (LEVE)",
-      "x": 633,
-      "z": -347,
+      "x": 276,
+      "z": -534,
       "yaw": 1.571,
       "cena": { "clima": "limpo", "mes": 1, "hora": 10 },
-      "por_que": "a referência: grama e touceiras de urze, sem árvore nem água",
+      "por_que": "a referência: campo de grama, sem árvore nem água",
       "esperado": { "chamadas": 120, "triangulos": 268000 },
       "leve": true
     }
