@@ -42,7 +42,7 @@
       "z": 275,
       "yaw": 0,
       "cena": { "clima": "limpo", "mes": 1, "hora": 10 },
-      "por_que": "montanha: queda, espuma, rochas e formações",
+      "por_que": "montanha: queda, espuma e rochas",
       "esperado": { "chamadas": 140, "triangulos": 335000 }
     },
     {
@@ -157,7 +157,7 @@
       "gpu": [
         {
           "estacao": "encosta",
-          "etapas": [ "rochas", "agua", "sombra", "chao", "chao-pedras", "formacoes", "grama", "copas", "agua-movimento", "agua-contato", "plantas", "zoom-perto", "camera-proxima" ]
+          "etapas": [ "rochas", "agua", "sombra", "chao", "chao-pedras", "grama", "copas", "agua-movimento", "agua-contato", "plantas", "zoom-perto", "camera-proxima" ]
         },
         {
           "estacao": "margem",
