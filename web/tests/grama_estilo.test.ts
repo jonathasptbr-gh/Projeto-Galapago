@@ -16,6 +16,8 @@ import {
 import { buffersDoLote, gramaDosChunks, quenteNoLugar } from '../src/sim/mapa/grama_chunk';
 import { tomDosMontes } from '../src/sim/mapa/grama_alta';
 import { criarSistemaGrama } from '../src/grama_view';
+import { MATA_ZONAS } from '../src/sim/mapa/mata_zonas';
+import { materiaisDaGrama } from './apoio/grama';
 import { compilar } from './apoio/shader';
 
 /**
@@ -290,6 +292,25 @@ describe('L2.3 — estilo da grama por instância', () => {
     for (let b = 0; b < 3; b++) expect(r.cortes[b + 1]).toBeGreaterThanOrEqual(r.cortes[b]);
     expect(r.cortes[2]).toBe(r.cortes[1]);
     expect(r.sumiram + r.n).toBe(5);
+  });
+
+  it('LC5: a conta do chão do bosque só entra na grama com a MATA EM ZONAS ligada', () => {
+    const mats = (ligada: boolean): THREE.Material[] => {
+      MATA_ZONAS.ligada = ligada;
+      const { cartoes, tufos } = materiaisDaGrama(criarSistemaGrama({}, superficieJson));
+      return [cartoes, tufos];
+    };
+    try {
+      for (const m of mats(false)) expect(m.defines ?? {}).not.toHaveProperty('MATA_EM_ZONAS');
+      for (const m of mats(true)) {
+        expect(m.defines).toHaveProperty('MATA_EM_ZONAS');
+        const [, com, sem] = compilar(m).fragmentShader.match(/#ifdef MATA_EM_ZONAS\n([^#]*)#else\n([^#]*)#endif/)!;
+        expect(com).toContain('-vQuente');
+        expect(sem.trim()).toBe('corPintada *= mix(vec3(1.0), estiloTinta(vQuente), uGramaMatiz);');
+      }
+    } finally {
+      MATA_ZONAS.ligada = false;
+    }
   });
 
   it('a vista: geometria por malha com os MESMOS atributos de forma + aEstilo, o programa o lê, dispose sem soltar a forma', () => {
