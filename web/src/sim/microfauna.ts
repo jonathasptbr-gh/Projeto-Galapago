@@ -108,8 +108,8 @@ const LEITURAS_DA_FUGA = 60, LEITURAS_NO_SUSTO = 12;
 const DESVIA_S = 0.4;
 /** Quantos desvios seguidos ele tenta antes de disparar por um lado, por quanto tempo (s) não muda de ideia nisso, e com quanto (s) sem desvio a conta recomeça. */
 const DESVIOS_SEGUIDOS = 2, DISPARA_S = 1, SOSSEGO_S = 2;
-/** R25: quantos mapas de fuga ficam guardados. */
-const MAPAS_DE_FUGA = 48;
+/** R25: quantos mapas de fuga ficam guardados (mais que os peixes do anel), e quantos peixes vão embora por rodada. */
+const MAPAS_DE_FUGA = 96, PEIXES_QUE_VAO = 4;
 
 /** B51d: os números do peixe no rio. */
 export function defsPeixeRio(defs: DefsMicro = DEFS_MICRO): PeixeRio {
@@ -582,6 +582,7 @@ export class Microfauna {
     desejados.sort((a, b) => a.d - b.d);
     const ficam = new Set<string>();
     for (const { b } of desejados.slice(0, teto)) ficam.add(b.id);
+    let vao = 0;
     for (const [id, b] of this.bichos) {
       if (b.teste) {
         if (Math.hypot(b.x - x, b.z - z) > r) this.bichos.delete(id);
@@ -598,7 +599,13 @@ export class Microfauna {
       }
       // O que está fugindo termina a fuga; o resto sai se a regra não o quer mais (com o anel inteiro lido).
       if (!completo || b.saindo || b.estado === 'fugindo') continue;
-      if (this.aVista(b.x, b.z) && (b.esp !== 'peixe' || m.prof(b.x, b.z) > MOLHADO) && (b.estado === 'livre' || b.buraco)) this.irEmbora(b, m);
+      if (b.esp === 'peixe' && this.aVista(b.x, b.z) && m.prof(b.x, b.z) > MOLHADO) {
+        // (poucos por vez; o recém-escondido acaba de se apagar no esconderijo)
+        if (b.estado === 'escondido') b.saindo = true;
+        else if (vao++ < PEIXES_QUE_VAO) this.irEmbora(b, m);
+        continue;
+      }
+      if (this.aVista(b.x, b.z) && b.esp !== 'peixe' && (b.estado === 'livre' || b.buraco)) this.irEmbora(b, m);
       else this.bichos.delete(id);
     }
     if (this.relidas.size) this.mudarDeLugar(desejados, m);
@@ -925,7 +932,7 @@ export class Microfauna {
       // Quem vai embora se apaga no fim: a nuvem e a cigarra onde estão, o buraco com o rato já dentro, o sapo que ficou no seco.
       const apaga = b.der ? b.abrigo || b.saindo : b.saindo && (b.estado === 'escondido' || b.esp === 'sapo' && b.estado === 'livre');
       b.alfa = apaga ? Math.max(0, b.alfa - dt / APAGA_S) : Math.min(1, b.alfa + dt / APAGA_S);
-      if (b.saindo && apaga && (b.alfa <= 0 || b.estado === 'escondido' && !b.buraco)) {
+      if (b.saindo && apaga && (b.alfa <= 0 || b.estado === 'escondido' && !b.buraco && b.esp !== 'peixe')) {
         this.bichos.delete(b.id);
         continue;
       }
@@ -1132,13 +1139,13 @@ export class Microfauna {
    * nenhum, para longe (`sim/fuga_peixe`). `cercado`: dispara por um lado.
    */
   private fugaDoPeixe(b: Bicho, de: { x: number; z: number }, m: MundoMicro, cercado = false): void {
+    b.medo = { x: de.x, z: de.z };
     // (no seco, primeiro a água)
     if (m.prof(b.x, b.z) <= MOLHADO) {
       this.sairDoSeco(b, m);
       return;
     }
     const f = this.mapaDaFuga(b, m);
-    b.medo = { x: de.x, z: de.z };
     // (o susto antes de a água toda estar lida: lê mais um pouco, usa o que há e escolhe de novo com ela inteira)
     if (f.busca) this.leiturasQueSobram = this.lerFuga(f, this.leiturasQueSobram + LEITURAS_NO_SUSTO) - LEITURAS_NO_SUSTO;
     const fuga = cercado ? { rota: disparar(f.mapa, m, b, de), onde: null }
