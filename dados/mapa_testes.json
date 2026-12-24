@@ -8,12 +8,12 @@
     {
       "id": "outono",
       "rotulo": "OUTONO NA MATA",
-      "x": -563,
-      "z": 757,
-      "yaw": 0,
+      "x": -355,
+      "z": 567,
+      "yaw": 1.571,
       "cena": { "clima": "nublado", "mes": 2, "dia": 20, "hora": 10 },
       "por_que": "folhas no chão, muitas copas, salgueiros e sub-bosque, com um pouco de pedra e água: o quadro com mais chamadas da varredura",
-      "esperado": { "chamadas": 240, "triangulos": 505000 }
+      "esperado": { "chamadas": 195, "triangulos": 450000 }
     },
     {
       "id": "mata",
@@ -38,12 +38,12 @@
     {
       "id": "encosta",
       "rotulo": "ENCOSTA COM CACHOEIRA",
-      "x": -535,
-      "z": 365,
-      "yaw": 4.712,
+      "x": -531,
+      "z": 275,
+      "yaw": 0,
       "cena": { "clima": "limpo", "mes": 1, "hora": 10 },
       "por_que": "montanha: queda, espuma, rochas e formações",
-      "esperado": { "chamadas": 205, "triangulos": 335000 }
+      "esperado": { "chamadas": 140, "triangulos": 335000 }
     },
     {
       "id": "pedras",
@@ -53,7 +53,7 @@
       "yaw": 1.571,
       "cena": { "clima": "limpo", "mes": 1, "hora": 10 },
       "por_que": "montanha: cascalho e pedra no chão, salgueiros e água",
-      "esperado": { "chamadas": 160, "triangulos": 315000 }
+      "esperado": { "chamadas": 150, "triangulos": 355000 }
     },
     {
       "id": "alto",
@@ -63,17 +63,17 @@
       "yaw": 1.571,
       "cena": { "clima": "limpo", "mes": 1, "hora": 10 },
       "por_que": "montanha: cascalho e pedra no chão, salgueiros e água, no mais pesado deles",
-      "esperado": { "chamadas": 215, "triangulos": 385000 }
+      "esperado": { "chamadas": 165, "triangulos": 305000 }
     },
     {
       "id": "urze",
       "rotulo": "URZE DA MONTANHA",
-      "x": -547,
-      "z": 429,
-      "yaw": 1.571,
+      "x": -625,
+      "z": 585,
+      "yaw": 0,
       "cena": { "clima": "limpo", "mes": 1, "hora": 10 },
-      "por_que": "o tapete de urze mais pesado: quase 200 touceiras na tela sobre a grama cheia",
-      "esperado": { "chamadas": 150, "triangulos": 365000 }
+      "por_que": "o tapete de urze mais pesado: cerca de 170 touceiras na tela sobre a grama cheia",
+      "esperado": { "chamadas": 125, "triangulos": 360000 }
     },
     {
       "id": "lago",

@@ -2052,6 +2052,7 @@ const mundoCena: MundoCenaView = {
   // LC8: a sombra da mata e a grama da montanha escolhem a flor.
   sombra: (x, z) => (mapaJanela ? sombraNaZona(mataEm(x, z, mapaJanela.semente), x, z, mapaJanela.semente) : 0),
   clareira: relvaDaMata,
+  relogio: () => performance.now(),
   gramado: (x, z) => {
     // A do Worker primeiro: a conta aqui lê a rocha a frio.
     const relva = mapaJanela && relvaDoMapa.get(mapaJanela), pronta = mapaJanela && relva ? relvaEm(relva, mapaJanela, x, z) : null;

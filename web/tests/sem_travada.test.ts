@@ -44,14 +44,17 @@ afterEach(() => { trocarMemoriaHidro(fora); });
 describe('o cenário vivo lê aos poucos', () => {
   const jog: JogadorMicro = { x: 40, z: 40, movendo: true, correndo: false, noAr: false, nadando: false, escondida: false };
 
-  it('no máximo `celulas_por_quadro` células novas de manchas por quadro; até a última ficam as plantas de antes', () => {
-    const cena = new CenarioVivo(42), porQuadro = DEFS_CENA.manchas.celulas_por_quadro;
-    let biomas = 0;
-    const mundo = { prof: () => 0, bioma: () => { biomas++; return 'planicie'; }, junco: () => null, tronco: () => null, altura: () => 0 };
+  it('onde ler uma célula custa caro, as manchas se leem por `ms_por_quadro` em cada quadro, e até a última ficam as plantas de antes; onde é barato, num quadro só', () => {
+    const cena = new CenarioVivo(42), M = DEFS_CENA.manchas, porQuadro = Math.ceil(M.ms_por_quadro);
+    // Cada leitura do bioma leva `custa` ms.
+    let biomas = 0, custa = 0, agora = 0;
+    const mundo = { prof: () => 0, bioma: () => { biomas++; agora += custa; return 'planicie'; }, junco: () => null, tronco: () => null, altura: () => 0, relogio: () => agora };
     const passo = (x: number): void => cena.passo(1 / 60, { ...jog, x }, { posicao: 0.3, noite: false }, mundo);
-    for (let i = 0; i < 90; i++) passo(40);
+    passo(40);
     const antes = cena.plantas;
     expect(antes.length).toBeGreaterThan(0);
+    for (let i = 0; i < 90; i++) passo(40);
+    custa = 1;
     // Longe: o anel inteiro é novo.
     let quadros = 0;
     for (; cena.plantas === antes && quadros < 200; quadros++) {

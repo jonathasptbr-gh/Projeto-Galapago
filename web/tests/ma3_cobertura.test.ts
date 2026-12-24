@@ -6,7 +6,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { coberturaDaMontanha, coberturaDoChao, porteDaGrama, subidaDaVegetacao, tomDoAlto } from '../src/sim/mapa/cobertura_montanha';
 import { MONTANHA, primeiraMontanha } from '../src/sim/mapa/montanha';
-import { caminhoEm, caminhosDaMontanha, pedraEm } from '../src/sim/mapa/montanha_pedra';
+import { caminhoEm, caminhosDaMontanha, pedraEm, quedaDoMiolo } from '../src/sim/mapa/montanha_pedra';
 import { LONGE_DO_RELEVO, aguaFixaEm, alturaProcedural } from '../src/sim/mapa/relevo';
 import { gerarChunkRelevo, SOMA_NA_MONTANHA } from '../src/sim/mapa/relevo_chunk';
 import { biomaDaCelula } from '../src/sim/mapa/habitat';
@@ -21,11 +21,13 @@ const blocoEm = (x: number, z: number, s: number): boolean => pedraEm(x, z, s, L
 afterEach(() => { MONTANHA.ligada = false; });
 
 describe('MA3: a cobertura do chão da montanha', () => {
-  it.each(PESADAS)('semente %i: o patamar é verde até o meio e pedra no alto, e o caminho é gramado até o cume', (s) => {
-    MONTANHA.ligada = true;
-    const m = primeiraMontanha(s), chao = (x: number, z: number): number => alturaProcedural(x, z, s);
+  describe.each(PESADAS)('semente %i', (s) => {
     const pedra = [0, 0, 0], n = [0, 0, 0], patamar = [0, 0, 0], np = [0, 0, 0], caminho = [0, 0, 0], nc = [0, 0, 0];
-    for (let z = m.z - 300; z < m.z + 300; z += 11) for (let x = m.x - 300; x < m.x + 300; x += 11) {
+    // A rocha fria custa por área: a leitura vai em faixas, e o último caso junta.
+    it.each([0, 1, 2, 3])('a cobertura se lê, faixa %i', (faixa) => {
+    MONTANHA.ligada = true;
+    const m = primeiraMontanha(s), chao = (x: number, z: number): number => alturaProcedural(x, z, s), z0 = m.z - 300 + 150 * faixa;
+    for (let z = z0; z < z0 + 150; z += 7) for (let x = m.x - 300; x < m.x + 300; x += 7) {
       const h = chao(x, z);
       if (Math.hypot(x - m.x, z - m.z) > 300 || h < 6 || aguaFixaEm(x, z, s)) continue;
       const c = coberturaDaMontanha(x, z, s, chao), f = h < BAIXO ? 0 : h < ALTO ? 1 : 2;
@@ -34,6 +36,8 @@ describe('MA3: a cobertura do chão da montanha', () => {
       if (caminhoEm(x, z, s, LONGE_DO_RELEVO).beira < 0) { caminho[f] += c.grama + c.terra; nc[f]++; }
       else if (!blocoEm(x, z, s)) { patamar[f] += c.grama; np[f]++; }
     }
+    });
+    it('o patamar é verde até o meio e pedra no alto, e o caminho é gramado até o cume', () => {
     const p = patamar.map((v, i) => v / np[i]), r = pedra.map((v, i) => v / n[i]);
     expect(Math.min(p[0], p[1])).toBeGreaterThan(0.75);
     expect(p[2]).toBeLessThan(0.4);
@@ -43,6 +47,7 @@ describe('MA3: a cobertura do chão da montanha', () => {
     expect(r[1]).toBeGreaterThan(r[0] + 0.05);
     expect(r[2]).toBeGreaterThan(r[1] + 0.05);
     for (const f of [0, 1, 2]) expect(caminho[f] / nc[f]).toBeGreaterThan(0.6);
+    });
   });
 
   it.each([42, 7, 1])('semente %i: no mesmo chão, um palmo ao lado muda pouco: não há fronteira', (s) => {
@@ -53,6 +58,8 @@ describe('MA3: a cobertura do chão da montanha', () => {
         const x = m.x - 120 + i * 0.1, z = m.z + 40 + h;
         // O bloco começa de uma vez: a divisa dele é a da própria pedra.
         if (blocoEm(x, z, s) || blocoEm(x + 0.1, z, s)) continue;
+        // A grama acaba onde a parede começa: ali o chão não é o mesmo.
+        if (Math.abs(quedaDoMiolo(x, z, s, LONGE_DO_RELEVO) - quedaDoMiolo(x + 0.1, z, s, LONGE_DO_RELEVO)) > 0.02) continue;
         const a = coberturaDoChao(x, z, s, h, g), b = coberturaDoChao(x + 0.1, z, s, h, g);
         // A trilha pisada, como a margem, tem a borda mais estreita (meia unidade).
         const estreita = a.margem || b.margem || caminhoEm(x, z, s, LONGE_DO_RELEVO).beira < 1.5;

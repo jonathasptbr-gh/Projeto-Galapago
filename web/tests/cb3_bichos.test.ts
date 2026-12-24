@@ -181,8 +181,8 @@ describe('r3_codigo_novo-1 — a poça da chuva perto de cratera', () => {
       }
       for (const s2 of selos) poca = Math.max(poca, m.prof(s2.x, s2.z));
     };
-    rodar(8, 0);
-    erros.length = 0; // (o anel ainda se enchia, algumas células por quadro)
+    rodar(3, 0);
+    erros.length = 0; // (o anel ainda se enchia)
     for (const [dx, dz] of [[4, 0], [-4, 3], [0, -5]]) {
       const selo: EdicaoRelevo = { x: em.x + dx, z: em.z + dz, ...SELO_RELEVO.cratera };
       selos.push(selo);

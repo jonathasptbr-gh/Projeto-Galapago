@@ -85,10 +85,11 @@ describe('RT8: relevo novo', () => {
 
   it.each([42, 7])('semente %i: com a MONTANHA ligada, a montanha não muda até onde a coroa dela começa', (s) => {
     MONTANHA.ligada = true;
-    const m = primeiraMontanha(s), h = (): number[] => Array.from({ length: 200 }, (_, k) => {
+    const m = primeiraMontanha(s), h = (): number[] => Array.from({ length: 800 }, (_, k) => {
       // De 455 u em diante o vale da montanha acaba e o lado do rio é o do relevo novo.
-      const r = 454 * Math.sqrt(k / 200), a = k * 2.4;
-      return alturaProcedural(m.x + r * Math.cos(a), m.z + r * Math.sin(a), s);
+      // Vinte lugares de 40 pontos: a rocha fria custa por lugar.
+      const l = Math.floor(k / 40), r = 450 * Math.sqrt(l / 20), a = l * 2.4;
+      return alturaProcedural(m.x + r * Math.cos(a) + (k % 40) * 0.1, m.z + r * Math.sin(a), s);
     });
     RELEVO_NOVO.ligada = false;
     const antes = h();
