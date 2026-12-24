@@ -269,7 +269,8 @@ export class Passagem {
 export const GLSL_PASSAGEM = `uniform vec4 uPassagem[${PASSAGEM_AMOSTRAS}];
 uniform vec3 uPassagemCaixa;
 uniform vec4 uPassagemGrupos[${PASSAGEM_GRUPOS}];
-vec2 passagemEm(vec2 q) {
+// O contato é inteiro até raio.x e nenhum a partir de raio.y (no máximo o da grama alta, que a caixa cobre).
+vec2 passagemRaio(vec2 q, vec2 raio) {
   vec2 soma = vec2(0.0);
   if (distance(q, uPassagemCaixa.xy) > uPassagemCaixa.z) return soma;
   for (int g = 0; g < ${PASSAGEM_GRUPOS}; g++) {
@@ -280,7 +281,7 @@ vec2 passagemEm(vec2 q) {
     if (a.w < 0.5) continue;
     vec2 d = q - a.xy;
     float r = length(d);
-    float toque = 1.0 - smoothstep(${PASSAGEM_RAIO[0].toFixed(3)}, ${PASSAGEM_RAIO[1].toFixed(3)}, r);
+    float toque = 1.0 - smoothstep(raio.x, raio.y, r);
     if (toque <= 0.0 || r < 1e-3) continue;
     float idade = max(a.z, 0.0);
     float volta = exp(-idade / ${PASSAGEM_TAU.toFixed(3)}) * cos(${PASSAGEM_OMEGA.toFixed(3)} * idade)
@@ -290,6 +291,9 @@ vec2 passagemEm(vec2 q) {
   }
   float l = length(soma);
   return l > 1.0 ? soma / l : soma;
+}
+vec2 passagemEm(vec2 q) {
+  return passagemRaio(q, vec2(${PASSAGEM_RAIO[0].toFixed(3)}, ${PASSAGEM_RAIO[1].toFixed(3)}));
 }
 // V3b: a mesma passada para a grama alta (o retorno) e a baixa (baixa:
 // contato do tamanho do animal, mola só abrindo), num laço só.

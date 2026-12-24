@@ -223,7 +223,7 @@ Grama, flor, beira, taboa, samambaia e sub-bosque usam a mesma conta, `ventoPort
 - **Rajada** deita a planta quando a faixa passa no ponto dela.
 - **Vento forte** vem em ondas que correm no rumo do vento, em camadas (`CAMADAS_FORTE`), nunca em uníssono (decisão do operador). A fase anda quadro a quadro a partir do lugar do animal (`FasesDoForte`): longe da origem do mundo a onda tem a mesma velocidade. A planta alta só acompanha as longas.
 - **Inclinar, não esticar** ([`tomba_planta.ts`](../../web/src/sim/tomba_planta.ts)): samambaia, folha larga e arbustos de malha giram inteiros em volta do pé, como a árvore; o fruto faz a mesma conta. A moita de cartões, da camada da beira, dobra pouco, com o capim.
-- **Flor da grama:** balança com o porte do capim, na altura dela.
+- **Flor da grama:** balança com o porte do capim, na altura dela. Quando a criatura passa, a flor do campo (nas duas camadas) acena: inclina de leve para longe do corpo, pela mola da [passagem](#passagem-na-vegetação) com contato curto (`florAceno`, `FLOR_ACENO`), e volta sem vaivém.
 
 **Armadilhas:**
 

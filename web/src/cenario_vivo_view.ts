@@ -4,7 +4,8 @@ import type { JogadorMicro } from './sim/microfauna';
 import { GLSL_FLOR_VENTO } from './sim/flor_vento';
 import { GLSL_VENTO_PORTE, GLSL_VENTO_TOPO } from './sim/vento_porte';
 import { subirAte } from './subir_atributo';
-import { criarUniformesPassagem, ligarVentoPorte } from './flora_vento';
+import { criarUniformesPassagem, ligarVentoPorte, type UniformesPassagem } from './flora_vento';
+import { GLSL_PASSAGEM } from './sim/passagem';
 import type { WindUniforms } from './world';
 import type { UniformesVentoPorte } from './pendulo_view';
 import { CASCA_M, CenarioVivo, DEFS_CENA, maxPlantasCena, meiaLarguraNaCasca, pontoNaCasca, type ContextoCena, type ExtraCena, type MundoCena, type Planta, type Ser } from './sim/cenario_vivo';
@@ -451,6 +452,8 @@ export const GLSL_RASTEIRA_VENTO = `#include <begin_vertex>
         }
         float rasteiraPeso = aParte > 1.5 ? position.y : aRasteira.y > 0.5 ? 1.0 : clamp(0.5 + 0.5 * position.y, 0.0, 1.0);
         vec2 rasteiraEmpurra = florEmpurra(rasteiraBase.xz, rasteiraH) * rasteiraPeso;
+        // FL1: só a flor acena para a criatura que passa; a moita fica.
+        if (aRasteira.y > 0.5) rasteiraEmpurra += florAceno(rasteiraBase.xz, rasteiraH) * rasteiraPeso;
         // A haste não estica: a ponta desce o que a inclinação pede.
         float rasteiraK = min(0.95, length(rasteiraEmpurra) / rasteiraH);
         vec3 rasteiraM = vec3(rasteiraEmpurra.x, -rasteiraH * (1.0 - sqrt(max(1.0 - rasteiraK * rasteiraK, 0.0))), rasteiraEmpurra.y);
@@ -487,9 +490,12 @@ const GLSL_FLOR_CARTAO = `#include <color_fragment>
 function comVentoDaFlor(mat: THREE.MeshLambertMaterial, vento: VentoDaRasteira, cartao: THREE.Texture): void {
   mat.onBeforeCompile = (sh) => {
     ligarVentoPorte(sh.uniforms, vento.wind, vento.porte);
+    // FL1: a passada da criatura, os mesmos buffers da grama.
+    const { uPassagem, uPassagemCaixa, uPassagemGrupos } = vento.porte as UniformesPassagem;
+    Object.assign(sh.uniforms, { uPassagem, uPassagemCaixa, uPassagemGrupos });
     sh.uniforms.uFlorCartao = { value: cartao };
     sh.vertexShader =
-      `${GLSL_VENTO_TOPO}attribute vec2 aRasteira;\nattribute float aParte;\nattribute vec3 aMiolo;\nvarying float vRasteiraParte;\nvarying vec2 vRasteiraUv;\nvarying vec3 vMiolo;\n${GLSL_VENTO_PORTE}${GLSL_FLOR_VENTO}` +
+      `${GLSL_VENTO_TOPO}attribute vec2 aRasteira;\nattribute float aParte;\nattribute vec3 aMiolo;\nvarying float vRasteiraParte;\nvarying vec2 vRasteiraUv;\nvarying vec3 vMiolo;\n${GLSL_VENTO_PORTE}${GLSL_PASSAGEM}${GLSL_FLOR_VENTO}` +
       sh.vertexShader.replace('#include <begin_vertex>', GLSL_RASTEIRA_VENTO + GLSL_RASTEIRA_PARTE);
     sh.fragmentShader = `uniform sampler2D uFlorCartao;\nvarying float vRasteiraParte;\nvarying vec2 vRasteiraUv;\nvarying vec3 vMiolo;\n` +
       sh.fragmentShader.replace('#include <color_fragment>', GLSL_FLOR_CARTAO);
