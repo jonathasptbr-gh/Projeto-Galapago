@@ -10,6 +10,7 @@ import { TAMANHO_CHUNK } from './campo';
 import { type MalhaKit, malhaVazia, porTufo, vertice } from './kit_rocha';
 import { deltaEm, type EdicaoRelevo } from './edicao_relevo';
 import { type Bloco, blocosPerto, chaoDoMiolo } from './montanha_pedra';
+import { matoDoBloco } from './mato_da_pedra';
 import type { LongeDaAgua } from './paredoes';
 import { hash2, smoothstep } from './ruido';
 
@@ -27,9 +28,8 @@ const PE = 2.2;
 const ENTERRA = 0.04;
 /** Do porte 1 para cima o bloco faz sombra. */
 const FAZ_SOMBRA = 1;
-/** A chance de uma quina do alto ter um tufo, e até que altura (u) do mundo. */
-const MATO = 0.2;
-const MATO_ATE = 78;
+/** Quanto (u) o tufo entra na junta. */
+const ENRAIZA = 0.05;
 /** Até onde (u) fora do chunk há bloco que toca um dele; e o quanto (u) fora de outro bloco já não escurece. */
 const TOCA_O_CHUNK = 16;
 const LONGE = -0.35;
@@ -112,17 +112,5 @@ function por(out: MalhaKit, c: Bloco, todos: readonly Bloco[], x0: number, z0: n
       if (ponto(cruz(sub(ps[1], ps[0]), sub(ps[2], ps[0])), s) > 0) out.ind.push(i0, i1, i2); else out.ind.push(i0, i2, i1);
     });
   });
-  // O mato pendurado nas quinas do alto.
-  if (c.porte && p.y < MATO_ATE) faces.forEach((f, i) => {
-    if (vistas[i] && c.planos[i].n[1] > 0.72) f.forEach((q, k) => {
-      if (h(100 + 9 * i + k) < MATO && passa(q.p) > 0.3 && entra(q.p) < 0.3) porTufo(out, q.p[0] - x0, q.p[1] - 0.05, q.p[2] - z0, 0.3 + 0.35 * h(140 + 9 * i + k), 5, (e) => h(400 + 50 * k + e));
-    });
-  });
-  // O capim: nos altos verdes.
-  if (c.verde > 0.4) for (let t = 0; t < 1 + c.porte; t++) {
-    const g = h(60 + t) * Math.PI * 2, d = 0.7 * c.raio * h(64 + t), x = c.x + d * Math.cos(g), z = c.z + d * Math.sin(g), i = c.planos.findIndex((q) => q.n[1] > 0.72);
-    if (i < 0) break;
-    const { n, d: k } = c.planos[i], y = (k - n[0] * x - n[2] * z) / n[1];
-    if (dentroDoBloco(c.planos, [x, y - 0.03, z]) > 0 && entra([x, y, z]) < 0) porTufo(out, x - x0, y, z - z0, 0.28 + 0.25 * h(68 + t), 5, (q) => h(200 + 40 * t + q));
-  }
+  matoDoBloco(c, outros, semente, longe).forEach((t, k) => porTufo(out, t.x - x0, t.y - ENRAIZA, t.z - z0, t.alto, 5, (e) => h(400 + 50 * k + e)));
 }
