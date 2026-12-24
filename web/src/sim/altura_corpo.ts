@@ -17,7 +17,7 @@ export const TROCA_APOIO_S = 0.1;
 /** A lâmina muda de nível de uma célula para a outra: acima disto (u) num quadro é troca de apoio. */
 const DEGRAU_DA_LAMINA = 0.05;
 /** Deslocamento (u) num quadro que é teleporte ou janela nova, não passo: sem transição. */
-const SALTO_U = 2;
+export const SALTO_U = 2;
 
 export class AlturaDoCorpo {
   private antes: { apoio: Apoio; y: number; x: number; z: number } | null = null;

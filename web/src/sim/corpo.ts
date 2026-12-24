@@ -80,6 +80,8 @@ import { BEIRA_MOLHADA_M, ENTRADA_M, PARTIDA_M, type Rumo, aoLongo, apoio, apoio
 
 /** Passo da varredura de TERRENO na rota (v0.11.2). */
 const PASSO_TERRENO = 4;
+/** Tempo (s) em que o fator da encosta chega a ~63 % do novo. */
+const ENCOSTA_AMACIA_S = 0.08;
 /** Um passo que anda mais que isto (px) é salto de posição, não movimento (`Corpo.vista`). */
 const SALTO_VISTA_PX = 32;
 /** B75: o passo (px) com que ela segue a parede de um obstáculo. */
@@ -149,6 +151,8 @@ export interface PularDef {
   buffer_s?: number;
   auto_padrao?: boolean;
   sprint_fator?: number;
+  /** O salto curto de quem corre encosta acima: tempo no ar (s), altura do arco (px) e fração da corrida, ao longo do chão. */
+  encosta?: { dura_s: number; altura: number; fator: number };
   /** E2b: o pulo manual é um BOTE (impulso para cima e para frente). */
   bote?: BoteDef;
 }
@@ -294,6 +298,8 @@ export interface Projecao {
 export interface AlvoVisivel {
   s: number;
   contorno: boolean;
+  /** O traço à frente está livre: o chão que a barra (a quina de um barranco) é só ao lado dele. */
+  aoLado: boolean;
 }
 
 export interface Bloqueio {
@@ -518,6 +524,10 @@ export class Corpo {
   _religado: { col: Colisores; versao: number } | null = null;
   /** Pulo automático: a velocidade no ar que leva o corpo ao pouso. */
   _puloAutoVel = 0;
+  /** O pulo em curso é o salto curto da encosta: voa só na velocidade dele. */
+  _puloEncosta = false;
+  /** O fator da marcha pela encosta, amaciado: o chão muda de triângulo em triângulo. */
+  _encostaF = 1;
   /** B44b: o tronco-ponte em que ela anda agora (o colisor dele não barra). */
   _naPonte: Colisor | null = null;
   /** B44b: a ponte de que ela acabou de descer (só volta a subir depois de se afastar). */
@@ -1438,6 +1448,7 @@ export class Corpo {
     this._puloAltura = (d.altura ?? 26) * this.fatorPulo;
     this._puloDecolagem = { ...this.pos };
     this._bote = false;
+    this._puloEncosta = false;
     this._saltoPedra = null;
     this.eventos.push('pulo:on');
     if (bote && d.bote) this._armarBote(d, alvos);
@@ -2254,6 +2265,43 @@ export class Corpo {
     return true;
   }
 
+  /** O fator da marcha pela encosta, sem saltar de um triângulo do chão para o outro. */
+  _fatorEncosta(mundo: Mundo, dt: number): number {
+    this._encostaF += (mundo.fatorInclinacao(this.pos) - this._encostaF) * (1 - Math.exp(-Math.max(dt, 0) / ENCOSTA_AMACIA_S));
+    return this._encostaF;
+  }
+
+  /** Está no salto curto da encosta? */
+  _naEncostaPulando(): boolean {
+    return this._puloEncosta && this.noAr();
+  }
+
+  /**
+   * PULO DA ENCOSTA: correndo barranco acima, ela sobe em saltos curtos, mais
+   * depressa que a corrida que a encosta freia. O pouso é chão que se alcança
+   * a pé, sem colisor no caminho; `resta` é o que falta do traço (px).
+   */
+  _tentarPuloEncosta(mundo: Mundo, base: Vec2, dir: Vec2, resta = Infinity): boolean {
+    const d = this.defs.pular?.encosta;
+    if (!d || !mundo.relevo || !this.puloAuto || this.noAr() || !this._correndo()) return false;
+    if (this.bloqueio.pular || (this._recargas['pular'] ?? 0) > 0 || length(dir) < 0.01) return false;
+    const lento = Math.tan(degToRad(REGRA_RELEVO.lentoDeGraus)), px = mundo.celulaPx, rumo = normalized(dir);
+    const sobe = (p: Vec2): number => mundo.apoioEm(p) - mundo.apoioEm(base);
+    // a subida logo à frente dá o comprimento do salto no plano
+    const perto = px * 0.25, m = sobe(add(base, mul(rumo, perto))) / (perto / px);
+    if (m <= lento) return false;
+    const vel = (this.velocidadeBase() * this._fatorEmbalo() * this._fatorSprint() * this._fatorTerreno() * d.fator) / Math.hypot(1, m);
+    const pouso = add(base, mul(rumo, vel * d.dura_s));
+    if (resta < vel * d.dura_s || distance(mundo.limitarSegmento(base, pouso, SUPERFICIE), pouso) >= 0.01) return false;
+    this._iniciarPulo();
+    this._puloEncosta = true;
+    this._puloDur = this._puloT = d.dura_s;
+    this._puloAltura = d.altura * this.fatorPulo;
+    this._puloAutoVel = vel;
+    this.eventos.push('pulo:auto', 'pulo:encosta');
+    return true;
+  }
+
   /** Correndo, o corpo bateu numa árvore: o esbarrão (uma vez por árvore). */
   _checarEsbarrao(base: Vec2, correndo = this._correndo()): boolean {
     const c = this._tocado;
@@ -2419,8 +2467,8 @@ export class Corpo {
     // TERRENO (neve funda/trilha): amostrado UMA vez por quadro. O MESMO fator
     // escala a projeção (`esperado`) e o deslocamento real (`passo`); sem isso
     // o `rotaT` avança mais que o corpo e a rota "foge".
-    // ENCOSTA (T3, D2): 35–45° anda mais devagar; o mesmo fator, pelo mesmo motivo.
-    const fatorChao = this._fatorTerreno() * mundo.fatorInclinacao(this.pos);
+    // ENCOSTA (T3, D2): na íngreme anda mais devagar; o mesmo fator, pelo mesmo motivo.
+    const fatorChao = this._fatorTerreno() * this._fatorEncosta(mundo, dt);
     // o avanço esperado desempata a projeção num cruzamento/bico
     const esperado = Math.max(
       this.velocidadeBase() * fatorSprint * fatorAr * this._fatorEmbalo() * fatorRampa * fatorChao * dt * 2,
@@ -2447,6 +2495,7 @@ export class Corpo {
     // velocidade que leva ao pouso do outro lado do obstáculo.
     if (this._esbarraoT > 0) passo *= clamp(this._contato.esbarrao_fator, 0, 1);
     if (!this.noAr()) this._puloAutoVel = 0;
+    else if (this._naEncostaPulando()) passo = this._puloAutoVel * dt;
     else if (this._puloAutoVel > 0) passo = Math.max(passo, this._puloAutoVel * dt);
     // ALVO: o ponto MAIS LONGE da estrada que a linha reta alcança andando
     let alvo = this._alvoVisivel(base, mundo);
@@ -2500,7 +2549,9 @@ export class Corpo {
     }
     // R7: obstáculo baixo e largo logo à frente? pula sozinha (sem o bote).
     // (rodeando não: o pulo a levaria de volta para dentro do grupo)
-    if (this._rodeiaS < 0) this._tentarPuloObstaculo(mundo, base, this._dirSuave, passo);
+    if (this._rodeiaS < 0 && !this._tentarPuloObstaculo(mundo, base, this._dirSuave, passo) && this._tentarPuloEncosta(mundo, base, this._dirSuave, this.totalRota - this.rotaT)) {
+      passo = this._puloAutoVel * dt;
+    }
     this._tocado = null;
     // B75: outro movimento a tirou do lugar (bote, empurrão): o contorno acabou
     if (distance(base, this._contornoPos) > mundo.celulaPx * 0.5) {
@@ -2511,7 +2562,7 @@ export class Corpo {
     }
     this._contornoPos = base;
     if (this._rodeiaS < 0 && this._deslizeC && this._contornoPx > this._contato.rodeia_m * mundo.celulaPx) this._rodeiaS = this._depoisDoObstaculo(mundo);
-    let novo = this._rodeiaS >= 0 && !this.noAr() ? this._rodear(base, passo, mundo) : this._passoComDesvio(base, this._dirSuave, passo, destino, mundo, contorno);
+    let novo = this._rodeiaS >= 0 && !this.noAr() ? this._rodear(base, passo, mundo) : this._passoComDesvio(base, this._dirSuave, passo, destino, mundo, contorno || alvo.aoLado);
     const esbarrou = this._checarEsbarrao(base);
     // B48: o esbarrão na árvore interrompe o movimento e desfaz o caminho
     // (o jogador traça de novo); fica o tranco (`_esbarraoT`), parada.
@@ -2767,7 +2818,7 @@ export class Corpo {
     // durante o desvio de um tronco, mantém o alvo ALÉM dele
     if (contorno) melhor = sNom;
     else if (this._desvios > 0 && sNom > melhor) melhor = sNom;
-    return { s: melhor, contorno };
+    return { s: melhor, contorno, aoLado: !achouBarreira };
   }
 
   /** Ponto da rota a `s` px de arco do começo. */
@@ -3403,11 +3454,13 @@ export class Corpo {
     if (this.noAr() && fatorSprint > 1.001) {
       fatorAr = Math.max(this.defs.pular?.sprint_fator ?? 1.0, 1);
     }
-    const fatorChao = this._fatorTerreno() * mundo.fatorInclinacao(this.pos);
-    const passo = this.velocidadeBase() * this._fatorEmbalo() * fatorSprint * fatorAr * this._fatorRampa() * fatorChao * dt;
+    const fatorChao = this._fatorTerreno() * this._fatorEncosta(mundo, dt);
+    let passo = this.velocidadeBase() * this._fatorEmbalo() * fatorSprint * fatorAr * this._fatorRampa() * fatorChao * dt;
     const suavidade = Math.max(this.rotaCfg.giro_suavidade ?? 10, 0);
     const giroMax = Math.max(this.rotaCfg.giro_max_graus_s ?? 720, 0);
     this._dirSuave = this._suavizarDirecao(this._dirSuave, this._direta, dt, suavidade, giroMax);
+    this._tentarPuloEncosta(mundo, base, this._dirSuave);
+    if (this._naEncostaPulando()) passo = this._puloAutoVel * dt;
     this._contatoUltimo = null;
     let novo = this._passoDireto(base, this._dirSuave, passo, mundo);
     // Correndo no teclado ela também esbarra (balança e solta fruto), mas
@@ -3642,8 +3695,7 @@ export class Corpo {
   _validarPouso(mundo: Mundo): void {
     if (!mundo.relevo || this.saltoDePedra() || this._pedraSob(this.pos)) return;
     const de = this._puloDecolagem;
-    const subida = mundo.apoioEm(this.pos) - mundo.apoioEm(de);
-    if (!mundo.falesiaEm(this.pos) && subida <= REGRA_RELEVO.puloSobe + 1e-6 && !mundo.desceDemais(de, this.pos)) return;
+    if (!mundo.falesiaEm(this.pos) && !mundo.sobeDemais(de, this.pos) && !mundo.desceDemais(de, this.pos)) return;
     this.pos = mundo.pouso(de, this.pos, distance(de, this.pos), SUPERFICIE);
     this._inerciaT = 0;
   }

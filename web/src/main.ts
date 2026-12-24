@@ -67,6 +67,7 @@ import { SUPERFICIE, type AguaDoCorpo, type Mundo, type Terrenos } from './sim/m
 import { X0, Z0 } from './sim/natureza';
 import { PROF_NADO, VAU_RASO, alturaNaAgua, fatorVau, fundoDoFio, type Agua } from './sim/agua';
 import { AlturaDoCorpo, type Apoio } from './sim/altura_corpo';
+import { InclinacaoDoCorpo } from './sim/inclina_corpo';
 import { abrigoDeCaidas, caidaMaisPerto, ponteDeCaidas, pontoDeVista, troncoAntigoEm, type FormaCaida, type TipoCaida } from './sim/caidas';
 import { caidaProvavel, cascaDaArvore, galhoDaArvore } from './sim/flora_plano';
 import { DENSIDADE_SUB_BOSQUE_JOGO } from './sim/mapa/preparo';
@@ -1754,6 +1755,7 @@ const mundoDoPerigo: MundoDoPerigo = {
   queimando: queimandoEm,
   chamasAFerem,
   altura: (x, z) => alturaCorpoEm({ x, z }),
+  encosta: (x, z) => mundo?.fatorInclinacao({ x: (x - origemMundo.x) * PX, y: (z - origemMundo.y) * PX }) ?? 1,
   apoio: (x, z) => lajeSob(x, z) ?? 'chao',
   // E4b-1: o lugar de afinidade — mata (copa) do carnívoro, água do herbívoro.
   mata: (x, z) => particulas?.mataEm(x, z) ?? 0,
@@ -4351,7 +4353,7 @@ function atualizarPegadas(dt: number, dtJogo: number): void {
   pegadasView.atualizar(pipeline.renderer, pegadas.lista, pegadas.versao, c.x, c.z, dt);
 }
 
-const alturaDela = new AlturaDoCorpo();
+const alturaDela = new AlturaDoCorpo(), inclinacaoDela = new InclinacaoDoCorpo();
 /** A altura em que ela se apoia, sem salto ao trocar de apoio (ponte, lâmina, chão). */
 function alturaDoApoio(dt: number, x: number, z: number): number {
   // PT1: no salto entre pedras, da altura de um apoio à do outro, e não a da água embaixo.
@@ -4362,6 +4364,11 @@ function alturaDoApoio(dt: number, x: number, z: number): number {
   const lamina = correSobreAgua() ? laminaEm(x, z) : -Infinity;
   const laje = lajeSob(x, z);
   const apoio: Apoio = lamina > y ? 'lamina' : salto || apoioAltoEm(x, z) !== null ? 'ponte' : laje && y === alturaDaLajeEm(x, z) ? laje : 'chao';
+  const olhar = corpo!.olhar, prof = profNadoDela();
+  // Na encosta o corpo se deita no chão; em cima do tronco, da pedra da travessia e da lâmina, não.
+  const chao = apoio === 'ponte' || apoio === 'lamina' ? null
+    : (px: number, pz: number): number => Math.max(apoio === 'chao' ? -Infinity : alturaDaLajeEm(px, pz), alturaCorpoSemPonte({ x: px, z: pz }, prof));
+  inclinacaoDela.quadro(dt, chao, x, z, olhar.x, olhar.y, corpo!.porte, corpo!.z / PX);
   return alturaDela.quadro(dt, apoio, Math.max(y, lamina), x, z);
 }
 
@@ -4372,9 +4379,9 @@ function syncViews(dt: number, dtReal: number, pausa: boolean): void {
   const visto = corpo.vista(acc / FIXED);
   const local = localDe(visto);
   const chaoY = alturaDoApoio(dt, local.x, local.y);
-  const y = chaoY + visto.z / PX;
+  const y = chaoY + inclinacaoDela.sobe + visto.z / PX;
   world.wolf.root.position.set(local.x, y - world.wolf.foot, local.y);
-  world.wolf.root.rotation.y = Math.PI + Math.atan2(-corpo.olhar.x, -corpo.olhar.y);
+  world.wolf.root.rotation.set(-inclinacaoDela.frente, Math.PI + Math.atan2(-corpo.olhar.x, -corpo.olhar.y), -inclinacaoDela.lado, 'YXZ');
   // ANDAR NÃO É SÓ ROTA (2026-11-29): a inércia de chegada, a perseguição e o
   // VAGAR da autonomia movem o corpo com `emRota()` falso. Antes o clipe caía
   // em Idle e o lobo "travava duro" escorregando pelo chão.
@@ -4404,7 +4411,7 @@ function syncViews(dt: number, dtReal: number, pausa: boolean): void {
   vistaAnterior.y = visto.y;
   // Suaviza a medida: a arrancada e o tranco não dão salto no ritmo do clipe.
   velMarcha += (velPx - velMarcha) * (1 - Math.exp(-Math.max(dt, 0) / 0.12));
-  world.wolf.setMarcha(andando ? ritmoDoLobo(clipe, velMarcha / PX) : 1);
+  world.wolf.setMarcha(andando ? ritmoDoLobo(clipe, velMarcha / PX / inclinacaoDela.noPlano) : 1);
   world.wolf.mixer.update(dt);
   // As patas logo depois do mixer: o pouso e a trava (os ossos já presos
   // para o render e para quem ler os pés depois neste quadro).
