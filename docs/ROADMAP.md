@@ -28,8 +28,6 @@ Os relatados pelo operador e os defeitos que as sessões acham; cada um sai da t
 |---|-----|------|--------|
 | B58 | o socorro da borda, aquecido no boot, deixa a memória da 1ª janela residente no Worker (~9–16 MB contra ~1,1 MB ocioso); se o registro mostrar peso, encerrar e recriar após minutos sem uso | coordenador de janelas | a observar |
 | B84 | rio em cima de crista: resta só na coroa em volta da montanha (505 a 541 u do cume, onde nem o acerto dela nem o do relevo novo valem), 0 a 6 trechos por semente, o pior com 1,6 u: semente 7, de (55, 828) a (75, 863); com MONTANHA DE PEDRA ligada, corrigido: a linha sai quando ela for fixada | água, relevo | aberto |
-| B95 | montanha de pedra: rio que morre numa faixa de terra a um passo do lago, barranco de terra lisa na margem e poça funda ao lado do rio (operador) | água, relevo | na MA4 |
-| B96 | capim longo nasce na quina das pedras da montanha; devia sair das fendas e junções (operador) | flora, rocha | na MA4 |
 | B98 | a mesma pilha de lajes repetida na mesma tela, no campo e na serra; a quantidade está boa (operador) | rocha | no RC1 (SN1) |
 
 ## Esqueleto — o jogo em versão crua (Agora)
