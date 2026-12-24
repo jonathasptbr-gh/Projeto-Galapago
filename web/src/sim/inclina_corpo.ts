@@ -1,8 +1,9 @@
 /**
- * O CORPO NA ENCOSTA: ela se deita no chão que tem sob as quatro patas, para
- * cima, para baixo e de lado. O plano sai das alturas nos quatro apoios; o
- * chão troca de inclinação de triângulo em triângulo, então ele chega ao corpo
- * amaciado, sem tremor.
+ * O CORPO NA ENCOSTA: subindo ou descendo, ela se deita no chão que tem sob as
+ * quatro patas; de lado, fica quase a prumo e as pernas compensam (a de cima
+ * dobra, a de baixo estica); na diagonal, cada parte da rampa vai para o seu
+ * lado. O plano sai das alturas nos quatro apoios; o chão troca de inclinação
+ * de triângulo em triângulo, então ele chega ao corpo amaciado, sem tremor.
  *
  * Puro: sem DOM, `three` nem `Math.random`.
  */
@@ -16,18 +17,31 @@ export const INCLINA_S = 0.07;
 const RAMPA_MAX = 3;
 /** Na quina, quanto (u, no adulto) o chão do meio pode passar do plano das patas: mais que isso a barriga entraria nele. */
 const VAO_DA_BARRIGA = 0.12;
+/** De lado, a parte da rampa que o corpo acompanha: quase a prumo. */
+const TOMBA = 0.15;
+/** Do meio do corpo às patas de cada lado no `Lobo.glb` (u, no adulto). */
+const PATA_DE_LADO = 0.083;
+/** O maior desnível (u, no adulto) entre a pata de cima e a de baixo que as pernas tiram: mais que isso, elas se juntam sob o corpo. */
+const DESNIVEL_MAX = 0.11;
+/** Quanto do desnível da pata de baixo o corpo desce para ela alcançar; o resto a perna estica. */
+const AGACHA = 0.88;
 /** Altura do salto (u) em que ela já não acompanha o chão. */
 const SALTO_NIVELA = 1.2;
 
 const prende = (v: number): number => Math.max(-RAMPA_MAX, Math.min(RAMPA_MAX, v));
+
+/** O chão sob as patas: quanto ele sobe por u em x e em z do mundo, quanto passa do corpo no meio dele (u: o que ela agachou) e quanto do afastamento de lado as patas guardam (1: todo). */
+export interface ChaoDasPatas { x: number; z: number; acima: number; afasta: number }
 
 export class InclinacaoDoCorpo {
   /** Altura por distância no plano, para a frente e para a direita de quem olha com ela. */
   private rampaF = 0;
   private rampaL = 0;
   private antes: { x: number; z: number } | null = null;
-  /** O que o apoio no plano das patas soma à altura do chão no meio do corpo (u). */
-  sobe = 0;
+  /** A altura do plano das patas no meio do corpo, sobre a do chão ali (u). */
+  private plano = 0;
+  /** O plano do chão que as pernas alcançam (`LeitorPatas.fixar`). */
+  readonly chao: ChaoDasPatas = { x: 0, z: 0, acima: 0, afasta: 1 };
 
   /**
    * O quadro: `chao` dá a altura do apoio num ponto de mundo, ou `null` quando
@@ -39,7 +53,7 @@ export class InclinacaoDoCorpo {
     let f = 0, d = 0, sobe = 0;
     if (chao) {
       // As patas ficam à distância delas ao longo do chão: no plano, mais perto.
-      const e = porte / Math.hypot(1, this.rampaF), b = (LADO * porte) / Math.hypot(1, this.rampaL);
+      const e = porte / Math.hypot(1, this.rampaF), b = LADO * porte;
       const em = (a: number, s: number): number => chao(x + ux * e * a - uz * b * s, z + uz * e * a + ux * b * s);
       const fd = em(FRENTE, 1), fe = em(FRENTE, -1), td = em(-TRAS, 1), te = em(-TRAS, -1), peso = Math.max(0, 1 - salto / SALTO_NIVELA);
       f = prende((fd + fe - td - te) / (2 * e * (FRENTE + TRAS))) * peso;
@@ -50,14 +64,22 @@ export class InclinacaoDoCorpo {
     const k = corte ? 1 : 1 - Math.exp(-Math.max(0, dt) / INCLINA_S);
     this.rampaF += (f - this.rampaF) * k;
     this.rampaL += (d - this.rampaL) * k;
-    this.sobe += (sobe - this.sobe) * k;
+    this.plano += (sobe - this.plano) * k;
     this.antes = { x, z };
+    this.chao.x = this.rampaF * ux - this.rampaL * uz;
+    this.chao.z = this.rampaF * uz + this.rampaL * ux;
+    // A rampa de lado que sobra para as pernas.
+    const resta = Math.abs(this.rampaL) * (1 - TOMBA);
+    this.chao.afasta = Math.min(1, DESNIVEL_MAX / Math.max(1e-6, 2 * PATA_DE_LADO * resta * this.noPlano));
+    this.chao.acima = AGACHA * PATA_DE_LADO * porte * this.chao.afasta * resta;
   }
 
+  /** O que o apoio soma à altura do chão no meio do corpo (u): o plano das patas, menos o que ela agacha para a pata de baixo alcançar. */
+  get sobe(): number { return this.plano - this.chao.acima; }
   /** O giro (rad) que levanta a frente. */
   get frente(): number { return Math.atan(this.rampaF); }
-  /** O giro (rad) que levanta a direita, depois do da frente. */
-  get lado(): number { return Math.atan(this.rampaL * Math.cos(this.frente)); }
+  /** O giro (rad) que levanta a direita, depois do da frente: só a parte `TOMBA` da rampa. */
+  get lado(): number { return Math.atan(TOMBA * this.rampaL * Math.cos(this.frente)); }
   /** Quanto do comprimento andado aparece no plano (1: sem inclinação). */
   get noPlano(): number { return Math.cos(this.frente); }
 }

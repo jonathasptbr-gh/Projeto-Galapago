@@ -111,7 +111,7 @@ import {
   type PataNoChao,
 } from './sim/pegadas';
 import { criarPegadasView, type PegadasView } from './pegadas_view';
-import { andarModelo, ritmoDoLobo, toqueDoLeitor, trajetoReto } from './patas_lobo';
+import { andarModelo, pousosAVista, ritmoDoLobo, toqueDoLeitor, trajetoReto } from './patas_lobo';
 import { VOLUME, lamaNoPonto } from './pegadas_lama';
 import { FOLGA_LAMINA, aguaSobeNaLama, lerVolume } from './sim/relevo';
 import { type AmbienteFogo, type Fogo, AMBIENTE_NEUTRO, crescimentoDaEstacao, securaDoTempo } from './sim/fogo';
@@ -4340,10 +4340,10 @@ function patasQueTocaram(dt: number): PataNoChao[] {
   if (leitor) {
     const toque = toqueDoLeitor(leitor);
     const pousos = toque.amostrar(leitor.ler(amostrasPatas), dt, velMarcha / PX, rumo, noChao);
-    // L17/B30: a pata no apoio fica presa na marca (a perna dobra até ela).
-    leitor.fixar(toque.desvio);
+    // L17/B30: a pata no apoio fica presa na marca (a perna dobra até ela), e B101: no chão da encosta.
+    leitor.fixar(toque.desvio, inclinacaoDela.chao);
     ossosFrescos = true;
-    return pousos;
+    return pousosAVista(leitor, pousos);
   }
   const c = paraCena(corpo.pos);
   const marcha = corpo.trotando() ? MARCHA_LOBO_GALOPE : MARCHA_LOBO_PASSO;
@@ -4423,6 +4423,7 @@ function syncViews(dt: number, dtReal: number, pausa: boolean): void {
   // Suaviza a medida: a arrancada e o tranco não dão salto no ritmo do clipe.
   velMarcha += (velPx - velMarcha) * (1 - Math.exp(-Math.max(dt, 0) / 0.12));
   world.wolf.setMarcha(andando ? ritmoDoLobo(clipe, velMarcha / PX / inclinacaoDela.noPlano) : 1);
+  world.wolf.patas?.soltar();
   world.wolf.mixer.update(dt);
   // As patas logo depois do mixer: o pouso e a trava (os ossos já presos
   // para o render e para quem ler os pés depois neste quadro).
