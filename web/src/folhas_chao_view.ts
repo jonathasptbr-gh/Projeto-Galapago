@@ -246,7 +246,7 @@ export function criarSistemaFolhas(daGrama: Record<string, THREE.IUniform>, nuve
     noAr,
     aquecer: () => {
       const a = montar({ matrizes: new Float32Array(16), dados: new Float32Array(3), cortes: Uint32Array.of(0, 1, 1), alturas: new Float32Array(TRECHOS_FOLHAS * 2) }, [0, 0], false);
-      // Desenha onde quer que a câmera esteja, em qualquer estação e com o botão desligado.
+      // Desenha onde quer que a câmera esteja, em qualquer estação.
       for (const m of a.grupo.children as THREE.InstancedMesh[]) {
         vivas.delete(m);
         m.count = 1;

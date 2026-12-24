@@ -16,7 +16,6 @@ import { clamp01, smoothstep } from './rng';
 import { corredeira, velocidadeCorrenteza } from './agua_fluidez';
 import type { AguaFixa } from './mapa/hidrografia';
 
-
 /** O rio num ponto, para o som: a velocidade (u/s), a água branca do declive (`corredeira`) e a da queda (0..1). */
 export interface AguaQueSoa { v: number; branca: number; queda: number }
 

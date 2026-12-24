@@ -27,7 +27,6 @@ import { definirFatorChaoMata } from './sim/chao_mata';
 import { SERRA_VIVA } from './sim/mapa/serra_viva';
 import { formasDaMontanha, receberFormas, type FormasDaMontanha } from './sim/mapa/formacoes_montanha';
 
-
 /**
  * L2.3: os números do estilo do chão, lidos do MESMO `estilo.json` pela MESMA
  * `lerEstilo` da cena (`mundo_chunks`): a grama sai daqui com o estilo por

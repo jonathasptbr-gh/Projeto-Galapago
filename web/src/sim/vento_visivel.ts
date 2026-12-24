@@ -24,7 +24,7 @@ import { SOPRO_VIDA, frenteDoSopro, soproEm, velocidadeDoSopro } from './sopro';
 import { partesDoVento, rajadaEm } from './vento_porte';
 import { misturaDeEstacao } from './tempo';
 
-/** A rajada (escala das bandas da grama) em que as linhas começam a aparecer. */
+/** A rajada (escala das bandas da grama) em que o vento começa a aparecer. */
 export const LIMIAR_RAJADA = 0.7;
 /** A rajada em que o efeito está inteiro. */
 export const RAJADA_CHEIA = 1.1;
@@ -70,9 +70,9 @@ export interface AmostraChao {
 export type TipoChao = 'agua' | 'seco' | 'planta' | 'nada';
 
 /**
- * O tipo do chão para as partículas: água; SECO (terra ou areia à mostra,
+ * O tipo do chão para o que o vento levanta: água; SECO (terra ou areia à mostra,
  * sem grama alta, sem umidade nem neve: a poeira só sai daqui); PLANTA (copa,
- * mata ou campo por perto: folhas) ou nada.
+ * mata ou campo por perto) ou nada.
  */
 export function tipoDoChao(a: AmostraChao): TipoChao {
   if (a.agua) return 'agua';

@@ -74,7 +74,7 @@ export interface UniformesFolhagem {
 const CFGS = new WeakMap<UniformesFolhagem, FolhagemCfg>();
 /** R35: as copas das árvores, uma por linha da tabela de espécies, na ordem de `FOLHAGENS`. */
 const ESPECIES = new WeakMap<UniformesFolhagem, UniformesFolhagem[]>();
-/** A data (em 1/8192 do ano) e o botão com que as copas das espécies foram escritas. */
+/** A data (em 1/8192 do ano) com que as copas das espécies foram escritas. */
 const ESCRITAS = new WeakMap<UniformesFolhagem, number>();
 
 /**

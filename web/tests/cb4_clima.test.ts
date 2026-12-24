@@ -3,13 +3,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import calendario from '../../dados/calendario.json';
 import climaJson from '../../dados/clima.json';
 import estiloJson from '../../dados/estilo.json';
-import particulasJson from '../../dados/particulas.json';
 import ventoJson from '../../dados/vento.json';
 import { Ceu } from '../src/ceu_view';
 import { lerEstilo } from '../src/estilo';
 import { arvoresDeFrutoPerto, atualizarFrutos, balancarArvores, criarCamadasFruto } from '../src/frutos_view';
 import { criarNuvens } from '../src/nuvens';
-import { Particulas, intensidadesDe } from '../src/particulas_view';
+import { intensidadesDe } from '../src/particulas_view';
 import { Clima } from '../src/sim/clima';
 import { QUEDAS } from '../src/sim/derrubar';
 import { desfolhaGradual } from '../src/sim/folhagem';
@@ -89,37 +88,6 @@ describe('o vento forte', () => {
 });
 
 describe('as folhas que caem', () => {
-  function cena(): { p: Particulas; folhas: THREE.Points } {
-    const scene = new THREE.Scene();
-    const p = new Particulas(scene, particulasJson as never);
-    p.definirModo('ligado');
-    p.definirCopas([{ x: 0, z: 0, raio: 2, topo: 6, chao: 0 }]);
-    return { p, folhas: scene.getObjectByName('particulas_folhas') as THREE.Points };
-  }
-  const passo = (p: Particulas, segundos: number, dt: number, vento?: number): void => {
-    const e = new Tempo(calendario as never, { segundos }).estado();
-    const clima = new Clima(climaJson as never);
-    clima.forcar('ensolarado');
-    const c = clima.atualizar(e);
-    p.atualizar(dt, e, vento === undefined ? c : { ...c, vento }, new THREE.Vector3(), { x: 1, y: 0, forca: 0.3 }, new THREE.Color(1, 1, 1));
-  };
-
-  it('giram no ritmo do vento de agora, com qualquer tempo de sessão', () => {
-    const { p, folhas } = cena();
-    const u = (folhas.material as THREE.ShaderMaterial).uniforms;
-    expect((folhas.material as THREE.ShaderMaterial).vertexShader).toContain('vAng = uGiroFase * aGiro + s;');
-    let ant = 0;
-    for (let k = 0; k < 400; k++) {
-      // Uma hora de sessão em 400 quadros longos, com o vento indo e voltando.
-      passo(p, 60 * DIA, 9, k % 2 ? 0.2 : 2);
-      const antes = u.uGiroFase.value as number;
-      passo(p, 60 * DIA, 1 / 60, k % 2 ? 2 : 0.2);
-      ant = (u.uGiroFase.value as number) - antes;
-      expect(ant).toBeGreaterThan(0);
-      expect(ant).toBeLessThanOrEqual(2.5 / 60 + 1e-6);
-    }
-  });
-
   it('nenhuma cai de copa nua, em nenhum dia do ano, e a virada da estação não dá salto', () => {
     const c = { tipo: 'limpo', rotulo: '', nuvens: 0, precipitacao: 0, chuva: 0, neve: 0, vento: 0.6, neblina: 0, temperatura: 10 };
     let ant = -1;
@@ -131,15 +99,6 @@ describe('as folhas que caem', () => {
       if (ant >= 0) expect(Math.abs(f - ant), `dia ${d}`).toBeLessThan(0.06);
       ant = f;
     }
-  });
-
-  // Do inverno para a primavera não há folha no ar na virada.
-  it.each([56, 84])('a cor delas não troca à meia-noite da virada (dia %i)', (d) => {
-    const { p, folhas } = cena();
-    const cor = folhas.geometry.getAttribute('aCor');
-    const quadro = (dia: number): number[] => { passo(p, dia * DIA, 1 / 60); return Array.from(cor.array.slice(0, 300)); };
-    const antes = quadro(d - 0.01), depois = quadro(d + 0.01);
-    expect(Math.max(...antes.map((v, i) => Math.abs(v - depois[i])))).toBeLessThan(0.06);
   });
 });
 

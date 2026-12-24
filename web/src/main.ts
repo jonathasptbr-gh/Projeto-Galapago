@@ -330,7 +330,7 @@ const scene = new THREE.Scene();
 congelarFixo(scene);
 const pocas = criarPocas(scene);
 const respingosAgua = new RespingosAguaView(scene);
-/** AC12: o vento visível (linhas, folhas, poeira, gotículas e cristas) no sopro e nas rajadas fortes. */
+/** AC12: o vento visível (poeira e gotículas) no sopro e nas rajadas fortes. */
 const ventoVisivel = new VentoVisivelView(scene);
 /** R22: o vapor do vento e a folha e a grama que ele leva. */
 const arVento = new ArVentoView(scene, paletaLinear(particulasJson.folhas.cores), superficieJson.visual.grama.cores);

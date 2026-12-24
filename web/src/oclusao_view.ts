@@ -11,7 +11,7 @@ import { numero, positivo, registro } from './sim/cfg';
  * peso de zoom ou comprimento máximo — são só as contas do cone por fragmento.
  *
  * 1. CONE. Nasce no animal, abre por ângulo até um teto que estreita para a câmera
- *    (R29, `uOclusaoFuro`; sem teto no modo de antes) e mede a distância PERPENDICULAR
+ *    (R29, `uOclusaoFuro`) e mede a distância PERPENDICULAR
  *    ao eixo animal→câmera. A força é a beira suave
  *    `1 − smoothstep(0,7·raio; raio; perp)`, descartada por dither. Só copa e
  *    casca do tronco em pé; a casca só acima de `tronco_min_y`.

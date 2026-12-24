@@ -31,7 +31,7 @@ import { expostoEm, SERRA_VIVA, arvoreNaSerra, coberturaDaSerraEm, gramaNaSerra,
 import { gerarVegetacao } from '../src/sim/mapa/vegetacao';
 import { chanceDeArvore, porteNoAlto, tortaPeloVento } from '../src/sim/mapa/flora_montanha';
 import { LOMBO, malhaPedra } from '../src/sim/pedra_malha';
-import { sobUrzeDaSerra, urzeDaCelula } from '../src/sim/urze';
+import { sobUrzeDaSerra } from '../src/sim/urze';
 import { floraDoJogo } from './apoio/flora';
 
 const SEMENTES = [20261130, 42, 7, 3, 11] as const;
@@ -55,9 +55,8 @@ describe('LC2: desligada, o jogo de sempre', () => {
       return JSON.stringify([veg.arvores, plano.itens, [...gerarChunkRelevo(Math.floor(x / TAMANHO_CHUNK), Math.floor(z / TAMANHO_CHUNK), s).pesos]]);
     };
     const antes = mundo();
-    expect(antes).not.toMatch(/Zimbro|Lombos|Torres|Urze/);
+    expect(antes).not.toMatch(/Zimbro|Lombos|Torres/);
     expect(pedrasDaSerra(x - 60, z - 60, x + 60, z + 60, s, chaoDe(s))).toEqual([]);
-    expect(urzeDaCelula(Math.floor(x), Math.floor(z), 'montanha', s)).toBeNull();
     expect(pedraSoltaEm(x, z, s, chaoDe(s))).toBe(0);
     SERRA_VIVA.ligada = true;
     expect(mundo()).not.toBe(antes);
