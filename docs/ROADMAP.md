@@ -6,7 +6,7 @@ Lista única do que fazer, só com o vivo; é a tela do operador. O método est�
 
 - **Prioridade (operador, 24/12):** **só desempenho**, com exclusividade: a fila OT, até 6 sessões ao mesmo tempo se preciso. Os biomas e a ambientação já satisfazem: ali, só ajuste pontual.
 - **Primeira linha de chegada (operador, 25/12):** 60 de FPS potencial em todos os lugares do MAPA DE TESTES; depois a meta de folga, 90 e 75. **Objetivo final:** 60 reais o tempo todo, sem travada, e uns 100 de potencial em todos os lugares. **Medido:** 60 reais, menos no alto da montanha (54,6).
-- **Em andamento:** DS29, medida com o relógio cheio e os quadros perdidos no alto (54,6 numa rodada, causa em estudo); DS30, material da água; DS31, o resto do quadro na GPU. Corrida na montanha: engasgos de 14 para 2.
+- **Em andamento:** DS29, medida com o relógio cheio e os quadros perdidos no alto (54,6 numa rodada, causa em estudo); DS30, material da água; DS31, o resto do quadro na GPU; DS32, reflexo de plantas mais barato. Corrida na montanha: engasgos de 14 para 2.
 - **2ª leva da OT, a seguir:** o resto da TV1.
 - **Depois do desempenho:** água da montanha (R47 e R48, por imagens, em etapas), escalada (ES1), B99 com LC5b, R46 e FC1.
 - **E então, nesta ordem (operador):** barrancos com volume (RT8b), LC6, LC7, LC9 e LC12, LC17, LC13 a LC16, AC11b e AC9b.
@@ -17,9 +17,8 @@ Lista única do que fazer, só com o vivo; é a tela do operador. O método est�
 
 1. **Cortes sem mudar a imagem: liberados todos** (operador, 24/12), sem perguntar um a um, com antes e depois que o prove. Segue com ele o que muda a imagem.
 2. **Bocas do relevo no Worker:** mandar as bocas junto com os pesos, como as bacias. Pico de 57 ms a frio ao entrar na água em célula nova, 1 quadro em 161 s. Em espera.
-3. **Reflexo de plantas na água:** medido: o espelho de plantas saiu mais caro que o reflexo de hoje. Proposta da gerência: encerrar; espera o sim do operador.
+3. **Reflexo de plantas na água:** o visual agrada; a DS32 procura uma versão eficiente, só no TESTE DE GPU, e o operador decide depois de medir no celular.
 4. **Núcleo e narrativa:** onde a premissa nova bate com decisões antigas, sem pressa (só trava o músculo): em que fase entra o elemento, velhice como clímax e corpo robô no final ([núcleo](conceito/nucleo.md#perguntas-abertas), [narrativa](conceito/narrativa.md#perguntas-abertas)).
-5. **Borda da sombra na copa (DS1):** medida: 1 amostra, ou 5 só na borda, não deu ganho seguro. Proposta da gerência: encerrar e ficar com as 5; espera o sim do operador.
 
 ## Bugs
 
