@@ -58,6 +58,7 @@ runs:
       run: |
         nproc; lscpu | grep Model; free -g
         cd web
+        if [ "${{ inputs.nome }}" = 1 ]; then export FILA=1; fi
         pnpm exec playwright test e2e/respingos_chuva.spec.mjs
     - name: Evidências do navegador em caso de falha
       if: failure()

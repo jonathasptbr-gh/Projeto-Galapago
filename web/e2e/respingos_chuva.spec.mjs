@@ -195,7 +195,16 @@ function conferir(v) {
 test('RESPINGOS DA CHUVA: cada gota onde a regra manda, só na água, e nada sem chuva', async ({ page }) => {
   page.on('console', m=>m.text().startsWith('T ')&&console.log(m.text()));
   await semDesenho(page);
-  await page.addInitScript(()=>{const q=[];const f=(t)=>{q.push(t);if(q.length%20===0)console.log('T q',q.length,Math.round(q.at(-1)-q.at(-20)));requestAnimationFrame(f);};requestAnimationFrame(f);});
+  await page.addInitScript(() => {
+    const P = WebGL2RenderingContext.prototype;
+    for (const n of Object.getOwnPropertyNames(P)) {
+      const d = Object.getOwnPropertyDescriptor(P, n);
+      if (typeof d.value !== 'function' || n.startsWith('draw')) continue;
+      P[n] = function (...a) { const t = performance.now(), r = d.value.apply(this, a), ms = performance.now() - t; if (ms > 300) console.log('T gl', n, Math.round(ms), a.filter((v) => typeof v !== 'object').join(','), new Error().stack.split('\n').slice(2, 6).map((l) => l.trim().slice(0, 90)).join(' | ')); return r; };
+    }
+    window.__fila = () => { const g = window.__GALAPAGO__.pipeline.renderer.getContext(), t = performance.now(); g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, new Uint8Array(4)); return Math.round(performance.now() - t); };
+    let u = 0, q = 0; const f = (t) => { q++; if (t - u > 300) console.log('T quadro longo', q, Math.round(t - u)); u = t; requestAnimationFrame(f); }; requestAnimationFrame(f);
+  });
   await page.goto('/?ensaio=1&debug=1', { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => window.__GALAPAGO__?.mapaTestes?.(), null, { timeout: 300_000 });
   let t0=Date.now(); const T=(n)=>{console.log('T',n,Date.now()-t0);t0=Date.now();};
@@ -206,7 +215,7 @@ test('RESPINGOS DA CHUVA: cada gota onde a regra manda, só na água, e nada sem
     T('visitar'); await desenhar(page, true); T('ligar');
     await page.evaluate(() => new Promise((r) => { requestAnimationFrame(() => requestAnimationFrame(r)); }));
     T('2 rAF'); const v = await page.evaluate(olhar, INSTANTES);
-    T('olhar'); await desenhar(page, false); T('desligar');
+    T('olhar'); await desenhar(page, false); T('desligar'); if (process.env.FILA) console.log('T fila', await page.evaluate(() => window.__fila())); T('fila lida');
     return v;
   };
   const chovendo = await quadro('tempestade'), r = conferir(chovendo);
