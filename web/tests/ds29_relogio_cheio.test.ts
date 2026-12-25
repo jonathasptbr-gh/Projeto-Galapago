@@ -4,7 +4,7 @@ import cfgJson from '../../dados/mapa_testes.json';
 import { CargaFixa } from '../src/carga_gpu';
 import { MapaTestes, pontasCheias, type ContextoMapa, type ResultadoMapa } from '../src/mapa_testes_view';
 import { linhasDoResultado } from '../src/resultado_mapa_testes';
-import { FORA_DO_JOGO, Perdidos, RAJADAS_GPU_MAX, noRelogio, type ConfigMapaTestes } from '../src/sim/mapa_testes';
+import { FORA_DO_JOGO, Perdidos, RAJADAS_GPU, RAJADAS_GPU_MAX, noRelogio, type ConfigMapaTestes } from '../src/sim/mapa_testes';
 import { AquecedorGpu, RAJADA, RELOGIO_CHEIO, custoDaRajada, escolherRajadas, potencialDe, type RajadaComCarga } from '../src/sim/potencial';
 
 /** O quadro da estação e um desenho da carga fixa no relógio pleno (ms). */
@@ -62,7 +62,7 @@ async function rodar(a: Aparelho, travas: number[] = [], aCadaQuadro: (m: MapaTe
     vi.spyOn(carga, metodo).mockImplementation((() => { usos.push({ metodo, i: mapa!.passoAtual, passo: mapa!.roteiro[mapa!.passoAtual].tipo, medindo: dentro().fase?.fase === 'medir', amostrando: dentro().amostras !== null, marcando }); return f(); }) as never);
   }
   const amostra = { ligada: false, vez: 0, ms: 0, um: 0, carga: 0, comSombra: false };
-  const inicioDoTeste: number[] = [];
+  const inicioDoTeste: number[] = [], rajadas = [0, 0, 0, 0];
   const ctx = {
     pronto: () => true, janelaPronta: () => true, programasProntos: () => true, posicao: () => onde,
     porEm: (x: number, z: number) => { onde = { x, z }; }, momento: () => {}, manter: () => {}, cenaAgora: () => ({}), montagem: () => ({ faltam_chunks: 2, preparo: 'dados' }),
@@ -90,6 +90,7 @@ async function rodar(a: Aparelho, travas: number[] = [], aCadaQuadro: (m: MapaTe
       a.passar(trabalho);
       a.fila += QUADRO;
       if (amostra.ligada) {
+        rajadas[mapa.passoAtual]++;
         a.ler();
         const longaAntes = amostra.vez++ % 2 === 1, x = rajada(longaAntes ? RAJADA : 1), y = rajada(longaAntes ? 1 : RAJADA);
         Object.assign(amostra, { comSombra: (amostra.vez - 1) % 4 >= 2, um: longaAntes ? y : x, ms: longaAntes ? custoDaRajada(y, x) : custoDaRajada(x, y), carga: carga.amostra() });
@@ -99,7 +100,7 @@ async function rodar(a: Aparelho, travas: number[] = [], aCadaQuadro: (m: MapaTe
     a.passar(Math.max(0.1, Math.ceil((a.agora - agora) / TELA) * TELA - (a.agora - agora)));
   }
   await vi.waitFor(() => { if (!fim) throw new Error('esperando'); });
-  return { r: fim! as ResultadoMapa, usos, jogo, inicioDoTeste };
+  return { r: fim! as ResultadoMapa, usos, jogo, inicioDoTeste, rajadas };
 }
 
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
@@ -136,14 +137,19 @@ describe('DS29: a GPU se mede no relógio cheio', () => {
   });
 
   it('o relógio que cai só durante as rajadas: elas se refazem, até o limite', async () => {
-    const a = new Aparelho();
-    let caiu = 0;
-    const { r } = await rodar(a, [], (m) => {
-      const n = m.passoAtual === 1 ? ((m as unknown as { amostras: unknown[] | null }).amostras?.length ?? 0) : 0;
-      a.teto = n >= 4 && n < 8 ? 0.45 : 1;
-      if (a.teto < 1) caiu++;
-    });
-    expect(caiu).toBeGreaterThan(0);
+    const cai = (de: number, ate: number) => {
+      const a = new Aparelho();
+      return rodar(a, [], (m) => {
+        const n = m.passoAtual === 1 ? ((m as unknown as { amostras: unknown[] | null }).amostras?.length ?? 0) : 0;
+        a.teto = n >= de && n < ate ? 0.45 : 1;
+      });
+    };
+    const { r, rajadas } = await cai(4, 8);
+    expect(rajadas[0]).toBeLessThanOrEqual(RAJADAS_GPU + 1);
+    expect(rajadas[1]).toBeGreaterThan(rajadas[0]);
+    expect(rajadas[1]).toBeLessThan(RAJADAS_GPU_MAX);
+    const semVolta = await cai(4, 99);
+    expect(semVolta.rajadas[1]).toBe(rajadas[0] + RAJADAS_GPU_MAX - RAJADAS_GPU);
     const m = r.medidas[1] as unknown as { relogio_cheio: boolean; gpu_em_cargas: number };
     expect(m.relogio_cheio).toBe(true);
     expect(Math.abs(m.gpu_em_cargas - QUADRO / CARGA)).toBeLessThan(0.08);
@@ -186,7 +192,7 @@ describe('DS29: o aquecedor', () => {
   });
 
   it('no que não sobe, desiste logo; no que sobe devagar, vai até o teto; e nenhum diz que chegou', () => {
-    for (const [carga, blocos] of [[() => 20, 5], [(k: number) => 100 * 0.9 ** k, 13]] as const) {
+    for (const [carga, blocos] of [[() => 20, 5], [(k: number) => 100 * 0.97 ** k, 13]] as const) {
       const a = new AquecedorGpu(2500);
       for (const c of [10, 10, 10]) a.ver(c);
       a.comecar(0);

@@ -144,6 +144,8 @@ export class AquecedorGpu {
   private minimoMs = 0;
   private cheios = 0;
   private parados = 0;
+  /** A carga em que a contagem de parados começou: contra a do bloco anterior, a subida devagar pareceria parada. */
+  private fundo = Infinity;
   private anterior = 0;
   ativo = false;
 
@@ -153,6 +155,7 @@ export class AquecedorGpu {
     this.inicio = agora;
     this.minimoMs = this.vistas.length ? 0 : PRIMEIRA_MS;
     this.cheios = this.parados = this.anterior = 0;
+    this.fundo = Infinity;
     this.ativo = true;
   }
 
@@ -169,9 +172,10 @@ export class AquecedorGpu {
   bloco(agora: number, carga: number | null): boolean {
     this.ver(carga);
     // A carga que ainda cai é o relógio subindo: não é o cheio, mesmo que passe da régua.
-    const parou = (carga ?? 0) > this.anterior * PAROU, cheio = parou && estaCheio(carga, this.plena);
-    this.cheios = cheio ? this.cheios + 1 : 0;
-    this.parados = parou && !cheio ? this.parados + 1 : 0;
+    this.cheios = estaCheio(carga, this.plena) && carga! > this.anterior * PAROU ? this.cheios + 1 : 0;
+    const desceu = (carga ?? Infinity) < this.fundo * PAROU;
+    if (desceu) this.fundo = carga!;
+    this.parados = desceu || this.cheios ? 0 : this.parados + 1;
     this.anterior = carga ?? 0;
     const s = agora - this.inicio;
     this.ativo = s < this.tetoMs && this.parados < BLOCOS_PARADOS && (this.cheios < BLOCOS_CHEIOS || s < this.minimoMs);
@@ -189,7 +193,7 @@ export class AquecedorGpu {
 /** Blocos seguidos no relógio cheio para acreditar nele, e quanto a primeira vez espera (ms): sem régua, qualquer relógio parado parece o cheio. */
 const BLOCOS_CHEIOS = 2, PRIMEIRA_MS = 1500;
 /** Blocos seguidos abaixo do cheio sem subir: o aparelho não vai mais longe, e insistir só esquenta. */
-const BLOCOS_PARADOS = 5;
+const BLOCOS_PARADOS = 4;
 /** Um bloco menor que esta parte do anterior: a carga ainda cai. */
 const PAROU = 0.95;
 
