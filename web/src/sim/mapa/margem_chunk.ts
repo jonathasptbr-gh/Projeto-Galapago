@@ -11,7 +11,7 @@
 
 import { aguaComBordaEm, aguaFixaEm, aguaPodeTocarArea, bocasDoRelevo, margemVivaDoRelevo } from './relevo';
 import type { MargemViva } from './hidrografia';
-import { fluxoVisual } from '../agua_fluidez';
+import { fluxoDaCorredeira, fluxoVisual } from '../agua_fluidez';
 import { indiceNivel } from '../niveis';
 import { MARGEM_MAX, distanciaMargem, haloMargem } from '../agua_margem';
 import { RECUO_MAX, inclinacaoEm, ondaDaBeira, receitaDaBeira } from '../beira_viva';
@@ -268,6 +268,8 @@ export interface LaminaAgua {
   fluxo: Float32Array;
   /** A6: turbidez do pântano por vértice (0 = cristalina), lida da mesma fonte do fluxo. */
   turvo: Float32Array;
+  /** R48: o lugar no rio (u ao longo e de lado) e a força 0..1 da corredeira, de três em três. Ausente sem corredeira no chunk. */
+  corredeira?: Float32Array;
   /**
    * R7: 1 no vértice com água fixa, 0 no do anel seco que só herda o nível.
    * Interpolado, cai a 0 na borda de fora da malha: o avanço da maré na
@@ -363,6 +365,37 @@ export function tetoDoRecuo(margem: Float32Array | null, lado: number, total: nu
   return res;
 }
 
+/** Entre dois vértices vizinhos (≤ 0,71 u) o lugar no rio anda menos que isto (u); mais, são dois rios ou os dois braços de uma curva. */
+const SALTO_NO_RIO = 1.2;
+
+/**
+ * R48: a corredeira da treliça, a partir de `c` (com halo de 1), ou `undefined` sem força nenhuma. Onde o lugar
+ * no rio salta a força cai a 0, e o vértice sem lugar ao lado de um que tem o herda, levado pela corrente de lá
+ * (`fluxo`): sem isso a onda sairia esticada no triângulo entre os dois. `r`: vértices por u.
+ */
+function corredeiraDoCampo(c: Float32Array, fluxo: Float32Array, nx: number, nz: number, r: number): Float32Array | undefined {
+  const ladoH = nx + 3, res = new Float32Array((nx + 1) * (nz + 1) * 3);
+  let algum = false;
+  for (let z = 0; z <= nz; z++) for (let x = 0; x <= nx; x++) {
+    const i = ((z + 1) * ladoH + x + 1) * 3, k = (z * (nx + 1) + x) * 3, tem = c[i + 2] > 0;
+    let salta = false, forte = 0;
+    for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
+      const j = i + (dz * ladoH + dx) * 3;
+      if (!(c[j + 2] > 0)) continue;
+      if (tem) salta ||= Math.abs(c[j] - c[i]) > SALTO_NO_RIO || Math.abs(c[j + 1] - c[i + 1]) > SALTO_NO_RIO;
+      else if (c[j + 2] > forte) {
+        const f = (j / 3) * 4, fx = fluxo[f], fz = fluxo[f + 1];
+        forte = c[j + 2];
+        res.set([c[j] - (dx * fx + dz * fz) / r, c[j + 1] - (dz * fx - dx * fz) / r, 0], k);
+      }
+    }
+    if (!tem) continue;
+    res.set([c[i], c[i + 1], salta ? 0 : c[i + 2]], k);
+    algum ||= !salta;
+  }
+  return algum ? res : undefined;
+}
+
 /** Lâmina d'água do chunk (`null`: sem água desenhada nele). Ver `geometriaAguaInterior`. */
 export function laminaDoCampo(
   c: ChunkRelevo,
@@ -378,6 +411,7 @@ export function laminaDoCampo(
   // A5 (fluidez): direção x/z, velocidade (u/s) e corredeira 0..1 da água fixa.
   const fluxoH = new Float32Array(ladoH * (nz + 3) * 4);
   const turvoH = new Float32Array(ladoH * (nz + 3));
+  let bravaH: Float32Array | null = null;
   // A5b: bocas dos rios nos lagos perto do chunk (uma consulta, ordem global).
   const ox = c.campo.origem[0], oz = c.campo.origem[1];
   const bocas = bocasDoRelevo(ox - 8, oz - 8, ox + c.campo.largura + 8, oz + c.campo.altura + 8, c.semente);
@@ -388,7 +422,9 @@ export function laminaDoCampo(
     if (!agua) continue;
     const k = (z + 1) * ladoH + x + 1;
     nivelH[k] = agua.nivel;
-    fluxoH.set(fluxoVisual(agua, wx, wz, bocas), k * 4);
+    const fluxo = fluxoVisual(agua, wx, wz, bocas);
+    fluxoH.set(fluxo, k * 4);
+    if (agua.brava) (bravaH ??= new Float32Array(ladoH * (nz + 3) * 3)).set(fluxoDaCorredeira(agua, fluxo[3]), k * 3);
     turvoH[k] = agua.turvo ?? 0;
     algum = true;
   }
@@ -495,6 +531,8 @@ export function laminaDoCampo(
   const anel = new Float32Array(total);
   for (let i = 0; i < total; i++) anel[i] = molhado[i];
   const l: LaminaAgua = { pos, comNivel, mistura, alfa, prof, fluxo, turvo, anel, lado, indices: idx };
+  const corredeira = bravaH ? corredeiraDoCampo(bravaH, fluxoH, nx, nz, r) : undefined;
+  if (corredeira) l.corredeira = corredeira;
   if (!fracao.length) return l;
   // Os do corte levam a água do vértice do lado deles; só o lugar e o anel mudam pelo caminho.
   const n = fracao.length, corte = { entre: Uint32Array.from(entre), fracao: Float32Array.from(fracao) };
@@ -511,6 +549,7 @@ export function laminaDoCampo(
   l.prof = copia(prof, new Float32Array(total + n), 1);
   l.fluxo = copia(fluxo, new Float32Array((total + n) * 4), 4);
   l.turvo = copia(turvo, new Float32Array(total + n), 1);
+  if (corredeira) l.corredeira = copia(corredeira, new Float32Array((total + n) * 3), 3);
   for (let k = 0; k < n; k++) l.pos[(total + k) * 3 + 1] = niveis[k];
   l.corte = corte;
   return l;

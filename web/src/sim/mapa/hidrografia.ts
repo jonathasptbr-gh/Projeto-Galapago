@@ -25,6 +25,7 @@ import { chaveInteira, hipot } from '../vec';
 import { chaveDoMundo, pesoDaMontanha, somaDaMontanha } from './montanha';
 import { FORA_LAGOA, barrancoDaBeira } from './relevo_formas';
 import { MARGEM_FIRME, MARGEM_NO_CHAO } from './relevo_opcao';
+import { CORREDEIRA_INICIO } from '../agua_fluidez';
 import { DERIVA_LAGO, avancoDaOndaAlta, inclinacaoEm, receitaDaBeira } from '../beira_viva';
 
 /**
@@ -69,6 +70,12 @@ export interface AguaFixa {
    * ao pé da queda; na cachoeira da montanha, a do poço. Ausente = 0. A regra (travessia, correnteza) não lê isto.
    */
   queda?: number;
+  /**
+   * R48 (só desenho): onde o ponto está no rio que desce depressa (u ao longo
+   * dele e de lado, > 0 à esquerda de quem desce) e quanto (0..1) o poço de
+   * uma queda o amansa. Ausente: não há corredeira ali (`fluxoDaCorredeira`).
+   */
+  brava?: { ao: number; lado: number; manso: number };
 }
 
 /** Tipo de água para o habitat (G2 e flora leem; o jogo ainda não). */
@@ -476,6 +483,8 @@ const PAREDE_ATE = 0.6;
 const ENCOSTA_RAMPA: readonly [number, number] = [1.1, 4];
 /** Rio acima da borda a rampa só começa isto (u) além da parede: antes dela é a margem que segura a água do patamar. */
 const MARGEM_DO_PATAMAR = 2;
+/** Com o leito afundado isto (u) pelo poço, a água dele já não é corredeira. */
+const POCO_AMANSA = 0.2;
 /** A espuma do poço: até onde (u da borda) vai, na queda de 0 u e por unidade de altura. */
 const ESPUMA_ATE: readonly [number, number] = [2, 0.3];
 /** A queda (u) por segmento acima da qual é cachoeira da montanha; as quedinhas da laje vão até `QUEDA_MAX`. */
@@ -3802,6 +3811,7 @@ function calcularAguaEm(
     if (pertoRio) rio.corrente = correnteNaSecao(pertoRio, perto, pertoFator, pertoTalvegue) * smoothstep(-0.6, 0, rioPerto);
     if (rioPerto < 0) rio.poca = 1 - smoothstep(-0.6, 0, rioPerto);
     if (perto.espuma > 0) rio.queda = perto.espuma;
+    if (pertoRio && declive > CORREDEIRA_INICIO) rio.brava = { ao: perto.s * pertoRio.comprimento, lado: perto.lado, manso: smoothstep(0, POCO_AMANSA, perto.poco) };
     // MA2: no lago do alto a água para; no meio dele é lago.
     if (pertoLago > 0) {
       rio.declive *= 1 - pertoLago;

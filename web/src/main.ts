@@ -2621,14 +2621,14 @@ function janelaPronta(): boolean {
 }
 /** TL1 (TELEPORTE › LUGARES): um botão por bioma; cada toque, outro lugar dele, num ponto de onde ela anda livre. */
 const NOME_DO_BIOMA: Readonly<Record<BiomaDoTeleporte, string>> = { campo: 'CAMPO', mata: 'MATA', serra: 'SERRA', montanha: 'MONTANHA', cachoeira: 'CACHOEIRA',
-  pantano: 'PÂNTANO', rio: 'RIO', lago: 'LAGO', colina: 'COLINAS', ravina: 'RAVINAS' };
+  pantano: 'PÂNTANO', rio: 'RIO', corredeira: 'CORREDEIRA', lago: 'LAGO', colina: 'COLINAS', ravina: 'RAVINAS' };
 const NOME_DA_PARTE: Readonly<Record<ParteDaMontanha, string>> = { pe: 'NO PÉ', encosta: 'NA ENCOSTA', trilha: 'NA TRILHA', cume: 'NO CUME' };
 const procuraLugar = new ProcuraLugar<BiomaDoTeleporte, LugarDoBioma>({
   onde: () => (corpo ? paraCena(corpo.pos) : { x: 0, z: 0 }),
   por: (p) => porNoPonto(p.x, p.z),
   candidato: async (bioma, de, vistos, vez) => {
     // O plano da montanha ainda no Worker: espera por ele, sem fazer a conta (segundos) de novo.
-    if (bioma === 'montanha' || bioma === 'cachoeira') await planoNoWorker;
+    if (bioma === 'montanha' || bioma === 'cachoeira' || bioma === 'corredeira') await planoNoWorker;
     return mapaJanela ? pedirLugar({ lugarDe: mapaJanela.semente, bioma, de, vistos, vez }) : null;
   },
   semResposta: () => trocarWorkerDeLugar(),

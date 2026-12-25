@@ -33,9 +33,10 @@ export const VERSAO_SAVE = 2;
  * 9 (2026-12-25): a cachoeira cai a prumo, em degraus.
  * 10 (2026-12-25): o leito desce manso da beira, e a lâmina não acaba no ar;
  * na montanha, blocos de pedra e trilhas perto da água mudam de lugar.
+ * 11 (2026-12-25): na corredeira da montanha há mais pedra no meio da água.
  * Edições de outro gerador não batem com o chão: quem carrega as descarta.
  */
-export const VERSAO_GERADOR = 10;
+export const VERSAO_GERADOR = 11;
 
 export type TipoEdicao = 'escavado' | 'arvore_removida';
 
