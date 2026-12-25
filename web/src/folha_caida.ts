@@ -29,6 +29,12 @@ export function registrarQueda(mat: THREE.Material, { uQuedaT3, uRetem }: Queda)
   quedas.set(mat, { uQuedaT3, uRetem });
 }
 
+/** `para` é `de` com outro fragmento (o esmaecer da sombra): a mesma queda. */
+export function herdarQueda(de: THREE.Material, para: THREE.Material): void {
+  const q = quedas.get(de);
+  if (q !== undefined) quedas.set(para, q);
+}
+
 /** O peso do `hash` da árvore no sorteio do cartão (`QUEDA_T3_CODIGO`). */
 const PESO_DO_HASH = 0.25;
 /** Sobra para a conta em float32 da GPU. */
@@ -85,8 +91,12 @@ const GUARDADOS = 2 * (DEGRAUS_RETEM + 1);
  */
 export function tirarFolhaCaida(gemea: THREE.BufferGeometry, malha: THREE.Mesh, mat: THREE.Material): boolean {
   const q = quedas.get(mat);
-  if (q === undefined || gemea.index === null || !(malha as THREE.InstancedMesh).isInstancedMesh) return true;
   let base = inteiros.get(gemea);
+  if (q === undefined || gemea.index === null || !(malha as THREE.InstancedMesh).isInstancedMesh) {
+    // Sem queda não vale o índice que outro material deixou na gêmea.
+    if (base !== undefined && gemea.index !== base) gemea.setIndex(base);
+    return true;
+  }
   if (base === undefined) inteiros.set(gemea, (base = gemea.index));
   const queda = q.uQuedaT3.value, retem = q.uRetem.value;
   // Só a árvore em pé (`aCurva`) tem geometria do chunk: a dividida leva um índice que serve a todos.

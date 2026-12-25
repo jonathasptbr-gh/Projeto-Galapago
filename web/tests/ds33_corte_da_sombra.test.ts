@@ -7,6 +7,7 @@ import { limiarDoNivel, nivelDaQueda, registrarQueda, semCaidos, tirarFolhaCaida
 import { curvarPonto } from '../src/sim/curva_arvore';
 import { Rng } from '../src/sim/rng';
 import { FOLGA_ARVORE, contornoDosPontos, cortarInstancias, novoContorno, type Contorno } from '../src/sombra_contorno';
+import { criarEsmaecer, marcarEsmaecivel } from '../src/sombra_esmaecer';
 import { cortarPorDentro, fatiar } from '../src/sombra_faixa';
 import { lerT3 } from './apoio/flora';
 
@@ -92,6 +93,33 @@ describe('a folha caída fora do índice', () => {
     const a = gemea.attributes.aT3 as THREE.BufferAttribute;
     w.forEach((x, c) => { for (let k = 0; k < 3; k++) a.setW(c * 3 + k, x * 0.9); });
     expect(tirarFolhaCaida(gemea, malha, material(1).mat)).toBe(false);
+  });
+
+  it('na sombra que esmaece, a mesma queda; sem queda registrada, o índice inteiro', () => {
+    const { gemea, malha } = copa([1]), inteiro = gemea.index, { mat, u } = material(0.83);
+    const prof = new THREE.MeshDepthMaterial(), raiz = new THREE.Group(), esmaecer = criarEsmaecer();
+    registrarQueda(prof, u);
+    malha.customDepthMaterial = prof;
+    malha.castShadow = true;
+    marcarEsmaecivel(malha);
+    raiz.add(malha);
+    tirarFolhaCaida(gemea, malha, mat);
+    const outono = cartoes(gemea);
+    esmaecer.entrar([raiz], 0);
+    const variante = malha.customDepthMaterial!;
+    expect(variante).not.toBe(prof);
+    tirarFolhaCaida(gemea, malha, variante);
+    expect(cartoes(gemea)).toEqual(outono);
+    // A folha voltou com o chunk guardado.
+    u.uQuedaT3.value = 0;
+    tirarFolhaCaida(gemea, malha, variante);
+    expect(gemea.index).toBe(inteiro);
+    esmaecer.concluir();
+    u.uQuedaT3.value = 0.83;
+    tirarFolhaCaida(gemea, malha, mat);
+    expect(gemea.index).not.toBe(inteiro);
+    tirarFolhaCaida(gemea, malha, new THREE.MeshDepthMaterial());
+    expect(gemea.index).toBe(inteiro);
   });
 
   it('na tela, a copa nua some do desenho com os filhos e volta no fim', async () => {
@@ -247,10 +275,16 @@ describe('a malha junta cortada por dentro', () => {
     const solta = moitas(4);
     solta.geometry = solta.geometry.toNonIndexed();
     expect(cortarPorDentro(solta, quadrado(6))).toBeNull();
-    // O trecho que a junta já pedia, menor que o das fatias, fica.
+    // O trecho pedido numa malha solta (a etapa de medição que tira a moita da mata) vai como pediu.
     const curta = moitas(4);
-    curta.geometry.setDrawRange(0, 6);
+    curta.geometry.setDrawRange(0, (N - 1) * 6);
     expect(cortarPorDentro(curta, quadrado(6))).toBeNull();
+    curta.geometry.setDrawRange(0, Infinity);
+    expect(cortarPorDentro(curta, quadrado(6))).not.toBeNull();
+    // Na junta, o trecho por chunk menor que o das fatias fica.
+    const junta = moitas(4, 'sombra-junta:0,0|sombra-moita-beira');
+    junta.geometry.setDrawRange(0, 6);
+    expect(cortarPorDentro(junta, quadrado(6))).toBeNull();
   });
 
   it('a posição que muda no lugar muda a caixa; o índice novo refaz; o dispose solta sem apagar os atributos divididos', () => {

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { herdarQueda } from './folha_caida';
 import { invalidarSombra } from './sombra_cache';
 import { profundidadeSemCor } from './sombra_tela';
 import { clamp01 } from './sim/rng';
@@ -109,6 +110,7 @@ function variante(vaga: Vaga, base: THREE.MeshDepthMaterial | null): THREE.MeshD
   v = new THREE.MeshDepthMaterial();
   const novo = v;
   if (base) {
+    herdarQueda(base, novo);
     novo.depthPacking = base.depthPacking;
     novo.side = base.side;
     if (base.defines) novo.defines = { ...base.defines };

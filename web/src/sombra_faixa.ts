@@ -122,6 +122,9 @@ function alcanca(c: Float64Array, f: number): boolean {
  */
 export function cortarPorDentro(m: THREE.Mesh, c: Contorno): { geo: THREE.BufferGeometry; n: number } | null {
   if (!FATIAVEL.test(m.name)) return null;
+  // Uma malha solta com trecho pedido (a etapa de medição que tira a moita da mata) vai como pediu; o da junta é o corte por chunk, que a fatia faz melhor.
+  const { drawRange, index } = m.geometry;
+  if (index !== null && drawRange.count < index.count && !m.name.startsWith('sombra-junta:')) return null;
   const r = deGeometria(m.geometry);
   if (r === null) return null;
   planosLocais(c, m.matrixWorld);

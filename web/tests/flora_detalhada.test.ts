@@ -28,6 +28,7 @@ import {
 import { formaDaCaida, troncoDaCaida, troncoDaRecente } from '../src/sim/arvore_deitada';
 import { ENTERRA_PE } from '../src/sim/tronco_grosso';
 import { criarFloraDeTeste } from './apoio/flora';
+import { tirarFolhaCaida } from '../src/folha_caida';
 import { FOLGA_ESFERA_CURVADA, esferaRetaDe } from '../src/esfera_curvada';
 
 const SEMENTE = 42;
@@ -376,6 +377,16 @@ describe('flora detalhada — cena three sem WebGL', () => {
     };
     const sistema = criarSistemaFlora({ asset: ASSET, wind: vento(), folhagem: criarFolhagem(folhagemJson), oclusao: criarOclusao(camera3dJson), chao });
     const { f2, copas, t3: { pre }, ...soltos } = sistema.materiais;
+    // DS33: a copa em cartões perde do índice a folha caída, em pé, deitada e na sombra.
+    for (const { t3, deitadaT3, sombraT3 } of copas) {
+      const queda = compilar(t3).uniforms.uQuedaT3, antes = queda.value as number;
+      queda.value = 1;
+      for (const m of [t3, deitadaT3, sombraT3]) {
+        const g = new THREE.BufferGeometry().setAttribute('aT3', new THREE.BufferAttribute(new Float32Array(12), 4)).setIndex([0, 1, 2]);
+        expect(tirarFolhaCaida(g, new THREE.InstancedMesh(g, m, 1), m)).toBe(false);
+      }
+      queda.value = antes;
+    }
     const vivos = new Map<string, THREE.Material>();
     for (const [grupo, lista] of Object.entries({ soltos, f2, ...Object.fromEntries(copas.map((c, i) => [`copa${i}`, c])), pre: Object.fromEntries([...pre.values()].map((m, i) => [i, m])) })) {
       for (const [nome, m] of Object.entries(lista) as [string, THREE.Material][]) {

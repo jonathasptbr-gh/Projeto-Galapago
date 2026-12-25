@@ -324,7 +324,9 @@ describe('blocos de sombra da flora (L3.3)', () => {
     // DS33: e a da malha reta, se todos os originais a têm.
     const retasDos = (): (THREE.Sphere | undefined)[] => proprios.map((b) => esferaRetaDe(b.geometry.boundingSphere!));
     expect(retasDos().some((e) => e?.equals(reta))).toBe(true);
-    for (const t of troncos) registrarEsferaReta(t.geometry.boundingSphere!, null);
+    // Um original sem ela, dos 2×2 do bloco, basta para o bloco não a ter.
+    expect(troncos).toHaveLength(16);
+    for (const t of troncos.filter((_, i) => i % 2 === 0 && (i >> 2) % 2 === 0)) registrarEsferaReta(t.geometry.boundingSphere!, null);
     j.passe(cam);
     expect(retasDos().every((e) => !e?.equals(reta))).toBe(true);
   });
