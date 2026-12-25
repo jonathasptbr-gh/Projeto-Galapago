@@ -32,15 +32,23 @@ export const raioDaAgua = {
 
 /**
  * O raio parte do centro de um pixel da tela, o do canto do bloco. Do meio do bloco, a leitura da profundidade cairia
- * na divisa de quatro pixels e arredondaria sempre para o mesmo lado. Pede `uAguaTela`.
+ * na divisa de quatro pixels e arredondaria sempre para o mesmo lado. Numa tela de lado ímpar o alvo sobra meio
+ * bloco, e a conta o desconta. Pede `uAguaTela`.
  */
 export const VERTICE_DO_RAIO = /* glsl */`
-  gl_Position.xy += gl_Position.w * ${REDUCAO_DO_RAIO - 1}.0 / uAguaTela;`;
+  gl_Position.xy = ((gl_Position.xy + gl_Position.w) * uAguaTela + ${REDUCAO_DO_RAIO - 1}.0 * gl_Position.w)
+    / (ceil(uAguaTela / ${REDUCAO_DO_RAIO}.0) * ${REDUCAO_DO_RAIO}.0) - gl_Position.w;`;
+
+/**
+ * O refino deixa o acerto rente à borda do objeto. Arredondada para trás, a distância cai do lado de fora, o pixel a
+ * recusa, e o reflexo sai com furos de 2 em 2 px: guarda-se sempre de um a dois degraus (0,2 a 0,5 mm) adiante.
+ */
+const DEGRAUS_ADIANTE = 2;
 
 /** Só no passe do raio: guardar a distância e pular a água que a cena cobre. Pede `tAguaProf`. */
 export const GLSL_GUARDAR_RAIO = /* glsl */`
 vec4 aguaGuardarRaio(float t) {
-  float n = floor(clamp(t / ${DISTANCIA_MAX_DO_RAIO}.0, 0.0, 1.0) * 65535.0 + 0.5);
+  float n = t > 0.0 ? min(floor(t / ${DISTANCIA_MAX_DO_RAIO}.0 * 65535.0) + ${DEGRAUS_ADIANTE}.0, 65535.0) : 0.0;
   return vec4(floor(n / 256.0), mod(n, 256.0), 0.0, 255.0) / 255.0;
 }
 // Algum dos pixels da tela neste ponto mostra a água?
@@ -103,12 +111,13 @@ vec4 aguaReflexoTela(vec3 origem, vec3 dir) {
   vec2 f = fract(p);
   vec4 t;
   t.x = aguaDistancia(b, fim);
-  // O pixel de onde o raio partiu: a distância é a dele.
+  // O pixel de onde o raio partiu: a distância é a dele. Recusada por um fio, procura o acerto ali perto.
   if (f.x + f.y < 0.25) {
     if (t.x <= 0.0) return vec4(0.0);
     float prof;
     aguaAtras(s0 + ds * t.x, prof);
-    return aguaCorDoAcerto(origem, s0, ds, t.x, prof);
+    vec4 cor = aguaCorDoAcerto(origem, s0, ds, t.x, prof);
+    return cor.a > 0.0 ? cor : aguaAcertoPerto(origem, s0, ds, t.x);
   }
   t.yzw = vec3(aguaDistancia(b + ivec2(1, 0), fim), aguaDistancia(b + ivec2(0, 1), fim), aguaDistancia(b + ivec2(1, 1), fim));
   // O peso de cada vizinho; zero onde o raio dele não acertou nada.

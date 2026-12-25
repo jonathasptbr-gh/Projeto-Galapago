@@ -1,9 +1,12 @@
 /**
  * O raio do reflexo em meia resolução (`agua_raio_passe.ts`) fica perto do raio andado em cada pixel. Não é
  * idêntico: a silhueta fina refletida engrossa. Os limites são travas pouco acima do medido (erro de 0,27 do que o
- * reflexo pinta e 1% dos blocos no lago); se a imagem é boa ao olho, só o print diz. No mesmo quadro, a água é desenhada três vezes no mesmo alvo: a do jogo, a referência (a marcha do
- * passe chamada em cada pixel da lâmina) e só o céu, que prova que a conta enxerga o reflexo. Compara a média de
- * cada bloco de `LADO` px.
+ * reflexo pinta e 1% dos blocos no lago); se a imagem é boa ao olho, só o print diz. No mesmo quadro, a água é
+ * desenhada três vezes no mesmo alvo: a do jogo, a referência (a marcha do passe chamada em cada pixel da lâmina) e
+ * só o céu, que prova que a conta enxerga o reflexo. Compara a média de cada bloco de `LADO` px.
+ *
+ * Os furos se contam à parte, com a câmera andando: o pixel do canto do bloco, de onde o raio partiu, que ficou com
+ * o céu onde a referência reflete a cena. A média do bloco não os vê, e em cada quadro furam outros reflexos.
  */
 import { readFileSync } from 'node:fs';
 import { test, expect } from '@playwright/test';
@@ -12,7 +15,8 @@ import { desenhar, semDesenho } from './sem_desenho.mjs';
 const { estacoes } = JSON.parse(readFileSync(new URL('../../dados/mapa_testes.json', import.meta.url), 'utf8'));
 const lago = estacoes.find((e) => e.id === 'lago');
 const CENAS = [
-  { nome: 'lago', lugar: lago },
+  // O limite dos furos fica entre o medido (2%) e o de quando a distância se arredondava para trás (19%).
+  { nome: 'lago', lugar: lago, passos: 6, furosMax: 0.05 },
   { nome: 'tempestade de noite', lugar: { ...estacoes.find((e) => e.id === 'margem'), cena: { clima: 'tempestade', mes: 1, hora: 23 } } },
   // Longe do zero a posição perde precisão. Quase não há o que refletir: a razão oscila mais.
   { nome: 'água no alto da montanha', lugar: { ...lago, x: -680, z: 462, yaw: 0 }, erroMax: 0.5 },
@@ -43,11 +47,11 @@ const ensinarReferencia = () => {
   };
 };
 
-/** Compara os desenhos da água do próximo quadro. */
-const comparar = () => new Promise((pronto, falha) => {
-  const LADO = 8;
+/** Compara os desenhos da água de `passos` quadros, com a câmera andando de um a outro. */
+const comparar = (passos) => {
+  const LADO = 8, G = window.__GALAPAGO__, foco = G.rig.focus.clone();
   const g = window.__GALAPAGO__.pipeline.renderer.getContext(), P = WebGL2RenderingContext.prototype;
-  const soma = { desenhos: 0, pintados: 0, blocos: 0, contraInteiro: 0, contraCeu: 0, blocosRuins: 0 };
+  const soma = { desenhos: 0, pintados: 0, blocos: 0, contraInteiro: 0, contraCeu: 0, blocosRuins: 0, cantos: 0, furos: 0 };
   const guardadas = {};
   for (const f of ['drawElements', 'drawArrays']) {
     const d = guardadas[f] = P[f];
@@ -69,6 +73,13 @@ const comparar = () => new Promise((pronto, falha) => {
       g.clearColor(...fundo);
       if (mistura) g.enable(g.BLEND);
       soma.desenhos++;
+      const muda = (a, i) => Math.max(...[0, 1, 2].map((c) => Math.abs(a[i + c] - ceu[i + c]))) > 4;
+      for (let py = 0; py < h; py += 2) for (let px = 0; px < w; px += 2) {
+        const i = (py * w + px) * 4;
+        if (!jogo[i + 3] || !muda(inteiro, i)) continue;
+        soma.cantos++;
+        if (!muda(jogo, i)) soma.furos++;
+      }
       for (let by = 0; by < h; by += LADO) for (let bx = 0; bx < w; bx += LADO) {
         const m = [0, 0, 0, 0, 0, 0, 0, 0, 0];
         let n = 0;
@@ -89,29 +100,37 @@ const comparar = () => new Promise((pronto, falha) => {
       }
     };
   }
-  // O nosso pedido entra na fila depois do quadro do jogo já pedido: o segundo vê um quadro inteiro.
-  requestAnimationFrame(() => requestAnimationFrame(() => {
-    Object.assign(P, guardadas);
-    if (soma.desenhos) pronto(soma);
-    else falha(new Error('nenhuma água desenhada no quadro'));
-  }));
-});
+  // Sem esperar quadro: a água não anda entre os passos, só a câmera.
+  for (let k = 0; k < passos; k++) {
+    G.rig.focusOn(foco.x + k * 0.03, foco.y, foco.z + k * 0.017);
+    G.testeGpu.desenharParado();
+  }
+  G.rig.focusOn(foco.x, foco.y, foco.z);
+  Object.assign(P, guardadas);
+  if (!soma.desenhos) throw new Error('nenhuma água desenhada no quadro');
+  return soma;
+};
 
 test('ÁGUA: o reflexo em meia resolução fica perto do raio inteiro', async ({ page }) => {
   await page.addInitScript(ensinarReferencia);
   await semDesenho(page);
   await page.goto('/?ensaio=1&debug=1', { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => window.__GALAPAGO__?.mapaTestes?.(), null, { timeout: 300_000 });
-  for (const { nome, lugar, erroMax = 0.35 } of CENAS) await test.step(nome, async () => {
+  for (const { nome, lugar, passos = 1, erroMax = 0.35, furosMax } of CENAS) await test.step(nome, async () => {
     await page.evaluate((l) => window.__GALAPAGO__.mapaTestes().visitar(l), lugar);
     await desenhar(page, true);
     await page.evaluate(() => new Promise((r) => { requestAnimationFrame(() => requestAnimationFrame(r)); }));
-    const r = await page.evaluate(comparar);
+    const r = await page.evaluate(comparar, passos);
     await desenhar(page, false);
     console.log(`água, ${nome}`, JSON.stringify(r));
     expect(r.pintados, 'há água na tela').toBeGreaterThan(5000);
     expect(r.contraCeu / r.blocos, 'sem o reflexo a imagem mudaria').toBeGreaterThan(0.02);
     expect(r.contraInteiro / r.contraCeu, 'erro diante do que o reflexo pinta').toBeLessThan(erroMax);
+    // Só onde há reflexo bastante para contar.
+    if (furosMax) {
+      expect(r.cantos, 'cantos com reflexo').toBeGreaterThan(5000);
+      expect(r.furos / r.cantos, 'furos de 2 em 2 px no reflexo').toBeLessThan(furosMax);
+    }
     expect(r.blocosRuins / r.blocos, 'blocos que mudam mais de 6 níveis').toBeLessThan(0.02);
   });
 });

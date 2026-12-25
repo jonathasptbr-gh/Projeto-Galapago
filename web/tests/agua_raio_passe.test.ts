@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { afterEach, describe, expect, it } from 'vitest';
-import { DISTANCIA_MAX_DO_RAIO, GLSL_GUARDAR_RAIO, GLSL_LER_RAIO, REDUCAO_DO_RAIO, raioDaAgua } from '../src/agua_raio_passe';
+import { DISTANCIA_MAX_DO_RAIO, GLSL_GUARDAR_RAIO, GLSL_LER_RAIO, REDUCAO_DO_RAIO, VERTICE_DO_RAIO, raioDaAgua } from '../src/agua_raio_passe';
 import { configurarQualidadeAgua, copiarFundoAgua, ligarFundoAgua, luzAgua, materialAguaRasa } from '../src/agua_relevo_view';
 import { OTIM } from '../src/otim';
 import { Glsl, trecho } from './apoio/glsl';
@@ -84,7 +84,7 @@ describe('DS7: o raio do reflexo em meia resolução', () => {
     expect(pintados).toEqual([]);
   });
 
-  it('a distância guardada volta com erro menor que meio milímetro, e zero volta zero', () => {
+  it('a distância guardada volta até meio milímetro adiante, nunca para trás, e zero volta zero', () => {
     const guardar = new Glsl(trecho(GLSL_GUARDAR_RAIO, 'vec4 aguaGuardarRaio', '// Algum dos pixels')).funcao<number[]>('aguaGuardarRaio');
     let texel = [0, 0, 0, 0];
     const ler = new Glsl(trecho(GLSL_LER_RAIO, 'uniform sampler2D tAguaRaio;', '// O ponto do raio')).por({ tAguaRaio: { ler: () => texel } }).funcao('aguaDistancia');
@@ -92,7 +92,12 @@ describe('DS7: o raio do reflexo em meia resolução', () => {
       // O alvo tem 8 bits por canal.
       texel = guardar(t).map((v) => Math.round(v * 255) / 255);
       if (t === 0) expect(ler([0, 0], [4, 4])).toBe(0);
-      else expect(Math.abs(ler([0, 0], [4, 4]) - t)).toBeLessThan(5e-4);
+      else {
+        // Para trás, sairia do objeto pela borda onde o refino parou (os furos no reflexo dos nenúfares).
+        const adiante = ler([0, 0], [4, 4]) - t;
+        expect(adiante).toBeGreaterThan(t < DISTANCIA_MAX_DO_RAIO ? 2e-4 : -1e-6);
+        expect(adiante).toBeLessThan(5e-4);
+      }
     }
   });
 
@@ -107,7 +112,7 @@ describe('DS7: o raio do reflexo em meia resolução', () => {
     expect(corta(fragmentShader, false)).not.toContain(marcha);
     const passe = compilar(materialAguaRasa(undefined, { soRaio: true }));
     expect(passe.fragmentShader).toContain('gl_FragColor = aguaGuardarRaio(aguaRaio);');
-    expect(passe.vertexShader).toContain('gl_Position.xy += ');
-    expect(compilar(materialAguaRasa()).vertexShader).not.toContain('gl_Position.xy += ');
+    expect(passe.vertexShader).toContain(VERTICE_DO_RAIO);
+    expect(compilar(materialAguaRasa()).vertexShader).not.toContain(VERTICE_DO_RAIO);
   });
 });
