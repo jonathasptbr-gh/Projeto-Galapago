@@ -78,9 +78,10 @@ describe('MAPA DE TESTES: os dados e o roteiro', () => {
 
   it('dura até ~9 min o completo e ~2 min o rápido', () => {
     // No aparelho sai ~35 s acima da conta. 18 s são do espelho de plantas, enquanto o estudo `reflexo-agua` está aberto.
-    expect(duracaoPrevista(cfg, 'completo')).toBeLessThanOrEqual(505 + 18);
+    // 21 s são da CPU do desenho (`medida_cpu`), 1,5 s por estação: a medida nova não pode passar de 30.
+    expect(duracaoPrevista(cfg, 'completo')).toBeLessThanOrEqual(505 + 18 + 21);
     expect(duracaoPrevista(cfg, 'completo')).toBeGreaterThan(300);
-    expect(duracaoPrevista(cfg, 'rapido')).toBeLessThanOrEqual(140);
+    expect(duracaoPrevista(cfg, 'rapido')).toBeLessThanOrEqual(140 + 6);
     // A primeira descansa antes de medir: o aparelho acabou de abrir o mundo.
     const [a, b] = montarRoteiro(cfg, 'completo');
     expect(a.tempos.aquecer_s).toBeGreaterThanOrEqual(b.tempos.aquecer_s + 5);

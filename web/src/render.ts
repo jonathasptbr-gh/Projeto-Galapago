@@ -195,6 +195,8 @@ export class Pipeline {
   cronometro: CronometroGpu | null = null;
   /** Sombra do luminar que os feixes leem (L1.11: matriz e mapa lidos depois do passe). */
   private sombraFeixes: THREE.LightShadow | null = null;
+  /** Só no MAPA DE TESTES (`medida_cpu`): marca onde vai a CPU do desenho. */
+  medida: { abrir(): void; fechar(): void } | null = null;
   private cssW = 1;
   private cssH = 1;
   scale = 100;
@@ -855,6 +857,7 @@ ${GLSL_NITIDEZ}
   antesDaCena: ((cena: THREE.Scene, camera: THREE.Camera, w: number, h: number) => void) | null = null;
 
   render(scene: THREE.Scene, camera: THREE.Camera): void {
+    this.medida?.abrir();
     const c = this.cronometro;
     c?.coletar();
     this.renderer.info.reset();
@@ -902,6 +905,7 @@ ${GLSL_NITIDEZ}
       this.renderer.autoClear = auto;
     }
     c?.fechar();
+    this.medida?.fechar();
   }
 
   getSize(): { w: number; h: number; cssW: number; cssH: number; dpr: number } {

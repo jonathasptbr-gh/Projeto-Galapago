@@ -44,6 +44,7 @@ import {
   type ResumoMapa,
   type Versao,
 } from './sim/mapa_testes';
+import { QUADROS_DA_CPU, type MedidaCpu, type ResultadoCpu } from './medida_cpu';
 import { META_COMUM, META_PIOR, cargaDe, cargaPlena, corDaMeta, fracaoRefeita, gpuNaFracao, potencialDe, relogioDe, type AmostraRajada, type PassesDeSombra, type Potencial } from './sim/potencial';
 import { INTERCALADO_PADRAO, type OpcoesTesteGpu } from './teste_gpu';
 import type { TesteGpuJogo } from './teste_gpu_jogo';
@@ -170,6 +171,10 @@ export interface ContextoMapa {
   custo(): CustoCena;
   /** O trabalho do quadro anterior e a parte que mais pesou. */
   trabalho(): Omit<QuadroCorrida, 'ms'>;
+  /** A fase `render` do quadro anterior (ms). */
+  renderMs(): number;
+  /** A CPU do desenho, etapa por etapa e no quadro parado. */
+  cpu: MedidaCpu;
   /** O próximo quadro refaz a sombra inteira: o pior quadro, para conferir a cena. */
   sombraInteira(): void;
   /** Passes de sombra até agora e quantos refizeram o mapa inteiro. */
@@ -210,6 +215,8 @@ export interface MedidaMapa {
   latencia_gpu_ms: number | null;
   /** Um desenho da carga fixa no mesmo instante (ms): a régua do relógio da GPU. */
   carga_ms: number | null;
+  /** Onde vai a CPU do desenho: trabalho, relógio ou fila da GPU (`medida_cpu`). */
+  cpu_desenho: ResultadoCpu;
 }
 
 export type ResultadoMapa = Record<string, unknown> & {
@@ -258,6 +265,8 @@ export class MapaTestes {
   private sozinhos: number[] = [];
   private cargas: number[] = [];
   private descartarAmostras = 0;
+  /** A CPU do quadro parado já foi pedida nesta estação. */
+  private cpuPedida = false;
   private custoMax: CustoCena = { chamadas: 0, triangulos: 0 };
   private cenaInicio: Record<string, unknown> = {};
   private readonly medidas: MedidaMapa[] = [];
@@ -331,6 +340,17 @@ export class MapaTestes {
     else if (Number.isFinite(ms)) this.gpu.push(ms);
   }
 
+  /** Começo do quadro: `true` se ele é da medida da CPU do desenho (jogo parado). */
+  quadroDaCpu(): boolean {
+    if (this.acabou) return false;
+    try {
+      return this.ctx.cpu.quadro();
+    } catch (e) {
+      this.falhou(e);
+      return true;
+    }
+  }
+
   /** Começo de cada quadro do jogo (fora do TESTE DE GPU), com o intervalo desde o anterior. */
   quadro(agora: number, intervalo: number): void {
     if (this.acabou) return;
@@ -350,9 +370,14 @@ export class MapaTestes {
       else this.quadroEtapas(agora, this.fase, p);
       this.mostrar(agora);
     } catch (e) {
-      console.error('MAPA DE TESTES: erro', e);
-      this.terminar(`erro: ${e instanceof Error ? e.message : String(e)}`);
+      this.falhou(e);
     }
+  }
+
+  /** Um erro acaba o roteiro: o que se mediu fica, e a página recarrega na volta. */
+  private falhou(e: unknown): void {
+    console.error('MAPA DE TESTES: erro', e);
+    this.terminar(`erro: ${e instanceof Error ? e.message : String(e)}`);
   }
 
   private entrar(i: number, agora: number): void {
@@ -368,6 +393,8 @@ export class MapaTestes {
     this.fase = null;
     // Cancelar na chegada não pode guardar o que se mediu no lugar anterior.
     this.amostras = null;
+    this.cpuPedida = false;
+    this.ctx.cpu.zerar();
     this.entrou = agora;
     this.medindo = false;
   }
@@ -411,16 +438,24 @@ export class MapaTestes {
       this.ctx.sombraInteira();
       this.cenaInicio = this.ctx.cenaAgora();
       this.gpuDescartar = DESCARTE_GPU;
+      this.ctx.cpu.ligarEtapas();
     }
     // O intervalo que acaba neste quadro é do quadro anterior: só conta se ele já era medição.
     if (era === 'medir') {
       this.ms.push(intervalo);
       this.cpu.push(this.ctx.trabalho().trabalho_ms);
+      this.ctx.cpu.guardarQuadro(this.ctx.renderMs());
       this.custoMax = maiorCusto(this.custoMax, this.ctx.custo());
       this.contarSombra();
     }
     this.medindo = fase === 'medir';
     if (fase !== 'fim') return;
+    if (this.cpuPedida) {
+      this.guardarMedida(p, this.semPronto || f.semPronto);
+      this.entrar(this.i + 1, agora);
+      return;
+    }
+    if (era === 'medir') this.ctx.cpu.parar();
     // A GPU, em quadros à parte: esperar por ela muda o ritmo do que se mediu até aqui.
     const amostra = this.ctx.amostrarGpu(true);
     if (!this.amostras) {
@@ -436,8 +471,9 @@ export class MapaTestes {
     this.cargas.push(amostra.carga);
     if (this.amostras.length < Math.min(RAJADAS_GPU, p.tempos.medir_quadros)) return;
     this.ctx.amostrarGpu(false);
-    this.guardarMedida(p, this.semPronto || f.semPronto);
-    this.entrar(this.i + 1, agora);
+    // Por último: o que veio antes sai como sempre saiu.
+    this.cpuPedida = true;
+    this.ctx.cpu.comecar(this.versao === 'curto' ? { ritmo: 2, longas: 2, grupos: 1, seguidos: 2 } : QUADROS_DA_CPU);
   }
 
   private guardarMedida(p: Extract<PassoMapa, { tipo: 'estacao' }>, semPronto: boolean): void {
@@ -458,6 +494,7 @@ export class MapaTestes {
       redesenho_ms: gpu.redesenho_ms === null ? null : r1(gpu.redesenho_ms),
       latencia_gpu_ms: this.amostras ? (resumirMapa(this.sozinhos)?.p50_ms ?? null) : null,
       carga_ms: this.amostras ? cargaDe(this.cargas) : null,
+      cpu_desenho: this.ctx.cpu.resultado(),
     });
   }
 
@@ -629,7 +666,7 @@ export class MapaTestes {
         corrida: this.corrida,
         medidas,
         gpu: etapas,
-        metodo: 'potencial = 1000 / o maior entre a CPU (trabalho do quadro) e a GPU (rajada: o tempo de 5 desenhos seguidos menos o de 1, por desenho a mais, com a sombra refeita na fração sombra_refeita, contada no jogo), posto de acordo com o FPS da tela (contradiz; medido_fps é o cru); latencia_gpu_ms = um desenho sozinho até ler 1 pixel; quadro = intervalo entre quadros do jogo andando, sem a chegada nem o aquecimento; custo = o pior quadro, com a sombra; gpu = TESTE DE GPU na estação, dif_ms = referência − etapa, com a sombra refeita em todo quadro (o de sombra é um redesenho, e o que projeta sombra traz a parte dele num redesenho); carga_ms = um desenho de uma carga fixa, sempre a mesma, no instante da medida: relogio = carga_plena_ms (a segunda menor da rodada) / carga_ms; corrigido = o potencial com a GPU no relógio pleno; gpu_em_cargas = gpu_ms / carga_ms, o número para comparar duas rodadas; ref_plena_ms = a referência do TESTE DE GPU no relógio pleno, e o ms de mais_caras é a % da etapa sobre ela (cru_ms é o medido); não corrige a CPU, e a parte que espera pela memória sai otimista com o relógio baixo',
+        metodo: 'potencial = 1000 / o maior entre a CPU (trabalho do quadro) e a GPU (rajada: o tempo de 5 desenhos seguidos menos o de 1, por desenho a mais, com a sombra refeita na fração sombra_refeita, contada no jogo), posto de acordo com o FPS da tela (contradiz; medido_fps é o cru); latencia_gpu_ms = um desenho sozinho até ler 1 pixel; quadro = intervalo entre quadros do jogo andando, sem a chegada nem o aquecimento; custo = o pior quadro, com a sombra; gpu = TESTE DE GPU na estação, dif_ms = referência − etapa, com a sombra refeita em todo quadro (o de sombra é um redesenho, e o que projeta sombra traz a parte dele num redesenho); carga_ms = um desenho de uma carga fixa, sempre a mesma, no instante da medida: relogio = carga_plena_ms (a segunda menor da rodada) / carga_ms; corrigido = o potencial com a GPU no relógio pleno; gpu_em_cargas = gpu_ms / carga_ms, o número para comparar duas rodadas; ref_plena_ms = a referência do TESTE DE GPU no relógio pleno, e o ms de mais_caras é a % da etapa sobre ela (cru_ms é o medido); não corrige a CPU, e a parte que espera pela memória sai otimista com o relógio baixo; cpu_desenho = a CPU de um desenho: jogo = no jogo andando, as etapas somando render_ms; os outros são o mesmo quadro parado, com a sombra refeita: no_ritmo = um por quadro da tela, seguidos = sem pausa, vazio_* = com o GL sem fazer nada (só o nosso JS e o do three); relogio_x e relogio_js_x = no ritmo / seguidos; gl_*_ms = o que o driver e a espera pela fila somam ao JS (vale o gl_seguidos_ms: no ritmo da tela, o GL vazio alivia a CPU, o relógio pode baixar e a diferença sai menor); chamadas_gl = por quadro, com cada chamada cronometrada (isso encarece o quadro): longas passam de 0,5 ms',
         estacoes: this.cfg.estacoes,
         registro: this.registro(),
       },
@@ -640,6 +677,7 @@ export class MapaTestes {
   private async fecharResultado(motivo: string | null): Promise<{ mapa_testes: ResultadoMapa }> {
     const tg = this.ctx.testeGpu, p = this.roteiro[this.i];
     this.ctx.amostrarGpu(false);
+    this.ctx.cpu.parar();
     if (tg.ativo) tg.interromper(motivo ?? 'mapa de testes');
     tg.exigirPainel = true;
     if (this.etapasIniciadas && p?.tipo === 'gpu') this.guardarEtapas(p);
