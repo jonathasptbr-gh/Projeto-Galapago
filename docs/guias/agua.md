@@ -197,7 +197,7 @@ A lâmina fixa tem uma malha por chunk (`laminaDoCampo`, no Worker); a da grade,
 [`agua_medicao.ts`](../../web/src/agua_medicao.ts) transforma a chave de `OTIM` em `#define`; no padrão nenhum entra no programa.
 
 - **Poças só com céu** (`aguaPocasComRaio`): só a etapa `agua-pocas-so-ceu` do [TESTE DE GPU](medicao.md#teste-de-gpu) a desliga. Fixar é a [decisão 3](../ROADMAP.md#decisões-pendentes).
-- As outras etapas da água são `agua` (esconde tudo), `agua-luz`, `agua-reflexo-ceu` e `agua-sem-pocas`.
+- As outras etapas da água são `agua` (esconde tudo), `agua-luz`, `agua-reflexo-ceu`, `agua-sem-refracao`, `agua-copia` (a cópia da cena e os blocos do raio, com a mesma imagem) e `agua-sem-pocas`.
 
 **Armadilhas:**
 

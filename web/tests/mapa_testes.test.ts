@@ -1,13 +1,14 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import cfgJson from '../../dados/mapa_testes.json';
 import climaJson from '../../dados/clima.json';
-import { completarSha, opcaoDoEnsaio, type ResultadoMapa } from '../src/mapa_testes_view';
+import { completarSha, opcaoDoEnsaio, opcoesDaGpu, type ResultadoMapa } from '../src/mapa_testes_view';
 import { linhasDoResultado } from '../src/resultado_mapa_testes';
 import {
   FORA_DO_JOGO, FaseParada, cenaErrada, doPiorAoMelhor, duracaoPrevista, engasgosDaCorrida, maisCaras, montarRoteiro, naoConclui, quedaPorCalor, resumirMapa, validarConfig,
   type ConfigMapaTestes, type PassoMapa, type QuadroCorrida, type Versao,
 } from '../src/sim/mapa_testes';
 import { potencialDe } from '../src/sim/potencial';
+import { INTERCALADO_PADRAO } from '../src/teste_gpu';
 import { TESTES_LIGA_DESLIGA } from '../src/testes_versao';
 
 const cfg = cfgJson as unknown as ConfigMapaTestes;
@@ -28,17 +29,33 @@ describe('MAPA DE TESTES: os dados e o roteiro', () => {
     expect(opcaoDoEnsaio('galapago-vida')).toBeNull();
   });
 
-  it('completo: todas as estações, a corrida, a GPU em três e a primeira de novo', () => {
+  it('completo: todas as estações, a corrida, a GPU em cinco e a primeira de novo', () => {
     const r = montarRoteiro(cfg, 'completo').map(nome), g = cfg.versoes.completo.gpu.map((x) => `gpu:${x.estacao}`);
-    expect(g).toHaveLength(3);
+    expect(g).toEqual(['gpu:pedras', 'gpu:encosta', 'gpu:margem', 'gpu:lago', 'gpu:outono']);
     expect(r).toEqual([...cfg.versoes.completo.estacoes, 'corrida', ...g, `${cfg.versoes.completo.estacoes[0]}:de novo`]);
     expect([...cfg.versoes.completo.estacoes].sort()).toEqual(cfg.estacoes.map((e) => e.id).sort());
   });
 
   it('rápido: as três piores, a GPU nelas e a primeira de novo', () => {
-    const tres = cfg.versoes.completo.gpu.map((x) => x.estacao);
+    const tres = cfg.versoes.rapido.gpu.map((x) => x.estacao);
     const ida = [...tres].reverse();
+    expect(ida).toEqual(['outono', 'margem', 'encosta']);
     expect(montarRoteiro(cfg, 'rapido').map(nome)).toEqual([...ida, ...tres.map((e) => `gpu:${e}`), `${ida[0]}:de novo`]);
+  });
+
+  it('na encosta, no lago e nas pedras a GPU mede a água por parte, e nenhuma rocha; o outono, em mais blocos', () => {
+    const passos = montarRoteiro(cfg, 'completo').filter((p) => p.tipo === 'gpu'), de = (id: string) => passos.find((p) => p.estacao.id === id)!;
+    for (const id of ['encosta', 'lago', 'pedras']) expect(de(id).etapas).toEqual(expect.arrayContaining(['agua', 'agua-reflexo-ceu', 'agua-copia', 'agua-sem-refracao']));
+    for (const p of passos) expect(p.etapas).not.toContain('rochas');
+    expect(opcoesDaGpu(de('outono'))).toEqual({ tetoMs: 44_000, intercalado: { ...INTERCALADO_PADRAO, blocos: 32 } });
+    expect(opcoesDaGpu(de('lago'))).toEqual({ tetoMs: 28_000, intercalado: INTERCALADO_PADRAO });
+    const torto = structuredClone(cfg);
+    torto.versoes.completo.gpu[0].blocos = 30;
+    expect(validarConfig(torto)).toEqual(['completo: blocos de pedras']);
+    torto.versoes.completo.gpu[0].blocos = 0;
+    expect(validarConfig(torto)).toEqual(['completo: blocos de pedras']);
+    torto.versoes.completo.gpu[0].blocos = 4;
+    expect(validarConfig(torto)).toEqual([]);
   });
 
   it('dura até ~8 min o completo e ~2 min o rápido', () => {

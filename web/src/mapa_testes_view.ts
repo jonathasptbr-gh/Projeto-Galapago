@@ -41,6 +41,7 @@ import {
   type Versao,
 } from './sim/mapa_testes';
 import { META_COMUM, META_PIOR, corDaMeta, fracaoRefeita, gpuNaFracao, potencialDe, type AmostraRajada, type PassesDeSombra, type Potencial } from './sim/potencial';
+import { INTERCALADO_PADRAO, type OpcoesTesteGpu } from './teste_gpu';
 import type { TesteGpuJogo } from './teste_gpu_jogo';
 import { TESTES_LIGA_DESLIGA } from './testes_versao';
 
@@ -212,6 +213,10 @@ export type ResultadoMapa = Record<string, unknown> & {
 const DESCARTE_GPU = 4;
 /** Rajadas descartadas no começo da amostra: a GPU ainda está em relógio baixo. */
 const DESCARTE_RAJADAS = 2;
+
+/** O teto e os blocos do TESTE DE GPU numa estação. */
+export const opcoesDaGpu = (p: Pick<Extract<PassoMapa, { tipo: 'gpu' }>, 'teto_s' | 'blocos'>): Partial<OpcoesTesteGpu> =>
+  ({ tetoMs: p.teto_s * 1000, intercalado: { ...INTERCALADO_PADRAO, blocos: p.blocos ?? INTERCALADO_PADRAO.blocos } });
 /** A corrida acaba a esta distância do último ponto (m). */
 const CHEGOU_M = 2;
 
@@ -495,7 +500,7 @@ export class MapaTestes {
       tg.iniciar(
         this.versao === 'curto'
           ? { aquecerMs: 0, aquecerQuadros: 1, medirMs: 0, medirQuadros: 2, esperaMaxMs: 0, intercalado: null, rajada: 1 }
-          : { tetoMs: p.teto_s * 1000 },
+          : opcoesDaGpu(p),
         p.etapas,
       );
       return;

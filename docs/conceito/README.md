@@ -59,7 +59,6 @@ Cada linha já tem o seu item no [roadmap](../ROADMAP.md) (coluna *item*), que d
 | LC18 | GL3 | tundra completa, depois dos bolsões frios ([ficha](../estudos/liberdade-biomas/README.md#tundra)) | biomas |
 | LC19 | GL5 | calota de gelo ([ficha](../estudos/liberdade-biomas/README.md#calota)) | biomas |
 | LC20 | GL7 | estepe seca no lugar de savana e deserto ([ficha](../estudos/liberdade-biomas/README.md#estepe-seca-faixa-quente-por-último)) | biomas |
-| DS17 | OT | **medir melhor**: no MAPA DE TESTES, partes da água na encosta, no lago e no chão de pedras, no lugar das etapas de rocha (não pesam); mais blocos no OUTONO, que saiu inconclusivo; e achar por que lago e vagalumes, que beiravam 60, caíram: calor ou código | medição |
 | DS19 | OT | **sombra**: cada redesenho custa de 1/7 a 1/4 do quadro, e o sol andando o pede a cada 1 a 3 quadros; na encosta, em todos. Baratear o redesenho: P1 e P2 da [visibilidade](../estudos/visibilidade/README.md), DS1 e a altura medida na parede. Mapa em 4096 e sem pular quadro (operador) | sombra |
 | DS20 | OT | **quadro da troca de janela**: correndo, perde-se quadro em 2 de cada 3 trocas, porque troca, cenário vivo, fogo e a primeira subida das malhas caem juntos; repartir em quadros vizinhos. Com o B102 | desempenho |
 | DS22 | OT | **rocha nova da montanha, lida pela primeira vez**: a janela fria no cume leva 4–5 s em Node (~1 s na antiga), por área, em `montanha_pedra` (`daTelha`, `mioloEm`) e `hidrografia` (`medirVale`, `pontoNoRio`). Quadro menor e memória maior não ajudaram. Com o DS20 | desempenho |
