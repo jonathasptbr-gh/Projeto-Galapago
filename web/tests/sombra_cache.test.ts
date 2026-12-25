@@ -1039,6 +1039,40 @@ describe('contorno da vista no mapa guardado (DS19)', () => {
     expect(nua.desenhados).toContain(moita);
   });
 
+  it('DS33: o redesenho que o sol pede não confere a cena antes; a sonda e o remendo, sim', () => {
+    const { m, quadro } = montar(GIRO), conferidas = vi.spyOn(Assinatura.prototype, 'malha');
+    const conta = (g?: number): [string, number] => {
+      conferidas.mockClear();
+      quadro(g);
+      return [estadoCacheSombra.ultimo, conferidas.mock.calls.length];
+    };
+    try {
+      // O sol parado: um remendo confere a cena uma vez.
+      while (conta(0)[0] !== 'remendo');
+      let pelosol = 0;
+      const altura = estadoCacheSombra.hSol;
+      expect(altura).toBeGreaterThan(0);
+      for (let i = 0; i < 100; i++) {
+        const [ultimo, n] = conta(5e-4);
+        if (ultimo !== 'redesenho' || estadoCacheSombra.ultimoMotivo !== 'sol') continue;
+        // Só a conta da região dele, depois do desenho: a mesma que o remendo seguinte faz.
+        pelosol++;
+        expect(n).toBeGreaterThan(20);
+        expect(conta(0)).toEqual(['remendo', n]);
+      }
+      expect(pelosol).toBeGreaterThan(3);
+      // Quem era alto saiu: com o sol sempre rápido, a altura só baixa pela sonda.
+      for (const o of [...m.cena.children]) {
+        if ((o as THREE.Mesh).isMesh && (o as THREE.Mesh).geometry.type === 'BoxGeometry' && o.position.y !== 0.15) o.removeFromParent();
+      }
+      estadoCacheSombra.hSol = 1000;
+      for (let i = 0; i < 2 * SONDA_SOL + 4; i++) quadro(5e-4);
+      expect(estadoCacheSombra.hSol).toBeLessThan(altura);
+    } finally {
+      conferidas.mockRestore();
+    }
+  });
+
   it('a vista que sai do contorno redesenha na hora, com o motivo dela', () => {
     const { m, foco, quadro } = montar(GIRO);
     // Quadro de remendo: o contorno do último redesenho segue valendo.

@@ -1331,6 +1331,11 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
     if (pedidosSombra.objetos.length !== 0 && produtorNaRegiao()) return 'produtor';
     // O rastro do redesenho parou no chão dele: a vista não pode descer abaixo.
     if (!cache.mundo && Number.isFinite(cache.yChao) && !(corte.yChao >= cache.yChao)) return 'chao';
+    // DS33: na altura da última conferência a sombra já passou do atraso: o redesenho viria no fim desta também, e a
+    // região dele se confere de novo depois do desenho. Altura velha só erra no custo (`semCache`); a sonda mede.
+    if (!sondando && estadoCacheSombra.hSol > 0) {
+      if (andarDaSombra(cache.dir, _dir, estadoCacheSombra.hSol) * pxDaCena(camera) > ATRASO_MAX_PX) return 'sol';
+    }
     conf.topoTodos = -Infinity;
     conf.hMapa = -Infinity;
     // P1: o chão mais baixo visto (o atraso do sol mede a sombra caindo até ele).
@@ -1392,6 +1397,8 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
   let passoDoSol = 0;
   /** Quadros de sonda que ainda vão ao cache: o redesenho e a conferência que mede a altura de novo. */
   let sonda = 0;
+  /** Este quadro é de sonda: o cache confere a cena mesmo com o sol pedindo o redesenho. */
+  let sondando = false;
   /** Chamado em todo passe com o corte, com ou sem cache. */
   const semCache = (camera: THREE.Camera, sol: THREE.DirectionalLight): string => {
     let motivo = '';
@@ -1408,7 +1415,8 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
       rapido = passo > ATRASO_MAX_PX;
     }
     solAnterior.copy(_dir);
-    if (sonda > 0) {
+    sondando = sonda > 0;
+    if (sondando) {
       sonda--;
       rapido = false;
     } else if (rapido && ++rapidosSeguidos >= SONDA_SOL) {
