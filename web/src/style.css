@@ -256,6 +256,14 @@ body.teclado #tecladoDica { display: block; }
 }
 #necessidades > #avisoNec { display: block; color: #e8d27a; letter-spacing: 0.08em; max-width: 124px; }
 #necessidades > #faseNec { display: block; color: var(--dim); letter-spacing: 0.08em; }
+/* FPS NA TELA: no canto; com a barra da vida (`barra.topo.topo_px` + `barra.fisica.altura_px`), logo embaixo dela, e a fase e o aviso descem. */
+#fpsTela {
+  position: absolute; top: calc(8px + env(safe-area-inset-top)); left: calc(8px + env(safe-area-inset-left));
+  padding: 2px 5px; border-radius: 4px; background: rgba(0, 0, 0, 0.5); color: var(--ink);
+  font-size: 11px; line-height: 14px; pointer-events: none;
+}
+#necessidades:not([hidden]) ~ #fpsTela { top: calc(38px + env(safe-area-inset-top)); }
+#necessidades:has(~ #fpsTela:not([hidden])) > #faseNec { margin-top: 21px; }
 /* E5: relatório noturno — painel de texto simples, o jogo pausa até a escolha. */
 #relatorio {
   position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 5;
