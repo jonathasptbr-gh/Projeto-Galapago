@@ -5,8 +5,8 @@ import { classificar } from './recorte_instancias';
  * Os bichos fora da vista não ganham matriz nem sobem à GPU (`cenario_vivo_view`, `microfauna_view`). Nenhum projeta
  * sombra, então o que está fora da tela não aparece nela: o que passar a projetar não pode ser cortado assim.
  *
- * `folga_m`: o que passa da borda da tela e ainda se desenha. Outro passe que mostre bichos de fora da tela (um espelho
- * d'água) soma aqui o alcance dele; `Infinity` = todos, sempre.
+ * `folga_m`: o que passa da borda da tela e ainda se desenha; vale só na montagem. Outro passe que mostre bichos de
+ * fora da tela (um espelho d'água) pede `Infinity` (todos, sempre): a remontagem só olha a tela, e no começo do desenho.
  */
 export const RECORTE_BICHOS = { folga_m: 4 };
 
@@ -51,8 +51,9 @@ export class VistaDosBichos {
     const c = this.camera?.() ?? null;
     this.corta = c !== null && RECORTE_BICHOS.folga_m < Infinity;
     if (!c || !this.corta) return;
-    // (o `lookAt` não refaz a matriz inversa)
-    c.updateMatrixWorld();
+    // O `lookAt` não refaz a matriz inversa. No meio do desenho ela já está em dia e partida (`origem_render`): refazê-la
+    // contaria duas vezes o resto da translação.
+    if (c.matrixWorldAutoUpdate) c.updateMatrixWorld();
     this.planos.set(planosDa(c));
   }
 

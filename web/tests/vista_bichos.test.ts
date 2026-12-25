@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { afterEach, describe, expect, it } from 'vitest';
 import { criarCenarioVivoView, type MundoCenaView } from '../src/cenario_vivo_view';
 import { criarMicrofaunaView, type MundoMicroView } from '../src/microfauna_view';
-import { RECORTE_BICHOS } from '../src/vista_bichos';
+import { desenharComOrigemFlutuante } from '../src/origem_render';
+import { RECORTE_BICHOS, VistaDosBichos } from '../src/vista_bichos';
 
 /** P8 — o bicho fora da vista não se desenha, e a imagem é a mesma: câmera que anda, gira, salta ou anda com o jogo parado. */
 const DT = 1 / 30, FOLGA = RECORTE_BICHOS.folga_m;
@@ -133,6 +134,26 @@ describe('P8 — bichos fora da vista', () => {
     for (let k = 0; k < 60; k++) quadro(0, false);
     expect(vivo.sim.seres.size).toBeGreaterThan(20);
     expect(vivo.estado().desenho).toMatchObject({ formas: 0, asas: 0, fora: vivo.sim.seres.size });
+  });
+
+  it('longe da origem, remontar no meio do desenho não desfaz a vista partida', () => {
+    const X = 100000.123, cena = new THREE.Scene(), { cam, mirar } = camera();
+    let remontagens = 0;
+    const vista = new VistaDosBichos(cena, () => cam, () => { remontagens++; vista.comecar(); });
+    mirar(X, X, 0);
+    vista.comecar();
+    expect(vista.mostra(X + 60, 0, X)).toBe(false);
+    mirar(X + 60, X, 0);
+    let antes: number[] = [], depois: number[] = [];
+    const render = (c: THREE.Scene, k: THREE.Camera): void => {
+      antes = [...k.matrixWorldInverse.elements];
+      c.onBeforeRender(null as never, c, k, null as never, null as never, null as never);
+      depois = [...k.matrixWorldInverse.elements];
+    };
+    desenharComOrigemFlutuante({ render } as never, cena, cam);
+    expect(remontagens).toBe(1);
+    expect(depois).toEqual(antes);
+    expect(depois.slice(12, 15)).toEqual(depois.slice(12, 15).map(Math.fround));
   });
 
   it('o desenho de outra câmera não remonta os bichos', () => {

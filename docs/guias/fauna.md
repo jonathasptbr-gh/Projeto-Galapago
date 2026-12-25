@@ -131,7 +131,7 @@ Arranque, fuga e mergulho abrem **ondas na lâmina**, na mesma ondulação do [r
 
 Arquivos: `microfauna_view.ts`, `bichos_forma.ts`, `vista_bichos.ts`
 
-Quatro chamadas no máximo: pontos, formas, buracos e água. Fora da vista e da folga (`VistaDosBichos`), o bicho daqui e do cenário vivo segue vivo, mas não se desenha; se a câmera salta até ele, tudo se remonta antes do desenho. Outro passe que o mostre soma o alcance dele a `RECORTE_BICHOS`.
+Quatro chamadas no máximo: pontos, formas, buracos e água. Fora da vista e da folga (`VistaDosBichos`), o bicho daqui e do cenário vivo segue vivo, mas não se desenha; se a câmera salta até ele, tudo se remonta antes do desenho. Outro passe que o mostre pede `RECORTE_BICHOS.folga_m` infinita.
 
 ![Peixe nadando e sapo, no palco](../estudos/b51c/b51c_palco.png)
 
