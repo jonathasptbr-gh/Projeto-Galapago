@@ -96,12 +96,13 @@ describe('AC16 — chaves de medição da água', () => {
   });
 
   it('poças só com o céu: só a lâmina das poças perde o raio; a de lagos e rios fica', () => {
-    expect(resolver(compilar(materialAguaRasa()).fragmentShader)).toContain('if (uAguaRefPassos > 0.5) {');
+    const raio = 'if (uAguaRefPassos > 0.5 && aguaCobertura > 0.0) {';
+    expect(resolver(compilar(materialAguaRasa()).fragmentShader)).toContain(raio);
     OTIM.aguaPocasComRaio = false;
     const poca = materialAguaRasa();
     const fixa = materialAguaRasa(undefined, { fixa: true });
-    expect(resolver(compilar(poca).fragmentShader)).not.toContain('if (uAguaRefPassos > 0.5) {');
-    expect(resolver(compilar(fixa).fragmentShader)).toContain('if (uAguaRefPassos > 0.5) {');
+    expect(resolver(compilar(poca).fragmentShader)).not.toContain(raio);
+    expect(resolver(compilar(fixa).fragmentShader)).toContain(raio);
     expect(poca.customProgramCacheKey()).toContain('|ac16:');
     expect(fixa.customProgramCacheKey()).not.toContain('ac16');
   });

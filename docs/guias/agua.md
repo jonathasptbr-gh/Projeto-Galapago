@@ -151,7 +151,7 @@ Os números são a seção `chuva` de [`agua.json`](../../dados/agua.json); a va
 
 ## Lâmina
 
-Arquivos: `agua_relevo_view.ts`, `agua_raio_blocos.ts`, `agua_caustica.ts`, `agua_medicao.ts`
+Arquivos: `agua_relevo_view.ts`, `agua_raio_passe.ts`, `agua_caustica.ts`, `agua_medicao.ts`
 
 [`agua_relevo_view.ts`](../../web/src/agua_relevo_view.ts) desenha tudo com um material (`materialAguaRasa`).
 
@@ -176,9 +176,13 @@ A lâmina fixa tem uma malha por chunk (`laminaDoCampo`, no Worker); a da grade,
 
 - **Por tela:** `aguaReflexoTela` anda o raio na cópia da cena, refina o acerto e confere distância, altura sobre a água e se não é leito. Onde falha, vale o céu pintado.
 - O que está fora da tela ou atrás de outro objeto não reflete.
-- **Por bloco** (`agua_raio_blocos.ts`): três passes minúsculos dizem, por bloco de `LADO_BLOCO` px e por trecho do raio, onde ele passa na frente de tudo. O pixel lê uma vez e pula esses trechos.
-  - A imagem é a mesma do raio inteiro (teste `agua_raio.spec.mjs`). O ganho é grande na água aberta e pequeno onde há mata na beira.
-  - Só na câmera ortográfica. Onde a onda inclina mais que `INCLINACAO_COBERTA` (rastro do animal), o pixel anda o raio inteiro.
+- **O raio em meia resolução** (`agua_raio_passe.ts`): antes da primeira lâmina do quadro, as mesmas lâminas são redesenhadas num alvo com metade do lado, e cada pixel guarda só a **distância** até o acerto.
+  - A lâmina parte da distância dos vizinhos, refina um trecho curto na própria profundidade e lê a cor em resolução cheia: a nitidez não cai.
+  - Onde nenhum vizinho acertou, vale o céu, com uma leitura só.
+  - Só o passe olha a marca de leito e de folha que boia; repetir o teste na lâmina picota o reflexo dos nenúfares.
+  - A distância se guarda arredondada para a frente: o acerto fica rente à borda do objeto, e para trás sairia dele, com furos de 2 em 2 px no reflexo, que piscam ao andar.
+  - Não é idêntico ao raio andado em cada pixel: galho e folha finos refletidos engrossam para uns 2 px, e a borda do reflexo dos nenúfares sai em degraus. Em tamanho natural, olhando de perto, o reflexo do salgueiro sai um pouco mais grosso (teste `agua_raio.spec.mjs`).
+  - A cópia da profundidade e o passe soltam o alvo da cena: `copiarFundoAgua` o religa.
 - **REFLEXO ENXUTO** (desligado): o refino larga o trecho cuja sobra de profundidade passa de `SUBIDA_DO_ACERTO` × o que falta (borda de objeto) e não relê o que já leu. Muda até ~1% de toda a água na tela, nas silhuetas refletidas. Ao aproximar, só vale o não reler: a imagem é igual.
 - **Sol e lua:** o brilho usa uma onda capilar própria (`aguaCapilar`), que só inclina a luz. Os vértices não se movem por ela.
 - Numa câmera ortográfica todo ponto vê o astro no mesmo ângulo: sai um campo de cintilações, não uma estrada de sol.

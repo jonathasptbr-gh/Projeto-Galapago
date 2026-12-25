@@ -115,8 +115,9 @@ describe('estilo E6 — água e céu', () => {
     expect(s.fragmentShader).toContain('if ((diffMeio > 0.015) == atrasAnt) lo = meio;');
     // DO1: na perspectiva a desistência cedo mudaria a imagem.
     expect(s.fragmentShader).toContain('if (uAguaRefCedo > 0.0 && uAguaOlho <= 0.0 && erroHi > ');
-    expect(s.fragmentShader).toContain('bool acerto = erro < 0.18 && altura > origem.y + 0.015;');
-    expect(s.fragmentShader).toContain('if (acerto && amostra.a > 0.5) {');
+    expect(s.fragmentShader).toContain('if (abs(s.z - prof) >= 0.18) return false;');
+    expect(s.fragmentShader).toContain('return altura > origem.y + 0.015;');
+    expect(s.fragmentShader).toContain('textureLod(tAguaFundo, sh.xy * 0.5 + 0.5, 0.0).a > 0.5) return hi;');
     expect(s.fragmentShader).toContain('uAguaRefRefino > 3.0 && raioPx > 0.75');
     const u = s.uniforms;
     configurarEstiloAgua(ESTILO_PADRAO.agua);
@@ -135,8 +136,6 @@ describe('estilo E6 — água e céu', () => {
       getRenderTarget: () => alvo,
       copyFramebufferToTexture: () => chamadas.push('cor'),
       copyTextureToTexture: (de: unknown, para: unknown) => chamadas.push(de === depthCena && para === profundidade ? 'prof' : 'errado'),
-      // Sem alvo de meio-float não há blocos, e o raio anda inteiro.
-      extensions: { has: () => false },
       setRenderTarget: (t: unknown) => chamadas.push(t === alvo ? 'religa' : 'errado'),
     } as unknown as THREE.WebGLRenderer;
     const camera = new THREE.OrthographicCamera(-8, 8, 4.5, -4.5, 1, 200);
