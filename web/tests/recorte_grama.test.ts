@@ -188,14 +188,16 @@ describe('recorte da grama por instância na tela (P3)', () => {
 
   it('com zoom, giro e passo para todo lado, a escolha contém a exata e não sobra além da margem; a altura do estilo e o que sobe contam', () => {
     // Uma grade de hastes verticais de 1 u (largura 0): a conta exata cabe em duas pontas.
-    const lado = 40, folga = 0.3, sobe = 0.6, n = lado * lado;
+    // A grade fica a 30 u de altura: na cota 0, um erro no termo de altura dos planos não aparece.
+    // O que sobe passa da maior margem (1,4): sem ele, até a escolha recém-feita perderia instância.
+    const lado = 40, folga = 0.3, sobe = 1.8, chao = 30, n = lado * lado;
     const malha = new THREE.InstancedMesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial(), n);
-    for (let i = 0; i < n; i++) malha.setMatrixAt(i, new THREE.Matrix4().makeTranslation((i % lado) * 0.5, 0, Math.floor(i / lado) * 0.5));
+    for (let i = 0; i < n; i++) malha.setMatrixAt(i, new THREE.Matrix4().makeTranslation((i % lado) * 0.5, chao, Math.floor(i / lado) * 0.5));
     let alto = 1;
     const caixa = new THREE.Box3();
     registrarRecorteGrama(malha, {
       gemea: null,
-      caixa: () => { caixa.min.set(-folga, -folga, -folga); caixa.max.set(20 + folga, alto + folga + sobe, 20 + folga); return caixa; },
+      caixa: () => { caixa.min.set(-folga, chao - folga, -folga); caixa.max.set(20 + folga, chao + alto + folga + sobe, 20 + folga); return caixa; },
       folga: () => folga, sobe, alto: () => alto, largo: () => 1,
       pontos: (_i, out) => { out.set([0, 0, 0, 0, 1, 0]); return 2; },
     });
@@ -203,18 +205,21 @@ describe('recorte da grama por instância na tela (P3)', () => {
     cena.add(malha);
     cena.updateMatrixWorld(true);
     let x = 10, z = 10, giro = 0, zoom = 4, refeitas = 0, faltou = 0, sobrou = 0, cortes = 0;
-    for (let q = 0; q < 900; q++) {
+    for (let q = 0; q < 960; q++) {
       // Trechos de 30 quadros, cada um mexendo numa coisa só, para os dois lados.
       const fase = Math.floor(q / 30) % 4, s = Math.floor(q / 120) % 2 ? 1 : -1;
-      if (fase === 0) zoom = Math.min(7, Math.max(2, zoom + s * 0.1));
+      // No fim, só o zoom anda, com a câmera parada e alta: abrindo, falta para todo lado; fechando, sobra.
+      const soZoom = q >= 900;
+      if (soZoom) zoom = 2 + (q < 930 ? q - 899 : 959 - q) * (5 / 30);
+      else if (fase === 0) zoom = Math.min(7, Math.max(2, zoom + s * 0.1));
       else if (fase === 1) giro += s * 0.03;
       else if (fase === 2) x = Math.min(16, Math.max(4, x + s * 0.12));
       else z = Math.min(16, Math.max(4, z + s * 0.12));
       if (q % 150 === 149) alto = alto === 1 ? 2.5 : 1;
       const cam = new THREE.OrthographicCamera(-zoom * 0.5, zoom * 0.5, zoom, -zoom, 0.1, 100);
       // A inclinação muda o tempo todo, devagar.
-      cam.position.set(x + Math.sin(giro) * 20, 22 + 16 * Math.sin(q / 25), z + Math.cos(giro) * 20);
-      cam.lookAt(x, 0, z);
+      cam.position.set(x + Math.sin(giro) * 20, chao + 22 + 16 * (soZoom ? 1 : Math.sin(q / 25)), z + Math.cos(giro) * 20);
+      cam.lookAt(x, chao, z);
       cam.updateMatrixWorld();
       cortarFloraNaTela(cena, cam);
       refeitas += estadoRecorteGrama.testadas;
@@ -227,14 +232,14 @@ describe('recorte da grama por instância na tela (P3)', () => {
         let pior = Infinity;
         for (const p of planos) {
           const { x: a, y: b, z: c } = p.normal;
-          pior = Math.min(pior, a * px + c * pz + p.constant + Math.max(0, b * alto) + folga * (Math.abs(a) + Math.abs(b) + Math.abs(c)) + sobe * Math.max(0, b));
+          pior = Math.min(pior, a * px + b * chao + c * pz + p.constant + Math.max(0, b * alto) + folga * (Math.abs(a) + Math.abs(b) + Math.abs(c)) + sobe * Math.max(0, b));
         }
         if (pior >= 0 && !fica.has(i)) faltou++;
         // A esfera da haste alcança até `alto` a mais que ela; a margem, no máximo o dobro de 1,4.
         if (pior < -(alto + 2 * 1.4 * MARGEM_RECORTE_GRAMA) && fica.has(i)) sobrou++;
       }
     }
-    expect(cortes).toBe(900);
+    expect(cortes).toBe(960);
     expect(faltou).toBe(0);
     expect(sobrou).toBe(0);
     // Escolhe de novo de vez em quando, não a cada quadro.
