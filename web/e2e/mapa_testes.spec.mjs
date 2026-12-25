@@ -107,6 +107,7 @@ test('MAPA DE TESTES: roteiro curto, volta ao save intacto e repetível', async 
     for (const k of ['carga_ms', 'relogio', 'relogio_cheio', 'corrigido', 'gpu_em_cargas']) expect(x).toHaveProperty(k);
     // O relógio antes e depois do jogo normal, e os quadros que ele perdeu, com as fases de cada um.
     expect(x.carga_jogo_ms).toHaveLength(2);
+    expect(x.carga_cpu_jogo_ms.every((c) => c > 0)).toBe(true);
     expect(x.relogio_jogo).toHaveLength(2);
     expect(x.perdidos.perdidos).toBeLessThanOrEqual(x.quadro.quadros);
     for (const q of x.perdidos.quadros) {
@@ -135,6 +136,10 @@ test('MAPA DE TESTES: roteiro curto, volta ao save intacto e repetível', async 
   expect(m.calor).toHaveProperty('queda_pct');
   expect(m.corrida.quadro.quadros).toBeGreaterThan(0);
   expect(m.corrida).toHaveProperty('trabalhos');
+  // Cada engasgo sai um a um, com o que se sabe dele, e a vigia do GL sai com a corrida.
+  expect(m.corrida.quadros).toHaveLength(Math.min(60, m.corrida.engasgos));
+  for (const e of m.corrida.quadros) expect(e).toMatchObject({ fases: expect.any(Object), programas: expect.any(Number), kb: expect.any(Number), gl_ms: expect.any(Number), longas: expect.any(Array) });
+  for (const k of ['carga_jogo_ms', 'carga_cpu_jogo_ms']) expect(m.corrida[k].every((c) => c > 0), k).toBe(true);
   expect(m.gpu.map((x) => [x.estacao, x.estado])).toEqual([['mata', 'fim']]);
   expect(m.gpu[0].aviso).toBeNull();
   // A carga fixa nas duas pontas do TESTE DE GPU.

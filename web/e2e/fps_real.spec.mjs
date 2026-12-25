@@ -69,7 +69,7 @@ test('FPS REAL: roda até o fim, só conta quadro desenhado, e cancelar ou o app
   await page.goto('/?semente=42&debug=1', { waitUntil: 'domcontentloaded' });
   await abriu();
   await page.evaluate(() => Object.assign(window.__GALAPAGO__.corpo, { _autoEspera: 1e9, autonomia: 'parado' }));
-  await expect(page.locator('#grupoMedicao #fpsReal')).toHaveText('FPS REAL SEM LIMITE (≈3 MIN)');
+  await expect(page.locator('#grupoMedicao #fpsReal')).toHaveText('FPS REAL SEM LIMITE (≈4 MIN)');
   // No jogo normal o teste nem existe.
   expect(await page.evaluate(() => window.__GALAPAGO__.mapaTestes())).toBeNull();
   const antes = await lugar();

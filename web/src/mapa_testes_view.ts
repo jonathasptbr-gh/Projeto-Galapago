@@ -42,15 +42,19 @@ import {
   type EtapaMedida,
   type LugarEnsaio,
   type PassoMapa,
+  type DetalheDoEngasgo,
+  ENGASGO_MS,
   type PerdidosDaEstacao,
   type QuadroCorrida,
   type ResumoMapa,
   type Versao,
 } from './sim/mapa_testes';
 import { QUADROS_DA_CPU, type MedidaCpu, type ResultadoCpu } from './medida_cpu';
-import { AquecedorGpu, META_COMUM, META_PIOR, cargaDe, cargaPlena, corDaMeta, escolherRajadas, estaCheio, fracaoRefeita, gpuNaFracao, potencialDe, relogioDe, type AmostraRajada, type RajadaComCarga, type PassesDeSombra, type Potencial } from './sim/potencial';
+import { AquecedorGpu, META_COMUM, META_PIOR, cargaDe, cargaPlena, corDaMeta, escolherRajadas, estaCheio, fracaoRefeita, gpuNaFracao, potencialDe, r2, relogioDe, type AmostraRajada, type RajadaComCarga, type PassesDeSombra, type Potencial } from './sim/potencial';
 import { INTERCALADO_PADRAO, type OpcoesTesteGpu } from './teste_gpu';
 import type { TesteGpuJogo } from './teste_gpu_jogo';
+import type { VigiaGl } from './gl_medido';
+import type { CargaCpu } from './sim/carga_cpu';
 import { TESTES_LIGA_DESLIGA } from './testes_versao';
 import { compararComPossivel, resumirVazao, trechoNoArquivo } from './sim/vazao';
 import type { MedidaVazao, MotorVazao } from './vazao_motor';
@@ -183,6 +187,12 @@ export interface ContextoMapa {
   trabalho(): Omit<QuadroCorrida, 'ms'>;
   /** As fases do quadro anterior (ms), só as que pesaram. */
   fases(): Record<string, number>;
+  /** O que o quadro anterior mandou à GPU. */
+  envios(): Pick<DetalheDoEngasgo, 'programas' | 'envios' | 'kb' | 'buffers' | 'texturas'>;
+  /** Vigia as chamadas GL até `soltar` (só na corrida). */
+  vigiarGl(): VigiaGl;
+  /** A carga fixa da CPU: o relógio dela, ao lado do da GPU. */
+  cargaCpu: CargaCpu;
   /** A fase `render` do quadro anterior (ms). */
   renderMs(): number;
   /** A CPU do desenho, etapa por etapa e no quadro parado. */
@@ -222,6 +232,8 @@ export interface MedidaMapa {
   perdidos: PerdidosDaEstacao | null;
   /** A carga fixa num relance ao chegar, antes do jogo normal, e logo depois dele (ms): o relógio em que se jogou. */
   carga_jogo_ms: [number | null, number | null];
+  /** A carga fixa da CPU nos mesmos dois momentos (ms): duas rodadas só se comparam em ms de CPU se ela for parecida. */
+  carga_cpu_jogo_ms: [number | null, number | null];
   potencial: Potencial | null;
   /** Os passes da GPU pelo cronômetro dela, onde existe. */
   gpu: ResumoMapa | null;
@@ -256,6 +268,8 @@ const CARGAS_DO_TESTE = 8;
 /** O teto e os blocos do TESTE DE GPU numa estação. */
 export const opcoesDaGpu = (p: Pick<Extract<PassoMapa, { tipo: 'gpu' }>, 'teto_s' | 'blocos'>): Partial<OpcoesTesteGpu> =>
   ({ tetoMs: p.teto_s * 1000, cargas: CARGAS_DO_TESTE, intercalado: { ...INTERCALADO_PADRAO, blocos: p.blocos ?? INTERCALADO_PADRAO.blocos } });
+/** Quadros da corrida guardados com detalhe: onde tudo passa de `ENGASGO_MS`, só os primeiros. */
+const DETALHES_MAX = 400;
 /** A corrida acaba a esta distância do último ponto (m). */
 const CHEGOU_M = 2;
 
@@ -287,6 +301,7 @@ export class MapaTestes {
   private esquentou = false;
   private perdidos = new Perdidos();
   private cargaJogo: [number | null, number | null] = [null, null];
+  private cargaCpuJogo: [number | null, number | null] = [null, null];
   /** A CPU do quadro parado já foi pedida nesta estação. */
   private cpuPedida = false;
   private custoMax: CustoCena = { chamadas: 0, triangulos: 0 };
@@ -311,6 +326,9 @@ export class MapaTestes {
   private correndo = false;
   private quadros: QuadroCorrida[] = [];
   private trocas: number[] = [];
+  /** O que se sabe dos quadros da corrida acima de `ENGASGO_MS`, pelo índice. */
+  private detalhes = new Map<number, DetalheDoEngasgo>();
+  private vigia: VigiaGl | null = null;
   private proximoPulo = 0;
   private distancia = 0;
   private ultimaPos = { x: 0, z: 0 };
@@ -449,7 +467,9 @@ export class MapaTestes {
     this.ctx.momento(lugarDo(p).cena, true);
     this.fase = new FaseParada(p.tipo === 'estacao' ? p.tempos : { ...p.tempos, medir_s: 0, medir_quadros: 0 });
     // Longe da medição: um relance não é aquecimento, e o jogo normal ainda se acalma por `aquecer_s`.
-    this.cargaJogo = [p.tipo === 'estacao' ? this.ctx.testeGpu.carga.relance() : null, null];
+    const noJogo = p.tipo === 'estacao' || p.tipo === 'corrida';
+    this.cargaJogo = [noJogo ? this.ctx.testeGpu.carga.relance() : null, null];
+    this.cargaCpuJogo = [noJogo ? r2(this.ctx.cargaCpu.amostra()) : null, null];
     this.perdidos = new Perdidos();
     this.ms = [];
     this.gpu = [];
@@ -503,7 +523,7 @@ export class MapaTestes {
     if (!this.amostras) {
       this.ctx.cpu.parar();
       this.amostras = [];
-      this.cargaJogo[1] = this.ctx.testeGpu.carga.relance();
+      this.fecharCargas();
       this.aquecedor.comecar(performance.now());
       return;
     }
@@ -547,6 +567,7 @@ export class MapaTestes {
       quadro,
       perdidos: quadro && this.perdidos.resultado(),
       carga_jogo_ms: this.cargaJogo,
+      carga_cpu_jogo_ms: this.cargaCpuJogo,
       potencial: potencialDe(this.cpu, gpu.serie, quadro),
       gpu: resumirMapa(this.gpu),
       sombra_refeita: this.fracaoDaSombra(),
@@ -557,6 +578,17 @@ export class MapaTestes {
     });
   }
 
+  /** O jogo normal acabou: o relógio em que ele rodou. A CPU antes, porque esperar a GPU a deixaria parada, com o relógio baixando. */
+  private fecharCargas(): void {
+    this.cargaCpuJogo[1] = r2(this.ctx.cargaCpu.amostra());
+    this.cargaJogo[1] = this.ctx.testeGpu.carga.relance();
+  }
+
+  private soltarVigia(): void {
+    this.vigia?.soltar();
+    this.vigia = null;
+  }
+
   private quadroCorrida(agora: number, intervalo: number, f: FaseParada, { corrida: c }: Extract<PassoMapa, { tipo: 'corrida' }>): void {
     if (!this.correndo) {
       if (f.quadro(agora, this.pronto()) === 'aquecer') return;
@@ -564,6 +596,8 @@ export class MapaTestes {
       this.correndo = true;
       this.quadros = [];
       this.trocas = [];
+      this.detalhes = new Map();
+      this.vigia = this.ctx.vigiarGl();
       this.contarSombra();
       this.distancia = 0;
       this.ultimaPos = this.ctx.posicao();
@@ -573,6 +607,8 @@ export class MapaTestes {
       this.ctx.correr(c.ate);
       return;
     }
+    const gl = this.vigia!.quadro();
+    if (intervalo > ENGASGO_MS && this.detalhes.size < DETALHES_MAX) this.detalhes.set(this.quadros.length, { fases: this.ctx.fases(), ...this.ctx.envios(), gl_ms: gl.ms, longas: gl.longas, ...this.ctx.montagem() });
     this.quadros.push({ ms: intervalo, ...this.ctx.trabalho() });
     this.custoMax = maiorCusto(this.custoMax, this.ctx.custo());
     const aqui = this.ctx.posicao(), jan = this.ctx.janela(), s = (agora - this.comecoCorrida) / 1000;
@@ -587,6 +623,8 @@ export class MapaTestes {
     const [fx, fz] = c.ate[c.ate.length - 1], falta = Math.hypot(aqui.x - fx, aqui.z - fz);
     if (falta >= CHEGOU_M && s < c.max_s && this.quadros.length < c.max_quadros) return;
     this.correndo = false;
+    this.soltarVigia();
+    this.fecharCargas();
     this.contarSombra();
     const quadro = resumirMapa(this.quadros.map((q) => q.ms));
     this.corrida = {
@@ -595,7 +633,9 @@ export class MapaTestes {
       quadro,
       potencial: potencialDe(this.quadros.map((q) => q.trabalho_ms), [], quadro),
       sombra_refeita: this.fracaoDaSombra(),
-      ...engasgosDaCorrida(this.quadros, this.trocas),
+      carga_jogo_ms: this.cargaJogo,
+      carga_cpu_jogo_ms: this.cargaCpuJogo,
+      ...engasgosDaCorrida(this.quadros, this.trocas, this.detalhes),
     };
     this.entrar(this.i + 1, agora);
   }
@@ -785,7 +825,7 @@ export class MapaTestes {
         medidas,
         gpu: etapas,
         fps_real: this.resultadoVazao(medidas, plena),
-        metodo: 'potencial = 1000 / o maior entre a CPU (trabalho do quadro) e a GPU (rajada: o tempo de 5 desenhos seguidos menos o de 1, por desenho a mais, com a sombra refeita na fração sombra_refeita, contada no jogo), posto de acordo com o FPS da tela (contradiz; medido_fps é o cru); latencia_gpu_ms = um desenho sozinho até ler 1 pixel; quadro = intervalo entre quadros do jogo andando, sem a chegada nem o aquecimento; custo = o pior quadro, com a sombra; gpu = TESTE DE GPU na estação, dif_ms = referência − etapa, com a sombra refeita em todo quadro (o de sombra é um redesenho, e o que projeta sombra traz a parte dele num redesenho); carga_ms = um desenho de uma carga fixa, sempre a mesma, no instante da medida: relogio = carga_plena_ms (das menores da rodada) / carga_ms; a rajada vem depois de a carga fixa levar a GPU ao relógio cheio, e relogio_cheio = false diz que a medida não chegou lá; perdidos = os quadros perdidos do jogo normal, antes disso: t_ms desde o começo dele, fases do trabalho daquele intervalo em ms (gc_grande é quantas coletas de memória, não ms); relogio_jogo = o relógio num relance ao chegar e logo depois do jogo normal; corrigido = o potencial com a GPU no relógio pleno; gpu_em_cargas = gpu_ms / carga_ms, para comparar duas rodadas, só entre medidas com relogio_cheio (o melhor relógio que a própria rodada viu) e com carga_plena_ms parecida nas duas; ref_plena_ms = a referência do TESTE DE GPU no relógio pleno, e o ms de mais_caras é a % da etapa sobre ela (cru_ms é o medido); não corrige a CPU, e a parte que espera pela memória sai otimista com o relógio baixo; cpu_desenho = a CPU de um desenho: jogo = no jogo andando, as etapas somando render_ms; os outros são o mesmo quadro parado, com a sombra refeita: no_ritmo = um por quadro da tela, seguidos = sem pausa, vazio_* = com o GL sem fazer nada (só o nosso JS e o do three); relogio_x e relogio_js_x = no ritmo / seguidos; gl_*_ms = o que o driver e a espera pela fila somam ao JS (vale o gl_seguidos_ms: no ritmo da tela, o GL vazio alivia a CPU, o relógio pode baixar e a diferença sai menor); chamadas_gl = por quadro, com cada chamada cronometrada (isso encarece o quadro): longas passam de 0,5 ms',
+        metodo: 'potencial = 1000 / o maior entre a CPU (trabalho do quadro) e a GPU (rajada: o tempo de 5 desenhos seguidos menos o de 1, por desenho a mais, com a sombra refeita na fração sombra_refeita, contada no jogo), posto de acordo com o FPS da tela (contradiz; medido_fps é o cru); latencia_gpu_ms = um desenho sozinho até ler 1 pixel; quadro = intervalo entre quadros do jogo andando, sem a chegada nem o aquecimento; custo = o pior quadro, com a sombra; gpu = TESTE DE GPU na estação, dif_ms = referência − etapa, com a sombra refeita em todo quadro (o de sombra é um redesenho, e o que projeta sombra traz a parte dele num redesenho); carga_ms = um desenho de uma carga fixa, sempre a mesma, no instante da medida: relogio = carga_plena_ms (das menores da rodada) / carga_ms; a rajada vem depois de a carga fixa levar a GPU ao relógio cheio, e relogio_cheio = false diz que a medida não chegou lá; perdidos = os quadros perdidos do jogo normal, antes disso: t_ms desde o começo dele, fases do trabalho daquele intervalo em ms (gc_grande é quantas coletas de memória, não ms); relogio_jogo = o relógio num relance ao chegar e logo depois do jogo normal; carga_cpu_jogo_ms = a carga fixa da CPU nos mesmos dois momentos: cpu_desenho.jogo só se compara entre rodadas dividido por ela; a corrida traz as duas cargas, antes e depois; corrida.quadros = cada engasgo: o quadro que veio antes do intervalo longo, com as fases, o que mandou à GPU, gl_ms nas chamadas GL vigiadas (sem os uniforms) e as longas, de mais de 0,5 ms; corrigido = o potencial com a GPU no relógio pleno; gpu_em_cargas = gpu_ms / carga_ms, para comparar duas rodadas, só entre medidas com relogio_cheio (o melhor relógio que a própria rodada viu) e com carga_plena_ms parecida nas duas; ref_plena_ms = a referência do TESTE DE GPU no relógio pleno, e o ms de mais_caras é a % da etapa sobre ela (cru_ms é o medido); não corrige a CPU, e a parte que espera pela memória sai otimista com o relógio baixo; cpu_desenho = a CPU de um desenho: jogo = no jogo andando, as etapas somando render_ms; os outros são o mesmo quadro parado, com a sombra refeita: no_ritmo = um por quadro da tela, seguidos = sem pausa, vazio_* = com o GL sem fazer nada (só o nosso JS e o do three); relogio_x e relogio_js_x = no ritmo / seguidos; gl_*_ms = o que o driver e a espera pela fila somam ao JS (vale o gl_seguidos_ms: no ritmo da tela, o GL vazio alivia a CPU, o relógio pode baixar e a diferença sai menor); chamadas_gl = por quadro, com cada chamada cronometrada (isso encarece o quadro): longas passam de 0,5 ms',
         estacoes: this.cfg.estacoes,
         registro: this.registro(),
       },
@@ -812,6 +852,7 @@ export class MapaTestes {
   terminar(motivo: string | null): void {
     if (this.acabou) return;
     this.acabou = true;
+    this.soltarVigia();
     this.texto.textContent = `${this.nome}: voltando ao seu jogo…`;
     void this.fecharResultado(motivo).then((final) => {
       guardarResultado(final);

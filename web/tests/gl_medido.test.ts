@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cronometrarGl, esvaziarGl, semChamadas } from '../src/gl_medido';
+import { VigiaGl, cronometrarGl, esvaziarGl, semChamadas } from '../src/gl_medido';
 
 /** Um contexto de mentira: as funções no protótipo, como no navegador, e uma já trocada no objeto (o contador de envios). */
 function contexto() {
@@ -77,4 +77,39 @@ it('GL cronometrado: repassa tudo e separa as chamadas de mais de 0,5 ms', () =>
   expect(chegou).toEqual([['getParameter', 3, 4], ['drawElements', 5], ['drawElements', 6]]);
   expect(c).toMatchObject({ chamadas: 3, longas: 2, quais: { drawElements: { vezes: 2, pior_ms: 2 } } });
   expect(c.ms).toBeCloseTo(4.1);
+});
+
+describe('a vigia da corrida', () => {
+  it('soma por quadro, guarda a chamada longa com o programa em uso e devolve o contexto', () => {
+    const custo: Record<string, number> = { useProgram: 0, bufferSubData: 0.1, drawElements: 0.2, uniform1f: 9 }, chegou: unknown[][] = [];
+    let t = 0;
+    const proto = Object.fromEntries(Object.keys(custo).map((n) => [n, (...a: unknown[]) => { t += custo[n]; chegou.push([n, ...a]); return n; }]));
+    const gl = Object.create(proto) as Record<string, (...a: unknown[]) => unknown>;
+    const v = new VigiaGl(gl, (p) => (p === 'P' ? 'copa' : undefined), () => t);
+    gl.useProgram('P');
+    expect(gl.drawElements(4, 6)).toBe('drawElements');
+    custo.drawElements = 12;
+    gl.drawElements(4, 6);
+    custo.bufferSubData = 3;
+    gl.bufferSubData(1, 0, 'dado');
+    // O uniform não é vigiado.
+    gl.uniform1f(1, 2);
+    const q = v.quadro();
+    expect(q.ms).toBeCloseTo(15.2, 6);
+    expect(q.longas.map(({ nome, programa }) => [nome, programa])).toEqual([['drawElements', 'copa'], ['bufferSubData', undefined]]);
+    // Os argumentos chegam na mesma conta: o WebGL escolhe a assinatura pelo número deles.
+    expect(chegou.filter((c) => c[0] !== 'uniform1f').map((c) => c.length - 1)).toEqual([1, 2, 2, 3]);
+    expect(v.quadro()).toEqual({ ms: 0, longas: [] });
+    v.soltar();
+    expect(Object.keys(gl)).toEqual([]);
+  });
+
+  it('as longas têm teto', () => {
+    const { gl } = contexto();
+    let t = 0;
+    const v = new VigiaGl(gl, () => undefined, () => (t += 1));
+    for (let i = 0; i < 40; i++) gl.drawElements(1);
+    expect(v.quadro()).toMatchObject({ ms: 40, longas: { length: 12 } });
+    v.soltar();
+  });
 });

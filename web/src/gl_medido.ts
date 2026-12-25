@@ -3,17 +3,17 @@
  * driver e sobra o JS, ou CRONOMETRADO, que diz que chamadas demoram. Troca as funções no próprio objeto
  * do contexto (o three as chama por ele) e as devolve na ordem inversa, para ele voltar ao que era.
  */
-type Fn = (...a: unknown[]) => unknown;
+import { chamar, type Fn } from './contador_gl';
 
-/** Põe `criar(nome, original)` no lugar de cada função do contexto; `null` deixa a que está. Devolve o desfazer. */
-function trocarFuncoes(gl: object, criar: (nome: string, real: Fn) => Fn | null): () => void {
+/** Põe `criar(nome, original, crua)` no lugar de cada função do contexto; `null` deixa a que está. A `crua` é a do contexto, por posição, para quem não pode alocar. Devolve o desfazer. */
+function trocarFuncoes(gl: object, criar: (nome: string, real: Fn, crua: Fn) => Fn | null): () => void {
   const alvo = gl as Record<string, unknown>, voltas: (() => void)[] = [];
   const nomes = new Set<string>();
   for (let p: object | null = gl; p && p !== Object.prototype; p = Object.getPrototypeOf(p) as object | null) {
     for (const [nome, d] of Object.entries(Object.getOwnPropertyDescriptors(p))) if (typeof d.value === 'function' && nome !== 'constructor') nomes.add(nome);
   }
   for (const nome of nomes) {
-    const antes = alvo[nome] as Fn, propria = Object.hasOwn(gl, nome), nova = criar(nome, (...a) => antes.apply(gl, a));
+    const antes = alvo[nome] as Fn, propria = Object.hasOwn(gl, nome), nova = criar(nome, (...a) => antes.apply(gl, a), antes);
     if (!nova) continue;
     alvo[nome] = nova;
     voltas.push(() => {
@@ -110,4 +110,54 @@ export function cronometrarGl(gl: object, c: ChamadasGl, agora: () => number = (
     }
     return r;
   });
+}
+
+/** O que o quadro chama e pode segurar a CPU: envio, desenho, criação, programa e troca de alvo. Os uniforms ficam de fora: são muitos e curtos. */
+const PODE_SEGURAR = /^(buffer(Sub)?Data|(compressed)?[tT]ex(Sub)?Image[23]D|texStorage[23]D|generateMipmap|draw(Arrays|Elements|RangeElements)(Instanced)?|clear|useProgram|linkProgram|compileShader|getProgram(Parameter|InfoLog)|getUniformLocation|(create|delete)(Buffer|Texture|VertexArray|Framebuffer)|bindFramebuffer|bindVertexArray|blitFramebuffer|readPixels|flush|finish|fenceSync|clientWaitSync)$/;
+/** Chamadas longas guardadas por quadro; as outras só somam. */
+const LONGAS_MAX = 12;
+/** `programa`: o que estava em uso, nos desenhos e no `useProgram`. */
+export interface ChamadaLonga { nome: string; ms: number; programa?: string }
+/** O GL de um quadro: o tempo nas chamadas vigiadas e as longas. */
+export interface GlDoQuadro { ms: number; longas: ChamadaLonga[] }
+
+/**
+ * Vigia o contexto quadro a quadro na corrida do MAPA DE TESTES. Só aloca na chamada longa: lixo por chamada
+ * daria ele mesmo o engasgo que se procura.
+ */
+export class VigiaGl {
+  private readonly voltar: () => void;
+  private ms = 0;
+  private longas: ChamadaLonga[] = [];
+  private programa: unknown = null;
+
+  constructor(gl: object, nomeDe: (programa: unknown) => string | undefined, agora: () => number = () => performance.now()) {
+    this.voltar = trocarFuncoes(gl, (nome, _, crua) => {
+      if (!PODE_SEGURAR.test(nome)) return null;
+      const vigia = this, usa = nome === 'useProgram', comPrograma = usa || nome.startsWith('draw');
+      return function (a?: unknown, b?: unknown, c?: unknown, d?: unknown, e?: unknown, g?: unknown, h?: unknown, i?: unknown, j?: unknown, k?: unknown, l?: unknown, m?: unknown) {
+        // eslint-disable-next-line prefer-rest-params
+        const n = arguments.length, t = agora(), r = chamar(crua, gl, n, a, b, c, d, e, g, h, i, j, k, l, m), ms = agora() - t;
+        if (usa) vigia.programa = a;
+        vigia.ms += ms;
+        if (ms > LONGA_MS && vigia.longas.length < LONGAS_MAX) {
+          const programa = comPrograma ? nomeDe(vigia.programa) : undefined;
+          vigia.longas.push(programa ? { nome, ms, programa } : { nome, ms });
+        }
+        return r;
+      };
+    });
+  }
+
+  /** O que passou desde a última vez. */
+  quadro(): GlDoQuadro {
+    const r = { ms: this.ms, longas: this.longas };
+    this.ms = 0;
+    if (this.longas.length) this.longas = [];
+    return r;
+  }
+
+  soltar(): void {
+    this.voltar();
+  }
 }

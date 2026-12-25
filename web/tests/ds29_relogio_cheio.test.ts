@@ -68,6 +68,7 @@ async function rodar(a: Aparelho, travas: number[] = [], aCadaQuadro: (m: MapaTe
     porEm: (x: number, z: number) => { onde = { x, z }; }, momento: () => {}, manter: () => {}, cenaAgora: () => ({}), montagem: () => ({ faltam_chunks: 2, preparo: 'dados' }),
     custo: () => ({ chamadas: 999, triangulos: 1e6 }), trabalho: () => ({ trabalho_ms: trabalho, maior: 'vida', maior_ms: trabalho }), fases: () => ({ vida: trabalho }), renderMs: () => 1,
     cpu: { quadro: () => false, zerar: () => {}, parar: () => { marcando = false; }, ligarEtapas: () => { marcando = true; }, guardarQuadro: () => {}, comecar: () => {}, resultado: () => null },
+    cargaCpu: { amostra: () => { usos.push({ metodo: 'cpu', i: mapa!.passoAtual, passo: mapa!.roteiro[mapa!.passoAtual].tipo, medindo: dentro().fase?.fase === 'medir', amostrando: dentro().amostras !== null, marcando }); return 2.004; } },
     sombraInteira: () => {}, sombra: () => ({ passes: 0, refeitas: 0 }), amostrarGpu: (liga: boolean) => { amostra.ligada = liga; return amostra; },
     testeGpu: { carga, ativo: false, exigirPainel: true, iniciar: () => { inicioDoTeste.push(a.relogio); }, paraRegistro: () => ({}), interromper: () => {} },
     dadosRegistro: () => ({}), registro: () => ({}),
@@ -110,9 +111,12 @@ describe('DS29: a GPU se mede no relógio cheio', () => {
     const { r, usos, jogo, inicioDoTeste } = await rodar(new Aparelho());
     // O aparelho poupa enquanto segura 60: é o que o jogador tem.
     expect(jogo.reduce((s, v) => s + v, 0) / jogo.length).toBeLessThan(0.75);
-    // Durante os 5 s ninguém toca na carga; antes deles, só o relance da chegada.
+    // Durante os 5 s ninguém toca na carga; antes deles, só o relance da chegada, da GPU e da CPU.
     expect(usos.filter((u) => u.medindo || u.marcando)).toEqual([]);
-    expect(usos.filter((u) => u.passo === 'estacao' && !u.amostrando).map((u) => u.metodo)).toEqual(['relance', 'relance', 'relance']);
+    expect(usos.filter((u) => u.passo === 'estacao' && !u.amostrando).map((u) => u.metodo)).toEqual(['relance', 'cpu', 'relance', 'cpu', 'relance', 'cpu']);
+    // Logo depois deles, a da CPU vem antes: esperar a GPU baixaria o relógio dela.
+    expect(usos.filter((u) => u.passo === 'estacao' && u.amostrando && u.metodo !== 'bloco' && u.metodo !== 'encher').map((u) => u.metodo)).toEqual(['cpu', 'relance', 'cpu', 'relance', 'cpu', 'relance']);
+    for (const m of r.medidas) expect(m.carga_cpu_jogo_ms).toEqual([2, 2]);
     // Em cada passo a carga leva a GPU lá antes da primeira rajada ou do teste.
     for (let i = 0; i < 4; i++) expect(usos.filter((u) => u.i === i && u.metodo === 'bloco').length, String(i)).toBeGreaterThanOrEqual(2);
     expect(r.medidas).toHaveLength(3);

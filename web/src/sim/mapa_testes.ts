@@ -276,8 +276,22 @@ export function maisCaras(gpu: readonly { estacao: string; sombra_refeita?: numb
 
 /** Um quadro da corrida: o intervalo até o seguinte e o trabalho que mais pesou nele. */
 export interface QuadroCorrida { ms: number; trabalho_ms: number; maior: string; maior_ms: number }
+/** O que se sabe de um quadro perdido na corrida, para achar a causa: o trabalho dele, o que mandou à GPU e o GL. */
+export interface DetalheDoEngasgo {
+  fases: Record<string, number>;
+  programas: number;
+  envios: number;
+  kb: number;
+  buffers: number;
+  texturas: number;
+  /** O tempo nas chamadas GL vigiadas (envio, desenho, criação) e as de mais de 0,5 ms. */
+  gl_ms: number;
+  longas: { nome: string; ms: number; programa?: string }[];
+  faltam_chunks: number;
+  preparo: string | null;
+}
 /** Abaixo disto (ms) nenhum quadro é engasgo; onde o jogo já anda devagar, só o que passa de `FORA_DO_RITMO` vezes a mediana. */
-const ENGASGO_MS = 25;
+export const ENGASGO_MS = 25;
 const FORA_DO_RITMO = 1.6;
 /** Fora do código do jogo: a espera pela GPU, o navegador e a coleta de memória. */
 export const FORA_DO_JOGO = 'desenho na GPU e navegador';
@@ -324,6 +338,16 @@ export class Perdidos {
   }
 }
 
+/** Um engasgo da corrida, com o que se sabe dele. */
+export interface Engasgo extends QuadroCorrida, DetalheDoEngasgo {
+  /** Desde o começo da corrida e desde a última troca de janela (ms; `null`: antes da primeira). */
+  t_ms: number;
+  desde_troca_ms: number | null;
+  /** O índice, em `por_troca`, da troca a que ele se atribui. */
+  troca: number | null;
+  trabalho_antes_ms: number;
+}
+
 export interface EngasgosCorrida {
   limiar_ms: number;
   trocas: number;
@@ -333,19 +357,31 @@ export interface EngasgosCorrida {
   pior_ms: number;
   /** O que mais pesou nos quadros engasgados, do mais comum ao mais raro. */
   trabalhos: { nome: string; engasgos: number; pior_ms: number }[];
+  /** Os `PERDIDOS_MAX` primeiros engasgos, um a um. */
+  quadros: Engasgo[];
 }
 
-/** Os engasgos da corrida por troca de janela; `trocas`: os índices dos quadros em que a janela trocou. */
-export function engasgosDaCorrida(quadros: readonly QuadroCorrida[], trocas: readonly number[]): EngasgosCorrida {
+/** Os engasgos da corrida por troca de janela; `trocas`: os índices dos quadros em que a janela trocou; `detalhes`: por índice, dos quadros acima de `ENGASGO_MS`. */
+export function engasgosDaCorrida(quadros: readonly QuadroCorrida[], trocas: readonly number[], detalhes: ReadonlyMap<number, DetalheDoEngasgo> = new Map()): EngasgosCorrida {
   const ordem = quadros.map((q) => q.ms).sort((a, b) => a - b), limiar = Math.max(ENGASGO_MS, FORA_DO_RITMO * (percentilOrdenado(ordem, 50) || 0));
   const por = trocas.map(() => 0), nomes = new Map<string, { nome: string; engasgos: number; pior_ms: number }>();
-  let engasgos = 0;
+  const lista: Engasgo[] = [];
+  let engasgos = 0, t = 0, daTroca: number | null = null, k = 0;
   quadros.forEach((q, i) => {
+    const comeco = t;
+    t += q.ms;
+    while (k < trocas.length && trocas[k] <= i) { daTroca = comeco; k++; }
     if (q.ms <= limiar) return;
     engasgos++;
-    if (trocas.length) {
-      const perto = trocas.reduce((m, t, k) => (Math.abs(t - i) < Math.abs(trocas[m] - i) ? k : m), 0);
-      por[perto]++;
+    const perto = trocas.length ? trocas.reduce((m, x, j) => (Math.abs(x - i) < Math.abs(trocas[m] - i) ? j : m), 0) : null;
+    if (perto !== null) por[perto]++;
+    const d = detalhes.get(i);
+    if (d && lista.length < PERDIDOS_MAX) {
+      lista.push({
+        t_ms: Math.round(comeco), desde_troca_ms: daTroca === null ? null : Math.round(comeco - daTroca), troca: perto,
+        ...q, ms: r1(q.ms), trabalho_ms: r1(q.trabalho_ms), trabalho_antes_ms: r1(quadros[i - 1]?.trabalho_ms ?? 0),
+        ...d, gl_ms: r1(d.gl_ms), longas: d.longas.map((l) => ({ ...l, ms: r1(l.ms) })),
+      });
     }
     const nome = culpadoDe(q), n = nomes.get(nome) ?? { nome, engasgos: 0, pior_ms: 0 };
     nomes.set(nome, { nome, engasgos: n.engasgos + 1, pior_ms: Math.max(n.pior_ms, r1(q.ms)) });
@@ -353,6 +389,7 @@ export function engasgosDaCorrida(quadros: readonly QuadroCorrida[], trocas: rea
   return {
     limiar_ms: r1(limiar), trocas: trocas.length, engasgos, por_troca: por, pior_ms: r1(ordem[ordem.length - 1] ?? 0),
     trabalhos: [...nomes.values()].sort((a, b) => b.engasgos - a.engasgos || b.pior_ms - a.pior_ms),
+    quadros: lista,
   };
 }
 

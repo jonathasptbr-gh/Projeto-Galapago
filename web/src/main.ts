@@ -180,7 +180,8 @@ import { ESTADO_AQUECER, definirCompiladorFaltantes, prepararAquecimentos } from
 import { MetricaQuadros } from './metrica_quadros';
 import { MedidorTrabalho } from './medidor_trabalho';
 import { MedidaCpu } from './medida_cpu';
-import { TesteGpuJogo, programasProntos } from './teste_gpu_jogo';
+import { VigiaGl } from './gl_medido';
+import { TesteGpuJogo, nomeDoPrograma, programasProntos } from './teste_gpu_jogo';
 import { censoInstancias, censoSombra, censoTela, type Categoria, type ContextoCenso } from './visibilidade';
 import { gramaDaFrente, gramaRecortada, opacosAntesDaGrama } from './visibilidade_etapas';
 import { CONFIG_MAPA, MapaTestes, irAoEnsaio, modoEnsaio, opcaoDoEnsaio, primeiroLugar, resultadoGuardado, voltarDoEnsaio, voltouDoEnsaio, type ContextoMapa, type MontagemAgora } from './mapa_testes_view';
@@ -1188,6 +1189,7 @@ function iniciarEnsaio(): void {
   };
   /** Chunks fora da vista que a fila não pediu, e a janela seguinte em preparo (`janelaPronta`). */
   const montagem = (): MontagemAgora => ({ faltam_chunks: faltaMontar(), preparo: coordenador?.prefetch?.fase ?? null });
+  const cargaCpu = new CargaCpu(() => performance.now());
   const contexto: ContextoMapa = {
     pronto: () => !!corpo && !!mundo && !!tempo && !!clima && !!coordenador,
     janelaPronta,
@@ -1236,6 +1238,9 @@ function iniciarEnsaio(): void {
     custo: () => ({ chamadas: pipeline.getStats().calls, triangulos: pipeline.getStats().triangles }),
     trabalho: () => desempenho.maiorTrabalho(),
     fases: () => desempenho.fasesDoQuadro(),
+    envios: () => desempenho.enviosDoQuadro(),
+    vigiarGl: () => new VigiaGl(pipeline.renderer.getContext(), (p) => nomeDoPrograma(pipeline.renderer, p)),
+    cargaCpu,
     renderMs: () => desempenho.renderMs,
     cpu: new MedidaCpu({ pipeline, cena: scene, camera: () => rig.camera, invalidarSombra: () => invalidarSombra('botao'), esperarGpu }),
     correr: (pontos) => {
@@ -1250,7 +1255,7 @@ function iniciarEnsaio(): void {
     janela: () => (mapaJanela ? mapaJanela.origem.join(',') : ''),
     testeGpu,
     vazao: (vazao = new MotorVazao({
-      renderer: () => pipeline.renderer, quadro: quadroDoLoop, cargaGpu: () => testeGpu.carga.relance(), cargaCpu: new CargaCpu(() => performance.now()),
+      renderer: () => pipeline.renderer, quadro: quadroDoLoop, cargaGpu: () => testeGpu.carga.relance(), cargaCpu,
     })),
     dadosRegistro: () => ({
       versao: VERSAO, build: BUILD, qualidade, dpr: pipeline.dpr, buffer: pipeline.getSize(), modo, imagem: modoImagem.nome,
