@@ -2,7 +2,7 @@
 
 Caderno do chat de FEEDBACK. Só no ramo `claude/feedback`; nunca entra no `main`.
 Tipos: bug (quebra leitura ou função), retoque (gosto ou acabamento), ideia (coisa nova).
-Próximo número: F7.
+Próximo número: F9.
 
 ## Itens
 
@@ -30,3 +30,9 @@ Relacionado: ES1 (escalada).
 Foto: campo de grama com flores; o animal passa no meio de um grupo de hastes finas e altas, marrons, com folhas escuras e pontudas nas pontas (espécie não confirmada).
 Parecido, mas não é o mesmo pedido: B106 (planta de folhas escuras sem galho).
 Foto no contêiner: /root/.claude/uploads/746227b0-1593-515c-881a-eac5a62e9bc4/3e80a4b8-image.jpg
+
+### F7 · 2026-12-25 · retoque · câmera automática em descidas · novo
+"A câmera automática gira a tela naturalmente no sentido do caminho, mas há casos onde esse giro não deve ficar completamente apontando para o destino. Por exemplo, quando o animal está descendo um morro, ou até mesmo diante de um, antes de descer, apontar a câmera para frente pode fazer com que não se consiga ver o caminho após o barranco, ou às vezes nem ver que era um barranco. Então quando ficar diante de um barranco, ou inclinação de descida, permita a câmera se alinhar levemente mais na diagonal em relação ao caminho, permitindo ver de um ângulo mais lateral as inclinações da rampa. Isso não vale para controle manual da câmera, apenas para o modo automático."
+
+### F8 · 2026-12-25 · retoque · interface, giro da câmera · novo
+"Também pode remover a barra do topo que permite o giro da câmera. O padrão virou os dois dedos na tela, seja movendo os dois dedos, ou seja movendo o segundo dedo durante uma caminhada."
