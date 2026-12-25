@@ -52,6 +52,12 @@ export function urlSemMundo(href: string): string {
   return url.toString();
 }
 
+/** A semente com que a TELA abre (a mais provável: o mundo dela já vai sendo feito); `null` com link, que entra direto. */
+export function sementePrevista(): number | null {
+  const d = decidirAbertura(location.search, lerPreferencia(CHAVE_ULTIMA_SEMENTE));
+  return d.tipo === 'tela' ? d.preenchida : null;
+}
+
 /** Guarda a semente que entrou no jogo (pela tela ou pelo link); sem armazenamento, a tela só não lembra. */
 function lembrarSemente(semente: number): void {
   gravarPreferencia(CHAVE_ULTIMA_SEMENTE, String(semente));

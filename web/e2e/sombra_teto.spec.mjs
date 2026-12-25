@@ -81,17 +81,28 @@ test.beforeEach(async ({ page }) => {
       sol.target.position.copy(e.alvo);
       const lobo = g.world.wolf.root;
       if (ctl) lobo.visible = false;
+      // DS19: a referência leva o chão inteiro (o avesso pedido por escrito é o mesmo desenho, e o corte não mexe nele).
+      let chao = null;
+      g.scene.traverse((o) => { if (o.name === 'terreno_gerado') chao = o.material; });
+      chao.shadowSide = 1;
+      let e2, b, camB;
       try {
+        g.invalidarSombra('conferir');
+        g.testeGpu.desenharParado();
+        e2 = g.sombraGuardada.estado();
+        b = conf.copiar(sol);
+        camB = sol.shadow.camera.matrixWorld.toArray();
+        // O mapa volta à regra do jogo na mesma pose: sem isto o próximo quadro se refaria e esconderia a mudança que ninguém avisou.
+        chao.shadowSide = null;
+        lobo.visible = true;
         g.invalidarSombra('conferir');
         g.testeGpu.desenharParado();
       } finally {
         sol.position.copy(luz);
         sol.target.position.copy(alvo);
         lobo.visible = true;
+        chao.shadowSide = null;
       }
-      const e2 = g.sombraGuardada.estado();
-      const b = conf.copiar(sol);
-      const camB = sol.shadow.camera.matrixWorld.toArray();
       const regiao = e2 ? [
         Math.max(e.regiao[0], e2.regiao[0]), Math.max(e.regiao[1], e2.regiao[1]),
         Math.min(e.regiao[2], e2.regiao[2]), Math.min(e.regiao[3], e2.regiao[3]),

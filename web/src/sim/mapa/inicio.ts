@@ -23,6 +23,10 @@ const MANSO = 12;
 const MANSO_EM_VOLTA = 22;
 
 const cache = new Map<number, [number, number]>();
+/** O começo já buscado numa visita anterior desta mesma versão (`janela_guardada`). */
+export function semearInicio(semente: number, ponto: readonly [number, number]): void {
+  cache.set(chaveDoMundo(semente), [ponto[0], ponto[1]]);
+}
 
 /** Baixa, plana, campo, mata, margem ou banhado (G2, R4), com os níveis 3×3 estáveis. */
 function celulaPlana(x: number, z: number, semente: number, hMax: number): boolean {
