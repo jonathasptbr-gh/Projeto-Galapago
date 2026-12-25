@@ -182,6 +182,7 @@ A lâmina fixa tem uma malha por chunk (`laminaDoCampo`, no Worker); a da grade,
   - Só o passe olha a marca de leito e de folha que boia; repetir o teste na lâmina picota o reflexo dos nenúfares.
   - A distância se guarda arredondada para a frente: o acerto fica rente à borda do objeto, e para trás sairia dele, com furos de 2 em 2 px no reflexo, que piscam ao andar.
   - Não é idêntico ao raio andado em cada pixel: galho e folha finos refletidos engrossam para uns 2 px, e a borda do reflexo dos nenúfares sai em degraus. Em tamanho natural, olhando de perto, o reflexo do salgueiro sai um pouco mais grosso (teste `agua_raio.spec.mjs`).
+  - Na câmera próxima (perspectiva) o trecho refinado é mais largo: os vizinhos divergem mais, e o reflexo dos juncos sairia picotado.
   - A cópia da profundidade e o passe soltam o alvo da cena: `copiarFundoAgua` o religa.
 - **REFLEXO ENXUTO** (desligado): o refino larga o trecho cuja sobra de profundidade passa de `SUBIDA_DO_ACERTO` × o que falta (borda de objeto) e não relê o que já leu. Muda até ~1% de toda a água na tela, nas silhuetas refletidas. Ao aproximar, só vale o não reler: a imagem é igual.
 - **Sol e lua:** o brilho usa uma onda capilar própria (`aguaCapilar`), que só inclina a luz. Os vértices não se movem por ela.
@@ -203,7 +204,7 @@ A lâmina fixa tem uma malha por chunk (`laminaDoCampo`, no Worker); a da grade,
 [`agua_medicao.ts`](../../web/src/agua_medicao.ts) transforma a chave de `OTIM` em `#define`; no padrão nenhum entra no programa.
 
 - **Poças só com céu** (`aguaPocasComRaio`): só a etapa `agua-pocas-so-ceu` do [TESTE DE GPU](medicao.md#teste-de-gpu) a desliga. Fixar é a [decisão 3](../ROADMAP.md#decisões-pendentes).
-- As outras etapas da água são `agua` (esconde tudo), `agua-luz`, `agua-reflexo-ceu`, `agua-sem-refracao`, `agua-copia` (a cópia da cena e os blocos do raio, com a mesma imagem) e `agua-sem-pocas`.
+- As outras etapas da água são `agua` (esconde tudo), `agua-luz`, `agua-reflexo-ceu`, `agua-sem-refracao`, `agua-copia` (a cópia da cena e o passe do raio, com a mesma imagem) e `agua-sem-pocas`.
 
 **Armadilhas:**
 

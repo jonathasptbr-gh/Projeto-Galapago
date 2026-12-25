@@ -22,6 +22,8 @@ const TENTATIVAS = 2;
  */
 const PASSOS_DO_VIZINHO = 4;
 const PASSO_DO_VIZINHO = 1.5;
+/** O passo (px) na câmera próxima: na perspectiva os vizinhos divergem mais, e o reflexo fino sairia picotado. */
+const PASSO_NA_PERSPECTIVA = 3;
 const REFINO_DO_VIZINHO = 2;
 /** Folga da profundidade (0..1) ao dizer que a cena não cobre a água: o viés da lâmina e a inclinação dela no bloco. */
 const FOLGA_VISIVEL = 2e-4;
@@ -76,7 +78,15 @@ bool aguaAtras(vec3 ponto, out float prof) {
 // O acerto deste pixel perto da distância t do vizinho. O do reflexo de uma borda anda com o pixel: sem refinar
 // aqui, metade deles cairia logo fora do objeto.
 vec4 aguaAcertoPerto(vec3 origem, vec3 s0, vec3 ds, float t) {
-  float passo = ${PASSO_DO_VIZINHO.toFixed(2)} / max(length(ds.xy * uAguaTela) * 0.5, 1e-3);
+  // O quanto o raio anda na tela por u: na perspectiva (aguaNaTela), a derivada no ponto.
+  vec2 anda = ds.xy;
+  float px = ${PASSO_DO_VIZINHO.toFixed(2)};
+  if (uAguaOlho > 0.0) {
+    vec3 s = s0 + ds * t;
+    anda = (ds.xy * s.z - s.xy * ds.z) * uAguaOlho / max(s.z * s.z, 1e-4);
+    px = ${PASSO_NA_PERSPECTIVA.toFixed(2)};
+  }
+  float passo = px / max(length(anda * uAguaTela) * 0.5, 1e-3);
   float ant = max(t - ${(PASSOS_DO_VIZINHO / 2).toFixed(1)} * passo, 0.04), prof;
   bool atrasAnt = aguaAtras(s0 + ds * ant, prof);
   for (int k = 0; k < ${PASSOS_DO_VIZINHO}; k++) {

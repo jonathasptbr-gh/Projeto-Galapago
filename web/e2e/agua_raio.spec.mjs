@@ -17,6 +17,8 @@ const lago = estacoes.find((e) => e.id === 'lago');
 const CENAS = [
   // O limite dos furos fica entre o medido (2%) e o de quando a distância se arredondava para trás (19%).
   { nome: 'lago', lugar: lago, passos: 6, furosMax: 0.05 },
+  // Na perspectiva o reflexo fino dos juncos muda mais; com o passo da ortográfica passava de 18% dos blocos.
+  { nome: 'lago na câmera próxima', lugar: lago, perto: true, ruinsMax: 0.12 },
   { nome: 'tempestade de noite', lugar: { ...estacoes.find((e) => e.id === 'margem'), cena: { clima: 'tempestade', mes: 1, hora: 23 } } },
   // Longe do zero a posição perde precisão. Quase não há o que refletir: a razão oscila mais.
   { nome: 'água no alto da montanha', lugar: { ...lago, x: -680, z: 462, yaw: 0 }, erroMax: 0.5 },
@@ -116,12 +118,18 @@ test('ÁGUA: o reflexo em meia resolução fica perto do raio inteiro', async ({
   await semDesenho(page);
   await page.goto('/?ensaio=1&debug=1', { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => window.__GALAPAGO__?.mapaTestes?.(), null, { timeout: 300_000 });
-  for (const { nome, lugar, passos = 1, erroMax = 0.35, furosMax } of CENAS) await test.step(nome, async () => {
+  for (const { nome, lugar, passos = 1, erroMax = 0.35, ruinsMax = 0.02, furosMax, perto } of CENAS) await test.step(nome, async () => {
     await page.evaluate((l) => window.__GALAPAGO__.mapaTestes().visitar(l), lugar);
+    const altura = await page.evaluate((p) => {
+      const { rig } = window.__GALAPAGO__, antes = rig.height;
+      if (p) rig.setHeight(1);
+      return antes;
+    }, perto);
     await desenhar(page, true);
     await page.evaluate(() => new Promise((r) => { requestAnimationFrame(() => requestAnimationFrame(r)); }));
     const r = await page.evaluate(comparar, passos);
     await desenhar(page, false);
+    await page.evaluate((a) => window.__GALAPAGO__.rig.setHeight(a), altura);
     console.log(`água, ${nome}`, JSON.stringify(r));
     expect(r.pintados, 'há água na tela').toBeGreaterThan(5000);
     expect(r.contraCeu / r.blocos, 'sem o reflexo a imagem mudaria').toBeGreaterThan(0.02);
@@ -131,6 +139,6 @@ test('ÁGUA: o reflexo em meia resolução fica perto do raio inteiro', async ({
       expect(r.cantos, 'cantos com reflexo').toBeGreaterThan(5000);
       expect(r.furos / r.cantos, 'furos de 2 em 2 px no reflexo').toBeLessThan(furosMax);
     }
-    expect(r.blocosRuins / r.blocos, 'blocos que mudam mais de 6 níveis').toBeLessThan(0.02);
+    expect(r.blocosRuins / r.blocos, 'blocos que mudam mais de 6 níveis').toBeLessThan(ruinsMax);
   });
 });
