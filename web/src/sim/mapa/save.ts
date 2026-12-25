@@ -32,7 +32,7 @@ export const VERSAO_SAVE = 2;
  * 8 (2026-12-24): a montanha de rocha em blocos, com caminhos gramados do pé ao cume.
  * Edições de outro gerador não batem com o chão: quem carrega as descarta.
  */
-export const VERSAO_GERADOR = 8;
+export const VERSAO_GERADOR = 9;
 
 export type TipoEdicao = 'escavado' | 'arvore_removida';
 

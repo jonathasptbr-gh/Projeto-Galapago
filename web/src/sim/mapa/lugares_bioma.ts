@@ -6,7 +6,9 @@
  * `(semente, de onde, visitados)`.
  */
 import { caminhoEm, caminhosDaMontanha } from './montanha_pedra';
-import { pesoDaMontanha, primeiraMontanha, somaDaMontanha } from './montanha';
+import { RAIO_MACICO, pesoDaMontanha, primeiraMontanha, somaDaMontanha } from './montanha';
+import { alturaJogoEm } from './altura_jogo';
+import { cachoeirasNaArea, type Cachoeira } from './cachoeiras';
 import { serraEm } from './serra';
 import { biomaDaCelula } from './habitat';
 import { lugarDoRelevo } from './lugares_relevo';
@@ -15,7 +17,7 @@ import { LONGE_DO_RELEVO, aguaFixaEm, distanciaDaAguaDoRelevo, gigantesDoRelevo 
 import type { PontoXZ } from '../saida_a_pe';
 
 /** Os biomas e regiões, na ordem dos botões. */
-export const BIOMAS_DO_TELEPORTE = ['campo', 'mata', 'serra', 'montanha', 'pantano', 'rio', 'lago', 'colina', 'ravina'] as const;
+export const BIOMAS_DO_TELEPORTE = ['campo', 'mata', 'serra', 'montanha', 'cachoeira', 'pantano', 'rio', 'lago', 'colina', 'ravina'] as const;
 export type BiomaDoTeleporte = (typeof BIOMAS_DO_TELEPORTE)[number];
 /** As partes da montanha, uma por toque. */
 export const PARTES_DA_MONTANHA = ['pe', 'encosta', 'trilha', 'cume'] as const;
@@ -58,12 +60,49 @@ function aguaDaBeira(bioma: 'pantano' | 'rio' | 'lago', x: number, z: number, se
   return null;
 }
 
+/** R48: a cachoeira média, a que tem degraus (u de altura), e a menor que ainda serve de reserva; de quanto além do pé (u) se olha, e até onde (u) o lugar ainda é ela. */
+const CACHOEIRA_MEDIA: readonly [number, number] = [6, 15];
+const CACHOEIRA_RESERVA = 2.5;
+const OLHA_DE = 6;
+const PERTO_DA_QUEDA = 13;
+/** Quanto (u) o chão de quem olha pode passar da água do poço. */
+const ACIMA_DO_POCO = 2.5;
+const pontaDaQueda = (q: Cachoeira): readonly [number, number] => q.linha[q.linha.length - 1];
+
+/** O ponto é o pé de uma cachoeira: seco, no nível do poço e do lado de baixo da parede? */
+function noPeDaCachoeira(x: number, z: number, semente: number): boolean {
+  if (aguaFixaEm(x, z, semente)) return false;
+  return cachoeirasNaArea(x - PERTO_DA_QUEDA, z - PERTO_DA_QUEDA, x + PERTO_DA_QUEDA, z + PERTO_DA_QUEDA, semente).some((q) => {
+    const [bx, bz] = q.linha[0], [px, pz] = pontaDaQueda(q);
+    return q.alto >= CACHOEIRA_RESERVA && Math.hypot(x - px, z - pz) < PERTO_DA_QUEDA && (x - bx) * (px - bx) + (z - bz) * (pz - bz) > 0
+      && alturaJogoEm(x, z, semente) < q.topo - q.alto + ACIMA_DO_POCO;
+  });
+}
+
+/** A cachoeira média mais perto de `de` entre as não vistas; vistas todas, a visitada há mais tempo. Sem média longe dela, a mais alta das outras. */
+function daCachoeira(semente: number, de: PontoXZ, vistos: readonly PontoXZ[]): LugarDoBioma | null {
+  const m = primeiraMontanha(semente), R = RAIO_MACICO;
+  const todas = cachoeirasNaArea(m.x - R, m.z - R, m.x + R, m.z + R, semente).sort((a, b) => b.alto - a.alto);
+  let melhor: { lugar: LugarDoBioma; media: boolean } | null = null, quando = Infinity, dm = Infinity;
+  for (const media of [true, false]) for (const q of todas) {
+    if (!media && melhor?.media) break;
+    if (media ? q.alto < CACHOEIRA_MEDIA[0] || q.alto > CACHOEIRA_MEDIA[1] : q.alto < CACHOEIRA_RESERVA) continue;
+    const [bx, bz] = q.linha[0], [px, pz] = pontaDaQueda(q), l = Math.hypot(px - bx, pz - bz) || 1;
+    const p = { x: px + (OLHA_DE * (px - bx)) / l, z: pz + (OLHA_DE * (pz - bz)) / l };
+    if (!longe(p, [de])) continue;
+    const visto = vistos.reduce((ultimo, v, i) => (longe(p, [v]) ? ultimo : i), -1), d = media ? Math.hypot(p.x - de.x, p.z - de.z) : -q.alto;
+    if (visto < quando || (visto === quando && d < dm)) { melhor = { lugar: { ...p, bioma: 'cachoeira', mira: { x: bx, z: bz }, raio: 9 }, media }; quando = visto; dm = d; }
+  }
+  return melhor?.lugar ?? null;
+}
+
 /** O ponto é do bioma? Só a regra: se ela cabe e anda ali, diz o chão pronto. */
 export function ehDoBioma(l: Pick<LugarDoBioma, 'bioma' | 'parte'>, x: number, z: number, semente: number): boolean {
   if (l.bioma === 'montanha') {
     if (somaDaMontanha(x, z, semente) <= 0 || aguaFixaEm(x, z, semente)) return false;
     return l.parte !== 'trilha' || caminhoEm(x, z, semente, LONGE_DO_RELEVO).beira <= 0;
   }
+  if (l.bioma === 'cachoeira') return noPeDaCachoeira(x, z, semente);
   if (pesoDaMontanha(x, z, semente) > 0) return false;
   switch (l.bioma) {
     case 'rio': case 'lago': case 'pantano': return aguaDaBeira(l.bioma, x, z, semente) !== null;
@@ -143,6 +182,7 @@ export function candidatoDoBioma(
 ): LugarDoBioma | null {
   const fora = [de, ...vistos];
   if (bioma === 'montanha') return daMontanha(semente, de, vistos, vez);
+  if (bioma === 'cachoeira') return daCachoeira(semente, de, vistos);
   if (bioma === 'colina' || bioma === 'ravina') {
     const p = lugarDoRelevo(bioma, semente, de, fora, OUTRO_LUGAR);
     return p && { bioma, x: p.x, z: p.z, mira: { x: p.x + 10 * p.olhar[0], z: p.z + 10 * p.olhar[1] }, raio: bioma === 'ravina' ? 5 : 8 };

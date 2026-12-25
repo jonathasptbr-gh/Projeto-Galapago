@@ -61,10 +61,8 @@ function aguasDaMontanha(semente: number): Partial<Record<Exclude<LugarDagua, 't
     if (!r.lago) continue;
     const n = r.niveis.length - 1, em = (i: number): readonly [number, number] => [r.pontos[i * 2], r.pontos[i * 2 + 1]];
     if (somaDaMontanha(...em(0), semente) > 0) melhor('nascente', { x: em(0)[0], z: em(0)[1], olho: em(3), nota: r.niveis[0] });
-    for (let i = 1, cai = 0; i + 2 < n; i++) {
-      // A queda alta desce por segmentos seguidos: soma até o pé.
-      cai = r.queda[i] > 0 ? cai + r.queda[i] : 0;
-      if (cai > 0) melhor('cachoeira', { x: em(i + 2)[0], z: em(i + 2)[1], olho: em(i), nota: cai });
+    for (let i = 1; i + 2 < n; i++) {
+      if (r.queda[i] > 0) melhor('cachoeira', { x: em(i + 2)[0], z: em(i + 2)[1], olho: em(i), nota: r.queda[i] });
       if (r.lago[i] === 1) melhor('lago', { x: em(i)[0], z: em(i)[1], olho: em(i), nota: r.niveis[i] });
     }
     // Os três casos da margem: o ponto da linha d'água onde cada um é mais cheio.

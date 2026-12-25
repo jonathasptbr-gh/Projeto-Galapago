@@ -38,6 +38,7 @@ import { aplicarEdicoes, crateras, removerArvoresDasCrateras, type CampoEditavel
 import { gerarVegetacao, type VegetacaoMapa } from './vegetacao';
 import { buffersDoEstatico, estaticoDaJanela, type EstaticoJanela } from './estatico_janela';
 import { aguaFixaEm, blocosNoCampo } from './relevo';
+import { quedasDoChunk, type QuedaPronta } from './traco_queda';
 
 import { obstaculosNaAgua, type ObstaculoAgua } from '../agua_fluidez';
 import { colisoresDaFlora, type ColisorMundo } from '../contato';
@@ -105,6 +106,8 @@ export interface MargemChunk {
   trilha?: Uint8Array | null;
   /** Quanto os blocos da montanha de pedra sobem do chão (`blocosNoCampo`). Não dependem dos selos. */
   blocos?: Float32Array | null;
+  /** R48: as cachoeiras cuja borda está no chunk, prontas para o desenho. Não dependem dos selos. */
+  quedas?: QuedaPronta[];
 }
 
 /**
@@ -323,6 +326,7 @@ export function prepararJanela(
       pesos: relevo.pesos,
       trilha: relevo.trilha,
       blocos: blocosNoCampo(relevo.campo, semente),
+      quedas: quedasDoChunk(cx * TAMANHO_CHUNK, cz * TAMANHO_CHUNK, TAMANHO_CHUNK, semente),
     };
   });
   const tRelevo = performance.now();
@@ -419,6 +423,8 @@ export function buffersDosChunks(dados: Pick<DadosJanelaPreparados, 'gramaChunks
     if (m.blocos) out.push(m.blocos.buffer as ArrayBuffer);
     const l = m.lamina;
     if (l) for (const a of [l.pos, l.comNivel, l.mistura, l.alfa, l.prof, l.fluxo, l.turvo, l.anel, l.indices]) out.push(a.buffer as ArrayBuffer);
+    if (l?.corte) out.push(l.corte.entre.buffer as ArrayBuffer, l.corte.fracao.buffer as ArrayBuffer);
+    for (const q of m.quedas ?? []) for (const a of [q.pos, q.normal, q.dado, q.tipo, q.indices, q.graos]) out.push(a.buffer as ArrayBuffer);
   }
   for (const f of dados.floras ?? []) {
     out.push(f.flora.matrizes.buffer as ArrayBuffer, f.flora.cores.buffer as ArrayBuffer, f.flora.curvas.buffer as ArrayBuffer, f.flora.frutos.buffer as ArrayBuffer);

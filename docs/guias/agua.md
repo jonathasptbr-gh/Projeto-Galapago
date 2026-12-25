@@ -37,6 +37,22 @@ Arquivos: `sim/mapa/hidrografia.ts`, `sim/mapa/bocas_janela.ts`
 - **Saídas:** a garganta abre rampas de um lado e do outro a cada `PASSO_SAIDA` e pouco. Sem elas as paredes prendiam o animal por mais de 100 u.
 - A saída se mede no mundo, pelo eixo dela. Medida pela fração do rio, a parede voltava no meio da rampa nas curvas.
 
+### Cachoeira a prumo
+
+Arquivos: `sim/mapa/traco_queda.ts`, `quedas_view.ts`
+
+- **O nível:** na montanha, o que cai mais de `CAI_A_PRUMO` cai num segmento só do rio, já ao pé da nascente; a corredeira e a foz ficam em rampa. O nível muda de uma vez na borda (`BORDA_DA_QUEDA`): em cima, plano até a soleira; embaixo, o do poço (`pocoDaQueda`), mais fundo quanto maior a queda.
+- **O declive** do rio não conta a queda vizinha.
+- **A parede:** vai da soleira ao poço em `PAREDE_ATE`; longe da água vira encosta (`naEncosta`), sem muro de lado a lado do vale.
+- **O traçado** (`tracoDaQueda`) é o dado de que o resto sai: a borda, os **fios** (de onde caem, por onde passam e onde quebram) e as **batidas** (degrau ou poço). Quem mudar o caminho da água muda só ele.
+  - A pequena cai inteira; a partir de `COM_DEGRAUS` de altura ela quebra em **degraus**, de número, altura e lado sorteados, que são topos de blocos da [rocha da queda](mundo.md#montanha).
+- **O desenho** (`QuedasView`): todas as quedas à vista numa malha de água e espuma e outra de gotas e névoa, duas chamadas ao todo. A malha vem pronta do Worker com o chunk; a junção só se refaz quando o conjunto à vista muda, e sem queda à vista nada se desenha nem se envia.
+- **A lâmina** é cortada na borda (`cortesNoChunk`): não há água esticada pela parede.
+- **Plantas:** nada boia nem cria raiz onde a queda puxa a água nem onde ela bate (`naAguaBrava`).
+- **O corpo:** a pé, a borda a segura. Pulando da borda ela **mergulha** (`Corpo.mergulho`): o bote se estica até a água funda do poço (`pocoAdiante`), cai o tempo da altura, de qualquer altura, e ela nada e sai pela margem.
+
+**Conferir:** ⚙ › TELEPORTE › **CACHOEIRA** (uma média por toque); testes `r48_queda.test.ts`, `r48_mergulho.test.ts` e `r48_quedas_view.test.ts`, e e2e `cachoeira.spec.mjs`.
+
 ### Lagos, delta e lagoas
 
 - **Lago pelo relevo:** o contorno recua onde o terreno sobe e avança onde desce (`contornoDoLago`). O raso vai de pouco menos de 1 u a cerca de 3 u; mais largo, o junco fecha o lago inteiro.

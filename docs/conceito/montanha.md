@@ -159,17 +159,23 @@ Do alto para baixo:
 
 O teste "o rio não sobe", em várias sementes, passa a incluir bacias com maciço.
 
+### Água brava (R48)
+
+O que falta da decisão do operador sobre as imagens da cachoeira; a B, em degraus, [já está no jogo](../guias/agua.md#cachoeira-a-prumo).
+
+- **Etapa 2:** a versão **C, coluna**, onde o rio passa apertado entre as rochas; a **corredeira nova, como na imagem**, com ondas, calombo sobre a pedra e branco, em vez de lisa; e o som das duas.
+- **Etapa 3, o refino:** "bem refinados os pontos de queda no topo das rochas, no alto da cachoeira e nas pedras de baixo". Hoje "a água corta caminho por dentro da pedra em vez de contornar o topo dela, e as quebras sobre os degraus não são precisas". Troca-se só o traçado (`tracoDaQueda`).
+
 ### Escarpa que cruza um rio
 
-Ela **vira cachoeira** se a altura cabe no limite da decisão 6; se não cabe, abre um **entalhe** (garganta curta com saída) e o rio desce em duas ou três quedas. Até haver o desenho da cachoeira, a escarpa é suprimida a poucos u do rio.
+Ela **vira cachoeira** se a altura cabe no limite da decisão 6; se não cabe, abre um **entalhe** (garganta curta com saída) e o rio desce em duas ou três quedas.
 
 ## Água de altitude
 
 - **Nascentes:** fonte de cada afluente; vazão sazonal quando o GL2 existir (cheia de degelo na primavera, fio no fim do verão).
 - **Lagos de circo:** raio 6–15 u, fundo de 1–2 u, nível = a soleira do circo; transbordam por ela numa queda. Água parada e escura, beira de pedra e cascalho, sem junco acima da linha de árvore.
 - **Lago de altitude:** o terminal de uma bacia dentro do núcleo. É o lago de hoje com beira de montanha: menos pântano, mais cascalho e laje.
-- **Cachoeiras:** onde o rio desce um degrau maior que 0,8 u (o pulo). Classes (decisão 6): **pequenas de 1–4 u** em toda escarpa que corta rio; **médias de 6–15 u**, 1–3 por maciço; **grande de 15–25 u**, rara, na borda de um vale suspenso ou de um paredão.
-  - Cada uma tem cortina d'água, espuma e névoa no pé, **poço de mergulho** cavado abaixo, parede molhada e escura atrás e, sempre, uma **trilha lateral** que sobe ao lado, em ziguezague.
+- **Cachoeiras:** a queda a prumo em degraus, com poço, espuma e névoa, [já existe](../guias/agua.md#cachoeira-a-prumo). Faltam a **grande de 15–25 u**, rara, na borda de um vale suspenso ou de um paredão; a parede molhada e escura atrás; uma **trilha lateral** que sobe ao lado, em ziguezague; e a [água brava](#água-brava-r48).
 - **Corredeiras:** a água branca de hoje, mais longas e largas na montanha.
 - **Desfiladeiro e cânion:** quando o vale não consegue contornar um espigão dentro da bacia, o rio **corta**: **10–25 u de fundo**, 4–10 u de chão, 60–300 u de comprimento, no máximo um por maciço.
   - Saídas laterais a cada 30–60 u, alternando os lados, e uma trilha de borda lá em cima. O fundo é laje com corredeira; o lobo anda pelo rio raso ou pela margem de pedra.
@@ -297,7 +303,7 @@ Os gramados, a vegetação que rareia, a urze, as margens de pedra e o [chão de
 | M3 | **Rocha e leitura** | material pela inclinação, terra seca, grama cortada > 35°, parede escura com topo marcado (C e E); sombra cobrindo o pico | M2 |
 | M4 | **Água de montanha e transições** | nascentes e lagos de circo, lago de altitude, vale em U com lagos em rosário, leque de cascalho no pé, cânion com saídas, entalhe na escarpa alta; recalibrar a foz (no protótipo, só a altura já mudou a forma dela) | M2 |
 | M5 | **Rotas e trilhas** | rede por maciço (≥ 2 por pico: serpentina, crista, degraus), colos garantidos, rampas nas escarpas, chão gasto das trilhas de animal | M4 (lê os rios) |
-| M6 | **Cachoeiras** | cortina, espuma, névoa, poço de mergulho, parede molhada e trilha lateral, nas três classes de altura | M4 |
+| M6 | **Cachoeiras** | a grande, a parede molhada, a trilha lateral e as etapas 2 e 3 da R48 | M4 |
 | M7 | **Pedras e lapas** | tálus, matacões, campo de blocos, lapa no pé do paredão (D), nunca numa rota | M5 |
 | M8 | **Flora alpina** | andares pela temperatura, pinheiro torto e flor alpina novos | GL3, M3 |
 | M9 | **Neve e gelo da montanha** | neve perene e sazonal pela temperatura local, manchas na face polar e no circo, lago de circo e cachoeira congelados | GL2, GL4, M6 |

@@ -29,6 +29,7 @@ import { atualizarOclusao } from './oclusao_view';
 import { criarSilhueta, type SilhuetaDoLobo } from './silhueta_lobo';
 import { Particulas, type ModoParticulas } from './particulas_view';
 import { RespingosAguaView } from './agua_respingos_view';
+import { QuedasView } from './quedas_view';
 import { RespingosChuvaView } from './agua_respingos_chuva_view';
 import { VentoVisivelView } from './vento_visivel_view';
 import { ArVentoView, paletaLinear } from './ar_vento_view';
@@ -342,6 +343,8 @@ congelarFixo(scene);
 const pocas = criarPocas(scene);
 let malhaDasPocas: THREE.Mesh | null = null;
 const respingosAgua = new RespingosAguaView(scene);
+/** R48: as cachoeiras a prumo. */
+const quedas = new QuedasView(scene);
 const respingosChuva = new RespingosChuvaView(scene);
 /** AC12: o vento visível (poeira e gotículas) no sopro e nas rajadas fortes. */
 const ventoVisivel = new VentoVisivelView(scene);
@@ -1768,6 +1771,7 @@ function atualizarFluidez(dt: number, pausa: boolean): void {
   atualizarFluidezAgua({ ponta, tempo: time, chuva: densidadeAneisChuva(climaAgora?.chuva ?? 0), criatura, obstaculos, epicentros, patas });
   const alturaAlvo = pipeline.getSize().h;
   respingosAgua.atualizar(tempoRastro, alturaAlvo, ceu?.luzGotas ?? world!.hemi.color);
+  quedas.atualizar(cenaJanela?.grupoChunks ?? null, rig.camera, time, ceu?.luzGotas ?? world!.hemi.color);
   nuvemCratera.atualizar(time, refeitoPendente, alturaAlvo, ceu?.luzCena ?? world!.hemi.color);
 }
 
@@ -2610,7 +2614,7 @@ function janelaPronta(): boolean {
   return agora - filaVista.desde >= FILA_QUIETA_MS;
 }
 /** TL1 (TELEPORTE › LUGARES): um botão por bioma; cada toque, outro lugar dele, num ponto de onde ela anda livre. */
-const NOME_DO_BIOMA: Readonly<Record<BiomaDoTeleporte, string>> = { campo: 'CAMPO', mata: 'MATA', serra: 'SERRA', montanha: 'MONTANHA',
+const NOME_DO_BIOMA: Readonly<Record<BiomaDoTeleporte, string>> = { campo: 'CAMPO', mata: 'MATA', serra: 'SERRA', montanha: 'MONTANHA', cachoeira: 'CACHOEIRA',
   pantano: 'PÂNTANO', rio: 'RIO', lago: 'LAGO', colina: 'COLINAS', ravina: 'RAVINAS' };
 const NOME_DA_PARTE: Readonly<Record<ParteDaMontanha, string>> = { pe: 'NO PÉ', encosta: 'NA ENCOSTA', trilha: 'NA TRILHA', cume: 'NO CUME' };
 const procuraLugar = new ProcuraLugar<BiomaDoTeleporte, LugarDoBioma>({
@@ -2618,7 +2622,7 @@ const procuraLugar = new ProcuraLugar<BiomaDoTeleporte, LugarDoBioma>({
   por: (p) => porNoPonto(p.x, p.z),
   candidato: async (bioma, de, vistos, vez) => {
     // O plano da montanha ainda no Worker: espera por ele, sem fazer a conta (segundos) de novo.
-    if (bioma === 'montanha') await planoNoWorker;
+    if (bioma === 'montanha' || bioma === 'cachoeira') await planoNoWorker;
     return mapaJanela ? pedirLugar({ lugarDe: mapaJanela.semente, bioma, de, vistos, vez }) : null;
   },
   semResposta: () => trocarWorkerDeLugar(),
@@ -4052,11 +4056,13 @@ function alturaDoApoio(dt: number, x: number, z: number): number {
   // PT1: no salto entre pedras, da altura de um apoio à do outro, e não a da água embaixo.
   const salto = corpo?.saltoDePedra();
   const em = (p: Vec2): number => alturaCorpoEm(paraCena(p), profNadoDela());
-  const y = salto ? em(salto.de) + (em(salto.ate) - em(salto.de)) * salto.u : alturaCorpoEm({ x, z }, profNadoDela());
+  // R48: caindo na cachoeira ela acelera da borda ao poço, por fora da pedra.
+  const cai = corpo?.mergulho(), ali = alturaCorpoEm({ x, z }, profNadoDela());
+  const y = salto ? em(salto.de) + (em(salto.ate) - em(salto.de)) * salto.u : cai ? Math.max(ali, em(cai.de) + (em(cai.ate) - em(cai.de)) * cai.u ** 2) : ali;
   // E2b: correndo com a ÁGUA ligada ela corre POR CIMA da água (na lâmina).
   const lamina = correSobreAgua() ? laminaEm(x, z) : -Infinity;
   const laje = lajeSob(x, z);
-  const apoio: Apoio = lamina > y ? 'lamina' : salto || apoioAltoEm(x, z) !== null ? 'ponte' : laje && y === alturaDaLajeEm(x, z) ? laje : 'chao';
+  const apoio: Apoio = lamina > y ? 'lamina' : salto || cai || apoioAltoEm(x, z) !== null ? 'ponte' : laje && y === alturaDaLajeEm(x, z) ? laje : 'chao';
   const olhar = corpo!.olhar, prof = profNadoDela();
   // Na encosta o corpo se deita no chão; em cima do tronco, da pedra da travessia e da lâmina, não.
   const chao = apoio === 'ponte' || apoio === 'lamina' ? null

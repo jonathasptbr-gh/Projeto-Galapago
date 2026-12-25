@@ -66,7 +66,7 @@ export interface AguaFixa {
   poca?: number;
   /**
    * R5 (só desenho): água branca da quedinha d'água, 0..1 — da borda da laje
-   * ao pé da queda; na cachoeira da montanha (MA2), até `CORTINA_BRANCA`. Ausente = 0. A regra (travessia, correnteza) não lê isto.
+   * ao pé da queda; na cachoeira da montanha, a do poço. Ausente = 0. A regra (travessia, correnteza) não lê isto.
    */
   queda?: number;
 }
@@ -454,17 +454,32 @@ const PEQUENA_POCO = 9;
 const MEDIA_ALTA: readonly [number, number] = [6, 13];
 const MEDIA_POCO = 6;
 const CHANCE_MEDIA = 0.2;
-/** Pontos de 2 u entre a nascente e a primeira queda; altura (u) que cada segmento de 2 u leva; meia largura (u) da menor e da maior cortina; leito (u) atrás dela. */
+/** O desnível (u) a partir do qual o degrau do rio cai a prumo. */
+const CAI_A_PRUMO = 0.8;
+/** Pontos de 2 u entre a nascente e a primeira queda, com o que (u) o rio ainda desce no primeiro; e, no dobro disto, entre a última e o destino. */
+const NASCENTE_LONGE = 1;
+const NASCENTE_DESCE = 0.5;
 const CACHOEIRA_LONGE = 3;
-const QUEDA_POR_TRECHO = 3.5;
 /** O trecho plano (pontos de 2 u) que separa sempre duas quedas: coladas, elas somariam uma só, de até 30 u. */
 const POCO_MENOR = 1;
 const QUEDA_MEIA: readonly [number, number] = [0.9, 2.2];
-const QUEDA_FUNDO = 0.35;
+/** A fração do segmento de 2 u em que a água larga a borda: antes dela o nível é o de cima; depois, o do poço. */
+export const BORDA_DA_QUEDA = 0.1;
+/** O poço ao pé: o que (u) ele afunda além do leito na queda de 0 u, o que cada unidade de altura soma e o teto; até onde (u da borda) é fundo e onde acaba, com o que cada unidade soma. */
+const POCO_FUNDO: readonly [number, number, number] = [0.15, 0.14, 1.15];
+const POCO_ATE: readonly [number, number] = [1.6, 0.2];
+const POCO_ACABA: readonly [number, number] = [3, 0.32];
+/** Antes da borda seguinte (u) o leito já voltou a ser raso: onde ainda não, e onde o poço cabe inteiro. */
+const POCO_ANTES: readonly [number, number] = [0.8, 2.6];
+/** Até onde (u) da água vai a parede a prumo, dos lados da queda; dali em diante, quanto a rampa da encosta alarga por u e até quanto (u). */
+const PAREDE_ATE = 0.6;
+const ENCOSTA_RAMPA: readonly [number, number] = [1.1, 4];
+/** Rio acima da borda a rampa só começa isto (u) além da parede: antes dela é a margem que segura a água do patamar. */
+const MARGEM_DO_PATAMAR = 2;
+/** A espuma do poço: até onde (u da borda) vai, na queda de 0 u e por unidade de altura. */
+const ESPUMA_ATE: readonly [number, number] = [2, 0.3];
 /** A queda (u) por segmento acima da qual é cachoeira da montanha; as quedinhas da laje vão até `QUEDA_MAX`. */
 export const MENOR_CACHOEIRA = 0.65;
-/** O quanto a cortina é mais branca que a quedinha da laje (1). */
-const CORTINA_BRANCA = 1.9;
 /** Pontos de 2 u da corredeira mais longa entre duas quedas. */
 const CORREDEIRA_PONTOS = 10;
 /** O que (u) ela desce no máximo a cada ponto: mais íngreme, é queda com poço. */
@@ -1413,19 +1428,21 @@ function cachoeirasDoRio(
 ): void {
   const n = niveis.length - 1, s0 = sal(S_CACHOEIRA, semente);
   const sorteio = (i: number, q: number): number => hash2(Math.floor(pontos[i * 2]) + q * 7919, Math.floor(pontos[i * 2 + 1]), s0);
-  const pode = (i: number): boolean => i > CACHOEIRA_LONGE && i <= n && lago[i] === 0 && montes[i] > 0.6 && !noDestino[i] && ateMargem[i] >= 2 * CACHOEIRA_LONGE;
+  const pode = (i: number): boolean => i > NASCENTE_LONGE && i <= n && lago[i] === 0 && montes[i] > 0.6 && !noDestino[i] && ateMargem[i] >= 2 * CACHOEIRA_LONGE;
   const cair = (p: number, e: number): void => {
     const alto = niveis[p - 1], h = alto - niveis[e];
-    // A queda alta desce por mais de um segmento: uma cortina inclinada, que a câmera vê de cima.
-    const m = lago[p] > 0 ? 1 : Math.max(1, Math.min(e - p + 1 - POCO_MENOR, Math.ceil(h / QUEDA_POR_TRECHO)));
-    for (let k = p; k <= e; k++) niveis[k] = k - p + 1 < m ? Math.max(niveis[e], Math.min(niveis[k], alto - (h * (k - p + 1)) / m)) : niveis[e];
-    for (let k = p; k < p + m; k++) queda[k - 1] = niveis[k - 1] - niveis[k];
+    // A prumo: o desnível inteiro cai num segmento só, e o resto do trecho é o poço.
+    for (let k = p; k <= e; k++) niveis[k] = niveis[e];
+    queda[p - 1] = h;
     // A borda, a cortina e o poço ao pé são mais largos que o rio dali.
     const meia = Math.min(QUEDA_MEIA[1], QUEDA_MEIA[0] + 0.12 * h) / AGUA_NO_RAIO;
-    for (let k = Math.max(1, p - 2); k <= Math.min(n, p + m + 1); k++) {
-      if (lago[k] === 0) raios[k] = Math.max(raios[k], meia * (k === p - 2 || k === p + m + 1 ? 0.75 : k >= p + m - 1 ? 1.25 : 1));
+    const fim = p + 2 + Math.floor(h / 6);
+    for (let k = Math.max(1, p - 2); k <= Math.min(n, fim); k++) {
+      if (lago[k] === 0) raios[k] = Math.max(raios[k], meia * (k === p - 2 || k === fim ? 0.75 : k >= p ? 1.25 : 1));
     }
   };
+  // A nascente brota ao pé do degrau dela, não no meio da parede.
+  if (montes[0] > 0.6) niveis[0] = Math.min(niveis[0], niveis[1] + NASCENTE_DESCE);
   // A média: onde o rio mais desce em `MEDIA_POCO` pontos.
   let media = -1;
   if (sorteio(0, 1) < CHANCE_MEDIA) {
@@ -1452,7 +1469,7 @@ function cachoeirasDoRio(
     let e = p;
     while (e + 1 < n && e + 1 !== media && pode(e + 1) && e - p + 1 < PEQUENA_POCO && (e - p < POCO_MENOR || niveis[p - 1] - niveis[e + 1] <= alvo)) e++;
     // O trecho manso continua em rampa.
-    if (niveis[p - 1] - niveis[e] >= PEQUENA_ALTA[0] * 0.8) cair(p, e);
+    if (niveis[p - 1] - niveis[e] >= CAI_A_PRUMO) cair(p, e);
     // Depois da queda, às vezes, um trecho de corredeira.
     const solto = Math.floor(CORREDEIRA_PONTOS * Math.max(0, 2 * sorteio(p, 2) - 1));
     for (p = e + 1; p <= e + solto && p !== media && p <= n && lago[p] === 0 && niveis[p - 1] - niveis[p] < CORREDEIRA_DESCE; p++);
@@ -2101,8 +2118,8 @@ interface PontoRio {
   lado: number;
   /** R5: espuma da quedinha d'água no ponto (0..1; ver `Rio.queda`). */
   espuma: number;
-  /** MA2: 0..1: a cortina da cachoeira da montanha e a espuma ao pé dela. */
-  cortina: number;
+  /** R48: quanto (u) o poço ao pé da cachoeira afunda o leito ali. */
+  poco: number;
 }
 
 /** Pontos da linha antes e depois de cada ponto para medir o declive (±6 u). */
@@ -2117,11 +2134,13 @@ function declivesDoRio(r: Rio): Float64Array {
   d = new Float64Array(n + 1);
   for (let k = 0; k <= n; k++) {
     const a = Math.max(0, k - JANELA_DECLIVE), b = Math.min(n, k + JANELA_DECLIVE);
-    let caminho = 0;
+    let caminho = 0, cai = 0;
     for (let i = a; i < b; i++) {
+      // R48: a queda vizinha não é correnteza: o patamar e o poço ficam mansos.
+      if (r.lago && r.queda[i] > MENOR_CACHOEIRA) cai += r.niveis[i] - r.niveis[i + 1];
       caminho += hipot(r.pontos[i * 2 + 2] - r.pontos[i * 2], r.pontos[i * 2 + 3] - r.pontos[i * 2 + 1]);
     }
-    d[k] = caminho > 0 ? Math.max(0, r.niveis[a] - r.niveis[b]) / caminho : 0;
+    d[k] = caminho > 0 ? Math.max(0, r.niveis[a] - r.niveis[b] - cai) / caminho : 0;
   }
   DECLIVES.set(r, d);
   return d;
@@ -2233,14 +2252,14 @@ function pontoNoRio(r: Rio, x: number, z: number, limite = Infinity): PontoRio {
   const achou = melhorI >= 0;
   let melhor: PontoRio;
   if (!achou) {
-    melhor = { distancia: limite, s: 0, nivel: r.niveis[0], dx: 0, dz: 0, declive: 0, lado: 0, espuma: 0, cortina: 0 };
+    melhor = { distancia: limite, s: 0, nivel: r.niveis[0], dx: 0, dz: 0, declive: 0, lado: 0, espuma: 0, poco: 0 };
   } else {
     const i = melhorI;
     const ax = fino[i * 2], az = fino[i * 2 + 1];
     const sx = fino[i * 2 + 2] - ax, sz = fino[i * 2 + 3] - az;
     const l = Math.sqrt(sx * sx + sz * sz) || 1;
     const lado = ((z - az) * sx - (x - ax) * sz) / l;
-    melhor = { distancia: melhorD, s: (i + melhorU) / nf, nivel: 0, dx: sx / l, dz: sz / l, declive: 0, lado, espuma: 0, cortina: 0 };
+    melhor = { distancia: melhorD, s: (i + melhorU) / nf, nivel: 0, dx: sx / l, dz: sz / l, declive: 0, lado, espuma: 0, poco: 0 };
   }
   if (achou) {
     // Nível e declive pelos pontos de 2 u, interpolados em `s`; o declive é a
@@ -2248,11 +2267,10 @@ function pontoNoRio(r: Rio, x: number, z: number, limite = Infinity): PontoRio {
     const t = melhor.s * n;
     const i = Math.min(n - 1, Math.floor(t)), u = t - i;
     const h = r.queda[i];
-    if (r.lago && (h > MENOR_CACHOEIRA || (i > 0 && r.queda[i - 1] > MENOR_CACHOEIRA))) {
-      // MA2: a cachoeira — a cortina desce reta, branca da borda ao pé, e a espuma some no poço.
-      melhor.nivel = r.niveis[i] + (r.niveis[i + 1] - r.niveis[i]) * u;
-      melhor.cortina = h > MENOR_CACHOEIRA ? (i > 0 && r.queda[i - 1] > MENOR_CACHOEIRA ? 1 : smoothstep(0, 0.25, u)) : 1 - smoothstep(0, 0.9, u);
-      melhor.espuma = CORTINA_BRANCA * melhor.cortina;
+    if (r.lago) pocoDaQueda(r, i, u, melhor);
+    if (r.lago && h > MENOR_CACHOEIRA) {
+      // R48: a cachoeira — a água larga a borda de uma vez; quem cai é a cortina (`traco_queda`), não a lâmina.
+      melhor.nivel = r.niveis[u < BORDA_DA_QUEDA ? i : i + 1];
     } else if (h > 0) {
       // R5: a quedinha — o nível fica no do poço de cima até a borda da laje
       // e cai de uma vez, numa largura de `QUEDA_LARGURA` u por u de altura
@@ -2267,10 +2285,35 @@ function pontoNoRio(r: Rio, x: number, z: number, limite = Infinity): PontoRio {
     } else {
       melhor.nivel = r.niveis[i] + (r.niveis[i + 1] - r.niveis[i]) * u;
     }
+    if (r.lago) melhor.nivel += naEncosta(r, i, u, melhor.distancia);
     const declives = declivesDoRio(r);
     melhor.declive = declives[i] * (1 - u) + declives[i + 1] * u;
   }
   return melhor;
+}
+
+/** R48: o poço e a espuma ao pé da queda mais perto rio acima, a `u` do segmento `i`; antes da borda seguinte os dois já acabaram. */
+function pocoDaQueda(r: Rio, i: number, u: number, p: PontoRio): void {
+  for (let k = i; k >= 0 && k > i - 4; k--) {
+    const h = r.queda[k], d = PASSO_RIO * (i + u - k - BORDA_DA_QUEDA);
+    if (h <= MENOR_CACHOEIRA || d < 0) continue;
+    let resta = Infinity;
+    for (let j = k + 1; j < r.queda.length && j < i + 3; j++) if (r.queda[j] > MENOR_CACHOEIRA) { resta = PASSO_RIO * (j + BORDA_DA_QUEDA - i - u); break; }
+    p.poco = Math.min(POCO_FUNDO[2], POCO_FUNDO[0] + POCO_FUNDO[1] * h) * (1 - smoothstep(POCO_ATE[0] + POCO_ATE[1] * h, POCO_ACABA[0] + POCO_ACABA[1] * h, d)) * smoothstep(POCO_ANTES[0], POCO_ANTES[1], resta);
+    p.espuma = Math.min(1, 0.45 + 0.12 * h) * (1 - smoothstep(0.4, ESPUMA_ATE[0] + ESPUMA_ATE[1] * h, d));
+    return;
+  }
+}
+
+/** R48: ao lado da queda, longe da água, a encosta desce em rampa: a parede a prumo não corta o vale inteiro. O quanto (u) isso muda o nível. */
+function naEncosta(r: Rio, i: number, u: number, distancia: number): number {
+  const longe = distancia - (r.raios[i] + (r.raios[i + 1] - r.raios[i]) * u) - PAREDE_ATE;
+  let muda = 0;
+  if (longe > 0) for (let k = Math.max(0, i - 2); k < r.queda.length && k <= i + 2; k++) {
+    const h = r.queda[k], ao = i + u - k - BORDA_DA_QUEDA, w = Math.min(ENCOSTA_RAMPA[1], ENCOSTA_RAMPA[0] * (ao < 0 ? longe - MARGEM_DO_PATAMAR : longe)), d = PASSO_RIO * ao / w;
+    if (h > MENOR_CACHOEIRA && w > 0 && Math.abs(d) < 1) muda += (d < 0 ? -h * (1 + d) : h * (1 - d)) / 2;
+  }
+  return muda;
 }
 
 function sino(q: number): number {
@@ -3576,7 +3619,7 @@ function calcularAguaEm(
   // superfície de cima desce em rampa até a de baixo, sem degrau de nível nem
   // dente na margem onde as duas lâminas se tocam; nunca sobe acima do nível
   // do próprio rio.
-  let perto: PontoRio | null = null, bordaPerto = -Infinity, nivelRio = Infinity, rioPerto = 0, poca = -Infinity, dique = -Infinity, tetoDique = Infinity;
+  let perto: PontoRio | null = null, bordaPerto = -Infinity, nivelRio = Infinity, rioPerto = 0, pocoPerto = 0, poca = -Infinity, dique = -Infinity, tetoDique = Infinity;
   let turvo = 0;
   const aguas: AguaPerto[] | null = firme && monte < 1 ? [] : null;
   const bacias = baciasNaArea(x, z, x, z, semente, base);
@@ -3681,6 +3724,7 @@ function calcularAguaEm(
       if (aguas && contorno > -FIRME_ALCANCE) {
         aguas.push({ contorno, nivel: p.nivel, eixo: eixoDoRio(rr, p.s) });
       }
+      if (contorno > -PAREDE_ATE) pocoPerto = Math.max(pocoPerto, p.poco);
       if (contorno > bordaPerto) {
         bordaPerto = contorno;
         perto = p;
@@ -3692,7 +3736,7 @@ function calcularAguaEm(
       }
 
       const noLago = lagoNoRio(rr, p.s);
-      let leito = Math.max(LEITO_MIN, p.nivel - Math.max(profundidade(p.s, rr.fundo1), LAGO_ALTO_FUNDO * noLago) - QUEDA_FUNDO * p.cortina);
+      let leito = Math.max(LEITO_MIN, p.nivel - Math.max(profundidade(p.s, rr.fundo1), LAGO_ALTO_FUNDO * noLago) - p.poco);
       if (rr.afluente) leito = leitoNaConfluencia(b.rios[0], x, z, leito, p.nivel);
       // MA2: a margem recortada do lago não fura o leito do rio que ainda corre acima dele.
       if (monte > 0 && contorno > 0 && chao === doLago && chao < leito) chao += (leito - chao) * monte;
@@ -3729,7 +3773,7 @@ function calcularAguaEm(
   if (monte > 0 && borda <= 0) chao += Math.max(0, Math.min(dique, tetoDique) - chao) * monte;
   // Sobre o vale mais fundo de outro canal (junção), a lâmina desce com o
   // chão em vez de ficar alta sobre ele: o rio nunca passa de `PROF_MAX_RIO`.
-  const nivel = perto ? Math.min(perto.nivel, nivelRio, chao + Math.max(PROF_MAX_RIO, LAGO_ALTO_FUNDO * pertoLago) + QUEDA_FUNDO * perto.cortina) : 0;
+  const nivel = perto ? Math.min(perto.nivel, nivelRio, chao + Math.max(PROF_MAX_RIO, LAGO_ALTO_FUNDO * pertoLago) + pocoPerto) : 0;
   // R3: os dedos d'água e as poças da várzea afundam o chão até `FUNDO_POCA`
   // sob o nível final (na foz e na junção ele pode ficar abaixo do rio da
   // poça), pelo contorno final (as uniões com o lago e os outros rios

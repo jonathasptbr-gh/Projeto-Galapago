@@ -7,7 +7,7 @@
 import type { ColisorMundo } from '../contato';
 import { inclinacaoJogoEm } from './altura_jogo';
 import { sal } from './campo';
-import { baciasDescritasNaArea, type Rio } from './hidrografia';
+import { MENOR_CACHOEIRA, baciasDescritasNaArea, type Rio } from './hidrografia';
 import { MONTANHA, RAIO_MACICO, primeiraMontanha, somaDaMontanha } from './montanha';
 import { LONGE_DO_RELEVO, aguaFixaEm, baseJogo } from './relevo';
 import { distAoSegmento } from '../rng';
@@ -104,10 +104,18 @@ function chegaSe({ margens: [a, b] }: Travessia, semente: number): boolean {
 /** Os lugares de cada rio já descrito, e os que valem no chão de verdade: o rio é da semente e da opção, e some com a memória das bacias. */
 const lugares = new WeakMap<Rio, Travessia[]>(), doRio = new WeakMap<Rio, Travessia[]>();
 
+/** Quantos pontos (2 u) abaixo de uma queda a travessia espera: na de 0 u, e a mais a cada tantas unidades de altura. */
+const ABAIXO_DA_QUEDA: readonly [number, number] = [2, 4];
+/** O poço de uma cachoeira ainda alcança o ponto `i`? */
+function noPocoDaQueda(r: Rio, i: number): boolean {
+  for (let k = 1; k <= 6 && i - k >= 0; k++) if (r.queda[i - k] > MENOR_CACHOEIRA && k <= ABAIXO_DA_QUEDA[0] + r.queda[i - k] / ABAIXO_DA_QUEDA[1]) return true;
+  return false;
+}
+
 /** O rio, no ponto `i`, pede travessia? Só do traço dele: o chão ainda pode recusá-la. */
 function podeAli(r: Rio, i: number, semente: number, s: number): boolean {
   const x = r.pontos[i * 2], z = r.pontos[i * 2 + 1];
-  return !!r.lago && r.lago[i] <= 0.3 && r.niveis[i - 2] - r.niveis[i + 2] <= CALMO && somaDaMontanha(x, z, semente) > SOMA_MIN && hash2(Math.floor(x), Math.floor(z), s) < CHANCE;
+  return !!r.lago && r.lago[i] <= 0.3 && !noPocoDaQueda(r, i) && r.niveis[i - 2] - r.niveis[i + 2] <= CALMO && somaDaMontanha(x, z, semente) > SOMA_MIN && hash2(Math.floor(x), Math.floor(z), s) < CHANCE;
 }
 
 const possiveis = new WeakMap<Rio, Array<readonly [number, number, number, number]>>();

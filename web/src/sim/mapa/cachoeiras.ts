@@ -4,21 +4,23 @@
  * Uma lista por rio, igual em qualquer janela. Puro; vazio sem a montanha.
  */
 import { distAoSegmento } from '../rng';
+import { hipot } from '../vec';
 import { sal } from './campo';
 import { FECHA } from './formacoes_montanha';
-import { AGUA_NO_RAIO, MENOR_CACHOEIRA, baciasDescritasNaArea, type Rio } from './hidrografia';
+import { AGUA_NO_RAIO, BORDA_DA_QUEDA, MENOR_CACHOEIRA, aguaEm, baciasDescritasNaArea, type Rio } from './hidrografia';
 import { MONTANHA, RAIO_MACICO, chaveDoMundo, primeiraMontanha } from './montanha';
 import { baseJogo } from './relevo';
 import { clamp01, ruidoValor, smoothstep } from './ruido';
 
 
-/** Uma queda: a linha do rio da borda ao pé, com a meia largura (u) da água em cada ponto. */
+/** Uma queda a prumo: a linha do rio da borda até o fim do poço em que a água bate, com a meia largura (u) da água em cada ponto. */
 export interface Cachoeira {
-  /** (x, z) da borda, de cada quebra e do pé. */
+  /** (x, z) da borda e do rio dali em diante, até `POCO_BATIDO`. */
   linha: ReadonlyArray<readonly [number, number]>;
   meia: readonly number[];
-  /** Quanto (u) a água cai. */
+  /** Quanto (u) a água cai, e o nível (u) de cima. */
   alto: number;
+  topo: number;
   rio: Rio;
 }
 
@@ -31,24 +33,41 @@ const S_QUEDA = 62011;
 const CELULA = 16;
 const FOLGA = 7;
 
+/** Quanto (u) de rio, da borda em diante, é da queda: na de 0 u, e o que cada unidade de altura soma. */
+const POCO_BATIDO: readonly [number, number] = [1.9, 0.28];
+
+/** A água do mundo, com todos os rios, está mesmo no nível de cima logo antes da borda? */
+function caiDeFato([[ax, az], [bx, bz]]: ReadonlyArray<readonly [number, number]>, alto: number, topo: number, semente: number): boolean {
+  const l = hipot(bx - ax, bz - az) || 1, { agua } = aguaEm(ax - (0.15 * (bx - ax)) / l, az - (0.15 * (bz - az)) / l, semente, baseJogo);
+  return !agua || agua.nivel > topo - alto / 2;
+}
+
 const doRio = new WeakMap<Rio, Cachoeira[]>();
-/** As quedas do rio: segmentos seguidos em que a água cai mais que a da laje. */
-function quedasDe(r: Rio): Cachoeira[] {
+/** As quedas do rio: os segmentos em que a água cai mais que a da laje. */
+function quedasDe(r: Rio, semente: number): Cachoeira[] {
   let lista = doRio.get(r);
   if (lista) return lista;
   doRio.set(r, lista = []);
   const n = r.niveis.length - 1;
   for (let i = 0; r.lago && i < n; i++) {
     if (r.queda[i] <= MENOR_CACHOEIRA) continue;
-    let e = i;
-    while (e < n && r.queda[e] > MENOR_CACHOEIRA) e++;
+    const alto = r.niveis[i] - r.niveis[i + 1], fino = r.fino.length / 2 - 1, passo = fino / n, comprida = POCO_BATIDO[0] + POCO_BATIDO[1] * alto;
     const linha: Array<[number, number]> = [], meia: number[] = [];
-    for (let k = i; k <= e; k++) {
-      linha.push([r.pontos[k * 2], r.pontos[k * 2 + 1]]);
-      meia.push(r.raios[k] * AGUA_NO_RAIO);
+    const ponha = (j: number): void => {
+      const k = Math.min(fino - 1, Math.floor(j)), u = j - k, t = Math.min(n - 1, Math.floor(j / passo)), v = j / passo - t;
+      linha.push([r.fino[k * 2] + (r.fino[k * 2 + 2] - r.fino[k * 2]) * u, r.fino[k * 2 + 1] + (r.fino[k * 2 + 3] - r.fino[k * 2 + 1]) * u]);
+      meia.push((r.raios[t] + (r.raios[t + 1] - r.raios[t]) * v) * AGUA_NO_RAIO);
+    };
+    const borda = (i + BORDA_DA_QUEDA) * passo;
+    ponha(borda);
+    // De u em u, sem passar da borda da queda seguinte.
+    for (let j = Math.floor(borda) + 2, andou = 0; j <= fino && andou < comprida && !(r.queda[Math.floor((j - 1) / passo)] > MENOR_CACHOEIRA && j / passo > i + 1.01); j += 2) {
+      ponha(j);
+      const k = linha.length - 1;
+      andou += Math.hypot(linha[k][0] - linha[k - 1][0], linha[k][1] - linha[k - 1][1]);
     }
-    lista.push({ linha, meia, alto: r.niveis[i] - r.niveis[e], rio: r });
-    i = e;
+    // Onde outro rio já baixou a água não há degrau: nada cai ali.
+    if (linha.length > 1 && caiDeFato(linha, alto, r.niveis[i], semente)) lista.push({ linha, meia, alto, topo: r.niveis[i], rio: r });
   }
   return lista;
 }
@@ -70,7 +89,7 @@ function naCelula(i: number, k: number, semente: number): readonly Cachoeira[] {
   if (Math.hypot(Math.max(x0 - m.x, 0, m.x - x0 - CELULA), Math.max(z0 - m.z, 0, m.z - z0 - CELULA)) < RAIO_MACICO) {
     const perto = ([x, z]: readonly [number, number]): boolean => x > x0 - FOLGA && x < x0 + CELULA + FOLGA && z > z0 - FOLGA && z < z0 + CELULA + FOLGA;
     for (const b of baciasDescritasNaArea(x0 - FOLGA, z0 - FOLGA, x0 + CELULA + FOLGA, z0 + CELULA + FOLGA, semente, baseJogo)) {
-      for (const r of b.rios) out.push(...quedasDe(r).filter((q) => q.linha.some(perto)));
+      for (const r of b.rios) out.push(...quedasDe(r, semente).filter((q) => q.linha.some(perto)));
     }
   }
   memo.set(chave, v = out.length ? out : NENHUMA);
@@ -97,6 +116,18 @@ function daQueda(q: Cachoeira, x: number, z: number): number {
     d = Math.min(d, distAoSegmento(x, z, ax, az, bx, bz) - Math.max(q.meia[i - 1], q.meia[i]));
   }
   return d;
+}
+
+/** Até onde (u), rio acima da borda, a água já é puxada pela queda. */
+const PUXA = 2.5;
+
+/** O ponto está na água que a queda puxa, na borda, ou em que ela bate, no poço? Ali nada cria raiz nem boia. */
+export function naAguaBrava(x: number, z: number, semente: number): boolean {
+  return cachoeirasNaArea(x - PUXA, z - PUXA, x + PUXA, z + PUXA, semente).some((q) => {
+    const [bx, bz] = q.linha[0], [cx, cz] = q.linha[1], l = Math.hypot(cx - bx, cz - bz) || 1;
+    const ao = ((x - bx) * (cx - bx) + (z - bz) * (cz - bz)) / l;
+    return daQueda(q, x, z) < 0.4 || (ao < 0.5 && ao > -PUXA && Math.abs((z - bz) * (cx - bx) - (x - bx) * (cz - bz)) / l < q.meia[0] + 0.6);
+  });
 }
 
 /** 0..1: quanto o chão no ponto é a rocha à vista em volta de uma queda. */

@@ -9,6 +9,7 @@ import { alturaJogoEm } from '../src/sim/mapa/altura_jogo';
 import { gerarChunkRelevo } from '../src/sim/mapa/relevo_chunk';
 import { indiceNivel } from '../src/sim/niveis';
 import { gerarVegetacao } from '../src/sim/mapa/vegetacao';
+import { naParedeDaQueda } from './apoio/quedas';
 
 /** M0: a água, a emenda dos chunks e as árvores da primeira montanha; a forma dela está em `m0_montanha`. */
 const SEMENTES = [42, 20261130, 12, 1, 2, 99, 3, 7, 11, 1234];
@@ -44,9 +45,9 @@ function aguaNoAr(s: number, raio = 150, quarto?: readonly [number, number]): { 
       const px = x + dx, pz = z + dz;
       if (aguaComBordaEm(px, pz, s).agua) continue;
       const nivel = Math.min(...VOLTA.map(([a, b]) => aguaComBordaEm(px + a, pz + b, s).agua?.nivel ?? Infinity));
-      // Na cortina de uma cachoeira (MA2) a água desce ~2 u por u: meio passo dá o dobro.
-      const queda = VOLTA.some(([a, b]) => (aguaComBordaEm(px + a, pz + b, s).agua?.queda ?? 0) > 0);
-      alto = Math.max(alto, (nivel - alturaProcedural(px, pz, s)) * (queda ? 0.5 : 1));
+      const noAr = nivel - alturaProcedural(px, pz, s);
+      // Na parede de uma cachoeira o chão vizinho pode ser o do poço.
+      if (noAr > alto && !naParedeDaQueda(px, pz, s)) alto = noAr;
     }
   }
   return { molhados, alto };

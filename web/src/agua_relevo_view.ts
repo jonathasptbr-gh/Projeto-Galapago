@@ -1305,8 +1305,7 @@ ${LACO_OBSTACULOS}      aguaEspumaLinha = max(aguaEspumaLinha, espumaFluxo * cla
     if (uAguaRefPassos > 0.5) {
       vec4 cena = aguaReflexoTela(vAguaMundo, dirRef);
 #endif
-      // MA2: a cortina da cachoeira (corredeira acima de 1) é inclinada e não espelha a encosta.
-      refletido = mix(refletido, cena.rgb, cena.a * (1.0 - smoothstep(1.0, 1.4, vFluxoAgua.w)));
+      refletido = mix(refletido, cena.rgb, cena.a);
     }
 #endif
     float fresnelRef = 0.3 + 0.7 * pow(1.0 - clamp(dot(normalRef, vistaAgua), 0.0, 1.0), 2.0);

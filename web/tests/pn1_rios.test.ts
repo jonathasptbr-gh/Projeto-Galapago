@@ -3,6 +3,7 @@ import { alturaJogoEm } from '../src/sim/mapa/altura_jogo';
 import { lagoasDaVarzea, lagoasDoBanhado } from '../src/sim/mapa/hidrografia';
 import { MONTANHA, RAIO_MACICO, primeiraMontanha, somaDaMontanha } from '../src/sim/mapa/montanha';
 import { aguaFixaEm, baciasDoRelevo, baseJogo } from '../src/sim/mapa/relevo';
+import { caindoNaRocha } from './apoio/quedas';
 
 
 afterEach(() => { MONTANHA.ligada = false; });
@@ -35,7 +36,7 @@ describe('PN1: os rios da montanha de pedra', () => {
           const a = x - (tz / l) * d, c = z + (tx / l) * d, agua = aguaFixaEm(a, c, s);
           return agua !== null && alturaJogoEm(a, c, s) < agua.nivel - 0.02;
         });
-        if (!passa) cortes.push(`${x.toFixed(0)},${z.toFixed(0)}`);
+        if (!passa && !caindoNaRocha(x, z, s)) cortes.push(`${x.toFixed(0)},${z.toFixed(0)}`);
       }
     }
     expect(pontos).toBeGreaterThan(80);

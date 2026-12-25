@@ -27,8 +27,12 @@ export const REGRA_RELEVO = {
 
 /** MA1: o que a montanha soma à regra do relevo. */
 export const REGRA_MONTANHA = {
-  /** O pulo desce até esta altura (unidades); mais alto, para na borda. */
+  /** O pulo desce até esta altura (unidades) no chão firme; mais alto, para na borda. */
   puloDesce: 6,
+  /** Da borda, o salto que cairia na parede se estica até isto (u) para achar a água funda do poço. */
+  pocoAdiante: 3,
+  /** A água com este fundo (u) ampara a queda de qualquer altura. */
+  aguaAmpara: 0.6,
   /** Chão andável (u²) menor que isto, cercado de falésia, é recanto: não se cai nele de onde não se volta. */
   recanto: 1200,
   /** Chão andável (u²) que o pouso precisa ter ligado a ele a até `folgaRaio` u: numa língua estreita, uma pedra tapa a saída. */
@@ -216,9 +220,14 @@ export class Mundo {
   }
 
   /** A água do ponto já leva o peso do corpo (`AGUA_SUSTENTA`)? */
-  private sustentadoEm(pos: Vec2): boolean {
+  sustentadoEm(pos: Vec2): boolean {
     const lamina = this.agua?.lamina(pos) ?? null;
     return lamina !== null && lamina - this.alturaEm(pos) >= this.agua!.profNado() * AGUA_SUSTENTA;
+  }
+
+  /** R48: a água do ponto ampara quem cai do alto? Funda de verdade, mesmo para quem corre sobre ela. */
+  private amparaQueda(pos: Vec2): boolean {
+    return this.sustentadoEm(pos) && this.agua!.lamina(pos)! - this.alturaEm(pos) >= REGRA_MONTANHA.aguaAmpara;
   }
 
   /** Onde o corpo se apoia no ponto (unidades): o chão ou, nadando, a altura do nado. É daqui que o pulo sai e aonde chega. */
@@ -344,7 +353,8 @@ export class Mundo {
     if (!MONTANHA.ligada || !this.relevo) return false;
     const desce = this.apoioEm(origem) - this.apoioEm(destino);
     // A encosta que se desce a pé também se desce pulando.
-    if (desce > REGRA_MONTANHA.puloDesce) return !this.caminhoLivre(origem, destino, SUPERFICIE);
+    // R48: a água funda, como a do poço da cachoeira, ampara a queda de qualquer altura.
+    if (desce > REGRA_MONTANHA.puloDesce && !this.amparaQueda(destino)) return !this.caminhoLivre(origem, destino, SUPERFICIE);
     return desce > REGRA_RELEVO.puloSobe && this.noRecanto(destino);
   }
 
@@ -357,7 +367,24 @@ export class Mundo {
     const alvo = this.aoLongoDaSubida(origem, mira, alcance);
     if (!MONTANHA.ligada || !this.relevo) return alvo;
     if (!this.falesiaEm(alvo) && !this.desceDemais(origem, alvo)) return alvo;
+    const poco = this.pocoAdiante(origem, alvo);
+    if (poco) return poco;
     return this.pouso(origem, alvo, distance(origem, alvo), SUPERFICIE);
+  }
+
+  /** R48: a água funda logo além de `alvo`, no rumo do salto e lá embaixo: quem salta da borda da cachoeira cai no poço, não na parede. */
+  private pocoAdiante(origem: Vec2, alvo: Vec2): Vec2 | null {
+    const l = distance(origem, alvo), y0 = this.apoioEm(origem);
+    if (l < 1) return null;
+    const ux = (alvo.x - origem.x) / l, uy = (alvo.y - origem.y) / l;
+    // Por cima de uma crista não se mergulha.
+    const livre = (p: Vec2): boolean => { for (let u = 0.1; u < 1; u += 0.1) if (this.alturaEm(lerp(origem, p, u)) - y0 > REGRA_RELEVO.puloSobe) return false; return true; };
+    for (let k = 0; k <= REGRA_MONTANHA.pocoAdiante * 4; k++) for (const g of [0, 0.2, -0.2, 0.4, -0.4]) {
+      const d = l + (k * this.celulaPx) / 4, c = Math.cos(g), s = Math.sin(g);
+      const p = { x: origem.x + (ux * c - uy * s) * d, y: origem.y + (ux * s + uy * c) * d };
+      if (this.andavel(this.celulaDe(p), SUPERFICIE) && y0 - this.apoioEm(p) > REGRA_RELEVO.puloSobe && this.sustentadoEm(p) && livre(p) && !this.desceDemais(origem, p)) return p;
+    }
+    return null;
   }
 
   /** O ponto da reta até onde o salto de `alcance` px rumo a `alvo` chega, com a subida contada nele. */

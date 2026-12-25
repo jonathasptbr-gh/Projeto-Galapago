@@ -113,6 +113,7 @@ import {
   type FloraChunk,
   type MargemChunk,
 } from './sim/mapa/preparo';
+import { quedasDoChunk } from './sim/mapa/traco_queda';
 import { arbustosForaDasCovas, gramaDosChunks, type GramaChunk } from './sim/mapa/grama_chunk';
 import { type MemoChunks } from './sim/mapa/regiao';
 import type { ChunkMapa } from './sim/mapa/chunk';
@@ -1525,6 +1526,8 @@ export async function construirCenaJanela(
   ): ChunkCena => {
     /** LC5: a trilha que o Worker já calculou, para o chunk refeito por um selo. */
     let trilhaDada: MargemChunk['trilha'];
+    /** R48: e as cachoeiras dele. */
+    let quedasDadas: MargemChunk['quedas'];
     if (mapaJanela.montanha) {
       receberFormas(mapaJanela.semente, mapaJanela.montanha);
       pintarRochas(mapaJanela.montanha.plano.divisa);
@@ -1688,6 +1691,8 @@ export async function construirCenaJanela(
           aguaInterior.onBeforeRender = copiarFundoAgua;
           grupoChunk.add(aguaInterior);
         }
+        // R48: as cachoeiras do chunk; quem as desenha é `quedas_view`, todas juntas.
+        grupoChunk.userData.quedas = aguaDada?.quedas ?? quedasDadas ?? quedasDoChunk(x0, z0, TAMANHO_CHUNK, mapaJanela.semente);
         medicao.marMs += performance.now() - t;
       },
       // 2. Flora detalhada: as árvores do chunk e o sub-bosque das células
@@ -1841,6 +1846,7 @@ export async function construirCenaJanela(
         lote = null;
         // LC5: a trilha não depende dos selos.
         if (aguaDada) trilhaDada = aguaDada.trilha;
+        if (aguaDada) quedasDadas = aguaDada.quedas;
         aguaDada = undefined;
         floraDada = undefined;
         baseSelos = undefined;

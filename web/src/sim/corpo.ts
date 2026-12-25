@@ -94,6 +94,9 @@ const TRONCO_A_FRENTE_M = 4;
 const ALTURA_PEDRA = 0.6;
 const ALTURA_QUEDA_PX = 5;
 const QUEDA_S = 0.25;
+/** R48: o bote que desce mais que isto (u) até a água é um mergulho: dura o tempo de cair, com esta gravidade (u/s²). */
+const MERGULHO_DESCE = 1.5;
+const MERGULHO_G = 14;
 /** A resposta de `tracar` ao dedo parado no fim do traço que ela já andou. */
 export const TRACO_JA_ANDADO = 'ok: traço já andado';
 /** B81: quantas vezes o caminho achado pode ser barrado antes de ela desistir. */
@@ -428,6 +431,8 @@ export class Corpo {
   _boteAlcance = 0;
   /** MA1: o pouso deste bote já passou por `Mundo.alvoDoBote`. */
   private _boteMirado = false;
+  /** R48: o bote de agora é o mergulho da cachoeira. */
+  private _mergulha = false;
   _boteDe: Vec2 = v2(0, 0);
   /** A posição e a altura antes do último passo (`vista`). */
   _antes: Vec2 = v2(Number.NaN, Number.NaN);
@@ -844,6 +849,11 @@ export class Corpo {
   saltoDePedra(): { de: Vec2; ate: Vec2; u: number } | null {
     if (!this._bote || this._saltoPedra === null) return null;
     return { de: this._boteDe, ate: this._boteAte, u: clamp(1 - this._puloT / Math.max(this._puloDur, 0.001), 0, 1) };
+  }
+
+  /** R48: o mergulho em curso, da borda da cachoeira ao poço: de onde, até onde (px) e a fração andada. */
+  mergulho(): { de: Vec2; ate: Vec2; u: number } | null {
+    return this._bote && this._mergulha ? { de: this._boteDe, ate: this._boteAte, u: clamp(1 - this._puloT / Math.max(this._puloDur, 0.001), 0, 1) } : null;
   }
 
   /** Está no SPRINT do segurar (correndo)? Só leitura. */
@@ -1450,6 +1460,7 @@ export class Corpo {
     this._puloAltura = (d.altura ?? 26) * this.fatorPulo;
     this._puloDecolagem = { ...this.pos };
     this._bote = false;
+    this._mergulha = false;
     this._puloEncosta = false;
     this._saltoPedra = null;
     this.eventos.push('pulo:on');
@@ -1518,6 +1529,13 @@ export class Corpo {
       // Recuado para a borda, ele não cai no ponto do caminho que mirou: a rota não salta com ele.
       if (ate !== mira) this._boteRotaS = -1;
       this._boteAte = ate;
+      const cai = mundo.relevo && this._saltoPedra === null && mundo.agua?.lamina(ate) != null ? mundo.apoioEm(this._boteDe) - mundo.apoioEm(ate) : 0;
+      if (cai > MERGULHO_DESCE) {
+        const dura = Math.max(this._puloDur, Math.sqrt((2 * cai) / MERGULHO_G));
+        this._puloT *= dura / this._puloDur;
+        this._puloDur = dura;
+        this._mergulha = true;
+      }
     }
     const u = 1 - this._puloT / Math.max(this._puloDur, 0.001);
     const ideal = add(this._boteDe, mul(sub(this._boteAte, this._boteDe), clamp(u, 0, 1)));
@@ -1537,7 +1555,7 @@ export class Corpo {
    * quem estiver no raio do pouso (o empurrão do bote é maior que o da batida).
    */
   _pousarBote(mundo: Mundo, alvos: Alvo[]): void {
-    this._bote = false;
+    this._bote = this._mergulha = false;
     if (this._saltoPedra !== null) {
       this._pousarNaPedra(mundo.celulaPx);
       return;

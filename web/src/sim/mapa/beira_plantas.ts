@@ -44,6 +44,7 @@ import { elevacao, mataDaAltitude, mataDaUmidade, ruidoBordaH, ruidoBordaU, serr
 import { coberturaDoChao, secaDaMontanha, serraDaCobertura } from './cobertura_montanha';
 import { bordaDaMontanha, pesoDaMontanha } from './montanha';
 import { baseJogo } from './relevo';
+import { naAguaBrava } from './cachoeiras';
 import { BEIRA_EXTRA, MOITA_MATA, camadasExtras } from '../chao_mata';
 
 /**
@@ -386,13 +387,13 @@ function plantaNoPonto(
   if (mv.nascente > 0.35) {
     if (!agua || borda <= 0) return null;
     const fundo = agua.nivel - chao;
-    if (fundo <= 0.005 || fundo > AGRIAO_FUNDO) return null;
+    if (fundo <= 0.005 || fundo > AGRIAO_FUNDO || naAguaBrava(x, z, semente)) return null;
     if (tenta(sorte, 0.7 * smoothstep(0.3, 0.5, ruidoValor(x / 3, z / 3, s + 9))) !== 'boia') return null;
     return boia('agriao', 0.8 + 0.4 * tam, agua.nivel);
   }
   if (agua && borda > 0) {
     const fundo = agua.nivel - chao;
-    if (fundo <= 0.005) return null;
+    if (fundo <= 0.005 || naAguaBrava(x, z, semente)) return null;
     // R6: o que sobra da água rente à beira de mata: folhas boiando.
     const folhas = (): PlantaBeira | null => {
       if (borda > FOLHAS_DA_BEIRA || (agua.corrente ?? 1) > FOLHAS_CORRENTE) return null;

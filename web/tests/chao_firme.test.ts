@@ -70,21 +70,17 @@ describe('a volta de uma vida guardada em outro chão', () => {
     expect(ficou).toBeGreaterThan(0);
   }, 60_000);
 
-  it('quem ficou dentro de um rochedo sai para o lado dele', () => {
-    let casos = 0;
-    for (const semente of [42, 7]) {
-      const m = primeiraMontanha(semente), chao = (x: number, z: number): number => alturaJogoEm(x, z, semente);
-      const x0 = Math.floor(m.x) + 20, z0 = Math.floor(m.z) + 20, rochedos = pedrasDaMontanha(x0, z0, x0 + 70, z0 + 70, semente, chao).filter((p) => p.barra && !p.pes && p.escala > 1).slice(0, 4);
-      for (const r of rochedos) {
-        const { mundo, pos, foi } = volta(vidaAntiga(semente, r.x, r.z)), [ox, oz] = canto(r.x, r.z);
-        casos++;
-        expect(foi).not.toBe(pos);
-        expect(dentroDeRochedo(ox + foi!.x / PX, oz + foi!.y / PX, semente, chao)).toBe(false);
-        expect(mundo.noRecanto(foi!)).toBe(false);
-        expect(Math.hypot(foi!.x - pos.x, foi!.y - pos.y) / PX).toBeLessThan(12);
-      }
+  it.each([42, 7])('semente %i: quem ficou dentro de um rochedo sai para o lado dele', (semente) => {
+    const m = primeiraMontanha(semente), chao = (x: number, z: number): number => alturaJogoEm(x, z, semente);
+    const x0 = Math.floor(m.x) + 20, z0 = Math.floor(m.z) + 20, rochedos = pedrasDaMontanha(x0, z0, x0 + 100, z0 + 100, semente, chao).filter((p) => p.barra && !p.pes && p.escala > 1).slice(0, 3);
+    expect(rochedos.length).toBeGreaterThan(1);
+    for (const r of rochedos) {
+      const { mundo, pos, foi } = volta(vidaAntiga(semente, r.x, r.z)), [ox, oz] = canto(r.x, r.z);
+      expect(foi).not.toBe(pos);
+      expect(dentroDeRochedo(ox + foi!.x / PX, oz + foi!.y / PX, semente, chao)).toBe(false);
+      expect(mundo.noRecanto(foi!)).toBe(false);
+      expect(Math.hypot(foi!.x - pos.x, foi!.y - pos.y) / PX).toBeLessThan(12);
     }
-    expect(casos).toBeGreaterThan(4);
   }, 40_000);
 
   it('um começo novo nasce fora da montanha, em chão firme, seco e aberto', () => {

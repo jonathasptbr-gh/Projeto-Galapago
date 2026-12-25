@@ -1,9 +1,9 @@
 /**
  * As pedras das cachoeiras na MONTANHA DE PEDRA, da mesma família dos blocos da
- * encosta. A soleira fica logo abaixo da água, que passa por cima e dobra na
- * beira dela; na larga, um espigão deitado com a cortina a divide da borda ao
- * pé; dos dois lados, ombros em degraus; no poço, o que já caiu, junto das
- * margens, com o meio livre para a água. Puro: uma lista por queda.
+ * encosta. A soleira fica logo abaixo da água, avança um pouco no ar e desce
+ * inteira até o poço: é a parede atrás da cortina. Na média, degraus em que a
+ * água bate; dos dois lados, ombros que descem com ela; no poço, o que já caiu,
+ * junto das margens, com o meio livre. Puro: uma lista por queda.
  */
 import { MOLHADA } from '../pedra_peca';
 import type { Plano } from '../rocha_gasta';
@@ -13,7 +13,7 @@ import type { Bloco } from './montanha_pedra';
 import { hash2 } from './ruido';
 
 /** O que se lê de uma cachoeira (`cachoeiras.Cachoeira`). */
-export interface Queda { linha: ReadonlyArray<readonly [number, number]>; meia: readonly number[]; alto: number }
+export interface Queda { linha: ReadonlyArray<readonly [number, number]>; meia: readonly number[]; alto: number; topo: number }
 /** O lugar dela: o chão sem blocos, o nível da água no ponto (`null` no seco) e a distância (u) à travessia de pedras. */
 export interface LugarDaQueda {
   chao(x: number, z: number): number;
@@ -28,20 +28,35 @@ const S = 94001;
 /** A largura (u) que cada laje da soleira cobre, e quanto (u) o alto dela fica abaixo da água, com e sem sulco. */
 const POR_LAJE = 1.25;
 const SOB_A_LAMINA: readonly [number, number] = [0.08, 0.3];
-/** A largura (u) da cortina que um espigão divide, a que pede dois, e a parte dela que eles podem fechar. */
-const DIVIDE: readonly [number, number] = [3.1, 5];
-const FECHADA = 0.2;
-/** A chance de a larga ter espigão. */
-const COM_ESPIGAO = 0.65;
-/** A altura (u) de cada pedaço do espigão. */
-const PEDACO = 1.7;
-/** Quantas vezes a meia largura dele, e mais um pouco, o bloco alcança em planta. */
+/** Quanto (u) a soleira avança da borda da água, no ar: é dela que a água larga. */
+const AVANCA: readonly [number, number] = [0.4, 0.68];
+/** Quantas vezes a meia largura dele, e mais um pouco, o bloco baixo alcança em planta. */
 const ESTICADO = 1.6;
-/** Quanto (u) o espigão sai da cortina. */
-const SAI = 0.3;
+/** A altura (u) a partir da qual a queda bate em degraus, a altura de cada um, e o menor e o maior número deles. */
+export const COM_DEGRAUS = 6;
+const POR_DEGRAU = 2.7;
+const DEGRAUS: readonly [number, number] = [2, 4];
+/** Até onde (u da borda) o primeiro degrau e o último saem da parede. */
+const DEGRAU_SAI: readonly [number, number] = [1.45, 3];
 /** A altura (u) de queda por ombro de cada lado, e o maior número deles. */
 const POR_OMBRO = 1.9;
-const OMBROS = 5;
+const OMBROS = 6;
+
+/** Um degrau de pedra dentro da queda: de `atras` a `frente` (u da borda), de `lado0` a `lado1` (u do eixo), com o alto `desce` u abaixo do nível de cima. */
+export interface Degrau { atras: number; frente: number; lado0: number; lado1: number; desce: number }
+/** Os degraus de uma queda média, do mais alto ao mais baixo, ora de um lado, ora do outro; a pequena cai inteira. */
+export function degrausDaQueda(q: Queda, semente: number): Degrau[] {
+  if (q.alto < COM_DEGRAUS) return [];
+  const [x, z] = q.linha[0], s = sal(S + 1, semente), h = (k: number): number => hash2(Math.floor(x * 8) + 131 * k, Math.floor(z * 8), s);
+  const n = Math.max(DEGRAUS[0], Math.min(DEGRAUS[1], Math.round(q.alto / POR_DEGRAU - 0.4 + 0.8 * h(0)))), w = q.meia[0], comeca = h(1) < 0.5 ? -1 : 1;
+  return Array.from({ length: n }, (_, k) => {
+    const e = k % 2 ? -comeca : comeca, t = k / (n - 1), dentro = e * w * (0.3 * h(10 + 4 * k) - 0.15), fora = e * w * (0.85 + 0.25 * h(11 + 4 * k));
+    return {
+      atras: -0.4, frente: DEGRAU_SAI[0] + (DEGRAU_SAI[1] - DEGRAU_SAI[0]) * t + 0.3 * (h(12 + 4 * k) - 0.5),
+      lado0: Math.min(dentro, fora), lado1: Math.max(dentro, fora), desce: (q.alto * (k + 1 + 0.4 * (h(13 + 4 * k) - 0.5))) / (n + 0.65),
+    };
+  });
+}
 
 
 export const PASSO_NA_AGUA = 0.4;
@@ -100,7 +115,7 @@ export function blocosDaQueda(q: Queda, onde: LugarDaQueda, semente: number): Bl
     if (onde.passo(pose.x, pose.z) < Math.max(pose.largo, pose.fundo) + 0.9) return;
     const formas = FORMAS[familia], { planos, alcance } = assentar(formas[Math.floor(h() * formas.length)], pose, onde.chao, false);
     // O que se estica até o chão, deitado, viraria uma viga.
-    if (alcance > ESTICADO * Math.max(pose.largo, pose.fundo) + 0.9) return;
+    if (pose.desce < 2.5 && alcance > ESTICADO * Math.max(pose.largo, pose.fundo) + 0.9) return;
     out.push({
       porte, lugar: 'queda', familia, pose, x: pose.x, z: pose.z, raio: Math.max(pose.largo, pose.fundo), i: i0 + 7 * out.length, j: j0, planos, alcance, verde: 0, tom: tom * (0.92 + 0.16 * h()), encostados: [],
     });
@@ -108,69 +123,54 @@ export function blocosDaQueda(q: Queda, onde: LugarDaQueda, semente: number): Bl
   /** O chão mais baixo a até `r` u do ponto. */
   const fundo = (x: number, z: number, r: number): number => Math.min(...[[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]].map(([a, b]) => onde.chao(x + a, z + b)));
 
-  // A soleira: de lado a lado, sob a água.
+  /** O nível de cima e o do poço a `lado` u do eixo. */
+  const deCima = (lado: number): number => Math.min(...[-0.9, -0.3].map((ao) => { const p = em(ao, lado); return onde.nivel(p.x, p.z) ?? q.topo; })), baixo = q.topo - q.alto;
+  // A soleira: de lado a lado, sob a água; e a parede, até o fundo do poço.
   const largura = 2 * q.meia[0], lajes = Math.max(2, Math.round((largura + 0.5) / POR_LAJE)), cortes = [0];
   for (let k = 0; k < lajes; k++) cortes.push(cortes[k] + 0.5 + h());
   for (let k = 0; k < lajes; k++) {
-    const de = (cortes[k] / cortes[lajes] - 0.5) * (largura + 0.5), ate = (cortes[k + 1] / cortes[lajes] - 0.5) * (largura + 0.5), meia = 0.56 * (ate - de), funda = 0.5 + 0.35 * h(), p = em(-funda - 0.1 - 0.35 * h(), (de + ate) / 2);
-    let nivel = Infinity;
-    for (const a of [-0.9, 0, 0.9]) for (const b of [-0.8, 0, 0.8]) nivel = Math.min(nivel, onde.nivel(p.x + a * funda * p.c - b * meia * p.s, p.z + a * funda * p.s + b * meia * p.c) ?? Infinity);
-    if (nivel === Infinity) continue;
-    const y = nivel - (h() < 0.35 ? SOB_A_LAMINA[1] : SOB_A_LAMINA[0]), pe = em(0.8, (de + ate) / 2);
-    ponha('bloco', 1, { x: p.x, y, z: p.z, dx: p.c, dz: p.s, deita: 0.03 * h(), tomba: 0.04 * (h() - 0.5), largo: meia, fundo: funda, alto: 0.6, desce: Math.max(0.6, y - onde.chao(pe.x, pe.z) + 0.3) }, MOLHADA);
+    const de = (cortes[k] / cortes[lajes] - 0.5) * (largura + 0.5), ate = (cortes[k + 1] / cortes[lajes] - 0.5) * (largura + 0.5), meia = 0.56 * (ate - de), funda = 0.6 + 0.3 * h();
+    const p = em(AVANCA[0] + (AVANCA[1] - AVANCA[0]) * h() - 0.9 * funda, (de + ate) / 2), y = Math.min(deCima(de), deCima((de + ate) / 2), deCima(ate)) - (h() < 0.35 ? SOB_A_LAMINA[1] : SOB_A_LAMINA[0]), pe = em(0.9, (de + ate) / 2);
+    ponha('bloco', 1, { x: p.x, y, z: p.z, dx: p.c, dz: p.s, deita: 0, tomba: 0.04 * (h() - 0.5), largo: meia, fundo: funda, alto: 0.6, desce: Math.max(0.6, y - Math.min(baixo - 0.3, fundo(pe.x, pe.z, 0.5)) + 0.3) }, 0.8 * MOLHADA);
   }
 
-  // O espigão: segue a cortina por trecho, sempre um pouco fora dela.
-  if (largura >= DIVIDE[0] && h() < COM_ESPIGAO) {
-    const dois = largura >= DIVIDE[1], r = (FECHADA * largura) / (dois ? 4 : 2), qual = h() < 0.5 ? -1 : 1;
-    for (const v of dois ? [0.24 * qual, -0.2 * qual] : [0.12 * qual]) {
-      const lado = v * largura, meia = r * (0.85 + 0.15 * h());
-      for (let i = 0; i < n; i++) {
-        const [ax, az] = q.linha[i], [cx, cz] = q.linha[i + 1], l = Math.hypot(cx - ax, cz - az) || 1, c = (cx - ax) / l, d = (cz - az) / l;
-        const alto = onde.nivel(ax - d * lado, az + c * lado), baixo = onde.nivel(cx - d * lado, cz + c * lado);
-        if (alto === null || baixo === null || alto - baixo < 0.3) continue;
-        // Em pedaços desencontrados, um em cima do outro.
-        const deita = Math.atan2(l, alto - baixo), k = Math.max(1, Math.round((alto - baixo) / PEDACO));
-        for (let t = 0; t < k; t++) {
-          const ao = (t + (t ? 0.3 * (h() - 0.5) : 0)) / k, y = alto - ao * (alto - baixo) + 0.14 + 0.3 * h(), funda = 0.6 + 0.4 * h(), atras = ao * l - 0.95 * funda + SAI * (0.7 + 0.6 * h()), v2 = lado + 0.5 * meia * (h() - 0.5), giro = 0.7 * (h() - 0.5);
-          ponha(h() < 0.6 ? 'coluna' : 'bloco', 1, {
-            x: ax + c * atras - d * v2, y, z: az + d * atras + c * v2, dx: c * Math.cos(giro) - d * Math.sin(giro), dz: d * Math.cos(giro) + c * Math.sin(giro), deita, tomba: 0.24 * (h() - 0.5),
-            largo: meia * (0.75 + 0.45 * h()), fundo: funda, alto: 0.5, desce: ((alto - baixo) / k + 0.5) / Math.cos(deita) + 0.5,
-          }, MOLHADA);
-        }
-      }
-    }
-  }
-
-  // Os ombros: em degraus que descem com a cortina, rente à água.
-  const ombros = Math.min(OMBROS, 1 + Math.floor(q.alto / POR_OMBRO));
+  const soleira = out.length;
+  // Os ombros: do nível de cima ao do poço, em degraus que descem dos dois lados da cortina.
+  const ombros = Math.min(OMBROS, 1 + Math.ceil(q.alto / POR_OMBRO));
   for (const e of [-1, 1]) for (let k = 0; k < ombros; k++) {
     let r = (0.55 + 0.06 * Math.min(8, q.alto)) * (0.75 + 0.6 * h()), p = em(0, 0);
-    const ao = -0.5 + ((k + 0.2 + 0.6 * h()) / ombros) * (comprida + 0.9), sobe = 0.15 + 0.75 * h(), eixo = em(ao, 0);
+    const t = (k + 0.2 + 0.6 * h()) / ombros, ao = -0.5 + t * Math.min(comprida, 3), sobe = 0.15 + 0.75 * h(), eixo = em(ao, 0);
     let cabe = false;
-    for (let t = 0; t < 9 && !cabe; t++) {
-      if (t) r *= 0.94;
-      p = em(ao, e * (eixo.meia + 0.9 * r + 0.25 * t));
+    for (let v = 0; v < 9 && !cabe; v++) {
+      if (v) r *= 0.94;
+      p = em(ao, e * (eixo.meia + 0.9 * r + 0.25 * v));
       cabe = noSeco(p.x, p.z, r, onde.nivel);
     }
     if (!cabe) continue;
     // Olha para baixo e para a água.
-    const gira = 0.35 + 0.5 * h(), dx = p.c * Math.cos(gira) + e * p.s * Math.sin(gira), dz = p.s * Math.cos(gira) - e * p.c * Math.sin(gira), nivel = onde.nivel(eixo.x, eixo.z) ?? onde.chao(p.x, p.z);
-    const y = Math.min(Math.max(nivel + sobe, onde.chao(p.x, p.z) + 0.3 * r), nivel + 2.6), largo = r * (0.85 + 0.3 * h());
-    if (y < onde.chao(p.x, p.z) + 0.1) continue;
+    const gira = 0.35 + 0.5 * h(), dx = p.c * Math.cos(gira) + e * p.s * Math.sin(gira), dz = p.s * Math.cos(gira) - e * p.c * Math.sin(gira), solo = onde.chao(p.x, p.z);
+    const y = Math.max(Math.min(q.topo - q.alto * t, solo + 2.6) + sobe, solo + 0.3 * r), largo = r * (0.85 + 0.3 * h());
     ponha(h() < 0.6 ? 'coluna' : 'bloco', r > 0.9 ? 2 : 1, { x: p.x, y, z: p.z, dx, dz, deita: 0.02, tomba: 0.14 * (h() - 0.5), largo, fundo: r, alto: r, desce: y - fundo(p.x, p.z, 1.2 * r) + 0.4 }, 0.5 * (1 + MOLHADA));
   }
 
   // O poço: o que já caiu, junto das margens.
   const caidos = Math.min(6, 2 + Math.floor(q.alto / 1.8));
   for (let k = 0; k < caidos; k++) {
-    const e = k % 2 ? 1 : -1, r = (0.32 + 0.07 * Math.min(6, q.alto) * h()) * (k < 2 ? 1.25 : 1), ao = comprida + 0.25 + 1.5 * h(), p = em(ao, e * q.meia[n] * (0.92 + 0.3 * h())), nivel = onde.nivel(p.x, p.z);
+    const e = k % 2 ? 1 : -1, r = (0.32 + 0.07 * Math.min(6, q.alto) * h()) * (k < 2 ? 1.25 : 1), ao = comprida - 0.6 + 1.4 * h(), p = em(ao, e * q.meia[n] * (0.92 + 0.3 * h())), nivel = onde.nivel(p.x, p.z);
     if (onde.boca(p.x, p.z) < r) continue;
     const y = nivel === null ? onde.chao(p.x, p.z) + 0.5 * r : nivel + 0.12 + 0.28 * h(), giro = h() * Math.PI * 2;
     ponha(h() < 0.7 ? 'matacao' : 'bloco', r > 0.5 ? 1 : 0, { x: p.x, y, z: p.z, dx: Math.cos(giro), dz: Math.sin(giro), deita: 0.4 * (h() - 0.5), tomba: 0.4 * (h() - 0.5), largo: r, fundo: r * (0.8 + 0.4 * h()), alto: r, desce: Math.max(0.3, y - fundo(p.x, p.z, r)) + 0.3 }, MOLHADA);
   }
+  // Os degraus em que a água bate, encostados na parede.
+  const degraus = out.length;
+  for (const d of degrausDaQueda(q, semente)) {
+    const p = em((d.atras + d.frente) / 2, (d.lado0 + d.lado1) / 2), y = q.topo - d.desce;
+    ponha('bloco', 1, { x: p.x, y, z: p.z, dx: p.c, dz: p.s, deita: 0.03, tomba: 0.03 * (h() - 0.5), largo: (d.lado1 - d.lado0) / 2, fundo: (d.frente - d.atras) / 2, alto: 0.6, desce: Math.max(0.6, y - Math.min(baixo - 0.3, fundo(p.x, p.z, 0.5)) + 0.3) }, 0.85 * MOLHADA);
+  }
   const secoes: (readonly [number, number, number])[][] = [];
+  // Entre a borda e a frente da soleira a pedra é a parede: ali não se conta.
   for (let ao = -1.5; ao <= comprida + 2.5; ao += 0.4) {
+    if (ao > -0.1 && ao < 0.9) continue;
     const secao: (readonly [number, number, number])[] = [], { meia } = em(ao, 0);
     for (let lado = -meia - 0.4; lado <= meia + 0.4; lado += 0.2) {
       const p = em(ao, lado), nivel = onde.nivel(p.x, p.z);
@@ -178,5 +178,6 @@ export function blocosDaQueda(q: Queda, onde: LugarDaQueda, semente: number): Bl
     }
     if (secao.length) secoes.push(secao);
   }
-  return abrir(out, secoes);
+  // A soleira e os degraus ficam sempre: a água passa por cima deles.
+  return [...out.slice(0, soleira), ...abrir([...out.slice(soleira, degraus)], secoes), ...out.slice(degraus)];
 }

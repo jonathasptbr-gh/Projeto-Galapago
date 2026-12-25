@@ -13,12 +13,12 @@ const quedas = (semente: number): Cachoeira[] => {
   const m = primeiraMontanha(semente);
   return cachoeirasNaArea(m.x - 90, m.z - 90, m.x + 90, m.z + 90, semente);
 };
-/** Os pontos da boca da queda (a borda e o 1 u antes dela) em que há água, com o nível dela. */
-function boca(q: Cachoeira, semente: number): Array<{ x: number; z: number; nivel: number; antes: boolean }> {
+/** Os pontos da boca da queda (o 1 u antes da borda) em que há água, com o nível dela. */
+function boca(q: Cachoeira, semente: number): Array<{ x: number; z: number; nivel: number }> {
   const [ax, az] = q.linha[0], [bx, bz] = q.linha[1], l = Math.hypot(bx - ax, bz - az), c = (bx - ax) / l, d = (bz - az) / l, out = [];
-  for (let a = -1; a < 0.5; a += 0.25) for (let v = -q.meia[0]; v <= q.meia[0]; v += 0.25) {
+  for (let a = -1; a < 0; a += 0.25) for (let v = -q.meia[0]; v <= q.meia[0]; v += 0.25) {
     const x = ax + c * a - d * v, z = az + d * a + c * v, w = aguaFixaEm(x, z, semente);
-    if (w) out.push({ x, z, nivel: w.nivel, antes: a <= -0.5 });
+    if (w) out.push({ x, z, nivel: w.nivel });
   }
   return out;
 }
@@ -32,9 +32,8 @@ describe.each([42, 7, 1])('MONTANHA DE PEDRA: as cachoeiras (semente %i)', (seme
       const b = boca(q, semente), livres = b.filter((p) => pedraEm(p.x, p.z, semente, LONGE_DO_RELEVO).alto <= p.nivel);
       if (!b.length) continue;
       expect(livres.length / b.length, `queda em ${q.linha[0]}`).toBeGreaterThan(0.55);
-      const deCima = livres.filter((p) => p.antes);
-      pontos += deCima.length;
-      const ali = deCima.map((p) => ({ p, o: pedraEm(p.x, p.z, semente, LONGE_DO_RELEVO) }));
+      pontos += livres.length;
+      const ali = livres.map((p) => ({ p, o: pedraEm(p.x, p.z, semente, LONGE_DO_RELEVO) }));
       rasas += ali.filter(({ p, o }) => p.nivel - o.alto < 0.5).length;
       lajes += ali.filter(({ o }) => o.bloco?.lugar === 'queda').length;
     }

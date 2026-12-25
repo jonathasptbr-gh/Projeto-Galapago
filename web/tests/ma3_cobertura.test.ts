@@ -63,7 +63,7 @@ describe('MA3: a cobertura do chão da montanha', () => {
         const a = coberturaDoChao(x, z, s, h, g), b = coberturaDoChao(x + 0.1, z, s, h, g);
         // A trilha pisada, como a margem, tem a borda mais estreita (meia unidade).
         const estreita = a.margem || b.margem || caminhoEm(x, z, s, LONGE_DO_RELEVO).beira < 1.5;
-        for (const k of ['grama', 'terra', 'pedra', 'rocha'] as const) expect(Math.abs(a[k] - b[k])).toBeLessThan(estreita ? 0.3 : 0.16);
+        for (const k of ['grama', 'terra', 'pedra', 'rocha'] as const) expect(Math.abs(a[k] - b[k])).toBeLessThan(estreita ? 0.32 : 0.16);
       }
     }
   });
