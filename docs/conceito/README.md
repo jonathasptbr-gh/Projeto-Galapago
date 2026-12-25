@@ -45,6 +45,8 @@ Cada linha já tem o seu item no [roadmap](../ROADMAP.md) (coluna *item*), que d
 | R53 | — | **planta de hastes altas e finas, com folhas escuras e pontudas na ponta** (operador, com foto; espécie a confirmar): dobrar ramo por ramo, como a samambaia, no empurrão do corpo e no vento do pulo, em vez de distorcer como a grama. Ver junto o B106 | flora |
 | R54 | — | **câmera automática na diagonal** (operador): diante de barranco ou descendo, virar um pouco de lado em relação ao caminho, para mostrar a inclinação e o que vem depois. O giro à mão não muda | câmera |
 | R55 | — | **tirar a barra do topo que gira a câmera** (operador): ficam os dois dedos, juntos ou o segundo durante o traço | controles |
+| R56 | — | **vento visível só em névoa** (operador): tirar o modelo que parece uma linha, no vento da tempestade e no do pulo, e deixar a névoa um pouco mais transparente | vento visível |
+| R57 | — | **folhas no vento sem ordem** (operador): na ventania e no temporal elas vão em ondas, como uma linha empurrada; devem ir dispersas, com velocidades e posições diferentes, só com a direção em comum | vento visível, folhas |
 | R38 | — | cavernas, tocas e túneis simples no relevo novo, importantes para a narrativa e para vários elementos de interação; pedem conceito próprio | relevo, mundo, conceito |
 | DS1 | 22 | sombra da copa com 1 amostra em vez de 5 (etapa `copas-sombra-1-amostra`): 0,5–1,5 ms estimados, borda da sombra um pouco mais dura | desempenho, item 22 |
 | DS2 | 22 | com o sol baixo a sombra é redesenhada em todo quadro (`SOL_BAIXO`); reaproveitá-la pouparia até ~14 ms ao amanhecer e ao entardecer, estimados | desempenho, item 22 |
@@ -60,7 +62,7 @@ Cada linha já tem o seu item no [roadmap](../ROADMAP.md) (coluna *item*), que d
 | LC19 | GL5 | calota de gelo ([ficha](../estudos/liberdade-biomas/README.md#calota)) | biomas |
 | LC20 | GL7 | estepe seca no lugar de savana e deserto ([ficha](../estudos/liberdade-biomas/README.md#estepe-seca-faixa-quente-por-último)) | biomas |
 | DS19 | OT | **sombra**: cada redesenho custa de 1/7 a 1/4 do quadro, e o sol andando o pede a cada 1 a 3 quadros; na encosta, em todos. Baratear o redesenho: P1 da [visibilidade](../estudos/visibilidade/README.md), DS1 e a altura medida na parede. Mapa em 4096 e sem pular quadro (operador) | sombra |
-| DS22 | OT | **rocha nova da montanha, lida pela primeira vez**: a janela fria no cume leva 4–5 s em Node (~1 s na antiga), por área, em `montanha_pedra` (`daTelha`, `mioloEm`) e `hidrografia` (`medirVale`, `pontoNoRio`). Quadro menor e memória maior não ajudaram. Com o DS20 | desempenho |
-| DS23 | OT | **primeira consulta da água numa área nova**: picos de 76 a 1.237 ms em Node; se cair na thread principal, trava um quadro; medir no aparelho antes | desempenho |
+| DS22 | OT | **rocha nova da montanha, resto**: a janela fria no cume ainda leva ~2,5 s em Node; a meta era ~2. Sobram o nível da água na grade de 0,4 (`tapaAgua`), os lugares do rio (`lugaresDoRio`) e os encostados das casas da margem, sem função dominante. Com o DS20 | desempenho |
+| DS23 | OT | **rocha e água frias na thread principal, resto**: no salto, `quadroDoSalto` lê a altura do destino no mapa da janela antiga: uma leitura para o quadro 0,5 a 1 s; ler só dentro do campo. Depois, o cenário vivo (`prepararPlantas`) e as bacias do boot ou longe da janela. Com o DS21 | desempenho |
 | DS21 | OT | **abertura**: ~15 s até a tela sair, com uma parada de quase 3 s na leitura de um arquivo; achar a causa, repartir ou levar ao Worker | boot |
 | DS14 | 22 | ritmo do quadro: o Chrome do Android para em 60 Hz e talvez suba a 120 com o dedo na tela; medir com e sem toque e decidir se trava em 60. `depth: false` no canvas pouparia só memória | desempenho, item 22 |
