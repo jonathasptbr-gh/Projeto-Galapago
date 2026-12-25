@@ -128,7 +128,7 @@ import { ID_BOOT, pedirPreparoDoBoot, umPedidoPorVez, type PreparoBoot, type Wor
 import { guardaDaJanela, lembrarInicio } from './janela_guardada';
 import { anteciparLobo } from './world_gen';
 import URL_WORKER_PREPARO from './prefetch_worker?worker&url';
-import { MARGEM_BACIAS, alturaVisivelPeloTeto, copasDeBuffer, relvaEm, type CopaParticula } from './sim/mapa/estatico_janela';
+import { MARGEM_BACIAS, alturaVisivelPeloTeto, copasDeBuffer, relvaEm, type CopaParticula, type EstaticoJanela } from './sim/mapa/estatico_janela';
 import { instalarBacias, type Bacia } from './sim/mapa/hidrografia';
 import { temperaturaSobre } from './sim/mapa/temperatura';
 import { resumoDaFlora } from './flora_detalhada';
@@ -2898,6 +2898,12 @@ const extrasDoMapa = new WeakMap<MapaGerado, ExtrasJanela>();
 const bocasDoMapa = new WeakMap<MapaGerado, BocasJanela>();
 /** A grama da montanha na janela, idem (`relvaDaJanela`). */
 const relvaDoMapa = new WeakMap<MapaGerado, Uint8Array>();
+function guardarTabelas(mapa: MapaGerado, estatico: EstaticoJanela | undefined): void {
+  if (estatico?.bocas) bocasDoMapa.set(mapa, estatico.bocas);
+  if (estatico?.relva) relvaDoMapa.set(mapa, estatico.relva);
+}
+/** As copas das partículas que o Worker mandou, se ele viu os selos de agora. */
+const copasDoEstatico = (e: EstaticoJanela | undefined): CopaParticula[] | null => (e?.copas && e.selos === edicoesRelevo.length ? copasDeBuffer(e.copas) : null);
 /**
  * B52: as bacias que o Worker descreveu para a janela entram na memória da
  * hidrografia daqui (as mesmas contas: a água e a grama saem iguais), antes
@@ -3417,14 +3423,11 @@ function criarCoordenador(
       // memória da hidrografia fria aqui), se ele viu os mesmos selos.
       extras: (mapa, vegetacao, estatico): ExtrasJanela => {
         instalarBaciasDoEstatico(mapa, estatico);
-        if (estatico?.bocas) bocasDoMapa.set(mapa, estatico.bocas);
-        if (estatico?.relva) relvaDoMapa.set(mapa, estatico.relva);
+        guardarTabelas(mapa, estatico);
         const extras: ExtrasJanela = {
           mapa,
           selos: edicoesRelevo.length,
-          copas: estatico?.copas && estatico.selos === edicoesRelevo.length
-            ? copasDeBuffer(estatico.copas)
-            : copasParaParticulas(vegetacao, (x, z) => alturaDoPonto(mapa, x, z)),
+          copas: copasDoEstatico(estatico) ?? copasParaParticulas(vegetacao, (x, z) => alturaDoPonto(mapa, x, z)),
           fogo: fogoDaJanela(mapa, vegetacao, edicoesRelevo, fogoJson),
         };
         extrasDoMapa.set(mapa, extras);
@@ -5312,7 +5315,10 @@ async function bootJanela(semente: number, origemUrl: [number, number] | null): 
   const feito = (await preparoBoot?.mapa) ?? null;
   marcarBoot('esperaMapa');
   if (feito?.mapa.montanha) receberFormas(semente, feito.mapa.montanha);
-  if (feito) instalarBaciasDoEstatico(feito.mapa, feito.estatico);
+  if (feito) {
+    instalarBaciasDoEstatico(feito.mapa, feito.estatico);
+    guardarTabelas(feito.mapa, feito.estatico);
+  }
   gerente = new GerenciadorJanela(...origemPedida, semente, feito?.mapa);
   mapaJanela = gerente.mapa;
   origemMundo = { x: mapaJanela.origem[0], y: mapaJanela.origem[1] };
@@ -5407,7 +5413,7 @@ async function bootJanela(semente: number, origemUrl: [number, number] | null): 
   // O chunk refeito ou novo entra com a flora inteira: a queima chega a ela no mesmo quadro.
   cenaJanela.grupoChunks.addEventListener('childadded', () => vistaDoFogo.floraMudou());
   atualizarUrl();
-  iniciarSistemas(copasParaParticulas(vegetacao, (x, z) => alturaChaoEm({ x, z })));
+  iniciarSistemas(copasDoEstatico(feito?.estatico) ?? copasParaParticulas(vegetacao, (x, z) => alturaChaoEm({ x, z })));
 }
 
 async function boot(): Promise<void> {
