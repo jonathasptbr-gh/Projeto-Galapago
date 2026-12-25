@@ -73,6 +73,28 @@ describe('DS7: o raio do reflexo em meia resolução', () => {
     expect(lago.modelViewMatrix.equals(new THREE.Matrix4().multiplyMatrices(camera.matrixWorldInverse, lago.matrixWorld))).toBe(true);
   });
 
+  it('`agua-raio`, no TESTE DE GPU: o passe não se refaz, a cena volta a ser o alvo e a lâmina lê o mesmo raio', () => {
+    const { quadro, feito, pintados } = montar();
+    raioDaAgua.guardado = true;
+    try {
+      // Outro tamanho de tela: o raio guardado não serve, e se faz um.
+      quadro();
+      const antes = raioDaAgua.tAguaRaio.value;
+      quadro();
+      expect(feito).toEqual(['cor', 'prof', 'cena']);
+      expect(pintados).toEqual([]);
+      expect(raioDaAgua.tAguaRaio.value).toBe(antes);
+      const maior = montar(21, 14);
+      maior.quadro();
+      expect(maior.pintados.map((p) => p.nome)).toEqual(['lago', 'poca']);
+    } finally {
+      raioDaAgua.guardado = false;
+    }
+    const depois = montar();
+    depois.quadro();
+    expect(depois.feito).toContain('raio');
+  });
+
   it('sem o reflexo da cena não há passe; com as poças só no céu, só o lago', () => {
     const { quadro, feito, pintados } = montar();
     OTIM.aguaPocasComRaio = false;

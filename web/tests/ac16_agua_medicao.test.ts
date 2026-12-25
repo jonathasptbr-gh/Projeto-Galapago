@@ -174,7 +174,7 @@ describe('AC16 — chaves de medição da água', () => {
       }
     };
     // Céu limpo, sem poças: o reflexo, a refração e a cópia da cena que os dois leem.
-    expect(ids(PERFIS.alta)).toEqual(['agua-reflexo-ceu', 'agua-sem-refracao', 'agua-copia']);
+    expect(ids(PERFIS.alta)).toEqual(['agua-reflexo-ceu', 'agua-sem-refracao', 'agua-copia', 'agua-raio']);
     expect(ids(PERFIS.media)).toEqual([]);
     expect(ids(PERFIS.baixa)).toEqual([]);
     // Chovendo, com a lâmina das poças na tela: as das poças entram.
@@ -183,7 +183,7 @@ describe('AC16 — chaves de medição da água', () => {
     cena = new THREE.Scene();
     cena.add(pocas);
     atualizarFluidezAgua({ chuva: 1, criatura: null, obstaculos: [] });
-    expect(ids(PERFIS.alta)).toEqual(['agua-sem-pocas', 'agua-pocas-so-ceu', 'agua-reflexo-ceu', 'agua-sem-refracao', 'agua-copia']);
+    expect(ids(PERFIS.alta)).toEqual(['agua-sem-pocas', 'agua-pocas-so-ceu', 'agua-reflexo-ceu', 'agua-sem-refracao', 'agua-copia', 'agua-raio']);
     expect(ids(PERFIS.media)).toEqual(['agua-sem-pocas']);
     atualizarFluidezAgua({ chuva: 0, criatura: null, obstaculos: [] });
     for (const fora of ['agua-sem-causticas', 'agua-reflexo-sem-desfoque', 'agua-reflexo-16-passos', 'agua-sem-r8-b45', 'agua-chuva-1-camada', 'agua-caustica-nova', 'agua-poca-na-grama'])

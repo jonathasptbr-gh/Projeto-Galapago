@@ -28,6 +28,8 @@ const FOLGA_VISIVEL = 2e-4;
 
 export const raioDaAgua = {
   tAguaRaio: { value: null as THREE.Texture | null },
+  /** Só na medição (`agua-raio`, no TESTE DE GPU): vale o raio do quadro anterior, igual com o jogo parado. */
+  guardado: false,
 };
 
 /**
@@ -153,7 +155,9 @@ export function desenharRaioDaAgua(
     // O filtro serve à leitura que diz "ninguém em volta acertou"; as distâncias se leem por texel.
     minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false,
   });
-  alvo.setSize(Math.ceil(w / REDUCAO_DO_RAIO), Math.ceil(h / REDUCAO_DO_RAIO));
+  const lado = Math.ceil(w / REDUCAO_DO_RAIO), altura = Math.ceil(h / REDUCAO_DO_RAIO);
+  if (raioDaAgua.guardado && raioDaAgua.tAguaRaio.value && alvo.width === lado && alvo.height === altura) return;
+  alvo.setSize(lado, altura);
   raioDaAgua.tAguaRaio.value = alvo.texture;
   renderer.setRenderTarget(alvo);
   renderer.getClearColor(_limpo);

@@ -20,6 +20,7 @@
  * A leitura do fim deixa a GPU vazia para o quadro seguinte.
  */
 import * as THREE from 'three';
+import { raioDaAgua } from './agua_raio_passe';
 import { configurarQualidadeAgua, luzAgua } from './agua_relevo_view';
 import { CargaFixa } from './carga_gpu';
 import { OTIM } from './otim';
@@ -256,6 +257,7 @@ function etapasDaAgua(ctx: ContextoTesteGpu): EtapaGpu[] {
     'agua-reflexo-ceu': raio,
     'agua-sem-refracao': p.refracaoAgua,
     'agua-copia': raio || p.refracaoAgua,
+    'agua-raio': raio,
   };
   const todas: EtapaGpu[] = [
     {
@@ -294,6 +296,15 @@ function etapasDaAgua(ctx: ContextoTesteGpu): EtapaGpu[] {
         // Girou a tela: a textura é outra, vazia, e a cópia volta a se fazer.
         Object.defineProperty(f, 'copiado', { configurable: true, enumerable: true, get: () => copiado || f.textura === textura, set: (v: boolean) => { copiado = v; } });
         return () => { Object.defineProperty(f, 'copiado', { configurable: true, enumerable: true, writable: true, value: copiado }); };
+      },
+    },
+    {
+      // DS7: só o passe em meia resolução; a lâmina segue lendo o alvo dele, com o raio do quadro anterior.
+      id: 'agua-raio',
+      rotulo: 'água: o passe do raio do reflexo (a mesma imagem)',
+      aplicar: () => {
+        raioDaAgua.guardado = true;
+        return () => { raioDaAgua.guardado = false; };
       },
     },
   ];

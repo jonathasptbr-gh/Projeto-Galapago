@@ -162,7 +162,7 @@
         },
         {
           "estacao": "alto",
-          "etapas": [ "agua", "chao", "agua-reflexo-ceu", "agua-copia", "chao-sem-pedra", "sombra", "copas" ],
+          "etapas": [ "agua", "chao", "agua-reflexo-ceu", "agua-raio", "chao-sem-pedra", "sombra", "copas" ],
           "teto_s": 24
         },
         {
@@ -172,7 +172,7 @@
         },
         {
           "estacao": "vagalumes",
-          "etapas": [ "agua", "chao", "agua-reflexo-ceu", "agua-copia", "sombra", "copas", "grama-sem-sombra-junco", "cenario-vivo" ],
+          "etapas": [ "agua", "chao", "agua-reflexo-ceu", "agua-raio", "sombra", "copas", "grama-sem-sombra-junco", "cenario-vivo" ],
           "teto_s": 26
         },
         {
@@ -182,7 +182,7 @@
         },
         {
           "estacao": "lago",
-          "etapas": [ "agua", "agua-reflexo-ceu", "agua-copia", "agua-sem-refracao", "grama", "sombra", "chao" ],
+          "etapas": [ "agua", "agua-reflexo-ceu", "agua-copia", "agua-raio", "grama", "sombra", "chao" ],
           "teto_s": 20
         },
         {
