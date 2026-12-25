@@ -52,8 +52,8 @@ Complemento (mesmo dia): "Isso vale também para os ventos do pulo, que devem se
 ### F12 · 2026-12-25 · retoque · planta, taboa no esbarrão · recebido pela gerência (2026-12-25)
 "Ainda para a taboa, ajuste o movimento de afastamento por esbarrão no animal, para que seja do tipo físico e não de distorção, pois está distorcendo muito o detalhe da ponta, ficando muito ruim."
 
-### F13 · 2026-12-25 · retoque · ⚙ testes · novo
+### F13 · 2026-12-25 · retoque · ⚙ testes · repassado (2026-12-25)
 "Não precisamos mais do botão \"assustar os bichos em volta\" nos testes."
 
-### F14 · 2026-12-25 · ideia · ⚙ configurações, FPS na tela · novo · PRIORIDADE
+### F14 · 2026-12-25 · ideia · ⚙ configurações, FPS na tela · repassado (2026-12-25) · PRIORIDADE
 "Precisamos de uma opção nas configurações para exibir ou não o fps no canto superior esquerdo da tela do jogo (prioridade, coloque junto de uma próxima atualização)."
