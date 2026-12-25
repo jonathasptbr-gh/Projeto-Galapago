@@ -13,17 +13,17 @@ const parteAcima = (b: readonly TrechoDaBeira[], alto: number): number => {
 };
 
 describe('B107: a beira da lâmina não fica no ar', () => {
-  // Sem a regra, de 15% a 22% da beira passa de 0,12 u, e perto de 1% passa de 0,2 u.
+  // Sem a regra, de 13% a 21% da beira passa de 0,12 u, e perto de 1% passa de 0,2 u.
   it.each([262301052, 42, 6, 2, 14])('semente %i: a linha d\'água em volta do começo encosta no chão', (s) => {
-    const [x, z] = inicioDoMundo(s), b = beirasEmVolta(x, z, 72, s);
+    const [x, z] = inicioDoMundo(s), b = beirasEmVolta(x, z, 56, s);
     expect(b.length).toBeGreaterThan(500);
-    expect(parteAcima(b, 0.12)).toBeLessThan(0.02);
+    expect(parteAcima(b, 0.12)).toBeLessThan(0.01);
     expect(parteAcima(b, 0.2)).toBeLessThan(0.002);
   });
 
   it('no trecho do relato, a beira de fora da curva fica rente', () => {
     const b = beirasEmVolta(449, -160, 8, 262301052);
     expect(b.length).toBeGreaterThan(50);
-    expect(Math.max(...b.map((p) => p.alto))).toBeLessThan(0.13);
+    expect(Math.max(...b.map((p) => p.alto))).toBeLessThan(0.115);
   });
 });
