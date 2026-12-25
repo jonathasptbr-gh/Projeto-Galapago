@@ -3,8 +3,8 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
-import { calcularVersao, formatarVersao } from '../build/versao';
-import { versaoNova } from '../src/versao';
+import { calcularVersao, formatarVersao, ultimaEstavel } from '../build/versao';
+import { textoDaVersao, versaoNova } from '../src/versao';
 
 const temporarios: string[] = [];
 const pai = resolve(homedir(), 'tmp');
@@ -35,7 +35,7 @@ function repo() {
     git('add', arquivo);
     git('commit', '-q', '-m', arquivo);
   };
-  return { web, commit };
+  return { web, commit, git };
 }
 
 describe('versão 0.S.P', () => {
@@ -88,6 +88,29 @@ describe('versão 0.S.P', () => {
     expect(() => calcularVersao(web)).toThrow(/serie/);
     writeFileSync(join(web, 'versao.json'), '{"serie":1,"patchInicial":-1}');
     expect(() => calcularVersao(web)).toThrow(/patchInicial/);
+  });
+
+  it('a última estável é a maior tag que o commit contém', () => {
+    const { web, commit, git } = repo();
+    expect(ultimaEstavel(web)).toBeNull(); // sem commit
+    commit('web/a.ts');
+    git('tag', 'dev');
+    git('tag', 'estavel-x');
+    expect(ultimaEstavel(web)).toBeNull();
+    git('tag', 'estavel-0.1.9');
+    git('tag', 'estavel-0.1.10');
+    expect(ultimaEstavel(web)).toBe('0.1.10');
+    commit('web/a.ts');
+    git('tag', 'estavel-0.1.11');
+    expect(ultimaEstavel(web)).toBe('0.1.11');
+    git('checkout', '-q', 'HEAD~1');
+    expect(ultimaEstavel(web)).toBe('0.1.10');
+  });
+
+  it('o jogo mostra a estável só quando há uma', () => {
+    expect(textoDaVersao('0.1.7', '0.1.9')).toBe('0.1.9 · última estável 0.1.7');
+    expect(textoDaVersao('0.1.9', '0.1.9')).toBe('0.1.9 · estável');
+    for (const nada of [null, undefined, '', '0.1.dev', 7]) expect(textoDaVersao(nada, '0.1.9')).toBe('0.1.9');
   });
 
   it('avisa só de versão publicada mais nova', () => {

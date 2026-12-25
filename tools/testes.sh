@@ -1,8 +1,11 @@
 #!/usr/bin/env bash
 # Gate do commit: guardiões dos docs e do código + testes das ferramentas e
-# da simulação + build. Sem argumento, tudo. O CI roda em jobs separados:
-#   tools/testes.sh base                 tudo menos a suíte do Vitest
-#   tools/testes.sh suite [--shard=1/2]  só a suíte (as opções vão ao Vitest)
+# da simulação + build. Sem argumento, tudo, com a suíte inteira.
+#   tools/testes.sh enxuto                 o que segura a publicação: tudo, com o grupo rápido da suíte
+# O CI roda em jobs separados:
+#   tools/testes.sh base                   tudo menos a suíte do Vitest
+#   tools/testes.sh rapidos [--shard=1/2]  só o grupo rápido (web/tests/apoio/partes.ts)
+#   tools/testes.sh suite [--shard=1/6]    só a suíte, inteira (as opções vão ao Vitest)
 set -euo pipefail
 cd "$(dirname "$0")/.."
 # Node do CI (.nvmrc): o último bit do Float64 das funções `Math.*` muda
@@ -25,9 +28,10 @@ if [ -n "$quer" ] && [ "$tem" != "$quer" ]; then
 fi
 parte=${1:-tudo}
 case $parte in
-  tudo|base) ;;
+  tudo|enxuto|base) ;;
+  rapidos) shift; cd web; GALAPAGO_SUITE=rapidos exec pnpm test "$@" ;;
   suite) shift; cd web; exec pnpm test "$@" ;;
-  *) echo "uso: tools/testes.sh [base | suite [opções do Vitest]]" >&2; exit 2 ;;
+  *) echo "uso: tools/testes.sh [enxuto | base | rapidos [opções do Vitest] | suite [opções do Vitest]]" >&2; exit 2 ;;
 esac
 tools/docs.sh
 node tools/codigo.mjs
@@ -39,4 +43,5 @@ done
 node --test "${ferramentas[@]}" tools/flora/*.test.mjs
 cd web
 if [ "$parte" = tudo ]; then pnpm test; fi
+if [ "$parte" = enxuto ]; then GALAPAGO_SUITE=rapidos pnpm test; fi
 pnpm build

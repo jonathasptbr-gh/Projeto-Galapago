@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
+import { execFile, spawnSync } from 'node:child_process';
+import { readFileSync, readdirSync } from 'node:fs';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { TEMPO_NOVO, conferirTotal, escolher, lerLista, lerTempos, lerTemposSuite, medias, repartir, separar } from './e2e_partes.mjs';
+import { promisify } from 'node:util';
+import { TEMPO_NOVO, atualizar, conferirTotal, escolher, lerLista, lerTempos, lerTemposSuite, medias, repartir, separar } from './e2e_partes.mjs';
 
 const T = (nome) => `[chromium] › ${nome}`;
 
@@ -63,6 +65,27 @@ test('o log da suíte dá o tempo por arquivo, e a média guarda só os pesados'
   const log = '2026-12-23T00:19:26Z  \x1b[32m✓\x1b[39m tests/a.test.ts \x1b[2m(\x1b[22m3 tests\x1b[2m)\x1b[22m\x1b[33m 80176\x1b[2mms\x1b[22m\x1b[39m\n2026-12-23T00:19:27Z  ✓ tests/b.test.ts (1 test) 900ms\n';
   assert.deepEqual(lerTemposSuite(log), [['a.test.ts', 80.176], ['b.test.ts', 0.9]]);
   assert.deepEqual(medias([...lerTemposSuite(log), ['a.test.ts', 60]], 10), { 'a.test.ts': 70 });
+});
+
+test('medir só um grupo não apaga o tempo dos outros: sem ele, o pesado viraria rápido', () => {
+  const velhos = { 'a.test.ts': 400, 'b.test.ts': 30, 'c.test.ts': 20, 'sumiu.test.ts': 50 };
+  const novos = [['b.test.ts', 40], ['b.test.ts', 60], ['c.test.ts', 4], ['novo.test.ts', 12], ['de_outro_ramo.test.ts', 90]];
+  const existe = (t) => !['sumiu.test.ts', 'de_outro_ramo.test.ts'].includes(t);
+  assert.deepEqual(atualizar(velhos, novos, existe, 10), { 'a.test.ts': 400, 'b.test.ts': 50, 'novo.test.ts': 12 });
+});
+
+test('o completo roda todo arquivo de teste; o rápido, todos menos os de tempo medido', async () => {
+  const web = fileURLToPath(new URL('../web', import.meta.url));
+  const lista = async (suite) => (await promisify(execFile)('pnpm', ['exec', 'vitest', 'list', '--filesOnly'], { cwd: web, env: { ...process.env, GALAPAGO_SUITE: suite } }))
+    .stdout.split('\n').map((l) => l.match(/tests\/(\S+\.test\.ts)$/)?.[1]).filter(Boolean).sort();
+  const [inteira, rapidos] = await Promise.all([lista(''), lista('rapidos')]);
+  // Em qualquer extensão: `x.test.mts` ou `x.spec.ts` não casaria com o `include`, e não rodaria em grupo nenhum.
+  const noDisco = readdirSync(`${web}/tests`, { recursive: true }).map((f) => f.replaceAll('\\', '/')).filter((f) => /\.(test|spec)\.[a-z]+$/.test(f)).sort();
+  const tempos = JSON.parse(readFileSync(`${web}/tests/tempos.json`, 'utf8'));
+  assert.ok(noDisco.length > 400);
+  assert.deepEqual(inteira, noDisco);
+  assert.deepEqual(rapidos, noDisco.filter((f) => !(f in tempos)));
+  assert.ok(rapidos.length > noDisco.length / 2 && rapidos.length < noDisco.length, `${rapidos.length} rápidos`);
 });
 
 test('a ferramenta recusa parte que não existe ', () => {

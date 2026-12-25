@@ -1,8 +1,8 @@
-name: Lentos
+name: Completo
 
-# Os e2e demorados, no mesmo commit que o web.yml publica, num run à parte: não seguram o site, e um teste
-# rápido que falhou se repete sem esperar por eles. Vermelho aqui aparece em `tools/estado.sh --ci`, e o dono
-# do lote conserta ou reverte.
+# A suíte inteira e os e2e demorados, no mesmo commit que o web.yml publica, num run à parte: não seguram o site.
+# No main, com tudo verde, a versão ganha a tag `estavel-0.S.P`. Vermelho no main fecha a trava
+# (`tools/completo.mjs`): nada novo entra até o dono do lote consertar ou reverter. Num ramo, roda a pedido.
 on:
   push:
     # Sem `paths`: quem decide é o job `vez`. Um commit que não disparasse este run faria o anterior ceder a ninguém.
@@ -50,8 +50,37 @@ jobs:
           fetch-depth: 0
       - uses: ./.github/actions/build
 
+  # A suíte do Vitest inteira, sem o corte do grupo rápido, em pedaços de mesmo tempo. O arquivo mais longo
+  # (~7 min) é o piso: mais partes não encurtam.
+  testes:
+    needs: vez
+    if: needs.vez.outputs.vez == 'roda'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        parte: [1, 2, 3, 4, 5, 6]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+      - name: Instalar
+        working-directory: web
+        run: pnpm install --frozen-lockfile
+      - name: Suíte ${{ matrix.parte }}/${{ strategy.job-total }}
+        run: tools/testes.sh suite --shard=${{ matrix.parte }}/${{ strategy.job-total }}
+
   # Repartidos pelo tempo de cada teste (tools/e2e_partes.mjs): teste novo entra sozinho na parte mais leve.
-  # São 8, mais os ~9 do web.yml; a conta roda 20 jobs ao mesmo tempo.
+  # São 8, mais a suíte e os do web.yml; a conta roda 20 jobs ao mesmo tempo.
   e2e:
     needs: build
     name: e2e (${{ matrix.parte }})
@@ -67,3 +96,32 @@ jobs:
         with:
           lista: ${{ matrix.parte }}/${{ strategy.job-total }}
           nome: ${{ matrix.parte }}
+
+  # A versão estável. O único job com escrita no repositório: só no main, nunca em pull request, e só com a suíte
+  # e os e2e acima verdes (o `needs` pula o resto). Não instala pacote nem roda ação de terceiros.
+  estavel:
+    needs: [build, testes, e2e]
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    name: versão estável
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: tools
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: Baixar o build testado
+        uses: actions/download-artifact@v5
+        with:
+          name: web-dist
+          path: dist
+      - name: Marcar a versão, se o Web do mesmo commit também passou
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node tools/completo.mjs selo dist/version.json

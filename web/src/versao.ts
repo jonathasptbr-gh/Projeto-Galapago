@@ -5,8 +5,18 @@
  * (Vitest, sem `define`) vale `0.0.dev`.
  */
 declare const __GALAPAGO_VERSAO__: string | undefined;
+/** A última estável quando este build foi feito; `null` antes da primeira. */
+declare const __GALAPAGO_ESTAVEL__: string | null | undefined;
 
 export const VERSAO: string = typeof __GALAPAGO_VERSAO__ === 'string' ? __GALAPAGO_VERSAO__ : '0.0.dev';
+
+const ESTAVEL: string | null = typeof __GALAPAGO_ESTAVEL__ === 'string' ? __GALAPAGO_ESTAVEL__ : null;
+
+/** `0.1.9 · última estável 0.1.7`; sem estável conhecida, só a versão. */
+export function textoDaVersao(estavel: unknown, atual: string = VERSAO): string {
+  if (typeof estavel !== 'string' || !/^0\.\d+\.\d+$/.test(estavel)) return atual;
+  return estavel === atual ? `${atual} · estável` : `${atual} · última estável ${estavel}`;
+}
 
 /** Versão publicada mais nova que a em jogo, se o `version.json` do site disser. */
 export function versaoNova(publicada: unknown, atual: string = VERSAO): string | null {
@@ -20,7 +30,8 @@ export function versaoNova(publicada: unknown, atual: string = VERSAO): string |
 
 const INTERVALO_MS = 10 * 60 * 1000;
 
-function escrever(nova: string | null): void {
+function escrever(nova: string | null, estavel: unknown = ESTAVEL): void {
+  const texto = textoDaVersao(estavel);
   const canto = document.getElementById('version');
   if (canto) {
     canto.textContent = nova ? `v${VERSAO} · nova ${nova}` : `v${VERSAO}`;
@@ -29,9 +40,9 @@ function escrever(nova: string | null): void {
   // R15b: o canto foi para dentro de ⚙; no topo, um ponto no ⚙ avisa.
   document.getElementById('config')?.classList.toggle('desatualizada', nova !== null);
   const info = document.getElementById('versaoInfo');
-  if (info) info.textContent = `VERSÃO ${VERSAO}`;
+  if (info) info.textContent = `VERSÃO ${texto.toUpperCase()}`;
   const abertura = document.getElementById('aberturaVersao');
-  if (abertura) abertura.textContent = `versão ${VERSAO}`;
+  if (abertura) abertura.textContent = `versão ${texto}`;
   const botao = document.getElementById('versaoAtualizar') as HTMLButtonElement | null;
   if (botao) {
     botao.hidden = nova === null;
@@ -44,8 +55,9 @@ async function conferirPublicada(): Promise<void> {
   try {
     const r = await fetch(`${import.meta.env.BASE_URL}version.json?t=${Date.now()}`, { cache: 'no-store' });
     if (!r.ok) return;
-    const dados = (await r.json()) as { versao?: unknown };
-    escrever(versaoNova(dados.versao));
+    const dados = (await r.json()) as { versao?: unknown; estavel?: unknown };
+    // O site pode já saber que a versão em jogo passou em tudo.
+    escrever(versaoNova(dados.versao), dados.estavel ?? ESTAVEL);
   } catch {
     /* offline: fica a versão em jogo, sem aviso */
   }

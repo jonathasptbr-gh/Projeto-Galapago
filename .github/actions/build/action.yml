@@ -22,11 +22,13 @@ runs:
     - name: Carimbar a revisão no build
       shell: bash
       run: |
-        # O build já gravou {"versao":"0.S.P"}; o carimbo soma o SHA.
+        # O build já gravou {"versao":"0.S.P"} e a última estável, se houver; o carimbo soma o SHA.
         VERSAO=$(node -p "require('./web/dist/version.json').versao")
         case "$VERSAO" in *.dev) echo "versão sem número no CI: $VERSAO"; exit 1;; esac
-        printf '{"versao":"%s","sha":"%s","run":%s,"ref":"%s"}\n' \
-          "$VERSAO" "$GITHUB_SHA" "$GITHUB_RUN_NUMBER" "$GITHUB_REF_NAME" > web/dist/version.json
+        node -e '
+          const fs = require("fs"), f = "web/dist/version.json", e = process.env;
+          const v = { ...JSON.parse(fs.readFileSync(f, "utf8")), sha: e.GITHUB_SHA, run: +e.GITHUB_RUN_NUMBER, ref: e.GITHUB_REF_NAME };
+          fs.writeFileSync(f, JSON.stringify(v) + "\n");'
         cat web/dist/version.json
     - name: Artefato do build
       uses: actions/upload-artifact@v7

@@ -8,7 +8,7 @@ O que vale sempre. O como está no [protocolo](docs/PROTOCOLO-AGENTES.md); o que
 - **Visão:** um jogo sobre uma criatura e o desenvolvimento dela num ecossistema, para sobreviver e explorar. **Foco: o esqueleto jogável** — o núcleo em versão crua sobre o mundo de hoje, antes de mais mundo e de acabamento ([conceito](docs/conceito/README.md)).
 - Código em `web/`: simulação pura em `web/src/sim/`, desenho e entrada em `web/src/`. Dados de design em `dados/`.
 - Rodar: `cd web && pnpm install && pnpm dev`. Gate: `tools/testes.sh` (guardiões dos docs e do código, testes e build); só docs: `tools/docs.sh`.
-- Publicação: o push em `main` roda o gate e os e2e (`.github/workflows/web.yml`) e publica no GitHub Pages; o site serve o SHA em `version.json` (`tools/estado.sh --ci`).
+- Publicação: o push em `main` roda o gate enxuto (`.github/workflows/web.yml`) e publica no GitHub Pages; o completo (`lentos.yml`) roda em seguida e marca a versão estável. O site serve o SHA em `version.json` (`tools/estado.sh --ci`).
 
 ## Regras do produto
 

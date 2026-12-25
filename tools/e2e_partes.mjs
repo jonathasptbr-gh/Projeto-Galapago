@@ -2,10 +2,10 @@
 // Reparte os e2e (e a suíte do Vitest, por web/tests/apoio/partes.ts) entre os jobs do CI pelo tempo de cada um.
 //   node tools/e2e_partes.mjs rapidos         a lista dos que seguram a publicação (para `playwright test --test-list`)
 //   node tools/e2e_partes.mjs 3/7             a parte 3 de 7 dos outros, os lentos
-//   node tools/e2e_partes.mjs --medir <run>…  regrava os dois tempos.json com a média desses runs do CI (os do Web e os do Lentos)
+//   node tools/e2e_partes.mjs --medir <run>…  atualiza os dois tempos.json com a média desses runs do CI (os do Web e os do completo)
 // Teste novo entra sozinho: sem tempo medido, conta TEMPO_NOVO e vai para a parte mais leve.
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -20,7 +20,7 @@ const TEMPOS_SUITE = fileURLToPath(new URL('../web/tests/tempos.json', import.me
 export const RAPIDOS = ['rapido.spec.mjs', 'pwa.spec.mjs', 'smoke.spec.mjs › boot da seed 42 com assets e desenho reais'];
 /** Segundos de quem ainda não foi medido: como o de um teste que desenha de verdade. */
 export const TEMPO_NOVO = 120;
-/** Arquivo da suíte abaixo disto (segundos) fica fora do tempos.json e conta como `ARQUIVO_LEVE`. */
+/** Arquivo da suíte abaixo disto (segundos) fica fora do tempos.json, conta como `ARQUIVO_LEVE` e segura a publicação. */
 const ARQUIVO_PESADO = 10;
 export const ARQUIVO_LEVE = 3;
 
@@ -81,6 +81,16 @@ export function medias(pares, minimo = 0) {
     .map((t) => [t, Math.round(vistos[t].reduce((a, b) => a + b) / vistos[t].length)]).filter(([, s]) => s >= minimo));
 }
 
+/**
+ * Os tempos novos por cima dos velhos: o que esses runs não mediram fica como estava, senão medir só o grupo
+ * rápido poria a suíte inteira nele. `existe` tira o arquivo apagado; o que ficou abaixo do mínimo sai.
+ */
+export function atualizar(velhos, pares, existe, minimo = 0) {
+  const medidos = new Set(pares.map(([t]) => t));
+  const ficam = Object.entries(velhos).filter(([t]) => !medidos.has(t) && existe(t));
+  return medias([...ficam, ...pares.filter(([t]) => existe(t))], minimo);
+}
+
 function medir(runs) {
   const gh = (caminho, ...resto) => execFileSync('gh', ['api', `repos/{owner}/{repo}/actions/${caminho}`, ...resto], { cwd: RAIZ, encoding: 'utf8', maxBuffer: 1 << 28 });
   const e2e = [], suite = [];
@@ -91,8 +101,13 @@ function medir(runs) {
       if (nome.startsWith('testes')) suite.push(...lerTemposSuite(gh(`jobs/${job}/logs`)));
     }
   }
-  if (!e2e.length || !suite.length) throw new Error('esses runs não têm os tempos dos e2e e da suíte');
-  for (const [arquivo, tempos] of [[TEMPOS, medias(e2e)], [TEMPOS_SUITE, medias(suite, ARQUIVO_PESADO)]]) {
+  if (!e2e.length && !suite.length) throw new Error('esses runs não têm tempos dos e2e nem da suíte');
+  const ler = (f) => JSON.parse(readFileSync(f, 'utf8'));
+  const existe = (pasta) => (t) => existsSync(join(RAIZ, pasta, t.replace(/^\[[^\]]+\] › /, '').split(' › ')[0]));
+  for (const [arquivo, tempos] of [
+    [TEMPOS, atualizar(ler(TEMPOS), e2e, existe('web/e2e'))],
+    [TEMPOS_SUITE, atualizar(ler(TEMPOS_SUITE), suite, existe('web/tests'), ARQUIVO_PESADO)],
+  ]) {
     writeFileSync(arquivo, `${JSON.stringify(tempos, null, 2)}\n`);
     console.log(`${Object.keys(tempos).length} tempos em ${arquivo}`);
   }

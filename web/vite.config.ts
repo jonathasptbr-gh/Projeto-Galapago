@@ -5,12 +5,12 @@ import { defineConfig, type Plugin } from 'vite';
 import { dadosSemTextos } from './build/dados_sem_textos.js';
 import { ARQUIVO_IMPRESSAO, impressaoDoCodigo } from './build/impressao.js';
 import { hashesDoPublico, serviceWorkerVersionado } from './build/service_worker.js';
-import { calcularVersao, type Versao } from './build/versao.js';
+import { calcularVersao, ultimaEstavel, type Versao } from './build/versao.js';
 
 const raiz = fileURLToPath(new URL('.', import.meta.url));
 
-/** `dist/version.json` com a versão (o CI acrescenta o SHA no carimbo) e a impressão do código, que os e2e conferem. */
-function versaoNoBuild(v: Versao): Plugin {
+/** `dist/version.json` com a versão e a última estável, se houver (o CI acrescenta o SHA no carimbo), e a impressão do código, que os e2e conferem. */
+function versaoNoBuild(v: Versao, estavel: string | null): Plugin {
   let impressao = '';
   return {
     name: 'galapago-versao',
@@ -21,7 +21,7 @@ function versaoNoBuild(v: Versao): Plugin {
     },
     writeBundle(opcoes) {
       const dir = resolve(opcoes.dir ?? 'dist');
-      writeFileSync(join(dir, 'version.json'), JSON.stringify({ versao: v.versao }) + '\n');
+      writeFileSync(join(dir, 'version.json'), JSON.stringify({ versao: v.versao, ...(estavel ? { estavel } : {}) }) + '\n');
       writeFileSync(join(dir, ARQUIVO_IMPRESSAO), JSON.stringify({ impressao }) + '\n');
     },
   };
@@ -30,6 +30,7 @@ function versaoNoBuild(v: Versao): Plugin {
 export default defineConfig(({ command }) => {
   // Versão 0.S.P (build/versao.ts): só o build conta pelo git; o dev é `0.S.dev`.
   const versao = calcularVersao(raiz, command === 'build');
+  const estavel = command === 'build' ? ultimaEstavel(raiz) : null;
   if (command === 'build') {
     console.log(`Galápago ${versao.versao}${versao.motivo ? ` (${versao.motivo})` : ''}`);
   }
@@ -38,10 +39,11 @@ export default defineConfig(({ command }) => {
     // O jogo importa JSON de `../dados`, fora da pasta do Vite: sem isto o
     // servidor de dev responde 403 e o `pnpm dev` não abre.
     server: { fs: { allow: [resolve(raiz, '..')] } },
-    plugins: [dadosSemTextos(), serviceWorkerVersionado(), versaoNoBuild(versao)],
+    plugins: [dadosSemTextos(), serviceWorkerVersionado(), versaoNoBuild(versao, estavel)],
     worker: { plugins: () => [dadosSemTextos()] },
     define: {
       __GALAPAGO_VERSAO__: JSON.stringify(versao.versao),
+      __GALAPAGO_ESTAVEL__: JSON.stringify(estavel),
       // C-L4: o hash de cada arquivo de `public/` vai na URL (`src/arquivos.ts`).
       ...(command === 'build' ? { __GALAPAGO_ARQUIVOS__: JSON.stringify(hashesDoPublico(raiz)) } : {}),
     },
