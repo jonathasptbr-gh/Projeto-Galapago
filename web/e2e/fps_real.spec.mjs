@@ -107,6 +107,7 @@ test('FPS REAL: roda até o fim, só conta quadro desenhado, e cancelar ou o app
 
   // A tela abre na volta, em português, e o BAIXAR leva tudo.
   await expect(page.locator('#mapaTestesTela')).toContainText('FPS REAL SEM LIMITE');
+  await expect(page.locator('#mapaTestesTela')).toContainText(`${campo.real.fps.toFixed(0)} FPS reais`);
   await expect(page.locator('#mapaTestesTela')).toContainText('nos 5% piores quadros');
   const [arquivo] = await Promise.all([page.waitForEvent('download'), page.evaluate(() => document.getElementById('mapaTestesBaixar').click())]);
   expect(arquivo.suggestedFilename()).toMatch(/^galapago-fps-real-/);

@@ -83,7 +83,8 @@ describe('MAPA DE TESTES: os dados e o roteiro', () => {
     // 21 s são da CPU do desenho (`medida_cpu`), 1,5 s por estação: a medida nova não pode passar de 30.
     // 32 s são de levar a GPU ao relógio cheio antes de cada medida dela.
     expect(duracaoPrevista(cfg, 'completo')).toBeLessThanOrEqual(505 + 18 + 21 + 32);
-    expect(duracaoPrevista(cfg, 'completo')).toBeGreaterThan(300);
+    // Sem a CPU do desenho a conta daria ~545.
+    expect(duracaoPrevista(cfg, 'completo')).toBeGreaterThan(550);
     expect(duracaoPrevista(cfg, 'rapido')).toBeLessThanOrEqual(140 + 6 + 8);
     // A primeira descansa antes de medir: o aparelho acabou de abrir o mundo.
     const [a, b] = montarRoteiro(cfg, 'completo');

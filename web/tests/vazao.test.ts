@@ -158,9 +158,13 @@ describe('DS34: o resultado', () => {
 
   it('a tela diz o real, os piores, o começo, o fim e a diferença; e avisa quando a GPU contou menos', () => {
     const real = resumirVazao([trecho(400, 5000), trecho(350, 5000), trecho(300, 5000), trecho(300, 5000)])!, p = potencialDe([5], [10])!;
-    const lugar = { rotulo: 'MATA', aviso: null, real, comparado: compararComPossivel(real.fps_comeco, p), comparado_fim: null, provados: 10, enviados_na_prova: 10 };
+    const lugar = { rotulo: 'MATA', aviso: null, real, comparado: compararComPossivel(real.fps, p), comparado_fim: null, provados: 10, enviados_na_prova: 10 };
     const de = (l: object): string => JSON.stringify(linhasDoResultado({ energia: null, fps_real: { lugares: [l], aparelho: { carga_gpu_ms: 3, carga_cpu_ms: 1.2 } } } as unknown as ResultadoMapa));
-    expect(de(lugar)).toMatch(/FPS real: 68 .*5% piores.*no começo 75, no fim dos 20 s 60 \(caiu 20%\).*FPS possível: 100 · o real ficou 25% abaixo/);
+    expect(de(lugar)).toMatch(/"destaque":"68 FPS reais".*5% piores quadros: 60 FPS.*FPS possível: 100.*o real ficou 33% abaixo.*no começo 75, no fim dos 20 s 60.*caiu 20%/);
+    // Com o possível nas duas pontas, cada real fica ao lado do seu.
+    expect(de({ ...lugar, comparado: compararComPossivel(real.fps_comeco, p), comparado_fim: compararComPossivel(real.fps_fim, p) })).toMatch(/no começo: real 75, possível 100.*25% abaixo.*no fim dos 20 s: real 60, possível 100.*40% abaixo/);
+    // Interrompido logo no começo: o número grande não sai sem o aviso.
+    expect(de({ ...lugar, real: resumirVazao([trecho(10, 200)]) })).toContain('⚠ mediu só 0,2 s');
     expect(de(lugar)).not.toContain('⚠');
     expect(de({ ...lugar, provados: 9 })).toContain('a GPU contou 9 de 10');
     expect(de({ ...lugar, real: null })).toContain('parou antes de medir');

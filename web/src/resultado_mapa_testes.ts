@@ -11,30 +11,36 @@ import type { Cor, NoRelogioPleno, Potencial } from './sim/potencial';
 import type { RealEPossivel, ResumoVazao } from './sim/vazao';
 import { fmt as n } from './teste_gpu';
 
-/** As linhas de cada parte; `cores`: a da meta, na mesma ordem. */
-export interface SecaoResultado { titulo: string; linhas: string[]; cores?: Cor[] }
+/** As linhas de cada parte; `cores`: a da meta, na mesma ordem; `destaque`: o número que se procura, em letra grande. */
+export interface SecaoResultado { titulo: string; destaque?: string; linhas: string[]; cores?: Cor[] }
 const TINTA: Record<Cor, string> = { verde: '#6fe09a', amarelo: '#ffd166', vermelho: '#ff7b6b', incerto: '#9fb0b8' };
 
 interface LugarReal { rotulo: string; aviso: string | null; real: ResumoVazao | null; comparado: RealEPossivel | null; comparado_fim: RealEPossivel | null; provados: number; enviados_na_prova: number }
 interface FpsReal { lugares: LugarReal[]; aparelho: { carga_gpu_ms: number | null; carga_cpu_ms: number | null } }
 
+/** Abaixo disto (s), menos que um trecho, o FPS real é de poucos quadros. */
+const REAL_MIN_S = 4;
 /** FPS REAL SEM LIMITE: uma parte por lugar. */
 function linhasDoReal({ lugares, aparelho }: FpsReal, energia: { carregando?: boolean } | null): SecaoResultado[] {
-  const contra = (c: RealEPossivel | null, quando: string): string[] => (c ? [`FPS possível${quando}: ${n(c.possivel, 0)} · o real ficou ${Math.abs(c.dif_pct) < 1 ? 'igual' : `${n(Math.abs(c.dif_pct), 0)}% ${c.dif_pct < 0 ? 'abaixo' : 'acima'}`}${c.incerto ? ' · POSSÍVEL INCERTO' : ''}`] : []);
+  const quanto = (c: RealEPossivel): string => (Math.abs(c.dif_pct) < 1 ? 'praticamente iguais' : `o real ficou ${n(Math.abs(c.dif_pct), 0)}% ${c.dif_pct < 0 ? 'abaixo' : 'acima'}`) + (c.incerto ? '\n   ⚠ o possível é uma medida incerta' : '');
+  const lado = (quando: string, c: RealEPossivel): string => `${quando}: real ${n(c.real, 0)}, possível ${n(c.possivel, 0)}\n   ${quanto(c)}`;
   const s = lugares.map(({ rotulo, aviso, real, comparado, comparado_fim, provados, enviados_na_prova }): SecaoResultado => ({
     titulo: rotulo,
+    ...(real ? { destaque: `${n(real.fps, 0)} FPS reais` } : {}),
     linhas: real ? [
-      `FPS real: ${n(real.fps, 0)} · nos 5% piores quadros: ${n(real.fps_5pc, 0)}`,
-      `no começo ${n(real.fps_comeco, 0)}, no fim dos ${n(real.s, 0)} s ${n(real.fps_fim, 0)}${real.queda_pct >= 1 ? ` (caiu ${n(real.queda_pct, 0)}%)` : ''}`,
-      ...contra(comparado, comparado_fim ? ' no começo' : ''), ...contra(comparado_fim, ' no fim'),
+      `nos 5% piores quadros: ${n(real.fps_5pc, 0)} FPS`,
+      ...(real.s < REAL_MIN_S ? [`⚠ mediu só ${n(real.s, 1)} s: não confie no FPS real`] : []),
+      ...(comparado_fim ? [...(comparado ? [lado('no começo', comparado)] : []), lado(`no fim dos ${n(real.s, 0)} s`, comparado_fim)]
+        : [...(comparado ? [`FPS possível: ${n(comparado.possivel, 0)}\n   ${quanto(comparado)}`] : []), `no começo ${n(real.fps_comeco, 0)}, no fim dos ${n(real.s, 0)} s ${n(real.fps_fim, 0)}`]),
+      ...(real.queda_pct >= 1 ? [`do começo ao fim caiu ${n(real.queda_pct, 0)}%`] : []),
       `quem limita: ${real.limita}`,
-      ...(provados === enviados_na_prova ? [] : [`⚠ a GPU contou ${provados} de ${enviados_na_prova} quadros: não confie neste número`]),
+      ...(provados === enviados_na_prova ? [] : [`⚠ a GPU contou ${provados} de ${enviados_na_prova} quadros: não confie no FPS real`]),
       ...(aviso ? [`⚠ cena errada: ${aviso}`] : []),
     ] : ['parou antes de medir'],
   }));
   if (!s.length) s.push({ titulo: 'FPS REAL', linhas: ['nenhum lugar foi medido'] });
   const { carga_gpu_ms: g, carga_cpu_ms: c } = aparelho;
-  s.push({ titulo: 'PARA COMPARAR CELULARES (menor é mais rápido)', linhas: [`conta fixa: GPU ${g === null ? 'sem medida' : `${n(g, 2)} ms`} · CPU ${c === null ? 'sem medida' : `${n(c, 2)} ms`}`, ...(energia?.carregando ? ['⚠ o celular estava no carregador: ele esquenta mais'] : [])] });
+  s.push({ titulo: 'PARA COMPARAR CELULARES', linhas: [`conta fixa, menor é mais rápido:\n   GPU ${g === null ? 'sem medida' : `${n(g, 2)} ms`} · CPU ${c === null ? 'sem medida' : `${n(c, 2)} ms`}`, ...(energia?.carregando ? ['⚠ o celular estava no carregador: ele esquenta mais'] : [])] });
   return s;
 }
 
@@ -120,9 +126,9 @@ export function mostrarResultadoDoMapa(r: ResultadoMapa): void {
     return e;
   };
   por('div', r.fps_real ? 'FPS REAL SEM LIMITE' : 'MAPA DE TESTES', 'font-size:20px;font-weight:700');
-  if (r.fps_real) por('div', 'Quadros por segundo que o aparelho fez de verdade, sem esperar a tela. No jogo a tela segue mandando no ritmo.', 'opacity:.75');
+  if (r.fps_real) por('div', 'Quantos quadros por segundo o celular fez de verdade, sem esperar a tela. No jogo, o limite da tela continua.', 'opacity:.75');
   const energia = r.energia as { tela_hz?: number; economia?: string } | null;
-  if (energia?.tela_hz) por('div', `melhor ritmo na tela: ${energia.tela_hz} quadros/s · economia de energia: ${energia.economia ?? '?'}`, 'opacity:.75');
+  if (energia?.tela_hz && !r.fps_real) por('div', `melhor ritmo na tela: ${energia.tela_hz} quadros/s · economia de energia: ${energia.economia ?? '?'}`, 'opacity:.75');
   por('div', `${r.estado === 'fim' ? 'completo' : `interrompido (${String(r.motivo)})`} em ${Math.round(r.duracao_s / 6) / 10} min · versão ${String(r.versao)}`, 'opacity:.75');
   const par = por('div', '', 'display:flex;flex-wrap:wrap;gap:8px;margin:10px 0');
   const copiar = por('button', 'COPIAR RESULTADO', BOTAO_PAR);
@@ -146,6 +152,7 @@ export function mostrarResultadoDoMapa(r: ResultadoMapa): void {
   });
   for (const s of linhasDoResultado(r)) {
     por('div', s.titulo, 'margin-top:16px;font-weight:700;color:#ffd166');
+    if (s.destaque) por('div', s.destaque, 'font-size:30px;line-height:1.3;font-weight:700');
     s.linhas.forEach((l, i) => por('div', l, `white-space:pre-line;padding:3px 0;border-bottom:1px solid #ffffff1a;color:${s.cores?.[i] ? TINTA[s.cores[i]] : 'inherit'}`));
   }
   const fechar = por('button', 'VOLTAR AO JOGO', `${BOTAO};background:#2b3a42;color:#eef3f0;margin-top:20px`);
