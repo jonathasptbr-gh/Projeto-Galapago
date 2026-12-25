@@ -34,8 +34,8 @@ import type { EdicaoRelevo } from './sim/mapa/edicao_relevo';
 import { craterasDoChunk } from './sim/flora_plano';
 import { quadrosDaMataNoChunk } from './sim/mapa/mancha_contato';
 import { etapasPintura } from './estilo_pintura';
-import { categoriaDe, type Categoria } from './visibilidade';
-import { foraDaSombra, gramaDaFrente, gramaRecortada, opacosAntesDaGrama } from './visibilidade_etapas';
+import { categoriaDe, CATEGORIAS, type Categoria } from './visibilidade';
+import { foraDaSombra } from './visibilidade_etapas';
 import type { PerfilQualidade } from './qualidade';
 import type { Pipeline } from './render';
 import { desenhosPorQuadro, INTERCALADO_PADRAO, OPCOES_PADRAO, RAJADA_PADRAO, TesteGpu, textoResultado, type EtapaGpu, type ItemTeste, type OpcoesTesteGpu } from './teste_gpu';
@@ -144,7 +144,7 @@ const CHAVES_OTIM = [
   'blocosSombra', 'cacheSombra', 'encaixeTexel', 'tesouraSombra', 'corteNaTesoura', 'contornoSombra', 'sombraIndexada', 'recorteFloraTela',
   'caixaSombraPelaTela', 'sombraD16', 'sombraFragmentoVazio', 'prepasseCartoes',
   'prepasseCopasT3', 'sombraPresaAoMundo', 'laminaMinima', 'cartaoAjustado', 'ordemOpacos', 'nitidezFinal',
-  'mediumpFragmento', 'sombraJunco', 'copaVentoNoVertice', 'copaSombraCincoAmostras', 'copaSombraCincoEmTudo', 'campoVentoArvores',
+  'mediumpFragmento', 'sombraJunco', 'copaVentoNoVertice', 'campoVentoArvores',
 ] as const;
 
 /** Esconde os objetos da cena que `filtro` aceita; o desfazer devolve o `visible` de cada um. */
@@ -156,6 +156,22 @@ function esconder(cena: THREE.Object3D, filtro: (o: THREE.Object3D) => boolean):
   for (const [o] of achados) o.visible = false;
   return () => {
     for (const [o, v] of achados) o.visible = v;
+  };
+}
+
+/** Nada da cena se desenha. O material também se apaga (o domo do céu religa o próprio `visible` a cada quadro), e a faixa do junco sai pela chave dela, a única que a esconde. */
+function esconderTudo(cena: THREE.Object3D): () => void {
+  const desenha = (o: THREE.Object3D): o is THREE.Mesh => 'material' in o;
+  const mats = new Set<THREE.Material>();
+  cena.traverse((o) => {
+    if (desenha(o)) for (const m of [o.material].flat()) if (m.visible) mats.add(m);
+  });
+  const volta = esconder(cena, desenha), junco = trocarOtim({ sombraJunco: false });
+  for (const m of mats) m.visible = false;
+  return () => {
+    for (const m of mats) m.visible = true;
+    junco();
+    volta();
   };
 }
 
@@ -332,50 +348,6 @@ function etapasDaAgua(ctx: ContextoTesteGpu): EtapaGpu[] {
 }
 
 /**
- * AC20 (censo de visibilidade): o que o quadro desenha e não
- * aparece. Cada etapa troca, só no bloco dela, a ordem, o subconjunto de
- * instâncias, o `renderOrder` ou o `castShadow` (`visibilidade_etapas.ts`):
- * nenhum programa novo e nada fica ligado no jogo. Negativo = quanto a
- * proposta pouparia; as de sombra marcadas "teto" tiram também a parte que
- * aparece (o estudo diz quanto dela fica escondida).
- */
-function etapasVisibilidade(ctx: ContextoTesteGpu): EtapaGpu[] {
-  const { cena } = ctx;
-  return [
-    {
-      id: 'vis-grama-recorte',
-      rotulo: 'grama só com as instâncias na vista (recorte por instância, AC20)',
-      aplicar: () => gramaRecortada(cena, ctx.camera()),
-    },
-    {
-      id: 'vis-grama-frente',
-      rotulo: 'grama da frente para trás em cada malha (AC20)',
-      aplicar: () => gramaDaFrente(cena, ctx.camera()),
-    },
-    {
-      id: 'vis-opacos-antes-da-grama',
-      rotulo: 'plantas, troncos, bichos e o pré-passe das copas antes do da grama (AC20)',
-      aplicar: () => opacosAntesDaGrama(cena),
-    },
-    {
-      id: 'vis-sombra-sem-troncos',
-      rotulo: 'troncos e galhos fora do mapa de sombra (teto, AC20)',
-      aplicar: semBlocos(() => foraDaSombra(cena, ['troncos'])),
-    },
-    {
-      id: 'vis-sombra-sem-plantas',
-      rotulo: 'plantas baixas fora do mapa de sombra (teto do FL1b, AC20)',
-      aplicar: semBlocos(() => foraDaSombra(cena, ['plantas', 'rochas'])),
-    },
-    {
-      id: 'vis-sombra-sem-chao',
-      rotulo: 'chão que faz sombra fora do mapa de sombra (teto, AC20)',
-      aplicar: () => foraDaSombra(cena, ['chao']),
-    },
-  ];
-}
-
-/**
  * As etapas da qualidade atual, na ordem do teste. A primeira metade é a
  * sombra e o que está no chão; a segunda, céu, pós e resolução.
  */
@@ -383,21 +355,47 @@ export function etapasDoJogo(ctx: ContextoTesteGpu): EtapaGpu[] {
   const { pipeline, cena } = ctx;
   const perfil = ctx.perfil();
   const sombraMapa = perfil.sombraMapa;
+  /** O mapa de sombra fica o do último quadro: nem o passe, nem o remendo do lobo. */
+  const semPasseDeSombra = (): (() => void) => {
+    const mapa = pipeline.renderer.shadowMap;
+    const auto = mapa.autoUpdate;
+    mapa.autoUpdate = false;
+    mapa.needsUpdate = false;
+    return () => {
+      mapa.autoUpdate = auto;
+      mapa.needsUpdate = true;
+      ctx.invalidarSombra('teste_gpu');
+    };
+  };
   const etapas: EtapaGpu[] = [
+    {
+      // Nenhum desenho na cena nem na sombra. O `ms` dela é o que não tem dono: a espera da medida, a troca de alvos e os passes de tela inteira.
+      id: 'quadro-vazio',
+      rotulo: 'a cena inteira (sobram os passes de tela e a espera)',
+      aplicar: () => {
+        const sombra = semPasseDeSombra();
+        const volta = esconderTudo(cena);
+        return () => {
+          volta();
+          sombra();
+        };
+      },
+    },
     {
       id: 'sombra',
       rotulo: 'sombra do sol (passe inteiro)',
-      aplicar: () => {
-        const mapa = pipeline.renderer.shadowMap;
-        const auto = mapa.autoUpdate;
-        mapa.autoUpdate = false;
-        mapa.needsUpdate = false;
-        return () => {
-          mapa.autoUpdate = auto;
-          mapa.needsUpdate = true;
-          ctx.invalidarSombra('teste_gpu');
-        };
-      },
+      aplicar: semPasseDeSombra,
+    },
+    {
+      // O mapa ainda se limpa, se grava e recebe o lobo: `sombra` menos esta é o custo fixo do mapa.
+      id: 'sombra-objetos',
+      rotulo: 'sombra: tudo o que projeta, menos o lobo (o mapa continua)',
+      aplicar: semBlocos(() => foraDaSombra(cena, CATEGORIAS.filter((c) => c !== 'lobo'))),
+    },
+    {
+      id: 'sombra-lobo',
+      rotulo: 'sombra: o remendo do lobo no mapa guardado',
+      aplicar: () => foraDaSombra(cena, ['lobo']),
     },
   ];
   /** Troca o mapa (tamanho e profundidade) pelo bloco; o desfazer devolve o de antes. */
@@ -560,19 +558,6 @@ export function etapasDoJogo(ctx: ContextoTesteGpu): EtapaGpu[] {
       aplicar: () => trocarOtim({ campoVentoArvores: false }),
     },
     {
-      // AC14: a copa T3 lê a sombra com 1 amostra (a grama já lê assim, D-L5),
-      // não as 5 do PCF. Negativo = quanto a amostra única pouparia.
-      id: 'copas-sombra-1-amostra',
-      rotulo: 'copas recebendo a sombra com 1 amostra (AC14)',
-      aplicar: () => trocarOtim({ copaSombraCincoAmostras: false }),
-    },
-    {
-      // DS1: 2 amostras, e as outras 3 só na borda da sombra. Negativo = quanto isso pouparia.
-      id: 'copas-sombra-so-na-borda',
-      rotulo: 'copas recebendo a sombra com 5 amostras só na borda (DS1)',
-      aplicar: () => trocarOtim({ copaSombraCincoEmTudo: false }),
-    },
-    {
       // AC8: o bloco DESLIGA a ordem dos opacos (volta a ordem do three:
       // material e distância). Nenhum programa novo. Negativo = quanto a ordem poupa.
       id: 'opacos-sem-ordem',
@@ -664,10 +649,10 @@ export function etapasDoJogo(ctx: ContextoTesteGpu): EtapaGpu[] {
       aplicar: () => esconderCategoria(cena, 'chao-pedras'),
     },
     {
-      // R32: os cartões de folha seca; fora do outono e do inverno, nada.
-      id: 'folhas-chao',
-      rotulo: 'folhas no chão (R32; no outono)',
-      aplicar: () => esconderCategoria(cena, 'folhas-chao'),
+      // As lajes assentadas da serra e do pé da montanha (cor e sombra).
+      id: 'lajes',
+      rotulo: 'lajes assentadas no chão',
+      aplicar: () => esconder(cena, (o) => o.name.startsWith('lajes:')),
     },
     {
       // As rochas todas, soltas e da montanha (cor e sombra).
@@ -688,7 +673,7 @@ export function etapasDoJogo(ctx: ContextoTesteGpu): EtapaGpu[] {
     },
     {
       id: 'moitas',
-      rotulo: 'junco, ciperácea e nenúfar',
+      rotulo: 'beira da água: moita, junco, ciperácea e nenúfar',
       aplicar: () => esconderCategoria(cena, 'moitas'),
     },
     {
@@ -722,6 +707,12 @@ export function etapasDoJogo(ctx: ContextoTesteGpu): EtapaGpu[] {
       rotulo: 'chão e relevo',
       aplicar: () => esconderCategoria(cena, 'chao'),
     },
+    {
+      // Só a casca por cima do chão: neve, trilha nela e lama da beira.
+      id: 'relevo',
+      rotulo: 'casca do relevo (lama da beira e neve)',
+      aplicar: () => esconder(cena, (o) => o.name === 'relevo'),
+    },
     ...Object.entries(PARTES_DO_CHAO).map(([parte, { rotulo }]): EtapaGpu => ({ id: `chao-sem-${parte}`, rotulo: `chão: sem ${rotulo}`, aplicar: () => chaoSem(cena, parte) })),
     {
       id: 'ceu',
@@ -752,6 +743,21 @@ export function etapasDoJogo(ctx: ContextoTesteGpu): EtapaGpu[] {
       porQuadro: () => {
         pipeline.uniforms.uNevoaForca.value = 0;
         pipeline.uniforms.uBrumaForca.value = 0;
+      },
+    },
+    {
+      // A cena vai crua para a tela: o que o passe final inteiro custa além de copiar.
+      id: 'passe-final',
+      rotulo: 'passe final (antisserrilhado, nitidez, névoa e cor)',
+      aplicar: () => pipeline.passeFinalCru(),
+    },
+    {
+      id: 'fxaa',
+      rotulo: 'antisserrilhado do passe final (FXAA)',
+      aplicar: () => {
+        const p = ctx.perfil();
+        pipeline.setQualidade(p.feixes, p.tiltShift, false);
+        return () => pipeline.setQualidade(p.feixes, p.tiltShift, p.fxaa);
       },
     },
     {
@@ -803,7 +809,6 @@ export function etapasDoJogo(ctx: ContextoTesteGpu): EtapaGpu[] {
     { id: 'zoom-perto', rotulo: 'zoom mais perto (ortográfica)', aplicar: () => ctx.chegarPerto(false) },
     { id: 'camera-proxima', rotulo: 'CÂMERA PRÓXIMA (zoom mais perto, perspectiva)', aplicar: () => ctx.chegarPerto(true) },
   );
-  etapas.push(...etapasVisibilidade(ctx));
   etapas.push(...etapasPintura(pipeline));
   for (const dpr of [1.5, 1]) {
     if (pipeline.dpr <= dpr) continue;

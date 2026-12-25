@@ -214,7 +214,7 @@ Onde não há gramado, o chão da [montanha](mundo.md#montanha) é rocha firme c
 - **Pedra jogada** (`PedrasSoltas`): cada pata que toca o chão joga cascalho para **trás** do passo, com pouca abertura (`ABRE`). É um chute seco: sai rápido, dá até `QUIQUES` quiques, o atrito (`ATRITO`) a para em cerca de 1 s, até na encosta, e ela fica onde parou até sumir (`VIDA_SOLTA`).
   - Correndo, muitas e longe; andando, quase nenhuma; parada, nada. A destacada sai às vezes e anda pouco (`DESTACADA`). A que já estava no chão sob a pata é jogada de novo. No máximo `MAX_SOLTAS`, numa malha só.
 - **Deslizamento:** subindo encosta solta (`CEDE`), de tempos em tempos poucas pedras miúdas (`PEDRAS_DESLIZE`) escorrem morro abaixo, e o passo perde até `ATRASO_DESLIZE` por `DURA_DESLIZE` s. Não derruba, não prende e não acontece descendo.
-- **Custo:** dois trechos de cartões, uma malha de pedras e uma de lajes por chunk; categoria e etapa `chao-pedras` no TESTE DE GPU. Os programas compilam no boot (`pedrasDeAquecer`).
+- **Custo:** dois trechos de cartões, uma malha de pedras e uma de lajes por chunk; etapas `chao-pedras` e `lajes` no TESTE DE GPU. Os programas compilam no boot (`pedrasDeAquecer`).
 
 ## Trabalho que o quadro não faz
 

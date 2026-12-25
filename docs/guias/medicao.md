@@ -51,10 +51,10 @@ A lista de etapas é `etapasDoJogo` ([`teste_gpu_jogo.ts`](../../web/src/teste_g
 - **Sinal:** no registro, `dif_ms` é referência − etapa: positivo é o custo do que a etapa tira, negativo é o que a otimização desligada poupa. A tabela do painel mostra a diferença e a faixa com o sinal trocado (quanto o quadro muda).
 
 **Etapa nova:** `id`, rótulo e `aplicar`, que devolve o desfazer de tudo o que mexeu. Chave que ela troca entra em `CHAVES_OTIM`; categoria inteira se esconde por `categoriaDe`.
+`quadro-vazio` tira a cena e a sombra: o `ms` dela é a espera da medida mais os passes de tela inteira. A `dif_ms` menos a soma das partes, com as de rodadas anteriores, é mais ou menos o que está sem dono.
+`sombra` menos `sombra-objetos` é o custo fixo do mapa: limpar, gravar e receber o lobo.
 Etapa que esconde flora ou a tira da sombra vai dentro de `semBlocos`: os blocos de sombra continuariam a projetá-la. O contraste da criatura é cor pintada no material dela: a etapa `lobo` o mede junto.
-As `chao-sem-*` cortam o texto do shader pronto (`PARTES_DO_CHAO`; `ds17_etapas.test.ts` reprova o corte que sumiu dele). O programa que a etapa muda compila no aquecimento. O e2e lê a lista do jogo: etapa nova não mexe nele.
-
-Ficam de fora o passe final em si (tirá-lo quebra a imagem), a copa T3 contra a do estilo (troca de material) e a sombra de cada objeto (há por categoria).
+As `chao-sem-*` cortam o texto do shader pronto (`PARTES_DO_CHAO`; `ds17_etapas.test.ts` reprova o corte que sumiu dele). O programa que a etapa muda compila no aquecimento. O e2e lê a lista do jogo. Fora: a copa T3 contra a do estilo (troca de material) e a sombra de cada objeto.
 
 ## Mapa de testes
 
@@ -141,7 +141,7 @@ Conta o que o quadro desenha e não aparece: fragmentos pintados e escondidos po
 
 - `__GALAPAGO__.visibilidade` tem `tela`, `instancias`, `sombra` e `variante`. Para as estações do mapa de testes: `node bench/visibilidade_censo.mjs` em `web/`, depois do build.
 - `categoriaDe` é a tabela única de categorias, pelo nome do objeto: serve ao censo, ao TESTE DE GPU e ao `?perf=1`. Objeto novo precisa cair nela.
-- As etapas `vis-*` só medem. **Recusados, sem ganho acima do ruído:** na sombra, recortar planta baixa e rocha ou tirar o tronco de dentro da copa; grama da frente para trás; opacos antes do pré-passe da grama. Não desenhar bicho fora da vista quase não poupa processador.
+- **Recusados, sem ganho acima do ruído:** na sombra, recortar planta baixa e rocha ou tirar o tronco de dentro da copa; grama da frente para trás; opacos antes do pré-passe da grama. Não desenhar bicho fora da vista quase não poupa processador.
 
 ## Chaves de desempenho
 
@@ -157,4 +157,4 @@ A que nasce desligada, ou é escolha visual, diz no comentário o que espera: `[
 | `laminaMinima`, `cartaoAjustado`, `ordemOpacos`, `mediumpFragmento` | ligadas | só etapa |
 | `prepasseCartoes`, `prepasseCopasT3`, `recorteFloraTela`, `nitidezFinal` | ligadas | só etapa |
 | `floraIndexadaTela` | ligada | medir com `tools/captura/id_triangulos.mjs` |
-| `copaVentoNoVertice`, `campoVentoArvores`, `copaSombraCincoAmostras`, `copaSombraCincoEmTudo`, `sombraJunco` | ligadas | só medição: a etapa as desliga |
+| `copaVentoNoVertice`, `campoVentoArvores`, `sombraJunco` | ligadas | só medição: a etapa as desliga |
