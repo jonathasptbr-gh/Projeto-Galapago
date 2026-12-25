@@ -38,9 +38,9 @@ Foto no contêiner: /root/.claude/uploads/746227b0-1593-515c-881a-eac5a62e9bc4/3
 ### F8 · 2026-12-25 · retoque · interface, giro da câmera · repassado (2026-12-25)
 "Também pode remover a barra do topo que permite o giro da câmera. O padrão virou os dois dedos na tela, seja movendo os dois dedos, ou seja movendo o segundo dedo durante uma caminhada."
 
-### F9 · 2026-12-25 · retoque · vento visível · novo
+### F9 · 2026-12-25 · retoque · vento visível · repassado (2026-12-25)
 "Os ventos, de tempestades e afins, possuem dois modelos distintos, os mais parecidos com uma névoa e um que parece uma linha. Vamos remover a linha, e deixar ligeiramente mais transparente ainda a névoa."
 Complemento (mesmo dia): "Isso vale também para os ventos do pulo, que devem ser apenas a versão de névoa mais transparente."
 
-### F10 · 2026-12-25 · retoque · folhas levadas pelo vento · novo
+### F10 · 2026-12-25 · retoque · folhas levadas pelo vento · repassado (2026-12-25)
 "As folhas que são levadas pelo vento ambiente, de ventanias e temporais, estão sendo levadas em ondas, como uma linha empurrada, mas elas devem ser mais dispersas e de velocidades e posições diferentes no trajeto, sem uma ordem visual além da direção em que estão indo seguindo o vento."
