@@ -167,6 +167,42 @@ describe('DS18: a casca sem neve nem chuva só desenha a lama da beira', () => {
     subir(Uint8Array.of(255, 0, 0, 0));
     expect(noDesenho()).toBe(total);
   });
+
+  it('DS31: molhado longe do chunk não o faz desenhar tudo; encostado nele, dentro dele ou com a janela andando, faz', () => {
+    // Janela de 5 × 5 chunks, 2 texels por unidade; o chunk (9, -5) fica no meio.
+    const LADO = 160, dados = new Uint8Array(LADO * LADO * 4), origem = new THREE.Vector2(7 * 16, -7 * 16);
+    const chao = { tSplat: { value: new THREE.DataTexture(dados, LADO, LADO) }, uChaoOrigem: { value: origem }, uChaoTam: { value: new THREE.Vector2(80, 80) } };
+    const mat = criarMaterialRelevo(chao, superficieJson), subir = mat.userData.atualizarCasca as (t: Uint8Array) => void;
+    const base = geometriaTerrenoRelevo(gerarChunkRelevo(9, -5, 42));
+    base.computeBoundingBox();
+    const { min, max } = base.boundingBox!;
+    expect([min.x, max.x, min.z, max.z]).toEqual([144, 160, -80, -64]);
+    const { mesh } = criarRelevo(new THREE.Mesh(base, new THREE.MeshLambertMaterial()), chao, superficieJson, undefined, mat), total = base.index!.count;
+    const inteira = (): boolean => {
+      mesh.onBeforeRender(null as never, null as never, null as never, null as never, null as never, null as never);
+      const n = Math.min(total, base.drawRange.count);
+      mesh.onAfterRender(null as never, null as never, null as never, null as never, null as never, null as never);
+      return n === total;
+    };
+    // O chunk ocupa os texels 64 a 95 nos dois eixos.
+    const molhar = (x: number, z: number, canal: number): boolean => {
+      dados.fill(0);
+      dados[(z * LADO + x) * 4 + canal] = 255;
+      subir(dados);
+      return inteira();
+    };
+    for (const canal of [0, 1]) {
+      for (const [x, z] of [[0, 0], [159, 80], [80, 0], [48, 80], [80, 112]]) expect(molhar(x, z, canal), `${x},${z}`).toBe(false);
+      for (const [x, z] of [[64, 64], [95, 95], [80, 80], [63, 80], [96, 80], [80, 60], [103, 80], [80, 103]]) expect(molhar(x, z, canal), `${x},${z}`).toBe(true);
+    }
+    // A janela anda sem o splat subir: o texel molhado passa para baixo do chunk.
+    expect(molhar(16, 80, 1)).toBe(false);
+    origem.x += 24;
+    expect(inteira()).toBe(true);
+    // Fora da janela vale a borda, como na textura.
+    origem.set(144 + 40, -7 * 16);
+    expect(molhar(0, 80, 1)).toBe(true);
+  });
 });
 
 describe('a faixa do junco', () => {
