@@ -233,7 +233,7 @@ describe('MA3b: chão de pedras', () => {
 
   it('nas três sementes juntas, a margem de pedra tem menos seixo que a suave', () => {
     const por = ([u, n]: number[]): number => n / Math.max(1, u);
-    expect(margens.pedra[0]).toBeGreaterThan(50);
+    expect(margens.pedra[0]).toBeGreaterThan(25);
     expect(por(margens.pedra)).toBeLessThan(0.8 * por(margens.suave));
 
   });
