@@ -3,6 +3,7 @@
  * caem dela, onde cada um toca a pedra e o poço, e a malha que os desenha. Quem
  * muda o caminho da água muda só `tracoDaQueda`. Puro; o Worker o faz por chunk.
  */
+import { distAoSegmento } from '../rng';
 import { sal } from './campo';
 import { COM_DEGRAUS } from './blocos_queda';
 import { cachoeirasNaArea, type Cachoeira } from './cachoeiras';
@@ -51,6 +52,8 @@ const VENCE = 0.25;
 /** Duas colunas vizinhas a mais que isto (u) uma da outra se separam: a pedra partiu a folha. E até que distância (u) se procura onde. */
 const ROMPE = 0.4;
 const RASGO = 0.05;
+/** Quantas linhas uma coluna pode vir atrasada da vizinha no mesmo caminho. */
+const ATRASO = 2;
 /** Quanto (u) além do rasgo a folha já se desfia. */
 const DESFIA = 0.15;
 /** Quanto (u) a pedra pode passar da folha entre duas colunas antes de nascer outra no meio, e quantas a folha tem no máximo. */
@@ -78,6 +81,16 @@ function noPasso(c: Pick<Caminho, 'passos'>, u: number): Passo {
   while (b - a > 1) { const m = (a + b) >> 1; if (c.passos[m].u <= u) a = m; else b = m; }
   const p = c.passos[a], q = c.passos[b], k = clamp01((u - p.u) / (q.u - p.u || 1)), e = (de: number, ate: number): number => de + (ate - de) * k;
   return { ao: e(p.ao, q.ao), l: e(p.l, q.l), y: e(p.y, q.y), t: e(p.t, q.t), vx: e(p.vx, q.vx), vy: e(p.vy, q.vy), pedra: k < 0.5 ? p.pedra : q.pedra, u };
+}
+/** Quanto (u) o ponto `j` de `a` (ao, y, lado de cada um) está do caminho `b`, a até `perto` pontos dali: quem vem pelo mesmo caminho, só atrasado, não se separou. */
+function doCaminho(a: Float64Array, b: Float64Array, j: number, perto: number): number {
+  const i = Math.min(3 * j, a.length - 3);
+  let d = Infinity;
+  for (let k = Math.max(0, j - perto); k < j + perto; k++) {
+    const q = Math.min(3 * k, b.length - 3), r = Math.min(q + 3, b.length - 3);
+    d = Math.min(d, distAoSegmento(a[i], a[i + 1], b[q], b[q + 1], b[r], b[r + 1]));
+  }
+  return d;
 }
 /** A lâmina sobre a soleira: plana, dobra até a quina e, além dela, já cai. */
 const naDobra = (ao: number, q: { ao: number; y: number }, topo: number): number => topo + 0.03 - (topo + 0.03 - q.y) * Math.max(0, (ao - q.ao) / DOBRA_DE + 1) ** 2;
@@ -110,10 +123,10 @@ export function tracoDaQueda(q: Cachoeira, semente: number): TracoDaQueda | null
   };
 
   // Onde o rio passa apertado, um fio só, grosso, que sai longe da pedra, e um véu mais aberto por fora dele. A média abre-se
-  // em dois fios largos, um para cada lado dos degraus, e um fino; a pequena cai inteira.
+  // em dois fios largos, um para cada lado dos degraus, e um fino, devagar, para bater neles e não passar pela frente; a pequena cai inteira.
   const e = h(0) < 0.5 ? -1 : 1, partes: { a: number; meia0: number; meia1: number; v0: number; volume: number; veu?: true }[] = q.aperta
     ? [{ a: 0, meia0: w, meia1: 1.32 * w, v0: 2.1, volume: 1 }, { a: 0, meia0: 0.83 * w, meia1: 1.7 * w, v0: 2.35, volume: 1.2, veu: true }]
-    : q.alto >= COM_DEGRAUS ? [{ a: e * 0.36 * w, meia0: 0.4 * w, meia1: 0.46 * w, v0: 1.2, volume: 0.8 }, { a: -e * 0.64 * w, meia0: 0.33 * w, meia1: 0.37 * w, v0: 1.2, volume: 0.8 }, { a: -e * 0.2 * w, meia0: 0.15 * w, meia1: 0.2 * w, v0: 1.35, volume: 0.6 }]
+    : q.alto >= COM_DEGRAUS ? [{ a: e * 0.36 * w, meia0: 0.4 * w, meia1: 0.46 * w, v0: 0.85, volume: 0.8 }, { a: -e * 0.64 * w, meia0: 0.33 * w, meia1: 0.37 * w, v0: 0.85, volume: 0.8 }, { a: -e * 0.2 * w, meia0: 0.15 * w, meia1: 0.2 * w, v0: 0.85, volume: 0.6 }]
     : [{ a: 0, meia0: w, meia1: 0.96 * w, v0: 1.25, volume: 0.35 + 0.1 * alto }];
   // Dali em diante, sobre uma pedra do rio, a água já não é da queda.
   const acaba = 3 + 0.35 * alto;
@@ -176,10 +189,10 @@ export function tracoDaQueda(q: Cachoeira, semente: number): TracoDaQueda | null
     for (let j = 0; j < n; j++) { const k = noPasso({ passos }, 0.5 * passo * j); amostra.set([k.ao, k.y, k.l], 3 * j); }
     return { v, passos, bate, noPoco: y < baixo + 0.25, amostra };
   };
-  /** O mais que (u) duas colunas se afastam, na mesma altura do caminho. */
+  /** O mais que (u) uma coluna se afasta do caminho da outra. */
   const longe = ({ amostra: a }: Caminho, { amostra: b }: Caminho): number => {
     let d = 0;
-    for (let i = 0; i < Math.max(a.length, b.length); i += 3) { const p = Math.min(i, a.length - 3), k = Math.min(i, b.length - 3); d = Math.max(d, Math.hypot(a[p] - b[k], a[p + 1] - b[k + 1])); }
+    for (let j = 0; 3 * j < Math.max(a.length, b.length); j++) d = Math.max(d, doCaminho(a, b, j, 2 * ATRASO), doCaminho(b, a, j, 2 * ATRASO));
     return d;
   };
   /** Quanto (u) a pedra passa da folha a meio caminho das duas colunas, onde ela está inteira. */
@@ -208,7 +221,8 @@ export function tracoDaQueda(q: Cachoeira, semente: number): TracoDaQueda | null
       }
       return us.map((u) => noPasso(c, u));
     });
-    const rasgo = nas.slice(1).map((b, i) => b.map((k, j) => (cols[i + 1].v - cols[i].v) * largo <= 2 * RASGO && Math.hypot(k.ao - nas[i][j].ao, k.y - nas[i][j].y) > ROMPE / 2));
+    const planas = nas.map((c) => Float64Array.from(c.flatMap((k) => [k.ao, k.y, k.l])));
+    const rasgo = nas.slice(1).map((b, i) => b.map((_, j) => (cols[i + 1].v - cols[i].v) * largo <= 2 * RASGO && Math.max(doCaminho(planas[i], planas[i + 1], j, ATRASO), doCaminho(planas[i + 1], planas[i], j, ATRASO)) > ROMPE / 2));
     // A beira some já uma linha antes e uma depois do rasgo: o que falta não deixa quina.
     const some = rasgo.map((c) => c.map((r, j) => r || c[j - 1] || c[j + 1]));
     return {

@@ -129,11 +129,16 @@ describe.each(SEMENTES)('R48: a cachoeira a prumo (semente %i)', (s) => {
         }
       }
       expect(dentro / area, onde).toBeLessThan(0.05);
-      expect(fundo, onde).toBeLessThan(0.25);
+      expect(fundo, onde).toBeLessThan(0.35);
       for (const { lado, ao, y } of t.labio) {
         const em = (d: number): number => alto(x + dx * d - dz * lado, z + dz * d + dx * lado);
         bordas++;
         if (em(ao + 0.03) < t.topo - 0.45 && y - em(ao - 0.12) < 0.35) naLaje++;
+      }
+      if (q.alto >= COM_DEGRAUS && !q.aperta) {
+        // Pela largura dos dois fios largos: a água quebra nos degraus, não passa pela frente deles.
+        const bate = t.fios.slice(0, 2).flatMap(({ colunas: c }) => c.map(({ pontos }, i) => (pontos.some((p) => p.pedra) ? (c[Math.min(c.length - 1, i + 1)].v - c[Math.max(0, i - 1)].v) / 8 : 0)));
+        expect(bate.reduce((d, v) => d + v, 0), onde).toBeGreaterThan(0.6);
       }
       for (const b of t.batidas) if (!b.noPoco) {
         degraus++;
