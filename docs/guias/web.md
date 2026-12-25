@@ -110,10 +110,11 @@ Os **lentos** não seguram o site: são os outros, em [`lentos.yml`](../../.gith
 
 ## Boot
 
-Arquivos: `preparo_boot.ts`, `aquecer_boot.ts`, `aquecer_programas.ts`, `aquecer_troca.ts`, `malhas_vazias.ts`
+Arquivos: `preparo_boot.ts`, `janela_guardada.ts`, `aquecer_boot.ts`, `aquecer_programas.ts`, `aquecer_troca.ts`, `malhas_vazias.ts`
 
-1. A [abertura](mundo.md#semente-e-abertura) decide a semente; o asset da flora carrega e o resumo dele vai ao Worker.
-2. O Worker prepara os 25 chunks (`pedirPreparoDoBoot`) enquanto a thread principal gera mapa, `Mundo`, superfície, água e fogo e faz as geometrias da flora.
+1. A [abertura](mundo.md#semente-e-abertura) decide a semente. Com a tela da semente à vista, `adiantarAbertura` já busca a flora e o lobo e pede o mundo da semente escrita nela; quem entra noutro mundo larga esse pedido.
+2. O Worker faz o mapa (`pedirPreparoDoBoot`), que a thread principal adota, e, com o resumo do asset da flora, os 25 chunks. Enquanto isso, ela faz `Mundo`, superfície, água, fogo e as geometrias da flora.
+   O mapa e os chunks ficam guardados no aparelho (`janela_guardada`, IndexedDB, `TETO_JANELAS`): quem volta ao mesmo canto os lê, e o Worker só se aquece (`workerMs: 0`). A chave tem o hash do arquivo do Worker, semente, canto, selos e flora. É cálculo, não save: vale no ensaio; no dev, não.
 3. A cena só monta as malhas, em fatias (`FATIA_BOOT_MS`). O mesmo Worker segue vivo no streaming, já quente.
 4. Sem Worker, com erro ou sem resposta em `LIMITE_BOOT_MS`, a thread principal faz tudo.
 5. Dois desenhos de aquecimento, atrás da tela de carregamento, compilam os programas e sobem a janela inteira à GPU; a leitura de 1 pixel espera a GPU acabar. A tela sai no 2º quadro do laço.
@@ -134,15 +135,14 @@ Dado da abertura se pede por `baixarJson`, `baixarComprimido` ou `comTentativas`
 
 ### Armadilhas do boot
 
-- Dividir a janela entre dois ou três Workers fica mais lento: cada um refaz o mapa e as bacias a frio.
-- O carimbo do `requestAnimationFrame` do 1º quadro é o do quadro agendado durante a última tarefa do boot: medir a partir dele soma o fim do boot. Os quadros atrás da tela vão para `abertura` no registro.
+- Dividir a janela entre dois ou três Workers fica mais lento: cada um refaz o mapa e as bacias a frio. O carimbo do `requestAnimationFrame` do 1º quadro é o do quadro agendado durante a última tarefa do boot: medir a partir dele soma o fim do boot. Os quadros atrás da tela vão para `abertura` no registro.
 
 ## Preferências e save
 
 Arquivos: `armazenamento.ts`, `arquivos.ts`, `dono_do_save.ts`
 
 - Todo acesso a `localStorage` passa por [`armazenamento.ts`](../../web/src/armazenamento.ts): o navegador pode recusar já na leitura do objeto. Sem armazenamento, o jogo abre e a escolha vale só na visita.
-- No mundo de ensaio (`?ensaio=1`) nada é gravado nem apagado. Escolha visual do jogador se lê por `lerEscolhaDoJogador`, que lá devolve o padrão.
+- No mundo de ensaio (`?ensaio=1`) nenhuma preferência nem save é gravado ou apagado, e ele abre já na janela da primeira estação. Escolha visual do jogador se lê por `lerEscolhaDoJogador`, que lá devolve o padrão.
 - O que é save: [edições do relevo](mundo.md#edições-do-relevo-e-save) e [vida da criatura](criatura.md). O resto é preferência, com prefixo `galapago-`.
 - **Duas abas:** só grava o save a última que entrou no mundo à vista ([`dono_do_save.ts`](../../web/src/dono_do_save.ts)); a outra para de gravar e recarrega ao voltar à frente ou ao ser tocada. A aberta em segundo plano espera ser vista para entrar.
 - Dado e modelo de `public/` se pedem por `urlDoArquivo`, que põe o `?v=<hash>` da versão.
