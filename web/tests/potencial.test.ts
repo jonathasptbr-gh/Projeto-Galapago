@@ -97,17 +97,17 @@ describe('o potencial não contradiz a tela', () => {
 
 describe('a CPU do desenho', () => {
   /** `n` desenhos em que a etapa `e` leva `ms` e as outras 1. */
-  const serie = (n: number, e: number, ms: number): number[] => Array.from({ length: n * 7 }, (_, i) => (i % 7 === e ? ms : 1));
+  const serie = (n: number, e: number, ms: number): number[] => Array.from({ length: n * 8 }, (_, i) => (i % 8 === e ? ms : 1));
 
   it('as etapas somam a média, e a mediana não segue o quadro que engasgou', () => {
-    const r = resumirRegime([...serie(4, 3, 4), ...serie(1, 3, 104)])!;
-    expect(r).toMatchObject({ desenhos: 5, ms: 10, media_ms: 30 });
-    expect(r.etapas).toEqual({ matrizes: 1, cortes: 1, percurso: 1, sombra: 24, cena: 1, agua: 1, pos: 1 });
+    const r = resumirRegime([...serie(4, 4, 4), ...serie(1, 4, 104)])!;
+    expect(r).toMatchObject({ desenhos: 5, ms: 11, media_ms: 31 });
+    expect(r.etapas).toEqual({ espelho: 1, matrizes: 1, cortes: 1, percurso: 1, sombra: 24, cena: 1, agua: 1, pos: 1 });
     expect(resumirRegime([])).toBeNull();
   });
 
   it('separa o relógio (no ritmo contra sem pausa) do que o GL soma ao JS', () => {
-    const de = (ms: number): RegimeCpu | null => resumirRegime(serie(3, 4, ms - 6));
+    const de = (ms: number): RegimeCpu | null => resumirRegime(serie(3, 5, ms - 7));
     expect(lerRegimes({ no_ritmo: de(20), seguidos: de(10), vazio_no_ritmo: de(16), vazio_seguidos: de(8) }))
       .toEqual({ relogio_x: 2, relogio_js_x: 2, gl_seguidos_ms: 2, gl_no_ritmo_ms: 4 });
     expect(lerRegimes({ no_ritmo: de(20), seguidos: null, vazio_no_ritmo: null, vazio_seguidos: null }))

@@ -27,7 +27,7 @@ function jogo() {
   const porDentro = (): void => { t += 16; mapa.render([], outra); cena.onBeforeRender(...([] as unknown as Parameters<typeof cena.onBeforeRender>)); };
   agua.onBeforeRender = porDentro;
   const pipeline = {
-    cronometro: { nome: 'relógio da GPU' }, medida: null as Pipeline['medida'],
+    cronometro: { nome: 'relógio da GPU' }, medida: null as Pipeline['medida'], antesDaCena: leva(256),
     renderer: {
       shadowMap: mapa, getContext: () => gl, resetState: () => { conta.reset++; },
       info: { programs: [{ getUniforms: () => ({ seq: [{ cache }, { seq: [{ cache: fundo }] }] }) }] },
@@ -35,7 +35,9 @@ function jogo() {
     render() {
       this.medida?.abrir();
       const antes = conta.desenhos, x = [] as unknown as Parameters<typeof cena.onBeforeRender>;
-      t += 1;
+      t += 0.5;
+      this.antesDaCena();
+      t += 0.5;
       cena.onBeforeRender(...x);
       t += 4;
       mapa.render([], cena);
@@ -52,26 +54,26 @@ function jogo() {
     },
   };
   const medida = new MedidaCpu({ pipeline: pipeline as unknown as Pipeline, cena, camera: () => new THREE.Camera(), invalidarSombra: () => conta.sombra++, esperarGpu: () => conta.espera++ });
-  const ganchos = [cena.onBeforeRender, cena.onAfterRender, agua.onBeforeRender, agua.onAfterRender, mapa.render, pipeline.cronometro];
+  const ganchos = [cena.onBeforeRender, cena.onAfterRender, agua.onBeforeRender, agua.onAfterRender, mapa.render, pipeline.cronometro, pipeline.antesDaCena];
   const intacto = (): void => {
-    expect([cena.onBeforeRender, cena.onAfterRender, agua.onBeforeRender, agua.onAfterRender, mapa.render, pipeline.cronometro]).toEqual(ganchos);
+    expect([cena.onBeforeRender, cena.onAfterRender, agua.onBeforeRender, agua.onAfterRender, mapa.render, pipeline.cronometro, pipeline.antesDaCena]).toEqual(ganchos);
     expect([pipeline.medida, Object.hasOwn(gl, 'uniform1f'), ouvintes.size]).toEqual([null, false, 0]);
   };
   return { medida, pipeline, conta, cache, fundo, ouvintes, intacto };
 }
-const ETAPAS = { matrizes: 1, cortes: 2.5, percurso: 4, sombra: 8, cena: 33, agua: 90, pos: 136 };
+const ETAPAS = { espelho: 256, matrizes: 1, cortes: 2.5, percurso: 4, sombra: 8, cena: 33, agua: 90, pos: 136 };
 
 it('cada parte do desenho cai na etapa dela, e o que a água desenha por dentro é da água', () => {
   const { medida, pipeline, intacto } = jogo();
   medida.ligarEtapas();
   medida.ligarEtapas();
-  for (const ms of [270, 280]) {
+  for (const ms of [525, 535]) {
     pipeline.render();
     medida.guardarQuadro(ms);
   }
   medida.parar();
   intacto();
-  expect(medida.resultado().jogo).toEqual({ desenhos: 2, ms: 274.5, media_ms: 274.5, etapas: ETAPAS, render_ms: 275 });
+  expect(medida.resultado().jogo).toEqual({ desenhos: 2, ms: 530.5, media_ms: 530.5, etapas: ETAPAS, render_ms: 530 });
   medida.zerar();
   expect(medida.resultado()).toMatchObject({ jogo: null, no_ritmo: null, chamadas_gl: null, passou_no_vazio: null, voltou_igual: null, erro: null });
 });
@@ -86,7 +88,7 @@ it('o quadro parado: um passo por quadro da tela, os regimes certos e tudo de vo
   intacto();
   const r = medida.resultado();
   // O primeiro de cada grupo e os `DESCARTE` de cada trecho não contam; o `uniform` de 1 ms some com o GL vazio.
-  expect([r.no_ritmo, r.seguidos, r.vazio_no_ritmo, r.vazio_seguidos].map((x) => [x!.desenhos, x!.ms, x!.etapas.cena])).toEqual([[3, 274.5, 33], [8, 274.5, 33], [3, 273.5, 32], [8, 273.5, 32]]);
+  expect([r.no_ritmo, r.seguidos, r.vazio_no_ritmo, r.vazio_seguidos].map((x) => [x!.desenhos, x!.ms, x!.etapas.cena])).toEqual([[3, 530.5, 33], [8, 530.5, 33], [3, 529.5, 32], [8, 529.5, 32]]);
   expect(r).toMatchObject({ relogio_x: 1, gl_seguidos_ms: 1, voltou_igual: true, erro: null, chamadas_gl: { quadros: 2, chamadas: 1, longas: 1, quais: { uniform1f: { vezes: 2, ms: 2 } } } });
   expect(conta).toMatchObject({ vazios: 7 + 10, espera: 4, reset: 2 });
   // O three não pode crer que o driver tem o que só o GL vazio recebeu.

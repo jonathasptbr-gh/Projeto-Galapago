@@ -12,7 +12,7 @@ import type { Pipeline } from './render';
 import { ETAPAS_DO_DESENHO, lerRegimes, resumirRegime, type LeituraCpu, type RegimeCpu, type RegimesCpu } from './sim/potencial';
 import { categoriaDe } from './visibilidade';
 
-const [MATRIZES, CORTES, PERCURSO, SOMBRA, CENA, AGUA, POS] = ETAPAS_DO_DESENHO.map((_, i) => i);
+const [ESPELHO, MATRIZES, CORTES, PERCURSO, SOMBRA, CENA, AGUA, POS] = ETAPAS_DO_DESENHO.map((_, i) => i);
 
 export interface ContextoMedidaCpu {
   pipeline: Pipeline;
@@ -75,7 +75,7 @@ export class MedidaCpu {
   ligarEtapas(): void {
     if (this.soltarEtapas) return;
     const { pipeline, cena } = this.ctx, mapa = pipeline.renderer.shadowMap, voltas: (() => void)[] = [];
-    const antes = cena.onBeforeRender, depois = cena.onAfterRender, passe = mapa.render;
+    const antes = cena.onBeforeRender, depois = cena.onAfterRender, passe = mapa.render, espelhar = pipeline.antesDaCena;
     const [marcar, fora] = [(e: number): void => this.marcar(e), (): boolean => !this.naAgua];
     cena.onBeforeRender = function (...a) {
       if (fora()) marcar(MATRIZES);
@@ -93,7 +93,14 @@ export class MedidaCpu {
       passe.apply(mapa, a);
       if (minha) marcar(SOMBRA);
     };
+    // DS37: o alvo do espelho se desenha antes de a cena começar, e contava como matrizes.
+    pipeline.antesDaCena = espelhar && ((...a) => {
+      marcar(MATRIZES);
+      espelhar(...a);
+      marcar(ESPELHO);
+    });
     voltas.push(() => {
+      pipeline.antesDaCena = espelhar;
       cena.onBeforeRender = antes;
       cena.onAfterRender = depois;
       mapa.render = passe;

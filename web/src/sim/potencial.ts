@@ -228,8 +228,8 @@ export function noRelogioPleno(p: Potencial, relogio: number | null): NoRelogioP
   return { gpu_ms: r1(gpu), fps: r1(p.contradiz === 'caiu' ? p.fps : p.fps > p.medido_fps ? Math.max(p.fps, medido) : medido), medido_fps: r1(medido) };
 }
 
-/** As etapas de um desenho na CPU, em ordem; a água é a parte dela dentro da cena, e `pos` tudo o que vem depois dela. */
-export const ETAPAS_DO_DESENHO = ['matrizes', 'cortes', 'percurso', 'sombra', 'cena', 'agua', 'pos'] as const;
+/** As etapas de um desenho na CPU, em ordem; o espelho é o alvo das plantas refletidas, antes da cena; a água é a parte dela dentro da cena, e `pos` tudo o que vem depois dela. */
+export const ETAPAS_DO_DESENHO = ['espelho', 'matrizes', 'cortes', 'percurso', 'sombra', 'cena', 'agua', 'pos'] as const;
 const N_ETAPAS = ETAPAS_DO_DESENHO.length;
 /** Desenhos num mesmo regime: a mediana, a média e a média de cada etapa (somam `media_ms`). */
 export interface RegimeCpu { desenhos: number; ms: number; media_ms: number; etapas: Record<(typeof ETAPAS_DO_DESENHO)[number], number> }
