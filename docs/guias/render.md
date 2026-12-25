@@ -139,7 +139,7 @@ O mapa da ALTA tem a densidade de 4096 (regra do operador). **A caixa** ([`caixa
 - O vento não entra na profundidade: a sombra da flora não balança. Com ele, o mapa guardado cairia todo quadro.
 - Não há teto de quadros: o e2e `sombra_teto.spec.mjs` compara o mapa guardado, texel a texel, com o redesenho completo. `__GALAPAGO__.cacheSombra` conta redesenhos, remendos, faixas e motivos.
 - **Preso ao mundo** (`sombraPresaAoMundo`): com o foco andando, o mapa fica na pose do redesenho, com folga em volta (`FOLGA_MUNDO_U`), e só a faixa que entra é desenhada. Redesenha se a vista sai do mapa ou se as faixas passam de `FAIXA_MAX_PARTE` da região.
-  - Se o sol vai pedir outro redesenho em até `QUADROS_DO_SOL`, vale o contorno com `FOLGA_CONTORNO_U` em volta, sem faixas; a vista que sai dele redesenha com o retângulo (motivo `contorno`).
+  - Se o sol vai pedir outro redesenho em até `QUADROS_DO_SOL`, vale o contorno com `FOLGA_CONTORNO_U` em volta, sem faixas; a vista que sai dele redesenha com o retângulo (motivo `contorno`). Sol congelado conta com o último passo dele.
   - Pede `cacheSombra`, `tesouraSombra` e `corteNaTesoura` ligadas: desligar uma num teste desliga também o mapa preso.
 
 **Grade de texels** (`encaixeTexel`): a câmera da sombra anda até meio texel para uma âncora perto do foco cair num canto. Andando, a borda da sombra não cintila (escolha do operador).

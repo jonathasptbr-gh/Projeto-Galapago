@@ -1366,8 +1366,8 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
   const solAnterior = new THREE.Vector3();
   const alvoAnterior = new THREE.Vector3(Number.NaN, 0, 0);
   let rapidosSeguidos = 0;
-  /** DS19: quanto a sombra andou (px) no último quadro em que o sol andou; 0 com ele parado há mais de `QUADROS_DO_SOL`. */
-  let passoDoSol = 0, solParado = 0;
+  /** DS19: quanto a sombra andou (px) no último quadro em que o sol andou; 0 enquanto ele não andou. Com ele congelado (TESTE DE GPU) fica o último: a sombra medida é a do jogo. */
+  let passoDoSol = 0;
   /** Quadros de sonda que ainda vão ao cache: o redesenho e a conferência que mede a altura de novo. */
   let sonda = 0;
   /** Chamado em todo passe com o corte, com ou sem cache. */
@@ -1382,9 +1382,7 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
     if (solAnterior.lengthSq() > 0 && estadoCacheSombra.hSol > 0) {
       const passo = andarDaSombra(solAnterior, _dir, estadoCacheSombra.hSol) * pxDaCena(camera);
       estadoCacheSombra.passoSolPx = passo;
-      solParado = passo > 0 ? 0 : solParado + 1;
       if (passo > 0) passoDoSol = passo;
-      else if (solParado > QUADROS_DO_SOL) passoDoSol = 0;
       rapido = passo > ATRASO_MAX_PX;
     }
     solAnterior.copy(_dir);
