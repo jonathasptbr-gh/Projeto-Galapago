@@ -4,9 +4,10 @@
  * Uma lista por rio, igual em qualquer janela. Puro; vazio sem a montanha.
  */
 import { distAoSegmento } from '../rng';
+import { hipot } from '../vec';
 import { sal } from './campo';
 import { FECHA } from './formacoes_montanha';
-import { AGUA_NO_RAIO, BORDA_DA_QUEDA, MENOR_CACHOEIRA, baciasDescritasNaArea, type Rio } from './hidrografia';
+import { AGUA_NO_RAIO, BORDA_DA_QUEDA, MENOR_CACHOEIRA, aguaEm, baciasDescritasNaArea, type Rio } from './hidrografia';
 import { MONTANHA, RAIO_MACICO, chaveDoMundo, primeiraMontanha } from './montanha';
 import { baseJogo } from './relevo';
 import { clamp01, ruidoValor, smoothstep } from './ruido';
@@ -35,9 +36,15 @@ const FOLGA = 7;
 /** Quanto (u) de rio, da borda em diante, é da queda: na de 0 u, e o que cada unidade de altura soma. */
 const POCO_BATIDO: readonly [number, number] = [1.9, 0.28];
 
+/** A água do mundo, com todos os rios, está mesmo no nível de cima logo antes da borda? */
+function caiDeFato([[ax, az], [bx, bz]]: ReadonlyArray<readonly [number, number]>, alto: number, topo: number, semente: number): boolean {
+  const l = hipot(bx - ax, bz - az) || 1, { agua } = aguaEm(ax - (0.15 * (bx - ax)) / l, az - (0.15 * (bz - az)) / l, semente, baseJogo);
+  return !agua || agua.nivel > topo - alto / 2;
+}
+
 const doRio = new WeakMap<Rio, Cachoeira[]>();
 /** As quedas do rio: os segmentos em que a água cai mais que a da laje. */
-function quedasDe(r: Rio): Cachoeira[] {
+function quedasDe(r: Rio, semente: number): Cachoeira[] {
   let lista = doRio.get(r);
   if (lista) return lista;
   doRio.set(r, lista = []);
@@ -59,7 +66,8 @@ function quedasDe(r: Rio): Cachoeira[] {
       const k = linha.length - 1;
       andou += Math.hypot(linha[k][0] - linha[k - 1][0], linha[k][1] - linha[k - 1][1]);
     }
-    if (linha.length > 1) lista.push({ linha, meia, alto, topo: r.niveis[i], rio: r });
+    // Onde outro rio já baixou a água não há degrau: nada cai ali.
+    if (linha.length > 1 && caiDeFato(linha, alto, r.niveis[i], semente)) lista.push({ linha, meia, alto, topo: r.niveis[i], rio: r });
   }
   return lista;
 }
@@ -81,7 +89,7 @@ function naCelula(i: number, k: number, semente: number): readonly Cachoeira[] {
   if (Math.hypot(Math.max(x0 - m.x, 0, m.x - x0 - CELULA), Math.max(z0 - m.z, 0, m.z - z0 - CELULA)) < RAIO_MACICO) {
     const perto = ([x, z]: readonly [number, number]): boolean => x > x0 - FOLGA && x < x0 + CELULA + FOLGA && z > z0 - FOLGA && z < z0 + CELULA + FOLGA;
     for (const b of baciasDescritasNaArea(x0 - FOLGA, z0 - FOLGA, x0 + CELULA + FOLGA, z0 + CELULA + FOLGA, semente, baseJogo)) {
-      for (const r of b.rios) out.push(...quedasDe(r).filter((q) => q.linha.some(perto)));
+      for (const r of b.rios) out.push(...quedasDe(r, semente).filter((q) => q.linha.some(perto)));
     }
   }
   memo.set(chave, v = out.length ? out : NENHUMA);

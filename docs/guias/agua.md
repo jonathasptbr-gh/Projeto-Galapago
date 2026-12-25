@@ -41,7 +41,8 @@ Arquivos: `sim/mapa/hidrografia.ts`, `sim/mapa/bocas_janela.ts`
 
 Arquivos: `sim/mapa/traco_queda.ts`, `quedas_view.ts`
 
-- **O nível:** na montanha, o que cai mais de `CAI_A_PRUMO` cai num segmento só do rio. O nível muda de uma vez na borda (`BORDA_DA_QUEDA`): em cima, plano até a soleira; embaixo, o do poço (`pocoDaQueda`), mais fundo quanto maior a queda. O declive do rio não conta a queda vizinha.
+- **O nível:** na montanha, o que cai mais de `CAI_A_PRUMO` cai num segmento só do rio, já ao pé da nascente; a corredeira e a foz ficam em rampa. O nível muda de uma vez na borda (`BORDA_DA_QUEDA`): em cima, plano até a soleira; embaixo, o do poço (`pocoDaQueda`), mais fundo quanto maior a queda.
+- **O declive** do rio não conta a queda vizinha.
 - **A parede:** vai da soleira ao poço em `PAREDE_ATE`; longe da água vira encosta (`naEncosta`), sem muro de lado a lado do vale.
 - **O traçado** (`tracoDaQueda`) é o dado de que o resto sai: a borda, os **fios** (de onde caem, por onde passam e onde quebram) e as **batidas** (degrau ou poço). Quem mudar o caminho da água muda só ele.
   - A pequena cai inteira; a partir de `COM_DEGRAUS` de altura ela quebra em **degraus**, de número, altura e lado sorteados, que são topos de blocos da [rocha da queda](mundo.md#montanha).

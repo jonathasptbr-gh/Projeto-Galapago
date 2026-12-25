@@ -67,6 +67,7 @@ describe.each([1, 4, 42])('R48: o corpo na cachoeira (semente %i)', (s) => {
       if (sai(mundo, corpo.pos, 5)) saem++;
     }
     expect(altas).toBeGreaterThan(2);
+    // Os outros param num degrau de rocha da parede, de onde se salta de novo.
     expect(noPoco / altas).toBeGreaterThanOrEqual(0.5);
     expect(saem).toBe(altas);
   }, 60_000);

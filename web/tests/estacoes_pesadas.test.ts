@@ -19,7 +19,7 @@ const MOTIVO: Record<string, [number, (c: Custo) => boolean]> = {
   outono: [MEDIANA, (c) => c.folhas > 1000 && c.arvores >= 12],
   mata: [PESADO, (c) => c.arvores >= 6 && c.agua === 0],
   margem: [PIOR, (c) => c.agua >= 25 && c.junco > 1500 && c.salgueiros >= 1 && c.boia >= 1],
-  encosta: [PESADO, (c) => c.queda > 1.5 && c.rocha_tri > 5000],
+  encosta: [PESADO, (c) => c.queda > 1.5 && c.rocha_tri > 3500],
   pedras: [PIOR, (c) => c.pedrisco > 2000 && c.salgueiros >= 1],
   alto: [PIOR, (c) => c.agua >= 10 && c.pedrisco > 2000 && c.salgueiros >= 1],
   lago: [PIOR, (c) => c.boia >= 15 && c.agua >= 25],

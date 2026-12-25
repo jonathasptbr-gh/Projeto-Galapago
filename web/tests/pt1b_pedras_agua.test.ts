@@ -165,8 +165,9 @@ describe('PT1b: as pedras soltas da água', () => {
     expect(naAgua).toBeGreaterThan(3);
     expect(pares).toBeGreaterThan(20);
     expect(iguais / pares).toBeLessThan(0.05);
-    // A quina comida é da corrente forte.
-    if (declive.lavada.length && declive.quebrada.length) expect(mediana(declive.lavada)).toBeGreaterThan(mediana(declive.quebrada));
+    // A quina comida é da corrente forte; no patamar entre as quedas (R48) a água não corre.
+    const media = (l: number[]): number => l.reduce((a, b) => a + b, 0) / l.length;
+    if (declive.lavada.length && media(declive.lavada) + media(declive.quebrada) > 0) expect(media(declive.lavada)).toBeGreaterThan(media(declive.quebrada));
     expect(longe).toBeLessThanOrEqual(Math.max(1, 0.2 * lago));
   });
 

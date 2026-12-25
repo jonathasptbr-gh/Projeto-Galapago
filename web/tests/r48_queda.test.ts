@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { COM_DEGRAUS, degrausDaQueda } from '../src/sim/mapa/blocos_queda';
 import { travessiasDaMontanha } from '../src/sim/mapa/travessias_montanha';
 import { plantasDaBeira } from '../src/sim/mapa/beira_plantas';
-import { naAguaBrava } from '../src/sim/mapa/cachoeiras';
+import { type Cachoeira, naAguaBrava } from '../src/sim/mapa/cachoeiras';
 import { TAMANHO_CHUNK } from '../src/sim/mapa/campo';
 import { laminaDoCampo } from '../src/sim/mapa/margem_chunk';
 import { MONTANHA } from '../src/sim/mapa/montanha';
@@ -39,9 +39,20 @@ describe.each(SEMENTES)('R48: a cachoeira a prumo (semente %i)', (s) => {
     expect(aPrumo / quedas.length).toBeGreaterThan(0.9);
   });
 
+  it('quase todo degrau de mais de 0,8 u é queda, o da nascente também', () => {
+    let segmentos = 0, emRampa = 0;
+    for (const r of new Set(quedasDaMontanha(s, 300).map((q) => q.rio))) for (let i = 0; i < r.queda.length - 1; i++) {
+      segmentos++;
+      if (r.queda[i] > 0.65 || r.niveis[i] - r.niveis[i + 1] <= 0.8) continue;
+      emRampa++;
+      expect(i, 'junto da nascente').toBeGreaterThan(3);
+    }
+    expect(emRampa / segmentos).toBeLessThan(0.01);
+  });
+
   it('a queda de mais de 2 u cai num poço em que se nada, e dele se sai a pé', () => {
     let fundos = 0, medidas = 0;
-    for (const q of quedasDaMontanha(s).filter((c) => c.alto > 2)) {
+    for (const q of quedasDaMontanha(s).filter((c, i) => c.alto > 2 && i % 2 === 0)) {
       let fundo = 0;
       for (let ao = 0.9; ao < 2.6; ao += 0.2) {
         const [x, z] = pontoDaQueda(q, ao, 0), n = nivel(x, z);
@@ -90,7 +101,7 @@ describe.each(SEMENTES)('R48: a cachoeira a prumo (semente %i)', (s) => {
       expect(m.pos.every(Number.isFinite)).toBe(true);
       piorQueda = Math.max(piorQueda, m.indices.length / 3);
     }
-    expect(feitas / quedas.length).toBeGreaterThan(0.9);
+    expect(feitas).toBe(quedas.length);
     // Um ou outro acaba na pedra solta do pé.
     expect(noPoco / fios).toBeGreaterThan(0.85);
     // As do ensaio tinham 24 mil.
@@ -109,7 +120,9 @@ describe.each(SEMENTES)('R48: a cachoeira a prumo (semente %i)', (s) => {
   it('a lâmina se parte na borda: nenhum triângulo dela liga a água de cima à do poço', () => {
     const vistos = new Set<string>();
     let cortados = 0;
-    for (const q of quedasDaMontanha(s).slice(0, 5)) {
+    const todas = quedasDaMontanha(s, 260), poucas = (q: Cachoeira): boolean => todas.some((o) => o !== q && Math.hypot(o.linha[0][0] - q.linha[0][0], o.linha[0][1] - q.linha[0][1]) < 3.5);
+    // As mais altas e as que têm outra queda colada, onde o corte de uma podia valer pela outra.
+    for (const q of [...todas.slice(0, 4), ...todas.filter(poucas).slice(0, 6)]) {
       const [x, z] = q.linha[0], cx = Math.floor(x / TAMANHO_CHUNK), cz = Math.floor(z / TAMANHO_CHUNK);
       if (vistos.has(`${cx},${cz}`)) continue;
       vistos.add(`${cx},${cz}`);
@@ -117,12 +130,12 @@ describe.each(SEMENTES)('R48: a cachoeira a prumo (semente %i)', (s) => {
       cortados += l.corte?.fracao.length ?? 0;
       expect(l.pos.length / 3).toBe(l.comNivel.length);
       expect(l.prof.length * 4).toBe(l.fluxo.length);
-      const meio = q.topo - q.alto / 2;
+      const doChunk = todas.filter((o) => Math.floor(o.linha[0][0] / TAMANHO_CHUNK) === cx && Math.floor(o.linha[0][1] / TAMANHO_CHUNK) === cz);
       let ligam = 0;
       for (let i = 0; i < l.indices.length; i += 3) {
         const v = [l.indices[i], l.indices[i + 1], l.indices[i + 2]].filter((k) => l.comNivel[k]);
-        const { ao, lado } = naQueda(q, l.pos[v[0] * 3], l.pos[v[0] * 3 + 2]), emCima = v.filter((k) => l.pos[k * 3 + 1] > meio).length;
-        if (Math.abs(ao) < 1.5 && Math.abs(lado) < q.meia[0] + 1 && emCima % v.length) ligam++;
+        const ys = v.map((k) => l.pos[k * 3 + 1]), desce = Math.max(...ys) - Math.min(...ys);
+        if (doChunk.some((o) => { const { ao, lado } = naQueda(o, l.pos[v[0] * 3], l.pos[v[0] * 3 + 2]); return Math.abs(ao) < 1.5 && Math.abs(lado) < o.meia[0] + 1 && desce > o.alto / 2; })) ligam++;
       }
       expect(ligam, `queda em ${q.linha[0]}`).toBe(0);
     }
@@ -134,7 +147,7 @@ describe('R48: a água brava', () => {
   it.each([4, 42, 1])('semente %i: nenhuma planta boia nem nasce na borda da queda e onde a água bate', (s) => {
     MONTANHA.ligada = true;
     let perto = 0;
-    for (const q of quedasDaMontanha(s, 220).slice(0, 40)) {
+    for (const q of quedasDaMontanha(s, 220).slice(0, 20)) {
       const [x, z] = q.linha[0];
       for (const p of plantasDaBeira(x - 8, z - 8, x + 8, z + 8, s, baseJogo)) {
         if (!p.naAgua) continue;

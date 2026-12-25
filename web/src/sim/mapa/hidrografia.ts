@@ -456,7 +456,9 @@ const MEDIA_POCO = 6;
 const CHANCE_MEDIA = 0.2;
 /** O desnível (u) a partir do qual o degrau do rio cai a prumo. */
 const CAI_A_PRUMO = 0.8;
-/** Pontos de 2 u entre a nascente e a primeira queda; meia largura (u) da menor e da maior cortina. */
+/** Pontos de 2 u entre a nascente e a primeira queda, com o que (u) o rio ainda desce no primeiro; e, no dobro disto, entre a última e o destino. */
+const NASCENTE_LONGE = 1;
+const NASCENTE_DESCE = 0.5;
 const CACHOEIRA_LONGE = 3;
 /** O trecho plano (pontos de 2 u) que separa sempre duas quedas: coladas, elas somariam uma só, de até 30 u. */
 const POCO_MENOR = 1;
@@ -472,6 +474,8 @@ const POCO_ANTES: readonly [number, number] = [0.8, 2.6];
 /** Até onde (u) da água vai a parede a prumo, dos lados da queda; dali em diante, quanto a rampa da encosta alarga por u e até quanto (u). */
 const PAREDE_ATE = 0.6;
 const ENCOSTA_RAMPA: readonly [number, number] = [1.1, 4];
+/** Rio acima da borda a rampa só começa isto (u) além da parede: antes dela é a margem que segura a água do patamar. */
+const MARGEM_DO_PATAMAR = 2;
 /** A espuma do poço: até onde (u da borda) vai, na queda de 0 u e por unidade de altura. */
 const ESPUMA_ATE: readonly [number, number] = [2, 0.3];
 /** A queda (u) por segmento acima da qual é cachoeira da montanha; as quedinhas da laje vão até `QUEDA_MAX`. */
@@ -1424,7 +1428,7 @@ function cachoeirasDoRio(
 ): void {
   const n = niveis.length - 1, s0 = sal(S_CACHOEIRA, semente);
   const sorteio = (i: number, q: number): number => hash2(Math.floor(pontos[i * 2]) + q * 7919, Math.floor(pontos[i * 2 + 1]), s0);
-  const pode = (i: number): boolean => i > CACHOEIRA_LONGE && i <= n && lago[i] === 0 && montes[i] > 0.6 && !noDestino[i] && ateMargem[i] >= 2 * CACHOEIRA_LONGE;
+  const pode = (i: number): boolean => i > NASCENTE_LONGE && i <= n && lago[i] === 0 && montes[i] > 0.6 && !noDestino[i] && ateMargem[i] >= 2 * CACHOEIRA_LONGE;
   const cair = (p: number, e: number): void => {
     const alto = niveis[p - 1], h = alto - niveis[e];
     // A prumo: o desnível inteiro cai num segmento só, e o resto do trecho é o poço.
@@ -1437,6 +1441,8 @@ function cachoeirasDoRio(
       if (lago[k] === 0) raios[k] = Math.max(raios[k], meia * (k === p - 2 || k === fim ? 0.75 : k >= p ? 1.25 : 1));
     }
   };
+  // A nascente brota ao pé do degrau dela, não no meio da parede.
+  if (montes[0] > 0.6) niveis[0] = Math.min(niveis[0], niveis[1] + NASCENTE_DESCE);
   // A média: onde o rio mais desce em `MEDIA_POCO` pontos.
   let media = -1;
   if (sorteio(0, 1) < CHANCE_MEDIA) {
@@ -2301,11 +2307,11 @@ function pocoDaQueda(r: Rio, i: number, u: number, p: PontoRio): void {
 
 /** R48: ao lado da queda, longe da água, a encosta desce em rampa: a parede a prumo não corta o vale inteiro. O quanto (u) isso muda o nível. */
 function naEncosta(r: Rio, i: number, u: number, distancia: number): number {
-  const w = Math.min(ENCOSTA_RAMPA[1], ENCOSTA_RAMPA[0] * (distancia - (r.raios[i] + (r.raios[i + 1] - r.raios[i]) * u) - PAREDE_ATE));
+  const longe = distancia - (r.raios[i] + (r.raios[i + 1] - r.raios[i]) * u) - PAREDE_ATE;
   let muda = 0;
-  if (w > 0) for (let k = Math.max(0, i - 2); k < r.queda.length && k <= i + 2; k++) {
-    const h = r.queda[k], d = PASSO_RIO * (i + u - k - BORDA_DA_QUEDA) / w;
-    if (h > MENOR_CACHOEIRA && Math.abs(d) < 1) muda += (d < 0 ? -h * (1 + d) : h * (1 - d)) / 2;
+  if (longe > 0) for (let k = Math.max(0, i - 2); k < r.queda.length && k <= i + 2; k++) {
+    const h = r.queda[k], ao = i + u - k - BORDA_DA_QUEDA, w = Math.min(ENCOSTA_RAMPA[1], ENCOSTA_RAMPA[0] * (ao < 0 ? longe - MARGEM_DO_PATAMAR : longe)), d = PASSO_RIO * ao / w;
+    if (h > MENOR_CACHOEIRA && w > 0 && Math.abs(d) < 1) muda += (d < 0 ? -h * (1 + d) : h * (1 - d)) / 2;
   }
   return muda;
 }

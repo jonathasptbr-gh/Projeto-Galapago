@@ -31,6 +31,8 @@ export const REGRA_MONTANHA = {
   puloDesce: 6,
   /** Da borda, o salto que cairia na parede se estica até isto (u) para achar a água funda do poço. */
   pocoAdiante: 3,
+  /** A água com este fundo (u) ampara a queda de qualquer altura. */
+  aguaAmpara: 0.6,
   /** Chão andável (u²) menor que isto, cercado de falésia, é recanto: não se cai nele de onde não se volta. */
   recanto: 1200,
   /** Chão andável (u²) que o pouso precisa ter ligado a ele a até `folgaRaio` u: numa língua estreita, uma pedra tapa a saída. */
@@ -223,6 +225,11 @@ export class Mundo {
     return lamina !== null && lamina - this.alturaEm(pos) >= this.agua!.profNado() * AGUA_SUSTENTA;
   }
 
+  /** R48: a água do ponto ampara quem cai do alto? Funda de verdade, mesmo para quem corre sobre ela. */
+  private amparaQueda(pos: Vec2): boolean {
+    return this.sustentadoEm(pos) && this.agua!.lamina(pos)! - this.alturaEm(pos) >= REGRA_MONTANHA.aguaAmpara;
+  }
+
   /** Onde o corpo se apoia no ponto (unidades): o chão ou, nadando, a altura do nado. É daqui que o pulo sai e aonde chega. */
   apoioEm(pos: Vec2): number {
     const chao = this.alturaEm(pos), lamina = this.agua?.lamina(pos) ?? null;
@@ -346,8 +353,8 @@ export class Mundo {
     if (!MONTANHA.ligada || !this.relevo) return false;
     const desce = this.apoioEm(origem) - this.apoioEm(destino);
     // A encosta que se desce a pé também se desce pulando.
-    // R48: no poço fundo ao pé da cachoeira a água ampara a queda de qualquer altura.
-    if (desce > REGRA_MONTANHA.puloDesce && !this.sustentadoEm(destino)) return !this.caminhoLivre(origem, destino, SUPERFICIE);
+    // R48: a água funda, como a do poço da cachoeira, ampara a queda de qualquer altura.
+    if (desce > REGRA_MONTANHA.puloDesce && !this.amparaQueda(destino)) return !this.caminhoLivre(origem, destino, SUPERFICIE);
     return desce > REGRA_RELEVO.puloSobe && this.noRecanto(destino);
   }
 

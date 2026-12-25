@@ -302,13 +302,16 @@ function cortesNoChunk(c: ChunkRelevo): CorteDaQueda[] {
 
 /** O corte que o ponto tem por perto, e quanto (u) ele está além da borda (negativo: em cima); o vértice molhado (`nivel`) está do lado do nível dele. */
 function ladoDoCorte(cortes: readonly CorteDaQueda[], x: number, z: number, nivel: number): { q: CorteDaQueda; ao: number } | null {
+  // Entre duas quedas próximas, a de borda mais perto.
+  let perto: { q: CorteDaQueda; ao: number } | null = null;
   for (const q of cortes) {
     const rx = x - q.x, rz = z - q.z, ao = rx * q.dx + rz * q.dz;
     if (Math.abs(ao) > PERTO_DO_CORTE || Math.abs(rz * q.dx - rx * q.dz) > q.meia + PERTO_DO_CORTE) continue;
-    const emCima = Number.isNaN(nivel) ? ao < 0 : nivel > (q.topo + q.baixo) / 2;
-    return { q, ao: emCima ? Math.min(ao, -FORA_DA_LINHA) : Math.max(ao, FORA_DA_LINHA) };
+    if (!perto || Math.abs(ao) < Math.abs(perto.ao)) perto = { q, ao };
   }
-  return null;
+  if (!perto) return null;
+  const { q, ao } = perto, emCima = Number.isNaN(nivel) ? ao < 0 : nivel > (q.topo + q.baixo) / 2;
+  return { q, ao: emCima ? Math.min(ao, -FORA_DA_LINHA) : Math.max(ao, FORA_DA_LINHA) };
 }
 
 /**
