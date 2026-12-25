@@ -1,6 +1,6 @@
 /**
- * DS22 e DS23: a primeira leitura da montanha e da água numa área nova. As
- * contas rápidas dão o mesmo número das lentas, e quem pergunta longe de uma
+ * DS22 e DS23: a primeira leitura da montanha e da água numa área nova. O
+ * `hipot` dá o mesmo número do `Math.hypot`, e quem pergunta longe de uma
  * bacia não paga o traçado dos rios dela.
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';

@@ -24,7 +24,7 @@ export const normalized = (a: Vec2): Vec2 => {
   return l < 0.000001 ? { x: 0, y: 0 } : { x: a.x / l, y: a.y / l };
 };
 /**
- * `Math.hypot(a, b)` bit a bit como o V8 a faz, em um quarto do tempo: a embutida é uma chamada de ~50 ns, e
+ * `Math.hypot(a, b)` bit a bit como o V8 a faz, em menos da metade do tempo: a embutida é uma chamada de ~50 ns, e
  * o mundo semeado a faz milhões de vezes por janela. `Math.sqrt(a * a + b * b)` muda o último bit.
  */
 export function hipot(a: number, b: number): number {

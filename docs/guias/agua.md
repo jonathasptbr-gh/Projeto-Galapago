@@ -79,7 +79,8 @@ A laje não sai de `receitaEm`: vem do traçado (`lajeDoRioEm`) e cobre a receit
 ### Memória e Worker
 
 - `aguaEm` lembra a resposta numa grade de 0,5 u, em duas gerações. As bacias descritas ficam guardadas por semente até `BACIAS_MAX`; sai a mais antiga.
-- **Bacias prontas:** o Worker descreve as que a janela pode pedir (com `MARGEM_BACIAS` de folga) e a cena as instala antes de usar a água. A thread principal só descreve bacia na primeira janela do boot, sem Worker ou quando a espera acaba (`EsperaBacias`).
+- **Bacias prontas:** o Worker descreve as que a janela pode pedir (com `MARGEM_BACIAS` de folga) e a cena as instala antes de usar a água. Vai o anel inteiro: as formas do relevo leem a água além do ponto pedido.
+- Ainda se traça rio na thread principal no boot, sem Worker, quando a espera acaba (`EsperaBacias`) e em consulta longe da janela.
 - **Bacia que não alcança não se descreve** (`limiteDaBacia`): o limite sai só dos sítios, sem traçar rio, e a caixa da bacia é cortada nele. Pular ou descrever dá o mesmo. Rio que saia mais que `FOLGA_CAIXA` da célula pede folga maior (`rocha_fria.test.ts`).
 - **Bocas prontas:** [`bocas_janela.ts`](../../web/src/sim/mapa/bocas_janela.ts) traz do Worker a tabela das fozes em volta da janela; fora dela consulta na hora. Sem os dois, uma bacia nova custava 40–90 ms num quadro.
 - `tetoNivelAguaEm` é um limite de cima barato do nível. Câmera, corpo e respingos o consultam para pular a conta inteira.

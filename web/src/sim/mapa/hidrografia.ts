@@ -1946,7 +1946,7 @@ function naCaixa(c: [number, number, number, number], x0: number, z0: number, x1
   return x1 >= c[0] && x0 <= c[2] && z1 >= c[1] && z0 <= c[3];
 }
 
-/** Quanto (u) a caixa de uma bacia pode passar da célula de Voronoi dela; na medida, passa até ~65 (o vale cortado fundo). */
+/** Quanto (u) a caixa de uma bacia pode passar da célula de Voronoi dela; na medida, passa até ~70 (o vale cortado fundo). */
 const FOLGA_CAIXA = 128;
 /** Os limites já calculados, da semente `limitesDe`. */
 const limites = new Map<number, Bacia['caixa']>();
@@ -2029,9 +2029,10 @@ function baciasNaArea(
 
 /**
  * B52: as bacias da grade que `baciasNaArea` pode pedir para pontos do
- * retângulo (as células dele e o anel de 1 em volta, menos as que não o
- * alcançam: `limiteDaBacia`), descritas nesta thread. O Worker as manda à
- * thread principal com o estático da janela.
+ * retângulo (as células dele e o anel de 1 em volta), descritas nesta
+ * thread. O Worker as manda à thread principal com o estático da janela. Vai o
+ * anel inteiro, sem `limiteDaBacia`: as formas do relevo leem a água além do
+ * ponto pedido, e a bacia que faltasse seria traçada no quadro.
  */
 export function baciasDescritasNaArea(
   x0: number, z0: number, x1: number, z1: number, semente: number, base: BaseRelevo,
@@ -2040,7 +2041,7 @@ export function baciasDescritasNaArea(
   const cx0 = Math.floor(x0 / PASSO_BACIA), cx1 = Math.floor(x1 / PASSO_BACIA);
   const cz0 = Math.floor(z0 / PASSO_BACIA), cz1 = Math.floor(z1 / PASSO_BACIA);
   for (let gz = cz0 - 1; gz <= cz1 + 1; gz++) {
-    for (let gx = cx0 - 1; gx <= cx1 + 1; gx++) if (naCaixa(limiteDaBacia(gx, gz, semente), x0, z0, x1, z1)) out.push(descreverBacia(gx, gz, semente, base));
+    for (let gx = cx0 - 1; gx <= cx1 + 1; gx++) out.push(descreverBacia(gx, gz, semente, base));
   }
   return out;
 }
@@ -2082,7 +2083,7 @@ export function baciasProntas(x0: number, z0: number, x1: number, z1: number, se
   if (!cache) return false;
   const cx1 = Math.floor(x1 / PASSO_BACIA) + 1, cz1 = Math.floor(z1 / PASSO_BACIA) + 1;
   for (let gz = Math.floor(z0 / PASSO_BACIA) - 1; gz <= cz1; gz++) {
-    for (let gx = Math.floor(x0 / PASSO_BACIA) - 1; gx <= cx1; gx++) if (naCaixa(limiteDaBacia(gx, gz, semente), x0, z0, x1, z1) && !cache.has(chaveInteira(gx, gz))) return false;
+    for (let gx = Math.floor(x0 / PASSO_BACIA) - 1; gx <= cx1; gx++) if (!cache.has(chaveInteira(gx, gz))) return false;
   }
   return true;
 }
