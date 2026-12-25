@@ -1024,7 +1024,7 @@ describe('sombra presa ao mundo (AC2) no passe', () => {
     expect(m.sol.shadow.matrix.equals(matriz)).toBe(true);
   });
 
-  it('P1: o chão que não faz sombra fica fora do redesenho, das faixas e da conferência; com o barranco, entra', () => {
+  it('DS19: o chão que não faz sombra fica fora do redesenho, das faixas e da conferência; com o barranco, entra', () => {
     const f = rendererFalso();
     ligarSombraSoDaTela(f.r, { leitorDoMapa: () => false });
     const m = mundo();
@@ -1063,7 +1063,7 @@ describe('sombra presa ao mundo (AC2) no passe', () => {
     expect(cai.passes[0].desenhados).not.toContain(outro);
   });
 
-  it('P1: o sol que cruza o declive do chão com o mapa guardado não o redesenha por isso', () => {
+  it('DS19: o sol que cruza o declive do chão com o mapa guardado não o redesenha por isso', () => {
     const f = rendererFalso();
     ligarSombraSoDaTela(f.r, { leitorDoMapa: () => false });
     const m = mundo();

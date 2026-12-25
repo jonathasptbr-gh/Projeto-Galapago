@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 
 /*
- * O CHÃO QUE NÃO FAZ SOMBRA FICA FORA DO PASSE (P1).
+ * O CHÃO QUE NÃO FAZ SOMBRA FICA FORA DO PASSE (DS19).
  *
  * O material do chão é de uma face só, e o passe de sombra desenha o avesso
  * dela: o triângulo virado para o sol é descartado pela GPU depois do vértice.

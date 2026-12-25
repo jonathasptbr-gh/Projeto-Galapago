@@ -50,7 +50,7 @@ function planoCom(y: number): THREE.Mesh {
   return m;
 }
 
-describe('chão fora do passe de sombra (P1)', () => {
+describe('chão fora do passe de sombra (DS19)', () => {
   it('nenhum chunk com triângulo de costas para o sol sai, e o que não tem nenhum perto disso sai', () => {
     const mat = new THREE.MeshLambertMaterial();
     let fora = 0, dentro = 0, quase = 0;

@@ -475,7 +475,7 @@ interface Corte {
   dinamicos: THREE.Object3D[] | null;
   /** AC2: sem o corte da vista; toda malha cortável vai a `mantidos`, e o retângulo corta. */
   porRetangulo: boolean;
-  /** P1: o sentido da luz na pose do mapa; o chão que não faz sombra com ela sai (`null`: vai todo). */
+  /** DS19: o sentido da luz na pose do mapa; o chão que não faz sombra com ela sai (`null`: vai todo). */
   luz: THREE.Vector3 | null;
 }
 
@@ -690,7 +690,7 @@ function marcarUm(no: THREE.Object3D, corte: Corte, comprimento: number, cortar:
   if (malha.isMesh && malha.castShadow) {
     vestirProfundidade(malha);
     if (b !== undefined && corte.blocos !== null) corte.blocos.candidata(malha, b);
-    // P1: não grava texel nenhum, então também não conta no topo nem na assinatura.
+    // DS19: não grava texel nenhum, então também não conta no topo nem na assinatura.
     if (corte.luz !== null && !podeFazerSombra(malha, corte.luz)) {
       malha.castShadow = false;
       corte.desligados.push(malha);
@@ -1148,7 +1148,7 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
       }
       const malha = no as THREE.Mesh;
       if (malha.isMesh) vestirProfundidade(malha);
-      // P1: com a luz do redesenho, a mesma conta de quem entrou no mapa.
+      // DS19: com a luz do redesenho, a mesma conta de quem entrou no mapa.
       if (malha.isMesh && !podeFazerSombra(malha, cache.dir)) continue;
       const a = naRegiao(malha);
       let topo = a === -1 ? topoForaDoCorte(no) : _esfera.center.y + _esfera.radius;
