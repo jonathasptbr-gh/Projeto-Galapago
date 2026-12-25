@@ -5,7 +5,7 @@
  * que a câmera vê. Sem queda à vista nada é desenhado nem enviado à GPU.
  */
 import * as THREE from 'three';
-import { luzAgua } from './agua_relevo_view';
+import { luzAgua, NOME_NEVOA_DA_QUEDA } from './agua_relevo_view';
 import { BEIRA_VIVA_GLSL, uniformsBeira } from './beira_viva_view';
 import { CANAIS_GRAO, ESPUMA, LENCOL, SOLEIRA, type QuedaPronta } from './sim/mapa/traco_queda';
 
@@ -221,7 +221,7 @@ export class QuedasView {
     }));
     this.agua.receiveShadow = true;
     // Por cima da lâmina (2) e das poças (3); a gota e a névoa, por cima da queda.
-    for (const [o, nome, ordem] of [[this.agua, 'quedas-agua', 3.2], [this.graos, 'quedas-graos', 4.2]] as const) {
+    for (const [o, nome, ordem] of [[this.agua, 'quedas-agua', 3.2], [this.graos, NOME_NEVOA_DA_QUEDA, 4.2]] as const) {
       o.name = nome;
       o.renderOrder = ordem;
       o.frustumCulled = false;

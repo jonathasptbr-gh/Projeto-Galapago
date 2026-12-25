@@ -20,7 +20,7 @@ const LADO = 4;
 const olhar = (instantes) => new Promise((pronto) => {
   const g = window.__GALAPAGO__.pipeline.renderer.getContext(), P = WebGL2RenderingContext.prototype;
   const visto = { desenhos: 0, agua: 0 }, guardadas = {};
-  // Uma máscara da água por tamanho de tela: o passe do raio desenha a mesma lâmina em meia resolução.
+  // Uma máscara da água por tamanho de tela.
   const molhados = {};
   const lerBuffer = (pr, nome) => {
     const l = g.getAttribLocation(pr, nome), b = g.getVertexAttrib(l, g.VERTEX_ATTRIB_ARRAY_BUFFER_BINDING), antes = g.getParameter(g.ARRAY_BUFFER_BINDING);

@@ -51,6 +51,7 @@ test.beforeEach(async ({ page }) => {
       const u = g.pipeline.uniforms;
       return {
         otim: JSON.stringify(g.otim),
+        espelho: JSON.stringify([g.aguaEspelho.cada, g.aguaEspelho.comoGirando]),
         dpr: g.pipeline.dpr,
         tamanho: g.pipeline.getSize(),
         mapa: g.world.sun.shadow.mapSize.x,
@@ -64,7 +65,11 @@ test.beforeEach(async ({ page }) => {
     window.__quadroParado = () => {
       const g = window.__GALAPAGO__;
       g.invalidarSombra('e2e');
+      // Parado, o espelho de plantas só se refaz de vez em quando: a foto o refaz, como a sombra.
+      const { cada } = g.aguaEspelho;
+      g.aguaEspelho.cada = { girando: 1, andando: 1, parado: 1 };
       g.testeGpu.desenharParado();
+      g.aguaEspelho.cada = cada;
       const gl = g.pipeline.renderer.getContext();
       const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight;
       const px = new Uint8Array(w * h * 4);

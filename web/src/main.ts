@@ -41,7 +41,7 @@ import { nivelContatoRespingo, type ContatoRespingo } from './sim/agua_respingos
 import { fluxoVisualGrade } from './sim/agua_poca';
 import { espelho, informarAnimal } from './agua_espelho';
 import {
-  atualizarFluidezAgua, atualizarLuzDaAgua, configurarQualidadeAgua, criarPocas, ligarFundoAgua,
+  aquecerReflexoDaAgua, atualizarFluidezAgua, atualizarLuzDaAgua, configurarQualidadeAgua, criarPocas, ligarFundoAgua, ligarReflexoDaAgua,
   definirPesoCheia, obstaculosDoPerfilAgua, regiaoDaCamera, type FluidezQuadro,
 } from './agua_relevo_view';
 import { fixarTempoDaBeira } from './beira_viva_view';
@@ -522,6 +522,7 @@ function dprDoPerfil(): number {
 pipeline.dpr = dprDoPerfil();
 pipeline.setQualidade(PERFIS[qualidade].feixes, PERFIS[qualidade].tiltShift, PERFIS[qualidade].fxaa);
 ligarFundoAgua(pipeline.fundoAgua);
+ligarReflexoDaAgua(pipeline);
 configurarQualidadeAgua(PERFIS[qualidade].refracaoAgua, PERFIS[qualidade].causticas, PERFIS[qualidade].reflexoAgua, PERFIS[qualidade].fluidezAgua);
 // Um programa extra só no boot, em qualquer perfil: voltar para ALTA não compila nada.
 pipeline.aquecer();
@@ -5156,7 +5157,7 @@ function iniciarSistemas(copas?: CopaParticula[]): void {
     mediump: { emulacao: EMULACAO_MEDIUMP, ultimo: ULTIMO_MEDIUMP },
     // TESTE DE GPU: `iniciar(opcoes)`, `teste.estado`, `paraRegistro()`, `desenharParado()`.
     testeGpu,
-    // O espelho de plantas que as etapas `agua-espelho*` ligam: o que reflete e o gasto.
+    // O espelho de plantas dos rios e lagos: o que reflete, o ritmo e o gasto.
     aguaEspelho: espelho,
     // AC20: o censo de visibilidade (só medição, `bench/visibilidade_censo.mjs`).
     visibilidade: (() => {
@@ -5316,6 +5317,8 @@ function iniciarSistemas(copas?: CopaParticula[]): void {
   pegadasView ??= criarPegadasView();
   pegadasView.aquecer(pipeline.renderer);
   const registrados = prepararAquecimentos(pipeline.renderer);
+  // Também a planta que ainda não caiu em água nenhuma.
+  aquecerReflexoDaAgua(pipeline.renderer, scene);
   // L7: a janela inteira, sem os recortes pela vista e com as malhas vazias
   // escondidas à mostra (`aquecer_boot`).
   const desfazerAquecer = aquecerJanelaInteira(scene, pipeline.cenaPorCima);
@@ -5334,7 +5337,10 @@ function iniciarSistemas(copas?: CopaParticula[]): void {
   registrados.desfazer();
   // AC18: daqui em diante, o chunk montado escondido compila o material novo
   // na hora (`mundo_chunks.aoTerminarChunk`), não no desenho da troca.
-  definirCompiladorFaltantes((raiz) => pipeline.compilarFaltantes(raiz, scene, rig.camera));
+  definirCompiladorFaltantes((raiz) => {
+    aquecerReflexoDaAgua(pipeline.renderer, raiz);
+    return pipeline.compilarFaltantes(raiz, scene, rig.camera);
+  });
   alocarOutraFaixa();
   // Ler 1 pixel espera a GPU acabar esse desenho (o envio é assíncrono).
   const glAquecer = pipeline.renderer.getContext();

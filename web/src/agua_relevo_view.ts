@@ -35,11 +35,9 @@ import { fracao } from './sim/cfg';
 import { clamp01 } from './sim/rng';
 import { texturaDaCaustica } from './agua_caustica';
 import type { Pipeline } from './render';
-import { desenharEspelho, devolverAnimal, GLSL_ESPELHO, recomecarEspelho, uniformsDoEspelho } from './agua_espelho';
+import { aquecerEspelho, desenharEspelho, desligarEspelho, GLSL_ESPELHO, uniformsDoEspelho } from './agua_espelho';
 import { corpoRefletido, desenharCorpoNaAgua, GLSL_CORPO_REFLETIDO } from './agua_reflexo_corpo';
-import { GLSL_MALHA, malhaDaAgua, montarMalhaDaAgua } from './agua_malha_view';
 import { NO_QUADRADO } from './relevo_view';
-import { algumaComRaio, desenharRaioDaAgua, GLSL_GUARDAR_RAIO, GLSL_LER_RAIO, raioDaAgua, VERTICE_DO_RAIO } from './agua_raio_passe';
 import { GLSL_CORRENTEZA, LACO_OBSTACULOS, LACO_RASTRO, MAX_OBSTACULOS_AGUA, PEDRAS_DO_VERTICE } from './agua_correnteza';
 import { criarRastroNaTela, rastroNaTela } from './sim/agua_rastro';
 import { BEIRA_CHEIA, LIMIAR_MARGEM_POCA, celulaDaCheia, fluxoVisualGrade, profundidadeCheia, zonaDaCheia, coberturaNaCheia, obraMargemDaGrade, misturarFluxos, pesoEmpocada, profundidadePlana,
@@ -99,30 +97,14 @@ export const RISCOS_SUAVE = 0.35;
 const FORCA_REFRACAO = 0.12;
 
 /**
- * Reflexo por tela (A3), por modo: passos do raio na cena, passos de refino por
- * bisseção no acerto e alcance (unidades de mundo ao longo do raio refletido; as
- * árvores mais altas ficam a ~10 u acima da água). `ceu` = só o céu pintado.
- */
-const MODOS_REFLEXO: Readonly<Record<ModoReflexo, { passos: number; refino: number; alcance: number }>> = {
-  cheio: { passos: 16, refino: 6, alcance: 14 },
-  reduzido: { passos: 12, refino: 3, alcance: 10 },
-  ceu: { passos: 0, refino: 0, alcance: 0 },
-};
-
-/**
- * DO1: ao refinar, a sobra de profundidade que o trecho que falta ainda desfaz, por unidade
- * de raio. Acima disso é a borda de um objeto, não um acerto, e o refino para ali.
- */
-const SUBIDA_DO_ACERTO = 8;
-
-/**
  * DS30: distância à margem (u) a partir da qual nem o recorte nem a espuma da beira existem: a espuma
  * acaba a ~0,45 u da linha, e a linha recua no máximo `RECUO_MAX` mais 0,06 do ruído.
  */
 const LONGE_DA_MARGEM = 0.75;
 
-/** O nome do material das lâminas que se veem. */
+/** O nome do material das lâminas, e o da névoa das cachoeiras. */
 const NOME_LAMINA = 'agua_contorno';
+export const NOME_NEVOA_DA_QUEDA = 'quedas-graos';
 
 /** O quanto da onda sobra no reflexo com a nitidez no máximo. */
 const CALMA_NITIDA = 0.35;
@@ -130,7 +112,6 @@ const CALMA_NITIDA = 0.35;
 // Os dois materiais (rio fixo por chunk e grade editável) dividem estes
 // uniformes. A animação corre na GPU, sem reconstruir malha a cada quadro.
 export const luzAgua = {
-  ...malhaDaAgua,
   uAguaTempo: { value: 0 },
   uAguaLuz: { value: new THREE.Color(1, 1, 1) },
   uAguaCeu: { value: new THREE.Color('#8eabc1') },
@@ -155,14 +136,10 @@ export const luzAgua = {
   // A6: água parada e turva do pântano (cor do corpo e absorção), pela turbidez do vértice.
   uAguaTurva: { value: new THREE.Color(ESTILO_PADRAO.agua.turva) },
   uAguaAbsorcaoTurva: { value: new THREE.Vector3(...ESTILO_PADRAO.agua.absorcaoTurva) },
-  // Reflexo por tela (A3). `tAguaProf` é a profundidade da cena copiada junto do
-  // fundo (a água não pode ler a do alvo em uso). A câmera ortográfica do quadro
-  // (posição, base, meia tela, near/far) leva o ponto do mundo ao pixel e de volta;
-  // o raio refletido tem `uAguaRefPassos` passos (0 = só o céu pintado), refino,
-  // alcance e nitidez. `uAguaZenite` e `uAguaCeu` (horizonte) pintam o céu.
+  // A profundidade da cena, copiada junto do fundo: só a névoa das cachoeiras a lê (`quedas_view`).
   tAguaProf: { value: null as THREE.Texture | null },
-  ...raioDaAgua,
-  // DS7: o animal do jogador na poça e na cheia, que não andam o raio.
+  // A câmera do quadro (posição, base, meia tela, near/far) leva o ponto do mundo ao pixel.
+  // `uAguaZenite` e `uAguaCeu` (horizonte) pintam o céu refletido; por cima dele, o animal e o espelho de plantas.
   ...corpoRefletido,
   ...uniformsDoEspelho,
   uAguaCamPos: { value: new THREE.Vector3(0, 20, 10) },
@@ -172,9 +149,6 @@ export const luzAgua = {
   uAguaMeiaTela: { value: new THREE.Vector2(1, 1) },
   uAguaOlho: { value: 0 },
   uAguaPlano: { value: new THREE.Vector2(1, 200) },
-  uAguaRefPassos: { value: 0 },
-  uAguaRefRefino: { value: 0 },
-  uAguaRefAlcance: { value: MODOS_REFLEXO.cheio.alcance },
   uAguaRefNitidez: { value: ESTILO_PADRAO.agua.reflexoNitidez },
   uAguaZenite: { value: new THREE.Color('#78b4cf') },
   // B2: direções reais e radiâncias separadas, nunca a luz ambiente misturada.
@@ -224,7 +198,7 @@ export const luzAgua = {
 /**
  * Fundo da água (A2/A3): a `Pipeline` guarda a textura no tamanho do alvo da
  * cena e zera `copiado` a cada quadro; a primeira lâmina de lago desenhada copia
- * ali o que já está no alvo (a cena opaca), uma vez por quadro. A3: junto vai a
+ * ali o que já está no alvo (a cena opaca), uma vez por quadro. Com a névoa de uma cachoeira à vista, junto vai a
  * profundidade da cena (`alvoProf` existe só para guardar essa cópia).
  */
 export interface FundoAgua {
@@ -235,10 +209,7 @@ export interface FundoAgua {
 }
 let fundoAgua: FundoAgua | null = null;
 let refracaoLigada = true;
-let reflexoModo: ModoReflexo = 'cheio';
-
-/** A profundidade já foi copiada neste quadro (zera junto com `copiado`). */
-let profundidadeCopiada = false;
+let reflexoModo: ModoReflexo = 'cena';
 let causticasEstilo = ESTILO_PADRAO.agua.causticas;
 let causticasLigadas = true;
 let obstaculosPerfil = MAX_OBSTACULOS_AGUA;
@@ -325,10 +296,10 @@ export function ligarFundoAgua(f: FundoAgua | null): void {
 
 /**
  * Perfil de qualidade: a refração só no ALTA; as cáusticas cortam no BAIXA; o
- * reflexo por tela é cheio no ALTA e só céu no MÉDIA e no BAIXA. Só uniforms.
+ * espelho de plantas e o animal só no ALTA (no MÉDIA e no BAIXA, só o céu). Só uniforms.
  */
 export function configurarQualidadeAgua(
-  refracao: boolean, causticas: boolean, reflexo: ModoReflexo = 'cheio',
+  refracao: boolean, causticas: boolean, reflexo: ModoReflexo = 'cena',
   fluidez: FluidezAgua = { aneisChuva: 2, obstaculos: MAX_OBSTACULOS_AGUA, epicentros: MAX_EPICENTROS_AGUA, marolas: true },
 ): void {
   luzAgua.uAguaChuvaCamadas.value = Math.max(0, Math.min(2, fluidez.aneisChuva));
@@ -342,7 +313,7 @@ export function configurarQualidadeAgua(
   reflexoModo = reflexo;
   luzAgua.uAguaCausticas.value = causticas ? causticasEstilo : 0;
   if (!refracao) luzAgua.uAguaRefracao.value = 0;
-  if (reflexo === 'ceu') luzAgua.uAguaRefPassos.value = 0;
+  if (reflexo === 'ceu') desligarEspelho();
 }
 
 /**
@@ -363,83 +334,27 @@ function atualizarCameraAgua(camera: THREE.Camera): void {
   luzAgua.uAguaPlano.value.set(o.near, o.far);
 }
 
-/** O material do passe do raio: a vista e o relevo são os da lâmina fixa. A das poças e da cheia não anda o raio. */
-let raioDaFixa: THREE.Material | null = null;
-function materialDoRaio(m: THREE.Material): THREE.Material | null {
-  return m.name === NOME_LAMINA && m.defines && 'BEIRA_VIVA' in m.defines ? (raioDaFixa ??= materialAguaRasa(undefined, { fixa: true, soRaio: true })) : null;
-}
-
-/** Algum rio ou lago desenhável da cena (mesmo fora da tela) anda o raio? Na cheia, nenhum: a lâmina da grade os cobre. */
-export function algumRaioNaCena(cena: THREE.Object3D): boolean {
+/** Algum rio ou lago da cena está desenhável (mesmo fora da tela)? Na cheia, nenhum: a lâmina da grade os cobre. */
+export function algumRioOuLago(cena: THREE.Object3D): boolean {
   let tem = false;
-  cena.traverseVisible((o) => {
-    const m = (o as THREE.Mesh).material as THREE.Material | undefined;
-    tem ||= !!m?.visible && !!materialDoRaio(m);
-  });
+  cena.traverseVisible((o) => { tem ||= o.name === 'lago_rio' && ((o as THREE.Mesh).material as THREE.Material).visible; });
   return tem;
 }
 
-/** Há lâmina de água à vista na cena (rio, lago, poça ou cheia)? */
-export function temLamina(cena: THREE.Object3D): boolean {
-  let tem = false;
-  cena.traverseVisible((o) => {
-    const m = (o as THREE.Mesh).material as THREE.Material | undefined;
-    tem ||= m?.name === NOME_LAMINA && m.visible;
-  });
-  return tem;
-}
-
-/** Só nas etapas `agua-riscos-textura` e `agua-sem-riscos`: dá `chave` ao programa de toda lâmina da cena; devolve o desfazer. */
-function vestirLaminas(cena: THREE.Object3D, chave: 'AGUA_MALHA' | 'AGUA_SEM_RISCOS'): () => void {
-  const materiais = new Set<THREE.Material>();
-  cena.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.Material | undefined; if (m?.name === NOME_LAMINA) materiais.add(m); });
-  for (const m of materiais) {
-    (m.defines ??= {})[chave] = '';
-    m.needsUpdate = true;
-  }
-  return () => {
-    for (const m of materiais) {
-      delete m.defines![chave];
-      m.needsUpdate = true;
-    }
-  };
-}
-/** A lâmina sem os riscos, a água branca nem as marolas: o teto do que `lerRiscosDaMalha` pode render. */
-export const tirarRiscos = (cena: THREE.Object3D): (() => void) => vestirLaminas(cena, 'AGUA_SEM_RISCOS');
-/** Os riscos e as marolas lidos da malha pronta (`agua_malha_view`) em volta de `(x, z)`, com o jogo parado. */
-export function lerRiscosDaMalha(cena: THREE.Object3D, x: number, z: number): () => void {
-  const desmontar = montarMalhaDaAgua(x, z, luzAgua.uAguaTempo.value), despir = vestirLaminas(cena, 'AGUA_MALHA');
-  return () => {
-    despir();
-    desmontar();
+/** Antes da cena, em todo quadro do jogo: o espelho de plantas que os rios e lagos leem (`agua_espelho`). */
+export function ligarReflexoDaAgua(pipeline: Pick<Pipeline, 'renderer' | 'antesDaCena' | 'fundoAgua'>): void {
+  pipeline.antesDaCena = (cena, camera, w, h) => {
+    // Só vale a cópia deste quadro (a névoa pode estar à vista sem água na tela).
+    if (!pipeline.fundoAgua.copiado) luzAgua.tAguaProf.value = null;
+    if (reflexoModo !== 'ceu') desenharEspelho(pipeline.renderer, cena, camera, w, h, luzAgua.uAguaZenite.value);
   };
 }
 
-/** Ligado só pelas etapas `agua-espelho*`: rio e lago leem o espelho de plantas e o passe do animal, sem raio e sem a cópia da profundidade. */
-let peloEspelho = false;
-/** Troca o reflexo de rios e lagos pelo espelho de plantas (`agua_espelho`); a poça e a cheia seguem só com o céu e o animal. Devolve o desfazer. */
-export function trocarReflexoPeloEspelho(cena: THREE.Object3D, pipeline: Pick<Pipeline, 'renderer' | 'antesDaCena'>): () => void {
-  const materiais = new Set<THREE.Material>();
-  cena.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.Material | undefined; if (m && materialDoRaio(m)) materiais.add(m); });
-  const vestir = (sim: boolean): void => materiais.forEach((m) => {
-    if (sim) (m.defines ??= {}).AGUA_ESPELHO = '';
-    else delete m.defines!.AGUA_ESPELHO;
-    m.needsUpdate = true;
-  });
-  vestir(peloEspelho = true);
-  recomecarEspelho();
-  pipeline.antesDaCena = (c, camera, w, h) => desenharEspelho(pipeline.renderer, c, camera, w, h, luzAgua.uAguaZenite.value);
-  return () => {
-    vestir(peloEspelho = false);
-    devolverAnimal();
-    pipeline.antesDaCena = null;
-  };
+/** Compila o que o espelho de plantas usaria para `raiz` (a cena no boot, um chunk novo), se o perfil o usa. */
+export function aquecerReflexoDaAgua(renderer: THREE.WebGLRenderer, raiz: THREE.Object3D): void {
+  if (reflexoModo !== 'ceu') aquecerEspelho(renderer, raiz);
 }
 
-/** Alguma lâmina do quadro reflete o animal pelo modelo espelhado (`agua_reflexo_corpo`)? A do raio já o acha na cena. */
-function algumaSemRaio(renderer: THREE.WebGLRenderer, cena: THREE.Scene): boolean {
-  return renderer.renderLists.get(cena, 0).transparent.some(({ material: m }) => m?.name === NOME_LAMINA && (peloEspelho || !materialDoRaio(m)));
-}
 const CAMERA_DA_AGUA = {
   pos: luzAgua.uAguaCamPos.value, dir: luzAgua.uAguaCamDir.value, direita: luzAgua.uAguaCamDireita.value,
   cima: luzAgua.uAguaCamCima.value, meiaTela: luzAgua.uAguaMeiaTela.value,
@@ -447,13 +362,12 @@ const CAMERA_DA_AGUA = {
 };
 
 /**
- * `onBeforeRender` das lâminas de lago/rio: na primeira do quadro, copia o alvo
- * atual (só a cena opaca e o que veio antes) para o fundo e, para o reflexo por
- * tela, também a profundidade — as duas antes de a água desenhar, então ela as
- * lê sem laço de leitura/escrita no alvo em uso. A câmera é a do quadro (matriz
- * já atualizada), então o raio cai exatamente no pixel. Fora do alvo da cena
- * (tamanho diferente), sem câmera ortográfica ou sem a cópia, desliga a
- * refração e o raio naquele desenho; o reflexo cai no céu pintado.
+ * `onBeforeRender` das lâminas: na primeira do quadro, copia o alvo atual (só a
+ * cena opaca e o que veio antes) para o fundo, que a refração lê, e desenha o
+ * animal refletido. A névoa das cachoeiras, que vem depois da água, ainda lê a
+ * profundidade: só com ela à vista se copia também essa. A cópia é outro alvo,
+ * então ninguém lê o que está em uso. Fora do alvo da cena (tamanho diferente)
+ * a refração e o animal se desligam naquele desenho.
  */
 export function copiarFundoAgua(
   renderer: THREE.WebGLRenderer,
@@ -469,48 +383,35 @@ export function copiarFundoAgua(
   const querReflexo = reflexoModo !== 'ceu';
   if (!f || !img || !(refracaoLigada || querReflexo) || !alvo || alvo.width !== img.width || alvo.height !== img.height) {
     luzAgua.uAguaRefracao.value = 0;
-    luzAgua.uAguaRefPassos.value = 0;
     corpoRefletido.uAguaCorpoCaixa.value.set(0, 0, 0, 0);
     return;
   }
-  const primeira = !f.copiado;
-  if (primeira) {
+  luzAgua.uAguaRefracao.value = refracaoLigada ? 1 : 0;
+  if (f.copiado) return;
+  f.copiado = true;
+  let soltou = false;
+  if (refracaoLigada) {
     renderer.copyFramebufferToTexture(f.textura);
-    f.copiado = true;
-    profundidadeCopiada = false;
     luzAgua.tAguaFundo.value = f.textura;
     luzAgua.uAguaTela.value.set(img.width, img.height);
-    // A profundidade: blit do alvo da cena para o alvo auxiliar. A cópia solta os
-    // framebuffers, então o alvo da cena é religado (a água segue desenhando nele).
     // Só sem MSAA (o alvo multiamostrado só resolve ao fim do quadro).
-    // Sem rio nem lago no quadro (a cheia cobre todos), ninguém anda o raio: nem a cópia nem o passe.
-    if (querReflexo && !peloEspelho && (!cena || algumaComRaio(renderer, cena as THREE.Scene, materialDoRaio)) && f.alvoProf && f.profundidade && alvo.depthTexture && alvo.samples === 0 &&
+    if (cena && temNevoaDeQueda(renderer, cena as THREE.Scene) && f.alvoProf && f.profundidade && alvo.depthTexture && alvo.samples === 0 &&
         f.profundidade !== alvo.depthTexture && f.alvoProf.depthTexture === f.profundidade &&
         f.alvoProf.width === alvo.width && f.alvoProf.height === alvo.height) {
       renderer.copyTextureToTexture(alvo.depthTexture, f.profundidade);
       luzAgua.tAguaProf.value = f.profundidade;
-      profundidadeCopiada = true;
+      soltou = true;
     }
   }
-  luzAgua.uAguaRefracao.value = refracaoLigada ? 1 : 0;
-  const modo = MODOS_REFLEXO[reflexoModo];
-  const raio = querReflexo && profundidadeCopiada && !!camera;
-  luzAgua.uAguaRefPassos.value = raio ? modo.passos : 0;
-  luzAgua.uAguaRefRefino.value = modo.refino;
-  luzAgua.uAguaRefAlcance.value = modo.alcance;
-  // DS7: com a cópia e os uniforms prontos, o raio do quadro inteiro, uma vez, antes da primeira lâmina.
-  if (primeira && raio && cena) {
-    desenharRaioDaAgua(renderer, cena as THREE.Scene, camera, img.width, img.height, materialDoRaio);
-  }
-  let soltou = primeira && profundidadeCopiada;
-  if (primeira) {
-    corpoRefletido.uAguaCorpoCaixa.value.set(0, 0, 0, 0);
-    if (querReflexo && cena && camera && algumaSemRaio(renderer, cena as THREE.Scene)) {
-      soltou = desenharCorpoNaAgua(renderer, cena as THREE.Scene, camera, CAMERA_DA_AGUA, img.width, img.height) || soltou;
-    }
-  }
-  // A cópia da profundidade e os dois passes soltam o alvo da cena.
+  corpoRefletido.uAguaCorpoCaixa.value.set(0, 0, 0, 0);
+  if (querReflexo && cena && camera) soltou = desenharCorpoNaAgua(renderer, cena as THREE.Scene, camera, CAMERA_DA_AGUA, img.width, img.height) || soltou;
+  // A cópia da profundidade e o passe do animal soltam o alvo da cena.
   if (soltou) renderer.setRenderTarget(alvo);
+}
+
+/** A névoa de uma cachoeira está na lista que o three está desenhando? */
+function temNevoaDeQueda(renderer: THREE.WebGLRenderer, cena: THREE.Scene): boolean {
+  return renderer.renderLists.get(cena, 0).transparent.some(({ object }) => object.name === NOME_NEVOA_DA_QUEDA);
 }
 
 /** Paleta da água (`dados/estilo.json` → `agua`), compartilhada pelas poças, rios e lagos. */
@@ -642,10 +543,10 @@ export function materialAguaRasa(
    * Água A1: a malha traz `margemAgua` (distância com sinal à margem, ver
    * `sim/agua_margem`) — água inteira até a beira, linha d'água nítida com
    * espuma fina e transparência pela profundidade. `fixa`: a lâmina de lagos
-   * e rios (beira viva); sem ela, a das poças e da cheia (água de grade), que não anda o raio.
-   * `soRaio`, só com `fixa`: a mesma lâmina no passe do raio do reflexo (`agua_raio_passe`).
+   * e rios (beira viva, com o espelho de plantas); sem ela, a das poças e da cheia (água de grade), que só refletem o
+   * céu e o animal.
    */
-  opcoes: { fixa?: boolean; soRaio?: boolean } = {},
+  opcoes: { fixa?: boolean } = {},
 ): THREE.MeshLambertMaterial {
   const material = new THREE.MeshLambertMaterial({
     vertexColors: true,
@@ -663,13 +564,6 @@ export function materialAguaRasa(
   // rios); a poça e a cheia (água de grade) ficam sem ondulação, só com o
   // micro-contorno recuando a borda.
   material.defines = opcoes.fixa ? { BEIRA_VIVA: '' } : { BEIRA_POCA: '' };
-  const soRaio = !!opcoes.soRaio;
-  if (soRaio) {
-    material.name = 'agua_raio';
-    material.defines.AGUA_SO_RAIO = '';
-    material.transparent = material.depthTest = material.polygonOffset = false;
-    material.blending = THREE.NoBlending;
-  }
   if (opcoes.fixa) {
     materiaisFixos.add(material);
     material.addEventListener('dispose', () => materiaisFixos.delete(material));
@@ -775,17 +669,12 @@ uniform float uAguaCausticas;
 uniform sampler2D tAguaCaustica;
 uniform vec3 uAguaTurva;
 uniform vec3 uAguaAbsorcaoTurva;
-uniform sampler2D tAguaProf;
 uniform vec3 uAguaCamPos;
 uniform vec3 uAguaCamDir;
 uniform vec3 uAguaCamDireita;
 uniform vec3 uAguaCamCima;
 uniform vec2 uAguaMeiaTela;
 uniform float uAguaOlho;
-uniform vec2 uAguaPlano;
-uniform float uAguaRefPassos;
-uniform float uAguaRefRefino;
-uniform float uAguaRefAlcance;
 uniform float uAguaRefNitidez;
 uniform vec3 uAguaZenite;
 uniform vec3 uAguaAstroSol;
@@ -831,19 +720,16 @@ ${BEIRA_VIVA_GLSL}
 // capilar do B2 continuam presas ao mundo. Sem girar o domínio pela direção:
 // em coordenada de mundo, um grau de diferença entre vértices deslocaria o
 // ruído em metros e o esticaria em manchas.
-${GLSL_MALHA}// Duas oitavas, a segunda girada (quebra a grade do ruído de valor).
-// lido: pela malha pronta, que só tem a escala 1,3 (as duas primeiras janelas).
-float aguaRuidoF2(vec2 p, bool lido) {
-  vec2 q = mat2(0.8, 0.6, -0.6, 0.8) * p * 2.3 + 3.1;
-  if (lido) return 0.65 * aguaRuidoLido(p, 0.0) + 0.35 * aguaRuidoLido(q, 1.0);
-  return 0.65 * aguaRuido(p) + 0.35 * aguaRuido(q);
+// Duas oitavas, a segunda girada (quebra a grade do ruído de valor).
+float aguaRuidoF2(vec2 p) {
+  return 0.65 * aguaRuido(p) + 0.35 * aguaRuido(mat2(0.8, 0.6, -0.6, 0.8) * p * 2.3 + 3.1);
 }
-float aguaRiscos(vec2 p, vec2 dir, float vel, float t, float escala, float sal, bool lido) {
+float aguaRiscos(vec2 p, vec2 dir, float vel, float t, float escala, float sal) {
   const float CICLO = 2.2;
   float f0 = fract(t / CICLO + sal * 0.37), f1 = fract(f0 + 0.5);
   float w0 = 1.0 - abs(2.0 * f0 - 1.0);
-  float r0 = aguaRuidoF2((p - dir * (vel * CICLO * f0)) * escala + sal, lido);
-  float r1 = aguaRuidoF2((p - dir * (vel * CICLO * f1)) * escala + sal + 5.3, lido);
+  float r0 = aguaRuidoF2((p - dir * (vel * CICLO * f0)) * escala + sal);
+  float r1 = aguaRuidoF2((p - dir * (vel * CICLO * f1)) * escala + sal + 5.3);
   // Mistura de duas amostras independentes perde contraste no meio do ciclo.
   return 0.5 + (mix(r1, r0, w0) - 0.5) / sqrt(w0 * w0 + (1.0 - w0) * (1.0 - w0));
 }
@@ -870,7 +756,7 @@ float aguaAneisContato(float d, float t, float ritmo, float alcance) {
 ${GLSL_CORRENTEZA}uniform vec3 uAguaBracosCaixa;
 // B2 (revisão da A4): reflexo FÍSICO do disco do sol/lua. As ondulações
 // capilares moram em coordenadas de mundo e só servem ao brilho: refração,
-// cáusticas e o raio do R2 continuam na normalAgua. Devolve ∇h (inclinação).
+// cáusticas e o reflexo continuam na normalAgua. Devolve ∇h (inclinação).
 vec2 aguaOnda(vec2 p, float t, vec2 dir, float k, float omega, float s, float fase) {
   // ω = sqrt(9,8·k)·0,42 (dispersão de água funda, desacelerada para não piscar).
   return s * dir * cos(k * dot(dir, p) - omega * t + fase);
@@ -927,24 +813,11 @@ float aguaReflexoAstro(vec3 astro, float raio, vec2 g, vec3 vista) {
   float x2 = x * x;
   return mascara * (1.0 + 49.0 * x2 * x2 * x);
 }
-// Distância à câmera (ao longo da visão) da superfície da cena no pixel uv.
-float aguaProfCena(vec2 uv) {
-  float d = textureLod(tAguaProf, uv, 0.0).x;
-  if (uAguaOlho > 0.0) return uAguaPlano.x * uAguaPlano.y / (uAguaPlano.y - d * (uAguaPlano.y - uAguaPlano.x));
-  return uAguaPlano.x + d * (uAguaPlano.y - uAguaPlano.x);
-}
 // O ponto (relativo à câmera, na base dela, já dividido pela meia tela) no pixel.
 vec3 aguaNaTela(vec3 s) {
   return uAguaOlho > 0.0 ? vec3(s.xy * uAguaOlho / max(s.z, 0.01), s.z) : s;
 }
-// Desfoque só dentro da mesma superfície: não puxa leito/terra nem o objeto
-// da frente para a silhueta refletida (o mesmo cuidado da refração da A2).
-vec3 aguaCorRef(vec2 uv, float prof, vec3 centro) {
-  vec4 cor = textureLod(tAguaFundo, uv, 0.0);
-  float valido = step(0.5, cor.a) * (1.0 - step(0.3, abs(aguaProfCena(uv) - prof)));
-  return mix(centro, cor.rgb, valido);
-}
-// Reflexo por tela (A3): o raio refletido, do ponto da água para a tela.
+// O raio refletido, do ponto da água para a tela.
 void aguaRaioNaTela(vec3 origem, vec3 dir, out vec3 s0, out vec3 ds) {
   vec3 rel = origem - uAguaCamPos;
   s0 = vec3(dot(rel, uAguaCamDireita) / uAguaMeiaTela.x,
@@ -954,127 +827,14 @@ void aguaRaioNaTela(vec3 origem, vec3 dir, out vec3 s0, out vec3 ds) {
             dot(dir, uAguaCamCima) / uAguaMeiaTela.y,
             dot(dir, uAguaCamDir));
 }
-// O ponto \`s\` do raio está na superfície da cena (a de profundidade \`prof\`), acima da água?
-bool aguaEncostou(vec3 origem, vec3 s, float prof) {
-  if (abs(s.z - prof) >= 0.18) return false;
-  // Reconstrói a altura do acerto: nada submerso pode virar reflexo.
-  if (uAguaOlho > 0.0) s.xy *= prof / uAguaOlho;
-  float altura = uAguaCamPos.y + uAguaCamDireita.y * s.x * uAguaMeiaTela.x +
-                 uAguaCamCima.y * s.y * uAguaMeiaTela.y + uAguaCamDir.y * prof;
-  return altura > origem.y + 0.015;
-}
-// A cor da cena no raio à distância \`t\`, onde a cena tem a profundidade \`prof\`. rgb = cor; a = confiança (zero usa o céu pintado).
-vec4 aguaCorDoAcerto(vec3 origem, vec3 s0, vec3 ds, float t, float prof) {
-  vec3 s = aguaNaTela(s0 + ds * t);
-  vec2 uv = s.xy * 0.5 + 0.5;
-  if (!aguaEncostou(origem, s, prof)) return vec4(0.0);
-  // O que não reflete (leito, folha que boia) já ficou de fora no raio que achou o acerto. Perguntar de novo aqui
-  // picotava a borda: o alfa filtrado muda com a fração do pixel.
-  vec4 amostra = textureLod(tAguaFundo, uv, 0.0);
-  float fracao = t / max(uAguaRefAlcance, 1e-3);
-  // ALTA: desfoque pela nitidez/distância, com vizinhos de profundidade
-  // compatível. MÉDIA não paga essas quatro amostras adicionais.
-  float raioPx = (1.0 - uAguaRefNitidez) * (1.5 + 9.0 * fracao);
-  vec3 cor = amostra.rgb;
-  if (uAguaRefRefino > 3.0 && raioPx > 0.75) {
-    vec2 r = raioPx / uAguaTela;
-    cor = cor * 0.4 + 0.15 * (aguaCorRef(uv + vec2(r.x, 0.0), prof, amostra.rgb) +
-                              aguaCorRef(uv - vec2(r.x, 0.0), prof, amostra.rgb) +
-                              aguaCorRef(uv + vec2(0.0, r.y), prof, amostra.rgb) +
-                              aguaCorRef(uv - vec2(0.0, r.y), prof, amostra.rgb));
-  }
-  float borda = smoothstep(0.0, 0.05, min(min(uv.x, 1.0 - uv.x), min(uv.y, 1.0 - uv.y)));
-  float confianca = 1.0 - smoothstep(0.08, 0.18, abs(s.z - prof));
-  return vec4(cor, confianca * borda * (1.0 - smoothstep(0.6, 1.0, fracao)));
-}
-#ifdef AGUA_SO_RAIO
-${GLSL_GUARDAR_RAIO}
-float aguaRaio = 0.0;
-// O raio na cena: a distância do acerto, ou zero. Marcha quadrática, mais
-// densa perto da água. Sem tremor por pixel: sem histórico temporal, o tremor
-// virava pontilhado nas silhuetas. Primeiro encontra a mudança de sinal,
-// DEPOIS refina e confere a distância à superfície. Um salto de profundidade
-// na borda de um objeto não é um acerto.
-float aguaRaioNaCena(vec3 origem, vec3 dir) {
-  vec3 s0, ds;
-  aguaRaioNaTela(origem, dir, s0, ds);
-  float passos = uAguaRefPassos;
-  float alcance = max(uAguaRefAlcance, 1e-3);
-  float tAnt = 0.04;
-  vec3 inicio = aguaNaTela(s0 + ds * tAnt);
-  float dAnt = inicio.z - aguaProfCena(inicio.xy * 0.5 + 0.5);
-  for (int k = 0; k < 16; k++) {
-    if (float(k) >= passos) break;
-    float f = (float(k) + 1.0) / passos;
-    float t = alcance * f * f + 0.04;
-    vec3 s = aguaNaTela(s0 + ds * t);
-    vec2 uv = s.xy * 0.5 + 0.5;
-    if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) break;
-    if (s.z < uAguaPlano.x || s.z > uAguaPlano.y) break;
-    float profAqui = aguaProfCena(uv);
-    float diff = s.z - profAqui;
-    // Também aceita a travessia de trás para frente: o raio sobe da água e
-    // pode reencontrar a face superior visível de uma copa depois da silhueta.
-    // A profundidade não contém a face inferior oculta; só aceitar a entrada
-    // deixava um anel vazio no lugar da árvore. O erro final ainda valida o hit.
-    bool atrasAnt = dAnt > 0.015;
-    bool atras = diff > 0.015;
-    if (atrasAnt != atras) {
-      float lo = tAnt;
-      float hi = t;
-      // A profundidade da cena e o erro em hi: já lidos, servem ao fim do refino.
-      float profHi = profAqui;
-      float erroHi = abs(diff);
-      bool soBorda = false;
-      for (int m = 0; m < 6; m++) {
-        if (float(m) >= uAguaRefRefino) break;
-        float meio = 0.5 * (lo + hi);
-        vec3 sm = aguaNaTela(s0 + ds * meio);
-        float profMeio = aguaProfCena(sm.xy * 0.5 + 0.5);
-        float diffMeio = sm.z - profMeio;
-        if ((diffMeio > 0.015) == atrasAnt) lo = meio;
-        else {
-          hi = meio;
-          profHi = profMeio;
-          erroHi = abs(diffMeio);
-        }
-        // DO1: a sobra é grande demais para o trecho que falta: borda de objeto, não acerto.
-        // Na perspectiva (uAguaOlho) não: ali mudaria até 4% dos pixels da água.
-        if (uAguaOlho <= 0.0 && erroHi > 0.18 + ${SUBIDA_DO_ACERTO.toFixed(1)} * (hi - lo)) {
-          soBorda = true;
-          break;
-        }
-      }
-      vec3 sh = aguaNaTela(s0 + ds * hi);
-      if (!soBorda && aguaEncostou(origem, sh, profHi) && textureLod(tAguaFundo, sh.xy * 0.5 + 0.5, 0.0).a > 0.5) return hi;
-    }
-    tAnt = t;
-    dAnt = diff;
-  }
-  return 0.0;
-}
-#else
-${GLSL_LER_RAIO}
-#endif
-#ifdef BEIRA_POCA
-#define AGUA_CORPO
-#endif
-#ifdef AGUA_ESPELHO
-#define AGUA_CORPO
-#endif
-#ifdef AGUA_CORPO
 ${GLSL_CORPO_REFLETIDO}
-#endif
-#ifdef AGUA_ESPELHO
+#ifdef BEIRA_VIVA
 ${GLSL_ESPELHO}
 #endif`,
       )
       .replace(
         '#include <color_fragment>',
         `#include <color_fragment>
-#ifdef AGUA_SO_RAIO
-  if (!aguaAparece()) discard;
-#endif
   {
     float cobertura = diffuseColor.a;
     // A profundidade sai da posição da cor na reta codificada na malha e
@@ -1131,13 +891,9 @@ ${GLSL_ESPELHO}
     // fundo, a absorção e a espuma entram depois da luz (outgoingLight).
     aguaCobertura = recorte * cobertura;
     diffuseColor.a = aguaCobertura;
-    // DS30: o que a margem recorta (até um quinto dos pixels da lâmina nos rios estreitos) para aqui. Na lâmina, só
+    // DS30: o que a margem recorta (até um quinto dos pixels da lâmina nos rios estreitos) para aqui. Só
     // com o quadrado 2×2 todo recortado: o vizinho que fica ainda pede derivadas (cáustica, brilho dos astros).
-#ifdef AGUA_SO_RAIO
-    if (aguaCobertura <= 0.0) discard;
-#else
     if (NO_QUADRADO(aguaCobertura) <= 0.0) discard;
-#endif
     // Fluidez (A5): o que a água carrega ou o que bate nela vira espuma fosca,
     // como a da beira (sem reflexo nem brilho por cima).
     {
@@ -1148,30 +904,23 @@ ${GLSL_ESPELHO}
       dirF = lf > 1e-3 ? dirF / lf : vec2(0.0, 1.0);
       float espumaFluxo = 0.0;
       // DS30: abaixo disto nem o risco nem a água branca chegam a um degrau de cor.
-      bool comRisco = rio > 0.001;
-#ifdef AGUA_SEM_RISCOS
-      comRisco = false;
-#endif
-      if (comRisco) {
+      if (rio > 0.001) {
         // Correnteza: linhas finas de espuma (as cristas do ruído) correndo
         // com a água, mais vivas quanto mais rápida.
-        float r1 = aguaRiscos(vAguaXZ, dirF, vel, uAguaTempo, 1.3, 0.0, aguaMalhaPerto(vAguaXZ));
+        float r1 = aguaRiscos(vAguaXZ, dirF, vel, uAguaTempo, 1.3, 0.0);
         float riscos = smoothstep(0.93, 0.99, 1.0 - abs(2.0 * r1 - 1.0)) *
                        (0.22 + 0.3 * clamp((vel - 0.3) / 1.3, 0.0, 1.0));
         // Corredeira: água branca onde o nível cai rápido (declive na malha).
         float corr = vFluxoAgua.w;
         float branca = 0.0;
         if (corr > 0.01) {
-          float r2 = aguaRiscos(vAguaXZ, dirF, vel * 1.15, uAguaTempo, 3.7, 11.0, false);
+          float r2 = aguaRiscos(vAguaXZ, dirF, vel * 1.15, uAguaTempo, 3.7, 11.0);
           branca = smoothstep(0.86 - 0.3 * corr, 0.96 - 0.22 * corr, 0.35 * r1 + 0.65 * r2) * min(corr * 0.9, 1.0);
         }
         espumaFluxo = max(riscos, branca) * rio;
         aguaRiscosLinha = riscos * rio * clamp(uAguaEspumaForca * 2.0, 0.0, 1.0);
       }
       aguaLago = 1.0 - smoothstep(0.05, 0.3, vel);
-#ifdef AGUA_SEM_RISCOS
-      aguaLago = 0.0; // sem as marolas
-#endif
       if (uAguaChuva > 0.0 && uAguaChuvaCamadas > 0.5) {
         // Células de ~1,1 u (anel até ~0,35 u) e uma segunda grade deslocada no ALTA.
         float anel = aguaAnelChuva(vAguaXZ * 0.9, uAguaTempo, uAguaChuva * 0.6, 0.0);
@@ -1281,44 +1030,31 @@ ${LACO_OBSTACULOS}      aguaEspumaLinha = max(aguaEspumaLinha, espumaFluxo * cla
     corEspuma = mix(corEspuma, outgoingLight, ${RISCOS_SUAVE.toFixed(2)} * soRisco * soRisco);
     outgoingLight = mix(outgoingLight, corEspuma, aguaEspumaLinha);
     float alfaCorpo = max(alfaAgua, aguaEspumaLinha * 0.92);
-    // Reflexo por tela (A3), por cima do corpo da água (leito refratado + luz
-    // espalhada). O raio sai refletido na normal da onda — mais calma com a
-    // nitidez alta, para a imagem não ficar entortando — e anda na cena; o que
-    // a água espelha é a cor da cena no acerto, e onde o raio sai da tela ou
-    // não acerta vale o céu pintado (gradiente horizonte → zênite, como o domo).
+    // O reflexo (A3), por cima do corpo da água (leito refratado + luz
+    // espalhada): o céu pintado (gradiente horizonte → zênite, como o domo) e,
+    // por cima dele, as plantas do espelho e o animal. A normal da onda é mais
+    // calma com a nitidez alta, para a imagem não ficar entortando.
     // Fresnel estilizado: a câmera vê a água de cima, onde o Fresnel físico
     // seria ~2% e o espelho sumiria; aqui ele nunca some e cresce rasante.
     float calma = mix(1.0, ${CALMA_NITIDA}, uAguaRefNitidez);
     vec3 normalRef = normalize(vec3(normalAgua.x * calma, 1.0, normalAgua.z * calma));
     vec3 dirRef = reflect(-vistaAgua, normalRef);
     vec3 refletido = mix(uAguaCeu, uAguaZenite, smoothstep(-0.06, 0.6, dirRef.y));
-#ifdef AGUA_SO_RAIO
-    aguaRaio = aguaRaioNaCena(vAguaMundo, dirRef);
+#ifdef BEIRA_VIVA
+    vec4 cena = uAguaEspelhoLigado > 0.5 ? aguaEspelho(vAguaMundo, normalRef) : vec4(0.0);
 #else
-#if defined(AGUA_ESPELHO)
-    {
-      vec4 cena = aguaEspelho(vAguaMundo, normalRef);
-#elif defined(BEIRA_POCA)
-    {
-      vec4 cena = aguaCorpoRefletido(vAguaMundo, dirRef);
-#else
-    if (uAguaRefPassos > 0.5) {
-      vec4 cena = aguaReflexoTela(vAguaMundo, dirRef);
+    vec4 cena = aguaCorpoRefletido(vAguaMundo, dirRef);
 #endif
-      refletido = mix(refletido, cena.rgb, cena.a);
-    }
-#endif
+    refletido = mix(refletido, cena.rgb, cena.a);
     float fresnelRef = 0.3 + 0.7 * pow(1.0 - clamp(dot(normalRef, vistaAgua), 0.0, 1.0), 2.0);
     // Marolas do lago (A5): cristas largas e lentas, em manchas que derivam,
     // que espelham um pouco mais o céu. Só cor do reflexo: a normal, o R2 e o
     // B2 seguem iguais.
     float marolaLago = 0.0;
     if (uAguaMarolas > 0.5 && aguaLago > 0.0) {
-      bool lido = aguaMalhaPerto(vAguaXZ);
-      vec2 ondeMancha = vAguaXZ * 0.45 + vec2(uAguaTempo * 0.04, -uAguaTempo * 0.03);
-      float mancha = smoothstep(0.35, 0.75, lido ? aguaRuidoLido(ondeMancha, 2.0) : aguaRuido(ondeMancha));
+      float mancha = smoothstep(0.35, 0.75, aguaRuido(vAguaXZ * 0.45 + vec2(uAguaTempo * 0.04, -uAguaTempo * 0.03)));
       if (mancha > 0.0) {
-        float fase = dot(vAguaXZ, vec2(0.83, 0.55)) * 1.7 + (lido ? aguaRuidoLido(vAguaXZ * 0.35, 3.0) : aguaRuido(vAguaXZ * 0.35)) * 3.0 - uAguaTempo * 0.5;
+        float fase = dot(vAguaXZ, vec2(0.83, 0.55)) * 1.7 + aguaRuido(vAguaXZ * 0.35) * 3.0 - uAguaTempo * 0.5;
         float crista = 0.5 + 0.5 * sin(fase);
         crista *= crista; crista *= crista;
         marolaLago = crista * aguaLago * (1.0 - 0.7 * turvo) * mancha;
@@ -1346,11 +1082,6 @@ ${LACO_OBSTACULOS}      aguaEspumaLinha = max(aguaEspumaLinha, espumaFluxo * cla
   }
   outgoingLight += brilho * uAguaBrilho * semEspuma * aguaCobertura / max(diffuseColor.a, 0.2);`,
       );
-    // DS7: o passe do raio só guarda a distância; o resto da luz da água, sem uso ali, o compilador tira.
-    if (soRaio) {
-      shader.vertexShader = `uniform vec2 uAguaTela;\n${shader.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>${VERTICE_DO_RAIO}`)}`;
-      shader.fragmentShader = shader.fragmentShader.replace('#include <dithering_fragment>', 'gl_FragColor = aguaGuardarRaio(aguaRaio);');
-    }
     luzAgua.tAguaCaustica.value ??= texturaDaCaustica();
   };
   return material;
