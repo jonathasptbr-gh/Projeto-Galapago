@@ -76,7 +76,7 @@ Tempo de parede não se afirma no gate: em paralelo, o cronômetro mede a carga.
 
 Os testes de navegador moram em `web/e2e/` e rodam sobre o build, que tem de ser o do código de agora (`build_em_dia.mjs`). No CI ([`web.yml`](../../.github/workflows/web.yml)) o job `mudancas` vê se o push é só de documentação (`tools/so_docs.sh`): aí roda só o guardião e nada é publicado.
 Senão correm lado a lado o `gate` (tudo menos a suíte, e o bench), `testes` (o grupo rápido) e o `build`, que carimba o SHA e sobe o artefato do e2e. Com eles e o e2e **rápido** (`RAPIDOS`, em `tools/e2e_partes.mjs`) verdes, o `publicar` o manda ao Pages.
-**Grupo rápido:** a suíte menos os `PESADOS` (`partes.ts`), os arquivos com tempo em `web/tests/tempos.json`. Arquivo novo entra nele. Num ramo, o completo roda [a pedido](../PROTOCOLO-AGENTES.md#verificar); `tools/estado.sh --ci` mostra os dois.
+**Grupo rápido:** a suíte menos os `PESADOS` (`partes.ts`), os arquivos com tempo em `web/tests/tempos.json`. Arquivo novo entra nele. `tools/estado.sh --ci` mostra o que segura o site e o completo.
 **Completo** ([`lentos.yml`](../../.github/workflows/lentos.yml)): a suíte inteira e os outros e2e, num run à parte, um por vez; o que esperava cede (`tools/vez_lentos.sh`) a código mais novo no `main`. Verde, marca a [estável](#versão-do-jogo); vermelho, fecha a trava (`tools/completo.mjs`).
 
 | spec | confere | desenha |
