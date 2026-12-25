@@ -156,9 +156,8 @@ export interface EstiloAgua {
   /** Força das cáusticas no leito raso (0 = sem). */
   causticas: number;
   /**
-   * Nitidez do reflexo por tela (A3): 1 = espelho nítido, com a onda quase não
-   * entortando a imagem; 0 = reflexo borrado e ondulado (cresce com a distância
-   * entre a água e o que ela espelha). O padrão é o cristalino.
+   * Nitidez do reflexo (A3): 1 = espelho nítido, com a onda quase não
+   * entortando a imagem; 0 = reflexo ondulado. O padrão é o cristalino.
    */
   reflexoNitidez: number;
   /** A4: intensidade do reflexo do sol/lua B2 nas ondulações (0 = sem; 1 = referência). */

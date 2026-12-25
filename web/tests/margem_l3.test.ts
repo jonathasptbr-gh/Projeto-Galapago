@@ -57,8 +57,8 @@ describe('L3 — plantas da beira', () => {
     expect(JUNCO_TERRA_ALTURA).toBeLessThan(0.2);
   });
 
-  it('B6: o que boia grava a marca do leito no alfa — o reflexo por tela não o aceita', () => {
-    // O reflexo (A3, `agua_relevo_view.aguaReflexoTela`) só aceita acerto com alfa > 0,5.
+  it('B6: o que boia grava a marca do leito no alfa — a refração o entorta com o chão do fundo', () => {
+    // A refração (`agua_relevo_view`) só desvia o que tem alfa até 0,5.
     expect(ALFA_BOIA).toBeLessThan(0.5);
     expect(ALFA_BOIA).toBe(ALFA_LEITO);
   });

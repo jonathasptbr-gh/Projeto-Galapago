@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { refletirCorpo, type CorpoNaAgua } from './agua_reflexo_corpo';
 import { geometriaDaSombraSimples } from './copa_sombra_simples';
 import { FIM_DO_ALFA } from './copa_t3_view';
+import { separarTranslacaoDaVista, somarRestoNaProjecao } from './origem_render';
 import { novoTipo, percorrerTipo, tirarTipo, type TipoDeMalha } from './percurso_cena';
 import { raioDeRecorte } from './recorte_flora';
 import { SelecaoInstancias } from './recorte_instancias';
@@ -9,8 +10,7 @@ import { ehInstancia } from './sombra_indexada';
 import { categoriaDe } from './visibilidade';
 
 /**
- * O ESPELHO DE PLANTAS (estudo em `docs/estudos/reflexo-agua`). Só existe durante as etapas `agua-espelho*` do TESTE DE
- * GPU: antes delas nada aqui se compila nem se guarda, e depois só sobra o programa da lâmina, sem uso.
+ * O ESPELHO DE PLANTAS: o que os rios e lagos refletem no ALTA (guia em `docs/guias/agua.md#reflexo`).
  *
  * Antes da cena, como a sombra, o que reflete se desenha de cabeça para baixo num alvo de um terço do lado da tela, e
  * toda lâmina de rio e lago lê o mesmo alvo. Na câmera ortográfica, subir a água só desloca a imagem refletida na
@@ -30,7 +30,7 @@ export const espelho = {
    * vento e os bichos mudam.
    */
   cada: { girando: 1, andando: 2, parado: 4 },
-  /** A câmera parada custa como se girasse: a janela da água e os lotes também se refazem a cada alvo. */
+  /** Só na medição: a câmera parada custa como se girasse, com a janela da água e os lotes refeitos a cada alvo. */
   comoGirando: false,
   /** Chamadas e triângulos do último alvo refeito. */
   gasto: { chamadas: 0, triangulos: 0 },
@@ -50,8 +50,13 @@ const SECO = -0.6;
 const CELULA = 0.5, CELULAS_PERTO = 24;
 /** Até esta distância (u) da água o animal ainda se reflete nela. */
 const PERTO_DO_ANIMAL = 7;
-/** Altura (u) sobre a água que o alfa guarda, e o alfa da água: abaixo dele é o vazio ou o que está submerso. */
-const ALTURA_MAX = 12;
+/**
+ * A planta com a base mais alta que isto (u) sobre a água está no alto de um paredão, que a taparia: não se reflete.
+ * Com a água de cima também à vista ela vai ao alvo com a altura da base no alfa (negativo), e cada água decide por ela.
+ */
+const PAREDAO = 6;
+/** Quantas unidades de altura cabem numa de alfa, e o alfa da água: abaixo dele é o vazio ou o que está submerso. */
+const ALTURA_POR_ALFA = 16;
 const ALFA_DA_AGUA = 0.25;
 /** A força do reflexo rente à água e no alto do que se reflete (escolha do operador: inteira, o salgueiro vira mancha verde). */
 const FORCA = [0.8, 0.4] as const;
@@ -59,32 +64,52 @@ const FORCA = [0.8, 0.4] as const;
 const FORCA_CAI = [0.5, 5] as const;
 
 export const uniformsDoEspelho = {
+  /** 1 = há alvo para ler; 0 = só o céu. */
+  uAguaEspelhoLigado: { value: 0 },
   tAguaEspelho: { value: null as THREE.Texture | null },
-  /** Do mundo ao alvo, para a água no nível de referência. */
+  /** Do mundo ao alvo, a partir de `uAguaEspelhoBase` (perto da câmera: longe da origem a conta perderia precisão), para a água no nível de referência. */
   uAguaEspelhoIda: { value: new THREE.Matrix4() },
+  uAguaEspelhoBase: { value: new THREE.Vector3() },
   /** O nível de referência, e a subida no alvo (0..1) por unidade de altura. */
   uAguaEspelhoNivel: { value: new THREE.Vector2() },
 };
-const uVolta = { value: new THREE.Matrix4() }, uLuz = { value: new THREE.Color() };
+const uVolta = { value: new THREE.Matrix4() }, uLuz = { value: new THREE.Color() }, uVazio = { value: new THREE.Color() };
+/**
+ * O pixel do alvo: a cor e, no alfa, a altura `alto` sobre o nível de referência. A planta de `base` mais de
+ * `PAREDAO` acima dele guarda no lugar a da base, que diminui para a borda da folha virar recusa; a força da copa,
+ * que sem a altura a lâmina não sabe, já vai misturada ao céu.
+ */
+const GLSL_PIXEL_DO_ESPELHO = /* glsl */`
+vec4 pixelDoEspelho(vec3 cor, vec3 ceu, float alto, float base) {
+  if (base <= ${PAREDAO.toFixed(1)}) return vec4(cor, ${ALFA_DA_AGUA} + max(alto, 0.0) * ${(1 / ALTURA_POR_ALFA).toFixed(4)});
+  return vec4(mix(ceu, cor, mix(1.0, ${(FORCA[1] / FORCA[0]).toFixed(2)}, smoothstep(${FORCA_CAI[0].toFixed(1)}, ${FORCA_CAI[1].toFixed(1)}, alto - base))), -${PAREDAO.toFixed(1)} / base);
+}
+`;
 
-/** Na lâmina, sob `AGUA_ESPELHO` e depois de `GLSL_CORPO_REFLETIDO`: a cor (rgb) e a força (a) do que a água no ponto `p`, de normal `n`, reflete. */
+/** Na lâmina de rio e lago, depois de `GLSL_CORPO_REFLETIDO`: a cor (rgb) e a força (a) do que a água no ponto `p`, de normal `n`, reflete. */
 export const GLSL_ESPELHO = /* glsl */`
+uniform float uAguaEspelhoLigado;
 uniform sampler2D tAguaEspelho;
 uniform mat4 uAguaEspelhoIda;
+uniform vec3 uAguaEspelhoBase;
 uniform vec2 uAguaEspelhoNivel;
 vec2 aguaNoEspelho(vec3 p, float nivel) {
-  vec4 c = uAguaEspelhoIda * vec4(p, 1.0);
+  vec4 c = uAguaEspelhoIda * vec4(p - uAguaEspelhoBase, 1.0);
   return c.xy / c.w * 0.5 + 0.5 - vec2(0.0, (nivel - uAguaEspelhoNivel.x) * uAguaEspelhoNivel.y / c.w);
 }
 vec4 aguaPlantas(vec3 p, vec3 n) {
+  float acima = p.y - uAguaEspelhoNivel.x;
   // O alfa guarda a altura do que reflete: a 1ª leitura a estima, e a onda entorta a 2ª na medida dela.
   float a = textureLod(tAguaEspelho, aguaNoEspelho(p + vec3(n.x, 0.0, n.z) * 0.6, p.y), 0.0).a;
-  if (a < 0.02) return vec4(0.0);
-  float alto = max(0.0, a - ${ALFA_DA_AGUA}) * ${(ALTURA_MAX / (1 - ALFA_DA_AGUA)).toFixed(1)};
+  if (abs(a) < 0.02) return vec4(0.0);
+  float alto = a < 0.0 ? 1.5 : max(0.0, a - ${ALFA_DA_AGUA}) * ${ALTURA_POR_ALFA.toFixed(1)};
   vec4 e = textureLod(tAguaEspelho, aguaNoEspelho(p + vec3(n.x, 0.0, n.z) * 2.0 * min(alto + 0.1, 5.0), p.y), 0.0);
+  // A planta alta demais para o nível de referência: só a reflete a água a menos de um paredão abaixo da base dela, e não a que está acima.
+  if (e.a < 0.0) return vec4(e.rgb, ${FORCA[0].toFixed(1)} * smoothstep(1.0, 1.15, -e.a * (acima / ${PAREDAO.toFixed(1)} + 1.0)) * (1.0 - smoothstep(1.0, 1.5, acima + ${PAREDAO.toFixed(1)} / e.a)));
   // A altura sobre esta água: o que está abaixo dela (o rio de baixo da queda) não se reflete nela.
-  float acima = p.y - uAguaEspelhoNivel.x, sobre = (e.a - ${ALFA_DA_AGUA}) * ${(ALTURA_MAX / (1 - ALFA_DA_AGUA)).toFixed(1)} - max(0.0, acima);
-  float forca = smoothstep(0.1, 0.24, e.a) * (acima > 0.3 ? smoothstep(-0.5, -0.3, sobre) : 1.0);
+  float sobre = (e.a - ${ALFA_DA_AGUA}) * ${ALTURA_POR_ALFA.toFixed(1)} - max(0.0, acima);
+  // Bem abaixo da referência, o que há no alvo é da água de cima.
+  float forca = smoothstep(0.1, 0.24, e.a) * (acima > 0.3 ? smoothstep(-0.5, -0.3, sobre) : smoothstep(-2.0, -1.0, acima));
   return vec4(e.rgb, forca * mix(${FORCA[0].toFixed(1)}, ${FORCA[1].toFixed(1)}, smoothstep(${FORCA_CAI[0].toFixed(1)}, ${FORCA_CAI[1].toFixed(1)}, sobre)));
 }
 /** As plantas e, por cima, o animal do jogador, que tem o alvo dele, em dia em todo desenho. */
@@ -120,9 +145,8 @@ function corMedia(g: THREE.BufferGeometry): number[] {
 }
 
 /** O material da planta com o vértice dela (vento incluído), uma luz só e a altura sobre a água no alfa. */
-function materialNoEspelho(m: THREE.Material, cor: number[], beira: boolean): THREE.Material {
-  const e = m.clone();
-  (e as THREE.ShaderMaterial).defaultAttributeValues = { color: cor } as unknown as THREE.ShaderMaterial['defaultAttributeValues'];
+function materialNoEspelho(m: THREE.Material, grupo: GrupoDoEspelho): THREE.Material {
+  const e = m.clone(), beira = grupo === 'beira';
   e.name = `${m.name}-espelho`;
   e.depthFunc = THREE.LessEqualDepth;
   e.depthWrite = e.depthTest = true;
@@ -135,23 +159,25 @@ function materialNoEspelho(m: THREE.Material, cor: number[], beira: boolean): TH
     const i = s.fragmentShader.indexOf(FIM_DO_ALFA), f = s.vertexShader.lastIndexOf('}');
     if (i < 0) throw new Error(`agua_espelho: ${m.name} sem o teste de alfa`);
     s.uniforms.uEspelhoLuz = uLuz;
+    s.uniforms.uEspelhoVazio = uVazio;
     s.uniforms.uEspelhoVolta = uVolta;
     s.uniforms.uAguaEspelhoNivel = uniformsDoEspelho.uAguaEspelhoNivel;
     // A altura sai da posição na tela, de volta ao mundo: vale para malha, instância e esqueleto.
-    s.vertexShader = `varying float vEspelhoAlto;\nuniform vec2 uAguaEspelhoNivel;\nuniform mat4 uEspelhoVolta;\n${s.vertexShader.slice(0, f)}
+    s.vertexShader = `varying float vEspelhoAlto;\nvarying float vEspelhoBase;\nuniform vec2 uAguaEspelhoNivel;\nuniform mat4 uEspelhoVolta;\n${s.vertexShader.slice(0, f)}
   vec4 espelhoP = uEspelhoVolta * gl_Position;
   vEspelhoAlto = espelhoP.y / espelhoP.w - uAguaEspelhoNivel.x;
+  vEspelhoBase = ${grupo === 'bichos' ? '0.0' : '(modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).y - uAguaEspelhoNivel.x'};
   ${beira ? '// O que boia (nenúfar, vitória-régia, agrião, folha) não reflete.\n  if (vBeiraBoia > 0.5) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);' : ''}\n}`;
-    s.fragmentShader = `uniform vec3 uEspelhoLuz;\nvarying float vEspelhoAlto;\n${s.fragmentShader.slice(0, i + FIM_DO_ALFA.length)}
+    s.fragmentShader = `uniform vec3 uEspelhoLuz;\nuniform vec3 uEspelhoVazio;\nvarying float vEspelhoAlto;\nvarying float vEspelhoBase;\n${GLSL_PIXEL_DO_ESPELHO}${s.fragmentShader.slice(0, i + FIM_DO_ALFA.length)}
 if (vEspelhoAlto < -0.3) discard;
-gl_FragColor = vec4(diffuseColor.rgb * uEspelhoLuz, ${ALFA_DA_AGUA} + clamp(vEspelhoAlto, 0.0, ${ALTURA_MAX.toFixed(1)}) * ${((1 - ALFA_DA_AGUA) / ALTURA_MAX).toFixed(4)});
+gl_FragColor = pixelDoEspelho(min(diffuseColor.rgb * uEspelhoLuz, 1.0), uEspelhoVazio, vEspelhoAlto, vEspelhoBase);
 }`;
   };
-  e.customProgramCacheKey = () => `${m.customProgramCacheKey()}|espelho${beira ? '-beira' : ''}`;
+  e.customProgramCacheKey = () => `${m.customProgramCacheKey()}|espelho-${grupo}`;
   return e;
 }
 
-/** Uma malha da cena que interessa ao espelho: o que reflete, a lâmina de rio e lago, ou uma luz. */
+/** Uma malha da cena que interessa ao espelho: o que reflete ou uma luz. */
 interface Achado {
   o: THREE.Object3D;
   grupo: GrupoDoEspelho | null;
@@ -164,10 +190,11 @@ interface Achado {
 /** A esfera de cada instância no mundo (raio negativo: não reflete) em baldes, e a versão das matrizes de que saíram. */
 interface Esferas { versao: number; geo: unknown; posicao: unknown; sel: SelecaoInstancias; todas: THREE.Sphere }
 
-/** O que a etapa guarda enquanto roda. */
 interface Guardado {
   alvo: THREE.WebGLRenderTarget;
   tipo: TipoDeMalha<Achado>;
+  /** As lâminas à parte: longe da água o percurso para nelas. */
+  laminas: TipoDeMalha<THREE.Mesh>;
   materiais: Map<string, THREE.Material>;
   lotes: Map<string, Lote>;
   janela: JanelaDaAgua;
@@ -183,44 +210,53 @@ interface AnimalNaAgua { raiz: THREE.Object3D; comprimento: number; nivel: numbe
 let animal: AnimalNaAgua | null = null;
 const corpoDe = (a: AnimalNaAgua, nivel: number): CorpoNaAgua => ({ raiz: a.raiz, comprimento: a.comprimento, nivel });
 
-/** O laço do jogo diz o animal de cada quadro; sem o espelho, só a poça e a cheia o refletem pelo passe dele. */
+/** O laço do jogo diz o animal de cada quadro; o passe dele o mostra na poça e na cheia, e o espelho soma o rio e o lago. */
 export function informarAnimal(a: AnimalNaAgua | null): void {
   animal = a;
   refletirCorpo(a?.naPoca ? corpoDe(a, a.nivel ?? a.raiz.position.y) : null);
 }
 
-/** Fim do espelho: o animal volta a ser o que o jogo pediu. */
-export function devolverAnimal(): void {
-  informarAnimal(animal);
+/** Os perfis que só refletem o céu: a lâmina deixa de ler o alvo, e ligado de novo ele se refaz já. */
+export function desligarEspelho(): void {
+  uniformsDoEspelho.uAguaEspelhoLigado.value = 0;
+  recomecarEspelho();
 }
 
 function novo(): Guardado {
   // Um só por objeto: a lista refeita (e a conferência do percurso) acha o mesmo.
   const achados = new WeakMap<THREE.Object3D, Achado>();
   return {
-    alvo: new THREE.WebGLRenderTarget(1, 1, { stencilBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false }),
+    alvo: new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, stencilBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false }),
     tipo: novoTipo((o) => {
       const grupo = grupoDoEspelho(o);
-      if (!grupo && o.name !== 'lago_rio' && !(o as THREE.Light).isLight) return null;
+      if (!grupo && !(o as THREE.Light).isLight) return null;
       let a = achados.get(o);
       if (!a) achados.set(o, a = { o, grupo, lote: null, geo: null, posicao: null, material: null, esferas: null });
       return a;
     }),
+    laminas: novoTipo((o) => (o.name === 'lago_rio' ? o as THREE.Mesh : null)),
     materiais: new Map(), lotes: new Map(), janela: new JanelaDaAgua(), fila: new THREE.Scene(), desde: Infinity, camera: new Float64Array(32),
   };
 }
 
-/** O próximo desenho refaz o alvo (a etapa começa sempre com ele em dia). */
+/** O próximo desenho refaz o alvo. */
 export function recomecarEspelho(): void {
   if (guardado) guardado.desde = Infinity;
 }
 
-/** Solta tudo o que o espelho guardou. */
+/**
+ * Solta tudo o que o espelho guardou.
+ * @soTeste no jogo ele dura enquanto a página; os testes recomeçam do zero.
+ */
 export function soltarEspelho(): void {
   guardado?.alvo.dispose();
   guardado?.materiais.forEach((m) => m.dispose());
   guardado?.lotes.forEach((l) => l.soltar());
-  if (guardado) tirarTipo(guardado.tipo);
+  if (guardado) {
+    tirarTipo(guardado.tipo);
+    tirarTipo(guardado.laminas);
+  }
+  uniformsDoEspelho.uAguaEspelhoLigado.value = 0;
   guardado = uniformsDoEspelho.tAguaEspelho.value = null;
 }
 
@@ -270,6 +306,9 @@ export class JanelaDaAgua {
   /** O retângulo com toda a água, em células, já com a folga. */
   readonly caixa = new THREE.Box2();
   private somas = new Int32Array(0);
+  /** Por célula, o nível da água mais alta dela; e as células que o último `alcanca` olhou. */
+  private niveis = new Float32Array(0);
+  private olhou = [0, 0, 0, 0];
   private pontos = new Float64Array(0);
   private largura = 0;
   private altura = 0;
@@ -348,6 +387,7 @@ export class JanelaDaAgua {
       _v.set(p[i], p[i + 1], p[i + 2], 1).applyMatrix4(this.ida);
       if (_v.w < this.distancia) this.distancia = _v.w;
       const x = Math.floor(_v.x / _v.w), y = Math.floor(_v.y / _v.w);
+      p[i + 2] = p[i + 1];
       p[i] = x; p[i + 1] = y;
       if (x < x0) x0 = x;
       if (x > x1) x1 = x;
@@ -358,7 +398,13 @@ export class JanelaDaAgua {
     this.x0 = x0;
     this.y0 = y0;
     const s = (this.somas = this.somas.length < l * (h + 1) ? new Int32Array(l * (h + 1)) : this.somas.fill(0));
-    for (let i = 0; i < n * 3; i += 3) s[(p[i + 1] - y0 + 1) * l + p[i] - x0 + 1] = 1;
+    if (this.niveis.length < w * h) this.niveis = new Float32Array(w * h);
+    this.niveis.fill(-Infinity);
+    for (let i = 0; i < n * 3; i += 3) {
+      const x = p[i] - x0, y = p[i + 1] - y0;
+      s[(y + 1) * l + x + 1] = 1;
+      if (p[i + 2] > this.niveis[y * w + x]) this.niveis[y * w + x] = p[i + 2];
+    }
     for (let y = 1; y <= h; y++) for (let x = 1; x <= w; x++) s[y * l + x] += s[y * l + x - 1] + s[(y - 1) * l + x] - s[(y - 1) * l + x - 1];
     const folga = this.folga();
     this.caixa.min.set(x0 - folga, y0 - folga);
@@ -374,15 +420,27 @@ export class JanelaDaAgua {
     if (this.perto) {
       // Atrás do olho ou além do fundo não se desenha; o que passa por ele cobre qualquer pedaço.
       if (w < -raio || w - raio > this.fundo) return false;
-      if (w <= raio) return true;
+      if (w <= raio) {
+        this.olhou = [0, this.largura, 0, this.altura];
+        return true;
+      }
     }
     const r = (raio * this.porUnidade) / (this.perto ? w - raio : 1) + this.folga(), l = this.largura + 1;
     const cx = (e[0] * x + e[4] * y + e[8] * z + e[12]) / w - this.x0, cy = (e[1] * x + e[5] * y + e[9] * z + e[13]) / w - this.y0;
     if (cx + r < 0 || cy + r < 0 || cx - r > this.largura || cy - r > this.altura) return false;
     const a = Math.max(0, Math.floor(cx - r)), b = Math.min(this.largura, Math.floor(cx + r) + 1);
     const c = Math.max(0, Math.floor(cy - r)), d = Math.min(this.altura, Math.floor(cy + r) + 1);
-    const s = this.somas;
+    const s = this.somas, o = this.olhou;
+    o[0] = a; o[1] = b; o[2] = c; o[3] = d;
     return s[d * l + b] - s[c * l + b] - s[d * l + a] + s[c * l + a] > 0;
+  }
+
+  /** Das águas que o último `alcanca` achou, alguma está a menos de `PAREDAO` da base `y` de uma planta? */
+  semParedao(y: number): boolean {
+    if (y <= this.nivel + PAREDAO) return true;
+    const [a, b, c, d] = this.olhou;
+    for (let j = c; j < d; j++) for (let i = a; i < b; i++) if (this.niveis[j * this.largura + i] >= y - PAREDAO) return true;
+    return false;
   }
 
   /** A `caixa` em pixels do alvo de `w`×`h` que a câmera espelhada `alvo` desenha. */
@@ -446,55 +504,106 @@ function esferasDe(a: Achado): Esferas {
   return (a.esferas = { versao: m.instanceMatrix.version, geo: m.geometry, posicao: m.geometry.attributes.position, sel, todas });
 }
 
+/** Quantos alvos seguidos um lote espera sem nenhuma planta à vista antes de soltar os buffers. */
+const ESPERA_DO_LOTE = 600;
+
+/** Mais instâncias que qualquer malha de um chunk tem: a escolha cabe num número só. */
+const MAX_POR_FONTE = 1 << 20;
+
 /** Todas as instâncias da mesma planta que podem aparecer na água, de todos os chunks, numa malha. */
 class Lote {
   readonly fontes: Achado[] = [];
+  /** Alvos seguidos sem nenhuma fonte. */
+  vazio = 0;
+  solto = false;
   private malha: THREE.InstancedMesh | null = null;
   private base: THREE.BufferGeometry | null = null;
+  /** A janela, as fontes e as instâncias delas que a malha guarda. */
+  private janela = 0;
   private assinatura: unknown[] = [];
+  private escolha = new Int32Array(0);
 
-  constructor(private readonly material: THREE.Material) {}
+  constructor(readonly material: THREE.Material) {}
+
+  /** A malha com a forma e o material da planta `m`, sem instância: serve para compilar o programa antes de precisar dele. */
+  amostra(m: THREE.InstancedMesh): THREE.InstancedMesh {
+    this.criar(m, this.formaDe(m.geometry), 1);
+    return this.malha!;
+  }
+
+  /** Sem fontes não segura as malhas dos chunks que saíram; depois de `ESPERA_DO_LOTE` alvos assim, solta também os buffers. */
+  descansar(): void {
+    this.assinatura.length = 0;
+    if (++this.vazio <= ESPERA_DO_LOTE) return;
+    this.soltar();
+    this.solto = true;
+  }
+
+  private formaDe(g: THREE.BufferGeometry): THREE.BufferGeometry {
+    return (this.material.userData.simples ? geometriaDaSombraSimples(g) : null) ?? g;
+  }
 
   /** A malha em dia com as fontes, ou `null` sem nenhuma instância. */
   preparar(janela: JanelaDaAgua): THREE.InstancedMesh | null {
     const f = this.fontes.map((x) => x.o as THREE.InstancedMesh), a = this.assinatura;
-    let igual = this.malha !== null && a.length === f.length * 4 + 1 && a[0] === janela.versao;
-    for (let i = 0; igual && i < f.length; i++) {
-      igual = a[i * 4 + 1] === f[i] && a[i * 4 + 2] === f[i].instanceMatrix.version && a[i * 4 + 3] === f[i].count && a[i * 4 + 4] === f[i].instanceColor?.version;
+    if (espelho.comoGirando) a.length = 0;
+    let mesmas = this.malha !== null && a.length === f.length * 4;
+    for (let i = 0; mesmas && i < f.length; i++) {
+      mesmas = a[i * 4] === f[i] && a[i * 4 + 1] === f[i].instanceMatrix.version && a[i * 4 + 2] === f[i].count && a[i * 4 + 3] === f[i].instanceColor?.version;
     }
-    if (!igual) {
-      this.assinatura = [janela.versao, ...f.flatMap((m) => [m, m.instanceMatrix.version, m.count, m.instanceColor?.version])];
-      this.encher(janela, f);
+    if (!mesmas) {
+      a.length = 0;
+      for (const m of f) a.push(m, m.instanceMatrix.version, m.count, m.instanceColor?.version);
     }
+    if (!mesmas || this.janela !== janela.versao) this.encher(f, this.escolher(janela, f, mesmas));
+    this.janela = janela.versao;
     return this.malha!.count ? this.malha : null;
   }
 
-  private encher(janela: JanelaDaAgua, f: readonly THREE.InstancedMesh[]): void {
-    const base = (this.material.userData.simples ? geometriaDaSombraSimples(f[0].geometry) : null) ?? f[0].geometry;
-    let cabem = 0;
+  /** Quantas instâncias podem aparecer (em `escolha`, a fonte e o índice); -1: as mesmas que a malha já tem. */
+  private escolher(janela: JanelaDaAgua, f: readonly THREE.InstancedMesh[], mesmas: boolean): number {
+    const antes = this.malha?.count ?? 0;
+    let cabem = 0, k = 0, igual = mesmas;
     for (const m of f) cabem += m.count;
-    if (!this.malha || base !== this.base || this.malha.instanceMatrix.count < cabem) this.criar(f[0], base, cabem);
-    const alvo = this.malha!, nomes = Object.keys(alvo.geometry.attributes).filter((n) => ehInstancia(alvo.geometry.attributes[n]));
-    alvo.matrixWorld.copy(f[0].matrixWorld);
-    _inversa.copy(alvo.matrixWorld).invert();
-    let k = 0;
+    if (this.escolha.length < cabem) this.escolha = new Int32Array(cabem);
+    const escolha = this.escolha;
     for (let j = 0; j < f.length; j++) {
-      const m = f[j], { esferas: e, baldes, faixas, ordem, nBaldes } = esferasDe(this.fontes[j]).sel, tons = m.instanceColor, mesma = m.matrixWorld.equals(alvo.matrixWorld);
+      const { esferas: e, baldes, faixas, ordem, nBaldes } = esferasDe(this.fontes[j]).sel, m = f[j], alto = m.matrixWorld.elements[13], planta = this.fontes[j].grupo !== 'bichos';
       for (let b = 0; b < nBaldes; b++) if (janela.alcanca(baldes[b * 4], baldes[b * 4 + 1], baldes[b * 4 + 2], baldes[b * 4 + 3])) for (let q = faixas[b * 2]; q < faixas[b * 2 + 1]; q++) {
         const i = ordem[q], o = i * 4;
         if (e[o + 3] < 0 || !janela.alcanca(e[o], e[o + 1], e[o + 2], e[o + 3])) continue;
+        if (planta && !janela.semParedao(alto + m.instanceMatrix.array[i * 16 + 13])) continue;
+        const qual = j * MAX_POR_FONTE + i;
+        igual &&= k < antes && escolha[k] === qual;
+        escolha[k++] = qual;
+      }
+    }
+    return igual && k === antes ? -1 : k;
+  }
+
+  private encher(f: readonly THREE.InstancedMesh[], n: number): void {
+    if (n < 0) return;
+    const base = this.formaDe(f[0].geometry);
+    let cabem = 0;
+    for (const m of f) cabem += m.count;
+    if (!this.malha || base !== this.base || this.malha.instanceMatrix.count < cabem) this.criar(f[0], base, cabem);
+    const alvo = this.malha!, nomes = Object.keys(base.attributes).filter((n) => ehInstancia(base.attributes[n]));
+    alvo.matrixWorld.copy(f[0].matrixWorld);
+    _inversa.copy(alvo.matrixWorld).invert();
+    for (let k = 0; k < n;) {
+      const j = Math.floor(this.escolha[k] / MAX_POR_FONTE), m = f[j], tons = m.instanceColor, mesma = m.matrixWorld.equals(alvo.matrixWorld);
+      for (let i; k < n && (i = this.escolha[k] - j * MAX_POR_FONTE) < MAX_POR_FONTE; k++) {
         if (mesma) copiar(m.instanceMatrix, i, alvo.instanceMatrix, k);
         else _instancia.fromArray(m.instanceMatrix.array, i * 16).premultiply(m.matrixWorld).premultiply(_inversa).toArray(alvo.instanceMatrix.array, k * 16);
         if (tons) copiar(tons, i, alvo.instanceColor!, k);
         for (const n of nomes) copiar(m.geometry.attributes[n] as THREE.BufferAttribute, i, alvo.geometry.attributes[n] as THREE.BufferAttribute, k);
-        k++;
       }
     }
-    alvo.count = k;
+    alvo.count = n;
     for (const a of [alvo.instanceMatrix, alvo.instanceColor, ...nomes.map((n) => alvo.geometry.attributes[n] as THREE.BufferAttribute)]) {
-      if (!a || !k) continue;
+      if (!a || !n) continue;
       a.clearUpdateRanges();
-      a.addUpdateRange(0, k * a.itemSize);
+      a.addUpdateRange(0, n * a.itemSize);
       a.needsUpdate = true;
     }
   }
@@ -507,6 +616,8 @@ class Lote {
       return novo.setUsage(THREE.DynamicDrawUsage);
     };
     for (const nome in base.attributes) geo.setAttribute(nome, ehInstancia(base.attributes[nome]) ? vazio(base.attributes[nome] as THREE.BufferAttribute) : base.attributes[nome]);
+    // Sem cor própria, uma só para todas as instâncias. O `defaultAttributeValues` do three não serve: vale para o contexto, e a última malha montada pintaria as outras.
+    if (!base.attributes.color) geo.setAttribute('color', new THREE.InstancedBufferAttribute(new Float32Array(this.material.userData.cor as number[]), 3, false, 1e6));
     geo.setIndex(base.index);
     geo.setDrawRange(base.drawRange.start, base.drawRange.count);
     const malha = (this.malha = new THREE.InstancedMesh(geo, this.material, 0));
@@ -533,24 +644,57 @@ function copiar(de: THREE.BufferAttribute, i: number, para: THREE.BufferAttribut
   for (let q = 0; q < t; q++) b[k * t + q] = a[i * t + q];
 }
 
+/** A copa simples (a do mapa de sombra) não tem cor: leva a média da dela, e um material por copa. */
+const copaSimples = (m: THREE.InstancedMesh): boolean => (m.material as THREE.Material).name === 'copa-t3' && geometriaDaSombraSimples(m.geometry) !== null;
+const chaveDoMaterial = (m: THREE.InstancedMesh): string => (copaSimples(m) ? `${(m.material as THREE.Material).uuid}:${m.name}` : (m.material as THREE.Material).uuid);
+
+/** O material do espelho para a planta `m`; sai junto com o dela. */
+function novoMaterial(m: THREE.InstancedMesh, grupo: GrupoDoEspelho, chave: string, g: Guardado): THREE.Material {
+  const de = m.material as THREE.Material, e = materialNoEspelho(de, grupo);
+  e.userData = { simples: copaSimples(m), cor: corMedia(m.geometry) };
+  g.materiais.set(chave, e);
+  de.addEventListener('dispose', () => {
+    if (g.materiais.get(chave) !== e) return;
+    g.materiais.delete(chave);
+    for (const [k, l] of g.lotes) if (l.material === e) { l.soltar(); l.solto = true; g.lotes.delete(k); }
+    e.dispose();
+  });
+  return e;
+}
+
+/**
+ * Compila os programas do espelho para o que reflete sob `raiz` (a cena no boot, o chunk montado escondido): sem isto
+ * cada planta nova compilaria no primeiro desenho dela na água.
+ */
+export function aquecerEspelho(r: THREE.WebGLRenderer, raiz: THREE.Object3D): void {
+  const g = (guardado ??= novo()), cena = new THREE.Scene(), feitos: Lote[] = [];
+  raiz.traverse((o) => {
+    const grupo = grupoDoEspelho(o), m = o as THREE.InstancedMesh, chave = grupo && chaveDoMaterial(m);
+    if (!chave || g.materiais.has(chave)) return;
+    const l = new Lote(novoMaterial(m, grupo, chave, g));
+    cena.children.push(l.amostra(m));
+    feitos.push(l);
+  });
+  if (!feitos.length) return;
+  const volta = r.getRenderTarget();
+  r.setRenderTarget(g.alvo);
+  r.compile(cena, camera);
+  r.setRenderTarget(volta);
+  for (const l of feitos) l.soltar();
+}
+
 /** Põe a malha no lote dela: mesma planta, mesmo material. */
 function lotear(a: Achado, g: Guardado): void {
-  const m = a.o as THREE.InstancedMesh, material = m.material as THREE.Material, geo = m.geometry, grupo = a.grupo!;
-  if (a.lote === null || a.geo !== geo || a.material !== material || a.posicao !== geo.attributes.position) {
+  const m = a.o as THREE.InstancedMesh, material = m.material as THREE.Material, geo = m.geometry;
+  if (a.lote === null || a.lote.solto || a.geo !== geo || a.material !== material || a.posicao !== geo.attributes.position) {
     a.geo = geo;
     a.material = material;
     a.posicao = geo.attributes.position;
-    // A copa simples (a do mapa de sombra) não tem cor: leva a média da dela, e um material por copa.
-    const simples = material.name === 'copa-t3' && geometriaDaSombraSimples(geo) !== null, deMaterial = simples ? `${material.uuid}:${m.name}` : material.uuid;
+    const deMaterial = chaveDoMaterial(m);
     // Os atributos por vértice dizem a planta: os chunks os dividem.
     const planta = Object.entries(geo.attributes).map(([nome, x]) => (ehInstancia(x) ? nome : idDe(x))).join();
     const chave = `${deMaterial}|${planta}|${m.instanceColor ? 1 : 0}`;
-    let e = g.materiais.get(deMaterial);
-    if (!e) {
-      g.materiais.set(deMaterial, e = materialNoEspelho(material, corMedia(geo), grupo === 'beira'));
-      e.userData = { simples };
-    }
-    a.lote = g.lotes.get(chave) ?? new Lote(e);
+    a.lote = g.lotes.get(chave) ?? new Lote(g.materiais.get(deMaterial) ?? novoMaterial(m, a.grupo!, deMaterial, g));
     g.lotes.set(chave, a.lote);
   }
   a.lote.fontes.push(a);
@@ -589,7 +733,8 @@ export function apontarEspelho(cam: THREE.Camera, nivel: number, w: number, h: n
     saida.projectionMatrix.elements[13] -= (2 * sobra(_v.y, h)) / h;
   }
   saida.projectionMatrixInverse.copy(saida.projectionMatrix).invert();
-  ida.multiplyMatrices(saida.projectionMatrix, cam.matrixWorldInverse);
+  const base = uniformsDoEspelho.uAguaEspelhoBase.value.setFromMatrixPosition(cam.matrixWorld).round();
+  ida.multiplyMatrices(saida.projectionMatrix, _m.makeTranslation(base).premultiply(cam.matrixWorldInverse));
   // O objeto fica parado e a imagem dele anda o dobro da água; no alvo (0..1), o termo da altura inteiro.
   uniformsDoEspelho.uAguaEspelhoNivel.value.set(nivel, ida.elements[5]);
   saida.matrixWorldInverse.multiplyMatrices(cam.matrixWorldInverse, espelhado(nivel));
@@ -604,7 +749,7 @@ const _limpo = new THREE.Color();
 
 /**
  * Antes da cena (`Pipeline.antesDaCena`), para uma tela de `w`×`h`: diz ao passe do animal onde ele se reflete e refaz
- * o alvo no ritmo de `espelho.cada`. Sem rio nem lago à vista (na cheia, nenhum), nada se desenha.
+ * o alvo no ritmo de `espelho.cada`. Sem rio nem lago à vista (na cheia, nenhum), nada se percorre nem se desenha.
  * `vazio`: a cor onde nada reflete, que o filtro mistura na borda (a do céu).
  */
 export function desenharEspelho(r: THREE.WebGLRenderer, cena: THREE.Object3D, cam: THREE.Camera, w: number, h: number, vazio: THREE.Color): void {
@@ -613,22 +758,24 @@ export function desenharEspelho(r: THREE.WebGLRenderer, cena: THREE.Object3D, ca
   const doAnimal = (): void => { if (animal && janela.nivelDoAnimal !== null) refletirCorpo(corpoDe(animal, animal.nivel ?? janela.nivelDoAnimal)); };
   cam.updateMatrixWorld();
   const anda = andou(g.camera, cam), { girando, andando, parado } = espelho.cada;
-  if (++g.desde < (anda === Infinity ? girando : anda > 0 ? andando : parado)) return doAnimal();
+  // Um salto da câmera (o TELEPORTE) refaz já, como o giro: a janela da água de antes não serve.
+  if (++g.desde < (anda > ANDAR ? girando : anda > 0 ? andando : parado)) return doAnimal();
   g.desde = 0;
   guardarCamera(g.camera, cam);
   espelho.gasto = { chamadas: 0, triangulos: 0 };
   const laminas: THREE.Mesh[] = [], luzes: THREE.Object3D[] = [], plantas: Achado[] = [];
-  percorrerTipo(cena, g.tipo, (a) => {
-    if (!a.o.visible) return;
-    if (a.grupo) plantas.push(a);
-    else if ((a.o as THREE.Light).isLight) luzes.push(a.o);
-    else if (((a.o as THREE.Mesh).material as THREE.Material).visible) laminas.push(a.o as THREE.Mesh);
-  });
+  percorrerTipo(cena, g.laminas, (l) => { if (l.visible && (l.material as THREE.Material).visible) laminas.push(l); });
   if (espelho.comoGirando) janela.esquecer();
   janela.conferir(laminas, cam);
   doAnimal();
-  if (janela.vazia) return;
   for (const l of g.lotes.values()) l.fontes.length = 0;
+  uniformsDoEspelho.uAguaEspelhoLigado.value = janela.vazia ? 0 : 1;
+  if (janela.vazia) return descansarLotes(g);
+  percorrerTipo(cena, g.tipo, (a) => {
+    if (!a.o.visible) return;
+    if (a.grupo) plantas.push(a);
+    else luzes.push(a.o);
+  });
   for (const a of plantas) {
     const m = a.o as THREE.InstancedMesh;
     if (!espelho.reflete[a.grupo!] || !m.count) continue;
@@ -641,12 +788,22 @@ export function desenharEspelho(r: THREE.WebGLRenderer, cena: THREE.Object3D, ca
     const malha = l.fontes.length ? l.preparar(janela) : null;
     if (malha) g.fila.children.push(malha);
   }
+  descansarLotes(g);
   const lado = Math.ceil((w * (1 + 2 * FOLGA)) / REDUCAO), altura = Math.ceil((h * (1 + 2 * FOLGA)) / REDUCAO);
   g.alvo.setSize(lado, altura);
   uniformsDoEspelho.tAguaEspelho.value = g.alvo.texture;
   apontarEspelho(cam, janela.nivel, lado, altura, camera);
   luzDaCena(luzes);
+  uVazio.value.copy(vazio);
   desenharFila(r, g, vazio, lado, altura);
+}
+
+function descansarLotes(g: Guardado): void {
+  for (const [chave, l] of g.lotes) {
+    if (l.fontes.length) l.vazio = 0;
+    else l.descansar();
+    if (l.solto) g.lotes.delete(chave);
+  }
 }
 
 function desenharFila(r: THREE.WebGLRenderer, g: Guardado, vazio: THREE.Color, w: number, h: number): void {
@@ -667,6 +824,8 @@ function desenharFila(r: THREE.WebGLRenderer, g: Guardado, vazio: THREE.Color, w
     g.janela.tesoura(camera, w, h, g.alvo.scissor);
     g.alvo.scissorTest = true;
     r.setRenderTarget(g.alvo);
+    // Longe da origem a vista vai partida, como a da cena. Aqui à mão: o `updateMatrixWorld` da câmera desfaria o espelho.
+    somarRestoNaProjecao(camera.projectionMatrix, separarTranslacaoDaVista(camera.matrixWorldInverse));
     r.render(g.fila, camera);
   } finally {
     r.setClearColor(_limpo, alfa);

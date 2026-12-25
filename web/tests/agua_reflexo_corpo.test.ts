@@ -18,7 +18,7 @@ import { compilar } from './apoio/shader';
 afterEach(() => {
   refletirCorpo(null);
   ligarFundoAgua(null);
-  configurarQualidadeAgua(true, true, 'cheio');
+  configurarQualidadeAgua(true, true, 'cena');
 });
 
 /** A câmera do jogo olhando para `alvo`, com `olho` (infinito = ortográfica), e os termos dela na água. */
@@ -46,8 +46,7 @@ function montar(olho: number, longe: number) {
   const { fragmentShader } = compilar(materialAguaRasa());
   let lido: number[] = [];
   const v = (x: THREE.Vector3): number[] => x.toArray();
-  const texto = trecho(fragmentShader, '// O ponto (relativo à câmera, na base dela', '// Desfoque só dentro') + trecho(fragmentShader, '// Reflexo por tela (A3): o raio refletido, do ponto', '// O ponto `s` do raio')
-    + trecho(fragmentShader, 'uniform sampler2D tAguaCorpo;', '#endif');
+  const texto = trecho(fragmentShader, '// O ponto (relativo à câmera, na base dela', '#ifdef BEIRA_VIVA');
   const decl = 'uniform vec3 uAguaCamPos;\nuniform vec3 uAguaCamDir;\nuniform vec3 uAguaCamDireita;\nuniform vec3 uAguaCamCima;\nuniform vec2 uAguaMeiaTela;\nuniform float uAguaOlho;\n';
   // O avaliador corre em float32; perto da origem, para o teste medir a conta e não o arredondamento.
   const base = new THREE.Vector3(longe, 0, longe);
@@ -228,8 +227,8 @@ describe('DS7: o passe do reflexo do animal no quadro', () => {
     expect(d.alvo.width).toBeGreaterThan(64);
   });
 
-  it('sem animal perto da água, fora da tela, no rio (o raio já o acha) ou só com o céu: nada se desenha nem se lê', () => {
-    for (const [qual, x, com, modo] of [['poca', 0, false, 'cheio'], ['poca', 40, true, 'cheio'], ['fixa', 0, true, 'cheio'], ['poca', 0, true, 'ceu']] as const) {
+  it('sem animal perto da água, fora da tela ou só com o céu: nada se desenha nem se lê', () => {
+    for (const [qual, x, com, modo] of [['poca', 0, false, 'cena'], ['poca', 40, true, 'cena'], ['fixa', 0, false, 'cena'], ['poca', 0, true, 'ceu']] as const) {
       const q = quadro(qual, x);
       configurarQualidadeAgua(true, true, modo);
       corpoRefletido.uAguaCorpoCaixa.value.set(0, 0, -1, 1);
@@ -237,19 +236,19 @@ describe('DS7: o passe do reflexo do animal no quadro', () => {
       q.desenhar();
       expect(q.desenhadas.filter((d) => d.o === q.pele)).toEqual([]);
       expect(caixa()).toEqual([0, 0, 0, 0]);
-      if (qual === 'poca') expect(q.feito).toEqual(['cor']);
+      expect(q.feito).toEqual(['cor']);
     }
     expect(luzAgua.uAguaCorpoCaixa).toBe(corpoRefletido.uAguaCorpoCaixa);
   });
 
-  it('a lâmina das poças lê o animal, e não anda o raio; a de rios e lagos, o contrário', () => {
+  it('a lâmina das poças lê só o animal; a de rios e lagos, o espelho de plantas com ele', () => {
     const reflexo = (m: THREE.Material): string => {
-      const f = compilar(m).fragmentShader, i = f.indexOf('vec3 refletido ='), poca = f.indexOf('#elif defined(BEIRA_POCA)', i), senao = f.indexOf('#else', poca);
-      return 'BEIRA_POCA' in m.defines! ? f.slice(poca, senao) : f.slice(senao, f.indexOf('#endif', senao));
+      const f = compilar(m).fragmentShader, i = f.indexOf('vec3 refletido ='), viva = f.indexOf('#ifdef BEIRA_VIVA', i), senao = f.indexOf('#else', viva);
+      return 'BEIRA_POCA' in m.defines! ? f.slice(senao, f.indexOf('#endif', senao)) : f.slice(viva, senao);
     };
     expect(reflexo(materialAguaRasa())).toContain('aguaCorpoRefletido(vAguaMundo, dirRef)');
-    expect(reflexo(materialAguaRasa())).not.toContain('aguaReflexoTela');
-    expect(reflexo(materialAguaRasa(undefined, { fixa: true }))).toContain('if (uAguaRefPassos > 0.5) {\n      vec4 cena = aguaReflexoTela(vAguaMundo, dirRef);');
+    expect(reflexo(materialAguaRasa())).not.toContain('aguaEspelho(');
+    expect(reflexo(materialAguaRasa(undefined, { fixa: true }))).toContain('uAguaEspelhoLigado > 0.5 ? aguaEspelho(vAguaMundo, normalRef)');
   });
 
   it('há água ao pé dele só com poça ao alcance, ou na cheia', () => {

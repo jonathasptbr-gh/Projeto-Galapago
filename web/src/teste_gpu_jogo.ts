@@ -20,10 +20,8 @@
  * A leitura do fim deixa a GPU vazia para o quadro seguinte.
  */
 import * as THREE from 'three';
-import { raioGuardado } from './agua_raio_passe';
-import { espelho, soltarEspelho } from './agua_espelho';
-import { soltarMalhaDaAgua } from './agua_malha_view';
-import { algumRaioNaCena, configurarQualidadeAgua, lerRiscosDaMalha, luzAgua, temLamina, tirarRiscos, trocarReflexoPeloEspelho } from './agua_relevo_view';
+import { espelho } from './agua_espelho';
+import { algumRioOuLago, configurarQualidadeAgua, luzAgua } from './agua_relevo_view';
 import { CargaFixa } from './carga_gpu';
 import { OTIM } from './otim';
 import type { CargaDoTeste } from './sim/mapa_testes';
@@ -39,7 +37,7 @@ import { categoriaDe, CATEGORIAS, type Categoria } from './visibilidade';
 import { foraDaSombra } from './visibilidade_etapas';
 import type { PerfilQualidade } from './qualidade';
 import type { Pipeline } from './render';
-import { desenhosPorQuadro, INTERCALADO_PADRAO, OPCOES_PADRAO, RAJADA_PADRAO, TesteGpu, textoResultado, type EtapaGpu, type ItemTeste, type OpcoesTesteGpu } from './teste_gpu';
+import { INTERCALADO_PADRAO, OPCOES_PADRAO, RAJADA_PADRAO, TesteGpu, textoResultado, type EtapaGpu, type ItemTeste, type OpcoesTesteGpu } from './teste_gpu';
 
 export interface ContextoTesteGpu {
   pipeline: Pipeline;
@@ -263,7 +261,7 @@ function soltarMapasGuardados(): void {
  * medir, logo depois de `agua-luz` (que tira as três juntas).
  *
  * As das poças só entram com poças na tela (em céu limpo não mediam nada); as da
- * cena copiada, onde o perfil a usa; as do raio, com rio ou lago que o ande (na cheia, nenhum).
+ * cena copiada, onde o perfil a usa; as do espelho, com rio ou lago (na cheia, nenhum).
  */
 function etapasDaAgua(ctx: ContextoTesteGpu): EtapaGpu[] {
   /** O perfil com uma troca; o desfazer devolve o perfil inteiro. */
@@ -278,29 +276,13 @@ function etapasDaAgua(ctx: ContextoTesteGpu): EtapaGpu[] {
     if (o.name === 'pocas_relevo' && o.visible) pocas = true;
   });
   // Só o que o perfil desenha (no MÉDIA e no BAIXA o reflexo já é o céu).
-  const reflexo = p.reflexoAgua !== 'ceu', raio = reflexo && algumRaioNaCena(ctx.cena);
+  const reflexo = p.reflexoAgua !== 'ceu', espelha = reflexo && algumRioOuLago(ctx.cena);
   const vale: Record<string, boolean> = {
     'agua-sem-pocas': pocas,
-    'agua-reflexo-ceu': raio,
+    'agua-reflexo-ceu': espelha,
     'agua-sem-refracao': p.refracaoAgua,
     'agua-copia': reflexo || p.refracaoAgua,
-    'agua-raio': raio,
-    'agua-espelho': reflexo,
-    'agua-espelho-refeito': reflexo,
-    'agua-riscos-textura': temLamina(ctx.cena),
-    'agua-sem-riscos': temLamina(ctx.cena),
-  };
-  /** Troca o reflexo do jogo pelo espelho de plantas, refeito a cada `cada` desenhos. */
-  const comEspelho = (cada: number) => () => {
-    const antes = espelho.cada, desfazer = trocarReflexoPeloEspelho(ctx.cena, ctx.pipeline);
-    // O jogo está parado durante o teste: mede-se o ritmo de quem anda (um sim, um não) ou gira (todos, e a janela da água também).
-    espelho.cada = { girando: cada, andando: cada, parado: cada };
-    espelho.comoGirando = cada === 1;
-    return () => {
-      desfazer();
-      espelho.cada = antes;
-      espelho.comoGirando = false;
-    };
+    'agua-espelho': espelha,
   };
   const todas: EtapaGpu[] = [
     {
@@ -310,23 +292,23 @@ function etapasDaAgua(ctx: ContextoTesteGpu): EtapaGpu[] {
       aplicar: () => esconder(ctx.cena, (o) => o.name === 'pocas_relevo'),
     },
     {
-      // O raio do reflexo por tela e a cópia da profundidade saem; fica o céu
+      // O espelho, a leitura dele e o animal refletido saem; fica o céu
       // pintado, a refração e a cáustica.
       id: 'agua-reflexo-ceu',
-      rotulo: 'água: reflexo só do céu (sem o raio na cena, AC16)',
+      rotulo: 'água: reflexo só do céu (sem o espelho de plantas nem o animal)',
       aplicar: perfilCom((p) => [p.refracaoAgua, p.causticas, 'ceu', p.fluidezAgua]),
     },
     {
-      // O leito deixa de se ver através da onda; a cópia da cena segue, porque o reflexo a lê.
+      // O leito deixa de se ver através da onda, e a cópia da cena sai junto: só a refração a lê.
       id: 'agua-sem-refracao',
-      rotulo: 'água: sem a refração (a cópia da cena fica)',
+      rotulo: 'água: sem a refração nem a cópia da cena',
       aplicar: perfilCom((p) => [false, p.causticas, p.reflexoAgua, p.fluidezAgua]),
     },
     {
       // A lâmina lê a cópia do quadro anterior, igual com o jogo parado: a imagem é a mesma, sem a parada
-      // no meio do passe, a cópia da cor e da profundidade, o passe do raio e o do animal na poça.
+      // no meio do passe, a cópia da cor (com cachoeira à vista, a da profundidade) e o passe do animal refletido.
       id: 'agua-copia',
-      rotulo: 'água: cópia da cena e passes do reflexo (a mesma imagem)',
+      rotulo: 'água: cópia da cena e passe do animal refletido (a mesma imagem)',
       aplicar: () => {
         const f = ctx.pipeline.fundoAgua, textura = f.textura;
         let copiado = f.copiado;
@@ -336,39 +318,15 @@ function etapasDaAgua(ctx: ContextoTesteGpu): EtapaGpu[] {
       },
     },
     {
-      // DS7: só o passe em meia resolução; a lâmina segue lendo o alvo dele, com o raio do quadro anterior.
-      id: 'agua-raio',
-      rotulo: 'água: o passe do raio do reflexo (a mesma imagem)',
-      aplicar: () => {
-        raioGuardado.ligado = true;
-        return () => { raioGuardado.ligado = false; };
-      },
-    },
-    {
-      // Estudo `reflexo-agua`: um desenho refaz o espelho e o outro o aproveita. A rajada par leva os dois: sai a média.
+      // A lâmina segue lendo o alvo do desenho anterior. Na referência o espelho se refaz em todo desenho, como
+      // a sombra (`iniciar`): a diferença é um redesenho inteiro, o quadro de quem gira. Andando ele sai um sim, um não.
       id: 'agua-espelho',
-      rotulo: 'água: o espelho de plantas no lugar do reflexo, quadro sim, quadro não (média)',
-      alternada: true,
-      aplicar: comEspelho(2),
-    },
-    {
-      id: 'agua-espelho-refeito',
-      rotulo: 'água: o espelho de plantas no lugar do reflexo, refeito em todo quadro (o pior quadro)',
-      aplicar: comEspelho(1),
-    },
-    {
-      // DS30: a mesma imagem (até 2 níveis de cor), com quatro cantos de ruído por leitura filtrada. A malha fica em volta dela.
-      id: 'agua-riscos-textura',
-      rotulo: 'água: riscos da correnteza e marolas lidos de uma textura',
+      rotulo: 'água: o desenho do espelho de plantas, um redesenho (a mesma imagem)',
       aplicar: () => {
-        const { x, z } = (ctx.lobo() ?? ctx.camera()).position;
-        return lerRiscosDaMalha(ctx.cena, x, z);
+        const antes = espelho.cada;
+        espelho.cada = { girando: Infinity, andando: Infinity, parado: Infinity };
+        return () => { espelho.cada = antes; };
       },
-    },
-    {
-      id: 'agua-sem-riscos',
-      rotulo: 'água: sem os riscos, a água branca nem as marolas (muda a imagem)',
-      aplicar: () => tirarRiscos(ctx.cena),
     },
   ];
   return todas.filter((e) => vale[e.id] ?? true);
@@ -881,6 +839,7 @@ interface Base {
   caixa: [number, number, number, number] | null;
   autoUpdate: boolean;
   bruma: number;
+  espelho: typeof espelho.cada;
 }
 
 /**
@@ -965,12 +924,15 @@ export class TesteGpuJogo {
       caixa: sol ? [sol.shadow.camera.left, sol.shadow.camera.right, sol.shadow.camera.top, sol.shadow.camera.bottom] : null,
       autoUpdate: this.ctx.pipeline.renderer.shadowMap.autoUpdate,
       bruma: u.uBrumaForca.value as number,
+      espelho: espelho.cada,
     };
+    // Como a sombra: o espelho de plantas refeito em todo desenho, com a conta de quem gira.
+    espelho.cada = { girando: 1, andando: 1, parado: 1 };
+    espelho.comoGirando = true;
     this.registro = null;
     this.cargaMs = this.primeiro = null;
     const todas = this.etapas(), etapas = soEtapas ? soEtapas.flatMap((id) => todas.filter((e) => e.id === id)) : todas;
     this.andantes = new Set(etapas.filter((e) => e.andando).map((e) => e.id));
-    this.alternadas = new Set(etapas.filter((e) => e.alternada).map((e) => e.id));
     this.passo = 0;
     this.tela = [window.innerWidth, window.innerHeight];
     this.teste.iniciar(etapas, performance.now());
@@ -1001,7 +963,7 @@ export class TesteGpuJogo {
       ctx.prepararQuadro();
       item.etapa?.porQuadro?.();
       const anda = item.etapa ? item.etapa.andando === true : item.par !== undefined && this.andantes.has(item.par);
-      const gl = ctx.pipeline.renderer.getContext(), rajada = desenhosPorQuadro(this.teste.opcoes.rajada, this.alternadas.has(item.etapa?.id ?? item.par ?? ''));
+      const gl = ctx.pipeline.renderer.getContext(), rajada = Math.max(1, this.teste.opcoes.rajada ?? 1);
       const t0 = performance.now();
       for (let k = 0; k < rajada; k++) {
         if (!item.etapa?.sombraGuardada && !anda) ctx.invalidarSombra('teste_gpu');
@@ -1028,7 +990,6 @@ export class TesteGpuJogo {
 
   /** AC2: as etapas `andando` (as referências delas também andam) e o passo do vaivém. */
   private andantes = new Set<string>();
-  private alternadas = new Set<string>();
   private passo = 0;
 
   /**
@@ -1088,8 +1049,8 @@ export class TesteGpuJogo {
         cam.updateProjectionMatrix();
       }
       soltarMapasGuardados();
-      soltarEspelho();
-      soltarMalhaDaAgua();
+      espelho.cada = b.espelho;
+      espelho.comoGirando = false;
       ctx.pipeline.renderer.shadowMap.autoUpdate = b.autoUpdate;
       ctx.pipeline.uniforms.uBrumaForca.value = b.bruma;
       this.base = null;

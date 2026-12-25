@@ -52,23 +52,19 @@ describe('MAPA DE TESTES: os dados e o roteiro', () => {
     expect(montarRoteiro(cfg, 'rapido').map(nome)).toEqual([...ida, ...tres.map((e) => `gpu:${e}`), `${ida[0]}:de novo`]);
   });
 
-  it('toda estação tem o quadro vazio, que diz quanto sobra sem dono; a beira onde há água; o espelho na frente; o outono, em mais blocos', () => {
+  it('toda estação tem o quadro vazio, que diz quanto sobra sem dono; a beira onde há água; o espelho na frente, onde há rio ou lago à vista; o outono, em mais blocos', () => {
     const passos = montarRoteiro(cfg, 'completo').filter((p) => p.tipo === 'gpu'), de = (id: string) => passos.find((p) => p.estacao.id === id)!;
     // Entre as três primeiras: o teto de tempo não a deixa de fora.
     for (const v of Object.values(cfg.versoes).slice(0, 2)) for (const g of v.gpu) expect(g.etapas.slice(0, 3)).toContain('quadro-vazio');
     for (const id of ['pedras', 'alto', 'vagalumes', 'margem', 'lago']) expect(de(id).etapas).toContain('moitas');
     for (const id of ['encosta', 'vagalumes', 'margem', 'lago', 'outono']) expect(de(id).etapas).toContain('passe-final');
-    // Estudo `reflexo-agua`: o espelho de plantas, pela média e pelo pior quadro.
-    for (const id of ['lago', 'margem', 'pedras']) expect(de(id).etapas).toEqual(expect.arrayContaining(['agua-espelho', 'agua-espelho-refeito']));
-    // DS30: os riscos da água lidos da textura, onde a água pesa mais; o teto do ganho, em duas.
-    for (const id of ['pedras', 'vagalumes', 'margem', 'lago']) expect(de(id).etapas).toContain('agua-riscos-textura');
-    for (const id of ['pedras', 'lago']) expect(de(id).etapas).toContain('agua-sem-riscos');
-    // Na cheia ninguém anda o raio: ali essas duas mediriam zero.
+    for (const id of ['lago', 'pedras', 'vagalumes']) expect(de(id).etapas[0]).toBe('agua-espelho');
+    // Na cheia ninguém lê o espelho: ali essas duas mediriam zero.
     for (const v of Object.values(cfg.versoes)) for (const g of v.gpu) if (cfg.estacoes.find((e) => e.id === g.estacao)!.cena.cheia) {
-      for (const e of ['agua-reflexo-ceu', 'agua-raio']) expect(g.etapas).not.toContain(e);
+      for (const e of ['agua-reflexo-ceu', 'agua-espelho']) expect(g.etapas).not.toContain(e);
     }
     expect(opcoesDaGpu(de('outono'))).toEqual({ tetoMs: 34_000, cargas: 8, intercalado: { ...INTERCALADO_PADRAO, blocos: 32 } });
-    expect(opcoesDaGpu(de('lago'))).toEqual({ tetoMs: 26_000, cargas: 8, intercalado: INTERCALADO_PADRAO });
+    expect(opcoesDaGpu(de('lago'))).toEqual({ tetoMs: 18_000, cargas: 8, intercalado: INTERCALADO_PADRAO });
     const torto = structuredClone(cfg);
     torto.versoes.completo.gpu[0].blocos = 30;
     expect(validarConfig(torto)).toEqual(['completo: blocos de pedras']);
@@ -79,12 +75,12 @@ describe('MAPA DE TESTES: os dados e o roteiro', () => {
   });
 
   it('dura até ~10 min o completo e ~2 min e meio o rápido', () => {
-    // No aparelho sai ~35 s acima da conta. 18 s são do espelho de plantas, enquanto o estudo `reflexo-agua` está aberto.
+    // No aparelho sai ~35 s acima da conta.
     // 21 s são da CPU do desenho (`medida_cpu`), 1,5 s por estação: a medida nova não pode passar de 30.
     // 32 s são de levar a GPU ao relógio cheio antes de cada medida dela.
-    expect(duracaoPrevista(cfg, 'completo')).toBeLessThanOrEqual(505 + 18 + 21 + 32);
-    // Sem a CPU do desenho a conta daria ~545.
-    expect(duracaoPrevista(cfg, 'completo')).toBeGreaterThan(550);
+    expect(duracaoPrevista(cfg, 'completo')).toBeLessThanOrEqual(490 + 21 + 32);
+    // Sem a CPU do desenho a conta daria ~520.
+    expect(duracaoPrevista(cfg, 'completo')).toBeGreaterThan(530);
     expect(duracaoPrevista(cfg, 'rapido')).toBeLessThanOrEqual(140 + 6 + 8);
     // A primeira descansa antes de medir: o aparelho acabou de abrir o mundo.
     const [a, b] = montarRoteiro(cfg, 'completo');

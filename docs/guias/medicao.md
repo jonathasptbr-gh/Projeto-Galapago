@@ -37,11 +37,11 @@ Sempre ligado, em memória reservada de antemão: não aloca por quadro. **GRAVA
 ## Teste de GPU
 Arquivos: `teste_gpu.ts`, `teste_gpu_jogo.ts`, `flora_sombra_medicao.ts`
 
-Mede quanto cada etapa do desenho custa no aparelho, que não tem cronômetro de GPU. `zoom-perto`, `camera-proxima`, `agua-espelho*` e `agua-riscos-textura` só comparam a vista ou o jeito de desenhar.
+Mede quanto cada etapa do desenho custa no aparelho, que não tem cronômetro de GPU. `zoom-perto` e `camera-proxima` só comparam a vista.
 A lista de etapas é `etapasDoJogo` ([`teste_gpu_jogo.ts`](../../web/src/teste_gpu_jogo.ts)); só entram as que o perfil e a cena usam (as das poças, só com poças na tela).
 
 - **Jogo parado:** espera não haver preparo de janela nem rota do lobo (com teto; `estavel` diz como começou). Dali em diante o quadro é do teste: sem corpo, streaming, relógio, clima nem câmera.
-- **Medida:** do início do `pipeline.render` até a leitura de 1 pixel voltar, com a GPU vazia antes, por desenho (`RAJADA_PADRAO` seguidos). Vale a diferença: o absoluto traz a espera fixa. A sombra se refaz a cada quadro (menos com o mapa guardado): a parte dela é de um redesenho.
+- **Medida:** do início do `pipeline.render` até a leitura de 1 pixel voltar, com a GPU vazia antes, por desenho (`RAJADA_PADRAO` seguidos). Vale a diferença: o absoluto traz a espera fixa. Sombra e espelho de plantas se refazem a cada desenho: a parte deles é de um redesenho.
 - **Blocos ABBA** (`INTERCALADO_PADRAO`): referência, etapa, etapa, referência… A etapa só se compara com as referências vizinhas, então a deriva do clock e o aquecimento caem igual dos dois lados.
 - **Programas prontos:** quadro só conta com todo programa da cena compilado (`programasProntos`); o que não fica pronto em `prontoMaxMs` é medido com aviso em `erros`.
 - **Restauração:** cada etapa devolve o seu desfazer e a base é conferida no fim. Fim, cancelar, fechar o painel, tocar outra opção, girar a tela, app no fundo, contexto perdido e erro passam pelo mesmo caminho.
@@ -63,7 +63,7 @@ Dados: `mapa_testes.json`
 - **Configuração fixa:** o SUB-BOSQUE e as `opcoes` do JSON (as que estão para virar padrão); o resto fica no padrão do código, e escolha visual do jogador não entra. A qualidade é a do jogador. Tudo vai em `configuracao`.
 - **Estação** é um lugar com um momento: clima, mês, hora, zoom, cheia, poça, fogo ou vagalumes. Uma é leve de propósito, a referência.
 - **Cena conferida:** a medida espera a janela em volta dela e os programas (com teto). O resultado avisa `cena errada` quando ela não está no ponto, a cena não carregou, falta o que ela pede (fogo, poça, vagalumes, cheia) ou o pior quadro fica abaixo do `esperado`, em chamadas ou triângulos.
-- **FPS potencial** é o número principal: 1000 / o maior entre a CPU (trabalho do quadro) e a GPU. A **folga** é o que sobra dos 16,7 ms.
+- **FPS potencial** é o número principal: 1000 / o maior entre a CPU (trabalho do quadro) e a GPU. A **folga** é o que sobra dos 16,7 ms. A amostra da GPU é da câmera parada, com um quarto do espelho de plantas: o custo inteiro está na etapa `agua-espelho`.
 - **GPU em rajada:** (5 desenhos seguidos − 1 desenho) / 4, metade refazendo a sombra (`redesenho_ms`). Vale a fração `sombra_refeita`, contada no jogo. Um desenho só é latência (`latencia_gpu_ms`): soma envio, sincronização e relógio baixo; é assim a `gpu_ms` do jogo comum.
 - **Relógio da GPU:** o do celular varia quase 2 vezes sozinho. Junto de cada medida, e nas duas pontas de cada TESTE DE GPU do roteiro, vai a **carga fixa** (`carga_gpu.ts`): o mesmo desenho em toda versão, fora da cena. O `relogio` é a carga no pleno (das menores da rodada) sobre a do momento.
 - **Relógio cheio:** segurando 60, a GPU cai a menos de metade. O jogo normal da estação roda assim; só depois a carga fixa leva a GPU ao cheio (`AquecedorGpu`, teto `aquecer_gpu_s`), e a rajada com ele baixo se refaz. No TESTE DE GPU também, antes dele. `relogio_cheio: false`: não chegou lá.

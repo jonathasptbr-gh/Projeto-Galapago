@@ -35,7 +35,7 @@ function preparar() {
 afterEach(() => {
   vi.unstubAllGlobals();
   configurarEstiloAgua(ESTILO_PADRAO.agua);
-  configurarQualidadeAgua(true, true, 'cheio');
+  configurarQualidadeAgua(true, true, 'cena');
 });
 
 describe('água A4 — B2 (ligação sem GPU, não prova imagem/FPS)', () => {
@@ -115,8 +115,8 @@ describe('água A4 — B2 (ligação sem GPU, não prova imagem/FPS)', () => {
     cam.lookAt(0, 0, 0);
     cam.updateMatrixWorld();
     const versao = mat.version;
-    for (const modo of ['cheio', 'reduzido', 'ceu'] as const) {
-      configurarQualidadeAgua(modo === 'cheio', modo !== 'ceu', modo);
+    for (const modo of ['cena', 'ceu'] as const) {
+      configurarQualidadeAgua(modo === 'cena', modo !== 'ceu', modo);
       atualizar(14, 12);
       atualizarLuzDaAgua(5, ceu.luzCena, ceu.corHorizonte, cam, ceu.corZenite, ceu.luminaresAgua);
       expect(u.uAguaAstroSol.value).toEqual(ceu.luminaresAgua.sol);
@@ -167,7 +167,7 @@ describe('água A4 — B2 (ligação sem GPU, não prova imagem/FPS)', () => {
     expect(fs).toContain('/ ((1.0 + w) * (1.0 + w))');
     expect(fs).toContain('1.0 + 49.0 * x2 * x2 * x');
     // GLSL ES: pow com base negativa é indefinido; o brilho não usa pow.
-    const brilhoGlsl = fs.slice(fs.indexOf('vec2 aguaOnda('), fs.indexOf('float aguaProfCena('));
+    const brilhoGlsl = fs.slice(fs.indexOf('vec2 aguaOnda('), fs.indexOf('vec3 aguaNaTela('));
     expect(brilhoGlsl.length).toBeGreaterThan(100);
     expect(brilhoGlsl).not.toContain('pow(');
     expect(fs).toContain('uAguaBrilho * semEspuma');
