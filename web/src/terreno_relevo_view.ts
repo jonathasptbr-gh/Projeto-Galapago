@@ -40,7 +40,6 @@ import { coresDe } from './world_gen';
 import { COR_TERRA_MOLHADA, LAMA_BEIRA_GLSL, NO_QUADRADO } from './relevo_view';
 import { BEIRA_VIVA_GLSL, uniformsBeira } from './beira_viva_view';
 import { encadearRemendo, remendar } from './remendo';
-import { medirDeclive } from './sombra_chao';
 import { RECUO_MAX } from './sim/beira_viva';
 
 /**
@@ -246,7 +245,6 @@ export function malhaTerrenoRelevo(c: ChunkRelevo, material: THREE.Material): TH
   // e a encosta do lado oposto ao sol escurece. Só o chunk
   // com declive de costas para o sol entra no passe (`sombra_chao`).
   mesh.castShadow = true;
-  medirDeclive(mesh.geometry);
   return mesh;
 }
 

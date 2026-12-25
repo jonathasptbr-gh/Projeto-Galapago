@@ -36,11 +36,6 @@ const medidos = new WeakMap<THREE.BufferGeometry, Declives>();
 const COS = Array.from({ length: SETORES }, (_, k) => Math.cos(k * PASSO));
 const SEN = Array.from({ length: SETORES }, (_, k) => Math.sin(k * PASSO));
 
-/** Mede o chunk ao montar: no quadro da troca, em que todos entram na sombra juntos, seriam 1 a 2 ms. */
-export function medirDeclive(geo: THREE.BufferGeometry): void {
-  if (geo.index) medir(geo, geo.attributes.position as THREE.BufferAttribute, geo.index);
-}
-
 function medir(geo: THREE.BufferGeometry, pos: THREE.BufferAttribute, idx: THREE.BufferAttribute): Declives {
   const p = pos.array, ix = idx.array, rumos = new Float64Array(SETORES).fill(-Infinity);
   // O menor dos rumos: o triângulo mais manso que ele não muda nenhum.

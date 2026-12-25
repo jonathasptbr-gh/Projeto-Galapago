@@ -5393,7 +5393,7 @@ async function bootJanela(semente: number, origemUrl: [number, number] | null): 
   );
   // Puros do mapa: calculados enquanto os Workers preparam a cena (M-L3).
   agua = campoAguaDaJanela(mapaJanela, aguaJson, feito?.estatico);
-  fogo = fogoDaJanela(mapaJanela, vegetacao, edicoesRelevo, fogoJson);
+  fogo = fogoDaJanela(mapaJanela, vegetacao, edicoesRelevo, fogoJson, feito?.estatico?.serra);
   fogoDoMapa = mapaJanela;
   marcarBoot('sim');
   // L7 (`aquecer_troca`): a herança da troca roda uma vez aqui, sobre cópias,
@@ -5402,7 +5402,7 @@ async function bootJanela(semente: number, origemUrl: [number, number] | null): 
     mundo: (m, v) => mundoDaJanela(m, TERRENOS, v),
     superficie: (m, v) => superficieDaJanela(m, v, estaticoNoCanto(feito?.estatico, m.origem)),
     agua: (m) => campoAguaDaJanela(m, aguaJson, feito?.estatico),
-    fogo: (m, v) => fogoDaJanela(m, v, [], fogoJson),
+    fogo: (m, v) => fogoDaJanela(m, v, [], fogoJson, feito?.estatico?.serra),
   });
   marcarBoot('aquecerTroca');
 
