@@ -309,6 +309,9 @@ describe('água A1 — distância à margem nos chunks (semente 42, lago do iní
     // A mancha quente e fria e o ruído largo valem para o fragmento inteiro, uma conta de cada.
     expect(f.split('float estiloQuente(vec2 xz)')[1].match(/estiloQuente\(/g)).toHaveLength(1);
     expect(f).not.toContain('vChaoXZ * 0.045');
+    // Cada desvio entra onde o peso com que o bloco se mistura não é zero.
+    for (const peso of ['btOnde', 'ondePraia', 'laje', 'dentroAgua']) expect(cor).toContain(`if (NO_QUADRADO(${peso}) > 0.0) {`);
+    for (const mistura of ['pesoFino.y), btOnde);', 'corPraia, ondePraia);', 'corLaje, laje * naLaje);', 'corLeito, dentroAgua);']) expect(cor).toContain(mistura);
     expect(fora).not.toContain('rochaDaMontanha(');
     expect(cor).toContain('rochaDaMontanha(');
   });

@@ -35,6 +35,8 @@ describe('a bicada do pássaro', () => {
   });
 });
 
+const sh = compilar(criarMaterialRelevo({} as never, superficieJson));
+
 describe('a lama e a casca do chão', () => {
   it('a lama da beira onde a pata afunda é a que a casca desenha sem ruído', () => {
     const g = new Glsl(LAMA_BEIRA_GLSL);
@@ -43,7 +45,6 @@ describe('a lama e a casca do chão', () => {
   });
 
   // Quanto a neve e a lama cobrem no fragmento, com o grão do detalhe (0..1) dado.
-  const sh = compilar(criarMaterialRelevo({} as never, superficieJson));
   const cobre = new Glsl(`uniform sampler2D tDetalhe; varying vec2 vRelevoXZ; uniform float uRelevoGrao, uRelevoBordaRuido; uniform vec2 uRelevoBordaN, uRelevoBordaL;
     vec2 alvo(vec4 relevoSp) { ${trecho(sh.fragmentShader, 'float relevoGrao =', '// Trilha compactada')} return vec2(relevoCobreN, relevoCobreL); }`);
   const v2 = (nome: string): [number, number] => (sh.uniforms[nome].value as THREE.Vector2).toArray() as [number, number];
@@ -106,7 +107,10 @@ describe('DS18: a casca sem neve nem chuva só desenha a lama da beira', () => {
       };
       const antes = tri(), n = lamaDaBeiraNaFrente(geo, BORDA), depois = tri();
       expect([...depois].sort()).toEqual([...antes].sort());
-      if (n > 0 && n < geo.index!.count) comCorte++;
+      if (n > 0 && n < geo.index!.count) {
+        comCorte++;
+        expect(geo.index!.version, 'o índice novo sobe à GPU').toBeGreaterThan(0);
+      }
       const beira = geo.getAttribute('beiraAgua'), margem = geo.getAttribute('margemAgua'), viva = geo.getAttribute('beiraViva'), idx = geo.index!;
       for (let i = n; i < idx.count; i += 61) {
         const v = idx.getX(i);
@@ -121,6 +125,25 @@ describe('DS18: a casca sem neve nem chuva só desenha a lama da beira', () => {
     const [a, b] = superficieJson.visual.volume.lama_borda;
     return THREE.MathUtils.smoothstep(lama, a - 0.2, b - 0.2);
   };
+
+  it('a lama da beira junta os três vértices do triângulo, qualquer que seja o molhado', () => {
+    for (let molhado = 0; molhado < 3; molhado++) {
+      const geo = new THREE.BufferGeometry(), um = (v: number): number[] => [0, 1, 2].map((i) => (i === molhado ? v : 0));
+      geo.setIndex([0, 1, 2]);
+      geo.setAttribute('beiraAgua', new THREE.Float32BufferAttribute(um(1), 1));
+      geo.setAttribute('margemAgua', new THREE.Float32BufferAttribute(um(1).flatMap((c) => [0, c]), 2));
+      geo.setAttribute('beiraViva', new THREE.Float32BufferAttribute(new Array(12).fill(0), 4));
+      expect(lamaDaBeiraNaFrente(geo, [0.35, 0.75]), `vértice ${molhado}`).toBe(3);
+    }
+  });
+
+  it('a casca lê a lama da beira e a pegada em todo pixel em que pesam', () => {
+    for (const linha of [
+      'if (NO_QUADRADO(vRelevoBeira) >= 0.001 && relevoBA.x - abs(dFdx(relevoBA.x)) - abs(dFdy(relevoBA.x)) <= 1.2)',
+      'if (NO_QUADRADO(relevoBeiraL) > 0.0) relevoBaixo =',
+      'relevoCobreL > 0.0 ? pegadaEm(vRelevoXZ)',
+    ]) expect(sh.fragmentShader).toContain(linha);
+  });
 
   it('a malha: seca desenha só a frente, molhada desenha tudo, e o chão, que divide a geometria, sempre tudo', () => {
     const chao = { tSplat: { value: null } }, mat = criarMaterialRelevo(chao, superficieJson);
