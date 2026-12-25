@@ -7,7 +7,7 @@ import { origemDoSelo } from '../src/mundo_chunks';
 import { MONTANHA, primeiraMontanha } from '../src/sim/mapa/montanha';
 import { smoothstep } from '../src/sim/rng';
 import {
-  FAIXA_JUNCO, FLOATS_FAIXA, aguaDoJogo, faixaDoJunco, faixaDoJuncoNoChunk, juncoMaisPerto, ladrilhosDeJuncoLidos,
+  FAIXA_JUNCO, FLOATS_FAIXA, aguaDoJogo, faixaDoJunco, faixaDoJuncoNoChunk, juncoMaisPerto, ladrilhosDeJuncoLidos, verticesSemCheia,
   pesDeJunco, pesDeJuncoNaArea,
   type AguaNoPonto, type PeJunco,
 } from '../src/sim/mapa/abrigo_junco';
@@ -139,6 +139,35 @@ describe('B40 — a faixa do junco na água', () => {
     // Sai da touceira para a água até o alcance, e some suave.
     const xMin = Math.min(...vs.filter((v) => v.m > 0).map((v) => v.x));
     expect(4.6 - xMin).toBeGreaterThanOrEqual(FAIXA_JUNCO.largura);
+  });
+
+  it('P7: no mundo, a malha tem todo triângulo que a cor alcança, com as distâncias certas, e nenhum outro', () => {
+    const P = FAIXA_JUNCO.passo, N = 16 / P;
+    for (const s of [42, 7, 2026]) {
+      const [ox, oz] = origemDoSelo(s), ag = aguaDoJogo(s);
+      let chunks = 0;
+      for (let cz = oz / 16; cz < oz / 16 + 5; cz++) for (let cx = ox / 16; cx < ox / 16 + 5 && chunks < 4; cx++) {
+        const f = faixaDoJuncoNoChunk(cx, cz, s);
+        if (!f) continue;
+        chunks++;
+        // Os pés bem além do alcance, e a conta de cada ponto da grade sem atalho.
+        const longe = pesDeJuncoNaArea(cx * 16, cz * 16, cx * 16 + 16, cz * 16 + 16, s, 3);
+        const d = (i: number, k: number): number => Math.min(...longe.map((p) => Math.hypot(p.x - cx * 16 - i * P, p.z - cz * 16 - k * P)));
+        const m = (i: number, k: number): boolean => { const a = ag(cx * 16 + i * P, cz * 16 + k * P); return !!a && a.nivel > a.chao; };
+        const certos = new Set<string>();
+        for (let k = 0; k < N; k++) for (let i = 0; i < N; i++) for (const t of [[[i, k], [i, k + 1], [i + 1, k]], [[i + 1, k], [i, k + 1], [i + 1, k + 1]]]) {
+          if (t.some(([a, b]) => d(a, b) < FAIXA_JUNCO.largura) && t.some(([a, b]) => m(a, b))) certos.add(t.join('|'));
+        }
+        const vs = vertices(f.subarray(0, verticesSemCheia(f) * FLOATS_FAIXA)), tem = new Set<string>();
+        for (let o = 0; o < vs.length; o += 3) {
+          const t = vs.slice(o, o + 3).map((v) => [(v.x - cx * 16) / P, (v.z - cz * 16) / P]);
+          t.forEach(([i, k], n) => expect(vs[o + n].d).toBeCloseTo(d(i, k), 4));
+          tem.add(t.join('|'));
+        }
+        expect(tem).toEqual(certos);
+      }
+      expect(chunks, `${s}`).toBeGreaterThan(1);
+    }
   });
 
   it('sem junco com água não há faixa nem malha', () => {
