@@ -5,8 +5,8 @@ Lista única do que fazer, só com o vivo; é a tela do operador. O método est�
 ## Agora
 
 - **Prioridade (operador, 24/12):** **só desempenho**, com exclusividade, até a meta de folga: a fila OT, até 6 sessões ao mesmo tempo se preciso. Os biomas e a ambientação já satisfazem: ali, só ajuste pontual.
-- **Em andamento:** a 1ª leva da OT: água (DS7 e P7), rocha fria e 1ª água (DS22 e DS23).
-- **2ª leva da OT, a seguir:** troca de janela (B102, DS20 e P8), abertura (DS21), sombra (DS19 e P6) e o resto da TV1. O DS1 muda a borda da sombra: só com o operador.
+- **Em andamento:** a OT: água (DS7 e P7), sombra (DS19, P1 e P6), troca de janela (B102 e DS20) e abertura (DS21).
+- **2ª leva da OT, a seguir:** P8 e o resto da TV1. O DS1 muda a borda da sombra: só com o operador.
 - **Depois do desempenho:** água da montanha (R47 e R48, por imagens, em etapas), escalada (ES1), B99 com LC5b, R46 e FC1.
 - **E então, nesta ordem (operador):** barrancos com volume (RT8b), LC6, LC7, LC9 e LC12, LC17, LC13 a LC16, AC11b e AC9b.
 - **Varredura de prova**, uma vez, por volta de 2027-01-22, até US$ 50: as áreas que mais mudaram, revisadas por inteiro, com quem tente derrubar cada achado. Limpo: bem menos que 3 achados por mil linhas e nenhum tipo que o gate barra. Erro repetido: trocar a regra que falhou, não somar outra.
