@@ -189,6 +189,7 @@ export class Pipeline {
   private target: THREE.WebGLRenderTarget;
   private readonly quad: THREE.Mesh;
   private readonly material: THREE.ShaderMaterial;
+  private materialCru: THREE.ShaderMaterial | null = null;
   /** Opção de imagem Pixel 1/3 (`estilo_imagem.ts`); `null` nas outras. */
   estiloImagem: GanchoEstiloImagem | null = null;
   /** Tempo de GPU por passe (`?perf=1` com a extensão); `null` não mede nada. */
@@ -225,7 +226,8 @@ export class Pipeline {
   readonly fundoAgua: FundoAgua = { textura: this.makeFundo(1, 1), profundidade: null, alvoProf: null, copiado: false };
 
   constructor(canvas: HTMLCanvasElement) {
-    this.renderer = new THREE.WebGLRenderer({ canvas });
+    // DS31: na tela só entram o passe final e o caminho, sem teste de profundidade; quem a tem é o alvo da cena.
+    this.renderer = new THREE.WebGLRenderer({ canvas, depth: false });
     this.renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
     this.renderer.toneMapping = THREE.NoToneMapping;
     this.renderer.shadowMap.enabled = true;
@@ -658,6 +660,17 @@ ${GLSL_NITIDEZ}
     this.estiloImagem = g;
     this.quad.material = g?.material ?? this.material;
     if (escala !== null) this.setScale(escala);
+  }
+
+  /** Só na medição (etapa `passe-final`): a tela recebe a cena sem filtro nem cor. Devolve o desfazer. */
+  passeFinalCru(): () => void {
+    const antes = this.quad.material;
+    this.materialCru ??= new THREE.ShaderMaterial({
+      name: 'passe-cru', uniforms: this.uniforms, depthTest: false, depthWrite: false, vertexShader: this.material.vertexShader,
+      fragmentShader: 'uniform sampler2D tScene; varying vec2 vUv; void main() { gl_FragColor = vec4(texture2D(tScene, vUv).rgb, 1.0); }',
+    });
+    this.quad.material = this.materialCru;
+    return () => { this.quad.material = antes; };
   }
 
   /** Números fixos do estilo (`dados/estilo.json` → `pos`). */

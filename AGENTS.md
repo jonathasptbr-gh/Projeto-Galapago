@@ -39,7 +39,7 @@ Cada uma só muda com o operador (regra do operador).
 | direção | mantém foco, camadas, Estacionamento e conceito; não escreve código | conceito e roadmap |
 
 - **Quem abre sessões:** a gerência, até o número de sessões de trabalho ao mesmo tempo que o operador puser no §Agora do roadmap (gerência e direção não contam); sem número, só o operador. Nunca duas nos mesmos arquivos. Sessão de trabalho não abre outra sessão; pode chamar agentes dentro dela.
-- **Teste no aparelho:** o agente diz o que olhar no celular, mas o item conta como pronto; só volta a ser problema quando o operador relatar um erro.
+- **Teste no aparelho:** o item conta como pronto, e só volta a ser problema quando o operador relatar um erro.
 - **Relatório:** curto — o que mudou, a **versão publicada** (`0.S.P`, a do canto do jogo) e o link https://jonathasptbr-gh.github.io/Projeto-Galapago/ (sem parâmetro de debug); formato em [§Relatar](docs/PROTOCOLO-AGENTES.md#relatar). Sem resumo de consumo ou desempenho, salvo pedido.
 - O operador fala português, usa o celular e decide o design. O agente faz o código e nunca pede que ele mexa no repositório.
 
@@ -51,7 +51,7 @@ Cada uma só muda com o operador (regra do operador).
 - **Preservação:** limpeza e refatoração não reduzem funções, mecânicas, assets nem qualidade visual sem decisão do operador.
 - **Procurar antes de escrever**, pela constante e pela forma, não só pelo nome. Se já existe e é privado, exportar; quem extrai migra os usos.
 - **Git:** `git add <caminhos>` explícitos, nunca `-A`, `.` ou `commit -a`; commits seriais; não usar `checkout`, `reset`, `stash`, `clean` ou `restore` para apagar ou desfazer trabalho.
-- Teste lógico, typecheck e build não provam imagem nem FPS: diga o que ficou sem verificar.
+- Teste lógico, typecheck e build não provam imagem nem FPS: diga à gerência o que ficou sem verificar.
 
 ## Documentação
 

@@ -50,7 +50,6 @@ Cada linha já tem o seu item no [roadmap](../ROADMAP.md) (coluna *item*), que d
 | R59 | — | **taboa do tamanho dos juncos** (operador): hoje é desproporcional a eles; deve ter a mesma proporção, só um pouco mais alta, para se destacar levemente | flora |
 | R60 | — | **taboa que dobra de forma física** (operador): no esbarrão do animal ela se distorce, e o detalhe da ponta fica muito ruim; deve se afastar inteira, sem distorção. Ver junto a R53 | flora |
 | R38 | — | cavernas, tocas e túneis simples no relevo novo, importantes para a narrativa e para vários elementos de interação; pedem conceito próprio | relevo, mundo, conceito |
-| DS1 | 22 | borda da sombra na copa: 5 amostras (hoje), 1 (`copas-sombra-1-amostra`: 0,5–1,5 ms estimados, borda mais dura) ou 5 só na borda (`copas-sombra-so-na-borda`). As duas etapas estão no outono do MAPA DE TESTES; o operador decide com o tempo do aparelho | desempenho, item 22 |
 | DS2 | 22 | com o sol baixo a sombra é redesenhada em todo quadro (`SOL_BAIXO`); reaproveitá-la pouparia até ~14 ms ao amanhecer e ao entardecer, estimados | desempenho, item 22 |
 | DS3 | 22 | tronco simplificado no zoom afastado: tronco e galho são 40–55 % dos triângulos da árvore; a etapa `troncos` mede o teto | desempenho, item 22 |
 | DS4 | 22 | um desenho por espécie na janela, juntando os trechos; prioridade baixa: no aparelho, lugar com o dobro de chamadas gasta quase a mesma CPU | desempenho, item 22 |
@@ -63,7 +62,7 @@ Cada linha já tem o seu item no [roadmap](../ROADMAP.md) (coluna *item*), que d
 | LC18 | GL3 | tundra completa, depois dos bolsões frios ([ficha](../estudos/liberdade-biomas/README.md#tundra)) | biomas |
 | LC19 | GL5 | calota de gelo ([ficha](../estudos/liberdade-biomas/README.md#calota)) | biomas |
 | LC20 | GL7 | estepe seca no lugar de savana e deserto ([ficha](../estudos/liberdade-biomas/README.md#estepe-seca-faixa-quente-por-último)) | biomas |
-| DS19 | OT | **sombra**: o sol andando pede redesenho a cada 1 a 4 quadros. Baratear: DS1; limpar só a região desenhada, não o mapa inteiro (medir no aparelho). Altura mais fina não compensa: quem manda na cadência é a árvore alta. Mapa em 4096 e sem pular quadro (operador) | sombra |
+| DS19 | OT | **sombra**: o sol andando pede redesenho a cada 1 a 4 quadros. Baratear: limpar só a região desenhada, não o mapa inteiro (medir no aparelho). Altura mais fina não compensa: quem manda na cadência é a árvore alta. Mapa em 4096 e sem pular quadro (operador) | sombra |
 | DS22 | OT | **rocha nova da montanha, resto**: a janela fria no cume ainda leva ~2,5 s em Node; a meta era ~2. Sobram o nível da água na grade de 0,4 (`tapaAgua`), os lugares do rio (`lugaresDoRio`) e os encostados das casas da margem, sem função dominante | desempenho |
 | DS23 | OT | **quadro da troca, resto**: o declive de cada chunk novo (`sombra_chao`, ~0,2 ms em 5 a 9): levar ao Worker. No boot longe do começo do mundo, `inicioDoMundo` descreve bacias a frio atrás da tela: o Worker mandar a célula | desempenho |
 | DS21 | OT | **abertura, o que falta**: a tarefa de ~2 s depois da espera do Worker (sistemas e desenho de aquecimento); compilar os programas durante a espera e repartir o resto. Na 1ª visita a um lugar, a espera é a grama no Worker | boot |

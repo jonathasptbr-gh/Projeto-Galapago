@@ -23,7 +23,7 @@
       "yaw": 0,
       "cena": { "clima": "limpo", "mes": 1, "hora": 10 },
       "por_que": "mata sem água à vista: copas, moitas, sub-bosque e sombra densas",
-      "esperado": { "chamadas": 240, "triangulos": 485000 }
+      "esperado": { "chamadas": 170, "triangulos": 320000 }
     },
     {
       "id": "margem",
@@ -93,7 +93,7 @@
       "yaw": 1.571,
       "cena": { "clima": "ensolarado", "mes": 1, "hora": 13, "fogo": true },
       "por_que": "mata com fogo em volta: chama, fumaça, luz e queimado",
-      "esperado": { "chamadas": 225, "triangulos": 455000 }
+      "esperado": { "chamadas": 145, "triangulos": 260000 }
     },
     {
       "id": "vagalumes",
@@ -103,7 +103,7 @@
       "yaw": 1.571,
       "cena": { "clima": "limpo", "mes": 1, "dia": 14, "hora": 22, "vagalumes": true },
       "por_que": "noite de lua cheia (sombra e brilho dela na água) com o enxame, à beira da água",
-      "esperado": { "chamadas": 160, "triangulos": 360000 }
+      "esperado": { "chamadas": 115, "triangulos": 225000 }
     },
     {
       "id": "neve",
@@ -123,7 +123,7 @@
       "yaw": -2.876,
       "cena": { "clima": "limpo", "mes": 1, "hora": 10 },
       "por_que": "as duas paredes do relevo novo",
-      "esperado": { "chamadas": 180, "triangulos": 330000 }
+      "esperado": { "chamadas": 140, "triangulos": 215000 }
     },
     {
       "id": "campo",
@@ -157,44 +157,44 @@
       "gpu": [
         {
           "estacao": "pedras",
-          "etapas": [ "agua", "agua-espelho", "agua-espelho-refeito", "agua-reflexo-ceu", "agua-copia", "chao", "sombra", "chao-sem-pedra", "chao-sem-beira" ],
+          "etapas": [ "agua-espelho", "agua-espelho-refeito", "quadro-vazio", "moitas", "sombra", "sombra-objetos", "lajes", "chao-pedras", "relevo" ],
           "teto_s": 29
         },
         {
           "estacao": "alto",
-          "etapas": [ "agua", "chao", "agua-reflexo-ceu", "agua-raio", "sombra", "copas" ],
+          "etapas": [ "quadro-vazio", "moitas", "sombra-objetos", "chao-pedras", "relevo", "lajes" ],
           "teto_s": 20
         },
         {
           "estacao": "encosta",
-          "etapas": [ "agua", "agua-reflexo-ceu", "agua-copia", "sombra", "chao", "agua-movimento" ],
+          "etapas": [ "quadro-vazio", "passe-final", "lajes", "rochas", "plantas", "nitidez" ],
           "teto_s": 18
         },
         {
           "estacao": "vagalumes",
-          "etapas": [ "agua", "chao", "agua-reflexo-ceu", "agua-raio", "sombra", "copas", "chao-sem-beira" ],
+          "etapas": [ "quadro-vazio", "moitas", "relevo", "grama", "passe-final", "sombra-lobo", "feixes" ],
           "teto_s": 23
         },
         {
           "estacao": "margem",
-          "etapas": [ "agua", "agua-espelho", "agua-espelho-refeito", "agua-sem-refracao", "agua-copia", "grama", "chao", "agua-contato" ],
+          "etapas": [ "agua-espelho", "agua-espelho-refeito", "quadro-vazio", "moitas", "passe-final", "fxaa", "relevo", "copas" ],
           "teto_s": 24
         },
         {
           "estacao": "lago",
-          "etapas": [ "agua", "agua-espelho", "agua-espelho-refeito", "agua-reflexo-ceu", "agua-copia", "agua-raio", "grama", "sombra", "chao" ],
+          "etapas": [ "agua-espelho", "agua-espelho-refeito", "quadro-vazio", "moitas", "relevo", "passe-final", "sombra-lobo", "copas", "agua-copia" ],
           "teto_s": 26
         },
         {
           "estacao": "outono",
-          "etapas": [ "copas-sombra-1-amostra", "copas-sombra-so-na-borda", "grama", "sombra", "copas", "chao", "folhas-chao", "plantas" ],
-          "teto_s": 45,
+          "etapas": [ "quadro-vazio", "plantas", "passe-final", "sombra-objetos", "troncos", "chao-pedras" ],
+          "teto_s": 34,
           "blocos": 32
         }
       ],
       "gpu_teto_s": 28,
-      "descanso_s": 10,
-      "tempos": { "aquecer_s": 2, "aquecer_quadros": 30, "aquecer_max_s": 40, "medir_s": 5, "medir_quadros": 60 }
+      "descanso_s": 6,
+      "tempos": { "aquecer_s": 2, "aquecer_quadros": 30, "aquecer_max_s": 40, "medir_s": 5, "medir_quadros": 60, "aquecer_gpu_s": 2.5 }
     },
     "rapido": {
       "estacoes": [ "outono", "margem", "encosta" ],
@@ -202,20 +202,20 @@
       "gpu": [
         {
           "estacao": "encosta",
-          "etapas": [ "agua", "agua-reflexo-ceu", "agua-copia", "sombra", "chao" ]
+          "etapas": [ "quadro-vazio", "agua", "sombra", "lajes", "passe-final" ]
         },
         {
           "estacao": "margem",
-          "etapas": [ "agua", "agua-sem-refracao", "agua-copia", "grama" ]
+          "etapas": [ "quadro-vazio", "agua", "moitas", "grama" ]
         },
         {
           "estacao": "outono",
-          "etapas": [ "grama", "sombra", "copas", "folhas-chao", "plantas" ]
+          "etapas": [ "quadro-vazio", "grama", "sombra", "copas", "plantas" ]
         }
       ],
       "gpu_teto_s": 15,
-      "descanso_s": 10,
-      "tempos": { "aquecer_s": 2, "aquecer_quadros": 30, "aquecer_max_s": 40, "medir_s": 4, "medir_quadros": 60 }
+      "descanso_s": 6,
+      "tempos": { "aquecer_s": 2, "aquecer_quadros": 30, "aquecer_max_s": 40, "medir_s": 4, "medir_quadros": 60, "aquecer_gpu_s": 2.5 }
     },
     "curto": {
       "estacoes": [ "mata", "campo" ],
@@ -227,7 +227,7 @@
         }
       ],
       "gpu_teto_s": 600,
-      "tempos": { "aquecer_s": 0, "aquecer_quadros": 2, "aquecer_max_s": 600, "medir_s": 0, "medir_quadros": 4 },
+      "tempos": { "aquecer_s": 0, "aquecer_quadros": 2, "aquecer_max_s": 600, "medir_s": 0, "medir_quadros": 4, "aquecer_gpu_s": 0 },
       "max_quadros_corrida": 6
     }
   }
