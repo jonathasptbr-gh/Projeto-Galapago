@@ -60,7 +60,11 @@ test.beforeEach(async ({ page }, { title }) => {
   await pararRelogio(page);
   // A prova é o mapa de sombra: a tela por software custaria a maior parte do quadro.
   await desenhar(page, 'sombra');
-  await page.evaluate(() => window.__GALAPAGO__.invalidarSombra('preparo'));
+  await page.evaluate(() => {
+    window.__GALAPAGO__.invalidarSombra('preparo');
+    // DS27: o redesenho de referência lê a mesma lista; ela se confere à parte, contra a cena inteira.
+    window.__GALAPAGO__.recorteFlora.percurso.conferir = true;
+  });
 
   quadros = async (n) => {
     for (let i = 0; i < n; i++) await page.clock.runFor(16);
@@ -342,6 +346,9 @@ async function provar(minimo) {
   expect(controle.diferentes).toBeGreaterThan(0);
 
   console.log('AC6b motivos', JSON.stringify(await pagina.evaluate(() => window.__GALAPAGO__.cacheSombra.motivos)));
+  const percurso = await pagina.evaluate(() => ({ ...window.__GALAPAGO__.recorteFlora.percurso }));
+  expect(percurso.conferidas, 'listas conferidas').toBeGreaterThan(100);
+  expect(percurso.divergencias, 'malhas a mais ou a menos na lista').toBe(0);
   const conferidas = resultados.filter((r) => !r.semCache);
   // A prova só vale com conferências de verdade: na mesma pose e depois de remendos.
   expect(conferidas.length).toBeGreaterThanOrEqual(minimo.conferidas);
