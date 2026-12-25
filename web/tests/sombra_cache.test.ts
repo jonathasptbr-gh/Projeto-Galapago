@@ -1049,14 +1049,18 @@ describe('contorno da vista no mapa guardado (DS19)', () => {
     try {
       // O sol parado: um remendo confere a cena uma vez.
       while (conta(0)[0] !== 'remendo');
-      let pelosol = 0;
+      let pelosol = 0, andou = 0;
       const altura = estadoCacheSombra.hSol;
       expect(altura).toBeGreaterThan(0);
       for (let i = 0; i < 100; i++) {
         const [ultimo, n] = conta(5e-4);
+        andou += estadoCacheSombra.passoSolPx;
         if (ultimo !== 'redesenho' || estadoCacheSombra.ultimoMotivo !== 'sol') continue;
         // Só a conta da região dele, depois do desenho: a mesma que o remendo seguinte faz.
         pelosol++;
+        // E só depois de a sombra passar do atraso (o primeiro já vinha com o de antes).
+        if (pelosol > 1) expect(andou).toBeGreaterThan(ATRASO_MAX_PX * 0.98);
+        andou = 0;
         expect(n).toBeGreaterThan(20);
         expect(conta(0)).toEqual(['remendo', n]);
       }
