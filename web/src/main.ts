@@ -29,6 +29,7 @@ import { atualizarOclusao } from './oclusao_view';
 import { criarSilhueta, type SilhuetaDoLobo } from './silhueta_lobo';
 import { Particulas, type ModoParticulas } from './particulas_view';
 import { RespingosAguaView } from './agua_respingos_view';
+import { RespingosChuvaView } from './agua_respingos_chuva_view';
 import { VentoVisivelView } from './vento_visivel_view';
 import { ArVentoView, paletaLinear } from './ar_vento_view';
 import { FOLHA, GRAMA, lugarDaPeca } from './sim/ar_vento';
@@ -332,7 +333,9 @@ const scene = new THREE.Scene();
 // L1.2: a cena nunca se move (o GL1 só mexe na câmera).
 congelarFixo(scene);
 const pocas = criarPocas(scene);
+let malhaDasPocas: THREE.Mesh | null = null;
 const respingosAgua = new RespingosAguaView(scene);
+const respingosChuva = new RespingosChuvaView(scene);
 /** AC12: o vento visível (poeira e gotículas) no sopro e nas rajadas fortes. */
 const ventoVisivel = new VentoVisivelView(scene);
 /** R22: o vapor do vento e a folha e a grama que ele leva. */
@@ -4493,8 +4496,14 @@ function loop(now: number): void {
   etapaAgua(E.agua_passo);
   // A7c: a chuva molha a janela inteira; a lâmina sai só no recorte da câmera.
   if (agua && mapaJanela) {
-    pocas.atualizar(agua, mapaJanela, pausa ? 0 : dt,
-      regiaoDaCamera(rig.camera, rig.focus.y, mapaJanela.origem, agua.largura, agua.altura, agua.sobeCheia > 0), bocasPerto);
+    const regiao = regiaoDaCamera(rig.camera, rig.focus.y, mapaJanela.origem, agua.largura, agua.altura, agua.sobeCheia > 0);
+    pocas.atualizar(agua, mapaJanela, pausa ? 0 : dt, regiao, bocasPerto);
+    respingosChuva.atualizar(cenaJanela && {
+      chuva: climaAgora?.chuva ?? 0, tempo: time, regiao, chunks: cenaJanela.grupoChunks, pesoCheia: pesoCheia(agua.sobeCheia),
+      janela: { origem: mapaJanela.origem, largura: agua.largura, altura: agua.altura },
+      grade: malhaDasPocas ??= scene.getObjectByName('pocas_relevo') as THREE.Mesh,
+      escala: PERFIS[qualidade].fluidezAgua.aneisChuva / 2, alturaPixels: pipeline.getSize().h, luz: ceu?.luzGotas ?? world!.hemi.color,
+    });
   }
   // DS10: a poça desenhada chega à textura que a grama lê.
   pintarPocaNaGrama(agua, mapaJanela?.origem ?? [0, 0], pocas.profundidadeDesenhada(), pocas.versaoDesenhada());
