@@ -37,6 +37,7 @@ import { texturaDaCaustica } from './agua_caustica';
 import type { Pipeline } from './render';
 import { desenharEspelho, GLSL_ESPELHO, recomecarEspelho, uniformsDoEspelho } from './agua_espelho';
 import { corpoRefletido, desenharCorpoNaAgua, GLSL_CORPO_REFLETIDO } from './agua_reflexo_corpo';
+import { GLSL_MALHA, malhaDaAgua, montarMalhaDaAgua } from './agua_malha_view';
 import { NO_QUADRADO } from './relevo_view';
 import { algumaComRaio, desenharRaioDaAgua, GLSL_GUARDAR_RAIO, GLSL_LER_RAIO, raioDaAgua, VERTICE_DO_RAIO } from './agua_raio_passe';
 import { GLSL_CORRENTEZA, LACO_OBSTACULOS, LACO_RASTRO, MAX_OBSTACULOS_AGUA, PEDRAS_DO_VERTICE } from './agua_correnteza';
@@ -129,6 +130,7 @@ const CALMA_NITIDA = 0.35;
 // Os dois materiais (rio fixo por chunk e grade editável) dividem estes
 // uniformes. A animação corre na GPU, sem reconstruir malha a cada quadro.
 export const luzAgua = {
+  ...malhaDaAgua,
   uAguaTempo: { value: 0 },
   uAguaLuz: { value: new THREE.Color(1, 1, 1) },
   uAguaCeu: { value: new THREE.Color('#8eabc1') },
@@ -375,6 +377,42 @@ export function algumRaioNaCena(cena: THREE.Object3D): boolean {
     tem ||= !!m?.visible && !!materialDoRaio(m);
   });
   return tem;
+}
+
+/** Há lâmina de água à vista na cena (rio, lago, poça ou cheia)? */
+export function temLamina(cena: THREE.Object3D): boolean {
+  let tem = false;
+  cena.traverseVisible((o) => {
+    const m = (o as THREE.Mesh).material as THREE.Material | undefined;
+    tem ||= m?.name === NOME_LAMINA && m.visible;
+  });
+  return tem;
+}
+
+/** Só nas etapas `agua-riscos-textura` e `agua-sem-riscos`: dá `chave` ao programa de toda lâmina da cena; devolve o desfazer. */
+function vestirLaminas(cena: THREE.Object3D, chave: 'AGUA_MALHA' | 'AGUA_SEM_RISCOS'): () => void {
+  const materiais = new Set<THREE.Material>();
+  cena.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.Material | undefined; if (m?.name === NOME_LAMINA) materiais.add(m); });
+  for (const m of materiais) {
+    (m.defines ??= {})[chave] = '';
+    m.needsUpdate = true;
+  }
+  return () => {
+    for (const m of materiais) {
+      delete m.defines![chave];
+      m.needsUpdate = true;
+    }
+  };
+}
+/** A lâmina sem os riscos, a água branca nem as marolas: o teto do que `lerRiscosDaMalha` pode render. */
+export const tirarRiscos = (cena: THREE.Object3D): (() => void) => vestirLaminas(cena, 'AGUA_SEM_RISCOS');
+/** Os riscos e as marolas lidos da malha pronta (`agua_malha_view`) em volta de `(x, z)`, com o jogo parado. */
+export function lerRiscosDaMalha(cena: THREE.Object3D, x: number, z: number): () => void {
+  const desmontar = montarMalhaDaAgua(x, z, luzAgua.uAguaTempo.value), despir = vestirLaminas(cena, 'AGUA_MALHA');
+  return () => {
+    despir();
+    desmontar();
+  };
 }
 
 /** Ligado só pelas etapas `agua-espelho*`: a lâmina lê o espelho de plantas, sem raio, sem o passe do animal e sem a cópia da profundidade. */
@@ -797,16 +835,19 @@ ${BEIRA_VIVA_GLSL}
 // capilar do B2 continuam presas ao mundo. Sem girar o domínio pela direção:
 // em coordenada de mundo, um grau de diferença entre vértices deslocaria o
 // ruído em metros e o esticaria em manchas.
-// Duas oitavas, a segunda girada (quebra a grade do ruído de valor).
-float aguaRuidoF2(vec2 p) {
-  return 0.65 * aguaRuido(p) + 0.35 * aguaRuido(mat2(0.8, 0.6, -0.6, 0.8) * p * 2.3 + 3.1);
+${GLSL_MALHA}// Duas oitavas, a segunda girada (quebra a grade do ruído de valor).
+// lido: pela malha pronta, que só tem a escala 1,3 (as duas primeiras janelas).
+float aguaRuidoF2(vec2 p, bool lido) {
+  vec2 q = mat2(0.8, 0.6, -0.6, 0.8) * p * 2.3 + 3.1;
+  if (lido) return 0.65 * aguaRuidoLido(p, 0.0) + 0.35 * aguaRuidoLido(q, 1.0);
+  return 0.65 * aguaRuido(p) + 0.35 * aguaRuido(q);
 }
-float aguaRiscos(vec2 p, vec2 dir, float vel, float t, float escala, float sal) {
+float aguaRiscos(vec2 p, vec2 dir, float vel, float t, float escala, float sal, bool lido) {
   const float CICLO = 2.2;
   float f0 = fract(t / CICLO + sal * 0.37), f1 = fract(f0 + 0.5);
   float w0 = 1.0 - abs(2.0 * f0 - 1.0);
-  float r0 = aguaRuidoF2((p - dir * (vel * CICLO * f0)) * escala + sal);
-  float r1 = aguaRuidoF2((p - dir * (vel * CICLO * f1)) * escala + sal + 5.3);
+  float r0 = aguaRuidoF2((p - dir * (vel * CICLO * f0)) * escala + sal, lido);
+  float r1 = aguaRuidoF2((p - dir * (vel * CICLO * f1)) * escala + sal + 5.3, lido);
   // Mistura de duas amostras independentes perde contraste no meio do ciclo.
   return 0.5 + (mix(r1, r0, w0) - 0.5) / sqrt(w0 * w0 + (1.0 - w0) * (1.0 - w0));
 }
@@ -1105,23 +1146,30 @@ ${GLSL_ESPELHO}
       dirF = lf > 1e-3 ? dirF / lf : vec2(0.0, 1.0);
       float espumaFluxo = 0.0;
       // DS30: abaixo disto nem o risco nem a água branca chegam a um degrau de cor.
-      if (rio > 0.001) {
+      bool comRisco = rio > 0.001;
+#ifdef AGUA_SEM_RISCOS
+      comRisco = false;
+#endif
+      if (comRisco) {
         // Correnteza: linhas finas de espuma (as cristas do ruído) correndo
         // com a água, mais vivas quanto mais rápida.
-        float r1 = aguaRiscos(vAguaXZ, dirF, vel, uAguaTempo, 1.3, 0.0);
+        float r1 = aguaRiscos(vAguaXZ, dirF, vel, uAguaTempo, 1.3, 0.0, aguaMalhaPerto(vAguaXZ));
         float riscos = smoothstep(0.93, 0.99, 1.0 - abs(2.0 * r1 - 1.0)) *
                        (0.22 + 0.3 * clamp((vel - 0.3) / 1.3, 0.0, 1.0));
         // Corredeira: água branca onde o nível cai rápido (declive na malha).
         float corr = vFluxoAgua.w;
         float branca = 0.0;
         if (corr > 0.01) {
-          float r2 = aguaRiscos(vAguaXZ, dirF, vel * 1.15, uAguaTempo, 3.7, 11.0);
+          float r2 = aguaRiscos(vAguaXZ, dirF, vel * 1.15, uAguaTempo, 3.7, 11.0, false);
           branca = smoothstep(0.86 - 0.3 * corr, 0.96 - 0.22 * corr, 0.35 * r1 + 0.65 * r2) * min(corr * 0.9, 1.0);
         }
         espumaFluxo = max(riscos, branca) * rio;
         aguaRiscosLinha = riscos * rio * clamp(uAguaEspumaForca * 2.0, 0.0, 1.0);
       }
       aguaLago = 1.0 - smoothstep(0.05, 0.3, vel);
+#ifdef AGUA_SEM_RISCOS
+      aguaLago = 0.0; // sem as marolas
+#endif
       if (uAguaChuva > 0.0 && uAguaChuvaCamadas > 0.5) {
         // Células de ~1,1 u (anel até ~0,35 u) e uma segunda grade deslocada no ALTA.
         float anel = aguaAnelChuva(vAguaXZ * 0.9, uAguaTempo, uAguaChuva * 0.6, 0.0);
@@ -1265,9 +1313,11 @@ ${LACO_OBSTACULOS}      aguaEspumaLinha = max(aguaEspumaLinha, espumaFluxo * cla
     // B2 seguem iguais.
     float marolaLago = 0.0;
     if (uAguaMarolas > 0.5 && aguaLago > 0.0) {
-      float mancha = smoothstep(0.35, 0.75, aguaRuido(vAguaXZ * 0.45 + vec2(uAguaTempo * 0.04, -uAguaTempo * 0.03)));
+      bool lido = aguaMalhaPerto(vAguaXZ);
+      vec2 ondeMancha = vAguaXZ * 0.45 + vec2(uAguaTempo * 0.04, -uAguaTempo * 0.03);
+      float mancha = smoothstep(0.35, 0.75, lido ? aguaRuidoLido(ondeMancha, 2.0) : aguaRuido(ondeMancha));
       if (mancha > 0.0) {
-        float fase = dot(vAguaXZ, vec2(0.83, 0.55)) * 1.7 + aguaRuido(vAguaXZ * 0.35) * 3.0 - uAguaTempo * 0.5;
+        float fase = dot(vAguaXZ, vec2(0.83, 0.55)) * 1.7 + (lido ? aguaRuidoLido(vAguaXZ * 0.35, 3.0) : aguaRuido(vAguaXZ * 0.35)) * 3.0 - uAguaTempo * 0.5;
         float crista = 0.5 + 0.5 * sin(fase);
         crista *= crista; crista *= crista;
         marolaLago = crista * aguaLago * (1.0 - 0.7 * turvo) * mancha;

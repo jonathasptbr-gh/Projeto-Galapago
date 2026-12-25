@@ -157,7 +157,7 @@
       "gpu": [
         {
           "estacao": "pedras",
-          "etapas": [ "agua-espelho", "agua-espelho-refeito", "quadro-vazio", "moitas", "sombra", "sombra-objetos", "lajes", "chao-pedras", "relevo" ],
+          "etapas": [ "agua-espelho", "agua-espelho-refeito", "quadro-vazio", "agua-riscos-textura", "agua-sem-riscos", "moitas", "sombra", "sombra-objetos", "chao-pedras" ],
           "teto_s": 29
         },
         {
@@ -172,17 +172,17 @@
         },
         {
           "estacao": "vagalumes",
-          "etapas": [ "quadro-vazio", "moitas", "relevo", "grama", "passe-final", "sombra-lobo", "feixes" ],
+          "etapas": [ "quadro-vazio", "agua-riscos-textura", "moitas", "grama", "passe-final", "sombra-lobo", "feixes" ],
           "teto_s": 23
         },
         {
           "estacao": "margem",
-          "etapas": [ "agua-espelho", "agua-espelho-refeito", "quadro-vazio", "moitas", "passe-final", "fxaa", "relevo", "copas" ],
+          "etapas": [ "agua-espelho", "agua-espelho-refeito", "quadro-vazio", "agua-riscos-textura", "moitas", "passe-final", "fxaa", "copas" ],
           "teto_s": 24
         },
         {
           "estacao": "lago",
-          "etapas": [ "agua-espelho", "agua-espelho-refeito", "quadro-vazio", "moitas", "relevo", "passe-final", "sombra-lobo", "copas", "agua-copia" ],
+          "etapas": [ "agua-espelho", "agua-espelho-refeito", "quadro-vazio", "agua-riscos-textura", "agua-sem-riscos", "moitas", "relevo", "passe-final", "agua-copia" ],
           "teto_s": 26
         },
         {

@@ -210,6 +210,8 @@ A lâmina fixa tem uma malha por chunk (`laminaDoCampo`, no Worker); a da grade,
 
 ### Opções de medição
 
+Arquivos: `agua_malha_view.ts`, `sim/agua_malha.ts`
+
 As etapas da água no [TESTE DE GPU](medicao.md#teste-de-gpu):
 
 - `agua` esconde tudo; `agua-luz`, `agua-reflexo-ceu`, `agua-sem-refracao` e `agua-sem-pocas` tiram uma parte.
@@ -218,6 +220,9 @@ As etapas da água no [TESTE DE GPU](medicao.md#teste-de-gpu):
 - `agua-espelho` e `agua-espelho-refeito` trocam o reflexo pelo **espelho de plantas** (`agua_espelho.ts`), do [estudo aberto](../estudos/reflexo-agua/README.md). A diferença sai contra o reflexo do jogo.
   - A primeira refaz o espelho quadro sim, quadro não, e mede sempre um número par de desenhos (`alternada`): dá a média. A segunda refaz em todo desenho: é o pior quadro.
   - Fora delas não há alvo nem desenho a mais; depois da medida sobra só o programa da lâmina, sem uso. O que reflete está na lista `espelho.reflete`.
+- `agua-riscos-textura` lê os riscos da correnteza e as marolas de uma textura, em vez de sortear o ruído no pixel. É o mesmo desenho, com até 2 níveis de cor de diferença; diferença positiva é o que a troca pouparia.
+  - A textura vale a até `ALCANCE_MALHA` do animal, com o jogo parado. Ela fica entre os blocos da etapa e sai no fim do teste; sobra só o programa, sem uso.
+- `agua-sem-riscos` **muda a imagem**: tira os riscos, a água branca e as marolas. É o teto do que ler tudo isso da textura pode render.
 
 **Armadilhas:**
 

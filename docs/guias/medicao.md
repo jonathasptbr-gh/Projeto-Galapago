@@ -39,7 +39,7 @@ Sempre ligado, em memória reservada de antemão: não aloca por quadro. **GRAVA
 ## Teste de GPU
 Arquivos: `teste_gpu.ts`, `teste_gpu_jogo.ts`, `flora_sombra_medicao.ts`
 
-Mede quanto cada etapa do desenho custa no aparelho, que não tem cronômetro de GPU. `zoom-perto`, `camera-proxima` e `agua-espelho*` só comparam a vista ou o reflexo.
+Mede quanto cada etapa do desenho custa no aparelho, que não tem cronômetro de GPU. `zoom-perto`, `camera-proxima`, `agua-espelho*` e `agua-riscos-textura` só comparam a vista ou o jeito de desenhar.
 A lista de etapas é `etapasDoJogo` ([`teste_gpu_jogo.ts`](../../web/src/teste_gpu_jogo.ts)); só entram as que o perfil e a cena usam (as das poças, só com poças na tela).
 
 - **Jogo parado:** espera não haver preparo de janela nem rota do lobo (com teto; `estavel` diz como começou). Dali em diante o quadro é do teste: sem corpo, streaming, relógio, clima nem câmera.

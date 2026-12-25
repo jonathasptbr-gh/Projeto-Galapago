@@ -16,7 +16,7 @@ type Simbolo = { t: string; n?: number; js: string; de?: 'fora' };
 
 const f = Math.fround;
 const COMP: Record<string, number> = { x: 0, y: 1, z: 2, w: 3, r: 0, g: 1, b: 2, a: 3, s: 0, t: 1, p: 2, q: 3 };
-const TIPOS = /^(?:void|float|int|uint|bool|[iub]?vec[234]|mat[234]|sampler2D)$/;
+const TIPOS = /^(?:void|float|int|uint|bool|[iub]?vec[234]|mat[234]|sampler2D(?:Array)?)$/;
 const QUALIFICA = /^(?:const|uniform|varying|attribute|in|out|inout|flat|highp|mediump|lowp|invariant)$/;
 const escalar = (t: string): string => (/^ivec|^int/.test(t) ? 'int' : /^uvec|^uint/.test(t) ? 'uint' : /^b/.test(t) ? 'bool' : 'float');
 const tam = (t: string): number => (/vec|mat/.test(t) ? Number(t.slice(-1)) : 1);
@@ -69,7 +69,7 @@ const JUNTAM: Record<string, [(...x: never[]) => Valor, (t: string) => string]> 
 };
 
 /** Uma textura de teste: `ler(x, y)` por texel (`texelFetch`) e `em(u, v)` por coordenada (`texture2D`). */
-export interface Textura { ler?(x: number, y: number): ArrayLike<number>; em?(u: number, v: number): ArrayLike<number> }
+export interface Textura { ler?(x: number, y: number): ArrayLike<number>; em?(u: number, v: number, camada?: number): ArrayLike<number> }
 
 const R = {
   f, cada, dot, transposta, comp: POR_COMPONENTE, junta: JUNTAM,
@@ -95,7 +95,7 @@ const R = {
     return Array.from({ length: n }, (_, i) => p.slice(i * n, i * n + n));
   },
   texel: (t: Textura, p: number[]): number[] => Array.from(t.ler!(p[0], p[1]), f),
-  amostra: (t: Textura, p: number[]): number[] => Array.from(t.em!(p[0], p[1]), f),
+  amostra: (t: Textura, p: number[]): number[] => Array.from(t.em!(p[0], p[1], p[2]), f),
 };
 
 // --- o texto -------------------------------------------------------------------
@@ -151,7 +151,7 @@ export class Glsl {
     for (const [nome, v] of Object.entries(valores)) {
       const g = this.globais.get(nome);
       if (!g) throw new Error(`glsl: o texto não declara \`${nome}\``);
-      this.valores[nome] = g.t === 'sampler2D' ? v : this.entrada(v, g.t, g.n, nome);
+      this.valores[nome] = g.t.startsWith('sampler2D') ? v : this.entrada(v, g.t, g.n, nome);
     }
     return this;
   }
@@ -522,7 +522,7 @@ export class Glsl {
       return { t: propria.t, js: `($r = ${chama}, ${grava.join()}, $r[0])` };
     }
     if (nome === 'texelFetch') return { t: 'vec4', js: `R.texel(${as[0].js}, ${this.converte(as[1], 'ivec2')})` };
-    if (nome === 'texture2D' || nome === 'texture' || nome === 'textureLod') return { t: 'vec4', js: `R.amostra(${as[0].js}, ${this.converte(as[1], 'vec2')})` };
+    if (nome === 'texture2D' || nome === 'texture' || nome === 'textureLod') return { t: 'vec4', js: `R.amostra(${as[0].js}, ${this.converte(as[1], as[0].t === 'sampler2DArray' ? 'vec3' : 'vec2')})` };
     const maior = as.reduce((m, a) => (tam(a.t) > tam(m) ? a.t : m), as[0]?.t ?? '');
     const mistura = as.some((a) => escalar(a.t) !== escalar(maior) || (tam(a.t) > 1 && a.t !== maior));
     if (nome in JUNTAM && !mistura) return { t: JUNTAM[nome][1](maior), js: `R.junta.${nome}[0](${js})` };

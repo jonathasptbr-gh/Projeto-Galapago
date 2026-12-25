@@ -210,12 +210,12 @@ export function doPiorAoMelhor<T extends { quadro: ResumoMapa | null; potencial:
 /** Etapas que são pedaço de outra: fora da lista do que mais custa quando a outra foi medida na mesma estação. */
 export const PARTE_DE: Readonly<Record<string, string>> = {
   'agua-luz': 'agua', 'agua-sem-pocas': 'agua', 'agua-reflexo-ceu': 'agua', 'agua-contato': 'agua', 'agua-movimento': 'agua',
-  'agua-sem-refracao': 'agua', 'agua-copia': 'agua', 'agua-raio': 'agua', 'chao-sem-musgo': 'chao', 'chao-sem-neve': 'chao', 'chao-sem-lama': 'chao', 'chao-sem-folhas': 'chao', 'chao-sem-pedra': 'chao', 'chao-sem-beira': 'chao',
+  'agua-sem-refracao': 'agua', 'agua-copia': 'agua', 'agua-raio': 'agua', 'agua-sem-riscos': 'agua', 'chao-sem-musgo': 'chao', 'chao-sem-neve': 'chao', 'chao-sem-lama': 'chao', 'chao-sem-folhas': 'chao', 'chao-sem-pedra': 'chao', 'chao-sem-beira': 'chao',
   relevo: 'chao', 'sombra-objetos': 'sombra', 'sombra-lobo': 'sombra', fxaa: 'passe-final', nitidez: 'passe-final', nevoa: 'passe-final',
   formacoes: 'rochas', 'sub-bosque-fl1': 'plantas', 'copas-fora-da-sombra': 'copas',
 };
 /** Etapas que não tiram um pedaço da cena (trocam a câmera ou o reflexo, ou a tiram inteira): fora da mesma lista. */
-export const SO_COMPARA: ReadonlySet<string> = new Set(['zoom-perto', 'camera-proxima', 'agua-espelho', 'agua-espelho-refeito', 'quadro-vazio']);
+export const SO_COMPARA: ReadonlySet<string> = new Set(['zoom-perto', 'camera-proxima', 'agua-espelho', 'agua-espelho-refeito', 'agua-riscos-textura', 'quadro-vazio']);
 
 export interface EtapaMedida { id: string; rotulo: string; dif_ms: number; pct: number; faixa_ms?: [number, number] }
 export interface CustoMedido { id: string; rotulo: string; ms: number; pct: number; estacao: string;
