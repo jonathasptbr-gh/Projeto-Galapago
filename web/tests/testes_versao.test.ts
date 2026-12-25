@@ -35,9 +35,9 @@ describe('testes da versão (⚙ MEDIÇÃO E TESTES)', () => {
 
   it('cada botão existe no index.html com o rótulo do padrão', () => {
     const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-    for (const t of TESTES_LIGA_DESLIGA) {
-      expect(html).toContain(`<button id="${t.botao}">${rotuloLigaDesliga(t, t.ler())}</button>`);
-    }
+    const caixa = html.slice(html.indexOf('id="testesBox"'), html.indexOf('id="necessidades"'));
+    expect(caixa.match(/<button id="\w+">[^<]*: [^<]*<\/button>/g) ?? [])
+      .toEqual(TESTES_LIGA_DESLIGA.map((t) => `<button id="${t.botao}">${rotuloLigaDesliga(t, t.ler())}</button>`));
   });
 
   it('R19: TELEPORTE é uma seção própria (LUGARES e MOMENTOS) e as entregas aprovadas saíram', () => {
@@ -53,7 +53,7 @@ describe('testes da versão (⚙ MEDIÇÃO E TESTES)', () => {
       'testeNoiteVagalumes', 'testePrimavera', 'testeVirada', 'testeRajada', 'testeSoproPulo', 'testeSons',
     ]);
     // TESTES DA VERSÃO: só escolhas abertas e entregas ainda não vistas.
-    expect(ids(corte('id="testesBox"', 'id="necessidades"'))).toEqual(['testePocasMudanca', 'testeReflexoEnxuto', 'testeAssustar']);
+    expect(ids(corte('id="testesBox"', 'id="necessidades"'))).toEqual(['testeAssustar']);
     // T1b: o aprovado no teste guiado sai com o liga/desliga (RT1: AC13, B45c, R14b, R14c; RT2: AC15).
     for (const id of ['testeParedoesNovos', 'testeCopaSombra', 'testeEsmaecerSombra', 'testeRastroAgua', 'testeSombraArbusto', 'testeManchaContato', 'testeSomMistura', 'testeCaminhoContorno', 'testeCorCaminho', 'testeFaixaJunco', 'testeSoproBote',
       'testeCaminhoPorCima', 'testeJuncoLonge', 'testeSombraJunco', 'testeCenarioVivo', 'testePuloAuto',
@@ -65,7 +65,8 @@ describe('testes da versão (⚙ MEDIÇÃO E TESTES)', () => {
       'testeAtributosCompactos', 'testeCopaCaida', 'testeSubBosque', 'sombraGrade', 'sombraGuardada', 'tetoSombra',
       'testeCameraProxima', 'testeBoiaReage', 'testeMontanha', 'testeChaoPedras', 'testeRelevoNovo', 'testeMargemNoChao', 'testeMargemFirme',
       'testeSolTroca', 'frutosDestaque', 'contadorComida', 'vidaRecarregar',
-      'testeArvoreCaida', 'testeFolhaEspecie', 'testeFolhasChao', 'testeCameraFrente', 'testeFuroCopas', 'testeContatoCorrida', 'testeTremor', 'testeUrze', 'testeSomAmbiente', 'testeArVento']) {
+      'testeArvoreCaida', 'testeFolhaEspecie', 'testeFolhasChao', 'testeCameraFrente', 'testeFuroCopas', 'testeContatoCorrida', 'testeTremor', 'testeUrze', 'testeSomAmbiente', 'testeArVento',
+      'testePocasMudanca', 'testeReflexoEnxuto']) {
       expect(html).not.toContain(`id="${id}"`);
     }
   });
@@ -99,8 +100,6 @@ describe('testes da versão (⚙ MEDIÇÃO E TESTES)', () => {
     // O main passa no ensaio um leitor que só devolve as opções do mapa (`opcaoDoEnsaio`).
     const main = readFileSync(new URL('../src/main.ts', import.meta.url), 'utf8');
     expect(main).toMatch(/if \(ENSAIO\) \{\s*aplicarTestesIniciais\('', opcaoDoEnsaio\);\s*definirFatorChaoMata\(CONFIG_MAPA\.sub_bosque\);/);
-    expect(padrao.pocasPorMudanca).toBe(false); // DO1: mudança na água nasce desligada
-    expect(padrao.reflexoEnxuto).toBe(false);
   });
 
   it('os aposentados: a escolha guardada some, não muda nada, e o save e as escolhas vivas ficam', () => {
@@ -109,7 +108,7 @@ describe('testes da versão (⚙ MEDIÇÃO E TESTES)', () => {
     for (const c of vivas) guardado.set(c, 'x');
     const antes = { ...OTIM };
     const url = '?nitidez=0&fxaaAlta=0&laminaMinima=0&cartaoAjustado=0&cartaoAjustadoCopas=1&ordemOpacos=0&mediump=0&subBosque=1&tetoSombra=8&contornoLinha=1&espumaCorrenteza=0&rastroV=0&contrasteCriatura=0&aguaAcertos=0&pocaNaGrama=0&boiaReage=0&cameraProxima=0'
-      + '&arvoreCaida=0&folhaEspecie=0&folhasChao=0&cameraFrente=0&furoCopas=0&contatoCorrida=0&tremor=0&urze=0&somAmbiente=0&ventoVisivel=0';
+      + '&arvoreCaida=0&folhaEspecie=0&folhasChao=0&cameraFrente=0&furoCopas=0&contatoCorrida=0&tremor=0&urze=0&somAmbiente=0&ventoVisivel=0&pocasPorMudanca=0&reflexoEnxuto=0';
     aplicarTestesIniciais(url, (k) => guardado.get(k) ?? null);
     expect(OTIM).toEqual(antes);
     apagarChavesAposentadas((c) => guardado.delete(c));
