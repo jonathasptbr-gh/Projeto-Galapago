@@ -135,6 +135,9 @@ function principal(args) {
   git('branch', destino, r.ponta);
   console.log(`${destino}: ${r.ponta.slice(0, 8)}`);
   for (const m of r.merges) console.log(`  ${m.merge.slice(0, 8)} ${m.ramo}`);
+  // Só acusa: o conjunto pode esperar pronto. Quem recusa é a mesma trava, antes do push.
+  const t = spawnSync(process.execPath, [fileURLToPath(new URL('completo.mjs', import.meta.url)), 'trava', '--commit', r.ponta], { encoding: 'utf8', env: { ...process.env, JUNTAR_RAIZ: RAIZ } });
+  console.log(`${t.stdout}${t.stderr}`.trim());
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

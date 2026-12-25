@@ -1,7 +1,7 @@
 import { availableParallelism } from 'node:os';
-import { defineConfig } from 'vitest/config';
+import { configDefaults, defineConfig } from 'vitest/config';
 import { AvisoDeCasosLentos } from './tests/apoio/casos_lentos.ts';
-import { PartesPorTempo } from './tests/apoio/partes.ts';
+import { PESADOS, PartesPorTempo } from './tests/apoio/partes.ts';
 
 // No CI o dobro: o mesmo caso varia ~1,6× de uma máquina de lá para outra.
 const LIMITE_MS = process.env.CI ? 40_000 : 20_000;
@@ -10,6 +10,8 @@ export default defineConfig({
   test: {
     environment: 'node',
     include: ['tests/**/*.test.ts'],
+    // Só o grupo rápido tira arquivos, e só por esta variável; o completo é a suíte sem ela.
+    exclude: [...configDefaults.exclude, ...(process.env.GALAPAGO_SUITE === 'rapidos' ? PESADOS : [])],
     // Cede o laço de eventos entre casos (arquivo longo e síncrono derruba o RPC do worker).
     setupFiles: ['tests/ceder_laco.ts'],
     // Um worker por núcleo (o padrão do Vitest deixa um núcleo parado). Os

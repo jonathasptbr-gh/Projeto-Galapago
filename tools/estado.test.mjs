@@ -40,8 +40,8 @@ async function rodarScriptCom(script, rotas, ...args) {
   } finally { servidor.close(); }
 }
 
-/** Um run dos lentos: `fim` é o estado, ou a conclusão de quem acabou. */
-const lento = (id, letra, fim) => ({ id, name: 'Lentos', run_number: id, event: 'push', head_sha: letra.repeat(40), ...(/^(queued|in_progress)$/.test(fim) ? { status: fim, conclusion: null } : { status: 'completed', conclusion: fim }) });
+/** Um run do completo: `fim` é o estado, ou a conclusão de quem acabou. */
+const lento = (id, letra, fim) => ({ id, name: 'Completo', path: '.github/workflows/lentos.yml', run_number: id, event: 'push', head_sha: letra.repeat(40), ...(/^(queued|in_progress)$/.test(fim) ? { status: fim, conclusion: null } : { status: 'completed', conclusion: fim }) });
 const job = (name, conclusion) => ({ name, conclusion, status: conclusion ? 'completed' : 'in_progress' });
 
 test('--ci --resumo mostra o site desconhecido e sai com erro', () => {
@@ -61,7 +61,8 @@ test('--ci --resumo mostra o CI, o deploy do Pages e o site quando tudo responde
     '/actions/runs/75/jobs': { jobs: [] },
     '/actions/runs/74/jobs': { jobs: [job('vez', 'success'), job('e2e (1)', null)] },
     '/actions/runs/73/jobs': { jobs: [job('vez', 'success'), job('e2e', 'skipped')] },
-    '/actions/runs/72/jobs': { jobs: [job('vez', 'success'), job('e2e (1)', 'success'), job('e2e (8)', 'cancelled')] },
+    '/actions/runs/72/jobs': { jobs: [job('vez', 'success'), job('testes (1)', 'success'), job('e2e (8)', 'cancelled')] },
+    '/git/matching-refs/tags/estavel-': ['0.1.9', '0.1.10', '0.1.x'].map((v) => ({ ref: `refs/tags/estavel-${v}`, object: { sha: '9'.repeat(40) } })),
     '/deployments': [{ id: 5, sha, created_at: '2026-01-02T03:04:05Z' }],
     '/deployments/5/statuses': [{ state: 'success' }],
     '/version.json': { versao: '0.1.9', sha, run: 7 },
@@ -74,6 +75,8 @@ test('--ci --resumo mostra o CI, o deploy do Pages e o site quando tudo responde
   assert.doesNotMatch(r.stdout, /ccccccc/, 'a que cedeu a vez não conta');
   assert.match(r.stdout, /no main, bbbbbbb: VERMELHO \(e2e \(8\): interrompido ou sem tempo\)/, 'a última que acabou aparece atrás da que corre');
   assert.doesNotMatch(r.stdout, /fffffff/);
+  assert.match(r.stdout, /trava: FECHADA — completo do main em bbbbbbb: VERMELHO \(e2e \(8\)/, 'o verde ainda não veio');
+  assert.match(r.stdout, /última estável: 0\.1\.10 · 9999999/);
   assert.match(r.stdout, /deploy do Pages: aaaaaaa em 2026-01-02T03:04:05Z — success/);
   assert.match(r.stdout, /site serve: versão 0\.1\.9 · aaaaaaa/);
   assert.equal(r.status, 0, r.stdout);
@@ -88,7 +91,7 @@ test('--ci: o site no último commit de código serve o jogo do HEAD que só mud
     const commit = (nome) => { fs.writeFileSync(path.join(dir, nome), nome); git('add', '.'); git('commit', '-qm', nome); return git('rev-parse', 'HEAD'); };
     git('init', '-q');
     fs.mkdirSync(path.join(dir, 'tools'));
-    for (const f of ['estado.sh', 'so_docs.sh']) fs.copyFileSync(path.join(import.meta.dirname, f), path.join(dir, 'tools', f));
+    for (const f of ['estado.sh', 'so_docs.sh', 'completo.mjs']) fs.copyFileSync(path.join(import.meta.dirname, f), path.join(dir, 'tools', f));
     const anterior = commit('a.ts');
     const codigo = commit('b.ts');
     commit('leia.md');

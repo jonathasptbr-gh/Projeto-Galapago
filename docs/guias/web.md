@@ -24,10 +24,9 @@ pnpm test                # Vitest, sem WebGL
 pnpm build               # tipos e bundle em web/dist
 pnpm run test:e2e        # Playwright; requer o build
 pnpm exec playwright test e2e/smoke.spec.mjs   # um spec só
-# na raiz do clone:
-tools/docs.sh            # guardião da documentação
+tools/docs.sh            # daqui para baixo, na raiz do clone: guardião da documentação
 node tools/codigo.mjs    # guardião do código
-tools/testes.sh          # o gate: docs, código, testes e build
+tools/testes.sh          # o gate: docs, código, testes e build (`enxuto`: só o que segura a publicação)
 ```
 
 O Playwright abre o próprio preview. Onde o Chromium da máquina tem outra revisão, `GALAPAGO_CHROMIUM` aponta o executável, para os e2e e para a captura. Teste e build não provam a imagem nem o FPS no aparelho.
@@ -76,9 +75,9 @@ Tempo de parede não se afirma no gate: em paralelo, o cronômetro mede a carga.
 ### e2e e CI
 
 Os testes de navegador moram em `web/e2e/` e rodam sobre o build, que tem de ser o do código de agora (`build_em_dia.mjs`). No CI ([`web.yml`](../../.github/workflows/web.yml)) o job `mudancas` vê se o push é só de documentação (`tools/so_docs.sh`): aí roda só o guardião e nada é publicado.
-Senão correm lado a lado o `gate` (tudo menos a suíte, e o bench), `testes` (a suíte em pedaços, `tools/testes.sh suite --shard`) e o `build`, que carimba o SHA e sobe o artefato que o e2e rápido testa (os lentos refazem o build do mesmo commit).
-Com gate, suíte, build e o e2e **rápido** (`RAPIDOS`, em `tools/e2e_partes.mjs`) verdes, o `publicar` o manda ao Pages.
-Os **lentos** não seguram o site: são os outros, em [`lentos.yml`](../../.github/workflows/lentos.yml), num run à parte. Uma rodada por vez, até o fim; a que esperava cede (`tools/vez_lentos.sh`) se o `main` já tem código mais novo. `tools/estado.sh --ci` mostra os dois resultados e a última rodada lenta do `main`.
+Senão correm lado a lado o `gate` (tudo menos a suíte, e o bench), `testes` (o grupo rápido) e o `build`, que carimba o SHA e sobe o artefato do e2e. Com eles e o e2e **rápido** (`RAPIDOS`, em `tools/e2e_partes.mjs`) verdes, o `publicar` o manda ao Pages.
+**Grupo rápido:** a suíte menos os `PESADOS` (`partes.ts`), os arquivos com tempo em `web/tests/tempos.json`. Arquivo novo entra nele. Num ramo, o completo roda [a pedido](../PROTOCOLO-AGENTES.md#verificar); `tools/estado.sh --ci` mostra os dois.
+**Completo** ([`lentos.yml`](../../.github/workflows/lentos.yml)): a suíte inteira e os outros e2e, num run à parte, um por vez; o que esperava cede (`tools/vez_lentos.sh`) a código mais novo no `main`. Verde, marca a [estável](#versão-do-jogo); vermelho, fecha a trava (`tools/completo.mjs`).
 
 | spec | confere | desenha |
 |---|---|---|
@@ -89,7 +88,7 @@ Os **lentos** não seguram o site: são os outros, em [`lentos.yml`](../../.gith
 | `rapido.spec.mjs`, `paisagem.spec.mjs`, `dois_dedos.spec.mjs`, `mapa_testes.spec.mjs`, `revisao.spec.mjs`, `abertura.spec.mjs`, `vida_e_volta.spec.mjs`, `montanha.spec.mjs`, `relevo.spec.mjs` | versão, andar e troca de janela; tela deitada e giro, gestos, roteiro, revisão, abertura, save, e a janela da MONTANHA e a do RELEVO NOVO vindas do Worker | não |
 | `carregamento_sem_engasgo.spec.mjs` | nada compila depois do aquecimento | não |
 
-- **Repartição:** `tools/e2e_partes.mjs` divide entre os jobs os testes e2e e os arquivos da suíte, pelos dois `tempos.json` (`--medir <run>` os regrava). Teste novo entra sozinho. Um teste não se divide entre jobs: o longo se parte em testes que abrem o jogo do zero.
+- **Repartição:** `tools/e2e_partes.mjs` divide entre os jobs os testes e2e e os arquivos da suíte, pelos dois `tempos.json` (`--medir <run>` os atualiza). Teste novo entra sozinho. Um teste não se divide entre jobs: o longo se parte em testes que abrem o jogo do zero.
 - **Sem desenho:** quadro por software leva 1–3 s. O spec que só confere estado chama `semDesenho` (`web/e2e/sem_desenho.mjs`): cena, sombra e programas rodam, só o desenho dos triângulos não. Quem lê pixel desenha.
 - Commit de código só vai ao ar pelo run dele, com o e2e rápido dele verde; run que falha se repete. Os deploys esperam em fila, e não publica quem já tem um descendente no ar (`tools/ordem_publicacao.mjs`): runs terminam fora de ordem.
 
@@ -177,6 +176,7 @@ Versão alfa **`0.S.P`**, calculada no build por [`build/versao.ts`](../../web/b
 - **S** é a série, em [`web/versao.json`](../../web/versao.json). Subir é decisão do operador: trocar `serie`, zerar `patchInicial` e publicar. P acima de `PATCH_MAXIMO` falha o build e a pede.
 - **P** = `patchInicial` + commits que tocam o que entra no build (`dados/` e `web/`, menos `FORA_DO_BUILD`) desde o último commit que mudou `web/versao.json`. Commit de docs, ferramenta ou teste não muda o número, nem merge.
 - Servidor de desenvolvimento, fora do git ou clone raso sem o commit da série: `0.S.dev`. O CI baixa o histórico inteiro e falha se sair `.dev`.
+- **Estável** é a última que passou no completo: a tag `estavel-0.S.P`, com release. O build grava a que conhece no jogo (⚙ e abertura: `última estável`) e no campo `estavel` do `version.json`; a versão só ganha o selo na publicação seguinte. Sem nenhuma, não aparece nada.
 - O build publicado lê `version.json` 5 s depois de abrir, a cada 10 min e ao voltar ao app. Havendo versão mais nova, um ponto no ⚙ avisa e o painel ganha o botão **ATUALIZAR PARA …**, que recarrega.
 
 ## PWA e publicação

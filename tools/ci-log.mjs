@@ -1,10 +1,8 @@
 #!/usr/bin/env node
 // Mostra os jobs/passos de um run do CI e o fim do log dos jobs que falharam.
 // Uso: node tools/ci-log.mjs [run_id=último] [linhas=60]
-import fs from 'node:fs';
-import path from 'node:path';
-
 import { spawnSync } from 'node:child_process';
+import { credencial } from './completo.mjs';
 
 // Atrás de proxy HTTPS (sessão na nuvem), o fetch do Node só usa o proxy com
 // NODE_USE_ENV_PROXY=1, lido na partida: reexecuta uma vez com ele.
@@ -14,20 +12,9 @@ if ((process.env.HTTPS_PROXY || process.env.https_proxy) && !process.env.NODE_US
 }
 
 const REPO = 'jonathasptbr-gh/Projeto-Galapago';
-// Ordem: cofre do harness → arquivo reserva → variável do ambiente (nuvem).
-function token() {
-  try {
-    const y = fs.readFileSync(path.join(process.env.HOME, '.dsh', '.credentials.yaml'), 'utf8');
-    const m = y.match(/^\s+GITHUB_TOKEN:\s*["']?([^"'\s]+)/m);
-    if (m) return m[1];
-  } catch { /* fallback */ }
-  try { return fs.readFileSync(path.join(process.env.HOME, '.dsh-github', 'token'), 'utf8').trim(); } catch { /* fallback */ }
-  const env = process.env.GITHUB_TOKEN || process.env.GH_TOKEN;
-  if (env) return env;
-  console.error('ci-log: sem credencial (cofre, ~/.dsh-github/token ou GITHUB_TOKEN)');
-  process.exit(2);
-}
-const h = { Authorization: 'Bearer ' + token(), 'User-Agent': 'galapago', Accept: 'application/vnd.github+json' };
+const token = credencial();
+if (!token) { console.error('ci-log: sem credencial (cofre, ~/.dsh-github/token ou GITHUB_TOKEN)'); process.exit(2); }
+const h = { Authorization: 'Bearer ' + token, 'User-Agent': 'galapago', Accept: 'application/vnd.github+json' };
 const api = async (u) => (await fetch(`https://api.github.com/repos/${REPO}/${u}`, { headers: h })).json();
 
 let run = process.argv[2];

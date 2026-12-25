@@ -91,6 +91,19 @@ function contarPatch(dirWeb: string): { patch: number | null; motivo?: string } 
 }
 
 /**
+ * A última versão que passou em tudo (`tools/completo.mjs selo`), entre as tags que este commit contém: `0.S.P`,
+ * ou `null` antes da primeira. A versão de agora só ganha o selo depois de publicada.
+ */
+export function ultimaEstavel(dirWeb: string): string | null {
+  try {
+    const tags = git(dirWeb, ['tag', '--merged', 'HEAD', '--sort=-v:refname', '--list', 'estavel-*']).split('\n');
+    return tags.map((t) => /^estavel-(0\.\d+\.\d+)$/.exec(t)?.[1]).find(Boolean) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * `contar = false` (servidor de dev) não consulta o git: o código em edição
  * ainda não é nenhuma versão publicada.
  */

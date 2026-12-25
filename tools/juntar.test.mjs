@@ -14,7 +14,7 @@ const ID = { GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@exemplo.invalid', GIT_CO
 /** `lotes`: ramo → { arquivo: texto }, cada um saindo do main. */
 function comRepo(lotes, f) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'juntar-teste-'));
-  const env = { ...process.env, ...ID, JUNTAR_RAIZ: dir };
+  const env = { ...process.env, ...ID, JUNTAR_RAIZ: dir, ESTADO_API: 'http://127.0.0.1:9', HTTPS_PROXY: '', https_proxy: '' };
   const git = (...a) => execFileSync('git', ['-C', dir, '-c', 'commit.gpgsign=false', ...a], { encoding: 'utf8', env, stdio: ['ignore', 'pipe', 'ignore'] }).trim();
   const commit = (arquivos, m) => { for (const [n, t] of Object.entries(arquivos)) fs.writeFileSync(path.join(dir, n), t); git('add', '.'); git('commit', '-qm', m); };
   try {

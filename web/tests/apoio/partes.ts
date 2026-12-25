@@ -6,6 +6,12 @@ import tempos from '../tempos.json' with { type: 'json' };
 
 const SEGUNDOS: Readonly<Record<string, number>> = tempos;
 
+/**
+ * O grupo rápido, que segura a publicação (`tools/testes.sh rapidos`), é a suíte menos estes: os que têm tempo
+ * medido no `tempos.json`, que só guarda os pesados. Arquivo novo, sem tempo, entra no rápido.
+ */
+export const PESADOS: readonly string[] = Object.keys(tempos).map((nome) => `tests/${nome}`);
+
 /** A suíte pelo tempo de cada arquivo (`tests/tempos.json`): `--shard` de mesmo tempo, e o mais longo primeiro. */
 export class PartesPorTempo extends BaseSequencer {
   private nome(spec: TestSpecification): string {

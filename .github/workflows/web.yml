@@ -1,11 +1,10 @@
 name: Web
 
-# Um só fluxo (etapa 2, 2026-12-02). O gate completo — tools/testes.sh:
-# guardiões dos docs e do código + testes + build — roda UMA vez; o build que o e2e
-# rápido testa é o mesmo que vai para o GitHub Pages, carimbado com o SHA em
-# version.json. Jobs: gate ‖ testes ‖ (build → e2e rápido) → publicar, que exige
-# esses verdes; os e2e lentos correm à parte (lentos.yml) e não seguram o
-# site. Push só de documentação roda só o guardião.
+# O que segura a publicação (`tools/testes.sh enxuto`, em jobs): guardiões dos docs e do código, o grupo rápido
+# da suíte, build e e2e rápido. O build que o e2e testa é o mesmo que vai para o GitHub Pages, carimbado com o
+# SHA em version.json. Jobs: gate ‖ testes ‖ (build → e2e rápido) → publicar, que exige esses verdes. A suíte
+# inteira e os e2e lentos correm à parte, no mesmo commit (lentos.yml, o completo), e não seguram o site.
+# Push só de documentação roda só o guardião.
 on:
   push:
     branches: [main]
@@ -84,8 +83,8 @@ jobs:
         continue-on-error: true
         run: tools/bench.sh
 
-  # A suíte do Vitest em pedaços de mesmo tempo (web/tests/apoio/partes.ts): arquivo
-  # novo se reparte sozinho.
+  # O grupo rápido da suíte, em pedaços de mesmo tempo (web/tests/apoio/partes.ts): arquivo
+  # novo entra nele sozinho. Os pesados rodam no completo.
   testes:
     needs: mudancas
     if: needs.mudancas.outputs.so_docs != 'true'
@@ -94,7 +93,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        parte: [1, 2, 3, 4, 5, 6]
+        parte: [1, 2]
     steps:
       - uses: actions/checkout@v7
         with:
@@ -110,8 +109,8 @@ jobs:
       - name: Instalar
         working-directory: web
         run: pnpm install --frozen-lockfile
-      - name: Suíte ${{ matrix.parte }}/${{ strategy.job-total }}
-        run: tools/testes.sh suite --shard=${{ matrix.parte }}/${{ strategy.job-total }}
+      - name: Grupo rápido ${{ matrix.parte }}/${{ strategy.job-total }}
+        run: tools/testes.sh rapidos --shard=${{ matrix.parte }}/${{ strategy.job-total }}
 
   # O build que o e2e rápido testa e o Pages publica (~1 min). O gate refaz o
   # `pnpm build` por conta própria (é parte do tools/testes.sh), mas o
@@ -128,7 +127,7 @@ jobs:
       # O mesmo artefato serve ao e2e rápido, ao Pages e à revisão de PR.
       - uses: ./.github/actions/build
 
-  # O que segura a publicação além do gate, da suíte e do build: o jogo abre e desenha, anda pelo
+  # O que segura a publicação além do gate, do grupo rápido da suíte e do build: o jogo abre e desenha, anda pelo
   # toque, troca de janela, traz a versão certa e o aparelho consegue atualizar (`RAPIDOS`).
   rapido:
     needs: build
@@ -144,7 +143,7 @@ jobs:
 
   publicar:
     needs: [gate, testes, build, rapido]
-    # Job pulado ou vermelho antes deste (push só de docs, teste que falhou) o pula. Os lentos ficam de fora.
+    # Job pulado ou vermelho antes deste (push só de docs, teste que falhou) o pula. O completo fica de fora.
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
