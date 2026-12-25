@@ -205,11 +205,6 @@ export const OTIM = {
    * amostra, como a grama (D-L5).
    */
   copaSombraCincoAmostras: true,
-  /**
-   * AC16, DS7 [reserva]: a lâmina das poças e da cheia (a da chuva, que cobre o chão todo) marcha o raio do reflexo por
-   * tela como lagos e rios. Desligada: reflete só o céu pintado (operador). Sai com a etapa `agua-pocas-so-ceu`.
-   */
-  aguaPocasComRaio: false,
   // --- Passe final ---
   /**
    * AC4: nitidez (RCAS do FSR 1) dentro do passe final, contra o amolecido da
