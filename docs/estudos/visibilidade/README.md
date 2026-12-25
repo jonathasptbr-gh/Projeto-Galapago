@@ -5,7 +5,7 @@ Destino: fila OT do [roadmap](../../ROADMAP.md#agora); o que for feito vai ao [g
 
 O que o jogo desenha ou calcula para a tela sem aparecer nela, sombras incluídas, e o que
 dá para cortar com a mesma imagem ao olho normal. Nada daqui está ligado no jogo: o
-operador liberou todos os cortes que não mudam a imagem: P7 e P8 (P2, P4, P5 e P6 não compensam). A P1
+operador liberou todos os cortes que não mudam a imagem; falta a P8 (P2, P4, P5 e P6 não compensam). A P1
 ([chão fora da sombra](../../guias/render.md#sombra-do-sol)) e a P3 ([recorte da grama](../../guias/render.md#menos-vértices-e-menos-instâncias)) estão no jogo; as etapas delas já não medem o ganho.
 
 ## Para escolher
@@ -19,7 +19,6 @@ levava 38,85 ms). A faixa é a menor e a maior diferença: larga ou cruzando o z
 | **P4** grama da frente para trás | 0,55 (−6,9 a 1,25) | não agora |
 | **P5** opacos antes do pré-passe da grama | −0,2 | descartar: sem ganho |
 | **P6** troncos na sombra só até a copa | 0,85 (−0,7 a 1,6), teto | não compensa |
-| **P7** faixa do junco só onde há faixa | sem número do S24 | sim, pequena, junto de outro lote |
 | **P8** bichos fora da vista sem desenho | sem número próprio; até 0,7 | sim, pequena, junto de outro lote |
 
 Os ganhos não se somam direto. A P6 só vale nos quadros que redesenham a sombra
@@ -61,14 +60,6 @@ inteira, inclusive a parte que aparece: a proposta poupa menos que isso.
 - **Ganho:** até 1 ms estimado; 0,85 medido como teto, dentro do ruído: não compensa.
 - **Risco à imagem:** muda a sombra: some a linha do tronco vista pelos furos da renda da copa.
 - **Depende de:** nada. Etapa `vis-sombra-sem-troncos`.
-
-### P7 — Faixa do junco só onde há faixa
-
-- **O que é:** cortar a malha da faixa escura na largura dela: hoje vai a 2 u do junco e a cor some em 0,5 u (`FAIXA_JUNCO`).
-- **Por quê:** 105 a 261 mil fragmentos por quadro na beira d'água, boa parte multiplicando a cor por 1.
-- **Ganho:** no máximo o custo da etapa `grama-sem-sombra-junco`, só perto de junco.
-- **Risco à imagem:** nenhum, com a borda do corte além da largura.
-- **Depende de:** nada.
 
 ### P8 — Bichos fora da vista sem matriz nem subida
 
