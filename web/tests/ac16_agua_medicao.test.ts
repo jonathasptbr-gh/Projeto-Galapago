@@ -65,12 +65,12 @@ function resolver(frag: string): string {
 }
 
 afterEach(() => {
-  OTIM.aguaPocasComRaio = true;
+  OTIM.aguaPocasComRaio = false;
 });
 
 describe('AC16 — chaves de medição da água', () => {
-  it('nascem no padrão de hoje e não mudam a chave de programa', () => {
-    expect(OTIM.aguaPocasComRaio).toBe(true);
+  it('nascem no padrão do jogo, e a lâmina de lagos e rios não muda de programa', () => {
+    expect(OTIM.aguaPocasComRaio).toBe(false);
     expect(estadoChavesDaAgua()).toBe('');
     expect(definesDaAgua()).toBe('\n');
     const m = materialAguaRasa(undefined, { fixa: true });
@@ -78,7 +78,7 @@ describe('AC16 — chaves de medição da água', () => {
   });
 
   it('no padrão, o fragmento resolvido tem o desfoque e só a cáustica de textura', () => {
-    const f = resolver(compilar(materialAguaRasa()).fragmentShader);
+    const f = resolver(compilar(materialAguaRasa(undefined, { fixa: true })).fragmentShader);
     for (const fora of ['rB45', 'uAguaR8', 'aguaObstaculoB45', 'aguaEsteiraV', 'aguaFervuraB45', 'uAguaCriaV', 'AGUA_R8_B45']) expect(f).not.toContain(fora);
     expect(f).toContain('uniform sampler2D tAguaCaustica;');
     expect(f).toContain('float causticaRede = min(1.0, min(k1, k2) * 1.5);');
@@ -96,12 +96,11 @@ describe('AC16 — chaves de medição da água', () => {
   });
 
   it('poças só com o céu: só a lâmina das poças perde o raio; a de lagos e rios fica', () => {
-    expect(resolver(compilar(materialAguaRasa()).fragmentShader)).toContain('if (uAguaRefPassos > 0.5) {');
-    OTIM.aguaPocasComRaio = false;
+    const raio = 'if (uAguaRefPassos > 0.5 && aguaCobertura > 0.0) {';
     const poca = materialAguaRasa();
     const fixa = materialAguaRasa(undefined, { fixa: true });
-    expect(resolver(compilar(poca).fragmentShader)).not.toContain('if (uAguaRefPassos > 0.5) {');
-    expect(resolver(compilar(fixa).fragmentShader)).toContain('if (uAguaRefPassos > 0.5) {');
+    expect(resolver(compilar(poca).fragmentShader)).not.toContain(raio);
+    expect(resolver(compilar(fixa).fragmentShader)).toContain(raio);
     expect(poca.customProgramCacheKey()).toContain('|ac16:');
     expect(fixa.customProgramCacheKey()).not.toContain('ac16');
   });
@@ -111,14 +110,15 @@ describe('AC16 — chaves de medição da água', () => {
     const v0 = m.version;
     quadro(m);
     expect(m.version).toBe(v0);
-    OTIM.aguaPocasComRaio = false;
-    quadro(m);
-    expect(m.version).toBe(v0 + 1);
-    expect(m.customProgramCacheKey()).toContain('|ac16:');
     OTIM.aguaPocasComRaio = true;
     quadro(m);
-    expect(m.version).toBe(v0 + 2);
+    expect(m.version).toBe(v0 + 1);
     expect(m.customProgramCacheKey()).not.toContain('ac16');
+    expect(resolver(compilar(m).fragmentShader)).toContain('if (uAguaRefPassos > 0.5 && aguaCobertura > 0.0) {');
+    OTIM.aguaPocasComRaio = false;
+    quadro(m);
+    expect(m.version).toBe(v0 + 2);
+    expect(m.customProgramCacheKey()).toContain('|ac16:');
   });
 
   it('a rede da cáustica repete sem emenda e tem linhas claras finas', () => {
