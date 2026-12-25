@@ -1,10 +1,10 @@
 import type * as THREE from 'three';
 
 /*
- * LISTA PLANA DO QUE OS CORTES DA TELA OLHAM (DS27).
+ * LISTA PLANA DO QUE OS CORTES DA TELA E A SOMBRA OLHAM (DS27).
  *
- * A gêmea indexada, o recorte da flora, o da grama e o dos frutos precisam, a
- * cada quadro, das malhas DELES que o three vai visitar. Percorrer a cena (ou a
+ * A gêmea indexada, o recorte da flora, o da grama, o dos frutos e o passe de
+ * sombra precisam, a cada quadro, das malhas DELES que o three vai visitar. Percorrer a cena (ou a
  * lista de todas as malhas vivas, subindo pelos pais de cada uma) custa mais
  * que os próprios cortes. Aqui cada chunk é um RAMO com a lista das suas
  * malhas, por tipo, e dos grupos entre ela e a raiz; o resto da cena é outro

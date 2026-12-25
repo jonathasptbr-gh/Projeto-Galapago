@@ -1474,6 +1474,8 @@ export async function construirCenaJanela(
   // sombra; os blocos são refeitos lá, quando os chunks do bloco mudam.
   const blocosSombra = criarBlocosDaSombra();
   fecharRamo(blocosSombra.grupo);
+  // Um bloco montado ou solto não refaz a lista do resto da cena.
+  dividirEmRamos(blocosSombra.grupo);
   conteudo.add(blocosSombra.grupo);
   const cache = new Map<string, ChunkCena>();
   const edicoesRelevo = opcoes.edicoes ?? ((): readonly EdicaoRelevo[] => []);

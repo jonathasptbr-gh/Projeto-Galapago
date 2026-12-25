@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { CronometroGpu } from './cronometro_gpu';
 import { aoVoltarContexto, envolverPasseDeSombra } from './contexto_gl';
 import { OTIM } from './otim';
+import { novoTipo, percorrerTipo } from './percurso_cena';
 import { GradeDoChao, alturaDaMalha, comecarAlturas, quedaDaCaixa } from './sombra_altura';
 import { podeFazerSombra } from './sombra_chao';
 import {
@@ -636,44 +637,54 @@ function separarDinamico(raiz: THREE.Object3D, corte: Corte | null): void {
   });
 }
 
-/**
- * DO1: quem projeta sombra neste passe, na ordem da cena, por UMA volta na
- * árvore. Conferir, cortar, enfileirar e assinar usam esta lista: a cena não
- * muda dentro do passe (só o `castShadow`, que o corte liga e desliga).
- */
-const lista = {
-  objetos: [] as THREE.Object3D[],
-  /** O bloco de cada um (`userData.blocoSombra` do chunk). */
-  blocos: [] as (string | undefined)[],
-  /** O índice do ancestral mais perto que também projeta (−1: nenhum). */
-  pais: [] as number[],
-  /** Em cada índice de `objetos`: raiz de um ramo dinâmico (entra uma vez, sem descer). */
-  dinamicos: [] as boolean[],
-};
-function esvaziarLista(): void {
-  lista.objetos.length = lista.blocos.length = lista.pais.length = lista.dinamicos.length = 0;
+/** Quem pode projetar sombra, com o que só muda quando algo entra ou sai do ramo dele. */
+interface Projetor {
+  readonly o: THREE.Object3D;
+  /** Raiz de um ramo dinâmico: entra uma vez, e quem está debaixo dela não entra. */
+  readonly dinamico: boolean;
+  /** O bloco (`userData.blocoSombra` do chunk). */
+  bloco: string | undefined;
+  /** O ancestral mais perto que também pode projetar (`null`: nenhum). */
+  pai: Projetor | null;
 }
-function listar(no: THREE.Object3D, bloco: string | undefined, pai: number): void {
-  if (!no.visible) return;
-  const dinamico = ehDinamico(no), b = (no.userData.blocoSombra as string | undefined) ?? bloco;
-  if (dinamico || projeta(no)) {
-    const i = lista.objetos.push(no) - 1;
-    lista.blocos.push(b);
-    lista.pais.push(pai);
-    lista.dinamicos.push(dinamico);
-    if (dinamico) return;
-    pai = i;
+const projetores = new WeakMap<THREE.Object3D, Projetor>();
+/**
+ * DS27: a lista guardada por ramo da cena (`percurso_cena`). `blocoSombra` e
+ * `sombraDinamica` se leem quando o ramo se refaz: quem os marca, marca ANTES de pôr na cena.
+ */
+const tipoProjetor = novoTipo((o): Projetor | null => {
+  const x = o as THREE.Mesh & { isLine?: boolean; isPoints?: boolean };
+  const dinamico = ehDinamico(o);
+  if (!dinamico && x.isMesh !== true && x.isLine !== true && x.isPoints !== true) return null;
+  let pai: Projetor | null = null, bloco = o.userData.blocoSombra as string | undefined;
+  for (let p = o.parent; p !== null; p = p.parent) {
+    if (ehDinamico(p)) return null;
+    pai ??= projetores.get(p) ?? null;
+    bloco ??= p.userData.blocoSombra as string | undefined;
   }
-  const filhos = no.children;
-  for (let i = 0; i < filhos.length; i++) listar(filhos[i], b, pai);
+  let r = projetores.get(o);
+  if (r === undefined) projetores.set(o, (r = { o, dinamico, bloco, pai }));
+  r.bloco = bloco;
+  r.pai = pai;
+  return r;
+});
+
+/**
+ * DO1: quem projeta sombra neste passe. Conferir, cortar, enfileirar e assinar
+ * usam esta lista: a cena não muda dentro do passe (só o `castShadow`, que o
+ * corte liga e desliga).
+ */
+const lista: Projetor[] = [];
+/** A visibilidade e o `castShadow` se leem a cada passe: mudam sem nada entrar nem sair da cena. */
+function porNaLista(r: Projetor): void {
+  if (r.o.visible && (r.dinamico || r.o.castShadow)) lista.push(r);
 }
 
 /** A volta do corte pela `lista` deste passe. Sem `corte.dinamicos`, os ramos dinâmicos vão com os outros. */
 function marcarLista(corte: Corte, comprimento: number, cortar: boolean): void {
-  for (let i = 0; i < lista.objetos.length; i++) {
-    const no = lista.objetos[i];
-    if (lista.dinamicos[i]) marcarForaDaTela(no, corte, comprimento, cortar, lista.blocos[i]);
-    else marcarUm(no, corte, comprimento, cortar, lista.blocos[i]);
+  for (const { o, dinamico, bloco } of lista) {
+    if (dinamico) marcarForaDaTela(o, corte, comprimento, cortar, bloco);
+    else marcarUm(o, corte, comprimento, cortar, bloco);
   }
 }
 
@@ -861,17 +872,15 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
   const originalComGemeas = (luzes: THREE.Light[], cena: THREE.Scene, camera: THREE.Camera): void => {
     simples = 0;
     _fila.length = 0;
-    const { objetos, pais } = lista;
     // Dentro do `try` desde a primeira troca: um erro no meio não deixa malha com a contagem cortada.
     try {
-      for (let i = 0; i < objetos.length; i++) {
-        const o = objetos[i];
-        let p = pais[i];
-        while (p >= 0 && !objetos[p].castShadow) p = pais[p];
-        if (lista.dinamicos[i]) enfileirar(o, p >= 0);
+      for (const { o, dinamico, pai } of lista) {
+        let p = pai;
+        while (p !== null && !p.o.castShadow) p = p.pai;
+        if (dinamico) enfileirar(o, p !== null);
         else if (o.castShadow) {
           const desenha = trocarGemea(o);
-          if (p < 0 && (desenha || o.children.length !== 0)) _fila.push(o);
+          if (p === null && (desenha || o.children.length !== 0)) _fila.push(o);
         }
       }
       // Os blocos só ficam visíveis agora, depois da volta pela cena.
@@ -1192,9 +1201,8 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
    * ao mapa; junta os dinâmicos e os topos.
    */
   const conferirCena = (): void => {
-    for (let i = 0; i < lista.objetos.length; i++) {
-      const no = lista.objetos[i];
-      if (lista.dinamicos[i]) {
+    for (const { o: no, dinamico } of lista) {
+      if (dinamico) {
         _dinamicos.push(no);
         separarDinamico(no, null);
         continue;
@@ -1877,7 +1885,7 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
     }
     // Lote 12: o mapa em 16 bits (chave `sombraD16`), feito antes do three.
     prepararMapa(sol);
-    listar(cena, undefined, -1);
+    percorrerTipo(cena, tipoProjetor, porNaLista);
     // L3.4: a câmera da sombra presa à grade de texels (chave `encaixeTexel`).
     encaixarSombraNoTexel(sol.shadow);
     let cortar = corteLigado;
@@ -1970,7 +1978,7 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
       try {
         passe(luzes, cena, camera);
       } finally {
-        esvaziarLista();
+        lista.length = 0;
       }
     };
   });
