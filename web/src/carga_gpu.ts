@@ -18,7 +18,8 @@ const LADO_RUIDO = 256;
 /** Desenhos que ficam na fila entre um quadro e outro do aquecimento. */
 const NA_FILA = 3;
 
-const VERTICE = `in vec3 position;
+/** A tela inteira num desenho só. */
+export const VERTICE = `in vec3 position;
 void main() { gl_Position = vec4(position, 1.0); }`;
 /** Lê o desenho anterior: sem isso o aparelho poderia pular os desenhos que ninguém olha. */
 const FRAGMENTO = `precision highp float;

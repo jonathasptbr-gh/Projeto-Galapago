@@ -5,7 +5,8 @@
  * preso ao vsync): num aparelho que folga, o fps fica em 60 e não mostra se uma
  * otimização ajudou. Este medidor soma o tempo que o quadro de fato TRABALHA
  * (do início do `loop` ao fim do `render`) e dá o "fps potencial":
- * `1000 / ms médio` — quantos quadros caberiam por segundo sem o teto.
+ * `1000 / ms médio` — quantos quadros caberiam por segundo sem o teto. A vazão
+ * de verdade, com a GPU, é a do FPS REAL SEM LIMITE (`vazao_motor.ts`).
  *
  * Registra sempre (custa um `performance.now()` por quadro); o HUD mostra o
  * potencial embaixo do fps real. Com `sincronizarGpu` (`&gpu=1` ou o botão

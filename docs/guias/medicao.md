@@ -9,11 +9,10 @@ Tudo fica em ⚙ › **MEDIÇÃO E TESTES** e ⚙ › **TELEPORTE**. O que o qua
 Arquivos: `medidor_trabalho.ts`, `metrica_quadros.ts`, `metrica_streaming.ts`, `medidor_perf.ts`, `cronometro_gpu.ts`
 
 - **PAINEL DEBUG** (ou `?debug=1`) mostra FPS, tempos de quadro, chamadas, triângulos, streaming, sombra e as fases mais caras. A métrica usa o intervalo real entre quadros, não o `dt` limitado da simulação.
-- **Potencial:** o navegador entrega um quadro por atualização da tela, e isso não se destrava. O `potencial N fps`, também na HUD, é quantos quadros caberiam sem esse teto, pelo tempo que o quadro trabalha.
+- **Potencial:** o navegador entrega um quadro por atualização da tela. Isso limita o que se mostra, não quanto se trabalha: a vazão se mede no [FPS real](#fps-real-sem-limite). O `potencial N fps`, também na HUD, é quantos quadros caberiam sem esse teto, pelo tempo que o quadro trabalha.
 - **ESPERAR GPU** (`?debug=1&gpu=1`) lê 1 pixel por quadro para esperar a GPU: o número passa a incluir o desenho. A espera custa; só age com o painel aberto e serve para comparar versões.
 - **`?perf=1`** abre um medidor à parte (fica guardado; `?perf=0` desliga): FPS médio e 1 % pior, p95 e p99, resolução, e botões que tiram um sistema por vez (sombra, copa, flora, grama, água, pós, DPR 1).
-  - **MEDIR** roda a sequência sozinho e COPIAR leva a tabela.
-  - Mostra o tempo de GPU por passe onde existe `EXT_disjoint_timer_query_webgl2`, que no Chrome do Android costuma faltar.
+  - **MEDIR** roda a sequência sozinho e COPIAR leva a tabela. Mostra o tempo de GPU por passe onde existe `EXT_disjoint_timer_query_webgl2`, que no Chrome do Android costuma faltar.
 - `metrica_streaming.ts` prende a cada troca de janela os quadros do preparo e os `QUADROS_POS_TROCA` seguintes, com quantos passaram de `LIMIAR_ENGASGO_MS`.
 
 ## Registro detalhado
@@ -24,8 +23,7 @@ Sempre ligado, em memória reservada de antemão: não aloca por quadro. **GRAVA
 
 - **Fases e etapas:** o laço é medido em `FASES`, que somam o trabalho do quadro; `ETAPAS` são partes delas (troca, preparo, água, vida) e não entram na soma. Fase nova se declara ali.
 - **Quadros lentos** (acima de `LIMIAR_LENTO_MS`) guardam as fases do quadro **anterior**, que é o trabalho que precede o intervalo longo, e `fora_ms`, o que passou fora do laço (GPU, compositor, coleta).
-- **Piores da sessão** por intervalo, trabalho e preparo, com o job de montagem que mais pesou (`pico_job`; nomes em `NOMES_JOBS`), e os piores long animation frames.
-- **`abertura`** são os quadros atrás da tela de carregamento: ficam fora do histograma, dos lentos e dos máximos.
+- **Piores da sessão** por intervalo, trabalho e preparo, com o job de montagem que mais pesou (`pico_job`; nomes em `NOMES_JOBS`), e os piores long animation frames. **`abertura`** são os quadros atrás da tela de carregamento: ficam fora do histograma, dos lentos e dos máximos.
 - **Envios à GPU:** o contador embrulha as funções do contexto e soma chamadas, bytes, buffers, texturas e programas ligados.
 - A **série** tem uma linha a cada 10 s: lugar (`x`, `z` e o índice em `lugares`), zoom, e as médias de `cpu_ms`, `render_ms`, `fora_ms` e dos potenciais.
 - **GPU na série:** só com o PAINEL DEBUG aberto, 1 quadro a cada 5 s, porque esperar por ela custa um tranco; sem amostra, `gpu_ms` e `potencial_fps` são -1 e fica só o `potencial_cpu_fps`.
@@ -50,15 +48,13 @@ A lista de etapas é `etapasDoJogo` ([`teste_gpu_jogo.ts`](../../web/src/teste_g
 - **Ler o resultado:** a **faixa** dá as diferenças bloco a bloco, sem as piores de cada ponta (`aparaDaFaixa`: mais blocos, mais saem); cruzando o zero é **não conclusivo**, como diferença de até 0,05 ms. Etapa que desliga uma otimização e deixa o quadro mais lento diz quanto ela poupa.
 - **Sinal:** no registro, `dif_ms` é referência − etapa: positivo é o custo do que a etapa tira, negativo é o que a otimização desligada poupa. A tabela do painel mostra a diferença e a faixa com o sinal trocado (quanto o quadro muda).
 - **Etapa nova:** `id`, rótulo e `aplicar`, que devolve o desfazer de tudo o que mexeu. Chave que ela troca entra em `CHAVES_OTIM`; categoria inteira se esconde por `categoriaDe`.
-- `quadro-vazio` tira a cena e a sombra: o `ms` dela é a espera da medida mais os passes de tela inteira. A `dif_ms` menos a soma das partes, com as de rodadas anteriores, é mais ou menos o que está sem dono.
-- `sombra` menos `sombra-objetos` é o custo fixo do mapa: limpar, gravar e receber o lobo.
+- `quadro-vazio` tira a cena e a sombra: o `ms` dela é a espera da medida mais os passes de tela inteira. A `dif_ms` menos a soma das partes, com as de rodadas anteriores, é mais ou menos o que está sem dono. `sombra` menos `sombra-objetos` é o custo fixo do mapa: limpar, gravar e receber o lobo.
 - Etapa que esconde flora ou a tira da sombra vai dentro de `semBlocos`: os blocos de sombra continuariam a projetá-la. O contraste da criatura é cor pintada no material dela: a etapa `lobo` o mede junto.
 - As `chao-sem-*` cortam o texto do shader pronto (`PARTES_DO_CHAO`; `ds17_etapas.test.ts` reprova o corte que sumiu dele). O programa que a etapa muda compila no aquecimento. O e2e lê a lista do jogo. Fora: a copa T3 contra a do estilo (troca de material) e a sombra de cada objeto.
 
 ## Mapa de testes
 
 Arquivos: `mapa_testes_view.ts`, `resultado_mapa_testes.ts`, `carga_gpu.ts`, `medida_cpu.ts`, `gl_medido.ts`, `sim/mapa_testes.ts`, `sim/potencial.ts`
-
 Dados: `mapa_testes.json`
 
 **MAPA DE TESTES (~10 min)** mede o jogo sempre nos piores lugares do mundo e diz onde ele pesa e por quê. O **RÁPIDO (~2,5 min)** vai só aos 3 piores. O TESTE DE GPU sozinho depende de onde o animal está.
@@ -82,13 +78,22 @@ Dados: `mapa_testes.json`
 - **Resultado:** tela na volta, da menor folga à maior: quem limita, CPU, GPU, FPS na tela, as 5 etapas mais caras (no relógio pleno), as não conclusivas, o calor e os engasgos. **COPIAR** (ou **BAIXAR**, em arquivo) leva tudo; VER O ÚLTIMO RESULTADO reabre enquanto a aba viver.
 - A tela fica acesa onde o navegador deixa. Nenhum diz se a economia de energia está ligada: `energia` traz o ritmo da tela (`tela_hz`). Cancelar ou o app no fundo volta ao save do jogador com o que já se mediu. Se o ensaio não abrir, a tela de erro tem VOLTAR AO SEU JOGO.
 
+### FPS real sem limite
+Arquivos: `vazao_motor.ts`, `sim/vazao.ts`, `sim/carga_cpu.ts`
+
+**FPS REAL SEM LIMITE (~3 min)** confere o possível: o jogo inteiro, no tempo real, roda quadro atrás de quadro por `MessageChannel`, com até `NA_FILA` na GPU. Só mede: fora dele, `loop` segue no ritmo da tela.
+
+- **Roteiro** (`real` no JSON): no outono, o possível, 60 s seguidos e o possível de novo; no alto e no campo, o possível e 20 s. Conta só o quadro cuja `fenceSync` a GPU passou.
+- **Prova:** a cada quadro a GPU soma um num contador que depende da imagem pronta; `provados` tem de dar `enviados_na_prova`, senão a tela avisa. O e2e `fps_real` olha por fora as chamadas e a imagem.
+- **Trechos:** entre um e outro a fila esvazia e as cargas fixas, a da GPU e a da CPU, dizem o relógio; essa pausa não conta. Os 5% piores são o p95 do intervalo entre quadros. O primeiro trecho só acalma.
+- **Ler:** com `depois`, o começo se compara com o possível de antes, e o fim com o de depois. O navegador ainda mostra na tela o que couber, e a espera pela GPU ocupa a CPU: os dois custos estão dentro. `aparelho` traz as cargas para comparar celulares.
+
 ### Trocar uma estação
 
 `estacoes_pesadas.test.ts` reprova a estação que deixou de ser pesada ou perdeu o motivo dela. Quem acha a substituta é [`piores_lugares.mjs`](../../web/bench/piores_lugares.mjs), em `web/`:
 
-- `varrer` prepara as janelas em Node e soma o custo por célula; `ordenar` dá os piores pontos de cada motivo. O `peso` só ordena: não é tempo.
+- `varrer` prepara as janelas em Node e soma o custo por célula; `ordenar` dá os piores pontos de cada motivo. O `peso` só ordena: não é tempo. `medir`, de onde sai o `esperado`, conta no navegador as chamadas, os triângulos e, com `--partes tela`, os fragmentos por pixel.
 - `caminho` liga dois pontos sem barreira. A rota da corrida é um trecho de `caminhosDaMontanha`; se `mapa_testes.test.ts` não chega ao fim dela, escolha outro.
-- `medir`, de onde sai o `esperado`, conta no navegador as chamadas, os triângulos e, com `--partes tela`, os fragmentos por pixel.
 - `comparar` põe o lote contra o `origin/main` nas estações: chamadas, triângulos, preparo e, com `--tela`, a sobreposição. Rode antes de publicar o que muda a imagem ou o mundo.
 - Etapa do TESTE DE GPU que entra na lista passa por `mapa_testes_etapas.spec.mjs`: o quadro tem de mudar com ela (ou fazer menos chamadas) e voltar idêntico. Que ela tira só o que o rótulo diz, o teste não prova. Na estação leve, onde o ruído ganha, `blocos` pede mais blocos.
 - Preferência nova que mude o quadro precisa cair no padrão dentro do ensaio: o teste `testes_versao` acusa leitura fora da lista.
@@ -96,22 +101,18 @@ Dados: `mapa_testes.json`
 ## Revisão
 
 Arquivos: `sim/revisao.ts`, `revisao_view.ts`
-
 Dados: `revisao.json`
 
 **REVISÃO** (⚙ › MEDIÇÃO E TESTES) passa pelas cenas à espera do sim do operador, uma por toque, e troca ANTES e DEPOIS no mesmo ponto e na mesma câmera. Ele responde pelos números na tela: "A1 e A3 sim, B2 não".
 
 - **Mundo de ensaio:** abre com `?ensaio=1&revisao=1`, no caminho do [mapa de testes](#mapa-de-testes): o save não é lido nem gravado, a semente é a do JSON, e ✕ volta ao jogo do jogador. As outras opções ficam no padrão do código.
 - **Pacote** ([`revisao.json`](../../dados/revisao.json)): nome, as opções que ele julga e as cenas. A cena é um lugar (estação do mapa de testes, botão de LUGARES ou parada da MONTANHA), um clima e o que olhar; pode pedir hora, zoom, poça, cratera e cheia. Lote novo só acrescenta dados.
-- **Opção que depende de outra:** o pacote cita a outra em `fixas`, ligada dos dois lados.
+- **Opção que depende de outra:** o pacote cita a outra em `fixas`, ligada dos dois lados. `web/e2e/revisao.spec.mjs` passa por todas as cenas.
 - **Teto:** 3 pacotes à espera, 6 cenas em cada. O teste `lc4_revisao` ([`apoio/revisao.ts`](../../web/tests/apoio/revisao.ts)) reprova o quarto e o que cita opção, lugar ou clima que não existe. Julgado, o pacote sai no commit que fixa ou tira a opção.
 - **Troca:** a cena abre no DEPOIS. A opção que recarrega volta ao ponto, com a janela já em volta dele; as outras trocam ao vivo. O jogador pode andar e girar: a troca fica onde ele a deixou, e a cratera da cena não se repete.
 - **Momento:** o relógio para e o chão já traz um dia do clima da cena (neve, molhado ou seco). A poça que a cena pede enche na hora se faltar; na volta, ela pode estar mais funda. A busca de um lugar parte do começo do mundo, então o ponto é sempre o mesmo.
 
-**Conferir:** `web/e2e/revisao.spec.mjs` passa por todas as cenas.
-
 ## Testes da versão
-
 Arquivos: `testes_versao.ts`
 
 Os botões de **TESTES DA VERSÃO** são os de `TESTES_LIGA_DESLIGA` ([`testes_versao.ts`](../../web/src/testes_versao.ts)): cada um traz rótulo, parâmetro de URL, chave guardada e se recarrega.
@@ -130,8 +131,7 @@ Seção própria do ⚙, que não guarda nada. Os botões são os de `lugaresBox
 - **O candidato** (`candidatoDoBioma`) sai só da regra do mapa, num Worker, sem ler a rocha: o ponto do bioma mais perto dela. O rótulo diz PROCURANDO.
 - **O ponto exato** (`pontoLivre`) sai do chão pronto: ela vai para lá atrás da tela de espera e, com a janela montada, um `Corpo` à parte ensaia sair dali a pé (`andaLivre`): rumos abertos em volta e `TRECHO_LIVRE` u de caminho, no seco e fora de pedra, tronco e planta.
 - Lugar sem ponto bom é descartado, até `TENTATIVAS`; sem nenhum, ela volta para onde estava e o botão avisa. Durante a ida, o save guarda o ponto de partida. A morte encerra a busca. Teste `tl1_teleporte.test.ts`, em várias sementes.
-- **MOMENTOS** dispara um instante: noite com vagalumes, primavera florida, meio da virada da estação, rajada forte, sopro do pulo, todos os sons em sequência.
-- Bioma novo ganha um botão e uma regra em `ehDoBioma`, nunca uma coordenada nem o ponto de um teste.
+- Bioma novo ganha um botão e uma regra em `ehDoBioma`, nunca uma coordenada nem o ponto de um teste. **MOMENTOS** dispara um instante: noite com vagalumes, primavera florida, meio da virada da estação, rajada forte, sopro do pulo, todos os sons em sequência.
 
 ## Censo de visibilidade
 

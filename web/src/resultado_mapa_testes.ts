@@ -8,13 +8,38 @@ import type { ResultadoMapa } from './mapa_testes_view';
 import { naoConclui, type CustoMedido, type EngasgosCorrida, type EtapaMedida } from './sim/mapa_testes';
 import { porcento } from './sim/estatistica';
 import type { Cor, NoRelogioPleno, Potencial } from './sim/potencial';
+import type { RealEPossivel, ResumoVazao } from './sim/vazao';
 import { fmt as n } from './teste_gpu';
 
 /** As linhas de cada parte; `cores`: a da meta, na mesma ordem. */
 export interface SecaoResultado { titulo: string; linhas: string[]; cores?: Cor[] }
 const TINTA: Record<Cor, string> = { verde: '#6fe09a', amarelo: '#ffd166', vermelho: '#ff7b6b', incerto: '#9fb0b8' };
 
+interface LugarReal { rotulo: string; aviso: string | null; real: ResumoVazao | null; comparado: RealEPossivel | null; comparado_fim: RealEPossivel | null; provados: number; enviados_na_prova: number }
+interface FpsReal { lugares: LugarReal[]; aparelho: { carga_gpu_ms: number | null; carga_cpu_ms: number | null } }
+
+/** FPS REAL SEM LIMITE: uma parte por lugar. */
+function linhasDoReal({ lugares, aparelho }: FpsReal, energia: { carregando?: boolean } | null): SecaoResultado[] {
+  const contra = (c: RealEPossivel | null, quando: string): string[] => (c ? [`FPS possível${quando}: ${n(c.possivel, 0)} · o real ficou ${Math.abs(c.dif_pct) < 1 ? 'igual' : `${n(Math.abs(c.dif_pct), 0)}% ${c.dif_pct < 0 ? 'abaixo' : 'acima'}`}${c.incerto ? ' · POSSÍVEL INCERTO' : ''}`] : []);
+  const s = lugares.map(({ rotulo, aviso, real, comparado, comparado_fim, provados, enviados_na_prova }): SecaoResultado => ({
+    titulo: rotulo,
+    linhas: real ? [
+      `FPS real: ${n(real.fps, 0)} · nos 5% piores quadros: ${n(real.fps_5pc, 0)}`,
+      `no começo ${n(real.fps_comeco, 0)}, no fim dos ${n(real.s, 0)} s ${n(real.fps_fim, 0)}${real.queda_pct >= 1 ? ` (caiu ${n(real.queda_pct, 0)}%)` : ''}`,
+      ...contra(comparado, comparado_fim ? ' no começo' : ''), ...contra(comparado_fim, ' no fim'),
+      `quem limita: ${real.limita}`,
+      ...(provados === enviados_na_prova ? [] : [`⚠ a GPU contou ${provados} de ${enviados_na_prova} quadros: não confie neste número`]),
+      ...(aviso ? [`⚠ cena errada: ${aviso}`] : []),
+    ] : ['parou antes de medir'],
+  }));
+  if (!s.length) s.push({ titulo: 'FPS REAL', linhas: ['nenhum lugar foi medido'] });
+  const { carga_gpu_ms: g, carga_cpu_ms: c } = aparelho;
+  s.push({ titulo: 'PARA COMPARAR CELULARES (menor é mais rápido)', linhas: [`conta fixa: GPU ${g === null ? 'sem medida' : `${n(g, 2)} ms`} · CPU ${c === null ? 'sem medida' : `${n(c, 2)} ms`}`, ...(energia?.carregando ? ['⚠ o celular estava no carregador: ele esquenta mais'] : [])] });
+  return s;
+}
+
 export function linhasDoResultado(r: ResultadoMapa): SecaoResultado[] {
+  if (r.fps_real) return linhasDoReal(r.fps_real as FpsReal, r.energia as { carregando?: boolean } | null);
   const lista = r.do_pior_ao_melhor as { estacao: string; rotulo: string; potencial: Potencial; cor: Cor; fps: number; fps_1pc: number; aviso: string | null; relogio?: number | null; relogio_cheio?: boolean | null; perdidos?: { perdidos: number; culpado: string | null } | null; corrigido?: NoRelogioPleno | null }[];
   const nome = (id: string): string => lista.find((l) => l.estacao === id)?.rotulo ?? id;
   const caras = r.mais_caras as CustoMedido[], calor = r.calor as { frio: number; quente: number; queda_pct: number; incerto?: boolean; relogio?: [number, number] | null; corrigido?: [number, number] | null } | null;
@@ -74,9 +99,9 @@ const BOTAO = 'display:block;width:100%;min-height:52px;margin:10px 0;border:0;b
 const BOTAO_PAR = `${BOTAO};flex:1 1 170px;width:auto;margin:0;background:#ffd166;color:#10151a`;
 
 /** O arquivo do BAIXAR: a versão do ensaio e a data e a hora do aparelho. */
-function nomeDoArquivo(versao: string, d: Date): string {
+function nomeDoArquivo(teste: string, versao: string, d: Date): string {
   const dois = (v: number): string => String(v).padStart(2, '0');
-  return `galapago-mapa-testes-${versao}-${d.getFullYear()}-${dois(d.getMonth() + 1)}-${dois(d.getDate())}-${dois(d.getHours())}h${dois(d.getMinutes())}m${dois(d.getSeconds())}.json`;
+  return `galapago-${teste}-${versao}-${d.getFullYear()}-${dois(d.getMonth() + 1)}-${dois(d.getDate())}-${dois(d.getHours())}h${dois(d.getMinutes())}m${dois(d.getSeconds())}.json`;
 }
 
 /** Abre a tela; fechar volta ao jogo, que já está atrás. */
@@ -94,7 +119,8 @@ export function mostrarResultadoDoMapa(r: ResultadoMapa): void {
     tela.appendChild(e);
     return e;
   };
-  por('div', 'MAPA DE TESTES', 'font-size:20px;font-weight:700');
+  por('div', r.fps_real ? 'FPS REAL SEM LIMITE' : 'MAPA DE TESTES', 'font-size:20px;font-weight:700');
+  if (r.fps_real) por('div', 'Quadros por segundo que o aparelho fez de verdade, sem esperar a tela. No jogo a tela segue mandando no ritmo.', 'opacity:.75');
   const energia = r.energia as { tela_hz?: number; economia?: string } | null;
   if (energia?.tela_hz) por('div', `melhor ritmo na tela: ${energia.tela_hz} quadros/s · economia de energia: ${energia.economia ?? '?'}`, 'opacity:.75');
   por('div', `${r.estado === 'fim' ? 'completo' : `interrompido (${String(r.motivo)})`} em ${Math.round(r.duracao_s / 6) / 10} min · versão ${String(r.versao)}`, 'opacity:.75');
@@ -112,7 +138,7 @@ export function mostrarResultadoDoMapa(r: ResultadoMapa): void {
   });
   baixar.addEventListener('click', () => {
     try {
-      baixarTexto(nomeDoArquivo(String(r.versao), new Date()), tudo(), 'application/json');
+      baixarTexto(nomeDoArquivo(r.fps_real ? 'fps-real' : 'mapa-testes', String(r.versao), new Date()), tudo(), 'application/json');
       baixar.textContent = 'BAIXADO: VEJA EM DOWNLOADS';
     } catch {
       baixar.textContent = 'NÃO BAIXOU: USE O COPIAR';

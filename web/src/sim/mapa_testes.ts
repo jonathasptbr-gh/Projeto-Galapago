@@ -11,6 +11,7 @@
 import { percentilOrdenado } from './estatistica';
 import { estaCheio, noRelogioPleno, relogioDe, type NoRelogioPleno, type Potencial } from './potencial';
 import type { MomentoCena } from './revisao';
+import type { PlanoVazao } from './vazao';
 
 /** O momento de uma estação: o da REVISÃO, com fogo em volta dela ou um enxame de vagalumes. */
 export interface CenaEnsaio extends MomentoCena {
@@ -62,9 +63,13 @@ export interface TemposEnsaio {
 /** O TESTE DE GPU numa estação: as etapas, na ordem, até `teto_s` (sem ele, o `gpu_teto_s` da versão), em `blocos` ABBA (sem ele, os do teste). */
 export interface GpuEnsaio { estacao: string; etapas: string[]; teto_s?: number; blocos?: number }
 
-export type Versao = 'completo' | 'rapido' | 'curto';
+/** FPS REAL SEM LIMITE: quanto roda em cada lugar (`medir_s`); `depois`: o possível se mede de novo no fim, já quente. */
+export interface VazaoEnsaio { acalmar_s: number; trecho_s: number; trecho_quadros: number; estacoes: { estacao: string; medir_s: number; depois?: boolean }[] }
 
-/** O que muda de uma versão do roteiro para a outra. `curto` é o da prova no navegador. */
+/** `real` é o FPS REAL SEM LIMITE, com roteiro próprio; `curto` e `realCurto` são os da prova no navegador. */
+export type Versao = 'completo' | 'rapido' | 'curto' | 'real' | 'realCurto';
+
+/** O que muda de uma versão do roteiro para a outra. */
 export interface VersaoEnsaio {
   estacoes: string[];
   corrida: boolean;
@@ -74,6 +79,7 @@ export interface VersaoEnsaio {
   descanso_s?: number;
   tempos: TemposEnsaio;
   max_quadros_corrida?: number;
+  vazao?: VazaoEnsaio;
 }
 
 export interface ConfigMapaTestes {
@@ -92,7 +98,8 @@ export interface ConfigMapaTestes {
 export type PassoMapa =
   | { tipo: 'estacao'; estacao: EstacaoEnsaio; tempos: TemposEnsaio; repete?: boolean }
   | { tipo: 'corrida'; corrida: CorridaEnsaio; tempos: TemposEnsaio }
-  | { tipo: 'gpu'; estacao: EstacaoEnsaio; tempos: TemposEnsaio; etapas: string[]; teto_s: number; blocos?: number | undefined };
+  | { tipo: 'gpu'; estacao: EstacaoEnsaio; tempos: TemposEnsaio; etapas: string[]; teto_s: number; blocos?: number | undefined }
+  | { tipo: 'vazao'; estacao: EstacaoEnsaio; tempos: TemposEnsaio; plano: PlanoVazao };
 
 /** Confere os dados (erro com o motivo: o botão não abre um roteiro quebrado). */
 export function validarConfig(cfg: ConfigMapaTestes): string[] {
@@ -108,6 +115,8 @@ export function validarConfig(cfg: ConfigMapaTestes): string[] {
     if (!v.estacoes.length) erros.push(`${nome} sem estações`);
     for (const id of [...v.estacoes, ...v.gpu.map((g) => g.estacao)]) if (!ids.has(id)) erros.push(`${nome}: ${id}`);
     for (const g of v.gpu) if (!g.etapas.length || new Set(g.etapas).size !== g.etapas.length) erros.push(`${nome}: etapas de ${g.estacao}`);
+    const reais = v.vazao?.estacoes.map((e) => e.estacao);
+    if (reais && (reais.join() !== v.estacoes.join() || v.vazao!.estacoes.some((e) => !(e.medir_s >= 0)))) erros.push(`${nome}: vazão`);
     // ABBA inteiro: com a sobra, a referência e a etapa ficariam em lados diferentes da deriva.
     for (const g of v.gpu) if (g.blocos !== undefined && (g.blocos < 4 || g.blocos % 4)) erros.push(`${nome}: blocos de ${g.estacao}`);
   }
@@ -122,9 +131,19 @@ export function montarRoteiro(cfg: ConfigMapaTestes, versao: Versao): PassoMapa[
     if (!e) throw new Error(`mapa de testes: ${id} não existe`);
     return e;
   };
+  const primeira = (i: number): TemposEnsaio => (i ? tempos : { ...tempos, aquecer_s: tempos.aquecer_s + (v.descanso_s ?? 0) });
+  if (v.vazao) {
+    const { acalmar_s, trecho_s, trecho_quadros, estacoes } = v.vazao;
+    // O possível, o real e, onde o calor conta, o possível de novo: tudo no mesmo lugar.
+    return estacoes.flatMap((e, i): PassoMapa[] => [
+      { tipo: 'estacao', estacao: estacao(e.estacao), tempos: primeira(i) },
+      { tipo: 'vazao', estacao: estacao(e.estacao), tempos, plano: { acalmar_ms: acalmar_s * 1000, trecho_ms: trecho_s * 1000, trecho_quadros, total_ms: e.medir_s * 1000 } },
+      ...(e.depois ? [{ tipo: 'estacao', estacao: estacao(e.estacao), tempos, repete: true } as const] : []),
+    ]);
+  }
   const corrida = { ...cfg.corrida, max_quadros: Math.min(cfg.corrida.max_quadros, v.max_quadros_corrida ?? Infinity) };
   return [
-    ...v.estacoes.map((id, i): PassoMapa => ({ tipo: 'estacao', estacao: estacao(id), tempos: i ? tempos : { ...tempos, aquecer_s: tempos.aquecer_s + (v.descanso_s ?? 0) } })),
+    ...v.estacoes.map((id, i): PassoMapa => ({ tipo: 'estacao', estacao: estacao(id), tempos: primeira(i) })),
     ...(v.corrida ? [{ tipo: 'corrida', corrida, tempos } as const] : []),
     ...v.gpu.map((g): PassoMapa => ({ tipo: 'gpu', estacao: estacao(g.estacao), tempos, etapas: g.etapas, teto_s: g.teto_s ?? v.gpu_teto_s, blocos: g.blocos })),
     { tipo: 'estacao', estacao: estacao(v.estacoes[0]), tempos, repete: true },
@@ -133,8 +152,11 @@ export function montarRoteiro(cfg: ConfigMapaTestes, versao: Versao): PassoMapa[
 
 /** Quanto o roteiro leva no aparelho (s): o que se mede, o teto das etapas e `CHEGADA_S` por teleporte. */
 export function duracaoPrevista(cfg: ConfigMapaTestes, versao: Versao): number {
-  return montarRoteiro(cfg, versao).reduce((s, p) => s + CHEGADA_S + p.tempos.aquecer_s + (p.tipo === 'corrida' ? 0 : Math.min(AQUECER_GPU_S, p.tempos.aquecer_gpu_s))
-    + (p.tipo === 'estacao' ? p.tempos.medir_s + AMOSTRA_GPU_S + MEDIDA_CPU_S : p.tipo === 'corrida' ? p.corrida.max_s : p.teto_s), 0);
+  const passos = montarRoteiro(cfg, versao);
+  // No FPS REAL os passos do mesmo lugar são seguidos: só o primeiro espera a janela.
+  const chega = (i: number): boolean => !cfg.versoes[versao].vazao || passos[i].tipo === 'estacao' && passos[i + 1]?.tipo === 'vazao';
+  return passos.reduce((s, p, i) => s + (chega(i) ? CHEGADA_S : 0) + p.tempos.aquecer_s + (p.tipo === 'vazao' ? (p.plano.acalmar_ms + p.plano.total_ms) / 1000 : (p.tipo === 'corrida' ? 0 : Math.min(AQUECER_GPU_S, p.tempos.aquecer_gpu_s))
+    + (p.tipo === 'estacao' ? p.tempos.medir_s + AMOSTRA_GPU_S + MEDIDA_CPU_S : p.tipo === 'corrida' ? p.corrida.max_s : p.teto_s)), 0);
 }
 /** A amostra da GPU no fim de cada estação: tantas rajadas (9 desenhos cada, os 7 da carga fixa e os que seguram o relógio) e o que levam (s, estimado). */
 export const RAJADAS_GPU = 16;

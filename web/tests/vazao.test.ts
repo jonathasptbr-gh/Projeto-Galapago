@@ -1,0 +1,185 @@
+import type * as THREE from 'three';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import cfgJson from '../../dados/mapa_testes.json';
+import type { ResultadoMapa } from '../src/mapa_testes_view';
+import { linhasDoResultado } from '../src/resultado_mapa_testes';
+import { CargaCpu, contaFixa } from '../src/sim/carga_cpu';
+import { duracaoPrevista, montarRoteiro, validarConfig, type ConfigMapaTestes } from '../src/sim/mapa_testes';
+import { potencialDe } from '../src/sim/potencial';
+import { ContaVazao, NA_FILA, compararComPossivel, resumirVazao, trechoNoArquivo, type PlanoVazao, type TrechoVazao } from '../src/sim/vazao';
+import { MotorVazao, type MedidaVazao } from '../src/vazao_motor';
+
+const cfg = cfgJson as unknown as ConfigMapaTestes;
+const PLANO: PlanoVazao = { acalmar_ms: 3000, trecho_ms: 5000, trecho_quadros: 30, total_ms: 60_000 };
+
+/**
+ * Um navegador de mentira: a CPU leva `cpu` ms por quadro, a GPU `gpu(t)`, um de cada vez, e cada mensagem 0,05 ms.
+ * O que a GPU acabou só aparece na mensagem seguinte.
+ */
+function navegador(cpu: number, gpu: (t: number) => number, { engole = 0, semDesenho = false, some = Infinity } = {}) {
+  let agora = 0, livre = 0, contados = 0, enviados = 0, maisNaFila = 0, alvo: unknown = null;
+  const mensagens: (() => void)[] = [], cercas = new Set<{ pronta: number }>(), info = { render: { frame: 0 } };
+  vi.spyOn(performance, 'now').mockImplementation(() => agora);
+  vi.stubGlobal('MessageChannel', class {
+    port1: { onmessage: (() => void) | null } = { onmessage: null };
+    port2 = { postMessage: () => { mensagens.push(() => this.port1.onmessage?.()); } };
+  });
+  const gl = {
+    SYNC_GPU_COMMANDS_COMPLETE: 1, WAIT_FAILED: 2, TIMEOUT_EXPIRED: 3, CONDITION_SATISFIED: 4,
+    fenceSync: () => {
+      livre = Math.max(livre, agora) + gpu(agora);
+      const c = { pronta: enviados > some ? Infinity : livre };
+      cercas.add(c);
+      maisNaFila = Math.max(maisNaFila, [...cercas].filter((x) => x.pronta > agora).length);
+      return c;
+    },
+    clientWaitSync: (c: { pronta: number }) => (c.pronta <= agora ? 4 : 3), deleteSync: (c: { pronta: number }) => cercas.delete(c),
+    isContextLost: () => false, flush: () => {}, readPixels: (...a: unknown[]) => { (a[6] as Uint32Array)[0] = contados; },
+  };
+  const renderer = {
+    info, getContext: () => gl, getRenderTarget: () => alvo, setRenderTarget: (x: unknown) => { alvo = x; }, copyFramebufferToTexture: () => {}, initRenderTarget: () => {},
+    getDrawingBufferSize: (v: THREE.Vector2) => v.set(720, 1280),
+    // O contador da GPU soma um por quadro, menos nos que o aparelho engolir.
+    render: () => { info.render.frame++; if (++enviados > engole) contados++; },
+  } as unknown as THREE.WebGLRenderer;
+  const tempos: number[] = [], cargaCpu = { amostra: () => { agora += 5; return 1.5; } } as unknown as CargaCpu;
+  const motor = new MotorVazao({ renderer: () => renderer, quadro: (t) => { tempos.push(t); agora += cpu; if (!semDesenho) info.render.frame++; }, cargaGpu: () => { agora += 20; return 2; }, cargaCpu });
+  let fim: unknown = 'corre';
+  const rodar = (plano = PLANO, ate = Infinity): MedidaVazao | null => {
+    motor.comecar(plano, (e) => { fim = e; });
+    while (mensagens.length && agora < ate) { agora += 0.05; mensagens.shift()!(); }
+    return motor.parar();
+  };
+  return { motor, rodar, tempos, fim: () => fim, cercas, agora: () => agora, maisNaFila: () => maisNaFila, mensagens };
+}
+
+afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+
+describe('DS34: o jogo sem esperar a tela', () => {
+  it('a vazão é a do lado que demora mais, CPU ou GPU, com as duas trabalhando juntas', () => {
+    for (const [cpu, gpu, limita] of [[4, 10, 'GPU'], [9, 5, 'CPU'], [3, 25, 'GPU']] as const) {
+      const n = navegador(cpu, () => gpu), m = n.rodar()!, r = resumirVazao(m.trechos)!;
+      expect(n.fim()).toBeNull();
+      expect(Math.abs(r.fps - 1000 / Math.max(cpu, gpu)) / r.fps, `${cpu}/${gpu}`).toBeLessThan(0.02);
+      expect(r.limita).toBe(limita);
+      expect(r.s).toBeGreaterThanOrEqual(60);
+      expect(r.s).toBeLessThan(66);
+      expect(Math.abs(r.fps_5pc - r.fps) / r.fps).toBeLessThan(0.03);
+      // Nunca mais que a fila, e com ela em uso onde a GPU limita.
+      expect(n.maisNaFila()).toBeLessThanOrEqual(NA_FILA);
+      if (limita === 'GPU') expect(n.maisNaFila()).toBe(NA_FILA);
+      expect(m.provados).toBe(m.enviados);
+      expect(n.cercas.size).toBe(0);
+      vi.restoreAllMocks();
+    }
+  });
+
+  it('o calor: o começo e o fim dos 60 s saem separados, e a queda também', () => {
+    const n = navegador(3, (t) => 10 + 5 * Math.min(1, t / 60_000)), r = resumirVazao(n.rodar()!.trechos)!;
+    expect(r.fps_comeco).toBeGreaterThan(92);
+    expect(r.fps_fim).toBeLessThan(70);
+    expect(r.queda_pct).toBeCloseTo((100 * (r.fps_comeco - r.fps_fim)) / r.fps_comeco, 0);
+    expect(r.fps).toBeGreaterThan(r.fps_fim);
+    expect(r.fps).toBeLessThan(r.fps_comeco);
+  });
+
+  it('o relógio do jogo anda com o tempo real, e o primeiro trecho não entra na conta', () => {
+    const n = navegador(4, () => 10), m = n.rodar()!;
+    expect(n.tempos.at(-1)! - n.tempos[0]).toBeGreaterThan(63_000);
+    expect(n.tempos.every((t, i) => !i || t > n.tempos[i - 1])).toBe(true);
+    expect(m.trechos.map((t) => t.acalmando)).toEqual([true, ...Array(m.trechos.length - 1).fill(false)]);
+    expect(resumirVazao(m.trechos)!.quadros).toBe(m.enviados - m.trechos[0].quadros);
+    expect(resumirVazao(m.trechos.slice(0, 1))).toBeNull();
+  });
+
+  it('o quadro que a GPU não contou aparece no resultado', () => {
+    const m = navegador(4, () => 10, { engole: 3 }).rodar()!;
+    expect(m.enviados_na_prova - m.provados).toBe(3);
+  });
+
+  it('cancelar no meio: só o que a GPU terminou conta, nada fica rodando, e a tela volta a mandar', () => {
+    const n = navegador(4, () => 10);
+    expect(n.motor.segura(0)).toBe(false);
+    const m = n.rodar(PLANO, 10_000)!;
+    expect(m.trechos.reduce((s, t) => s + t.quadros, 0)).toBeLessThan(m.enviados);
+    expect(m.trechos.at(-1)).toMatchObject({ carga_gpu_ms: null, carga_cpu_ms: null });
+    expect(n.cercas.size).toBe(0);
+    const quadros = n.tempos.length;
+    while (n.mensagens.length) n.mensagens.shift()!();
+    expect(n.tempos).toHaveLength(quadros);
+    // O carimbo da tela anterior ao último quadro faria o relógio do jogo andar para trás.
+    expect(n.motor.segura(n.tempos.at(-1)! - 1)).toBe(true);
+    expect(n.motor.segura(n.agora())).toBe(false);
+  });
+
+  it('a GPU que não responde e o jogo que não desenha param o teste com o motivo', () => {
+    const muda = navegador(4, () => 10, { some: 100 });
+    muda.rodar();
+    expect(String(muda.fim())).toContain('não respondeu');
+    vi.restoreAllMocks();
+    const parado = navegador(4, () => 10, { semDesenho: true }), m = parado.rodar()!;
+    expect(String(parado.fim())).toContain('não está desenhando');
+    expect(m.trechos).toEqual([]);
+  });
+
+  it('a conta recusa quadro terminado que não foi enviado', () => {
+    expect(() => new ContaVazao().terminou(1)).toThrow();
+    expect(new ContaVazao().fechar()).toBeNull();
+  });
+});
+
+describe('DS34: o resultado', () => {
+  const trecho = (quadros: number, ms: number, x: Partial<TrechoVazao> = {}): TrechoVazao =>
+    ({ acalmando: false, t_s: 5, quadros, ms, intervalos: Array(quadros).fill(ms / quadros) as number[], cpu: [4, 4], espera_ms: 0, carga_gpu_ms: 4, carga_cpu_ms: 2, ...x });
+
+  it('os 5% piores saem dos intervalos, e o arquivo leva o relógio e as cargas', () => {
+    const r = resumirVazao([trecho(100, 1000, { intervalos: [...Array(94).fill(9), ...Array(6).fill(25)] as number[] }), trecho(1, 10, { intervalos: [] })])!;
+    expect(r.fps_5pc).toBe(40);
+    expect(trechoNoArquivo(trecho(100, 1000), 3)).toMatchObject({ fps: 100, relogio: 0.75, carga_gpu_ms: 4, carga_cpu_ms: 2 });
+    expect(trechoNoArquivo(trecho(100, 1000, { carga_gpu_ms: null }), 3)).toMatchObject({ relogio: null });
+  });
+
+  it('a diferença é sobre o possível que o jogo mostra, e a medida incerta se diz', () => {
+    const p = potencialDe([5], [10])!;
+    expect(compararComPossivel(80, p)).toEqual({ real: 80, possivel: 100, dif_pct: -20, incerto: false });
+    expect(compararComPossivel(80, potencialDe([5], []))).toMatchObject({ incerto: true });
+    expect(compararComPossivel(undefined, p)).toBeNull();
+  });
+
+  it('a tela diz o real, os piores, o começo, o fim e a diferença; e avisa quando a GPU contou menos', () => {
+    const real = resumirVazao([trecho(400, 5000), trecho(350, 5000), trecho(300, 5000), trecho(300, 5000)])!, p = potencialDe([5], [10])!;
+    const lugar = { rotulo: 'MATA', aviso: null, real, comparado: compararComPossivel(real.fps_comeco, p), comparado_fim: null, provados: 10, enviados_na_prova: 10 };
+    const de = (l: object): string => JSON.stringify(linhasDoResultado({ energia: null, fps_real: { lugares: [l], aparelho: { carga_gpu_ms: 3, carga_cpu_ms: 1.2 } } } as unknown as ResultadoMapa));
+    expect(de(lugar)).toMatch(/FPS real: 68 .*5% piores.*no começo 75, no fim dos 20 s 60 \(caiu 20%\).*FPS possível: 100 · o real ficou 25% abaixo/);
+    expect(de(lugar)).not.toContain('⚠');
+    expect(de({ ...lugar, provados: 9 })).toContain('a GPU contou 9 de 10');
+    expect(de({ ...lugar, real: null })).toContain('parou antes de medir');
+  });
+});
+
+describe('DS34: o roteiro', () => {
+  it('três lugares: a mais pesada com 60 s e o possível nas duas pontas, a montanha e a leve; cerca de 3 min', () => {
+    const r = montarRoteiro(cfg, 'real').map((p) => `${p.tipo}:${p.tipo === 'corrida' ? '' : p.estacao.id}${p.tipo === 'vazao' ? `:${p.plano.total_ms / 1000}` : ''}`);
+    expect(r).toEqual(['estacao:outono', 'vazao:outono:60', 'estacao:outono', 'estacao:alto', 'vazao:alto:20', 'estacao:campo', 'vazao:campo:20']);
+    expect(montarRoteiro(cfg, 'real')[2]).toMatchObject({ repete: true });
+    expect(duracaoPrevista(cfg, 'real')).toBeGreaterThan(150);
+    expect(duracaoPrevista(cfg, 'real')).toBeLessThan(195);
+    const torto = structuredClone(cfg);
+    torto.versoes.real.vazao!.estacoes[0].estacao = 'campo';
+    expect(validarConfig(torto)).toEqual(['real: vazão']);
+  });
+});
+
+describe('DS34: a carga fixa da CPU', () => {
+  it('é a mesma conta em toda versão e toda máquina: mudar um número dela pede outra soma aqui', () => {
+    expect(contaFixa()).toBe(contaFixa());
+    expect(contaFixa()).toBe(334.509574218797);
+  });
+
+  it('a amostra é o menor de três tempos, sempre do mesmo começo', () => {
+    const t = [0, 7, 10, 14, 20, 29];
+    let k = 0;
+    const c = new CargaCpu(() => (k < 80 ? k++ : t[k++ - 80]));
+    expect(c.amostra()).toBe(4);
+  });
+});
