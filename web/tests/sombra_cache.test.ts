@@ -1074,6 +1074,16 @@ describe('contorno da vista no mapa guardado (DS19)', () => {
     expect(f.passes.length, 'sem redesenho pelo sol').toBe(-1);
   });
 
+  it('com o sol parado há mais de alguns quadros, qualquer redesenho leva o retângulo', () => {
+    const { caixas, redesenho, quadro } = montar(GIRO);
+    const conta = (p: Passe): number => { const set = new Set(p.desenhados); return caixas.filter((c) => set.has(c)).length; };
+    for (let i = 0; i < 20; i++) quadro(0);
+    invalidarSombra('teste');
+    const p = quadro(0);
+    expect(estadoCacheSombra.ultimo).toBe('redesenho');
+    expect(conta(p[0])).toBeGreaterThan(conta(redesenho));
+  });
+
   it('o sol que para devolve o retângulo: a vista andando cresce por faixas, sem redesenhar', () => {
     const { m, foco, quadro } = montar(GIRO);
     for (let i = 0; i < 20; i++) quadro(0);
