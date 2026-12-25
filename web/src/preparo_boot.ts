@@ -22,6 +22,7 @@
 
 import type { EdicaoRelevo } from './sim/mapa/edicao_relevo';
 import type { MapaGerado } from './sim/mapa/janela';
+import type { EstaticoJanela } from './sim/mapa/estatico_janela';
 import type { VegetacaoMapa } from './sim/mapa/vegetacao';
 import { chunksDaJanela, type DadosJanelaPreparados } from './sim/mapa/preparo';
 import type { ResumoFlora } from './sim/flora_plano';
@@ -39,6 +40,8 @@ export interface WorkerPreparo {
 export interface MapaDoBoot {
   mapa: MapaGerado;
   vegetacao: VegetacaoMapa;
+  /** A água, o banhado e as bacias da janela, para a thread principal não os refazer. */
+  estatico?: EstaticoJanela;
 }
 /** Os 25 chunks e quanto o Worker levou neles. */
 export interface ChunksDoBoot {
@@ -75,8 +78,10 @@ export interface PreparoBoot {
    * entregue. Quem recebe troca o `onmessage`/`onerror`.
    */
   entregarWorker(): WorkerPreparo | null;
-  /** Desiste do pedido (o jogador entrou noutro mundo). */
+  /** Desiste do pedido (o jogador entrou noutro mundo): o Worker que ninguém levou se encerra. */
   largar(): void;
+  /** Acabou sem os chunks: não serve a quem for entrar. */
+  readonly falhou: boolean;
 }
 
 /** Limite da espera: aparelho lento leva dezenas de segundos no boot. */
@@ -103,7 +108,14 @@ export function pedirPreparoDoBoot(p: PedidoBoot): PreparoBoot {
   const mapa = new Promise<MapaDoBoot | null>((r) => { resolverMapa = r; });
   const dados = new Promise<DadosJanelaPreparados | null>((r) => { resolverDados = r; });
   let doMapa: MapaDoBoot | null = null;
+  let chunksPedidos = false;
 
+  /** O relógio corre só com pedido no Worker: a espera da flora (rede) não conta contra ele. */
+  const vigiar = (): void => {
+    if (vigia) clearTimeout(vigia);
+    const limite = p.limiteMs ?? LIMITE_BOOT_MS;
+    vigia = setTimeout(() => fechar(null, `sem resposta em ${Math.round(limite / 1000)} s`), limite);
+  };
   const fechar = (chunks: ChunksDoBoot | null, motivo?: string): void => {
     if (fechado) return;
     fechado = true;
@@ -126,6 +138,7 @@ export function pedirPreparoDoBoot(p: PedidoBoot): PreparoBoot {
   };
   const receberMapa = (m: MapaDoBoot): void => {
     doMapa = m;
+    if (vigia && !chunksPedidos) clearTimeout(vigia);
     resolverMapa(m);
   };
   const pedido = (id: number, extra: Partial<PedidoPreparo>): PedidoPreparo => ({
@@ -149,7 +162,10 @@ export function pedirPreparoDoBoot(p: PedidoBoot): PreparoBoot {
     const guardado = p.guarda ? await lida('mapa') : null;
     if (fechado) return;
     if (ehMapa(guardado, p)) receberMapa(guardado);
-    else w.postMessage(pedido(ID_MAPA_BOOT, { chunks: [] }));
+    else {
+      w.postMessage(pedido(ID_MAPA_BOOT, { chunks: [], estatico: true }));
+      vigiar();
+    }
     const resumo = await p.resumo;
     if (fechado) return;
     // O resumo antes do pedido: com ele o Worker planeja a flora.
@@ -160,6 +176,8 @@ export function pedirPreparoDoBoot(p: PedidoBoot): PreparoBoot {
     if (fechado) return;
     if (prontos?.chunks?.gramaChunks?.length) {
       // O Worker faz a janela para si, enquanto a cena se monta: a primeira troca o encontra quente.
+      const formas = doMapa?.mapa.montanha;
+      if (formas) w.postMessage({ semente: p.semente, formas });
       w.postMessage(pedido(ID_BOOT, { aquecer: true }));
       fechar({ chunks: prontos.chunks, ms: 0 });
       return;
@@ -167,7 +185,9 @@ export function pedirPreparoDoBoot(p: PedidoBoot): PreparoBoot {
     aoVirChunks = (c) => {
       if (parte) p.guarda?.guardar(parte, c);
     };
+    chunksPedidos = true;
     w.postMessage(pedido(ID_BOOT, { janela: false, chunks: chunksDaJanela(...p.origem) }));
+    vigiar();
   };
   let aoVirChunks: (c: ChunksDoBoot) => void = () => {};
 
@@ -177,7 +197,7 @@ export function pedirPreparoDoBoot(p: PedidoBoot): PreparoBoot {
     w.onmessage = (ev: MessageEvent<{ id: number; dados?: DadosJanelaPreparados; chunks?: DadosChunks; ms: number }>) => {
       const r = ev.data;
       if (r?.id === ID_MAPA_BOOT && r.dados) {
-        const m: MapaDoBoot = { mapa: r.dados.mapa, vegetacao: r.dados.vegetacao };
+        const m: MapaDoBoot = { mapa: r.dados.mapa, vegetacao: r.dados.vegetacao, ...(r.dados.estatico ? { estatico: r.dados.estatico } : {}) };
         p.guarda?.guardar('mapa', m);
         receberMapa(m);
       } else if (r?.id === ID_BOOT && r.chunks) {
@@ -187,8 +207,6 @@ export function pedirPreparoDoBoot(p: PedidoBoot): PreparoBoot {
       }
     };
     w.onerror = (ev: ErrorEvent) => fechar(null, ev?.message || 'worker falhou');
-    const limite = p.limiteMs ?? LIMITE_BOOT_MS;
-    vigia = setTimeout(() => fechar(null, `sem resposta em ${Math.round(limite / 1000)} s`), limite);
     pedir(w).catch((err: unknown) => fechar(null, err instanceof Error ? err.message : String(err)));
   } catch (err) {
     fechar(null, err instanceof Error ? err.message : String(err));
@@ -201,21 +219,39 @@ export function pedirPreparoDoBoot(p: PedidoBoot): PreparoBoot {
       entregue = true;
       return worker;
     },
-    largar: () => fechar(null),
+    largar: () => {
+      fechar(null);
+      if (!entregue) worker?.terminate();
+      worker = null;
+    },
+    get falhou() {
+      return fechado && !pronto;
+    },
   };
 }
 
-/** Um mundo pedido por vez: pedir o mesmo devolve o que já corre; outro larga o anterior. */
-export function umPedidoPorVez(
-  fazer: (semente: number, origem: [number, number], edicoes: readonly EdicaoRelevo[]) => PreparoBoot,
-): typeof fazer {
+type FazerPreparo = (semente: number, origem: [number, number], edicoes: readonly EdicaoRelevo[]) => PreparoBoot;
+/**
+ * Um mundo pedido por vez: `adiantar` faz o previsto; `entrar` devolve o que já
+ * corre, se é o mesmo e não falhou, ou larga aquele e pede o certo. Depois da
+ * entrada nada fica preso aqui (são dezenas de MB).
+ */
+export function umPedidoPorVez(fazer: FazerPreparo): { adiantar: FazerPreparo; entrar: FazerPreparo } {
   let atual: { chave: string; preparo: PreparoBoot } | null = null;
-  return (semente, origem, edicoes) => {
+  const adiantar: FazerPreparo = (semente, origem, edicoes) => {
     const chave = JSON.stringify([semente, origem, edicoes]);
-    if (atual?.chave !== chave) {
+    if (atual?.chave !== chave || atual.preparo.falhou) {
       atual?.preparo.largar();
       atual = { chave, preparo: fazer(semente, origem, edicoes) };
     }
     return atual.preparo;
+  };
+  return {
+    adiantar,
+    entrar: (...pedido) => {
+      const preparo = adiantar(...pedido);
+      atual = null;
+      return preparo;
+    },
   };
 }

@@ -18,11 +18,12 @@ const LOJA = 'partes';
 const ORDEM = 'ordem';
 /** Janelas que ficam (o jogo, o mundo de ensaio e mais uma). */
 export const TETO_JANELAS = 3;
-/** Banco que não abre ou não responde neste tempo (ms) não segura a abertura. */
-const PRAZO_MS = 1500;
+/** Banco que não abre neste tempo (ms) não segura a abertura; a leitura tem mais, porque divide a thread com a simulação. */
+const PRAZO_ABRIR_MS = 1500;
+const PRAZO_LER_MS = 5000;
 
-const noPrazo = <T>(p: Promise<T>): Promise<T | null> =>
-  Promise.race([p, new Promise<null>((r) => { setTimeout(() => r(null), PRAZO_MS); })]);
+const noPrazo = <T>(p: Promise<T>, ms: number): Promise<T | null> =>
+  Promise.race([p, new Promise<null>((r) => { setTimeout(() => r(null), ms); })]);
 
 const pedido = <T>(r: IDBRequest<T>): Promise<T> => new Promise((ok, falha) => {
   r.onsuccess = () => ok(r.result);
@@ -42,6 +43,16 @@ function abrir(): Promise<IDBDatabase | null> {
   return banco;
 }
 
+/** Põe a janela na frente (lida ou gravada) e apaga as que sobram. */
+function usar(loja: IDBObjectStore, janela: string): void {
+  const lista = loja.get(ORDEM);
+  lista.onsuccess = () => {
+    const { fica, sai } = novaOrdem((lista.result as string[] | undefined) ?? [], janela);
+    loja.put(fica, ORDEM);
+    for (const j of sai) loja.delete(IDBKeyRange.bound([j], [j, []]));
+  };
+}
+
 /** A janela entra na frente; as que passam do teto saem. */
 export function novaOrdem(antes: readonly string[], janela: string): { fica: string[]; sai: string[] } {
   const todas = [janela, ...antes.filter((j) => j !== janela)];
@@ -53,9 +64,11 @@ export function guardaDaJanela(janela: string): GuardaDoBoot {
   void abrir();
   return {
     async ler(parte) {
-      const db = await noPrazo(abrir());
+      const db = await noPrazo(abrir(), PRAZO_ABRIR_MS);
       if (!db) return null;
-      return noPrazo(pedido(db.transaction(LOJA, 'readonly').objectStore(LOJA).get([janela, parte])));
+      const lido = await noPrazo(pedido(db.transaction(LOJA, 'readonly').objectStore(LOJA).get([janela, parte])), PRAZO_LER_MS);
+      if (lido) usar(db.transaction(LOJA, 'readwrite').objectStore(LOJA), janela);
+      return lido;
     },
     guardar(parte, valor) {
       // Sem o banco já aberto não há como copiar na hora: fica para a próxima visita.
@@ -63,12 +76,7 @@ export function guardaDaJanela(janela: string): GuardaDoBoot {
       try {
         const loja = aberto.transaction(LOJA, 'readwrite').objectStore(LOJA);
         loja.put(valor, [janela, parte]);
-        const lista = loja.get(ORDEM);
-        lista.onsuccess = () => {
-          const { fica, sai } = novaOrdem((lista.result as string[] | undefined) ?? [], janela);
-          loja.put(fica, ORDEM);
-          for (const j of sai) loja.delete(IDBKeyRange.bound([j], [j, []]));
-        };
+        usar(loja, janela);
       } catch (erro) {
         console.warn('GALAPAGO_JANELA_GUARDADA', erro instanceof Error ? erro.message : String(erro));
       }

@@ -115,9 +115,8 @@ Arquivos: `preparo_boot.ts`, `janela_guardada.ts`, `aquecer_boot.ts`, `aquecer_p
 1. A [abertura](mundo.md#semente-e-abertura) decide a semente. Com a tela da semente à vista, `adiantarAbertura` já busca a flora e o lobo e pede o mundo da semente escrita nela; quem entra noutro mundo larga esse pedido.
 2. O Worker faz o mapa (`pedirPreparoDoBoot`), que a thread principal adota, e, com o resumo do asset da flora, os 25 chunks. Enquanto isso, ela faz `Mundo`, superfície, água, fogo e as geometrias da flora.
    O mapa e os chunks ficam guardados no aparelho (`janela_guardada`, IndexedDB, `TETO_JANELAS`): quem volta ao mesmo canto os lê, e o Worker só se aquece (`workerMs: 0`). A chave tem o hash do arquivo do Worker, semente, canto, selos e flora. É cálculo, não save: vale no ensaio; no dev, não.
-3. A cena só monta as malhas, em fatias (`FATIA_BOOT_MS`). O mesmo Worker segue vivo no streaming, já quente.
-4. Sem Worker, com erro ou sem resposta em `LIMITE_BOOT_MS`, a thread principal faz tudo.
-5. Dois desenhos de aquecimento, atrás da tela de carregamento, compilam os programas e sobem a janela inteira à GPU; a leitura de 1 pixel espera a GPU acabar. A tela sai no 2º quadro do laço.
+3. A cena só monta as malhas, em fatias (`FATIA_BOOT_MS`). O mesmo Worker segue vivo no streaming, já quente. Sem ele, com erro ou sem resposta em `LIMITE_BOOT_MS`, a thread principal faz tudo.
+4. Dois desenhos de aquecimento, atrás da tela de carregamento, compilam os programas e sobem a janela inteira à GPU; a leitura de 1 pixel espera a GPU acabar. A tela sai no 2º quadro do laço.
 
 **O que o aquecimento faz**, para nenhum programa novo compilar no jogo (o e2e do carregamento prova isso numa troca de janela, na tempestade e à noite):
 
@@ -135,7 +134,8 @@ Dado da abertura se pede por `baixarJson`, `baixarComprimido` ou `comTentativas`
 
 ### Armadilhas do boot
 
-- Dividir a janela entre dois ou três Workers fica mais lento: cada um refaz o mapa e as bacias a frio. O carimbo do `requestAnimationFrame` do 1º quadro é o do quadro agendado durante a última tarefa do boot: medir a partir dele soma o fim do boot. Os quadros atrás da tela vão para `abertura` no registro.
+- Dividir a janela entre dois ou três Workers fica mais lento: cada um refaz o mapa e as bacias a frio.
+- O carimbo do `requestAnimationFrame` do 1º quadro é de antes da última tarefa do boot: medir a partir dele a soma. Os quadros atrás da tela vão para `abertura` no registro.
 
 ## Preferências e save
 

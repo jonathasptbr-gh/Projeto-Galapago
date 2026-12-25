@@ -5,7 +5,9 @@ import type { DadosJanelaPreparados } from '../src/sim/mapa/preparo';
 import { GerenciadorJanela, origemDaJanela } from '../src/sim/mapa/gerenciador';
 import { inicioDoMundo, semearInicio } from '../src/sim/mapa/inicio';
 import { TETO_JANELAS, lembrarInicio, novaOrdem } from '../src/janela_guardada';
-import { origemDoSelo } from '../src/mundo_chunks';
+import { campoAguaDaJanela, origemDoSelo, superficieDaJanela } from '../src/mundo_chunks';
+import { estaticoNoCanto } from '../src/aquecer_troca';
+import aguaJson from '../../dados/agua.json';
 import { ID_BOOT, ID_MAPA_BOOT, pedirPreparoDoBoot, umPedidoPorVez, type GuardaDoBoot, type MapaDoBoot, type PreparoBoot, type WorkerPreparo } from '../src/preparo_boot';
 import { janelaDeTeste, montarCenaNode } from './apoio/cena_node';
 import { HashTeste } from './apoio/hash';
@@ -116,6 +118,14 @@ describe('M-L3 — boot pelo Worker', () => {
     // O mapa que o `main` adota é o que ele geraria.
     const origem = origemDoSelo(SEMENTE), { mapa, vegetacao } = janelaDeTeste(...origem, SEMENTE, [cratera(origem)]);
     expect(doWorker!.vegetacao).toEqual(vegetacao);
+    // E a água e a superfície feitas com o que ele mandou são as mesmas.
+    const { mapa: dele, vegetacao: vDele, estatico } = doWorker!;
+    expect(estatico!.bacias!.length).toBeGreaterThan(0);
+    expect(superficieDaJanela(dele, vDele, estatico)).toEqual(superficieDaJanela(mapa, vegetacao));
+    // Na cópia deslocada do aquecimento da troca ele também serve: os arrays são os dele, não uma conta nova.
+    const ao_lado = { ...dele, origem: [dele.origem[0] + 16, dele.origem[1]] as [number, number] };
+    expect(superficieDaJanela(ao_lado, vDele, estaticoNoCanto(estatico, ao_lado.origem))).toHaveProperty('exposicao', estatico!.superficie!.exposicao);
+    expect(campoAguaDaJanela(dele, aguaJson, estatico)).toEqual(campoAguaDaJanela(mapa, aguaJson));
     expect(doWorker!.mapa.pesos).toEqual(mapa.pesos);
     expect(doWorker!.mapa.biomas).toEqual(mapa.biomas);
     expect(doWorker!.mapa.inicio).toEqual(mapa.inicio);
@@ -158,7 +168,7 @@ describe('M-L3 — o pedido do boot e o caminho de reserva', () => {
     let chegarResumo!: (r: never) => void;
     const p = pedirPreparoDoBoot({ ...pedidoBase, resumo: new Promise<never>((r) => { chegarResumo = r; }), criarWorker: () => w });
     // Sem esperar o asset da flora.
-    expect(w.recebidas).toEqual([{ id: ID_MAPA_BOOT, origemX: 112, origemZ: -128, semente: 42, chunks: [] }]);
+    expect(w.recebidas).toEqual([{ id: ID_MAPA_BOOT, origemX: 112, origemZ: -128, semente: 42, chunks: [], estatico: true }]);
     w.responder(ID_MAPA_BOOT, { dados: MAPA });
     await expect(p.mapa).resolves.toEqual(MAPA);
     expect(w.recebidas).toHaveLength(1);
@@ -229,12 +239,30 @@ describe('M-L3 — o pedido do boot e o caminho de reserva', () => {
     const pedir = umPedidoPorVez((semente, origem, edicoes): PreparoBoot => pedirPreparoDoBoot({
       ...pedidoBase, semente, origem, edicoes, criarWorker: () => { feitos.push(new WorkerFalso()); return feitos[feitos.length - 1]; },
     }));
-    const a = pedir(42, [112, -128], []);
-    expect(pedir(42, [112, -128], [])).toBe(a);
-    const b = pedir(42, [112, -128], [cratera([112, -128])]);
+    const a = pedir.adiantar(42, [112, -128], []);
+    expect(pedir.adiantar(42, [112, -128], [])).toBe(a);
+    const b = pedir.entrar(42, [112, -128], [cratera([112, -128])]);
     expect(b).not.toBe(a);
     expect(feitos.map((w) => w.encerrado)).toEqual([true, false]);
     await expect(a.dados).resolves.toBeNull();
+
+    // O previsto já pronto também se encerra; o que falhou não se reaproveita.
+    const c = pedir.adiantar(7, [0, 0], []);
+    await assentar();
+    feitos[2].responder(ID_MAPA_BOOT, { dados: MAPA });
+    feitos[2].responder(ID_BOOT, { chunks: CHUNKS });
+    await c.dados;
+    const d = pedir.adiantar(8, [0, 0], []);
+    expect(feitos[2].encerrado).toBe(true);
+    expect(c.entregarWorker()).toBeNull();
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    feitos[3].onerror?.({ message: 'quebrou' } as ErrorEvent);
+    expect(d.falhou).toBe(true);
+    const e = pedir.entrar(8, [0, 0], []);
+    expect(e).not.toBe(d);
+    // Quem entrou leva o pedido: outro igual depois é novo, e o dele segue vivo.
+    expect(pedir.adiantar(8, [0, 0], [])).not.toBe(e);
+    expect(feitos[4].encerrado).toBe(false);
   });
 
   it('DS21: o gerente só adota a janela pronta da mesma semente e do mesmo canto', () => {
@@ -286,6 +314,30 @@ describe('M-L3 — o pedido do boot e o caminho de reserva', () => {
     });
     await expect(q.dados).resolves.toBeNull();
     expect(q.entregarWorker()).toBeNull();
+  });
+
+  it('DS21: a espera da flora não conta no limite; com a montanha na cópia, o Worker recebe as formas antes de se aquecer', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    vi.useFakeTimers();
+    try {
+      const w = new WorkerFalso();
+      let chegar!: (r: null) => void, p = pedirPreparoDoBoot({ ...pedidoBase, resumo: new Promise<null>((r) => { chegar = r; }), criarWorker: () => w, limiteMs: 1000 });
+      w.responder(ID_MAPA_BOOT, { dados: MAPA });
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(w.encerrado).toBe(false);
+      chegar(null);
+      await vi.advanceTimersByTimeAsync(1001);
+      expect(w.encerrado).toBe(true);
+      await expect(p.dados).resolves.toBeNull();
+
+      const formas = { plano: 1 }, resumo = { malhas: {} } as never, w2 = new WorkerFalso();
+      p = pedirPreparoDoBoot({ ...pedidoBase, resumo: Promise.resolve(resumo), criarWorker: () => w2,
+        guarda: guardaFalsa(new Map<string, unknown>([['mapa', { ...MAPA, mapa: { ...MAPA.mapa, montanha: formas } }], [`chunks ${JSON.stringify(resumo)}`, { chunks: CHUNKS, ms: 9 }]])) });
+      await p.dados;
+      expect(w2.recebidas.slice(1)).toEqual([{ semente: 42, formas }, expect.objectContaining({ aquecer: true })]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('sem resposta no limite: null; a resposta atrasada não muda nada', async () => {
