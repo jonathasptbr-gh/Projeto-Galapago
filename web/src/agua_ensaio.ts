@@ -27,7 +27,7 @@ export const ensaio = {
   /** Também a grama do prado. */
   grama: false,
   quadro: 0,
-  /** O nível de água para o qual o espelho se desenha; os outros só deslocam. */
+  /** O nível de água para o qual o espelho se desenha (o mais baixo na tela); os outros só deslocam. */
   ref: 0,
   /** Os uniforms da água, para o ensaio andar o relógio dela. */
   agua: null as Record<string, THREE.IUniform> | null,
@@ -54,7 +54,7 @@ uniform float uEspRef;
 uniform float uEspSobe;
 vec2 aguaNoEspelho(vec3 p, float nivel) {
   vec4 c = uEspMat * vec4(p, 1.0);
-  return c.xy / c.w * 0.5 + 0.5 - vec2(0.0, (nivel - uEspRef) * uEspSobe);
+  return c.xy / c.w * 0.5 + 0.5 - vec2(0.0, (nivel - uEspRef) * uEspSobe / c.w);
 }
 vec4 aguaEspelho(vec3 p, vec3 n) {
   // O alfa guarda a altura do que reflete: a 1ª leitura a estima, e a onda entorta a 2ª na medida dela.
@@ -62,7 +62,9 @@ vec4 aguaEspelho(vec3 p, vec3 n) {
   if (a < 0.02) return vec4(0.0);
   float alto = max(0.0, a - 0.25) * 16.0;
   vec4 e = textureLod(tEspelho, aguaNoEspelho(p + vec3(n.x, 0.0, n.z) * 2.0 * min(alto + 0.1, 5.0), p.y), 0.0);
-  return vec4(e.rgb, smoothstep(0.03, 0.24, e.a));
+  // O que está abaixo desta água (rio de baixo da queda) não se reflete nela.
+  float acima = smoothstep(-0.5, -0.3, (e.a - 0.25) * 16.0 - max(0.0, p.y - uEspRef));
+  return vec4(e.rgb, smoothstep(0.1, 0.24, e.a) * (p.y - uEspRef > 0.3 ? acima : 1.0));
 }
 `;
 
@@ -87,7 +89,7 @@ function materialEspelho(m: THREE.Material, g: THREE.BufferGeometry, nome: strin
   let e = porNome.get(nome);
   if (e) return e;
   // A folha que boia fica rente à água, e o reflexo dela sumiria embaixo: sobe um fio (u).
-  const sobe = nome === 'cenario-formas' ? '0.14' : '0.0';
+  const sobe = nome.startsWith('beira:') ? '(0.2 * beiraPlano)' : '0.0';
   e = m.clone();
   (e as THREE.ShaderMaterial).defaultAttributeValues = { color: corMedia(g) } as unknown as THREE.ShaderMaterial['defaultAttributeValues'];
   e.name = `${m.name}-espelho`;
@@ -107,8 +109,8 @@ function materialEspelho(m: THREE.Material, g: THREE.BufferGeometry, nome: strin
     s.uniforms.uEspSobe = uniformsEnsaio.uEspSobe;
     // A altura sobre a água, de volta da tela do espelho: vale para malha, instância e esqueleto.
     const f = s.vertexShader.lastIndexOf('}');
-    s.vertexShader = `varying float vEspAlto;\nuniform float uEspNivel;\nuniform mat4 uEspVolta;\nuniform float uEspSobe;\n${s.vertexShader.slice(0, f)}  vec4 espP = uEspVolta * gl_Position;\n  vEspAlto = espP.y / espP.w - uEspNivel;\n  gl_Position.y -= ${sobe} * uEspSobe * gl_Position.w;\n}`;
-    s.fragmentShader = `uniform vec3 uEspLuz;\nvarying float vEspAlto;\n${s.fragmentShader.slice(0, i + FIM_DO_ALFA.length)}\ngl_FragColor = vec4(diffuseColor.rgb * uEspLuz, 0.25 + clamp(vEspAlto, 0.0, 12.0) / 16.0);\n}`;
+    s.vertexShader = `varying float vEspAlto;\nuniform float uEspNivel;\nuniform mat4 uEspVolta;\nuniform float uEspSobe;\n${s.vertexShader.slice(0, f)}  vec4 espP = uEspVolta * gl_Position;\n  vEspAlto = espP.y / espP.w - uEspNivel;\n  gl_Position.y -= ${sobe} * uEspSobe;\n}`;
+    s.fragmentShader = `uniform vec3 uEspLuz;\nvarying float vEspAlto;\n${s.fragmentShader.slice(0, i + FIM_DO_ALFA.length)}\nif (vEspAlto < -0.3) discard;\ngl_FragColor = vec4(diffuseColor.rgb * uEspLuz, 0.25 + clamp(vEspAlto, 0.0, 12.0) / 16.0);\n}`;
   };
   e.customProgramCacheKey = () => `${m.customProgramCacheKey()}|espelho${sobe}`;
   porNome.set(nome, e);
