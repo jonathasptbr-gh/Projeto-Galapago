@@ -14,20 +14,21 @@ import aguaJson from '../../../dados/agua.json';
 import { chuvaQueCai } from './chuva_agua';
 import { smoothstep } from './rng';
 
-const CFG = aguaJson.respingos_chuva;
+/** Os números dos respingos (`dados/agua.json`). */
+export const CFG_RESPINGOS_CHUVA = aguaJson.respingos_chuva;
 
 /** Gotas que cada pingo solta (elas dividem o lugar e o instante). */
-export const GOTAS_POR_PINGO = CFG.gotas;
+export const GOTAS_POR_PINGO = CFG_RESPINGOS_CHUVA.gotas;
 /** Lado (u) da caixa que se repete: de quanto em quanto cresce, o menor e o maior. */
 export const PASSO_CAIXA = 8;
 export const CAIXA_MIN = 16;
 export const CAIXA_MAX = 56;
 /** Gotas no ar por u² com a chuva em 1. */
-export const GOTAS_POR_AREA = CFG.por_area;
+export const GOTAS_POR_AREA = CFG_RESPINGOS_CHUVA.por_area;
 /** O teto de pontos: a caixa maior na chuva cheia. */
 export const MAX_GOTAS_CHUVA = gotasNaCaixa(1, CAIXA_MAX * CAIXA_MAX);
 /** Distância (u) à margem abaixo da qual não nasce respingo, e a que solta o salto inteiro. */
-export const MARGEM_RESPINGO = CFG.margem;
+export const MARGEM_RESPINGO = CFG_RESPINGOS_CHUVA.margem;
 /** Quanto o pingo anda na caixa a cada queda (sequência de baixa discrepância: não forma grade). */
 export const PASSO_DO_LUGAR = [0.7548777, 0.5698403] as const;
 /** As quedas se repetem depois deste tanto (o resto do float fica exato). */
@@ -39,7 +40,7 @@ export const SEM_AGUA = -2;
 export function gotasNaCaixa(chuva: number, area: number, escala = 1): number {
   const c = Math.min(1, chuvaQueCai(chuva));
   if (!(c > 0)) return 0;
-  const pingos = (GOTAS_POR_AREA * escala * c ** CFG.expoente * area) / GOTAS_POR_PINGO;
+  const pingos = (GOTAS_POR_AREA * escala * c ** CFG_RESPINGOS_CHUVA.expoente * area) / GOTAS_POR_PINGO;
   return Math.round(pingos) * GOTAS_POR_PINGO;
 }
 
@@ -49,14 +50,14 @@ export function ladoDaCaixa(vista: number): number {
   return Math.min(CAIXA_MAX, Math.max(CAIXA_MIN, lado || CAIXA_MIN));
 }
 
-/** Uma coordenada (mundo) da `queda`-ésima queda do pingo de sorteio `base` (0..1), na cópia da caixa mais perto de `centro`. */
+/** Uma coordenada (mundo) da `queda`-ésima queda do pingo de sorteio `base` (0..1), na cópia da caixa mais perto de `centro`. @soTeste gabarito da conta que o shader faz. */
 export function lugarDoPingo(base: number, queda: number, eixo: 0 | 1, lado: number, centro: number): number {
   const f = base + (queda % QUEDAS_ATE_REPETIR) * PASSO_DO_LUGAR[eixo];
   const p = (f - Math.floor(f)) * lado;
   return p + lado * Math.floor((centro - p) / lado + 0.5);
 }
 
-/** Quanto do salto cabe a esta distância da margem (0: não nasce respingo). */
+/** Quanto do salto cabe a esta distância da margem (0: não nasce respingo). @soTeste gabarito da conta que o shader faz. */
 export function saltoNaMargem(margem: number): number {
   return margem < MARGEM_RESPINGO[0] ? 0 : 0.35 + 0.65 * smoothstep(MARGEM_RESPINGO[0], MARGEM_RESPINGO[1], margem);
 }

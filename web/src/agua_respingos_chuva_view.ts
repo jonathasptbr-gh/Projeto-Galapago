@@ -1,15 +1,13 @@
 import * as THREE from 'three';
-import aguaJson from '../../dados/agua.json';
 import { regiaoDaCamera } from './agua_relevo_view';
 import {
-  CampoDaLamina, GOTAS_POR_PINGO, MARGEM_RESPINGO, MAX_GOTAS_CHUVA, PASSO_DO_LUGAR, QUEDAS_ATE_REPETIR,
+  CFG_RESPINGOS_CHUVA as CFG, CampoDaLamina, GOTAS_POR_PINGO, MARGEM_RESPINGO, MAX_GOTAS_CHUVA, PASSO_DO_LUGAR, QUEDAS_ATE_REPETIR,
   gotasNaCaixa, ladoDaCaixa, type MalhaDaLamina,
 } from './sim/agua_respingos_chuva';
 import { chuvaQueCai } from './sim/chuva_agua';
 import { RESOLUCAO_RELEVO } from './sim/mapa/relevo';
 import { Rng } from './sim/rng';
 
-const CFG = aguaJson.respingos_chuva;
 /** De quanto em quanto (s) se confere se as malhas de rio e lago trocaram. */
 const CONFERIR_S = 0.25;
 const f = (v: number): string => v.toFixed(7);

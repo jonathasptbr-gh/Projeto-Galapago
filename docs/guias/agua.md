@@ -294,6 +294,24 @@ Arquivos: `sim/agua_respingos.ts`, `agua_respingos_view.ts`
 
 **Armadilha:** a velocidade se mede entre deslocamentos reais, não entre quadros. Dividir pelo tempo do quadro dobrava a velocidade a 120 Hz e a gota subia demais (`agua_respingos.test.ts`).
 
+### Respingos da chuva
+
+Arquivos: `sim/agua_respingos_chuva.ts`, `agua_respingos_chuva_view.ts`
+
+Chovendo, a água fica viva de pixels que saltam e caem, por cima dos anéis de gota da lâmina. Os números são a seção `respingos_chuva` de [`agua.json`](../../dados/agua.json).
+
+- **Quantidade** (`gotasNaCaixa`): por área à vista, cresce com a chuva; sem pingo no ar, nenhuma. A MÉDIA e a BAIXA desenham metade.
+- **Só onde há água, e na altura dela:** as malhas das lâminas (rio e lago; poças e cheia) já têm altura e distância à margem por vértice. `CampoDaLamina` as copia para uma textura da janela, que o shader lê por gota. Perto da margem o salto encolhe, e na beira não nasce nenhum.
+- **Presos ao mundo:** os pingos moram numa caixa que se repete no mundo (`lugarDoPingo`). A câmera só escolhe a cópia, e o lado da caixa segue a vista, em passos de `PASSO_CAIXA`.
+- **Custo:** uma chamada, buffer fixo, salto feito no shader e nenhuma leitura da cena. A textura só sobe quando a malha da água troca.
+
+**Conferir:** ⚙ › TELEPORTE › **LAGO**, com ⚙ › **CLIMA** em GAROA e em TEMPESTADE; teste `agua_respingos_chuva.test.ts`.
+
+**Armadilhas:**
+
+- A conta do lugar e a da textura existem duas vezes, na regra e no shader: mudar uma pede mudar a outra.
+- A lâmina sobe com a casca de lama e com a ondulação da margem só no shader dela. O respingo não acompanha: nasce até alguns centímetros abaixo da lâmina, que não o esconde.
+
 ## Chão da beira
 
 O chão da margem é pintado em [`terreno_relevo_view.ts`](../../web/src/terreno_relevo_view.ts) e a grama recua em [`grama_chunk.ts`](../../web/src/sim/mapa/grama_chunk.ts), os dois a partir da `MargemViva`.
