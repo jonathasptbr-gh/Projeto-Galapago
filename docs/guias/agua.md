@@ -312,6 +312,27 @@ Arquivos: `sim/agua_respingos.ts`, `agua_respingos_view.ts`
 
 **Armadilha:** a velocidade se mede entre deslocamentos reais, não entre quadros. Dividir pelo tempo do quadro dobrava a velocidade a 120 Hz e a gota subia demais (`agua_respingos.test.ts`).
 
+### Respingos da chuva
+
+Arquivos: `sim/agua_respingos_chuva.ts`, `agua_respingos_chuva_view.ts`
+
+Chovendo, a água fica viva de pixels que saltam e caem, por cima dos anéis de gota da lâmina. Os números são a seção `respingos_chuva` de [`agua.json`](../../dados/agua.json).
+
+- **Quantidade** (`gotasNoLadrilho`): por área de água, cresce com a chuva; sem pingo no ar, nenhuma. A MÉDIA e a BAIXA desenham metade.
+- **Só onde há água, e na altura dela:** as malhas das lâminas (rio e lago; poças e cheia) já têm altura e distância à margem por vértice. `CampoDaLamina` as copia para uma textura da janela, que o shader lê por gota. 
+- **Cheia e margem:** onde a grade ainda não cobre o rio, vale a lâmina fixa. Perto da margem o salto encolhe, e na beira não nasce nenhum.
+- **Presos ao mundo:** os pingos moram em ladrilhos fixos do mundo (`LADO_LADRILHO`), cada um com o próprio sorteio (`lugarDoPingo`).
+- **Quais ladrilhos:** os que têm água e a câmera vê, na altura da lâmina deles, até `MAX_LADRILHOS`.
+- **Custo:** uma chamada com instâncias, salto feito no shader e nenhuma leitura da cena. A lista de ladrilhos só sobe quando muda.
+- **Cópia da água:** só se refaz quando a malha troca (na cheia, até duas vezes por segundo), em pedaços de `VERTICES_POR_PEDACO`, um por quadro; até acabar vale a de antes, e o quadro da troca de janela não copia nada.
+
+**Conferir:** ⚙ › TELEPORTE › **LAGO**, com ⚙ › **CLIMA** em GAROA e em TEMPESTADE; testes `agua_respingos_chuva.test.ts` (regra e cena) e `e2e/respingos_chuva.spec.mjs` (cada gota do shader contra a regra).
+
+**Armadilhas:**
+
+- A conta do lugar e a da textura existem duas vezes, na regra e no shader: mudar uma pede mudar a outra (o e2e as compara).
+- A lâmina sobe com a casca de lama e com a ondulação da margem só no shader dela. O respingo não acompanha: nasce até alguns centímetros abaixo da lâmina, que não o esconde.
+
 ## Chão da beira
 
 O chão da margem é pintado em [`terreno_relevo_view.ts`](../../web/src/terreno_relevo_view.ts) e a grama recua em [`grama_chunk.ts`](../../web/src/sim/mapa/grama_chunk.ts), os dois a partir da `MargemViva`.
