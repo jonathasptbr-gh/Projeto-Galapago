@@ -17,6 +17,8 @@ import { criarUniformesPassagem } from '../src/flora_vento';
 import { estadoChavesDaCopa } from '../src/flora_sombra_medicao';
 import { SOMBRA_SO_NA_BORDA, SOMBRA_UMA_AMOSTRA } from '../src/sombra_amostras';
 import { OTIM } from '../src/otim';
+import { PERFIS } from '../src/qualidade';
+import { etapasDoJogo, type ContextoTesteGpu } from '../src/teste_gpu_jogo';
 import { compilar, quadro } from './apoio/shader';
 
 function materiais() {
@@ -102,6 +104,18 @@ describe('AC14 — chaves de medição da copa T3', () => {
       const r = rodar(l);
       expect(r.lidas).toEqual([0, 1, 2, 3, 4]);
       expect(r.sombra).toBeCloseTo(l.reduce((a, b) => a + b) * 0.2);
+    }
+  });
+
+  it('cada etapa do TESTE DE GPU desliga a sua chave e a devolve', () => {
+    const etapas = etapasDoJogo({
+      pipeline: { dpr: 1 }, cena: new THREE.Scene(), perfil: () => PERFIS.alta, sol: () => null, lobo: () => null, camera: () => new THREE.OrthographicCamera(),
+    } as unknown as ContextoTesteGpu);
+    for (const [id, chave] of [['copas-sem-vento', '|ac14:-s5'], ['copas-sombra-1-amostra', '|ac14:vs1'], ['copas-sombra-so-na-borda', '|ac14:vs2']]) {
+      const desfazer = etapas.find((e) => e.id === id)!.aplicar();
+      expect(estadoChavesDaCopa()).toBe(chave);
+      desfazer!();
+      expect(estadoChavesDaCopa()).toBe('');
     }
   });
 

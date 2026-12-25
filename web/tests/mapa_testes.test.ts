@@ -142,6 +142,8 @@ describe('MAPA DE TESTES: as contas', () => {
       { estacao: 'y', etapas: [e('grama', 6), e('agua-luz', 4)] },
     ]);
     expect(r.map((x) => [x.id, x.estacao, x.ms])).toEqual([['agua', 'x', 9], ['grama', 'y', 6], ['agua-luz', 'y', 4]]);
+    // DS1: as leituras da sombra na copa são parte dela.
+    expect(maisCaras([{ estacao: 'x', etapas: [e('copas', 5), e('copas-sombra-1-amostra', 2), e('copas-sombra-so-na-borda', 1)] }]).map((x) => x.id)).toEqual(['copas']);
     // A sombra vale pela fração dos quadros em que o jogo a refaz.
     expect(maisCaras([{ estacao: 'x', sombra_refeita: 0.5, etapas: [e('sombra', 8), e('grama', 5)] }]).map((x) => [x.id, x.ms, x.por_redesenho_ms])).toEqual([['grama', 5, undefined], ['sombra', 4, 8]]);
     expect(maisCaras([{ estacao: 'x', etapas: Array.from({ length: 9 }, (_, i) => e(`e${i}`, i + 1)) }])).toHaveLength(5);
