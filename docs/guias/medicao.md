@@ -83,7 +83,7 @@ Dados: `mapa_testes.json`
 
 `estacoes_pesadas.test.ts` reprova a estação que deixou de ser pesada ou perdeu o motivo dela. Quem acha a substituta é [`piores_lugares.mjs`](../../web/bench/piores_lugares.mjs), em `web/`:
 
-- `varrer` prepara as janelas em Node e soma o custo por célula; `ordenar` dá os piores pontos de cada motivo; `caminho` acha a rota da corrida.
+- `varrer` prepara as janelas em Node e soma o custo por célula; `ordenar` dá os piores pontos de cada motivo. `caminho` liga dois pontos sem barreira. A rota da corrida é um trecho de `caminhosDaMontanha`; se `mapa_testes.test.ts` não chega ao fim dela, escolha outro.
 - `medir` conta no navegador as chamadas, os triângulos e, com `--partes tela`, os fragmentos por pixel.
 - `comparar` põe o lote contra o `origin/main` nas estações: chamadas, triângulos, preparo e, com `--tela`, a sobreposição. Rode antes de publicar o que muda a imagem ou o mundo.
 - O `peso` da varredura só ordena lugares: não é tempo, e não conta chamada. O `esperado` sai do `medir`.

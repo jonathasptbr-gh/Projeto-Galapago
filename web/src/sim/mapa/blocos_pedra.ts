@@ -21,7 +21,7 @@ const S = 93001;
 const DE_CADA = 5;
 /** `coluna`: frente de duas ou três facetas e o alto partido em águas; `bloco`: a caixa de quinas cortadas; `matacao`: o que rolou, cheio de facetas. */
 export type Familia = 'coluna' | 'bloco' | 'matacao';
-const FAMILIAS: readonly Familia[] = ['coluna', 'bloco', 'matacao'];
+export const FAMILIAS: readonly Familia[] = ['coluna', 'bloco', 'matacao'];
 
 /** Um plano de normal `(x, y, z)` a `d` da origem. */
 const plano = (x: number, y: number, z: number, d: number): Plano => { const l = Math.hypot(x, y, z); return { n: [x / l, y / l, z / l], d: d / l }; };

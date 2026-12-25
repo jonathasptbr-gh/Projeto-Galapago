@@ -6,7 +6,7 @@
  * beira do patamar e no pé dela, matacões soltos. O chão do jogo é o mais alto
  * dos dois, e a malha (`malha_pedra`) sai dos mesmos planos. Puro em `(x, z, semente)`.
  */
-import { FORMAS, type Familia, type Pose, altoDoBloco, assentar } from './blocos_pedra';
+import { FAMILIAS, FORMAS, type Familia, type Pose, altoDoBloco, assentar } from './blocos_pedra';
 import { PASSO_NA_AGUA, type Queda, blocosDaQueda, noSeco, tapaAgua } from './blocos_queda';
 import type { Plano } from '../rocha_gasta';
 import { sal } from './campo';
@@ -115,6 +115,8 @@ interface Mundo {
   /** Por porte, o bloco de cada casa; os de cada telha; os que tocam cada azulejo; e o miolo em treliça de meia unidade. */
   casas: Array<Map<number, Bloco | null>>;
   telhas: Map<number, Bloco[]>;
+  /** B102: os blocos das telhas que outra thread fez (`instalarPedras`), em números. */
+  prontas: Map<number, Float64Array>;
   donos: Map<number, Bloco[]>;
   miolo: Map<number, Float32Array>;
 }
@@ -309,7 +311,7 @@ function mundoDe(semente: number, longe: LongeDaAgua): Mundo {
     }
   });
   if (mundos.size > 6) mundos.clear();
-  mundos.set(c, w = { caminhos, grade, casas: PORTES.map(() => new Map<number, Bloco | null>()), telhas: new Map(), donos: new Map(), miolo: new Map(), quedas: new Map(), agua: new Map(), distantes: new Map(), larga: new Map() });
+  mundos.set(c, w = { caminhos, grade, casas: PORTES.map(() => new Map<number, Bloco | null>()), telhas: new Map(), prontas: new Map(), donos: new Map(), miolo: new Map(), quedas: new Map(), agua: new Map(), distantes: new Map(), larga: new Map() });
   return w;
 }
 
@@ -764,6 +766,11 @@ function daTelha(w: Mundo, i: number, j: number, semente: number, longe: LongeDa
   let t = w.telhas.get(e);
   if (!t) {
     if (w.telhas.size > 8000) w.telhas.clear();
+    const pronta = w.prontas.get(e);
+    if (pronta) {
+      w.telhas.set(e, t = desempacotar(pronta));
+      return t;
+    }
     const x = (i + 0.5) * TELHA, z = (j + 0.5) * TELHA;
     t = [3, 2, 1, 0].flatMap((p) => dasCasas(w, p, x, z, 0.71 * TELHA, semente, longe)).filter((c) => Math.floor(c.x / TELHA) === i && Math.floor(c.z / TELHA) === j).flatMap((c) => [c, ...c.encostados]);
     for (const q of longe.quedas(i * TELHA, j * TELHA, (i + 1) * TELHA, (j + 1) * TELHA, semente)) t.push(...daQueda(w, q, semente, longe).filter((c) => Math.floor(c.x / TELHA) === i && Math.floor(c.z / TELHA) === j));
@@ -810,4 +817,67 @@ export const caminhoEm = (x: number, z: number, semente: number, longe: LongeDaA
 export function encostaDePedra(x: number, z: number, semente: number, longe: LongeDaAgua): number {
   const w = mundoDe(semente, longe);
   return encostaAli(w, x, z, semente, noCaminho(w, x, z), daAgua(w, x, z, LONGE_MESMO, semente, longe), longe);
+}
+
+/**
+ * B102: as pedras de uma área, prontas para outra thread (levantar uma telha a frio custa dezenas de ms no
+ * quadro): por telha com montanha, `i, j` e onde acabam os números dela; os blocos em números; e o miolo inteiro.
+ */
+export interface PedrasProntas { telhas: Int32Array; blocos: Float64Array; miolo: Float32Array }
+const NOS_DO_QUADRO = (QUADRO + 1) ** 2;
+/** Teto de telhas prontas guardadas: a janela com a margem tem 324. */
+const TETO_PRONTAS = 2000;
+const LUGARES_PRONTOS: readonly Lugar[] = [...LUGARES, 'queda'];
+
+/** Um bloco em números; os encostados dele vêm logo a seguir na lista da telha. */
+function empacotar(out: number[], { x, z, porte, raio, lugar, familia, pose: p, planos, alcance, verde, tom, i, j, encostados }: Bloco): void {
+  out.push(x, z, porte, raio, LUGARES_PRONTOS.indexOf(lugar), FAMILIAS.indexOf(familia), p.x, p.y, p.z, p.dx, p.dz, p.deita, p.tomba, p.largo, p.fundo, p.alto, p.desce, alcance, verde, tom, i, j, encostados.length, planos.length);
+  for (const { n, d } of planos) out.push(n[0], n[1], n[2], d);
+}
+
+function desempacotar(b: Float64Array): Bloco[] {
+  const out: Bloco[] = [], quantos: number[] = [];
+  for (let k = 0; k < b.length;) {
+    const [x, z, porte, raio, lugar, familia, px, py, pz, dx, dz, deita, tomba, largo, fundo, alto, desce, alcance, verde, tom, i, j, m, n] = b.subarray(k, k += 24);
+    const planos: Plano[] = [];
+    for (let q = 0; q < n; q++, k += 4) planos.push({ n: [b[k], b[k + 1], b[k + 2]], d: b[k + 3] });
+    out.push({ x, z, porte, raio, lugar: LUGARES_PRONTOS[lugar], familia: FAMILIAS[familia], pose: { x: px, y: py, z: pz, dx, dz, deita, tomba, largo, fundo, alto, desce }, planos, alcance, verde, tom, i, j, encostados: [] });
+    quantos.push(m);
+  }
+  quantos.forEach((m, k) => { if (m) out[k].encostados = out.slice(k + 1, k + 1 + m); });
+  return out;
+}
+
+/** As pedras das telhas da área que têm montanha; `undefined` sem nenhuma. */
+export function pedrasNaArea(x0: number, z0: number, x1: number, z1: number, semente: number, longe: LongeDaAgua): PedrasProntas | undefined {
+  const telhas: number[] = [], blocos: number[] = [], miolos: Float32Array[] = [], MEIOS = [0, 0.5, 1];
+  for (let j = Math.floor(z0 / TELHA); j < Math.ceil(z1 / TELHA); j++) for (let i = Math.floor(x0 / TELHA); i < Math.ceil(x1 / TELHA); i++) {
+    if (!MEIOS.some((b) => MEIOS.some((a) => somaDaMontanha((i + a) * TELHA, (j + b) * TELHA, semente) > 0))) continue;
+    const w = mundoDe(semente, longe);
+    // Um ponto em cada triângulo da treliça: o quadro fica sem nó por fazer.
+    for (let b = 0; b < QUADRO; b++) for (let a = 0; a < QUADRO; a++) for (const f of [0.25, 0.75]) mioloEm(w, i * TELHA + (a + f) * NO, j * TELHA + (b + 1 - f) * NO, semente, longe);
+    miolos.push(w.miolo.get(chave(i, j))!.slice());
+    for (const c of daTelha(w, i, j, semente, longe)) empacotar(blocos, c);
+    telhas.push(i, j, blocos.length);
+  }
+  if (!telhas.length) return undefined;
+  const miolo = new Float32Array(miolos.length * NOS_DO_QUADRO);
+  miolos.forEach((q, k) => miolo.set(q, k * NOS_DO_QUADRO));
+  return { telhas: Int32Array.from(telhas), blocos: Float64Array.from(blocos), miolo };
+}
+
+/** Põe na memória desta thread as pedras prontas; os blocos de cada telha só viram objetos na primeira leitura dela. */
+export function instalarPedras(semente: number, longe: LongeDaAgua, { telhas, blocos, miolo }: PedrasProntas): void {
+  const w = mundoDe(semente, longe);
+  // O miolo sai junto: longe do teto dele, que o largaria entre uma janela e outra.
+  if (w.prontas.size > TETO_PRONTAS) { w.prontas.clear(); w.miolo.clear(); }
+  for (let k = 0, de = 0; k < telhas.length; k += 3) {
+    const e = chave(telhas[k], telhas[k + 1]), ate = telhas[k + 2], q = (k / 3) * NOS_DO_QUADRO;
+    if (!w.prontas.has(e)) {
+      // Cópias: um pedaço do buffer seguraria a janela inteira na memória.
+      w.prontas.set(e, blocos.slice(de, ate));
+      w.miolo.set(e, miolo.slice(q, q + NOS_DO_QUADRO));
+    }
+    de = ate;
+  }
 }
