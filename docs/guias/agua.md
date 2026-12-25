@@ -306,7 +306,7 @@ Chovendo, a água fica viva de pixels que saltam e caem, por cima dos anéis de 
 - **Presos ao mundo:** os pingos moram em ladrilhos fixos do mundo (`LADO_LADRILHO`), cada um com o próprio sorteio (`lugarDoPingo`).
 - **Quais ladrilhos:** os que têm água e a câmera vê, na altura da lâmina deles, até `MAX_LADRILHOS`.
 - **Custo:** uma chamada com instâncias, salto feito no shader e nenhuma leitura da cena. A lista de ladrilhos só sobe quando muda.
-- **Cópia da água:** só se refaz quando a malha troca, em pedaços de `VERTICES_POR_PEDACO`, um por quadro; até acabar vale a de antes, e o quadro da troca de janela não copia nada.
+- **Cópia da água:** só se refaz quando a malha troca (na cheia, sem parar, até duas vezes por segundo), em pedaços de `VERTICES_POR_PEDACO`, um por quadro; até acabar vale a de antes, e o quadro da troca de janela não copia nada.
 
 **Conferir:** ⚙ › TELEPORTE › **LAGO**, com ⚙ › **CLIMA** em GAROA e em TEMPESTADE; testes `agua_respingos_chuva.test.ts` (regra e cena) e `e2e/respingos_chuva.spec.mjs` (cada gota do shader contra a regra).
 

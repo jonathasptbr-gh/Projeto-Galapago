@@ -87,17 +87,20 @@ export class CampoDaLamina {
   ladrilhos: LadrilhoComAgua[] = [];
   /** Só a lâmina de rios e lagos, para refazer a da grade por cima. */
   private readonly fixa: Float32Array;
+  /** Onde a obra escreve: `dados` pode subir à placa a qualquer quadro, e só recebe a cópia pronta. */
+  private readonly rascunho: Float32Array;
 
   constructor(largura: number, altura: number, readonly resolucao: number) {
     this.lado = largura * resolucao + 1;
     this.linhas = altura * resolucao + 1;
     this.dados = new Float32Array(this.lado * this.linhas * 2);
     this.fixa = new Float32Array(this.dados.length);
+    this.rascunho = new Float32Array(this.dados.length);
   }
 
   /**
    * Copia as malhas em pedaços de até `VERTICES_POR_PEDACO` vértices, um por
-   * `next()`; `dados` e `ladrilhos` só valem no fim. `fixas`: as de rios e lagos
+   * `next()`; `dados` e `ladrilhos` só mudam no fim. `fixas`: as de rios e lagos
    * (`null`: as mesmas da obra de antes). A `grade` (poças e cheia) vai por cima
    * e, onde ainda não cobre, vale a fixa.
    */
@@ -107,9 +110,10 @@ export class CampoDaLamina {
       for (let i = 0; i < this.fixa.length; i += 2) { this.fixa[i] = 0; this.fixa[i + 1] = SEM_AGUA; }
       yield* this.copiar(this.fixa, fixas);
     }
-    this.dados.set(this.fixa);
-    if (grade) yield* this.copiar(this.dados, [grade]);
+    this.rascunho.set(this.fixa);
+    if (grade) yield* this.copiar(this.rascunho, [grade]);
     this.ladrilhos = yield* this.acharLadrilhos();
+    this.dados.set(this.rascunho);
   }
 
   private *copiar(d: Float32Array, malhas: readonly MalhaDaLamina[]): Generator<void, void, void> {
@@ -151,7 +155,7 @@ export class CampoDaLamina {
   }
 
   private acharNaFileira(j: number, passo: number, lista: LadrilhoComAgua[]): void {
-    const { dados: d, lado, resolucao: r } = this;
+    const { rascunho: d, lado, resolucao: r } = this;
     for (let i = 0; i + passo < lado; i += passo) {
       let baixo = Infinity, alto = -Infinity;
       for (let b = j; b <= j + passo; b++) for (let n = (b * lado + i) * 2, fim = n + passo * 2; n <= fim; n += 2) {

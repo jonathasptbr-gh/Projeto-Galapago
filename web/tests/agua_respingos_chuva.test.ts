@@ -300,6 +300,28 @@ describe('respingos da chuva: na cena', () => {
     expect(novaView(janelaDe([0, 0], laminaRedonda(10, 10, 4, 0))).p.visible, 'a água está fora da tela').toBe(false);
   });
 
+  it('a chuva que volta não usa a água velha: o lago que secou não respinga nem num quadro', () => {
+    for (const quadrosAntes of [80, 4]) {
+      const cena = new THREE.Scene(), view = new RespingosChuvaView(cena), p = respingos(cena), j = lagoCheio(0);
+      assentar(view, quadro(j), quadrosAntes);
+      view.atualizar(quadro(j, { tempo: 3, chuva: 0 }));
+      const seco = janelaDe([0, 0]);
+      for (let k = 0; k < 80; k++) {
+        view.atualizar(quadro(seco, { tempo: 4 + k / 60 }));
+        expect(p.visible, `quadro ${k}`).toBe(false);
+      }
+      assentar(view, quadro(j, { tempo: 6 }));
+      expect(p.visible).toBe(true);
+    }
+  });
+
+  it('a cheia que troca de malha a cada quadro sobe a textura até duas vezes por segundo', () => {
+    const j = lagoCheio(0), { view, p } = novaView(j), v = versaoDaTextura(p);
+    for (let k = 0; k < 240; k++) view.atualizar(quadro(j, { tempo: 3 + k / 60, grade: malhaDaLamina(laminaRedonda(40, 40, 5, 1 + k / 1000)) }));
+    expect(versaoDaTextura(p) - v).toBeGreaterThanOrEqual(5);
+    expect(versaoDaTextura(p) - v).toBeLessThanOrEqual(8);
+  });
+
   it('a chuva e o perfil mudam a quantidade; parado, nada sobe à placa', () => {
     const j = lagoCheio(0), { view, p } = novaView(j), v0 = versaoDaTextura(p), l0 = buffer(p).version;
     for (const [chuva, escala] of [[0.95, 1], [0.2, 1], [0.95, 0.5]]) {
@@ -348,13 +370,21 @@ describe('respingos da chuva: na cena', () => {
     a.add(new THREE.Mesh(malhaDaLamina(laminaRedonda(40, 40, 5, 7)).geometry));
     confere({}, 0, 'o que não é água fixa não conta');
 
-    // A janela anda: no quadro da troca nada é copiado, e até a obra acabar vale a cópia de antes.
+    // A janela anda: até a obra acabar vale a cópia de antes, inteira, e o que está na memória dela pode subir.
     const nova: Janela = { origem: [16, 0], chunks: j.chunks }, foco = new THREE.Vector3(40, 0, 40), antes = ladrilhos(p);
-    view.atualizar(quadro(nova, { tempo, foco }));
-    expect(versaoDaTextura(p)).toBe(v);
-    expect(p.material.uniforms.uCaixa.value.x).toBe(0);
-    expect(p.visible).toBe(true);
-    confere({ janela: { origem: nova.origem, largura: 80, altura: 80 }, foco }, 1, 'a janela nova');
+    const { data } = (p.material.uniforms.tLamina.value as THREE.DataTexture).image, copia = (data as Float32Array).slice();
+    let quadros = 0;
+    for (; versaoDaTextura(p) === v && quadros < 60; quadros++) {
+      if (quadros) expect(data).toEqual(copia);
+      view.atualizar(quadro(nova, { tempo, foco }));
+      if (versaoDaTextura(p) !== v) break;
+      expect(p.material.uniforms.uCaixa.value.x).toBe(0);
+      expect(p.visible).toBe(true);
+    }
+    expect(quadros).toBeGreaterThan(1);
+    expect(quadros).toBeLessThan(60);
+    v++;
+    confere({ janela: { origem: nova.origem, largura: 80, altura: 80 }, foco }, 0, 'a janela nova já subiu');
     expect(p.material.uniforms.uCaixa.value.x).toBe(16);
     expect(altura(40, 40)).toBe(1);
     expect(ladrilhos(p), 'os mesmos pingos').toEqual(antes);

@@ -7,8 +7,8 @@ import { chuvaQueCai } from './sim/chuva_agua';
 import { RESOLUCAO_RELEVO } from './sim/mapa/relevo';
 import { Rng } from './sim/rng';
 
-/** De quanto em quanto (s) se confere se as malhas de rio e lago trocaram. */
-const CONFERIR_S = 0.25;
+/** De quanto em quanto (s) se confere se as malhas da água trocaram (na cheia, a das poças troca sem parar). */
+const CONFERIR_S = 0.5;
 /** Folga (u) em volta do ladrilho: a gota espalha e salta para fora dele. */
 const FOLGA_LADRILHO = 0.35;
 const f = (v: number): string => v.toFixed(7);
@@ -150,7 +150,10 @@ export class RespingosChuvaView {
 
   atualizar(q: QuadroRespingosChuva | null): void {
     this.pontos.visible = false;
-    if (!q || chuvaQueCai(q.chuva) <= 0) return;
+    if (!q || chuvaQueCai(q.chuva) <= 0) {
+      this.esquecerAgua();
+      return;
+    }
     this.copiarAgua(q);
     const n = gotasNoLadrilho(q.chuva, q.escala), geo = this.pontos.geometry;
     if (n === 0) return;
@@ -161,6 +164,15 @@ export class RespingosChuvaView {
     u.uTempo.value = q.tempo;
     u.uAltura.value = q.alturaPixels;
     u.uLuz.value.copy(q.luz);
+  }
+
+  /** Sem chuva a cópia envelhece: a próxima chuva só respinga depois de uma nova. */
+  private esquecerAgua(): void {
+    if (this.conferido === -Infinity) return;
+    this.conferido = -Infinity;
+    this.obra = null;
+    this.comAgua = [];
+    this.vistaListada.elements.fill(0);
   }
 
   /** Leva as malhas da água à textura quando alguma troca, um pedaço por quadro; o quadro da troca só abre a obra. */
@@ -177,11 +189,9 @@ export class RespingosChuvaView {
       this.conferido = -Infinity;
     }
     const andou = this.conferido === -Infinity || campo.origem[0] !== origem[0] || campo.origem[1] !== origem[1];
-    let trocou = andou;
-    if (andou || Math.abs(q.tempo - this.conferido) >= CONFERIR_S) {
-      this.conferido = q.tempo;
-      trocou = this.trocouFixa(q.chunks) || andou;
-    }
+    if (!andou && Math.abs(q.tempo - this.conferido) < CONFERIR_S) return;
+    this.conferido = q.tempo;
+    const trocou = this.trocouFixa(q.chunks) || andou;
     const grade = q.grade?.visible ? q.grade.geometry : null;
     if (!trocou && grade === this.grade) return;
     this.grade = grade;
