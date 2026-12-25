@@ -2076,12 +2076,6 @@ function quadroDoCenario(dt: number, etapa?: (e: number) => void): void {
   // AC19: a parte da rasteira (o chão das plantas novas e o refazer), medida pelo próprio cenário.
   desempenho.etapa(E.vida_plantas, cenarioVivo.plantasMs());
 }
-// R25/R28 (MEDIÇÃO E TESTES): o susto de uma cratera, sem cavar: os bichos a até 6 m dela fogem agora.
-document.getElementById('testeAssustar')?.addEventListener('click', () => {
-  if (!corpo) return;
-  const l = localDe(corpo.pos);
-  abalar('cratera', l.x, l.y);
-});
 /** E3e: os botões de teste — noite com vagalumes e primavera florida (põem vagalumes, ou borboletas, esquilo e libélula, em volta dela). */
 function ligarBotoesCenario(): void {
   const chamar = (noite: boolean): number => {
