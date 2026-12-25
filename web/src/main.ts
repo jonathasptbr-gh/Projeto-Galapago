@@ -1080,8 +1080,8 @@ function esperarGpu(): number {
   gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, PIXEL_SYNC);
   return performance.now() - t;
 }
-/** A amostra da GPU: `todoQuadro` é do MAPA DE TESTES (em rajada); `ms`, a última; `um`, a do desenho sozinho. */
-const amostraGpu = { todoQuadro: false, ultima: 0, ms: 0, um: 0, vez: 0, comSombra: false };
+/** A amostra da GPU: `todoQuadro` é do MAPA DE TESTES (em rajada); `ms`, a última; `um`, a do desenho sozinho; `carga`, a da carga fixa logo depois. */
+const amostraGpu = { todoQuadro: false, ultima: 0, ms: 0, um: 0, vez: 0, comSombra: false, carga: 0 };
 /** O tempo de `n` desenhos seguidos da mesma cena até a GPU acabar; `sombra`: os desenhos a mais a refazem inteira. */
 function rajadaGpu(n: number, sombra: boolean): number {
   const t = performance.now();
@@ -1102,6 +1102,7 @@ function amostrarEmRajada(): void {
   const a = rajadaGpu(longaAntes ? RAJADA : 1, amostraGpu.comSombra), b = rajadaGpu(longaAntes ? 1 : RAJADA, amostraGpu.comSombra);
   amostraGpu.um = longaAntes ? b : a;
   amostraGpu.ms = custoDaRajada(amostraGpu.um, longaAntes ? a : b);
+  amostraGpu.carga = testeGpu.carga.amostra();
 }
 const AMOSTRA_GPU_MS = 5000;
 /** TESTE DE GPU (MEDIÇÃO): o jogo parado, uma etapa do desenho desligada por vez (`teste_gpu_jogo`). */
