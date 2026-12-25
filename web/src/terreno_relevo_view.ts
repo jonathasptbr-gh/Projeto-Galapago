@@ -332,7 +332,7 @@ varying float vChaoY;
  */
 const FRAGMENTO_CODIGO = `#include <map_fragment>
       float leitoMarca = 1.0;
-      // Uma conta só de cada: o chao_view, mais adiante, usa as duas (JA_LIDOS).
+      // Uma conta só de cada: o chao_view, mais adiante, usa as quatro (JA_LIDOS).
       float quenteChao = estiloQuente(vChaoXZ);
       float rb1 = texture2D(tDetalhe, vChaoXZ * uBordaEscala.x).r;
       vec2 chaoUv = (vChaoXZ - uChaoOrigem) / max(uChaoTam, vec2(0.001));
@@ -759,6 +759,8 @@ const COR_DA_SERRA = ['#857f74', '#968c7c'] as const;
  * material (o atributo valeria zero e o chão sairia terra).
  */
 export function comBiomasRelevo(mat: THREE.Material, borda = BORDA_PADRAO): Record<string, THREE.IUniform> {
+  // Pinta depois dos outros opacos (`ORDEM_CHAO`): no empate de profundidade ganha quem já está lá.
+  mat.depthFunc = THREE.LessDepth;
   const cores = (i: 0 | 1): THREE.Color[] =>
     SIMBOLOS_PESO.map((s) => new THREE.Color((s === '^' ? COR_DA_SERRA : coresDe(s))[i]));
   const uniforms: Record<string, THREE.IUniform> = {

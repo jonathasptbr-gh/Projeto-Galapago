@@ -1317,8 +1317,6 @@ export async function construirCenaJanela(
   comBiomasRelevo(chaoMat);
   // AC5: mediump no fragmento do chão, por último na cadeia.
   comMediumpNoFragmento(chaoMat, MEDIUMP_CHAO);
-  // Pinta depois dos outros opacos (`ORDEM_CHAO`): no empate de profundidade ganha quem já está lá.
-  chaoMat.depthFunc = THREE.LessDepth;
   // Um sistema de grama para a cena inteira: materiais/geometrias/textura
   // compartilhados entre a janela atual e a preparada (o shift seguinte não
   // recompila programa nem reenvia textura).
