@@ -22,7 +22,7 @@ export interface TipoDeMalha<T> {
 }
 
 const tipos: (TipoDeMalha<unknown> | null)[] = [];
-/** Sobe quando nasce um tipo: a lista feita antes dele não o tem. */
+/** Sobe quando nasce ou sai um tipo: a lista feita antes disso não vale mais. */
 let geracao = 0;
 
 export function novoTipo<T>(de: (o: THREE.Object3D) => T | null): TipoDeMalha<T> {
@@ -32,9 +32,11 @@ export function novoTipo<T>(de: (o: THREE.Object3D) => T | null): TipoDeMalha<T>
   return t;
 }
 
-/** O tipo que só serve por um tempo sai: nenhuma lista nova o procura, e o lugar dele fica livre. */
+/** O tipo que só serve por um tempo sai: as listas se refazem sem ele, no próximo percurso, e o lugar dele fica livre. */
 export function tirarTipo(t: TipoDeMalha<unknown>): void {
-  if (tipos[t.id] === t) tipos[t.id] = null;
+  if (tipos[t.id] !== t) return;
+  tipos[t.id] = null;
+  geracao++;
 }
 
 interface Item {

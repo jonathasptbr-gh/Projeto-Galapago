@@ -55,13 +55,13 @@ com o mesmo vértice (vento incluído), a copa simples da sombra e uma luz só, 
 
   | | lago | chão de pedras | margem com cheia |
   |---|---|---|---|
-  | chamadas | 61 → 27 | 52 → 20 | 56 → 0 |
-  | mil triângulos | 68 → 57 | 176 → 66 | 93 → 0 |
+  | chamadas | 61 → 29 | 52 → 22 | 56 → 0 |
+  | mil triângulos | 68 → 67 | 176 → 72 | 93 → 0 |
   | CPU no contêiner, andando (ms) | 3,1 → 0,4 | 2,6 → 0,3 | 4,7 → 0 |
   | CPU no contêiner, girando (ms) | 3,5 → 1,5 | 2,9 → 1,0 | 5,2 → 0 |
 
   A tesoura na área da água não poupa pixel nesses lugares: a água atravessa a tela.
-- **Ainda dá para cortar:** a cortina do salgueiro, inteira até na copa simples (~23 dos 57 mil triângulos do lago); afinar muda a imagem.
+- **Ainda dá para cortar:** a cortina do salgueiro, inteira até na copa simples (~31 dos 67 mil triângulos do lago); afinar muda a imagem.
 - **Quebra:** o morro não tapa o reflexo do que está atrás dele, e a luz do reflexo é uma média, sem sombra. Neve não foi vista.
 
 ## F — espelho de pontos

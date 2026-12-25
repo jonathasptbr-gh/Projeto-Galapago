@@ -30,6 +30,8 @@ export const espelho = {
    * vento e os bichos mudam.
    */
   cada: { girando: 1, andando: 2, parado: 4 },
+  /** A câmera parada custa como se girasse: a janela da água e os lotes também se refazem a cada alvo. */
+  comoGirando: false,
   /** Chamadas e triângulos do último alvo refeito. */
   gasto: { chamadas: 0, triangulos: 0 },
 };
@@ -160,7 +162,7 @@ interface Achado {
   esferas: Esferas | null;
 }
 /** A esfera de cada instância no mundo (raio negativo: não reflete) em baldes, e a versão das matrizes de que saíram. */
-interface Esferas { versao: number; geo: unknown; sel: SelecaoInstancias }
+interface Esferas { versao: number; geo: unknown; sel: SelecaoInstancias; todas: THREE.Sphere }
 
 /** O que a etapa guarda enquanto roda. */
 interface Guardado {
@@ -193,11 +195,16 @@ export function devolverAnimal(): void {
 }
 
 function novo(): Guardado {
+  // Um só por objeto: a lista refeita (e a conferência do percurso) acha o mesmo.
+  const achados = new WeakMap<THREE.Object3D, Achado>();
   return {
     alvo: new THREE.WebGLRenderTarget(1, 1, { stencilBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false }),
     tipo: novoTipo((o) => {
       const grupo = grupoDoEspelho(o);
-      return grupo || o.name === 'lago_rio' || (o as THREE.Light).isLight ? { o, grupo, lote: null, geo: null, posicao: null, material: null, esferas: null } : null;
+      if (!grupo && o.name !== 'lago_rio' && !(o as THREE.Light).isLight) return null;
+      let a = achados.get(o);
+      if (!a) achados.set(o, a = { o, grupo, lote: null, geo: null, posicao: null, material: null, esferas: null });
+      return a;
     }),
     materiais: new Map(), lotes: new Map(), janela: new JanelaDaAgua(), fila: new THREE.Scene(), desde: Infinity, camera: new Float64Array(32),
   };
@@ -273,15 +280,20 @@ export class JanelaDaAgua {
   private porUnidade = 1;
   private perto = false;
   private fundo = 0;
+  /** Na câmera próxima, a distância da água mais perto do olho. */
+  private distancia = 1;
   private readonly camera = new Float64Array(32);
   private laminas: unknown[] = [];
 
   get vazia(): boolean { return this.largura === 0; }
 
+  /** A próxima conferência lê tudo de novo. */
+  esquecer(): void { this.laminas = []; }
+
   /** Lê a água à vista de novo, se a câmera ou as lâminas mudaram. */
   conferir(laminas: readonly THREE.Mesh[], cam: THREE.Camera): void {
     const perto = naPerspectiva(cam), agora = laminas.flatMap((l) => [l.geometry, (l.geometry.attributes.position as THREE.BufferAttribute | undefined)?.version]);
-    if (agora.length === this.laminas.length && agora.every((x, i) => x === this.laminas[i]) && andou(this.camera, cam) <= (perto ? 0 : ANDAR)) return;
+    if (agora.length && agora.length === this.laminas.length && agora.every((x, i) => x === this.laminas[i]) && andou(this.camera, cam) <= (perto ? 0 : ANDAR)) return;
     guardarCamera(this.camera, cam);
     this.laminas = agora;
     this.versao++;
@@ -331,8 +343,10 @@ export class JanelaDaAgua {
     }
     const p = this.pontos;
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    this.distancia = Infinity;
     for (let i = 0; i < n * 3; i += 3) {
       _v.set(p[i], p[i + 1], p[i + 2], 1).applyMatrix4(this.ida);
+      if (_v.w < this.distancia) this.distancia = _v.w;
       const x = Math.floor(_v.x / _v.w), y = Math.floor(_v.y / _v.w);
       p[i] = x; p[i + 1] = y;
       if (x < x0) x0 = x;
@@ -351,7 +365,8 @@ export class JanelaDaAgua {
     this.caixa.max.set(x1 + 1 + folga, y1 + 1 + folga);
   }
 
-  private folga(): number { return this.perto ? 3 : FOLGA_DA_ONDA * this.porUnidade; }
+  /** A folga da onda, em células: na câmera próxima, a da água mais perto do olho. */
+  private folga(): number { return (FOLGA_DA_ONDA * this.porUnidade) / (this.perto ? Math.max(1, this.distancia) : 1); }
 
   /** O que cabe na esfera pode aparecer refletido em alguma água da janela? */
   alcanca(x: number, y: number, z: number, raio: number): boolean {
@@ -411,9 +426,10 @@ function esferaDaInstancia(m: THREE.InstancedMesh, i: number, grupo: GrupoDoEspe
   return _esfera;
 }
 
-function esferasDe(a: Achado): SelecaoInstancias {
+/** As esferas em dia; `todas` envolve as que refletem. */
+function esferasDe(a: Achado): Esferas {
   const m = a.o as THREE.InstancedMesh, tons = m.instanceColor, e = a.esferas;
-  if (e && e.versao === m.instanceMatrix.version && e.sel.n === m.count && e.geo === m.geometry) return e.sel;
+  if (e && e.versao === m.instanceMatrix.version && e.sel.n === m.count && e.geo === m.geometry) return e;
   const sel = e?.sel ?? new SelecaoInstancias();
   if (sel.esferas.length < m.count * 4) sel.esferas = new Float32Array(m.count * 4);
   for (let i = 0; i < m.count; i++) {
@@ -421,8 +437,13 @@ function esferasDe(a: Achado): SelecaoInstancias {
     sel.esferas.set([c.x, c.y, c.z, a.grupo === 'beira' && tons && boia(tons.getX(i), tons.getZ(i)) ? -1 : radius], i * 4);
   }
   sel.agrupar(m.count);
-  a.esferas = { versao: m.instanceMatrix.version, geo: m.geometry, sel };
-  return sel;
+  const s = sel.esferas, todas = new THREE.Sphere(), caixa = new THREE.Box3();
+  for (let o = 0; o < m.count * 4; o += 4) if (s[o + 3] >= 0) caixa.expandByPoint(_p.fromArray(s, o));
+  if (!caixa.isEmpty()) {
+    caixa.getCenter(todas.center);
+    for (let o = 0; o < m.count * 4; o += 4) if (s[o + 3] >= 0) todas.radius = Math.max(todas.radius, _p.fromArray(s, o).distanceTo(todas.center) + s[o + 3]);
+  }
+  return (a.esferas = { versao: m.instanceMatrix.version, geo: m.geometry, sel, todas });
 }
 
 /** Todas as instâncias da mesma planta que podem aparecer na água, de todos os chunks, numa malha. */
@@ -458,7 +479,7 @@ class Lote {
     _inversa.copy(alvo.matrixWorld).invert();
     let k = 0;
     for (let j = 0; j < f.length; j++) {
-      const m = f[j], { esferas: e, baldes, faixas, ordem, nBaldes } = esferasDe(this.fontes[j]), tons = m.instanceColor, mesma = m.matrixWorld.equals(alvo.matrixWorld);
+      const m = f[j], { esferas: e, baldes, faixas, ordem, nBaldes } = esferasDe(this.fontes[j]).sel, tons = m.instanceColor, mesma = m.matrixWorld.equals(alvo.matrixWorld);
       for (let b = 0; b < nBaldes; b++) if (janela.alcanca(baldes[b * 4], baldes[b * 4 + 1], baldes[b * 4 + 2], baldes[b * 4 + 3])) for (let q = faixas[b * 2]; q < faixas[b * 2 + 1]; q++) {
         const i = ordem[q], o = i * 4;
         if (e[o + 3] < 0 || !janela.alcanca(e[o], e[o + 1], e[o + 2], e[o + 3])) continue;
@@ -603,6 +624,7 @@ export function desenharEspelho(r: THREE.WebGLRenderer, cena: THREE.Object3D, ca
     else if ((a.o as THREE.Light).isLight) luzes.push(a.o);
     else if (((a.o as THREE.Mesh).material as THREE.Material).visible) laminas.push(a.o as THREE.Mesh);
   });
+  if (espelho.comoGirando) janela.esquecer();
   janela.conferir(laminas, cam);
   doAnimal();
   if (janela.vazia) return;
@@ -610,10 +632,8 @@ export function desenharEspelho(r: THREE.WebGLRenderer, cena: THREE.Object3D, ca
   for (const a of plantas) {
     const m = a.o as THREE.InstancedMesh;
     if (!espelho.reflete[a.grupo!] || !m.count) continue;
-    if (m.boundingSphere && a.grupo !== 'bichos') {
-      const { center: c, radius } = _esfera.copy(m.boundingSphere).applyMatrix4(m.matrixWorld);
-      if (!janela.alcanca(c.x, c.y, c.z, radius)) continue;
-    }
+    const { center: c, radius } = esferasDe(a).todas;
+    if (radius < 0 || !janela.alcanca(c.x, c.y, c.z, radius)) continue;
     lotear(a, g);
   }
   g.fila.children.length = 0;
