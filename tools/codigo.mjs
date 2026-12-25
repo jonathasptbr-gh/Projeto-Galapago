@@ -18,7 +18,7 @@ const K = ts.SyntaxKind;
  * Quantas exceções existem, por marca. O número é exato: marca nova sobe o teto
  * aqui, e a que sai o baixa, então toda mudança aparece no diff.
  */
-export const TETO = { soTeste: 44, impuro: 1, copia: 7 };
+export const TETO = { soTeste: 46, impuro: 1, copia: 7 };
 /** O que cada marca isenta (`@marca motivo`, no JSDoc da própria declaração). */
 const MARCAS = { soTeste: 'só teste usa', impuro: 'a simulação usa algo de fora dela', copia: 'a conta se repete' };
 /** Marcas que o knip entende como "não acusar": calariam a regra sem motivo nem teto. */

@@ -151,7 +151,7 @@ Os números são a seção `chuva` de [`agua.json`](../../dados/agua.json); a va
 
 ## Lâmina
 
-Arquivos: `agua_relevo_view.ts`, `agua_raio_passe.ts`, `agua_reflexo_corpo.ts`, `agua_caustica.ts`
+Arquivos: `agua_relevo_view.ts`, `agua_raio_passe.ts`, `agua_reflexo_corpo.ts`, `agua_espelho.ts`, `agua_caustica.ts`
 
 [`agua_relevo_view.ts`](../../web/src/agua_relevo_view.ts) desenha tudo com um material (`materialAguaRasa`).
 
@@ -215,6 +215,9 @@ As etapas da água no [TESTE DE GPU](medicao.md#teste-de-gpu):
 - `agua` esconde tudo; `agua-luz`, `agua-reflexo-ceu`, `agua-sem-refracao` e `agua-sem-pocas` tiram uma parte.
 - **Com a mesma imagem:** `agua-copia` tira a cópia da cena e os passes do reflexo; `agua-raio`, só o passe do raio. Sem poça na tela, a diferença entre as duas é a cópia.
 - `agua-reflexo-ceu` e `agua-raio` só entram com rio ou lago que ande o raio (`algumRaioNaCena`): na cheia, nenhum.
+- `agua-espelho` e `agua-espelho-refeito` trocam o reflexo pelo **espelho de plantas** (`agua_espelho.ts`), do [estudo aberto](../estudos/reflexo-agua/README.md). A diferença sai contra o reflexo do jogo.
+  - A primeira refaz o espelho quadro sim, quadro não, e mede sempre um número par de desenhos (`alternada`): dá a média. A segunda refaz em todo desenho: é o pior quadro.
+  - Fora delas não há alvo nem desenho a mais; depois da medida sobra só o programa da lâmina, sem uso. O que reflete está na lista `espelho.reflete`.
 
 **Armadilhas:**
 
@@ -308,6 +311,27 @@ Arquivos: `sim/agua_respingos.ts`, `agua_respingos_view.ts`
 - A luz da gota vem do céu (`luzGotas`).
 
 **Armadilha:** a velocidade se mede entre deslocamentos reais, não entre quadros. Dividir pelo tempo do quadro dobrava a velocidade a 120 Hz e a gota subia demais (`agua_respingos.test.ts`).
+
+### Respingos da chuva
+
+Arquivos: `sim/agua_respingos_chuva.ts`, `agua_respingos_chuva_view.ts`
+
+Chovendo, a água fica viva de pixels que saltam e caem, por cima dos anéis de gota da lâmina. Os números são a seção `respingos_chuva` de [`agua.json`](../../dados/agua.json).
+
+- **Quantidade** (`gotasNoLadrilho`): por área de água, cresce com a chuva; sem pingo no ar, nenhuma. A MÉDIA e a BAIXA desenham metade.
+- **Só onde há água, e na altura dela:** as malhas das lâminas (rio e lago; poças e cheia) já têm altura e distância à margem por vértice. `CampoDaLamina` as copia para uma textura da janela, que o shader lê por gota. 
+- **Cheia e margem:** onde a grade ainda não cobre o rio, vale a lâmina fixa. Perto da margem o salto encolhe, e na beira não nasce nenhum.
+- **Presos ao mundo:** os pingos moram em ladrilhos fixos do mundo (`LADO_LADRILHO`), cada um com o próprio sorteio (`lugarDoPingo`).
+- **Quais ladrilhos:** os que têm água e a câmera vê, na altura da lâmina deles, até `MAX_LADRILHOS`.
+- **Custo:** uma chamada com instâncias, salto feito no shader e nenhuma leitura da cena. A lista de ladrilhos só sobe quando muda.
+- **Cópia da água:** só se refaz quando a malha troca (na cheia, até duas vezes por segundo), em pedaços de `VERTICES_POR_PEDACO`, um por quadro; até acabar vale a de antes, e o quadro da troca de janela não copia nada.
+
+**Conferir:** ⚙ › TELEPORTE › **LAGO**, com ⚙ › **CLIMA** em GAROA e em TEMPESTADE; testes `agua_respingos_chuva.test.ts` (regra e cena) e `e2e/respingos_chuva.spec.mjs` (cada gota do shader contra a regra).
+
+**Armadilhas:**
+
+- A conta do lugar e a da textura existem duas vezes, na regra e no shader: mudar uma pede mudar a outra (o e2e as compara).
+- A lâmina sobe com a casca de lama e com a ondulação da margem só no shader dela. O respingo não acompanha: nasce até alguns centímetros abaixo da lâmina, que não o esconde.
 
 ## Chão da beira
 

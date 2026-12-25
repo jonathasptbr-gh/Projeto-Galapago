@@ -34,6 +34,8 @@ import { FOLGA_LAMA_AGUA, FOLGA_LAMINA } from './sim/relevo';
 import { fracao } from './sim/cfg';
 import { clamp01 } from './sim/rng';
 import { texturaDaCaustica } from './agua_caustica';
+import type { Pipeline } from './render';
+import { desenharEspelho, GLSL_ESPELHO, recomecarEspelho, uniformsDoEspelho } from './agua_espelho';
 import { corpoRefletido, desenharCorpoNaAgua, GLSL_CORPO_REFLETIDO } from './agua_reflexo_corpo';
 import { algumaComRaio, desenharRaioDaAgua, GLSL_GUARDAR_RAIO, GLSL_LER_RAIO, raioDaAgua, VERTICE_DO_RAIO } from './agua_raio_passe';
 import { GLSL_CORRENTEZA, LACO_OBSTACULOS, LACO_RASTRO, MAX_OBSTACULOS_AGUA, PEDRAS_DO_VERTICE } from './agua_correnteza';
@@ -153,6 +155,7 @@ export const luzAgua = {
   ...raioDaAgua,
   // DS7: o animal do jogador na poça e na cheia, que não andam o raio.
   ...corpoRefletido,
+  ...uniformsDoEspelho,
   uAguaCamPos: { value: new THREE.Vector3(0, 20, 10) },
   uAguaCamDir: { value: new THREE.Vector3(0, -0.78, -0.62) },
   uAguaCamDireita: { value: new THREE.Vector3(1, 0, 0) },
@@ -367,6 +370,31 @@ export function algumRaioNaCena(cena: THREE.Object3D): boolean {
   return tem;
 }
 
+/** Ligado só pelas etapas `agua-espelho*`: a lâmina lê o espelho de plantas, sem raio, sem o passe do animal e sem a cópia da profundidade. */
+let peloEspelho = false;
+/** Troca o reflexo de toda a água da cena pelo espelho de plantas (`agua_espelho`); devolve o desfazer. */
+export function trocarReflexoPeloEspelho(cena: THREE.Object3D, pipeline: Pick<Pipeline, 'renderer' | 'antesDaCena'>): () => void {
+  const materiais = new Set<THREE.Material>();
+  const laminas = (): THREE.Mesh[] => {
+    const vistas: THREE.Mesh[] = [];
+    cena.traverseVisible((o) => { if (((o as THREE.Mesh).material as THREE.Material | undefined)?.name === NOME_LAMINA && ((o as THREE.Mesh).material as THREE.Material).visible) vistas.push(o as THREE.Mesh); });
+    return vistas;
+  };
+  cena.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.Material | undefined; if (m?.name === NOME_LAMINA) materiais.add(m); });
+  const vestir = (sim: boolean): void => materiais.forEach((m) => {
+    if (sim) (m.defines ??= {}).AGUA_ESPELHO = '';
+    else delete m.defines!.AGUA_ESPELHO;
+    m.needsUpdate = true;
+  });
+  vestir(peloEspelho = true);
+  recomecarEspelho();
+  pipeline.antesDaCena = (c, camera, w, h) => desenharEspelho(pipeline.renderer, c, camera, w, h, laminas, luzAgua.uAguaZenite.value);
+  return () => {
+    vestir(peloEspelho = false);
+    pipeline.antesDaCena = null;
+  };
+}
+
 /** Alguma lâmina do quadro reflete o animal pelo modelo espelhado (`agua_reflexo_corpo`)? A do raio já o acha na cena. */
 function algumaSemRaio(renderer: THREE.WebGLRenderer, cena: THREE.Scene): boolean {
   return renderer.renderLists.get(cena, 0).transparent.some(({ material: m }) => m?.name === NOME_LAMINA && !materialDoRaio(m));
@@ -415,7 +443,7 @@ export function copiarFundoAgua(
     // framebuffers, então o alvo da cena é religado (a água segue desenhando nele).
     // Só sem MSAA (o alvo multiamostrado só resolve ao fim do quadro).
     // Sem rio nem lago no quadro (a cheia cobre todos), ninguém anda o raio: nem a cópia nem o passe.
-    if (querReflexo && (!cena || algumaComRaio(renderer, cena as THREE.Scene, materialDoRaio)) && f.alvoProf && f.profundidade && alvo.depthTexture && alvo.samples === 0 &&
+    if (querReflexo && !peloEspelho && (!cena || algumaComRaio(renderer, cena as THREE.Scene, materialDoRaio)) && f.alvoProf && f.profundidade && alvo.depthTexture && alvo.samples === 0 &&
         f.profundidade !== alvo.depthTexture && f.alvoProf.depthTexture === f.profundidade &&
         f.alvoProf.width === alvo.width && f.alvoProf.height === alvo.height) {
       renderer.copyTextureToTexture(alvo.depthTexture, f.profundidade);
@@ -436,7 +464,7 @@ export function copiarFundoAgua(
   let soltou = primeira && profundidadeCopiada;
   if (primeira) {
     corpoRefletido.uAguaCorpoCaixa.value.set(0, 0, 0, 0);
-    if (querReflexo && cena && camera && algumaSemRaio(renderer, cena as THREE.Scene)) {
+    if (querReflexo && !peloEspelho && cena && camera && algumaSemRaio(renderer, cena as THREE.Scene)) {
       soltou = desenharCorpoNaAgua(renderer, cena as THREE.Scene, camera, CAMERA_DA_AGUA, img.width, img.height) || soltou;
     }
   }
@@ -984,6 +1012,9 @@ ${GLSL_LER_RAIO}
 #endif
 #ifdef BEIRA_POCA
 ${GLSL_CORPO_REFLETIDO}
+#endif
+#ifdef AGUA_ESPELHO
+${GLSL_ESPELHO}
 #endif`,
       )
       .replace(
@@ -1194,7 +1225,10 @@ ${LACO_OBSTACULOS}      aguaEspumaLinha = max(aguaEspumaLinha, espumaFluxo * cla
     if (aguaCobertura <= 0.0) discard;
     aguaRaio = aguaRaioNaCena(vAguaMundo, dirRef);
 #else
-#ifdef BEIRA_POCA
+#if defined(AGUA_ESPELHO)
+    if (aguaCobertura > 0.0) {
+      vec4 cena = aguaEspelho(vAguaMundo, normalRef);
+#elif defined(BEIRA_POCA)
     if (aguaCobertura > 0.0) {
       vec4 cena = aguaCorpoRefletido(vAguaMundo, dirRef);
 #else
