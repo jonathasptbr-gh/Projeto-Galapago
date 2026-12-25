@@ -72,7 +72,7 @@ export interface AguaFluxo {
   tipo: 'lago' | 'rio';
   /** N2: fração da velocidade na seção do rio (0..1, ausente = 1); só desenho. */
   corrente?: number;
-  /** R5: água branca da quedinha d'água (0..1, ausente = 0; na cachoeira da montanha, até 1,9); só desenho. */
+  /** R5: água branca da quedinha d'água (0..1, ausente = 0); só desenho. */
   queda?: number;
 }
 
@@ -94,7 +94,7 @@ export function fluxoVisual(
   let v = velocidadeCorrenteza(agua.declive, agua.tipo) * (agua.corrente ?? 1);
   let corr = corredeira(agua.declive, agua.tipo);
   // R5: na quedinha d'água a lâmina despenca branca e rápida, beira a beira.
-  const queda = agua.tipo === 'rio' ? agua.queda ?? 0 : 0;
+  const queda = agua.queda ?? 0;
   if (queda > 0) {
     corr = Math.max(corr, queda);
     v = Math.max(v, CORRENTEZA_MAX * Math.min(1, queda));

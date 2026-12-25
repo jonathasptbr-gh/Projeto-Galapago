@@ -28,7 +28,7 @@ import * as THREE from 'three';
 import { indiceNivel, normalDoVertice } from './sim/niveis';
 import { SOMA_NA_MONTANHA, TIRA_DA_QUEDA, type ChunkRelevo } from './sim/mapa/relevo_chunk';
 import { MARGEM_MAX } from './sim/agua_margem';
-import { CANAIS_VIVA, laminaDoCampo, margemETetoDoCampo, tetoDoRecuo, vivaDoCampo, type LaminaAgua } from './sim/mapa/margem_chunk';
+import { CANAIS_VIVA, comOsDoCorte, laminaDoCampo, margemETetoDoCampo, tetoDoRecuo, vivaDoCampo, type LaminaAgua } from './sim/mapa/margem_chunk';
 import { LARGURA_BANCO } from './sim/mapa/hidrografia';
 import { MONTANHA } from './sim/mapa/montanha';
 import { blocosNoCampo } from './sim/mapa/relevo';
@@ -849,7 +849,9 @@ export function geometriaDaLamina(
   /** B6: teto do recuo (`tetoDoChunk`); sem ele, a conta sem halo (testes legados). */
   tetoChunk?: Float32Array | null,
 ): THREE.BufferGeometry {
-  const total = l.comNivel.length;
+  const total = l.comNivel.length, trelica = total - (l.corte?.fracao.length ?? 0);
+  // R48: na borda da cachoeira a lâmina tem vértices que a treliça do chunk não tem.
+  const inteiro = (de: Float32Array, canais = 1): Float32Array => l.corte ? comOsDoCorte(de, canais, l.corte) : de;
   const cores = new Float32Array(total * 4);
   const cor = new THREE.Color();
   const [rasa, funda] = PALETA_AGUA_INTERIOR;
@@ -864,18 +866,18 @@ export function geometriaDaLamina(
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(l.pos, 3));
   geo.setAttribute('color', new THREE.BufferAttribute(cores, 4));
-  const margem = margemChunk ?? new Float32Array(total).fill(MARGEM_MAX);
+  const margem = margemChunk ? inteiro(margemChunk) : new Float32Array(total).fill(MARGEM_MAX);
   geo.setAttribute('margemAgua', new THREE.BufferAttribute(margem, 1));
   geo.setAttribute('profAgua', new THREE.BufferAttribute(l.prof, 1));
   geo.setAttribute('fluxoAgua', new THREE.BufferAttribute(l.fluxo, 4));
   geo.setAttribute('turvoAgua', new THREE.BufferAttribute(l.turvo, 1));
   // R7: a receita da beira viva (a mesma do chão, sem cópia) e o anel seco.
-  const viva = new THREE.InterleavedBuffer(vivaChunk ?? new Float32Array(total * CANAIS_VIVA), CANAIS_VIVA);
+  const viva = new THREE.InterleavedBuffer(vivaChunk ? inteiro(vivaChunk, CANAIS_VIVA) : new Float32Array(total * CANAIS_VIVA), CANAIS_VIVA);
   geo.setAttribute('beiraViva', new THREE.InterleavedBufferAttribute(viva, 4, 9));
   geo.setAttribute('beiraOnda', new THREE.InterleavedBufferAttribute(viva, 3, 13));
   geo.setAttribute('beiraAnel', new THREE.BufferAttribute(l.anel, 1));
   // R7: teto do recuo pela meia largura do fio (o gargalo não se parte).
-  const teto = tetoChunk === undefined ? tetoDoRecuo(margemChunk, l.lado, total) : tetoChunk ?? new Float32Array(total).fill(RECUO_MAX);
+  const teto = tetoChunk === null ? new Float32Array(total).fill(RECUO_MAX) : inteiro(tetoChunk ?? tetoDoRecuo(margemChunk, l.lado, trelica));
   geo.setAttribute('beiraRecuo', new THREE.BufferAttribute(teto, 1));
   geo.setIndex(new THREE.BufferAttribute(l.indices, 1));
   geo.computeVertexNormals();

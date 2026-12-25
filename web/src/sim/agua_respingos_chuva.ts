@@ -135,7 +135,9 @@ export class CampoDaLamina {
     const { lado, linhas, resolucao: r } = this, [ox, oz] = this.origem;
     for (let v = ini; v < fim; v++) {
       if (m.cor[v * 4 + 3] < 0.5) continue;
-      const x = Math.round((m.posicao[v * 3] - ox) * r), z = Math.round((m.posicao[v * 3 + 2] - oz) * r);
+      const px = (m.posicao[v * 3] - ox) * r, pz = (m.posicao[v * 3 + 2] - oz) * r, x = Math.round(px), z = Math.round(pz);
+      // O vértice do corte na borda da cachoeira fica fora dos nós.
+      if (Math.abs(px - x) + Math.abs(pz - z) > 0.01) continue;
       if (x < 0 || z < 0 || x >= lado || z >= linhas) continue;
       const i = (z * lado + x) * 2, y = m.posicao[v * 3 + 1], margem = m.margem[v];
       if (margem > 0 && d[i + 1] > 0) d[i] = Math.max(d[i], y);

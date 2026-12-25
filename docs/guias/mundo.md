@@ -73,13 +73,13 @@ Uma montanha por semente, de ~120 u, longe do começo do jogo. O plano do bioma 
 - **Lugar** (`primeiraMontanha`): o encontro de três divisores mais perto da origem cujo disco de `RAIO_MACICO` não toca as 3×3 bacias do início. Os rios nascem nela e descem aos lagos do pé.
 - **Maciço liso** (`comMontanha`): sopé largo, um cume principal e dois ou três menores, com sulcos e cristas. Entra em `baseJogo`, antes da hidrografia: os rios são traçados sobre ele.
 - **Blocos** (`montanha_pedra`, `blocos_pedra`): pedras convexas enterradas umas nas outras: as grandes tomam o paredão, as menores fazem o contorno. Debaixo há um miolo (`chaoDoMiolo`); o chão é o mais alto dos dois (`paredaoEm`), somado **depois** da água.
-- **Caminhos** (`caminhosDaMontanha`): três trilhas gramadas vão do cume ao pé entre patamares, degraus e paredes. Por elas se sobe a pé, sem pular, nenhuma pedra as fecha, e onde duas se cruzam a altura é uma só. O capim nasce também nas juntas (`matoDoBloco`).
+- **Caminhos** (`caminhosDaMontanha`): três trilhas gramadas vão do cume ao pé entre patamares, degraus e paredes. Por elas se sobe a pé, sem pular, nenhuma pedra as fecha, a água se cruza a vau (`VAU_ALTO`), e onde duas se cruzam a altura é uma só. O capim nasce também nas juntas (`matoDoBloco`).
 - **Rios na encosta** (`pesoDaMontanha`): a água só desce e corre no fundo de um vale, sem baixada cheia, garganta nem barranco; nas bacias dos rios dela, a baixada é [encaixada](agua.md).
   - **Caminho:** andar por cima de espigão e atravessar pedra dura custa caro (`espinhaDoVale`): o rio procura a dobra da encosta e dá voltas.
   - **Nascente:** se o caminho passa por chão mais baixo que o destino ou volta a subir mais de `LOMBADA`, o rio nasce depois dali. Dois rios não correm lado a lado (`encontroDosRios`): o que encosta no principal deságua nele, e o que encosta em outro não nasce.
   - **Vale** (`medirVale`): o nível fica abaixo dos dois lados (`cavarVale`, `CAVA_LADO`), e o corte diminui com a distância até `FIM_DO_VALE`; onde o chão ainda é baixo, a margem se ergue e desce mansa por fora.
-  - **Cachoeiras** (`cachoeirasDoRio`): o rio desce em poços ligados por quedas. Por montanha, dezenas de 1 a 4,5 u, de 1 a 7 de 6 a 15 u e, rara, uma maior; entre duas há sempre um trecho plano. A cortina é branca e mais larga que o rio, com um poço ao pé.
-  - **Rocha da queda** (`blocosDaQueda`): blocos da família da encosta fazem a soleira, as laterais e o poço, com mais da metade da largura livre para a água. Em volta, laje rachada.
+  - **Cachoeiras** (`cachoeirasDoRio`): o rio desce em poços ligados por quedas. Por montanha, dezenas de 1 a 4,5 u, de 1 a 7 de 6 a 15 u e, rara, uma maior; entre duas há sempre um trecho plano. Caem [a prumo](agua.md#cachoeira-a-prumo) num poço.
+  - **Rocha da queda** (`blocosDaQueda`): blocos da família da encosta fazem a soleira, as laterais e, na média, os degraus (`degrausDaQueda`), dentro da parede. Em volta, laje rachada. A travessia e a pedra solta ficam longe dela.
   - **Lagos do alto** (`lagosDoAlto`): onde o rio é manso, na parte alta, ele alarga num lago plano de 4 a 9,5 u de raio e 1 a 2 u de fundo, de 3 a 12 por montanha. A água para nele e sai pela outra ponta.
 - **Pedras** (`pedrasDaMontanha`, em `pedra_malha.ts`), por zona, só no chão entre os blocos: pé, borda, patamar e sopé; na parede, só cascalho. As soltas têm [forma única](arte.md#pedras-soltas), e a partir de `GRANDE` só com apoio. As da água têm [desenho próprio](agua.md#margem-na-montanha).
 - **Volta:** de todo lugar a que se chega se sai a pé, pulando ou caindo; o que fecharia um canto, o pulo recusa. Teste `apoio/volta_montanha.ts`: nada prende, cume a pé, os três caminhos livres de ponta a ponta e 98% do chão andável ao alcance.
@@ -107,7 +107,7 @@ A regra está em `regra`, dentro de [`relevo.json`](../../dados/relevo.json); [`
 
 - **Encosta:** até `lento_de_graus` a marcha é cheia; daí a `andar_max_graus`, quase a pique, ela sobe e desce, e a velocidade ao longo do chão cai aos poucos até `fator_lento` (`fatorInclinacao`). Os bichos freiam igual.
 - **Falésia** (acima de `andar_max_graus`): não se entra nela andando, nem subindo nem descendo: a regra é da inclinação do chão. Quem já está nela (pouso, empurrão) só sai descendo ou de lado.
-- **Pulo na MONTANHA:** `desceDemais` recusa a descida maior que `puloDesce` e a que acaba num chão de menos de `recanto` u² cercado de falésia ou apertado (`folga`): o salto para antes, na borda, e o bote já nasce mirando ali (`alvoDoBote`).
+- **Pulo na MONTANHA:** `desceDemais` recusa a descida maior que `puloDesce`, salvo no poço fundo da [cachoeira](agua.md#cachoeira-a-prumo), e a que acaba num chão de menos de `recanto` u² cercado de falésia ou apertado (`folga`): o salto para antes, na borda, e o bote já nasce mirando ali (`alvoDoBote`).
 - **Pulo:** pousa até `pulo_sobe` acima do ponto de saída, ou aonde a reta se suba a pé (`sobeDemais`), e desce qualquer altura; nunca pousa na falésia.
 - **Água** é andável, com vau e nado, e a funda sustenta: ali o leito não barra ([água](agua.md#água-simulada)). Fora da janela não se anda.
 

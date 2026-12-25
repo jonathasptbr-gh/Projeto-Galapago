@@ -3,6 +3,7 @@ import { aguaEm, baciasDescritasNaArea, esquecerBacias, type Rio } from '../src/
 import { MONTANHA, RAIO_MACICO, pesoDaMontanha, primeiraMontanha, somaDaMontanha } from '../src/sim/mapa/montanha';
 import { aguaFixaEm, alturaProcedural, baseJogo, rampasDoRelevo } from '../src/sim/mapa/relevo';
 import { REGRA_RELEVO } from '../src/sim/mundo';
+import { naParedeDaQueda } from './apoio/quedas';
 
 /**
  * MA2 (B84): na montanha todo rio só desce e corre no fundo de um vale. Medido
@@ -50,7 +51,7 @@ function seguirRios(s: number, parte: number, r = vazio()) {
       const beira = rio.raios[Math.round((i / nf) * n)] * 0.84 + 0.4;
       const lado = (q: number): number => Math.min(...[3, 5, 8, 12].map((d) =>
         alturaProcedural(x - (tz / l) * q * (beira + d), z + (tx / l) * q * (beira + d), s)));
-      // Na cortina de uma cachoeira, e rente a ela, a água desce ~2 u por u: a medida de lado, meio torta, tem folga própria.
+      // Rente à borda de uma cachoeira um lado da medida, meio torta, já pode ser o de baixo: folga própria.
       const k = Math.round((i / nf) * n), cortina = Math.max(rio.queda[k - 1], rio.queda[k], rio.queda[k + 1] ?? 0) > 0.65;
       // B80: o chão seco rente à água (até ~3 u) não fica sob ela.
       for (const q of [1, -1]) for (let d = 0.5; d < beira + 3; d += 0.5) {
@@ -155,7 +156,7 @@ describe('MA2: os rios da montanha', () => {
         const px = x - (tz / l) * q * d, pz = z + (tx / l) * q * d, h = chao(px, pz), b = baseJogo(px, pz, s);
         // O que o rio acrescenta à inclinação que a encosta já tinha.
         const degrau = Math.abs(h - a) - Math.abs(b - solo);
-        if (degrau > 1.2 && !aguaFixaEm(px, pz, s)) { degraus++; pior = Math.max(pior, degrau); }
+        if (degrau > 1.2 && !aguaFixaEm(px, pz, s) && !naParedeDaQueda(px, pz, s)) { degraus++; pior = Math.max(pior, degrau); }
         a = h;
         solo = b;
       }

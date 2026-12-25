@@ -53,7 +53,7 @@ describe('a neve no cume', () => {
 
   it.each(SEMENTES)('semente %i: no rio mais alto, no inverno, a neve acaba no contorno da água, e não no quadrado da célula', (s) => {
     const m = primeiraMontanha(s), R = 200, quedas = cachoeirasNaArea(m.x - R, m.z - R, m.x + R, m.z + R, s);
-    const [x, z] = quedas.sort((a, b) => b.rio.niveis[0] - a.rio.niveis[0])[0].linha[0], { mapa, sup } = janela(x, z, s);
+    const [x, z] = quedas.sort((a, b) => b.rio.niveis[0] - a.rio.niveis[0] || b.topo - a.topo)[0].linha[0], { mapa, sup } = janela(x, z, s);
     sup.passo(60, LIMPO, INVERNO);
     const n = { agua: 0, beira: 0, nevada: 0 };
     let dentro = 0;

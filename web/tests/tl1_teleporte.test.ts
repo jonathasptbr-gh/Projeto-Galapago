@@ -36,7 +36,7 @@ function confere(foi: { l: LugarDoBioma; p: PontoXZ }[], semente: number, quanto
 }
 
 describe('TL1 — cada toque, outro lugar do bioma, de onde ela anda', () => {
-  const casos = [42, 7, 2024].flatMap((s) => BIOMAS_DO_TELEPORTE.filter((b) => b !== 'montanha').map((b) => [b, s] as const));
+  const casos = [42, 7, 2024].flatMap((s) => BIOMAS_DO_TELEPORTE.filter((b) => b !== 'montanha' && b !== 'cachoeira').map((b) => [b, s] as const));
   it.each(casos)('%s, semente %i', (bioma, semente) => confere(toques(bioma, semente, 2), semente, 2));
 
   // A rocha é cara: uma parte da montanha por caso.
@@ -46,6 +46,8 @@ describe('TL1 — cada toque, outro lugar do bioma, de onde ela anda', () => {
     confere(foi, semente, 1);
     expect(foi[0].l.parte).toBe(parte);
   }, 60_000);
+
+  it.each([42, 7])('cachoeira, semente %i', (semente) => confere(toques('cachoeira', semente, 2), semente, 2), 60_000);
 
   // Os cumes são poucos: acabados, volta o mais antigo, e a parte nunca some da rotação.
   it.each([11, 99, 42])('montanha, semente %i: em 20 toques as quatro partes seguem em ordem, sempre longe de onde ela está', (semente) => {

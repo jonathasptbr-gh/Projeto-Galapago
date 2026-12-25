@@ -136,6 +136,9 @@ const QUADRO = 16;
 const RUMOS = 9;
 const JUNTOS = 9;
 const NO_CUME = 24;
+/** Quantos traçados se conferem na água, e quanto (u) a trilha pode passar do chão onde a cruza. */
+const VAUS = 6;
+const VAU_ALTO = 2.5;
 /** A até quanto (u) de outro caminho este já corre no nível dele. */
 const ENCONTRO = 8;
 
@@ -151,7 +154,7 @@ function escolher(semente: number, longe: LongeDaAgua, k: number, outros: readon
     rumos.push([seco, a]);
   }
   rumos.sort((a, b) => b[0] - a[0]);
-  let melhor: Traco | null = null, menor = Infinity;
+  const tracos: Array<[number, Traco]> = [];
   for (const [, rumo] of rumos.slice(0, RUMOS)) for (const lado of h(1) < 0.5 ? [1, -1] : [-1, 1]) {
     const t = tracar(semente, longe, k, rumo, lado);
     let ruim = t.chegou ? 0 : 400;
@@ -162,10 +165,19 @@ function escolher(semente: number, longe: LongeDaAgua, k: number, outros: readon
       for (const o of outros) for (let j = NO_CUME; j < o.x.length && !junto; j++) junto = hipot(t.x[i] - o.x[j], t.z[i] - o.z[j]) < JUNTOS;
       if (junto) ruim++;
     }
-    if (ruim < menor) { menor = ruim; melhor = t; }
+    tracos.push([ruim, t]);
     if (!ruim) break;
   }
-  return nivelar(semente, longe, k, melhor!, outros);
+  // R48: na ordem da nota, o primeiro que passa a vau: o rio que cai a prumo corre fundo, e a trilha alta demais sobre ele cairia num fosso.
+  let melhor: Caminho | null = null, menor = Infinity;
+  for (const [, t] of tracos.sort((a, b) => a[0] - b[0]).slice(0, VAUS)) {
+    const c = nivelar(semente, longe, k, t, outros);
+    let salta = 0;
+    for (let i = NO_CUME; i < c.x.length; i++) if (longe(c.x[i], c.z[i], 2, semente) < 1) salta = Math.max(salta, c.h[i] - longe.chao(c.x[i], c.z[i], semente));
+    if (salta < menor) { menor = salta; melhor = c; }
+    if (salta < VAU_ALTO) break;
+  }
+  return melhor!;
 }
 
 interface Traco { x: number[]; z: number[]; voltas: Set<number>; chegou: boolean }

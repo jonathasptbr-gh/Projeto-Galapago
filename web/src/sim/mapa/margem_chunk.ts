@@ -20,6 +20,7 @@ import { TAMANHO_CHUNK } from './campo';
 import type { MemoChunks } from './regiao';
 import { chaoDoChunk, gerarChunkRelevo, regiaoDosPesos, type ChunkRelevo } from './relevo_chunk';
 import type { MapaGerado } from './janela';
+import { cachoeirasNaArea } from './cachoeiras';
 import {
   FAIXA_AGUA,
   pesoAguaEditavel,
@@ -276,6 +277,38 @@ export interface LaminaAgua {
   /** Vértices por linha da treliça (para `tetoDoRecuo`). */
   lado: number;
   indices: Uint16Array | Uint32Array;
+  /**
+   * R48: os vértices a mais do corte na borda das cachoeiras, depois dos da
+   * treliça: entre quais dois dela (aos pares) e a que fração do caminho cada
+   * um está. Ausente sem queda no chunk.
+   */
+  corte?: { entre: Uint32Array; fracao: Float32Array };
+}
+
+/** R48: a linha da borda de uma queda, que parte a lâmina em duas: a de cima e a do poço. */
+interface CorteDaQueda { x: number; z: number; dx: number; dz: number; meia: number; topo: number; baixo: number }
+/** Até onde (u) da borda, ao longo do rio e além da água, os vértices têm lado. */
+const PERTO_DO_CORTE = 1.6;
+/** O vértice nunca fica (u) em cima da linha: o corte não faz triângulo sem área. */
+const FORA_DA_LINHA = 0.02;
+
+function cortesNoChunk(c: ChunkRelevo): CorteDaQueda[] {
+  const [ox, oz] = c.campo.origem, f = PERTO_DO_CORTE;
+  return cachoeirasNaArea(ox - f, oz - f, ox + c.campo.largura + f, oz + c.campo.altura + f, c.semente).map((q) => {
+    const [x, z] = q.linha[0], [bx, bz] = q.linha[1], l = Math.hypot(bx - x, bz - z) || 1;
+    return { x, z, dx: (bx - x) / l, dz: (bz - z) / l, meia: q.meia[0], topo: q.topo, baixo: q.topo - q.alto };
+  });
+}
+
+/** O corte que o ponto tem por perto, e quanto (u) ele está além da borda (negativo: em cima); o vértice molhado (`nivel`) está do lado do nível dele. */
+function ladoDoCorte(cortes: readonly CorteDaQueda[], x: number, z: number, nivel: number): { q: CorteDaQueda; ao: number } | null {
+  for (const q of cortes) {
+    const rx = x - q.x, rz = z - q.z, ao = rx * q.dx + rz * q.dz;
+    if (Math.abs(ao) > PERTO_DO_CORTE || Math.abs(rz * q.dx - rx * q.dz) > q.meia + PERTO_DO_CORTE) continue;
+    const emCima = Number.isNaN(nivel) ? ao < 0 : nivel > (q.topo + q.baixo) / 2;
+    return { q, ao: emCima ? Math.min(ao, -FORA_DA_LINHA) : Math.max(ao, FORA_DA_LINHA) };
+  }
+  return null;
 }
 
 /**
@@ -357,7 +390,10 @@ export function laminaDoCampo(
     algum = true;
   }
   if (!algum) return null;
+  const cortes = cortesNoChunk(c);
   const total = lado * (nz + 1);
+  /** R48: quanto (u) o vértice está além da borda da queda perto dele, e qual (índice + 1). */
+  const alem = cortes.length ? new Float32Array(total) : null, queda = cortes.length ? new Uint8Array(total) : null;
   const pos = new Float32Array(total * 3);
   const comNivel = new Uint8Array(total);
   const mistura = new Float64Array(total);
@@ -375,12 +411,19 @@ export function laminaDoCampo(
     const h = c.campo.base[indiceNivel(c.campo, x, z)];
     let fonte = (z + 1) * ladoH + x + 1;
     let nivel = nivelH[fonte];
+    const corte = cortes.length ? ladoDoCorte(cortes, wx, wz, nivel) : null;
+    if (corte) {
+      alem![i] = corte.ao;
+      queda![i] = cortes.indexOf(corte.q) + 1;
+    }
     if (Number.isNaN(nivel)) {
       // Margem: o maior nível entre os 8 vizinhos (ou seco de vez); o fluxo
       // vem do mesmo vizinho (lido do halo: os chunks da divisa concordam).
       for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
         const kv = (z + 1 + dz) * ladoH + x + 1 + dx;
         const v = nivelH[kv];
+        // R48: junto à borda de uma queda, só dos vizinhos do mesmo lado dela.
+        if (corte && v > (corte.q.topo + corte.q.baixo) / 2 !== corte.ao < 0) continue;
         if (!Number.isNaN(v) && !(v <= nivel)) {
           nivel = v;
           fonte = kv;
@@ -405,15 +448,78 @@ export function laminaDoCampo(
     // e a `margemAgua` desenha a linha d'água); só a faixa solta esmaece.
     alfa[i] = 1 - peso;
   }
+  const entre: number[] = [], fracao: number[] = [], niveis: number[] = [], extras = new Map<number, number>();
+  /** O vértice em que a aresta de `i` a `j` cruza a borda, do lado de `i`: na água dele. */
+  const naBorda = (i: number, j: number): number => {
+    const chave = i * total + j;
+    let k = extras.get(chave);
+    if (k === undefined) {
+      const q = cortes[(queda![i] || queda![j]) - 1];
+      extras.set(chave, k = total + fracao.length);
+      entre.push(i, j);
+      fracao.push(alem![i] / (alem![i] - alem![j]));
+      niveis.push((comNivel[i] ? pos[i * 3 + 1] : (alem![i] < 0 ? q.topo : q.baixo) + 0.008));
+    }
+    return k;
+  };
+  const triangulo = (a: number, b: number, d: number): void => {
+    if (!(molhado[a] || molhado[b] || molhado[d]) || !(alfa[a] + alfa[b] + alfa[d] > 0)) return;
+    const v = [a, b, d];
+    if (!alem || !v.some((i) => alem[i] < 0) || !v.some((i) => alem[i] > 0) || v.some((i) => alem[i] === 0)) {
+      indices.push(a, b, d);
+      return;
+    }
+    // R48: a borda passa por dentro: um pedaço no nível de cima, outro no do poço.
+    for (const s of [-1, 1]) {
+      const p: number[] = [];
+      for (let k = 0; k < 3; k++) {
+        const i = v[k], j = v[(k + 1) % 3], dentro = alem[i] * s > 0;
+        if (dentro) p.push(i);
+        if (dentro !== alem[j] * s > 0) p.push(dentro ? naBorda(i, j) : naBorda(j, i));
+      }
+      if (!p.some((i) => i < total && comNivel[i])) continue;
+      for (let k = 1; k + 1 < p.length; k++) indices.push(p[0], p[k], p[k + 1]);
+    }
+  };
   for (let z = 0; z < nz; z++) for (let x = 0; x < nx; x++) {
     const a = z * lado + x, b = a + 1, s = a + lado, d = s + 1;
-    if ((molhado[a] || molhado[d] || molhado[b]) && (alfa[a] + alfa[d] + alfa[b] > 0)) indices.push(a, d, b);
-    if ((molhado[a] || molhado[s] || molhado[d]) && (alfa[a] + alfa[s] + alfa[d] > 0)) indices.push(a, s, d);
+    triangulo(a, d, b);
+    triangulo(a, s, d);
   }
   if (!indices.length) return null;
   // O mesmo tipo que o `setIndex(number[])` do three escolheria.
   const idx = total > 65535 ? new Uint32Array(indices) : new Uint16Array(indices);
   const anel = new Float32Array(total);
   for (let i = 0; i < total; i++) anel[i] = molhado[i];
-  return { pos, comNivel, mistura, alfa, prof, fluxo, turvo, anel, lado, indices: idx };
+  const l: LaminaAgua = { pos, comNivel, mistura, alfa, prof, fluxo, turvo, anel, lado, indices: idx };
+  if (!fracao.length) return l;
+  // Os do corte levam a água do vértice do lado deles; só o lugar e o anel mudam pelo caminho.
+  const n = fracao.length, corte = { entre: Uint32Array.from(entre), fracao: Float32Array.from(fracao) };
+  l.pos = comOsDoCorte(pos, 3, corte);
+  l.anel = comOsDoCorte(anel, 1, corte);
+  const copia = <T extends Float32Array | Float64Array | Uint8Array>(de: T, para: T, canais: number): T => {
+    para.set(de);
+    for (let k = 0; k < n; k++) para.set(de.subarray(entre[k * 2] * canais, (entre[k * 2] + 1) * canais), (total + k) * canais);
+    return para;
+  };
+  l.comNivel = copia(comNivel, new Uint8Array(total + n), 1).fill(1, total);
+  l.mistura = copia(mistura, new Float64Array(total + n), 1);
+  l.alfa = copia(alfa, new Float32Array(total + n), 1);
+  l.prof = copia(prof, new Float32Array(total + n), 1);
+  l.fluxo = copia(fluxo, new Float32Array((total + n) * 4), 4);
+  l.turvo = copia(turvo, new Float32Array(total + n), 1);
+  for (let k = 0; k < n; k++) l.pos[(total + k) * 3 + 1] = niveis[k];
+  l.corte = corte;
+  return l;
+}
+
+/** R48: o atributo da treliça `de` com os vértices do corte no fim, interpolados. */
+export function comOsDoCorte(de: Float32Array, canais: number, corte: NonNullable<LaminaAgua['corte']>): Float32Array {
+  const n = corte.fracao.length, res = new Float32Array(de.length + n * canais);
+  res.set(de);
+  for (let k = 0; k < n; k++) for (let c = 0; c < canais; c++) {
+    const a = de[corte.entre[k * 2] * canais + c], b = de[corte.entre[k * 2 + 1] * canais + c];
+    res[de.length + k * canais + c] = a + (b - a) * corte.fracao[k];
+  }
+  return res;
 }
