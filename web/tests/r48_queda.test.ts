@@ -64,10 +64,10 @@ describe.each(SEMENTES)('R48: a cachoeira a prumo (semente %i)', (s) => {
     expect(fundos / medidas).toBeGreaterThan(0.85);
   });
 
-  it('a média tem de 2 a 4 degraus, um de cada lado, que saem da parede e ficam entre a borda e o poço; a pequena cai inteira', () => {
+  it('a média tem de 2 a 4 degraus, um de cada lado, que saem da parede e ficam entre a borda e o poço; a pequena e a coluna caem inteiras', () => {
     for (const q of quedasDaMontanha(s)) {
       const d = degrausDaQueda(q, s);
-      if (q.alto < COM_DEGRAUS) { expect(d).toHaveLength(0); continue; }
+      if (q.alto < COM_DEGRAUS || q.aperta) { expect(d).toHaveLength(0); continue; }
       expect(d.length).toBeGreaterThan(1);
       expect(d.length).toBeLessThan(5);
       d.forEach((e, i) => {
@@ -88,7 +88,7 @@ describe.each(SEMENTES)('R48: a cachoeira a prumo (semente %i)', (s) => {
       const t = tracoDaQueda(q, s);
       if (!t) continue;
       feitas++;
-      expect(t.fios).toHaveLength(q.alto >= COM_DEGRAUS ? 3 : 1);
+      expect(t.fios).toHaveLength(q.aperta ? 2 : q.alto >= COM_DEGRAUS ? 3 : 1);
       for (const f of t.fios) {
         f.pontos.forEach((p, i) => {
           if (i) expect(p.y).toBeLessThanOrEqual(f.pontos[i - 1].y + 1e-9);
@@ -106,6 +106,40 @@ describe.each(SEMENTES)('R48: a cachoeira a prumo (semente %i)', (s) => {
     expect(noPoco / fios).toBeGreaterThan(0.85);
     // As do ensaio tinham 24 mil.
     expect(piorQueda).toBeLessThan(1600);
+  });
+
+  it('onde o rio passa apertado a queda é uma coluna: estreita, inteira, entre rochas mais altas que a água, com o meio livre', () => {
+    const todas = quedasDaMontanha(s), colunas = todas.filter((q) => q.aperta);
+    expect(colunas.length).toBeGreaterThan(4);
+    // Continua sendo a exceção: a maioria é a de sempre.
+    expect(colunas.length / todas.length).toBeLessThan(0.4);
+    for (const q of todas) if (!q.aperta && q.alto > 2) expect(q.meia[0]).toBeGreaterThan(0.85);
+    let ladeadas = 0;
+    for (const q of colunas) {
+      expect(q.alto).toBeGreaterThanOrEqual(2);
+      expect(q.meia[0]).toBeLessThan(1.05);
+      const t = tracoDaQueda(q, s)!;
+      expect(t.aperta).toBe(true);
+      expect(t.fios[0].pontos[0].meia).toBeLessThanOrEqual(q.meia[0]);
+      // Uma batida só: a do fio no poço. O véu não faz outra.
+      expect(t.batidas.filter((b) => b.noPoco).length).toBeLessThanOrEqual(1);
+      const alto = (ao: number, lado: number): number => pedraEm(...pontoDaQueda(q, ao, lado), s, LONGE_DO_RELEVO).alto;
+      // As rochas apertam a água, sem a fechar: em cada seção dela sobra passagem.
+      for (const ao of [-1.4, -1, -0.6, -0.3]) {
+        let livre = 0, molhado = 0;
+        for (let d = -1.6; d <= 1.6; d += 0.1) {
+          const n = nivel(...pontoDaQueda(q, ao, d));
+          if (n === null || n < q.topo - 0.3) continue;
+          molhado++;
+          if (alto(ao, d) < n) livre++;
+        }
+        if (molhado) expect(livre / molhado, `passagem em ${q.linha[0]} a ${ao}`).toBeGreaterThan(0.35);
+      }
+      const lados = [-1, 1].filter((e) => [0.5, 0.8, 1.1, 1.4].some((d) => alto(-0.2, e * (q.meia[0] + d)) > q.topo + 0.1));
+      if (lados.length === 2) ladeadas++;
+    }
+    // A trilha e a travessia às vezes tiram uma das rochas.
+    expect(ladeadas / colunas.length).toBeGreaterThan(0.7);
   });
 
   it('nenhuma ponte nem pedra de travessia fica na queda', () => {

@@ -19,6 +19,8 @@ export interface Batida { x: number; y: number; z: number; meia: number; forca: 
 export interface TracoDaQueda {
   /** O meio da água na borda, para onde ela vai (unitário) e a meia largura (u) dela. */
   borda: { x: number; z: number; dx: number; dz: number; meia: number };
+  /** A água sai apertada entre as rochas (`passaApertado`): na borda ela não recua dos lados. */
+  aperta: boolean;
   topo: number;
   baixo: number;
   fios: FioDaQueda[];
@@ -46,13 +48,15 @@ export function tracoDaQueda(q: Cachoeira, semente: number): TracoDaQueda | null
   const topo = nivel(-0.1, 0) ?? nivel(-0.35, 0), baixo = nivel(1.4, 0) ?? nivel(2, 0);
   if (topo === null || baixo === null || topo - baixo < 0.5) return null;
   const lado = (s: number): number => { let w = 0; while (w < MEIA_MAX && nivel(-0.3, s * (w + 0.1)) !== null) w += 0.1; return w; };
-  const wa = lado(-1), wb = lado(1), meio = (wb - wa) / 2, w = (wa + wb) / 2 - 0.05, alto = topo - baixo;
+  const wa = lado(-1), wb = lado(1), meio = (wb - wa) / 2, w = Math.min((wa + wb) / 2 - 0.05, q.aperta ? q.meia[0] : MEIA_MAX), alto = topo - baixo;
   const s0 = sal(S, semente), h = (k: number): number => hash2(Math.floor(bx * 8) + 131 * k, Math.floor(bz * 8), s0);
   const pedra = (ao: number, a: number, meia: number): number => Math.max(...[-0.6, 0, 0.6].map((v) => pedraEm(...em(ao, a + v * meia), semente, LONGE_DO_RELEVO).alto));
 
-  // A média abre-se em dois fios largos, um para cada lado dos degraus, e um fino; a pequena cai inteira.
-  const e = h(0) < 0.5 ? -1 : 1, partes = q.alto >= COM_DEGRAUS
-    ? [{ a: e * 0.36 * w, meia0: 0.4 * w, meia1: 0.46 * w, v0: 1.2, volume: 0.8 }, { a: -e * 0.64 * w, meia0: 0.33 * w, meia1: 0.37 * w, v0: 1.2, volume: 0.8 }, { a: -e * 0.2 * w, meia0: 0.15 * w, meia1: 0.2 * w, v0: 1.35, volume: 0.6 }]
+  // Onde o rio passa apertado, um fio só, grosso, que sai longe da pedra, e um véu mais aberto por fora dele. A média abre-se
+  // em dois fios largos, um para cada lado dos degraus, e um fino; a pequena cai inteira.
+  const e = h(0) < 0.5 ? -1 : 1, partes: { a: number; meia0: number; meia1: number; v0: number; volume: number; veu?: true }[] = q.aperta
+    ? [{ a: 0, meia0: w, meia1: 1.32 * w, v0: 1.9, volume: 1 }, { a: 0, meia0: 0.83 * w, meia1: 1.7 * w, v0: 2.15, volume: 1.2, veu: true }]
+    : q.alto >= COM_DEGRAUS ? [{ a: e * 0.36 * w, meia0: 0.4 * w, meia1: 0.46 * w, v0: 1.2, volume: 0.8 }, { a: -e * 0.64 * w, meia0: 0.33 * w, meia1: 0.37 * w, v0: 1.2, volume: 0.8 }, { a: -e * 0.2 * w, meia0: 0.15 * w, meia1: 0.2 * w, v0: 1.35, volume: 0.6 }]
     : [{ a: 0, meia0: w, meia1: 0.96 * w, v0: 1.25, volume: 0.35 + 0.1 * alto }];
   // Dali em diante, sobre uma pedra do rio, a água já não é da queda.
   const acaba = 3 + 0.35 * alto;
@@ -91,11 +95,11 @@ export function tracoDaQueda(q: Cachoeira, semente: number): TracoDaQueda | null
     ponha();
     const u = pontos[pontos.length - 1];
     fios.push({ pontos, volume: p.volume });
-    if (y > baixo + 0.25) continue;
-    batidas.push({ x: u.x, z: u.z, y: baixo, meia: p.meia1, forca: Math.min(1, partes.length > 1 ? 0.45 + 0.35 * p.meia1 : 0.28 + 0.13 * alto), noPoco: true });
+    if (y > baixo + 0.25 || p.veu) continue;
+    batidas.push({ x: u.x, z: u.z, y: baixo, meia: q.aperta ? 1.7 * w : p.meia1, forca: Math.min(1, q.aperta ? 0.72 + 0.04 * alto : partes.length > 1 ? 0.45 + 0.35 * p.meia1 : 0.28 + 0.13 * alto), noPoco: true });
   }
   const [x, z] = em(0, meio);
-  return { borda: { x, z, dx, dz, meia: w }, topo, baixo, fios, batidas };
+  return { borda: { x, z, dx, dz, meia: w }, aperta: q.aperta, topo, baixo, fios, batidas };
 }
 
 /** Uma queda pronta para o desenho: a esfera que a contém, a malha da água e os grãos (gotas e névoa). */
@@ -106,7 +110,7 @@ export interface QuedaPronta {
   normal: Float32Array;
   /** Por vértice: a folha é (de lado, s, u até a beira, parte caída); a espuma, (de lado, para fora, altura, u até a beira). */
   dado: Float32Array;
-  /** Por vértice: o que ele é (`LENCOL`, `SOLEIRA` ou `ESPUMA`), o volume ou a força, e se corre na pedra. */
+  /** Por vértice: o que ele é (`LENCOL`, `SOLEIRA` ou `ESPUMA`), o volume, a força ou, na soleira, 1 se a água sai apertada, e se corre na pedra. */
   tipo: Float32Array;
   indices: Uint16Array;
   /** Por grão, `CANAIS_GRAO`: onde nasce, sorteio; para onde vai (x, z), quanto sobe (u/s) e o tamanho (u; negativo, névoa). */
@@ -142,7 +146,7 @@ export function malhaDaQueda(t: TracoDaQueda, semente: number): QuedaPronta {
     pos.push(bx + dx * ao + lx * v * meia, t.topo + 0.03 - desce, bz + dz * ao + lz * v * meia);
     normal.push(dx * desce * 3, 1, dz * desce * 3);
     dado.push(v * meia + sal0, (ao - LARGA) / 1.25, meia * (1 - Math.abs(v)), 0);
-    tipo.push(SOLEIRA, 0, 1);
+    tipo.push(SOLEIRA, t.aperta ? 1 : 0, 1);
   });
   for (const f of t.fios) {
     const n = colunasDe(f.pontos[0].meia), meia0 = f.pontos[0].meia, sal1 = 40 * acaso();

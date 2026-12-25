@@ -7,7 +7,7 @@ import { distAoSegmento } from '../rng';
 import { hipot } from '../vec';
 import { sal } from './campo';
 import { FECHA } from './formacoes_montanha';
-import { AGUA_NO_RAIO, BORDA_DA_QUEDA, MENOR_CACHOEIRA, aguaEm, baciasDescritasNaArea, type Rio } from './hidrografia';
+import { AGUA_NO_RAIO, BORDA_DA_QUEDA, MENOR_CACHOEIRA, aguaEm, baciasDescritasNaArea, passaApertado, type Rio } from './hidrografia';
 import { MONTANHA, RAIO_MACICO, chaveDoMundo, primeiraMontanha } from './montanha';
 import { baseJogo } from './relevo';
 import { clamp01, ruidoValor, smoothstep } from './ruido';
@@ -21,6 +21,8 @@ export interface Cachoeira {
   /** Quanto (u) a água cai, e o nível (u) de cima. */
   alto: number;
   topo: number;
+  /** O rio passa apertado entre as rochas (`passaApertado`): a queda é uma coluna. */
+  aperta: boolean;
   rio: Rio;
 }
 
@@ -67,7 +69,7 @@ function quedasDe(r: Rio, semente: number): Cachoeira[] {
       andou += Math.hypot(linha[k][0] - linha[k - 1][0], linha[k][1] - linha[k - 1][1]);
     }
     // Onde outro rio já baixou a água não há degrau: nada cai ali.
-    if (linha.length > 1 && caiDeFato(linha, alto, r.niveis[i], semente)) lista.push({ linha, meia, alto, topo: r.niveis[i], rio: r });
+    if (linha.length > 1 && caiDeFato(linha, alto, r.niveis[i], semente)) lista.push({ linha, meia, alto, topo: r.niveis[i], aperta: passaApertado(r.raios[i] * AGUA_NO_RAIO, alto), rio: r });
   }
   return lista;
 }

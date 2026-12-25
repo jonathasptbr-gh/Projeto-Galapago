@@ -34,9 +34,10 @@ export const VERSAO_SAVE = 2;
  * 10 (2026-12-25): o leito desce manso da beira, e a lâmina não acaba no ar;
  * na montanha, blocos de pedra e trilhas perto da água mudam de lugar.
  * 11 (2026-12-25): na corredeira da montanha há mais pedra no meio da água.
+ * 12 (2026-12-25): a queda alta em rio estreito passa apertada entre rochas.
  * Edições de outro gerador não batem com o chão: quem carrega as descarta.
  */
-export const VERSAO_GERADOR = 11;
+export const VERSAO_GERADOR = 12;
 
 export type TipoEdicao = 'escavado' | 'arvore_removida';
 

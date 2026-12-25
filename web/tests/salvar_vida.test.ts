@@ -139,7 +139,7 @@ describe('E5c — salvar a vida', () => {
   });
 
   it('LR3: subir a versão do gerador larga as crateras antigas e devolve a vida inteira', () => {
-    expect(VERSAO_GERADOR).toBe(11);
+    expect(VERSAO_GERADOR).toBe(12);
     const guardado = new Map([
       [CHAVE_VIDA, serializarVida(salvar(vidaVivida()))],
       ['galapago-save-42', serializarSave(criarSave(42, [3, 4], {}, 2, [{ x: 3, z: 4, raio: 2, altura: -0.5 }]))],
