@@ -7,6 +7,7 @@
  */
 import type { Plano } from '../rocha_gasta';
 import { type V3, ponto, soma, unit, mul, cruz } from '../v3';
+import { hipot3 } from '../vec';
 import { hash2 } from './ruido';
 
 /**
@@ -77,7 +78,7 @@ export function planosDoBloco(f: Forma, p: Pose): Plano[] {
   const lado: V3 = [p.dz, 0, -p.dx], cima: V3 = [-p.dx * sd, cd, -p.dz * sd], frente: V3 = [p.dx * cd, sd, p.dz * cd];
   const ex = soma(mul(lado, ct), mul(cima, st)), ey = soma(mul(cima, ct), mul(lado, -st)), o: V3 = [p.x, p.y, p.z];
   const leva = (n: V3, d: number, a: number, b: number, c: number): Plano => {
-    const v = soma(soma(mul(ex, n[0] / a), mul(ey, n[1] / b)), mul(frente, n[2] / c)), l = Math.hypot(...v), u = mul(v, 1 / l);
+    const v = soma(soma(mul(ex, n[0] / a), mul(ey, n[1] / b)), mul(frente, n[2] / c)), l = hipot3(v[0], v[1], v[2]), u = mul(v, 1 / l);
     return { n: u, d: d / l + ponto(u, o) };
   };
   return [...f.planos.map((q) => leva(q.n, q.d, p.largo, p.alto, p.fundo)), leva([0, -1, 0], p.desce, 1, 1, 1)];
@@ -105,8 +106,14 @@ const VEZES = 4;
  */
 export function assentar(f: Forma, p: Pose, chao: (x: number, z: number) => number, endireita = true): { planos: Plano[]; alcance: number } {
   for (let t = 0; ; t++) {
-    const planos = planosDoBloco(f, p), meio: V3 = [p.x, p.y - p.desce / 2, p.z], falta = faceDoPlano(planos, planos.length - 1, meio, 24).reduce((m, { p: v }) => Math.max(m, v[1] - chao(v[0], v[2]) + ENTERRADO), 0);
-    if (falta <= 0 || t === VEZES) return { planos, alcance: Math.sqrt(facesDoBloco(planos, meio, 24).reduce((m, c) => c.reduce((q, { p: v }) => Math.max(q, (v[0] - p.x) ** 2 + (v[2] - p.z) ** 2), m), 0)) };
+    const planos = planosDoBloco(f, p), meio: V3 = [p.x, p.y - p.desce / 2, p.z];
+    let falta = 0;
+    for (let j = 0, n = cortarFace(planos, planos.length - 1, meio, 24); j < n; j++) falta = Math.max(falta, face[4 * j + 1] - chao(face[4 * j], face[4 * j + 2]) + ENTERRADO);
+    if (falta <= 0 || t === VEZES) {
+      let longe = 0;
+      for (let i = 0; i < planos.length; i++) for (let j = 0, n = cortarFace(planos, i, meio, 24); j < n; j++) longe = Math.max(longe, (face[4 * j] - p.x) ** 2 + (face[4 * j + 2] - p.z) ** 2);
+      return { planos, alcance: Math.sqrt(longe) };
+    }
     p.desce += falta;
     if (endireita) p.deita *= 0.6;
   }
@@ -125,33 +132,54 @@ export function dentroDoBloco(planos: readonly Plano[], p: V3, piso = -Infinity)
 /** Um canto de uma face, com a face do outro lado da aresta que sai dele. */
 interface Canto { p: V3; viz: number }
 
-/** De que lado do plano (positivo: fora) está cada canto da face que se corta. */
+/** De que lado do plano (positivo: fora) está cada canto da face que se corta; e a face que se corta e a que sai do corte: `x, y, z` e o vizinho de cada canto. */
 const fora = new Float64Array(64);
+let face = new Float64Array(256), cortada = new Float64Array(256);
 
-/** A face do plano `i`, com o vizinho de cada aresta; vazia se os outros planos a tiram toda. O quadrado de partida tem `lado` u e centro em `o`. */
-function faceDoPlano(planos: readonly Plano[], i: number, o: V3, lado: number): Canto[] {
+/** Põe em `face` a face do plano `i`, com o vizinho de cada aresta, e devolve quantos cantos ela tem; 0 se os outros planos a tiram toda. O quadrado de partida tem `lado` u e centro em `o`. */
+function cortarFace(planos: readonly Plano[], i: number, o: V3, lado: number): number {
   const { n, d } = planos[i], u = unit(cruz(n, Math.abs(n[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0])), w = cruz(n, u), m = soma(o, mul(n, d - ponto(n, o)));
-  let f: Canto[] = [[1, 1], [-1, 1], [-1, -1], [1, -1]].map(([a, b]) => ({ p: soma(m, soma(mul(u, a * lado), mul(w, b * lado))), viz: -1 }));
-  for (let k = 0; k < planos.length && f.length; k++) {
+  let q = 4;
+  for (let j = 0; j < 4; j++) {
+    const a = (j === 0 || j === 3 ? 1 : -1) * lado, b = (j < 2 ? 1 : -1) * lado;
+    for (let e = 0; e < 3; e++) face[4 * j + e] = m[e] + (u[e] * a + w[e] * b);
+    face[4 * j + 3] = -1;
+  }
+  for (let k = 0; k < planos.length && q; k++) {
     if (k === i) continue;
-    const q = planos[k], [a, b, c] = q.n;
+    const { n: [a, b, c], d: e } = planos[k];
     let corta = false;
-    for (let j = 0; j < f.length; j++) { const { p } = f[j]; if ((fora[j] = a * p[0] + b * p[1] + c * p[2] - q.d) > 0) corta = true; }
+    for (let j = 0; j < q; j++) if ((fora[j] = a * face[4 * j] + b * face[4 * j + 1] + c * face[4 * j + 2] - e) > 0) corta = true;
     if (!corta) continue;
-    const nova: Canto[] = [];
-    for (let j = 0; j < f.length; j++) {
-      const l = (j + 1) % f.length;
-      if (fora[j] <= 0) nova.push(f[j]);
+    let s = 0;
+    for (let j = 0; j < q; j++) {
+      const l = (j + 1) % q, x = face[4 * j], y = face[4 * j + 1], z = face[4 * j + 2];
+      if (fora[j] <= 0) { cortada[s++] = x; cortada[s++] = y; cortada[s++] = z; cortada[s++] = face[4 * j + 3]; }
       if (fora[j] > 0 !== fora[l] > 0) {
-        const { p } = f[j], { p: v } = f[l], t = fora[j] / (fora[j] - fora[l]);
-        nova.push({ p: [p[0] + (v[0] - p[0]) * t, p[1] + (v[1] - p[1]) * t, p[2] + (v[2] - p[2]) * t], viz: fora[j] <= 0 ? k : f[j].viz });
+        const t = fora[j] / (fora[j] - fora[l]);
+        cortada[s++] = x + (face[4 * l] - x) * t;
+        cortada[s++] = y + (face[4 * l + 1] - y) * t;
+        cortada[s++] = z + (face[4 * l + 2] - z) * t;
+        cortada[s++] = fora[j] <= 0 ? k : face[4 * j + 3];
       }
     }
-    f = nova;
+    [face, cortada] = [cortada, face];
+    q = s / 4;
   }
-  f = f.filter((c, j) => { const b = f[(j + 1) % f.length].p; return Math.hypot(b[0] - c.p[0], b[1] - c.p[1], b[2] - c.p[2]) > 1e-4; });
-  return f.length > 2 ? f : [];
+  // Sai o canto colado no seguinte.
+  let ficam = 0;
+  for (let j = 0; j < q; j++) {
+    const l = (j + 1) % q;
+    if (!(hipot3(face[4 * l] - face[4 * j], face[4 * l + 1] - face[4 * j + 1], face[4 * l + 2] - face[4 * j + 2]) > 1e-4)) continue;
+    for (let e = 0; e < 4; e++) cortada[4 * ficam + e] = face[4 * j + e];
+    ficam++;
+  }
+  [face, cortada] = [cortada, face];
+  return ficam > 2 ? ficam : 0;
 }
 
 /** As faces do bloco, uma por plano. */
-export const facesDoBloco = (planos: readonly Plano[], o: V3, lado: number): Canto[][] => planos.map((_, i) => faceDoPlano(planos, i, o, lado));
+export const facesDoBloco = (planos: readonly Plano[], o: V3, lado: number): Canto[][] => planos.map((_, i) => {
+  const n = cortarFace(planos, i, o, lado);
+  return Array.from({ length: n }, (_, j) => ({ p: [face[4 * j], face[4 * j + 1], face[4 * j + 2]] as V3, viz: face[4 * j + 3] }));
+});

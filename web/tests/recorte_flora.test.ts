@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { cortarFloraNaTela, estadoRecorteFlora, raioDeRecorte, registrarRecorteFlora, restaurarRecorteFlora, SelecaoInstancias } from '../src/recorte_flora';
+import { cortarFloraNaTela, estadoRecorteFlora, raioDeRecorte, registrarRecorteFlora } from '../src/recorte_flora';
+import { restaurarTrocas, SelecaoInstancias } from '../src/recorte_instancias';
 
 /** Planos da vista no formato do recorte (6 × nx, ny, nz, d). */
 function planosDe(cam: THREE.Camera): Float32Array {
@@ -118,7 +119,7 @@ describe('recorte da flora por instância na tela (lote 9b)', () => {
     // O objeto segue com a matriz, a cor e a esfera originais.
     expect(malha.instanceMatrix.count).toBe(n);
     // O passe de sombra / o fim do desenho devolvem.
-    restaurarRecorteFlora();
+    restaurarTrocas();
     expect(malha.geometry).toBe(geo);
     expect(malha.count).toBe(n);
 
@@ -131,7 +132,7 @@ describe('recorte da flora por instância na tela (lote 9b)', () => {
     const j2 = Array.from({ length: malha.count }, (_, j) => (im2.array as Float32Array)[j * 16 + 12]).indexOf(meio);
     expect(j2).toBeGreaterThanOrEqual(0);
     expect((im2.array as Float32Array)[j2 * 16]).toBe(0.5);
-    restaurarRecorteFlora();
+    restaurarTrocas();
 
     // Câmera que vê a fileira inteira: sem troca.
     cam.position.set(100, 5, 400);

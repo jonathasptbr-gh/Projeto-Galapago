@@ -295,16 +295,23 @@ describe('água A1 — distância à margem nos chunks (semente 42, lago do iní
     expect(geometriaAguaInterior(a)!.getAttribute('profAgua').count).toBe(lado * lado);
   });
 
-  it('DO1: o chão seco e longe da montanha não paga a beira nem a rocha: cinco leituras de textura', () => {
+  it('DO1: o chão seco e longe da montanha não paga a beira, a rocha nem a parede de terra: quatro leituras de textura e uma mancha', () => {
     const mat = new THREE.MeshLambertMaterial();
     criarChao(mat, superficieJson);
     comBiomasRelevo(mat);
     const f = compilar(mat).fragmentShader;
     const cor = f.slice(f.indexOf('float leitoMarca'), f.indexOf('diffuseColor.rgb = corBioma;'));
     const { fora, blocos } = semOsCondicionais(cor);
-    expect(blocos).toBe(2);
-    // Os dois ruídos da borda, os dois tons do bioma e o torrão do barranco.
-    expect(fora.match(/texture2D\(/g)).toHaveLength(5);
+    // A parede de terra, a beira e a montanha.
+    expect(blocos).toBe(3);
+    // Os dois ruídos da borda e os dois tons do bioma.
+    expect(fora.match(/texture2D\(/g)).toHaveLength(4);
+    // A mancha quente e fria e o ruído largo valem para o fragmento inteiro, uma conta de cada.
+    expect(f.split('float estiloQuente(vec2 xz)')[1].match(/estiloQuente\(/g)).toHaveLength(1);
+    expect(f).not.toContain('vChaoXZ * 0.045');
+    // Cada desvio entra onde o peso com que o bloco se mistura não é zero.
+    for (const peso of ['btOnde', 'ondePraia', 'laje', 'dentroAgua']) expect(cor).toContain(`if (NO_QUADRADO(${peso}) > 0.0) {`);
+    for (const mistura of ['pesoFino.y), btOnde);', 'corPraia, ondePraia);', 'corLaje, laje * naLaje);', 'corLeito, dentroAgua);']) expect(cor).toContain(mistura);
     expect(fora).not.toContain('rochaDaMontanha(');
     expect(cor).toContain('rochaDaMontanha(');
   });

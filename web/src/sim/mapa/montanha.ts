@@ -13,6 +13,7 @@ import { baciaEm, sitioBacia, PASSO_BACIA } from './bacia';
 import { SERRA_DO_CLIMA, sal } from './campo';
 import { MARGEM_FIRME, MARGEM_NO_CHAO, RELEVO_NOVO } from './relevo_opcao';
 import { clamp01, hash2, ruidoValor, smoothstep, fbm } from './ruido';
+import { hipot } from '../vec';
 
 /** A montanha, fixa em todo mundo. */
 export const MONTANHA = {
@@ -71,7 +72,7 @@ function encontroDeDivisores(a: [number, number], b: [number, number], c: [numbe
   const b2 = bx * bx + bz * bz, c2 = cx * cx + cz * cz;
   const ux = (cz * b2 - bz * c2) / d, uz = (bx * c2 - cx * b2) / d;
   const x = a[0] + ux, z = a[1] + uz;
-  return baciaEm(x, z, semente).f1 >= Math.hypot(ux, uz) - 1e-6 ? [x, z] : null;
+  return baciaEm(x, z, semente).f1 >= hipot(ux, uz) - 1e-6 ? [x, z] : null;
 }
 
 /** O disco da montanha não encosta em nenhuma das bacias em volta do início? */
@@ -87,7 +88,7 @@ function longeDoInicio(x: number, z: number, gx0: number, gz0: number, semente: 
   for (let gz = gz0 - ANEL_INICIO; gz <= gz0 + ANEL_INICIO; gz++) {
     for (let gx = gx0 - ANEL_INICIO; gx <= gx0 + ANEL_INICIO; gx++) {
       const [sx, sz] = sitioBacia(gx, gz, semente);
-      if (Math.hypot(sx - x, sz - z) < RAIO_MACICO + FOLGA_INICIO) return false;
+      if (hipot(sx - x, sz - z) < RAIO_MACICO + FOLGA_INICIO) return false;
     }
   }
   return true;
@@ -137,7 +138,7 @@ function criar(semente: number): Macico {
           for (let j = i + 1; j < viz.length; j++) {
             const p = encontroDeDivisores(a, viz[i], viz[j], semente);
             if (!p) continue;
-            const d = Math.hypot(p[0], p[1]);
+            const d = hipot(p[0], p[1]);
             if (d < perto && longeDoInicio(p[0], p[1], gx0, gz0, semente)) {
               perto = d;
               lugar = p;
@@ -211,7 +212,7 @@ export function somaDaMontanha(x: number, z: number, semente: number): number {
 /** A vaga com a conta de `(x, z)`; −1 fora do maciço. */
 function vagaDe(x: number, z: number, semente: number): number {
   const m = primeiraMontanha(semente);
-  const r = Math.hypot(x - m.x, z - m.z);
+  const r = hipot(x - m.x, z - m.z);
   if (r >= RAIO_MACICO) return -1;
   if (semente !== sementeDasVagas) {
     vagas.fill(Number.NaN);
@@ -232,12 +233,12 @@ function calcularSoma(m: Macico, r: number, x: number, z: number, semente: numbe
   // O contorno entortado: nada no cume (fica onde foi posto) nem no pé (a borda é exata).
   const torce = 44 * smoothstep(0, 90, r) * (1 - smoothstep(RAIO_MACICO * 0.7, RAIO_MACICO, r));
   const px = x + torce * (fbm(x / 85, z / 85, st, 2) - 0.5), pz = z + torce * (fbm(x / 85 + 41, z / 85 + 17, st, 2) - 0.5);
-  const rr = Math.hypot(px - m.x, pz - m.z);
+  const rr = hipot(px - m.x, pz - m.z);
   const sope = ALTURA_SOPE * clamp01((RAIO_MACICO - rr) / (RAIO_MACICO - RAIO_NUCLEO)) ** 1.7;
   let nucleo = 0;
   for (const c of m.cumes) {
     const cx = px - c.x, cz = pz - c.z;
-    const rc = Math.hypot(cx, cz);
+    const rc = hipot(cx, cz);
     let ro = 0;
     for (let i = 0; i < c.faces.length; i += 2) ro = Math.max(ro, cx * c.faces[i] + cz * c.faces[i + 1]);
     // Nem com o sulco mais fundo o ponto entra na pirâmide: nada a somar.
@@ -269,7 +270,7 @@ const RIO_DE_MONTANHA: readonly [number, number] = [361, 471];
 export function pesoDaMontanha(x: number, z: number, semente: number): number {
   if (!MONTANHA.ligada) return 0;
   const m = primeiraMontanha(semente);
-  return 1 - smoothstep(RIO_DE_MONTANHA[0], RIO_DE_MONTANHA[1], Math.hypot(x - m.x, z - m.z));
+  return 1 - smoothstep(RIO_DE_MONTANHA[0], RIO_DE_MONTANHA[1], hipot(x - m.x, z - m.z));
 }
 
 /** Altura (u) do chão a partir da qual nenhuma árvore nasce na montanha; antes dela já rareiam (`flora_montanha`). */
@@ -284,7 +285,7 @@ const BARRANCO_SEM_PLANTA = Math.tan((40 * Math.PI) / 180);
 export function encostaSemPlanta(x: number, z: number, semente: number, chao: (x: number, z: number) => number): boolean {
   const limite = pesoDaMontanha(x, z, semente) > 0 ? ENCOSTA_SEM_PLANTA : RELEVO_NOVO.ligada ? BARRANCO_SEM_PLANTA : Infinity;
   return limite < Infinity
-    && Math.hypot(chao(x + 0.5, z) - chao(x - 0.5, z), chao(x, z + 0.5) - chao(x, z - 0.5)) > limite;
+    && hipot(chao(x + 0.5, z) - chao(x - 0.5, z), chao(x, z + 0.5) - chao(x, z - 0.5)) > limite;
 }
 
 /**

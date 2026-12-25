@@ -14,11 +14,18 @@ import { clamp01, smoothstep } from '../rng';
 
 export { clamp01, smoothstep };
 
+const HASH_X = 374761393;
+const HASH_Z = 668265263;
+const HASH_SAL = 1442695041;
+/** O fim do hash: espalha os bits e devolve 0..1. */
+function misturar(soma: number): number {
+  const h = Math.imul(soma ^ (soma >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+
 /** Hash inteiro 2D em 0..1. Aceita coordenadas negativas (`Math.imul`/`|0`). */
 export function hash2(x: number, z: number, salt: number): number {
-  let h = Math.imul(x, 374761393) + Math.imul(z, 668265263) + Math.imul(salt, 1442695041);
-  h = Math.imul(h ^ (h >>> 13), 1274126177);
-  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+  return misturar((Math.imul(x, HASH_X) + Math.imul(z, HASH_Z) + Math.imul(salt, HASH_SAL)) | 0);
 }
 
 /** Curva quíntica 6t⁵ − 15t⁴ + 10t³ (primeira e segunda derivada zero). */
@@ -32,10 +39,12 @@ export function ruidoValor(x: number, z: number, salt: number): number {
   const z0 = Math.floor(z);
   const fx = quintico(x - x0);
   const fz = quintico(z - z0);
-  const a = hash2(x0, z0, salt);
-  const b = hash2(x0 + 1, z0, salt);
-  const c = hash2(x0, z0 + 1, salt);
-  const d = hash2(x0 + 1, z0 + 1, salt);
+  // `hash2` dos quatro cantos: o vizinho só soma a constante do eixo dele (a conta é módulo 2³²).
+  const h = (Math.imul(x0, HASH_X) + Math.imul(z0, HASH_Z) + Math.imul(salt, HASH_SAL)) | 0;
+  const a = misturar(h);
+  const b = misturar((h + HASH_X) | 0);
+  const c = misturar((h + HASH_Z) | 0);
+  const d = misturar((h + HASH_X + HASH_Z) | 0);
   const cima = a + (b - a) * fx;
   const baixo = c + (d - c) * fx;
   return cima + (baixo - cima) * fz;

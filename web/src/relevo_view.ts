@@ -95,6 +95,58 @@ function bordaUniforme([a, b]: [number, number]): [number, number] {
   return [inicio, Math.min(1, inicio + 1e-3)];
 }
 
+/**
+ * O maior G que a lama da beira (`relevoLamaBeira`) alcança num triângulo, com
+ * os ruídos no extremo a favor dela; recebe o maior e o menor valor dos três vértices.
+ */
+export function tetoDaLamaDaBeira(beiraMax: number, beiraMin: number, causaMax: number, alturaMin: number, microMax: number): number {
+  // Seco, ou sob a água além do micro-relevo (que só mexe abaixo de 1,6).
+  if (beiraMax < 0.001 || beiraMin >= 1.6) return 0;
+  if (alturaMin - microMax >= 0.12 + 0.06 + 0.08) return 0;
+  return smoothstep(0.32, 0.55, causaMax + 0.15 + 0.2) * 0.85;
+}
+
+/**
+ * Põe na frente do índice os triângulos em que a lama da beira pode aparecer e
+ * devolve quantos índices são. Sem neve nem chuva na janela, a casca só desenha
+ * esses: nos outros ela descartaria todo pixel.
+ */
+export function lamaDaBeiraNaFrente(geo: THREE.BufferGeometry, bordaL: readonly [number, number]): number {
+  const idx = geo.index, beira = geo.getAttribute('beiraAgua'), margem = geo.getAttribute('margemAgua'), viva = geo.getAttribute('beiraViva');
+  if (!idx) return Infinity;
+  if (!beira || !margem || !viva) return 0;
+  // Folga: a comparação é com a conta em 32 bits da GPU.
+  const minimo = bordaL[0] - BORDA_RUIDO - 1e-3;
+  const frente: number[] = [], resto: number[] = [];
+  for (let o = 0; o < idx.count; o += 3) {
+    let beiraMax = 0, beiraMin = Infinity, causaMax = -Infinity, alturaMin = Infinity, microMax = 0;
+    for (let k = 0; k < 3; k++) {
+      const v = idx.getX(o + k), b = beira.getX(v);
+      beiraMax = Math.max(beiraMax, b);
+      beiraMin = Math.min(beiraMin, b);
+      causaMax = Math.max(causaMax, margem.getY(v));
+      alturaMin = Math.min(alturaMin, margem.getX(v));
+      microMax = Math.max(microMax, viva.getZ(v));
+    }
+    const lado = tetoDaLamaDaBeira(beiraMax, beiraMin, causaMax, alturaMin, microMax) > minimo ? frente : resto;
+    lado.push(idx.getX(o), idx.getX(o + 1), idx.getX(o + 2));
+  }
+  if (frente.length && resto.length) {
+    (idx.array as Uint16Array).set(frente);
+    (idx.array as Uint16Array).set(resto, frente.length);
+    idx.needsUpdate = true;
+  }
+  return frente.length;
+}
+
+/** Por conjunto de uniforms do chão (o mesmo splat): a casca pode aparecer fora da beira? */
+const FORA_DA_BEIRA = new WeakMap<ChaoUniforms, { pode: boolean }>();
+function foraDaBeira(chao: ChaoUniforms): { pode: boolean } {
+  let e = FORA_DA_BEIRA.get(chao);
+  if (!e) FORA_DA_BEIRA.set(chao, (e = { pode: true }));
+  return e;
+}
+
 /** A duplicação: mesma geometria, mesmas matrizes, material próprio. */
 function duplicar(
   fonte: THREE.Mesh | THREE.InstancedMesh,
@@ -207,6 +259,14 @@ vec2 relevoBeiraViva(vec4 viva, vec2 xz, float beira, float altura) {
 }
 `;
 
+/**
+ * DO1: o quanto de `x` (≥ 0) há no pixel ou nos vizinhos do quadrado 2×2 dele.
+ * Num `if`, garante que onde o bloco conta os vizinhos também entram: a textura
+ * lida lá dentro tem as derivadas (o nível de detalhe) de sempre. Sobram, na
+ * borda, alguns pixels por tela com poucos níveis de diferença (medido).
+ */
+export const NO_QUADRADO = '#define NO_QUADRADO(x) ((x) + abs(dFdx(x)) + abs(dFdy(x)))\n';
+
 const VERTICE_DECL = `uniform sampler2D tSplat;
 uniform sampler2D tDetalhe;
 attribute float beiraAgua;
@@ -291,7 +351,7 @@ const VERTICE_CODIGO = `#include <begin_vertex>
         transformed.y += max(relevoAltura - relevoVala + relevoTorrao, 0.0) / relevoEscalaY;
       }`;
 
-const FRAGMENTO_DECL = `uniform sampler2D tSplat;
+const FRAGMENTO_DECL = `${NO_QUADRADO}uniform sampler2D tSplat;
 uniform sampler2D tDetalhe;
 uniform vec2 uChaoOrigem;
 uniform vec2 uChaoTam;
@@ -331,8 +391,12 @@ const FRAGMENTO_DESCARTE = `#include <clipping_planes_fragment>
       vec4 relevoSp = texture2D(tSplat, relevoUv);
       // A8c: a lama da beira, a mesma conta do vértice, no fragmento.
       vec2 relevoBA = relevoBeiraViva(vRelevoViva, vRelevoXZ, vRelevoBeira, vRelevoAltura);
-      float relevoBeiraL = relevoLamaBeira(relevoBA.x, relevoBA.y, vRelevoCausa,
-        texture2D(tDetalhe, vRelevoXZ * 0.033 + vec2(0.71, 0.13)).r, lamaBordaRuido(tDetalhe, vRelevoXZ));
+      // Longe da beira (e sob a água funda) a lama dela é zero: nada a ler.
+      float relevoBeiraL = 0.0, relevoBaixo = 0.0;
+      if (NO_QUADRADO(vRelevoBeira) >= 0.001 && relevoBA.x - abs(dFdx(relevoBA.x)) - abs(dFdy(relevoBA.x)) <= 1.2)
+        relevoBeiraL = relevoLamaBeira(relevoBA.x, relevoBA.y, vRelevoCausa,
+          texture2D(tDetalhe, vRelevoXZ * 0.033 + vec2(0.71, 0.13)).r, lamaBordaRuido(tDetalhe, vRelevoXZ));
+      if (NO_QUADRADO(relevoBeiraL) > 0.0) relevoBaixo = texture2D(tDetalhe, vRelevoXZ * 0.45 + vec2(0.61, 0.07)).r;
       relevoSp.g = max(relevoSp.g, relevoBeiraL);
       float relevoGrao = texture2D(tDetalhe, vRelevoXZ * uRelevoGrao).r;
       float relevoRuido = (relevoGrao - 0.5) * 2.0 * uRelevoBordaRuido;
@@ -345,7 +409,7 @@ const FRAGMENTO_DESCARTE = `#include <clipping_planes_fragment>
       float relevoCobreT = smoothstep(uRelevoTrilhaBorda.x + relevoRuidoT, uRelevoTrilhaBorda.y + relevoRuidoT, relevoSp.a) * relevoCobreN;
       if (vRelevoUp < 0.55 || (relevoCobreN + relevoCobreL < 0.02)) discard;
       // P1: a marca da pata só existe onde a casca é lama (não na neve).
-      vec2 relevoPegadaRG = pegadaEm(vRelevoXZ) * relevoCobreL;
+      vec2 relevoPegadaRG = relevoCobreL > 0.0 ? pegadaEm(vRelevoXZ) * relevoCobreL : vec2(0.0);
       float relevoPegada = relevoPegadaRG.x;
       float relevoRebordo = relevoPegadaRG.y;`;
 
@@ -358,7 +422,7 @@ const FRAGMENTO_DESCARTE = `#include <clipping_planes_fragment>
 const FRAGMENTO_NORMAL = `#include <normal_fragment_begin>
       normal = normalize(normal + vec3(dFdx(relevoGrao), dFdy(relevoGrao), 0.0) * uRelevoBump);
       // A8c: torrões e poças rasas na lama da beira (onda de ~0,5 u).
-      float relevoTorraoF = texture2D(tDetalhe, vRelevoXZ * 0.45 + vec2(0.61, 0.07)).r * relevoBeiraL * relevoCobreL *
+      float relevoTorraoF = relevoBaixo * relevoBeiraL * relevoCobreL *
         smoothstep(0.3, 0.8, relevoBeiraL);
       normal = normalize(normal + vec3(dFdx(relevoTorraoF), dFdy(relevoTorraoF), 0.0) * 2.2);
       float relevoTrilha = relevoCobreT * relevoSp.a;
@@ -394,7 +458,6 @@ const FRAGMENTO_COR = `#include <color_fragment>
       vec3 relevoCorLama = mix(uRelevoCorLama, relevoCorBeira, smoothstep(0.0, 0.25, relevoBeiraL)) * (0.8 + 0.4 * relevoGrao);
       // A8c: na beira, os baixos dos torrões ficam mais escuros (água junta),
       // só no miolo (CB2: na borda o escurecido lia como contorno).
-      float relevoBaixo = texture2D(tDetalhe, vRelevoXZ * 0.45 + vec2(0.61, 0.07)).r;
       relevoCorLama *= mix(1.0, 0.72 + 0.4 * smoothstep(0.25, 0.65, relevoBaixo), relevoBeiraL * relevoMiolo);
       // A lama da queimada é cinza molhada: a mancha do chão (chao_view)
       // segue por cima dela, mais escura.
@@ -493,7 +556,9 @@ export function criarMaterialRelevo(
   // chama isto a cada subida do splat; o material só sai da lista depois de
   // compilado uma vez, para a primeira neve não esperar um programa novo.
   const atualizarCasca = (textura: Uint8Array): void => {
-    mat.visible = !compilado || cascaPodeAparecer(textura, bordaN, bordaL, BORDA_RUIDO);
+    const pode = cascaPodeAparecer(textura, bordaN, bordaL, BORDA_RUIDO);
+    foraDaBeira(chao).pode = pode;
+    mat.visible = !compilado || pode;
   };
   mat.userData.atualizarCasca = atualizarCasca;
   return mat;
@@ -543,5 +608,12 @@ export function criarRelevo(
   nuvens?: NuvensUniforms,
   material?: THREE.Material
 ): Relevo {
-  return { mesh: duplicar(fonte, material ?? criarMaterialRelevo(chao, cfg, nuvens)) };
+  const mesh = duplicar(fonte, material ?? criarMaterialRelevo(chao, cfg, nuvens));
+  const geo = mesh.geometry, daBeira = lamaDaBeiraNaFrente(geo, bordaUniforme(volumeDe(cfg).lama_borda)), estado = foraDaBeira(chao);
+  // A geometria é a do chão: o corte vale só durante o desenho da casca.
+  if (daBeira < (geo.index?.count ?? 0)) {
+    mesh.onBeforeRender = () => { if (!estado.pode) geo.drawRange.count = daBeira; };
+    mesh.onAfterRender = () => { geo.drawRange.count = Infinity; };
+  }
+  return { mesh };
 }

@@ -26,14 +26,14 @@ describe('esquecerBacias', () => {
     const quente = trocarMemoriaHidro();
     trocarMemoriaHidro(quente);
     const antes = [...quente.caches.get(chaveDoMundo(s))!.values()];
-    expect(antes.length).toBeGreaterThanOrEqual(9);
+    expect(antes.length).toBeGreaterThan(0);
     esquecerBacias();
-    // O mesmo ponto: as nove bacias em volta são descritas de novo.
+    // O mesmo ponto: as bacias que o alcançam são todas descritas de novo.
     aguaEm(10, 20, s, baseJogo);
     const fria = trocarMemoriaHidro();
     trocarMemoriaHidro(fria);
     const depois = [...(fria.caches.get(chaveDoMundo(s))?.values() ?? [])];
-    expect(depois).toHaveLength(9);
+    expect(depois).toHaveLength(antes.length);
     for (const b of depois) expect(antes).not.toContain(b);
   });
 });
