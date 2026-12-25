@@ -7,6 +7,7 @@ import {
   estadoRecorte,
   ligarRecorteDeChunks,
   restaurarChunks,
+  volumeDeRecorte,
 } from '../src/recorte_chunks';
 
 /** L3.2: recorte hierárquico por chunk, só para a câmera principal. */
@@ -191,6 +192,46 @@ describe('recorte hierárquico por chunk', () => {
     chao.updateMatrix();
     confere();
     expect(listaDoThree(cena, cam).has(chao)).toBe(true);
+  });
+
+  it('com tudo congelado, como no jogo, a matriz não se confere, e o resto que muda ainda refaz a caixa', () => {
+    const { cena, chunks } = janela(23);
+    // O chão andou e a cena congelou depois de desenhada uma vez, na ordem do jogo.
+    cena.traverse((o) => { o.matrixAutoUpdate = false; });
+    const r = sorteio(9);
+    const confere = (cam: THREE.Camera): Set<THREE.Object3D> => {
+      cena.updateMatrixWorld();
+      const antes = listaDoThree(cena, cam);
+      cortarChunks(chunks, cam);
+      const depois = listaDoThree(cena, cam);
+      restaurarChunks();
+      expect(mesmoConjunto(antes, depois)).toBe(true);
+      return antes;
+    };
+    for (let n = 0; n < 100; n++) confere(camera(r() * 80, r() * 80, r() * 6.3, 8 + r() * 8));
+    const cam = camera(8, 8, 0.4, 8), refeitas = estadoRecorte.refeitas;
+    confere(cam);
+    expect(estadoRecorte.refeitas).toBe(refeitas);
+    const longe = chunks.children.find((c) => c.name === 'chunk:4,4')!;
+    // Flora: a esfera muda no lugar e, depois, troca de objeto.
+    const arvores = longe.children[1].children[0] as THREE.InstancedMesh;
+    const antiga = arvores.boundingSphere!.clone();
+    arvores.boundingSphere!.set(new THREE.Vector3(8, 0, 8), 2);
+    expect(confere(cam).has(arvores)).toBe(true);
+    arvores.boundingSphere = antiga;
+    expect(confere(cam).has(arvores)).toBe(false);
+    arvores.boundingSphere = new THREE.Sphere(new THREE.Vector3(8, 0, 8), 2);
+    expect(confere(cam).has(arvores)).toBe(true);
+    // Grama: a caixa declarada cresce (a altura do estilo, a estação).
+    const terceiro = chunks.children.find((c) => c.name === 'chunk:4,3')!, grama = terceiro.children[2] as THREE.InstancedMesh;
+    volumeDeRecorte(grama)!.caixa().min.set(0, -0.2, 0);
+    expect(confere(cam).has(grama)).toBe(true);
+    // Frutos: a malha escondida que aparece.
+    const outro = chunks.children.find((c) => c.name === 'chunk:3,4')!, escondida = outro.children.find((c) => c.name === 'escondida') as THREE.Mesh;
+    escondida.geometry = escondida.geometry.clone();
+    escondida.geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(8 - 52, 0, 8 - 68), 1);
+    escondida.visible = true;
+    expect(confere(cam).has(escondida)).toBe(true);
   });
 
   it('não corta o chunk com luz, sem frustumCulled ou com malha visível sem esfera', () => {

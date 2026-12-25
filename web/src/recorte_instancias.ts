@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { novoTipo } from './percurso_cena';
 import { copiarDaOriginal, ehInstancia } from './sombra_indexada';
 
 /*
@@ -131,6 +132,34 @@ export class SelecaoInstancias {
     this.k = k;
     this.valida = true;
     return true;
+  }
+}
+
+/** Os planos da vista de uma câmera, refeitos só quando ela muda. */
+export class PlanosDaVista {
+  /** 6 × nx, ny, nz, d, em mundo, normais para dentro. Em dupla: a cena está em unidades de mundo, até ~10⁵ da origem. */
+  readonly planos = new Float64Array(24);
+  /** Sobe a cada mudança da vista: o que se testou vale só na geração em que foi testado. */
+  geracao = 0;
+  private readonly antes = new Float64Array(16).fill(Number.NaN);
+  private readonly pv = new THREE.Matrix4();
+  private readonly vista = new THREE.Frustum();
+
+  atualizar(camera: THREE.Camera): void {
+    const pe = this.pv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).elements;
+    let parada = true;
+    for (let i = 0; i < 16; i++) if (pe[i] !== this.antes[i]) { parada = false; break; }
+    if (parada) return;
+    this.geracao++;
+    this.antes.set(pe);
+    this.vista.setFromProjectionMatrix(this.pv, camera.coordinateSystem, (camera as { reversedDepth?: boolean }).reversedDepth);
+    for (let i = 0; i < 6; i++) {
+      const pl = this.vista.planes[i];
+      this.planos[i * 4] = pl.normal.x;
+      this.planos[i * 4 + 1] = pl.normal.y;
+      this.planos[i * 4 + 2] = pl.normal.z;
+      this.planos[i * 4 + 3] = pl.constant;
+    }
   }
 }
 
@@ -293,42 +322,32 @@ export function esquecerTrocas(): void {
   _nTrocas = 0;
 }
 
-/** Algum ancestral escondido, ou a malha fora de `cena`? */
-export function foraDoPercurso(o: THREE.Object3D, cena: THREE.Object3D): boolean {
-  if (!o.visible) return true;
-  let p = o.parent;
-  for (; p !== null; p = p.parent) {
-    if (!p.visible) return true;
-    if (p === cena) return false;
-  }
-  return true;
-}
+/**
+ * As malhas registradas de um recorte. O laço do quadro as acha pelo ramo delas (`percurso_cena`, por `tipo`): a
+ * malha se registra antes de entrar na cena e sai sozinha no `dispose`, que deixa `vivo` falso.
+ */
+export class RegistroDeRecorte<R extends { vivo: boolean; soltar(): void }> {
+  private readonly malhas = new Map<THREE.Object3D, R>();
+  readonly tipo = novoTipo((o) => this.malhas.get(o) ?? null);
 
-/** As malhas registradas de um recorte (lista, para o laço do quadro não alocar); a malha sai sozinha no `dispose`. */
-export class RegistroDeRecorte<R extends { malha: THREE.InstancedMesh; soltar(): void }> {
-  readonly lista: R[] = [];
-  private readonly lugar = new Map<THREE.InstancedMesh, number>();
+  get quantas(): number {
+    return this.malhas.size;
+  }
 
   registrar(malha: THREE.InstancedMesh, criar: () => R): void {
-    if (this.lugar.has(malha)) return;
-    this.lugar.set(malha, this.lista.length);
-    this.lista.push(criar());
+    if (this.malhas.has(malha)) return;
+    this.malhas.set(malha, criar());
     malha.addEventListener('dispose', this.aoDescartar);
   }
 
   private readonly aoDescartar = (ev: { target: unknown }): void => {
     const m = ev.target as THREE.InstancedMesh;
     m.removeEventListener('dispose', this.aoDescartar);
-    const i = this.lugar.get(m);
-    if (i === undefined) return;
+    const r = this.malhas.get(m);
+    if (r === undefined) return;
     restaurarTrocas();
-    this.lista[i].soltar();
-    // Tira da lista trocando pela última.
-    const ultima = this.lista.pop()!;
-    if (ultima.malha !== m) {
-      this.lista[i] = ultima;
-      this.lugar.set(ultima.malha, i);
-    }
-    this.lugar.delete(m);
+    r.vivo = false;
+    r.soltar();
+    this.malhas.delete(m);
   };
 }

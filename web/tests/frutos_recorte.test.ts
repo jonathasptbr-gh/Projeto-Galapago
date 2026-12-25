@@ -37,7 +37,7 @@ describe('recorte dos frutos pela vista (lote 6)', () => {
     cam.up.set(0, 0, -1);
     cam.lookAt(2, 0, 0);
     cam.updateMatrixWorld();
-    recortarFrutos(cam);
+    recortarFrutos(chunk, cam);
     const n = malha.count;
     expect(n).toBeGreaterThan(0);
     expect(n).toBeLessThan(todos);
@@ -52,9 +52,38 @@ describe('recorte dos frutos pela vista (lote 6)', () => {
     const xs = Array.from({ length: n }, (_, j) => malha.instanceMatrix.array[j * 16 + 12]);
     expect(xs).toEqual(esperados.map((i) => fonte[i * 16 + 12]));
     // Nada mudou: não sobe de novo.
-    const subidas = estadoRecorteFrutos.subidas;
-    recortarFrutos(cam);
+    let subidas = estadoRecorteFrutos.subidas;
+    recortarFrutos(chunk, cam);
     expect(estadoRecorteFrutos.subidas).toBe(subidas);
+    expect(estadoRecorteFrutos.naVista).toBe(n);
+    // DS27: com a câmera parada, o que muda nos frutos recorta de novo: refeitos (comido, queda, fogo, estação)…
+    const desenhados = (): number[] => Array.from({ length: malha.count }, (_, j) => malha.instanceMatrix.array[j * 16 + 12]);
+    const aqui = desenhados();
+    (camada as unknown as { atualizar(f: number): void }).atualizar(fracao);
+    expect(malha.count).toBe(todos);
+    recortarFrutos(chunk, cam);
+    expect(desenhados()).toEqual(aqui);
+    // … ou o chunk em outro lugar.
+    chunk.position.x = 400;
+    chunk.updateMatrixWorld(true);
+    recortarFrutos(chunk, cam);
+    expect(malha.count).toBe(0);
+    expect(malha.visible).toBe(false);
+    chunk.position.x = 0;
+    chunk.updateMatrixWorld(true);
+    recortarFrutos(chunk, cam);
+    expect(desenhados()).toEqual(aqui);
+    // A câmera anda: a escolha é a da vista nova; o chunk escondido fica como estava.
+    cam.position.x = 40;
+    cam.updateMatrixWorld();
+    chunk.visible = false;
+    subidas = estadoRecorteFrutos.subidas;
+    recortarFrutos(chunk, cam);
+    expect(estadoRecorteFrutos.subidas).toBe(subidas);
+    chunk.visible = true;
+    recortarFrutos(chunk, cam);
+    expect(Math.min(...desenhados())).toBeGreaterThan(25);
+    expect(malha.count).toBeGreaterThan(0);
     camada.descartar();
   });
 });

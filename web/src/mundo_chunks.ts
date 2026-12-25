@@ -149,6 +149,7 @@ import estiloJson from '../../dados/estilo.json';
 import { lerEstilo } from './estilo';
 import { configurarEstiloChao } from './estilo_chao';
 import { congelarFixo } from './matrizes_fixas';
+import { dividirEmRamos } from './percurso_cena';
 import { GradeDoChao } from './sombra_altura';
 import type { ChaoDaSombra } from './sombra_tela';
 import { chaveDoBloco, criarBlocosDaSombra, type GerenteBlocosSombra } from './sombra_blocos';
@@ -1423,6 +1424,7 @@ export async function construirCenaJanela(
   const chunksGrupo = new THREE.Group();
   chunksGrupo.name = 'chunks';
   congelarFixo(chunksGrupo);
+  dividirEmRamos(chunksGrupo);
   conteudo.add(chunksGrupo);
   // AC13: a sombra da faixa que entra aparece aos poucos e a da que sai se
   // apaga (os fantasmas: a flora que saiu, só no passe de sombra, por ~1 s).
