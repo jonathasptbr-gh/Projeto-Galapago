@@ -1212,9 +1212,9 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
   /**
    * A volta do remendo pela cena: a mesma ordem e a mesma conta do corte do
    * redesenho (`alcanca` na região do cache), escrevendo na assinatura quem vai
-   * ao mapa; junta os dinâmicos e os topos.
+   * ao mapa; junta os dinâmicos e os topos. Com `soAssinar`, sem topos nem alturas.
    */
-  const conferirCena = (): void => {
+  const conferirCena = (soAssinar = false): void => {
     for (const { o: no, dinamico } of lista) {
       if (dinamico) {
         _dinamicos.push(no);
@@ -1226,6 +1226,10 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
       // DS19: com a luz do redesenho, a mesma conta de quem entrou no mapa.
       if (malha.isMesh && !podeFazerSombra(malha, cache.dir)) continue;
       const a = naRegiao(malha);
+      if (soAssinar) {
+        if (a !== 0) cache.assinatura.malha(malha);
+        continue;
+      }
       let topo = a === -1 ? topoForaDoCorte(no) : _esfera.center.y + _esfera.radius;
       // A esfera de um chão largo fica muito acima dele: a caixa aperta o topo
       // (a região lida e a altura do atraso), só quando ela pode mudar algo.
@@ -1590,8 +1594,6 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
       }
       estadoCacheSombra.regiao = copiarRet(_regiaoEstado, g);
       cache.camMundo.copy(sol.shadow.camera.matrixWorld);
-      conf.yRef = Number.isFinite(corte.yChao) ? corte.yChao : chaoMaisBaixo();
-      conf.chao = fonteChao?.()?.caixas ?? null;
       assinarRegiao();
     }
     estadoCacheSombra.dinamicos = _dinamicos.length;
@@ -1704,16 +1706,15 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
   /**
    * AC2: escreve na assinatura do cache quem cai na região desenhada (a mesma
    * volta da conferência), sem comparar: depois do redesenho e das faixas.
-   * Os dinâmicos e os topos da conferência deste quadro ficam como estavam.
+   * Os dinâmicos e os topos da conferência deste quadro ficam como estavam: a altura de quem
+   * chegou agora se mede no quadro seguinte, que só remenda, e não no do redesenho (DS37).
    */
   const assinarRegiao = (): void => {
-    const nd = _dinamicos.length, topo = conf.topoTodos, h = conf.hMapa;
+    const nd = _dinamicos.length;
     cache.assinatura.comecar();
-    conferirCena();
+    conferirCena(true);
     cache.assinatura.terminar();
     _dinamicos.length = nd;
-    conf.topoTodos = topo;
-    conf.hMapa = h;
   };
 
   /** Desenha `f` com a luz e o alvo na pose do cache (o encaixe a refaz igual); a pose de agora volta depois. */

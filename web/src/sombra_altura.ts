@@ -111,26 +111,29 @@ interface Celulas { x0: number; z0: number; nx: number; nz: number; min: Float32
 function celulasDaMalha(geo: THREE.BufferGeometry, mundo: THREE.Matrix4): Celulas {
   const pos = geo.attributes.position, idx = geo.index;
   const p = new Float32Array(pos.count * 3);
+  // Lido direto onde dá: o acesso pelo atributo é o mais caro da conta.
+  const cru = pos instanceof THREE.BufferAttribute && pos.array instanceof Float32Array && pos.itemSize === 3 ? pos.array : null;
   let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
   const e = mundo.elements;
   for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+    const x = cru ? cru[i * 3] : pos.getX(i), y = cru ? cru[i * 3 + 1] : pos.getY(i), z = cru ? cru[i * 3 + 2] : pos.getZ(i);
     const wx = e[0] * x + e[4] * y + e[8] * z + e[12], wz = e[2] * x + e[6] * y + e[10] * z + e[14];
     p[i * 3] = wx;
     p[i * 3 + 1] = e[1] * x + e[5] * y + e[9] * z + e[13];
     p[i * 3 + 2] = wz;
     // Os limites saem do número guardado (32 bits): o arredondado não pode cair fora das células.
-    x0 = Math.min(x0, p[i * 3]);
-    x1 = Math.max(x1, p[i * 3]);
-    z0 = Math.min(z0, p[i * 3 + 2]);
-    z1 = Math.max(z1, p[i * 3 + 2]);
+    const px = p[i * 3], pz = p[i * 3 + 2];
+    if (px < x0) x0 = px;
+    if (px > x1) x1 = px;
+    if (pz < z0) z0 = pz;
+    if (pz > z1) z1 = pz;
   }
   const cx0 = Math.floor(x0 / CELULA_ALTURA), cz0 = Math.floor(z0 / CELULA_ALTURA);
   const nx = pos.count ? Math.floor(x1 / CELULA_ALTURA) - cx0 + 1 : 0, nz = pos.count ? Math.floor(z1 / CELULA_ALTURA) - cz0 + 1 : 0;
   const min = new Float32Array(nx * nz).fill(Infinity), max = new Float32Array(nx * nz).fill(-Infinity);
-  const n = idx ? idx.count : pos.count;
+  const n = idx ? idx.count : pos.count, ix = idx?.array;
   for (let t = 0; t + 2 < n; t += 3) {
-    const a = (idx ? idx.getX(t) : t) * 3, b = (idx ? idx.getX(t + 1) : t + 1) * 3, c = (idx ? idx.getX(t + 2) : t + 2) * 3;
+    const a = (ix ? ix[t] : t) * 3, b = (ix ? ix[t + 1] : t + 1) * 3, c = (ix ? ix[t + 2] : t + 2) * 3;
     const y0 = Math.min(p[a + 1], p[b + 1], p[c + 1]), y1 = Math.max(p[a + 1], p[b + 1], p[c + 1]);
     const u0 = Math.floor(Math.min(p[a], p[b], p[c]) / CELULA_ALTURA) - cx0, u1 = Math.floor(Math.max(p[a], p[b], p[c]) / CELULA_ALTURA) - cx0;
     const v0 = Math.floor(Math.min(p[a + 2], p[b + 2], p[c + 2]) / CELULA_ALTURA) - cz0, v1 = Math.floor(Math.max(p[a + 2], p[b + 2], p[c + 2]) / CELULA_ALTURA) - cz0;
@@ -271,7 +274,8 @@ function pedacosDe(malha: THREE.Mesh, cortar: boolean): Float32Array {
       saida.push(c.min.x - d, c.min.z - d, c.max.x + d, c.max.z + d, c.max.y);
       continue;
     }
-    const g = celulasDaMalha(geo, _m);
+    // O chão já foi cortado para a grade, na mesma posição.
+    const g = malha.name === 'terreno_gerado' && !inst.isInstancedMesh ? celulasDoChao(malha) : celulasDaMalha(geo, _m);
     for (let z = 0; z < g.nz; z++) for (let x = 0; x < g.nx; x++) {
       const topo = g.max[z * g.nx + x];
       if (topo === -Infinity) continue;
@@ -290,6 +294,31 @@ export function comecarAlturas(): void {
   saldo = ORCAMENTO;
 }
 
+/** Uma medida nova da malha selada em `_selo`, ainda sem os pedaços. */
+function novaMedida(malha: THREE.Mesh): Medida {
+  const geo = malha.geometry;
+  if (geo.boundingBox === null) geo.computeBoundingBox();
+  const m: Medida = { selo: _selo.slice(), posicao: geo.attributes.position, curva: geo.attributes.aCurva, custo: custoDe(malha), pedacos: null, h: Infinity, dir: new THREE.Vector3(), versao: -1 };
+  medidas.set(malha, m);
+  return m;
+}
+const vale = (m: Medida, geo: THREE.BufferGeometry): boolean => m.posicao === geo.attributes.position && m.curva === geo.attributes.aCurva && seloIgual(m.selo);
+const cabeCortar = (m: Medida): boolean => m.custo > 0 && m.custo <= ORCAMENTO;
+
+/**
+ * DS37: corta a malha de um chunk ainda escondido, para o quadro da troca só descer os raios. O chão
+ * também entra aqui, para a grade dele. A malha que mudar depois se mede de novo no passe, como sempre.
+ */
+export function adiantarMedida(malha: THREE.Mesh): void {
+  const geo = malha.geometry;
+  if (!geo.attributes.position) return;
+  malha.updateWorldMatrix(true, false);
+  if (malha.name === 'terreno_gerado') celulasDoChao(malha);
+  selar(malha);
+  const tem = medidas.get(malha), m = tem && vale(tem, geo) ? tem : novaMedida(malha);
+  m.pedacos ??= pedacosDe(malha, cabeCortar(m));
+}
+
 /**
  * A altura (u) entre o topo da malha (cada pedaço dela + a folga) e o chão onde
  * a sombra cai, nunca mais que `teto` (a da caixa, que vale enquanto a malha
@@ -302,18 +331,15 @@ export function alturaDaMalha(malha: THREE.Mesh, chao: GradeDoChao, dir: THREE.V
   if (!geo.attributes.position) return teto;
   selar(malha);
   let m = medidas.get(malha);
-  const curva = geo.attributes.aCurva;
-  const mesma = m !== undefined && m.posicao === geo.attributes.position && m.curva === curva && seloIgual(m.selo);
+  const mesma = m !== undefined && vale(m, geo);
   if (m && mesma && m.versao === chao.versao && !(andarDaSombra(m.dir, dir, Math.min(m.h, ALTURA_SEM_FIM)) > FOLGA_PEGADA)) return Math.min(teto, m.h);
   if (saldoPedacos <= 0) return teto;
   if (!m || !mesma) {
-    if (geo.boundingBox === null) geo.computeBoundingBox();
-    m = { selo: _selo.slice(), posicao: geo.attributes.position, curva, custo: custoDe(malha), pedacos: null, h: Infinity, dir: new THREE.Vector3(), versao: -1 };
-    medidas.set(malha, m);
+    m = novaMedida(malha);
     saldoPedacos -= Math.max(1, _selo[3]);
   }
   if (m.pedacos === null) {
-    const cortar = m.custo > 0 && m.custo <= ORCAMENTO;
+    const cortar = cabeCortar(m);
     if (cortar) {
       if (m.custo > saldo) return teto;
       saldo -= m.custo;

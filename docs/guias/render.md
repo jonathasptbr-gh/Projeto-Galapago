@@ -49,8 +49,7 @@ Arquivos: `nevoa_perto.ts`
 
 **Regra do operador:** aproximar deixa a imagem mais nítida, nunca mais enevoada. Na altura de partida nada muda.
 
-- O caminho na névoa baixa tem piso no pitch de partida (`NEVOA_PISO_SENO`): deitar a câmera não a engrossa.
-- A névoa da hora e a bruma caem até `FORCA_PERTO`, e a névoa da cena começa `EMPURRA_CENA_PERTO` mais longe.
+- O caminho na névoa baixa tem piso no pitch de partida (`NEVOA_PISO_SENO`): deitar a câmera não a engrossa. A névoa da hora e a bruma caem até `FORCA_PERTO`, e a névoa da cena começa `EMPURRA_CENA_PERTO` mais longe.
 - A neblina de verdade (chuva, tempestade, neblina, pântano) vale inteira de perto. Só o véu fraco de todo dia (`NEBLINA_FRACA_ATE`) alivia.
 
 ## Qualidade e modo
@@ -133,7 +132,8 @@ O mapa da ALTA tem a densidade de 4096 (regra do operador). **A caixa** ([`caixa
 
 **Mapa guardado** (`cacheSombra`, [`sombra_cache.ts`](../../web/src/sombra_cache.ts)): o mapa sem o lobo fica guardado e só o retângulo dele se redesenha (o remendo).
 
-- Redesenha quando muda a cena da região, a vista, um uniforme da profundidade ou o sol (`ATRASO_MAX_PX`). Parado, é o sol: a sombra de uma copa de 16 a 22 u anda ~25 px/s. A altura se mede por pedaço da malha contra o chão em células ([`sombra_altura.ts`](../../web/src/sombra_altura.ts)).
+- Redesenha quando muda a cena da região, a vista, um uniforme da profundidade ou o sol (`ATRASO_MAX_PX`). Parado, é o sol: a sombra de uma copa de 16 a 22 u anda ~25 px/s.
+- **Altura da sombra:** mede-se por pedaço da malha contra o chão em células ([`sombra_altura.ts`](../../web/src/sombra_altura.ts)); a do chunk se adianta na montagem dele (`adiantarMedida`), e o quadro do redesenho não mede nenhuma.
 - Sol baixo, relógio acelerado, uniforme andando ou sol que num quadro só passa do atraso: mapa inteiro todo quadro, sem conferir (o sol rápido se confere de novo a cada `SONDA_SOL` quadros). O redesenho que o sol pede, pela altura da última conferência, também sai sem conferir antes.
 - **Quem muda a sombra avisa:** uniforme novo num material de profundidade entra em `vigiarNaSombra`; troca que a cena não mostra chama `invalidarSombra`; o que se mexe todo quadro leva `userData.sombraDinamica` e vai pelo remendo.
 - O vento não entra na profundidade: a sombra da flora não balança. Com ele, o mapa guardado cairia todo quadro.

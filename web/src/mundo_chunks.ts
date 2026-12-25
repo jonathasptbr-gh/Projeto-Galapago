@@ -150,7 +150,8 @@ import estiloJson from '../../dados/estilo.json';
 import { lerEstilo } from './estilo';
 import { configurarEstiloChao } from './estilo_chao';
 import { congelarFixo, fecharRamo } from './matrizes_fixas';
-import { GradeDoChao } from './sombra_altura';
+import { GradeDoChao, adiantarMedida } from './sombra_altura';
+import { podeFazerSombra } from './sombra_chao';
 import type { ChaoDaSombra } from './sombra_tela';
 import { chaveDoBloco, criarBlocosDaSombra, type GerenteBlocosSombra } from './sombra_blocos';
 import { invalidarSombra } from './sombra_cache';
@@ -203,7 +204,9 @@ export const RETENCAO_CHUNKS = 1;
  * margem da água, malha do terreno e casca do relevo (L7: cada par em dois
  * jobs), lâmina d'água, flora, plantio e malhas da grama. Cada uma cabe num passo; o progresso da janela conta por elas.
  */
-const JOBS_POR_CHUNK = 9;
+const JOBS_POR_CHUNK = 10;
+/** A luz a pino: o declive do chão se mede uma vez e vale para qualquer sol. */
+const A_PRUMO = new THREE.Vector3(0, -1, 0);
 
 /**
  * L7: estimativa (ms) de cada job da montagem, média móvel do que ele levou
@@ -228,7 +231,7 @@ export interface PicoPasso {
 }
 
 /**
- * Medidor opcional de cada job da montagem de chunk (índice 0–8 em `NOMES_JOBS`, ms, chunk,
+ * Medidor opcional de cada job da montagem de chunk (índice 0–9 em `NOMES_JOBS`, ms, chunk,
  * se tinha os dados do Worker): a simulação de corrida (`bench/corrida_cpu`)
  * o liga para achar o job que estoura o orçamento. `null` no jogo.
  */
@@ -1504,6 +1507,15 @@ export async function construirCenaJanela(
     });
   };
 
+  /** As malhas do chunk que projetam sombra. */
+  const malhasComSombra = (raiz: THREE.Object3D): THREE.Mesh[] => {
+    const saida: THREE.Mesh[] = [];
+    raiz.traverse((o) => {
+      if ((o as THREE.Mesh).isMesh && o.castShadow) saida.push(o as THREE.Mesh);
+    });
+    return saida;
+  };
+
   /** Um chunk: terreno + casca, flora e grama, montados em etapas. */
   const criarChunk = (
     cx: number,
@@ -1770,8 +1782,19 @@ export async function construirCenaJanela(
         medicao.triangulosGrama = triangulosDoGrupo(grama.grupo);
         lote = null;
       },
+      // 4. DS37: as alturas que a sombra mede de cada malha, uma malha por vez: no quadro da troca, vinham todas juntas.
+      () => {
+        aMedir ??= malhasComSombra(grupoChunk);
+        const m = aMedir.pop();
+        if (m) {
+          adiantarMedida(m);
+          podeFazerSombra(m, A_PRUMO);
+        }
+        return aMedir.length > 0;
+      },
     ];
     let feitos = 0;
+    let aMedir: THREE.Mesh[] | null = null;
 
     const chunk: ChunkCena = {
       chave: chaveDe(cx, cz),
