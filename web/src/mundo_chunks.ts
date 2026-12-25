@@ -1317,13 +1317,6 @@ export async function construirCenaJanela(
   comBiomasRelevo(chaoMat);
   // AC5: mediump no fragmento do chão, por último na cadeia.
   comMediumpNoFragmento(chaoMat, MEDIUMP_CHAO);
-  // O chão desenha em `LessEqual` a cada desenho, mesmo depois de quem troca o
-  // `depthFunc` dos materiais (o censo de `visibilidade.ts` o põe em `Equal`).
-  const chaoAntes = chaoMat.onBeforeRender;
-  chaoMat.onBeforeRender = function (this: THREE.Material, ...args: Parameters<THREE.Material['onBeforeRender']>): void {
-    chaoMat.depthFunc = THREE.LessEqualDepth;
-    chaoAntes.apply(this, args);
-  };
   // Um sistema de grama para a cena inteira: materiais/geometrias/textura
   // compartilhados entre a janela atual e a preparada (o shift seguinte não
   // recompila programa nem reenvia textura).
