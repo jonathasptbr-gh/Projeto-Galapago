@@ -173,7 +173,7 @@
         },
         {
           "estacao": "outono",
-          "etapas": [ "grama", "vis-grama-recorte", "sombra", "vis-sombra-sem-plantas", "copas", "chao", "folhas-chao", "plantas", "chao-sem-folhas" ],
+          "etapas": [ "grama", "vis-grama-recorte", "sombra", "vis-sombra-sem-plantas", "copas", "chao", "folhas-chao", "plantas" ],
           "teto_s": 44,
           "blocos": 32
         }

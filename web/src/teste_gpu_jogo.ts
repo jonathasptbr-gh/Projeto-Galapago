@@ -6,7 +6,7 @@
  * AC17: cada item (etapa ou referência) só mede depois de todos os programas
  * da cena estarem prontos (`programasProntos`, `teste_gpu.ts`).
  *
- * Nada aqui troca programa WebGL: as etapas escondem objetos (`visible`),
+ * As etapas escondem objetos (`visible`), trocam programa (as `chao-sem-*` e algumas chaves),
  * mexem em uniforms, no tamanho do mapa de sombra, no `shadowMap.autoUpdate`,
  * em chaves `OTIM` e na resolução (`pipeline.setDpr`) — o que a troca de
  * QUALIDADE e os botões de teste já fazem. Cada `aplicar` guarda o valor de
@@ -228,8 +228,7 @@ function soltarMapasGuardados(): void {
 
 /**
  * AC16 (guia em `docs/guias/agua.md#opções-de-medição`): as partes da luz da água que ainda valem
- * medir, logo depois de `agua-luz` (que tira as três juntas). Negativo = o que
- * a parte custa; positivo = o que a candidata custaria a mais.
+ * medir, logo depois de `agua-luz` (que tira as três juntas).
  *
  * As das poças só entram com poças na tela (em céu limpo não mediam nada); as da
  * cena copiada, onde o perfil a usa.
@@ -287,9 +286,11 @@ function etapasDaAgua(ctx: ContextoTesteGpu): EtapaGpu[] {
       id: 'agua-copia',
       rotulo: 'água: cópia da cena e blocos do reflexo (a mesma imagem)',
       aplicar: () => {
-        const f = ctx.pipeline.fundoAgua, antes = f.copiado;
-        Object.defineProperty(f, 'copiado', { configurable: true, enumerable: true, get: () => true, set: () => {} });
-        return () => { Object.defineProperty(f, 'copiado', { configurable: true, enumerable: true, writable: true, value: antes }); };
+        const f = ctx.pipeline.fundoAgua, textura = f.textura;
+        let copiado = f.copiado;
+        // Girou a tela: a textura é outra, vazia, e a cópia volta a se fazer.
+        Object.defineProperty(f, 'copiado', { configurable: true, enumerable: true, get: () => copiado || f.textura === textura, set: (v: boolean) => { copiado = v; } });
+        return () => { Object.defineProperty(f, 'copiado', { configurable: true, enumerable: true, writable: true, value: copiado }); };
       },
     },
   ];

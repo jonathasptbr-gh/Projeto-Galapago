@@ -7,7 +7,7 @@ import { desenhar, semDesenho } from './sem_desenho.mjs';
 // imagem), e volta idêntico sem ela. Etapa que não muda nada mediria ruído e diria "de graça".
 const cfg = JSON.parse(readFileSync(new URL('../../dados/mapa_testes.json', import.meta.url), 'utf8'));
 // Cada estação em partes de até POR_TESTE etapas, para o CI as repartir entre os jobs.
-const POR_TESTE = 7;
+const POR_TESTE = 8;
 const casos = cfg.versoes.completo.gpu.flatMap(({ estacao, etapas }) => Array.from({ length: Math.ceil(etapas.length / POR_TESTE) }, (_, i) =>
   ({ estacao, parte: i + 1, etapas: etapas.slice(i * POR_TESTE, (i + 1) * POR_TESTE) })));
 for (const { estacao, parte, etapas } of casos) test(`MAPA DE TESTES: cada etapa da GPU em ${estacao} tira algo do quadro e devolve, parte ${parte}`, async ({ page }) => {

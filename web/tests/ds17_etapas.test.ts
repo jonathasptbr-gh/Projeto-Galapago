@@ -58,9 +58,12 @@ describe('DS17 — a refração e a cópia da cena', () => {
   });
 
   it('na etapa o quadro não a refaz, mesmo depois de a pipeline zerar a marca; no fim, volta a refazer', () => {
-    const fundoAgua = { copiado: false }, desfazer = etapa('agua-copia', new THREE.Scene(), { fundoAgua }).aplicar();
+    const fundoAgua = { copiado: false, textura: {} }, desfazer = etapa('agua-copia', new THREE.Scene(), { fundoAgua }).aplicar();
     fundoAgua.copiado = false;
     expect(fundoAgua.copiado).toBe(true);
+    // A tela girou no meio: a textura nova está vazia e se copia.
+    fundoAgua.textura = {};
+    expect(fundoAgua.copiado).toBe(false);
     desfazer();
     expect(fundoAgua.copiado).toBe(false);
     fundoAgua.copiado = true;

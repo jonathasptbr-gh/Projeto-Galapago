@@ -54,6 +54,9 @@ describe('TESTE DE GPU intercalado (lote 6)', () => {
     const r = calcularResultado(medidas(custo));
     expect(r.etapas[0]).toMatchObject({ dif_ms: 3, faixa_ms: [2, 5] });
     expect(textoResultado(r).join()).not.toContain('não conclusivo');
+    // O relógio salta no meio: a etapa que poupa 1 em cada par não vira custo nem sai da faixa.
+    const salto = medidas(Array(8).fill(1)).map((m) => ({ ...m, total: m.total.map((t) => t + (m.indice > 8 ? 20 : 0)) }));
+    expect(calcularResultado(salto).etapas[0]).toMatchObject({ dif_ms: 1, faixa_ms: [1, 1] });
     // Com menos pares nada se apara.
     const curto = calcularResultado(medidas([-15, 9, 3, 1]));
     expect(curto.etapas[0].faixa_ms).toEqual([-15, 9]);
