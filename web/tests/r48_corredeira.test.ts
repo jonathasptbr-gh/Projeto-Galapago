@@ -60,11 +60,10 @@ describe('R48: a corredeira na lâmina', () => {
         expect(f >= 0 && f <= 1).toBe(true);
         if (f <= 0) continue;
         const a = aguaFixaEm(l.pos[i * 3], l.pos[i * 3 + 2], s);
-        // Os vértices do corte da cachoeira levam a água do vizinho.
-        if (i < (l.corte ? l.anel.length - l.corte.fracao.length : l.anel.length)) {
-          expect(a?.tipo).toBe('rio');
-          expect(a!.declive).toBeGreaterThan(CORREDEIRA_INICIO);
-        }
+        // Os do corte da cachoeira não têm onda: a água que cai sai do nível liso.
+        if (l.corte) expect(i).toBeLessThan(l.anel.length - l.corte.fracao.length);
+        expect(a?.tipo).toBe('rio');
+        expect(a!.declive).toBeGreaterThan(CORREDEIRA_INICIO);
         com++;
       }
     }
@@ -150,7 +149,6 @@ describe('R48: a corredeira na lâmina', () => {
       }
       pedras += vistas.size;
     }
-    console.log('PEDRAS', pedras, livres);
     expect(pedras).toBeGreaterThanOrEqual(8);
     expect(livres / pedras).toBeGreaterThan(0.8);
   });
