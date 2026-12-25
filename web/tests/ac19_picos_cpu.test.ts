@@ -9,7 +9,7 @@ import { campoAguaDaJanela, origemDoSelo } from '../src/mundo_chunks';
 import { SEMENTE_MUNDO } from '../src/sim/mapa/campo';
 import { gerarJanela } from '../src/sim/mapa/janela';
 import {
-  CELULAS_POR_PEDACO_POCAS, INTERVALO_POCAS, LINHAS_POR_PEDACO_POCAS, criarPocas, geometriaPocas, obraGeometriaPocas,
+  CELULAS_POR_PEDACO_POCAS, IDADE_POCAS, LINHAS_POR_PEDACO_POCAS, criarPocas, geometriaPocas, obraGeometriaPocas,
 } from '../src/agua_relevo_view';
 import { chover } from '../src/sim/chuva_agua';
 import { SELO_RELEVO, aplicarEdicoes } from '../src/sim/mapa/edicao_relevo';
@@ -129,7 +129,8 @@ describe('AC19 — a obra das poças diante da cratera e do giro da câmera', ()
     const mesh = cena.getObjectByName('pocas_relevo') as THREE.Mesh;
     const g0 = mesh.geometry;
     andar();
-    pocas.atualizar(t.agua, t.mapa, INTERVALO_POCAS, A);
+    // A chuva deste passo muda pouco: quem começa a obra é a idade da malha.
+    pocas.atualizar(t.agua, t.mapa, IDADE_POCAS, A);
     for (let k = 0; k < 4; k++) { andar(); pocas.atualizar(t.agua, t.mapa, 1 / 60, A); }
     // A obra anda e a malha de antes segue à vista.
     expect(mesh.geometry).toBe(g0);

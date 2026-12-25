@@ -122,6 +122,51 @@ test('TESTE DE GPU: o botão abre o teste e cancela; tudo volta (0 bytes de dife
   expect(depois.dif).toBe(0);
 });
 
+test('TESTE DE GPU: girar a tela no meio para o teste, e o jogo fica com o alvo e a sombra da tela nova', async ({ page }) => {
+  const deitado = { width: 420, height: 240 }, em_pe = { width: 240, height: 420 };
+  const daTela = () => page.evaluate(() => {
+    const g = window.__GALAPAGO__, s = g.world.sun.shadow, c = s.camera;
+    return { largura: innerWidth, dpr: g.pipeline.dpr, alvo: g.pipeline.getSize(), mapa: [s.mapSize.x, s.mapSize.y], caixa: [c.left, c.right, c.top, c.bottom], otim: JSON.stringify(g.otim) };
+  });
+  const girar = async (tela) => {
+    // O `innerWidth` muda antes de o evento chegar ao jogo: espera o evento, que o jogo ouve primeiro.
+    await page.evaluate((w) => {
+      window.__girou = new Promise((r) => { window.addEventListener('resize', function ouvir() { if (innerWidth === w) { window.removeEventListener('resize', ouvir); r(); } }); });
+    }, tela.width);
+    await page.setViewportSize(tela);
+    await page.evaluate(() => window.__girou);
+    return daTela();
+  };
+  // Sem teste nenhum, o que o jogo usa de cada lado.
+  const sozinho = await girar(deitado);
+  const volta = await girar(em_pe);
+  expect(sozinho.mapa).not.toEqual(volta.mapa);
+  await page.evaluate(() => window.__GALAPAGO__.testeGpu.iniciar({ aquecerMs: 0, aquecerQuadros: 1, medirMs: 0, medirQuadros: 2, esperaMaxMs: 0, intercalado: null, rajada: 1 }, ['sombra-caixa']));
+  for (let k = 0; k < 80 && !(await page.evaluate(() => window.__GALAPAGO__.testeGpu.teste.itemAtual?.etapa)); k++) await page.clock.runFor(16);
+  expect(await page.evaluate(() => window.__GALAPAGO__.testeGpu.teste.itemAtual?.etapa?.id)).toBe('sombra-caixa');
+  const depois = await girar(deitado);
+  expect(await page.evaluate(() => [window.__GALAPAGO__.testeGpu.teste.estado, window.__GALAPAGO__.testeGpu.teste.motivo])).toEqual(['interrompido', 'a tela girou ou mudou de tamanho']);
+  expect(depois).toEqual(sozinho);
+});
+
+test('CARGA FIXA: desenha de verdade, a amostra não cria programa nem textura e devolve o alvo', async ({ page }) => {
+  const r = await page.evaluate(() => {
+    const g = window.__GALAPAGO__, c = g.testeGpu.carga, rd = g.pipeline.renderer, gl = rd.getContext();
+    const conta = () => [rd.info.programs.length, rd.info.memory.textures, rd.info.memory.geometries];
+    c.preparar();
+    const antes = conta(), alvo = rd.getRenderTarget();
+    c.amostra();
+    const depois = conta(), voltou = rd.getRenderTarget() === alvo;
+    const px = new Uint8Array(4 * 64 * 64);
+    rd.readRenderTargetPixels(c.pecas.alvos[c.lado], 0, 0, 64, 64, px);
+    return { antes, depois, voltou, tons: new Set(px).size, erro: gl.getError() };
+  });
+  expect(r.depois).toEqual(r.antes);
+  expect(r).toMatchObject({ voltou: true, erro: 0 });
+  // Cada pixel leu o ruído: nada de cor única.
+  expect(r.tons).toBeGreaterThan(20);
+});
+
 // Todas as etapas, um sexto em cada teste: uma a cada seis, na ordem do jogo.
 const PARTES = 6;
 for (let parte = 0; parte < PARTES; parte++) test(`TESTE DE GPU: o sexto ${parte + 1} das etapas roda, referência 3×, e restaura o jogo (0 bytes de diferença)`, async ({ page }) => {
