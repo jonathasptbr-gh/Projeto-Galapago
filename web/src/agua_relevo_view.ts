@@ -37,6 +37,7 @@ import { texturaDaCaustica } from './agua_caustica';
 import type { Pipeline } from './render';
 import { desenharEspelho, GLSL_ESPELHO, recomecarEspelho, uniformsDoEspelho } from './agua_espelho';
 import { corpoRefletido, desenharCorpoNaAgua, GLSL_CORPO_REFLETIDO } from './agua_reflexo_corpo';
+import { NO_QUADRADO } from './relevo_view';
 import { algumaComRaio, desenharRaioDaAgua, GLSL_GUARDAR_RAIO, GLSL_LER_RAIO, raioDaAgua, VERTICE_DO_RAIO } from './agua_raio_passe';
 import { GLSL_CORRENTEZA, LACO_OBSTACULOS, LACO_RASTRO, MAX_OBSTACULOS_AGUA, PEDRAS_DO_VERTICE } from './agua_correnteza';
 import { criarRastroNaTela, rastroNaTela } from './sim/agua_rastro';
@@ -112,6 +113,12 @@ const MODOS_REFLEXO: Readonly<Record<ModoReflexo, { passos: number; refino: numb
  * de raio. Acima disso é a borda de um objeto, não um acerto, e o refino para ali.
  */
 const SUBIDA_DO_ACERTO = 8;
+
+/**
+ * DS30: distância à margem (u) a partir da qual nem o recorte nem a espuma da beira existem: a espuma
+ * acaba a ~0,45 u da linha, e a linha recua no máximo `RECUO_MAX` mais 0,06 do ruído.
+ */
+const LONGE_DA_MARGEM = 0.75;
 
 /** O nome do material das lâminas que se veem. */
 const NOME_LAMINA = 'agua_contorno';
@@ -635,6 +642,9 @@ export function materialAguaRasa(
     aplicarPesoCheia(material);
   }
   material.onBeforeCompile = (shader) => {
+    // DS30: a lâmina não recebe a sombra do sol (`receiveShadow` falso): sem a conta, sai também o varying dela.
+    shader.vertexShader = `#undef USE_SHADOWMAP\n${shader.vertexShader}`;
+    shader.fragmentShader = `#undef USE_SHADOWMAP\n${shader.fragmentShader}`;
     Object.assign(shader.uniforms, luzAgua, uniformsBeira, {
       uAguaRasaAntiga: { value: paletaAntiga[0] },
       uAguaFundaAntiga: { value: paletaAntiga[1] },
@@ -704,7 +714,7 @@ varying float vBeiraRecuo;
       .replace(
         '#include <common>',
         `#include <common>
-varying vec2 vAguaXZ;
+${NO_QUADRADO}varying vec2 vAguaXZ;
 varying vec3 vAguaMundo;
 uniform float uAguaTempo;
 #ifdef BEIRA_VIVA
@@ -833,9 +843,8 @@ vec2 aguaRuidoGrad(vec2 p) {
   vec2 i = floor(p), f = fract(p);
   vec2 u = f * f * (3.0 - 2.0 * f);
   vec2 du = 6.0 * f * (1.0 - f);
-  float a = aguaHash(i), b = aguaHash(i + vec2(1.0, 0.0));
-  float c = aguaHash(i + vec2(0.0, 1.0)), d = aguaHash(i + vec2(1.0, 1.0));
-  return du * (vec2(b - a, c - a) + (a - b - c + d) * u.yx);
+  vec4 h = aguaCantos(i);
+  return du * (vec2(h.y - h.x, h.z - h.x) + (h.x - h.y - h.z + h.w) * u.yx);
 }
 // Cinco ondas direcionais (comprimentos 0,7–2,3 u, incomensuráveis) e duas
 // oitavas de ruído com domínio girado e deriva lenta, que quebram a
@@ -1032,45 +1041,60 @@ ${GLSL_ESPELHO}
     diffuseColor.rgb = mix(uAguaRasa, uAguaFunda, profCor);
     // A6: no pântano o corpo d'água é parado e turvo (lama em suspensão).
     diffuseColor.rgb = mix(diffuseColor.rgb, uAguaTurva, vTurvoAgua);
-    // Cristalino (A1): a margem é a linha onde o plano encontra o chão; um
-    // ruído largo e fraco só a ondula (A5c: o de 0,3 u em passo de ~1 u, que
-    // na escada não aparecia, partia a margem lisa em dentes a cada metro).
-    float nBeira = aguaRuido(vAguaXZ * 0.4);
-    float dMargem = vMargemAgua - (nBeira - 0.5) * 0.12;
+    float recorte = 1.0;
+    // DS30: longe da margem a água é inteira e sem espuma da beira, e a conta dela sai.
+    if (vMargemAgua < ${LONGE_DA_MARGEM.toFixed(2)}) {
+      // Cristalino (A1): a margem é a linha onde o plano encontra o chão; um
+      // ruído largo e fraco só a ondula (A5c: o de 0,3 u em passo de ~1 u, que
+      // na escada não aparecia, partia a margem lisa em dentes a cada metro).
+      float nBeira = aguaRuido(vAguaXZ * 0.4);
+      float dMargem = vMargemAgua - (nBeira - 0.5) * 0.12;
 #ifdef BEIRA_VIVA
-    // R7: a linha anda (ondulação − micro-relevo) ÷ inclinação — o mesmo campo
-    // do chão molhado (terreno_relevo_view). Terra adentro, o avanço tem
-    // teto no anel seco (interpolado, 0 na borda de fora da malha): a borda
-    // reta dos triângulos do anel nunca aparece (defeito do protótipo).
-    if (vMargemAgua < 1.2) {
-      float bvMicro = vBeiraViva.z * beiraForma(vAguaXZ, vBeiraViva.w);
-      float bvOnda = beiraOndulacao(vAguaXZ, vBeiraOnda, uBeiraTempo, vBeiraViva.y);
-      float bvAnda = beiraAnda(bvOnda - bvMicro, vBeiraViva.x);
-      // Água adentro, o recuo tem teto pela meia largura do fio
-      // (margem_chunk.tetoDoRecuo): o gargalo da garganta não se parte.
-      dMargem += min(max(bvAnda, -vBeiraRecuo), ${AVANCO_MAX_GLSL} * clamp(vBeiraAnel, 0.0, 1.0));
-    }
+      // R7: a linha anda (ondulação − micro-relevo) ÷ inclinação — o mesmo campo
+      // do chão molhado (terreno_relevo_view). Terra adentro, o avanço tem
+      // teto no anel seco (interpolado, 0 na borda de fora da malha): a borda
+      // reta dos triângulos do anel nunca aparece (defeito do protótipo).
+      {
+        float bvMicro = vBeiraViva.z * beiraForma(vAguaXZ, vBeiraViva.w);
+        float bvOnda = beiraOndulacao(vAguaXZ, vBeiraOnda, uBeiraTempo, vBeiraViva.y);
+        float bvAnda = beiraAnda(bvOnda - bvMicro, vBeiraViva.x);
+        // Água adentro, o recuo tem teto pela meia largura do fio
+        // (margem_chunk.tetoDoRecuo): o gargalo da garganta não se parte.
+        dMargem += min(max(bvAnda, -vBeiraRecuo), ${AVANCO_MAX_GLSL} * clamp(vBeiraAnel, 0.0, 1.0));
+      }
 #endif
 #ifdef BEIRA_POCA
-    // R7: poça e cheia sem ondulação; o micro-contorno só recorta a borda para
-    // dentro (até ~12 cm), sem passar da malha.
-    if (vMargemAgua < 0.6) dMargem -= 0.06 * (1.0 + beiraForma(vAguaXZ, 0.5));
+      // R7: poça e cheia sem ondulação; o micro-contorno só recorta a borda para
+      // dentro (até ~12 cm), sem passar da malha.
+      if (vMargemAgua < 0.6) dMargem -= 0.06 * (1.0 + beiraForma(vAguaXZ, 0.5));
 #endif
-    float recorte = smoothstep(-0.02, 0.05, dMargem);
-    // Espuma fina: uma linha nítida na beira e uma marola que vai e volta.
-    float linha = 1.0 - smoothstep(0.05, 0.12 + 0.04 * nBeira, dMargem);
-    float vaivem = 0.24 + 0.05 * sin(uAguaTempo * 0.9 + nBeira * 5.0);
-    // B5: q*q, não pow(q, 2.0): pow de base negativa é indefinido no GLSL ES.
-    float marolaQ = (dMargem - vaivem) / 0.035;
-    float marolaBeira = exp(-marolaQ * marolaQ) * 0.3;
-    // A8b: o friso claro da beira só onde a correnteza bate (rio rápido, em
-    // trechos) ou a água vira branca; no remanso, no lago e na poça sobra
-    // um brilho fraco — o friso uniforme é o que dava cara de canal.
-    float manchaBeira = smoothstep(0.35, 0.7, aguaRuido(vAguaXZ * 0.21 + vec2(5.3, 1.7)));
-    float frisoVivo = clamp(smoothstep(0.55, 1.15, vFluxoAgua.z) * (0.35 + 0.65 * manchaBeira) +
-      vFluxoAgua.w, 0.0, 1.0);
-    float friso = mix(0.1, 1.0, frisoVivo);
-    aguaEspumaLinha = clamp(linha + marolaBeira, 0.0, 1.0) * friso * clamp(uAguaEspumaForca * 2.0, 0.0, 1.0);
+      recorte = smoothstep(-0.02, 0.05, dMargem);
+      // Espuma fina: uma linha nítida na beira e uma marola que vai e volta.
+      float linha = 1.0 - smoothstep(0.05, 0.12 + 0.04 * nBeira, dMargem);
+      float vaivem = 0.24 + 0.05 * sin(uAguaTempo * 0.9 + nBeira * 5.0);
+      // B5: q*q, não pow(q, 2.0): pow de base negativa é indefinido no GLSL ES.
+      float marolaQ = (dMargem - vaivem) / 0.035;
+      float marolaBeira = exp(-marolaQ * marolaQ) * 0.3;
+      // A8b: o friso claro da beira só onde a correnteza bate (rio rápido, em
+      // trechos) ou a água vira branca; no remanso, no lago e na poça sobra
+      // um brilho fraco — o friso uniforme é o que dava cara de canal.
+      float frisoVivo = smoothstep(0.55, 1.15, vFluxoAgua.z);
+      if (frisoVivo > 0.0) frisoVivo *= 0.35 + 0.65 * smoothstep(0.35, 0.7, aguaRuido(vAguaXZ * 0.21 + vec2(5.3, 1.7)));
+      frisoVivo = clamp(frisoVivo + vFluxoAgua.w, 0.0, 1.0);
+      float friso = mix(0.1, 1.0, frisoVivo);
+      aguaEspumaLinha = clamp(linha + marolaBeira, 0.0, 1.0) * friso * clamp(uAguaEspumaForca * 2.0, 0.0, 1.0);
+    }
+    // A2: a cor do vértice segue como a luz espalhada no corpo d'água; o
+    // fundo, a absorção e a espuma entram depois da luz (outgoingLight).
+    aguaCobertura = recorte * cobertura;
+    diffuseColor.a = aguaCobertura;
+    // DS30: o que a margem recorta (até um quinto dos pixels da lâmina nos rios estreitos) para aqui. Na lâmina, só
+    // com o quadrado 2×2 todo recortado: o vizinho que fica ainda pede derivadas (cáustica, brilho dos astros).
+#ifdef AGUA_SO_RAIO
+    if (aguaCobertura <= 0.0) discard;
+#else
+    if (NO_QUADRADO(aguaCobertura) <= 0.0) discard;
+#endif
     // Fluidez (A5): o que a água carrega ou o que bate nela vira espuma fosca,
     // como a da beira (sem reflexo nem brilho por cima).
     {
@@ -1080,7 +1104,8 @@ ${GLSL_ESPELHO}
       float rio = smoothstep(0.0, 0.3, vel);
       dirF = lf > 1e-3 ? dirF / lf : vec2(0.0, 1.0);
       float espumaFluxo = 0.0;
-      if (rio > 0.0) {
+      // DS30: abaixo disto nem o risco nem a água branca chegam a um degrau de cor.
+      if (rio > 0.001) {
         // Correnteza: linhas finas de espuma (as cristas do ruído) correndo
         // com a água, mais vivas quanto mais rápida.
         float r1 = aguaRiscos(vAguaXZ, dirF, vel, uAguaTempo, 1.3, 0.0);
@@ -1117,7 +1142,7 @@ ${LACO_RASTRO}      if (uAguaCriatura.z > 0.0) {
         float contato = max(curto * 0.12, largo * 0.018) * uAguaCriatura.z;
         espumaFluxo = max(espumaFluxo, contato);
       }
-      vec2 alcanceO = aguaAlcanceDaPedra(rio * clamp(vel, 0.0, 1.2));
+      vec2 alcanceO = vPedrasAgua.x == 0 ? vec2(0.0) : aguaAlcanceDaPedra(rio * clamp(vel, 0.0, 1.2));
       for (int vaga = 0; vaga < ${MAX_OBSTACULOS_AGUA}; vaga++) {
         // Só as pedras que o vértice viu ao alcance do triângulo (PEDRAS_DO_VERTICE).
         int k = (((vaga < 8 ? vPedrasAgua.x : vPedrasAgua.y) >> (4 * (vaga & 7))) & 15) - 1;
@@ -1125,10 +1150,6 @@ ${LACO_RASTRO}      if (uAguaCriatura.z > 0.0) {
         if (aguaLongeDaPedra(uAguaObstCirculo[k], dirF, alcanceO)) continue;
 ${LACO_OBSTACULOS}      aguaEspumaLinha = max(aguaEspumaLinha, espumaFluxo * clamp(uAguaEspumaForca * 2.0, 0.0, 1.0));
     }
-    // A2: a cor do vértice segue como a luz espalhada no corpo d'água; o
-    // fundo, a absorção e a espuma entram depois da luz (outgoingLight).
-    aguaCobertura = recorte * cobertura;
-    diffuseColor.a = aguaCobertura;
   }`,
       )
       .replace(
@@ -1222,17 +1243,16 @@ ${LACO_OBSTACULOS}      aguaEspumaLinha = max(aguaEspumaLinha, espumaFluxo * cla
     vec3 dirRef = reflect(-vistaAgua, normalRef);
     vec3 refletido = mix(uAguaCeu, uAguaZenite, smoothstep(-0.06, 0.6, dirRef.y));
 #ifdef AGUA_SO_RAIO
-    if (aguaCobertura <= 0.0) discard;
     aguaRaio = aguaRaioNaCena(vAguaMundo, dirRef);
 #else
 #if defined(AGUA_ESPELHO)
-    if (aguaCobertura > 0.0) {
+    {
       vec4 cena = aguaEspelho(vAguaMundo, normalRef);
 #elif defined(BEIRA_POCA)
-    if (aguaCobertura > 0.0) {
+    {
       vec4 cena = aguaCorpoRefletido(vAguaMundo, dirRef);
 #else
-    if (uAguaRefPassos > 0.5 && aguaCobertura > 0.0) {
+    if (uAguaRefPassos > 0.5) {
       vec4 cena = aguaReflexoTela(vAguaMundo, dirRef);
 #endif
       // MA2: a cortina da cachoeira (corredeira acima de 1) é inclinada e não espelha a encosta.
@@ -1245,12 +1265,14 @@ ${LACO_OBSTACULOS}      aguaEspumaLinha = max(aguaEspumaLinha, espumaFluxo * cla
     // B2 seguem iguais.
     float marolaLago = 0.0;
     if (uAguaMarolas > 0.5 && aguaLago > 0.0) {
-      float fase = dot(vAguaXZ, vec2(0.83, 0.55)) * 1.7 + aguaRuido(vAguaXZ * 0.35) * 3.0 - uAguaTempo * 0.5;
-      float crista = 0.5 + 0.5 * sin(fase);
-      crista *= crista; crista *= crista;
-      marolaLago = crista * aguaLago * (1.0 - 0.7 * turvo) *
-        smoothstep(0.35, 0.75, aguaRuido(vAguaXZ * 0.45 + vec2(uAguaTempo * 0.04, -uAguaTempo * 0.03)));
-      refletido *= 1.0 + 0.12 * marolaLago;
+      float mancha = smoothstep(0.35, 0.75, aguaRuido(vAguaXZ * 0.45 + vec2(uAguaTempo * 0.04, -uAguaTempo * 0.03)));
+      if (mancha > 0.0) {
+        float fase = dot(vAguaXZ, vec2(0.83, 0.55)) * 1.7 + aguaRuido(vAguaXZ * 0.35) * 3.0 - uAguaTempo * 0.5;
+        float crista = 0.5 + 0.5 * sin(fase);
+        crista *= crista; crista *= crista;
+        marolaLago = crista * aguaLago * (1.0 - 0.7 * turvo) * mancha;
+        refletido *= 1.0 + 0.12 * marolaLago;
+      }
     }
     float forcaRef = clamp(fresnelRef * uAguaReflexo * (1.0 + 0.45 * marolaLago), 0.0, 0.9) * semEspuma;
     // O reflexo é uma camada sobre o corpo: o alfa final é a união das duas.
@@ -1262,7 +1284,7 @@ ${LACO_OBSTACULOS}      aguaEspumaLinha = max(aguaEspumaLinha, espumaFluxo * cla
   // Compensa o alfa: o brilho não some nos perfis de composição por alfa.
   // A inclinação do brilho é a das ondas (normalAgua) mais a capilar de mundo.
   // 60 = radiância do disco relativa à tela; o teto 2 por pixel impede um ponto
-  // estourado. As condições são uniformes: fwidth segue em fluxo uniforme.
+  // estourado. As condições são uniformes, e o discard da margem poupa os vizinhos: fwidth vale.
   vec3 brilho = vec3(0.0);
   if (dot(uAguaBrilhoSol + uAguaBrilhoLua, vec3(1.0)) > 0.0) {
     vec2 gAgua = -normalAgua.xz / normalAgua.y + aguaCapilar(vAguaXZ, uAguaTempo);

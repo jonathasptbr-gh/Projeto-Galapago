@@ -83,11 +83,19 @@ float aguaHash(vec2 p) {
   highp uint n = 1103515245u * (q.x ^ (q.y >> 3u));
   return float(n >> 8u) * (1.0 / 16777216.0);
 }
+// O aguaHash dos quatro cantos da célula i (inteira): (0,0), (1,0), (0,1), (1,1).
+vec4 aguaCantos(vec2 i) {
+  highp ivec2 c = ivec2(i) + ivec2(1048576);
+  highp uvec4 x = uvec4(c.x, c.x + 1, c.x, c.x + 1), y = uvec4(c.y, c.y, c.y + 1, c.y + 1);
+  highp uvec4 a = 1103515245u * ((x >> 1u) ^ y), b = 1103515245u * ((y >> 1u) ^ x);
+  highp uvec4 n = 1103515245u * (a ^ (b >> 3u));
+  return vec4(n >> 8u) * (1.0 / 16777216.0);
+}
 float aguaRuido(vec2 p) {
   vec2 i = floor(p), f = fract(p);
   vec2 u = f * f * (3.0 - 2.0 * f);
-  return mix(mix(aguaHash(i), aguaHash(i + vec2(1.0, 0.0)), u.x),
-             mix(aguaHash(i + vec2(0.0, 1.0)), aguaHash(i + vec2(1.0, 1.0)), u.x), u.y);
+  vec4 h = aguaCantos(i);
+  return mix(mix(h.x, h.y, u.x), mix(h.z, h.w, u.x), u.y);
 }
 // Forma do micro-relevo (-1..1) entre o grão largo (0) e o fino (1).
 float beiraForma(vec2 p, float grao) {
