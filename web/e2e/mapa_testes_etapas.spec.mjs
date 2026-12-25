@@ -20,6 +20,8 @@ for (const { estacao, parte, etapas } of casos) test(`MAPA DE TESTES: cada etapa
   await page.waitForFunction(() => window.__GALAPAGO__?.mapaTestes?.(), null, { timeout: 300_000 });
   const chegou = await page.evaluate((l) => window.__GALAPAGO__.mapaTestes().visitar(l), cfg.estacoes.find((e) => e.id === estacao));
   expect(chegou.pronto).toBe(true);
+  // A densidade do S24: com 2 (a desta janela) o jogo não tem antisserrilhado para a etapa tirar.
+  await page.evaluate(() => window.__GALAPAGO__.pipeline.setDpr(1.75));
   await desenhar(page, true);
   const medir = () => page.evaluate((ids) => {
     const g = window.__GALAPAGO__, t = g.testeGpu, gl = g.pipeline.renderer.getContext();
