@@ -108,7 +108,7 @@ export function tetoDaLamaDaBeira(beiraMax: number, beiraMin: number, causaMax: 
 
 /**
  * Põe na frente do índice os triângulos em que a lama da beira pode aparecer e
- * devolve quantos índices são. Sem neve nem chuva na janela, a casca só desenha
+ * devolve quantos índices são. Sem neve nem chuva no chunk, a casca só desenha
  * esses: nos outros ela descartaria todo pixel.
  */
 export function lamaDaBeiraNaFrente(geo: THREE.BufferGeometry, bordaL: readonly [number, number]): number {
@@ -139,12 +139,52 @@ export function lamaDaBeiraNaFrente(geo: THREE.BufferGeometry, bordaL: readonly 
   return frente.length;
 }
 
-/** Por conjunto de uniforms do chão (o mesmo splat): a casca pode aparecer fora da beira? */
-const FORA_DA_BEIRA = new WeakMap<ChaoUniforms, { pode: boolean }>();
-function foraDaBeira(chao: ChaoUniforms): { pode: boolean } {
+/** Lado do bloco do resumo do splat, em texels. Um bloco de folga em volta, com chunk e janela em passos de 16 u, cobre o filtro até o nível 2 do mipmap: o seguinte pede um pixel de mais de 2 unidades de chão. */
+const BLOCO_DO_SPLAT = 4;
+
+/**
+ * Por conjunto de uniforms do chão (o mesmo splat): onde a casca pode aparecer
+ * fora da beira. `pode` é a janela inteira; `resumo`, o maior R e G de cada bloco.
+ */
+interface ForaDaBeira { pode: boolean; subidas: number; resumo: Uint8Array | null; nx: number; nz: number; larg: number; alt: number; cabe: (r: number, g: number) => boolean }
+const FORA_DA_BEIRA = new WeakMap<ChaoUniforms, ForaDaBeira>();
+function foraDaBeira(chao: ChaoUniforms): ForaDaBeira {
   let e = FORA_DA_BEIRA.get(chao);
-  if (!e) FORA_DA_BEIRA.set(chao, (e = { pode: true }));
+  if (!e) FORA_DA_BEIRA.set(chao, (e = { pode: true, subidas: 0, resumo: null, nx: 0, nz: 0, larg: 0, alt: 0, cabe: () => true }));
   return e;
+}
+
+/** Refaz o resumo com a textura que acabou de subir. */
+function resumirSplat(e: ForaDaBeira, textura: Uint8Array, larg: number, alt: number): void {
+  const nx = Math.ceil(larg / BLOCO_DO_SPLAT), nz = Math.ceil(alt / BLOCO_DO_SPLAT);
+  if (!e.resumo || e.nx !== nx || e.nz !== nz) e.resumo = new Uint8Array(nx * nz * 2);
+  const r = e.resumo.fill(0);
+  for (let z = 0, p = 0; z < alt; z++) {
+    const linha = Math.floor(z / BLOCO_DO_SPLAT) * nx;
+    for (let x = 0; x < larg; x++, p += 4) {
+      const b = (linha + Math.floor(x / BLOCO_DO_SPLAT)) * 2;
+      if (textura[p] > r[b]) r[b] = textura[p];
+      if (textura[p + 1] > r[b + 1]) r[b + 1] = textura[p + 1];
+    }
+  }
+  e.nx = nx; e.nz = nz; e.larg = larg; e.alt = alt;
+}
+
+/** A casca pode aparecer, pelo splat, no retângulo de mundo? Fora da janela vale a borda, como na textura. */
+function podeNoRetangulo(e: ForaDaBeira, chao: ChaoUniforms, x0: number, z0: number, x1: number, z1: number): boolean {
+  const o = chao.uChaoOrigem?.value as THREE.Vector2 | undefined, t = chao.uChaoTam?.value as THREE.Vector2 | undefined;
+  if (!e.pode || !e.resumo || !o || !t) return e.pode;
+  const bloco = (v: number, tam: number, texels: number, n: number, folga: number): number =>
+    Math.min(n - 1, Math.max(0, Math.floor((v / tam) * texels / BLOCO_DO_SPLAT) + folga));
+  const i0 = bloco(x0 - o.x, t.x, e.larg, e.nx, -1), i1 = bloco(x1 - o.x, t.x, e.larg, e.nx, 1);
+  const k0 = bloco(z0 - o.y, t.y, e.alt, e.nz, -1), k1 = bloco(z1 - o.y, t.y, e.alt, e.nz, 1);
+  let r = 0, g = 0;
+  for (let k = k0; k <= k1; k++) for (let i = i0; i <= i1; i++) {
+    const b = (k * e.nx + i) * 2;
+    r = Math.max(r, e.resumo[b]);
+    g = Math.max(g, e.resumo[b + 1]);
+  }
+  return e.cabe(r, g);
 }
 
 /** A duplicação: mesma geometria, mesmas matrizes, material próprio. */
@@ -557,11 +597,25 @@ export function criarMaterialRelevo(
   // compilado uma vez, para a primeira neve não esperar um programa novo.
   const atualizarCasca = (textura: Uint8Array): void => {
     const pode = cascaPodeAparecer(textura, bordaN, bordaL, BORDA_RUIDO);
-    foraDaBeira(chao).pode = pode;
+    const e = foraDaBeira(chao), img = (uniforms.tSplat.value as THREE.DataTexture | null)?.image;
+    e.pode = pode;
+    e.subidas++;
+    e.cabe = (r, g) => cascaCabe(r, g, bordaN, bordaL, BORDA_RUIDO);
+    if (pode && img?.data === textura) resumirSplat(e, textura, img.width, img.height);
+    else e.resumo = null;
     mat.visible = !compilado || pode;
   };
   mat.userData.atualizarCasca = atualizarCasca;
   return mat;
+}
+
+const LIMIAR_CASCA = 0.02 - 1e-3;
+/** A maior cobertura (neve + lama) com estes bytes do splat e o ruído a favor. */
+function somaDaCasca(r: number, g: number, bordaN: readonly [number, number], bordaL: readonly [number, number], ruido: number): number {
+  return smoothstep(bordaN[0] - ruido, bordaN[1] - ruido, (r + 1) / 255) + smoothstep(bordaL[0] - ruido, bordaL[1] - ruido, (g + 1) / 255);
+}
+function cascaCabe(r: number, g: number, bordaN: readonly [number, number], bordaL: readonly [number, number], ruido: number): boolean {
+  return somaDaCasca(r, g, bordaN, bordaL, ruido) >= LIMIAR_CASCA;
 }
 
 /**
@@ -577,9 +631,6 @@ export function cascaPodeAparecer(
   bordaL: readonly [number, number],
   ruido: number
 ): boolean {
-  const soma = (r: number, g: number): number =>
-    smoothstep(bordaN[0] - ruido, bordaN[1] - ruido, (r + 1) / 255) + smoothstep(bordaL[0] - ruido, bordaL[1] - ruido, (g + 1) / 255);
-  const LIMIAR = 0.02 - 1e-3;
   let rMax = 0;
   let gMax = 0;
   for (let p = 0; p < textura.length; p += 4) {
@@ -589,9 +640,9 @@ export function cascaPodeAparecer(
     if (g > gMax) gMax = g;
     // L1.13a: a soma só cresce com os máximos; passou do limiar com folga
     // (acima do erro de arredondamento da conta), a resposta já é "sim".
-    if (soma(rMax, gMax) >= LIMIAR + 1e-9) return true;
+    if (somaDaCasca(rMax, gMax, bordaN, bordaL, ruido) >= LIMIAR_CASCA + 1e-9) return true;
   }
-  return soma(rMax, gMax) >= LIMIAR;
+  return cascaCabe(rMax, gMax, bordaN, bordaL, ruido);
 }
 
 /**
@@ -612,7 +663,18 @@ export function criarRelevo(
   const geo = mesh.geometry, daBeira = lamaDaBeiraNaFrente(geo, bordaUniforme(volumeDe(cfg).lama_borda)), estado = foraDaBeira(chao);
   // A geometria é a do chão: o corte vale só durante o desenho da casca.
   if (daBeira < (geo.index?.count ?? 0)) {
-    mesh.onBeforeRender = () => { if (!estado.pode) geo.drawRange.count = daBeira; };
+    if (!geo.boundingBox) geo.computeBoundingBox();
+    const origem = chao.uChaoOrigem?.value as THREE.Vector2 | undefined, caixa = new THREE.Box3();
+    let pode = true, vistas = -1, ox: number | undefined, oz: number | undefined;
+    mesh.onBeforeRender = () => {
+      // Só refaz quando o splat subiu ou a janela andou. A malha não se move.
+      if (vistas !== estado.subidas || ox !== origem?.x || oz !== origem?.y) {
+        vistas = estado.subidas; ox = origem?.x; oz = origem?.y;
+        caixa.copy(geo.boundingBox!).applyMatrix4(mesh.matrixWorld);
+        pode = (mesh as THREE.InstancedMesh).isInstancedMesh ? estado.pode : podeNoRetangulo(estado, chao, caixa.min.x, caixa.min.z, caixa.max.x, caixa.max.z);
+      }
+      if (!pode) geo.drawRange.count = daBeira;
+    };
     mesh.onAfterRender = () => { geo.drawRange.count = Infinity; };
   }
   return { mesh };
