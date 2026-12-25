@@ -26,7 +26,7 @@ export interface ContextoMedidaCpu {
 
 /** Quadros de cada regime; os seguidos vão em grupos, cada um com a fila vazia no começo. */
 export interface QuadrosDaCpu { ritmo: number; longas: number; grupos: number; seguidos: number }
-export const QUADROS_DA_CPU: QuadrosDaCpu = { ritmo: 16, longas: 6, grupos: 2, seguidos: 6 };
+export const QUADROS_DA_CPU: QuadrosDaCpu = { ritmo: 16, longas: 6, grupos: 3, seguidos: 6 };
 /** Quadros descartados no começo de cada trecho no ritmo da tela: o relógio ainda é o do trecho anterior. */
 const DESCARTE = 4;
 
