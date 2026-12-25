@@ -384,7 +384,7 @@ Arquivos: `sim/mapa/abrigo_junco.ts`
 
 A água ao longo do junco escurece numa faixa (`FAIXA_JUNCO`), que liga a touceira à água e serve de esconderijo aos bichos pequenos (`juncoMaisPerto`).
 
-- `faixaDoJunco` monta uma malha por chunk, desenhada depois da água e multiplicando a cor. Lê o junco do chunk vizinho: a divisa não corta a faixa.
+- `faixaDoJunco` monta uma malha por chunk, só com os triângulos que a cor alcança (`largura`), desenhada depois da água e multiplicando a cor. Lê o junco do chunk vizinho: a divisa não corta a faixa.
 - A `largura` é a da sombra na água aberta, fora das hastes; o esconderijo tem raio próprio e não depende dela.
 - Só existe sobre a água, e na cheia sobe com o nível e cobre a terra alagada. `sombraJunco` a desliga na etapa `grama-sem-sombra-junco`.
 
