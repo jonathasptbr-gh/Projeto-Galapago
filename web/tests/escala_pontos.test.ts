@@ -102,6 +102,6 @@ describe('tamanho dos pontos com a escala de render', () => {
     expect(MAIN).toMatch(/const alvo = pipeline\.getSize\(\);\s+ventoVisivel\.atualizar\(alvo\.h, alvo\.dpr \* \(pipeline\.scale \/ 100\),/);
     expect(MAIN).toMatch(/ceu\.luzCena,\s+pipeline\.scale \/ 100,/);
     expect(MAIN).toMatch(/ceu\.atualizar\(et, climaAgora, rig\.focus, dt, pipeline\.scale \/ 100\);/);
-    expect(MAIN).toMatch(/\{ abalos: abalosMicro, vento: ventoMicro \}, pipeline\.scale \/ 100\);/);
+    expect(MAIN).toMatch(/\{ abalos: abalosMicro, vento: ventoMicro, adiar: [^}]+ \}, pipeline\.scale \/ 100\);/);
   });
 });

@@ -1000,6 +1000,45 @@ describe('fila por chunk — troca', () => {
     expect(m.coord.fatiasPendentes).toBe(0);
   });
 
+  it('DS20: no quadro da troca nenhuma obra da janela seguinte; ela recomeça no próximo', () => {
+    const m = prepararLeste(6);
+    m.responderUltimo();
+    m.cena.ordensPasso.length = m.ordem.length = 0;
+    const obra = (): number => m.cena.ordensPasso.length + m.ordem.filter((o) => o === 'mundo' || o === 'preparar').length;
+    m.quadro(6 * PX_CELULA, 0);
+    expect(m.gerente.origem).toEqual([16, 0]);
+    expect(obra()).toBe(0);
+    m.quadro(0, 0);
+    expect(obra()).toBeGreaterThan(0);
+  });
+
+  it('DS20: o chunk urgente (na folga da pegada, com os dados) sobe mesmo no quadro da troca', () => {
+    const m = prepararLeste();
+    m.cena.chunks.set('3,2', { temDados: true, feitos: 0 });
+    m.estado.caixa = { x0: 50, z0: 34, x1: 60, z1: 44 };
+    m.cena.jobsPausados = true;
+    m.quadro((LARGURA_JANELA - 1) * PX_CELULA - m.pos.x, 0);
+    expect(m.gerente.origem).toEqual([0, 0]);
+    m.relogio.t += ESPERA_BORDA_MS + 1;
+    m.cena.jobsPausados = false;
+    m.cena.ordensPasso.length = 0;
+    m.quadro(0, 0);
+    expect(m.shifts.at(-1)).toMatchObject({ forcada: true });
+    expect(m.cena.ordensPasso[0]).toEqual([[3, 2]]);
+    expect(m.cena.chunkMontado(3, 2)).toBe(true);
+  });
+
+  it('DS20: a segunda troca antes de as copas da primeira saírem: as da primeira rodam antes de a janela andar', () => {
+    const m = prepararLeste(6);
+    m.quadro(6 * PX_CELULA, 0);
+    expect(m.coord.fatiasPendentes).toBe(3);
+    m.porta().ouvinte.erro('quebrou');
+    m.ordem.length = 0;
+    m.quadro(60 * PX_CELULA, 0);
+    expect(m.gerente.origem[0]).toBeGreaterThan(16);
+    expect(m.ordem.filter((o) => o === 'copas' || o === 'trocar')).toEqual(['copas', 'trocar', 'copas']);
+  });
+
   it('registro detalhado: as etapas do preparo e da troca vão a deps.medir (copas no quadro em que rodam)', () => {
     const m = prepararLeste(6);
     for (const e of ['prep_mundo', 'prep_superficie', 'prep_agua', 'prep_extras', 'prep_preparar', 'prep_passo']) expect(m.medidas).toContain(e);

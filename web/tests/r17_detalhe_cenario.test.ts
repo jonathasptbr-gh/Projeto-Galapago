@@ -276,7 +276,7 @@ describe('R17 (d) — flores na cratera', () => {
     v.quadro(0.016, jog({ x: -100 }), dia, m, []);
     expect(Math.min(...ys())).toBeGreaterThan(0);
     // Com o aviso: as da borda descem ao chão novo e as do fundo saem.
-    v.chaoMudou();
+    v.chaoMudou({ x: -100, z: 0, raio: 7 });
     v.quadro(0.016, jog({ x: -100 }), dia, m, []);
     const plantas = v.sim.plantas.filter((p) => Math.hypot(p.x + 100, p.z) <= DEFS_CENA.desenho.flor_perto_m);
     const noFundo = plantas.filter((p) => Math.hypot(p.x + 100, p.z) < 3).length;

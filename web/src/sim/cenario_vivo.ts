@@ -24,6 +24,7 @@ import { hash2 } from './mapa/ruido';
 import { clamp01 } from './rng';
 import { MOLHADO, desenhoDaAgua } from './agua_editada';
 import { DEFS_MICRO, HoraDasCelulas, celulaDoId, celulasDoAnel, entornoPronto, entre, habitatDaTerra, habitatEm, sorteioDoBicho, type Habitat, type JogadorMicro, type MundoMicro } from './microfauna';
+import { leituraContinua, type TrocaDeJanela } from './continuidade';
 import { misturaDeEstacao } from './tempo';
 import { DEFS_REACAO, FogoPerto, SEM_VENTO, empurrarDeriva, novaDeriva, passoDaDeriva, raioDoAbalo, type Abalo, type Deriva, type VentoMicro } from './abalo';
 import { PresencaClima, abrigadoNoClima, limiarDoBicho, type Condicoes } from './clima_fauna';
@@ -41,6 +42,8 @@ export function maxPlantasCena(defs: DefsCena = DEFS_CENA): number {
 export interface ExtraCena {
   abalos?: readonly Abalo[];
   vento?: VentoMicro;
+  /** DS20: o quadro já leva uma troca de janela: a leitura do entorno fica para o seguinte. */
+  adiar?: boolean;
 }
 
 export type EspecieCena = 'vagalume' | 'borboleta' | 'libelula' | 'esquilo';
@@ -283,6 +286,10 @@ interface CelulaCena {
   terra: Habitat | null;
   bioma: string; x: number; z: number; tronco: TroncoCena | null | undefined; agua: number;
 }
+/** DS20: a beira da janela (m) em que a árvore pode mudar de uma para a outra. */
+const FOLGA_TRONCO_M = 3;
+/** DS20: a troca é salto quando o meio da janela nova não está a mais que esta fração do lado para dentro da velha (andando, 0,3). */
+const FOLGA_SALTO = 0.2;
 /** Os seres que seguem a água. */
 const DA_AGUA: ReadonlySet<EspecieCena | null> = new Set<EspecieCena | null>(['vagalume', 'libelula']);
 
@@ -308,7 +315,8 @@ export class CenarioVivo {
   /** As flores de cada mancha (separadas uma vez). */
   private readonly floresDaMancha = new WeakMap<Planta[], Planta[]>();
   private refazS = 0;
-  private conferirTroncos = false;
+  /** B62: os esquilos conferem a árvore deles: `true`, todos; uma troca, só os que ela alcança. */
+  private conferirTroncos: boolean | TrocaDeJanela = false;
   private chaveRefeita = '';
   /** DS18: até quando (relógio da sessão) as manchas são revistas mesmo com ela parada. */
   private reverAte = -1;
@@ -553,22 +561,28 @@ export class CenarioVivo {
 
   /**
    * B62: a lista de árvores mudou (cratera, troca de janela): cada célula relê o
-   * tronco dela, e o esquilo cuja árvore saiu a deixa (`perderArvore`).
+   * tronco dela, e o esquilo cuja árvore saiu a deixa (`perderArvore`). Com `troca`,
+   * só quem ela alcança: o miolo das duas janelas tem as mesmas árvores.
    */
-  troncosMudaram(): void {
-    for (const c of this.celulasSer.values()) c.tronco = undefined;
-    this.conferirTroncos = true;
-    this.refazS = 0;
+  troncosMudaram(troca?: TrocaDeJanela): void {
+    for (const c of this.celulasSer.values()) if (!troca || !leituraContinua(troca, c.x, c.z, this.defs.esquilo.tronco_m + FOLGA_TRONCO_M)) c.tronco = undefined;
+    // Uma conferência pendente não encolhe.
+    this.conferirTroncos = troca && this.conferirTroncos === false ? troca : true;
+    // DS20: andando, a troca só muda o que está longe dela, e o anel relê no ritmo dele; no salto (o meio da janela nova é
+    // lugar novo), tudo em volta dela muda: relê já.
+    if (!troca || !leituraContinua(troca, troca.agora[0] + troca.largura / 2, troca.agora[1] + troca.altura / 2, FOLGA_SALTO * troca.largura)) this.refazS = 0;
   }
 
   private refazerSeres(x: number, z: number, m: MundoCena, ctx: ContextoCena): void {
     const P = this.defs.populacao;
     const aVista = (px: number, pz: number): boolean => Math.hypot(px - x, pz - z) <= DEFS_MICRO.populacao.vista_m + VISTA_LARGA.aMais;
-    if (this.conferirTroncos) {
+    if (this.conferirTroncos !== false) {
+      const troca = this.conferirTroncos === true ? null : this.conferirTroncos;
       this.conferirTroncos = false;
       for (const [id, s] of this.seres) {
         if (s.esp !== 'esquilo') continue;
         if (s.estado === 'sem_arvore') continue;
+        if (troca && leituraContinua(troca, s.trX, s.trZ, FOLGA_TRONCO_M)) continue;
         const t = m.tronco(s.trX, s.trZ, 0.05);
         if (t) porNoTronco(s, t, this.defs);
         else if (s.toca >= 1) this.seres.delete(id);
@@ -639,7 +653,7 @@ export class CenarioVivo {
   passo(dt: number, j: JogadorMicro, ctx: ContextoCena, m: MundoCena, fugindo: readonly { x: number; z: number }[] = [], extra: ExtraCena = {}): void {
     this.relogio += Math.max(0, dt);
     this.horas.avancar(dt);
-    if ((this.refazS -= dt) <= 0 && entornoPronto(m, j, Math.max(this.defs.manchas.raio_m, this.defs.populacao.raio_m + VISTA_LARGA.aMais))) {
+    if ((this.refazS -= dt) <= 0 && !extra.adiar && entornoPronto(m, j, Math.max(this.defs.manchas.raio_m, this.defs.populacao.raio_m + VISTA_LARGA.aMais))) {
       // Uma célula na rocha da montanha custa ms: o anel novo inteiro, num quadro só, travava a chegada.
       this.refazS = this.refazer(j.x, j.z, m, ctx, this.defs.manchas.ms_por_quadro) ? this.defs.populacao.refaz_s : 0;
     }
