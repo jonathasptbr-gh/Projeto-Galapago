@@ -149,7 +149,7 @@ describe('B72 — a flor desce com a cratera no mesmo quadro', () => {
     // Selo e, antes do quadro, a troca de janela: a lista inteira segue repartida (AC19).
     lidas = 0;
     v.chaoMudou({ ...selo });
-    v.chaoMudou();
+    v.janelaMudou({ antes: [-200, -200], agora: [800, 800], largura: 400, altura: 400 });
     v.quadro(1 / 60, parada, c, m, []);
     expect(lidas).toBeLessThan(total / 2);
   });

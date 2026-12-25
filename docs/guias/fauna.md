@@ -171,7 +171,7 @@ Vida só visual: nada disto alimenta. Usa o habitat e a grade da microfauna, com
 
 **Manchas de flor e folhagem rasteira** (bloco `manchas`): cada bioma tem uma ou duas flores por estação. Na virada, cada célula muda no seu próprio ponto. Nada na água, que elas acompanham (`REVER_MANCHAS_S`), nem no fundo da cratera.
 - **O lugar escolhe a flor** (bloco `lugar`): na sombra da mata, a de sol vira violeta ou campainha. Na montanha, onde falta grama, vira a almofada baixa da fenda, cor de musgo seco.
-- **Preparo aos poucos:** células novas por até `ms_por_quadro` em cada quadro. O chão de cada planta (`PREPARO_PLANTAS`) vale até a troca de janela ou a edição (`chaoMudou`); na cratera, só as dali. A lista só aparece inteira. Na montanha, a grama vem do Worker (`relvaDaJanela`).
+- **Preparo aos poucos:** células novas por até `ms_por_quadro` em cada quadro. O chão de cada planta (`PREPARO_PLANTAS`) vale até a cratera (`chaoMudou`), a troca de janela ou a laje (`janelaMudou`) que a alcança. A lista só aparece inteira. Na montanha, a grama vem do Worker (`relvaDaJanela`).
 - **Dentro da grama:** o topo da flor fica numa fração da altura do capim, e algumas ficam meio escondidas. O caule vai até o chão, e a folhagem é uma roseta de folhas que sai dele, com capim em volta ou no chão nu. Balança com o [capim ao lado](clima.md#plantas-baixas-no-vento).
 
 **Desenho:** no máximo cinco chamadas, sem sombra: pontos, vagalumes, formas (esquilo, buraco e corpos), asas e rasteira.

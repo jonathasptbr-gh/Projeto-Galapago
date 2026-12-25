@@ -119,20 +119,22 @@ export function lajesMudadas(): Circulo[] {
 /** Põe as lajes do chunk na cena; a função devolvida as tira. Vale a última que entrou e ainda está: a do chunk refeito, e de novo a velha se ele for descartado antes da troca. */
 export function entregarLajes(cx: number, cz: number, lajes: readonly Laje[]): () => void {
   const chave = daCena(cx, cz);
-  const pilha = naCena.get(chave) ?? [], minha = [...lajes], onde = circuloDas(minha);
-  const mudou = (): void => {
+  const pilha = naCena.get(chave) ?? [], minha = [...lajes];
+  // Muda onde estava a que valia e onde está a que passa a valer.
+  const mudou = (outra: readonly Laje[] | undefined): void => {
     trocas++;
-    if (onde) mudadas.push(onde);
+    for (const l of [minha, outra]) { const onde = l && circuloDas(l); if (onde) mudadas.push(onde); }
   };
+  const valia = pilha.at(-1);
   naCena.set(chave, pilha);
   pilha.push(minha);
-  mudou();
+  mudou(valia);
   return () => {
     const i = pilha.indexOf(minha);
     if (i < 0) return;
     pilha.splice(i, 1);
     if (!pilha.length && naCena.get(chave) === pilha) naCena.delete(chave);
-    mudou();
+    mudou(pilha.at(-1));
   };
 }
 

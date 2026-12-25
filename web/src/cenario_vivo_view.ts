@@ -253,7 +253,7 @@ export interface CenarioVivoView {
    * R17 (d): o chão mudou (cratera, aterro): relê a altura das plantas e dos
    * seres no próximo quadro (antes a flor ficava no ar sobre a cratera).
    */
-  chaoMudou(onde?: { x: number; z: number; raio: number }): void;
+  chaoMudou(onde: { x: number; z: number; raio: number }): void;
   /** DS20: a janela andou: relê só o chão do que ela alcança e o dos `lugares` (lajes que entraram ou saíram), do quadro seguinte em diante. */
   janelaMudou(troca: TrocaDeJanela, lugares?: readonly { x: number; z: number; raio: number }[]): void;
   /** B62: a lista de árvores mudou; os esquilos relêem os troncos (com `troca`, só os que ela alcança). */
@@ -843,7 +843,7 @@ export function criarCenarioVivoView(scene: THREE.Scene, semente: number, vento?
       const kb = BN.x;
       sim.passo(dt, j, ctx, m, fugindo, extra);
       const tPlantas = relogio();
-      if (!extra?.adiar || relerJa) refazerPlantas(j, m, relerJa ? Infinity : opcoes.orcamentoMs ?? PREPARO_PLANTAS.orcamentoMs);
+      if (!extra?.adiar) refazerPlantas(j, m, relerJa ? Infinity : opcoes.orcamentoMs ?? PREPARO_PLANTAS.orcamentoMs);
       relerJa = false;
       msPlantas = relogio() - tPlantas;
       if (alturas.size > MAX * 4) alturas.clear();
@@ -949,17 +949,11 @@ export function criarCenarioVivoView(scene: THREE.Scene, semente: number, vento?
     },
     chaoMudou(onde) {
       alturas.clear();
-      if (onde) {
-        sim.relevoMudou();
-        // As poucas plantas dali são relidas no próximo quadro, sem repartir: antes ficavam no ar.
-        edicoes.push(onde);
-        // (com a lista inteira ainda por reler, segue repartido; o segundo selo do quadro não cancela o primeiro)
-        relerJa ||= versaoDesenhada === sim.versaoPlantas;
-      } else {
-        chaoPlantas = new WeakMap();
-        edicoes.length = 0;
-        relerJa = false;
-      }
+      sim.relevoMudou();
+      // As poucas plantas dali são relidas no próximo quadro, sem repartir: antes ficavam no ar.
+      edicoes.push(onde);
+      // (com a lista inteira ainda por reler, segue repartido; o segundo selo do quadro não cancela o primeiro)
+      relerJa ||= versaoDesenhada === sim.versaoPlantas;
       versaoDesenhada = -1;
       versaoPreparo = -1;
     },
@@ -971,6 +965,8 @@ export function criarCenarioVivoView(scene: THREE.Scene, semente: number, vento?
         edicoes.length = 0;
       }
       edicoes.push(...novas);
+      // (a cratera à espera do quadro também segue repartida)
+      relerJa = false;
       versaoDesenhada = -1;
       versaoPreparo = -1;
     },

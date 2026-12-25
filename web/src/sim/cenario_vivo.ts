@@ -288,6 +288,8 @@ interface CelulaCena {
 }
 /** DS20: a beira da janela (m) em que a árvore pode mudar de uma para a outra. */
 const FOLGA_TRONCO_M = 3;
+/** DS20: a troca é salto quando o meio da janela nova não está a mais que esta fração do lado para dentro da velha (andando, 0,3). */
+const FOLGA_SALTO = 0.2;
 /** Os seres que seguem a água. */
 const DA_AGUA: ReadonlySet<EspecieCena | null> = new Set<EspecieCena | null>(['vagalume', 'libelula']);
 
@@ -566,8 +568,9 @@ export class CenarioVivo {
     for (const c of this.celulasSer.values()) if (!troca || !leituraContinua(troca, c.x, c.z, this.defs.esquilo.tronco_m + FOLGA_TRONCO_M)) c.tronco = undefined;
     // Uma conferência pendente não encolhe.
     this.conferirTroncos = troca && this.conferirTroncos === false ? troca : true;
-    // DS20: na troca só muda o que está longe dela, e o anel relê no ritmo dele.
-    if (!troca) this.refazS = 0;
+    // DS20: andando, a troca só muda o que está longe dela, e o anel relê no ritmo dele; no salto (o meio da janela nova é
+    // lugar novo), tudo em volta dela muda: relê já.
+    if (!troca || !leituraContinua(troca, troca.agora[0] + troca.largura / 2, troca.agora[1] + troca.altura / 2, FOLGA_SALTO * troca.largura)) this.refazS = 0;
   }
 
   private refazerSeres(x: number, z: number, m: MundoCena, ctx: ContextoCena): void {

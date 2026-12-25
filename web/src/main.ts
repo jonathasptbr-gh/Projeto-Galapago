@@ -2038,6 +2038,7 @@ function quadroDoCenario(dt: number, etapa?: (e: number) => void): void {
   if (!corpo || !mapaJanela || !microCtx || !microJogador) return;
   garantirCenarioVivo();
   if (!cenarioVivo) return;
+  for (const t of trocasPorReler.splice(0)) cenarioVivo.janelaMudou(t, lajesMudadas());
   fugindoMicro.length = 0;
   if (microfauna) for (const b of microfauna.sim.bichos.values()) if (b.estado === 'fugindo' && !b.saindo) fugindoMicro.push(b);
   const e = tempo?.estado();
@@ -2891,6 +2892,8 @@ interface ExtrasJanela {
 
 /** DS20: a última troca de janela, para quem relê só o que ela alcança. */
 let ultimaTroca: TrocaDeJanela | null = null;
+/** DS20: as trocas que o cenário vivo ainda não sabe: ele as recebe ao rodar, com as lajes que o quadro delas montou. */
+const trocasPorReler: TrocaDeJanela[] = [];
 /** DS20: quadros desde ela (0: o quadro dela, que os trabalhos adiáveis deixam livre). */
 let quadrosDaTroca = Infinity;
 
@@ -3430,7 +3433,7 @@ function criarCoordenador(
         // AC19: fora da janela antiga o chão das plantas era o da conta direta
         // (sem as crateras de lá): o que ela alcança é relido aos poucos.
         ultimaTroca = { antes: origemAntes, agora: j.mapa.origem, largura: j.mapa.largura, altura: j.mapa.altura };
-        cenarioVivo?.janelaMudou(ultimaTroca, lajesMudadas());
+        trocasPorReler.push(ultimaTroca);
         quadrosDaTroca = 0;
         // Os bichos relêem todos no mesmo quadro: só com cratera ou aterro no mundo.
         if (edicoesRelevo.length) microfauna?.chaoMudou();

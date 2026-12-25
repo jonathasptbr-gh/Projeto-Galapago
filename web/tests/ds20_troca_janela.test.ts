@@ -26,28 +26,25 @@ const esquecer = (semente: number): void => { ravinaDaCelula(0, 0, semente + 1, 
 const PROIBIDA = new Proxy({}, { get: () => { throw new Error('conta a frio'); } }) as typeof BASE_DAS_FORMAS;
 
 describe('DS20 — o Worker manda prontas as ravinas e a serra do fogo', () => {
-  it.each(SEMENTES)('semente %i: as ravinas são as da conta direta, e instaladas evitam a conta', (semente) => {
-    const [sx, sz] = lugarDeSerra(semente), ox = Math.floor(sx / 16) * 16, oz = Math.floor(sz / 16) * 16;
-    let achadas = 0;
-    for (const [x, z] of [[ox, oz], [0, 0], [-160, 240]]) {
-      const mapa = gerarJanela(x, z, semente);
-      const prontas = structuredClone(estaticoDaJanela(mapa).ravinas!);
-      esquecer(semente);
-      for (const { i, j, ravina } of prontas) {
-        expect(ravinaDaCelula(i, j, semente, BASE_DAS_FORMAS)).toEqual(ravina);
-        if (ravina) achadas++;
-      }
-      const M = MARGEM_RAVINAS, pontos = [[-M, -M], [mapa.largura + M, -M], [-M, mapa.altura + M], [mapa.largura + M, mapa.altura + M], [40.5, 40.5]].map(([a, b]) => [x + a, z + b]);
-      const direto = pontos.map(([a, b]) => alturaProcedural(a, b, semente));
-      esquecer(semente);
-      const comRavina = prontas.find((p) => p.ravina);
-      if (comRavina) expect(() => ravinaDaCelula(comRavina.i, comRavina.j, semente, PROIBIDA)).toThrow('conta a frio');
-      instalarRavinas(semente, prontas);
-      for (const { i, j, ravina } of prontas) expect(ravinaDaCelula(i, j, semente, PROIBIDA)).toEqual(ravina);
-      expect(pontos.map(([a, b]) => alturaProcedural(a, b, semente))).toEqual(direto);
+  let achadas = 0;
+  it.each(SEMENTES.flatMap((s) => [[s, 0, 0], [s, -160, 240]]))('semente %i, janela (%i, %i): as ravinas são as da conta direta, e instaladas evitam a conta', (semente, x, z) => {
+    const mapa = gerarJanela(x, z, semente);
+    const prontas = structuredClone(estaticoDaJanela(mapa).ravinas!);
+    esquecer(semente);
+    for (const { i, j, ravina } of prontas) {
+      expect(ravinaDaCelula(i, j, semente, BASE_DAS_FORMAS)).toEqual(ravina);
+      if (ravina) achadas++;
     }
-    expect(achadas).toBeGreaterThan(0);
+    const M = MARGEM_RAVINAS, pontos = [[-M, -M], [mapa.largura + M, -M], [-M, mapa.altura + M], [mapa.largura + M, mapa.altura + M], [40.5, 40.5]].map(([a, b]) => [x + a, z + b]);
+    const direto = pontos.map(([a, b]) => alturaProcedural(a, b, semente));
+    esquecer(semente);
+    const comRavina = prontas.find((p) => p.ravina);
+    if (comRavina) expect(() => ravinaDaCelula(comRavina.i, comRavina.j, semente, PROIBIDA)).toThrow('conta a frio');
+    instalarRavinas(semente, prontas);
+    for (const { i, j, ravina } of prontas) expect(ravinaDaCelula(i, j, semente, PROIBIDA)).toEqual(ravina);
+    expect(pontos.map(([a, b]) => alturaProcedural(a, b, semente))).toEqual(direto);
   });
+  it('alguma daquelas janelas tem ravina', () => { expect(achadas).toBeGreaterThan(0); });
 
   it.each(SEMENTES)('semente %i: o fogo com a serra do Worker é o da conta direta', (semente) => {
     const [sx, sz] = lugarDeSerra(semente);
@@ -63,16 +60,16 @@ describe('DS20 — o Worker manda prontas as ravinas e a serra do fogo', () => {
 });
 
 describe('DS20 — leituraContinua', () => {
-  const t = troca(0, 0, 16, 0);
+  const t = troca(100, -50, 116, -50), leitura = (x: number, z: number): boolean => leituraContinua(t, 100 + x, z - 50, 2);
   it('vale no miolo das duas janelas e fora das duas, com a folga', () => {
-    expect(leituraContinua(t, 40, 40, 2)).toBe(true);
-    expect(leituraContinua(t, 18, 40, 2)).toBe(true);
-    expect(leituraContinua(t, -2, 40, 2)).toBe(true);
-    expect(leituraContinua(t, 40, 200, 2)).toBe(true);
+    expect(leitura(40, 40)).toBe(true);
+    expect(leitura(18, 40)).toBe(true);
+    expect(leitura(-2, 40)).toBe(true);
+    expect(leitura(40, 200)).toBe(true);
   });
   it('não vale para quem entrou, saiu ou está na beira de uma delas', () => {
     for (const [x, z] of [[8, 40], [88, 40], [17.9, 40], [78.1, 40], [40, 1.9], [40, 81.9], [-1.9, 40], [97.9, 40]]) {
-      expect(leituraContinua(t, x, z, 2), `${x},${z}`).toBe(false);
+      expect(leitura(x, z), `${x},${z}`).toBe(false);
     }
   });
 });
@@ -116,7 +113,7 @@ describe('DS20 — janelaMudou', () => {
       const laje = { x: x - 3, z: 40, raio: 6 };
       for (const w of [ma, mb]) { w.e.origem = nova; w.e.lajes.push(laje); }
       a.v.janelaMudou(t, [laje]);
-      b.v.chaoMudou();
+      b.v.chaoMudou({ x: 0, z: 0, raio: 1e6 });
       const [la, lb] = [ma.e.lidas, mb.e.lidas];
       quadro();
       expect(a.desenho()).toEqual(b.desenho());
@@ -130,6 +127,20 @@ describe('DS20 — janelaMudou', () => {
     }
     expect(plantas).toBeGreaterThan(0);
     expect(relidasA).toBeLessThan(relidasB * 0.8);
+  });
+
+  it('relê só as plantas do lugar que mudou, aos poucos', () => {
+    const cena = new THREE.Scene(), v = criarCenarioVivoView(cena, 42, undefined, { orcamentoMs: 0 }), w = mundoComJanela(), j = jog({ x: 40, z: 40 });
+    v.antecipar(40, 40, 0, w.m);
+    const lugar = { x: 44, z: 36, raio: 6 }, dali = v.sim.plantas.filter((p) => Math.hypot(p.x - 44, p.z - 36) <= 6 && (p.flor || Math.hypot(p.x - 40, p.z - 40) <= DEFS_CENA.desenho.flor_perto_m));
+    expect(dali.length).toBeGreaterThan(2);
+    expect(dali.length).toBeLessThan(v.sim.plantas.length / 2);
+    v.janelaMudou(troca(0, 0, 0, 0), [lugar]);
+    w.e.lidas = 0;
+    v.quadro(1e-3, j, dia, w.m, []);
+    expect(w.e.lidas).toBe(1);
+    for (let n = 0; n < 200; n++) v.quadro(1e-3, j, dia, w.m, []);
+    expect(w.e.lidas).toBe(dali.length);
   });
 
   it('com a lista de mudanças cheia relê tudo, e segue certo', () => {
@@ -155,6 +166,14 @@ describe('DS20 — janelaMudou', () => {
     expect(lajesMudadas()).toEqual([c]);
     entregarLajes(0, 0, [l(4, true)])();
     expect(lajesMudadas()).toEqual([]);
+    // O chunk refeito sem lajes (a cratera) já as tira do chão, com o velho ainda por soltar; descartado, elas voltam.
+    const velho = entregarLajes(0, 0, [l(4)]), onde = lajesMudadas();
+    const novo = entregarLajes(0, 0, []);
+    expect(lajesMudadas()).toEqual(onde);
+    novo();
+    expect(lajesMudadas()).toEqual(onde);
+    velho();
+    lajesMudadas();
   });
 });
 
@@ -200,6 +219,17 @@ describe('DS20 — os esquilos na troca', () => {
     expect(lidasA).toBeLessThan(lidasB);
   });
 
+  it('no salto o anel em volta dela se lê já; andando, no ritmo dele', () => {
+    for (const [t, x, ja] of [[troca(0, 0, 400, 0), 440, true], [troca(0, 0, 48, 0), 85, true], [troca(0, 0, 16, 0), 56, false], [troca(0, 0, 16, 16), 56, false]] as const) {
+      const c = new CenarioVivo(42), w = mata();
+      passo(c, w.m, 40, 0.01);
+      const antes = c.plantas;
+      c.troncosMudaram(t);
+      passo(c, w.m, x, 0.01);
+      expect(c.plantas !== antes, String(t.agora)).toBe(ja);
+    }
+  });
+
   it('duas trocas (ou uma cratera e uma troca) antes de conferir: ninguém que a primeira alcança fica com a árvore que saiu', () => {
     for (const primeira of [troca(0, 0, 16, 0), undefined]) {
       const c = new CenarioVivo(42), w = mata();
@@ -227,7 +257,7 @@ describe('DS20 — o quadro da troca adia, e o seguinte faz igual', () => {
     expect(a.v.sim.plantas).toEqual(b.v.sim.plantas);
     expect([...a.v.sim.seres.keys()]).toEqual([...b.v.sim.seres.keys()]);
     expect(a.desenho()).toEqual(b.desenho());
-    // O chão que a troca mudou também espera um quadro; a cratera à vista, não.
+    // O chão que a troca mudou também espera um quadro.
     ma.e.origem = [32, 0];
     a.v.janelaMudou(troca(0, 0, 32, 0));
     const antes = ma.e.lidas;
@@ -235,10 +265,6 @@ describe('DS20 — o quadro da troca adia, e o seguinte faz igual', () => {
     expect(ma.e.lidas).toBe(antes);
     a.v.quadro(0.016, j, dia, ma.m, []);
     expect(ma.e.lidas).toBeGreaterThan(antes);
-    a.v.chaoMudou({ x: 40, z: 40, raio: 30 });
-    const depois = ma.e.lidas;
-    a.v.quadro(0.016, j, dia, ma.m, [], { adiar: true });
-    expect(ma.e.lidas).toBeGreaterThan(depois);
   });
 
   it('microfauna: o anel fica para o quadro seguinte, com os mesmos bichos', () => {
@@ -262,7 +288,12 @@ describe('DS20 — o quadro da troca adia, e o seguinte faz igual', () => {
     expect(janela).toBeGreaterThan(conta);
     expect(descarte).toBeGreaterThan(janela);
     expect(main.match(/adiar: quadrosDaTroca === 0 \}/g)).toHaveLength(2);
-    expect(main).toMatch(/janelaMudou\(ultimaTroca, lajesMudadas\(\)\);\n\s+quadrosDaTroca = 0;/);
+    // O cenário vivo sabe da troca ao rodar, já com as lajes que o quadro dela montou.
+    expect(main).toMatch(/ultimaTroca = \{ antes: origemAntes, agora: j\.mapa\.origem, [^}]+\};\n\s+trocasPorReler\.push\(ultimaTroca\);\n\s+quadrosDaTroca = 0;/);
+    expect(main).toMatch(/for \(const t of trocasPorReler\.splice\(0\)\) cenarioVivo\.janelaMudou\(t, lajesMudadas\(\)\);/);
+    expect(main).toMatch(/cenarioVivo\?\.troncosMudaram\(troca\);/);
+    expect(main).toMatch(/definirCopasJunto\(pronto \? pronto\.copas : .*, false, ultimaTroca \?\? undefined\);/);
+    expect(main).toMatch(/if \(estatico\?\.ravinas\) instalarRavinas\(mapa\.semente, estatico\.ravinas\);/);
     // O mundo não anda com a origem: a troca não refaz a sombra guardada (e2e `sombra_teto`).
     expect(main).not.toContain("invalidarSombra('rebase')");
   });

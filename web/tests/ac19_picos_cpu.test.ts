@@ -309,7 +309,7 @@ describe('AC19 — cenário vivo sem o pico', () => {
     const n = (cena.getObjectByName('cenario-rasteira') as THREE.InstancedMesh).count;
     expect(n).toBeGreaterThan(0);
     const antes = desenho(cena, v);
-    v.chaoMudou();
+    v.janelaMudou({ antes: [-200, -200], agora: [800, 800], largura: 400, altura: 400 });
     const h0 = a.conta.chao;
     v.quadro(0.016, jog(0), ctx, a.m, []);
     // Um quadro lê um chão e o desenho anterior fica.
