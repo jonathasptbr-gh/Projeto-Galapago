@@ -60,6 +60,9 @@ describe('MAPA DE TESTES: os dados e o roteiro', () => {
     for (const id of ['encosta', 'vagalumes', 'margem', 'lago', 'outono']) expect(de(id).etapas).toContain('passe-final');
     // Estudo `reflexo-agua`: o espelho de plantas, pela média e pelo pior quadro.
     for (const id of ['lago', 'margem', 'pedras']) expect(de(id).etapas).toEqual(expect.arrayContaining(['agua-espelho', 'agua-espelho-refeito']));
+    // DS30: os riscos da água lidos da textura, onde a água pesa mais; o teto do ganho, em duas.
+    for (const id of ['pedras', 'vagalumes', 'margem', 'lago']) expect(de(id).etapas).toContain('agua-riscos-textura');
+    for (const id of ['pedras', 'lago']) expect(de(id).etapas).toContain('agua-sem-riscos');
     // Na cheia ninguém anda o raio: ali essas duas mediriam zero.
     for (const v of Object.values(cfg.versoes)) for (const g of v.gpu) if (cfg.estacoes.find((e) => e.id === g.estacao)!.cena.cheia) {
       for (const e of ['agua-reflexo-ceu', 'agua-raio']) expect(g.etapas).not.toContain(e);

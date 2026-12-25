@@ -84,25 +84,26 @@ describe('AC16 — a cáustica e as etapas da água', () => {
     };
     // Sem rio nem lago na cena, ninguém anda o raio: ficam a refração e a cópia da cena.
     expect(ids(PERFIS.alta)).toEqual(['agua-sem-refracao', 'agua-copia', 'agua-espelho', 'agua-espelho-refeito']);
+    const riscos = ['agua-riscos-textura', 'agua-sem-riscos'];
     // Céu limpo, com um lago: entram também o reflexo e o passe do raio.
     const lago = new THREE.Mesh(new THREE.BufferGeometry(), materialAguaRasa(undefined, { fixa: true }));
     cena.add(lago);
-    expect(ids(PERFIS.alta)).toEqual(['agua-reflexo-ceu', 'agua-sem-refracao', 'agua-copia', 'agua-raio', 'agua-espelho', 'agua-espelho-refeito']);
-    expect(ids(PERFIS.media)).toEqual([]);
-    expect(ids(PERFIS.baixa)).toEqual([]);
+    expect(ids(PERFIS.alta)).toEqual(['agua-reflexo-ceu', 'agua-sem-refracao', 'agua-copia', 'agua-raio', 'agua-espelho', 'agua-espelho-refeito', ...riscos]);
+    expect(ids(PERFIS.media)).toEqual(riscos);
+    expect(ids(PERFIS.baixa)).toEqual(riscos);
     // Chovendo, com a lâmina das poças na tela: as das poças entram.
     const pocas = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial());
     pocas.name = 'pocas_relevo';
     cena = new THREE.Scene();
     cena.add(pocas, lago);
     atualizarFluidezAgua({ chuva: 1, criatura: null, obstaculos: [] });
-    expect(ids(PERFIS.alta)).toEqual(['agua-sem-pocas', 'agua-reflexo-ceu', 'agua-sem-refracao', 'agua-copia', 'agua-raio', 'agua-espelho', 'agua-espelho-refeito']);
+    expect(ids(PERFIS.alta)).toEqual(['agua-sem-pocas', 'agua-reflexo-ceu', 'agua-sem-refracao', 'agua-copia', 'agua-raio', 'agua-espelho', 'agua-espelho-refeito', ...riscos]);
     // Na cheia a lâmina da grade cobre o lago, que some: as duas do raio mediriam zero.
     definirPesoCheia(1);
     expect(ids(PERFIS.alta)).toEqual(['agua-sem-pocas', 'agua-sem-refracao', 'agua-copia', 'agua-espelho', 'agua-espelho-refeito']);
     definirPesoCheia(0);
     expect(ids(PERFIS.alta)).toContain('agua-raio');
-    expect(ids(PERFIS.media)).toEqual(['agua-sem-pocas']);
+    expect(ids(PERFIS.media)).toEqual(['agua-sem-pocas', ...riscos]);
     atualizarFluidezAgua({ chuva: 0, criatura: null, obstaculos: [] });
     for (const fora of ['agua-sem-causticas', 'agua-reflexo-sem-desfoque', 'agua-reflexo-16-passos', 'agua-sem-r8-b45', 'agua-chuva-1-camada', 'agua-caustica-nova', 'agua-poca-na-grama'])
       expect(etapasDoJogo(ctx(PERFIS.alta)).map((e) => e.id)).not.toContain(fora);

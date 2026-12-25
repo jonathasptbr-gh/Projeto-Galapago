@@ -22,7 +22,8 @@
 import * as THREE from 'three';
 import { raioGuardado } from './agua_raio_passe';
 import { espelho, soltarEspelho } from './agua_espelho';
-import { algumRaioNaCena, configurarQualidadeAgua, luzAgua, trocarReflexoPeloEspelho } from './agua_relevo_view';
+import { soltarMalhaDaAgua } from './agua_malha_view';
+import { algumRaioNaCena, configurarQualidadeAgua, lerRiscosDaMalha, luzAgua, temLamina, tirarRiscos, trocarReflexoPeloEspelho } from './agua_relevo_view';
 import { CargaFixa } from './carga_gpu';
 import { OTIM } from './otim';
 import type { CargaDoTeste } from './sim/mapa_testes';
@@ -279,6 +280,8 @@ function etapasDaAgua(ctx: ContextoTesteGpu): EtapaGpu[] {
     'agua-raio': raio,
     'agua-espelho': reflexo,
     'agua-espelho-refeito': reflexo,
+    'agua-riscos-textura': temLamina(ctx.cena),
+    'agua-sem-riscos': temLamina(ctx.cena),
   };
   /** Troca o reflexo do jogo pelo espelho de plantas, refeito a cada `cada` desenhos. */
   const comEspelho = (cada: number) => () => {
@@ -342,6 +345,20 @@ function etapasDaAgua(ctx: ContextoTesteGpu): EtapaGpu[] {
       id: 'agua-espelho-refeito',
       rotulo: 'água: o espelho de plantas no lugar do reflexo, refeito em todo quadro (o pior quadro)',
       aplicar: comEspelho(1),
+    },
+    {
+      // DS30: a mesma imagem (até 2 níveis de cor), com quatro cantos de ruído por leitura filtrada. A malha fica em volta dela.
+      id: 'agua-riscos-textura',
+      rotulo: 'água: riscos da correnteza e marolas lidos de uma textura',
+      aplicar: () => {
+        const { x, z } = (ctx.lobo() ?? ctx.camera()).position;
+        return lerRiscosDaMalha(ctx.cena, x, z);
+      },
+    },
+    {
+      id: 'agua-sem-riscos',
+      rotulo: 'água: sem os riscos, a água branca nem as marolas (muda a imagem)',
+      aplicar: () => tirarRiscos(ctx.cena),
     },
   ];
   return todas.filter((e) => vale[e.id] ?? true);
@@ -1062,6 +1079,7 @@ export class TesteGpuJogo {
       }
       soltarMapasGuardados();
       soltarEspelho();
+      soltarMalhaDaAgua();
       ctx.pipeline.renderer.shadowMap.autoUpdate = b.autoUpdate;
       ctx.pipeline.uniforms.uBrumaForca.value = b.bruma;
       this.base = null;
