@@ -6,6 +6,7 @@ import {
   ESPERA_CHUNK_MS,
   ESPERA_SALTO_MS,
   LOTE_CHUNKS,
+  FOLGA_ENTRE_TROCAS, QUADROS_ENTRE_TROCAS,
   QUADROS_PARADO,
   chunksDeOrigem,
   novoCoordenador,
@@ -1037,6 +1038,71 @@ describe('fila por chunk — troca', () => {
     m.quadro(60 * PX_CELULA, 0);
     expect(m.gerente.origem[0]).toBeGreaterThan(16);
     expect(m.ordem.filter((o) => o === 'copas' || o === 'trocar')).toEqual(['copas', 'trocar', 'copas']);
+  });
+
+  /** Corre na diagonal com o z um pouco atrás: os dois eixos cruzam a margem em quadros vizinhos. Os quadros das trocas, com a tela a `meia` células do corpo. */
+  function trocasNaDiagonal(meia: number | null | ((ox: number, oz: number) => Caixa)): number[] {
+    const m = montar({ pos: [50, 49.9], pegada: 6 });
+    const quadros: number[] = [];
+    let respondidos = 0;
+    for (let q = 0; q < 200; q++) {
+      const x = m.gerente.origem[0] + m.pos.x / PX_CELULA, z = m.gerente.origem[1] + m.pos.y / PX_CELULA;
+      m.estado.caixaTela = meia === null ? null : typeof meia === 'function' ? meia(...m.gerente.origem) : { x0: x - meia, z0: z - meia, x1: x + meia, z1: z + meia };
+      const antes = m.trocas.length;
+      m.quadro(0.1 * PX_CELULA, 0.1 * PX_CELULA);
+      if (m.trocas.length > antes) quadros.push(q);
+      const n = m.porta().pedidos.length;
+      if (n > respondidos) m.responderUltimo();
+      respondidos = n;
+    }
+    expect(m.cena.sincronos).toHaveLength(0);
+    expect(m.gerente.origem).toEqual([16, 16]);
+    return quadros;
+  }
+
+  it('DS37: x e z que cruzam a margem quase juntos: a segunda troca espera a primeira assentar', () => {
+    const [a, b, ...mais] = trocasNaDiagonal(11);
+    expect(mais).toEqual([]);
+    expect(b - a).toBe(QUADROS_ENTRE_TROCAS);
+  });
+
+  it('DS37: com a tela na beira da janela, ou sem saber dela, a segunda troca não espera', () => {
+    for (const quadros of [trocasNaDiagonal(16), trocasNaDiagonal(null)]) {
+      expect(quadros).toHaveLength(2);
+      expect(quadros[1] - quadros[0]).toBeLessThan(QUADROS_ENTRE_TROCAS);
+    }
+  });
+
+  it('DS37: a folga da tela vale nos quatro lados da janela', () => {
+    const f = FOLGA_ENTRE_TROCAS, intervalo = (l: number, n: number, o: number, s: number): number => {
+      const [a, b] = trocasNaDiagonal((ox, oz) => ({ x0: ox + f - l, z0: oz + f - n, x1: ox + 80 - f + o, z1: oz + 80 - f + s }));
+      return b - a;
+    };
+    expect(intervalo(0, 0, 0, 0)).toBe(QUADROS_ENTRE_TROCAS);
+    for (const mais of [intervalo(1, 0, 0, 0), intervalo(0, 1, 0, 0), intervalo(0, 0, 1, 0), intervalo(0, 0, 0, 1)]) expect(mais).toBeLessThan(QUADROS_ENTRE_TROCAS);
+  });
+
+  it.each([[-0.3, 0.3], [-0.3, 0.05], [0.3, -0.02], [0.3, 0.3]])('DS37: se ela muda de rumo na espera (%f, %f), a janela pronta fica e a troca sai na hora marcada', (vx, vz) => {
+    const m = montar({ pos: [50, 49.9], pegada: 6 }), quadros: number[] = [], pedidas = new Set<string>();
+    const chegou = new Map<PedidoPreparo, number>();
+    for (let q = 0; q < 100 && quadros.length < 2; q++) {
+      const x = m.gerente.origem[0] + m.pos.x / PX_CELULA, z = m.gerente.origem[1] + m.pos.y / PX_CELULA, virou = quadros.length > 0 && q > quadros[0] + 1;
+      m.estado.caixaTela = { x0: x - 9, z0: z - 9, x1: x + 9, z1: z + 9 };
+      const antes = m.trocas.length;
+      m.quadro((virou ? vx : 0.3) * PX_CELULA, (virou ? vz : 0.3) * PX_CELULA);
+      if (m.trocas.length > antes) quadros.push(q);
+      // O Worker e o socorro levam 12 quadros.
+      for (const porta of m.portas) for (const p of porta.pedidos) {
+        if (!chegou.has(p)) chegou.set(p, q + 12);
+        if (chegou.get(p) === q) porta.responder(p);
+        if (quadros.length === 1) pedidas.add(`${p.origemX},${p.origemZ}`);
+      }
+    }
+    expect(quadros[1] - quadros[0]).toBe(QUADROS_ENTRE_TROCAS);
+    expect(m.gerente.origem).toEqual([16, 16]);
+    expect(m.coord.adiamentos).toBe(0);
+    // Nenhum pedido de janela que o caminho dela não alcança.
+    expect(pedidas).not.toContain('32,0');
   });
 
   it('registro detalhado: as etapas do preparo e da troca vão a deps.medir (copas no quadro em que rodam)', () => {

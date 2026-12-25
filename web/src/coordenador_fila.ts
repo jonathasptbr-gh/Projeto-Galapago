@@ -74,6 +74,10 @@ export const MARGEM_NECESSARIA = 8;
  * que a pegada não cruza andando: distância ÷ velocidade + penalidade.
  */
 export const VEL_NOMINAL = 0.15;
+/** DS37: quadros entre uma troca e a seguinte, com a tela dentro da janela: x e z que cruzam a margem quase juntos não somam as duas num instante só. */
+export const QUADROS_ENTRE_TROCAS = 8;
+/** Células entre a tela e a borda da janela para a troca poder esperar: mais do que a corrida anda nesses quadros. */
+export const FOLGA_ENTRE_TROCAS = 3;
 /** Penalidade (quadros) do chunk que a pegada não cruza na trajetória atual. */
 export const PENALIDADE_FORA = 600;
 /**
@@ -405,6 +409,8 @@ export class CoordenadorFila<C extends ConteudoFila> implements CoordenadorStrea
   /** O que sobrou da última troca (fatiada): um por quadro. */
   private readonly fatias: Array<() => void> = [];
   private trocouNoQuadro = false;
+  /** DS37: quadros desde a última troca. */
+  private desdeATroca = Infinity;
   // Leitura do quadro para a prioridade.
   private peg: Caixa | null = null;
   private vx = 0;
@@ -1588,6 +1594,7 @@ export class CoordenadorFila<C extends ConteudoFila> implements CoordenadorStrea
     this._janelaPendente = null;
     this._deslocamentos++;
     this.trocouNoQuadro = true;
+    this.desdeATroca = 0;
     const faltando = chunksDeOrigem(nova.origem[0], nova.origem[1]).filter(([cx, cz]) => !cena.chunkMontado(cx, cz)).length;
     const corpo = this.deps.corpo();
     const corpoLog = [Number(corpo.x.toFixed(1)), Number(corpo.y.toFixed(1))];
@@ -1693,8 +1700,18 @@ export class CoordenadorFila<C extends ConteudoFila> implements CoordenadorStrea
     while (j.conteudo && !j.conteudo.janelaPronta) j.conteudo.passoJanela();
   }
 
+  /** DS37: a janela pronta pode esperar a troca anterior assentar? Só com a tela dentro da de agora: nenhum chão falta. */
+  private esperaATrocaAnterior(): boolean {
+    if (this.desdeATroca >= QUADROS_ENTRE_TROCAS || !this.peg) return false;
+    const tela = this.deps.tela?.();
+    if (!tela) return false;
+    const [x0, z0] = this.deps.gerente.origem, f = FOLGA_ENTRE_TROCAS;
+    return tela.x0 >= x0 + f && tela.z0 >= z0 + f && tela.x1 <= x0 + LARGURA_JANELA - f && tela.z1 <= z0 + ALTURA_JANELA - f;
+  }
+
   atualizarJanela(): void {
     const { gerente, cena, construir, efeitos, log } = this.deps;
+    this.desdeATroca++;
     // Troca fatiada: um efeito da troca anterior por quadro.
     if (this.fatias.length) this.fatias.shift()!();
     const inicioTroca = this.agora();
@@ -1710,6 +1727,11 @@ export class CoordenadorFila<C extends ConteudoFila> implements CoordenadorStrea
     this.peg = this.deps.pegada?.() ?? null;
     const chave = chaveOrigem([prevista.origemX, prevista.origemZ]);
     const j = this.janelas.get(chave);
+    if (j && this.pronta(j) && this.esperaATrocaAnterior() && !naBordaDaMundo(localX, localZ)) {
+      // Pendente, ela segue como alvo: senão a fila mira outra e a descarta pronta.
+      this._janelaPendente = { origemX: prevista.origemX, origemZ: prevista.origemZ };
+      return;
+    }
     if (j && this.pronta(j) && j.dados && gerente.aplicarPrevisto(j.dados.mapa, localX, localZ, this.margem)) {
       this.trocar(j, inicioTroca, false);
       return;
