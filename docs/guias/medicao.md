@@ -87,6 +87,7 @@ Arquivos: `vazao_motor.ts`, `sim/vazao.ts`, `sim/carga_cpu.ts`
 - **Prova:** a cada quadro a GPU soma um num contador que depende da imagem pronta; `provados` tem de dar `enviados_na_prova`, senão a tela avisa. O e2e `fps_real` olha por fora as chamadas e a imagem.
 - **Trechos:** entre um e outro a fila esvazia e as cargas fixas, a da GPU e a da CPU, dizem o relógio; essa pausa não conta. Os 5% piores são o p95 do intervalo entre quadros. O primeiro trecho só acalma; o interrompido só vale se for o único.
 - **Ler:** com `depois`, o começo se compara com o possível de antes, e o fim com o de depois. O navegador ainda mostra na tela o que couber, e a espera pela GPU ocupa a CPU: os dois custos estão dentro. `aparelho` traz as cargas para comparar celulares.
+- **Qual número vale:** o real diz quanto o aparelho aguenta; o MAPA DE TESTES acha o que pesa. O possível é prudente no lugar pesado e fica bem abaixo do real no leve. O `relogio` dos trechos não corrige o FPS: sai baixo, e a suspeita, sem prova, é que a carga se mede com a fila já vazia.
 
 ### Trocar uma estação
 
@@ -151,9 +152,8 @@ A que nasce desligada, ou é escolha visual, diz no comentário o que espera: `[
 | chaves | padrão | para que ficam |
 |---|---|---|
 | `encaixeTexel`, `cacheSombra` | ligadas | etapa `sombra-p0` |
-| `sombraPresaAoMundo`, `tesouraSombra`, `corteNaTesoura`, `sombraIndexada` | ligadas | etapas da sombra |
+| `sombraPresaAoMundo`, `tesouraSombra`, `corteNaTesoura`, `sombraIndexada`, `caixaSombraPelaTela`, `sombraD16`, `sombraFragmentoVazio` | ligadas | etapas da sombra |
 | `blocosSombra`, `contornoSombra` | ligadas | sem etapa própria: o censo as desliga; as etapas que mexem na flora, só os blocos; o e2e `sombra_teto`, o contorno e a `sombraIndexada` |
-| `caixaSombraPelaTela`, `sombraD16`, `sombraFragmentoVazio` | ligadas | etapas da sombra |
 | `laminaMinima`, `cartaoAjustado`, `ordemOpacos`, `mediumpFragmento` | ligadas | só etapa |
 | `prepasseCartoes`, `prepasseCopasT3`, `recorteFloraTela`, `nitidezFinal` | ligadas | só etapa |
 | `floraIndexadaTela` | ligada | medir com `tools/captura/id_triangulos.mjs` |

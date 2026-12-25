@@ -6,8 +6,8 @@ Lista única do que fazer, só com o vivo; é a tela do operador. O método est�
 
 - **Prioridade (operador, 24/12):** **só desempenho**, com exclusividade: a fila OT, até 6 sessões ao mesmo tempo se preciso. Os biomas e a ambientação já satisfazem: ali, só ajuste pontual.
 - **Primeira linha de chegada (operador, 25/12):** 60 de FPS potencial em todos os lugares do MAPA DE TESTES; depois a meta de folga, 90 e 75. **Objetivo final:** 60 reais o tempo todo, sem travada, e uns 100 de potencial em todos os lugares.
-- **Medido:** 60 reais nos 13 lugares do MAPA DE TESTES, sem quadro perdido parado; o pior no relógio cheio é a mata no outono, 70,5 de potencial.
-- **Em andamento:** espelho de plantas no jogo (operador, 25/12); saem juntos o passe do raio e a cópia da profundidade só do reflexo, `agua-riscos-textura` (descartada: ganho só na margem) e `agua-sem-riscos`. **Espera o operador medir:** FPS REAL SEM LIMITE, em ⚙.
+- **Medido:** no MAPA, 60 reais nos 13 lugares, sem quadro perdido parado; pior no relógio cheio, mata no outono, 70,5. **FPS real, sem o limite da tela:** outono 84 em 60 s (74 no começo, 80 no fim; 5% piores, 64); alto 99 em 20 s (108 a 90, ainda caindo); campo 158. O possível deu 77, 78 e 76.
+- **Em andamento:** espelho de plantas no jogo (operador, 25/12); saem juntos o passe do raio e a cópia da profundidade só do reflexo, `agua-riscos-textura` (descartada: ganho só na margem) e `agua-sem-riscos`. A DS33 rendeu no outono: GPU de 1,50 para 1,36 cargas.
 - **A seguir:** água brava (R48), etapa 2 (corredeira, versão C nos lugares apertados, som) e 3 (encaixe da água na rocha, no alto e nas pedras de baixo); o resto da TV1. **A observar na próxima rodada:** os engasgos da corrida (8 em 13 trocas, eram 2; no contêiner não se repetiram).
 - **Depois do desempenho:** nascentes da montanha (R47, por imagens, em etapas), escalada (ES1), B99 com LC5b, R46 e FC1. **E então, nesta ordem (operador):** barrancos com volume (RT8b), LC6, LC7, LC9 e LC12, LC17, LC13 a LC16, AC11b e AC9b.
 - **Varredura de prova**, uma vez, por volta de 2027-01-22, até US$ 50: as áreas que mais mudaram, revisadas por inteiro, com quem tente derrubar cada achado. Limpo: bem menos que 3 achados por mil linhas e nenhum tipo que o gate barra. Erro repetido: trocar a regra que falhou, não somar outra.
@@ -50,7 +50,7 @@ Na ordem, com o "sim" do operador; em paralelo, só lotes sem arquivos em comum.
 |---|------|---------------|
 | LC5b | **Trilha de terra real** | cor da terra do lugar, menos lama, e só escura na chuva; pedrinha em 3D e as folhas de verdade do chão, verdes ou marrons pela estação, no lugar das desenhadas; a raiz segue desenho (operador); imagem antes |
 | SM1b | **Canto de pássaros** | canto de uma gravação contínua: o de hoje é uma montagem, com emendas secas e uma pausa |
-| TV1 | **Uma versão só no jogo** | com a montanha no ar: sai a REVISÃO, com o ANTES e o DEPOIS (operador); o TESTE DE GPU fica, porque mede e não recarrega o mapa. |
+| TV1 | **Uma versão só no jogo** | com a montanha no ar: sai a REVISÃO, com o ANTES e o DEPOIS (operador); o TESTE DE GPU fica, porque mede e não recarrega o mapa. No FPS REAL, o alto da montanha passa de 20 s para 60 s: ainda caía quando a medida acabou |
 | ES1 | **Escalada** | três alturas fixas (anda, pula, agarra e puxa), traço que mostra o arco do pulo e o ponto em que não passa, fiel ao caminho, apoio igual ao topo desenhado ([núcleo](conceito/nucleo.md#escalada-decidido-pelo-operador)); antes do foco |
 | FC1 | **Modo foco** | parar o dedo no desenho acinzenta a tela e marca comida, água, abrigo, perigo e rastro nas cores das barras ([núcleo](conceito/nucleo.md#modo-foco-decidido-pelo-operador)) |
 | OT | **Fila de otimização** | um lote por linha do [Estacionamento](conceito/README.md#estacionamento), nesta ordem, com a montanha fixa no ar: água (DS7), sombra (DS19), troca de janela (DS23), abertura (DS21) |
