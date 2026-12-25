@@ -62,7 +62,7 @@ Arquivos: `mapa_testes_view.ts`, `resultado_mapa_testes.ts`, `carga_gpu.ts`, `me
 
 Dados: `mapa_testes.json`
 
-**MAPA DE TESTES (≈8 MIN)** mede o jogo sempre nos piores lugares do mundo e diz onde ele pesa e por quê. O **RÁPIDO (≈2 MIN)** vai só aos 3 piores. O TESTE DE GPU sozinho depende de onde o animal está.
+**MAPA DE TESTES (≈9 MIN)** mede o jogo sempre nos piores lugares do mundo e diz onde ele pesa e por quê. O **RÁPIDO (≈2 MIN)** vai só aos 3 piores. O TESTE DE GPU sozinho depende de onde o animal está.
 
 - **Mundo de ensaio:** o botão grava o save, guarda na aba o endereço de volta e recarrega com `?ensaio=1`: semente do JSON, sem tela de abertura, sem ler vida nem edições, e o [armazenamento](web.md#preferências-e-save) não grava nada.
 - **Configuração fixa:** o SUB-BOSQUE e as `opcoes` do JSON (as que estão para virar padrão); o resto fica no padrão do código, e escolha visual do jogador não entra. A qualidade é a do jogador. Tudo vai em `configuracao`.

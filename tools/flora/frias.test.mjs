@@ -18,9 +18,14 @@ const SEMENTES = [20261126, 7, 424242];
 const ATLAS_FRIO = noAtlasFrio(gerarAtlas);
 const FAIXAS = ['temperada_fria', 'boreal', 'tundra'];
 
+// Um eixo por vez, com comparação simples: num laço só, com `Math.min` e `Math.max`, saiu caixa errada da malha certa em ~1% das execuções no Node 24.22 (suspeita: o otimizador do V8).
 function caixa(m) {
-  const mn = [Infinity, Infinity, Infinity], mx = [-Infinity, -Infinity, -Infinity];
-  for (let i = 0; i < m.v.length; i += 3) for (let k = 0; k < 3; k++) { mn[k] = Math.min(mn[k], m.v[i + k]); mx[k] = Math.max(mx[k], m.v[i + k]); }
+  const mn = [m.v[0], m.v[1], m.v[2]], mx = [...mn];
+  for (let k = 0; k < 3; k++) for (let i = k; i < m.v.length; i += 3) {
+    const x = m.v[i];
+    if (x < mn[k]) mn[k] = x;
+    if (x > mx[k]) mx[k] = x;
+  }
   return { mn, mx, largura: Math.max(mx[0] - mn[0], mx[2] - mn[2]), altura: mx[1] - mn[1] };
 }
 
