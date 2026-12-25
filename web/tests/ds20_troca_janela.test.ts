@@ -8,11 +8,11 @@ import { gerarVegetacaoDaJanela } from '../src/mundo_chunks';
 import { CenarioVivo, DEFS_CENA, type ContextoCena, type Ser } from '../src/sim/cenario_vivo';
 import { leituraContinua, type TrocaDeJanela } from '../src/sim/continuidade';
 import { fogoDaJanela, serraDoFogo } from '../src/sim/fogo_janela';
-import { MARGEM_RAVINAS, estaticoDaJanela } from '../src/sim/mapa/estatico_janela';
+import { MARGEM_RAVINAS, buffersDoEstatico, estaticoDaJanela } from '../src/sim/mapa/estatico_janela';
 import { gerarJanela } from '../src/sim/mapa/janela';
 import { entregarLajes, lajesMudadas, type Laje } from '../src/sim/mapa/lajes_montanha';
 import { BASE_DAS_FORMAS, alturaProcedural } from '../src/sim/mapa/relevo';
-import { instalarRavinas, ravinaDaCelula } from '../src/sim/mapa/relevo_formas';
+import { instalarRavinas, ravinaDaCelula, ravinasNaArea } from '../src/sim/mapa/relevo_formas';
 import { Microfauna, type JogadorMicro } from '../src/sim/microfauna';
 import { coberturaDaSerra, urzeNaSerra } from '../src/sim/mapa/serra';
 import { lugarDeSerra } from './apoio/lugar_de_serra';
@@ -32,6 +32,9 @@ describe('DS20 — o Worker manda prontas as ravinas e a serra do fogo', () => {
     const mapa = gerarJanela(x, z, semente);
     const prontas = structuredClone(estaticoDaJanela(mapa).ravinas!);
     esquecer(semente);
+    // As células cobrem a margem toda, dos quatro lados.
+    const L = mapa.largura + MARGEM_RAVINAS, A = mapa.altura + MARGEM_RAVINAS;
+    expect(prontas).toEqual(ravinasNaArea(x - MARGEM_RAVINAS, z - MARGEM_RAVINAS, x + L, z + A, semente, BASE_DAS_FORMAS));
     for (const { i, j, ravina } of prontas) {
       expect(ravinaDaCelula(i, j, semente, BASE_DAS_FORMAS)).toEqual(ravina);
       if (ravina) achadas++;
@@ -50,7 +53,8 @@ describe('DS20 — o Worker manda prontas as ravinas e a serra do fogo', () => {
   it.each(SEMENTES)('semente %i: o fogo com a serra do Worker é o da conta direta', (semente) => {
     const [sx, sz] = lugarDeSerra(semente);
     const mapa = gerarJanela(sx, sz, semente), veg = gerarVegetacaoDaJanela(mapa);
-    const serra = structuredClone(estaticoDaJanela(mapa).serra);
+    const doWorker = estaticoDaJanela(mapa), serra = structuredClone(doWorker.serra);
+    expect(buffersDoEstatico(doWorker)).toContain(doWorker.serra!.buffer);
     expect(serra).toEqual(serraDoFogo(mapa));
     // A conta de cada célula, à parte, com a serra encostada na borda da janela.
     const aMao = [...serra!].map((_, i) => {
@@ -168,7 +172,7 @@ describe('DS20 — janelaMudou', () => {
     const tirar = entregarLajes(0, 0, [l(4), l(10)]);
     const [c, ...resto] = lajesMudadas();
     expect(resto).toEqual([]);
-    for (const x of [4, 10]) expect(Math.hypot(x - c.x, 5 - c.z) + 2).toBeLessThanOrEqual(c.raio + 1e-9);
+    expect(c).toEqual({ x: 7, z: 5, raio: 5 });
     expect(lajesMudadas()).toEqual([]);
     tirar();
     expect(lajesMudadas()).toEqual([c]);
@@ -178,6 +182,11 @@ describe('DS20 — janelaMudou', () => {
     const velho = entregarLajes(0, 0, [l(4)]), onde = lajesMudadas();
     const novo = entregarLajes(0, 0, []);
     expect(lajesMudadas()).toEqual(onde);
+    // A que valia é a última da pilha, não a primeira.
+    const outro = entregarLajes(0, 0, [l(10)]);
+    expect(lajesMudadas()).toEqual([{ x: 10, z: 5, raio: 2 }]);
+    outro();
+    expect(lajesMudadas()).toEqual([{ x: 10, z: 5, raio: 2 }]);
     novo();
     expect(lajesMudadas()).toEqual(onde);
     velho();
