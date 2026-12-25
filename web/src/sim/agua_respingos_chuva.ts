@@ -2,7 +2,7 @@
  * RESPINGOS DA CHUVA NA ÁGUA — regra pura: quantos, onde e em que altura.
  *
  * Cada pingo que bate solta `GOTAS_POR_PINGO` gotas que saltam e caem. Os
- * pingos moram numa caixa quadrada que se repete no MUNDO: a câmera escolhe
+ * pingos moram numa caixa que se repete no MUNDO: a câmera escolhe
  * qual cópia da caixa se vê, nunca desloca um pingo (`lugarDoPingo`; o shader
  * de `agua_respingos_chuva_view.ts` faz a mesma conta).
  *
@@ -25,7 +25,7 @@ export const CAIXA_MAX = 56;
 /** Gotas no ar por u² com a chuva em 1. */
 export const GOTAS_POR_AREA = CFG.por_area;
 /** O teto de pontos: a caixa maior na chuva cheia. */
-export const MAX_GOTAS_CHUVA = gotasNaCaixa(1, CAIXA_MAX);
+export const MAX_GOTAS_CHUVA = gotasNaCaixa(1, CAIXA_MAX * CAIXA_MAX);
 /** Distância (u) à margem abaixo da qual não nasce respingo, e a que solta o salto inteiro. */
 export const MARGEM_RESPINGO = CFG.margem;
 /** Quanto o pingo anda na caixa a cada queda (sequência de baixa discrepância: não forma grade). */
@@ -35,17 +35,17 @@ export const QUEDAS_ATE_REPETIR = 1024;
 /** Margem do vértice sem água. */
 export const SEM_AGUA = -2;
 
-/** Gotas no ar para esta chuva numa caixa de lado `lado` (múltiplo de `GOTAS_POR_PINGO`); sem pingo no ar, zero. */
-export function gotasNaCaixa(chuva: number, lado: number, escala = 1): number {
+/** Gotas no ar para esta chuva numa caixa de `area` u² (múltiplo de `GOTAS_POR_PINGO`); sem pingo no ar, zero. */
+export function gotasNaCaixa(chuva: number, area: number, escala = 1): number {
   const c = Math.min(1, chuvaQueCai(chuva));
   if (!(c > 0)) return 0;
-  const pingos = (GOTAS_POR_AREA * escala * c ** CFG.expoente * lado * lado) / GOTAS_POR_PINGO;
+  const pingos = (GOTAS_POR_AREA * escala * c ** CFG.expoente * area) / GOTAS_POR_PINGO;
   return Math.round(pingos) * GOTAS_POR_PINGO;
 }
 
-/** O lado da caixa que cobre uma vista de `largura` × `altura` (u). */
-export function ladoDaCaixa(largura: number, altura: number): number {
-  const lado = Math.ceil(Math.max(largura, altura) / PASSO_CAIXA) * PASSO_CAIXA;
+/** O lado da caixa que cobre `vista` (u) num eixo. */
+export function ladoDaCaixa(vista: number): number {
+  const lado = Math.ceil(vista / PASSO_CAIXA) * PASSO_CAIXA;
   return Math.min(CAIXA_MAX, Math.max(CAIXA_MIN, lado || CAIXA_MIN));
 }
 

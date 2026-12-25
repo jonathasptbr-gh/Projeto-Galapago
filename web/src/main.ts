@@ -4496,10 +4496,10 @@ function loop(now: number): void {
   etapaAgua(E.agua_passo);
   // A7c: a chuva molha a janela inteira; a lâmina sai só no recorte da câmera.
   if (agua && mapaJanela) {
-    const regiao = regiaoDaCamera(rig.camera, rig.focus.y, mapaJanela.origem, agua.largura, agua.altura, agua.sobeCheia > 0);
-    pocas.atualizar(agua, mapaJanela, pausa ? 0 : dt, regiao, bocasPerto);
+    pocas.atualizar(agua, mapaJanela, pausa ? 0 : dt,
+      regiaoDaCamera(rig.camera, rig.focus.y, mapaJanela.origem, agua.largura, agua.altura, agua.sobeCheia > 0), bocasPerto);
     respingosChuva.atualizar(cenaJanela && {
-      chuva: climaAgora?.chuva ?? 0, tempo: time, regiao, chunks: cenaJanela.grupoChunks, pesoCheia: pesoCheia(agua.sobeCheia),
+      chuva: climaAgora?.chuva ?? 0, tempo: time, camera: rig.camera, yFoco: rig.focus.y, chunks: cenaJanela.grupoChunks, pesoCheia: pesoCheia(agua.sobeCheia),
       janela: { origem: mapaJanela.origem, largura: agua.largura, altura: agua.altura },
       grade: malhaDasPocas ??= scene.getObjectByName('pocas_relevo') as THREE.Mesh,
       escala: PERFIS[qualidade].fluidezAgua.aneisChuva / 2, alturaPixels: pipeline.getSize().h, luz: ceu?.luzGotas ?? world!.hemi.color,
