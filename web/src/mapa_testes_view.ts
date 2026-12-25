@@ -41,6 +41,7 @@ import {
   type Versao,
 } from './sim/mapa_testes';
 import { META_COMUM, META_PIOR, corDaMeta, fracaoRefeita, gpuNaFracao, potencialDe, type AmostraRajada, type PassesDeSombra, type Potencial } from './sim/potencial';
+import { INTERCALADO_PADRAO } from './teste_gpu';
 import type { TesteGpuJogo } from './teste_gpu_jogo';
 import { TESTES_LIGA_DESLIGA } from './testes_versao';
 
@@ -495,7 +496,7 @@ export class MapaTestes {
       tg.iniciar(
         this.versao === 'curto'
           ? { aquecerMs: 0, aquecerQuadros: 1, medirMs: 0, medirQuadros: 2, esperaMaxMs: 0, intercalado: null, rajada: 1 }
-          : { tetoMs: p.teto_s * 1000 },
+          : { tetoMs: p.teto_s * 1000, ...(p.blocos ? { intercalado: { ...INTERCALADO_PADRAO, blocos: p.blocos } } : {}) },
         p.etapas,
       );
       return;

@@ -182,8 +182,8 @@ export interface LinhaResultado {
   quadros: number;
   /**
    * Modo intercalado: a faixa das diferenças entre pares vizinhos de blocos
-   * (referência − etapa), sem a pior de cada ponta quando há `PARES_APARA` ou mais:
-   * ~93% de confiança na mediana com 8. Cruzando o zero = não conclusivo.
+   * (referência − etapa), sem as piores de cada ponta (`aparaDaFaixa`). Cruzando
+   * o zero = não conclusivo.
    */
   faixa_ms?: [number, number];
 }
@@ -222,7 +222,21 @@ export function referenciaEm(indice: number, refs: readonly { indice: number; ms
   return (antes ?? depois)!.ms;
 }
 
-const PARES_APARA = 8;
+/** A confiança mínima da faixa na mediana das diferenças. */
+const CONFIANCA = 0.92;
+/**
+ * Quantas diferenças saem de cada ponta da faixa com `n` pares: as mais que deixam a confiança em
+ * `CONFIANCA` (nenhuma com menos de 8, 1 com 8, 4 com 16). Tirar sempre uma só alargaria a faixa a cada bloco a mais.
+ */
+export function aparaDaFaixa(n: number): number {
+  let fora = 0, termo = 2 * 0.5 ** n, k = 0;
+  for (; k < n >> 1; k++) {
+    fora += termo;
+    if (1 - fora < CONFIANCA) break;
+    termo *= (n - k) / (k + 1);
+  }
+  return Math.max(0, k - 1);
+}
 /**
  * Modo intercalado: cada etapa contra as referências dos blocos dela; a faixa
  * vem das diferenças de cada bloco da etapa para a referência vizinha mais
@@ -251,7 +265,7 @@ function calcularIntercalado(medidas: readonly MedidaItem[]): ResultadoCalculado
       return mediana(viz.total) - mediana(b.total);
     });
     difs.sort((a, b) => a - b);
-    const apara = difs.length >= PARES_APARA ? 1 : 0, dif = ref - ms;
+    const apara = aparaDaFaixa(difs.length), dif = ref - ms;
     etapas.push({
       id,
       rotulo: blocos[0].rotulo,
@@ -557,7 +571,7 @@ export class TesteGpu {
       estavel: this.estavel,
       duracao_s: Math.round((Math.max(0, fim - this.inicioTeste) / 1000) * 10) / 10,
       metodo: this.opcoes.intercalado
-        ? `intercalado: cada etapa em ${this.opcoes.intercalado.blocos} blocos ABBA com a referência (${this.opcoes.intercalado.descartar} + ${this.opcoes.intercalado.quadros} quadros por bloco, ${this.opcoes.rajada ?? 1} desenhos seguidos por quadro), mediana do tempo do pipeline.render até a leitura de 1 pixel voltar, por desenho; dif = ref dos blocos da etapa − etapa; faixa = das diferenças bloco a bloco, sem a pior de cada ponta com ${PARES_APARA} pares ou mais`
+        ? `intercalado: cada etapa em ${this.opcoes.intercalado.blocos} blocos ABBA com a referência (${this.opcoes.intercalado.descartar} + ${this.opcoes.intercalado.quadros} quadros por bloco, ${this.opcoes.rajada ?? 1} desenhos seguidos por quadro), mediana do tempo do pipeline.render até a leitura de 1 pixel voltar, por desenho; dif = ref dos blocos da etapa − etapa; faixa = das diferenças bloco a bloco, sem as piores de cada ponta (${aparaDaFaixa(this.opcoes.intercalado.blocos >> 1)})`
         : 'mediana por item do tempo do pipeline.render até a leitura de 1 pixel voltar (envio + GPU, GPU vazia antes); jogo parado; sombra redesenhada todo quadro salvo na etapa "sombra guardada"; ref = interpolada entre as referências do início, meio e fim',
       resultado: this._resultado,
       texto: this._resultado ? textoResultado(this._resultado) : [],

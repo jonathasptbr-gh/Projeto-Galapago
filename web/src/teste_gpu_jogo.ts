@@ -61,6 +61,51 @@ export interface ContextoTesteGpu {
 
 const PIXEL = new Uint8Array(4);
 
+/**
+ * As partes do material do chão, cada uma pelos trechos do fragmento que a escrevem na cor: sem eles o
+ * compilador larga também a conta que só servia a ela. Trecho que mudou no shader do chão reprova `ds17_etapas.test.ts`.
+ */
+export const PARTES_DO_CHAO: Readonly<Record<string, { rotulo: string; cortes: readonly (readonly [RegExp, string])[] }>> = {
+  musgo: { rotulo: 'o musgo da nascente', cortes: [[/corBioma = mix\(corBioma, uMusgo [^;]+;/, '']] },
+  folhas: { rotulo: 'as folhas secas', cortes: [[/terraSolta = mix\(terraSolta, uSerapilheiraCor, [^;]+;/, ''], [/cor = mix\(cor, uSerapilheiraCor [^;]+;/, '']] },
+  neve: {
+    rotulo: 'a neve e a trilha nela',
+    cortes: [[/float neveChao = [^;]+;/, 'float neveChao = 0.0;'], [/float trilhaNeve = [^;]+;/, 'float trilhaNeve = 0.0;'],
+      [/cor = mix\(cor, corNeve, [^;]+;/, ''], [/cor = mix\(cor, corNeveTrilha, [^;]+;/, '']],
+  },
+  lama: { rotulo: 'o molhado da chuva e a lama da beira', cortes: [[/cor = mix\(cor, cor \* uUmidadeCor, [^;]+;/, ''], [/corBioma = mix\(corBioma, corMolhada, [^;]+;/, '']] },
+  pedra: { rotulo: 'a pedra e o cascalho da montanha', cortes: [[/if \(NO_QUADRADO\(max\(noMonte, mtRocha\)\) > [\d.]+\)/, 'if (false)']] },
+  beira: { rotulo: 'a beira inteira (lama, praia, musgo e leito)', cortes: [[/if \(NO_QUADRADO\(vBeiraAgua\) > [\d.]+\)/, 'if (false)']] },
+};
+
+/** O fragmento do chão sem a parte. */
+export const semParteDoChao = (fragmento: string, parte: string): string =>
+  PARTES_DO_CHAO[parte].cortes.reduce((f, [re, por]) => f.replace(re, por), fragmento);
+
+/** O material do chão sem a parte: outro programa, que o three guarda ao lado do de sempre. O desfazer devolve o de antes. */
+function chaoSem(cena: THREE.Object3D, parte: string): () => void {
+  const materiais = new Set<THREE.Material>();
+  cena.traverse((o) => {
+    if (categoriaDe(o) !== 'chao') return;
+    for (const m of [(o as THREE.Mesh).material].flat()) if (m) materiais.add(m);
+  });
+  const volta = [...materiais].map((m) => {
+    const compilar = m.onBeforeCompile, chave = m.customProgramCacheKey;
+    m.onBeforeCompile = (shader, renderer) => {
+      compilar.call(m, shader, renderer);
+      shader.fragmentShader = semParteDoChao(shader.fragmentShader, parte);
+    };
+    m.customProgramCacheKey = () => `${chave.call(m)}|sem-${parte}`;
+    m.needsUpdate = true;
+    return () => {
+      m.onBeforeCompile = compilar;
+      m.customProgramCacheKey = chave;
+      m.needsUpdate = true;
+    };
+  });
+  return () => volta.forEach((f) => f());
+}
+
 /** O que o teste lê de cada programa do three (`renderer.info.programs`). */
 interface ProgramaThree {
   name?: string;
@@ -186,10 +231,8 @@ function soltarMapasGuardados(): void {
  * medir, logo depois de `agua-luz` (que tira as três juntas). Negativo = o que
  * a parte custa; positivo = o que a candidata custaria a mais.
  *
- * AC17 (2º TESTE DE GPU da 0.1.169): saíram as etapas que não mediram nada —
- * `agua-sem-refracao`, `agua-sem-causticas` e `agua-reflexo-sem-desfoque` (as
- * chaves e o shader ficam como estão). As das poças só entram com poças na
- * tela (em céu limpo não mediam nada).
+ * As das poças só entram com poças na tela (em céu limpo não mediam nada); as da
+ * cena copiada, onde o perfil a usa.
  */
 function etapasDaAgua(ctx: ContextoTesteGpu): EtapaGpu[] {
   /** O perfil com uma troca; o desfazer devolve o perfil inteiro. */
@@ -209,6 +252,8 @@ function etapasDaAgua(ctx: ContextoTesteGpu): EtapaGpu[] {
     'agua-sem-pocas': pocas,
     'agua-pocas-so-ceu': pocas && raio,
     'agua-reflexo-ceu': raio,
+    'agua-sem-refracao': p.refracaoAgua,
+    'agua-copia': raio || p.refracaoAgua,
   };
   const todas: EtapaGpu[] = [
     {
@@ -229,6 +274,23 @@ function etapasDaAgua(ctx: ContextoTesteGpu): EtapaGpu[] {
       id: 'agua-reflexo-ceu',
       rotulo: 'água: reflexo só do céu (sem o raio na cena, AC16)',
       aplicar: perfilCom((p) => [p.refracaoAgua, p.causticas, 'ceu', p.fluidezAgua]),
+    },
+    {
+      // O leito deixa de se ver através da onda; a cópia da cena segue, porque o reflexo a lê.
+      id: 'agua-sem-refracao',
+      rotulo: 'água: sem a refração (a cópia da cena fica)',
+      aplicar: perfilCom((p) => [false, p.causticas, p.reflexoAgua, p.fluidezAgua]),
+    },
+    {
+      // A lâmina lê a cópia do quadro anterior, igual com o jogo parado: a imagem é a mesma, sem a parada
+      // no meio do passe, a cópia da cor e da profundidade e os blocos do raio.
+      id: 'agua-copia',
+      rotulo: 'água: cópia da cena e blocos do reflexo (a mesma imagem)',
+      aplicar: () => {
+        const f = ctx.pipeline.fundoAgua, antes = f.copiado;
+        Object.defineProperty(f, 'copiado', { configurable: true, enumerable: true, get: () => true, set: () => {} });
+        return () => { Object.defineProperty(f, 'copiado', { configurable: true, enumerable: true, writable: true, value: antes }); };
+      },
     },
   ];
   return todas.filter((e) => vale[e.id] ?? true);
@@ -619,6 +681,7 @@ export function etapasDoJogo(ctx: ContextoTesteGpu): EtapaGpu[] {
       rotulo: 'chão e relevo',
       aplicar: () => esconderCategoria(cena, 'chao'),
     },
+    ...Object.entries(PARTES_DO_CHAO).map(([parte, { rotulo }]): EtapaGpu => ({ id: `chao-sem-${parte}`, rotulo: `chão: sem ${rotulo}`, aplicar: () => chaoSem(cena, parte) })),
     {
       id: 'ceu',
       rotulo: 'céu',
