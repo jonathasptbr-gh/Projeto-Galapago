@@ -172,14 +172,14 @@ describe('DS34: o resultado', () => {
 });
 
 describe('DS34: o roteiro', () => {
-  it('três lugares: a mais pesada com 60 s e o possível nas duas pontas, a montanha e a leve; cerca de 3 min', () => {
+  it('três lugares: a mais pesada com 60 s e o possível nas duas pontas, a montanha e a leve; cerca de 4 min', () => {
     const r = montarRoteiro(cfg, 'real').map((p) => `${p.tipo}:${p.tipo === 'corrida' ? '' : p.estacao.id}${p.tipo === 'vazao' ? `:${p.plano.total_ms / 1000}` : ''}`);
-    expect(r).toEqual(['estacao:outono', 'vazao:outono:60', 'estacao:outono', 'estacao:alto', 'vazao:alto:20', 'estacao:campo', 'vazao:campo:20']);
+    expect(r).toEqual(['estacao:outono', 'vazao:outono:60', 'estacao:outono', 'estacao:alto', 'vazao:alto:60', 'estacao:campo', 'vazao:campo:20']);
     expect(montarRoteiro(cfg, 'real')[2]).toMatchObject({ repete: true });
-    expect(duracaoPrevista(cfg, 'real')).toBeGreaterThan(150);
-    expect(duracaoPrevista(cfg, 'real')).toBeLessThan(185);
+    expect(duracaoPrevista(cfg, 'real')).toBeGreaterThan(190);
+    expect(duracaoPrevista(cfg, 'real')).toBeLessThan(240);
     // Sem a CPU do desenho, que é só do mapa: 3 chegadas, 7 passos de 2 s e o descanso, 4 possíveis e a vazão.
-    expect(duracaoPrevista(cfg, 'real')).toBeCloseTo(3 * 6 + 7 * 2 + 2 + 4 * (1.5 + 4 + 3.4) + 3 * 3 + 100, 6);
+    expect(duracaoPrevista(cfg, 'real')).toBeCloseTo(3 * 6 + 7 * 2 + 2 + 4 * (1.5 + 4 + 3.4) + 3 * 3 + 140, 6);
     const torto = structuredClone(cfg);
     torto.versoes.real.vazao!.estacoes[0].estacao = 'campo';
     expect(validarConfig(torto)).toEqual(['real: vazão']);

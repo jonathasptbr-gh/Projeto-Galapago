@@ -241,7 +241,7 @@
         "acalmar_s": 3,
         "trecho_s": 5,
         "trecho_quadros": 30,
-        "estacoes": [ { "estacao": "outono", "medir_s": 60, "depois": true }, { "estacao": "alto", "medir_s": 20 }, { "estacao": "campo", "medir_s": 20 } ]
+        "estacoes": [ { "estacao": "outono", "medir_s": 60, "depois": true }, { "estacao": "alto", "medir_s": 60 }, { "estacao": "campo", "medir_s": 20 } ]
       }
     },
     "realCurto": {

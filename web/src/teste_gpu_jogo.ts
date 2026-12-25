@@ -118,6 +118,7 @@ function chaoSem(cena: THREE.Object3D, parte: string): () => void {
 
 /** O que o teste lê de cada programa do three (`renderer.info.programs`). */
 interface ProgramaThree {
+  program?: unknown;
   name?: string;
   isReady?: () => boolean;
   diagnostics?: { runnable?: boolean } | null;
@@ -133,6 +134,12 @@ export function programasProntos(renderer: THREE.WebGLRenderer): boolean {
   const progs = (renderer.info.programs ?? []) as unknown as ProgramaThree[];
   for (const p of progs) if (p.isReady && !p.isReady()) return false;
   return true;
+}
+
+/** O nome do material de um programa do GL, para o registro. */
+export function nomeDoPrograma(renderer: THREE.WebGLRenderer, programa: unknown): string | undefined {
+  const p = ((renderer.info.programs ?? []) as unknown as ProgramaThree[]).find((x) => x.program === programa);
+  return p && (p.name || 'sem nome');
 }
 
 /** AC17: os programas que não ligaram (a malha some do desenho): nome, para o registro. */

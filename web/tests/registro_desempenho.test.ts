@@ -174,7 +174,8 @@ describe('registro detalhado — quadros lentos', () => {
     const r = new RegistroDesempenho(c.agora);
     r.heapIsolado = true; // preciso
     r.leituraHeap(c.t(), 100);
-    quadro(r, c, 16, 2, 10, { ...SEM, envios: 3, bytes: 4096, programas: 1 });
+    quadro(r, c, 16, 2, 10, { ...SEM, envios: 3, bytes: 4096, programas: 1, buffers: 5, texturas: 6 });
+    expect(r.enviosDoQuadro()).toEqual({ programas: 1, envios: 3, kb: 4, buffers: 5, texturas: 6 });
     // Quadro que fecha um intervalo de 80 ms: o heap é lido nele.
     r.iniciarQuadro(c.t(), 80);
     r.quadroLento(c.t(), 80, 'cena', null, false, 90);

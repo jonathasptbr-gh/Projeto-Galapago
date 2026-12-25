@@ -106,10 +106,10 @@ export function bytesDoEnvio(nome: FuncaoEnvio, a: ArrayLike<unknown>, n = a.len
   return 0;
 }
 
-type Fn = (...a: unknown[]) => unknown;
+export type Fn = (...a: unknown[]) => unknown;
 
 /** Chama `f` com exatamente `n` argumentos (o WebGL escolhe a assinatura pelo número). */
-function chamar(f: Fn, gl: unknown, n: number, a: unknown, b: unknown, c: unknown, d: unknown, e: unknown,
+export function chamar(f: Fn, gl: unknown, n: number, a: unknown, b: unknown, c: unknown, d: unknown, e: unknown,
   g: unknown, h: unknown, i: unknown, j: unknown, k: unknown, l: unknown, m: unknown): unknown {
   switch (n) {
     case 0: return f.call(gl);

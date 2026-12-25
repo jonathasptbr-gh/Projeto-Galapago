@@ -233,7 +233,7 @@ export const ETAPAS_DO_DESENHO = ['matrizes', 'cortes', 'percurso', 'sombra', 'c
 const N_ETAPAS = ETAPAS_DO_DESENHO.length;
 /** Desenhos num mesmo regime: a mediana, a média e a média de cada etapa (somam `media_ms`). */
 export interface RegimeCpu { desenhos: number; ms: number; media_ms: number; etapas: Record<(typeof ETAPAS_DO_DESENHO)[number], number> }
-const r2 = (v: number): number => Math.round(v * 100) / 100;
+export const r2 = (v: number): number => Math.round(v * 100) / 100;
 
 /** Os tempos de cada desenho, um valor por etapa, seguidos; `null` sem nenhum. */
 export function resumirRegime(etapas: readonly number[]): RegimeCpu | null {
