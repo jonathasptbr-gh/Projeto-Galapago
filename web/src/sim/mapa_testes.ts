@@ -9,7 +9,7 @@
  * o calor do aparelho). Quem executa é `mapa_testes_view.ts`.
  */
 import { percentilOrdenado } from './estatistica';
-import type { Potencial } from './potencial';
+import { noRelogioPleno, relogioDe, type NoRelogioPleno, type Potencial } from './potencial';
 import type { MomentoCena } from './revisao';
 
 /** O momento de uma estação: o da REVISÃO, com fogo em volta dela ou um enxame de vagalumes. */
@@ -134,9 +134,9 @@ export function duracaoPrevista(cfg: ConfigMapaTestes, versao: Versao): number {
   return montarRoteiro(cfg, versao).reduce((s, p) => s + CHEGADA_S + p.tempos.aquecer_s
     + (p.tipo === 'estacao' ? p.tempos.medir_s + AMOSTRA_GPU_S : p.tipo === 'corrida' ? p.corrida.max_s : p.teto_s), 0);
 }
-/** A amostra da GPU no fim de cada estação: tantas rajadas (9 desenhos cada) e o que levam (s, estimado). */
+/** A amostra da GPU no fim de cada estação: tantas rajadas (9 desenhos cada, e os 7 da carga fixa) e o que levam (s, estimado). */
 export const RAJADAS_GPU = 16;
-const AMOSTRA_GPU_S = 2.8;
+const AMOSTRA_GPU_S = 3.1;
 /** Teleporte (a janela chega lá em trocas), chunks e programas da cena, por passo (s; acertado pelos 432 s do completo no S24 Ultra). */
 const CHEGADA_S = 6;
 
@@ -211,6 +211,8 @@ export const SO_COMPARA: ReadonlySet<string> = new Set(['zoom-perto', 'camera-pr
 
 export interface EtapaMedida { id: string; rotulo: string; dif_ms: number; pct: number; faixa_ms?: [number, number] }
 export interface CustoMedido { id: string; rotulo: string; ms: number; pct: number; estacao: string;
+  /** Como medido, quando `ms` está no relógio pleno da GPU. */
+  cru_ms?: number;
   /** Só na sombra: o custo de um redesenho; `ms` é a média por quadro. */
   por_redesenho_ms?: number }
 
@@ -223,15 +225,17 @@ export const naoConclui = (e: Pick<EtapaMedida, 'faixa_ms'>): boolean =>
 /**
  * As `n` etapas que mais custam, cada uma na estação em que pesou mais; a que cruza o zero de um bloco a outro é ruído.
  * O teste refaz a sombra em todo quadro: a etapa dela vale pela fração em que o jogo a refaz (`sombra_refeita`).
+ * Com `ref_plena_ms` (o quadro no relógio pleno) em todas, as estações se comparam nele: a parte em % não depende do relógio.
  */
-export function maisCaras(gpu: readonly { estacao: string; sombra_refeita?: number | null | undefined; etapas: readonly EtapaMedida[] }[], n = 5): CustoMedido[] {
-  const melhor = new Map<string, CustoMedido>();
+export function maisCaras(gpu: readonly { estacao: string; sombra_refeita?: number | null | undefined; ref_plena_ms?: number | null; etapas: readonly EtapaMedida[] }[], n = 5): CustoMedido[] {
+  const melhor = new Map<string, CustoMedido>(), noPleno = gpu.every((g) => !g.etapas.length || g.ref_plena_ms);
   for (const g of gpu) {
+    const plena = noPleno ? g.ref_plena_ms : null;
     const tem = new Set(g.etapas.map((e) => e.id));
     for (const e of g.etapas) {
       if (SO_COMPARA.has(e.id) || tem.has(PARTE_DE[e.id]) || !(e.dif_ms > 0) || (e.faixa_ms && e.faixa_ms[0] <= 0)) continue;
-      const vezes = e.id === 'sombra' && g.sombra_refeita !== undefined ? (g.sombra_refeita ?? 0) : 1, ms = e.dif_ms * vezes;
-      if (ms > (melhor.get(e.id)?.ms ?? 0)) melhor.set(e.id, { id: e.id, rotulo: e.rotulo, ms: r1(ms), pct: r1(e.pct * vezes), estacao: g.estacao, ...(e.id === 'sombra' && g.sombra_refeita !== undefined ? { por_redesenho_ms: r1(e.dif_ms) } : {}) });
+      const vezes = e.id === 'sombra' && g.sombra_refeita !== undefined ? (g.sombra_refeita ?? 0) : 1, dif = plena ? (plena * e.pct) / 100 : e.dif_ms, ms = dif * vezes;
+      if (ms > (melhor.get(e.id)?.ms ?? 0)) melhor.set(e.id, { id: e.id, rotulo: e.rotulo, ms: r1(ms), pct: r1(e.pct * vezes), estacao: g.estacao, ...(plena ? { cru_ms: r1(e.dif_ms * vezes) } : {}), ...(e.id === 'sombra' && g.sombra_refeita !== undefined ? { por_redesenho_ms: r1(dif) } : {}) });
     }
   }
   return [...melhor.values()].sort((a, b) => b.ms - a.ms).slice(0, n);
@@ -277,13 +281,48 @@ export function engasgosDaCorrida(quadros: readonly QuadroCorrida[], trocas: rea
   };
 }
 
-/** O calor: quanto (%) o FPS potencial da primeira estação caiu na repetição do fim, com o aparelho quente. */
-export function quedaPorCalor(antes: Potencial | null, depois: Potencial | null): { frio: number; quente: number; queda_pct: number; incerto: boolean } | null {
+/** A carga fixa no começo e no fim de um TESTE DE GPU (ms); `null`: não mediu. */
+export interface CargaDoTeste { inicio: number | null; fim: number | null }
+/**
+ * O quadro de referência de um TESTE DE GPU no relógio pleno (ms): cada ponta pelo relógio dela, porque ele muda no
+ * meio do teste. `refs`: as referências em ordem (a primeira e a última são as das pontas). O envio e a espera fixa da
+ * leitura, que não são do relógio, vão juntos na conta: pesam pouco onde a GPU limita.
+ */
+export function referenciaPlena(refs: readonly { ms: number }[], carga: CargaDoTeste | null | undefined, plena: number | null): number | null {
+  if (!refs.length || !carga) return null;
+  const pontas = ([[refs[0].ms, carga.inicio], [refs[refs.length - 1].ms, carga.fim]] as const)
+    .flatMap(([ms, c]) => { const r = relogioDe(c, plena); return r === null ? [] : [ms * r]; });
+  return pontas.length ? r1(pontas.reduce((s, x) => s + x, 0) / pontas.length) : null;
+}
+
+/** O que o relógio da GPU diz de uma medida: em que fração do pleno ela foi feita e o potencial nele. */
+export interface NoRelogio {
+  relogio: number | null;
+  corrigido: NoRelogioPleno | null;
+  /** A GPU em unidades da carga fixa: compara duas rodadas sem depender do relógio de nenhuma. */
+  gpu_em_cargas: number | null;
+}
+export function noRelogio(m: { potencial: Potencial | null; carga_ms: number | null }, plena: number | null): NoRelogio {
+  const relogio = relogioDe(m.carga_ms, plena), gpu = m.potencial?.gpu_ms;
+  return {
+    relogio: relogio === null ? null : Number(relogio.toFixed(3)), corrigido: m.potencial && noRelogioPleno(m.potencial, relogio),
+    gpu_em_cargas: gpu && m.carga_ms ? Number((gpu / m.carga_ms).toFixed(2)) : null,
+  };
+}
+
+/**
+ * O calor: quanto (%) o FPS potencial da primeira estação caiu na repetição do fim, com o aparelho quente. O calor
+ * age baixando o relógio; se ele estava mais baixo no começo, a diferença não é calor (`relogio` diz).
+ */
+export function quedaPorCalor(a: MedidaDoCalor | null, d: MedidaDoCalor | null): { frio: number; quente: number; queda_pct: number; incerto: boolean; relogio: [number, number] | null; corrigido: [number, number] | null } | null {
+  const antes = a?.potencial, depois = d?.potencial;
   if (!antes || !depois) return null;
   // Pelo medido: os dois lados com a mesma régua, sem a trava da tela.
   return { frio: antes.medido_fps, quente: depois.medido_fps, queda_pct: r1((100 * (antes.medido_fps - depois.medido_fps)) / antes.medido_fps),
-    incerto: [antes, depois].some((p) => p.contradiz === 'segurou' || p.gpu_ms === null) };
+    incerto: [antes, depois].some((p) => p.contradiz === 'segurou' || p.gpu_ms === null),
+    relogio: a.relogio && d.relogio ? [a.relogio, d.relogio] : null, corrigido: a.corrigido && d.corrigido ? [a.corrigido.medido_fps, d.corrigido.medido_fps] : null };
 }
+type MedidaDoCalor = { potencial: Potencial | null } & Partial<Pick<NoRelogio, 'relogio' | 'corrigido'>>;
 
 /**
  * Fases de um passo parado: `aquecer` até os mínimos (s E quadros) com a

@@ -33,8 +33,10 @@ import { ladoDaCurva } from './margem_chunk';
 import { larguraDaPraia } from './grama_chunk';
 import { coberturaDaMontanha, coberturaVazia } from './cobertura_montanha';
 import { chaveDoMundo, pesoDaMontanha } from './montanha';
-import { alturaProcedural, aguaComBordaEm, aguaFixaEm, baciasDoRelevo, hidroDoRelevo, margemVivaDoRelevo, tetoAguaFixaEm } from './relevo';
+import { BASE_DAS_FORMAS, alturaProcedural, aguaComBordaEm, aguaFixaEm, baciasDoRelevo, hidroDoRelevo, margemVivaDoRelevo, tetoAguaFixaEm } from './relevo';
 import type { Bacia } from './hidrografia';
+import { ravinasNaArea, type RavinaPronta } from './relevo_formas';
+import { serraDoFogo } from '../fogo_janela';
 import { ALTURA_NIVEL, TRONCO_BASE } from '../natureza';
 import { Superficie, type CopaCenario, type SuperficieConfig, type SuperficieEstatica } from '../superficie';
 import superficieJson from '../../../../dados/superficie.json';
@@ -74,6 +76,10 @@ export interface EstaticoJanela {
    * o Worker fica com as dele.
    */
   bacias?: Bacia[];
+  /** DS20: as ravinas que o chão da janela (com `MARGEM_RAVINAS` em volta) lê, também por cópia. */
+  ravinas?: RavinaPronta[];
+  /** DS20: a urze e o capim da serra por célula, para o fogo (`serraDoFogo`); ausente sem serra. */
+  serra?: Uint8Array;
   /** Quanto cada meia unidade da janela é grama na montanha (`relvaDaJanela`); ausente sem montanha nela. */
   relva?: Uint8Array;
 }
@@ -106,6 +112,8 @@ export function relvaEm(relva: Uint8Array, { origem, largura, altura }: Pick<Map
 
 /** B52: folga em volta da janela para as bacias mandadas (o alcance da hidrografia, 32, com sobra). */
 export const MARGEM_BACIAS = 64;
+/** DS20: folga (u) das ravinas mandadas: até onde bicho, planta e árvore caída leem o chão além da janela. */
+export const MARGEM_RAVINAS = 24;
 
 /** O cfg da `Superficie` da janela: `superficie.json` com a origem dela. */
 export function cfgSuperficieDaJanela(mapa: MapaGerado): SuperficieConfig {
@@ -377,14 +385,19 @@ export function copasDeBuffer(b: Float64Array): CopaParticula[] {
 
 /** O estático inteiro da janela (água e banhado), para o Worker. */
 export function estaticoDaJanela(mapa: MapaGerado, cfgAgua: unknown = {}, vegetacao?: VegetacaoMapa): EstaticoJanela {
-  const banhado = banhadoDaJanela(mapa), relva = relvaDaJanela(mapa);
+  const banhado = banhadoDaJanela(mapa), relva = relvaDaJanela(mapa), serra = serraDoFogo(mapa);
   return {
     ...(relva ? { relva } : {}),
+    ...(serra ? { serra } : {}),
     agua: aguaEstaticaDaJanela(mapa, cfgAgua),
     bocas: bocasDaJanela(mapa.origem, mapa.largura, mapa.altura, mapa.semente),
     bacias: baciasDoRelevo(
       mapa.origem[0] - MARGEM_BACIAS, mapa.origem[1] - MARGEM_BACIAS,
       mapa.origem[0] + mapa.largura + MARGEM_BACIAS, mapa.origem[1] + mapa.altura + MARGEM_BACIAS, mapa.semente,
+    ),
+    ravinas: ravinasNaArea(
+      mapa.origem[0] - MARGEM_RAVINAS, mapa.origem[1] - MARGEM_RAVINAS,
+      mapa.origem[0] + mapa.largura + MARGEM_RAVINAS, mapa.origem[1] + mapa.altura + MARGEM_RAVINAS, mapa.semente, BASE_DAS_FORMAS,
     ),
     ...(banhado ? { banhado } : {}),
     ...(vegetacao ? {
@@ -401,6 +414,7 @@ export function buffersDoEstatico(e: EstaticoJanela): ArrayBuffer[] {
   const out = [a.chao.buffer, a.rioIdx.buffer, a.rioPar.buffer, a.bolsao.buffer] as ArrayBuffer[];
   if (e.banhado) out.push(e.banhado.buffer as ArrayBuffer);
   if (e.relva) out.push(e.relva.buffer as ArrayBuffer);
+  if (e.serra) out.push(e.serra.buffer as ArrayBuffer);
   if (e.copas) out.push(e.copas.buffer as ArrayBuffer);
   if (e.bocas) out.push(e.bocas.inicio.buffer as ArrayBuffer, e.bocas.dados.buffer as ArrayBuffer);
   if (e.superficie) {

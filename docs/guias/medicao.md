@@ -38,7 +38,6 @@ Sempre ligado, em memória reservada de antemão: não aloca por quadro. **GRAVA
 - Ler o heap cria um objeto: por isso só se lê de tempos em tempos e no quadro lento.
 
 ## Teste de GPU
-
 Arquivos: `teste_gpu.ts`, `teste_gpu_jogo.ts`, `flora_sombra_medicao.ts`
 
 Mede quanto cada etapa do desenho custa no aparelho, onde não há cronômetro de GPU. As etapas `zoom-perto` e `camera-proxima` não tiram nada: comparam a vista. A lista de etapas é `etapasDoJogo` ([`teste_gpu_jogo.ts`](../../web/src/teste_gpu_jogo.ts)); só entram as que o perfil e a cena usam (as das poças, só com poças na tela).
@@ -47,7 +46,7 @@ Mede quanto cada etapa do desenho custa no aparelho, onde não há cronômetro d
 - **Medida:** do início do `pipeline.render` até a leitura de 1 pixel voltar, com a GPU vazia antes, por desenho (`RAJADA_PADRAO` seguidos). Vale a diferença: o absoluto traz a espera fixa. A sombra se refaz a cada quadro (menos com o mapa guardado): a parte dela é de um redesenho.
 - **Blocos ABBA** (`INTERCALADO_PADRAO`): referência, etapa, etapa, referência… A etapa só se compara com as referências vizinhas, então a deriva do clock e o aquecimento caem igual dos dois lados.
 - **Programas prontos:** quadro só conta com todo programa da cena compilado (`programasProntos`); o que não fica pronto em `prontoMaxMs` é medido com aviso em `erros`.
-- **Restauração:** cada etapa devolve o seu desfazer e a base é conferida no fim. Fim, cancelar, fechar o painel, tocar outra opção, app no fundo, contexto perdido e erro passam pelo mesmo caminho.
+- **Restauração:** cada etapa devolve o seu desfazer e a base é conferida no fim. Fim, cancelar, fechar o painel, tocar outra opção, girar a tela, app no fundo, contexto perdido e erro passam pelo mesmo caminho.
 - **Ler o resultado:** a **faixa** dá as diferenças bloco a bloco, sem as piores de cada ponta (`aparaDaFaixa`: mais blocos, mais saem); cruzando o zero é **não conclusivo**, como diferença de até 0,05 ms. Etapa que desliga uma otimização e deixa o quadro mais lento diz quanto ela poupa.
 - **Sinal:** no registro, `dif_ms` é referência − etapa: positivo é o custo do que a etapa tira, negativo é o que a otimização desligada poupa. A tabela do painel mostra a diferença e a faixa com o sinal trocado (quanto o quadro muda).
 
@@ -59,7 +58,7 @@ Ficam de fora o passe final em si (tirá-lo quebra a imagem), a copa T3 contra a
 
 ## Mapa de testes
 
-Arquivos: `mapa_testes_view.ts`, `resultado_mapa_testes.ts`, `sim/mapa_testes.ts`, `sim/potencial.ts`
+Arquivos: `mapa_testes_view.ts`, `resultado_mapa_testes.ts`, `carga_gpu.ts`, `sim/mapa_testes.ts`, `sim/potencial.ts`
 
 Dados: `mapa_testes.json`
 
@@ -71,11 +70,13 @@ Dados: `mapa_testes.json`
 - **Cena conferida:** a medida espera a janela em volta dela e os programas (com teto). O resultado avisa `cena errada` quando ela não está no ponto, a cena não carregou, falta o que ela pede (fogo, poça, vagalumes, cheia) ou o pior quadro fica abaixo do `esperado`, em chamadas ou triângulos.
 - **FPS potencial** é o número principal: 1000 / o maior entre a CPU (trabalho do quadro) e a GPU. A **folga** é o que sobra dos 16,7 ms.
 - **GPU em rajada:** (5 desenhos seguidos − 1 desenho) / 4, metade refazendo a sombra (`redesenho_ms`). Vale a fração `sombra_refeita`, contada no jogo. Um desenho só é latência (`latencia_gpu_ms`): soma envio, sincronização e relógio baixo; é assim a `gpu_ms` do jogo comum.
+- **Relógio da GPU:** o do celular varia quase 2 vezes sozinho. Junto de cada medida, e nas duas pontas de cada TESTE DE GPU do roteiro, vai a **carga fixa** (`carga_gpu.ts`): o mesmo desenho em toda versão, fora da cena. O `relogio` é a carga no pleno (a 2ª menor da rodada) sobre a do momento.
+- **FPS corrigido** (`corrigido`) é o potencial no relógio pleno, ao lado do cru; a cor segue o cru. A CPU não se corrige; cena presa na memória sai otimista com o relógio baixo. Entre duas rodadas, compare `gpu_em_cargas`, que não depende do pleno.
 - **Trava** (`deAcordoComATela`): o potencial nunca fica abaixo do FPS da tela nem, onde ela caiu, acima de 60. Segurou 60 com medida mais de 10% pior, ou sem GPU: MEDIDA INCERTA, em cinza. `medido_fps` guarda o cru.
 - **Cores:** verde na meta do [contrato](../../AGENTS.md) (75 nos piores lugares, 90 no leve), vermelho abaixo de 66, amarelo no meio.
-- **Roteiro:** as estações, a corrida pela montanha, o TESTE DE GPU em 5 estações (etapas e ordem do JSON, até o teto; as que sobram saem em `nao_medidas`) e a primeira estação de novo: o que o `medido_fps` perdeu é o **calor**. A primeira descansa `descanso_s` antes.
+- **Roteiro:** as estações, a corrida pela montanha, o TESTE DE GPU em 7 estações (etapas do JSON, até o teto; as que sobram vão em `nao_medidas`) e a primeira de novo: o que o `medido_fps` perdeu é o **calor**, salvo relógio mais baixo no começo (a tela avisa). A primeira descansa `descanso_s`.
 - **Engasgo** na corrida é o quadro acima de 25 ms e de 1,6 vez a mediana; cada um vai para a troca de janela mais perto, com a parte do trabalho que mais pesou nele. Quando a maior parte do intervalo passa fora do laço, ele sai como desenho na GPU e navegador.
-- **Resultado:** tela na volta, da menor folga à maior: quem limita, CPU, GPU, FPS na tela, as 5 etapas mais caras, as não conclusivas, o calor e os engasgos. **COPIAR** (ou **BAIXAR**, em arquivo) leva tudo, com o registro do ensaio; VER O ÚLTIMO RESULTADO reabre enquanto a aba viver.
+- **Resultado:** tela na volta, da menor folga à maior: quem limita, CPU, GPU, FPS na tela, as 5 etapas mais caras (no relógio pleno), as não conclusivas, o calor e os engasgos. **COPIAR** (ou **BAIXAR**, em arquivo) leva tudo; VER O ÚLTIMO RESULTADO reabre enquanto a aba viver.
 - A tela fica acesa onde o navegador deixa, e o painel pede para tirar do carregador. Nenhum navegador diz se a economia de energia está ligada: `energia` traz o ritmo da tela (`tela_hz`). A vida fica protegida (`amparar`), o relógio a 1× e a câmera automática desligada.
 - Cancelar ou o app no fundo volta ao save do jogador com o que já se mediu. Se o ensaio não abrir, a tela de erro tem VOLTAR AO SEU JOGO.
 
@@ -115,8 +116,7 @@ Arquivos: `testes_versao.ts`
 Os botões de **TESTES DA VERSÃO** são os de `TESTES_LIGA_DESLIGA` ([`testes_versao.ts`](../../web/src/testes_versao.ts)): cada um traz rótulo, parâmetro de URL, chave guardada e se recarrega. A URL vence a escolha guardada, que vence o padrão do código.
 
 - Ficam ali só as escolhas abertas e o que o operador ainda não viu.
-- Botão que sai entra em `CHAVES_APOSENTADAS`: a abertura apaga a escolha guardada, sem tocar no save nem na vida.
-- Mudou o padrão de um botão: chave guardada nova, senão a escolha velha do aparelho vence.
+- Botão que sai entra em `CHAVES_APOSENTADAS`: a abertura apaga a escolha guardada, sem tocar no save nem na vida. Mudou o padrão de um botão: chave guardada nova, senão a escolha velha do aparelho vence.
 - O que era teste e virou padrão está fixo no código: nitidez cheia com FXAA na ALTA, SUB-BOSQUE 2×, sombra na grade e guardada com 1 px.
 
 ## Teleporte

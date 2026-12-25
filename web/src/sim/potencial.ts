@@ -109,3 +109,37 @@ export function corDaMeta({ fps, contradiz, gpu_ms }: Pick<Potencial, 'fps' | 'c
   const v = Math.round(fps);
   return v >= meta ? 'verde' : v < VERMELHO ? 'vermelho' : 'amarelo';
 }
+
+/*
+ * O RELÓGIO DA GPU. O do celular varia quase duas vezes sozinho, então o mesmo quadro mede 22 ou 39 ms. A
+ * carga fixa (`carga_gpu`), medida junto, leva sempre o mesmo trabalho: o tempo dela é a régua. O relógio
+ * pleno sai das menores cargas da rodada. A CPU não se corrige. A parte do quadro que espera pela memória não segue
+ * este relógio, mas a conta a encolhe junto: com ele baixo, o corrigido sai otimista.
+ */
+
+/** O tempo da carga (ms) numa série de amostras: aos pares, como a rajada, sem o par em que uma não mediu; `null` sem nenhum. */
+export function cargaDe(amostras: readonly number[]): number | null {
+  const v = emPares(amostras.map((x) => (x > 0 ? x : Number.NaN))).filter((x) => x > 0).sort((a, b) => a - b);
+  return v.length ? (v[(v.length - 1) >> 1] + v[v.length >> 1]) / 2 : null;
+}
+/** O relógio pleno: a segunda menor carga da rodada, para uma medida ruim sozinha não virar a régua de todas; com menos de três, a menor. */
+export function cargaPlena(cargas: readonly (number | null | undefined)[]): number | null {
+  const v = cargas.filter((x): x is number => !!x).sort((a, b) => a - b);
+  return v.length ? v[v.length < 3 ? 0 : 1] : null;
+}
+/** O relógio de uma medida, em partes do pleno; passa de 1 na que pegou o relógio mais alto que ele, para todas ficarem na mesma régua. */
+export const relogioDe = (carga: number | null | undefined, plena: number | null): number | null => (carga && plena ? plena / carga : null);
+
+export interface NoRelogioPleno {
+  gpu_ms: number;
+  /** O FPS potencial que a tela mostra e o sem a trava dela, como `fps` e `medido_fps`. */
+  fps: number;
+  medido_fps: number;
+}
+/** O potencial com a GPU no relógio pleno: só a parte dela muda. A trava da tela segue valendo como piso. */
+export function noRelogioPleno(p: Potencial, relogio: number | null): NoRelogioPleno | null {
+  if (relogio === null || p.gpu_ms === null) return null;
+  const gpu = p.gpu_ms * relogio, medido = 1000 / Math.max(p.cpu_ms, gpu, 1e-3);
+  // A tela caiu sem a medida saber por quê: o relógio também não explica. O piso só vale onde a tela o pôs.
+  return { gpu_ms: r1(gpu), fps: r1(p.contradiz === 'caiu' ? p.fps : p.fps > p.medido_fps ? Math.max(p.fps, medido) : medido), medido_fps: r1(medido) };
+}

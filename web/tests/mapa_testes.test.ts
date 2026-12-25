@@ -29,9 +29,9 @@ describe('MAPA DE TESTES: os dados e o roteiro', () => {
     expect(opcaoDoEnsaio('galapago-vida')).toBeNull();
   });
 
-  it('completo: todas as estações, a corrida, a GPU em cinco e a primeira de novo', () => {
+  it('completo: todas as estações, a corrida, a GPU em sete e a primeira de novo', () => {
     const r = montarRoteiro(cfg, 'completo').map(nome), g = cfg.versoes.completo.gpu.map((x) => `gpu:${x.estacao}`);
-    expect(g).toEqual(['gpu:pedras', 'gpu:encosta', 'gpu:margem', 'gpu:lago', 'gpu:outono']);
+    expect(g).toEqual(['gpu:pedras', 'gpu:alto', 'gpu:encosta', 'gpu:vagalumes', 'gpu:margem', 'gpu:lago', 'gpu:outono']);
     expect(r).toEqual([...cfg.versoes.completo.estacoes, 'corrida', ...g, `${cfg.versoes.completo.estacoes[0]}:de novo`]);
     expect([...cfg.versoes.completo.estacoes].sort()).toEqual(cfg.estacoes.map((e) => e.id).sort());
   });
@@ -43,12 +43,13 @@ describe('MAPA DE TESTES: os dados e o roteiro', () => {
     expect(montarRoteiro(cfg, 'rapido').map(nome)).toEqual([...ida, ...tres.map((e) => `gpu:${e}`), `${ida[0]}:de novo`]);
   });
 
-  it('na encosta, no lago e nas pedras a GPU mede a água por parte, e nenhuma rocha; o outono, em mais blocos', () => {
+  it('onde há água na tela a GPU a mede por parte, e nenhuma rocha; o outono, em mais blocos; o recorte da grama, que já é do jogo, não se mede', () => {
     const passos = montarRoteiro(cfg, 'completo').filter((p) => p.tipo === 'gpu'), de = (id: string) => passos.find((p) => p.estacao.id === id)!;
-    for (const id of ['encosta', 'lago', 'pedras']) expect(de(id).etapas).toEqual(expect.arrayContaining(['agua', 'agua-reflexo-ceu', 'agua-copia', 'agua-sem-refracao']));
+    for (const id of ['encosta', 'lago', 'pedras', 'margem', 'alto', 'vagalumes']) expect(de(id).etapas).toEqual(expect.arrayContaining(['agua', 'agua-reflexo-ceu', 'agua-copia', 'chao']));
+    for (const v of Object.values(cfg.versoes)) for (const g of v.gpu) expect(g.etapas).not.toContain('vis-grama-recorte');
     for (const p of passos) expect(p.etapas).not.toContain('rochas');
-    expect(opcoesDaGpu(de('outono'))).toEqual({ tetoMs: 44_000, intercalado: { ...INTERCALADO_PADRAO, blocos: 32 } });
-    expect(opcoesDaGpu(de('lago'))).toEqual({ tetoMs: 28_000, intercalado: INTERCALADO_PADRAO });
+    expect(opcoesDaGpu(de('outono'))).toEqual({ tetoMs: 40_000, cargas: 8, intercalado: { ...INTERCALADO_PADRAO, blocos: 32 } });
+    expect(opcoesDaGpu(de('lago'))).toEqual({ tetoMs: 20_000, cargas: 8, intercalado: INTERCALADO_PADRAO });
     const torto = structuredClone(cfg);
     torto.versoes.completo.gpu[0].blocos = 30;
     expect(validarConfig(torto)).toEqual(['completo: blocos de pedras']);
@@ -58,8 +59,9 @@ describe('MAPA DE TESTES: os dados e o roteiro', () => {
     expect(validarConfig(torto)).toEqual([]);
   });
 
-  it('dura até ~8 min o completo e ~2 min o rápido', () => {
-    expect(duracaoPrevista(cfg, 'completo')).toBeLessThanOrEqual(480);
+  it('dura até ~9 min o completo e ~2 min o rápido', () => {
+    // No aparelho sai ~35 s acima da conta.
+    expect(duracaoPrevista(cfg, 'completo')).toBeLessThanOrEqual(505);
     expect(duracaoPrevista(cfg, 'completo')).toBeGreaterThan(300);
     expect(duracaoPrevista(cfg, 'rapido')).toBeLessThanOrEqual(140);
     // A primeira descansa antes de medir: o aparelho acabou de abrir o mundo.
@@ -154,8 +156,8 @@ describe('MAPA DE TESTES: as contas', () => {
   });
 
   it('o calor é a queda do potencial da primeira estação', () => {
-    expect(quedaPorCalor(potencialDe([20], []), potencialDe([25], []))).toEqual({ frio: 50, quente: 40, queda_pct: 20, incerto: true });
-    expect(quedaPorCalor(potencialDe([20], []), null)).toBeNull();
+    expect(quedaPorCalor({ potencial: potencialDe([20], []) }, { potencial: potencialDe([25], []) })).toEqual({ frio: 50, quente: 40, queda_pct: 20, incerto: true, relogio: null, corrigido: null });
+    expect(quedaPorCalor({ potencial: potencialDe([20], []) }, null)).toBeNull();
   });
 
   it('a tela: lista, aviso de cena errada, custos, calor e engasgos; e aguenta um resultado parcial', () => {
