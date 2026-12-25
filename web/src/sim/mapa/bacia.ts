@@ -13,6 +13,7 @@
  * a elevação e a hidrografia (`hidrografia.ts`) usa o sítio para o lago.
  */
 
+import { hipot } from '../vec';
 import { hash2 } from './ruido';
 
 /** Lado da célula da grade de bacias, em células de mundo. */
@@ -40,14 +41,32 @@ export interface PosicaoBacia {
   t: number;
 }
 
+/** Os sítios das 5×5 células em volta da última consultada: o ponto seguinte é quase sempre da mesma. */
+const sitios = new Float64Array(50);
+let sitiosX = Number.NaN, sitiosZ = Number.NaN, sitiosDe = Number.NaN;
+
+function lerSitios(cx: number, cz: number, semente: number): void {
+  for (let iz = 0, k = 0; iz < 5; iz++) for (let ix = 0; ix < 5; ix++) {
+    const [sx, sz] = sitioBacia(cx - 2 + ix, cz - 2 + iz, semente);
+    sitios[k++] = sx;
+    sitios[k++] = sz;
+  }
+  sitiosX = cx;
+  sitiosZ = cz;
+  sitiosDe = semente;
+}
+
 function varrer(
   x: number, z: number, semente: number, cx: number, cz: number, raio: number, out: PosicaoBacia,
 ): void {
   let f1 = Infinity, f2 = Infinity, gx = cx, gz = cz;
+  if (cx !== sitiosX || cz !== sitiosZ || semente !== sitiosDe) lerSitios(cx, cz, semente);
   for (let iz = cz - raio; iz <= cz + raio; iz++) {
     for (let ix = cx - raio; ix <= cx + raio; ix++) {
-      const [sx, sz] = sitioBacia(ix, iz, semente);
-      const d = Math.hypot(x - sx, z - sz);
+      const k = ((iz - cz + 2) * 5 + ix - cx + 2) * 2, dx = x - sitios[k], dz = z - sitios[k + 1];
+      // Claramente além do segundo: não muda nada (a folga cobre o arredondamento).
+      if (dx * dx + dz * dz > f2 * f2 * (1 + 1e-9)) continue;
+      const d = hipot(dx, dz);
       if (d < f1) {
         f2 = f1;
         f1 = d;

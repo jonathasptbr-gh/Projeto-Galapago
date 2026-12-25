@@ -21,7 +21,7 @@
 import { SEMENTE_MUNDO, elevacao, umidade } from './campo';
 import { PASSO_BACIA, baciaEm, sitioBacia } from './bacia';
 import { clamp01, hash2, ruidoValor, smoothstep } from './ruido';
-import { chaveInteira } from '../vec';
+import { chaveInteira, hipot } from '../vec';
 import { chaveDoMundo, pesoDaMontanha, somaDaMontanha } from './montanha';
 import { FORA_LAGOA, barrancoDaBeira } from './relevo_formas';
 import { MARGEM_FIRME, MARGEM_NO_CHAO } from './relevo_opcao';
@@ -299,7 +299,7 @@ export function esquecerBacias(): void {
 export interface MemoriaHidro {
   caches: Map<number, Map<number, Bacia>>;
   memoAgua: typeof memoAgua;
-  vizinhanca: [number, number, Bacia[]];
+  vizinhanca: [number, number, Vizinha[]];
 }
 
 /**
@@ -579,7 +579,7 @@ function passagensDoRio(
     for (let k = i; k <= b; k++) {
       fundo = Math.max(fundo, niveis[k] - chaos[k]);
       nivel = Math.max(nivel, niveis[k]);
-      if (k > i) comp += Math.hypot(pontos[k * 2] - pontos[k * 2 - 2], pontos[k * 2 + 1] - pontos[k * 2 - 1]);
+      if (k > i) comp += hipot(pontos[k * 2] - pontos[k * 2 - 2], pontos[k * 2 + 1] - pontos[k * 2 - 1]);
     }
     // Até onde a baixada vai para os lados: a encosta que passa do nível.
     // Sem encosta no alcance, a baixada é aberta (o relevo desce para outro
@@ -588,7 +588,7 @@ function passagensDoRio(
     for (let k = i; k <= b; k++) {
       const a = Math.max(0, k - 1), c = Math.min(n, k + 1);
       const sx = pontos[c * 2] - pontos[a * 2], sz = pontos[c * 2 + 1] - pontos[a * 2 + 1];
-      const l = Math.hypot(sx, sz) || 1;
+      const l = hipot(sx, sz) || 1;
       for (const lado of [-1, 1]) {
         let d = 1;
         for (; d < ALCANCE_PASSAGEM[1]; d++) {
@@ -767,7 +767,7 @@ function passagemEm(
   if (pa.lagoa && original < pa.nivel + 0.5) {
     const gx = base(x + 0.5, z, semente) - base(x - 0.5, z, semente);
     const gz = base(x, z + 0.5, semente) - base(x, z - 0.5, semente);
-    const grad = Math.max(0.04, Math.hypot(gx, gz));
+    const grad = Math.max(0.04, hipot(gx, gz));
     contorno = Math.min((pa.nivel - 0.02 - original) / grad, pa.alcance - dist, teto);
   }
   if (contorno > 0) {
@@ -788,7 +788,7 @@ function distanciaAoTrecho(pa: Passagem, x: number, z: number): number {
 /** Caminho (u) do começo da linha `l` (x, z intercalados) até cada vértice dela. */
 function arcoDaLinha(l: Float64Array): Float64Array {
   const acc = new Float64Array(l.length / 2);
-  for (let k = 1; k < acc.length; k++) acc[k] = acc[k - 1] + Math.hypot(l[k * 2] - l[k * 2 - 2], l[k * 2 + 1] - l[k * 2 - 1]);
+  for (let k = 1; k < acc.length; k++) acc[k] = acc[k - 1] + hipot(l[k * 2] - l[k * 2 - 2], l[k * 2 + 1] - l[k * 2 - 1]);
   return acc;
 }
 
@@ -804,7 +804,7 @@ function pontoAoLongo(
   while (j > 0 && acc[j] > alvo) j--;
   const u = clamp01((alvo - acc[j]) / Math.max(1e-6, acc[j + 1] - acc[j]));
   const sx = l[j * 2 + 2] - l[j * 2], sz = l[j * 2 + 3] - l[j * 2 + 1];
-  const c = Math.hypot(sx, sz) || 1;
+  const c = hipot(sx, sz) || 1;
   return { j, u, x: l[j * 2] + sx * u, z: l[j * 2 + 1] + sz * u, dx: sx / c, dz: sz / c };
 }
 
@@ -849,7 +849,7 @@ export function distanciaALinha(l: Float64Array, x: number, z: number): number {
       const qx = x - ax - sx * u, qz = z - az - sz * u;
       // Filtro barato pelo quadrado, com folga; a distância exata só para quem pode ser o mais perto.
       if (qx * qx + qz * qz > corte2) continue;
-      dist = Math.min(dist, Math.hypot(qx, qz));
+      dist = Math.min(dist, hipot(qx, qz));
       corte2 = dist * dist * (1 + 4 * FOLGA_PODA);
     }
   }
@@ -953,7 +953,7 @@ const PASSADAS_ESPINHA = 3;
 function espinhaDoVale(
   n: Nascente, dest: Destino, gx: number, gz: number, semente: number, base: BaseRelevo, principal: Rio | null,
 ): Float64Array | null {
-  const L = Math.hypot(dest.x - n.x, dest.z - n.z);
+  const L = hipot(dest.x - n.x, dest.z - n.z);
   const M = Math.max(24, 0.35 * L);
   const ox = Math.min(n.x, dest.x) - M, oz = Math.min(n.z, dest.z) - M;
   const nx = Math.ceil((Math.abs(dest.x - n.x) + 2 * M) / PASSO_VALE) + 1;
@@ -970,22 +970,22 @@ function espinhaDoVale(
     if (!Number.isNaN(v)) return v;
     const px = ox + (i % nx) * PASSO_VALE, pz = oz + Math.floor(i / nx) * PASSO_VALE;
     if (i !== iDest && i !== iFonte && !cabeNaBacia(px, pz, gx, gz, semente)) v = Infinity;
-    else if (principal && i !== iDest && Math.hypot(px - dest.x, pz - dest.z) > folga + 2 * PASSO_VALE &&
+    else if (principal && i !== iDest && hipot(px - dest.x, pz - dest.z) > folga + 2 * PASSO_VALE &&
       pontoNoRio(principal, px, pz, folga).distancia < folga) v = Infinity;
     else v = base(px, pz, semente);
     h[i] = v;
     return v;
   };
   // MA2: na montanha, andar por cima de um espigão (mais alto que o chão em volta) custa caro: o rio procura a dobra da encosta.
-  // A pedra mais dura ou mais mole (`desvia`) faz o rio dar voltas mesmo na encosta lisa.
-  let desvia = 1;
+  // A pedra mais dura ou mais mole (`desvios`) faz o rio dar voltas mesmo na encosta lisa.
+  // Cada célula responde uma vez: as oito vizinhas dela perguntam o mesmo.
+  const cristas = new Float64Array(total).fill(Number.NaN), desvios = new Float64Array(total).fill(1);
   const espigao = (i: number, hi: number): number => {
-    desvia = 1;
     const cx = i % nx, cz = Math.floor(i / nx), k = ALCANCE_ESPIGAO;
     if (cx < k || cz < k || cx >= nx - k || cz >= nz - k) return 0;
     const peso = pesoDaMontanha(ox + cx * PASSO_VALE, oz + cz * PASSO_VALE, semente);
     if (peso <= 0) return 0;
-    desvia = 1 + peso * PEDRA_DURA * smoothstep(0.35, 0.65, ruidoValor((ox + cx * PASSO_VALE) / PEDRA_ESCALA, (oz + cz * PASSO_VALE) / PEDRA_ESCALA, salPedra));
+    desvios[i] = 1 + peso * PEDRA_DURA * smoothstep(0.35, 0.65, ruidoValor((ox + cx * PASSO_VALE) / PEDRA_ESCALA, (oz + cz * PASSO_VALE) / PEDRA_ESCALA, salPedra));
     let soma = 0, n = 0;
     for (const j of [i - k, i + k, i - k * nx, i + k * nx]) {
       const a = altura(j);
@@ -1018,8 +1018,8 @@ function espinhaDoVale(
         if (!Number.isFinite(hv)) continue;
         // A água corre de `v` para `u`: subir de `hv` a `hu` custa caro.
         const len = PASSO_VALE * (dx && dz ? Math.SQRT2 : 1);
-        const crista = espigao(v, hv);
-        const c = custo[u] + len * (1 + CUSTO_ALTURA * Math.max(0, 0.5 * (hu + hv) - dest.nivel) + crista) * desvia +
+        if (cristas[v] !== cristas[v]) cristas[v] = espigao(v, hv);
+        const c = custo[u] + len * (1 + CUSTO_ALTURA * Math.max(0, 0.5 * (hu + hv) - dest.nivel) + cristas[v]) * desvios[v] +
           CUSTO_SUBIDA * Math.max(0, hu - hv);
         if (c < custo[v]) {
           custo[v] = c;
@@ -1037,14 +1037,14 @@ function espinhaDoVale(
   bruto.push(dest.x, dest.z);
   // Reamostra a `PASSO_RIO` pelo caminho.
   let comp = 0;
-  for (let i = 2; i < bruto.length; i += 2) comp += Math.hypot(bruto[i] - bruto[i - 2], bruto[i + 1] - bruto[i - 1]);
+  for (let i = 2; i < bruto.length; i += 2) comp += hipot(bruto[i] - bruto[i - 2], bruto[i + 1] - bruto[i - 1]);
   const m = Math.max(2, Math.round(comp / PASSO_RIO));
   let pts = new Float64Array((m + 1) * 2);
   let seg = 0, acc = 0;
   for (let k = 0; k <= m; k++) {
     const alvo = (comp * k) / m;
     for (;;) {
-      const l = Math.hypot(bruto[seg * 2 + 2] - bruto[seg * 2], bruto[seg * 2 + 3] - bruto[seg * 2 + 1]);
+      const l = hipot(bruto[seg * 2 + 2] - bruto[seg * 2], bruto[seg * 2 + 3] - bruto[seg * 2 + 1]);
       if (acc + l >= alvo || seg * 2 + 4 >= bruto.length) {
         const t = l > 0 ? clamp01((alvo - acc) / l) : 0;
         pts[k * 2] = bruto[seg * 2] + (bruto[seg * 2 + 2] - bruto[seg * 2]) * t;
@@ -1119,7 +1119,7 @@ function linhaPelaEspinha(
   const tangente = (k: number): [number, number] => {
     const a = Math.max(0, k - 1), b = Math.min(ne, k + 1);
     const dx = espinha[b * 2] - espinha[a * 2], dz = espinha[b * 2 + 1] - espinha[a * 2 + 1];
-    const l = Math.hypot(dx, dz) || 1;
+    const l = hipot(dx, dz) || 1;
     return [dx / l, dz / l];
   };
   let k = 0;
@@ -1132,7 +1132,7 @@ function linhaPelaEspinha(
     ez[j] = espinha[k * 2 + 1] + (espinha[k * 2 + 3] - espinha[k * 2 + 1]) * t;
     const [ax, az] = tangente(k), [bx, bz] = tangente(k + 1);
     const mx = ax + (bx - ax) * t, mz = az + (bz - az) * t;
-    const ml = Math.hypot(mx, mz) || 1;
+    const ml = hipot(mx, mz) || 1;
     tx[j] = mx / ml;
     tz[j] = mz / ml;
   }
@@ -1244,7 +1244,7 @@ function linhaPelaEspinha(
       pontos[i * 2] = px;
       pontos[i * 2 + 1] = pz;
       if (i > 0 && i < n1 && !cabeNaBacia(px, pz, gx, gz, semente)) falha = 'resto';
-      const d = Math.hypot(px - dest.x, pz - dest.z);
+      const d = hipot(px - dest.x, pz - dest.z);
       if (!falha && principal && (s < 0.85 || d > perto)) {
         // Longe da foz, folga do rio principal; no trecho final, chega em
         // ângulo (≥ 30°), sem correr rente a ele por cima do leito dele.
@@ -1259,10 +1259,10 @@ function linhaPelaEspinha(
     }
     // Sem joelho na boca: nenhuma virada brusca onde a margem abre.
     for (let i = 1; i < n1 && !falha; i++) {
-      if (Math.hypot(pontos[i * 2] - dest.x, pontos[i * 2 + 1] - dest.z) >= boca) continue;
+      if (hipot(pontos[i * 2] - dest.x, pontos[i * 2 + 1] - dest.z) >= boca) continue;
       const ax = pontos[i * 2] - pontos[i * 2 - 2], az = pontos[i * 2 + 1] - pontos[i * 2 - 1];
       const bx = pontos[i * 2 + 2] - pontos[i * 2], bz = pontos[i * 2 + 3] - pontos[i * 2 + 1];
-      if (ax * bx + az * bz < cosVirada * Math.hypot(ax, az) * Math.hypot(bx, bz)) falha = 'boca';
+      if (ax * bx + az * bz < cosVirada * hipot(ax, az) * hipot(bx, bz)) falha = 'boca';
     }
     if (!falha) {
       ok = true;
@@ -1302,7 +1302,7 @@ function lajeDoRio(
     if (fora[i]) continue;
     const a = Math.max(0, i - JANELA_LAJE), b = Math.min(n, i + JANELA_LAJE);
     let caminho = 0;
-    for (let k = a; k < b; k++) caminho += Math.hypot(pontos[k * 2 + 2] - pontos[k * 2], pontos[k * 2 + 3] - pontos[k * 2 + 1]);
+    for (let k = a; k < b; k++) caminho += hipot(pontos[k * 2 + 2] - pontos[k * 2], pontos[k * 2 + 3] - pontos[k * 2 + 1]);
     const declive = caminho > 0 ? (niveis[a] - niveis[b]) / caminho : 0;
     const serra = smoothstep(LAJE_SERRA[0], LAJE_SERRA[1], serras[i]);
     laje[i] = Math.max(garganta[i], serra * smoothstep(LAJE_DECLIVE[0], LAJE_DECLIVE[1], declive));
@@ -1331,7 +1331,7 @@ function quedasDoRio(
   let desdeOlho = 0;
   const longe = new Uint8Array(n + 1);
   for (let i = 1; i <= n; i++) {
-    desdeOlho += Math.hypot(pontos[i * 2] - pontos[i * 2 - 2], pontos[i * 2 + 1] - pontos[i * 2 - 1]);
+    desdeOlho += hipot(pontos[i * 2] - pontos[i * 2 - 2], pontos[i * 2 + 1] - pontos[i * 2 - 1]);
     longe[i] = desdeOlho >= QUEDA_LONGE && ateMargem[i] >= QUEDA_LONGE && !noDestino[i] && !parada[i] ? 1 : 0;
   }
   const naLaje = (i: number): boolean => i <= n && longe[i] === 1 && laje[i] >= 0.5;
@@ -1378,7 +1378,7 @@ function lagosDoAlto(
       if (montes[a] < 0.8 || montes[b] < 0.8 || noDestino[b] || ateMargem[b] < R + LAGO_ALTO_LONGE ||
         somaDaMontanha(pontos[i * 2], pontos[i * 2 + 1], semente) < LAGO_ALTO_SOMA) continue;
       // Longe do lago já posto, e num trecho quase reto: na curva o círculo se dobraria sobre o rio.
-      let livre = Math.hypot(pontos[b * 2] - pontos[a * 2], pontos[b * 2 + 1] - pontos[a * 2 + 1]) > 0.85 * (b - a) * PASSO_RIO;
+      let livre = hipot(pontos[b * 2] - pontos[a * 2], pontos[b * 2 + 1] - pontos[a * 2 + 1]) > 0.85 * (b - a) * PASSO_RIO;
       for (let j = Math.max(0, a - LAGO_ALTO_LONGE); livre && j <= Math.min(n, b + LAGO_ALTO_LONGE); j++) livre = lago[j] === 0;
       if (!livre || niveis[a] - niveis[b] > LAGO_ALTO_CORTE) continue;
       let baixo = niveis[b];
@@ -1487,7 +1487,7 @@ function saidasDaGarganta(
     if (arco[i] < proxima) continue;
     const a = Math.max(0, i - 1), b = Math.min(n, i + 1);
     const tx = pontos[b * 2] - pontos[a * 2], tz = pontos[b * 2 + 1] - pontos[a * 2 + 1];
-    const l = Math.hypot(tx, tz) || 1;
+    const l = hipot(tx, tz) || 1;
     // Normal do lado: (−tz, tx) aponta para `lado` > 0 (ver `PontoRio.lado`).
     const sinal = lado ? 1 : -1;
     saida.push(pontos[i * 2], pontos[i * 2 + 1], (-tz / l) * sinal, (tx / l) * sinal);
@@ -1506,7 +1506,7 @@ function tracarRio(
   n: Nascente, dest: Destino, gx: number, gz: number,
   semente: number, base: BaseRelevo, salRio: number, principal: Rio | null, tentativa = 0,
 ): Rio | null {
-  const comprimento = Math.hypot(dest.x - n.x, dest.z - n.z);
+  const comprimento = hipot(dest.x - n.x, dest.z - n.z);
   if (comprimento < (dest.afluente ? AFLUENTE_MIN : RIO_MIN)) return null;
   const espinha = espinhaDoVale(n, dest, gx, gz, semente, base, principal);
   const linha = (espinha && linhaPelaEspinha(espinha, n, dest, gx, gz, semente, base, salRio, principal, false)) ||
@@ -1526,19 +1526,19 @@ function tracarRio(
   const ateMargem = new Float64Array(n1 + 1);
   let cruza = n1;
   for (let i = 1; i <= n1; i++) {
-    if (Math.hypot(pontos[i * 2] - dest.x, pontos[i * 2 + 1] - dest.z) < dest.margem) {
+    if (hipot(pontos[i * 2] - dest.x, pontos[i * 2 + 1] - dest.z) < dest.margem) {
       cruza = i;
       break;
     }
   }
   if (cruza > 0) {
-    const da = Math.hypot(pontos[cruza * 2 - 2] - dest.x, pontos[cruza * 2 - 1] - dest.z);
-    const db = Math.hypot(pontos[cruza * 2] - dest.x, pontos[cruza * 2 + 1] - dest.z);
+    const da = hipot(pontos[cruza * 2 - 2] - dest.x, pontos[cruza * 2 - 1] - dest.z);
+    const db = hipot(pontos[cruza * 2] - dest.x, pontos[cruza * 2 + 1] - dest.z);
     const f = da > db ? clamp01((da - dest.margem) / (da - db)) : 1;
-    let acc = f * Math.hypot(pontos[cruza * 2] - pontos[cruza * 2 - 2], pontos[cruza * 2 + 1] - pontos[cruza * 2 - 1]);
+    let acc = f * hipot(pontos[cruza * 2] - pontos[cruza * 2 - 2], pontos[cruza * 2 + 1] - pontos[cruza * 2 - 1]);
     for (let i = cruza - 1; i >= 0; i--) {
       ateMargem[i] = acc;
-      if (i > 0) acc += Math.hypot(pontos[i * 2] - pontos[i * 2 - 2], pontos[i * 2 + 1] - pontos[i * 2 - 1]);
+      if (i > 0) acc += hipot(pontos[i * 2] - pontos[i * 2 - 2], pontos[i * 2 + 1] - pontos[i * 2 - 1]);
     }
   }
   let raioMax = 0;
@@ -1560,16 +1560,17 @@ function tracarRio(
     const monte = pesoDaMontanha(px, pz, semente);
     chaos[i] = principal ? chaoCortado(principal, h, pontoNoRio(principal, px, pz), undefined, 1, SEM_RECEITA, monte, px, pz) : h;
     alvo[i] = chaos[i] - (i === 0 ? 0.1 : 0.15);
-    if (monte > 0) alvo[i] -= monte * Math.min(CAVA_LADO, Math.max(0, h + FOLGA_LADO - beiraMaisBaixa(pontos, i, raios[i] * AGUA_NO_RAIO, semente, base)));
+    const beira = monte > 0 ? beiraMaisBaixa(pontos, i, raios[i] * AGUA_NO_RAIO, semente, base) : Infinity;
+    if (monte > 0) alvo[i] -= monte * Math.min(CAVA_LADO, Math.max(0, h + FOLGA_LADO - beira));
     montes[i] = monte;
-    noDestino[i] = i === n1 || Math.hypot(px - dest.x, pz - dest.z) < dest.raio ? 1 : 0;
+    noDestino[i] = i === n1 || hipot(px - dest.x, pz - dest.z) < dest.raio ? 1 : 0;
     serras[i] = Math.max(monte, smoothstep(SERRA_GARGANTA[0], SERRA_GARGANTA[1], elevacao(px, pz, semente)));
     tolera[i] = ENCHE_PLANO + (ENCHE_SERRA - ENCHE_PLANO) * serras[i];
     menor = Math.min(menor, h);
     if (monte > 0) {
       tolera[i] *= 1 - monte;
       if (h - menor > LOMBADA) baixo = i;
-      if (!noDestino[i] && Math.min(h + FOLGA_BAIXO, beiraMaisBaixa(pontos, i, raios[i] * AGUA_NO_RAIO, semente, base)) < dest.nivel - FOLGA_BAIXO) baixo = i;
+      if (!noDestino[i] && Math.min(h + FOLGA_BAIXO, beira) < dest.nivel - FOLGA_BAIXO) baixo = i;
     }
     x0 = Math.min(x0, px); z0 = Math.min(z0, pz); x1 = Math.max(x1, px); z1 = Math.max(z1, pz);
   }
@@ -1632,7 +1633,7 @@ function tracarRio(
   const margem = raioMax * (1 + IRREGULAR_RIO) + ONDA_CURTA + corte + 1 + ALCANCE_VARZEA + Math.max(0, naMontanha - corte - ALCANCE_VARZEA);
   const blocos = blocosDaLinha(fino);
   let caminho = 0;
-  for (let i = 1; i <= n1; i++) caminho += Math.hypot(pontos[i * 2] - pontos[i * 2 - 2], pontos[i * 2 + 1] - pontos[i * 2 - 1]);
+  for (let i = 1; i <= n1; i++) caminho += hipot(pontos[i * 2] - pontos[i * 2 - 2], pontos[i * 2 + 1] - pontos[i * 2 - 1]);
   const caixa: [number, number, number, number] = [x0 - margem, z0 - margem, x1 + margem, z1 + margem];
   for (const pa of passagens) {
     caixa[0] = Math.min(caixa[0], pa.caixa[0]); caixa[1] = Math.min(caixa[1], pa.caixa[1]);
@@ -1729,7 +1730,7 @@ function margemPeloChao(r: Rio, semente: number, base: BaseRelevo): Float32Array
   const n = r.niveis.length, alto = [new Float64Array(n), new Float64Array(n)];
   for (let i = 0; i < n; i++) {
     const a = Math.max(0, i - 1), b = Math.min(n - 1, i + 1), x = r.pontos[i * 2], z = r.pontos[i * 2 + 1];
-    const sx = r.pontos[b * 2] - r.pontos[a * 2], sz = r.pontos[b * 2 + 1] - r.pontos[a * 2 + 1], l = Math.hypot(sx, sz) || 1;
+    const sx = r.pontos[b * 2] - r.pontos[a * 2], sz = r.pontos[b * 2 + 1] - r.pontos[a * 2 + 1], l = hipot(sx, sz) || 1;
     for (const q of [0, 1]) for (const d of MARGEM_LADOS) {
       // Normal do lado: (−sz, sx) aponta para `lado` > 0.
       const k = ((r.raios[i] * AGUA_NO_RAIO + d) / l) * (q ? 1 : -1), px = x - sz * k, pz = z + sx * k;
@@ -1778,7 +1779,7 @@ function fatorDaMargem(r: Rio, s: number, onda: number, curta: number, lado: num
  */
 function engrossar(r: Rio, j: number, raioAfluente: number): void {
   const n = r.raios.length - 1;
-  const ganho = Math.hypot(r.raios[j], raioAfluente) - r.raios[j];
+  const ganho = hipot(r.raios[j], raioAfluente) - r.raios[j];
   for (let i = j + 1; i <= n; i++) {
     const q = Math.min(1, (i - j) / RAMPA_CONFLUENCIA);
     /** @copia smoothstep: a multiplicação em outra ordem muda o último bit do relevo, e o mundo semeado. */
@@ -1796,7 +1797,7 @@ function encontroDosRios(r: Rio, outro: Rio): number {
   for (let i = 0; i < n; i++) {
     const x = r.pontos[i * 2], z = r.pontos[i * 2 + 1];
     // Junto do destino os rios de um lago se aproximam mesmo.
-    if (Math.hypot(x - r.pontos[fim], z - r.pontos[fim + 1]) < 2 * LAGO_MIN + RIOS_LONGE) return -1;
+    if (hipot(x - r.pontos[fim], z - r.pontos[fim + 1]) < 2 * LAGO_MIN + RIOS_LONGE) return -1;
     const p = pontoNoRio(outro, x, z);
     if (p.distancia < AGUA_NO_RAIO * (r.raios[i] + raioRio(outro, p.s)) + RIOS_LONGE) return i;
   }
@@ -1907,6 +1908,11 @@ export function descreverBacia(gx: number, gz: number, semente: number, base: Ba
     caixa[2] = Math.max(caixa[2], r.caixa[2]);
     caixa[3] = Math.max(caixa[3], r.caixa[3]);
   }
+  const limite = limiteDaBacia(gx, gz, semente);
+  for (const q of [0, 1]) {
+    caixa[q] = Math.max(caixa[q], limite[q]);
+    caixa[q + 2] = Math.min(caixa[q + 2], limite[q + 2]);
+  }
   for (const r of rios) r.terminal = { x: lx, z: lz, raio: raioLago, pantano };
   const bacia: Bacia = { gx, gz, lagoX: lx, lagoZ: lz, raioLago, nivelLago, pantano, rios, anomalia, deltas: [], caixa };
   // N4: o delta de cada rio que chega ao lago, onde a linha cruza a beira
@@ -1940,10 +1946,50 @@ function naCaixa(c: [number, number, number, number], x0: number, z0: number, x1
   return x1 >= c[0] && x0 <= c[2] && z1 >= c[1] && z0 <= c[3];
 }
 
+/** Quanto (u) a caixa de uma bacia pode passar da célula de Voronoi dela; na medida, passa até ~65 (o vale cortado fundo). */
+const FOLGA_CAIXA = 128;
+/** Os limites já calculados, da semente `limitesDe`. */
+const limites = new Map<number, Bacia['caixa']>();
+let limitesDe = NaN;
+
+/**
+ * DS23: até onde a bacia pode mexer no chão, sabido só pelos sítios: a caixa da célula dela (os rios não saem
+ * da bacia) e `FOLGA_CAIXA`. Quem pergunta longe disso não paga o traçado dos rios. `descreverBacia` corta a
+ * caixa aqui: pular a bacia ou descrevê-la dá sempre o mesmo.
+ */
+export function limiteDaBacia(gx: number, gz: number, semente: number): Bacia['caixa'] {
+  if (semente !== limitesDe || limites.size > 1024) {
+    limites.clear();
+    limitesDe = semente;
+  }
+  const chave = chaveInteira(gx, gz);
+  let l = limites.get(chave);
+  if (l) return l;
+  const [sx, sz] = sitioBacia(gx, gz, semente), R = 3 * PASSO_BACIA;
+  // A célula: um quadrado cortado pela mediatriz com cada sítio em volta.
+  let celula: Array<[number, number]> = [[sx - R, sz - R], [sx + R, sz - R], [sx + R, sz + R], [sx - R, sz + R]];
+  for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) {
+    if (!i && !j) continue;
+    const [ax, az] = sitioBacia(gx + i, gz + j, semente), nx = ax - sx, nz = az - sz;
+    const fora = celula.map(([x, z]) => (x - (ax + sx) / 2) * nx + (z - (az + sz) / 2) * nz);
+    celula = celula.flatMap(([x, z], k) => {
+      const m = (k + 1) % celula.length, t = fora[k] / (fora[k] - fora[m]), fica: Array<[number, number]> = fora[k] <= 0 ? [[x, z]] : [];
+      if (fora[k] > 0 !== fora[m] > 0) fica.push([x + (celula[m][0] - x) * t, z + (celula[m][1] - z) * t]);
+      return fica;
+    });
+  }
+  const xs = celula.map((p) => p[0]), zs = celula.map((p) => p[1]);
+  l = [Math.min(...xs) - FOLGA_CAIXA, Math.min(...zs) - FOLGA_CAIXA, Math.max(...xs) + FOLGA_CAIXA, Math.max(...zs) + FOLGA_CAIXA];
+  limites.set(chave, l);
+  return l;
+}
+
+/** Uma bacia em volta da célula consultada: o limite dela e, só depois que alguém chega nele, ela. */
+interface Vizinha { gx: number; gz: number; limite: Bacia['caixa']; bacia: Bacia | null }
 /** Última vizinhança 3×3 consultada (a consulta por vértice repete a célula). */
 let vizinhancaChave = NaN;
 let vizinhancaSemente = NaN;
-let vizinhanca: Bacia[] = [];
+let vizinhanca: Vizinha[] = [];
 
 /** Bacias cuja caixa toca o retângulo (as 3×3 células de grade vizinhas bastam). */
 function baciasNaArea(
@@ -1956,19 +2002,24 @@ function baciasNaArea(
     const chave = chaveInteira(cx0, cz0);
     const mundo = chaveDoMundo(semente);
     if (chave !== vizinhancaChave || mundo !== vizinhancaSemente) {
-      const lista: Bacia[] = [];
+      const lista: Vizinha[] = [];
       for (let gz = cz0 - 1; gz <= cz0 + 1; gz++) {
-        for (let gx = cx0 - 1; gx <= cx0 + 1; gx++) lista.push(descreverBacia(gx, gz, semente, base));
+        for (let gx = cx0 - 1; gx <= cx0 + 1; gx++) lista.push({ gx, gz, limite: limiteDaBacia(gx, gz, semente), bacia: null });
       }
       vizinhanca = lista;
       vizinhancaChave = chave;
       vizinhancaSemente = mundo;
     }
-    for (const b of vizinhanca) if (naCaixa(b.caixa, x0, z0, x1, z1)) out.push(b);
+    for (const v of vizinhanca) {
+      if (!naCaixa(v.limite, x0, z0, x1, z1)) continue;
+      const b = (v.bacia ??= descreverBacia(v.gx, v.gz, semente, base));
+      if (naCaixa(b.caixa, x0, z0, x1, z1)) out.push(b);
+    }
     return out;
   }
   for (let gz = cz0 - 1; gz <= cz1 + 1; gz++) {
     for (let gx = cx0 - 1; gx <= cx1 + 1; gx++) {
+      if (!naCaixa(limiteDaBacia(gx, gz, semente), x0, z0, x1, z1)) continue;
       const b = descreverBacia(gx, gz, semente, base);
       if (naCaixa(b.caixa, x0, z0, x1, z1)) out.push(b);
     }
@@ -1978,8 +2029,9 @@ function baciasNaArea(
 
 /**
  * B52: as bacias da grade que `baciasNaArea` pode pedir para pontos do
- * retângulo (as células dele e o anel de 1 em volta), descritas nesta
- * thread. O Worker as manda à thread principal com o estático da janela.
+ * retângulo (as células dele e o anel de 1 em volta, menos as que não o
+ * alcançam: `limiteDaBacia`), descritas nesta thread. O Worker as manda à
+ * thread principal com o estático da janela.
  */
 export function baciasDescritasNaArea(
   x0: number, z0: number, x1: number, z1: number, semente: number, base: BaseRelevo,
@@ -1988,7 +2040,7 @@ export function baciasDescritasNaArea(
   const cx0 = Math.floor(x0 / PASSO_BACIA), cx1 = Math.floor(x1 / PASSO_BACIA);
   const cz0 = Math.floor(z0 / PASSO_BACIA), cz1 = Math.floor(z1 / PASSO_BACIA);
   for (let gz = cz0 - 1; gz <= cz1 + 1; gz++) {
-    for (let gx = cx0 - 1; gx <= cx1 + 1; gx++) out.push(descreverBacia(gx, gz, semente, base));
+    for (let gx = cx0 - 1; gx <= cx1 + 1; gx++) if (naCaixa(limiteDaBacia(gx, gz, semente), x0, z0, x1, z1)) out.push(descreverBacia(gx, gz, semente, base));
   }
   return out;
 }
@@ -2030,7 +2082,7 @@ export function baciasProntas(x0: number, z0: number, x1: number, z1: number, se
   if (!cache) return false;
   const cx1 = Math.floor(x1 / PASSO_BACIA) + 1, cz1 = Math.floor(z1 / PASSO_BACIA) + 1;
   for (let gz = Math.floor(z0 / PASSO_BACIA) - 1; gz <= cz1; gz++) {
-    for (let gx = Math.floor(x0 / PASSO_BACIA) - 1; gx <= cx1; gx++) if (!cache.has(chaveInteira(gx, gz))) return false;
+    for (let gx = Math.floor(x0 / PASSO_BACIA) - 1; gx <= cx1; gx++) if (naCaixa(limiteDaBacia(gx, gz, semente), x0, z0, x1, z1) && !cache.has(chaveInteira(gx, gz))) return false;
   }
   return true;
 }
@@ -2055,16 +2107,25 @@ interface PontoRio {
 /** Pontos da linha antes e depois de cada ponto para medir o declive (±6 u). */
 const JANELA_DECLIVE = 3;
 
-/** Declive médio em volta do ponto `k` da linha (queda / caminho). */
-function decliveNoPonto(r: Rio, k: number): number {
+/** Declive médio em volta de cada ponto da linha (queda / caminho), por rio. */
+const DECLIVES = new WeakMap<Rio, Float64Array>();
+function declivesDoRio(r: Rio): Float64Array {
+  let d = DECLIVES.get(r);
+  if (d) return d;
   const n = r.niveis.length - 1;
-  const a = Math.max(0, k - JANELA_DECLIVE), b = Math.min(n, k + JANELA_DECLIVE);
-  let caminho = 0;
-  for (let i = a; i < b; i++) {
-    caminho += Math.hypot(r.pontos[i * 2 + 2] - r.pontos[i * 2], r.pontos[i * 2 + 3] - r.pontos[i * 2 + 1]);
+  d = new Float64Array(n + 1);
+  for (let k = 0; k <= n; k++) {
+    const a = Math.max(0, k - JANELA_DECLIVE), b = Math.min(n, k + JANELA_DECLIVE);
+    let caminho = 0;
+    for (let i = a; i < b; i++) {
+      caminho += hipot(r.pontos[i * 2 + 2] - r.pontos[i * 2], r.pontos[i * 2 + 3] - r.pontos[i * 2 + 1]);
+    }
+    d[k] = caminho > 0 ? Math.max(0, r.niveis[a] - r.niveis[b]) / caminho : 0;
   }
-  return caminho > 0 ? Math.max(0, r.niveis[a] - r.niveis[b]) / caminho : 0;
+  DECLIVES.set(r, d);
+  return d;
 }
+const decliveNoPonto = (r: Rio, k: number): number => declivesDoRio(r)[k];
 
 /**
  * N2: pontos da linha (2 u) de cada lado na média do declive da energia
@@ -2114,7 +2175,7 @@ function calmaDoRio(r: Rio, s: number): number {
   return (1 - energiaDoRio(r, s)) * (0.5 + 0.5 * smoothstep(TAMANHO_RIO[0], TAMANHO_RIO[1], raioRio(r, s)));
 }
 
-/** M-L1: distância de cada bloco ao ponto (rascunho reaproveitado; `pontoNoRio` não é reentrante). */
+/** M-L1: quadrado da distância de cada bloco ao ponto (rascunho reaproveitado; `pontoNoRio` não é reentrante). */
 let DIST_BLOCO = new Float64Array(64);
 /**
  * M-L1: folga relativa da poda. Um bloco só é pulado com a caixa claramente
@@ -2128,10 +2189,9 @@ const FOLGA_PODA = 1e-9;
  * `limite`, só procura mais perto que ele (blocos além são podados) e devolve
  * `distancia = limite` se nada estiver mais perto.
  *
- * M-L1 (RV-M, 2026-12-14): os blocos são visitados do mais perto (caixa) ao
- * mais longe, e a busca para quando a caixa seguinte passa do melhor achado —
- * antes ia na ordem do rio e o bloco certo costumava vir tarde. O resultado é o
- * mesmo de antes, bit a bit: o segmento de menor distância e, no empate, o de
+ * M-L1 (RV-M, 2026-12-14): o primeiro bloco visto é o de caixa mais perto, que quase sempre tem o ponto; dos
+ * outros, só se abrem os de caixa mais perto que o melhor achado. O resultado não
+ * depende da ordem: o segmento de menor distância e, no empate, o de
  * menor índice (o primeiro na ordem do rio). O melhor fica em escalares; o
  * objeto é criado uma vez, no fim.
  */
@@ -2141,18 +2201,17 @@ function pontoNoRio(r: Rio, x: number, z: number, limite = Infinity): PontoRio {
   const nBlocos = blocos.length / 4;
   if (DIST_BLOCO.length < nBlocos) DIST_BLOCO = new Float64Array(Math.max(nBlocos, DIST_BLOCO.length * 2));
   const dist = DIST_BLOCO;
+  let primeiro = 0;
   for (let k = 0; k < nBlocos; k++) {
-    const ex = Math.max(blocos[k * 4] - x, 0, x - blocos[k * 4 + 2]);
-    const ez = Math.max(blocos[k * 4 + 1] - z, 0, z - blocos[k * 4 + 3]);
-    dist[k] = Math.sqrt(ex * ex + ez * ez);
+    const ax = blocos[k * 4] - x, bx = x - blocos[k * 4 + 2], az = blocos[k * 4 + 1] - z, bz = z - blocos[k * 4 + 3];
+    const ex = ax > 0 ? ax : bx > 0 ? bx : 0, ez = az > 0 ? az : bz > 0 ? bz : 0;
+    dist[k] = ex * ex + ez * ez;
+    if (dist[k] < dist[primeiro]) primeiro = k;
   }
   let melhorD = limite, melhorI = -1, melhorU = 0;
-  for (;;) {
-    // O bloco mais perto que falta (no empate, o de menor índice).
-    let k = -1, dk = Infinity;
-    for (let j = 0; j < nBlocos; j++) if (dist[j] < dk) { dk = dist[j]; k = j; }
-    if (k < 0 || dk > melhorD * (1 + FOLGA_PODA)) break;
-    dist[k] = Infinity;
+  for (let v = -1; v < nBlocos; v++) {
+    const k = v < 0 ? primeiro : v;
+    if (v === primeiro || dist[k] > melhorD * melhorD * (1 + 4 * FOLGA_PODA)) continue;
     // Filtro barato pelo quadrado; a distância exata (`hypot`) só perto do melhor.
     let corte2 = melhorD * melhorD * (1 + 4 * FOLGA_PODA);
     const fim = Math.min(nf, (k + 1) * BLOCO_RIO);
@@ -2163,7 +2222,7 @@ function pontoNoRio(r: Rio, x: number, z: number, limite = Infinity): PontoRio {
       const u = l2 > 0 ? clamp01(((x - ax) * sx + (z - az) * sz) / l2) : 0;
       const qx = x - (ax + sx * u), qz = z - (az + sz * u);
       if (qx * qx + qz * qz > corte2) continue;
-      const d = Math.hypot(qx, qz);
+      const d = hipot(qx, qz);
       if (d < melhorD || (d === melhorD && melhorI >= 0 && i < melhorI)) {
         melhorD = d; melhorI = i; melhorU = u;
         corte2 = d * d * (1 + 4 * FOLGA_PODA);
@@ -2198,7 +2257,7 @@ function pontoNoRio(r: Rio, x: number, z: number, limite = Infinity): PontoRio {
       // e cai de uma vez, numa largura de `QUEDA_LARGURA` u por u de altura
       // (o leito acompanha: degrau a ~34°, que o lobo anda). Espuma da borda
       // ao pé, e um pouco no poço de baixo.
-      const comp = Math.hypot(r.pontos[i * 2 + 2] - r.pontos[i * 2], r.pontos[i * 2 + 3] - r.pontos[i * 2 + 1]) || 1;
+      const comp = hipot(r.pontos[i * 2 + 2] - r.pontos[i * 2], r.pontos[i * 2 + 3] - r.pontos[i * 2 + 1]) || 1;
       const meia = Math.min(0.45, (QUEDA_LARGURA * h) / comp / 2);
       const t = smoothstep(0.5 - meia, 0.5 + meia, u);
       melhor.nivel = r.niveis[i] + (r.niveis[i + 1] - r.niveis[i]) * t;
@@ -2207,7 +2266,8 @@ function pontoNoRio(r: Rio, x: number, z: number, limite = Infinity): PontoRio {
     } else {
       melhor.nivel = r.niveis[i] + (r.niveis[i + 1] - r.niveis[i]) * u;
     }
-    melhor.declive = decliveNoPonto(r, i) * (1 - u) + decliveNoPonto(r, i + 1) * u;
+    const declives = declivesDoRio(r);
+    melhor.declive = declives[i] * (1 - u) + declives[i + 1] * u;
   }
   return melhor;
 }
@@ -2485,23 +2545,26 @@ const noVale = { chao: 0, dique: -Infinity, teto: Infinity };
  * margem do de cima.
  */
 function medirVale(r: Rio, x: number, z: number, fator: number, original: number): void {
-  const n = r.niveis.length - 1, nf = n * FINO, fino = r.fino, blocos = r.blocos;
+  const { niveis, raios, fino, blocos } = r, n = niveis.length - 1, nf = n * FINO, longe2 = ALCANCE_VALE * ALCANCE_VALE;
   let pesos = 0, soma = 0, c = Infinity;
   for (let k = 0; k * 4 < blocos.length; k++) {
-    const ex = Math.max(blocos[k * 4] - x, 0, x - blocos[k * 4 + 2]), ez = Math.max(blocos[k * 4 + 1] - z, 0, z - blocos[k * 4 + 3]);
-    if (ex * ex + ez * ez > ALCANCE_VALE * ALCANCE_VALE) continue;
-    for (let i = k * BLOCO_RIO; i < Math.min(nf, (k + 1) * BLOCO_RIO); i++) {
+    const fx = blocos[k * 4] - x, gx = x - blocos[k * 4 + 2], fz = blocos[k * 4 + 1] - z, gz = z - blocos[k * 4 + 3];
+    const ex = fx > 0 ? fx : gx > 0 ? gx : 0, ez = fz > 0 ? fz : gz > 0 ? gz : 0;
+    if (ex * ex + ez * ez > longe2) continue;
+    for (let i = k * BLOCO_RIO, fim = Math.min(nf, (k + 1) * BLOCO_RIO); i < fim; i++) {
       const ax = fino[i * 2], az = fino[i * 2 + 1], sx = fino[i * 2 + 2] - ax, sz = fino[i * 2 + 3] - az, l2 = sx * sx + sz * sz;
       const u = l2 > 0 ? clamp01(((x - ax) * sx + (z - az) * sz) / l2) : 0;
       const qx = x - (ax + sx * u), qz = z - (az + sz * u), q2 = qx * qx + qz * qz;
-      if (q2 >= ALCANCE_VALE * ALCANCE_VALE) continue;
+      if (q2 >= longe2) continue;
       const t = (i + u) / FINO, j = Math.min(n - 1, Math.floor(t));
+      // O raio do rio (`raioRio`) ali, escrito por extenso: esta é a conta mais repetida da montanha.
+      const s = t / n * n, l = s < n ? Math.floor(s) : n - 1, raio = raios[l] + (raios[l + 1] - raios[l]) * ((s < n ? s : n) - l);
       // O peso some no alcance: nenhum trecho entra de repente.
       // Da beira, não do eixo: onde a largura muda (poço, lago) o trecho mais perto não troca de repente.
-      const daBeira = Math.max(0, Math.sqrt(q2) - raioRio(r, t / n) * fator * AGUA_NO_RAIO);
-      const w = (1 - q2 / (ALCANCE_VALE * ALCANCE_VALE)) / ((daBeira + 0.5) ** 2 * (q2 + 0.05) ** 2);
+      const daBeira = Math.max(0, Math.sqrt(q2) - raio * fator * AGUA_NO_RAIO);
+      const w = (1 - q2 / longe2) / ((daBeira + 0.5) ** 2 * (q2 + 0.05) ** 2);
       pesos += w;
-      soma += w * (r.niveis[j] + (r.niveis[j + 1] - r.niveis[j]) * (t - j));
+      soma += w * (niveis[j] + (niveis[j + 1] - niveis[j]) * (t - j));
       if (daBeira < c) c = daBeira;
     }
   }
@@ -2524,7 +2587,7 @@ function medirVale(r: Rio, x: number, z: number, fator: number, original: number
 /** M0: o chão mais baixo dos dois lados do ponto `i` do rio, até `LADOS_DO_VALE` u da beira (a `d` do eixo): na encosta, o lado que desce. */
 function beiraMaisBaixa(pontos: Float64Array, i: number, d: number, semente: number, base: BaseRelevo): number {
   const a = Math.max(0, i - 1), b = Math.min(pontos.length / 2 - 1, i + 1);
-  const sx = pontos[b * 2] - pontos[a * 2], sz = pontos[b * 2 + 1] - pontos[a * 2 + 1], l = Math.hypot(sx, sz) || 1;
+  const sx = pontos[b * 2] - pontos[a * 2], sz = pontos[b * 2 + 1] - pontos[a * 2 + 1], l = hipot(sx, sz) || 1;
   const x = pontos[i * 2], z = pontos[i * 2 + 1];
   let menor = Infinity;
   for (const fora of LADOS_DO_VALE) {
@@ -2561,7 +2624,7 @@ function barrancoEm(
   const fora = smoothstep(0.2, 0.65, -curva) * forca;
   // No meandro encaixado, o lado de dentro continua a rampa mansa da praia.
   const canal = smoothstep(0.8, 1.8, original - p.nivel) * (0.45 + 0.55 * smoothstep(0.1, 0.3, e)) * (1 - smoothstep(0.02, 0.2, curva));
-  const olho = smoothstep(RAIO_OLHO * 3, RAIO_OLHO * 6, Math.hypot(x - r.pontos[0], z - r.pontos[1]));
+  const olho = smoothstep(RAIO_OLHO * 3, RAIO_OLHO * 6, hipot(x - r.pontos[0], z - r.pontos[1]));
   // N6: na garganta, parede dos dois lados. R5: menos na saída, a rampa de
   // laje por onde o lobo sobe.
   // Na metade da saída a parede já sumiu: a borda dela é rampa, não muro.
@@ -2590,7 +2653,7 @@ function gramadoEm(
   // pela largura há muita curva média, onde as duas receitas se cruzavam.
   const n = (1 - smoothstep(0.12, 0.3, energiaDoRio(r, p.s))) * (1 - smoothstep(0.2, 0.5, cascalho));
   if (n <= 0) return 0;
-  const olho = smoothstep(RAIO_OLHO * 3, RAIO_OLHO * 6, Math.hypot(x - r.pontos[0], z - r.pontos[1]));
+  const olho = smoothstep(RAIO_OLHO * 3, RAIO_OLHO * 6, hipot(x - r.pontos[0], z - r.pontos[1]));
   if (olho <= 0) return 0;
   return reto * n * olho * contextoEmS(r, p.s, p.lado, 0, semente, base) * (1 - barranco);
 }
@@ -2630,7 +2693,7 @@ function contextoDoLado(r: Rio, i: number, sinal: number, semente: number, base:
   const nf = r.fino.length / 2 - 1;
   const a = Math.max(0, i - 1), b = Math.min(nf, i + 1);
   const sx = r.fino[b * 2] - r.fino[a * 2], sz = r.fino[b * 2 + 1] - r.fino[a * 2 + 1];
-  const l = Math.hypot(sx, sz) || 1;
+  const l = hipot(sx, sz) || 1;
   const s = i / nf;
   const n = r.niveis.length - 1;
   const tn = s * n;
@@ -2741,7 +2804,7 @@ function varzeaEm(
   const t = r.terminal;
   if (!t || barranco >= 1) return 0;
   const alcance = t.pantano ? ALCANCE_PANTANO : ALCANCE_LAGO;
-  const perto = 1 - smoothstep(alcance * 0.5, alcance, Math.hypot(x - t.x, z - t.z) - t.raio);
+  const perto = 1 - smoothstep(alcance * 0.5, alcance, hipot(x - t.x, z - t.z) - t.raio);
   if (perto <= 0) return 0;
   // Na boca que abre no lago (os últimos ~5%) a margem é a do lago: sem várzea.
   const boca = 1 - smoothstep(0.9, 0.95, p.s);
@@ -2809,11 +2872,11 @@ function campoLagoa(l: Float64Array, x: number, z: number): number {
   a -= Math.round(a / (2 * Math.PI)) * 2 * Math.PI;
   let dist: number, q: number;
   if (Math.abs(a) <= l[4]) {
-    dist = Math.abs(Math.hypot(dx, dz) - l[2]);
+    dist = Math.abs(hipot(dx, dz) - l[2]);
     q = a / l[4];
   } else {
     const ap = l[3] + Math.sign(a) * l[4];
-    dist = Math.hypot(dx - l[2] * Math.cos(ap), dz - l[2] * Math.sin(ap));
+    dist = hipot(dx - l[2] * Math.cos(ap), dz - l[2] * Math.sin(ap));
     q = 1;
   }
   const arco = PONTA_LAGOA + (l[5] - PONTA_LAGOA) * sino(q) - dist;
@@ -2821,7 +2884,7 @@ function campoLagoa(l: Float64Array, x: number, z: number): number {
   // O sangradouro: cápsula da ponta ligada até dentro da água.
   const sx = l[13] - l[11], sz = l[14] - l[12];
   const u = clamp01(((x - l[11]) * sx + (z - l[12]) * sz) / (sx * sx + sz * sz || 1));
-  const canal = CANAL_LAGOA - Math.hypot(x - l[11] - sx * u, z - l[12] - sz * u);
+  const canal = CANAL_LAGOA - hipot(x - l[11] - sx * u, z - l[12] - sz * u);
   return maxSuave(arco, canal, 1);
 }
 
@@ -2986,7 +3049,7 @@ function lagoasDoRio(r: Rio, semente: number, base: BaseRelevo): Float64Array[] 
     const p = pontoNoRio(r, x, z, 40);
     const doRio = p.distancia - beiraLarga(raioRio(r, p.s));
     // O lago terminal: o círculo com o desvio máximo do relevo (N4).
-    const doLago = Math.hypot(x - t.x, z - t.z) - t.raio * (1 + DESLOCA_LAGO);
+    const doLago = hipot(x - t.x, z - t.z) - t.raio * (1 + DESLOCA_LAGO);
     return Math.min(doRio, doLago);
   };
   let i = 0;
@@ -3052,7 +3115,7 @@ function pocaEm(r: Rio, x: number, z: number, semente: number, base: BaseRelevo)
   const t = r.terminal;
   if (!t) return -Infinity;
   const alcance = t.pantano ? ALCANCE_PANTANO : ALCANCE_LAGO;
-  if (Math.hypot(x - t.x, z - t.z) - t.raio > alcance + ALCANCE_VARZEA) return -Infinity;
+  if (hipot(x - t.x, z - t.z) - t.raio > alcance + ALCANCE_VARZEA) return -Infinity;
   let melhor = -Infinity;
   for (const l of lagoasDoRio(r, semente, base)) {
     const d = campoLagoa(l, x, z);
@@ -3095,7 +3158,7 @@ function cascalhoEm(r: Rio, s: number, x: number, z: number, curva: number, _sem
   if (forte <= 0) return 0;
   const tamanho = smoothstep(0.5, 1, raioRio(r, s));
   const carga = 0.7 + 0.3 * smoothstep(0, 0.25, energiaDoRio(r, s));
-  const olho = smoothstep(RAIO_OLHO * 3, RAIO_OLHO * 6, Math.hypot(x - r.pontos[0], z - r.pontos[1]));
+  const olho = smoothstep(RAIO_OLHO * 3, RAIO_OLHO * 6, hipot(x - r.pontos[0], z - r.pontos[1]));
   // N6: a garganta tem parede dos dois lados, sem banco (a R5 põe a laje).
   const garganta = 1 - smoothstep(0, 0.05, gargantaDoRio(r, s));
   return forte * tamanho * carga * olho * garganta;
@@ -3385,7 +3448,7 @@ export function tetoNivelAguaEm(x: number, z: number, semente: number, base: Bas
   for (const b of bacias) {
     if (b.nivelLago > teto) {
       // Os mesmos alcances de `calcularAguaEm` (lago) e de `pocaDoLago` (poça).
-      const r = Math.hypot(x - b.lagoX, z - b.lagoZ);
+      const r = hipot(x - b.lagoX, z - b.lagoZ);
       if (noAlcanceDoLago(b, r) || !(r > alcanceDoBanhado(b) + ALCANCE_LAGOA_LAGO)) teto = b.nivelLago;
     }
     for (const rr of b.rios) {
@@ -3400,7 +3463,7 @@ export function tetoNivelAguaEm(x: number, z: number, semente: number, base: Bas
       for (let k = 0; k < nB; k++) {
         const lx = Math.max(Math.abs(x - blocos[k * 4]), Math.abs(x - blocos[k * 4 + 2]));
         const lz = Math.max(Math.abs(z - blocos[k * 4 + 1]), Math.abs(z - blocos[k * 4 + 3]));
-        const d = Math.hypot(lx, lz);
+        const d = hipot(lx, lz);
         if (d < longe) longe = d;
       }
       if (!(longe < Infinity)) {
@@ -3413,7 +3476,7 @@ export function tetoNivelAguaEm(x: number, z: number, semente: number, base: Bas
         if (tb[k] <= teto) continue;
         const ex = Math.max(blocos[k * 4] - x, 0, x - blocos[k * 4 + 2]);
         const ez = Math.max(blocos[k * 4 + 1] - z, 0, z - blocos[k * 4 + 3]);
-        if (!(Math.hypot(ex, ez) > longe)) teto = tb[k];
+        if (!(hipot(ex, ez) > longe)) teto = tb[k];
       }
     }
   }
@@ -3462,7 +3525,7 @@ function distanciaDaParada(x: number, z: number, nivel: number, semente: number,
   const g = GRADE_PARADA, longe = FIRME_ALCANCE + g / 2;
   let melhor = longe;
   for (let j = Math.ceil((z - longe) / g); j * g <= z + longe; j++) for (let i = Math.ceil((x - longe) / g); i * g <= x + longe; i++) {
-    const d = Math.hypot(i * g - x, j * g - z);
+    const d = hipot(i * g - x, j * g - z);
     if (d < melhor && Math.abs(nivelParado(i, j, semente, base) - nivel) < 0.02) melhor = d;
   }
   return Math.max(0, melhor - g / 2);
@@ -3481,7 +3544,7 @@ function margemFirme(aguas: readonly AguaPerto[], chao: number, x: number, z: nu
     if (longe >= FIRME_ALCANCE) continue;
     let nivel = a.nivel;
     if (a.eixo) {
-      const dx = a.eixo[0] - x, dz = a.eixo[1] - z, k = Math.min(1, (longe + 0.25) / (Math.hypot(dx, dz) || 1));
+      const dx = a.eixo[0] - x, dz = a.eixo[1] - z, k = Math.min(1, (longe + 0.25) / (hipot(dx, dz) || 1));
       const lamina = calcularAguaEm(x + dx * k, z + dz * k, semente, base, false).agua;
       if (!lamina) continue;
       nivel = Math.min(nivel, lamina.nivel);
@@ -3554,7 +3617,7 @@ function calcularAguaEm(
   solo = Math.min(solo, cava);
   chao = solo;
   for (const b of bacias) {
-    const r = Math.hypot(x - b.lagoX, z - b.lagoZ);
+    const r = hipot(x - b.lagoX, z - b.lagoZ);
     if (b.pantano) turvo = Math.max(turvo, turbidezPantano(r, b.raioLago));
     // N4: a beira pelo relevo, com o delta; o fundo e a margem pelo contorno.
     const cLago = contornoDoLago(b, x, z, semente);
@@ -3600,7 +3663,7 @@ function calcularAguaEm(
       const raio = raio0 * fator;
       let contorno = raio * AGUA_NO_RAIO - p.distancia;
       // A8b: o olho d'água da nascente, unido ao fio pelo mesmo máximo suave.
-      const dOlho = Math.hypot(x - rr.pontos[0], z - rr.pontos[1]);
+      const dOlho = hipot(x - rr.pontos[0], z - rr.pontos[1]);
       if (dOlho < RAIO_OLHO * 4) {
         const forma = formaDoOlho(rr, x, z);
         contorno = maxSuave(contorno, RAIO_OLHO * forma - dOlho, 0.6);
@@ -3826,7 +3889,7 @@ function curvaturaNoFino(r: Rio, i: number): number {
   if (b - a < 2 || c - b < 2) return 0;
   const ux = r.fino[b * 2] - r.fino[a * 2], uz = r.fino[b * 2 + 1] - r.fino[a * 2 + 1];
   const vx = r.fino[c * 2] - r.fino[b * 2], vz = r.fino[c * 2 + 1] - r.fino[b * 2 + 1];
-  const lu = Math.hypot(ux, uz), lv = Math.hypot(vx, vz);
+  const lu = hipot(ux, uz), lv = hipot(vx, vz);
   if (lu < 1e-6 || lv < 1e-6) return 0;
   const angulo = Math.atan2(ux * vz - uz * vx, ux * vx + uz * vz);
   return angulo / ((lu + lv) / 2);
@@ -3876,7 +3939,7 @@ function comprimentoFino(r: Rio): number {
   let l = COMPRIMENTO_FINO.get(r);
   if (l === undefined) {
     l = 0;
-    for (let i = 2; i < r.fino.length; i += 2) l += Math.hypot(r.fino[i] - r.fino[i - 2], r.fino[i + 1] - r.fino[i - 1]);
+    for (let i = 2; i < r.fino.length; i += 2) l += hipot(r.fino[i] - r.fino[i - 2], r.fino[i + 1] - r.fino[i - 1]);
     COMPRIMENTO_FINO.set(r, l);
   }
   return l;
@@ -3906,7 +3969,7 @@ export function margemVivaEm(x: number, z: number, semente: number, base: BaseRe
     }
     for (const rr of b.rios) {
       if (!naCaixa(rr.caixa, x, z, x, z)) continue;
-      const dOlho = Math.hypot(x - rr.pontos[0], z - rr.pontos[1]);
+      const dOlho = hipot(x - rr.pontos[0], z - rr.pontos[1]);
       if (dOlho < ALCANCE_NASCENTE) {
         nascente = Math.max(nascente, 1 - smoothstep(RAIO_OLHO, ALCANCE_NASCENTE, dOlho));
       }
@@ -4073,11 +4136,11 @@ export function decorDaMargem(
       for (let i = PASSO_DECOR; i < nf - PASSO_DECOR; i += PASSO_DECOR) {
         const px = rr.fino[i * 2], pz = rr.fino[i * 2 + 1];
         if (px < x0 - folga || px > x1 + folga || pz < z0 - folga || pz > z1 + folga) continue;
-        if (Math.hypot(px - ox, pz - oz) < RAIO_OLHO * 2.2) continue;
+        if (hipot(px - ox, pz - oz) < RAIO_OLHO * 2.2) continue;
         const s = i / nf;
         if (s > 0.94) continue;
         const sx = rr.fino[i * 2 + 2] - rr.fino[i * 2 - 2], sz = rr.fino[i * 2 + 3] - rr.fino[i * 2 - 1];
-        const l = Math.hypot(sx, sz) || 1;
+        const l = hipot(sx, sz) || 1;
         const raio0 = raioRio(rr, s);
         const k = Math.min(n, Math.round(s * n));
         // Correnteza: queda do nível por caminho (0 a ~0,08 nos rios do jogo).
@@ -4183,7 +4246,7 @@ export function turbidezPantano(r: number, raioLago: number): number {
 export function turbidezEm(x: number, z: number, semente: number, base: BaseRelevo): number {
   let turvo = 0;
   for (const b of baciasNaArea(x, z, x, z, semente, base)) {
-    if (b.pantano) turvo = Math.max(turvo, turbidezPantano(Math.hypot(x - b.lagoX, z - b.lagoZ), b.raioLago));
+    if (b.pantano) turvo = Math.max(turvo, turbidezPantano(hipot(x - b.lagoX, z - b.lagoZ), b.raioLago));
   }
   return turvo;
 }
@@ -4266,7 +4329,7 @@ function catmull(a: number, b: number, c: number, d: number, t: number): number 
  * nas linhas da grade.
  */
 function anomaliaDoLago(b: Bacia, x: number, z: number): number {
-  const q = Math.hypot(x - b.lagoX, z - b.lagoZ) / b.raioLago;
+  const q = hipot(x - b.lagoX, z - b.lagoZ) / b.raioLago;
   const t = Math.min(ANEIS_PERFIL, q / PASSO_PERFIL);
   const k = Math.min(ANEIS_PERFIL - 1, Math.floor(t));
   const ang = Math.atan2(z - b.lagoZ, x - b.lagoX) / (Math.PI * 2) * SETORES_PERFIL;
@@ -4295,7 +4358,7 @@ function campoDelta(d: DeltaFoz, x: number, z: number): number {
   const dx = x - d.x, dz = z - d.z;
   const a = (dx * d.ux + dz * d.uz) / d.comp;
   const l = (-dx * d.uz + dz * d.ux) / d.larg;
-  const rho = Math.hypot(a, l);
+  const rho = hipot(a, l);
   const lobo = 1 + LOBOS_DELTA * Math.cos(3 * Math.atan2(l, a) + d.fase);
   return Math.min(d.comp, d.larg) * (lobo - rho);
 }
@@ -4313,7 +4376,7 @@ function campoBarra(d: DeltaFoz, x: number, z: number): number {
   const ca = 0.9 * d.meia, cl = 0.6 * d.meia;
   const a = (dx * d.ux + dz * d.uz) / ca;
   const l = (-dx * d.uz + dz * d.ux) / cl;
-  return cl * (1 - Math.hypot(a, l));
+  return cl * (1 - hipot(a, l));
 }
 
 /**
@@ -4327,7 +4390,7 @@ function campoBarra(d: DeltaFoz, x: number, z: number): number {
  * (`campoDelta`) entra como terra que avança no lago. Era um disco de ±18%.
  */
 function contornoDoLago(b: Bacia, x: number, z: number, semente: number, comDelta = true): number {
-  const r = Math.hypot(x - b.lagoX, z - b.lagoZ);
+  const r = hipot(x - b.lagoX, z - b.lagoZ);
   const q = r / b.raioLago;
   let c = b.raioLago * (MARGEM_LAGO + IRREGULAR_LAGO * ondaDaMargem(x, z, semente, 0)) - r;
   const w = 1 - smoothstep(1.35, RELEVO_LAGO, q);
@@ -4337,14 +4400,14 @@ function contornoDoLago(b: Bacia, x: number, z: number, semente: number, comDelt
     // volta a ser ~distância, e as uniões suaves (rio, delta) arredondam na
     // escala certa em vez de fazer quina.
     const desvio = (px: number, pz: number): number => {
-      const pr = Math.hypot(px - b.lagoX, pz - b.lagoZ);
+      const pr = hipot(px - b.lagoX, pz - b.lagoZ);
       return -pr + (1 - smoothstep(1.35, RELEVO_LAGO, pr / b.raioLago)) * (b.pantano ? DESLOCA_PANTANO : DESLOCA_LAGO) * b.raioLago *
         Math.tanh(anomaliaDoLago(b, px, pz) / ANOM_LAGO);
     };
     const d0 = desvio(x, z);
     const gx = (desvio(x + H_GRADIENTE, z) - d0) / H_GRADIENTE;
     const gz = (desvio(x, z + H_GRADIENTE) - d0) / H_GRADIENTE;
-    c = (c + r + d0) / Math.max(1, Math.hypot(gx, gz));
+    c = (c + r + d0) / Math.max(1, hipot(gx, gz));
   }
   if (comDelta) for (const d of b.deltas) c = minSuave(c, -campoDelta(d, x, z), UNIAO_DELTA);
   return c;
@@ -4371,7 +4434,7 @@ function chaoDoLago(
   }
   // Declive do chão logo além da beira, na direção radial (a beira fica ~c
   // u para fora): mede o lado manso e o íngreme.
-  const r = Math.hypot(x - b.lagoX, z - b.lagoZ) || 1;
+  const r = hipot(x - b.lagoX, z - b.lagoZ) || 1;
   const ex = (x - b.lagoX) / r, ez = (z - b.lagoZ) / r;
   const h1 = base(x + ex * (c + 1), z + ez * (c + 1), semente);
   const h2 = base(x + ex * (c + 3), z + ez * (c + 3), semente);
@@ -4430,12 +4493,12 @@ function deltaDoRio(r: Rio, b: Bacia, semente: number): DeltaFoz | null {
     const ax = r.pontos[i * 2 - 2], az = r.pontos[i * 2 - 1];
     const f = antes < 0 ? -antes / (c - antes) : 0;
     const sx = px - ax, sz = pz - az;
-    const l = Math.hypot(sx, sz) || 1;
+    const l = hipot(sx, sz) || 1;
     const meia = (r.raios[i - 1] + (r.raios[i] - r.raios[i - 1]) * f) * AGUA_NO_RAIO;
     // O lóbulo não chega ao meio do caminho até o centro (dois rios de lados
     // opostos não fecham o lago); a barra, só se couber antes de 60% dele.
     const mx = ax + sx * f, mz = az + sz * f;
-    const centro = Math.hypot(mx - b.lagoX, mz - b.lagoZ);
+    const centro = hipot(mx - b.lagoX, mz - b.lagoZ);
     const comp = Math.min(1.5 + 1.8 * meia, 0.5 * b.raioLago, 0.5 * centro);
     // Lóbulo que mal passa da largura do canal não se lê como delta.
     if (comp < 1.4 * meia) return null;
@@ -4481,7 +4544,7 @@ const POCAS_LAGO = new WeakMap<Bacia, Map<number, Float64Array | null>>();
 function banhadoDoLago(
   b: Bacia, x: number, z: number, original: number, semente: number, contorno = contornoDoLago(b, x, z, semente),
 ): number {
-  const r = Math.hypot(x - b.lagoX, z - b.lagoZ);
+  const r = hipot(x - b.lagoX, z - b.lagoZ);
   // N4: o delta é aluvião baixo e encharcado: banhado cheio no lóbulo,
   // caindo a 0 a 1,5 u dele.
   let anel = b.pantano ? sino(r / BANHADO_PANTANO) : 0;
@@ -4511,7 +4574,7 @@ function banhadoDoLago(
  * Devolve a distância com sinal à beira delas (> 0 dentro), ou `-Infinity`.
  */
 function pocaDoLago(b: Bacia, x: number, z: number, semente: number, base: BaseRelevo): number {
-  const r = Math.hypot(x - b.lagoX, z - b.lagoZ);
+  const r = hipot(x - b.lagoX, z - b.lagoZ);
   if (r > alcanceDoBanhado(b) + ALCANCE_LAGOA_LAGO) return -Infinity;
   let cache = POCAS_LAGO.get(b);
   if (!cache) {
@@ -4552,7 +4615,7 @@ function criarPocaDoLago(b: Bacia, i: number, j: number, semente: number, base: 
   const h = 0.5;
   const gx = contornoDoLago(b, cx - h, cz, semente) - contornoDoLago(b, cx + h, cz, semente);
   const gz = contornoDoLago(b, cx, cz - h, semente) - contornoDoLago(b, cx, cz + h, semente);
-  const g = Math.hypot(gx, gz);
+  const g = hipot(gx, gz);
   if (g < 1e-6) return null;
   const e = -contornoDoLago(b, cx, cz, semente);
   const lagoa = formaLagoa(cx, cz, gx / g, gz / g, e, hash2(i, j, s + 5), hash2(i, j, s + 6));
@@ -4580,7 +4643,7 @@ function criarPocaDoLago(b: Bacia, i: number, j: number, semente: number, base: 
       const c = contornoDoLago(b, tx, tz, semente);
       const hx = contornoDoLago(b, tx + h, tz, semente) - contornoDoLago(b, tx - h, tz, semente);
       const hz = contornoDoLago(b, tx, tz + h, semente) - contornoDoLago(b, tx, tz - h, semente);
-      const k = (0.6 - c) / (Math.hypot(hx, hz) || 1);
+      const k = (0.6 - c) / (hipot(hx, hz) || 1);
       return [tx + hx * k, tz + hz * k];
     });
   }
@@ -4657,13 +4720,13 @@ function bocaDoRio(r: Rio, b: Bacia): BocaRio | null {
     };
   }
   for (let i = 1; i <= n && !r.afluente && !boca; i++) {
-    const db = Math.hypot(r.pontos[i * 2] - b.lagoX, r.pontos[i * 2 + 1] - b.lagoZ);
+    const db = hipot(r.pontos[i * 2] - b.lagoX, r.pontos[i * 2 + 1] - b.lagoZ);
     if (db >= margem) continue;
     const ax = r.pontos[i * 2 - 2], az = r.pontos[i * 2 - 1];
     const sx = r.pontos[i * 2] - ax, sz = r.pontos[i * 2 + 1] - az;
-    const da = Math.hypot(ax - b.lagoX, az - b.lagoZ);
+    const da = hipot(ax - b.lagoX, az - b.lagoZ);
     const u = da > db ? clamp01((da - margem) / (da - db)) : 1;
-    const l = Math.hypot(sx, sz) || 1;
+    const l = hipot(sx, sz) || 1;
     const raio = r.raios[i - 1] + (r.raios[i] - r.raios[i - 1]) * u;
     boca = {
       x: ax + sx * u, z: az + sz * u, dx: sx / l, dz: sz / l,
@@ -4726,7 +4789,7 @@ const LARGURA_FORA = 12;
 export function distanciaDaAguaEm(x: number, z: number, alcance: number, semente: number, base: BaseRelevo): number {
   let dist = alcance;
   for (const b of baciasNaArea(x - alcance, z - alcance, x + alcance, z + alcance, semente, base)) {
-    if (Math.hypot(x - b.lagoX, z - b.lagoZ) < b.raioLago * (RELEVO_LAGO + 0.5) + alcance) {
+    if (hipot(x - b.lagoX, z - b.lagoZ) < b.raioLago * (RELEVO_LAGO + 0.5) + alcance) {
       dist = Math.min(dist, Math.max(0, -contornoDoLago(b, x, z, semente)));
     }
     for (const rr of b.rios) {
@@ -4758,7 +4821,7 @@ export function aguaPertoEm(x: number, z: number, alcance: number, semente: numb
     pesos += w;
   };
   for (const b of baciasNaArea(x - alcance, z - alcance, x + alcance, z + alcance, semente, base)) {
-    if (Math.hypot(x - b.lagoX, z - b.lagoZ) < b.raioLago * (RELEVO_LAGO + 0.5) + alcance) conta(Math.max(0, -contornoDoLago(b, x, z, semente)), b.nivelLago);
+    if (hipot(x - b.lagoX, z - b.lagoZ) < b.raioLago * (RELEVO_LAGO + 0.5) + alcance) conta(Math.max(0, -contornoDoLago(b, x, z, semente)), b.nivelLago);
     for (const rr of b.rios) {
       if (!naCaixa(rr.caixa, x - alcance, z - alcance, x + alcance, z + alcance)) continue;
       const p = pontoNoRio(rr, x, z, alcance + LARGURA_FORA);
@@ -4783,7 +4846,7 @@ export function foraDaAguaEm(x: number, z: number, semente: number, base: BaseRe
   const a = FORA_MAX + 2;
   let calha = FORA_MAX, lagoa = FORA_LAGOA, original = Number.NaN;
   for (const b of baciasNaArea(x - a, z - a, x + a, z + a, semente, base)) {
-    if (Math.hypot(x - b.lagoX, z - b.lagoZ) < b.raioLago * (RELEVO_LAGO + 0.5) + a) calha = Math.min(calha, -contornoDoLago(b, x, z, semente));
+    if (hipot(x - b.lagoX, z - b.lagoZ) < b.raioLago * (RELEVO_LAGO + 0.5) + a) calha = Math.min(calha, -contornoDoLago(b, x, z, semente));
     lagoa = Math.min(lagoa, -pocaDoLago(b, x, z, semente, base));
     for (const rr of b.rios) {
       if (!naCaixa(rr.caixa, x - a, z - a, x + a, z + a)) continue;
@@ -4822,7 +4885,7 @@ const DECLIVE_CHEIO = 0.3;
 export function beiraDoAltoEm(x: number, z: number, alcance: number, semente: number, base: BaseRelevo): BeiraDoAlto {
   const out: BeiraDoAlto = { dist: alcance, forca: 0, parada: 0 };
   for (const b of baciasNaArea(x - alcance, z - alcance, x + alcance, z + alcance, semente, base)) {
-    if (Math.hypot(x - b.lagoX, z - b.lagoZ) < b.raioLago * (RELEVO_LAGO + 0.5) + alcance) {
+    if (hipot(x - b.lagoX, z - b.lagoZ) < b.raioLago * (RELEVO_LAGO + 0.5) + alcance) {
       const d = -contornoDoLago(b, x, z, semente);
       if (d < out.dist) { out.dist = d; out.forca = 0; out.parada = 1; }
     }
@@ -4850,7 +4913,7 @@ export function hidroEm(x: number, z: number, semente: number = SEMENTE_MUNDO, b
   let original = Number.NaN;
   const a = ALCANCE_HIDRO;
   for (const b of baciasNaArea(x - a, z - a, x + a, z + a, semente, base)) {
-    const r = Math.hypot(x - b.lagoX, z - b.lagoZ);
+    const r = hipot(x - b.lagoX, z - b.lagoZ);
     // N4: da beira pelo relevo (mais o recuo de 7% que o círculo do raio tinha).
     const contorno = r > b.raioLago * (RELEVO_LAGO + 0.5) + a ? undefined : contornoDoLago(b, x, z, semente);
     const dLago = contorno === undefined ? r - b.raioLago : Math.max(0, -contorno - (1 - MARGEM_LAGO) * b.raioLago);
