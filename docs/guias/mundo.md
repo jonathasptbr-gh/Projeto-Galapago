@@ -57,9 +57,9 @@ Colinas, barrancos, ravinas e desníveis fora da montanha, em todo mundo.
 
 ## Serra
 
-Arquivos: `sim/mapa/serra.ts`, `sim/mapa/zonas_serra.ts`, `sim/mapa/grade_memo.ts`, `sim/mapa/lugares_serra.ts`, `sim/zimbro.ts`
+Arquivos: `sim/mapa/serra.ts`, `sim/mapa/zonas_serra.ts`, `sim/mapa/grade_memo.ts`, `sim/zimbro.ts`
 
-**Um jardim baixo penteado pelo vento, entre degraus de rocha**, de vista aberta. Uma planta cede a outra, nunca à terra nua. TELEPORTE › SERRA leva a ela; as cenas da REVISÃO param no topo, na encosta, na borda com a mata e na passagem para a montanha (`lugares_serra.ts`).
+**Um jardim baixo penteado pelo vento, entre degraus de rocha**, de vista aberta. Uma planta cede a outra, nunca à terra nua. TELEPORTE › SERRA leva a ela.
 - **Zonas** (`zonasDaSerra`): a rocha aflora em degraus atravessados ao vento, a cada `ENTRE_FIADAS`. De um ao outro, sempre: o abrigo ao pé da face (zimbro, giesta, framboesa, mirtilo), o urzal, o capim dourado e a relva curta. O ruído só entorta as beiras. A `GradeMemo` guarda as zonas por nó.
 - **Degraus** (`bancadasNaArea`): blocos rachados que se sobem andando e entram na relva de um lado; às vezes um pinheiro só na ponta. Seguem raros pelo pé da montanha, até `PE_ATE`. No topo, a coroa ([arte](arte.md#pedras-da-serra)).
 - **Lugar** (`expostoEm`, `umidoEm`): o alto e a encosta de frente para o vento são secos; na dobra úmida a urze cede ao capim verde e ao bosquete. A **ilha pequena** (`LARGA`) segue o vizinho. Bichos do campo, urze que queima mais, poça na laje.
@@ -91,7 +91,7 @@ Uma montanha por semente, de ~120 u, longe do começo do jogo. O plano do bioma 
 - **Plantas:** o capim do alto é curto (`porteDaGrama`), menos no bolsão abrigado, e amarelo (`tomDoAlto`); as outras rareiam por andares ([flora](flora.md#onde-cada-planta-nasce)). Nenhuma árvore nasce acima de `LINHA_ARVORE_MONTANHA`, e nenhuma planta de chão acima de 30° (`encostaSemPlanta`).
 - **Rocha da parede** (`rochaDaMontanha`, em `rocha_montanha_view.ts`), a mesma no chão e na rocha grande, sem costura: projetada de lado, em estratos ou, no granito, em placas claras. Com a altura, clareiam e esfriam. A soma dos pesos do vértice diz quanto é montanha (`SOMA_NA_MONTANHA`).
   - A pedra solta por cima do chão é o [chão de pedras](render.md#chão-de-pedras).
-- **TELEPORTE › MONTANHA** alterna as `PARTES_DA_MONTANHA`: pé, encosta, trilha e cume ([teleporte](medicao.md#teleporte)). As cenas da REVISÃO param nos `NOMES_DA_MONTANHA`: pé e borda do gigante, cume, rampa, água e margens.
+- **TELEPORTE › MONTANHA** alterna as `PARTES_DA_MONTANHA`: pé, encosta, trilha e cume ([teleporte](medicao.md#teleporte)).
 
 **Armadilhas:**
 

@@ -1,5 +1,0 @@
-{
-  "_leia": "LC4 — REVISÃO (⚙ › MEDIÇÃO E TESTES). Cada pacote é o que espera o sim do operador: nome, `opcoes` (o `param` de TESTES_LIGA_DESLIGA, desligadas no ANTES e ligadas no DEPOIS), `fixas` (as ligadas dos dois lados, se ele precisa de outra) e até 6 cenas. O lugar da cena é um só: `estacao` (id do mapa_testes.json), `lugar` (id do botão de TELEPORTE › LUGARES), `montanha` (parada de lugares_montanha.ts) ou `serra` (parada de lugares_serra.ts). `clima` é um id de `forcar` do clima.json; `mes`, `dia` e `hora` trocam os dele (dia 14 = lua cheia, 0 = nova). `zoom` em metros de altura da vista; `poca`, `cratera` e `cheia` preparam a água. Julgado o pacote, ele sai daqui no mesmo commit que fixa ou tira a opção. No máximo 3 pacotes.",
-  "semente": 20261130,
-  "pacotes": []
-}

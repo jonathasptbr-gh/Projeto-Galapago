@@ -1,5 +1,5 @@
 /**
- * Os lugares da montanha a que a REVISÃO e os testes levam: o pé do paredão
+ * Os lugares da montanha a que os testes e o ensaio no navegador levam: o pé do paredão
  * gigante, a borda dele, o cume, o começo de uma rampa e, na água, a nascente
  * mais alta, o pé da maior cachoeira, o lago mais alto, os três casos da
  * margem e uma travessia de pedras. Puro na semente.
@@ -32,7 +32,7 @@ const SOMA_DA_SUBIDA = 14;
 /** Altura (u) do maciço a partir da qual se procura cada caso de margem. */
 const SOMA_DA_MARGEM = 6;
 
-/** Os lugares, na ordem em que o botão passa por eles. */
+/** Os nomes dos lugares. */
 export const NOMES_DA_MONTANHA = ['pe', 'borda', 'cume', 'subida', 'nascente', 'cachoeira', 'lago', 'margemPedra', 'margemSuave', 'margemComum', 'travessia'] as const;
 type LugarDagua = Exclude<(typeof NOMES_DA_MONTANHA)[number], 'pe' | 'borda' | 'cume' | 'subida'>;
 

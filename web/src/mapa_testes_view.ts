@@ -98,7 +98,7 @@ function lerPlano(): Plano | null {
 }
 
 /** O endereço do ensaio: a página sem semente nem canto, com `ensaio=1` (e o `debug` de agora). */
-export function urlDoEnsaio(href: string): string {
+function urlDoEnsaio(href: string): string {
   const atual = new URL(href);
   const url = new URL(atual.pathname, atual.origin);
   url.searchParams.set('ensaio', '1');
@@ -108,7 +108,7 @@ export function urlDoEnsaio(href: string): string {
 }
 
 /** Guarda na aba o endereço de agora, a que `voltarDoEnsaio` volta. */
-export function guardarVolta(versao: Versao = 'completo'): void {
+function guardarVolta(versao: Versao): void {
   aba()?.setItem(CHAVE_PLANO, JSON.stringify({ volta: location.href, versao } satisfies Plano));
 }
 

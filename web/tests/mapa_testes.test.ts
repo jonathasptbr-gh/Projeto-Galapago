@@ -2,7 +2,14 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import acoesJson from '../../dados/acoes.json';
 import cfgJson from '../../dados/mapa_testes.json';
 import terrenosJson from '../../dados/terrenos.json';
+import calendarioJson from '../../dados/calendario.json';
 import climaJson from '../../dados/clima.json';
+import folhagemJson from '../../dados/folhagem.json';
+import superficieJson from '../../dados/superficie.json';
+import { Clima, opcoesDeForcar } from '../src/sim/clima';
+import { Superficie } from '../src/sim/superficie';
+import { superficieDepoisDe } from '../src/sim/superficie_volta';
+import { Tempo } from '../src/sim/tempo';
 import { completarSha, opcaoDoEnsaio, opcoesDaGpu, type ResultadoMapa } from '../src/mapa_testes_view';
 import { gerarVegetacaoDaJanela, mundoDaJanela } from '../src/mundo_chunks';
 import { linhasDoResultado } from '../src/resultado_mapa_testes';
@@ -10,7 +17,7 @@ import { Corpo, type Defs } from '../src/sim/corpo';
 import { MARGEM_JANELA } from '../src/sim/mapa/gerenciador';
 import { gerarJanela } from '../src/sim/mapa/janela';
 import {
-  FORA_DO_JOGO, FaseParada, cenaErrada, doPiorAoMelhor, duracaoPrevista, engasgosDaCorrida, maisCaras, montarRoteiro, naoConclui, quedaPorCalor, resumirMapa, validarConfig,
+  FORA_DO_JOGO, FaseParada, cantoDaJanela, cenaErrada,doPiorAoMelhor, duracaoPrevista, engasgosDaCorrida, maisCaras, montarRoteiro, naoConclui, quedaPorCalor, resumirMapa, validarConfig,
   type ConfigMapaTestes, type DetalheDoEngasgo, type PassoMapa, type QuadroCorrida, type Versao,
 } from '../src/sim/mapa_testes';
 import type { Mundo, Terrenos } from '../src/sim/mundo';
@@ -24,6 +31,16 @@ const cfg = cfgJson as unknown as ConfigMapaTestes;
 const nome = (p: PassoMapa): string => (p.tipo === 'corrida' ? 'corrida' : `${p.tipo === 'gpu' ? 'gpu:' : ''}${p.estacao.id}${p.tipo === 'estacao' && p.repete ? ':de novo' : ''}`);
 
 describe('MAPA DE TESTES: os dados e o roteiro', () => {
+  it('a janela do ensaio nasce na grade dos chunks com o ponto longe da borda', () => {
+    for (const v of [-888.5, -0.1, 0, 7.9, 63.3, 599.1]) {
+      const [x] = cantoDaJanela(v, 0, 80);
+      expect(Math.abs(x % 16)).toBe(0);
+      expect(v - x).toBeGreaterThanOrEqual(32);
+      expect(v - x).toBeLessThanOrEqual(48);
+    }
+    expect(cantoDaJanela(40, 72, 80)).toEqual([0, 32]);
+  });
+
   it('os dados valem: mata no 3×, climas e opções que existem', () => {
     expect(validarConfig(cfg)).toEqual([]);
     expect(cfg.sub_bosque).toBe(3);
@@ -291,4 +308,22 @@ describe('o SHA do resultado', () => {
     expect(await comSite(async () => ({ sha: 'abc123' }), undefined)).toBeNull();
     expect(await comSite(async () => { throw new Error('offline'); }, '0.1.8')).toBeNull();
   });
+});
+
+it('o chão da estação pega o clima dela: neve cobre, chuva molha, sol seca', () => {
+  const chao = (id: string): { neve: number; umidade: number; copa: number } => {
+    const op = opcoesDeForcar(climaJson as never).find((o) => o.id === id)!;
+    const clima = new Clima(climaJson as never), tempo = new Tempo(calendarioJson as never);
+    clima.forcar(op.estado, op.frioC);
+    tempo.pularPara({ estacao: op.estacao, diaDaEstacao: 14, hora: op.hora });
+    const s = new Superficie(superficieJson as never, { largura: 4, altura: 4, celulas: [] });
+    const copa = superficieDepoisDe(s, clima.atualizar(tempo.estado()), op.estacao, 24, folhagemJson as never);
+    const { neve, umidade } = s.amostrar(superficieJson.origem.x0 + 1, superficieJson.origem.z0 + 1);
+    return { neve, umidade, copa };
+  };
+  const neve = chao('neve'), chuva = chao('chuva'), limpo = chao('limpo');
+  expect(neve.neve).toBeGreaterThan(0.8);
+  expect(neve.copa).toBeGreaterThan(0.8);
+  expect(chuva.umidade).toBeGreaterThan(limpo.umidade + 0.3);
+  expect([limpo.neve, limpo.copa, chuva.neve]).toEqual([0, 0, 0]);
 });

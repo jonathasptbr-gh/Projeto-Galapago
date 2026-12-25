@@ -18,7 +18,7 @@ import { TAMANHO_CHUNK } from '../src/sim/mapa/campo';
 import { clareirasPerto } from '../src/sim/mapa/clareiras';
 import { gramaDosChunks } from '../src/sim/mapa/grama_chunk';
 import { gerarJanela } from '../src/sim/mapa/janela';
-import { PARADAS_DA_SERRA, lugarDaSerra } from '../src/sim/mapa/lugares_serra';
+import { PARADAS_DA_SERRA, lugarDaSerra } from './apoio/lugares_serra';
 import { ABRIGO_DE_PEDRA, abrigoDePlantasEm, plantasDeAbrigo } from '../src/sim/mapa/mancha_contato';
 import { CASTELO, castelosNaArea, vaosDosCastelos } from '../src/sim/mapa/pedras_serra';
 import { primeiraMontanha } from '../src/sim/mapa/montanha';

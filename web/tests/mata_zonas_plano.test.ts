@@ -3,7 +3,7 @@ import { caidaSeriaPonte, planejarFlora, resumoDaFlora, type ItemFlora } from '.
 import { eixoDaCaida } from '../src/sim/caidas';
 import { CenarioVivo, type MundoCena } from '../src/sim/cenario_vivo';
 import { quenteNoLugar } from '../src/sim/mapa/grama_chunk';
-import { lugarDaMata } from '../src/sim/mapa/lugares_mata_zonas';
+import { lugarDaMata } from './apoio/lugares_mata_zonas';
 import { distAoSegmento } from '../src/sim/rng';
 import { alturaJogoEm } from '../src/sim/mapa/altura_jogo';
 import { climaEm } from '../src/sim/mapa/beira_plantas';

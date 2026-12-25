@@ -1,16 +1,16 @@
 /**
- * LC5: os lugares da mata em zonas a que a REVISÃO leva, na ordem:
+ * LC5: os lugares da mata em zonas com que os testes a provam, na ordem:
  * o bosque, a borda, a clareira, a trilha de bicho e a árvore velha. A procura vai
  * das clareiras mais perto dela para as mais longe; o lugar tem as árvores que o
  * mostram e nenhum tronco em cima dela. Puro em `(semente, de onde)`.
  */
-import { marcoPega } from '../flora_plano';
-import { alturaJogoEm, inclinacaoJogoEm } from './altura_jogo';
-import { motivosNaArea, terraDaTrilha, zonaEm, type No, type Zona } from './mata_zonas';
-import { DENSIDADE_ARVORES_JOGO } from './preparo';
-import { gerarRegiao } from './regiao';
-import { distanciaDaAguaDoRelevo } from './relevo';
-import { arvoresNaArea, gerarVegetacao, type ArvoreMapa } from './vegetacao';
+import { marcoPega } from '../../src/sim/flora_plano';
+import { alturaJogoEm, inclinacaoJogoEm } from '../../src/sim/mapa/altura_jogo';
+import { motivosNaArea, terraDaTrilha, zonaEm, type No, type Zona } from '../../src/sim/mapa/mata_zonas';
+import { DENSIDADE_ARVORES_JOGO } from '../../src/sim/mapa/preparo';
+import { gerarRegiao } from '../../src/sim/mapa/regiao';
+import { distanciaDaAguaDoRelevo } from '../../src/sim/mapa/relevo';
+import { arvoresNaArea, gerarVegetacao, type ArvoreMapa } from '../../src/sim/mapa/vegetacao';
 
 export const PARADAS_DA_MATA = ['bosque', 'borda', 'clareira', 'trilha', 'velha'] as const;
 export type ParadaDaMata = (typeof PARADAS_DA_MATA)[number];

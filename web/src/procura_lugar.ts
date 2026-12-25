@@ -59,11 +59,6 @@ export class ProcuraLugar<B, L extends PontoXZ> {
     return !!this.busca;
   }
 
-  /** Nada sendo procurado e a janela em volta dela inteira. */
-  livre(): boolean {
-    return !this.busca && this.m.pronta();
-  }
-
   /** Ela morreu, ou outra coisa a levou: a ida acaba onde está. */
   parar(): void {
     if (this.busca) this.acabar(this.busca, 'BUSCA INTERROMPIDA');
