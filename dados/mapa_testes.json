@@ -187,8 +187,8 @@
         },
         {
           "estacao": "outono",
-          "etapas": [ "copas-sombra-1-amostra", "copas-sombra-so-na-borda", "quadro-vazio", "plantas", "passe-final", "sombra-objetos", "troncos", "chao-pedras" ],
-          "teto_s": 45,
+          "etapas": [ "quadro-vazio", "plantas", "passe-final", "sombra-objetos", "troncos", "chao-pedras" ],
+          "teto_s": 34,
           "blocos": 32
         }
       ],

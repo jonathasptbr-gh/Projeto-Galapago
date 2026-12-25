@@ -1,13 +1,11 @@
 import * as THREE from 'three';
 import { OTIM } from './otim';
-import { SOMBRA_SO_NA_BORDA, SOMBRA_UMA_AMOSTRA } from './sombra_amostras';
 
 /**
- * AC14 — CHAVES DE MEDIÇÃO DA COPA T3 (guia em `docs/guias/medicao.md#teste-de-gpu`).
+ * AC14 — CHAVE DE MEDIÇÃO DA COPA T3 (guia em `docs/guias/medicao.md#teste-de-gpu`).
  *
- * Três chaves do `OTIM` que nascem LIGADAS (o jogo de hoje, o mesmo programa
- * e a mesma chave de programa) e que só o TESTE DE GPU desliga, para medir o
- * teto de três propostas no aparelho:
+ * Uma chave do `OTIM` que nasce LIGADA (o jogo de hoje, o mesmo programa e a
+ * mesma chave de programa) e que só o TESTE DE GPU desliga:
  *
  * - `copaVentoNoVertice`: desligada, a copa T3 (cor e a gêmea do pré-passe,
  *   o mesmo texto de vértice) não soma a dobra do vento (B50, `dobraCopa`,
@@ -15,11 +13,6 @@ import { SOMBRA_SO_NA_BORDA, SOMBRA_UMA_AMOSTRA } from './sombra_amostras';
  *   depende da base da instância e do tempo) e desde o B50c vem pronto de uma
  *   textura; o vértice só lê e soma os pesos. A diferença medida é o que
  *   sobrou do vento no vértice; a imagem do bloco fica sem balanço.
- * - `copaSombraCincoAmostras`: desligada, a copa T3 lê a sombra do sol com uma
- *   amostra (`sombra_amostras`, o D-L5 da grama) em vez das 5 do PCF: a borda
- *   da sombra dentro da copa fica 1 texel mais dura.
- * - `copaSombraCincoEmTudo`: desligada, a copa T3 lê 2 das 5 e só onde elas
- *   não bastam (a borda) lê as outras 3. Com as duas desligadas vale a de 1.
  *
  * Trocar recompila no próximo desenho (o `needsUpdate` no `onBeforeRender`,
  * como o `mediumpFragmento`); a gêmea do pré-passe é vigiada à parte
@@ -32,11 +25,9 @@ import { SOMBRA_SO_NA_BORDA, SOMBRA_UMA_AMOSTRA } from './sombra_amostras';
  */
 const VENTO_POR_ARVORE = ['transformed += dobraCopa;'];
 
-/** O estado das chaves na chave do programa ('' com todas ligadas: a chave de hoje). */
+/** O estado da chave na chave do programa ('' com ela ligada: a de hoje). */
 export function estadoChavesDaCopa(): string {
-  const amostras = !OTIM.copaSombraCincoAmostras ? 's1' : OTIM.copaSombraCincoEmTudo ? 's5' : 's2';
-  if (OTIM.copaVentoNoVertice && amostras === 's5') return '';
-  return `|ac14:${OTIM.copaVentoNoVertice ? 'v' : '-'}${amostras}`;
+  return OTIM.copaVentoNoVertice ? '' : '|ac14:sem-vento';
 }
 
 /** Os trechos da medição sobre o texto da copa (puro: testado). */
@@ -47,10 +38,6 @@ export function aplicarChavesDaCopa(shader: { vertexShader: string; fragmentShad
       if (v === shader.vertexShader) console.warn(`[AC14] copa sem o balanço por árvore: âncora não achada (${linha})`);
       shader.vertexShader = v;
     }
-  }
-  if (!OTIM.copaSombraCincoAmostras || !OTIM.copaSombraCincoEmTudo) {
-    const leitura = OTIM.copaSombraCincoAmostras ? SOMBRA_SO_NA_BORDA : SOMBRA_UMA_AMOSTRA;
-    shader.fragmentShader = shader.fragmentShader.replace('#include <shadowmap_pars_fragment>', leitura);
   }
 }
 

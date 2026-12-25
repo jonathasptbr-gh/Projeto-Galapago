@@ -182,8 +182,7 @@ const _corPara = new THREE.Vector3();
 // camadas de cartão, todas sombreadas por causa do `discard`); a borda da
 // sombra fica 1 texel mais dura, escondida no ruído das lâminas. O chão, os
 // troncos e as copas seguem com as 5. Sem a âncora (outra versão do three),
-// fica o trecho original. O trecho mora em `sombra_amostras` (o AC14 o mede
-// na copa T3).
+// fica o trecho original. O trecho mora em `sombra_amostras`.
 
 /** O sorteio por instância da cor e do AO. */
 const HASH_GLSL = glslHash('hashGrama');
