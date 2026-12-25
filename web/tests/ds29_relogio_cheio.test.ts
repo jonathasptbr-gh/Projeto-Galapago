@@ -1,0 +1,247 @@
+import type * as THREE from 'three';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import cfgJson from '../../dados/mapa_testes.json';
+import { CargaFixa } from '../src/carga_gpu';
+import { MapaTestes, pontasCheias, type ContextoMapa, type ResultadoMapa } from '../src/mapa_testes_view';
+import { linhasDoResultado } from '../src/resultado_mapa_testes';
+import { FORA_DO_JOGO, Perdidos, RAJADAS_GPU_MAX, noRelogio, type ConfigMapaTestes } from '../src/sim/mapa_testes';
+import { AquecedorGpu, RAJADA, RELOGIO_CHEIO, custoDaRajada, escolherRajadas, potencialDe, type RajadaComCarga } from '../src/sim/potencial';
+
+/** O quadro da estação e um desenho da carga fixa no relógio pleno (ms). */
+const QUADRO = 9, CARGA = 8, TELA = 1000 / 60;
+
+/**
+ * Uma GPU com regulador: ocupada, o relógio sobe ao teto; folgada, desce a 0,4. O tempo só anda na espera pela
+ * GPU, na CPU do jogo e na tela.
+ */
+class Aparelho {
+  agora = 0;
+  relogio = 0.4;
+  fila = 0;
+  alvo: unknown = 'tela';
+  constructor(public teto = 1) {}
+  private ate(ms: number, ocupada: boolean): void {
+    this.agora += ms;
+    this.relogio += ((ocupada ? this.teto : 0.4) - this.relogio) * (1 - Math.exp(-ms / (ocupada ? 250 : 60)));
+  }
+  /** Passa `ms` de parede, com a GPU comendo a fila. */
+  passar(ms: number): void {
+    for (let falta = ms; falta > 1e-9;) {
+      const d = Math.min(1, falta), feito = Math.min(this.fila, d * this.relogio);
+      this.ate(d, this.fila > 0);
+      this.fila -= feito;
+      falta -= d;
+    }
+  }
+  ler(): void {
+    while (this.fila > 1e-9) this.passar(Math.min(1, this.fila / this.relogio));
+    this.passar(0.2);
+  }
+  readonly renderer = {
+    getRenderTarget: () => this.alvo, setRenderTarget: (a: unknown) => { this.alvo = a; }, render: () => { this.fila += CARGA; },
+    getContext: () => ({ readPixels: () => this.ler(), flush: () => {} }),
+  } as unknown as THREE.WebGLRenderer;
+}
+
+const real = cfgJson as unknown as ConfigMapaTestes;
+/** Duas estações e um TESTE DE GPU, com os tempos do completo. */
+const cfg: ConfigMapaTestes = { ...real, versoes: { ...real.versoes, completo: { ...real.versoes.completo, estacoes: ['outono', 'alto'], corrida: false, gpu: [{ estacao: 'alto', etapas: ['agua'] }] } } };
+
+/** Roda o mapa no aparelho de mentira; \`travas\`: quadros de jogo (contados na estação) que levam 30 ms de CPU. */
+async function rodar(a: Aparelho, travas: number[] = [], aCadaQuadro: (m: MapaTestes) => void = () => {}) {
+  const no = (): Record<string, unknown> => ({ style: {}, append: () => {}, appendChild: () => {}, addEventListener: () => {}, remove: () => {} });
+  vi.stubGlobal('document', { createElement: no, body: no(), addEventListener: () => {}, visibilityState: 'visible' });
+  vi.stubGlobal('navigator', {});
+  vi.stubGlobal('fetch', async () => { throw new Error('sem rede'); });
+  vi.spyOn(performance, 'now').mockImplementation(() => a.agora);
+  const carga = new CargaFixa(() => a.renderer), usos: { metodo: string; i: number; passo: string; medindo: boolean; amostrando: boolean; marcando: boolean }[] = [];
+  let mapa: MapaTestes | null = null, onde = { x: 0, z: 0 }, trabalho = 4, medidos = 0, marcando = false;
+  const dentro = () => mapa as unknown as { fase: { fase: string } | null; amostras: unknown[] | null };
+  for (const metodo of ['bloco', 'encher', 'relance'] as const) {
+    const f = carga[metodo].bind(carga) as () => number | null;
+    vi.spyOn(carga, metodo).mockImplementation((() => { usos.push({ metodo, i: mapa!.passoAtual, passo: mapa!.roteiro[mapa!.passoAtual].tipo, medindo: dentro().fase?.fase === 'medir', amostrando: dentro().amostras !== null, marcando }); return f(); }) as never);
+  }
+  const amostra = { ligada: false, vez: 0, ms: 0, um: 0, carga: 0, comSombra: false };
+  const inicioDoTeste: number[] = [];
+  const ctx = {
+    pronto: () => true, janelaPronta: () => true, programasProntos: () => true, posicao: () => onde,
+    porEm: (x: number, z: number) => { onde = { x, z }; }, momento: () => {}, manter: () => {}, cenaAgora: () => ({}), montagem: () => ({ faltam_chunks: 2, preparo: 'dados' }),
+    custo: () => ({ chamadas: 999, triangulos: 1e6 }), trabalho: () => ({ trabalho_ms: trabalho, maior: 'vida', maior_ms: trabalho }), fases: () => ({ vida: trabalho }), renderMs: () => 1,
+    cpu: { quadro: () => false, zerar: () => {}, parar: () => { marcando = false; }, ligarEtapas: () => { marcando = true; }, guardarQuadro: () => {}, comecar: () => {}, resultado: () => null },
+    sombraInteira: () => {}, sombra: () => ({ passes: 0, refeitas: 0 }), amostrarGpu: (liga: boolean) => { amostra.ligada = liga; return amostra; },
+    testeGpu: { carga, ativo: false, exigirPainel: true, iniciar: () => { inicioDoTeste.push(a.relogio); }, paraRegistro: () => ({}), interromper: () => {} },
+    dadosRegistro: () => ({}), registro: () => ({}),
+  } as unknown as ContextoMapa;
+  mapa = new MapaTestes(ctx, 'completo', cfg);
+  let fim: ResultadoMapa | null = null;
+  mapa.aoFim = (r) => { fim = r.mapa_testes; };
+  const rajada = (n: number): number => { const t = a.agora; a.fila += QUADRO * n; a.ler(); return a.agora - t; };
+  const jogo: number[] = [];
+  for (let antes = a.agora, k = 0; mapa.passoAtual < mapa.roteiro.length; k++) {
+    if (k > 20_000) throw new Error('não acabou');
+    aCadaQuadro(mapa);
+    if (mapa.terminou) break;
+    const agora = a.agora;
+    if (!mapa.quadroDaCpu()) {
+      mapa.quadro(agora, agora - antes);
+      if (dentro().fase?.fase === 'medir') jogo.push(a.relogio);
+      medidos = dentro().fase?.fase === 'medir' ? medidos + 1 : 0;
+      trabalho = travas.includes(medidos) ? 30 : 4;
+      a.passar(trabalho);
+      a.fila += QUADRO;
+      if (amostra.ligada) {
+        a.ler();
+        const longaAntes = amostra.vez++ % 2 === 1, x = rajada(longaAntes ? RAJADA : 1), y = rajada(longaAntes ? 1 : RAJADA);
+        Object.assign(amostra, { comSombra: (amostra.vez - 1) % 4 >= 2, um: longaAntes ? y : x, ms: longaAntes ? custoDaRajada(y, x) : custoDaRajada(x, y), carga: carga.amostra() });
+      }
+    }
+    antes = agora;
+    a.passar(Math.max(0.1, Math.ceil((a.agora - agora) / TELA) * TELA - (a.agora - agora)));
+  }
+  await vi.waitFor(() => { if (!fim) throw new Error('esperando'); });
+  return { r: fim! as ResultadoMapa, usos, jogo, inicioDoTeste };
+}
+
+afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+
+describe('DS29: a GPU se mede no relógio cheio', () => {
+  it('o jogo normal roda com o relógio baixo, sem aquecimento; a rajada e o TESTE DE GPU, com ele cheio', async () => {
+    const { r, usos, jogo, inicioDoTeste } = await rodar(new Aparelho());
+    // O aparelho poupa enquanto segura 60: é o que o jogador tem.
+    expect(jogo.reduce((s, v) => s + v, 0) / jogo.length).toBeLessThan(0.75);
+    // Durante os 5 s ninguém toca na carga; antes deles, só o relance da chegada.
+    expect(usos.filter((u) => u.medindo || u.marcando)).toEqual([]);
+    expect(usos.filter((u) => u.passo === 'estacao' && !u.amostrando).map((u) => u.metodo)).toEqual(['relance', 'relance', 'relance']);
+    // Em cada passo a carga leva a GPU lá antes da primeira rajada ou do teste.
+    for (let i = 0; i < 4; i++) expect(usos.filter((u) => u.i === i && u.metodo === 'bloco').length, String(i)).toBeGreaterThanOrEqual(2);
+    expect(r.medidas).toHaveLength(3);
+    for (const m of r.medidas as unknown as Record<string, number & boolean & number[]>[]) {
+      expect(m.relogio_cheio).toBe(true);
+      // A mesma régua para todas: 9 ms de quadro sobre 8 de carga.
+      expect(Math.abs(m.gpu_em_cargas - QUADRO / CARGA)).toBeLessThan(0.08);
+      expect(m.relogio_jogo[1]).toBeLessThan(RELOGIO_CHEIO);
+    }
+    expect(inicioDoTeste).toHaveLength(1);
+    expect(inicioDoTeste[0]).toBeGreaterThan(RELOGIO_CHEIO);
+  });
+
+  it('o aparelho que esquenta e não volta ao cheio: a medida sai, marcada, e o teste não se arrasta', async () => {
+    const bom = await rodar(new Aparelho()), a = new Aparelho();
+    const { r, usos } = await rodar(a, [], (m) => { if (m.passoAtual === 1) a.teto = 0.5; });
+    expect((r.medidas as unknown as { relogio_cheio: boolean }[]).map((m) => m.relogio_cheio)).toEqual([true, false, false]);
+    for (const m of r.medidas) expect(m.potencial!.gpu_ms).toBeGreaterThan(0);
+    // Parou abaixo do cheio: desiste antes do teto, e não pede rajada a mais.
+    expect(usos.filter((u) => u.i === 3 && u.metodo === 'bloco').length).toBeLessThan(9);
+    expect(r.duracao_s - bom.r.duracao_s).toBeLessThan(3 * 6);
+  });
+
+  it('o relógio que cai só durante as rajadas: elas se refazem, até o limite', async () => {
+    const a = new Aparelho();
+    let caiu = 0;
+    const { r } = await rodar(a, [], (m) => {
+      const n = m.passoAtual === 1 ? ((m as unknown as { amostras: unknown[] | null }).amostras?.length ?? 0) : 0;
+      a.teto = n >= 4 && n < 8 ? 0.45 : 1;
+      if (a.teto < 1) caiu++;
+    });
+    expect(caiu).toBeGreaterThan(0);
+    const m = r.medidas[1] as unknown as { relogio_cheio: boolean; gpu_em_cargas: number };
+    expect(m.relogio_cheio).toBe(true);
+    expect(Math.abs(m.gpu_em_cargas - QUADRO / CARGA)).toBeLessThan(0.08);
+  });
+
+  it('cancelar no aquecimento guarda o jogo normal, sem GPU', async () => {
+    const { r } = await rodar(new Aparelho(), [], (m) => { if ((m as unknown as { aquecedor: AquecedorGpu }).aquecedor.ativo) m.terminar('cancelado'); });
+    expect(r.estado).toBe('interrompido');
+    expect(r.medidas).toHaveLength(1);
+    expect(r.medidas[0].quadro!.quadros).toBeGreaterThan(200);
+    expect(r.medidas[0].potencial!.gpu_ms).toBeNull();
+  });
+
+  it('TESTE DE GPU parado no meio: sem a ponta do fim não se acusa relógio baixo', () => {
+    expect([[8, 8], [8, null], [16, null], [8, 16], [null, null]].map(([inicio, fim]) => pontasCheias({ inicio, fim }, 8))).toEqual([true, null, false, false, null]);
+    expect([pontasCheias(undefined, 8), pontasCheias({ inicio: 8, fim: 8 }, null)]).toEqual([null, null]);
+  });
+
+  it('os quadros perdidos ficam guardados com o instante e as fases', async () => {
+    const { r } = await rodar(new Aparelho(), [60, 61, 200]), p = r.medidas[1].perdidos!;
+    expect(p.perdidos).toBeGreaterThanOrEqual(3);
+    expect(p.culpado).toBe('vida');
+    expect(p.quadros[0]).toMatchObject({ trabalho_ms: 30, trabalho_antes_ms: 4, fases: { vida: 30 }, faltam_chunks: 2, preparo: 'dados' });
+    expect(p.quadros[0].t_ms).toBeGreaterThan(900);
+    expect(p.quadros[0].t_ms).toBeLessThan(1200);
+  });
+});
+
+describe('DS29: o aquecedor', () => {
+  it('na primeira vez não acredita no relógio parado: espera antes de dar por cheio', () => {
+    const a = new AquecedorGpu(2500);
+    a.comecar(0);
+    expect([a.bloco(200, 20), a.bloco(400, 20), a.bloco(1400, 20)]).toEqual([true, true, true]);
+    expect([a.bloco(1600, 10), a.bloco(1700, 10)]).toEqual([true, true]);
+    expect(a.bloco(1800, 10)).toBe(false);
+    expect(a.chegou).toBe(true);
+    // Da segunda em diante já há régua: dois blocos cheios bastam, e um só não.
+    a.comecar(9000);
+    expect([a.bloco(9100, 10), a.bloco(9200, 10.2)]).toEqual([true, false]);
+  });
+
+  it('no que não sobe, desiste logo; no que sobe devagar, vai até o teto; e nenhum diz que chegou', () => {
+    for (const [carga, blocos] of [[() => 20, 5], [(k: number) => 100 * 0.9 ** k, 13]] as const) {
+      const a = new AquecedorGpu(2500);
+      for (const c of [10, 10, 10]) a.ver(c);
+      a.comecar(0);
+      let k = 1;
+      while (a.bloco(k * 200, carga(k))) k++;
+      expect(k).toBe(blocos);
+      expect(a.chegou).toBe(false);
+    }
+  });
+});
+
+describe('DS29: as rajadas que valem', () => {
+  const r = (i: number, carga: number): RajadaComCarga => ({ ms: carga * 1.5, um: 1, carga, comSombra: i % 4 >= 2 });
+  const serie = (cargas: number[]) => cargas.map((c, i) => r(i, c));
+  it('as de relógio baixo saem em pares inteiros, com a sombra dos dois jeitos', () => {
+    // Pares: 0 sem, 1 com, 2 sem (baixo), 3 com, 4 sem.
+    const todas = serie([10, 10, 10, 10, 20, 10, 10, 10, 10, 10]), e = escolherRajadas(todas, 10, 8);
+    expect(e.bastam).toBe(true);
+    expect(e.usar).toEqual([...todas.slice(0, 4), ...todas.slice(6)]);
+    expect(escolherRajadas(todas.slice(0, 8), 10, 8).bastam).toBe(false);
+  });
+  it('sem pares cheios que cheguem, ficam os de relógio mais alto', () => {
+    const e = escolherRajadas(serie([20, 20, 21, 21, 15, 15, 16, 16]), 10, 4);
+    expect(e.bastam).toBe(false);
+    expect(e.usar.map((x) => x.carga)).toEqual([15, 15, 16, 16]);
+    expect(escolherRajadas([], null, 16)).toEqual({ usar: [], bastam: false });
+    expect(RAJADAS_GPU_MAX % 4).toBe(0);
+  });
+});
+
+describe('DS29: o que a tela diz', () => {
+  it('a medida longe do relógio cheio avisa, a cheia não; e os quadros perdidos aparecem', () => {
+    const linha = (carga: number, perdidos: number) => {
+      const potencial = potencialDe([5], [10])!, m = noRelogio({ potencial, carga_ms: carga }, 10);
+      return linhasDoResultado({ mais_caras: [], calor: null, energia: null, corrida: null, do_pior_ao_melhor: [{ estacao: 'x', rotulo: 'X', potencial, cor: 'verde', fps: 60, fps_1pc: 60, aviso: null, ...m, perdidos: { perdidos, culpado: FORA_DO_JOGO } }],
+        gpu: [{ estacao: 'x', aviso: null, relogio_cheio: m.relogio_cheio }] } as unknown as ResultadoMapa).flatMap((s) => s.linhas).join('\n');
+    };
+    expect(linha(20, 27)).toContain('não chegou ao relógio cheio');
+    expect(linha(20, 27)).toContain('não ficou no relógio cheio em X');
+    expect(linha(20, 27)).toContain(`quadros perdidos: 27 (mais por ${FORA_DO_JOGO})`);
+    expect(linha(10.5, 0)).not.toMatch(/relógio cheio|perdidos/);
+  });
+
+  it('perdido é o que passa de 25 ms, também onde todos passam; a mensagem do Worker leva a culpa dela', () => {
+    const p = new Perdidos(), detalhe = vi.fn(() => ({ fases: {}, faltam_chunks: 0, preparo: null }));
+    for (let k = 0; k < 20; k++) p.quadro({ ms: 16, trabalho_ms: 5, maior: 'render', maior_ms: 3 }, detalhe);
+    expect(detalhe).not.toHaveBeenCalled();
+    expect(p.resultado()).toMatchObject({ perdidos: 0, culpado: null });
+    const lento = new Perdidos();
+    for (let k = 0; k < 100; k++) lento.quadro({ ms: 40, trabalho_ms: 5, maior: 'render', maior_ms: 3 }, detalhe);
+    expect(lento.resultado()).toMatchObject({ perdidos: 100, culpado: FORA_DO_JOGO });
+    // Todos contam; guardar com as fases, só os primeiros.
+    expect(lento.resultado().quadros).toHaveLength(60);
+    const worker = new Perdidos();
+    worker.quadro({ ms: 33, trabalho_ms: 6, maior: 'render', maior_ms: 3 }, () => ({ fases: { msg_worker: 20 }, faltam_chunks: 0, preparo: null }));
+    expect(worker.resultado().culpado).toBe('msg_worker');
+  });
+});

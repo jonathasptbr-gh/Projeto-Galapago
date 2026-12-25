@@ -80,7 +80,7 @@ describe('a carga fixa', () => {
     expect(cargaPlena([null, undefined, 3, 2])).toBe(2);
     // Uma medida ruim sozinha não vira a régua da rodada.
     expect(cargaPlena([4.1, 1, 8, 4])).toBe(4);
-    expect(noRelogio({ potencial: potencialDe([5], [20])!, carga_ms: null }, 2)).toEqual({ relogio: null, corrigido: null, gpu_em_cargas: null });
+    expect(noRelogio({ potencial: potencialDe([5], [20])!, carga_ms: null }, 2)).toEqual({ relogio: null, relogio_cheio: null, corrigido: null, gpu_em_cargas: null });
     expect(cargaPlena([null])).toBeNull();
     expect(relogioDe(null, 2)).toBeNull();
     expect(noRelogioPleno(potencialDe([5], [])!, 0.5)).toBeNull();

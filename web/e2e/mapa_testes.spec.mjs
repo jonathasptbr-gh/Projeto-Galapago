@@ -103,7 +103,17 @@ test('MAPA DE TESTES: roteiro curto, volta ao save intacto e repetível', async 
     expect(x.potencial.gpu_ms).toBeGreaterThan(0);
     expect(x.latencia_gpu_ms).toBeGreaterThan(0);
     // A carga fixa foi medida junto (sem desenho o tempo dela não diz nada; a conta se prova em carga_gpu.test).
-    for (const k of ['carga_ms', 'relogio', 'corrigido', 'gpu_em_cargas']) expect(x).toHaveProperty(k);
+    for (const k of ['carga_ms', 'relogio', 'relogio_cheio', 'corrigido', 'gpu_em_cargas']) expect(x).toHaveProperty(k);
+    // O relógio antes e depois do jogo normal, e os quadros que ele perdeu, com as fases de cada um.
+    expect(x.carga_jogo_ms).toHaveLength(2);
+    expect(x.relogio_jogo).toHaveLength(2);
+    expect(x.perdidos.perdidos).toBeLessThanOrEqual(x.quadro.quadros);
+    for (const q of x.perdidos.quadros) {
+      expect(q.t_ms).toBeGreaterThan(0);
+      // As fases somam o trabalho do quadro (sem as menores que 0,1 ms).
+      expect(q.fases[q.maior] ?? q.maior_ms).toBeCloseTo(q.maior_ms, 1);
+      expect(q).toHaveProperty('faltam_chunks');
+    }
     // A fração contada (a conta se prova em potencial.test).
     expect(x.sombra_refeita).toBeGreaterThanOrEqual(0);
     expect(x.sombra_refeita).toBeLessThanOrEqual(1);

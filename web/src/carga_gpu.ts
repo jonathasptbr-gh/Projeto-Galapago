@@ -8,13 +8,15 @@
  * antigo outra régua: `carga_gpu.test.ts` guarda a assinatura.
  */
 import * as THREE from 'three';
-import { RAJADA, custoDaRajada } from './sim/potencial';
+import { RAJADA, cargaDe, custoDaRajada } from './sim/potencial';
 import { sorteio } from './sim/rng';
 
 /** Lado do alvo (px): perto dos pixels de um quadro em 720p. */
 const LADO = 1024;
 const LEITURAS = 64;
 const LADO_RUIDO = 256;
+/** Desenhos que ficam na fila entre um quadro e outro do aquecimento. */
+const NA_FILA = 3;
 
 const VERTICE = `in vec3 position;
 void main() { gl_Position = vec4(position, 1.0); }`;
@@ -72,12 +74,33 @@ export class CargaFixa {
   }
 
   /** ms de um desenho da carga com a GPU ocupada: a mesma conta da rajada do quadro, com a longa e a curta trocando de ordem. */
-  amostra(): number {
+  amostra(longaAntes = this.vez++ % 2 === 1): number {
     this.preparar();
     return this.noAlvo(() => {
       this.correr(1);
-      const longaAntes = this.vez++ % 2 === 1, a = this.correr(longaAntes ? RAJADA : 1), b = this.correr(longaAntes ? 1 : RAJADA);
+      const a = this.correr(longaAntes ? RAJADA : 1), b = this.correr(longaAntes ? 1 : RAJADA);
       return longaAntes ? custoDaRajada(b, a) : custoDaRajada(a, b);
+    });
+  }
+
+  /** Um relance no relógio de agora, sem levá-lo a lugar nenhum: uma amostra só, sempre na mesma ordem. */
+  relance(): number | null {
+    return cargaDe([this.amostra(false)]);
+  }
+
+  /** Um bloco do aquecimento: a carga sem pausa. Deixa desenhos na fila, para a GPU não parar até o quadro seguinte. */
+  bloco(): number | null {
+    const carga = cargaDe([this.amostra(false), this.amostra(true)]);
+    this.encher();
+    return carga;
+  }
+
+  /** Manda desenhos da carga sem esperar por eles: a GPU segue ocupada enquanto a CPU faz outra coisa. */
+  encher(): void {
+    this.preparar();
+    this.noAlvo(() => {
+      this.enviar(NA_FILA);
+      this.renderer().getContext().flush();
     });
   }
 
@@ -96,15 +119,20 @@ export class CargaFixa {
     }
   }
 
-  /** O tempo de `n` desenhos seguidos até ler 1 pixel do último. */
-  private correr(n: number): number {
-    const { alvos, material, cena, camera } = this.pecas!, r = this.renderer(), gl = r.getContext(), t = performance.now();
+  private enviar(n: number): void {
+    const { alvos, material, cena, camera } = this.pecas!, r = this.renderer();
     for (let k = 0; k < n; k++) {
       material.uniforms.tAnterior.value = alvos[this.lado].texture;
       this.lado = 1 - this.lado;
       r.setRenderTarget(alvos[this.lado]);
       r.render(cena, camera);
     }
+  }
+
+  /** O tempo de `n` desenhos seguidos até ler 1 pixel do último. */
+  private correr(n: number): number {
+    const gl = this.renderer().getContext(), t = performance.now();
+    this.enviar(n);
     gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, PIXEL);
     return performance.now() - t;
   }

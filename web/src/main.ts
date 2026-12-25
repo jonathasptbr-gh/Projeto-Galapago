@@ -183,7 +183,7 @@ import { MedidaCpu } from './medida_cpu';
 import { TesteGpuJogo, programasProntos } from './teste_gpu_jogo';
 import { censoInstancias, censoSombra, censoTela, type Categoria, type ContextoCenso } from './visibilidade';
 import { gramaDaFrente, gramaRecortada, opacosAntesDaGrama } from './visibilidade_etapas';
-import { CONFIG_MAPA, MapaTestes, irAoEnsaio, modoEnsaio, opcaoDoEnsaio, primeiroLugar, resultadoGuardado, voltarDoEnsaio, voltouDoEnsaio, type ContextoMapa } from './mapa_testes_view';
+import { CONFIG_MAPA, MapaTestes, irAoEnsaio, modoEnsaio, opcaoDoEnsaio, primeiroLugar, resultadoGuardado, voltarDoEnsaio, voltouDoEnsaio, type ContextoMapa, type MontagemAgora } from './mapa_testes_view';
 import { mostrarResultadoDoMapa } from './resultado_mapa_testes';
 import type { Versao } from './sim/mapa_testes';
 import { cantoDaJanela, type MomentoCena } from './sim/revisao';
@@ -1180,6 +1180,8 @@ function iniciarEnsaio(): void {
     }
     return r;
   };
+  /** Chunks fora da vista que a fila não pediu, e a janela seguinte em preparo (`janelaPronta`). */
+  const montagem = (): MontagemAgora => ({ faltam_chunks: faltaMontar(), preparo: coordenador?.prefetch?.fase ?? null });
   const contexto: ContextoMapa = {
     pronto: () => !!corpo && !!mundo && !!tempo && !!clima && !!coordenador,
     janelaPronta,
@@ -1203,13 +1205,13 @@ function iniciarEnsaio(): void {
     manter: (c) => {
       if (c.fogo && fogo && corpo && fogo.queimando() < FOGO_DO_ENSAIO) atearEmVolta(paraCena(corpo.pos));
     },
+    montagem,
     cenaAgora: () => {
       const l = corpo ? localDe(corpo.pos) : null, s = l && superficie ? superficie.amostrar(l.x, l.y) : null, v2casas = (n: number): number => Number(n.toFixed(2));
       return {
         clima: climaAgora?.tipo ?? '?', chuva: v2casas(climaAgora?.chuva ?? 0), estacao: tempo?.estado().nomeEstacao ?? '?', hora: v2casas(tempo?.estado().hora ?? 0),
         zoom: v2casas(rig.height), umidade: s ? v2casas(s.umidade) : null, neve: s ? v2casas(s.neve) : null, cheia_m: v2casas(agua?.sobeCheia ?? 0),
-        // Chunks fora da vista que a fila não pediu, e a janela seguinte em preparo (`janelaPronta`).
-        faltam_chunks: faltaMontar(), preparo: coordenador?.prefetch?.fase ?? null,
+        ...montagem(),
         lua: v2casas(tempo?.estado().iluminacaoLua ?? 0),
         poca: corpo ? pocaPerto(paraCena(corpo.pos)) : false, queimando: fogo?.queimando() ?? 0,
         vagalumes: cenarioVivo ? [...cenarioVivo.sim.seres.values()].filter((b) => b.esp === 'vagalume').length : 0,
@@ -1227,6 +1229,7 @@ function iniciarEnsaio(): void {
     },
     custo: () => ({ chamadas: pipeline.getStats().calls, triangulos: pipeline.getStats().triangles }),
     trabalho: () => desempenho.maiorTrabalho(),
+    fases: () => desempenho.fasesDoQuadro(),
     renderMs: () => desempenho.renderMs,
     cpu: new MedidaCpu({ pipeline, cena: scene, camera: () => rig.camera, invalidarSombra: () => invalidarSombra('botao'), esperarGpu }),
     correr: (pontos) => {

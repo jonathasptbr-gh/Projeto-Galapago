@@ -122,13 +122,93 @@ export function cargaDe(amostras: readonly number[]): number | null {
   const v = emPares(amostras.map((x) => (x > 0 ? x : Number.NaN))).filter((x) => x > 0).sort((a, b) => a - b);
   return v.length ? (v[(v.length - 1) >> 1] + v[v.length >> 1]) / 2 : null;
 }
-/** O relógio pleno: a segunda menor carga da rodada, para uma medida ruim sozinha não virar a régua de todas; com menos de três, a menor. */
+/** O relógio pleno: a segunda menor carga (com muitas, a dos 5% menores), para medida ruim não virar a régua de todas; com menos de três, a menor. */
 export function cargaPlena(cargas: readonly (number | null | undefined)[]): number | null {
   const v = cargas.filter((x): x is number => !!x).sort((a, b) => a - b);
-  return v.length ? v[v.length < 3 ? 0 : 1] : null;
+  return v.length ? v[v.length < 3 ? 0 : Math.max(1, Math.floor(v.length / 20))] : null;
 }
 /** O relógio de uma medida, em partes do pleno; passa de 1 na que pegou o relógio mais alto que ele, para todas ficarem na mesma régua. */
 export const relogioDe = (carga: number | null | undefined, plena: number | null): number | null => (carga && plena ? plena / carga : null);
+
+/** Desta fração do pleno para cima o relógio está cheio: só entre medidas assim a GPU se compara de uma rodada a outra. */
+export const RELOGIO_CHEIO = 0.88;
+export const estaCheio = (carga: number | null | undefined, plena: number | null): boolean => (relogioDe(carga, plena) ?? 0) >= RELOGIO_CHEIO;
+
+/**
+ * Leva a GPU ao relógio cheio antes de medir: quem chama desenha a carga fixa sem pausa, em blocos, e pergunta a
+ * cada um se já dá. O pleno é o melhor que a rodada viu; sem nada visto, espera a carga parar de cair.
+ */
+export class AquecedorGpu {
+  private readonly vistas: number[] = [];
+  private inicio = 0;
+  private minimoMs = 0;
+  private cheios = 0;
+  private parados = 0;
+  private anterior = 0;
+  ativo = false;
+
+  constructor(private readonly tetoMs: number) {}
+
+  comecar(agora: number): void {
+    this.inicio = agora;
+    this.minimoMs = this.vistas.length ? 0 : PRIMEIRA_MS;
+    this.cheios = this.parados = this.anterior = 0;
+    this.ativo = true;
+  }
+
+  parar(): void {
+    this.ativo = false;
+  }
+
+  /** Uma carga medida em qualquer ponto da rodada: a régua melhora com ela. */
+  ver(carga: number | null): void {
+    if (carga) this.vistas.push(carga);
+  }
+
+  /** O bloco que acabou em `agora`: `false` quando a GPU chegou lá, parou abaixo ou o teto passou. */
+  bloco(agora: number, carga: number | null): boolean {
+    this.ver(carga);
+    // A carga que ainda cai é o relógio subindo: não é o cheio, mesmo que passe da régua.
+    const parou = (carga ?? 0) > this.anterior * PAROU, cheio = parou && estaCheio(carga, this.plena);
+    this.cheios = cheio ? this.cheios + 1 : 0;
+    this.parados = parou && !cheio ? this.parados + 1 : 0;
+    this.anterior = carga ?? 0;
+    const s = agora - this.inicio;
+    this.ativo = s < this.tetoMs && this.parados < BLOCOS_PARADOS && (this.cheios < BLOCOS_CHEIOS || s < this.minimoMs);
+    return this.ativo;
+  }
+
+  get plena(): number | null {
+    return cargaPlena(this.vistas);
+  }
+
+  get chegou(): boolean {
+    return this.cheios >= BLOCOS_CHEIOS;
+  }
+}
+/** Blocos seguidos no relógio cheio para acreditar nele, e quanto a primeira vez espera (ms): sem régua, qualquer relógio parado parece o cheio. */
+const BLOCOS_CHEIOS = 2, PRIMEIRA_MS = 1500;
+/** Blocos seguidos abaixo do cheio sem subir: o aparelho não vai mais longe, e insistir só esquenta. */
+const BLOCOS_PARADOS = 5;
+/** Um bloco menor que esta parte do anterior: a carga ainda cai. */
+const PAROU = 0.95;
+
+/** Uma rajada do quadro, o desenho sozinho dela e a carga medida logo depois (ms). */
+export interface RajadaComCarga extends AmostraRajada { um: number; carga: number }
+/**
+ * As rajadas que valem, de `quer` pedidas: os pares (a longa antes e a longa depois) com o relógio cheio, tantos com a
+ * sombra refeita quanto sem ela. `bastam`: há pares cheios que cheguem. Sem isso ficam os de relógio mais alto.
+ */
+export function escolherRajadas(todas: readonly RajadaComCarga[], plena: number | null, quer: number): { usar: RajadaComCarga[]; bastam: boolean } {
+  const pares = Array.from({ length: todas.length >> 1 }, (_, i) => {
+    const par = [todas[2 * i], todas[2 * i + 1]];
+    return { i, par, carga: cargaDe(par.map((a) => a.carga)) ?? Infinity };
+  });
+  const porTipo = Math.max(1, Math.ceil(quer / 4)), tipos = [false, true].map((com) => pares.filter((p) => p.par[0].comSombra === com));
+  const cheios = tipos.map((t) => t.filter((p) => estaCheio(p.carga, plena))), bastam = cheios.every((t) => t.length >= porTipo);
+  const usar = bastam ? cheios.flat() : tipos.flatMap((t) => [...t].sort((a, b) => a.carga - b.carga).slice(0, porTipo));
+  return { usar: usar.sort((a, b) => a.i - b.i).flatMap((p) => p.par), bastam };
+}
 
 export interface NoRelogioPleno {
   gpu_ms: number;
