@@ -2,7 +2,7 @@
 
 Caderno do chat de FEEDBACK. Só no ramo `claude/feedback`; nunca entra no `main`.
 Tipos: bug (quebra leitura ou função), retoque (gosto ou acabamento), ideia (coisa nova).
-Próximo número: F15.
+Próximo número: F16.
 Gerência atual: session_01D2cKobUz4CAJhB1owvu6ia. Ela informou em 2026-12-25 já ter recebido F11 e F12.
 Na gerência (Estacionamento): F1 e F2 = R49; F3 = R50; F4 = R51; F5 = R52; F6 = R53; F7 = R54; F8 = R55.
 
@@ -57,3 +57,6 @@ Complemento (mesmo dia): "Isso vale também para os ventos do pulo, que devem se
 
 ### F14 · 2026-12-25 · ideia · ⚙ configurações, FPS na tela · repassado (2026-12-25) · PRIORIDADE
 "Precisamos de uma opção nas configurações para exibir ou não o fps no canto superior esquerdo da tela do jogo (prioridade, coloque junto de uma próxima atualização)."
+
+### F15 · 2026-12-25 · retoque · animais, peixes nas curvas · novo
+"Os peixes, ao girarem para manobras, estão fazendo drifts, ao invés de fazerem curvas de raio. Garanta que eles sempre nadem alinhados com o sentido do corpo, e não lateralmente deslizando. Pode aplicar dobras ligeiramente mais agressivas no corpo deles, para permitir curvas mais agressivas e rápidas."
