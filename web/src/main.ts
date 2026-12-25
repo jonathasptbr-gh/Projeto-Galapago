@@ -75,7 +75,7 @@ import { PARADAS_DA_MATA, lugarDaMata } from './sim/mapa/lugares_mata_zonas';
 import { serraEm } from './sim/mapa/serra';
 import { pedraSoltaEm } from './sim/mapa/chao_pedras';
 import { chunksDasLajes } from './sim/mapa/chao_pedras';
-import { alturaDaLajeEm, lajeSob, versaoDasLajes } from './sim/mapa/lajes_montanha';
+import { alturaDaLajeEm, lajeSob, lajesMudadas, versaoDasLajes } from './sim/mapa/lajes_montanha';
 import { PedrasSoltasView } from './chao_pedras_view';
 
 import { NOMES_DA_MONTANHA, lugarDaMontanha } from './sim/mapa/lugares_montanha';
@@ -3430,7 +3430,7 @@ function criarCoordenador(
         // AC19: fora da janela antiga o chão das plantas era o da conta direta
         // (sem as crateras de lá): o que ela alcança é relido aos poucos.
         ultimaTroca = { antes: origemAntes, agora: j.mapa.origem, largura: j.mapa.largura, altura: j.mapa.altura };
-        cenarioVivo?.janelaMudou(ultimaTroca);
+        cenarioVivo?.janelaMudou(ultimaTroca, lajesMudadas());
         quadrosDaTroca = 0;
         // Os bichos relêem todos no mesmo quadro: só com cratera ou aterro no mundo.
         if (edicoesRelevo.length) microfauna?.chaoMudou();

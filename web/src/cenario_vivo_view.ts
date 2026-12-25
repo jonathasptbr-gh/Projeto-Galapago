@@ -78,7 +78,7 @@ export const PREPARO_PLANTAS = {
 /** DS20: a leitura do chão de uma planta olha até tantos m em volta dela (a encosta). */
 const FOLGA_CHAO_M = 2;
 /** DS20: com tantas mudanças do chão guardadas, tudo é relido, aos poucos, e a lista recomeça. */
-export const MAX_EDICOES = 64;
+export const MAX_EDICOES = 256;
 export interface OpcoesCenarioView {
   orcamentoMs?: number;
   relogio?: () => number;
@@ -254,8 +254,8 @@ export interface CenarioVivoView {
    * seres no próximo quadro (antes a flor ficava no ar sobre a cratera).
    */
   chaoMudou(onde?: { x: number; z: number; raio: number }): void;
-  /** DS20: a janela andou: relê só o chão do que ela alcança, do quadro seguinte em diante. */
-  janelaMudou(troca: TrocaDeJanela): void;
+  /** DS20: a janela andou: relê só o chão do que ela alcança e o dos `lugares` (lajes que entraram ou saíram), do quadro seguinte em diante. */
+  janelaMudou(troca: TrocaDeJanela, lugares?: readonly { x: number; z: number; raio: number }[]): void;
   /** B62: a lista de árvores mudou; os esquilos relêem os troncos (com `troca`, só os que ela alcança). */
   troncosMudaram(troca?: TrocaDeJanela): void;
   /**
@@ -616,15 +616,11 @@ export function criarCenarioVivoView(scene: THREE.Scene, semente: number, vento?
   let chaoPlantas = new WeakMap<Planta, { chao: number; crescer: number; fora: boolean; edicao: number }>();
   /** B72: os lugares em que o relevo mudou desde a última leitura geral, e as trocas de janela; a planta que um mais novo que a leitura dela alcança é relida. */
   const edicoes: ({ x: number; z: number; raio: number } | TrocaDeJanela)[] = [];
+  const alcanca = (e: (typeof edicoes)[number], x: number, z: number): boolean => ('antes' in e ? !leituraContinua(e, x, z, FOLGA_CHAO_M) : (x - e.x) ** 2 + (z - e.z) ** 2 <= e.raio ** 2);
   const chaoValido = (p: Planta): boolean => {
     const a = chaoPlantas.get(p);
     if (!a) return false;
-    for (; a.edicao < edicoes.length; a.edicao++) {
-      const e = edicoes[a.edicao];
-      if ('antes' in e) {
-        if (!leituraContinua(e, p.x, p.z, FOLGA_CHAO_M)) return false;
-      } else if ((p.x - e.x) ** 2 + (p.z - e.z) ** 2 <= e.raio ** 2) return false;
-    }
+    for (; a.edicao < edicoes.length; a.edicao++) if (alcanca(edicoes[a.edicao], p.x, p.z)) return false;
     return true;
   };
   const chaoPlanta = (p: Planta, m: MundoCenaView): { chao: number; crescer: number; fora: boolean } => {
@@ -967,13 +963,14 @@ export function criarCenarioVivoView(scene: THREE.Scene, semente: number, vento?
       versaoDesenhada = -1;
       versaoPreparo = -1;
     },
-    janelaMudou(troca) {
-      for (const [id, a] of alturas) if (!leituraContinua(troca, a.x, a.z, FOLGA_CHAO_M)) alturas.delete(id);
-      if (edicoes.length >= MAX_EDICOES) {
+    janelaMudou(troca, lugares = []) {
+      const novas = [troca, ...lugares];
+      for (const [id, a] of alturas) if (novas.some((e) => alcanca(e, a.x, a.z))) alturas.delete(id);
+      if (edicoes.length + novas.length > MAX_EDICOES) {
         chaoPlantas = new WeakMap();
         edicoes.length = 0;
       }
-      edicoes.push(troca);
+      edicoes.push(...novas);
       versaoDesenhada = -1;
       versaoPreparo = -1;
     },

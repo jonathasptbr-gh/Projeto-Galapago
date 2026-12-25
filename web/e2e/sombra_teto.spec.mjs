@@ -208,6 +208,40 @@ test('sombra guardada sem teto: o mapa é o do redesenho depois de chuva, neve, 
   await provar({ conferidas: 5, remendos: 2 });
 });
 
+// DS20: a origem da janela anda, o mundo não: a troca não refaz o mapa guardado, e ele segue o do redesenho.
+test('sombra guardada na troca de janela: não se refaz, e o mapa é o do redesenho', async ({ page }) => {
+  await relogio(false);
+  // De perto e ao meio-dia, os chunks que entram e saem caem fora da região guardada: só a troca poderia refazer o mapa.
+  await page.evaluate(() => {
+    const g = window.__GALAPAGO__;
+    g.rig.setHeight(6);
+    g.tempo.pularPara({ estacao: 1, diaDaEstacao: 14, hora: 12 });
+  });
+  await quadros(30);
+  const estado = () => page.evaluate(() => {
+    const g = window.__GALAPAGO__, c = g.cacheSombra;
+    return { x: g.origem.x, redesenhos: c.redesenhos, ultimo: c.ultimo, motivos: { ...c.motivos } };
+  });
+  let guardadas = 0;
+  for (let n = 0; n < 2; n++) {
+    // Ela anda devagar para leste até a janela trocar; a cada quadro, o que o mapa fez.
+    let antes = await estado(), agora = antes;
+    for (let i = 0; i < 600 && agora.x === antes.x; i++) {
+      antes = agora;
+      await page.evaluate(() => { window.__GALAPAGO__.corpo.pos.x += 0.2 * 32; });
+      await quadros(1);
+      agora = await estado();
+    }
+    expect(agora.x, 'a janela trocou').not.toBe(antes.x);
+    if (agora.redesenhos === antes.redesenhos && agora.ultimo === 'remendo') guardadas++;
+    await conferir(`troca ${n + 1}`);
+    await passo(`troca ${n + 1}, mais 10 quadros`, null, 10);
+    expect(Object.keys((await estado()).motivos)).not.toContain('rebase');
+  }
+  expect(guardadas, 'trocas que não refizeram o mapa').toBe(2);
+  await provar({ conferidas: 4, remendos: 4 });
+});
+
 // CP1: a CÂMERA PRÓXIMA (perspectiva) no meio da pinça, no fim dela, andando, girando e deitada.
 test('sombra guardada na CÂMERA PRÓXIMA: o mapa é o do redesenho', async ({ page }) => {
   await relogio(false);

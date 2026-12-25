@@ -99,20 +99,40 @@ let trocas = 0;
 /** Sobe a cada chunk de lajes que entra ou sai: quem guarda altura confere por ele. */
 export const versaoDasLajes = (): number => trocas;
 const daCena = (cx: number, cz: number): string => `${cx},${cz}`;
+/** Um círculo do mundo (u). */
+export interface Circulo { x: number; z: number; raio: number }
+let mudadas: Circulo[] = [];
+/** O círculo que contém as lajes de um chunk que dão chão. */
+function circuloDas(lajes: readonly Laje[]): Circulo | null {
+  const chao = lajes.filter((l) => !l.barra);
+  if (!chao.length) return null;
+  const x = chao.reduce((s, l) => s + l.x, 0) / chao.length, z = chao.reduce((s, l) => s + l.z, 0) / chao.length;
+  return { x, z, raio: Math.max(...chao.map((l) => Math.hypot(l.x - x, l.z - z) + l.raio)) };
+}
+/** DS20: onde entraram ou saíram lajes da cena desde a chamada anterior: quem guardou a altura dali relê. */
+export function lajesMudadas(): Circulo[] {
+  const antes = mudadas;
+  mudadas = [];
+  return antes;
+}
 
 /** Põe as lajes do chunk na cena; a função devolvida as tira. Vale a última que entrou e ainda está: a do chunk refeito, e de novo a velha se ele for descartado antes da troca. */
 export function entregarLajes(cx: number, cz: number, lajes: readonly Laje[]): () => void {
   const chave = daCena(cx, cz);
-  const pilha = naCena.get(chave) ?? [], minha = [...lajes];
+  const pilha = naCena.get(chave) ?? [], minha = [...lajes], onde = circuloDas(minha);
+  const mudou = (): void => {
+    trocas++;
+    if (onde) mudadas.push(onde);
+  };
   naCena.set(chave, pilha);
   pilha.push(minha);
-  trocas++;
+  mudou();
   return () => {
     const i = pilha.indexOf(minha);
     if (i < 0) return;
     pilha.splice(i, 1);
     if (!pilha.length && naCena.get(chave) === pilha) naCena.delete(chave);
-    trocas++;
+    mudou();
   };
 }
 
