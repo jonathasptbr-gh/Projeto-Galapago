@@ -17,6 +17,7 @@ import {
   type ChaoSom, type Distancia, type ItemTeste, type PontoPerto, type PrefsSom, type TipoPasso,
 } from '../sim/som';
 import { AmbienteDaArea, SALTO_M, type AguaEm, type BichoQueSoa } from '../sim/som_ambiente';
+import type { VozDaQueda } from '../sim/mapa/traco_queda';
 import type { SoproDoBote } from '../sim/sopro';
 import { MotorSom, type Ponto3 } from './motor_som';
 
@@ -62,6 +63,8 @@ export interface EntradaSom {
   aguaEm: (x: number, z: number) => number;
   /** R30: a água num ponto (velocidade e água branca), ou `null` no seco. */
   aguaSom: AguaEm;
+  /** As cachoeiras dos chunks em volta. */
+  quedas: () => Iterable<VozDaQueda>;
   /** R30: os bichos em volta. */
   bichos: () => Iterable<BichoQueSoa>;
   fogoPerto: (x: number, z: number, raio: number) => (PontoPerto & { n: number }) | null;
@@ -94,6 +97,7 @@ export class SomJogo {
   private ultimo: Ponto3 | null = null;
   /** Onde soam a água e o fogo: um objeto fixo por camada (o motor guarda a referência). */
   private readonly posAgua: Ponto3 = { x: 0, y: 0, z: 0 };
+  private readonly posQueda: Ponto3 = { x: 0, y: 0, z: 0 };
   private readonly posFogo: Ponto3 = { x: 0, y: 0, z: 0 };
   private readonly posAves: Ponto3 = { x: 0, y: 0, z: 0 };
   private readonly posGrilos: Ponto3 = { x: 0, y: 0, z: 0 };
@@ -121,6 +125,7 @@ export class SomJogo {
     this.motor.camada('vento', a.vento.arquivo, false);
     this.motor.camada('chuva', a.chuva.arquivo, false);
     this.motor.camada('agua', a.agua.arquivo, true, 1, 16000);
+    this.motor.camada('queda', a.agua.arquivo, true, DEFS_SOM.area.queda.taxa_degraus, 16000);
     this.motor.camada('aves', a.passaros.arquivo, true);
     this.motor.camada('aves2', a.passaros.arquivo, true, DEFS_SOM.area.bichos.segundo.taxa);
     this.motor.camada('grilos', a.insetos.arquivo, true);
@@ -329,15 +334,17 @@ export class SomJogo {
     const a = this.area, y = e.criatura.y;
     a.quadro({
       dt: e.dt, x: e.criatura.x, z: e.criatura.z, luzSolar: e.luzSolar, vento: e.vento, chuva: e.chuva, neve: e.neve,
-      aguaSom: e.aguaSom, bichos: e.bichos, sorteio: () => this.rnd(),
+      aguaSom: e.aguaSom, quedas: e.quedas, bichos: e.bichos, sorteio: () => this.rnd(),
     });
     this.motor.ajustar('vento', a.vento, a.taxaVento, a.corteVentoHz);
     this.motor.ajustar('chuva', a.chuva);
     this.motor.ajustar('agua', a.agua.volume, undefined, a.corteHz);
+    this.motor.ajustar('queda', a.queda.volume, a.taxaQueda, a.corteQuedaHz);
     this.motor.ajustar('aves', a.passaros.volume);
     this.motor.ajustar('aves2', a.passaros.volume * DEFS_SOM.area.bichos.segundo.volume);
     this.motor.ajustar('grilos', a.insetos.volume);
     this.por('agua', this.posAgua, a.agua.pos, y);
+    this.por('queda', this.posQueda, a.queda.pos, y);
     this.por('aves', this.posAves, a.passaros.pos, y);
     this.por('aves2', this.posAves, a.passaros.pos, y);
     this.por('grilos', this.posGrilos, a.insetos.pos, y);
@@ -369,6 +376,8 @@ export class SomJogo {
       case 'respiracao': return laco('respiracao', C.respiracao, C.respiracao.volume);
       case 'dormir': return laco('dormir', C.dormir, C.dormir.volume);
       case 'corredeira': return laco('agua', A.agua, W.agua.volume, W.agua.corte_cheio_hz);
+      case 'cachoeira': return laco('queda', { ...A.agua, taxa: W.queda.taxa_degraus }, W.queda.volume, W.queda.corte_cheio_hz);
+      case 'coluna': return laco('queda', { ...A.agua, taxa: W.queda.taxa_coluna }, W.queda.volume, W.queda.corte_cheio_hz);
       case 'vento': return laco('vento', A.vento, W.vento.volume, W.vento.corte_forte_hz);
       case 'chuva': return laco('chuva', A.chuva, A.chuva.volume);
       case 'passaros': return laco('aves', A.passaros, A.passaros.volume);

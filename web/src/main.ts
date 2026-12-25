@@ -4327,6 +4327,7 @@ function quadroDoSom(dt: number, eventos: readonly string[], pausa: boolean): vo
     clarao: ceu?.relampago ?? 0,
     aguaEm: profundidadeAguaEm,
     aguaSom: aguaSomEm,
+    quedas: () => QuedasView.vozes(cenaJanela?.grupoChunks ?? null),
     bichos: () => microfauna?.sim.bichos.values() ?? [],
     fogoPerto: (x, z, raio) => (fogo && fogo.nAtivos > 0 ? fogoMaisPerto(fogo.origem, fogo.largura, fogo.calor, fogo.ativos(), x, z, raio) : null),
   });

@@ -5,6 +5,8 @@
  * - **Água:** o som nasce de queda rápida com corrente (`forcaDoSom`), em rio
  *   de qualquer largura. O resto cala: rio e riacho calmos, lago, lagoa, poça e
  *   pântano. O volume cheio fica abaixo dos passos.
+ * - **Cachoeira:** cada queda tem a voz dela (`VozDaQueda`), que vai mais longe;
+ *   a coluna é a mais grave. A corredeira borbulha; a queda ronca igual.
  * - **Bichos:** o canto e os grilos crescem com quantos pássaros, insetos e
  *   cigarras há em volta, à mostra; o coaxo sai de um sapo que existe.
  *   Escondido, fugindo ou abrigado do clima, o bicho cala.
@@ -15,6 +17,7 @@ import { ganhoPorDistancia, mixAmbiente, type DefsAmbiente, type Distancia, type
 import { clamp01, smoothstep } from './rng';
 import { corredeira, velocidadeCorrenteza } from './agua_fluidez';
 import type { AguaFixa } from './mapa/hidrografia';
+import type { VozDaQueda } from './mapa/traco_queda';
 
 /** O rio num ponto, para o som: a velocidade (u/s), a água branca do declive (`corredeira`) e a da queda (0..1). */
 export interface AguaQueSoa { v: number; branca: number; queda: number }
@@ -38,6 +41,8 @@ export interface DefsArea {
   vento: { volume: number; piso: number; corte_calmo_hz: number; corte_forte_hz: number };
   /** A água que soa: o volume cheio, as velocidades (u/s) entre as quais a corrente passa a contar e o corte (Hz) do trecho fraco ao cheio. */
   agua: { volume: number; v: readonly number[]; corte_fraco_hz: number; corte_cheio_hz: number };
+  /** A cachoeira: o volume cheio, o alcance, a taxa da queda em degraus e a da coluna, e o corte (Hz) da fraca à cheia. */
+  queda: { volume: number; distancia: Distancia; taxa_degraus: number; taxa_coluna: number; corte_fraco_hz: number; corte_cheio_hz: number };
   /** O alcance da escuta (u), as células olhadas e as lidas do mapa por quadro. */
   escuta: { raio: number; por_quadro: number; leituras: number };
   bichos: {
@@ -186,8 +191,18 @@ export interface EntradaArea extends EntradaAmbiente {
   x: number;
   z: number;
   aguaSom: AguaEm;
+  /** As quedas dos chunks em volta. */
+  quedas: () => Iterable<VozDaQueda>;
   bichos: () => Iterable<BichoQueSoa>;
   sorteio: () => number;
+}
+
+/** O borbulhar da corredeira: quanto do volume e do corte (Hz) vai e vem. */
+const BORBULHA = 0.18;
+
+/** O vai e vem da corredeira no tempo `t` (s), de 1 - `BORBULHA` a 1: três ondas que não se repetem juntas. */
+export function borbulho(t: number): number {
+  return 1 - BORBULHA * (0.5 + (Math.sin(2.1 * t) + Math.sin(3.7 * t + 1.3) + Math.sin(5.3 * t + 4.1)) / 6);
 }
 
 /** De quanto em quanto (s) se contam os bichos em volta. */
@@ -198,6 +213,7 @@ export const SALTO_M = 8;
 /** O ambiente do lugar, quadro a quadro. Os volumes já são os finais (antes do geral). */
 export class AmbienteDaArea {
   readonly agua = new FonteEmRampa();
+  readonly queda = new FonteEmRampa();
   readonly passaros = new FonteEmRampa();
   readonly insetos = new FonteEmRampa();
   vento = 0;
@@ -205,6 +221,9 @@ export class AmbienteDaArea {
   chuva = 0;
   corteHz: number;
   corteVentoHz: number;
+  corteQuedaHz: number;
+  taxaQueda: number;
+  private relogioS = 0;
   /** O coaxo deste quadro, ou `null`. */
   coaxo: { x: number; z: number; volume: number } | null = null;
   private readonly escuta: EscutaDoRio;
@@ -227,24 +246,41 @@ export class AmbienteDaArea {
     this.escuta = new EscutaDoRio(d, dist);
     this.corteHz = d.agua.corte_fraco_hz;
     this.corteVentoHz = d.vento.corte_calmo_hz;
+    this.corteQuedaHz = d.queda.corte_fraco_hz;
+    this.taxaQueda = d.queda.taxa_degraus;
   }
 
   quadro(e: Readonly<EntradaArea>): void {
     const { d, A } = this;
     if (this.antes && Math.hypot(e.x - this.antes.x, e.z - this.antes.z) > SALTO_M) {
-      for (const f of [this.agua, this.passaros, this.insetos]) f.volume = 0;
+      for (const f of [this.agua, this.queda, this.passaros, this.insetos]) f.volume = 0;
       this.escuta.zerar();
       this.contaS = 0;
     }
     this.antes = { x: e.x, z: e.z };
     // --- a água
     this.escuta.passo(e.x, e.z, e.aguaSom);
-    const { ouvida } = this.escuta, lugar = ouvida.lugar;
+    const { ouvida } = this.escuta, lugar = ouvida.lugar, vivo = borbulho(this.relogioS = (this.relogioS + e.dt) % 3600);
     if (lugar) {
-      const corte = d.agua.corte_fraco_hz + (d.agua.corte_cheio_hz - d.agua.corte_fraco_hz) * lugar.forca;
+      const corte = d.agua.corte_fraco_hz + (d.agua.corte_cheio_hz - d.agua.corte_fraco_hz) * lugar.forca * vivo;
       this.corteHz += (corte - this.corteHz) * (1 - Math.exp(-e.dt / d.rampa_agua_s));
     }
-    this.agua.andar(e.dt, d.agua.volume * ouvida.forca, lugar, d.rampa_agua_s);
+    this.agua.andar(e.dt, d.agua.volume * ouvida.forca * vivo, lugar, d.rampa_agua_s);
+    // --- as cachoeiras em volta: a que mais soa dá o volume, e o lugar pende para ela
+    const Q = d.queda, quedas = new SomaDoLugar();
+    let mais = 0, coluna = false;
+    for (const q of e.quedas()) {
+      const g = ganhoPorDistancia(Math.hypot(q.x - e.x, q.z - e.z), Q.distancia);
+      quedas.por(q.forca, g, q.x, q.z);
+      if (q.forca * g > mais) { mais = q.forca * g; coluna = q.coluna; }
+    }
+    const daQueda = quedas.lugar;
+    if (daQueda) {
+      const k = this.queda.volume < 1e-3 ? 1 : 1 - Math.exp(-e.dt / d.rampa_agua_s);
+      this.corteQuedaHz += (Q.corte_fraco_hz + (Q.corte_cheio_hz - Q.corte_fraco_hz) * daQueda.forca - this.corteQuedaHz) * k;
+      this.taxaQueda += ((coluna ? Q.taxa_coluna : Q.taxa_degraus) - this.taxaQueda) * k;
+    }
+    this.queda.andar(e.dt, Q.volume * quedas.forca, daQueda, d.rampa_agua_s);
     // --- os bichos em volta
     this.contaS -= e.dt;
     if (this.contaS <= 0) {

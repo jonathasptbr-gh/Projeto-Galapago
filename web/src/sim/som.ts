@@ -379,7 +379,7 @@ export function rotuloVolume(volume: number): string {
 export const SEQUENCIA_TESTE = [
   'passo:grama', 'passo:terra', 'passo:pedra', 'passo:folhas', 'passo:neve', 'passo:agua', 'passo:lama', 'rocar',
   'comer', 'beber', 'respiracao', 'ganido', 'dormir', 'mergulho', 'vento_pulo',
-  'vento', 'chuva', 'trovao', 'corredeira', 'passaros', 'insetos', 'sapos', 'fogo',
+  'vento', 'chuva', 'trovao', 'corredeira', 'cachoeira', 'coluna', 'passaros', 'insetos', 'sapos', 'fogo',
 ] as const;
 export type ItemTeste = (typeof SEQUENCIA_TESTE)[number];
 
@@ -389,7 +389,7 @@ export const NOME_TESTE: Record<ItemTeste, string> = {
   'passo:folhas': 'PASSO NAS FOLHAS', 'passo:neve': 'PASSO NA NEVE', 'passo:agua': 'PASSO NA ÁGUA',
   'passo:lama': 'PASSO NA LAMA', rocar: 'ROÇAR NO MATO', comer: 'COMER', beber: 'BEBER', respiracao: 'OFEGO',
   ganido: 'GANIDO', dormir: 'DORMIR', mergulho: 'QUEDA NA ÁGUA', vento_pulo: 'VENTO DO PULO', vento: 'VENTO',
-  chuva: 'CHUVA', trovao: 'TROVÃO', corredeira: 'CORREDEIRA', passaros: 'PÁSSAROS', insetos: 'INSETOS', sapos: 'SAPO', fogo: 'FOGO',
+  chuva: 'CHUVA', trovao: 'TROVÃO', corredeira: 'CORREDEIRA', cachoeira: 'CACHOEIRA', coluna: 'CACHOEIRA EM COLUNA', passaros: 'PÁSSAROS', insetos: 'INSETOS', sapos: 'SAPO', fogo: 'FOGO',
 };
 
 /** Quantos passos o teste dá andando, antes dos de corrida. */

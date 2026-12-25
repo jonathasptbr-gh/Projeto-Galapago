@@ -100,6 +100,8 @@ def linhas(j):
     yield 'sapo', A['sapos'], A['sapos']['volume'], True
     yield 'fogo', A['fogo'], A['fogo']['volume'], True
     yield 'corredeira', {**A['agua'], 'corte_hz': W['agua']['corte_cheio_hz']}, W['agua']['volume'], True
+    for nome in ('degraus', 'coluna'):
+        yield f'cachoeira ({nome})', {**A['agua'], 'taxa': W['queda'][f'taxa_{nome}'], 'corte_hz': W['queda']['corte_cheio_hz']}, W['queda']['volume'], True
     yield 'vento forte', {**A['vento'], 'corte_hz': W['vento']['corte_forte_hz']}, W['vento']['volume'], False
     yield 'vento calmo', {**A['vento'], 'corte_hz': W['vento']['corte_calmo_hz']}, W['vento']['volume'] * W['vento']['piso'], False
     yield 'chuva', A['chuva'], A['chuva']['volume'], False
