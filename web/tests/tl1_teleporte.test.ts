@@ -56,7 +56,9 @@ describe('TL1 — cada toque, outro lugar do bioma, de onde ela anda', () => {
   it.each([42, 7, 2])('cachoeira, semente %i: um toque leva à de degraus, ou à mais alta que não é coluna, e o outro à coluna', (semente) => {
     const m = primeiraMontanha(semente), coluna = (vez: number): boolean => {
       const l = candidatoDoBioma('cachoeira', semente, m, [], vez)!, b = l.mira!;
-      return cachoeirasNaArea(b.x - 1, b.z - 1, b.x + 1, b.z + 1, semente).find((q) => q.linha[0][0] === b.x && q.linha[0][1] === b.z)!.aperta;
+      const q = cachoeirasNaArea(b.x - 1, b.z - 1, b.x + 1, b.z + 1, semente).find((c) => c.linha[0][0] === b.x && c.linha[0][1] === b.z)!;
+      if (q.aperta) expect(q.alto).toBeGreaterThanOrEqual(3);
+      return q.aperta;
     };
     expect(coluna(0)).toBe(false);
     expect(coluna(1)).toBe(true);

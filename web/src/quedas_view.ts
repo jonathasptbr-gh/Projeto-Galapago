@@ -68,8 +68,8 @@ const COR = `#include <color_fragment>
       // A soleira: a água de cima, com riscos, que se rasga na quina.
       float risco = smoothstep(0.60, 0.74, h);
       diffuseColor.rgb = mix(rasa, vec3(0.95), risco * mix(0.3, 0.85, smoothstep(-0.9, -0.2, vDado.y)));
-      // Rio acima se desfaz na lâmina; dos lados a quina recua, arredondada, menos onde a rocha aperta a água.
-      float canto = 0.55 * (1.0 - vTipo.y) * (1.0 - smoothstep(0.0, 0.6, vDado.z + 0.2 * (h - 0.5)));
+      // Rio acima se desfaz na lâmina; dos lados a quina recua, arredondada; onde a rocha aperta a água, só na beirada.
+      float canto = mix(0.55, 0.42, vTipo.y) * (1.0 - smoothstep(0.0, mix(0.6, 0.24, vTipo.y), vDado.z + 0.2 * (h - 0.5)));
       a = 0.97 * smoothstep(-1.12, -0.68, vDado.y + 0.12 * (h - 0.5)) * smoothstep(0.01, 0.14, vDado.z + 0.1 * (h - 0.5)) * (1.0 - smoothstep(0.0, 0.075, vDado.y + canto + 0.12 * (0.5 - h)));
     } else {
       // Vidro azul na borda, que se quebra em fios e fica branco na queda.
