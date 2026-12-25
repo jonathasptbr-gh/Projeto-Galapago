@@ -139,8 +139,10 @@ export function elevacao(x: number, z: number, semente: number = SEMENTE_MUNDO):
   const d1 = (fbm(x / 96, z / 96, sal(S_D1, semente), 3) - 0.5) * AMP_D1 * detalhe;
   const d2 = (fbm(x / 32, z / 32, sal(S_D2, semente), 2) - 0.5) * AMP_D2 * detalhe;
   const base = forma + cont + d1 + d2 + ELEVA;
-  const faixa = smoothstep(0.45, 0.65, fbm(x / 192 + 190, z / 192 + 190, sal(S_FAIXA, semente), 3));
-  const serra = faixa * smoothstep(0.25, 0.7, b.t) * smoothstep(0.6, 0.3, base) * 0.7 * ridged(x / 64, z / 64, sal(S_RIDGE, semente), 4);
+  // Fora do divisor, no alto e fora da faixa a serra é zero: os ruídos dela só se fazem onde contam.
+  const divisor = smoothstep(0.25, 0.7, b.t), baixo = smoothstep(0.6, 0.3, base);
+  const faixa = divisor > 0 && baixo > 0 ? smoothstep(0.45, 0.65, fbm(x / 192 + 190, z / 192 + 190, sal(S_FAIXA, semente), 3)) : 0;
+  const serra = faixa > 0 ? faixa * divisor * baixo * 0.7 * ridged(x / 64, z / 64, sal(S_RIDGE, semente), 4) : 0;
   return piso(saturar(base + serra));
 }
 

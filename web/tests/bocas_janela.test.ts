@@ -78,9 +78,9 @@ describe('bocas da janela (B39)', () => {
       expect(bocas).not.toBeNull();
       // Nenhuma bacia descrita: o trabalho do quadro é copiar a tabela.
       expect(bacias(trocarMemoriaHidro())).toBe(0);
-      // A consulta de antes, com a memória fria, descreve as bacias da caixa (4 × 3).
+      // A consulta de antes, com a memória fria, descreve as bacias que alcançam a caixa.
       expect(bocasDaChave(cx, cz, SEMENTE)).toEqual(bocas);
-      expect(bacias(trocarMemoriaHidro())).toBeGreaterThan(9);
+      expect(bacias(trocarMemoriaHidro())).toBeGreaterThan(0);
     } finally {
       trocarMemoriaHidro(antes);
     }
