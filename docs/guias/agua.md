@@ -217,7 +217,7 @@ As etapas da água no [TESTE DE GPU](medicao.md#teste-de-gpu):
 - `agua-reflexo-ceu` e `agua-raio` só entram com rio ou lago que ande o raio (`algumRaioNaCena`): na cheia, nenhum.
 - `agua-espelho` e `agua-espelho-refeito` trocam o reflexo pelo **espelho de plantas** (`agua_espelho.ts`), do [estudo aberto](../estudos/reflexo-agua/README.md). A diferença sai contra o reflexo do jogo.
   - A primeira refaz o espelho quadro sim, quadro não, e mede sempre um número par de desenhos (`alternada`): dá a média. A segunda refaz em todo desenho: é o pior quadro.
-  - Fora delas não há alvo, programa nem desenho a mais. O que reflete está na lista `espelho.reflete`.
+  - Fora delas não há alvo nem desenho a mais; depois da medida sobra só o programa da lâmina, sem uso. O que reflete está na lista `espelho.reflete`.
 
 **Armadilhas:**
 

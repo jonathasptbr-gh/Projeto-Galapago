@@ -54,7 +54,7 @@ export interface EtapaGpu {
    * andando, que o mapa guardado parado não cobre.
    */
   andando?: boolean;
-  /** Um desenho custa mais que o seguinte: os quadros desta etapa e das referências dela desenham um número par de vezes. */
+  /** Um desenho custa mais que o seguinte: os quadros desta etapa, e nos blocos os das referências dela, desenham um número par de vezes. */
   alternada?: boolean;
   /** A etapa é uma troca de resolução (custo por pixel), não um corte. */
   resolucao?: boolean;

@@ -5,7 +5,7 @@ import { categoriaDe } from './visibilidade';
 
 /**
  * O ESPELHO DE PLANTAS (estudo em `docs/estudos/reflexo-agua`). Só existe durante as etapas `agua-espelho*` do TESTE DE
- * GPU: fora delas nada aqui se compila, se guarda nem corre.
+ * GPU: antes delas nada aqui se compila nem se guarda, e depois só sobra o programa da lâmina, sem uso.
  *
  * Antes da cena, como a sombra, o que reflete se desenha de cabeça para baixo num alvo de um terço do lado da tela, e
  * toda lâmina (rio, lago, poça e cheia) lê o mesmo alvo. Na câmera ortográfica, subir a água só desloca a imagem
@@ -255,18 +255,23 @@ export function desenharEspelho(
   fila.matrixWorldAutoUpdate = false;
   juntar(cena, g, fila.children);
   const { autoClear } = r, { autoUpdate, needsUpdate } = r.shadowMap, i = r.info.render, antes = [i.calls, i.triangles], volta = r.getRenderTarget();
-  r.autoClear = r.shadowMap.autoUpdate = r.shadowMap.needsUpdate = false;
-  r.setRenderTarget(g.alvo);
   r.getClearColor(_limpo);
   const alfa = r.getClearAlpha();
-  // Direto no estado: o `setClearColor` multiplicaria a cor pelo alfa, que aqui é zero (altura nenhuma).
-  r.state.buffers.color.setClear(vazio.r, vazio.g, vazio.b, 0, false);
-  r.clear(true, true, false);
-  r.setClearColor(_limpo, alfa);
-  r.render(fila, camera);
-  r.setRenderTarget(volta);
-  r.autoClear = autoClear;
-  r.shadowMap.autoUpdate = autoUpdate;
-  r.shadowMap.needsUpdate = needsUpdate;
+  // Se algo falhar no meio, o jogo tem de seguir como estava: a cena depende do `autoClear` para se limpar.
+  try {
+    r.autoClear = r.shadowMap.autoUpdate = r.shadowMap.needsUpdate = false;
+    r.setRenderTarget(g.alvo);
+    // Direto no estado: o `setClearColor` multiplicaria a cor pelo alfa, que aqui é zero (altura nenhuma).
+    r.state.buffers.color.setClear(vazio.r, vazio.g, vazio.b, 0, false);
+    r.clear(true, true, false);
+    r.setClearColor(_limpo, alfa);
+    r.render(fila, camera);
+  } finally {
+    r.setClearColor(_limpo, alfa);
+    r.setRenderTarget(volta);
+    r.autoClear = autoClear;
+    r.shadowMap.autoUpdate = autoUpdate;
+    r.shadowMap.needsUpdate = needsUpdate;
+  }
   espelho.gasto = { chamadas: i.calls - antes[0], triangulos: i.triangles - antes[1] };
 }

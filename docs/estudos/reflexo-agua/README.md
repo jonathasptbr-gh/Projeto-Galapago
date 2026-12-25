@@ -32,8 +32,10 @@ lâmina soma o deslocamento dela. Rio, lago, poça e cheia leem o mesmo alvo.
   entorta a segunda nessa medida: o pé do junco quase não balança, e a copa balança mais.
 - **A grade do espelho fica presa ao mundo,** como a do mapa de sombra. Sem isso, um terço dos pixels do reflexo mudava a cada
   passo; com isso, menos de 1% (no A, 3%). A prova anda pixels inteiros, com a água e o vento parados.
-- **Quadro sim, quadro não:** enquanto a câmera só anda, o espelho de um quadro atrás cai no lugar exato. O que atrasa é
-  vento e bicho.
+- **Quadro sim, quadro não:** enquanto a câmera só anda, o espelho de um quadro atrás cai no lugar exato: a 0,12 u por
+  quadro, mudam 0,2% dos pixels (1,5% na câmera próxima). O que atrasa é o que se mexe, e tudo ao girar:
+  - **Correndo dentro d'água**, o reflexo do próprio animal fica um passo atrás num quadro e no lugar no outro: treme.
+  - **Girando** 1° por quadro mudam de 2% a 8% dos pixels, na borda de copa e junco: o reflexo treme até o dedo parar.
 - **Na câmera próxima** a conta deixa de ser exata entre níveis, e o espelho vale para o nível de referência. A imagem
   ganhou ali mais do que em qualquer outro lugar.
 
@@ -46,9 +48,9 @@ com o mesmo vértice (vento incluído), a copa simples da sombra e uma luz só, 
 - **Perde:** grama do prado (no espelho custava de 100 a 200 mil triângulos e não se notava), chão da margem e insetos.
 - **Fica de fora o que boia** (nenúfar, vitória-régia): são planos demais para ter reflexo (operador).
 - **Na margem alagada**, com a força inteira, o salgueiro vira uma mancha verde que deixa de parecer água. A força cai com a
-  altura do que se reflete, sem custo: inteira no pé, menor na copa. **Média**: 80% e 40%. **Fraca**: 60% e 20%. As duas voltam a parecer água.
+  altura do que se reflete, sem custo. **Média**: 80% no pé e 40% na copa. **Fraca**: 60% e 20%. As duas voltam a parecer água.
 - **Risco:** o vértice. No mapa de sombra, as copas já pesaram ~5 ms no aparelho, quase tudo vértice. No chão de pedras, o
-  redesenho chegou a 187 mil triângulos. Alternar quadros também deixa um quadro mais pesado que o outro.
+  redesenho chegou a 178 mil triângulos. Alternar quadros também deixa um quadro mais pesado que o outro.
 - **Ainda dá para cortar:** só as plantas cujo reflexo cai em água na tela; as malhas de sombra por bloco, para menos chamadas.
 - **Por grupo**, a cada redesenho do espelho (chamadas / mil triângulos; a lista se muda em `espelho.reflete`):
 
@@ -106,5 +108,6 @@ profundidade escolhe o mais perto da água. Não achamos versão publicada disto
 ## Se a E for escolhida
 
 1. O operador escolhe a força pela imagem e mede no aparelho: lago, margem e chão de pedras, no MAPA DE TESTES.
-2. Levar o espelho para o jogo, com o corte do que não cai em água.
+2. Levar o espelho para o jogo, com o corte do que não cai em água. Para não tremer: refeito em todo quadro enquanto a câmera
+   gira (custa o pior quadro, só ali), e o animal do jogador fora dele, pelo passe próprio que já se refaz sempre.
 3. Fica se couber na [meta de folga](../../../AGENTS.md#regras-do-produto); saem o passe do raio e a cópia da profundidade.

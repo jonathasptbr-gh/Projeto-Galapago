@@ -1,15 +1,19 @@
 import * as THREE from 'three';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { apontarEspelho, desenharEspelho, espelho, grupoDoEspelho, nivelDeReferencia, recomecarEspelho, soltarEspelho, uniformsDoEspelho } from '../src/agua_espelho';
 import { copiarFundoAgua, ligarFundoAgua, materialAguaRasa, trocarReflexoPeloEspelho } from '../src/agua_relevo_view';
 import { comBoiaSobreALamina } from '../src/grama_view';
-import { desenhosPorQuadro } from '../src/teste_gpu';
+import { PERFIS } from '../src/qualidade';
+import { Pipeline } from '../src/render';
+import { desenhosPorQuadro, OPCOES_PADRAO } from '../src/teste_gpu';
+import { TesteGpuJogo, type ContextoTesteGpu } from '../src/teste_gpu_jogo';
 import { Glsl, trecho } from './apoio/glsl';
 import { compilar } from './apoio/shader';
 
 afterEach(() => {
   soltarEspelho();
   ligarFundoAgua(null);
+  vi.unstubAllGlobals();
 });
 
 const malha = (nome: string, m: THREE.Material = new THREE.MeshBasicMaterial(), tipo?: string): THREE.Mesh => {
@@ -144,6 +148,69 @@ describe('o espelho de plantas (só no TESTE DE GPU)', () => {
     expect(quadro()).toEqual(['cor']);
     desfazer();
     expect([estado(), pipeline.antesDaCena, quadro()]).toEqual([antes, null, jogo]);
+  });
+
+  it('na vista espelhada a face troca de lado, e o que está abaixo da água não se desenha', () => {
+    const feitos: THREE.Material[] = [], { r, cru } = renderer(), cena = new THREE.Scene();
+    cru.render = (c: THREE.Scene) => { feitos.push(...c.children.map((o) => (o as THREE.Mesh).material as THREE.Material)); };
+    cena.add(malha('cenario-formas'), malha('beira:0', new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })));
+    desenharEspelho(r, cena, camera(), 720, 1280, () => [], new THREE.Color());
+    expect(feitos.map((m) => m.side)).toEqual([THREE.BackSide, THREE.DoubleSide]);
+    expect(compilar(feitos[0]).fragmentShader).toContain('if (vEspelhoAlto < -0.3) discard;');
+  });
+
+  it('um erro no meio do espelho não deixa o renderer torto', () => {
+    const { r, cru } = renderer(), cena = new THREE.Scene();
+    cena.add(malha('cenario-formas'));
+    cru.render = () => { throw new Error('caiu'); };
+    expect(() => desenharEspelho(r, cena, camera(), 720, 1280, () => [], new THREE.Color())).toThrow('caiu');
+    expect([cru.autoClear, cru.shadowMap.autoUpdate, cru.shadowMap.needsUpdate, cru.getRenderTarget()]).toEqual([true, true, true, null]);
+  });
+
+  it('o quadro do jogo chama o gancho antes de ligar o alvo da cena, e só quando há gancho', () => {
+    const rodar = (gancho: Pipeline['antesDaCena']): string[] => {
+      const feito: string[] = [], alvo = { width: 90, height: 160 };
+      const falso = { renderer: { info: { reset() {} }, setRenderTarget: () => { feito.push('alvo'); throw new Error('fim'); } }, fundoAgua: {}, ordemOpacos() {}, target: alvo,
+        antesDaCena: gancho && ((_c: unknown, _k: unknown, w: number, h: number) => { feito.push(`gancho ${w}x${h}`); }) };
+      expect(() => Pipeline.prototype.render.call(falso as never, new THREE.Scene(), camera())).toThrow('fim');
+      return feito;
+    };
+    expect(rodar(() => {})).toEqual(['gancho 90x160', 'alvo']);
+    expect(rodar(null)).toEqual(['alvo']);
+  });
+
+  it('no TESTE DE GPU: a média pega um desenho refeito e um não, o pior quadro só refeitos, e a referência desenha tanto quanto; no fim nada sobra', () => {
+    const ouvinte = { addEventListener: () => {}, innerWidth: 360, innerHeight: 640 };
+    vi.stubGlobal('window', ouvinte);
+    vi.stubGlobal('document', { getElementById: () => null, addEventListener: () => {} });
+    const cena = new THREE.Scene();
+    cena.add(malha('beira:0'), malha('lago_rio', materialAguaRasa(undefined, { fixa: true })));
+    const { r, cru, feito } = renderer();
+    Object.assign(cru, { info: { render: cru.info.render, programs: [] }, domElement: ouvinte, getContext: () => ({ readPixels() {} }) });
+    let desenhos = 0;
+    const pipeline = {
+      renderer: r, dpr: 1, uniforms: { uBrumaForca: { value: 0 } }, antesDaCena: null as Pipeline['antesDaCena'],
+      render(c: THREE.Scene, k: THREE.Camera) { desenhos++; this.antesDaCena?.(c, k, 720, 1280); },
+    };
+    const cam = camera(), teste = new TesteGpuJogo({
+      pipeline, cena, perfil: () => PERFIS.alta, sol: () => null, lobo: () => null, camera: () => cam, prepararQuadro() {}, invalidarSombra() {},
+      estavel: () => true, aoTerminar() {}, dadosRegistro: () => ({}),
+    } as unknown as ContextoTesteGpu, { ...OPCOES_PADRAO });
+    const antes = espelho.cada;
+    for (const [id, rajada, certos] of [['agua-espelho', 1, ['2/0', '2/1']], ['agua-espelho-refeito', 2, ['2/0', '2/2']]] as const) {
+      const vistos = new Set<string>();
+      teste.iniciar({ rajada }, [id]);
+      for (let q = 0; teste.ativo && q < 20000; q++) {
+        desenhos = feito.length = 0;
+        teste.quadro(performance.now() + q * 16);
+        if (desenhos) vistos.add(`${desenhos}/${feito.length}`);
+      }
+      expect(teste.ativo, id).toBe(false);
+      // desenhos do quadro / espelhos refeitos nele
+      for (const c of certos) expect([...vistos], id).toContain(c);
+      expect([...vistos].filter((v) => !v.endsWith('/0')), id).toEqual([certos[1]]);
+      expect([espelho.cada, pipeline.antesDaCena, uniformsDoEspelho.tAguaEspelho.value]).toEqual([antes, null, null]);
+    }
   });
 
   it('a etapa alternada mede sempre um número par de desenhos; as outras, o que se pediu', () => {
