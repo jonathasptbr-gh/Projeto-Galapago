@@ -35,6 +35,7 @@ import { fracao } from './sim/cfg';
 import { clamp01 } from './sim/rng';
 import { texturaDaCaustica } from './agua_caustica';
 import { comChavesDaAgua, definesDaAgua } from './agua_medicao';
+import { ensaio, espalharEnsaio, GLSL_ESPELHO, uniformsEnsaio } from './agua_ensaio';
 import { OTIM } from './otim';
 import { desenharRaioDaAgua, GLSL_GUARDAR_RAIO, GLSL_LER_RAIO, raioDaAgua, VERTICE_DO_RAIO } from './agua_raio_passe';
 import { GLSL_CORRENTEZA, LACO_OBSTACULOS, LACO_RASTRO, MAX_OBSTACULOS_AGUA, PEDRAS_DO_VERTICE } from './agua_correnteza';
@@ -152,6 +153,7 @@ export const luzAgua = {
   // alcance e nitidez. `uAguaZenite` e `uAguaCeu` (horizonte) pintam o céu.
   tAguaProf: { value: null as THREE.Texture | null },
   ...raioDaAgua,
+  ...uniformsEnsaio,
   uAguaCamPos: { value: new THREE.Vector3(0, 20, 10) },
   uAguaCamDir: { value: new THREE.Vector3(0, -0.78, -0.62) },
   uAguaCamDireita: { value: new THREE.Vector3(1, 0, 0) },
@@ -357,7 +359,7 @@ const materiaisDoRaio: { fixa?: THREE.Material; poca?: THREE.Material } = {};
 function materialDoRaio(m: THREE.Material): THREE.Material | null {
   if (m.name !== NOME_LAMINA) return null;
   if (m.defines && 'BEIRA_VIVA' in m.defines) return (materiaisDoRaio.fixa ??= materialAguaRasa(undefined, { fixa: true, soRaio: true }));
-  return OTIM.aguaPocasComRaio ? (materiaisDoRaio.poca ??= materialAguaRasa(undefined, { soRaio: true })) : null;
+  return OTIM.aguaPocasComRaio && ensaio.modo !== 'C' ? (materiaisDoRaio.poca ??= materialAguaRasa(undefined, { soRaio: true })) : null;
 }
 
 /**
@@ -412,12 +414,15 @@ export function copiarFundoAgua(
   luzAgua.uAguaRefRefino.value = modo.refino;
   luzAgua.uAguaRefAlcance.value = modo.alcance;
   // DS7: com a cópia e os uniforms prontos, o raio do quadro inteiro, uma vez, antes da primeira lâmina.
-  if (primeira && raio && cena) {
+  if (primeira && raio) espalharEnsaio(renderer, camera, f.textura, f.profundidade!, img.width, img.height, ensaio.ref);
+  if (primeira && raio && cena && (ensaio.modo === 'B' || ensaio.modo === 'C')) {
     desenharRaioDaAgua(renderer, cena as THREE.Scene, camera, img.width, img.height, materialDoRaio);
   }
   // A cópia da profundidade e o passe soltam o alvo da cena.
   if (primeira && profundidadeCopiada) renderer.setRenderTarget(alvo);
 }
+
+ensaio.agua = luzAgua;
 
 /** Paleta da água (`dados/estilo.json` → `agua`), compartilhada pelas poças, rios e lagos. */
 export function configurarEstiloAgua(e: EstiloAgua): void {
@@ -893,6 +898,7 @@ vec4 aguaCorDoAcerto(vec3 origem, vec3 s0, vec3 ds, float t, float prof) {
 }
 #ifdef AGUA_SO_RAIO
 ${GLSL_GUARDAR_RAIO}
+#endif
 float aguaRaio = 0.0;
 // O raio na cena: a distância do acerto, ou zero. Marcha quadrática, mais
 // densa perto da água. Sem tremor por pixel: sem histórico temporal, o tremor
@@ -957,8 +963,9 @@ float aguaRaioNaCena(vec3 origem, vec3 dir) {
   }
   return 0.0;
 }
-#else
+#ifndef AGUA_SO_RAIO
 ${GLSL_LER_RAIO}
+${GLSL_ESPELHO}
 #endif`,
       )
       .replace(
@@ -1174,7 +1181,19 @@ ${LACO_OBSTACULOS}      aguaEspumaLinha = max(aguaEspumaLinha, espumaFluxo * cla
 #else
     if (uAguaRefPassos > 0.5 && aguaCobertura > 0.0) {
 #endif
-      vec4 cena = aguaReflexoTela(vAguaMundo, dirRef);
+      vec4 cena = vec4(0.0);
+      if (uEnsaio == 1) {
+        float andado = aguaRaioNaCena(vAguaMundo, dirRef);
+        vec3 a0, a1;
+        aguaRaioNaTela(vAguaMundo, dirRef, a0, a1);
+        if (andado > 0.0) cena = aguaCorDoAcerto(vAguaMundo, a0, a1, andado, aguaProfCena(aguaNaTela(a0 + a1 * andado).xy * 0.5 + 0.5));
+      }
+      #ifdef BEIRA_POCA
+      else if (uEnsaio == 4) cena = aguaReflexoTela(vAguaMundo, dirRef);
+#else
+      else if (uEnsaio == 2 || uEnsaio == 4) cena = aguaReflexoTela(vAguaMundo, dirRef);
+#endif
+      else if (uEnsaio == 3) cena = aguaEspelho(vAguaMundo, normalRef);
       // MA2: a cortina da cachoeira (corredeira acima de 1) é inclinada e não espelha a encosta.
       refletido = mix(refletido, cena.rgb, cena.a * (1.0 - smoothstep(1.0, 1.4, vFluxoAgua.w)));
     }

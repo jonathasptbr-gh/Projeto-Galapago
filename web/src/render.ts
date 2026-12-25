@@ -3,6 +3,7 @@ import type { EstiloAtmosfera, EstiloPos } from './estilo';
 import { glslRuido } from './glsl_comum';
 import type { NuvensUniforms } from './nuvens';
 import type { FundoAgua } from './agua_relevo_view';
+import { antesDaCenaEnsaio } from './agua_ensaio';
 import { ligarSombraSoDaTela } from './sombra_tela';
 import { desenharComOrigemFlutuante } from './origem_render';
 import type { CronometroGpu } from './cronometro_gpu';
@@ -858,6 +859,7 @@ ${GLSL_NITIDEZ}
     this.fundoAgua.copiado = false;
     // AC8: opacos sem `discard` antes dos recortados, dentro de cada `renderOrder`.
     this.ordemOpacos(scene);
+    antesDaCenaEnsaio(this.renderer, scene as THREE.Scene, camera, this.target.width, this.target.height);
     this.renderer.setRenderTarget(this.target);
     // L1.8: o fundo da cena (`Color`) e o `autoClear` limpam o alvo, depois
     // do passe de sombra e com as máscaras religadas (sem `clear()` a mais).
