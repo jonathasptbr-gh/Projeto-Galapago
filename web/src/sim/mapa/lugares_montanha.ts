@@ -32,7 +32,7 @@ const SOMA_DA_SUBIDA = 14;
 /** Altura (u) do maciço a partir da qual se procura cada caso de margem. */
 const SOMA_DA_MARGEM = 6;
 
-/** Os lugares, na ordem em que o botão passa por eles. */
+/** Os nomes dos lugares. */
 export const NOMES_DA_MONTANHA = ['pe', 'borda', 'cume', 'subida', 'nascente', 'cachoeira', 'lago', 'margemPedra', 'margemSuave', 'margemComum', 'travessia'] as const;
 type LugarDagua = Exclude<(typeof NOMES_DA_MONTANHA)[number], 'pe' | 'borda' | 'cume' | 'subida'>;
 
