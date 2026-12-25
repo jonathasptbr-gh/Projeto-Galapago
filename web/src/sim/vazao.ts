@@ -21,6 +21,8 @@ const r2 = (v: number): number => Math.round(v * 100) / 100;
 export interface TrechoVazao {
   /** Só para a GPU e a CPU entrarem no ritmo: fora do resultado. */
   acalmando: boolean;
+  /** Foi até o fim; `false`, o teste parou no meio dele. */
+  inteiro: boolean;
   /** Do primeiro trecho até o fim deste (s, com as pausas). */
   t_s: number;
   /** Quadros que a GPU terminou. */
@@ -133,7 +135,9 @@ export interface ResumoVazao {
 
 /** O resultado de uma estação; `null` sem nenhum trecho de medida. */
 export function resumirVazao(trechos: readonly TrechoVazao[]): ResumoVazao | null {
-  const v = trechos.filter((t) => !t.acalmando && t.quadros > 0 && t.ms > 0);
+  const medidos = trechos.filter((t) => !t.acalmando && t.quadros > 0 && t.ms > 0), inteiros = medidos.filter((t) => t.inteiro);
+  // O pedaço de um teste interrompido tem poucos quadros: na ponta, pareceria uma queda. Só vale se não há outro.
+  const v = inteiros.length ? inteiros : medidos;
   if (!v.length) return null;
   const ms = v.reduce((s, t) => s + t.ms, 0), espera = v.reduce((s, t) => s + t.espera_ms, 0) / ms, intervalos = v.flatMap((t) => t.intervalos);
   const fps = fpsDos(v), comeco = fpsDos(ponta(v)), fim = fpsDos(ponta([...v].reverse()));
@@ -149,7 +153,7 @@ export function resumirVazao(trechos: readonly TrechoVazao[]): ResumoVazao | nul
 export function trechoNoArquivo(t: TrechoVazao, plena: number | null): Record<string, unknown> {
   const relogio = relogioDe(t.carga_gpu_ms, plena);
   return {
-    acalmando: t.acalmando, t_s: r1(t.t_s), quadros: t.quadros, ms: r1(t.ms), fps: r1(fpsDos([t])),
+    acalmando: t.acalmando, inteiro: t.inteiro, t_s: r1(t.t_s), quadros: t.quadros, ms: r1(t.ms), fps: r1(fpsDos([t])),
     p50_ms: r2(pc(t.intervalos, 50)), p95_ms: r2(pc(t.intervalos, 95)), pior_ms: r2(pc(t.intervalos, 100)), cpu_p50_ms: r2(pc(t.cpu, 50)), espera_gpu_ms: r1(t.espera_ms),
     carga_gpu_ms: t.carga_gpu_ms === null ? null : r2(t.carga_gpu_ms), relogio: relogio === null ? null : r2(relogio), carga_cpu_ms: t.carga_cpu_ms === null ? null : r2(t.carga_cpu_ms),
   };

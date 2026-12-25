@@ -145,7 +145,7 @@ export class MotorVazao {
 
   /** O único caminho de saída: fim, erro, cancelar e app no fundo. Guarda o trecho em curso até o último quadro terminado. */
   parar(): MedidaVazao | null {
-    if (this.plano && this.medida) this.fecharTrecho(null, null);
+    if (this.plano && this.medida) this.fecharTrecho(false, null, null);
     this.plano = null;
     const gl = this.ctx.renderer().getContext() as WebGL2RenderingContext;
     for (const { cerca } of this.cercas) gl.deleteSync(cerca);
@@ -188,7 +188,7 @@ export class MotorVazao {
     this.medida.provados = this.contador!.ler();
     this.medida.enviados_na_prova = this.medida.enviados;
     const gpu = this.ctx.cargaGpu();
-    this.fecharTrecho(gpu, this.ctx.cargaCpu.amostra());
+    this.fecharTrecho(true, gpu, this.ctx.cargaCpu.amostra());
     this.esvaziando = false;
     if (!vazaoCompleta(plano, this.medida.trechos)) return;
     this.parar();
@@ -230,9 +230,9 @@ export class MotorVazao {
     }
   }
 
-  private fecharTrecho(carga_gpu_ms: number | null, carga_cpu_ms: number | null): void {
+  private fecharTrecho(inteiro: boolean, carga_gpu_ms: number | null, carga_cpu_ms: number | null): void {
     const m = this.medida!, c = this.conta.fechar();
-    if (c) m.trechos.push({ acalmando: !m.trechos.length, t_s: (performance.now() - this.inicio) / 1000, ...c, carga_gpu_ms, carga_cpu_ms });
+    if (c) m.trechos.push({ acalmando: !m.trechos.length, inteiro, t_s: (performance.now() - this.inicio) / 1000, ...c, carga_gpu_ms, carga_cpu_ms });
     this.conta = new ContaVazao();
   }
 }

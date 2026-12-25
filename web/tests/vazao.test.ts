@@ -1,7 +1,7 @@
 import type * as THREE from 'three';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import cfgJson from '../../dados/mapa_testes.json';
-import type { ResultadoMapa } from '../src/mapa_testes_view';
+import { MapaTestes, type ContextoMapa, type ResultadoMapa } from '../src/mapa_testes_view';
 import { linhasDoResultado } from '../src/resultado_mapa_testes';
 import { CargaCpu, contaFixa } from '../src/sim/carga_cpu';
 import { duracaoPrevista, montarRoteiro, validarConfig, type ConfigMapaTestes } from '../src/sim/mapa_testes';
@@ -89,6 +89,9 @@ describe('DS34: o jogo sem esperar a tela', () => {
     expect(n.tempos.every((t, i) => !i || t > n.tempos[i - 1])).toBe(true);
     expect(m.trechos.map((t) => t.acalmando)).toEqual([true, ...Array(m.trechos.length - 1).fill(false)]);
     expect(resumirVazao(m.trechos)!.quadros).toBe(m.enviados - m.trechos[0].quadros);
+    // Só o primeiro é curto: acalma por 3 s, e os outros medem 5 s cada.
+    expect(m.trechos[0].ms).toBeLessThan(3100);
+    for (const t of m.trechos.slice(1)) expect(Math.abs(t.ms - 5000)).toBeLessThan(60);
     expect(resumirVazao(m.trechos.slice(0, 1))).toBeNull();
   });
 
@@ -102,6 +105,7 @@ describe('DS34: o jogo sem esperar a tela', () => {
     expect(n.motor.segura(0)).toBe(false);
     const m = n.rodar(PLANO, 10_000)!;
     expect(m.trechos.reduce((s, t) => s + t.quadros, 0)).toBeLessThan(m.enviados);
+    expect(m.trechos.map((t) => t.inteiro)).toEqual([true, true, false]);
     expect(m.trechos.at(-1)).toMatchObject({ carga_gpu_ms: null, carga_cpu_ms: null });
     expect(n.cercas.size).toBe(0);
     const quadros = n.tempos.length;
@@ -130,13 +134,19 @@ describe('DS34: o jogo sem esperar a tela', () => {
 
 describe('DS34: o resultado', () => {
   const trecho = (quadros: number, ms: number, x: Partial<TrechoVazao> = {}): TrechoVazao =>
-    ({ acalmando: false, t_s: 5, quadros, ms, intervalos: Array(quadros).fill(ms / quadros) as number[], cpu: [4, 4], espera_ms: 0, carga_gpu_ms: 4, carga_cpu_ms: 2, ...x });
+    ({ acalmando: false, inteiro: true, t_s: 5, quadros, ms, intervalos: Array(quadros).fill(ms / quadros) as number[], cpu: [4, 4], espera_ms: 0, carga_gpu_ms: 4, carga_cpu_ms: 2, ...x });
 
   it('os 5% piores saem dos intervalos, e o arquivo leva o relógio e as cargas', () => {
     const r = resumirVazao([trecho(100, 1000, { intervalos: [...Array(94).fill(9), ...Array(6).fill(25)] as number[] }), trecho(1, 10, { intervalos: [] })])!;
     expect(r.fps_5pc).toBe(40);
     expect(trechoNoArquivo(trecho(100, 1000), 3)).toMatchObject({ fps: 100, relogio: 0.75, carga_gpu_ms: 4, carga_cpu_ms: 2 });
     expect(trechoNoArquivo(trecho(100, 1000, { carga_gpu_ms: null }), 3)).toMatchObject({ relogio: null });
+  });
+
+  it('o pedaço de um teste interrompido não vira queda; sozinho, é o que há', () => {
+    const pedaco = trecho(1, 20, { inteiro: false });
+    expect(resumirVazao([trecho(500, 5000), pedaco])).toMatchObject({ fps: 100, fps_fim: 100, queda_pct: 0, quadros: 500 });
+    expect(resumirVazao([pedaco])).toMatchObject({ fps: 50 });
   });
 
   it('a diferença é sobre o possível que o jogo mostra, e a medida incerta se diz', () => {
@@ -163,10 +173,36 @@ describe('DS34: o roteiro', () => {
     expect(r).toEqual(['estacao:outono', 'vazao:outono:60', 'estacao:outono', 'estacao:alto', 'vazao:alto:20', 'estacao:campo', 'vazao:campo:20']);
     expect(montarRoteiro(cfg, 'real')[2]).toMatchObject({ repete: true });
     expect(duracaoPrevista(cfg, 'real')).toBeGreaterThan(150);
-    expect(duracaoPrevista(cfg, 'real')).toBeLessThan(195);
+    expect(duracaoPrevista(cfg, 'real')).toBeLessThan(185);
+    // Sem a CPU do desenho, que é só do mapa: 3 chegadas, 7 passos de 2 s e o descanso, 4 possíveis e a vazão.
+    expect(duracaoPrevista(cfg, 'real')).toBeCloseTo(3 * 6 + 7 * 2 + 2 + 4 * (1.5 + 4 + 3.4) + 3 * 3 + 100, 6);
     const torto = structuredClone(cfg);
     torto.versoes.real.vazao!.estacoes[0].estacao = 'campo';
     expect(validarConfig(torto)).toEqual(['real: vazão']);
+  });
+});
+
+describe('DS34: soltar o jogo da tela', () => {
+  it('só depois de a cena se acalmar no ritmo da tela, e uma vez só', () => {
+    const no = (): Record<string, unknown> => ({ style: {}, append: () => {}, appendChild: () => {}, addEventListener: () => {} });
+    vi.stubGlobal('document', { createElement: no, body: no(), addEventListener: () => {}, visibilityState: 'visible' });
+    vi.stubGlobal('navigator', {});
+    const comecar = vi.fn(), nada = (): void => {};
+    const ctx = {
+      pronto: () => true, janelaPronta: () => true, programasProntos: () => true, porEm: nada, momento: nada, manter: nada, sombraInteira: nada,
+      custo: () => ({ chamadas: 1, triangulos: 1 }), cpu: { zerar: nada }, testeGpu: {}, vazao: { comecar },
+    } as unknown as ContextoMapa;
+    const mapa = new MapaTestes(ctx, 'real', cfg);
+    (mapa as unknown as { entrar(i: number, t: number): void }).entrar(1, 0);
+    let soltou = 0;
+    for (let t = 0; t < 4000; t += 16) {
+      mapa.quadro(t, 16);
+      if (comecar.mock.calls.length) soltou ||= t;
+    }
+    expect(soltou).toBeGreaterThanOrEqual(2000);
+    expect(soltou).toBeLessThan(2100);
+    expect(comecar).toHaveBeenCalledTimes(1);
+    expect(comecar.mock.calls[0][0]).toEqual({ acalmar_ms: 3000, trecho_ms: 5000, trecho_quadros: 30, total_ms: 60_000 });
   });
 });
 

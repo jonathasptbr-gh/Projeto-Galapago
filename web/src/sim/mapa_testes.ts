@@ -156,7 +156,7 @@ export function duracaoPrevista(cfg: ConfigMapaTestes, versao: Versao): number {
   // No FPS REAL os passos do mesmo lugar são seguidos: só o primeiro espera a janela.
   const chega = (i: number): boolean => !cfg.versoes[versao].vazao || passos[i].tipo === 'estacao' && passos[i + 1]?.tipo === 'vazao';
   return passos.reduce((s, p, i) => s + (chega(i) ? CHEGADA_S : 0) + p.tempos.aquecer_s + (p.tipo === 'vazao' ? (p.plano.acalmar_ms + p.plano.total_ms) / 1000 : (p.tipo === 'corrida' ? 0 : Math.min(AQUECER_GPU_S, p.tempos.aquecer_gpu_s))
-    + (p.tipo === 'estacao' ? p.tempos.medir_s + AMOSTRA_GPU_S + MEDIDA_CPU_S : p.tipo === 'corrida' ? p.corrida.max_s : p.teto_s)), 0);
+    + (p.tipo === 'estacao' ? p.tempos.medir_s + AMOSTRA_GPU_S + (cfg.versoes[versao].vazao ? 0 : MEDIDA_CPU_S) : p.tipo === 'corrida' ? p.corrida.max_s : p.teto_s)), 0);
 }
 /** A amostra da GPU no fim de cada estação: tantas rajadas (9 desenhos cada, os 7 da carga fixa e os que seguram o relógio) e o que levam (s, estimado). */
 export const RAJADAS_GPU = 16;
