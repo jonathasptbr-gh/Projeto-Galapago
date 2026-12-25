@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { LONGE_DO_RELEVO } from '../src/sim/mapa/relevo';
 import { MARGEM_PEDRAS, buffersDoEstatico, estaticoDaJanela } from '../src/sim/mapa/estatico_janela';
 import { gerarJanela } from '../src/sim/mapa/janela';
-import { primeiraMontanha } from '../src/sim/mapa/montanha';
+import { RAIO_MACICO, primeiraMontanha } from '../src/sim/mapa/montanha';
 import { blocosPerto, caminhosDaMontanha, chaoDoMiolo, pedraEm, pedrasNaArea, type PedrasProntas } from '../src/sim/mapa/montanha_pedra';
 
 /** O alcance de um bloco: a até isto da borda da área, a pedra que toca o ponto pode ser de fora dela. */
@@ -42,6 +42,14 @@ describe('B102 — as pedras prontas', () => {
     expect(encostados).toBeGreaterThan(0);
   }, 60_000);
 
+  it('a janela que só a folga leva à montanha vem sem as formas, e sem as pedras', () => {
+    const semente = 42, m = primeiraMontanha(semente), x = Math.ceil((m.x + RAIO_MACICO) / 16) * 16, z = Math.round(m.z / 16) * 16 - 32;
+    const mapa = gerarJanela(x, z, semente);
+    expect(pedrasNaArea(x - MARGEM_PEDRAS, z, x, z + 80, semente, LONGE_DO_RELEVO)).toBeDefined();
+    expect(mapa.montanha).toBeUndefined();
+    expect(estaticoDaJanela(mapa).pedras).toBeUndefined();
+  }, 60_000);
+
   it('longe da montanha não manda nada; a telha que já chegou fica, e a nova entra', async () => {
     const semente = 42, { x, z } = primeiraMontanha(semente), area = (dx: number): PedrasProntas => pedrasNaArea(x + dx, z, x + dx + 16, z + 16, semente, LONGE_DO_RELEVO)!;
     expect(pedrasNaArea(x + 4000, z, x + 4016, z + 16, semente, LONGE_DO_RELEVO)).toBeUndefined();
@@ -62,7 +70,8 @@ describe('B102 — as pedras prontas', () => {
 describe('B102 — o jogo', () => {
   const main = readFileSync(new URL('../src/main.ts', import.meta.url), 'utf8');
   it('instala as pedras com as bacias e as ravinas', () => {
-    expect(main).toMatch(/if \(estatico\?\.pedras\) instalarPedras\(mapa\.semente, LONGE_DO_RELEVO, estatico\.pedras\);/);
+    // As formas da janela antes delas: sem os caminhos, instalar os traçaria na thread principal.
+    expect(main).toMatch(/if \(mapa\.montanha\) receberFormas\(mapa\.semente, mapa\.montanha\);\n\s+if \(estatico\?\.pedras\) instalarPedras\(mapa\.semente, LONGE_DO_RELEVO, estatico\.pedras\);/);
   });
   it('no salto, só lê a altura do destino no mapa que o cobre', () => {
     expect(main).toMatch(/campo && dentroDoCampo\(campo, la\.x, la\.y\) \? alturaDoPonto\(pref\.mapa, la\.x, la\.y\) \+ 0\.55 : rig\.focus\.y;/);

@@ -391,7 +391,8 @@ export function copasDeBuffer(b: Float64Array): CopaParticula[] {
 /** O estático inteiro da janela (água e banhado), para o Worker. */
 export function estaticoDaJanela(mapa: MapaGerado, cfgAgua: unknown = {}, vegetacao?: VegetacaoMapa): EstaticoJanela {
   const banhado = banhadoDaJanela(mapa), relva = relvaDaJanela(mapa), serra = serraDoFogo(mapa), M = MARGEM_PEDRAS;
-  const pedras = pedrasNaArea(mapa.origem[0] - M, mapa.origem[1] - M, mapa.origem[0] + mapa.largura + M, mapa.origem[1] + mapa.altura + M, mapa.semente, LONGE_DO_RELEVO);
+  // Só com as formas na mesma janela: sem os caminhos delas, quem as instala os traçaria, em segundos.
+  const pedras = mapa.montanha && pedrasNaArea(mapa.origem[0] - M, mapa.origem[1] - M, mapa.origem[0] + mapa.largura + M, mapa.origem[1] + mapa.altura + M, mapa.semente, LONGE_DO_RELEVO);
   return {
     ...(relva ? { relva } : {}),
     ...(serra ? { serra } : {}),

@@ -2934,7 +2934,8 @@ function instalarBaciasDoEstatico(mapa: MapaGerado, estatico: { bacias?: readonl
   if (estatico?.bacias?.length) instalarBacias(mapa.semente, estatico.bacias);
   // DS20: e as ravinas, que o chão além da borda da janela lê (árvore caída, planta, bicho).
   if (estatico?.ravinas) instalarRavinas(mapa.semente, estatico.ravinas);
-  // B102: e as pedras da montanha, que o cenário vivo, os bichos e o caminho leem.
+  // B102: e as pedras da montanha, que o cenário vivo, os bichos e o caminho leem. As formas antes: sem os caminhos delas, instalar os traça aqui, em segundos.
+  if (mapa.montanha) receberFormas(mapa.semente, mapa.montanha);
   if (estatico?.pedras) instalarPedras(mapa.semente, LONGE_DO_RELEVO, estatico.pedras);
 }
 
