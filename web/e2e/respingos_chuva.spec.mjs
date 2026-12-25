@@ -17,7 +17,8 @@ const LADO = 4;
 const olhar = (instantes) => new Promise((pronto) => {
   const g = window.__GALAPAGO__.pipeline.renderer.getContext(), P = WebGL2RenderingContext.prototype;
   const visto = { desenhos: 0, agua: 0 }, guardadas = {};
-  let molhado = null;
+  // Uma máscara da água por tamanho de tela: o passe do raio desenha a mesma lâmina em meia resolução.
+  const molhados = {};
   const lerBuffer = (pr, nome) => {
     const l = g.getAttribLocation(pr, nome), b = g.getVertexAttrib(l, g.VERTEX_ATTRIB_ARRAY_BUFFER_BINDING), antes = g.getParameter(g.ARRAY_BUFFER_BINDING);
     g.bindBuffer(g.ARRAY_BUFFER, b);
@@ -88,7 +89,7 @@ const olhar = (instantes) => new Promise((pronto) => {
   const gravar = () => { for (const nome of ['drawElements', 'drawArrays', 'drawArraysInstanced']) {
     const d = guardadas[nome] = P[nome];
     P[nome] = function (...a) {
-      const pr = g.getParameter(g.CURRENT_PROGRAM), agua = pr && g.getUniformLocation(pr, 'uAguaBlocos'), chuva = pr && g.getUniformLocation(pr, 'tLamina');
+      const pr = g.getParameter(g.CURRENT_PROGRAM), agua = pr && g.getUniformLocation(pr, 'uAguaRasa'), chuva = pr && g.getUniformLocation(pr, 'tLamina');
       if (!agua && !chuva) return d.apply(this, a);
       const [x, y, w, h] = g.getParameter(g.VIEWPORT), fundo = g.getParameter(g.COLOR_CLEAR_VALUE), mistura = g.isEnabled(g.BLEND);
       /** O alfa do que só este desenho pinta. */
@@ -103,11 +104,11 @@ const olhar = (instantes) => new Promise((pronto) => {
       g.disable(g.BLEND);
       if (agua) {
         const f = foto();
-        molhado ??= new Uint8Array(w * h);
+        const molhado = molhados[w + 'x' + h] ??= new Uint8Array(w * h);
         visto.agua++;
         for (let i = 0; i < f.length; i++) if (f[i]) molhado[i] = 1;
       } else {
-        const [, , n, ladrilhos] = a, uT = g.getUniformLocation(pr, 'uTempo'), t = g.getUniform(pr, uT);
+        const [, , n, ladrilhos] = a, uT = g.getUniformLocation(pr, 'uTempo'), t = g.getUniform(pr, uT), molhado = molhados[w + 'x' + h];
         const antes = foto();
         g.uniform1f(uT, t + 0.15);
         const depois = foto();
