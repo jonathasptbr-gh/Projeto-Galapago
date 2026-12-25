@@ -40,7 +40,7 @@ import { coresDe } from './world_gen';
 import { COR_TERRA_MOLHADA, LAMA_BEIRA_GLSL, NO_QUADRADO } from './relevo_view';
 import { BEIRA_VIVA_GLSL, uniformsBeira } from './beira_viva_view';
 import { encadearRemendo, remendar } from './remendo';
-import { RECUO_MAX } from './sim/beira_viva';
+import { AVANCO_MAX, RECUO_MAX } from './sim/beira_viva';
 
 /**
  * Distância com sinal à margem da água fixa (`sim/agua_margem`) nos vértices
@@ -236,10 +236,18 @@ export function geometriaTerrenoRelevo(c: ChunkRelevo): THREE.BufferGeometry {
 }
 
 
+/**
+ * DS25: o chão pinta por último entre os opacos da cena, antes da água (2): é o fragmento mais caro, e lajes, moitas,
+ * pedras e troncos (e a casca dele, que fica em 0) o cobrem em boa parte. Com `LessDepth` (`mundo_chunks`), no
+ * empate de profundidade ganha quem já está no pixel.
+ */
+export const ORDEM_CHAO = 0.5;
+
 /** A malha do terreno de um chunk (o material é o do chão, compartilhado). */
 export function malhaTerrenoRelevo(c: ChunkRelevo, material: THREE.Material): THREE.Mesh {
   const mesh = new THREE.Mesh(geometriaTerrenoRelevo(c), material);
   mesh.name = 'terreno_gerado';
+  mesh.renderOrder = ORDEM_CHAO;
   mesh.receiveShadow = true;
   // D5 (operador, 2026-12-03): o relevo projeta sombra — o morro ganha volume
   // e a encosta do lado oposto ao sol escurece. Só o chunk
@@ -327,7 +335,56 @@ const FRAGMENTO_CODIGO = `#include <map_fragment>
       // Uma conta só de cada: o chao_view, mais adiante, usa as duas (JA_LIDOS).
       float quenteChao = estiloQuente(vChaoXZ);
       float rb1 = texture2D(tDetalhe, vChaoXZ * uBordaEscala.x).r;
+      vec2 chaoUv = (vChaoXZ - uChaoOrigem) / max(uChaoTam, vec2(0.001));
+      vec4 sp = texture2D(tSplat, chaoUv);
+      float gramaBruta = texture2D(tMascaraGrama, chaoUv).r;
       {
+        float rb2 = texture2D(tDetalhe, vChaoXZ * uBordaEscala.y + vec2(0.37, 0.71)).r;
+        float luzBioma = 0.9 + 0.18 * texture2D(tDetalhe, vChaoXZ * 0.013 + vec2(0.11, 0.83)).r;
+        vec3 corBioma = vec3(0.0);
+        // O que a terra da beira e o leito dividem. No chão seco (vBeiraAgua = 0) nada disto pesa.
+        bool haBeira = NO_QUADRADO(vBeiraAgua) > 0.001;
+        float distTerra = ${MARGEM_MAX.toFixed(1)}, naBeira = 0.0, bvMicro = 0.0, bvMedio = 0.0, dentroAgua = 0.0;
+        float seixo = 0.0, praia = 0.0, barranco = 0.0, nascente = 0.0, varzea = 0.0;
+        float laje = 0.0, lajeT1 = 0.5, lajeT2 = 0.5, fenda = 0.0;
+        float dAguaBruta = (vBeiraAgua - 1.0) * ${MARGEM_MAX.toFixed(1)};
+        if (haBeira) {
+        distTerra = (1.0 - min(vBeiraAgua, 1.0)) * ${MARGEM_MAX.toFixed(1)};
+        // B93: a cor da beira some aos poucos, recortada pelo ruído, antes dos 2 u
+        // em que os canais por vértice acabam: com um corte ali, a terra baixa
+        // (encharcada até o fim da faixa) acabava em dentes de triângulo.
+        naBeira = step(0.001, vBeiraAgua) *
+          (1.0 - smoothstep(${FIM_DA_BEIRA[0].toFixed(2)}, ${FIM_DA_BEIRA[1].toFixed(2)}, distTerra + (rb2 - 0.5) * ${RUIDO_DO_FIM.toFixed(2)}));
+        // R7: beira viva — o MESMO campo da lâmina. O micro-relevo desloca a
+        // linha média (a faixa molhada, a lama, a praia e o leito seguem as
+        // reentrâncias e as pontas) e ergue o chão nas pontas.
+        if (vBeiraAgua > 0.001 && vBeiraViva.z > 0.0 && vBeiraAgua < 1.6) {
+          bvMicro = vBeiraViva.z * beiraForma(vChaoXZ, vBeiraViva.w);
+          bvMedio = beiraAnda(-bvMicro, vBeiraViva.x);
+          distTerra = clamp(-(dAguaBruta + bvMedio), 0.0, ${MARGEM_MAX.toFixed(1)});
+        }
+        dentroAgua = smoothstep(1.02, 1.22, vBeiraAgua + bvMedio / ${MARGEM_MAX.toFixed(1)} + (rb2 - 0.5) * 0.08);
+        seixo = texture2D(tDetalhe, vChaoXZ * 0.37 + vec2(0.29, 0.61)).r;
+        // Margem viva (A8b): praia na curva de dentro, barranco na de fora,
+        // musgo em volta da nascente (\`sim/mapa/hidrografia.MargemViva\`).
+        // L6 (B11): a curva vem por vértice e muda devagar ao longo do rio —
+        // sem ruído, o começo da praia era um corte reto de través na beira.
+        float curvaRec = vMargemViva.x + (rb1 - 0.5) * 0.35 + (seixo - 0.5) * 0.2;
+        praia = smoothstep(0.1, 0.7, curvaRec);
+        barranco = smoothstep(0.1, 0.7, -curvaRec);
+        nascente = smoothstep(0.02, 0.6, vMargemViva.y);
+        // R5: a laje de pedra, e as placas e fendas dela: as mesmas na margem e no leito.
+        varzea = vMargemVarzea;
+        laje = smoothstep(0.15, 0.6, vMargemLaje) * naBeira;
+        if (NO_QUADRADO(laje) > 0.0) {
+          lajeT1 = texture2D(tDetalhe, vChaoXZ * 0.55 + vec2(0.17, 0.83)).r;
+          lajeT2 = texture2D(tDetalhe, vChaoXZ * 1.9 + vec2(0.61, 0.29)).r;
+          fenda = 1.0 - smoothstep(0.0, 0.05, abs(lajeT1 - 0.5));
+        }
+        }
+        // DS25: sob a água o leito cobre a cor inteira, e a terra só se calcula onde aparece.
+        float terraAqui = 1.0 - dentroAgua;
+        if (NO_QUADRADO(terraAqui) > 0.0) {
         vec4 pesoBase = vPesosBioma / max(dot(vPesosBioma, vec4(1.0)), 1e-4);
         // Rocha pela encosta: a normal suave do chão (a do vértice) decide;
         // uRochaNormalY = (cos do ângulo cheio, cos do ângulo de início).
@@ -339,60 +396,37 @@ const FRAGMENTO_CODIGO = `#include <map_fragment>
         float encostaBeira = rochaEncosta * beiraTerra;
         pesoBase.y = max(pesoBase.y, rochaEncosta * (1.0 - beiraTerra) FORA_DA_MONTANHA);
         pesoBase /= max(dot(pesoBase, vec4(1.0)), 1e-4);
-        float rb2 = texture2D(tDetalhe, vChaoXZ * uBordaEscala.y + vec2(0.37, 0.71)).r;
         vec4 relevoPeso = pesoBase + uBordaRuido * (vec4(rb1, rb2, 1.0 - rb1, 1.0 - rb2) - 0.5);
         float topoPeso = max(max(relevoPeso.x, relevoPeso.y), max(relevoPeso.z, relevoPeso.w));
         vec4 pesoFino = clamp((relevoPeso - (topoPeso - uBordaFaixa)) / uBordaFaixa, 0.0, 1.0);
         pesoFino /= max(dot(pesoFino, vec4(1.0)), 1e-4);
         float tomBioma = 0.12 + 0.76 * texture2D(tDetalhe, vChaoXZ * 0.021 + vec2(0.53, 0.19)).r;
-        float luzBioma = 0.9 + 0.18 * texture2D(tDetalhe, vChaoXZ * 0.013 + vec2(0.11, 0.83)).r;
-        vec3 corBioma = pesoFino.x * mix(uBiomaA[0], uBiomaB[0], tomBioma)
+        corBioma = pesoFino.x * mix(uBiomaA[0], uBiomaB[0], tomBioma)
                       + pesoFino.y * mix(uBiomaA[1], uBiomaB[1], tomBioma)
                       + pesoFino.z * mix(uBiomaA[2], uBiomaB[2], tomBioma)
                       + pesoFino.w * mix(uBiomaA[3], uBiomaB[3], tomBioma);
         corBioma *= luzBioma;
         // Terra molhada (água A1): pela distância real à linha d'água, não pela
         // célula — some a franja de chão nu em degraus. Sob a água, leito escuro.
-        // DO1: no chão seco (vBeiraAgua = 0) tudo daqui até o leito sai multiplicado por zero.
-        if (NO_QUADRADO(vBeiraAgua) > 0.001) {
-        float distTerra = (1.0 - min(vBeiraAgua, 1.0)) * ${MARGEM_MAX.toFixed(1)};
-        // B93: a cor da beira some aos poucos, recortada pelo ruído, antes dos 2 u
-        // em que os canais por vértice acabam: com um corte ali, a terra baixa
-        // (encharcada até o fim da faixa) acabava em dentes de triângulo.
-        float naBeira = step(0.001, vBeiraAgua) *
-          (1.0 - smoothstep(${FIM_DA_BEIRA[0].toFixed(2)}, ${FIM_DA_BEIRA[1].toFixed(2)}, distTerra + (rb2 - 0.5) * ${RUIDO_DO_FIM.toFixed(2)}));
+        // DO1: no chão seco tudo daqui em diante sai multiplicado por zero.
+        if (haBeira) {
+        float distBruta = (1.0 - min(vBeiraAgua, 1.0)) * ${MARGEM_MAX.toFixed(1)};
         float praiaNaBeira = step(0.001, vBeiraAgua) *
-          (1.0 - smoothstep(${FIM_DA_PRAIA[0].toFixed(2)}, ${FIM_DA_PRAIA[1].toFixed(2)}, distTerra));
-        // R7: beira viva — o MESMO campo da lâmina. O micro-relevo desloca a
-        // linha média (a faixa molhada, a lama, a praia e o leito seguem as
-        // reentrâncias e as pontas) e ergue o chão nas pontas; a ondulação
-        // só escurece a faixa de recém-molhado, que seca com atraso (~4 s; na
-        // laje, ~1,5 s). Três instantes da ondulação: agora, −1,5 s e −3 s.
-        float bvMicro = 0.0, bvMedio = 0.0, bvRecem = 0.0;
-        float dAguaBruta = (vBeiraAgua - 1.0) * ${MARGEM_MAX.toFixed(1)};
-        if (vBeiraAgua > 0.001 && vBeiraViva.z > 0.0 && vBeiraAgua < 1.6) {
-          bvMicro = vBeiraViva.z * beiraForma(vChaoXZ, vBeiraViva.w);
-          bvMedio = beiraAnda(-bvMicro, vBeiraViva.x);
-          if (uBeiraOnda > 0.0 && vBeiraViva.y > 0.0) {
-            vec3 bvPeso, bvFase;
-            beiraTrem(vChaoXZ, bvPeso, bvFase);
-            float c0 = smoothstep(-0.1, 0.02, dAguaBruta + beiraAnda(beiraOndulacaoT(vBeiraOnda, bvPeso, bvFase, uBeiraTempo, vBeiraViva.y) - bvMicro, vBeiraViva.x));
-            float c1 = smoothstep(-0.1, 0.02, dAguaBruta + beiraAnda(beiraOndulacaoT(vBeiraOnda, bvPeso, bvFase, uBeiraTempo - 1.5, vBeiraViva.y) - bvMicro, vBeiraViva.x));
-            float c2 = smoothstep(-0.1, 0.02, dAguaBruta + beiraAnda(beiraOndulacaoT(vBeiraOnda, bvPeso, bvFase, uBeiraTempo - 3.0, vBeiraViva.y) - bvMicro, vBeiraViva.x));
-            float idade = mix(4.0, 1.5, smoothstep(0.15, 0.6, vMargemLaje));
-            bvRecem = max(c1 * max(0.0, 1.0 - 1.5 / idade), c2 * max(0.0, 1.0 - 3.0 / idade)) * (1.0 - c0);
-          }
-          distTerra = clamp(-(dAguaBruta + bvMedio), 0.0, ${MARGEM_MAX.toFixed(1)});
+          (1.0 - smoothstep(${FIM_DA_PRAIA[0].toFixed(2)}, ${FIM_DA_PRAIA[1].toFixed(2)}, distBruta));
+        // A ondulação só escurece a faixa de recém-molhado, que seca com atraso
+        // (~4 s; na laje, ~1,5 s). Três instantes dela: agora, −1,5 s e −3 s.
+        // Fora destas distâncias, com a linha no extremo (AVANCO_MAX, RECUO_MAX), ou nada foi molhado ou tudo está sob a água.
+        float bvRecem = 0.0;
+        if (vBeiraAgua > 0.001 && vBeiraViva.z > 0.0 && uBeiraOnda > 0.0 && vBeiraViva.y > 0.0 &&
+            dAguaBruta > ${(-0.1 - AVANCO_MAX).toFixed(2)} && dAguaBruta < ${(0.02 + RECUO_MAX).toFixed(2)}) {
+          vec3 bvPeso, bvFase;
+          beiraTrem(vChaoXZ, bvPeso, bvFase);
+          float c0 = smoothstep(-0.1, 0.02, dAguaBruta + beiraAnda(beiraOndulacaoT(vBeiraOnda, bvPeso, bvFase, uBeiraTempo, vBeiraViva.y) - bvMicro, vBeiraViva.x));
+          float c1 = smoothstep(-0.1, 0.02, dAguaBruta + beiraAnda(beiraOndulacaoT(vBeiraOnda, bvPeso, bvFase, uBeiraTempo - 1.5, vBeiraViva.y) - bvMicro, vBeiraViva.x));
+          float c2 = smoothstep(-0.1, 0.02, dAguaBruta + beiraAnda(beiraOndulacaoT(vBeiraOnda, bvPeso, bvFase, uBeiraTempo - 3.0, vBeiraViva.y) - bvMicro, vBeiraViva.x));
+          float idade = mix(4.0, 1.5, smoothstep(0.15, 0.6, vMargemLaje));
+          bvRecem = max(c1 * max(0.0, 1.0 - 1.5 / idade), c2 * max(0.0, 1.0 - 3.0 / idade)) * (1.0 - c0);
         }
-        float seixo = texture2D(tDetalhe, vChaoXZ * 0.37 + vec2(0.29, 0.61)).r;
-        // Margem viva (A8b): praia na curva de dentro, barranco na de fora,
-        // musgo em volta da nascente (\`sim/mapa/hidrografia.MargemViva\`).
-        // L6 (B11): a curva vem por vértice e muda devagar ao longo do rio —
-        // sem ruído, o começo da praia era um corte reto de través na beira.
-        float curvaRec = vMargemViva.x + (rb1 - 0.5) * 0.35 + (seixo - 0.5) * 0.2;
-        float praia = smoothstep(0.1, 0.7, curvaRec);
-        float barranco = smoothstep(0.1, 0.7, -curvaRec);
-        float nascente = smoothstep(0.02, 0.6, vMargemViva.y);
         // N1 (revisão de naturalidade): a beira segue a ALTURA do chão acima da
         // água, não a distância horizontal — no barranco a faixa tem
         // centímetros, no plano é larga e recortada pelo próprio relevo.
@@ -435,7 +469,6 @@ const FRAGMENTO_CODIGO = `#include <map_fragment>
         // terra encharcada e escura até perto do fim dela (o desenho lê até 2 u da
         // água mais perto: as poças levam a faixa adiante). A lama da beira
         // continua em volta de cada poça. Sem musgo pintado (chão da beira).
-        float varzea = vMargemVarzea;
         float brejo = varzea * naBeira * (1.0 - smoothstep(1.2, 1.9, distTerra + (rb1 - 0.5) * 0.6));
         corBioma = mix(corBioma, corUmida * 0.8, brejo);
         // CB2 (operador: fronteiras sem suavização): na franja da lama a cor
@@ -492,13 +525,8 @@ const FRAGMENTO_CODIGO = `#include <map_fragment>
         // R5: laje de pedra — rocha lavada em placas com fendas, na parede
         // (com estratos horizontais) e numa faixa recortada rente à água;
         // mais escura onde a água molha. Toma o lugar da terra e da lama.
-        float laje = smoothstep(0.15, 0.6, vMargemLaje) * naBeira;
         float ingreme = 1.0 - smoothstep(0.55, 0.85, abs(nParede.y));
-        float fenda = 0.0, lajeT2 = 0.5;
         if (NO_QUADRADO(laje) > 0.0) {
-        float lajeT1 = texture2D(tDetalhe, vChaoXZ * 0.55 + vec2(0.17, 0.83)).r;
-        lajeT2 = texture2D(tDetalhe, vChaoXZ * 1.9 + vec2(0.61, 0.29)).r;
-        fenda = 1.0 - smoothstep(0.0, 0.05, abs(lajeT1 - 0.5));
         float estrato = 0.5 + 0.5 * cos((vChaoY + (lajeT1 - 0.5) * 0.15) * 3.14159 / 0.22);
         vec3 corLaje = mix(uLajeEscura, uLaje, 0.35 + 0.45 * lajeT2 + 0.2 * rb2) * luzBioma;
         corLaje *= (1.0 - 0.45 * fenda) * mix(1.0, 0.82 + 0.18 * estrato, ingreme);
@@ -510,12 +538,13 @@ const FRAGMENTO_CODIGO = `#include <map_fragment>
         float musgo = nascente * smoothstep(0.35, 0.6, rb1 * 0.5 + seixo * 0.5 + 0.15) *
           (1.0 - smoothstep(0.25, 0.6, distTerra + (rb2 - 0.5) * 0.2));
         corBioma = mix(corBioma, uMusgo * (0.8 + 0.4 * tomBioma) * luzBioma, musgo * naBeira);
+        // R7: o recém-molhado — a faixa que a ondulação acabou de descobrir.
+        corBioma *= 1.0 - 0.32 * bvRecem;
+        }
+        }
         // Leito (água A2): a água cristalina deixa ver o fundo, então sob ela
         // o chão vira cascalho e areia claros com manchas de limo; a cor e o
         // escurecer pela profundidade são da lâmina (absorção), não daqui.
-        // R7: o recém-molhado — a faixa que a ondulação acabou de descobrir.
-        corBioma *= 1.0 - 0.32 * bvRecem;
-        float dentroAgua = smoothstep(1.02, 1.22, vBeiraAgua + bvMedio / ${MARGEM_MAX.toFixed(1)} + (rb2 - 0.5) * 0.08);
         if (NO_QUADRADO(dentroAgua) > 0.0) {
         float limo = smoothstep(0.55, 0.72, rb1 * 0.6 + texture2D(tDetalhe, vChaoXZ * 0.09).r * 0.4);
         limo = max(limo, nascente * 0.8);
@@ -531,7 +560,6 @@ const FRAGMENTO_CODIGO = `#include <map_fragment>
         corBioma = mix(corBioma, corLeito, dentroAgua);
         }
         leitoMarca = mix(1.0, ${ALFA_LEITO.toFixed(2)}, step(0.5, dentroAgua));
-        }
         diffuseColor.rgb = corBioma;
       }`;
 
@@ -630,8 +658,10 @@ const TERRA_NA_TRILHA = [
   ],
   ['float batida = smoothstep(0.10, 0.55, sp.a) * uPegadaForca;', 'float batida = max(0.4 * terraTrilha, smoothstep(0.10, 0.55, sp.a) * uPegadaForca);'],
 ] as const;
-/** O que o código da cor (que vem antes) já calculou: a mancha quente e fria e o ruído largo do detalhe, a leitura de `BORDA_PADRAO.escala[0]`. */
+/** O que o código da cor (que vem antes) já calculou: o splat, a máscara de grama, a mancha quente e fria e o ruído largo do detalhe, a leitura de `BORDA_PADRAO.escala[0]`. */
 const JA_LIDOS = [
+  ['vec2 chaoUv = (vChaoXZ - uChaoOrigem) / max(uChaoTam, vec2(0.001));\n      vec4 sp = texture2D(tSplat, chaoUv);\n      float grao', 'float grao'],
+  ['float gramaBruta = texture2D(tMascaraGrama, chaoUv).r;\n      float grama', 'float grama'],
   ['float quenteChao = estiloQuente(vChaoXZ);\n      // O ruído da clareira', '// O ruído da clareira'],
   [`texture2D(tDetalhe, vChaoXZ * ${BORDA_PADRAO.escala[0]}).r`, 'rb1'],
 ] as const;
@@ -651,6 +681,11 @@ const CLAREIRA_NA_MONTANHA = [
 const PISADA_NA_MONTANHA = [
   'cor = mix(cor, corTerra, pisadoChao * (1.0 - grama) * (1.0 - trilhaNeve));',
   'cor = mix(cor, mix(corTerra, mtCascalho * mtLimpa * 0.74, noMonte), pisadoChao * (1.0 - grama) * (1.0 - trilhaNeve));',
+] as const;
+/** DS25: na montanha a pisada, a clareira e a trilha levam a cor do chão de lá (`mtCascalho`, `mtClareira`), também dentro da água: onde há uma delas, a terra se calcula. */
+const PISADA_NO_LEITO = [
+  'float terraAqui = 1.0 - dentroAgua;',
+  'float terraAqui = 1.0 - dentroAgua + noMonte * (step(0.1, sp.a) + gramaBruta + vTrilhaChao);',
 ] as const;
 /** O relevo das placas na luz: a normal inclina, o chão continua plano, e a neve o cobre. */
 const NORMAL_DA_LAJE = `#include <normal_fragment_begin>
@@ -700,6 +735,7 @@ function fragmentoDoChao(): string {
       vec3 mtQuedaCor = vec3(0.0);
       vec2 mtRelevo = vec2(0.0);
       vec3 mtClareira = vec3(0.0), mtCascalho = vec3(0.0), mtLimpa = vec3(1.0);`)
+    .replace(...PISADA_NO_LEITO)
     .replace(MARGEM_NA_MONTANHA[0], MARGEM_NA_MONTANHA[1])
     .replace('corBioma *= luzBioma;', ROCHA_MONTANHA);
 }

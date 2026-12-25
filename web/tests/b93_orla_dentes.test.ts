@@ -68,7 +68,7 @@ describe('B93: a orla não acaba em dentes', () => {
     const mat = new THREE.MeshLambertMaterial();
     comBiomasRelevo(mat);
     const fonte = compilar(mat).fragmentShader;
-    const conta = /float naBeira = ([^;]+);/.exec(fonte)?.[1];
+    const conta = /\bnaBeira = (step[^;]+);/.exec(fonte)?.[1];
     const contaPraia = /float praiaNaBeira = ([^;]+);/.exec(fonte)?.[1];
     expect(conta).toBeDefined();
     expect(contaPraia).toBeDefined();
@@ -88,7 +88,7 @@ describe('B93: a orla não acaba em dentes', () => {
     const smoothstep = (a: number, b: number, x: number): number => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
     const peso = new Function('step', 'smoothstep', 'vBeiraAgua', 'distTerra', 'rb2', `return ${conta};`) as (...a: unknown[]) => number;
     // B22: no banco de cascalho a grama só nasce no fim da praia; se a pintura acabar antes, sobra chão verde nu.
-    const praia = new Function('step', 'smoothstep', 'vBeiraAgua', 'distTerra', `return ${contaPraia};`) as (...a: unknown[]) => number;
+    const praia = new Function('step', 'smoothstep', 'vBeiraAgua', 'distBruta', `return ${contaPraia};`) as (...a: unknown[]) => number;
     const praiaEm = (d: number): number => praia(step, smoothstep, 1 - d / MARGEM_MAX, d);
     for (let d = 0; d <= meioDaPraia(1) - 0.1; d += 0.02) expect(praiaEm(d)).toBeGreaterThan(0.95);
     expect(praiaEm(meioDaPraia(1))).toBeGreaterThan(0.5);

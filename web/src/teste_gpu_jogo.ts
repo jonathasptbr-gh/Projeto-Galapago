@@ -79,7 +79,11 @@ export const PARTES_DO_CHAO: Readonly<Record<string, { rotulo: string; cortes: r
   },
   lama: { rotulo: 'o molhado da chuva e a lama da beira', cortes: [[/cor = mix\(cor, cor \* uUmidadeCor, [^;]+;/, ''], [/corBioma = mix\(corBioma, corMolhada, [^;]+;/, '']] },
   pedra: { rotulo: 'a pedra e o cascalho da montanha', cortes: [[/if \(NO_QUADRADO\(max\(noMonte, mtRocha\)\) > [\d.]+\)/, 'if (false)']] },
-  beira: { rotulo: 'a beira inteira (lama, praia, musgo e leito)', cortes: [[/if \(NO_QUADRADO\(vBeiraAgua\) > [\d.]+\)/, 'if (false)']] },
+  beira: {
+    rotulo: 'a beira inteira (lama, praia, musgo e leito)',
+    // O leito sai sem que a terra entre no lugar dele: senão a etapa mediria a troca de um pelo outro.
+    cortes: [[/bool haBeira = [^;]+;/, 'bool haBeira = false;'], [/float terraAqui = [^+;]+/, 'float terraAqui = 1.0 - smoothstep(1.02, 1.22, vBeiraAgua)']],
+  },
 };
 
 /** O fragmento do chão sem a parte. */
