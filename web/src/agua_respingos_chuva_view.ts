@@ -56,8 +56,8 @@ void main() {
     p += vec2(cos(rumo), sin(rumo)) * (${f(CFG.espalha)} * (0.4 + 0.6 * sorte) * cabe * vida);
     vec4 mvPosition = viewMatrix * vec4(p.x, agua.x + 0.01 + sobe * 4.0 * vida * (1.0 - vida), p.y, 1.0);
     gl_Position = projectionMatrix * mvPosition;
-    float tamanho = mix(${f(CFG.tamanho[0])}, ${f(CFG.tamanho[1])}, 1.0 - sorte);
-    gl_PointSize = clamp(tamanho * uAltura * projectionMatrix[1][1] * 0.5 / gl_Position.w, 2.0, max(2.0, uAltura * ${f(CFG.tamanho_max_tela)}));
+    float tamanho = mix(${f(CFG.tamanho[0])}, ${f(CFG.tamanho[1])}, pow(1.0 - sorte, 1.7));
+    gl_PointSize = clamp(tamanho * uAltura * projectionMatrix[1][1] * 0.5 / gl_Position.w, 1.0, max(2.0, uAltura * ${f(CFG.tamanho_max_tela)}));
     vAlfa = ${f(CFG.opacidade)} * (1.0 - 0.6 * vida * vida);
     #include <fog_vertex>
   }
@@ -68,7 +68,7 @@ uniform vec3 uLuz;
 varying float vAlfa;
 #include <fog_pars_fragment>
 void main() {
-  gl_FragColor = vec4(vec3(1.15, 1.26, 1.32) * uLuz, vAlfa);
+  gl_FragColor = vec4(vec3(0.90, 1.18, 1.33) * uLuz, vAlfa);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
   #include <fog_fragment>

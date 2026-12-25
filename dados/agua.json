@@ -2,5 +2,5 @@
  "_leia": "Água de grade (web/src/sim/agua.ts). Profundidades/chão em unidades da sim; vazão em unidades/s. `chuva` (A7d, web/src/sim/chuva_agua.ts): segundos para o solo encharcar/secar, fração máxima que escorre, cheia dos rios/lagos (A7e: quanto sobem no máximo e em quantos segundos sobem/baixam); teto da água de chuva guardada por célula de terra (× intensidade) e as poças rasas isoladas (fundura máxima, tamanho e limiar das manchas).",
  "campo": {"evaporacao": 0.0015, "subpasso_max": 0.05, "chuva_vazao": 0.004},
  "chuva": {"encharca_s": 60, "seca_s": 240, "escoa_max": 0.35, "teto": 0.012, "bolsao_max": 0.06, "bolsao_escala": 2.4, "bolsao_limiar": 0.64, "cheia_max": 0.15, "cheia_sobe_s": 90, "cheia_desce_s": 150},
- "respingos_chuva": {"por_area": 6, "expoente": 1.3, "gotas": 3, "margem": [0.15, 0.6], "dura_s": [0.26, 0.46], "salto": [0.05, 0.24], "espalha": 0.13, "tamanho": [0.026, 0.048], "tamanho_max_tela": 0.0034, "opacidade": 0.9}
+ "respingos_chuva": {"por_area": 12, "expoente": 1.3, "gotas": 3, "margem": [0.15, 0.6], "dura_s": [0.26, 0.46], "salto": [0.05, 0.24], "espalha": 0.13, "tamanho": [0.013, 0.043], "tamanho_max_tela": 0.0034, "opacidade": 0.72}
 }

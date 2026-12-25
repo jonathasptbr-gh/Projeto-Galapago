@@ -186,7 +186,7 @@ function conferir(v) {
     if (sobe > 0.1) r.noAlto++;
     r.pior = Math.max(r.pior, Math.abs(x / cw - c[0] / c[3]), Math.abs(y / cw - c[1] / c[3]));
     r.piorAlfa = Math.max(r.piorAlfa, Math.abs(alfa - CFG.opacidade * (1 - 0.6 * vida * vida)));
-    r.piorTamanho = Math.max(r.piorTamanho, 2 - tamanho);
+    r.piorTamanho = Math.max(r.piorTamanho, 1 - tamanho);
   }
   return r;
 }
@@ -213,7 +213,7 @@ test('RESPINGOS DA CHUVA: cada gota onde a regra manda, só na água, e nada sem
   expect(r.trocadas, 'gota fora da água, ou água sem a gota dela').toBe(0);
   expect(r.pior, 'distância da regra, em meia tela').toBeLessThan(0.002);
   expect(r.piorAlfa).toBeLessThan(0.02);
-  expect(r.piorTamanho, 'nenhuma gota menor que 2 px').toBeLessThanOrEqual(0);
+  expect(r.piorTamanho, 'nenhuma gota menor que 1 px').toBeLessThanOrEqual(0);
   expect(chovendo.px.pintados, 'gotas na imagem').toBeGreaterThan(300);
   expect(chovendo.px.mudaram, 'a imagem muda com o tempo').toBeGreaterThan(chovendo.px.pintados / 2);
   expect(chovendo.px.fora, 'pixels longe da água').toBe(0);
