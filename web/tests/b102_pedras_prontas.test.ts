@@ -1,6 +1,8 @@
 /** B102: as pedras da montanha que o Worker manda são as da conta direta, e quem as lê na thread principal não levanta rocha. */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
+import { DEFS_CENA } from '../src/sim/cenario_vivo';
+import { MARGEM_JANELA } from '../src/sim/mapa/gerenciador';
 import { LONGE_DO_RELEVO } from '../src/sim/mapa/relevo';
 import { MARGEM_PEDRAS, buffersDoEstatico, estaticoDaJanela } from '../src/sim/mapa/estatico_janela';
 import { gerarJanela } from '../src/sim/mapa/janela';
@@ -41,6 +43,11 @@ describe('B102 — as pedras prontas', () => {
     expect(comBloco).toBeGreaterThan(50);
     expect(encostados).toBeGreaterThan(0);
   }, 60_000);
+
+  it('a folga cobre o anel dos vivos com ela na margem da janela', () => {
+    const { raio_m, celula_m } = DEFS_CENA.manchas;
+    expect(MARGEM_PEDRAS - ALCANCE).toBeGreaterThanOrEqual(raio_m + celula_m - MARGEM_JANELA);
+  });
 
   it('a janela que só a folga leva à montanha vem sem as formas, e sem as pedras', () => {
     const semente = 42, m = primeiraMontanha(semente), x = Math.ceil((m.x + RAIO_MACICO) / 16) * 16, z = Math.round(m.z / 16) * 16 - 32;
