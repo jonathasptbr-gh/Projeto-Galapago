@@ -65,6 +65,8 @@ for (const { estacao, parte, etapas } of casos) test(`MAPA DE TESTES: cada etapa
     expect(r.etapas.filter((e) => e.falta || e.voltou !== 0), JSON.stringify(r.etapas)).toEqual([]);
     for (const e of r.etapas) if (e.mudou > 0 || e.menos > 0) semEfeito.delete(e.id);
   }
-  expect([...semEfeito]).toEqual([]);
+  // Na margem a cheia cobre o rio, e o espelho de plantas só serve a rio e lago: ali ele não pode mudar nem custar nada.
+  const semRio = estacao === 'margem' ? ['agua-espelho', 'agua-espelho-refeito'] : [];
+  expect([...semEfeito].sort()).toEqual(etapas.filter((id) => semRio.includes(id)).sort());
   expect(erros).toEqual([]);
 });

@@ -4,13 +4,13 @@ Estado: aberto
 Destino: fila OT do [roadmap](../../ROADMAP.md#agora); o que entrar vai ao [guia da água](../../guias/agua.md#reflexo).
 
 Em jogo vale a **C**: raio em meia resolução nos rios e lagos; nas poças e na cheia, o céu e o animal do jogador. A pergunta
-é se o reflexo de árvore, junco e bicho volta a toda a água. A **E** está pronta para medir no aparelho: etapas `agua-espelho`
-e `agua-espelho-refeito` do [TESTE DE GPU](../../guias/agua.md#opções-de-medição), só ali.
+é se o reflexo de árvore, junco e bicho volta. O operador viu a imagem da **E** e gostou, mas o protótipo saiu caro no
+aparelho. A versão enxuta, só para rios e lagos, espera a medida dele nas etapas `agua-espelho` e `agua-espelho-refeito` do
+[TESTE DE GPU](../../guias/agua.md#opções-de-medição).
 
 ## Para escolher
 
-**Recomendação: E, o espelho de plantas, medido no aparelho antes de entrar.** Se o tempo não couber, F. Se nenhum
-couber, a C fica: é a mais leve na chuva.
+**Recomendação: E enxuta, medida no aparelho antes de entrar.** Se o tempo não couber, a C fica.
 
 | versão | leituras por quadro, em milhões (na chuva / logo depois / lago) | o que mais custa | imagem |
 |---|---|---|---|
@@ -19,29 +19,29 @@ couber, a C fica: é a mais leve na chuva.
 | **E** espelho de plantas, 1/3 do lado, quadro sim, quadro não | 4,1 / 3,7 / 3,3 | 62 / 62 / 65 chamadas e 95 / 100 / 76 mil triângulos a cada redesenho | a mais inteira |
 | **F** espelho de pontos, 1 a cada 3 px | 3,3 / 3,0 / 2,8 | 125 mil pontos, cópia da profundidade e um passe no meio da cena | borda em quadradinhos |
 
-Contagem do ensaio, com nenúfares e sem o animal na C. São leituras, não tempo. A conta da E é um teto (não desconta o que uma folha esconde da outra) e já divide
+Contagem do ensaio, com a E do protótipo, com nenúfares e sem o animal na C. São leituras, não tempo. A conta da E é um teto (não desconta o que uma folha esconde da outra) e já divide
 o espelho por dois quadros. O A do lago deu 8,1 aqui e 6,1 na medição anterior; os outros números batem.
 
 ## A ideia que serve às duas
 
 **Um espelho só para todas as águas.** Na câmera ortográfica todos os raios são paralelos. Subir a água não muda o que ela
 reflete, só desloca a imagem na tela, na vertical. O alvo se desenha para o nível mais baixo da tela, e cada
-lâmina soma o deslocamento dela. Rio, lago, poça e cheia leem o mesmo alvo.
+lâmina soma o deslocamento dela. Todas leem o mesmo alvo.
 
 - **Uma leitura acha, outra acerta:** o alfa guarda a altura do que se reflete. A primeira leitura a estima, e a onda
   entorta a segunda nessa medida: o pé do junco quase não balança, e a copa balança mais.
 - **A grade do espelho fica presa ao mundo,** como a do mapa de sombra. Sem isso, um terço dos pixels do reflexo mudava a cada
   passo; com isso, menos de 1% (no A, 3%). A prova anda pixels inteiros, com a água e o vento parados.
 - **Quadro sim, quadro não:** enquanto a câmera só anda, o espelho de um quadro atrás cai no lugar exato: a 0,12 u por
-  quadro, mudam 0,2% dos pixels (1,5% na câmera próxima). O que atrasa é o que se mexe, e tudo ao girar:
-  - **Correndo dentro d'água**, o reflexo do próprio animal fica um passo atrás num quadro e no lugar no outro: treme.
-  - **Girando** 1° por quadro mudam de 2% a 8% dos pixels, na borda de copa e junco: o reflexo treme até o dedo parar.
+  quadro, mudam 0,2% dos pixels (1,5% na câmera próxima). Girando 1° por quadro mudariam de 2% a 8%: por isso, girando, ele
+  se refaz sempre. **Parado**, com o espelho três quadros atrás do vento, mudam 0,1% dos pixels: refaz-se um em quatro.
+- **O animal do jogador** ficaria um passo atrás, tremendo: sai do espelho e usa o passe próprio, refeito em todo quadro.
 - **Na câmera próxima** a conta deixa de ser exata entre níveis, e o espelho vale para o nível de referência. A imagem
   ganhou ali mais do que em qualquer outro lugar.
 
 ## E — espelho de plantas
 
-Antes da cena, como a sombra, as plantas, a faixa da beira, os bichos do cenário e a criatura se desenham de cabeça para baixo,
+Antes da cena, como a sombra, as plantas, a faixa da beira e os bichos do cenário se desenham de cabeça para baixo,
 com o mesmo vértice (vento incluído), a copa simples da sombra e uma luz só, sem ler sombra.
 
 - **Ganha:** reflete o que está fora da tela ou escondido; não precisa da cópia da profundidade nem de passe no meio da cena.
@@ -49,22 +49,23 @@ com o mesmo vértice (vento incluído), a copa simples da sombra e uma luz só, 
 - **Fica de fora o que boia** (nenúfar, vitória-régia): são planos demais para ter reflexo (operador).
 - **Na margem alagada**, com a força inteira, o salgueiro vira uma mancha verde que deixa de parecer água. Por isso a força
   cai com a altura do que se reflete, sem custo: 80% no pé e 40% na copa (escolha do operador).
-- **Risco:** o vértice. No mapa de sombra, as copas já pesaram ~5 ms no aparelho, quase tudo vértice. No chão de pedras, o
-  redesenho chegou a 178 mil triângulos. Alternar quadros também deixa um quadro mais pesado que o outro.
-- **Ainda dá para cortar:** só as plantas cujo reflexo cai em água na tela; as malhas de sombra por bloco, para menos chamadas.
-- **Por grupo**, a cada redesenho do espelho (chamadas / mil triângulos; a lista se muda em `espelho.reflete`):
+- **Protótipo no aparelho** (contra o reflexo do jogo; ganho positivo é mais barato): GPU, um quadro sim e um não,
+  pedras +2,6%, lago +0,8%, margem com cheia −19%; refeito em todo desenho, −7,7%, −4,9% e −27%. CPU: 3 a 4 ms por redesenho.
+- **O que a versão enxuta corta**, a cada redesenho (a imagem é a mesma: com e sem o corte, nenhum pixel muda):
 
-  | grupo | lago | margem com cheia | chão de pedras |
+  | | lago | chão de pedras | margem com cheia |
   |---|---|---|---|
-  | árvores | 21 / 33 | 23 / 52 | 12 / 34 |
-  | arbustos e plantas do chão | 18 / 12 | 19 / 18 | 25 / **129** |
-  | juncos, taboas e moita da beira | 20 / 16 | 21 / 20 | 14 / 8 |
-  | bichos | 1 / 7 | 1 / 5 | 1 / 5 |
-  | o animal | 4 / 2 | 4 / 2 | 4 / 2 |
-  | **tudo** | 64 / 71 | 68 / 98 | 56 / 178 |
+  | chamadas | 61 → 29 | 52 → 22 | 56 → 0 |
+  | mil triângulos | 68 → 67 | 176 → 72 | 93 → 0 |
+  | CPU no contêiner, andando (ms) | 3,1 → 0,4 | 2,6 → 0,3 | 4,7 → 0 |
+  | CPU no contêiner, girando (ms) | 3,5 → 1,5 | 2,9 → 1,0 | 5,2 → 0 |
 
-  Se pesar, o primeiro corte é o das plantas do chão: no chão de pedras são 72% dos triângulos, quase todos longe da água.
-- **Quebra:** o morro não tapa o reflexo do que está atrás dele, e a luz do reflexo é uma média, sem sombra. Noite e neve não foram vistas.
+  Na câmera próxima a folga da onda é maior e corta menos: lago 57 → 41 chamadas e 76 → 97 mil triângulos (sobe, para a onda
+  não abrir buraco na borda); pedras 51 → 29 e 190 → 139 mil.
+
+  A tesoura na área da água não poupa pixel nesses lugares: a água atravessa a tela.
+- **Ainda dá para cortar:** a cortina do salgueiro, inteira até na copa simples (~31 dos 67 mil triângulos do lago); afinar muda a imagem.
+- **Quebra:** o morro não tapa o reflexo do que está atrás dele, e a luz do reflexo é uma média, sem sombra. Neve não foi vista.
 
 ## F — espelho de pontos
 
@@ -108,6 +109,5 @@ profundidade escolhe o mais perto da água. Não achamos versão publicada disto
 ## Se a E for escolhida
 
 1. O operador mede no aparelho: lago, margem e chão de pedras, no MAPA DE TESTES.
-2. Levar o espelho para o jogo, com o corte do que não cai em água. Para não tremer: refeito em todo quadro enquanto a câmera
-   gira (custa o pior quadro, só ali), e o animal do jogador fora dele, pelo passe próprio que já se refaz sempre.
+2. Levar o espelho para o jogo como está, no ritmo de `espelho.cada`.
 3. Fica se couber na [meta de folga](../../../AGENTS.md#regras-do-produto); saem o passe do raio e a cópia da profundidade.

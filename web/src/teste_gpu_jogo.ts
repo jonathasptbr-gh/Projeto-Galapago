@@ -286,10 +286,13 @@ function etapasDaAgua(ctx: ContextoTesteGpu): EtapaGpu[] {
   /** Troca o reflexo do jogo pelo espelho de plantas, refeito a cada `cada` desenhos. */
   const comEspelho = (cada: number) => () => {
     const antes = espelho.cada, desfazer = trocarReflexoPeloEspelho(ctx.cena, ctx.pipeline);
-    espelho.cada = cada;
+    // O jogo está parado durante o teste: mede-se o ritmo de quem anda (um sim, um não) ou gira (todos, e a janela da água também).
+    espelho.cada = { girando: cada, andando: cada, parado: cada };
+    espelho.comoGirando = cada === 1;
     return () => {
       desfazer();
       espelho.cada = antes;
+      espelho.comoGirando = false;
     };
   };
   const todas: EtapaGpu[] = [
