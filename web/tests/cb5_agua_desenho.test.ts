@@ -108,7 +108,7 @@ describe('o recorte da câmera na cheia', () => {
 describe('os anéis de chuva na água', () => {
   it('só com pingo no ar, e sem salto quando a chuva entra', () => {
     for (const [nome, e] of Object.entries(climaJson.estados as Record<string, { precipitacao: number }>)) {
-      expect([nome, densidadeAneisChuva(e.precipitacao) > 0]).toEqual([nome, ['chuva', 'tempestade'].includes(nome)]);
+      expect([nome, densidadeAneisChuva(e.precipitacao) > 0]).toEqual([nome, ['garoa', 'chuva', 'tempestade'].includes(nome)]);
       if (e.precipitacao > 0.3) expect(densidadeAneisChuva(e.precipitacao)).toBeCloseTo(Math.min(1, 0.15 + 0.85 * e.precipitacao), 12);
     }
     let antes = 0;
