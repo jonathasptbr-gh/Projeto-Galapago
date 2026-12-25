@@ -9,7 +9,7 @@
  * o calor do aparelho). Quem executa é `mapa_testes_view.ts`.
  */
 import { percentilOrdenado } from './estatistica';
-import { noRelogioPleno, relogioDe, type NoRelogioPleno, type Potencial } from './potencial';
+import { estaCheio, noRelogioPleno, relogioDe, type NoRelogioPleno, type Potencial } from './potencial';
 import type { MomentoCena } from './revisao';
 
 /** O momento de uma estação: o da REVISÃO, com fogo em volta dela ou um enxame de vagalumes. */
@@ -55,6 +55,8 @@ export interface TemposEnsaio {
   aquecer_max_s: number;
   medir_s: number;
   medir_quadros: number;
+  /** Até quanto a GPU leva para chegar ao relógio cheio antes de cada amostra dela e de cada TESTE DE GPU (s). */
+  aquecer_gpu_s: number;
 }
 
 /** O TESTE DE GPU numa estação: as etapas, na ordem, até `teto_s` (sem ele, o `gpu_teto_s` da versão), em `blocos` ABBA (sem ele, os do teste). */
@@ -131,12 +133,16 @@ export function montarRoteiro(cfg: ConfigMapaTestes, versao: Versao): PassoMapa[
 
 /** Quanto o roteiro leva no aparelho (s): o que se mede, o teto das etapas e `CHEGADA_S` por teleporte. */
 export function duracaoPrevista(cfg: ConfigMapaTestes, versao: Versao): number {
-  return montarRoteiro(cfg, versao).reduce((s, p) => s + CHEGADA_S + p.tempos.aquecer_s
+  return montarRoteiro(cfg, versao).reduce((s, p) => s + CHEGADA_S + p.tempos.aquecer_s + (p.tipo === 'corrida' ? 0 : Math.min(AQUECER_GPU_S, p.tempos.aquecer_gpu_s))
     + (p.tipo === 'estacao' ? p.tempos.medir_s + AMOSTRA_GPU_S + MEDIDA_CPU_S : p.tipo === 'corrida' ? p.corrida.max_s : p.teto_s), 0);
 }
-/** A amostra da GPU no fim de cada estação: tantas rajadas (9 desenhos cada, e os 7 da carga fixa) e o que levam (s, estimado). */
+/** A amostra da GPU no fim de cada estação: tantas rajadas (9 desenhos cada, os 7 da carga fixa e os que seguram o relógio) e o que levam (s, estimado). */
 export const RAJADAS_GPU = 16;
-const AMOSTRA_GPU_S = 3.1;
+const AMOSTRA_GPU_S = 3.4;
+/** Até quantas, se o relógio cair no meio: as que saíram com ele baixo se refazem. */
+export const RAJADAS_GPU_MAX = 28;
+/** O que o aquecimento da GPU costuma levar (s, estimado); o teto é `aquecer_gpu_s`. */
+const AQUECER_GPU_S = 1.5;
 /** A CPU do desenho no fim de cada estação (`QUADROS_DA_CPU`): ~50 quadros da tela e 42 desenhos sem pausa (s, estimado). */
 const MEDIDA_CPU_S = 1.5;
 /** Teleporte (a janela chega lá em trocas), chunks e programas da cena, por passo (s; acertado pelos 432 s do completo no S24 Ultra). */
@@ -251,6 +257,48 @@ const FORA_DO_RITMO = 1.6;
 /** Fora do código do jogo: a espera pela GPU, o navegador e a coleta de memória. */
 export const FORA_DO_JOGO = 'desenho na GPU e navegador';
 
+const culpadoDe = (q: QuadroCorrida): string => (q.ms - q.trabalho_ms > q.trabalho_ms ? FORA_DO_JOGO : q.maior);
+
+/** Um quadro perdido de uma estação: quando, o trabalho dele e o do anterior, e o que ainda se montava. */
+export interface QuadroPerdido extends QuadroCorrida {
+  /** Desde o começo da medição (ms). */
+  t_ms: number;
+  trabalho_antes_ms: number;
+  fases: Record<string, number>;
+  /** Chunks por montar e a janela seguinte em preparo naquele instante. */
+  faltam_chunks: number;
+  preparo: string | null;
+}
+export interface PerdidosDaEstacao { perdidos: number; culpado: string | null; quadros: QuadroPerdido[] }
+/** Quadros perdidos guardados por estação; os outros só contam. */
+const PERDIDOS_MAX = 60;
+
+/**
+ * Os quadros perdidos do jogo normal de uma estação: os que passam de `ENGASGO_MS`, também onde todos passam.
+ * `detalhe` só é chamado neles.
+ */
+export class Perdidos {
+  private readonly quadros: QuadroPerdido[] = [];
+  private readonly vezes = new Map<string, number>();
+  private n = 0;
+  private t = 0;
+  private antes = 0;
+
+  quadro(q: QuadroCorrida, detalhe: () => Pick<QuadroPerdido, 'fases' | 'faltam_chunks' | 'preparo'>): void {
+    this.t += q.ms;
+    if (q.ms > ENGASGO_MS && ++this.n <= PERDIDOS_MAX) {
+      const d = detalhe(), msg = d.fases.msg_worker ?? 0, nome = culpadoDe(q), culpado = nome === FORA_DO_JOGO && msg * 2 >= q.ms - q.trabalho_ms ? 'msg_worker' : nome;
+      this.vezes.set(culpado, (this.vezes.get(culpado) ?? 0) + 1);
+      this.quadros.push({ t_ms: Math.round(this.t), ...q, ms: r1(q.ms), trabalho_ms: r1(q.trabalho_ms), trabalho_antes_ms: r1(this.antes), ...d });
+    }
+    this.antes = q.trabalho_ms;
+  }
+
+  resultado(): PerdidosDaEstacao {
+    return { perdidos: this.n, culpado: [...this.vezes].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null, quadros: this.quadros };
+  }
+}
+
 export interface EngasgosCorrida {
   limiar_ms: number;
   trocas: number;
@@ -274,7 +322,7 @@ export function engasgosDaCorrida(quadros: readonly QuadroCorrida[], trocas: rea
       const perto = trocas.reduce((m, t, k) => (Math.abs(t - i) < Math.abs(trocas[m] - i) ? k : m), 0);
       por[perto]++;
     }
-    const nome = q.ms - q.trabalho_ms > q.trabalho_ms ? FORA_DO_JOGO : q.maior, n = nomes.get(nome) ?? { nome, engasgos: 0, pior_ms: 0 };
+    const nome = culpadoDe(q), n = nomes.get(nome) ?? { nome, engasgos: 0, pior_ms: 0 };
     nomes.set(nome, { nome, engasgos: n.engasgos + 1, pior_ms: Math.max(n.pior_ms, r1(q.ms)) });
   });
   return {
@@ -301,13 +349,15 @@ export function referenciaPlena(refs: readonly { ms: number }[], carga: CargaDoT
 export interface NoRelogio {
   relogio: number | null;
   corrigido: NoRelogioPleno | null;
-  /** A GPU em unidades da carga fixa: compara duas rodadas sem depender do relógio de nenhuma. */
+  /** A medida saiu no relógio cheio? `null`: não se sabe. */
+  relogio_cheio: boolean | null;
+  /** A GPU em unidades da carga fixa: compara duas rodadas, mas só as medidas feitas em relógios parecidos. */
   gpu_em_cargas: number | null;
 }
 export function noRelogio(m: { potencial: Potencial | null; carga_ms: number | null }, plena: number | null): NoRelogio {
   const relogio = relogioDe(m.carga_ms, plena), gpu = m.potencial?.gpu_ms;
   return {
-    relogio: relogio === null ? null : Number(relogio.toFixed(3)), corrigido: m.potencial && noRelogioPleno(m.potencial, relogio),
+    relogio: relogio === null ? null : Number(relogio.toFixed(3)), relogio_cheio: relogio === null ? null : estaCheio(m.carga_ms, plena), corrigido: m.potencial && noRelogioPleno(m.potencial, relogio),
     gpu_em_cargas: gpu && m.carga_ms ? Number((gpu / m.carga_ms).toFixed(2)) : null,
   };
 }

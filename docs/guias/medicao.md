@@ -49,8 +49,7 @@ A lista de etapas é `etapasDoJogo` ([`teste_gpu_jogo.ts`](../../web/src/teste_g
 - **Restauração:** cada etapa devolve o seu desfazer e a base é conferida no fim. Fim, cancelar, fechar o painel, tocar outra opção, girar a tela, app no fundo, contexto perdido e erro passam pelo mesmo caminho.
 - **Ler o resultado:** a **faixa** dá as diferenças bloco a bloco, sem as piores de cada ponta (`aparaDaFaixa`: mais blocos, mais saem); cruzando o zero é **não conclusivo**, como diferença de até 0,05 ms. Etapa que desliga uma otimização e deixa o quadro mais lento diz quanto ela poupa.
 - **Sinal:** no registro, `dif_ms` é referência − etapa: positivo é o custo do que a etapa tira, negativo é o que a otimização desligada poupa. A tabela do painel mostra a diferença e a faixa com o sinal trocado (quanto o quadro muda).
-
-**Etapa nova:** `id`, rótulo e `aplicar`, que devolve o desfazer de tudo o que mexeu. Chave que ela troca entra em `CHAVES_OTIM`; categoria inteira se esconde por `categoriaDe`.
+- **Etapa nova:** `id`, rótulo e `aplicar`, que devolve o desfazer de tudo o que mexeu. Chave que ela troca entra em `CHAVES_OTIM`; categoria inteira se esconde por `categoriaDe`.
 Etapa que esconde flora ou a tira da sombra vai dentro de `semBlocos`: os blocos de sombra continuariam a projetá-la. O contraste da criatura é cor pintada no material dela: a etapa `lobo` o mede junto.
 As `chao-sem-*` cortam o texto do shader pronto (`PARTES_DO_CHAO`; `ds17_etapas.test.ts` reprova o corte que sumiu dele). O programa que a etapa muda compila no aquecimento. O e2e lê a lista do jogo: etapa nova não mexe nele.
 
@@ -62,16 +61,18 @@ Arquivos: `mapa_testes_view.ts`, `resultado_mapa_testes.ts`, `carga_gpu.ts`, `me
 
 Dados: `mapa_testes.json`
 
-**MAPA DE TESTES (≈9 MIN)** mede o jogo sempre nos piores lugares do mundo e diz onde ele pesa e por quê. O **RÁPIDO (≈2 MIN)** vai só aos 3 piores. O TESTE DE GPU sozinho depende de onde o animal está.
+**MAPA DE TESTES (~10 min)** mede o jogo sempre nos piores lugares do mundo e diz onde ele pesa e por quê. O **RÁPIDO (~2,5 min)** vai só aos 3 piores. O TESTE DE GPU sozinho depende de onde o animal está.
 
-- **Mundo de ensaio:** o botão grava o save, guarda na aba o endereço de volta e recarrega com `?ensaio=1`: semente do JSON, sem tela de abertura, sem ler vida nem edições, e o [armazenamento](web.md#preferências-e-save) não grava nada.
+- **Mundo de ensaio** (vida protegida, relógio a 1×, câmera automática desligada): o botão grava o save, guarda na aba o endereço de volta e recarrega com `?ensaio=1`: semente do JSON, sem tela de abertura, sem ler vida nem edições, e o [armazenamento](web.md#preferências-e-save) não grava nada.
 - **Configuração fixa:** o SUB-BOSQUE e as `opcoes` do JSON (as que estão para virar padrão); o resto fica no padrão do código, e escolha visual do jogador não entra. A qualidade é a do jogador. Tudo vai em `configuracao`.
 - **Estação** é um lugar com um momento: clima, mês, hora, zoom, cheia, poça, fogo ou vagalumes. Uma é leve de propósito, a referência.
 - **Cena conferida:** a medida espera a janela em volta dela e os programas (com teto). O resultado avisa `cena errada` quando ela não está no ponto, a cena não carregou, falta o que ela pede (fogo, poça, vagalumes, cheia) ou o pior quadro fica abaixo do `esperado`, em chamadas ou triângulos.
 - **FPS potencial** é o número principal: 1000 / o maior entre a CPU (trabalho do quadro) e a GPU. A **folga** é o que sobra dos 16,7 ms.
 - **GPU em rajada:** (5 desenhos seguidos − 1 desenho) / 4, metade refazendo a sombra (`redesenho_ms`). Vale a fração `sombra_refeita`, contada no jogo. Um desenho só é latência (`latencia_gpu_ms`): soma envio, sincronização e relógio baixo; é assim a `gpu_ms` do jogo comum.
-- **Relógio da GPU:** o do celular varia quase 2 vezes sozinho. Junto de cada medida, e nas duas pontas de cada TESTE DE GPU do roteiro, vai a **carga fixa** (`carga_gpu.ts`): o mesmo desenho em toda versão, fora da cena. O `relogio` é a carga no pleno (a 2ª menor da rodada) sobre a do momento.
-- **FPS corrigido** (`corrigido`) é o potencial no relógio pleno, ao lado do cru; a cor segue o cru. A CPU não se corrige; cena presa na memória sai otimista com o relógio baixo. Entre duas rodadas, compare `gpu_em_cargas`, que não depende do pleno.
+- **Relógio da GPU:** o do celular varia quase 2 vezes sozinho. Junto de cada medida, e nas duas pontas de cada TESTE DE GPU do roteiro, vai a **carga fixa** (`carga_gpu.ts`): o mesmo desenho em toda versão, fora da cena. O `relogio` é a carga no pleno (das menores da rodada) sobre a do momento.
+- **Relógio cheio:** segurando 60, a GPU cai a menos de metade. O jogo normal da estação roda assim; só depois a carga fixa leva a GPU ao cheio (`AquecedorGpu`, teto `aquecer_gpu_s`), e a rajada com ele baixo se refaz. No TESTE DE GPU também, antes dele. `relogio_cheio: false`: não chegou lá.
+- **Quadros perdidos** (`perdidos`): os do jogo normal acima de 25 ms, com o instante, as fases, o trabalho do quadro anterior e o que faltava montar. `relogio_jogo`: o relógio num relance ao chegar e logo depois.
+- **FPS corrigido** (`corrigido`) é o potencial no relógio pleno, ao lado do cru; a cor segue o cru. A CPU não se corrige. Entre duas rodadas, compare `gpu_em_cargas`, só com `relogio_cheio` e `carga_plena_ms` parecida nas duas: relógio baixo dá menos cargas, e o cheio é o melhor da rodada.
 - **Trava** (`deAcordoComATela`): o potencial nunca fica abaixo do FPS da tela nem, onde ela caiu, acima de 60. Segurou 60 com medida mais de 10% pior, ou sem GPU: MEDIDA INCERTA, em cinza. `medido_fps` guarda o cru.
 - **Cores:** verde na meta do [contrato](../../AGENTS.md) (75 nos piores lugares, 90 no leve), vermelho abaixo de 66, amarelo no meio.
 - **CPU do desenho** (`cpu_desenho`, só no JSON e só no mapa): `jogo` reparte a fase `render` em `ETAPAS_DO_DESENHO`. No fim da estação o jogo para, e o mesmo quadro, com a sombra refeita, se desenha no ritmo da tela e sem pausa, com o GL normal e com ele vazio (a tela congela).
@@ -79,8 +80,7 @@ Dados: `mapa_testes.json`
 - **Roteiro:** as estações, a corrida pela montanha, o TESTE DE GPU em 7 estações (etapas do JSON, até o teto; as que sobram vão em `nao_medidas`) e a primeira de novo: o que o `medido_fps` perdeu é o **calor**, salvo relógio mais baixo no começo (a tela avisa). A primeira descansa `descanso_s`.
 - **Engasgo** na corrida é o quadro acima de 25 ms e de 1,6 vez a mediana; cada um vai para a troca de janela mais perto, com a parte do trabalho que mais pesou nele. Quando a maior parte do intervalo passa fora do laço, ele sai como desenho na GPU e navegador.
 - **Resultado:** tela na volta, da menor folga à maior: quem limita, CPU, GPU, FPS na tela, as 5 etapas mais caras (no relógio pleno), as não conclusivas, o calor e os engasgos. **COPIAR** (ou **BAIXAR**, em arquivo) leva tudo; VER O ÚLTIMO RESULTADO reabre enquanto a aba viver.
-- A tela fica acesa onde o navegador deixa, e o painel pede para tirar do carregador. Nenhum navegador diz se a economia de energia está ligada: `energia` traz o ritmo da tela (`tela_hz`). A vida fica protegida (`amparar`), o relógio a 1× e a câmera automática desligada.
-- Cancelar ou o app no fundo volta ao save do jogador com o que já se mediu. Se o ensaio não abrir, a tela de erro tem VOLTAR AO SEU JOGO.
+- A tela fica acesa onde o navegador deixa. Nenhum diz se a economia de energia está ligada: `energia` traz o ritmo da tela (`tela_hz`). Cancelar ou o app no fundo volta ao save do jogador com o que já se mediu. Se o ensaio não abrir, a tela de erro tem VOLTAR AO SEU JOGO.
 
 ### Trocar uma estação
 

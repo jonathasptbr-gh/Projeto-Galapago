@@ -15,7 +15,7 @@ export interface SecaoResultado { titulo: string; linhas: string[]; cores?: Cor[
 const TINTA: Record<Cor, string> = { verde: '#6fe09a', amarelo: '#ffd166', vermelho: '#ff7b6b', incerto: '#9fb0b8' };
 
 export function linhasDoResultado(r: ResultadoMapa): SecaoResultado[] {
-  const lista = r.do_pior_ao_melhor as { estacao: string; rotulo: string; potencial: Potencial; cor: Cor; fps: number; fps_1pc: number; aviso: string | null; relogio?: number | null; corrigido?: NoRelogioPleno | null }[];
+  const lista = r.do_pior_ao_melhor as { estacao: string; rotulo: string; potencial: Potencial; cor: Cor; fps: number; fps_1pc: number; aviso: string | null; relogio?: number | null; relogio_cheio?: boolean | null; perdidos?: { perdidos: number; culpado: string | null } | null; corrigido?: NoRelogioPleno | null }[];
   const nome = (id: string): string => lista.find((l) => l.estacao === id)?.rotulo ?? id;
   const caras = r.mais_caras as CustoMedido[], calor = r.calor as { frio: number; quente: number; queda_pct: number; incerto?: boolean; relogio?: [number, number] | null; corrigido?: [number, number] | null } | null;
   const c = r.corrida as (EngasgosCorrida & { s: number; aviso: string | null }) | null, energia = r.energia as { carregando?: boolean } | null;
@@ -28,11 +28,13 @@ export function linhasDoResultado(r: ResultadoMapa): SecaoResultado[] {
         : `${i + 1}. ${l.rotulo}: ${n(p.fps, 0)} (${n(p.fps_5pc, 0)}) · folga ${n(p.folga_pct, 0)}%${p.contradiz ? `\n   a tela ${p.contradiz === 'caiu' ? 'caiu de 60' : 'deu mais'}, e ${cru}` : ''}`)
         + `\n   limita: ${p.gargalo} · CPU ${n(p.cpu_ms)}${gpu} ms · na tela ${n(l.fps, 0)} FPS (1% pior ${n(l.fps_1pc, 0)})`
         + (l.relogio && l.corrigido ? `\n   relógio da GPU a ${porcento(l.relogio)}: no pleno, ${n(l.corrigido.fps, 0)} FPS (GPU ${n(l.corrigido.gpu_ms)} ms)` : '')
+        + (l.relogio_cheio === false ? '\n   ⚠ a GPU não chegou ao relógio cheio: não compare a GPU daqui com a de outra rodada' : '')
+        + (l.perdidos?.perdidos ? `\n   quadros perdidos: ${l.perdidos.perdidos} (mais por ${l.perdidos.culpado})` : '')
         + (l.aviso ? `\n   ⚠ cena errada: ${l.aviso}` : '');
     }) : ['nenhum lugar foi medido'],
     cores: lista.map((l) => l.cor),
   }];
-  const gpu = (r.gpu as { estacao: string; aviso: string | null; estado?: string; motivo?: string | null; nao_medidas?: string[]; resultado?: { etapas?: EtapaMedida[] } | null }[] | undefined) ?? [];
+  const gpu = (r.gpu as { estacao: string; aviso: string | null; estado?: string; motivo?: string | null; nao_medidas?: string[]; relogio_cheio?: boolean | null; resultado?: { etapas?: EtapaMedida[] } | null }[] | undefined) ?? [];
   const duvida = gpu.map((g) => ({ g, etapas: (g.resultado?.etapas ?? []).filter(naoConclui) })).filter((x) => x.etapas.length);
   if (gpu.length) {
     s.push({
@@ -40,6 +42,7 @@ export function linhasDoResultado(r: ResultadoMapa): SecaoResultado[] {
       linhas: [...(caras.length ? caras.map((e, i) => `${i + 1}. ${e.rotulo}: ${n(e.ms)} ms${e.por_redesenho_ms === undefined ? '' : ` por quadro em média (${n(e.por_redesenho_ms)} por redesenho)`} em ${nome(e.estacao)}${e.cru_ms === undefined || n(e.cru_ms) === n(e.ms) ? '' : ` (medido: ${n(e.cru_ms)})`}`) : ['nenhuma parte foi medida']),
         ...gpu.filter((g) => g.aviso).map((g) => `⚠ cena errada em ${nome(g.estacao)}: ${g.aviso}`),
         ...gpu.filter((g) => g.estado === 'interrompido').map((g) => `⚠ teste parado no meio em ${nome(g.estacao)}: ${g.motivo}`),
+        ...gpu.filter((g) => g.relogio_cheio === false).map((g) => `⚠ a GPU não ficou no relógio cheio em ${nome(g.estacao)}`),
         ...duvida.map(({ g, etapas }) => `não conclusivo em ${nome(g.estacao)}: ${etapas.map((e) => e.rotulo).join(', ')}`),
         ...gpu.filter((g) => g.nao_medidas?.length).map((g) => `não deu tempo em ${nome(g.estacao)}: ${g.nao_medidas!.join(', ')}`)],
     });

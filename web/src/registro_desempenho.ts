@@ -850,6 +850,12 @@ export class RegistroDesempenho {
     return { trabalho_ms: q[X.trabalho], maior: doJob ? `montagem: ${String(pico.job)}` : FASES[f], maior_ms: arred(doJob ? q[X.picoMs] : q[f]) };
   }
 
+  /** Antes do `iniciarQuadro`: as fases e etapas que pesaram no último quadro fechado (ms) e o que veio depois dele, a mensagem do Worker e as coletas grandes. */
+  fasesDoQuadro(): Record<string, number> {
+    const { msg_worker: _, ...fases } = fasesNaoNulas(this.atual, 0, 0.1);
+    return { ...fases, ...(this.msgPendente >= 0.1 ? { msg_worker: arred(this.msgPendente) } : {}), ...(this.gcPendente ? { gc_grande: this.gcPendente } : {}) };
+  }
+
   /** A fase `render` (ms) do último quadro fechado. */
   get renderMs(): number {
     return this.atual[F.render];
