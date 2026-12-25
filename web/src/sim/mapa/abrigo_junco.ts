@@ -25,8 +25,8 @@ import { aguaComBordaEm, alturaProcedural } from './relevo';
 export const FAIXA_JUNCO = {
   /** Passo da grade da faixa (u); múltiplo de 0,5 para cair na memória de `aguaEm`. */
   passo: 0.5,
-  /** Até onde a malha cobre (u da touceira): folga acima da largura. */
-  alcance: 2,
+  /** Até onde se procura o pé (u): a largura e a diagonal de uma célula, para o triângulo da borda saber as três distâncias. */
+  alcance: 1.25,
   /**
    * Largura da faixa (u da touceira até a escuridão sumir). R41 (operador,
    * 2026-12-22): 0,5 u (era 0,9): a sombra fica entre as hastes e quase não
@@ -208,7 +208,7 @@ export function aguaCobre(chao: number, nivel: number): number {
 /**
  * A malha da faixa do quadrado [x0, x0+lado]²: triângulos soltos,
  * `FLOATS_FAIXA` por vértice (x, y, z, d, água, coluna). Só as células com
- * algum vértice perto de junco E com água; `undefined` sem nenhuma. O y é o
+ * algum vértice perto de junco E com água, e só os triângulos que a cor alcança (P7); `undefined` sem nenhuma. O y é o
  * nível da água (+ `sobreAgua`); no seco, o nível do pé mais perto (a água 0
  * apaga a faixa ali e o chão por cima a esconde). B59: com `chaoSeco`, os
  * triângulos que só a cheia alcança vêm no fim (`verticesSemCheia`).
@@ -253,30 +253,27 @@ export function faixaDoJunco(
   }
   if (!algum) return undefined;
   const tri: number[] = [];
-  const poe = (v: number, y: number): void => {
-    const o = v * FLOATS_FAIXA;
-    tri.push(vx[o], Number.isFinite(vx[o + 1]) ? vx[o + 1] : y, vx[o + 2], vx[o + 3], vx[o + 4], vx[o + 5]);
-  };
+  const poe = (v: number): void => { tri.push(...vx.subarray(v * FLOATS_FAIXA, (v + 1) * FLOATS_FAIXA)); };
   // Os da cheia (2) ficam depois de todos os de sempre (1).
   for (const vez of [1, 2]) for (let k = 0; k < n; k++) {
     for (let i = 0; i < n; i++) {
       const a = k * (n + 1) + i, b = a + 1, c = a + n + 1, d = c + 1;
-      const usa = (...vs: number[]): boolean => (vs.some((v) => util[v] === 1) ? 1 : vs.some((v) => util[v]) ? 2 : 0) === vez;
-      // O vértice sem pé perto (d = alcance, água 0) herda o y da célula.
-      let y = Number.NaN;
-      for (const v of [a, b, c, d]) if (vez === 1 ? util[v] === 1 : util[v]) { y = vx[v * FLOATS_FAIXA + 1]; break; }
+      // P7: com os três vértices além da largura, o triângulo inteiro multiplicaria a cor por 1. O que fica tem um vértice
+      // dentro dela, e os outros dois, a uma diagonal dele, cabem no alcance: todos têm pé e nível.
+      const usa = (...vs: number[]): boolean => (vs.some((v) => util[v] === 1) ? 1 : vs.some((v) => util[v]) ? 2 : 0) === vez &&
+        vs.some((v) => vx[v * FLOATS_FAIXA + 3] < F.largura);
       // Cada triângulo só com algum vértice útil (o outro fica de fora).
-      if (usa(a, c, b)) for (const v of [a, c, b]) poe(v, y);
-      if (usa(b, c, d)) for (const v of [b, c, d]) poe(v, y);
+      if (usa(a, c, b)) [a, c, b].forEach(poe);
+      if (usa(b, c, d)) [b, c, d].forEach(poe);
     }
   }
-  return Float32Array.from(tri);
+  return tri.length ? Float32Array.from(tri) : undefined;
 }
 
 /** B59: quantos vértices da malha vêm antes dos triângulos que só a cheia alcança (nenhum vértice com água perto do junco). */
 export function verticesSemCheia(faixa: Float32Array): number {
   const F = FLOATS_FAIXA;
-  const comAgua = (o: number): boolean => faixa[o + 4] > 0 && faixa[o + 3] < FAIXA_JUNCO.alcance;
+  const comAgua = (o: number): boolean => faixa[o + 4] > 0;
   let o = 0;
   while (o < faixa.length && (comAgua(o) || comAgua(o + F) || comAgua(o + 2 * F))) o += 3 * F;
   return o / F;

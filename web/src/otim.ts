@@ -205,13 +205,6 @@ export const OTIM = {
    * amostra, como a grama (D-L5).
    */
   copaSombraCincoAmostras: true,
-  /**
-   * AC16 [medição] [decisão: Poças refletindo só o céu]: a lâmina das poças e da cheia (a da chuva, que cobre o
-   * chão todo) marcha o raio do reflexo por tela como lagos e rios (o de
-   * hoje). Só o TESTE DE GPU desliga (etapa `agua-pocas-so-ceu`): as poças
-   * refletem só o céu pintado.
-   */
-  aguaPocasComRaio: true,
   // --- Passe final ---
   /**
    * AC4: nitidez (RCAS do FSR 1) dentro do passe final, contra o amolecido da

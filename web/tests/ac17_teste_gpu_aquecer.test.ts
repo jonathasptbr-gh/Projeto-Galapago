@@ -73,8 +73,8 @@ describe('AC17 — TESTE DE GPU aquece os programas antes de medir', () => {
 
   it('bloco sem descarte (o e2e): o quadro medido com o programa compilando sai e o bloco volta a aquecer', () => {
     const t = new TesteGpu({ ...RAPIDO, intercalado: { blocos: 2, quadros: 1, descartar: 0 } });
-    t.iniciar([etapa('agua-pocas-so-ceu'), etapa('sombra')], 0);
-    rodar(t, (id) => (id === 'agua-pocas-so-ceu' ? 3 : 0));
+    t.iniciar([etapa('agua-sem-pocas'), etapa('sombra')], 0);
+    rodar(t, (id) => (id === 'agua-sem-pocas' ? 3 : 0));
     expect(t.estado).toBe('fim');
     expect(t.resultado!.etapas.map((e) => e.ms)).toEqual([50, 50]);
     expect(t.erros).toEqual([]);

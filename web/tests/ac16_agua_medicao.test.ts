@@ -1,84 +1,20 @@
 /**
- * AC16 — chave de medição da água (`agua_medicao`). No padrão, nenhum define
- * entra e a chave de programa não muda; ela tira só o seu trecho, e a troca
- * recompila no próximo desenho. A cáustica é uma só, a de textura. As etapas novas do TESTE DE GPU
- * existem só no perfil que desenha a parte medida.
+ * AC16 — a água no TESTE DE GPU e a cáustica, que é uma só, a de textura. As
+ * etapas existem só no perfil e na cena que desenham a parte medida.
  */
 import { createHash } from 'node:crypto';
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { atualizarFluidezAgua, configurarQualidadeAgua, copiarFundoAgua, materialAguaRasa } from '../src/agua_relevo_view';
+import { atualizarFluidezAgua, configurarQualidadeAgua, copiarFundoAgua, definirPesoCheia, materialAguaRasa } from '../src/agua_relevo_view';
 import { TESTES_LIGA_DESLIGA } from '../src/testes_versao';
 import { CAUSTICA_LADO, pixelsCaustica, texturaDaCaustica } from '../src/agua_caustica';
-import { definesDaAgua, estadoChavesDaAgua } from '../src/agua_medicao';
-import { OTIM } from '../src/otim';
 import { PERFIS } from '../src/qualidade';
 import { etapasDoJogo, type ContextoTesteGpu } from '../src/teste_gpu_jogo';
-import { compilar, quadro } from './apoio/shader';
+import { compilar } from './apoio/shader';
 
-/** O fragmento com os #if resolvidos pelos defines do começo (só os nossos). */
-function resolver(frag: string): string {
-  const defs = new Set([...frag.matchAll(/^#define (AGUA_[A-Z0-9_]+)$/gm)].map((m) => m[1]).filter((d) => /SEM_RAIO/.test(d)));
-  const nossos = /AGUA_SEM_RAIO/;
-  const saida: string[] = [];
-  const pilha: { nosso: boolean; vale: boolean; ja: boolean }[] = [];
-  const ativo = (): boolean => pilha.every((p) => !p.nosso || p.vale);
-  const avaliar = (cond: string): boolean =>
-    cond.split('||').some((parte) => {
-      const m = /defined\((\w+)\)/.exec(parte) ?? /^\s*(\w+)\s*$/.exec(parte);
-      return !!m && defs.has(m[1]);
-    });
-  for (const linha of frag.split('\n')) {
-    const t = linha.trim();
-    let m: RegExpExecArray | null;
-    if ((m = /^#ifdef (\w+)/.exec(t)) || (m = /^#if (.+)/.exec(t))) {
-      const cond = m[1];
-      const nosso = nossos.test(cond);
-      const vale = nosso ? avaliar(t.startsWith('#ifdef') ? cond : cond) : true;
-      pilha.push({ nosso, vale, ja: vale });
-      if (!nosso) saida.push(linha);
-      continue;
-    }
-    if ((m = /^#elif (.+)/.exec(t))) {
-      const p = pilha[pilha.length - 1];
-      if (p.nosso) {
-        p.vale = !p.ja && avaliar(m[1]);
-        p.ja ||= p.vale;
-        continue;
-      }
-    }
-    if (t === '#else') {
-      const p = pilha[pilha.length - 1];
-      if (p.nosso) {
-        p.vale = !p.ja;
-        p.ja = true;
-        continue;
-      }
-    }
-    if (t === '#endif') {
-      const p = pilha.pop();
-      if (p?.nosso) continue;
-    }
-    if (ativo()) saida.push(linha);
-  }
-  return saida.join('\n');
-}
-
-afterEach(() => {
-  OTIM.aguaPocasComRaio = true;
-});
-
-describe('AC16 — chaves de medição da água', () => {
-  it('nascem no padrão de hoje e não mudam a chave de programa', () => {
-    expect(OTIM.aguaPocasComRaio).toBe(true);
-    expect(estadoChavesDaAgua()).toBe('');
-    expect(definesDaAgua()).toBe('\n');
-    const m = materialAguaRasa(undefined, { fixa: true });
-    expect(m.customProgramCacheKey()).not.toContain('ac16');
-  });
-
-  it('no padrão, o fragmento resolvido tem o desfoque e só a cáustica de textura', () => {
-    const f = resolver(compilar(materialAguaRasa()).fragmentShader);
+describe('AC16 — a cáustica e as etapas da água', () => {
+  it('o fragmento tem o desfoque e só a cáustica de textura', () => {
+    const f = compilar(materialAguaRasa(undefined, { fixa: true })).fragmentShader;
     for (const fora of ['rB45', 'uAguaR8', 'aguaObstaculoB45', 'aguaEsteiraV', 'aguaFervuraB45', 'uAguaCriaV', 'AGUA_R8_B45']) expect(f).not.toContain(fora);
     expect(f).toContain('uniform sampler2D tAguaCaustica;');
     expect(f).toContain('float causticaRede = min(1.0, min(k1, k2) * 1.5);');
@@ -93,32 +29,6 @@ describe('AC16 — chaves de medição da água', () => {
       expect(sh.uniforms.tAguaCaustica.value).toBe(texturaDaCaustica());
       expect(sh.fragmentShader).not.toContain('AGUA_CAUSTICA');
     }
-  });
-
-  it('poças só com o céu: só a lâmina das poças perde o raio; a de lagos e rios fica', () => {
-    expect(resolver(compilar(materialAguaRasa()).fragmentShader)).toContain('if (uAguaRefPassos > 0.5) {');
-    OTIM.aguaPocasComRaio = false;
-    const poca = materialAguaRasa();
-    const fixa = materialAguaRasa(undefined, { fixa: true });
-    expect(resolver(compilar(poca).fragmentShader)).not.toContain('if (uAguaRefPassos > 0.5) {');
-    expect(resolver(compilar(fixa).fragmentShader)).toContain('if (uAguaRefPassos > 0.5) {');
-    expect(poca.customProgramCacheKey()).toContain('|ac16:');
-    expect(fixa.customProgramCacheKey()).not.toContain('ac16');
-  });
-
-  it('trocar a chave recompila no próximo desenho e a chave de programa acompanha', () => {
-    const m = materialAguaRasa();
-    const v0 = m.version;
-    quadro(m);
-    expect(m.version).toBe(v0);
-    OTIM.aguaPocasComRaio = false;
-    quadro(m);
-    expect(m.version).toBe(v0 + 1);
-    expect(m.customProgramCacheKey()).toContain('|ac16:');
-    OTIM.aguaPocasComRaio = true;
-    quadro(m);
-    expect(m.version).toBe(v0 + 2);
-    expect(m.customProgramCacheKey()).not.toContain('ac16');
   });
 
   it('a rede da cáustica repete sem emenda e tem linhas claras finas', () => {
@@ -172,17 +82,26 @@ describe('AC16 — chaves de medição da água', () => {
         return [];
       }
     };
-    // Céu limpo, sem poças: o reflexo, a refração e a cópia da cena que os dois leem.
-    expect(ids(PERFIS.alta)).toEqual(['agua-reflexo-ceu', 'agua-sem-refracao', 'agua-copia']);
+    // Sem rio nem lago na cena, ninguém anda o raio: ficam a refração e a cópia da cena.
+    expect(ids(PERFIS.alta)).toEqual(['agua-sem-refracao', 'agua-copia']);
+    // Céu limpo, com um lago: entram também o reflexo e o passe do raio.
+    const lago = new THREE.Mesh(new THREE.BufferGeometry(), materialAguaRasa(undefined, { fixa: true }));
+    cena.add(lago);
+    expect(ids(PERFIS.alta)).toEqual(['agua-reflexo-ceu', 'agua-sem-refracao', 'agua-copia', 'agua-raio']);
     expect(ids(PERFIS.media)).toEqual([]);
     expect(ids(PERFIS.baixa)).toEqual([]);
     // Chovendo, com a lâmina das poças na tela: as das poças entram.
     const pocas = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial());
     pocas.name = 'pocas_relevo';
     cena = new THREE.Scene();
-    cena.add(pocas);
+    cena.add(pocas, lago);
     atualizarFluidezAgua({ chuva: 1, criatura: null, obstaculos: [] });
-    expect(ids(PERFIS.alta)).toEqual(['agua-sem-pocas', 'agua-pocas-so-ceu', 'agua-reflexo-ceu', 'agua-sem-refracao', 'agua-copia']);
+    expect(ids(PERFIS.alta)).toEqual(['agua-sem-pocas', 'agua-reflexo-ceu', 'agua-sem-refracao', 'agua-copia', 'agua-raio']);
+    // Na cheia a lâmina da grade cobre o lago, que some: as duas do raio mediriam zero.
+    definirPesoCheia(1);
+    expect(ids(PERFIS.alta)).toEqual(['agua-sem-pocas', 'agua-sem-refracao', 'agua-copia']);
+    definirPesoCheia(0);
+    expect(ids(PERFIS.alta)).toContain('agua-raio');
     expect(ids(PERFIS.media)).toEqual(['agua-sem-pocas']);
     atualizarFluidezAgua({ chuva: 0, criatura: null, obstaculos: [] });
     for (const fora of ['agua-sem-causticas', 'agua-reflexo-sem-desfoque', 'agua-reflexo-16-passos', 'agua-sem-r8-b45', 'agua-chuva-1-camada', 'agua-caustica-nova', 'agua-poca-na-grama'])

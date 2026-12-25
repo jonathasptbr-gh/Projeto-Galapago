@@ -151,7 +151,7 @@ Os números são a seção `chuva` de [`agua.json`](../../dados/agua.json); a va
 
 ## Lâmina
 
-Arquivos: `agua_relevo_view.ts`, `agua_raio_blocos.ts`, `agua_caustica.ts`, `agua_medicao.ts`
+Arquivos: `agua_relevo_view.ts`, `agua_raio_passe.ts`, `agua_reflexo_corpo.ts`, `agua_caustica.ts`
 
 [`agua_relevo_view.ts`](../../web/src/agua_relevo_view.ts) desenha tudo com um material (`materialAguaRasa`).
 
@@ -176,9 +176,23 @@ A lâmina fixa tem uma malha por chunk (`laminaDoCampo`, no Worker); a da grade,
 
 - **Por tela:** `aguaReflexoTela` anda o raio na cópia da cena, refina o acerto e confere distância, altura sobre a água e se não é leito. Onde falha, vale o céu pintado.
 - O que está fora da tela ou atrás de outro objeto não reflete.
-- **Por bloco** (`agua_raio_blocos.ts`): três passes minúsculos dizem, por bloco de `LADO_BLOCO` px e por trecho do raio, onde ele passa na frente de tudo. O pixel lê uma vez e pula esses trechos.
-  - A imagem é a mesma do raio inteiro (teste `agua_raio.spec.mjs`). O ganho é grande na água aberta e pequeno onde há mata na beira.
-  - Só na câmera ortográfica. Onde a onda inclina mais que `INCLINACAO_COBERTA` (rastro do animal), o pixel anda o raio inteiro.
+- **Poças e cheia refletem só o céu e o animal do jogador** (operador), sem raio. Rios e lagos refletem a cena.
+- **O animal na poça e na cheia** (`agua_reflexo_corpo.ts`): as malhas dele, e só elas, se desenham outra vez, espelhadas no nível da água, num alvo do tamanho dele na tela.
+  - A lâmina lê o alvo uma vez por pixel, só no retângulo do reflexo. Ele aparece inteiro, também o que a câmera não vê (a barriga), sem planta junto.
+  - O espelho fica na projeção: o corpo não se move, e a luz, a sombra e o programa são os do quadro. O que está sob a água é cortado.
+  - Só com água ao pé dele (`aoPeDe`) e com o reflexo da cena ligado (ALTA).
+  - A poça mais de 0,3 u acima dele e atrás não o mostra (`POCA_ACIMA_DELE`): o raio dela sobe, e ele está embaixo.
+  - O que estiver entre ele e a água não tapa o reflexo: uma pedra ou planta rente ao corpo não aparece na frente dele.
+- **Na cheia, rios e lagos inteiros também só refletem o céu e o animal:** a lâmina da grade os cobre (`pesoCheia`, já com 2,5 cm) até a água baixar. O mesmo vale para o trecho de rio em volta de uma cratera.
+- Sem rio nem lago no quadro, `copiarFundoAgua` não copia a profundidade nem roda o passe do raio (`algumaComRaio`).
+- **O raio em meia resolução** (`agua_raio_passe.ts`): antes da primeira lâmina do quadro, as de rio e lago são redesenhadas num alvo com metade do lado, e cada pixel guarda só a **distância** até o acerto.
+  - A lâmina parte da distância dos vizinhos, refina um trecho curto na própria profundidade e lê a cor em resolução cheia: a nitidez não cai.
+  - Onde nenhum vizinho acertou, vale o céu, com uma leitura só.
+  - Só o passe olha a marca de leito e de folha que boia; repetir o teste na lâmina picota o reflexo dos nenúfares.
+  - A distância se guarda arredondada para a frente: o acerto fica rente à borda do objeto, e para trás sairia dele, com furos de 2 em 2 px no reflexo, que piscam ao andar.
+  - Não é idêntico ao raio andado em cada pixel: galho e folha finos refletidos engrossam para uns 2 px, e a borda do reflexo dos nenúfares sai em degraus. Em tamanho natural, olhando de perto, o reflexo do salgueiro sai um pouco mais grosso (teste `agua_raio.spec.mjs`).
+  - Na câmera próxima (perspectiva) o trecho refinado é mais largo: os vizinhos divergem mais, e o reflexo dos juncos sairia picotado.
+  - A cópia da profundidade, este passe e o do animal soltam o alvo da cena: `copiarFundoAgua` o religa.
 - **Refino enxuto:** o refino larga o trecho cuja sobra de profundidade passa de `SUBIDA_DO_ACERTO` × o que falta (borda de objeto, não acerto) e não relê o que já leu. Na câmera próxima ele não larga nada: ali a imagem mudaria.
 - **Sol e lua:** o brilho usa uma onda capilar própria (`aguaCapilar`), que só inclina a luz. Os vértices não se movem por ela.
 - Numa câmera ortográfica todo ponto vê o astro no mesmo ângulo: sai um campo de cintilações, não uma estrada de sol.
@@ -196,10 +210,11 @@ A lâmina fixa tem uma malha por chunk (`laminaDoCampo`, no Worker); a da grade,
 
 ### Opções de medição
 
-[`agua_medicao.ts`](../../web/src/agua_medicao.ts) transforma a chave de `OTIM` em `#define`; no padrão nenhum entra no programa.
+As etapas da água no [TESTE DE GPU](medicao.md#teste-de-gpu):
 
-- **Poças só com céu** (`aguaPocasComRaio`): só a etapa `agua-pocas-so-ceu` do [TESTE DE GPU](medicao.md#teste-de-gpu) a desliga. Fixar é a [decisão 3](../ROADMAP.md#decisões-pendentes).
-- As outras etapas da água são `agua` (esconde tudo), `agua-luz`, `agua-reflexo-ceu`, `agua-sem-refracao`, `agua-copia` (a cópia da cena e o preparo do reflexo, com a mesma imagem) e `agua-sem-pocas`.
+- `agua` esconde tudo; `agua-luz`, `agua-reflexo-ceu`, `agua-sem-refracao` e `agua-sem-pocas` tiram uma parte.
+- **Com a mesma imagem:** `agua-copia` tira a cópia da cena e os passes do reflexo; `agua-raio`, só o passe do raio. Sem poça na tela, a diferença entre as duas é a cópia.
+- `agua-reflexo-ceu` e `agua-raio` só entram com rio ou lago que ande o raio (`algumRaioNaCena`): na cheia, nenhum.
 
 **Armadilhas:**
 
@@ -384,7 +399,7 @@ Arquivos: `sim/mapa/abrigo_junco.ts`
 
 A água ao longo do junco escurece numa faixa (`FAIXA_JUNCO`), que liga a touceira à água e serve de esconderijo aos bichos pequenos (`juncoMaisPerto`).
 
-- `faixaDoJunco` monta uma malha por chunk, desenhada depois da água e multiplicando a cor. Lê o junco do chunk vizinho: a divisa não corta a faixa.
+- `faixaDoJunco` monta uma malha por chunk, só com os triângulos que a cor alcança (`largura`), desenhada depois da água e multiplicando a cor. Lê o junco do chunk vizinho: a divisa não corta a faixa.
 - A `largura` é a da sombra na água aberta, fora das hastes; o esconderijo tem raio próprio e não depende dela.
 - Só existe sobre a água, e na cheia sobe com o nível e cobre a terra alagada. `sombraJunco` a desliga na etapa `grama-sem-sombra-junco`.
 

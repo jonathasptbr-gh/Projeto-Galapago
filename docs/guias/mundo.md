@@ -145,7 +145,7 @@ A janela de 5×5 chunks anda quando o corpo chega a `MARGEM_JANELA` células da 
 
 - O que o Worker entrega é igual ao que a thread principal calcularia: o caminho síncrono e o último recurso dependem disso. Conta nova no Worker ganha teste de paridade (`boot_worker`, `pesos_worker`, `memoria_worker`).
 - Não mover a origem gráfica sem rebasear simulação, rota, traço e água.
-- Bacias, ravinas e pedras da serra têm memória por thread: a frio, custam dezenas de ms; os caminhos da montanha, segundos. O Worker as manda com a janela e uma folga (`MARGEM_PEDRAS`). Em volta, esperar as bacias e as formas da montanha (`EsperaBacias`); além, não ler: o caminho usa a altura da beira.
+- Bacias, ravinas, pedras da serra (dezenas de ms a frio) e caminhos da montanha (segundos) têm memória por thread. O Worker as manda com a janela e uma folga (`MARGEM_PEDRAS`). Em volta, esperar as bacias e as formas da montanha (`EsperaBacias`); além, não ler: o caminho usa a altura da beira.
 - Chunk refeito pode espelhar um cartão de grama diferente: a paridade é do índice na região do pedido. Trocar chunk à vista pede algo que cubra, como a nuvem da cratera.
 - Geração e coordenada global se fazem em números JS, no mundo inteiro; a GPU só recebe coordenada local.
 

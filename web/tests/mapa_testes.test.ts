@@ -54,7 +54,13 @@ describe('MAPA DE TESTES: os dados e o roteiro', () => {
 
   it('onde há água na tela a GPU a mede por parte, e nenhuma rocha; o outono, em mais blocos; o recorte da grama, que já é do jogo, não se mede', () => {
     const passos = montarRoteiro(cfg, 'completo').filter((p) => p.tipo === 'gpu'), de = (id: string) => passos.find((p) => p.estacao.id === id)!;
-    for (const id of ['encosta', 'lago', 'pedras', 'margem', 'alto', 'vagalumes']) expect(de(id).etapas).toEqual(expect.arrayContaining(['agua', 'agua-reflexo-ceu', 'agua-copia', 'chao']));
+    for (const id of ['encosta', 'lago', 'pedras']) expect(de(id).etapas).toEqual(expect.arrayContaining(['agua', 'agua-reflexo-ceu', 'agua-copia', 'chao']));
+    for (const id of ['lago', 'alto', 'vagalumes']) expect(de(id).etapas).toEqual(expect.arrayContaining(['agua', 'agua-reflexo-ceu', 'agua-raio', 'chao']));
+    expect(de('margem').etapas).toEqual(expect.arrayContaining(['agua', 'agua-sem-refracao', 'agua-copia', 'chao']));
+    // Na cheia ninguém anda o raio: ali essas duas mediriam zero.
+    for (const v of Object.values(cfg.versoes)) for (const g of v.gpu) if (cfg.estacoes.find((e) => e.id === g.estacao)!.cena.cheia) {
+      for (const e of ['agua-reflexo-ceu', 'agua-raio']) expect(g.etapas).not.toContain(e);
+    }
     for (const v of Object.values(cfg.versoes)) for (const g of v.gpu) expect(g.etapas).not.toContain('vis-grama-recorte');
     for (const p of passos) expect(p.etapas).not.toContain('rochas');
     expect(opcoesDaGpu(de('outono'))).toEqual({ tetoMs: 40_000, cargas: 8, intercalado: { ...INTERCALADO_PADRAO, blocos: 32 } });
