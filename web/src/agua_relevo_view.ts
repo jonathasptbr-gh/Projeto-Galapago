@@ -34,8 +34,6 @@ import { FOLGA_LAMA_AGUA, FOLGA_LAMINA } from './sim/relevo';
 import { fracao } from './sim/cfg';
 import { clamp01 } from './sim/rng';
 import { texturaDaCaustica } from './agua_caustica';
-import { comChavesDaAgua, definesDaAgua } from './agua_medicao';
-import { OTIM } from './otim';
 import { corpoRefletido, desenharCorpoNaAgua, GLSL_CORPO_REFLETIDO } from './agua_reflexo_corpo';
 import { algumaComRaio, desenharRaioDaAgua, GLSL_GUARDAR_RAIO, GLSL_LER_RAIO, raioDaAgua, VERTICE_DO_RAIO } from './agua_raio_passe';
 import { GLSL_CORRENTEZA, LACO_OBSTACULOS, LACO_RASTRO, MAX_OBSTACULOS_AGUA, PEDRAS_DO_VERTICE } from './agua_correnteza';
@@ -353,12 +351,20 @@ function atualizarCameraAgua(camera: THREE.Camera): void {
   luzAgua.uAguaPlano.value.set(o.near, o.far);
 }
 
-/** Os materiais do passe do raio, um por tipo de lâmina: a vista e o relevo são os mesmos da lâmina que se vê. */
-const materiaisDoRaio: { fixa?: THREE.Material; poca?: THREE.Material } = {};
+/** O material do passe do raio: a vista e o relevo são os da lâmina fixa. A das poças e da cheia não anda o raio. */
+let raioDaFixa: THREE.Material | null = null;
 function materialDoRaio(m: THREE.Material): THREE.Material | null {
-  if (m.name !== NOME_LAMINA) return null;
-  if (m.defines && 'BEIRA_VIVA' in m.defines) return (materiaisDoRaio.fixa ??= materialAguaRasa(undefined, { fixa: true, soRaio: true }));
-  return OTIM.aguaPocasComRaio ? (materiaisDoRaio.poca ??= materialAguaRasa(undefined, { soRaio: true })) : null;
+  return m.name === NOME_LAMINA && m.defines && 'BEIRA_VIVA' in m.defines ? (raioDaFixa ??= materialAguaRasa(undefined, { fixa: true, soRaio: true })) : null;
+}
+
+/** Algum rio ou lago desenhável da cena (mesmo fora da tela) anda o raio? Na cheia, nenhum: a lâmina da grade os cobre. */
+export function algumRaioNaCena(cena: THREE.Object3D): boolean {
+  let tem = false;
+  cena.traverseVisible((o) => {
+    const m = (o as THREE.Mesh).material as THREE.Material | undefined;
+    tem ||= !!m?.visible && !!materialDoRaio(m);
+  });
+  return tem;
 }
 
 /** Alguma lâmina do quadro reflete o animal pelo modelo espelhado (`agua_reflexo_corpo`)? A do raio já o acha na cena. */
@@ -567,8 +573,8 @@ export function materialAguaRasa(
    * Água A1: a malha traz `margemAgua` (distância com sinal à margem, ver
    * `sim/agua_margem`) — água inteira até a beira, linha d'água nítida com
    * espuma fina e transparência pela profundidade. `fixa`: a lâmina de lagos
-   * e rios (beira viva); sem ela, a das poças e da cheia (água de grade).
-   * `soRaio`: a mesma lâmina no passe do raio do reflexo (`agua_raio_passe`).
+   * e rios (beira viva); sem ela, a das poças e da cheia (água de grade), que não anda o raio.
+   * `soRaio`, só com `fixa`: a mesma lâmina no passe do raio do reflexo (`agua_raio_passe`).
    */
   opcoes: { fixa?: boolean; soRaio?: boolean } = {},
 ): THREE.MeshLambertMaterial {
@@ -584,8 +590,6 @@ export function materialAguaRasa(
     polygonOffsetUnits: -1,
   });
   material.name = NOME_LAMINA;
-  // AC16: a lâmina das poças e da cheia (grade, sem a fixa) tem a chave própria do raio do reflexo.
-  const poca = !opcoes.fixa;
   // R7: a beira viva — micro-relevo e ondulação da margem na lâmina fixa (lagos e
   // rios); a poça e a cheia (água de grade) ficam sem ondulação, só com o
   // micro-contorno recuando a borda.
@@ -978,7 +982,7 @@ float aguaRaioNaCena(vec3 origem, vec3 dir) {
 #else
 ${GLSL_LER_RAIO}
 #endif
-#ifdef AGUA_SEM_RAIO
+#ifdef BEIRA_POCA
 ${GLSL_CORPO_REFLETIDO}
 #endif`,
       )
@@ -1190,7 +1194,7 @@ ${LACO_OBSTACULOS}      aguaEspumaLinha = max(aguaEspumaLinha, espumaFluxo * cla
     if (aguaCobertura <= 0.0) discard;
     aguaRaio = aguaRaioNaCena(vAguaMundo, dirRef);
 #else
-#ifdef AGUA_SEM_RAIO
+#ifdef BEIRA_POCA
     if (aguaCobertura > 0.0) {
       vec4 cena = aguaCorpoRefletido(vAguaMundo, dirRef);
 #else
@@ -1240,11 +1244,8 @@ ${LACO_OBSTACULOS}      aguaEspumaLinha = max(aguaEspumaLinha, espumaFluxo * cla
       shader.vertexShader = `uniform vec2 uAguaTela;\n${shader.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>${VERTICE_DO_RAIO}`)}`;
       shader.fragmentShader = shader.fragmentShader.replace('#include <dithering_fragment>', 'gl_FragColor = aguaGuardarRaio(aguaRaio);');
     }
-    // AC16: as chaves de medição (`agua_medicao`) entram como #define no começo.
-    shader.fragmentShader = definesDaAgua(poca) + shader.fragmentShader;
     luzAgua.tAguaCaustica.value ??= texturaDaCaustica();
   };
-  comChavesDaAgua(material, poca);
   return material;
 }
 

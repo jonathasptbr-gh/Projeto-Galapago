@@ -202,7 +202,7 @@ export function doPiorAoMelhor<T extends { quadro: ResumoMapa | null; potencial:
 /** Etapas que são pedaço de outra: fora da lista do que mais custa quando a outra foi medida na mesma estação. */
 export const PARTE_DE: Readonly<Record<string, string>> = {
   'agua-luz': 'agua', 'agua-sem-pocas': 'agua', 'agua-reflexo-ceu': 'agua', 'agua-contato': 'agua', 'agua-movimento': 'agua',
-  'agua-sem-refracao': 'agua', 'agua-copia': 'agua', 'chao-sem-musgo': 'chao', 'chao-sem-neve': 'chao', 'chao-sem-lama': 'chao', 'chao-sem-folhas': 'chao', 'chao-sem-pedra': 'chao', 'chao-sem-beira': 'chao',
+  'agua-sem-refracao': 'agua', 'agua-copia': 'agua', 'agua-raio': 'agua', 'chao-sem-musgo': 'chao', 'chao-sem-neve': 'chao', 'chao-sem-lama': 'chao', 'chao-sem-folhas': 'chao', 'chao-sem-pedra': 'chao', 'chao-sem-beira': 'chao',
   'vis-grama-recorte': 'grama', 'vis-sombra-sem-plantas': 'sombra',
   formacoes: 'rochas', 'sub-bosque-fl1': 'plantas', 'copas-fora-da-sombra': 'copas',
 };
