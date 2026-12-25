@@ -226,7 +226,8 @@ export class Pipeline {
   readonly fundoAgua: FundoAgua = { textura: this.makeFundo(1, 1), profundidade: null, alvoProf: null, copiado: false };
 
   constructor(canvas: HTMLCanvasElement) {
-    this.renderer = new THREE.WebGLRenderer({ canvas });
+    // DS31: na tela só entram o passe final e o caminho, sem teste de profundidade; quem a tem é o alvo da cena.
+    this.renderer = new THREE.WebGLRenderer({ canvas, depth: false });
     this.renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
     this.renderer.toneMapping = THREE.NoToneMapping;
     this.renderer.shadowMap.enabled = true;
