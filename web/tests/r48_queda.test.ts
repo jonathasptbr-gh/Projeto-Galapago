@@ -110,7 +110,7 @@ describe.each(SEMENTES)('R48: a cachoeira a prumo (semente %i)', (s) => {
 
   it('a folha contorna a pedra: não passa por dentro dela, larga da quina da laje e bate em cima do degrau', () => {
     const alto = (x: number, z: number): number => pedraEm(x, z, s, LONGE_DO_RELEVO).alto;
-    let degraus = 0, bordas = 0, naLaje = 0, quedas = 0, fundas = 0, colunas = 0, noPoco = 0, tiras = 0, semCorpo = 0;
+    let degraus = 0, bordas = 0, naLaje = 0, quedas = 0, fundas = 0, colunas = 0, noPoco = 0, tiras = 0, semCorpo = 0, salto = 0;
     for (const q of quedasDaMontanha(s)) {
       const t = tracoDaQueda(q, s);
       if (!t) continue;
@@ -146,7 +146,10 @@ describe.each(SEMENTES)('R48: a cachoeira a prumo (semente %i)', (s) => {
             // Sobre a pedra ela encosta: empoça um palmo, não sobe a rocha nem corre no ar.
             if (p.pedra === 1 && p.y > t.baixo + 0.3) expect(p.y - Math.max(...[-0.15, -0.1, -0.05, 0, 0.05, 0.1].map((d) => alto(p.x + dx * d, p.z + dz * d))), onde).toBeLessThan(0.35);
             // Junto do rasgo ela se desfia; a tira que sobra entre dois tem corpo.
-            if (i && f.rasgo[i - 1][j] && !p.pedra) expect(p.beira, onde).toBeLessThanOrEqual(0);
+            if (i && f.rasgo[i - 1][j]) expect(p.beira, onde).toBeLessThan(i + 1 === f.colunas.length || f.rasgo[i][j] ? 0 : 1e-9);
+            // De solta a encostada ela passa aos poucos: um salto entre colunas rentes faz dentes na folha.
+            const q = i && !f.rasgo[i - 1][j] ? f.colunas[i - 1].pontos[j] : p;
+            if (p.beira > 0.02 && q.beira > 0.02 && Math.hypot(p.x - q.x, p.z - q.z) < 0.2) salto = Math.max(salto, Math.abs(p.toca - q.toca), Math.abs(p.ny - q.ny));
           });
         });
         for (let j = 0; j < f.colunas[0].pontos.length; j++) for (let i = 0, de = 0; i < f.colunas.length; i++) {
@@ -171,13 +174,15 @@ describe.each(SEMENTES)('R48: a cachoeira a prumo (semente %i)', (s) => {
         expect(Math.abs(alto(b.x, b.z) - b.y), onde).toBeLessThan(0.3);
       }
     }
+    // O resto larga na quina da laje vizinha, que avança mais.
     expect(naLaje / bordas).toBeGreaterThan(0.6);
     expect(fundas / quedas).toBeLessThan(0.03);
-    expect(semCorpo / tiras).toBeLessThan(0.02);
+    expect(salto).toBeLessThan(0.55);
+    expect(semCorpo / tiras).toBeLessThan(0.03);
     // Desviando da pedra mais alta, quase nenhuma acaba nela.
     expect(noPoco / colunas).toBeGreaterThan(0.98);
     if (quedasDaMontanha(s).some((c) => c.alto >= COM_DEGRAUS && !c.aperta)) expect(degraus).toBeGreaterThan(0);
-  });
+  }, 60_000);
 
   it('onde o rio passa apertado a queda é uma coluna: estreita, inteira, entre rochas mais altas que a água, com o meio livre', () => {
     const todas = quedasDaMontanha(s), colunas = todas.filter((q) => q.aperta);

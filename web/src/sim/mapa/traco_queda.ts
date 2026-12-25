@@ -11,8 +11,8 @@ import { pedraEm } from './montanha_pedra';
 import { LONGE_DO_RELEVO, aguaFixaEm } from './relevo';
 import { clamp01, hash2 } from './ruido';
 
-/** Um ponto do caminho da água: quanto (s) depois da borda ela chega ali, a parte da altura já caída, a meia largura (u) da folha, a normal, se corre sobre a pedra e quanto (u) falta dali à beira da folha ou ao rasgo mais perto. */
-export interface PontoDoFio { x: number; y: number; z: number; t: number; cai: number; meia: number; nx: number; ny: number; nz: number; pedra: number; beira: number }
+/** Um ponto do caminho da água: quanto (s) depois da borda ela chega ali, a parte da altura já caída, a meia largura (u) da folha, a normal, se corre sobre a pedra e quanto (u) falta dali à beira da folha ou ao rasgo mais perto. A normal e `toca` (0 a 1, o quanto encosta na pedra) mudam aos poucos entre vizinhos: são do desenho. */
+export interface PontoDoFio { x: number; y: number; z: number; t: number; cai: number; meia: number; nx: number; ny: number; nz: number; pedra: number; toca: number; beira: number }
 /**
  * Uma folha de água, da borda ao poço, com o quanto ela tem de corpo. Ela é feita de colunas, de um lado (`v` = -1) ao outro (1), e cada uma
  * acha o próprio caminho na pedra; todas têm o mesmo número de pontos. `rasgo[i][j]`: entre as colunas `i` e `i + 1` a água se separou no ponto `j`.
@@ -56,6 +56,8 @@ const RASGO = 0.05;
 const ATRASO = 2;
 /** Quanto (u) além do rasgo a folha já se desfia. */
 const DESFIA = 0.15;
+/** Até quantos u de lado a folha passa aos poucos de solta a encostada na pedra. */
+const PASSA = 0.5;
 /** Quanto (u) a pedra pode passar da folha entre duas colunas antes de nascer outra no meio, e com quantas a folha já não ganha mais. */
 const ENTRA = 0.02;
 const COLUNAS = 30;
@@ -163,9 +165,12 @@ export function tracoDaQueda(q: Cachoeira, semente: number): TracoDaQueda | null
         if (!face) ao = para;
         if (aqui > baixo + 0.25 && y < aqui) {
           y = Math.min(antes, aqui);
-          if (face || (aqui - chao(ao + 0.1, l)) / 0.1 < DESLIZA) {
-            if (solto > 0.3) bate.push({ ao, l, y: aqui - FILME, solto });
-            vy = 0; vx = p.meia0 < 0.45 ? 1.9 : 1.1; noAr = false; solto = 0; piso = Math.min(piso, y);
+          const plana = (aqui - chao(ao + 0.1, l)) / 0.1 < DESLIZA;
+          if (plana || face) {
+            // Só roçando numa face ela não quebra nem ganha impulso.
+            if (plana && solto > 0.3) bate.push({ ao, l, y: aqui - FILME, solto });
+            if (plana) vx = p.meia0 < 0.45 ? 1.9 : 1.1;
+            vy = 0; noAr = false; solto = 0; piso = Math.min(piso, y);
           } else vx = Math.max(vx, 0.3);
         }
       } else {
@@ -217,6 +222,9 @@ export function tracoDaQueda(q: Cachoeira, semente: number): TracoDaQueda | null
       const us = Array.from({ length: linhas }, (_, j) => Math.min(j * passo, fimDe(c).u)), presas = new Set([0]);
       for (let i = 1; i < c.passos.length; i++) {
         if (c.passos[i].pedra === c.passos[i - 1].pedra) continue;
+        // Roçar numa face íngreme não é quina: prender a linha ali torceria a folha.
+        const de = c.passos[c.passos[i].pedra ? i : Math.max(0, i - 5)], ate = c.passos[c.passos[i].pedra ? Math.min(i + 4, c.passos.length - 1) : i - 1];
+        if (de.y - ate.y > DESLIZA * (ate.ao - de.ao)) continue;
         const u = c.passos[c.passos[i].pedra ? i : i - 1].u, j = [Math.floor(u / passo), Math.ceil(u / passo)].sort((a, b) => Math.abs(us[a] - u) - Math.abs(us[b] - u)).find((k) => !presas.has(k) && k < linhas);
         if (j === undefined) continue;
         us[j] = u;
@@ -236,13 +244,21 @@ export function tracoDaQueda(q: Cachoeira, semente: number): TracoDaQueda | null
           let e = i, d = i;
           while (e > 0 && !some[e - 1][j]) e--;
           while (d < cols.length - 1 && !some[d][j]) d++;
-          const [x, z] = em(k.ao, k.l), m = Math.hypot(k.vx, k.vy) || 1;
-          // No rasgo ela se desfia, a tira estreita menos; na beira da folha e em cima da pedra, não.
-          const desfia = k.pedra ? 0 : Math.min(DESFIA, 0.15 * Math.abs(nas[d][j].l - nas[e][j].l));
+          // Um salto de solta a encostada entre duas colunas faria dentes na folha: vale a média dos vizinhos da mesma tira.
+          let nh = 0, ny = 0, toca = 0, soma = 0, t = 0, somaAqui = 0;
+          for (let c = e; c <= d; c++) for (let n = Math.max(0, j - 1); n <= Math.min(linhas - 1, j + 1); n++) {
+            const v = nas[c][n], peso = Math.max(0, 1 - Math.abs(nas[c][j].l - k.l) / PASSA) * (n === j ? 2 : 1), r = Math.hypot(v.vx, v.vy) || 1;
+            nh -= (peso * v.vy) / r; ny += (peso * v.vx) / r; toca += peso * v.pedra; soma += peso;
+            if (n === j) { t += peso * v.t; somaAqui += peso; }
+          }
+          const [x, z] = em(k.ao, k.l);
+          const m = Math.hypot(nh, ny) || 1;
+          // No rasgo ela se desfia, a tira estreita menos e a coluna sozinha de todo; na beira da folha, não.
+          const desfia = d > e ? Math.min(DESFIA, 0.15 * Math.abs(nas[d][j].l - nas[e][j].l)) : DESFIA;
           const beira = Math.min(Math.abs(k.l - nas[e][j].l) - (e ? desfia : 0), Math.abs(nas[d][j].l - k.l) - (d < cols.length - 1 ? desfia : 0));
           return {
-            x, y: k.y, z, t: k.t, cai: clamp01((topo - k.y) / alto), meia: (nas[cols.length - 1][j].l - nas[0][j].l) / 2, nx: (-k.vy / m) * dx, ny: k.vx / m, nz: (-k.vy / m) * dz,
-            pedra: k.pedra, beira: e || d < cols.length - 1 ? beira : Math.max(0, beira),
+            x, y: k.y, z, t: t / somaAqui, cai: clamp01((topo - k.y) / alto), meia: (nas[cols.length - 1][j].l - nas[0][j].l) / 2, nx: (nh / m) * dx, ny: ny / m, nz: (nh / m) * dz,
+            pedra: k.pedra, toca: toca / soma, beira: e || d < cols.length - 1 ? beira : Math.max(0, beira),
           };
         }),
       })),
@@ -374,7 +390,7 @@ export function malhaDaQueda(t: TracoDaQueda, semente: number): QuedaPronta {
       pos.push(p.x, p.y, p.z);
       normal.push(p.nx, p.ny, p.nz);
       dado.push(v * (0.6 * meia0 + 0.4 * p.meia) + sal1, p.t, p.beira, p.cai);
-      tipo.push(LENCOL, f.volume, p.pedra);
+      tipo.push(LENCOL, f.volume, p.toca);
     }, (j, i) => f.rasgo[i][j] || f.rasgo[i][j + 1]);
   }
   for (const b of t.batidas) {
