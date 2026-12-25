@@ -41,7 +41,8 @@ void main() {
 
 export function criarConferenciaSombra(renderer: THREE.WebGLRenderer): {
   copiar(sol: THREE.DirectionalLight): CopiaMapa | null;
-  comparar(a: CopiaMapa, b: CopiaMapa, regiao: readonly [number, number, number, number]): Comparacao;
+  /** `contorno`: trios (a, b, c); só conta o texel (u, v) com `a·u + b·v + c ≥ 0` em todos. */
+  comparar(a: CopiaMapa, b: CopiaMapa, regiao: readonly [number, number, number, number], contorno?: readonly number[] | null): Comparacao;
   soltar(c: CopiaMapa): void;
 } {
   const gl = renderer.getContext() as WebGL2RenderingContext;
@@ -85,7 +86,11 @@ export function criarConferenciaSombra(renderer: THREE.WebGLRenderer): {
       return { alvo, largura: mapa.width, altura: mapa.height };
     },
 
-    comparar(a, b, regiao) {
+    comparar(a, b, regiao, contorno = null) {
+      const dentro = (u: number, v: number): boolean => {
+        for (let i = 0; contorno !== null && i < contorno.length; i += 3) if (contorno[i] * u + contorno[i + 1] * v + contorno[i + 2] < 0) return false;
+        return true;
+      };
       const x0 = Math.max(0, regiao[0]), y0 = Math.max(0, regiao[1]);
       const x1 = Math.min(a.largura, b.largura, regiao[2]), y1 = Math.min(a.altura, b.altura, regiao[3]);
       const w = x1 - x0, h = y1 - y0;
@@ -103,8 +108,9 @@ export function criarConferenciaSombra(renderer: THREE.WebGLRenderer): {
         renderer.render(cena, camera);
         const px = new Float32Array(w * h * 4);
         renderer.readRenderTargetPixels(saida, 0, 0, w, h, px);
-        r.texels = w * h;
         for (let i = 0; i < w * h; i++) {
+          if (contorno !== null && !dentro(x0 + (i % w) + 0.5, y0 + Math.floor(i / w) + 0.5)) continue;
+          r.texels++;
           const da = px[i * 4], db = px[i * 4 + 1];
           if (da > 0 && da < 1 && db > 0 && db < 1) r.desenhados++;
           if (da === db) continue;

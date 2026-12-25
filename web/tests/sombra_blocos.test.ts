@@ -297,6 +297,29 @@ describe('blocos de sombra da flora (L3.3)', () => {
     expect(j.gerente.estado.trisAMais).toBe(0);
   });
 
+  it('com o corte por instância (DS19), o bloco não custa triângulo a mais, e a esfera dele cobre a de cada original', () => {
+    const j = janela({ trisPorChamada: 0 }), cam = camera(20, 20, 9);
+    j.passe(cam);
+    j.passe(cam);
+    const sem = j.gerente.estado.ligados;
+    const ativar = j.gerente.ativar;
+    j.gerente.ativar = (desligados) => ativar(desligados, true);
+    // A árvore curvada tem esfera maior que a da forma.
+    const maior = new THREE.Sphere(new THREE.Vector3(1, 3, 0), 9);
+    const troncos: THREE.InstancedMesh[] = [];
+    j.chunks.traverse((o) => { if (o.name === 'flora:Tronco') troncos.push(o as THREE.InstancedMesh); });
+    for (const t of troncos) t.geometry.boundingSphere = maior.clone();
+    j.passe(cam);
+    expect(j.gerente.estado.ligados).toBeGreaterThan(sem);
+    expect(j.gerente.estado.trisAMais).toBe(0);
+    const proprios = j.gerente.grupo.children.filter((o) => (o as THREE.InstancedMesh).geometry.attributes.aCurva !== undefined && o.castShadow !== undefined) as THREE.InstancedMesh[];
+    expect(proprios.length).toBeGreaterThan(0);
+    expect(proprios.some((b) => {
+      const e = b.geometry.boundingSphere!;
+      return e.center.distanceTo(maior.center) + maior.radius <= e.radius + 1e-6;
+    })).toBe(true);
+  });
+
   it('cada instância em um bloco só; os bytes são só os dos blocos', () => {
     definirSombraSoDaTela(false);
     const cam = camera(32, 32, 10);

@@ -282,6 +282,8 @@ describe('regras puras do cache', () => {
 interface Passe {
   desenhados: THREE.Object3D[];
   tesoura: number[] | null;
+  /** Quantas instâncias cada malha instanciada levou, e com que geometria. */
+  instancias: Map<THREE.Object3D, { n: number; geo: THREE.BufferGeometry }>;
 }
 
 /** Uma cópia de profundidade como a GPU a faria: de onde leu e onde gravou (os framebuffers ligados de verdade). */
@@ -350,7 +352,9 @@ function rendererFalso() {
           for (const f of o.children) visitar(f);
         };
         visitar(cena);
-        passes.push({ desenhados, tesoura: mapa.scissorTest ? mapa.scissor.toArray() : null });
+        const instancias: Passe['instancias'] = new Map();
+        for (const o of desenhados as THREE.InstancedMesh[]) if (o.isInstancedMesh) instancias.set(o, { n: o.count, geo: o.geometry });
+        passes.push({ desenhados, tesoura: mapa.scissorTest ? mapa.scissor.toArray() : null, instancias });
         r.setRenderTarget(antes);
       },
     },
@@ -859,8 +863,10 @@ describe('tesoura do passe de sombra (L5)', () => {
 });
 
 describe('corte pelo retângulo da tesoura (L5b)', () => {
-  const padrao = { cache: OTIM.cacheSombra, tesoura: OTIM.tesouraSombra, corte: OTIM.corteNaTesoura };
+  const padrao = { cache: OTIM.cacheSombra, tesoura: OTIM.tesouraSombra, corte: OTIM.corteNaTesoura, contorno: OTIM.contornoSombra };
   beforeEach(() => {
+    // Só o retângulo: o contorno (DS19), que corta mais, tem a prova dele.
+    OTIM.contornoSombra = false;
     definirChaoDaSombra(() => ({ caixas: [-60, -60, 60, 60, 0, 0] }));
     definirBlocosDaSombra(null);
     OTIM.cacheSombra = false;
@@ -871,6 +877,7 @@ describe('corte pelo retângulo da tesoura (L5b)', () => {
     OTIM.cacheSombra = padrao.cache;
     OTIM.tesouraSombra = padrao.tesoura;
     OTIM.corteNaTesoura = padrao.corte;
+    OTIM.contornoSombra = padrao.contorno;
   });
 
   it('só sai quem projeta inteiro fora do retângulo; desligada, ninguém', () => {
@@ -914,6 +921,174 @@ describe('corte pelo retângulo da tesoura (L5b)', () => {
       }
       expect(x1 < t[0] || x0 > t[0] + t[2] || y1 < t[1] || y0 > t[1] + t[3]).toBe(true);
     }
+  });
+});
+
+describe('contorno da vista no mapa guardado (DS19)', () => {
+  const padrao = { cache: OTIM.cacheSombra, mundo: OTIM.sombraPresaAoMundo, contorno: OTIM.contornoSombra };
+  beforeEach(() => {
+    definirChaoDaSombra(() => ({ caixas: [-30, -30, 30, 30, 0, 0] }));
+    definirBlocosDaSombra(null);
+    OTIM.cacheSombra = OTIM.sombraPresaAoMundo = OTIM.contornoSombra = true;
+    pedidosSombra.tudo = '';
+    pedidosSombra.objetos.length = 0;
+  });
+  afterEach(() => {
+    definirChaoDaSombra(null);
+    OTIM.cacheSombra = padrao.cache;
+    OTIM.sombraPresaAoMundo = padrao.mundo;
+    OTIM.contornoSombra = padrao.contorno;
+  });
+
+  /** Quadros com o sol girando `giro` rad cada; devolve o que o último redesenho desenhou. */
+  const montar = (giro: number) => {
+    const f = rendererFalso();
+    ligarSombraSoDaTela(f.r, { leitorDoMapa: () => false });
+    const m = mundo();
+    const caixas: THREE.Mesh[] = [];
+    for (let x = -28; x <= 28; x += 2) for (let z = -28; z <= 28; z += 2) {
+      const c = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.3, 0.3), new THREE.MeshLambertMaterial());
+      c.castShadow = true;
+      c.position.set(x, 0.15, z);
+      m.cena.add(c);
+      caixas.push(c);
+    }
+    const dir = m.dir.clone(), foco = new THREE.Vector3();
+    const quadro = (g = giro): Passe[] => {
+      const antes = f.passes.length;
+      m.posicionar(foco, dir.applyAxisAngle(new THREE.Vector3(0, 1, 0), g));
+      m.cena.updateMatrixWorld(true);
+      f.r.shadowMap.render([m.sol], m.cena, m.camera);
+      return f.passes.slice(antes);
+    };
+    let redesenho: Passe | null = null;
+    for (let i = 0; i < 40; i++) {
+      const p = quadro();
+      if (estadoCacheSombra.ultimo === 'redesenho') redesenho = p[0];
+    }
+    return { f, m, caixas, foco, quadro, redesenho: redesenho! };
+  };
+  const GIRO = 0.003;
+
+  it('com o sol andando, sai quem não alcança o contorno; com ele parado, vale o retângulo', () => {
+    const conta = (giro: number, ligado: boolean): number => {
+      OTIM.contornoSombra = ligado;
+      const { redesenho, caixas } = montar(giro);
+      const set = new Set(redesenho.desenhados);
+      return caixas.filter((c) => set.has(c)).length;
+    };
+    const com = conta(GIRO, true), sem = conta(GIRO, false);
+    expect(com).toBeGreaterThan(20);
+    expect(com).toBeLessThan(sem * 0.9);
+    expect(conta(0, true)).toBe(conta(0, false));
+  });
+
+  it('a vista que sai do contorno redesenha na hora, com o motivo dela', () => {
+    const { m, foco, quadro } = montar(GIRO);
+    // Quadro de remendo: o contorno do último redesenho segue valendo.
+    for (let i = 0; i < 40 && estadoCacheSombra.ultimo !== 'remendo'; i++) quadro();
+    expect(estadoCacheSombra.ultimo).toBe('remendo');
+    // A vista anda mais que a folga de 1 u.
+    foco.x += 3;
+    m.camera.position.x += 3;
+    m.camera.updateMatrixWorld();
+    // Com o sol parado neste quadro, só o contorno pode pedir.
+    quadro(0);
+    expect([estadoCacheSombra.ultimo, estadoCacheSombra.ultimoMotivo]).toEqual(['redesenho', 'contorno']);
+  });
+
+  it('nos dois caminhos, todo ponto lido tem no mapa quem lhe faz sombra; a malha instanciada volta inteira', () => {
+    const inversa = new THREE.Matrix4(), mm = new THREE.Matrix4(), q = new THREE.Vector3(), c = new THREE.Vector3(), luz = new THREE.Vector3();
+    for (const cache of [true, false]) {
+      OTIM.cacheSombra = cache;
+      const f = rendererFalso();
+      ligarSombraSoDaTela(f.r, { leitorDoMapa: () => true });
+      const m = mundo(), LADO = 41, total = LADO * LADO, geo = new THREE.BoxGeometry(0.6, 0.6, 0.6);
+      geo.computeBoundingSphere();
+      geo.setAttribute('aCurva', new THREE.InstancedBufferAttribute(new Float32Array(total * 4), 4));
+      const flora = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial(), total);
+      flora.customDepthMaterial = new THREE.MeshDepthMaterial();
+      flora.castShadow = true;
+      const soltas: THREE.Mesh[] = [];
+      for (let i = 0; i < total; i++) {
+        const x = (i % LADO) * 1.4 - 28, z = Math.floor(i / LADO) * 1.4 - 28;
+        flora.setMatrixAt(i, mm.makeTranslation(x, 0.3, z));
+        const s = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.6, 0.6), new THREE.MeshLambertMaterial());
+        s.castShadow = true;
+        s.position.set(x, 0.3, z);
+        soltas.push(s);
+      }
+      m.cena.add(flora, ...soltas);
+      const dir = m.dir.clone();
+      for (let i = 0; i < 40; i++) {
+        const antes = f.passes.length;
+        m.posicionar(new THREE.Vector3(), dir.applyAxisAngle(new THREE.Vector3(0, 1, 0), GIRO));
+        m.cena.updateMatrixWorld(true);
+        f.r.shadowMap.render([m.sol], m.cena, m.camera);
+        expect([flora.count, flora.geometry === geo]).toEqual([total, true]);
+        if (i < 30 || (cache && estadoCacheSombra.ultimo !== 'redesenho')) continue;
+        expect(estadoCacheSombra.ultimo).toBe(cache ? 'redesenho' : 'inteiro');
+        const p = f.passes[antes], set = new Set(p.desenhados), x = p.instancias.get(flora)!;
+        expect(x.n).toBeGreaterThan(50);
+        expect(x.n).toBeLessThan(total * 0.8);
+        const matrizes = x.geo.getAttribute('instanceMatrix').array, vao = new Set<string>();
+        for (let k = 0; k < x.n; k++) vao.add(`${matrizes[k * 16 + 12].toFixed(2)},${matrizes[k * 16 + 14].toFixed(2)}`);
+        // Pontos do chão na tela, e quem fica no raio deles até o sol.
+        inversa.multiplyMatrices(m.camera.projectionMatrix, m.camera.matrixWorldInverse);
+        luz.copy(dir).normalize();
+        let testados = 0;
+        for (const s of soltas) for (const [dx, dz] of [[0, 0], [0.2, 0.2], [-0.2, 0.2], [0.2, -0.2], [-0.2, -0.2]]) {
+          // O pé, no chão, da sombra deste ponto da caixa.
+          c.set(s.position.x + dx, 0.3, s.position.z + dz);
+          q.copy(c).addScaledVector(luz, -c.y / luz.y).applyMatrix4(inversa);
+          if (Math.abs(q.x) > 1 || Math.abs(q.y) > 1 || Math.abs(q.z) > 1) continue;
+          testados++;
+          expect(set.has(s)).toBe(true);
+          expect(vao.has(`${s.position.x.toFixed(2)},${s.position.z.toFixed(2)}`)).toBe(true);
+        }
+        expect(testados).toBeGreaterThan(200);
+        break;
+      }
+      expect(f.passes[f.passes.length - 1].instancias.size).toBeLessThanOrEqual(1);
+    }
+  });
+
+  it('girando a câmera, a vista que sai do contorno leva o retângulo, e não outro contorno que ela deixaria logo', () => {
+    const { m, caixas, f, quadro } = montar(GIRO);
+    for (let i = 0; i < 40 && estadoCacheSombra.ultimo !== 'remendo'; i++) quadro();
+    const conta = (p: Passe): number => { const set = new Set(p.desenhados); return caixas.filter((c) => set.has(c)).length; };
+    quadro(0);
+    m.camera.position.x += 3;
+    m.camera.updateMatrixWorld();
+    const comRetangulo = conta(quadro(0)[0]);
+    expect(estadoCacheSombra.ultimoMotivo).toBe('contorno');
+    // O redesenho seguinte, pelo sol, volta ao contorno: menos malhas.
+    for (let i = 0; i < 40; i++) {
+      const p = quadro();
+      if (estadoCacheSombra.ultimo === 'redesenho') {
+        expect(estadoCacheSombra.ultimoMotivo).toBe('sol');
+        expect(conta(p[0])).toBeLessThan(comRetangulo);
+        return;
+      }
+    }
+    expect(f.passes.length, 'sem redesenho pelo sol').toBe(-1);
+  });
+
+  it('o sol que para devolve o retângulo: a vista andando cresce por faixas, sem redesenhar', () => {
+    const { m, foco, quadro } = montar(GIRO);
+    for (let i = 0; i < 20; i++) quadro(0);
+    const anda = (): void => {
+      foco.x += 1.5;
+      m.camera.position.x += 1.5;
+      m.camera.updateMatrixWorld();
+      quadro(0);
+    };
+    // O primeiro passo ainda sai do contorno guardado; daí em diante, o retângulo.
+    anda();
+    const antes = estadoCacheSombra.redesenhos;
+    for (let i = 0; i < 4; i++) anda();
+    expect(estadoCacheSombra.redesenhos).toBe(antes);
+    expect(estadoCacheSombra.faixas).toBeGreaterThan(0);
   });
 });
 

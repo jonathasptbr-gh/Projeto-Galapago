@@ -25,7 +25,8 @@ import type { BlocosDaSombra } from './sombra_tela';
  * - vale a troca: o bloco desenha também as instâncias que o corte da tela
  *   tirou (desenhar a mais é o de antes do corte, sem mudar a imagem), e só
  *   se usa quando esses triângulos a mais custam menos que as chamadas
- *   poupadas (`usarBloco`).
+ *   poupadas (`usarBloco`). Com o contorno (DS19, `sombra_contorno`) o passe
+ *   tira do bloco as instâncias que não contam, e ele não custa a mais.
  * Senão, os originais vão como antes. Um bloco que não confere é remontado
  * depois do passe, AOS PEDAÇOS: cada passo copia um original (um chunk de
  * uma malha) e o orçamento do quadro é conferido antes de cada passo, então
@@ -361,8 +362,8 @@ export function criarBlocosDaSombra(opcoes: OpcoesBlocos = {}): GerenteBlocosSom
     malha.count = total;
     malha.name = `sombra-bloco:${r.chave}`;
     malha.userData.sombraBloco = true;
-    // O passe desenha o bloco inteiro: o three não o recorta (o que cai fora
-    // da câmera da sombra é cortado pelo próprio raster, sem pixel).
+    // O three não recorta o bloco: quem tira instância dele é o contorno (DS19),
+    // e o que cai fora da câmera da sombra o próprio raster corta, sem pixel.
     malha.frustumCulled = false;
     malha.castShadow = false;
     malha.receiveShadow = ref.receiveShadow;
@@ -528,6 +529,15 @@ export function criarBlocosDaSombra(opcoes: OpcoesBlocos = {}): GerenteBlocosSom
     return true;
   };
 
+  /** DS19: a esfera da geometria do bloco cobre a de cada original (a da árvore curvada é maior): o corte por instância a lê. */
+  const esferaDosOriginais = (vistos: readonly THREE.InstancedMesh[], geo: THREE.BufferGeometry): void => {
+    const e = (geo.boundingSphere ??= new THREE.Sphere()).makeEmpty();
+    for (const m of vistos) {
+      if (m.geometry.boundingSphere === null) m.geometry.computeBoundingSphere();
+      e.union(m.geometry.boundingSphere!);
+    }
+  };
+
   /** Desenha o bloco no lugar dos originais que o corte deixou (se ainda confere). */
   const ligar = (r: Registro, desligados: THREE.Object3D[]): boolean => {
     const b = r.bloco!;
@@ -543,6 +553,7 @@ export function criarBlocosDaSombra(opcoes: OpcoesBlocos = {}): GerenteBlocosSom
     const ref = r.vistos[0];
     b.malha.material = ref.material;
     b.malha.customDepthMaterial = ref.customDepthMaterial;
+    if (b.propria) esferaDosOriginais(r.vistos, b.malha.geometry);
     for (const m of r.vistos) {
       if (!m.castShadow) continue;
       m.castShadow = false;
@@ -578,7 +589,7 @@ export function criarBlocosDaSombra(opcoes: OpcoesBlocos = {}): GerenteBlocosSom
       }
       visto(r, malha);
     },
-    ativar(desligados: THREE.Object3D[]): void {
+    ativar(desligados: THREE.Object3D[], porInstancia = false): void {
       estado.ligados = 0;
       estado.trocados = 0;
       estado.trisAMais = 0;
@@ -592,7 +603,7 @@ export function criarBlocosDaSombra(opcoes: OpcoesBlocos = {}): GerenteBlocosSom
         r.cortados = 0;
         for (const m of r.vistos) {
           if (m.castShadow) r.vivos++;
-          else r.cortados += triangulosDe(m);
+          else if (!porInstancia) r.cortados += triangulosDe(m);
         }
         const b = r.bloco;
         if (!b) continue;
