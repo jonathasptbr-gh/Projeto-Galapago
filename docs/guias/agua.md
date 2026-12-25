@@ -215,9 +215,12 @@ As etapas da água no [TESTE DE GPU](medicao.md#teste-de-gpu):
 - `agua` esconde tudo; `agua-luz`, `agua-reflexo-ceu`, `agua-sem-refracao` e `agua-sem-pocas` tiram uma parte.
 - **Com a mesma imagem:** `agua-copia` tira a cópia da cena e os passes do reflexo; `agua-raio`, só o passe do raio. Sem poça na tela, a diferença entre as duas é a cópia.
 - `agua-reflexo-ceu` e `agua-raio` só entram com rio ou lago que ande o raio (`algumRaioNaCena`): na cheia, nenhum.
-- `agua-espelho` e `agua-espelho-refeito` trocam o reflexo pelo **espelho de plantas** (`agua_espelho.ts`), do [estudo aberto](../estudos/reflexo-agua/README.md). A diferença sai contra o reflexo do jogo.
+- `agua-espelho` e `agua-espelho-refeito` trocam o reflexo de rios e lagos pelo **espelho de plantas** (`agua_espelho.ts`), do [estudo aberto](../estudos/reflexo-agua/README.md). A diferença sai contra o reflexo do jogo.
   - A primeira refaz o espelho quadro sim, quadro não, e mede sempre um número par de desenhos (`alternada`): dá a média. A segunda refaz em todo desenho: é o pior quadro.
-  - Fora delas não há alvo nem desenho a mais; depois da medida sobra só o programa da lâmina, sem uso. O que reflete está na lista `espelho.reflete`.
+  - **Só entra o que pode cair em água à vista** (`JanelaDaAgua`): planta e instância fora disso nem vão à GPU, e as da mesma planta em todos os chunks vão numa chamada (`Lote`). A conta fica guardada até a câmera andar 2 u ou girar.
+  - Com elas ligadas saem a cópia da profundidade e o passe do raio. O animal do jogador fica fora do espelho: em rio e lago entra pelo passe dele, refeito em todo desenho.
+  - Poça e cheia seguem só com o céu e o animal: na cheia, o espelho não desenha nada.
+  - Fora delas não há alvo nem desenho a mais; depois da medida sobra só o programa da lâmina, sem uso. O que reflete está em `espelho.reflete`, e o ritmo, em `espelho.cada`: girando, todo desenho; andando, um sim e um não; parado, um em quatro.
 
 **Armadilhas:**
 

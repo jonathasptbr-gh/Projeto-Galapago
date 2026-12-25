@@ -26,7 +26,6 @@ import { naBeira } from './sim/comer';
 import { estadoRecorteFlora, ligarRecorteFloraNaTela } from './recorte_flora';
 import { fracaoDoAno } from './sim/frutos';
 import { atualizarOclusao } from './oclusao_view';
-import { refletirCorpo } from './agua_reflexo_corpo';
 import { criarSilhueta, type SilhuetaDoLobo } from './silhueta_lobo';
 import { Particulas, type ModoParticulas } from './particulas_view';
 import { RespingosAguaView } from './agua_respingos_view';
@@ -39,7 +38,7 @@ import { indicePesoJanela } from './sim/mapa/janela';
 import { NuvemCrateraView } from './nuvem_cratera_view';
 import { nivelContatoRespingo, type ContatoRespingo } from './sim/agua_respingos';
 import { fluxoVisualGrade } from './sim/agua_poca';
-import { espelho } from './agua_espelho';
+import { espelho, informarAnimal } from './agua_espelho';
 import {
   atualizarFluidezAgua, atualizarLuzDaAgua, configurarQualidadeAgua, criarPocas, ligarFundoAgua,
   definirPesoCheia, obstaculosDoPerfilAgua, regiaoDaCamera, type FluidezQuadro,
@@ -1739,8 +1738,8 @@ function atualizarFluidez(dt: number, pausa: boolean): void {
     if (n > 0 && cenaJanela) obstaculos = obstaculosDoQuadro(obstaculosDoRastro(cenaJanela.obstaculosAgua()), x, z, n);
   }
   const lobo = world?.wolf.root;
-  refletirCorpo(lobo && criatura && pocas.aoPeDe(criatura.x, criatura.z)
-    ? { raiz: lobo, comprimento: comprimentoLoboPx() / PX, nivel: contatoCorpo.nivel ?? lobo.position.y } : null);
+  informarAnimal(lobo && criatura
+    ? { raiz: lobo, comprimento: comprimentoLoboPx() / PX, nivel: contatoCorpo.nivel, naPoca: pocas.aoPeDe(criatura.x, criatura.z) } : null);
   if (!pausa) pulsoAgua = false;
   ultimosObstaculosAgua = obstaculos;
   // B51b: as ondas dos bichos (fuga e arranque do peixe, mergulho do sapo) entram no fim da

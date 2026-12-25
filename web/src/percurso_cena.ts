@@ -21,12 +21,20 @@ export interface TipoDeMalha<T> {
   readonly de: (o: THREE.Object3D) => T | null;
 }
 
-const tipos: TipoDeMalha<unknown>[] = [];
+const tipos: (TipoDeMalha<unknown> | null)[] = [];
+/** Sobe quando nasce um tipo: a lista feita antes dele não o tem. */
+let geracao = 0;
 
 export function novoTipo<T>(de: (o: THREE.Object3D) => T | null): TipoDeMalha<T> {
-  const t = { id: tipos.length, de };
-  tipos.push(t);
+  const livre = tipos.indexOf(null), t = { id: livre < 0 ? tipos.length : livre, de };
+  tipos[t.id] = t;
+  geracao++;
   return t;
+}
+
+/** O tipo que só serve por um tempo sai: nenhuma lista nova o procura, e o lugar dele fica livre. */
+export function tirarTipo(t: TipoDeMalha<unknown>): void {
+  if (tipos[t.id] === t) tipos[t.id] = null;
 }
 
 interface Item {
@@ -37,6 +45,7 @@ interface Item {
 
 interface Ramo {
   sujo: boolean;
+  geracao: number;
   /** Por tipo. */
   itens: Item[][];
   /** Os grupos cujos filhos são ramos próprios. */
@@ -76,7 +85,7 @@ function visitar(r: Ramo, o: THREE.Object3D, pais: THREE.Object3D[], raiz: boole
   o.addEventListener('childremoved', r.marcar);
   r.ouvidos.push(o);
   for (let t = 0; t < tipos.length; t++) {
-    const valor = tipos[t].de(o);
+    const valor = tipos[t]?.de(o) ?? null;
     if (valor !== null) (r.itens[t] ??= []).push({ valor, pais });
   }
   if (o.children.length === 0) return;
@@ -87,16 +96,17 @@ function visitar(r: Ramo, o: THREE.Object3D, pais: THREE.Object3D[], raiz: boole
 function ramoDe(raiz: THREE.Object3D): Ramo {
   let r = ramos.get(raiz);
   if (r === undefined) {
-    const novo: Ramo = { sujo: true, itens: [], divididos: [], ouvidos: [], marcar: () => { novo.sujo = true; } };
+    const novo: Ramo = { sujo: true, geracao, itens: [], divididos: [], ouvidos: [], marcar: () => { novo.sujo = true; } };
     ramos.set(raiz, (r = novo));
   }
-  if (!r.sujo) return r;
+  if (!r.sujo && r.geracao === geracao) return r;
   for (const o of r.ouvidos) {
     o.removeEventListener('childadded', r.marcar);
     o.removeEventListener('childremoved', r.marcar);
   }
   r.ouvidos.length = r.itens.length = r.divididos.length = 0;
   r.sujo = false;
+  r.geracao = geracao;
   visitar(r, raiz, SEM_PAIS, true);
   estadoPercurso.refeitas++;
   return r;

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { dividirEmRamos, estadoPercurso, novoTipo, percorrerTipo } from '../src/percurso_cena';
+import { dividirEmRamos, estadoPercurso, novoTipo, percorrerTipo, tirarTipo } from '../src/percurso_cena';
 import { sorteio } from '../src/sim/rng';
 
 /** DS27: a lista por ramo dá as mesmas malhas que percorrer a cena inteira, mude o que mudar nela. */
@@ -88,6 +88,26 @@ describe('percurso por ramo', () => {
     chunks.add(c);
     expect(achadas(cena)).toHaveLength(5);
     expect(estadoPercurso.refeitas).toBe(antes + 1);
+  });
+
+  it('o tipo que nasce depois das listas acha tudo; o que sai deixa de ser procurado, e o lugar dele serve a outro', () => {
+    const cena = new THREE.Scene(), grupo = comNome('grupo');
+    cena.add(comNome('planta'), grupo);
+    expect(achadas(cena)).toHaveLength(1);
+    let perguntas = 0;
+    const tarde = novoTipo((o) => { perguntas++; return o.name === 'grupo' ? o : null; }), vistos: unknown[] = [];
+    percorrerTipo(cena, tarde, (o) => vistos.push(o));
+    expect(vistos).toEqual([grupo]);
+    expect(achadas(cena)).toHaveLength(1);
+    tirarTipo(tarde);
+    perguntas = 0;
+    cena.add(comNome('planta'));
+    expect([achadas(cena).length, perguntas]).toEqual([2, 0]);
+    const outro = novoTipo((o) => (o.name === 'planta' ? o : null));
+    expect(outro.id).toBe(tarde.id);
+    vistos.length = 0;
+    percorrerTipo(cena, outro, (o) => vistos.push(o));
+    expect(vistos).toHaveLength(2);
   });
 
   it('a conferência acusa a malha que ficou de fora e a que sobrou', () => {
