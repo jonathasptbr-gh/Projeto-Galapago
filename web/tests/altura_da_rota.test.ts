@@ -11,6 +11,12 @@ import { alturaDaLajeEm, entregarLajes, lajesMudadasDesde, versaoDasLajes, type 
 const janela = (x: number, z: number): JanelaDaRota => ({ origem: [x, z], largura: 80, altura: 80, semente: 1 });
 const pontos = Array.from({ length: 400 }, (_, i) => [20.3 + i * 0.17, 40.7 + Math.sin(i / 20) * 9] as const);
 
+/** Uma laje de 2 × 2 u, no alto. */
+function lajeEm(x: number, z: number): Laje {
+  const quadrado = [-1, -1, 1, -1, 1, 1, -1, 1].map((d, i) => (i % 2 ? z : x) + d);
+  return { x, z, raio: 1.5, borda: quadrado, fundo: quadrado, livre: 1, a: 0, b: 0, c: 500, tom: 0, musgo: 0 } as unknown as Laje;
+}
+
 describe('altura dos pontinhos da rota (DS37)', () => {
   function rota() {
     const lidos = { chao: 0, laje: 0 };
@@ -25,8 +31,7 @@ describe('altura dos pontinhos da rota (DS37)', () => {
     expect(lidos).toEqual({ chao: 400, laje: 400 });
     expect(ler(j)).toEqual(antes);
     expect(lidos).toEqual({ chao: 400, laje: 400 });
-    const quadrado = [-1, -1, 1, -1, 1, 1, -1, 1].map((d, i) => (i % 2 ? z : x) + d);
-    const laje = { x, z, raio: 1.5, borda: quadrado, fundo: quadrado, livre: 1, a: 0, b: 0, c: 500, tom: 0, musgo: 0 } as unknown as Laje;
+    const laje = lajeEm(x, z);
     for (const perto of [true, false]) {
       lidos.laje = 0;
       const tirar = entregarLajes(Math.floor(x / 16), Math.floor(z / 16), perto ? [laje] : []);
@@ -79,6 +84,25 @@ describe('altura dos pontinhos da rota (DS37)', () => {
     lidos.chao = 0;
     ler(janela(16, 0), 1);
     expect(lidos.chao).toBe(400);
+  });
+
+  it('ponto fora da janela: a laje que entra sob a beira muda a altura dele', () => {
+    const r = new AlturaDaRota(() => 1, alturaDaLajeEm, lajesMudadasDesde), ler = () => r.em(120, 40, janela(0, 0), 0, versaoDasLajes());
+    expect(ler()).toBe(1);
+    const tirar = entregarLajes(4, 2, [lajeEm(79.5, 40)]);
+    expect(ler()).toBe(500);
+    tirar();
+    expect(ler()).toBe(1);
+  });
+
+  it('muitas mudanças de laje sem ler a rota: nenhuma altura fica velha', () => {
+    const r = new AlturaDaRota(() => 1, alturaDaLajeEm, lajesMudadasDesde), ler = () => r.em(40, 40, janela(0, 0), 0, versaoDasLajes());
+    expect(ler()).toBe(1);
+    const tirar = entregarLajes(2, 2, [lajeEm(40, 40)]);
+    for (let i = 0; i < 400; i++) entregarLajes(4, 4, [lajeEm(70, 70)])();
+    expect(ler()).toBe(500);
+    tirar();
+    expect(ler()).toBe(1);
   });
 
   it('fora da janela vale a altura da beira, também depois da troca', () => {
