@@ -181,6 +181,7 @@ A lâmina fixa tem uma malha por chunk (`laminaDoCampo`, no Worker); a da grade,
   - A lâmina lê o alvo uma vez por pixel, só no retângulo do reflexo. Ele aparece inteiro, também o que a câmera não vê (a barriga), sem planta junto.
   - O espelho fica na projeção: o corpo não se move, e a luz, a sombra e o programa são os do quadro. O que está sob a água é cortado.
   - Só com água ao pé dele (`aoPeDe`) e com o reflexo da cena ligado (ALTA).
+  - A poça mais de 0,3 u acima dele e atrás não o mostra (`POCA_ACIMA_DELE`): o raio dela sobe, e ele está embaixo.
   - O que estiver entre ele e a água não tapa o reflexo: uma pedra ou planta rente ao corpo não aparece na frente dele.
 - **Na cheia, rios e lagos inteiros também só refletem o céu e o animal:** a lâmina da grade os cobre (`pesoCheia`, já com 2,5 cm) até a água baixar. O mesmo vale para o trecho de rio em volta de uma cratera.
 - Sem rio nem lago no quadro, `copiarFundoAgua` não copia a profundidade nem roda o passe do raio (`algumaComRaio`).

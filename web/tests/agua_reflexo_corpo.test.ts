@@ -115,6 +115,34 @@ describe('DS7: o reflexo do animal do jogador', () => {
     expect(alvo).toBe(-giro((p) => p.project(cam)));
   });
 
+  it.each(CENAS)('%s: com o animal longe do centro da tela, o retângulo ainda o contém, justo', (_n, olho, longe) => {
+    const comprimento = 1.2, nivel = 2.3, r = RAIO_DO_CORPO * comprimento, caixa = new THREE.Vector4();
+    for (const [dx, dz] of [[2, 1], [-2, -3], [1.5, 3]]) {
+      const alvo = new THREE.Vector3(longe, 2, longe), pe = alvo.clone().add(new THREE.Vector3(dx, 0.1, dz)), { cam, agua } = camera(alvo, olho);
+      expect(caixaDoReflexo({ raiz: new THREE.Object3D(), comprimento, nivel }, pe, agua, caixa)).not.toBeNull();
+      const centro = new THREE.Vector3(pe.x, 2 * nivel - pe.y - CENTRO_DO_CORPO * comprimento, pe.z), lados = [0, 0, 0, 0];
+      for (let k = 0; k < 400; k++) {
+        const y = 1 - (2 * k + 1) / 400, s = Math.sqrt(1 - y * y), g = k * 2.39996;
+        const p = new THREE.Vector3(s * Math.cos(g), y, s * Math.sin(g)).multiplyScalar(r).add(centro).project(cam);
+        const qx = (p.x - caixa.x) * caixa.z, qy = (p.y - caixa.y) * caixa.w;
+        [qx, -qx, qy, -qy].forEach((q, i) => { lados[i] = Math.max(lados[i], q); });
+      }
+      for (const l of lados) { expect(l).toBeLessThan(1.02); expect(l).toBeGreaterThan(0.8); }
+    }
+  });
+
+  it.each(CENAS)('%s: a poça ladeira acima, atrás do animal, não o mostra; a da frente e a do nível dele, sim', (_n, olho, longe) => {
+    const { pe, nivel, agua, leitura } = montar(olho, longe);
+    const atras = new THREE.Vector3(agua.dir.x, 0, agua.dir.z).normalize();
+    const le = (acima: number, longeDele: number): boolean => {
+      const o = pe.clone().setY(nivel + acima).addScaledVector(atras, longeDele);
+      const vista = agua.olho > 0 ? o.clone().sub(agua.pos).normalize() : agua.dir.clone();
+      return leitura(o, vista.reflect(new THREE.Vector3(0, 1, 0))) !== null;
+    };
+    for (const d of [0.1, 0.3, 0.5]) for (const acima of [0.5, 1]) expect(le(acima, d), `${acima} acima, ${d} atrás`).toBe(false);
+    expect([le(0, 0.2), le(0.1, 0.2), le(0, -0.3), le(0.5, -0.2)]).toEqual([true, true, true, true]);
+  });
+
   it('na borda do corpo a cor não escurece, e fora do retângulo (ou sem reflexo) nada se lê', () => {
     const { pe, nivel, agua, leitura, ler } = montar(Infinity, 0);
     const d = agua.dir.clone().reflect(new THREE.Vector3(0, 1, 0)), o = new THREE.Vector3(pe.x, nivel + 0.5, pe.z).addScaledVector(d, -0.5 / d.y);
@@ -196,6 +224,8 @@ describe('DS7: o passe do reflexo do animal no quadro', () => {
     expect((d.c as THREE.OrthographicCamera).isOrthographicCamera).toBe(true);
     expect(corpoRefletido.uAguaCorpoLugar.value.toArray()).toEqual([0, 0.1, 0]);
     expect(caixa()[3]).toBeGreaterThan(0);
+    expect([d.alvo.width, d.alvo.height]).toEqual([ladoDoAlvo(720 / -caixa()[2]), ladoDoAlvo(1280 / caixa()[3])]);
+    expect(d.alvo.width).toBeGreaterThan(64);
   });
 
   it('sem animal perto da água, fora da tela, no rio (o raio já o acha) ou só com o céu: nada se desenha nem se lê', () => {
@@ -229,7 +259,7 @@ describe('DS7: o passe do reflexo do animal no quadro', () => {
     agua.agua.fill(0);
     agua.agua[30 * agua.largura + 40] = 0.05;
     pocas.atualizar(agua, mapa, 0);
-    expect([0, 4, -4, 6, -6].map((d) => [pocas.aoPeDe(x + d, z), pocas.aoPeDe(x, z + d)])).toEqual([[true, true], [true, true], [true, true], [false, false], [false, false]]);
+    expect([0, 7, -7, 9, -9].map((d) => [pocas.aoPeDe(x + d, z), pocas.aoPeDe(x, z + d)])).toEqual([[true, true], [true, true], [true, true], [false, false], [false, false]]);
     expect(pocas.aoPeDe(ox - 50, oz - 50), 'fora da janela').toBe(false);
     agua.aplicarCheia(0.1);
     expect(pocas.aoPeDe(x + 20, z)).toBe(true);

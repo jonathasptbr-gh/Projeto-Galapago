@@ -24,7 +24,7 @@ export interface CorpoNaAgua {
   raiz: THREE.Object3D;
   /** Comprimento atual do corpo (u). */
   comprimento: number;
-  /** Altura da lâmina onde ele está (u, no mundo); sem água ali, a do chão que ele pisa. */
+  /** Altura da lâmina onde ele está (u, no mundo); sem água ali, a dos pés dele, também no pulo. */
   nivel: number;
 }
 
@@ -41,10 +41,14 @@ export const GLSL_CORPO_REFLETIDO = /* glsl */`
 uniform sampler2D tAguaCorpo;
 uniform vec4 uAguaCorpoCaixa;
 uniform vec3 uAguaCorpoLugar;
+const float POCA_ACIMA_DELE = 0.3; // u: até aí o próprio corpo tapa a poça de trás
 vec4 aguaCorpoRefletido(vec3 origem, vec3 dir) {
   if (uAguaCorpoCaixa.w <= 0.0) return vec4(0.0);
   // O quanto o raio anda até ficar ao lado do corpo: a onda entorta o reflexo mais longe do contato.
-  float t = clamp(dot(uAguaCorpoLugar.xz - origem.xz, dir.xz) / max(dot(dir.xz, dir.xz), 1e-3), 0.0, 4.0);
+  float t = dot(uAguaCorpoLugar.xz - origem.xz, dir.xz) / max(dot(dir.xz, dir.xz), 1e-3);
+  // A poça ladeira acima, atrás dele: a reta do raio o acha por baixo da água dela, e o raio não vai para lá.
+  if (t < 0.0 && origem.y > uAguaCorpoLugar.y + POCA_ACIMA_DELE) return vec4(0.0);
+  t = clamp(t, 0.0, 4.0);
   // O ponto do corpo que o raio acha, espelhado no nível do alvo. A poça de outra altura cai no lugar certo.
   vec3 s0, ds;
   aguaRaioNaTela(vec3(origem.x, 2.0 * uAguaCorpoLugar.y - origem.y, origem.z), vec3(dir.x, -dir.y, dir.z), s0, ds);
