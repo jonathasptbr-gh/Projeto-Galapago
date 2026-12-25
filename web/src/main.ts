@@ -123,7 +123,7 @@ import { fogoMaisPerto, type ChaoSom } from './sim/som';
 import type { Superficie } from './sim/superficie';
 import { herdarSobreposicao, type Herdado, type TrocaDeJanela } from './sim/continuidade';
 import type { MapaGerado } from './sim/mapa/janela';
-import { AlturaDaRota } from './sim/altura_da_rota';
+import { AlturaDaRota, naJanela } from './sim/altura_da_rota';
 import { GerenciadorJanela, MARGEM_JANELA, origemDaJanela } from './sim/mapa/gerenciador';
 import { ALTURA_JANELA, LARGURA_JANELA, TAMANHO_CHUNK } from './sim/mapa/campo';
 import type { MensagemFormas, PedidoFormas } from './prefetch_worker';
@@ -1448,10 +1448,7 @@ function alturaChaoEm(l: { x: number; z: number }): number {
 
 /** B102: o ponto da rota, ou o da beira da janela mais perto dele: além dela não há chão desenhado, e a altura de lá leria a rocha a frio. */
 function pontoNaJanela(l: { x: number; z: number }): { x: number; z: number } {
-  const m = mapaJanela;
-  if (!m) return l;
-  const [x0, z0] = m.origem;
-  return { x: Math.min(x0 + m.largura, Math.max(x0, l.x)), z: Math.min(z0 + m.altura, Math.max(z0, l.z)) };
+  return naJanela(mapaJanela, l.x, l.z);
 }
 
 /** D-L4: as alturas do raio da câmera, sem objeto por amostra, e a memória do quadro anterior. */

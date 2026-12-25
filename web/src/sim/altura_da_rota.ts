@@ -48,13 +48,12 @@ export class AlturaDaRota {
     if (!col) this.m.set(cx, (col = new Map()));
     let a = col.get(cz);
     if (!a || a.velha) {
-      const px = janela ? Math.min(janela.origem[0] + janela.largura, Math.max(janela.origem[0], x)) : x;
-      const pz = janela ? Math.min(janela.origem[1] + janela.altura, Math.max(janela.origem[1], z)) : z;
+      const p = naJanela(janela, x, z);
       if (!a) {
-        col.set(cz, (a = { chao: this.alturaDoChao(px, pz), laje: 0, velha: true, troca: 0 }));
+        col.set(cz, (a = { chao: this.alturaDoChao(p.x, p.z), laje: 0, velha: true, troca: 0 }));
         this.n++;
       }
-      a.laje = this.alturaDaLaje(px, pz);
+      a.laje = this.alturaDaLaje(p.x, p.z);
       a.velha = false;
     }
     a.troca = this.trocas;
@@ -102,6 +101,11 @@ export class AlturaDaRota {
     this.trocas++;
   }
 }
+
+/** O ponto, ou o da beira da janela mais perto dele. */
+export const naJanela = (j: JanelaDaRota | null, x: number, z: number): { x: number; z: number } => j
+  ? { x: Math.min(j.origem[0] + j.largura, Math.max(j.origem[0], x)), z: Math.min(j.origem[1] + j.altura, Math.max(j.origem[1], z)) }
+  : { x, z };
 
 const dentro = (j: JanelaDaRota, x: number, z: number): boolean =>
   x > j.origem[0] && z > j.origem[1] && x < j.origem[0] + j.largura && z < j.origem[1] + j.altura;
