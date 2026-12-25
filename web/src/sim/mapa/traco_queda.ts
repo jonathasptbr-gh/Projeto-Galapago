@@ -102,6 +102,25 @@ export function tracoDaQueda(q: Cachoeira, semente: number): TracoDaQueda | null
   return { borda: { x, z, dx, dz, meia: w }, aperta: q.aperta, topo, baixo, fios, batidas };
 }
 
+/** O que a queda diz ao som: onde a água bate no poço, a força (0..1) e se é coluna. */
+export interface VozDaQueda { x: number; z: number; forca: number; coluna: boolean }
+/** A altura (u) em que a queda soa a menos, e a partir da qual a altura não soma mais; quanto da força a mais baixa tem. */
+const VOZ_ALTO = [2, 12], VOZ_BAIXA = 0.6;
+
+/** A voz da queda: a batida mais forte no poço, tanto mais quanto mais alto a água cai; `null` se ela não chega a ele. */
+export function vozDaQueda(t: TracoDaQueda): VozDaQueda | null {
+  let forca = 0, soma = 0, x = 0, z = 0;
+  for (const b of t.batidas) {
+    if (!b.noPoco) continue;
+    forca = Math.max(forca, b.forca);
+    soma += b.forca;
+    x += b.x * b.forca;
+    z += b.z * b.forca;
+  }
+  const alto = clamp01((t.topo - t.baixo - VOZ_ALTO[0]) / (VOZ_ALTO[1] - VOZ_ALTO[0]));
+  return soma > 0 ? { x: x / soma, z: z / soma, forca: forca * (VOZ_BAIXA + (1 - VOZ_BAIXA) * alto), coluna: t.aperta } : null;
+}
+
 /** Uma queda pronta para o desenho: a esfera que a contém, a malha da água e os grãos (gotas e névoa). */
 export interface QuedaPronta {
   centro: [number, number, number];
@@ -115,6 +134,7 @@ export interface QuedaPronta {
   indices: Uint16Array;
   /** Por grão, `CANAIS_GRAO`: onde nasce, sorteio; para onde vai (x, z), quanto sobe (u/s) e o tamanho (u; negativo, névoa). */
   graos: Float32Array;
+  voz: VozDaQueda | null;
 }
 export const LENCOL = 0, SOLEIRA = 1, ESPUMA = 2;
 export const CANAIS_GRAO = 8;
@@ -181,7 +201,7 @@ export function malhaDaQueda(t: TracoDaQueda, semente: number): QuedaPronta {
   for (let i = 0; i < pos.length; i += 3) raio = Math.max(raio, Math.hypot(pos[i] - centro[0], pos[i + 1] - centro[1], pos[i + 2] - centro[2]));
   return {
     centro, raio: raio + 1.2, pos: Float32Array.from(pos), normal: Float32Array.from(normal), dado: Float32Array.from(dado), tipo: Float32Array.from(tipo),
-    indices: Uint16Array.from(indices), graos: Float32Array.from(graos),
+    indices: Uint16Array.from(indices), graos: Float32Array.from(graos), voz: vozDaQueda(t),
   };
 }
 

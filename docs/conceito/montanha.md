@@ -161,9 +161,8 @@ O teste "o rio não sobe", em várias sementes, passa a incluir bacias com maci�
 
 ### Água brava (R48)
 
-O que falta da decisão do operador sobre as imagens da cachoeira; a B, em degraus, e a C, coluna, [já estão no jogo](../guias/agua.md#cachoeira-a-prumo).
+O que falta da decisão do operador sobre as imagens da cachoeira; a B, em degraus, a C, coluna, e a [corredeira](../guias/agua.md#correnteza-e-espuma), com o som delas, [já estão no jogo](../guias/agua.md#cachoeira-a-prumo).
 
-- **Etapa 2:** o som da [coluna](../guias/agua.md#cachoeira-a-prumo) e da [corredeira](../guias/agua.md#correnteza-e-espuma).
 - **Etapa 3, o refino:** "bem refinados os pontos de queda no topo das rochas, no alto da cachoeira e nas pedras de baixo". Hoje "a água corta caminho por dentro da pedra em vez de contornar o topo dela, e as quebras sobre os degraus não são precisas". Troca-se só o traçado (`tracoDaQueda`).
 
 ### Escarpa que cruza um rio
@@ -303,7 +302,7 @@ Os gramados, a vegetação que rareia, a urze, as margens de pedra e o [chão de
 | M3 | **Rocha e leitura** | material pela inclinação, terra seca, grama cortada > 35°, parede escura com topo marcado (C e E); sombra cobrindo o pico | M2 |
 | M4 | **Água de montanha e transições** | nascentes e lagos de circo, lago de altitude, vale em U com lagos em rosário, leque de cascalho no pé, cânion com saídas, entalhe na escarpa alta; recalibrar a foz (no protótipo, só a altura já mudou a forma dela) | M2 |
 | M5 | **Rotas e trilhas** | rede por maciço (≥ 2 por pico: serpentina, crista, degraus), colos garantidos, rampas nas escarpas, chão gasto das trilhas de animal | M4 (lê os rios) |
-| M6 | **Cachoeiras** | a grande, a parede molhada, a trilha lateral e as etapas 2 e 3 da R48 | M4 |
+| M6 | **Cachoeiras** | a grande, a parede molhada, a trilha lateral e a etapa 3 da R48 | M4 |
 | M7 | **Pedras e lapas** | tálus, matacões, campo de blocos, lapa no pé do paredão (D), nunca numa rota | M5 |
 | M8 | **Flora alpina** | andares pela temperatura, pinheiro torto e flor alpina novos | GL3, M3 |
 | M9 | **Neve e gelo da montanha** | neve perene e sazonal pela temperatura local, manchas na face polar e no circo, lago de circo e cachoeira congelados | GL2, GL4, M6 |

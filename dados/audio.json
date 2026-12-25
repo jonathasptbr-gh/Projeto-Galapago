@@ -44,10 +44,11 @@
     "trovao": { "arquivo": "trovao", "golpe": 9, "volume": 0.35, "atraso_s": [0.8, 3], "volume_longe": 0.5 },
     "fogo": { "arquivo": "fogo", "volume": 0.8, "raio": 30, "cheio_com": 8, "busca_s": 0.5 }
   },
-  "_leia_area": "R30: o ambiente que segue o lugar (web/src/sim/som_ambiente.ts). 'vento': 'piso' é a fração do volume na calmaria; o corte (Hz) abre da calmaria à ventania. 'agua': só soa a queda rápida com corrente; 'volume' é o teto, 'v' (u/s) onde a corrente passa a contar, e o corte (Hz) abre do trecho fraco ao cheio. 'escuta': o raio (u) olhado em volta, as células por quadro e quantas delas são lidas do mapa. 'bichos': a soma dos bichos à mostra em volta (cada um pelo ganho da distância) em que o coro está a 63 %; 'segundo' é a cópia do canto que cobre as pausas da gravação. As rampas em segundos.",
+  "_leia_area": "R30: o ambiente que segue o lugar (web/src/sim/som_ambiente.ts). 'vento': 'piso' é a fração do volume na calmaria; o corte (Hz) abre da calmaria à ventania. 'agua': só soa a queda rápida com corrente; 'volume' é o teto, 'v' (u/s) onde a corrente passa a contar, e o corte (Hz) abre do trecho fraco ao cheio. 'queda': a cachoeira, a mesma gravação mais lenta (a coluna, mais grave), com alcance próprio. 'escuta': o raio (u) olhado em volta, as células por quadro e quantas delas são lidas do mapa. 'bichos': a soma dos bichos à mostra em volta (cada um pelo ganho da distância) em que o coro está a 63 %; 'segundo' é a cópia do canto que cobre as pausas da gravação. As rampas em segundos.",
   "area": {
     "vento": { "volume": 0.8, "piso": 0.25, "corte_calmo_hz": 500, "corte_forte_hz": 6000 },
     "agua": { "volume": 0.17, "v": [0.8, 1.1], "corte_fraco_hz": 1800, "corte_cheio_hz": 6000 },
+    "queda": { "volume": 0.3, "distancia": { "ref": 5, "max": 44, "queda": 1 }, "taxa_degraus": 0.8, "taxa_coluna": 0.58, "corte_fraco_hz": 900, "corte_cheio_hz": 3200 },
     "escuta": { "raio": 24, "por_quadro": 90, "leituras": 12 },
     "bichos": {
       "distancia": { "ref": 6, "max": 36, "queda": 0.6 },

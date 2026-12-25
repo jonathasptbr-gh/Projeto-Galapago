@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import { luzAgua, NOME_NEVOA_DA_QUEDA } from './agua_relevo_view';
 import { BEIRA_VIVA_GLSL, uniformsBeira } from './beira_viva_view';
-import { CANAIS_GRAO, ESPUMA, LENCOL, SOLEIRA, type QuedaPronta } from './sim/mapa/traco_queda';
+import { CANAIS_GRAO, ESPUMA, LENCOL, SOLEIRA, type QuedaPronta, type VozDaQueda } from './sim/mapa/traco_queda';
 
 /** Até onde (u) da câmera se desenham as gotas e a névoa, e onde começam a sumir. */
 const GRAOS_ATE = 58;
@@ -247,6 +247,11 @@ export class QuedasView {
     g.setAttribute('como', new THREE.InterleavedBufferAttribute(b, 4, 4));
     g.instanceCount = 0;
     return g;
+  }
+
+  /** As vozes das quedas dos chunks carregados, à vista ou não, para o som. */
+  static *vozes(chunks: THREE.Object3D | null): Iterable<VozDaQueda> {
+    for (const c of chunks?.children ?? []) for (const q of quedasDoGrupo(c) ?? []) if (q.voz) yield q.voz;
   }
 
   /** `chunks`: o grupo dos chunks na cena. */
