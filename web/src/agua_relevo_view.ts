@@ -1047,6 +1047,18 @@ ${GLSL_ESPELHO}
 #ifdef R48
   // Em volta da pedra da corredeira a água encosta nela: quem corta é a própria pedra, não a linha d'água da grade.
   r48Margem = vMargemAgua;
+  // Na borda a lâmina acaba reta, por baixo da folha que já é da queda.
+  for (int k = 0; k < 6; k++) if (abs(vAguaMundo.y - uR48BocaF[k].x) < 0.8) {
+    vec2 rel = vAguaXZ - uR48Boca[k].xy;
+    if (abs(dot(rel, vec2(-uR48Boca[k].w, uR48Boca[k].z))) < uR48BocaF[k].y + 1.2 && dot(rel, uR48Boca[k].zw) > -0.45 && dot(rel, uR48Boca[k].zw) < 3.0) discard;
+  }
+  // Atrás da cortina a água para na parede, sem entrar no vão entre as colunas.
+  for (int k = 0; k < 6; k++) if (uR48PeF[k].w > 0.0 && abs(vAguaMundo.y - uR48PeF[k].z) < 0.6) {
+    vec2 rel = vAguaXZ - uR48Pe[k].xy;
+    if (abs(dot(rel, vec2(-uR48Pe[k].w, uR48Pe[k].z))) < 4.0 && dot(rel, uR48Pe[k].zw) < -uR48PeF[k].w) discard;
+  }
+${R48 === 'C' ? `  // Na C a água só sai pelo aperto entre as pedras.
+  { vec2 b = vAguaXZ - vec2(-887.7, -177.8); if (vAguaMundo.y > 38.0 && dot(b, vec2(0.859, 0.512)) > -1.25 && abs(dot(b, vec2(-0.512, 0.859))) > 0.85 && length(b) < 5.0) discard; }` : ''}
   for (int k = 0; k < 6; k++) r48Margem = max(r48Margem, 0.9 - 1.2 * smoothstep(1.3, 2.1, distance(vAguaXZ, uR48Pedra[k].xy) / uR48Pedra[k].z));
 #endif
 #ifdef AGUA_SO_RAIO

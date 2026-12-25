@@ -12,7 +12,7 @@ import { R48 } from './sim/mapa/hidrografia';
 import { aguaFixaEm } from './sim/mapa/relevo';
 
 interface Fio { a: number; meia0: number; meia1: number; desvio: number; v0: number; camada: number; volume: number }
-interface Pe { x: number; z: number; dx: number; dz: number; meia: number; forca: number; nivel: number }
+interface Pe { x: number; z: number; dx: number; dz: number; meia: number; forca: number; nivel: number; parede: number }
 
 const G = 9.8, BORDA = 0.72, N_LADO = 5;
 const CINZA = new THREE.Color();
@@ -147,7 +147,7 @@ const COR_CORTINA = `
       // A soleira: a mesma água de cima, com riscos, que emenda nela sem borda e se rasga na quina.
       float risco = smoothstep(0.60, 0.74, h);
       diffuseColor.rgb = mix(uR48Rasa * vec3(0.80, 0.90, 0.92), vec3(0.95), risco * mix(0.35, 0.85, smoothstep(-1.0, -0.2, vDado.y)));
-      a = max(0.9, risco) * smoothstep(-1.57, -1.05, vDado.y) * smoothstep(0.02, 0.22, vDado.z) * (1.0 - smoothstep(-0.42, 0.0, vDado.y + 1.1 * (0.5 - h)));
+      a = max(0.9, risco) * smoothstep(-1.57, -1.0, vDado.y) * smoothstep(0.02, 0.22, vDado.z) * (1.0 - smoothstep(-0.42, 0.0, vDado.y + 1.1 * (0.5 - h))) * (1.0 - smoothstep(-0.16, -0.01, vDado.y));
     } else {
       a = mix(a, fora * 0.85, veu);
       diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.98), veu * 0.7);
@@ -187,7 +187,7 @@ const COR_ESPUMA = `
     float luz = clamp(0.62 + 0.42 * vR48Dobra.x - 0.10 * vR48Dobra.y, 0.0, 1.0);
     float claro = smoothstep(0.34, 0.80, v) * (0.40 + 0.60 * luz);
     diffuseColor.rgb = mix(vec3(0.20, 0.36, 0.43), vec3(0.88, 0.92, 0.94), clamp(claro * 1.1, 0.0, 1.0));
-    float a = smoothstep(0.06, 0.42, vDado.w * 1.35 + (v - 0.66) * 2.0);
+    float a = smoothstep(0.06, 0.42, vDado.w * 1.35 + (v - 0.66) * 2.0) * smoothstep(0.0, 0.22, vDado.w + 0.12 * (v - 0.6));
     if (a < 0.02) discard;
     diffuseColor.a = a;
   }`;
@@ -204,7 +204,7 @@ export class AguaBrava {
     this.grupo.name = 'r48';
     const quedas = cachoeirasNaArea(x - 34, z - 34, x + 34, z + 34, semente).filter((q) => q.alto > 0.9);
     const cortina = new Malha(), espuma = new Malha(), gotas: number[] = [], sorte: number[] = [], nevoa: number[] = [], forma: number[] = [];
-    let sal = 0;
+    let sal = 0, bocas = 0;
     const acaso = (): number => { const v = Math.sin(++sal * 91.7) * 43758.5453; return v - Math.floor(v); };
     for (const q of quedas) {
       const [bx, bz] = q.linha[0], [cx, cz] = q.linha[1], l = Math.hypot(cx - bx, cz - bz) || 1, dx = (cx - bx) / l, dz = (cz - bz) / l, lx = -dz, lz = dx;
@@ -215,10 +215,11 @@ export class AguaBrava {
       if (topo === null || baixo === null) continue;
       const lado = (s: number): number => { let w = 0; while (w < 4 && nivelEm(-0.3, s * (w + 0.1)) !== null) w += 0.1; return w; };
       const wa = lado(-1), wb = lado(1), meio = (wb - wa) / 2, w = (wa + wb) / 2 - 0.05;
+      if (bocas < 6) { const [mx, mz] = em(0, meio); r48Agua.uR48Boca.value[bocas].set(mx, mz, dx, dz); r48Agua.uR48BocaF.value[bocas++].set(topo, w); }
       const maior = q.alto > 9 ? 1 : Math.min(1, 0.3 + 0.1 * q.alto);
       // A lâmina fina que cobre a soleira, de lado a lado: os fios saem dela.
       {
-        const m = versao === 'C' ? 0.72 : w + 0.12, linhas: Parameters<Malha['faixa']>[0] = [];
+        const m = versao === 'C' ? 0.72 : q.alto > 9 ? w + 0.12 : w + 0.16, linhas: Parameters<Malha['faixa']>[0] = [];
         for (const [ao, cai] of [[-1.25, 0], [-0.9, 0], [-0.5, 0], [-0.1, 0.005], [0.3, 0.02], [0.55, 0.05], [0.72, 0.13]]) {
           const [px, pz] = em(ao, versao === 'C' ? 0 : meio);
           linhas.push({ x: px, y: topo + 0.03 - cai, z: pz, t: (ao - BORDA) / 1.25, q: 0, meia: m, nx: dx * cai * 2, ny: 1, nz: dz * cai * 2, pedra: 1 });
@@ -240,8 +241,8 @@ export class AguaBrava {
             y += vy * dt;
             noAr += dt;
             if (y < pedra + 0.07 && pedra > baixo + 0.2) {
-              if (noAr > 0.6) batidas.push({ ao, lado: la, meia: f.meia0, y: pedra, forca: 0.38 });
-              y = pedra + 0.07; vy = 0; vx = 1.0; noAr = 0; emCima = 1; tocou = true;
+              if (noAr > 0.6) batidas.push({ ao, lado: la, meia: f.meia0, y: pedra, forca: 0.38 * Math.min(1, f.meia0 / 0.6) });
+              y = pedra + 0.07; vy = 0; vx = f.meia0 < 0.5 ? 1.9 : 1.0; noAr = 0; emCima = 1; tocou = true;
             }
           }
           ao += vx * dt;
@@ -258,12 +259,12 @@ export class AguaBrava {
         if (!f.camada) batidas.push({ ao: (u.x - bx) * dx + (u.z - bz) * dz, lado: a0 + f.desvio, meia: f.meia1, y: baixo, forca: versao === 'B' ? (tocou ? 0.62 : 0.5) * (0.55 + f.meia0 * 0.6) : versao === 'C' ? 0.82 : maior });
       }
       for (const b of batidas) {
-        const noPoco = b.y === baixo, h = (noPoco ? 0.95 : 0.6) * b.forca * VOLUME, meia = b.meia + (noPoco ? 0.55 : 0.1) * Math.max(0.5, b.forca), fora = (noPoco ? 1.55 : 0.75) * (0.45 + 0.55 * b.forca), tras = 0.8 * (0.4 + 0.6 * b.forca);
+        const noPoco = b.y === baixo, h = (noPoco ? 0.95 : b.meia < 0.5 ? 0.4 : 0.6) * b.forca * VOLUME, meia = b.meia + (noPoco ? 0.55 : b.meia < 0.5 ? 0.45 : 0.1) * Math.max(0.5, b.forca), fora = (noPoco ? 1.55 : 0.75) * (0.45 + 0.55 * b.forca), tras = 0.8 * (0.4 + 0.6 * b.forca);
         // O monte de espuma: mais alto onde a água bate, morrendo no poço.
         const nI = Math.max(8, Math.round(meia * 18)), nJ = 22, de = espuma.pos.length / 3, sa = acaso() * 40;
         // O fio fino só respinga: sem monte.
         if (b.meia > 0.3) for (let j = 0; j <= nJ; j++) for (let i = 0; i <= nI; i++) {
-          const a = (i / nI) * 2 - 1, s = -tras + (j / nJ) * (tras + fora), r = s < 0 ? -s / tras : s / fora, d = Math.hypot(a * Math.min(1, Math.abs(a) + 0.15), r * 0.95);
+          const a = (i / nI) * 2 - 1, s = -tras + (j / nJ) * (tras + fora), r = s < 0 ? -s / tras : s / fora, d = Math.hypot(a * Math.min(1, Math.abs(a) + 0.15), r * 1.03);
           const [px, pz] = em(b.ao + s, b.lado + a * meia);
           espuma.pos.push(px, b.y + (noPoco ? 0.03 : 0.0), pz);
           const inc = 0.55; espuma.nor.push(dx * inc * r * Math.sign(s) + lx * a * 0.5, 1, dz * inc * r * Math.sign(s) + lz * a * 0.5);
@@ -278,7 +279,7 @@ export class AguaBrava {
           sorte.push((dx * c - dz * s) * sai, (1.4 + 2.6 * acaso()) * Math.sqrt(b.forca), (dz * c + dx * s) * sai, acaso());
           forma.push((0.05 + 0.11 * acaso() ** 2) * (0.6 + 0.4 * b.forca));
         }
-        if (noPoco) this.pes.push({ x: em(b.ao, b.lado)[0], z: em(b.ao, b.lado)[1], dx, dz, meia: b.meia, forca: b.forca, nivel: baixo });
+        if (noPoco) this.pes.push({ x: em(b.ao, b.lado)[0], z: em(b.ao, b.lado)[1], dx, dz, meia: b.meia, forca: b.forca * VOLUME ** 0.7, nivel: baixo, parede: q.alto > 9 ? b.ao - (versao === 'C' ? 2.1 : 1.3) : 0.6 });
         const alta = (versao === 'C' ? 1.5 : versao === 'B' ? 0.95 : 1.05) * NEVOA, nN = Math.round((noPoco ? (versao === 'C' ? 10 : 8) : 1) * b.forca * Math.min(1.5, NEVOA));
         if (q.alto > 2) for (let k = 0; k < nN; k++) {
           const [px, pz] = em(b.ao + 0.3 + 1.1 * acaso(), b.lado + (acaso() * 2 - 1) * (b.meia + 0.3));
@@ -362,7 +363,7 @@ export class AguaBrava {
     for (const [o, nome, ordem] of [[this.gotas, 'r48-gotas', 4], [this.nevoa, 'r48-nevoa', 5]] as const) { o.name = nome; o.renderOrder = ordem; o.frustumCulled = false; this.grupo.add(o); }
     scene.add(this.grupo);
     this.pes.sort((a, b) => b.forca * b.meia - a.forca * a.meia);
-    this.pes.slice(0, 6).forEach((p, i) => { r48Agua.uR48Pe.value[i].set(p.x, p.z, p.dx, p.dz); r48Agua.uR48PeF.value[i].set(p.meia, p.forca, p.nivel, 0); });
+    this.pes.slice(0, 6).forEach((p, i) => { r48Agua.uR48Pe.value[i].set(p.x, p.z, p.dx, p.dz); r48Agua.uR48PeF.value[i].set(p.meia, p.forca, p.nivel, p.parede); });
     R48_PEDRAS.forEach(([px, pz, r, sobe], i) => r48Agua.uR48Pedra.value[i].set(px, pz, r, sobe));
   }
 
@@ -407,6 +408,8 @@ export class AguaBrava {
 export const r48Agua = {
   uR48Pe: { value: Array.from({ length: 6 }, () => new THREE.Vector4(0, 0, 1, 0)) },
   uR48PeF: { value: Array.from({ length: 6 }, () => new THREE.Vector4(0, 0, -99, 0)) },
+  uR48Boca: { value: Array.from({ length: 6 }, () => new THREE.Vector4(0, 0, 1, 0)) },
+  uR48BocaF: { value: Array.from({ length: 6 }, () => new THREE.Vector2(-99, 0)) },
   uR48Pedra: { value: Array.from({ length: 6 }, () => new THREE.Vector4(0, 0, 0.1, 0)) },
 };
 
@@ -414,6 +417,8 @@ export const r48Agua = {
 export const R48_ONDA_GLSL = `
 uniform vec4 uR48Pe[6];
 uniform vec4 uR48PeF[6];
+uniform vec4 uR48Boca[6];
+uniform vec2 uR48BocaF[6];
 uniform vec4 uR48Pedra[6];
 // Altura (u) da água brava; \`branco\`: a espuma dela.
 float r48Onda(vec2 p, vec2 dir, float forca, float t, out float branco) {

@@ -27,7 +27,7 @@ export interface LugarDaQueda {
 
 /** R48 (ensaio): os degraus de pedra da versão B e as pedras que apertam a borda na C: do fundo à frente (u além da borda), de lado a lado e quanto abaixo do nível de cima. */
 export const R48_DEGRAUS: ReadonlyArray<readonly [number, number, number, number, number]> = [[-0.4, 1.5, -2.0, -0.35, 3.0], [-0.4, 2.15, -0.35, 1.75, 5.5], [-0.4, 3.0, -1.6, 0.35, 8.0], [-0.4, 2.9, 1.15, 2.3, 9.35]];
-export const R48_GARGALO: ReadonlyArray<readonly [number, number, number, number, number]> = [[-1.3, 0.95, -1.5, -0.72, -0.35], [-1.5, 0.6, -2.7, -1.45, -1.0], [-1.2, 0.8, 0.72, 1.6, -0.6], [-1.0, 1.1, 1.5, 2.5, 0.5]];
+export const R48_GARGALO: ReadonlyArray<readonly [number, number, number, number, number]> = [[-1.5, 0.95, -1.75, -0.72, -0.35], [-1.7, 0.7, -3.1, -1.7, -0.7], [-1.5, 0.8, 0.72, 1.7, -0.6], [-1.6, 1.0, 1.65, 2.9, -0.25]];
 /** R48 (ensaio): as pedras da corredeira: x, z, meia largura e quanto (u) passam da água (negativo: a água sobe nelas). */
 export const R48_PEDRAS: ReadonlyArray<readonly [number, number, number, number]> = [
   [-876.9, -173.5, 0.5, 0.28], [-874.7, -175.1, 0.55, -0.05], [-873.1, -173.6, 0.6, 0.34], [-871.1, -174.7, 0.5, -0.04], [-869.6, -173.0, 0.5, -0.05], [-867.9, -174.0, 0.55, 0.3],
