@@ -34,7 +34,8 @@ test('MAPA DE TESTES: a CPU do desenho mede e devolve o quadro idêntico, també
       while (!cpu.resultado().passou_no_vazio) cpu.quadro();
       for (let k = 0; k < n; k++) cpu.quadro();
     };
-    ler();
+    // Parado, o espelho de plantas só se refaz a cada tantos desenhos, e o último pode ter saído com o desenho desligado.
+    for (let k = 0; k < g.aguaEspelho.cada.parado; k++) ler();
     const base = ler(), funcoes = proprias(), firme = dif(base, ler());
     comecar();
     while (cpu.quadro());
