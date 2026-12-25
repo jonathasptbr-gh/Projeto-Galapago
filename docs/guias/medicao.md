@@ -141,7 +141,7 @@ Conta o que o quadro desenha e não aparece: fragmentos pintados e escondidos po
 
 - `__GALAPAGO__.visibilidade` tem `tela`, `instancias`, `sombra` e `variante`. Para as estações do mapa de testes: `node bench/visibilidade_censo.mjs` em `web/`, depois do build.
 - `categoriaDe` é a tabela única de categorias, pelo nome do objeto: serve ao censo, ao TESTE DE GPU e ao `?perf=1`. Objeto novo precisa cair nela.
-- As etapas `vis-*` medem as propostas do [estudo aberto](../estudos/visibilidade/README.md); nenhuma fica ligada no jogo.
+- As etapas `vis-*` só medem. **Recusados, sem ganho acima do ruído:** na sombra, recortar planta baixa e rocha ou tirar o tronco de dentro da copa; grama da frente para trás; opacos antes do pré-passe da grama. Não desenhar bicho fora da vista quase não poupa processador.
 
 ## Chaves de desempenho
 

@@ -1,5 +1,5 @@
 /**
- * AC20 — as variantes que o estudo de visibilidade mede (`docs/estudos/visibilidade`):
+ * AC20 — as variantes que o censo de visibilidade mede (docs/guias/medicao.md):
  * cada uma troca só a ordem, o subconjunto de instâncias, o `renderOrder` ou o
  * `castShadow` — nenhum programa novo — e devolve o desfazer. Servem às etapas
  * `vis-*` do TESTE DE GPU (só durante a medição) e ao censo no navegador

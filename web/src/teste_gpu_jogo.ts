@@ -328,7 +328,7 @@ function etapasDaAgua(ctx: ContextoTesteGpu): EtapaGpu[] {
 }
 
 /**
- * AC20 (estudo `docs/estudos/visibilidade`): o que o quadro desenha e não
+ * AC20 (censo de visibilidade): o que o quadro desenha e não
  * aparece. Cada etapa troca, só no bloco dela, a ordem, o subconjunto de
  * instâncias, o `renderOrder` ou o `castShadow` (`visibilidade_etapas.ts`):
  * nenhum programa novo e nada fica ligado no jogo. Negativo = quanto a
