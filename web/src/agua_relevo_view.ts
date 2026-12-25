@@ -36,7 +36,7 @@ import { clamp01 } from './sim/rng';
 import { texturaDaCaustica } from './agua_caustica';
 import { comChavesDaAgua, definesDaAgua } from './agua_medicao';
 import { OTIM } from './otim';
-import { desenharRaioDaAgua, GLSL_GUARDAR_RAIO, GLSL_LER_RAIO, raioDaAgua, VERTICE_DO_RAIO } from './agua_raio_passe';
+import { algumaComRaio, desenharRaioDaAgua, GLSL_GUARDAR_RAIO, GLSL_LER_RAIO, raioDaAgua, VERTICE_DO_RAIO } from './agua_raio_passe';
 import { GLSL_CORRENTEZA, LACO_OBSTACULOS, LACO_RASTRO, MAX_OBSTACULOS_AGUA, PEDRAS_DO_VERTICE } from './agua_correnteza';
 import { criarRastroNaTela, rastroNaTela } from './sim/agua_rastro';
 import { BEIRA_CHEIA, LIMIAR_MARGEM_POCA, celulaDaCheia, fluxoVisualGrade, profundidadeCheia, zonaDaCheia, coberturaNaCheia, obraMargemDaGrade, misturarFluxos, pesoEmpocada, profundidadePlana,
@@ -394,7 +394,8 @@ export function copiarFundoAgua(
     // A profundidade: blit do alvo da cena para o alvo auxiliar. A cópia solta os
     // framebuffers, então o alvo da cena é religado (a água segue desenhando nele).
     // Só sem MSAA (o alvo multiamostrado só resolve ao fim do quadro).
-    if (querReflexo && f.alvoProf && f.profundidade && alvo.depthTexture && alvo.samples === 0 &&
+    // Sem rio nem lago no quadro (a cheia cobre todos), ninguém anda o raio: nem a cópia nem o passe.
+    if (querReflexo && (!cena || algumaComRaio(renderer, cena as THREE.Scene, materialDoRaio)) && f.alvoProf && f.profundidade && alvo.depthTexture && alvo.samples === 0 &&
         f.profundidade !== alvo.depthTexture && f.alvoProf.depthTexture === f.profundidade &&
         f.alvoProf.width === alvo.width && f.alvoProf.height === alvo.height) {
       renderer.copyTextureToTexture(alvo.depthTexture, f.profundidade);
@@ -1695,8 +1696,8 @@ export function criarPocas(grupo: THREE.Object3D, opcoes: { orcamentoMs?: number
   // Ordem fixa: lagos/rios (2) e depois esta lâmina (3), que cobre a faixa
   // compartilhada do rio interativo; sem empate decidido pela distância.
   mesh.renderOrder = 3;
-  // Sem lago no quadro, a poça é a primeira lâmina: ela copia o fundo e a
-  // profundidade (refração e R2). Com lago antes, a cópia do quadro já existe.
+  // Sem lago no quadro, a poça é a primeira lâmina: ela copia o fundo (a
+  // refração). Com lago antes, a cópia do quadro já existe.
   mesh.onBeforeRender = copiarFundoAgua;
   mesh.frustumCulled = false;
   // L1.7: sem triângulo a lâmina fica fora da lista — não copia o fundo (a

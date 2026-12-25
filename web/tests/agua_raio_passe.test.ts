@@ -12,8 +12,8 @@ afterEach(() => {
   OTIM.aguaPocasComRaio = false;
 });
 
-/** Um quadro com um lago, uma poça e uma folha na lista do three; anota o que o passe do raio faz, na ordem. */
-function montar(w = 9, h = 6) {
+/** Um quadro com um lago (`comLago`), uma poça e uma folha na lista do three; anota o que o passe do raio faz, na ordem. */
+function montar(comLago = true, w = 9, h = 6) {
   const feito: string[] = [];
   const prof = new THREE.DepthTexture(w, h), profCena = new THREE.DepthTexture(w, h);
   const alvo = new THREE.WebGLRenderTarget(w, h, { depthTexture: profCena });
@@ -38,7 +38,7 @@ function montar(w = 9, h = 6) {
     getClearColor: (c: THREE.Color) => c.setHex(limpo), getClearAlpha: () => 1,
     setClearColor: (c: THREE.ColorRepresentation) => { limpo = new THREE.Color(c).getHex(); },
     clear: (cor: boolean, p: boolean) => { if (cor && !p && limpo === 0) feito.push('limpa'); },
-    renderLists: { get: () => ({ transparent: [lago, poca, folha].map((object) => ({ object, geometry: object.geometry, material: object.material, group: null })) }) },
+    renderLists: { get: () => ({ transparent: (comLago ? [lago, poca, folha] : [poca, folha]).map((object) => ({ object, geometry: object.geometry, material: object.material, group: null })) }) },
     renderBufferDirect: (_c: unknown, _s: unknown, _g: unknown, m: THREE.Material, o: THREE.Object3D) => {
       pintados.push({ nome: o.name, m, alvo: atual, passos: luzAgua.uAguaRefPassos.value });
     },
@@ -70,6 +70,14 @@ describe('DS7: o raio do reflexo em meia resolução', () => {
     expect('BEIRA_VIVA' in pintados[0].m.defines!).toBe(true);
     // A matriz da lâmina que o three ainda não desenhou neste quadro.
     expect(lago.modelViewMatrix.equals(new THREE.Matrix4().multiplyMatrices(camera.matrixWorldInverse, lago.matrixWorld))).toBe(true);
+  });
+
+  it('sem rio nem lago no quadro (na cheia, ou a poça longe da água) só se copia a cor', () => {
+    const { quadro, feito, pintados } = montar(false);
+    quadro();
+    expect(feito).toEqual(['cor']);
+    expect(pintados).toEqual([]);
+    expect(luzAgua.uAguaRefracao.value).toBe(1);
   });
 
   it('sem o reflexo da cena não há passe; com o raio nas poças (só medição), elas entram', () => {

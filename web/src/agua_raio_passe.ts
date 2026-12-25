@@ -4,7 +4,7 @@ import * as THREE from 'three';
  * DS7 — O RAIO DO REFLEXO EM MEIA RESOLUÇÃO (guia em `docs/guias/agua.md#reflexo`; contra o raio andado em cada
  * pixel, em `e2e/agua_raio.spec.mjs`).
  *
- * Antes da primeira lâmina do quadro, as mesmas lâminas são desenhadas num alvo com metade do lado da tela, por um
+ * Antes da primeira lâmina do quadro, as que refletem a cena (rios e lagos) são desenhadas num alvo com metade do lado da tela, por um
  * material que só anda o raio e guarda a DISTÂNCIA do acerto, não a cor. O pixel da tela lê as quatro distâncias em
  * volta, confere a melhor na profundidade dele e lê a cor da cena no ponto dele: a cor do que se
  * reflete sai na resolução da tela; a silhueta mais fina que o bloco engrossa.
@@ -149,14 +149,22 @@ vec4 aguaReflexoTela(vec3 origem, vec3 dir) {
 let alvo: THREE.WebGLRenderTarget | null = null;
 const _limpo = new THREE.Color();
 
+/** O material do raio de cada lâmina; `null` = não é água ou não reflete a cena. */
+type MaterialDe = (m: THREE.Material) => THREE.Material | null;
+
+/** Alguma lâmina do quadro (a lista que o three está desenhando) anda o raio? */
+export function algumaComRaio(renderer: THREE.WebGLRenderer, cena: THREE.Scene, materialDe: MaterialDe): boolean {
+  return renderer.renderLists.get(cena, 0).transparent.some(({ material }) => !!material && !!materialDe(material));
+}
+
 /**
  * Desenha o raio das lâminas do quadro (as da lista que o three está desenhando) no alvo reduzido de uma tela
- * `w`×`h`. `materialDe` diz o material do raio de cada lâmina; `null` = não é água ou não reflete a cena.
+ * `w`×`h`.
  * Troca o alvo do desenho: quem chama religa o da cena.
  */
 export function desenharRaioDaAgua(
   renderer: THREE.WebGLRenderer, cena: THREE.Scene, camera: THREE.Camera, w: number, h: number,
-  materialDe: (m: THREE.Material) => THREE.Material | null,
+  materialDe: MaterialDe,
 ): void {
   alvo ??= new THREE.WebGLRenderTarget(1, 1, {
     format: THREE.RGFormat, type: THREE.UnsignedByteType, depthBuffer: false, stencilBuffer: false,

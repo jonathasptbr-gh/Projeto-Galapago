@@ -4,13 +4,13 @@ import { OTIM } from './otim';
 /**
  * AC16 — CHAVES DE MEDIÇÃO DA ÁGUA (guia em `docs/guias/agua.md#opções-de-medição`).
  *
- * O shader da lâmina de lago e rio (`materialAguaRasa`, com contorno) tem
- * trechos que o TESTE DE GPU troca para medir no aparelho, cada um atrás de um
- * `#define` posto aqui, no começo do fragmento:
+ * O shader da água (`materialAguaRasa`) tem trechos atrás de um `#define` posto
+ * aqui, no começo do fragmento, que uma chave de `OTIM` liga e desliga:
  *
  * - `AGUA_SEM_RAIO` (só na lâmina das poças e da cheia, quando
  *   `OTIM.aguaPocasComRaio` está desligada, o padrão): a poça reflete só o céu
- *   pintado, sem o raio na cena; lagos e rios seguem com ele.
+ *   pintado, sem o raio na cena; lagos e rios seguem com ele, menos na cheia,
+ *   quando esta lâmina os cobre.
  *
  * Trocar recompila no próximo desenho (o `needsUpdate` no `onBeforeRender`,
  * como no AC14).

@@ -176,8 +176,10 @@ A lâmina fixa tem uma malha por chunk (`laminaDoCampo`, no Worker); a da grade,
 
 - **Por tela:** `aguaReflexoTela` anda o raio na cópia da cena, refina o acerto e confere distância, altura sobre a água e se não é leito. Onde falha, vale o céu pintado.
 - O que está fora da tela ou atrás de outro objeto não reflete.
-- **Poças e cheia refletem só o céu** (operador), sem raio (`AGUA_SEM_RAIO`). Na margem alagada, onde a cheia cobre a beira, somem também os reflexos do salgueiro e dos nenúfares; o rio e o lago seguem com o reflexo da cena.
-- **O raio em meia resolução** (`agua_raio_passe.ts`): antes da primeira lâmina do quadro, as mesmas lâminas são redesenhadas num alvo com metade do lado, e cada pixel guarda só a **distância** até o acerto.
+- **Poças e cheia refletem só o céu** (operador), sem raio (`AGUA_SEM_RAIO`). Rios e lagos refletem a cena.
+- **Na cheia, rios e lagos inteiros também só refletem o céu:** a lâmina da grade os cobre (`pesoCheia`, já com 2,5 cm) até a água baixar. O mesmo vale para o trecho de rio em volta de uma cratera.
+- Sem rio nem lago no quadro, `copiarFundoAgua` não copia a profundidade nem roda o passe do raio (`algumaComRaio`).
+- **O raio em meia resolução** (`agua_raio_passe.ts`): antes da primeira lâmina do quadro, as de rio e lago são redesenhadas num alvo com metade do lado, e cada pixel guarda só a **distância** até o acerto.
   - A lâmina parte da distância dos vizinhos, refina um trecho curto na própria profundidade e lê a cor em resolução cheia: a nitidez não cai.
   - Onde nenhum vizinho acertou, vale o céu, com uma leitura só.
   - Só o passe olha a marca de leito e de folha que boia; repetir o teste na lâmina picota o reflexo dos nenúfares.
@@ -202,7 +204,7 @@ A lâmina fixa tem uma malha por chunk (`laminaDoCampo`, no Worker); a da grade,
 
 ### Opções de medição
 
-[`agua_medicao.ts`](../../web/src/agua_medicao.ts) transforma a chave de `OTIM` em `#define`; no padrão nenhum entra no programa.
+[`agua_medicao.ts`](../../web/src/agua_medicao.ts) transforma a chave de `OTIM` em `#define`; no padrão, só o `AGUA_SEM_RAIO` das poças.
 
 - **Poças só com céu:** é o que o jogo faz (`aguaPocasComRaio` desligada). A etapa `agua-pocas-so-ceu` do [TESTE DE GPU](medicao.md#teste-de-gpu) aplica o que já vale: mede zero.
 - As outras etapas da água são `agua` (esconde tudo), `agua-luz`, `agua-reflexo-ceu`, `agua-sem-refracao`, `agua-copia` (a cópia da cena e o passe do raio, com a mesma imagem) e `agua-sem-pocas`.
