@@ -1,0 +1,29 @@
+import { describe, expect, it } from 'vitest';
+import { inicioDoMundo } from '../src/sim/mapa/inicio';
+import { beirasEmVolta, type TrechoDaBeira } from './apoio/lamina_solta';
+
+/**
+ * B107: a lâmina acaba rente ao chão desenhado. No lado de fora da curva o
+ * fundo subia até a beira em menos que um passo da malha (0,5 u), e a linha
+ * d'água ficava 0,15 a 0,25 u no ar, com o leito à vista por baixo dela.
+ */
+const parteAcima = (b: readonly TrechoDaBeira[], alto: number): number => {
+  const soma = (l: readonly TrechoDaBeira[]): number => l.reduce((n, p) => n + p.comprimento, 0);
+  return soma(b.filter((p) => p.alto > alto)) / soma(b);
+};
+
+describe('B107: a beira da lâmina não fica no ar', () => {
+  // Sem a regra, de 13% a 21% da beira passa de 0,12 u, e perto de 1% passa de 0,2 u.
+  it.each([262301052, 42, 6, 2, 14])('semente %i: a linha d\'água em volta do começo encosta no chão', (s) => {
+    const [x, z] = inicioDoMundo(s), b = beirasEmVolta(x, z, 56, s);
+    expect(b.length).toBeGreaterThan(500);
+    expect(parteAcima(b, 0.12)).toBeLessThan(0.01);
+    expect(parteAcima(b, 0.2)).toBeLessThan(0.002);
+  });
+
+  it('no trecho do relato, a beira de fora da curva fica rente', () => {
+    const b = beirasEmVolta(449, -160, 8, 262301052);
+    expect(b.length).toBeGreaterThan(50);
+    expect(Math.max(...b.map((p) => p.alto))).toBeLessThan(0.115);
+  });
+});

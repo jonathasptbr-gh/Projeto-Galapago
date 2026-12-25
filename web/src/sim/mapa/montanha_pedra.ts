@@ -134,6 +134,7 @@ const QUADRO = 16;
 
 /** Quantos rumos se tentam para cada caminho; a que distância (u) dois trechos já se atrapalham, e a quantos passos do cume isso começa a contar. */
 const RUMOS = 9;
+const ENTRE_RUMOS = [0.5, 0.25, 0.75];
 const JUNTOS = 9;
 const NO_CUME = 24;
 /** Quantos traçados se conferem na água, quanto (u) a trilha pode passar do chão onde a cruza e a até quanto (u) da borda de uma queda ela só passa na altura da água. */
@@ -147,9 +148,21 @@ const ENCONTRO = 8;
 
 /** O melhor caminho `k`: o primeiro que chega ao campo sem pisar em água nem voltar para junto de si ou dos outros. */
 function escolher(semente: number, longe: LongeDaAgua, k: number, outros: readonly Caminho[]): Caminho {
+  let melhor = tentar(semente, longe, k, outros, 0);
+  // B107: sem nenhuma que sirva, os rumos entre os de antes.
+  for (const entre of ENTRE_RUMOS) {
+    if (melhor.salta < VAU_ALTO) break;
+    const outra = tentar(semente, longe, k, outros, entre);
+    if (outra.salta < melhor.salta) melhor = outra;
+  }
+  return melhor.caminho;
+}
+
+/** O melhor caminho nos rumos girados de `entre` (0..1 do passo entre dois), e quanto (u) ele salta no pior vau (mais 1000 se não chega ao pé). */
+function tentar(semente: number, longe: LongeDaAgua, k: number, outros: readonly Caminho[], entre: number): { caminho: Caminho; salta: number } {
   const m = primeiraMontanha(semente), h = (q: number): number => hash2(k, q, sal(S, semente)), rumos: Array<[number, number]> = [];
   for (let i = 0; i < 24; i++) {
-    const a = (i / 24) * Math.PI * 2 + h(0), c = Math.cos(a), s = Math.sin(a);
+    const a = ((i + entre) / 24) * Math.PI * 2 + h(0), c = Math.cos(a), s = Math.sin(a);
     let seco = 0;
     for (let r = 20; r <= 180; r += 20) seco += longe(m.x + r * c, m.z + r * s, 40, semente);
     // O rumo de quem já saiu: para onde ele vai no fim da primeira perna.
@@ -181,10 +194,12 @@ function escolher(semente: number, longe: LongeDaAgua, k: number, outros: readon
       if (longe(x, z, 2, semente) < 1) salta = Math.max(salta, c.h[i] - longe.chao(x, z, semente));
       for (const q of longe.quedas(x - f, z - f, x + f, z + f, semente)) if (hipot(q.linha[0][0] - x, q.linha[0][1] - z) < f) salta = Math.max(salta, Math.abs(q.topo - c.h[i]));
     }
+    // B107: a que não chega ao pé só serve se nenhuma chega.
+    if (!t.chegou) salta += 1000;
     if (salta < menor) { menor = salta; melhor = c; }
     if (salta < VAU_ALTO) break;
   }
-  return melhor!;
+  return { caminho: melhor!, salta: menor };
 }
 
 interface Traco { x: number[]; z: number[]; voltas: Set<number>; chegou: boolean }
