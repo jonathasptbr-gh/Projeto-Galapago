@@ -66,8 +66,11 @@ describe('cache de chunks da cena (etapa 2, 2026-12-03)', () => {
     expect(descerMatrizes(cena)).toBe(0);
     malha.matrixAutoUpdate = false;
     blocos.remove(malha);
+    malha.position.set(5, 0, 0);
+    malha.updateMatrix();
     blocos.add(malha);
     expect(descerMatrizes(cena)).toBe(0);
+    expect(malha.matrixWorld.elements[12] - blocos.matrixWorld.elements[12]).toBe(5);
     espia.push(vi.spyOn(malha, 'updateMatrixWorld'));
     expect(descerMatrizes(cena)).toBe(0);
     for (const e of espia) expect(e).not.toHaveBeenCalled();
