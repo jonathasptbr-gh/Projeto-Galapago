@@ -22,6 +22,7 @@ Um jogo sobre **uma criatura e o desenvolvimento dela num ecossistema, para sobr
 | [biomas](biomas.md) | mapa global, faixas de clima, gelo | GL2 a GL7 |
 | [montanha](montanha.md) | plano do bioma de montanha e as 11 decisões | MA3, MA3b, MA4, M1 a M11 |
 | [estilo](estilo.md) | direção visual e cortes do modo Artístico | AC11b, 5b e 21 |
+| [ideias](ideias.md) | assuntos sortidos, fora de qualquer fila | — |
 
 ## Estacionamento
 
@@ -70,4 +71,3 @@ Cada linha já tem o seu item no [roadmap](../ROADMAP.md) (coluna *item*), que d
 | DS21 | OT | **abertura, o que falta**: a tarefa de ~2 s depois da espera do Worker (sistemas e desenho de aquecimento); compilar os programas durante a espera e repartir o resto. Na 1ª visita a um lugar, a espera é a grama no Worker | boot |
 | DS28 | — | **CI enxuto, resto**: uma semana depois de publicado, contar o que só o completo pegou; mais de um erro de verdade, a suíte com uma semente por caso entra no enxuto. E dividir os seis testes mais longos (`tempos.json`), o piso do completo | testes, CI |
 | DS14 | 22 | ritmo do quadro: o Chrome do Android para em 60 Hz e talvez suba a 120 com o dedo na tela; medir com e sem toque e decidir se trava em 60. `depth: false` no canvas pouparia só memória | desempenho, item 22 |
-| DS35 | 22 | **quadros gerados para aparelho fraco** (operador): desenhar 30, completar até 60. O navegador não expõe a do chip; teria de ser nossa: andar só desloca a imagem (ortográfica), com o animal por cima; difícil: girar, zoom, água e vento. Só depois da DS34 e de medir num celular intermediário | desempenho |
