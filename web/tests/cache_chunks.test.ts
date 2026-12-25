@@ -1,11 +1,23 @@
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 import type * as THREE from 'three';
+import { Mesh } from 'three';
 import { RETENCAO_CHUNKS, origemDoSelo, type CenaJanela } from '../src/mundo_chunks';
+import { conferirMatrizes, congelarFixo } from '../src/matrizes_fixas';
 import { janelaDeTeste, montarCenaNode, type CenaNode } from './apoio/cena_node';
 
 const SEMENTE = 42;
 
 afterEach(() => vi.restoreAllMocks());
+
+/** DS27: o que o desenho faz com as matrizes da cena inteira, e quantas ficaram erradas. */
+function descerMatrizes(cena: CenaJanela): number {
+  let raiz: THREE.Object3D = cena.grupoConteudo;
+  while (raiz.parent) raiz = raiz.parent;
+  // Como o `main` faz com a cena: solta, ela forçaria a descida inteira.
+  if (raiz.matrixAutoUpdate) congelarFixo(raiz);
+  raiz.updateMatrixWorld();
+  return conferirMatrizes(raiz);
+}
 
 function terrenoDoChunk(cena: CenaJanela, cx: number, cz: number): Float32Array {
   const grupo = cena.grupoConteudo.getObjectByName(`chunk:${cx},${cz}`);
@@ -45,6 +57,24 @@ describe('cache de chunks da cena (etapa 2, 2026-12-03)', () => {
     const { cena } = await cenaDoBoot();
     expect(cena.chunksGuardados).toBe(25);
     expect(cena.chunksFaltando(ox, oz)).toEqual([]);
+    // DS27: o chunk montado tem as matrizes certas e, parado, a descida não entra nele.
+    expect(descerMatrizes(cena)).toBe(0);
+    const espia = cena.grupoConteudo.getObjectByName('chunks')!.children.map((c) => vi.spyOn(c.children[0], 'updateMatrixWorld'));
+    // Os blocos de sombra também: a malha que entra neles ganha a matriz e depois não é visitada.
+    const blocos = cena.grupoConteudo.getObjectByName('sombra_blocos')!, malha = new Mesh();
+    blocos.add(malha);
+    expect(descerMatrizes(cena)).toBe(0);
+    malha.matrixAutoUpdate = false;
+    blocos.remove(malha);
+    malha.position.set(5, 0, 0);
+    malha.updateMatrix();
+    blocos.add(malha);
+    expect(descerMatrizes(cena)).toBe(0);
+    expect(malha.matrixWorld.elements[12] - blocos.matrixWorld.elements[12]).toBe(5);
+    espia.push(vi.spyOn(malha, 'updateMatrixWorld'));
+    expect(descerMatrizes(cena)).toBe(0);
+    for (const e of espia) expect(e).not.toHaveBeenCalled();
+    blocos.remove(malha);
   });
 
   it('a troca reaproveita os 20 chunks que continuam e monta só os 5 novos', async () => {
@@ -58,6 +88,7 @@ describe('cache de chunks da cena (etapa 2, 2026-12-03)', () => {
       const antes = cena.conteudoAtual!.chunks.filter((c) => c.cx > ox / 16);
       const prox = janelaDeTeste(ox + 16, oz, SEMENTE);
       cena.atualizar(prox.mapa, prox.mundo, prox.vegetacao);
+      expect(descerMatrizes(cena)).toBe(0);
       const depois = cena.conteudoAtual!.chunks;
       // Os mesmos objetos (nada remontado) para os 20 que continuam.
       for (const c of antes) expect(depois).toContain(c);
@@ -71,9 +102,15 @@ describe('cache de chunks da cena (etapa 2, 2026-12-03)', () => {
       for (let k = 2; k <= 2 + RETENCAO_CHUNKS; k++) {
         const j = janelaDeTeste(ox + 16 * k, oz, SEMENTE);
         cena.atualizar(j.mapa, j.mundo, j.vegetacao);
+        expect(descerMatrizes(cena)).toBe(0);
       }
       expect(cena.chunksFaltando(ox, oz)).toHaveLength(5 + 5 * (RETENCAO_CHUNKS + 1) - 5 * RETENCAO_CHUNKS);
       expect(cena.chunksGuardados).toBe(25 + 5 * RETENCAO_CHUNKS);
+      // O salto: nenhum chunk em comum.
+      const longe = janelaDeTeste(ox + 480, oz, SEMENTE);
+      cena.atualizar(longe.mapa, longe.mundo, longe.vegetacao);
+      expect(cena.conteudoAtual!.medicao.chunksNovos).toBe(25);
+      expect(descerMatrizes(cena)).toBe(0);
       cena.processarDescarte(Infinity);
     }
   });

@@ -23,7 +23,7 @@ import cenaJson from '../../../dados/cenario_vivo.json';
 import { hash2 } from './mapa/ruido';
 import { clamp01 } from './rng';
 import { MOLHADO, desenhoDaAgua } from './agua_editada';
-import { DEFS_MICRO, HoraDasCelulas, celulaDoId, celulasDoAnel, entornoPronto, entre, habitatDaTerra, habitatEm, sorteioDoBicho, type Habitat, type JogadorMicro, type MundoMicro } from './microfauna';
+import { DEFS_MICRO, HoraDasCelulas, celulaDoId, celulasDoAnel, celulasLegiveis, entornoPronto, entre, habitatDaTerra, habitatEm, sorteioDoBicho, type Habitat, type JogadorMicro, type MundoMicro } from './microfauna';
 import { leituraContinua, type TrocaDeJanela } from './continuidade';
 import { misturaDeEstacao } from './tempo';
 import { DEFS_REACAO, FogoPerto, SEM_VENTO, empurrarDeriva, novaDeriva, passoDaDeriva, raioDoAbalo, type Abalo, type Deriva, type VentoMicro } from './abalo';
@@ -445,9 +445,11 @@ export class CenarioVivo {
     const M = this.defs.manchas;
     const cel = M.celula_m, r = M.raio_m;
     // Só refaz quando muda a célula dela ou a posição na roda (a virada anda devagar).
-    const chave = `${Math.floor(x / cel)},${Math.floor(z / cel)},${Math.round(posicao * 200)}`;
+    const anel = celulasLegiveis(m, x, z, r, cel);
+    // DS23: e quando muda quantas células esperam a montanha (nenhuma, longe dela).
+    const chave = `${Math.floor(x / cel)},${Math.floor(z / cel)},${Math.round(posicao * 200)},${celulasDoAnel(x, z, r, cel).length - anel.length}`;
     if (chave === this.chaveRefeita && this.relogio >= this.reverAte) return true;
-    const anel = celulasDoAnel(x, z, r, cel), novas = anel.filter(({ i, k }) => !this.celulasMancha.has(`${i},${k}`));
+    const novas = anel.filter(({ i, k }) => !this.celulasMancha.has(`${i},${k}`));
     const ate = (m.relogio?.() ?? 0) + ms;
     for (const [n, { i, k }] of novas.entries()) {
       if (n && m.relogio && m.relogio() >= ate) return false;
@@ -592,7 +594,7 @@ export class CenarioVivo {
     const desejados: { d: number; s: Ser }[] = [];
     const outraHora: ContextoCena = { ...ctx, noite: !ctx.noite };
     const raio = P.raio_m + VISTA_LARGA.aMais, teto = tetoNaVista(P.max, P.raio_m);
-    for (const { i, k } of celulasDoAnel(x, z, raio, P.celula_m)) {
+    for (const { i, k } of celulasLegiveis(m, x, z, raio, P.celula_m)) {
       const naHora = this.horas.em(`${i},${k}`, hash2(i, k, this.semente ^ (SAL + 15)), ctx.noite) === ctx.noite;
       for (const s of this.seresDaCelula(i, k, m, naHora ? ctx : outraHora)) desejados.push({ d: Math.hypot(s.casaX - x, s.casaZ - z), s });
     }

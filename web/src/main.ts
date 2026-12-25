@@ -1852,13 +1852,14 @@ const aguaMicro = consultasComSelos({
   },
   cheia: () => agua?.sobeCheia ?? 0,
 }, () => edicoesRelevo, () => craterasAtuais(edicoesRelevo));
-/** DO1: os bichos e as plantas novos esperam as bacias que o Worker manda com a janela. */
-const esperaBacias = new EsperaBacias();
+/** DO1: os bichos e as plantas novos esperam as bacias que o Worker manda com a janela e, nas células do maciço, as formas da montanha. */
+const esperaBacias = new EsperaBacias(() => planoNoWorker !== null);
 /** LC5: o ponto é relva de uma clareira da mata? */
 const relvaDaMata = (x: number, z: number): boolean => !!mapaJanela && naClareira(x, z, mapaJanela.semente);
 const mundoMicro: MundoMicroView = {
   ...aguaMicro,
   entorno: (x, z, raio) => !coordenador?.workerAtivo || coordenador.workerFalhou || esperaBacias.pronto(x, z, raio, mapaJanela?.semente ?? 42),
+  rocha: (x, z) => esperaBacias.rocha(x, z, mapaJanela?.semente ?? 42),
   // R6: larvas e insetos na casca do tronco caído antigo.
   troncoAntigo: (x, z) => troncoAntigoEm(caidasDaJanela(), x, z),
   // Serra: abelha, borboleta, cigarra, rato e ave de chão no urzal; o canto deles vem junto.
@@ -2930,9 +2931,12 @@ const extrasDoMapa = new WeakMap<MapaGerado, ExtrasJanela>();
 const bocasDoMapa = new WeakMap<MapaGerado, BocasJanela>();
 /** A grama da montanha na janela, idem (`relvaDaJanela`). */
 const relvaDoMapa = new WeakMap<MapaGerado, Uint8Array>();
+/** DS23: a serra do fogo, idem (`serraDoFogo`): refazê-la aqui lê a rocha a frio. */
+const serraDoMapa = new WeakMap<MapaGerado, Uint8Array>();
 function guardarTabelas(mapa: MapaGerado, estatico: EstaticoJanela | undefined): void {
   if (estatico?.bocas) bocasDoMapa.set(mapa, estatico.bocas);
   if (estatico?.relva) relvaDoMapa.set(mapa, estatico.relva);
+  if (estatico?.serra) serraDoMapa.set(mapa, estatico.serra);
 }
 /** As copas das partículas que o Worker mandou, se ele viu os selos de agora. */
 const copasDoEstatico = (e: EstaticoJanela | undefined): CopaParticula[] | null => (e?.copas && e.selos === edicoesRelevo.length ? copasDeBuffer(e.copas) : null);
@@ -2963,7 +2967,7 @@ function extrasValidos(extras: unknown): ExtrasJanela | undefined {
 function trocarFogo(vegetacao: VegetacaoMapa, pronto?: Fogo): void {
   if (!mapaJanela) return;
   const anterior = fogo;
-  const novo = pronto ?? fogoDaJanela(mapaJanela, vegetacao, edicoesRelevo, fogoJson);
+  const novo = pronto ?? fogoDaJanela(mapaJanela, vegetacao, edicoesRelevo, fogoJson, serraDoMapa.get(mapaJanela));
   if (anterior) {
     novo.copiarSobreposicaoDe(anterior, novo.origem[0] - anterior.origem[0], novo.origem[1] - anterior.origem[1]);
   }
@@ -5413,7 +5417,7 @@ async function bootJanela(semente: number, origemUrl: [number, number] | null): 
   );
   // Puros do mapa: calculados enquanto os Workers preparam a cena (M-L3).
   agua = campoAguaDaJanela(mapaJanela, aguaJson, feito?.estatico);
-  fogo = fogoDaJanela(mapaJanela, vegetacao, edicoesRelevo, fogoJson);
+  fogo = fogoDaJanela(mapaJanela, vegetacao, edicoesRelevo, fogoJson, feito?.estatico?.serra);
   fogoDoMapa = mapaJanela;
   marcarBoot('sim');
   // L7 (`aquecer_troca`): a herança da troca roda uma vez aqui, sobre cópias,
@@ -5422,7 +5426,7 @@ async function bootJanela(semente: number, origemUrl: [number, number] | null): 
     mundo: (m, v) => mundoDaJanela(m, TERRENOS, v),
     superficie: (m, v) => superficieDaJanela(m, v, estaticoNoCanto(feito?.estatico, m.origem)),
     agua: (m) => campoAguaDaJanela(m, aguaJson, feito?.estatico),
-    fogo: (m, v) => fogoDaJanela(m, v, [], fogoJson),
+    fogo: (m, v) => fogoDaJanela(m, v, [], fogoJson, feito?.estatico?.serra),
   });
   marcarBoot('aquecerTroca');
 

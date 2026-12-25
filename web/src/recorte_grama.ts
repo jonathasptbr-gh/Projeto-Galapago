@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { GeometriaCortada, RegistroDeRecorte, SelecaoInstancias, foraDoPercurso, trocarNoQuadro } from './recorte_instancias';
+import { GeometriaCortada, RegistroDeRecorte, SelecaoInstancias, trocarNoQuadro } from './recorte_instancias';
+import { percorrerTipo } from './percurso_cena';
 
 /*
  * RECORTE DA GRAMA POR INSTÂNCIA NA TELA (P3 do estudo de visibilidade).
@@ -75,6 +76,7 @@ class RecorteGrama {
   private n = -1;
   private alto = Number.NaN;
   private largo = Number.NaN;
+  vivo = true;
 
   constructor(readonly malha: THREE.InstancedMesh, readonly regra: RegraDaGrama) {
     this.cortada = new GeometriaCortada(malha);
@@ -186,28 +188,31 @@ export function registrarRecorteGrama(malha: THREE.InstancedMesh, regra: RegraDa
   _registro.registrar(malha, () => new RecorteGrama(malha, regra));
 }
 
+let _planos: ArrayLike<number> = [];
+function cortarMalha(r: RecorteGrama): void {
+  const e = estadoRecorteGrama, m = r.malha;
+  // O aquecimento do boot (`frustumCulled` falso), a flor fora da estação e o que não vai ao percurso: como está.
+  if (!r.vivo || !m.visible || !m.frustumCulled || m.count === 0 || !(m.material as THREE.Material).visible) return;
+  const k = r.preparar(_planos);
+  if (k === -2) return;
+  e.malhas++;
+  e.instancias += m.count;
+  if (k < 0) {
+    e.desenhadas += m.count;
+    return;
+  }
+  trocarNoQuadro(m, r.geo!, k);
+  if (r.regra.gemea !== null) trocarNoQuadro(r.regra.gemea, r.geo!, k);
+  e.cortadas++;
+  e.desenhadas += k;
+}
+
 /** Corta as malhas de grama de `cena` pelos planos da vista (6 × nx, ny, nz, d, em mundo, normais para dentro). */
 export function cortarGramaNaTela(cena: THREE.Object3D, planos: ArrayLike<number>): void {
   const t0 = performance.now();
   const e = estadoRecorteGrama;
   e.malhas = e.cortadas = e.instancias = e.desenhadas = e.testadas = e.subidas = 0;
-  const lista = _registro.lista;
-  for (let j = 0; j < lista.length; j++) {
-    const r = lista[j], m = r.malha;
-    // O aquecimento do boot (`frustumCulled` falso), a flor fora da estação e o que não vai ao percurso: como está.
-    if (!m.frustumCulled || m.count === 0 || !(m.material as THREE.Material).visible || foraDoPercurso(m, cena)) continue;
-    const k = r.preparar(planos);
-    if (k === -2) continue;
-    e.malhas++;
-    e.instancias += m.count;
-    if (k < 0) {
-      e.desenhadas += m.count;
-      continue;
-    }
-    trocarNoQuadro(m, r.geo!, k);
-    if (r.regra.gemea !== null) trocarNoQuadro(r.regra.gemea, r.geo!, k);
-    e.cortadas++;
-    e.desenhadas += k;
-  }
+  _planos = planos;
+  percorrerTipo(cena, _registro.tipo, cortarMalha);
   e.ms = performance.now() - t0;
 }

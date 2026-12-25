@@ -185,7 +185,7 @@ function duplicar(
   copia.name = 'relevo';
   copia.castShadow = false;
   copia.receiveShadow = true;
-  copia.renderOrder = fonte.renderOrder;
+  // `renderOrder` 0: antes do chão (`terreno_relevo_view.ORDEM_CHAO`), que não pinta o que a casca cobre.
   return copia;
 }
 

@@ -130,6 +130,8 @@ export interface MundoMicro {
    * dali ainda vêm do Worker: o anel novo espera, e os bichos de antes seguem. Sem ele, dá.
    */
   entorno?(x: number, z: number, raio: number): boolean;
+  /** DS23: a célula de centro `(x, z)` já se lê sem traçar a montanha? `false`: ela fica de fora do anel até as formas chegarem. */
+  rocha?(x: number, z: number): boolean;
   /**
    * B51: a distância (m) para dentro da lâmina de água VISÍVEL (negativa fora,
    * `-Infinity` longe de toda água fixa). A grade de 1 m de `prof` molha
@@ -458,6 +460,10 @@ export function celulasDoAnel(x: number, z: number, raio: number, cel: number): 
   return out;
 }
 
+/** As células do anel que já dá para ler (`MundoMicro.rocha`). */
+export const celulasLegiveis = (m: MundoMicro, x: number, z: number, raio: number, cel: number): ReturnType<typeof celulasDoAnel> =>
+  celulasDoAnel(x, z, raio, cel).filter(({ i, k }) => m.rocha?.((i + 0.5) * cel, (k + 0.5) * cel) ?? true);
+
 /** Um comido: a espécie e onde (m, mundo). */
 export interface Comido { id: string; esp: EspecieMicro; x: number; z: number; como: 'passar' | 'corrida' | 'bote' | 'pulo' }
 
@@ -545,7 +551,7 @@ export class Microfauna {
     // Andando, o anel novo é a continuação do último (na abertura e no teleporte, não).
     const seguiu = this.centro !== null && Math.hypot(x - this.centro.x, z - this.centro.z) < r / 2;
     const desejados: Array<{ d: number; b: Bicho }> = [];
-    const anel = celulasDoAnel(x, z, r, cel);
+    const anel = celulasLegiveis(m, x, z, r, cel);
     const aosPoucos = novas < Infinity || leituras < Infinity;
     if (aosPoucos) anel.sort((a, b) => a.d - b.d);
     if (this.rodadaAcabou || !aosPoucos) {

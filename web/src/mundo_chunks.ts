@@ -148,11 +148,12 @@ import camera3dJson from '../../dados/camera3d.json';
 import estiloJson from '../../dados/estilo.json';
 import { lerEstilo } from './estilo';
 import { configurarEstiloChao } from './estilo_chao';
-import { congelarFixo } from './matrizes_fixas';
+import { congelarFixo, fecharRamo } from './matrizes_fixas';
 import { GradeDoChao } from './sombra_altura';
 import type { ChaoDaSombra } from './sombra_tela';
 import { chaveDoBloco, criarBlocosDaSombra, type GerenteBlocosSombra } from './sombra_blocos';
 import { invalidarSombra } from './sombra_cache';
+import { dividirEmRamos } from './percurso_cena';
 import { criarEsmaecer, marcarEsmaecivel } from './sombra_esmaecer';
 import { compilarFaltantes, registrarAquecimento } from './aquecer_programas';
 import { MONTANHA } from './sim/mapa/montanha';
@@ -1317,13 +1318,6 @@ export async function construirCenaJanela(
   comBiomasRelevo(chaoMat);
   // AC5: mediump no fragmento do chão, por último na cadeia.
   comMediumpNoFragmento(chaoMat, MEDIUMP_CHAO);
-  // O chão desenha em `LessEqual` a cada desenho, mesmo depois de quem troca o
-  // `depthFunc` dos materiais (o censo de `visibilidade.ts` o põe em `Equal`).
-  const chaoAntes = chaoMat.onBeforeRender;
-  chaoMat.onBeforeRender = function (this: THREE.Material, ...args: Parameters<THREE.Material['onBeforeRender']>): void {
-    chaoMat.depthFunc = THREE.LessEqualDepth;
-    chaoAntes.apply(this, args);
-  };
   // Um sistema de grama para a cena inteira: materiais/geometrias/textura
   // compartilhados entre a janela atual e a preparada (o shift seguinte não
   // recompila programa nem reenvia textura).
@@ -1423,6 +1417,7 @@ export async function construirCenaJanela(
   const chunksGrupo = new THREE.Group();
   chunksGrupo.name = 'chunks';
   congelarFixo(chunksGrupo);
+  dividirEmRamos(chunksGrupo);
   conteudo.add(chunksGrupo);
   // AC13: a sombra da faixa que entra aparece aos poucos e a da que sai se
   // apaga (os fantasmas: a flora que saiu, só no passe de sombra, por ~1 s).
@@ -1478,6 +1473,7 @@ export async function construirCenaJanela(
   // fica invisível (nenhuma câmera o vê) e só aparece dentro do passe de
   // sombra; os blocos são refeitos lá, quando os chunks do bloco mudam.
   const blocosSombra = criarBlocosDaSombra();
+  fecharRamo(blocosSombra.grupo);
   conteudo.add(blocosSombra.grupo);
   const cache = new Map<string, ChunkCena>();
   const edicoesRelevo = opcoes.edicoes ?? ((): readonly EdicaoRelevo[] => []);
@@ -1536,6 +1532,7 @@ export async function construirCenaJanela(
     const z0 = cz * TAMANHO_CHUNK;
     const grupoChunk = new THREE.Group();
     grupoChunk.name = `chunk:${cx},${cz}`;
+    fecharRamo(grupoChunk);
     // L3.3: o bloco de sombra da flora deste chunk (`sombra_blocos`).
     grupoChunk.userData.blocoSombra = chaveDoBloco(cx, cz);
     let terreno: THREE.Mesh | null = null;

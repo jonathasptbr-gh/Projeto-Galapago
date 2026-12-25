@@ -21,7 +21,7 @@ import type * as THREE from 'three';
  * copa com os troncos, e qualquer lugar fixo para ela trocava um dos dois.
  *
  * O que já depende de ordem fica onde está: os pré-passes (−2) antes das
- * cores, a reserva da grama (−1), a água (2, 3) e o céu (1e6) por
+ * cores, a reserva da grama (−1), o chão (0,5), a água (2, 3) e o céu (1e6) por
  * `renderOrder`; os transparentes têm lista própria e não passam por aqui; o
  * passe de sombra não ordena. O sentido da profundidade não muda.
  *

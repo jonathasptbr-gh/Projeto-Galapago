@@ -31,7 +31,8 @@ import { compilar } from './apoio/shader';
 /** O código com os blocos `if (NO_QUADRADO(…) …) { … }` vazios, e quantos eram. */
 function semOsCondicionais(codigo: string): { fora: string; blocos: number } {
   let fora = codigo, blocos = 0, daqui = 0;
-  for (let i = fora.indexOf('if (NO_QUADRADO('); i >= 0; i = fora.indexOf('if (NO_QUADRADO(', daqui)) {
+  const desvio = /if \((?:NO_QUADRADO\((?!terraAqui)|haBeira\))/g;
+  for (let i = fora.search(desvio); i >= 0; desvio.lastIndex = daqui, i = desvio.exec(fora)?.index ?? -1) {
     const abre = fora.indexOf('{', i);
     let fecha = abre;
     for (let fundo = 0; ; fecha++) {
@@ -302,10 +303,13 @@ describe('água A1 — distância à margem nos chunks (semente 42, lago do iní
     const f = compilar(mat).fragmentShader;
     const cor = f.slice(f.indexOf('float leitoMarca'), f.indexOf('diffuseColor.rgb = corBioma;'));
     const { fora, blocos } = semOsCondicionais(cor);
-    // A parede de terra, a beira e a montanha.
-    expect(blocos).toBe(3);
-    // Os dois ruídos da borda e os dois tons do bioma.
-    expect(fora.match(/texture2D\(/g)).toHaveLength(4);
+    // O que a beira e o leito dividem, a parede de terra, a montanha, a beira e o leito.
+    expect(blocos).toBe(5);
+    // Os dois ruídos da borda, os dois tons do bioma, o splat e a máscara de grama (estes, lidos só aqui).
+    expect(fora.match(/texture2D\(/g)).toHaveLength(6);
+    for (const lido of ['tSplat', 'tMascaraGrama']) expect(f.split(`texture2D(${lido}`)).toHaveLength(2);
+    // E a beira só conta onde o vértice tem água por perto.
+    expect(cor).toContain('bool haBeira = NO_QUADRADO(vBeiraAgua) > 0.001;');
     // A mancha quente e fria e o ruído largo valem para o fragmento inteiro, uma conta de cada.
     expect(f.split('float estiloQuente(vec2 xz)')[1].match(/estiloQuente\(/g)).toHaveLength(1);
     expect(f).not.toContain('vChaoXZ * 0.045');

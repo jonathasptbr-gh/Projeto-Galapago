@@ -2,8 +2,9 @@ import * as THREE from 'three';
 import { envolverPasseDeSombra } from './contexto_gl';
 import { OTIM } from './otim';
 import { cortarGramaNaTela, estadoRecorteGrama } from './recorte_grama';
+import { estadoPercurso, percorrerTipo } from './percurso_cena';
 import {
-  GeometriaCortada, RegistroDeRecorte, SelecaoInstancias, classificar, esquecerTrocas, foraDoPercurso,
+  GeometriaCortada, PlanosDaVista, RegistroDeRecorte, SelecaoInstancias, classificar, esquecerTrocas,
   reaplicarContagens, restaurarTrocas, trocarNoQuadro,
 } from './recorte_instancias';
 
@@ -74,6 +75,8 @@ export const estadoRecorteFlora = {
   ms: 0,
   /** A conta da grama (`recorte_grama`), no mesmo quadro. */
   grama: estadoRecorteGrama,
+  /** As listas por chunk que todos os cortes percorrem (`percurso_cena`). */
+  percurso: estadoPercurso,
 };
 
 /** O recorte de uma malha: a fonte vista da última vez, a seleção e a geometria cortada. */
@@ -88,6 +91,7 @@ class RecorteMalha {
   private readonly mundo = new Float32Array(16).fill(Number.NaN);
   /** A geração dos planos da vista em que a seleção foi testada. */
   private geracao = -1;
+  vivo = true;
 
   constructor(readonly malha: THREE.InstancedMesh) {
     this.cortada = new GeometriaCortada(malha);
@@ -178,70 +182,42 @@ export function registrarRecorteFlora(malha: THREE.InstancedMesh): void {
   _registro.registrar(malha, () => new RecorteMalha(malha));
 }
 
-const _pv = new THREE.Matrix4();
-const _pvAntes = new Float64Array(16).fill(Number.NaN);
-/** Sobe a cada mudança da vista: a seleção de uma malha vale só na geração em que foi testada. */
-let _geracao = 0;
-const _vista = new THREE.Frustum();
-/** Em dupla: a cena está em unidades de mundo, até ~10⁵ da origem. */
-const _planos = new Float64Array(24);
+const _vista = new PlanosDaVista();
 const _esferaMalha = new THREE.Sphere();
+
+function cortarMalha(r: RecorteMalha): void {
+  const e = estadoRecorteFlora, m = r.malha;
+  // O aquecimento do boot (`frustumCulled` falso) e o que não vai ao percurso: como está.
+  if (!r.vivo || !m.visible || !m.frustumCulled || m.count === 0 || Array.isArray(m.material)) return;
+  // A malha inteira fora da vista (o three corta) ou inteira dentro: nada a fazer.
+  if (m.boundingSphere === null) return;
+  _esferaMalha.copy(m.boundingSphere).applyMatrix4(m.matrixWorld);
+  const c = _esferaMalha.center;
+  const st = classificar(_vista.planos, c.x, c.y, c.z, _esferaMalha.radius);
+  if (st < 0) return;
+  e.malhas++;
+  e.instancias += m.count;
+  // Inteira dentro: todas as instâncias vão (como sem o recorte).
+  const k = st > 0 ? -1 : r.preparar(_vista.planos, _vista.geracao, m.geometry);
+  if (k < 0 || r.geo === null) {
+    e.desenhadas += m.count;
+    return;
+  }
+  trocarNoQuadro(m, r.geo, k);
+  e.cortadas++;
+  e.desenhadas += k;
+}
 
 /** Corta as malhas de flora de `cena` pela vista de `camera`. */
 export function cortarFloraNaTela(cena: THREE.Object3D, camera: THREE.Camera): void {
   esquecerTrocas();
-  _pv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
-  const pe = _pv.elements;
-  let parada = true;
-  for (let i = 0; i < 16; i++) if (pe[i] !== _pvAntes[i]) { parada = false; break; }
-  if (!parada) {
-    _geracao++;
-    for (let i = 0; i < 16; i++) _pvAntes[i] = pe[i];
-    _vista.setFromProjectionMatrix(_pv, camera.coordinateSystem, (camera as { reversedDepth?: boolean }).reversedDepth);
-    for (let i = 0; i < 6; i++) {
-      const pl = _vista.planes[i];
-      _planos[i * 4] = pl.normal.x;
-      _planos[i * 4 + 1] = pl.normal.y;
-      _planos[i * 4 + 2] = pl.normal.z;
-      _planos[i * 4 + 3] = pl.constant;
-    }
-  }
-  const t0 = performance.now();
-  let malhas = 0, cortadas = 0, inst = 0, desenhadas = 0;
-  estadoRecorteFlora.testadas = 0;
-  estadoRecorteFlora.subidas = 0;
-  const lista = _registro.lista;
-  for (let j = 0; j < lista.length; j++) {
-    const r = lista[j], m = r.malha;
-    // O aquecimento do boot (`frustumCulled` falso) e o que não vai ao percurso: como está.
-    if (!m.frustumCulled || m.count === 0 || foraDoPercurso(m, cena)) continue;
-    if (Array.isArray(m.material)) continue;
-    // A malha inteira fora da vista (o three corta) ou inteira dentro: nada a fazer.
-    if (m.boundingSphere === null) continue;
-    _esferaMalha.copy(m.boundingSphere).applyMatrix4(m.matrixWorld);
-    const c = _esferaMalha.center;
-    const st = classificar(_planos, c.x, c.y, c.z, _esferaMalha.radius);
-    if (st < 0) continue;
-    malhas++;
-    inst += m.count;
-    // Inteira dentro: todas as instâncias vão (como sem o recorte).
-    if (st > 0) { desenhadas += m.count; continue; }
-    const k = r.preparar(_planos, _geracao, m.geometry);
-    if (k < 0 || r.geo === null) {
-      desenhadas += m.count;
-      continue;
-    }
-    trocarNoQuadro(m, r.geo, k);
-    cortadas++;
-    desenhadas += k;
-  }
-  estadoRecorteFlora.malhas = malhas;
-  estadoRecorteFlora.cortadas = cortadas;
-  estadoRecorteFlora.instancias = inst;
-  estadoRecorteFlora.desenhadas = desenhadas;
-  estadoRecorteFlora.registradas = lista.length;
-  estadoRecorteFlora.ms = performance.now() - t0;
-  cortarGramaNaTela(cena, _planos);
+  _vista.atualizar(camera);
+  const t0 = performance.now(), e = estadoRecorteFlora;
+  e.malhas = e.cortadas = e.instancias = e.desenhadas = e.testadas = e.subidas = 0;
+  percorrerTipo(cena, _registro.tipo, cortarMalha);
+  e.registradas = _registro.quantas;
+  e.ms = performance.now() - t0;
+  cortarGramaNaTela(cena, _vista.planos);
 }
 
 /**

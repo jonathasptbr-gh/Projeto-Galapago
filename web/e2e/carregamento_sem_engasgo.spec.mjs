@@ -50,6 +50,11 @@ test('AC18: nenhum programa novo depois do aquecimento e a troca sem o síncrono
   await expect(page.locator('#loading')).not.toHaveClass(/err/);
   const nBoot = await page.evaluate(() => window.__ac18Boot.length);
   expect(nBoot).toBeGreaterThan(40);
+  // DS27: até o fim, a lista por chunk dos cortes se compara com a cena inteira, a cada quadro.
+  await page.evaluate(() => {
+    const g = window.__GALAPAGO__;
+    g.recorteFlora.percurso.conferir = g.recorteChunks.conferir = true;
+  });
 
   await test.step('cruza a janela (sol baixo: a faixa nova esmaece a sombra)', async () => {
     const origem = await page.evaluate(() => JSON.stringify(window.__GALAPAGO__.janela.origem));
@@ -77,6 +82,8 @@ test('AC18: nenhum programa novo depois do aquecimento e a troca sem o síncrono
     await expect.poll(() => page.evaluate(() => window.__GALAPAGO__.esmaecerSombra.estado.ativas), { timeout: 600_000 }).toBe(0);
     expect(await comecadas()).toBeGreaterThan(antes);
     await quadros(8);
+    // DS27: a descida pula os chunks montados; nenhuma matriz fica para trás na troca.
+    expect(await page.evaluate(() => window.__GALAPAGO__.conferirMatrizes())).toBe(0);
     // A troca usou a janela preparada (nunca o caminho síncrono da janela inteira)
     // e o trabalho dela no quadro é curto.
     for (const d of trocas()) {
@@ -114,5 +121,10 @@ test('AC18: nenhum programa novo depois do aquecimento e a troca sem o síncrono
     expect(await novos()).toEqual([]);
   });
 
+  const cortes = await page.evaluate(() => {
+    const g = window.__GALAPAGO__, p = g.recorteFlora.percurso, c = g.recorteChunks;
+    return { conferiu: p.conferidas > 0 && c.conferidos > 0, listas: p.divergencias, chunks: c.divergencias };
+  });
+  expect(cortes).toEqual({ conferiu: true, listas: 0, chunks: 0 });
   expect(erros).toEqual([]);
 });

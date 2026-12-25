@@ -19,10 +19,10 @@ O alvo da cena e a tela não têm `clear` próprio: o fundo da cena e o `autoCle
 
 **Ordem dos opacos** (`ordemOpacos`, [`ordem_opacos.ts`](../../web/src/ordem_opacos.ts)): depois do `sort` do three, cada trecho se parte de forma estável.
 
-- Classe 0, na frente: grava profundidade sem `discard` (chão, sub-bosque, arbusto, lobo, tufos).
+- Classe 0, na frente: grava profundidade sem `discard` (sub-bosque, arbusto, lobo, tufos).
 - Classe 1: grava com `discard` (troncos, rochas, galhos, frutos, flores da grama, beira, casca do relevo). O `discard` se lê no fragmento compilado, com os `#if` resolvidos.
 - Classe 2: não grava profundidade (a cor dos pré-passes). Não sai do lugar e fecha o trecho: num empate exato de profundidade a ordem decide o pixel.
-- `renderOrder` fixa o resto: −2 os pré-passes, depois a cena, a água e, no fim dos opacos, o céu.
+- `renderOrder` fixa o resto: −2 os pré-passes, depois a cena, o chão, a água e, no fim dos opacos, o céu. O chão (`ORDEM_CHAO`), de fragmento caro, vem depois do que o cobre (lajes, moitas, pedras e a casca); com `LessDepth`, no empate ganha quem já está no pixel.
 
 **Remendar material:** `encadearRemendo` ([`remendo.ts`](../../web/src/remendo.ts)) roda o remendo anterior primeiro e soma um sufixo à chave do programa. Sem isso, dois materiais remendados em ordens diferentes disputariam o mesmo programa.
 
@@ -181,13 +181,13 @@ A grama tem muitas camadas por pixel e a copa T3 é toda recortada por alfa: o f
 
 ## Menos vértices e menos instâncias
 
-Arquivos: `atributos_compactos.ts`, `recorte_chunks.ts`, `recorte_instancias.ts`, `recorte_flora.ts`, `recorte_grama.ts`
+Arquivos: `atributos_compactos.ts`, `recorte_chunks.ts`, `recorte_instancias.ts`, `recorte_flora.ts`, `recorte_grama.ts`, `percurso_cena.ts`
 
-- **Por chunk** (`recorte_chunks.ts`): o chunk cuja caixa fica fora da vista sai do percurso da câmera; o passe de sombra vê todos. `__GALAPAGO__.recorteChunks.conferir` conta divergências: tem de dar 0.
+- **Por chunk** (`recorte_chunks.ts`): o chunk cuja caixa fica fora da vista sai do percurso da câmera; o passe de sombra vê todos. `__GALAPAGO__.recorteChunks.conferir` conta divergências: tem de dar 0. A matriz do objeto congelado não se confere.
 - **Por instância da flora** (`recorteFloraTela`): a malha cortada pela borda da vista recebe uma geometria com cópias compactas só das instâncias cuja esfera, com folga, toca a vista. A sombra vê todas.
   - A folga cobre o que o vértice anda com vento, pêndulo e passagem (`raioDeRecorte`): movimento novo da planta pede rever a folga. Câmera parada não testa; cópia e subida só quando a seleção ou a fonte muda.
 - **Por instância da grama** (`recorte_grama.ts`, na mesma chave): igual, na ordem original e idêntica no pré-passe e na cor, com a `FOLGA_DINAMICA` e o sopro do pulo. A escolha leva `MARGEM_RECORTE_GRAMA` a mais e só se refaz quando a vista a come. `__GALAPAGO__.recorteFlora.grama` conta.
-- **Dos frutos** (`frutos_view.ts`): cada camada desenha só os frutos perto da vista (`FOLGA_RECORTE_FRUTO`), na ordem do calendário.
+- **Dos frutos** (`frutos_view.ts`): cada camada desenha só os frutos perto da vista (`FOLGA_RECORTE_FRUTO`), na ordem do calendário. Estes cortes e o índice leem uma lista por chunk (`percurso_cena.ts`), refeita quando algo entra ou sai dele (`recorteFlora.percurso.conferir`).
 - **Índice na tela** (`floraIndexadaTela`): a flora desenha a gêmea com índice quando repete vértice bastante para pagar. Tronco tem normal por face, não repete e fica igual.
 - **Atributos compactos** (`REGRAS_COMPACTAS`): posição e pesos em f16, normal em int8, cor em uint8 linear e UV em uint16, todos lidos pelo mesmo shader. Vale para flora (com a copa T3) e grama e exige recarregar.
 
@@ -221,9 +221,9 @@ Onde não há gramado, o chão da [montanha](mundo.md#montanha) é rocha firme c
 Arquivos: `matrizes_fixas.ts`
 
 - **Escondido quando não pinta nada:** estrelas de dia, flores fora da primavera, casca do relevo sem neve nem lama (junto da água, ela só desenha os triângulos onde cabe a lama da beira: `lamaDaBeiraNaFrente`), fogo, rota e poças vazias. O programa deles já compilou no [boot](web.md#boot).
-- **Matrizes:** a cena e os contêineres dos chunks não recalculam a matriz (`congelarFixo`). Quem mover um deles precisa atualizar à mão; `__GALAPAGO__.conferirMatrizes()` tem de dar 0.
+- **Matrizes:** a cena e os contêineres dos chunks não recalculam a matriz (`congelarFixo`), e o three só desce no chunk quando algo entra ou sai dele (`fecharRamo`). Quem mover um congelado chama `updateMatrix` e `updateMatrixWorld` dele; `__GALAPAGO__.conferirMatrizes()` tem de dar 0.
 - **Chão vivo:** a superfície anda um quarto da grade por passo (`passoEmPartes`); a textura sobe no fim da volta, se um byte mudou, e a pisada na hora. Ruído de névoa, clareira e espuma só se calcula onde o resultado não é zero.
-- **Material do chão** (`NO_QUADRADO`): beira (e nela praia, laje, corte e leito), montanha, paredão e parede de terra só se calculam onde aparecem; na casca, a lama da beira e a pegada. A mancha quente e fria e o ruído largo são uma conta só para o chão inteiro (`JA_LIDOS`).
+- **Material do chão** (`NO_QUADRADO`): beira (e nela praia, laje, corte e leito), montanha, paredão e parede de terra só se calculam onde aparecem; onde o leito cobre tudo, a terra não (`terraAqui`); na casca, a lama da beira e a pegada. O que as duas camadas leem é uma conta só (`JA_LIDOS`).
 - **Vento no vértice:** rajadas e sopros vivos vêm juntos no começo do uniforme (`sim/vagas.ts`) e o laço para no primeiro vazio; a passagem testa um círculo por grupo de amostras antes de cada uma.
 - **Água analítica:** câmera, rota, marcadores e respingos só chamam `aguaFixaEm` onde o teto do nível (`tetoNivelAguaEm`) passa do chão. A rota guarda a altura de cada ponto; correnteza e pata lembram o último.
 - **Por quadro, sem refazer:** fogo apagado não monta o ambiente; os obstáculos da água se achatam por janela; poça de janela seca não refaz a malha vazia; marcador escondido não lê o chão.

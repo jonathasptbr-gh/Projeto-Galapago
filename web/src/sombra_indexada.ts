@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { novoTipo, percorrerTipo } from './percurso_cena';
 
 /*
  * GEOMETRIA DE SOMBRA INDEXADA (lote 6, chave `sombraIndexada`, 2026-12-15).
@@ -323,6 +324,10 @@ const _ativos = new WeakMap<THREE.Material, { programas: unknown; n: number; nom
  */
 const _tela: THREE.Mesh[] = [];
 const _telaOriginais: THREE.BufferGeometry[] = [];
+const _flora = novoTipo((o) => {
+  const m = o as THREE.SkinnedMesh;
+  return m.isMesh && !m.isSkinnedMesh && o.name.startsWith('flora:') ? (m as THREE.Mesh) : null;
+});
 
 /** Medição: malhas da tela com gêmea no último quadro. */
 export const estadoIndexadaTela = { trocadas: 0 };
@@ -341,22 +346,22 @@ export function ligarIndexadaNaTela(
   cameraPrincipal: () => THREE.Camera | null,
   ligada: () => boolean,
 ): void {
+  const trocar = (m: THREE.Mesh): void => {
+    if (!m.visible || Array.isArray(m.material)) return;
+    const ativos = ativosDoMaterial(renderer, m.material);
+    if (ativos === null) return;
+    const g = gemeaDeSombra(m.geometry, ativos);
+    if (g === null) return;
+    _tela.push(m);
+    _telaOriginais.push(m.geometry);
+    m.geometry = g;
+  };
   const antes = cena.onBeforeRender;
   cena.onBeforeRender = function (this: THREE.Scene, ...args: Parameters<THREE.Object3D['onBeforeRender']>): void {
     antes.apply(this, args);
     restaurarGemeasDaTela();
     if (!ligada() || args[2] !== cameraPrincipal()) return;
-    cena.traverseVisible((o) => {
-      const m = o as THREE.Mesh;
-      if (!m.isMesh || !o.name.startsWith('flora:') || Array.isArray(m.material) || (m as THREE.SkinnedMesh).isSkinnedMesh) return;
-      const ativos = ativosDoMaterial(renderer, m.material);
-      if (ativos === null) return;
-      const g = gemeaDeSombra(m.geometry, ativos);
-      if (g === null) return;
-      _tela.push(m);
-      _telaOriginais.push(m.geometry);
-      m.geometry = g;
-    });
+    percorrerTipo(cena, _flora, trocar);
     estadoIndexadaTela.trocadas = _tela.length;
   };
   const depois = cena.onAfterRender;
