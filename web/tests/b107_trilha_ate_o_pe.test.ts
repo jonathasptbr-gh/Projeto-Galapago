@@ -7,7 +7,7 @@ import { LONGE_DO_RELEVO } from '../src/sim/mapa/relevo';
  * B107: as três trilhas chegam ao pé. A busca lê o chão junto da água; ao
  * amansar o leito, a semente 7 ficou com uma que andava 700 passos na encosta.
  */
-it.each([7, 42, 2, 14, 262301052])('semente %i: toda trilha da montanha chega ao pé', (s) => {
+it.each([7, 107, 42, 2, 262301052])('semente %i: toda trilha da montanha chega ao pé', (s) => {
   MONTANHA.ligada = true;
   try {
     const trilhas = caminhosDaMontanha(s, LONGE_DO_RELEVO);
