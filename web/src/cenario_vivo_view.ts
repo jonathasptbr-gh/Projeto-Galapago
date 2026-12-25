@@ -5,6 +5,7 @@ import { leituraContinua, type TrocaDeJanela } from './sim/continuidade';
 import { GLSL_FLOR_VENTO } from './sim/flor_vento';
 import { GLSL_VENTO_PORTE, GLSL_VENTO_TOPO } from './sim/vento_porte';
 import { subirAte } from './subir_atributo';
+import { VistaDosBichos } from './vista_bichos';
 import { criarUniformesPassagem, ligarVentoPorte, type UniformesPassagem } from './flora_vento';
 import { GLSL_PASSAGEM } from './sim/passagem';
 import type { WindUniforms } from './world';
@@ -80,6 +81,8 @@ const FOLGA_CHAO_M = 2;
 /** DS20: com tantas mudanças do chão guardadas, tudo é relido, aos poucos, e a lista recomeça. */
 export const MAX_EDICOES = 256;
 export interface OpcoesCenarioView {
+  /** A câmera que desenha a cena: os seres fora da vista dela ficam sem desenho. Sem ela, todos. */
+  camera?: () => THREE.Camera | null;
   orcamentoMs?: number;
   relogio?: () => number;
 }
@@ -639,8 +642,8 @@ export function criarCenarioVivoView(scene: THREE.Scene, semente: number, vento?
   let pontosPlantas = 0;
   let versaoDesenhada = -1;
   let refX = Infinity, refZ = Infinity;
-  const ultimos = { formas: 0, asas: 0, rasteira: 0, pontos: 0, vagalumes: 0, chamadas: 0 };
-  /** Quantas formas e asas o quadro já pôs (zeradas no começo do `quadro`). */
+  const ultimos = { formas: 0, asas: 0, rasteira: 0, pontos: 0, vagalumes: 0, fora: 0, chamadas: 0 };
+  /** Quantas formas e asas o quadro já pôs (zeradas no começo do `desenhar`). */
   let nf = 0, na = 0;
 
   const ponto = (alvo: { pos: Float32Array; cor: Float32Array }, i: number, x: number, y: number, z: number, cor: THREE.Color, k = 1): void => {
@@ -768,16 +771,18 @@ export function criarCenarioVivoView(scene: THREE.Scene, semente: number, vento?
     if (s.buraco > 0.01 && nf < MAX_FORMAS) {
       // O círculo escuro na casca, do lado em que ele sobe, logo abaixo do 1º galho; aparece e some crescendo/encolhendo.
       const b = pontoNaCasca(s, s.trG, 0.012);
-      const k = smoothstep(0, 1, s.buraco);
-      o.position.set(b.x, yChao + s.trG, b.z);
-      o.rotation.set(0, -s.ang, 0);
-      o.scale.setScalar(Math.min(BURACO.raio, BURACO.cabe * meiaLarguraNaCasca(s, s.trG)) * k);
-      o.updateMatrix();
-      formas.setMatrixAt(nf, o.matrix);
-      formas.setColorAt(nf, c.setHex(COR.buraco));
-      brilhoFormas.setX(nf, 0);
-      poseCena.setXYZW(nf, DESENHO_CENA.buraco, 0, 0, 0);
-      nf++;
+      if (vista.mostra(b.x, yChao + s.trG, b.z)) {
+        const k = smoothstep(0, 1, s.buraco);
+        o.position.set(b.x, yChao + s.trG, b.z);
+        o.rotation.set(0, -s.ang, 0);
+        o.scale.setScalar(Math.min(BURACO.raio, BURACO.cabe * meiaLarguraNaCasca(s, s.trG)) * k);
+        o.updateMatrix();
+        formas.setMatrixAt(nf, o.matrix);
+        formas.setColorAt(nf, c.setHex(COR.buraco));
+        brilhoFormas.setX(nf, 0);
+        poseCena.setXYZW(nf, DESENHO_CENA.buraco, 0, 0, 0);
+        nf++;
+      }
     }
     if (s.toca >= 0.999) {
       esquilos.delete(s.id);
@@ -817,6 +822,7 @@ export function criarCenarioVivoView(scene: THREE.Scene, semente: number, vento?
     if (or.noTronco) ({ x, z } = pontoNaCasca(s, Math.min(h, s.trG), CASCA_M + (0.012 - CASCA_M) * naArvore));
     // (fora do tronco, o chão que a cratera baixou de uma vez: ele cai até o de agora)
     e.y = or.noTronco ? yChao + h : Math.max(yChao + h, e.y - QUEDA_MS * dt);
+    if (!vista.mostra(x, e.y, z)) return;
     o.position.set(x, e.y, z);
     o.rotation.set(0, -e.rumo, Math.max(minimo, e.incl + p.incl * (1 - 0.6 * naArvore)));
     o.scale.setScalar(k);
@@ -830,17 +836,123 @@ export function criarCenarioVivoView(scene: THREE.Scene, semente: number, vento?
     corpoCena.setXYZW(nf, p.arqueia, p.estica, p.curva, boca);
     nf++;
   };
+  /** Monta os seres à vista, `dt` s depois da última vez. */
+  function desenhar(dt: number, j: JogadorMicro, m: MundoCenaView): void {
+    vista.comecar();
+    ultimo = { j, m };
+    // R10: borboleta e libélula no tamanho novo (fixo desde o R19).
+    const kb = BN.x;
+    nf = 0;
+    na = 0;
+    let np = pontosPlantas, nl = 0;
+    for (const s of sim.seres.values()) {
+      const t = tempo + s.fase * 17;
+      // R18c: no clima ruim some aos poucos (o voador desce para a vegetação e encolhe; o esquilo, na copa).
+      const al = s.alfa;
+      if (al <= 0.02) continue;
+      if (s.esp === 'vagalume') {
+        // Deriva lenta sobre o capim e pisca (aditivo: apagado some).
+        // R18: levado pelo vento (`der`), o enxame se espalha e sobe; depois volta.
+        const dv = s.der;
+        const x = s.casaX + (dv?.ox ?? 0) + Math.cos(t * 0.31 + s.fase * 7) * 0.9;
+        const z = s.casaZ + (dv?.oz ?? 0) + Math.sin(t * 0.27 + s.fase * 5) * 0.9;
+        const y = alturaSer(s, s.casaX, s.casaZ, m, 0.5) + al * s.alto + 0.3 * Math.sin(t * 0.5 + s.fase * 3) + 0.6 * (dv?.disp ?? 0);
+        const brilho = Math.pow(Math.max(0, Math.sin(t * 1.7 + s.fase * 20)), 3);
+        // Novo: a cor está na textura (miolo e halo); o vértice só dá o pisca.
+        if (nl < MAX && vista.mostra(x, y, z)) {
+          ponto(luzes, nl++, x, y, z, c.setRGB(1, 1, 1), (VN.brilho[0] + (VN.brilho[1] - VN.brilho[0]) * brilho) * al);
+        }
+        continue;
+      }
+      let x = s.x, z = s.z, y: number, rumo: number;
+      if (s.esp === 'borboleta' || s.esp === 'libelula') {
+        const lib = s.esp === 'libelula';
+        // Laço em volta do lugar; a libélula mais larga e mais rápida; R25: a borboleta, em volta da flor dela.
+        const r = lib ? 2 : 0.55, w = lib ? 0.9 : 0.5;
+        // R18: empurrada pelo vento ou por um abalo (`der`), retoma o laço depois.
+        x = lacoX(s, t, r, w);
+        z = lacoZ(s, t, r, w);
+        rumo = Math.atan2(lacoZ(s, t + 0.05, r, w) - z, lacoX(s, t + 0.05, r, w) - x);
+        y = alturaSer(s, s.casaX, s.casaZ, m, 0.5) + s.alto * (0.3 + 0.7 * al) + (lib ? 0.08 * Math.sin(t * 2) : 0.22 * Math.abs(Math.sin(t * 2.6))) + 0.5 * (s.der?.disp ?? 0);
+      } else {
+        // R18e: o esquilo (e o buraco dele) em forma, a qualquer distância.
+        esquilo(s, t, dt, m);
+        continue;
+      }
+      if (!vista.mostra(x, y, z)) continue;
+      // R17: a borboleta segue forma (com o desenho) mais longe; são poucas.
+      const longe = Math.hypot(x - j.x, z - j.z) > (s.esp === 'borboleta' ? DT.borboleta_perto_m : D.perto_m) + VISTA_LARGA.aMais + VISTA_LARGA.forma;
+      if (s.esp === 'borboleta') {
+        const cores = BN.cores;
+        const k = Math.floor(s.fase * cores.length) % cores.length;
+        c.setHex(cores[k]);
+        c2.setHex(DT.cores2_borboleta[k % DT.cores2_borboleta.length]);
+      } else c.setHex(LN.corpo);
+      if (longe) {
+        if (np < MAX_PONTOS) ponto(pontos, np++, x, y, z, c);
+        continue;
+      }
+      if (s.esp === 'borboleta') {
+        const kba = kb * al;
+        asa(x, y, z, rumo, 0.9 * Math.sin(t * 16), 0.09 * kba, 0.11 * kba, c, BN.brilho, c2, 0);
+        corpo(x, y, z, rumo, 0.05 * kba, 0.015 * kba, 0.015 * kba, c.setHex(COR.corpoBorboleta));
+      } else {
+        const kl = LN.x * al;
+        corpo(x, y, z, rumo, 0.1 * kl, 0.014 * kl, 0.014 * kl, c, LN.brilho);
+        // R17: dois pares batendo sem parar, agitados: ritmo próprio de cada
+        // uma (~8–10 Hz), o par de trás defasado e um tremor na amplitude.
+        const LB = DT.libelula_bate;
+        const fase = t * (LB.rad_s[0] + (LB.rad_s[1] - LB.rad_s[0]) * ((s.fase * 7.31) % 1));
+        const amp = LB.amplitude * (1 - LB.tremor + LB.tremor * Math.sin(t * 7.3 + s.fase * 11));
+        c.setHex(LN.asa);
+        const ux = Math.cos(rumo) * kl, uz = Math.sin(rumo) * kl;
+        asa(x + ux * 0.04, y + 0.01 * kl, z + uz * 0.04, rumo, amp * Math.sin(fase), 0.035 * kl, 0.1 * kl, c, LN.brilho, c, 1);
+        asa(x + ux * 0.004, y + 0.01 * kl, z + uz * 0.004, rumo, amp * Math.sin(fase - LB.fase_tras), 0.035 * kl, 0.095 * kl, c, LN.brilho, c, 1);
+      }
+    }
+    formas.count = nf;
+    formas.visible = nf > 0;
+    subirAte(formas.instanceMatrix, nf);
+    subirAte(formas.instanceColor, nf);
+    subirAte(brilhoFormas, nf);
+    subirAte(poseCena, nf);
+    subirAte(corpoCena, nf);
+    asas.count = na;
+    asas.visible = na > 0;
+    subirAte(asas.instanceMatrix, na);
+    subirAte(asas.instanceColor, na);
+    subirAte(brilhoAsas, na);
+    subirAte(asaInfo, na);
+    rasteira.visible = rasteira.count > 0;
+    pontos.geo.setDrawRange(0, np);
+    pontos.obj.visible = np > 0;
+    subirAte(pontos.geo.attributes.position as THREE.BufferAttribute, np);
+    subirAte(pontos.geo.attributes.color as THREE.BufferAttribute, np);
+    luzes.geo.setDrawRange(0, nl);
+    luzes.obj.visible = nl > 0;
+    subirAte(luzes.geo.attributes.position as THREE.BufferAttribute, nl);
+    subirAte(luzes.geo.attributes.color as THREE.BufferAttribute, nl);
+    ultimos.formas = nf;
+    ultimos.asas = na;
+    ultimos.rasteira = rasteira.count;
+    ultimos.pontos = np;
+    ultimos.vagalumes = nl;
+    ultimos.fora = vista.fora;
+    ultimos.chamadas = +(nf > 0) + +(na > 0) + +(rasteira.count > 0) + +(np > 0) + +(nl > 0);
+  }
   /** O laço da borboleta e da libélula em volta do lugar delas, no instante `tt` (raio `r`, ritmo `w`). */
   const lacoX = (s: Ser, tt: number, r: number, w: number): number => s.casaX + (s.der?.ox ?? 0) + Math.cos(tt * w + s.fase * 6) * r + Math.sin(tt * 1.3) * 0.3;
   const lacoZ = (s: Ser, tt: number, r: number, w: number): number => s.casaZ + (s.der?.oz ?? 0) + Math.sin(tt * w * 1.4 + s.fase * 4) * r * 0.8;
+
+  /** O último quadro, para remontar com a câmera de agora (sem tempo passado: a mesma pose). */
+  let ultimo: { j: JogadorMicro; m: MundoCenaView } | null = null;
+  const vista = new VistaDosBichos(scene, opcoes.camera, () => { if (ultimo) desenhar(0, ultimo.j, ultimo.m); });
 
   return {
     sim,
     quadro(dt, j, ctx, m, fugindo, extra, escala = 1) {
       tempo += dt;
       matLuzes.size = VN.px * escala;
-      // R10: borboleta e libélula no tamanho novo (fixo desde o R19).
-      const kb = BN.x;
       sim.passo(dt, j, ctx, m, fugindo, extra);
       const tPlantas = relogio();
       if (!extra?.adiar) refazerPlantas(j, m, relerJa ? Infinity : opcoes.orcamentoMs ?? PREPARO_PLANTAS.orcamentoMs);
@@ -848,101 +960,7 @@ export function criarCenarioVivoView(scene: THREE.Scene, semente: number, vento?
       msPlantas = relogio() - tPlantas;
       if (alturas.size > MAX * 4) alturas.clear();
       if (esquilos.size > 32) for (const id of esquilos.keys()) if (!sim.seres.has(id)) esquilos.delete(id);
-      nf = 0;
-      na = 0;
-      let np = pontosPlantas, nl = 0;
-      for (const s of sim.seres.values()) {
-        const t = tempo + s.fase * 17;
-        // R18c: no clima ruim some aos poucos (o voador desce para a vegetação e encolhe; o esquilo, na copa).
-        const al = s.alfa;
-        if (al <= 0.02) continue;
-        if (s.esp === 'vagalume') {
-          // Deriva lenta sobre o capim e pisca (aditivo: apagado some).
-          // R18: levado pelo vento (`der`), o enxame se espalha e sobe; depois volta.
-          const dv = s.der;
-          const x = s.casaX + (dv?.ox ?? 0) + Math.cos(t * 0.31 + s.fase * 7) * 0.9;
-          const z = s.casaZ + (dv?.oz ?? 0) + Math.sin(t * 0.27 + s.fase * 5) * 0.9;
-          const y = alturaSer(s, s.casaX, s.casaZ, m, 0.5) + s.alto + 0.3 * Math.sin(t * 0.5 + s.fase * 3) + 0.6 * (dv?.disp ?? 0);
-          const brilho = Math.pow(Math.max(0, Math.sin(t * 1.7 + s.fase * 20)), 3);
-          // Novo: a cor está na textura (miolo e halo); o vértice só dá o pisca.
-          if (nl < MAX) {
-            ponto(luzes, nl++, x, y - (1 - al) * s.alto, z, c.setRGB(1, 1, 1), (VN.brilho[0] + (VN.brilho[1] - VN.brilho[0]) * brilho) * al);
-          }
-          continue;
-        }
-        let x = s.x, z = s.z, y: number, rumo: number;
-        if (s.esp === 'borboleta' || s.esp === 'libelula') {
-          const lib = s.esp === 'libelula';
-          // Laço em volta do lugar; a libélula mais larga e mais rápida; R25: a borboleta, em volta da flor dela.
-          const r = lib ? 2 : 0.55, w = lib ? 0.9 : 0.5;
-          // R18: empurrada pelo vento ou por um abalo (`der`), retoma o laço depois.
-          x = lacoX(s, t, r, w);
-          z = lacoZ(s, t, r, w);
-          rumo = Math.atan2(lacoZ(s, t + 0.05, r, w) - z, lacoX(s, t + 0.05, r, w) - x);
-          y = alturaSer(s, s.casaX, s.casaZ, m, 0.5) + s.alto * (0.3 + 0.7 * al) + (lib ? 0.08 * Math.sin(t * 2) : 0.22 * Math.abs(Math.sin(t * 2.6))) + 0.5 * (s.der?.disp ?? 0);
-        } else {
-          // R18e: o esquilo (e o buraco dele) em forma, a qualquer distância.
-          esquilo(s, t, dt, m);
-          continue;
-        }
-        // R17: a borboleta segue forma (com o desenho) mais longe; são poucas.
-        const longe = Math.hypot(x - j.x, z - j.z) > (s.esp === 'borboleta' ? DT.borboleta_perto_m : D.perto_m) + VISTA_LARGA.aMais + VISTA_LARGA.forma;
-        if (s.esp === 'borboleta') {
-          const cores = BN.cores;
-          const k = Math.floor(s.fase * cores.length) % cores.length;
-          c.setHex(cores[k]);
-          c2.setHex(DT.cores2_borboleta[k % DT.cores2_borboleta.length]);
-        } else c.setHex(LN.corpo);
-        if (longe) {
-          if (np < MAX_PONTOS) ponto(pontos, np++, x, y, z, c);
-          continue;
-        }
-        if (s.esp === 'borboleta') {
-          const kba = kb * al;
-          asa(x, y, z, rumo, 0.9 * Math.sin(t * 16), 0.09 * kba, 0.11 * kba, c, BN.brilho, c2, 0);
-          corpo(x, y, z, rumo, 0.05 * kba, 0.015 * kba, 0.015 * kba, c.setHex(COR.corpoBorboleta));
-        } else {
-          const kl = LN.x * al;
-          corpo(x, y, z, rumo, 0.1 * kl, 0.014 * kl, 0.014 * kl, c, LN.brilho);
-          // R17: dois pares batendo sem parar, agitados: ritmo próprio de cada
-          // uma (~8–10 Hz), o par de trás defasado e um tremor na amplitude.
-          const LB = DT.libelula_bate;
-          const fase = t * (LB.rad_s[0] + (LB.rad_s[1] - LB.rad_s[0]) * ((s.fase * 7.31) % 1));
-          const amp = LB.amplitude * (1 - LB.tremor + LB.tremor * Math.sin(t * 7.3 + s.fase * 11));
-          c.setHex(LN.asa);
-          const ux = Math.cos(rumo) * kl, uz = Math.sin(rumo) * kl;
-          asa(x + ux * 0.04, y + 0.01 * kl, z + uz * 0.04, rumo, amp * Math.sin(fase), 0.035 * kl, 0.1 * kl, c, LN.brilho, c, 1);
-          asa(x + ux * 0.004, y + 0.01 * kl, z + uz * 0.004, rumo, amp * Math.sin(fase - LB.fase_tras), 0.035 * kl, 0.095 * kl, c, LN.brilho, c, 1);
-        }
-      }
-      formas.count = nf;
-      formas.visible = nf > 0;
-      subirAte(formas.instanceMatrix, nf);
-      subirAte(formas.instanceColor, nf);
-      subirAte(brilhoFormas, nf);
-      subirAte(poseCena, nf);
-      subirAte(corpoCena, nf);
-      asas.count = na;
-      asas.visible = na > 0;
-      subirAte(asas.instanceMatrix, na);
-      subirAte(asas.instanceColor, na);
-      subirAte(brilhoAsas, na);
-      subirAte(asaInfo, na);
-      rasteira.visible = rasteira.count > 0;
-      pontos.geo.setDrawRange(0, np);
-      pontos.obj.visible = np > 0;
-      subirAte(pontos.geo.attributes.position as THREE.BufferAttribute, np);
-      subirAte(pontos.geo.attributes.color as THREE.BufferAttribute, np);
-      luzes.geo.setDrawRange(0, nl);
-      luzes.obj.visible = nl > 0;
-      subirAte(luzes.geo.attributes.position as THREE.BufferAttribute, nl);
-      subirAte(luzes.geo.attributes.color as THREE.BufferAttribute, nl);
-      ultimos.formas = nf;
-      ultimos.asas = na;
-      ultimos.rasteira = rasteira.count;
-      ultimos.pontos = np;
-      ultimos.vagalumes = nl;
-      ultimos.chamadas = +(nf > 0) + +(na > 0) + +(rasteira.count > 0) + +(np > 0) + +(nl > 0);
+      desenhar(dt, j, m);
     },
     chamar(x, z, m, noite) {
       return sim.chamar(x, z, m, noite);

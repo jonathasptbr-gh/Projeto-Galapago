@@ -1947,7 +1947,7 @@ function contextoMicro(): ContextoMicro {
 /** E3d: um quadro da microfauna; o pouso do bote pega, a mira automática do bote mira nela. */
 function quadroDaMicrofauna(dt: number, eventos: readonly string[]): void {
   if (!corpo || !mapaJanela) return;
-  microfauna ??= criarMicrofaunaView(scene, mapaJanela.semente);
+  microfauna ??= criarMicrofaunaView(scene, mapaJanela.semente, () => rig.camera);
   // A mira automática do bote sem marca (px da sim ↔ m, mundo).
   corpo.miraAuto ??= (de, dir, alcance) => {
     if (!microfauna || !microCtx) return null;
@@ -2045,7 +2045,7 @@ function garantirCenarioVivo(): void {
   // R11: a rasteira lê o vento da grama (os mesmos uniforms; sem grama, parado).
   cenarioVivo ??= criarCenarioVivoView(scene, mapaJanela.semente, world?.grama
     ? { wind: world.wind, porte: world.grama.uniforms as unknown as UniformesVentoPorte }
-    : undefined);
+    : undefined, { camera: () => rig.camera });
 }
 /** E3e: um quadro do cenário vivo, depois da microfauna (o esquilo foge junto com o bicho que foge). */
 function quadroDoCenario(dt: number, etapa?: (e: number) => void): void {
@@ -5260,7 +5260,7 @@ function iniciarSistemas(copas?: CopaParticula[]): void {
   // AC18 (`aquecer_programas`): o que só nasce no jogo nasce já (a microfauna,
   // a pintura das pegadas) e o que os módulos registraram (a flora de todos os
   // materiais, as variantes do esmaecer) entra neste desenho.
-  if (mapaJanela) microfauna ??= criarMicrofaunaView(scene, mapaJanela.semente);
+  if (mapaJanela) microfauna ??= criarMicrofaunaView(scene, mapaJanela.semente, () => rig.camera);
   // Os caçadores, a presa e a zona vermelha: escondidos até o primeiro bicho.
   if (mapaJanela) perigoView ??= criarPerigoView(scene, sobrevivencia, mapaJanela.semente);
   silhueta ??= criarSilhueta(world.wolf.root);

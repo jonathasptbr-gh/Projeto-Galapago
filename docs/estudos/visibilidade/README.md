@@ -5,8 +5,8 @@ Destino: fila OT do [roadmap](../../ROADMAP.md#agora); o que for feito vai ao [g
 
 O que o jogo desenha ou calcula para a tela sem aparecer nela, sombras incluídas, e o que
 dá para cortar com a mesma imagem ao olho normal. Nada daqui está ligado no jogo: o
-operador liberou todos os cortes que não mudam a imagem: P7 e P8 (P2, P4, P5 e P6 não compensam). A P1
-([chão fora da sombra](../../guias/render.md#sombra-do-sol)) e a P3 ([recorte da grama](../../guias/render.md#menos-vértices-e-menos-instâncias)) estão no jogo; as etapas delas já não medem o ganho.
+operador liberou todos os cortes que não mudam a imagem: falta a P7 (P2, P4, P5 e P6 não compensam). A P1
+([chão fora da sombra](../../guias/render.md#sombra-do-sol)), a P3 ([recorte da grama](../../guias/render.md#menos-vértices-e-menos-instâncias)) e a P8 ([bichos](../../guias/fauna.md#desenho-da-microfauna)) estão no jogo; as etapas delas já não medem o ganho.
 
 ## Para escolher
 
@@ -20,7 +20,6 @@ levava 38,85 ms). A faixa é a menor e a maior diferença: larga ou cruzando o z
 | **P5** opacos antes do pré-passe da grama | −0,2 | descartar: sem ganho |
 | **P6** troncos na sombra só até a copa | 0,85 (−0,7 a 1,6), teto | não compensa |
 | **P7** faixa do junco só onde há faixa | sem número do S24 | sim, pequena, junto de outro lote |
-| **P8** bichos fora da vista sem desenho | sem número próprio; até 0,7 | sim, pequena, junto de outro lote |
 
 Os ganhos não se somam direto. A P6 só vale nos quadros que redesenham a sombra
 (andando, com o sol mexendo); parado, a sombra fica guardada.
@@ -69,14 +68,6 @@ inteira, inclusive a parte que aparece: a proposta poupa menos que isso.
 - **Ganho:** no máximo o custo da etapa `grama-sem-sombra-junco`, só perto de junco.
 - **Risco à imagem:** nenhum, com a borda do corte além da largura.
 - **Depende de:** nada.
-
-### P8 — Bichos fora da vista sem matriz nem subida
-
-- **O que é:** a simulação continua; só o desenho dos bichos do cenário vivo e da microfauna fora da vista para.
-- **Por quê:** 66 a 82 % deles estão fora da vista e são montados e enviados à GPU todo quadro.
-- **Ganho:** até 0,7 ms de GPU, mais a parte de desenho na CPU.
-- **Risco à imagem:** nenhum com folga de alguns metros; sem ela o bicho aparece de repente na borda.
-- **Depende de:** nada. Etapas `cenario-vivo` e `microfauna`, vezes a fração fora.
 
 **Sem proposta:** tirar a sombra da planta pequena sob árvore grande (FL1b) rende pouco, só 4 a 20 % dela fica
 escondida. A sombra de copa sobre copa (24 a 32 %) não sai sem mudar a renda. Céu, chão, flora e água na tela já estão bem.
