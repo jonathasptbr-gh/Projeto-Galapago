@@ -33,9 +33,10 @@ import { ladoDaCurva } from './margem_chunk';
 import { larguraDaPraia } from './grama_chunk';
 import { coberturaDaMontanha, coberturaVazia } from './cobertura_montanha';
 import { chaveDoMundo, pesoDaMontanha } from './montanha';
-import { BASE_DAS_FORMAS, alturaProcedural, aguaComBordaEm, aguaFixaEm, baciasDoRelevo, hidroDoRelevo, margemVivaDoRelevo, tetoAguaFixaEm } from './relevo';
+import { BASE_DAS_FORMAS, LONGE_DO_RELEVO, alturaProcedural, aguaComBordaEm, aguaFixaEm, baciasDoRelevo, hidroDoRelevo, margemVivaDoRelevo, tetoAguaFixaEm } from './relevo';
 import type { Bacia } from './hidrografia';
 import { ravinasNaArea, type RavinaPronta } from './relevo_formas';
+import { pedrasNaArea, type PedrasProntas } from './montanha_pedra';
 import { serraDoFogo } from '../fogo_janela';
 import { ALTURA_NIVEL, TRONCO_BASE } from '../natureza';
 import { Superficie, type CopaCenario, type SuperficieConfig, type SuperficieEstatica } from '../superficie';
@@ -78,6 +79,8 @@ export interface EstaticoJanela {
   bacias?: Bacia[];
   /** DS20: as ravinas que o chão da janela (com `MARGEM_RAVINAS` em volta) lê, também por cópia. */
   ravinas?: RavinaPronta[];
+  /** B102: as pedras da montanha na janela e em `MARGEM_PEDRAS` em volta; ausente sem montanha ali. */
+  pedras?: PedrasProntas;
   /** DS20: a urze e o capim da serra por célula, para o fogo (`serraDoFogo`); ausente sem serra. */
   serra?: Uint8Array;
   /** Quanto cada meia unidade da janela é grama na montanha (`relvaDaJanela`); ausente sem montanha nela. */
@@ -114,6 +117,8 @@ export function relvaEm(relva: Uint8Array, { origem, largura, altura }: Pick<Map
 export const MARGEM_BACIAS = 64;
 /** DS20: folga (u) das ravinas mandadas: até onde bicho, planta e árvore caída leem o chão além da janela. */
 export const MARGEM_RAVINAS = 24;
+/** B102: folga (u) das pedras mandadas: o anel dos bichos e das plantas além da janela mais o alcance de um bloco. */
+export const MARGEM_PEDRAS = 32;
 
 /** O cfg da `Superficie` da janela: `superficie.json` com a origem dela. */
 export function cfgSuperficieDaJanela(mapa: MapaGerado): SuperficieConfig {
@@ -385,10 +390,13 @@ export function copasDeBuffer(b: Float64Array): CopaParticula[] {
 
 /** O estático inteiro da janela (água e banhado), para o Worker. */
 export function estaticoDaJanela(mapa: MapaGerado, cfgAgua: unknown = {}, vegetacao?: VegetacaoMapa): EstaticoJanela {
-  const banhado = banhadoDaJanela(mapa), relva = relvaDaJanela(mapa), serra = serraDoFogo(mapa);
+  const banhado = banhadoDaJanela(mapa), relva = relvaDaJanela(mapa), serra = serraDoFogo(mapa), M = MARGEM_PEDRAS;
+  // Só com as formas na mesma janela: sem os caminhos delas, quem as instala os traçaria, em segundos.
+  const pedras = mapa.montanha && pedrasNaArea(mapa.origem[0] - M, mapa.origem[1] - M, mapa.origem[0] + mapa.largura + M, mapa.origem[1] + mapa.altura + M, mapa.semente, LONGE_DO_RELEVO);
   return {
     ...(relva ? { relva } : {}),
     ...(serra ? { serra } : {}),
+    ...(pedras ? { pedras } : {}),
     agua: aguaEstaticaDaJanela(mapa, cfgAgua),
     bocas: bocasDaJanela(mapa.origem, mapa.largura, mapa.altura, mapa.semente),
     bacias: baciasDoRelevo(
@@ -415,6 +423,7 @@ export function buffersDoEstatico(e: EstaticoJanela): ArrayBuffer[] {
   if (e.banhado) out.push(e.banhado.buffer as ArrayBuffer);
   if (e.relva) out.push(e.relva.buffer as ArrayBuffer);
   if (e.serra) out.push(e.serra.buffer as ArrayBuffer);
+  if (e.pedras) out.push(e.pedras.telhas.buffer as ArrayBuffer, e.pedras.blocos.buffer as ArrayBuffer, e.pedras.miolo.buffer as ArrayBuffer);
   if (e.copas) out.push(e.copas.buffer as ArrayBuffer);
   if (e.bocas) out.push(e.bocas.inicio.buffer as ArrayBuffer, e.bocas.dados.buffer as ArrayBuffer);
   if (e.superficie) {

@@ -45,7 +45,7 @@ import {
 import { fixarTempoDaBeira } from './beira_viva_view';
 import { adiarEpicentros, avancarRastroAgua, criarRastroAgua, tempoDoPasso, densidadeAneisChuva, fluxoVisual, obstaculosNoCorte, obstaculosMaisPerto,
   velocidadeCorrenteza, type BocaPluma, type ObstaculoAgua, type ObstaculoNoCorte } from './sim/agua_fluidez';
-import { aguaComBordaEm, aguaFixaEm, baciasDoRelevo, naPedraDaMontanha, tetoAguaFixaEm } from './sim/mapa/relevo';
+import { LONGE_DO_RELEVO, aguaComBordaEm, aguaFixaEm, baciasDoRelevo, naPedraDaMontanha, tetoAguaFixaEm } from './sim/mapa/relevo';
 import { corpoNaBoia, ondasDaBoia } from './sim/boia_rastro';
 import { pintarPocaNaGrama } from './poca_grama';
 import { bocasDaChave, bocasDaTabela, chaveBocas, type BocasJanela } from './sim/mapa/bocas_janela';
@@ -132,6 +132,8 @@ import URL_WORKER_PREPARO from './prefetch_worker?worker&url';
 import { MARGEM_BACIAS, alturaVisivelPeloTeto, copasDeBuffer, relvaEm, type CopaParticula, type EstaticoJanela } from './sim/mapa/estatico_janela';
 import { instalarBacias, type Bacia } from './sim/mapa/hidrografia';
 import { instalarRavinas, type RavinaPronta } from './sim/mapa/relevo_formas';
+import { instalarPedras, type PedrasProntas } from './sim/mapa/montanha_pedra';
+import { dentroDoCampo } from './sim/mapa/altura_jogo';
 import { temperaturaSobre } from './sim/mapa/temperatura';
 import { resumoDaFlora } from './flora_detalhada';
 import { escolherSemente, sementePrevista, urlSemMundo } from './abertura';
@@ -1416,6 +1418,14 @@ function alturaChaoEm(l: { x: number; z: number }): number {
   if (!mapaJanela) return GROUND_Y;
   // L1.1: o teto do nível pula a água analítica onde ela fica sob o chão (mesmo número).
   return alturaVisivelPeloTeto(mapaJanela, l.x, l.z);
+}
+
+/** B102: o ponto da rota, ou o da beira da janela mais perto dele: além dela não há chão desenhado, e a altura de lá leria a rocha a frio. */
+function pontoNaJanela(l: { x: number; z: number }): { x: number; z: number } {
+  const m = mapaJanela;
+  if (!m) return l;
+  const [x0, z0] = m.origem;
+  return { x: Math.min(x0 + m.largura, Math.max(x0, l.x)), z: Math.min(z0 + m.altura, Math.max(z0, l.z)) };
 }
 
 /** D-L4: as alturas do raio da câmera, sem objeto por amostra, e a memória do quadro anterior. */
@@ -2794,7 +2804,8 @@ function alturaChaoGuardada(l: { x: number; z: number }): number {
   if (!col) c.m.set(l.x, (col = new Map()));
   let h = col.get(l.z);
   if (h === undefined) {
-    h = alturaComLaje(l.x, l.z);
+    const p = pontoNaJanela(l);
+    h = alturaComLaje(p.x, p.z);
     col.set(l.z, h);
     c.n++;
   }
@@ -2923,10 +2934,13 @@ const copasDoEstatico = (e: EstaticoJanela | undefined): CopaParticula[] | null 
  * hidrografia daqui (as mesmas contas: a água e a grama saem iguais), antes
  * de qualquer consulta da janela nova. Idempotente.
  */
-function instalarBaciasDoEstatico(mapa: MapaGerado, estatico: { bacias?: readonly Bacia[]; ravinas?: readonly RavinaPronta[] } | undefined): void {
+function instalarBaciasDoEstatico(mapa: MapaGerado, estatico: { bacias?: readonly Bacia[]; ravinas?: readonly RavinaPronta[]; pedras?: PedrasProntas } | undefined): void {
   if (estatico?.bacias?.length) instalarBacias(mapa.semente, estatico.bacias);
   // DS20: e as ravinas, que o chão além da borda da janela lê (árvore caída, planta, bicho).
   if (estatico?.ravinas) instalarRavinas(mapa.semente, estatico.ravinas);
+  // B102: e as pedras da montanha, que o cenário vivo, os bichos e o caminho leem. As formas antes: sem os caminhos delas, instalar os traça aqui, em segundos.
+  if (mapa.montanha) receberFormas(mapa.semente, mapa.montanha);
+  if (estatico?.pedras) instalarPedras(mapa.semente, LONGE_DO_RELEVO, estatico.pedras);
 }
 
 /** M-L8: os extras valem com o mesmo mapa e os mesmos selos de quando foram feitos. */
@@ -3877,7 +3891,7 @@ function atualizarCameraAuto(dt: number): void {
   // `lookAt` não atualiza a matriz inversa; sem isto o NDC usaria a câmera do
   // quadro anterior (e a borda errada no primeiro quadro).
   rig.camera.updateMatrixWorld();
-  ndcAlvo.set(alvoLocal.x, alturaChaoEm({ x: alvoLocal.x, z: alvoLocal.y }), alvoLocal.y).project(rig.camera);
+  ndcAlvo.set(alvoLocal.x, alturaChaoEm(pontoNaJanela({ x: alvoLocal.x, z: alvoLocal.y })), alvoLocal.y).project(rig.camera);
   const passo = cameraAuto.giro(dt, {
     dx: alvo.x - corpo.pos.x,
     dz: alvo.y - corpo.pos.y,
@@ -4324,7 +4338,9 @@ function quadroDoSalto(): boolean {
   posAnterior.x = corpo.pos.x;
   posAnterior.y = corpo.pos.y;
   // A câmera já fica lá: a pegada dela diz que chunks a troca precisa montados.
-  const la = localDe(corpo.pos), pref = coordenador.prefetch, y = pref?.mapa && pref.agua ? alturaDoPonto(pref.mapa, la.x, la.y) + 0.55 : rig.focus.y;
+  // B102: a janela em preparo ainda pode ser a de antes do salto, e a altura fora dela leria a rocha a frio.
+  const la = localDe(corpo.pos), pref = coordenador.prefetch, campo = pref?.agua ? pref.mapa?.relevo : null;
+  const y = pref?.mapa && campo && dentroDoCampo(campo, la.x, la.y) ? alturaDoPonto(pref.mapa, la.x, la.y) + 0.55 : rig.focus.y;
   rig.focusOn(la.x, y, la.y);
   atualizarJanela();
   cenaJanela?.processarDescarte(2);
