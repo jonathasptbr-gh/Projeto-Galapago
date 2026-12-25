@@ -5,8 +5,8 @@ Destino: fila OT do [roadmap](../../ROADMAP.md#agora); o que for feito vai ao [g
 
 O que o jogo desenha ou calcula para a tela sem aparecer nela, sombras incluídas, e o que
 dá para cortar com a mesma imagem ao olho normal. Nada daqui está ligado no jogo: o
-operador liberou todos os cortes que não mudam a imagem: P2, P6, P7 e P8 (P4 e P5 não compensam). A P3
-(recorte da grama na tela) e a P1 ([chão fora da sombra](../../guias/render.md#sombra-do-sol)) estão no jogo ([guia](../../guias/render.md#menos-vértices-e-menos-instâncias)): as etapas `vis-grama-recorte` e `vis-sombra-sem-chao` já não medem o ganho delas.
+operador liberou todos os cortes que não mudam a imagem: P6, P7 e P8 (P2, P4 e P5 não compensam). A P1
+([chão fora da sombra](../../guias/render.md#sombra-do-sol)) e a P3 ([recorte da grama](../../guias/render.md#menos-vértices-e-menos-instâncias)) estão no jogo; as etapas delas já não medem o ganho.
 
 ## Para escolher
 
@@ -15,14 +15,14 @@ levava 38,85 ms). A faixa é a menor e a maior diferença: larga ou cruzando o z
 
 | proposta | medido (faixa) | recomendação |
 |---|---|---|
-| **P2** recorte de plantas baixas e rochas na sombra | 1,5 (0 a 2,6), teto | sim |
+| **P2** recorte de plantas baixas e rochas na sombra | 1,5 (0 a 2,6), teto; medido de novo no aparelho, sem ganho | não compensa |
 | **P4** grama da frente para trás | 0,55 (−6,9 a 1,25) | não agora |
 | **P5** opacos antes do pré-passe da grama | −0,2 | descartar: sem ganho |
 | **P6** troncos na sombra só até a copa | 0,85 (−0,7 a 1,6), teto | só se sobrar tempo |
 | **P7** faixa do junco só onde há faixa | sem número do S24 | sim, pequena, junto de outro lote |
 | **P8** bichos fora da vista sem desenho | sem número próprio; até 0,7 | sim, pequena, junto de outro lote |
 
-Os ganhos não se somam direto. P2 e P6 só valem nos quadros que redesenham a sombra
+Os ganhos não se somam direto. A P6 só vale nos quadros que redesenham a sombra
 (andando, com o sol mexendo); parado, a sombra fica guardada.
 
 ## As propostas
@@ -34,7 +34,7 @@ inteira, inclusive a parte que aparece: a proposta poupa menos que isso.
 
 - **O que é:** o passe de sombra deixa de calcular a planta que cai fora do retângulo redesenhado; plantas baixas e rochas primeiro.
 - **Por quê:** 37 a 50 % das plantas baixas e 25 a 70 % das rochas estão fora dele. Copas e troncos quase não.
-- **Ganho:** 1 a 2 ms estimados; 1,5 medido como teto.
+- **Ganho:** 1 a 2 ms estimados; 1,5 medido como teto, que a medição seguinte no aparelho não confirmou: não compensa.
 - **Risco à imagem:** baixo; o vento, o sopro e a trilha tiram a ponta do lugar, então o recorte precisa de folga pelo maior deslocamento.
 - **Depende de:** o mecanismo de [`recorte_flora.ts`](../../../web/src/recorte_flora.ts), que hoje só vale na tela (flora e grama). Etapa `vis-sombra-sem-plantas`.
 
