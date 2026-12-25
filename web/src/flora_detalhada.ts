@@ -104,6 +104,8 @@ import { MONTANHA } from './sim/mapa/montanha';
 import { MALHA_GIESTA, malhaDaGiesta, malhasDeUrze } from './sim/urze';
 import { materialDaUrze } from './urze_view';
 import { ancorasDoZimbro, malhaDoZimbro } from './sim/zimbro';
+import { FOLGA_ESFERA_CURVADA, registrarEsferaReta } from './esfera_curvada';
+import { registrarQueda } from './folha_caida';
 import { registrarSombraSimples, simplificarCopaDaSombra, type ModeloSombraSimples } from './copa_sombra_simples';
 
 // --- asset ------------------------------------------------------------------
@@ -724,13 +726,15 @@ export function criarMateriaisFlora(opcoes: Omit<OpcoesSistemaFlora, 'asset'>): 
     // cache da sombra redesenha quando a queda anda por essa faixa.
     vigiarNaSombra(folhas.uQueda, [0, 1]);
     vigiarNaSombra(folhas.uQuedaT3, [0, 1]);
+    const t3 = copaT3(folhas, salgueiro), deitadaT3 = deitada(folhas, true), sombraT3 = criarSombraT3(uT3, folhas);
+    for (const m of [t3, deitadaT3, sombraT3]) registrarQueda(m, folhas);
     return {
       estilo: copaEstilo(folhas, salgueiro),
-      t3: copaT3(folhas, salgueiro),
+      t3,
       deitadaEstilo: deitada(folhas, false),
-      deitadaT3: deitada(folhas, true),
+      deitadaT3,
       sombraEstilo: comFragmentoVazio(criarSombraCopa(folhas)),
-      sombraT3: criarSombraT3(uT3, folhas),
+      sombraT3,
     };
   });
   return { casca, ...rochas, cascaArvore, cascaBetulaCaida, copas, subBosque, samambaia, taboa, f2, urze, copaCaida, sombraArvore, sombraArbusto, t3: { u: uT3, pre: prepassesT3 } };
@@ -1200,9 +1204,10 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
       if (a) e.setAttribute(nome, a);
       else e.deleteAttribute(nome);
     }
-    const esfera = geo.boundingSphere!.clone();
-    // A árvore curvada sai da esfera da reta (o topo anda até ~0,6 da altura).
-    if (e.userData.curvada) esfera.radius *= 1.8;
+    const reta = geo.boundingSphere!.clone(), esfera = reta.clone();
+    // A árvore curvada sai da esfera da reta; os cortes por instância usam a de cada uma (`esfera_curvada`).
+    if (e.userData.curvada) esfera.radius *= FOLGA_ESFERA_CURVADA;
+    registrarEsferaReta(esfera, reta);
     e.boundingSphere = esfera;
   }
   function envolver(nome: string, geo: THREE.BufferGeometry, curvas: Float32Array): THREE.BufferGeometry {

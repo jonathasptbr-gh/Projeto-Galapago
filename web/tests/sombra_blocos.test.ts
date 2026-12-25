@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { definirBlocosDaSombra, definirSombraSoDaTela, ligarSombraSoDaTela } from '../src/sombra_tela';
 import { chaveDoBloco, criarBlocosDaSombra, triangulosDe, usarBloco, type GerenteBlocosSombra } from '../src/sombra_blocos';
+import { esferaRetaDe, registrarEsferaReta } from '../src/esfera_curvada';
 import { OTIM } from '../src/otim';
 import { criarEsmaecer, marcarEsmaecivel } from '../src/sombra_esmaecer';
 
@@ -309,6 +310,8 @@ describe('blocos de sombra da flora (L3.3)', () => {
     const troncos: THREE.InstancedMesh[] = [];
     j.chunks.traverse((o) => { if (o.name === 'flora:Tronco') troncos.push(o as THREE.InstancedMesh); });
     for (const t of troncos) t.geometry.boundingSphere = maior.clone();
+    const reta = new THREE.Sphere(new THREE.Vector3(1, 3, 0), 5);
+    for (const t of troncos) registrarEsferaReta(t.geometry.boundingSphere!, reta);
     j.passe(cam);
     expect(j.gerente.estado.ligados).toBeGreaterThan(sem);
     expect(j.gerente.estado.trisAMais).toBe(0);
@@ -318,6 +321,12 @@ describe('blocos de sombra da flora (L3.3)', () => {
       const e = b.geometry.boundingSphere!;
       return e.center.distanceTo(maior.center) + maior.radius <= e.radius + 1e-6;
     })).toBe(true);
+    // DS33: e a da malha reta, se todos os originais a têm.
+    const retasDos = (): (THREE.Sphere | undefined)[] => proprios.map((b) => esferaRetaDe(b.geometry.boundingSphere!));
+    expect(retasDos().some((e) => e?.equals(reta))).toBe(true);
+    for (const t of troncos) registrarEsferaReta(t.geometry.boundingSphere!, null);
+    j.passe(cam);
+    expect(retasDos().every((e) => !e?.equals(reta))).toBe(true);
   });
 
   it('cada instância em um bloco só; os bytes são só os dos blocos', () => {

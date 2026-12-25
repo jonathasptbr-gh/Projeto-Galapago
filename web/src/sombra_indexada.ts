@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { tirarFolhaCaida } from './folha_caida';
 import { novoTipo, percorrerTipo } from './percurso_cena';
 
 /*
@@ -324,6 +325,8 @@ const _ativos = new WeakMap<THREE.Material, { programas: unknown; n: number; nom
  */
 const _tela: THREE.Mesh[] = [];
 const _telaOriginais: THREE.BufferGeometry[] = [];
+/** DS33: as copas sem folha nenhuma, escondidas até o passe de sombra ou o fim do desenho. */
+const _nuas: THREE.Mesh[] = [];
 const _flora = novoTipo((o) => {
   const m = o as THREE.SkinnedMesh;
   return m.isMesh && !m.isSkinnedMesh && o.name.startsWith('flora:') ? (m as THREE.Mesh) : null;
@@ -332,11 +335,13 @@ const _flora = novoTipo((o) => {
 /** Medição: malhas da tela com gêmea no último quadro. */
 export const estadoIndexadaTela = { trocadas: 0 };
 
-/** Devolve as geometrias originais da tela (no passe de sombra e no fim do desenho). */
+/** Devolve as geometrias originais e as copas nuas da tela (no passe de sombra e no fim do desenho). */
 export function restaurarGemeasDaTela(): void {
   for (let i = 0; i < _tela.length; i++) _tela[i].geometry = _telaOriginais[i];
   _tela.length = 0;
   _telaOriginais.length = 0;
+  for (const m of _nuas) m.visible = true;
+  _nuas.length = 0;
 }
 
 /** Liga a gêmea indexada da flora nos desenhos de `cena` com a câmera principal. */
@@ -355,6 +360,10 @@ export function ligarIndexadaNaTela(
     _tela.push(m);
     _telaOriginais.push(m.geometry);
     m.geometry = g;
+    if (!tirarFolhaCaida(g, m, m.material)) {
+      m.visible = false;
+      _nuas.push(m);
+    }
   };
   const antes = cena.onBeforeRender;
   cena.onBeforeRender = function (this: THREE.Scene, ...args: Parameters<THREE.Object3D['onBeforeRender']>): void {

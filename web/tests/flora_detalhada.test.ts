@@ -28,6 +28,7 @@ import {
 import { formaDaCaida, troncoDaCaida, troncoDaRecente } from '../src/sim/arvore_deitada';
 import { ENTERRA_PE } from '../src/sim/tronco_grosso';
 import { criarFloraDeTeste } from './apoio/flora';
+import { FOLGA_ESFERA_CURVADA, esferaRetaDe } from '../src/esfera_curvada';
 
 const SEMENTE = 42;
 const ORIGEM = origemDoSelo(SEMENTE);
@@ -350,7 +351,12 @@ describe('flora detalhada — cena three sem WebGL', () => {
     const posicoes = new Set(daFlora.filter((c) => !c.name.startsWith('flora:Folhas_')).map((c) => (c as THREE.InstancedMesh).geometry.getAttribute('position')));
     const envoltas = cena.grupo.children.map((c) => (c as THREE.InstancedMesh).geometry).filter((g) => g.userData.envolta);
     expect(envoltas.length).toBeGreaterThan(0);
-    for (const g of envoltas) expect(g.getAttribute('aCurva').count).toBe(g.getAttribute('aCurva').array.length / 4);
+    for (const g of envoltas) {
+      expect(g.getAttribute('aCurva').count).toBe(g.getAttribute('aCurva').array.length / 4);
+      // DS33: os cortes por instância leem a esfera da malha reta.
+      const esfera = g.boundingSphere!;
+      expect(esfera.radius).toBeCloseTo(esferaRetaDe(esfera)!.radius * (g.userData.curvada ? FOLGA_ESFERA_CURVADA : 1), 6);
+    }
     expect(typeof cena.descartar).toBe('function');
     cena.descartar();
     expect(cena.grupo.children.length).toBe(0);

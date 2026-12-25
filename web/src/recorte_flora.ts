@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { envolverPasseDeSombra } from './contexto_gl';
+import { esferaDaArvore } from './esfera_curvada';
 import { OTIM } from './otim';
 import { cortarGramaNaTela, estadoRecorteGrama } from './recorte_grama';
 import { estadoPercurso, percorrerTipo } from './percurso_cena';
@@ -46,7 +47,7 @@ import {
  *   brisa, sopro e as pontas) tem teto `DOBRA_TETO` = 1,2 u no mundo, dentro
  *   de 1,05 × s + 0,6 nas árvores de escala ≥ 0,57 (as menores passam até
  *   ~0,1 u da folga só no topo, na rajada mais forte); o pêndulo das cortinas do salgueiro, teto 0,8 u local
- *   (`PORTE_CORTINA`). A curva da beira já está na esfera da envolta (1,8×) e
+ *   (`PORTE_CORTINA`). A curva da beira já está na esfera de cada árvore (`esfera_curvada`) e
  *   a queda da copa T3 recolhe o cartão inteiro num ponto (sem área).
  * - samambaia e sub-bosque: a fronde gira inteira pela base até 0,6 rad (a
  *   corda ≤ 0,6 × a distância ao pivô ≤ 2r), vento (teto 0,16) e passagem (≤ 0,3).
@@ -80,6 +81,7 @@ export const estadoRecorteFlora = {
   percurso: estadoPercurso,
 };
 
+const _esferaInst = new THREE.Sphere();
 /** O recorte de uma malha: a fonte vista da última vez, a seleção e a geometria cortada. */
 class RecorteMalha {
   private readonly cortada: GeometriaCortada;
@@ -128,8 +130,9 @@ class RecorteMalha {
       w[4] * w[4] + w[5] * w[5] + w[6] * w[6],
       w[8] * w[8] + w[9] * w[9] + w[10] * w[10],
     ));
-    const cx = bs.center.x, cy = bs.center.y, cz = bs.center.z;
     for (let i = 0; i < n; i++) {
+      esferaDaArvore(geo, bs, i, _esferaInst);
+      const { x: cx, y: cy, z: cz } = _esferaInst.center;
       const o = i * 16;
       // Centro da esfera da geometria pela matriz da instância e depois pela do mundo.
       const lx = a[o] * cx + a[o + 4] * cy + a[o + 8] * cz + a[o + 12];
@@ -146,7 +149,7 @@ class RecorteMalha {
       s.esferas[i * 4] = x;
       s.esferas[i * 4 + 1] = y;
       s.esferas[i * 4 + 2] = z;
-      s.esferas[i * 4 + 3] = raioDeRecorte(tipo, bs.radius * si, si, salgueiro);
+      s.esferas[i * 4 + 3] = raioDeRecorte(tipo, _esferaInst.radius * si, si, salgueiro);
     }
     s.agrupar(n);
     this.cortada.marcar();

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { esferaRetaDe, registrarEsferaReta } from './esfera_curvada';
 import { ehInstancia } from './sombra_indexada';
 import { criarJuntas, juntavel, type EstadoJuntas } from './sombra_juntas';
 import type { BlocosDaSombra } from './sombra_tela';
@@ -531,11 +532,16 @@ export function criarBlocosDaSombra(opcoes: OpcoesBlocos = {}): GerenteBlocosSom
 
   /** DS19: a esfera da geometria do bloco cobre a de cada original (a da árvore curvada é maior): o corte por instância a lê. */
   const esferaDosOriginais = (vistos: readonly THREE.InstancedMesh[], geo: THREE.BufferGeometry): void => {
-    const e = (geo.boundingSphere ??= new THREE.Sphere()).makeEmpty();
+    const e = (geo.boundingSphere ??= new THREE.Sphere()).makeEmpty(), reta = new THREE.Sphere();
+    let retas = true;
     for (const m of vistos) {
       if (m.geometry.boundingSphere === null) m.geometry.computeBoundingSphere();
       e.union(m.geometry.boundingSphere!);
+      const r = esferaRetaDe(m.geometry.boundingSphere!);
+      if (r === undefined) retas = false;
+      else reta.union(r);
     }
+    registrarEsferaReta(e, retas ? reta : null);
   };
 
   /** Desenha o bloco no lugar dos originais que o corte deixou (se ainda confere). */
