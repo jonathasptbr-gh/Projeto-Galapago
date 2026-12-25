@@ -152,7 +152,7 @@ A que nasce desligada, ou é escolha visual, diz no comentário o que espera: `[
 |---|---|---|
 | `encaixeTexel`, `cacheSombra` | ligadas | etapa `sombra-p0` |
 | `sombraPresaAoMundo`, `tesouraSombra`, `corteNaTesoura`, `sombraIndexada` | ligadas | etapas da sombra |
-| `blocosSombra`, `contornoSombra` | ligadas | sem etapa própria: o censo as desliga; as etapas que mexem na flora, só os blocos; o e2e `sombra_teto`, só o contorno |
+| `blocosSombra`, `contornoSombra` | ligadas | sem etapa própria: o censo as desliga; as etapas que mexem na flora, só os blocos; o e2e `sombra_teto`, o contorno e a `sombraIndexada` |
 | `caixaSombraPelaTela`, `sombraD16`, `sombraFragmentoVazio` | ligadas | etapas da sombra |
 | `laminaMinima`, `cartaoAjustado`, `ordemOpacos`, `mediumpFragmento` | ligadas | só etapa |
 | `prepasseCartoes`, `prepasseCopasT3`, `recorteFloraTela`, `nitidezFinal` | ligadas | só etapa |

@@ -33,6 +33,8 @@ import {
 const REMENDOS = 7;
 import { definirBlocosDaSombra, definirChaoDaSombra, ligarSombraSoDaTela, ultimoCorteSombra } from '../src/sombra_tela';
 import { podeFazerSombra } from '../src/sombra_chao';
+import { registrarQueda } from '../src/folha_caida';
+import { Rng } from '../src/sim/rng';
 import { OTIM } from '../src/otim';
 import { ligarVoltaDoContexto } from '../src/contexto_gl';
 
@@ -284,6 +286,8 @@ interface Passe {
   tesoura: number[] | null;
   /** Quantas instâncias cada malha instanciada levou, e com que geometria. */
   instancias: Map<THREE.Object3D, { n: number; geo: THREE.BufferGeometry }>;
+  /** Quantas posições do índice cada malha indexada mandou. */
+  indices: Map<THREE.Object3D, number>;
 }
 
 /** Uma cópia de profundidade como a GPU a faria: de onde leu e onde gravou (os framebuffers ligados de verdade). */
@@ -354,7 +358,9 @@ function rendererFalso() {
         visitar(cena);
         const instancias: Passe['instancias'] = new Map();
         for (const o of desenhados as THREE.InstancedMesh[]) if (o.isInstancedMesh) instancias.set(o, { n: o.count, geo: o.geometry });
-        passes.push({ desenhados, tesoura: mapa.scissorTest ? mapa.scissor.toArray() : null, instancias });
+        const indices: Passe['indices'] = new Map();
+        for (const o of desenhados as THREE.Mesh[]) if (o.geometry.index) indices.set(o, Math.min(o.geometry.drawRange.count, o.geometry.index.count));
+        passes.push({ desenhados, tesoura: mapa.scissorTest ? mapa.scissor.toArray() : null, instancias, indices });
         r.setRenderTarget(antes);
       },
     },
@@ -981,6 +987,94 @@ describe('contorno da vista no mapa guardado (DS19)', () => {
     expect(com).toBeGreaterThan(20);
     expect(com).toBeLessThan(sem * 0.9);
     expect(conta(0, true)).toBe(conta(0, false));
+  });
+
+  it('DS33: o passe leva a moita só no trecho do contorno e a copa sem a folha caída; a nua não vai', () => {
+    const { f, m, quadro } = montar(GIRO), g = new Rng(3), Q = 600;
+    const pos = new Float32Array(Q * 12), indice = new Uint16Array(Q * 6);
+    for (let q = 0; q < Q; q++) {
+      const x = g.next() * 56 - 28, z = g.next() * 56 - 28;
+      pos.set([x, 0, z, x + 0.5, 0, z, x + 0.5, 0.5, z, x, 0.5, z], q * 12);
+      indice.set([0, 1, 2, 0, 2, 3].map((v) => v + q * 4), q * 6);
+    }
+    const geoMoita = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(pos, 3)).setIndex(new THREE.BufferAttribute(indice, 1));
+    const moita = new THREE.Mesh(geoMoita, new THREE.MeshLambertMaterial());
+    moita.name = 'sombra-moita-beira';
+    // Uma copa de cartões soltos (6 vértices, 4 iguais), com o sorteio andando de 0 a 0,7.
+    const C = 100, vs = new Float32Array(C * 18), aT3 = new Float32Array(C * 24);
+    for (let c = 0; c < C; c++) {
+      vs.set([0, 1, 0, 1, 1, 0, 1, 2, 0, 0, 1, 0, 1, 2, 0, 0, 2, 0], c * 18);
+      for (let k = 0; k < 6; k++) aT3[(c * 6 + k) * 4 + 3] = (c / C) * 0.7;
+    }
+    const geoCopa = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(vs, 3)).setAttribute('aT3', new THREE.BufferAttribute(aT3, 4));
+    geoCopa.setAttribute('aCurva', new THREE.InstancedBufferAttribute(new Float32Array(4), 4));
+    const queda = { uQuedaT3: { value: 0 }, uRetem: { value: new THREE.Vector2(0, 1) } }, prof = new THREE.MeshDepthMaterial();
+    registrarQueda(prof, queda);
+    (f.r.properties.get(prof) as unknown as { programs: unknown }).programs =
+      new Map([[1, { getAttributes: () => ({ position: 0, aT3: 1, aCurva: 2, instanceMatrix: 3 }) }]]);
+    const copa = new THREE.InstancedMesh(geoCopa, new THREE.MeshLambertMaterial(), 1);
+    copa.setMatrixAt(0, new THREE.Matrix4());
+    copa.customDepthMaterial = prof;
+    for (const o of [moita, copa]) {
+      o.castShadow = true;
+      m.cena.add(o);
+    }
+    const redesenho = (valor: number): Passe => {
+      queda.uQuedaT3.value = valor;
+      pedidosSombra.tudo = 'teste';
+      const [p] = quadro();
+      expect([moita.geometry, copa.geometry, copa.visible]).toEqual([geoMoita, geoCopa, true]);
+      return p;
+    };
+    const cheia = redesenho(0);
+    expect(estadoCacheSombra.ultimo).toBe('redesenho');
+    expect(cheia.indices.get(copa)).toBe(C * 6);
+    expect(cheia.indices.get(moita)).toBeGreaterThan(0);
+    expect(cheia.indices.get(moita)).toBeLessThan(Q * 6 * 0.9);
+    const meia = redesenho(0.5).indices.get(copa)!;
+    expect(meia).toBeGreaterThan(C * 6 * 0.4);
+    expect(meia).toBeLessThan(C * 6 * 0.6);
+    const nua = redesenho(1);
+    expect(nua.desenhados).not.toContain(copa);
+    expect(nua.desenhados).toContain(moita);
+  });
+
+  it('DS33: o redesenho que o sol pede não confere a cena antes; a sonda e o remendo, sim', () => {
+    const { m, quadro } = montar(GIRO), conferidas = vi.spyOn(Assinatura.prototype, 'malha');
+    const conta = (g?: number): [string, number] => {
+      conferidas.mockClear();
+      quadro(g);
+      return [estadoCacheSombra.ultimo, conferidas.mock.calls.length];
+    };
+    try {
+      // O sol parado: um remendo confere a cena uma vez.
+      while (conta(0)[0] !== 'remendo');
+      let pelosol = 0, andou = 0;
+      const altura = estadoCacheSombra.hSol;
+      expect(altura).toBeGreaterThan(0);
+      for (let i = 0; i < 100; i++) {
+        const [ultimo, n] = conta(5e-4);
+        andou += estadoCacheSombra.passoSolPx;
+        if (ultimo !== 'redesenho' || estadoCacheSombra.ultimoMotivo !== 'sol') continue;
+        // Só a conta da região dele, depois do desenho: a mesma que o remendo seguinte faz.
+        pelosol++;
+        // E só depois de a sombra passar do atraso (o primeiro já vinha com o de antes).
+        if (pelosol > 1) expect(andou).toBeGreaterThan(ATRASO_MAX_PX * 0.98);
+        andou = 0;
+        expect(n).toBeGreaterThan(20);
+        expect(conta(0)).toEqual(['remendo', n]);
+      }
+      expect(pelosol).toBeGreaterThan(3);
+      // Quem era alto saiu: com o sol sempre rápido, a altura só baixa pela sonda.
+      for (const o of [...m.cena.children]) {
+        if ((o as THREE.Mesh).isMesh && (o as THREE.Mesh).geometry.type === 'BoxGeometry' && o.position.y !== 0.15) o.removeFromParent();
+      }
+      estadoCacheSombra.hSol = 1000;
+      for (let i = 0; i < 2 * SONDA_SOL + 4; i++) quadro(5e-4);
+      expect(estadoCacheSombra.hSol).toBeLessThan(altura);
+    } finally {
+      conferidas.mockRestore();
+    }
   });
 
   it('a vista que sai do contorno redesenha na hora, com o motivo dela', () => {

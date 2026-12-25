@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GeometriaCortada, SelecaoInstancias } from './recorte_instancias';
+import { esferaDaArvore } from './esfera_curvada';
 import { ehInstancia } from './sombra_indexada';
 
 /*
@@ -22,6 +23,8 @@ export const FOLGA_CONTORNO_U = 1;
 export const QUADROS_DO_SOL = 12;
 /** Folga (u) da esfera de cada instância: a moita, o sub-bosque e a samambaia crescem na profundidade (`criarSombraArbusto`), até ~0,45 u além dela. */
 const FOLGA_INSTANCIA = 1;
+/** Na árvore a esfera já conta o que a profundidade desloca (a curva e o billboard; a sombra não tem vento): sobra a do arredondamento. */
+export const FOLGA_ARVORE = 0.05;
 /** Malha com menos vértices que isto no passe não paga a cópia das instâncias. */
 const MIN_VERTICES = 600;
 const PLANOS = 6;
@@ -140,7 +143,7 @@ class CorteDaMalha {
   }
 
   /** As esferas de mundo das instâncias, refeitas só quando a fonte muda. */
-  conferir(esfera: THREE.Sphere): void {
+  conferir(geo: THREE.BufferGeometry, esfera: THREE.Sphere): void {
     const m = this.malha, a = m.instanceMatrix;
     if (a === this.matriz && a.version === this.versao && m.count === this.n && esfera.equals(this.esfera) && m.matrixWorld.equals(this.mundo)) return;
     this.matriz = a;
@@ -151,11 +154,12 @@ class CorteDaMalha {
     const s = this.sel;
     if (s.esferas.length < this.n * 4) s.esferas = new Float32Array(this.n * 4);
     for (let i = 0; i < this.n; i++) {
-      _e.copy(esfera).applyMatrix4(_m.fromArray(a.array, i * 16).premultiply(m.matrixWorld));
+      const arvore = esferaDaArvore(geo, esfera, i, _e);
+      _e.applyMatrix4(_m.fromArray(a.array, i * 16).premultiply(m.matrixWorld));
       s.esferas[i * 4] = _e.center.x;
       s.esferas[i * 4 + 1] = _e.center.y;
       s.esferas[i * 4 + 2] = _e.center.z;
-      s.esferas[i * 4 + 3] = _e.radius + FOLGA_INSTANCIA;
+      s.esferas[i * 4 + 3] = _e.radius + (arvore ? FOLGA_ARVORE : FOLGA_INSTANCIA);
     }
     s.agrupar(this.n);
   }
@@ -192,7 +196,7 @@ export function cortarInstancias(m: THREE.InstancedMesh, geo: THREE.BufferGeomet
     };
     m.addEventListener('dispose', solta);
   }
-  r.conferir(esfera);
+  r.conferir(geo, esfera);
   if (r.sel.testar(c.planos)) r.cortada.marcar();
   const n = r.sel.k;
   if (n === m.count) return null;

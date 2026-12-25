@@ -95,6 +95,8 @@ test.beforeEach(async ({ page }, { title }) => {
       chao.shadowSide = 1;
       // E o retângulo inteiro: o corte pelo contorno não pode mudar o que a vista lê.
       g.otim.contornoSombra = false;
+      // DS33: nem a gêmea indexada, que deixa fora a folha caída.
+      g.otim.sombraIndexada = false;
       let e2, b, camB;
       try {
         g.invalidarSombra('conferir');
@@ -104,7 +106,7 @@ test.beforeEach(async ({ page }, { title }) => {
         camB = sol.shadow.camera.matrixWorld.toArray();
         // O mapa volta à regra do jogo na mesma pose: sem isto o próximo quadro se refaria e esconderia a mudança que ninguém avisou.
         chao.shadowSide = null;
-        g.otim.contornoSombra = true;
+        g.otim.contornoSombra = g.otim.sombraIndexada = true;
         lobo.visible = true;
         g.invalidarSombra('conferir');
         g.testeGpu.desenharParado();
@@ -113,7 +115,7 @@ test.beforeEach(async ({ page }, { title }) => {
         sol.target.position.copy(alvo);
         lobo.visible = true;
         chao.shadowSide = null;
-        g.otim.contornoSombra = true;
+        g.otim.contornoSombra = g.otim.sombraIndexada = true;
       }
       const regiao = e2 ? [
         Math.max(e.regiao[0], e2.regiao[0]), Math.max(e.regiao[1], e2.regiao[1]),

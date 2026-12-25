@@ -13,7 +13,7 @@
       "yaw": 1.571,
       "cena": { "clima": "nublado", "mes": 2, "dia": 20, "hora": 10 },
       "por_que": "folhas no chão, muitas copas, salgueiros e sub-bosque, com um pouco de pedra e água: o quadro com mais chamadas da varredura",
-      "esperado": { "chamadas": 195, "triangulos": 450000 }
+      "esperado": { "chamadas": 175, "triangulos": 315000 }
     },
     {
       "id": "mata",
@@ -43,7 +43,7 @@
       "yaw": 0,
       "cena": { "clima": "limpo", "mes": 1, "hora": 10 },
       "por_que": "montanha: queda, espuma e rochas",
-      "esperado": { "chamadas": 140, "triangulos": 335000 }
+      "esperado": { "chamadas": 120, "triangulos": 230000 }
     },
     {
       "id": "pedras",
@@ -53,7 +53,7 @@
       "yaw": 1.571,
       "cena": { "clima": "limpo", "mes": 1, "hora": 10 },
       "por_que": "montanha: cascalho e pedra no chão, salgueiros e água",
-      "esperado": { "chamadas": 150, "triangulos": 355000 }
+      "esperado": { "chamadas": 130, "triangulos": 230000 }
     },
     {
       "id": "alto",
@@ -63,7 +63,7 @@
       "yaw": 1.571,
       "cena": { "clima": "limpo", "mes": 1, "hora": 10 },
       "por_que": "montanha: cascalho e pedra no chão, salgueiros e água, no mais pesado deles",
-      "esperado": { "chamadas": 165, "triangulos": 305000 }
+      "esperado": { "chamadas": 155, "triangulos": 195000 }
     },
     {
       "id": "urze",
@@ -73,7 +73,7 @@
       "yaw": 0,
       "cena": { "clima": "limpo", "mes": 1, "hora": 10 },
       "por_que": "o tapete de urze mais pesado: cerca de 170 touceiras na tela sobre a grama cheia",
-      "esperado": { "chamadas": 125, "triangulos": 360000 }
+      "esperado": { "chamadas": 100, "triangulos": 250000 }
     },
     {
       "id": "lago",
@@ -83,7 +83,7 @@
       "yaw": 1.571,
       "cena": { "clima": "limpo", "mes": 1, "hora": 10 },
       "por_que": "trinta nenúfares, reflexo e refração na tela",
-      "esperado": { "chamadas": 155, "triangulos": 300000 }
+      "esperado": { "chamadas": 125, "triangulos": 180000 }
     },
     {
       "id": "incendio",
@@ -113,7 +113,7 @@
       "yaw": 1.571,
       "cena": { "clima": "neve" },
       "por_que": "neve no chão, nas copas e caindo sobre a mata",
-      "esperado": { "chamadas": 195, "triangulos": 375000 }
+      "esperado": { "chamadas": 135, "triangulos": 225000 }
     },
     {
       "id": "ravina",

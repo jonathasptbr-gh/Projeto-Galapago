@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { cortarFloraNaTela, estadoRecorteFlora, raioDeRecorte, registrarRecorteFlora } from '../src/recorte_flora';
+import { FOLGA_ESFERA_CURVADA, esferaDaArvore, registrarEsferaReta } from '../src/esfera_curvada';
 import { restaurarTrocas, SelecaoInstancias } from '../src/recorte_instancias';
 
 /** Planos da vista no formato do recorte (6 × nx, ny, nz, d). */
@@ -145,5 +146,45 @@ describe('recorte da flora por instância na tela (lote 9b)', () => {
     // Descarte: a malha sai do registro e a geometria do recorte é solta sem levar a compartilhada.
     malha.dispose();
     expect(geo.getAttribute('position')).toBeDefined();
+  });
+
+  it('DS33: a árvore curvada se corta pela esfera dela, e nenhuma que toca a vista sai', () => {
+    const cena = new THREE.Scene(), n = 64, geo = new THREE.SphereGeometry(1, 6, 6), curvas = new Float32Array(n * 4);
+    for (let i = 0; i < n; i++) curvas.set([1, 0, (i % 3) * 0.1, i % 2 === 0 ? 3 : -3], i * 4);
+    geo.setAttribute('aCurva', new THREE.InstancedBufferAttribute(curvas, 4));
+    const reta = new THREE.Sphere(new THREE.Vector3(), 3), esfera = new THREE.Sphere(new THREE.Vector3(), 3 * FOLGA_ESFERA_CURVADA);
+    geo.boundingSphere = esfera;
+    const cam = new THREE.PerspectiveCamera(20, 1, 1, 200);
+    cam.position.set(0, 5, 40);
+    cam.lookAt(0, 0, 0);
+    /** As árvores (posição x) que ficam, com ou sem a esfera reta registrada. */
+    const ficam = (): number[] => {
+      const malha = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial(), n);
+      malha.name = 'flora:Teste';
+      malha.userData = { tipo: 'copa' };
+      malha.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 40);
+      for (let i = 0; i < n; i++) malha.setMatrixAt(i, new THREE.Matrix4().makeTranslation(i - 32, 0, 0));
+      cena.add(malha);
+      cena.updateMatrixWorld(true);
+      registrarRecorteFlora(malha);
+      cortarFloraNaTela(cena, cam);
+      const im = malha.geometry.getAttribute('instanceMatrix') as THREE.InstancedBufferAttribute;
+      const xs = Array.from({ length: malha.count }, (_, j) => (im.array as Float32Array)[j * 16 + 12]);
+      restaurarTrocas();
+      malha.removeFromParent();
+      malha.dispose();
+      return xs;
+    };
+    const folgada = ficam();
+    registrarEsferaReta(esfera, reta);
+    const justa = ficam();
+    expect(justa.length).toBeLessThan(folgada.length);
+    const planos = planosDe(cam), e = new THREE.Sphere();
+    for (let i = 0; i < n; i++) {
+      esferaDaArvore(geo, esfera, i, e);
+      const x = e.center.x + i - 32;
+      const toca = [0, 1, 2, 3, 4, 5].every((k) => planos[k * 4] * x + planos[k * 4 + 1] * e.center.y + planos[k * 4 + 2] * e.center.z + planos[k * 4 + 3] >= -e.radius);
+      if (toca) expect(justa).toContain(i - 32);
+    }
   });
 });

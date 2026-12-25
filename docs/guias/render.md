@@ -108,7 +108,7 @@ Fora do menu: só o código, os testes e a URL escolhem. `?estilo2=xbr|pintura|n
 
 ## Sombra do sol
 
-Arquivos: `sombra_tela.ts`, `sombra_cache.ts`, `sombra_altura.ts`, `sombra_blocos.ts`, `sombra_juntas.ts`, `sombra_encaixe.ts`, `sombra_esmaecer.ts`, `sombra_indexada.ts`, `sombra_amostras.ts`, `sombra_chao.ts`, `sombra_contorno.ts`, `caixa_sombra.ts`, `copa_sombra_simples.ts`
+Arquivos: `sombra_tela.ts`, `sombra_cache.ts`, `sombra_altura.ts`, `sombra_blocos.ts`, `sombra_juntas.ts`, `sombra_encaixe.ts`, `sombra_esmaecer.ts`, `sombra_indexada.ts`, `sombra_amostras.ts`, `sombra_chao.ts`, `sombra_contorno.ts`, `sombra_faixa.ts`, `caixa_sombra.ts`, `copa_sombra_simples.ts`
 
 O mapa da ALTA tem a densidade de 4096 (regra do operador). **A caixa** ([`caixa_sombra.ts`](../../web/src/caixa_sombra.ts), `caixaSombraPelaTela`) sai da pegada da vista no aspecto real da tela, com giro e sol livres, centrada no centro da tela.
 
@@ -123,10 +123,10 @@ O mapa da ALTA tem a densidade de 4096 (regra do operador). **A caixa** ([`caixa
   - Com o mapa preso ao mundo esse corte não vale, porque a vista vai andar: só a tesoura corta. O rastro para no chão mais baixo que a vista enxerga (`rastroAteOChao`); com sol rasante ou fora do chão montado, vai até o fundo da câmera da sombra.
 - **Chão** ([`sombra_chao.ts`](../../web/src/sombra_chao.ts)): o passe desenha o avesso do chão, então o chunk sem nenhum triângulo de costas para o sol não grava nada e sai; conta o maior declive em 32 rumos contra o sol do redesenho, com 2° de folga.
 - **Tesoura** (`tesouraSombra`, `corteNaTesoura`): o passe limpa o mapa inteiro e desenha só no retângulo que a vista pode ler; a malha inteira fora dele sai.
-- **Contorno** ([`sombra_contorno.ts`](../../web/src/sombra_contorno.ts), `contornoSombra`): a vista lê um polígono com cerca de metade desse retângulo. Ele vira até 6 planos paralelos à luz, e a malha ou a instância que não o alcança sai.
+- **Contorno** ([`sombra_contorno.ts`](../../web/src/sombra_contorno.ts), `contornoSombra`): a vista lê um polígono com cerca de metade desse retângulo. Ele vira até 6 planos paralelos à luz, e a malha ou a instância que não o alcança sai. A malha junta (moitas da beira, pedras da água) vai em fatias ([`sombra_faixa.ts`](../../web/src/sombra_faixa.ts)).
   - Vale no mapa guardado e, sem folga, no passe sem ele. Fora do contorno o mapa fica incompleto: quem passar a ler a sombra de outro ponto de vista tem de alargá-lo.
 - **Blocos** (`blocosSombra`): cada 2×2 chunks tem, por malha de flora, pedra do chão, terreno e moita da beira ([`sombra_juntas.ts`](../../web/src/sombra_juntas.ts)), uma só de sombra, usada quando as chamadas poupadas pagam os triângulos a mais. O que muda se remonta depois do passe (`ORCAMENTO_MS`).
-- **Gêmea indexada** (`sombraIndexada`): a flora vem em triângulos soltos; no passe entra uma cópia com índice, só com os atributos que o programa lê. O passe lê a lista por chunk (`tipoProjetor`; `blocoSombra` e `sombraDinamica` se marcam antes de entrar na cena) e desenha em ordem de material.
+- **Gêmea indexada** (`sombraIndexada`): a flora de triângulos soltos leva no passe uma cópia indexada do que o programa lê, sem a folha caída (`folha_caida.ts`; na tela também). O passe lê a lista por chunk (`tipoProjetor`; `blocoSombra` e `sombraDinamica` se marcam antes de entrar na cena).
 - **Copa simples** ([`copa_sombra_simples.ts`](../../web/src/copa_sombra_simples.ts)): um cartão de ramo em cada `RAMOS_POR_CARTAO`, maior e puxado para o centro, com o mesmo recorte do atlas. Miolo e cortinas do salgueiro ficam inteiros. Fixa e aprovada: a sombra continua rendada.
 - Com sol ou sombra em intensidade 0 e os feixes sem ler o mapa, o passe inteiro é pulado.
 - Quantas amostras cada material lê está em `sombra_amostras.ts`: a grama, as folhas e as pedras do chão leem uma (o comparador já filtra 2×2); o resto, as 5 do PCF.
@@ -134,7 +134,7 @@ O mapa da ALTA tem a densidade de 4096 (regra do operador). **A caixa** ([`caixa
 **Mapa guardado** (`cacheSombra`, [`sombra_cache.ts`](../../web/src/sombra_cache.ts)): o mapa sem o lobo fica guardado e só o retângulo dele se redesenha (o remendo).
 
 - Redesenha quando muda a cena da região, a vista, um uniforme da profundidade ou o sol (`ATRASO_MAX_PX`). Parado, é o sol: a sombra de uma copa de 16 a 22 u anda ~25 px/s. A altura se mede por pedaço da malha contra o chão em células ([`sombra_altura.ts`](../../web/src/sombra_altura.ts)).
-- Sol baixo, relógio acelerado, uniforme andando ou sol que num quadro só passa do atraso: mapa inteiro todo quadro, sem conferir (o sol rápido se confere de novo a cada `SONDA_SOL` quadros).
+- Sol baixo, relógio acelerado, uniforme andando ou sol que num quadro só passa do atraso: mapa inteiro todo quadro, sem conferir (o sol rápido se confere de novo a cada `SONDA_SOL` quadros). O redesenho que o sol pede, pela altura da última conferência, também sai sem conferir antes.
 - **Quem muda a sombra avisa:** uniforme novo num material de profundidade entra em `vigiarNaSombra`; troca que a cena não mostra chama `invalidarSombra`; o que se mexe todo quadro leva `userData.sombraDinamica` e vai pelo remendo.
 - O vento não entra na profundidade: a sombra da flora não balança. Com ele, o mapa guardado cairia todo quadro.
 - Não há teto de quadros: o e2e `sombra_teto.spec.mjs` compara o mapa guardado, texel a texel, com o redesenho completo. `__GALAPAGO__.cacheSombra` conta redesenhos, remendos, faixas e motivos.
@@ -181,10 +181,10 @@ A grama tem muitas camadas por pixel e a copa T3 é toda recortada por alfa: o f
 
 ## Menos vértices e menos instâncias
 
-Arquivos: `atributos_compactos.ts`, `recorte_chunks.ts`, `recorte_instancias.ts`, `recorte_flora.ts`, `recorte_grama.ts`, `percurso_cena.ts`
+Arquivos: `atributos_compactos.ts`, `recorte_chunks.ts`, `recorte_instancias.ts`, `recorte_flora.ts`, `recorte_grama.ts`, `percurso_cena.ts`, `folha_caida.ts`, `esfera_curvada.ts`
 
 - **Por chunk** (`recorte_chunks.ts`): o chunk cuja caixa fica fora da vista sai do percurso da câmera; o passe de sombra vê todos. `__GALAPAGO__.recorteChunks.conferir` conta divergências: tem de dar 0. A matriz do objeto congelado não se confere.
-- **Por instância da flora** (`recorteFloraTela`): a malha cortada pela borda da vista recebe uma geometria com cópias compactas só das instâncias cuja esfera, com folga, toca a vista. A sombra tem corte próprio, o contorno.
+- **Por instância da flora** (`recorteFloraTela`): a malha cortada pela borda da vista desenha só as instâncias cuja esfera, com folga, toca a vista. A sombra tem corte próprio, o contorno. Nos dois, a árvore curvada da beira usa a esfera dela (`esfera_curvada.ts`), não a do chunk.
   - A folga cobre o que o vértice anda com vento, pêndulo e passagem (`raioDeRecorte`): movimento novo da planta pede rever a folga. Câmera parada não testa; cópia e subida só quando a seleção ou a fonte muda.
 - **Por instância da grama** (`recorte_grama.ts`, na mesma chave): igual, na ordem original e idêntica no pré-passe e na cor, com a `FOLGA_DINAMICA` e o sopro do pulo. A escolha leva `MARGEM_RECORTE_GRAMA` a mais e só se refaz quando a vista a come. `__GALAPAGO__.recorteFlora.grama` conta.
 - **Dos frutos** (`frutos_view.ts`): cada camada desenha só os frutos perto da vista (`FOLGA_RECORTE_FRUTO`), na ordem do calendário. Estes cortes, o índice e o passe de sombra leem uma lista por chunk (`percurso_cena.ts`), refeita quando algo entra ou sai dele (`recorteFlora.percurso.conferir`).

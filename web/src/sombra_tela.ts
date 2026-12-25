@@ -8,7 +8,9 @@ import { podeFazerSombra } from './sombra_chao';
 import {
   type Contorno, FOLGA_CONTORNO_U, QUADROS_DO_SOL, cabeNoContorno, contornoDosPontos, cortarInstancias, foraDoContorno, novoContorno,
 } from './sombra_contorno';
+import { tirarFolhaCaida } from './folha_caida';
 import { encaixarSombraNoTexel } from './sombra_encaixe';
+import { cortarPorDentro } from './sombra_faixa';
 import { ativosDoMaterial, estadoSombraIndexada, gemeaDeSombra, restaurarGemeasDaTela } from './sombra_indexada';
 import { estadoSombraSimples, geometriaDaSombraSimples } from './copa_sombra_simples';
 import {
@@ -819,14 +821,24 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
   const _cortadas: THREE.InstancedMesh[] = [];
   const _contagens: number[] = [];
   let simples = 0;
-  /** Põe em `o` a geometria do passe; falso se nenhuma instância dele alcança o contorno. */
+  /** Põe em `o` a geometria do passe; falso se nada dele alcança o contorno ou se a folha dele caiu toda. */
   const trocarGemea = (o: THREE.Object3D): boolean => {
     const m = o as THREE.Mesh;
-    if (!m.isMesh || !m.castShadow || (m as THREE.SkinnedMesh).isSkinnedMesh || !m.customDepthMaterial) return true;
+    if (!m.isMesh || !m.castShadow || (m as THREE.SkinnedMesh).isSkinnedMesh) return true;
+    const parte = corte.contorno === null ? null : cortarPorDentro(m, corte.contorno);
+    if (parte !== null) {
+      _trocadas.push(m);
+      _originais.push(m.geometry);
+      m.geometry = parte.geo;
+      return parte.n > 0;
+    }
+    if (!m.customDepthMaterial) return true;
     const s = geometriaDaSombraSimples(m.geometry);
     const base = s ?? m.geometry;
     const ativos = OTIM.sombraIndexada ? ativosDe(m.customDepthMaterial) : null;
-    let g = (ativos === null ? null : gemeaDeSombra(base, ativos)) ?? s;
+    const gemea = ativos === null ? null : gemeaDeSombra(base, ativos);
+    const comFolha = gemea === null || tirarFolhaCaida(gemea, m, m.customDepthMaterial);
+    let g = gemea ?? s;
     const inst = m as THREE.InstancedMesh;
     const c = corte.contorno !== null && inst.isInstancedMesh ? cortarInstancias(inst, g ?? m.geometry, corte.contorno) : null;
     if (c !== null) {
@@ -840,8 +852,10 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
     _trocadas.push(m);
     _originais.push(m.geometry);
     m.geometry = g;
-    return c === null || c.n > 0;
+    return comFolha && (c === null || c.n > 0);
   };
+  /** Alguém debaixo de `o` projeta sombra? (quem não desenha nada só entra na fila por eles) */
+  const temProjetor = (o: THREE.Object3D): boolean => o.children.some((f) => projeta(f) || temProjetor(f));
   /**
    * DO1: o passe recebe quem projeta numa lista só, em ordem de material de
    * profundidade. Na ordem da cena (chunk a chunk) quase toda chamada trocava
@@ -857,7 +871,7 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
     if (!o.visible) return;
     const desenha = trocarGemea(o);
     // O three desce nos filhos de quem está na lista: o ramo entra uma vez, pela raiz.
-    const entra = !dentro && projeta(o) && (desenha || o.children.length !== 0);
+    const entra = !dentro && projeta(o) && (desenha || temProjetor(o));
     if (entra) _fila.push(o);
     const filhos = o.children;
     for (let i = 0; i < filhos.length; i++) enfileirar(filhos[i], dentro || entra);
@@ -880,7 +894,7 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
         if (dinamico) enfileirar(o, p !== null);
         else if (o.castShadow) {
           const desenha = trocarGemea(o);
-          if (p === null && (desenha || o.children.length !== 0)) _fila.push(o);
+          if (p === null && (desenha || temProjetor(o))) _fila.push(o);
         }
       }
       // Os blocos só ficam visíveis agora, depois da volta pela cena.
@@ -1317,6 +1331,11 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
     if (pedidosSombra.objetos.length !== 0 && produtorNaRegiao()) return 'produtor';
     // O rastro do redesenho parou no chão dele: a vista não pode descer abaixo.
     if (!cache.mundo && Number.isFinite(cache.yChao) && !(corte.yChao >= cache.yChao)) return 'chao';
+    // DS33: na altura da última conferência a sombra já passou do atraso: o redesenho viria no fim desta também, e a
+    // região dele se confere de novo depois do desenho. Altura velha só erra no custo (`semCache`); a sonda mede.
+    if (!sondando && estadoCacheSombra.hSol > 0) {
+      if (andarDaSombra(cache.dir, _dir, estadoCacheSombra.hSol) * pxDaCena(camera) > ATRASO_MAX_PX) return 'sol';
+    }
     conf.topoTodos = -Infinity;
     conf.hMapa = -Infinity;
     // P1: o chão mais baixo visto (o atraso do sol mede a sombra caindo até ele).
@@ -1378,6 +1397,8 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
   let passoDoSol = 0;
   /** Quadros de sonda que ainda vão ao cache: o redesenho e a conferência que mede a altura de novo. */
   let sonda = 0;
+  /** Este quadro é de sonda: o cache confere a cena mesmo com o sol pedindo o redesenho. */
+  let sondando = false;
   /** Chamado em todo passe com o corte, com ou sem cache. */
   const semCache = (camera: THREE.Camera, sol: THREE.DirectionalLight): string => {
     let motivo = '';
@@ -1394,7 +1415,8 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
       rapido = passo > ATRASO_MAX_PX;
     }
     solAnterior.copy(_dir);
-    if (sonda > 0) {
+    sondando = sonda > 0;
+    if (sondando) {
       sonda--;
       rapido = false;
     } else if (rapido && ++rapidosSeguidos >= SONDA_SOL) {
