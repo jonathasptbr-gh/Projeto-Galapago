@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import superficieJson from '../../dados/superficie.json';
 import { criarSistemaGrama, FOLGA_DINAMICA, SOBE_BEIRA, type CamadasGrama } from '../src/grama_view';
 import { cortarFloraNaTela } from '../src/recorte_flora';
-import { estadoRecorteGrama, MARGEM_RECORTE_GRAMA } from '../src/recorte_grama';
+import { estadoRecorteGrama, MARGEM_RECORTE_GRAMA, registrarRecorteGrama } from '../src/recorte_grama';
 import { esquecerTrocas, restaurarTrocas } from '../src/recorte_instancias';
 import { pontosCartao, pontosCerdas, pontosDaBeira, pontosFlor } from '../src/sim/grama_caixas';
 import { gramaDosChunks } from '../src/sim/mapa/grama_chunk';
@@ -36,10 +36,10 @@ function cenaDeGrama(sementes = lotes) {
 }
 
 /** A câmera do jogo de perto (perspectiva) ou a ortográfica, olhando o ponto do chão. */
-function camera(x: number, z: number, perto: boolean, giro = 0): THREE.Camera {
+function camera(x: number, z: number, perto: boolean, giro = 0, sobe = 0): THREE.Camera {
   const c = perto ? new THREE.PerspectiveCamera(40, 0.45, 0.5, 60) : new THREE.OrthographicCamera(-3.4, 3.4, 7.5, -7.5, 0.1, 200);
   const d = perto ? 11 : 60;
-  c.position.set(x + Math.sin(giro) * d * 0.6, d * 0.8, z + Math.cos(giro) * d * 0.6);
+  c.position.set(x + Math.sin(giro) * d * 0.6, d * 0.8 + sobe, z + Math.cos(giro) * d * 0.6);
   c.lookAt(x, 0, z);
   c.updateMatrixWorld();
   return c;
@@ -93,8 +93,9 @@ describe('recorte da grama por instância na tela (P3)', () => {
       let fora = 0, total = 0;
       for (const perto of [false, true]) {
         for (let q = 0; q < 14; q++) {
-          // Passos curtos (a escolha anterior vale) e, às vezes, giro.
-          const cam = camera(122 + q * 0.45, 170 + q * 0.6, perto, q > 8 ? (q - 8) * 0.05 : 0);
+          // Passos curtos em laço (a escolha anterior vale), com giro e altura para os dois lados.
+          const a = (q / 14) * 2 * Math.PI;
+          const cam = camera(126 + Math.sin(a) * 1.3, 174 + Math.cos(a) * 1.3, perto, Math.sin(a * 2) * 0.06, Math.cos(a * 3) * 0.5);
           cortarFloraNaTela(cena, cam);
           const f = vistaDe(cam);
           for (const nome of CAMADAS) {
@@ -165,6 +166,9 @@ describe('recorte da grama por instância na tela (P3)', () => {
     const { cena, mundo, camadas, soltar } = cenaDeGrama();
     cortarFloraNaTela(cena, camera(124, 172, false));
     expect(estadoRecorteGrama.testadas).toBeGreaterThan(3);
+    const todas = CAMADAS.flatMap((c) => camadas[c]).filter((m) => m.intersectsFrustum(vistaDe(camera(124, 172, false))) && (m.material as THREE.Material).visible);
+    expect(estadoRecorteGrama.instancias).toBe(todas.reduce((s, m) => s + m.instanceMatrix.count, 0));
+    expect(estadoRecorteGrama.desenhadas).toBe(todas.reduce((s, m) => s + m.count, 0));
     const contagens = camadas.cartoes.map((m) => m.count);
     cortarFloraNaTela(cena, camera(124, 172, false));
     expect([estadoRecorteGrama.testadas, estadoRecorteGrama.subidas]).toEqual([0, 0]);
@@ -180,6 +184,63 @@ describe('recorte da grama por instância na tela (P3)', () => {
     cortarFloraNaTela(cena, camera(124 - 512 + MARGEM_RECORTE_GRAMA * 3, 172 + 256, false));
     expect(estadoRecorteGrama.testadas).toBeGreaterThan(3);
     soltar();
+  });
+
+  it('com zoom, giro e passo para todo lado, a escolha contém a exata e não sobra além da margem; a altura do estilo e o que sobe contam', () => {
+    // Uma grade de hastes verticais de 1 u (largura 0): a conta exata cabe em duas pontas.
+    const lado = 40, folga = 0.3, sobe = 0.6, n = lado * lado;
+    const malha = new THREE.InstancedMesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial(), n);
+    for (let i = 0; i < n; i++) malha.setMatrixAt(i, new THREE.Matrix4().makeTranslation((i % lado) * 0.5, 0, Math.floor(i / lado) * 0.5));
+    let alto = 1;
+    const caixa = new THREE.Box3();
+    registrarRecorteGrama(malha, {
+      gemea: null,
+      caixa: () => { caixa.min.set(-folga, -folga, -folga); caixa.max.set(20 + folga, alto + folga + sobe, 20 + folga); return caixa; },
+      folga: () => folga, sobe, alto: () => alto, largo: () => 1,
+      pontos: (_i, out) => { out.set([0, 0, 0, 0, 1, 0]); return 2; },
+    });
+    const cena = new THREE.Scene();
+    cena.add(malha);
+    cena.updateMatrixWorld(true);
+    let x = 10, z = 10, giro = 0, zoom = 4, refeitas = 0, faltou = 0, sobrou = 0, cortes = 0;
+    for (let q = 0; q < 900; q++) {
+      // Trechos de 30 quadros, cada um mexendo numa coisa só, para os dois lados.
+      const fase = Math.floor(q / 30) % 4, s = Math.floor(q / 120) % 2 ? 1 : -1;
+      if (fase === 0) zoom = Math.min(7, Math.max(2, zoom + s * 0.1));
+      else if (fase === 1) giro += s * 0.03;
+      else if (fase === 2) x = Math.min(16, Math.max(4, x + s * 0.12));
+      else z = Math.min(16, Math.max(4, z + s * 0.12));
+      if (q % 150 === 149) alto = alto === 1 ? 2.5 : 1;
+      const cam = new THREE.OrthographicCamera(-zoom * 0.5, zoom * 0.5, zoom, -zoom, 0.1, 100);
+      // A inclinação muda o tempo todo, devagar.
+      cam.position.set(x + Math.sin(giro) * 20, 22 + 16 * Math.sin(q / 25), z + Math.cos(giro) * 20);
+      cam.lookAt(x, 0, z);
+      cam.updateMatrixWorld();
+      cortarFloraNaTela(cena, cam);
+      refeitas += estadoRecorteGrama.testadas;
+      const fica = new Set(desenhadas(malha));
+      if (fica.size < n) cortes++;
+      const planos = vistaDe(cam).planes;
+      for (let i = 0; i < n; i++) {
+        const px = (i % lado) * 0.5, pz = Math.floor(i / lado) * 0.5;
+        // O quanto a haste, com a folga por eixo e o que sobe, passa para dentro do pior plano.
+        let pior = Infinity;
+        for (const p of planos) {
+          const { x: a, y: b, z: c } = p.normal;
+          pior = Math.min(pior, a * px + c * pz + p.constant + Math.max(0, b * alto) + folga * (Math.abs(a) + Math.abs(b) + Math.abs(c)) + sobe * Math.max(0, b));
+        }
+        if (pior >= 0 && !fica.has(i)) faltou++;
+        // A esfera da haste alcança até `alto` a mais que ela; a margem, no máximo o dobro de 1,4.
+        if (pior < -(alto + 2 * 1.4 * MARGEM_RECORTE_GRAMA) && fica.has(i)) sobrou++;
+      }
+    }
+    expect(cortes).toBe(900);
+    expect(faltou).toBe(0);
+    expect(sobrou).toBe(0);
+    // Escolhe de novo de vez em quando, não a cada quadro.
+    expect(refeitas).toBeGreaterThan(20);
+    expect(refeitas).toBeLessThan(450);
+    malha.dispose();
   });
 
   it('trocar o buffer da malha (as variantes do estudo) refaz a escolha; o descarte tira a malha do registro', () => {
