@@ -47,7 +47,6 @@ Cada linha já tem o seu item no [roadmap](../ROADMAP.md) (coluna *item*), que d
 | R55 | — | **tirar a barra do topo que gira a câmera** (operador): ficam os dois dedos, juntos ou o segundo durante o traço | controles |
 | R56 | — | **vento visível só em névoa** (operador): tirar o modelo que parece uma linha, no vento da tempestade e no do pulo, e deixar a névoa um pouco mais transparente | vento visível |
 | R57 | — | **folhas no vento sem ordem** (operador): na ventania e no temporal elas vão em ondas, como uma linha empurrada; devem ir dispersas, com velocidades e posições diferentes, só com a direção em comum | vento visível, folhas |
-| R58 | — | **mais respingos de chuva na água** (operador): muitos pixels saltitando na superfície, só uma parte com ondulação; disfarçam a falta de reflexo na chuva. Imagem antes | água |
 | R38 | — | cavernas, tocas e túneis simples no relevo novo, importantes para a narrativa e para vários elementos de interação; pedem conceito próprio | relevo, mundo, conceito |
 | DS1 | 22 | sombra da copa com 1 amostra em vez de 5 (etapa `copas-sombra-1-amostra`): 0,5–1,5 ms estimados, borda da sombra um pouco mais dura | desempenho, item 22 |
 | DS2 | 22 | com o sol baixo a sombra é redesenhada em todo quadro (`SOL_BAIXO`); reaproveitá-la pouparia até ~14 ms ao amanhecer e ao entardecer, estimados | desempenho, item 22 |

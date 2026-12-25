@@ -315,6 +315,16 @@ describe('respingos da chuva: na cena', () => {
     }
   });
 
+  it('a chuva para e volta com a mesma água: os respingos voltam', () => {
+    const j = lagoCheio(0), { view, p } = novaView(j);
+    for (let volta = 1; volta <= 3; volta++) {
+      view.atualizar(quadro(j, { tempo: 3 * volta, chuva: 0 }));
+      expect(p.visible).toBe(false);
+      assentar(view, quadro(j, { tempo: 3 * volta + 0.1 }), 60);
+      expect(p.visible, `volta ${volta}`).toBe(true);
+    }
+  });
+
   it('a cheia que troca de malha a cada quadro sobe a textura até duas vezes por segundo', () => {
     const j = lagoCheio(0), { view, p } = novaView(j), v = versaoDaTextura(p);
     for (let k = 0; k < 240; k++) view.atualizar(quadro(j, { tempo: 3 + k / 60, grade: malhaDaLamina(laminaRedonda(40, 40, 5, 1 + k / 1000)) }));
