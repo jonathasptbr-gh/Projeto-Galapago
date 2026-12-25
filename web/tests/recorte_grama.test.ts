@@ -1,0 +1,207 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import * as THREE from 'three';
+import superficieJson from '../../dados/superficie.json';
+import { criarSistemaGrama, FOLGA_DINAMICA, SOBE_BEIRA, type CamadasGrama } from '../src/grama_view';
+import { cortarFloraNaTela } from '../src/recorte_flora';
+import { estadoRecorteGrama, MARGEM_RECORTE_GRAMA } from '../src/recorte_grama';
+import { esquecerTrocas, restaurarTrocas } from '../src/recorte_instancias';
+import { pontosCartao, pontosCerdas, pontosDaBeira, pontosFlor } from '../src/sim/grama_caixas';
+import { gramaDosChunks } from '../src/sim/mapa/grama_chunk';
+import { SOPRO_PONTA_TETO, alturaDoSopro } from '../src/sim/sopro';
+import { lerGrama } from '../src/sim/vegetacao';
+
+const CAMADAS = ['cartoes', 'tufos', 'flores', 'beira'] as const;
+const lotes = gramaDosChunks([[7, 10], [8, 10], [7, 11], [8, 11], [8, 12], [9, 12]], 42);
+
+function aleatorio(semente: number): () => number {
+  let s = semente;
+  return () => (s = (s * 16807) % 2147483647) / 2147483647;
+}
+
+/** Os chunks do lote numa cena, como o jogo os põe: a grama num grupo por chunk. */
+function cenaDeGrama(sementes = lotes) {
+  const sis = criarSistemaGrama({}, superficieJson);
+  const cena = new THREE.Scene();
+  const mundo = new THREE.Group();
+  cena.add(mundo);
+  const camadas: CamadasGrama = { cartoes: [], tufos: [], flores: [], beira: [] };
+  const montados = sementes.map(({ cx, cz, lote }) => {
+    const m = sis.malhas(lote, [cx * 16, cz * 16]);
+    mundo.add(m.grupo);
+    for (const c of CAMADAS) camadas[c].push(...m.camadas[c]);
+    return m;
+  });
+  cena.updateMatrixWorld(true);
+  return { sis, cena, mundo, camadas, soltar: () => { esquecerTrocas(); for (const m of montados) m.dispose(); } };
+}
+
+/** A câmera do jogo de perto (perspectiva) ou a ortográfica, olhando o ponto do chão. */
+function camera(x: number, z: number, perto: boolean, giro = 0): THREE.Camera {
+  const c = perto ? new THREE.PerspectiveCamera(40, 0.45, 0.5, 60) : new THREE.OrthographicCamera(-3.4, 3.4, 7.5, -7.5, 0.1, 200);
+  const d = perto ? 11 : 60;
+  c.position.set(x + Math.sin(giro) * d * 0.6, d * 0.8, z + Math.cos(giro) * d * 0.6);
+  c.lookAt(x, 0, z);
+  c.updateMatrixWorld();
+  return c;
+}
+
+const vistaDe = (c: THREE.Camera): THREE.Frustum =>
+  new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse));
+
+const larg = lerGrama(superficieJson).largura;
+const FORMAS = { cartoes: pontosCartao(), tufos: pontosCerdas(larg), flores: pontosFlor() };
+
+/** Os vértices em repouso da instância `i`, no mundo. */
+function vertices(nome: (typeof CAMADAS)[number], m: THREE.InstancedMesh, i: number, alto: number, largo: number): THREE.Vector3[] {
+  const out = new Float64Array(64 * 3);
+  let p: ArrayLike<number> = out, n: number;
+  if (nome === 'beira') n = pontosDaBeira(m.instanceColor!.getX(i), m.instanceColor!.getZ(i), out);
+  else { p = FORMAS[nome]; n = p.length / 3; }
+  const sx = nome === 'tufos' ? largo : 1, sy = nome === 'cartoes' || nome === 'tufos' ? alto : 1;
+  const mat = new THREE.Matrix4().fromArray(m.instanceMatrix.array, i * 16).premultiply(m.matrixWorld);
+  return Array.from({ length: n }, (_, k) => new THREE.Vector3(p[k * 3] * sx, p[k * 3 + 1] * sy, p[k * 3 + 2] * sx).applyMatrix4(mat));
+}
+
+/** As instâncias que `m` desenha agora (cortada ou não), achadas pela matriz, na ordem. */
+function desenhadas(m: THREE.InstancedMesh): number[] {
+  const src = m.instanceMatrix.array, n = m.instanceMatrix.count;
+  const a = (m.geometry.getAttribute('instanceMatrix') as THREE.InstancedBufferAttribute | undefined)?.array;
+  if (!a) return Array.from({ length: m.count }, (_, i) => i);
+  const r: number[] = [];
+  let i = 0;
+  for (let j = 0; j < m.count; j++) {
+    const igual = (): boolean => { for (let q = 0; q < 16; q++) if (src[i * 16 + q] !== a[j * 16 + q]) return false; return true; };
+    while (i < n && !igual()) i++;
+    expect(i, 'a cópia segue a ordem da original').toBeLessThan(n);
+    r.push(i++);
+  }
+  return r;
+}
+
+afterEach(() => { (criarSistemaGrama({}, superficieJson).uniforms.uSoproBaixo.value as Float32Array).fill(0); });
+
+describe('recorte da grama por instância na tela (P3)', () => {
+  it.each([[false, 1, 1], [true, 1, 1], [false, 1.5, 3]])(
+    'andando, nenhuma instância com um vértice deslocado na vista some (sopro: %s, altura %s, largura %s)',
+    (sopro, alto, largo) => {
+      const { sis, cena, camadas, soltar } = cenaDeGrama();
+      sis.uniforms.uGramaAltura.value = alto;
+      sis.uniforms.uGramaLargura.value = largo;
+      if (sopro) (sis.uniforms.uSoproBaixo.value as Float32Array).set([0, 0, 1, 0, 0.2, 2.2, 5.5, 0]);
+      const r = aleatorio(7);
+      const vistos = { cartoes: 0, tufos: 0, flores: 0, beira: 0 };
+      let fora = 0, total = 0;
+      for (const perto of [false, true]) {
+        for (let q = 0; q < 14; q++) {
+          // Passos curtos (a escolha anterior vale) e, às vezes, giro.
+          const cam = camera(122 + q * 0.45, 170 + q * 0.6, perto, q > 8 ? (q - 8) * 0.05 : 0);
+          cortarFloraNaTela(cena, cam);
+          const f = vistaDe(cam);
+          for (const nome of CAMADAS) {
+            for (const m of camadas[nome]) {
+              if (!m.intersectsFrustum(f)) continue;
+              const fica = new Set(desenhadas(m));
+              total += m.instanceMatrix.count;
+              fora += m.instanceMatrix.count - fica.size;
+              for (let i = 0; i < m.instanceMatrix.count; i++) {
+                if (fica.has(i)) continue;
+                const a = m.instanceMatrix.array, h = Math.hypot(a[i * 16 + 4], a[i * 16 + 5], a[i * 16 + 6]);
+                const d = FOLGA_DINAMICA[nome] + (sopro ? SOPRO_PONTA_TETO * alturaDoSopro(h * (nome === 'flores' ? 1.5 : nome === 'beira' ? 1 : alto)) : 0);
+                for (const v of vertices(nome, m, i, alto, largo)) {
+                  const s = [r() < 0.5 ? -d : d, r() < 0.5 ? -d : d + (nome === 'beira' ? SOBE_BEIRA : 0), r() < 0.5 ? -d : d];
+                  if (f.containsPoint(v.clone().add(new THREE.Vector3(...s)))) expect.fail(`${nome} ${m.name} ${i} sumiu na vista`);
+                }
+                vistos[nome]++;
+              }
+            }
+          }
+        }
+      }
+      // A prova conferiu instâncias cortadas de verdade, e o corte tira muito.
+      expect(vistos.cartoes).toBeGreaterThan(1000);
+      expect(vistos.tufos).toBeGreaterThan(100);
+      expect(vistos.beira).toBeGreaterThan(0);
+      expect(fora / total).toBeGreaterThan(sopro ? 0.15 : 0.25);
+      soltar();
+    },
+  );
+
+  it('o pré-passe e a cor desenham a MESMA geometria e contagem; estilo e tom seguem a instância; tudo volta', () => {
+    const { cena, camadas, soltar } = cenaDeGrama();
+    const antes = new Map([...camadas.cartoes, ...camadas.beira].map((m) => [m, [m.geometry, m.count] as const]));
+    cortarFloraNaTela(cena, camera(124, 172, false));
+    let cortadas = 0;
+    for (const m of camadas.cartoes) {
+      const gemea = m.parent!.getObjectByName(`${m.name}:pre`) as THREE.InstancedMesh;
+      expect(gemea.geometry).toBe(m.geometry);
+      expect(gemea.count).toBe(m.count);
+      const [geo0] = antes.get(m)!;
+      if (m.geometry === geo0) continue;
+      cortadas++;
+      expect(m.geometry.getAttribute('position')).toBe(geo0.getAttribute('position'));
+      const e0 = geo0.getAttribute('aEstilo').array, e = m.geometry.getAttribute('aEstilo').array;
+      desenhadas(m).forEach((i, j) => expect([e[j * 2], e[j * 2 + 1]]).toEqual([e0[i * 2], e0[i * 2 + 1]]));
+    }
+    expect(cortadas).toBeGreaterThan(2);
+    for (const m of camadas.beira) {
+      if (m.geometry === antes.get(m)![0]) continue;
+      const c = m.geometry.getAttribute('instanceColor').array;
+      desenhadas(m).forEach((i, j) => expect(c[j * 3]).toBe(m.instanceColor!.array[i * 3]));
+    }
+    restaurarTrocas();
+    for (const [m, [geo, n]] of antes) {
+      expect(m.geometry).toBe(geo);
+      expect(m.count).toBe(n);
+    }
+    for (const m of camadas.cartoes) {
+      const gemea = m.parent!.getObjectByName(`${m.name}:pre`) as THREE.InstancedMesh;
+      expect(gemea.geometry).toBe(m.geometry);
+      expect(gemea.count).toBe(m.count);
+    }
+    soltar();
+  });
+
+  it('a escolha vale até a vista comer a margem: parada, com passo curto e com a origem que pula, nada se refaz', () => {
+    const { cena, mundo, camadas, soltar } = cenaDeGrama();
+    cortarFloraNaTela(cena, camera(124, 172, false));
+    expect(estadoRecorteGrama.testadas).toBeGreaterThan(3);
+    const contagens = camadas.cartoes.map((m) => m.count);
+    cortarFloraNaTela(cena, camera(124, 172, false));
+    expect([estadoRecorteGrama.testadas, estadoRecorteGrama.subidas]).toEqual([0, 0]);
+    cortarFloraNaTela(cena, camera(124 + MARGEM_RECORTE_GRAMA * 0.4, 172, false));
+    expect(estadoRecorteGrama.testadas).toBeLessThan(3);
+    // O rebase: chunks e câmera pulam juntos.
+    cortarFloraNaTela(cena, camera(124, 172, false));
+    mundo.position.set(-512, 0, 256);
+    cena.updateMatrixWorld(true);
+    cortarFloraNaTela(cena, camera(124 - 512, 172 + 256, false));
+    expect(estadoRecorteGrama.testadas).toBe(0);
+    expect(camadas.cartoes.map((m) => m.count)).toEqual(contagens);
+    cortarFloraNaTela(cena, camera(124 - 512 + MARGEM_RECORTE_GRAMA * 3, 172 + 256, false));
+    expect(estadoRecorteGrama.testadas).toBeGreaterThan(3);
+    soltar();
+  });
+
+  it('trocar o buffer da malha (as variantes do estudo) refaz a escolha; o descarte tira a malha do registro', () => {
+    const { cena, camadas, soltar } = cenaDeGrama();
+    const cam = camera(124, 172, false);
+    cortarFloraNaTela(cena, cam);
+    const m = camadas.cartoes.find((c) => c.geometry.name.endsWith('recorte-tela') && c.count > 0)!;
+    restaurarTrocas();
+    const original = m.instanceMatrix;
+    // Todas as instâncias no lugar da primeira que ficou: ou ficam todas, ou nenhuma.
+    const novo = original.clone() as THREE.InstancedBufferAttribute;
+    for (let i = 1; i < novo.count; i++) (novo.array as Float32Array).copyWithin(i * 16, 0, 16);
+    m.instanceMatrix = novo;
+    cortarFloraNaTela(cena, cam);
+    expect([0, novo.count]).toContain(m.count);
+    restaurarTrocas();
+    m.instanceMatrix = original;
+    const n = estadoRecorteGrama.malhas;
+    m.dispose();
+    cortarFloraNaTela(cena, cam);
+    expect(estadoRecorteGrama.malhas).toBe(n - 1);
+    expect(m.geometry.name.endsWith('recorte-tela')).toBe(false);
+    soltar();
+  });
+});
