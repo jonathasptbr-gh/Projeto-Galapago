@@ -7,7 +7,7 @@ import { aoMorrer, ehInstancia, soltarGeometria } from './sombra_indexada';
  * AC15 — COPA SIMPLIFICADA SÓ NO MAPA DE SOMBRA (aprovada no TG2; fixa desde o RT2, sem chave).
  *
  * O TESTE DE GPU da 0.1.159 mediu que a copa T3 no mapa de sombra custa ~5 ms
- * (etapa `copas-fora-da-sombra`), quase tudo vértice: o mapa roda o vértice de
+ * (etapa `sombra-copas`), quase tudo vértice: o mapa roda o vértice de
  * cada cartão de novo para o sol. Aqui o passe de sombra desenha a copa com
  * MENOS cartões, e a cor da copa na tela fica a mesma (a troca só existe dentro
  * do passe, como a gêmea indexada do lote 6).
@@ -33,8 +33,6 @@ export const ESCALA = RAMOS_POR_CARTAO ** EXPOENTE_ESCALA;
 
 /** Quanto o z do centro do ramo desce em `aT3.z`: fica sempre negativo, e o billboard (z > 0) não se confunde. */
 export const Z_DO_RAMO = 8;
-/** O maior componente do centro que cabe no f16 de `aT3` com a precisão da folga do corte. */
-const MAX_CENTRO = 3.9;
 
 /**
  * DS38: o circuncentro do ramo cujos três vértices são os últimos de `out`, a
@@ -52,7 +50,6 @@ function guardarCentro(out: MalhaT3): void {
   const a = (ww * (uu - uw)) / det, b = (uu * (ww - uw)) / det;
   const centro = [0, 1, 2].map((e) => p(0, e) + a * u[e] + b * w[e]);
   const daqui = [0, 1, 2].map((k) => centro.map((c, e) => c - p(k, e)));
-  if (daqui.some((d) => d.some((x) => Math.abs(x) > MAX_CENTRO))) return;
   for (let k = 0; k < 3; k++) {
     const o = (i + k) * 4;
     out.b[o] = daqui[k][0];

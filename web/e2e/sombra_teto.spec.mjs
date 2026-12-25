@@ -332,11 +332,51 @@ for (const [semente, estacao, hora] of [[42, 2, 10], [7, 0, 8.5], [1234, 1, 15.5
     // A janela troca: chunks novos, blocos refeitos.
     await passo('troca de janela', () => { window.__GALAPAGO__.corpo.pos.x += 25 * 32; }, 30);
     await passo('troca de janela, mais 20 quadros', null, 20);
+    const corte = await semCorteNoVertice();
+    console.log('DS38 corte no vértice', JSON.stringify(corte));
+    expect(corte?.dentro, 'texels lidos que o corte da copa muda').toBe(0);
+    expect(corte.todo, 'texels de fora que o corte da copa poupa').toBeGreaterThan(0);
     const comContorno = resultados.filter((r) => r.contorno && r.diferentes === 0);
     expect(comContorno.length, 'conferências com o contorno ligado').toBeGreaterThanOrEqual(6);
     await provar({ conferidas: 6, remendos: 0 });
   });
 }
+
+/** DS38: o mesmo redesenho sem o corte dos cartões no vértice da copa. Quantos texels mudam dentro do contorno, e quantos no mapa todo; `null` sem contorno. */
+const semCorteNoVertice = () => pagina.evaluate(() => {
+  const g = window.__GALAPAGO__, sol = g.world.sun, conf = (window.__confSombra ??= g.conferenciaSombra()), P = WebGL2RenderingContext.prototype;
+  const e = g.sombraGuardada.estado();
+  if (!e?.contorno) return null;
+  const materiais = new Set();
+  g.scene.traverse((o) => { if (o.customDepthMaterial?.name === 'sombra-copa-t3') materiais.add(o.customDepthMaterial); });
+  const uniformes = [...materiais].map((m) => g.pipeline.renderer.properties.get(m).uniforms?.uContornoSombra).filter(Boolean);
+  if (uniformes.length === 0) throw new Error('nenhuma copa com o uniforme do contorno');
+  const u = uniformes[0], valor = u.value, luz = sol.position.clone(), alvo = sol.target.position.clone();
+  const redesenhar = () => { g.invalidarSombra('conferir'); g.testeGpu.desenharParado(); return conf.copiar(sol); };
+  let a, b, ea, eb;
+  sol.position.copy(e.luz);
+  sol.target.position.copy(e.alvo);
+  try {
+    a = redesenhar();
+    ea = g.sombraGuardada.estado();
+    // O passe escreve num vetor que ninguém lê: o vértice vê sempre "tudo dentro".
+    Object.defineProperty(u, 'value', { configurable: true, get: () => new Float32Array(18), set: () => {} });
+    b = redesenhar();
+    eb = g.sombraGuardada.estado();
+  } finally {
+    Object.defineProperty(u, 'value', { configurable: true, enumerable: true, writable: true, value: valor });
+    conf.soltar(redesenhar());
+    sol.position.copy(luz);
+    sol.target.position.copy(alvo);
+  }
+  const guardadas = Object.fromEntries(Object.keys(window.__glReal).map((f) => [f, P[f]]));
+  Object.assign(P, window.__glReal);
+  const r = ea?.contorno && eb?.contorno ? { dentro: conf.comparar(a, b, ea.regiao, ea.contorno).diferentes, todo: conf.comparar(a, b, ea.regiao).diferentes } : null;
+  Object.assign(P, guardadas);
+  conf.soltar(a);
+  conf.soltar(b);
+  return r;
+});
 
 /** Todas as conferências da metade, e quantas ao menos ela tem de ter feito (as duas somadas pedem 13 e 8). */
 async function provar(minimo) {

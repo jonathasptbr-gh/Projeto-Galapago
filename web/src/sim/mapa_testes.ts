@@ -234,7 +234,7 @@ export const PARTE_DE: Readonly<Record<string, string>> = {
   'agua-luz': 'agua', 'agua-sem-pocas': 'agua', 'agua-reflexo-ceu': 'agua', 'agua-contato': 'agua', 'agua-movimento': 'agua',
   'agua-sem-refracao': 'agua', 'agua-copia': 'agua', 'agua-espelho': 'agua', 'chao-sem-musgo': 'chao', 'chao-sem-neve': 'chao', 'chao-sem-lama': 'chao', 'chao-sem-folhas': 'chao', 'chao-sem-pedra': 'chao', 'chao-sem-beira': 'chao',
   relevo: 'chao', 'sombra-objetos': 'sombra', 'sombra-copas': 'sombra-objetos', 'sombra-lobo': 'sombra', fxaa: 'passe-final', nitidez: 'passe-final', nevoa: 'passe-final',
-  formacoes: 'rochas', 'sub-bosque-fl1': 'plantas', 'copas-fora-da-sombra': 'copas',
+  formacoes: 'rochas', 'sub-bosque-fl1': 'plantas',
 };
 /** Etapas que não tiram um pedaço da cena (trocam a câmera, ou a tiram inteira): fora da mesma lista. */
 export const SO_COMPARA: ReadonlySet<string> = new Set(['zoom-perto', 'camera-proxima', 'quadro-vazio']);

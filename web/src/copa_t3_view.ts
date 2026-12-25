@@ -23,7 +23,8 @@ import { profundidadeSemCor } from './sombra_tela';
  *   folha não some no outono. O alfa cresce com o mip (`t3Lod`) para a folha
  *   não afinar de longe. No billboard a normal é a de uma esfera por pixel.
  * - Sombra: material de profundidade próprio, com a curva, o mesmo recorte,
- *   a abertura e a queda.
+ *   a abertura e a queda. Na copa simples, `aT3.xyz` do ramo é o caminho até o
+ *   centro dele (z negativo), para o `CORTE_NO_VERTICE`.
  */
 
 /** Ganho do brilho gravado no atlas (= `ATLAS.ganho` de `tools/flora/t3.mjs`). */

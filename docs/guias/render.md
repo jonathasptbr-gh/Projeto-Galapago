@@ -241,7 +241,7 @@ O que foi medido ou estudado e recusado; o que depende do navegador ou do three 
 - **Ampliar com EASU:** exigiria o passe final na resolução da tela e não ganhou do RCAS.
 - **Nada de "longe":** no zoom largo a câmera é ortográfica e, de perto, o véu corta o fundo; LOD por distância e cascata de sombra não poupam nada; o tamanho só muda com o zoom. Impostor de árvore perde vento, estação, queda, frutos e fogo.
 - **O que a copa cobre fica:** câmera inclinada e copa rendada mostram a grama, o sub-bosque e o tronco de baixo ([oficina](../../tools/flora/README.md#armadilhas-apagar-o-que-a-copa-esconde)).
-- **Malha grossa de tronco, sub-bosque e rocha só na sombra:** não se paga. Tirar tudo isso do mapa poupa menos de 1 ms por quadro no aparelho: é mais da metade dos triângulos e um décimo da área. **Copa em tufos na sombra** muda a mancha no chão.
+- **Malha grossa de tronco, sub-bosque e rocha só na sombra:** não se paga. Tirar tudo isso do mapa poupa menos de 1 ms por quadro no aparelho: no outono é mais da metade dos triângulos e um décimo da área. **Copa em tufos na sombra** muda a mancha no chão.
 - **Normal por derivada no tronco:** pouparia vértices, mas a normal por vértice também move a leitura da sombra (`normalBias`), a neve na casca (`vNeveUp`) e a curva da beira.
 - **WebGPU e TSL, não agora:** não barateiam a GPU, que é o limite, e pedem reescrever todo `onBeforeCompile` e o pós. Rever se o multi-draw-indirect chegar ao Chrome Android sem flag, ou se o three resolver a [queda de fps no celular](https://github.com/mrdoob/three.js/issues/30560).
 - **MSAA no alvo da cena:** no WebGL2 do Chrome resolve por blit, caro em GPU de ladrilhos. **Occlusion query e Hi-Z:** resposta quadros atrasada, e de cima quase nada tapa um chunk inteiro.

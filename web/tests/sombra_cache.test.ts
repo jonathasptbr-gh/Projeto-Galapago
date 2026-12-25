@@ -31,13 +31,13 @@ import {
 
 /** Remendos seguidos antes de cada redesenho pedido, nos ciclos de cópia. */
 const REMENDOS = 7;
-import { definirBlocosDaSombra, definirChaoDaSombra, ligarSombraSoDaTela, ultimoCorteSombra } from '../src/sombra_tela';
+import { FOLGA_ESFERA_TESOURA, definirBlocosDaSombra, definirChaoDaSombra, ligarSombraSoDaTela, ultimoCorteSombra } from '../src/sombra_tela';
 import { podeFazerSombra } from '../src/sombra_chao';
-import { uContornoSombra } from '../src/sombra_contorno';
 import { registrarQueda } from '../src/folha_caida';
 import { Rng } from '../src/sim/rng';
 import { OTIM } from '../src/otim';
 import { ligarVoltaDoContexto } from '../src/contexto_gl';
+import { uContornoSombra } from '../src/sombra_contorno';
 
 /** L3.5: cache do mapa de sombra estático + remendo dos dinâmicos (P1). */
 
@@ -968,14 +968,16 @@ describe('contorno da vista no mapa guardado (DS19)', () => {
       f.r.shadowMap.render([m.sol], m.cena, m.camera);
       return f.passes.slice(antes);
     };
-    let redesenho: Passe | null = null, noVertice: number[] = [];
+    let redesenho: Passe | null = null, noVertice: number[] = [], nosEixos: number[][] = [];
     for (let i = 0; i < 40; i++) {
       const p = quadro();
       if (estadoCacheSombra.ultimo !== 'redesenho') continue;
       redesenho = p[0];
       noVertice = [...uContornoSombra.value];
+      const luz = m.sol.shadow.camera.matrixWorldInverse;
+      nosEixos = caixas.map((c) => c.position.clone().applyMatrix4(luz).toArray());
     }
-    return { f, m, caixas, foco, quadro, redesenho: redesenho!, noVertice };
+    return { f, m, caixas, foco, quadro, redesenho: redesenho!, noVertice, nosEixos };
   };
   const GIRO = 0.003;
 
@@ -994,13 +996,22 @@ describe('contorno da vista no mapa guardado (DS19)', () => {
 
   it('DS38: o redesenho com contorno o leva ao vértice da copa; sem ele, o vértice não corta nada', () => {
     const TUDO_DENTRO = [0, 1, 2, 3, 4, 5].flatMap(() => [0, 0, 1]);
-    const { noVertice } = montar(GIRO);
+    const { noVertice, nosEixos, caixas, redesenho } = montar(GIRO), foram = new Set(redesenho.desenhados), raio = Math.hypot(0.15, 0.15, 0.15) + FOLGA_ESFERA_TESOURA;
     expect(noVertice).toHaveLength(18);
     // As normais são unitárias no plano da luz.
     const lados = [0, 1, 2, 3, 4, 5].map((i) => noVertice.slice(i * 3, i * 3 + 3)).filter(([x, y]) => x !== 0 || y !== 0);
     expect(lados.length).toBeGreaterThanOrEqual(3);
     for (const [x, y] of lados) expect(Math.hypot(x, y)).toBeCloseTo(1, 5);
     expect(noVertice).not.toEqual(TUDO_DENTRO);
+    // Nos eixos da câmera da sombra, o uniforme escolhe as mesmas caixas que o passe escolheu em mundo (menos a rente ao lado: o encaixe no texel).
+    let fora = 0;
+    caixas.forEach((c, i) => {
+      const folga = Math.min(...lados.map(([x, y, d]) => x * nosEixos[i][0] + y * nosEixos[i][1] + d)) + raio;
+      if (Math.abs(folga) < 0.05) return;
+      expect(foram.has(c), `caixa ${i}`).toBe(folga > 0);
+      if (folga < 0) fora++;
+    });
+    expect(fora).toBeGreaterThan(20);
     expect(montar(0).noVertice).toEqual(TUDO_DENTRO);
   });
 

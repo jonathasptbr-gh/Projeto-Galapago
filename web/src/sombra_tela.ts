@@ -556,7 +556,7 @@ function esferaDeMundo(malha: THREE.Mesh): boolean {
  * cobrem o que o vértice de profundidade abre (billboard da copa T3, curva):
  * é a mesma esfera em que o corte da vista confia.
  */
-const FOLGA_ESFERA_TESOURA = 0.5;
+export const FOLGA_ESFERA_TESOURA = 0.5;
 
 /** AC2: o cache fica preso ao mundo? (pede a tesoura e o corte por ela: sem o corte da vista, é o retângulo que corta.) */
 function presaAoMundo(): boolean {

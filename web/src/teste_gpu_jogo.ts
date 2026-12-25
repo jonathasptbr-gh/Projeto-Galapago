@@ -379,7 +379,7 @@ export function etapasDoJogo(ctx: ContextoTesteGpu): EtapaGpu[] {
       aplicar: semBlocos(() => foraDaSombra(cena, CATEGORIAS.filter((c) => c !== 'lobo'))),
     },
     {
-      // O custo das copas no mapa. Ficam os blocos de sombra: o bloco sem originais que projetem não entra no passe,
+      // O custo das copas no mapa (a cor fica). Ficam os blocos de sombra: o bloco sem originais que projetem não entra no passe,
       // e o resto da flora segue junto como na referência.
       id: 'sombra-copas',
       rotulo: 'sombra: as copas, salgueiro também (tronco, sub-bosque, beira e lobo continuam)',
@@ -525,14 +525,6 @@ export function etapasDoJogo(ctx: ContextoTesteGpu): EtapaGpu[] {
       id: 'copas-sem-prepasse',
       rotulo: 'copas sem o pré-passe de profundidade (AC1)',
       aplicar: () => trocarOtim({ prepasseCopasT3: false }),
-    },
-    {
-      // AC14: as copas saem só do mapa de sombra (a cor fica). Com a etapa
-      // `copas`, separa o custo da copa na sombra do custo dela na cor (as duas
-      // sem os blocos de sombra, que juntam as copas).
-      id: 'copas-fora-da-sombra',
-      rotulo: 'copas fora do mapa de sombra (a cor fica, AC14)',
-      aplicar: semBlocos(() => foraDaSombra(cena, ['copas'])),
     },
     {
       // AC14: o bloco DESLIGA o balanço do vento por árvore no vértice da copa

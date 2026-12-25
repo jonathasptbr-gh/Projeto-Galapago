@@ -61,7 +61,6 @@ export function levarContornoAoVertice(c: Contorno | null, ex: THREE.Vector3, ey
     u[i * 3 + 2] = x * luz.x + y * luz.y + z * luz.z + d;
   }
 }
-levarContornoAoVertice(null, new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3());
 
 const _pts: [number, number][] = [];
 
