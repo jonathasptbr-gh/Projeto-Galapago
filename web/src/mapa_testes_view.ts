@@ -108,7 +108,7 @@ export function urlDoEnsaio(href: string): string {
 }
 
 /** Guarda na aba o endereço de agora, a que `voltarDoEnsaio` volta. */
-export function guardarVolta(versao: Versao = 'completo'): void {
+function guardarVolta(versao: Versao): void {
   aba()?.setItem(CHAVE_PLANO, JSON.stringify({ volta: location.href, versao } satisfies Plano));
 }
 

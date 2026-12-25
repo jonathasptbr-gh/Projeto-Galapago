@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PARADAS_DA_MATA, lugarDaMata } from '../src/sim/mapa/lugares_mata_zonas';
+import { PARADAS_DA_MATA, lugarDaMata } from './apoio/lugares_mata_zonas';
 import { marcosNaArea, motivosNaArea, naClareira, pisoDaMata, terraDaTrilha, tomNaMata, zonaEm } from '../src/sim/mapa/mata_zonas';
 import { habitatEm, type MundoMicro } from '../src/sim/microfauna';
 import { escolherPasso, type ChaoSom } from '../src/sim/som';

@@ -74,7 +74,6 @@ import { CHAO_MATA, definirFatorChaoMata } from './sim/chao_mata';
 import { encostaSemPlanta, pesoDaMontanha } from './sim/mapa/montanha';
 
 import { naClareira, pisoDaMata, sombraNaZona } from './sim/mapa/mata_zonas';
-import { PARADAS_DA_MATA, lugarDaMata } from './sim/mapa/lugares_mata_zonas';
 import { serraEm } from './sim/mapa/serra';
 import { pedraSoltaEm } from './sim/mapa/chao_pedras';
 import { chunksDasLajes } from './sim/mapa/chao_pedras';
@@ -82,7 +81,6 @@ import { alturaDaLajeEm, lajeSob, lajesMudadas, lajesMudadasDesde, versaoDasLaje
 import { PedrasSoltasView } from './chao_pedras_view';
 
 import { NOMES_DA_MONTANHA, lugarDaMontanha } from './sim/mapa/lugares_montanha';
-import { PARADAS_DA_SERRA, lugarDaSerra } from './sim/mapa/lugares_serra';
 import { mataEm } from './sim/mapa/beira_plantas';
 import { coberturaDaMontanha } from './sim/mapa/cobertura_montanha';
 import { ProcuraLugar } from './procura_lugar';
@@ -189,9 +187,7 @@ import { CONFIG_MAPA, MapaTestes, irAoEnsaio, modoEnsaio, opcaoDoEnsaio, primeir
 import { mostrarResultadoDoMapa } from './resultado_mapa_testes';
 import { CargaCpu } from './sim/carga_cpu';
 import { MotorVazao } from './vazao_motor';
-import type { Versao } from './sim/mapa_testes';
-import { cantoDaJanela, type MomentoCena } from './sim/revisao';
-import { CONFIG_REVISAO, abrirRevisao, ligarBotaoRevisao, type Pose } from './revisao_view';
+import { cantoDaJanela, type MomentoCena, type Versao } from './sim/mapa_testes';
 import { MedidorStreaming } from './metrica_streaming';
 import {
   arred,
@@ -320,12 +316,9 @@ const bar = document.getElementById('bar') as HTMLElement;
 const pipeline = new Pipeline(canvas);
 /** AC21: a página é o mundo de ensaio do MAPA DE TESTES (sem ler nem gravar o save do jogador). */
 const ENSAIO = modoEnsaio();
-/** LC4: a REVISÃO, que passa as cenas à espera no mundo de ensaio. */
-const revisao = abrirRevisao(ENSAIO);
 // Testes da versão (⚙ MEDIÇÃO E TESTES).
 // AC21: no ensaio vale o padrão do código e o sub-bosque do `mapa_testes.json`, não a escolha do jogador nem a URL.
-if (revisao) revisao.aplicarOpcoes();
-else if (ENSAIO) {
+if (ENSAIO) {
   aplicarTestesIniciais('', opcaoDoEnsaio);
   definirFatorChaoMata(CONFIG_MAPA.sub_bosque);
 } else {
@@ -1208,7 +1201,7 @@ function iniciarEnsaio(): void {
       rig.setHeight(ALTURA_ENSAIO);
     },
     momento: (c, chegando) => {
-      porMomento(c, chegando, 1);
+      porMomento(c, chegando);
       rig.setHeight(c.zoom ?? ALTURA_ENSAIO);
       if (chegando && c.vagalumes && corpo) cenarioVivo?.chamar(localDe(corpo.pos).x, localDe(corpo.pos).y, mundoCena, true);
     },
@@ -1266,8 +1259,7 @@ function iniciarEnsaio(): void {
     // O TESTE DE GPU e o mapa já vão no resultado: aqui, só o resto do registro.
     registro: () => ({ ...(JSON.parse(snapshot()) as Record<string, unknown>), teste_gpu: undefined, mapa_testes: undefined }),
   };
-  if (revisao) ligarRevisao(contexto);
-  else mapaTestes = new MapaTestes(contexto);
+  mapaTestes = new MapaTestes(contexto);
 }
 /** Horas do clima da cena que o chão já pegou: molha de todo e cobre de neve. */
 const HORAS_DO_CHAO = 24;
@@ -1275,12 +1267,12 @@ const HORAS_DO_CHAO = 24;
 const POCA_DA_CENA = 0.02;
 /** Há água de poça, de verdade, a até 3 m? */
 const pocaPerto = (l: { x: number; z: number }): boolean => [-3, -2, -1, 0, 1, 2, 3].some((dx) => [-3, -2, -1, 0, 1, 2, 3].some((dz) => profundidadeAguaEm(l.x + dx, l.z + dz) > POCA_DA_CENA));
-/** Clima, relógio (na `velocidade`) e chão de uma cena do ensaio; `chegando`: a janela já é a dela (enche a poça). */
-function porMomento(c: MomentoCena, chegando: boolean, velocidade: number): void {
+/** Clima, relógio (a 1×) e chão de uma cena do ensaio; `chegando`: a janela já é a dela (enche a poça). */
+function porMomento(c: MomentoCena, chegando: boolean): void {
   const op = opcoesClima.find((o) => o.id === c.clima);
   if (!op || !clima || !tempo || !superficie || !agua || !corpo) return;
   clima.forcar(op.estado, op.frioC);
-  tempo.definirVelocidade(velocidade);
+  tempo.definirVelocidade(1);
   tempo.pularPara({ estacao: c.mes ?? op.estacao, diaDaEstacao: c.dia ?? 14, hora: c.hora ?? op.hora });
   const e = tempo.estado(), copa = superficieDepoisDe(superficie, clima.atualizar(e), e.estacao, HORAS_DO_CHAO, folhagemJson);
   if (world) world.folhagem.uNeveCopa.value = copa;
@@ -1299,41 +1291,6 @@ function atearEmVolta(l: { x: number; z: number }): void {
     const a = k * 2.4, r = 2 + (7 * k) / 23;
     fogo.acender({ x: Math.floor(l.x + Math.cos(a) * r - ox), y: Math.floor(l.z + Math.sin(a) * r - oz) }, amb, agua ?? undefined);
   }
-}
-/** LC4: a REVISÃO no mundo de ensaio, com o que o contexto do mapa já sabe fazer. */
-function ligarRevisao(m: ContextoMapa): void {
-  const pose = (): Pose => ({ ...m.posicao(), olhar: corpo ? [corpo.olhar.x, corpo.olhar.y] : [0, -1], yaw: rig.yaw, altura: rig.height });
-  revisao?.ligar({
-    pronto: m.pronto,
-    programasProntos: m.programasProntos,
-    livre: () => procuraLugar.livre(),
-    parar: () => procuraLugar.parar(),
-    pose,
-    porPose: (p) => {
-      m.porEm(p.x, p.z, p.yaw);
-      if (corpo) corpo.olhar = v2(...p.olhar);
-      rig.setHeight(p.altura);
-    },
-    montanha: (nome) => {
-      const parada = NOMES_DA_MONTANHA.find((q) => q === nome), l = parada && lugarDaMontanha(CONFIG_REVISAO.semente, parada);
-      return l ? { ...pose(), x: l.x, z: l.z, olhar: [...l.olhar], yaw: yawAtrasDe(l.olhar) } : null;
-    },
-    serra: (nome) => {
-      const parada = PARADAS_DA_SERRA.find((q) => q === nome), l = parada && lugarDaSerra(parada, CONFIG_REVISAO.semente, { x: 0, z: 0 });
-      return l ? { ...pose(), x: l.x, z: l.z, olhar: [...l.olhar], yaw: yawAtrasDe(l.olhar) } : null;
-    },
-    mata: (nome) => {
-      const parada = PARADAS_DA_MATA.find((q) => q === nome), l = parada && lugarDaMata(parada, CONFIG_REVISAO.semente, { x: 0, z: 0 });
-      return l ? { ...pose(), x: l.x, z: l.z, olhar: [...l.olhar], yaw: yawAtrasDe(l.olhar) } : null;
-    },
-    momento: (c, chegando) => {
-      // Relógio parado: a luz do ANTES é a do DEPOIS.
-      porMomento(c, chegando, 0);
-      const l = m.posicao();
-      if (chegando && c.cratera && !edicoesRelevo.some((s) => Math.hypot(s.x - l.x, s.z - l.z) < 2 * DISTANCIA_SELO)) editarRelevo('cratera');
-    },
-    trocou: () => invalidarSombra('botao'),
-  });
 }
 /**
  * No jogo normal, os botões do MAPA DE TESTES e, na volta do ensaio, a tela do último
@@ -1358,7 +1315,6 @@ function ligarMapaTestes(): void {
   }
 }
 ligarMapaTestes();
-ligarBotaoRevisao(gravarSaveAgora, ENSAIO);
 function linhaTrabalho(): string {
   const media = medidorTrabalho.mediaMs;
   const potencial = medidorTrabalho.fpsPotencial;
@@ -4383,7 +4339,6 @@ function quadroDoLoop(now: number): void {
   quadroDoLaco++;
   // AC21: o MAPA DE TESTES anda o roteiro (o intervalo é o do quadro inteiro anterior).
   mapaTestes?.quadro(now, intervalo);
-  revisao?.quadro(now);
   // Lote 8: quanto o carimbo do 1º quadro é anterior ao callback (o quadro foi
   // agendado durante a última tarefa do boot e só rodou depois dela).
   if (quadroDoLaco === 1) desempenho.marcosAbertura.atrasoRafQ1 = Math.max(0, inicioTrabalho - now);
@@ -5170,7 +5125,6 @@ function iniciarSistemas(copas?: CopaParticula[]): void {
     })(),
     // AC21: o MAPA DE TESTES (no ensaio), a ida (`curto`: o roteiro da prova) e o último resultado.
     mapaTestes: () => mapaTestes,
-    revisao: () => revisao?.estado ?? null,
     irAoMapaTestes: (versao: Versao) => irAoEnsaio(gravarSaveAgora, versao),
     mapaTestesResultado: resultadoGuardado,
     ensaio: ENSAIO,
@@ -5526,13 +5480,12 @@ async function boot(): Promise<void> {
     soproPuloBotao.textContent = rotuloSoproPulo(++soprosTeste);
   });
   ligarModoCaminho();
-  const escolha = revisao || ENSAIO ? null : escolherSemente();
+  const escolha = ENSAIO ? null : escolherSemente();
   if (escolha) adiantarAte(escolha);
   adiantarAbertura();
   try {
     // AC21: o ensaio entra direto no mundo do mapa (sem tela, sem lembrar a semente).
-    const { semente, origem } = revisao ? { semente: CONFIG_REVISAO.semente, origem: revisao.origem() }
-      : ENSAIO ? { semente: CONFIG_MAPA.semente, origem: cantoDaJanela(primeiroLugar().x, primeiroLugar().z, LARGURA_JANELA) } : await escolha!;
+    const { semente, origem } = ENSAIO ? { semente: CONFIG_MAPA.semente, origem: cantoDaJanela(primeiroLugar().x, primeiroLugar().z, LARGURA_JANELA) } : await escolha!;
     await bootJanela(semente, origem);
   } catch (err) {
     console.error(err);

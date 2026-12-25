@@ -85,7 +85,7 @@ Senão correm lado a lado o `gate` (tudo menos a suíte, e o bench), `testes` (o
 | `teste_gpu.spec.mjs`, `mapa_testes_etapas.spec.mjs`, `mapa_testes_cpu.spec.mjs`, `fps_real.spec.mjs` | o TESTE DE GPU, a CPU do desenho e o FPS REAL rodam, cancelam e devolvem o jogo; cada etapa tira algo | sim |
 | `sombra_teto.spec.mjs`, `agua_reflexo.spec.mjs`, `respingos_chuva.spec.mjs` | a sombra guardada é igual ao redesenho; o espelho de plantas pinta o lago e não treme ao andar, e o animal aparece inteiro na poça; a gota da chuva sai onde a regra manda | sim |
 | `pwa.spec.mjs` | instalar, atualizar e abrir sem rede | sim |
-| `rapido.spec.mjs`, `paisagem.spec.mjs`, `dois_dedos.spec.mjs`, `mapa_testes.spec.mjs`, `revisao.spec.mjs`, `abertura.spec.mjs`, `vida_e_volta.spec.mjs`, `montanha.spec.mjs`, `relevo.spec.mjs`, `cachoeira.spec.mjs` | versão, andar e troca de janela; tela deitada e giro, gestos, roteiro, revisão, abertura, save, e a janela da MONTANHA e a do RELEVO NOVO vindas do Worker | não |
+| `rapido.spec.mjs`, `paisagem.spec.mjs`, `dois_dedos.spec.mjs`, `mapa_testes.spec.mjs`, `abertura.spec.mjs`, `vida_e_volta.spec.mjs`, `montanha.spec.mjs`, `relevo.spec.mjs`, `cachoeira.spec.mjs` | versão, andar e troca de janela; tela deitada e giro, gestos, roteiro, abertura, save, e a janela da MONTANHA e a do RELEVO NOVO vindas do Worker | não |
 | `carregamento_sem_engasgo.spec.mjs` | nada compila depois do aquecimento | não |
 
 - **Repartição:** `tools/e2e_partes.mjs` divide entre os jobs os testes e2e e os arquivos da suíte, pelos dois `tempos.json` (`--medir <run>` os atualiza). Teste novo entra sozinho. Um teste não se divide entre jobs: o longo se parte em testes que abrem o jogo do zero.

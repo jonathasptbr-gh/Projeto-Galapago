@@ -1,5 +1,5 @@
 /**
- * Os lugares da montanha a que a REVISÃO e os testes levam: o pé do paredão
+ * Os lugares da montanha a que os testes e o ensaio no navegador levam: o pé do paredão
  * gigante, a borda dele, o cume, o começo de uma rampa e, na água, a nascente
  * mais alta, o pé da maior cachoeira, o lago mais alto, os três casos da
  * margem e uma travessia de pedras. Puro na semente.

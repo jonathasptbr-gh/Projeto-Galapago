@@ -53,7 +53,7 @@ describe('TL1 — a ida do TELEPORTE', () => {
     expect(j.b.textContent).toBe('MATA: PROCURANDO…');
     await j.respirar();
     expect(j.coberta()).toBe(true);
-    expect(j.p.livre()).toBe(false);
+    expect(j.p.emCurso()).toBe(true);
     await j.rodar();
     expect(j.ela()).toEqual({ x: 101, z: 0 });
     expect(j.b.textContent).toBe('MATA: A 101 M');

@@ -51,7 +51,7 @@ Não há copa de reserva por decisão do operador: a T3 tem de funcionar. Shader
 
 ## Onde cada planta nasce
 
-Arquivos: `sim/mapa/vegetacao.ts`, `sim/mapa/clareiras.ts`, `sim/mapa/moitas_mata.ts`, `sim/mapa/flora_f1.ts`, `sim/flora_plano.ts`, `sim/raiz_malha.ts`, `sim/mapa/grama_alta.ts`, `sim/mapa/flora_montanha.ts`, `sim/mapa/mata_zonas.ts`, `sim/mapa/lugares_mata_zonas.ts`
+Arquivos: `sim/mapa/vegetacao.ts`, `sim/mapa/clareiras.ts`, `sim/mapa/moitas_mata.ts`, `sim/mapa/flora_f1.ts`, `sim/flora_plano.ts`, `sim/raiz_malha.ts`, `sim/mapa/grama_alta.ts`, `sim/mapa/flora_montanha.ts`, `sim/mapa/mata_zonas.ts`
 
 Dados: `flora_especies.json`
 

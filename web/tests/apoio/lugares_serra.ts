@@ -1,16 +1,16 @@
 /**
- * LC2: os lugares da serra a que a REVISÃO leva, na ordem: o topo (junto do
+ * LC2: os lugares da serra com que os testes a provam, na ordem: o topo (junto do
  * castelo de pedra), a encosta (urzal, capim dourado e degrau), a borda com a
  * mata e a passagem para a montanha. A procura vai em anéis em volta dela e lê
  * só a regra. Puro em `(semente, de onde)`.
  */
-import { alturaJogoEm, inclinacaoJogoEm } from './altura_jogo';
-import { climaEm } from './beira_plantas';
-import { MONTANHA, RAIO_MACICO, pesoDaMontanha, primeiraMontanha } from './montanha';
-import { CASTELO, castelosNaArea } from './pedras_serra';
-import { distanciaDaAguaDoRelevo } from './relevo';
-import { zonasDaSerra } from './zonas_serra';
-import { expostoEm, serraEm } from './serra';
+import { alturaJogoEm, inclinacaoJogoEm } from '../../src/sim/mapa/altura_jogo';
+import { climaEm } from '../../src/sim/mapa/beira_plantas';
+import { MONTANHA, RAIO_MACICO, pesoDaMontanha, primeiraMontanha } from '../../src/sim/mapa/montanha';
+import { CASTELO, castelosNaArea } from '../../src/sim/mapa/pedras_serra';
+import { distanciaDaAguaDoRelevo } from '../../src/sim/mapa/relevo';
+import { zonasDaSerra } from '../../src/sim/mapa/zonas_serra';
+import { expostoEm, serraEm } from '../../src/sim/mapa/serra';
 
 export const PARADAS_DA_SERRA = ['topo', 'encosta', 'borda', 'montanha'] as const;
 export type ParadaDaSerra = (typeof PARADAS_DA_SERRA)[number];

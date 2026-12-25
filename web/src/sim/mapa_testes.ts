@@ -9,11 +9,33 @@
  * o calor do aparelho). Quem executa é `mapa_testes_view.ts`.
  */
 import { percentilOrdenado } from './estatistica';
+import { TAMANHO_CHUNK } from './mapa/campo';
 import { estaCheio, noRelogioPleno, relogioDe, type NoRelogioPleno, type Potencial } from './potencial';
-import type { MomentoCena } from './revisao';
 import type { PlanoVazao } from './vazao';
 
-/** O momento de uma estação: o da REVISÃO, com fogo em volta dela ou um enxame de vagalumes. */
+/** Um momento do mundo: o clima, o relógio, o zoom e a água no chão. */
+export interface MomentoCena {
+  /** Opção do botão CLIMA (`forcar` do `clima.json`), que já traz estação e hora. */
+  clima: string;
+  /** Mês do ano (0 primavera … 3 inverno), dia dele (14 = lua cheia, 0 = nova) e hora, se não os do clima. */
+  mes?: number;
+  dia?: number;
+  hora?: number;
+  /** Altura da vista (m); sem ela, a de partida. */
+  zoom?: number;
+  /** Há uma poça de chuva junto dela: sem nenhuma, chove na hora. */
+  poca?: boolean;
+  /** Rios e lagos na cheia. */
+  cheia?: boolean;
+}
+
+/** O canto da janela de `lado` m que tem o ponto no meio, na grade dos chunks. */
+export function cantoDaJanela(x: number, z: number, lado: number): [number, number] {
+  const em = (v: number): number => Math.round((v - lado / 2) / TAMANHO_CHUNK) * TAMANHO_CHUNK;
+  return [em(x), em(z)];
+}
+
+/** O momento de uma estação, com fogo em volta dela ou um enxame de vagalumes. */
 export interface CenaEnsaio extends MomentoCena {
   fogo?: boolean;
   vagalumes?: boolean;
