@@ -1707,7 +1707,7 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
    * AC2: escreve na assinatura do cache quem cai na região desenhada (a mesma
    * volta da conferência), sem comparar: depois do redesenho e das faixas.
    * Os dinâmicos e os topos da conferência deste quadro ficam como estavam: a altura de quem
-   * chegou agora se mede no quadro seguinte, que só remenda, e não no do redesenho (DS37).
+   * chegou agora se mede na conferência do quadro seguinte (DS37).
    */
   const assinarRegiao = (): void => {
     const nd = _dinamicos.length;

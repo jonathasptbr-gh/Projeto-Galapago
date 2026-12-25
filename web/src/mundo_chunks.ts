@@ -202,7 +202,7 @@ export const RETENCAO_CHUNKS = 1;
 /**
  * Etapas da montagem de um chunk (`criarChunk`): região e relevo do chunk,
  * margem da água, malha do terreno e casca do relevo (L7: cada par em dois
- * jobs), lâmina d'água, flora, plantio e malhas da grama. Cada uma cabe num passo; o progresso da janela conta por elas.
+ * jobs), lâmina d'água, flora, plantio, malhas da grama e medidas da sombra. Cada uma cabe num passo; o progresso da janela conta por elas.
  */
 const JOBS_POR_CHUNK = 10;
 /** A luz a pino: o declive do chão se mede uma vez e vale para qualquer sol. */
