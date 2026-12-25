@@ -10,7 +10,7 @@
  */
 import { readFileSync } from 'node:fs';
 import { test, expect } from '@playwright/test';
-import { desenhar, semDesenho } from './sem_desenho.mjs';
+import { semDesenho } from './sem_desenho.mjs';
 
 const { estacoes } = JSON.parse(readFileSync(new URL('../../dados/mapa_testes.json', import.meta.url), 'utf8'));
 const lago = estacoes.find((e) => e.id === 'lago');
@@ -50,14 +50,19 @@ const ensinarReferencia = () => {
   };
 };
 
-/** Compara os desenhos da água de `passos` quadros, com a câmera andando de um a outro. */
-const comparar = (passos) => {
+/**
+ * Compara os desenhos da água de `passos` quadros, com a câmera andando de um a outro. Liga o desenho, deixa passar dois
+ * quadros e o desliga no fim, tudo na página: enquanto a resposta viaja, o jogo enfileiraria quadros desenhados.
+ */
+const comparar = async (passos) => {
   const LADO = 8, G = window.__GALAPAGO__, foco = G.rig.focus.clone();
   const g = window.__GALAPAGO__.pipeline.renderer.getContext(), P = WebGL2RenderingContext.prototype;
   const soma = { desenhos: 0, pintados: 0, blocos: 0, contraInteiro: 0, contraCeu: 0, blocosRuins: 0, cantos: 0, furos: 0 };
-  const guardadas = {};
+  const parados = Object.fromEntries(Object.keys(window.__glReal).map((f) => [f, P[f]]));
+  Object.assign(P, window.__glReal);
+  for (let k = 0; k < 2; k++) await new Promise((r) => { requestAnimationFrame(r); });
   for (const f of ['drawElements', 'drawArrays']) {
-    const d = guardadas[f] = P[f];
+    const d = P[f];
     P[f] = function (...a) {
       const pr = g.getParameter(g.CURRENT_PROGRAM), u = pr && g.getUniformLocation(pr, 'uTudo');
       if (!u) return d.apply(this, a);
@@ -109,7 +114,7 @@ const comparar = (passos) => {
     G.testeGpu.desenharParado();
   }
   G.rig.focusOn(foco.x, foco.y, foco.z);
-  Object.assign(P, guardadas);
+  Object.assign(P, parados);
   if (!soma.desenhos) throw new Error('nenhuma água desenhada no quadro');
   return soma;
 };
@@ -130,10 +135,7 @@ test('ÁGUA: o reflexo em meia resolução fica perto do raio inteiro', async ({
       if (p) rig.setHeight(1);
       return antes;
     }, perto);
-    await desenhar(page, true);
-    await page.evaluate(() => new Promise((r) => { requestAnimationFrame(() => requestAnimationFrame(r)); }));
     const r = await page.evaluate(comparar, passos);
-    await desenhar(page, false);
     await page.evaluate((a) => window.__GALAPAGO__.rig.setHeight(a), altura);
     console.log(`água, ${nome}`, JSON.stringify(r));
     expect(r.pintados, 'há água na tela').toBeGreaterThan(5000);
@@ -163,9 +165,11 @@ const naPoca = () => {
   return melhor;
 };
 
-/** O mesmo quadro com e sem o reflexo do animal: quantos pixels mudam, em que retângulo, e o do reflexo (px da tela). */
+/** O mesmo quadro com e sem o reflexo do animal: quantos pixels mudam, em que retângulo, e o do reflexo (px da tela). Só desenha enquanto lê. */
 const reflexoDoAnimal = () => {
-  const G = window.__GALAPAGO__, r = G.pipeline.renderer, g = r.getContext();
+  const G = window.__GALAPAGO__, r = G.pipeline.renderer, g = r.getContext(), P = WebGL2RenderingContext.prototype;
+  const parados = Object.fromEntries(Object.keys(window.__glReal).map((f) => [f, P[f]]));
+  Object.assign(P, window.__glReal);
   let lamina;
   G.world.wolf.root.parent.traverse((o) => { if (o.name === 'pocas_relevo') lamina = o; });
   const w = g.drawingBufferWidth, h = g.drawingBufferHeight;
@@ -179,6 +183,7 @@ const reflexoDoAnimal = () => {
   c.set = () => { c.x = c.y = c.z = c.w = 0; return c; };
   const sem = foto();
   delete c.set;
+  Object.assign(P, parados);
   let n = 0;
   const m = [w, h, 0, 0];
   for (let i = 0; i < com.length; i += 4) {
@@ -201,9 +206,7 @@ test('ÁGUA: o animal do jogador aparece inteiro na poça, parado e depois de an
     await page.evaluate((d) => { window.__GALAPAGO__.corpo.pos.x -= d * 32; }, anda);
     // A malha das poças acompanha a câmera nova em pedaços.
     await page.evaluate(() => new Promise((r) => { let n = 40; const f = () => (n-- ? requestAnimationFrame(f) : r()); f(); }));
-    await desenhar(page, true);
     const r = await page.evaluate(reflexoDoAnimal);
-    await desenhar(page, false);
     console.log(`animal na poça, andou ${anda} u`, JSON.stringify(r));
     expect(r.n, 'pixels do reflexo').toBeGreaterThan(300);
     // Sem corte na borda e sem rastro: o que muda cabe, com folga, no retângulo do lugar de agora.
