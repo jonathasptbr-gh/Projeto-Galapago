@@ -237,7 +237,7 @@ describe('DS20 — os esquilos na troca', () => {
   });
 
   it('no salto o anel em volta dela se lê já; andando, no ritmo dele', () => {
-    for (const [t, x, ja] of [[troca(0, 0, 400, 0), 440, true], [troca(0, 0, 48, 0), 85, true], [troca(0, 0, 32, 0), 72, true], [troca(100, -50, 116, -50), 156, false], [troca(0, 0, 16, 0), 56, false], [troca(0, 0, 16, 16), 56, false]] as const) {
+    for (const [t, x, ja] of [[troca(0, 0, 400, 0), 440, true], [troca(0, 0, 48, 0), 85, true], [troca(0, 0, 32, 0), 72, true], [troca(100, 70, 116, 70), 156, false], [troca(0, 0, 16, 0), 56, false], [troca(0, 0, 16, 16), 56, false]] as const) {
       const c = new CenarioVivo(42), w = mata();
       passo(c, w.m, 40, 0.01);
       const antes = c.plantas;
@@ -249,6 +249,8 @@ describe('DS20 — os esquilos na troca', () => {
 
   it('nenhuma célula guarda uma árvore que saiu da janela', () => {
     const c = new CenarioVivo(42), w = mata();
+    // Cada célula com a árvore a 5 m do meio dela, no limite do alcance: a célula fica, a árvore sai.
+    w.m.tronco = (x, z, raio) => (raio >= 5 && x - 5 >= w.e.origem[0] ? { x: x - 5, z } : null);
     const guardadas = (): { x: number; z: number }[] => [...(c as unknown as { celulasSer: Map<string, { tronco?: { x: number; z: number } | null }> }).celulasSer.values()].flatMap((s) => s.tronco ?? []);
     const saiu = (t: { x: number; z: number }): boolean => t.x < 16;
     passo(c, w.m, 20);
