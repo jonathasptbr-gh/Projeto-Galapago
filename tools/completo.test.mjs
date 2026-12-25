@@ -85,6 +85,8 @@ test('a trava fecha com o completo do main vermelho, até um verde mais novo; a 
     // Repetir o run vermelho não abre a trava enquanto ele corre.
     const repetido = { ...main(), [RUNS]: { workflow_runs: [{ ...run(4, base, null), run_attempt: 2 }, run(1, base, 'success')] }, 'actions/runs/4/attempts/1/jobs': RUBRO };
     assert.match((await trava(repetido)).saida, /FECHADA .*VERMELHO \(testes \(1\)\) · ainda correndo/);
+    const cedeu = { ...main(), [RUNS]: { workflow_runs: [{ ...run(3, base, 'success'), run_attempt: 3 }, run(1, base, 'success')] }, 'actions/runs/3/attempts/2/jobs': { jobs: [] }, 'actions/runs/3/attempts/1/jobs': RUBRO };
+    assert.equal((await trava(cedeu)).status, 1, 'a repetição que cedeu a vez, atrás de uma tentativa vazia');
     const semSelo = { ...main([6, 'failure']), 'actions/runs/6/jobs': { jobs: [...VERDE.jobs, job('versão estável', 'failure')] } };
     assert.equal((await trava(semSelo)).status, 0, 'só o selo falhou: os testes estão verdes');
     assert.equal((await trava(main([1, 'success']), '--qualquer')).status, 2);
@@ -128,10 +130,17 @@ test('o lote que muda a geração do mundo pede completo verde no ramo, e só el
 
     // Publicado e revertido: o conserto volta a um mundo que o main já teve, sem esperar outro completo.
     verdes = [];
-    git('update-ref', 'refs/remotes/origin/main', 'conjunto');
+    const conjunto = git('rev-parse', 'conjunto');
+    git('update-ref', 'refs/remotes/origin/main', conjunto);
     git('revert', '--no-edit', '-m', '1', 'conjunto');
     assert.equal((await trava(rotas)).status, 1);
-    assert.equal((await trava(rotas, '--conserto')).status, 0);
+    assert.equal((await trava(rotas, '--conserto')).status, 1, 'sem vermelho não há o que consertar');
+    const rubro = { ...rotas, [RUNS]: (url) => ({ workflow_runs: url.includes('status=success') ? [] : [run(2, conjunto, 'failure')] }), 'actions/runs/2/jobs': RUBRO };
+    assert.equal((await trava(rubro, '--conserto')).status, 0);
+    // Desfazer o revert devolveria o mundo que ficou vermelho.
+    git('update-ref', 'refs/remotes/origin/main', 'HEAD');
+    git('revert', '--no-edit', 'HEAD');
+    assert.equal((await trava(rubro, '--conserto')).status, 1);
   });
 });
 
@@ -139,7 +148,7 @@ test('o selo só sai no main, do build deste commit, com o Web verde, e uma vez 
   const sha = 'a'.repeat(40), pasta = fs.mkdtempSync(path.join(os.tmpdir(), 'selo-')), arquivo = path.join(pasta, 'version.json');
   const env = { GITHUB_SHA: sha, GITHUB_REF: 'refs/heads/main', GITHUB_EVENT_NAME: 'push', GITHUB_RUN_ID: '9' };
   const selo = (rotas, mais = {}) => roda({ releases: {}, ...rotas }, ['selo', arquivo], { ...env, ...mais });
-  const web = (conclusion) => ({ [WEB]: { workflow_runs: [{ id: 7, status: conclusion ? 'completed' : 'in_progress', conclusion }] }, 'actions/runs/7/jobs': { jobs: [job('publicar', 'success')] } });
+  const web = (conclusion) => ({ [WEB]: { workflow_runs: [{ id: 7, status: conclusion ? 'completed' : 'in_progress', conclusion }] }, 'actions/runs/7/jobs': { jobs: [{ ...job('publicar', 'success'), steps: [{ name: 'Publicar no GitHub Pages', conclusion: 'success' }] }] } });
   try {
     fs.writeFileSync(arquivo, JSON.stringify({ versao: '0.1.9', sha }));
     let n = 0;
@@ -153,7 +162,7 @@ test('o selo só sai no main, do build deste commit, com o Web verde, e uma vez 
     await nada(await selo({ ...web('success'), 'git/ref/tags/estavel-0.1.9': { ref: 'x' } }), 0);
     await nada(await selo({ [WEB]: { workflow_runs: [] } }), 0);
     await nada(await selo(web('failure')), 2);
-    await nada(await selo({ ...web('success'), 'actions/runs/7/jobs': { jobs: [job('publicar', 'skipped')] } }), 2);
+    await nada(await selo({ ...web('success'), 'actions/runs/7/jobs': { jobs: [{ ...job('publicar', 'success'), steps: [{ name: 'Publicar no GitHub Pages', conclusion: 'skipped' }] }] } }), 0);
     await nada(await selo(web('success'), { GITHUB_EVENT_NAME: 'workflow_dispatch' }), 2);
     await nada(await selo(web(null)), 2);
     await nada(await selo(web('success'), { GITHUB_REF: 'refs/heads/claude/x' }), 2);

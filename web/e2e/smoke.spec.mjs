@@ -170,7 +170,9 @@ test('opções abrem pela HUD real', async ({ page }) => {
   await expect(page.locator('#configPanel details.grupo[open]')).toHaveCount(0);
   const { versao, estavel } = await (await page.request.get('/version.json')).json();
   expect(versao).toMatch(/^0\.\d+\.\d+$/);
-  await expect(page.locator('#versaoInfo')).toHaveText(`VERSÃO ${versao}${estavel ? ` · ÚLTIMA ESTÁVEL ${estavel}` : ''}`);
+  // Commit só de teste depois do selo: o build é da própria versão estável.
+  const selo = !estavel ? '' : estavel === versao ? ' · ESTÁVEL' : ` · ÚLTIMA ESTÁVEL ${estavel}`;
+  await expect(page.locator('#versaoInfo')).toHaveText(`VERSÃO ${versao}${selo}`);
   await expect(page.locator('#habFogo')).toBeHidden();
   for (const grupo of ['CONTROLE E CÂMERA', 'TEMPO E CLIMA', 'MUNDO E SAVE', 'MEDIÇÃO E TESTES']) {
     await page.locator('#configPanel summary', { hasText: grupo }).click();

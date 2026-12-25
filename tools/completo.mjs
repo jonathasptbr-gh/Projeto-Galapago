@@ -4,7 +4,7 @@
 //   node tools/completo.mjs selo <version.json>                   só no CI: marca a versão estável (tag e release)
 // A trava recusa (código 1) com o completo do main vermelho, e o lote que muda a geração do mundo sem completo
 // verde no ramo; consulta que falha é código 2, e não passa por livre. `--conserto` é do lote que conserta ou reverte
-// o vermelho: dispensa essa parte e aceita a volta a um mundo que o main já teve. Lê o origin/main local: rode `git fetch origin` antes.
+// o vermelho: dispensa essa parte e aceita a volta a um mundo do main de antes dele. Lê o origin/main local: rode `git fetch origin` antes.
 import { execFileSync, spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -80,12 +80,16 @@ export async function rodadasDoMain(api) {
     const runs = await runsDe(api, `branch=main&event=push&page=${pagina}`);
     for (const run of runs.filter((r) => r.event === 'push')) {
       const jobs = await jobsDe(api, run);
-      if (run.status === 'completed' && !rodou(jobs) && !vermelho(run, jobs)) continue;
-      // Repetir o run não apaga o vermelho: ele vale até a nova tentativa acabar.
-      if (run.status !== 'completed' && run.run_attempt > 1) {
-        const antes = (await api(`actions/runs/${run.id}/attempts/${run.run_attempt - 1}/jobs?per_page=100`)).jobs ?? [];
-        jobs.push(...falhos(antes).filter((j) => j.name !== SELO));
+      // Repetir o run não apaga o vermelho: até uma tentativa nova testar tudo, vale a última que testou.
+      if (run.status !== 'completed' || !rodou(jobs)) {
+        for (let n = (run.run_attempt ?? 1) - 1; n >= 1; n--) {
+          const antes = (await api(`actions/runs/${run.id}/attempts/${n}/jobs?per_page=100`)).jobs ?? [];
+          if (!rodou(antes) && !falhos(antes).length) continue;
+          jobs.push(...falhos(antes).filter((j) => j.name !== SELO));
+          break;
+        }
       }
+      if (run.status === 'completed' && !rodou(jobs) && !vermelho(run, jobs)) continue;
       saida.push({ run, jobs });
       if (run.status === 'completed') return saida;
     }
@@ -155,13 +159,13 @@ async function semProva(api, lotes) {
 /** Por que `ponta` não pode entrar no main; lista vazia é livre. */
 export async function acusacoes(api, { ponta = 'HEAD', base = 'origin/main', conserto = false, rodadas } = {}) {
   const motivos = [];
-  if (!conserto) {
-    const ruim = (rodadas ?? await rodadasDoMain(api)).find(({ run, jobs }) => vermelho(run, jobs));
-    if (ruim) motivos.push(`completo do main em ${ruim.run.head_sha.slice(0, 7)}: ${situacao(ruim.run, ruim.jobs)}; nada novo entra até o conserto ou o revert ficar verde (o lote que conserta usa --conserto)`);
+  const ruim = (rodadas ?? await rodadasDoMain(api)).find(({ run, jobs }) => vermelho(run, jobs));
+  if (ruim && !conserto) {
+    motivos.push(`completo do main em ${ruim.run.head_sha.slice(0, 7)}: ${situacao(ruim.run, ruim.jobs)}; nada novo entra até o conserto ou o revert ficar verde (o lote que conserta usa --conserto)`);
   }
   let lotes = lotesDoMundo(base, ponta);
-  if (conserto && lotes.length) {
-    const jaTeve = linhas(git('rev-list', '--first-parent', '-n', '30', base));
+  if (ruim && conserto && lotes.length) {
+    const jaTeve = linhas(git('rev-list', '--first-parent', '--skip=1', '-n', '30', ruim.run.head_sha));
     lotes = lotes.filter((l) => !jaTeve.some((c) => mesmoMundo(c, l.commit)));
   }
   for (const l of await semProva(api, lotes)) {
@@ -180,9 +184,11 @@ async function selo(api, arquivo) {
   for (let i = 1; ; i++) {
     const { workflow_runs: runs = [] } = await api(`actions/workflows/web.yml/runs?head_sha=${SHA}&branch=main&event=push&per_page=1`);
     if (runs[0]?.conclusion === 'success') {
-      // Verde sem o job `publicar` é push só de documentação.
-      if ((await jobsDe(api, runs[0])).some((j) => j.name === 'publicar' && j.conclusion === 'success')) break;
-      throw new Error('o Web deste commit não publicou');
+      // Verde sem o deploy: um commit mais novo já estava no ar, e o selo é dele.
+      const passos = (await jobsDe(api, runs[0])).find((j) => j.name === 'publicar')?.steps ?? [];
+      if (passos.some((p) => p.name.startsWith('Publicar no GitHub Pages') && p.conclusion === 'success')) break;
+      console.log(`::notice::${SHA} não foi ao ar; sem selo`);
+      return;
     }
     if (runs[0]?.status === 'completed') throw new Error(`o Web deste commit não está verde (${runs[0].conclusion}): conserte ou repita o Web, e depois este job`);
     // O Web não dispara em todo arquivo (`paths`): sem run, nada foi ao ar.
