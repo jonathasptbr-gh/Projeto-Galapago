@@ -5,7 +5,8 @@ Destino: fila OT do [roadmap](../../ROADMAP.md#agora); o que for feito vai ao [g
 
 O que o jogo desenha ou calcula para a tela sem aparecer nela, sombras incluídas, e o que
 dá para cortar com a mesma imagem ao olho normal. Nada daqui está ligado no jogo: o
-operador liberou todos os cortes que não mudam a imagem: P1, P2, P3, P6, P7 e P8 (P4 e P5 não compensam).
+operador liberou todos os cortes que não mudam a imagem: P1, P6, P7 e P8 (P2, P4 e P5 não compensam). A P3
+(recorte da grama na tela) está no jogo ([guia](../../guias/render.md#menos-vértices-e-menos-instâncias)); a etapa `vis-grama-recorte` já não mede ganho.
 
 ## Para escolher
 
@@ -15,20 +16,19 @@ levava 38,85 ms). A faixa é a menor e a maior diferença: larga ou cruzando o z
 | proposta | medido (faixa) | recomendação |
 |---|---|---|
 | **P1** chão fora do mapa de sombra | 6,7 (−0,4 a 13,7) | medir de novo com sol alto; confirmando, sim |
-| **P2** recorte de plantas baixas e rochas na sombra | 1,5 (0 a 2,6), teto | sim, logo depois da P3 |
-| **P3** recorte da grama na tela | **2,5** (2,15 a 5,05) | **sim, a primeira**: é a medida mais firme |
+| **P2** recorte de plantas baixas e rochas na sombra | 1,5 (0 a 2,6), teto; medido de novo no aparelho, sem ganho | não compensa |
 | **P4** grama da frente para trás | 0,55 (−6,9 a 1,25) | não agora |
 | **P5** opacos antes do pré-passe da grama | −0,2 | descartar: sem ganho |
 | **P6** troncos na sombra só até a copa | 0,85 (−0,7 a 1,6), teto | só se sobrar tempo |
 | **P7** faixa do junco só onde há faixa | sem número do S24 | sim, pequena, junto de outro lote |
 | **P8** bichos fora da vista sem desenho | sem número próprio; até 0,7 | sim, pequena, junto de outro lote |
 
-Os ganhos não se somam direto. P1, P2 e P6 só valem nos quadros que redesenham a sombra
+Os ganhos não se somam direto. P1 e P6 só valem nos quadros que redesenham a sombra
 (andando, com o sol mexendo); parado, a sombra fica guardada.
 
 ## As propostas
 
-Conferidas no código de hoje: nenhuma foi feita. "Teto" é a etapa que tira a categoria
+Conferidas no código de hoje: nenhuma destas foi feita. "Teto" é a etapa que tira a categoria
 inteira, inclusive a parte que aparece: a proposta poupa menos que isso.
 
 ### P1 — Chão fora do mapa de sombra onde o relevo não faz sombra
@@ -44,17 +44,9 @@ inteira, inclusive a parte que aparece: a proposta poupa menos que isso.
 
 - **O que é:** o passe de sombra deixa de calcular a planta que cai fora do retângulo redesenhado; plantas baixas e rochas primeiro.
 - **Por quê:** 37 a 50 % das plantas baixas e 25 a 70 % das rochas estão fora dele. Copas e troncos quase não.
-- **Ganho:** 1 a 2 ms estimados; 1,5 medido como teto.
+- **Ganho:** 1 a 2 ms estimados; 1,5 medido como teto, que a medição seguinte no aparelho não confirmou: não compensa.
 - **Risco à imagem:** baixo; o vento, o sopro e a trilha tiram a ponta do lugar, então o recorte precisa de folga pelo maior deslocamento.
-- **Depende de:** o mecanismo de [`recorte_flora.ts`](../../../web/src/recorte_flora.ts), que hoje só vale na tela. Etapa `vis-sombra-sem-plantas`.
-
-### P3 — Recorte por instância da grama na tela
-
-- **O que é:** a grama desenha só as instâncias que tocam a vista, como a flora já faz.
-- **Por quê:** 30 a 77 % das instâncias estão fora da vista. Sem elas, os fragmentos saem iguais, número a número, nas 5 estações.
-- **Ganho:** 0,5 a 1,5 ms estimados; 2,5 medidos.
-- **Risco à imagem:** baixo; sem folga, uma ponta pode sumir na borda da tela com rajada. A densidade da grama não muda.
-- **Depende de:** o mesmo mecanismo da P2. Etapa `vis-grama-recorte`.
+- **Depende de:** o mecanismo de [`recorte_flora.ts`](../../../web/src/recorte_flora.ts), que hoje só vale na tela (flora e grama). Etapa `vis-sombra-sem-plantas`.
 
 ### P4 — Grama da frente para trás
 
@@ -62,7 +54,7 @@ inteira, inclusive a parte que aparece: a proposta poupa menos que isso.
 - **Por quê:** o pré-passe da grama pinta 2,7 a 3,9 vezes o que fica; em ordem, 20 a 27 % menos.
 - **Ganho:** 0,3 a 1 ms estimados; 0,55 medido, dentro do ruído.
 - **Risco à imagem:** baixo (empate entre cartões no mesmo plano). Custa memória: uma cópia das instâncias por ordem.
-- **Depende de:** melhor depois da P3. Etapa `vis-grama-frente`.
+- **Depende de:** nada. Etapa `vis-grama-frente`.
 
 ### P5 — Copas, plantas, troncos e bichos antes do pré-passe da grama
 
