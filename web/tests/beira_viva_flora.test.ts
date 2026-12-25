@@ -16,7 +16,7 @@ import { TAMANHO_CHUNK } from '../src/sim/mapa/campo';
  * molha. Três sementes, um trecho de rio em cada.
  */
 const SEMENTES = [42, 7, 1234];
-/** Folga (u): a grama lê a receita numa grade de 1 u (o micro-relevo é exato). Medido: até 0,030 (B107). */
+/** Folga (u): a grama lê a receita numa grade de 1 u (o micro-relevo é exato). Medido nas três: até 0,030; outras passam (B110). */
 const TOL = 0.035;
 
 function trecho(semente: number): [number, number] {

@@ -157,37 +157,34 @@ function escolher(semente: number, longe: LongeDaAgua, k: number, outros: readon
     rumos.push([seco, a]);
   }
   rumos.sort((a, b) => b[0] - a[0]);
+  const tracos: Array<[number, Traco]> = [];
+  for (const [, rumo] of rumos.slice(0, RUMOS)) for (const lado of h(1) < 0.5 ? [1, -1] : [-1, 1]) {
+    const t = tracar(semente, longe, k, rumo, lado);
+    let ruim = t.chegou ? 0 : 400;
+    for (let i = NO_CUME; i < t.x.length; i++) {
+      if (longe(t.x[i], t.z[i], 2, semente) < 1) ruim += 8;
+      let junto = false;
+      for (let j = 0; j < i - 20 && !junto; j++) junto = hipot(t.x[i] - t.x[j], t.z[i] - t.z[j]) < JUNTOS;
+      for (const o of outros) for (let j = NO_CUME; j < o.x.length && !junto; j++) junto = hipot(t.x[i] - o.x[j], t.z[i] - o.z[j]) < JUNTOS;
+      if (junto) ruim++;
+    }
+    tracos.push([ruim, t]);
+    if (!ruim) break;
+  }
+  // R48: na ordem da nota, o primeiro que passa a vau: o rio que cai a prumo corre fundo, e a trilha alta demais sobre ele cairia num fosso; ao lado de uma queda, mais baixa cortaria a margem e mais alta aterraria a borda.
   let melhor: Caminho | null = null, menor = Infinity;
-  // Os rumos mais secos primeiro; os outros, só se nenhum deles chega ao pé com o vau raso.
-  for (let r0 = 0; r0 < rumos.length && menor >= VAU_ALTO; r0 += RUMOS) {
-    const tracos: Array<[number, Traco]> = [];
-    for (const [, rumo] of rumos.slice(r0, r0 + RUMOS)) for (const lado of h(1) < 0.5 ? [1, -1] : [-1, 1]) {
-      const t = tracar(semente, longe, k, rumo, lado);
-      let ruim = t.chegou ? 0 : 400;
-      for (let i = NO_CUME; i < t.x.length; i++) {
-        if (longe(t.x[i], t.z[i], 2, semente) < 1) ruim += 8;
-        let junto = false;
-        for (let j = 0; j < i - 20 && !junto; j++) junto = hipot(t.x[i] - t.x[j], t.z[i] - t.z[j]) < JUNTOS;
-        for (const o of outros) for (let j = NO_CUME; j < o.x.length && !junto; j++) junto = hipot(t.x[i] - o.x[j], t.z[i] - o.z[j]) < JUNTOS;
-        if (junto) ruim++;
-      }
-      tracos.push([ruim, t]);
-      if (!ruim) break;
+  for (const [, t] of tracos.sort((a, b) => a[0] - b[0]).slice(0, VAUS)) {
+    const c = nivelar(semente, longe, k, t, outros);
+    let salta = 0;
+    for (let i = NO_CUME; i < c.x.length; i++) {
+      const x = c.x[i], z = c.z[i], f = VAU_DA_QUEDA;
+      if (longe(x, z, 2, semente) < 1) salta = Math.max(salta, c.h[i] - longe.chao(x, z, semente));
+      for (const q of longe.quedas(x - f, z - f, x + f, z + f, semente)) if (hipot(q.linha[0][0] - x, q.linha[0][1] - z) < f) salta = Math.max(salta, Math.abs(q.topo - c.h[i]));
     }
-    // R48: na ordem da nota, o primeiro que passa a vau: o rio que cai a prumo corre fundo, e a trilha alta demais sobre ele cairia num fosso; ao lado de uma queda, mais baixa cortaria a margem e mais alta aterraria a borda.
-    for (const [, t] of tracos.sort((a, b) => a[0] - b[0]).slice(0, VAUS)) {
-      const c = nivelar(semente, longe, k, t, outros);
-      let vau = 0;
-      for (let i = NO_CUME; i < c.x.length; i++) {
-        const x = c.x[i], z = c.z[i], f = VAU_DA_QUEDA;
-        if (longe(x, z, 2, semente) < 1) vau = Math.max(vau, c.h[i] - longe.chao(x, z, semente));
-        for (const q of longe.quedas(x - f, z - f, x + f, z + f, semente)) if (hipot(q.linha[0][0] - x, q.linha[0][1] - z) < f) vau = Math.max(vau, Math.abs(q.topo - c.h[i]));
-      }
-      // A que não chega ao pé só serve se nenhuma chega.
-      const nota = vau + (t.chegou ? 0 : 1000);
-      if (nota < menor) { menor = nota; melhor = c; }
-      if (nota < VAU_ALTO) break;
-    }
+    // B107: a que não chega ao pé só serve se nenhuma chega.
+    if (!t.chegou) salta += 1000;
+    if (salta < menor) { menor = salta; melhor = c; }
+    if (salta < VAU_ALTO) break;
   }
   return melhor!;
 }
