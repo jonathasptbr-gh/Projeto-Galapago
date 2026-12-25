@@ -221,7 +221,7 @@ Onde não há gramado, o chão da [montanha](mundo.md#montanha) é rocha firme c
 Arquivos: `matrizes_fixas.ts`
 
 - **Escondido quando não pinta nada:** estrelas de dia, flores fora da primavera, casca do relevo sem neve nem lama (junto da água, ela só desenha os triângulos onde cabe a lama da beira: `lamaDaBeiraNaFrente`), fogo, rota e poças vazias. O programa deles já compilou no [boot](web.md#boot).
-- **Matrizes:** a cena e os contêineres dos chunks não recalculam a matriz (`congelarFixo`). Quem mover um deles precisa atualizar à mão; `__GALAPAGO__.conferirMatrizes()` tem de dar 0.
+- **Matrizes:** a cena e os contêineres dos chunks não recalculam a matriz (`congelarFixo`), e o three só desce no chunk quando algo entra ou sai dele (`fecharRamo`). Quem mover um congelado chama `updateMatrix` e `updateMatrixWorld` dele; `__GALAPAGO__.conferirMatrizes()` tem de dar 0.
 - **Chão vivo:** a superfície anda um quarto da grade por passo (`passoEmPartes`); a textura sobe no fim da volta, se um byte mudou, e a pisada na hora. Ruído de névoa, clareira e espuma só se calcula onde o resultado não é zero.
 - **Material do chão** (`NO_QUADRADO`): beira (e nela praia, laje, corte e leito), montanha, paredão e parede de terra só se calculam onde aparecem; onde o leito cobre tudo, a terra não (`terraAqui`); na casca, a lama da beira e a pegada. O que as duas camadas leem é uma conta só (`JA_LIDOS`).
 - **Vento no vértice:** rajadas e sopros vivos vêm juntos no começo do uniforme (`sim/vagas.ts`) e o laço para no primeiro vazio; a passagem testa um círculo por grupo de amostras antes de cada uma.

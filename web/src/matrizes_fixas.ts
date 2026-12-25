@@ -11,12 +11,60 @@
  * matriz local é a mesma (identidade) e só o que se mexe recalcula: cada
  * matriz de mundo fica com o mesmo número (`conferirMatrizes` confere).
  */
-import type * as THREE from 'three';
+import * as THREE from 'three';
 
 /** Congela um contêiner que nunca se move (a matriz local é feita uma vez). */
 export function congelarFixo(o: THREE.Object3D): void {
   o.updateMatrix();
   o.matrixAutoUpdate = false;
+}
+
+/** A descida do three, sem o atalho de `fecharRamo`. */
+const descer = THREE.Object3D.prototype.updateMatrixWorld;
+
+/**
+ * FECHA UM RAMO MONTADO (DS27): o `updateMatrixWorld` do three desce por todos
+ * os objetos a cada quadro, mesmo quando nenhum se mexe. Num ramo fechado ele
+ * só desce quando algo entrou ou saiu dali, quando a matriz da raiz mudou ou
+ * quando o pai forçou; nos outros quadros atualiza só os `vivos`, os que ainda
+ * têm `matrixAutoUpdate`. Quem move um objeto congelado do ramo chama o
+ * `updateMatrix` e o `updateMatrixWorld` DELE (só com o primeiro, o
+ * `conferirMatrizes` acusa; sem nenhum, nada acusa). `matrixAutoUpdate` ligado
+ * depois da descida só vale na próxima entrada ou saída.
+ */
+export function fecharRamo(raiz: THREE.Object3D): void {
+  let sujo = true;
+  const ouvidos: THREE.Object3D[] = [];
+  const vivos: THREE.Object3D[] = [];
+  const marcar = (): void => {
+    sujo = true;
+  };
+  const visitar = (o: THREE.Object3D): void => {
+    // O vivo desce inteiro todo quadro: nada abaixo dele precisa avisar.
+    if (o !== raiz && o.matrixAutoUpdate) {
+      vivos.push(o);
+      return;
+    }
+    o.addEventListener('childadded', marcar);
+    o.addEventListener('childremoved', marcar);
+    ouvidos.push(o);
+    for (const filho of o.children) visitar(filho);
+  };
+  raiz.updateMatrixWorld = (force?: boolean): void => {
+    if (!sujo && !force && !raiz.matrixAutoUpdate && !raiz.matrixWorldNeedsUpdate) {
+      for (let i = 0; i < vivos.length; i++) vivos[i].updateMatrixWorld();
+      return;
+    }
+    descer.call(raiz, force);
+    if (!sujo) return;
+    sujo = false;
+    for (const o of ouvidos) {
+      o.removeEventListener('childadded', marcar);
+      o.removeEventListener('childremoved', marcar);
+    }
+    ouvidos.length = vivos.length = 0;
+    visitar(raiz);
+  };
 }
 
 /**
