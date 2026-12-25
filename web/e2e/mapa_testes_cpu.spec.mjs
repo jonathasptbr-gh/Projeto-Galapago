@@ -44,6 +44,14 @@ test('MAPA DE TESTES: a CPU do desenho mede e devolve o quadro idêntico, també
     const trocada = proprias() !== funcoes;
     cpu.parar();
     const cancelada = { trocada, dif: dif(base, ler()), funcoes: proprias() === funcoes, anda: cpu.quadro() };
+    // A tela muda de tamanho com o GL vazio: os alvos novos nascem de verdade, e o quadro sai o do tamanho novo.
+    comecar();
+    atePassar(1);
+    const [largura, altura] = [g.pipeline.getSize().cssW, g.pipeline.getSize().cssH];
+    window.dispatchEvent(new Event('resize'));
+    const girada = { erro: cpu.resultado().erro, funcoes: proprias() === funcoes };
+    g.pipeline.resize(largura, altura);
+    girada.dif = dif(base, ler());
     // O erro cai no meio da lista de desenhos, com metade do estado já mandado ao GL vazio.
     comecar();
     atePassar(1);
@@ -53,9 +61,10 @@ test('MAPA DE TESTES: a CPU do desenho mede e devolve o quadro idêntico, també
       if (!falta--) throw new Error('de propósito');
       return real.apply(gl, a);
     };
-    cpu.quadro();
-    const comErro = { erro: cpu.resultado().erro, dif: dif(base, ler()), funcoes: proprias() === funcoes, anda: cpu.quadro() };
-    return { firme, inteira, cancelada, comErro };
+    let passou = null;
+    try { cpu.quadro(); } catch (e) { passou = e.message; }
+    const comErro = { passou, erro: cpu.resultado().erro, dif: dif(base, ler()), funcoes: proprias() === funcoes, anda: cpu.quadro() };
+    return { firme, inteira, cancelada, girada, comErro };
   });
   expect(r.firme).toBe(0);
   const { r: m, ...volta } = r.inteira;
@@ -71,6 +80,7 @@ test('MAPA DE TESTES: a CPU do desenho mede e devolve o quadro idêntico, també
   // Sem desenhar não sobra a espera do SwiftShader.
   expect(m.vazio_seguidos.ms).toBeLessThan(m.seguidos.ms);
   expect(r.cancelada).toEqual({ trocada: true, dif: 0, funcoes: true, anda: false });
-  expect(r.comErro).toEqual({ erro: 'de propósito', dif: 0, funcoes: true, anda: false });
+  expect(r.girada).toEqual({ erro: 'a tela mudou', funcoes: true, dif: 0 });
+  expect(r.comErro).toEqual({ passou: 'de propósito', erro: 'de propósito', dif: 0, funcoes: true, anda: false });
   expect(erros).toEqual([]);
 });

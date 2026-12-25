@@ -153,15 +153,20 @@ export class MedidaCpu {
     });
     let foto: Uint32Array | null = null;
     pipeline.cronometro = null;
-    // Sem o contexto o three se refaz com as funções que achar: elas têm de ser as dele.
-    const perdeu = (): void => {
-      this.erro ??= 'contexto perdido';
-      this.parar();
+    // Sem o contexto, ou com a tela de outro tamanho, nascem alvos novos: as funções têm de ser as de verdade.
+    // Na captura, antes de o jogo refazer os dele.
+    const ouvir = (onde: EventTarget, evento: string, motivo: string): (() => void) => {
+      const sair = (): void => {
+        this.erro ??= motivo;
+        this.parar();
+      };
+      onde.addEventListener(evento, sair, { capture: true });
+      return () => onde.removeEventListener(evento, sair, { capture: true });
     };
-    gl.canvas.addEventListener('webglcontextlost', perdeu);
+    const calar = [ouvir(gl.canvas, 'webglcontextlost', 'contexto perdido'), ouvir(window, 'resize', 'a tela mudou'), ouvir(window, 'orientationchange', 'a tela mudou')];
     this.soltarParado = () => {
       pipeline.cronometro = cronometro;
-      gl.canvas.removeEventListener('webglcontextlost', perdeu);
+      for (const c of calar) c();
     };
     this.ligarEtapas();
     this.fila = [
@@ -197,16 +202,19 @@ export class MedidaCpu {
     ];
   }
 
-  /** `true`: o quadro da tela foi da medida, e o jogo não anda. */
+  /**
+   * `true`: o quadro da tela foi da medida, e o jogo não anda. Um erro sai daqui com tudo devolvido, mas quem
+   * chama não segue desenhando a mesma página: o three não desempilha o desenho que parou no meio.
+   */
   quadro(): boolean {
     const passo = this.fila.shift();
     if (!passo) return false;
     try {
       passo();
     } catch (e) {
-      console.error('CPU DO DESENHO: erro, jogo restaurado', e);
       this.erro = e instanceof Error ? e.message : String(e);
       this.parar();
+      throw e;
     }
     if (!this.fila.length) this.parar();
     return true;

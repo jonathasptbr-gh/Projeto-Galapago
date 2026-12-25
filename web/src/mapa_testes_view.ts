@@ -342,7 +342,13 @@ export class MapaTestes {
 
   /** Começo do quadro: `true` se ele é da medida da CPU do desenho (jogo parado). */
   quadroDaCpu(): boolean {
-    return !this.acabou && this.ctx.cpu.quadro();
+    if (this.acabou) return false;
+    try {
+      return this.ctx.cpu.quadro();
+    } catch (e) {
+      this.falhou(e);
+      return true;
+    }
   }
 
   /** Começo de cada quadro do jogo (fora do TESTE DE GPU), com o intervalo desde o anterior. */
@@ -364,9 +370,14 @@ export class MapaTestes {
       else this.quadroEtapas(agora, this.fase, p);
       this.mostrar(agora);
     } catch (e) {
-      console.error('MAPA DE TESTES: erro', e);
-      this.terminar(`erro: ${e instanceof Error ? e.message : String(e)}`);
+      this.falhou(e);
     }
+  }
+
+  /** Um erro acaba o roteiro: o que se mediu fica, e a página recarrega na volta. */
+  private falhou(e: unknown): void {
+    console.error('MAPA DE TESTES: erro', e);
+    this.terminar(`erro: ${e instanceof Error ? e.message : String(e)}`);
   }
 
   private entrar(i: number, agora: number): void {
@@ -655,7 +666,7 @@ export class MapaTestes {
         corrida: this.corrida,
         medidas,
         gpu: etapas,
-        metodo: 'potencial = 1000 / o maior entre a CPU (trabalho do quadro) e a GPU (rajada: o tempo de 5 desenhos seguidos menos o de 1, por desenho a mais, com a sombra refeita na fração sombra_refeita, contada no jogo), posto de acordo com o FPS da tela (contradiz; medido_fps é o cru); latencia_gpu_ms = um desenho sozinho até ler 1 pixel; quadro = intervalo entre quadros do jogo andando, sem a chegada nem o aquecimento; custo = o pior quadro, com a sombra; gpu = TESTE DE GPU na estação, dif_ms = referência − etapa, com a sombra refeita em todo quadro (o de sombra é um redesenho, e o que projeta sombra traz a parte dele num redesenho); carga_ms = um desenho de uma carga fixa, sempre a mesma, no instante da medida: relogio = carga_plena_ms (a segunda menor da rodada) / carga_ms; corrigido = o potencial com a GPU no relógio pleno; gpu_em_cargas = gpu_ms / carga_ms, o número para comparar duas rodadas; ref_plena_ms = a referência do TESTE DE GPU no relógio pleno, e o ms de mais_caras é a % da etapa sobre ela (cru_ms é o medido); não corrige a CPU, e a parte que espera pela memória sai otimista com o relógio baixo; cpu_desenho = a CPU de um desenho: jogo = no jogo andando, as etapas somando render_ms; os outros são o mesmo quadro parado, com a sombra refeita: no_ritmo = um por quadro da tela, seguidos = sem pausa, vazio_* = com o GL sem fazer nada (só o nosso JS e o do three); relogio_x e relogio_js_x = no ritmo / seguidos; gl_*_ms = o que o driver e a espera pela fila somam ao JS; chamadas_gl = por quadro, com cada chamada cronometrada (isso encarece o quadro): longas passam de 0,5 ms',
+        metodo: 'potencial = 1000 / o maior entre a CPU (trabalho do quadro) e a GPU (rajada: o tempo de 5 desenhos seguidos menos o de 1, por desenho a mais, com a sombra refeita na fração sombra_refeita, contada no jogo), posto de acordo com o FPS da tela (contradiz; medido_fps é o cru); latencia_gpu_ms = um desenho sozinho até ler 1 pixel; quadro = intervalo entre quadros do jogo andando, sem a chegada nem o aquecimento; custo = o pior quadro, com a sombra; gpu = TESTE DE GPU na estação, dif_ms = referência − etapa, com a sombra refeita em todo quadro (o de sombra é um redesenho, e o que projeta sombra traz a parte dele num redesenho); carga_ms = um desenho de uma carga fixa, sempre a mesma, no instante da medida: relogio = carga_plena_ms (a segunda menor da rodada) / carga_ms; corrigido = o potencial com a GPU no relógio pleno; gpu_em_cargas = gpu_ms / carga_ms, o número para comparar duas rodadas; ref_plena_ms = a referência do TESTE DE GPU no relógio pleno, e o ms de mais_caras é a % da etapa sobre ela (cru_ms é o medido); não corrige a CPU, e a parte que espera pela memória sai otimista com o relógio baixo; cpu_desenho = a CPU de um desenho: jogo = no jogo andando, as etapas somando render_ms; os outros são o mesmo quadro parado, com a sombra refeita: no_ritmo = um por quadro da tela, seguidos = sem pausa, vazio_* = com o GL sem fazer nada (só o nosso JS e o do three); relogio_x e relogio_js_x = no ritmo / seguidos; gl_*_ms = o que o driver e a espera pela fila somam ao JS (vale o gl_seguidos_ms: no ritmo da tela, o GL vazio alivia a CPU, o relógio pode baixar e a diferença sai menor); chamadas_gl = por quadro, com cada chamada cronometrada (isso encarece o quadro): longas passam de 0,5 ms',
         estacoes: this.cfg.estacoes,
         registro: this.registro(),
       },

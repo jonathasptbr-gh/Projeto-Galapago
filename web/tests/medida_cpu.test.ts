@@ -5,8 +5,8 @@ import type { Pipeline } from '../src/render';
 
 /** Um desenho de mentira na ordem do three, em que cada parte leva um tempo diferente. */
 let t = 0;
-beforeEach(() => { t = 0; vi.spyOn(performance, 'now').mockImplementation(() => t); });
-afterEach(() => { vi.restoreAllMocks(); });
+beforeEach(() => { t = 0; vi.stubGlobal('window', new EventTarget()); vi.spyOn(performance, 'now').mockImplementation(() => t); });
+afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 const leva = (ms: number) => (): void => { t += ms; };
 
 function jogo() {
@@ -93,16 +93,31 @@ it('o quadro parado: um passo por quadro da tela, os regimes certos e tudo de vo
   expect([cache, fundo]).toEqual([[], []]);
 });
 
-it('parada no meio ou com o contexto perdido, volta tudo e não anda mais', () => {
-  for (const parar of ['cancelar', 'contexto']) {
+it('parada no meio, sem o contexto ou com a tela girada, volta tudo e não anda mais', () => {
+  for (const parar of ['cancelar', 'contexto perdido', 'resize', 'orientationchange']) {
     const { medida, ouvintes, cache, conta, intacto } = jogo();
     medida.comecar({ ritmo: 1, longas: 1, grupos: 1, seguidos: 1 });
     while (!medida.resultado().passou_no_vazio) medida.quadro();
     medida.quadro();
     expect(conta.vazios).toBe(1);
     if (parar === 'cancelar') medida.parar();
-    else ouvintes.get('webglcontextlost')!();
+    else if (parar === 'contexto perdido') ouvintes.get('webglcontextlost')!();
+    else window.dispatchEvent(new Event(parar));
     intacto();
-    expect([medida.quadro(), cache.length, medida.resultado().erro]).toEqual([false, 0, parar === 'cancelar' ? null : 'contexto perdido']);
+    expect([medida.quadro(), cache.length, medida.resultado().erro]).toEqual([false, 0, parar === 'cancelar' ? null : parar === 'contexto perdido' ? parar : 'a tela mudou']);
+    // Solta, não ouve mais: a tela que gira depois não é erro da medida.
+    medida.zerar();
+    window.dispatchEvent(new Event('resize'));
+    expect(medida.resultado().erro).toBeNull();
   }
+});
+
+it('com erro no meio de um desenho, devolve tudo e passa o erro adiante: o mapa acaba ali', () => {
+  const { medida, pipeline, intacto } = jogo();
+  medida.comecar({ ritmo: 1, longas: 1, grupos: 1, seguidos: 1 });
+  while (!medida.resultado().passou_no_vazio) medida.quadro();
+  pipeline.render = () => { throw new Error('de propósito'); };
+  expect(() => medida.quadro()).toThrow('de propósito');
+  intacto();
+  expect([medida.quadro(), medida.resultado().erro]).toEqual([false, 'de propósito']);
 });
