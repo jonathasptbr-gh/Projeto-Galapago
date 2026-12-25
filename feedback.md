@@ -2,7 +2,7 @@
 
 Caderno do chat de FEEDBACK. Só no ramo `claude/feedback`; nunca entra no `main`.
 Tipos: bug (quebra leitura ou função), retoque (gosto ou acabamento), ideia (coisa nova).
-Próximo número: F10.
+Próximo número: F11.
 Na gerência (Estacionamento): F1 e F2 = R49; F3 = R50; F4 = R51; F5 = R52; F6 = R53; F7 = R54; F8 = R55.
 
 ## Itens
@@ -41,3 +41,6 @@ Foto no contêiner: /root/.claude/uploads/746227b0-1593-515c-881a-eac5a62e9bc4/3
 ### F9 · 2026-12-25 · retoque · vento visível · novo
 "Os ventos, de tempestades e afins, possuem dois modelos distintos, os mais parecidos com uma névoa e um que parece uma linha. Vamos remover a linha, e deixar ligeiramente mais transparente ainda a névoa."
 Complemento (mesmo dia): "Isso vale também para os ventos do pulo, que devem ser apenas a versão de névoa mais transparente."
+
+### F10 · 2026-12-25 · retoque · folhas levadas pelo vento · novo
+"As folhas que são levadas pelo vento ambiente, de ventanias e temporais, estão sendo levadas em ondas, como uma linha empurrada, mas elas devem ser mais dispersas e de velocidades e posições diferentes no trajeto, sem uma ordem visual além da direção em que estão indo seguindo o vento."
