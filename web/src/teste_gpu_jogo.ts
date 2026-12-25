@@ -144,7 +144,7 @@ const CHAVES_OTIM = [
   'blocosSombra', 'cacheSombra', 'encaixeTexel', 'tesouraSombra', 'corteNaTesoura', 'contornoSombra', 'sombraIndexada', 'recorteFloraTela',
   'caixaSombraPelaTela', 'sombraD16', 'sombraFragmentoVazio', 'prepasseCartoes',
   'prepasseCopasT3', 'sombraPresaAoMundo', 'laminaMinima', 'cartaoAjustado', 'ordemOpacos', 'nitidezFinal',
-  'mediumpFragmento', 'sombraJunco', 'copaVentoNoVertice', 'copaSombraCincoAmostras', 'campoVentoArvores',
+  'mediumpFragmento', 'sombraJunco', 'copaVentoNoVertice', 'copaSombraCincoAmostras', 'copaSombraCincoEmTudo', 'campoVentoArvores',
 ] as const;
 
 /** Esconde os objetos da cena que `filtro` aceita; o desfazer devolve o `visible` de cada um. */
@@ -565,6 +565,12 @@ export function etapasDoJogo(ctx: ContextoTesteGpu): EtapaGpu[] {
       id: 'copas-sombra-1-amostra',
       rotulo: 'copas recebendo a sombra com 1 amostra (AC14)',
       aplicar: () => trocarOtim({ copaSombraCincoAmostras: false }),
+    },
+    {
+      // DS1: 2 amostras, e as outras 3 só na borda da sombra. Negativo = quanto isso pouparia.
+      id: 'copas-sombra-so-na-borda',
+      rotulo: 'copas recebendo a sombra com 5 amostras só na borda (DS1)',
+      aplicar: () => trocarOtim({ copaSombraCincoEmTudo: false }),
     },
     {
       // AC8: o bloco DESLIGA a ordem dos opacos (volta a ordem do three:

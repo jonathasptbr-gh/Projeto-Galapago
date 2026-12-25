@@ -64,8 +64,10 @@ describe('MAPA DE TESTES: os dados e o roteiro', () => {
       for (const e of ['agua-reflexo-ceu', 'agua-raio']) expect(g.etapas).not.toContain(e);
     }
     for (const v of Object.values(cfg.versoes)) for (const g of v.gpu) expect(g.etapas).not.toContain('vis-grama-recorte');
+    // DS1: a borda da sombra na copa, na frente para o teto não as deixar de fora.
+    expect(de('outono').etapas.slice(0, 2)).toEqual(['copas-sombra-1-amostra', 'copas-sombra-so-na-borda']);
     for (const p of passos) expect(p.etapas).not.toContain('rochas');
-    expect(opcoesDaGpu(de('outono'))).toEqual({ tetoMs: 40_000, cargas: 8, intercalado: { ...INTERCALADO_PADRAO, blocos: 32 } });
+    expect(opcoesDaGpu(de('outono'))).toEqual({ tetoMs: 45_000, cargas: 8, intercalado: { ...INTERCALADO_PADRAO, blocos: 32 } });
     expect(opcoesDaGpu(de('lago'))).toEqual({ tetoMs: 26_000, cargas: 8, intercalado: INTERCALADO_PADRAO });
     const torto = structuredClone(cfg);
     torto.versoes.completo.gpu[0].blocos = 30;
@@ -79,7 +81,8 @@ describe('MAPA DE TESTES: os dados e o roteiro', () => {
   it('dura até ~9 min o completo e ~2 min o rápido', () => {
     // No aparelho sai ~35 s acima da conta. 18 s são do espelho de plantas, enquanto o estudo `reflexo-agua` está aberto.
     // 21 s são da CPU do desenho (`medida_cpu`), 1,5 s por estação: a medida nova não pode passar de 30.
-    expect(duracaoPrevista(cfg, 'completo')).toBeLessThanOrEqual(505 + 18 + 21);
+    // 5 s são da borda da sombra na copa, até o operador decidir a DS1.
+    expect(duracaoPrevista(cfg, 'completo')).toBeLessThanOrEqual(505 + 18 + 21 + 5);
     expect(duracaoPrevista(cfg, 'completo')).toBeGreaterThan(300);
     expect(duracaoPrevista(cfg, 'rapido')).toBeLessThanOrEqual(140 + 6);
     // A primeira descansa antes de medir: o aparelho acabou de abrir o mundo.
@@ -139,6 +142,8 @@ describe('MAPA DE TESTES: as contas', () => {
       { estacao: 'y', etapas: [e('grama', 6), e('agua-luz', 4)] },
     ]);
     expect(r.map((x) => [x.id, x.estacao, x.ms])).toEqual([['agua', 'x', 9], ['grama', 'y', 6], ['agua-luz', 'y', 4]]);
+    // DS1: as leituras da sombra na copa são parte dela.
+    expect(maisCaras([{ estacao: 'x', etapas: [e('copas', 5), e('copas-sombra-1-amostra', 2), e('copas-sombra-so-na-borda', 1)] }]).map((x) => x.id)).toEqual(['copas']);
     // A sombra vale pela fração dos quadros em que o jogo a refaz.
     expect(maisCaras([{ estacao: 'x', sombra_refeita: 0.5, etapas: [e('sombra', 8), e('grama', 5)] }]).map((x) => [x.id, x.ms, x.por_redesenho_ms])).toEqual([['grama', 5, undefined], ['sombra', 4, 8]]);
     expect(maisCaras([{ estacao: 'x', etapas: Array.from({ length: 9 }, (_, i) => e(`e${i}`, i + 1)) }])).toHaveLength(5);

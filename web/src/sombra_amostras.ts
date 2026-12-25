@@ -12,3 +12,16 @@ const SOMBRA_5_AMOSTRAS = /shadow = \(\s*texture\( shadowMap, vec3\( shadowCoord
 export const SOMBRA_UMA_AMOSTRA = SOMBRA_5_AMOSTRAS.test(THREE.ShaderChunk.shadowmap_pars_fragment)
   ? THREE.ShaderChunk.shadowmap_pars_fragment.replace(SOMBRA_5_AMOSTRAS, 'shadow = texture( shadowMap, shadowCoord.xyz );')
   : '#include <shadowmap_pars_fragment>';
+
+/** A amostra `i` do disco do three (a de `SOMBRA_5_AMOSTRAS`). */
+const amostra = (i: number): string => `texture( shadowMap, vec3( shadowCoord.xy + vogelDiskSample( ${i}, 5, phi ) * radius, shadowCoord.z ) )`;
+/**
+ * DS1 [medição]: duas amostras do mesmo disco, as mais de fora; se as duas dizem
+ * tudo aceso ou tudo na sombra, bastam. Senão é borda: entram as outras três, e
+ * a conta é a de hoje. Só a etapa `copas-sombra-so-na-borda` a usa.
+ */
+export const SOMBRA_SO_NA_BORDA = SOMBRA_5_AMOSTRAS.test(THREE.ShaderChunk.shadowmap_pars_fragment)
+  ? THREE.ShaderChunk.shadowmap_pars_fragment.replace(SOMBRA_5_AMOSTRAS, `shadow = ${amostra(3)} + ${amostra(4)};
+				if ( shadow > 0.0 && shadow < 2.0 ) shadow = ( shadow + ${amostra(0)} + ${amostra(1)} + ${amostra(2)} ) * 0.2;
+				else shadow *= 0.5;`)
+  : '#include <shadowmap_pars_fragment>';

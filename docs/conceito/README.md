@@ -50,7 +50,7 @@ Cada linha já tem o seu item no [roadmap](../ROADMAP.md) (coluna *item*), que d
 | R59 | — | **taboa do tamanho dos juncos** (operador): hoje é desproporcional a eles; deve ter a mesma proporção, só um pouco mais alta, para se destacar levemente | flora |
 | R60 | — | **taboa que dobra de forma física** (operador): no esbarrão do animal ela se distorce, e o detalhe da ponta fica muito ruim; deve se afastar inteira, sem distorção. Ver junto a R53 | flora |
 | R38 | — | cavernas, tocas e túneis simples no relevo novo, importantes para a narrativa e para vários elementos de interação; pedem conceito próprio | relevo, mundo, conceito |
-| DS1 | 22 | sombra da copa com 1 amostra em vez de 5 (etapa `copas-sombra-1-amostra`): 0,5–1,5 ms estimados, borda da sombra um pouco mais dura | desempenho, item 22 |
+| DS1 | 22 | borda da sombra na copa: 5 amostras (hoje), 1 (`copas-sombra-1-amostra`: 0,5–1,5 ms estimados, borda mais dura) ou 5 só na borda (`copas-sombra-so-na-borda`). As duas etapas estão no outono do MAPA DE TESTES; o operador decide com o tempo do aparelho | desempenho, item 22 |
 | DS2 | 22 | com o sol baixo a sombra é redesenhada em todo quadro (`SOL_BAIXO`); reaproveitá-la pouparia até ~14 ms ao amanhecer e ao entardecer, estimados | desempenho, item 22 |
 | DS3 | 22 | tronco simplificado no zoom afastado: tronco e galho são 40–55 % dos triângulos da árvore; a etapa `troncos` mede o teto | desempenho, item 22 |
 | DS4 | 22 | um desenho por espécie na janela, juntando os trechos; prioridade baixa: no aparelho, lugar com o dobro de chamadas gasta quase a mesma CPU | desempenho, item 22 |

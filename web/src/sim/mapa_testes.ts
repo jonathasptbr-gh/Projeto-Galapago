@@ -205,7 +205,7 @@ export function doPiorAoMelhor<T extends { quadro: ResumoMapa | null; potencial:
 export const PARTE_DE: Readonly<Record<string, string>> = {
   'agua-luz': 'agua', 'agua-sem-pocas': 'agua', 'agua-reflexo-ceu': 'agua', 'agua-contato': 'agua', 'agua-movimento': 'agua',
   'agua-sem-refracao': 'agua', 'agua-copia': 'agua', 'agua-raio': 'agua', 'chao-sem-musgo': 'chao', 'chao-sem-neve': 'chao', 'chao-sem-lama': 'chao', 'chao-sem-folhas': 'chao', 'chao-sem-pedra': 'chao', 'chao-sem-beira': 'chao',
-  'vis-grama-recorte': 'grama', 'vis-sombra-sem-plantas': 'sombra',
+  'vis-grama-recorte': 'grama', 'vis-sombra-sem-plantas': 'sombra', 'copas-sombra-1-amostra': 'copas', 'copas-sombra-so-na-borda': 'copas',
   formacoes: 'rochas', 'sub-bosque-fl1': 'plantas', 'copas-fora-da-sombra': 'copas',
 };
 /** Etapas que não tiram um pedaço da cena (trocam a câmera ou o reflexo): fora da mesma lista. */

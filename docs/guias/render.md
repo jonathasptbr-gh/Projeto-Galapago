@@ -129,7 +129,7 @@ O mapa da ALTA tem a densidade de 4096 (regra do operador). **A caixa** ([`caixa
 - **Gêmea indexada** (`sombraIndexada`): a flora vem em triângulos soltos; no passe entra uma cópia com índice, só com os atributos que o programa lê. O passe lê a lista por chunk (`tipoProjetor`; `blocoSombra` e `sombraDinamica` se marcam antes de entrar na cena) e desenha em ordem de material.
 - **Copa simples** ([`copa_sombra_simples.ts`](../../web/src/copa_sombra_simples.ts)): um cartão de ramo em cada `RAMOS_POR_CARTAO`, maior e puxado para o centro, com o mesmo recorte do atlas. Miolo e cortinas do salgueiro ficam inteiros. Fixa e aprovada: a sombra continua rendada.
 - Com sol ou sombra em intensidade 0 e os feixes sem ler o mapa, o passe inteiro é pulado.
-- Quantas amostras cada material lê está em `sombra_amostras.ts`: a grama lê uma (o comparador já filtra 2×2); o resto, as 5 do PCF.
+- Quantas amostras cada material lê está em `sombra_amostras.ts`: a grama, as folhas e as pedras do chão leem uma (o comparador já filtra 2×2); o resto, as 5 do PCF.
 
 **Mapa guardado** (`cacheSombra`, [`sombra_cache.ts`](../../web/src/sombra_cache.ts)): o mapa sem o lobo fica guardado e só o retângulo dele se redesenha (o remendo).
 
