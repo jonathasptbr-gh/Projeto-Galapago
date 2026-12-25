@@ -1841,8 +1841,8 @@ const aguaMicro = consultasComSelos({
   },
   cheia: () => agua?.sobeCheia ?? 0,
 }, () => edicoesRelevo, () => craterasAtuais(edicoesRelevo));
-/** DO1: os bichos e as plantas novos esperam as bacias que o Worker manda com a janela. */
-const esperaBacias = new EsperaBacias();
+/** DO1: os bichos e as plantas novos esperam as bacias que o Worker manda com a janela e, perto do maciço, as formas da montanha. */
+const esperaBacias = new EsperaBacias(() => planoNoWorker !== null);
 /** LC5: o ponto é relva de uma clareira da mata? */
 const relvaDaMata = (x: number, z: number): boolean => !!mapaJanela && naClareira(x, z, mapaJanela.semente);
 const mundoMicro: MundoMicroView = {

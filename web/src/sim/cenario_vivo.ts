@@ -430,9 +430,9 @@ export class CenarioVivo {
     return true;
   }
 
-  /** AC19: só as manchas (a abertura as monta atrás da tela de carregamento; o `refazer` seguinte as acha prontas). */
+  /** AC19: só as manchas (a abertura as monta atrás da tela de carregamento; o `refazer` seguinte as acha prontas). DS23: se o entorno não chegou, ficam para ele. */
   prepararManchas(x: number, z: number, m: MundoCena, posicao: number): void {
-    this.refazerManchas(x, z, m, posicao);
+    if (entornoPronto(m, { x, z }, this.defs.manchas.raio_m)) this.refazerManchas(x, z, m, posicao);
   }
 
   /** DS18: o relevo mudou, e a água leva um tempo para encher ou secar: as manchas são revistas até ela assentar. */
