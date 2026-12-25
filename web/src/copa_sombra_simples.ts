@@ -6,8 +6,8 @@ import { aoMorrer, ehInstancia, soltarGeometria } from './sombra_indexada';
 /*
  * AC15 — COPA SIMPLIFICADA SÓ NO MAPA DE SOMBRA (aprovada no TG2; fixa desde o RT2, sem chave).
  *
- * O TESTE DE GPU da 0.1.159 mediu que a copa T3 no mapa de sombra custa ~5 ms
- * (etapa `copas-fora-da-sombra`), quase tudo vértice: o mapa roda o vértice de
+ * O TESTE DE GPU da 0.1.159 mediu que a copa T3 no mapa de sombra custa ~5 ms,
+ * boa parte no vértice: o mapa roda o vértice de
  * cada cartão de novo para o sol. Aqui o passe de sombra desenha a copa com
  * MENOS cartões, e a cor da copa na tela fica a mesma (a troca só existe dentro
  * do passe, como a gêmea indexada do lote 6).
@@ -30,6 +30,33 @@ export const RAMOS_POR_CARTAO = 3;
 /** O lado do ramo que fica cresce `RAMOS_POR_CARTAO^EXPOENTE` (0,5 manteria a área somada; 0,4 compensa o que deixa de se sobrepor). */
 export const EXPOENTE_ESCALA = 0.4;
 export const ESCALA = RAMOS_POR_CARTAO ** EXPOENTE_ESCALA;
+
+/** Quanto o z do centro do ramo desce em `aT3.z`: fica sempre negativo, e o billboard (z > 0) não se confunde. */
+export const Z_DO_RAMO = 8;
+
+/**
+ * DS38: o circuncentro do ramo cujos três vértices são os últimos de `out`, a
+ * partir de cada um deles, em `aT3.xyz` (z menos `Z_DO_RAMO`; o asset deixa os
+ * três em zero). Os três vértices ficam à mesma distância dele e decidem juntos
+ * no `CORTE_NO_VERTICE`. Ramo degenerado fica com zero: nunca é cortado.
+ */
+function guardarCentro(out: MalhaT3): void {
+  const i = out.c.length - 3;
+  const p = (k: number, e: number): number => out.v[(i + k) * 3 + e];
+  const u = [0, 1, 2].map((e) => p(1, e) - p(0, e)), w = [0, 1, 2].map((e) => p(2, e) - p(0, e));
+  const uu = u[0] * u[0] + u[1] * u[1] + u[2] * u[2], ww = w[0] * w[0] + w[1] * w[1] + w[2] * w[2];
+  const uw = u[0] * w[0] + u[1] * w[1] + u[2] * w[2], det = 2 * (uu * ww - uw * uw);
+  if (!(det > 1e-9)) return;
+  const a = (ww * (uu - uw)) / det, b = (uu * (ww - uw)) / det;
+  const centro = [0, 1, 2].map((e) => p(0, e) + a * u[e] + b * w[e]);
+  const daqui = [0, 1, 2].map((k) => centro.map((c, e) => c - p(k, e)));
+  for (let k = 0; k < 3; k++) {
+    const o = (i + k) * 4;
+    out.b[o] = daqui[k][0];
+    out.b[o + 1] = daqui[k][1];
+    out.b[o + 2] = daqui[k][2] - Z_DO_RAMO;
+  }
+}
 
 /**
  * A copa simplificada da sombra (pura: testada). `null` sem a grade do atlas
@@ -80,6 +107,7 @@ export function simplificarCopaDaSombra(m: MalhaT3, grade: GradeT3 | null): Malh
       const i = t + k;
       copiarVertice(out, pOut, m, i, nx + (m.v[i * 3] - mx) * ESCALA, ny + (m.v[i * 3 + 1] - my) * ESCALA, nz + (m.v[i * 3 + 2] - mz) * ESCALA);
     }
+    guardarCentro(out);
     out.tri++;
     t += 3;
   }

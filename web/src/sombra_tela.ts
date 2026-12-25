@@ -6,7 +6,7 @@ import { novoTipo, percorrerTipo } from './percurso_cena';
 import { GradeDoChao, alturaDaMalha, comecarAlturas, quedaDaCaixa } from './sombra_altura';
 import { podeFazerSombra } from './sombra_chao';
 import {
-  type Contorno, FOLGA_CONTORNO_U, QUADROS_DO_SOL, cabeNoContorno, contornoDosPontos, cortarInstancias, foraDoContorno, novoContorno,
+  type Contorno, FOLGA_CONTORNO_U, QUADROS_DO_SOL, cabeNoContorno, contornoDosPontos, cortarInstancias, foraDoContorno, levarContornoAoVertice, novoContorno,
 } from './sombra_contorno';
 import { tirarFolhaCaida } from './folha_caida';
 import { encaixarSombraNoTexel } from './sombra_encaixe';
@@ -556,7 +556,7 @@ function esferaDeMundo(malha: THREE.Mesh): boolean {
  * cobrem o que o vértice de profundidade abre (billboard da copa T3, curva):
  * é a mesma esfera em que o corte da vista confia.
  */
-const FOLGA_ESFERA_TESOURA = 0.5;
+export const FOLGA_ESFERA_TESOURA = 0.5;
 
 /** AC2: o cache fica preso ao mundo? (pede a tesoura e o corte por ela: sem o corte da vista, é o retângulo que corta.) */
 function presaAoMundo(): boolean {
@@ -886,6 +886,8 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
   const originalComGemeas = (luzes: THREE.Light[], cena: THREE.Scene, camera: THREE.Camera): void => {
     simples = 0;
     _fila.length = 0;
+    // DS38: `_ex`, `_ey` e `_pLuz` ainda são os da vista que fez o contorno.
+    levarContornoAoVertice(corte.contorno, _ex, _ey, _pLuz);
     // Dentro do `try` desde a primeira troca: um erro no meio não deixa malha com a contagem cortada.
     try {
       for (const { o, dinamico, pai } of lista) {

@@ -71,8 +71,8 @@ describe('DS17 — a refração e a cópia da cena', () => {
   });
 });
 
-describe('EP1 — a etapa que tira tronco, sub-bosque e rocha da sombra', () => {
-  it('tira só eles, e devolve quem projetava e quem não projetava', () => {
+describe('DS38 — a etapa que tira as copas da sombra', () => {
+  it('tira só elas, e devolve quem projetava e quem não projetava', () => {
     const cena = new THREE.Scene(), malha = (name: string, tipo?: string, projeta = true) => {
       const m = new THREE.Mesh();
       m.name = name;
@@ -81,11 +81,11 @@ describe('EP1 — a etapa que tira tronco, sub-bosque e rocha da sombra', () => 
       cena.add(m);
       return m;
     };
-    const saem = [malha('flora:Troncos_Mata_0', 'tronco'), malha('flora:Samambaia_0'), malha('flora:Rochas_1', 'rocha')];
-    const ficam = ['flora:Folhas_Mata_0', 'sombra-moita-beira', 'pedra-chao:0', 'terreno_gerado', 'lobo'].map((n) => malha(n));
-    const semSombra = malha('flora:Rochas_2', 'rocha', false);
+    const saem = [malha('flora:Folhas_Mata_0'), malha('flora:Folhas_Salgueiro_0')];
+    const ficam = ['flora:Troncos_Mata_0', 'flora:Samambaia_0', 'flora:Rochas_1', 'sombra-moita-beira', 'pedra-chao:0', 'terreno_gerado', 'lobo'].map((n) => malha(n));
+    const semSombra = malha('flora:Folhas_Mata_1', undefined, false);
     const projeta = () => [saem, ficam, [semSombra]].map((l) => l.map((o) => o.castShadow));
-    const antes = projeta(), desfazer = etapa('sombra-troncos', cena).aplicar();
+    const antes = projeta(), desfazer = etapa('sombra-copas', cena).aplicar();
     expect(projeta()).toEqual([saem.map(() => false), ficam.map(() => true), [false]]);
     expect([...saem, ...ficam].every((o) => o.visible)).toBe(true);
     desfazer();

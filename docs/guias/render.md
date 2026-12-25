@@ -124,7 +124,7 @@ O mapa da ALTA tem a densidade de 4096 (regra do operador). **A caixa** ([`caixa
 - **Chão** ([`sombra_chao.ts`](../../web/src/sombra_chao.ts)): o passe desenha o avesso do chão, então o chunk sem nenhum triângulo de costas para o sol não grava nada e sai; conta o maior declive em 32 rumos contra o sol do redesenho, com 2° de folga.
 - **Tesoura** (`tesouraSombra`, `corteNaTesoura`): o passe limpa o mapa inteiro e desenha só no retângulo que a vista pode ler; a malha inteira fora dele sai.
 - **Contorno** ([`sombra_contorno.ts`](../../web/src/sombra_contorno.ts), `contornoSombra`): a vista lê um polígono com cerca de metade desse retângulo. Ele vira até 6 planos paralelos à luz, e a malha ou a instância que não o alcança sai. A malha junta (moitas da beira, pedras da água) vai em fatias ([`sombra_faixa.ts`](../../web/src/sombra_faixa.ts)).
-  - Vale no mapa guardado e, sem folga, no passe sem ele. Fora do contorno o mapa fica incompleto: quem passar a ler a sombra de outro ponto de vista tem de alargá-lo.
+  - Vale no mapa guardado e, sem folga, no passe sem ele. Da copa que ele atravessa, sai no vértice cada cartão inteiro fora (`CORTE_NO_VERTICE`; a cortina do salgueiro fica). Fora do contorno o mapa fica incompleto: quem passar a ler a sombra de outro ponto de vista tem de alargá-lo.
 - **Blocos** (`blocosSombra`): cada 2×2 chunks tem, por malha de flora, pedra do chão, terreno e moita da beira ([`sombra_juntas.ts`](../../web/src/sombra_juntas.ts)), uma só de sombra, usada quando as chamadas poupadas pagam os triângulos a mais. O que muda se remonta depois do passe (`ORCAMENTO_MS`).
 - **Gêmea indexada** (`sombraIndexada`): a flora de triângulos soltos leva no passe uma cópia indexada do que o programa lê, sem a folha caída (`folha_caida.ts`; na tela também). O passe lê a lista por chunk (`tipoProjetor`; `blocoSombra` e `sombraDinamica` se marcam antes de entrar na cena).
 - **Copa simples** ([`copa_sombra_simples.ts`](../../web/src/copa_sombra_simples.ts)): um cartão de ramo em cada `RAMOS_POR_CARTAO`, maior e puxado para o centro, com o mesmo recorte do atlas. Miolo e cortinas do salgueiro ficam inteiros. Fixa e aprovada: a sombra continua rendada.
@@ -233,8 +233,7 @@ Arquivos: `matrizes_fixas.ts`
 O que foi medido ou estudado e recusado; o que depende do navegador ou do three diz o que faria rever.
 
 - **Sombra:** o mapa de 2048 e o de 3072 na ALTA e a forma opaca da copa foram recusados pelo operador no aparelho. Refazer o mapa a cada 2 quadros parado também saiu.
-- **Trocar o mapa de sombra soltando o antigo** aloca muita memória no meio da pinça e trava a GPU: por isso os dois ficam vivos.
-- **Mapa com a pose do foco:** mover a origem da profundidade a cada passo reamostra a borda da sombra das copas; preso ao mundo, ela para quieta.
+- **Trocar o mapa de sombra soltando o antigo** aloca muita memória no meio da pinça e trava a GPU: os dois ficam vivos. **Mapa com a pose do foco:** a cada passo reamostra a borda da sombra das copas; preso ao mundo, ela para quieta.
 - **Copa no contorno:** poupa área recortada, mas não mediu ganho no aparelho e quase dobra os triângulos das copas na tela e no pré-passe (a sombra usa a copa simples e não muda). Retirada.
 - **Cartão com mais vértices** (octógono, ramo de 5, tufo de 7): a área a mais poupada não paga o vértice. **Pré-passe sem `invariant`** abre furos pontilhados; vale só para folhagem recortada com fragmento caro.
 - **Pixel e filtros:** o alvo de 1/4 custa quase o mesmo que o de 1/3 (sombra, vértices e chamadas não caem) e perde o salgueiro. Kuwahara generalizado custou um quadro inteiro e apaga a chuva; alpha-to-coverage estraga o fundo da água.
@@ -242,6 +241,7 @@ O que foi medido ou estudado e recusado; o que depende do navegador ou do three 
 - **Ampliar com EASU:** exigiria o passe final na resolução da tela e não ganhou do RCAS.
 - **Nada de "longe":** no zoom largo a câmera é ortográfica e, de perto, o véu corta o fundo; LOD por distância e cascata de sombra não poupam nada; o tamanho só muda com o zoom. Impostor de árvore perde vento, estação, queda, frutos e fogo.
 - **O que a copa cobre fica:** câmera inclinada e copa rendada mostram a grama, o sub-bosque e o tronco de baixo ([oficina](../../tools/flora/README.md#armadilhas-apagar-o-que-a-copa-esconde)).
+- **Malha grossa de tronco, sub-bosque e rocha só na sombra:** não se paga. Tirar tudo isso do mapa poupa menos de 1 ms por quadro no aparelho: no outono é mais da metade dos triângulos e um décimo da área. **Copa em tufos na sombra** muda a mancha no chão.
 - **Normal por derivada no tronco:** pouparia vértices, mas a normal por vértice também move a leitura da sombra (`normalBias`), a neve na casca (`vNeveUp`) e a curva da beira.
 - **WebGPU e TSL, não agora:** não barateiam a GPU, que é o limite, e pedem reescrever todo `onBeforeCompile` e o pós. Rever se o multi-draw-indirect chegar ao Chrome Android sem flag, ou se o three resolver a [queda de fps no celular](https://github.com/mrdoob/three.js/issues/30560).
 - **MSAA no alvo da cena:** no WebGL2 do Chrome resolve por blit, caro em GPU de ladrilhos. **Occlusion query e Hi-Z:** resposta quadros atrasada, e de cima quase nada tapa um chunk inteiro.

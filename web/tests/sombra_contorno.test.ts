@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { cabeNoContorno, contornoDosPontos, cortarInstancias, fechoConvexo, foraDoContorno, novoContorno, type Contorno } from '../src/sombra_contorno';
+import { cabeNoContorno, contornoDosPontos, cortarInstancias, fechoConvexo, foraDoContorno, levarContornoAoVertice, novoContorno, uContornoSombra, type Contorno } from '../src/sombra_contorno';
 import { Rng } from '../src/sim/rng';
 
 const criarRng = (semente: number): (() => number) => {
@@ -156,5 +156,43 @@ describe('corte das instâncias', () => {
     const outra = m.geometry.clone();
     outra.setAttribute('aCurta', new THREE.InstancedBufferAttribute(new Float32Array(3), 1));
     expect(cortarInstancias(m, outra, c)).toBeNull();
+  });
+});
+
+describe('DS38: o contorno no vértice da copa', () => {
+  /** A conta do `CORTE_NO_VERTICE`: o centro nos eixos da câmera da sombra. */
+  const foraNoVertice = (x: number, y: number, raio: number): boolean => {
+    const u = uContornoSombra.value;
+    for (let i = 0; i < 6; i++) if (u[i * 3] * x + u[i * 3 + 1] * y + u[i * 3 + 2] + raio < 0) return true;
+    return false;
+  };
+
+  it('responde como foraDoContorno, também longe da origem do mundo', () => {
+    const r = criarRng(21);
+    let fora = 0, dentro = 0;
+    for (let caso = 0; caso < 40; caso++) {
+      const [ex, ey] = luz(r), c = novoContorno(), longe = new THREE.Vector3((r() - 0.5) * 4000, 0, (r() - 0.5) * 4000);
+      const v = nuvem(r, 8, 24).map((x, i) => x + longe.getComponent(i % 3)), pos = longe.clone().add(new THREE.Vector3(3, 40, -7));
+      contornoDosPontos(v, 8, ex, ey, 0.1, 0.1, 1, c);
+      levarContornoAoVertice(c, ex, ey, pos);
+      for (let k = 0; k < 100; k++) {
+        const q = new THREE.Vector3(...(nuvem(r, 1, 60) as [number, number, number])).add(longe), raio = r() * 2, d = q.clone().sub(pos);
+        const x = d.dot(ex), y = d.dot(ey), espera = foraDoContorno(c, q, raio);
+        // A menos de um milésimo da borda o f32 pode decidir diferente: a folga do corte cobre.
+        if (foraDoContorno(c, q, raio + 1e-3) !== foraDoContorno(c, q, raio - 1e-3)) continue;
+        expect(foraNoVertice(x, y, raio)).toBe(espera);
+        if (espera) fora++; else dentro++;
+      }
+    }
+    expect(Math.min(fora, dentro)).toBeGreaterThan(200);
+  });
+
+  it('sem contorno, nada sai, mesmo depois de um passe com ele', () => {
+    const [ex, ey] = luz(criarRng(4)), c = novoContorno();
+    contornoDosPontos(nuvem(criarRng(5), 8), 8, ex, ey, 0, 0, 0, c);
+    levarContornoAoVertice(c, ex, ey, new THREE.Vector3());
+    expect(foraNoVertice(1e4, 1e4, 1)).toBe(true);
+    levarContornoAoVertice(null, ex, ey, new THREE.Vector3());
+    for (const q of [[1e4, 1e4], [-1e4, 0], [0, -1e4]]) expect(foraNoVertice(q[0], q[1], 0)).toBe(false);
   });
 });

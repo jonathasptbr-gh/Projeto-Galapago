@@ -144,9 +144,9 @@ describe('MAPA DE TESTES: as contas', () => {
     // A sombra vale pela fração dos quadros em que o jogo a refaz.
     expect(maisCaras([{ estacao: 'x', sombra_refeita: 0.5, etapas: [e('sombra', 8), e('grama', 5)] }]).map((x) => [x.id, x.ms, x.por_redesenho_ms])).toEqual([['grama', 5, undefined], ['sombra', 4, 8]]);
     expect(maisCaras([{ estacao: 'x', sombra_refeita: 0.25, etapas: [e('sombra-objetos', 8), e('sombra-lobo', 1)] }]).map((x) => [x.id, x.ms, x.por_redesenho_ms])).toEqual([['sombra-objetos', 2, 8], ['sombra-lobo', 1, undefined]]);
-    // Na lista, tronco, sub-bosque e rocha são pedaço do que projeta; sozinhos, também só pesam quando ela se refaz.
-    expect(maisCaras([{ estacao: 'x', sombra_refeita: 0.5, etapas: [e('sombra-objetos', 8), e('sombra-troncos', 4)] }]).map((x) => x.id)).toEqual(['sombra-objetos']);
-    expect(maisCaras([{ estacao: 'x', sombra_refeita: 0.5, etapas: [e('sombra-troncos', 4)] }]).map((x) => [x.id, x.ms, x.por_redesenho_ms])).toEqual([['sombra-troncos', 2, 4]]);
+    // Na lista, a copa é pedaço do que projeta; sozinha, também só pesa quando a sombra se refaz.
+    expect(maisCaras([{ estacao: 'x', sombra_refeita: 0.5, etapas: [e('sombra-objetos', 8), e('sombra-copas', 4)] }]).map((x) => x.id)).toEqual(['sombra-objetos']);
+    expect(maisCaras([{ estacao: 'x', sombra_refeita: 0.5, etapas: [e('sombra-copas', 4)] }]).map((x) => [x.id, x.ms, x.por_redesenho_ms])).toEqual([['sombra-copas', 2, 4]]);
     expect(maisCaras([{ estacao: 'x', etapas: Array.from({ length: 9 }, (_, i) => e(`e${i}`, i + 1)) }])).toHaveLength(5);
   });
 

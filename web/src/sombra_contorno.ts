@@ -15,6 +15,9 @@ import { ehInstancia } from './sombra_indexada';
  *
  * Preso ao mundo, o contorno vale enquanto a vista cabe nele; a folga em volta
  * (`FOLGA_CONTORNO_U`) só precisa durar até o sol pedir o próximo redesenho.
+ *
+ * DS38: da copa T3 que o contorno atravessa, sai também cada cartão inteiro fora
+ * dele, no vértice (`uContornoSombra`): o recorte por alfa é caro pela área.
  */
 
 /** Folga (u) em volta do que a vista lê, no mapa guardado. */
@@ -38,6 +41,25 @@ export interface Contorno {
 
 export function novoContorno(): Contorno {
   return { planos: new Float64Array(PLANOS * 4), margens: new Float64Array(PLANOS) };
+}
+
+/** O contorno do passe nos eixos da câmera da sombra: 6 × (nx, ny, d), lido pelo vértice da copa (`CORTE_NO_VERTICE`). Sem contorno, tudo dentro. */
+export const uContornoSombra = { value: new Float32Array(PLANOS * 3) };
+
+/** Leva `c` (`null`: sem corte) a `uContornoSombra`, na base da luz (`ex`, `ey`, posição). Perto da câmera os números são pequenos: em mundo, longe da origem, faltaria precisão. */
+export function levarContornoAoVertice(c: Contorno | null, ex: THREE.Vector3, ey: THREE.Vector3, luz: THREE.Vector3): void {
+  const u = uContornoSombra.value;
+  for (let i = 0; i < PLANOS; i++) {
+    if (c === null) {
+      u[i * 3] = u[i * 3 + 1] = 0;
+      u[i * 3 + 2] = 1;
+      continue;
+    }
+    const [x, y, z, d] = c.planos.subarray(i * 4, i * 4 + 4);
+    u[i * 3] = x * ex.x + y * ex.y + z * ex.z;
+    u[i * 3 + 1] = x * ey.x + y * ey.y + z * ey.z;
+    u[i * 3 + 2] = x * luz.x + y * luz.y + z * luz.z + d;
+  }
 }
 
 const _pts: [number, number][] = [];
