@@ -7,9 +7,9 @@ Lista única do que fazer, só com o vivo; é a tela do operador. O método est�
 - **Prioridade (operador, 24/12):** **só desempenho**, com exclusividade: a fila OT, até 6 sessões ao mesmo tempo se preciso. Os biomas e a ambientação já satisfazem: ali, só ajuste pontual.
 - **Primeira linha de chegada (operador, 25/12):** 60 de FPS potencial em todos os lugares do MAPA DE TESTES; depois a meta de folga, 90 e 75. **Objetivo final:** 60 reais o tempo todo, sem travada, e uns 100 de potencial em todos os lugares.
 - **Medido:** 60 reais nos 13 lugares do MAPA DE TESTES, sem quadro perdido parado; o pior no relógio cheio é a mata no outono, 70,5 de potencial.
-- **Em andamento:** cachoeira a prumo (R48), etapa 1 de 3, por decisão do operador: versão B, com C nos lugares apertados. **A observar na próxima rodada:** os engasgos da corrida (8 em 13 trocas, eram 2; no contêiner não se repetiram). **Espera o operador medir:** FPS REAL SEM LIMITE, em ⚙.
-- **A seguir:** espelho de plantas no jogo (operador, 25/12), quando a etapa 1 da cachoeira publicar (as duas mexem na água); saem juntos o passe do raio e a cópia da profundidade só do reflexo, `agua-riscos-textura` (descartada: ganho só na margem) e `agua-sem-riscos`. Depois, o resto da TV1.
-- **Depois do desempenho:** água da montanha (R47 e R48, por imagens, em etapas), escalada (ES1), B99 com LC5b, R46 e FC1. **E então, nesta ordem (operador):** barrancos com volume (RT8b), LC6, LC7, LC9 e LC12, LC17, LC13 a LC16, AC11b e AC9b.
+- **Em andamento:** espelho de plantas no jogo (operador, 25/12); saem juntos o passe do raio e a cópia da profundidade só do reflexo, `agua-riscos-textura` (descartada: ganho só na margem) e `agua-sem-riscos`. **Espera o operador medir:** FPS REAL SEM LIMITE, em ⚙.
+- **A seguir:** água brava (R48), etapa 2 (corredeira, versão C nos lugares apertados, som) e 3 (encaixe da água na rocha, no alto e nas pedras de baixo); o resto da TV1. **A observar na próxima rodada:** os engasgos da corrida (8 em 13 trocas, eram 2; no contêiner não se repetiram).
+- **Depois do desempenho:** nascentes da montanha (R47, por imagens, em etapas), escalada (ES1), B99 com LC5b, R46 e FC1. **E então, nesta ordem (operador):** barrancos com volume (RT8b), LC6, LC7, LC9 e LC12, LC17, LC13 a LC16, AC11b e AC9b.
 - **Varredura de prova**, uma vez, por volta de 2027-01-22, até US$ 50: as áreas que mais mudaram, revisadas por inteiro, com quem tente derrubar cada achado. Limpo: bem menos que 3 achados por mil linhas e nenhum tipo que o gate barra. Erro repetido: trocar a regra que falhou, não somar outra.
 - A gerência mantém **2 ou 3 sessões de trabalho** ao mesmo tempo, **até 6 na fase de desempenho**, em áreas separadas, no modelo mais leve que dê conta, e fecha as decisões antes de abrir (operador). Publicação em conjunto, uma ou duas por dia; conserto urgente sai na hora.
 
@@ -32,7 +32,7 @@ Os relatados pelo operador e os defeitos que as sessões acham; cada um sai da t
 | B104 | a lâmina de capim que a rajada solta no ar (`soltarGrama`) ainda usa a paleta crua da estação, sem mancha, mata nem luz do chão: a mesma falta que o B100 corrigiu no vento do pulo (`lugarDaPeca`) | vento visível | aberto |
 | B105 | na passagem, a dobra salta num quadro quando nasce uma amostra nova da passada (a cada 0,3 u): na grama alta e, por herança, na flor; flor quase na linha do corpo pode trocar de lado | passagem | a olhar no aparelho |
 | B106 | planta baixa da mata, de folhas pequenas, escuras e pontudas, sem galho nem haste que as segure: as folhas parecem soltas no ar, há bastante tempo (operador, com foto). Espécie a confirmar; suspeita: azevinho | flora | aberto, sem pressa |
-| B107 | lâmina d'água descolada do terreno, flutuando (operador, na 0.1.752): semente 262301052, corpo em (1572, 999), primavera, sem chuva. Repetir em ab0d9d2b, antes de a cachoeira mudar o mundo | água | aberto, depois da etapa 1 da cachoeira |
+| B107 | lâmina d'água descolada do terreno, flutuando (operador, na 0.1.752): semente 262301052, corpo em (1572, 999), primavera, sem chuva. Repetir em ab0d9d2b, antes de a cachoeira mudar o mundo | água | aberto, a repetir agora |
 
 ## Esqueleto — o jogo em versão crua (Agora)
 
