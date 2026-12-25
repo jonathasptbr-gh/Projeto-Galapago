@@ -2,7 +2,7 @@
 
 Caderno do chat de FEEDBACK. Só no ramo `claude/feedback`; nunca entra no `main`.
 Tipos: bug (quebra leitura ou função), retoque (gosto ou acabamento), ideia (coisa nova).
-Próximo número: F6.
+Próximo número: F7.
 
 ## Itens
 
@@ -24,3 +24,9 @@ Relacionado: ES1 (escalada).
 
 ### F5 · 2026-12-25 · retoque · som, andar na água · novo
 "Revisar também o som de andar na água, pois o som atual parece um som de passos, e não tanto um som de empurrando água, ou esbarrando na água continuamente. Talvez vale a pena juntar dois sons... Não sei dizer, apenas registre."
+
+### F6 · 2026-12-25 · retoque · planta, como dobra · novo
+"Essa planta onde o animal está, tanto sob o empurrão do animal, quanto sob o vento de pulo e etc.. deve se dobrar como a samambaias, de forma individual dos ramos e não apenas efeito de distorção como a grama e os outros"
+Foto: campo de grama com flores; o animal passa no meio de um grupo de hastes finas e altas, marrons, com folhas escuras e pontudas nas pontas (espécie não confirmada).
+Parecido, mas não é o mesmo pedido: B106 (planta de folhas escuras sem galho).
+Foto no contêiner: /root/.claude/uploads/746227b0-1593-515c-881a-eac5a62e9bc4/3e80a4b8-image.jpg
