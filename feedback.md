@@ -3,6 +3,7 @@
 Caderno do chat de FEEDBACK. Só no ramo `claude/feedback`; nunca entra no `main`.
 Tipos: bug (quebra leitura ou função), retoque (gosto ou acabamento), ideia (coisa nova).
 Próximo número: F13.
+Gerência atual: session_01D2cKobUz4CAJhB1owvu6ia. Ela informou em 2026-12-25 já ter recebido F11 e F12.
 Na gerência (Estacionamento): F1 e F2 = R49; F3 = R50; F4 = R51; F5 = R52; F6 = R53; F7 = R54; F8 = R55.
 
 ## Itens
@@ -45,8 +46,8 @@ Complemento (mesmo dia): "Isso vale também para os ventos do pulo, que devem se
 ### F10 · 2026-12-25 · retoque · folhas levadas pelo vento · repassado (2026-12-25)
 "As folhas que são levadas pelo vento ambiente, de ventanias e temporais, estão sendo levadas em ondas, como uma linha empurrada, mas elas devem ser mais dispersas e de velocidades e posições diferentes no trajeto, sem uma ordem visual além da direção em que estão indo seguindo o vento."
 
-### F11 · 2026-12-25 · retoque · planta, tamanho da taboa · novo
+### F11 · 2026-12-25 · retoque · planta, tamanho da taboa · recebido pela gerência (2026-12-25)
 "Ajuste o tamanho da taboa, que é um tipo de junco, para que fique do mesmo tamanho proporcional dos juncos, talvez levemente mais alta, apenas para se destacar levemente. Hoje elas são desproporcionais ao junco, mesmo sendo quase o mesmo tipo de planta."
 
-### F12 · 2026-12-25 · retoque · planta, taboa no esbarrão · novo
+### F12 · 2026-12-25 · retoque · planta, taboa no esbarrão · recebido pela gerência (2026-12-25)
 "Ainda para a taboa, ajuste o movimento de afastamento por esbarrão no animal, para que seja do tipo físico e não de distorção, pois está distorcendo muito o detalhe da ponta, ficando muito ruim."
