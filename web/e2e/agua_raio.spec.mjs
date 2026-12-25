@@ -20,8 +20,9 @@ const CENAS = [
   // Na perspectiva o reflexo fino dos juncos muda mais; com o passo da ortográfica passava de 18% dos blocos.
   { nome: 'lago na câmera próxima', lugar: lago, perto: true, ruinsMax: 0.12 },
   { nome: 'tempestade', lugar: { ...lago, cena: { clima: 'tempestade', mes: 1, hora: 13 } } },
-  // Longe do zero a posição perde precisão. Quase não há o que refletir: a razão oscila mais.
-  { nome: 'água no alto da montanha', lugar: { ...lago, x: -680, z: 462, yaw: 0 }, erroMax: 0.5 },
+  // Longe do zero a posição perde precisão. O pé da maior cachoeira, que o jogo acha por regra, espelha a encosta: onde
+  // quase nada se reflete, só a fase da onda já levava a conta do reflexo ao limite.
+  { nome: 'água no alto da montanha', lugar: lago, montanha: 'cachoeira', erroMax: 0.15 },
 ];
 
 /** Ensina a lâmina a andar o raio inteiro (`uTudo` 1) ou a não achar nada (`uTudo` 2). */
@@ -118,8 +119,12 @@ test('ÁGUA: o reflexo em meia resolução fica perto do raio inteiro', async ({
   await semDesenho(page);
   await page.goto('/?ensaio=1&debug=1', { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => window.__GALAPAGO__?.mapaTestes?.(), null, { timeout: 300_000 });
-  for (const { nome, lugar, passos = 1, erroMax = 0.35, ruinsMax = 0.02, furosMax, perto } of CENAS) await test.step(nome, async () => {
-    await page.evaluate((l) => window.__GALAPAGO__.mapaTestes().visitar(l), lugar);
+  for (const { nome, lugar, passos = 1, erroMax = 0.35, ruinsMax = 0.02, furosMax, perto, montanha } of CENAS) await test.step(nome, async () => {
+    await page.evaluate(([l, parada]) => {
+      const G = window.__GALAPAGO__, m = parada && G.lugarDaMontanha(parada);
+      if (parada && !m) throw new Error(`a montanha não tem ${parada}`);
+      return G.mapaTestes().visitar(m ? { ...l, x: m.x, z: m.z, yaw: Math.atan2(-m.olhar[0], -m.olhar[1]) } : l);
+    }, [lugar, montanha]);
     const altura = await page.evaluate((p) => {
       const { rig } = window.__GALAPAGO__, antes = rig.height;
       if (p) rig.setHeight(1);
