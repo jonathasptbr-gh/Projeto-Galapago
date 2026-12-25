@@ -51,6 +51,8 @@ test.beforeEach(async ({ page }, { title }) => {
     g.corpo._autoEspera = 1e9;
     g.corpo.autonomia = 'parado';
   });
+  // Até o relógio parar ninguém olha a imagem: desenhar esses ~300 quadros levava minutos no CI.
+  await desenhar(page, false);
   await expect.poll(() => page.evaluate(() => {
     const r = JSON.parse(window.__GALAPAGO__.registro());
     return r.debug.pendente == null && (r.debug.pref == null || r.debug.pref.fase === 'pronto') && !!window.__GALAPAGO__.cenaJanela;
@@ -58,6 +60,7 @@ test.beforeEach(async ({ page }, { title }) => {
   await pararRelogio(page);
   // A prova é o mapa de sombra: a tela por software custaria a maior parte do quadro.
   await desenhar(page, 'sombra');
+  await page.evaluate(() => window.__GALAPAGO__.invalidarSombra('preparo'));
 
   quadros = async (n) => {
     for (let i = 0; i < n; i++) await page.clock.runFor(16);

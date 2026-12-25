@@ -89,7 +89,7 @@ Senão correm lado a lado o `gate` (tudo menos a suíte, e o bench), `testes` (o
 | `carregamento_sem_engasgo.spec.mjs` | nada compila depois do aquecimento | não |
 
 - **Repartição:** `tools/e2e_partes.mjs` divide entre os jobs os testes e2e e os arquivos da suíte, pelos dois `tempos.json` (`--medir <run>` os atualiza). Teste novo entra sozinho. Um teste não se divide entre jobs: o longo se parte em testes que abrem o jogo do zero.
-- **Sem desenho:** quadro por software leva 1–3 s. O spec que só confere estado chama `semDesenho` (`web/e2e/sem_desenho.mjs`): cena, sombra e programas rodam, só o desenho dos triângulos não. Quem lê pixel desenha.
+- **Sem desenho:** quadro por software leva 1–3 s. O spec que só confere estado chama `semDesenho` (`web/e2e/sem_desenho.mjs`): cena, sombra e programas rodam, só o desenho dos triângulos não. Quem lê pixel desenha; melhor desligar na própria página, que enfileira quadros enquanto o teste espera.
 - Commit de código só vai ao ar pelo run dele, com o e2e rápido dele verde; run que falha se repete. Os deploys esperam em fila, e não publica quem já tem um descendente no ar (`tools/ordem_publicacao.mjs`): runs terminam fora de ordem.
 
 ### Captura de tela
