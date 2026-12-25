@@ -14,7 +14,7 @@ const INSTANTES = [0, 0.05, 0.13, 0.31, 1.7];
 const LADO = 4;
 
 /**
- * Liga o desenho, deixa passar dois quadros, olha os desenhos do próximo (a água e os respingos) e desliga, tudo na
+ * Liga o desenho, deixa passar três quadros, olha os desenhos do próximo (a água e os respingos) e desliga, tudo na
  * página: enquanto a resposta viaja, o jogo desenharia dezenas de quadros, e a fila deles levava minutos no CI.
  */
 const olhar = (instantes) => new Promise((pronto) => {

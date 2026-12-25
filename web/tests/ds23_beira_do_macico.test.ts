@@ -5,9 +5,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import { RAIO_MACICO, primeiraMontanha } from '../src/sim/mapa/montanha';
-import { beiraDoMacico } from './apoio/beira_do_macico';
-
-beiraDoMacico(42);
 
 it.each([42, 7])('DS23: semente %i: a célula espera a rocha dos quatro lados do maciço, e só perto dele', async (semente) => {
   vi.resetModules();
