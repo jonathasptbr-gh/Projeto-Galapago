@@ -78,7 +78,7 @@ import { PARADAS_DA_MATA, lugarDaMata } from './sim/mapa/lugares_mata_zonas';
 import { serraEm } from './sim/mapa/serra';
 import { pedraSoltaEm } from './sim/mapa/chao_pedras';
 import { chunksDasLajes } from './sim/mapa/chao_pedras';
-import { alturaDaLajeEm, lajeSob, lajesMudadas, versaoDasLajes } from './sim/mapa/lajes_montanha';
+import { alturaDaLajeEm, lajeSob, lajesMudadas, lajesMudadasDesde, versaoDasLajes } from './sim/mapa/lajes_montanha';
 import { PedrasSoltasView } from './chao_pedras_view';
 
 import { NOMES_DA_MONTANHA, lugarDaMontanha } from './sim/mapa/lugares_montanha';
@@ -123,6 +123,7 @@ import { fogoMaisPerto, type ChaoSom } from './sim/som';
 import type { Superficie } from './sim/superficie';
 import { herdarSobreposicao, type Herdado, type TrocaDeJanela } from './sim/continuidade';
 import type { MapaGerado } from './sim/mapa/janela';
+import { AlturaDaRota, naJanela } from './sim/altura_da_rota';
 import { GerenciadorJanela, MARGEM_JANELA, origemDaJanela } from './sim/mapa/gerenciador';
 import { ALTURA_JANELA, LARGURA_JANELA, TAMANHO_CHUNK } from './sim/mapa/campo';
 import type { MensagemFormas, PedidoFormas } from './prefetch_worker';
@@ -1447,10 +1448,7 @@ function alturaChaoEm(l: { x: number; z: number }): number {
 
 /** B102: o ponto da rota, ou o da beira da janela mais perto dele: além dela não há chão desenhado, e a altura de lá leria a rocha a frio. */
 function pontoNaJanela(l: { x: number; z: number }): { x: number; z: number } {
-  const m = mapaJanela;
-  if (!m) return l;
-  const [x0, z0] = m.origem;
-  return { x: Math.min(x0 + m.largura, Math.max(x0, l.x)), z: Math.min(z0 + m.altura, Math.max(z0, l.z)) };
+  return naJanela(mapaJanela, l.x, l.z);
 }
 
 /** D-L4: as alturas do raio da câmera, sem objeto por amostra, e a memória do quadro anterior. */
@@ -2811,26 +2809,12 @@ function alturaCaminho(l: { x: number; z: number }): number {
  * L1.4: os pontinhos da rota ficam nos mesmos (x, z) de um quadro ao outro
  * (amostragem fixa desde o início do traço), e `alturaChaoEm` é pura em
  * (x, z) para a mesma janela e as mesmas edições do relevo: a altura de cada
- * um é guardada e só a neve (viva) é lida de novo. Janela, edição ou laje nova
- * esvazia a memória; o teto de pontos só a esvazia antes.
+ * um é guardada (`AlturaDaRota`) e só a neve (viva) é lida de novo.
  */
-const chaoDoCaminho = { mapa: null as MapaGerado | null, versao: -1, lajes: -1, n: 0, m: new Map<number, Map<number, number>>() };
+const alturaDaRota = new AlturaDaRota((x, z) => alturaChaoEm({ x, z }), alturaDaLajeEm, lajesMudadasDesde);
 function alturaChaoGuardada(l: { x: number; z: number }): number {
-  const c = chaoDoCaminho;
-  const versao = (mapaJanela?.relevo as { edicoes?: number } | undefined)?.edicoes ?? 0;
-  if (c.mapa !== mapaJanela || c.versao !== versao || c.lajes !== versaoDasLajes() || c.n >= 8192) {
-    c.mapa = mapaJanela; c.versao = versao; c.lajes = versaoDasLajes(); c.n = 0; c.m.clear();
-  }
-  let col = c.m.get(l.x);
-  if (!col) c.m.set(l.x, (col = new Map()));
-  let h = col.get(l.z);
-  if (h === undefined) {
-    const p = pontoNaJanela(l);
-    h = alturaComLaje(p.x, p.z);
-    col.set(l.z, h);
-    c.n++;
-  }
-  return h;
+  const edicoes = (mapaJanela?.relevo as { edicoes?: number } | undefined)?.edicoes ?? 0;
+  return alturaDaRota.em(l.x, l.z, mapaJanela, edicoes, versaoDasLajes());
 }
 
 /**

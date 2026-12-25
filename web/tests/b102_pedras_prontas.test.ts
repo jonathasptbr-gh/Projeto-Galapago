@@ -1,6 +1,7 @@
 /** B102: as pedras da montanha que o Worker manda são as da conta direta, e quem as lê na thread principal não levanta rocha. */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
+import { naJanela } from '../src/sim/altura_da_rota';
 import { DEFS_CENA } from '../src/sim/cenario_vivo';
 import { MARGEM_JANELA } from '../src/sim/mapa/gerenciador';
 import { LONGE_DO_RELEVO } from '../src/sim/mapa/relevo';
@@ -84,8 +85,13 @@ describe('B102 — o jogo', () => {
     expect(main).toMatch(/campo && dentroDoCampo\(campo, la\.x, la\.y\) \? alturaDoPonto\(pref\.mapa, la\.x, la\.y\) \+ 0\.55 : rig\.focus\.y;/);
   });
   it('o caminho e a câmera que vira para o fim dele leem a altura só na janela', () => {
-    expect(main).toMatch(/const p = pontoNaJanela\(l\);\n\s+h = alturaComLaje\(p\.x, p\.z\);/);
+    // Que `AlturaDaRota` só lê dentro da janela que recebe, `altura_da_rota.test.ts` prova.
+    expect(main).toMatch(/return alturaDaRota\.em\(l\.x, l\.z, mapaJanela, /);
     expect(main).toMatch(/ndcAlvo\.set\(alvoLocal\.x, alturaChaoEm\(pontoNaJanela\(/);
-    expect(main).toMatch(/return \{ x: Math\.min\(x0 \+ m\.largura, Math\.max\(x0, l\.x\)\), z: Math\.min\(z0 \+ m\.altura, Math\.max\(z0, l\.z\)\) \};/);
+    expect(main).toMatch(/return naJanela\(mapaJanela, l\.x, l\.z\);/);
+    const j = { origem: [16, -32], largura: 80, altura: 80, semente: 1 } as const;
+    expect(naJanela(j, 0, 100)).toEqual({ x: 16, z: 48 });
+    expect(naJanela(j, 200, -40)).toEqual({ x: 96, z: -32 });
+    expect(naJanela(j, 20, 3)).toEqual({ x: 20, z: 3 });
   });
 });
