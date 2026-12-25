@@ -17,8 +17,6 @@ export type GrupoDoEspelho = 'arvores' | 'arbustos' | 'beira' | 'bichos' | 'anim
 export const espelho = {
   /** O QUE REFLETE. `arbustos`: as plantas baixas do chão; `beira`: junco, taboa, ciperácea e a moita da margem, sem o que boia. */
   reflete: { arvores: true, arbustos: true, beira: true, bichos: true, animal: true } as Record<GrupoDoEspelho, boolean>,
-  /** A força do reflexo rente à água e no alto do que se reflete (1 e 1 = a cor inteira). */
-  forca: new THREE.Vector2(0.8, 0.4),
   /** Refaz o alvo a cada tantos desenhos: enquanto a câmera só anda, o de antes cai no lugar certo. */
   cada: 2,
   /** Chamadas e triângulos do último alvo refeito. */
@@ -32,6 +30,8 @@ const FOLGA = 0.08;
 /** Altura (u) sobre a água que o alfa guarda, e o alfa da água: abaixo dele é o vazio ou o que está submerso. */
 const ALTURA_MAX = 12;
 const ALFA_DA_AGUA = 0.25;
+/** A força do reflexo rente à água e no alto do que se reflete (escolha do operador: inteira, o salgueiro vira mancha verde). */
+const FORCA = [0.8, 0.4] as const;
 /** Altura (u) refletida em que a força passa da de baixo para a do alto. */
 const FORCA_CAI = [0.5, 5] as const;
 
@@ -41,7 +41,6 @@ export const uniformsDoEspelho = {
   uAguaEspelhoIda: { value: new THREE.Matrix4() },
   /** O nível de referência, e a subida no alvo (0..1) por unidade de altura. */
   uAguaEspelhoNivel: { value: new THREE.Vector2() },
-  uAguaEspelhoForca: { value: espelho.forca },
 };
 const uVolta = { value: new THREE.Matrix4() }, uLuz = { value: new THREE.Color() };
 
@@ -50,7 +49,6 @@ export const GLSL_ESPELHO = /* glsl */`
 uniform sampler2D tAguaEspelho;
 uniform mat4 uAguaEspelhoIda;
 uniform vec2 uAguaEspelhoNivel;
-uniform vec2 uAguaEspelhoForca;
 vec2 aguaNoEspelho(vec3 p, float nivel) {
   vec4 c = uAguaEspelhoIda * vec4(p, 1.0);
   return c.xy / c.w * 0.5 + 0.5 - vec2(0.0, (nivel - uAguaEspelhoNivel.x) * uAguaEspelhoNivel.y / c.w);
@@ -64,7 +62,7 @@ vec4 aguaEspelho(vec3 p, vec3 n) {
   // A altura sobre esta água: o que está abaixo dela (o rio de baixo da queda) não se reflete nela.
   float acima = p.y - uAguaEspelhoNivel.x, sobre = (e.a - ${ALFA_DA_AGUA}) * ${(ALTURA_MAX / (1 - ALFA_DA_AGUA)).toFixed(1)} - max(0.0, acima);
   float forca = smoothstep(0.1, 0.24, e.a) * (acima > 0.3 ? smoothstep(-0.5, -0.3, sobre) : 1.0);
-  return vec4(e.rgb, forca * mix(uAguaEspelhoForca.x, uAguaEspelhoForca.y, smoothstep(${FORCA_CAI[0].toFixed(1)}, ${FORCA_CAI[1].toFixed(1)}, sobre)));
+  return vec4(e.rgb, forca * mix(${FORCA[0].toFixed(1)}, ${FORCA[1].toFixed(1)}, smoothstep(${FORCA_CAI[0].toFixed(1)}, ${FORCA_CAI[1].toFixed(1)}, sobre)));
 }
 `;
 

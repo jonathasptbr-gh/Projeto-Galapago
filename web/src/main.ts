@@ -5104,7 +5104,7 @@ function iniciarSistemas(copas?: CopaParticula[]): void {
     mediump: { emulacao: EMULACAO_MEDIUMP, ultimo: ULTIMO_MEDIUMP },
     // TESTE DE GPU: `iniciar(opcoes)`, `teste.estado`, `paraRegistro()`, `desenharParado()`.
     testeGpu,
-    // O espelho de plantas que as etapas `agua-espelho*` ligam: o que reflete, a força e o gasto.
+    // O espelho de plantas que as etapas `agua-espelho*` ligam: o que reflete e o gasto.
     aguaEspelho: espelho,
     // AC20: o censo de visibilidade (só medição, `bench/visibilidade_censo.mjs`).
     visibilidade: (() => {

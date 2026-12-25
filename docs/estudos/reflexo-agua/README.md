@@ -47,8 +47,8 @@ com o mesmo vértice (vento incluído), a copa simples da sombra e uma luz só, 
 - **Ganha:** reflete o que está fora da tela ou escondido; não precisa da cópia da profundidade nem de passe no meio da cena.
 - **Perde:** grama do prado (no espelho custava de 100 a 200 mil triângulos e não se notava), chão da margem e insetos.
 - **Fica de fora o que boia** (nenúfar, vitória-régia): são planos demais para ter reflexo (operador).
-- **Na margem alagada**, com a força inteira, o salgueiro vira uma mancha verde que deixa de parecer água. A força cai com a
-  altura do que se reflete, sem custo. **Média**: 80% no pé e 40% na copa. **Fraca**: 60% e 20%. As duas voltam a parecer água.
+- **Na margem alagada**, com a força inteira, o salgueiro vira uma mancha verde que deixa de parecer água. Por isso a força
+  cai com a altura do que se reflete, sem custo: 80% no pé e 40% na copa (escolha do operador).
 - **Risco:** o vértice. No mapa de sombra, as copas já pesaram ~5 ms no aparelho, quase tudo vértice. No chão de pedras, o
   redesenho chegou a 178 mil triângulos. Alternar quadros também deixa um quadro mais pesado que o outro.
 - **Ainda dá para cortar:** só as plantas cujo reflexo cai em água na tela; as malhas de sombra por bloco, para menos chamadas.
@@ -107,7 +107,7 @@ profundidade escolhe o mais perto da água. Não achamos versão publicada disto
 
 ## Se a E for escolhida
 
-1. O operador escolhe a força pela imagem e mede no aparelho: lago, margem e chão de pedras, no MAPA DE TESTES.
+1. O operador mede no aparelho: lago, margem e chão de pedras, no MAPA DE TESTES.
 2. Levar o espelho para o jogo, com o corte do que não cai em água. Para não tremer: refeito em todo quadro enquanto a câmera
    gira (custa o pior quadro, só ali), e o animal do jogador fora dele, pelo passe próprio que já se refaz sempre.
 3. Fica se couber na [meta de folga](../../../AGENTS.md#regras-do-produto); saem o passe do raio e a cópia da profundidade.
