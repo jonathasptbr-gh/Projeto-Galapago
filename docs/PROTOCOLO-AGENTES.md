@@ -155,7 +155,7 @@ Ler: AGENTS.md; protocolo §Começar, §Verificar, §Documentar, §Revisar,
 Armadilhas já achadas:
 - <o que quebrou, causa e contorno>
 
-Fechar: `tools/testes.sh`, revisão conforme §Revisar, push conforme §Publicar,
+Fechar: `tools/testes.sh enxuto`, revisão conforme §Revisar, push conforme §Publicar,
 `tools/estado.sh --ci`, relatório conforme §Relatar.
 ```
 

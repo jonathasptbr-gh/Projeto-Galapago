@@ -1,4 +1,4 @@
-// A trava e o selo do completo, num repositório de mentira e contra uma API de mentira; e o que os workflows prometem.
+// A trava e o selo do completo, contra uma API de mentira; e o que os workflows prometem.
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -12,7 +12,7 @@ const FLUXOS = path.join(import.meta.dirname, '../.github/workflows');
 const RUNS = 'actions/workflows/lentos.yml/runs', WEB = 'actions/workflows/web.yml/runs';
 
 /** Roda a ferramenta; `rotas`: caminho sem query → JSON, ou função. Devolve a saída, o código e o que foi escrito (POST). */
-async function roda(rotas, args, env = {}) {
+async function roda(rotas, args, env = {}, ferramenta = FERRAMENTA) {
   const escritos = [];
   const servidor = http.createServer(async (req, res) => {
     const rota = req.url.split('?')[0].replace('/repos/dono/jogo/', '');
@@ -24,7 +24,8 @@ async function roda(rotas, args, env = {}) {
   });
   await new Promise((ok) => servidor.listen(0, '127.0.0.1', ok));
   try {
-    const filho = spawn(process.execPath, [FERRAMENTA, ...args], {
+    const filho = spawn(process.execPath, [ferramenta, ...args], {
+      cwd: path.dirname(ferramenta),
       env: { PATH: process.env.PATH, HOME: '/nonexistent', ESTADO_API: `http://127.0.0.1:${servidor.address().port}`, GITHUB_REPOSITORY: 'dono/jogo', SELO_ESPERA_MS: '1', ...env }, timeout: 30_000,
     });
     let saida = '';
@@ -73,9 +74,9 @@ test('a trava fecha com o completo do main vermelho, até um verde mais novo; a 
   assert.equal((await trava(main([1, 'success']), '--qualquer')).status, 2);
 });
 
-/** Um clone de mentira com `origin/main` e, no HEAD, um lote que muda a geração do mundo. */
+/** Um clone de mentira com `origin/main`, no HEAD um lote que muda a geração do mundo, e a cópia da ferramenta que o lê. */
 async function comLoteDoMundo(f) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'completo-'));
+  const dir = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'completo-'));
   const git = (...a) => execFileSync('git', ['-C', dir, '-c', 'user.name=t', '-c', 'user.email=t@exemplo.invalid', '-c', 'commit.gpgsign=false', ...a], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
   const mapa = path.join(dir, 'web/src/sim/mapa/a.ts');
   const commit = (texto) => { fs.writeFileSync(mapa, texto); git('add', '.'); git('commit', '-qm', texto); return git('rev-parse', 'HEAD'); };
@@ -85,7 +86,10 @@ async function comLoteDoMundo(f) {
     const base = commit('1');
     git('update-ref', 'refs/remotes/origin/main', base);
     commit('2');
-    await f(base, (rotas) => roda(rotas, ['trava'], { JUNTAR_RAIZ: dir }));
+    const copia = path.join(dir, 'tools/completo.mjs');
+    fs.mkdirSync(path.dirname(copia));
+    fs.copyFileSync(FERRAMENTA, copia);
+    await f(base, (rotas) => roda(rotas, ['trava'], {}, copia));
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 }
 
