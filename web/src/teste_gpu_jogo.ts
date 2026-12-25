@@ -335,7 +335,7 @@ function etapasVisibilidade(ctx: ContextoTesteGpu): EtapaGpu[] {
     },
     {
       id: 'vis-sombra-sem-chao',
-      rotulo: 'chão fora do mapa de sombra (AC20)',
+      rotulo: 'chão que faz sombra fora do mapa de sombra (teto, AC20)',
       aplicar: () => foraDaSombra(cena, ['chao']),
     },
   ];

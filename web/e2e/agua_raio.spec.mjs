@@ -1,5 +1,5 @@
 /**
- * O raio do reflexo em meia resolução (`agua_raio_passe.ts`) fica perto do raio andado em cada pixel. Não é
+ * O raio do reflexo de lagos e rios em meia resolução (`agua_raio_passe.ts`) fica perto do raio andado em cada pixel. Não é
  * idêntico: a silhueta fina refletida engrossa. Os limites são travas pouco acima do medido (erro de 0,27 do que o
  * reflexo pinta e 1% dos blocos no lago); se a imagem é boa ao olho, só o print diz. No mesmo quadro, a água é
  * desenhada três vezes no mesmo alvo: a do jogo, a referência (a marcha do passe chamada em cada pixel da lâmina) e
@@ -19,7 +19,7 @@ const CENAS = [
   { nome: 'lago', lugar: lago, passos: 6, furosMax: 0.05 },
   // Na perspectiva o reflexo fino dos juncos muda mais; com o passo da ortográfica passava de 18% dos blocos.
   { nome: 'lago na câmera próxima', lugar: lago, perto: true, ruinsMax: 0.12 },
-  { nome: 'tempestade de noite', lugar: { ...estacoes.find((e) => e.id === 'margem'), cena: { clima: 'tempestade', mes: 1, hora: 23 } } },
+  { nome: 'tempestade de noite', lugar: { ...lago, cena: { clima: 'tempestade', mes: 1, hora: 23 } } },
   // Longe do zero a posição perde precisão. Quase não há o que refletir: a razão oscila mais.
   { nome: 'água no alto da montanha', lugar: { ...lago, x: -680, z: 462, yaw: 0 }, erroMax: 0.5 },
 ];

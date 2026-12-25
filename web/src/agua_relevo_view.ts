@@ -53,12 +53,12 @@ export const LIMIAR_POCA = 0.005;
 /** Folga da película acima do chão (evita disputa de profundidade com a malha). */
 export const PELICULA = 0.012;
 /**
- * A7b: intervalo (s) entre refazer a malha das poças. A profundidade desenhada
+ * A7b: intervalo (s) entre conferir se a malha das poças se refaz. A profundidade desenhada
  * relaxa para a da simulação (`relaxarProfundidade`), então cada refazer
  * muda pouco e a borda não salta.
  */
 export const INTERVALO_POCAS = 0.15;
-/** DO1 (`OTIM.pocasPorMudanca`): o quanto a lâmina anda (u) antes de a malha se refazer, e a idade (s) em que ela se refaz de todo modo. */
+/** DO1: o quanto a lâmina anda (u) antes de a malha se refazer, e a idade (s) em que ela se refaz de todo modo. */
 export const MUDANCA_POCAS = 0.003;
 export const IDADE_POCAS = 1;
 
@@ -107,7 +107,7 @@ const MODOS_REFLEXO: Readonly<Record<ModoReflexo, { passos: number; refino: numb
 };
 
 /**
- * DO1 (`OTIM.reflexoEnxuto`): ao refinar, a sobra de profundidade que o trecho que falta ainda desfaz, por unidade
+ * DO1: ao refinar, a sobra de profundidade que o trecho que falta ainda desfaz, por unidade
  * de raio. Acima disso é a borda de um objeto, não um acerto, e o refino para ali.
  */
 const SUBIDA_DO_ACERTO = 8;
@@ -163,8 +163,6 @@ export const luzAgua = {
   uAguaRefRefino: { value: 0 },
   uAguaRefAlcance: { value: MODOS_REFLEXO.cheio.alcance },
   uAguaRefNitidez: { value: ESTILO_PADRAO.agua.reflexoNitidez },
-  // DO1 (`OTIM.reflexoEnxuto`): 0 = o acerto de sempre.
-  uAguaRefCedo: { value: 0 },
   uAguaZenite: { value: new THREE.Color('#78b4cf') },
   // B2: direções reais e radiâncias separadas, nunca a luz ambiente misturada.
   uAguaAstroSol: { value: new THREE.Vector3(0, 1, 0) },
@@ -408,7 +406,6 @@ export function copiarFundoAgua(
   const modo = MODOS_REFLEXO[reflexoModo];
   const raio = querReflexo && profundidadeCopiada && !!camera;
   luzAgua.uAguaRefPassos.value = raio ? modo.passos : 0;
-  luzAgua.uAguaRefCedo.value = OTIM.reflexoEnxuto ? SUBIDA_DO_ACERTO : 0;
   luzAgua.uAguaRefRefino.value = modo.refino;
   luzAgua.uAguaRefAlcance.value = modo.alcance;
   // DS7: com a cópia e os uniforms prontos, o raio do quadro inteiro, uma vez, antes da primeira lâmina.
@@ -692,7 +689,6 @@ uniform float uAguaRefPassos;
 uniform float uAguaRefRefino;
 uniform float uAguaRefAlcance;
 uniform float uAguaRefNitidez;
-uniform float uAguaRefCedo;
 uniform vec3 uAguaZenite;
 uniform vec3 uAguaAstroSol;
 uniform vec3 uAguaAstroLua;
@@ -944,7 +940,7 @@ float aguaRaioNaCena(vec3 origem, vec3 dir) {
         }
         // DO1: a sobra é grande demais para o trecho que falta: borda de objeto, não acerto.
         // Na perspectiva (uAguaOlho) não: ali mudaria até 4% dos pixels da água.
-        if (uAguaRefCedo > 0.0 && uAguaOlho <= 0.0 && erroHi > 0.18 + uAguaRefCedo * (hi - lo)) {
+        if (uAguaOlho <= 0.0 && erroHi > 0.18 + ${SUBIDA_DO_ACERTO.toFixed(1)} * (hi - lo)) {
           soBorda = true;
           break;
         }
@@ -1675,8 +1671,8 @@ export const ORCAMENTO_POCAS_MS = 3;
 
 /**
  * A lâmina da água de grade da janela: uma malha só, refeita aos poucos (AC19)
- * quando a simulação muda de versão, enquanto a profundidade desenhada ainda
- * se aproxima da simulada e quando o recorte da câmera muda.
+ * quando a profundidade desenhada anda `MUDANCA_POCAS`, quando muda o recorte da
+ * câmera, a cheia ou o relevo, e o que ficou devendo sai a cada `IDADE_POCAS`.
  */
 export function criarPocas(grupo: THREE.Object3D, opcoes: { orcamentoMs?: number; relogio?: () => number } = {}): {
   atualizar(agua: Agua, mapa: MapaGerado, dt: number, regiao?: RegiaoPocas, bocasEm?: BocasEm): void;
@@ -1830,7 +1826,7 @@ export function criarPocas(grupo: THREE.Object3D, opcoes: { orcamentoMs?: number
       if (mudou > 0) versaoVisual++;
       acumulado = 0;
       if (mudou === 0 && ultimaVersao === agua.versao && !novaRegiao && !devendo) return;
-      if (OTIM.pocasPorMudanca && !novaRegiao && idade < IDADE_POCAS && agua.sobeCheia === cheiaDaMalha
+      if (!novaRegiao && idade < IDADE_POCAS && agua.sobeCheia === cheiaDaMalha
         && selosDe(mapa) === selosDaMalha && !mudouPocas(daMalha, visual, agua.largura, regiao)) {
         devendo = true;
         return;

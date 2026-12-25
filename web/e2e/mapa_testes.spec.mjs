@@ -42,12 +42,8 @@ test('MAPA DE TESTES: roteiro curto, volta ao save intacto e repetível', async 
     localStorage.setItem('galapago-debug-gpu', '1');
     localStorage.setItem('galapago-caminho-so-destino', '1');
   });
-  // O botão guarda a escolha, e a recarga abre com ela.
-  await expect(page.locator('#testeReflexoEnxuto')).toHaveText('REFLEXO ENXUTO: OFF');
-  await page.evaluate(() => document.getElementById('testeReflexoEnxuto').click());
   await page.reload({ waitUntil: 'domcontentloaded' });
   await esperarJogo();
-  await expect(page.locator('#testeReflexoEnxuto')).toHaveText('REFLEXO ENXUTO: ON');
   // A escolha de um botão que saiu some na abertura.
   expect(await page.evaluate(() => localStorage.getItem('galapago-teste-sub-bosque'))).toBeNull();
   await page.evaluate(() => {
@@ -92,7 +88,6 @@ test('MAPA DE TESTES: roteiro curto, volta ao save intacto e repetível', async 
   expect(m.dpr).toBeGreaterThan(0);
   // A configuração do ensaio é a fixa do mapa (3×, o resto no padrão), não a do jogador; e vai no JSON.
   expect(m.configuracao.sub_bosque).toBe(3);
-  expect(m.configuracao.testes.reflexoEnxuto).toBe(false);
   expect(m.configuracao.qualidade).toBe(m.qualidade);
   // O ESPERAR GPU guardado pelo jogador não vale no ensaio; o modo é o padrão.
   expect(m.configuracao.esperar_gpu).toBe(false);
@@ -101,8 +96,6 @@ test('MAPA DE TESTES: roteiro curto, volta ao save intacto e repetível', async 
   // As escolhas visuais do jogador ficam no padrão no ensaio e vão listadas.
   expect(m.configuracao.escolhas_ignoradas).toMatchObject({ 'galapago-caminho-so-destino': '1' });
   expect(m.configuracao.hud.caminho_so_destino).toBe(false);
-  // Na volta vale a do jogador.
-  await expect(page.locator('#testeReflexoEnxuto')).toHaveText('REFLEXO ENXUTO: ON');
   expect(m.medidas.map((x) => [x.estacao, x.repete])).toEqual([['mata', false], ['campo', false], ['mata', true]]);
   for (const x of m.medidas) {
     expect(x.quadro.quadros).toBeGreaterThan(0);
@@ -154,8 +147,10 @@ test('MAPA DE TESTES: roteiro curto, volta ao save intacto e repetível', async 
 
   await test.step('duas rodadas: as mesmas posições, climas e horas', async () => {
     const b = await rodar();
-    const roteiro = (r) => r.mapa_testes.medidas.map((x) => [x.estacao, x.pos, x.cena.clima, Math.round(x.cena.hora * 10)]);
+    const roteiro = (r) => r.mapa_testes.medidas.map((x) => [x.estacao, x.pos, x.cena.clima]);
     expect(roteiro(b.volta.r)).toEqual(roteiro(a.volta.r));
+    // O relógio anda enquanto a cena se apronta, e a volta ao mesmo mundo é mais rápida que a primeira ida.
+    b.volta.r.mapa_testes.medidas.forEach((x, i) => expect(Math.abs(x.cena.hora - a.volta.r.mapa_testes.medidas[i].cena.hora)).toBeLessThan(0.1));
     expect(b.volta.ls).toEqual(b.ensaio.ls);
     expect(Math.hypot(b.depois.x - antes.x, b.depois.z - antes.z)).toBeLessThan(0.5);
   });

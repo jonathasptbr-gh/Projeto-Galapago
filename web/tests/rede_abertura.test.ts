@@ -1,6 +1,6 @@
 import { gzipSync } from 'node:zlib';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { FalhaAoBaixar, baixarComprimido, baixarJson, comTentativas } from '../src/arquivos';
+import { FalhaAoBaixar, adiantarAte, baixarComprimido, baixarJson, comTentativas } from '../src/arquivos';
 import { MotorSom } from '../src/audio/motor_som';
 
 /** A rede que cai no meio da abertura: o arquivo é pedido de novo. */
@@ -37,6 +37,25 @@ describe('arquivos da abertura', () => {
     await vi.runAllTimersAsync();
     await r;
     expect(pedidos).toBe(3);
+  });
+
+  it('DS21: o que se adianta com a tela da semente à vista não falha antes da entrada, e nela recomeça', async () => {
+    let entrar!: () => void, falhou = false;
+    adiantarAte(new Promise<void>((r) => { entrar = r; }));
+    rede = cai;
+    const r = baixarJson('data/x.json');
+    r.catch(() => { falhou = true; });
+    await vi.runAllTimersAsync();
+    expect([pedidos, falhou]).toEqual([4, false]);
+    rede = () => (pedidos < 6 ? cai() : vem());
+    entrar();
+    await vi.runAllTimersAsync();
+    expect(await r).toEqual({ a: 1 });
+    // Depois da entrada a falha aparece, como sempre.
+    rede = cai;
+    const s = expect(baixarJson('data/x.json')).rejects.toBeInstanceOf(FalhaAoBaixar);
+    await vi.runAllTimersAsync();
+    await s;
   });
 
   it('com o servidor dizendo que não tem, falha na hora', async () => {

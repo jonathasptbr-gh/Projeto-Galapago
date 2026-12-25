@@ -9,7 +9,7 @@ import { compilar } from './apoio/shader';
 afterEach(() => {
   configurarQualidadeAgua(true, true, 'cheio');
   ligarFundoAgua(null);
-  OTIM.aguaPocasComRaio = true;
+  OTIM.aguaPocasComRaio = false;
 });
 
 /** Um quadro com um lago, uma poça e uma folha na lista do three; anota o que o passe do raio faz, na ordem. */
@@ -57,7 +57,7 @@ describe('DS7: o raio do reflexo em meia resolução', () => {
     for (let q = 0; q < 2; q++) {
       quadro();
       expect(feito).toEqual(['cor', 'prof', 'raio', 'limpa', 'cena']);
-      expect(pintados.map((p) => p.nome)).toEqual(['lago', 'poca']);
+      expect(pintados.map((p) => p.nome)).toEqual(['lago']);
     }
     expect(limpo()).toBe(0x123456);
     for (const p of pintados) {
@@ -68,16 +68,16 @@ describe('DS7: o raio do reflexo em meia resolução', () => {
       expect([p.m.blending, p.m.depthTest, p.m.depthWrite, p.m.transparent]).toEqual([THREE.NoBlending, false, false, false]);
     }
     expect('BEIRA_VIVA' in pintados[0].m.defines!).toBe(true);
-    expect('BEIRA_POCA' in pintados[1].m.defines!).toBe(true);
     // A matriz da lâmina que o three ainda não desenhou neste quadro.
     expect(lago.modelViewMatrix.equals(new THREE.Matrix4().multiplyMatrices(camera.matrixWorldInverse, lago.matrixWorld))).toBe(true);
   });
 
-  it('sem o reflexo da cena não há passe; com as poças só no céu, só o lago', () => {
+  it('sem o reflexo da cena não há passe; com o raio nas poças (só medição), elas entram', () => {
     const { quadro, feito, pintados } = montar();
-    OTIM.aguaPocasComRaio = false;
+    OTIM.aguaPocasComRaio = true;
     quadro();
-    expect(pintados.map((p) => p.nome)).toEqual(['lago']);
+    expect(pintados.map((p) => p.nome)).toEqual(['lago', 'poca']);
+    expect('BEIRA_POCA' in pintados[1].m.defines!).toBe(true);
     configurarQualidadeAgua(true, true, 'ceu');
     quadro();
     expect(feito).toEqual(['cor']);

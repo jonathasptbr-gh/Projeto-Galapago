@@ -114,7 +114,7 @@ describe('estilo E6 — água e céu', () => {
     expect(s.fragmentShader).toContain('if (atrasAnt != atras)');
     expect(s.fragmentShader).toContain('if ((diffMeio > 0.015) == atrasAnt) lo = meio;');
     // DO1: na perspectiva a desistência cedo mudaria a imagem.
-    expect(s.fragmentShader).toContain('if (uAguaRefCedo > 0.0 && uAguaOlho <= 0.0 && erroHi > ');
+    expect(s.fragmentShader).toContain('if (uAguaOlho <= 0.0 && erroHi > 0.18 + 8.0 * (hi - lo)) {');
     expect(s.fragmentShader).toContain('if (abs(s.z - prof) >= 0.18) return false;');
     expect(s.fragmentShader).toContain('return altura > origem.y + 0.015;');
     expect(s.fragmentShader).toContain('textureLod(tAguaFundo, sh.xy * 0.5 + 0.5, 0.0).a > 0.5) return hi;');

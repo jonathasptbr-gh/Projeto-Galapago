@@ -309,12 +309,14 @@ export class GerenciadorJanela {
   private deslocamentoX = 0;
   private deslocamentoZ = 0;
 
-  constructor(origemX: number, origemZ: number, semente: number = SEMENTE_MUNDO) {
+  /** `pronta`: a janela desta mesma origem e semente, feita no Worker do boot. */
+  constructor(origemX: number, origemZ: number, semente: number = SEMENTE_MUNDO, pronta?: MapaGerado) {
     exigirChunk(origemX, 'origemX');
     exigirChunk(origemZ, 'origemZ');
     this.semente = semente;
     [this.origemX, this.origemZ] = origemDaJanela(origemX, origemZ);
-    this.janela = gerarJanela(this.origemX, this.origemZ, this.semente);
+    const serve = pronta?.semente === semente && pronta.origem[0] === this.origemX && pronta.origem[1] === this.origemZ;
+    this.janela = serve ? pronta : gerarJanela(this.origemX, this.origemZ, this.semente);
   }
 
   get origem(): [number, number] {
