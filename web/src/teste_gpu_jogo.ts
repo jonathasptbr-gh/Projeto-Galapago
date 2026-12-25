@@ -27,6 +27,7 @@ import { OTIM } from './otim';
 import type { CargaDoTeste } from './sim/mapa_testes';
 import { cargaDe } from './sim/potencial';
 import { esmaecerFixoParaTeste } from './sombra_esmaecer';
+import { GUARDAR_BLOCOS } from './sombra_juntas';
 import { SEM_MOITA_MATA } from './grama_view';
 import { TAMANHO_CHUNK } from './sim/mapa/campo';
 import type { EdicaoRelevo } from './sim/mapa/edicao_relevo';
@@ -376,6 +377,13 @@ export function etapasDoJogo(ctx: ContextoTesteGpu): EtapaGpu[] {
       id: 'sombra-objetos',
       rotulo: 'sombra: tudo o que projeta, menos o lobo (o mapa continua)',
       aplicar: semBlocos(() => foraDaSombra(cena, CATEGORIAS.filter((c) => c !== 'lobo'))),
+    },
+    {
+      // O teto do que uma malha mais grossa só para a sombra pode poupar neles. Ficam os blocos de sombra: o bloco sem
+      // originais que projetem não entra no passe, e a copa segue junta como na referência.
+      id: 'sombra-troncos',
+      rotulo: 'sombra: troncos, sub-bosque e rochas (a copa, a beira e o lobo continuam)',
+      aplicar: () => foraDaSombra(cena, ['troncos', 'plantas', 'rochas']),
     },
     {
       id: 'sombra-lobo',
@@ -929,6 +937,7 @@ export class TesteGpuJogo {
     // Como a sombra: o espelho de plantas refeito em todo desenho, com a conta de quem gira.
     espelho.cada = { girando: 1, andando: 1, parado: 1 };
     espelho.comoGirando = true;
+    GUARDAR_BLOCOS.value = true;
     this.registro = null;
     this.cargaMs = this.primeiro = null;
     const todas = this.etapas(), etapas = soEtapas ? soEtapas.flatMap((id) => todas.filter((e) => e.id === id)) : todas;
@@ -1051,6 +1060,7 @@ export class TesteGpuJogo {
       soltarMapasGuardados();
       espelho.cada = b.espelho;
       espelho.comoGirando = false;
+      GUARDAR_BLOCOS.value = false;
       ctx.pipeline.renderer.shadowMap.autoUpdate = b.autoUpdate;
       ctx.pipeline.uniforms.uBrumaForca.value = b.bruma;
       this.base = null;
