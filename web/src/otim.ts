@@ -206,16 +206,6 @@ export const OTIM = {
    */
   copaSombraCincoAmostras: true,
   /**
-   * DO1 [escolha, desligada] [decisão: POÇAS POR MUDANÇA]: a malha das poças e da cheia só se refaz quando a água
-   * dela mudou o bastante (`mudouPocas`) ou a cada `IDADE_POCAS`; antes, na chuva, sem parar. Botão POÇAS POR MUDANÇA.
-   */
-  pocasPorMudanca: false,
-  /**
-   * DO1 [escolha, desligada] [decisão: REFLEXO ENXUTO]: o raio do reflexo larga cedo a borda de objeto que não daria
-   * acerto e não relê o que já leu (`SUBIDA_DO_ACERTO`). Botão REFLEXO ENXUTO.
-   */
-  reflexoEnxuto: false,
-  /**
    * AC16 [medição] [decisão: Poças refletindo só o céu]: a lâmina das poças e da cheia (a da chuva, que cobre o
    * chão todo) marcha o raio do reflexo por tela como lagos e rios (o de
    * hoje). Só o TESTE DE GPU desliga (etapa `agua-pocas-so-ceu`): as poças

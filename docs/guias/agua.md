@@ -179,7 +179,7 @@ A lâmina fixa tem uma malha por chunk (`laminaDoCampo`, no Worker); a da grade,
 - **Por bloco** (`agua_raio_blocos.ts`): três passes minúsculos dizem, por bloco de `LADO_BLOCO` px e por trecho do raio, onde ele passa na frente de tudo. O pixel lê uma vez e pula esses trechos.
   - A imagem é a mesma do raio inteiro (teste `agua_raio.spec.mjs`). O ganho é grande na água aberta e pequeno onde há mata na beira.
   - Só na câmera ortográfica. Onde a onda inclina mais que `INCLINACAO_COBERTA` (rastro do animal), o pixel anda o raio inteiro.
-- **REFLEXO ENXUTO** (desligado): o refino larga o trecho cuja sobra de profundidade passa de `SUBIDA_DO_ACERTO` × o que falta (borda de objeto) e não relê o que já leu. Muda até ~1% de toda a água na tela, nas silhuetas refletidas. Ao aproximar, só vale o não reler: a imagem é igual.
+- **Refino enxuto:** o refino larga o trecho cuja sobra de profundidade passa de `SUBIDA_DO_ACERTO` × o que falta (borda de objeto, não acerto) e não relê o que já leu. Na câmera próxima ele não larga nada: ali a imagem mudaria.
 - **Sol e lua:** o brilho usa uma onda capilar própria (`aguaCapilar`), que só inclina a luz. Os vértices não se movem por ela.
 - Numa câmera ortográfica todo ponto vê o astro no mesmo ângulo: sai um campo de cintilações, não uma estrada de sol.
 
@@ -199,7 +199,7 @@ A lâmina fixa tem uma malha por chunk (`laminaDoCampo`, no Worker); a da grade,
 [`agua_medicao.ts`](../../web/src/agua_medicao.ts) transforma a chave de `OTIM` em `#define`; no padrão nenhum entra no programa.
 
 - **Poças só com céu** (`aguaPocasComRaio`): só a etapa `agua-pocas-so-ceu` do [TESTE DE GPU](medicao.md#teste-de-gpu) a desliga. Fixar é a [decisão 3](../ROADMAP.md#decisões-pendentes).
-- As outras etapas da água são `agua` (esconde tudo), `agua-luz`, `agua-reflexo-ceu`, `agua-sem-refracao`, `agua-copia` (a cópia da cena e os blocos do raio, com a mesma imagem) e `agua-sem-pocas`.
+- As outras etapas da água são `agua` (esconde tudo), `agua-luz`, `agua-reflexo-ceu`, `agua-sem-refracao`, `agua-copia` (a cópia da cena e o preparo do reflexo, com a mesma imagem) e `agua-sem-pocas`.
 
 **Armadilhas:**
 
@@ -219,7 +219,7 @@ A lâmina da grade tem margem própria: onde a profundidade cruza `LIMIAR_MARGEM
 
 - **Lâmina fixa:** a malha passa um anel além da água, e o shader recorta pela distância.
 - **Lâmina da grade:** cobre poças, trecho solto e cheia. `criarPocas` monta a malha em pedaços, dentro de `ORCAMENTO_POCAS_MS` por quadro, na região da câmera.
-  - Na chuva ela se refaz sem parar. Com POÇAS POR MUDANÇA (desligada), só quando a lâmina anda `MUDANCA_POCAS`, quando muda a região, a cheia ou o relevo, ou a cada `IDADE_POCAS`.
+  - Na chuva ela não se refaz sem parar: só quando a lâmina anda `MUDANCA_POCAS`, quando muda a região, a cheia ou o relevo, ou a cada `IDADE_POCAS`.
 - **Poça sem bolha:** a profundidade desenhada segue a simulada com atraso (`relaxarProfundidade`): a poça cresce, não pipoca. `suavizarProfundidade` só arredonda a beira.
 - Na troca de janela a malha da grade sai inteira num quadro só. Editar o relevo recomeça a obra; mudar a região da câmera, no máximo uma vez por obra.
 - **Cheia:** `zonaDaCheia` e `profundidadeCheia` estendem a lâmina sobre a terra baixa ligada ao rio. A terra alagada junto do rio fica coberta em qualquer nível, da subida até a margem secar (`coberturaNaCheia`).

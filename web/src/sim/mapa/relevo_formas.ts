@@ -341,6 +341,24 @@ export function ravinaDaCelula(i: number, j: number, semente: number, base: Chao
   return daCelula(ravinas, i, j, () => criarRavina(i, j, semente, base));
 }
 
+/** Uma célula da grade das ravinas, pronta. */
+export interface RavinaPronta { i: number; j: number; ravina: Ravina | null }
+
+/** DS20: as ravinas que o chão de qualquer ponto do retângulo lê, para o Worker as mandar à thread principal. */
+export function ravinasNaArea(x0: number, z0: number, x1: number, z1: number, semente: number, base: ChaoDeBase): RavinaPronta[] {
+  const out: RavinaPronta[] = [], i1 = Math.floor(x1 / RAVINA_PASSO) + 1, j1 = Math.floor(z1 / RAVINA_PASSO) + 1;
+  for (let j = Math.floor(z0 / RAVINA_PASSO) - 1; j <= j1; j++) for (let i = Math.floor(x0 / RAVINA_PASSO) - 1; i <= i1; i++) {
+    out.push({ i, j, ravina: ravinaDaCelula(i, j, semente, base) });
+  }
+  return out;
+}
+
+/** DS20: põe na memória desta thread as ravinas prontas; traçar uma a frio custa dezenas de ms no quadro. */
+export function instalarRavinas(semente: number, prontas: readonly RavinaPronta[]): void {
+  abrirMundo(semente);
+  for (const { i, j, ravina } of prontas) daCelula(ravinas, i, j, () => ravina);
+}
+
 /** Cabeças sorteadas por célula: fica a primeira que dá uma ravina. */
 const CABECAS = 10;
 

@@ -48,3 +48,21 @@ export function herdarSobreposicao(anterior: EstadoJanela, nova: EstadoJanela): 
   nova.superficie.preencherUmidadeFora(anterior.superficie);
   return herdado;
 }
+
+/** A janela que saiu e a que entrou (m, mundo; o lado é o mesmo). */
+export interface TrocaDeJanela { antes: readonly [number, number]; agora: readonly [number, number]; largura: number; altura: number }
+
+/**
+ * DS20: o que se leu em `(x, z)`, com o entorno até `folga`, vale depois da
+ * troca? Vale dentro das duas janelas (o mesmo chão e as mesmas árvores) e fora
+ * das duas (a mesma conta, sem janela); quem entrou numa ou saiu da outra relê.
+ */
+export function leituraContinua(t: TrocaDeJanela, x: number, z: number, folga: number): boolean {
+  /** 1 dentro com a folga, -1 fora com ela, 0 na beira. */
+  const lado = ([ox, oz]: readonly [number, number]): number => {
+    const d = Math.min(x - ox, z - oz, ox + t.largura - x, oz + t.altura - z);
+    return d >= folga ? 1 : d <= -folga ? -1 : 0;
+  };
+  const a = lado(t.antes);
+  return a !== 0 && a === lado(t.agora);
+}

@@ -5,7 +5,7 @@ Lista única do que fazer, só com o vivo; é a tela do operador. O método est�
 ## Agora
 
 - **Prioridade (operador, 24/12):** **só desempenho**, com exclusividade, até a meta de folga: a fila OT, até 6 sessões ao mesmo tempo se preciso. Os biomas e a ambientação já satisfazem: ali, só ajuste pontual.
-- **Em andamento:** a OT: água (DS7 e P7), troca de janela (B102 e DS20), medida justa (DS24) e pesquisa de reflexo barato; fora da OT, os respingos da chuva na água (R58).
+- **Em andamento:** a OT: água (DS7 e P7), leituras frias (B102) e pesquisa de reflexo barato; fora da OT, os respingos da chuva na água (R58).
 - **2ª leva da OT, a seguir:** P8 e o resto da TV1. O DS1 muda a borda da sombra: só com o operador.
 - **Depois do desempenho:** água da montanha (R47 e R48, por imagens, em etapas), escalada (ES1), B99 com LC5b, R46 e FC1.
 - **E então, nesta ordem (operador):** barrancos com volume (RT8b), LC6, LC7, LC9 e LC12, LC17, LC13 a LC16, AC11b e AC9b.
@@ -18,8 +18,6 @@ Lista única do que fazer, só com o vivo; é a tela do operador. O método est�
 2. **Bocas do relevo no Worker:** mandar as bocas junto com os pesos, como as bacias. Pico de 57 ms a frio ao entrar na água em célula nova, 1 quadro em 161 s. Em espera.
 3. **Poças refletindo só o céu** (e a cheia): decidido (operador, 25/12): entra fixo com a DS7, por enquanto. É a mais eficiente, não a melhor: a pesquisa em curso procura um reflexo de verdade tão barato quanto.
 4. **Núcleo e narrativa:** onde a premissa nova bate com decisões antigas, sem pressa (só trava o músculo): em que fase entra o elemento, velhice como clímax e corpo robô no final ([núcleo](conceito/nucleo.md#perguntas-abertas), [narrativa](conceito/narrativa.md#perguntas-abertas)).
-5. **POÇAS POR MUDANÇA** (DO1): na chuva, a malha das poças se refaz ~5× menos; a lâmina fica no máximo 3 mm ou 1 s atrás ([guia](guias/agua.md#linha-dágua-e-poças)). Decidido (operador): entra fixa, sem botão, na TV1.
-6. **REFLEXO ENXUTO** (DO1): ~28% menos leituras no reflexo da margem com tempestade (~10% na encosta e no lago); muda até ~1% da água na tela, nas silhuetas refletidas. Decidido (operador): entra fixo, sem botão, na TV1; ao aproximar, a imagem é igual.
 
 ## Bugs
 
@@ -52,10 +50,10 @@ Na ordem, com o "sim" do operador; em paralelo, só lotes sem arquivos em comum.
 |---|------|---------------|
 | LC5b | **Trilha de terra real** | cor da terra do lugar, menos lama, e só escura na chuva; pedrinha em 3D e as folhas de verdade do chão, verdes ou marrons pela estação, no lugar das desenhadas; a raiz segue desenho (operador); imagem antes |
 | SM1b | **Canto de pássaros** | canto de uma gravação contínua: o de hoje é uma montagem, com emendas secas e uma pausa |
-| TV1 | **Uma versão só no jogo** | com a montanha no ar: POÇAS POR MUDANÇA e REFLEXO ENXUTO ficam fixos e os botões saem; sai a REVISÃO, com o ANTES e o DEPOIS (operador); o TESTE DE GPU fica, porque mede e não recarrega o mapa |
+| TV1 | **Uma versão só no jogo** | com a montanha no ar: sai a REVISÃO, com o ANTES e o DEPOIS (operador); o TESTE DE GPU fica, porque mede e não recarrega o mapa |
 | ES1 | **Escalada** | três alturas fixas (anda, pula, agarra e puxa), traço que mostra o arco do pulo e o ponto em que não passa, fiel ao caminho, apoio igual ao topo desenhado ([núcleo](conceito/nucleo.md#escalada-decidido-pelo-operador)); antes do foco |
 | FC1 | **Modo foco** | parar o dedo no desenho acinzenta a tela e marca comida, água, abrigo, perigo e rastro nas cores das barras ([núcleo](conceito/nucleo.md#modo-foco-decidido-pelo-operador)) |
-| OT | **Fila de otimização** | um lote por linha do [Estacionamento](conceito/README.md#estacionamento), nesta ordem, com a montanha fixa no ar: água (DS7), sombra (DS19), troca de janela (B102 e DS20), abertura (DS21) |
+| OT | **Fila de otimização** | um lote por linha do [Estacionamento](conceito/README.md#estacionamento), nesta ordem, com a montanha fixa no ar: água (DS7), sombra (DS19), troca de janela (B102), abertura (DS21) |
 | AC11b | **Modo Artístico: cortes** | o modo econômico: pintura com formas, cores e materiais da cena mudados antes do passe; os cortes C1–C12 do [estilo](conceito/estilo.md#cortes-do-modo-artístico); toda mecânica de jogo visível (frutos em destaque). Depois da fila do Natural |
 | AC9b | **Instância em 2 `vec4`** | no lugar da matriz de instância; mexe em todo patch que lê a matriz |
 | LC6 | **Pântano como brejo de amieiros** | chão encharcado, poça escura, árvore de pé na água |

@@ -1,5 +1,4 @@
-import { describe, expect, it, onTestFinished } from 'vitest';
-import { OTIM } from '../src/otim';
+import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import aguaJson from '../../dados/agua.json';
 import superficieJson from '../../dados/superficie.json';
@@ -132,8 +131,7 @@ describe('A7b — malha das poças: cache e profundidade visual', () => {
     pocas.dispose();
   });
 
-  it('DO1, POÇAS POR MUDANÇA: o que não se vê não refaz a malha; andar o bastante, a câmera nova ou a idade refazem', () => {
-    onTestFinished(() => { OTIM.pocasPorMudanca = false; });
+  it('DO1: o que não se vê não refaz a malha; andar o bastante, a câmera nova ou a idade refazem', () => {
     const { mapa, g } = cena();
     const grupo = new THREE.Group();
     const pocas = criarPocas(grupo, { orcamentoMs: Infinity });
@@ -148,14 +146,18 @@ describe('A7b — malha das poças: cache e profundidade visual', () => {
     };
     g.definirAgua({ x: 4, y: 4 }, 0.1);
     pocas.atualizar(g, mapa, 0, regiao);
-    // Desligada: qualquer milésimo refaz.
-    expect(anda(0.1005)).toBe(true);
-    OTIM.pocasPorMudanca = true;
     expect(anda(0.101)).toBe(false);
     expect(anda(0.2)).toBe(true);
     for (let k = 0; k < 60; k++) anda(0.2);
     expect(anda(0.2)).toBe(false);
     regiao = { ...regiao, x1: 7 };
+    expect(anda(0.2)).toBe(true);
+    // Com a mesma água e a malha nova, só a cheia ou só o relevo já refazem.
+    g.aplicarCheia(0.01);
+    expect(anda(0.2)).toBe(true);
+    expect(anda(0.2)).toBe(false);
+    mapa.relevo = { ...mapa.relevo, selos: [] } as unknown as MapaGerado['relevo'];
+    g.versao++;
     expect(anda(0.2)).toBe(true);
     // Uma célula seca que enche.
     expect([anda(0.03, 2), anda(0.03, 2)]).toContain(true);

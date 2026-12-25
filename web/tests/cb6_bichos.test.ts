@@ -147,7 +147,7 @@ describe('CB6 — o esquilo desenhado', () => {
     let antes = quadro()!.meio;
     fundo = 1.2;
     mundo.tronco = () => null;
-    v.chaoMudou();
+    v.chaoMudou({ x: 0, z: 0, raio: 1e6 });
     v.troncosMudaram();
     for (let k = 0; k < 90; k++) {
       const q = quadro()!.meio;

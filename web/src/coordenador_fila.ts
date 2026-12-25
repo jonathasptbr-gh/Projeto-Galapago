@@ -404,6 +404,7 @@ export class CoordenadorFila<C extends ConteudoFila> implements CoordenadorStrea
   private t2 = Infinity;
   /** O que sobrou da última troca (fatiada): um por quadro. */
   private readonly fatias: Array<() => void> = [];
+  private trocouNoQuadro = false;
   // Leitura do quadro para a prioridade.
   private peg: Caixa | null = null;
   private vx = 0;
@@ -1378,6 +1379,10 @@ export class CoordenadorFila<C extends ConteudoFila> implements CoordenadorStrea
   /** O chunk urgente (DO1), a fase `dados` (W1 antes de W2), trabalhos da janela e jobs de chunk, no orçamento. */
   private montar(): void {
     const { cena, log, gerente } = this.deps;
+    // DS20: o quadro da troca já tem o trabalho dela; a obra da janela seguinte recomeça no próximo.
+    const trocou = this.trocouNoQuadro;
+    this.trocouNoQuadro = false;
+    if (trocou && !this.salto && this.urgente === null) return;
     const t0 = this.agora();
     // DO1: no salto o jogo está parado e nada é desenhado: o quadro é da montagem.
     const orcamento = this.salto ? ORCAMENTO_SALTO_MS : PREFETCH_ORCAMENTO_MS;
@@ -1582,6 +1587,7 @@ export class CoordenadorFila<C extends ConteudoFila> implements CoordenadorStrea
     this.protecaoSuja = true;
     this._janelaPendente = null;
     this._deslocamentos++;
+    this.trocouNoQuadro = true;
     const faltando = chunksDeOrigem(nova.origem[0], nova.origem[1]).filter(([cx, cz]) => !cena.chunkMontado(cx, cz)).length;
     const corpo = this.deps.corpo();
     const corpoLog = [Number(corpo.x.toFixed(1)), Number(corpo.y.toFixed(1))];

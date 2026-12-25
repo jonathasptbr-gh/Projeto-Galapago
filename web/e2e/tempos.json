@@ -35,6 +35,7 @@
   "[chromium] › smoke.spec.mjs › gestos: o mouse não desenha, o dedo desenha e o toque interrompido anula o caminho": 50,
   "[chromium] › smoke.spec.mjs › opções abrem pela HUD real": 30,
   "[chromium] › sombra_teto.spec.mjs › sombra guardada na CÂMERA PRÓXIMA: o mapa é o do redesenho": 228,
+  "[chromium] › sombra_teto.spec.mjs › sombra guardada na troca de janela: não se refaz, e o mapa é o do redesenho": 40,
   "[chromium] › sombra_teto.spec.mjs › sombra guardada sem teto: o mapa é o do redesenho depois de chuva, neve, caminhada e streaming": 84,
   "[chromium] › sombra_teto.spec.mjs › sombra guardada sem teto: o mapa é o do redesenho depois de fogo, cratera, aterro, porte e queda das folhas": 60,
   "[chromium] › teste_gpu.spec.mjs › TESTE DE GPU: o botão abre o teste e cancela; tudo volta (0 bytes de diferença)": 180,
