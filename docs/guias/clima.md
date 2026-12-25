@@ -64,7 +64,7 @@ Dados: `clima.json`
 - **Canais contínuos:** nuvens, precipitação, vento, neblina e temperatura andam em rampa entre os trechos, com um ruído lento. O rótulo do cartão sai dos canais (`rotuloDe`); o nome do estado só importa ao raio que acende [fogo](#fogo).
 - **Neve** é precipitação com frio (`neve.limiar_c`), não um estado.
 - O plano sai do dia e da estação, com semente própria: é o mesmo em todo mundo.
-- **CLIMA: AUTO** (⚙ › TEMPO E CLIMA) força um estado e leva o relógio à estação e à hora em que ele se vê bem. Não fica guardado. Para forçar sem mexer no relógio, use o [painel](#painel-de-calibração).
+- **CLIMA: AUTO** (⚙ › TEMPO E CLIMA) força um estado e leva o relógio à estação e à hora em que ele se vê bem. Não fica guardado. A GAROA só existe ali: o plano do dia não a sorteia. Para forçar sem mexer no relógio, use o [painel](#painel-de-calibração).
 
 ## Céu e luz
 
@@ -178,7 +178,7 @@ Dados: `particulas.json`
 
 Andam em tempo real: não aceleram com o relógio.
 
-- **Chuva e neve** ocupam uma caixa em volta do foco que se repete no shader. A quantidade cresce com a intensidade até `max`; na tempestade o pingo também alonga e cai mais rápido.
+- **Chuva e neve** ocupam uma caixa em volta do foco que se repete no shader. A quantidade cresce com a intensidade até `max`; na tempestade o pingo também alonga e cai mais rápido. Na água ela levanta [respingos](agua.md#respingos-da-chuva).
 - **Pingo:** fita virada para a câmera, com largura em px de CSS. Linha de 1 px some na tela densa do celular.
 - **Copa** (`GradeCopas`): com o foco da câmera sob uma copa, a chuva e a neve da tela inteira rareiam, menos sob a copa que perdeu a folha (`coberturaEm`; `mataEm` ignora a folha). Não há abrigo por árvore.
 - **Folhas** (`intensidadesDe`; o voo é do [vento visível](#vento-visível)): muitas no outono, pétalas na primavera, poucas no verão, nenhuma no inverno. A copa rala solta menos e a nua, nada; a cor vira com a da copa e, no outono, é a da espécie. O vento engrossa a queda.
