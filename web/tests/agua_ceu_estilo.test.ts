@@ -90,7 +90,7 @@ describe('estilo E6 — água e céu', () => {
     alvo = { width: 16, height: 4 };
     copiarFundoAgua(renderer);
     expect(u.uAguaRefracao.value).toBe(0);
-    // Sem refração e sem reflexo por tela (BAIXA): nada é copiado.
+    // Sem refração (BAIXA): nada é copiado.
     configurarQualidadeAgua(false, true, 'ceu');
     alvo = { width: 8, height: 4 };
     fundo.copiado = false;

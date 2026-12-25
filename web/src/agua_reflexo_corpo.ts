@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 
 /**
- * DS7 — O REFLEXO DO ANIMAL DO JOGADOR NAS POÇAS E NA CHEIA (guia em `docs/guias/agua.md#reflexo`).
+ * DS7 — O REFLEXO DO ANIMAL DO JOGADOR (guia em `docs/guias/agua.md#reflexo`).
  *
- * As poças e a cheia refletem só o céu, sem raio; o animal volta por outro caminho. Antes da primeira lâmina do quadro as malhas
+ * Nas poças e na cheia ele é o único reflexo além do céu; no rio e no lago, soma-se ao espelho de plantas (`agua_espelho.ts`). Antes da primeira lâmina do quadro as malhas
  * dele são desenhadas de cabeça para baixo, espelhadas no nível da água, num alvo do tamanho dele na tela. A lâmina
  * lê esse alvo uma vez por pixel, só dentro do retângulo do reflexo.
  *
@@ -36,7 +36,7 @@ export const corpoRefletido = {
   uAguaCorpoLugar: { value: new THREE.Vector3() },
 };
 
-/** Na lâmina sem raio: a cor (rgb) e a cobertura (a) do animal refletido. Pede `aguaRaioNaTela` e `aguaNaTela`. */
+/** Na lâmina: a cor (rgb) e a cobertura (a) do animal refletido. Pede `aguaRaioNaTela` e `aguaNaTela`. */
 export const GLSL_CORPO_REFLETIDO = /* glsl */`
 uniform sampler2D tAguaCorpo;
 uniform vec4 uAguaCorpoCaixa;

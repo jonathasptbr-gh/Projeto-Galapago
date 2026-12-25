@@ -200,6 +200,7 @@ A lâmina fixa tem uma malha por chunk (`laminaDoCampo`, no Worker); a da grade,
   - **Só entra o que pode cair em água à vista** (`JanelaDaAgua`), e a mesma planta de todos os chunks vai numa chamada (`Lote`). A conta dura até a câmera andar 2 u ou girar, e só se reenvia o que mudou.
   - O animal do jogador ficaria um passo atrás no alvo: entra pelo passe dele, refeito em todo quadro.
   - Nada tapa o reflexo: o morro não esconde o que está atrás. Por isso a planta com a base mais de `PAREDAO` acima da água não se reflete nela: estaria no alto de um paredão.
+  - Com o rio de cima e o poço na mesma tela, ela vai ao alvo com a altura da base no alfa (negativo), e cada água decide por ela. A água bem abaixo do nível de referência fica só com o céu.
   - Os programas dele compilam no boot e com cada chunk novo (`aquecerEspelho`).
 - **O animal na poça e na cheia** (`agua_reflexo_corpo.ts`): as malhas dele, e só elas, se desenham outra vez, espelhadas no nível da água, num alvo do tamanho dele na tela.
   - A lâmina lê o alvo uma vez por pixel, só no retângulo do reflexo. Ele aparece inteiro, também o que a câmera não vê (a barriga), sem planta junto.
@@ -273,7 +274,7 @@ Arquivos: `sim/agua_fluidez.ts`
 Pluma, riscos e espuma são só desenho. `velocidadeCorrenteza` não: ela também dá a velocidade das células fixas da simulação e a corrente dos peixes. A correnteza não empurra o animal; o que freia é a profundidade.
 
 - **Velocidade desenhada** cresce com o declive entre `CORRENTEZA_MIN` e `CORRENTEZA_MAX` (`velocidadeCorrenteza`). Acima de `CORREDEIRA_INICIO` aparece a espuma de corredeira.
-- **Riscos** seguem a corrente em duas fases que se revezam, para o desenho não esticar. São a parte mais cara do pixel (16 sorteios de ruído); no passe do raio, que só guarda a distância, a espuma não se calcula.
+- **Riscos** seguem a corrente em duas fases que se revezam, para o desenho não esticar. São a parte mais cara do pixel (16 sorteios de ruído).
 - **Pluma:** a corrente do rio entra no lago em leque e morre ali (`fluxoVisual`).
 - **Anéis de chuva** e **marolas** do lago dependem do perfil.
 

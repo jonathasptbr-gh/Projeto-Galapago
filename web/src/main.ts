@@ -39,7 +39,7 @@ import { indicePesoJanela } from './sim/mapa/janela';
 import { NuvemCrateraView } from './nuvem_cratera_view';
 import { nivelContatoRespingo, type ContatoRespingo } from './sim/agua_respingos';
 import { fluxoVisualGrade } from './sim/agua_poca';
-import { espelho, informarAnimal, soltarEspelho } from './agua_espelho';
+import { espelho, informarAnimal } from './agua_espelho';
 import {
   aquecerReflexoDaAgua, atualizarFluidezAgua, atualizarLuzDaAgua, configurarQualidadeAgua, criarPocas, ligarFundoAgua, ligarReflexoDaAgua,
   definirPesoCheia, obstaculosDoPerfilAgua, regiaoDaCamera, type FluidezQuadro,
@@ -3652,7 +3652,6 @@ function aplicarQualidade(): void {
   const p = PERFIS[qualidade];
   pipeline.setQualidade(p.feixes, p.tiltShift, p.fxaa);
   configurarQualidadeAgua(p.refracaoAgua, p.causticas, p.reflexoAgua, p.fluidezAgua);
-  if (p.reflexoAgua === 'ceu') soltarEspelho();
   const dpr = dprDoPerfil();
   if (pipeline.dpr !== dpr) pipeline.setDpr(dpr);
   modoParticulas = p.particulas;
