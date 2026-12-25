@@ -68,6 +68,11 @@ export function modoEnsaio(search = location.search): boolean {
   return new URLSearchParams(search).get('ensaio') === '1';
 }
 
+/** DS21: onde o roteiro começa: o ensaio abre já nesta janela, sem saltar do começo do mundo para cá. */
+export function primeiroLugar(): { x: number; z: number } {
+  return lugarDo(montarRoteiro(CONFIG_MAPA, lerPlano()?.versao ?? 'completo')[0]);
+}
+
 interface Plano {
   volta: string;
   versao: Versao;
