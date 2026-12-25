@@ -249,7 +249,7 @@ describe('DS7: o passe do reflexo do animal no quadro', () => {
     };
     expect(reflexo(materialAguaRasa())).toContain('aguaCorpoRefletido(vAguaMundo, dirRef)');
     expect(reflexo(materialAguaRasa())).not.toContain('aguaReflexoTela');
-    expect(reflexo(materialAguaRasa(undefined, { fixa: true }))).toContain('if (uAguaRefPassos > 0.5 && aguaCobertura > 0.0) {\n      vec4 cena = aguaReflexoTela(vAguaMundo, dirRef);');
+    expect(reflexo(materialAguaRasa(undefined, { fixa: true }))).toContain('if (uAguaRefPassos > 0.5) {\n      vec4 cena = aguaReflexoTela(vAguaMundo, dirRef);');
   });
 
   it('há água ao pé dele só com poça ao alcance, ou na cheia', () => {

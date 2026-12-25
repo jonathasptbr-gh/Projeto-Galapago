@@ -22,6 +22,12 @@ describe('beira viva: a margem que anda', () => {
     conferir(grade(PONTOS, PONTOS), (x, z) => g.funcao('aguaRuido')([x, z]), beiraRuido, 1e-5);
   });
 
+  it('os quatro cantos de uma vez são os quatro hashes', () => {
+    const cantos = g.funcao<number[]>('aguaCantos');
+    for (const [x, z] of grade([-1048576, -40, -1, 0, 7, 1e5], [-33, 0, 2, 1e6]) as [number, number][])
+      expect(cantos([x, z])).toEqual([[0, 0], [1, 0], [0, 1], [1, 1]].map(([a, b]) => Math.fround(beiraHash(x + a!, z + b!))));
+  });
+
   it('a forma do micro-relevo, do grão largo ao fino', () => {
     conferir(grade(PONTOS, PONTOS, [-1, 0, 0.3, 1, 2]), (x, z, grao) => g.funcao('beiraForma')([x, z], grao), formaMicro, 6e-5);
   });
@@ -43,6 +49,24 @@ describe('beira viva: a margem que anda', () => {
     conferir(grade([-37.3, 0.75, 12.6], [-3, 40], [0, 1.7, 33], [0.05, 0.1, 0.6], [0, 0.4, 1], [0.008, 0.045], [0, 0.7, 1]),
       (x, z, t, incl, fator, amp, grao) => desenho.por({ vAguaXZ: [x, z], uBeiraTempo: t, vBeiraViva: [incl, fator, amp, grao], vBeiraOnda: [0.6, -0.8, grao] }).funcao('alvo')(),
       (x, z, t, incl, fator, amp, grao) => deslocamentoDaBeira(x, z, { incl, fator, amp, grao }, t, { c: 0.6, s: -0.8, ritmo: grao }), 3e-5);
+  });
+
+  it('onde a lâmina larga a conta da margem, ela já é inteira e sem espuma da beira', () => {
+    for (const fixa of [true, false]) {
+      const frag = compilar(materialAguaRasa(undefined, { fixa }), FONTE_MINIMO_AGUA).fragmentShader;
+      const limite = Number(/if \(vMargemAgua < ([\d.]+)\) \{/.exec(frag)![1]);
+      // O pior caso do recuo: chão quase plano, micro-relevo alto e o teto do fio aberto.
+      const g = new Glsl(`${trecho(frag, '#include <common>', '#include <color_fragment>')}
+        vec2 alvo() { float recorte = 1.0; aguaEspumaLinha = 0.0; ${trecho(frag, `if (vMargemAgua < ${limite.toFixed(2)}) {`, '// A2: a cor do vértice')} return vec2(recorte, aguaEspumaLinha); }`,
+      [fixa ? 'BEIRA_VIVA' : 'BEIRA_POCA']).por({
+        uBeiraOnda: 1, uAguaEspumaForca: 1, vFluxoAgua: [1, 0, 2, 1],
+        ...(fixa && { vBeiraViva: [0.008, 1, 0.045, 1], vBeiraOnda: [0.6, -0.8, 1], vBeiraRecuo: 1, vBeiraAnel: 0 }),
+      });
+      const em = (margem: number): number[][] => grade([-37.3, 0.75, 5.1, 12.6, 40], [-3, 2.2, 9.7, 40], [0, 1.7, 33])
+        .map(([x, z, t]) => g.por({ vMargemAgua: margem, vAguaXZ: [x, z], uBeiraTempo: t, uAguaTempo: t }).funcao<number[]>('alvo')());
+      for (const [recorte, espuma] of em(limite - 1e-4)) { expect(recorte).toBe(1); expect(espuma).toBeLessThan(1 / 512); }
+      expect(Math.max(...em(0.3).map(([, espuma]) => espuma!))).toBeGreaterThan(0.1);
+    }
   });
 });
 

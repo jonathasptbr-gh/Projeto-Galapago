@@ -236,6 +236,7 @@ Arquivos: `sim/agua_margem.ts`, `sim/agua_poca.ts`
 A lâmina da grade tem margem própria: onde a profundidade cruza `LIMIAR_MARGEM_POCA` (`obraMargemDaGrade`).
 
 - **Lâmina fixa:** a malha passa um anel além da água, e o shader recorta pela distância.
+- **Custo da beira:** o recorte, a ondulação e a espuma da margem só se calculam a menos de `LONGE_DA_MARGEM` dela, e o pixel recortado para ali (`discard`). Mudou o recuo ou a largura da espuma? Rever a constante (`glsl_agua.test.ts` cobra).
 - **Lâmina da grade:** cobre poças, trecho solto e cheia. `criarPocas` monta a malha em pedaços, dentro de `ORCAMENTO_POCAS_MS` por quadro, na região da câmera.
   - Na chuva ela não se refaz sem parar: só quando a lâmina anda `MUDANCA_POCAS`, quando muda a região, a cheia ou o relevo, ou a cada `IDADE_POCAS`.
 - **Poça sem bolha:** a profundidade desenhada segue a simulada com atraso (`relaxarProfundidade`): a poça cresce, não pipoca. `suavizarProfundidade` só arredonda a beira.
@@ -258,7 +259,7 @@ Arquivos: `sim/agua_fluidez.ts`
 Pluma, riscos e espuma são só desenho. `velocidadeCorrenteza` não: ela também dá a velocidade das células fixas da simulação e a corrente dos peixes. A correnteza não empurra o animal; o que freia é a profundidade.
 
 - **Velocidade desenhada** cresce com o declive entre `CORRENTEZA_MIN` e `CORRENTEZA_MAX` (`velocidadeCorrenteza`). Acima de `CORREDEIRA_INICIO` aparece a espuma de corredeira.
-- **Riscos** seguem a corrente em duas fases que se revezam, para o desenho não esticar.
+- **Riscos** seguem a corrente em duas fases que se revezam, para o desenho não esticar. São a parte mais cara do pixel (16 sorteios de ruído); no passe do raio, que só guarda a distância, a espuma não se calcula.
 - **Pluma:** a corrente do rio entra no lago em leque e morre ali (`fluxoVisual`).
 - **Anéis de chuva** e **marolas** do lago dependem do perfil.
 

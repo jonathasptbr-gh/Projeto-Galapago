@@ -55,8 +55,12 @@ const ESTICA = '11.0';
 export const GLSL_CORRENTEZA = `
 float aguaQuebraGuardada = -1.0;
 float aguaQuebra(vec2 dirF, float vel) {
+#ifndef AGUA_SO_RAIO
   if (aguaQuebraGuardada < 0.0) aguaQuebraGuardada = clamp(aguaRiscos(vAguaXZ, dirF, vel, uAguaTempo, 7.0, 7.0), 0.0, 1.0);
   return aguaQuebraGuardada;
+#else
+  return 0.5; // DS30: o raio guarda só a distância; a espuma não chega a ela.
+#endif
 }
 // A crista de um braço do V a n u dela (n > 0 é o lado de fora), de largura w,
 // com uma segunda, mais baixa, por dentro. x = altura, y = derivada em n.
@@ -174,7 +178,7 @@ export const LACO_OBSTACULOS = `        // A seção na linha d'água: a cápsul
  * os pontos dos braços, ligados em linha. A crista de cada braço é a do trecho
  * mais perto; o ruído da espuma é um só por pixel.
  */
-export const LACO_RASTRO = `      {
+export const LACO_RASTRO = `      if (uAguaEpicentrosN > 0.5) {
         // x: a distância à linha do braço, com sinal; y: o quadrado do que passa da ponta (< 0: longe de tudo).
         vec2 cristaE = vec2(0.0, -1.0), cristaD = cristaE;
         vec2 foraE = vec2(0.0), foraD = vec2(0.0);
