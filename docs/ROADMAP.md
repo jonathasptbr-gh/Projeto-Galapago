@@ -5,7 +5,7 @@ Lista única do que fazer, só com o vivo; é a tela do operador. O método est�
 ## Agora
 
 - **Prioridade (operador, 24/12):** **só desempenho**, com exclusividade, até a meta de folga: a fila OT, até 6 sessões ao mesmo tempo se preciso. Os biomas e a ambientação já satisfazem: ali, só ajuste pontual.
-- **Em andamento:** a 1ª leva da OT: água (DS7 e P7), grama e plantas fora da vista (P3 e P2), chão (DS18), rocha fria e 1ª água (DS22 e DS23).
+- **Em andamento:** a 1ª leva da OT: água (DS7 e P7), plantas fora da sombra (P2), chão (DS18), rocha fria e 1ª água (DS22 e DS23).
 - **2ª leva da OT, a seguir:** troca de janela (B102, DS20 e P8), abertura (DS21), sombra (DS19, P1 e P6) e o resto da TV1. O DS1 muda a borda da sombra: só com o operador.
 - **Depois do desempenho:** água da montanha (R47 e R48, por imagens, em etapas), escalada (ES1), B99 com LC5b, R46 e FC1.
 - **E então, nesta ordem (operador):** barrancos com volume (RT8b), LC6, LC7, LC9 e LC12, LC17, LC13 a LC16, AC11b e AC9b.
@@ -14,7 +14,7 @@ Lista única do que fazer, só com o vivo; é a tela do operador. O método est�
 
 ## Decisões pendentes
 
-1. **Cortes sem mudar a imagem: liberados todos** (operador, 24/12), sem perguntar um a um, com antes e depois que o prove; da [visibilidade](estudos/visibilidade/README.md), P1, P2, P3, P6, P7 e P8. Segue com ele o que muda a imagem.
+1. **Cortes sem mudar a imagem: liberados todos** (operador, 24/12), sem perguntar um a um, com antes e depois que o prove; da [visibilidade](estudos/visibilidade/README.md), P1, P2, P6, P7 e P8. Segue com ele o que muda a imagem.
 2. **Bocas do relevo no Worker:** mandar as bocas junto com os pesos, como as bacias. Pico de 57 ms a frio ao entrar na água em célula nova, 1 quadro em 161 s. Em espera.
 3. **Poças refletindo só o céu:** poupa 2–5 ms na chuva (estimado) e tira o reflexo de árvores e do lobo nas poças. O operador escolheu medir antes de decidir: falta o TESTE DE GPU no aparelho, com poças na tela (etapa `agua-pocas-so-ceu`). Até lá, fica como está.
 4. **Núcleo e narrativa:** onde a premissa nova bate com decisões antigas, sem pressa (só trava o músculo): em que fase entra o elemento, velhice como clímax e corpo robô no final ([núcleo](conceito/nucleo.md#perguntas-abertas), [narrativa](conceito/narrativa.md#perguntas-abertas)).
