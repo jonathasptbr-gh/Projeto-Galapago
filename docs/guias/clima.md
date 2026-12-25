@@ -296,7 +296,7 @@ As mechas pendem do galho e vão com ele; por cima, balançam como pêndulo, com
 - O vento da cortina sobe com a rajada e volta devagar (`ACUMULO_CORTINA`): o ar segura a mecha.
 - O sopro do bote a empurra para fora da linha do pulo, com atraso por mecha.
 
-**Conferir:** ⚙ › TELEPORTE › LUGARES › **LEVAR A UM SALGUEIRO**.
+**Conferir:** ⚙ › TELEPORTE › LUGARES › **LAGO** ou **RIO**, junto de um salgueiro da margem.
 
 ## Vento visível
 

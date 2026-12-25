@@ -1,6 +1,6 @@
 /**
  * B60: onde a água do rio fica mais alta que a terra encostada nela. É a
- * medida da opção MARGEM FIRME e o lugar a que o TELEPORTE leva para compará-la.
+ * medida da opção MARGEM FIRME e o lugar em que os testes a comparam.
  * Puro em `(semente, área)`.
  */
 import { alturaJogoEm, inclinacaoJogoEm } from '../../src/sim/mapa/altura_jogo';

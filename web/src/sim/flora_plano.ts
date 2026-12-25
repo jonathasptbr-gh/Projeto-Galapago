@@ -341,7 +341,7 @@ interface SpecSubBosque {
 
 /** FL1: sal da camada a mais do chão da mata. */
 const SAL_FL1 = 47093;
-/** O sal do sorteio da caída do chão da mata (o mesmo em `caidaProvavel`). */
+/** O sal do sorteio da caída do chão da mata. */
 const SAL_CAIDA_CHAO = 44017;
 /**
  * Sub-bosque: probabilidades por célula (janela de 80×80 ≈ 3–6 mil células de

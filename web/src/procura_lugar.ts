@@ -9,11 +9,11 @@ import type { PontoXZ } from './sim/saida_a_pe';
 
 /** Quantos lugares um toque experimenta antes de desistir. */
 export const TENTATIVAS = 6;
-/** De quanto em quanto (ms) se confere se a janela chegou, e o teto da espera. */
+/** De quanto em quanto (ms) se confere se a janela chegou, e o teto da espera: folgado, que no aparelho lento a da montanha passa de 30 s. */
 const CONFERE_MS = 100;
-export const ESPERA_MS = 30_000;
-/** Quanto (ms) do quadro o ensaio do ponto usa. */
-const FATIA_MS = 8;
+export const ESPERA_MS = 60_000;
+/** Quanto (ms) de cada vez o ensaio do ponto usa: mais que um quadro, porque a tela de espera cobre o jogo e, com quadros lentos, a fatia curta o arrastaria. */
+const FATIA_MS = 40;
 /** Quantos lugares já visitados de cada bioma se guardam. */
 const LEMBRA = 40;
 

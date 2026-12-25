@@ -1,6 +1,6 @@
 /**
- * Os lugares do RELEVO NOVO a que o TELEPORTE leva: o pé de uma colina, a
- * frente de um barranco e o fundo de uma ravina. A procura vai em anéis de
+ * Os lugares do RELEVO NOVO: o pé de uma colina e o fundo de uma ravina, a que
+ * o TELEPORTE leva, e a frente de um barranco, dos testes e do bench. A procura vai em anéis de
  * células em volta dela e confere no chão pronto que a forma está mesmo ali.
  * Puro em `(semente, de onde)`.
  */

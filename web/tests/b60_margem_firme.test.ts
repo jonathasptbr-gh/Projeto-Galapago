@@ -161,7 +161,7 @@ describe('B60: MARGEM FIRME', () => {
     }
   });
 
-  it.each([42, 6, 7, 2, 1])('semente %i: o TELEPORTE acha a água no ar, no mesmo lugar com a opção ligada ou não', (s) => {
+  it.each([42, 6, 7, 2, 1])('semente %i: a busca acha a água no ar, no mesmo lugar com a opção ligada ou não', (s) => {
     const [x, z] = inicioDoMundo(s), a = lugarDaLamina(s, { x, z });
     expect(a!.alto).toBeGreaterThanOrEqual(LAMINA_MIN);
     expect(aguaFixaEm(a!.x, a!.z, s)).toBeNull();

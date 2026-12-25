@@ -1,6 +1,6 @@
 /**
- * FL1: os lugares de mata e de margem do TELEPORTE (LEVAR AO MEIO DA MATA, À
- * BEIRA DE RIO NA MATA e, sem reflexo, À BEIRA DO LAGO COM ÁRVORES). Puro:
+ * FL1: os lugares de mata e de margem dos testes (o meio da mata, a beira de
+ * rio na mata e a margem de lago com árvores). Puro:
  * procura na janela, pelas células, o ponto mais perto de onde ela está. B54:
  * só serve o ponto com árvore na tela.
  */

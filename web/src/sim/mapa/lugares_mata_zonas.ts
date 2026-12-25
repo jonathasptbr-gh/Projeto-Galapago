@@ -1,5 +1,5 @@
 /**
- * LC5: os lugares da mata em zonas a que o TELEPORTE e a REVISÃO levam, na ordem:
+ * LC5: os lugares da mata em zonas a que a REVISÃO leva, na ordem:
  * o bosque, a borda, a clareira, a trilha de bicho e a árvore velha. A procura vai
  * das clareiras mais perto dela para as mais longe; o lugar tem as árvores que o
  * mostram e nenhum tronco em cima dela. Puro em `(semente, de onde)`.

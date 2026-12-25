@@ -1,5 +1,5 @@
 /**
- * B54 — o que o TELEPORTE promete tem de estar na tela: o que se vê em volta
+ * B54 — o que um lugar de teste promete tem de estar na tela: o que se vê em volta
  * dela na câmera de partida (retrato, a mais alta), e o ponto livre ao lado de
  * um alvo. Puro; m, no mundo. A câmera fica em +(sen yaw, cos yaw) dela.
  */

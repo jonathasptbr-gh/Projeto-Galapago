@@ -1,5 +1,5 @@
 /**
- * Os lugares da montanha a que o TELEPORTE › MONTANHA leva: o pé do paredão
+ * Os lugares da montanha a que a REVISÃO e os testes levam: o pé do paredão
  * gigante, a borda dele, o cume, o começo de uma rampa e, na água, a nascente
  * mais alta, o pé da maior cachoeira, o lago mais alto, os três casos da
  * margem e uma travessia de pedras. Puro na semente.
@@ -85,7 +85,7 @@ function aguasDaMontanha(semente: number): Partial<Record<Exclude<LugarDagua, 't
   }
   return out;
 }
-/** As águas do último mundo pedido: cada toque no TELEPORTE quer uma. */
+/** As águas do último mundo pedido: cada parada na água quer uma. */
 let aguas: { mundo: number; de: ReturnType<typeof aguasDaMontanha> } | null = null;
 
 /** O ponto da água de nome `nome`; a travessia, que lê o chão de todos os rios, só quando pedida. */

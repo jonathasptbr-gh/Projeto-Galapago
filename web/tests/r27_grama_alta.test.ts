@@ -174,7 +174,7 @@ describe('R27: a grama alta', () => {
     expect(conta(() => FORMAS_ALTAS.monte.alto[1])).toEqual(conta());
   });
 
-  it('o TELEPORTE acha um monte na grama', () => {
+  it('a busca acha um monte na grama', () => {
     let achados = 0;
     for (const s of SEMENTES.slice(0, 4)) {
       const [x, z] = terra(s), mapa = gerarJanela(Math.floor(x / 16) * 16, Math.floor(z / 16) * 16, s);

@@ -52,8 +52,6 @@ export interface AguaDaPoca {
   ehFixa(i: number): boolean;
 }
 
-
-
 /** A última pintura: igual a ela, não se percorre a janela outra vez. */
 const pintada = { agua: null as AguaDaPoca | null, prof: null as ArrayLike<number> | null, versao: -1, x: 0, z: 0 };
 

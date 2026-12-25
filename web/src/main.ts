@@ -5093,6 +5093,8 @@ function iniciarSistemas(copas?: CopaParticula[]): void {
     profundidadeAgua: (x: number, z: number) => profundidadeAguaEm(x, z),
     correnteAgua: (x: number, z: number) => correnteVisualEm(x, z),
     clima,
+    /** PT1: uma parada da montanha (`NOMES_DA_MONTANHA`), para o e2e que precisa dela. */
+    lugarDaMontanha: (nome: (typeof NOMES_DA_MONTANHA)[number]) => (mapaJanela ? lugarDaMontanha(mapaJanela.semente, nome) : null),
     get mundo() {
       return mundo;
     },

@@ -293,7 +293,7 @@ describe('FL1c: serve de esconderijo, como na beira', () => {
     expect(RAIO_PLANTA.moita_beira * MOITA_MATA.escala[1]).toBeCloseTo(0.9375, 4);
   });
 
-  it('no lugar LEVAR AO MEIO DA MATA há touceira de esconder perto (≤ 15 m)', () => {
+  it('no meio da mata há touceira de esconder perto (≤ 15 m)', () => {
     const { mapa, veg } = janela(42, 96, 144);
     const meio = lugarNaMata(mapa, 'meio', 136, 184, veg.arvores, 0, () => true)!;
     const perto = moitas(42, 96, 144, 2).map((p) => Math.hypot(p.x - meio.x, p.z - meio.z));
