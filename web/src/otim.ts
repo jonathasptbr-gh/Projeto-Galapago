@@ -62,6 +62,15 @@ export const OTIM = {
    */
   corteNaTesoura: true,
   /**
+   * DS19: o passe de sombra tira a malha e a instância que não alcançam o
+   * CONTORNO do que a vista lê no mapa (`sombra_contorno`), metade do retângulo
+   * da tesoura. Vale no redesenho com o sol andando e no passe sem cache; com o
+   * sol lento, ou logo depois de a vista sair do contorno, fica o retângulo,
+   * que cresce por faixas. Só com
+   * `tesouraSombra` e `corteNaTesoura`. Desligada: só o retângulo corta.
+   */
+  contornoSombra: true,
+  /**
    * Lote 6: no passe de sombra, a malha sem índice (a flora) desenha uma gêmea
    * indexada só com os atributos que o programa de profundidade lê, sem
    * vértices repetidos, os triângulos na mesma ordem (`sombra_indexada`):

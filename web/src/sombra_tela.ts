@@ -4,6 +4,9 @@ import { aoVoltarContexto, envolverPasseDeSombra } from './contexto_gl';
 import { OTIM } from './otim';
 import { GradeDoChao, alturaDaMalha, comecarAlturas, quedaDaCaixa } from './sombra_altura';
 import { podeFazerSombra } from './sombra_chao';
+import {
+  type Contorno, FOLGA_CONTORNO_U, QUADROS_DO_SOL, cabeNoContorno, contornoDosPontos, cortarInstancias, foraDoContorno, novoContorno,
+} from './sombra_contorno';
 import { encaixarSombraNoTexel } from './sombra_encaixe';
 import { ativosDoMaterial, estadoSombraIndexada, gemeaDeSombra, restaurarGemeasDaTela } from './sombra_indexada';
 import { estadoSombraSimples, geometriaDaSombraSimples } from './copa_sombra_simples';
@@ -151,10 +154,11 @@ export const ultimoCorteSombra = { yChao: Number.NaN, desligados: 0, pelaTesoura
 /**
  * AC6b (conferência do mapa guardado, `sombra_conferencia`): a pose do
  * redesenho (luz e alvo, antes do encaixe) e a região do mapa que ele
- * desenhou (`[x0, y0, x1, y1]`, texels), ou `null` sem cache válido.
+ * desenhou (`[x0, y0, x1, y1]`, texels), ou `null` sem cache válido. Com o
+ * contorno (DS19), só vale o texel (u, v) com `a·u + b·v + c ≥ 0` em cada trio dele.
  */
 export const sombraGuardada = {
-  estado: (): { luz: THREE.Vector3; alvo: THREE.Vector3; regiao: [number, number, number, number] } | null => null,
+  estado: (): { luz: THREE.Vector3; alvo: THREE.Vector3; regiao: [number, number, number, number]; contorno: number[] | null } | null => null,
 };
 
 const _xs: number[] = [];
@@ -442,8 +446,11 @@ export interface BlocosDaSombra {
   comecar(): void;
   /** Malha que projeta sombra, sob o chunk do bloco `bloco` (antes do corte). */
   candidata(malha: THREE.Mesh, bloco: string): void;
-  /** Depois do corte: liga os blocos que valem; os originais trocados vão para `desligados`. */
-  ativar(desligados: THREE.Object3D[]): void;
+  /**
+   * Depois do corte: liga os blocos que valem; os originais trocados vão para `desligados`.
+   * `porInstancia`: o passe tira de cada bloco as instâncias que não contam (DS19), então ele não custa triângulo a mais.
+   */
+  ativar(desligados: THREE.Object3D[], porInstancia?: boolean): void;
   /** Depois do passe: apaga os blocos e refaz, com orçamento, os que mudaram. */
   terminar(): void;
 }
@@ -477,6 +484,8 @@ interface Corte {
   porRetangulo: boolean;
   /** DS19: o sentido da luz na pose do mapa; o chão que não faz sombra com ela sai (`null`: vai todo). */
   luz: THREE.Vector3 | null;
+  /** DS19: o que a vista lê, com folga: a malha e a instância inteiras fora dele saem (`null`: só o retângulo corta). */
+  contorno: Contorno | null;
 }
 
 /** Quem projeta sombra no passe do three (malha, linha ou pontos com `castShadow`). */
@@ -755,7 +764,7 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
   let original: THREE.WebGLShadowMap['render'];
   const corte: Corte = {
     desligados: [], yChao: Number.NaN, blocos: null, folga: 0, medirTopo: false, topo: -Infinity, mantidos: null,
-    assinatura: null, dinamicos: null, porRetangulo: false, luz: null,
+    assinatura: null, dinamicos: null, porRetangulo: false, luz: null, contorno: null,
   };
   const gl = renderer.getContext() as WebGL2RenderingContext;
   // L1.10: a cor do mapa de sombra nunca é lida (luz e feixes leem o
@@ -795,19 +804,32 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
   const ativosDe = (mat: THREE.Material): string[] | null => ativosDoMaterial(renderer, mat);
   const _trocadas: THREE.Mesh[] = [];
   const _originais: THREE.BufferGeometry[] = [];
+  /** DS19: as malhas que desenham só parte das instâncias neste passe, e quantas elas têm. */
+  const _cortadas: THREE.InstancedMesh[] = [];
+  const _contagens: number[] = [];
   let simples = 0;
-  const trocarGemea = (o: THREE.Object3D): void => {
+  /** Põe em `o` a geometria do passe; falso se nenhuma instância dele alcança o contorno. */
+  const trocarGemea = (o: THREE.Object3D): boolean => {
     const m = o as THREE.Mesh;
-    if (!m.isMesh || !m.castShadow || (m as THREE.SkinnedMesh).isSkinnedMesh || !m.customDepthMaterial) return;
+    if (!m.isMesh || !m.castShadow || (m as THREE.SkinnedMesh).isSkinnedMesh || !m.customDepthMaterial) return true;
     const s = geometriaDaSombraSimples(m.geometry);
     const base = s ?? m.geometry;
     const ativos = OTIM.sombraIndexada ? ativosDe(m.customDepthMaterial) : null;
-    const g = (ativos === null ? null : gemeaDeSombra(base, ativos)) ?? s;
-    if (g === null) return;
+    let g = (ativos === null ? null : gemeaDeSombra(base, ativos)) ?? s;
+    const inst = m as THREE.InstancedMesh;
+    const c = corte.contorno !== null && inst.isInstancedMesh ? cortarInstancias(inst, g ?? m.geometry, corte.contorno) : null;
+    if (c !== null) {
+      g = c.geo;
+      _cortadas.push(inst);
+      _contagens.push(inst.count);
+      inst.count = c.n;
+    }
+    if (g === null) return true;
     if (s !== null) simples++;
     _trocadas.push(m);
     _originais.push(m.geometry);
     m.geometry = g;
+    return c === null || c.n > 0;
   };
   /**
    * DO1: o passe recebe quem projeta numa lista só, em ordem de material de
@@ -822,9 +844,9 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
   };
   const enfileirar = (o: THREE.Object3D, dentro: boolean): void => {
     if (!o.visible) return;
-    trocarGemea(o);
+    const desenha = trocarGemea(o);
     // O three desce nos filhos de quem está na lista: o ramo entra uma vez, pela raiz.
-    const entra = !dentro && projeta(o);
+    const entra = !dentro && projeta(o) && (desenha || o.children.length !== 0);
     if (entra) _fila.push(o);
     const filhos = o.children;
     for (let i = 0; i < filhos.length; i++) enfileirar(filhos[i], dentro || entra);
@@ -840,29 +862,33 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
     simples = 0;
     _fila.length = 0;
     const { objetos, pais } = lista;
-    for (let i = 0; i < objetos.length; i++) {
-      const o = objetos[i];
-      let p = pais[i];
-      while (p >= 0 && !objetos[p].castShadow) p = pais[p];
-      if (lista.dinamicos[i]) enfileirar(o, p >= 0);
-      else if (o.castShadow) {
-        trocarGemea(o);
-        if (p < 0) _fila.push(o);
-      }
-    }
-    // Os blocos só ficam visíveis agora, depois da volta pela cena.
-    if (corte.blocos?.grupo) enfileirar(corte.blocos.grupo, false);
-    _fila.sort((a, b) => materialNoPasse(a) - materialNoPasse(b));
-    cenaDaFila.layers.mask = cena.layers.mask;
-    estadoSombraSimples.trocadas = simples;
-    estadoSombraIndexada.trocadas = _trocadas.length;
+    // Dentro do `try` desde a primeira troca: um erro no meio não deixa malha com a contagem cortada.
     try {
+      for (let i = 0; i < objetos.length; i++) {
+        const o = objetos[i];
+        let p = pais[i];
+        while (p >= 0 && !objetos[p].castShadow) p = pais[p];
+        if (lista.dinamicos[i]) enfileirar(o, p >= 0);
+        else if (o.castShadow) {
+          const desenha = trocarGemea(o);
+          if (p < 0 && (desenha || o.children.length !== 0)) _fila.push(o);
+        }
+      }
+      // Os blocos só ficam visíveis agora, depois da volta pela cena.
+      if (corte.blocos?.grupo) enfileirar(corte.blocos.grupo, false);
+      _fila.sort((a, b) => materialNoPasse(a) - materialNoPasse(b));
+      cenaDaFila.layers.mask = cena.layers.mask;
+      estadoSombraSimples.trocadas = simples;
+      estadoSombraIndexada.trocadas = _trocadas.length;
       original(luzes, cenaDaFila, camera);
     } finally {
       _fila.length = 0;
       for (let i = 0; i < _trocadas.length; i++) _trocadas[i].geometry = _originais[i];
       _trocadas.length = 0;
       _originais.length = 0;
+      for (let i = 0; i < _cortadas.length; i++) _cortadas[i].count = _contagens[i];
+      _cortadas.length = 0;
+      _contagens.length = 0;
     }
   };
 
@@ -920,7 +946,8 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
    * esfera de mundo (+ `FOLGA_ESFERA_TESOURA`), vista pela base da luz que o
    * `tesouraDaVista` acabou de montar, fica inteira fora do retângulo
    * `tesoura`: nenhum fragmento delas passaria da tesoura. Usa `_pLuz`/`_ex`/
-   * `_ey` daquela chamada. Devolve quantas saíram.
+   * `_ey` daquela chamada. Com `corte.contorno`, sai também a que fica inteira
+   * fora dele. Devolve quantas saíram.
    */
   const cortarPelaTesoura = (sol: THREE.DirectionalLight, tesoura: readonly number[], mantidos: THREE.Mesh[]): number => {
     const alvo = sol.shadow.map;
@@ -935,7 +962,8 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
       const tx = ((p[0] * (cx * _ex.x + cy * _ex.y + cz * _ex.z) + p[12] + 1) / 2) * alvo.width;
       const ty = ((p[5] * (cx * _ey.x + cy * _ey.y + cz * _ey.z) + p[13] + 1) / 2) * alvo.height;
       const r = _esfera.radius + FOLGA_ESFERA_TESOURA;
-      if (tx + r * sx < x0 || tx - r * sx > x1 || ty + r * sy < y0 || ty - r * sy > y1) {
+      if (tx + r * sx < x0 || tx - r * sx > x1 || ty + r * sy < y0 || ty - r * sy > y1
+        || (corte.contorno !== null && foraDoContorno(corte.contorno, _esfera.center, r))) {
         malha.castShadow = false;
         corte.desligados.push(malha);
         n++;
@@ -1018,6 +1046,16 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
     return t;
   };
 
+  /**
+   * DS19 (`OTIM.contornoSombra`): o contorno do que a vista lê, com `folga` u a
+   * mais, dos vértices e da base da luz que o `tesouraDaVista` acabou de usar.
+   */
+  const contornoDaVista = (sol: THREE.DirectionalLight, folga: number, saida: Contorno): Contorno | null => {
+    const alvo = sol.shadow.map!, p = sol.shadow.camera.projectionMatrix.elements, bias = folgaDoBias(sol), t = 2 * folgaDoFiltro(sol);
+    return contornoDosPontos(_vertsTes, _vertsTes.length / 3, _ex, _ey, bias + t / Math.abs(p[0] * alvo.width), bias + t / Math.abs(p[5] * alvo.height), folga, saida) ? saida : null;
+  };
+  const _contornoDoQuadro = novoContorno();
+
   // --- L3.5: cache do mapa estático + remendo dos dinâmicos -----------------
   const cache = {
     valido: false,
@@ -1046,6 +1084,8 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
     mundo: false,
     /** AC2: a região desenhada (texels, `[x0, y0, x1, y1]`): a vista levada à pose do mapa tem de caber nela. */
     regiao: [0, 0, 0, 0] as Ret,
+    /** DS19: o contorno que o redesenho usou (`null`: a região inteira vale). A vista tem de caber nele. */
+    contorno: null as Contorno | null,
     /** AC2: a câmera da sombra no redesenho (a base: colunas x, y, z e a posição). */
     camMundo: new THREE.Matrix4(),
   };
@@ -1064,6 +1104,7 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
   const _retCache: Ret = [0, 0, 0, 0];
   const _tesCache: Ret = [0, 0, 0, 0];
   const _regiaoEstado: Ret = [0, 0, 0, 0];
+  const _contornoDoCache = novoContorno();
   const _ret: [number, number, number, number] = [0, 0, 0, 0];
   const _verts: number[] = [];
   const _q = new THREE.Vector3();
@@ -1079,7 +1120,19 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
     const regiao: [number, number, number, number] = cache.mundo
       ? [cache.regiao[0], cache.regiao[1], cache.regiao[2], cache.regiao[3]]
       : t !== null ? [t[0], t[1], t[0] + t[2], t[1] + t[3]] : [0, 0, alvo.width, alvo.height];
-    return { luz: cache.posLuz.clone(), alvo: cache.posAlvo.clone(), regiao };
+    return { luz: cache.posLuz.clone(), alvo: cache.posAlvo.clone(), regiao, contorno: contornoEmTexels(alvo) };
+  };
+  /** O contorno do mapa guardado em texels dele: `a·u + b·v + c`, por lado. */
+  const contornoEmTexels = (alvo: THREE.RenderTarget): number[] | null => {
+    if (!cache.mundo || cache.contorno === null) return null;
+    baseDoMapaGuardado();
+    const p = cache.luz!.shadow.camera.projectionMatrix.elements, r: number[] = [];
+    for (let i = 0; i < cache.contorno.planos.length; i += 4) {
+      _q.fromArray(cache.contorno.planos, i);
+      const x = _q.dot(_ex) / p[0], y = _q.dot(_ey) / p[5];
+      r.push((2 * x) / alvo.width, (2 * y) / alvo.height, _q.dot(_pLuz) + cache.contorno.planos[i + 3] - x * (1 + p[12]) - y * (1 + p[13]));
+    }
+    return r;
   };
   const conf = {
     dinamicos: _dinamicos,
@@ -1313,6 +1366,8 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
   const solAnterior = new THREE.Vector3();
   const alvoAnterior = new THREE.Vector3(Number.NaN, 0, 0);
   let rapidosSeguidos = 0;
+  /** DS19: quanto a sombra andou (px) no último quadro em que o sol andou; 0 enquanto ele não andou. Com ele congelado (TESTE DE GPU) fica o último: a sombra medida é a do jogo. */
+  let passoDoSol = 0;
   /** Quadros de sonda que ainda vão ao cache: o redesenho e a conferência que mede a altura de novo. */
   let sonda = 0;
   /** Chamado em todo passe com o corte, com ou sem cache. */
@@ -1327,6 +1382,7 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
     if (solAnterior.lengthSq() > 0 && estadoCacheSombra.hSol > 0) {
       const passo = andarDaSombra(solAnterior, _dir, estadoCacheSombra.hSol) * pxDaCena(camera);
       estadoCacheSombra.passoSolPx = passo;
+      if (passo > 0) passoDoSol = passo;
       rapido = passo > ATRASO_MAX_PX;
     }
     solAnterior.copy(_dir);
@@ -1447,7 +1503,11 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
       corte.topo = Math.max(corte.topo, _caixaDin.max.y);
     }
     let tesoura = corte.medirTopo ? tesouraDaVista(camera, sol, corte.yChao, corte.topo + MARGEM, mundo ? 0 : FOLGA_CACHE) : null;
-    if (mundo && tesoura !== null) tesoura = alargarTesoura(sol, tesoura);
+    // DS19: com o sol pedindo outro redesenho logo, só o que a vista lê; sem pressa, o retângulo, que cresce por faixas.
+    // A vista que acabou de sair do contorno (a câmera gira ou corre) também leva o retângulo: sairia de novo em poucos quadros.
+    const logo = passoDoSol * QUADROS_DO_SOL >= ATRASO_MAX_PX && motivo !== 'contorno';
+    corte.contorno = OTIM.contornoSombra && mundo && tesoura !== null && logo ? contornoDaVista(sol, FOLGA_CONTORNO_U, _contornoDoCache) : null;
+    if (mundo && tesoura !== null) tesoura = alargarTesoura(sol, tesoura, corte.contorno === null ? FOLGA_MUNDO_U : FOLGA_CONTORNO_U);
     // L5b: o corte pelo retângulo. A assinatura já anotou essas malhas (o
     // remendo confere a cena sem o retângulo): só sai do mapa o que não pinta
     // nada dentro dele, e a vista do remendo não sai dele (`vistaNaRegiao`).
@@ -1458,12 +1518,14 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
     corte.mantidos = null;
     _mantidos.length = 0;
     estadoCacheSombra.tesoura = null;
+    cache.contorno = corte.contorno;
     try {
-      blocos?.ativar(corte.desligados);
+      blocos?.ativar(corte.desligados, corte.contorno !== null);
       desenhar(luzes, cena, camera, sol, tesoura);
     } finally {
       for (const o of corte.desligados) o.castShadow = true;
       corte.desligados.length = 0;
+      corte.contorno = null;
       corte.blocos = null;
       corte.folga = 0;
       corte.assinatura = null;
@@ -1534,6 +1596,7 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
     const tx = ((p[0] * lx + p[12] + 1) / 2) * alvo.width;
     const ty = ((p[5] * ly + p[13] + 1) / 2) * alvo.height;
     const r = _esfera.radius + FOLGA_ESFERA_TESOURA;
+    if (cache.contorno !== null && foraDoContorno(cache.contorno, _esfera.center, r)) return 0;
     const rx = (r * Math.abs(p[0]) * alvo.width) / 2, ry = (r * Math.abs(p[5]) * alvo.height) / 2;
     const g = cache.regiao;
     return tx + rx < g[0] || tx - rx > g[2] || ty + ry < g[1] || ty - ry > g[3] ? 0 : 1;
@@ -1547,6 +1610,7 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
    * ('profundidade'). Fora da região desenhada menos meia folga, as faixas que
    * a levam à região + `FOLGA_MUNDO_U` vão para `_faixas` (e a região nova
    * para `_cobre`); faixas demais: 'faixa' (redesenhar sai mais barato).
+   * Com o contorno (DS19), a vista tem de caber nele: se não ('contorno'), redesenha.
    */
   const planoDoMundo = (camera: THREE.Camera, sol: THREE.DirectionalLight, yBaixo: number, yAlto: number): string => {
     const alvo = sol.shadow.map;
@@ -1574,6 +1638,7 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
     _mapaAgora[3] = dy + H;
     if (intersecao(_rMundo, _mapaAgora, _rMundo) === null) return 'vista';
     if (_rMundo[0] < 0 || _rMundo[1] < 0 || _rMundo[2] > W || _rMundo[3] > H) return 'borda';
+    if (cache.contorno !== null) return contido(_rMundo, cache.regiao) && cabeNoContorno(cache.contorno, _verts, n) ? '' : 'contorno';
     const lx = Math.ceil((FOLGA_MUNDO_U * Math.abs(p[0]) * W) / 2), ly = Math.ceil((FOLGA_MUNDO_U * Math.abs(p[5]) * H) / 2);
     alargar(_rMundo, lx >> 1, ly >> 1, W, H, _nMundo);
     if (contido(_nMundo, cache.regiao)) return '';
@@ -1586,11 +1651,11 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
     return '';
   };
 
-  /** AC2: a tesoura do redesenho (`[x, y, w, h]`) alargada `FOLGA_MUNDO_U` e cortada no mapa. */
-  const alargarTesoura = (sol: THREE.DirectionalLight, t: [number, number, number, number]): [number, number, number, number] => {
+  /** AC2: a tesoura do redesenho (`[x, y, w, h]`) alargada `folga` u e cortada no mapa. */
+  const alargarTesoura = (sol: THREE.DirectionalLight, t: [number, number, number, number], folga: number): [number, number, number, number] => {
     const alvo = sol.shadow.map!;
     const p = sol.shadow.camera.projectionMatrix.elements;
-    const lx = Math.ceil((FOLGA_MUNDO_U * Math.abs(p[0]) * alvo.width) / 2), ly = Math.ceil((FOLGA_MUNDO_U * Math.abs(p[5]) * alvo.height) / 2);
+    const lx = Math.ceil((folga * Math.abs(p[0]) * alvo.width) / 2), ly = Math.ceil((folga * Math.abs(p[5]) * alvo.height) / 2);
     const x0 = Math.max(0, t[0] - lx), y0 = Math.max(0, t[1] - ly);
     const x1 = Math.min(alvo.width, t[0] + t[2] + lx), y1 = Math.min(alvo.height, t[1] + t[3] + ly);
     t[0] = x0; t[1] = y0; t[2] = x1 - x0; t[3] = y1 - y0;
@@ -1878,6 +1943,8 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
     _mantidos.length = 0;
     marcarLista(corte, comprimento, cortar);
     const tesoura = corte.medirTopo ? tesouraDaVista(camera, sol, corte.yChao, corte.topo + MARGEM, 0) : null;
+    // DS19: o mapa só serve a este quadro: o contorno vai sem folga.
+    corte.contorno = OTIM.contornoSombra && OTIM.corteNaTesoura && tesoura !== null ? contornoDaVista(sol, 0, _contornoDoQuadro) : null;
     // L5b: o que fica inteiro fora do retângulo sai do passe (antes dos blocos, que contam os cortados).
     ultimoCorteSombra.pelaTesoura = tesoura !== null && corte.mantidos !== null ? cortarPelaTesoura(sol, tesoura, _mantidos) : 0;
     ultimoCorteSombra.yChao = corte.yChao;
@@ -1887,11 +1954,12 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
     _mantidos.length = 0;
     estadoCacheSombra.tesoura = null;
     try {
-      blocos?.ativar(corte.desligados);
+      blocos?.ativar(corte.desligados, corte.contorno !== null);
       desenhar(luzes, cena, camera, sol, tesoura);
     } finally {
       for (const o of corte.desligados) o.castShadow = true;
       corte.desligados.length = 0;
+      corte.contorno = null;
       corte.blocos = null;
       blocos?.terminar();
     }

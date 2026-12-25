@@ -141,7 +141,7 @@ export function programasQuebrados(renderer: THREE.WebGLRenderer): string[] {
 }
 /** Chaves OTIM que alguma etapa troca (a base guardada as confere no fim). */
 const CHAVES_OTIM = [
-  'blocosSombra', 'cacheSombra', 'encaixeTexel', 'tesouraSombra', 'corteNaTesoura', 'sombraIndexada', 'recorteFloraTela',
+  'blocosSombra', 'cacheSombra', 'encaixeTexel', 'tesouraSombra', 'corteNaTesoura', 'contornoSombra', 'sombraIndexada', 'recorteFloraTela',
   'caixaSombraPelaTela', 'sombraD16', 'sombraFragmentoVazio', 'prepasseCartoes',
   'prepasseCopasT3', 'sombraPresaAoMundo', 'laminaMinima', 'cartaoAjustado', 'ordemOpacos', 'nitidezFinal',
   'mediumpFragmento', 'sombraJunco', 'copaVentoNoVertice', 'copaSombraCincoAmostras', 'campoVentoArvores',

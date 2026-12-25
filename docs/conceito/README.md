@@ -63,7 +63,7 @@ Cada linha já tem o seu item no [roadmap](../ROADMAP.md) (coluna *item*), que d
 | LC18 | GL3 | tundra completa, depois dos bolsões frios ([ficha](../estudos/liberdade-biomas/README.md#tundra)) | biomas |
 | LC19 | GL5 | calota de gelo ([ficha](../estudos/liberdade-biomas/README.md#calota)) | biomas |
 | LC20 | GL7 | estepe seca no lugar de savana e deserto ([ficha](../estudos/liberdade-biomas/README.md#estepe-seca-faixa-quente-por-último)) | biomas |
-| DS19 | OT | **sombra**: cada redesenho custa de 1/7 a 1/4 do quadro, e o sol andando o pede a cada 1 a 4 quadros. Baratear o redesenho: DS1. Medir a altura mais fino não compensa: quem manda na cadência é quase sempre a árvore alta, não a parede. Mapa em 4096 e sem pular quadro (operador) | sombra |
+| DS19 | OT | **sombra**: o sol andando pede redesenho a cada 1 a 4 quadros. Baratear: DS1; limpar só a região desenhada, não o mapa inteiro (medir no aparelho). Altura mais fina não compensa: quem manda na cadência é a árvore alta. Mapa em 4096 e sem pular quadro (operador) | sombra |
 | DS22 | OT | **rocha nova da montanha, resto**: a janela fria no cume ainda leva ~2,5 s em Node; a meta era ~2. Sobram o nível da água na grade de 0,4 (`tapaAgua`), os lugares do rio (`lugaresDoRio`) e os encostados das casas da margem, sem função dominante | desempenho |
 | DS23 | OT | **quadro da troca, resto**: o declive de cada chunk novo (`sombra_chao`, ~0,2 ms em 5 a 9): levar ao Worker. No boot longe do começo do mundo, `inicioDoMundo` descreve bacias a frio atrás da tela: o Worker mandar a célula | desempenho |
 | DS27 | OT | **menos processador ao desenhar, resto**: a lista da sombra | desempenho |

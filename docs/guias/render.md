@@ -108,11 +108,9 @@ Fora do menu: só o código, os testes e a URL escolhem. `?estilo2=xbr|pintura|n
 
 ## Sombra do sol
 
-Arquivos: `sombra_tela.ts`, `sombra_cache.ts`, `sombra_altura.ts`, `sombra_blocos.ts`, `sombra_juntas.ts`, `sombra_encaixe.ts`, `sombra_esmaecer.ts`, `sombra_indexada.ts`, `sombra_amostras.ts`, `sombra_chao.ts`, `caixa_sombra.ts`, `copa_sombra_simples.ts`
+Arquivos: `sombra_tela.ts`, `sombra_cache.ts`, `sombra_altura.ts`, `sombra_blocos.ts`, `sombra_juntas.ts`, `sombra_encaixe.ts`, `sombra_esmaecer.ts`, `sombra_indexada.ts`, `sombra_amostras.ts`, `sombra_chao.ts`, `sombra_contorno.ts`, `caixa_sombra.ts`, `copa_sombra_simples.ts`
 
-O mapa da ALTA tem a densidade de 4096 (regra do operador). É só um mapa; os cortes tiram o que ninguém lê.
-
-**A caixa** ([`caixa_sombra.ts`](../../web/src/caixa_sombra.ts), `caixaSombraPelaTela`) sai da pegada da vista no aspecto real da tela, com giro e sol livres, centrada no centro da tela.
+O mapa da ALTA tem a densidade de 4096 (regra do operador). **A caixa** ([`caixa_sombra.ts`](../../web/src/caixa_sombra.ts), `caixaSombraPelaTela`) sai da pegada da vista no aspecto real da tela, com giro e sol livres, centrada no centro da tela.
 
 - O tamanho do texel no mundo é fixo; o mapa cresce com a caixa. Quem dimensiona é a vista íntima: a copa alta na borda de baixo da tela fica longe do foco.
 - Duas faixas de zoom (`FAIXAS_SOMBRA`), com sobreposição contra o vaivém da pinça: a caixa única redesenharia o mapa maior em todo zoom.
@@ -125,6 +123,8 @@ O mapa da ALTA tem a densidade de 4096 (regra do operador). É só um mapa; os c
   - Com o mapa preso ao mundo esse corte não vale, porque a vista vai andar: só a tesoura corta. O rastro para no chão mais baixo que a vista enxerga (`rastroAteOChao`); com sol rasante ou fora do chão montado, vai até o fundo da câmera da sombra.
 - **Chão** ([`sombra_chao.ts`](../../web/src/sombra_chao.ts)): o passe desenha o avesso do chão, então o chunk sem nenhum triângulo de costas para o sol não grava nada e sai; conta o maior declive em 32 rumos contra o sol do redesenho, com 2° de folga.
 - **Tesoura** (`tesouraSombra`, `corteNaTesoura`): o passe limpa o mapa inteiro e desenha só no retângulo que a vista pode ler; a malha inteira fora dele sai.
+- **Contorno** ([`sombra_contorno.ts`](../../web/src/sombra_contorno.ts), `contornoSombra`): a vista lê um polígono com cerca de metade desse retângulo. Ele vira até 6 planos paralelos à luz, e a malha ou a instância que não o alcança sai.
+  - Vale no mapa guardado e, sem folga, no passe sem ele. Fora do contorno o mapa fica incompleto: quem passar a ler a sombra de outro ponto de vista tem de alargá-lo.
 - **Blocos** (`blocosSombra`): cada 2×2 chunks tem, por malha de flora, pedra do chão, terreno e moita da beira ([`sombra_juntas.ts`](../../web/src/sombra_juntas.ts)), uma só de sombra, usada quando as chamadas poupadas pagam os triângulos a mais. O que muda se remonta depois do passe (`ORCAMENTO_MS`).
 - **Gêmea indexada** (`sombraIndexada`): a flora vem em triângulos soltos; no passe entra uma cópia com índice, só com os atributos que o programa lê. O passe lê a cena uma vez (`lista`) e desenha em ordem de material.
 - **Copa simples** ([`copa_sombra_simples.ts`](../../web/src/copa_sombra_simples.ts)): um cartão de ramo em cada `RAMOS_POR_CARTAO`, maior e puxado para o centro, com o mesmo recorte do atlas. Miolo e cortinas do salgueiro ficam inteiros. Fixa e aprovada: a sombra continua rendada.
@@ -137,10 +137,10 @@ O mapa da ALTA tem a densidade de 4096 (regra do operador). É só um mapa; os c
 - Sol baixo, relógio acelerado, uniforme andando ou sol que num quadro só passa do atraso: mapa inteiro todo quadro, sem conferir (o sol rápido se confere de novo a cada `SONDA_SOL` quadros).
 - **Quem muda a sombra avisa:** uniforme novo num material de profundidade entra em `vigiarNaSombra`; troca que a cena não mostra chama `invalidarSombra`; o que se mexe todo quadro leva `userData.sombraDinamica` e vai pelo remendo.
 - O vento não entra na profundidade: a sombra da flora não balança. Com ele, o mapa guardado cairia todo quadro.
-- Não há teto de quadros: o e2e `sombra_teto.spec.mjs` compara o mapa guardado, texel a texel, com o redesenho completo.
+- Não há teto de quadros: o e2e `sombra_teto.spec.mjs` compara o mapa guardado, texel a texel, com o redesenho completo. `__GALAPAGO__.cacheSombra` conta redesenhos, remendos, faixas e motivos.
 - **Preso ao mundo** (`sombraPresaAoMundo`): com o foco andando, o mapa fica na pose do redesenho, com folga em volta (`FOLGA_MUNDO_U`), e só a faixa que entra é desenhada. Redesenha se a vista sai do mapa ou se as faixas passam de `FAIXA_MAX_PARTE` da região.
+  - Se o sol vai pedir outro redesenho em até `QUADROS_DO_SOL`, vale o contorno com `FOLGA_CONTORNO_U` em volta, sem faixas; a vista que sai dele redesenha com o retângulo (motivo `contorno`). Sol congelado conta com o último passo dele.
   - Pede `cacheSombra`, `tesouraSombra` e `corteNaTesoura` ligadas: desligar uma num teste desliga também o mapa preso.
-- `__GALAPAGO__.cacheSombra` conta redesenhos, remendos, faixas e motivos.
 
 **Grade de texels** (`encaixeTexel`): a câmera da sombra anda até meio texel para uma âncora perto do foco cair num canto. Andando, a borda da sombra não cintila (escolha do operador).
 

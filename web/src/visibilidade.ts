@@ -535,8 +535,9 @@ export function censoSombra(ctx: ContextoCenso): ResultadoSombra | null {
   ctx.cena.traverse((o) => {
     if (o.castShadow && ((o as THREE.Mesh).isMesh || (o as THREE.Points).isPoints)) lancadores.push([o, categoriaDe(o), o.castShadow]);
   });
-  const chaves = { blocosSombra: OTIM.blocosSombra, tesouraSombra: OTIM.tesouraSombra, corteNaTesoura: OTIM.corteNaTesoura, sombraPresaAoMundo: OTIM.sombraPresaAoMundo };
+  const chaves = { blocosSombra: OTIM.blocosSombra, tesouraSombra: OTIM.tesouraSombra, corteNaTesoura: OTIM.corteNaTesoura, contornoSombra: OTIM.contornoSombra, sombraPresaAoMundo: OTIM.sombraPresaAoMundo };
   OTIM.blocosSombra = false;
+  OTIM.contornoSombra = false;
   // A pose de antes (sem a presa ao mundo): a tesoura e todos os mapas na mesma pose.
   OTIM.sombraPresaAoMundo = false;
   let regiao: [number, number, number, number] | null = null;

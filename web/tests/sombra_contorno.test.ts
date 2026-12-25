@@ -1,0 +1,160 @@
+import * as THREE from 'three';
+import { describe, expect, it } from 'vitest';
+import { cabeNoContorno, contornoDosPontos, cortarInstancias, fechoConvexo, foraDoContorno, novoContorno, type Contorno } from '../src/sombra_contorno';
+import { Rng } from '../src/sim/rng';
+
+const criarRng = (semente: number): (() => number) => {
+  const g = new Rng(semente);
+  return () => g.next();
+};
+
+// DS19: o contorno do que a vista lê no mapa de sombra, e o corte das instâncias por ele.
+
+/** Base da luz (ex, ey, direção) de um sol qualquer. */
+function luz(r: () => number): [THREE.Vector3, THREE.Vector3, THREE.Vector3] {
+  const d = new THREE.Vector3(r() - 0.5, -0.3 - r(), r() - 0.5).normalize();
+  const ex = new THREE.Vector3(0, 1, 0).cross(d).normalize();
+  return [ex, new THREE.Vector3().crossVectors(d, ex).normalize(), d];
+}
+const nuvem = (r: () => number, n: number, lado = 20): number[] => Array.from({ length: n * 3 }, () => (r() - 0.5) * lado);
+
+describe('fecho e planos', () => {
+  it('fechoConvexo: quadrado com pontos dentro e alinhados fica com os 4 cantos', () => {
+    const f = fechoConvexo([[0, 0], [2, 0], [4, 0], [4, 4], [0, 4], [2, 2], [0, 2], [4, 4]]);
+    expect(f).toEqual([[0, 0], [4, 0], [4, 4], [0, 4]]);
+  });
+
+  it('sem polígono (menos de 3 lados ou ponto infinito), não há contorno', () => {
+    const ex = new THREE.Vector3(1, 0, 0), ey = new THREE.Vector3(0, 0, 1);
+    expect(contornoDosPontos([0, 0, 0, 1, 0, 1, 2, 0, 2], 3, ex, ey, 0, 0, 0, novoContorno())).toBe(false);
+    expect(contornoDosPontos([0, 0, 0, 1, 0, 0, Infinity, 0, 2], 3, ex, ey, 0, 0, 0, novoContorno())).toBe(false);
+  });
+
+  it('todo ponto lido, com a margem do filtro e até a folga, fica dentro; também com mais de 6 lados', () => {
+    const r = criarRng(3);
+    for (let caso = 0; caso < 60; caso++) {
+      const [ex, ey] = luz(r), n = 4 + Math.floor(r() * 20), v = nuvem(r, n), c = novoContorno();
+      expect(contornoDosPontos(v, n, ex, ey, 0.2, 0.1, 1, c)).toBe(true);
+      expect(cabeNoContorno(c, v, n)).toBe(true);
+      const q = new THREE.Vector3();
+      for (let k = 0; k < 200; k++) {
+        // Combinação convexa de dois pontos + a margem do filtro num canto: raio zero, e nunca fora.
+        const i = Math.floor(r() * n) * 3, j = Math.floor(r() * n) * 3, t = r();
+        q.set(v[i] + (v[j] - v[i]) * t, v[i + 1] + (v[j + 1] - v[i + 1]) * t, v[i + 2] + (v[j + 2] - v[i + 2]) * t);
+        q.addScaledVector(ex, r() < 0.5 ? 0.2 : -0.2).addScaledVector(ey, r() < 0.5 ? 0.1 : -0.1);
+        expect(foraDoContorno(c, q, 0)).toBe(false);
+      }
+      // A vista anda 0,9 u: ainda cabe. Muito além, não.
+      const anda = (d: number): number[] => v.map((x, i) => x + [ex.x, ex.y, ex.z][i % 3] * d);
+      expect(cabeNoContorno(c, anda(0.9), n)).toBe(true);
+      expect(cabeNoContorno(c, anda(60), n)).toBe(false);
+    }
+  });
+
+  it('andar no sentido da luz não muda a resposta; a esfera que encosta fica', () => {
+    const r = criarRng(9), [ex, ey, d] = luz(r), c = novoContorno();
+    contornoDosPontos([ex, ey, ex.clone().negate(), ey.clone().negate()].flatMap((p) => p.clone().multiplyScalar(5).toArray()), 4, ex, ey, 0, 0, 0, c);
+    const q = new THREE.Vector3().addScaledVector(ex, 7);
+    // O losango de meia diagonal 5: de 7, a borda fica a 2 / √2.
+    for (const s of [0, 40, -40]) {
+      const p = q.clone().addScaledVector(d, s);
+      expect(foraDoContorno(c, p, Math.SQRT2 - 0.01)).toBe(true);
+      expect(foraDoContorno(c, p, Math.SQRT2 + 0.01)).toBe(false);
+    }
+  });
+});
+
+describe('corte das instâncias', () => {
+  const N = 300;
+  function malha(r: () => number): THREE.InstancedMesh {
+    const geo = new THREE.BoxGeometry(1, 2, 1);
+    geo.computeBoundingSphere();
+    geo.setAttribute('aCor', new THREE.InstancedBufferAttribute(Float32Array.from({ length: N }, (_, i) => i), 1));
+    const m = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial(), N);
+    for (let i = 0; i < N; i++) m.setMatrixAt(i, new THREE.Matrix4().makeTranslation((r() - 0.5) * 80, 0, (r() - 0.5) * 80));
+    m.position.set(3, 0, -2);
+    m.updateMatrixWorld();
+    return m;
+  }
+  function contorno(r: () => number): Contorno {
+    const [ex, ey] = luz(r), c = novoContorno();
+    contornoDosPontos(nuvem(r, 8, 24), 8, ex, ey, 0.1, 0.1, 1, c);
+    return c;
+  }
+  const alcanca = (m: THREE.InstancedMesh, c: Contorno, raio: number): Set<number> => {
+    const s = new Set<number>(), mm = new THREE.Matrix4(), p = new THREE.Vector3();
+    for (let i = 0; i < m.count; i++) {
+      m.getMatrixAt(i, mm);
+      p.setFromMatrixPosition(mm.premultiply(m.matrixWorld));
+      if (!foraDoContorno(c, p, raio)) s.add(i);
+    }
+    return s;
+  };
+
+  it('vai toda instância que alcança o contorno, com a matriz e os atributos dela, e quase nenhuma a mais', () => {
+    for (const semente of [1, 7, 42]) {
+      const r = criarRng(semente), m = malha(r), c = contorno(r), raio = m.geometry.boundingSphere!.radius;
+      const antes = m.count, x = cortarInstancias(m, m.geometry, c)!;
+      expect(x.n).toBeGreaterThan(0);
+      expect(x.n).toBeLessThan(N);
+      expect(m.count).toBe(antes);
+      const indices = Array.from((x.geo.getAttribute('aCor') as THREE.BufferAttribute).array.slice(0, x.n), Number);
+      const vao = new Set(indices);
+      expect(vao.size).toBe(x.n);
+      for (const i of alcanca(m, c, raio)) expect(vao.has(i)).toBe(true);
+      const comFolga = alcanca(m, c, raio + 1.001);
+      for (const i of vao) expect(comFolga.has(i)).toBe(true);
+    }
+  });
+
+  it('a fonte que muda (matriz nova, malha que anda) refaz a escolha; a mesma escolha não sobe de novo', () => {
+    const r = criarRng(5), m = malha(r), c = contorno(r);
+    const a = cortarInstancias(m, m.geometry, c)!;
+    const copia = a.geo.getAttribute('instanceMatrix') as THREE.BufferAttribute, versao = copia.version;
+    expect(versao).toBeGreaterThan(0);
+    cortarInstancias(m, m.geometry, c);
+    expect(copia.version).toBe(versao);
+    m.position.x += 500;
+    m.updateMatrixWorld();
+    expect(cortarInstancias(m, m.geometry, c)!.n).toBe(0);
+    m.position.x -= 500;
+    m.updateMatrixWorld();
+    expect(cortarInstancias(m, m.geometry, c)!.n).toBe(a.n);
+    for (let i = 0; i < N; i++) m.setMatrixAt(i, new THREE.Matrix4());
+    m.instanceMatrix.needsUpdate = true;
+    // Todas no meio da vista ou nenhuma: em qualquer dos casos a escolha antiga não fica.
+    const depois = cortarInstancias(m, m.geometry, c);
+    expect(depois === null || depois.n === 0).toBe(true);
+  });
+
+  it('a instância a menos de 1 u além da própria esfera ainda vai (a moita cresce na profundidade)', () => {
+    const c = novoContorno(), ex = new THREE.Vector3(1, 0, 0), ey = new THREE.Vector3(0, 0, 1);
+    contornoDosPontos([-5, 0, -5, 5, 0, -5, 5, 0, 5, -5, 0, 5], 4, ex, ey, 0, 0, 0, c);
+    const m = malha(criarRng(1)), raio = m.geometry.boundingSphere!.radius;
+    m.position.set(0, 0, 0);
+    m.updateMatrixWorld();
+    for (let i = 0; i < N; i++) m.setMatrixAt(i, new THREE.Matrix4().makeTranslation(5 + raio + (i < 100 ? 0.9 : 1.1), 0, 0));
+    expect(cortarInstancias(m, m.geometry, c)!.n).toBe(100);
+  });
+
+  it('a malha descartada solta a cópia dela', () => {
+    const r = criarRng(5), m = malha(r), geo = cortarInstancias(m, m.geometry, contorno(r))!.geo;
+    let solta = 0;
+    geo.addEventListener('dispose', () => solta++);
+    m.dispose();
+    expect(solta).toBe(1);
+  });
+
+  it('malha pequena, sem esfera ou com atributo de outro tamanho vai inteira', () => {
+    const r = criarRng(2), c = contorno(r), m = malha(r);
+    m.count = 1;
+    expect(cortarInstancias(m, m.geometry, c)).toBeNull();
+    m.count = N;
+    const sem = m.geometry.clone();
+    sem.boundingSphere = null;
+    expect(cortarInstancias(m, sem, c)).toBeNull();
+    const outra = m.geometry.clone();
+    outra.setAttribute('aCurta', new THREE.InstancedBufferAttribute(new Float32Array(3), 1));
+    expect(cortarInstancias(m, outra, c)).toBeNull();
+  });
+});

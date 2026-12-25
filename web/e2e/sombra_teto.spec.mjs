@@ -33,7 +33,7 @@ const ACOES = {
   velocidade: (v) => window.__GALAPAGO__.tempo.definirVelocidade(v),
 };
 
-test.beforeEach(async ({ page }) => {
+test.beforeEach(async ({ page }, { title }) => {
   errors = [];
   pagina = page;
   page.on('pageerror', (error) => errors.push(`pageerror: ${error.stack ?? error.message}`));
@@ -43,7 +43,7 @@ test.beforeEach(async ({ page }) => {
   });
   await page.setViewportSize({ width: 240, height: 420 });
   await page.clock.install();
-  await page.goto('/?semente=42&debug=1&qualidade=media', { waitUntil: 'domcontentloaded' });
+  await page.goto(`/?semente=${/semente (\d+)/.exec(title)?.[1] ?? 42}&debug=1&qualidade=media`, { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => window.__GALAPAGO__ || document.querySelector('#loading.err'), null, { timeout: 180_000 });
   await expect(page.locator('#loading')).toHaveClass(/off/);
   await page.evaluate(() => {
@@ -76,6 +76,7 @@ test.beforeEach(async ({ page }) => {
       const c = g.cacheSombra;
       const info = { rotulo: rot, ultimo: c.ultimo, motivo: c.ultimoMotivo, seguidos: c.seguidos, mundo: c.mundo };
       const e = g.sombraGuardada.estado();
+      info.contorno = !!e?.contorno;
       if (!e || c.ultimo === 'inteiro' || c.ultimo === 'pulo') return { ...info, semCache: true };
       const camA = sol.shadow.camera.matrixWorld.toArray();
       const a = conf.copiar(sol);
@@ -88,6 +89,8 @@ test.beforeEach(async ({ page }) => {
       let chao = null;
       g.scene.traverse((o) => { if (o.name === 'terreno_gerado') chao = o.material; });
       chao.shadowSide = 1;
+      // E o retângulo inteiro: o corte pelo contorno não pode mudar o que a vista lê.
+      g.otim.contornoSombra = false;
       let e2, b, camB;
       try {
         g.invalidarSombra('conferir');
@@ -97,6 +100,7 @@ test.beforeEach(async ({ page }) => {
         camB = sol.shadow.camera.matrixWorld.toArray();
         // O mapa volta à regra do jogo na mesma pose: sem isto o próximo quadro se refaria e esconderia a mudança que ninguém avisou.
         chao.shadowSide = null;
+        g.otim.contornoSombra = true;
         lobo.visible = true;
         g.invalidarSombra('conferir');
         g.testeGpu.desenharParado();
@@ -105,6 +109,7 @@ test.beforeEach(async ({ page }) => {
         sol.target.position.copy(alvo);
         lobo.visible = true;
         chao.shadowSide = null;
+        g.otim.contornoSombra = true;
       }
       const regiao = e2 ? [
         Math.max(e.regiao[0], e2.regiao[0]), Math.max(e.regiao[1], e2.regiao[1]),
@@ -113,7 +118,7 @@ test.beforeEach(async ({ page }) => {
       // A comparação é um desenho num alvo do tamanho da região: sempre de verdade.
       const guardadas = Object.fromEntries(Object.keys(window.__glReal).map((f) => [f, P[f]]));
       Object.assign(P, window.__glReal);
-      const cmp = conf.comparar(a, b, regiao);
+      const cmp = conf.comparar(a, b, regiao, e.contorno);
       Object.assign(P, guardadas);
       conf.soltar(a);
       conf.soltar(b);
@@ -305,6 +310,27 @@ test('sombra guardada na CÂMERA PRÓXIMA: o mapa é o do redesenho', async ({ p
   await passo('deitado', null, 16);
   await provar({ conferidas: 5, remendos: 3 });
 });
+
+// DS19: com o sol andando o redesenho só leva o que alcança o contorno da vista. Dentro dele, o mapa é o do retângulo inteiro.
+for (const [semente, estacao, hora] of [[42, 2, 10], [7, 0, 8.5], [1234, 1, 15.5]]) {
+  test(`contorno da sombra na semente ${semente}: o mapa é o do retângulo inteiro`, async ({ page }) => {
+    await page.evaluate(([e, h]) => window.__GALAPAGO__.tempo.pularPara({ estacao: e, diaDaEstacao: 14, hora: h }), [estacao, hora]);
+    await quadros(20);
+    for (let i = 0; i < 3; i++) await passo(`parado ${i + 1}`, null, 3);
+    await passo('girando', () => { window.__GALAPAGO__.rig.yaw += 0.8; }, 5);
+    for (let i = 0; i < 3; i++) await passo(`andando ${i + 1}`, () => {
+      const g = window.__GALAPAGO__, c = g.mundo.celulaDe(g.corpo.pos);
+      g.corpo.tracar([0, 1, 2, 3, 4].map((k) => g.mundo.centro({ x: c.x + k, y: c.y + (k >> 1) })), g.mundo, true);
+      g.corpo.finalizarRota();
+    }, 9);
+    // A janela troca: chunks novos, blocos refeitos.
+    await passo('troca de janela', () => { window.__GALAPAGO__.corpo.pos.x += 25 * 32; }, 30);
+    await passo('troca de janela, mais 20 quadros', null, 20);
+    const comContorno = resultados.filter((r) => r.contorno && r.diferentes === 0);
+    expect(comContorno.length, 'conferências com o contorno ligado').toBeGreaterThanOrEqual(6);
+    await provar({ conferidas: 6, remendos: 0 });
+  });
+}
 
 /** Todas as conferências da metade, e quantas ao menos ela tem de ter feito (as duas somadas pedem 13 e 8). */
 async function provar(minimo) {
