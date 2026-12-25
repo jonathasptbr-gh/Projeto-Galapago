@@ -9,7 +9,7 @@ import { OTIM } from './otim';
  *
  * - `AGUA_SEM_RAIO` (só na lâmina das poças e da cheia, quando
  *   `OTIM.aguaPocasComRaio` está desligada, o padrão): a poça reflete só o céu
- *   pintado, sem o raio na cena; lagos e rios seguem com ele, menos na cheia,
+ *   pintado e o animal do jogador, sem o raio na cena; lagos e rios seguem com ele, menos na cheia,
  *   quando esta lâmina os cobre.
  *
  * Trocar recompila no próximo desenho (o `needsUpdate` no `onBeforeRender`,
