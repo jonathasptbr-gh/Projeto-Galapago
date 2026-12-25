@@ -1,5 +1,6 @@
+import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { materialAguaRasa } from '../src/agua_relevo_view';
+import { criarPocas, materialAguaRasa } from '../src/agua_relevo_view';
 import { BEIRA_VIVA_GLSL } from '../src/beira_viva_view';
 import { MAX_EPICENTROS_AGUA, RASTRO_ARRASTO, RASTRO_ONDA_MAX, RASTRO_VIDA_CORRENTE, VIDA_EPICENTRO } from '../src/sim/agua_fluidez';
 import { beiraAnda, beiraHash, beiraRuido, deslocamentoDaBeira, formaMicro, ondulacaoEm } from '../src/sim/beira_viva';
@@ -55,6 +56,7 @@ describe('beira viva: a margem que anda', () => {
     for (const fixa of [true, false]) {
       const frag = compilar(materialAguaRasa(undefined, { fixa }), FONTE_MINIMO_AGUA).fragmentShader;
       const limite = Number(/if \(vMargemAgua < ([\d.]+)\) \{/.exec(frag)![1]);
+      const muitos = (n: number, passo: number): number[] => Array.from({ length: n }, (_, k) => k * passo - 9.4);
       // O pior caso do recuo: chão quase plano, micro-relevo alto e o teto do fio aberto.
       const g = new Glsl(`${trecho(frag, '#include <common>', '#include <color_fragment>')}
         vec2 alvo() { float recorte = 1.0; aguaEspumaLinha = 0.0; ${trecho(frag, `if (vMargemAgua < ${limite.toFixed(2)}) {`, '// A2: a cor do vértice')} return vec2(recorte, aguaEspumaLinha); }`,
@@ -62,11 +64,28 @@ describe('beira viva: a margem que anda', () => {
         uBeiraOnda: 1, uAguaEspumaForca: 1, vFluxoAgua: [1, 0, 2, 1],
         ...(fixa && { vBeiraViva: [0.008, 1, 0.045, 1], vBeiraOnda: [0.6, -0.8, 1], vBeiraRecuo: 1, vBeiraAnel: 0 }),
       });
-      const em = (margem: number): number[][] => grade([-37.3, 0.75, 5.1, 12.6, 40], [-3, 2.2, 9.7, 40], [0, 1.7, 33])
+      const em = (margem: number): number[][] => grade(muitos(14, 3.1), muitos(14, 2.7), muitos(6, 1.3))
         .map(([x, z, t]) => g.por({ vMargemAgua: margem, vAguaXZ: [x, z], uBeiraTempo: t, uAguaTempo: t }).funcao<number[]>('alvo')());
       for (const [recorte, espuma] of em(limite - 1e-4)) { expect(recorte).toBe(1); expect(espuma).toBeLessThan(1 / 512); }
       expect(Math.max(...em(0.3).map(([, espuma]) => espuma!))).toBeGreaterThan(0.1);
     }
+  });
+});
+
+describe('DS30: o que a lâmina deixa de calcular', () => {
+  it('a sombra do sol, que nenhuma lâmina recebe', () => {
+    const cena = new THREE.Scene();
+    criarPocas(cena);
+    expect((cena.getObjectByName('pocas_relevo') as THREE.Mesh).receiveShadow).toBe(false);
+    const { vertexShader, fragmentShader } = compilar(materialAguaRasa());
+    for (const texto of [vertexShader, fragmentShader]) expect(texto.startsWith('#undef USE_SHADOWMAP\n')).toBe(true);
+  });
+
+  it('o pixel recortado para, e na lâmina o vizinho dele ainda tem derivadas', () => {
+    const corte = trecho(daAgua(), 'diffuseColor.a = aguaCobertura;', 'vec2 dirF = vFluxoAgua.xy;');
+    const [raio, lamina] = corte.split('#else');
+    expect(raio).toContain('#ifdef AGUA_SO_RAIO\n    if (aguaCobertura <= 0.0) discard;');
+    expect(lamina).toContain('if (NO_QUADRADO(aguaCobertura) <= 0.0) discard;');
   });
 });
 
