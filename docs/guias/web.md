@@ -84,7 +84,7 @@ Os **lentos** não seguram o site: são os outros, em [`lentos.yml`](../../.gith
 |---|---|---|
 | `smoke.spec.mjs` | boot, opções, troca de janela, gestos e cratera | sim |
 | `teste_gpu.spec.mjs`, `mapa_testes_etapas.spec.mjs` | o TESTE DE GPU roda, cancela e devolve o jogo; cada etapa tira algo | sim |
-| `sombra_teto.spec.mjs`, `agua_raio.spec.mjs` | a sombra guardada é igual ao redesenho; o reflexo por bloco, ao do raio inteiro | sim |
+| `sombra_teto.spec.mjs`, `agua_raio.spec.mjs` | a sombra guardada é igual ao redesenho; o reflexo em meia resolução fica perto do raio inteiro | sim |
 | `pwa.spec.mjs` | instalar, atualizar e abrir sem rede | sim |
 | `rapido.spec.mjs`, `paisagem.spec.mjs`, `dois_dedos.spec.mjs`, `mapa_testes.spec.mjs`, `revisao.spec.mjs`, `abertura.spec.mjs`, `vida_e_volta.spec.mjs`, `montanha.spec.mjs`, `relevo.spec.mjs` | versão, andar e troca de janela; tela deitada e giro, gestos, roteiro, revisão, abertura, save, e a janela da MONTANHA e a do RELEVO NOVO vindas do Worker | não |
 | `carregamento_sem_engasgo.spec.mjs` | nada compila depois do aquecimento | não |
