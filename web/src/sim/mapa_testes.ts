@@ -205,11 +205,11 @@ export function doPiorAoMelhor<T extends { quadro: ResumoMapa | null; potencial:
 export const PARTE_DE: Readonly<Record<string, string>> = {
   'agua-luz': 'agua', 'agua-sem-pocas': 'agua', 'agua-reflexo-ceu': 'agua', 'agua-contato': 'agua', 'agua-movimento': 'agua',
   'agua-sem-refracao': 'agua', 'agua-copia': 'agua', 'agua-raio': 'agua', 'chao-sem-musgo': 'chao', 'chao-sem-neve': 'chao', 'chao-sem-lama': 'chao', 'chao-sem-folhas': 'chao', 'chao-sem-pedra': 'chao', 'chao-sem-beira': 'chao',
-  'vis-grama-recorte': 'grama', 'vis-sombra-sem-plantas': 'sombra', 'copas-sombra-1-amostra': 'copas', 'copas-sombra-so-na-borda': 'copas',
+  relevo: 'chao', 'sombra-objetos': 'sombra', 'sombra-lobo': 'sombra', fxaa: 'passe-final', nitidez: 'passe-final', nevoa: 'passe-final',
   formacoes: 'rochas', 'sub-bosque-fl1': 'plantas', 'copas-fora-da-sombra': 'copas',
 };
-/** Etapas que não tiram um pedaço da cena (trocam a câmera ou o reflexo): fora da mesma lista. */
-export const SO_COMPARA: ReadonlySet<string> = new Set(['zoom-perto', 'camera-proxima', 'agua-espelho', 'agua-espelho-refeito']);
+/** Etapas que não tiram um pedaço da cena (trocam a câmera, o reflexo ou a leitura da sombra, ou a tiram inteira): fora da mesma lista. */
+export const SO_COMPARA: ReadonlySet<string> = new Set(['zoom-perto', 'camera-proxima', 'agua-espelho', 'agua-espelho-refeito', 'copas-sombra-1-amostra', 'copas-sombra-so-na-borda', 'quadro-vazio']);
 
 export interface EtapaMedida { id: string; rotulo: string; dif_ms: number; pct: number; faixa_ms?: [number, number] }
 export interface CustoMedido { id: string; rotulo: string; ms: number; pct: number; estacao: string;
@@ -224,6 +224,9 @@ const SEM_CUSTO_MS = 0.5;
 export const naoConclui = (e: Pick<EtapaMedida, 'faixa_ms'>): boolean =>
   !!e.faixa_ms && e.faixa_ms[0] <= 0 && e.faixa_ms[1] >= 0 && Math.max(-e.faixa_ms[0], e.faixa_ms[1]) > SEM_CUSTO_MS;
 
+/** O que só se paga quando a sombra se refaz; o remendo do lobo é de todo quadro. */
+const DO_REDESENHO: ReadonlySet<string> = new Set(['sombra', 'sombra-objetos']);
+
 /**
  * As `n` etapas que mais custam, cada uma na estação em que pesou mais; a que cruza o zero de um bloco a outro é ruído.
  * O teste refaz a sombra em todo quadro: a etapa dela vale pela fração em que o jogo a refaz (`sombra_refeita`).
@@ -236,8 +239,8 @@ export function maisCaras(gpu: readonly { estacao: string; sombra_refeita?: numb
     const tem = new Set(g.etapas.map((e) => e.id));
     for (const e of g.etapas) {
       if (SO_COMPARA.has(e.id) || tem.has(PARTE_DE[e.id]) || !(e.dif_ms > 0) || (e.faixa_ms && e.faixa_ms[0] <= 0)) continue;
-      const vezes = e.id === 'sombra' && g.sombra_refeita !== undefined ? (g.sombra_refeita ?? 0) : 1, dif = plena ? (plena * e.pct) / 100 : e.dif_ms, ms = dif * vezes;
-      if (ms > (melhor.get(e.id)?.ms ?? 0)) melhor.set(e.id, { id: e.id, rotulo: e.rotulo, ms: r1(ms), pct: r1(e.pct * vezes), estacao: g.estacao, ...(plena ? { cru_ms: r1(e.dif_ms * vezes) } : {}), ...(e.id === 'sombra' && g.sombra_refeita !== undefined ? { por_redesenho_ms: r1(dif) } : {}) });
+      const refaz = DO_REDESENHO.has(e.id) && g.sombra_refeita !== undefined, vezes = refaz ? (g.sombra_refeita ?? 0) : 1, dif = plena ? (plena * e.pct) / 100 : e.dif_ms, ms = dif * vezes;
+      if (ms > (melhor.get(e.id)?.ms ?? 0)) melhor.set(e.id, { id: e.id, rotulo: e.rotulo, ms: r1(ms), pct: r1(e.pct * vezes), estacao: g.estacao, ...(plena ? { cru_ms: r1(e.dif_ms * vezes) } : {}), ...(refaz ? { por_redesenho_ms: r1(dif) } : {}) });
     }
   }
   return [...melhor.values()].sort((a, b) => b.ms - a.ms).slice(0, n);

@@ -157,37 +157,37 @@
       "gpu": [
         {
           "estacao": "pedras",
-          "etapas": [ "agua", "agua-espelho", "agua-espelho-refeito", "agua-reflexo-ceu", "agua-copia", "chao", "sombra", "chao-sem-pedra", "chao-sem-beira" ],
+          "etapas": [ "agua-espelho", "agua-espelho-refeito", "quadro-vazio", "moitas", "sombra", "sombra-objetos", "lajes", "chao-pedras", "relevo" ],
           "teto_s": 29
         },
         {
           "estacao": "alto",
-          "etapas": [ "agua", "chao", "agua-reflexo-ceu", "agua-raio", "sombra", "copas" ],
+          "etapas": [ "quadro-vazio", "moitas", "sombra-objetos", "chao-pedras", "relevo", "lajes" ],
           "teto_s": 20
         },
         {
           "estacao": "encosta",
-          "etapas": [ "agua", "agua-reflexo-ceu", "agua-copia", "sombra", "chao", "agua-movimento" ],
+          "etapas": [ "quadro-vazio", "passe-final", "lajes", "rochas", "plantas", "nitidez" ],
           "teto_s": 18
         },
         {
           "estacao": "vagalumes",
-          "etapas": [ "agua", "chao", "agua-reflexo-ceu", "agua-raio", "sombra", "copas", "chao-sem-beira" ],
+          "etapas": [ "quadro-vazio", "moitas", "relevo", "grama", "passe-final", "sombra-lobo", "feixes" ],
           "teto_s": 23
         },
         {
           "estacao": "margem",
-          "etapas": [ "agua", "agua-espelho", "agua-espelho-refeito", "agua-sem-refracao", "agua-copia", "grama", "chao", "agua-contato" ],
+          "etapas": [ "agua-espelho", "agua-espelho-refeito", "quadro-vazio", "moitas", "passe-final", "fxaa", "relevo", "copas" ],
           "teto_s": 24
         },
         {
           "estacao": "lago",
-          "etapas": [ "agua", "agua-espelho", "agua-espelho-refeito", "agua-reflexo-ceu", "agua-copia", "agua-raio", "grama", "sombra", "chao" ],
+          "etapas": [ "agua-espelho", "agua-espelho-refeito", "quadro-vazio", "moitas", "relevo", "passe-final", "sombra-lobo", "copas", "agua-copia" ],
           "teto_s": 26
         },
         {
           "estacao": "outono",
-          "etapas": [ "copas-sombra-1-amostra", "copas-sombra-so-na-borda", "grama", "sombra", "copas", "chao", "folhas-chao", "plantas" ],
+          "etapas": [ "copas-sombra-1-amostra", "copas-sombra-so-na-borda", "quadro-vazio", "plantas", "passe-final", "sombra-objetos", "troncos", "chao-pedras" ],
           "teto_s": 45,
           "blocos": 32
         }
@@ -202,15 +202,15 @@
       "gpu": [
         {
           "estacao": "encosta",
-          "etapas": [ "agua", "agua-reflexo-ceu", "agua-copia", "sombra", "chao" ]
+          "etapas": [ "quadro-vazio", "agua", "sombra", "lajes", "passe-final" ]
         },
         {
           "estacao": "margem",
-          "etapas": [ "agua", "agua-sem-refracao", "agua-copia", "grama" ]
+          "etapas": [ "quadro-vazio", "agua", "moitas", "grama" ]
         },
         {
           "estacao": "outono",
-          "etapas": [ "grama", "sombra", "copas", "folhas-chao", "plantas" ]
+          "etapas": [ "quadro-vazio", "grama", "sombra", "copas", "plantas" ]
         }
       ],
       "gpu_teto_s": 15,

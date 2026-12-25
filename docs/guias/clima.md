@@ -168,7 +168,7 @@ Arquivos: `folhas_chao_view.ts`, `cartoes_chao_view.ts`, `sim/folha_cartao.ts`, 
 - **Custo:** viaja no lote da grama do Worker e usa os uniforms dela; não projeta sombra. Um chunk são até duas malhas (`TRECHOS_FOLHAS`), e só as já caídas são desenhadas.
 - **Peso:** na mata mais cheia medida, ~4.800 peças por chunk (até 6.700) e ~5% a mais de triângulos na tela que os cartões antigos; o resto da janela fica fora do recorte da câmera.
 - **Outro cartão sobre o chão** usa `malhaDeCartoes` e `matrizDeitada`, com o seu material.
-- **Conferir:** `__GALAPAGO__.folhasNoAr()`; no TESTE DE GPU, a etapa `folhas-chao`, que a etapa `grama` também soma.
+- **Conferir:** `__GALAPAGO__.folhasNoAr()`; no TESTE DE GPU, a etapa `grama` as soma.
 
 ## Partículas
 

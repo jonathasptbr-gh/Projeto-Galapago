@@ -52,21 +52,20 @@ describe('MAPA DE TESTES: os dados e o roteiro', () => {
     expect(montarRoteiro(cfg, 'rapido').map(nome)).toEqual([...ida, ...tres.map((e) => `gpu:${e}`), `${ida[0]}:de novo`]);
   });
 
-  it('onde há água na tela a GPU a mede por parte, e nenhuma rocha; o outono, em mais blocos; o recorte da grama, que já é do jogo, não se mede', () => {
+  it('toda estação tem o quadro vazio, que diz quanto sobra sem dono; a beira onde há água; o espelho e a borda da sombra na frente; o outono, em mais blocos', () => {
     const passos = montarRoteiro(cfg, 'completo').filter((p) => p.tipo === 'gpu'), de = (id: string) => passos.find((p) => p.estacao.id === id)!;
-    for (const id of ['encosta', 'lago', 'pedras']) expect(de(id).etapas).toEqual(expect.arrayContaining(['agua', 'agua-reflexo-ceu', 'agua-copia', 'chao']));
-    for (const id of ['lago', 'alto', 'vagalumes']) expect(de(id).etapas).toEqual(expect.arrayContaining(['agua', 'agua-reflexo-ceu', 'agua-raio', 'chao']));
-    expect(de('margem').etapas).toEqual(expect.arrayContaining(['agua', 'agua-sem-refracao', 'agua-copia', 'chao']));
+    // Entre as três primeiras: o teto de tempo não a deixa de fora.
+    for (const v of Object.values(cfg.versoes).slice(0, 2)) for (const g of v.gpu) expect(g.etapas.slice(0, 3)).toContain('quadro-vazio');
+    for (const id of ['pedras', 'alto', 'vagalumes', 'margem', 'lago']) expect(de(id).etapas).toContain('moitas');
+    for (const id of ['encosta', 'vagalumes', 'margem', 'lago', 'outono']) expect(de(id).etapas).toContain('passe-final');
     // Estudo `reflexo-agua`: o espelho de plantas, pela média e pelo pior quadro.
     for (const id of ['lago', 'margem', 'pedras']) expect(de(id).etapas).toEqual(expect.arrayContaining(['agua-espelho', 'agua-espelho-refeito']));
     // Na cheia ninguém anda o raio: ali essas duas mediriam zero.
     for (const v of Object.values(cfg.versoes)) for (const g of v.gpu) if (cfg.estacoes.find((e) => e.id === g.estacao)!.cena.cheia) {
       for (const e of ['agua-reflexo-ceu', 'agua-raio']) expect(g.etapas).not.toContain(e);
     }
-    for (const v of Object.values(cfg.versoes)) for (const g of v.gpu) expect(g.etapas).not.toContain('vis-grama-recorte');
     // DS1: a borda da sombra na copa, na frente para o teto não as deixar de fora.
     expect(de('outono').etapas.slice(0, 2)).toEqual(['copas-sombra-1-amostra', 'copas-sombra-so-na-borda']);
-    for (const p of passos) expect(p.etapas).not.toContain('rochas');
     expect(opcoesDaGpu(de('outono'))).toEqual({ tetoMs: 45_000, cargas: 8, intercalado: { ...INTERCALADO_PADRAO, blocos: 32 } });
     expect(opcoesDaGpu(de('lago'))).toEqual({ tetoMs: 26_000, cargas: 8, intercalado: INTERCALADO_PADRAO });
     const torto = structuredClone(cfg);
@@ -142,10 +141,11 @@ describe('MAPA DE TESTES: as contas', () => {
       { estacao: 'y', etapas: [e('grama', 6), e('agua-luz', 4)] },
     ]);
     expect(r.map((x) => [x.id, x.estacao, x.ms])).toEqual([['agua', 'x', 9], ['grama', 'y', 6], ['agua-luz', 'y', 4]]);
-    // DS1: as leituras da sombra na copa são parte dela.
-    expect(maisCaras([{ estacao: 'x', etapas: [e('copas', 5), e('copas-sombra-1-amostra', 2), e('copas-sombra-so-na-borda', 1)] }]).map((x) => x.id)).toEqual(['copas']);
+    // DS1: as leituras da sombra na copa são alternativas, mesmo sem a copa medida ali.
+    expect(maisCaras([{ estacao: 'x', etapas: [e('troncos', 5), e('copas-sombra-1-amostra', 2), e('copas-sombra-so-na-borda', 1)] }]).map((x) => x.id)).toEqual(['troncos']);
     // A sombra vale pela fração dos quadros em que o jogo a refaz.
     expect(maisCaras([{ estacao: 'x', sombra_refeita: 0.5, etapas: [e('sombra', 8), e('grama', 5)] }]).map((x) => [x.id, x.ms, x.por_redesenho_ms])).toEqual([['grama', 5, undefined], ['sombra', 4, 8]]);
+    expect(maisCaras([{ estacao: 'x', sombra_refeita: 0.25, etapas: [e('sombra-objetos', 8), e('sombra-lobo', 1)] }]).map((x) => [x.id, x.ms, x.por_redesenho_ms])).toEqual([['sombra-objetos', 2, 8], ['sombra-lobo', 1, undefined]]);
     expect(maisCaras([{ estacao: 'x', etapas: Array.from({ length: 9 }, (_, i) => e(`e${i}`, i + 1)) }])).toHaveLength(5);
   });
 
