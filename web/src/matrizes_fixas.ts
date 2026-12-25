@@ -27,8 +27,10 @@ const descer = THREE.Object3D.prototype.updateMatrixWorld;
  * os objetos a cada quadro, mesmo quando nenhum se mexe. Num ramo fechado ele
  * só desce quando algo entrou ou saiu dali, quando a matriz da raiz mudou ou
  * quando o pai forçou; nos outros quadros atualiza só os `vivos`, os que ainda
- * têm `matrixAutoUpdate`. Quem mexe à mão na matriz de um objeto congelado do
- * ramo chama o `updateMatrixWorld` DELE; `conferirMatrizes` acusa o esquecido.
+ * têm `matrixAutoUpdate`. Quem move um objeto congelado do ramo chama o
+ * `updateMatrix` e o `updateMatrixWorld` DELE (só com o primeiro, o
+ * `conferirMatrizes` acusa; sem nenhum, nada acusa). `matrixAutoUpdate` ligado
+ * depois da descida só vale na próxima entrada ou saída.
  */
 export function fecharRamo(raiz: THREE.Object3D): void {
   let sujo = true;

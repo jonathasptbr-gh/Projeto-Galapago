@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
 import { conferirMatrizes, congelarFixo, fecharRamo } from '../src/matrizes_fixas';
 
@@ -156,6 +156,21 @@ describe('DS27 — ramo fechado (o chunk montado)', () => {
     vivo.position.y = 50;
     t.cena.updateMatrixWorld();
     expect(filho.matrixWorld.elements[13]).toBe(4);
+  });
+
+  it('o que saiu do ramo deixa de avisá-lo, e as descidas não acumulam ouvintes', () => {
+    const t = fechado(), fora = congelado(1);
+    t.dentro.add(fora);
+    t.cena.updateMatrixWorld();
+    fora.removeFromParent();
+    const poe = vi.spyOn(t.dentro, 'addEventListener'), tira = vi.spyOn(t.dentro, 'removeEventListener');
+    t.cena.updateMatrixWorld();
+    t.desceu();
+    expect(poe).toHaveBeenCalledTimes(2);
+    expect(tira).toHaveBeenCalledTimes(2);
+    fora.add(congelado(2));
+    t.cena.updateMatrixWorld();
+    expect(t.desceu()).toBe(0);
   });
 
   it('a raiz ou um pai que se move leva o ramo inteiro', () => {

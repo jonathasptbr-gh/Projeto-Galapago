@@ -1,5 +1,6 @@
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 import type * as THREE from 'three';
+import { Mesh } from 'three';
 import { RETENCAO_CHUNKS, origemDoSelo, type CenaJanela } from '../src/mundo_chunks';
 import { conferirMatrizes, congelarFixo } from '../src/matrizes_fixas';
 import { janelaDeTeste, montarCenaNode, type CenaNode } from './apoio/cena_node';
@@ -59,8 +60,18 @@ describe('cache de chunks da cena (etapa 2, 2026-12-03)', () => {
     // DS27: o chunk montado tem as matrizes certas e, parado, a descida não entra nele.
     expect(descerMatrizes(cena)).toBe(0);
     const espia = cena.grupoConteudo.getObjectByName('chunks')!.children.map((c) => vi.spyOn(c.children[0], 'updateMatrixWorld'));
+    // Os blocos de sombra também: a malha que entra neles ganha a matriz e depois não é visitada.
+    const blocos = cena.grupoConteudo.getObjectByName('sombra_blocos')!, malha = new Mesh();
+    blocos.add(malha);
+    expect(descerMatrizes(cena)).toBe(0);
+    malha.matrixAutoUpdate = false;
+    blocos.remove(malha);
+    blocos.add(malha);
+    expect(descerMatrizes(cena)).toBe(0);
+    espia.push(vi.spyOn(malha, 'updateMatrixWorld'));
     expect(descerMatrizes(cena)).toBe(0);
     for (const e of espia) expect(e).not.toHaveBeenCalled();
+    blocos.remove(malha);
   });
 
   it('a troca reaproveita os 20 chunks que continuam e monta só os 5 novos', async () => {
@@ -92,6 +103,11 @@ describe('cache de chunks da cena (etapa 2, 2026-12-03)', () => {
       }
       expect(cena.chunksFaltando(ox, oz)).toHaveLength(5 + 5 * (RETENCAO_CHUNKS + 1) - 5 * RETENCAO_CHUNKS);
       expect(cena.chunksGuardados).toBe(25 + 5 * RETENCAO_CHUNKS);
+      // O salto: nenhum chunk em comum.
+      const longe = janelaDeTeste(ox + 480, oz, SEMENTE);
+      cena.atualizar(longe.mapa, longe.mundo, longe.vegetacao);
+      expect(cena.conteudoAtual!.medicao.chunksNovos).toBe(25);
+      expect(descerMatrizes(cena)).toBe(0);
       cena.processarDescarte(Infinity);
     }
   });
