@@ -73,7 +73,7 @@ test('MAPA DE TESTES: a CPU do desenho mede e devolve o quadro idêntico, també
   for (const k of ['no_ritmo', 'seguidos', 'vazio_no_ritmo', 'vazio_seguidos']) {
     expect(m[k].desenhos).toBe(1);
     // A água e a sombra desta estação aparecem na conta.
-    for (const e of ['matrizes', 'cortes', 'percurso', 'sombra', 'cena', 'agua', 'pos']) expect(m[k].etapas[e], `${k} ${e}`).toBeGreaterThanOrEqual(0);
+    for (const e of ['espelho', 'matrizes', 'cortes', 'percurso', 'sombra', 'cena', 'agua', 'pos']) expect(m[k].etapas[e], `${k} ${e}`).toBeGreaterThanOrEqual(0);
     expect(m[k].etapas.sombra + m[k].etapas.cena).toBeGreaterThan(0);
   }
   expect(m.chamadas_gl.chamadas).toBeGreaterThan(500);
