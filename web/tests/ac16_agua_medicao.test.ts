@@ -83,11 +83,11 @@ describe('AC16 — a cáustica e as etapas da água', () => {
       }
     };
     // Sem rio nem lago na cena, ninguém anda o raio: ficam a refração e a cópia da cena.
-    expect(ids(PERFIS.alta)).toEqual(['agua-sem-refracao', 'agua-copia']);
+    expect(ids(PERFIS.alta)).toEqual(['agua-sem-refracao', 'agua-copia', 'agua-espelho', 'agua-espelho-refeito']);
     // Céu limpo, com um lago: entram também o reflexo e o passe do raio.
     const lago = new THREE.Mesh(new THREE.BufferGeometry(), materialAguaRasa(undefined, { fixa: true }));
     cena.add(lago);
-    expect(ids(PERFIS.alta)).toEqual(['agua-reflexo-ceu', 'agua-sem-refracao', 'agua-copia', 'agua-raio']);
+    expect(ids(PERFIS.alta)).toEqual(['agua-reflexo-ceu', 'agua-sem-refracao', 'agua-copia', 'agua-raio', 'agua-espelho', 'agua-espelho-refeito']);
     expect(ids(PERFIS.media)).toEqual([]);
     expect(ids(PERFIS.baixa)).toEqual([]);
     // Chovendo, com a lâmina das poças na tela: as das poças entram.
@@ -96,10 +96,10 @@ describe('AC16 — a cáustica e as etapas da água', () => {
     cena = new THREE.Scene();
     cena.add(pocas, lago);
     atualizarFluidezAgua({ chuva: 1, criatura: null, obstaculos: [] });
-    expect(ids(PERFIS.alta)).toEqual(['agua-sem-pocas', 'agua-reflexo-ceu', 'agua-sem-refracao', 'agua-copia', 'agua-raio']);
+    expect(ids(PERFIS.alta)).toEqual(['agua-sem-pocas', 'agua-reflexo-ceu', 'agua-sem-refracao', 'agua-copia', 'agua-raio', 'agua-espelho', 'agua-espelho-refeito']);
     // Na cheia a lâmina da grade cobre o lago, que some: as duas do raio mediriam zero.
     definirPesoCheia(1);
-    expect(ids(PERFIS.alta)).toEqual(['agua-sem-pocas', 'agua-sem-refracao', 'agua-copia']);
+    expect(ids(PERFIS.alta)).toEqual(['agua-sem-pocas', 'agua-sem-refracao', 'agua-copia', 'agua-espelho', 'agua-espelho-refeito']);
     definirPesoCheia(0);
     expect(ids(PERFIS.alta)).toContain('agua-raio');
     expect(ids(PERFIS.media)).toEqual(['agua-sem-pocas']);

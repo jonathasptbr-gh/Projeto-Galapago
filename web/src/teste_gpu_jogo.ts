@@ -21,7 +21,8 @@
  */
 import * as THREE from 'three';
 import { raioGuardado } from './agua_raio_passe';
-import { algumRaioNaCena, configurarQualidadeAgua, luzAgua } from './agua_relevo_view';
+import { espelho, soltarEspelho } from './agua_espelho';
+import { algumRaioNaCena, configurarQualidadeAgua, luzAgua, trocarReflexoPeloEspelho } from './agua_relevo_view';
 import { CargaFixa } from './carga_gpu';
 import { OTIM } from './otim';
 import type { CargaDoTeste } from './sim/mapa_testes';
@@ -37,7 +38,7 @@ import { categoriaDe, type Categoria } from './visibilidade';
 import { foraDaSombra, gramaDaFrente, gramaRecortada, opacosAntesDaGrama } from './visibilidade_etapas';
 import type { PerfilQualidade } from './qualidade';
 import type { Pipeline } from './render';
-import { INTERCALADO_PADRAO, OPCOES_PADRAO, RAJADA_PADRAO, TesteGpu, textoResultado, type EtapaGpu, type ItemTeste, type OpcoesTesteGpu } from './teste_gpu';
+import { desenhosPorQuadro, INTERCALADO_PADRAO, OPCOES_PADRAO, RAJADA_PADRAO, TesteGpu, textoResultado, type EtapaGpu, type ItemTeste, type OpcoesTesteGpu } from './teste_gpu';
 
 export interface ContextoTesteGpu {
   pipeline: Pipeline;
@@ -260,6 +261,17 @@ function etapasDaAgua(ctx: ContextoTesteGpu): EtapaGpu[] {
     'agua-sem-refracao': p.refracaoAgua,
     'agua-copia': reflexo || p.refracaoAgua,
     'agua-raio': raio,
+    'agua-espelho': reflexo,
+    'agua-espelho-refeito': reflexo,
+  };
+  /** Troca o reflexo do jogo pelo espelho de plantas, refeito a cada `cada` desenhos. */
+  const comEspelho = (cada: number) => () => {
+    const antes = espelho.cada, desfazer = trocarReflexoPeloEspelho(ctx.cena, ctx.pipeline);
+    espelho.cada = cada;
+    return () => {
+      desfazer();
+      espelho.cada = antes;
+    };
   };
   const todas: EtapaGpu[] = [
     {
@@ -302,6 +314,18 @@ function etapasDaAgua(ctx: ContextoTesteGpu): EtapaGpu[] {
         raioGuardado.ligado = true;
         return () => { raioGuardado.ligado = false; };
       },
+    },
+    {
+      // Estudo `reflexo-agua`: um desenho refaz o espelho e o outro o aproveita. A rajada par leva os dois: sai a média.
+      id: 'agua-espelho',
+      rotulo: 'água: o espelho de plantas no lugar do reflexo, quadro sim, quadro não (média)',
+      alternada: true,
+      aplicar: comEspelho(2),
+    },
+    {
+      id: 'agua-espelho-refeito',
+      rotulo: 'água: o espelho de plantas no lugar do reflexo, refeito em todo quadro (o pior quadro)',
+      aplicar: comEspelho(1),
     },
   ];
   return todas.filter((e) => vale[e.id] ?? true);
@@ -908,6 +932,7 @@ export class TesteGpuJogo {
     this.cargaMs = this.primeiro = null;
     const todas = this.etapas(), etapas = soEtapas ? soEtapas.flatMap((id) => todas.filter((e) => e.id === id)) : todas;
     this.andantes = new Set(etapas.filter((e) => e.andando).map((e) => e.id));
+    this.alternadas = new Set(etapas.filter((e) => e.alternada).map((e) => e.id));
     this.passo = 0;
     this.tela = [window.innerWidth, window.innerHeight];
     this.teste.iniciar(etapas, performance.now());
@@ -938,7 +963,7 @@ export class TesteGpuJogo {
       ctx.prepararQuadro();
       item.etapa?.porQuadro?.();
       const anda = item.etapa ? item.etapa.andando === true : item.par !== undefined && this.andantes.has(item.par);
-      const gl = ctx.pipeline.renderer.getContext(), rajada = Math.max(1, this.teste.opcoes.rajada ?? 1);
+      const gl = ctx.pipeline.renderer.getContext(), rajada = desenhosPorQuadro(this.teste.opcoes.rajada, this.alternadas.has(item.etapa?.id ?? item.par ?? ''));
       const t0 = performance.now();
       for (let k = 0; k < rajada; k++) {
         if (!item.etapa?.sombraGuardada && !anda) ctx.invalidarSombra('teste_gpu');
@@ -965,6 +990,7 @@ export class TesteGpuJogo {
 
   /** AC2: as etapas `andando` (as referências delas também andam) e o passo do vaivém. */
   private andantes = new Set<string>();
+  private alternadas = new Set<string>();
   private passo = 0;
 
   /**
@@ -1024,6 +1050,7 @@ export class TesteGpuJogo {
         cam.updateProjectionMatrix();
       }
       soltarMapasGuardados();
+      soltarEspelho();
       ctx.pipeline.renderer.shadowMap.autoUpdate = b.autoUpdate;
       ctx.pipeline.uniforms.uBrumaForca.value = b.bruma;
       this.base = null;

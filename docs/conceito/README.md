@@ -47,7 +47,6 @@ Cada linha já tem o seu item no [roadmap](../ROADMAP.md) (coluna *item*), que d
 | R55 | — | **tirar a barra do topo que gira a câmera** (operador): ficam os dois dedos, juntos ou o segundo durante o traço | controles |
 | R56 | — | **vento visível só em névoa** (operador): tirar o modelo que parece uma linha, no vento da tempestade e no do pulo, e deixar a névoa um pouco mais transparente | vento visível |
 | R57 | — | **folhas no vento sem ordem** (operador): na ventania e no temporal elas vão em ondas, como uma linha empurrada; devem ir dispersas, com velocidades e posições diferentes, só com a direção em comum | vento visível, folhas |
-| R58 | — | **mais respingos de chuva na água** (operador): muitos pixels saltitando na superfície, só uma parte com ondulação; disfarçam a falta de reflexo na chuva. Imagem antes | água |
 | R59 | — | **taboa do tamanho dos juncos** (operador): hoje é desproporcional a eles; deve ter a mesma proporção, só um pouco mais alta, para se destacar levemente | flora |
 | R60 | — | **taboa que dobra de forma física** (operador): no esbarrão do animal ela se distorce, e o detalhe da ponta fica muito ruim; deve se afastar inteira, sem distorção. Ver junto a R53 | flora |
 | R38 | — | cavernas, tocas e túneis simples no relevo novo, importantes para a narrativa e para vários elementos de interação; pedem conceito próprio | relevo, mundo, conceito |
