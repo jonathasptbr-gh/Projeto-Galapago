@@ -84,6 +84,8 @@ export interface OpcoesTesteGpu {
   intercalado?: { blocos: number; quadros: number; descartar: number } | null;
   /** Desenhos seguidos por quadro do teste, com uma leitura só no fim; vale o tempo por desenho (1 sem dizer). */
   rajada?: number;
+  /** Amostras da carga fixa (`carga_gpu`) no começo e no fim do teste; 0 não mede. */
+  cargas?: number;
 }
 
 /** Os blocos do modo intercalado no aparelho: 16 blocos (ABBA ×4) de 1 + 2 quadros. Bloco a mais tira mais ruído que quadro a mais. */

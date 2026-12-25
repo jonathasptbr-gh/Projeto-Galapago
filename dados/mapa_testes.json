@@ -1,6 +1,6 @@
 {
   "_leia": "MAPA DE TESTES (⚙ › MEDIÇÃO E TESTES): o mundo de ensaio, as estações e os roteiros. As estações são os piores lugares da semente, achados por bench/piores_lugares.mjs, e um leve de referência (urze e ravina valem pelo motivo, não pelo peso); tests/estacoes_pesadas.test.ts reprova a que deixar de ser pesada. x e z em metros do mundo, yaw da câmera em radianos; cena: clima (id de forcar do clima.json), mes, dia, hora, zoom, poca, cheia, fogo, vagalumes. esperado: 70% do menor custo do pior quadro entre em pé e deitado (piores_lugares.mjs medir); na leve, 150% do maior, e vale como teto. opcoes: param de TESTES DA VERSÃO ligadas no ensaio. A ordem das estações é a do menor caminho entre os teleportes, com a de mais chamadas primeiro (ela se repete no fim). gpu: as etapas do TESTE DE GPU, na ordem, até gpu_teto_s (ou o teto_s da estação), em blocos ABBA (mais onde o quadro é leve e a medida balança). curto: o roteiro da prova no navegador. A REVISÃO usa as estações campo, mata e lago pelo id.",
-  "formato": 3,
+  "formato": 4,
   "semente": 20261130,
   "sub_bosque": 3,
   "opcoes": [],
@@ -157,24 +157,38 @@
       "gpu": [
         {
           "estacao": "pedras",
-          "etapas": [ "agua", "agua-reflexo-ceu", "agua-copia", "agua-sem-refracao", "chao", "chao-pedras", "sombra", "chao-sem-pedra" ]
+          "etapas": [ "agua", "agua-reflexo-ceu", "agua-copia", "chao", "sombra" ],
+          "teto_s": 16
+        },
+        {
+          "estacao": "alto",
+          "etapas": [ "agua", "chao", "agua-reflexo-ceu", "agua-copia", "chao-sem-pedra", "sombra", "copas" ],
+          "teto_s": 24
         },
         {
           "estacao": "encosta",
-          "etapas": [ "agua", "agua-reflexo-ceu", "agua-copia", "agua-sem-refracao", "sombra", "chao", "agua-movimento", "chao-sem-pedra" ]
+          "etapas": [ "agua", "agua-reflexo-ceu", "agua-copia", "sombra", "chao", "agua-movimento" ],
+          "teto_s": 18
+        },
+        {
+          "estacao": "vagalumes",
+          "etapas": [ "agua", "chao", "agua-reflexo-ceu", "agua-copia", "sombra", "copas", "grama-sem-sombra-junco", "cenario-vivo" ],
+          "teto_s": 26
         },
         {
           "estacao": "margem",
-          "etapas": [ "agua", "agua-reflexo-ceu", "agua-copia", "grama", "vis-grama-recorte", "chao", "agua-sem-refracao", "agua-contato" ]
+          "etapas": [ "agua", "agua-reflexo-ceu", "agua-copia", "grama", "chao", "agua-contato" ],
+          "teto_s": 18
         },
         {
           "estacao": "lago",
-          "etapas": [ "agua", "agua-reflexo-ceu", "agua-copia", "agua-sem-refracao", "grama", "sombra", "chao", "vis-grama-recorte" ]
+          "etapas": [ "agua", "agua-reflexo-ceu", "agua-copia", "agua-sem-refracao", "grama", "sombra", "chao" ],
+          "teto_s": 20
         },
         {
           "estacao": "outono",
-          "etapas": [ "grama", "vis-grama-recorte", "sombra", "vis-sombra-sem-plantas", "copas", "chao", "folhas-chao", "plantas" ],
-          "teto_s": 44,
+          "etapas": [ "grama", "sombra", "vis-sombra-sem-plantas", "copas", "chao", "folhas-chao", "plantas" ],
+          "teto_s": 40,
           "blocos": 32
         }
       ],
@@ -192,7 +206,7 @@
         },
         {
           "estacao": "margem",
-          "etapas": [ "agua", "agua-reflexo-ceu", "agua-copia", "grama", "vis-grama-recorte" ]
+          "etapas": [ "agua", "agua-reflexo-ceu", "agua-copia", "grama" ]
         },
         {
           "estacao": "outono",

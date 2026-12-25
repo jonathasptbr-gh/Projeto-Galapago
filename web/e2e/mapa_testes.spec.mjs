@@ -109,6 +109,8 @@ test('MAPA DE TESTES: roteiro curto, volta ao save intacto e repetível', async 
     // O potencial é o do lado que demora mais, com a GPU amostrada.
     expect(x.potencial.gpu_ms).toBeGreaterThan(0);
     expect(x.latencia_gpu_ms).toBeGreaterThan(0);
+    // A carga fixa foi medida junto (sem desenho o tempo dela não diz nada; a conta se prova em carga_gpu.test).
+    for (const k of ['carga_ms', 'relogio', 'corrigido', 'gpu_em_cargas']) expect(x).toHaveProperty(k);
     // A fração contada (a conta se prova em potencial.test).
     expect(x.sombra_refeita).toBeGreaterThanOrEqual(0);
     expect(x.sombra_refeita).toBeLessThanOrEqual(1);
@@ -126,6 +128,9 @@ test('MAPA DE TESTES: roteiro curto, volta ao save intacto e repetível', async 
   expect(m.corrida).toHaveProperty('trabalhos');
   expect(m.gpu.map((x) => [x.estacao, x.estado])).toEqual([['mata', 'fim']]);
   expect(m.gpu[0].aviso).toBeNull();
+  // A carga fixa nas duas pontas do TESTE DE GPU.
+  expect(Object.keys(m.gpu[0].carga_ms)).toEqual(['inicio', 'fim']);
+  expect(m.gpu[0].relogio).toHaveLength(2);
   expect(m.gpu[0].resultado.etapas.map((e) => e.id).sort()).toEqual(['ceu', 'lobo']);
   // O registro do ensaio vai junto: um botão só copia tudo.
   expect(m.registro.janela.semente).toBe(20261130);

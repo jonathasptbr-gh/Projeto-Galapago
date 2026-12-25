@@ -11,7 +11,8 @@
  *
  * Medida: o intervalo entre quadros (o quadro inteiro, como o registro) e, onde houver
  * `EXT_disjoint_timer_query`, a soma dos passes da GPU. A chegada (teleporte, janela,
- * programas) e o aquecimento ficam fora. Cada estação confere antes de medir que ela está no
+ * programas) e o aquecimento ficam fora. Junto da GPU vai a carga fixa (`carga_gpu`), que diz em que relógio
+ * ela estava. Cada estação confere antes de medir que ela está no
  * lugar e que o quadro desenha o que se espera (`cenaErrada`).
  */
 import cfgJson from '../../dados/mapa_testes.json';
@@ -26,12 +27,15 @@ import {
   fpsDe,
   maisCaras,
   montarRoteiro,
+  noRelogio,
   quedaPorCalor,
+  referenciaPlena,
   r1,
   resumirMapa,
   validarConfig,
   type CenaEnsaio,
   type ConfigMapaTestes,
+  type CargaDoTeste,
   type CustoCena,
   type EtapaMedida,
   type LugarEnsaio,
@@ -40,7 +44,7 @@ import {
   type ResumoMapa,
   type Versao,
 } from './sim/mapa_testes';
-import { META_COMUM, META_PIOR, corDaMeta, fracaoRefeita, gpuNaFracao, potencialDe, type AmostraRajada, type PassesDeSombra, type Potencial } from './sim/potencial';
+import { META_COMUM, META_PIOR, cargaDe, cargaPlena, corDaMeta, fracaoRefeita, gpuNaFracao, potencialDe, relogioDe, type AmostraRajada, type PassesDeSombra, type Potencial } from './sim/potencial';
 import { INTERCALADO_PADRAO, type OpcoesTesteGpu } from './teste_gpu';
 import type { TesteGpuJogo } from './teste_gpu_jogo';
 import { TESTES_LIGA_DESLIGA } from './testes_versao';
@@ -165,8 +169,8 @@ export interface ContextoMapa {
   sombraInteira(): void;
   /** Passes de sombra até agora e quantos refizeram o mapa inteiro. */
   sombra(): PassesDeSombra;
-  /** Liga ou desliga a amostra da GPU em todo quadro; devolve a do último: a rajada e o tempo do desenho sozinho (ms). */
-  amostrarGpu(liga: boolean): Readonly<AmostraRajada> & { readonly um: number };
+  /** Liga ou desliga a amostra da GPU em todo quadro; devolve a do último: a rajada, o tempo do desenho sozinho e a carga fixa (ms). */
+  amostrarGpu(liga: boolean): Readonly<AmostraRajada> & { readonly um: number; readonly carga: number };
   /** Manda correr pelos pontos. */
   correr(pontos: [number, number][]): void;
   pular(): void;
@@ -199,6 +203,8 @@ export interface MedidaMapa {
   redesenho_ms: number | null;
   /** Um desenho sozinho até ler 1 pixel (mediana, ms): a latência, só para comparar com `gpu_ms`. */
   latencia_gpu_ms: number | null;
+  /** Um desenho da carga fixa no mesmo instante (ms): a régua do relógio da GPU. */
+  carga_ms: number | null;
 }
 
 export type ResultadoMapa = Record<string, unknown> & {
@@ -213,10 +219,12 @@ export type ResultadoMapa = Record<string, unknown> & {
 const DESCARTE_GPU = 4;
 /** Rajadas descartadas no começo da amostra: a GPU ainda está em relógio baixo. */
 const DESCARTE_RAJADAS = 2;
+/** Amostras da carga fixa no começo e no fim de cada TESTE DE GPU. */
+const CARGAS_DO_TESTE = 8;
 
 /** O teto e os blocos do TESTE DE GPU numa estação. */
 export const opcoesDaGpu = (p: Pick<Extract<PassoMapa, { tipo: 'gpu' }>, 'teto_s' | 'blocos'>): Partial<OpcoesTesteGpu> =>
-  ({ tetoMs: p.teto_s * 1000, intercalado: { ...INTERCALADO_PADRAO, blocos: p.blocos ?? INTERCALADO_PADRAO.blocos } });
+  ({ tetoMs: p.teto_s * 1000, cargas: CARGAS_DO_TESTE, intercalado: { ...INTERCALADO_PADRAO, blocos: p.blocos ?? INTERCALADO_PADRAO.blocos } });
 /** A corrida acaba a esta distância do último ponto (m). */
 const CHEGOU_M = 2;
 
@@ -243,6 +251,7 @@ export class MapaTestes {
   private cpu: number[] = [];
   private amostras: AmostraRajada[] | null = null;
   private sozinhos: number[] = [];
+  private cargas: number[] = [];
   private descartarAmostras = 0;
   private custoMax: CustoCena = { chamadas: 0, triangulos: 0 };
   private cenaInicio: Record<string, unknown> = {};
@@ -323,6 +332,7 @@ export class MapaTestes {
     if (this.i < 0) {
       if (!this.ctx.pronto()) return;
       this.inicio = agora;
+      this.ctx.testeGpu.carga.preparar();
       this.entrar(0, agora);
       return;
     }
@@ -411,12 +421,14 @@ export class MapaTestes {
     if (!this.amostras) {
       this.amostras = [];
       this.sozinhos = [];
+      this.cargas = [];
       this.descartarAmostras = DESCARTE_RAJADAS;
       return;
     }
     if (this.descartarAmostras-- > 0) return;
     this.amostras.push({ ms: amostra.ms, comSombra: amostra.comSombra });
     this.sozinhos.push(amostra.um);
+    this.cargas.push(amostra.carga);
     if (this.amostras.length < Math.min(RAJADAS_GPU, p.tempos.medir_quadros)) return;
     this.ctx.amostrarGpu(false);
     this.guardarMedida(p, this.semPronto || f.semPronto);
@@ -440,6 +452,7 @@ export class MapaTestes {
       sombra_refeita: this.fracaoDaSombra(),
       redesenho_ms: gpu.redesenho_ms === null ? null : r1(gpu.redesenho_ms),
       latencia_gpu_ms: this.amostras ? (resumirMapa(this.sozinhos)?.p50_ms ?? null) : null,
+      carga_ms: this.amostras ? cargaDe(this.cargas) : null,
     });
   }
 
@@ -499,7 +512,7 @@ export class MapaTestes {
       tg.exigirPainel = false;
       tg.iniciar(
         this.versao === 'curto'
-          ? { aquecerMs: 0, aquecerQuadros: 1, medirMs: 0, medirQuadros: 2, esperaMaxMs: 0, intercalado: null, rajada: 1 }
+          ? { aquecerMs: 0, aquecerQuadros: 1, medirMs: 0, medirQuadros: 2, esperaMaxMs: 0, intercalado: null, rajada: 1, cargas: 1 }
           : opcoesDaGpu(p),
         p.etapas,
       );
@@ -576,8 +589,18 @@ export class MapaTestes {
 
   /** O resultado (também parcial, na interrupção). */
   resultado(motivo: string | null, agora = performance.now()): { mapa_testes: ResultadoMapa } {
-    const visitas = this.medidas.filter((m) => !m.repete);
-    const gpu = this.etapas.map((e) => ({ estacao: String(e.estacao), sombra_refeita: visitas.find((m) => m.estacao === e.estacao)?.sombra_refeita, etapas: (e.resultado as { etapas?: EtapaMedida[] } | null)?.etapas ?? [] }));
+    const cargaDoTeste = (e: Record<string, unknown>): CargaDoTeste | undefined => e.carga_ms as CargaDoTeste | undefined;
+    // O relógio pleno é o da rodada inteira: só no fim se sabe em que fração dele cada medida foi feita.
+    const plena = cargaPlena([...this.medidas.map((m) => m.carga_ms), ...this.etapas.flatMap((e) => [cargaDoTeste(e)?.inicio, cargaDoTeste(e)?.fim])]);
+    const medidas = this.medidas.map((m) => ({ ...m, ...noRelogio(m, plena) })), visitas = medidas.filter((m) => !m.repete), denovo = medidas.find((m) => m.repete);
+    const etapas = this.etapas.map((e) => {
+      const r = e.resultado as { referencias?: { ms: number }[] } | null, c = cargaDoTeste(e);
+      return { ...e, relogio: c ? [relogioDe(c.inicio, plena), relogioDe(c.fim, plena)] : null, ref_plena_ms: referenciaPlena(r?.referencias ?? [], c, plena) };
+    });
+    const gpu = this.etapas.map((e, i) => ({
+      estacao: String(e.estacao), sombra_refeita: visitas.find((m) => m.estacao === e.estacao)?.sombra_refeita, ref_plena_ms: etapas[i].ref_plena_ms,
+      etapas: (e.resultado as { etapas?: EtapaMedida[] } | null)?.etapas ?? [],
+    }));
     if (this.bateria) this.energia.nivel_fim = this.bateria.level;
     const ritmos = visitas.flatMap((m) => (m.quadro ? [m.quadro.p50_ms] : []));
     if (ritmos.length) this.energia.tela_hz = Math.round(1000 / Math.max(1e-3, Math.min(...ritmos)));
@@ -591,15 +614,17 @@ export class MapaTestes {
         semente: this.cfg.semente,
         duracao_s: r1((agora - this.inicio) / 1000),
         energia: this.energia,
+        carga_plena_ms: plena,
         do_pior_ao_melhor: doPiorAoMelhor(visitas).map((m) => ({
           estacao: m.estacao, rotulo: m.rotulo, potencial: m.potencial, cor: corDaMeta(m.potencial, this.meta(m.estacao)), ...fpsDe(m.quadro), aviso: m.aviso,
+          relogio: m.relogio, corrigido: m.corrigido, gpu_em_cargas: m.gpu_em_cargas,
         })),
         mais_caras: maisCaras(gpu),
-        calor: quedaPorCalor(visitas[0]?.potencial ?? null, this.medidas.find((m) => m.repete)?.potencial ?? null),
+        calor: quedaPorCalor(visitas[0] ?? null, denovo ?? null),
         corrida: this.corrida,
-        medidas: this.medidas,
-        gpu: this.etapas,
-        metodo: 'potencial = 1000 / o maior entre a CPU (trabalho do quadro) e a GPU (rajada: o tempo de 5 desenhos seguidos menos o de 1, por desenho a mais, com a sombra refeita na fração sombra_refeita, contada no jogo), posto de acordo com o FPS da tela (contradiz; medido_fps é o cru); latencia_gpu_ms = um desenho sozinho até ler 1 pixel; quadro = intervalo entre quadros do jogo andando, sem a chegada nem o aquecimento; custo = o pior quadro, com a sombra; gpu = TESTE DE GPU na estação, dif_ms = referência − etapa, com a sombra refeita em todo quadro (o de sombra é um redesenho, e o que projeta sombra traz a parte dele num redesenho)',
+        medidas,
+        gpu: etapas,
+        metodo: 'potencial = 1000 / o maior entre a CPU (trabalho do quadro) e a GPU (rajada: o tempo de 5 desenhos seguidos menos o de 1, por desenho a mais, com a sombra refeita na fração sombra_refeita, contada no jogo), posto de acordo com o FPS da tela (contradiz; medido_fps é o cru); latencia_gpu_ms = um desenho sozinho até ler 1 pixel; quadro = intervalo entre quadros do jogo andando, sem a chegada nem o aquecimento; custo = o pior quadro, com a sombra; gpu = TESTE DE GPU na estação, dif_ms = referência − etapa, com a sombra refeita em todo quadro (o de sombra é um redesenho, e o que projeta sombra traz a parte dele num redesenho); carga_ms = um desenho de uma carga fixa, sempre a mesma, no instante da medida: relogio = carga_plena_ms (a menor da rodada) / carga_ms; corrigido = o potencial com a GPU no relógio pleno; gpu_em_cargas = gpu_ms / carga_ms, o número para comparar duas rodadas; ref_plena_ms = a referência do TESTE DE GPU no relógio pleno, e o ms de mais_caras é a % da etapa sobre ela (cru_ms é o medido); não corrige a CPU nem a espera pela memória',
         estacoes: this.cfg.estacoes,
         registro: this.registro(),
       },

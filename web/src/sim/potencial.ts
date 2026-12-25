@@ -109,3 +109,36 @@ export function corDaMeta({ fps, contradiz, gpu_ms }: Pick<Potencial, 'fps' | 'c
   const v = Math.round(fps);
   return v >= meta ? 'verde' : v < VERMELHO ? 'vermelho' : 'amarelo';
 }
+
+/*
+ * O RELÓGIO DA GPU. O do celular varia quase duas vezes sozinho, então o mesmo quadro mede 22 ou 39 ms. A
+ * carga fixa (`carga_gpu`), medida junto, leva sempre o mesmo trabalho: o tempo dela é a régua. O relógio
+ * pleno é o da menor carga da rodada. A conta não cobre a CPU nem a parte do quadro que espera pela memória.
+ */
+
+/** O tempo da carga (ms) numa série de amostras: aos pares, como a rajada, e sem a que não mediu; `null` sem nenhuma. */
+export function cargaDe(amostras: readonly number[]): number | null {
+  const v = emPares(amostras).filter((x) => x > 0).sort((a, b) => a - b);
+  return v.length ? percentilOrdenado(v, 50) : null;
+}
+/** A menor carga da rodada: o relógio pleno. */
+export function cargaPlena(cargas: readonly (number | null | undefined)[]): number | null {
+  const v = cargas.filter((x): x is number => !!x);
+  return v.length ? Math.min(...v) : null;
+}
+/** O relógio de uma medida, de 0 a 1 do pleno. */
+export const relogioDe = (carga: number | null | undefined, plena: number | null): number | null => (carga && plena ? Math.min(1, plena / carga) : null);
+
+export interface NoRelogioPleno {
+  gpu_ms: number;
+  /** O FPS potencial que a tela mostra e o sem a trava dela, como `fps` e `medido_fps`. */
+  fps: number;
+  medido_fps: number;
+}
+/** O potencial com a GPU no relógio pleno: só a parte dela muda. A trava da tela segue valendo como piso. */
+export function noRelogioPleno(p: Potencial, relogio: number | null): NoRelogioPleno | null {
+  if (relogio === null || p.gpu_ms === null) return null;
+  const gpu = p.gpu_ms * relogio, medido = 1000 / Math.max(p.cpu_ms, gpu, 1e-3);
+  // A tela caiu sem a medida saber por quê: o relógio também não explica.
+  return { gpu_ms: r1(gpu), fps: r1(p.contradiz === 'caiu' ? p.fps : Math.max(p.fps, medido)), medido_fps: r1(medido) };
+}

@@ -21,7 +21,10 @@
  */
 import * as THREE from 'three';
 import { configurarQualidadeAgua, luzAgua } from './agua_relevo_view';
+import { CargaFixa } from './carga_gpu';
 import { OTIM } from './otim';
+import type { CargaDoTeste } from './sim/mapa_testes';
+import { cargaDe } from './sim/potencial';
 import { esmaecerFixoParaTeste } from './sombra_esmaecer';
 import { SEM_MOITA_MATA } from './grama_view';
 import { TAMANHO_CHUNK } from './sim/mapa/campo';
@@ -282,9 +285,9 @@ function etapasDaAgua(ctx: ContextoTesteGpu): EtapaGpu[] {
     },
     {
       // A lâmina lê a cópia do quadro anterior, igual com o jogo parado: a imagem é a mesma, sem a parada
-      // no meio do passe, a cópia da cor e da profundidade e os blocos do raio.
+      // no meio do passe, a cópia da cor e da profundidade e o que o raio prepara antes da lâmina.
       id: 'agua-copia',
-      rotulo: 'água: cópia da cena e blocos do reflexo (a mesma imagem)',
+      rotulo: 'água: cópia da cena e preparo do reflexo (a mesma imagem)',
       aplicar: () => {
         const f = ctx.pipeline.fundoAgua, textura = f.textura;
         let copiado = f.copiado;
@@ -606,7 +609,7 @@ export function etapasDoJogo(ctx: ContextoTesteGpu): EtapaGpu[] {
     {
       // Lote 9b: o que o recorte por instância tira (negativo = sem ele a flora custa mais).
       id: 'flora-recorte',
-      rotulo: 'flora sem o recorte por instância (lote 9b)',
+      rotulo: 'flora e grama sem o recorte por instância (lote 9b, P3)',
       aplicar: () => trocarOtim({ recorteFloraTela: false }),
     },
     {
@@ -819,6 +822,8 @@ export class TesteGpuJogo {
   readonly teste: TesteGpu;
   private base: Base | null = null;
   private registro: Record<string, unknown> | null = null;
+  /** O tamanho da tela (px de CSS) no começo do teste. */
+  private tela = [0, 0];
   private readonly botao: HTMLButtonElement | null;
   private readonly saida: HTMLElement | null;
   private readonly painel: HTMLElement | null;
@@ -826,11 +831,15 @@ export class TesteGpuJogo {
   aoFim: (() => void) | null = null;
   /** AC21: o MAPA DE TESTES roda as etapas com o painel fechado (fechar o painel não cancela). */
   exigirPainel = true;
+  /** A carga fixa (o relógio da GPU), que o MAPA DE TESTES mede também nas estações. */
+  readonly carga: CargaFixa;
+  private cargaMs: CargaDoTeste | null = null;
 
   constructor(
     private readonly ctx: ContextoTesteGpu,
     opcoes: OpcoesTesteGpu = OPCOES_PADRAO,
   ) {
+    this.carga = new CargaFixa(() => ctx.pipeline.renderer);
     this.teste = new TesteGpu(opcoes);
     this.teste.aoRestaurar = () => this.restaurarBase();
     this.teste.aoMudar = () => this.mostrar();
@@ -854,6 +863,10 @@ export class TesteGpuJogo {
       if (document.visibilityState !== 'visible') this.interromper('app em segundo plano');
     });
     window.addEventListener('pagehide', () => this.interromper('app fechado'));
+    // A tela girou: a base guardada é da orientação antiga. Volta antes de o jogo se ajustar à nova (este ouvinte é o primeiro).
+    for (const ev of ['resize', 'orientationchange']) window.addEventListener(ev, () => {
+      if (window.innerWidth !== this.tela[0] || window.innerHeight !== this.tela[1]) this.interromper('a tela girou ou mudou de tamanho');
+    });
     ctx.pipeline.renderer.domElement.addEventListener('webglcontextlost', () => this.interromper('contexto perdido'));
   }
 
@@ -871,6 +884,7 @@ export class TesteGpuJogo {
     // (e o roteiro curto do MAPA DE TESTES, a sequência sem blocos: `null`).
     this.teste.opcoes.intercalado = { ...INTERCALADO_PADRAO };
     this.teste.opcoes.rajada = RAJADA_PADRAO;
+    this.teste.opcoes.cargas = 0;
     if (opcoes) Object.assign(this.teste.opcoes, opcoes);
     const sol = this.ctx.sol();
     const u = this.ctx.pipeline.uniforms;
@@ -883,9 +897,11 @@ export class TesteGpuJogo {
       bruma: u.uBrumaForca.value as number,
     };
     this.registro = null;
+    this.cargaMs = null;
     const todas = this.etapas(), etapas = soEtapas ? soEtapas.flatMap((id) => todas.filter((e) => e.id === id)) : todas;
     this.andantes = new Set(etapas.filter((e) => e.andando).map((e) => e.id));
     this.passo = 0;
+    this.tela = [window.innerWidth, window.innerHeight];
     this.teste.iniciar(etapas, performance.now());
   }
 
@@ -902,8 +918,13 @@ export class TesteGpuJogo {
       return false;
     }
     try {
-      const item = this.teste.quadro(agora, ctx.estavel());
-      if (!item) return false;
+      const item = this.teste.quadro(agora, ctx.estavel()), cargas = this.teste.opcoes.cargas ?? 0;
+      if (!item) {
+        if (!this.cargaMs || this.teste.estado !== 'fim') return false;
+        this.cargaMs.fim = cargaDe(this.carga.serie(cargas));
+        return true;
+      }
+      if (cargas && !this.cargaMs) this.cargaMs = { inicio: cargaDe(this.carga.serie(cargas)), fim: null };
       ctx.prepararQuadro();
       item.etapa?.porQuadro?.();
       const anda = item.etapa ? item.etapa.andando === true : item.par !== undefined && this.andantes.has(item.par);
@@ -977,7 +998,7 @@ export class TesteGpuJogo {
   /** `teste_gpu` do COPIAR REGISTRO (null se o teste nunca rodou). */
   paraRegistro(): Record<string, unknown> | null {
     if (this.teste.estado === 'parado') return null;
-    return { ...(this.registro ?? {}), ...this.teste.paraRegistro() };
+    return { ...(this.registro ?? {}), ...this.teste.paraRegistro(), ...(this.cargaMs ? { carga_ms: this.cargaMs } : {}) };
   }
 
   private restaurarBase(): void {
