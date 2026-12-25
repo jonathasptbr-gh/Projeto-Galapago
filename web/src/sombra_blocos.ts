@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { esferaRetaDe, registrarEsferaReta } from './esfera_curvada';
 import { ehInstancia } from './sombra_indexada';
-import { criarJuntas, juntavel, type EstadoJuntas } from './sombra_juntas';
+import { criarJuntas, GUARDAR_BLOCOS, juntavel, type EstadoJuntas } from './sombra_juntas';
 import type { BlocosDaSombra } from './sombra_tela';
 
 /**
@@ -652,7 +652,7 @@ export function criarBlocosDaSombra(opcoes: OpcoesBlocos = {}): GerenteBlocosSom
       grupo.visible = false;
       // O que não apareceu nesta volta saiu da cena (o chunk saiu da janela).
       for (const [chave, r] of porChave) {
-        if (r.passe === passe) continue;
+        if (r.passe === passe || GUARDAR_BLOCOS.value) continue;
         soltarRegistro(r);
         r.morto = true;
         porChave.delete(chave);

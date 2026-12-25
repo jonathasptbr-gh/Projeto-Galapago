@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { criarBlocosDaSombra } from '../src/sombra_blocos';
-import { Junta } from '../src/sombra_juntas';
+import { GUARDAR_BLOCOS, Junta } from '../src/sombra_juntas';
 
 const chaoMat = new THREE.MeshLambertMaterial(), moitaMat = new THREE.MeshBasicMaterial({ alphaTest: 0.5 });
 function malha(nome: string, x: number, mat: THREE.Material = nome === 'terreno_gerado' ? chaoMat : moitaMat): THREE.Mesh {
@@ -111,6 +111,34 @@ describe('sombra do chão e das moitas junta por bloco (DO1)', () => {
     expect(volta(g, quatro)).toHaveLength(1);
     expect(retratos[0]).toEqual(quatro.flatMap((m) => triangulos(m)));
     expect([g.estado.juntas.juntas, g.estado.juntas.refeitas]).toEqual([1, 1]);
+  });
+
+  it.each([true, false])('fora da vista por uns passes, com GUARDAR_BLOCOS %s: bloco e junta voltam no primeiro passe só se guardados', (guarda) => {
+    const g = criarBlocosDaSombra({ agora: () => 0 });
+    const geo = new THREE.BoxGeometry(), mat = new THREE.MeshLambertMaterial();
+    const troncos = [0, 4].map((x) => {
+      const m = new THREE.InstancedMesh(geo, mat, 2);
+      m.name = 'flora:Troncos_Mata_0';
+      m.castShadow = true;
+      m.setMatrixAt(0, new THREE.Matrix4().makeTranslation(x, 0, 0));
+      return m as THREE.Mesh;
+    });
+    const tudo = [...troncos, ...[0, 4].map((x) => malha('sombra-moita-beira', x))];
+    for (let i = 0; i < 3; i++) volta(g, tudo);
+    const antes = volta(g, tudo);
+    expect(antes).toHaveLength(2);
+    try {
+      GUARDAR_BLOCOS.value = guarda;
+      for (let i = 0; i < 3; i++) expect(volta(g, [])).toEqual([]);
+      const depois = volta(g, tudo);
+      if (guarda) expect(depois).toEqual(antes);
+      else expect(depois).toEqual(tudo);
+    } finally {
+      GUARDAR_BLOCOS.value = false;
+    }
+    // Desligada a chave, o que saiu da vista é solto na volta seguinte.
+    volta(g, []);
+    expect([g.estado.blocos, g.estado.juntas.juntas, g.grupo.children.length]).toEqual([0, 0, 0]);
   });
 
   it('a recusa de passagem é tentada de novo', () => {

@@ -137,6 +137,9 @@ export class Junta {
   }
 }
 
+/** Só o TESTE DE GPU liga: bloco e junta que a etapa tira da vista ficam guardados, e a referência seguinte já desenha com eles, sem remontar. */
+export const GUARDAR_BLOCOS = { value: false };
+
 interface Registro { vistos: THREE.Mesh[]; passe: number; junta: Junta | null; recusada: THREE.Mesh[] | null; recusadaEm: number }
 
 /** Passes até tentar de novo um conjunto recusado (o material pode estar de passagem). */
@@ -219,6 +222,7 @@ export function criarJuntas(grupo: THREE.Group, vale: (vivos: number, trisAMais:
       ligadas.length = 0;
       for (const [chave, r] of porChave) {
         if (r.passe !== passe) {
+          if (GUARDAR_BLOCOS.value) continue;
           largar(r);
           porChave.delete(chave);
           continue;

@@ -70,3 +70,31 @@ for (const { estacao, parte, etapas } of casos) test(`MAPA DE TESTES: cada etapa
   expect([...semEfeito]).toEqual([]);
   expect(erros).toEqual([]);
 });
+
+// Pelo TESTE DE GPU de verdade: todo quadro da referência faz as mesmas chamadas, também o primeiro depois de
+// uma etapa, e todo quadro de uma etapa as dela. Bloco de sombra solto e remontado entre as duas entraria na medida.
+for (const { estacao, etapas } of cfg.versoes.completo.gpu.filter((g) => g.etapas.includes('sombra-troncos'))) test(`MAPA DE TESTES: as chamadas da GPU em ${estacao} não mudam no meio da medida`, async ({ page }) => {
+  test.setTimeout(600_000);
+  await semDesenho(page);
+  await page.setViewportSize({ width: 180, height: 400 });
+  await page.goto('/?ensaio=1&debug=1', { waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => window.__GALAPAGO__?.mapaTestes?.(), null, { timeout: 300_000 });
+  expect((await page.evaluate((l) => window.__GALAPAGO__.mapaTestes().visitar(l), cfg.estacoes.find((e) => e.id === estacao))).pronto).toBe(true);
+  await page.evaluate((ids) => {
+    const g = window.__GALAPAGO__, t = g.testeGpu, quadro = t.teste.quadro, registrar = t.teste.registrar;
+    let item = null;
+    window.__chamadas = [];
+    t.teste.quadro = function (...a) { return (item = quadro.apply(this, a)); };
+    t.teste.registrar = function (...a) { window.__chamadas.push([item.par, item.etapa?.id ?? null, g.pipeline.getStats().calls]); return registrar.apply(this, a); };
+    // Um desenho por quadro: a conta é a de cada um, sem o primeiro sumir na rajada.
+    t.exigirPainel = false;
+    t.iniciar({ aquecerMs: 0, medirMs: 0, aquecerQuadros: 40, medirQuadros: 1, rajada: 1, intercalado: { blocos: 4, quadros: 2, descartar: 1 } }, ids);
+  }, etapas);
+  await page.waitForFunction(() => window.__GALAPAGO__.testeGpu.teste.estado === 'fim', null, { timeout: 300_000 });
+  const lido = await page.evaluate(() => window.__chamadas);
+  for (const id of etapas) {
+    const doPar = lido.filter(([par]) => par === id), conta = (e) => [...new Set(doPar.filter(([, x]) => x === e).map(([,, n]) => n))];
+    expect(conta(null), `referência de ${id}`).toHaveLength(1);
+    expect(conta(id), id).toHaveLength(1);
+  }
+});
