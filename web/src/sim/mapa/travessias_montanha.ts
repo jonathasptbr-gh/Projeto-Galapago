@@ -11,6 +11,7 @@ import { baciasDescritasNaArea, type Rio } from './hidrografia';
 import { MONTANHA, RAIO_MACICO, primeiraMontanha, somaDaMontanha } from './montanha';
 import { LONGE_DO_RELEVO, aguaFixaEm, baseJogo } from './relevo';
 import { distAoSegmento } from '../rng';
+import { hipot } from '../vec';
 import { hash2 } from './ruido';
 
 export interface PedraDaTravessia {
@@ -62,12 +63,12 @@ const SEPARA = 6;
 /** A inclinação (graus) do chão liso, cortado pela água e sem a rocha da montanha. */
 function inclinacaoLisa(x: number, z: number, semente: number): number {
   const y = (a: number, b: number): number => LONGE_DO_RELEVO.chao(a, b, semente);
-  return (Math.atan(Math.hypot(y(x + 0.5, z) - y(x - 0.5, z), y(x, z + 0.5) - y(x, z - 0.5))) * 180) / Math.PI;
+  return (Math.atan(hipot(y(x + 0.5, z) - y(x - 0.5, z), y(x, z + 0.5) - y(x, z - 0.5))) * 180) / Math.PI;
 }
 
 /** A travessia que cabe no ponto `i` do rio, pelo rio e pelo chão liso: a rocha da montanha se abre para ela (`chegadaDaTravessia`). */
 function travessiaNo(r: Rio, i: number, semente: number): Travessia | null {
-  const [x, z] = [r.pontos[i * 2], r.pontos[i * 2 + 1]], dx = r.pontos[i * 2 + 2] - r.pontos[i * 2 - 2], dz = r.pontos[i * 2 + 3] - r.pontos[i * 2 - 1], l = Math.hypot(dx, dz) || 1;
+  const [x, z] = [r.pontos[i * 2], r.pontos[i * 2 + 1]], dx = r.pontos[i * 2 + 2] - r.pontos[i * 2 - 2], dz = r.pontos[i * 2 + 3] - r.pontos[i * 2 - 1], l = hipot(dx, dz) || 1;
   const nx = -dz / l, nz = dx / l;
   // A linha d'água de verdade dos dois lados do eixo.
   const lado = (e: number): number => { let q = 0; while (q < 6 && aguaFixaEm(x + nx * e * q, z + nz * e * q, semente)) q += 0.1; return q; };
@@ -89,13 +90,13 @@ function travessiaNo(r: Rio, i: number, semente: number): Travessia | null {
     });
     const apoios = [margens[0], ...pedras.map((p) => [p.x, p.z] as const), margens[1]];
     // Na margem, o apoio começa 0,35 u antes do ponto dela.
-    if (!quanto || pedras.every((p) => aguaFixaEm(p.x, p.z, semente)) && apoios.every(([p, q], k) => !k || Math.hypot(p - apoios[k - 1][0], q - apoios[k - 1][1]) - RAIO_PASSO - (k === 1 || k > n ? 0.35 : RAIO_PASSO) <= VAO_PASSO)) return { margens, pedras };
+    if (!quanto || pedras.every((p) => aguaFixaEm(p.x, p.z, semente)) && apoios.every(([p, q], k) => !k || hipot(p - apoios[k - 1][0], q - apoios[k - 1][1]) - RAIO_PASSO - (k === 1 || k > n ? 0.35 : RAIO_PASSO) <= VAO_PASSO)) return { margens, pedras };
   }
 }
 
 /** No chão de verdade se chega a ela a pé, dos dois lados? */
 function chegaSe({ margens: [a, b] }: Travessia, semente: number): boolean {
-  const l = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / l, uz = (b[1] - a[1]) / l;
+  const l = hipot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / l, uz = (b[1] - a[1]) / l;
   for (let d = 0; d <= CONFERE; d += 0.4) for (const [x, z] of [[a[0] - ux * d, a[1] - uz * d], [b[0] + ux * d, b[1] + uz * d]]) if (inclinacaoJogoEm(x, z, semente) > (d ? CHEGADA_GRAUS : MARGEM_GRAUS)) return false;
   return true;
 }
@@ -124,7 +125,7 @@ export function pertoDeTravessia(x: number, z: number, alcance: number, semente:
       possiveis.set(r, l = []);
       const s = sal(S_TRAVESSIA, semente);
       for (let i = 3; i < r.niveis.length - 3; i++) if (podeAli(r, i, semente, s)) {
-        const px = r.pontos[i * 2], pz = r.pontos[i * 2 + 1], tx = r.pontos[i * 2 + 2] - r.pontos[i * 2 - 2], tz = r.pontos[i * 2 + 3] - r.pontos[i * 2 - 1], q = (r.raios[i] + 1) / (Math.hypot(tx, tz) || 1);
+        const px = r.pontos[i * 2], pz = r.pontos[i * 2 + 1], tx = r.pontos[i * 2 + 2] - r.pontos[i * 2 - 2], tz = r.pontos[i * 2 + 3] - r.pontos[i * 2 - 1], q = (r.raios[i] + 1) / (hipot(tx, tz) || 1);
         l.push([px - tz * q, pz + tx * q, px + tz * q, pz - tx * q]);
       }
     }
@@ -141,7 +142,7 @@ export function chegadaDaTravessia(x: number, z: number, alcance: number, sement
     const c = r.caixa;
     if (!r.lago || c[0] > x + longe || c[2] < x - longe || c[1] > z + longe || c[3] < z - longe) continue;
     for (const { margens: [p, q] } of lugaresDoRio(r, semente)) {
-      const l = Math.hypot(q[0] - p[0], q[1] - p[1]), ux = (CHEGADA * (q[0] - p[0])) / l, uz = (CHEGADA * (q[1] - p[1])) / l;
+      const l = hipot(q[0] - p[0], q[1] - p[1]), ux = (CHEGADA * (q[0] - p[0])) / l, uz = (CHEGADA * (q[1] - p[1])) / l;
       d = Math.min(d, distAoSegmento(x, z, p[0] - ux, p[1] - uz, q[0] + ux, q[1] + uz));
     }
   }
@@ -168,7 +169,7 @@ function lugaresDoRio(r: Rio, semente: number): Travessia[] {
 }
 
 function perto(a: Travessia, b: Travessia): boolean {
-  return a.pedras.some((p) => b.pedras.some((q) => Math.hypot(p.x - q.x, p.z - q.z) < SEPARA));
+  return a.pedras.some((p) => b.pedras.some((q) => hipot(p.x - q.x, p.z - q.z) < SEPARA));
 }
 
 function sorteio(t: Travessia): number {
@@ -179,7 +180,7 @@ function sorteio(t: Travessia): number {
 export function travessiasNaArea(x0: number, z0: number, x1: number, z1: number, semente: number): Travessia[] {
   if (!MONTANHA.ligada) return [];
   const m = primeiraMontanha(semente);
-  if (Math.hypot(Math.max(x0 - m.x, 0, m.x - x1), Math.max(z0 - m.z, 0, m.z - z1)) >= RAIO_MACICO) return [];
+  if (hipot(Math.max(x0 - m.x, 0, m.x - x1), Math.max(z0 - m.z, 0, m.z - z1)) >= RAIO_MACICO) return [];
   // As vizinhas entram na busca além do alcance: a disputa sai igual em qualquer janela.
   const longe = ALCANCE + SEPARA, achadas: Travessia[] = [];
   for (const b of baciasDescritasNaArea(x0 - longe, z0 - longe, x1 + longe, z1 + longe, semente, baseJogo)) for (const r of b.rios) {
