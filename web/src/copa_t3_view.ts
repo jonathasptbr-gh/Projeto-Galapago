@@ -91,7 +91,7 @@ export function aplicarCopaT3(mat: THREE.MeshLambertMaterial, u: UniformesT3): v
 export const DEFINE_INVARIANTE_T3 = 'T3_INVARIANTE';
 /** `renderOrder` das gêmeas de pré-passe da copa T3 (o mesmo das da grama: antes do chão). */
 export const ORDEM_PREPASSE_T3 = -2;
-const FIM_DO_ALFA = '#include <alphatest_fragment>';
+export const FIM_DO_ALFA = '#include <alphatest_fragment>';
 
 /**
  * O fragmento do pré-passe: o `main` da copa até o teste de alfa do three,

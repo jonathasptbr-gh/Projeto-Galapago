@@ -27,6 +27,7 @@
   "[chromium] › pwa.spec.mjs › PWA: o que a primeira visita baixou antes do worker (copa, sons) fica guardado para abrir sem rede": 10,
   "[chromium] › rapido.spec.mjs › RÁPIDO: a versão é a do build, o toque faz andar e a janela troca, sem erro": 11,
   "[chromium] › relevo.spec.mjs › RELEVO NOVO: o teleporte acha a ravina e a janela vem do Worker, sem erro": 42,
+  "[chromium] › respingos_chuva.spec.mjs › RESPINGOS DA CHUVA: cada gota onde a regra manda, só na água, e nada sem chuva": 46,
   "[chromium] › revisao.spec.mjs › sai de ⚙, troca cada pacote no mesmo ponto e volta ao save intacto": 66,
   "[chromium] › revisao.spec.mjs › todas as cenas são achadas, com o que pedem, e a barra cabe em pé e deitada": 24,
   "[chromium] › smoke.spec.mjs › boot da seed 42 com assets e desenho reais": 96,

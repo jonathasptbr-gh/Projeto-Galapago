@@ -17,7 +17,7 @@ const L = 80;
 describe('CB5 — o tempo nublado não é chuva', () => {
   it('só os climas de chuva têm água caindo', () => {
     const cai = Object.entries(climaJson.estados as Record<string, { precipitacao: number }>).filter(([, e]) => chuvaQueCai(e.precipitacao) > 0).map(([n]) => n).sort();
-    expect(cai).toEqual(['chuva', 'tempestade']);
+    expect(cai).toEqual(['chuva', 'garoa', 'tempestade']);
     expect(chuvaQueCai(CHUVA_SEM_PINGO + 0.01)).toBeCloseTo(CHUVA_SEM_PINGO + 0.01, 12);
   });
   it.each([42, 7])('semente %i: no nublado o solo e as poças da tempestade secam como no dia limpo', (s) => {
