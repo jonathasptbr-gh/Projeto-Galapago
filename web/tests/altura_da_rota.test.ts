@@ -66,11 +66,13 @@ describe('altura dos pontinhos da rota (DS37)', () => {
     let lidos = 0;
     const r = new AlturaDaRota(() => lidos++, () => -Infinity, () => []);
     r.em(40, 40, janela(0, 0), 0, 0);
-    for (const x of [1, 2]) r.em(41, 41, janela(x, 0), 0, 0);
+    const js = [janela(1, 0), janela(2, 0)];
+    for (const j of js) r.em(41, 41, j, 0, 0);
     lidos = 0;
-    r.em(41, 41, janela(2, 0), 0, 0);
-    r.em(40, 40, janela(2, 0), 0, 0);
-    expect(lidos).toBe(2);
+    r.em(41, 41, js[1], 0, 0);
+    expect(lidos).toBe(0);
+    r.em(40, 40, js[1], 0, 0);
+    expect(lidos).toBe(1);
   });
 
   it('a troca de janela relê só quem não estava dentro das duas; a edição do relevo relê tudo', () => {
@@ -87,7 +89,7 @@ describe('altura dos pontinhos da rota (DS37)', () => {
   });
 
   it('ponto fora da janela: a laje que entra sob a beira muda a altura dele', () => {
-    const r = new AlturaDaRota(() => 1, alturaDaLajeEm, lajesMudadasDesde), ler = () => r.em(120, 40, janela(0, 0), 0, versaoDasLajes());
+    const r = new AlturaDaRota(() => 1, alturaDaLajeEm, lajesMudadasDesde), j = janela(0, 0), ler = () => r.em(120, 40, j, 0, versaoDasLajes());
     expect(ler()).toBe(1);
     const tirar = entregarLajes(4, 2, [lajeEm(79.5, 40)]);
     expect(ler()).toBe(500);
@@ -96,7 +98,7 @@ describe('altura dos pontinhos da rota (DS37)', () => {
   });
 
   it('muitas mudanças de laje sem ler a rota: nenhuma altura fica velha', () => {
-    const r = new AlturaDaRota(() => 1, alturaDaLajeEm, lajesMudadasDesde), ler = () => r.em(40, 40, janela(0, 0), 0, versaoDasLajes());
+    const r = new AlturaDaRota(() => 1, alturaDaLajeEm, lajesMudadasDesde), j = janela(0, 0), ler = () => r.em(40, 40, j, 0, versaoDasLajes());
     expect(ler()).toBe(1);
     const tirar = entregarLajes(2, 2, [lajeEm(40, 40)]);
     for (let i = 0; i < 400; i++) entregarLajes(4, 4, [lajeEm(70, 70)])();
