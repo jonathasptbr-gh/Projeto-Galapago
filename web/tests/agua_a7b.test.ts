@@ -152,6 +152,13 @@ describe('A7b — malha das poças: cache e profundidade visual', () => {
     expect(anda(0.2)).toBe(false);
     regiao = { ...regiao, x1: 7 };
     expect(anda(0.2)).toBe(true);
+    // Com a mesma água e a malha nova, só a cheia ou só o relevo já refazem.
+    g.aplicarCheia(0.01);
+    expect(anda(0.2)).toBe(true);
+    expect(anda(0.2)).toBe(false);
+    mapa.relevo = { ...mapa.relevo, selos: [] } as unknown as MapaGerado['relevo'];
+    g.versao++;
+    expect(anda(0.2)).toBe(true);
     // Uma célula seca que enche.
     expect([anda(0.03, 2), anda(0.03, 2)]).toContain(true);
     for (let k = 0; k < 60; k++) anda(0.03, 2);

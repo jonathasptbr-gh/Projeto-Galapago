@@ -52,7 +52,7 @@ export const LIMIAR_POCA = 0.005;
 /** Folga da película acima do chão (evita disputa de profundidade com a malha). */
 export const PELICULA = 0.012;
 /**
- * A7b: intervalo (s) entre refazer a malha das poças. A profundidade desenhada
+ * A7b: intervalo (s) entre conferir se a malha das poças se refaz. A profundidade desenhada
  * relaxa para a da simulação (`relaxarProfundidade`), então cada refazer
  * muda pouco e a borda não salta.
  */
@@ -1648,8 +1648,8 @@ export const ORCAMENTO_POCAS_MS = 3;
 
 /**
  * A lâmina da água de grade da janela: uma malha só, refeita aos poucos (AC19)
- * quando a simulação muda de versão, enquanto a profundidade desenhada ainda
- * se aproxima da simulada e quando o recorte da câmera muda.
+ * quando a profundidade desenhada anda `MUDANCA_POCAS`, quando muda o recorte da
+ * câmera, a cheia ou o relevo, e o que ficou devendo sai a cada `IDADE_POCAS`.
  */
 export function criarPocas(grupo: THREE.Object3D, opcoes: { orcamentoMs?: number; relogio?: () => number } = {}): {
   atualizar(agua: Agua, mapa: MapaGerado, dt: number, regiao?: RegiaoPocas, bocasEm?: BocasEm): void;
