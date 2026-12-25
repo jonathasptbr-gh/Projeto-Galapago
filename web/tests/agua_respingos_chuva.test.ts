@@ -123,10 +123,11 @@ describe('respingos da chuva: onde', () => {
   });
 
   it('a obra repartida dá o mesmo que a inteira, e nenhum pedaço passa do limite', () => {
-    const malhas = [laminaRedonda(20, 20, 5, 1), laminaRedonda(40, 40, 30, 2, 39), laminaRedonda(60, 60, 9, 3, 10)];
+    // A última é molhada até os cantos: o primeiro e o último vértice contam.
+    const malhas = [laminaRedonda(20, 20, 5, 1), laminaRedonda(40, 40, 30, 2, 39), laminaRedonda(60, 60, 9, 3, 10), laminaRedonda(74, 6, 20, 4, 5)];
     const vertices = malhas.reduce((n, m) => n + m.margem.length, 0), campo = new CampoDaLamina(80, 80, 2);
     expect(copiar(campo, malhas)).toBeGreaterThanOrEqual(Math.ceil(vertices / VERTICES_POR_PEDACO));
-    for (const [x, z, y] of [[20, 20, 2], [40, 40, 2], [60, 60, 3]]) expect(campo.em(x, z)[0], `${x}, ${z}`).toBeCloseTo(y);
+    for (const [x, z, y] of [[20, 20, 2], [40, 40, 2], [60, 60, 3], [69, 1, 4], [79, 11, 4]]) expect(campo.em(x, z)[0], `${x}, ${z}`).toBeCloseTo(y);
     for (const m of malhas) for (let v = 0; v < m.margem.length; v++) {
       if (m.margem[v] > 0) expect(campo.em(m.posicao[v * 3], m.posicao[v * 3 + 2])[1]).toBeGreaterThanOrEqual(m.margem[v] - 1e-5);
     }
@@ -258,13 +259,14 @@ describe('respingos da chuva: na cena', () => {
       const tem = ladrilhos(p), olha = camera.getWorldDirection(new THREE.Vector3());
       const perto = new THREE.Vector3();
       let achados = 0;
-      for (let u = -0.98; u <= 0.98; u += 0.14) for (let v = -0.98; v <= 0.98; v += 0.14) {
+      // A gota à vista pode estar no alto do salto e ter nascido até 0,3 u ao lado.
+      for (let u = -1; u <= 1; u += 0.05) for (let v = -1; v <= 1; v += 0.05) for (const alto of [0, 0.24]) for (const [dx, dz] of [[0, 0], [0.3, 0], [-0.3, 0], [0, 0.3], [0, -0.3]]) {
         perto.set(u, v, -1).unproject(camera);
-        perto.addScaledVector(olha, (y - perto.y) / olha.y);
-        const canto = [perto.x, perto.z].map((c) => Math.floor(c / LADO_LADRILHO) * LADO_LADRILHO);
+        perto.addScaledVector(olha, (y + alto - perto.y) / olha.y);
+        const canto = [perto.x + dx, perto.z + dz].map((c) => Math.floor(c / LADO_LADRILHO) * LADO_LADRILHO);
         if (canto.some((c) => c < 0 || c >= 80)) continue;
         achados++;
-        expect(tem.has(canto.join()), `y ${y}, giro ${giro}: ${canto}`).toBe(true);
+        if (!tem.has(canto.join())) throw new Error(`y ${y}, giro ${giro}: falta ${canto}`);
       }
       expect(achados).toBeGreaterThan(60);
       expect(tem.size, 'só o que a câmera vê').toBeLessThan(40);
@@ -302,12 +304,16 @@ describe('respingos da chuva: na cena', () => {
     const j = lagoCheio(0), { view, p } = novaView(j), v0 = versaoDaTextura(p), l0 = buffer(p).version;
     for (const [chuva, escala] of [[0.95, 1], [0.2, 1], [0.95, 0.5]]) {
       view.atualizar(quadro(j, { tempo: 3, chuva, escala }));
-      expect(p.geometry.drawRange.count).toBe(gotasNoLadrilho(chuva, escala));
+      expect(p.geometry.drawRange).toEqual({ start: 0, count: gotasNoLadrilho(chuva, escala) });
     }
     assentar(view, quadro(j, { tempo: 3, alturaPixels: 900, luz: new THREE.Color(0.2, 0.3, 0.4) }));
     expect(versaoDaTextura(p), 'nada trocou').toBe(v0);
     expect(buffer(p).version).toBe(l0);
+    const foco = new THREE.Vector3(40.01, 0, 40);
+    view.atualizar(quadro(j, { tempo: 3, foco }));
+    expect(buffer(p).version, 'a câmera andou sem trocar de ladrilho').toBe(l0);
     const u = p.material.uniforms;
+    view.atualizar(quadro(j, { tempo: 3 + 79 / 60, alturaPixels: 900, luz: new THREE.Color(0.2, 0.3, 0.4) }));
     expect([u.uTempo.value, u.uAltura.value, u.uLuz.value.g]).toEqual([3 + 79 / 60, 900, 0.3]);
   });
 
