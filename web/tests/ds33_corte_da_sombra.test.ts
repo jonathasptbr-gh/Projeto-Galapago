@@ -281,8 +281,10 @@ describe('a malha junta cortada por dentro', () => {
     expect(cortarPorDentro(curta, quadrado(6))).toBeNull();
     curta.geometry.setDrawRange(0, Infinity);
     expect(cortarPorDentro(curta, quadrado(6))).not.toBeNull();
-    // Na junta, o trecho por chunk menor que o das fatias fica.
+    // Na junta, com um chunk a menos, as fatias ainda cortam; o trecho por chunk menor que o delas fica.
     const junta = moitas(4, 'sombra-junta:0,0|sombra-moita-beira');
+    junta.geometry.setDrawRange(0, (N - 1) * 6);
+    expect(cortarPorDentro(junta, quadrado(6))).not.toBeNull();
     junta.geometry.setDrawRange(0, 6);
     expect(cortarPorDentro(junta, quadrado(6))).toBeNull();
   });
