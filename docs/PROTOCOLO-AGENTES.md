@@ -100,7 +100,7 @@ Lote só de documentação ou trivial (texto, número, uma linha) dispensa a rev
   - Ela recusa com o completo vermelho e o lote que muda a geração do mundo sem completo verde no ramo.
 - **Depois de um rebase:** repetir o gate; se só entrou documentação, basta `tools/docs.sh`. O e2e local, só se o conflito foi em código que ele exercita.
 - **CI vermelho**, enxuto ou completo, tem dono: a sessão que publicou (num conjunto, a do lote culpado). Ela acompanha o completo até o fim (`tools/estado.sh --ci`) e conserta ou reverte. Rodada que cedeu: vale a do commit mais novo.
-- **Espera única** depois do último push do lote: em segundo plano, para o Web e o Completo juntos, acordando no fim dos dois ou na primeira falha.
+- **Espera única** depois do último push do lote: em segundo plano, para o Web, o Completo e o e2e local juntos, acordando no fim de todos ou na primeira falha.
 - **Fila:** com mais de uma sessão, a gerência dá a ordem. Com sessão de publicação aberta, as outras entregam o ramo verde e revisado, com o sha, e ela leva os prontos **num push só**; o relatório sai com a versão do conjunto. Sem ela, cada sessão publica o seu.
   - `node tools/juntar.mjs conferir <ramo>…` acusa conflito cedo; `juntar <destino> <ramo>…` faz um merge por lote, com os commits de cada um.
   - no conjunto rodam o gate enxuto uma vez e os e2e que os lotes tocam; o `juntar` já diz se a trava está fechada. Se o `main` andar, juntar de novo com outro destino, nunca `rebase` (desmancha os merges);
