@@ -35,8 +35,9 @@ function jogo() {
     render() {
       this.medida?.abrir();
       const antes = conta.desenhos, x = [] as unknown as Parameters<typeof cena.onBeforeRender>;
+      t += 0.5;
       this.antesDaCena();
-      t += 1;
+      t += 0.5;
       cena.onBeforeRender(...x);
       t += 4;
       mapa.render([], cena);
