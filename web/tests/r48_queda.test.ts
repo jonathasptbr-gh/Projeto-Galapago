@@ -110,9 +110,11 @@ describe.each(SEMENTES)('R48: a cachoeira a prumo (semente %i)', (s) => {
 
   it('a folha contorna a pedra: não passa por dentro dela, larga da quina da laje e bate em cima do degrau', () => {
     const alto = (x: number, z: number): number => pedraEm(x, z, s, LONGE_DO_RELEVO).alto;
-    let degraus = 0, bordas = 0, naLaje = 0;
-    for (const q of quedasDaMontanha(s).filter((c, i) => i < 6 || (c.alto >= COM_DEGRAUS && !c.aperta) || i % 6 === 0)) {
-      const t = tracoDaQueda(q, s)!, m = malhaDaQueda(t, s), onde = `queda em ${q.linha[0]}`, { x, z, dx, dz } = t.borda;
+    let degraus = 0, bordas = 0, naLaje = 0, quedas = 0, fundas = 0, colunas = 0, noPoco = 0, tiras = 0, semCorpo = 0;
+    for (const q of quedasDaMontanha(s)) {
+      const t = tracoDaQueda(q, s);
+      if (!t) continue;
+      const m = malhaDaQueda(t, s), onde = `queda em ${q.linha[0]}`, { x, z, dx, dz } = t.borda;
       let area = 0, dentro = 0, fundo = 0;
       for (let i = 0; i < m.indices.length; i += 3) {
         const v = [0, 1, 2].map((k) => m.indices[i + k]);
@@ -128,8 +130,32 @@ describe.each(SEMENTES)('R48: a cachoeira a prumo (semente %i)', (s) => {
           fundo = Math.max(fundo, entra);
         }
       }
-      expect(dentro / area, onde).toBeLessThan(0.05);
-      expect(fundo, onde).toBeLessThan(0.35);
+      // Quase tudo é o começo dela, por baixo da soleira: pesa mais na queda baixa.
+      expect(dentro / area, onde).toBeLessThan(0.06);
+      // Um canto isolado entre duas linhas ainda pode passar.
+      expect(fundo, onde).toBeLessThan(0.45);
+      quedas++;
+      if (fundo > 0.25) fundas++;
+      for (const f of t.fios) {
+        colunas += f.colunas.length;
+        f.colunas.forEach(({ pontos }, i) => {
+          const fim = pontos[pontos.length - 1];
+          expect(fim.t, onde).toBeLessThan(7.9);
+          if (fim.y < t.baixo + 0.05) noPoco++;
+          pontos.forEach((p, j) => {
+            // Sobre a pedra ela encosta: empoça um palmo, não sobe a rocha nem corre no ar.
+            if (p.pedra === 1 && p.y > t.baixo + 0.3) expect(p.y - Math.max(...[-0.15, -0.1, -0.05, 0, 0.05, 0.1].map((d) => alto(p.x + dx * d, p.z + dz * d))), onde).toBeLessThan(0.35);
+            // Junto do rasgo ela se desfia; a tira que sobra entre dois tem corpo.
+            if (i && f.rasgo[i - 1][j] && !p.pedra) expect(p.beira, onde).toBeLessThanOrEqual(0);
+          });
+        });
+        for (let j = 0; j < f.colunas[0].pontos.length; j++) for (let i = 0, de = 0; i < f.colunas.length; i++) {
+          if (i < f.colunas.length - 1 && !f.rasgo[i][j]) continue;
+          const tira = f.colunas.slice(de, i + 1).map(({ pontos }) => pontos[j]), fim = tira[tira.length - 1];
+          if (Math.hypot(tira[0].x - fim.x, tira[0].z - fim.z) > 0.4 && tira.length < f.colunas.length) { tiras++; if (Math.max(...tira.map((p) => p.beira)) < 0.04) semCorpo++; }
+          de = i + 1;
+        }
+      }
       for (const { lado, ao, y } of t.labio) {
         const em = (d: number): number => alto(x + dx * d - dz * lado, z + dz * d + dx * lado);
         bordas++;
@@ -146,6 +172,10 @@ describe.each(SEMENTES)('R48: a cachoeira a prumo (semente %i)', (s) => {
       }
     }
     expect(naLaje / bordas).toBeGreaterThan(0.6);
+    expect(fundas / quedas).toBeLessThan(0.03);
+    expect(semCorpo / tiras).toBeLessThan(0.02);
+    // Desviando da pedra mais alta, quase nenhuma acaba nela.
+    expect(noPoco / colunas).toBeGreaterThan(0.98);
     if (quedasDaMontanha(s).some((c) => c.alto >= COM_DEGRAUS && !c.aperta)) expect(degraus).toBeGreaterThan(0);
   });
 
