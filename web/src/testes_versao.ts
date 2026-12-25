@@ -1,5 +1,4 @@
 import { apagarPreferencia, gravarPreferencia, lerPreferencia } from './armazenamento';
-import { OTIM } from './otim';
 
 
 /**
@@ -43,6 +42,7 @@ export const CHAVES_APOSENTADAS: readonly string[] = [
   'galapago-teste-arvore-caida-r37', 'galapago-teste-folha-especie-r35', 'galapago-teste-folhas-chao-r32', 'galapago-teste-camera-frente-r24',
   'galapago-teste-furo-copas-r29', 'galapago-teste-contato-corrida-r31', 'galapago-teste-tremor-r31', 'galapago-teste-urze-ma3',
   'galapago-teste-som-ambiente-r30', 'galapago-teste-vento-visivel-r22', 'galapago-teste-mata-zonas-lc5',
+  'galapago-teste-pocas-por-mudanca-do1', 'galapago-teste-reflexo-enxuto-do1',
 ];
 
 export function apagarChavesAposentadas(apagar: (chave: string) => void = apagarPreferencia): void {
@@ -78,19 +78,8 @@ export interface TesteLigaDesliga {
   readonly recarrega?: boolean;
 }
 
-/** Os liga/desliga vigentes; a lista pode ficar vazia. */
-export const TESTES_LIGA_DESLIGA: readonly TesteLigaDesliga[] = [
-  {
-    // DO1: na chuva, a malha das poças se refaz quando a água muda o bastante, e não sem parar.
-    botao: 'testePocasMudanca', nome: 'POÇAS POR MUDANÇA', param: 'pocasPorMudanca', chave: 'galapago-teste-pocas-por-mudanca-do1',
-    ler: () => OTIM.pocasPorMudanca, escrever: (on) => { OTIM.pocasPorMudanca = on; },
-  },
-  {
-    // DO1: menos leituras no reflexo da água onde há mata na beira.
-    botao: 'testeReflexoEnxuto', nome: 'REFLEXO ENXUTO', param: 'reflexoEnxuto', chave: 'galapago-teste-reflexo-enxuto-do1',
-    ler: () => OTIM.reflexoEnxuto, escrever: (on) => { OTIM.reflexoEnxuto = on; },
-  },
-];
+/** Os liga/desliga vigentes; hoje nenhum. */
+export const TESTES_LIGA_DESLIGA: readonly TesteLigaDesliga[] = [];
 
 /**
  * AC12: RAJADA FORTE AGORA solta uma banda de rajada forte atrás do animal,
