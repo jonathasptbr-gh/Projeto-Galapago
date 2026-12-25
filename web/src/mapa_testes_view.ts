@@ -11,15 +11,17 @@
  *
  * Medida: o intervalo entre quadros (o quadro inteiro, como o registro) e, onde houver
  * `EXT_disjoint_timer_query`, a soma dos passes da GPU. A chegada (teleporte, janela,
- * programas) e o aquecimento ficam fora. Junto da GPU vai a carga fixa (`carga_gpu`), que diz em que relógio
- * ela estava. Cada estação confere antes de medir que ela está no
+ * programas) e o aquecimento ficam fora. Só depois desse jogo normal a carga fixa (`carga_gpu`) leva a GPU ao
+ * relógio cheio, para a rajada se comparar entre rodadas; ela diz também em que relógio cada coisa se mediu. Cada estação confere antes de medir que ela está no
  * lugar e que o quadro desenha o que se espera (`cenaErrada`).
  */
 import cfgJson from '../../dados/mapa_testes.json';
 import { armazenamentoDaAba as aba } from './armazenamento';
 import {
   FaseParada,
+  Perdidos,
   RAJADAS_GPU,
+  RAJADAS_GPU_MAX,
   cenaErrada,
   doPiorAoMelhor,
   duracaoPrevista,
@@ -40,12 +42,13 @@ import {
   type EtapaMedida,
   type LugarEnsaio,
   type PassoMapa,
+  type PerdidosDaEstacao,
   type QuadroCorrida,
   type ResumoMapa,
   type Versao,
 } from './sim/mapa_testes';
 import { QUADROS_DA_CPU, type MedidaCpu, type ResultadoCpu } from './medida_cpu';
-import { META_COMUM, META_PIOR, cargaDe, cargaPlena, corDaMeta, fracaoRefeita, gpuNaFracao, potencialDe, relogioDe, type AmostraRajada, type PassesDeSombra, type Potencial } from './sim/potencial';
+import { AquecedorGpu, META_COMUM, META_PIOR, cargaDe, cargaPlena, corDaMeta, escolherRajadas, estaCheio, fracaoRefeita, gpuNaFracao, potencialDe, relogioDe, type AmostraRajada, type RajadaComCarga, type PassesDeSombra, type Potencial } from './sim/potencial';
 import { INTERCALADO_PADRAO, type OpcoesTesteGpu } from './teste_gpu';
 import type { TesteGpuJogo } from './teste_gpu_jogo';
 import { TESTES_LIGA_DESLIGA } from './testes_versao';
@@ -150,6 +153,9 @@ export function resultadoGuardado(): { mapa_testes: ResultadoMapa } | null {
   }
 }
 
+/** Chunks por montar e a fase da janela seguinte em preparo (`null`: nenhuma). */
+export interface MontagemAgora { faltam_chunks: number; preparo: string | null }
+
 /** O que o mapa usa do jogo (`main.ts`). Posições em metros do mundo. */
 export interface ContextoMapa {
   /** Corpo, mundo e relógio prontos. */
@@ -167,10 +173,14 @@ export interface ContextoMapa {
   manter(cena: CenaEnsaio): void;
   /** O que a cena tem de fato: clima, hora, água no chão, células queimando, vagalumes. */
   cenaAgora(): Record<string, unknown>;
+  /** O que ainda se monta; barato, para o quadro que se mede. */
+  montagem(): MontagemAgora;
   /** Chamadas e triângulos do último quadro. */
   custo(): CustoCena;
   /** O trabalho do quadro anterior e a parte que mais pesou. */
   trabalho(): Omit<QuadroCorrida, 'ms'>;
+  /** As fases do quadro anterior (ms), só as que pesaram. */
+  fases(): Record<string, number>;
   /** A fase `render` do quadro anterior (ms). */
   renderMs(): number;
   /** A CPU do desenho, etapa por etapa e no quadro parado. */
@@ -204,6 +214,10 @@ export interface MedidaMapa {
   cena: Record<string, unknown>;
   chegada_s: number;
   quadro: ResumoMapa | null;
+  /** Os quadros perdidos do jogo normal. */
+  perdidos: PerdidosDaEstacao | null;
+  /** A carga fixa num relance ao chegar, antes do jogo normal, e logo depois dele (ms): o relógio em que se jogou. */
+  carga_jogo_ms: [number | null, number | null];
   potencial: Potencial | null;
   /** Os passes da GPU pelo cronômetro dela, onde existe. */
   gpu: ResumoMapa | null;
@@ -229,8 +243,6 @@ export type ResultadoMapa = Record<string, unknown> & {
 
 /** Consultas do cronômetro da GPU descartadas no começo de cada medição: o resultado chega alguns quadros depois. */
 const DESCARTE_GPU = 4;
-/** Rajadas descartadas no começo da amostra: a GPU ainda está em relógio baixo. */
-const DESCARTE_RAJADAS = 2;
 /** Amostras da carga fixa no começo e no fim de cada TESTE DE GPU. */
 const CARGAS_DO_TESTE = 8;
 
@@ -261,10 +273,13 @@ export class MapaTestes {
   private sombraRefeita: number | null = null;
   /** O trabalho de cada quadro medido e, depois deles, a amostra da GPU (`null` antes dela). */
   private cpu: number[] = [];
-  private amostras: AmostraRajada[] | null = null;
-  private sozinhos: number[] = [];
-  private cargas: number[] = [];
-  private descartarAmostras = 0;
+  private amostras: RajadaComCarga[] | null = null;
+  private amostrando = false;
+  private readonly aquecedor: AquecedorGpu;
+  /** A GPU já foi ao relógio cheio neste passo do TESTE DE GPU. */
+  private esquentou = false;
+  private perdidos = new Perdidos();
+  private cargaJogo: [number | null, number | null] = [null, null];
   /** A CPU do quadro parado já foi pedida nesta estação. */
   private cpuPedida = false;
   private custoMax: CustoCena = { chamadas: 0, triangulos: 0 };
@@ -298,6 +313,7 @@ export class MapaTestes {
     if (erros.length) throw new Error(`mapa_testes.json: ${erros.join(', ')}`);
     this.versao = versao;
     this.roteiro = montarRoteiro(cfg, versao);
+    this.aquecedor = new AquecedorGpu(cfg.versoes[versao].tempos.aquecer_gpu_s * 1000);
     this.painel = document.createElement('div');
     this.painel.id = 'mapaTestesAndamento';
     this.painel.style.cssText = 'position:fixed;left:50%;top:8px;transform:translateX(-50%);z-index:9999;max-width:calc(100% - 32px);'
@@ -315,6 +331,10 @@ export class MapaTestes {
       if (document.visibilityState !== 'visible') this.terminar('app em segundo plano');
     });
     void this.segurarATela();
+  }
+
+  get terminou(): boolean {
+    return this.acabou;
   }
 
   get passoAtual(): number {
@@ -340,10 +360,15 @@ export class MapaTestes {
     else if (Number.isFinite(ms)) this.gpu.push(ms);
   }
 
-  /** Começo do quadro: `true` se ele é da medida da CPU do desenho (jogo parado). */
+  /** Começo do quadro: `true` se ele é do aquecimento da GPU ou da medida da CPU do desenho (jogo parado). */
   quadroDaCpu(): boolean {
     if (this.acabou) return false;
     try {
+      if (this.aquecedor.ativo) {
+        const carga = this.ctx.testeGpu.carga.bloco();
+        this.aquecedor.bloco(performance.now(), carga);
+        return true;
+      }
       return this.ctx.cpu.quadro();
     } catch (e) {
       this.falhou(e);
@@ -393,7 +418,8 @@ export class MapaTestes {
     this.fase = null;
     // Cancelar na chegada não pode guardar o que se mediu no lugar anterior.
     this.amostras = null;
-    this.cpuPedida = false;
+    this.amostrando = this.esquentou = this.cpuPedida = false;
+    this.aquecedor.parar();
     this.ctx.cpu.zerar();
     this.entrou = agora;
     this.medindo = false;
@@ -409,6 +435,9 @@ export class MapaTestes {
     this.chegadaS = r1(s);
     this.ctx.momento(lugarDo(p).cena, true);
     this.fase = new FaseParada(p.tipo === 'estacao' ? p.tempos : { ...p.tempos, medir_s: 0, medir_quadros: 0 });
+    // Longe da medição: um relance não é aquecimento, e o jogo normal ainda se acalma por `aquecer_s`.
+    this.cargaJogo = [p.tipo === 'estacao' ? this.ctx.testeGpu.carga.relance() : null, null];
+    this.perdidos = new Perdidos();
     this.ms = [];
     this.gpu = [];
     this.cpu = [];
@@ -442,8 +471,10 @@ export class MapaTestes {
     }
     // O intervalo que acaba neste quadro é do quadro anterior: só conta se ele já era medição.
     if (era === 'medir') {
+      const q = { ms: intervalo, ...this.ctx.trabalho() };
       this.ms.push(intervalo);
-      this.cpu.push(this.ctx.trabalho().trabalho_ms);
+      this.cpu.push(q.trabalho_ms);
+      this.perdidos.quadro(q, () => ({ fases: this.ctx.fases(), ...this.ctx.montagem() }));
       this.ctx.cpu.guardarQuadro(this.ctx.renderMs());
       this.custoMax = maiorCusto(this.custoMax, this.ctx.custo());
       this.contarSombra();
@@ -455,29 +486,41 @@ export class MapaTestes {
       this.entrar(this.i + 1, agora);
       return;
     }
-    if (era === 'medir') this.ctx.cpu.parar();
     // A GPU, em quadros à parte: esperar por ela muda o ritmo do que se mediu até aqui.
-    const amostra = this.ctx.amostrarGpu(true);
     if (!this.amostras) {
+      this.ctx.cpu.parar();
       this.amostras = [];
-      this.sozinhos = [];
-      this.cargas = [];
-      this.descartarAmostras = DESCARTE_RAJADAS;
+      this.cargaJogo[1] = this.ctx.testeGpu.carga.relance();
+      this.aquecedor.comecar(performance.now());
       return;
     }
-    if (this.descartarAmostras-- > 0) return;
-    this.amostras.push({ ms: amostra.ms, comSombra: amostra.comSombra });
-    this.sozinhos.push(amostra.um);
-    this.cargas.push(amostra.carga);
-    if (this.amostras.length < Math.min(RAJADAS_GPU, p.tempos.medir_quadros)) return;
+    const amostra = this.ctx.amostrarGpu(true);
+    // Enquanto a CPU do jogo anda, a carga segura o relógio; a rajada espera a fila esvaziar.
+    this.ctx.testeGpu.carga.encher();
+    if (!this.amostrando) {
+      this.amostrando = true;
+      return;
+    }
+    const { ms, comSombra, um, carga } = amostra, a = this.amostras;
+    a.push({ ms, comSombra, um, carga });
+    if (a.length % 2 === 0) this.aquecedor.ver(cargaDe([a[a.length - 2].carga, carga]));
+    const quer = this.quantasRajadas(p);
+    if (a.length < quer) return;
+    // O relógio caiu no meio: mais rajadas, se a GPU mostrou que chega lá.
+    if (a.length < RAJADAS_GPU_MAX && this.aquecedor.chegou && !escolherRajadas(a, this.aquecedor.plena, quer).bastam) return;
     this.ctx.amostrarGpu(false);
     // Por último: o que veio antes sai como sempre saiu.
     this.cpuPedida = true;
     this.ctx.cpu.comecar(this.versao === 'curto' ? { ritmo: 2, longas: 2, grupos: 1, seguidos: 2 } : QUADROS_DA_CPU);
   }
 
+  private quantasRajadas(p: Extract<PassoMapa, { tipo: 'estacao' }>): number {
+    return Math.min(RAJADAS_GPU, p.tempos.medir_quadros);
+  }
+
   private guardarMedida(p: Extract<PassoMapa, { tipo: 'estacao' }>, semPronto: boolean): void {
-    const e = p.estacao, pos = this.ctx.posicao(), quadro = resumirMapa(this.ms), gpu = gpuNaFracao(this.amostras ?? [], this.sombraRefeita);
+    const e = p.estacao, pos = this.ctx.posicao(), quadro = resumirMapa(this.ms), { usar } = escolherRajadas(this.amostras ?? [], this.aquecedor.plena, this.quantasRajadas(p));
+    const gpu = gpuNaFracao(usar, this.sombraRefeita);
     this.medidas.push({
       estacao: e.id,
       rotulo: e.rotulo,
@@ -488,12 +531,14 @@ export class MapaTestes {
       cena: this.cenaInicio,
       chegada_s: this.chegadaS,
       quadro,
+      perdidos: quadro && this.perdidos.resultado(),
+      carga_jogo_ms: this.cargaJogo,
       potencial: potencialDe(this.cpu, gpu.serie, quadro),
       gpu: resumirMapa(this.gpu),
       sombra_refeita: this.fracaoDaSombra(),
       redesenho_ms: gpu.redesenho_ms === null ? null : r1(gpu.redesenho_ms),
-      latencia_gpu_ms: this.amostras ? (resumirMapa(this.sozinhos)?.p50_ms ?? null) : null,
-      carga_ms: this.amostras ? cargaDe(this.cargas) : null,
+      latencia_gpu_ms: resumirMapa(usar.map((a) => a.um))?.p50_ms ?? null,
+      carga_ms: cargaDe(usar.map((a) => a.carga)),
       cpu_desenho: this.ctx.cpu.resultado(),
     });
   }
@@ -543,14 +588,19 @@ export class MapaTestes {
 
   private quadroEtapas(agora: number, f: FaseParada, p: Extract<PassoMapa, { tipo: 'gpu' }>): void {
     const tg = this.ctx.testeGpu;
-    if (!this.etapasIniciadas) {
+    if (!this.esquentou) {
       this.ctx.manter(p.estacao.cena);
       this.ctx.sombraInteira();
       this.custoMax = maiorCusto(this.custoMax, this.ctx.custo());
       if (f.quadro(agora, this.pronto()) === 'aquecer') return;
-      this.etapasIniciadas = true;
       const pos = this.ctx.posicao(), e = p.estacao;
       this.avisoGpu = cenaErrada(e, this.custoMax, Math.hypot(pos.x - e.x, pos.z - e.z), this.semPronto || f.semPronto, this.ctx.cenaAgora());
+      this.esquentou = true;
+      this.aquecedor.comecar(performance.now());
+      return;
+    }
+    if (!this.etapasIniciadas) {
+      this.etapasIniciadas = true;
       tg.exigirPainel = false;
       tg.iniciar(
         this.versao === 'curto'
@@ -581,7 +631,7 @@ export class MapaTestes {
     const falta = Math.max(0, duracaoPrevista(this.cfg, this.versao) - s);
     const fazendo = p.tipo === 'gpu' && tg.ativo ? `o que cada parte custa ${tg.teste.progresso.feito}/${tg.teste.progresso.total}`
       : p.tipo === 'corrida' && this.correndo ? 'correndo'
-        : !this.fase ? 'chegando' : this.fase.fase === 'medir' ? 'medindo' : 'preparando';
+        : !this.fase ? 'chegando' : this.amostras || this.esquentou ? 'medindo a GPU' : this.fase.fase === 'medir' ? 'medindo' : 'preparando';
     this.texto.textContent = [
       `MAPA DE TESTES ${this.i + 1}/${this.roteiro.length} · faltam ~${falta < 60 ? `${Math.ceil(falta / 10) * 10} s` : `${Math.round(falta / 60)} min`}`,
       `${lugarDo(p).rotulo}${p.tipo === 'estacao' && p.repete ? ' (DE NOVO)' : ''} · ${fazendo}`,
@@ -632,12 +682,13 @@ export class MapaTestes {
   /** O resultado (também parcial, na interrupção). */
   resultado(motivo: string | null, agora = performance.now()): { mapa_testes: ResultadoMapa } {
     const cargaDoTeste = (e: Record<string, unknown>): CargaDoTeste | undefined => e.carga_ms as CargaDoTeste | undefined;
-    // O relógio pleno é o da rodada inteira: só no fim se sabe em que fração dele cada medida foi feita.
-    const plena = cargaPlena([...this.medidas.map((m) => m.carga_ms), ...this.etapas.flatMap((e) => [cargaDoTeste(e)?.inicio, cargaDoTeste(e)?.fim])]);
-    const medidas = this.medidas.map((m) => ({ ...m, ...noRelogio(m, plena) })), visitas = medidas.filter((m) => !m.repete), denovo = medidas.find((m) => m.repete);
+    // O relógio pleno é o da rodada inteira, com o que o aquecimento viu: só no fim se sabe em que fração dele cada medida foi feita.
+    const dasMedidas = cargaPlena([...this.medidas.map((m) => m.carga_ms), ...this.etapas.flatMap((e) => [cargaDoTeste(e)?.inicio, cargaDoTeste(e)?.fim])]);
+    const plena = dasMedidas && Math.min(dasMedidas, this.aquecedor.plena ?? Infinity);
+    const medidas = this.medidas.map((m) => ({ ...m, ...noRelogio(m, plena), relogio_jogo: m.carga_jogo_ms.map((c) => relogioDe(c, plena)) })), visitas = medidas.filter((m) => !m.repete), denovo = medidas.find((m) => m.repete);
     const etapas = this.etapas.map((e) => {
       const r = e.resultado as { referencias?: { ms: number }[] } | null, c = cargaDoTeste(e);
-      return { ...e, relogio: c ? [relogioDe(c.inicio, plena), relogioDe(c.fim, plena)] : null, ref_plena_ms: referenciaPlena(r?.referencias ?? [], c, plena) };
+      return { ...e, relogio: c ? [relogioDe(c.inicio, plena), relogioDe(c.fim, plena)] : null, relogio_cheio: pontasCheias(c, plena), ref_plena_ms: referenciaPlena(r?.referencias ?? [], c, plena) };
     });
     const gpu = this.etapas.map((e, i) => ({
       estacao: String(e.estacao), sombra_refeita: visitas.find((m) => m.estacao === e.estacao)?.sombra_refeita, ref_plena_ms: etapas[i].ref_plena_ms,
@@ -659,14 +710,15 @@ export class MapaTestes {
         carga_plena_ms: plena,
         do_pior_ao_melhor: doPiorAoMelhor(visitas).map((m) => ({
           estacao: m.estacao, rotulo: m.rotulo, potencial: m.potencial, cor: corDaMeta(m.potencial, this.meta(m.estacao)), ...fpsDe(m.quadro), aviso: m.aviso,
-          relogio: m.relogio, corrigido: m.corrigido, gpu_em_cargas: m.gpu_em_cargas,
+          relogio: m.relogio, relogio_cheio: m.relogio_cheio, corrigido: m.corrigido, gpu_em_cargas: m.gpu_em_cargas,
+          perdidos: m.perdidos && { perdidos: m.perdidos.perdidos, culpado: m.perdidos.culpado },
         })),
         mais_caras: maisCaras(gpu),
         calor: quedaPorCalor(visitas[0] ?? null, denovo ?? null),
         corrida: this.corrida,
         medidas,
         gpu: etapas,
-        metodo: 'potencial = 1000 / o maior entre a CPU (trabalho do quadro) e a GPU (rajada: o tempo de 5 desenhos seguidos menos o de 1, por desenho a mais, com a sombra refeita na fração sombra_refeita, contada no jogo), posto de acordo com o FPS da tela (contradiz; medido_fps é o cru); latencia_gpu_ms = um desenho sozinho até ler 1 pixel; quadro = intervalo entre quadros do jogo andando, sem a chegada nem o aquecimento; custo = o pior quadro, com a sombra; gpu = TESTE DE GPU na estação, dif_ms = referência − etapa, com a sombra refeita em todo quadro (o de sombra é um redesenho, e o que projeta sombra traz a parte dele num redesenho); carga_ms = um desenho de uma carga fixa, sempre a mesma, no instante da medida: relogio = carga_plena_ms (a segunda menor da rodada) / carga_ms; corrigido = o potencial com a GPU no relógio pleno; gpu_em_cargas = gpu_ms / carga_ms, o número para comparar duas rodadas; ref_plena_ms = a referência do TESTE DE GPU no relógio pleno, e o ms de mais_caras é a % da etapa sobre ela (cru_ms é o medido); não corrige a CPU, e a parte que espera pela memória sai otimista com o relógio baixo; cpu_desenho = a CPU de um desenho: jogo = no jogo andando, as etapas somando render_ms; os outros são o mesmo quadro parado, com a sombra refeita: no_ritmo = um por quadro da tela, seguidos = sem pausa, vazio_* = com o GL sem fazer nada (só o nosso JS e o do three); relogio_x e relogio_js_x = no ritmo / seguidos; gl_*_ms = o que o driver e a espera pela fila somam ao JS (vale o gl_seguidos_ms: no ritmo da tela, o GL vazio alivia a CPU, o relógio pode baixar e a diferença sai menor); chamadas_gl = por quadro, com cada chamada cronometrada (isso encarece o quadro): longas passam de 0,5 ms',
+        metodo: 'potencial = 1000 / o maior entre a CPU (trabalho do quadro) e a GPU (rajada: o tempo de 5 desenhos seguidos menos o de 1, por desenho a mais, com a sombra refeita na fração sombra_refeita, contada no jogo), posto de acordo com o FPS da tela (contradiz; medido_fps é o cru); latencia_gpu_ms = um desenho sozinho até ler 1 pixel; quadro = intervalo entre quadros do jogo andando, sem a chegada nem o aquecimento; custo = o pior quadro, com a sombra; gpu = TESTE DE GPU na estação, dif_ms = referência − etapa, com a sombra refeita em todo quadro (o de sombra é um redesenho, e o que projeta sombra traz a parte dele num redesenho); carga_ms = um desenho de uma carga fixa, sempre a mesma, no instante da medida: relogio = carga_plena_ms (das menores da rodada) / carga_ms; a rajada vem depois de a carga fixa levar a GPU ao relógio cheio, e relogio_cheio = false diz que a medida não chegou lá; perdidos = os quadros perdidos do jogo normal, antes disso: t_ms desde o começo dele, fases do trabalho daquele intervalo em ms (gc_grande é quantas coletas de memória, não ms); relogio_jogo = o relógio num relance ao chegar e logo depois do jogo normal; corrigido = o potencial com a GPU no relógio pleno; gpu_em_cargas = gpu_ms / carga_ms, para comparar duas rodadas, só entre medidas com relogio_cheio (o melhor relógio que a própria rodada viu) e com carga_plena_ms parecida nas duas; ref_plena_ms = a referência do TESTE DE GPU no relógio pleno, e o ms de mais_caras é a % da etapa sobre ela (cru_ms é o medido); não corrige a CPU, e a parte que espera pela memória sai otimista com o relógio baixo; cpu_desenho = a CPU de um desenho: jogo = no jogo andando, as etapas somando render_ms; os outros são o mesmo quadro parado, com a sombra refeita: no_ritmo = um por quadro da tela, seguidos = sem pausa, vazio_* = com o GL sem fazer nada (só o nosso JS e o do three); relogio_x e relogio_js_x = no ritmo / seguidos; gl_*_ms = o que o driver e a espera pela fila somam ao JS (vale o gl_seguidos_ms: no ritmo da tela, o GL vazio alivia a CPU, o relógio pode baixar e a diferença sai menor); chamadas_gl = por quadro, com cada chamada cronometrada (isso encarece o quadro): longas passam de 0,5 ms',
         estacoes: this.cfg.estacoes,
         registro: this.registro(),
       },
@@ -677,6 +729,7 @@ export class MapaTestes {
   private async fecharResultado(motivo: string | null): Promise<{ mapa_testes: ResultadoMapa }> {
     const tg = this.ctx.testeGpu, p = this.roteiro[this.i];
     this.ctx.amostrarGpu(false);
+    this.aquecedor.parar();
     this.ctx.cpu.parar();
     if (tg.ativo) tg.interromper(motivo ?? 'mapa de testes');
     tg.exigirPainel = true;
@@ -701,6 +754,12 @@ export class MapaTestes {
   }
 }
 
+/** As duas pontas de um TESTE DE GPU no relógio cheio? `null`: falta uma, e a outra não o desmente. */
+export function pontasCheias(c: CargaDoTeste | undefined, plena: number | null): boolean | null {
+  const pontas = c && plena ? [c.inicio, c.fim] : [];
+  if (pontas.some((x) => x !== null && !estaCheio(x, plena))) return false;
+  return pontas.length && !pontas.includes(null) ? true : null;
+}
 const lugarDo = (p: PassoMapa): LugarEnsaio => (p.tipo === 'corrida' ? p.corrida : p.estacao);
 const maiorCusto = (a: CustoCena, b: CustoCena): CustoCena => ({ chamadas: Math.max(a.chamadas, b.chamadas), triangulos: Math.max(a.triangulos, b.triangulos) });
 

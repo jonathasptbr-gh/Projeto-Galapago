@@ -117,7 +117,7 @@ Lote só de documentação ou trivial (texto, número, uma linha) dispensa a rev
 Mensagens ao operador, em português, marcadas no início:
 
 - **DECISÃO**: só o que o agente não pode escolher; numerada, com opções, a recomendada e o que acontece sem resposta. O operador responde numa linha ("1a 2b").
-- **ENTREGA**: até ~5 linhas: o que muda para o operador, a versão publicada ([como se calcula](guias/web.md#versão-do-jogo)), commit e link do jogo; onde ver só quando não é visível; risco só se for real e específico; achado ou sobra descartada, com o motivo, se houver.
+- **ENTREGA**: até ~5 linhas: o que muda para o operador, a versão publicada ([como se calcula](guias/web.md#versão-do-jogo)), commit e link do jogo; nunca onde olhar nem o que ficou sem verificar (falha conhecida vai como AVISO); risco só se for real e específico; achado ou sobra descartada, com o motivo, se houver.
 - **AVISO**: o que mudou o plano (atraso, bloqueio, limite de uso). **ESTADO**: quadro geral, quando o operador pedir.
 
 Fora sempre: seção vazia, pedido óbvio ("teste no aparelho"), número que não muda decisão e repetição. O link do jogo vai sem debug; o PWA já está instalado, e o encaminhamento do link ao app depende do Android.

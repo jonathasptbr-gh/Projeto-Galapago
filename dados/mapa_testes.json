@@ -23,7 +23,7 @@
       "yaw": 0,
       "cena": { "clima": "limpo", "mes": 1, "hora": 10 },
       "por_que": "mata sem água à vista: copas, moitas, sub-bosque e sombra densas",
-      "esperado": { "chamadas": 240, "triangulos": 485000 }
+      "esperado": { "chamadas": 170, "triangulos": 320000 }
     },
     {
       "id": "margem",
@@ -93,7 +93,7 @@
       "yaw": 1.571,
       "cena": { "clima": "ensolarado", "mes": 1, "hora": 13, "fogo": true },
       "por_que": "mata com fogo em volta: chama, fumaça, luz e queimado",
-      "esperado": { "chamadas": 225, "triangulos": 455000 }
+      "esperado": { "chamadas": 145, "triangulos": 260000 }
     },
     {
       "id": "vagalumes",
@@ -103,7 +103,7 @@
       "yaw": 1.571,
       "cena": { "clima": "limpo", "mes": 1, "dia": 14, "hora": 22, "vagalumes": true },
       "por_que": "noite de lua cheia (sombra e brilho dela na água) com o enxame, à beira da água",
-      "esperado": { "chamadas": 160, "triangulos": 360000 }
+      "esperado": { "chamadas": 115, "triangulos": 225000 }
     },
     {
       "id": "neve",
@@ -123,7 +123,7 @@
       "yaw": -2.876,
       "cena": { "clima": "limpo", "mes": 1, "hora": 10 },
       "por_que": "as duas paredes do relevo novo",
-      "esperado": { "chamadas": 180, "triangulos": 330000 }
+      "esperado": { "chamadas": 140, "triangulos": 215000 }
     },
     {
       "id": "campo",
@@ -193,8 +193,8 @@
         }
       ],
       "gpu_teto_s": 28,
-      "descanso_s": 10,
-      "tempos": { "aquecer_s": 2, "aquecer_quadros": 30, "aquecer_max_s": 40, "medir_s": 5, "medir_quadros": 60 }
+      "descanso_s": 6,
+      "tempos": { "aquecer_s": 2, "aquecer_quadros": 30, "aquecer_max_s": 40, "medir_s": 5, "medir_quadros": 60, "aquecer_gpu_s": 2.5 }
     },
     "rapido": {
       "estacoes": [ "outono", "margem", "encosta" ],
@@ -214,8 +214,8 @@
         }
       ],
       "gpu_teto_s": 15,
-      "descanso_s": 10,
-      "tempos": { "aquecer_s": 2, "aquecer_quadros": 30, "aquecer_max_s": 40, "medir_s": 4, "medir_quadros": 60 }
+      "descanso_s": 6,
+      "tempos": { "aquecer_s": 2, "aquecer_quadros": 30, "aquecer_max_s": 40, "medir_s": 4, "medir_quadros": 60, "aquecer_gpu_s": 2.5 }
     },
     "curto": {
       "estacoes": [ "mata", "campo" ],
@@ -227,7 +227,7 @@
         }
       ],
       "gpu_teto_s": 600,
-      "tempos": { "aquecer_s": 0, "aquecer_quadros": 2, "aquecer_max_s": 600, "medir_s": 0, "medir_quadros": 4 },
+      "tempos": { "aquecer_s": 0, "aquecer_quadros": 2, "aquecer_max_s": 600, "medir_s": 0, "medir_quadros": 4, "aquecer_gpu_s": 0 },
       "max_quadros_corrida": 6
     }
   }

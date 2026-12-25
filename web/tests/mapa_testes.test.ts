@@ -78,15 +78,18 @@ describe('MAPA DE TESTES: os dados e o roteiro', () => {
     expect(validarConfig(torto)).toEqual([]);
   });
 
-  it('dura até ~9 min o completo e ~2 min o rápido', () => {
+  it('dura até ~10 min o completo e ~2 min e meio o rápido', () => {
     // No aparelho sai ~35 s acima da conta. 18 s são do espelho de plantas, enquanto o estudo `reflexo-agua` está aberto.
     // 21 s são da CPU do desenho (`medida_cpu`), 1,5 s por estação: a medida nova não pode passar de 30.
-    expect(duracaoPrevista(cfg, 'completo')).toBeLessThanOrEqual(505 + 18 + 21);
+    // 32 s são de levar a GPU ao relógio cheio antes de cada medida dela.
+    expect(duracaoPrevista(cfg, 'completo')).toBeLessThanOrEqual(505 + 18 + 21 + 32);
     expect(duracaoPrevista(cfg, 'completo')).toBeGreaterThan(300);
-    expect(duracaoPrevista(cfg, 'rapido')).toBeLessThanOrEqual(140 + 6);
+    expect(duracaoPrevista(cfg, 'rapido')).toBeLessThanOrEqual(140 + 6 + 8);
     // A primeira descansa antes de medir: o aparelho acabou de abrir o mundo.
     const [a, b] = montarRoteiro(cfg, 'completo');
     expect(a.tempos.aquecer_s).toBeGreaterThanOrEqual(b.tempos.aquecer_s + 5);
+    // Todo passo que mede a GPU a aquece; o da prova no navegador, não.
+    for (const v of ['completo', 'rapido'] as const) for (const p of montarRoteiro(cfg, v)) expect(p.tempos.aquecer_gpu_s).toBeGreaterThan(1.5);
   });
 
   it('o roteiro é o mesmo a cada vez, e o curto corre poucos quadros', () => {
@@ -229,7 +232,7 @@ describe('MAPA DE TESTES: as contas', () => {
   });
 
   it('fase parada: aquece até pronto e os mínimos, descarta e mede', () => {
-    const f = new FaseParada({ aquecer_s: 1, aquecer_quadros: 2, aquecer_max_s: 5, medir_s: 1, medir_quadros: 3 });
+    const f = new FaseParada({ aquecer_s: 1, aquecer_quadros: 2, aquecer_max_s: 5, medir_s: 1, medir_quadros: 3, aquecer_gpu_s: 0 });
     const fases: string[] = [];
     let t = 0;
     for (let i = 0; i < 40 && f.fase !== 'fim'; i++, t += 100) fases.push(f.quadro(t, t >= 1500));
@@ -239,7 +242,7 @@ describe('MAPA DE TESTES: as contas', () => {
     expect(f.descartados).toBe(15);
     expect(f.semPronto).toBe(false);
     // Nunca pronto: sai no máximo e marca.
-    const g = new FaseParada({ aquecer_s: 0, aquecer_quadros: 0, aquecer_max_s: 1, medir_s: 0, medir_quadros: 1 });
+    const g = new FaseParada({ aquecer_s: 0, aquecer_quadros: 0, aquecer_max_s: 1, medir_s: 0, medir_quadros: 1, aquecer_gpu_s: 0 });
     let k = 0;
     while (g.fase === 'aquecer' && k < 100) g.quadro(k++ * 100, false);
     expect(g.semPronto).toBe(true);
