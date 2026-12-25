@@ -16,8 +16,9 @@ import {
  * na tela eram de instâncias inteiras fora da vista (lote 9). Aqui, só no passe
  * principal da tela, a malha desenha as instâncias cuja esfera (com a folga de
  * tudo o que o vértice desloca: vento, brisa, pêndulo, passagem, frondes) toca
- * a vista, NA MESMA ORDEM. A sombra continua vendo todas (a sombra de árvore
- * fora da vista cai na tela).
+ * a vista, NA MESMA ORDEM. O passe de sombra não usa este corte (a sombra de
+ * árvore fora da vista cai na tela): lá quem escolhe é o contorno
+ * (`sombra_contorno`).
  *
  * Como: o three liga um atributo da GEOMETRIA de nome `instanceMatrix` /
  * `instanceColor` antes do do objeto (`WebGLBindingStates`), e a geometria de
