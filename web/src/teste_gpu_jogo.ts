@@ -378,6 +378,13 @@ export function etapasDoJogo(ctx: ContextoTesteGpu): EtapaGpu[] {
       aplicar: semBlocos(() => foraDaSombra(cena, CATEGORIAS.filter((c) => c !== 'lobo'))),
     },
     {
+      // O teto do que uma malha mais grossa só para a sombra pode poupar neles. Ficam os blocos de sombra: o bloco sem
+      // originais que projetem não entra no passe, e a copa segue junta como na referência.
+      id: 'sombra-troncos',
+      rotulo: 'sombra: troncos, sub-bosque e rochas (a copa, a beira e o lobo continuam)',
+      aplicar: () => foraDaSombra(cena, ['troncos', 'plantas', 'rochas']),
+    },
+    {
       id: 'sombra-lobo',
       rotulo: 'sombra: o remendo do lobo no mapa guardado',
       aplicar: () => foraDaSombra(cena, ['lobo']),
