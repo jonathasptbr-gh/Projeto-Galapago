@@ -237,7 +237,7 @@ describe('DS20 — os esquilos na troca', () => {
   });
 
   it('no salto o anel em volta dela se lê já; andando, no ritmo dele', () => {
-    for (const [t, x, ja] of [[troca(0, 0, 400, 0), 440, true], [troca(0, 0, 48, 0), 85, true], [troca(0, 0, 16, 0), 56, false], [troca(0, 0, 16, 16), 56, false]] as const) {
+    for (const [t, x, ja] of [[troca(0, 0, 400, 0), 440, true], [troca(0, 0, 48, 0), 85, true], [troca(0, 0, 32, 0), 72, true], [troca(100, -50, 116, -50), 156, false], [troca(0, 0, 16, 0), 56, false], [troca(0, 0, 16, 16), 56, false]] as const) {
       const c = new CenarioVivo(42), w = mata();
       passo(c, w.m, 40, 0.01);
       const antes = c.plantas;
@@ -245,6 +245,18 @@ describe('DS20 — os esquilos na troca', () => {
       passo(c, w.m, x, 0.01);
       expect(c.plantas !== antes, String(t.agora)).toBe(ja);
     }
+  });
+
+  it('nenhuma célula guarda uma árvore que saiu da janela', () => {
+    const c = new CenarioVivo(42), w = mata();
+    const guardadas = (): { x: number; z: number }[] => [...(c as unknown as { celulasSer: Map<string, { tronco?: { x: number; z: number } | null }> }).celulasSer.values()].flatMap((s) => s.tronco ?? []);
+    const saiu = (t: { x: number; z: number }): boolean => t.x < 16;
+    passo(c, w.m, 20);
+    expect(guardadas().some(saiu)).toBe(true);
+    w.e.origem = [16, 0];
+    c.troncosMudaram(troca(0, 0, 16, 0));
+    expect(guardadas().filter(saiu)).toEqual([]);
+    expect(guardadas().length).toBeGreaterThan(0);
   });
 
   it('duas trocas (ou uma cratera e uma troca) antes de conferir: ninguém que a primeira alcança fica com a árvore que saiu', () => {

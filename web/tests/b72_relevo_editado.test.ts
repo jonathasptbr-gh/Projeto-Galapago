@@ -112,7 +112,7 @@ describe('B72 — o main leva o relevo editado a quem depende dele', () => {
 });
 
 describe('B72 — a flor desce com a cratera no mesmo quadro', () => {
-  it.each([3, 11, 42])('semente %i: nenhuma fica no ar, e só as dali são relidas', (semente) => {
+  it.each([3, 11, 42].flatMap((s) => [[s, 1], [s, 2]]))('semente %i, selos no quadro %i: nenhuma fica no ar, e só as dali são relidas', (semente, selos) => {
     let cavou = false, lidas = 0;
     const selo = { x: 0, z: 0, raio: 4 };
     const perto = (x: number, z: number): boolean => Math.hypot(x - selo.x, z - selo.z) < selo.raio;
@@ -142,7 +142,7 @@ describe('B72 — a flor desce com a cratera no mesmo quadro', () => {
     lidas = 0;
     // Dois selos no mesmo quadro: o segundo, longe, não atrasa o primeiro.
     v.chaoMudou({ ...selo });
-    v.chaoMudou({ x: selo.x + 400, z: selo.z, raio: 4 });
+    if (selos > 1) v.chaoMudou({ x: selo.x + 400, z: selo.z, raio: 4 });
     v.quadro(1 / 60, parada, c, m, []);
     expect(noAr()).toBe(0);
     expect(lidas).toBeLessThan(total / 2);
