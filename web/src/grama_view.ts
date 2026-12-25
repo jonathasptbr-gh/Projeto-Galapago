@@ -2013,7 +2013,6 @@ export function criarSistemaGrama(
         if (gemea) sub.add(gemea);
         // P3: na tela, só as instâncias que tocam a vista, iguais nas duas.
         if (real) {
-          const tonsDaMalha = tons?.subarray(inicio * 3, fim * 3);
           registrarRecorteGrama(malha, {
             gemea,
             caixa: caixaDoRecorte,
@@ -2023,7 +2022,8 @@ export function criarSistemaGrama(
             alto: () => altoDaCamada(nome, uniforms),
             largo: () => largoDaCamada(nome, uniforms),
             pontos: (i, out) => {
-              if (nome === 'beira') return pontosDaBeira(tonsDaMalha![i * 3], tonsDaMalha![i * 3 + 2], out);
+              // O tom vem da malha, não do lote: uma etapa de medição pode reordenar as instâncias.
+              if (nome === 'beira') return pontosDaBeira(malha.instanceColor!.getX(i), malha.instanceColor!.getZ(i), out);
               const p = pontosFixos[nome];
               out.set(p);
               return p.length / 3;

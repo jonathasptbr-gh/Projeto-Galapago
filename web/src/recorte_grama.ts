@@ -13,10 +13,13 @@ import { GeometriaCortada, RegistroDeRecorte, SelecaoInstancias, foraDoPercurso,
  * A folga é a da caixa do trecho (`FOLGA_DINAMICA` e o sopro do pulo, em
  * `grama_view`): o que o shader soma à forma em repouso, por eixo.
  *
- * CPU: um trecho tem até ~mil instâncias, e copiar todas a cada quadro andado
+ * CPU: um trecho tem até ~2 mil instâncias, e copiar todas a cada quadro andado
  * custaria mais que o recorte poupa. Então a escolha leva uma margem a mais
  * (`MARGEM_RECORTE_GRAMA`) e vale enquanto a vista não come essa sobra; andando,
  * poucas malhas por quadro escolhem de novo. A conta é no espaço da malha.
+ *
+ * Memória: a cópia nasce do tamanho da malha no primeiro corte e fica até o
+ * chunk sair (~72 B por instância, na CPU e na GPU), como a da flora.
  */
 
 /** Sobra média da escolha além da folga (u): quanto a vista anda antes de escolher de novo. */

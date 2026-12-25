@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import superficieJson from '../../dados/superficie.json';
 import { criarSistemaGrama, FOLGA_DINAMICA, SOBE_BEIRA, type CamadasGrama } from '../src/grama_view';
 import { cortarFloraNaTela } from '../src/recorte_flora';
-import { estadoRecorteGrama, MARGEM_RECORTE_GRAMA, registrarRecorteGrama } from '../src/recorte_grama';
+import { cortarGramaNaTela, estadoRecorteGrama, MARGEM_RECORTE_GRAMA, registrarRecorteGrama } from '../src/recorte_grama';
 import { esquecerTrocas, restaurarTrocas } from '../src/recorte_instancias';
 import { pontosCartao, pontosCerdas, pontosDaBeira, pontosFlor } from '../src/sim/grama_caixas';
 import { gramaDosChunks } from '../src/sim/mapa/grama_chunk';
@@ -72,7 +72,7 @@ function desenhadas(m: THREE.InstancedMesh): number[] {
   for (let j = 0; j < m.count; j++) {
     const igual = (): boolean => { for (let q = 0; q < 16; q++) if (src[i * 16 + q] !== a[j * 16 + q]) return false; return true; };
     while (i < n && !igual()) i++;
-    expect(i, 'a cópia segue a ordem da original').toBeLessThan(n);
+    if (i >= n) expect.fail('a cópia não segue a ordem da original');
     r.push(i++);
   }
   return r;
@@ -123,6 +123,48 @@ describe('recorte da grama por instância na tela (P3)', () => {
       expect(vistos.tufos).toBeGreaterThan(100);
       expect(vistos.beira).toBeGreaterThan(0);
       expect(fora / total).toBeGreaterThan(sopro ? 0.15 : 0.25);
+      soltar();
+    },
+  );
+
+  it.each([[1, 1], [6, 1], [1, 12]])(
+    'cada camada entrega ao recorte a forma, o estilo e o que sobe: um plano que avança devagar não perde vértice (altura %s, largura %s)',
+    (alto, largo) => {
+      // O último chunk tem beira de esfera justa: nela, esquecer o que a água sobe aparece.
+      const { sis, cena, camadas, soltar } = cenaDeGrama([lotes[0], lotes[5]]);
+      sis.uniforms.uGramaAltura.value = alto;
+      sis.uniforms.uGramaLargura.value = largo;
+      const planos = new Float64Array(24);
+      const conferidas = { cartoes: 0, tufos: 0, flores: 0, beira: 0 };
+      for (const [nx, ny, nz] of [[0, 1, 0], [0, -1, 0], [1, 0, 0], [0, 0, -1]]) {
+        // Até onde cada instância alcança no sentido do plano, com a folga e o que sobe.
+        const alcance = CAMADAS.flatMap((nome) => camadas[nome].map((m) => ({
+          nome, m, ate: Array.from({ length: m.instanceMatrix.count }, (_, i) =>
+            Math.max(...vertices(nome, m, i, alto, largo).map((v) => nx * v.x + ny * v.y + nz * v.z))
+            + FOLGA_DINAMICA[nome] + (nome === 'beira' ? SOBE_BEIRA * Math.max(0, ny) : 0)),
+        })));
+        const tudo = alcance.flatMap((a) => a.ate);
+        const fim = tudo.reduce((a, b) => Math.min(a, b)), ini = tudo.reduce((a, b) => Math.max(a, b));
+        // Os outros cinco planos ficam longe. Passo curto: a escolha guardada vale até o fim da margem.
+        for (let i = 0; i < 6; i++) planos.set([nx, ny, nz, 1e4], i * 4);
+        const passo = Math.max(0.05, (ini - fim) / 160);
+        for (let c = ini; c > fim; c -= passo) {
+          planos[3] = -c;
+          restaurarTrocas();
+          cortarGramaNaTela(cena, planos);
+          for (const { nome, m, ate } of alcance) {
+            if (m.geometry.getAttribute('instanceMatrix') === undefined) continue;
+            const fica = new Set(desenhadas(m));
+            for (let i = 0; i < ate.length; i++) {
+              if (ate[i] < c || fica.has(i)) continue;
+              expect.fail(`${nome} ${m.name} ${i} sumiu (plano ${nx},${ny},${nz})`);
+            }
+            conferidas[nome] += ate.length - fica.size;
+          }
+        }
+      }
+      for (const nome of CAMADAS) if (camadas[nome].length > 0) expect(conferidas[nome], nome).toBeGreaterThan(0);
+      expect(conferidas.beira).toBeGreaterThan(0);
       soltar();
     },
   );
@@ -191,6 +233,8 @@ describe('recorte da grama por instância na tela (P3)', () => {
     // A grade fica a 30 u de altura: na cota 0, um erro no termo de altura dos planos não aparece.
     // O que sobe passa da maior margem (1,4): sem ele, até a escolha recém-feita perderia instância.
     const lado = 40, folga = 0.3, sobe = 1.8, chao = 30, n = lado * lado;
+    // A margem sai do `id`, que conta os objetos dos testes de antes: aqui, sempre a média.
+    while (new THREE.Object3D().id % 11 !== 4);
     const malha = new THREE.InstancedMesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial(), n);
     for (let i = 0; i < n; i++) malha.setMatrixAt(i, new THREE.Matrix4().makeTranslation((i % lado) * 0.5, chao, Math.floor(i / lado) * 0.5));
     let alto = 1;
@@ -244,7 +288,7 @@ describe('recorte da grama por instância na tela (P3)', () => {
     expect(sobrou).toBe(0);
     // Escolhe de novo de vez em quando, não a cada quadro.
     expect(refeitas).toBeGreaterThan(20);
-    expect(refeitas).toBeLessThan(450);
+    expect(refeitas).toBeLessThan(380);
     malha.dispose();
   });
 
