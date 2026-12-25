@@ -1,7 +1,8 @@
 /**
  * O jogo real sem gastar minutos no desenho por software: só os `gl.draw*` viram nada. O resto roda igual
  * (cena, sombra, programas compilados, contagem de chamadas), então serve ao teste que confere estado.
- * Quem confere pixel desenha de verdade: o boot do smoke, sombra_teto (só o mapa de sombra), agua_raio, teste_gpu e pwa.
+ * Quem confere pixel desenha de verdade: o boot do smoke, sombra_teto (só o mapa de sombra), agua_raio,
+ * respingos_chuva, teste_gpu, as etapas e a CPU do mapa de testes, e pwa.
  */
 const trocar = (desenha) => {
   const P = WebGL2RenderingContext.prototype;

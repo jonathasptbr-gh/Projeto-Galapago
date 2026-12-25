@@ -5,7 +5,7 @@
  */
 import { readFileSync } from 'node:fs';
 import { test, expect } from '@playwright/test';
-import { desenhar, semDesenho } from './sem_desenho.mjs';
+import { semDesenho } from './sem_desenho.mjs';
 
 const ler = (nome) => JSON.parse(readFileSync(new URL(`../../dados/${nome}.json`, import.meta.url), 'utf8'));
 const CFG = ler('agua').respingos_chuva;
@@ -13,7 +13,10 @@ const lago = ler('mapa_testes').estacoes.find((e) => e.id === 'lago');
 const INSTANTES = [0, 0.05, 0.13, 0.31, 1.7];
 const LADO = 4;
 
-/** Olha os desenhos do próximo quadro: a água e os respingos. */
+/**
+ * Liga o desenho, deixa passar três quadros, olha os desenhos do próximo (a água e os respingos) e desliga, tudo na
+ * página: enquanto a resposta viaja, o jogo desenharia dezenas de quadros, e a fila deles levava minutos no CI.
+ */
 const olhar = (instantes) => new Promise((pronto) => {
   const g = window.__GALAPAGO__.pipeline.renderer.getContext(), P = WebGL2RenderingContext.prototype;
   const visto = { desenhos: 0, agua: 0 }, guardadas = {};
@@ -137,12 +140,11 @@ const olhar = (instantes) => new Promise((pronto) => {
     };
   } };
   // O nosso pedido entra na fila depois do quadro do jogo já pedido: entre os dois corre um quadro só.
-  requestAnimationFrame(() => {
-    gravar();
-    requestAnimationFrame(() => {
-      Object.assign(P, guardadas);
-      pronto(visto);
-    });
+  const parados = Object.fromEntries(Object.keys(window.__glReal).map((f) => [f, P[f]])), quadro = () => new Promise((r) => { requestAnimationFrame(r); });
+  Object.assign(P, window.__glReal);
+  quadro().then(quadro).then(quadro).then(() => { gravar(); return quadro(); }).then(() => {
+    Object.assign(P, parados);
+    pronto(visto);
   });
 });
 
@@ -199,11 +201,7 @@ test('RESPINGOS DA CHUVA: cada gota onde a regra manda, só na água, e nada sem
   const quadro = async (clima) => {
     // A cópia da água leva alguns quadros: 60 sobram.
     await page.evaluate((l) => window.__GALAPAGO__.mapaTestes().visitar(l, 60), { ...lago, cena: { clima, mes: 1, hora: 14 } });
-    await desenhar(page, true);
-    await page.evaluate(() => new Promise((r) => { requestAnimationFrame(() => requestAnimationFrame(r)); }));
-    const v = await page.evaluate(olhar, INSTANTES);
-    await desenhar(page, false);
-    return v;
+    return page.evaluate(olhar, INSTANTES);
   };
   const chovendo = await quadro('tempestade'), r = conferir(chovendo);
   console.log('respingos', JSON.stringify({ n: chovendo.n, ladrilhos: chovendo.ladrilhos, agua: chovendo.agua, ...chovendo.px, ...r }));
