@@ -129,8 +129,12 @@ test('TESTE DE GPU: girar a tela no meio para o teste, e o jogo fica com o alvo 
     return { largura: innerWidth, dpr: g.pipeline.dpr, alvo: g.pipeline.getSize(), mapa: [s.mapSize.x, s.mapSize.y], caixa: [c.left, c.right, c.top, c.bottom], otim: JSON.stringify(g.otim) };
   });
   const girar = async (tela) => {
+    // O `innerWidth` muda antes de o evento chegar ao jogo: espera o evento, que o jogo ouve primeiro.
+    await page.evaluate((w) => {
+      window.__girou = new Promise((r) => { window.addEventListener('resize', function ouvir() { if (innerWidth === w) { window.removeEventListener('resize', ouvir); r(); } }); });
+    }, tela.width);
     await page.setViewportSize(tela);
-    await expect.poll(async () => (await daTela()).largura).toBe(tela.width);
+    await page.evaluate(() => window.__girou);
     return daTela();
   };
   // Sem teste nenhum, o que o jogo usa de cada lado.
