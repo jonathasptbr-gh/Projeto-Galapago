@@ -14,6 +14,7 @@ import { entregarLajes, lajesMudadas, type Laje } from '../src/sim/mapa/lajes_mo
 import { BASE_DAS_FORMAS, alturaProcedural } from '../src/sim/mapa/relevo';
 import { instalarRavinas, ravinaDaCelula } from '../src/sim/mapa/relevo_formas';
 import { Microfauna, type JogadorMicro } from '../src/sim/microfauna';
+import { coberturaDaSerra, urzeNaSerra } from '../src/sim/mapa/serra';
 import { lugarDeSerra } from './apoio/lugar_de_serra';
 
 const SEMENTES = [42, 7, 1234];
@@ -48,9 +49,16 @@ describe('DS20 — o Worker manda prontas as ravinas e a serra do fogo', () => {
 
   it.each(SEMENTES)('semente %i: o fogo com a serra do Worker é o da conta direta', (semente) => {
     const [sx, sz] = lugarDeSerra(semente);
-    const mapa = gerarJanela(Math.floor(sx / 16) * 16 - 16, Math.floor(sz / 16) * 16 - 16, semente), veg = gerarVegetacaoDaJanela(mapa);
+    const mapa = gerarJanela(sx, sz, semente), veg = gerarVegetacaoDaJanela(mapa);
     const serra = structuredClone(estaticoDaJanela(mapa).serra);
     expect(serra).toEqual(serraDoFogo(mapa));
+    // A conta de cada célula, à parte, com a serra encostada na borda da janela.
+    const aMao = [...serra!].map((_, i) => {
+      const x = i % mapa.largura, z = Math.floor(i / mapa.largura), c = coberturaDaSerra(sx + x + 0.5, sz + z + 0.5, semente, 0);
+      if (mapa.biomas[z][x] !== 'montanha' || mapa.celulas[z][x] === '~' || c.peso <= 0.5 || c.grama <= 0.5) return 0;
+      return urzeNaSerra(sx + x + 0.5, sz + z + 0.5, semente) > 0.5 ? 2 : 1;
+    });
+    expect([...serra!]).toEqual(aMao);
     expect(serra!.some((v) => v > 0)).toBe(true);
     const pronto = fogoDaJanela(mapa, veg, [], fogoJson, serra), direto = fogoDaJanela(mapa, veg, [], fogoJson);
     expect(pronto).toEqual(direto);
