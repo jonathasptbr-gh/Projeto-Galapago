@@ -162,7 +162,7 @@ interface Achado {
   esferas: Esferas | null;
 }
 /** A esfera de cada instância no mundo (raio negativo: não reflete) em baldes, e a versão das matrizes de que saíram. */
-interface Esferas { versao: number; geo: unknown; sel: SelecaoInstancias; todas: THREE.Sphere }
+interface Esferas { versao: number; geo: unknown; posicao: unknown; sel: SelecaoInstancias; todas: THREE.Sphere }
 
 /** O que a etapa guarda enquanto roda. */
 interface Guardado {
@@ -429,7 +429,7 @@ function esferaDaInstancia(m: THREE.InstancedMesh, i: number, grupo: GrupoDoEspe
 /** As esferas em dia; `todas` envolve as que refletem. */
 function esferasDe(a: Achado): Esferas {
   const m = a.o as THREE.InstancedMesh, tons = m.instanceColor, e = a.esferas;
-  if (e && e.versao === m.instanceMatrix.version && e.sel.n === m.count && e.geo === m.geometry) return e;
+  if (e && e.versao === m.instanceMatrix.version && e.sel.n === m.count && e.geo === m.geometry && e.posicao === m.geometry.attributes.position) return e;
   const sel = e?.sel ?? new SelecaoInstancias();
   if (sel.esferas.length < m.count * 4) sel.esferas = new Float32Array(m.count * 4);
   for (let i = 0; i < m.count; i++) {
@@ -443,7 +443,7 @@ function esferasDe(a: Achado): Esferas {
     caixa.getCenter(todas.center);
     for (let o = 0; o < m.count * 4; o += 4) if (s[o + 3] >= 0) todas.radius = Math.max(todas.radius, _p.fromArray(s, o).distanceTo(todas.center) + s[o + 3]);
   }
-  return (a.esferas = { versao: m.instanceMatrix.version, geo: m.geometry, sel, todas });
+  return (a.esferas = { versao: m.instanceMatrix.version, geo: m.geometry, posicao: m.geometry.attributes.position, sel, todas });
 }
 
 /** Todas as instâncias da mesma planta que podem aparecer na água, de todos os chunks, numa malha. */

@@ -60,6 +60,9 @@ com o mesmo vértice (vento incluído), a copa simples da sombra e uma luz só, 
   | CPU no contêiner, andando (ms) | 3,1 → 0,4 | 2,6 → 0,3 | 4,7 → 0 |
   | CPU no contêiner, girando (ms) | 3,5 → 1,5 | 2,9 → 1,0 | 5,2 → 0 |
 
+  Na câmera próxima a folga da onda é maior e corta menos: lago 57 → 41 chamadas e 76 → 97 mil triângulos (sobe, para a onda
+  não abrir buraco na borda); pedras 51 → 29 e 190 → 139 mil.
+
   A tesoura na área da água não poupa pixel nesses lugares: a água atravessa a tela.
 - **Ainda dá para cortar:** a cortina do salgueiro, inteira até na copa simples (~31 dos 67 mil triângulos do lago); afinar muda a imagem.
 - **Quebra:** o morro não tapa o reflexo do que está atrás dele, e a luz do reflexo é uma média, sem sombra. Neve não foi vista.
