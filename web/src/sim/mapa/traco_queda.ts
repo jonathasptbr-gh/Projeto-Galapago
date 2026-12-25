@@ -10,15 +10,20 @@ import { pedraEm } from './montanha_pedra';
 import { LONGE_DO_RELEVO, aguaFixaEm } from './relevo';
 import { clamp01, hash2 } from './ruido';
 
-/** Um ponto do caminho da água: quanto (s) depois da borda ela chega ali, a parte da altura já caída, a meia largura (u), a normal e se corre sobre a pedra. */
-export interface PontoDoFio { x: number; y: number; z: number; t: number; cai: number; meia: number; nx: number; ny: number; nz: number; pedra: number }
-/** Uma folha de água, da borda ao poço, com o quanto ela tem de corpo. */
-export interface FioDaQueda { pontos: PontoDoFio[]; volume: number }
-/** Onde a água bate, na pedra de um degrau ou no poço: a força vai de 0 a 1. */
-export interface Batida { x: number; y: number; z: number; meia: number; forca: number; noPoco: boolean }
+/** Um ponto do caminho da água: quanto (s) depois da borda ela chega ali, a parte da altura já caída, a meia largura (u) da folha, a normal, se corre sobre a pedra e quanto (u) falta dali à beira da folha ou ao rasgo mais perto. */
+export interface PontoDoFio { x: number; y: number; z: number; t: number; cai: number; meia: number; nx: number; ny: number; nz: number; pedra: number; beira: number }
+/**
+ * Uma folha de água, da borda ao poço, com o quanto ela tem de corpo. Ela é feita de colunas, de um lado (`v` = -1) ao outro (1), e cada uma
+ * acha o próprio caminho na pedra; todas têm o mesmo número de pontos. `rasgo[i][j]`: entre as colunas `i` e `i + 1` a água se separou no ponto `j`.
+ */
+export interface FioDaQueda { colunas: { v: number; pontos: PontoDoFio[] }[]; rasgo: boolean[][]; volume: number }
+/** Onde a água bate, na pedra de um degrau ou no poço: a força vai de 0 a 1, e `parte` é o quanto da folha cai ali. */
+export interface Batida { x: number; y: number; z: number; meia: number; forca: number; parte: number; noPoco: boolean }
 export interface TracoDaQueda {
   /** O meio da água na borda, para onde ela vai (unitário) e a meia largura (u) dela. */
   borda: { x: number; z: number; dx: number; dz: number; meia: number };
+  /** Onde ela larga a pedra, de um lado ao outro da borda: a quantos u do meio, a quantos u da borda e a altura (u). */
+  labio: { lado: number; ao: number; y: number }[];
   /** A água sai apertada entre as rochas (`passaApertado`): na borda ela não recua dos lados. */
   aperta: boolean;
   topo: number;
@@ -29,16 +34,53 @@ export interface TracoDaQueda {
 
 const S = 94111;
 const G = 9.8;
-/** Onde (u da borda do nível) a água larga a soleira: um pouco além da laje que mais avança. */
-const LARGA = 0.74;
+/** Entre que distâncias (u da borda do nível) se procura a quina da laje de onde a água larga, e o passo (u). */
+const QUINA: readonly [number, number] = [0.2, 1];
+const PASSO_DA_QUINA = 0.05;
+/** Quanto (u) a lâmina desce até a quina, ao menos e ao mais, e de quantos u antes dela. */
+const DOBRA: readonly [number, number] = [0.07, 0.28];
+const DOBRA_DE = 0.55;
+/** Quanto (u) antes da quina a folha já corre, por baixo da soleira. */
+const ANTES_DA_QUINA = 0.3;
 /** Quanto (u) a água corre acima da pedra, e o passo (s) da conta. */
 const FILME = 0.06;
-const PASSO = 0.01;
-/** De quanto em quanto a folha ganha uma linha: no ar (u de queda) e sobre a pedra (u). */
-const LINHA_NO_AR = 0.36;
-const LINHA_NA_PEDRA = 0.2;
+const PASSO = 0.02;
+/** A queda (u/u) da pedra em que a água já não para: desliza por ela; e a subida (u) que ela ainda vence em cima da pedra. */
+const DESLIZA = 1.5;
+const VENCE = 0.25;
+/** Duas colunas vizinhas a mais que isto (u) uma da outra se separam: a pedra partiu a folha. E até que distância (u) se procura onde. */
+const ROMPE = 0.4;
+const RASGO = 0.05;
+/** Quanto (u) além do rasgo a folha já se desfia. */
+const DESFIA = 0.15;
+/** Quanto (u) a pedra pode passar da folha entre duas colunas antes de nascer outra no meio, e quantas a folha tem no máximo. */
+const ENTRA = 0.02;
+const COLUNAS = 18;
+/** De quanto em quanto (u de caminho) a folha ganha uma linha. */
+const LINHA = 0.36;
+const LOGO = 0.18;
+/** Largura (u) de cada tira da folha, e quantas no máximo antes de a pedra pedir mais. */
+const TIRA = 0.42;
+const TIRAS = 9;
+const colunasDe = (meia: number): number => Math.max(3, Math.min(TIRAS, Math.ceil((2 * meia) / TIRA))) + 1;
 /** Até onde (u) se procura a beira da água, para cada lado. */
 const MEIA_MAX = 4;
+
+/** Um instante de uma coluna de água, no eixo da queda, e onde ela bate num degrau depois de `solto` s no ar. */
+interface Passo { ao: number; l: number; y: number; t: number; vx: number; vy: number; pedra: number; u: number }
+interface Bate { ao: number; l: number; y: number; solto: number }
+interface Caminho { v: number; passos: Passo[]; bate: Bate[]; noPoco: boolean; amostra: Float64Array }
+const fimDe = (c: Pick<Caminho, 'passos'>): Passo => c.passos[c.passos.length - 1];
+/** Onde a coluna está depois de `u`. */
+function noPasso(c: Pick<Caminho, 'passos'>, u: number): Passo {
+  let a = 0, b = c.passos.length - 1;
+  if (u >= c.passos[b].u) return c.passos[b];
+  while (b - a > 1) { const m = (a + b) >> 1; if (c.passos[m].u <= u) a = m; else b = m; }
+  const p = c.passos[a], q = c.passos[b], k = clamp01((u - p.u) / (q.u - p.u || 1)), e = (de: number, ate: number): number => de + (ate - de) * k;
+  return { ao: e(p.ao, q.ao), l: e(p.l, q.l), y: e(p.y, q.y), t: e(p.t, q.t), vx: e(p.vx, q.vx), vy: e(p.vy, q.vy), pedra: k < 0.5 ? p.pedra : q.pedra, u };
+}
+/** A lâmina sobre a soleira: plana, dobra até a quina e, além dela, já cai. */
+const naDobra = (ao: number, q: { ao: number; y: number }, topo: number): number => topo + 0.03 - (topo + 0.03 - q.y) * Math.max(0, (ao - q.ao) / DOBRA_DE + 1) ** 2;
 
 /** O traçado da queda `q`; `null` se a água não chega a ela. */
 export function tracoDaQueda(q: Cachoeira, semente: number): TracoDaQueda | null {
@@ -50,56 +92,192 @@ export function tracoDaQueda(q: Cachoeira, semente: number): TracoDaQueda | null
   const lado = (s: number): number => { let w = 0; while (w < MEIA_MAX && nivel(-0.3, s * (w + 0.1)) !== null) w += 0.1; return w; };
   const wa = lado(-1), wb = lado(1), meio = (wb - wa) / 2, w = Math.min((wa + wb) / 2 - 0.05, q.aperta ? q.meia[0] : MEIA_MAX), alto = topo - baixo;
   const s0 = sal(S, semente), h = (k: number): number => hash2(Math.floor(bx * 8) + 131 * k, Math.floor(bz * 8), s0);
-  const pedra = (ao: number, a: number, meia: number): number => Math.max(...[-0.6, 0, 0.6].map((v) => pedraEm(...em(ao, a + v * meia), semente, LONGE_DO_RELEVO).alto));
+  const pedra = (ao: number, lado: number): number => pedraEm(...em(ao, lado), semente, LONGE_DO_RELEVO).alto;
+  // A quina da laje que está ali, ou da vizinha que avança mais: entre as duas a folha não corta canto.
+  const quina = (l: number): { ao: number; y: number } => {
+    let ao = 0, y = -Infinity;
+    for (const p of [l - 0.2, l, l + 0.2]) for (let d = QUINA[1]; d > QUINA[0]; d -= PASSO_DA_QUINA) {
+      const alto = pedra(d, p);
+      if (alto < topo - 0.5) continue;
+      // Fina: colunas vizinhas largam juntas.
+      let fora = d + PASSO_DA_QUINA;
+      for (let k = 0; k < 3; k++) { const m = (d + fora) / 2; if (pedra(m, p) < topo - 0.5) fora = m; else d = m; }
+      ao = Math.max(ao, fora);
+      y = Math.max(y, alto);
+      break;
+    }
+    return { ao: ao || 0.5 * (QUINA[0] + QUINA[1]), y: topo - Math.max(DOBRA[0], Math.min(DOBRA[1], topo - y - FILME)) };
+  };
 
   // Onde o rio passa apertado, um fio só, grosso, que sai longe da pedra, e um véu mais aberto por fora dele. A média abre-se
   // em dois fios largos, um para cada lado dos degraus, e um fino; a pequena cai inteira.
   const e = h(0) < 0.5 ? -1 : 1, partes: { a: number; meia0: number; meia1: number; v0: number; volume: number; veu?: true }[] = q.aperta
-    ? [{ a: 0, meia0: w, meia1: 1.32 * w, v0: 1.9, volume: 1 }, { a: 0, meia0: 0.83 * w, meia1: 1.7 * w, v0: 2.15, volume: 1.2, veu: true }]
+    ? [{ a: 0, meia0: w, meia1: 1.32 * w, v0: 2.1, volume: 1 }, { a: 0, meia0: 0.83 * w, meia1: 1.7 * w, v0: 2.35, volume: 1.2, veu: true }]
     : q.alto >= COM_DEGRAUS ? [{ a: e * 0.36 * w, meia0: 0.4 * w, meia1: 0.46 * w, v0: 1.2, volume: 0.8 }, { a: -e * 0.64 * w, meia0: 0.33 * w, meia1: 0.37 * w, v0: 1.2, volume: 0.8 }, { a: -e * 0.2 * w, meia0: 0.15 * w, meia1: 0.2 * w, v0: 1.35, volume: 0.6 }]
     : [{ a: 0, meia0: w, meia1: 0.96 * w, v0: 1.25, volume: 0.35 + 0.1 * alto }];
   // Dali em diante, sobre uma pedra do rio, a água já não é da queda.
   const acaba = 3 + 0.35 * alto;
-  const fios: FioDaQueda[] = [], batidas: Batida[] = [], linhaNoAr = Math.max(LINHA_NO_AR, alto / 26);
-  for (const p of partes) {
-    const pontos: PontoDoFio[] = [], a = meio + p.a;
-    let ao = LARGA, y = topo + 0.02, vx = p.v0, vy = 0, t = 0, solto = 0, noAr = true, ultimoY = Infinity, ultimoAo = -9;
-    const ponha = (): void => {
-      const cai = clamp01((topo - y) / alto), m = Math.hypot(vx, vy) || 1, [x, z] = em(ao, a);
-      pontos.push({ x, y, z, t, cai, meia: p.meia0 + (p.meia1 - p.meia0) * cai, nx: (-vy / m) * dx, ny: vx / m, nz: (-vy / m) * dz, pedra: noAr ? 0 : 1 });
-      ultimoY = y; ultimoAo = ao;
-    };
+  const fios: FioDaQueda[] = [], batidas: Batida[] = [], passo = Math.max(LINHA, alto / 26);
+
+  /** O caminho de uma coluna da folha: cada instante, até o poço ou até a pedra que a segura, e onde ela bate num degrau. `u` só cresce: o quanto ela desceu e andou. */
+  const descer = (p: (typeof partes)[number], v: number): Caminho => {
+    const passos: Passo[] = [], bate: Bate[] = [], meiaEm = (y: number): number => p.meia0 + (p.meia1 - p.meia0) * clamp01((topo - y) / alto);
+    let l = meio + p.a + v * p.meia0, t = 0, vx = p.v0, vy = 0, solto = 0, noAr = true, desvio = 0;
+    const q = quina(l), chao = (ao: number, lado: number): number => Math.max(pedra(ao, lado), pedra(ao - 0.05, lado)) + FILME;
+    let ao = q.ao - ANTES_DA_QUINA, y = topo;
+    const ponha = (): void => { passos.push({ ao, l, y, t, vx, vy, pedra: noAr ? 0 : 1, u: 0 }); };
+    for (; ao < q.ao; ao += vx * PASSO, t += PASSO) { y = naDobra(ao, q, topo) - 0.01; ponha(); }
     ponha();
-    while (y > baixo - 0.12 && ao < acaba) {
-      ao += vx * PASSO;
+    while (y > baixo - 0.12 && ao < acaba && t < 8) {
+      const antes = y, para = ao + vx * PASSO, abre = meio + p.a + v * meiaEm(y) + desvio;
       t += PASSO;
-      const chao = pedra(ao, a, p.meia0) + FILME, laje = chao > baixo + 0.25;
+      // Ela se abre para os lados até onde a pedra deixa.
+      let c = chao(para, abre);
+      if (abre !== l && c > y) {
+        const reto = chao(para, l);
+        if (reto <= y) c = reto; else l = abre;
+      } else l = abre;
+      const laje = c > baixo + 0.25;
       if (noAr) {
-        const antes = y;
         vy -= G * PASSO;
         y += vy * PASSO;
         solto += PASSO;
-        if (laje && antes < chao - 0.3) {
-          // De frente para uma face da pedra: escorre rente a ela.
-          ao -= vx * PASSO;
-          vx = 0;
-        } else if (laje && y < chao) {
-          if (solto > 0.3) { const [x, z] = em(ao, a); batidas.push({ x, z, y: chao - FILME, meia: p.meia0, forca: Math.min(1, 0.55 * solto + 0.15 * p.meia0), noPoco: false }); }
-          y = Math.min(antes, chao); vy = 0; vx = p.meia0 < 0.45 ? 1.9 : 1.1; noAr = false;
-          ponha();
+        // De frente para uma face da pedra ela não avança: escorre rente a ela.
+        const face = laje && antes < c, aqui = face ? chao(ao, l) : c;
+        if (!face) ao = para;
+        if (aqui > baixo + 0.25 && y < aqui) {
+          y = Math.min(antes, aqui);
+          if ((aqui - chao(ao + 0.1, l)) / 0.1 < DESLIZA) {
+            if (solto > 0.3) bate.push({ ao, l, y: aqui - FILME, solto });
+            vy = 0; vx = p.meia0 < 0.45 ? 1.9 : 1.1; noAr = false; solto = 0;
+          } else vx = Math.max(vx, 0.3);
         }
-      } else if (laje && chao > y - 0.12) y = Math.max(Math.min(y, chao), y - 0.08);
-      else { noAr = true; solto = 0; }
-      if (ultimoY - y > linhaNoAr || (!noAr && ao - ultimoAo > LINHA_NA_PEDRA)) ponha();
+      } else {
+        // Diante de uma pedra mais alta que o degrau ela desvia para o lado mais perto; sem saída, acaba ali.
+        if (laje && c > y + VENCE) {
+          const lado = [0.05, -0.05, 0.1, -0.1, 0.15, -0.15, 0.2, -0.2].find((d) => chao(para, l + d) <= y + VENCE);
+          if (lado === undefined) break;
+          l += lado;
+          desvio += lado;
+          continue;
+        }
+        ao = para;
+        if (laje && c > y - 0.12) y = c;
+        else { noAr = true; solto = 0; }
+      }
+      ponha();
     }
-    ponha();
-    const u = pontos[pontos.length - 1];
-    fios.push({ pontos, volume: p.volume });
-    if (y > baixo + 0.25 || p.veu) continue;
-    batidas.push({ x: u.x, z: u.z, y: baixo, meia: q.aperta ? 1.7 * w : p.meia1, forca: Math.min(1, q.aperta ? 0.72 + 0.04 * alto : partes.length > 1 ? 0.45 + 0.35 * p.meia1 : 0.28 + 0.13 * alto), noPoco: true });
+    fimDe({ passos }).y = Math.max(y, baixo - 0.12);
+    // Atrás da parte mais alta da pedra a água empoça na altura dela.
+    for (let i = passos.length - 2; i >= 0; i--) passos[i].y = Math.max(passos[i].y, passos[i + 1].y);
+    for (const k of passos) k.u = passos[0].y - k.y + k.ao - passos[0].ao;
+    // Para comparar colunas: onde ela está a cada meia linha.
+    const n = Math.ceil((2 * fimDe({ passos }).u) / passo) + 1, amostra = new Float64Array(3 * n);
+    for (let j = 0; j < n; j++) { const k = noPasso({ passos }, 0.5 * passo * j); amostra.set([k.ao, k.y, k.l], 3 * j); }
+    return { v, passos, bate, noPoco: y < baixo + 0.25, amostra };
+  };
+  /** O mais que (u) duas colunas se afastam, na mesma altura do caminho. */
+  const longe = ({ amostra: a }: Caminho, { amostra: b }: Caminho): number => {
+    let d = 0;
+    for (let i = 0; i < Math.max(a.length, b.length); i += 3) { const p = Math.min(i, a.length - 3), k = Math.min(i, b.length - 3); d = Math.max(d, Math.hypot(a[p] - b[k], a[p + 1] - b[k + 1])); }
+    return d;
+  };
+  /** Quanto (u) a pedra passa da folha a meio caminho das duas colunas, onde ela está inteira. */
+  const entra = ({ amostra: a }: Caminho, { amostra: b }: Caminho): number => {
+    let d = -Infinity;
+    for (let i = 0; i < Math.min(a.length, b.length); i += 3) {
+      const y = (a[i + 1] + b[i + 1]) / 2;
+      if (y > baixo + 0.1 && Math.hypot(a[i] - b[i], a[i + 1] - b[i + 1]) < ROMPE) d = Math.max(d, pedra((a[i] + b[i]) / 2, (a[i + 2] + b[i + 2]) / 2) - y);
+    }
+    return d;
+  };
+
+  /** As colunas nas mesmas linhas, com a quina de cada degrau num ponto delas, e onde a folha se rasga. */
+  const folha = (cols: readonly Caminho[], volume: number, largo: number): FioDaQueda => {
+    const linhas = Math.ceil(Math.max(...cols.map((c) => fimDe(c).u)) / passo) + 1;
+    const nas = cols.map((c) => {
+      const us = Array.from({ length: linhas }, (_, j) => Math.min(j * passo, fimDe(c).u)), presas = new Set([0]);
+      for (let i = 1; i < c.passos.length; i++) {
+        if (c.passos[i].pedra === c.passos[i - 1].pedra) continue;
+        const u = c.passos[c.passos[i].pedra ? i : i - 1].u, j = [Math.floor(u / passo), Math.ceil(u / passo)].sort((a, b) => Math.abs(us[a] - u) - Math.abs(us[b] - u)).find((k) => !presas.has(k) && k < linhas);
+        if (j === undefined) continue;
+        us[j] = u;
+        presas.add(j);
+        // Largando a pedra ela dobra depressa: a linha seguinte vem logo, para a folha não cortar a quina.
+        if (!c.passos[i].pedra && j + 1 < linhas) { us[j + 1] = Math.min(u + LOGO, fimDe(c).u); presas.add(j + 1); }
+      }
+      return us.map((u) => noPasso(c, u));
+    });
+    const rasgo = nas.slice(1).map((b, i) => b.map((k, j) => (cols[i + 1].v - cols[i].v) * largo <= 2 * RASGO && Math.hypot(k.ao - nas[i][j].ao, k.y - nas[i][j].y) > ROMPE / 2));
+    // A beira some já uma linha antes e uma depois do rasgo: o que falta não deixa quina.
+    const some = rasgo.map((c) => c.map((r, j) => r || c[j - 1] || c[j + 1]));
+    return {
+      volume, rasgo, colunas: cols.map((c, i) => ({
+        v: c.v, pontos: nas[i].map((k, j) => {
+          let e = i, d = i;
+          while (e > 0 && !some[e - 1][j]) e--;
+          while (d < cols.length - 1 && !some[d][j]) d++;
+          const [x, z] = em(k.ao, k.l), m = Math.hypot(k.vx, k.vy) || 1;
+          // No rasgo ela se desfia; na beira da folha e em cima da pedra, não.
+          const desfia = k.pedra ? 0 : DESFIA;
+          const beira = Math.min(k.l - nas[e][j].l - (e ? desfia : 0), nas[d][j].l - k.l - (d < cols.length - 1 ? desfia : 0));
+          return {
+            x, y: k.y, z, t: k.t, cai: clamp01((topo - k.y) / alto), meia: (nas[cols.length - 1][j].l - nas[0][j].l) / 2, nx: (-k.vy / m) * dx, ny: k.vx / m, nz: (-k.vy / m) * dz,
+            pedra: k.pedra, beira: e || d < cols.length - 1 ? beira : Math.max(0, beira),
+          };
+        }),
+      })),
+    };
+  };
+
+  for (const p of partes) {
+    const n = colunasDe(p.meia0), cols = Array.from({ length: n }, (_, i) => descer(p, (i / (n - 1)) * 2 - 1));
+    for (let i = 0; i + 1 < cols.length && cols.length < COLUNAS;) {
+      let a = cols[i], b = cols[i + 1];
+      if ((b.v - a.v) * p.meia0 <= 2 * RASGO) i++;
+      else if (longe(a, b) > ROMPE) {
+        // Onde a pedra parte a folha: uma coluna rente de cada lado.
+        const meia = descer(p, (a.v + b.v) / 2);
+        for (let m = meia; (b.v - a.v) * p.meia0 > RASGO; m = descer(p, (a.v + b.v) / 2)) { if (longe(a, m) < longe(m, b)) a = m; else b = m;
+        }
+        // Os dois lados voltam à conta: a pedra pode partir a folha mais de uma vez. Sem quebra ali, só abre aos poucos: basta a do meio.
+        if (longe(a, b) < ROMPE / 2) cols.splice(i + 1, 0, meia);
+        else cols.splice(i + 1, 0, ...[a, b].filter((c) => c !== cols[i] && c !== cols[i + 1]));
+      } else if (entra(a, b) > ENTRA) cols.splice(i + 1, 0, descer(p, (a.v + b.v) / 2));
+      else i++;
+    }
+    fios.push(folha(cols, p.volume, p.meia0));
+    // Onde colunas vizinhas batem juntas, uma batida só.
+    const espaco = (2 * p.meia0) / (n - 1), junta = (lista: readonly (Bate & { i: number })[], perto: number): Bate[][] => {
+      const grupos: (Bate & { i: number })[][] = [];
+      for (const b of lista) {
+        const g = grupos.find((k) => { const u = k[k.length - 1]; return b.i - u.i === 1 && Math.abs(b.y - u.y) < 0.35 && Math.abs(b.ao - u.ao) < perto; });
+        if (g) g.push(b); else grupos.push([b]);
+      }
+      return grupos;
+    };
+    const mancha = (g: readonly Bate[]): { x: number; z: number; y: number; meia: number; parte: number } => {
+      // No lugar da coluna do meio, que está mesmo na pedra: a média de várias podia cair fora dela.
+      const m = g[g.length >> 1], largo = g[g.length - 1].l - g[0].l, [x, z] = em(m.ao, m.l);
+      return { x, z, y: m.y, meia: Math.min(p.meia1, largo / 2 + 0.25 * espaco), parte: Math.min(1, (largo + 0.5 * espaco) / (2 * p.meia0)) };
+    };
+    for (const g of junta(cols.flatMap((c, i) => c.bate.map((b) => ({ ...b, i }))), 0.5)) {
+      batidas.push({ ...mancha(g), forca: Math.min(1, 0.55 * Math.max(...g.map((b) => b.solto)) + 0.15 * p.meia0), noPoco: false });
+    }
+    if (p.veu) continue;
+    const pes = cols.flatMap((c, i) => (c.noPoco ? [{ ...fimDe(c), y: baixo, solto: 0, i }] : []));
+    for (const g of q.aperta && pes.length ? [pes] : junta(pes, 0.6)) {
+      const m = mancha(g);
+      batidas.push({ ...m, ...(q.aperta ? { meia: 1.7 * w, parte: 1 } : {}), forca: Math.min(1, q.aperta ? 0.72 + 0.04 * alto : partes.length > 1 ? 0.45 + 0.35 * p.meia1 : 0.28 + 0.13 * alto), noPoco: true });
+    }
   }
+
+  const labio = Array.from({ length: colunasDe(w) }, (_, i) => {
+    const lado = ((i / (colunasDe(w) - 1)) * 2 - 1) * (w + 0.04), c = quina(meio + lado);
+    return { lado, ...c };
+  });
   const [x, z] = em(0, meio);
-  return { borda: { x, z, dx, dz, meia: w }, aperta: q.aperta, topo, baixo, fios, batidas };
+  return { borda: { x, z, dx, dz, meia: w }, labio, aperta: q.aperta, topo, baixo, fios, batidas };
 }
 
 /** O que a queda diz ao som: onde a água bate no poço, a força (0..1) e se é coluna. */
@@ -113,9 +291,10 @@ export function vozDaQueda(t: TracoDaQueda): VozDaQueda | null {
   for (const b of t.batidas) {
     if (!b.noPoco) continue;
     forca = Math.max(forca, b.forca);
-    soma += b.forca;
-    x += b.x * b.forca;
-    z += b.z * b.forca;
+    const peso = b.forca * b.parte;
+    soma += peso;
+    x += b.x * peso;
+    z += b.z * peso;
   }
   const alto = clamp01((t.topo - t.baixo - VOZ_ALTO[0]) / (VOZ_ALTO[1] - VOZ_ALTO[0]));
   return soma > 0 ? { x: x / soma, z: z / soma, forca: forca * (VOZ_BAIXA + (1 - VOZ_BAIXA) * alto), coluna: t.aperta } : null;
@@ -140,58 +319,56 @@ export const LENCOL = 0, SOLEIRA = 1, ESPUMA = 2;
 export const CANAIS_GRAO = 8;
 /** Vértices ao longo e para fora em cada mancha de espuma. */
 const ESPUMA_LADO = 9, ESPUMA_FORA = 7;
-/** Largura (u) de cada tira da folha, e quantas no máximo. */
-const TIRA = 0.42;
-const TIRAS = 9;
-
 /** A malha e os grãos do traçado `t`. */
 export function malhaDaQueda(t: TracoDaQueda, semente: number): QuedaPronta {
   const pos: number[] = [], normal: number[] = [], dado: number[] = [], tipo: number[] = [], indices: number[] = [], graos: number[] = [];
   const { x: bx, z: bz, dx, dz, meia: w } = t.borda, lx = -dz, lz = dx, s0 = sal(S + 1, semente);
   let sorteios = 0;
   const acaso = (): number => hash2(Math.floor(bx * 8) + 131 * sorteios++, Math.floor(bz * 8), s0);
-  const grade = (linhas: number, colunas: number, vertice: (j: number, i: number) => void): void => {
+  const grade = (linhas: number, colunas: number, vertice: (j: number, i: number) => void, falta?: (j: number, i: number) => boolean): void => {
     const de = pos.length / 3;
     for (let j = 0; j < linhas; j++) for (let i = 0; i < colunas; i++) vertice(j, i);
     for (let j = 0; j + 1 < linhas; j++) for (let i = 0; i + 1 < colunas; i++) {
+      if (falta?.(j, i)) continue;
       const a = de + j * colunas + i, c = a + colunas;
       indices.push(a, a + 1, c, a + 1, c + 1, c);
     }
   };
-  const colunasDe = (meia: number): number => Math.max(3, Math.min(TIRAS, Math.ceil((2 * meia) / TIRA))) + 1;
-  // A lâmina fina sobre a soleira: emenda na água de cima e dobra na beira.
-  const beira = [[-0.7, 0], [-0.35, 0], [-0.05, 0.004], [0.2, 0.012], [0.5, 0.035], [LARGA, 0.1], [LARGA + 0.1, 0.2]], n0 = colunasDe(w), sal0 = 40 * acaso();
+  // A lâmina fina sobre a soleira: emenda na água de cima e dobra na quina da laje.
+  const beira = [-1.3, -0.8, -DOBRA_DE, -0.3, -0.12, 0, 0.1], n0 = t.labio.length, sal0 = 40 * acaso();
   grade(beira.length, n0, (j, i) => {
-    const [ao, desce] = beira[j], v = (i / (n0 - 1)) * 2 - 1, meia = w + 0.04;
-    pos.push(bx + dx * ao + lx * v * meia, t.topo + 0.03 - desce, bz + dz * ao + lz * v * meia);
-    normal.push(dx * desce * 3, 1, dz * desce * 3);
-    dado.push(v * meia + sal0, (ao - LARGA) / 1.25, meia * (1 - Math.abs(v)), 0);
+    const q = t.labio[i], ao = q.ao + beira[j], y = naDobra(ao, q, t.topo), cai = (2 * (t.topo + 0.03 - q.y) * Math.max(0, beira[j] / DOBRA_DE + 1)) / DOBRA_DE;
+    pos.push(bx + dx * ao + lx * q.lado, y, bz + dz * ao + lz * q.lado);
+    normal.push(dx * cai, 1, dz * cai);
+    dado.push(q.lado + sal0, beira[j] / 1.25, w + 0.04 - Math.abs(q.lado), 0);
     tipo.push(SOLEIRA, t.aperta ? 1 : 0, 1);
   });
   for (const f of t.fios) {
-    const n = colunasDe(f.pontos[0].meia), meia0 = f.pontos[0].meia, sal1 = 40 * acaso();
-    grade(f.pontos.length, n, (j, i) => {
-      const p = f.pontos[j], v = (i / (n - 1)) * 2 - 1;
-      pos.push(p.x + lx * v * p.meia, p.y, p.z + lz * v * p.meia);
+    const n = f.colunas.length, meia0 = f.colunas[0].pontos[0].meia, sal1 = 40 * acaso();
+    grade(f.colunas[0].pontos.length, n, (j, i) => {
+      const { v, pontos } = f.colunas[i], p = pontos[j];
+      pos.push(p.x, p.y, p.z);
       normal.push(p.nx, p.ny, p.nz);
-      dado.push(v * (0.6 * meia0 + 0.4 * p.meia) + sal1, p.t, p.meia * (1 - Math.abs(v)), p.cai);
+      dado.push(v * (0.6 * meia0 + 0.4 * p.meia) + sal1, p.t, p.beira, p.cai);
       tipo.push(LENCOL, f.volume, p.pedra);
-    });
+    }, (j, i) => f.rasgo[i][j] || f.rasgo[i][j + 1]);
   }
   for (const b of t.batidas) {
     const F = b.forca, alto = (b.noPoco ? 0.62 : 0.34) * F, meia = b.meia + (b.noPoco ? 0.7 : 0.15) * (0.4 + 0.6 * F), fora = (b.noPoco ? 1.9 : 0.7) * (0.4 + 0.6 * F), tras = 0.55 * (0.4 + 0.6 * F), sal2 = 40 * acaso();
-    if (b.meia > 0.28) grade(ESPUMA_FORA, ESPUMA_LADO, (j, i) => {
+    if (b.meia > 0.2) grade(ESPUMA_FORA, ESPUMA_LADO, (j, i) => {
       const a = (i / (ESPUMA_LADO - 1)) * 2 - 1, s = -tras + (j / (ESPUMA_FORA - 1)) * (tras + fora), r = s < 0 ? s / tras : s / fora, d = Math.hypot(a * Math.min(1, Math.abs(a) + 0.15), r);
-      pos.push(b.x + dx * s + lx * a * meia, b.y + 0.03, b.z + dz * s + lz * a * meia);
+      const x = b.x + dx * s + lx * a * meia, z = b.z + dz * s + lz * a * meia, pedra = b.noPoco ? b.y : pedraEm(x, z, semente, LONGE_DO_RELEVO).alto, fica = Math.abs(pedra - b.y) < 0.25;
+      pos.push(x, (fica ? pedra : b.y) + 0.03, z);
       normal.push(0.5 * dx * r + 0.4 * lx * a, 1, 0.5 * dz * r + 0.4 * lz * a);
-      dado.push(a * meia + sal2, s, Math.max(0, 1 - d * d), Math.max(0, 1 - d));
+      // A do degrau acaba na quina dele.
+      dado.push(a * meia + sal2, s, fica ? Math.max(0, 1 - d * d) : 0, fica ? Math.max(0, 1 - d) : 0);
       tipo.push(ESPUMA, alto, 0);
     });
-    for (let k = Math.round((b.noPoco ? 34 : 9) * F * (0.5 + 0.5 * b.meia)); k > 0; k--) {
+    for (let k = Math.round((b.noPoco ? 34 : 9) * F * 0.5 * (b.parte + b.meia)); k > 0; k--) {
       const v = (acaso() * 2 - 1) * b.meia, atras = 0.4 * acaso() - 0.1, sai = 0.5 + 1.6 * acaso(), giro = (acaso() - 0.5) * 2.4, c = Math.cos(giro), s = Math.sin(giro);
       graos.push(b.x + dx * atras + lx * v, b.y + 0.08, b.z + dz * atras + lz * v, acaso(), (dx * c - dz * s) * sai, (dz * c + dx * s) * sai, (1.3 + 2.5 * acaso()) * Math.sqrt(F), (0.035 + 0.06 * acaso() ** 2) * (0.6 + 0.4 * F));
     }
-    if (t.topo - t.baixo > 1.6 && b.noPoco) for (let k = Math.round(6 * F); k > 0; k--) {
+    if (t.topo - t.baixo > 1.6 && b.noPoco) for (let k = Math.round(6 * F * b.parte); k > 0; k--) {
       const v = (acaso() * 2 - 1) * (b.meia + 0.3), atras = 0.2 + 1.1 * acaso();
       graos.push(b.x + dx * atras + lx * v, b.y + 0.35, b.z + dz * atras + lz * v, acaso(), dx, dz, 0.24, -(0.8 + 0.7 * acaso()) * (0.4 + 0.6 * F));
     }

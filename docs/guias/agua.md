@@ -45,6 +45,8 @@ Arquivos: `sim/mapa/traco_queda.ts`, `quedas_view.ts`
 - **O declive** do rio não conta a queda vizinha.
 - **A parede:** vai da soleira ao poço em `PAREDE_ATE`; longe da água vira encosta (`naEncosta`), sem muro de lado a lado do vale.
 - **O traçado** (`tracoDaQueda`) é o dado de que o resto sai: a borda, os **fios** (de onde caem, por onde passam e onde quebram) e as **batidas** (degrau ou poço). Quem mudar o caminho da água muda só ele.
+  - Cada fio é uma folha feita de **colunas**, e cada coluna acha o próprio caminho na pedra: larga da quina da laje que está ali (`quina`), pousa no degrau só onde há degrau, dobra na quina dele e desvia do que é mais alto.
+  - Onde duas colunas se afastam mais que `ROMPE`, a pedra partiu a folha: nasce uma coluna rente de cada lado, a malha se abre entre elas e a água se desfia. A folha não passa por dentro da rocha.
   - A pequena cai inteira; a partir de `COM_DEGRAUS` de altura ela quebra em **degraus**, de número, altura e lado sorteados, que são topos de blocos da [rocha da queda](mundo.md#montanha).
   - Onde o rio passa apertado (`passaApertado`: estreito, numa queda de `APERTA_DE` u ou mais) ela é uma **coluna**: um fio só, grosso, com um véu por fora, entre duas rochas de cada lado da borda (o gargalo, em `blocosDaQueda`), sem degraus. Ali o rio não alarga na borda, só no poço.
 - **O desenho** (`QuedasView`): todas as quedas à vista numa malha de água e espuma e outra de gotas e névoa, duas chamadas ao todo. A malha vem pronta do Worker com o chunk; a junção só se refaz quando o conjunto à vista muda, e sem queda à vista nada se desenha nem se envia.
