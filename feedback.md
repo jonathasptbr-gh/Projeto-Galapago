@@ -2,8 +2,25 @@
 
 Caderno do chat de FEEDBACK. Só no ramo `claude/feedback`; nunca entra no `main`.
 Tipos: bug (quebra leitura ou função), retoque (gosto ou acabamento), ideia (coisa nova).
-Próximo número: F1.
+Próximo número: F6.
 
 ## Itens
 
-(nenhum ainda)
+### F1 · 2026-12-25 · ideia · montanha, trilhas · novo
+"Temos no mínimo 3 caminhos que levam até o topo [...] são os 3 contínuos lineares, sem ramificações e nenhum deles se cruza com outro. Gostaria que eles fossem mais emaranhados entre si, com opções de trilhas e não apenas uma espiral até o topo."
+Relacionado: rotas do bioma de montanha (M1–M11 do roadmap).
+
+### F2 · 2026-12-25 · ideia · montanha, o que há na subida · novo
+"Não há nada além do caminho até o topo: as trilhas que levam ao topo não são cortadas por rios (não preciso atravessar nenhum rio/lago/cachoeira), não tem platôs com mais elementos, vegetação ou lagos. [...] a subida até o topo não deve ser um caminho único na trilha, mas sim um mapa com elementos, mas com trilhas garantidas e minimamente demarcadas que chegue até o topo."
+Relacionado: M1–M11 (água de altitude, cachoeiras, flora alpina); R47 e R48 (água da montanha); LC5b (aspecto da trilha).
+
+### F3 · 2026-12-25 · retoque · pulo e queda em pedras e desníveis · novo
+"Precisamos revisar o sistema de descida de pedras e caídas. O caminho não deve permitir uma descida naturalmente no pulo automático, quando a queda será muito grande (como é hoje), mas se o jogador der um pulo de forma manual, se ignora a restrição e permite o pulo e caminho de queda, independente da altura."
+Entendido: o pulo automático não se joga de queda grande; o pulo manual pode, de qualquer altura.
+Relacionado: ES1 (escalada).
+
+### F4 · 2026-12-25 · retoque · água, respingos · novo
+"Precisamos revisar o formato dos respingos que saltam para cima ao se andar dentro d'água."
+
+### F5 · 2026-12-25 · retoque · som, andar na água · novo
+"Revisar também o som de andar na água, pois o som atual parece um som de passos, e não tanto um som de empurrando água, ou esbarrando na água continuamente. Talvez vale a pena juntar dois sons... Não sei dizer, apenas registre."
