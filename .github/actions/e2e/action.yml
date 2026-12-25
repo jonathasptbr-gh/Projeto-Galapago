@@ -56,9 +56,9 @@ runs:
       env:
         LISTA: ${{ inputs.lista }}
       run: |
-        node tools/e2e_partes.mjs "$LISTA" > "$RUNNER_TEMP/parte.txt"
+        nproc; lscpu | grep Model; free -g
         cd web
-        pnpm exec playwright test --test-list "$RUNNER_TEMP/parte.txt"
+        pnpm exec playwright test e2e/respingos_chuva.spec.mjs
     - name: Evidências do navegador em caso de falha
       if: failure()
       uses: actions/upload-artifact@v7

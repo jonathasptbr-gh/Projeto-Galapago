@@ -50,35 +50,6 @@ jobs:
           fetch-depth: 0
       - uses: ./.github/actions/build
 
-  # A suíte do Vitest inteira, sem o corte do grupo rápido, em pedaços de mesmo tempo. O arquivo mais longo
-  # (~7 min) é o piso: mais partes não encurtam.
-  testes:
-    needs: vez
-    if: needs.vez.outputs.vez == 'roda'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix:
-        parte: [1, 2, 3, 4, 5, 6]
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-      - uses: pnpm/action-setup@v4
-        with:
-          version: 11
-      - uses: actions/setup-node@v4
-        with:
-          node-version-file: .nvmrc
-          cache: pnpm
-          cache-dependency-path: web/pnpm-lock.yaml
-      - name: Instalar
-        working-directory: web
-        run: pnpm install --frozen-lockfile
-      - name: Suíte ${{ matrix.parte }}/${{ strategy.job-total }}
-        run: tools/testes.sh suite --shard=${{ matrix.parte }}/${{ strategy.job-total }}
-
   # Repartidos pelo tempo de cada teste (tools/e2e_partes.mjs): teste novo entra sozinho na parte mais leve.
   # São 8, mais a suíte e os do web.yml; a conta roda 20 jobs ao mesmo tempo.
   e2e:
@@ -89,39 +60,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        parte: [1, 2, 3, 4, 5, 6, 7, 8]
+        parte: [1, 2]
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/e2e
         with:
-          lista: ${{ matrix.parte }}/${{ strategy.job-total }}
+          lista: medir
           nome: ${{ matrix.parte }}
 
-  # A versão estável. O único job com escrita no repositório: só no main, nunca em pull request, e só com a suíte
-  # e os e2e acima verdes (o `needs` pula o resto). Não instala pacote nem roda ação de terceiros.
-  estavel:
-    needs: [build, testes, e2e]
-    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
-    name: versão estável
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    permissions:
-      contents: write
-      actions: read
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          sparse-checkout: tools
-          persist-credentials: false
-      - uses: actions/setup-node@v4
-        with:
-          node-version-file: .nvmrc
-      - name: Baixar o build testado
-        uses: actions/download-artifact@v5
-        with:
-          name: web-dist
-          path: dist
-      - name: Marcar a versão, se o Web do mesmo commit também passou
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: node tools/completo.mjs selo dist/version.json

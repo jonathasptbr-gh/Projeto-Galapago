@@ -93,7 +93,7 @@ const olhar = (instantes) => new Promise((pronto) => {
       if (!agua && !chuva) return d.apply(this, a);
       const [x, y, w, h] = g.getParameter(g.VIEWPORT), fundo = g.getParameter(g.COLOR_CLEAR_VALUE), mistura = g.isEnabled(g.BLEND);
       /** O alfa do que só este desenho pinta. */
-      const foto = () => {
+      const foto = () => { const t=performance.now(); try { return foto_(); } finally { console.log('T foto', agua?'agua':'chuva', w, h, a[1]??a[0], Math.round(performance.now()-t)); } }; const foto_ = () => {
         const px = new Uint8Array(w * h * 4);
         g.clearColor(0, 0, 0, 0);
         g.clear(g.COLOR_BUFFER_BIT);
@@ -193,16 +193,20 @@ function conferir(v) {
 }
 
 test('RESPINGOS DA CHUVA: cada gota onde a regra manda, só na água, e nada sem chuva', async ({ page }) => {
+  page.on('console', m=>m.text().startsWith('T ')&&console.log(m.text()));
   await semDesenho(page);
+  await page.addInitScript(()=>{const q=[];const f=(t)=>{q.push(t);if(q.length%20===0)console.log('T q',q.length,Math.round(q.at(-1)-q.at(-20)));requestAnimationFrame(f);};requestAnimationFrame(f);});
   await page.goto('/?ensaio=1&debug=1', { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => window.__GALAPAGO__?.mapaTestes?.(), null, { timeout: 300_000 });
+  let t0=Date.now(); const T=(n)=>{console.log('T',n,Date.now()-t0);t0=Date.now();};
   const quadro = async (clima) => {
+ T('antes');
     // A cópia da água leva alguns quadros: 60 sobram.
     await page.evaluate((l) => window.__GALAPAGO__.mapaTestes().visitar(l, 60), { ...lago, cena: { clima, mes: 1, hora: 14 } });
-    await desenhar(page, true);
+    T('visitar'); await desenhar(page, true); T('ligar');
     await page.evaluate(() => new Promise((r) => { requestAnimationFrame(() => requestAnimationFrame(r)); }));
-    const v = await page.evaluate(olhar, INSTANTES);
-    await desenhar(page, false);
+    T('2 rAF'); const v = await page.evaluate(olhar, INSTANTES);
+    T('olhar'); await desenhar(page, false); T('desligar');
     return v;
   };
   const chovendo = await quadro('tempestade'), r = conferir(chovendo);
