@@ -3,14 +3,14 @@ import { describe, expect, it } from 'vitest';
 import acoesJson from '../../dados/acoes.json';
 import terrenosJson from '../../dados/terrenos.json';
 import { Corpo, type Defs } from '../src/sim/corpo';
-import { type Colisor, colisoresDe, corridaContraArvore } from '../src/sim/contato';
+import { type Colisor, colisoresDe } from '../src/sim/contato';
 import { arvoreBatida } from '../src/sim/derrubar';
 import {
   BATIDA_VAGAS, type Batida, GLSL_SOPRO, SOPRO_VIDA_ARVORE, baterArvore, dadosDaBatida,
   empurraoDasParcelas, parcelasDaBatida, passoDasBatidas, soproEm,
 } from '../src/sim/sopro';
 import { soproBaixoNaPonta } from '../src/sim/sopro_baixo';
-import { type ObjetoMapa, type Terrenos, Mundo, SUPERFICIE } from '../src/sim/mundo';
+import { type ObjetoMapa, type Terrenos, Mundo } from '../src/sim/mundo';
 import { Rng } from '../src/sim/rng';
 import { type Vec2, v2 } from '../src/sim/vec';
 import { ventoVisivelEm } from '../src/sim/vento_visivel';
@@ -206,30 +206,19 @@ describe('B48 — a ligação no main: o esbarrão não cria sopro', () => {
     expect(r7).toContain('baterArvore(');
     expect(r7).not.toContain('soproBote');
     expect(r7).not.toContain('adicionarFonte');
-    // o botão de teste da versão
-    expect(readFileSync(new URL('../index.html', import.meta.url), 'utf8')).toContain('id="testeCorrerArvore">CORRER CONTRA ÁRVORE<');
   });
 });
 
-describe('B48 — CORRER CONTRA ÁRVORE (teste da versão)', () => {
-  it('acha a árvore perto com corredor livre e a corrida esbarra nela', () => {
+describe('B48 — a árvore da flora', () => {
+  it('a corrida esbarra no colisor dela, com uma pedra ao lado do caminho', () => {
     const m = mapa();
     const arv: Colisor = { tipo: 'arvore', a: v2(12 * PX, 4.5 * PX), b: v2(12 * PX, 4.5 * PX), raio: 0.3 * PX, altura: 99 };
-    const pedra: Colisor = { tipo: 'pedra', a: v2(8 * PX, 4.5 * PX), b: v2(8 * PX, 4.5 * PX), raio: 0.4 * PX, altura: 0.6 };
+    const pedra: Colisor = { tipo: 'pedra', a: v2(8 * PX, 7.5 * PX), b: v2(8 * PX, 7.5 * PX), raio: 0.4 * PX, altura: 0.6 };
     colisoresDe(m).definir('teste', [arv, pedra]);
     const c = corpo(v2(3 * PX, 4.5 * PX));
-    const r = corridaContraArvore(colisoresDe(m).lista(), c.pos, PX, (a, b) => m.caminhoLivre(a, b, SUPERFICIE), 7, 3);
-    expect(r).not.toBeNull();
-    expect(r!.arvore).toBe(arv);
-    // o corredor não passa pela pedra
-    expect(Math.hypot(r!.de.x - arv.a.x, r!.de.y - arv.a.y) / PX).toBeCloseTo(7);
-    c.pos = { ...r!.de };
-    const v = correr(m, c, r!.ate);
+    const v = correr(m, c, v2(15 * PX, 4.5 * PX));
     expect(v.eventos).toContain('esbarrao:arvore');
     expect(c.emRota()).toBe(false);
   });
 
-  it('sem árvore: null', () => {
-    expect(corridaContraArvore([], v2(0, 0), PX, () => true)).toBeNull();
-  });
 });

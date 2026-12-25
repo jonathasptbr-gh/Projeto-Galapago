@@ -48,12 +48,12 @@ Mede quanto cada etapa do desenho custa no aparelho, onde não há cronômetro d
 - **Blocos ABBA** (`INTERCALADO_PADRAO`): referência, etapa, etapa, referência… A etapa só se compara com as referências vizinhas, então a deriva do clock e o aquecimento caem igual dos dois lados.
 - **Programas prontos:** quadro só conta com todo programa da cena compilado (`programasProntos`); o que não fica pronto em `prontoMaxMs` é medido com aviso em `erros`.
 - **Restauração:** cada etapa devolve o seu desfazer e a base é conferida no fim. Fim, cancelar, fechar o painel, tocar outra opção, app no fundo, contexto perdido e erro passam pelo mesmo caminho.
-- **Ler o resultado:** a coluna **faixa** dá as diferenças bloco a bloco, sem a pior de cada ponta; cruzando o zero é **não conclusivo**, como diferença de até 0,05 ms. Etapa que desliga uma otimização e deixa o quadro mais lento diz quanto ela poupa.
+- **Ler o resultado:** a **faixa** dá as diferenças bloco a bloco, sem as piores de cada ponta (`aparaDaFaixa`: mais blocos, mais saem); cruzando o zero é **não conclusivo**, como diferença de até 0,05 ms. Etapa que desliga uma otimização e deixa o quadro mais lento diz quanto ela poupa.
 - **Sinal:** no registro, `dif_ms` é referência − etapa: positivo é o custo do que a etapa tira, negativo é o que a otimização desligada poupa. A tabela do painel mostra a diferença e a faixa com o sinal trocado (quanto o quadro muda).
 
 **Etapa nova:** `id`, rótulo e `aplicar`, que devolve o desfazer de tudo o que mexeu. Chave que ela troca entra em `CHAVES_OTIM`; categoria inteira se esconde por `categoriaDe`.
 Etapa que esconde flora ou a tira da sombra vai dentro de `semBlocos`: os blocos de sombra continuariam a projetá-la.
-O programa que ela muda compila no aquecimento. O e2e lê a lista do jogo: etapa nova não mexe nele.
+As `chao-sem-*` cortam o texto do shader pronto (`PARTES_DO_CHAO`; `ds17_etapas.test.ts` reprova o corte que sumiu dele). O programa que a etapa muda compila no aquecimento. O e2e lê a lista do jogo: etapa nova não mexe nele.
 
 Ficam de fora o passe final em si (tirá-lo quebra a imagem), a copa T3 contra a do estilo (troca de material) e a sombra de cada objeto (há por categoria).
 
@@ -73,7 +73,7 @@ Dados: `mapa_testes.json`
 - **GPU em rajada:** (5 desenhos seguidos − 1 desenho) / 4, metade refazendo a sombra (`redesenho_ms`). Vale a fração `sombra_refeita`, contada no jogo. Um desenho só é latência (`latencia_gpu_ms`): soma envio, sincronização e relógio baixo; é assim a `gpu_ms` do jogo comum.
 - **Trava** (`deAcordoComATela`): o potencial nunca fica abaixo do FPS da tela nem, onde ela caiu, acima de 60. Segurou 60 com medida mais de 10% pior, ou sem GPU: MEDIDA INCERTA, em cinza. `medido_fps` guarda o cru.
 - **Cores:** verde na meta do [contrato](../../AGENTS.md) (75 nos piores lugares, 90 no leve), vermelho abaixo de 66, amarelo no meio.
-- **Roteiro:** as estações, a corrida pela montanha, o TESTE DE GPU em 3 estações (etapas e ordem do JSON, até `gpu_teto_s`; as que sobram saem em `nao_medidas`) e a primeira estação de novo: o que o `medido_fps` perdeu é o **calor**. A primeira descansa `descanso_s` antes de medir.
+- **Roteiro:** as estações, a corrida pela montanha, o TESTE DE GPU em 5 estações (etapas e ordem do JSON, até o teto; as que sobram saem em `nao_medidas`) e a primeira estação de novo: o que o `medido_fps` perdeu é o **calor**. A primeira descansa `descanso_s` antes.
 - **Engasgo** na corrida é o quadro acima de 25 ms e de 1,6 vez a mediana; cada um vai para a troca de janela mais perto, com a parte do trabalho que mais pesou nele. Quando a maior parte do intervalo passa fora do laço, ele sai como desenho na GPU e navegador.
 - **Resultado:** tela na volta, da menor folga à maior: quem limita, CPU, GPU, FPS na tela, as 5 etapas mais caras, as não conclusivas, o calor e os engasgos. **COPIAR** (ou **BAIXAR**, em arquivo) leva tudo, com o registro do ensaio; VER O ÚLTIMO RESULTADO reabre enquanto a aba viver.
 - A tela fica acesa onde o navegador deixa, e o painel pede para tirar do carregador. Nenhum navegador diz se a economia de energia está ligada: `energia` traz o ritmo da tela (`tela_hz`). A vida fica protegida (`amparar`), o relógio a 1× e a câmera automática desligada.
@@ -87,7 +87,7 @@ Dados: `mapa_testes.json`
 - `medir` conta no navegador as chamadas, os triângulos e, com `--partes tela`, os fragmentos por pixel.
 - `comparar` põe o lote contra o `origin/main` nas estações: chamadas, triângulos, preparo e, com `--tela`, a sobreposição. Rode antes de publicar o que muda a imagem ou o mundo.
 - O `peso` da varredura só ordena lugares: não é tempo, e não conta chamada. O `esperado` sai do `medir`.
-- Etapa do TESTE DE GPU que entra na lista passa por `mapa_testes_etapas.spec.mjs`: o quadro tem de mudar com ela e voltar idêntico. Que ela tira só o que o rótulo diz, o teste não prova.
+- Etapa do TESTE DE GPU que entra na lista passa por `mapa_testes_etapas.spec.mjs`: o quadro tem de mudar com ela (ou fazer menos chamadas) e voltar idêntico. Que ela tira só o que o rótulo diz, o teste não prova. Na estação leve, onde o ruído ganha, `blocos` pede mais blocos.
 - O contraste da criatura é cor pintada no material dela, sem passe próprio: a etapa `lobo` o mede junto.
 - Preferência nova que mude o quadro precisa cair no padrão dentro do ensaio: o teste `testes_versao` acusa leitura fora da lista.
 
@@ -121,16 +121,16 @@ Os botões de **TESTES DA VERSÃO** são os de `TESTES_LIGA_DESLIGA` ([`testes_v
 
 ## Teleporte
 
-Arquivos: `sim/lugar_a_vista.ts`, `procura_lugar.ts`
+Arquivos: `procura_lugar.ts`, `sim/saida_a_pe.ts`, `sim/mapa/lugares_bioma.ts`
 
 Seção própria do ⚙, que não guarda nada. Os botões são os de `lugaresBox` e `momentosBox` em [`index.html`](../../web/index.html).
 
-- **LUGARES** põe o animal ao lado do que se quer ver: pedra, tronco ou peixe no rio, corredeira, nado, caída, ponte, moita, bichos, salgueiro, árvore com frutos, mata, beira de rio, lago, pântano, vitórias-régias, poça no gramado. O rótulo diz o achado e a distância, ou que não há.
-- Procura na janela montada. Sem o lugar nela, `ProcuraLugar` leva o animal ao próximo ponto em que a regra do mapa diz que pode haver um, espera a janela chegar e tenta de novo, até 8 vezes; o rótulo diz PROCURANDO.
-- Se não acha, ele volta e o botão avisa. Outro botão do TELEPORTE, um traço do jogador ou a morte encerram a busca.
-- **MONTANHA** alterna o pé do paredão gigante, a borda, o cume, a rampa, a nascente, a cachoeira, o lago, os três casos de margem e uma travessia de pedras.
+- **LUGARES** tem um botão por bioma ou região (`BIOMAS_DO_TELEPORTE`). Cada toque leva a **outro** lugar dele, com o candidato a `OUTRO_LUGAR` u ou mais dos já visitados; vistos todos, começa outra volta. A **MONTANHA** alterna pé, encosta, trilha e cume, e repete o mais antigo da parte que acabou.
+- **O candidato** (`candidatoDoBioma`) sai só da regra do mapa, num Worker, sem ler a rocha: o ponto do bioma mais perto dela. O rótulo diz PROCURANDO.
+- **O ponto exato** (`pontoLivre`) sai do chão pronto: ela vai para lá atrás da tela de espera e, com a janela montada, um `Corpo` à parte ensaia sair dali a pé (`andaLivre`): rumos abertos em volta e `TRECHO_LIVRE` u de caminho, no seco e fora de pedra, tronco e planta.
+- Lugar sem ponto bom é descartado, até `TENTATIVAS`; sem nenhum, ela volta para onde estava e o botão avisa. Durante a ida, o save guarda o ponto de partida. A morte encerra a busca. Teste `tl1_teleporte.test.ts`, em várias sementes.
 - **MOMENTOS** dispara um instante: noite com vagalumes, primavera florida, meio da virada da estação, rajada forte, sopro do pulo, todos os sons em sequência.
-- Lugar novo usa regra (o mais perto que cumpre), não coordenada: o que o nome promete aparece na tela no giro de agora e no zoom de partida (`aVista`; mata e lago voltam a ele), ela fica no seco e fora de pedra e tronco (`chaoLivre`). Sem lugar assim, chama `procuraLugar.alem`, nunca só avisa.
+- Bioma novo ganha um botão e uma regra em `ehDoBioma`, nunca uma coordenada nem o ponto de um teste.
 
 ## Censo de visibilidade
 

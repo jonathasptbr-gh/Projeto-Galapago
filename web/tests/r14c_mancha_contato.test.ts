@@ -4,7 +4,7 @@ import superficieJson from '../../dados/superficie.json';
 import type { ItemFlora } from '../src/sim/flora_plano';
 import {
   ABRIGA, MANCHA_CONTATO, MANCHA_PADRAO, PASSO_SOMBRA_MOITA, RAIO_PLANTA,
-  abrigoDePlantasEm, abrigoMaisPerto, manchaComSol, moitasDaBeira, plantasDeAbrigo, sombraDasMoitas,
+  abrigoDePlantasEm, manchaComSol, moitasDaBeira, plantasDeAbrigo, sombraDasMoitas,
 } from '../src/sim/mapa/mancha_contato';
 import { BEIRA_COLUNAS, CARTAO_ARBUSTO, CARTAO_ARBUSTO_FLOR, cartoesDaBeira, COPA_DEITADA_V, type PlantaBeira } from '../src/sim/mapa/beira_plantas';
 import { instanciarGrama, prepararCamposGrama } from '../src/sim/grama_lote';
@@ -67,8 +67,6 @@ describe('R14: o abrigo vem da planta', () => {
     expect(abrigoDePlantasEm(plantas, 10.8, 0)).toBe(1);
     expect(abrigoDePlantasEm(plantas, 30, 0)).toBe(0);
     expect(abrigoDePlantasEm(plantas, 0.2, 0)).toBeGreaterThanOrEqual(0.5);
-    expect(abrigoMaisPerto(plantas, 8, 1, 30)?.especie).toBe('amora');
-    expect(abrigoMaisPerto(plantas, 50, 0, 5)).toBeNull();
   });
 });
 

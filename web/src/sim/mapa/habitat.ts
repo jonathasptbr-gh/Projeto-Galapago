@@ -66,8 +66,8 @@ export function pesosHabitat(
 }
 
 /**
- * Bioma dominante da célula `(x, z)`, sem olhar a água fixa (a célula seca).
- * @soTeste o bioma de uma célula sem gerar o chunk, para conferir a distribuição.
+ * Bioma dominante da célula `(x, z)`, sem olhar a água fixa (a célula seca),
+ * sem gerar o chunk.
  */
 export function biomaDaCelula(x: number, z: number, semente: number = SEMENTE_MUNDO): Bioma {
   return rotuloBioma(pesosHabitat(x, z, undefined, undefined, undefined, undefined, semente));

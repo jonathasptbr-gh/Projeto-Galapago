@@ -47,9 +47,7 @@ describe('testes da versão (⚙ MEDIÇÃO E TESTES)', () => {
     expect(teleporte).toContain('<summary>TELEPORTE</summary>');
     const ids = (trecho: string): string[] => [...trecho.matchAll(/<button id="(\w+)"/g)].map((m) => m[1]);
     expect(ids(corte('id="lugaresBox"', 'id="momentosBox"'))).toEqual([
-      'testeRioPedra', 'testeTroncoAgua', 'testePedraMeia', 'testePedraSubmersa', 'testeNadaRio', 'testeCorredeira', 'testeNadaLago', 'testeCaidaRecente', 'testeCaidaAntiga',
-      'testePonte', 'testeLevarMoita', 'testeMoitaBeira', 'testeAguaPeixes', 'testePeixeRio', 'testeSapoLama', 'testeLevarBichos', 'testeBorboletas', 'testeEsquilo', 'testeCorrerArvore', 'testeSalgueiro', 'testeArvoreFrutos',
-      'testeGramaAlta', 'testeMeioMata', 'testeBeiraMata', 'testeLagoArvores', 'testeRiachoLago', 'testePantano', 'testeVitoriaRegia', 'testePocaGramado', 'testePeMontanha', 'testeFormacoes', 'testeColina', 'testeBarranco', 'testeRavina', 'testeSerra', 'testeMataLugares', 'testeLaminaBeira',
+      'ir_campo', 'ir_mata', 'ir_serra', 'ir_montanha', 'ir_pantano', 'ir_rio', 'ir_lago', 'ir_colina', 'ir_ravina',
     ]);
     expect(ids(corte('id="momentosBox"', '<details class="grupo" id="grupoMedicao">'))).toEqual([
       'testeNoiteVagalumes', 'testePrimavera', 'testeVirada', 'testeRajada', 'testeSoproPulo', 'testeSons',

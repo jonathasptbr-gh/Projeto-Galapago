@@ -57,8 +57,8 @@ export interface TemposEnsaio {
   medir_quadros: number;
 }
 
-/** O TESTE DE GPU numa estação: as etapas, na ordem, até `teto_s`. */
-export interface GpuEnsaio { estacao: string; etapas: string[] }
+/** O TESTE DE GPU numa estação: as etapas, na ordem, até `teto_s` (sem ele, o `gpu_teto_s` da versão), em `blocos` ABBA (sem ele, os do teste). */
+export interface GpuEnsaio { estacao: string; etapas: string[]; teto_s?: number; blocos?: number }
 
 export type Versao = 'completo' | 'rapido' | 'curto';
 
@@ -90,7 +90,7 @@ export interface ConfigMapaTestes {
 export type PassoMapa =
   | { tipo: 'estacao'; estacao: EstacaoEnsaio; tempos: TemposEnsaio; repete?: boolean }
   | { tipo: 'corrida'; corrida: CorridaEnsaio; tempos: TemposEnsaio }
-  | { tipo: 'gpu'; estacao: EstacaoEnsaio; tempos: TemposEnsaio; etapas: string[]; teto_s: number };
+  | { tipo: 'gpu'; estacao: EstacaoEnsaio; tempos: TemposEnsaio; etapas: string[]; teto_s: number; blocos?: number | undefined };
 
 /** Confere os dados (erro com o motivo: o botão não abre um roteiro quebrado). */
 export function validarConfig(cfg: ConfigMapaTestes): string[] {
@@ -106,6 +106,8 @@ export function validarConfig(cfg: ConfigMapaTestes): string[] {
     if (!v.estacoes.length) erros.push(`${nome} sem estações`);
     for (const id of [...v.estacoes, ...v.gpu.map((g) => g.estacao)]) if (!ids.has(id)) erros.push(`${nome}: ${id}`);
     for (const g of v.gpu) if (!g.etapas.length || new Set(g.etapas).size !== g.etapas.length) erros.push(`${nome}: etapas de ${g.estacao}`);
+    // ABBA inteiro: com a sobra, a referência e a etapa ficariam em lados diferentes da deriva.
+    for (const g of v.gpu) if (g.blocos !== undefined && (g.blocos < 4 || g.blocos % 4)) erros.push(`${nome}: blocos de ${g.estacao}`);
   }
   return erros;
 }
@@ -122,7 +124,7 @@ export function montarRoteiro(cfg: ConfigMapaTestes, versao: Versao): PassoMapa[
   return [
     ...v.estacoes.map((id, i): PassoMapa => ({ tipo: 'estacao', estacao: estacao(id), tempos: i ? tempos : { ...tempos, aquecer_s: tempos.aquecer_s + (v.descanso_s ?? 0) } })),
     ...(v.corrida ? [{ tipo: 'corrida', corrida, tempos } as const] : []),
-    ...v.gpu.map((g): PassoMapa => ({ tipo: 'gpu', estacao: estacao(g.estacao), tempos, etapas: g.etapas, teto_s: v.gpu_teto_s })),
+    ...v.gpu.map((g): PassoMapa => ({ tipo: 'gpu', estacao: estacao(g.estacao), tempos, etapas: g.etapas, teto_s: g.teto_s ?? v.gpu_teto_s, blocos: g.blocos })),
     { tipo: 'estacao', estacao: estacao(v.estacoes[0]), tempos, repete: true },
   ];
 }
@@ -200,6 +202,8 @@ export function doPiorAoMelhor<T extends { quadro: ResumoMapa | null; potencial:
 /** Etapas que são pedaço de outra: fora da lista do que mais custa quando a outra foi medida na mesma estação. */
 export const PARTE_DE: Readonly<Record<string, string>> = {
   'agua-luz': 'agua', 'agua-sem-pocas': 'agua', 'agua-reflexo-ceu': 'agua', 'agua-contato': 'agua', 'agua-movimento': 'agua',
+  'agua-sem-refracao': 'agua', 'agua-copia': 'agua', 'chao-sem-musgo': 'chao', 'chao-sem-neve': 'chao', 'chao-sem-lama': 'chao', 'chao-sem-folhas': 'chao', 'chao-sem-pedra': 'chao', 'chao-sem-beira': 'chao',
+  'vis-grama-recorte': 'grama', 'vis-sombra-sem-plantas': 'sombra',
   formacoes: 'rochas', 'sub-bosque-fl1': 'plantas', 'copas-fora-da-sombra': 'copas',
 };
 /** Etapas que não tiram um pedaço da cena (trocam a câmera): fora da mesma lista. */

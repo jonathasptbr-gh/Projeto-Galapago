@@ -201,7 +201,7 @@ Há dois tipos, sorteados pela célula (`caidaRecente`, `proporcao_recente`). A 
 
 **Quantas:** `caidas.json` tem a chance no chão, a do rio e a **ponte como raridade**: a caída que deitaria sobre água ou vala só fica numa parte das vezes (`ponteFica`).
 
-**Conferir:** ⚙ › TELEPORTE › LUGARES › **LEVAR À CAÍDA RECENTE**, **ANTIGA** ou **À PONTE**. Sem nenhuma na janela, a busca segue sozinha para as janelas do candidato provável (`caidaProvavel`).
+**Conferir:** ⚙ › TELEPORTE › LUGARES › **MATA**, entre os troncos caídos.
 
 **Armadilhas:**
 
@@ -211,7 +211,7 @@ Há dois tipos, sorteados pela célula (`caidaRecente`, `proporcao_recente`). A 
 
 ## Chão da mata
 
-Arquivos: `sim/chao_mata.ts`, `sim/mapa/lugares_mata.ts`, `nervura_view.ts`
+Arquivos: `sim/chao_mata.ts`, `nervura_view.ts`
 
 Por cima do sub-bosque comum entra uma **camada a mais**, só com plantas que já existem, para a mata não parecer árvores num campo.
 
@@ -227,7 +227,7 @@ Por cima do sub-bosque comum entra uma **camada a mais**, só com plantas que j�
 
 **Custo do 2× sobre o 1×**, por chunk (o teste o imprime): na flora, ~8 plantas, +4 % de triângulos e ~2 chamadas, contando a da sombra. À parte, ~14 moitas, que são ~110 cartões da grama, os mesmos na sombra. Beira e rasteira não entram na conta. Etapa `sub-bosque-fl1` do [TESTE DE GPU](medicao.md#teste-de-gpu).
 
-**Conferir:** TELEPORTE › LUGARES › **LEVAR AO MEIO DA MATA** e **LEVAR À BEIRA DE RIO NA MATA**. `fl1_chao_mata.test.ts` prova que o 1× é idêntico ao chão sem a camada; `fl1c_moita_mata.test.ts`, as touceiras.
+**Conferir:** TELEPORTE › LUGARES › **MATA**. `fl1_chao_mata.test.ts` prova que o 1× é idêntico ao chão sem a camada; `fl1c_moita_mata.test.ts`, as touceiras.
 
 **Samambaia e folha larga em grupos rígidos:** a malha traz o grupo de cada triângulo e o pivô (`aFronde`), e a [passagem](clima.md#passagem-na-vegetação) gira o grupo inteiro. Malha sem grupos leva zeros e dobra vértice a vértice.
 

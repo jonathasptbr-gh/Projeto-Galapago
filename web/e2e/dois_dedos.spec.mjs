@@ -164,7 +164,6 @@ test('com o dedo da câmera na tela, o outro desenha de novo; parado no fim do t
 // B71: ela bate na árvore com o dedo ainda desenhando. O traço em curso não
 // a põe de novo a andar; o toque novo, sim.
 test('a batida na árvore encerra o traço em curso; um traço novo a leva', async ({ page }) => {
-  await page.evaluate(() => document.getElementById('testeCorrerArvore').click());
   await toque('touchStart', [[150, 560, 1]]);
   for (let k = 1; k <= 5; k++) await toque('touchMove', [[150 + k * 12, 560 - k * 10, 1]]);
   await expect.poll(() => page.evaluate(() => window.__GALAPAGO__.corpo.traco.length >= 2)).toBe(true);

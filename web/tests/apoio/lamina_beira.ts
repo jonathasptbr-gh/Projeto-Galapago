@@ -1,14 +1,14 @@
 /**
  * B60: onde a água do rio fica mais alta que a terra encostada nela. É a
- * medida da opção MARGEM FIRME e o lugar a que o TELEPORTE leva para compará-la.
+ * medida da opção MARGEM FIRME e o lugar em que os testes a comparam.
  * Puro em `(semente, área)`.
  */
-import { alturaJogoEm, inclinacaoJogoEm } from './altura_jogo';
-import { baciasDescritasNaArea } from './hidrografia';
-import { MANSO } from './lugares_montanha';
-import { OUTRO } from './lugares_relevo';
-import { aguaFixaEm, baseJogo } from './relevo';
-import { MARGEM_FIRME } from './relevo_opcao';
+import { alturaJogoEm, inclinacaoJogoEm } from '../../src/sim/mapa/altura_jogo';
+import { baciasDescritasNaArea } from '../../src/sim/mapa/hidrografia';
+import { MANSO } from '../../src/sim/mapa/lugares_montanha';
+import { OUTRO } from '../../src/sim/mapa/lugares_relevo';
+import { aguaFixaEm, baseJogo } from '../../src/sim/mapa/relevo';
+import { MARGEM_FIRME } from '../../src/sim/mapa/relevo_opcao';
 
 export interface PontoDaBeira {
   /** A linha d'água, e o rumo dela para a terra (unitário). */

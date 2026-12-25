@@ -254,7 +254,7 @@ describe('LC2: no lote que a cena desenha', () => {
   });
 });
 
-describe('LC2: o TELEPORTE da serra', () => {
+describe('LC2: as paradas da serra', () => {
   it.each(SEMENTES)('semente %i: as quatro paradas existem, no seco, com e sem o RELEVO NOVO', (s) => {
     for (const novo of [false, true]) {
       RELEVO_NOVO.ligada = novo;
