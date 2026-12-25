@@ -46,12 +46,13 @@ Arquivos: `sim/mapa/traco_queda.ts`, `quedas_view.ts`
 - **A parede:** vai da soleira ao poço em `PAREDE_ATE`; longe da água vira encosta (`naEncosta`), sem muro de lado a lado do vale.
 - **O traçado** (`tracoDaQueda`) é o dado de que o resto sai: a borda, os **fios** (de onde caem, por onde passam e onde quebram) e as **batidas** (degrau ou poço). Quem mudar o caminho da água muda só ele.
   - A pequena cai inteira; a partir de `COM_DEGRAUS` de altura ela quebra em **degraus**, de número, altura e lado sorteados, que são topos de blocos da [rocha da queda](mundo.md#montanha).
+  - Onde o rio passa apertado (`passaApertado`: estreito, numa queda de `APERTA_DE` u ou mais) ela é uma **coluna**: um fio só, grosso, com um véu por fora, entre duas rochas de cada lado da borda (o gargalo, em `blocosDaQueda`), sem degraus. Ali o rio não alarga na borda, só no poço.
 - **O desenho** (`QuedasView`): todas as quedas à vista numa malha de água e espuma e outra de gotas e névoa, duas chamadas ao todo. A malha vem pronta do Worker com o chunk; a junção só se refaz quando o conjunto à vista muda, e sem queda à vista nada se desenha nem se envia.
 - **A lâmina** é cortada na borda (`cortesNoChunk`): não há água esticada pela parede.
 - **Plantas:** nada boia nem cria raiz onde a queda puxa a água nem onde ela bate (`naAguaBrava`).
 - **O corpo:** a pé, a borda a segura. Pulando da borda ela **mergulha** (`Corpo.mergulho`): o bote se estica até a água funda do poço (`pocoAdiante`), cai o tempo da altura, de qualquer altura, e ela nada e sai pela margem.
 
-**Conferir:** ⚙ › TELEPORTE › **CACHOEIRA** (uma média por toque); testes `r48_queda.test.ts`, `r48_mergulho.test.ts` e `r48_quedas_view.test.ts`, e e2e `cachoeira.spec.mjs`.
+**Conferir:** ⚙ › TELEPORTE › **CACHOEIRA** (um toque, a média em degraus; o seguinte, a coluna); testes `r48_queda.test.ts`, `r48_mergulho.test.ts` e `r48_quedas_view.test.ts`, e e2e `cachoeira.spec.mjs`.
 
 ### Lagos, delta e lagoas
 

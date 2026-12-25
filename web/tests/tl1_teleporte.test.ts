@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { inicioDoMundo } from '../src/sim/mapa/inicio';
 import { BIOMAS_DO_TELEPORTE, OUTRO_LUGAR, PARTES_DA_MONTANHA, candidatoDoBioma, ehDoBioma, type BiomaDoTeleporte, type LugarDoBioma } from '../src/sim/mapa/lugares_bioma';
+import { cachoeirasNaArea } from '../src/sim/mapa/cachoeiras';
+import { primeiraMontanha } from '../src/sim/mapa/montanha';
 import { aguaFixaEm } from '../src/sim/mapa/relevo';
 import { colisoresDe, type Colisor } from '../src/sim/contato';
 import { pontoLivre, type PontoXZ } from '../src/sim/saida_a_pe';
@@ -50,6 +52,17 @@ describe('TL1 — cada toque, outro lugar do bioma, de onde ela anda', () => {
   it.each([42, 7, 2024])('corredeira, semente %i', (semente) => confere(toques('corredeira', semente, 2), semente, 2), 60_000);
 
   it.each([42, 7])('cachoeira, semente %i', (semente) => confere(toques('cachoeira', semente, 2), semente, 2), 60_000);
+
+  it.each([42, 7, 2])('cachoeira, semente %i: um toque leva à de degraus, ou à mais alta que não é coluna, e o outro à coluna', (semente) => {
+    const m = primeiraMontanha(semente), coluna = (vez: number): boolean => {
+      const l = candidatoDoBioma('cachoeira', semente, m, [], vez)!, b = l.mira!;
+      const q = cachoeirasNaArea(b.x - 1, b.z - 1, b.x + 1, b.z + 1, semente).find((c) => c.linha[0][0] === b.x && c.linha[0][1] === b.z)!;
+      if (q.aperta) expect(q.alto).toBeGreaterThanOrEqual(3);
+      return q.aperta;
+    };
+    expect(coluna(0)).toBe(false);
+    expect(coluna(1)).toBe(true);
+  }, 60_000);
 
   // Os cumes são poucos: acabados, volta o mais antigo, e a parte nunca some da rotação.
   it.each([11, 99, 42])('montanha, semente %i: em 20 toques as quatro partes seguem em ordem, sempre longe de onde ela está', (semente) => {

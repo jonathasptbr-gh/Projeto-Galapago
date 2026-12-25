@@ -470,6 +470,11 @@ const CACHOEIRA_LONGE = 3;
 /** O trecho plano (pontos de 2 u) que separa sempre duas quedas: coladas, elas somariam uma só, de até 30 u. */
 const POCO_MENOR = 1;
 const QUEDA_MEIA: readonly [number, number] = [0.9, 2.2];
+/** R48: a queda (u) a partir da qual o rio estreito passa apertado entre as rochas, e a menor e a maior meia largura (u) da água ali. */
+const APERTA_DE = 2;
+const APERTADO: readonly [number, number] = [0.62, 0.85];
+/** R48: a água de meia largura `meia` (u) que cai `alto` u passa apertada, e a queda é uma coluna? Lida por quem alarga o rio, pelas pedras e pelo traçado. */
+export const passaApertado = (meia: number, alto: number): boolean => alto >= APERTA_DE && meia < APERTADO[1];
 /** A fração do segmento de 2 u em que a água larga a borda: antes dela o nível é o de cima; depois, o do poço. */
 export const BORDA_DA_QUEDA = 0.1;
 /** O poço ao pé: o que (u) ele afunda além do leito na queda de 0 u, o que cada unidade de altura soma e o teto; até onde (u da borda) é fundo e onde acaba, com o que cada unidade soma. */
@@ -1443,11 +1448,12 @@ function cachoeirasDoRio(
     // A prumo: o desnível inteiro cai num segmento só, e o resto do trecho é o poço.
     for (let k = p; k <= e; k++) niveis[k] = niveis[e];
     queda[p - 1] = h;
-    // A borda, a cortina e o poço ao pé são mais largos que o rio dali.
+    // A borda, a cortina e o poço ao pé são mais largos que o rio dali; onde ele passa apertado, só o poço.
+    const aperta = passaApertado(raios[p - 1] * AGUA_NO_RAIO, h);
     const meia = Math.min(QUEDA_MEIA[1], QUEDA_MEIA[0] + 0.12 * h) / AGUA_NO_RAIO;
     const fim = p + 2 + Math.floor(h / 6);
     for (let k = Math.max(1, p - 2); k <= Math.min(n, fim); k++) {
-      if (lago[k] === 0) raios[k] = Math.max(raios[k], meia * (k === p - 2 || k === fim ? 0.75 : k >= p ? 1.25 : 1));
+      if (lago[k] === 0) raios[k] = Math.max(raios[k], aperta && k < p ? APERTADO[0] / AGUA_NO_RAIO : meia * (k === p - 2 || k === fim ? 0.75 : k >= p ? 1.25 : 1));
     }
   };
   // A nascente brota ao pé do degrau dela, não no meio da parede.

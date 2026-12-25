@@ -13,7 +13,7 @@ import type { Bloco } from './montanha_pedra';
 import { hash2 } from './ruido';
 
 /** O que se lê de uma cachoeira (`cachoeiras.Cachoeira`). */
-export interface Queda { linha: ReadonlyArray<readonly [number, number]>; meia: readonly number[]; alto: number; topo: number }
+export interface Queda { linha: ReadonlyArray<readonly [number, number]>; meia: readonly number[]; alto: number; topo: number; aperta: boolean }
 /** O lugar dela: o chão sem blocos, o nível da água no ponto (`null` no seco) e a distância (u) à travessia de pedras. */
 export interface LugarDaQueda {
   chao(x: number, z: number): number;
@@ -41,12 +41,15 @@ const DEGRAU_SAI: readonly [number, number] = [1.45, 3];
 /** A altura (u) de queda por ombro de cada lado, e o maior número deles. */
 const POR_OMBRO = 1.9;
 const OMBROS = 6;
+/** O gargalo da coluna: até onde (u da borda) vai cada rocha, para cima e para baixo do rio, e quanto (u) o alto dela passa da água. */
+const GARGALO_AO: readonly [number, number] = [-1.6, 0.9];
+const GARGALO_SOBE: readonly [number, number] = [0.25, 0.75];
 
 /** Um degrau de pedra dentro da queda: de `atras` a `frente` (u da borda), de `lado0` a `lado1` (u do eixo), com o alto `desce` u abaixo do nível de cima. */
 export interface Degrau { atras: number; frente: number; lado0: number; lado1: number; desce: number }
-/** Os degraus de uma queda média, do mais alto ao mais baixo, ora de um lado, ora do outro; a pequena cai inteira. */
+/** Os degraus de uma queda média, do mais alto ao mais baixo, ora de um lado, ora do outro; a pequena e a coluna caem inteiras. */
 export function degrausDaQueda(q: Queda, semente: number): Degrau[] {
-  if (q.alto < COM_DEGRAUS) return [];
+  if (q.alto < COM_DEGRAUS || q.aperta) return [];
   const [x, z] = q.linha[0], s = sal(S + 1, semente), h = (k: number): number => hash2(Math.floor(x * 8) + 131 * k, Math.floor(z * 8), s);
   const n = Math.max(DEGRAUS[0], Math.min(DEGRAUS[1], Math.round(q.alto / POR_DEGRAU - 0.4 + 0.8 * h(0)))), w = q.meia[0], comeca = h(1) < 0.5 ? -1 : 1;
   return Array.from({ length: n }, (_, k) => {
@@ -151,6 +154,17 @@ export function blocosDaQueda(q: Queda, onde: LugarDaQueda, semente: number): Bl
     const gira = 0.35 + 0.5 * h(), dx = p.c * Math.cos(gira) + e * p.s * Math.sin(gira), dz = p.s * Math.cos(gira) - e * p.c * Math.sin(gira), solo = onde.chao(p.x, p.z);
     const y = Math.max(Math.min(q.topo - q.alto * t, solo + 2.6) + sobe, solo + 0.3 * r), largo = r * (0.85 + 0.3 * h());
     ponha(h() < 0.6 ? 'coluna' : 'bloco', r > 0.9 ? 2 : 1, { x: p.x, y, z: p.z, dx, dz, deita: 0.02, tomba: 0.14 * (h() - 0.5), largo, fundo: r, alto: r, desce: y - fundo(p.x, p.z, 1.2 * r) + 0.4 }, 0.5 * (1 + MOLHADA));
+  }
+
+  // O gargalo: duas rochas de cada lado da borda, a de dentro na beira do rio, que passa apertada entre elas.
+  if (q.aperta) for (const e of [-1, 1]) {
+    let de = q.meia[0] + 0.03;
+    for (let k = 0; k < 2; k++) {
+      const largo = 0.45 + 0.2 * h(), frente = GARGALO_AO[1] - 0.25 * h(), atras = GARGALO_AO[0] + 0.3 * h(), p = em((atras + frente) / 2, e * (de + largo));
+      const y = q.topo + GARGALO_SOBE[0] + (GARGALO_SOBE[1] - GARGALO_SOBE[0]) * h(), pe = em(frente, e * (de + largo));
+      ponha('bloco', 1, { x: p.x, y, z: p.z, dx: p.c, dz: p.s, deita: 0.04 * h(), tomba: 0.08 * (h() - 0.5), largo, fundo: (frente - atras) / 2, alto: 0.7, desce: Math.max(0.6, y - Math.min(baixo - 0.3, fundo(pe.x, pe.z, 0.5)) + 0.3) }, 0.5 * (1 + MOLHADA));
+      de += 2 * largo - 0.1;
+    }
   }
 
   // O poço: o que já caiu, junto das margens.

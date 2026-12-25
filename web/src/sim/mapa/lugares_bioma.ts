@@ -89,21 +89,24 @@ function noPeDaCachoeira(x: number, z: number, semente: number): boolean {
   });
 }
 
-/** A cachoeira média mais perto de `de` entre as não vistas; vistas todas, a visitada há mais tempo. Sem média longe dela, a mais alta das outras. */
-function daCachoeira(semente: number, de: PontoXZ, vistos: readonly PontoXZ[]): LugarDoBioma | null {
+/** A coluna (u) que o TELEPORTE procura primeiro: na mais baixa mal se vê o fio. */
+const COLUNA_BOA = 3;
+
+/** Uma vez a cachoeira média em degraus, outra a coluna (`vez` ímpar): a mais perto de `de` entre as não vistas; vistas todas, a visitada há mais tempo. Sem nenhuma longe dela, a mais alta das outras. */
+function daCachoeira(semente: number, de: PontoXZ, vistos: readonly PontoXZ[], vez: number): LugarDoBioma | null {
   const m = primeiraMontanha(semente), R = RAIO_MACICO;
   const todas = cachoeirasNaArea(m.x - R, m.z - R, m.x + R, m.z + R, semente).sort((a, b) => b.alto - a.alto);
   let melhor: { lugar: LugarDoBioma; media: boolean } | null = null, quando = Infinity, dm = Infinity;
   for (const media of [true, false]) for (const q of todas) {
     if (!media && melhor?.media) break;
-    if (media ? q.alto < CACHOEIRA_MEDIA[0] || q.alto > CACHOEIRA_MEDIA[1] : q.alto < CACHOEIRA_RESERVA) continue;
+    if (q.alto < CACHOEIRA_RESERVA || (vez % 2 ? !q.aperta || (media && q.alto < COLUNA_BOA) : q.aperta || (media && (q.alto < CACHOEIRA_MEDIA[0] || q.alto > CACHOEIRA_MEDIA[1])))) continue;
     const [bx, bz] = q.linha[0], [px, pz] = pontaDaQueda(q), l = Math.hypot(px - bx, pz - bz) || 1;
     const p = { x: px + (OLHA_DE * (px - bx)) / l, z: pz + (OLHA_DE * (pz - bz)) / l };
     if (!longe(p, [de])) continue;
     const visto = vistos.reduce((ultimo, v, i) => (longe(p, [v]) ? ultimo : i), -1), d = media ? Math.hypot(p.x - de.x, p.z - de.z) : -q.alto;
     if (visto < quando || (visto === quando && d < dm)) { melhor = { lugar: { ...p, bioma: 'cachoeira', mira: { x: bx, z: bz }, raio: 9 }, media }; quando = visto; dm = d; }
   }
-  return melhor?.lugar ?? null;
+  return melhor?.lugar ?? (vez % 2 ? daCachoeira(semente, de, vistos, vez - 1) : null);
 }
 
 /** O ponto é do bioma? Só a regra: se ela cabe e anda ali, diz o chão pronto. */
@@ -186,14 +189,14 @@ function daMontanha(semente: number, de: PontoXZ, vistos: readonly PontoXZ[], ve
 /**
  * O próximo lugar do bioma a experimentar: o mais perto de `de` que fica a `OUTRO_LUGAR` u ou
  * mais dela e dos `vistos`; `null` se não sobrou nenhum (a montanha repete o mais antigo). `vez`: quantas vezes ela já foi ao
- * bioma, que na montanha escolhe a parte.
+ * bioma, que na montanha escolhe a parte e na cachoeira, a coluna ou a de degraus.
  */
 export function candidatoDoBioma(
   bioma: BiomaDoTeleporte, semente: number, de: PontoXZ, vistos: readonly PontoXZ[] = [], vez = 0,
 ): LugarDoBioma | null {
   const fora = [de, ...vistos];
   if (bioma === 'montanha') return daMontanha(semente, de, vistos, vez);
-  if (bioma === 'cachoeira') return daCachoeira(semente, de, vistos);
+  if (bioma === 'cachoeira') return daCachoeira(semente, de, vistos, vez);
   if (bioma === 'colina' || bioma === 'ravina') {
     const p = lugarDoRelevo(bioma, semente, de, fora, OUTRO_LUGAR);
     return p && { bioma, x: p.x, z: p.z, mira: { x: p.x + 10 * p.olhar[0], z: p.z + 10 * p.olhar[1] }, raio: bioma === 'ravina' ? 5 : 8 };
