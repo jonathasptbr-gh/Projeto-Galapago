@@ -218,14 +218,14 @@ Onde não há gramado, o chão da [montanha](mundo.md#montanha) é rocha firme c
 
 ## Trabalho que o quadro não faz
 
-Arquivos: `matrizes_fixas.ts`
+Arquivos: `matrizes_fixas.ts`, `sim/altura_da_rota.ts`
 
 - **Escondido quando não pinta nada:** estrelas de dia, flores fora da primavera, casca do relevo no chunk sem neve nem lama (`podeNoRetangulo`; junto da água, só os triângulos onde cabe a lama da beira: `lamaDaBeiraNaFrente`), fogo, rota e poças vazias. O programa deles já compilou no [boot](web.md#boot).
 - **Matrizes:** a cena e os contêineres dos chunks não recalculam a matriz (`congelarFixo`), e o three só desce no chunk quando algo entra ou sai dele (`fecharRamo`). Quem mover um congelado chama `updateMatrix` e `updateMatrixWorld` dele; `__GALAPAGO__.conferirMatrizes()` tem de dar 0.
 - **Chão vivo:** a superfície anda um quarto da grade por passo (`passoEmPartes`); a textura sobe no fim da volta, se um byte mudou, e a pisada na hora. Ruído de névoa, clareira e espuma só se calcula onde o resultado não é zero.
 - **Material do chão** (`NO_QUADRADO`): beira (e nela praia, laje, corte e leito), montanha, paredão e parede de terra só se calculam onde aparecem; onde o leito cobre tudo, a terra não (`terraAqui`); na casca, a lama da beira e a pegada. O que as duas camadas leem é uma conta só (`JA_LIDOS`).
 - **Vento no vértice:** rajadas e sopros vivos vêm juntos no começo do uniforme (`sim/vagas.ts`) e o laço para no primeiro vazio; a passagem testa um círculo por grupo de amostras antes de cada uma.
-- **Água analítica:** câmera, rota, marcadores e respingos só chamam `aguaFixaEm` onde o teto do nível (`tetoNivelAguaEm`) passa do chão. A rota guarda a altura de cada ponto; correnteza e pata lembram o último.
+- **Água analítica:** câmera, rota, marcadores e respingos só chamam `aguaFixaEm` onde o teto do nível (`tetoNivelAguaEm`) passa do chão. A rota guarda a de cada ponto e relê só o que a troca, a laje ou a edição alcança (`AlturaDaRota`); correnteza e pata lembram o último.
 - **Por quadro, sem refazer:** fogo apagado não monta o ambiente; os obstáculos da água se achatam por janela; poça de janela seca não refaz a malha vazia; marcador escondido não lê o chão.
 
 ## Armadilhas do desenho

@@ -123,6 +123,7 @@ import { fogoMaisPerto, type ChaoSom } from './sim/som';
 import type { Superficie } from './sim/superficie';
 import { herdarSobreposicao, type Herdado, type TrocaDeJanela } from './sim/continuidade';
 import type { MapaGerado } from './sim/mapa/janela';
+import { AlturaDaRota } from './sim/altura_da_rota';
 import { GerenciadorJanela, MARGEM_JANELA, origemDaJanela } from './sim/mapa/gerenciador';
 import { ALTURA_JANELA, LARGURA_JANELA, TAMANHO_CHUNK } from './sim/mapa/campo';
 import type { MensagemFormas, PedidoFormas } from './prefetch_worker';
@@ -2811,26 +2812,12 @@ function alturaCaminho(l: { x: number; z: number }): number {
  * L1.4: os pontinhos da rota ficam nos mesmos (x, z) de um quadro ao outro
  * (amostragem fixa desde o início do traço), e `alturaChaoEm` é pura em
  * (x, z) para a mesma janela e as mesmas edições do relevo: a altura de cada
- * um é guardada e só a neve (viva) é lida de novo. Janela, edição ou laje nova
- * esvazia a memória; o teto de pontos só a esvazia antes.
+ * um é guardada (`AlturaDaRota`) e só a neve (viva) é lida de novo.
  */
-const chaoDoCaminho = { mapa: null as MapaGerado | null, versao: -1, lajes: -1, n: 0, m: new Map<number, Map<number, number>>() };
+const alturaDaRota = new AlturaDaRota((x, z) => alturaChaoEm({ x, z }), alturaDaLajeEm);
 function alturaChaoGuardada(l: { x: number; z: number }): number {
-  const c = chaoDoCaminho;
-  const versao = (mapaJanela?.relevo as { edicoes?: number } | undefined)?.edicoes ?? 0;
-  if (c.mapa !== mapaJanela || c.versao !== versao || c.lajes !== versaoDasLajes() || c.n >= 8192) {
-    c.mapa = mapaJanela; c.versao = versao; c.lajes = versaoDasLajes(); c.n = 0; c.m.clear();
-  }
-  let col = c.m.get(l.x);
-  if (!col) c.m.set(l.x, (col = new Map()));
-  let h = col.get(l.z);
-  if (h === undefined) {
-    const p = pontoNaJanela(l);
-    h = alturaComLaje(p.x, p.z);
-    col.set(l.z, h);
-    c.n++;
-  }
-  return h;
+  const edicoes = (mapaJanela?.relevo as { edicoes?: number } | undefined)?.edicoes ?? 0;
+  return alturaDaRota.em(l.x, l.z, mapaJanela, edicoes, versaoDasLajes());
 }
 
 /**
