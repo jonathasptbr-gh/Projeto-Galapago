@@ -59,8 +59,27 @@ describe('recorte dos frutos pela vista (lote 6)', () => {
     // DS27: com a câmera parada, o que muda nos frutos recorta de novo: refeitos (comido, queda, fogo, estação)…
     const desenhados = (): number[] => Array.from({ length: malha.count }, (_, j) => malha.instanceMatrix.array[j * 16 + 12]);
     const aqui = desenhados();
-    (camada as unknown as { atualizar(f: number): void }).atualizar(fracao);
-    expect(malha.count).toBe(todos);
+    const atualizar = (f: number): void => (camada as unknown as { atualizar(f: number): void }).atualizar(f);
+    const daForcaBruta = (): number[] => {
+      const m = malha.instanceMatrix.array, xs: number[] = [];
+      for (let o = 0; o < malha.count * 16; o += 16) {
+        const r = 1.2 * Math.max(...[0, 4, 8].map((c) => Math.hypot(m[o + c], m[o + c + 1], m[o + c + 2]))) + 3;
+        if (Math.abs(m[o + 12] - 2) <= 8 + r && Math.abs(m[o + 14]) <= 8 + r) xs.push(m[o + 12]);
+      }
+      return xs;
+    };
+    let outras = 0;
+    for (let f = 0; f < 1; f += 0.02) {
+      atualizar(f);
+      expect(malha.count).toBe(camada.visiveis);
+      const certos = daForcaBruta();
+      recortarFrutos(chunk, cam);
+      expect(desenhados().length).toBe(malha.visible ? certos.length : 0);
+      expect(malha.visible ? desenhados() : []).toEqual(certos);
+      if (certos.length > 0 && certos.length !== aqui.length) outras++;
+    }
+    expect(outras).toBeGreaterThan(0);
+    atualizar(fracao);
     recortarFrutos(chunk, cam);
     expect(desenhados()).toEqual(aqui);
     // … ou o chunk em outro lugar.
