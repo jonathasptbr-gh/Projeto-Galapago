@@ -12,12 +12,12 @@ Hoje a escolha provisória é a **C**: raio em meia resolução nos rios e lagos
 **Recomendação: E, o espelho de plantas, medido no aparelho antes de entrar.** Se o tempo não couber, F. Se nenhum
 couber, a C fica: é a mais leve na chuva.
 
-| versão | leituras por quadro, em milhões (margem / lago) | o que mais custa | imagem |
+| versão | leituras por quadro, em milhões (na chuva / logo depois / lago) | o que mais custa | imagem |
 |---|---|---|---|
-| **A** raio em cada pixel | 11,4 / 8,1 | cópia da profundidade | salgueiro esfarelado na cheia |
-| **C** meia resolução, poça só com céu | 2,1 / 4,8 | cópia da profundidade e um passe no meio da cena | cheia vazia |
-| **E** espelho de plantas, 1/3 do lado, quadro sim, quadro não | 4,1 / 3,3 | 62 / 65 chamadas e 95 / 76 mil triângulos a cada redesenho | a mais inteira |
-| **F** espelho de pontos, 1 a cada 3 px | 3,3 / 2,8 | 125 mil pontos, cópia da profundidade e um passe no meio da cena | borda em quadradinhos |
+| **A** raio em cada pixel | 11,4 / 10,2 / 8,1 | cópia da profundidade | salgueiro esfarelado na cheia |
+| **C** meia resolução, poça só com céu | 2,1 / 1,9 / 4,8 | cópia da profundidade e um passe no meio da cena | cheia vazia |
+| **E** espelho de plantas, 1/3 do lado, quadro sim, quadro não | 4,1 / 3,7 / 3,3 | 62 / 62 / 65 chamadas e 95 / 100 / 76 mil triângulos a cada redesenho | a mais inteira |
+| **F** espelho de pontos, 1 a cada 3 px | 3,3 / 3,0 / 2,8 | 125 mil pontos, cópia da profundidade e um passe no meio da cena | borda em quadradinhos |
 
 São leituras contadas, não tempo. A conta da E é um teto (não desconta o que uma folha esconde da outra) e já divide
 o espelho por dois quadros. O A do lago deu 8,1 aqui e 6,1 na medição anterior; os outros números batem.
@@ -44,7 +44,8 @@ com o mesmo vértice (vento incluído), a copa simples da sombra e uma luz só, 
 
 - **Ganha:** reflete o que está fora da tela ou escondido; não precisa da cópia da profundidade nem de passe no meio da cena.
 - **Perde:** grama do prado (no espelho custava de 100 a 200 mil triângulos e não se notava), chão da margem e insetos.
-- **Na tempestade** o salgueiro cobre quase toda a água aberta, que fica mais verde e escura. É fiel, mas muda o clima da cena.
+- **Na margem alagada** o salgueiro cobre quase toda a água aberta. Na chuva ela fica mais verde e escura; logo depois, sem
+  pingo e com sol, fica verde como a grama e quase deixa de parecer água. A força do reflexo ali se ajusta sem custo.
 - **Risco:** o vértice. No mapa de sombra, as copas já pesaram ~5 ms no aparelho, quase tudo vértice. No chão de pedras, o
   redesenho chegou a 187 mil triângulos. Alternar quadros também deixa um quadro mais pesado que o outro.
 - **Ainda dá para cortar:** só as plantas cujo reflexo cai em água na tela; as malhas de sombra por bloco, para menos chamadas.
@@ -91,6 +92,7 @@ profundidade escolhe o mais perto da água. Não achamos versão publicada disto
 
 ## Se a E for escolhida
 
-1. Levar o espelho para o jogo, com o corte do que não cai em água e o nível de referência tirado das lâminas da tela.
-2. Uma etapa no TESTE DE GPU que o desliga, medida na margem, no chão de pedras e no lago, ao lado da C.
-3. Fica se couber na [meta de folga](../../../AGENTS.md#regras-do-produto); saem o passe do raio e a cópia da profundidade.
+1. Uma imagem da margem logo depois da chuva, com o reflexo mais fraco, para o operador aprovar.
+2. Levar o espelho para o jogo, com o corte do que não cai em água e o nível de referência tirado das lâminas da tela.
+3. Uma etapa no TESTE DE GPU que o desliga, medida na margem, no chão de pedras e no lago, ao lado da C.
+4. Fica se couber na [meta de folga](../../../AGENTS.md#regras-do-produto); saem o passe do raio e a cópia da profundidade.
