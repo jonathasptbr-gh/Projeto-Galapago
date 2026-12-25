@@ -5,8 +5,8 @@ Lista única do que fazer, só com o vivo; é a tela do operador. O método est�
 ## Agora
 
 - **Prioridade (operador, 24/12):** **só desempenho**, com exclusividade, até a meta de folga: a fila OT, até 6 sessões ao mesmo tempo se preciso. Os biomas e a ambientação já satisfazem: ali, só ajuste pontual.
-- **Em andamento:** teleporte por bioma (TL1) e a 1ª leva da OT: água (DS7 e P7), plantas fora da sombra (P2), chão (DS18), rocha fria e 1ª água (DS22 e DS23).
-- **2ª leva da OT, quando a TL1 publicar:** troca de janela (B102, DS20 e P8), abertura (DS21), sombra (DS19 e P6) e o resto da TV1. O DS1 muda a borda da sombra: só com o operador.
+- **Em andamento:** a 1ª leva da OT: água (DS7 e P7), plantas fora da sombra (P2), chão (DS18), rocha fria e 1ª água (DS22 e DS23).
+- **2ª leva da OT, a seguir:** troca de janela (B102, DS20 e P8), abertura (DS21), sombra (DS19 e P6) e o resto da TV1. O DS1 muda a borda da sombra: só com o operador.
 - **Depois do desempenho:** água da montanha (R47 e R48, por imagens, em etapas), escalada (ES1), B99 com LC5b, R46 e FC1.
 - **E então, nesta ordem (operador):** barrancos com volume (RT8b), LC6, LC7, LC9 e LC12, LC17, LC13 a LC16, AC11b e AC9b.
 - **Varredura de prova**, uma vez, por volta de 2027-01-22, até US$ 50: as áreas que mais mudaram, revisadas por inteiro, com quem tente derrubar cada achado. Limpo: bem menos que 3 achados por mil linhas e nenhum tipo que o gate barra. Erro repetido: trocar a regra que falhou, não somar outra.
@@ -53,7 +53,6 @@ Na ordem, com o "sim" do operador; em paralelo, só lotes sem arquivos em comum.
 | LC5b | **Trilha de terra real** | cor da terra do lugar, menos lama, e só escura na chuva; pedrinha em 3D e as folhas de verdade do chão, verdes ou marrons pela estação, no lugar das desenhadas; a raiz segue desenho (operador); imagem antes |
 | SM1b | **Canto de pássaros** | canto de uma gravação contínua: o de hoje é uma montagem, com emendas secas e uma pausa |
 | TV1 | **Uma versão só no jogo** | com a montanha no ar: POÇAS POR MUDANÇA e REFLEXO ENXUTO ficam fixos e os botões saem; sai a REVISÃO, com o ANTES e o DEPOIS (operador); o TESTE DE GPU fica, porque mede e não recarrega o mapa |
-| TL1 | **Teleporte por bioma** | um botão por bioma ou região (campo, mata, serra, montanha, pântano, rio, lago, colinas e ravinas), sem pontos fixos; tocar de novo leva a **outro** lugar do mesmo bioma. Destino conferido antes: dali ela anda livre, sem ficar presa, como hoje na montanha (operador) |
 | ES1 | **Escalada** | três alturas fixas (anda, pula, agarra e puxa), traço que mostra o arco do pulo e o ponto em que não passa, fiel ao caminho, apoio igual ao topo desenhado ([núcleo](conceito/nucleo.md#escalada-decidido-pelo-operador)); antes do foco |
 | FC1 | **Modo foco** | parar o dedo no desenho acinzenta a tela e marca comida, água, abrigo, perigo e rastro nas cores das barras ([núcleo](conceito/nucleo.md#modo-foco-decidido-pelo-operador)) |
 | OT | **Fila de otimização** | um lote por linha do [Estacionamento](conceito/README.md#estacionamento), nesta ordem, com a montanha fixa no ar: água (DS7), chão (DS18), sombra (DS19), troca de janela (B102 e DS20), abertura (DS21) |

@@ -20,7 +20,9 @@ export const MARGEM_NO_CHAO = {
 /**
  * B60: onde uma água fica perto de outra mais baixa, o chão da margem da de
  * cima segura o nível dela e desce em barranco até a de baixo
- * (`hidrografia.margemFirme`). Fixa; só os testes e a busca do TELEPORTE
- * (`lamina_beira`) a desligam.
+ * (`hidrografia.margemFirme`). Fixa.
  */
-export const MARGEM_FIRME = { ligada: true };
+export const MARGEM_FIRME = {
+  /** @soTeste os testes desligam-na para comparar com a margem sem ela. */
+  ligada: true,
+};

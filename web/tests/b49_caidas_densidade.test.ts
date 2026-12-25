@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import caidasJson from '../../dados/caidas.json';
-import { chunksDaJanela, DENSIDADE_SUB_BOSQUE_JOGO, prepararJanela, type FloraChunk } from '../src/sim/mapa/preparo';
-import { caidaProvavel, caidaSeriaPonte, resumoDaFlora } from '../src/sim/flora_plano';
-import { CAIDAS_DADOS, PROPORCAO_RECENTE, caidaMaisPerto, ponteDeCaidas, ponteFica, type FormaCaida } from '../src/sim/caidas';
+import { chunksDaJanela, prepararJanela, type FloraChunk } from '../src/sim/mapa/preparo';
+import { caidaSeriaPonte, resumoDaFlora } from '../src/sim/flora_plano';
+import { CAIDAS_DADOS, PROPORCAO_RECENTE, ponteDeCaidas, ponteFica } from '../src/sim/caidas';
 import { TRONCO_PROB } from '../src/sim/mapa/beira_mata';
 import { aguaComBordaEm } from '../src/sim/mapa/relevo';
 import { alturaChao } from '../src/sim/mapa/altura_jogo';
@@ -116,31 +116,11 @@ describe('B49 — a densidade na semente 42 (3×3 janelas em volta de (96, 144))
   });
 });
 
-describe('B49 — os botões LEVAR À… seguem achando alvo', () => {
-  const meio = { x: 96 + 40, z: 144 + 40 };
-
+describe('B49 — a janela que os testes de caídas usam', () => {
   it('a janela de canto (96, 144) tem uma recente e uma antiga', () => {
     const fl = contar(96, 144).floras.flatMap((f) => f.caidas);
-    expect(caidaMaisPerto(fl, meio.x, meio.z, 'recente')).not.toBeNull();
-    expect(caidaMaisPerto(fl, meio.x, meio.z, 'antiga')).not.toBeNull();
+    expect(new Set(fl.map((k) => k.tipo))).toEqual(new Set(['recente', 'antiga']));
   });
 
-  it.each(['recente', 'antiga', 'ponte'] as const)('além da janela (%s): a regra do mapa dá um candidato, e a janela lá tem uma de fato', (tipo) => {
-    // De longe dali, onde a janela pode não ter nenhuma.
-    const de = { x: 520, z: -340 };
-    const p = caidaProvavel(de.x, de.z, S, tipo, DENSIDADE_SUB_BOSQUE_JOGO);
-    expect(p).not.toBeNull();
-    // A janela que segue o animal: ele no meio dela.
-    const ox = Math.round((p!.x - 40) / 16) * 16, oz = Math.round((p!.z - 40) / 16) * 16;
-    const prep = prepararJanela(ox, oz, S, chunksDaJanela(ox, oz), [], RESUMO, { semGrama: true });
-    const formas: FormaCaida[] = prep.floras!.flatMap((f) => f.caidas);
-    if (tipo === 'ponte') {
-      const agua = (x: number, z: number): number => (aguaComBordaEm(x, z, S).borda > 0 ? 1 : 0);
-      const chao = (x: number, z: number): number => alturaChao(prep.mapa.relevo, x, z, S);
-      expect(formas.some((k) => ponteDeCaidas([k], (k.x0 + k.x1) / 2, (k.z0 + k.z1) / 2, chao, agua) !== null)).toBe(true);
-    } else {
-      expect(caidaMaisPerto(formas, p!.x, p!.z, tipo)).not.toBeNull();
-    }
-  });
 });
 

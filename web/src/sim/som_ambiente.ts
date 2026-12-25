@@ -11,7 +11,7 @@
  * - **Rampa:** volume e lugar andam no tempo; a busca espaçada não aparece.
  */
 
-import { ganhoPorDistancia, mixAmbiente, type DefsAmbiente, type Distancia, type EntradaAmbiente, type PontoPerto } from './som';
+import { ganhoPorDistancia, mixAmbiente, type DefsAmbiente, type Distancia, type EntradaAmbiente } from './som';
 import { clamp01, smoothstep } from './rng';
 import { corredeira, velocidadeCorrenteza } from './agua_fluidez';
 import type { AguaFixa } from './mapa/hidrografia';
@@ -142,24 +142,6 @@ export class EscutaDoRio {
     this.ouvida = new SomaDoLugar();
     this.volta = new SomaDoLugar();
   }
-}
-
-/** Quanta água branca um lugar precisa ter para o TELEPORTE o chamar de corredeira. */
-export const CORREDEIRA_LUGAR = 0.85;
-
-/** O ponto de corredeira cheia mais perto de (x, z) na janela `j`, numa grade de 1 m, que `serve`; `null` sem nenhum. */
-export function corredeiraMaisPerto(
-  j: Readonly<{ x: number; z: number; largura: number; altura: number }>, x: number, z: number, em: AguaEm,
-  serve: (p: { x: number; z: number }) => boolean = () => true,
-): PontoPerto | null {
-  let melhor: PontoPerto | null = null;
-  for (let pz = j.z + 4.5; pz < j.z + j.altura - 4; pz++) for (let px = j.x + 4.5; px < j.x + j.largura - 4; px++) {
-    const d = Math.hypot(px - x, pz - z);
-    if (melhor && d >= melhor.d) continue;
-    const a = em(px, pz);
-    if (a && Math.max(a.branca, a.queda) >= CORREDEIRA_LUGAR && serve({ x: px, z: pz })) melhor = { x: px, z: pz, d };
-  }
-  return melhor;
 }
 
 /** Os bichos de um tipo em volta: a soma pelo ganho da distância e o meio deles. */

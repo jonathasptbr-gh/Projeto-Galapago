@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import superficieJson from '../../dados/superficie.json';
 import { materialAguaRasa } from '../src/agua_relevo_view';
 import { FOLGA_DINAMICA, criarSistemaGrama } from '../src/grama_view';
-import { ALTURA_NA_POCA, FUNDO_DA_POCA, UNIFORMES_POCA_GRAMA, pintarPocaNaGrama, pocasNoGramado } from '../src/poca_grama';
+import { ALTURA_NA_POCA, FUNDO_DA_POCA, UNIFORMES_POCA_GRAMA, pintarPocaNaGrama } from '../src/poca_grama';
 import { MAX_EPICENTROS_AGUA, avancarRastroAgua, criarRastroAgua, obstaculosNoCorte, velocidadeOndaRastro, type EpicentroAgua, type HistoricoRastro, type ObstaculoAgua } from '../src/sim/agua_fluidez';
 import { LIMIAR_AFUNDADO } from '../src/sim/agua_corte';
 import { BRACO_NASCE, criarRastroNaTela, pontosDoBraco, rastroNaTela } from '../src/sim/agua_rastro';
@@ -399,15 +399,4 @@ describe('POÇA NO GRAMADO (DS10)', () => {
     for (const m of [tufos, cartoes, flores]) expect(compilar(m).vertexShader).toMatch(/\* sobraNaPoca\((gramaMundo\.xz|cartaoMundo\.xz|florMundo)\)/);
   });
 
-  it('o botão acha as poças fundas no gramado, longe da borda da janela e fora da cratera', () => {
-    const M = 40, a = { largura: M, altura: M, ehFixa: (i: number) => i === 20 * M + 21, agua: new Float32Array(M * M) }, grama = new Uint8Array(M * M).fill(1);
-    expect(pocasNoGramado(a, grama, [100, -50])).toEqual([]);
-    for (const [x, z] of [[21, 20], [25, 20], [22, 20], [2, 2], [30, 30]]) a.agua[z * M + x] = 0.1;
-    grama[20 * M + 22] = 0;
-    const perto = { x: 125.5, z: -29.5 }, longe = { x: 130.5, z: -19.5 };
-    expect(pocasNoGramado(a, grama, [100, -50])).toEqual([perto, longe]);
-    expect(pocasNoGramado(a, grama, [100, -50], (x) => x > 128)).toEqual([perto]);
-    a.agua[20 * M + 25] = 0.01;
-    expect(pocasNoGramado(a, grama, [100, -50])).toEqual([longe]);
-  });
 });

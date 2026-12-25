@@ -26,7 +26,7 @@ import { lerEstilo } from './estilo';
 import { definirFatorChaoMata } from './sim/chao_mata';
 
 import { formasDaMontanha, receberFormas, type FormasDaMontanha } from './sim/mapa/formacoes_montanha';
-import { lugarPedido, type PedidoLugar } from './sim/mapa/lugares_montanha';
+import { lugarPedido, type PedidoLugar } from './sim/mapa/lugares_bioma';
 
 /**
  * L2.3: os números do estilo do chão, lidos do MESMO `estilo.json` pela MESMA

@@ -52,24 +52,6 @@ export interface AguaDaPoca {
   ehFixa(i: number): boolean;
 }
 
-/** Profundidade (u) da poça que o botão do TELEPORTE procura. */
-const POCA_QUE_SE_VE = 0.03;
-
-/** As poças fundas no gramado (`mascara` > 0) da janela de origem `origem`: o meio de cada célula, no mundo. `pelado` diz onde a grama saiu (cratera). */
-export function pocasNoGramado(
-  agua: AguaDaPoca & { readonly agua: ArrayLike<number> }, mascara: ArrayLike<number>, origem: readonly [number, number],
-  pelado: (x: number, z: number) => boolean = () => false,
-): { x: number; z: number }[] {
-  const achadas: { x: number; z: number }[] = [];
-  for (let i = 0; i < agua.agua.length; i++) {
-    if (agua.agua[i] < POCA_QUE_SE_VE || agua.ehFixa(i) || !(mascara[i] > 0)) continue;
-    const x = i % agua.largura, z = Math.floor(i / agua.largura), p = { x: origem[0] + x + 0.5, z: origem[1] + z + 0.5 };
-    // Longe da borda da janela: a poça tem de caber na tela.
-    if (Math.min(x, z, agua.largura - x, agua.altura - z) > 8 && !pelado(p.x, p.z)) achadas.push(p);
-  }
-  return achadas;
-}
-
 /** A última pintura: igual a ela, não se percorre a janela outra vez. */
 const pintada = { agua: null as AguaDaPoca | null, prof: null as ArrayLike<number> | null, versao: -1, x: 0, z: 0 };
 

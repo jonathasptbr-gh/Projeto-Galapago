@@ -1,5 +1,5 @@
 /**
- * LC2: os lugares da serra a que o TELEPORTE leva, na ordem: o topo (junto do
+ * LC2: os lugares da serra a que a REVISÃO leva, na ordem: o topo (junto do
  * castelo de pedra), a encosta (urzal, capim dourado e degrau), a borda com a
  * mata e a passagem para a montanha. A procura vai em anéis em volta dela e lê
  * só a regra. Puro em `(semente, de onde)`.
