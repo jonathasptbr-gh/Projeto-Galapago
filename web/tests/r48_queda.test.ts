@@ -93,6 +93,7 @@ describe.each(SEMENTES)('R48: a cachoeira a prumo (semente %i)', (s) => {
         for (const { pontos } of f.colunas) pontos.forEach((p, i) => {
           expect(pontos).toHaveLength(f.colunas[0].pontos.length);
           if (i) expect(p.y).toBeLessThanOrEqual(pontos[i - 1].y + 1e-9);
+          if (i) expect(p.t).toBeGreaterThanOrEqual(pontos[i - 1].t);
         });
         fios += f.colunas.length;
         noPoco += f.colunas.filter(({ pontos }) => pontos[pontos.length - 1].y < t.baixo + 0.05).length;
@@ -166,7 +167,7 @@ describe.each(SEMENTES)('R48: a cachoeira a prumo (semente %i)', (s) => {
       }
       if (q.alto >= COM_DEGRAUS && !q.aperta) {
         // Pela largura dos dois fios largos: a água quebra nos degraus, não passa pela frente deles.
-        const bate = t.fios.slice(0, 2).flatMap(({ colunas: c }) => c.map(({ pontos }, i) => (pontos.some((p) => p.pedra) ? (c[Math.min(c.length - 1, i + 1)].v - c[Math.max(0, i - 1)].v) / 8 : 0)));
+        const bate = t.fios.slice(0, 2).flatMap(({ colunas: c }) => c.map(({ pontos }, i) => (pontos.some((p, j) => p.pedra && j && pontos[j - 1].y - p.y < 1.5 * Math.hypot(p.x - pontos[j - 1].x, p.z - pontos[j - 1].z)) ? (c[Math.min(c.length - 1, i + 1)].v - c[Math.max(0, i - 1)].v) / 8 : 0)));
         expect(bate.reduce((d, v) => d + v, 0), onde).toBeGreaterThan(0.6);
       }
       for (const b of t.batidas) if (!b.noPoco) {

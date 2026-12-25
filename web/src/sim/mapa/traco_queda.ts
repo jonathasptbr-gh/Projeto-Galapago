@@ -239,7 +239,7 @@ export function tracoDaQueda(q: Cachoeira, semente: number): TracoDaQueda | null
     // A beira some já uma linha antes e uma depois do rasgo: o que falta não deixa quina.
     const some = rasgo.map((c) => c.map((r, j) => r || c[j - 1] || c[j + 1]));
     return {
-      volume, rasgo, colunas: cols.map((c, i) => ({
+      volume, rasgo, colunas: cols.map((c, i) => { let ate = 0; return {
         v: c.v, pontos: nas[i].map((k, j) => {
           let e = i, d = i;
           while (e > 0 && !some[e - 1][j]) e--;
@@ -251,17 +251,19 @@ export function tracoDaQueda(q: Cachoeira, semente: number): TracoDaQueda | null
             nh -= (peso * v.vy) / r; ny += (peso * v.vx) / r; toca += peso * v.pedra; soma += peso;
             if (n === j) { t += peso * v.t; somaAqui += peso; }
           }
+          // Ao longo da coluna o tempo só cresce, também onde a tira muda de vizinhas.
+          ate = Math.max(ate, t / somaAqui);
           const [x, z] = em(k.ao, k.l);
           const m = Math.hypot(nh, ny) || 1;
           // No rasgo ela se desfia, a tira estreita menos e a coluna sozinha de todo; na beira da folha, não.
           const desfia = d > e ? Math.min(DESFIA, 0.15 * Math.abs(nas[d][j].l - nas[e][j].l)) : DESFIA;
           const beira = Math.min(Math.abs(k.l - nas[e][j].l) - (e ? desfia : 0), Math.abs(nas[d][j].l - k.l) - (d < cols.length - 1 ? desfia : 0));
           return {
-            x, y: k.y, z, t: t / somaAqui, cai: clamp01((topo - k.y) / alto), meia: (nas[cols.length - 1][j].l - nas[0][j].l) / 2, nx: (nh / m) * dx, ny: ny / m, nz: (nh / m) * dz,
+            x, y: k.y, z, t: ate, cai: clamp01((topo - k.y) / alto), meia: (nas[cols.length - 1][j].l - nas[0][j].l) / 2, nx: (nh / m) * dx, ny: ny / m, nz: (nh / m) * dz,
             pedra: k.pedra, toca: toca / soma, beira: e || d < cols.length - 1 ? beira : Math.max(0, beira),
           };
         }),
-      })),
+      }; }),
     };
   };
 
@@ -348,7 +350,7 @@ export interface QuedaPronta {
   normal: Float32Array;
   /** Por vértice: a folha é (de lado, s, u até a beira, parte caída); a espuma, (de lado, para fora, altura, u até a beira). */
   dado: Float32Array;
-  /** Por vértice: o que ele é (`LENCOL`, `SOLEIRA` ou `ESPUMA`), o volume, a força ou, na soleira, 1 se a água sai apertada, e se corre na pedra. */
+  /** Por vértice: o que ele é (`LENCOL`, `SOLEIRA` ou `ESPUMA`), o volume, a força ou, na soleira, 1 se a água sai apertada, e o quanto encosta na pedra. */
   tipo: Float32Array;
   indices: Uint16Array;
   /** Por grão, `CANAIS_GRAO`: onde nasce, sorteio; para onde vai (x, z), quanto sobe (u/s) e o tamanho (u; negativo, névoa). */
