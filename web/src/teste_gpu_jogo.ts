@@ -20,7 +20,8 @@
  * A leitura do fim deixa a GPU vazia para o quadro seguinte.
  */
 import * as THREE from 'three';
-import { configurarQualidadeAgua, luzAgua } from './agua_relevo_view';
+import { raioGuardado } from './agua_raio_passe';
+import { algumRaioNaCena, configurarQualidadeAgua, luzAgua } from './agua_relevo_view';
 import { CargaFixa } from './carga_gpu';
 import { OTIM } from './otim';
 import type { CargaDoTeste } from './sim/mapa_testes';
@@ -139,7 +140,6 @@ const CHAVES_OTIM = [
   'caixaSombraPelaTela', 'sombraD16', 'sombraFragmentoVazio', 'prepasseCartoes',
   'prepasseCopasT3', 'sombraPresaAoMundo', 'laminaMinima', 'cartaoAjustado', 'ordemOpacos', 'nitidezFinal',
   'mediumpFragmento', 'sombraJunco', 'copaVentoNoVertice', 'copaSombraCincoAmostras', 'campoVentoArvores',
-  'aguaPocasComRaio',
 ] as const;
 
 /** Esconde os objetos da cena que `filtro` aceita; o desfazer devolve o `visible` de cada um. */
@@ -234,7 +234,7 @@ function soltarMapasGuardados(): void {
  * medir, logo depois de `agua-luz` (que tira as três juntas).
  *
  * As das poças só entram com poças na tela (em céu limpo não mediam nada); as da
- * cena copiada, onde o perfil a usa.
+ * cena copiada, onde o perfil a usa; as do raio, com rio ou lago que o ande (na cheia, nenhum).
  */
 function etapasDaAgua(ctx: ContextoTesteGpu): EtapaGpu[] {
   /** O perfil com uma troca; o desfazer devolve o perfil inteiro. */
@@ -249,13 +249,13 @@ function etapasDaAgua(ctx: ContextoTesteGpu): EtapaGpu[] {
     if (o.name === 'pocas_relevo' && o.visible) pocas = true;
   });
   // Só o que o perfil desenha (no MÉDIA e no BAIXA o reflexo já é o céu).
-  const raio = p.reflexoAgua !== 'ceu';
+  const reflexo = p.reflexoAgua !== 'ceu', raio = reflexo && algumRaioNaCena(ctx.cena);
   const vale: Record<string, boolean> = {
     'agua-sem-pocas': pocas,
-    'agua-pocas-so-ceu': pocas && raio,
     'agua-reflexo-ceu': raio,
     'agua-sem-refracao': p.refracaoAgua,
-    'agua-copia': raio || p.refracaoAgua,
+    'agua-copia': reflexo || p.refracaoAgua,
+    'agua-raio': raio,
   };
   const todas: EtapaGpu[] = [
     {
@@ -263,12 +263,6 @@ function etapasDaAgua(ctx: ContextoTesteGpu): EtapaGpu[] {
       id: 'agua-sem-pocas',
       rotulo: 'água: sem as poças da chuva (lagos e rios ficam, AC16)',
       aplicar: () => esconder(ctx.cena, (o) => o.name === 'pocas_relevo'),
-    },
-    {
-      // As poças refletem só o céu pintado (sem o raio na cena); lagos e rios seguem com ele.
-      id: 'agua-pocas-so-ceu',
-      rotulo: 'água: poças com reflexo só do céu (AC16)',
-      aplicar: () => trocarOtim({ aguaPocasComRaio: false }),
     },
     {
       // O raio do reflexo por tela e a cópia da profundidade saem; fica o céu
@@ -285,15 +279,24 @@ function etapasDaAgua(ctx: ContextoTesteGpu): EtapaGpu[] {
     },
     {
       // A lâmina lê a cópia do quadro anterior, igual com o jogo parado: a imagem é a mesma, sem a parada
-      // no meio do passe, a cópia da cor e da profundidade e o que o raio prepara antes da lâmina.
+      // no meio do passe, a cópia da cor e da profundidade, o passe do raio e o do animal na poça.
       id: 'agua-copia',
-      rotulo: 'água: cópia da cena e preparo do reflexo (a mesma imagem)',
+      rotulo: 'água: cópia da cena e passes do reflexo (a mesma imagem)',
       aplicar: () => {
         const f = ctx.pipeline.fundoAgua, textura = f.textura;
         let copiado = f.copiado;
         // Girou a tela: a textura é outra, vazia, e a cópia volta a se fazer.
         Object.defineProperty(f, 'copiado', { configurable: true, enumerable: true, get: () => copiado || f.textura === textura, set: (v: boolean) => { copiado = v; } });
         return () => { Object.defineProperty(f, 'copiado', { configurable: true, enumerable: true, writable: true, value: copiado }); };
+      },
+    },
+    {
+      // DS7: só o passe em meia resolução; a lâmina segue lendo o alvo dele, com o raio do quadro anterior.
+      id: 'agua-raio',
+      rotulo: 'água: o passe do raio do reflexo (a mesma imagem)',
+      aplicar: () => {
+        raioGuardado.ligado = true;
+        return () => { raioGuardado.ligado = false; };
       },
     },
   ];

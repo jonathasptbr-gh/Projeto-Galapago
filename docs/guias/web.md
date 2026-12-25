@@ -43,7 +43,7 @@ botão citado que não existe, simulação que usa tela, relógio ou sorteio e c
   - `@copia smoothstep: motivo`: juntar mudaria número, imagem ou custo por quadro.
 - O número de marcas é exato, em `TETO` no script: pôr ou tirar uma aparece no diff.
 - **Cópia** (`tools/copias.mjs`): conta comum escrita à mão, função de corpo igual (também em GLSL) ou constante com o mesmo nome e valor. Hash repetido é só aviso: os da simulação são parecidos de propósito, e juntar muda o mundo. `--utilitarios` lista as contas que já existem.
-- **Chave de otimização à espera do operador** leva `[decisão: Poças refletindo só o céu]` ([chaves](medicao.md#chaves-de-desempenho)).
+- **Chave de otimização à espera do operador** leva `[decisão: <título>]` ([chaves](medicao.md#chaves-de-desempenho)).
 - **Não vê** (é do revisor): método morto em classe, função morta que outra morta chama ou com nome de variável do arquivo, export sem uso em `main.ts` e `prefetch_worker.ts`, função pendurada em `__GALAPAGO__`, conta igual escrita de outro jeito, cópia em teste ou em `tools/`, motivo inventado.
 - **Já recusados:** ESLint e Biome (2 de 190 achados reais, milhares de alarmes), TypeScript mais rígido, trava de tamanho no `main.ts` e dividir `corpo.ts`, `hidrografia.ts` ou `mundo_chunks.ts` (erram menos por linha que a média).
 
@@ -84,7 +84,7 @@ Os **lentos** não seguram o site: são os outros, em [`lentos.yml`](../../.gith
 |---|---|---|
 | `smoke.spec.mjs` | boot, opções, troca de janela, gestos e cratera | sim |
 | `teste_gpu.spec.mjs`, `mapa_testes_etapas.spec.mjs` | o TESTE DE GPU roda, cancela e devolve o jogo; cada etapa tira algo | sim |
-| `sombra_teto.spec.mjs`, `agua_raio.spec.mjs`, `respingos_chuva.spec.mjs` | a sombra guardada é igual ao redesenho; o reflexo por bloco, ao do raio inteiro; a gota da chuva sai onde a regra manda | sim |
+| `sombra_teto.spec.mjs`, `agua_raio.spec.mjs`, `respingos_chuva.spec.mjs` | a sombra guardada é igual ao redesenho; o reflexo em meia resolução fica perto do raio inteiro, e o animal aparece inteiro na poça; a gota da chuva sai onde a regra manda | sim |
 | `pwa.spec.mjs` | instalar, atualizar e abrir sem rede | sim |
 | `rapido.spec.mjs`, `paisagem.spec.mjs`, `dois_dedos.spec.mjs`, `mapa_testes.spec.mjs`, `revisao.spec.mjs`, `abertura.spec.mjs`, `vida_e_volta.spec.mjs`, `montanha.spec.mjs`, `relevo.spec.mjs` | versão, andar e troca de janela; tela deitada e giro, gestos, roteiro, revisão, abertura, save, e a janela da MONTANHA e a do RELEVO NOVO vindas do Worker | não |
 | `carregamento_sem_engasgo.spec.mjs` | nada compila depois do aquecimento | não |

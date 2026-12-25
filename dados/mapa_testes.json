@@ -140,12 +140,12 @@
   "corrida": {
     "id": "corrida",
     "rotulo": "CORRIDA NA MONTANHA",
-    "x": -939,
-    "z": 361,
-    "yaw": 0.7,
+    "x": -761,
+    "z": 542,
+    "yaw": 1.14,
     "cena": { "clima": "limpo", "mes": 1, "hora": 10 },
-    "por_que": "troca de janela atrás de troca de janela, com rocha, chão de pedras e salgueiros a montar",
-    "ate": [ [ -941, 367 ], [ -945, 375 ], [ -953, 383 ], [ -961, 391 ], [ -967, 399 ], [ -975, 407 ], [ -983, 413 ], [ -991, 419 ], [ -995, 427 ], [ -1003, 433 ], [ -1011, 441 ], [ -1019, 449 ], [ -1025, 457 ], [ -1027, 465 ], [ -1031, 473 ], [ -1035, 481 ], [ -1037, 489 ], [ -1037, 497 ], [ -1037, 505 ], [ -1037, 513 ], [ -1037, 519 ] ],
+    "por_que": "troca de janela atrás de troca de janela, com rocha e chão de pedras a montar; segue um caminho da montanha, que se corre inteiro",
+    "ate": [ [ -767, 539 ], [ -772, 537 ], [ -778, 535 ], [ -783, 533 ], [ -789, 532 ], [ -795, 532 ], [ -801, 532 ], [ -807, 531 ], [ -813, 529 ], [ -818, 526 ], [ -822, 522 ], [ -826, 517 ], [ -830, 513 ], [ -833, 508 ], [ -837, 503 ], [ -842, 500 ], [ -848, 499 ], [ -854, 499 ], [ -859, 502 ], [ -863, 506 ], [ -866, 511 ], [ -871, 515 ], [ -876, 517 ], [ -882, 516 ], [ -887, 513 ], [ -890, 508 ], [ -894, 503 ], [ -898, 498 ], [ -901, 494 ], [ -905, 489 ], [ -909, 485 ], [ -914, 481 ] ],
     "pulo_s": 4,
     "max_s": 40,
     "max_quadros": 9000
@@ -162,7 +162,7 @@
         },
         {
           "estacao": "alto",
-          "etapas": [ "agua", "chao", "agua-reflexo-ceu", "agua-copia", "chao-sem-pedra", "sombra", "copas" ],
+          "etapas": [ "agua", "chao", "agua-reflexo-ceu", "agua-raio", "chao-sem-pedra", "sombra", "copas" ],
           "teto_s": 24
         },
         {
@@ -172,17 +172,17 @@
         },
         {
           "estacao": "vagalumes",
-          "etapas": [ "agua", "chao", "agua-reflexo-ceu", "agua-copia", "sombra", "copas", "grama-sem-sombra-junco", "cenario-vivo" ],
+          "etapas": [ "agua", "chao", "agua-reflexo-ceu", "agua-raio", "sombra", "copas", "grama-sem-sombra-junco", "cenario-vivo" ],
           "teto_s": 26
         },
         {
           "estacao": "margem",
-          "etapas": [ "agua", "agua-reflexo-ceu", "agua-copia", "grama", "chao", "agua-contato" ],
+          "etapas": [ "agua", "agua-sem-refracao", "agua-copia", "grama", "chao", "agua-contato" ],
           "teto_s": 18
         },
         {
           "estacao": "lago",
-          "etapas": [ "agua", "agua-reflexo-ceu", "agua-copia", "agua-sem-refracao", "grama", "sombra", "chao" ],
+          "etapas": [ "agua", "agua-reflexo-ceu", "agua-copia", "agua-raio", "grama", "sombra", "chao" ],
           "teto_s": 20
         },
         {
@@ -206,7 +206,7 @@
         },
         {
           "estacao": "margem",
-          "etapas": [ "agua", "agua-reflexo-ceu", "agua-copia", "grama" ]
+          "etapas": [ "agua", "agua-sem-refracao", "agua-copia", "grama" ]
         },
         {
           "estacao": "outono",
