@@ -138,8 +138,8 @@ A janela de 5×5 chunks anda quando o corpo chega a `MARGEM_JANELA` células da 
 3. Na borda da `Mundo`, o corpo **espera ali** até `ESPERA_BORDA_MS`, com o preparo andando no orçamento. No **salto** (o TELEPORTE o põe fora dela), o jogo para atrás da tela de espera até a janela e os chunks da câmera ficarem prontos, por até `ESPERA_SALTO_MS`.
 4. Depois disso, troca forçada, com os chunks que faltam pelo último recurso; sem os dados, ou sem Worker, o preparo síncrono, que trava o quadro.
 
-**Conferir:** `?debug=1` e os logs `GALAPAGO_JANELA`, `GALAPAGO_TAREFA`, `GALAPAGO_SOCORRO` e `GALAPAGO_ESPERA_BORDA`. O registro traz esperas da borda e trocas síncronas.
-**Corrida sem desenho:** `GALAPAGO_CORRIDA=1 tools/bench.sh bench/corrida_cpu.test.ts` anda com a cena e a fila de verdade, em Node, com Worker de latência fixa: CPU por fase, adiamentos e chunks sem montar na tela. No jogo inteiro, em `web/`, após o build: `node bench/troca_janela.mjs 35 leste42`. `GALAPAGO_OTIM_OFF=chave,…` compara com chaves de `OTIM` desligadas.
+**Conferir:** `?debug=1` e os logs `GALAPAGO_JANELA`, `GALAPAGO_TAREFA`, `GALAPAGO_SOCORRO` e `GALAPAGO_ESPERA_BORDA`. O registro traz esperas da borda e trocas síncronas. No jogo inteiro, em `web/`, após o build: `node bench/troca_janela.mjs 35 leste42`.
+**Corrida sem desenho:** `GALAPAGO_CORRIDA=1 tools/bench.sh bench/corrida_cpu.test.ts` anda com a cena e a fila de verdade, em Node, com Worker de latência fixa: CPU por fase, adiamentos e chunks sem montar na tela. `GALAPAGO_OTIM_OFF=chave,…` desliga chaves de `OTIM`.
 
 **Armadilhas:**
 
