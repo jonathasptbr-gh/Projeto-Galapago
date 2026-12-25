@@ -185,8 +185,7 @@ Arquivos: `atributos_compactos.ts`, `recorte_chunks.ts`, `recorte_instancias.ts`
 
 - **Por chunk** (`recorte_chunks.ts`): o chunk cuja caixa fica fora da vista sai do percurso da câmera; o passe de sombra vê todos. `__GALAPAGO__.recorteChunks.conferir` conta divergências: tem de dar 0.
 - **Por instância da flora** (`recorteFloraTela`): a malha cortada pela borda da vista recebe uma geometria com cópias compactas só das instâncias cuja esfera, com folga, toca a vista. A sombra vê todas.
-  - A folga cobre o que o vértice anda com vento, pêndulo e passagem (`raioDeRecorte`): movimento novo da planta pede rever a folga.
-  - Câmera parada não testa; cópia e subida só quando a seleção ou a fonte muda.
+  - A folga cobre o que o vértice anda com vento, pêndulo e passagem (`raioDeRecorte`): movimento novo da planta pede rever a folga. Câmera parada não testa; cópia e subida só quando a seleção ou a fonte muda.
 - **Por instância da grama** (`recorte_grama.ts`, na mesma chave): igual, na ordem original e idêntica no pré-passe e na cor, com a `FOLGA_DINAMICA` e o sopro do pulo. A escolha leva `MARGEM_RECORTE_GRAMA` a mais e só se refaz quando a vista a come. `__GALAPAGO__.recorteFlora.grama` conta.
 - **Dos frutos** (`frutos_view.ts`): cada camada desenha só os frutos perto da vista (`FOLGA_RECORTE_FRUTO`), na ordem do calendário.
 - **Índice na tela** (`floraIndexadaTela`): a flora desenha a gêmea com índice quando repete vértice bastante para pagar. Tronco tem normal por face, não repete e fica igual.
