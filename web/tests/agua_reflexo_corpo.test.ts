@@ -244,7 +244,7 @@ describe('DS7: o passe do reflexo do animal no quadro', () => {
 
   it('a lâmina das poças lê o animal, e não anda o raio; a de rios e lagos, o contrário', () => {
     const reflexo = (m: THREE.Material): string => {
-      const f = compilar(m).fragmentShader, i = f.indexOf('vec3 refletido ='), poca = f.indexOf('#ifdef BEIRA_POCA', i), senao = f.indexOf('#else', poca);
+      const f = compilar(m).fragmentShader, i = f.indexOf('vec3 refletido ='), poca = f.indexOf('#elif defined(BEIRA_POCA)', i), senao = f.indexOf('#else', poca);
       return 'BEIRA_POCA' in m.defines! ? f.slice(poca, senao) : f.slice(senao, f.indexOf('#endif', senao));
     };
     expect(reflexo(materialAguaRasa())).toContain('aguaCorpoRefletido(vAguaMundo, dirRef)');
