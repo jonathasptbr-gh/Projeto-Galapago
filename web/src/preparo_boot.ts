@@ -23,6 +23,7 @@
 import type { EdicaoRelevo } from './sim/mapa/edicao_relevo';
 import type { MapaGerado } from './sim/mapa/janela';
 import type { EstaticoJanela } from './sim/mapa/estatico_janela';
+import type { FormasDaMontanha } from './sim/mapa/formacoes_montanha';
 import type { VegetacaoMapa } from './sim/mapa/vegetacao';
 import { chunksDaJanela, type DadosJanelaPreparados } from './sim/mapa/preparo';
 import type { ResumoFlora } from './sim/flora_plano';
@@ -42,6 +43,8 @@ export interface MapaDoBoot {
   vegetacao: VegetacaoMapa;
   /** A água, o banhado e as bacias da janela, para a thread principal não os refazer. */
   estatico?: EstaticoJanela;
+  /** As formas da montanha da semente, guardadas numa visita anterior (o plano leva segundos). */
+  formas?: FormasDaMontanha;
 }
 /** Os 25 chunks e quanto o Worker levou neles. */
 export interface ChunksDoBoot {
@@ -78,6 +81,8 @@ export interface PreparoBoot {
    * entregue. Quem recebe troca o `onmessage`/`onerror`.
    */
   entregarWorker(): WorkerPreparo | null;
+  /** As formas da montanha, que chegam depois da abertura: a próxima visita as lê. */
+  guardarFormas(f: FormasDaMontanha): void;
   /** Desiste do pedido (o jogador entrou noutro mundo): o Worker que ninguém levou se encerra. */
   largar(): void;
   /** Acabou sem os chunks: não serve a quem for entrar. */
@@ -161,7 +166,13 @@ export function pedirPreparoDoBoot(p: PedidoBoot): PreparoBoot {
   const pedir = async (w: WorkerPreparo): Promise<void> => {
     const guardado = p.guarda ? await lida('mapa') : null;
     if (fechado) return;
-    if (ehMapa(guardado, p)) receberMapa(guardado);
+    if (ehMapa(guardado, p)) {
+      const formas = guardado.mapa.montanha ?? ((await lida('formas')) as FormasDaMontanha | null);
+      if (fechado) return;
+      // Antes de qualquer pedido: o Worker não refaz o plano.
+      if (formas) w.postMessage({ semente: p.semente, formas });
+      receberMapa(formas ? { ...guardado, formas } : guardado);
+    }
     else {
       w.postMessage(pedido(ID_MAPA_BOOT, { chunks: [], estatico: true }));
       vigiar();
@@ -175,10 +186,8 @@ export function pedirPreparoDoBoot(p: PedidoBoot): PreparoBoot {
     const prontos = parte && doMapa ? (await lida(parte)) as ChunksDoBoot | null : null;
     if (fechado) return;
     if (prontos?.chunks?.gramaChunks?.length) {
-      // O Worker faz a janela para si, enquanto a cena se monta: a primeira troca o encontra quente.
-      const formas = doMapa?.mapa.montanha;
-      if (formas) w.postMessage({ semente: p.semente, formas });
-      w.postMessage(pedido(ID_BOOT, { aquecer: true }));
+      // O Worker faz o mapa e uma fileira para si, enquanto a cena se monta: a primeira troca o encontra quente e livre.
+      w.postMessage(pedido(ID_BOOT, { aquecer: true, chunks: chunksDaJanela(...p.origem).slice(10, 15) }));
       fechar({ chunks: prontos.chunks, ms: 0 });
       return;
     }
@@ -219,6 +228,7 @@ export function pedirPreparoDoBoot(p: PedidoBoot): PreparoBoot {
       entregue = true;
       return worker;
     },
+    guardarFormas: (f) => p.guarda?.guardar('formas', f),
     largar: () => {
       fechar(null);
       if (!entregue) worker?.terminate();

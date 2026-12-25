@@ -334,7 +334,17 @@ describe('M-L3 — o pedido do boot e o caminho de reserva', () => {
       p = pedirPreparoDoBoot({ ...pedidoBase, resumo: Promise.resolve(resumo), criarWorker: () => w2,
         guarda: guardaFalsa(new Map<string, unknown>([['mapa', { ...MAPA, mapa: { ...MAPA.mapa, montanha: formas } }], [`chunks ${JSON.stringify(resumo)}`, { chunks: CHUNKS, ms: 9 }]])) });
       await p.dados;
-      expect(w2.recebidas.slice(1)).toEqual([{ semente: 42, formas }, expect.objectContaining({ aquecer: true })]);
+      expect(w2.recebidas).toEqual([{ semente: 42, formas }, { resumoFlora: resumo }, expect.objectContaining({ aquecer: true })]);
+      // Uma fileira só: o Worker fica livre logo para a primeira troca.
+      expect((w2.recebidas[2] as { chunks: unknown[] }).chunks).toHaveLength(5);
+
+      // Longe da montanha as formas chegam depois da abertura, e a visita seguinte as lê.
+      const guarda = guardaFalsa(new Map<string, unknown>([['mapa', MAPA]])), w3 = new WorkerFalso(), w4 = new WorkerFalso();
+      pedirPreparoDoBoot({ ...pedidoBase, guarda, criarWorker: () => w3 }).guardarFormas(formas as never);
+      const q = pedirPreparoDoBoot({ ...pedidoBase, guarda, criarWorker: () => w4 });
+      await expect(q.mapa).resolves.toEqual({ ...MAPA, formas });
+      expect(w4.recebidas[0]).toEqual({ semente: 42, formas });
+      q.largar();
     } finally {
       vi.useRealTimers();
     }

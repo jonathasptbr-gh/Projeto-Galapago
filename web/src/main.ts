@@ -3277,10 +3277,10 @@ function pedirLugar(pedido: PedidoLugar): Promise<LugarDoBioma | null> {
 /** Cumprida quando o Worker responde ou falha; null: não há o que esperar. */
 let planoNoWorker: Promise<void> | null = null;
 const workersDoPreparo = new Set<Worker>();
-function prepararMontanha(semente: number): void {
-  // DS21: a janela da abertura já alcança a montanha, e as formas vieram com ela.
-  if (mapaJanela?.montanha) {
-    formasProntas = { semente, formas: mapaJanela.montanha };
+function prepararMontanha(semente: number, prontas: FormasDaMontanha | undefined, guardar: (f: FormasDaMontanha) => void): void {
+  // DS21: vieram com a janela da abertura, ou de uma visita anterior.
+  if (prontas) {
+    formasProntas = { semente, formas: prontas };
     for (const p of workersDoPreparo) p.postMessage(formasProntas);
     return;
   }
@@ -3300,6 +3300,7 @@ function prepararMontanha(semente: number): void {
   w.onmessage = (ev: MessageEvent<MensagemFormas>) => {
     formasProntas = ev.data;
     receberFormas(ev.data.semente, ev.data.formas);
+    guardar(ev.data.formas);
     for (const p of workersDoPreparo) p.postMessage(formasProntas);
     console.log('GALAPAGO_MONTANHA', { formas: ev.data.formas.formacoes.length });
     acabar();
@@ -5314,7 +5315,8 @@ async function bootJanela(semente: number, origemUrl: [number, number] | null): 
   if (floraIncompleta() && !ENSAIO) await window.galapagoCarga?.semMata();
   const feito = (await preparoBoot?.mapa) ?? null;
   marcarBoot('esperaMapa');
-  if (feito?.mapa.montanha) receberFormas(semente, feito.mapa.montanha);
+  const preparo = preparoBoot, formas = feito?.mapa.montanha ?? feito?.formas;
+  if (formas) receberFormas(semente, formas);
   if (feito) {
     instalarBaciasDoEstatico(feito.mapa, feito.estatico);
     guardarTabelas(feito.mapa, feito.estatico);
@@ -5404,7 +5406,7 @@ async function bootJanela(semente: number, origemUrl: [number, number] | null): 
   // DO1: as bacias em volta da 1ª janela (o preparo do boot não as manda; quase sempre já estão aqui), com a tela na frente.
   const [bx, bz] = gerente.origem;
   baciasDoRelevo(bx - MARGEM_BACIAS, bz - MARGEM_BACIAS, bx + LARGURA_JANELA + MARGEM_BACIAS, bz + ALTURA_JANELA + MARGEM_BACIAS, gerente.semente);
-  prepararMontanha(gerente.semente);
+  prepararMontanha(gerente.semente, formas, (f) => preparo?.guardarFormas(f));
   // M-L6: os chunks refeitos por uma cratera também são preparados no Worker.
   const coord = coordenador;
   cenaJanela.ligarPreparoDeChunks((origem, chunks, edicoes, responder) => coord.pedirChunks(origem, chunks, edicoes, responder));
