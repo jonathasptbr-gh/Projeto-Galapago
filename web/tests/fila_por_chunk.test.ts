@@ -6,6 +6,7 @@ import {
   ESPERA_CHUNK_MS,
   ESPERA_SALTO_MS,
   LOTE_CHUNKS,
+  QUADROS_ENTRE_TROCAS,
   QUADROS_PARADO,
   chunksDeOrigem,
   novoCoordenador,
@@ -1037,6 +1038,39 @@ describe('fila por chunk — troca', () => {
     m.quadro(60 * PX_CELULA, 0);
     expect(m.gerente.origem[0]).toBeGreaterThan(16);
     expect(m.ordem.filter((o) => o === 'copas' || o === 'trocar')).toEqual(['copas', 'trocar', 'copas']);
+  });
+
+  /** Corre na diagonal com o z um pouco atrás: os dois eixos cruzam a margem em quadros vizinhos. Os quadros das trocas, com a tela a `meia` células do corpo. */
+  function trocasNaDiagonal(meia: number | null): number[] {
+    const m = montar({ pos: [50, 49.9], pegada: 6 });
+    const quadros: number[] = [];
+    let respondidos = 0;
+    for (let q = 0; q < 200; q++) {
+      const x = m.gerente.origem[0] + m.pos.x / PX_CELULA, z = m.gerente.origem[1] + m.pos.y / PX_CELULA;
+      m.estado.caixaTela = meia === null ? null : { x0: x - meia, z0: z - meia, x1: x + meia, z1: z + meia };
+      const antes = m.trocas.length;
+      m.quadro(0.1 * PX_CELULA, 0.1 * PX_CELULA);
+      if (m.trocas.length > antes) quadros.push(q);
+      const n = m.porta().pedidos.length;
+      if (n > respondidos) m.responderUltimo();
+      respondidos = n;
+    }
+    expect(m.cena.sincronos).toHaveLength(0);
+    expect(m.gerente.origem).toEqual([16, 16]);
+    return quadros;
+  }
+
+  it('DS37: x e z que cruzam a margem quase juntos: a segunda troca espera a primeira assentar', () => {
+    const [a, b, ...mais] = trocasNaDiagonal(11);
+    expect(mais).toEqual([]);
+    expect(b - a).toBe(QUADROS_ENTRE_TROCAS);
+  });
+
+  it('DS37: com a tela na beira da janela, ou sem saber dela, a segunda troca não espera', () => {
+    for (const quadros of [trocasNaDiagonal(16), trocasNaDiagonal(null)]) {
+      expect(quadros).toHaveLength(2);
+      expect(quadros[1] - quadros[0]).toBeLessThan(QUADROS_ENTRE_TROCAS);
+    }
   });
 
   it('registro detalhado: as etapas do preparo e da troca vão a deps.medir (copas no quadro em que rodam)', () => {
