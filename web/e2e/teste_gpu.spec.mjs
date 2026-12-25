@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { pararRelogio } from './sem_desenho.mjs';
+import { desenhar, pararRelogio } from './sem_desenho.mjs';
 
 // TESTE DE GPU (MEDIÇÃO): o teste roda inteiro no jogo real (SwiftShader), devolve
 // o jogo exatamente como estava e o quadro desenhado depois é o de antes, byte a
@@ -28,6 +28,8 @@ test.beforeEach(async ({ page }) => {
     g.corpo._autoEspera = 1e9;
     g.corpo.autonomia = 'parado';
   });
+  // Até o relógio parar ninguém olha a imagem: desenhar esses ~300 quadros levava minutos no CI.
+  await desenhar(page, false);
   // A janela termina de montar (sem shift nem preparo pendente) com o relógio andando.
   await expect.poll(() => page.evaluate(() => {
     const c = window.__GALAPAGO__.cenaJanela;
@@ -36,6 +38,7 @@ test.beforeEach(async ({ page }) => {
   }), { timeout: 180_000 }).toBe(true);
   // Para o relógio virtual logo adiante (pauseAt corre até lá disparando os quadros).
   await pararRelogio(page);
+  await desenhar(page, true);
 
   // O estado que o teste mexe, e o quadro parado lido inteiro (hash + bytes guardados).
   await page.addScriptTag({ content: `
