@@ -35,7 +35,8 @@ Os relatados pelo operador e os defeitos que as sessões acham; cada um sai da t
 | B108 | lâmina acima do chão em trechos raros: na laje e na corredeira (até 0,4 u; suspeita: o nível cai depressa); em confluências e no lago da montanha, até 0,8 u (sementes 42, em (-654, -105); 14, em (-833, 443); 2024, em (-610, -23)); dois furos de 1 u rente a uma lagoa (semente 6, em (-226, -13)) | água | aberto, sem pressa |
 | B109 | o registro de desempenho soma a origem da janela duas vezes no `x` e no `z` da série (`main.ts`, `amostraSerie`): o lugar sai errado, e o bioma e a MONTANHA também podem sair | medição | aberto |
 | B110 | alguns tufos de grama nascem sob a crista da ondulação da margem: até 5 cm nas sementes 6, 11 e 14 e 10 cm na 262301052 (26 tufos num trecho; já era assim antes do B107) | flora | aberto, sem pressa |
-| B111 | o e2e `mapa_testes_cpu.spec.mjs` (a CPU do desenho mede e devolve o quadro idêntico) às vezes acha pixels diferentes (3.004, 11 e 3.384 bytes), em ramos sem código em comum: parece instável, causa não provada | testes | aberto, causa com a DS37 |
+| B111 | o e2e `mapa_testes_cpu.spec.mjs` às vezes acha 11 bytes diferentes no passo do erro no meio do desenho: 0 em 47 páginas numa sessão, 4 em 7 e 2 em 6 noutras; causa não provada, suspeita: B112. Os ~3000 bytes: consertado | testes | aberto |
+| B112 | erro no meio do desenho deixa o three na lista 1: `criarOrdemOpacos` só prepara a 0; o reflexo do animal e a névoa da queda a leem congelada (lido, sem teste). Conserto: envolver `renderLists.get` para achar a lista em uso | desenho, água | aberto |
 
 ## Esqueleto — o jogo em versão crua (Agora)
 
