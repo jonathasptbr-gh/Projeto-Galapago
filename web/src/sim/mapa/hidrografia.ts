@@ -2331,6 +2331,15 @@ const POCO_CURVA = 1.35;
 
 /** Chão sob a beira da lâmina (A8c): a água acaba rente ao chão, não suspensa. */
 const LABIO = 0.06;
+/**
+ * B107: quanto (u por u) o leito desce, no máximo, no primeiro `PASSO_DA_MALHA`
+ * da beira da lâmina para o meio, e daí em diante. A malha do chão tem um
+ * vértice a cada 0,5 u: mais íngreme ali, o fundo desenhado não chega ao
+ * `LABIO` na linha d'água, e a lâmina acaba no ar.
+ */
+const DESCE_NA_BEIRA = 0.35;
+const DESCE_DEPOIS = 3;
+const PASSO_DA_MALHA = 0.5;
 /** Faixa rasa além da beira da lâmina, antes do barranco (u). */
 const PRAIA_BEIRA = 0.4;
 /** Largura do barranco íngreme por unidade de altura (o `VALE` é a encosta mansa). */
@@ -2434,10 +2443,11 @@ function chaoCortado(
     const q = Math.min(1, Math.abs(rel) / meia);
     const dentro = fora ? 0 : k;
     const nucleo = 0.4 * (1 - 0.6 * dentro) / AGUA_NO_RAIO;
-    if (q <= nucleo) return Math.min(original, fundo);
+    const beirada = p.nivel - LABIO - DESCE_NA_BEIRA * (beira - d) - (DESCE_DEPOIS - DESCE_NA_BEIRA) * Math.max(0, beira - d - PASSO_DA_MALHA);
+    if (q <= nucleo) return Math.min(original, Math.max(fundo, beirada));
     const naBeira = Math.max(fundo, p.nivel - LABIO);
     const t = (q - nucleo) / (1 - nucleo);
-    return Math.min(original, fundo + (naBeira - fundo) * t ** (2 - 1.1 * dentro));
+    return Math.min(original, Math.max(beirada, fundo + (naBeira - fundo) * t ** (2 - 1.1 * dentro)));
   }
   const naBeira = Math.max(fundo, p.nivel - LABIO);
   // Ainda sob o nível no fim da faixa: o contorno unido por máximo suave

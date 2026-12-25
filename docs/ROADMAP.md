@@ -32,7 +32,8 @@ Os relatados pelo operador e os defeitos que as sessões acham; cada um sai da t
 | B104 | a lâmina de capim que a rajada solta no ar (`soltarGrama`) ainda usa a paleta crua da estação, sem mancha, mata nem luz do chão: a mesma falta que o B100 corrigiu no vento do pulo (`lugarDaPeca`) | vento visível | aberto |
 | B105 | na passagem, a dobra salta num quadro quando nasce uma amostra nova da passada (a cada 0,3 u): na grama alta e, por herança, na flor; flor quase na linha do corpo pode trocar de lado | passagem | a olhar no aparelho |
 | B106 | planta baixa da mata, de folhas pequenas, escuras e pontudas, sem galho nem haste que as segure: as folhas parecem soltas no ar, há bastante tempo (operador, com foto). Espécie a confirmar; suspeita: azevinho | flora | aberto, sem pressa |
-| B107 | lâmina d'água descolada do terreno, flutuando (operador, na 0.1.752): semente 262301052, corpo em (1572, 999), primavera, sem chuva. Repetir em ab0d9d2b, antes de a cachoeira mudar o mundo | água | aberto, a repetir agora |
+| B108 | lâmina acima do chão em trechos raros: na laje e na corredeira (até 0,4 u; suspeita: o nível cai depressa); numa confluência da montanha, 0,45 u por 7 u (semente 42, em (-654, -105)); dois furos de 1 u rente a uma lagoa (semente 6, em (-226, -13)) | água | aberto, sem pressa |
+| B109 | o registro de desempenho soma a origem da janela duas vezes no `x` e no `z` da série (`main.ts`, `amostraSerie`): o lugar sai errado, e o bioma e a MONTANHA também podem sair | medição | aberto |
 
 ## Esqueleto — o jogo em versão crua (Agora)
 

@@ -68,6 +68,7 @@ Arquivos: `sim/mapa/traco_queda.ts`, `quedas_view.ts`
 
 - **Leito em concha** até a beira, que fica `LABIO` abaixo do nível, e uma praia submersa de `PRAIA_BEIRA`. Só depois o chão sobe.
 - **Seção assimétrica:** o fundo encosta no lado de fora da curva, com poço ali e raso entre as curvas. A profundidade do rio não passa de `PROF_MAX_RIO`: fora da cheia, rio não obriga a nadar.
+- **Beira mansa:** no primeiro meio metro da beira para o meio, o leito desce no máximo `DESCE_NA_BEIRA` por u. É o passo da malha: mais íngreme ali, o chão desenhado não chega ao `LABIO`, e a lâmina acaba no ar. Teste `b107_lamina_solta.test.ts`.
 - **Parede:** baixa na água calma e alta com energia ou garganta (`paredeEm`). A energia vem do declive e do tamanho do rio (`energiaDoRio`).
 - A curva lida é a de pouco acima no rio (`ATRASO_CURVA`), porque a correnteza cava depois dela. A curva zera na foz: ali não há barranco nem cascalho de curva.
 
