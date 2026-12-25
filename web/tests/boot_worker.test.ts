@@ -206,7 +206,7 @@ describe('M-L3 — o pedido do boot e o caminho de reserva', () => {
 
     const w2 = new WorkerFalso(), q = pedirPreparoDoBoot({ ...comResumo('a'), guarda, criarWorker: () => w2 });
     await expect(q.mapa).resolves.toEqual(MAPA);
-    await expect(q.dados).resolves.toMatchObject({ ...MAPA, ...CHUNKS });
+    await expect(q.dados).resolves.toMatchObject({ ...MAPA, ...CHUNKS, ms: { totalMs: 0 } });
     expect(w2.recebidas).toHaveLength(2);
     expect(w2.recebidas[1]).toMatchObject({ id: ID_BOOT, aquecer: true });
     expect(q.entregarWorker()).toBe(w2);
@@ -303,6 +303,8 @@ describe('M-L3 — o pedido do boot e o caminho de reserva', () => {
     const p = pedirPreparoDoBoot({ ...pedidoBase, criarWorker: () => w });
     w.onerror?.({ message: 'quebrou' } as ErrorEvent);
     await expect(p.dados).resolves.toBeNull();
+    // O mapa também se solta: a abertura espera por ele.
+    await expect(p.mapa).resolves.toBeNull();
     expect(w.encerrado).toBe(true);
     expect(p.entregarWorker()).toBeNull();
 
@@ -328,6 +330,17 @@ describe('M-L3 — o pedido do boot e o caminho de reserva', () => {
       chegar(null);
       await vi.advanceTimersByTimeAsync(1001);
       expect(w.encerrado).toBe(true);
+      await expect(p.dados).resolves.toBeNull();
+
+      // Chunks já pedidos quando o mapa chega: o limite deles segue valendo, e o mapa fica.
+      const w1 = new WorkerFalso();
+      p = pedirPreparoDoBoot({ ...pedidoBase, criarWorker: () => w1, limiteMs: 1000 });
+      await vi.advanceTimersByTimeAsync(10);
+      expect(w1.recebidas).toHaveLength(2);
+      w1.responder(ID_MAPA_BOOT, { dados: MAPA });
+      await vi.advanceTimersByTimeAsync(1001);
+      expect(w1.encerrado).toBe(true);
+      await expect(p.mapa).resolves.toEqual(MAPA);
       await expect(p.dados).resolves.toBeNull();
 
       const formas = { plano: 1 }, resumo = { malhas: {} } as never, w2 = new WorkerFalso();
