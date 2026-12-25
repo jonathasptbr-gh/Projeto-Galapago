@@ -160,6 +160,7 @@
             <summary>IMAGEM E DESEMPENHO</summary>
             <div class="grupoCorpo">
               <button id="modo">MODO: NATURAL</button>
+              <button id="fpsNaTela">FPS NA TELA: OFF</button>
             </div>
           </details>
           <details class="grupo" id="grupoSom">
@@ -295,7 +296,6 @@
               </div>
               <div class="subgrupo" id="testesBox">
                 <div class="subtitulo">TESTES DA VERSÃO</div>
-                <button id="testeAssustar">ASSUSTAR OS BICHOS EM VOLTA</button>
               </div>
             </div>
           </details>
@@ -320,6 +320,8 @@
         <div id="faseNec"></div>
         <div id="avisoNec" hidden></div>
       </div>
+      <!-- Depois da barra da vida: o estilo o põe embaixo dela quando ela aparece. -->
+      <div id="fpsTela" aria-hidden="true" hidden></div>
       <div id="morte" hidden></div>
       <div id="relatorio" hidden>
         <div class="titulo" id="relatorioTitulo">RELATÓRIO DA NOITE</div>

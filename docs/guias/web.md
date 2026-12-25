@@ -148,14 +148,14 @@ Arquivos: `armazenamento.ts`, `arquivos.ts`, `dono_do_save.ts`
 
 ## Painel de opções
 
-Arquivos: `painel_opcoes.ts`, `hud.ts`, `tela_gira.ts`
+Arquivos: `painel_opcoes.ts`, `hud.ts`, `fps_na_tela.ts`, `tela_gira.ts`
 
 O ⚙, sozinho no topo, abre o painel dentro das áreas seguras e da altura visível; a lista rola por dentro. O cabeçalho traz versão, relógio, data, lua, clima, fps e potencial. As categorias são os `<details class="grupo">` de [`index.html`](../../web/index.html), e a lista de botões é a de lá.
 **Celular deitado:** um bloco só do `style.css` (deitada e até 540 px de altura) troca altura por largura no ⚙, no relatório, na abertura, na barra da vida e na faixa de girar. O computador fica com o de sempre.
 
 | categoria | o que tem | guia |
 |---|---|---|
-| IMAGEM E DESEMPENHO | o MODO | [render](render.md#qualidade-e-modo) |
+| IMAGEM E DESEMPENHO | o MODO e **FPS NA TELA** (desligado por padrão): o FPS real no canto superior esquerdo, embaixo da barra da vida quando ela aparece; o ensaio do MAPA DE TESTES não o mostra | [render](render.md#qualidade-e-modo) |
 | SOM | liga/desliga e volume | [arte](arte.md#som) |
 | CONTROLE E CÂMERA | [TELA](#pwa-e-publicação), câmera e pulo automáticos, caminho, sensibilidade, habilidades | [criatura](criatura.md) |
 | SOBREVIVÊNCIA | o esqueleto e os testes dele | [criatura](criatura.md), [fauna](fauna.md) |

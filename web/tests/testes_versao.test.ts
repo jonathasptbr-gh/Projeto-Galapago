@@ -53,7 +53,9 @@ describe('testes da versão (⚙ MEDIÇÃO E TESTES)', () => {
       'testeNoiteVagalumes', 'testePrimavera', 'testeVirada', 'testeRajada', 'testeSoproPulo', 'testeSons',
     ]);
     // TESTES DA VERSÃO: só escolhas abertas e entregas ainda não vistas.
-    expect(ids(corte('id="testesBox"', 'id="necessidades"'))).toEqual(['testeAssustar']);
+    expect(ids(corte('id="testesBox"', 'id="necessidades"'))).toEqual([]);
+    // Sem botão, o subgrupo inteiro some, com o título.
+    expect(readFileSync(new URL('../src/style.css', import.meta.url), 'utf8')).toContain('#testesBox:not(:has(button)) { display: none; }');
     // T1b: o aprovado no teste guiado sai com o liga/desliga (RT1: AC13, B45c, R14b, R14c; RT2: AC15).
     for (const id of ['testeParedoesNovos', 'testeCopaSombra', 'testeEsmaecerSombra', 'testeRastroAgua', 'testeSombraArbusto', 'testeManchaContato', 'testeSomMistura', 'testeCaminhoContorno', 'testeCorCaminho', 'testeFaixaJunco', 'testeSoproBote',
       'testeCaminhoPorCima', 'testeJuncoLonge', 'testeSombraJunco', 'testeCenarioVivo', 'testePuloAuto',
@@ -66,7 +68,7 @@ describe('testes da versão (⚙ MEDIÇÃO E TESTES)', () => {
       'testeCameraProxima', 'testeBoiaReage', 'testeMontanha', 'testeChaoPedras', 'testeRelevoNovo', 'testeMargemNoChao', 'testeMargemFirme',
       'testeSolTroca', 'frutosDestaque', 'contadorComida', 'vidaRecarregar',
       'testeArvoreCaida', 'testeFolhaEspecie', 'testeFolhasChao', 'testeCameraFrente', 'testeFuroCopas', 'testeContatoCorrida', 'testeTremor', 'testeUrze', 'testeSomAmbiente', 'testeArVento',
-      'testePocasMudanca', 'testeReflexoEnxuto']) {
+      'testePocasMudanca', 'testeReflexoEnxuto', 'testeAssustar']) {
       expect(html).not.toContain(`id="${id}"`);
     }
   });

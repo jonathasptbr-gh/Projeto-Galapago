@@ -116,7 +116,7 @@ Arquivos: `testes_versao.ts`
 
 Os botões de **TESTES DA VERSÃO** são os de `TESTES_LIGA_DESLIGA` ([`testes_versao.ts`](../../web/src/testes_versao.ts)): cada um traz rótulo, parâmetro de URL, chave guardada e se recarrega.
 
-- Ficam ali só as escolhas abertas e o que o operador ainda não viu. A URL vence a escolha guardada, que vence o padrão do código.
+- Ficam ali só as escolhas abertas e o que o operador ainda não viu; sem botão nenhum, o subgrupo não aparece. A URL vence a escolha guardada, que vence o padrão do código.
 - Botão que sai entra em `CHAVES_APOSENTADAS`: a abertura apaga a escolha guardada, sem tocar no save nem na vida. Mudou o padrão de um botão: chave guardada nova, senão a escolha velha do aparelho vence.
 - O que era teste e virou padrão está fixo no código: nitidez cheia com FXAA na ALTA, SUB-BOSQUE 2×, sombra na grade e guardada com 1 px.
 

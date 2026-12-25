@@ -24,9 +24,9 @@ const abrir = async (page) => {
   await page.goto('/?semente=42', { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => window.__GALAPAGO__ && document.querySelector('#loading')?.classList.contains('off'));
 };
-/** O que passa da área segura, entre os elementos à vista. */
+/** O que passa da área segura, entre os elementos à vista; de um seletor com vários, vale o último. */
 const fora = (page, seletores, recorte) => page.evaluate(({ seletores, recorte: r }) => seletores.flatMap((s) => {
-  const e = document.querySelector(s);
+  const e = [...document.querySelectorAll(s)].at(-1);
   if (!e || !e.getClientRects().length) return [`${s} não está à vista`];
   const c = e.getBoundingClientRect();
   const cabe = c.left >= (r.left ?? 0) - 0.5 && c.top >= (r.top ?? 0) - 0.5
@@ -63,8 +63,8 @@ test('deitada, cada tela cabe na área segura, e o que rola alcança o fim', asy
       for (const d of document.querySelectorAll('#configLista details')) d.open = true;
     });
     expect(await fora(page, ['#configPanel', '#configFechar', '#relogio', '#fpsPotencial'], r), `⚙ ${onde}`).toEqual([]);
-    await page.locator('#configLista .grupo').last().locator('button').last().scrollIntoViewIfNeeded();
-    expect(await fora(page, ['#configLista .grupo:last-child .subgrupo:last-child button:last-child'], r), `fim do ⚙ ${onde}`).toEqual([]);
+    await page.locator('#configLista button').last().scrollIntoViewIfNeeded();
+    expect(await fora(page, ['#configLista button'], r), `fim do ⚙ ${onde}`).toEqual([]);
     await page.locator('#configFechar').click();
   }
 });

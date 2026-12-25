@@ -103,10 +103,16 @@ test('SOBREVIVÊNCIA desligada: abre no lugar do link às 9 h, a vida espera int
   expect(e.hora).toBeLessThan(9.5);
   // O PULO AUTO escolhido fica para a próxima visita.
   await botao(page, 'puloAuto');
+  // O FPS NA TELA nasce desligado; ligado, aparece, não pega toque e volta ligado.
+  await expect(page.locator('#fpsTela')).toBeHidden();
+  await botao(page, 'fpsNaTela');
+  await expect(page.locator('#fpsTela')).toHaveText(/^\d+ FPS$/);
+  expect(await page.evaluate(() => { const r = document.getElementById('fpsTela').getBoundingClientRect(); return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.id; })).not.toBe('fpsTela');
   const pulo = await page.evaluate(() => window.__GALAPAGO__.corpo.puloAuto);
   await page.reload({ waitUntil: 'domcontentloaded' });
   await pronto(page);
   expect(await page.evaluate(() => window.__GALAPAGO__.corpo.puloAuto)).toBe(pulo);
+  await expect(page.locator('#fpsTela')).toHaveText(/^\d+ FPS$/, { timeout: 60_000 });
   expect(await page.evaluate(() => localStorage.getItem('galapago-vida-v1'))).toBe(VIDA);
   const recarregou = page.waitForEvent('load');
   await botao(page, 'sobrevivencia').catch(() => undefined);

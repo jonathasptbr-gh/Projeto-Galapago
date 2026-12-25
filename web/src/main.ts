@@ -1056,7 +1056,7 @@ function configuracaoDeTeste(): Record<string, unknown> {
     esperar_gpu: sincronizarGpu,
     calib: !!painelCalib,
     sub_bosque: CHAO_MATA.fator,
-    hud: { caminho_so_destino: ESTILO_CAMINHO.soDestino },
+    hud: { caminho_so_destino: ESTILO_CAMINHO.soDestino, fps_na_tela: hud.fpsNaTela.ligada },
     // As escolhas visuais do jogador (HUD, caminho) que o ensaio deixou no padrão: chave → a dele.
     escolhas_ignoradas: { ...ESCOLHAS_IGNORADAS },
     testes: estadoDosTestes(),
@@ -2079,12 +2079,6 @@ function quadroDoCenario(dt: number, etapa?: (e: number) => void): void {
   // AC19: a parte da rasteira (o chão das plantas novas e o refazer), medida pelo próprio cenário.
   desempenho.etapa(E.vida_plantas, cenarioVivo.plantasMs());
 }
-// R25/R28 (MEDIÇÃO E TESTES): o susto de uma cratera, sem cavar: os bichos a até 6 m dela fogem agora.
-document.getElementById('testeAssustar')?.addEventListener('click', () => {
-  if (!corpo) return;
-  const l = localDe(corpo.pos);
-  abalar('cratera', l.x, l.y);
-});
 /** E3e: os botões de teste — noite com vagalumes e primavera florida (põem vagalumes, ou borboletas, esquilo e libélula, em volta dela). */
 function ligarBotoesCenario(): void {
   const chamar = (noite: boolean): number => {
