@@ -1,6 +1,6 @@
 /**
  * DS23: na janela que por pouco não alcança o maciço, as formas da montanha não vêm com ela, e o anel dos vivos lê o
- * chão lá dentro. Ele espera as formas do Worker: a thread principal não traça caminho nenhum no quadro.
+ * chão lá dentro. As células de lá esperam as formas do Worker: a thread principal não traça caminho nenhum no quadro.
  */
 import { readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
@@ -28,6 +28,7 @@ async function principal(semente: number, mapa: MapaGerado, estatico: EstaticoJa
     bioma: () => 'planicie',
     junco: () => null,
     entorno: (x, z, raio) => espera.pronto(x, z, raio, semente),
+    rocha: (x, z) => espera.rocha(x, z, semente),
     altura: (x, z) => {
       const h = E.alturaVisivelPeloTeto(mapa, x, z);
       lidos.push([x, z, h]);
@@ -44,6 +45,8 @@ async function principal(semente: number, mapa: MapaGerado, estatico: EstaticoJa
     temCaminhos: () => P.temCaminhos(semente),
     receber: (f: FormasDaMontanha) => F.receberFormas(semente, structuredClone(f)),
     abrir: () => cena.prepararManchas(jog.x, jog.z, { ...mundo, tronco: () => null }, 0.3),
+    /** A vista lê o chão de cada planta. */
+    assentar: () => { for (const q of cena.plantas) mundo.altura(q.x, q.z); },
     correr: (s: number) => {
       for (let t = 0; t < s; t += DT) {
         espera.quadro(DT);
@@ -64,47 +67,51 @@ describe.each([42, 7, 1234])('DS23 — a beira do maciço (semente %i)', (sement
     formas = formasDaMontanha(semente);
   }, 60_000);
 
-  it('sem as formas o anel não lê nada, por mais que demorem; com elas lê, com as alturas da conta direta', async () => {
+  const noMacico = (p: { x: number; z: number }): boolean => { const m = primeiraMontanha(semente); return Math.hypot(p.x - m.x, p.z - m.z) < RAIO_MACICO; };
+
+  it('sem as formas nada nasce no maciço, por mais que demorem, e o resto do anel nasce já; com elas o maciço também, com as alturas da conta direta', async () => {
     expect(mapa.montanha).toBeUndefined();
     const p = await principal(semente, mapa, estatico, () => true);
     p.abrir();
+    const naAbertura = p.cena.plantas.length;
+    expect(naAbertura).toBeGreaterThan(0);
     p.correr(8);
-    expect(p.lidos.length).toBe(0);
+    p.assentar();
     expect(p.temCaminhos()).toBe(false);
+    expect(p.lidos.length).toBeGreaterThan(0);
+    expect(p.cena.plantas.some(noMacico)).toBe(false);
 
     p.receber(formas);
     p.correr(3);
-    expect(p.cena.plantas.length).toBeGreaterThan(0);
-    const { x, z } = primeiraMontanha(semente);
-    expect(p.lidos.filter(([a, b]) => Math.hypot(a - x, b - z) < RAIO_MACICO).length).toBeGreaterThan(0);
+    p.assentar();
+    expect(p.cena.plantas.some(noMacico)).toBe(true);
     for (const [a, b, h] of p.lidos) expect(h, `${a},${b}`).toBe(alturaVisivelPeloTeto(mapa, a, b));
   }, 60_000);
 
-  it('o Worker das formas falha: a espera acaba e o lugar não fica vazio', async () => {
+  it('o Worker das formas falha: a espera acaba, e o maciço não fica vazio', async () => {
     let vem = true;
     const p = await principal(semente, mapa, estatico, () => vem);
     p.correr(6);
-    expect(p.lidos.length).toBe(0);
+    expect(p.cena.plantas.some(noMacico)).toBe(false);
     vem = false;
     p.correr(3);
-    expect(p.cena.plantas.length).toBeGreaterThan(0);
+    expect(p.cena.plantas.some(noMacico)).toBe(true);
   }, 60_000);
 });
 
-it.each([42, 7])('DS23: semente %i: a espera olha os quatro lados: falta forma onde o anel entra no maciço, e só ali', async (semente) => {
+it.each([42, 7])('DS23: semente %i: a célula espera a rocha dos quatro lados do maciço, e só perto dele', async (semente) => {
   vi.resetModules();
-  const { EsperaBacias, ESPERA_BACIAS_S } = await import('../src/sim/espera_bacias'), { MONTANHA } = await import('../src/sim/mapa/montanha');
-  const { x, z } = primeiraMontanha(semente), e = new EsperaBacias(() => true), R = RAIO_MACICO + 30;
-  // Esgotada a espera das bacias, só as formas ainda seguram a leitura.
-  e.pronto(x + 2 * R, z, 1, semente);
-  e.quadro(ESPERA_BACIAS_S);
+  const { EsperaBacias } = await import('../src/sim/espera_bacias'), { MONTANHA } = await import('../src/sim/mapa/montanha');
+  const { x, z } = primeiraMontanha(semente), e = new EsperaBacias(() => true);
   for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-    expect(e.pronto(x + a * R, z + b * R, 40, semente), `${a},${b}`).toBe(false);
-    expect(e.pronto(x + a * R, z + b * R, 20, semente), `${a},${b}`).toBe(true);
+    expect(e.rocha(x + a * (RAIO_MACICO + 14), z + b * (RAIO_MACICO + 14), semente), `${a},${b}`).toBe(false);
+    expect(e.rocha(x + a * (RAIO_MACICO + 18), z + b * (RAIO_MACICO + 18), semente), `${a},${b}`).toBe(true);
   }
+  expect(new EsperaBacias(() => false).rocha(x, z, semente)).toBe(true);
   MONTANHA.ligada = false;
-  expect(e.pronto(x, z, 40, semente)).toBe(true);
+  expect(e.rocha(x, z, semente)).toBe(true);
 });
+
 
 describe('DS23 — o jogo', () => {
   const main = readFileSync(new URL('../src/main.ts', import.meta.url), 'utf8');
@@ -113,7 +120,9 @@ describe('DS23 — o jogo', () => {
     expect(main).toMatch(/const acabar = \(\): void => \{\n\s+w\.terminate\(\);\n\s+planoNoWorker = null;/);
     expect(main).toMatch(/w\.onerror = acabar;\n\s+w\.postMessage\(\{ formasDe: semente \}/);
   });
-  it('no boot, o fogo usa a serra que o Worker mandou: refazê-la leria a rocha a frio', () => {
+  it('o fogo usa a serra que o Worker mandou, no boot e na troca com os extras vencidos por uma cratera: refazê-la leria a rocha a frio', () => {
+    expect(main).toMatch(/if \(estatico\?\.serra\) serraDoMapa\.set\(mapa, estatico\.serra\);/);
+    expect(main).toMatch(/pronto \?\? fogoDaJanela\(mapaJanela, .*, serraDoMapa\.get\(mapaJanela\)\)/);
     const doBoot = main.slice(main.indexOf("marcarBoot('mapa')"), main.indexOf("marcarBoot('aquecerTroca')")).match(/fogoDaJanela\(.*\)/g)!;
     expect(doBoot.length).toBe(2);
     for (const f of doBoot) expect(f).toContain('feito?.estatico?.serra');

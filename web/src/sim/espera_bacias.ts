@@ -8,7 +8,7 @@
  *
  * DS23: o maciço pede também as formas da montanha, que chegam segundos depois do boot, por um Worker próprio: a janela
  * que só o anel dos bichos leva até lá vem sem elas, e a primeira leitura traçaria os caminhos no quadro (~1,3 s no
- * Node). Enquanto esse Worker trabalha (`formasVem`), a espera delas não se esgota.
+ * Node). Enquanto esse Worker trabalha (`formasVem`), só as células de lá esperam (`rocha`); as outras nascem.
  *
  * Puro: sem DOM, `three` nem `Math.random`.
  */
@@ -16,6 +16,8 @@ import { faltamFormas } from './mapa/formacoes_montanha';
 import { baciasProntas } from './mapa/hidrografia';
 
 export const ESPERA_BACIAS_S = 4;
+/** DS23: até onde (u) do centro da célula as leituras dela chegam ao chão: a mancha, a planta e a pedra da serra ao lado. */
+const ALCANCE_DA_CELULA = 16;
 
 export class EsperaBacias {
   private falta = 0;
@@ -25,8 +27,8 @@ export class EsperaBacias {
   constructor(private readonly formasVem: () => boolean = () => false) {}
 
   /**
-   * Um quadro de `dt` s: conta há quanto tempo falta algo para quem pediu. Só
-   * a chegada dele zera a conta: esgotada, a leitura não volta a esperar a cada anel.
+   * Um quadro de `dt` s: conta há quanto tempo falta bacia para quem pediu. Só
+   * a chegada delas zera a conta: esgotada, a leitura não volta a esperar a cada anel.
    */
   quadro(dt: number): void {
     if (this.faltou) this.falta += dt;
@@ -34,14 +36,18 @@ export class EsperaBacias {
     this.faltou = this.achou = false;
   }
 
-  /** Dá para ler o chão e a água a até `raio` m de `(x, z)` sem traçar rio nem caminho nenhum (ou a espera acabou)? */
+  /** Dá para ler a água a até `raio` m de `(x, z)` sem traçar rio nenhum (ou a espera acabou)? */
   pronto(x: number, z: number, raio: number, semente: number): boolean {
-    const formas = !faltamFormas(x - raio, z - raio, x + raio, z + raio, semente);
-    if (formas && baciasProntas(x - raio, z - raio, x + raio, z + raio, semente)) {
+    if (baciasProntas(x - raio, z - raio, x + raio, z + raio, semente)) {
       this.achou = true;
       return true;
     }
     this.faltou = true;
-    return this.falta >= ESPERA_BACIAS_S && (formas || !this.formasVem());
+    return this.falta >= ESPERA_BACIAS_S;
+  }
+
+  /** DS23: a célula de centro `(x, z)` se lê sem traçar os caminhos da montanha (ou ninguém os traz)? */
+  rocha(x: number, z: number, semente: number): boolean {
+    return !faltamFormas(x - ALCANCE_DA_CELULA, z - ALCANCE_DA_CELULA, x + ALCANCE_DA_CELULA, z + ALCANCE_DA_CELULA, semente) || !this.formasVem();
   }
 }
