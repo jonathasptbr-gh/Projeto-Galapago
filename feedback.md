@@ -6,33 +6,33 @@ Próximo número: F9.
 
 ## Itens
 
-### F1 · 2026-12-25 · ideia · montanha, trilhas · novo
+### F1 · 2026-12-25 · ideia · montanha, trilhas · repassado (2026-12-25)
 "Temos no mínimo 3 caminhos que levam até o topo [...] são os 3 contínuos lineares, sem ramificações e nenhum deles se cruza com outro. Gostaria que eles fossem mais emaranhados entre si, com opções de trilhas e não apenas uma espiral até o topo."
 Relacionado: rotas do bioma de montanha (M1–M11 do roadmap).
 
-### F2 · 2026-12-25 · ideia · montanha, o que há na subida · novo
+### F2 · 2026-12-25 · ideia · montanha, o que há na subida · repassado (2026-12-25)
 "Não há nada além do caminho até o topo: as trilhas que levam ao topo não são cortadas por rios (não preciso atravessar nenhum rio/lago/cachoeira), não tem platôs com mais elementos, vegetação ou lagos. [...] a subida até o topo não deve ser um caminho único na trilha, mas sim um mapa com elementos, mas com trilhas garantidas e minimamente demarcadas que chegue até o topo."
 Relacionado: M1–M11 (água de altitude, cachoeiras, flora alpina); R47 e R48 (água da montanha); LC5b (aspecto da trilha).
 
-### F3 · 2026-12-25 · retoque · pulo e queda em pedras e desníveis · novo
+### F3 · 2026-12-25 · retoque · pulo e queda em pedras e desníveis · repassado (2026-12-25)
 "Precisamos revisar o sistema de descida de pedras e caídas. O caminho não deve permitir uma descida naturalmente no pulo automático, quando a queda será muito grande (como é hoje), mas se o jogador der um pulo de forma manual, se ignora a restrição e permite o pulo e caminho de queda, independente da altura."
 Entendido: o pulo automático não se joga de queda grande; o pulo manual pode, de qualquer altura.
 Relacionado: ES1 (escalada).
 
-### F4 · 2026-12-25 · retoque · água, respingos · novo
+### F4 · 2026-12-25 · retoque · água, respingos · repassado (2026-12-25)
 "Precisamos revisar o formato dos respingos que saltam para cima ao se andar dentro d'água."
 
-### F5 · 2026-12-25 · retoque · som, andar na água · novo
+### F5 · 2026-12-25 · retoque · som, andar na água · repassado (2026-12-25)
 "Revisar também o som de andar na água, pois o som atual parece um som de passos, e não tanto um som de empurrando água, ou esbarrando na água continuamente. Talvez vale a pena juntar dois sons... Não sei dizer, apenas registre."
 
-### F6 · 2026-12-25 · retoque · planta, como dobra · novo
+### F6 · 2026-12-25 · retoque · planta, como dobra · repassado (2026-12-25)
 "Essa planta onde o animal está, tanto sob o empurrão do animal, quanto sob o vento de pulo e etc.. deve se dobrar como a samambaias, de forma individual dos ramos e não apenas efeito de distorção como a grama e os outros"
 Foto: campo de grama com flores; o animal passa no meio de um grupo de hastes finas e altas, marrons, com folhas escuras e pontudas nas pontas (espécie não confirmada).
 Parecido, mas não é o mesmo pedido: B106 (planta de folhas escuras sem galho).
 Foto no contêiner: /root/.claude/uploads/746227b0-1593-515c-881a-eac5a62e9bc4/3e80a4b8-image.jpg
 
-### F7 · 2026-12-25 · retoque · câmera automática em descidas · novo
+### F7 · 2026-12-25 · retoque · câmera automática em descidas · repassado (2026-12-25)
 "A câmera automática gira a tela naturalmente no sentido do caminho, mas há casos onde esse giro não deve ficar completamente apontando para o destino. Por exemplo, quando o animal está descendo um morro, ou até mesmo diante de um, antes de descer, apontar a câmera para frente pode fazer com que não se consiga ver o caminho após o barranco, ou às vezes nem ver que era um barranco. Então quando ficar diante de um barranco, ou inclinação de descida, permita a câmera se alinhar levemente mais na diagonal em relação ao caminho, permitindo ver de um ângulo mais lateral as inclinações da rampa. Isso não vale para controle manual da câmera, apenas para o modo automático."
 
-### F8 · 2026-12-25 · retoque · interface, giro da câmera · novo
+### F8 · 2026-12-25 · retoque · interface, giro da câmera · repassado (2026-12-25)
 "Também pode remover a barra do topo que permite o giro da câmera. O padrão virou os dois dedos na tela, seja movendo os dois dedos, ou seja movendo o segundo dedo durante uma caminhada."
