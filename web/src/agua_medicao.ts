@@ -4,20 +4,19 @@ import { OTIM } from './otim';
 /**
  * AC16 — CHAVES DE MEDIÇÃO DA ÁGUA (guia em `docs/guias/agua.md#opções-de-medição`).
  *
- * O shader da lâmina de lago e rio (`materialAguaRasa`, com contorno) tem
- * trechos que o TESTE DE GPU troca para medir no aparelho, cada um atrás de um
- * `#define` posto aqui, no começo do fragmento:
+ * O shader da água (`materialAguaRasa`) tem trechos atrás de um `#define` posto
+ * aqui, no começo do fragmento, que uma chave de `OTIM` liga e desliga:
  *
  * - `AGUA_SEM_RAIO` (só na lâmina das poças e da cheia, quando
- *   `OTIM.aguaPocasComRaio` desliga): a poça reflete só o céu pintado, sem o
- *   raio na cena; lagos e rios seguem com ele.
+ *   `OTIM.aguaPocasComRaio` está desligada, o padrão): a poça reflete só o céu
+ *   pintado, sem o raio na cena; lagos e rios seguem com ele, menos na cheia,
+ *   quando esta lâmina os cobre.
  *
- * Com as chaves no padrão, nenhum define entra e a chave de programa não muda.
  * Trocar recompila no próximo desenho (o `needsUpdate` no `onBeforeRender`,
  * como no AC14).
  */
 
-/** O estado das chaves na chave do programa ('' no padrão: a chave de hoje). `poca`: a lâmina das poças. */
+/** O estado das chaves na chave do programa ('' = com o raio). `poca`: a lâmina das poças. */
 export function estadoChavesDaAgua(poca = false): string {
   const raio = !poca || OTIM.aguaPocasComRaio;
   return raio ? '' : '|ac16:p';
