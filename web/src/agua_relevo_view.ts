@@ -1692,8 +1692,8 @@ function temPoca(prof: ArrayLike<number>): boolean {
   return false;
 }
 
-/** Até quantas células do animal o reflexo dele chega: o corpo adulto, no pulo, com a vizinhança que a beira alisa. */
-const ALCANCE_DO_CORPO = 4;
+/** Até quantas células do animal o reflexo dele chega: o corpo adulto, no pulo ou 1 u acima da poça, na câmera mais deitada. */
+const ALCANCE_DO_CORPO = 7;
 
 /** AC19: tempo (ms) de obra da malha das poças por quadro (pelo menos um pedaço). */
 export const ORCAMENTO_POCAS_MS = 3;
@@ -1712,7 +1712,7 @@ export function criarPocas(grupo: THREE.Object3D, opcoes: { orcamentoMs?: number
   profundidadeDesenhada(): Float32Array;
   /** Sobe quando a profundidade desenhada muda. */
   versaoDesenhada(): number;
-  /** Há poça ou cheia ao alcance do reflexo de um corpo no ponto de mundo? */
+  /** Há poça ou cheia ao alcance do reflexo de um corpo no ponto de mundo? O rio e o lago também contam: podem ter cratera. */
   aoPeDe(x: number, z: number): boolean;
 } {
   const orcamentoMs = opcoes.orcamentoMs ?? ORCAMENTO_POCAS_MS;
