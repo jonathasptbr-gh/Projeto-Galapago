@@ -5315,7 +5315,8 @@ async function bootJanela(semente: number, origemUrl: [number, number] | null): 
   if (floraIncompleta() && !ENSAIO) await window.galapagoCarga?.semMata();
   const feito = (await preparoBoot?.mapa) ?? null;
   marcarBoot('esperaMapa');
-  const preparo = preparoBoot, formas = feito?.mapa.montanha ?? feito?.formas;
+  // Só a guarda: uma seta da sessão que levasse o preparo prenderia os chunks da abertura (dezenas de MB).
+  const guarda = preparoBoot?.guarda, formas = feito?.mapa.montanha ?? feito?.formas;
   if (formas) receberFormas(semente, formas);
   if (feito) {
     instalarBaciasDoEstatico(feito.mapa, feito.estatico);
@@ -5403,10 +5404,10 @@ async function bootJanela(semente: number, origemUrl: [number, number] | null): 
   // L3.5/C11: com o acelerador do tempo o sol anda rápido demais: o mapa é redesenhado todo quadro.
   definirSombraSempreRefeita(() => Math.abs(tempo?.velocidade ?? 1) > 1);
   coordenador = criarCoordenador(gerente, cenaJanela, corpo);
-  // DO1: as bacias em volta da 1ª janela (o preparo do boot não as manda; quase sempre já estão aqui), com a tela na frente.
+  // DO1: as bacias em volta da 1ª janela (quase sempre já vieram com o preparo do boot), com a tela na frente.
   const [bx, bz] = gerente.origem;
   baciasDoRelevo(bx - MARGEM_BACIAS, bz - MARGEM_BACIAS, bx + LARGURA_JANELA + MARGEM_BACIAS, bz + ALTURA_JANELA + MARGEM_BACIAS, gerente.semente);
-  prepararMontanha(gerente.semente, formas, (f) => preparo?.guardarFormas(f));
+  prepararMontanha(gerente.semente, formas, (f) => guarda?.guardar('formas', f));
   // M-L6: os chunks refeitos por uma cratera também são preparados no Worker.
   const coord = coordenador;
   cenaJanela.ligarPreparoDeChunks((origem, chunks, edicoes, responder) => coord.pedirChunks(origem, chunks, edicoes, responder));

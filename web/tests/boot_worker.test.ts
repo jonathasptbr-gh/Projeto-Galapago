@@ -353,7 +353,7 @@ describe('M-L3 — o pedido do boot e o caminho de reserva', () => {
 
       // Longe da montanha as formas chegam depois da abertura, e a visita seguinte as lê.
       const guarda = guardaFalsa(new Map<string, unknown>([['mapa', MAPA]])), w3 = new WorkerFalso(), w4 = new WorkerFalso();
-      pedirPreparoDoBoot({ ...pedidoBase, guarda, criarWorker: () => w3 }).guardarFormas(formas as never);
+      pedirPreparoDoBoot({ ...pedidoBase, guarda, criarWorker: () => w3 }).guarda?.guardar('formas', formas as never);
       const q = pedirPreparoDoBoot({ ...pedidoBase, guarda, criarWorker: () => w4 });
       await expect(q.mapa).resolves.toEqual({ ...MAPA, formas });
       expect(w4.recebidas[0]).toEqual({ semente: 42, formas });

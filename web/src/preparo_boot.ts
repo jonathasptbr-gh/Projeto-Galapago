@@ -81,8 +81,8 @@ export interface PreparoBoot {
    * entregue. Quem recebe troca o `onmessage`/`onerror`.
    */
   entregarWorker(): WorkerPreparo | null;
-  /** As formas da montanha, que chegam depois da abertura: a próxima visita as lê. */
-  guardarFormas(f: FormasDaMontanha): void;
+  /** Onde as formas da montanha, que chegam depois da abertura, se guardam; quem a leva não prende os chunks. */
+  readonly guarda: GuardaDoBoot | null;
   /** Desiste do pedido (o jogador entrou noutro mundo): o Worker que ninguém levou se encerra. */
   largar(): void;
   /** Acabou sem os chunks: não serve a quem for entrar. */
@@ -228,7 +228,7 @@ export function pedirPreparoDoBoot(p: PedidoBoot): PreparoBoot {
       entregue = true;
       return worker;
     },
-    guardarFormas: (f) => p.guarda?.guardar('formas', f),
+    guarda: p.guarda ?? null,
     largar: () => {
       fechar(null);
       if (!entregue) worker?.terminate();
