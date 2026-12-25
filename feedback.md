@@ -2,7 +2,7 @@
 
 Caderno do chat de FEEDBACK. Só no ramo `claude/feedback`; nunca entra no `main`.
 Tipos: bug (quebra leitura ou função), retoque (gosto ou acabamento), ideia (coisa nova).
-Próximo número: F17.
+Próximo número: F18.
 Gerência atual: session_01D2cKobUz4CAJhB1owvu6ia. Ela informou em 2026-12-25 já ter recebido F11 e F12.
 Na gerência (Estacionamento): F1 e F2 = R49; F3 = R50; F4 = R51; F5 = R52; F6 = R53; F7 = R54; F8 = R55.
 
@@ -65,3 +65,6 @@ Complemento (mesmo dia): "Isso vale também para os ventos do pulo, que devem se
 "Exatamente nesse último lugar que parei, houve mais um dos bugs de lâmina d'água descolando do terreno e ficando flutuante."
 Onde (do registro de teste enviado junto): versão 0.1.752; semente 262301052; última posição do animal `corpo.pos` [1572.08, 999.44]; última linha da série x 849, z -352, zoom 11.8; origem da janela [400, -192]; câmera altura 11.76, giro -0.024; Primavera, dia 9, 15,36 h, ensolarado, vento 0,45, sem chuva.
 Registro no contêiner (não vai ao repositório): /root/.claude/uploads/746227b0-1593-515c-881a-eac5a62e9bc4/7f82d347-galapago-teste-2026-12-25T11-27-31-835Z.json
+
+### F17 · 2026-12-25 · retoque · planta, moitas de esconderijo · novo
+"Os arbustos que são usados para se esconder, as moitas, devem ser substituídas de painéis para objetos 3d, pois está ficando muito destacado os painéis deles."
