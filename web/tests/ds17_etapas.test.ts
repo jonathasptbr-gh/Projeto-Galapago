@@ -5,6 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import superficieJson from '../../dados/superficie.json';
+import { luzAgua } from '../src/agua_relevo_view';
 import { criarChao } from '../src/chao_view';
 import { comMediumpNoFragmento, MEDIUMP_CHAO } from '../src/fragmento_mediump';
 import { PERFIS } from '../src/qualidade';
@@ -46,7 +47,16 @@ describe('DS17 — etapas do material do chão', () => {
   });
 });
 
-describe('DS17 — a cópia da cena', () => {
+describe('DS17 — a refração e a cópia da cena', () => {
+  it('sem a refração, o raio do reflexo e a cáustica seguem', () => {
+    const ler = (): number[] => [luzAgua.uAguaRefracao.value, luzAgua.uAguaRefPassos.value], caustica = luzAgua.uAguaCausticas.value;
+    [luzAgua.uAguaRefracao.value, luzAgua.uAguaRefPassos.value] = [1, 16];
+    const desfazer = etapa('agua-sem-refracao', new THREE.Scene()).aplicar();
+    expect(ler()).toEqual([0, 16]);
+    expect(luzAgua.uAguaCausticas.value).toBe(caustica);
+    desfazer();
+  });
+
   it('na etapa o quadro não a refaz, mesmo depois de a pipeline zerar a marca; no fim, volta a refazer', () => {
     const fundoAgua = { copiado: false }, desfazer = etapa('agua-copia', new THREE.Scene(), { fundoAgua }).aplicar();
     fundoAgua.copiado = false;

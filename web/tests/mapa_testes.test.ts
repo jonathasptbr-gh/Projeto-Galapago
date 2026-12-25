@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import cfgJson from '../../dados/mapa_testes.json';
 import climaJson from '../../dados/clima.json';
-import { completarSha, opcaoDoEnsaio, type ResultadoMapa } from '../src/mapa_testes_view';
+import { completarSha, opcaoDoEnsaio, opcoesDaGpu, type ResultadoMapa } from '../src/mapa_testes_view';
 import { linhasDoResultado } from '../src/resultado_mapa_testes';
 import {
   FORA_DO_JOGO, FaseParada, cenaErrada, doPiorAoMelhor, duracaoPrevista, engasgosDaCorrida, maisCaras, montarRoteiro, naoConclui, quedaPorCalor, resumirMapa, validarConfig,
@@ -47,11 +47,15 @@ describe('MAPA DE TESTES: os dados e o roteiro', () => {
     const passos = montarRoteiro(cfg, 'completo').filter((p) => p.tipo === 'gpu'), de = (id: string) => passos.find((p) => p.estacao.id === id)!;
     for (const id of ['encosta', 'lago', 'pedras']) expect(de(id).etapas).toEqual(expect.arrayContaining(['agua', 'agua-reflexo-ceu', 'agua-copia', 'agua-sem-refracao']));
     for (const p of passos) expect(p.etapas).not.toContain('rochas');
-    expect(de('outono').blocos).toBeGreaterThan(INTERCALADO_PADRAO.blocos);
-    expect([de('outono').teto_s, de('lago').teto_s]).toEqual([44, cfg.versoes.completo.gpu_teto_s]);
+    expect(opcoesDaGpu(de('outono'))).toEqual({ tetoMs: 44_000, intercalado: { ...INTERCALADO_PADRAO, blocos: 32 } });
+    expect(opcoesDaGpu(de('lago'))).toEqual({ tetoMs: 28_000, intercalado: INTERCALADO_PADRAO });
     const torto = structuredClone(cfg);
     torto.versoes.completo.gpu[0].blocos = 30;
     expect(validarConfig(torto)).toEqual(['completo: blocos de pedras']);
+    torto.versoes.completo.gpu[0].blocos = 0;
+    expect(validarConfig(torto)).toEqual(['completo: blocos de pedras']);
+    torto.versoes.completo.gpu[0].blocos = 4;
+    expect(validarConfig(torto)).toEqual([]);
   });
 
   it('dura até ~8 min o completo e ~2 min o rápido', () => {

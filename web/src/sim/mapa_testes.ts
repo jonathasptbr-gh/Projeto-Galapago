@@ -90,7 +90,7 @@ export interface ConfigMapaTestes {
 export type PassoMapa =
   | { tipo: 'estacao'; estacao: EstacaoEnsaio; tempos: TemposEnsaio; repete?: boolean }
   | { tipo: 'corrida'; corrida: CorridaEnsaio; tempos: TemposEnsaio }
-  | { tipo: 'gpu'; estacao: EstacaoEnsaio; tempos: TemposEnsaio; etapas: string[]; teto_s: number; blocos?: number };
+  | { tipo: 'gpu'; estacao: EstacaoEnsaio; tempos: TemposEnsaio; etapas: string[]; teto_s: number; blocos?: number | undefined };
 
 /** Confere os dados (erro com o motivo: o botão não abre um roteiro quebrado). */
 export function validarConfig(cfg: ConfigMapaTestes): string[] {
@@ -124,7 +124,7 @@ export function montarRoteiro(cfg: ConfigMapaTestes, versao: Versao): PassoMapa[
   return [
     ...v.estacoes.map((id, i): PassoMapa => ({ tipo: 'estacao', estacao: estacao(id), tempos: i ? tempos : { ...tempos, aquecer_s: tempos.aquecer_s + (v.descanso_s ?? 0) } })),
     ...(v.corrida ? [{ tipo: 'corrida', corrida, tempos } as const] : []),
-    ...v.gpu.map((g): PassoMapa => ({ tipo: 'gpu', estacao: estacao(g.estacao), tempos, etapas: g.etapas, teto_s: g.teto_s ?? v.gpu_teto_s, ...(g.blocos ? { blocos: g.blocos } : {}) })),
+    ...v.gpu.map((g): PassoMapa => ({ tipo: 'gpu', estacao: estacao(g.estacao), tempos, etapas: g.etapas, teto_s: g.teto_s ?? v.gpu_teto_s, blocos: g.blocos })),
     { tipo: 'estacao', estacao: estacao(v.estacoes[0]), tempos, repete: true },
   ];
 }
