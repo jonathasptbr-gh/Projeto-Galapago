@@ -181,6 +181,27 @@ describe('quanto a sombra cai (DO1)', () => {
     expect(alturaDaMalha(largas[1], g, d, 99)).toBeLessThan(10);
   });
 
+  it('a altura não depende da ordem dos vértices nem de como a posição está guardada (DS37)', () => {
+    const chao = grade(chaoDe(-32, -32, 64, () => 0));
+    // Uma chapa baixa de 20 × 20 u com a ponta alta num canto: o canto em cada um dos quatro lados, no começo e no fim da lista.
+    const altura = (sx: number, sz: number, inverte: boolean, solta: boolean): number => {
+      const v = [[10 * sx, 9, 10 * sz], [9 * sx, 9, 10 * sz], [10 * sx, 9, 9 * sz], [-10 * sx, 1, -10 * sz], [-9 * sx, 1, -10 * sz], [-10 * sx, 1, -9 * sz]];
+      if (inverte) v.reverse();
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', solta ? new THREE.InterleavedBufferAttribute(new THREE.InterleavedBuffer(new Float32Array(v.flatMap((p) => [0, ...p])), 4), 3, 1) : new THREE.BufferAttribute(new Float32Array(v.flat()), 3));
+      const m = new THREE.Mesh(geo);
+      m.updateMatrixWorld();
+      comecarAlturas();
+      return alturaDaMalha(m, chao, luz(80, 0), 40);
+    };
+    for (const [sx, sz] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) for (const inverte of [false, true]) {
+      const h = altura(sx, sz, inverte, false);
+      expect(h).toBeGreaterThanOrEqual(9);
+      expect(h).toBeLessThan(15);
+      expect(altura(sx, sz, inverte, true)).toBe(h);
+    }
+  });
+
   it('a malha adiantada (DS37) não gasta o orçamento do quadro e dá a mesma altura; a que muda depois é medida de novo', () => {
     const g = grade(chaoDe(-32, -32, 64, () => 0)), d = luz(60, 0);
     const larga = (): THREE.Mesh => chaoDe(-16, -16, 60, (x, z) => 1 + Math.sin(x) + Math.cos(z), 'pedra');
