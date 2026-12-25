@@ -184,6 +184,8 @@ import { censoInstancias, censoSombra, censoTela, type Categoria, type ContextoC
 import { gramaDaFrente, gramaRecortada, opacosAntesDaGrama } from './visibilidade_etapas';
 import { CONFIG_MAPA, MapaTestes, irAoEnsaio, modoEnsaio, opcaoDoEnsaio, primeiroLugar, resultadoGuardado, voltarDoEnsaio, voltouDoEnsaio, type ContextoMapa, type MontagemAgora } from './mapa_testes_view';
 import { mostrarResultadoDoMapa } from './resultado_mapa_testes';
+import { CargaCpu } from './sim/carga_cpu';
+import { MotorVazao } from './vazao_motor';
 import type { Versao } from './sim/mapa_testes';
 import { cantoDaJanela, type MomentoCena } from './sim/revisao';
 import { CONFIG_REVISAO, abrirRevisao, ligarBotaoRevisao, type Pose } from './revisao_view';
@@ -1150,6 +1152,8 @@ const testeGpu = new TesteGpuJogo({
 });
 /** AC21: o MAPA DE TESTES (só no mundo de ensaio, `?ensaio=1`). */
 let mapaTestes: MapaTestes | null = null;
+/** DS34: roda o jogo sem esperar a tela, só no FPS REAL SEM LIMITE do ensaio. */
+let vazao: MotorVazao | null = null;
 /** E5c: a gravação da vida (o MAPA DE TESTES grava antes de ir ao ensaio). */
 let salvarVidaAgora: { gravar(): void } | null = null;
 /** AC21: o save do jogador gravado agora (vida e edições), antes de ir ao ensaio. */
@@ -1242,6 +1246,9 @@ function iniciarEnsaio(): void {
     },
     janela: () => (mapaJanela ? mapaJanela.origem.join(',') : ''),
     testeGpu,
+    vazao: (vazao = new MotorVazao({
+      renderer: () => pipeline.renderer, quadro: quadroDoLoop, cargaGpu: () => testeGpu.carga.relance(), cargaCpu: new CargaCpu(() => performance.now()),
+    })),
     dadosRegistro: () => ({
       versao: VERSAO, build: BUILD, qualidade, dpr: pipeline.dpr, buffer: pipeline.getSize(), modo, imagem: modoImagem.nome,
       configuracao: configuracaoDeTeste(), dispositivo: dispositivo(),
@@ -1323,7 +1330,7 @@ function ligarRevisao(m: ContextoMapa): void {
  * resultado da aba (reabre em ⚙ enquanto a aba viver).
  */
 function ligarMapaTestes(): void {
-  const botoes = { mapaTestes: 'completo', mapaTestesRapido: 'rapido' } as const;
+  const botoes = { mapaTestes: 'completo', mapaTestesRapido: 'rapido', fpsReal: 'real' } as const;
   for (const [id, versao] of Object.entries(botoes)) {
     const b = document.getElementById(id);
     if (b) b.hidden = ENSAIO;
@@ -4363,6 +4370,11 @@ function etapaAgua(e: number): void {
 
 function loop(now: number): void {
   requestAnimationFrame(loop);
+  if (!vazao?.segura(now)) quadroDoLoop(now);
+}
+
+/** Um quadro inteiro do jogo: da tela (`loop`) ou, no FPS REAL SEM LIMITE, um atrás do outro (`vazao_motor`). */
+function quadroDoLoop(now: number): void {
   // TESTE DE GPU: o quadro é do teste (jogo parado); o relógio do laço não acumula.
   // O MAPA DE TESTES medindo a CPU do desenho também: o quadro parado é dele.
   if (testeGpu.quadro(now) || mapaTestes?.quadroDaCpu()) {
