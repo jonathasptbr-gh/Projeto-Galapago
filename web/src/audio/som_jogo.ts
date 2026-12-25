@@ -340,7 +340,7 @@ export class SomJogo {
     });
     this.motor.ajustar('vento', a.vento, a.taxaVento, a.corteVentoHz);
     this.motor.ajustar('chuva', a.chuva);
-    this.motor.ajustar('agua', a.agua.volume * a.vivo, undefined, a.corteHz * a.vivo);
+    this.motor.ajustar('agua', a.agua.volume * a.vivo, undefined, a.corteHz);
     this.motor.ajustar('queda', a.queda.volume, a.taxaQueda, a.corteQuedaHz);
     this.motor.ajustar('aves', a.passaros.volume);
     this.motor.ajustar('aves2', a.passaros.volume * DEFS_SOM.area.bichos.segundo.volume);

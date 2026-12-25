@@ -198,8 +198,8 @@ export interface EntradaArea extends EntradaAmbiente {
 }
 
 /** Quanto do rio cala ao lado da cachoeira, e a força dela, já com a distância, em que cala tudo isso. */
-const CEDE = 0.65, CEDE_COM = 0.4;
-/** O borbulhar da corredeira: quanto do volume e do corte (Hz) vai e vem. */
+const CEDE = 0.55, CEDE_COM = 0.4;
+/** O borbulhar da corredeira: quanto do volume vai e vem. O corte fica: mudá-lo a cada quadro pesa no motor. */
 const BORBULHA = 0.35;
 
 /** O vai e vem da corredeira no tempo `t` (s), de 1 - `BORBULHA` a 1: três ondas que não se repetem juntas. */

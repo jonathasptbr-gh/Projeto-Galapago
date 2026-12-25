@@ -36,6 +36,9 @@ describe('R48: a voz da cachoeira', () => {
     expect(taxa(voz(5, 1, true))).toBeCloseTo(Q.taxa_coluna, 3);
     expect(taxa(voz(5))).toBeCloseTo(Q.taxa_degraus, 3);
     expect(taxa(voz(5, 1, true), voz(30))).toBeCloseTo(Q.taxa_coluna, 3);
+    // De uma queda a outra o tom muda devagar, sem escorregar.
+    const b = rodar(novo(), 12, { quedas: () => [voz(5)] }), meio = (Q.taxa_coluna + Q.taxa_degraus) / 2;
+    expect(rodar(b, 2, { quedas: () => [voz(5, 1, true)] }).taxaQueda).toBeGreaterThan(meio);
     const a = rodar(novo(), 12, { quedas: () => [voz(4), voz(30, 0.5, true)] });
     expect(Math.abs(a.queda.pos.x - 4)).toBeLessThan(1);
     expect(rodar(novo(), 12, { quedas: () => [voz(5, 0.3)] }).corteQuedaHz).toBeLessThan(rodar(novo(), 12, { quedas: () => [voz(5)] }).corteQuedaHz);
@@ -74,8 +77,8 @@ describe('R48: a voz da cachoeira', () => {
     const cheia: AguaQueSoa = { v: 1.6, branca: 1, queda: 0 }, agua = (...v: VozDaQueda[]): number => rodar(novo(), 12, { aguaSom: () => cheia, quedas: () => v }).agua.volume;
     // Até a mais baixa das colunas se ouve por cima do rio.
     const baixa = rodar(novo(), 12, { aguaSom: () => cheia, quedas: () => [voz(4, 0.45, true)] });
-    expect(baixa.queda.volume).toBeGreaterThan(1.8 * baixa.agua.volume);
-    expect(agua(voz(3))).toBeLessThan(0.5 * agua());
+    expect(baixa.queda.volume).toBeGreaterThan(1.6 * baixa.agua.volume);
+    expect(agua(voz(3))).toBeLessThan(0.6 * agua());
     expect(agua(voz(43))).toBeGreaterThan(0.9 * agua());
   });
 
