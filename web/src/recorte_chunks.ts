@@ -28,7 +28,7 @@ import { envolverPasseDeSombra } from './contexto_gl';
  * voltaria antes do percurso: perde-se o ganho, não a imagem.
  *
  * A caixa do chunk é guardada e conferida a cada quadro em que corta (a
- * esfera ou caixa de cada objeto, a matriz de mundo, o `frustumCulled`, o
+ * esfera ou caixa de cada objeto, a matriz de mundo se ele não está congelado, o `frustumCulled`, o
  * `intersectsFrustum`, a visibilidade dos ramos escondidos), e refeita quando
  * algo muda ou quando um filho entra ou sai (eventos do three em todo o
  * ramo). Fica fora (o chunk inteiro não é cortado): luz, LOD, sprite, linha,
@@ -82,6 +82,8 @@ interface CacheChunk {
   readonly refs: unknown[];
   /** O `intersectsFrustum` de cada objeto quando a caixa foi feita. */
   readonly testes: unknown[];
+  /** A matriz de mundo da entrada não muda mais (`parado`): não se confere. */
+  readonly parados: boolean[];
   numeros: Float64Array;
   /** Objetos visitados (o que o three deixa de percorrer quando o chunk sai). */
   total: number;
@@ -151,6 +153,7 @@ function cacheDe(chunk: THREE.Object3D): CacheChunk {
       tipos: [],
       refs: [],
       testes: [],
+      parados: [],
       numeros: new Float64Array(PASSO * 64),
       total: 0,
       ouvidos: [],
@@ -164,8 +167,15 @@ function cacheDe(chunk: THREE.Object3D): CacheChunk {
   return c;
 }
 
-function guardarMatriz(c: CacheChunk, i: number, m: THREE.Matrix4): void {
-  const e = m.elements;
+/** Congelado com todos os pais: nada no jogo mexe na matriz dele depois de montado. */
+function parado(o: THREE.Object3D): boolean {
+  for (let p: THREE.Object3D | null = o; p !== null; p = p.parent) if (p.matrixAutoUpdate) return false;
+  return true;
+}
+
+function guardarMatriz(c: CacheChunk, i: number, o: THREE.Object3D): void {
+  c.parados[i] = parado(o);
+  const e = o.matrixWorld.elements;
   const base = i * PASSO;
   for (let k = 0; k < 16; k++) c.numeros[base + k] = e[k];
 }
@@ -211,7 +221,7 @@ function visitar(c: CacheChunk, o: Objeto, raiz: boolean): void {
       n[b + 3] = local.max.x;
       n[b + 4] = local.max.y;
       n[b + 5] = local.max.z;
-      guardarMatriz(c, i, volume.dono.matrixWorld);
+      guardarMatriz(c, i, volume.dono);
       // Caixa vazia (ou invertida): o three a testaria sem levar ao mundo.
       if (local.isEmpty()) c.cortavel = false;
       else c.caixa.union(_caixa.copy(local).applyMatrix4(volume.dono.matrixWorld));
@@ -227,7 +237,7 @@ function visitar(c: CacheChunk, o: Objeto, raiz: boolean): void {
         n[b + 1] = s.center.y;
         n[b + 2] = s.center.z;
         n[b + 3] = s.radius;
-        guardarMatriz(c, i, o.matrixWorld);
+        guardarMatriz(c, i, o);
         // A mesma conta do three; raio negativo (esfera vazia) passa só com o
         // centro dentro da vista.
         _esfera.copy(s).applyMatrix4(o.matrixWorld);
@@ -254,6 +264,7 @@ function refazer(c: CacheChunk, chunk: THREE.Object3D): void {
   c.tipos.length = 0;
   c.refs.length = 0;
   c.testes.length = 0;
+  c.parados.length = 0;
   c.total = 0;
   c.caixa.makeEmpty();
   c.cortavel = true;
@@ -290,7 +301,7 @@ function conferirCache(c: CacheChunk): number {
       const s = esferaDe(o);
       if (s !== c.refs[i] || s === null) return OBSOLETA;
       if (s.center.x !== n[b] || s.center.y !== n[b + 1] || s.center.z !== n[b + 2] || s.radius !== n[b + 3]) return OBSOLETA;
-      if (!mesmaMatriz(c, i, o.matrixWorld)) return OBSOLETA;
+      if (!c.parados[i] && !mesmaMatriz(c, i, o.matrixWorld)) return OBSOLETA;
     } else if (tipo === CAIXA) {
       const volume = c.refs[i] as VolumeDeRecorte;
       if (volumes.get(o) !== volume) return OBSOLETA;
@@ -299,7 +310,7 @@ function conferirCache(c: CacheChunk): number {
         local.min.x !== n[b] || local.min.y !== n[b + 1] || local.min.z !== n[b + 2] ||
         local.max.x !== n[b + 3] || local.max.y !== n[b + 4] || local.max.z !== n[b + 5]
       ) return OBSOLETA;
-      if (!mesmaMatriz(c, i, volume.dono.matrixWorld)) return OBSOLETA;
+      if (!c.parados[i] && !mesmaMatriz(c, i, volume.dono.matrixWorld)) return OBSOLETA;
     } else if (tipo === PENDENTE) {
       if (esferaDe(o) !== null) return OBSOLETA;
       if (o.visible) return BLOQUEADA;

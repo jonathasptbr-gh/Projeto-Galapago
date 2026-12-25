@@ -27,6 +27,8 @@ import { ligarVentoCopa, topoVentoCopa, type WindUniforms } from './world';
 import type { UniformesVentoPorte } from './pendulo_view';
 import { GLSL_FRUTO_DA_PLANTA, GLSL_TOMBA_PLANTA } from './sim/tomba_planta';
 import { subirAte } from './subir_atributo';
+import { novoTipo, percorrerTipo } from './percurso_cena';
+import { PlanosDaVista, classificar } from './recorte_instancias';
 import { DIAS_POR_ANO, E3C, FORMAS_COGUMELO, diasBons, estadoAgora, fenologiaDe, frutoQueimado, novosBuffersFruto, PASSO_FRUTO, preencherFrutos, ESPECIES_FRUTO, sorteiosDoFruto, type BuffersFruto, type FaseFruto, type GalhoQueimado } from './sim/frutos';
 import { COMIDOS, escondidoPorComido, procurarNoBuffer, type Achado } from './sim/comer';
 import { QUEDAS, escolherQueda, quantosCaem, type ArvoreFruto } from './sim/derrubar';
@@ -167,6 +169,8 @@ export interface CamadaFruto {
 }
 
 const vivas = new Set<Camada>();
+const camadaDaMalha = new WeakMap<THREE.Object3D, Camada>();
+const _camadas = novoTipo((o) => camadaDaMalha.get(o) ?? null);
 /** A fração do ano do último passo do calendário (quando todas as camadas foram refeitas). */
 let ultimaFracao: number | null = null;
 /** A do último quadro: a de quem refaz uma camada só, fora do passo (queda, comida, chunk novo). */
@@ -207,6 +211,11 @@ class Camada implements CamadaFruto {
   private selecao: Int32Array | null = null;
   private nSelecao = 0;
   private sujo = true;
+  /** x, y, z, r (mundo, com a folga) de cada fruto visível, feitas com a matriz `mundo`. */
+  private esferas = new Float64Array(0);
+  private readonly mundo = new Float64Array(16).fill(Number.NaN);
+  /** A geração da vista do último recorte. */
+  private geracao = -1;
 
   constructor(
     private readonly pontos: Float32Array,
@@ -238,6 +247,7 @@ class Camada implements CamadaFruto {
     malha.boundingSphere = geo.boundingSphere.clone();
     malha.frustumCulled = true;
     this.malha = malha;
+    camadaDaMalha.set(malha, this);
     // R14b: a mancha de contato dos cogumelos — um disco por cogumelo, as
     // mesmas matrizes e a mesma contagem (o tufo escurece entre os pés).
     if (cogumelos) {
@@ -396,32 +406,25 @@ class Camada implements CamadaFruto {
   /**
    * Lote 6: a malha fica só com os frutos cuja esfera (+ `FOLGA_RECORTE_FRUTO`)
    * toca a vista, na MESMA ordem do calendário; fruto fora da vista não pinta
-   * pixel, então a imagem é a mesma. Só sobe os buffers quando a seleção muda.
+   * pixel, então a imagem é a mesma. Só sobe os buffers quando a seleção muda;
+   * com a vista e os frutos parados, nada se testa.
    */
-  recortar(vista: THREE.Frustum): void {
+  recortar(vista: PlanosDaVista): void {
     const n = this.visiveis;
     if (n === 0) return;
     const m = this.malha.matrixWorld.elements;
-    const escalaMundo = this.malha.matrixWorld.getMaxScaleOnAxis();
-    const b = this.buf.matrizes;
+    let andou = false;
+    for (let i = 0; i < 16; i++) if (m[i] !== this.mundo[i]) { andou = true; break; }
+    if (!this.sujo && !andou && vista.geracao === this.geracao) return;
+    if (this.sujo || andou) this.refazerEsferas(n);
+    this.geracao = vista.geracao;
+    const e = this.esferas, p = vista.planos;
     let sel = this.selecao;
     if (sel === null || sel.length < n) sel = new Int32Array(this.total);
     let k = 0, mudou = this.sujo || this.selecao === null;
     for (let i = 0; i < n; i++) {
-      const o = i * 16;
-      const x = b[o + 12], y = b[o + 13], z = b[o + 14];
-      _esferaFruto.center.set(
-        m[0] * x + m[4] * y + m[8] * z + m[12],
-        m[1] * x + m[5] * y + m[9] * z + m[13],
-        m[2] * x + m[6] * y + m[10] * z + m[14],
-      );
-      const r2 = Math.max(
-        b[o] * b[o] + b[o + 1] * b[o + 1] + b[o + 2] * b[o + 2],
-        b[o + 4] * b[o + 4] + b[o + 5] * b[o + 5] + b[o + 6] * b[o + 6],
-        b[o + 8] * b[o + 8] + b[o + 9] * b[o + 9] + b[o + 10] * b[o + 10],
-      );
-      _esferaFruto.radius = Math.sqrt(r2) * 1.2 * escalaMundo + FOLGA_RECORTE_FRUTO;
-      if (!vista.intersectsSphere(_esferaFruto)) continue;
+      const o = i * 4;
+      if (classificar(p, e[o], e[o + 1], e[o + 2], e[o + 3]) < 0) continue;
       if (!mudou && (k >= this.nSelecao || sel[k] !== i)) mudou = true;
       sel[k++] = i;
     }
@@ -441,6 +444,25 @@ class Camada implements CamadaFruto {
     this.naVista = k;
     estadoRecorteFrutos.subidas++;
     this.subir(k);
+  }
+
+  private refazerEsferas(n: number): void {
+    if (this.esferas.length === 0) this.esferas = new Float64Array(this.total * 4);
+    const m = this.malha.matrixWorld.elements, b = this.buf.matrizes, e = this.esferas;
+    this.mundo.set(m);
+    const escalaMundo = this.malha.matrixWorld.getMaxScaleOnAxis();
+    for (let i = 0; i < n; i++) {
+      const o = i * 16, x = b[o + 12], y = b[o + 13], z = b[o + 14];
+      e[i * 4] = m[0] * x + m[4] * y + m[8] * z + m[12];
+      e[i * 4 + 1] = m[1] * x + m[5] * y + m[9] * z + m[13];
+      e[i * 4 + 2] = m[2] * x + m[6] * y + m[10] * z + m[14];
+      const r2 = Math.max(
+        b[o] * b[o] + b[o + 1] * b[o + 1] + b[o + 2] * b[o + 2],
+        b[o + 4] * b[o + 4] + b[o + 5] * b[o + 5] + b[o + 6] * b[o + 6],
+        b[o + 8] * b[o + 8] + b[o + 9] * b[o + 9] + b[o + 10] * b[o + 10],
+      );
+      e[i * 4 + 3] = Math.sqrt(r2) * 1.2 * escalaMundo + FOLGA_RECORTE_FRUTO;
+    }
   }
 
   descartar(): void {
@@ -550,36 +572,26 @@ export function procurarComida(
   };
 }
 
-const _esferaFruto = new THREE.Sphere();
-const _vista = new THREE.Frustum();
-const _pv = new THREE.Matrix4();
+const _vista = new PlanosDaVista();
 
 /** Medição do recorte dos frutos (último quadro). */
 export const estadoRecorteFrutos = { visiveis: 0, naVista: 0, subidas: 0 };
 
 /**
- * Lote 6: recorta os frutos de todas as camadas pela vista da `camera`
- * (antes do percurso do three: o `onBeforeRender` da cena).
+ * Lote 6: recorta os frutos das camadas de `cena` pela vista da `camera`
+ * (antes do percurso do three: o `onBeforeRender` da cena). O chunk que o
+ * recorte de chunks (L3.2) já tirou da vista fica como está.
  */
-export function recortarFrutos(camera: THREE.Camera): void {
-  let visiveis = 0, naVista = 0;
-  _pv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
-  _vista.setFromProjectionMatrix(_pv, camera.coordinateSystem, (camera as { reversedDepth?: boolean }).reversedDepth);
-  for (const c of vivas) {
-    // O chunk que o recorte de chunks (L3.2) já tirou da vista: nada a fazer.
-    if (paiEscondido(c.malha)) continue;
-    c.recortar(_vista);
-    visiveis += c.visiveis;
-    naVista += c.naVista;
-  }
-  estadoRecorteFrutos.visiveis = visiveis;
-  estadoRecorteFrutos.naVista = naVista;
+export function recortarFrutos(cena: THREE.Object3D, camera: THREE.Camera): void {
+  estadoRecorteFrutos.visiveis = estadoRecorteFrutos.naVista = 0;
+  _vista.atualizar(camera);
+  percorrerTipo(cena, _camadas, recortarCamada);
 }
 
-/** Algum ancestral da malha está escondido (ela não vai ao percurso)? */
-function paiEscondido(o: THREE.Object3D): boolean {
-  for (let p = o.parent; p !== null; p = p.parent) if (!p.visible) return true;
-  return o.parent === null;
+function recortarCamada(c: Camada): void {
+  c.recortar(_vista);
+  estadoRecorteFrutos.visiveis += c.visiveis;
+  estadoRecorteFrutos.naVista += c.naVista;
 }
 
 /** Liga o recorte dos frutos aos desenhos de `cena` com a câmera principal. */
@@ -588,7 +600,7 @@ export function ligarRecorteDeFrutos(cena: THREE.Scene, cameraPrincipal: () => T
   cena.onBeforeRender = function (this: THREE.Scene, ...args: Parameters<THREE.Object3D['onBeforeRender']>): void {
     antes.apply(this, args);
     const camera = args[2];
-    if (camera === cameraPrincipal()) recortarFrutos(camera);
+    if (camera === cameraPrincipal()) recortarFrutos(cena, camera);
   };
 }
 

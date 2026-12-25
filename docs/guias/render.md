@@ -181,13 +181,13 @@ A grama tem muitas camadas por pixel e a copa T3 é toda recortada por alfa: o f
 
 ## Menos vértices e menos instâncias
 
-Arquivos: `atributos_compactos.ts`, `recorte_chunks.ts`, `recorte_instancias.ts`, `recorte_flora.ts`, `recorte_grama.ts`
+Arquivos: `atributos_compactos.ts`, `recorte_chunks.ts`, `recorte_instancias.ts`, `recorte_flora.ts`, `recorte_grama.ts`, `percurso_cena.ts`
 
-- **Por chunk** (`recorte_chunks.ts`): o chunk cuja caixa fica fora da vista sai do percurso da câmera; o passe de sombra vê todos. `__GALAPAGO__.recorteChunks.conferir` conta divergências: tem de dar 0.
+- **Por chunk** (`recorte_chunks.ts`): o chunk cuja caixa fica fora da vista sai do percurso da câmera; o passe de sombra vê todos. `__GALAPAGO__.recorteChunks.conferir` conta divergências: tem de dar 0. A matriz do objeto congelado não se confere.
 - **Por instância da flora** (`recorteFloraTela`): a malha cortada pela borda da vista recebe uma geometria com cópias compactas só das instâncias cuja esfera, com folga, toca a vista. A sombra vê todas.
   - A folga cobre o que o vértice anda com vento, pêndulo e passagem (`raioDeRecorte`): movimento novo da planta pede rever a folga. Câmera parada não testa; cópia e subida só quando a seleção ou a fonte muda.
 - **Por instância da grama** (`recorte_grama.ts`, na mesma chave): igual, na ordem original e idêntica no pré-passe e na cor, com a `FOLGA_DINAMICA` e o sopro do pulo. A escolha leva `MARGEM_RECORTE_GRAMA` a mais e só se refaz quando a vista a come. `__GALAPAGO__.recorteFlora.grama` conta.
-- **Dos frutos** (`frutos_view.ts`): cada camada desenha só os frutos perto da vista (`FOLGA_RECORTE_FRUTO`), na ordem do calendário.
+- **Dos frutos** (`frutos_view.ts`): cada camada desenha só os frutos perto da vista (`FOLGA_RECORTE_FRUTO`), na ordem do calendário. Estes cortes e o índice leem uma lista por chunk (`percurso_cena.ts`), refeita quando algo entra ou sai dele (`recorteFlora.percurso.conferir`).
 - **Índice na tela** (`floraIndexadaTela`): a flora desenha a gêmea com índice quando repete vértice bastante para pagar. Tronco tem normal por face, não repete e fica igual.
 - **Atributos compactos** (`REGRAS_COMPACTAS`): posição e pesos em f16, normal em int8, cor em uint8 linear e UV em uint16, todos lidos pelo mesmo shader. Vale para flora (com a copa T3) e grama e exige recarregar.
 

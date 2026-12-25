@@ -1,3 +1,4 @@
+import { existsSync, readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { vi } from 'vitest';
 import terrenosJson from '../../../dados/terrenos.json';
@@ -41,11 +42,15 @@ function espiarLobo() {
 /**
  * Monta a cena do boot sobre a janela, como o `main` (com a vegetação pronta).
  * Os espiões ficam ligados: quem chama os solta (`vi.restoreAllMocks`).
+ * `comDados`: serve o que o jogo publica em `public/` (as malhas da flora), que sem isto falta.
  */
-export async function montarCenaNode(janela: JanelaDeTeste, opcoes: Partial<OpcoesCenaJanela> = {}) {
+export async function montarCenaNode(janela: JanelaDeTeste, opcoes: Partial<OpcoesCenaJanela> = {}, comDados = false) {
   const { mapa, vegetacao, mundo } = janela;
   // 404: a recusa do servidor não se tenta de novo.
-  const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response('', { status: 404 }));
+  const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
+    const arquivo = new URL(`../../public/${String(url).split('?')[0].replace(/^\.?\//, '')}`, import.meta.url);
+    return comDados && existsSync(arquivo) ? new Response(readFileSync(arquivo)) : new Response('', { status: 404 });
+  });
   const aviso = vi.spyOn(console, 'warn').mockImplementation(() => {});
   const log = vi.spyOn(console, 'log').mockImplementation(() => {});
   const lobo = espiarLobo();
