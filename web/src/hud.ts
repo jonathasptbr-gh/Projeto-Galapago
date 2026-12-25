@@ -1,3 +1,5 @@
+import { gravarPreferencia, lerEscolhaDoJogador } from './armazenamento';
+import { CHAVE_FPS_NA_TELA, FpsNaTela } from './fps_na_tela';
 import { PainelOpcoes } from './painel_opcoes';
 import { rotuloVelocidade, sliderDaVelocidade, velocidadeDoSlider } from './sim/tempo';
 import { GESTO_DA_HABILIDADE, HABILIDADES_GESTO, type Habilidade, type Seletor } from './sim/marca';
@@ -58,6 +60,9 @@ export class Hud {
   private readonly relevoInfoEl = document.getElementById('relevoInfo');
   private readonly sementeInfoEl = document.getElementById('sementeInfo');
   private readonly modoBtn = document.getElementById('modo') as HTMLButtonElement | null;
+  /** No ensaio do MAPA DE TESTES vale o padrão (desligado): a medida é a mesma com a opção ligada ou não. */
+  readonly fpsNaTela = new FpsNaTela(document.getElementById('fpsTela')!, document.getElementById('fpsNaTela')!,
+    lerEscolhaDoJogador(CHAVE_FPS_NA_TELA), (v) => gravarPreferencia(CHAVE_FPS_NA_TELA, v));
   /** Painel ⚙: categorias recolhíveis, toque fora fecha ([painel_opcoes](./painel_opcoes.ts)). */
   readonly opcoes: PainelOpcoes;
 
@@ -157,6 +162,7 @@ export class Hud {
 
   setFps(v: number): void {
     this.fpsEl.textContent = `${v.toFixed(0)} fps`;
+    this.fpsNaTela.medir(v);
   }
 
   /** Fps potencial: quadros que caberiam por segundo sem o teto da tela. */

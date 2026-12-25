@@ -1056,7 +1056,7 @@ function configuracaoDeTeste(): Record<string, unknown> {
     esperar_gpu: sincronizarGpu,
     calib: !!painelCalib,
     sub_bosque: CHAO_MATA.fator,
-    hud: { caminho_so_destino: ESTILO_CAMINHO.soDestino },
+    hud: { caminho_so_destino: ESTILO_CAMINHO.soDestino, fps_na_tela: hud.fpsNaTela.ligada },
     // As escolhas visuais do jogador (HUD, caminho) que o ensaio deixou no padrão: chave → a dele.
     escolhas_ignoradas: { ...ESCOLHAS_IGNORADAS },
     testes: estadoDosTestes(),
