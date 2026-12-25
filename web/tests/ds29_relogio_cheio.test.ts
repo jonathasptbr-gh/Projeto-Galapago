@@ -62,13 +62,13 @@ async function rodar(a: Aparelho, travas: number[] = [], aCadaQuadro: (m: MapaTe
     vi.spyOn(carga, metodo).mockImplementation((() => { usos.push({ metodo, i: mapa!.passoAtual, passo: mapa!.roteiro[mapa!.passoAtual].tipo, medindo: dentro().fase?.fase === 'medir', amostrando: dentro().amostras !== null, marcando }); return f(); }) as never);
   }
   const amostra = { ligada: false, vez: 0, ms: 0, um: 0, carga: 0, comSombra: false };
-  const inicioDoTeste: number[] = [], rajadas = [0, 0, 0, 0];
+  const inicioDoTeste: number[] = [], preparos: number[] = [], rajadas = [0, 0, 0, 0];
   const ctx = {
     pronto: () => true, janelaPronta: () => true, programasProntos: () => true, posicao: () => onde,
     porEm: (x: number, z: number) => { onde = { x, z }; }, momento: () => {}, manter: () => {}, cenaAgora: () => ({}), montagem: () => ({ faltam_chunks: 2, preparo: 'dados' }),
     custo: () => ({ chamadas: 999, triangulos: 1e6 }), trabalho: () => ({ trabalho_ms: trabalho, maior: 'vida', maior_ms: trabalho }), fases: () => ({ vida: trabalho }), renderMs: () => 1,
     cpu: { quadro: () => false, zerar: () => {}, parar: () => { marcando = false; }, ligarEtapas: () => { marcando = true; }, guardarQuadro: () => {}, comecar: () => {}, resultado: () => null },
-    cargaCpu: { preparar: () => {}, amostra: () => { usos.push({ metodo: 'cpu', i: mapa!.passoAtual, passo: mapa!.roteiro[mapa!.passoAtual].tipo, medindo: dentro().fase?.fase === 'medir', amostrando: dentro().amostras !== null, marcando }); return 2.004; } },
+    cargaCpu: { preparar: () => { preparos.push(mapa!.passoAtual); }, amostra: () => { usos.push({ metodo: 'cpu', i: mapa!.passoAtual, passo: mapa!.roteiro[mapa!.passoAtual].tipo, medindo: dentro().fase?.fase === 'medir', amostrando: dentro().amostras !== null, marcando }); return 2.004; } },
     sombraInteira: () => {}, sombra: () => ({ passes: 0, refeitas: 0 }), amostrarGpu: (liga: boolean) => { amostra.ligada = liga; return amostra; },
     testeGpu: { carga, ativo: false, exigirPainel: true, iniciar: () => { inicioDoTeste.push(a.relogio); }, paraRegistro: () => ({}), interromper: () => {} },
     dadosRegistro: () => ({}), registro: () => ({}), ...com.ctx,
@@ -101,14 +101,16 @@ async function rodar(a: Aparelho, travas: number[] = [], aCadaQuadro: (m: MapaTe
     a.passar(Math.max(0.1, Math.ceil((a.agora - agora) / TELA) * TELA - (a.agora - agora)));
   }
   await vi.waitFor(() => { if (!fim) throw new Error('esperando'); });
-  return { r: fim! as ResultadoMapa, usos, jogo, inicioDoTeste, rajadas };
+  return { r: fim! as ResultadoMapa, usos, jogo, inicioDoTeste, rajadas, preparos };
 }
 
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 describe('DS29: a GPU se mede no relógio cheio', () => {
   it('o jogo normal roda com o relógio baixo, sem aquecimento; a rajada e o TESTE DE GPU, com ele cheio', async () => {
-    const { r, usos, jogo, inicioDoTeste } = await rodar(new Aparelho());
+    const { r, usos, jogo, inicioDoTeste, preparos } = await rodar(new Aparelho());
+    // A conta da CPU esquenta antes do primeiro passo: dentro dele, a primeira medida sairia com a CPU já acelerada.
+    expect(preparos).toEqual([-1]);
     // O aparelho poupa enquanto segura 60: é o que o jogador tem.
     expect(jogo.reduce((s, v) => s + v, 0) / jogo.length).toBeLessThan(0.75);
     // Durante os 5 s ninguém toca na carga; antes deles, só o relance da chegada, da GPU e da CPU.
