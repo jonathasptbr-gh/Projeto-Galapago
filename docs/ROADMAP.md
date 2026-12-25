@@ -5,8 +5,8 @@ Lista única do que fazer, só com o vivo; é a tela do operador. O método est�
 ## Agora
 
 - **Prioridade (operador, 24/12):** **só desempenho**, com exclusividade: a fila OT, até 6 sessões ao mesmo tempo se preciso. Os biomas e a ambientação já satisfazem: ali, só ajuste pontual.
-- **Primeira linha de chegada (operador, 25/12):** 60 de FPS potencial em todos os lugares do MAPA DE TESTES; depois a meta de folga, 90 e 75.
-- **Em andamento:** a OT: beira da montanha (DS23), chão (DS25) e espelho de plantas só no TESTE DE GPU; fora dela, a publicação rápida: testes rápidos publicam, o completo roda em seguida e marca a versão estável (`claude/ci-enxuto`).
+- **Primeira linha de chegada (operador, 25/12):** 60 de FPS potencial em todos os lugares do MAPA DE TESTES; depois a meta de folga, 90 e 75. **Objetivo final:** 60 reais o tempo todo, sem travada, e uns 100 de potencial em todos os lugares.
+- **Em andamento:** a OT: beira da montanha (DS23), chão (DS25, `claude/ds25-chao`) e o diagnóstico do processador ao desenhar (DS27); espelho de plantas: esperando a medida no celular; fora dela, a publicação rápida: testes rápidos publicam, o completo marca a versão estável (`claude/ci-enxuto`).
 - **2ª leva da OT, a seguir:** o resto da TV1. O DS1 muda a borda da sombra: só com o operador.
 - **Depois do desempenho:** água da montanha (R47 e R48, por imagens, em etapas), escalada (ES1), B99 com LC5b, R46 e FC1.
 - **E então, nesta ordem (operador):** barrancos com volume (RT8b), LC6, LC7, LC9 e LC12, LC17, LC13 a LC16, AC11b e AC9b.

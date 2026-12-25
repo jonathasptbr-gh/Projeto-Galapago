@@ -61,7 +61,6 @@ inteira, inclusive a parte que aparece: a proposta poupa menos que isso.
 - **Risco à imagem:** muda a sombra: some a linha do tronco vista pelos furos da renda da copa.
 - **Depende de:** nada. Etapa `vis-sombra-sem-troncos`.
 
-
 **Sem proposta:** tirar a sombra da planta pequena sob árvore grande (FL1b) rende pouco, só 4 a 20 % dela fica
 escondida. A sombra de copa sobre copa (24 a 32 %) não sai sem mudar a renda. Céu, chão, flora e água na tela já estão bem.
 
