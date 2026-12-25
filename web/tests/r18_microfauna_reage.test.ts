@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DEFS_REACAO, fugaDoAbalo, novaDeriva, passoDaDeriva, type Abalo, type VentoMicro } from '../src/sim/abalo';
 import {
-  DEFS_MICRO, Microfauna, lugarComBichos, novoBicho, type ContextoMicro, type EspecieMicro, type JogadorMicro, type MundoMicro,
+  DEFS_MICRO, Microfauna, novoBicho, type ContextoMicro, type EspecieMicro, type JogadorMicro, type MundoMicro,
 } from '../src/sim/microfauna';
 import { CenarioVivo, DEFS_CENA, type MundoCena } from '../src/sim/cenario_vivo';
 import { dadosDoSopro, soproEm } from '../src/sim/sopro';
@@ -289,16 +289,6 @@ describe('R18 — pássaros abundantes, também na mata e nas copas', () => {
     expect(f).toBeLessThan(DEFS_MICRO.especies.passaro.copa! + 0.08);
   });
 
-  it('LEVAR AOS BICHOS acha pássaro e bichos de terra perto e a deixa no seco a 4 m', () => {
-    const campo: MundoMicro = { prof: (x) => (x >= 20 ? 0.3 : 0), bioma: () => 'planicie', junco: () => null };
-    const mf = new Microfauna(42);
-    const r = lugarComBichos(mf, 0, 0, campo, ctx());
-    expect(r).not.toBeNull();
-    expect(r!.n).toBeGreaterThanOrEqual(3);
-    expect(r!.passaros).toBeGreaterThanOrEqual(1);
-    expect(campo.prof(r!.lobo.x, r!.lobo.z)).toBe(0);
-    expect(Math.hypot(r!.lobo.x - r!.centro.x, r!.lobo.z - r!.centro.z)).toBeCloseTo(4, 5);
-  });
 });
 
 describe('R18 — o cenário vivo reage', () => {

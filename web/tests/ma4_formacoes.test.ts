@@ -1,9 +1,8 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { colisoresDaFlora } from '../src/sim/contato';
 import { planejarFlora, resumoDaFlora } from '../src/sim/flora_plano';
-import { alturaJogoEm, inclinacaoJogoEm } from '../src/sim/mapa/altura_jogo';
+import { alturaJogoEm } from '../src/sim/mapa/altura_jogo';
 import { formacoesDaMontanha, noPeDaFormacao } from '../src/sim/mapa/formacoes_montanha';
-import { lugaresDasFormacoes } from '../src/sim/mapa/lugares_montanha';
 import { MONTANHA, primeiraMontanha } from '../src/sim/mapa/montanha';
 import { pedrasDaMontanha, type PedraDaMontanha } from '../src/sim/mapa/pedras_montanha';
 import { DENSIDADE_ARVORES_JOGO } from '../src/sim/mapa/preparo';
@@ -128,24 +127,6 @@ describe('MA4: a laje rente ao chão', () => {
 });
 
 
-describe('MA4: o TELEPORTE', () => {
-  it.each(PESADAS)('semente %i: leva a uma de cada formação de verdade, no seco e fora das pedras, e a segunda volta também', (s) => {
-    MONTANHA.ligada = true;
-    for (const volta of [0, 1]) {
-      const l = lugaresDasFormacoes(s, volta), g = gigantesDoRelevo(s);
-      // Laje é rara: onde não há nenhuma por perto, a parada dela falta.
-      expect(l.map((p) => p.nome).filter((n) => n !== 'laje')).toEqual([...g.map(() => 'gigante'), 'pinaculo', 'arco']);
-      expect(new Set(l.map((p) => p.granito)).size).toBe(2);
-      for (const p of l) {
-        expect(aguaFixaEm(p.x, p.z, s)).toBeNull();
-        expect(inclinacaoJogoEm(p.x, p.z, s)).toBeLessThan(35);
-        if (p.nome === 'gigante') continue;
-        const forma = em(p.x, p.z, s, 48).filter((q) => q.forma === p.nome).map((q) => Math.hypot(q.x - p.x, q.z - p.z));
-        expect(Math.min(...forma)).toBeLessThan(24);
-      }
-    }
-  });
-});
 
 describe('MA4: desligada, o mundo é o de sempre', () => {
   const assinatura = (s: number, x: number, z: number): string => {

@@ -12,7 +12,7 @@ import { arbustoMiudoDaCelula, BLOCO_F2, especiesDoBloco } from '../src/sim/flor
 import { gerarJanela } from '../src/sim/mapa/janela';
 import { estiloQuente } from '../src/sim/grama_estilo';
 import { tomNaMata } from '../src/sim/mapa/mata_zonas';
-import { monteMaisPerto } from '../src/sim/mapa/lugares_mata';
+import { monteMaisPerto } from './apoio/lugares_mata';
 
 /** R27: a grama do lugar cresce em tufos e montes longe da água, e a moita pequena solta. */
 const SEMENTES = [1, 7, 42, 99, 1234, 2024];
@@ -174,7 +174,7 @@ describe('R27: a grama alta', () => {
     expect(conta(() => FORMAS_ALTAS.monte.alto[1])).toEqual(conta());
   });
 
-  it('o TELEPORTE acha um monte na grama', () => {
+  it('a busca acha um monte na grama', () => {
     let achados = 0;
     for (const s of SEMENTES.slice(0, 4)) {
       const [x, z] = terra(s), mapa = gerarJanela(Math.floor(x / 16) * 16, Math.floor(z / 16) * 16, s);

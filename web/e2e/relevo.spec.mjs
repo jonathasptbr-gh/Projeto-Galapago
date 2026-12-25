@@ -37,8 +37,8 @@ test('RELEVO NOVO: o teleporte acha a ravina e a janela vem do Worker, sem erro'
 
   const origem = () => page.evaluate(() => String(JSON.parse(window.__GALAPAGO__.registro()).janela.origem));
   const antes = await origem();
-  await page.evaluate(() => document.getElementById('testeRavina').click());
-  await expect(page.locator('#testeRavina')).toContainText('M DE ALTURA', { timeout: 60_000 });
+  await page.evaluate(() => document.getElementById('ir_ravina').click());
+  await expect(page.locator('#ir_ravina')).toHaveText('RAVINAS: TOQUE DE NOVO PARA OUTRO', { timeout: 180_000 });
   await expect.poll(origem, { message: 'a janela troca para a da ravina', timeout: 180_000 }).not.toBe(antes);
   // O Worker preparou a janela da ravina, tenha a troca esperado por ele ou não.
   const destino = await origem();

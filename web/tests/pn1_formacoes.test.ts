@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { alturaJogoEm, inclinacaoJogoEm } from '../src/sim/mapa/altura_jogo';
 import { formacoesDaMontanha } from '../src/sim/mapa/formacoes_montanha';
-import { NOMES_DA_MONTANHA, lugarDaMontanha, lugaresDasFormacoes } from '../src/sim/mapa/lugares_montanha';
+import { NOMES_DA_MONTANHA, lugarDaMontanha } from '../src/sim/mapa/lugares_montanha';
 import { MONTANHA, primeiraMontanha } from '../src/sim/mapa/montanha';
 import { caminhoEm } from '../src/sim/mapa/montanha_pedra';
 import { LONGE_DO_RELEVO, aguaFixaEm, distanciaDaAguaDoRelevo, planoDoRelevo } from '../src/sim/mapa/relevo';
@@ -45,14 +45,11 @@ describe.each([42, 7, 1, 1234, 99])('MONTANHA DE PEDRA: arcos e pináculos (seme
   });
 });
 
-describe('MONTANHA DE PEDRA: o TELEPORTE', () => {
+describe('MONTANHA DE PEDRA: os lugares dela', () => {
   it.each(NOMES_DA_MONTANHA)('leva a %s, no seco', (nome) => {
     const l = lugarDaMontanha(42, nome)!;
     expect(l).not.toBeNull();
     expect(aguaFixaEm(l.x, l.z, 42)).toBeNull();
   });
 
-  it('e a um arco e a um pináculo', () => {
-    expect(lugaresDasFormacoes(42).map((l) => l.nome)).toEqual(expect.arrayContaining(['arco', 'pinaculo']));
-  });
 });

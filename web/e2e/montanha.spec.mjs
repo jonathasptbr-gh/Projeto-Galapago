@@ -34,16 +34,17 @@ test('MONTANHA: o teleporte chega e a janela vem do Worker, sem erro', async ({ 
   });
   // MA4: tocado antes de o plano da montanha chegar do Worker, o botão espera por ele.
   const antes = await lugar();
-  const rotulos = await page.evaluate(() => ['testeFormacoes', 'testePeMontanha'].map((id) => {
+  // Com uma ida em curso, outro botão não faz nada.
+  const rotulos = await page.evaluate(() => ['ir_montanha', 'ir_campo'].map((id) => {
     const b = document.getElementById(id);
     b.click();
     return b.textContent;
   }));
-  expect(rotulos).toEqual(['FORMAÇÕES: PROCURANDO…', 'MONTANHA: PROCURANDO…']);
+  expect(rotulos).toEqual(['MONTANHA: PROCURANDO…', 'CAMPO']);
   expect(plano).toBe(false);
-  await expect(page.locator('#testeFormacoes')).toContainText('CHEGANDO', { timeout: 60_000 });
+  await expect(page.locator('#ir_montanha')).toHaveText('MONTANHA: NO PÉ', { timeout: 180_000 });
   expect(plano, 'o plano da montanha chega do Worker').toBe(true);
-  await expect(page.locator('#testePeMontanha')).toContainText('CHEGANDO', { timeout: 60_000 });
+  await expect(page.locator('#loading'), 'a tela de espera sai').toHaveClass(/off/);
   await expect.poll(async () => {
     const d = await lugar();
     return Math.hypot(d.x - antes.x, d.z - antes.z) > 100 && String(d.origem) !== String(antes.origem);
@@ -67,13 +68,13 @@ for (const [camera, perto] of [['', false], [', com a câmera no fim da pinça',
   await page.goto('/?semente=42&debug=1&montanha=1', { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => window.__GALAPAGO__ || document.querySelector('#loading.err'), null, { timeout: 180_000 });
   await expect(page.locator('#loading')).toHaveClass(/off/);
-  const botao = page.locator('#testePeMontanha');
-  for (let i = 0; i < 20 && !/TRAVESSIA/.test(await botao.textContent()); i++) {
-    await page.evaluate(() => document.getElementById('testePeMontanha').click());
-    await expect(botao).not.toContainText(/LEVANDO|PROCURANDO/, { timeout: 60_000 });
-  }
-  await expect(botao).toContainText('TRAVESSIA');
-  // As travessias da janela chegam ao corpo com os colisores do chunk; a mais perto dela é a do teleporte.
+  await page.evaluate(() => {
+    const g = window.__GALAPAGO__, l = g.lugarDaMontanha('travessia'), o = g.janela.origem;
+    g.corpo.porEm({ x: (l.x - o[0]) * 32, y: (l.z - o[1]) * 32 });
+    g.corpo.olhar = { x: l.olhar[0], y: l.olhar[1] };
+    g.rig.yaw = Math.atan2(-l.olhar[0], -l.olhar[1]);
+  });
+  // As travessias da janela chegam ao corpo com os colisores do chunk; a mais perto dela é a do lugar.
   await expect.poll(() => page.evaluate(() => {
     const c = window.__GALAPAGO__.corpo, d = (p) => Math.hypot(p.x - c.pos.x, p.y - c.pos.y);
     const t = (c._religado?.col?.travessias ?? []).filter((k) => k.ponte).sort((p, q) => Math.min(d(p.a), d(p.b)) - Math.min(d(q.a), d(q.b)))[0];
@@ -93,7 +94,7 @@ for (const [camera, perto] of [['', false], [', com a câmera no fim da pinça',
     };
     const mundoDe = () => { const w = window.__GALAPAGO__.janela.origem; return { x: w[0] + c.pos.x / 32, z: w[1] + c.pos.y / 32 }; };
     return true;
-  }), { message: 'a travessia do teleporte está no corpo', timeout: 120_000 }).toBe(true);
+  }), { message: 'a travessia do lugar está no corpo', timeout: 120_000 }).toBe(true);
 
   if (perto) {
     await page.evaluate(() => window.__GALAPAGO__.rig.setHeight(0));

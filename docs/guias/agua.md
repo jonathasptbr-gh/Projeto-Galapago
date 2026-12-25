@@ -7,7 +7,7 @@ Todo rio e lago nasce de uma regra pura do lugar e da semente. A chuva e as edi�
 
 ## Rios e lagos
 
-Arquivos: `sim/mapa/hidrografia.ts`, `sim/mapa/lamina_beira.ts`, `sim/mapa/bocas_janela.ts`
+Arquivos: `sim/mapa/hidrografia.ts`, `sim/mapa/bocas_janela.ts`
 
 [`hidrografia.ts`](../../web/src/sim/mapa/hidrografia.ts) descreve uma bacia por célula de `PASSO_BACIA` e responde a tudo sobre a água fixa em (x, z, semente), sem estado de janela. As constantes citadas moram ali.
 
@@ -73,7 +73,7 @@ A laje não sai de `receitaEm`: vem do traçado (`lajeDoRioEm`) e cobre a receit
 - `causaHidrica` (curva, água lenta, cascalho, várzea, banhado) não muda a lama: diz só se a mancha é um bebedouro, que é a sem causa.
 - **A margem segue o chão:** a largura do rio recua no lado em que o chão sobe e avança no que ele baixa (`fatorDaMargem`), com menos da onda de ruído; a largura média fica igual. Vale fora da montanha e longe da foz. Teste `ds11_margem.test.ts`.
 - **Margem firme:** a terra encostada na água segura o nível dela por 1 u e some no chão de sempre em 3 u (`margemFirme`). O nível é o da lâmina na beira, não o nominal do rio.
-- Com ela, a lagoa de baixada encostada em outra mais alta recua até o pé da margem. Os rios não mudam; na montanha ela some aos poucos na saia. TELEPORTE › LEVAR À ÁGUA ACIMA DA TERRA vai aonde, sem ela, a água ficaria mais alta no ar (`lamina_beira.ts`). Teste `b60_margem_firme.test.ts`.
+- Com ela, a lagoa de baixada encostada em outra mais alta recua até o pé da margem. Os rios não mudam; na montanha ela some aos poucos na saia. Teste `b60_margem_firme.test.ts`, que mede a água acima da terra encostada com e sem ela.
 - **Pedras e plantas da margem:** `decorDaMargem` põe o anel do olho-d'água, os seixos do banco e as raízes do barranco. Os seixos soltos da praia ficam acima da onda mais alta; os do banco, não.
 
 ### Memória e Worker
@@ -85,7 +85,7 @@ A laje não sai de `receitaEm`: vem do traçado (`lajeDoRioEm`) e cobre a receit
 - **Bocas prontas:** [`bocas_janela.ts`](../../web/src/sim/mapa/bocas_janela.ts) traz do Worker a tabela das fozes em volta da janela; fora dela consulta na hora. Sem os dois, uma bacia nova custava 40–90 ms num quadro.
 - `tetoNivelAguaEm` é um limite de cima barato do nível. Câmera, corpo e respingos o consultam para pular a conta inteira.
 
-**Conferir:** ⚙ › TELEPORTE › **LEVAR AO RIACHO QUE ENCONTRA O LAGO**.
+**Conferir:** ⚙ › TELEPORTE › **LAGO**, onde um riacho entra nele.
 
 Testes do traçado: `agua_a5c.test.ts` (quinas da margem), `agua_a8c.test.ts` (trecho preso entre paredes) e `hash_agua.test.ts` (byte a byte; `GRAVAR_HASH=1` imprime os valores, só para regravar mudança aprovada).
 
@@ -151,7 +151,7 @@ Os números são a seção `chuva` de [`agua.json`](../../dados/agua.json); a va
 
 ## Lâmina
 
-Arquivos: `agua_relevo_view.ts`, `agua_raio_blocos.ts`, `agua_caustica.ts`, `agua_medicao.ts`, `sim/beira_reflexo.ts`
+Arquivos: `agua_relevo_view.ts`, `agua_raio_blocos.ts`, `agua_caustica.ts`, `agua_medicao.ts`
 
 [`agua_relevo_view.ts`](../../web/src/agua_relevo_view.ts) desenha tudo com um material (`materialAguaRasa`).
 
@@ -183,7 +183,7 @@ A lâmina fixa tem uma malha por chunk (`laminaDoCampo`, no Worker); a da grade,
 - **Sol e lua:** o brilho usa uma onda capilar própria (`aguaCapilar`), que só inclina a luz. Os vértices não se movem por ela.
 - Numa câmera ortográfica todo ponto vê o astro no mesmo ângulo: sai um campo de cintilações, não uma estrada de sol.
 
-**Conferir:** ⚙ › TELEPORTE › **LEVAR À BEIRA DO LAGO COM ÁRVORES**.
+**Conferir:** ⚙ › TELEPORTE › **LAGO**, numa margem com árvores.
 
 ### Acertos da água
 
@@ -192,7 +192,7 @@ A lâmina fixa tem uma malha por chunk (`laminaDoCampo`, no Worker); a da grade,
 - na cheia, o recorte da malha cobre qualquer giro da câmera (`giro` em `regiaoDaCamera`): sem leito seco ao girar depressa;
 - os anéis de chuva só aparecem com pingo no ar (`densidadeAneisChuva`).
 
-**Conferir:** ⚙ › TELEPORTE › **LEVAR A UM PÂNTANO** e abrir uma cratera na água; teste `cb5_agua_desenho.test.ts`.
+**Conferir:** ⚙ › TELEPORTE › **PÂNTANO** e abrir uma cratera na água; teste `cb5_agua_desenho.test.ts`.
 
 ### Opções de medição
 
@@ -267,7 +267,7 @@ Arquivos: `sim/agua_corte.ts`, `sim/agua_esteira.ts`, `sim/agua_rastro.ts`, `agu
 - `fervuraSubmersa` não tem desenho: diz aos botões qual pedra está submersa.
 - **Quantos aparecem:** `fluidezAgua` em `qualidade.ts`. Com menos epicentros, o perfil encurta a cauda, e a ponta velha do V se apaga antes de sair da lista (`pesoNoCorte`). Na BAIXA não há obstáculo.
 
-**Conferir:** ⚙ › TELEPORTE › LOBO NO RIO COM PEDRA, LOBO NO TRONCO NA ÁGUA, LEVAR À PEDRA MEIO AFUNDADA, LEVAR À PEDRA SUBMERSA, LOBO NADANDO NO RIO e LOBO NADANDO NA ÁGUA PARADA.
+**Conferir:** ⚙ › TELEPORTE › **RIO**, com ela a nado e ao lado de pedra e de tronco na água; **LAGO**, a nado na água parada.
 
 **Armadilha:** o ruído da espuma não anda por `ponto − v·t`: onde a velocidade muda de um lado ao outro do rio, minutos depois ele estica em riscos. `aguaQuebra` o leva em duas fases que se revezam. Defeito do rastro já escapou do render por software: aprovar só no aparelho.
 
@@ -281,7 +281,7 @@ Nenhum dos dois põe malha nem chamada a mais.
 - **Com as ondas** elas também sobem e descem: as dos epicentros (`ondasDaBoia`), do animal, do peixe e do sapo.
 - **Poça no gramado:** a grama e a flor encurtam onde há poça de chuva, até a água aparecer; a densidade não muda. A profundidade desenhada vai a uma textura de um byte por célula, que só sobe à GPU quando muda. Custa uma leitura por vértice da grama, e só com poça na janela.
 
-**Conferir:** ⚙ › TELEPORTE › LEVAR ÀS VITÓRIAS-RÉGIAS e LEVAR A UMA POÇA NO GRAMADO (se não há poça, chove na hora; o clima fica em CHUVA). Teste `rt7_agua_retoques.test.ts`.
+**Conferir:** ⚙ › TELEPORTE › **LAGO**, nas vitórias-régias, e **CAMPO**, na chuva, nas poças do gramado. Teste `rt7_agua_retoques.test.ts`.
 
 ## Respingos
 
@@ -341,7 +341,7 @@ Arquivos: `sim/mapa/margem_montanha.ts`, `sim/mapa/travessias_montanha.ts`, `sim
   Os lugares saem do rio e do chão liso; a encosta de pedra e os blocos se abrem no corredor de cada uma (`chegadaDaTravessia`), e dos dois lados se chega a pé.
   O dado traz as pedras em ordem e as duas margens, e nenhuma outra pedra que barre nasce perto delas. O corpo o recebe com os colisores do chunk (`colisoresDasTravessias`) e pula de uma a outra ([contato](criatura.md#contato-e-pulo-automático-r7)).
 
-**Conferir:** ⚙ › TELEPORTE › **MONTANHA**, até MARGEM DE PEDRA, ENTRADA SUAVE, MARGEM COMUM e TRAVESSIA.
+**Conferir:** ⚙ › TELEPORTE › **MONTANHA**, seguindo o rio; a travessia de pedras, no e2e `montanha.spec.mjs`.
 
 ## Plantas da beira
 

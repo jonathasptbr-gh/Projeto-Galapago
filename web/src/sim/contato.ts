@@ -223,12 +223,6 @@ export function distanciaAoEixo(p: Vec2, c: Pick<Colisor, 'a' | 'b'>): number {
   return Math.hypot(p.x - (a.x + abx * t), p.y - (a.y + aby * t));
 }
 
-/** Distância (px) entre os eixos de dois colisores: 0 se cruzam, senão a da ponta mais perto do outro. */
-function distanciaEntreEixos(p: Colisor, q: Colisor): number {
-  const lado = (a: Vec2, b: Vec2, c: Vec2): number => (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
-  const cruzam = lado(p.a, p.b, q.a) * lado(p.a, p.b, q.b) < 0 && lado(q.a, q.b, p.a) * lado(q.a, q.b, p.b) < 0;
-  return cruzam ? 0 : Math.min(distanciaAoEixo(p.a, q), distanciaAoEixo(p.b, q), distanciaAoEixo(q.a, p), distanciaAoEixo(q.b, p));
-}
 
 /** Parâmetro (0..1) do ponto mais perto no eixo do colisor. */
 export function tNoEixo(p: Vec2, c: Colisor): number {
@@ -585,40 +579,4 @@ export function colisoresDasArvores(
       celula: { x: Math.floor(a.x - origem.x), y: Math.floor(a.z - origem.y) },
     };
   });
-}
-
-/**
- * B48 (teste: ⚙ › TESTES DA VERSÃO › CORRER CONTRA ÁRVORE): a árvore mais
- * perto de `pos` com um trecho reto e livre de `distM` m até ela. Devolve a
- * largada `de`, a árvore e o fim `ate` (`alemM` m depois dela, na mesma
- * reta), em px locais; `null` sem árvore com corredor livre. `livre` é o
- * teste do terreno (água, falésia) da `Mundo`.
- */
-export function corridaContraArvore(
-  cols: readonly Colisor[],
-  pos: Vec2,
-  pxPorM: number,
-  livre: (a: Vec2, b: Vec2) => boolean,
-  distM = 7,
-  alemM = 3,
-): { de: Vec2; ate: Vec2; arvore: Colisor } | null {
-  const arvores = cols.filter((c) => c.tipo === 'arvore').sort((p, q) => distance(p.a, pos) - distance(q.a, pos));
-  const folga = 0.8 * pxPorM;
-  for (const arv of arvores.slice(0, 16)) {
-    // começa pelo lado de onde ela está
-    const ang0 = Math.atan2(pos.y - arv.a.y, pos.x - arv.a.x);
-    for (let k = 0; k < 12; k++) {
-      const ang = ang0 + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * (Math.PI / 6);
-      const u = { x: Math.cos(ang), y: Math.sin(ang) };
-      const de = add(arv.a, mul(u, distM * pxPorM));
-      const ate = sub(arv.a, mul(u, alemM * pxPorM));
-      const antes = add(arv.a, mul(u, arv.raio + 0.6 * pxPorM));
-      const trecho: Colisor = { tipo: 'pedra', a: de, b: antes, raio: 0, altura: 0 };
-      // B54: o tronco comprido corta o corredor com as duas pontas longe dele
-      const barra = cols.some((c) => c !== arv && distanciaEntreEixos(c, trecho) < c.raio + folga);
-      if (barra || !livre(de, antes)) continue;
-      return { de, ate, arvore: arv };
-    }
-  }
-  return null;
 }

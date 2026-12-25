@@ -1,13 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { atualizarFluidezAgua, materialAguaRasa } from '../src/agua_relevo_view';
-import { rotuloPedraFundura } from '../src/testes_versao';
-import { aguaFixaEm } from '../src/sim/mapa/relevo';
 import { obstaculosNaAgua, obstaculosNoCorte } from '../src/sim/agua_fluidez';
 import { FORMA_PEDRA } from '../src/sim/agua_corte';
-import { encontroRioLago, pedraPorFundura, type Capsula } from '../src/sim/agua_esteira';
 import { compilar } from './apoio/shader';
 
-/** A pedra e o tronco marcam a água pela seção na linha d'água; e os lugares dos botões das pedras. */
+/** A pedra e o tronco marcam a água pela seção na linha d'água. */
 
 const ALTURA_PEDRA = FORMA_PEDRA.Rochas.alto;
 type V4 = { x: number; y: number; z: number; w: number };
@@ -60,49 +57,3 @@ describe('a seção na linha d\'água', () => {
   });
 });
 
-describe('lugares das pedras', () => {
-  it('pedraPorFundura: a meia (força perto de 0,5) e a submersa (maior fervura); céu aberto vence', () => {
-    const cap: Capsula = { ax: 0, az: 0, bx: 0, bz: 0, r: 0.3 };
-    const lista = [
-      { cap, pedra: true, forca: 0.95 },
-      { cap, pedra: true, forca: 0.45 },
-      { cap: { ...cap, ax: 9, bx: 9 }, pedra: true, forca: 0.7 },
-      { cap, pedra: true, fervura: 0.3 },
-      { cap, pedra: false, forca: 0.5 },
-    ];
-    expect(pedraPorFundura(lista, 'meia')).toBe(lista[1]);
-    expect(pedraPorFundura(lista, 'meia', (x) => x > 5)).toBe(lista[2]);
-    expect(pedraPorFundura(lista, 'submersa')).toBe(lista[3]);
-    expect(pedraPorFundura([lista[0]], 'submersa')).toBeNull();
-    expect(rotuloPedraFundura('meia', 0.36)).toBe("LEVAR À PEDRA MEIO AFUNDADA: 36% FORA D'ÁGUA");
-  });
-
-  it('encontroRioLago: o lago mais perto a até 4 u de um rio; o turvo só sem claro; nenhum = null', () => {
-    // Rio em x ≥ 10 (z ∈ [0, 4]); lago claro em 0 < x ≤ 7 (z ∈ [−6, 6]).
-    const agua = (x: number, z: number): { tipo: 'lago' | 'rio'; turvo?: number } | null =>
-      x >= 10 && z >= 0 && z <= 4 ? { tipo: 'rio' } : x <= 7 && x > 0 && z >= -6 && z <= 6 ? { tipo: 'lago' } : null;
-    const r = encontroRioLago(agua, 0, 0, 20)!;
-    expect(r.lago[0]).toBeGreaterThanOrEqual(6);
-    expect(Math.hypot(r.rio[0] - r.lago[0], r.rio[1] - r.lago[1])).toBeLessThanOrEqual(4);
-    expect(agua(...r.rio)!.tipo).toBe('rio');
-    // Só turvo junto ao rio: serve.
-    const turvo = (x: number, z: number) => (x >= 10 && z >= 0 && z <= 4 ? { tipo: 'rio' as const } : x <= 7 && x > 5 && Math.abs(z) < 6 ? { tipo: 'lago' as const, turvo: 1 } : null);
-    expect(encontroRioLago(turvo, 0, 0, 20)?.lago[0]).toBeGreaterThan(5);
-    // Rio em x ≥ 10 (z ∈ [0, 14]); turvo perto (z ∈ [0, 4], ~7 u) e claro longe (z ∈ [10, 14], ~13 u), os dois junto ao rio: vence o claro.
-    const dois = (x: number, z: number): { tipo: 'lago' | 'rio'; turvo?: number } | null =>
-      x >= 10 && z >= 0 && z <= 14 ? { tipo: 'rio' } : x > 5 && x <= 8 && z >= 0 && z <= 4 ? { tipo: 'lago', turvo: 1 }
-        : x > 5 && x <= 8 && z >= 10 && z <= 14 ? { tipo: 'lago' } : null;
-    const claro = encontroRioLago(dois, 0, 0, 20)!;
-    expect(claro.lago[1]).toBeGreaterThanOrEqual(10);
-    expect(dois(...claro.lago)!.turvo ?? 0).toBe(0);
-    expect(encontroRioLago(() => ({ tipo: 'lago' }), 0, 0, 10)).toBeNull();
-  });
-
-  it('encontroRioLago no mapa real (semente do mundo 20261130): há encontro a ≤ 120 m de (10,5; −78,5)', () => {
-    const r = encontroRioLago((x, z) => aguaFixaEm(x, z, 20261130), 10.5, -78.5)!;
-    expect(r).not.toBeNull();
-    expect(Math.hypot(r.lago[0] - 10.5, r.lago[1] + 78.5)).toBeLessThanOrEqual(120);
-    expect(aguaFixaEm(...r.lago, 20261130)?.tipo).toBe('lago');
-    expect(aguaFixaEm(...r.rio, 20261130)?.tipo).toBe('rio');
-  });
-});

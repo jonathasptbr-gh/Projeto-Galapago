@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  DEFS_MICRO, Microfauna, aguaComPeixes, beiraDoSapo, habitatEm, type ContextoMicro, type MundoMicro,
+  DEFS_MICRO, Microfauna, beiraDoSapo, habitatEm, type ContextoMicro, type MundoMicro,
 } from '../src/sim/microfauna';
 import { AGUA_MICRO, ORDEM_AGUA_MICRO, arranqueDoPeixe, pulinhoDoSapo } from '../src/microfauna_view';
 
@@ -92,26 +92,6 @@ describe('B51 — o sapo na linha d\'água ao lado do junco', () => {
   });
 });
 
-describe('B51 — LEVAR À ÁGUA COM PEIXES', () => {
-  it('acha a célula com peixe mais perto e deixa ela no seco, a 2,5–4,5 m dele', () => {
-    const mf = new Microfauna(42);
-    const r = aguaComPeixes(mf, 0, 0, mundo, ctx);
-    expect(r).not.toBeNull();
-    expect(mundo.prof(r!.lobo.x, r!.lobo.z)).toBe(0);
-    const d = Math.hypot(r!.lobo.x - r!.peixe.x, r!.lobo.z - r!.peixe.z);
-    expect(d).toBeGreaterThanOrEqual(2.5 - 1e-9);
-    expect(d).toBeLessThanOrEqual(4.5 + 1e-9);
-    expect(habitatEm(mundo, r!.peixe.x, r!.peixe.z)).toBe('raso');
-    // Lá, o anel tem esse peixe (fora do susto de quem está parada).
-    mf.refazer(r!.lobo.x, r!.lobo.z, mundo, ctx);
-    expect([...mf.bichos.values()].some((b) => b.esp === 'peixe' && Math.hypot(b.x - r!.peixe.x, b.z - r!.peixe.z) < 0.01)).toBe(true);
-  });
-
-  it('no seco, sem água até o raio, nenhum', () => {
-    const seco: MundoMicro = { ...mundo, prof: () => 0, borda: () => -Infinity };
-    expect(aguaComPeixes(new Microfauna(1), 0, 0, seco, ctx, 40)).toBeNull();
-  });
-});
 
 describe('B51 — silhueta, arranque e anel', () => {
   it('a chamada da água vem depois da lâmina (3) e da faixa do junco (4)', () => {

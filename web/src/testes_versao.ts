@@ -131,36 +131,6 @@ export function rotuloVirada(nomeDestino?: string): string {
   return nomeDestino ? `VIRADA DA ESTAÇÃO: MEIO → ${nomeDestino.toUpperCase()}` : 'VIRADA DA ESTAÇÃO: PULAR AO MEIO';
 }
 
-const virgula = (v: number): string => String(v).replace('.', ',');
-
-/** B45: rótulos dos botões de nado e do tronco; com `v`, depois do clique. */
-export function rotuloNado(rio: boolean, v?: number): string {
-  const nome = rio ? 'LOBO NADANDO NO RIO' : 'LOBO NADANDO NA ÁGUA PARADA';
-  if (v === undefined) return nome;
-  return rio ? `${nome} · ${virgula(Math.round(v * 10) / 10)} U/S` : nome;
-}
-
-export function rotuloTroncoAgua(v?: number): string {
-  if (v === undefined) return 'LOBO NO TRONCO NA ÁGUA';
-  return `LOBO NO TRONCO NA ÁGUA · ${virgula(Math.round(v * 10) / 10)} U/S`;
-}
-
-/** AG1b: os lugares das pedras por fundura (o nome do botão em ⚙ › TELEPORTE). */
-export const NOME_PEDRA_FUNDURA = { meia: 'LEVAR À PEDRA MEIO AFUNDADA', submersa: 'LEVAR À PEDRA SUBMERSA' } as const;
-
-/** AG1b: rótulo depois do clique — a fração da altura da pedra fora d'água (`fora`, 0..1) ou null (nenhuma na janela). */
-export function rotuloPedraFundura(fundura: keyof typeof NOME_PEDRA_FUNDURA, fora?: number): string {
-  const nome = NOME_PEDRA_FUNDURA[fundura];
-  if (fora === undefined) return nome;
-  return fundura === 'submersa' ? `${nome}: INTEIRA NA ÁGUA` : `${nome}: ${Math.round(fora * 100)}% FORA D'ÁGUA`;
-}
-
-/** R8: rótulo do LOBO NO RIO COM PEDRA; com `v`, depois do clique. */
-export function rotuloRioPedra(v?: number, pedra = true): string {
-  if (v === undefined) return 'LOBO NO RIO COM PEDRA';
-  return `LOBO NO RIO COM PEDRA: ${pedra ? 'PEDRA' : 'TRONCO'} · ${virgula(Math.round(v * 10) / 10)} U/S`;
-}
-
 export function rotuloLigaDesliga(t: TesteLigaDesliga, on: boolean): string {
   return `${t.nome}: ${on ? (t.sim ?? 'ON') : (t.nao ?? 'OFF')}`;
 }

@@ -978,31 +978,6 @@ const RECUA_M = 0.3;
 /** R25: a altura (m) em que o esquilo para para entrar no buraco, e aonde chega ao sair dele. */
 export const paradaNoTronco = (s: Pick<Ser, 'trG'>): number => Math.max(0, s.trG - ABAIXO_DA_BOCA);
 
-/**
- * R25: LEVAR ÀS BORBOLETAS e LEVAR A UM ESQUILO — o ser da espécie mais perto
- * de `(x, z)` (até `raio` m, pela regra do anel, com o cenário montado do zero
- * em cada parada da procura) e o seco a `afastar` m dele, fora do susto.
- * `n` = quantos há a até 3 m; `null` = nenhum lugar.
- */
-export function lugarDaCena(
-  semente: number, esp: EspecieCena, x: number, z: number, m: MundoCena, ctx: ContextoCena, raio = 72, afastar = 4, defs: DefsCena = DEFS_CENA,
-): { ser: Ser; lobo: { x: number; z: number }; n: number } | null {
-  const lado = defs.populacao.raio_m * 1.2;
-  const paradas = celulasDoAnel(x, z, raio, lado).sort((a, b) => a.d - b.d).map((p) => [(p.i + 0.5) * lado, (p.k + 0.5) * lado]);
-  for (const [cx, cz] of [[x, z], ...paradas]) {
-    const c = new CenarioVivo(semente, defs);
-    c.refazer(cx, cz, m, ctx);
-    const seres = [...c.seres.values()].filter((s) => s.esp === esp && !s.abrigo).sort((a, b) => Math.hypot(a.x - cx, a.z - cz) - Math.hypot(b.x - cx, b.z - cz));
-    for (const s of seres) {
-      for (let k = 0; k < 16; k++) {
-        const a = (k / 16) * Math.PI * 2, lx = s.x + Math.cos(a) * afastar, lz = s.z + Math.sin(a) * afastar;
-        if (m.prof(lx, lz) <= 0.03) return { ser: s, lobo: { x: lx, z: lz }, n: seres.filter((o) => Math.hypot(o.x - s.x, o.z - s.z) <= 3).length };
-      }
-    }
-  }
-  return null;
-}
-
 /** Meia largura (m) do tronco à altura `h`, visto do lado `ang`. */
 function meiaLarguraDo(casca: TroncoCena['casca'], raio: number, h: number, ang: number): number {
   if (!casca) return raioDoTroncoEm(raio, h);

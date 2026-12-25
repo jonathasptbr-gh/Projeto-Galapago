@@ -1,6 +1,6 @@
 /**
- * Os lugares do RELEVO NOVO a que o TELEPORTE leva: o pé de uma colina, a
- * frente de um barranco e o fundo de uma ravina. A procura vai em anéis de
+ * Os lugares do RELEVO NOVO: o pé de uma colina e o fundo de uma ravina, a que
+ * o TELEPORTE leva, e a frente de um barranco, dos testes e do bench. A procura vai em anéis de
  * células em volta dela e confere no chão pronto que a forma está mesmo ali.
  * Puro em `(semente, de onde)`.
  */
@@ -91,7 +91,7 @@ const DA_CELULA = { colina: daColina, barranco: doBarranco, ravina: daRavina } a
 
 /** O lugar da `forma` mais perto de `de`, fora dos `vistos`; `null` se não há nenhum nos anéis. */
 export function lugarDoRelevo(
-  forma: FormaDoRelevo, semente: number, de: { x: number; z: number }, vistos: readonly { x: number; z: number }[] = [],
+  forma: FormaDoRelevo, semente: number, de: { x: number; z: number }, vistos: readonly { x: number; z: number }[] = [], longe = OUTRO,
 ): LugarDoRelevo | null {
   const passo = forma === 'ravina' ? RAVINA_PASSO : COLINA_PASSO, ci = Math.floor(de.x / passo), cj = Math.floor(de.z / passo);
   let melhor: LugarDoRelevo | null = null, perto = Infinity;
@@ -101,7 +101,7 @@ export function lugarDoRelevo(
     for (let j = -anel; j <= anel; j++) for (let i = -anel; i <= anel; i += Math.abs(j) === anel ? 1 : 2 * anel) {
       const p = DA_CELULA[forma](ci + i, cj + j, semente);
       const d = p ? Math.hypot(p.x - de.x, p.z - de.z) : Infinity;
-      if (!p || d >= perto || vistos.some((v) => Math.hypot(v.x - p.x, v.z - p.z) < OUTRO)) continue;
+      if (!p || d >= perto || vistos.some((v) => Math.hypot(v.x - p.x, v.z - p.z) < longe)) continue;
       melhor = p;
       perto = d;
     }

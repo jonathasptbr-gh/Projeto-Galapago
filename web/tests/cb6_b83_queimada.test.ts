@@ -239,7 +239,7 @@ describe('B83: a moita queimada não esconde', () => {
     expect(corpo.slice(0, corpo.indexOf('\n}'))).toMatch(/abrigoDePlantasDePe\([^\n]*, fogo, x, z\)[^}]*mundoMicro\.junco\(x, z, 1\.2\)/);
     // O junco queimado sai da busca de todos (ela, o peixe e o sapo), e o vizinho de pé ainda vale.
     expect(main).toMatch(/junco: [^\n]*juncoMaisPerto\([^\n]*juncoDePe\(p, fogo\) !== null/);
-    // E os botões LEVAR A UMA MOITA não levam à queimada.
+    // Nem a planta queimada conta como lugar de abrigo.
     expect(main).toMatch(/const abrigosDePe = [^\n]*!plantaQueimada\(fogo, p\)/);
   });
 
