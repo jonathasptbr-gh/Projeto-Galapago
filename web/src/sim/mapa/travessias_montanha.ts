@@ -7,7 +7,7 @@
 import type { ColisorMundo } from '../contato';
 import { inclinacaoJogoEm } from './altura_jogo';
 import { sal } from './campo';
-import { baciasDescritasNaArea, type Rio } from './hidrografia';
+import { R48, baciasDescritasNaArea, type Rio } from './hidrografia';
 import { MONTANHA, RAIO_MACICO, primeiraMontanha, somaDaMontanha } from './montanha';
 import { LONGE_DO_RELEVO, aguaFixaEm, baseJogo } from './relevo';
 import { distAoSegmento } from '../rng';
@@ -70,6 +70,7 @@ function inclinacaoLisa(x: number, z: number, semente: number): number {
 function travessiaNo(r: Rio, i: number, semente: number): Travessia | null {
   const [x, z] = [r.pontos[i * 2], r.pontos[i * 2 + 1]], dx = r.pontos[i * 2 + 2] - r.pontos[i * 2 - 2], dz = r.pontos[i * 2 + 3] - r.pontos[i * 2 - 1], l = hipot(dx, dz) || 1;
   const nx = -dz / l, nz = dx / l;
+  if (R48 && Math.hypot(x + 873, z + 174) < 16) return null; // Ensaio: a corredeira fica livre.
   // A linha d'água de verdade dos dois lados do eixo.
   const lado = (e: number): number => { let q = 0; while (q < 6 && aguaFixaEm(x + nx * e * q, z + nz * e * q, semente)) q += 0.1; return q; };
   const a = lado(-1), b = lado(1), largura = a + b, agua = aguaFixaEm(x, z, semente);

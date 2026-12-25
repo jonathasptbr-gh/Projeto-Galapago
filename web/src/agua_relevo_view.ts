@@ -33,6 +33,8 @@ import { pesoCheia } from './sim/chuva_agua';
 import { FOLGA_LAMA_AGUA, FOLGA_LAMINA } from './sim/relevo';
 import { fracao } from './sim/cfg';
 import { clamp01 } from './sim/rng';
+import { R48 } from './sim/mapa/hidrografia';
+import { R48_ONDA_GLSL, r48Agua } from './r48_ensaio';
 import { texturaDaCaustica } from './agua_caustica';
 import type { Pipeline } from './render';
 import { desenharEspelho, GLSL_ESPELHO, recomecarEspelho, uniformsDoEspelho } from './agua_espelho';
@@ -634,8 +636,10 @@ export function materialAguaRasa(
     material.addEventListener('dispose', () => materiaisFixos.delete(material));
     aplicarPesoCheia(material);
   }
+  const comR48 = !!R48 && !!opcoes.fixa;
+  if (comR48) material.defines.R48 = '';
   material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, luzAgua, uniformsBeira, {
+    Object.assign(shader.uniforms, luzAgua, uniformsBeira, comR48 ? r48Agua : {}, {
       uAguaRasaAntiga: { value: paletaAntiga[0] },
       uAguaFundaAntiga: { value: paletaAntiga[1] },
     });
@@ -666,6 +670,10 @@ varying vec4 vBeiraViva;
 varying vec3 vBeiraOnda;
 varying float vBeiraAnel;
 varying float vBeiraRecuo;
+#ifdef R48
+uniform float uAguaTempo;
+${R48_ONDA_GLSL}
+#endif
 #endif`)
       .replace(
         '#include <begin_vertex>',
@@ -691,6 +699,14 @@ varying float vBeiraRecuo;
     vBeiraOnda = beiraOnda;
     vBeiraAnel = beiraAnel;
     vBeiraRecuo = beiraRecuo;
+  }
+#endif
+#ifdef R48
+  {
+    float r48B, lf = length(fluxoAgua.xy);
+    float r48H = lf > 0.01 ? r48Onda(vAguaMundo.xz, fluxoAgua.xy / lf, smoothstep(0.15, 0.6, fluxoAgua.w) * smoothstep(0.05, 0.6, margemAgua), uAguaTempo, r48B) : 0.0;
+    transformed.y += r48H;
+    vAguaMundo.y += r48H;
   }
 #endif
   vAguaXZ = vAguaMundo.xz;
@@ -820,6 +836,14 @@ float aguaAneisContato(float d, float t, float ritmo, float alcance) {
   c *= c; c *= c; c *= c; c *= c;
   return c * (1.0 - d / alcance) * (1.0 - d / alcance);
 }
+#ifdef R48
+${R48_ONDA_GLSL}
+vec2 r48Inclina = vec2(0.0);
+float r48Margem = 0.0;
+#define MARGEM_AGUA r48Margem
+#else
+#define MARGEM_AGUA vMargemAgua
+#endif
 ${GLSL_CORRENTEZA}uniform vec3 uAguaBracosCaixa;
 // B2 (revisão da A4): reflexo FÍSICO do disco do sol/lua. As ondulações
 // capilares moram em coordenadas de mundo e só servem ao brilho: refração,
@@ -1020,6 +1044,11 @@ ${GLSL_ESPELHO}
       .replace(
         '#include <color_fragment>',
         `#include <color_fragment>
+#ifdef R48
+  // Em volta da pedra da corredeira a água encosta nela: quem corta é a própria pedra, não a linha d'água da grade.
+  r48Margem = vMargemAgua;
+  for (int k = 0; k < 6; k++) r48Margem = max(r48Margem, 0.9 * step(distance(vAguaXZ, uR48Pedra[k].xy), uR48Pedra[k].z * 2.3));
+#endif
 #ifdef AGUA_SO_RAIO
   if (!aguaAparece()) discard;
 #endif
@@ -1036,13 +1065,13 @@ ${GLSL_ESPELHO}
     // ruído largo e fraco só a ondula (A5c: o de 0,3 u em passo de ~1 u, que
     // na escada não aparecia, partia a margem lisa em dentes a cada metro).
     float nBeira = aguaRuido(vAguaXZ * 0.4);
-    float dMargem = vMargemAgua - (nBeira - 0.5) * 0.12;
+    float dMargem = MARGEM_AGUA - (nBeira - 0.5) * 0.12;
 #ifdef BEIRA_VIVA
     // R7: a linha anda (ondulação − micro-relevo) ÷ inclinação — o mesmo campo
     // do chão molhado (terreno_relevo_view). Terra adentro, o avanço tem
     // teto no anel seco (interpolado, 0 na borda de fora da malha): a borda
     // reta dos triângulos do anel nunca aparece (defeito do protótipo).
-    if (vMargemAgua < 1.2) {
+    if (MARGEM_AGUA < 1.2) {
       float bvMicro = vBeiraViva.z * beiraForma(vAguaXZ, vBeiraViva.w);
       float bvOnda = beiraOndulacao(vAguaXZ, vBeiraOnda, uBeiraTempo, vBeiraViva.y);
       float bvAnda = beiraAnda(bvOnda - bvMicro, vBeiraViva.x);
@@ -1054,7 +1083,7 @@ ${GLSL_ESPELHO}
 #ifdef BEIRA_POCA
     // R7: poça e cheia sem ondulação; o micro-contorno só recorta a borda para
     // dentro (até ~12 cm), sem passar da malha.
-    if (vMargemAgua < 0.6) dMargem -= 0.06 * (1.0 + beiraForma(vAguaXZ, 0.5));
+    if (MARGEM_AGUA < 0.6) dMargem -= 0.06 * (1.0 + beiraForma(vAguaXZ, 0.5));
 #endif
     float recorte = smoothstep(-0.02, 0.05, dMargem);
     // Espuma fina: uma linha nítida na beira e uma marola que vai e volta.
@@ -1117,6 +1146,29 @@ ${LACO_RASTRO}      if (uAguaCriatura.z > 0.0) {
         float contato = max(curto * 0.12, largo * 0.018) * uAguaCriatura.z;
         espumaFluxo = max(espumaFluxo, contato);
       }
+#ifdef R48
+      {
+        float fR = smoothstep(0.15, 0.6, vFluxoAgua.w) * smoothstep(0.05, 0.6, MARGEM_AGUA);
+        if (fR > 0.0) {
+          float b0, b1, b2;
+          float h0 = r48Onda(vAguaXZ, dirF, fR, uAguaTempo, b0), hx = r48Onda(vAguaXZ + vec2(0.07, 0.0), dirF, fR, uAguaTempo, b1), hz = r48Onda(vAguaXZ + vec2(0.0, 0.07), dirF, fR, uAguaTempo, b2);
+          r48Inclina = vec2(hx - h0, hz - h0) / 0.07;
+          float q = aguaRiscos(vAguaXZ, dirF, 1.7, uAguaTempo, 5.5, 3.0);
+          espumaFluxo = mix(espumaFluxo, max(smoothstep(0.98 - 0.72 * b0, 1.16 - 0.72 * b0, q + 0.22), 0.45 * espumaFluxo), fR);
+        }
+        // O poço: a espuma nasce no pé da queda e corre para fora, abrindo em rendas.
+        for (int k = 0; k < 6; k++) {
+          if (abs(vAguaMundo.y - uR48PeF[k].z) > 0.6 || uR48PeF[k].y <= 0.0) continue;
+          vec2 rel = vAguaXZ - uR48Pe[k].xy;
+          float s = dot(rel, uR48Pe[k].zw), l = dot(rel, vec2(-uR48Pe[k].w, uR48Pe[k].z));
+          float fora = max(abs(l) - uR48PeF[k].x, 0.0), d = length(vec2(fora * 1.5, s < 0.0 ? s * 0.7 : s)), alc = 1.4 + 2.9 * uR48PeF[k].y;
+          if (d > alc || s < -1.3) continue;
+          vec2 sai = normalize(vec2(uR48Pe[k].z, uR48Pe[k].w) * (s + 0.6) + vec2(-uR48Pe[k].w, uR48Pe[k].z) * sign(l) * (fora + 0.25));
+          float f = 1.0 - d / alc, q = aguaRiscos(vAguaXZ, sai, 1.2 * f + 0.3, uAguaTempo, 2.4, 5.0), q2 = aguaRiscos(vAguaXZ, sai, 1.2 * f + 0.3, uAguaTempo, 6.5, 9.0);
+          espumaFluxo = max(espumaFluxo, smoothstep(0.86 - 0.78 * f, 1.0 - 0.6 * f, 0.6 * q + 0.4 * q2 + 0.12) * min(1.0, 0.45 + f) * smoothstep(-1.0, 0.1, s));
+        }
+      }
+#endif
       vec2 alcanceO = aguaAlcanceDaPedra(rio * clamp(vel, 0.0, 1.2));
       for (int vaga = 0; vaga < ${MAX_OBSTACULOS_AGUA}; vaga++) {
         // Só as pedras que o vértice viu ao alcance do triângulo (PEDRAS_DO_VERTICE).
@@ -1147,6 +1199,11 @@ ${LACO_OBSTACULOS}      aguaEspumaLinha = max(aguaEspumaLinha, espumaFluxo * cla
   normalAgua.xz += vec2(-0.012, 0.006) * ondaCurta;
   // Soma limitada: capilar B2 continua no mundo, sem nova textura ou passe.
   normalAgua.xz += aguaRastroInclinacao / max(1.0, length(aguaRastroInclinacao) / 0.14);
+#ifdef R48
+  // A onda da corredeira se lê pela luz: a face que olha para cá e para o sol clareia, a outra escurece.
+  normalAgua.xz -= r48Inclina * 0.55;
+  outgoingLight *= clamp(1.0 + dot(r48Inclina, vec2(-0.75, -0.45)) * 0.9, 0.5, 1.6);
+#endif
   normalAgua = normalize(normalAgua);
   float luzSuperficie = clamp(max(uAguaLuz.r, max(uAguaLuz.g, uAguaLuz.b)), 0.0, 1.0);
   // A espuma é branca e fosca: nem reflexo de céu nem brilho por cima dela.

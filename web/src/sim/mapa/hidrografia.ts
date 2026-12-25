@@ -457,6 +457,10 @@ const CHANCE_MEDIA = 0.2;
 /** Pontos de 2 u entre a nascente e a primeira queda; altura (u) que cada segmento de 2 u leva; meia largura (u) da menor e da maior cortina; leito (u) atrás dela. */
 const CACHOEIRA_LONGE = 3;
 const QUEDA_POR_TRECHO = 3.5;
+/** R48 (ensaio, só neste ramo): a versão do mundo de ensaio posta no build (`VITE_R48`); vazio = o jogo de hoje. */
+export const R48: string = (import.meta.env as Record<string, string> | undefined)?.VITE_R48 ?? '';
+/** R48: onde (0..1 do segmento de 2 u) a água larga a borda e onde o chão já é o do poço. */
+const R48_BORDA: readonly [number, number] = [0.02, 0.2];
 /** O trecho plano (pontos de 2 u) que separa sempre duas quedas: coladas, elas somariam uma só, de até 30 u. */
 const POCO_MENOR = 1;
 const QUEDA_MEIA: readonly [number, number] = [0.9, 2.2];
@@ -1417,7 +1421,7 @@ function cachoeirasDoRio(
   const cair = (p: number, e: number): void => {
     const alto = niveis[p - 1], h = alto - niveis[e];
     // A queda alta desce por mais de um segmento: uma cortina inclinada, que a câmera vê de cima.
-    const m = lago[p] > 0 ? 1 : Math.max(1, Math.min(e - p + 1 - POCO_MENOR, Math.ceil(h / QUEDA_POR_TRECHO)));
+    const m = lago[p] > 0 || R48 ? 1 : Math.max(1, Math.min(e - p + 1 - POCO_MENOR, Math.ceil(h / QUEDA_POR_TRECHO)));
     for (let k = p; k <= e; k++) niveis[k] = k - p + 1 < m ? Math.max(niveis[e], Math.min(niveis[k], alto - (h * (k - p + 1)) / m)) : niveis[e];
     for (let k = p; k < p + m; k++) queda[k - 1] = niveis[k - 1] - niveis[k];
     // A borda, a cortina e o poço ao pé são mais largos que o rio dali.
@@ -1457,8 +1461,22 @@ function cachoeirasDoRio(
     const solto = Math.floor(CORREDEIRA_PONTOS * Math.max(0, 2 * sorteio(p, 2) - 1));
     for (p = e + 1; p <= e + solto && p !== media && p <= n && lago[p] === 0 && niveis[p - 1] - niveis[p] < CORREDEIRA_DESCE; p++);
   }
+  if (R48) corredeiraDoEnsaio(pontos, niveis, raios, queda);
   // A quedinha da laje que ficou dentro de um poço ou lago some: ali a água já não cai, e a espuma sairia em água parada.
   for (let i = 0; i < n; i++) queda[i] = Math.min(queda[i], Math.max(0, niveis[i] - niveis[i + 1]));
+}
+
+/** R48 (ensaio): a corredeira posta à mão abaixo da queda média de (-887,7; -177,8) na semente 2: o nível de cada ponto depois da borda. */
+const R48_NIVEIS: ReadonlyArray<readonly [number, number]> = [[5, 29.95], [6, 29.62], [7, 29.1], [8, 28.98], [9, 28.86], [10, 28.68], [11, 28.52], [12, 28.41]];
+function corredeiraDoEnsaio(pontos: Float64Array, niveis: Float64Array, raios: Float64Array, queda: Float32Array): void {
+  let b = -1;
+  for (let i = 0; i < niveis.length; i++) if (Math.hypot(pontos[i * 2] + 887.7, pontos[i * 2 + 1] + 177.8) < 0.3) b = i;
+  if (b < 0) return;
+  for (const [k, y] of R48_NIVEIS) {
+    niveis[b + k] = Math.min(niveis[b + k], y);
+    queda[b + k - 1] = 0;
+    raios[b + k] = Math.max(raios[b + k], 2.5);
+  }
 }
 
 /**
@@ -2117,11 +2135,13 @@ function declivesDoRio(r: Rio): Float64Array {
   d = new Float64Array(n + 1);
   for (let k = 0; k <= n; k++) {
     const a = Math.max(0, k - JANELA_DECLIVE), b = Math.min(n, k + JANELA_DECLIVE);
-    let caminho = 0;
+    let caminho = 0, cai = 0;
     for (let i = a; i < b; i++) {
+      // R48: o declive da corredeira não conta a cachoeira vizinha: o patamar e o poço ficam mansos.
+      if (R48 && r.lago && r.queda[i] > MENOR_CACHOEIRA) cai += r.niveis[i] - r.niveis[i + 1];
       caminho += hipot(r.pontos[i * 2 + 2] - r.pontos[i * 2], r.pontos[i * 2 + 3] - r.pontos[i * 2 + 1]);
     }
-    d[k] = caminho > 0 ? Math.max(0, r.niveis[a] - r.niveis[b]) / caminho : 0;
+    d[k] = caminho > 0 ? Math.max(0, r.niveis[a] - r.niveis[b] - cai) / caminho : 0;
   }
   DECLIVES.set(r, d);
   return d;
@@ -2250,9 +2270,10 @@ function pontoNoRio(r: Rio, x: number, z: number, limite = Infinity): PontoRio {
     const h = r.queda[i];
     if (r.lago && (h > MENOR_CACHOEIRA || (i > 0 && r.queda[i - 1] > MENOR_CACHOEIRA))) {
       // MA2: a cachoeira — a cortina desce reta, branca da borda ao pé, e a espuma some no poço.
-      melhor.nivel = r.niveis[i] + (r.niveis[i + 1] - r.niveis[i]) * u;
+      const v = R48 && h > MENOR_CACHOEIRA ? smoothstep(R48_BORDA[0], R48_BORDA[1], u) : u;
+      melhor.nivel = r.niveis[i] + (r.niveis[i + 1] - r.niveis[i]) * v;
       melhor.cortina = h > MENOR_CACHOEIRA ? (i > 0 && r.queda[i - 1] > MENOR_CACHOEIRA ? 1 : smoothstep(0, 0.25, u)) : 1 - smoothstep(0, 0.9, u);
-      melhor.espuma = CORTINA_BRANCA * melhor.cortina;
+      melhor.espuma = (R48 ? 0.3 : CORTINA_BRANCA) * melhor.cortina;
     } else if (h > 0) {
       // R5: a quedinha — o nível fica no do poço de cima até a borda da laje
       // e cai de uma vez, numa largura de `QUEDA_LARGURA` u por u de altura

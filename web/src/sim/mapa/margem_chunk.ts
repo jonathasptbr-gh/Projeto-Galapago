@@ -9,6 +9,7 @@
  * byte o mesmo.
  */
 
+import { R48 } from './hidrografia';
 import { aguaComBordaEm, aguaFixaEm, aguaPodeTocarArea, bocasDoRelevo, margemVivaDoRelevo } from './relevo';
 import type { MargemViva } from './hidrografia';
 import { fluxoVisual } from '../agua_fluidez';
@@ -407,6 +408,11 @@ export function laminaDoCampo(
   }
   for (let z = 0; z < nz; z++) for (let x = 0; x < nx; x++) {
     const a = z * lado + x, b = a + 1, s = a + lado, d = s + 1;
+    // R48 (ensaio): na borda a prumo a lâmina se parte; quem cai é a cortina (`r48_ensaio`).
+    if (R48) {
+      const ys = [a, b, s, d].filter((i) => comNivel[i]).map((i) => pos[i * 3 + 1]);
+      if (Math.max(...ys) - Math.min(...ys) > 0.3) continue;
+    }
     if ((molhado[a] || molhado[d] || molhado[b]) && (alfa[a] + alfa[d] + alfa[b] > 0)) indices.push(a, d, b);
     if ((molhado[a] || molhado[s] || molhado[d]) && (alfa[a] + alfa[s] + alfa[d] > 0)) indices.push(a, s, d);
   }

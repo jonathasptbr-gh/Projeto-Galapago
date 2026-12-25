@@ -9,6 +9,7 @@ import { MOLHADA } from '../pedra_peca';
 import type { Plano } from '../rocha_gasta';
 import { FORMAS, type Familia, type Pose, altoDoBloco, assentar } from './blocos_pedra';
 import { sal } from './campo';
+import { R48 } from './hidrografia';
 import type { Bloco } from './montanha_pedra';
 import { hash2 } from './ruido';
 
@@ -24,6 +25,13 @@ export interface LugarDaQueda {
   boca(x: number, z: number): number;
 }
 
+/** R48 (ensaio): os degraus de pedra da versão B e as pedras que apertam a borda na C: do fundo à frente (u além da borda), de lado a lado e quanto abaixo do nível de cima. */
+export const R48_DEGRAUS: ReadonlyArray<readonly [number, number, number, number, number]> = [[-0.4, 1.5, -2.0, -0.35, 3.0], [-0.4, 2.15, -0.35, 1.75, 5.5], [-0.4, 3.0, -1.6, 0.35, 8.0], [-0.4, 2.9, 1.15, 2.3, 9.35]];
+export const R48_GARGALO: ReadonlyArray<readonly [number, number, number, number, number]> = [[-1.3, 0.95, -1.5, -0.72, -0.35], [-1.5, 0.6, -2.7, -1.45, -1.0], [-1.2, 0.8, 0.72, 1.6, -0.6], [-1.0, 1.1, 1.5, 2.5, 0.5]];
+/** R48 (ensaio): as pedras da corredeira: x, z, meia largura e quanto (u) passam da água (negativo: a água sobe nelas). */
+export const R48_PEDRAS: ReadonlyArray<readonly [number, number, number, number]> = [
+  [-876.9, -173.5, 0.5, 0.28], [-874.7, -175.1, 0.55, -0.05], [-873.1, -173.6, 0.6, 0.34], [-871.1, -174.7, 0.5, -0.04], [-869.6, -173.0, 0.5, -0.05], [-867.9, -174.0, 0.55, 0.3],
+];
 const S = 94001;
 /** A largura (u) que cada laje da soleira cobre, e quanto (u) o alto dela fica abaixo da água, com e sem sulco. */
 const POR_LAJE = 1.25;
@@ -100,7 +108,7 @@ export function blocosDaQueda(q: Queda, onde: LugarDaQueda, semente: number): Bl
     if (onde.passo(pose.x, pose.z) < Math.max(pose.largo, pose.fundo) + 0.9) return;
     const formas = FORMAS[familia], { planos, alcance } = assentar(formas[Math.floor(h() * formas.length)], pose, onde.chao, false);
     // O que se estica até o chão, deitado, viraria uma viga.
-    if (alcance > ESTICADO * Math.max(pose.largo, pose.fundo) + 0.9) return;
+    if (!(R48 && pose.desce > 2.5) && alcance > ESTICADO * Math.max(pose.largo, pose.fundo) + 0.9) return;
     out.push({
       porte, lugar: 'queda', familia, pose, x: pose.x, z: pose.z, raio: Math.max(pose.largo, pose.fundo), i: i0 + 7 * out.length, j: j0, planos, alcance, verde: 0, tom: tom * (0.92 + 0.16 * h()), encostados: [],
     });
@@ -117,11 +125,14 @@ export function blocosDaQueda(q: Queda, onde: LugarDaQueda, semente: number): Bl
     for (const a of [-0.9, 0, 0.9]) for (const b of [-0.8, 0, 0.8]) nivel = Math.min(nivel, onde.nivel(p.x + a * funda * p.c - b * meia * p.s, p.z + a * funda * p.s + b * meia * p.c) ?? Infinity);
     if (nivel === Infinity) continue;
     const y = nivel - (h() < 0.35 ? SOB_A_LAMINA[1] : SOB_A_LAMINA[0]), pe = em(0.8, (de + ate) / 2);
-    ponha('bloco', 1, { x: p.x, y, z: p.z, dx: p.c, dz: p.s, deita: 0.03 * h(), tomba: 0.04 * (h() - 0.5), largo: meia, fundo: funda, alto: 0.6, desce: Math.max(0.6, y - onde.chao(pe.x, pe.z) + 0.3) }, MOLHADA);
+    // R48 (ensaio): a soleira avança e desce até o poço, e a parede atrás da água é pedra, não o corte da treliça.
+    const sai = R48 && q.alto > 2 ? 0.45 + 0.35 * h() : 0;
+    ponha('bloco', 1, { x: p.x + sai * p.c, y, z: p.z + sai * p.s, dx: p.c, dz: p.s, deita: R48 ? 0 : 0.03 * h(), tomba: 0.04 * (h() - 0.5), largo: meia, fundo: funda, alto: 0.6, desce: Math.max(0.6, y - onde.chao(pe.x, pe.z) + 0.3) }, R48 ? 0.76 * MOLHADA : MOLHADA);
   }
 
+  const soleira = out.length;
   // O espigão: segue a cortina por trecho, sempre um pouco fora dela.
-  if (largura >= DIVIDE[0] && h() < COM_ESPIGAO) {
+  if (!R48 && largura >= DIVIDE[0] && h() < COM_ESPIGAO) {
     const dois = largura >= DIVIDE[1], r = (FECHADA * largura) / (dois ? 4 : 2), qual = h() < 0.5 ? -1 : 1;
     for (const v of dois ? [0.24 * qual, -0.2 * qual] : [0.12 * qual]) {
       const lado = v * largura, meia = r * (0.85 + 0.15 * h());
@@ -178,5 +189,17 @@ export function blocosDaQueda(q: Queda, onde: LugarDaQueda, semente: number): Bl
     }
     if (secao.length) secoes.push(secao);
   }
-  return abrir(out, secoes);
+  const ficam = R48 ? [...out.slice(0, soleira), ...abrir(out.slice(soleira), secoes)] : abrir(out, secoes);
+  if (!R48 || q.alto < 9 || Math.hypot(bx + 887.7, bz + 177.8) > 1) return ficam;
+  out.length = 0;
+  const topo = onde.nivel(em(-0.3, 0).x, em(-0.3, 0).z) ?? 40.5;
+  for (const [ao0, frente, lado0, lado1, desce] of R48 === 'B' ? R48_DEGRAUS : R48 === 'C' ? R48_GARGALO : []) {
+    const p = em((ao0 + frente) / 2, (lado0 + lado1) / 2), y = topo - desce;
+    ponha('bloco', 1, { x: p.x, y, z: p.z, dx: p.c, dz: p.s, deita: 0.03, tomba: 0.03 * (h() - 0.5), largo: (lado1 - lado0) / 2, fundo: (frente - ao0) / 2, alto: 0.6, desce: Math.max(0.6, y - fundo(p.x, p.z, 0.5) + 0.3) }, 0.85 * MOLHADA);
+  }
+  for (const [x, z, r, sobe] of R48_PEDRAS) {
+    const nivel = onde.nivel(x, z) ?? onde.chao(x, z), giro = h() * 6.28;
+    ponha('matacao', 1, { x, y: nivel + sobe, z, dx: Math.cos(giro), dz: Math.sin(giro), deita: 0.3 * (h() - 0.5), tomba: 0.3 * (h() - 0.5), largo: r, fundo: r * 0.85, alto: r, desce: 0.8 }, MOLHADA);
+  }
+  return [...ficam, ...out];
 }

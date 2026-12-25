@@ -30,6 +30,7 @@ import { refletirCorpo } from './agua_reflexo_corpo';
 import { criarSilhueta, type SilhuetaDoLobo } from './silhueta_lobo';
 import { Particulas, type ModoParticulas } from './particulas_view';
 import { RespingosAguaView } from './agua_respingos_view';
+import { r48Quadro, r48Tempo } from './r48_ensaio';
 import { RespingosChuvaView } from './agua_respingos_chuva_view';
 import { VentoVisivelView } from './vento_visivel_view';
 import { ArVentoView, paletaLinear } from './ar_vento_view';
@@ -1759,6 +1760,7 @@ function atualizarFluidez(dt: number, pausa: boolean): void {
   atualizarFluidezAgua({ ponta, tempo: time, chuva: densidadeAneisChuva(climaAgora?.chuva ?? 0), criatura, obstaculos, epicentros, patas });
   const alturaAlvo = pipeline.getSize().h;
   respingosAgua.atualizar(tempoRastro, alturaAlvo, ceu?.luzGotas ?? world!.hemi.color);
+  if (mapaJanela) r48Quadro(scene, rig.camera, mapaJanela.semente, mapaJanela.origem[0] + mapaJanela.largura / 2, mapaJanela.origem[1] + mapaJanela.altura / 2, alturaAlvo, ceu?.luzGotas ?? world!.hemi.color, r48Tempo(time));
   nuvemCratera.atualizar(time, refeitoPendente, alturaAlvo, ceu?.luzCena ?? world!.hemi.color);
 }
 
@@ -4759,7 +4761,7 @@ function loop(now: number): void {
     const horaBrilho = feixesDoHorario(ceu.elevacaoSolAgora, ESTILO.atmosfera);
     corFeixeLua.copy(ceu.tardeAgora ? CORES_FEIXES.tarde : CORES_FEIXES.manha)
       .lerp(ceu.luminaresAgua.corSol, 1 - horaBrilho.dourado);
-    atualizarLuzDaAgua(time, ceu.luzCena, corCeu, rig.camera, ceu.corZenite,
+    atualizarLuzDaAgua(r48Tempo(time), ceu.luzCena, corCeu, rig.camera, ceu.corZenite,
       ceu.luminaresAgua, corFeixeLua);
   }
   const tFluidez = performance.now();

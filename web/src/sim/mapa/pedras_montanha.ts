@@ -10,6 +10,7 @@ import { FECHA, VAO_DA_FORMACAO, fechaCanto, fechaPassagem, formacoesDaMontanha,
 import { pedrasNaMargem, type MargemMontanha } from './margem_montanha';
 import { MONTANHA, RAIO_MACICO, primeiraMontanha, somaDaMontanha } from './montanha';
 import { pedraEm } from './montanha_pedra';
+import { R48 } from './hidrografia';
 import { LONGE_DO_RELEVO, aguaFixaEm, beiraDoAltoDoRelevo, granitoDoRelevo, rampaDoRelevo } from './relevo';
 import { desenhoNaDisputa, grupoDePedras, type Disputa } from './grupo_pedras';
 import { LONGE_DO_PASSO, travessiasNaArea, type Travessia } from './travessias_montanha';
@@ -233,6 +234,7 @@ function pedrasDaAgua(x0: number, z0: number, x1: number, z1: number, semente: n
       }
       const desenho = desenhoNaDisputa(p, grandesPerto, PERTO_PARA_REPETIR, 1);
       let alto = ALTO_DO_DESENHO[desenho] * (0.85 + 0.35 * p.h(5));
+      if (R48 && p.naAgua && Math.hypot(p.x + 873, p.z + 174) < 16) continue; // Ensaio: as pedras da corredeira são as de `R48_PEDRAS`.
       if (livre && p.naAgua) {
         const agua = aguaFixaEm(p.x, p.z, semente);
         alto = agua ? Math.max(alto, (agua.nivel - chao(p.x, p.z) + FORA_DAGUA + 0.2 * p.escala) / (TOPO_DAGUA * p.escala)) : Infinity;

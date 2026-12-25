@@ -6,7 +6,7 @@
 import { distAoSegmento } from '../rng';
 import { sal } from './campo';
 import { FECHA } from './formacoes_montanha';
-import { AGUA_NO_RAIO, MENOR_CACHOEIRA, baciasDescritasNaArea, type Rio } from './hidrografia';
+import { R48, AGUA_NO_RAIO, MENOR_CACHOEIRA, baciasDescritasNaArea, type Rio } from './hidrografia';
 import { MONTANHA, RAIO_MACICO, chaveDoMundo, primeiraMontanha } from './montanha';
 import { baseJogo } from './relevo';
 import { clamp01, ruidoValor, smoothstep } from './ruido';
@@ -29,7 +29,7 @@ const ALEM = 1.2;
 const S_QUEDA = 62011;
 /** Lado (u) da célula da memória, e a folga que cobre o alcance da rocha e das pedras. */
 const CELULA = 16;
-const FOLGA = 7;
+const FOLGA = R48 ? 26 : 7;
 
 const doRio = new WeakMap<Rio, Cachoeira[]>();
 /** As quedas do rio: segmentos seguidos em que a água cai mais que a da laje. */
