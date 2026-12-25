@@ -2331,6 +2331,18 @@ const POCO_CURVA = 1.35;
 
 /** Chão sob a beira da lâmina (A8c): a água acaba rente ao chão, não suspensa. */
 const LABIO = 0.06;
+/**
+ * B107: quanto (u por u) o leito desce, no máximo, nos primeiros
+ * `BEIRA_MANSA` u da beira da lâmina para o meio, e daí em diante. O chão
+ * desenhado liga vértices a cada 0,5 u: um vértice fundo rente à beira puxa o
+ * chão da linha d'água para baixo, e a lâmina acaba no ar; o mais de dentro
+ * quase não pesa nela.
+ */
+const DESCE_NA_BEIRA = 0.35;
+const DESCE_DEPOIS = 3;
+const BEIRA_MANSA = 0.4;
+/** B107: no rio estreito a beira mansa contém o fundo de fora; o banco de dentro chega ao raso esta fração antes da beira. */
+const BANCO_ESTREITO = 0.4;
 /** Faixa rasa além da beira da lâmina, antes do barranco (u). */
 const PRAIA_BEIRA = 0.4;
 /** Largura do barranco íngreme por unidade de altura (o `VALE` é a encosta mansa). */
@@ -2425,8 +2437,9 @@ function chaoCortado(
   const beira = raio * AGUA_NO_RAIO;
   if (d <= beira) {
     // N2: seção assimétrica — o talvegue (o fundo) anda para a margem de
-    // fora; ela desce íngreme até o poço e a de dentro sobe rasa e comprida
-    // sobre o banco. Cada lado do talvegue estica a concha até a sua beira.
+    // fora; ela desce íngreme até o poço (contida rente à beira, B107) e a de
+    // dentro sobe rasa e comprida sobre o banco. Cada lado do talvegue estica
+    // a concha até a sua beira.
     const desloc = -receita.talvegue * TALVEGUE_FORA * beira;
     const rel = Math.sign(p.lado || 1) * d - desloc;
     const fora = desloc !== 0 && Math.sign(rel) === Math.sign(desloc);
@@ -2434,10 +2447,12 @@ function chaoCortado(
     const q = Math.min(1, Math.abs(rel) / meia);
     const dentro = fora ? 0 : k;
     const nucleo = 0.4 * (1 - 0.6 * dentro) / AGUA_NO_RAIO;
-    if (q <= nucleo) return Math.min(original, fundo);
+    const beirada = p.nivel - LABIO - DESCE_NA_BEIRA * (beira - d) - (DESCE_DEPOIS - DESCE_NA_BEIRA) * Math.max(0, beira - d - BEIRA_MANSA);
+    if (q <= nucleo) return Math.min(original, Math.max(fundo, beirada));
     const naBeira = Math.max(fundo, p.nivel - LABIO);
-    const t = (q - nucleo) / (1 - nucleo);
-    return Math.min(original, fundo + (naBeira - fundo) * t ** (2 - 1.1 * dentro));
+    const estreito = dentro * (1 - smoothstep(0.6, 1.4, beira));
+    const t = Math.min(1, (q - nucleo) / (1 - nucleo) / (1 - BANCO_ESTREITO * estreito));
+    return Math.min(original, Math.max(beirada, fundo + (naBeira - fundo) * t ** (2 - 1.1 * dentro)));
   }
   const naBeira = Math.max(fundo, p.nivel - LABIO);
   // Ainda sob o nível no fim da faixa: o contorno unido por máximo suave
