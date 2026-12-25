@@ -102,6 +102,15 @@ const daCena = (cx: number, cz: number): string => `${cx},${cz}`;
 /** Um círculo do mundo (u). */
 export interface Circulo { x: number; z: number; raio: number }
 let mudadas: Circulo[] = [];
+/** As últimas mudanças, cada uma com a `versaoDasLajes` que ela deu: quem guarda altura relê só ali. */
+const historico: { versao: number; circulo: Circulo }[] = [];
+const MAX_HISTORICO = 256;
+/** A versão da última mudança que já saiu do histórico. */
+let esquecida = 0;
+/** DS37: onde as lajes mudaram depois da `versao`, sem gastar a lista de `lajesMudadas`; `null`: faz tempo demais, vale reler tudo. */
+export function lajesMudadasDesde(versao: number): Circulo[] | null {
+  return versao < esquecida ? null : historico.filter((h) => h.versao > versao).map((h) => h.circulo);
+}
 /** O círculo que contém as lajes de um chunk que dão chão. */
 function circuloDas(lajes: readonly Laje[]): Circulo | null {
   const chao = lajes.filter((l) => !l.barra);
@@ -123,7 +132,8 @@ export function entregarLajes(cx: number, cz: number, lajes: readonly Laje[]): (
   // Muda onde estava a que valia e onde está a que passa a valer.
   const mudou = (outra: readonly Laje[] | undefined): void => {
     trocas++;
-    for (const l of [minha, outra]) { const onde = l && circuloDas(l); if (onde) mudadas.push(onde); }
+    for (const l of [minha, outra]) { const onde = l && circuloDas(l); if (onde) { mudadas.push(onde); historico.push({ versao: trocas, circulo: onde }); } }
+    while (historico.length > MAX_HISTORICO) esquecida = historico.shift()!.versao;
   };
   const valia = pilha.at(-1);
   naCena.set(chave, pilha);

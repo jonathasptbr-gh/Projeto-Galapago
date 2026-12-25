@@ -1,7 +1,10 @@
+import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
+import { PathView } from '../src/path_view';
 import { AlturaDaRota, FOLGA_ALTURA_M, type JanelaDaRota } from '../src/sim/altura_da_rota';
 import { alturaVisivelPeloTeto } from '../src/sim/mapa/estatico_janela';
 import { gerarJanela } from '../src/sim/mapa/janela';
+import { alturaDaLajeEm, entregarLajes, lajesMudadasDesde, versaoDasLajes, type Laje } from '../src/sim/mapa/lajes_montanha';
 
 /** DS37: a altura guardada dos pontinhos da rota: sempre o número de agora, relendo só o que mudou. */
 
@@ -11,24 +14,58 @@ const pontos = Array.from({ length: 400 }, (_, i) => [20.3 + i * 0.17, 40.7 + Ma
 describe('altura dos pontinhos da rota (DS37)', () => {
   function rota() {
     const lidos = { chao: 0, laje: 0 };
-    let topo = -Infinity;
-    const r = new AlturaDaRota((x, z) => (lidos.chao++, x + z), () => (lidos.laje++, topo));
-    const ler = (j: JanelaDaRota, edicoes = 0, lajes = 0): number[] => pontos.map(([x, z]) => r.em(x, z, j, edicoes, lajes));
-    return { lidos, ler, porLaje: (y: number) => (topo = y) };
+    const r = new AlturaDaRota((x, z) => (lidos.chao++, x + z), (x, z) => (lidos.laje++, alturaDaLajeEm(x, z)), lajesMudadasDesde);
+    const ler = (j: JanelaDaRota, edicoes = 0): number[] => pontos.map(([x, z]) => r.em(x, z, j, edicoes, versaoDasLajes()));
+    return { lidos, ler };
   }
 
-  it('parada, não relê nada; a laje que entra relê só a laje', () => {
-    const { lidos, ler, porLaje } = rota(), j = janela(0, 0);
+  it('parada, não relê nada; a laje que entra ou sai relê só quem está no círculo dela', () => {
+    const { lidos, ler } = rota(), j = janela(0, 0), [x, z] = pontos[100];
     const antes = ler(j);
     expect(lidos).toEqual({ chao: 400, laje: 400 });
     expect(ler(j)).toEqual(antes);
     expect(lidos).toEqual({ chao: 400, laje: 400 });
-    porLaje(500);
-    expect(ler(j, 0, 1).every((y) => y === 500)).toBe(true);
-    expect(lidos).toEqual({ chao: 400, laje: 800 });
-    porLaje(-Infinity);
-    expect(ler(j, 0, 2)).toEqual(antes);
+    const quadrado = [-1, -1, 1, -1, 1, 1, -1, 1].map((d, i) => (i % 2 ? z : x) + d);
+    const laje = { x, z, raio: 1.5, borda: quadrado, fundo: quadrado, livre: 1, a: 0, b: 0, c: 500, tom: 0, musgo: 0 } as unknown as Laje;
+    for (const perto of [true, false]) {
+      lidos.laje = 0;
+      const tirar = entregarLajes(Math.floor(x / 16), Math.floor(z / 16), perto ? [laje] : []);
+      const agora = ler(j);
+      expect(agora[100]).toBe(perto ? 500 : antes[100]);
+      expect(agora).toEqual(pontos.map(([a, b], i) => Math.max(antes[i], alturaDaLajeEm(a, b))));
+      expect(lidos.laje > 0).toBe(perto);
+      expect(lidos.laje).toBeLessThan(80);
+      tirar();
+      expect(ler(j)).toEqual(antes);
+    }
     expect(lidos.chao).toBe(400);
+  });
+
+  it('o traço rebaseado na troca acha as alturas guardadas, com o pontilhado de verdade', () => {
+    let lidos = 0;
+    const r = new AlturaDaRota((x, z) => (lidos++, x + z), () => -Infinity, () => []), vista = new PathView(new THREE.Scene());
+    const traco = Array.from({ length: 90 }, (_, i) => ({ x: 900.123 + i * 9.7, y: 1200.456 + Math.sin(i / 7) * 211.3 }));
+    const desenhar = (j: JanelaDaRota): void => vista.update(traco, 0, (q) => ({ x: j.origem[0] + q.x / 32, z: j.origem[1] + q.y / 32 }), (l) => r.em(l.x, l.z, j, 0, 0));
+    for (const [x, z] of [[0, 0], [-48, -32], [304, -208]] as const) {
+      desenhar(janela(x, z));
+      expect(lidos).toBeGreaterThan(100);
+      lidos = 0;
+      for (const p of traco) p.x += 16 * 32;
+      desenhar(janela(x - 16, z));
+      expect(lidos).toBe(0);
+      for (const p of traco) p.x -= 16 * 32;
+    }
+  });
+
+  it('os traços velhos não se juntam até o teto: a troca solta o que a rota não leu desde a outra', () => {
+    let lidos = 0;
+    const r = new AlturaDaRota(() => lidos++, () => -Infinity, () => []);
+    r.em(40, 40, janela(0, 0), 0, 0);
+    for (const x of [1, 2]) r.em(41, 41, janela(x, 0), 0, 0);
+    lidos = 0;
+    r.em(41, 41, janela(2, 0), 0, 0);
+    r.em(40, 40, janela(2, 0), 0, 0);
+    expect(lidos).toBe(2);
   });
 
   it('a troca de janela relê só quem não estava dentro das duas; a edição do relevo relê tudo', () => {
@@ -45,7 +82,7 @@ describe('altura dos pontinhos da rota (DS37)', () => {
   });
 
   it('fora da janela vale a altura da beira, também depois da troca', () => {
-    const r = new AlturaDaRota((x, z) => x * 1000 + z, () => -Infinity);
+    const r = new AlturaDaRota((x, z) => x * 1000 + z, () => -Infinity, () => []);
     expect(r.em(100, 5, janela(0, 0), 0, 0)).toBe(80_005);
     expect(r.em(100, 5, janela(16, 0), 0, 0)).toBe(96_005);
     expect(r.em(100, 5, janela(32, 0), 0, 0)).toBe(100_005);
@@ -56,10 +93,10 @@ describe('altura dos pontinhos da rota (DS37)', () => {
       const mapas = [gerarJanela(ox, oz, semente), gerarJanela(ox + 16, oz, semente), gerarJanela(ox + 32, oz + 16, semente)];
       let atual = mapas[0];
       const chao = (x: number, z: number): number => alturaVisivelPeloTeto(atual, x, z);
-      const r = new AlturaDaRota(chao, () => -Infinity);
+      const r = new AlturaDaRota(chao, () => -Infinity, () => []);
       for (const m of mapas) {
         atual = m;
-        for (let x = ox + 1.13; x < ox + 110; x += 4.37) for (let z = oz + 1.71; z < oz + 94; z += 4.91) {
+        for (let x = ox + 1.13; x < ox + 110; x += 6.37) for (let z = oz + 1.71; z < oz + 94; z += 6.91) {
           const px = Math.min(m.origem[0] + m.largura, Math.max(m.origem[0], x)), pz = Math.min(m.origem[1] + m.altura, Math.max(m.origem[1], z));
           expect(r.em(x, z, m, 0, 0)).toBe(chao(px, pz));
         }

@@ -78,7 +78,7 @@ import { PARADAS_DA_MATA, lugarDaMata } from './sim/mapa/lugares_mata_zonas';
 import { serraEm } from './sim/mapa/serra';
 import { pedraSoltaEm } from './sim/mapa/chao_pedras';
 import { chunksDasLajes } from './sim/mapa/chao_pedras';
-import { alturaDaLajeEm, lajeSob, lajesMudadas, versaoDasLajes } from './sim/mapa/lajes_montanha';
+import { alturaDaLajeEm, lajeSob, lajesMudadas, lajesMudadasDesde, versaoDasLajes } from './sim/mapa/lajes_montanha';
 import { PedrasSoltasView } from './chao_pedras_view';
 
 import { NOMES_DA_MONTANHA, lugarDaMontanha } from './sim/mapa/lugares_montanha';
@@ -2814,7 +2814,7 @@ function alturaCaminho(l: { x: number; z: number }): number {
  * (x, z) para a mesma janela e as mesmas edições do relevo: a altura de cada
  * um é guardada (`AlturaDaRota`) e só a neve (viva) é lida de novo.
  */
-const alturaDaRota = new AlturaDaRota((x, z) => alturaChaoEm({ x, z }), alturaDaLajeEm);
+const alturaDaRota = new AlturaDaRota((x, z) => alturaChaoEm({ x, z }), alturaDaLajeEm, lajesMudadasDesde);
 function alturaChaoGuardada(l: { x: number; z: number }): number {
   const edicoes = (mapaJanela?.relevo as { edicoes?: number } | undefined)?.edicoes ?? 0;
   return alturaDaRota.em(l.x, l.z, mapaJanela, edicoes, versaoDasLajes());
