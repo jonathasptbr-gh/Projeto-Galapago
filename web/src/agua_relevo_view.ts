@@ -36,6 +36,7 @@ import { clamp01 } from './sim/rng';
 import { texturaDaCaustica } from './agua_caustica';
 import { comChavesDaAgua, definesDaAgua } from './agua_medicao';
 import { OTIM } from './otim';
+import { corpoRefletido, desenharCorpoNaAgua, GLSL_CORPO_REFLETIDO } from './agua_reflexo_corpo';
 import { algumaComRaio, desenharRaioDaAgua, GLSL_GUARDAR_RAIO, GLSL_LER_RAIO, raioDaAgua, VERTICE_DO_RAIO } from './agua_raio_passe';
 import { GLSL_CORRENTEZA, LACO_OBSTACULOS, LACO_RASTRO, MAX_OBSTACULOS_AGUA, PEDRAS_DO_VERTICE } from './agua_correnteza';
 import { criarRastroNaTela, rastroNaTela } from './sim/agua_rastro';
@@ -152,6 +153,8 @@ export const luzAgua = {
   // alcance e nitidez. `uAguaZenite` e `uAguaCeu` (horizonte) pintam o céu.
   tAguaProf: { value: null as THREE.Texture | null },
   ...raioDaAgua,
+  // DS7: o animal do jogador na poça e na cheia, que não andam o raio.
+  ...corpoRefletido,
   uAguaCamPos: { value: new THREE.Vector3(0, 20, 10) },
   uAguaCamDir: { value: new THREE.Vector3(0, -0.78, -0.62) },
   uAguaCamDireita: { value: new THREE.Vector3(1, 0, 0) },
@@ -358,6 +361,16 @@ function materialDoRaio(m: THREE.Material): THREE.Material | null {
   return OTIM.aguaPocasComRaio ? (materiaisDoRaio.poca ??= materialAguaRasa(undefined, { soRaio: true })) : null;
 }
 
+/** Alguma lâmina do quadro reflete o animal pelo modelo espelhado (`agua_reflexo_corpo`)? A do raio já o acha na cena. */
+function algumaSemRaio(renderer: THREE.WebGLRenderer, cena: THREE.Scene): boolean {
+  return renderer.renderLists.get(cena, 0).transparent.some(({ material: m }) => m?.name === NOME_LAMINA && !materialDoRaio(m));
+}
+const CAMERA_DA_AGUA = {
+  pos: luzAgua.uAguaCamPos.value, dir: luzAgua.uAguaCamDir.value, direita: luzAgua.uAguaCamDireita.value,
+  cima: luzAgua.uAguaCamCima.value, meiaTela: luzAgua.uAguaMeiaTela.value,
+  get olho() { return luzAgua.uAguaOlho.value; },
+};
+
 /**
  * `onBeforeRender` das lâminas de lago/rio: na primeira do quadro, copia o alvo
  * atual (só a cena opaca e o que veio antes) para o fundo e, para o reflexo por
@@ -382,6 +395,7 @@ export function copiarFundoAgua(
   if (!f || !img || !(refracaoLigada || querReflexo) || !alvo || alvo.width !== img.width || alvo.height !== img.height) {
     luzAgua.uAguaRefracao.value = 0;
     luzAgua.uAguaRefPassos.value = 0;
+    corpoRefletido.uAguaCorpoCaixa.value.set(0, 0, 0, 0);
     return;
   }
   const primeira = !f.copiado;
@@ -413,8 +427,15 @@ export function copiarFundoAgua(
   if (primeira && raio && cena) {
     desenharRaioDaAgua(renderer, cena as THREE.Scene, camera, img.width, img.height, materialDoRaio);
   }
-  // A cópia da profundidade e o passe soltam o alvo da cena.
-  if (primeira && profundidadeCopiada) renderer.setRenderTarget(alvo);
+  let soltou = primeira && profundidadeCopiada;
+  if (primeira) {
+    corpoRefletido.uAguaCorpoCaixa.value.set(0, 0, 0, 0);
+    if (querReflexo && cena && camera && algumaSemRaio(renderer, cena as THREE.Scene)) {
+      soltou = desenharCorpoNaAgua(renderer, cena as THREE.Scene, camera, CAMERA_DA_AGUA, img.width, img.height) || soltou;
+    }
+  }
+  // A cópia da profundidade e os dois passes soltam o alvo da cena.
+  if (soltou) renderer.setRenderTarget(alvo);
 }
 
 /** Paleta da água (`dados/estilo.json` → `agua`), compartilhada pelas poças, rios e lagos. */
@@ -956,6 +977,9 @@ float aguaRaioNaCena(vec3 origem, vec3 dir) {
 }
 #else
 ${GLSL_LER_RAIO}
+#endif
+#ifdef AGUA_SEM_RAIO
+${GLSL_CORPO_REFLETIDO}
 #endif`,
       )
       .replace(
@@ -1167,11 +1191,12 @@ ${LACO_OBSTACULOS}      aguaEspumaLinha = max(aguaEspumaLinha, espumaFluxo * cla
     aguaRaio = aguaRaioNaCena(vAguaMundo, dirRef);
 #else
 #ifdef AGUA_SEM_RAIO
-    if (false) {
+    if (aguaCobertura > 0.0) {
+      vec4 cena = aguaCorpoRefletido(vAguaMundo, dirRef);
 #else
     if (uAguaRefPassos > 0.5 && aguaCobertura > 0.0) {
-#endif
       vec4 cena = aguaReflexoTela(vAguaMundo, dirRef);
+#endif
       // MA2: a cortina da cachoeira (corredeira acima de 1) é inclinada e não espelha a encosta.
       refletido = mix(refletido, cena.rgb, cena.a * (1.0 - smoothstep(1.0, 1.4, vFluxoAgua.w)));
     }
@@ -1667,6 +1692,9 @@ function temPoca(prof: ArrayLike<number>): boolean {
   return false;
 }
 
+/** Até quantas células do animal o reflexo dele chega: o corpo adulto, no pulo, com a vizinhança que a beira alisa. */
+const ALCANCE_DO_CORPO = 4;
+
 /** AC19: tempo (ms) de obra da malha das poças por quadro (pelo menos um pedaço). */
 export const ORCAMENTO_POCAS_MS = 3;
 
@@ -1684,6 +1712,8 @@ export function criarPocas(grupo: THREE.Object3D, opcoes: { orcamentoMs?: number
   profundidadeDesenhada(): Float32Array;
   /** Sobe quando a profundidade desenhada muda. */
   versaoDesenhada(): number;
+  /** Há poça ou cheia ao alcance do reflexo de um corpo no ponto de mundo? */
+  aoPeDe(x: number, z: number): boolean;
 } {
   const orcamentoMs = opcoes.orcamentoMs ?? ORCAMENTO_POCAS_MS;
   const relogio = opcoes.relogio ?? ((): number => performance.now());
@@ -1782,6 +1812,17 @@ export function criarPocas(grupo: THREE.Object3D, opcoes: { orcamentoMs?: number
     estado,
     profundidadeDesenhada: () => visual,
     versaoDesenhada: () => versaoVisual,
+    aoPeDe(x, z) {
+      if (!ultimaAgua || !ultimoMapa) return false;
+      // A cheia cobre terra que a simulação deixa seca.
+      if (ultimaAgua.sobeCheia > 0) return true;
+      const { largura: L, altura: A } = ultimaAgua;
+      const i = Math.floor(x - ultimoMapa.origem[0]), j = Math.floor(z - ultimoMapa.origem[1]);
+      for (let b = Math.max(0, j - ALCANCE_DO_CORPO); b <= Math.min(A - 1, j + ALCANCE_DO_CORPO); b++) {
+        for (let a = Math.max(0, i - ALCANCE_DO_CORPO); a <= Math.min(L - 1, i + ALCANCE_DO_CORPO); a++) if (visual[b * L + a] > LIMIAR_POCA) return true;
+      }
+      return false;
+    },
     atualizar(agua, mapa, dt, regiao, bocasEm): void {
       bocas = bocasEm;
       acumulado += Math.max(0, dt);
