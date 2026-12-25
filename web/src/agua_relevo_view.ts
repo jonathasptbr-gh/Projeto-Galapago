@@ -357,7 +357,7 @@ function materialDoRaio(m: THREE.Material): THREE.Material | null {
   return m.name === NOME_LAMINA && m.defines && 'BEIRA_VIVA' in m.defines ? (raioDaFixa ??= materialAguaRasa(undefined, { fixa: true, soRaio: true })) : null;
 }
 
-/** Algum rio ou lago à vista na cena anda o raio? Na cheia, nenhum: a lâmina da grade os cobre. */
+/** Algum rio ou lago desenhável da cena (mesmo fora da tela) anda o raio? Na cheia, nenhum: a lâmina da grade os cobre. */
 export function algumRaioNaCena(cena: THREE.Object3D): boolean {
   let tem = false;
   cena.traverseVisible((o) => {

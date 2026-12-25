@@ -5,7 +5,7 @@
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { atualizarFluidezAgua, configurarQualidadeAgua, copiarFundoAgua, materialAguaRasa } from '../src/agua_relevo_view';
+import { atualizarFluidezAgua, configurarQualidadeAgua, copiarFundoAgua, definirPesoCheia, materialAguaRasa } from '../src/agua_relevo_view';
 import { TESTES_LIGA_DESLIGA } from '../src/testes_versao';
 import { CAUSTICA_LADO, pixelsCaustica, texturaDaCaustica } from '../src/agua_caustica';
 import { PERFIS } from '../src/qualidade';
@@ -98,9 +98,10 @@ describe('AC16 — a cáustica e as etapas da água', () => {
     atualizarFluidezAgua({ chuva: 1, criatura: null, obstaculos: [] });
     expect(ids(PERFIS.alta)).toEqual(['agua-sem-pocas', 'agua-reflexo-ceu', 'agua-sem-refracao', 'agua-copia', 'agua-raio']);
     // Na cheia a lâmina da grade cobre o lago, que some: as duas do raio mediriam zero.
-    lago.visible = false;
+    definirPesoCheia(1);
     expect(ids(PERFIS.alta)).toEqual(['agua-sem-pocas', 'agua-sem-refracao', 'agua-copia']);
-    lago.visible = true;
+    definirPesoCheia(0);
+    expect(ids(PERFIS.alta)).toContain('agua-raio');
     expect(ids(PERFIS.media)).toEqual(['agua-sem-pocas']);
     atualizarFluidezAgua({ chuva: 0, criatura: null, obstaculos: [] });
     for (const fora of ['agua-sem-causticas', 'agua-reflexo-sem-desfoque', 'agua-reflexo-16-passos', 'agua-sem-r8-b45', 'agua-chuva-1-camada', 'agua-caustica-nova', 'agua-poca-na-grama'])

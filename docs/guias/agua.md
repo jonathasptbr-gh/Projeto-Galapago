@@ -213,7 +213,7 @@ A lâmina fixa tem uma malha por chunk (`laminaDoCampo`, no Worker); a da grade,
 As etapas da água no [TESTE DE GPU](medicao.md#teste-de-gpu):
 
 - `agua` esconde tudo; `agua-luz`, `agua-reflexo-ceu`, `agua-sem-refracao` e `agua-sem-pocas` tiram uma parte.
-- **Com a mesma imagem:** `agua-copia` tira a cópia da cena e os passes do reflexo; `agua-raio`, só o passe do raio. A diferença entre as duas é a cópia.
+- **Com a mesma imagem:** `agua-copia` tira a cópia da cena e os passes do reflexo; `agua-raio`, só o passe do raio. Sem poça na tela, a diferença entre as duas é a cópia.
 - `agua-reflexo-ceu` e `agua-raio` só entram com rio ou lago que ande o raio (`algumRaioNaCena`): na cheia, nenhum.
 
 **Armadilhas:**
