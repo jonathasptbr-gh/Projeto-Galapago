@@ -33,6 +33,24 @@ const CANTOS = [[0, 0], [1, 0], [0, 1], [1, 1]] as const;
 /** Biomas com sub-bosque (o mesmo critério de `planejarFlora`). */
 const COM_SUB_BOSQUE = new Set(['floresta', 'planicie', 'margem', 'pantano']);
 
+/** A célula de serra (sem água) é de capim ou de urze? */
+const CHARNECA = 1, URZAL = 2;
+/**
+ * DS20: por célula da janela, `CHARNECA`, `URZAL` ou 0 (o resto); `undefined`
+ * sem serra. O Worker a manda pronta: a cobertura lê as pedras da serra, que a
+ * frio custam dezenas de ms.
+ */
+export function serraDoFogo({ origem, largura, altura, semente, biomas, celulas }: Pick<MapaGerado, 'origem' | 'largura' | 'altura' | 'semente' | 'biomas' | 'celulas'>): Uint8Array | undefined {
+  let out: Uint8Array | undefined;
+  for (let z = 0; z < altura; z++) for (let x = 0; x < largura; x++) {
+    if (biomas[z]?.[x] !== 'montanha' || celulas[z]?.[x] === '~') continue;
+    out ??= new Uint8Array(largura * altura);
+    const cx = origem[0] + x + 0.5, cz = origem[1] + z + 0.5, c = coberturaDaSerra(cx, cz, semente, 0);
+    if (c.peso > 0.5 && c.grama > 0.5) out[z * largura + x] = urzeNaSerra(cx, cz, semente) > 0.5 ? URZAL : CHARNECA;
+  }
+  return out;
+}
+
 /**
  * Grade de fogo da janela, com as fichas de combustível de cada célula. A
  * ficha só depende de (bioma, espécie, sub-bosque): umas poucas dezenas por
@@ -44,6 +62,7 @@ export function fogoDaJanela(
   vegetacao: VegetacaoMapa | null,
   edicoes: readonly EdicaoRelevo[] = [],
   cfg: unknown = {},
+  serra: Uint8Array | undefined = serraDoFogo(mapa),
 ): Fogo {
   const fogo = new Fogo(mapa.largura, mapa.altura, mapa.origem, mapa.semente, cfg);
   const L = mapa.largura;
@@ -77,11 +96,9 @@ export function fogoDaJanela(
         f = fichaAgua();
       } else {
         const arvore = arvores[i];
-        const c2 = rotulo === 'montanha' ? coberturaDaSerra(mapa.origem[0] + x + 0.5, mapa.origem[1] + z + 0.5, mapa.semente, 0) : null;
-        if (c2 && c2.peso > 0.5 && c2.grama > 0.5) {
+        if (serra?.[i]) {
           // Na serra, a urze: lenhosa e seca, queima mais e demora mais a voltar que o capim em volta.
-          const urzal = urzeNaSerra(mapa.origem[0] + x + 0.5, mapa.origem[1] + z + 0.5, mapa.semente) > 0.5;
-          f = ficha(urzal ? 'urzal' : 'charneca', arvore ?? null, false);
+          f = ficha(serra[i] === URZAL ? 'urzal' : 'charneca', arvore ?? null, false);
         } else if (arvore !== undefined) {
           f = ficha(biomaFogoDoRotulo(rotulo), arvore, COM_SUB_BOSQUE.has(rotulo));
         } else {

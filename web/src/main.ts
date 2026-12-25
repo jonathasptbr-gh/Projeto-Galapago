@@ -118,7 +118,7 @@ import { aguaQueSoa, type AguaQueSoa } from './sim/som_ambiente';
 import { ligarSomNaTela } from './audio/som_ui';
 import { fogoMaisPerto, type ChaoSom } from './sim/som';
 import type { Superficie } from './sim/superficie';
-import { herdarSobreposicao, type Herdado } from './sim/continuidade';
+import { herdarSobreposicao, type Herdado, type TrocaDeJanela } from './sim/continuidade';
 import type { MapaGerado } from './sim/mapa/janela';
 import { GerenciadorJanela, MARGEM_JANELA, origemDaJanela } from './sim/mapa/gerenciador';
 import { ALTURA_JANELA, LARGURA_JANELA, TAMANHO_CHUNK } from './sim/mapa/campo';
@@ -127,6 +127,7 @@ import { pedrasAltasDa, receberFormas, type FormasDaMontanha, type PedraAlta } f
 import { pedirPreparoDoBoot, type PreparoBoot, type WorkerPreparo } from './preparo_boot';
 import { MARGEM_BACIAS, alturaVisivelPeloTeto, copasDeBuffer, relvaEm, type CopaParticula } from './sim/mapa/estatico_janela';
 import { instalarBacias, type Bacia } from './sim/mapa/hidrografia';
+import { instalarRavinas, type RavinaPronta } from './sim/mapa/relevo_formas';
 import { temperaturaSobre } from './sim/mapa/temperatura';
 import { resumoDaFlora } from './flora_detalhada';
 import { escolherSemente, urlSemMundo } from './abertura';
@@ -1961,7 +1962,7 @@ function quadroDaMicrofauna(dt: number, eventos: readonly string[]): void {
     // O pássaro da copa só se pega ao alcance do pulo: a altura dele nesta fase mais o corpo dela.
     alcanceAlto: (acoesJson.pular.altura * corpo.fatorPulo) / PX + DEFS_MICRO.captura.alcance_corpo_m * corpo.porte,
   };
-  const comidos = microfauna.quadro(dt, microJogador, microCtx, mundoMicro, pouso, { abalos: abalosMicro, vento: ventoMicro });
+  const comidos = microfauna.quadro(dt, microJogador, microCtx, mundoMicro, pouso, { abalos: abalosMicro, vento: ventoMicro, adiar: quadrosDaTroca === 0 });
   for (const c of comidos) sobrevivencia.comerMicro(c.esp);
 }
 document.getElementById('chamarMicro')?.addEventListener('click', (ev) => {
@@ -2014,9 +2015,9 @@ function comArvoreReal(t: TroncoCena, i: number): TroncoCena {
 }
 /** B64: as copas que o fogo queimou saem das partículas e voltam com a rebrota. */
 const copasDoFogo = new CopasDoFogo<CopaParticula>();
-function definirCopasJunto(lista: readonly CopaParticula[], cortou = false): void {
+function definirCopasJunto(lista: readonly CopaParticula[], cortou = false, troca?: TrocaDeJanela): void {
   copasCenario = lista;
-  cenarioVivo?.troncosMudaram();
+  cenarioVivo?.troncosMudaram(troca);
   microfauna?.sim.copasMudaram(mundoMicro);
   // O cenário fica com todas (o tronco queimado segue de pé); as partículas, com as que têm copa.
   const inteiras = copasDoFogo.definir(lista, fogo, cortou);
@@ -2041,7 +2042,7 @@ function quadroDoCenario(dt: number, etapa?: (e: number) => void): void {
   if (microfauna) for (const b of microfauna.sim.bichos.values()) if (b.estado === 'fugindo' && !b.saindo) fugindoMicro.push(b);
   const e = tempo?.estado();
   cenarioVivo.quadro(dt, microJogador, { posicao: e?.posicaoEstacao ?? e?.estacao ?? 0, noite: microCtx.noite, clima: microCtx.clima }, mundoCena, fugindoMicro,
-    { abalos: abalosMicro, vento: ventoMicro }, pipeline.scale / 100);
+    { abalos: abalosMicro, vento: ventoMicro, adiar: quadrosDaTroca === 0 }, pipeline.scale / 100);
   // R18: os abalos foram lidos pelos dois.
   abalosMicro.length = 0;
   etapa?.(E.vida_cenario);
@@ -2855,8 +2856,8 @@ function atualizarUrl(): void {
 function rebasearJanela(dx: number, dz: number): void {
   if (!corpo) return;
   corpo.rebasear(dx * PX, dz * PX);
+  // DS20: a sombra guardada é do mundo, que não anda: refaz só o chunk que entrou ou saiu dela (o aviso da cena).
   cenaJanela?.marcarChaoDaSombra();
-  invalidarSombra('rebase');
   for (const p of [posAnterior, vistaAnterior]) {
     p.x -= dx * PX;
     p.y -= dz * PX;
@@ -2888,6 +2889,11 @@ interface ExtrasJanela {
   fogo: Fogo;
 }
 
+/** DS20: a última troca de janela, para quem relê só o que ela alcança. */
+let ultimaTroca: TrocaDeJanela | null = null;
+/** DS20: quadros desde ela (0: o quadro dela, que os trabalhos adiáveis deixam livre). */
+let quadrosDaTroca = Infinity;
+
 /** L4: a vegetação e os extras de cada mapa montado (a troca acha os do mapa novo). */
 const vegetacaoDoMapa = new WeakMap<MapaGerado, VegetacaoMapa>();
 const extrasDoMapa = new WeakMap<MapaGerado, ExtrasJanela>();
@@ -2900,8 +2906,10 @@ const relvaDoMapa = new WeakMap<MapaGerado, Uint8Array>();
  * hidrografia daqui (as mesmas contas: a água e a grama saem iguais), antes
  * de qualquer consulta da janela nova. Idempotente.
  */
-function instalarBaciasDoEstatico(mapa: MapaGerado, estatico: { bacias?: readonly Bacia[] } | undefined): void {
+function instalarBaciasDoEstatico(mapa: MapaGerado, estatico: { bacias?: readonly Bacia[]; ravinas?: readonly RavinaPronta[] } | undefined): void {
   if (estatico?.bacias?.length) instalarBacias(mapa.semente, estatico.bacias);
+  // DS20: e as ravinas, que o chão além da borda da janela lê (árvore caída, planta, bicho).
+  if (estatico?.ravinas) instalarRavinas(mapa.semente, estatico.ravinas);
 }
 
 /** M-L8: os extras valem com o mesmo mapa e os mesmos selos de quando foram feitos. */
@@ -3382,7 +3390,7 @@ function criarCoordenador(
           copas: estatico?.copas && estatico.selos === edicoesRelevo.length
             ? copasDeBuffer(estatico.copas)
             : copasParaParticulas(vegetacao, (x, z) => alturaDoPonto(mapa, x, z)),
-          fogo: fogoDaJanela(mapa, vegetacao, edicoesRelevo, fogoJson),
+          fogo: fogoDaJanela(mapa, vegetacao, edicoesRelevo, fogoJson, estatico?.serra),
         };
         extrasDoMapa.set(mapa, extras);
         return extras;
@@ -3413,14 +3421,17 @@ function criarCoordenador(
           desempenho.etapa(E.troca_heranca, performance.now() - tHeranca);
           ultimaHeranca = herdado;
         }
+        const origemAntes: [number, number] = [origemMundo.x, origemMundo.y];
         origemMundo = j.origem;
         mundo = j.mundo;
         mapaJanela = j.mapa;
         superficie = j.superficie;
         agua = j.agua;
-        // AC19: o chão das plantas guardado é o do relevo da janela antiga
-        // (crateras fora dela não entravam): relido aos poucos, sem pico.
-        cenarioVivo?.chaoMudou();
+        // AC19: fora da janela antiga o chão das plantas era o da conta direta
+        // (sem as crateras de lá): o que ela alcança é relido aos poucos.
+        ultimaTroca = { antes: origemAntes, agora: j.mapa.origem, largura: j.mapa.largura, altura: j.mapa.altura };
+        cenarioVivo?.janelaMudou(ultimaTroca);
+        quadrosDaTroca = 0;
         // Os bichos relêem todos no mesmo quadro: só com cratera ou aterro no mundo.
         if (edicoesRelevo.length) microfauna?.chaoMudou();
         // L4: o fogo troca junto (ver `fogoDoMapa`): o `construir.mundo` deste
@@ -3435,7 +3446,7 @@ function criarCoordenador(
         // M-L8: preparados na fase `dados` com o mesmo mapa e os mesmos selos;
         // selo novo desde então: a conta de sempre, aqui.
         const pronto = extrasValidos(extras);
-        definirCopasJunto(pronto ? pronto.copas : copasParaParticulas(vegetacao, (x, z) => alturaChaoEm({ x, z })));
+        definirCopasJunto(pronto ? pronto.copas : copasParaParticulas(vegetacao, (x, z) => alturaChaoEm({ x, z })), false, ultimaTroca ?? undefined);
         // Sem a vegetação do mapa na troca (não deve acontecer): o fogo aqui.
         if (fogoDoMapa !== mapaJanela) trocarFogo(vegetacao, pronto?.fogo);
       },
@@ -4357,13 +4368,15 @@ function loop(now: number): void {
   desempenho.marca(F.corpo);
   // O streaming vem DEPOIS do passo (o corpo já se moveu) e ANTES dos efeitos
   // desta fatia: depósitos, marcas e tiros nascem na janela nova.
+  quadrosDaTroca++;
   atualizarJanela();
   desempenho.marca(F.janela);
   // A janela antiga é solta aos poucos, em ETAPAS de até 2 ms por quadro (antes
   // era no mínimo uma janela inteira por quadro, e isso era o engasgo seguinte
   // ao shift), e a próxima começa a ser montada escondida assim que o corpo se
   // aproxima de uma borda.
-  cenaJanela?.processarDescarte(2);
+  // DS20: no quadro da troca e no das copas, não: já têm o trabalho deles.
+  if (quadrosDaTroca > 1) cenaJanela?.processarDescarte(2);
   desempenho.marca(F.descarte);
   // M-L9: os chunks refeitos por crateras montam aos poucos (a nuvem cobre).
   cenaJanela?.processarRefeitos(4);
@@ -5027,6 +5040,8 @@ function iniciarSistemas(copas?: CopaParticula[]): void {
     },
     // Chaves das otimizações do quadro (antigo × novo no mesmo build, `otim.ts`).
     otim: OTIM,
+    // DS20: fases, etapas e envios de cada quadro (`bench/troca_janela.mjs`).
+    desempenho,
     // AC18: chunks que compilaram material novo antes da troca (e quantos objetos).
     aquecerProgramas: ESTADO_AQUECER,
     // AC5: a emulação do mediump (bits da mantissa, só captura) e o que cada material pôs em mediump.

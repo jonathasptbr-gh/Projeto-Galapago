@@ -1,6 +1,7 @@
 import { A_MAIS_MAX, VISTA_LARGA, tetoNaVista } from './sim/vista_larga';
 import * as THREE from 'three';
 import type { JogadorMicro } from './sim/microfauna';
+import { leituraContinua, type TrocaDeJanela } from './sim/continuidade';
 import { GLSL_FLOR_VENTO } from './sim/flor_vento';
 import { GLSL_VENTO_PORTE, GLSL_VENTO_TOPO } from './sim/vento_porte';
 import { subirAte } from './subir_atributo';
@@ -74,6 +75,10 @@ export const PREPARO_PLANTAS = {
   /** Além de `flor_perto_m`, quanto a folhagem já entra preparada (m; > a diagonal da célula de 5 m). */
   folga_m: 8,
 };
+/** DS20: a leitura do chão de uma planta olha até tantos m em volta dela (a encosta). */
+const FOLGA_CHAO_M = 2;
+/** DS20: com tantas mudanças do chão guardadas, tudo é relido, aos poucos, e a lista recomeça. */
+export const MAX_EDICOES = 64;
 export interface OpcoesCenarioView {
   orcamentoMs?: number;
   relogio?: () => number;
@@ -249,8 +254,10 @@ export interface CenarioVivoView {
    * seres no próximo quadro (antes a flor ficava no ar sobre a cratera).
    */
   chaoMudou(onde?: { x: number; z: number; raio: number }): void;
-  /** B62: a lista de árvores mudou; os esquilos relêem os troncos. */
-  troncosMudaram(): void;
+  /** DS20: a janela andou: relê só o chão do que ela alcança, do quadro seguinte em diante. */
+  janelaMudou(troca: TrocaDeJanela): void;
+  /** B62: a lista de árvores mudou; os esquilos relêem os troncos (com `troca`, só os que ela alcança). */
+  troncosMudaram(troca?: TrocaDeJanela): void;
   /**
    * AC19: monta as manchas e a rasteira em volta de `(x, z)` de uma vez (a
    * abertura, atrás da tela de carregamento): o 1º quadro do jogo já as acha.
@@ -607,14 +614,16 @@ export function criarCenarioVivoView(scene: THREE.Scene, semente: number, vento?
     return y;
   };
   let chaoPlantas = new WeakMap<Planta, { chao: number; crescer: number; fora: boolean; edicao: number }>();
-  /** B72: os lugares em que o relevo mudou desde a última leitura geral; a planta num mais novo que a leitura dela é relida. */
-  const edicoes: { x: number; z: number; raio: number }[] = [];
+  /** B72: os lugares em que o relevo mudou desde a última leitura geral, e as trocas de janela; a planta que um mais novo que a leitura dela alcança é relida. */
+  const edicoes: ({ x: number; z: number; raio: number } | TrocaDeJanela)[] = [];
   const chaoValido = (p: Planta): boolean => {
     const a = chaoPlantas.get(p);
     if (!a) return false;
     for (; a.edicao < edicoes.length; a.edicao++) {
       const e = edicoes[a.edicao];
-      if ((p.x - e.x) ** 2 + (p.z - e.z) ** 2 <= e.raio ** 2) return false;
+      if ('antes' in e) {
+        if (!leituraContinua(e, p.x, p.z, FOLGA_CHAO_M)) return false;
+      } else if ((p.x - e.x) ** 2 + (p.z - e.z) ** 2 <= e.raio ** 2) return false;
     }
     return true;
   };
@@ -838,7 +847,7 @@ export function criarCenarioVivoView(scene: THREE.Scene, semente: number, vento?
       const kb = BN.x;
       sim.passo(dt, j, ctx, m, fugindo, extra);
       const tPlantas = relogio();
-      refazerPlantas(j, m, relerJa ? Infinity : opcoes.orcamentoMs ?? PREPARO_PLANTAS.orcamentoMs);
+      if (!extra?.adiar || relerJa) refazerPlantas(j, m, relerJa ? Infinity : opcoes.orcamentoMs ?? PREPARO_PLANTAS.orcamentoMs);
       relerJa = false;
       msPlantas = relogio() - tPlantas;
       if (alturas.size > MAX * 4) alturas.clear();
@@ -958,7 +967,17 @@ export function criarCenarioVivoView(scene: THREE.Scene, semente: number, vento?
       versaoDesenhada = -1;
       versaoPreparo = -1;
     },
-    troncosMudaram: () => sim.troncosMudaram(),
+    janelaMudou(troca) {
+      for (const [id, a] of alturas) if (!leituraContinua(troca, a.x, a.z, FOLGA_CHAO_M)) alturas.delete(id);
+      if (edicoes.length >= MAX_EDICOES) {
+        chaoPlantas = new WeakMap();
+        edicoes.length = 0;
+      }
+      edicoes.push(troca);
+      versaoDesenhada = -1;
+      versaoPreparo = -1;
+    },
+    troncosMudaram: (troca) => sim.troncosMudaram(troca),
     antecipar(x, z, posicao, m) {
       sim.prepararManchas(x, z, m, posicao);
       refazerPlantas({ x, z, movendo: false, correndo: false, noAr: false, nadando: false, escondida: false }, m, Infinity);
