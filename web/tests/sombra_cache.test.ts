@@ -948,7 +948,7 @@ describe('contorno da vista no mapa guardado (DS19)', () => {
   });
 
   /** Quadros com o sol girando `giro` rad cada; devolve o que o último redesenho desenhou. */
-  const montar = (giro: number) => {
+  const montar = (giro: number, foco = new THREE.Vector3()) => {
     const f = rendererFalso();
     ligarSombraSoDaTela(f.r, { leitorDoMapa: () => false });
     const m = mundo();
@@ -960,7 +960,7 @@ describe('contorno da vista no mapa guardado (DS19)', () => {
       m.cena.add(c);
       caixas.push(c);
     }
-    const dir = m.dir.clone(), foco = new THREE.Vector3();
+    const dir = m.dir.clone();
     const quadro = (g = giro): Passe[] => {
       const antes = f.passes.length;
       m.posicionar(foco, dir.applyAxisAngle(new THREE.Vector3(0, 1, 0), g));
@@ -996,18 +996,19 @@ describe('contorno da vista no mapa guardado (DS19)', () => {
 
   it('DS38: o redesenho com contorno o leva ao vértice da copa; sem ele, o vértice não corta nada', () => {
     const TUDO_DENTRO = [0, 1, 2, 3, 4, 5].flatMap(() => [0, 0, 1]);
-    const { noVertice, nosEixos, caixas, redesenho } = montar(GIRO), foram = new Set(redesenho.desenhados), raio = Math.hypot(0.15, 0.15, 0.15) + FOLGA_ESFERA_TESOURA;
+    // Fora da origem: com o foco nela, a posição da luz não pesa no uniforme.
+    const { noVertice, nosEixos, caixas, redesenho } = montar(GIRO, new THREE.Vector3(5, 0, -4)), foram = new Set(redesenho.desenhados), raio = Math.hypot(0.15, 0.15, 0.15) + FOLGA_ESFERA_TESOURA;
     expect(noVertice).toHaveLength(18);
     // As normais são unitárias no plano da luz.
     const lados = [0, 1, 2, 3, 4, 5].map((i) => noVertice.slice(i * 3, i * 3 + 3)).filter(([x, y]) => x !== 0 || y !== 0);
     expect(lados.length).toBeGreaterThanOrEqual(3);
     for (const [x, y] of lados) expect(Math.hypot(x, y)).toBeCloseTo(1, 5);
     expect(noVertice).not.toEqual(TUDO_DENTRO);
-    // Nos eixos da câmera da sombra, o uniforme escolhe as mesmas caixas que o passe escolheu em mundo (menos a rente ao lado: o encaixe no texel).
+    // Nos eixos da câmera da sombra, o uniforme escolhe as mesmas caixas que o passe escolheu em mundo (menos a rente ao lado, pelo encaixe no texel, e a da borda do mapa, que sai por ela).
     let fora = 0;
     caixas.forEach((c, i) => {
       const folga = Math.min(...lados.map(([x, y, d]) => x * nosEixos[i][0] + y * nosEixos[i][1] + d)) + raio;
-      if (Math.abs(folga) < 0.05) return;
+      if (Math.abs(folga) < 0.05 || Math.abs(nosEixos[i][0]) > 33) return;
       expect(foram.has(c), `caixa ${i}`).toBe(folga > 0);
       if (folga < 0) fora++;
     });
