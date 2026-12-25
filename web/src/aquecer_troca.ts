@@ -7,6 +7,7 @@
  * feitos de novo, com o canto deslocado): o estado do jogo só é lido.
  */
 
+import type { EstaticoJanela } from './sim/mapa/estatico_janela';
 import type { MapaGerado } from './sim/mapa/janela';
 import type { VegetacaoMapa } from './sim/mapa/vegetacao';
 import type { Mundo } from './sim/mundo';
@@ -15,6 +16,17 @@ import type { Agua } from './sim/agua';
 import type { Fogo } from './sim/fogo';
 import { herdarSobreposicao, type EstadoJanela } from './sim/continuidade';
 import { TAMANHO_CHUNK } from './sim/mapa/campo';
+
+/**
+ * O estático que o Worker mandou, valendo para a cópia deslocada: a troca de
+ * verdade também recebe o dela pronto, e só este caminho precisa ficar quente.
+ */
+export function estaticoNoCanto(e: EstaticoJanela | undefined, origem: readonly [number, number]): EstaticoJanela | undefined {
+  if (!e?.superficie) return e;
+  const chave = JSON.parse(e.superficie.chave) as unknown[];
+  chave.splice(1, 2, origem[0], origem[1]);
+  return { ...e, superficie: { ...e.superficie, chave: JSON.stringify(chave) } };
+}
 
 export interface ConstrutoresAquecer {
   mundo(mapa: MapaGerado, vegetacao: VegetacaoMapa): Mundo;
