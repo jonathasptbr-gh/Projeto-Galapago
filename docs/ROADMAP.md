@@ -6,7 +6,7 @@ Lista única do que fazer, só com o vivo; é a tela do operador. O método est�
 
 - **Prioridade (operador, 24/12):** **só desempenho**, com exclusividade: a fila OT, até 6 sessões ao mesmo tempo se preciso. Os biomas e a ambientação já satisfazem: ali, só ajuste pontual.
 - **Primeira linha de chegada (operador, 25/12):** 60 de FPS potencial em todos os lugares do MAPA DE TESTES; depois a meta de folga, 90 e 75. **Objetivo final:** 60 reais o tempo todo, sem travada, e uns 100 de potencial em todos os lugares. **Medido:** 60 reais, menos no alto da montanha (54,6).
-- **Em andamento:** FPS na tela e botão de susto fora (F14, F13); DS29, medida com o relógio cheio e os quadros perdidos no alto (54,6 numa rodada, causa em estudo); DS30, material da água; DS31, o resto do quadro na GPU. Corrida na montanha: engasgos de 14 para 2.
+- **Em andamento:** DS29, medida com o relógio cheio e os quadros perdidos no alto (54,6 numa rodada, causa em estudo); DS30, material da água; DS31, o resto do quadro na GPU. Corrida na montanha: engasgos de 14 para 2.
 - **2ª leva da OT, a seguir:** o resto da TV1.
 - **Depois do desempenho:** água da montanha (R47 e R48, por imagens, em etapas), escalada (ES1), B99 com LC5b, R46 e FC1.
 - **E então, nesta ordem (operador):** barrancos com volume (RT8b), LC6, LC7, LC9 e LC12, LC17, LC13 a LC16, AC11b e AC9b.
