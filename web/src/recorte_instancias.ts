@@ -3,9 +3,10 @@ import { novoTipo } from './percurso_cena';
 import { copiarDaOriginal, ehInstancia } from './sombra_indexada';
 
 /*
- * RECORTE POR INSTÂNCIA — as peças comuns da flora (`recorte_flora`) e da
- * grama (`recorte_grama`): quem escolhe as instâncias, a geometria com as
- * cópias compactas delas e as trocas do quadro, devolvidas no fim do desenho.
+ * RECORTE POR INSTÂNCIA — as peças comuns da flora (`recorte_flora`), da
+ * grama (`recorte_grama`) e da sombra (`sombra_contorno`): quem escolhe as
+ * instâncias e a geometria com as cópias compactas delas. As trocas do
+ * quadro, devolvidas no fim do desenho, são só da flora e da grama.
  */
 
 /** Lado do balde (u). */
