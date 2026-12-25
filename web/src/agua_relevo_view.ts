@@ -38,6 +38,7 @@ import type { Pipeline } from './render';
 import { desenharEspelho, GLSL_ESPELHO, recomecarEspelho, uniformsDoEspelho } from './agua_espelho';
 import { corpoRefletido, desenharCorpoNaAgua, GLSL_CORPO_REFLETIDO } from './agua_reflexo_corpo';
 import { GLSL_MALHA, malhaDaAgua } from './agua_malha_view';
+import { NO_QUADRADO } from './relevo_view';
 import { algumaComRaio, desenharRaioDaAgua, GLSL_GUARDAR_RAIO, GLSL_LER_RAIO, raioDaAgua, VERTICE_DO_RAIO } from './agua_raio_passe';
 import { GLSL_CORRENTEZA, LACO_OBSTACULOS, LACO_RASTRO, MAX_OBSTACULOS_AGUA, PEDRAS_DO_VERTICE } from './agua_correnteza';
 import { criarRastroNaTela, rastroNaTela } from './sim/agua_rastro';
@@ -715,7 +716,7 @@ varying float vBeiraRecuo;
       .replace(
         '#include <common>',
         `#include <common>
-varying vec2 vAguaXZ;
+${NO_QUADRADO}varying vec2 vAguaXZ;
 varying vec3 vAguaMundo;
 uniform float uAguaTempo;
 #ifdef BEIRA_VIVA
@@ -1092,8 +1093,13 @@ ${GLSL_ESPELHO}
     // fundo, a absorção e a espuma entram depois da luz (outgoingLight).
     aguaCobertura = recorte * cobertura;
     diffuseColor.a = aguaCobertura;
-    // DS30: o que a margem recorta (até um quinto dos pixels da lâmina nos rios estreitos) para aqui.
+    // DS30: o que a margem recorta (até um quinto dos pixels da lâmina nos rios estreitos) para aqui. Na lâmina, só
+    // com o quadrado 2×2 todo recortado: o vizinho que fica ainda pede derivadas (cáustica, brilho dos astros).
+#ifdef AGUA_SO_RAIO
     if (aguaCobertura <= 0.0) discard;
+#else
+    if (NO_QUADRADO(aguaCobertura) <= 0.0) discard;
+#endif
     // Fluidez (A5): o que a água carrega ou o que bate nela vira espuma fosca,
     // como a da beira (sem reflexo nem brilho por cima).
     {
@@ -1103,8 +1109,8 @@ ${GLSL_ESPELHO}
       float rio = smoothstep(0.0, 0.3, vel);
       dirF = lf > 1e-3 ? dirF / lf : vec2(0.0, 1.0);
       float espumaFluxo = 0.0;
-      // DS30: abaixo disto o risco não chega a um degrau de cor.
-      if (rio > 0.01) {
+      // DS30: abaixo disto nem o risco nem a água branca chegam a um degrau de cor.
+      if (rio > 0.001) {
         // Correnteza: linhas finas de espuma (as cristas do ruído) correndo
         // com a água, mais vivas quanto mais rápida.
         float r1 = aguaRiscos(vAguaXZ, dirF, vel, uAguaTempo, 1.3, 0.0, aguaMalhaPerto(vAguaXZ));
@@ -1285,7 +1291,7 @@ ${LACO_OBSTACULOS}      aguaEspumaLinha = max(aguaEspumaLinha, espumaFluxo * cla
   // Compensa o alfa: o brilho não some nos perfis de composição por alfa.
   // A inclinação do brilho é a das ondas (normalAgua) mais a capilar de mundo.
   // 60 = radiância do disco relativa à tela; o teto 2 por pixel impede um ponto
-  // estourado. As condições são uniformes: fwidth segue em fluxo uniforme.
+  // estourado. As condições são uniformes, e o discard da margem poupa os vizinhos: fwidth vale.
   vec3 brilho = vec3(0.0);
   if (dot(uAguaBrilhoSol + uAguaBrilhoLua, vec3(1.0)) > 0.0) {
     vec2 gAgua = -normalAgua.xz / normalAgua.y + aguaCapilar(vAguaXZ, uAguaTempo);
