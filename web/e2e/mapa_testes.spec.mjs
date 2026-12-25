@@ -53,8 +53,8 @@ test('MAPA DE TESTES: roteiro curto, volta ao save intacto e repetível', async 
     g.corpo.autonomia = 'parado';
   });
   // O botão mora em MEDIÇÃO E TESTES, com a frase do que faz.
-  await expect(page.locator('#grupoMedicao #mapaTestes')).toHaveText('MAPA DE TESTES (≈9 MIN)');
-  await expect(page.locator('#grupoMedicao #mapaTestesRapido')).toHaveText('MAPA DE TESTES RÁPIDO (≈2 MIN)');
+  await expect(page.locator('#grupoMedicao #mapaTestes')).toHaveText('MAPA DE TESTES (≈10 MIN)');
+  await expect(page.locator('#grupoMedicao #mapaTestesRapido')).toHaveText('MAPA DE TESTES RÁPIDO (≈2,5 MIN)');
   const antes = await lugar();
 
   const rodar = async () => {
