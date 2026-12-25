@@ -2,7 +2,7 @@
 
 Caderno do chat de FEEDBACK. Só no ramo `claude/feedback`; nunca entra no `main`.
 Tipos: bug (quebra leitura ou função), retoque (gosto ou acabamento), ideia (coisa nova).
-Próximo número: F9.
+Próximo número: F10.
 Na gerência (Estacionamento): F1 e F2 = R49; F3 = R50; F4 = R51; F5 = R52; F6 = R53; F7 = R54; F8 = R55.
 
 ## Itens
@@ -37,3 +37,6 @@ Foto no contêiner: /root/.claude/uploads/746227b0-1593-515c-881a-eac5a62e9bc4/3
 
 ### F8 · 2026-12-25 · retoque · interface, giro da câmera · repassado (2026-12-25)
 "Também pode remover a barra do topo que permite o giro da câmera. O padrão virou os dois dedos na tela, seja movendo os dois dedos, ou seja movendo o segundo dedo durante uma caminhada."
+
+### F9 · 2026-12-25 · retoque · vento visível · novo
+"Os ventos, de tempestades e afins, possuem dois modelos distintos, os mais parecidos com uma névoa e um que parece uma linha. Vamos remover a linha, e deixar ligeiramente mais transparente ainda a névoa."
