@@ -32,13 +32,14 @@ export function linhasDoResultado(r: ResultadoMapa): SecaoResultado[] {
     }) : ['nenhum lugar foi medido'],
     cores: lista.map((l) => l.cor),
   }];
-  const gpu = (r.gpu as { estacao: string; aviso: string | null; nao_medidas?: string[]; resultado?: { etapas?: EtapaMedida[] } | null }[] | undefined) ?? [];
+  const gpu = (r.gpu as { estacao: string; aviso: string | null; nao_medidas?: string[]; resultado?: { etapas?: EtapaMedida[]; estado?: string; motivo?: string | null } | null }[] | undefined) ?? [];
   const duvida = gpu.map((g) => ({ g, etapas: (g.resultado?.etapas ?? []).filter(naoConclui) })).filter((x) => x.etapas.length);
   if (gpu.length) {
     s.push({
       titulo: `O QUE MAIS CUSTA${caras.some((e) => e.cru_ms !== undefined) ? ' (no relógio pleno da GPU)' : ''}`,
       linhas: [...(caras.length ? caras.map((e, i) => `${i + 1}. ${e.rotulo}: ${n(e.ms)} ms${e.por_redesenho_ms === undefined ? '' : ` por quadro em média (${n(e.por_redesenho_ms)} por redesenho)`} em ${nome(e.estacao)}${e.cru_ms === undefined || n(e.cru_ms) === n(e.ms) ? '' : ` (medido: ${n(e.cru_ms)})`}`) : ['nenhuma parte foi medida']),
         ...gpu.filter((g) => g.aviso).map((g) => `⚠ cena errada em ${nome(g.estacao)}: ${g.aviso}`),
+        ...gpu.filter((g) => g.resultado?.estado === 'interrompido').map((g) => `⚠ teste parado no meio em ${nome(g.estacao)}: ${g.resultado?.motivo}`),
         ...duvida.map(({ g, etapas }) => `não conclusivo em ${nome(g.estacao)}: ${etapas.map((e) => e.rotulo).join(', ')}`),
         ...gpu.filter((g) => g.nao_medidas?.length).map((g) => `não deu tempo em ${nome(g.estacao)}: ${g.nao_medidas!.join(', ')}`)],
     });

@@ -225,16 +225,17 @@ export const naoConclui = (e: Pick<EtapaMedida, 'faixa_ms'>): boolean =>
 /**
  * As `n` etapas que mais custam, cada uma na estação em que pesou mais; a que cruza o zero de um bloco a outro é ruído.
  * O teste refaz a sombra em todo quadro: a etapa dela vale pela fração em que o jogo a refaz (`sombra_refeita`).
- * Com `ref_plena_ms` (o quadro no relógio pleno), as estações se comparam nele: a parte em % não depende do relógio.
+ * Com `ref_plena_ms` (o quadro no relógio pleno) em todas, as estações se comparam nele: a parte em % não depende do relógio.
  */
 export function maisCaras(gpu: readonly { estacao: string; sombra_refeita?: number | null | undefined; ref_plena_ms?: number | null; etapas: readonly EtapaMedida[] }[], n = 5): CustoMedido[] {
-  const melhor = new Map<string, CustoMedido>();
+  const melhor = new Map<string, CustoMedido>(), noPleno = gpu.every((g) => !g.etapas.length || g.ref_plena_ms);
   for (const g of gpu) {
+    const plena = noPleno ? g.ref_plena_ms : null;
     const tem = new Set(g.etapas.map((e) => e.id));
     for (const e of g.etapas) {
       if (SO_COMPARA.has(e.id) || tem.has(PARTE_DE[e.id]) || !(e.dif_ms > 0) || (e.faixa_ms && e.faixa_ms[0] <= 0)) continue;
-      const vezes = e.id === 'sombra' && g.sombra_refeita !== undefined ? (g.sombra_refeita ?? 0) : 1, dif = g.ref_plena_ms ? (g.ref_plena_ms * e.pct) / 100 : e.dif_ms, ms = dif * vezes;
-      if (ms > (melhor.get(e.id)?.ms ?? 0)) melhor.set(e.id, { id: e.id, rotulo: e.rotulo, ms: r1(ms), pct: r1(e.pct * vezes), estacao: g.estacao, ...(g.ref_plena_ms ? { cru_ms: r1(e.dif_ms * vezes) } : {}), ...(e.id === 'sombra' && g.sombra_refeita !== undefined ? { por_redesenho_ms: r1(dif) } : {}) });
+      const vezes = e.id === 'sombra' && g.sombra_refeita !== undefined ? (g.sombra_refeita ?? 0) : 1, dif = plena ? (plena * e.pct) / 100 : e.dif_ms, ms = dif * vezes;
+      if (ms > (melhor.get(e.id)?.ms ?? 0)) melhor.set(e.id, { id: e.id, rotulo: e.rotulo, ms: r1(ms), pct: r1(e.pct * vezes), estacao: g.estacao, ...(plena ? { cru_ms: r1(e.dif_ms * vezes) } : {}), ...(e.id === 'sombra' && g.sombra_refeita !== undefined ? { por_redesenho_ms: r1(dif) } : {}) });
     }
   }
   return [...melhor.values()].sort((a, b) => b.ms - a.ms).slice(0, n);
@@ -284,7 +285,8 @@ export function engasgosDaCorrida(quadros: readonly QuadroCorrida[], trocas: rea
 export interface CargaDoTeste { inicio: number | null; fim: number | null }
 /**
  * O quadro de referência de um TESTE DE GPU no relógio pleno (ms): cada ponta pelo relógio dela, porque ele muda no
- * meio do teste. `refs`: as referências em ordem (a primeira e a última são as das pontas).
+ * meio do teste. `refs`: as referências em ordem (a primeira e a última são as das pontas). O envio e a espera fixa da
+ * leitura, que não são do relógio, vão juntos na conta: pesam pouco onde a GPU limita.
  */
 export function referenciaPlena(refs: readonly { ms: number }[], carga: CargaDoTeste | null | undefined, plena: number | null): number | null {
   if (!refs.length || !carga) return null;

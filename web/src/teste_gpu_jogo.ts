@@ -36,7 +36,7 @@ import { categoriaDe, type Categoria } from './visibilidade';
 import { foraDaSombra, gramaDaFrente, gramaRecortada, opacosAntesDaGrama } from './visibilidade_etapas';
 import type { PerfilQualidade } from './qualidade';
 import type { Pipeline } from './render';
-import { INTERCALADO_PADRAO, OPCOES_PADRAO, RAJADA_PADRAO, TesteGpu, textoResultado, type EtapaGpu, type OpcoesTesteGpu } from './teste_gpu';
+import { INTERCALADO_PADRAO, OPCOES_PADRAO, RAJADA_PADRAO, TesteGpu, textoResultado, type EtapaGpu, type ItemTeste, type OpcoesTesteGpu } from './teste_gpu';
 
 export interface ContextoTesteGpu {
   pipeline: Pipeline;
@@ -834,6 +834,7 @@ export class TesteGpuJogo {
   /** A carga fixa (o relógio da GPU), que o MAPA DE TESTES mede também nas estações. */
   readonly carga: CargaFixa;
   private cargaMs: CargaDoTeste | null = null;
+  private primeiro: ItemTeste | null = null;
 
   constructor(
     private readonly ctx: ContextoTesteGpu,
@@ -897,7 +898,7 @@ export class TesteGpuJogo {
       bruma: u.uBrumaForca.value as number,
     };
     this.registro = null;
-    this.cargaMs = null;
+    this.cargaMs = this.primeiro = null;
     const todas = this.etapas(), etapas = soEtapas ? soEtapas.flatMap((id) => todas.filter((e) => e.id === id)) : todas;
     this.andantes = new Set(etapas.filter((e) => e.andando).map((e) => e.id));
     this.passo = 0;
@@ -924,7 +925,9 @@ export class TesteGpuJogo {
         this.cargaMs.fim = cargaDe(this.carga.serie(cargas));
         return true;
       }
-      if (cargas && !this.cargaMs) this.cargaMs = { inicio: cargaDe(this.carga.serie(cargas)), fim: null };
+      this.primeiro ??= item;
+      // Logo depois da referência longa: a carga do começo pega o relógio em que ela foi medida, não o de antes de ele subir.
+      if (cargas && !this.cargaMs && item !== this.primeiro) this.cargaMs = { inicio: cargaDe(this.carga.serie(cargas)), fim: null };
       ctx.prepararQuadro();
       item.etapa?.porQuadro?.();
       const anda = item.etapa ? item.etapa.andando === true : item.par !== undefined && this.andantes.has(item.par);

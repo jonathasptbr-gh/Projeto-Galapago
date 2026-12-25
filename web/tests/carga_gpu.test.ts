@@ -73,7 +73,14 @@ describe('a carga fixa', () => {
     expect(cargaDe([])).toBeNull();
     expect(cargaDe([0, 0, 0, 0])).toBeNull();
     expect(cargaDe([0, 0, 2, 4])).toBe(3);
+    // A que não mediu leva o par inteiro: metade de 4 seria um relógio que não existe.
+    expect(cargaDe([4, 4, 4, 4, 0, 4, 0, 4])).toBe(4);
+    expect(cargaDe([0, 4])).toBeNull();
+    expect(cargaDe([4, 4, 6, 6])).toBe(5);
     expect(cargaPlena([null, undefined, 3, 2])).toBe(2);
+    // Uma medida ruim sozinha não vira a régua da rodada.
+    expect(cargaPlena([4.1, 1, 8, 4])).toBe(4);
+    expect(noRelogio({ potencial: potencialDe([5], [20])!, carga_ms: null }, 2)).toEqual({ relogio: null, corrigido: null, gpu_em_cargas: null });
     expect(cargaPlena([null])).toBeNull();
     expect(relogioDe(null, 2)).toBeNull();
     expect(noRelogioPleno(potencialDe([5], [])!, 0.5)).toBeNull();
@@ -115,6 +122,8 @@ describe('o relógio simulado', () => {
     // A estação lenta não passa à frente da que pesa mais de verdade.
     const outra = { ...agua, dif_ms: 10, pct: 50 };
     expect(maisCaras([{ estacao: 'lenta', ref_plena_ms: 20, etapas: [agua] }, { estacao: 'cara', ref_plena_ms: 20, etapas: [outra] }])[0].estacao).toBe('cara');
+    // Uma estação sem carga: todas no medido, que as duas réguas não se comparam.
+    expect(maisCaras([{ estacao: 'lenta', ref_plena_ms: 20, etapas: [agua] }, { estacao: 'sem', ref_plena_ms: null, etapas: [outra] }])[0]).toEqual({ id: 'agua', rotulo: 'água', ms: 16, pct: 40, estacao: 'lenta' });
     // Interrompido: só a ponta que mediu. Sem carga: como antes.
     expect(referenciaPlena([{ ms: 40 }], { inicio: 4, fim: null }, plena)).toBe(20);
     expect(referenciaPlena([{ ms: 40 }], undefined, plena)).toBeNull();
@@ -126,11 +135,11 @@ describe('o relógio simulado', () => {
     expect(c.queda_pct).toBeLessThan(-70);
     expect(c.corrigido![0]).toBeCloseTo(c.corrigido![1], 0);
     const r = {
-      estado: 'fim', motivo: null, roteiro: 'completo', duracao_s: 500, medidas: [], energia: null, corrida: null, calor: c, gpu: [{ estacao: 'x', aviso: null }],
+      estado: 'fim', motivo: null, roteiro: 'completo', duracao_s: 500, medidas: [], energia: null, corrida: null, calor: c, gpu: [{ estacao: 'x', aviso: null, resultado: { estado: 'interrompido', motivo: 'a tela girou' } }],
       mais_caras: [{ id: 'agua', rotulo: 'água', ms: 8, cru_ms: 16, pct: 40, estacao: 'x' }],
       do_pior_ao_melhor: [{ estacao: 'x', rotulo: 'X', fps: 25, fps_1pc: 20, aviso: null, cor: 'vermelho', ...ini, quadro: resumirMapa([39]) }],
     } as unknown as ResultadoMapa;
     const t = linhasDoResultado(r).flatMap((s) => [s.titulo, ...s.linhas]).join('\n');
-    for (const parte of ['relógio da GPU a 56%: no pleno, 50 FPS (GPU 20,0 ms)', 'O QUE MAIS CUSTA (no relógio pleno da GPU)', 'água: 8,0 ms em X (medido: 16,0)', 'relógio da GPU: 56% → 100%; no pleno, 50 → 50 FPS', 'a diferença não é calor']) expect(t).toContain(parte);
+    for (const parte of ['relógio da GPU a 56%: no pleno, 50 FPS (GPU 20,0 ms)', 'O QUE MAIS CUSTA (no relógio pleno da GPU)', 'água: 8,0 ms em X (medido: 16,0)', 'relógio da GPU: 56% → 100%; no pleno, 50 → 50 FPS', 'a diferença não é calor', 'teste parado no meio em X: a tela girou']) expect(t).toContain(parte);
   });
 });

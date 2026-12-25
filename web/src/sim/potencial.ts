@@ -113,18 +113,19 @@ export function corDaMeta({ fps, contradiz, gpu_ms }: Pick<Potencial, 'fps' | 'c
 /*
  * O RELÓGIO DA GPU. O do celular varia quase duas vezes sozinho, então o mesmo quadro mede 22 ou 39 ms. A
  * carga fixa (`carga_gpu`), medida junto, leva sempre o mesmo trabalho: o tempo dela é a régua. O relógio
- * pleno é o da menor carga da rodada. A conta não cobre a CPU nem a parte do quadro que espera pela memória.
+ * pleno sai das menores cargas da rodada. A CPU não se corrige. A parte do quadro que espera pela memória não segue
+ * este relógio, mas a conta a encolhe junto: com ele baixo, o corrigido sai otimista.
  */
 
-/** O tempo da carga (ms) numa série de amostras: aos pares, como a rajada, e sem a que não mediu; `null` sem nenhuma. */
+/** O tempo da carga (ms) numa série de amostras: aos pares, como a rajada, sem o par em que uma não mediu; `null` sem nenhum. */
 export function cargaDe(amostras: readonly number[]): number | null {
-  const v = emPares(amostras).filter((x) => x > 0).sort((a, b) => a - b);
-  return v.length ? percentilOrdenado(v, 50) : null;
+  const v = emPares(amostras.map((x) => (x > 0 ? x : Number.NaN))).filter((x) => x > 0).sort((a, b) => a - b);
+  return v.length ? (v[(v.length - 1) >> 1] + v[v.length >> 1]) / 2 : null;
 }
-/** A menor carga da rodada: o relógio pleno. */
+/** O relógio pleno: a segunda menor carga da rodada, para uma medida ruim sozinha não virar a régua de todas; com menos de três, a menor. */
 export function cargaPlena(cargas: readonly (number | null | undefined)[]): number | null {
-  const v = cargas.filter((x): x is number => !!x);
-  return v.length ? Math.min(...v) : null;
+  const v = cargas.filter((x): x is number => !!x).sort((a, b) => a - b);
+  return v.length ? v[v.length < 3 ? 0 : 1] : null;
 }
 /** O relógio de uma medida, de 0 a 1 do pleno. */
 export const relogioDe = (carga: number | null | undefined, plena: number | null): number | null => (carga && plena ? Math.min(1, plena / carga) : null);
