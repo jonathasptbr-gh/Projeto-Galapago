@@ -114,25 +114,35 @@ function* naMontanha(parte: ParteDaMontanha, semente: number): Generator<Omit<Lu
   }
 }
 
-/** O próximo candidato da montanha: da parte da `vez` ou, se ela acabou, da seguinte. */
-function daMontanha(semente: number, vistos: readonly PontoXZ[], vez: number): LugarDoBioma | null {
+/**
+ * O próximo candidato da montanha, da parte da `vez`: um lugar novo ou, vistos todos (os cumes são
+ * dois ou três), o visitado há mais tempo. A parte seguinte só entra se esta não tem nada longe de `de`.
+ */
+function daMontanha(semente: number, de: PontoXZ, vistos: readonly PontoXZ[], vez: number): LugarDoBioma | null {
   for (let i = 0; i < PARTES_DA_MONTANHA.length; i++) {
-    const p = PARTES_DA_MONTANHA[(vez + i) % PARTES_DA_MONTANHA.length];
-    for (const l of naMontanha(p, semente)) if (longe(l, vistos)) return { ...l, bioma: 'montanha', parte: p };
+    const parte = PARTES_DA_MONTANHA[(vez + i) % PARTES_DA_MONTANHA.length];
+    let melhor: LugarDoBioma | null = null, quando = Infinity;
+    for (const l of naMontanha(parte, semente)) {
+      if (!longe(l, [de])) continue;
+      const visto = vistos.reduce((ultimo, v, i) => (longe(l, [v]) ? ultimo : i), -1);
+      if (visto < quando) { melhor = { ...l, bioma: 'montanha', parte }; quando = visto; }
+      if (visto < 0) break;
+    }
+    if (melhor) return melhor;
   }
   return null;
 }
 
 /**
  * O próximo lugar do bioma a experimentar: o mais perto de `de` que fica a `OUTRO_LUGAR` u ou
- * mais dela e dos `vistos`; `null` se não sobrou nenhum. `vez`: quantas vezes ela já foi ao
+ * mais dela e dos `vistos`; `null` se não sobrou nenhum (a montanha repete o mais antigo). `vez`: quantas vezes ela já foi ao
  * bioma, que na montanha escolhe a parte.
  */
 export function candidatoDoBioma(
   bioma: BiomaDoTeleporte, semente: number, de: PontoXZ, vistos: readonly PontoXZ[] = [], vez = 0,
 ): LugarDoBioma | null {
   const fora = [de, ...vistos];
-  if (bioma === 'montanha') return daMontanha(semente, fora, vez);
+  if (bioma === 'montanha') return daMontanha(semente, de, vistos, vez);
   if (bioma === 'colina' || bioma === 'ravina') {
     const p = lugarDoRelevo(bioma, semente, de, fora, OUTRO_LUGAR);
     return p && { bioma, x: p.x, z: p.z, mira: { x: p.x + 10 * p.olhar[0], z: p.z + 10 * p.olhar[1] }, raio: bioma === 'ravina' ? 5 : 8 };

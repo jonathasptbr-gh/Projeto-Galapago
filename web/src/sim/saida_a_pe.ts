@@ -25,8 +25,8 @@ const TEMPO_DA_PERNA = 4;
 const DT = 1 / 30;
 /** Quanto (u) uma perna tem de render para o rumo contar como aberto. */
 const RENDE = 2.5;
-/** Pernas do ensaio, no máximo: sem ter chegado longe até aí, o lugar é apertado. */
-const PERNAS = 90;
+/** Pernas do ensaio, no máximo: sem ter chegado longe até aí, o lugar é apertado. Em linha reta já vão umas 90; o dobro deixa contornar. */
+const PERNAS = 180;
 /** O chão (graus) em que ela fica de pé à vontade, a folga (u) do corpo e o passo (u) entre dois pontos experimentados. */
 const DE_PE = 25;
 const FOLGA = 0.35;

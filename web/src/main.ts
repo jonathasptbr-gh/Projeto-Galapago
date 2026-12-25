@@ -262,6 +262,7 @@ import { ModoImagem } from './estilo_imagem';
 import { ESTILO2_INICIAL, Estilo2 } from './estilo2';
 import { criarSobrevivencia } from './sobrevivencia';
 import { apagarVidaGuardada, haVidaGuardada, lerVidaGuardada, ligarSalvarVida } from './salvar_vida_view';
+import type { PosicaoSalva } from './sim/salvar_vida';
 import { criarDonoDoSave, esperarAVista, recarregarAoVoltar } from './dono_do_save';
 import { posicaoNaJanela, type VidaSalva } from './sim/salvar_vida';
 import { chaoFirmePerto } from './sim/chao_firme';
@@ -2614,9 +2615,17 @@ const procuraLugar = new ProcuraLugar<BiomaDoTeleporte, LugarDoBioma>({
   depois: (f, ms) => void setTimeout(f, ms),
   agora: () => performance.now(),
 });
+/** Onde ela estava ao tocar: é o que o save guarda durante a ida, porque o candidato ainda não foi conferido. */
+let salvaAntesDaIda: PosicaoSalva | null = null;
+const posicaoParaSalvar = (): PosicaoSalva | null => (corpo && gerente ? {
+  semente: gerente.semente, origemX: gerente.origem[0], origemZ: gerente.origem[1],
+  ...paraCena(corpo.pos), olharX: corpo.olhar.x, olharZ: corpo.olhar.y, gerador: VERSAO_GERADOR,
+} : null);
 for (const bioma of BIOMAS_DO_TELEPORTE) {
   document.getElementById(`ir_${bioma}`)?.addEventListener('click', (ev) => {
-    if (corpo && mapaJanela) procuraLugar.tocar(ev.currentTarget as HTMLElement, NOME_DO_BIOMA[bioma], bioma);
+    if (!corpo || !mapaJanela) return;
+    if (!procuraLugar.emCurso()) salvaAntesDaIda = posicaoParaSalvar();
+    procuraLugar.tocar(ev.currentTarget as HTMLElement, NOME_DO_BIOMA[bioma], bioma);
   });
 }
 
@@ -3215,7 +3224,15 @@ function pedirLugar(pedido: PedidoLugar): Promise<LugarDoBioma | null> {
   return new Promise((ok) => {
     lugaresPedidos.push({ pedido, ok });
     // Sem Worker, a conta é daqui mesmo, com a tela parada enquanto dura.
-    const aqui = (): void => { for (const p of lugaresPedidos.splice(0)) p.ok(lugarPedido(p.pedido).lugar); };
+    const aqui = (): void => { 
+      for (const p of lugaresPedidos.splice(0)) {
+        try {
+          p.ok(lugarPedido(p.pedido).lugar);
+        } catch {
+          p.ok(null);
+        }
+      }
+    };
     if (!workerDeLugar) {
       let w: Worker;
       try {
@@ -4920,10 +4937,7 @@ function iniciarSistemas(copas?: CopaParticula[]): void {
   salvarVidaAgora = ligarSalvarVida({
     sobrevivencia,
     relogioS: () => tempo?.segundos ?? null,
-    posicao: () => corpo && gerente ? {
-      semente: gerente.semente, origemX: gerente.origem[0], origemZ: gerente.origem[1],
-      ...paraCena(corpo.pos), olharX: corpo.olhar.x, olharZ: corpo.olhar.y, gerador: VERSAO_GERADOR,
-    } : null,
+    posicao: () => (procuraLugar.emCurso() ? salvaAntesDaIda : posicaoParaSalvar()),
     urlNova: () => urlDoRecomeco(location.href),
 
     perdeuPosse: () => donoDoSave.perdeu(),

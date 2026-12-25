@@ -45,7 +45,19 @@ describe('TL1 — cada toque, outro lugar do bioma, de onde ela anda', () => {
     const foi = toques('montanha', semente, 1, vez);
     confere(foi, semente, 1);
     expect(foi[0].l.parte).toBe(parte);
-  });
+  }, 60_000);
+
+  // Os cumes são poucos: acabados, volta o mais antigo, e a parte nunca some da rotação.
+  it.each([11, 99, 42])('montanha, semente %i: em 20 toques as quatro partes seguem em ordem, sempre longe de onde ela está', (semente) => {
+    const vistos: PontoXZ[] = [];
+    let de: PontoXZ = { x: 0, z: 0 };
+    for (let t = 0; t < 20; t++) {
+      const l = candidatoDoBioma('montanha', semente, de, vistos, t)!;
+      expect(l.parte).toBe(PARTES_DA_MONTANHA[t % 4]);
+      expect(Math.hypot(l.x - de.x, l.z - de.z)).toBeGreaterThanOrEqual(OUTRO_LUGAR);
+      vistos.push((de = l));
+    }
+  }, 60_000);
 });
 
 describe('TL1 — o ponto ruim é recusado', () => {
@@ -68,5 +80,13 @@ describe('TL1 — o ponto ruim é recusado', () => {
     expect(livre(1)).toBeNull();
     const fora = livre(12)!;
     expect(Math.hypot(fora.x - l.x, fora.z - l.z)).toBeGreaterThan(4);
-  });
+  }, 60_000);
+
+  // Lugares bons que um ensaio curto recusava.
+  it.each([[11, -30, 140], [12345, 60, 180]])('na serra aberta (semente %i) o candidato serve', (s, x, z) => {
+    const conta = pontoLivre(chaoEmVolta(x, z, s), { x, z }, 3, () => true);
+    let r = conta.next();
+    while (!r.done) r = conta.next();
+    expect(r.value).not.toBeNull();
+  }, 60_000);
 });

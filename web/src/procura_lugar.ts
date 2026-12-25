@@ -50,6 +50,11 @@ export class ProcuraLugar<B, L extends PontoXZ> {
     void this.tentar((this.busca = { b, nome, bioma, de: this.m.onde(), tentou: 0 }));
   }
 
+  /** Há uma ida em curso: onde ela está ainda não foi conferido. */
+  emCurso(): boolean {
+    return !!this.busca;
+  }
+
   /** Nada sendo procurado e a janela em volta dela inteira. */
   livre(): boolean {
     return !this.busca && this.m.pronta();
@@ -75,34 +80,48 @@ export class ProcuraLugar<B, L extends PontoXZ> {
     if (busca.tentou >= TENTATIVAS) return this.desistir(busca);
     const v = this.visitas.get(busca.bioma) ?? { vistos: [], vez: 0 };
     this.visitas.set(busca.bioma, v);
-    const pedir = (): Promise<L | null> => this.m.candidato(busca.bioma, busca.de, v.vistos, v.vez).catch(() => null);
+    // Dois lugares ruins seguidos da mesma parte da montanha: tenta a seguinte.
+    const vez = v.vez + Math.floor(busca.tentou / 2);
+    const pedir = (): Promise<L | null> => this.m.candidato(busca.bioma, busca.de, v.vistos, vez).catch(() => null);
+    // O Worker pode morrer calado: sem resposta no prazo, ela volta.
+    let respondeu = false;
+    this.m.depois(() => { if (!respondeu && this.busca === busca) this.desistir(busca); }, ESPERA_MS);
     let l = await pedir();
     // Já viu todos: começa outra volta.
     if (!l && v.vistos.length && this.busca === busca) {
       v.vistos.length = 0;
       l = await pedir();
     }
+    respondeu = true;
     if (this.busca !== busca) return;
     if (!l) return this.desistir(busca);
     busca.tentou++;
     this.m.cobrir(true);
     this.m.por(l);
-    this.esperar(busca, l, v, this.m.agora() + ESPERA_MS);
+    this.esperar(busca, l, v, ESPERA_MS / CONFERE_MS);
   }
 
-  private esperar(busca: Busca<B>, l: L, v: { vistos: PontoXZ[]; vez: number }, ate: number): void {
+  private esperar(busca: Busca<B>, l: L, v: { vistos: PontoXZ[]; vez: number }, restam: number): void {
     this.m.depois(() => {
       if (this.busca !== busca) return;
       if (this.m.pronta()) return this.ensaiar(busca, l, v, this.m.ponto(l));
-      if (this.m.agora() >= ate) return this.desistir(busca);
-      this.esperar(busca, l, v, ate);
+      // Conta conferências, não o relógio: com a aba escondida nada anda, e a espera não pode acabar por isso.
+      if (restam <= 1) return this.desistir(busca);
+      this.esperar(busca, l, v, restam - 1);
     }, CONFERE_MS);
   }
 
   private ensaiar(busca: Busca<B>, l: L, v: { vistos: PontoXZ[]; vez: number }, conta: Generator<void, PontoXZ | null>): void {
     const fim = this.m.agora() + FATIA_MS;
-    let r = conta.next();
-    while (!r.done && this.m.agora() < fim) r = conta.next();
+    let r: IteratorResult<void, PontoXZ | null>;
+    try {
+      r = conta.next();
+      while (!r.done && this.m.agora() < fim) r = conta.next();
+    } catch (e) {
+      // Sem isto a tela de espera não sairia nunca.
+      console.error('TELEPORTE: ensaio', e);
+      return this.desistir(busca);
+    }
     if (!r.done) {
       this.m.depois(() => { if (this.busca === busca) this.ensaiar(busca, l, v, conta); }, 0);
       return;
