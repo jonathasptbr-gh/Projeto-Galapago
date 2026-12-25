@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { VigiaGl, cronometrarGl, esvaziarGl, semChamadas } from '../src/gl_medido';
+import { nomeDoPrograma } from '../src/teste_gpu_jogo';
 
 /** Um contexto de mentira: as funções no protótipo, como no navegador, e uma já trocada no objeto (o contador de envios). */
 function contexto() {
@@ -102,6 +103,12 @@ describe('a vigia da corrida', () => {
     expect(v.quadro()).toEqual({ ms: 0, longas: [] });
     v.soltar();
     expect(Object.keys(gl)).toEqual([]);
+  });
+
+  it('o programa do GL sai com o nome do material', () => {
+    const r = (programs?: unknown[]) => ({ info: { programs } }) as unknown as Parameters<typeof nomeDoPrograma>[0];
+    expect(nomeDoPrograma(r([{ name: 'grama', program: 'G' }, { name: 'copa', program: 'C' }]), 'C')).toBe('copa');
+    expect(nomeDoPrograma(r(), 'C')).toBeUndefined();
   });
 
   it('as longas têm teto', () => {

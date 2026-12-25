@@ -186,6 +186,10 @@ describe('MAPA DE TESTES: as contas', () => {
     expect(r.engasgos).toBe(3);
     expect(r.quadros.map((e) => [e.t_ms, e.desde_troca_ms, e.troca, e.programas, e.trabalho_antes_ms])).toEqual([[40, null, 0, 0, 5], [223, 0, 0, 1, 8], [283, 60, 0, 2, 5]]);
     expect(r.quadros[0]).toMatchObject({ ms: 33.3, trabalho_ms: 6, maior: 'render', fases: { render: 4 }, envios: 3, kb: 7, buffers: 2, gl_ms: 1.2, longas: [{ nome: 'drawElements', ms: 0.6, programa: 'copa' }], faltam_chunks: 1, preparo: null });
+    // Todos contam; o detalhe para nos 60 primeiros.
+    const muitos = Array.from({ length: 300 }, (_, i) => ({ ...qs[0], ms: i % 4 ? 16 : 50 }));
+    const teto = engasgosDaCorrida(muitos, [], new Map(muitos.map((_, i) => [i, d(i)])));
+    expect([teto.engasgos, teto.quadros.length]).toEqual([75, 60]);
     // Sem troca nenhuma, e sem detalhe, o engasgo só conta.
     expect(engasgosDaCorrida(qs, [], new Map([[4, d(0)]]))).toMatchObject({ engasgos: 3, quadros: [{ desde_troca_ms: null, troca: null }] });
   });

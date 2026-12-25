@@ -262,7 +262,7 @@ describe('DS36: a corrida diz o que cada engasgo fez', () => {
   async function correr(troca: number, longo: number, cancela = Infinity) {
     const a = new Aparelho();
     let k = -1, vigias = 0, soltas = 0, zeros = 0;
-    const cargas: { nome: string; k: number }[] = [];
+    const cargas: { soltas: number; k: number }[] = [];
     const lido = await rodar(a, [], (m) => {
       if (k >= 0 && ++k === longo) a.passar(60);
       if (k === cancela) m.terminar('cancelado');
@@ -272,7 +272,7 @@ describe('DS36: a corrida diz o que cada engasgo fez', () => {
         correr: () => { k = 0; }, pular: () => {}, janela: () => (k >= troca ? '1,0' : '0,0'), posicao: () => ({ x: 0, z: 0 }),
         envios: () => ({ programas: k, envios: 7, kb: 3, buffers: 2, texturas: 1 }),
         vigiarGl: () => { vigias++; return { quadro: () => { zeros++; return { ms: k, longas: [{ nome: 'texImage2D', ms: 9 }] }; }, soltar: () => { soltas++; } }; },
-        cargaCpu: { amostra: () => { cargas.push({ nome: 'cpu', k }); return 2; } },
+        cargaCpu: { amostra: () => { cargas.push({ soltas, k }); return 2; } },
       } as unknown as Partial<ContextoMapa>,
     });
     return { c: lido.r.corrida as unknown as Record<string, never> & { quadros: Record<string, number>[]; engasgos: number; carga_cpu_jogo_ms: number[] }, vigias, soltas, zeros, cargas };
@@ -288,6 +288,8 @@ describe('DS36: a corrida diz o que cada engasgo fez', () => {
     // Uma carga fixa no meio da corrida seria ela mesma um engasgo.
     expect(cargas.filter((x) => x.k >= 0 && x.k < 40)).toEqual([]);
     expect(c.carga_cpu_jogo_ms).toEqual([2, 2]);
+    // Depois da corrida, o GL já está sem a vigia: ela pesaria no resto do mapa.
+    expect(cargas.filter((x) => x.k >= 40).map((x) => x.soltas)[0]).toBe(1);
   });
 
   it('cancelar no meio devolve o GL', async () => {
