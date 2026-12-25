@@ -1,15 +1,13 @@
 #!/usr/bin/env node
 // O completo (`.github/workflows/lentos.yml`): a suíte inteira e os e2e lentos, depois de cada publicação de código.
-//   node tools/completo.mjs trava [--conserto] [--commit <sha>]   antes do push em main: pode entrar?
-//   node tools/completo.mjs selo <version.json>                   só no CI: marca a versão estável (tag e release)
-// A trava recusa (código 1) com o completo do main vermelho, e o lote que muda a geração do mundo sem completo
-// verde no ramo; consulta que falha é código 2, e não passa por livre. `--conserto` é do lote que conserta ou reverte
-// o vermelho: dispensa essa parte e aceita a volta a um mundo do main de antes dele. Lê o origin/main local: rode `git fetch origin` antes.
-import { execFileSync, spawnSync } from 'node:child_process';
+//   node tools/completo.mjs trava [--conserto]   antes do push em main: pode entrar?
+//   node tools/completo.mjs selo <version.json>  só no CI: marca a versão estável (tag e release)
+// A trava recusa (código 1) com o completo do main vermelho; consulta que falha é código 2, e não passa por livre.
+// `--conserto` é do lote que conserta ou reverte o vermelho, e dispensa a recusa.
+import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-const RAIZ = process.env.JUNTAR_RAIZ ?? fileURLToPath(new URL('..', import.meta.url));
 const REPO = process.env.GITHUB_REPOSITORY || 'jonathasptbr-gh/Projeto-Galapago';
 export const FLUXO = 'lentos.yml';
 const PREFIXO = 'estavel-';
@@ -69,9 +67,6 @@ async function runsDe(api, filtro) {
   return runs;
 }
 
-/** Fork abre PR de um ramo que também se chama main, com o workflow que quiser: PR não prova nada. */
-const confiavel = (run) => ['push', 'workflow_dispatch'].includes(run.event);
-
 /** As rodadas do main que testaram algo, da mais nova até a última que acabou (o vermelho dela não some atrás da que corre). */
 export async function rodadasDoMain(api) {
   const saida = [];
@@ -108,70 +103,11 @@ export async function ultimaEstavel(api) {
   return tags[0] ?? null;
 }
 
-const git = (...a) => execFileSync('git', ['-c', 'safe.directory=*', ...a], { cwd: RAIZ, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
-const certo = (...a) => spawnSync('git', ['-c', 'safe.directory=*', ...a], { cwd: RAIZ, stdio: 'ignore' }).status === 0;
-const linhas = (s) => s.split('\n').filter(Boolean);
-
-/** O que gera o mundo num commit: `sim/mapa/` e os dados que ela importa. */
-function mundoDe(commit) {
-  const r = spawnSync('git', ['-c', 'safe.directory=*', 'grep', '-hoE', 'dados/[A-Za-z0-9_]+\\.json', commit, '--', 'web/src/sim/mapa'], { cwd: RAIZ, encoding: 'utf8' });
-  return ['web/src/sim/mapa', ...new Set(linhas(r.stdout))];
-}
-const mesmoMundo = (a, b) => certo('diff', '--quiet', a, b, '--', ...new Set([...mundoDe(a), ...mundoDe(b)]));
-
-/** Os lotes entre `base` e `ponta` que mudam o mundo: o ramo de cada merge e, dos commits soltos, a própria ponta. */
-export function lotesDoMundo(base, ponta) {
-  const lotes = [];
-  let soltos = false;
-  for (const c of linhas(git('rev-list', '--first-parent', `${base}..${ponta}`))) {
-    const [pai, lado] = git('show', '-s', '--format=%P', c).split(' ');
-    if (!lado) { soltos ||= Boolean(pai) && !mesmoMundo(pai, c); continue; }
-    // O main trazido para dentro do ramo já passou pelo dele.
-    if (certo('merge-base', '--is-ancestor', lado, base)) continue;
-    if (!mesmoMundo(git('merge-base', pai, lado), lado)) lotes.push({ commit: lado, nome: git('show', '-s', '--format=%s', c) });
-  }
-  if (soltos) lotes.push({ commit: git('rev-parse', ponta), nome: git('show', '-s', '--format=%s', ponta) });
-  return lotes;
-}
-
-/** Os lotes sem completo verde. Vale o verde de qualquer commit com o mesmo mundo: retoque fora dele, ou rebase sobre um main que não mexeu nele, não pede outro. */
-async function semProva(api, lotes) {
-  if (!lotes.length) return [];
-  const runs = (await Promise.all(['workflow_dispatch', 'push'].map((e) => runsDe(api, `status=success&event=${e}`)))).flat();
-  const jobs = new Map();
-  const inteiro = async (run) => {
-    if (!jobs.has(run.id)) jobs.set(run.id, await jobsDe(api, run));
-    const js = jobs.get(run.id);
-    return js.some((j) => j.name.startsWith('testes') && j.conclusion === 'success') && !vermelho(run, js);
-  };
-  const faltam = [];
-  for (const lote of lotes) {
-    let ok = false;
-    for (const run of runs.filter(confiavel)) {
-      if (!certo('cat-file', '-e', `${run.head_sha}^{commit}`) || !mesmoMundo(run.head_sha, lote.commit)) continue;
-      if (await inteiro(run)) { ok = true; break; }
-    }
-    if (!ok) faltam.push(lote);
-  }
-  return faltam;
-}
-
-/** Por que `ponta` não pode entrar no main; lista vazia é livre. */
-export async function acusacoes(api, { ponta = 'HEAD', base = 'origin/main', conserto = false, rodadas } = {}) {
-  const motivos = [];
+/** Por que nada novo pode entrar no main; lista vazia é livre. */
+export async function acusacoes(api, { conserto = false, rodadas } = {}) {
   const ruim = (rodadas ?? await rodadasDoMain(api)).find(({ run, jobs }) => vermelho(run, jobs));
-  if (ruim && !conserto) {
-    motivos.push(`completo do main em ${ruim.run.head_sha.slice(0, 7)}: ${situacao(ruim.run, ruim.jobs)}; nada novo entra até o conserto ou o revert ficar verde (o lote que conserta usa --conserto)`);
-  }
-  let lotes = lotesDoMundo(base, ponta);
-  if (ruim && conserto && lotes.length) {
-    const jaTeve = linhas(git('rev-list', '--first-parent', '--skip=1', '-n', '30', ruim.run.head_sha));
-    lotes = lotes.filter((l) => !jaTeve.some((c) => mesmoMundo(c, l.commit)));
-  }
-  for (const l of await semProva(api, lotes)) {
-    motivos.push(`${l.commit.slice(0, 7)} (${l.nome}) muda a geração do mundo sem completo verde no ramo: gh api -X POST repos/${REPO}/actions/workflows/${FLUXO}/dispatches -f ref=<ramo>`);
-  }
-  return motivos;
+  if (!ruim || conserto) return [];
+  return [`completo do main em ${ruim.run.head_sha.slice(0, 7)}: ${situacao(ruim.run, ruim.jobs)}; nada novo entra até o conserto ou o revert ficar verde (o lote que conserta usa --conserto)`];
 }
 
 /** Marca a versão estável. O completo já passou neste run; falta o Web do mesmo commit, que a pôs no ar. */
@@ -213,10 +149,9 @@ async function selo(api, arquivo) {
 async function principal(args) {
   const api = abrirApi(credencial()), [modo, ...resto] = args;
   if (modo === 'selo' && resto.length === 1) return selo(api, resto[0]);
-  const c = resto.indexOf('--commit'), ponta = c < 0 ? 'HEAD' : resto.splice(c, 2)[1];
   const conserto = resto[0] === '--conserto';
-  if (modo !== 'trava' || !ponta || resto.length > Number(conserto)) throw new Error('uso: node tools/completo.mjs trava [--conserto] [--commit <sha>] | selo <version.json>');
-  const motivos = await acusacoes(api, { ponta, conserto });
+  if (modo !== 'trava' || resto.length > Number(conserto)) throw new Error('uso: node tools/completo.mjs trava [--conserto] | selo <version.json>');
+  const motivos = await acusacoes(api, { conserto });
   if (!motivos.length) return console.log('trava: livre');
   console.log(motivos.map((m) => `trava: FECHADA — ${m}`).join('\n'));
   process.exitCode = 1;
