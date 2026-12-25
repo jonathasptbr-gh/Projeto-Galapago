@@ -1047,7 +1047,7 @@ ${GLSL_ESPELHO}
 #ifdef R48
   // Em volta da pedra da corredeira a água encosta nela: quem corta é a própria pedra, não a linha d'água da grade.
   r48Margem = vMargemAgua;
-  for (int k = 0; k < 6; k++) r48Margem = max(r48Margem, 0.9 * step(distance(vAguaXZ, uR48Pedra[k].xy), uR48Pedra[k].z * 2.3));
+  for (int k = 0; k < 6; k++) r48Margem = max(r48Margem, 0.9 - 1.2 * smoothstep(1.3, 2.1, distance(vAguaXZ, uR48Pedra[k].xy) / uR48Pedra[k].z));
 #endif
 #ifdef AGUA_SO_RAIO
   if (!aguaAparece()) discard;

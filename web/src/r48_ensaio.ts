@@ -25,7 +25,7 @@ function fiosDaVersao(versao: string, w: number, alto: number): Fio[] {
   if (versao === 'B') return [
     { a: -1.25, meia0: 0.62, meia1: 0.7, desvio: 0.1, v0: 1.2, camada: 0, volume: 0.8 },
     { a: 0.62, meia0: 0.72, meia1: 0.85, desvio: 0.1, v0: 1.2, camada: 0, volume: 0.8 },
-    { a: -0.42, meia0: 0.16, meia1: 0.24, desvio: -0.08, v0: 1.35, camada: 0, volume: 0.4 },
+    { a: -0.4, meia0: 0.31, meia1: 0.4, desvio: -0.1, v0: 1.35, camada: 0, volume: 0.6 },
   ];
   if (versao === 'C') return [
     { a: 0, meia0: 0.72, meia1: 0.95, desvio: 0, v0: 1.9, camada: 0, volume: 1 },
@@ -146,8 +146,8 @@ const COR_CORTINA = `
     if (veu > 1.5) {
       // A soleira: a mesma água de cima, com riscos, que emenda nela sem borda e se rasga na quina.
       float risco = smoothstep(0.60, 0.74, h);
-      diffuseColor.rgb = mix(uR48Rasa * vec3(0.80, 0.90, 0.92), vec3(0.95), risco * 0.55);
-      a = max(0.9, risco) * smoothstep(-1.57, -1.05, vDado.y) * smoothstep(0.02, 0.22, vDado.z) * (1.0 - smoothstep(-0.32, -0.02, vDado.y + 0.45 * (0.5 - h)));
+      diffuseColor.rgb = mix(uR48Rasa * vec3(0.80, 0.90, 0.92), vec3(0.95), risco * mix(0.35, 0.85, smoothstep(-1.0, -0.2, vDado.y)));
+      a = max(0.9, risco) * smoothstep(-1.57, -1.05, vDado.y) * smoothstep(0.02, 0.22, vDado.z) * (1.0 - smoothstep(-0.42, 0.0, vDado.y + 1.1 * (0.5 - h)));
     } else {
       a = mix(a, fora * 0.85, veu);
       diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.98), veu * 0.7);
@@ -187,7 +187,7 @@ const COR_ESPUMA = `
     float luz = clamp(0.62 + 0.42 * vR48Dobra.x - 0.10 * vR48Dobra.y, 0.0, 1.0);
     float claro = smoothstep(0.34, 0.80, v) * (0.40 + 0.60 * luz);
     diffuseColor.rgb = mix(vec3(0.20, 0.36, 0.43), vec3(0.88, 0.92, 0.94), clamp(claro * 1.1, 0.0, 1.0));
-    float a = smoothstep(0.04, 0.5, vDado.w * 1.5 + (v - 0.62) * 1.1);
+    float a = smoothstep(0.06, 0.42, vDado.w * 1.35 + (v - 0.66) * 2.0);
     if (a < 0.02) discard;
     diffuseColor.a = a;
   }`;
@@ -240,7 +240,7 @@ export class AguaBrava {
             y += vy * dt;
             noAr += dt;
             if (y < pedra + 0.07 && pedra > baixo + 0.2) {
-              if (noAr > 0.3) batidas.push({ ao, lado: la, meia: f.meia0, y: pedra, forca: 0.45 });
+              if (noAr > 0.6) batidas.push({ ao, lado: la, meia: f.meia0, y: pedra, forca: 0.38 });
               y = pedra + 0.07; vy = 0; vx = 1.0; noAr = 0; emCima = 1; tocou = true;
             }
           }
@@ -258,7 +258,7 @@ export class AguaBrava {
         if (!f.camada) batidas.push({ ao: (u.x - bx) * dx + (u.z - bz) * dz, lado: a0 + f.desvio, meia: f.meia1, y: baixo, forca: versao === 'B' ? (tocou ? 0.62 : 0.5) * (0.55 + f.meia0 * 0.6) : versao === 'C' ? 0.82 : maior });
       }
       for (const b of batidas) {
-        const noPoco = b.y === baixo, h = 0.95 * b.forca * VOLUME, meia = b.meia + (noPoco ? 0.55 : 0.1) * Math.max(0.5, b.forca), fora = (noPoco ? 1.55 : 0.5) * (0.45 + 0.55 * b.forca), tras = 0.8 * (0.4 + 0.6 * b.forca);
+        const noPoco = b.y === baixo, h = (noPoco ? 0.95 : 0.6) * b.forca * VOLUME, meia = b.meia + (noPoco ? 0.55 : 0.1) * Math.max(0.5, b.forca), fora = (noPoco ? 1.55 : 0.75) * (0.45 + 0.55 * b.forca), tras = 0.8 * (0.4 + 0.6 * b.forca);
         // O monte de espuma: mais alto onde a água bate, morrendo no poço.
         const nI = Math.max(8, Math.round(meia * 18)), nJ = 22, de = espuma.pos.length / 3, sa = acaso() * 40;
         // O fio fino só respinga: sem monte.

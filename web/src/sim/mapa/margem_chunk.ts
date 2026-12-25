@@ -411,7 +411,7 @@ export function laminaDoCampo(
     // R48 (ensaio): na borda a prumo a lâmina se parte; quem cai é a cortina (`r48_ensaio`).
     if (R48) {
       const ys = [a, b, s, d].filter((i) => comNivel[i]).map((i) => pos[i * 3 + 1]);
-      if (Math.max(...ys) - Math.min(...ys) > 0.3) continue;
+      if (Math.max(...ys) - Math.min(...ys) > (Math.hypot(pos[a * 3] + 886, pos[a * 3 + 2] + 177) < 6 ? 0.3 : 0.6)) continue;
     }
     if ((molhado[a] || molhado[d] || molhado[b]) && (alfa[a] + alfa[d] + alfa[b] > 0)) indices.push(a, d, b);
     if ((molhado[a] || molhado[s] || molhado[d]) && (alfa[a] + alfa[s] + alfa[d] > 0)) indices.push(a, s, d);
