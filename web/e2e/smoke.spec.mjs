@@ -168,7 +168,9 @@ test('opções abrem pela HUD real', async ({ page }) => {
   await expect(page.locator('#configPanel')).toBeVisible();
   // Categorias recolhidas por padrão; a versão aparece sem abrir nada.
   await expect(page.locator('#configPanel details.grupo[open]')).toHaveCount(0);
-  await expect(page.locator('#versaoInfo')).toHaveText(/^VERSÃO 0\.\d+\.\d+$/);
+  const { versao, estavel } = await (await page.request.get('/version.json')).json();
+  expect(versao).toMatch(/^0\.\d+\.\d+$/);
+  await expect(page.locator('#versaoInfo')).toHaveText(`VERSÃO ${versao}${estavel ? ` · ÚLTIMA ESTÁVEL ${estavel}` : ''}`);
   await expect(page.locator('#habFogo')).toBeHidden();
   for (const grupo of ['CONTROLE E CÂMERA', 'TEMPO E CLIMA', 'MUNDO E SAVE', 'MEDIÇÃO E TESTES']) {
     await page.locator('#configPanel summary', { hasText: grupo }).click();

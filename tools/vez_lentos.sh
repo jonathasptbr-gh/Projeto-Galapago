@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# A rodada dos e2e lentos deste commit corre? Imprime roda, docs ou cede.
+# A rodada do completo (lentos.yml) deste commit corre? Imprime roda, docs ou cede.
 # Uso: tools/vez_lentos.sh <antes> <commit> <ponta do ramo>
 #   docs  o push só mudou documentação (so_docs.sh)
 #   cede  o ramo já tem código mais novo, e a rodada dele cobre este commit

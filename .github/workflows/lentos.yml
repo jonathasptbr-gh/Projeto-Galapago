@@ -101,7 +101,7 @@ jobs:
   # e os e2e acima verdes (o `needs` pula o resto). Não instala pacote nem roda ação de terceiros.
   estavel:
     needs: [build, testes, e2e]
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
     name: versão estável
     runs-on: ubuntu-24.04
     timeout-minutes: 20

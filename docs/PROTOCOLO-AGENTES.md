@@ -32,7 +32,7 @@ O [contrato](../AGENTS.md) diz o que vale; aqui fica o como.
 | o teste percebe o erro? | `node tools/quebra.mjs`; em correção de bug, `--desfaz` ([guia web](guias/web.md#testes-que-provam)) |
 | tipos (em `web/`) | `pnpm exec tsc --noEmit` |
 | fechamento de código | `tools/testes.sh enxuto`, o que segura a publicação; sem argumento, a suíte inteira |
-| geração do mundo (`web/src/sim/mapa/` e os dados que ela importa), ou dúvida | o completo no ramo: `gh api -X POST repos/{owner}/{repo}/actions/workflows/lentos.yml/dispatches -f ref=<ramo>` |
+| geração do mundo (`web/src/sim/mapa/` e os dados que ela importa direto), ou dúvida | o completo no ramo: `gh api -X POST repos/{owner}/{repo}/actions/workflows/lentos.yml/dispatches -f ref=<ramo>` |
 | pode ir ao `main`? | `node tools/completo.mjs trava` (§Publicar) |
 | e2e local (nuvem) | `pnpm exec playwright test e2e/<spec>` em `web/`: só os specs do que mudou |
 | tempo da simulação; custo nos piores lugares | `tools/bench.sh` (no CI, aviso que não bloqueia); `node bench/piores_lugares.mjs comparar` em `web/` ([guia](guias/medicao.md#trocar-uma-estação)) |

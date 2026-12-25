@@ -77,6 +77,16 @@ test('a trava fecha com o completo do main vermelho, até um verde mais novo; a 
     const fork = await trava(main([1, 'success', 'pull_request'], [2, 'failure']));
     assert.equal(fork.status, 1, 'o verde de um PR de fork, de ramo também chamado main, não abre');
     assert.equal((await trava({})).status, 2, 'API muda não passa por livre');
+    assert.equal((await trava({ [RUNS]: {} })).status, 2, 'resposta sem a lista também não');
+    // Uma página inteira de pushes só de documentação na frente do vermelho.
+    const docs = Array.from({ length: 100 }, () => run(3, base, 'success'));
+    const paginas = { ...main(), [RUNS]: (url) => ({ workflow_runs: url.includes('page=1&') ? docs : [run(2, base, 'failure')] }) };
+    assert.equal((await trava(paginas)).status, 1, 'o vermelho na segunda página');
+    // Repetir o run vermelho não abre a trava enquanto ele corre.
+    const repetido = { ...main(), [RUNS]: { workflow_runs: [{ ...run(4, base, null), run_attempt: 2 }, run(1, base, 'success')] }, 'actions/runs/4/attempts/1/jobs': RUBRO };
+    assert.match((await trava(repetido)).saida, /FECHADA .*VERMELHO \(testes \(1\)\) · ainda correndo/);
+    const semSelo = { ...main([6, 'failure']), 'actions/runs/6/jobs': { jobs: [...VERDE.jobs, job('versão estável', 'failure')] } };
+    assert.equal((await trava(semSelo)).status, 0, 'só o selo falhou: os testes estão verdes');
     assert.equal((await trava(main([1, 'success']), '--qualquer')).status, 2);
   });
 });
@@ -115,6 +125,13 @@ test('o lote que muda a geração do mundo pede completo verde no ramo, e só el
     assert.doesNotMatch(r.saida, /Lote lote/);
     verdes = [run(1, mundo, 'success'), run(1, outro, 'success')];
     assert.equal((await trava(rotas)).status, 0);
+
+    // Publicado e revertido: o conserto volta a um mundo que o main já teve, sem esperar outro completo.
+    verdes = [];
+    git('update-ref', 'refs/remotes/origin/main', 'conjunto');
+    git('revert', '--no-edit', '-m', '1', 'conjunto');
+    assert.equal((await trava(rotas)).status, 1);
+    assert.equal((await trava(rotas, '--conserto')).status, 0);
   });
 });
 
@@ -122,11 +139,11 @@ test('o selo só sai no main, do build deste commit, com o Web verde, e uma vez 
   const sha = 'a'.repeat(40), pasta = fs.mkdtempSync(path.join(os.tmpdir(), 'selo-')), arquivo = path.join(pasta, 'version.json');
   const env = { GITHUB_SHA: sha, GITHUB_REF: 'refs/heads/main', GITHUB_EVENT_NAME: 'push', GITHUB_RUN_ID: '9' };
   const selo = (rotas, mais = {}) => roda({ releases: {}, ...rotas }, ['selo', arquivo], { ...env, ...mais });
-  const web = (conclusion) => ({ [WEB]: { workflow_runs: [{ status: conclusion ? 'completed' : 'in_progress', conclusion }] } });
+  const web = (conclusion) => ({ [WEB]: { workflow_runs: [{ id: 7, status: conclusion ? 'completed' : 'in_progress', conclusion }] }, 'actions/runs/7/jobs': { jobs: [job('publicar', 'success')] } });
   try {
     fs.writeFileSync(arquivo, JSON.stringify({ versao: '0.1.9', sha }));
     let n = 0;
-    const ok = await selo({ [WEB]: () => web(++n < 3 ? null : 'success')[WEB] });
+    const ok = await selo({ ...web('success'), [WEB]: () => web(++n < 3 ? null : 'success')[WEB] });
     assert.equal(ok.status, 0, ok.saida);
     assert.equal(ok.escritos.length, 1);
     assert.equal(ok.escritos[0][0], 'releases');
@@ -136,6 +153,8 @@ test('o selo só sai no main, do build deste commit, com o Web verde, e uma vez 
     await nada(await selo({ ...web('success'), 'git/ref/tags/estavel-0.1.9': { ref: 'x' } }), 0);
     await nada(await selo({ [WEB]: { workflow_runs: [] } }), 0);
     await nada(await selo(web('failure')), 2);
+    await nada(await selo({ ...web('success'), 'actions/runs/7/jobs': { jobs: [job('publicar', 'skipped')] } }), 2);
+    await nada(await selo(web('success'), { GITHUB_EVENT_NAME: 'workflow_dispatch' }), 2);
     await nada(await selo(web(null)), 2);
     await nada(await selo(web('success'), { GITHUB_REF: 'refs/heads/claude/x' }), 2);
     await nada(await selo(web('success'), { GITHUB_EVENT_NAME: 'pull_request' }), 2);
@@ -163,6 +182,6 @@ test('os workflows: o completo roda a suíte inteira, e a escrita fica num job s
     for (const [nome, j] of Object.entries(jobs(texto))) for (const [, p] of j.matchAll(/^ +([a-z-]+): write$/gm)) escrita.push(`${f} ${nome} ${p}`);
   }
   assert.deepEqual(escrita.sort(), ['lentos.yml estavel contents', 'web.yml publicar id-token', 'web.yml publicar pages']);
-  assert.match(completo.estavel, /needs: \[build, testes, e2e\]\n {4}if: github\.ref == 'refs\/heads\/main' && github\.event_name != 'pull_request'\n/);
+  assert.match(completo.estavel, /needs: \[build, testes, e2e\]\n {4}if: github\.ref == 'refs\/heads\/main' && github\.event_name == 'push'\n {4}name: versão estável\n/);
   assert.match(web.publicar, /\n {4}if: github\.ref == 'refs\/heads\/main' && github\.event_name != 'pull_request'\n/);
 });

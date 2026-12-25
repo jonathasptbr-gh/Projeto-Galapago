@@ -4,7 +4,7 @@
 //   node tools/completo.mjs selo <version.json>                   só no CI: marca a versão estável (tag e release)
 // A trava recusa (código 1) com o completo do main vermelho, e o lote que muda a geração do mundo sem completo
 // verde no ramo; consulta que falha é código 2, e não passa por livre. `--conserto` é do lote que conserta ou reverte
-// o vermelho: dispensa só essa parte. Lê o origin/main local: rode `git fetch origin` antes.
+// o vermelho: dispensa essa parte e aceita a volta a um mundo que o main já teve. Lê o origin/main local: rode `git fetch origin` antes.
 import { execFileSync, spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -47,7 +47,10 @@ export const jobsDe = async (api, run) => (await api(`actions/runs/${run.id}/job
 const falhos = (jobs) => jobs.filter((j) => RUIM.includes(j.conclusion));
 /** A rodada que cedeu a vez, ou de um push só de documentação, sai verde sem ter testado nada. */
 const rodou = (jobs) => jobs.some((j) => /^(testes|e2e)/.test(j.name) && j.conclusion !== 'skipped');
-const vermelho = (run, jobs) => falhos(jobs).length > 0 || RUIM.includes(run.conclusion);
+const SELO = 'versão estável';
+const soFaltouSelo = (run, jobs) => run.status === 'completed' && falhos(jobs).length > 0 && falhos(jobs).every((j) => j.name === SELO);
+/** O selo que não saiu não é teste vermelho: a versão seguinte ganha o dela. */
+const vermelho = (run, jobs) => !soFaltouSelo(run, jobs) && (falhos(jobs).length > 0 || RUIM.includes(run.conclusion));
 
 /** Vermelho vem primeiro, mesmo com o resto ainda correndo. */
 export function situacao(run, jobs) {
@@ -56,7 +59,14 @@ export function situacao(run, jobs) {
   if (vermelho(run, jobs)) return `VERMELHO (${nomes.join(', ') || run.conclusion})${corre}`;
   if (corre) return jobs.some((j) => j.status !== 'queued') ? 'correndo' : 'na fila';
   if (ehCompleto(run) && !rodou(jobs)) return 'não rodou (só documentação, ou cedeu a vez a um commit mais novo)';
-  return 'verde';
+  return soFaltouSelo(run, jobs) ? `verde, sem o selo (o job "${SELO}" falhou)` : 'verde';
+}
+
+/** Uma página de runs do completo. Resposta sem a lista é falha, não "nenhum". */
+async function runsDe(api, filtro) {
+  const { workflow_runs: runs } = await api(`actions/workflows/${FLUXO}/runs?${filtro}&per_page=100`);
+  if (!Array.isArray(runs)) throw new Error('a API não devolveu os runs do completo');
+  return runs;
 }
 
 /** Fork abre PR de um ramo que também se chama main, com o workflow que quiser: PR não prova nada. */
@@ -64,15 +74,24 @@ const confiavel = (run) => ['push', 'workflow_dispatch'].includes(run.event);
 
 /** As rodadas do main que testaram algo, da mais nova até a última que acabou (o vermelho dela não some atrás da que corre). */
 export async function rodadasDoMain(api) {
-  const { workflow_runs: runs = [] } = await api(`actions/workflows/${FLUXO}/runs?branch=main&per_page=30`);
   const saida = [];
-  for (const run of runs.filter(confiavel)) {
-    const jobs = await jobsDe(api, run);
-    if (run.status === 'completed' && !rodou(jobs) && !vermelho(run, jobs)) continue;
-    saida.push({ run, jobs });
-    if (run.status === 'completed') break;
+  // Push só de documentação também abre run, que não testa nada: dezenas deles podem vir na frente do vermelho.
+  for (let pagina = 1; pagina <= 5; pagina++) {
+    const runs = await runsDe(api, `branch=main&event=push&page=${pagina}`);
+    for (const run of runs.filter((r) => r.event === 'push')) {
+      const jobs = await jobsDe(api, run);
+      if (run.status === 'completed' && !rodou(jobs) && !vermelho(run, jobs)) continue;
+      // Repetir o run não apaga o vermelho: ele vale até a nova tentativa acabar.
+      if (run.status !== 'completed' && run.run_attempt > 1) {
+        const antes = (await api(`actions/runs/${run.id}/attempts/${run.run_attempt - 1}/jobs?per_page=100`)).jobs ?? [];
+        jobs.push(...falhos(antes).filter((j) => j.name !== SELO));
+      }
+      saida.push({ run, jobs });
+      if (run.status === 'completed') return saida;
+    }
+    if (runs.length < 100) return saida;
   }
-  return saida;
+  throw new Error('nenhuma rodada do completo nos últimos 500 pushes');
 }
 
 const numeros = (v) => v.split('.').map(Number);
@@ -111,10 +130,10 @@ export function lotesDoMundo(base, ponta) {
   return lotes;
 }
 
-/** Os lotes sem completo verde. Vale o verde de qualquer commit com o mesmo mundo: rebase e retoque fora dele não pedem outro. */
+/** Os lotes sem completo verde. Vale o verde de qualquer commit com o mesmo mundo: retoque fora dele, ou rebase sobre um main que não mexeu nele, não pede outro. */
 async function semProva(api, lotes) {
   if (!lotes.length) return [];
-  const { workflow_runs: runs = [] } = await api(`actions/workflows/${FLUXO}/runs?status=success&per_page=100`);
+  const runs = (await Promise.all(['workflow_dispatch', 'push'].map((e) => runsDe(api, `status=success&event=${e}`)))).flat();
   const jobs = new Map();
   const inteiro = async (run) => {
     if (!jobs.has(run.id)) jobs.set(run.id, await jobsDe(api, run));
@@ -140,7 +159,12 @@ export async function acusacoes(api, { ponta = 'HEAD', base = 'origin/main', con
     const ruim = (rodadas ?? await rodadasDoMain(api)).find(({ run, jobs }) => vermelho(run, jobs));
     if (ruim) motivos.push(`completo do main em ${ruim.run.head_sha.slice(0, 7)}: ${situacao(ruim.run, ruim.jobs)}; nada novo entra até o conserto ou o revert ficar verde (o lote que conserta usa --conserto)`);
   }
-  for (const l of await semProva(api, lotesDoMundo(base, ponta))) {
+  let lotes = lotesDoMundo(base, ponta);
+  if (conserto && lotes.length) {
+    const jaTeve = linhas(git('rev-list', '--first-parent', '-n', '30', base));
+    lotes = lotes.filter((l) => !jaTeve.some((c) => mesmoMundo(c, l.commit)));
+  }
+  for (const l of await semProva(api, lotes)) {
     motivos.push(`${l.commit.slice(0, 7)} (${l.nome}) muda a geração do mundo sem completo verde no ramo: gh api -X POST repos/${REPO}/actions/workflows/${FLUXO}/dispatches -f ref=<ramo>`);
   }
   return motivos;
@@ -149,13 +173,17 @@ export async function acusacoes(api, { ponta = 'HEAD', base = 'origin/main', con
 /** Marca a versão estável. O completo já passou neste run; falta o Web do mesmo commit, que a pôs no ar. */
 async function selo(api, arquivo) {
   const { GITHUB_SHA: SHA, GITHUB_REF: REF, GITHUB_EVENT_NAME: EVENTO, GITHUB_RUN_ID: RUN } = process.env;
-  if (REF !== 'refs/heads/main' || !confiavel({ event: EVENTO })) throw new Error(`o selo só sai do main (veio ${REF}, ${EVENTO})`);
+  if (REF !== 'refs/heads/main' || EVENTO !== 'push') throw new Error(`o selo só sai do main (veio ${REF}, ${EVENTO})`);
   const { versao, sha } = JSON.parse(readFileSync(arquivo, 'utf8'));
   if (!/^0\.\d+\.\d+$/.test(versao) || sha !== SHA) throw new Error(`build que não é deste commit: ${versao}, ${sha}`);
   const pausa = Number(process.env.SELO_ESPERA_MS ?? 20_000);
   for (let i = 1; ; i++) {
     const { workflow_runs: runs = [] } = await api(`actions/workflows/web.yml/runs?head_sha=${SHA}&branch=main&event=push&per_page=1`);
-    if (runs[0]?.conclusion === 'success') break;
+    if (runs[0]?.conclusion === 'success') {
+      // Verde sem o job `publicar` é push só de documentação.
+      if ((await jobsDe(api, runs[0])).some((j) => j.name === 'publicar' && j.conclusion === 'success')) break;
+      throw new Error('o Web deste commit não publicou');
+    }
     if (runs[0]?.status === 'completed') throw new Error(`o Web deste commit não está verde (${runs[0].conclusion}): conserte ou repita o Web, e depois este job`);
     // O Web não dispara em todo arquivo (`paths`): sem run, nada foi ao ar.
     if (!runs[0] && i >= 3) { console.log(`::notice::${SHA} não passou pelo Web; sem selo`); return; }
