@@ -1,6 +1,6 @@
 /**
- * AC20 — censo de visibilidade ("quem não é visto, não é lembrado";
- * `docs/estudos/visibilidade`). Só medição: nada aqui roda no jogo, só quem
+ * AC20 — censo de visibilidade ("quem não é visto, não é lembrado").
+ * Só medição: nada aqui roda no jogo, só quem
  * chama (`__GALAPAGO__.visibilidade`, a ferramenta `bench/visibilidade_censo.mjs`).
  *
  * Três contas, no quadro parado, sem mexer em programa nenhum (só estado de

@@ -81,4 +81,4 @@ Não há histórico, diário, relatório nem fila de resíduos: o git guarda. Bu
 
 #### Estudos abertos
 
-- [Visibilidade](docs/estudos/visibilidade/README.md) (≤120), [reflexo na água](docs/estudos/reflexo-agua/README.md) (≤120), [biomas que faltam](docs/estudos/liberdade-biomas/README.md) (≤220).
+- [Reflexo na água](docs/estudos/reflexo-agua/README.md) (≤120), [biomas que faltam](docs/estudos/liberdade-biomas/README.md) (≤220).

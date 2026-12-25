@@ -67,5 +67,6 @@ Cada linha já tem o seu item no [roadmap](../ROADMAP.md) (coluna *item*), que d
 | DS22 | OT | **rocha nova da montanha, resto**: a janela fria no cume ainda leva ~2,5 s em Node; a meta era ~2. Sobram o nível da água na grade de 0,4 (`tapaAgua`), os lugares do rio (`lugaresDoRio`) e os encostados das casas da margem, sem função dominante | desempenho |
 | DS23 | OT | **quadro da troca, resto**: o declive de cada chunk novo (`sombra_chao`, ~0,2 ms em 5 a 9): levar ao Worker. As bacias do boot. A beira do maciço, que traça os caminhos no quadro (~0,8 s) se as formas não chegaram | desempenho |
 | DS25 | OT | **chão**: o que pesa no chão de pedras e na noite de vagalumes; no alto da montanha, a parte da rocha não mostrou custo. Em andamento (`claude/ds25-chao`) | desempenho |
+| DS27 | OT | **menos processador ao desenhar**: matrizes, cortes e, depois, a lista da sombra | desempenho |
 | DS21 | OT | **abertura, o que falta**: a tarefa de ~2 s depois da espera do Worker (sistemas e desenho de aquecimento); compilar os programas durante a espera e repartir o resto. Na 1ª visita a um lugar, a espera é a grama no Worker | boot |
 | DS14 | 22 | ritmo do quadro: o Chrome do Android para em 60 Hz e talvez suba a 120 com o dedo na tela; medir com e sem toque e decidir se trava em 60. `depth: false` no canvas pouparia só memória | desempenho, item 22 |
