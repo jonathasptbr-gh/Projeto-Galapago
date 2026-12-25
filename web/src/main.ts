@@ -30,6 +30,7 @@ import { refletirCorpo } from './agua_reflexo_corpo';
 import { criarSilhueta, type SilhuetaDoLobo } from './silhueta_lobo';
 import { Particulas, type ModoParticulas } from './particulas_view';
 import { RespingosAguaView } from './agua_respingos_view';
+import { RespingosChuvaView } from './agua_respingos_chuva_view';
 import { VentoVisivelView } from './vento_visivel_view';
 import { ArVentoView, paletaLinear } from './ar_vento_view';
 import { FOLHA, GRAMA, lugarDaPeca } from './sim/ar_vento';
@@ -38,6 +39,7 @@ import { indicePesoJanela } from './sim/mapa/janela';
 import { NuvemCrateraView } from './nuvem_cratera_view';
 import { nivelContatoRespingo, type ContatoRespingo } from './sim/agua_respingos';
 import { fluxoVisualGrade } from './sim/agua_poca';
+import { espelho } from './agua_espelho';
 import {
   atualizarFluidezAgua, atualizarLuzDaAgua, configurarQualidadeAgua, criarPocas, ligarFundoAgua,
   definirPesoCheia, obstaculosDoPerfilAgua, regiaoDaCamera, type FluidezQuadro,
@@ -337,7 +339,9 @@ const scene = new THREE.Scene();
 // L1.2: a cena nunca se move (o GL1 só mexe na câmera).
 congelarFixo(scene);
 const pocas = criarPocas(scene);
+let malhaDasPocas: THREE.Mesh | null = null;
 const respingosAgua = new RespingosAguaView(scene);
+const respingosChuva = new RespingosChuvaView(scene);
 /** AC12: o vento visível (poeira e gotículas) no sopro e nas rajadas fortes. */
 const ventoVisivel = new VentoVisivelView(scene);
 /** R22: o vapor do vento e a folha e a grama que ele leva. */
@@ -4536,6 +4540,12 @@ function loop(now: number): void {
   if (agua && mapaJanela) {
     pocas.atualizar(agua, mapaJanela, pausa ? 0 : dt,
       regiaoDaCamera(rig.camera, rig.focus.y, mapaJanela.origem, agua.largura, agua.altura, agua.sobeCheia > 0), bocasPerto);
+    respingosChuva.atualizar(cenaJanela && {
+      chuva: climaAgora?.chuva ?? 0, tempo: time, camera: rig.camera, foco: rig.focus, chunks: cenaJanela.grupoChunks,
+      janela: { origem: mapaJanela.origem, largura: agua.largura, altura: agua.altura },
+      grade: malhaDasPocas ??= scene.getObjectByName('pocas_relevo') as THREE.Mesh,
+      escala: PERFIS[qualidade].fluidezAgua.aneisChuva / 2, alturaPixels: pipeline.getSize().h, luz: ceu?.luzGotas ?? world!.hemi.color,
+    });
   }
   // DS10: a poça desenhada chega à textura que a grama lê.
   pintarPocaNaGrama(agua, mapaJanela?.origem ?? [0, 0], pocas.profundidadeDesenhada(), pocas.versaoDesenhada());
@@ -5123,6 +5133,8 @@ function iniciarSistemas(copas?: CopaParticula[]): void {
     mediump: { emulacao: EMULACAO_MEDIUMP, ultimo: ULTIMO_MEDIUMP },
     // TESTE DE GPU: `iniciar(opcoes)`, `teste.estado`, `paraRegistro()`, `desenharParado()`.
     testeGpu,
+    // O espelho de plantas que as etapas `agua-espelho*` ligam: o que reflete e o gasto.
+    aguaEspelho: espelho,
     // AC20: o censo de visibilidade (só medição, `bench/visibilidade_censo.mjs`).
     visibilidade: (() => {
       const ctx: ContextoCenso = {

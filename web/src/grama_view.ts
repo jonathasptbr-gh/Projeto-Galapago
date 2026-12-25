@@ -651,7 +651,7 @@ export const BOIA_VIES = 0.15;
 export const ALFA_BOIA = 0.25;
 
 /** B2: liga o `BOIA_VIES` nos cartões planos que boiam (não na copa do arbusto); B6: tira o reflexo deles. */
-function comBoiaSobreALamina(mat: THREE.Material): void {
+export function comBoiaSobreALamina(mat: THREE.Material): void {
   encadearRemendo(mat, 'boia', (shader) => remendar(shader, {
     verticeDecl: 'varying float vBeiraBoia;\n',
     vertice: [['#include <project_vertex>', `#include <project_vertex>

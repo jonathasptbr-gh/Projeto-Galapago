@@ -208,8 +208,8 @@ export const PARTE_DE: Readonly<Record<string, string>> = {
   'vis-grama-recorte': 'grama', 'vis-sombra-sem-plantas': 'sombra',
   formacoes: 'rochas', 'sub-bosque-fl1': 'plantas', 'copas-fora-da-sombra': 'copas',
 };
-/** Etapas que não tiram um pedaço da cena (trocam a câmera): fora da mesma lista. */
-export const SO_COMPARA: ReadonlySet<string> = new Set(['zoom-perto', 'camera-proxima']);
+/** Etapas que não tiram um pedaço da cena (trocam a câmera ou o reflexo): fora da mesma lista. */
+export const SO_COMPARA: ReadonlySet<string> = new Set(['zoom-perto', 'camera-proxima', 'agua-espelho', 'agua-espelho-refeito']);
 
 export interface EtapaMedida { id: string; rotulo: string; dif_ms: number; pct: number; faixa_ms?: [number, number] }
 export interface CustoMedido { id: string; rotulo: string; ms: number; pct: number; estacao: string;

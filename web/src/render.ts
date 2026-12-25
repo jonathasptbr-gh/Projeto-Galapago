@@ -853,6 +853,9 @@ ${GLSL_NITIDEZ}
    */
   readonly cenaPorCima = new THREE.Scene();
 
+  /** Só na medição: um desenho a mais antes da cena (as etapas `agua-espelho*` do TESTE DE GPU). */
+  antesDaCena: ((cena: THREE.Scene, camera: THREE.Camera, w: number, h: number) => void) | null = null;
+
   render(scene: THREE.Scene, camera: THREE.Camera): void {
     this.medida?.abrir();
     const c = this.cronometro;
@@ -861,6 +864,7 @@ ${GLSL_NITIDEZ}
     this.fundoAgua.copiado = false;
     // AC8: opacos sem `discard` antes dos recortados, dentro de cada `renderOrder`.
     this.ordemOpacos(scene);
+    this.antesDaCena?.(scene, camera, this.target.width, this.target.height);
     this.renderer.setRenderTarget(this.target);
     // L1.8: o fundo da cena (`Color`) e o `autoClear` limpam o alvo, depois
     // do passe de sombra e com as máscaras religadas (sem `clear()` a mais).
