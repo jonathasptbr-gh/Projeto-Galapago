@@ -212,9 +212,14 @@ describe('DS7: o passe do reflexo do animal no quadro', () => {
     expect(luzAgua.uAguaCorpoCaixa).toBe(corpoRefletido.uAguaCorpoCaixa);
   });
 
-  it('só a lâmina sem raio traz a leitura do animal', () => {
-    const tem = (m: THREE.Material): boolean => new RegExp('^#define AGUA_SEM_RAIO', 'm').test(compilar(m).fragmentShader);
-    expect([tem(materialAguaRasa()), tem(materialAguaRasa(undefined, { fixa: true }))]).toEqual([true, false]);
+  it('a lâmina das poças lê o animal, e não anda o raio; a de rios e lagos, o contrário', () => {
+    const reflexo = (m: THREE.Material): string => {
+      const f = compilar(m).fragmentShader, i = f.indexOf('vec3 refletido ='), poca = f.indexOf('#ifdef BEIRA_POCA', i), senao = f.indexOf('#else', poca);
+      return 'BEIRA_POCA' in m.defines! ? f.slice(poca, senao) : f.slice(senao, f.indexOf('#endif', senao));
+    };
+    expect(reflexo(materialAguaRasa())).toContain('aguaCorpoRefletido(vAguaMundo, dirRef)');
+    expect(reflexo(materialAguaRasa())).not.toContain('aguaReflexoTela');
+    expect(reflexo(materialAguaRasa(undefined, { fixa: true }))).toContain('if (uAguaRefPassos > 0.5 && aguaCobertura > 0.0) {\n      vec4 cena = aguaReflexoTela(vAguaMundo, dirRef);');
   });
 
   it('há água ao pé dele só com poça ao alcance, ou na cheia', () => {

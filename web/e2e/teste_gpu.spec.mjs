@@ -195,7 +195,6 @@ for (let parte = 0; parte < PARTES; parte++) test(`TESTE DE GPU: o sexto ${parte
   // Uma de cada parte da lista; com céu limpo, as das poças ficam de fora.
   expect(todas).toEqual(expect.arrayContaining(['sombra', 'grama', 'copas', 'agua', 'agua-reflexo-ceu', 'ceu', 'lobo', 'vis-grama-recorte', 'sombra-andando', 'dpr-1', 'dpr-1.5']));
   expect(todas).not.toContain('agua-caustica-nova');
-  expect(todas).not.toContain('agua-pocas-so-ceu');
   expect(todas).not.toContain('agua-sem-pocas');
   // Cada etapa em 2 blocos (referência, etapa), mais a referência longa.
   expect(total).toBe(2 * etapas.length + 1);
