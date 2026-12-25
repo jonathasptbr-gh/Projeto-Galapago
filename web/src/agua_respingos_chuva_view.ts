@@ -56,7 +56,7 @@ void main() {
     p += vec2(cos(rumo), sin(rumo)) * (${f(CFG.espalha)} * (0.4 + 0.6 * sorte) * cabe * vida);
     vec4 mvPosition = viewMatrix * vec4(p.x, agua.x + 0.01 + sobe * 4.0 * vida * (1.0 - vida), p.y, 1.0);
     gl_Position = projectionMatrix * mvPosition;
-    float tamanho = mix(${f(CFG.tamanho[0])}, ${f(CFG.tamanho[1])}, pow(1.0 - sorte, 1.7));
+    float tamanho = mix(${f(CFG.tamanho[0])}, ${f(CFG.tamanho[1])}, pow(max(1.0 - sorte, 0.0), 1.7));
     gl_PointSize = clamp(tamanho * uAltura * projectionMatrix[1][1] * 0.5 / gl_Position.w, 1.0, max(2.0, uAltura * ${f(CFG.tamanho_max_tela)}));
     vAlfa = ${f(CFG.opacidade)} * (1.0 - 0.6 * vida * vida);
     #include <fog_vertex>
