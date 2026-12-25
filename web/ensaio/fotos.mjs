@@ -29,17 +29,21 @@ await j.page.evaluate(() => {
 });
 console.log(id, 'aberto', Date.now() - t0, JSON.stringify(await j.page.evaluate(() => window.__REFLEXO__.niveis)));
 await j.desenhar(true);
-const saida = await j.page.evaluate(({ modos, andar, contar }) => {
+const saida = await j.page.evaluate(({ modos, andar, contar, tremor }) => {
   const E = window.__REFLEXO__, G = window.__GALAPAGO__, f = G.rig.focus.clone(), t = E.agua.uAguaTempo, tempo = t.value, saida = [];
   const quadro = () => G.testeGpu.desenharParado();
   quadro();
   for (const m of modos) {
     const [modo, aj = ''] = m.split(':');
-    Object.assign(E, { reducao: 2, passoPontos: 2, cada: 1, grama: false, folga: 0.08, quadro: 0, gasto: null }, Object.fromEntries(aj.split(',').filter(Boolean).map((p) => { const [k, v] = p.split('='); return [k, Number(v)]; })), { modo });
+    Object.assign(E, { reducao: 2, passoPontos: 2, cada: 1, simples: 1, encaixe: 1, grama: false, folga: 0.08, quadro: 0, gasto: null }, Object.fromEntries(aj.split(',').filter(Boolean).map((p) => { const [k, v] = p.split('='); return [k, Number(v)]; })), { modo });
     const s = { m, fotos: [] };
     if (contar) { quadro(); s.conta = window.__contar(quadro); }
     else for (let k = 0; k < Math.max(1, andar); k++) {
-      if (andar) { G.rig.focusOn(f.x + k * 0.07, f.y, f.z + k * 0.045); t.value = tempo + k / 30; }
+      if (tremor) {
+        // 5 px inteiros para o lado, com a água parada.
+        const d = E.agua.uAguaCamDireita.value, u = 5 * 2 * E.agua.uAguaMeiaTela.value.x / G.pipeline.getSize().w;
+        G.rig.focusOn(f.x + k * u * d.x, f.y, f.z + k * u * d.z);
+      } else if (andar) { G.rig.focusOn(f.x + k * 0.07, f.y, f.z + k * 0.045); t.value = tempo + k / 30; }
       quadro();
       s.fotos.push(G.pipeline.renderer.domElement.toDataURL('image/png'));
     }
@@ -49,9 +53,9 @@ const saida = await j.page.evaluate(({ modos, andar, contar }) => {
     saida.push(s);
   }
   return saida;
-}, { modos, andar, contar });
+}, { modos, andar, contar, tremor: process.env.TREMOR === '1' });
 for (const s of saida) {
-  s.fotos.forEach((u, k) => writeFileSync(`${pasta}/${id}${perto ? '_perto' : ''}_${s.m.replace(/[:=,]/g, '_')}${andar ? `_${String(k).padStart(2, '0')}` : ''}.png`, Buffer.from(u.split(',')[1], 'base64')));
+  s.fotos.forEach((u, k) => writeFileSync(`${pasta}/${process.env.TREMOR === '1' ? 'tr_' : ''}${id}${perto ? '_perto' : ''}_${s.m.replace(/[:=,]/g, '_')}${andar ? `_${String(k).padStart(2, '0')}` : ''}.png`, Buffer.from(u.split(',')[1], 'base64')));
   console.log(id, s.m, JSON.stringify({ gasto: s.gasto, conta: s.conta }));
 }
 console.log('fim', Date.now() - t0);
