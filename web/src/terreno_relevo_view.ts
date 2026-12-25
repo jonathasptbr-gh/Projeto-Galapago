@@ -242,8 +242,8 @@ export function malhaTerrenoRelevo(c: ChunkRelevo, material: THREE.Material): TH
   mesh.name = 'terreno_gerado';
   mesh.receiveShadow = true;
   // D5 (operador, 2026-12-03): o relevo projeta sombra — o morro ganha volume
-  // e a encosta do lado oposto ao sol escurece. Custo: o chão entra no passe
-  // de sombra (~51 mil triângulos por janela); medir com `?debug=1`.
+  // e a encosta do lado oposto ao sol escurece. Só o chunk
+  // com declive de costas para o sol entra no passe (`sombra_chao`).
   mesh.castShadow = true;
   return mesh;
 }

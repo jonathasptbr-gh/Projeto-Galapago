@@ -5,8 +5,8 @@ Destino: fila OT do [roadmap](../../ROADMAP.md#agora); o que for feito vai ao [g
 
 O que o jogo desenha ou calcula para a tela sem aparecer nela, sombras incluídas, e o que
 dá para cortar com a mesma imagem ao olho normal. Nada daqui está ligado no jogo: o
-operador liberou todos os cortes que não mudam a imagem: P1, P6, P7 e P8 (P2, P4 e P5 não compensam). A P3
-(recorte da grama na tela) está no jogo ([guia](../../guias/render.md#menos-vértices-e-menos-instâncias)); a etapa `vis-grama-recorte` já não mede ganho.
+operador liberou todos os cortes que não mudam a imagem: P6, P7 e P8 (P2, P4 e P5 não compensam). A P1
+([chão fora da sombra](../../guias/render.md#sombra-do-sol)) e a P3 ([recorte da grama](../../guias/render.md#menos-vértices-e-menos-instâncias)) estão no jogo; as etapas delas já não medem o ganho.
 
 ## Para escolher
 
@@ -15,7 +15,6 @@ levava 38,85 ms). A faixa é a menor e a maior diferença: larga ou cruzando o z
 
 | proposta | medido (faixa) | recomendação |
 |---|---|---|
-| **P1** chão fora do mapa de sombra | 6,7 (−0,4 a 13,7) | medir de novo com sol alto; confirmando, sim |
 | **P2** recorte de plantas baixas e rochas na sombra | 1,5 (0 a 2,6), teto; medido de novo no aparelho, sem ganho | não compensa |
 | **P4** grama da frente para trás | 0,55 (−6,9 a 1,25) | não agora |
 | **P5** opacos antes do pré-passe da grama | −0,2 | descartar: sem ganho |
@@ -23,22 +22,13 @@ levava 38,85 ms). A faixa é a menor e a maior diferença: larga ou cruzando o z
 | **P7** faixa do junco só onde há faixa | sem número do S24 | sim, pequena, junto de outro lote |
 | **P8** bichos fora da vista sem desenho | sem número próprio; até 0,7 | sim, pequena, junto de outro lote |
 
-Os ganhos não se somam direto. P1 e P6 só valem nos quadros que redesenham a sombra
+Os ganhos não se somam direto. A P6 só vale nos quadros que redesenham a sombra
 (andando, com o sol mexendo); parado, a sombra fica guardada.
 
 ## As propostas
 
 Conferidas no código de hoje: nenhuma destas foi feita. "Teto" é a etapa que tira a categoria
 inteira, inclusive a parte que aparece: a proposta poupa menos que isso.
-
-### P1 — Chão fora do mapa de sombra onde o relevo não faz sombra
-
-- **O que é:** por chunk, o maior declive contra a altura do sol decide se o chão entra no passe.
-- **Por quê:** às 10 h o chão não muda nenhum texel de sombra nas 5 estações, e custa 12 a 18 chamadas e 25 a 37 mil triângulos.
-- **Ganho:** 1 a 3 ms estimados, 6,7 medidos. É quase toda a sombra daquele teste (8,3), por isso a desconfiança. Some com o sol baixo.
-- **Risco à imagem:** baixo, com cuidado: refazer o declive a cada edição do relevo (cratera) e medir por triângulo, com a divisa entre chunks.
-- **Conferir em print:** a sombra do barranco, que cai na água e nas plantas, e os feixes de luz, que leem o mapa.
-- **Depende de:** nada. Etapa `vis-sombra-sem-chao`.
 
 ### P2 — Recorte por instância na sombra, pela tesoura
 
