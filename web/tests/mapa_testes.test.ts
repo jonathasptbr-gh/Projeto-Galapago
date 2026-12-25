@@ -1,13 +1,22 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import acoesJson from '../../dados/acoes.json';
 import cfgJson from '../../dados/mapa_testes.json';
+import terrenosJson from '../../dados/terrenos.json';
 import climaJson from '../../dados/clima.json';
 import { completarSha, opcaoDoEnsaio, opcoesDaGpu, type ResultadoMapa } from '../src/mapa_testes_view';
+import { gerarVegetacaoDaJanela, mundoDaJanela } from '../src/mundo_chunks';
 import { linhasDoResultado } from '../src/resultado_mapa_testes';
+import { Corpo, type Defs } from '../src/sim/corpo';
+import { MARGEM_JANELA } from '../src/sim/mapa/gerenciador';
+import { gerarJanela } from '../src/sim/mapa/janela';
 import {
   FORA_DO_JOGO, FaseParada, cenaErrada, doPiorAoMelhor, duracaoPrevista, engasgosDaCorrida, maisCaras, montarRoteiro, naoConclui, quedaPorCalor, resumirMapa, validarConfig,
   type ConfigMapaTestes, type PassoMapa, type QuadroCorrida, type Versao,
 } from '../src/sim/mapa_testes';
+import type { Mundo, Terrenos } from '../src/sim/mundo';
 import { potencialDe } from '../src/sim/potencial';
+import { Rng } from '../src/sim/rng';
+import { v2, type Vec2 } from '../src/sim/vec';
 import { INTERCALADO_PADRAO } from '../src/teste_gpu';
 import { TESTES_LIGA_DESLIGA } from '../src/testes_versao';
 
@@ -160,6 +169,33 @@ describe('MAPA DE TESTES: as contas', () => {
     // ~5,8 m/s de corrida no chão firme.
     expect(m / 5.8).toBeLessThan(c.max_s);
   });
+
+  // O mundo muda, e uma pedra nova no caminho para a corrida no meio: aí a rota pede outra (um caminho da montanha se corre inteiro).
+  it('ela corre a rota até o fim, com os pulos, trocando de janela', () => {
+    const { corrida: c, semente } = cfg, PX = 32, DT = 1 / 60, anda = (v: number): number => (v < MARGEM_JANELA ? -16 : v > 80 - MARGEM_JANELA ? 16 : 0);
+    const janela = (x: number, z: number): Mundo => { const m = gerarJanela(x, z, semente); return mundoDaJanela(m, terrenosJson as unknown as Terrenos, gerarVegetacaoDaJanela(m)); };
+    let ox = Math.floor(c.x / 16) * 16 - 32, oz = Math.floor(c.z / 16) * 16 - 32, mundo = janela(ox, oz), trocas = 0, s = 0, falta = Infinity;
+    const corpo = new Corpo(acoesJson as unknown as Defs), local = (x: number, z: number): Vec2 => v2((x - ox) * PX, (z - oz) * PX);
+    corpo.rng = new Rng(1);
+    corpo._autoEspera = 1e9;
+    corpo.porEm(local(c.x, c.z));
+    const pontos = [[c.x, c.z] as [number, number], ...c.ate].flatMap(([x, z], i, l) => {
+      const [ax, az] = l[Math.max(0, i - 1)], n = Math.ceil(Math.hypot(x - ax, z - az));
+      return Array.from({ length: n }, (_, k) => local(ax + ((x - ax) * (k + 1)) / n, az + ((z - az) * (k + 1)) / n));
+    });
+    corpo.comandar({ acao: 'mover', alvo: pontos[pontos.length - 1], pontos }, mundo, []);
+    corpo.comandar({ acao: 'segurar' }, mundo, []);
+    const [fx, fz] = c.ate[c.ate.length - 1];
+    for (let pulo = c.pulo_s; s < c.max_s && falta > 2 && corpo.emRota(); s += DT) {
+      corpo.passo(DT, mundo, []);
+      if (s >= pulo) { pulo += c.pulo_s; corpo.comandar({ acao: 'pular' }, mundo, []); }
+      const dx = anda(corpo.pos.x / PX), dz = anda(corpo.pos.y / PX);
+      if (dx || dz) { ox += dx; oz += dz; mundo = janela(ox, oz); corpo.rebasear(dx * PX, dz * PX); trocas++; }
+      falta = Math.hypot(corpo.pos.x / PX + ox - fx, corpo.pos.y / PX + oz - fz);
+    }
+    expect(falta, `parou aos ${s.toFixed(1)} s`).toBeLessThanOrEqual(2);
+    expect(trocas).toBeGreaterThan(6);
+  }, 60_000);
 
   it('o calor é a queda do potencial da primeira estação', () => {
     expect(quedaPorCalor({ potencial: potencialDe([20], []) }, { potencial: potencialDe([25], []) })).toEqual({ frio: 50, quente: 40, queda_pct: 20, incerto: true, relogio: null, corrigido: null });

@@ -117,7 +117,7 @@ Arquivos: `coordenador_fila.ts`, `streaming_comum.ts`, `prefetch_worker.ts`, `mu
 
 A janela de 5×5 chunks anda quando o corpo chega a `MARGEM_JANELA` células da borda (mais, na [tela larga](criatura.md#câmera)). A janela seguinte já vem pronta do Worker: a troca só muda ponteiros e rebaseia posições, uma vez.
 
-- **Quem faz o quê:** o Worker gera mapa, vegetação, grama, margem, lâmina d'água, plano da flora, pesos do relevo, copas das partículas e os campos estáticos da janela, e devolve os buffers por transferência. A cena só monta malhas.
+- **Quem faz o quê:** o Worker gera mapa, vegetação, grama, margem, lâmina d'água, flora, pesos do relevo, copas, os campos estáticos e as pedras da montanha (`pedrasNaArea`), e devolve os buffers por transferência. A cena só monta malhas.
 - **Fila por chunk** ([`coordenador_fila.ts`](../../web/src/coordenador_fila.ts)): dado e chunk montado ficam guardados por chunk; mudar o alvo não os joga fora. Vai ao Worker um pedido de janela por vez, com até `LOTE_CHUNKS` chunks.
 - **Alvos:** a próxima janela (W1) e a seguinte pela trajetória (W2). A ordem é por prazo: dados de W1, chunks que a troca exige, dados de W2, chunks dela, e o resto pela urgência. A troca em x e z juntos mira a janela diagonal.
 - **Urgência** é o tempo até a tela: a pegada da câmera no chão (`pegadaDaCamera`), com folga, estendida para o sol pelo alcance da sombra das copas, andando com o corpo.
@@ -145,7 +145,7 @@ A janela de 5×5 chunks anda quando o corpo chega a `MARGEM_JANELA` células da 
 
 - O que o Worker entrega é igual ao que a thread principal calcularia: o caminho síncrono e o último recurso dependem disso. Conta nova no Worker ganha teste de paridade (`boot_worker`, `pesos_worker`, `memoria_worker`).
 - Não mover a origem gráfica sem rebasear simulação, rota, traço e água.
-- As bacias da hidrografia, as ravinas e as pedras da serra têm memória por thread: conta que as pede na thread principal paga o cálculo a frio, dezenas de ms. Mandar o resultado pronto do Worker, como os pesos do relevo; quem lê o chão em volta dela espera as bacias dele (`EsperaBacias`).
+- As bacias da hidrografia, as ravinas e as pedras da serra têm memória por thread: a frio, na thread principal, custam dezenas de ms. O Worker as manda com a janela e uma folga (`MARGEM_PEDRAS`); em volta, esperar as bacias (`EsperaBacias`), e além dela não ler: o caminho usa a altura da beira.
 - Chunk refeito pode espelhar um cartão de grama diferente: a paridade é do índice na região do pedido. Trocar chunk à vista pede algo que cubra, como a nuvem da cratera.
 - Geração e coordenada global se fazem em números JS, no mundo inteiro; a GPU só recebe coordenada local.
 
