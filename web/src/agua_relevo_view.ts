@@ -933,7 +933,7 @@ ${GLSL_ESPELHO}
           float r2 = aguaRiscos(vAguaXZ, dirF, vel * 1.15, uAguaTempo, 3.7, 11.0);
           branca = smoothstep(0.86 - 0.3 * corr, 0.96 - 0.22 * corr, 0.35 * r1 + 0.65 * r2) * min(corr * 0.9, 1.0);
         }
-        espumaFluxo = max(riscos, branca) * rio;
+        espumaFluxo = max(riscos, branca) * rio * (1.0 - 0.55 * brava);
         aguaRiscosLinha = riscos * rio * clamp(uAguaEspumaForca * 2.0, 0.0, 1.0);
       }
       aguaLago = 1.0 - smoothstep(0.05, 0.3, vel);

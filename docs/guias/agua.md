@@ -277,8 +277,8 @@ Pluma, riscos e espuma são só desenho. `velocidadeCorrenteza` não: ela també
 
 - **Velocidade desenhada** cresce com o declive entre `CORRENTEZA_MIN` e `CORRENTEZA_MAX` (`velocidadeCorrenteza`). Acima de `CORREDEIRA_INICIO` aparece a espuma de corredeira.
 - **Riscos** seguem a corrente em duas fases que se revezam, para o desenho não esticar. São a parte mais cara do pixel (16 sorteios de ruído).
-- **Corredeira** (R48): onde o rio desce depressa, a lâmina faz ondas, sobe na cara da pedra redonda e afunda atrás dela, com branco nas cristas e na esteira.
-  - A força (`fluxoDaCorredeira`) sai do declive e morre no poço, na foz e junto da margem. Com ela cheia, as cristas tomam o lugar dos riscos lisos.
+- **Corredeira** (R48): onde o rio desce depressa, a lâmina faz ondas, sobe na cara da pedra, sem a cobrir, e afunda atrás dela, com branco nas cristas e na esteira. No tronco, só a esteira de sempre; no BAIXA, sem lista de obstáculos, só as ondas.
+  - A força (`fluxoDaCorredeira`) sai do declive e morre no poço, na foz, na borda da cachoeira e junto da margem. Com ela cheia, as cristas tomam o lugar dos riscos lisos.
   - O desenho mora no lugar do rio (`AguaFixa.brava`: ao longo e de lado), por vértice, em `corredeiraAgua`: as cristas ficam atravessadas na corrente em qualquer curva. Onde esse lugar salta (confluência, dois braços), `corredeiraDoCampo` zera a força.
   - O vértice sobe com a mesma onda que o pixel ilumina. É a malha da lâmina, sem chamada nem triângulo a mais; a água das regras (nado, travessia, nível) não muda.
 - **Pluma:** a corrente do rio entra no lago em leque e morre ali (`fluxoVisual`).

@@ -373,7 +373,7 @@ const SALTO_NO_RIO = 1.2;
  * no rio salta a força cai a 0, e o vértice sem lugar ao lado de um que tem o herda, levado pela corrente de lá
  * (`fluxo`): sem isso a onda sairia esticada no triângulo entre os dois. `r`: vértices por u.
  */
-function corredeiraDoCampo(c: Float32Array, fluxo: Float32Array, nx: number, nz: number, r: number): Float32Array | undefined {
+export function corredeiraDoCampo(c: Float32Array, fluxo: Float32Array, nx: number, nz: number, r: number): Float32Array | undefined {
   const ladoH = nx + 3, res = new Float32Array((nx + 1) * (nz + 1) * 3);
   let algum = false;
   for (let z = 0; z <= nz; z++) for (let x = 0; x <= nx; x++) {
@@ -549,7 +549,11 @@ export function laminaDoCampo(
   l.prof = copia(prof, new Float32Array(total + n), 1);
   l.fluxo = copia(fluxo, new Float32Array((total + n) * 4), 4);
   l.turvo = copia(turvo, new Float32Array(total + n), 1);
-  if (corredeira) l.corredeira = copia(corredeira, new Float32Array((total + n) * 3), 3);
+  if (corredeira) {
+    l.corredeira = copia(corredeira, new Float32Array((total + n) * 3), 3);
+    // Na borda da cachoeira a onda morre: a água que cai sai do nível liso.
+    for (let k = 0; k < n; k++) l.corredeira[(total + k) * 3 + 2] = 0;
+  }
   for (let k = 0; k < n; k++) l.pos[(total + k) * 3 + 1] = niveis[k];
   l.corte = corte;
   return l;

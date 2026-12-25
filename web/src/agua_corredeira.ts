@@ -36,7 +36,7 @@ vec4 bravaOnda(vec2 q, float t) {
   vec2 dc = 2.0 * a.x * grossa * da + (0.4 * a.x * a.x + 0.44 * b.x) * db;
   return vec4(0.26 * c * vivo, 0.26 * (dc * vivo + 0.75 * c * dn), smoothstep(0.38, 0.95, c * (0.75 + 0.5 * n.x)));
 }
-// A água em volta da pedra o (centro, raio), em raios dela rio abaixo e de lado: sobe nela e afunda atrás.
+// A água em volta da pedra o (centro, raio), em raios dela rio abaixo e de lado: sobe na cara dela, sem a cobrir, e afunda atrás.
 // x = altura (u), yz = inclinação no mundo, w = o branco que ela solta rio abaixo e na cara.
 vec4 bravaPedra(vec2 p, vec3 o, vec2 dir) {
   float R = min(o.z, ${PEDRA_MAX});
@@ -45,12 +45,14 @@ vec4 bravaPedra(vec2 p, vec3 o, vec2 dir) {
   r -= r / max(length(r), 1e-3) * min(length(r), o.z - R);
   float s = dot(r, dir) / R, l = dot(r, nF) / R;
   if (abs(l) > 3.0 || s < -3.0 || s > 8.0) return vec4(0.0);
-  float sobe = 0.5 * exp(-((s + 0.1) * (s + 0.1) * 0.9 + l * l * 0.8)), cava = 0.3 * exp(-((s - 1.7) * (s - 1.7) * 1.4 + l * l * 0.9));
-  float ds = -1.8 * (s + 0.1) * sobe + 2.8 * (s - 1.7) * cava, dl = -1.6 * l * sobe + 1.8 * l * cava;
+  float sobe = 0.34 * exp(-((s + 0.9) * (s + 0.9) * 1.4 + l * l * 0.8)), cava = 0.3 * exp(-((s - 1.7) * (s - 1.7) * 1.4 + l * l * 0.9));
+  float ds = -2.8 * (s + 0.9) * sobe + 2.8 * (s - 1.7) * cava, dl = -1.6 * l * sobe + 1.8 * l * cava;
   float rabo = smoothstep(0.7, 1.5, s) * (1.0 - smoothstep(2.0, 7.0, s)) * exp(-l * l / (0.5 + 0.16 * max(s, 0.0)));
   float cara = exp(-((s + 1.1) * (s + 1.1) * 5.0 + l * l * 0.7));
   return vec4(R * (sobe - cava), dir * ds + nF * dl, max(rabo, 0.8 * cara));
 }
+// A seção k é de pedra (mais larga que comprida)? O tronco segue só com a esteira dele.
+bool bravaTemPedra(vec4 seg, vec3 circulo) { return distance(seg.xy, seg.zw) < circulo.z; }
 // A força onde a água toca a margem: a onda morre antes da linha d'água.
 float bravaForca(float forca, float margem) { return forca * smoothstep(0.05, 0.6, margem); }
 `;
@@ -62,7 +64,7 @@ export const VERTICE_CORREDEIRA = `  {
       float sobe = bravaOnda(corredeiraAgua.xy, uAguaTempo).x;
       for (int k = 0; k < ${MAX_OBSTACULOS_AGUA}; k++) {
         if (float(k) >= uAguaObstN) break;
-        if (uAguaObstSeg[k].xy == uAguaObstSeg[k].zw) sobe += bravaPedra(vAguaMundo.xz, uAguaObstCirculo[k], fluxoAgua.xy).x;
+        if (bravaTemPedra(uAguaObstSeg[k], uAguaObstCirculo[k])) sobe += bravaPedra(vAguaMundo.xz, uAguaObstCirculo[k], fluxoAgua.xy).x;
       }
       transformed.y += brava * sobe;
       vAguaMundo.y += brava * sobe;
@@ -70,20 +72,20 @@ export const VERTICE_CORREDEIRA = `  {
   }
 `;
 
-/** No laço dos obstáculos do pixel: a pedra redonda (o tronco segue só com a esteira dele). */
-export const PEDRA_NA_CORREDEIRA = `        if (brava > 0.0 && uAguaObstSeg[k].xy == uAguaObstSeg[k].zw) {
+/** No laço dos obstáculos do pixel: a mesma água da pedra que o vértice sobe. */
+export const PEDRA_NA_CORREDEIRA = `        if (brava > 0.0 && bravaTemPedra(uAguaObstSeg[k], uAguaObstCirculo[k])) {
           vec4 p = bravaPedra(vAguaXZ, uAguaObstCirculo[k], dirF);
           bravaInclina += p.yz;
           bravaBranco = max(bravaBranco, p.w);
         }
 `;
 
-/** Depois do laço: a espuma da correnteza lisa dá lugar à das cristas, rasgada pela corrente. */
+/** Depois do laço: a espuma das cristas, rasgada pela corrente. A do animal e a das pedras seguem por cima dela. */
 export const ESPUMA_DA_CORREDEIRA = `      if (brava > 0.0) {
         vec4 o = bravaOnda(vCorredeira.xy, uAguaTempo);
         bravaInclina = brava * (bravaInclina + dirF * o.y + vec2(-dirF.y, dirF.x) * o.z);
         float b = brava * max(bravaBranco, o.w);
-        espumaFluxo = mix(espumaFluxo, max(smoothstep(0.98 - 0.72 * b, 1.16 - 0.72 * b, aguaRiscos(vAguaXZ, dirF, 1.7, uAguaTempo, 5.5, 3.0) + 0.22), 0.45 * espumaFluxo), brava);
+        espumaFluxo = max(espumaFluxo, brava * smoothstep(0.98 - 0.72 * b, 1.16 - 0.72 * b, aguaRiscos(vAguaXZ, dirF, 1.7, uAguaTempo, 5.5, 3.0) + 0.22));
       }
 `;
 
