@@ -1073,6 +1073,29 @@ describe('fila por chunk — troca', () => {
     }
   });
 
+  it.each([[-0.3, 0.3], [-0.3, 0.05], [0.3, -0.02], [0.3, 0.3]])('DS37: se ela muda de rumo na espera (%f, %f), a janela pronta fica e a troca sai na hora marcada', (vx, vz) => {
+    const m = montar({ pos: [50, 49.9], pegada: 6 }), quadros: number[] = [], pedidas = new Set<string>();
+    const chegou = new Map<PedidoPreparo, number>();
+    for (let q = 0; q < 100 && quadros.length < 2; q++) {
+      const x = m.gerente.origem[0] + m.pos.x / PX_CELULA, z = m.gerente.origem[1] + m.pos.y / PX_CELULA, virou = quadros.length > 0 && q > quadros[0] + 1;
+      m.estado.caixaTela = { x0: x - 9, z0: z - 9, x1: x + 9, z1: z + 9 };
+      const antes = m.trocas.length;
+      m.quadro((virou ? vx : 0.3) * PX_CELULA, (virou ? vz : 0.3) * PX_CELULA);
+      if (m.trocas.length > antes) quadros.push(q);
+      // O Worker e o socorro levam 12 quadros.
+      for (const porta of m.portas) for (const p of porta.pedidos) {
+        if (!chegou.has(p)) chegou.set(p, q + 12);
+        if (chegou.get(p) === q) porta.responder(p);
+        if (quadros.length === 1) pedidas.add(`${p.origemX},${p.origemZ}`);
+      }
+    }
+    expect(quadros[1] - quadros[0]).toBe(QUADROS_ENTRE_TROCAS);
+    expect(m.gerente.origem).toEqual([16, 16]);
+    expect(m.coord.adiamentos).toBe(0);
+    // Nenhum pedido de janela que o caminho dela não alcança.
+    expect(pedidas).not.toContain('32,0');
+  });
+
   it('registro detalhado: as etapas do preparo e da troca vão a deps.medir (copas no quadro em que rodam)', () => {
     const m = prepararLeste(6);
     for (const e of ['prep_mundo', 'prep_superficie', 'prep_agua', 'prep_extras', 'prep_preparar', 'prep_passo']) expect(m.medidas).toContain(e);

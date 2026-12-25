@@ -1727,7 +1727,11 @@ export class CoordenadorFila<C extends ConteudoFila> implements CoordenadorStrea
     this.peg = this.deps.pegada?.() ?? null;
     const chave = chaveOrigem([prevista.origemX, prevista.origemZ]);
     const j = this.janelas.get(chave);
-    if (j && this.pronta(j) && this.esperaATrocaAnterior() && !naBordaDaMundo(localX, localZ)) return;
+    if (j && this.pronta(j) && this.esperaATrocaAnterior() && !naBordaDaMundo(localX, localZ)) {
+      // Pendente, ela segue como alvo: senão a fila mira outra e a descarta pronta.
+      this._janelaPendente = { origemX: prevista.origemX, origemZ: prevista.origemZ };
+      return;
+    }
     if (j && this.pronta(j) && j.dados && gerente.aplicarPrevisto(j.dados.mapa, localX, localZ, this.margem)) {
       this.trocar(j, inicioTroca, false);
       return;
