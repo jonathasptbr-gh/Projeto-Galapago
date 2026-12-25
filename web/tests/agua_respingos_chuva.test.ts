@@ -42,7 +42,7 @@ describe('respingos da chuva: quantos', () => {
     expect(gotasNoLadrilho(0.95)).toBeGreaterThan(5 * gotasNoLadrilho(0.2));
     expect(gotasNoLadrilho(0.95, 0.5)).toBeLessThan(0.6 * gotasNoLadrilho(0.95));
     expect(gotasNoLadrilho(0.95, 0)).toBe(0);
-    expect(gotasNoLadrilho(CHUVA_SEM_PINGO + 1e-4), 'o primeiro pingo no ar já respinga').toBe(GOTAS_POR_PINGO);
+    expect(gotasNoLadrilho(CHUVA_SEM_PINGO + 1e-4, 0.01), 'o primeiro pingo no ar já respinga').toBe(GOTAS_POR_PINGO);
     expect(gotasNoLadrilho(9)).toBe(MAX_GOTAS_LADRILHO);
   });
 });
