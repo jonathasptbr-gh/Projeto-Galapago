@@ -16,8 +16,8 @@ import { faltamFormas } from './mapa/formacoes_montanha';
 import { baciasProntas } from './mapa/hidrografia';
 
 export const ESPERA_BACIAS_S = 4;
-/** DS23: até onde (u) do centro da célula as leituras dela chegam ao chão: a mancha, a planta e a pedra da serra ao lado. */
-const ALCANCE_DA_CELULA = 16;
+/** DS23: até onde (u) do centro da célula as leituras dela chegam ao chão: a mancha, a planta e as pedras da serra que a grama dela procura em volta. */
+const ALCANCE_DA_CELULA = 32;
 
 export class EsperaBacias {
   private falta = 0;

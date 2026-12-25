@@ -104,14 +104,34 @@ it.each([42, 7])('DS23: semente %i: a célula espera a rocha dos quatro lados do
   const { EsperaBacias } = await import('../src/sim/espera_bacias'), { MONTANHA } = await import('../src/sim/mapa/montanha');
   const { x, z } = primeiraMontanha(semente), e = new EsperaBacias(() => true);
   for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-    expect(e.rocha(x + a * (RAIO_MACICO + 14), z + b * (RAIO_MACICO + 14), semente), `${a},${b}`).toBe(false);
-    expect(e.rocha(x + a * (RAIO_MACICO + 18), z + b * (RAIO_MACICO + 18), semente), `${a},${b}`).toBe(true);
+    expect(e.rocha(x + a * (RAIO_MACICO + 30), z + b * (RAIO_MACICO + 30), semente), `${a},${b}`).toBe(false);
+    expect(e.rocha(x + a * (RAIO_MACICO + 34), z + b * (RAIO_MACICO + 34), semente), `${a},${b}`).toBe(true);
   }
   expect(new EsperaBacias(() => false).rocha(x, z, semente)).toBe(true);
   MONTANHA.ligada = false;
   expect(e.rocha(x, z, semente)).toBe(true);
 });
 
+
+it('DS23: a grama a 16,5 u do maciço procura pedra dentro dele, e a célula de lá espera', async () => {
+  vi.resetModules();
+  const semente = 7, x = 1120, z = 765;
+  const [{ EsperaBacias }, { temCaminhos }, { zonasDaSerra }] = await Promise.all([import('../src/sim/espera_bacias'), import('../src/sim/mapa/montanha_pedra'), import('../src/sim/mapa/zonas_serra')]);
+  expect(new EsperaBacias(() => true).rocha(x, z, semente)).toBe(false);
+  zonasDaSerra(x, z, semente);
+  expect(temCaminhos(semente)).toBe(true);
+});
+
+it('DS23: longe do maciço as manchas só se refazem quando ela muda de célula', async () => {
+  const { CenarioVivo, DEFS_CENA } = await import('../src/sim/cenario_vivo'), cel = DEFS_CENA.manchas.celula_m, cena = new CenarioVivo(42);
+  const mundo = { prof: () => 0, bioma: () => 'planicie', junco: () => null, tronco: () => null, rocha: () => true };
+  const em = (x: number): number => { cena.prepararManchas(x, 1, mundo, 0.3); return cena.versaoPlantas; };
+  const versao = em(0.1);
+  for (let x = 0.2; x < cel; x += 0.1) expect(em(x), String(x)).toBe(versao);
+  let trocas = 0;
+  for (let k = 1; k < 9; k++) if (em(k * cel + 0.1) !== em((k - 1) * cel + 0.1)) trocas++;
+  expect(trocas).toBeGreaterThan(0);
+});
 
 describe('DS23 — o jogo', () => {
   const main = readFileSync(new URL('../src/main.ts', import.meta.url), 'utf8');

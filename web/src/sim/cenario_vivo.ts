@@ -23,7 +23,7 @@ import cenaJson from '../../../dados/cenario_vivo.json';
 import { hash2 } from './mapa/ruido';
 import { clamp01 } from './rng';
 import { MOLHADO, desenhoDaAgua } from './agua_editada';
-import { DEFS_MICRO, HoraDasCelulas, celulaDoId, celulasLegiveis, entornoPronto, entre, habitatDaTerra, habitatEm, sorteioDoBicho, type Habitat, type JogadorMicro, type MundoMicro } from './microfauna';
+import { DEFS_MICRO, HoraDasCelulas, celulaDoId, celulasDoAnel, celulasLegiveis, entornoPronto, entre, habitatDaTerra, habitatEm, sorteioDoBicho, type Habitat, type JogadorMicro, type MundoMicro } from './microfauna';
 import { leituraContinua, type TrocaDeJanela } from './continuidade';
 import { misturaDeEstacao } from './tempo';
 import { DEFS_REACAO, FogoPerto, SEM_VENTO, empurrarDeriva, novaDeriva, passoDaDeriva, raioDoAbalo, type Abalo, type Deriva, type VentoMicro } from './abalo';
@@ -446,8 +446,8 @@ export class CenarioVivo {
     const cel = M.celula_m, r = M.raio_m;
     // Só refaz quando muda a célula dela ou a posição na roda (a virada anda devagar).
     const anel = celulasLegiveis(m, x, z, r, cel);
-    // DS23: e quando chegam as células que esperavam a montanha.
-    const chave = `${Math.floor(x / cel)},${Math.floor(z / cel)},${Math.round(posicao * 200)},${anel.length}`;
+    // DS23: e quando muda quantas células esperam a montanha (nenhuma, longe dela).
+    const chave = `${Math.floor(x / cel)},${Math.floor(z / cel)},${Math.round(posicao * 200)},${celulasDoAnel(x, z, r, cel).length - anel.length}`;
     if (chave === this.chaveRefeita && this.relogio >= this.reverAte) return true;
     const novas = anel.filter(({ i, k }) => !this.celulasMancha.has(`${i},${k}`));
     const ate = (m.relogio?.() ?? 0) + ms;
