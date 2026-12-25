@@ -29,8 +29,7 @@ Sempre ligado, em memória reservada de antemão: não aloca por quadro. **GRAVA
 - **Envios à GPU:** o contador embrulha as funções do contexto e soma chamadas, bytes, buffers, texturas e programas ligados.
 - A **série** tem uma linha a cada 10 s: lugar (`x`, `z` e o índice em `lugares`), zoom, e as médias de `cpu_ms`, `render_ms`, `fora_ms` e dos potenciais.
 - **GPU na série:** só com o PAINEL DEBUG aberto, 1 quadro a cada 5 s, porque esperar por ela custa um tranco; sem amostra, `gpu_ms` e `potencial_fps` são -1 e fica só o `potencial_cpu_fps`.
-- As opções de TESTES DA VERSÃO em uso vão em `configuracao`.
-- Também traz histograma, trocas de janela, estado da sombra, `capacidades` do aparelho (nada pede permissão), a versão e os últimos `teste_gpu` e `mapa_testes`.
+- Também traz as opções de TESTES DA VERSÃO em uso (`configuracao`), histograma, trocas de janela, estado da sombra, `capacidades` do aparelho (nada pede permissão), a versão e os últimos `teste_gpu` e `mapa_testes`.
 
 ### Armadilhas do registro
 
@@ -51,14 +50,14 @@ Mede quanto cada etapa do desenho custa no aparelho, onde não há cronômetro d
 - **Sinal:** no registro, `dif_ms` é referência − etapa: positivo é o custo do que a etapa tira, negativo é o que a otimização desligada poupa. A tabela do painel mostra a diferença e a faixa com o sinal trocado (quanto o quadro muda).
 
 **Etapa nova:** `id`, rótulo e `aplicar`, que devolve o desfazer de tudo o que mexeu. Chave que ela troca entra em `CHAVES_OTIM`; categoria inteira se esconde por `categoriaDe`.
-Etapa que esconde flora ou a tira da sombra vai dentro de `semBlocos`: os blocos de sombra continuariam a projetá-la.
+Etapa que esconde flora ou a tira da sombra vai dentro de `semBlocos`: os blocos de sombra continuariam a projetá-la. O contraste da criatura é cor pintada no material dela: a etapa `lobo` o mede junto.
 As `chao-sem-*` cortam o texto do shader pronto (`PARTES_DO_CHAO`; `ds17_etapas.test.ts` reprova o corte que sumiu dele). O programa que a etapa muda compila no aquecimento. O e2e lê a lista do jogo: etapa nova não mexe nele.
 
 Ficam de fora o passe final em si (tirá-lo quebra a imagem), a copa T3 contra a do estilo (troca de material) e a sombra de cada objeto (há por categoria).
 
 ## Mapa de testes
 
-Arquivos: `mapa_testes_view.ts`, `resultado_mapa_testes.ts`, `carga_gpu.ts`, `sim/mapa_testes.ts`, `sim/potencial.ts`
+Arquivos: `mapa_testes_view.ts`, `resultado_mapa_testes.ts`, `carga_gpu.ts`, `medida_cpu.ts`, `gl_medido.ts`, `sim/mapa_testes.ts`, `sim/potencial.ts`
 
 Dados: `mapa_testes.json`
 
@@ -74,6 +73,8 @@ Dados: `mapa_testes.json`
 - **FPS corrigido** (`corrigido`) é o potencial no relógio pleno, ao lado do cru; a cor segue o cru. A CPU não se corrige; cena presa na memória sai otimista com o relógio baixo. Entre duas rodadas, compare `gpu_em_cargas`, que não depende do pleno.
 - **Trava** (`deAcordoComATela`): o potencial nunca fica abaixo do FPS da tela nem, onde ela caiu, acima de 60. Segurou 60 com medida mais de 10% pior, ou sem GPU: MEDIDA INCERTA, em cinza. `medido_fps` guarda o cru.
 - **Cores:** verde na meta do [contrato](../../AGENTS.md) (75 nos piores lugares, 90 no leve), vermelho abaixo de 66, amarelo no meio.
+- **CPU do desenho** (`cpu_desenho`, só no JSON e só no mapa): `jogo` reparte a fase `render` em `ETAPAS_DO_DESENHO`. No fim da estação o jogo para, e o mesmo quadro, com a sombra refeita, se desenha no ritmo da tela e sem pausa, com o GL normal e com ele vazio (a tela congela).
+- **Ler `cpu_desenho`:** `relogio_js_x` alto é relógio baixo ou cache; `gl_*_ms`, driver e fila; `longas` em `chamadas_gl` (acima de 0,5 ms), fila cheia. O GL vazio deixa passar o dado que sobe e, na saída, o three esquece o que crê ter mandado; `voltou_igual` compara os pixels.
 - **Roteiro:** as estações, a corrida pela montanha, o TESTE DE GPU em 7 estações (etapas do JSON, até o teto; as que sobram vão em `nao_medidas`) e a primeira de novo: o que o `medido_fps` perdeu é o **calor**, salvo relógio mais baixo no começo (a tela avisa). A primeira descansa `descanso_s`.
 - **Engasgo** na corrida é o quadro acima de 25 ms e de 1,6 vez a mediana; cada um vai para a troca de janela mais perto, com a parte do trabalho que mais pesou nele. Quando a maior parte do intervalo passa fora do laço, ele sai como desenho na GPU e navegador.
 - **Resultado:** tela na volta, da menor folga à maior: quem limita, CPU, GPU, FPS na tela, as 5 etapas mais caras (no relógio pleno), as não conclusivas, o calor e os engasgos. **COPIAR** (ou **BAIXAR**, em arquivo) leva tudo; VER O ÚLTIMO RESULTADO reabre enquanto a aba viver.
@@ -84,12 +85,11 @@ Dados: `mapa_testes.json`
 
 `estacoes_pesadas.test.ts` reprova a estação que deixou de ser pesada ou perdeu o motivo dela. Quem acha a substituta é [`piores_lugares.mjs`](../../web/bench/piores_lugares.mjs), em `web/`:
 
-- `varrer` prepara as janelas em Node e soma o custo por célula; `ordenar` dá os piores pontos de cada motivo. `caminho` liga dois pontos sem barreira. A rota da corrida é um trecho de `caminhosDaMontanha`; se `mapa_testes.test.ts` não chega ao fim dela, escolha outro.
-- `medir` conta no navegador as chamadas, os triângulos e, com `--partes tela`, os fragmentos por pixel.
+- `varrer` prepara as janelas em Node e soma o custo por célula; `ordenar` dá os piores pontos de cada motivo. O `peso` só ordena: não é tempo.
+- `caminho` liga dois pontos sem barreira. A rota da corrida é um trecho de `caminhosDaMontanha`; se `mapa_testes.test.ts` não chega ao fim dela, escolha outro.
+- `medir`, de onde sai o `esperado`, conta no navegador as chamadas, os triângulos e, com `--partes tela`, os fragmentos por pixel.
 - `comparar` põe o lote contra o `origin/main` nas estações: chamadas, triângulos, preparo e, com `--tela`, a sobreposição. Rode antes de publicar o que muda a imagem ou o mundo.
-- O `peso` da varredura só ordena lugares: não é tempo, e não conta chamada. O `esperado` sai do `medir`.
 - Etapa do TESTE DE GPU que entra na lista passa por `mapa_testes_etapas.spec.mjs`: o quadro tem de mudar com ela (ou fazer menos chamadas) e voltar idêntico. Que ela tira só o que o rótulo diz, o teste não prova. Na estação leve, onde o ruído ganha, `blocos` pede mais blocos.
-- O contraste da criatura é cor pintada no material dela, sem passe próprio: a etapa `lobo` o mede junto.
 - Preferência nova que mude o quadro precisa cair no padrão dentro do ensaio: o teste `testes_versao` acusa leitura fora da lista.
 
 ## Revisão
@@ -113,9 +113,9 @@ Dados: `revisao.json`
 
 Arquivos: `testes_versao.ts`
 
-Os botões de **TESTES DA VERSÃO** são os de `TESTES_LIGA_DESLIGA` ([`testes_versao.ts`](../../web/src/testes_versao.ts)): cada um traz rótulo, parâmetro de URL, chave guardada e se recarrega. A URL vence a escolha guardada, que vence o padrão do código.
+Os botões de **TESTES DA VERSÃO** são os de `TESTES_LIGA_DESLIGA` ([`testes_versao.ts`](../../web/src/testes_versao.ts)): cada um traz rótulo, parâmetro de URL, chave guardada e se recarrega.
 
-- Ficam ali só as escolhas abertas e o que o operador ainda não viu.
+- Ficam ali só as escolhas abertas e o que o operador ainda não viu. A URL vence a escolha guardada, que vence o padrão do código.
 - Botão que sai entra em `CHAVES_APOSENTADAS`: a abertura apaga a escolha guardada, sem tocar no save nem na vida. Mudou o padrão de um botão: chave guardada nova, senão a escolha velha do aparelho vence.
 - O que era teste e virou padrão está fixo no código: nitidez cheia com FXAA na ALTA, SUB-BOSQUE 2×, sombra na grade e guardada com 1 px.
 

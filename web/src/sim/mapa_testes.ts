@@ -132,11 +132,13 @@ export function montarRoteiro(cfg: ConfigMapaTestes, versao: Versao): PassoMapa[
 /** Quanto o roteiro leva no aparelho (s): o que se mede, o teto das etapas e `CHEGADA_S` por teleporte. */
 export function duracaoPrevista(cfg: ConfigMapaTestes, versao: Versao): number {
   return montarRoteiro(cfg, versao).reduce((s, p) => s + CHEGADA_S + p.tempos.aquecer_s
-    + (p.tipo === 'estacao' ? p.tempos.medir_s + AMOSTRA_GPU_S : p.tipo === 'corrida' ? p.corrida.max_s : p.teto_s), 0);
+    + (p.tipo === 'estacao' ? p.tempos.medir_s + AMOSTRA_GPU_S + MEDIDA_CPU_S : p.tipo === 'corrida' ? p.corrida.max_s : p.teto_s), 0);
 }
 /** A amostra da GPU no fim de cada estação: tantas rajadas (9 desenhos cada, e os 7 da carga fixa) e o que levam (s, estimado). */
 export const RAJADAS_GPU = 16;
 const AMOSTRA_GPU_S = 3.1;
+/** A CPU do desenho no fim de cada estação (`QUADROS_DA_CPU`): ~50 quadros da tela e 28 desenhos sem pausa (s, estimado). */
+const MEDIDA_CPU_S = 1.5;
 /** Teleporte (a janela chega lá em trocas), chunks e programas da cena, por passo (s; acertado pelos 432 s do completo no S24 Ultra). */
 const CHEGADA_S = 6;
 

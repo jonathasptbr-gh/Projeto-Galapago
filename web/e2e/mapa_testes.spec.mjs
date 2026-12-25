@@ -112,6 +112,11 @@ test('MAPA DE TESTES: roteiro curto, volta ao save intacto e repetível', async 
     expect(x.potencial.fps).toBeGreaterThanOrEqual(1000 / x.quadro.media_ms - 0.5);
     for (const k of ['media_ms', 'p50_ms', 'p95_ms', 'p99_ms', 'pior_ms']) expect(x.quadro).toHaveProperty(k);
     expect(x.cena.clima).toBe('limpo');
+    // A CPU do desenho: as etapas somam a fase `render` dos mesmos quadros, e o quadro parado volta igual.
+    const cpu = x.cpu_desenho;
+    expect(cpu).toMatchObject({ voltou_igual: true, erro: null, no_ritmo: { desenhos: 2 }, seguidos: { desenhos: 2 }, vazio_no_ritmo: { desenhos: 2 }, vazio_seguidos: { desenhos: 2 }, chamadas_gl: { quadros: 2 } });
+    expect(cpu.jogo.desenhos).toBe(x.quadro.quadros);
+    expect(Math.abs(cpu.jogo.render_ms - cpu.jogo.media_ms)).toBeLessThan(0.3 + 0.03 * cpu.jogo.render_ms);
     // No lugar certo e com o custo que se espera dela.
     expect(x.aviso).toBeNull();
   }

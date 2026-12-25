@@ -143,3 +143,41 @@ export function noRelogioPleno(p: Potencial, relogio: number | null): NoRelogioP
   // A tela caiu sem a medida saber por quê: o relógio também não explica. O piso só vale onde a tela o pôs.
   return { gpu_ms: r1(gpu), fps: r1(p.contradiz === 'caiu' ? p.fps : p.fps > p.medido_fps ? Math.max(p.fps, medido) : medido), medido_fps: r1(medido) };
 }
+
+/** As etapas de um desenho na CPU, em ordem; a água é a parte dela dentro da cena, e `pos` tudo o que vem depois dela. */
+export const ETAPAS_DO_DESENHO = ['matrizes', 'cortes', 'percurso', 'sombra', 'cena', 'agua', 'pos'] as const;
+const N_ETAPAS = ETAPAS_DO_DESENHO.length;
+/** Desenhos num mesmo regime: a mediana, a média e a média de cada etapa (somam `media_ms`). */
+export interface RegimeCpu { desenhos: number; ms: number; media_ms: number; etapas: Record<(typeof ETAPAS_DO_DESENHO)[number], number> }
+const r2 = (v: number): number => Math.round(v * 100) / 100;
+
+/** Os tempos de cada desenho, um valor por etapa, seguidos; `null` sem nenhum. */
+export function resumirRegime(etapas: readonly number[]): RegimeCpu | null {
+  const n = Math.floor(etapas.length / N_ETAPAS);
+  if (!n) return null;
+  const totais = Array.from({ length: n }, (_, k) => etapas.slice(k * N_ETAPAS, (k + 1) * N_ETAPAS).reduce((s, v) => s + v, 0));
+  const media = ETAPAS_DO_DESENHO.map((_, e) => totais.reduce((s, _t, k) => s + etapas[k * N_ETAPAS + e], 0) / n);
+  return {
+    desenhos: n, ms: r2(percentilOrdenado([...totais].sort((a, b) => a - b), 50)), media_ms: r2(media.reduce((s, v) => s + v, 0)),
+    etapas: Object.fromEntries(ETAPAS_DO_DESENHO.map((nome, e) => [nome, r2(media[e])])) as RegimeCpu['etapas'],
+  };
+}
+
+/** O mesmo quadro parado, com a sombra refeita, um por quadro da tela (`no_ritmo`) ou sem pausa (`seguidos`); `vazio`: com o GL sem fazer nada. */
+export interface RegimesCpu { no_ritmo: RegimeCpu | null; seguidos: RegimeCpu | null; vazio_no_ritmo: RegimeCpu | null; vazio_seguidos: RegimeCpu | null }
+export interface LeituraCpu {
+  /** Quantas vezes o desenho custa mais no ritmo da tela do que sem pausa: relógio e cache. O do JS não tem driver nem fila. */
+  relogio_x: number | null;
+  relogio_js_x: number | null;
+  /** O que o GL (driver e espera pela fila) soma ao JS (ms), sem pausa e no ritmo da tela. */
+  gl_seguidos_ms: number | null;
+  gl_no_ritmo_ms: number | null;
+}
+export function lerRegimes(r: RegimesCpu): LeituraCpu {
+  const vezes = (a: RegimeCpu | null, b: RegimeCpu | null): number | null => (a && b && b.ms > 0 ? r2(a.ms / b.ms) : null);
+  const menos = (a: RegimeCpu | null, b: RegimeCpu | null): number | null => (a && b ? r2(a.ms - b.ms) : null);
+  return {
+    relogio_x: vezes(r.no_ritmo, r.seguidos), relogio_js_x: vezes(r.vazio_no_ritmo, r.vazio_seguidos),
+    gl_seguidos_ms: menos(r.seguidos, r.vazio_seguidos), gl_no_ritmo_ms: menos(r.no_ritmo, r.vazio_no_ritmo),
+  };
+}

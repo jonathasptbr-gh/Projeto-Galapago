@@ -177,6 +177,7 @@ import { aquecerTroca, estaticoNoCanto } from './aquecer_troca';
 import { ESTADO_AQUECER, definirCompiladorFaltantes, prepararAquecimentos } from './aquecer_programas';
 import { MetricaQuadros } from './metrica_quadros';
 import { MedidorTrabalho } from './medidor_trabalho';
+import { MedidaCpu } from './medida_cpu';
 import { TesteGpuJogo, programasProntos } from './teste_gpu_jogo';
 import { censoInstancias, censoSombra, censoTela, type Categoria, type ContextoCenso } from './visibilidade';
 import { gramaDaFrente, gramaRecortada, opacosAntesDaGrama } from './visibilidade_etapas';
@@ -1222,6 +1223,8 @@ function iniciarEnsaio(): void {
     },
     custo: () => ({ chamadas: pipeline.getStats().calls, triangulos: pipeline.getStats().triangles }),
     trabalho: () => desempenho.maiorTrabalho(),
+    renderMs: () => desempenho.renderMs,
+    cpu: new MedidaCpu({ pipeline, cena: scene, camera: () => rig.camera, invalidarSombra: () => invalidarSombra('botao'), esperarGpu }),
     correr: (pontos) => {
       const pts = pontosSim(pontos);
       if (!corpo || !mundo || !pts.length) return;
@@ -4357,7 +4360,8 @@ function etapaAgua(e: number): void {
 function loop(now: number): void {
   requestAnimationFrame(loop);
   // TESTE DE GPU: o quadro é do teste (jogo parado); o relógio do laço não acumula.
-  if (testeGpu.quadro(now)) {
+  // O MAPA DE TESTES medindo a CPU do desenho também: o quadro parado é dele.
+  if (testeGpu.quadro(now) || mapaTestes?.quadroDaCpu()) {
     last = now;
     return;
   }

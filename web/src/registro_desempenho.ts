@@ -850,6 +850,11 @@ export class RegistroDesempenho {
     return { trabalho_ms: q[X.trabalho], maior: doJob ? `montagem: ${String(pico.job)}` : FASES[f], maior_ms: arred(doJob ? q[X.picoMs] : q[f]) };
   }
 
+  /** A fase `render` (ms) do último quadro fechado. */
+  get renderMs(): number {
+    return this.atual[F.render];
+  }
+
   /** Houve uma troca efetiva neste quadro (o registro do shift recebe as janelas). */
   troca(registro: Record<string, unknown>, tMs: number): void {
     this.trocaNoQuadro = registro;

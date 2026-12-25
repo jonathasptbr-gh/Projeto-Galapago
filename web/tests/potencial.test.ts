@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { corDaMeta, custoDaRajada, deAcordoComATela, emPares, potencialDe, fracaoRefeita, gpuNaFracao, RAJADA } from '../src/sim/potencial';
+import { corDaMeta, custoDaRajada, deAcordoComATela, emPares, potencialDe, fracaoRefeita, gpuNaFracao, lerRegimes, RAJADA, resumirRegime, type RegimeCpu } from '../src/sim/potencial';
 
 describe('FPS potencial', () => {
   it('é o do lado que demora mais, com a folga contra os 60', () => {
@@ -92,5 +92,25 @@ describe('o potencial não contradiz a tela', () => {
     expect(deAcordoComATela(100, { media_ms: 18.2, p95_ms: 33.3 })).toEqual({ fps: 60, contradiz: 'caiu' });
     expect(deAcordoComATela(20, { media_ms: 16.6, p95_ms: 16.7 }).contradiz).toBe('segurou');
     expect(deAcordoComATela(40, null)).toEqual({ fps: 40, contradiz: null });
+  });
+});
+
+describe('a CPU do desenho', () => {
+  /** `n` desenhos em que a etapa `e` leva `ms` e as outras 1. */
+  const serie = (n: number, e: number, ms: number): number[] => Array.from({ length: n * 7 }, (_, i) => (i % 7 === e ? ms : 1));
+
+  it('as etapas somam a média, e a mediana não segue o quadro que engasgou', () => {
+    const r = resumirRegime([...serie(4, 3, 4), ...serie(1, 3, 104)])!;
+    expect(r).toMatchObject({ desenhos: 5, ms: 10, media_ms: 30 });
+    expect(r.etapas).toEqual({ matrizes: 1, cortes: 1, percurso: 1, sombra: 24, cena: 1, agua: 1, pos: 1 });
+    expect(resumirRegime([])).toBeNull();
+  });
+
+  it('separa o relógio (no ritmo contra sem pausa) do que o GL soma ao JS', () => {
+    const de = (ms: number): RegimeCpu | null => resumirRegime(serie(3, 4, ms - 6));
+    expect(lerRegimes({ no_ritmo: de(20), seguidos: de(10), vazio_no_ritmo: de(16), vazio_seguidos: de(8) }))
+      .toEqual({ relogio_x: 2, relogio_js_x: 2, gl_seguidos_ms: 2, gl_no_ritmo_ms: 4 });
+    expect(lerRegimes({ no_ritmo: de(20), seguidos: null, vazio_no_ritmo: null, vazio_seguidos: null }))
+      .toEqual({ relogio_x: null, relogio_js_x: null, gl_seguidos_ms: null, gl_no_ritmo_ms: null });
   });
 });

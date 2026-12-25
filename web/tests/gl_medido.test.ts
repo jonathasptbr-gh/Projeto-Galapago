@@ -1,0 +1,80 @@
+import { describe, expect, it } from 'vitest';
+import { cronometrarGl, esvaziarGl, semChamadas } from '../src/gl_medido';
+
+/** Um contexto de mentira: as funções no protótipo, como no navegador, e uma já trocada no objeto (o contador de envios). */
+function contexto() {
+  const chegou: unknown[][] = [];
+  const nomes = ['bindBuffer', 'bindTexture', 'activeTexture', 'bindVertexArray', 'bufferSubData', 'texSubImage2D', 'vertexAttribPointer', 'uniform1f', 'drawElements', 'useProgram', 'enable', 'createFramebuffer', 'getParameter', 'pixelStorei', 'bindAttribLocation'];
+  const proto = Object.fromEntries(nomes.map((n) => [n, (...a: unknown[]) => { chegou.push([n, ...a]); return n; }]));
+  const gl = Object.create(proto) as Record<string, (...a: unknown[]) => unknown>;
+  const contado = (...a: unknown[]): unknown => proto.bufferSubData(...a);
+  gl.bufferSubData = contado;
+  return { gl, chegou, contado };
+}
+
+describe('GL vazio', () => {
+  it('desenho e estado não chegam; leitura, criação e pixelStorei, sim', () => {
+    const { gl, chegou } = contexto(), passou = { envios: 0, alvos: 0 };
+    esvaziarGl(gl, passou);
+    for (const f of ['uniform1f', 'drawElements', 'useProgram', 'enable']) gl[f](1);
+    expect(chegou).toEqual([]);
+    expect(gl.getParameter(7)).toBe('getParameter');
+    gl.pixelStorei(1, 2);
+    gl.bindAttribLocation(1);
+    gl.createFramebuffer();
+    expect(chegou.map((c) => c[0])).toEqual(['getParameter', 'pixelStorei', 'bindAttribLocation', 'createFramebuffer']);
+    expect(passou).toEqual({ envios: 0, alvos: 1 });
+  });
+
+  it('o dado que sobe vai de verdade, no objeto que o three crê ligado', () => {
+    const { gl, chegou } = contexto(), passou = { envios: 0, alvos: 0 };
+    esvaziarGl(gl, passou);
+    gl.bindBuffer(0x8892, 'A');
+    gl.bindBuffer(0x8892, 'B');
+    gl.bufferSubData(0x8892, 0, 'dado');
+    expect(chegou).toEqual([['bindBuffer', 0x8892, 'B'], ['bufferSubData', 0x8892, 0, 'dado']]);
+    chegou.length = 0;
+    gl.activeTexture(0x84c3);
+    gl.bindTexture(0x8513, 'cubo');
+    gl.activeTexture(0x84c1);
+    gl.bindTexture(0x8513, 'outro');
+    gl.activeTexture(0x84c3);
+    // A face sobe no cubo ligado naquela unidade.
+    gl.texSubImage2D(0x8516, 0);
+    expect(chegou).toEqual([['activeTexture', 0x84c3], ['bindTexture', 0x8513, 'cubo'], ['texSubImage2D', 0x8516, 0]]);
+    chegou.length = 0;
+    // O atributo e o índice ficam gravados no VAO certo.
+    gl.bindVertexArray('vao');
+    gl.vertexAttribPointer(2);
+    gl.bindBuffer(0x8893, 'I');
+    expect(chegou).toEqual([['bindVertexArray', 'vao'], ['bindBuffer', 0x8892, 'B'], ['vertexAttribPointer', 2], ['bindVertexArray', 'vao'], ['bindBuffer', 0x8893, 'I']]);
+    expect(passou.envios).toBe(4);
+  });
+
+  it('devolve o contexto como era: a função trocada antes e as do protótipo', () => {
+    const { gl, chegou, contado } = contexto();
+    for (const trocar of [() => esvaziarGl(gl, { envios: 0, alvos: 0 }), () => cronometrarGl(gl, semChamadas())]) {
+      const voltar = trocar();
+      expect(Object.keys(gl).length).toBeGreaterThan(10);
+      voltar();
+      voltar();
+      expect(Object.keys(gl)).toEqual(['bufferSubData']);
+      expect(gl.bufferSubData).toBe(contado);
+    }
+    gl.drawElements(9);
+    expect(chegou).toEqual([['drawElements', 9]]);
+  });
+});
+
+it('GL cronometrado: repassa tudo e separa as chamadas de mais de 0,5 ms', () => {
+  const { gl, chegou } = contexto(), c = semChamadas();
+  let t = 0, passo = 0.1;
+  cronometrarGl(gl, c, () => (t += passo));
+  expect(gl.getParameter(3, 4)).toBe('getParameter');
+  passo = 2;
+  gl.drawElements(5);
+  gl.drawElements(6);
+  expect(chegou).toEqual([['getParameter', 3, 4], ['drawElements', 5], ['drawElements', 6]]);
+  expect(c).toMatchObject({ chamadas: 3, longas: 2, quais: { drawElements: { vezes: 2, pior_ms: 2 } } });
+  expect(c.ms).toBeCloseTo(4.1);
+});
