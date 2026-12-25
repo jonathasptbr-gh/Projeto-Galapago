@@ -91,6 +91,21 @@ describe.each([42, 7, 1234])('DS23 — a beira do maciço (semente %i)', (sement
   }, 60_000);
 });
 
+it.each([42, 7])('DS23: semente %i: a espera olha os quatro lados: falta forma onde o anel entra no maciço, e só ali', async (semente) => {
+  vi.resetModules();
+  const { EsperaBacias, ESPERA_BACIAS_S } = await import('../src/sim/espera_bacias'), { MONTANHA } = await import('../src/sim/mapa/montanha');
+  const { x, z } = primeiraMontanha(semente), e = new EsperaBacias(() => true), R = RAIO_MACICO + 30;
+  // Esgotada a espera das bacias, só as formas ainda seguram a leitura.
+  e.pronto(x + 2 * R, z, 1, semente);
+  e.quadro(ESPERA_BACIAS_S);
+  for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+    expect(e.pronto(x + a * R, z + b * R, 40, semente), `${a},${b}`).toBe(false);
+    expect(e.pronto(x + a * R, z + b * R, 20, semente), `${a},${b}`).toBe(true);
+  }
+  MONTANHA.ligada = false;
+  expect(e.pronto(x, z, 40, semente)).toBe(true);
+});
+
 describe('DS23 — o jogo', () => {
   const main = readFileSync(new URL('../src/main.ts', import.meta.url), 'utf8');
   it('a espera sabe se as formas vêm, e o fim e a falha do Worker a soltam', () => {
