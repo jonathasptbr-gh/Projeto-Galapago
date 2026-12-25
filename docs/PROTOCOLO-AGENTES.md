@@ -100,6 +100,7 @@ Lote só de documentação ou trivial (texto, número, uma linha) dispensa a rev
   - Ela recusa com o completo vermelho e o lote que muda a geração do mundo sem completo verde no ramo.
 - **Depois de um rebase:** repetir o gate; se só entrou documentação, basta `tools/docs.sh`. O e2e local, só se o conflito foi em código que ele exercita.
 - **CI vermelho**, enxuto ou completo, tem dono: a sessão que publicou (num conjunto, a do lote culpado). Ela acompanha o completo até o fim (`tools/estado.sh --ci`) e conserta ou reverte. Rodada que cedeu: vale a do commit mais novo.
+- **Espera única** depois do último push do lote: em segundo plano, para o Web e o Completo juntos, acordando no fim dos dois ou na primeira falha.
 - **Fila:** com mais de uma sessão, a gerência dá a ordem. Com sessão de publicação aberta, as outras entregam o ramo verde e revisado, com o sha, e ela leva os prontos **num push só**; o relatório sai com a versão do conjunto. Sem ela, cada sessão publica o seu.
   - `node tools/juntar.mjs conferir <ramo>…` acusa conflito cedo; `juntar <destino> <ramo>…` faz um merge por lote, com os commits de cada um.
   - no conjunto rodam o gate enxuto uma vez e os e2e que os lotes tocam; o `juntar` já diz se a trava está fechada. Se o `main` andar, juntar de novo com outro destino, nunca `rebase` (desmancha os merges);
@@ -130,7 +131,7 @@ O que cada papel faz e quem abre sessões está no [contrato](../AGENTS.md#como-
 
 - **Gerência:** transforma itens em lotes, abre as sessões, recolhe os relatórios e arquiva. Junta o que chegou na rodada num só commit de roadmap. Mudança no contrato ou no protocolo chega ao operador como proposta, não como commit.
 - **Sessão limpa** (operador, sem perguntar): reler conversa longa é o maior gasto. A gerência troca de sessão quando fecha um ciclo (tema publicado, série de decisões, análise grande) ou perto de metade do contexto.
-  - **De trabalho:** trocar ao passar de 200 mil tokens ou 40 pontos (`context_usage` e `cost_usd` do `get_session`), compactar ou bater no [teto](#reparar). Ela se mede a cada commit, para nele e entrega a passagem; só segue se faltar apenas gate e entrega.
+  - **De trabalho:** trocar só entre etapas, com o sha entregue; no meio de uma, só aos 40 pontos (`cost_usd` do `get_session`) ou no [teto](#reparar). Ela se mede a cada commit, para nele e entrega a passagem; só segue se faltar apenas gate e entrega.
   - **Dividir antes de abrir:** item que não cabe nisso (cenário, mundo, água) vira etapas escritas pela gerência, cada uma com aceite próprio, ramo que possa ser publicado sozinho e sessão nova.
   - **Avaliação do ciclo** (operador): a cada reinício do limite de 5 h, a gerência marca o seguinte e abre uma sessão que mede as outras. Ajuste de método ela adota e põe à prova; contrato, metas e revisão seguem com o operador. Na troca, a gerência nova remarca.
 - **Direção:** aberta pelo operador ao lado da gerência, não acima: fecha o conceito com o operador antes de um item entrar na fila. O que ela fecha chega à gerência pelo operador.
@@ -147,7 +148,7 @@ O prompt preenchido é efêmero: não vai ao repositório. Título (operador): `
 Executar só **<item>** do roadmap (docs/ROADMAP.md#<âncora>): <resultado aceitável>.
 Decisões já tomadas pelo operador: <...>. O que não presumir: <...>.
 Estado medido: HEAD <sha>, site serve <sha>, CI <verde/vermelho>; confirmar com `tools/estado.sh --ci`.
-A cada commit, medir-se (`get_session` sem id): 200 mil tokens, 40 pontos ou compactou, parar e passar adiante.
+A cada commit, medir-se (`get_session` sem id): aos 40 pontos, parar e passar adiante; antes disso, trocar só entre etapas.
 
 Ler: AGENTS.md; protocolo §Começar, §Verificar, §Documentar, §Revisar,
 §Publicar; guia <sistema> §<seções>; <arquivos de código>. Não ler: acervo inteiro, material passado.
