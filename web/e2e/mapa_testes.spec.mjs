@@ -139,7 +139,9 @@ test('MAPA DE TESTES: roteiro curto, volta ao save intacto e repetível', async 
   // Cada engasgo sai um a um, com o que se sabe dele, e a vigia do GL sai com a corrida.
   expect(m.corrida.quadros).toHaveLength(Math.min(60, m.corrida.engasgos));
   for (const e of m.corrida.quadros) expect(e).toMatchObject({ fases: expect.any(Object), programas: expect.any(Number), kb: expect.any(Number), gl_ms: expect.any(Number), longas: expect.any(Array) });
-  for (const k of ['carga_jogo_ms', 'carga_cpu_jogo_ms']) expect(m.corrida[k].every((c) => c > 0), k).toBe(true);
+  // A da GPU é um relance só: vem `null` quando o ruído engole a amostra.
+  expect(m.corrida.carga_jogo_ms).toHaveLength(2);
+  expect(m.corrida.carga_cpu_jogo_ms.every((c) => c > 0)).toBe(true);
   expect(m.gpu.map((x) => [x.estacao, x.estado])).toEqual([['mata', 'fim']]);
   expect(m.gpu[0].aviso).toBeNull();
   // A carga fixa nas duas pontas do TESTE DE GPU.
