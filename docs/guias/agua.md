@@ -151,7 +151,7 @@ Os números são a seção `chuva` de [`agua.json`](../../dados/agua.json); a va
 
 ## Lâmina
 
-Arquivos: `agua_relevo_view.ts`, `agua_raio_passe.ts`, `agua_reflexo_corpo.ts`, `agua_caustica.ts`
+Arquivos: `agua_relevo_view.ts`, `agua_raio_passe.ts`, `agua_reflexo_corpo.ts`, `agua_espelho.ts`, `agua_caustica.ts`
 
 [`agua_relevo_view.ts`](../../web/src/agua_relevo_view.ts) desenha tudo com um material (`materialAguaRasa`).
 
@@ -215,6 +215,9 @@ As etapas da água no [TESTE DE GPU](medicao.md#teste-de-gpu):
 - `agua` esconde tudo; `agua-luz`, `agua-reflexo-ceu`, `agua-sem-refracao` e `agua-sem-pocas` tiram uma parte.
 - **Com a mesma imagem:** `agua-copia` tira a cópia da cena e os passes do reflexo; `agua-raio`, só o passe do raio. Sem poça na tela, a diferença entre as duas é a cópia.
 - `agua-reflexo-ceu` e `agua-raio` só entram com rio ou lago que ande o raio (`algumRaioNaCena`): na cheia, nenhum.
+- `agua-espelho` e `agua-espelho-refeito` trocam o reflexo pelo **espelho de plantas** (`agua_espelho.ts`), do [estudo aberto](../estudos/reflexo-agua/README.md). A diferença sai contra o reflexo do jogo.
+  - A primeira refaz o espelho quadro sim, quadro não, e mede sempre um número par de desenhos (`alternada`): dá a média. A segunda refaz em todo desenho: é o pior quadro.
+  - Fora delas não há alvo, programa nem desenho a mais. O que reflete está na lista `espelho.reflete`.
 
 **Armadilhas:**
 

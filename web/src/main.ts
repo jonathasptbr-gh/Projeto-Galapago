@@ -38,6 +38,7 @@ import { indicePesoJanela } from './sim/mapa/janela';
 import { NuvemCrateraView } from './nuvem_cratera_view';
 import { nivelContatoRespingo, type ContatoRespingo } from './sim/agua_respingos';
 import { fluxoVisualGrade } from './sim/agua_poca';
+import { espelho } from './agua_espelho';
 import {
   atualizarFluidezAgua, atualizarLuzDaAgua, configurarQualidadeAgua, criarPocas, ligarFundoAgua,
   definirPesoCheia, obstaculosDoPerfilAgua, regiaoDaCamera, type FluidezQuadro,
@@ -5103,6 +5104,8 @@ function iniciarSistemas(copas?: CopaParticula[]): void {
     mediump: { emulacao: EMULACAO_MEDIUMP, ultimo: ULTIMO_MEDIUMP },
     // TESTE DE GPU: `iniciar(opcoes)`, `teste.estado`, `paraRegistro()`, `desenharParado()`.
     testeGpu,
+    // O espelho de plantas que as etapas `agua-espelho*` ligam: o que reflete, a força e o gasto.
+    aguaEspelho: espelho,
     // AC20: o censo de visibilidade (só medição, `bench/visibilidade_censo.mjs`).
     visibilidade: (() => {
       const ctx: ContextoCenso = {

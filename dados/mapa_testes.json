@@ -157,8 +157,8 @@
       "gpu": [
         {
           "estacao": "pedras",
-          "etapas": [ "agua", "agua-reflexo-ceu", "agua-copia", "chao", "sombra" ],
-          "teto_s": 16
+          "etapas": [ "agua", "agua-espelho", "agua-espelho-refeito", "agua-reflexo-ceu", "agua-copia", "chao", "sombra" ],
+          "teto_s": 22
         },
         {
           "estacao": "alto",
@@ -177,13 +177,13 @@
         },
         {
           "estacao": "margem",
-          "etapas": [ "agua", "agua-sem-refracao", "agua-copia", "grama", "chao", "agua-contato" ],
-          "teto_s": 18
+          "etapas": [ "agua", "agua-espelho", "agua-espelho-refeito", "agua-sem-refracao", "agua-copia", "grama", "chao", "agua-contato" ],
+          "teto_s": 24
         },
         {
           "estacao": "lago",
-          "etapas": [ "agua", "agua-reflexo-ceu", "agua-copia", "agua-raio", "grama", "sombra", "chao" ],
-          "teto_s": 20
+          "etapas": [ "agua", "agua-espelho", "agua-espelho-refeito", "agua-reflexo-ceu", "agua-copia", "agua-raio", "grama", "sombra", "chao" ],
+          "teto_s": 26
         },
         {
           "estacao": "outono",

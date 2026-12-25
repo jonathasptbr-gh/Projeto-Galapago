@@ -48,6 +48,8 @@ describe('MAPA DE TESTES: os dados e o roteiro', () => {
     for (const id of ['encosta', 'lago', 'pedras']) expect(de(id).etapas).toEqual(expect.arrayContaining(['agua', 'agua-reflexo-ceu', 'agua-copia', 'chao']));
     for (const id of ['lago', 'alto', 'vagalumes']) expect(de(id).etapas).toEqual(expect.arrayContaining(['agua', 'agua-reflexo-ceu', 'agua-raio', 'chao']));
     expect(de('margem').etapas).toEqual(expect.arrayContaining(['agua', 'agua-sem-refracao', 'agua-copia', 'chao']));
+    // Estudo `reflexo-agua`: o espelho de plantas, pela média e pelo pior quadro.
+    for (const id of ['lago', 'margem', 'pedras']) expect(de(id).etapas).toEqual(expect.arrayContaining(['agua-espelho', 'agua-espelho-refeito']));
     // Na cheia ninguém anda o raio: ali essas duas mediriam zero.
     for (const v of Object.values(cfg.versoes)) for (const g of v.gpu) if (cfg.estacoes.find((e) => e.id === g.estacao)!.cena.cheia) {
       for (const e of ['agua-reflexo-ceu', 'agua-raio']) expect(g.etapas).not.toContain(e);
@@ -55,7 +57,7 @@ describe('MAPA DE TESTES: os dados e o roteiro', () => {
     for (const v of Object.values(cfg.versoes)) for (const g of v.gpu) expect(g.etapas).not.toContain('vis-grama-recorte');
     for (const p of passos) expect(p.etapas).not.toContain('rochas');
     expect(opcoesDaGpu(de('outono'))).toEqual({ tetoMs: 40_000, cargas: 8, intercalado: { ...INTERCALADO_PADRAO, blocos: 32 } });
-    expect(opcoesDaGpu(de('lago'))).toEqual({ tetoMs: 20_000, cargas: 8, intercalado: INTERCALADO_PADRAO });
+    expect(opcoesDaGpu(de('lago'))).toEqual({ tetoMs: 26_000, cargas: 8, intercalado: INTERCALADO_PADRAO });
     const torto = structuredClone(cfg);
     torto.versoes.completo.gpu[0].blocos = 30;
     expect(validarConfig(torto)).toEqual(['completo: blocos de pedras']);
@@ -66,8 +68,8 @@ describe('MAPA DE TESTES: os dados e o roteiro', () => {
   });
 
   it('dura até ~9 min o completo e ~2 min o rápido', () => {
-    // No aparelho sai ~35 s acima da conta.
-    expect(duracaoPrevista(cfg, 'completo')).toBeLessThanOrEqual(505);
+    // No aparelho sai ~35 s acima da conta. 18 s são do espelho de plantas, enquanto o estudo `reflexo-agua` está aberto.
+    expect(duracaoPrevista(cfg, 'completo')).toBeLessThanOrEqual(505 + 18);
     expect(duracaoPrevista(cfg, 'completo')).toBeGreaterThan(300);
     expect(duracaoPrevista(cfg, 'rapido')).toBeLessThanOrEqual(140);
     // A primeira descansa antes de medir: o aparelho acabou de abrir o mundo.

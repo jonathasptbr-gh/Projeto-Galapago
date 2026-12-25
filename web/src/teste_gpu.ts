@@ -54,6 +54,8 @@ export interface EtapaGpu {
    * andando, que o mapa guardado parado não cobre.
    */
   andando?: boolean;
+  /** Um desenho custa mais que o seguinte: os quadros desta etapa e das referências dela desenham um número par de vezes. */
+  alternada?: boolean;
   /** A etapa é uma troca de resolução (custo por pixel), não um corte. */
   resolucao?: boolean;
 }
@@ -92,6 +94,12 @@ export interface OpcoesTesteGpu {
 export const INTERCALADO_PADRAO = { blocos: 16, quadros: 2, descartar: 1 };
 /** Desenhos por quadro no aparelho: a GPU fica ocupada, o relógio não cai e a espera fixa se dilui. */
 export const RAJADA_PADRAO = 2;
+
+/** Desenhos num quadro do teste: um número par na etapa alternada e nas referências dela, para a medida ser a média do desenho caro e do barato. */
+export const desenhosPorQuadro = (rajada: number | undefined, alternada: boolean): number => {
+  const n = Math.max(1, rajada ?? 1);
+  return alternada ? 2 * Math.ceil(n / 2) : n;
+};
 
 /** ~1 min no aparelho: 20 itens × (0,8 s + 2,2 s) mais a espera. */
 export const OPCOES_PADRAO: OpcoesTesteGpu = {
