@@ -233,7 +233,7 @@ export function doPiorAoMelhor<T extends { quadro: ResumoMapa | null; potencial:
 export const PARTE_DE: Readonly<Record<string, string>> = {
   'agua-luz': 'agua', 'agua-sem-pocas': 'agua', 'agua-reflexo-ceu': 'agua', 'agua-contato': 'agua', 'agua-movimento': 'agua',
   'agua-sem-refracao': 'agua', 'agua-copia': 'agua', 'agua-espelho': 'agua', 'chao-sem-musgo': 'chao', 'chao-sem-neve': 'chao', 'chao-sem-lama': 'chao', 'chao-sem-folhas': 'chao', 'chao-sem-pedra': 'chao', 'chao-sem-beira': 'chao',
-  relevo: 'chao', 'sombra-objetos': 'sombra', 'sombra-troncos': 'sombra-objetos', 'sombra-lobo': 'sombra', fxaa: 'passe-final', nitidez: 'passe-final', nevoa: 'passe-final',
+  relevo: 'chao', 'sombra-objetos': 'sombra', 'sombra-copas': 'sombra-objetos', 'sombra-lobo': 'sombra', fxaa: 'passe-final', nitidez: 'passe-final', nevoa: 'passe-final',
   formacoes: 'rochas', 'sub-bosque-fl1': 'plantas', 'copas-fora-da-sombra': 'copas',
 };
 /** Etapas que não tiram um pedaço da cena (trocam a câmera, ou a tiram inteira): fora da mesma lista. */
@@ -253,7 +253,7 @@ export const naoConclui = (e: Pick<EtapaMedida, 'faixa_ms'>): boolean =>
   !!e.faixa_ms && e.faixa_ms[0] <= 0 && e.faixa_ms[1] >= 0 && Math.max(-e.faixa_ms[0], e.faixa_ms[1]) > SEM_CUSTO_MS;
 
 /** O que só se paga quando a sombra se refaz; o remendo do lobo é de todo quadro. */
-const DO_REDESENHO: ReadonlySet<string> = new Set(['sombra', 'sombra-objetos', 'sombra-troncos']);
+const DO_REDESENHO: ReadonlySet<string> = new Set(['sombra', 'sombra-objetos', 'sombra-copas']);
 
 /**
  * As `n` etapas que mais custam, cada uma na estação em que pesou mais; a que cruza o zero de um bloco a outro é ruído.

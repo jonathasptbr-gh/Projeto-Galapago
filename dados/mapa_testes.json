@@ -157,12 +157,12 @@
       "gpu": [
         {
           "estacao": "pedras",
-          "etapas": [ "agua-espelho", "quadro-vazio", "moitas", "sombra", "sombra-objetos", "sombra-troncos", "chao-pedras" ],
+          "etapas": [ "agua-espelho", "quadro-vazio", "moitas", "sombra", "sombra-objetos", "sombra-copas", "chao-pedras" ],
           "teto_s": 20
         },
         {
           "estacao": "alto",
-          "etapas": [ "quadro-vazio", "moitas", "sombra-objetos", "sombra-troncos", "chao-pedras", "relevo", "lajes" ],
+          "etapas": [ "quadro-vazio", "moitas", "sombra-objetos", "sombra-copas", "chao-pedras", "relevo", "lajes" ],
           "teto_s": 20
         },
         {
@@ -187,7 +187,7 @@
         },
         {
           "estacao": "outono",
-          "etapas": [ "quadro-vazio", "plantas", "passe-final", "sombra-objetos", "sombra-troncos", "troncos", "chao-pedras" ],
+          "etapas": [ "quadro-vazio", "plantas", "passe-final", "sombra-objetos", "sombra-copas", "troncos", "chao-pedras" ],
           "teto_s": 34,
           "blocos": 32
         }

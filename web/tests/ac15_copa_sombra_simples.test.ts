@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { lerContornosT3, type MalhaT3 } from '../src/copa_t3_view';
 import {
-  ESCALA, RAMOS_POR_CARTAO, geometriaDaSombraSimples, registrarSombraSimples, simplificarCopaDaSombra,
+  ESCALA, RAMOS_POR_CARTAO, Z_DO_RAMO, geometriaDaSombraSimples, registrarSombraSimples, simplificarCopaDaSombra,
 } from '../src/copa_sombra_simples';
 import { lerT3 } from './apoio/flora';
 
@@ -69,10 +69,39 @@ describe('AC15 — a forma simplificada da copa (pura)', () => {
     const primeiro = (x: MalhaT3): number => { let t = 0; while (x.b[t * 4 + 2] > 0) t += 6; return t; };
     const i = primeiro(m), j = primeiro(s);
     expect(s.uv.slice(j * 2, j * 2 + 6)).toEqual(m.uv.slice(i * 2, i * 2 + 6));
-    expect(s.b.slice(j * 4, j * 4 + 12)).toEqual(m.b.slice(i * 4, i * 4 + 12));
+    for (let k = 0; k < 3; k++) expect(s.b[(j + k) * 4 + 3]).toBe(m.b[(i + k) * 4 + 3]);
     const lado = (x: MalhaT3, t: number): number =>
       Math.hypot(x.v[t * 3] - x.v[t * 3 + 3], x.v[t * 3 + 1] - x.v[t * 3 + 4], x.v[t * 3 + 2] - x.v[t * 3 + 5]);
     expect(lado(s, j) / lado(m, i)).toBeCloseTo(ESCALA, 5);
+  });
+
+  it('DS38: o ramo leva em aT3 o caminho de cada vértice ao circuncentro; billboard e cortina não mudam', () => {
+    const chave = (b: readonly number[], uv: readonly number[], i: number, n: number): string => [...b.slice(i * 4, (i + n) * 4), ...uv.slice(i * 2, (i + n) * 2)].join();
+    for (const nome of Object.keys(MALHAS)) {
+      const m = MALHAS[nome], s = simplificarCopaDaSombra(m, GRADE);
+      if (!s) continue;
+      const deAntes = new Set<string>();
+      for (let t = 0; t < m.c.length; ) { const n = m.b[t * 4 + 2] > 0 ? 6 : 3; deAntes.add(chave(m.b, m.uv, t, n)); t += n; }
+      let ramos = 0;
+      for (let t = 0; t < s.c.length; ) {
+        const z = s.b[t * 4 + 2], n = z > 0 ? 6 : 3;
+        if (z >= 0) expect(deAntes.has(chave(s.b, s.uv, t, n)), nome).toBe(true);
+        else {
+          ramos++;
+          const ate = [0, 1, 2].map((k) => [s.b[(t + k) * 4], s.b[(t + k) * 4 + 1], s.b[(t + k) * 4 + 2] + Z_DO_RAMO]);
+          const centros = ate.map((d, k) => d.map((x, e) => s.v[(t + k) * 3 + e] + x)), raio = Math.hypot(...ate[0]);
+          for (const k of [1, 2]) {
+            expect(Math.hypot(...ate[k]), nome).toBeCloseTo(raio, 4);
+            for (let e = 0; e < 3; e++) expect(centros[k][e], nome).toBeCloseTo(centros[0][e], 4);
+          }
+          // O f16 de `aT3` guarda o caminho com erro bem menor que a folga do corte (0,05 u).
+          for (const d of ate) for (const x of d) expect(Math.abs(x)).toBeLessThan(4);
+        }
+        t += n;
+      }
+      // Quase todo ramo se deixa cortar: sem isto o corte da sombra não poupa nada.
+      expect(ramos / contar(s).tri, nome).toBeGreaterThan(nome.includes('Salgueiro') ? 0.1 : 0.95);
+    }
   });
 
   it('o contorno não incha: o puxão para dentro segura a copa no raio de antes', () => {

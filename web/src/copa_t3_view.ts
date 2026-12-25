@@ -4,6 +4,8 @@ import { GLSL_CURVA } from './sim/curva_arvore';
 import { QUEDA_DECL, QUEDA_T3_CODIGO, type UniformesFolhagem } from './folhagem_view';
 import { OTIM } from './otim';
 import { comGemeaDePrepasse, encadearRemendo, remendar } from './remendo';
+import { Z_DO_RAMO } from './copa_sombra_simples';
+import { FOLGA_ARVORE, uContornoSombra } from './sombra_contorno';
 import { profundidadeSemCor } from './sombra_tela';
 
 /**
@@ -168,6 +170,31 @@ export function gemeaDePrepasseT3(
 }
 
 /**
+ * DS38: o cartão da copa inteiro além de um lado do contorno da sombra vai para
+ * trás do fundo da câmera dela, e a GPU o corta sem pintar. O centro e o raio são
+ * do cartão, então os vértices dele decidem igual; se o arredondamento os separar,
+ * o cartão já está todo fora e nada que se leia muda. O centro do ramo vem da copa
+ * simples (`guardarCentro`); o cartão sem centro (a cortina do salgueiro) fica.
+ */
+const CORTE_NO_VERTICE = `#include <project_vertex>
+      bool t3Fora = false;
+      #ifdef USE_INSTANCING
+      if (aT3.z != 0.0) {
+        vec3 t3Lados = vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz));
+        vec2 t3Centro = mvPosition.xy;
+        float t3Raio = 0.7072 * aT3.z * t3Lados.x;
+        if (aT3.z < 0.0) {
+          vec3 t3Ate = vec3(aT3.xy, aT3.z + ${Z_DO_RAMO.toFixed(1)});
+          t3Centro += (modelViewMatrix * (instanceMatrix * vec4(t3Ate, 0.0))).xy;
+          t3Raio = length(t3Ate) * max(t3Lados.x, max(t3Lados.y, t3Lados.z));
+        }
+        float t3Dentro = 1.0;
+        for (int i = 0; i < 6; i++) t3Dentro = min(t3Dentro, dot(uContornoSombra[i], vec3(t3Centro, 1.0)) + t3Raio + ${FOLGA_ARVORE.toFixed(2)});
+        t3Fora = t3Dentro < 0.0;
+      }
+      #endif`;
+
+/**
  * Sombra da copa T3: curva da beira (como `sombraArvore`), a queda gradual e a
  * abertura do billboard (voltado para o sol) da cor, e o recorte do atlas.
  */
@@ -175,12 +202,14 @@ export function criarSombraT3(u: UniformesT3, { uQuedaT3, uRetem }: Pick<Uniform
   const mat = profundidadeSemCor(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }));
   mat.name = 'sombra-copa-t3';
   mat.onBeforeCompile = (shader) => remendar(shader, {
-    uniforms: { uAtlasT3: u.uAtlasT3, uQuedaT3, uRetem },
-    verticeDecl: `${GLSL_CURVA}${VERTICE_DECL}uniform float uQuedaT3;\n${QUEDA_DECL}`,
+    uniforms: { uAtlasT3: u.uAtlasT3, uQuedaT3, uRetem, uContornoSombra },
+    verticeDecl: `${GLSL_CURVA}${VERTICE_DECL}uniform float uQuedaT3;\nuniform vec3 uContornoSombra[6];\n${QUEDA_DECL}`,
     vertice: [
       ['#include <begin_vertex>', '#include <begin_vertex>\n      transformed = curvarPonto(transformed, aCurva);'],
       ['#include <project_vertex>', QUEDA_T3_CODIGO],
       ['#include <project_vertex>', abre('t3Escala')],
+      ['#include <project_vertex>', CORTE_NO_VERTICE],
+      ['#include <logdepthbuf_vertex>', 'if (t3Fora) gl_Position.z = 2.0 * gl_Position.w;\n      #include <logdepthbuf_vertex>'],
     ],
     fragmentoDecl: RECORTE_DECL,
     fragmento: [['void main() {', `void main() {\n      ${RECORTE}`]],

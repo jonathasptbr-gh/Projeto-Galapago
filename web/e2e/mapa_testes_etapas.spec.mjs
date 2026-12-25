@@ -73,7 +73,7 @@ for (const { estacao, parte, etapas } of casos) test(`MAPA DE TESTES: cada etapa
 
 // Pelo TESTE DE GPU de verdade: todo quadro da referência faz as mesmas chamadas, também o primeiro depois de
 // uma etapa, e todo quadro de uma etapa as dela. Bloco de sombra solto e remontado entre as duas entraria na medida.
-for (const { estacao, etapas } of cfg.versoes.completo.gpu.filter((g) => g.etapas.includes('sombra-troncos'))) test(`MAPA DE TESTES: as chamadas da GPU em ${estacao} não mudam no meio da medida`, async ({ page }) => {
+for (const { estacao, etapas } of cfg.versoes.completo.gpu.filter((g) => g.etapas.includes('sombra-copas'))) test(`MAPA DE TESTES: as chamadas da GPU em ${estacao} não mudam no meio da medida`, async ({ page }) => {
   test.setTimeout(600_000);
   await semDesenho(page);
   await page.setViewportSize({ width: 180, height: 400 });

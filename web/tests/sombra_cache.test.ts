@@ -33,6 +33,7 @@ import {
 const REMENDOS = 7;
 import { definirBlocosDaSombra, definirChaoDaSombra, ligarSombraSoDaTela, ultimoCorteSombra } from '../src/sombra_tela';
 import { podeFazerSombra } from '../src/sombra_chao';
+import { uContornoSombra } from '../src/sombra_contorno';
 import { registrarQueda } from '../src/folha_caida';
 import { Rng } from '../src/sim/rng';
 import { OTIM } from '../src/otim';
@@ -967,12 +968,14 @@ describe('contorno da vista no mapa guardado (DS19)', () => {
       f.r.shadowMap.render([m.sol], m.cena, m.camera);
       return f.passes.slice(antes);
     };
-    let redesenho: Passe | null = null;
+    let redesenho: Passe | null = null, noVertice: number[] = [];
     for (let i = 0; i < 40; i++) {
       const p = quadro();
-      if (estadoCacheSombra.ultimo === 'redesenho') redesenho = p[0];
+      if (estadoCacheSombra.ultimo !== 'redesenho') continue;
+      redesenho = p[0];
+      noVertice = [...uContornoSombra.value];
     }
-    return { f, m, caixas, foco, quadro, redesenho: redesenho! };
+    return { f, m, caixas, foco, quadro, redesenho: redesenho!, noVertice };
   };
   const GIRO = 0.003;
 
@@ -987,6 +990,18 @@ describe('contorno da vista no mapa guardado (DS19)', () => {
     expect(com).toBeGreaterThan(20);
     expect(com).toBeLessThan(sem * 0.9);
     expect(conta(0, true)).toBe(conta(0, false));
+  });
+
+  it('DS38: o redesenho com contorno o leva ao vértice da copa; sem ele, o vértice não corta nada', () => {
+    const TUDO_DENTRO = [0, 1, 2, 3, 4, 5].flatMap(() => [0, 0, 1]);
+    const { noVertice } = montar(GIRO);
+    expect(noVertice).toHaveLength(18);
+    // As normais são unitárias no plano da luz.
+    const lados = [0, 1, 2, 3, 4, 5].map((i) => noVertice.slice(i * 3, i * 3 + 3)).filter(([x, y]) => x !== 0 || y !== 0);
+    expect(lados.length).toBeGreaterThanOrEqual(3);
+    for (const [x, y] of lados) expect(Math.hypot(x, y)).toBeCloseTo(1, 5);
+    expect(noVertice).not.toEqual(TUDO_DENTRO);
+    expect(montar(0).noVertice).toEqual(TUDO_DENTRO);
   });
 
   it('DS33: o passe leva a moita só no trecho do contorno e a copa sem a folha caída; a nua não vai', () => {
