@@ -40,3 +40,4 @@ Foto no contêiner: /root/.claude/uploads/746227b0-1593-515c-881a-eac5a62e9bc4/3
 
 ### F9 · 2026-12-25 · retoque · vento visível · novo
 "Os ventos, de tempestades e afins, possuem dois modelos distintos, os mais parecidos com uma névoa e um que parece uma linha. Vamos remover a linha, e deixar ligeiramente mais transparente ainda a névoa."
+Complemento (mesmo dia): "Isso vale também para os ventos do pulo, que devem ser apenas a versão de névoa mais transparente."
