@@ -197,13 +197,18 @@ export interface EntradaArea extends EntradaAmbiente {
   sorteio: () => number;
 }
 
+/** Quanto do rio cala ao lado da cachoeira, e a força dela, já com a distância, em que cala tudo isso. */
+const CEDE = 0.65, CEDE_COM = 0.4;
 /** O borbulhar da corredeira: quanto do volume e do corte (Hz) vai e vem. */
-const BORBULHA = 0.18;
+const BORBULHA = 0.35;
 
 /** O vai e vem da corredeira no tempo `t` (s), de 1 - `BORBULHA` a 1: três ondas que não se repetem juntas. */
 export function borbulho(t: number): number {
   return 1 - BORBULHA * (0.5 + (Math.sin(2.1 * t) + Math.sin(3.7 * t + 1.3) + Math.sin(5.3 * t + 4.1)) / 6);
 }
+
+/** A rampa (s) do tom, de uma queda à outra: mais curta, ele escorrega. */
+const TOM_S = 6;
 
 /** De quanto em quanto (s) se contam os bichos em volta. */
 const CONTA_S = 0.5;
@@ -223,6 +228,8 @@ export class AmbienteDaArea {
   corteVentoHz: number;
   corteQuedaHz: number;
   taxaQueda: number;
+  /** O borbulho deste quadro, a multiplicar a água por fora da rampa, que o apagaria. */
+  vivo = 1;
   private relogioS = 0;
   /** O coaxo deste quadro, ou `null`. */
   coaxo: { x: number; z: number; volume: number } | null = null;
@@ -260,12 +267,12 @@ export class AmbienteDaArea {
     this.antes = { x: e.x, z: e.z };
     // --- a água
     this.escuta.passo(e.x, e.z, e.aguaSom);
-    const { ouvida } = this.escuta, lugar = ouvida.lugar, vivo = borbulho(this.relogioS = (this.relogioS + e.dt) % 3600);
+    const { ouvida } = this.escuta, lugar = ouvida.lugar;
+    this.vivo = borbulho(this.relogioS = (this.relogioS + e.dt) % 3600);
     if (lugar) {
-      const corte = d.agua.corte_fraco_hz + (d.agua.corte_cheio_hz - d.agua.corte_fraco_hz) * lugar.forca * vivo;
+      const corte = d.agua.corte_fraco_hz + (d.agua.corte_cheio_hz - d.agua.corte_fraco_hz) * lugar.forca;
       this.corteHz += (corte - this.corteHz) * (1 - Math.exp(-e.dt / d.rampa_agua_s));
     }
-    this.agua.andar(e.dt, d.agua.volume * ouvida.forca * vivo, lugar, d.rampa_agua_s);
     // --- as cachoeiras em volta: a que mais soa dá o volume, e o lugar pende para ela
     const Q = d.queda, quedas = new SomaDoLugar();
     let mais = 0, coluna = false;
@@ -278,9 +285,11 @@ export class AmbienteDaArea {
     if (daQueda) {
       const k = this.queda.volume < 1e-3 ? 1 : 1 - Math.exp(-e.dt / d.rampa_agua_s);
       this.corteQuedaHz += (Q.corte_fraco_hz + (Q.corte_cheio_hz - Q.corte_fraco_hz) * daQueda.forca - this.corteQuedaHz) * k;
-      this.taxaQueda += ((coluna ? Q.taxa_coluna : Q.taxa_degraus) - this.taxaQueda) * k;
+      this.taxaQueda += ((coluna ? Q.taxa_coluna : Q.taxa_degraus) - this.taxaQueda) * (k === 1 ? 1 : 1 - Math.exp(-e.dt / TOM_S));
     }
     this.queda.andar(e.dt, Q.volume * quedas.forca, daQueda, d.rampa_agua_s);
+    // Ao lado da cachoeira o rio, que é a mesma gravação, dá lugar a ela.
+    this.agua.andar(e.dt, d.agua.volume * ouvida.forca * (1 - CEDE * clamp01(quedas.forca / CEDE_COM)), lugar, d.rampa_agua_s);
     // --- os bichos em volta
     this.contaS -= e.dt;
     if (this.contaS <= 0) {

@@ -157,9 +157,9 @@ Gravações reais de natureza, macias e próximas, como num documentário: posic
 - Comer, beber, cansaço, sono e dor só com a SOBREVIVÊNCIA ligada (`Sobrevivencia.sinaisSom`).
 - **Ambiente** ([`sim/som_ambiente.ts`](../../web/src/sim/som_ambiente.ts), bloco `area`): segue o lugar, com volume e posição em rampa. O fundo é o vento, que nunca some, mais a chuva e o fogo mais perto. O vento fraco sai grave (`corte_calmo_hz`): aberto, ele tem o timbre da água.
   - **Água:** o som nasce de queda rápida com corrente (`forcaDoSom`), em rio de qualquer largura: a água branca do declive (`corredeira`) com a velocidade, ou a queda d'água (`AguaFixa.queda`). Rio e riacho calmos, lago, lagoa, poça, pântano e o trecho solto por cratera calam.
-    - Ela borbulha: volume e corte vão e vêm um pouco (`borbulho`), sem se repetir.
+    - Ela borbulha: volume e corte vão e vêm (`borbulho`), sem se repetir.
   - **Cachoeira:** cada queda da montanha tem a voz dela (`vozDaQueda`), do lugar onde a água bate no poço: a força sai da batida e da altura, e o som vai mais longe que o do rio (`area.queda.distancia`).
-    - É a gravação do rio mais lenta; a da [coluna](agua.md#cachoeira-a-prumo) é a mais grave. A que mais soa dá o volume e o timbre.
+    - É a gravação do rio mais lenta; a da [coluna](agua.md#cachoeira-a-prumo) é a mais grave. A que mais soa dá o volume e o timbre, e ao lado dela o rio baixa. A queda só soa com o chunk dela carregado.
   - **Volume da água:** sai do lugar do trecho (`EscutaDoRio`) e cai com a distância. O teto (`area.agua.volume`) fica na altura das mordidas.
   - **Bichos:** canto, grilos e coaxo vêm dos pássaros, insetos, cigarras e sapos da [microfauna](fauna.md#comida-mínima-e-microfauna-e3d) em volta; escondido ou fugindo, cala. O canto pede luz e tempo calmo; grilo e sapo, noite (a cigarra também de dia, baixa). Rato e peixe não têm som.
 - **Controles:** ⚙ › SOM (`galapago-som-ligado`, `galapago-som-volume`). Nada sai antes do primeiro gesto, por regra do navegador; com a aba escondida o contexto suspende.

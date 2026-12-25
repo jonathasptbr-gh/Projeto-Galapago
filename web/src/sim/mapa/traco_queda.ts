@@ -103,9 +103,9 @@ export function tracoDaQueda(q: Cachoeira, semente: number): TracoDaQueda | null
 }
 
 /** O que a queda diz ao som: onde a água bate no poço, a força (0..1) e se é coluna. */
-export interface VozDaQueda { x: number; y: number; z: number; forca: number; coluna: boolean }
+export interface VozDaQueda { x: number; z: number; forca: number; coluna: boolean }
 /** A altura (u) em que a queda soa a menos, e a partir da qual a altura não soma mais; quanto da força a mais baixa tem. */
-const VOZ_ALTO = [2, 12], VOZ_BAIXA = 0.45;
+const VOZ_ALTO = [2, 12], VOZ_BAIXA = 0.6;
 
 /** A voz da queda: a batida mais forte no poço, tanto mais quanto mais alto a água cai; `null` se ela não chega a ele. */
 export function vozDaQueda(t: TracoDaQueda): VozDaQueda | null {
@@ -118,7 +118,7 @@ export function vozDaQueda(t: TracoDaQueda): VozDaQueda | null {
     z += b.z * b.forca;
   }
   const alto = clamp01((t.topo - t.baixo - VOZ_ALTO[0]) / (VOZ_ALTO[1] - VOZ_ALTO[0]));
-  return soma > 0 ? { x: x / soma, y: t.baixo, z: z / soma, forca: forca * (VOZ_BAIXA + (1 - VOZ_BAIXA) * alto), coluna: t.aperta } : null;
+  return soma > 0 ? { x: x / soma, z: z / soma, forca: forca * (VOZ_BAIXA + (1 - VOZ_BAIXA) * alto), coluna: t.aperta } : null;
 }
 
 /** Uma queda pronta para o desenho: a esfera que a contém, a malha da água e os grãos (gotas e névoa). */

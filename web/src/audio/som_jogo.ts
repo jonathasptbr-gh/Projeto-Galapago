@@ -126,6 +126,8 @@ export class SomJogo {
     this.motor.camada('chuva', a.chuva.arquivo, false);
     this.motor.camada('agua', a.agua.arquivo, true, 1, 16000);
     this.motor.camada('queda', a.agua.arquivo, true, DEFS_SOM.area.queda.taxa_degraus, 16000);
+    // Só o TESTAR SONS a toca: no jogo a coluna sai da camada 'queda', com a taxa dela.
+    this.motor.camada('coluna', a.agua.arquivo, true, DEFS_SOM.area.queda.taxa_coluna, 16000);
     this.motor.camada('aves', a.passaros.arquivo, true);
     this.motor.camada('aves2', a.passaros.arquivo, true, DEFS_SOM.area.bichos.segundo.taxa);
     this.motor.camada('grilos', a.insetos.arquivo, true);
@@ -338,7 +340,7 @@ export class SomJogo {
     });
     this.motor.ajustar('vento', a.vento, a.taxaVento, a.corteVentoHz);
     this.motor.ajustar('chuva', a.chuva);
-    this.motor.ajustar('agua', a.agua.volume, undefined, a.corteHz);
+    this.motor.ajustar('agua', a.agua.volume * a.vivo, undefined, a.corteHz * a.vivo);
     this.motor.ajustar('queda', a.queda.volume, a.taxaQueda, a.corteQuedaHz);
     this.motor.ajustar('aves', a.passaros.volume);
     this.motor.ajustar('aves2', a.passaros.volume * DEFS_SOM.area.bichos.segundo.volume);
@@ -377,7 +379,7 @@ export class SomJogo {
       case 'dormir': return laco('dormir', C.dormir, C.dormir.volume);
       case 'corredeira': return laco('agua', A.agua, W.agua.volume, W.agua.corte_cheio_hz);
       case 'cachoeira': return laco('queda', { ...A.agua, taxa: W.queda.taxa_degraus }, W.queda.volume, W.queda.corte_cheio_hz);
-      case 'coluna': return laco('queda', { ...A.agua, taxa: W.queda.taxa_coluna }, W.queda.volume, W.queda.corte_cheio_hz);
+      case 'coluna': return laco('coluna', { ...A.agua, taxa: W.queda.taxa_coluna }, W.queda.volume, W.queda.corte_cheio_hz);
       case 'vento': return laco('vento', A.vento, W.vento.volume, W.vento.corte_forte_hz);
       case 'chuva': return laco('chuva', A.chuva, A.chuva.volume);
       case 'passaros': return laco('aves', A.passaros, A.passaros.volume);

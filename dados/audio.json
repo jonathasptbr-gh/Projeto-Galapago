@@ -48,7 +48,7 @@
   "area": {
     "vento": { "volume": 0.8, "piso": 0.25, "corte_calmo_hz": 500, "corte_forte_hz": 6000 },
     "agua": { "volume": 0.17, "v": [0.8, 1.1], "corte_fraco_hz": 1800, "corte_cheio_hz": 6000 },
-    "queda": { "volume": 0.3, "distancia": { "ref": 5, "max": 60, "queda": 1 }, "taxa_degraus": 0.8, "taxa_coluna": 0.58, "corte_fraco_hz": 900, "corte_cheio_hz": 3200 },
+    "queda": { "volume": 0.3, "distancia": { "ref": 5, "max": 44, "queda": 1 }, "taxa_degraus": 0.8, "taxa_coluna": 0.58, "corte_fraco_hz": 900, "corte_cheio_hz": 3200 },
     "escuta": { "raio": 24, "por_quadro": 90, "leituras": 12 },
     "bichos": {
       "distancia": { "ref": 6, "max": 36, "queda": 0.6 },
