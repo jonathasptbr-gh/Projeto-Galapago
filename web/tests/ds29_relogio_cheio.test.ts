@@ -68,7 +68,7 @@ async function rodar(a: Aparelho, travas: number[] = [], aCadaQuadro: (m: MapaTe
     porEm: (x: number, z: number) => { onde = { x, z }; }, momento: () => {}, manter: () => {}, cenaAgora: () => ({}), montagem: () => ({ faltam_chunks: 2, preparo: 'dados' }),
     custo: () => ({ chamadas: 999, triangulos: 1e6 }), trabalho: () => ({ trabalho_ms: trabalho, maior: 'vida', maior_ms: trabalho }), fases: () => ({ vida: trabalho }), renderMs: () => 1,
     cpu: { quadro: () => false, zerar: () => {}, parar: () => { marcando = false; }, ligarEtapas: () => { marcando = true; }, guardarQuadro: () => {}, comecar: () => {}, resultado: () => null },
-    cargaCpu: { amostra: () => { usos.push({ metodo: 'cpu', i: mapa!.passoAtual, passo: mapa!.roteiro[mapa!.passoAtual].tipo, medindo: dentro().fase?.fase === 'medir', amostrando: dentro().amostras !== null, marcando }); return 2.004; } },
+    cargaCpu: { preparar: () => {}, amostra: () => { usos.push({ metodo: 'cpu', i: mapa!.passoAtual, passo: mapa!.roteiro[mapa!.passoAtual].tipo, medindo: dentro().fase?.fase === 'medir', amostrando: dentro().amostras !== null, marcando }); return 2.004; } },
     sombraInteira: () => {}, sombra: () => ({ passes: 0, refeitas: 0 }), amostrarGpu: (liga: boolean) => { amostra.ligada = liga; return amostra; },
     testeGpu: { carga, ativo: false, exigirPainel: true, iniciar: () => { inicioDoTeste.push(a.relogio); }, paraRegistro: () => ({}), interromper: () => {} },
     dadosRegistro: () => ({}), registro: () => ({}), ...com.ctx,
@@ -113,8 +113,8 @@ describe('DS29: a GPU se mede no relógio cheio', () => {
     expect(jogo.reduce((s, v) => s + v, 0) / jogo.length).toBeLessThan(0.75);
     // Durante os 5 s ninguém toca na carga; antes deles, só o relance da chegada, da GPU e da CPU.
     expect(usos.filter((u) => u.medindo || u.marcando)).toEqual([]);
-    expect(usos.filter((u) => u.passo === 'estacao' && !u.amostrando).map((u) => u.metodo)).toEqual(['relance', 'cpu', 'relance', 'cpu', 'relance', 'cpu']);
-    // Logo depois deles, a da CPU vem antes: esperar a GPU baixaria o relógio dela.
+    expect(usos.filter((u) => u.passo === 'estacao' && !u.amostrando).map((u) => u.metodo)).toEqual(['cpu', 'relance', 'cpu', 'relance', 'cpu', 'relance']);
+    // Nas duas pontas, a da CPU vem antes: esperar a GPU baixaria o relógio dela.
     expect(usos.filter((u) => u.passo === 'estacao' && u.amostrando && u.metodo !== 'bloco' && u.metodo !== 'encher').map((u) => u.metodo)).toEqual(['cpu', 'relance', 'cpu', 'relance', 'cpu', 'relance']);
     for (const m of r.medidas) expect(m.carga_cpu_jogo_ms).toEqual([2, 2]);
     // Em cada passo a carga leva a GPU lá antes da primeira rajada ou do teste.
@@ -261,7 +261,7 @@ describe('DS36: a corrida diz o que cada engasgo fez', () => {
   /** A corrida com uma troca de janela no quadro `troca` e um intervalo longo antes do quadro `longo`; `cancela`: o quadro em que o mapa para. */
   async function correr(troca: number, longo: number, cancela = Infinity) {
     const a = new Aparelho();
-    let k = -1, vigias = 0, soltas = 0, zeros = 0;
+    let k = -1, vigias = 0, soltas = 0, zeros = 0, detalhados = 0;
     const cargas: { soltas: number; k: number }[] = [];
     const lido = await rodar(a, [], (m) => {
       if (k >= 0 && ++k === longo) a.passar(60);
@@ -270,21 +270,23 @@ describe('DS36: a corrida diz o que cada engasgo fez', () => {
       cfg: so,
       ctx: {
         correr: () => { k = 0; }, pular: () => {}, janela: () => (k >= troca ? '1,0' : '0,0'), posicao: () => ({ x: 0, z: 0 }),
-        envios: () => ({ programas: k, envios: 7, kb: 3, buffers: 2, texturas: 1 }),
+        envios: () => (detalhados++, { programas: k, envios: 7, kb: 3, buffers: 2, texturas: 1 }),
         vigiarGl: () => { vigias++; return { quadro: () => { zeros++; return { ms: k, longas: [{ nome: 'texImage2D', ms: 9 }] }; }, soltar: () => { soltas++; } }; },
-        cargaCpu: { amostra: () => { cargas.push({ soltas, k }); return 2; } },
+        cargaCpu: { preparar: () => {}, amostra: () => { cargas.push({ soltas, k }); return 2; } },
       } as unknown as Partial<ContextoMapa>,
     });
-    return { c: lido.r.corrida as unknown as Record<string, never> & { quadros: Record<string, number>[]; engasgos: number; carga_cpu_jogo_ms: number[] }, vigias, soltas, zeros, cargas };
+    return { c: lido.r.corrida as unknown as Record<string, never> & { quadros: Record<string, number>[]; engasgos: number; carga_cpu_jogo_ms: number[] }, vigias, soltas, zeros, cargas, detalhados };
   }
 
   it('o detalhe é o do quadro do engasgo, com os ms desde a troca, e a carga fica fora da corrida', async () => {
-    const { c, vigias, soltas, zeros, cargas } = await correr(10, 14);
+    const { c, vigias, soltas, zeros, cargas, detalhados } = await correr(10, 14);
     expect(c.engasgos).toBe(1);
     expect(c.quadros[0]).toMatchObject({ troca: 0, programas: 14, gl_ms: 14, envios: 7, kb: 3, buffers: 2, texturas: 1, faltam_chunks: 2, longas: [{ nome: 'texImage2D', ms: 9 }] });
     expect(c.quadros[0].desde_troca_ms).toBeGreaterThan(60);
     expect(c.quadros[0].desde_troca_ms).toBeLessThan(60 + 5 * 2 * TELA);
     expect([vigias, soltas, zeros]).toEqual([1, 1, 40]);
+    // Só o quadro longo paga o detalhe.
+    expect(detalhados).toBe(1);
     // Uma carga fixa no meio da corrida seria ela mesma um engasgo.
     expect(cargas.filter((x) => x.k >= 0 && x.k < 40)).toEqual([]);
     expect(c.carga_cpu_jogo_ms).toEqual([2, 2]);

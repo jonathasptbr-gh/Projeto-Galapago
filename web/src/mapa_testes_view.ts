@@ -232,7 +232,7 @@ export interface MedidaMapa {
   perdidos: PerdidosDaEstacao | null;
   /** A carga fixa num relance ao chegar, antes do jogo normal, e logo depois dele (ms): o relógio em que se jogou. */
   carga_jogo_ms: [number | null, number | null];
-  /** A carga fixa da CPU nos mesmos dois momentos (ms): duas rodadas só se comparam em ms de CPU se ela for parecida. */
+  /** A carga fixa da CPU nos mesmos dois momentos (ms): os ms de CPU de duas rodadas se comparam divididos por ela. */
   carga_cpu_jogo_ms: [number | null, number | null];
   potencial: Potencial | null;
   /** Os passes da GPU pelo cronômetro dela, onde existe. */
@@ -413,6 +413,7 @@ export class MapaTestes {
       if (!this.ctx.pronto()) return;
       this.inicio = agora;
       this.ctx.testeGpu.carga.preparar();
+      this.ctx.cargaCpu.preparar();
       this.entrar(0, agora);
       return;
     }
@@ -468,8 +469,9 @@ export class MapaTestes {
     this.fase = new FaseParada(p.tipo === 'estacao' ? p.tempos : { ...p.tempos, medir_s: 0, medir_quadros: 0 });
     // Longe da medição: um relance não é aquecimento, e o jogo normal ainda se acalma por `aquecer_s`.
     const noJogo = p.tipo === 'estacao' || p.tipo === 'corrida';
-    this.cargaJogo = [noJogo ? this.ctx.testeGpu.carga.relance() : null, null];
+    // A CPU antes, como em `fecharCargas`.
     this.cargaCpuJogo = [noJogo ? r2(this.ctx.cargaCpu.amostra()) : null, null];
+    this.cargaJogo = [noJogo ? this.ctx.testeGpu.carga.relance() : null, null];
     this.perdidos = new Perdidos();
     this.ms = [];
     this.gpu = [];
@@ -825,7 +827,7 @@ export class MapaTestes {
         medidas,
         gpu: etapas,
         fps_real: this.resultadoVazao(medidas, plena),
-        metodo: 'potencial = 1000 / o maior entre a CPU (trabalho do quadro) e a GPU (rajada: o tempo de 5 desenhos seguidos menos o de 1, por desenho a mais, com a sombra refeita na fração sombra_refeita, contada no jogo), posto de acordo com o FPS da tela (contradiz; medido_fps é o cru); latencia_gpu_ms = um desenho sozinho até ler 1 pixel; quadro = intervalo entre quadros do jogo andando, sem a chegada nem o aquecimento; custo = o pior quadro, com a sombra; gpu = TESTE DE GPU na estação, dif_ms = referência − etapa, com a sombra refeita em todo quadro (o de sombra é um redesenho, e o que projeta sombra traz a parte dele num redesenho); carga_ms = um desenho de uma carga fixa, sempre a mesma, no instante da medida: relogio = carga_plena_ms (das menores da rodada) / carga_ms; a rajada vem depois de a carga fixa levar a GPU ao relógio cheio, e relogio_cheio = false diz que a medida não chegou lá; perdidos = os quadros perdidos do jogo normal, antes disso: t_ms desde o começo dele, fases do trabalho daquele intervalo em ms (gc_grande é quantas coletas de memória, não ms); relogio_jogo = o relógio num relance ao chegar e logo depois do jogo normal; carga_cpu_jogo_ms = a carga fixa da CPU nos mesmos dois momentos: cpu_desenho.jogo só se compara entre rodadas dividido por ela; a corrida traz as duas cargas, antes e depois; corrida.quadros = cada engasgo: o quadro que veio antes do intervalo longo, com as fases, o que mandou à GPU, gl_ms nas chamadas GL vigiadas (sem os uniforms) e as longas, de mais de 0,5 ms; corrigido = o potencial com a GPU no relógio pleno; gpu_em_cargas = gpu_ms / carga_ms, para comparar duas rodadas, só entre medidas com relogio_cheio (o melhor relógio que a própria rodada viu) e com carga_plena_ms parecida nas duas; ref_plena_ms = a referência do TESTE DE GPU no relógio pleno, e o ms de mais_caras é a % da etapa sobre ela (cru_ms é o medido); não corrige a CPU, e a parte que espera pela memória sai otimista com o relógio baixo; cpu_desenho = a CPU de um desenho: jogo = no jogo andando, as etapas somando render_ms; os outros são o mesmo quadro parado, com a sombra refeita: no_ritmo = um por quadro da tela, seguidos = sem pausa, vazio_* = com o GL sem fazer nada (só o nosso JS e o do three); relogio_x e relogio_js_x = no ritmo / seguidos; gl_*_ms = o que o driver e a espera pela fila somam ao JS (vale o gl_seguidos_ms: no ritmo da tela, o GL vazio alivia a CPU, o relógio pode baixar e a diferença sai menor); chamadas_gl = por quadro, com cada chamada cronometrada (isso encarece o quadro): longas passam de 0,5 ms',
+        metodo: 'potencial = 1000 / o maior entre a CPU (trabalho do quadro) e a GPU (rajada: o tempo de 5 desenhos seguidos menos o de 1, por desenho a mais, com a sombra refeita na fração sombra_refeita, contada no jogo), posto de acordo com o FPS da tela (contradiz; medido_fps é o cru); latencia_gpu_ms = um desenho sozinho até ler 1 pixel; quadro = intervalo entre quadros do jogo andando, sem a chegada nem o aquecimento; custo = o pior quadro, com a sombra; gpu = TESTE DE GPU na estação, dif_ms = referência − etapa, com a sombra refeita em todo quadro (o de sombra é um redesenho, e o que projeta sombra traz a parte dele num redesenho); carga_ms = um desenho de uma carga fixa, sempre a mesma, no instante da medida: relogio = carga_plena_ms (das menores da rodada) / carga_ms; a rajada vem depois de a carga fixa levar a GPU ao relógio cheio, e relogio_cheio = false diz que a medida não chegou lá; perdidos = os quadros perdidos do jogo normal, antes disso: t_ms desde o começo dele, fases do trabalho daquele intervalo em ms (gc_grande é quantas coletas de memória, não ms); relogio_jogo = o relógio num relance ao chegar e logo depois do jogo normal; carga_cpu_jogo_ms = a carga fixa da CPU nos mesmos dois momentos: cpu_desenho.jogo só se compara entre rodadas dividido por ela; a corrida traz as duas cargas, antes e depois; corrida.quadros = os 60 primeiros engasgos, um a um: o quadro que veio antes do intervalo longo, com as fases, o que mandou à GPU, gl_ms nas chamadas GL vigiadas (sem os uniforms) e as 12 piores acima de 0,5 ms; corrigido = o potencial com a GPU no relógio pleno; gpu_em_cargas = gpu_ms / carga_ms, para comparar duas rodadas, só entre medidas com relogio_cheio (o melhor relógio que a própria rodada viu) e com carga_plena_ms parecida nas duas; ref_plena_ms = a referência do TESTE DE GPU no relógio pleno, e o ms de mais_caras é a % da etapa sobre ela (cru_ms é o medido); não corrige a CPU, e a parte que espera pela memória sai otimista com o relógio baixo; cpu_desenho = a CPU de um desenho: jogo = no jogo andando, as etapas somando render_ms; os outros são o mesmo quadro parado, com a sombra refeita: no_ritmo = um por quadro da tela, seguidos = sem pausa, vazio_* = com o GL sem fazer nada (só o nosso JS e o do three); relogio_x e relogio_js_x = no ritmo / seguidos; gl_*_ms = o que o driver e a espera pela fila somam ao JS (vale o gl_seguidos_ms: no ritmo da tela, o GL vazio alivia a CPU, o relógio pode baixar e a diferença sai menor); chamadas_gl = por quadro, com cada chamada cronometrada (isso encarece o quadro): longas passam de 0,5 ms',
         estacoes: this.cfg.estacoes,
         registro: this.registro(),
       },

@@ -1,6 +1,7 @@
 /**
- * O contexto WebGL trocado por um instante, só na medição (`medida_cpu`): VAZIO, em que nada chega ao
- * driver e sobra o JS, ou CRONOMETRADO, que diz que chamadas demoram. Troca as funções no próprio objeto
+ * O contexto WebGL trocado, só na medição: por um instante (`medida_cpu`), VAZIO, em que nada chega ao
+ * driver e sobra o JS, ou CRONOMETRADO, que diz que chamadas demoram; ou VIGIADO, na corrida inteira do
+ * mapa. Troca as funções no próprio objeto
  * do contexto (o three as chama por ele) e as devolve na ordem inversa, para ele voltar ao que era.
  */
 import { chamar, type Fn } from './contador_gl';
@@ -112,11 +113,13 @@ export function cronometrarGl(gl: object, c: ChamadasGl, agora: () => number = (
   });
 }
 
-/** O que o quadro chama e pode segurar a CPU: envio, desenho, criação, programa e troca de alvo. Os uniforms ficam de fora: são muitos e curtos. */
-const PODE_SEGURAR = /^(buffer(Sub)?Data|(compressed)?[tT]ex(Sub)?Image[23]D|texStorage[23]D|generateMipmap|draw(Arrays|Elements|RangeElements)(Instanced)?|clear|useProgram|linkProgram|compileShader|getProgram(Parameter|InfoLog)|getUniformLocation|(create|delete)(Buffer|Texture|VertexArray|Framebuffer)|bindFramebuffer|bindVertexArray|blitFramebuffer|readPixels|flush|finish|fenceSync|clientWaitSync)$/;
-/** Chamadas longas guardadas por quadro; as outras só somam. */
+/** O que o quadro chama e pode segurar a CPU: envio, desenho, cópia de tela, criação, programa e troca de alvo. Os uniforms ficam de fora: são muitos e curtos. */
+const PODE_SEGURAR = /^(buffer(Sub)?Data|(compressed)?[tT]ex(Sub)?Image[23]D|copyTex(Sub)?Image[23]D|texStorage[23]D|renderbufferStorage(Multisample)?|generateMipmap|draw(Arrays|Elements|RangeElements)(Instanced)?|clear|useProgram|linkProgram|compileShader|getShader(Parameter|InfoLog)|getProgram(Parameter|InfoLog)|getActive(Uniform|Attrib)|get(Uniform|Attrib)Location|(create|delete)(Buffer|Texture|VertexArray|Framebuffer)|bindFramebuffer|bindVertexArray|blitFramebuffer|readPixels|flush|finish|fenceSync|clientWaitSync)$/;
+/** As que recebem o programa: a primeira consulta de um programa novo é a que espera ele ficar pronto. */
+const DO_PROGRAMA = /^(useProgram|getProgram(Parameter|InfoLog)|getActive(Uniform|Attrib)|get(Uniform|Attrib)Location)$/;
+/** As chamadas longas guardadas por quadro, as piores; as outras só somam. */
 const LONGAS_MAX = 12;
-/** `programa`: o que estava em uso, nos desenhos e no `useProgram`. */
+/** `programa`: o que estava em uso, nos desenhos, ou o da própria chamada. */
 export interface ChamadaLonga { nome: string; ms: number; programa?: string }
 /** O GL de um quadro: o tempo nas chamadas vigiadas e as longas. */
 export interface GlDoQuadro { ms: number; longas: ChamadaLonga[] }
@@ -134,19 +137,26 @@ export class VigiaGl {
   constructor(gl: object, nomeDe: (programa: unknown) => string | undefined, agora: () => number = () => performance.now()) {
     this.voltar = trocarFuncoes(gl, (nome, _, crua) => {
       if (!PODE_SEGURAR.test(nome)) return null;
-      const vigia = this, usa = nome === 'useProgram', comPrograma = usa || nome.startsWith('draw');
+      const vigia = this, usa = nome === 'useProgram', recebe = DO_PROGRAMA.test(nome), desenha = nome.startsWith('draw');
       return function (a?: unknown, b?: unknown, c?: unknown, d?: unknown, e?: unknown, g?: unknown, h?: unknown, i?: unknown, j?: unknown, k?: unknown, l?: unknown, m?: unknown) {
         // eslint-disable-next-line prefer-rest-params
         const n = arguments.length, t = agora(), r = chamar(crua, gl, n, a, b, c, d, e, g, h, i, j, k, l, m), ms = agora() - t;
         if (usa) vigia.programa = a;
         vigia.ms += ms;
-        if (ms > LONGA_MS && vigia.longas.length < LONGAS_MAX) {
-          const programa = comPrograma ? nomeDe(vigia.programa) : undefined;
-          vigia.longas.push(programa ? { nome, ms, programa } : { nome, ms });
-        }
+        if (ms > LONGA_MS) vigia.guardar(nome, ms, recebe || desenha ? nomeDe(recebe ? a : vigia.programa) : undefined);
         return r;
       };
     });
+  }
+
+  /** Com a lista cheia, sai a menor: a chamada culpada pode vir depois de muitas curtas. */
+  private guardar(nome: string, ms: number, programa: string | undefined): void {
+    if (this.longas.length === LONGAS_MAX) {
+      const menor = this.longas.reduce((m, l, i, t) => (l.ms < t[m].ms ? i : m), 0);
+      if (this.longas[menor].ms >= ms) return;
+      this.longas.splice(menor, 1);
+    }
+    this.longas.push(programa ? { nome, ms, programa } : { nome, ms });
   }
 
   /** O que passou desde a última vez. */

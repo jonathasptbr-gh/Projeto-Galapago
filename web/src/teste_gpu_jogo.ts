@@ -138,7 +138,8 @@ export function programasProntos(renderer: THREE.WebGLRenderer): boolean {
 
 /** O nome do material de um programa do GL, para o registro. */
 export function nomeDoPrograma(renderer: THREE.WebGLRenderer, programa: unknown): string | undefined {
-  return ((renderer.info.programs ?? []) as unknown as ProgramaThree[]).find((p) => p.program === programa)?.name;
+  const p = ((renderer.info.programs ?? []) as unknown as ProgramaThree[]).find((x) => x.program === programa);
+  return p && (p.name || 'sem nome');
 }
 
 /** AC17: os programas que não ligaram (a malha some do desenho): nome, para o registro. */

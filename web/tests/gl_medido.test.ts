@@ -108,15 +108,32 @@ describe('a vigia da corrida', () => {
   it('o programa do GL sai com o nome do material', () => {
     const r = (programs?: unknown[]) => ({ info: { programs } }) as unknown as Parameters<typeof nomeDoPrograma>[0];
     expect(nomeDoPrograma(r([{ name: 'grama', program: 'G' }, { name: 'copa', program: 'C' }]), 'C')).toBe('copa');
+    expect(nomeDoPrograma(r([{ name: '', program: 'C' }]), 'C')).toBe('sem nome');
     expect(nomeDoPrograma(r(), 'C')).toBeUndefined();
   });
 
-  it('as longas têm teto', () => {
+  it('as longas têm teto, e ficam as piores, mesmo a que vem no fim', () => {
     const { gl } = contexto();
+    let t = 0, passo = 1;
+    const v = new VigiaGl(gl, () => undefined, () => (t += passo));
+    for (let i = 0; i < 40; i++) gl.bufferSubData(1);
+    passo = 45;
+    gl.drawElements(1);
+    const q = v.quadro();
+    expect(q.ms).toBe(85);
+    expect(q.longas).toHaveLength(12);
+    expect(q.longas.filter((l) => l.ms === 45)).toEqual([{ nome: 'drawElements', ms: 45 }]);
+    v.soltar();
+  });
+
+  it('a espera pelo programa novo sai com o nome dele, e a cópia de tela conta', () => {
     let t = 0;
-    const v = new VigiaGl(gl, () => undefined, () => (t += 1));
-    for (let i = 0; i < 40; i++) gl.drawElements(1);
-    expect(v.quadro()).toMatchObject({ ms: 40, longas: { length: 12 } });
+    const gl = { useProgram: () => {}, getProgramInfoLog: () => '', copyTexSubImage2D: () => {} } as unknown as Record<string, (...a: unknown[]) => unknown>;
+    const v = new VigiaGl(gl, (p) => String(p), () => (t += 2));
+    gl.useProgram('velho');
+    gl.getProgramInfoLog('novo');
+    gl.copyTexSubImage2D(1);
+    expect(v.quadro().longas).toEqual([{ nome: 'useProgram', ms: 2, programa: 'velho' }, { nome: 'getProgramInfoLog', ms: 2, programa: 'novo' }, { nome: 'copyTexSubImage2D', ms: 2 }]);
     v.soltar();
   });
 });
