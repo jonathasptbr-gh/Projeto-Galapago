@@ -1,3 +1,4 @@
+import * as THREE from 'three';
 import { describe, expect, it, vi } from 'vitest';
 import aguaJson from '../../dados/agua.json';
 import { GerenciadorJanela } from '../src/sim/mapa/gerenciador';
@@ -12,6 +13,7 @@ import {
   superficieDaJanela,
   type ConteudoJanela,
 } from '../src/mundo_chunks';
+import { GradeDoChao, alturaDaMalha, comecarAlturas } from '../src/sombra_altura';
 import { TERRENOS, janelaDoMapa, montarCenaNode } from './apoio/cena_node';
 
 /**
@@ -23,6 +25,7 @@ import { TERRENOS, janelaDoMapa, montarCenaNode } from './apoio/cena_node';
  */
 
 const SEMENTE = 42;
+const A_PINO = new THREE.Vector3(0, -1, 0);
 
 async function caminhar(vel: { x: number; z: number }, quadros: number, respostaACada: number) {
   const gerente = new GerenciadorJanela(0, 0, SEMENTE);
@@ -103,7 +106,22 @@ async function caminhar(vel: { x: number; z: number }, quadros: number, resposta
   const trocas = logs.filter(([t, d]) => t === 'shift' && !(d as { adiado: boolean }).adiado);
   const atuais = new Set(chunksDeOrigem(gerente.origem[0], gerente.origem[1]).map(([x, z]) => `chunk:${x},${z}`));
   const naTela = cena.grupoChunks.children;
+  // DS37: com o orçamento do quadro gasto por outra malha, só a altura já medida sai diferente do teto.
+  cena.grupoChunks.updateMatrixWorld(true);
+  const chaos: THREE.Mesh[] = [];
+  cena.grupoChunks.traverse((o) => {
+    if (o.name === 'terreno_gerado') chaos.push(o as THREE.Mesh);
+  });
+  const grade = new GradeDoChao();
+  grade.refazer(chaos);
+  const chaoSemMedida = chaos.filter((m) => {
+    comecarAlturas();
+    alturaDaMalha(new THREE.Mesh(new THREE.PlaneGeometry(9, 9, 77, 77).rotateX(-Math.PI / 2)), grade, A_PINO, 1e9);
+    return alturaDaMalha(m, grade, A_PINO, 1e9) === 1e9;
+  }).length;
   const resultado = {
+    chaos: chaos.length,
+    chaoSemMedida,
     sincronos,
     trocas: trocas.length,
     deslocamentos: coord.deslocamentos,
@@ -120,6 +138,9 @@ describe('fila por chunk — de ponta a ponta com a cena de verdade', () => {
     const r = await caminhar({ x: 0.5, z: 0 }, 140, 1);
     expect(r.sincronos).toBe(0);
     expect(r.deslocamentos).toBeGreaterThanOrEqual(3);
+    // DS37: o chunk chega à troca com a altura da sombra já medida.
+    expect(r.chaos).toBe(25);
+    expect(r.chaoSemMedida).toBe(0);
     expect(r.todosDaAtual).toBe(true);
     expect(r.todosMontados).toBe(true);
   });

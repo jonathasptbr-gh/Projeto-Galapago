@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { alturaProcedural } from '../src/sim/mapa/relevo';
-import { CELULA_ALTURA, GradeDoChao, alturaDaMalha, comecarAlturas, quedaAteOChao, quedaDaCaixa } from '../src/sombra_altura';
+import { CELULA_ALTURA, GradeDoChao, adiantarMedida, alturaDaMalha, comecarAlturas, quedaAteOChao, quedaDaCaixa } from '../src/sombra_altura';
 
 /** Um chão de `n × n` u a cada 1 u, com o canto em (x0, z0). */
 function chaoDe(x0: number, z0: number, n: number, y: (x: number, z: number) => number, nome = 'terreno_gerado'): THREE.Mesh {
@@ -179,5 +179,45 @@ describe('quanto a sombra cai (DO1)', () => {
     expect(h[1]).toBe(99);
     comecarAlturas();
     expect(alturaDaMalha(largas[1], g, d, 99)).toBeLessThan(10);
+  });
+
+  it('a altura não depende da ordem dos vértices nem de como a posição está guardada (DS37)', () => {
+    const chao = grade(chaoDe(-32, -32, 64, () => 0));
+    // Uma chapa baixa de 20 × 20 u com a ponta alta num canto: o canto em cada um dos quatro lados, no começo e no fim da lista.
+    const altura = (sx: number, sz: number, inverte: boolean, solta: boolean): number => {
+      const v = [[10 * sx, 9, 10 * sz], [9 * sx, 9, 10 * sz], [10 * sx, 9, 9 * sz], [-10 * sx, 1, -10 * sz], [-9 * sx, 1, -10 * sz], [-10 * sx, 1, -9 * sz]];
+      if (inverte) v.reverse();
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', solta ? new THREE.InterleavedBufferAttribute(new THREE.InterleavedBuffer(new Float32Array(v.flatMap((p) => [0, ...p])), 4), 3, 1) : new THREE.BufferAttribute(new Float32Array(v.flat()), 3));
+      const m = new THREE.Mesh(geo);
+      m.updateMatrixWorld();
+      comecarAlturas();
+      return alturaDaMalha(m, chao, luz(80, 0), 40);
+    };
+    for (const [sx, sz] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) for (const inverte of [false, true]) {
+      const h = altura(sx, sz, inverte, false);
+      expect(h).toBeGreaterThanOrEqual(9);
+      expect(h).toBeLessThan(15);
+      expect(altura(sx, sz, inverte, true)).toBe(h);
+    }
+  });
+
+  it('a malha adiantada (DS37) não gasta o orçamento do quadro e dá a mesma altura; a que muda depois é medida de novo', () => {
+    const g = grade(chaoDe(-32, -32, 64, () => 0)), d = luz(60, 0);
+    const larga = (): THREE.Mesh => chaoDe(-16, -16, 60, (x, z) => 1 + Math.sin(x) + Math.cos(z), 'pedra');
+    const direta = alturaDaMalha(larga(), g, d, 99);
+    expect(direta).toBeLessThan(10);
+    const gasta = larga(), pronta = larga(), crua = larga();
+    adiantarMedida(pronta);
+    comecarAlturas();
+    // A primeira esgota o quadro: a crua espera com o teto, a adiantada não.
+    alturaDaMalha(gasta, g, d, 99);
+    expect(alturaDaMalha(crua, g, d, 99)).toBe(99);
+    expect(alturaDaMalha(pronta, g, d, 99)).toBe(direta);
+    // Sobe 5 u: a medida adiantada não vale mais.
+    pronta.position.y = 5;
+    pronta.updateMatrixWorld();
+    comecarAlturas();
+    expect(alturaDaMalha(pronta, g, d, 99)).toBeGreaterThan(direta + 4);
   });
 });

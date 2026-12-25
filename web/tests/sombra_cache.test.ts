@@ -33,6 +33,7 @@ import {
 const REMENDOS = 7;
 import { FOLGA_ESFERA_TESOURA, definirBlocosDaSombra, definirChaoDaSombra, ligarSombraSoDaTela, ultimoCorteSombra } from '../src/sombra_tela';
 import { podeFazerSombra } from '../src/sombra_chao';
+import { GradeDoChao } from '../src/sombra_altura';
 import { registrarQueda } from '../src/folha_caida';
 import { Rng } from '../src/sim/rng';
 import { OTIM } from '../src/otim';
@@ -520,6 +521,34 @@ describe('cache do mapa de sombra no passe (L3.5)', () => {
     f.r.domElement.dispatchEvent(new Event('webglcontextrestored'));
     expect(quadro(f, m).ultimo).toBe('redesenho');
     expect(quadro(f, m).ultimo).toBe('remendo');
+  });
+
+  it('DS37: o quadro do redesenho não corta a malha que chegou; a conferência do quadro seguinte mede', () => {
+    OTIM.sombraPresaAoMundo = true;
+    const f = rendererFalso();
+    ligarSombraSoDaTela(f.r, { leitorDoMapa: () => false });
+    const m = mundo();
+    const caixas = [-30, -30, 30, 30, 0, 0], grade = new GradeDoChao();
+    grade.refazer([m.chao]);
+    definirChaoDaSombra(() => ({ caixas, grade }));
+    quadro(f, m);
+    quadro(f, m);
+    expect(quadro(f, m).ultimo).toBe('remendo');
+    // Um chunk entra: o índice é lido só por quem corta a malha em células.
+    const geo = new THREE.PlaneGeometry(12, 12, 20, 20).rotateX(-Math.PI / 2).translate(0, 12, 0);
+    let cortes = 0;
+    const indice = geo.index!, dados = indice.array;
+    Object.defineProperty(indice, 'array', { get: () => (cortes++, dados) });
+    const nova = new THREE.Mesh(geo, new THREE.MeshLambertMaterial());
+    nova.castShadow = true;
+    m.cena.add(nova);
+    podeFazerSombra(nova, m.dir.clone().negate());
+    cortes = 0;
+    invalidarSombra('pedido');
+    expect(quadro(f, m)).toMatchObject({ ultimo: 'redesenho', motivo: 'pedido' });
+    expect(cortes).toBe(0);
+    quadro(f, m);
+    expect(cortes).toBeGreaterThan(0);
   });
 
   it('AC6b: sem teto, o remendo segue enquanto nada muda', () => {
