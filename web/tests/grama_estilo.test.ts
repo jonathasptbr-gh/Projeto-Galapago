@@ -128,7 +128,10 @@ describe('L2.3 — estilo da grama por instância', () => {
       'float n = estiloRuido(p) * 0.65 + estiloRuido(p * 2.3 + 7.1) * 0.35;',
       'return smoothstep(0.3, 0.7, n);',
       'vec2 p = xz * uChaoTerraEscala + vec2(31.7, 12.3);',
-      'float n = estiloRuido(p) * 0.7 + estiloRuido(p * 2.7 + 3.3) * 0.3;',
+      // A segunda parcela só falta onde nem o máximo dela (0,3) chega ao limiar: a conta é a mesma.
+      'float n = estiloRuido(p) * 0.7;',
+      'if (n + 0.3 <= uChaoTerraLimiar) return 0.0;',
+      'n += estiloRuido(p * 2.7 + 3.3) * 0.3;',
       'return smoothstep(uChaoTerraLimiar, uChaoTerraLimiar + 0.12, n);',
     ]) {
       expect(GLSL_ESTILO_CHAO).toContain(linha);
