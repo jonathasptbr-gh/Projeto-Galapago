@@ -156,7 +156,7 @@ export function blocosDaQueda(q: Queda, onde: LugarDaQueda, semente: number): Bl
     ponha(h() < 0.6 ? 'coluna' : 'bloco', r > 0.9 ? 2 : 1, { x: p.x, y, z: p.z, dx, dz, deita: 0.02, tomba: 0.14 * (h() - 0.5), largo, fundo: r, alto: r, desce: y - fundo(p.x, p.z, 1.2 * r) + 0.4 }, 0.5 * (1 + MOLHADA));
   }
 
-  // O gargalo: duas rochas de cada lado da borda, a de dentro rente à água, que passa apertada entre elas.
+  // O gargalo: duas rochas de cada lado da borda, a de dentro na beira do rio, que passa apertada entre elas.
   if (q.aperta) for (const e of [-1, 1]) {
     let de = q.meia[0] + 0.03;
     for (let k = 0; k < 2; k++) {
