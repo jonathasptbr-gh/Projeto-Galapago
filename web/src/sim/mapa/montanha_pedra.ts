@@ -321,6 +321,9 @@ export function receberCaminhos(semente: number, caminhos: readonly Caminho[]): 
   prontos.set(chaveDoMundo(semente), caminhos);
 }
 
+/** Esta thread já tem os caminhos da montanha da semente? Sem eles, a primeira leitura do chão no maciço os traça, em segundos. */
+export const temCaminhos = (semente: number): boolean => prontos.has(chaveDoMundo(semente)) || mundos.has(chaveDoMundo(semente));
+
 /** Os caminhos da montanha da semente. */
 export const caminhosDaMontanha = (semente: number, longe: LongeDaAgua): readonly Caminho[] => mundoDe(semente, longe).caminhos;
 

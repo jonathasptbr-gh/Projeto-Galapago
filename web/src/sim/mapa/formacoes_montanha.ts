@@ -14,7 +14,7 @@ import { clareirasPerto } from './clareiras';
 import { MONTANHA, RAIO_MACICO, chaveDoMundo, primeiraMontanha, somaDaMontanha } from './montanha';
 import { receberPlano, type Plano } from './paredoes';
 
-import { NA_TRILHA, caminhoEm, chaoDoMiolo, quedaDoMiolo } from './montanha_pedra';
+import { NA_TRILHA, caminhoEm, chaoDoMiolo, quedaDoMiolo, temCaminhos } from './montanha_pedra';
 import { LONGE_DO_RELEVO, distanciaDaAguaDoRelevo, granitoDoRelevo, planoDoRelevo, rampaDoRelevo, rampasDoRelevo } from './relevo';
 import { hash2 } from './ruido';
 
@@ -114,13 +114,19 @@ export function formacoesDaMontanha(semente: number): readonly Formacao[] {
 /** O que se sabe da montanha inteira: o plano (com a divisa das rochas e os caminhos) e as formações. */
 export interface FormasDaMontanha { plano: Plano; formacoes: readonly Formacao[] }
 
-/** As formas da montanha para a janela de canto `(x0, z0)`; ausente se ela não alcança a montanha. */
-export function formasDaJanela(x0: number, z0: number, semente: number): FormasDaMontanha | undefined {
-  if (!MONTANHA.ligada) return undefined;
+/** O retângulo entra no maciço? */
+function noMacico(x0: number, z0: number, x1: number, z1: number, semente: number): boolean {
+  if (!MONTANHA.ligada) return false;
   const m = primeiraMontanha(semente);
-  const longe = Math.hypot(Math.max(x0 - m.x, 0, m.x - x0 - LARGURA_JANELA), Math.max(z0 - m.z, 0, m.z - z0 - ALTURA_JANELA)) >= RAIO_MACICO;
-  return longe ? undefined : formasDaMontanha(semente);
+  return Math.hypot(Math.max(x0 - m.x, 0, m.x - x1), Math.max(z0 - m.z, 0, m.z - z1)) < RAIO_MACICO;
 }
+
+/** As formas da montanha para a janela de canto `(x0, z0)`; ausente se ela não alcança a montanha. */
+export const formasDaJanela = (x0: number, z0: number, semente: number): FormasDaMontanha | undefined =>
+  (noMacico(x0, z0, x0 + LARGURA_JANELA, z0 + ALTURA_JANELA, semente) ? formasDaMontanha(semente) : undefined);
+
+/** DS23: ler o chão neste retângulo traçaria os caminhos da montanha nesta thread, em segundos? */
+export const faltamFormas = (x0: number, z0: number, x1: number, z1: number, semente: number): boolean => !temCaminhos(semente) && noMacico(x0, z0, x1, z1, semente);
 
 /** As formas da montanha da semente: segundos na primeira vez de cada thread. */
 export const formasDaMontanha = (semente: number): FormasDaMontanha => ({ plano: planoDoRelevo(semente), formacoes: formacoesDaMontanha(semente) });
