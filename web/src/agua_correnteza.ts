@@ -56,7 +56,7 @@ export const GLSL_CORRENTEZA = `
 float aguaQuebraGuardada = -1.0;
 float aguaQuebra(vec2 dirF, float vel) {
 #ifndef AGUA_SO_RAIO
-  if (aguaQuebraGuardada < 0.0) aguaQuebraGuardada = clamp(aguaRiscos(vAguaXZ, dirF, vel, uAguaTempo, 7.0, 7.0), 0.0, 1.0);
+  if (aguaQuebraGuardada < 0.0) aguaQuebraGuardada = clamp(aguaRiscos(vAguaXZ, dirF, vel, uAguaTempo, 7.0, 7.0, false), 0.0, 1.0);
   return aguaQuebraGuardada;
 #else
   return 0.5; // DS30: o raio guarda só a distância; a espuma não chega a ela.

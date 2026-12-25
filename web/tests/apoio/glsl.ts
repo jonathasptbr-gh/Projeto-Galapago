@@ -16,7 +16,7 @@ type Simbolo = { t: string; n?: number; js: string; de?: 'fora' };
 
 const f = Math.fround;
 const COMP: Record<string, number> = { x: 0, y: 1, z: 2, w: 3, r: 0, g: 1, b: 2, a: 3, s: 0, t: 1, p: 2, q: 3 };
-const TIPOS = /^(?:void|float|int|uint|bool|[iub]?vec[234]|mat[234]|sampler2D)$/;
+const TIPOS = /^(?:void|float|int|uint|bool|[iub]?vec[234]|mat[234]|sampler2D(?:Array)?)$/;
 const QUALIFICA = /^(?:const|uniform|varying|attribute|in|out|inout|flat|highp|mediump|lowp|invariant)$/;
 const escalar = (t: string): string => (/^ivec|^int/.test(t) ? 'int' : /^uvec|^uint/.test(t) ? 'uint' : /^b/.test(t) ? 'bool' : 'float');
 const tam = (t: string): number => (/vec|mat/.test(t) ? Number(t.slice(-1)) : 1);
@@ -151,7 +151,7 @@ export class Glsl {
     for (const [nome, v] of Object.entries(valores)) {
       const g = this.globais.get(nome);
       if (!g) throw new Error(`glsl: o texto não declara \`${nome}\``);
-      this.valores[nome] = g.t === 'sampler2D' ? v : this.entrada(v, g.t, g.n, nome);
+      this.valores[nome] = g.t.startsWith('sampler2D') ? v : this.entrada(v, g.t, g.n, nome);
     }
     return this;
   }

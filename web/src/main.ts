@@ -40,6 +40,7 @@ import { NuvemCrateraView } from './nuvem_cratera_view';
 import { nivelContatoRespingo, type ContatoRespingo } from './sim/agua_respingos';
 import { fluxoVisualGrade } from './sim/agua_poca';
 import { espelho } from './agua_espelho';
+import { andarMalhaDaAgua } from './agua_malha_view';
 import {
   atualizarFluidezAgua, atualizarLuzDaAgua, configurarQualidadeAgua, criarPocas, ligarFundoAgua,
   definirPesoCheia, obstaculosDoPerfilAgua, regiaoDaCamera, type FluidezQuadro,
@@ -4767,6 +4768,7 @@ function loop(now: number): void {
       .lerp(ceu.luminaresAgua.corSol, 1 - horaBrilho.dourado);
     atualizarLuzDaAgua(time, ceu.luzCena, corCeu, rig.camera, ceu.corZenite,
       ceu.luminaresAgua, corFeixeLua);
+    andarMalhaDaAgua(rig.focus.x, rig.focus.z, time);
   }
   const tFluidez = performance.now();
   desempenho.etapa(E.agua_luz, tFluidez - tLuzAgua);
