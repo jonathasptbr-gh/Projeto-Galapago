@@ -10,7 +10,9 @@ const { chromium } = createRequire(import.meta.url)('playwright');
 const dist = new URL('../dist/', import.meta.url).pathname;
 const tipos = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.wasm': 'application/wasm', '.png': 'image/png', '.webp': 'image/webp', '.svg': 'image/svg+xml' };
 const { estacoes } = JSON.parse(readFileSync(new URL('../../dados/mapa_testes.json', import.meta.url), 'utf8'));
-export const estacao = (id) => estacoes.find((e) => e.id === id);
+/** A margem logo depois da chuva: a mesma água no chão, sem pingo. */
+const depois = { ...estacoes.find((e) => e.id === 'margem'), id: 'depois', cena: { clima: 'limpo', mes: 1, hora: 15, cheia: true, poca: true } };
+export const estacao = (id) => id === 'depois' ? depois : estacoes.find((e) => e.id === id);
 
 export async function abrir(lugar, { largura = 360, altura = 780, dpr = 2, antes = null } = {}) {
   const srv = createServer(async (q, r) => {
