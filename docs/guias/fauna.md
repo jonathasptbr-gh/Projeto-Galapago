@@ -91,7 +91,7 @@ Um **abalo** é um acontecimento num ponto, com raio por tipo (bloco `reacao`): 
 - **Asa** (`PUNHO`, `dobraDaMao`): braço até o punho e mão até a ponta fina. Na descida a mão se estende; na subida cai e recua, e a asa encurta. Planando, fica quase reta. Abre e fecha aos poucos; fechada, a ponta fica sobre a base da cauda.
 - **Espécie pelo bioma** (`AVES`): cada um tem as suas, com ventre claro, asa escura e uma mancha. No chão pousa no alto do capim, senão o capim o cobre.
 
-**Conferir:** ⚙ › MEDIÇÃO E TESTES › **ASSUSTAR OS BICHOS EM VOLTA**, o susto de uma cratera sem cavar. Testes `r28_asa.test.ts`, `r18d_bicada_tamanho.test.ts` e `b72_relevo_editado.test.ts`.
+**Conferir:** com a CRATERA ligada em ⚙ › CONTROLE E CÂMERA, abrir uma perto dos bichos. Testes `r28_asa.test.ts`, `r18d_bicada_tamanho.test.ts` e `b72_relevo_editado.test.ts`.
 
 ## Peixe e sapo
 
