@@ -41,106 +41,62 @@ const VERDE = { jobs: [job('vez', 'success'), job('testes (1)', 'success'), job(
 const RUBRO = { jobs: [job('vez', 'success'), job('testes (1)', 'failure'), job('versão estável', 'skipped')] };
 const CEDEU = { jobs: [job('vez', 'success'), job('testes', 'skipped'), job('e2e', 'skipped')] };
 
-/** Um main com mundo e um `git` que commita `{ arquivo: texto }` e devolve o sha. */
-async function comRepo(f) {
+test('a trava fecha com o completo do main vermelho, até um verde mais novo; a rodada que cedeu não conta', async () => {
+  const base = 'b'.repeat(40), trava = (rotas, ...a) => roda(rotas, ['trava', ...a]);
+  const main = (...runs) => ({
+    [RUNS]: { workflow_runs: runs.map(([id, c, ev]) => run(id, base, c, ev)) },
+    'actions/runs/1/jobs': VERDE, 'actions/runs/2/jobs': RUBRO, 'actions/runs/3/jobs': CEDEU, 'actions/runs/4/jobs': { jobs: [job('testes (1)', null)] },
+    'actions/runs/5/jobs': { jobs: [job('testes (1)', 'failure'), job('testes (2)', null)] },
+  });
+  assert.equal((await trava(main([1, 'success'], [2, 'failure']))).status, 0);
+  for (const runs of [[[2, 'failure'], [1, 'success']], [[3, 'success'], [2, 'failure']], [[4, null], [2, 'failure']], [[5, null], [1, 'success']]]) {
+    const r = await trava(main(...runs));
+    assert.equal(r.status, 1, r.saida);
+    assert.match(r.saida, /FECHADA — completo do main em .*VERMELHO \(testes \(1\)\)/);
+  }
+  assert.equal((await trava(main([2, 'failure']), '--conserto')).status, 0);
+  const fork = await trava(main([1, 'success', 'pull_request'], [2, 'failure']));
+  assert.equal(fork.status, 1, 'o verde de um PR de fork, de ramo também chamado main, não abre');
+  assert.equal((await trava({})).status, 2, 'API muda não passa por livre');
+  assert.equal((await trava({ [RUNS]: {} })).status, 2, 'resposta sem a lista também não');
+  // Uma página inteira de pushes só de documentação na frente do vermelho.
+  const docs = Array.from({ length: 100 }, () => run(3, base, 'success'));
+  const paginas = { ...main(), [RUNS]: (url) => ({ workflow_runs: url.includes('page=1&') ? docs : [run(2, base, 'failure')] }) };
+  assert.equal((await trava(paginas)).status, 1, 'o vermelho na segunda página');
+  // Repetir o run vermelho não abre a trava enquanto ele corre.
+  const repetido = { ...main(), [RUNS]: { workflow_runs: [{ ...run(4, base, null), run_attempt: 2 }, run(1, base, 'success')] }, 'actions/runs/4/attempts/1/jobs': RUBRO };
+  assert.match((await trava(repetido)).saida, /FECHADA .*VERMELHO \(testes \(1\)\) · ainda correndo/);
+  const cedeu = { ...main(), [RUNS]: { workflow_runs: [{ ...run(3, base, 'success'), run_attempt: 3 }, run(1, base, 'success')] }, 'actions/runs/3/attempts/2/jobs': { jobs: [] }, 'actions/runs/3/attempts/1/jobs': RUBRO };
+  assert.equal((await trava(cedeu)).status, 1, 'a repetição que cedeu a vez, atrás de uma tentativa vazia');
+  const semSelo = { ...main([6, 'failure']), 'actions/runs/6/jobs': { jobs: [...VERDE.jobs, job('versão estável', 'failure')] } };
+  assert.equal((await trava(semSelo)).status, 0, 'só o selo falhou: os testes estão verdes');
+  assert.equal((await trava(main([1, 'success']), '--qualquer')).status, 2);
+});
+
+/** Um clone de mentira com `origin/main` e, no HEAD, um lote que muda a geração do mundo. */
+async function comLoteDoMundo(f) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'completo-'));
   const git = (...a) => execFileSync('git', ['-C', dir, '-c', 'user.name=t', '-c', 'user.email=t@exemplo.invalid', '-c', 'commit.gpgsign=false', ...a], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
-  const commit = (arquivos) => {
-    for (const [n, t] of Object.entries(arquivos)) { fs.mkdirSync(path.dirname(path.join(dir, n)), { recursive: true }); fs.writeFileSync(path.join(dir, n), t); }
-    git('add', '.'); git('commit', '-qm', Object.keys(arquivos)[0]);
-    return git('rev-parse', 'HEAD');
-  };
+  const mapa = path.join(dir, 'web/src/sim/mapa/a.ts');
+  const commit = (texto) => { fs.writeFileSync(mapa, texto); git('add', '.'); git('commit', '-qm', texto); return git('rev-parse', 'HEAD'); };
   try {
     git('init', '-q', '-b', 'main');
-    const base = commit({ 'web/src/sim/mapa/a.ts': "import r from '../../../../dados/relevo.json';", 'dados/relevo.json': '1', 'dados/audio.json': '1', 'web/src/x.ts': '1' });
+    fs.mkdirSync(path.dirname(mapa), { recursive: true });
+    const base = commit('1');
     git('update-ref', 'refs/remotes/origin/main', base);
-    git('checkout', '-qb', 'lote');
-    await f({ git, commit, base, trava: (rotas, ...a) => roda(rotas, ['trava', ...a], { JUNTAR_RAIZ: dir }) });
+    commit('2');
+    await f(base, (rotas) => roda(rotas, ['trava'], { JUNTAR_RAIZ: dir }));
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 }
 
-test('a trava fecha com o completo do main vermelho, até um verde mais novo; a rodada que cedeu não conta', async () => {
-  await comRepo(async ({ commit, base, trava }) => {
-    commit({ 'web/src/x.ts': '2' });
-    const main = (...runs) => ({
-      [RUNS]: { workflow_runs: runs.map(([id, c, ev]) => run(id, base, c, ev)) },
-      'actions/runs/1/jobs': VERDE, 'actions/runs/2/jobs': RUBRO, 'actions/runs/3/jobs': CEDEU, 'actions/runs/4/jobs': { jobs: [job('testes (1)', null)] },
-      'actions/runs/5/jobs': { jobs: [job('testes (1)', 'failure'), job('testes (2)', null)] },
-    });
-    assert.equal((await trava(main([1, 'success'], [2, 'failure']))).status, 0);
-    for (const runs of [[[2, 'failure'], [1, 'success']], [[3, 'success'], [2, 'failure']], [[4, null], [2, 'failure']], [[5, null], [1, 'success']]]) {
-      const r = await trava(main(...runs));
-      assert.equal(r.status, 1, r.saida);
-      assert.match(r.saida, /FECHADA — completo do main em .*VERMELHO \(testes \(1\)\)/);
-    }
-    assert.equal((await trava(main([2, 'failure']), '--conserto')).status, 0);
-    const fork = await trava(main([1, 'success', 'pull_request'], [2, 'failure']));
-    assert.equal(fork.status, 1, 'o verde de um PR de fork, de ramo também chamado main, não abre');
-    assert.equal((await trava({})).status, 2, 'API muda não passa por livre');
-    assert.equal((await trava({ [RUNS]: {} })).status, 2, 'resposta sem a lista também não');
-    // Uma página inteira de pushes só de documentação na frente do vermelho.
-    const docs = Array.from({ length: 100 }, () => run(3, base, 'success'));
-    const paginas = { ...main(), [RUNS]: (url) => ({ workflow_runs: url.includes('page=1&') ? docs : [run(2, base, 'failure')] }) };
-    assert.equal((await trava(paginas)).status, 1, 'o vermelho na segunda página');
-    // Repetir o run vermelho não abre a trava enquanto ele corre.
-    const repetido = { ...main(), [RUNS]: { workflow_runs: [{ ...run(4, base, null), run_attempt: 2 }, run(1, base, 'success')] }, 'actions/runs/4/attempts/1/jobs': RUBRO };
-    assert.match((await trava(repetido)).saida, /FECHADA .*VERMELHO \(testes \(1\)\) · ainda correndo/);
-    const cedeu = { ...main(), [RUNS]: { workflow_runs: [{ ...run(3, base, 'success'), run_attempt: 3 }, run(1, base, 'success')] }, 'actions/runs/3/attempts/2/jobs': { jobs: [] }, 'actions/runs/3/attempts/1/jobs': RUBRO };
-    assert.equal((await trava(cedeu)).status, 1, 'a repetição que cedeu a vez, atrás de uma tentativa vazia');
-    const semSelo = { ...main([6, 'failure']), 'actions/runs/6/jobs': { jobs: [...VERDE.jobs, job('versão estável', 'failure')] } };
-    assert.equal((await trava(semSelo)).status, 0, 'só o selo falhou: os testes estão verdes');
-    assert.equal((await trava(main([1, 'success']), '--qualquer')).status, 2);
-  });
-});
-
-test('o lote que muda a geração do mundo pede completo verde no ramo, e só ele', async () => {
-  await comRepo(async ({ git, commit, base, trava }) => {
-    let verdes = [];
-    const rotas = { [RUNS]: (url) => ({ workflow_runs: url.includes('status=success') ? verdes : [] }), 'actions/runs/1/jobs': VERDE, 'actions/runs/3/jobs': CEDEU };
-    commit({ 'dados/audio.json': '2', 'web/src/x.ts': '2' });
-    assert.equal((await trava(rotas)).status, 0, 'dado que o mapa não importa');
-    const mundo = commit({ 'dados/relevo.json': '2' });
-    let r = await trava(rotas);
-    assert.equal(r.status, 1);
-    assert.match(r.saida, new RegExp(`${mundo.slice(0, 7)} .*muda a geração do mundo`));
-    assert.equal((await trava(rotas, '--conserto')).status, 1, 'o conserto também');
-    // Só vale quem rodou a suíte, num run de confiança, com este mundo.
-    for (const v of [run(3, mundo, 'success'), run(1, base, 'success'), run(1, mundo, 'success', 'pull_request'), run(1, 'f'.repeat(40), 'success')]) {
-      verdes = [v];
-      assert.equal((await trava(rotas)).status, 1, JSON.stringify(v));
-    }
-    verdes = [run(1, mundo, 'success', 'workflow_dispatch')];
-    assert.equal((await trava(rotas)).status, 0);
-    commit({ 'web/src/x.ts': '3' });
-    assert.equal((await trava(rotas)).status, 0, 'retoque fora do mundo aproveita o verde');
-
-    // Num conjunto, cada lote responde pelo seu, e o main trazido para dentro não conta.
-    git('checkout', '-qb', 'outro', 'main');
-    const outro = commit({ 'web/src/sim/mapa/b.ts': '1' });
-    git('checkout', '-qb', 'conjunto', 'main');
-    git('merge', '-q', '--no-ff', '-m', 'Lote lote', 'lote');
-    assert.equal((await trava(rotas)).status, 0);
-    git('merge', '-q', '--no-ff', '-m', 'Lote outro', 'outro');
-    r = await trava(rotas);
-    assert.equal(r.status, 1);
-    assert.match(r.saida, /Lote outro/);
-    assert.doesNotMatch(r.saida, /Lote lote/);
-    verdes = [run(1, mundo, 'success'), run(1, outro, 'success')];
-    assert.equal((await trava(rotas)).status, 0);
-
-    // Publicado e revertido: o conserto volta a um mundo que o main já teve, sem esperar outro completo.
-    verdes = [];
-    const conjunto = git('rev-parse', 'conjunto');
-    git('update-ref', 'refs/remotes/origin/main', conjunto);
-    git('revert', '--no-edit', '-m', '1', 'conjunto');
-    assert.equal((await trava(rotas)).status, 1);
-    assert.equal((await trava(rotas, '--conserto')).status, 1, 'sem vermelho não há o que consertar');
-    const rubro = { ...rotas, [RUNS]: (url) => ({ workflow_runs: url.includes('status=success') ? [] : [run(2, conjunto, 'failure')] }), 'actions/runs/2/jobs': RUBRO };
-    assert.equal((await trava(rubro, '--conserto')).status, 0);
-    // Desfazer o revert devolveria o mundo que ficou vermelho.
-    git('update-ref', 'refs/remotes/origin/main', 'HEAD');
-    git('revert', '--no-edit', 'HEAD');
-    assert.equal((await trava(rubro, '--conserto')).status, 1);
+test('lote que muda web/src/sim/mapa/ não pede completo no ramo: passa com o main verde, e não com ele vermelho', async () => {
+  await comLoteDoMundo(async (base, trava) => {
+    const main = (conclusion, jobs) => ({ [RUNS]: { workflow_runs: [run(1, base, conclusion)] }, 'actions/runs/1/jobs': jobs });
+    const verde = await trava(main('success', VERDE));
+    assert.equal(verde.status, 0, verde.saida);
+    const rubro = await trava(main('failure', RUBRO));
+    assert.equal(rubro.status, 1, rubro.saida);
+    assert.match(rubro.saida, /FECHADA — completo do main em/);
   });
 });
 

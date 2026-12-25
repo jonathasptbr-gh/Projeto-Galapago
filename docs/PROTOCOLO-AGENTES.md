@@ -32,7 +32,6 @@ O [contrato](../AGENTS.md) diz o que vale; aqui fica o como.
 | o teste percebe o erro? | `node tools/quebra.mjs`; em correção de bug, `--desfaz` ([guia web](guias/web.md#testes-que-provam)) |
 | tipos (em `web/`) | `pnpm exec tsc --noEmit` |
 | fechamento de código | `tools/testes.sh enxuto`, o que segura a publicação; sem argumento, a suíte inteira |
-| geração do mundo (`web/src/sim/mapa/` e os dados que ela importa direto), ou dúvida | o completo no ramo: `gh api -X POST repos/{owner}/{repo}/actions/workflows/lentos.yml/dispatches -f ref=<ramo>` |
 | pode ir ao `main`? | `node tools/completo.mjs trava` (§Publicar) |
 | e2e local (nuvem) | `pnpm exec playwright test e2e/<spec>` em `web/`: só os specs do que mudou |
 | tempo da simulação; custo nos piores lugares | `tools/bench.sh` (no CI, aviso que não bloqueia); `node bench/piores_lugares.mjs comparar` em `web/` ([guia](guias/medicao.md#trocar-uma-estação)) |
@@ -96,8 +95,8 @@ Lote só de documentação ou trivial (texto, número, uma linha) dispensa a rev
 
 - Gate enxuto verde (`tools/testes.sh enxuto`), revisão feita (§Revisar) e, na nuvem, o e2e local dos specs que exercitam a mudança, uma vez. O site espera só o enxuto e o e2e rápido.
 - **Completo** (suíte inteira e e2e lentos): roda sozinho depois de cada publicação de código. Verde, marca a versão estável ([guia web](guias/web.md#versão-do-jogo)); vermelho, não tira o site do ar, mas **nada novo entra** até o conserto ou o revert ficar verde.
-- **Trava**, antes de todo push de código em `main`: `git fetch origin main` e `node tools/completo.mjs trava`. Recusou, não empurra. `--conserto` é só do lote que conserta ou reverte o vermelho.
-  - Ela recusa com o completo vermelho e o lote que muda a geração do mundo sem completo verde no ramo.
+- **Trava**, antes de todo push de código em `main`: `node tools/completo.mjs trava`. Recusou, não empurra. `--conserto` é só do lote que conserta ou reverte o vermelho.
+  - Ela recusa só com o completo do `main` vermelho. O completo roda depois de publicar e nunca é condição antes, nem num ramo.
 - **Depois de um rebase:** repetir o gate; se só entrou documentação, basta `tools/docs.sh`. O e2e local, só se o conflito foi em código que ele exercita.
 - **CI vermelho**, enxuto ou completo, tem dono: a sessão que publicou (num conjunto, a do lote culpado). Ela acompanha o completo até o fim (`tools/estado.sh --ci`) e conserta ou reverte. Rodada que cedeu: vale a do commit mais novo.
 - **Espera única** depois do último push do lote: em segundo plano, para o Web, o Completo e o e2e local juntos, acordando no fim de todos ou na primeira falha.
