@@ -1,15 +1,14 @@
 import * as THREE from 'three';
 import { afterEach, describe, expect, it } from 'vitest';
-import { DISTANCIA_MAX_DO_RAIO, GLSL_GUARDAR_RAIO, GLSL_LER_RAIO, REDUCAO_DO_RAIO, VERTICE_DO_RAIO, raioDaAgua } from '../src/agua_raio_passe';
+import { DISTANCIA_MAX_DO_RAIO, GLSL_GUARDAR_RAIO, GLSL_LER_RAIO, REDUCAO_DO_RAIO, VERTICE_DO_RAIO, raioDaAgua, raioGuardado } from '../src/agua_raio_passe';
 import { configurarQualidadeAgua, copiarFundoAgua, ligarFundoAgua, luzAgua, materialAguaRasa } from '../src/agua_relevo_view';
-import { OTIM } from '../src/otim';
 import { Glsl, trecho } from './apoio/glsl';
 import { compilar } from './apoio/shader';
 
 afterEach(() => {
   configurarQualidadeAgua(true, true, 'cheio');
   ligarFundoAgua(null);
-  OTIM.aguaPocasComRaio = false;
+  raioGuardado.ligado = false;
 });
 
 /** Um quadro com um lago (`comLago`), uma poça e uma folha na lista do three; anota o que o passe do raio faz, na ordem. */
@@ -80,12 +79,26 @@ describe('DS7: o raio do reflexo em meia resolução', () => {
     expect(luzAgua.uAguaRefracao.value).toBe(1);
   });
 
-  it('sem o reflexo da cena não há passe; com o raio nas poças (só medição), elas entram', () => {
+  it('`agua-raio`, no TESTE DE GPU: o passe não se refaz, a cena volta a ser o alvo e a lâmina lê o mesmo raio', () => {
     const { quadro, feito, pintados } = montar();
-    OTIM.aguaPocasComRaio = true;
+    raioGuardado.ligado = true;
+    // Outro tamanho de tela: o raio guardado não serve, e se faz um.
     quadro();
-    expect(pintados.map((p) => p.nome)).toEqual(['lago', 'poca']);
-    expect('BEIRA_POCA' in pintados[1].m.defines!).toBe(true);
+    const antes = raioDaAgua.tAguaRaio.value;
+    quadro();
+    expect(feito).toEqual(['cor', 'prof', 'cena']);
+    expect(pintados).toEqual([]);
+    expect(raioDaAgua.tAguaRaio.value).toBe(antes);
+    const maior = montar(true, 21, 14);
+    maior.quadro();
+    expect(maior.pintados.map((p) => p.nome)).toEqual(['lago']);
+    raioGuardado.ligado = false;
+    maior.quadro();
+    expect(maior.feito).toContain('raio');
+  });
+
+  it('sem o reflexo da cena não há passe', () => {
+    const { quadro, feito, pintados } = montar();
     configurarQualidadeAgua(true, true, 'ceu');
     quadro();
     expect(feito).toEqual(['cor']);
@@ -118,7 +131,7 @@ describe('DS7: o raio do reflexo em meia resolução', () => {
     const { fragmentShader } = compilar(materialAguaRasa());
     expect(corta(fragmentShader, true)).toContain(marcha);
     expect(corta(fragmentShader, false)).not.toContain(marcha);
-    const passe = compilar(materialAguaRasa(undefined, { soRaio: true }));
+    const passe = compilar(materialAguaRasa(undefined, { fixa: true, soRaio: true }));
     expect(passe.fragmentShader).toContain('gl_FragColor = aguaGuardarRaio(aguaRaio);');
     expect(passe.vertexShader).toContain(VERTICE_DO_RAIO);
     expect(compilar(materialAguaRasa()).vertexShader).not.toContain(VERTICE_DO_RAIO);

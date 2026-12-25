@@ -49,7 +49,7 @@ Na ordem, com o "sim" do operador; em paralelo, só lotes sem arquivos em comum.
 |---|------|---------------|
 | LC5b | **Trilha de terra real** | cor da terra do lugar, menos lama, e só escura na chuva; pedrinha em 3D e as folhas de verdade do chão, verdes ou marrons pela estação, no lugar das desenhadas; a raiz segue desenho (operador); imagem antes |
 | SM1b | **Canto de pássaros** | canto de uma gravação contínua: o de hoje é uma montagem, com emendas secas e uma pausa |
-| TV1 | **Uma versão só no jogo** | com a montanha no ar: sai a REVISÃO, com o ANTES e o DEPOIS (operador); o TESTE DE GPU fica, porque mede e não recarrega o mapa. Sai dele a etapa `agua-pocas-so-ceu`, que já mede zero, com a chave `aguaPocasComRaio` |
+| TV1 | **Uma versão só no jogo** | com a montanha no ar: sai a REVISÃO, com o ANTES e o DEPOIS (operador); o TESTE DE GPU fica, porque mede e não recarrega o mapa. |
 | ES1 | **Escalada** | três alturas fixas (anda, pula, agarra e puxa), traço que mostra o arco do pulo e o ponto em que não passa, fiel ao caminho, apoio igual ao topo desenhado ([núcleo](conceito/nucleo.md#escalada-decidido-pelo-operador)); antes do foco |
 | FC1 | **Modo foco** | parar o dedo no desenho acinzenta a tela e marca comida, água, abrigo, perigo e rastro nas cores das barras ([núcleo](conceito/nucleo.md#modo-foco-decidido-pelo-operador)) |
 | OT | **Fila de otimização** | um lote por linha do [Estacionamento](conceito/README.md#estacionamento), nesta ordem, com a montanha fixa no ar: água (DS7), sombra (DS19), troca de janela (B102), abertura (DS21) |
