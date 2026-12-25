@@ -43,13 +43,13 @@ for (const f of fotos) {
       if (f.altura) G.rig.setHeight(f.altura);
       const o = G.origem;
       if (f.foco) G.rig.focusOn(f.foco[0] - (f.local ? o.x : 0), f.foco[1], f.foco[2] - (f.local ? o.y : 0));
-      if (f.tempo !== undefined) window.__r48tempo = f.tempo;
+      if (f.tempo !== undefined) window.__r48tempo = window.__seq ?? f.tempo;
       window.__r48?.quadro?.();
     };
   }, f);
   await quadros(f.quadros ?? 3);
   for (let k = 0; k < (f.seq ?? 1); k++) {
-    if (f.seq) { await p.evaluate((t) => { window.__r48tempo = t; }, (f.tempo ?? 10) + k * f.passo); await quadros(1); }
+    if (f.seq) { await p.evaluate((t) => { window.__seq = t; }, (f.tempo ?? 10) + k * f.passo); await quadros(1); }
     await p.screenshot({ path: `${pasta}/${f.nome}${f.seq ? `_${String(k).padStart(3, '0')}` : ''}.${f.tipo ?? 'png'}`, ...(f.tipo ? { type: 'jpeg', quality: 92 } : {}) });
   }
   const s = await p.evaluate(() => { const s = window.__GALAPAGO__.pipeline.getStats(); return { ch: s.calls, tri: s.triangles, r48: window.__r48?.conta?.() }; });
