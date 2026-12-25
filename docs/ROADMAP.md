@@ -5,7 +5,7 @@ Lista única do que fazer, só com o vivo; é a tela do operador. O método est�
 ## Agora
 
 - **Prioridade (operador, 24/12):** **só desempenho**, com exclusividade, até a meta de folga: a fila OT, até 6 sessões ao mesmo tempo se preciso. Os biomas e a ambientação já satisfazem: ali, só ajuste pontual.
-- **Em andamento:** a 1ª leva da OT: água (DS7 e P7), grama e plantas fora da vista (P3 e P2), chão (DS18), rocha fria e 1ª água (DS22 e DS23).
+- **Em andamento:** a 1ª leva da OT: água (DS7 e P7), rocha fria e 1ª água (DS22 e DS23).
 - **2ª leva da OT, a seguir:** troca de janela (B102, DS20 e P8), abertura (DS21), sombra (DS19, P1 e P6) e o resto da TV1. O DS1 muda a borda da sombra: só com o operador.
 - **Depois do desempenho:** água da montanha (R47 e R48, por imagens, em etapas), escalada (ES1), B99 com LC5b, R46 e FC1.
 - **E então, nesta ordem (operador):** barrancos com volume (RT8b), LC6, LC7, LC9 e LC12, LC17, LC13 a LC16, AC11b e AC9b.
@@ -14,7 +14,7 @@ Lista única do que fazer, só com o vivo; é a tela do operador. O método est�
 
 ## Decisões pendentes
 
-1. **Cortes sem mudar a imagem: liberados todos** (operador, 24/12), sem perguntar um a um, com antes e depois que o prove; da [visibilidade](estudos/visibilidade/README.md), P1, P2, P3, P6, P7 e P8. Segue com ele o que muda a imagem.
+1. **Cortes sem mudar a imagem: liberados todos** (operador, 24/12), sem perguntar um a um, com antes e depois que o prove; da [visibilidade](estudos/visibilidade/README.md), P1, P6, P7 e P8. Segue com ele o que muda a imagem.
 2. **Bocas do relevo no Worker:** mandar as bocas junto com os pesos, como as bacias. Pico de 57 ms a frio ao entrar na água em célula nova, 1 quadro em 161 s. Em espera.
 3. **Poças refletindo só o céu:** poupa 2–5 ms na chuva (estimado) e tira o reflexo de árvores e do lobo nas poças. O operador escolheu medir antes de decidir: falta o TESTE DE GPU no aparelho, com poças na tela (etapa `agua-pocas-so-ceu`). Até lá, fica como está.
 4. **Núcleo e narrativa:** onde a premissa nova bate com decisões antigas, sem pressa (só trava o músculo): em que fase entra o elemento, velhice como clímax e corpo robô no final ([núcleo](conceito/nucleo.md#perguntas-abertas), [narrativa](conceito/narrativa.md#perguntas-abertas)).
@@ -55,7 +55,7 @@ Na ordem, com o "sim" do operador; em paralelo, só lotes sem arquivos em comum.
 | TV1 | **Uma versão só no jogo** | com a montanha no ar: POÇAS POR MUDANÇA e REFLEXO ENXUTO ficam fixos e os botões saem; sai a REVISÃO, com o ANTES e o DEPOIS (operador); o TESTE DE GPU fica, porque mede e não recarrega o mapa |
 | ES1 | **Escalada** | três alturas fixas (anda, pula, agarra e puxa), traço que mostra o arco do pulo e o ponto em que não passa, fiel ao caminho, apoio igual ao topo desenhado ([núcleo](conceito/nucleo.md#escalada-decidido-pelo-operador)); antes do foco |
 | FC1 | **Modo foco** | parar o dedo no desenho acinzenta a tela e marca comida, água, abrigo, perigo e rastro nas cores das barras ([núcleo](conceito/nucleo.md#modo-foco-decidido-pelo-operador)) |
-| OT | **Fila de otimização** | um lote por linha do [Estacionamento](conceito/README.md#estacionamento), nesta ordem, com a montanha fixa no ar: água (DS7), chão (DS18), sombra (DS19), troca de janela (B102), abertura (DS21) |
+| OT | **Fila de otimização** | um lote por linha do [Estacionamento](conceito/README.md#estacionamento), nesta ordem, com a montanha fixa no ar: água (DS7), sombra (DS19), troca de janela (B102), abertura (DS21) |
 | AC11b | **Modo Artístico: cortes** | o modo econômico: pintura com formas, cores e materiais da cena mudados antes do passe; os cortes C1–C12 do [estilo](conceito/estilo.md#cortes-do-modo-artístico); toda mecânica de jogo visível (frutos em destaque). Depois da fila do Natural |
 | AC9b | **Instância em 2 `vec4`** | no lugar da matriz de instância; mexe em todo patch que lê a matriz |
 | LC6 | **Pântano como brejo de amieiros** | chão encharcado, poça escura, árvore de pé na água |

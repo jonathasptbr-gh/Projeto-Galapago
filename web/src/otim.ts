@@ -85,6 +85,7 @@ export const OTIM = {
    * a vista, na mesma ordem (`recorte_flora`): uma geometria do recorte com
    * os atributos de instância compactados e o `count` cortado, trocados no
    * `onBeforeRender` da cena depois da gêmea indexada. A sombra vê todas.
+   * A grama vai junto (`recorte_grama`).
    * Desligada: todas as instâncias do chunk, como antes.
    */
   recorteFloraTela: true,

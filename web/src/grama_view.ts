@@ -22,6 +22,7 @@ import { SOPRO_PONTA_TETO, alturaDoSopro } from './sim/sopro';
 import { UNIFORMES_FORTE, UNIFORME_SOPRO_BAIXO, criarUniformesPassagem } from './flora_vento';
 import { ALTURA, LARGURA } from './sim/natureza';
 import { definirVolumeDeRecorte, volumeDeRecorte } from './recorte_chunks';
+import { registrarRecorteGrama } from './recorte_grama';
 import type { LoteGrama } from './sim/grama_lote';
 import { criarSistemaPedras, type SistemaPedras } from './chao_pedras_view';
 import { criarSistemaFolhas, type SistemaFolhas } from './folhas_chao_view';
@@ -34,6 +35,8 @@ import {
   laminaDaCerda,
   pontosBeira,
   pontosCartao,
+  pontosCerdas,
+  pontosDaBeira,
   pontosFlor,
 } from './sim/grama_caixas';
 import { OTIM } from './otim';
@@ -1467,6 +1470,17 @@ function folgaDoSopro(ext: ArrayLike<number>, camada: (typeof CAMADAS_GRAMA)[num
 /** Há sopro vivo nas plantas baixas? (`uSoproBaixo`: os vivos vêm primeiro, a força é o 6º número.) */
 const soprando = (uniforms: Record<string, THREE.IUniform>): boolean => (uniforms.uSoproBaixo.value as Float32Array)[5] > 0;
 
+/** O que o shader anda com o vértice agora, por eixo (u): a `FOLGA_DINAMICA` e, com sopro vivo, a `folgaDoSopro`. */
+function folgaAgora(ext: ArrayLike<number>, camada: (typeof CAMADAS_GRAMA)[number], uniforms: Record<string, THREE.IUniform>, alto: number): number {
+  return FOLGA_DINAMICA[camada] + (soprando(uniforms) ? folgaDoSopro(ext, camada, alto) : 0);
+}
+
+/** A escala do estilo que a forma em repouso da camada leva: na altura e na largura. */
+const altoDaCamada = (camada: (typeof CAMADAS_GRAMA)[number], uniforms: Record<string, THREE.IUniform>): number =>
+  camada === 'cartoes' || camada === 'tufos' ? Math.max(0, uniforms.uGramaAltura.value as number) : 1;
+const largoDaCamada = (camada: (typeof CAMADAS_GRAMA)[number], uniforms: Record<string, THREE.IUniform>): number =>
+  camada === 'tufos' ? Math.max(0, uniforms.uGramaLargura.value as number) : 1;
+
 /** Rascunho de `caixaRealDaGrama`. */
 const _caixaLo = new Float64Array(3);
 const _caixaHi = new Float64Array(3);
@@ -1483,9 +1497,9 @@ export function caixaRealDaGrama(
   uniforms: Record<string, THREE.IUniform>,
   alvo: THREE.Box3,
 ): THREE.Box3 {
-  const alto = camada === 'cartoes' || camada === 'tufos' ? Math.max(0, uniforms.uGramaAltura.value as number) : 1;
-  const largo = camada === 'tufos' ? Math.max(0, uniforms.uGramaLargura.value as number) : 1;
-  const folga = FOLGA_DINAMICA[camada] + (soprando(uniforms) ? folgaDoSopro(ext, camada, alto) : 0);
+  const alto = altoDaCamada(camada, uniforms);
+  const largo = largoDaCamada(camada, uniforms);
+  const folga = folgaAgora(ext, camada, uniforms, alto);
   const cima = camada === 'beira' ? SOBE_BEIRA : 0;
   const lo = _caixaLo;
   const hi = _caixaHi;
@@ -1816,6 +1830,7 @@ export function criarSistemaGrama(
   // AC3: a espessura mínima na cerda; a 2ª ponta entra e sai com a chave.
   comLaminaMinima(matGrama, uniforms, (ligada) => trocarPontaDasCerdas(geoTufos, ligada));
   const geoFlores = compactarGeometria(geometriaFlor());
+  const pontosFixos = { cartoes: pontosCartao(), tufos: pontosCerdas(g.largura), flores: pontosFlor() };
   // AC5: mediump no fragmento, por último na cadeia (o texto de todos os patches já está lá).
   for (const m of [matCartao, matGrama, matFlor, matBeira]) comMediumpNoFragmento(m, MEDIUMP_GRAMA);
 
@@ -1969,6 +1984,7 @@ export function criarSistemaGrama(
         let altoFeito = Number.NaN;
         let largoFeito = Number.NaN;
         let sopraFeito = false;
+        let folgaFeita = 0;
         const caixaDoRecorte = (): THREE.Box3 => {
           if (!real) return formas.caixa;
           const alto = uniforms.uGramaAltura.value as number;
@@ -1979,6 +1995,7 @@ export function criarSistemaGrama(
             altoFeito = alto;
             largoFeito = largo;
             caixaRealDaGrama(real, nome, uniforms, caixaReal);
+            folgaFeita = folgaAgora(real, nome, uniforms, altoDaCamada(nome, uniforms));
           }
           return caixaReal;
         };
@@ -1992,7 +2009,27 @@ export function criarSistemaGrama(
         // A gêmea mora no mesmo grupo: some junto quando o grupo `grama` é
         // escondido (medidor `?perf=1`). Fora de `camadas`: não é uma malha
         // a mais de grama para quem conta.
-        if (matPre) sub.add(gemeaDePrepasse(malha, matPre));
+        const gemea = matPre ? gemeaDePrepasse(malha, matPre) : null;
+        if (gemea) sub.add(gemea);
+        // P3: na tela, só as instâncias que tocam a vista, iguais nas duas.
+        if (real) {
+          registrarRecorteGrama(malha, {
+            gemea,
+            caixa: caixaDoRecorte,
+            // A caixa vem antes (`RegraDaGrama`): a folga é a de quando ela foi feita.
+            folga: () => folgaFeita,
+            sobe: nome === 'beira' ? SOBE_BEIRA : 0,
+            alto: () => altoDaCamada(nome, uniforms),
+            largo: () => largoDaCamada(nome, uniforms),
+            pontos: (i, out) => {
+              // O tom vem da malha, não do lote: uma etapa de medição pode reordenar as instâncias.
+              if (nome === 'beira') return pontosDaBeira(malha.instanceColor!.getX(i), malha.instanceColor!.getZ(i), out);
+              const p = pontosFixos[nome];
+              out.set(p);
+              return p.length / 3;
+            },
+          });
+        }
       }
       grupo.add(sub);
       return { grupo: sub, malhas };
