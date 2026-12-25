@@ -124,12 +124,15 @@ import { GerenciadorJanela, MARGEM_JANELA, origemDaJanela } from './sim/mapa/ger
 import { ALTURA_JANELA, LARGURA_JANELA, TAMANHO_CHUNK } from './sim/mapa/campo';
 import type { MensagemFormas, PedidoFormas } from './prefetch_worker';
 import { pedrasAltasDa, receberFormas, type FormasDaMontanha, type PedraAlta } from './sim/mapa/formacoes_montanha';
-import { pedirPreparoDoBoot, type PreparoBoot, type WorkerPreparo } from './preparo_boot';
-import { MARGEM_BACIAS, alturaVisivelPeloTeto, copasDeBuffer, relvaEm, type CopaParticula } from './sim/mapa/estatico_janela';
+import { ID_BOOT, pedirPreparoDoBoot, umPedidoPorVez, type PreparoBoot, type WorkerPreparo } from './preparo_boot';
+import { guardaDaJanela, lembrarInicio } from './janela_guardada';
+import { anteciparLobo } from './world_gen';
+import URL_WORKER_PREPARO from './prefetch_worker?worker&url';
+import { MARGEM_BACIAS, alturaVisivelPeloTeto, copasDeBuffer, relvaEm, type CopaParticula, type EstaticoJanela } from './sim/mapa/estatico_janela';
 import { instalarBacias, type Bacia } from './sim/mapa/hidrografia';
 import { temperaturaSobre } from './sim/mapa/temperatura';
 import { resumoDaFlora } from './flora_detalhada';
-import { escolherSemente, urlSemMundo } from './abertura';
+import { escolherSemente, sementePrevista, urlSemMundo } from './abertura';
 import { VERSAO, iniciarVersao } from './versao';
 import { baixarTexto, copiarTexto } from './copiar_baixar';
 import { ligarTeclado } from './teclado';
@@ -166,17 +169,17 @@ import {
 } from './streaming_comum';
 import { novoCoordenador, type Caixa } from './coordenador_fila';
 import { aquecerJanelaInteira } from './aquecer_boot';
-import { aquecerTroca } from './aquecer_troca';
+import { aquecerTroca, estaticoNoCanto } from './aquecer_troca';
 import { ESTADO_AQUECER, definirCompiladorFaltantes, prepararAquecimentos } from './aquecer_programas';
 import { MetricaQuadros } from './metrica_quadros';
 import { MedidorTrabalho } from './medidor_trabalho';
 import { TesteGpuJogo, programasProntos } from './teste_gpu_jogo';
 import { censoInstancias, censoSombra, censoTela, type Categoria, type ContextoCenso } from './visibilidade';
 import { gramaDaFrente, gramaRecortada, opacosAntesDaGrama } from './visibilidade_etapas';
-import { CONFIG_MAPA, MapaTestes, irAoEnsaio, modoEnsaio, opcaoDoEnsaio, resultadoGuardado, voltarDoEnsaio, voltouDoEnsaio, type ContextoMapa } from './mapa_testes_view';
+import { CONFIG_MAPA, MapaTestes, irAoEnsaio, modoEnsaio, opcaoDoEnsaio, primeiroLugar, resultadoGuardado, voltarDoEnsaio, voltouDoEnsaio, type ContextoMapa } from './mapa_testes_view';
 import { mostrarResultadoDoMapa } from './resultado_mapa_testes';
 import type { Versao } from './sim/mapa_testes';
-import type { MomentoCena } from './sim/revisao';
+import { cantoDaJanela, type MomentoCena } from './sim/revisao';
 import { CONFIG_REVISAO, abrirRevisao, ligarBotaoRevisao, type Pose } from './revisao_view';
 import { MedidorStreaming } from './metrica_streaming';
 import {
@@ -196,7 +199,7 @@ import {
   type ResumoLoaf,
 } from './registro_desempenho';
 import { ContadorGl } from './contador_gl';
-import { FalhaAoBaixar } from './arquivos';
+import { FalhaAoBaixar, adiantarAte } from './arquivos';
 import { aoVoltarContexto } from './contexto_gl';
 import { CronometroGpu } from './cronometro_gpu';
 import type { VegetacaoMapa } from './sim/mapa/vegetacao';
@@ -2895,6 +2898,12 @@ const extrasDoMapa = new WeakMap<MapaGerado, ExtrasJanela>();
 const bocasDoMapa = new WeakMap<MapaGerado, BocasJanela>();
 /** A grama da montanha na janela, idem (`relvaDaJanela`). */
 const relvaDoMapa = new WeakMap<MapaGerado, Uint8Array>();
+function guardarTabelas(mapa: MapaGerado, estatico: EstaticoJanela | undefined): void {
+  if (estatico?.bocas) bocasDoMapa.set(mapa, estatico.bocas);
+  if (estatico?.relva) relvaDoMapa.set(mapa, estatico.relva);
+}
+/** As copas das partículas que o Worker mandou, se ele viu os selos de agora. */
+const copasDoEstatico = (e: EstaticoJanela | undefined): CopaParticula[] | null => (e?.copas && e.selos === edicoesRelevo.length ? copasDeBuffer(e.copas) : null);
 /**
  * B52: as bacias que o Worker descreveu para a janela entram na memória da
  * hidrografia daqui (as mesmas contas: a água e a grama saem iguais), antes
@@ -3268,7 +3277,13 @@ function pedirLugar(pedido: PedidoLugar): Promise<LugarDoBioma | null> {
 /** Cumprida quando o Worker responde ou falha; null: não há o que esperar. */
 let planoNoWorker: Promise<void> | null = null;
 const workersDoPreparo = new Set<Worker>();
-function prepararMontanha(semente: number): void {
+function prepararMontanha(semente: number, prontas: FormasDaMontanha | undefined, guardar: (f: FormasDaMontanha) => void): void {
+  // DS21: vieram com a janela da abertura, ou de uma visita anterior.
+  if (prontas) {
+    formasProntas = { semente, formas: prontas };
+    for (const p of workersDoPreparo) p.postMessage(formasProntas);
+    return;
+  }
   let w: Worker;
   try {
     w = novoWorkerPreparo();
@@ -3285,6 +3300,7 @@ function prepararMontanha(semente: number): void {
   w.onmessage = (ev: MessageEvent<MensagemFormas>) => {
     formasProntas = ev.data;
     receberFormas(ev.data.semente, ev.data.formas);
+    guardar(ev.data.formas);
     for (const p of workersDoPreparo) p.postMessage(formasProntas);
     console.log('GALAPAGO_MONTANHA', { formas: ev.data.formas.formacoes.length });
     acabar();
@@ -3295,6 +3311,38 @@ function prepararMontanha(semente: number): void {
 
 /** M-L3: o preparo do boot nos Workers (o primeiro vira o do streaming). */
 let preparoBoot: PreparoBoot | null = null;
+/** DS21: o pedido sai assim que se sabe (ou se prevê) a semente; o resumo da flora vai atrás, quando o asset chega. */
+const pedirMundo = umPedidoPorVez((semente, origem, edicoes) => pedirPreparoDoBoot({
+  criarWorker: () => novoWorkerPreparo() as unknown as WorkerPreparo,
+  origem: origemDaJanela(...origem),
+  semente,
+  edicoes,
+  resumo: carregarFloraDaCena().then((asset) => (asset ? resumoDaFlora(asset) : null)),
+  // No dev o nome do Worker não muda com o código: nada se guarda.
+  guarda: import.meta.env.PROD ? guardaDaJanela(JSON.stringify([1, URL_WORKER_PREPARO, CHAO_MATA.fator, semente, origem, edicoes])) : null,
+}));
+/** O começo do mundo como canto da janela. */
+function cantoDoInicio(semente: number): [number, number] {
+  if (import.meta.env.PROD) lembrarInicio(BUILD, semente);
+  return origemDoSelo(semente);
+}
+/**
+ * DS21: o que não depende do que o jogador fizer na tela da semente começa já:
+ * a flora, o lobo e o mundo da semente que está escrita lá. Só lê o save; quem
+ * toma a posse dele é a entrada. Se ele entrar noutro mundo, o pedido se larga.
+ */
+function adiantarAbertura(): void {
+  void carregarFloraDaCena();
+  anteciparLobo();
+  const semente = ENSAIO ? null : sementePrevista();
+  if (semente === null || typeof Worker === 'undefined' || document.visibilityState !== 'visible') return;
+  // Um instante depois, para a tela da semente aparecer antes da conta do começo do mundo.
+  setTimeout(() => {
+    if (gerente || preparoBoot) return;
+    const salva = sobrevivencia.ligada() ? lerVidaGuardada()?.posicao : null;
+    pedirMundo.adiantar(semente, salva?.semente === semente ? [salva.origemX, salva.origemZ] : cantoDoInicio(semente), lerSaveDaSemente(lerPreferencia(chaveSave(semente)), semente).relevo);
+  }, 50);
+}
 
 /**
  * Liga o coordenador do streaming à janela que o boot montou. Tudo o que é do
@@ -3326,6 +3374,8 @@ function criarCoordenador(
         // esse custo, na thread principal, que o `clone` do relatório mostra.
         const t = performance.now();
         const resposta = ev.data;
+        // O aquecimento pedido na abertura (`preparo_boot`): não é do coordenador.
+        if (resposta.id === ID_BOOT) return;
         ouvinte.resposta({ ...resposta, clone: performance.now() - t });
         // Registro: a mensagem roda entre quadros (fica no intervalo do próximo).
         desempenho.mensagemWorker(performance.now() - t);
@@ -3374,14 +3424,11 @@ function criarCoordenador(
       // memória da hidrografia fria aqui), se ele viu os mesmos selos.
       extras: (mapa, vegetacao, estatico): ExtrasJanela => {
         instalarBaciasDoEstatico(mapa, estatico);
-        if (estatico?.bocas) bocasDoMapa.set(mapa, estatico.bocas);
-        if (estatico?.relva) relvaDoMapa.set(mapa, estatico.relva);
+        guardarTabelas(mapa, estatico);
         const extras: ExtrasJanela = {
           mapa,
           selos: edicoesRelevo.length,
-          copas: estatico?.copas && estatico.selos === edicoesRelevo.length
-            ? copasDeBuffer(estatico.copas)
-            : copasParaParticulas(vegetacao, (x, z) => alturaDoPonto(mapa, x, z)),
+          copas: copasDoEstatico(estatico) ?? copasParaParticulas(vegetacao, (x, z) => alturaDoPonto(mapa, x, z)),
           fogo: fogoDaJanela(mapa, vegetacao, edicoesRelevo, fogoJson),
         };
         extrasDoMapa.set(mapa, extras);
@@ -5249,13 +5296,12 @@ async function bootJanela(semente: number, origemUrl: [number, number] | null): 
   abrirVidaGuardada();
   // E5c: a janela de onde ela estava (mesma semente), mesmo sem `?x=&z=` na URL.
   const salva = vidaGuardada?.posicao?.semente === semente ? vidaGuardada.posicao : null;
-  const origemPedida: [number, number] = salva ? [salva.origemX, salva.origemZ] : origemUrl ?? origemDoSelo(semente);
+  const origemPedida: [number, number] = salva ? [salva.origemX, salva.origemZ] : origemUrl ?? cantoDoInicio(semente);
   // T6: crateras e aterros guardados desta semente entram antes de tudo.
   edicoesRelevo = carregarEdicoesRelevo(semente);
-  // M-L3: o asset da flora primeiro (o resumo dele vai ao Worker) e o preparo
-  // dos 25 chunks nos Workers; a thread principal segue com o mapa, a `Mundo`
-  // e a superfície enquanto eles trabalham. Sem Worker, `null` e a cena faz
-  // tudo aqui, como antes.
+  // DS21: o Worker faz o mapa e, com ele entregue, os 25 chunks, enquanto a
+  // thread principal faz a `Mundo`, a superfície, a água e o fogo. Sem Worker,
+  // `null` e tudo é feito aqui.
   const etapasBoot: Record<string, number> = {};
   let tEtapa = performance.now();
   const marcarBoot = (nome: string): void => {
@@ -5263,33 +5309,35 @@ async function bootJanela(semente: number, origemUrl: [number, number] | null): 
     etapasBoot[nome] = Math.round(t - tEtapa);
     tEtapa = t;
   };
-  const assetFlora = await carregarFloraDaCena();
+  if (typeof Worker !== 'undefined') preparoBoot = pedirMundo.entrar(semente, origemPedida, edicoesRelevo);
+  await carregarFloraDaCena();
   marcarBoot('asset');
   if (floraIncompleta() && !ENSAIO) await window.galapagoCarga?.semMata();
-  if (typeof Worker !== 'undefined') {
-    preparoBoot = pedirPreparoDoBoot({
-      criarWorker: () => novoWorkerPreparo() as unknown as WorkerPreparo,
-      origem: origemDaJanela(...origemPedida),
-      semente,
-      edicoes: edicoesRelevo,
-      resumo: assetFlora ? resumoDaFlora(assetFlora) : null,
-    });
+  const feito = (await preparoBoot?.mapa) ?? null;
+  marcarBoot('esperaMapa');
+  // Só a guarda: uma seta da sessão que levasse o preparo prenderia os chunks da abertura (dezenas de MB).
+  const guarda = preparoBoot?.guarda, formas = feito?.mapa.montanha ?? feito?.formas;
+  if (formas) receberFormas(semente, formas);
+  if (feito) {
+    instalarBaciasDoEstatico(feito.mapa, feito.estatico);
+    guardarTabelas(feito.mapa, feito.estatico);
   }
-  gerente = new GerenciadorJanela(...origemPedida, semente);
+  gerente = new GerenciadorJanela(...origemPedida, semente, feito?.mapa);
   mapaJanela = gerente.mapa;
   origemMundo = { x: mapaJanela.origem[0], y: mapaJanela.origem[1] };
   sincronizarCampo(mapaJanela);
   hud.setRelevo(textoRelevo());
   marcarBoot('mapa');
 
-  const vegetacao = gerarVegetacaoDaJanela(mapaJanela);
+  const vegetacao = feito?.vegetacao ?? gerarVegetacaoDaJanela(mapaJanela);
   mundo = mundoDaJanela(mapaJanela, TERRENOS, vegetacao);
-  superficie = superficieDaJanela(mapaJanela, vegetacao);
+  superficie = superficieDaJanela(mapaJanela, vegetacao, feito?.estatico);
   // O save não guarda o chão: a neve, a umidade e as folhas voltam pelo clima dos dias que passaram.
   if (vidaGuardada) superficieNaVolta(superficie, vidaGuardada.relogioS, calendarioJson as never, climaJson as never);
   corpo = new Corpo(acoesJson as unknown as Defs);
   const puloGuardado = lerEscolhaDoJogador(CHAVE_PULO_AUTO);
   if (puloGuardado !== null) corpo.puloAuto = puloGuardado === '1';
+  if (import.meta.env.PROD) lembrarInicio(BUILD, semente);
   const celula = celulaInicial(mapaJanela, mundo, semente);
   corpo.pos = { ...mundo.centro(celula) };
   const voltou = posicaoNaJanela(salva, semente, mapaJanela.origem, mapaJanela.largura, mapaJanela.altura);
@@ -5309,7 +5357,7 @@ async function bootJanela(semente: number, origemUrl: [number, number] | null): 
     mundo
   );
   // Puros do mapa: calculados enquanto os Workers preparam a cena (M-L3).
-  agua = campoAguaDaJanela(mapaJanela, aguaJson);
+  agua = campoAguaDaJanela(mapaJanela, aguaJson, feito?.estatico);
   fogo = fogoDaJanela(mapaJanela, vegetacao, edicoesRelevo, fogoJson);
   fogoDoMapa = mapaJanela;
   marcarBoot('sim');
@@ -5317,13 +5365,13 @@ async function bootJanela(semente: number, origemUrl: [number, number] | null): 
   // para a primeira troca do jogo não pagar o código frio.
   aquecerTroca({ origem: origemMundo, mundo, superficie, agua }, fogo, mapaJanela, vegetacao, {
     mundo: (m, v) => mundoDaJanela(m, TERRENOS, v),
-    superficie: (m, v) => superficieDaJanela(m, v),
-    agua: (m) => campoAguaDaJanela(m, aguaJson),
+    superficie: (m, v) => superficieDaJanela(m, v, estaticoNoCanto(feito?.estatico, m.origem)),
+    agua: (m) => campoAguaDaJanela(m, aguaJson, feito?.estatico),
     fogo: (m, v) => fogoDaJanela(m, v, [], fogoJson),
   });
   marcarBoot('aquecerTroca');
 
-  const pedidoBoot = preparoBoot;
+  let pedidoBoot = preparoBoot;
   let tEspera = 0;
   world = await construirCenaJanela(scene, mapaJanela, mundo, {
     inicio: corpo.pos,
@@ -5333,7 +5381,9 @@ async function bootJanela(semente: number, origemUrl: [number, number] | null): 
       ? {
           preparo: async () => {
             const t = performance.now();
-            const dados = await pedidoBoot.dados;
+            const dados = (await pedidoBoot?.dados) ?? null;
+            // As opções da cena vivem a sessão toda: não seguram os dados.
+            pedidoBoot = null;
             tEspera = performance.now() - t;
             return dados;
           },
@@ -5354,10 +5404,10 @@ async function bootJanela(semente: number, origemUrl: [number, number] | null): 
   // L3.5/C11: com o acelerador do tempo o sol anda rápido demais: o mapa é redesenhado todo quadro.
   definirSombraSempreRefeita(() => Math.abs(tempo?.velocidade ?? 1) > 1);
   coordenador = criarCoordenador(gerente, cenaJanela, corpo);
-  // DO1: as bacias em volta da 1ª janela (o preparo do boot não as manda; quase sempre já estão aqui), com a tela na frente.
+  // DO1: as bacias em volta da 1ª janela (quase sempre já vieram com o preparo do boot), com a tela na frente.
   const [bx, bz] = gerente.origem;
   baciasDoRelevo(bx - MARGEM_BACIAS, bz - MARGEM_BACIAS, bx + LARGURA_JANELA + MARGEM_BACIAS, bz + ALTURA_JANELA + MARGEM_BACIAS, gerente.semente);
-  prepararMontanha(gerente.semente);
+  prepararMontanha(gerente.semente, formas, (f) => guarda?.guardar('formas', f));
   // M-L6: os chunks refeitos por uma cratera também são preparados no Worker.
   const coord = coordenador;
   cenaJanela.ligarPreparoDeChunks((origem, chunks, edicoes, responder) => coord.pedirChunks(origem, chunks, edicoes, responder));
@@ -5366,7 +5416,7 @@ async function bootJanela(semente: number, origemUrl: [number, number] | null): 
   // O chunk refeito ou novo entra com a flora inteira: a queima chega a ela no mesmo quadro.
   cenaJanela.grupoChunks.addEventListener('childadded', () => vistaDoFogo.floraMudou());
   atualizarUrl();
-  iniciarSistemas(copasParaParticulas(vegetacao, (x, z) => alturaChaoEm({ x, z })));
+  iniciarSistemas(copasDoEstatico(feito?.estatico) ?? copasParaParticulas(vegetacao, (x, z) => alturaChaoEm({ x, z })));
 }
 
 async function boot(): Promise<void> {
@@ -5407,10 +5457,13 @@ async function boot(): Promise<void> {
     soproPuloBotao.textContent = rotuloSoproPulo(++soprosTeste);
   });
   ligarModoCaminho();
+  const escolha = revisao || ENSAIO ? null : escolherSemente();
+  if (escolha) adiantarAte(escolha);
+  adiantarAbertura();
   try {
     // AC21: o ensaio entra direto no mundo do mapa (sem tela, sem lembrar a semente).
     const { semente, origem } = revisao ? { semente: CONFIG_REVISAO.semente, origem: revisao.origem() }
-      : ENSAIO ? { semente: CONFIG_MAPA.semente, origem: null } : await escolherSemente();
+      : ENSAIO ? { semente: CONFIG_MAPA.semente, origem: cantoDaJanela(primeiroLugar().x, primeiroLugar().z, LARGURA_JANELA) } : await escolha!;
     await bootJanela(semente, origem);
   } catch (err) {
     console.error(err);

@@ -148,6 +148,8 @@ describe('testes da versão (⚙ MEDIÇÃO E TESTES)', () => {
       'dono_do_save.ts: lerPreferencia(CHAVE_DONO)',
       // A última semente só aparece na tela de abertura, que o ensaio pula.
       'abertura.ts: lerPreferencia(CHAVE_ULTIMA_SEMENTE)',
+      // O começo do mundo já calculado: conta pura do build e da semente, igual com ou sem a chave.
+      'janela_guardada.ts: lerPreferencia(CHAVE_INICIO)',
       // EM PÉ vale também no ensaio: a tela não vira no meio da medição.
       'tela_gira.ts: lerPreferencia(CHAVE)',
       // Leitor passado adiante: o som (não muda o quadro) e a tabela dos testes (no ensaio o main passa outro leitor).

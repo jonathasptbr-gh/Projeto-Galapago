@@ -318,6 +318,14 @@ export function construirMata(
 
 // --- lobo ------------------------------------------------------------------
 
+const baixarLobo = () => comTentativas(() => new GLTFLoader().loadAsync(urlDoArquivo('models/Lobo.glb')));
+let loboPedido: ReturnType<typeof baixarLobo> | null = null;
+/** DS21: baixa e lê o lobo já, para `carregarLobo` o achar pronto (a falha aparece lá). */
+export function anteciparLobo(): void {
+  loboPedido ??= baixarLobo();
+  loboPedido.catch(() => undefined);
+}
+
 /**
  * O lobo do jogo, posto no início e no chão do mundo gerado.
  */
@@ -327,8 +335,10 @@ export async function carregarLobo(
   z: number,
   chao: number,
 ): Promise<{ wolf: WolfActor; foot: number }> {
-  const loader = new GLTFLoader();
-  const gltf = await comTentativas(() => loader.loadAsync(urlDoArquivo('models/Lobo.glb')));
+  // Um lobo só por leitura: a cena fica com ele.
+  const pedido = loboPedido ?? baixarLobo();
+  loboPedido = null;
+  const gltf = await pedido;
   return montarLobo(scene, gltf, x, z, chao);
 }
 
