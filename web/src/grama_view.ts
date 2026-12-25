@@ -1546,7 +1546,7 @@ export function comLaminaMinima(
 
 /** L2.2: o define que põe `invariant gl_Position` no vértice do cartão. */
 export const DEFINE_INVARIANTE = 'GRAMA_INVARIANTE';
-/** `renderOrder` das gêmeas do pré-passe: antes do chão e da grama (0). */
+/** `renderOrder` das gêmeas do pré-passe: antes da grama (0) e do chão (`ORDEM_CHAO`). */
 export const ORDEM_PREPASSE = -2;
 /**
  * O fragmento do pré-passe: só o alfa do `map` (o `map_fragment` e o
