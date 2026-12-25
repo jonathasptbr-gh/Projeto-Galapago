@@ -81,6 +81,10 @@ test.beforeEach(async ({ page }) => {
       sol.target.position.copy(e.alvo);
       const lobo = g.world.wolf.root;
       if (ctl) lobo.visible = false;
+      // P1: a referência leva o chão inteiro (o avesso pedido por escrito é o mesmo desenho, e o corte não mexe nele).
+      let chao = null;
+      g.scene.traverse((o) => { if (o.name === 'terreno_gerado') chao = o.material; });
+      chao.shadowSide = 1;
       try {
         g.invalidarSombra('conferir');
         g.testeGpu.desenharParado();
@@ -88,6 +92,7 @@ test.beforeEach(async ({ page }) => {
         sol.position.copy(luz);
         sol.target.position.copy(alvo);
         lobo.visible = true;
+        chao.shadowSide = null;
       }
       const e2 = g.sombraGuardada.estado();
       const b = conf.copiar(sol);

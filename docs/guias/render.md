@@ -108,7 +108,7 @@ Fora do menu: só o código, os testes e a URL escolhem. `?estilo2=xbr|pintura|n
 
 ## Sombra do sol
 
-Arquivos: `sombra_tela.ts`, `sombra_cache.ts`, `sombra_altura.ts`, `sombra_blocos.ts`, `sombra_juntas.ts`, `sombra_encaixe.ts`, `sombra_esmaecer.ts`, `sombra_indexada.ts`, `sombra_amostras.ts`, `caixa_sombra.ts`, `copa_sombra_simples.ts`
+Arquivos: `sombra_tela.ts`, `sombra_cache.ts`, `sombra_altura.ts`, `sombra_blocos.ts`, `sombra_juntas.ts`, `sombra_encaixe.ts`, `sombra_esmaecer.ts`, `sombra_indexada.ts`, `sombra_amostras.ts`, `sombra_chao.ts`, `caixa_sombra.ts`, `copa_sombra_simples.ts`
 
 O mapa da ALTA tem a densidade de 4096 (regra do operador). É só um mapa; os cortes tiram o que ninguém lê.
 
@@ -122,8 +122,8 @@ O mapa da ALTA tem a densidade de 4096 (regra do operador). É só um mapa; os c
 **O que entra no passe** ([`sombra_tela.ts`](../../web/src/sombra_tela.ts)):
 
 - **Corte pela vista:** no passe inteiro (sem mapa guardado), fica fora o objeto cuja sombra, varrida no sentido da luz, não alcança o volume da câmera.
-  - Com o mapa preso ao mundo esse corte não vale, porque a vista vai andar: só a tesoura corta.
-  - O rastro para no chão mais baixo que a vista enxerga (`rastroAteOChao`); com sol rasante ou fora do chão montado, vai até o fundo da câmera da sombra.
+  - Com o mapa preso ao mundo esse corte não vale, porque a vista vai andar: só a tesoura corta. O rastro para no chão mais baixo que a vista enxerga (`rastroAteOChao`); com sol rasante ou fora do chão montado, vai até o fundo da câmera da sombra.
+- **Chão** ([`sombra_chao.ts`](../../web/src/sombra_chao.ts)): o passe desenha o avesso do chão, então o chunk sem nenhum triângulo de costas para o sol não grava nada e sai; conta o maior declive em 32 rumos contra o sol do redesenho, com 2° de folga.
 - **Tesoura** (`tesouraSombra`, `corteNaTesoura`): o passe limpa o mapa inteiro e desenha só no retângulo que a vista pode ler; a malha inteira fora dele sai.
 - **Blocos** (`blocosSombra`): cada 2×2 chunks tem, por malha de flora, pedra do chão, terreno e moita da beira ([`sombra_juntas.ts`](../../web/src/sombra_juntas.ts)), uma só de sombra, usada quando as chamadas poupadas pagam os triângulos a mais. O que muda se remonta depois do passe (`ORCAMENTO_MS`).
 - **Gêmea indexada** (`sombraIndexada`): a flora vem em triângulos soltos; no passe entra uma cópia com índice, só com os atributos que o programa lê. O passe lê a cena uma vez (`lista`) e desenha em ordem de material.

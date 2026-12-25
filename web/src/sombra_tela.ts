@@ -3,6 +3,7 @@ import type { CronometroGpu } from './cronometro_gpu';
 import { aoVoltarContexto, envolverPasseDeSombra } from './contexto_gl';
 import { OTIM } from './otim';
 import { GradeDoChao, alturaDaMalha, comecarAlturas, quedaDaCaixa } from './sombra_altura';
+import { podeFazerSombra } from './sombra_chao';
 import { encaixarSombraNoTexel } from './sombra_encaixe';
 import { ativosDoMaterial, estadoSombraIndexada, gemeaDeSombra, restaurarGemeasDaTela } from './sombra_indexada';
 import { estadoSombraSimples, geometriaDaSombraSimples } from './copa_sombra_simples';
@@ -474,6 +475,8 @@ interface Corte {
   dinamicos: THREE.Object3D[] | null;
   /** AC2: sem o corte da vista; toda malha cortável vai a `mantidos`, e o retângulo corta. */
   porRetangulo: boolean;
+  /** P1: o sentido da luz na pose do mapa; o chão que não faz sombra com ela sai (`null`: vai todo). */
+  luz: THREE.Vector3 | null;
 }
 
 /** Quem projeta sombra no passe do three (malha, linha ou pontos com `castShadow`). */
@@ -687,6 +690,12 @@ function marcarUm(no: THREE.Object3D, corte: Corte, comprimento: number, cortar:
   if (malha.isMesh && malha.castShadow) {
     vestirProfundidade(malha);
     if (b !== undefined && corte.blocos !== null) corte.blocos.candidata(malha, b);
+    // P1: não grava texel nenhum, então também não conta no topo nem na assinatura.
+    if (corte.luz !== null && !podeFazerSombra(malha, corte.luz)) {
+      malha.castShadow = false;
+      corte.desligados.push(malha);
+      return;
+    }
   }
   if (cortar && malha.isMesh && malha.castShadow) {
     const a = corte.porRetangulo ? cortavel(malha) : alcanca(malha, _frustum, _dir, corte.yChao, comprimento, corte.folga);
@@ -746,7 +755,7 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
   let original: THREE.WebGLShadowMap['render'];
   const corte: Corte = {
     desligados: [], yChao: Number.NaN, blocos: null, folga: 0, medirTopo: false, topo: -Infinity, mantidos: null,
-    assinatura: null, dinamicos: null, porRetangulo: false,
+    assinatura: null, dinamicos: null, porRetangulo: false, luz: null,
   };
   const gl = renderer.getContext() as WebGL2RenderingContext;
   // L1.10: a cor do mapa de sombra nunca é lida (luz e feixes leem o
@@ -1139,6 +1148,8 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
       }
       const malha = no as THREE.Mesh;
       if (malha.isMesh) vestirProfundidade(malha);
+      // P1: com a luz do redesenho, a mesma conta de quem entrou no mapa.
+      if (malha.isMesh && !podeFazerSombra(malha, cache.dir)) continue;
       const a = naRegiao(malha);
       let topo = a === -1 ? topoForaDoCorte(no) : _esfera.center.y + _esfera.radius;
       // A esfera de um chão largo fica muito acima dele: a caixa aperta o topo
@@ -1161,6 +1172,7 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
     for (const o of pedidosSombra.objetos) {
       o.traverse((x) => {
         if (achou || !projeta(x) || ehDinamico(x)) return;
+        if ((x as THREE.Mesh).isMesh && !podeFazerSombra(x as THREE.Mesh, cache.dir)) return;
         if (naRegiao(x as THREE.Mesh) !== 0) achou = true;
       });
       if (achou) return true;
@@ -1641,6 +1653,7 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
     _mantidos.length = 0;
     _dinFaixas.length = 0;
     try {
+      corte.luz = cache.dir;
       marcarLista(corte, 0, true);
       const base = corte.desligados.length;
       baseDoMapaGuardado();
@@ -1819,6 +1832,7 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
       }
     }
     // L3.1: o rastro só até o chão que a vista enxerga (sol rasante: inteiro).
+    corte.luz = cortar ? _dir : null;
     corte.yChao = cortar && -_dir.y > DIR_Y_RASANTE ? chaoDaVista(_pv, camera) : Number.NaN;
     // L3.3: os blocos de sombra da flora (chave desligada: os originais, como antes).
     const blocos = OTIM.blocosSombra ? blocosDaSombra : null;

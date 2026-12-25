@@ -32,6 +32,7 @@ import {
 /** Remendos seguidos antes de cada redesenho pedido, nos ciclos de cópia. */
 const REMENDOS = 7;
 import { definirBlocosDaSombra, definirChaoDaSombra, ligarSombraSoDaTela, ultimoCorteSombra } from '../src/sombra_tela';
+import { podeFazerSombra } from '../src/sombra_chao';
 import { OTIM } from '../src/otim';
 import { ligarVoltaDoContexto } from '../src/contexto_gl';
 
@@ -1021,6 +1022,72 @@ describe('sombra presa ao mundo (AC2) no passe', () => {
     expect(r.passes).toHaveLength(1);
     expect(r.passes[0].desenhados).toEqual([m.lobo.children[0]]);
     expect(m.sol.shadow.matrix.equals(matriz)).toBe(true);
+  });
+
+  it('P1: o chão que não faz sombra fica fora do redesenho, das faixas e da conferência; com o barranco, entra', () => {
+    const f = rendererFalso();
+    ligarSombraSoDaTela(f.r, { leitorDoMapa: () => false });
+    const m = mundo();
+    Object.assign(m.camera, { left: -4, right: 4, top: 6, bottom: -6 });
+    m.camera.updateProjectionMatrix();
+    m.chao.name = 'terreno_gerado';
+    const nasce = quadro(f, m);
+    expect(nasce.ultimo).toBe('redesenho');
+    expect(nasce.passes[0].desenhados).toContain(m.arvore);
+    expect(nasce.passes[0].desenhados).not.toContain(m.chao);
+    expect(m.chao.castShadow).toBe(true);
+    expect(quadro(f, m).ultimo).toBe('remendo');
+    // O chunk plano que chega não muda o mapa; o pedido dele não o derruba.
+    const outro = new THREE.Mesh(m.chao.geometry.clone(), m.chao.material);
+    outro.name = 'terreno_gerado';
+    outro.castShadow = true;
+    m.cena.add(outro);
+    outro.updateMatrixWorld();
+    invalidarSombra('chunks', outro);
+    expect(quadro(f, m).ultimo).toBe('remendo');
+    const faixas = estadoCacheSombra.faixas;
+    andar(m, 3);
+    const anda = quadro(f, m);
+    expect(anda.ultimo).toBe('remendo');
+    expect(estadoCacheSombra.faixas).toBeGreaterThan(faixas);
+    for (const p of anda.passes) expect(p.desenhados).not.toContain(m.chao);
+    // Um buraco fundo na mesma malha, do lado de lá do sol: a parede faz sombra e volta ao mapa.
+    const pos = m.chao.geometry.attributes.position as THREE.BufferAttribute;
+    pos.setY(0, -500);
+    pos.needsUpdate = true;
+    m.chao.geometry.computeBoundingSphere();
+    m.chao.geometry.computeBoundingBox();
+    const cai = quadro(f, m);
+    expect(cai).toMatchObject({ ultimo: 'redesenho', motivo: 'cena' });
+    expect(cai.passes[0].desenhados).toContain(m.chao);
+    expect(cai.passes[0].desenhados).not.toContain(outro);
+  });
+
+  it('P1: o sol que cruza o declive do chão com o mapa guardado não o redesenha por isso', () => {
+    const f = rendererFalso();
+    ligarSombraSoDaTela(f.r, { leitorDoMapa: () => false });
+    const m = mundo();
+    m.chao.name = 'terreno_gerado';
+    // Um plano inclinado cujo limite fica entre as duas posições do sol.
+    const limite = (k: number): void => {
+      const pos = m.chao.geometry.attributes.position as THREE.BufferAttribute;
+      for (let i = 0; i < pos.count; i++) pos.setY(i, pos.getX(i) * k);
+      pos.needsUpdate = true;
+    };
+    const d0 = m.dir, d1 = m.dir.clone().applyAxisAngle(new THREE.Vector3(0, 0, 1), -4e-4);
+    let a = 0, b = 20;
+    for (let i = 0; i < 60; i++) {
+      limite((a + b) / 2);
+      if (podeFazerSombra(m.chao, d0.clone().negate())) b = (a + b) / 2;
+      else a = (a + b) / 2;
+    }
+    limite(a);
+    expect(podeFazerSombra(m.chao, d0.clone().negate())).toBe(false);
+    expect(podeFazerSombra(m.chao, d1.clone().negate())).toBe(true);
+    definirChaoDaSombra(() => ({ caixas: [-300, -300, 300, 300, 0, 0] }));
+    expect(quadro(f, m).ultimo).toBe('redesenho');
+    m.posicionar(new THREE.Vector3(), d1);
+    expect(quadro(f, m).ultimo).toBe('remendo');
   });
 
   it.each([[3, 0], [-3, 0], [0, 3], [0, -3]])('andando (%i, %i) u, além da meia folga, só a faixa que entra é desenhada; a região cresce e a conferência segue', (dx, dz) => {
