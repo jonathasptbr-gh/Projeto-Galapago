@@ -99,6 +99,13 @@ describe('o relógio simulado', () => {
     expect(b.gpu_em_cargas).toBe(a.gpu_em_cargas);
   });
 
+  it('uma só medida no relógio alto: todas na mesma régua, e ela não parece mais leve', () => {
+    const cargas = [2, 3.4, 3.4, 3.4], rodada = cargaPlena(cargas);
+    const fps = [estacao(1, 20), estacao(2 / 3.4, 20)].map((e) => noRelogio(e, rodada));
+    expect(fps[0].relogio).toBeCloseTo(1.7, 2);
+    expect(fps[0].corrigido!.fps).toBeCloseTo(fps[1].corrigido!.fps, 0);
+  });
+
   it('cena duas vezes mais cara no mesmo relógio não se confunde com relógio baixo', () => {
     expect(noRelogio(estacao(0.5, 24), plena).corrigido!.fps).toBeCloseTo(1000 / 24, 0);
   });
@@ -135,7 +142,7 @@ describe('o relógio simulado', () => {
     expect(c.queda_pct).toBeLessThan(-70);
     expect(c.corrigido![0]).toBeCloseTo(c.corrigido![1], 0);
     const r = {
-      estado: 'fim', motivo: null, roteiro: 'completo', duracao_s: 500, medidas: [], energia: null, corrida: null, calor: c, gpu: [{ estacao: 'x', aviso: null, resultado: { estado: 'interrompido', motivo: 'a tela girou' } }],
+      estado: 'fim', motivo: null, roteiro: 'completo', duracao_s: 500, medidas: [], energia: null, corrida: null, calor: c, gpu: [{ estacao: 'x', aviso: null, estado: 'interrompido', motivo: 'a tela girou', resultado: { etapas: [] } }],
       mais_caras: [{ id: 'agua', rotulo: 'água', ms: 8, cru_ms: 16, pct: 40, estacao: 'x' }],
       do_pior_ao_melhor: [{ estacao: 'x', rotulo: 'X', fps: 25, fps_1pc: 20, aviso: null, cor: 'vermelho', ...ini, quadro: resumirMapa([39]) }],
     } as unknown as ResultadoMapa;
