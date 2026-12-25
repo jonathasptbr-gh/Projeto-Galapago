@@ -74,7 +74,6 @@ Uma montanha por semente, de ~120 u, longe do começo do jogo. O plano do bioma 
 - **Maciço liso** (`comMontanha`): sopé largo, um cume principal e dois ou três menores, com sulcos e cristas. Entra em `baseJogo`, antes da hidrografia: os rios são traçados sobre ele.
 - **Blocos** (`montanha_pedra`, `blocos_pedra`): pedras convexas enterradas umas nas outras: as grandes tomam o paredão, as menores fazem o contorno. Debaixo há um miolo (`chaoDoMiolo`); o chão é o mais alto dos dois (`paredaoEm`), somado **depois** da água.
 - **Caminhos** (`caminhosDaMontanha`): três trilhas gramadas vão do cume ao pé entre patamares, degraus e paredes. Por elas se sobe a pé, sem pular, nenhuma pedra as fecha, a água se cruza a vau, longe das quedas (`VAU_ALTO`) e, onde duas se cruzam, na mesma altura. Capim nas juntas: `matoDoBloco`.
-- **Até o pé:** se nenhum dos rumos mais secos dá trilha que chega ao pé com vau raso, `escolher` tenta os outros. Teste `b107_trilha_ate_o_pe.test.ts`.
 - **Rios na encosta** (`pesoDaMontanha`): a água só desce e corre no fundo de um vale, sem baixada cheia, garganta nem barranco; nas bacias dos rios dela, a baixada é [encaixada](agua.md).
   - **Caminho:** andar por cima de espigão e atravessar pedra dura custa caro (`espinhaDoVale`): o rio procura a dobra da encosta e dá voltas.
   - **Nascente:** se o caminho passa por chão mais baixo que o destino ou volta a subir mais de `LOMBADA`, o rio nasce depois dali. Dois rios não correm lado a lado (`encontroDosRios`): o que encosta no principal deságua nele, e o que encosta em outro não nasce.
