@@ -1,11 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { correntezaNoObstaculo, pedraNoRio, pontosPertoDaPedra, type Capsula } from '../src/sim/agua_esteira';
+import { correntezaNoObstaculo, type Capsula } from '../src/sim/agua_esteira';
 import { capsulaDoItem, obstaculosNaAgua, velocidadeCorrenteza } from '../src/sim/agua_fluidez';
-import { rotuloRioPedra } from '../src/testes_versao';
 
 /**
  * R8 (o que ficou): a pedra e o tronco na água como cápsula, com a correnteza
- * do OBJETO, e o botão LOBO NO RIO COM PEDRA.
+ * do OBJETO.
  */
 const pedra: Capsula = { ax: -0.1, az: 0, bx: 0.1, bz: 0, r: 0.4 };
 
@@ -39,21 +38,4 @@ describe('R8 — pedra e tronco no rio: cápsula e correnteza do objeto', () => 
     expect(c.bz).toBeCloseTo(5 - 3.7 * 0.62, 6);
   });
 
-  it('LOBO NO RIO COM PEDRA: a pedra do rio mais rápido; o lobo ao lado dela', () => {
-    const cap = { ax: 0, az: 0, bx: 0, bz: 0, r: 0.4 };
-    const lista = [
-      { x: 0, z: 0, raio: 0.4, cap, corr: { fx: 0, fz: 1, v: 0.2 }, pedra: true },
-      { x: 9, z: 0, raio: 0.4, cap: { ...cap, ax: 9, bx: 9 }, corr: { fx: 0, fz: 1, v: 1.4 }, pedra: false },
-      { x: 5, z: 0, raio: 0.4, cap: { ...cap, ax: 5, bx: 5 }, corr: { fx: 0, fz: 1, v: 0.9 }, pedra: true },
-    ];
-    expect(pedraNoRio(lista)).toBe(lista[2]);
-    expect(pedraNoRio([lista[1]])).toBe(lista[1]);
-    expect(pedraNoRio([lista[0]])).toBeNull();
-    const [p] = pontosPertoDaPedra(lista[2]);
-    // Ao lado (x), um pouco rio acima (−Z).
-    expect(Math.abs(p[0] - 5)).toBeCloseTo(1.6, 6);
-    expect(p[1]).toBeLessThan(0);
-    expect(rotuloRioPedra()).toBe('LOBO NO RIO COM PEDRA');
-    expect(rotuloRioPedra(1.26, true)).toBe('LOBO NO RIO COM PEDRA: PEDRA · 1,3 U/S');
-  });
 });

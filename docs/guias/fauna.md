@@ -38,7 +38,7 @@ Dados: `microfauna.json`
 - **À vista ninguém troca de estalo** (`vista_m`, o alcance da tela), nem no cenário vivo. Na virada do dia cada célula muda no seu tempo (`virada_s`). Quem sai vai ao refúgio, à copa ou para fora da vista; a nuvem se apaga. Quem chega sai do refúgio ou vem voando.
 - **Leitura aos poucos:** até `celulas_por_quadro` células novas e `leituras_por_quadro` leituras por quadro, as mais perto primeiro; a busca do lugar do sapo e do peixe segue no quadro seguinte. Sem os rios dali, que vêm do Worker (`entorno`), o anel novo espera, aqui e no cenário vivo.
 
-**Conferir:** ⚙ › SOBREVIVÊNCIA › **MICROFAUNA EM VOLTA**; ⚙ › TELEPORTE › LUGARES › **LEVAR AOS BICHOS**. O registro traz `microfauna`, com o custo da leitura. Testes `e3d_microfauna.test.ts` e `cb3_bichos.test.ts`.
+**Conferir:** ⚙ › SOBREVIVÊNCIA › **MICROFAUNA EM VOLTA**; ⚙ › TELEPORTE › LUGARES › **CAMPO** e **MATA**. O registro traz `microfauna`, com o custo da leitura. Testes `e3d_microfauna.test.ts` e `cb3_bichos.test.ts`.
 
 **Armadilhas:**
 
@@ -119,7 +119,7 @@ Arquivos: `sim/fuga_peixe.ts`, `sim/agua_editada.ts`
 
 Arranque, fuga e mergulho abrem **ondas na lâmina**, na mesma ondulação do [rastro](agua.md#rastro-e-obstáculos) (`ONDA_MICRO`).
 
-**Conferir:** ⚙ › TELEPORTE › LUGARES › **LEVAR À ÁGUA COM PEIXES**, **LEVAR AO PEIXE NO RIO** e **LEVAR AO SAPO NA LAMA**. Testes `b51_agua_micro`, `b51c_peixes_sapos`, `b51d_peixes_rio`, `r25_fuga_peixe`, `bg2_peixe_esconde`, `cb6_bichos` e `b63_agua_mudou`.
+**Conferir:** ⚙ › TELEPORTE › LUGARES › **LAGO** e **RIO**, com os peixes no raso e os sapos na lama da margem. Testes `b51_agua_micro`, `b51c_peixes_sapos`, `b51d_peixes_rio`, `r25_fuga_peixe`, `bg2_peixe_esconde`, `cb6_bichos` e `b63_agua_mudou`.
 
 **Armadilhas:**
 
@@ -180,7 +180,7 @@ Vida só visual: nada disto alimenta. Usa o habitat e a grade da microfauna, com
 - **Borboleta e libélula** têm quase o tamanho real e se destacam por cor e brilho leve. As asas leem um atlas com borda, mancha e nervura (`pixelsAtlasAsas`).
 - **Flor de perto** é um cartão deitado com cinco pétalas e o miolo da espécie; de longe, um ponto.
 
-**Conferir:** ⚙ › TELEPORTE › LUGARES › **LEVAR ÀS BORBOLETAS** e **LEVAR A UM ESQUILO**; MOMENTOS › **NOITE COM VAGALUMES** e **PRIMAVERA FLORIDA**; etapa `cenario-vivo` do TESTE DE GPU. Testes `e3e_cenario_vivo`, `lc8_flores`, `r25_borboletas`, `r34_esquilo`, `esquilo_casca` e `cb6_bichos`.
+**Conferir:** ⚙ › TELEPORTE › LUGARES › **CAMPO** e **MATA**, de dia; MOMENTOS › **NOITE COM VAGALUMES** e **PRIMAVERA FLORIDA**; etapa `cenario-vivo` do TESTE DE GPU. Testes `e3e_cenario_vivo`, `lc8_flores`, `r25_borboletas`, `r34_esquilo`, `esquilo_casca` e `cb6_bichos`.
 
 **Armadilhas:**
 

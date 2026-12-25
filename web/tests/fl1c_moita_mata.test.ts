@@ -21,7 +21,7 @@ import {
   abrigoDePlantasEm, arbustosDoChunk, moitasDaBeira, quadrosDaMataNoChunk, RAIO_PLANTA, PASSO_SOMBRA_MOITA, sombraDasMoitas,
 } from '../src/sim/mapa/mancha_contato';
 import { TAMANHO_CHUNK } from '../src/sim/mapa/campo';
-import { lugarNaMata } from '../src/sim/mapa/lugares_mata';
+import { lugarNaMata } from './apoio/lugares_mata';
 import { FATOR_CHAO_MATA_PADRAO, MISTURA_EXTRA, MOITA_MATA, definirFatorChaoMata } from '../src/sim/chao_mata';
 import { clareirasPerto } from '../src/sim/mapa/clareiras';
 import { SELO_RELEVO } from '../src/sim/mapa/edicao_relevo';
@@ -293,7 +293,7 @@ describe('FL1c: serve de esconderijo, como na beira', () => {
     expect(RAIO_PLANTA.moita_beira * MOITA_MATA.escala[1]).toBeCloseTo(0.9375, 4);
   });
 
-  it('no lugar LEVAR AO MEIO DA MATA há touceira de esconder perto (≤ 15 m)', () => {
+  it('no meio da mata há touceira de esconder perto (≤ 15 m)', () => {
     const { mapa, veg } = janela(42, 96, 144);
     const meio = lugarNaMata(mapa, 'meio', 136, 184, veg.arvores, 0, () => true)!;
     const perto = moitas(42, 96, 144, 2).map((p) => Math.hypot(p.x - meio.x, p.z - meio.z));

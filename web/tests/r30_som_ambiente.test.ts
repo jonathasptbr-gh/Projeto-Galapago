@@ -4,7 +4,7 @@ import { MotorSom } from '../src/audio/motor_som';
 import { velocidadeCorrenteza, corredeira } from '../src/sim/agua_fluidez';
 import { aguaFixaEm } from '../src/sim/mapa/relevo';
 import {
-  AmbienteDaArea, aguaQueSoa, corredeiraMaisPerto, forcaDoSom, vozesDaArea,
+  AmbienteDaArea, aguaQueSoa, forcaDoSom, vozesDaArea,
   type AguaQueSoa, type BichoQueSoa, type EntradaArea,
 } from '../src/sim/som_ambiente';
 
@@ -134,14 +134,6 @@ describe('R30 — a água soa pela força dela', () => {
     expect(rodar(a, 60, { aguaSom: () => null }).agua.volume).toBeLessThan(0.001);
   });
 
-  it('o TELEPORTE acha o trecho cheio mais perto, e não a corredeira fraca', () => {
-    const em = (x: number): AguaQueSoa | null => (x > 40 ? CHEIA : x > 20 ? { ...CHEIA, branca: 0.4 } : null);
-    const p = corredeiraMaisPerto({ x: 0, z: 0, largura: 96, altura: 96 }, 10, 48, em)!;
-    expect(p.x).toBe(40.5);
-    expect(corredeiraMaisPerto({ x: 0, z: 0, largura: 30, altura: 96 }, 10, 48, em)).toBeNull();
-    // Sem margem livre na mais perto, vai à seguinte.
-    expect(corredeiraMaisPerto({ x: 0, z: 0, largura: 96, altura: 96 }, 10, 48, em, (q) => q.x > 50)!.x).toBe(50.5);
-  });
 });
 
 describe('R30 — no mapa de verdade', () => {

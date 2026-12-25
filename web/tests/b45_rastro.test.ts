@@ -1,44 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { FORMA_PEDRA, secaoTronco, type EstacaoTronco } from '../src/sim/agua_corte';
-import { pedraNoRio, rotaDeNado, secaoPedra, troncoNaAgua, type AguaNado, type Capsula } from '../src/sim/agua_esteira';
+import { secaoPedra, type Capsula } from '../src/sim/agua_esteira';
 import { obstaculosNaAgua } from '../src/sim/agua_fluidez';
 
 /**
- * B45/B45b (o que ficou): os botões do tronco, do nado e da pedra no rio, e a
- * seção do objeto na linha d'água (lida pela espuma, pelo V e pelos botões).
+ * B45/B45b (o que ficou): a seção do objeto na linha d'água, lida pela espuma e pelo V.
  */
-describe('B45 — LOBO NO TRONCO NA ÁGUA e o nado', () => {
-  it('LOBO NO TRONCO NA ÁGUA e o trecho de nado (rio acima no rio; água parada no lago)', () => {
-    const cap = { ax: 0, az: 0, bx: 3, bz: 0, r: 0.15 };
-    const lista = [
-      { cap, corr: { fx: 0, fz: 1, v: 0.4 }, pedra: false },
-      { cap, corr: { fx: 0, fz: 1, v: 1.2 }, pedra: true },
-      { cap, corr: { fx: 0, fz: 1, v: 0.9 }, pedra: false },
-    ];
-    expect(troncoNaAgua(lista)).toBe(lista[2]);
-    expect(troncoNaAgua([lista[1]])).toBeNull();
-    // Mais tronco dentro d'água vence o rio mais rápido; menos de um terço na água não conta.
-    const longe = { cap: { ax: 10, az: 0, bx: 13, bz: 0, r: 0.15 }, corr: { fx: 0, fz: 1, v: 0.5 }, pedra: false };
-    const molhado = (x: number): boolean => x >= 10 || x < 0.7;
-    expect(troncoNaAgua([...lista, longe], molhado)).toBe(longe);
-    expect(troncoNaAgua(lista, molhado)).toBe(lista[2]);
-    expect(troncoNaAgua(lista, () => false)).toBeNull();
-    // Rio de 6 u de largura em x ∈ [0, 6], correndo para +z a 0,8 u/s; lago em x ∈ [20, 30].
-    const agua = (x: number, z: number): AguaNado | null => {
-      if (x >= 0 && x <= 6 && Math.abs(z) < 30) return { prof: 0.6, v: 0.8, fx: 0, fz: 1 };
-      if (x >= 20 && x <= 30 && Math.abs(z) < 5) return { prof: 0.6, v: 0, fx: 0, fz: 0 };
-      return null;
-    };
-    const r = rotaDeNado(agua, 3, 0, true)!;
-    expect(r.v).toBeCloseTo(0.8, 6);
-    // Rio acima: −z.
-    expect(r.para[1] - r.de[1]).toBeLessThan(-2.5);
-    const l = rotaDeNado(agua, 12, 0, false)!;
-    expect(l.de[0]).toBeGreaterThanOrEqual(20);
-    expect(Math.hypot(l.para[0] - l.de[0], l.para[1] - l.de[1])).toBeGreaterThanOrEqual(3);
-    expect(rotaDeNado(() => null, 0, 0, true, 5)).toBeNull();
-  });
-});
+
 
 describe('B45b — o objeto meio afundado: a seção na linha d\'água', () => {
   const R = 0.5;
@@ -122,18 +90,3 @@ describe('B45b — o objeto meio afundado: a seção na linha d\'água', () => {
   });
 });
 
-describe('B45b — LOBO NO RIO COM PEDRA', () => {
-  it('LOBO NO RIO COM PEDRA prefere a pedra sem copa por cima', () => {
-    const corr = { fx: 1, fz: 0, v: 0.6 };
-    const sob = { cap: { ax: 0, az: 0, bx: 0, bz: 0, r: 0.3 }, corr: { ...corr, v: 1.2 }, pedra: true };
-    const aberta = { cap: { ax: 20, az: 0, bx: 20, bz: 0, r: 0.3 }, corr, pedra: true };
-    expect(pedraNoRio([sob, aberta])).toBe(sob);
-    expect(pedraNoRio([sob, aberta], undefined, (x) => x > 10)).toBe(aberta);
-    // Sem nenhuma a céu aberto, a regra de antes.
-    expect(pedraNoRio([sob, aberta], undefined, () => false)).toBe(sob);
-    // A pedra inteira abaixo da água (só ferve, sem V) fica por último, mesmo a céu aberto.
-    const afundada = { ...aberta, fervura: 0.8 };
-    expect(pedraNoRio([sob, afundada], undefined, (x) => x > 10)).toBe(sob);
-    expect(pedraNoRio([afundada])).toBe(afundada);
-  });
-});

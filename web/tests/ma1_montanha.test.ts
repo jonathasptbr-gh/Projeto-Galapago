@@ -54,7 +54,7 @@ describe('MA1: a forma', () => {
     expect(g.presos).toEqual([]);
   }, 60_000);
 
-  it.each(SEMENTES)('semente %i: o pé e a borda do TELEPORTE têm a parede à frente e o vazio embaixo, no seco e fora das pedras', (s) => {
+  it.each(SEMENTES)('semente %i: as paradas do pé e da borda têm a parede à frente e o vazio embaixo, no seco e fora das pedras', (s) => {
     MONTANHA.ligada = true;
     const lugares = lugaresDaMontanha(s);
     expect(lugares.map((l) => l.nome)).toEqual(expect.arrayContaining(['pe', 'borda', 'cume', 'subida', 'nascente', 'cachoeira', 'lago']));

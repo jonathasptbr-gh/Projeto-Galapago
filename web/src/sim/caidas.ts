@@ -230,23 +230,3 @@ export function troncoAntigoEm(formas: readonly FormaCaida[], x: number, z: numb
   }
   return false;
 }
-
-/** A caída do tipo pedido mais perto de (x, z), ou `null` (os botões LEVAR À CAÍDA RECENTE e LEVAR À CAÍDA ANTIGA). */
-export function caidaMaisPerto(formas: readonly FormaCaida[], x: number, z: number, tipo: TipoCaida): FormaCaida | null {
-  let melhor: FormaCaida | null = null, dm = Infinity;
-  for (const f of formas) {
-    if (f.tipo !== tipo) continue;
-    const d = pertoDoEixo(f, x, z).d;
-    if (d < dm) { dm = d; melhor = f; }
-  }
-  return melhor;
-}
-
-/** Onde pôr o animal para ver a caída: ao lado do meio do tronco (recente: na beira da copa). */
-export function pontoDeVista(f: FormaCaida): { x: number; z: number } {
-  const ex = f.x1 - f.x0, ez = f.z1 - f.z0;
-  const l = Math.hypot(ex, ez) || 1;
-  const nx = -ez / l, nz = ex / l;
-  const lado = f.raio + 1.4;
-  return { x: (f.x0 + f.x1) / 2 + nx * lado, z: (f.z0 + f.z1) / 2 + nz * lado };
-}

@@ -1,90 +1,129 @@
 import { describe, expect, it } from 'vitest';
-import { ProcuraLugar, TENTATIVAS, type Proximo } from '../src/procura_lugar';
-import { pontoAlem, type PontoXZ } from '../src/sim/lugar_a_vista';
-import { aguaFixaEm } from '../src/sim/mapa/relevo';
+import { ESPERA_MS, ProcuraLugar, TENTATIVAS } from '../src/procura_lugar';
+import type { PontoXZ } from '../src/sim/saida_a_pe';
 
-/** Um mundo de mentira: a janela chega `atraso` conferências depois; o lugar fica em x ≥ `em`. */
-function jogo(em: number, atraso = 3, chegando = 0) {
-  const fila: (() => void)[] = [];
-  let ela: PontoXZ = { x: 0, z: 0 }, falta = chegando, anda = false;
-  const p = new ProcuraLugar({
-    onde: () => ela, por: (q) => { if (q !== ela) falta = atraso; ela = q; anda = false; },
-    pronta: () => falta-- <= 0, mandou: () => anda, depois: (f) => void fila.push(f),
+interface Lugar extends PontoXZ { ruim?: boolean; mudo?: boolean; quebra?: boolean; semFim?: boolean }
+
+/** Um mundo de mentira: `lugares` na ordem em que a regra os dá; a janela chega `atraso` conferências depois de ela ser posta. */
+function jogo(lugares: Lugar[], atraso = 3) {
+  const fila: { f: () => void; em: number }[] = [], postos: PontoXZ[] = [], vezes: number[] = [];
+  let ela: PontoXZ = { x: 0, z: 0 }, falta = 0, relogio = 0, coberta = false, ensaiosCedo = 0, trocas = 0;
+  const p = new ProcuraLugar<string, Lugar>({
+    onde: () => ela,
+    por: (q) => { ela = q; falta = atraso; postos.push(q); },
+    candidato: async (_, __, vistos, vez) => { 
+      vezes.push(vez);
+      const l = lugares.find((q) => vistos.every((v) => Math.abs(v.x - q.x) >= 60)) ?? null;
+      return l?.mudo ? new Promise<never>(() => {}) : l;
+    },
+    semResposta: () => { trocas++; },
+    pronta: () => falta-- <= 0,
+    *ponto(l) {
+      if (falta > 0) ensaiosCedo++;
+      yield;
+      if (l.quebra) throw new Error('de propósito');
+      while (l.semFim) { relogio += 100; yield; }
+      return l.ruim ? null : { x: l.x + 1, z: l.z };
+    },
+    chegou: (_, q) => `A ${q.x} M`,
+    cobrir: (on) => { coberta = on; },
+    depois: (f, ms) => void fila.push({ f, em: relogio + ms }),
+    agora: () => relogio,
   });
-  const passo: Proximo = (v) => ({ x: v[v.length - 1].x + 40, z: 0 });
-  const cedo: number[] = [];
-  const b = {
-    textContent: '' as string | null,
-    click: () => {
-      if (p.apertou(b)) return;
-      if (falta > 0) cedo.push(ela.x);
-      if (ela.x >= em && falta <= 0) b.textContent = 'RIO: 2 M';
-      else p.alem(b, 'RIO', passo);
+  const b = { textContent: 'MATA' as string | null };
+  const respirar = async (): Promise<void> => { for (let i = 0; i < 8; i++) await Promise.resolve(); };
+  return {
+    p, b, postos, vezes, ela: () => ela, coberta: () => coberta, ensaiosCedo: () => ensaiosCedo, trocas: () => trocas, respirar,
+    tocar: () => p.tocar(b, 'MATA', 'mata'),
+    async rodar() {
+      for (await respirar(); fila.length; await respirar()) {
+        fila.sort((a, b) => a.em - b.em);
+        const { f, em } = fila.shift()!;
+        relogio = em;
+        f();
+      }
     },
   };
-  return { p, b, cedo, andar: () => { anda = true; }, ela: () => ela, rodar: () => { while (fila.length) fila.shift()!(); }, umPasso: () => fila.shift()?.() };
 }
 
-describe('B54 — o botão procura além da janela', () => {
-  it('acha três janelas adiante, sem outro toque e só depois de cada janela chegar', () => {
-    const j = jogo(120);
-    j.b.click();
-    expect(j.b.textContent).toContain('PROCURANDO… 1/');
-    j.rodar();
-    expect(j.ela().x).toBe(120);
-    expect(j.b.textContent).toBe('RIO: 2 M · FICA A 120 M DE ONDE ESTAVA');
-    expect(j.cedo).toEqual([]);
+describe('TL1 — a ida do TELEPORTE', () => {
+  it('espera a janela, só então procura o ponto, e a deixa nele com a tela já aberta', async () => {
+    const j = jogo([{ x: 100, z: 0 }]);
+    j.tocar();
+    expect(j.b.textContent).toBe('MATA: PROCURANDO…');
+    await j.respirar();
+    expect(j.coberta()).toBe(true);
+    expect(j.p.livre()).toBe(false);
+    await j.rodar();
+    expect(j.ela()).toEqual({ x: 101, z: 0 });
+    expect(j.b.textContent).toBe('MATA: A 101 M');
+    expect(j.ensaiosCedo()).toBe(0);
+    expect(j.coberta()).toBe(false);
   });
-  it('sem o lugar em nenhuma, volta para onde estava e avisa', () => {
-    const j = jogo(Infinity);
-    j.b.click();
-    j.rodar();
+
+  it('o lugar sem ponto bom é descartado, e ela nunca fica nele', async () => {
+    const j = jogo([{ x: 100, z: 0, ruim: true }, { x: 200, z: 0, ruim: true }, { x: 300, z: 0 }]);
+    j.tocar();
+    await j.rodar();
+    expect(j.ela().x).toBe(301);
+    // Na montanha, a mesma parte se tenta duas vezes antes da seguinte.
+    expect(j.vezes).toEqual([0, 0, 1]);
+  });
+
+  it('cada toque leva a outro lugar; visitados todos, a volta recomeça', async () => {
+    const j = jogo([{ x: 100, z: 0 }, { x: 200, z: 0 }, { x: 300, z: 0 }]), foi: number[] = [];
+    for (let i = 0; i < 4; i++) { j.tocar(); await j.rodar(); foi.push(j.ela().x); }
+    expect(foi).toEqual([101, 201, 301, 101]);
+  });
+
+  it(`sem ponto bom em ${TENTATIVAS} lugares, ela volta para onde estava e o botão avisa`, async () => {
+    const j = jogo(Array.from({ length: 20 }, (_, i) => ({ x: 100 * (i + 1), z: 0, ruim: true })));
+    j.tocar();
+    await j.rodar();
+    expect(j.postos).toHaveLength(TENTATIVAS + 1);
     expect(j.ela()).toEqual({ x: 0, z: 0 });
-    expect(j.b.textContent).toBe(`RIO: NÃO ACHEI POR PERTO (${TENTATIVAS + 1} JANELAS)`);
+    expect(j.b.textContent).toBe('MATA: NÃO ACHEI, TOQUE DE NOVO');
+    expect(j.coberta()).toBe(false);
   });
-  it('outro lugar apertado no meio, ou o jogador levando-a, encerra a busca e o botão diz', () => {
-    for (const para of [(j: ReturnType<typeof jogo>) => void j.p.apertou({}), (j: ReturnType<typeof jogo>) => j.andar()]) {
-      const j = jogo(120);
-      j.b.click();
-      j.umPasso();
-      para(j);
-      j.rodar();
-      expect(j.ela().x).toBe(40);
-      expect(j.b.textContent).toBe('RIO: BUSCA INTERROMPIDA');
-    }
-  });
-  it('apertar de novo o mesmo não perde a partida; correndo ao apertar, a busca começa', () => {
-    const j = jogo(120);
-    j.andar();
-    j.b.click();
-    j.umPasso();
-    j.b.click();
-    j.rodar();
-    expect(j.b.textContent).toBe('RIO: 2 M · FICA A 120 M DE ONDE ESTAVA');
-  });
-  it('apertado com a janela ainda chegando, espera e acha ali mesmo', () => {
-    const j = jogo(0, 3, 5);
-    j.b.click();
-    j.rodar();
-    expect(j.b.textContent).toBe('RIO: 2 M · FICA A 0 M DE ONDE ESTAVA');
-  });
-  it('a janela que não chega encerra: volta e avisa, sem gastar as outras tentativas', () => {
-    const j = jogo(120, Infinity);
-    j.b.click();
-    j.rodar();
+
+  it(`a janela que não chega em ${ESPERA_MS / 1000} s encerra: ela volta`, async () => {
+    const j = jogo([{ x: 100, z: 0 }], Infinity);
+    j.tocar();
+    await j.rodar();
     expect(j.ela()).toEqual({ x: 0, z: 0 });
-    expect(j.b.textContent).toBe('RIO: NÃO ACHEI POR PERTO (2 JANELAS)');
+    expect(j.coberta()).toBe(false);
   });
-  it('o próximo ponto serve, é novo, e a busca anda para fora', () => {
-    for (const s of [1, 5, 42, 99, 1234]) {
-      const vistos: PontoXZ[] = [{ x: 0, z: 0 }];
-      for (let k = 0; k < 4; k++) {
-        const p = pontoAlem(vistos, (x, z) => aguaFixaEm(x, z, s)?.tipo === 'rio')!;
-        expect(aguaFixaEm(p.x, p.z, s)?.tipo).toBe('rio');
-        expect(vistos.every((v) => Math.max(Math.abs(v.x - p.x), Math.abs(v.z - p.z)) >= 48)).toBe(true);
-        vistos.push(p);
-      }
-    }
-    expect(pontoAlem([{ x: 0, z: 0 }], () => false)).toBeNull();
-  }, 60_000);
+
+  it.each([['o Worker que não responde', { mudo: true }], ['o ensaio que quebra', { quebra: true }]])('%s encerra a ida: ela volta e a tela sai', async (_, defeito) => {
+    const j = jogo([{ x: 100, z: 0, ruim: true }, { x: 200, z: 0, ...defeito }]);
+    j.tocar();
+    expect(j.p.emCurso()).toBe(true);
+    await j.rodar();
+    expect(j.p.emCurso()).toBe(false);
+    expect(j.ela()).toEqual({ x: 0, z: 0 });
+    expect(j.b.textContent).toBe('MATA: NÃO ACHEI, TOQUE DE NOVO');
+    expect(j.coberta()).toBe(false);
+    expect(j.trocas(), 'só o Worker calado se troca').toBe('mudo' in defeito ? 1 : 0);
+  });
+
+  it('o lugar em que o ensaio não acaba dá a vez a outro', async () => {
+    const j = jogo([{ x: 100, z: 0, semFim: true }, { x: 200, z: 0 }]);
+    j.tocar();
+    await j.rodar();
+    expect(j.ela().x).toBe(201);
+    expect(j.trocas()).toBe(0);
+  });
+
+  it('interrompida, a ida acaba onde está; o toque durante a ida não faz nada', async () => {
+    const j = jogo([{ x: 100, z: 0 }, { x: 200, z: 0 }]);
+    j.tocar();
+    j.tocar();
+    await j.respirar();
+    expect(j.vezes).toHaveLength(1);
+    j.p.parar();
+    await j.rodar();
+    expect(j.b.textContent).toBe('MATA: BUSCA INTERROMPIDA');
+    expect(j.postos).toHaveLength(1);
+    expect(j.coberta()).toBe(false);
+  });
 });

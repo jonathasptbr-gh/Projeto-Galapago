@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { TAMANHO_CHUNK } from '../src/sim/mapa/campo';
 import { aguaEm, baciasDescritasNaArea } from '../src/sim/mapa/hidrografia';
 import { inicioDoMundo } from '../src/sim/mapa/inicio';
-import { LAMINA_MIN, beirasDosRios, lugarDaLamina } from '../src/sim/mapa/lamina_beira';
+import { LAMINA_MIN, beirasDosRios, lugarDaLamina } from './apoio/lamina_beira';
 import { MONTANHA, primeiraMontanha } from '../src/sim/mapa/montanha';
 import { aguaFixaEm, alturaProcedural, baseJogo } from '../src/sim/mapa/relevo';
 import { alturaEm } from '../src/sim/niveis';
@@ -161,7 +161,7 @@ describe('B60: MARGEM FIRME', () => {
     }
   });
 
-  it.each([42, 6, 7, 2, 1])('semente %i: o TELEPORTE acha a água no ar, no mesmo lugar com a opção ligada ou não', (s) => {
+  it.each([42, 6, 7, 2, 1])('semente %i: a busca acha a água no ar, no mesmo lugar com a opção ligada ou não', (s) => {
     const [x, z] = inicioDoMundo(s), a = lugarDaLamina(s, { x, z });
     expect(a!.alto).toBeGreaterThanOrEqual(LAMINA_MIN);
     expect(aguaFixaEm(a!.x, a!.z, s)).toBeNull();

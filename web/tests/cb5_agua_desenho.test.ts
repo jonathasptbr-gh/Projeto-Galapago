@@ -9,10 +9,10 @@ import climaJson from '../../dados/clima.json';
 import { MARGEM_REGIAO_POCAS, geometriaPocas, regiaoDaCamera } from '../src/agua_relevo_view';
 import { aguaSobreSelo, campoAguaDaJanela } from '../src/mundo_chunks';
 import { densidadeAneisChuva, fluxoVisual } from '../src/sim/agua_fluidez';
-import { pantanoPerto } from '../src/sim/agua_esteira';
 import { bocasDaChave, chaveBocas } from '../src/sim/mapa/bocas_janela';
 import { SELO_RELEVO, aplicarEdicoes } from '../src/sim/mapa/edicao_relevo';
 import { gerarJanela } from '../src/sim/mapa/janela';
+import { candidatoDoBioma } from '../src/sim/mapa/lugares_bioma';
 import { aguaFixaEm } from '../src/sim/mapa/relevo';
 import { chuva } from './apoio/agua';
 
@@ -33,7 +33,7 @@ const bocasEm = (s: number) => (x: number, z: number) => bocasDaChave(chaveBocas
 
 describe('a água do pântano fica turva na lâmina da grade', () => {
   it.each(SEMENTES)('semente %i: na cratera e na faixa alagada', (s) => {
-    const [px, pz] = pantanoPerto((x, z) => aguaFixaEm(x, z, s), 0, 0)!;
+    const { x: px, z: pz } = candidatoDoBioma('pantano', s, { x: 0, z: 0 })!.mira!;
     const { mapa, g } = janelaDe(px, pz, s);
     const selo = { x: px, z: pz, ...SELO_RELEVO.cratera };
     aplicarEdicoes(mapa.relevo!, [selo]);

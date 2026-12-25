@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CenarioVivo, DEFS_CENA, lugarDaCena, type MundoCena, type Ser } from '../src/sim/cenario_vivo';
+import { CenarioVivo, DEFS_CENA, type MundoCena, type Ser } from '../src/sim/cenario_vivo';
 
 /** R25 — as borboletas andam em grupos, sobre as flores, e a quantidade delas não cai: ela se junta. */
 const mundo: MundoCena = {
@@ -76,14 +76,4 @@ describe('R25 — as borboletas', () => {
     }
   });
 
-  it('LEVAR ÀS BORBOLETAS acha um grupo, com ela no seco a 4 m', () => {
-    for (const s of SEMENTES) {
-      const r = lugarDaCena(s, 'borboleta', s * 13, s % 40, mundo, dia)!;
-      expect(r, `semente ${s}`).not.toBeNull();
-      expect(r.n).toBeGreaterThanOrEqual(3);
-      expect(mundo.prof(r.lobo.x, r.lobo.z)).toBeLessThanOrEqual(0.03);
-      // Chegando lá, o jogo monta o mesmo grupo.
-      expect(borboletas(montar(s, r.lobo.x, r.lobo.z)).some((b) => Math.hypot(b.casaX - r.ser.x, b.casaZ - r.ser.z) < 6)).toBe(true);
-    }
-  });
 });
