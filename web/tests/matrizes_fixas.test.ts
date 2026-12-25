@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { conferirMatrizes, congelarFixo } from '../src/matrizes_fixas';
+import { conferirMatrizes, congelarFixo, fecharRamo } from '../src/matrizes_fixas';
 
 /**
  * L1.2 (2026-12-15): a cena e os contêineres dos chunks sem
@@ -31,6 +31,7 @@ function montar(congelar: boolean) {
     const m = new THREE.Mesh(); m.position.set(cx * 16 + 3.25, 0.5, cz * 16 - 1.5); m.rotation.y = cx * 0.3;
     g.add(m);
     g.traverse((o) => { o.updateMatrix(); o.matrixAutoUpdate = false; });
+    if (congelar) fecharRamo(g);
     return g;
   };
   return { cena, chunks, janela, lobo, osso, sol, chunk };
@@ -78,5 +79,100 @@ describe('L1.2 — contêineres parados', () => {
     b.cena.updateMatrixWorld();
     b.lobo.matrixWorld.elements[12] += 1;
     expect(conferirMatrizes(b.cena)).toBeGreaterThan(0);
+  });
+});
+
+describe('DS27 — ramo fechado (o chunk montado)', () => {
+  const congelado = (x: number): THREE.Mesh => {
+    const m = new THREE.Mesh();
+    m.position.x = x;
+    congelarFixo(m);
+    return m;
+  };
+  /** Um chunk com um grupo dentro, já descido uma vez; `desceu` conta as visitas à folha. */
+  function fechado() {
+    const cena = new THREE.Scene(), chunk = new THREE.Group(), dentro = new THREE.Group(), folha = congelado(3);
+    for (const o of [cena, chunk, dentro]) congelarFixo(o);
+    fecharRamo(chunk);
+    dentro.add(folha);
+    chunk.add(dentro);
+    cena.add(chunk);
+    let visitas = 0;
+    const original = folha.updateMatrixWorld;
+    folha.updateMatrixWorld = function (f?: boolean) { visitas++; original.call(this, f); };
+    cena.updateMatrixWorld();
+    return { cena, chunk, dentro, folha, desceu: () => { const n = visitas; visitas = 0; return n; } };
+  }
+
+  it('parado, não desce', () => {
+    const t = fechado();
+    expect(t.desceu()).toBe(1);
+    for (let q = 0; q < 5; q++) t.cena.updateMatrixWorld();
+    expect(t.desceu()).toBe(0);
+    expect(conferirMatrizes(t.cena)).toBe(0);
+  });
+
+  it('o que entra fundo no ramo, a qualquer hora, ganha a matriz; o que sai e volta também', () => {
+    const t = fechado();
+    for (let q = 0; q < 3; q++) {
+      const novo = new THREE.Group(), neto = congelado(q + 1);
+      novo.position.z = 5;
+      congelarFixo(novo);
+      t.dentro.add(novo);
+      t.cena.updateMatrixWorld();
+      expect(conferirMatrizes(t.cena)).toBe(0);
+      // Dentro do que acabou de entrar.
+      novo.add(neto);
+      t.cena.updateMatrixWorld();
+      expect(neto.matrixWorld.elements[12]).toBe(q + 1);
+      expect(neto.matrixWorld.elements[14]).toBe(5);
+      novo.removeFromParent();
+      t.cena.updateMatrixWorld();
+      novo.position.z = 9;
+      congelarFixo(novo);
+      t.chunk.add(novo);
+      t.cena.updateMatrixWorld();
+      expect(neto.matrixWorld.elements[14]).toBe(9);
+      expect(conferirMatrizes(t.cena)).toBe(0);
+    }
+  });
+
+  it('o objeto que se move dentro do ramo anda, com os filhos, e os parados seguem sem visita', () => {
+    const t = fechado();
+    const vivo = new THREE.Group(), filho = congelado(1);
+    vivo.add(filho);
+    t.dentro.add(vivo);
+    t.cena.updateMatrixWorld();
+    t.desceu();
+    for (let q = 1; q < 5; q++) {
+      vivo.position.y = q;
+      t.cena.updateMatrixWorld();
+      expect(filho.matrixWorld.elements[13]).toBe(q);
+      expect(conferirMatrizes(t.cena)).toBe(0);
+    }
+    expect(t.desceu()).toBe(0);
+    vivo.removeFromParent();
+    t.cena.updateMatrixWorld();
+    vivo.position.y = 50;
+    t.cena.updateMatrixWorld();
+    expect(filho.matrixWorld.elements[13]).toBe(4);
+  });
+
+  it('a raiz ou um pai que se move leva o ramo inteiro', () => {
+    const t = fechado();
+    t.chunk.position.x = 10;
+    t.chunk.updateMatrix();
+    t.cena.updateMatrixWorld();
+    expect(t.folha.matrixWorld.elements[12]).toBe(13);
+    t.cena.position.x = 100;
+    t.cena.updateMatrix();
+    t.cena.updateMatrixWorld();
+    expect(t.folha.matrixWorld.elements[12]).toBe(113);
+    expect(conferirMatrizes(t.cena)).toBe(0);
+    // Com `matrixAutoUpdate` na raiz, ela também se move sozinha.
+    t.chunk.matrixAutoUpdate = true;
+    t.chunk.position.x = 20;
+    t.cena.updateMatrixWorld();
+    expect(t.folha.matrixWorld.elements[12]).toBe(123);
   });
 });

@@ -77,6 +77,8 @@ test('AC18: nenhum programa novo depois do aquecimento e a troca sem o síncrono
     await expect.poll(() => page.evaluate(() => window.__GALAPAGO__.esmaecerSombra.estado.ativas), { timeout: 600_000 }).toBe(0);
     expect(await comecadas()).toBeGreaterThan(antes);
     await quadros(8);
+    // DS27: a descida pula os chunks montados; nenhuma matriz fica para trás na troca.
+    expect(await page.evaluate(() => window.__GALAPAGO__.conferirMatrizes())).toBe(0);
     // A troca usou a janela preparada (nunca o caminho síncrono da janela inteira)
     // e o trabalho dela no quadro é curto.
     for (const d of trocas()) {
