@@ -32,7 +32,7 @@ export const VERSAO_SAVE = 2;
  * 8 (2026-12-24): a montanha de rocha em blocos, com caminhos gramados do pé ao cume.
  * 9 (2026-12-25): a cachoeira cai a prumo, em degraus.
  * 10 (2026-12-25): o leito desce manso da beira, e a lâmina não acaba no ar;
- * na montanha, blocos de pedra perto da água mudam de lugar.
+ * na montanha, blocos de pedra e trilhas perto da água mudam de lugar.
  * Edições de outro gerador não batem com o chão: quem carrega as descarta.
  */
 export const VERSAO_GERADOR = 10;

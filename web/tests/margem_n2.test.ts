@@ -171,6 +171,12 @@ describe('N2 — energia do rio e seção assimétrica', () => {
     expect(e[Math.floor(e.length * 0.9)]).toBeGreaterThan(0.4);
   });
 
+  // As de rio mais estreito, onde a beira mansa (B107) mais contém o lado de fora.
+  it.each([11, 262301052])('semente %i: o rio estreito também é mais fundo por fora', (sem) => {
+    const m = medir(sem);
+    expect(m.fora).toBeGreaterThan(m.dentro * 1.6);
+  });
+
   for (const sem of SEMENTES) {
     it(`semente ${sem}: a energia é baixa na maior parte do rio e alta nos trechos de declive`, () => {
       const e = medir(sem).energia;
@@ -191,9 +197,9 @@ describe('N2 — energia do rio e seção assimétrica', () => {
 
     it(`semente ${sem}: na curva o fundo encosta na margem de fora e a de dentro fica rasa`, () => {
       const m = medir(sem);
-      // Medido: o ponto mais fundo anda 0,2–0,55 da meia lâmina para fora; a
-      // meia distância da beira, ~0,31–0,32 de fundo fora contra ~0,15–0,17
-      // dentro.
+      // Medido: o ponto mais fundo anda ~0,2 da meia lâmina para fora; a meia
+      // distância da beira, 0,29 de fundo fora contra 0,11 dentro (42) e 0,15
+      // contra 0,08 (7): no rio estreito a beira mansa (B107) contém o de fora.
       expect(m.desl).toBeGreaterThan(0.1);
       expect(m.fora).toBeGreaterThan(m.dentro * 1.6);
     });

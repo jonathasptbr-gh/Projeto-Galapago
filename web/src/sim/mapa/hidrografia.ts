@@ -2341,8 +2341,8 @@ const LABIO = 0.06;
 const DESCE_NA_BEIRA = 0.35;
 const DESCE_DEPOIS = 3;
 const BEIRA_MANSA = 0.4;
-/** B107: no rio estreito, onde o fundo de fora é contido, o banco de dentro fica mais raso (expoente). */
-const BANCO_ESTREITO = 0.7;
+/** B107: no rio estreito a beira mansa contém o fundo de fora; o banco de dentro chega ao raso esta fração antes da beira. */
+const BANCO_ESTREITO = 0.4;
 /** Faixa rasa além da beira da lâmina, antes do barranco (u). */
 const PRAIA_BEIRA = 0.4;
 /** Largura do barranco íngreme por unidade de altura (o `VALE` é a encosta mansa). */
@@ -2450,9 +2450,9 @@ function chaoCortado(
     const beirada = p.nivel - LABIO - DESCE_NA_BEIRA * (beira - d) - (DESCE_DEPOIS - DESCE_NA_BEIRA) * Math.max(0, beira - d - BEIRA_MANSA);
     if (q <= nucleo) return Math.min(original, Math.max(fundo, beirada));
     const naBeira = Math.max(fundo, p.nivel - LABIO);
-    const t = (q - nucleo) / (1 - nucleo);
-    const estreito = dentro * (1 - smoothstep(0.6, 1.1, beira));
-    return Math.min(original, Math.max(beirada, fundo + (naBeira - fundo) * t ** (2 - 1.1 * dentro - BANCO_ESTREITO * estreito)));
+    const estreito = dentro * (1 - smoothstep(0.6, 1.4, beira));
+    const t = Math.min(1, (q - nucleo) / (1 - nucleo) / (1 - BANCO_ESTREITO * estreito));
+    return Math.min(original, Math.max(beirada, fundo + (naBeira - fundo) * t ** (2 - 1.1 * dentro)));
   }
   const naBeira = Math.max(fundo, p.nivel - LABIO);
   // Ainda sob o nível no fim da faixa: o contorno unido por máximo suave
