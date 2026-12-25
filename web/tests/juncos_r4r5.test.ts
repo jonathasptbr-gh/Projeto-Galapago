@@ -13,7 +13,8 @@ import {
 } from '../src/sim/mapa/abrigo_junco';
 import { gramaDosChunks } from '../src/sim/mapa/grama_chunk';
 import { CARTAO_JUNCO, type CartaoBeira } from '../src/sim/mapa/beira_plantas';
-import { aguaComBordaEm } from '../src/sim/mapa/relevo';
+import { CHEIA_MAX } from '../src/sim/chuva_agua';
+import { aguaComBordaEm, alturaProcedural } from '../src/sim/mapa/relevo';
 import { instanciarGrama, prepararCamposGrama } from '../src/sim/grama_lote';
 import { repartir } from '../src/sim/mapa/grama_chunk';
 import superficieJson from '../../dados/superficie.json';
@@ -118,7 +119,7 @@ describe('B40 — a faixa do junco na água', () => {
     const vs = vertices(faixa);
     for (const v of vs) {
       if (v.x >= 5) expect(v.m).toBe(0);
-      else if (v.d < FAIXA_JUNCO.alcance) expect(v.m).toBe(1);
+      else expect(v.m).toBe(1);
     }
     for (let t = 0; t < vs.length; t += 3) {
       expect(Math.max(vs[t].m, vs[t + 1].m, vs[t + 2].m)).toBeGreaterThan(0);
@@ -136,16 +137,17 @@ describe('B40 — a faixa do junco na água', () => {
     for (let z = 6; z <= 10; z += FAIXA_JUNCO.passo) {
       expect(vs.some((v) => v.z === z && v.m > 0 && v.d < 0.75), `z ${z}`).toBe(true);
     }
-    // Sai da touceira para a água até o alcance, e some suave.
+    // Sai da touceira para a água até a largura, e some suave.
     const xMin = Math.min(...vs.filter((v) => v.m > 0).map((v) => v.x));
     expect(4.6 - xMin).toBeGreaterThanOrEqual(FAIXA_JUNCO.largura);
   });
 
-  it('P7: no mundo, a malha tem todo triângulo que a cor alcança, com as distâncias certas, e nenhum outro', () => {
+  it('P7: no mundo, a malha tem todo triângulo que a cor alcança, na água e na terra que a cheia alaga, e nenhum outro', () => {
+    expect(FAIXA_JUNCO.alcance).toBeGreaterThan(FAIXA_JUNCO.largura + FAIXA_JUNCO.passo * Math.SQRT2);
     const P = FAIXA_JUNCO.passo, N = 16 / P;
     for (const s of [42, 7, 2026]) {
       const [ox, oz] = origemDoSelo(s), ag = aguaDoJogo(s);
-      let chunks = 0;
+      let chunks = 0, soDaCheia = 0;
       for (let cz = oz / 16; cz < oz / 16 + 5; cz++) for (let cx = ox / 16; cx < ox / 16 + 5 && chunks < 4; cx++) {
         const f = faixaDoJuncoNoChunk(cx, cz, s);
         if (!f) continue;
@@ -154,19 +156,30 @@ describe('B40 — a faixa do junco na água', () => {
         const longe = pesDeJuncoNaArea(cx * 16, cz * 16, cx * 16 + 16, cz * 16 + 16, s, 3);
         const d = (i: number, k: number): number => Math.min(...longe.map((p) => Math.hypot(p.x - cx * 16 - i * P, p.z - cz * 16 - k * P)));
         const m = (i: number, k: number): boolean => { const a = ag(cx * 16 + i * P, cz * 16 + k * P); return !!a && a.nivel > a.chao; };
-        const certos = new Set<string>();
+        // Alaga: a água da cheia, na altura da do pé mais perto (ou na do lugar), passa do chão.
+        const alaga = (i: number, k: number): boolean => {
+          const x = cx * 16 + i * P, z = cz * 16 + k * P, a = ag(x, z);
+          const pe = longe.reduce((p, q) => (Math.hypot(q.x - x, q.z - z) < Math.hypot(p.x - x, p.z - z) ? q : p));
+          return (a ? a.nivel - a.chao : pe.agua - alturaProcedural(x, z, s)) + CHEIA_MAX > 0;
+        };
+        const certos = [new Set<string>(), new Set<string>()];
         for (let k = 0; k < N; k++) for (let i = 0; i < N; i++) for (const t of [[[i, k], [i, k + 1], [i + 1, k]], [[i + 1, k], [i, k + 1], [i + 1, k + 1]]]) {
-          if (t.some(([a, b]) => d(a, b) < FAIXA_JUNCO.largura) && t.some(([a, b]) => m(a, b))) certos.add(t.join('|'));
+          if (!t.some(([a, b]) => d(a, b) < FAIXA_JUNCO.largura)) continue;
+          if (t.some(([a, b]) => m(a, b))) certos[0].add(t.join('|'));
+          else if (t.some(([a, b]) => alaga(a, b))) certos[1].add(t.join('|'));
         }
-        const vs = vertices(f.subarray(0, verticesSemCheia(f) * FLOATS_FAIXA)), tem = new Set<string>();
+        soDaCheia += certos[1].size;
+        const vs = vertices(f), semCheia = verticesSemCheia(f), tem = [new Set<string>(), new Set<string>()];
         for (let o = 0; o < vs.length; o += 3) {
           const t = vs.slice(o, o + 3).map((v) => [(v.x - cx * 16) / P, (v.z - cz * 16) / P]);
           t.forEach(([i, k], n) => expect(vs[o + n].d).toBeCloseTo(d(i, k), 4));
-          tem.add(t.join('|'));
+          tem[o < semCheia ? 0 : 1].add(t.join('|'));
+          expect(vs.slice(o, o + 3).every((v) => Number.isFinite(v.y))).toBe(true);
         }
         expect(tem).toEqual(certos);
       }
       expect(chunks, `${s}`).toBeGreaterThan(1);
+      expect(soDaCheia, `${s}`).toBeGreaterThan(100);
     }
   });
 
