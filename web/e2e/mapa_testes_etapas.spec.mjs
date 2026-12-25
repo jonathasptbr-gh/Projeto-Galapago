@@ -20,6 +20,8 @@ for (const { estacao, parte, etapas } of casos) test(`MAPA DE TESTES: cada etapa
   await page.waitForFunction(() => window.__GALAPAGO__?.mapaTestes?.(), null, { timeout: 300_000 });
   const chegou = await page.evaluate((l) => window.__GALAPAGO__.mapaTestes().visitar(l), cfg.estacoes.find((e) => e.id === estacao));
   expect(chegou.pronto).toBe(true);
+  // A densidade do S24: com 2 (a desta janela) o jogo não tem antisserrilhado para a etapa tirar.
+  await page.evaluate(() => window.__GALAPAGO__.pipeline.setDpr(1.75));
   await desenhar(page, true);
   const medir = () => page.evaluate((ids) => {
     const g = window.__GALAPAGO__, t = g.testeGpu, gl = g.pipeline.renderer.getContext();
@@ -31,15 +33,24 @@ for (const { estacao, parte, etapas } of casos) test(`MAPA DE TESTES: cada etapa
       gl.readPixels(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight, gl.RGBA, gl.UNSIGNED_BYTE, px);
       return px;
     };
+    // Os desenhos da cena do jogo: os passes de tela têm uma cena de uma malha só.
+    const r = g.pipeline.renderer, desenha = r.renderBufferDirect;
+    const naCena = () => {
+      let n = 0;
+      r.renderBufferDirect = function (...a) { let o = a[4]; while (o.parent) o = o.parent; if (o.children.length > 1) n++; return desenha.apply(this, a); };
+      t.desenharParado();
+      r.renderBufferDirect = desenha;
+      return n;
+    };
     const dif = (a, b) => a.reduce((n, v, i) => n + (v !== b[i]), 0), chamadas = () => g.pipeline.getStats().calls;
     ler();
     const todas = t.etapas(), base = ler(), cheio = chamadas(), firme = dif(base, ler());
-    return { firme, etapas: ids.map((id) => {
+    return { firme, cheia: naCena(), etapas: ids.map((id) => {
       const e = todas.find((x) => x.id === id);
       if (!e) return { id, falta: true };
-      const desfazer = e.aplicar(), mudou = dif(base, ler(e)), menos = cheio - chamadas();
+      const desfazer = e.aplicar(), mudou = dif(base, ler(e)), menos = cheio - chamadas(), sobra = id === 'quadro-vazio' ? naCena() : 0;
       desfazer();
-      return { id, mudou, menos, voltou: dif(base, ler()) };
+      return { id, mudou, menos, sobra, voltou: dif(base, ler()) };
     }) };
   }, etapas);
   // O que a etapa tira pode estar entre dois anéis (na margem, o contato é só o que o lobo parado faz na
@@ -49,6 +60,8 @@ for (const { estacao, parte, etapas } of casos) test(`MAPA DE TESTES: cada etapa
     if (vez) await page.waitForTimeout(1500);
     const r = await medir();
     expect(r.firme).toBe(0);
+    expect(r.cheia).toBeGreaterThan(0);
+    expect(r.etapas.filter((e) => e.sobra), 'o quadro vazio ainda desenha a cena').toEqual([]);
     expect(r.etapas.filter((e) => e.falta || e.voltou !== 0), JSON.stringify(r.etapas)).toEqual([]);
     for (const e of r.etapas) if (e.mudou > 0 || e.menos > 0) semEfeito.delete(e.id);
   }

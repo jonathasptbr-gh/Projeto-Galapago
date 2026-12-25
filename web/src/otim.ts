@@ -208,18 +208,6 @@ export const OTIM = {
    * (as árvores param no lugar), e o negativo é o custo dele.
    */
   campoVentoArvores: true,
-  /**
-   * AC14 [medição]: a copa T3 lê a sombra do sol com as 5 amostras do PCF (o
-   * de hoje). Só o TESTE DE GPU desliga (etapa `copas-sombra-1-amostra`): uma
-   * amostra, como a grama (D-L5).
-   */
-  copaSombraCincoAmostras: true,
-  /**
-   * DS1 [medição]: a copa T3 lê as 5 amostras em todo pixel (o de hoje). Só o
-   * TESTE DE GPU desliga (etapa `copas-sombra-so-na-borda`): 2 amostras, e as
-   * outras 3 só onde elas discordam.
-   */
-  copaSombraCincoEmTudo: true,
   // --- Passe final ---
   /**
    * AC4: nitidez (RCAS do FSR 1) dentro do passe final, contra o amolecido da
