@@ -394,6 +394,10 @@ describe('preparo puro da janela — o que o Worker entrega', () => {
           mesmosDados(a.array, b.array, nome);
           laminaW.deleteAttribute(nome);
         }
+        // R48: o lugar do rio na corredeira também nasceu depois; só o chunk com corredeira o traz.
+        const bravaW = laminaW.getAttribute('corredeiraAgua'), bravaP = atual.getAttribute('corredeiraAgua');
+        mesmosDados(bravaW?.array, bravaP?.array, 'corredeiraAgua');
+        if (bravaW) laminaW.deleteAttribute('corredeiraAgua');
         iguais(laminaW, laminaP);
         comLamina++;
         // Com rio interativo por perto (faixa que esmaece): nova = antiga.
@@ -401,7 +405,7 @@ describe('preparo puro da janela — o que o Worker entrega', () => {
         const novaSolta = geometriaAguaInterior(principal.relevo, solto);
         const antigaSolta = geometriaAguaInteriorAntiga(principal.relevo, solto);
         expect(novaSolta === null).toBe(antigaSolta === null);
-        if (novaSolta && antigaSolta) iguais(novaSolta.deleteAttribute('turvoAgua').deleteAttribute('beiraViva').deleteAttribute('beiraOnda').deleteAttribute('beiraAnel').deleteAttribute('beiraRecuo'), antigaSolta);
+        if (novaSolta && antigaSolta) iguais(novaSolta.deleteAttribute('corredeiraAgua').deleteAttribute('turvoAgua').deleteAttribute('beiraViva').deleteAttribute('beiraOnda').deleteAttribute('beiraAnel').deleteAttribute('beiraRecuo'), antigaSolta);
       }
     }
     expect(comLamina).toBeGreaterThan(0);

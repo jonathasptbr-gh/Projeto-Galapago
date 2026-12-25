@@ -9,7 +9,7 @@ const zeros = (n: number): number[] => Array(n).fill(0) as number[];
 export function obstaculoNaAgua(frag: string, seg: Seg, forca = 1, v = 0.7, ponta: readonly [number, number, number] = [seg[4], 1, 1]): (x: number, z: number, t?: number) => number[] {
   const g = new Glsl(`${trecho(frag, '#include <common>', '#include <color_fragment>')}
     vec3 alvo(vec2 dirF, float rio, float vel) {
-      float espumaFluxo = 0.0; vec2 aguaRastroInclinacao = vec2(0.0); float aguaRastroPresenca = 0.0;
+      float espumaFluxo = 0.0, brava = 0.0, bravaBranco = 0.0; vec2 aguaRastroInclinacao = vec2(0.0); float aguaRastroPresenca = 0.0;
       aguaQuebraGuardada = -1.0;
       for (int k = 0; k < 1; k++) {
         ${trecho(frag, 'vec4 sgO = uAguaObstSeg[k];', 'aguaEspumaLinha = max(aguaEspumaLinha, espumaFluxo')}

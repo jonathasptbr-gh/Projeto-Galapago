@@ -76,7 +76,7 @@ function hashDaSemente(s: number): { chunks: string; pontos: string; n: number }
 }
 
 const GRAVADO: Record<number, { chunks: string; pontos: string; n: number }> = {
-  42: { chunks: 'e8cc92fc', pontos: '00c3d055', n: 5 },
+  42: { chunks: 'f6580a8b', pontos: '00c3d055', n: 5 },
   7: { chunks: '60c5e118', pontos: '472c8754', n: 4 },
   2024: { chunks: '54dd2a64', pontos: 'ece2fd18', n: 5 },
 };

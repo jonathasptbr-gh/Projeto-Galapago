@@ -163,7 +163,7 @@ O teste "o rio não sobe", em várias sementes, passa a incluir bacias com maci�
 
 O que falta da decisão do operador sobre as imagens da cachoeira; a B, em degraus, [já está no jogo](../guias/agua.md#cachoeira-a-prumo).
 
-- **Etapa 2:** a versão **C, coluna**, onde o rio passa apertado entre as rochas; a **corredeira nova, como na imagem**, com ondas, calombo sobre a pedra e branco, em vez de lisa; e o som das duas.
+- **Etapa 2:** a versão **C, coluna**, onde o rio passa apertado entre as rochas; e o som dela e da [corredeira](../guias/agua.md#correnteza-e-espuma).
 - **Etapa 3, o refino:** "bem refinados os pontos de queda no topo das rochas, no alto da cachoeira e nas pedras de baixo". Hoje "a água corta caminho por dentro da pedra em vez de contornar o topo dela, e as quebras sobre os degraus não são precisas". Troca-se só o traçado (`tracoDaQueda`).
 
 ### Escarpa que cruza um rio

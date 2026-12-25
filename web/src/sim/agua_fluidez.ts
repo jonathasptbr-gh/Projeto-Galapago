@@ -74,6 +74,21 @@ export interface AguaFluxo {
   corrente?: number;
   /** R5: água branca da quedinha d'água (0..1, ausente = 0); só desenho. */
   queda?: number;
+  /** R48: o lugar no rio que desce depressa (`AguaFixa.brava`). */
+  brava?: { ao: number; lado: number; manso: number };
+}
+
+/** R48: a água branca (`corredeira`) em que as ondas começam e em que já são as cheias. */
+const BRAVA: readonly [number, number] = [0.15, 0.6];
+
+/**
+ * R48: a corredeira DESENHADA no ponto: o lugar no rio (u ao longo e de lado),
+ * onde moram as cristas, e a força (0..1), que morre no poço e na foz (`corr`,
+ * a água branca já com a pluma, de `fluxoVisual`). Força 0: não há.
+ */
+export function fluxoDaCorredeira(agua: AguaFluxo, corr: number): [number, number, number] {
+  const b = agua.brava;
+  return b ? [b.ao, b.lado, smoothstep(BRAVA[0], BRAVA[1], Math.min(corr, corredeira(agua.declive, agua.tipo))) * (1 - b.manso)] : [0, 0, 0];
 }
 
 /**

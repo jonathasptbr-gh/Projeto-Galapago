@@ -871,6 +871,8 @@ export function geometriaDaLamina(
   geo.setAttribute('profAgua', new THREE.BufferAttribute(l.prof, 1));
   geo.setAttribute('fluxoAgua', new THREE.BufferAttribute(l.fluxo, 4));
   geo.setAttribute('turvoAgua', new THREE.BufferAttribute(l.turvo, 1));
+  // R48: sem corredeira no chunk o atributo falta, e o shader lê força 0.
+  if (l.corredeira) geo.setAttribute('corredeiraAgua', new THREE.BufferAttribute(l.corredeira, 3));
   // R7: a receita da beira viva (a mesma do chão, sem cópia) e o anel seco.
   const viva = new THREE.InterleavedBuffer(vivaChunk ? inteiro(vivaChunk, CANAIS_VIVA) : new Float32Array(total * CANAIS_VIVA), CANAIS_VIVA);
   geo.setAttribute('beiraViva', new THREE.InterleavedBufferAttribute(viva, 4, 9));

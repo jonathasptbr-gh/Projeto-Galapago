@@ -7,6 +7,7 @@ import { cachoeirasNaArea, naCachoeira } from './cachoeiras';
 import { coberturaDaMontanha, coberturaVazia, temAguaPerto } from './cobertura_montanha';
 import { FECHA, VAO_DA_FORMACAO, fechaCanto, fechaPassagem, formacoesDaMontanha, noPeDaFormacao } from './formacoes_montanha';
 
+import { corredeira } from '../agua_fluidez';
 import { pedrasNaMargem, type MargemMontanha } from './margem_montanha';
 import { MONTANHA, RAIO_MACICO, primeiraMontanha, somaDaMontanha } from './montanha';
 import { pedraEm } from './montanha_pedra';
@@ -122,6 +123,10 @@ const VIZINHAS = Math.ceil(2 * FECHA * MAIOR + VAO_LIVRE);
 /** Lâmina (u) além da linha d'água em que nasce a rocha do meio da água, e a chance dela por célula, na água parada e na forte. */
 const NO_MEIO = 0.8;
 const CHANCE_NA_AGUA: readonly [number, number] = [0.03, 0.1];
+/** R48: na corredeira, a chance onde ela é cheia, a lâmina (u) além da linha d'água e a escala da rocha (menor, para a água passar dos dois lados e subir nela). */
+const CHANCE_NA_CORREDEIRA = 0.3;
+const NO_MEIO_DA_CORREDEIRA = 0.5;
+const ESCALA_NA_CORREDEIRA: readonly [number, number] = [0.6, 0.95];
 
 /** Quanto (u) o topo da rocha do meio da água passa dela; a rocha esticada além de `ESTICA` não nasce. */
 const FORA_DAGUA = 0.3;
@@ -168,7 +173,11 @@ function pedrasDaAgua(x0: number, z0: number, x1: number, z1: number, semente: n
     const h = (q: number): number => hash2(cx, cz, S_PEDRA + 100 + q);
     const x = cx + 0.1 + 0.8 * h(0), z = cz + 0.1 + 0.8 * h(1), m = margemEm(x, z);
     if (m) {
-      if (m.dist < -NO_MEIO) {
+      const agua = m.dist < -NO_MEIO_DA_CORREDEIRA && h(3) < CHANCE_NA_CORREDEIRA ? aguaFixaEm(x, z, semente) : null;
+      if (agua && h(3) < CHANCE_NA_CORREDEIRA * corredeira(agua.declive, agua.tipo)) {
+        // Ela escolhe antes das da margem: senão, no rio estreito, nenhuma sobraria.
+        p = { x, z, vez: 2 + h(9), escala: ESCALA_NA_CORREDEIRA[0] + (ESCALA_NA_CORREDEIRA[1] - ESCALA_NA_CORREDEIRA[0]) * h(4), forca: 1, naAgua: true, h };
+      } else if (m.dist < -NO_MEIO) {
         if (h(3) < CHANCE_NA_AGUA[0] + (CHANCE_NA_AGUA[1] - CHANCE_NA_AGUA[0]) * m.forca) {
           const parada = beiraDoAltoDoRelevo(x, z, 1, semente).parada > 0.5;
           if (!parada || m.dist > -PERTO_NO_LAGO || h(11) < LONGE_NO_LAGO) p = { x, z, vez: h(3) + h(9), escala: 0.7 + 0.75 * h(4), forca: m.forca, naAgua: true, h };

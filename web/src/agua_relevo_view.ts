@@ -35,6 +35,7 @@ import { fracao } from './sim/cfg';
 import { clamp01 } from './sim/rng';
 import { texturaDaCaustica } from './agua_caustica';
 import type { Pipeline } from './render';
+import { ESPUMA_DA_CORREDEIRA, GLSL_CORREDEIRA, LUZ_DA_CORREDEIRA, PEDRA_NA_CORREDEIRA, VERTICE_CORREDEIRA } from './agua_corredeira';
 import { aquecerEspelho, desenharEspelho, desligarEspelho, GLSL_ESPELHO, uniformsDoEspelho } from './agua_espelho';
 import { corpoRefletido, desenharCorpoNaAgua, GLSL_CORPO_REFLETIDO } from './agua_reflexo_corpo';
 import { NO_QUADRADO } from './relevo_view';
@@ -600,7 +601,11 @@ attribute vec4 beiraViva;
 attribute vec3 beiraOnda;
 attribute float beiraAnel;
 attribute float beiraRecuo;
-varying vec4 vBeiraViva;
+attribute vec3 corredeiraAgua;
+varying vec3 vCorredeira;
+uniform float uAguaTempo;
+uniform vec4 uAguaObstSeg[${MAX_OBSTACULOS_AGUA}];
+${GLSL_CORREDEIRA}varying vec4 vBeiraViva;
 varying vec3 vBeiraOnda;
 varying float vBeiraAnel;
 varying float vBeiraRecuo;
@@ -630,7 +635,8 @@ varying float vBeiraRecuo;
     vBeiraAnel = beiraAnel;
     vBeiraRecuo = beiraRecuo;
   }
-#endif
+  vCorredeira = corredeiraAgua;
+${VERTICE_CORREDEIRA}#endif
   vAguaXZ = vAguaMundo.xz;
   vMargemAgua = margemAgua;
   vProfAgua = profAgua;
@@ -650,6 +656,8 @@ varying vec4 vBeiraViva;
 varying vec3 vBeiraOnda;
 varying float vBeiraAnel;
 varying float vBeiraRecuo;
+varying vec3 vCorredeira;
+vec2 bravaInclina = vec2(0.0);
 #endif
 uniform vec3 uAguaLuz;
 uniform vec3 uAguaCeu;
@@ -714,6 +722,8 @@ uniform vec4 uAguaObstSeg[${MAX_OBSTACULOS_AGUA}];
 uniform vec4 uAguaObstFlu[${MAX_OBSTACULOS_AGUA}];
 uniform vec3 uAguaObstPonta[${MAX_OBSTACULOS_AGUA}];
 ${BEIRA_VIVA_GLSL}
+#ifdef BEIRA_VIVA
+${GLSL_CORREDEIRA}#endif
 // Fluidez (A5). Correnteza: ruído levado pelo fluxo em DUAS fases (mapa de
 // fluxo): cada fase anda dir·v·t e reinicia a cada ciclo; o peso triangular
 // esconde o reinício. É uma fase só desta camada — as ondas da normal e a
@@ -903,8 +913,14 @@ ${GLSL_ESPELHO}
       float rio = smoothstep(0.0, 0.3, vel);
       dirF = lf > 1e-3 ? dirF / lf : vec2(0.0, 1.0);
       float espumaFluxo = 0.0;
+#ifdef BEIRA_VIVA
+      float brava = bravaForca(vCorredeira.z, vMargemAgua), bravaBranco = 0.0;
+#else
+      const float brava = 0.0;
+#endif
       // DS30: abaixo disto nem o risco nem a água branca chegam a um degrau de cor.
-      if (rio > 0.001) {
+      // R48: na corredeira cheia quem faz a espuma são as cristas.
+      if (rio > 0.001 && brava < 0.999) {
         // Correnteza: linhas finas de espuma (as cristas do ruído) correndo
         // com a água, mais vivas quanto mais rápida.
         float r1 = aguaRiscos(vAguaXZ, dirF, vel, uAguaTempo, 1.3, 0.0);
@@ -917,7 +933,7 @@ ${GLSL_ESPELHO}
           float r2 = aguaRiscos(vAguaXZ, dirF, vel * 1.15, uAguaTempo, 3.7, 11.0);
           branca = smoothstep(0.86 - 0.3 * corr, 0.96 - 0.22 * corr, 0.35 * r1 + 0.65 * r2) * min(corr * 0.9, 1.0);
         }
-        espumaFluxo = max(riscos, branca) * rio;
+        espumaFluxo = max(riscos, branca) * rio * (1.0 - 0.55 * brava);
         aguaRiscosLinha = riscos * rio * clamp(uAguaEspumaForca * 2.0, 0.0, 1.0);
       }
       aguaLago = 1.0 - smoothstep(0.05, 0.3, vel);
@@ -947,7 +963,11 @@ ${LACO_RASTRO}      if (uAguaCriatura.z > 0.0) {
         int k = (((vaga < 8 ? vPedrasAgua.x : vPedrasAgua.y) >> (4 * (vaga & 7))) & 15) - 1;
         if (k < 0) break;
         if (aguaLongeDaPedra(uAguaObstCirculo[k], dirF, alcanceO)) continue;
-${LACO_OBSTACULOS}      aguaEspumaLinha = max(aguaEspumaLinha, espumaFluxo * clamp(uAguaEspumaForca * 2.0, 0.0, 1.0));
+#ifdef BEIRA_VIVA
+${PEDRA_NA_CORREDEIRA}#endif
+${LACO_OBSTACULOS}#ifdef BEIRA_VIVA
+${ESPUMA_DA_CORREDEIRA}#endif
+      aguaEspumaLinha = max(aguaEspumaLinha, espumaFluxo * clamp(uAguaEspumaForca * 2.0, 0.0, 1.0));
     }
   }`,
       )
@@ -967,6 +987,8 @@ ${LACO_OBSTACULOS}      aguaEspumaLinha = max(aguaEspumaLinha, espumaFluxo * cla
   normalAgua.xz += vec2(-0.012, 0.006) * ondaCurta;
   // Soma limitada: capilar B2 continua no mundo, sem nova textura ou passe.
   normalAgua.xz += aguaRastroInclinacao / max(1.0, length(aguaRastroInclinacao) / 0.14);
+#ifdef BEIRA_VIVA
+${LUZ_DA_CORREDEIRA}#endif
   normalAgua = normalize(normalAgua);
   float luzSuperficie = clamp(max(uAguaLuz.r, max(uAguaLuz.g, uAguaLuz.b)), 0.0, 1.0);
   // A espuma é branca e fosca: nem reflexo de céu nem brilho por cima dela.

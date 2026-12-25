@@ -9,6 +9,7 @@ import { caminhoEm, caminhosDaMontanha } from './montanha_pedra';
 import { RAIO_MACICO, pesoDaMontanha, primeiraMontanha, somaDaMontanha } from './montanha';
 import { alturaJogoEm } from './altura_jogo';
 import { cachoeirasNaArea, type Cachoeira } from './cachoeiras';
+import { fluxoDaCorredeira } from '../agua_fluidez';
 import { serraEm } from './serra';
 import { biomaDaCelula } from './habitat';
 import { lugarDoRelevo } from './lugares_relevo';
@@ -17,7 +18,7 @@ import { LONGE_DO_RELEVO, aguaFixaEm, distanciaDaAguaDoRelevo, gigantesDoRelevo 
 import type { PontoXZ } from '../saida_a_pe';
 
 /** Os biomas e regiões, na ordem dos botões. */
-export const BIOMAS_DO_TELEPORTE = ['campo', 'mata', 'serra', 'montanha', 'cachoeira', 'pantano', 'rio', 'lago', 'colina', 'ravina'] as const;
+export const BIOMAS_DO_TELEPORTE = ['campo', 'mata', 'serra', 'montanha', 'cachoeira', 'pantano', 'rio', 'corredeira', 'lago', 'colina', 'ravina'] as const;
 export type BiomaDoTeleporte = (typeof BIOMAS_DO_TELEPORTE)[number];
 /** As partes da montanha, uma por toque. */
 export const PARTES_DA_MONTANHA = ['pe', 'encosta', 'trilha', 'cume'] as const;
@@ -43,17 +44,26 @@ const DENTRO = 6;
 /** Da água (u): longe dela, no campo, na mata e na serra; e até onde é a beira, no rio, no lago e no pântano. */
 const LONGE_DA_AGUA = 4;
 const DA_BEIRA = 5;
+/** R48: a força das ondas e a água (u) de cada lado do ponto que fazem uma corredeira de se ver. */
+const CORREDEIRA_FORTE = 0.6;
+const CORREDEIRA_LARGA = 0.75;
 /** Turbidez da água do pântano. */
 const TURVA = 0.9;
 
 const longe = (p: PontoXZ, vistos: readonly PontoXZ[]): boolean => vistos.every((v) => Math.hypot(v.x - p.x, v.z - p.z) >= OUTRO_LUGAR);
 
 /** A água que serve ao bioma da beira, a até `DA_BEIRA` u do ponto seco. */
-function aguaDaBeira(bioma: 'pantano' | 'rio' | 'lago', x: number, z: number, semente: number): PontoXZ | null {
+function aguaDaBeira(bioma: 'pantano' | 'rio' | 'corredeira' | 'lago', x: number, z: number, semente: number): PontoXZ | null {
   if (aguaFixaEm(x, z, semente) || distanciaDaAguaDoRelevo(x, z, DA_BEIRA, semente) >= DA_BEIRA) return null;
   for (const d of [2.5, DA_BEIRA]) for (let k = 0; k < 12; k++) {
     const p = { x: x + d * Math.cos((k * Math.PI) / 6), z: z + d * Math.sin((k * Math.PI) / 6) }, a = aguaFixaEm(p.x, p.z, semente);
     if (!a) continue;
+    if (bioma === 'corredeira') {
+      if (fluxoDaCorredeira(a, 1)[2] < CORREDEIRA_FORTE) continue;
+      const { x: dx, y: dz } = a.direcao;
+      if ([1, -1].every((e) => aguaFixaEm(p.x - dz * CORREDEIRA_LARGA * e, p.z + dx * CORREDEIRA_LARGA * e, semente))) return p;
+      continue;
+    }
     const turva = (a.turvo ?? 0) > TURVA;
     if (bioma === 'pantano' ? turva : a.tipo === bioma && !turva) return p;
   }
@@ -103,6 +113,7 @@ export function ehDoBioma(l: Pick<LugarDoBioma, 'bioma' | 'parte'>, x: number, z
     return l.parte !== 'trilha' || caminhoEm(x, z, semente, LONGE_DO_RELEVO).beira <= 0;
   }
   if (l.bioma === 'cachoeira') return noPeDaCachoeira(x, z, semente);
+  if (l.bioma === 'corredeira') return aguaDaBeira('corredeira', x, z, semente) !== null;
   if (pesoDaMontanha(x, z, semente) > 0) return false;
   switch (l.bioma) {
     case 'rio': case 'lago': case 'pantano': return aguaDaBeira(l.bioma, x, z, semente) !== null;
@@ -188,7 +199,7 @@ export function candidatoDoBioma(
     return p && { bioma, x: p.x, z: p.z, mira: { x: p.x + 10 * p.olhar[0], z: p.z + 10 * p.olhar[1] }, raio: bioma === 'ravina' ? 5 : 8 };
   }
   // Na beira o candidato é um ponto só; nos outros, o meio do bioma.
-  const beira = bioma === 'rio' || bioma === 'lago' || bioma === 'pantano';
+  const beira = bioma === 'rio' || bioma === 'corredeira' || bioma === 'lago' || bioma === 'pantano';
   const serve = (x: number, z: number): boolean => ehDoBioma({ bioma }, x, z, semente)
     && (beira || ([[DENTRO, 0], [-DENTRO, 0], [0, DENTRO], [0, -DENTRO]] as const).every(([a, b]) => ehDoBioma({ bioma }, x + a, z + b, semente)));
   const ci = Math.round(de.x / PASSO), ck = Math.round(de.z / PASSO);

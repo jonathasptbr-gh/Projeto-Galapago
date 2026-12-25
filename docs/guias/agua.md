@@ -271,12 +271,17 @@ A lâmina da grade tem margem própria: onde a profundidade cruza `LIMIAR_MARGEM
 
 ## Correnteza e espuma
 
-Arquivos: `sim/agua_fluidez.ts`
+Arquivos: `sim/agua_fluidez.ts`, `agua_corredeira.ts`
 
 Pluma, riscos e espuma são só desenho. `velocidadeCorrenteza` não: ela também dá a velocidade das células fixas da simulação e a corrente dos peixes. A correnteza não empurra o animal; o que freia é a profundidade.
 
 - **Velocidade desenhada** cresce com o declive entre `CORRENTEZA_MIN` e `CORRENTEZA_MAX` (`velocidadeCorrenteza`). Acima de `CORREDEIRA_INICIO` aparece a espuma de corredeira.
 - **Riscos** seguem a corrente em duas fases que se revezam, para o desenho não esticar. São a parte mais cara do pixel (16 sorteios de ruído).
+- **Corredeira** (R48): onde o rio desce depressa, a lâmina faz ondas, sobe na cara da pedra, sem a cobrir, e afunda atrás dela, com branco nas cristas e na esteira.
+  - No tronco comprido, só a esteira de sempre (o toco curto que sai da água conta como pedra, `bravaTemPedra`); no BAIXA, sem lista de obstáculos, só as ondas.
+  - A força (`fluxoDaCorredeira`) sai do declive e morre no poço, na foz, na borda da cachoeira e junto da margem. Com ela cheia, as cristas tomam o lugar dos riscos lisos.
+  - O desenho mora no lugar do rio (`AguaFixa.brava`: ao longo e de lado), por vértice, em `corredeiraAgua`: as cristas ficam atravessadas na corrente em qualquer curva. Onde esse lugar salta (confluência, dois braços), `corredeiraDoCampo` zera a força.
+  - O vértice sobe com a mesma onda que o pixel ilumina. É a malha da lâmina, sem chamada nem triângulo a mais; a água das regras (nado, travessia, nível) não muda.
 - **Pluma:** a corrente do rio entra no lago em leque e morre ali (`fluxoVisual`).
 - **Anéis de chuva** e **marolas** do lago dependem do perfil.
 
@@ -286,6 +291,8 @@ A espuma é branca (`ESPUMA_BRANCA`, `ESPUMA_BRILHO`). Aprovada pelo operador.
 
 - A espuma em camada separada foi recusada: saía amarelada, corria contra o rio e quebrava o V.
 - Não girar o ruído pela direção da corrente: em coordenada de mundo, um grau de diferença entre vértices desloca o desenho em metros e o estica em manchas.
+
+**Conferir:** ⚙ › TELEPORTE › **CORREDEIRA** (outra por toque); teste `r48_corredeira.test.ts`.
 
 ## Rastro e obstáculos
 
@@ -387,7 +394,7 @@ Arquivos: `sim/mapa/margem_montanha.ts`, `sim/mapa/travessias_montanha.ts`, `sim
 | comum | platô com lago, baixo e plano | terra, lama e areia, como no resto do mapa |
 
 - **Pedras** (`pedrasDaAgua`, em `pedras_montanha.ts`): a que passa de `BARRA_DE` barra, e entre duas delas sobra `VAO_LIVRE`: sempre há por onde beber. As menores ela pisa, e não fazem espuma. As pedras comuns da beira não nascem ali, fora o anel da nascente; a moita da beira também não.
-- **Rochas no meio da água:** ocasionais, mais comuns na corrente. O topo sai da água, barram e entram na lista de obstáculos, que lhes dá espuma e rastro.
+- **Rochas no meio da água:** ocasionais, mais comuns na corrente; na corredeira (`CHANCE_NA_CORREDEIRA`) são menores, para a água passar dos dois lados, e escolhem o lugar antes das da margem. O topo sai da água, barram e entram na lista de obstáculos, que lhes dá espuma e rastro.
 - **A rocha na água,** dentro e fora da montanha: `quebrada` na água calma e na margem, `lavada` (quina comida) na corrente forte e no poço da cachoeira, e `calhau` na média. Quatro proporções por tipo de [rocha](mundo.md#montanha), e as faces de cada uma são [só dela](arte.md#pedras-soltas).
   - Vizinhas não repetem a proporção, salvo entre uma queda e a margem ou outra queda: a de maior sorteio escolhe antes (`desenhoNaDisputa`).
   - A cor da instância leva a rocha da malha e o nível da água (`tintaDaPedraDaAgua`): o shader da rocha escurece até um palmo acima dele e põe limo na linha, menos na corrente forte.
