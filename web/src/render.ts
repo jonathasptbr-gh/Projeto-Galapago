@@ -218,10 +218,11 @@ export class Pipeline {
   private readonly meioScene = new THREE.Scene();
   private meioTarget: THREE.WebGLRenderTarget;
   /**
-   * Fundo da água (A2/A3, `agua_relevo_view.copiarFundoAgua`): cópia da cena
-   * opaca no tamanho do alvo, feita pela primeira lâmina de lago do quadro, e a
-   * da profundidade (`alvoProf` só existe para guardá-la: a água não pode ler a
-   * profundidade do alvo em uso — laço de leitura e escrita).
+   * Fundo da água (`agua_relevo_view.copiarFundoAgua`): cópia da cena opaca no
+   * tamanho do alvo, feita pela primeira lâmina do quadro, e a da profundidade,
+   * só com a névoa de uma cachoeira à vista (`alvoProf` só existe para
+   * guardá-la: ninguém pode ler a profundidade do alvo em uso — laço de
+   * leitura e escrita).
    */
   readonly fundoAgua: FundoAgua = { textura: this.makeFundo(1, 1), profundidade: null, alvoProf: null, copiado: false };
 
@@ -866,7 +867,7 @@ ${GLSL_NITIDEZ}
    */
   readonly cenaPorCima = new THREE.Scene();
 
-  /** Só na medição: um desenho a mais antes da cena (as etapas `agua-espelho*` do TESTE DE GPU). */
+  /** Um desenho a mais antes da cena: o espelho de plantas (`ligarReflexoDaAgua`). */
   antesDaCena: ((cena: THREE.Scene, camera: THREE.Camera, w: number, h: number) => void) | null = null;
 
   render(scene: THREE.Scene, camera: THREE.Camera): void {

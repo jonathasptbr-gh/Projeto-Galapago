@@ -25,6 +25,8 @@ for (const { estacao, parte, etapas } of casos) test(`MAPA DE TESTES: cada etapa
   await desenhar(page, true);
   const medir = () => page.evaluate((ids) => {
     const g = window.__GALAPAGO__, t = g.testeGpu, gl = g.pipeline.renderer.getContext();
+    // Como no teste do aparelho: o espelho de plantas da referência se refaz em todo desenho.
+    g.aguaEspelho.cada = { girando: 1, andando: 1, parado: 1 };
     const ler = (etapa) => {
       etapa?.porQuadro?.();
       g.invalidarSombra('e2e');
@@ -65,8 +67,6 @@ for (const { estacao, parte, etapas } of casos) test(`MAPA DE TESTES: cada etapa
     expect(r.etapas.filter((e) => e.falta || e.voltou !== 0), JSON.stringify(r.etapas)).toEqual([]);
     for (const e of r.etapas) if (e.mudou > 0 || e.menos > 0) semEfeito.delete(e.id);
   }
-  // Na margem a cheia cobre o rio, e o espelho de plantas só serve a rio e lago: ali ele não pode mudar nem custar nada.
-  const semRio = estacao === 'margem' ? ['agua-espelho', 'agua-espelho-refeito'] : [];
-  expect([...semEfeito].sort()).toEqual(etapas.filter((id) => semRio.includes(id)).sort());
+  expect([...semEfeito]).toEqual([]);
   expect(erros).toEqual([]);
 });

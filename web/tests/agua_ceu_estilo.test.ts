@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
 import {
-  configurarEstiloAgua, configurarQualidadeAgua, copiarFundoAgua, ligarFundoAgua, materialAguaRasa,
+  configurarEstiloAgua, configurarQualidadeAgua, copiarFundoAgua, ligarFundoAgua, materialAguaRasa, NOME_NEVOA_DA_QUEDA,
 } from '../src/agua_relevo_view';
 import { ESTILO_PADRAO } from '../src/estilo';
 import { comSombraDeNuvens, criarNuvens } from '../src/nuvens';
@@ -100,31 +100,20 @@ describe('estilo E6 — água e céu', () => {
     configurarQualidadeAgua(true, true);
   });
 
-  it('A3: reflexo por tela — raio na cena, céu pintado, cópia de profundidade por perfil', () => {
+  it('A3: a câmera do shader e a cópia da cena por perfil', () => {
     const lago = materialAguaRasa(PALETA_AGUA_INTERIOR);
     const s = compilar(lago);
-    expect(s.fragmentShader).toContain('vec4 aguaReflexoTela(vec3 origem, vec3 dir)');
     expect(s.fragmentShader).toContain('reflect(-vistaAgua, normalRef)');
     expect(s.fragmentShader).toContain('smoothstep(-0.06, 0.6, dirRef.y)');
     // Vista ortográfica: no lago a direção é a da câmera, não a do ponto.
     expect(s.fragmentShader).toContain('vec3 vistaAgua = uAguaOlho > 0.0 ? normalize(uAguaCamPos - vAguaMundo) : -uAguaCamDir;');
-    // Sem jitter (pontilhado sem histórico temporal), valida depois do refino:
-    // uma silhueta distante não é uma interseção, e leito nunca vira reflexo.
-    expect(s.fragmentShader).not.toContain('float tremor');
-    expect(s.fragmentShader).toContain('if (atrasAnt != atras)');
-    expect(s.fragmentShader).toContain('if ((diffMeio > 0.015) == atrasAnt) lo = meio;');
-    // DO1: na perspectiva a desistência cedo mudaria a imagem.
-    expect(s.fragmentShader).toContain('if (uAguaOlho <= 0.0 && erroHi > 0.18 + 8.0 * (hi - lo)) {');
-    expect(s.fragmentShader).toContain('if (abs(s.z - prof) >= 0.18) return false;');
-    expect(s.fragmentShader).toContain('return altura > origem.y + 0.015;');
-    expect(s.fragmentShader).toContain('textureLod(tAguaFundo, sh.xy * 0.5 + 0.5, 0.0).a > 0.5) return hi;');
-    expect(s.fragmentShader).toContain('uAguaRefRefino > 3.0 && raioPx > 0.75');
     const u = s.uniforms;
     configurarEstiloAgua(ESTILO_PADRAO.agua);
     expect(u.uAguaRefNitidez.value).toBe(ESTILO_PADRAO.agua.reflexoNitidez);
 
-    // Cópia: cor, depois profundidade (blit do alvo da cena), depois religa o alvo —
-    // uma vez por quadro, mesmo com várias lâminas.
+    // A cor se copia uma vez por quadro, mesmo com várias lâminas; a profundidade, só com a névoa da queda à vista.
+    const nevoa = { name: NOME_NEVOA_DA_QUEDA };
+    const comNevoa = new THREE.Scene();
     const profundidade = new THREE.DepthTexture(8, 4);
     const alvoProf = new THREE.WebGLRenderTarget(8, 4, { depthTexture: profundidade });
     const fundo = { textura: new THREE.FramebufferTexture(8, 4), profundidade, alvoProf, copiado: false };
@@ -133,6 +122,7 @@ describe('estilo E6 — água e céu', () => {
     const alvo = { width: 8, height: 4, depthTexture: depthCena, samples: 0 };
     const chamadas: string[] = [];
     const renderer = {
+      renderLists: { get: () => ({ opaque: [], transparent: [{ object: nevoa }] }) },
       getRenderTarget: () => alvo,
       copyFramebufferToTexture: () => chamadas.push('cor'),
       copyTextureToTexture: (de: unknown, para: unknown) => chamadas.push(de === depthCena && para === profundidade ? 'prof' : 'errado'),
@@ -142,13 +132,15 @@ describe('estilo E6 — água e céu', () => {
     camera.position.set(3, 40, 30);
     camera.lookAt(3, 0, 0);
     camera.updateMatrixWorld();
-    configurarQualidadeAgua(true, true, 'cheio');
+    configurarQualidadeAgua(true, true, 'cena');
     copiarFundoAgua(renderer, undefined, camera);
     copiarFundoAgua(renderer, undefined, camera);
+    expect(chamadas).toEqual(['cor']);
+    fundo.copiado = false;
+    chamadas.length = 0;
+    copiarFundoAgua(renderer, comNevoa, camera);
     expect(chamadas).toEqual(['cor', 'prof', 'religa']);
     expect(u.tAguaProf.value).toBe(profundidade);
-    expect(u.uAguaRefPassos.value).toBe(16);
-    expect(u.uAguaRefRefino.value).toBe(6);
 
     // A câmera do shader reproduz a projeção do three: tela (NDC) e profundidade
     // linear (near + d·(far − near)) do mesmo ponto do mundo.
@@ -161,35 +153,23 @@ describe('estilo E6 — água e céu', () => {
     const plano = u.uAguaPlano.value as THREE.Vector2;
     expect(plano.x + (ndc.z * 0.5 + 0.5) * (plano.y - plano.x)).toBeCloseTo(rel.dot(u.uAguaCamDir.value as THREE.Vector3), 4);
 
-    // MÉDIA: raio curto e menos refino; a refração fica desligada mas a cópia segue.
-    configurarQualidadeAgua(false, true, 'reduzido');
-    fundo.copiado = false;
-    chamadas.length = 0;
-    copiarFundoAgua(renderer, undefined, camera);
-    expect(chamadas).toEqual(['cor', 'prof', 'religa']);
-    expect(u.uAguaRefPassos.value).toBe(12);
-    expect(u.uAguaRefRefino.value).toBe(3);
-    expect(u.uAguaRefracao.value).toBe(0);
-
-    // Alvo multiamostrado: a profundidade não está resolvida no meio do quadro — só o céu.
+    // Alvo multiamostrado: a profundidade não está resolvida no meio do quadro.
     fundo.copiado = false;
     chamadas.length = 0;
     (alvo as { samples: number }).samples = 4;
-    copiarFundoAgua(renderer, undefined, camera);
+    copiarFundoAgua(renderer, comNevoa, camera);
     expect(chamadas).toEqual(['cor']);
-    expect(u.uAguaRefPassos.value).toBe(0);
     (alvo as { samples: number }).samples = 0;
 
     // Uma textura anexada ao alvo atual nunca pode ser entregue ao sampler.
     fundo.profundidade = depthCena;
     fundo.copiado = false;
     chamadas.length = 0;
-    copiarFundoAgua(renderer, undefined, camera);
+    copiarFundoAgua(renderer, comNevoa, camera);
     expect(chamadas).toEqual(['cor']);
-    expect(u.uAguaRefPassos.value).toBe(0);
     fundo.profundidade = profundidade;
 
-    // BAIXA: só o céu pintado — nada é copiado e o raio fica desligado.
+    // BAIXA: só o céu pintado — nada é copiado.
     // A câmera ainda acompanha yaw/zoom no MESMO quadro, sem trocar material.
     const versao = lago.version;
     configurarQualidadeAgua(false, false, 'ceu');
@@ -207,7 +187,6 @@ describe('estilo E6 — água e céu', () => {
         const relativo = p.clone().sub(u.uAguaCamPos.value as THREE.Vector3);
         expect(relativo.dot(u.uAguaCamDireita.value as THREE.Vector3) / meia.x).toBeCloseTo(proj.x, 5);
         expect(relativo.dot(u.uAguaCamCima.value as THREE.Vector3) / meia.y).toBeCloseTo(proj.y, 5);
-        expect(u.uAguaRefPassos.value).toBe(0);
       }
     }
     expect(lago.version).toBe(versao);

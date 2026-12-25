@@ -167,7 +167,7 @@ Os números são a seção `chuva` de [`agua.json`](../../dados/agua.json); a va
 
 ## Lâmina
 
-Arquivos: `agua_relevo_view.ts`, `agua_raio_passe.ts`, `agua_reflexo_corpo.ts`, `agua_espelho.ts`, `agua_caustica.ts`
+Arquivos: `agua_relevo_view.ts`, `agua_reflexo_corpo.ts`, `agua_espelho.ts`, `agua_caustica.ts`
 
 [`agua_relevo_view.ts`](../../web/src/agua_relevo_view.ts) desenha tudo com um material (`materialAguaRasa`).
 
@@ -177,43 +177,41 @@ A lâmina fixa tem uma malha por chunk (`laminaDoCampo`, no Worker); a da grade,
 |---|---|---|---|
 | refração do leito | sim | não | não |
 | cáustica | sim | sim | não |
-| reflexo | cena e céu | só céu | só céu |
+| reflexo | plantas, bichos, animal e céu | só céu | só céu |
 | ondulação da margem | sim | sim | não |
 
 ### Corpo e fundo
 
 - **Absorção:** a cor do fundo se perde com a profundidade, canal a canal (`agua.absorcao` em [`estilo.json`](../../dados/estilo.json)). A água turva usa outra curva.
-- **Refração (ALTA):** antes da primeira lâmina do quadro, `copiarFundoAgua` copia cor e profundidade da cena para um alvo auxiliar. Só o que o chão marcou como leito (`ALFA_LEITO`) se desloca; animal, tronco e margem ficam no lugar.
+- **Refração (ALTA):** antes da primeira lâmina do quadro, `copiarFundoAgua` copia a cor da cena para um alvo auxiliar. Só o que o chão marcou como leito (`ALFA_LEITO`) se desloca; animal, tronco e margem ficam no lugar.
+- A profundidade só se copia com a névoa de uma cachoeira à vista (`temNevoaDeQueda`): é ela que a lê.
 - A poça sobre terra não tem leito marcado: absorve, mas não desloca o fundo.
 - **MÉDIA e BAIXA** misturam por alfa, com a absorção média.
 - **Cáustica:** uma rede de luz no raso, mais fraca no fundo e junto da crista do rastro; some na água turva. Lê uma textura de células que se repete sem emenda (`agua_caustica.ts`).
 
 ### Reflexo
 
-- **Por tela:** `aguaReflexoTela` anda o raio na cópia da cena, refina o acerto e confere distância, altura sobre a água e se não é leito. Onde falha, vale o céu pintado.
-- O que está fora da tela ou atrás de outro objeto não reflete.
-- **Poças e cheia refletem só o céu e o animal do jogador** (operador), sem raio. Rios e lagos refletem a cena.
+- **Rios e lagos (ALTA) refletem árvore, junco, bicho e o animal do jogador; poças e cheia, só o céu e o animal** (operador). O resto é o céu pintado.
+- **O espelho de plantas** (`agua_espelho.ts`): antes da cena, como a sombra, o que reflete se desenha de cabeça para baixo num alvo de um terço do lado da tela, com o vento dele, a copa simples da sombra e uma luz só.
+  - **Um alvo para todas as águas:** na câmera ortográfica, subir a água só desloca a imagem refletida. O alvo se desenha para o nível mais baixo da tela, e cada lâmina soma o deslocamento dela. Na câmera próxima vale o nível do meio, e os outros saem aproximados.
+  - O alfa guarda a altura do que reflete. A primeira leitura a estima e a onda entorta a segunda nessa medida: o pé do junco quase não balança. A força cai de 80% no pé para 40% na copa (`FORCA`, escolha do operador): inteira, o salgueiro vira mancha verde.
+  - **Não refletem** grama, o que boia (nenúfar, vitória-régia), chão, pedra, paredão, a água das quedas nem inseto (`grupoDoEspelho`).
+  - **Ritmo** (`espelho.cada`): girando, todo quadro; andando, um sim e um não; parado, um em quatro; um salto da câmera refaz já. Andando, o alvo de um quadro atrás cai no lugar certo.
+  - **Só entra o que pode cair em água à vista** (`JanelaDaAgua`), e a mesma planta de todos os chunks vai numa chamada (`Lote`). A conta dura até a câmera andar 2 u ou girar, e só se reenvia o que mudou.
+  - O animal do jogador ficaria um passo atrás no alvo: entra pelo passe dele, refeito em todo quadro.
+  - Nada tapa o reflexo: o morro não esconde o que está atrás. Por isso a planta com a base mais de `PAREDAO` acima da água não se reflete nela: estaria no alto de um paredão.
+  - Os programas dele compilam no boot e com cada chunk novo (`aquecerEspelho`).
 - **O animal na poça e na cheia** (`agua_reflexo_corpo.ts`): as malhas dele, e só elas, se desenham outra vez, espelhadas no nível da água, num alvo do tamanho dele na tela.
   - A lâmina lê o alvo uma vez por pixel, só no retângulo do reflexo. Ele aparece inteiro, também o que a câmera não vê (a barriga), sem planta junto.
   - O espelho fica na projeção: o corpo não se move, e a luz, a sombra e o programa são os do quadro. O que está sob a água é cortado.
-  - Só com água ao pé dele (`aoPeDe`) e com o reflexo da cena ligado (ALTA).
+  - Só com água ao pé dele (`aoPeDe`) e na ALTA. Perto de rio ou lago, o mesmo alvo serve à lâmina deles.
   - A poça mais de 0,3 u acima dele e atrás não o mostra (`POCA_ACIMA_DELE`): o raio dela sobe, e ele está embaixo.
   - O que estiver entre ele e a água não tapa o reflexo: uma pedra ou planta rente ao corpo não aparece na frente dele.
-- **Na cheia, rios e lagos inteiros também só refletem o céu e o animal:** a lâmina da grade os cobre (`pesoCheia`, já com 2,5 cm) até a água baixar. O mesmo vale para o trecho de rio em volta de uma cratera.
-- Sem rio nem lago no quadro, `copiarFundoAgua` não copia a profundidade nem roda o passe do raio (`algumaComRaio`).
-- **O raio em meia resolução** (`agua_raio_passe.ts`): antes da primeira lâmina do quadro, as de rio e lago são redesenhadas num alvo com metade do lado, e cada pixel guarda só a **distância** até o acerto.
-  - A lâmina parte da distância dos vizinhos, refina um trecho curto na própria profundidade e lê a cor em resolução cheia: a nitidez não cai.
-  - Onde nenhum vizinho acertou, vale o céu, com uma leitura só.
-  - Só o passe olha a marca de leito e de folha que boia; repetir o teste na lâmina picota o reflexo dos nenúfares.
-  - A distância se guarda arredondada para a frente: o acerto fica rente à borda do objeto, e para trás sairia dele, com furos de 2 em 2 px no reflexo, que piscam ao andar.
-  - Não é idêntico ao raio andado em cada pixel: galho e folha finos refletidos engrossam para uns 2 px, e a borda do reflexo dos nenúfares sai em degraus. Em tamanho natural, olhando de perto, o reflexo do salgueiro sai um pouco mais grosso (teste `agua_raio.spec.mjs`).
-  - Na câmera próxima (perspectiva) o trecho refinado é mais largo: os vizinhos divergem mais, e o reflexo dos juncos sairia picotado.
-  - A cópia da profundidade, este passe e o do animal soltam o alvo da cena: `copiarFundoAgua` o religa.
-- **Refino enxuto:** o refino larga o trecho cuja sobra de profundidade passa de `SUBIDA_DO_ACERTO` × o que falta (borda de objeto, não acerto) e não relê o que já leu. Na câmera próxima ele não larga nada: ali a imagem mudaria.
+- **Na cheia, rios e lagos inteiros também só refletem o céu e o animal:** a lâmina da grade os cobre (`pesoCheia`, já com 2,5 cm) até a água baixar, e o espelho não desenha nada. O mesmo vale para o trecho de rio em volta de uma cratera.
 - **Sol e lua:** o brilho usa uma onda capilar própria (`aguaCapilar`), que só inclina a luz. Os vértices não se movem por ela.
 - Numa câmera ortográfica todo ponto vê o astro no mesmo ângulo: sai um campo de cintilações, não uma estrada de sol.
 
-**Conferir:** ⚙ › TELEPORTE › **LAGO**, numa margem com árvores.
+**Conferir:** ⚙ › TELEPORTE › **LAGO**, numa margem com árvores, e **CACHOEIRA**, no poço; teste `agua_reflexo.spec.mjs`.
 
 ### Acertos da água
 
@@ -226,29 +224,21 @@ A lâmina fixa tem uma malha por chunk (`laminaDoCampo`, no Worker); a da grade,
 
 ### Opções de medição
 
-Arquivos: `agua_malha_view.ts`, `sim/agua_malha.ts`
-
 As etapas da água no [TESTE DE GPU](medicao.md#teste-de-gpu):
 
 - `agua` esconde tudo; `agua-luz`, `agua-reflexo-ceu`, `agua-sem-refracao` e `agua-sem-pocas` tiram uma parte.
-- **Com a mesma imagem:** `agua-copia` tira a cópia da cena e os passes do reflexo; `agua-raio`, só o passe do raio. Sem poça na tela, a diferença entre as duas é a cópia.
-- `agua-reflexo-ceu` e `agua-raio` só entram com rio ou lago que ande o raio (`algumRaioNaCena`): na cheia, nenhum.
-- `agua-espelho` e `agua-espelho-refeito` trocam o reflexo de rios e lagos pelo **espelho de plantas** (`agua_espelho.ts`), do [estudo aberto](../estudos/reflexo-agua/README.md). A diferença sai contra o reflexo do jogo.
-  - A primeira refaz o espelho quadro sim, quadro não, e mede sempre um número par de desenhos (`alternada`): dá a média. A segunda refaz em todo desenho, com a conta da água à vista também (`espelho.comoGirando`): é o pior quadro, o de quem gira.
-  - **Só entra o que pode cair em água à vista** (`JanelaDaAgua`): planta e instância fora disso nem vão à GPU, e as da mesma planta em todos os chunks vão numa chamada (`Lote`). A conta fica guardada até a câmera andar 2 u ou girar.
-  - Com elas ligadas saem a cópia da profundidade e o passe do raio. O animal do jogador fica fora do espelho: em rio e lago entra pelo passe dele, refeito em todo desenho.
-  - Poça e cheia seguem só com o céu e o animal: na cheia, o espelho não desenha nada.
-  - Fora delas não há alvo nem desenho a mais; depois da medida sobra só o programa da lâmina, sem uso. O que reflete está em `espelho.reflete`, e o ritmo, em `espelho.cada`: girando, todo desenho; andando, um sim e um não; parado, um em quatro.
-- `agua-riscos-textura` lê os riscos da correnteza e as marolas de uma textura, em vez de sortear o ruído no pixel. É o mesmo desenho, com até 2 níveis de cor de diferença; diferença positiva é o que a troca pouparia.
-  - A textura vale a até `ALCANCE_MALHA` do animal, com o jogo parado. Ela fica entre os blocos da etapa e sai no fim do teste; sobra só o programa, sem uso.
-- `agua-sem-riscos` **muda a imagem**: tira os riscos, a água branca e as marolas. É o teto do que ler tudo isso da textura pode render.
+- `agua-reflexo-ceu` tira o espelho de plantas, a leitura dele e o animal; `agua-sem-refracao` leva junto a cópia da cena, que só ela lê.
+- **Com a mesma imagem:** `agua-copia` tira a cópia da cena e o passe do animal; `agua-espelho`, o desenho do espelho de plantas.
+- Durante o teste o espelho se refaz em todo desenho, como a sombra, e com a conta de quem gira (`espelho.comoGirando`). A diferença de `agua-espelho` é um redesenho inteiro; andando, ele sai quadro sim, quadro não.
+- `agua-reflexo-ceu` e `agua-espelho` só entram com rio ou lago (`algumRioOuLago`): na cheia, nenhum.
 
 **Armadilhas:**
 
 - **Nunca ler a profundidade do alvo em que se desenha:** é um laço de leitura e escrita. A cópia é outro alvo, e só na ALTA, porque copiar no meio do quadro quebra o passe em blocos do celular.
-- Sem histórico entre quadros, sortear o início do raio por pixel vira pontilhado. O raio parte sempre do mesmo ponto.
+- **A vista espelhada não passa por `updateMatrixWorld`:** o three a decompõe, e a imagem sai trocada da esquerda para a direita. Por isso o espelho parte a vista à mão.
+- A grade do alvo do espelho fica presa ao mundo (`apontarEspelho`): solta, um terço dos pixels do reflexo mudaria a cada passo.
 - Ruído de água usa hash inteiro (`aguaHash`). O hash por seno dava cortes retos no aparelho.
-- Alvo da cena com MSAA desliga o reflexo da cena sem erro (sobra o céu); alvo de tamanho diferente da cópia desliga também a refração.
+- Alvo da cena com MSAA deixa a névoa da cachoeira sem a profundidade; alvo de tamanho diferente da cópia desliga a refração e o animal.
 - Não há gelo: no inverno a água segue líquida.
 
 ## Linha d'água e poças

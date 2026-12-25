@@ -48,11 +48,11 @@ describe('DS17 — etapas do material do chão', () => {
 });
 
 describe('DS17 — a refração e a cópia da cena', () => {
-  it('sem a refração, o raio do reflexo e a cáustica seguem', () => {
-    const ler = (): number[] => [luzAgua.uAguaRefracao.value, luzAgua.uAguaRefPassos.value], caustica = luzAgua.uAguaCausticas.value;
-    [luzAgua.uAguaRefracao.value, luzAgua.uAguaRefPassos.value] = [1, 16];
+  it('sem a refração, a cáustica segue', () => {
+    const caustica = luzAgua.uAguaCausticas.value;
+    luzAgua.uAguaRefracao.value = 1;
     const desfazer = etapa('agua-sem-refracao', new THREE.Scene()).aplicar();
-    expect(ler()).toEqual([0, 16]);
+    expect(luzAgua.uAguaRefracao.value).toBe(0);
     expect(luzAgua.uAguaCausticas.value).toBe(caustica);
     desfazer();
   });

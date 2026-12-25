@@ -83,9 +83,7 @@ describe('DS30: o que a lâmina deixa de calcular', () => {
 
   it('o pixel recortado para, e na lâmina o vizinho dele ainda tem derivadas', () => {
     const corte = trecho(daAgua(), 'diffuseColor.a = aguaCobertura;', 'vec2 dirF = vFluxoAgua.xy;');
-    const [raio, lamina] = corte.split('#else');
-    expect(raio).toContain('#ifdef AGUA_SO_RAIO\n    if (aguaCobertura <= 0.0) discard;');
-    expect(lamina).toContain('if (NO_QUADRADO(aguaCobertura) <= 0.0) discard;');
+    expect(corte).toContain('if (NO_QUADRADO(aguaCobertura) <= 0.0) discard;');
   });
 });
 
