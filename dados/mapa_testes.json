@@ -187,8 +187,8 @@
         },
         {
           "estacao": "outono",
-          "etapas": [ "grama", "sombra", "vis-sombra-sem-plantas", "copas", "chao", "folhas-chao", "plantas" ],
-          "teto_s": 40,
+          "etapas": [ "copas-sombra-1-amostra", "copas-sombra-so-na-borda", "grama", "sombra", "copas", "chao", "folhas-chao", "plantas" ],
+          "teto_s": 45,
           "blocos": 32
         }
       ],

@@ -157,4 +157,4 @@ A que nasce desligada, ou é escolha visual, diz no comentário o que espera: `[
 | `laminaMinima`, `cartaoAjustado`, `ordemOpacos`, `mediumpFragmento` | ligadas | só etapa |
 | `prepasseCartoes`, `prepasseCopasT3`, `recorteFloraTela`, `nitidezFinal` | ligadas | só etapa |
 | `floraIndexadaTela` | ligada | medir com `tools/captura/id_triangulos.mjs` |
-| `copaVentoNoVertice`, `campoVentoArvores`, `copaSombraCincoAmostras`, `sombraJunco` | ligadas | só medição: a etapa as desliga |
+| `copaVentoNoVertice`, `campoVentoArvores`, `copaSombraCincoAmostras`, `copaSombraCincoEmTudo`, `sombraJunco` | ligadas | só medição: a etapa as desliga |
