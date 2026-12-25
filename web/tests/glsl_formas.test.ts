@@ -4,7 +4,7 @@ import superficieJson from '../../dados/superficie.json';
 import { GLSL_ESTILO_CHAO, uniformsEstiloChao } from '../src/estilo_chao';
 import { criarSistemaGrama, materialFaixaJunco } from '../src/grama_view';
 import { materialDasFormas, pontoDaCabeca } from '../src/microfauna_view';
-import { LAMA_BEIRA_GLSL, cascaPodeAparecer, criarMaterialRelevo } from '../src/relevo_view';
+import { LAMA_BEIRA_GLSL, cascaPodeAparecer, criarMaterialRelevo, criarRelevo, lamaDaBeiraNaFrente, tetoDaLamaDaBeira } from '../src/relevo_view';
 import { TOQUES_BOIA } from '../src/sim/boia_rastro';
 import { GLSL_CURVA, curvarPonto } from '../src/sim/curva_arvore';
 import { pontosBeira, pontosDaBeira } from '../src/sim/grama_caixas';
@@ -14,6 +14,8 @@ import { codificaPar, planoDoPar, quadrosDoJunco, type CartaoBeira } from '../sr
 import { lamaDaBeira } from '../src/sim/pegadas';
 import { cobreLama, type VolumeCfg } from '../src/sim/relevo';
 import { materiaisDaGrama } from './apoio/grama';
+import { geometriaTerrenoRelevo } from '../src/terreno_relevo_view';
+import { gerarChunkRelevo } from '../src/sim/mapa/relevo_chunk';
 import { compilar } from './apoio/shader';
 import { Glsl, conferir, grade, trecho } from './apoio/glsl';
 
@@ -67,6 +69,80 @@ describe('a lama e a casca do chão', () => {
       }
     }
     expect(vistos.size).toBe(2);
+  });
+});
+
+describe('DS18: a casca sem neve nem chuva só desenha a lama da beira', () => {
+  const g = new Glsl(LAMA_BEIRA_GLSL), RUIDOS = [0, 0.5, 1];
+  /** A maior lama do GLSL no ponto, com o micro-relevo e os dois ruídos nos extremos. */
+  const maior = (beira: number, altura: number, causa: number, micro: number): number => {
+    let m = 0;
+    for (const sobe of beira < 0.001 || beira >= 1.6 ? [0] : [-micro, 0, micro]) for (const anda of sobe ? [-0.1, 0, 0.2] : [0]) for (const mancha of RUIDOS) for (const borda of [-0.5, 0, 0.5])
+      m = Math.max(m, g.funcao<number>('relevoLamaBeira')(beira + anda, altura + sobe, causa, mancha, borda));
+    return m;
+  };
+
+  it('o teto nunca fica abaixo da lama do shader, e é zero longe da água', () => {
+    let positivos = 0;
+    for (const [beira, altura, causa, micro] of grade([0, 0.0005, 0.01, 0.5, 0.95, 1.05, 1.19, 1.3, 1.6, 2], [-0.1, 0, 0.1, 0.2, 0.25, 0.3], [0, 0.03, 0.2, 0.4, 0.7, 1], [0, 0.05])) {
+      const lama = maior(beira, altura, causa, micro), teto = tetoDaLamaDaBeira(beira, beira, causa, altura, micro);
+      expect(lama, `beira ${beira}, altura ${altura}, causa ${causa}, micro ${micro}`).toBeLessThanOrEqual(teto + 1e-6);
+      if (lama > 0) positivos++;
+    }
+    expect(positivos).toBeGreaterThan(20);
+    expect(tetoDaLamaDaBeira(0, 0, 1, 0, 0)).toBe(0);
+    expect(tetoDaLamaDaBeira(1, 1, 1, 0.3, 0)).toBe(0);
+  });
+
+  it('chunks com água: os mesmos triângulos, os da lama na frente, e o resto não passa do limiar', () => {
+    const BORDA = superficieJson.visual.volume.lama_borda as [number, number];
+    let comCorte = 0;
+    for (const [cx, cz, semente] of [[9, -5, 42], [2, -9, 20261130]] as const) {
+      const geo = geometriaTerrenoRelevo(gerarChunkRelevo(cx, cz, semente));
+      const tri = (): string[] => {
+        const a = geo.index!.array, r: string[] = [];
+        for (let i = 0; i < a.length; i += 3) r.push(`${a[i]},${a[i + 1]},${a[i + 2]}`);
+        return r;
+      };
+      const antes = tri(), n = lamaDaBeiraNaFrente(geo, BORDA), depois = tri();
+      expect([...depois].sort()).toEqual([...antes].sort());
+      if (n > 0 && n < geo.index!.count) comCorte++;
+      const beira = geo.getAttribute('beiraAgua'), margem = geo.getAttribute('margemAgua'), viva = geo.getAttribute('beiraViva'), idx = geo.index!;
+      for (let i = n; i < idx.count; i += 61) {
+        const v = idx.getX(i);
+        expect(cobertura0(maior(beira.getX(v), margem.getX(v), margem.getY(v), viva.getZ(v)))).toBe(0);
+      }
+    }
+    expect(comCorte).toBeGreaterThan(0);
+  });
+
+  /** A cobertura da lama com o ruído da borda no extremo a favor dela. */
+  const cobertura0 = (lama: number): number => {
+    const [a, b] = superficieJson.visual.volume.lama_borda;
+    return THREE.MathUtils.smoothstep(lama, a - 0.2, b - 0.2);
+  };
+
+  it('a malha: seca desenha só a frente, molhada desenha tudo, e o chão, que divide a geometria, sempre tudo', () => {
+    const chao = { tSplat: { value: null } }, mat = criarMaterialRelevo(chao, superficieJson);
+    const fonte = new THREE.Mesh(geometriaTerrenoRelevo(gerarChunkRelevo(9, -5, 42)), new THREE.MeshLambertMaterial());
+    const { mesh } = criarRelevo(fonte, chao, superficieJson, undefined, mat), geo = mesh.geometry, total = geo.index!.count;
+    const noDesenho = (): number => {
+      mesh.onBeforeRender(null as never, null as never, null as never, null as never, null as never, null as never);
+      const n = Math.min(total, geo.drawRange.count);
+      mesh.onAfterRender(null as never, null as never, null as never, null as never, null as never, null as never);
+      expect(geo.drawRange.count).toBe(Infinity);
+      return n;
+    };
+    const subir = mat.userData.atualizarCasca as (t: Uint8Array) => void;
+    expect(noDesenho()).toBe(total);
+    subir(Uint8Array.of(0, 0, 0, 0));
+    expect(noDesenho()).toBeLessThan(total);
+    subir(Uint8Array.of(0, 255, 0, 0));
+    expect(noDesenho()).toBe(total);
+    subir(Uint8Array.of(0, 0, 0, 0));
+    expect(noDesenho()).toBeLessThan(total);
+    subir(Uint8Array.of(255, 0, 0, 0));
+    expect(noDesenho()).toBe(total);
   });
 });
 

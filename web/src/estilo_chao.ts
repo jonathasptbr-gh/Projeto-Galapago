@@ -48,7 +48,10 @@ float estiloQuente(vec2 xz) {
 // Clareira de terra (0–1).
 float estiloTerra(vec2 xz) {
   vec2 p = xz * uChaoTerraEscala + vec2(31.7, 12.3);
-  float n = estiloRuido(p) * 0.7 + estiloRuido(p * 2.7 + 3.3) * 0.3;
+  float n = estiloRuido(p) * 0.7;
+  // O segundo ruído soma no máximo 0,3: abaixo disto a clareira é zero sem ele.
+  if (n + 0.3 <= uChaoTerraLimiar) return 0.0;
+  n += estiloRuido(p * 2.7 + 3.3) * 0.3;
   return smoothstep(uChaoTerraLimiar, uChaoTerraLimiar + 0.12, n);
 }
 // Tinta multiplicativa da mancha.
