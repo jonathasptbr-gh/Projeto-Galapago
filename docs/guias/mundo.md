@@ -139,7 +139,7 @@ A janela de 5×5 chunks anda quando o corpo chega a `MARGEM_JANELA` células da 
 4. Depois disso, troca forçada, com os chunks que faltam pelo último recurso; sem os dados, ou sem Worker, o preparo síncrono, que trava o quadro.
 
 **Conferir:** `?debug=1` e os logs `GALAPAGO_JANELA`, `GALAPAGO_TAREFA`, `GALAPAGO_SOCORRO` e `GALAPAGO_ESPERA_BORDA`. O registro traz esperas da borda e trocas síncronas.
-**Corrida sem desenho:** `GALAPAGO_CORRIDA=1 tools/bench.sh bench/corrida_cpu.test.ts` anda com a cena e a fila de verdade, em Node, com um Worker de latência fixa. Dá CPU por fase e por trabalho, adiamentos e os chunks que a tela mostraria sem montar. No jogo inteiro, em `web/`, depois do build: `node bench/troca_janela.mjs 35 leste42`. `GALAPAGO_OTIM_OFF=chave,…` compara com chaves de `OTIM` desligadas.
+**Corrida sem desenho:** `GALAPAGO_CORRIDA=1 tools/bench.sh bench/corrida_cpu.test.ts` anda com a cena e a fila de verdade, em Node, com Worker de latência fixa: CPU por fase, adiamentos e chunks sem montar na tela. No jogo inteiro, em `web/`, após o build: `node bench/troca_janela.mjs 35 leste42`. `GALAPAGO_OTIM_OFF=chave,…` compara com chaves de `OTIM` desligadas.
 
 **Armadilhas:**
 
