@@ -154,8 +154,10 @@ test('MAPA DE TESTES: roteiro curto, volta ao save intacto e repetível', async 
 
   await test.step('duas rodadas: as mesmas posições, climas e horas', async () => {
     const b = await rodar();
-    const roteiro = (r) => r.mapa_testes.medidas.map((x) => [x.estacao, x.pos, x.cena.clima, Math.round(x.cena.hora * 10)]);
+    const roteiro = (r) => r.mapa_testes.medidas.map((x) => [x.estacao, x.pos, x.cena.clima]);
     expect(roteiro(b.volta.r)).toEqual(roteiro(a.volta.r));
+    // O relógio anda enquanto a cena se apronta, e a volta ao mesmo mundo é mais rápida que a primeira ida.
+    b.volta.r.mapa_testes.medidas.forEach((x, i) => expect(Math.abs(x.cena.hora - a.volta.r.mapa_testes.medidas[i].cena.hora)).toBeLessThan(0.1));
     expect(b.volta.ls).toEqual(b.ensaio.ls);
     expect(Math.hypot(b.depois.x - antes.x, b.depois.z - antes.z)).toBeLessThan(0.5);
   });

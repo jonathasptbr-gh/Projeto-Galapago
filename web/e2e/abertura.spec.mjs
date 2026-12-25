@@ -61,3 +61,43 @@ test('abertura: recusa fora da faixa, entra pela semente digitada, lembra e volt
 
   expect(errors).toEqual([]);
 });
+
+// DS21: a janela da abertura fica guardada no aparelho; quem volta ao mesmo lugar não espera o Worker.
+test('abertura: a volta ao mesmo mundo lê a janela guardada, com a mesma cena', async ({ page }) => {
+  const errors = [], boots = [];
+  page.on('pageerror', (error) => errors.push(`pageerror: ${error.stack ?? error.message}`));
+  await semDesenho(page);
+  await page.addInitScript(() => {
+    window.__boot = {};
+    const log = console.log;
+    console.log = (...a) => { if (a[0] === 'GALAPAGO_BOOT') Object.assign(window.__boot, a[1]); log(...a); };
+  });
+  for (let visita = 0; visita < 2; visita++) {
+    await page.goto('/?semente=7&debug=1', { waitUntil: 'domcontentloaded' });
+    await page.waitForFunction(() => 'bootMs' in window.__boot || document.querySelector('#loading.err'), null, { timeout: 180_000 });
+    await expect(page.locator('#loading')).not.toHaveClass(/err/);
+    boots.push(await page.evaluate(() => {
+      // Tudo o que os 25 chunks mandam à GPU: atributos, índices e instâncias.
+      let h = 2166136261, malhas = 0;
+      const somar = (v) => {
+        if (!v) return;
+        const b = new Uint8Array(v.buffer, v.byteOffset, v.byteLength);
+        for (let i = 0; i < b.length; i++) h = Math.imul(h ^ b[i], 16777619);
+      };
+      window.__GALAPAGO__.cenaJanela.grupoChunks.traverse((o) => {
+        if (!o.isMesh) return;
+        malhas++;
+        for (const nome of Object.keys(o.geometry.attributes).sort()) somar(o.geometry.attributes[nome].array ?? o.geometry.attributes[nome].data?.array);
+        somar(o.geometry.index?.array);
+        somar(o.instanceMatrix?.array);
+      });
+      return { hash: h, malhas, workerMs: window.__boot.workerMs };
+    }));
+  }
+  expect(boots[0].workerMs).toBeGreaterThan(0);
+  expect(boots[1].workerMs).toBe(0);
+  expect(boots[1].malhas).toBe(boots[0].malhas);
+  expect(boots[1].malhas).toBeGreaterThan(50);
+  expect(boots[1].hash).toBe(boots[0].hash);
+  expect(errors).toEqual([]);
+});
