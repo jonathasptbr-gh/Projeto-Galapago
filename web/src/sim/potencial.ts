@@ -127,8 +127,8 @@ export function cargaPlena(cargas: readonly (number | null | undefined)[]): numb
   const v = cargas.filter((x): x is number => !!x).sort((a, b) => a - b);
   return v.length ? v[v.length < 3 ? 0 : 1] : null;
 }
-/** O relógio de uma medida, de 0 a 1 do pleno. */
-export const relogioDe = (carga: number | null | undefined, plena: number | null): number | null => (carga && plena ? Math.min(1, plena / carga) : null);
+/** O relógio de uma medida, em partes do pleno; passa de 1 na que pegou o relógio mais alto que ele, para todas ficarem na mesma régua. */
+export const relogioDe = (carga: number | null | undefined, plena: number | null): number | null => (carga && plena ? plena / carga : null);
 
 export interface NoRelogioPleno {
   gpu_ms: number;
@@ -140,6 +140,6 @@ export interface NoRelogioPleno {
 export function noRelogioPleno(p: Potencial, relogio: number | null): NoRelogioPleno | null {
   if (relogio === null || p.gpu_ms === null) return null;
   const gpu = p.gpu_ms * relogio, medido = 1000 / Math.max(p.cpu_ms, gpu, 1e-3);
-  // A tela caiu sem a medida saber por quê: o relógio também não explica.
-  return { gpu_ms: r1(gpu), fps: r1(p.contradiz === 'caiu' ? p.fps : Math.max(p.fps, medido)), medido_fps: r1(medido) };
+  // A tela caiu sem a medida saber por quê: o relógio também não explica. O piso só vale onde a tela o pôs.
+  return { gpu_ms: r1(gpu), fps: r1(p.contradiz === 'caiu' ? p.fps : p.fps > p.medido_fps ? Math.max(p.fps, medido) : medido), medido_fps: r1(medido) };
 }
