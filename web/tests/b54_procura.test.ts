@@ -2,12 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { ESPERA_MS, ProcuraLugar, TENTATIVAS } from '../src/procura_lugar';
 import type { PontoXZ } from '../src/sim/saida_a_pe';
 
-interface Lugar extends PontoXZ { ruim?: boolean; mudo?: boolean; quebra?: boolean }
+interface Lugar extends PontoXZ { ruim?: boolean; mudo?: boolean; quebra?: boolean; semFim?: boolean }
 
 /** Um mundo de mentira: `lugares` na ordem em que a regra os dá; a janela chega `atraso` conferências depois de ela ser posta. */
 function jogo(lugares: Lugar[], atraso = 3) {
   const fila: { f: () => void; em: number }[] = [], postos: PontoXZ[] = [], vezes: number[] = [];
-  let ela: PontoXZ = { x: 0, z: 0 }, falta = 0, relogio = 0, coberta = false, ensaiosCedo = 0;
+  let ela: PontoXZ = { x: 0, z: 0 }, falta = 0, relogio = 0, coberta = false, ensaiosCedo = 0, trocas = 0;
   const p = new ProcuraLugar<string, Lugar>({
     onde: () => ela,
     por: (q) => { ela = q; falta = atraso; postos.push(q); },
@@ -16,11 +16,13 @@ function jogo(lugares: Lugar[], atraso = 3) {
       const l = lugares.find((q) => vistos.every((v) => Math.abs(v.x - q.x) >= 60)) ?? null;
       return l?.mudo ? new Promise<never>(() => {}) : l;
     },
+    semResposta: () => { trocas++; },
     pronta: () => falta-- <= 0,
     *ponto(l) {
       if (falta > 0) ensaiosCedo++;
       yield;
       if (l.quebra) throw new Error('de propósito');
+      while (l.semFim) { relogio += 100; yield; }
       return l.ruim ? null : { x: l.x + 1, z: l.z };
     },
     chegou: (_, q) => `A ${q.x} M`,
@@ -31,7 +33,7 @@ function jogo(lugares: Lugar[], atraso = 3) {
   const b = { textContent: 'MATA' as string | null };
   const respirar = async (): Promise<void> => { for (let i = 0; i < 8; i++) await Promise.resolve(); };
   return {
-    p, b, postos, vezes, ela: () => ela, coberta: () => coberta, ensaiosCedo: () => ensaiosCedo, respirar,
+    p, b, postos, vezes, ela: () => ela, coberta: () => coberta, ensaiosCedo: () => ensaiosCedo, trocas: () => trocas, respirar,
     tocar: () => p.tocar(b, 'MATA', 'mata'),
     async rodar() {
       for (await respirar(); fila.length; await respirar()) {
@@ -101,6 +103,15 @@ describe('TL1 — a ida do TELEPORTE', () => {
     expect(j.ela()).toEqual({ x: 0, z: 0 });
     expect(j.b.textContent).toBe('MATA: NÃO ACHEI, TOQUE DE NOVO');
     expect(j.coberta()).toBe(false);
+    expect(j.trocas(), 'só o Worker calado se troca').toBe('mudo' in defeito ? 1 : 0);
+  });
+
+  it('o lugar em que o ensaio não acaba dá a vez a outro', async () => {
+    const j = jogo([{ x: 100, z: 0, semFim: true }, { x: 200, z: 0 }]);
+    j.tocar();
+    await j.rodar();
+    expect(j.ela().x).toBe(201);
+    expect(j.trocas()).toBe(0);
   });
 
   it('interrompida, a ida acaba onde está; o toque durante a ida não faz nada', async () => {

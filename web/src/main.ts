@@ -2590,6 +2590,7 @@ const procuraLugar = new ProcuraLugar<BiomaDoTeleporte, LugarDoBioma>({
     if (bioma === 'montanha') await planoNoWorker;
     return mapaJanela ? pedirLugar({ lugarDe: mapaJanela.semente, bioma, de, vistos, vez }) : null;
   },
+  semResposta: () => trocarWorkerDeLugar(),
   pronta: janelaPronta,
   *ponto(l) {
     if (!mundo || !corpo || !mapaJanela) return null;
@@ -3219,6 +3220,15 @@ let formasProntas: MensagemFormas | null = null;
 /** O Worker dos lugares do TELEPORTE, do primeiro toque em diante (guarda os rios e o relevo que já leu), e os pedidos sem resposta, na ordem. */
 let workerDeLugar: Worker | null = null;
 let lugaresPedidos: { pedido: PedidoLugar; ok: (l: LugarDoBioma | null) => void }[] = [];
+/** O Worker que não responde sai; o próximo pedido abre outro, e os que ficaram sem resposta acabam sem lugar. */
+function trocarWorkerDeLugar(): void {
+  if (workerDeLugar) {
+    workerDeLugar.terminate();
+    workersDoPreparo.delete(workerDeLugar);
+    workerDeLugar = null;
+  }
+  for (const p of lugaresPedidos.splice(0)) p.ok(null);
+}
 /** Pede ao Worker o próximo lugar do bioma (na thread principal travaria o jogo por segundos). */
 function pedirLugar(pedido: PedidoLugar): Promise<LugarDoBioma | null> {
   return new Promise((ok) => {
@@ -4937,7 +4947,12 @@ function iniciarSistemas(copas?: CopaParticula[]): void {
   salvarVidaAgora = ligarSalvarVida({
     sobrevivencia,
     relogioS: () => tempo?.segundos ?? null,
-    posicao: () => (procuraLugar.emCurso() ? salvaAntesDaIda : posicaoParaSalvar()),
+    posicao: () => {
+      const p = posicaoParaSalvar();
+      if (procuraLugar.emCurso()) return salvaAntesDaIda;
+      // Na volta de uma ida sem lugar, a janela ainda é a do candidato, e o ponto não caberia nela ao abrir.
+      return p && mapaJanela && !posicaoNaJanela(p, p.semente, [p.origemX, p.origemZ], mapaJanela.largura, mapaJanela.altura) ? salvaAntesDaIda ?? p : p;
+    },
     urlNova: () => urlDoRecomeco(location.href),
 
     perdeuPosse: () => donoDoSave.perdeu(),

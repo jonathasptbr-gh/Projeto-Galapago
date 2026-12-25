@@ -14,6 +14,8 @@ const CONFERE_MS = 100;
 export const ESPERA_MS = 60_000;
 /** Quanto (ms) de cada vez o ensaio do ponto usa: mais que um quadro, porque a tela de espera cobre o jogo e, com quadros lentos, a fatia curta o arrastaria. */
 const FATIA_MS = 40;
+/** Quanta conta (ms), somadas as fatias, um lugar pode levar: o apertado que não se decide dá a vez a outro. */
+const ENSAIO_MS = 10_000;
 /** Quantos lugares já visitados de cada bioma se guardam. */
 const LEMBRA = 40;
 
@@ -22,6 +24,8 @@ export interface MeiosDaBusca<B, L extends PontoXZ> {
   por: (p: PontoXZ) => void;
   /** O próximo candidato do bioma, longe dos `vistos`. */
   candidato: (bioma: B, de: PontoXZ, vistos: readonly PontoXZ[], vez: number) => Promise<L | null>;
+  /** O pedido de candidato passou do prazo: quem responde deve ser trocado. */
+  semResposta: () => void;
   /** A janela em volta dela já chegou, com tudo o que há nela? */
   pronta: () => boolean;
   /** O ponto exato do lugar, cedendo a vez a cada pedaço da conta. */
@@ -85,7 +89,11 @@ export class ProcuraLugar<B, L extends PontoXZ> {
     const pedir = (): Promise<L | null> => this.m.candidato(busca.bioma, busca.de, v.vistos, vez).catch(() => null);
     // O Worker pode morrer calado: sem resposta no prazo, ela volta.
     let respondeu = false;
-    this.m.depois(() => { if (!respondeu && this.busca === busca) this.desistir(busca); }, ESPERA_MS);
+    this.m.depois(() => {
+      if (respondeu || this.busca !== busca) return;
+      this.desistir(busca);
+      this.m.semResposta();
+    }, ESPERA_MS);
     let l = await pedir();
     // Já viu todos: começa outra volta.
     if (!l && v.vistos.length && this.busca === busca) {
@@ -111,8 +119,8 @@ export class ProcuraLugar<B, L extends PontoXZ> {
     }, CONFERE_MS);
   }
 
-  private ensaiar(busca: Busca<B>, l: L, v: { vistos: PontoXZ[]; vez: number }, conta: Generator<void, PontoXZ | null>): void {
-    const fim = this.m.agora() + FATIA_MS;
+  private ensaiar(busca: Busca<B>, l: L, v: { vistos: PontoXZ[]; vez: number }, conta: Generator<void, PontoXZ | null>, gasto = 0): void {
+    const inicio = this.m.agora(), fim = inicio + FATIA_MS;
     let r: IteratorResult<void, PontoXZ | null>;
     try {
       r = conta.next();
@@ -122,15 +130,17 @@ export class ProcuraLugar<B, L extends PontoXZ> {
       console.error('TELEPORTE: ensaio', e);
       return this.desistir(busca);
     }
-    if (!r.done) {
-      this.m.depois(() => { if (this.busca === busca) this.ensaiar(busca, l, v, conta); }, 0);
+    const total = gasto + this.m.agora() - inicio;
+    if (!r.done && total < ENSAIO_MS) {
+      this.m.depois(() => { if (this.busca === busca) this.ensaiar(busca, l, v, conta, total); }, 0);
       return;
     }
-    v.vistos.push(r.value ?? { x: l.x, z: l.z });
+    const ponto = r.done ? r.value : null;
+    v.vistos.push(ponto ?? { x: l.x, z: l.z });
     if (v.vistos.length > LEMBRA) v.vistos.shift();
-    if (!r.value) return void this.tentar(busca);
+    if (!ponto) return void this.tentar(busca);
     v.vez++;
-    this.m.por(r.value);
-    this.acabar(busca, this.m.chegou(l, r.value));
+    this.m.por(ponto);
+    this.acabar(busca, this.m.chegou(l, ponto));
   }
 }
