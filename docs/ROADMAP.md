@@ -5,11 +5,11 @@ Lista única do que fazer, só com o vivo; é a tela do operador. O método est�
 ## Agora
 
 - **Prioridade (operador, 24/12):** **só desempenho**, com exclusividade: a fila OT, até 6 sessões ao mesmo tempo se preciso. Os biomas e a ambientação já satisfazem: ali, só ajuste pontual.
-- **Primeira linha de chegada (operador, 25/12):** 60 de FPS potencial em todos os lugares do MAPA DE TESTES; depois a meta de folga, 90 e 75. **Objetivo final:** 60 reais o tempo todo, sem travada, e uns 100 de potencial em todos os lugares. **Medido:** 60 reais, menos no alto da montanha (54,6).
-- **Espera a rodada do MAPA DE TESTES:** riscos da água por textura, espelho de plantas, passe final e sombra do alto (lá, o sol a refaz em quase metade dos quadros, e há quadros perdidos).
-- **Em andamento:** cachoeira a prumo (R48), etapa 1 de 3, por decisão do operador, ao lado do desempenho: versão B, com C nos lugares apertados. **2ª leva da OT, a seguir:** o resto da TV1.
-- **Depois do desempenho:** água da montanha (R47 e R48, por imagens, em etapas), escalada (ES1), B99 com LC5b, R46 e FC1.
-- **E então, nesta ordem (operador):** barrancos com volume (RT8b), LC6, LC7, LC9 e LC12, LC17, LC13 a LC16, AC11b e AC9b.
+- **Primeira linha de chegada (operador, 25/12):** 60 de FPS potencial em todos os lugares do MAPA DE TESTES; depois a meta de folga, 90 e 75. **Objetivo final:** 60 reais o tempo todo, sem travada, e uns 100 de potencial em todos os lugares.
+- **Medido:** 60 reais nos 13 lugares do MAPA DE TESTES, sem quadro perdido parado; o pior no relógio cheio é a mata no outono, 70,5 de potencial.
+- **Em andamento:** cachoeira a prumo (R48), etapa 1 de 3, por decisão do operador: versão B, com C nos lugares apertados; DS33, sombra e processador do desenho mais leves, mais os engasgos da corrida (8 em 13 trocas, eram 2).
+- **A seguir:** espelho de plantas no jogo (operador, 25/12), quando a etapa 1 da cachoeira publicar (as duas mexem na água); saem juntos o passe do raio e a cópia da profundidade só do reflexo, `agua-riscos-textura` (descartada: ganho só na margem) e `agua-sem-riscos`. Depois, o resto da TV1.
+- **Depois do desempenho:** água da montanha (R47 e R48, por imagens, em etapas), escalada (ES1), B99 com LC5b, R46 e FC1. **E então, nesta ordem (operador):** barrancos com volume (RT8b), LC6, LC7, LC9 e LC12, LC17, LC13 a LC16, AC11b e AC9b.
 - **Varredura de prova**, uma vez, por volta de 2027-01-22, até US$ 50: as áreas que mais mudaram, revisadas por inteiro, com quem tente derrubar cada achado. Limpo: bem menos que 3 achados por mil linhas e nenhum tipo que o gate barra. Erro repetido: trocar a regra que falhou, não somar outra.
 - A gerência mantém **2 ou 3 sessões de trabalho** ao mesmo tempo, **até 6 na fase de desempenho**, em áreas separadas, no modelo mais leve que dê conta, e fecha as decisões antes de abrir (operador). Publicação em conjunto, uma ou duas por dia; conserto urgente sai na hora.
 
@@ -17,8 +17,7 @@ Lista única do que fazer, só com o vivo; é a tela do operador. O método est�
 
 1. **Cortes sem mudar a imagem: liberados todos** (operador, 24/12), sem perguntar um a um, com antes e depois que o prove. Segue com ele o que muda a imagem.
 2. **Bocas do relevo no Worker:** mandar as bocas junto com os pesos, como as bacias. Pico de 57 ms a frio ao entrar na água em célula nova, 1 quadro em 161 s. Em espera.
-3. **Reflexo de plantas na água:** o visual agrada, e a versão eficiente está pronta, só no TESTE DE GPU; o operador decide depois de medir no celular.
-4. **Núcleo e narrativa:** onde a premissa nova bate com decisões antigas, sem pressa (só trava o músculo): em que fase entra o elemento, velhice como clímax e corpo robô no final ([núcleo](conceito/nucleo.md#perguntas-abertas), [narrativa](conceito/narrativa.md#perguntas-abertas)).
+3. **Núcleo e narrativa:** onde a premissa nova bate com decisões antigas, sem pressa (só trava o músculo): em que fase entra o elemento, velhice como clímax e corpo robô no final ([núcleo](conceito/nucleo.md#perguntas-abertas), [narrativa](conceito/narrativa.md#perguntas-abertas)).
 
 ## Bugs
 
