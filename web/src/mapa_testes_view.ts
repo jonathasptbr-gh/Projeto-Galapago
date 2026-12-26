@@ -46,7 +46,6 @@ import {
   type AntesDoQuadro,
   ColetasPorQuadro,
   type DetalheDoEngasgo,
-  ENGASGO_MS,
   type PerdidosDaEstacao,
   type QuadroCorrida,
   type ResumoMapa,
@@ -54,6 +53,7 @@ import {
 } from './sim/mapa_testes';
 import { QUADROS_DA_CPU, type MedidaCpu, type ResultadoCpu } from './medida_cpu';
 import { AquecedorGpu, META_COMUM, META_PIOR, cargaDe, cargaPlena, corDaMeta, escolherRajadas, estaCheio, fracaoRefeita, gpuNaFracao, potencialDe, r2, relogioDe, type AmostraRajada, type RajadaComCarga, type PassesDeSombra, type Potencial } from './sim/potencial';
+import type { Ritmo } from './sim/ritmo_quadros';
 import { INTERCALADO_PADRAO, type OpcoesTesteGpu } from './teste_gpu';
 import type { TesteGpuJogo } from './teste_gpu_jogo';
 import type { VigiaGl } from './gl_medido';
@@ -210,6 +210,10 @@ export interface ContextoMapa {
   sombra(): PassesDeSombra;
   /** Liga ou desliga a amostra da GPU em todo quadro; devolve a do último: a rajada, o tempo do desenho sozinho e a carga fixa (ms). */
   amostrarGpu(liga: boolean): Readonly<AmostraRajada> & { readonly um: number; readonly carga: number };
+  /** O ritmo do LIMITE DE QUADROS em que se joga. */
+  ritmo(): Ritmo;
+  /** A maior taxa da tela que o limite de 30 viu (Hz); `null` em 60, onde ela é a do melhor lugar. */
+  telaHz(): number | null;
   /** Manda correr pelos pontos. */
   correr(pontos: [number, number][]): void;
   pular(): void;
@@ -275,7 +279,7 @@ const CARGAS_DO_TESTE = 8;
 /** O teto e os blocos do TESTE DE GPU numa estação. */
 export const opcoesDaGpu = (p: Pick<Extract<PassoMapa, { tipo: 'gpu' }>, 'teto_s' | 'blocos'>): Partial<OpcoesTesteGpu> =>
   ({ tetoMs: p.teto_s * 1000, cargas: CARGAS_DO_TESTE, intercalado: { ...INTERCALADO_PADRAO, blocos: p.blocos ?? INTERCALADO_PADRAO.blocos } });
-/** Quadros da corrida guardados com detalhe: onde tudo passa de `ENGASGO_MS`, só os primeiros. */
+/** Quadros da corrida guardados com detalhe: onde todos se perdem, só os primeiros. */
 const DETALHES_MAX = 400;
 /** A corrida acaba a esta distância do último ponto (m). */
 const CHEGOU_M = 2;
@@ -333,7 +337,7 @@ export class MapaTestes {
   private correndo = false;
   private quadros: QuadroCorrida[] = [];
   private trocas: number[] = [];
-  /** O que se sabe dos quadros da corrida acima de `ENGASGO_MS`, pelo índice. */
+  /** O que se sabe dos quadros perdidos da corrida, pelo índice. */
   private detalhes = new Map<number, DetalheDoEngasgo>();
   private vigia: VigiaGl | null = null;
   private coletas = new ColetasPorQuadro({ todas: 0, grandes: 0 });
@@ -375,6 +379,11 @@ export class MapaTestes {
 
   get terminou(): boolean {
     return this.acabou;
+  }
+
+  /** Fora do jogo normal (a rajada, a CPU no quadro parado e o TESTE DE GPU), o LIMITE DE QUADROS não vale. */
+  get semLimite(): boolean {
+    return this.amostras !== null || this.esquentou;
   }
 
   get passoAtual(): number {
@@ -482,7 +491,7 @@ export class MapaTestes {
     // A CPU antes, como em `fecharCargas`.
     this.cargaCpuJogo = [noJogo ? r2(this.ctx.cargaCpu.amostra()) : null, null];
     this.cargaJogo = [noJogo ? this.ctx.testeGpu.carga.relance() : null, null];
-    this.perdidos = new Perdidos();
+    this.perdidos = new Perdidos(this.ctx.ritmo());
     this.ms = [];
     this.gpu = [];
     this.cpu = [];
@@ -580,7 +589,7 @@ export class MapaTestes {
       perdidos: quadro && this.perdidos.resultado(),
       carga_jogo_ms: this.cargaJogo,
       carga_cpu_jogo_ms: this.cargaCpuJogo,
-      potencial: potencialDe(this.cpu, gpu.serie, quadro),
+      potencial: potencialDe(this.cpu, gpu.serie, quadro, this.ctx.ritmo()),
       gpu: resumirMapa(this.gpu),
       sombra_refeita: this.fracaoDaSombra(),
       redesenho_ms: gpu.redesenho_ms === null ? null : r1(gpu.redesenho_ms),
@@ -624,7 +633,7 @@ export class MapaTestes {
     }
     const atraso_ms = Math.max(0, performance.now() - agora), gl = this.vigia!.quadro(), coletas = this.coletas.quadro(this.ctx.coletas()), anterior = this.detalhes.get(this.quadros.length - 1);
     if (anterior) anterior.coletas_depois = coletas;
-    if (intervalo > ENGASGO_MS && this.detalhes.size < DETALHES_MAX) {
+    if (intervalo > this.ctx.ritmo().perdidoMs && this.detalhes.size < DETALHES_MAX) {
       this.detalhes.set(this.quadros.length, {
         fases: this.ctx.fases(), ...this.ctx.envios(), gl_ms: gl.ms, longas: gl.longas, vao: gl.vao, depois_gl_ms: gl.depois_ms, desenho: this.ctx.cpu.etapasDoDesenho(),
         coletas, antes: this.antes, ...this.ctx.montagem(),
@@ -653,12 +662,12 @@ export class MapaTestes {
       rotulo: c.rotulo, s: r1(s), distancia_m: r1(this.distancia), chegou: falta < CHEGOU_M, falta_m: r1(falta),
       aviso: this.semPronto ? 'a cena não terminou de carregar' : falta < CHEGOU_M ? null : `parou a ${Math.round(falta)} m do fim`, custo: this.custoMax,
       quadro,
-      potencial: potencialDe(this.quadros.map((q) => q.trabalho_ms), [], quadro),
+      potencial: potencialDe(this.quadros.map((q) => q.trabalho_ms), [], quadro, this.ctx.ritmo()),
       sombra_refeita: this.fracaoDaSombra(),
       carga_jogo_ms: this.cargaJogo,
       carga_cpu_jogo_ms: this.cargaCpuJogo,
       coletas: this.coletas.resumo(),
-      ...engasgosDaCorrida(this.quadros, this.trocas, this.detalhes),
+      ...engasgosDaCorrida(this.quadros, this.trocas, this.detalhes, this.ctx.ritmo()),
     };
     this.entrar(this.i + 1, agora);
   }
@@ -825,7 +834,7 @@ export class MapaTestes {
     }));
     if (this.bateria) this.energia.nivel_fim = this.bateria.level;
     const ritmos = visitas.flatMap((m) => (m.quadro ? [m.quadro.p50_ms] : []));
-    if (ritmos.length) this.energia.tela_hz = Math.round(1000 / Math.max(1e-3, Math.min(...ritmos)));
+    if (ritmos.length) this.energia.tela_hz = this.ctx.telaHz() ?? Math.round(1000 / Math.max(1e-3, Math.min(...ritmos)));
     return {
       mapa_testes: {
         formato: this.cfg.formato,

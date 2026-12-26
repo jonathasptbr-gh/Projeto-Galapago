@@ -9,10 +9,9 @@
  * e sobra quanto custa cada quadro a mais com ela ocupada.
  */
 import { percentilOrdenado } from './estatistica';
+import { RITMOS, type Ritmo } from './ritmo_quadros';
 import { clamp01 } from './rng';
 
-/** O quadro de 60 fps (ms). */
-const QUADRO_MS = 1000 / 60;
 /** A meta (AGENTS.md, Meta de folga): no jogo comum e nos piores lugares; abaixo de `VERMELHO` nem os 60 têm folga. */
 export const META_COMUM = 90;
 export const META_PIOR = 75;
@@ -48,8 +47,6 @@ export function gpuNaFracao(amostras: readonly AmostraRajada[], fracao: number |
 
 /** O que a tela mostrou no mesmo lugar (ms entre quadros). */
 export interface NaTela { media_ms: number; p95_ms: number }
-/** 95% dos quadros até aqui (ms): segurou os 60, e um engasgo solto não muda isso. Acima, e com a média abaixo de `CAIU` FPS: caiu. */
-const SEGUROU_MS = 1.05 * QUADRO_MS, CAIU = 57;
 /** Medida até 10% abaixo da tela ainda concorda com ela. */
 const CONCORDA = 0.9;
 
@@ -67,38 +64,38 @@ export interface Potencial {
   /** FPS potencial mediano e o dos piores momentos (p95 dos quadros da CPU e das rajadas da GPU). */
   fps: number;
   fps_5pc: number;
-  /** Quanto do quadro de 60 fps sobra (%); negativo, não cabe. */
+  /** Quanto do quadro do ritmo sobra (%); negativo, não cabe. */
   folga_pct: number;
   /** O FPS potencial como medido, antes de `fps` ser posto de acordo com a tela. */
   medido_fps: number;
-  /** A medida contradisse a tela: ela segurou 60 (medida incerta), caiu de 60 com a medida acima, ou caiu menos do que a medida diz (`abaixo`); `null`: concordam. */
+  /** A medida contradisse a tela: ela segurou o ritmo (medida incerta), caiu dele com a medida acima, ou caiu menos do que a medida diz (`abaixo`); `null`: concordam. */
   contradiz: 'segurou' | 'caiu' | 'abaixo' | null;
 }
 
-/** A trava: o potencial nunca fica abaixo do que a tela mostrou, nem acima de 60 onde ela caiu. */
-export function deAcordoComATela(medido: number, tela: NaTela | null): { fps: number; contradiz: Potencial['contradiz'] } {
+/** A trava: o potencial nunca fica abaixo do que a tela mostrou, nem acima do ritmo (LIMITE DE QUADROS) onde ela caiu dele. */
+export function deAcordoComATela(medido: number, tela: NaTela | null, ritmo: Ritmo = RITMOS[60]): { fps: number; contradiz: Potencial['contradiz'] } {
   if (!tela) return { fps: medido, contradiz: null };
-  const real = 1000 / Math.max(tela.media_ms, 1e-3), segurou = tela.p95_ms <= SEGUROU_MS;
-  const piso = segurou ? Math.max(60, real) : real;
+  const real = 1000 / Math.max(tela.media_ms, 1e-3), segurou = tela.p95_ms <= ritmo.seguraMs;
+  const piso = segurou ? Math.max(ritmo.fps, real) : real;
   if (medido < piso) return { fps: piso, contradiz: medido >= CONCORDA * piso ? null : segurou ? 'segurou' : 'abaixo' };
-  return !segurou && real < CAIU && medido > 60 ? { fps: 60, contradiz: 'caiu' } : { fps: medido, contradiz: null };
+  return !segurou && real < ritmo.caiuFps && medido > ritmo.fps ? { fps: ritmo.fps, contradiz: 'caiu' } : { fps: medido, contradiz: null };
 }
 
 const r1 = (v: number): number => Math.round(v * 10) / 10;
 
 /** Das séries de ms por quadro (CPU de todos, GPU da amostra) e do que a tela mostrou; `null` sem nenhum quadro. */
-export function potencialDe(cpu: readonly number[], gpu: readonly number[], tela: NaTela | null = null): Potencial | null {
+export function potencialDe(cpu: readonly number[], gpu: readonly number[], tela: NaTela | null = null, ritmo: Ritmo = RITMOS[60]): Potencial | null {
   if (!cpu.length) return null;
   // A rajada que saiu mais curta que o desenho sozinho não mediu nada.
   if (gpu.length && percentilOrdenado([...gpu].sort((a, b) => a - b), 50) <= 0) gpu = [];
   const pc = (v: readonly number[], p: number): number | null => (v.length ? percentilOrdenado([...v].sort((a, b) => a - b), p) : null);
   const [c, c95, g, g95] = [pc(cpu, 50)!, pc(cpu, 95)!, pc(gpu, 50), pc(gpu, 95)], maior = Math.max(c, g ?? 0, 1e-3);
-  const medido = 1000 / maior, { fps, contradiz } = deAcordoComATela(medido, tela), piores = 1000 / Math.max(c95, g95 ?? 0, 1e-3);
+  const medido = 1000 / maior, { fps, contradiz } = deAcordoComATela(medido, tela, ritmo), piores = 1000 / Math.max(c95, g95 ?? 0, 1e-3);
   return {
     cpu_ms: r1(c), cpu_p95_ms: r1(c95), gpu_ms: g === null ? null : r1(g), gpu_p95_ms: g95 === null ? null : r1(g95),
     gargalo: (g ?? 0) > c ? 'GPU' : 'CPU',
     fps: r1(fps), fps_5pc: r1(Math.min(fps, tela ? Math.max(piores, 1000 / Math.max(tela.p95_ms, 1e-3)) : piores)),
-    folga_pct: r1(100 * (1 - 60 / fps)), medido_fps: r1(medido), contradiz,
+    folga_pct: r1(100 * (1 - ritmo.fps / fps)), medido_fps: r1(medido), contradiz,
   };
 }
 

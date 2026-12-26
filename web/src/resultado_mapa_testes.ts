@@ -45,9 +45,12 @@ function linhasDoReal({ lugares, aparelho }: FpsReal, energia: { carregando?: bo
   return s;
 }
 
+const limiteDe = (r: ResultadoMapa): number => (r.configuracao as { limite_quadros?: number } | undefined)?.limite_quadros ?? 60;
+
 export function linhasDoResultado(r: ResultadoMapa): SecaoResultado[] {
   if (r.fps_real) return linhasDoReal(r.fps_real as FpsReal, r.energia as { carregando?: boolean } | null);
   const lista = r.do_pior_ao_melhor as { estacao: string; rotulo: string; potencial: Potencial; cor: Cor; fps: number; fps_1pc: number; aviso: string | null; relogio?: number | null; relogio_cheio?: boolean | null; perdidos?: { perdidos: number; culpado: string | null } | null; corrigido?: NoRelogioPleno | null }[];
+  const limite = limiteDe(r);
   const nome = (id: string): string => lista.find((l) => l.estacao === id)?.rotulo ?? id;
   const caras = r.mais_caras as CustoMedido[], calor = r.calor as { frio: number; quente: number; queda_pct: number; incerto?: boolean; relogio?: [number, number] | null; corrigido?: [number, number] | null } | null;
   const c = r.corrida as (EngasgosCorrida & { s: number; aviso: string | null }) | null, energia = r.energia as { carregando?: boolean } | null;
@@ -56,8 +59,8 @@ export function linhasDoResultado(r: ResultadoMapa): SecaoResultado[] {
     linhas: lista.length ? lista.map((l, i) => {
       const p = l.potencial, gpu = p.gpu_ms === null ? ' · GPU sem medida,' : ` · GPU ${n(p.gpu_ms)}`;
       const cru = `o teste mediu ${n(p.medido_fps, 0)}`;
-      return (p.contradiz === 'segurou' ? `${i + 1}. ${l.rotulo}: 60 ou mais · MEDIDA INCERTA\n   a tela segurou 60, e ${cru}`
-        : `${i + 1}. ${l.rotulo}: ${n(p.fps, 0)} (${n(p.fps_5pc, 0)}) · folga ${n(p.folga_pct, 0)}%${p.contradiz ? `\n   a tela ${p.contradiz === 'caiu' ? 'caiu de 60' : 'deu mais'}, e ${cru}` : ''}`)
+      return (p.contradiz === 'segurou' ? `${i + 1}. ${l.rotulo}: ${limite} ou mais · MEDIDA INCERTA\n   a tela segurou ${limite}, e ${cru}`
+        : `${i + 1}. ${l.rotulo}: ${n(p.fps, 0)} (${n(p.fps_5pc, 0)}) · folga ${n(p.folga_pct, 0)}%${p.contradiz ? `\n   a tela ${p.contradiz === 'caiu' ? `caiu de ${limite}` : 'deu mais'}, e ${cru}` : ''}`)
         + `\n   limita: ${p.gargalo} · CPU ${n(p.cpu_ms)}${gpu} ms · na tela ${n(l.fps, 0)} FPS (1% pior ${n(l.fps_1pc, 0)})`
         + (l.relogio && l.corrigido ? `\n   relógio da GPU a ${porcento(l.relogio)}: no pleno, ${n(l.corrigido.fps, 0)} FPS (GPU ${n(l.corrigido.gpu_ms)} ms)` : '')
         + (l.relogio_cheio === false ? '\n   ⚠ a GPU não chegou ao relógio cheio: não compare a GPU daqui com a de outra rodada' : '')
@@ -178,6 +181,7 @@ export function mostrarResultadoDoMapa(r: ResultadoMapa): void {
     notas: [
       ...(r.fps_real ? ['Quantos quadros por segundo o celular fez de verdade, sem esperar a tela. No jogo, o limite da tela continua.'] : []),
       ...(energia?.tela_hz && !r.fps_real ? [`melhor ritmo na tela: ${energia.tela_hz} quadros/s · economia de energia: ${energia.economia ?? '?'}`] : []),
+      ...(limiteDe(r) === 60 ? [] : [`medido com o LIMITE DE QUADROS em ${limiteDe(r)}: a folga e os quadros perdidos são desse ritmo`]),
       `${r.estado === 'fim' ? 'completo' : `interrompido (${String(r.motivo)})`} em ${Math.round(r.duracao_s / 6) / 10} min · versão ${String(r.versao)}`,
     ],
     secoes: linhasDoResultado(r),

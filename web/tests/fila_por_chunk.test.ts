@@ -41,6 +41,7 @@ import {
 } from '../src/sim/mapa/preparo';
 import type { VegetacaoMapa } from '../src/sim/mapa/vegetacao';
 import type { Mundo } from '../src/sim/mundo';
+import { ORCAMENTO, vezesDoOrcamento } from '../src/sim/ritmo_quadros';
 import type { Superficie } from '../src/sim/superficie';
 import type { LoteGrama } from '../src/sim/grama_lote';
 import { selosAlcancamChunk, type EdicaoRelevo } from '../src/sim/mapa/edicao_relevo';
@@ -1129,6 +1130,36 @@ describe('fila por chunk — troca', () => {
     const primeiroW2 = ordem.findIndex(([cx]) => cx === 6);
     const ultimoW1 = ordem.map(([cx]) => cx).lastIndexOf(5);
     if (primeiroW2 >= 0 && ultimoW1 >= 0) expect(ultimoW1).toBeLessThan(primeiroW2);
+  });
+
+  it('DS45: em 30 quadros a janela seguinte não monta mais tarde que em 60', () => {
+    /** Quanto (ms) a coluna do leste leva para montar, com `base` ms de resto do jogo em cada quadro. */
+    const chegada = (limite: 60 | 30, base: number, custoJob: number): number => {
+      const m = montar({ pos: [50, 40] }), tela = 1000 / 60;
+      m.cena.jobsPorChunk = 24;
+      m.cena.custoJob = custoJob;
+      m.cena.montarTodos(m.gerente.origem);
+      m.quadro(8, 0);
+      for (let i = 0; i < 4; i++) m.responderUltimo();
+      const t0 = m.relogio.t;
+      ORCAMENTO.vezes = 1;
+      let trabalho = base, intervalo = 1000 / limite;
+      while (!COLUNA_LESTE.every((c) => m.cena.chunkMontado(...(c.split(',').map(Number) as [number, number])))) {
+        const t = m.relogio.t;
+        if (t - t0 > 20_000) throw new Error('não montou');
+        ORCAMENTO.vezes = limite === 30 ? vezesDoOrcamento(intervalo, trabalho, ORCAMENTO.vezes) : 1;
+        m.quadro(0, 0);
+        trabalho = base + m.relogio.t - t;
+        intervalo = Math.max(1000 / limite, Math.ceil(trabalho / tela) * tela);
+        m.relogio.t = t + intervalo;
+      }
+      return m.relogio.t - t0;
+    };
+    try {
+      for (const base of [3, 8, 14, 25]) for (const custo of [0.7, 1, 2.3, 7]) expect(chegada(30, base, custo), `${base} ms, job de ${custo}`).toBeLessThanOrEqual(chegada(60, base, custo) + 1000 / 30);
+    } finally {
+      ORCAMENTO.vezes = 1;
+    }
   });
 
   it('protege os chunks de W1 e W2 do despejo da cena', () => {

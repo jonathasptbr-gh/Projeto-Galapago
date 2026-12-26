@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { esferaRetaDe, registrarEsferaReta } from './esfera_curvada';
 import { ehInstancia } from './sombra_indexada';
 import { criarJuntas, GUARDAR_BLOCOS, juntavel, type EstadoJuntas } from './sombra_juntas';
+import { ORCAMENTO } from './sim/ritmo_quadros';
 import type { BlocosDaSombra } from './sombra_tela';
 
 /**
@@ -663,7 +664,7 @@ export function criarBlocosDaSombra(opcoes: OpcoesBlocos = {}): GerenteBlocosSom
       let passos = 0;
       fila: for (const r of pendentes) {
         for (;;) {
-          if (passos > 0 && agora() - t0 >= orcamento) break fila;
+          if (passos > 0 && agora() - t0 >= orcamento * ORCAMENTO.vezes) break fila;
           const t = agora();
           const fim = passo(r);
           estado.msPassoMax = Math.max(estado.msPassoMax, agora() - t);
@@ -686,7 +687,7 @@ export function criarBlocosDaSombra(opcoes: OpcoesBlocos = {}): GerenteBlocosSom
         estado.msRefazerMax = Math.max(estado.msRefazerMax, estado.msRefazer);
         estado.passos += passos;
       }
-      juntas.terminar(() => passos++ === 0 || agora() - t0 < orcamento);
+      juntas.terminar(() => passos++ === 0 || agora() - t0 < orcamento * ORCAMENTO.vezes);
       estado.pendentes = pendentes.size;
     },
     descartar(): void {

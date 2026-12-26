@@ -30,6 +30,23 @@ const visibilidade = (page, v) => page.evaluate((v) => {
   Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => v });
   document.dispatchEvent(new Event('visibilitychange'));
 }, v);
+/** Em quais de 96 quadros de uma tela de mentira de `hz` o jogo rodou (desenhou), e o FPS que ele mostra. */
+const quadrosDaTela = (page, hz) => page.evaluate(async (hz) => {
+  const g = window.__GALAPAGO__, raf = window.requestAnimationFrame, desenha = g.pipeline.render;
+  let t = performance.now(), n = 0, fim;
+  const rodou = [], acabou = new Promise((ok) => { fim = ok; });
+  g.pipeline.render = (...a) => { n++; return desenha.apply(g.pipeline, a); };
+  window.requestAnimationFrame = (f) => raf.call(window, () => {
+    const antes = n;
+    t += 1000 / hz;
+    if (rodou.length === 96) { window.requestAnimationFrame = raf; fim(); }
+    f(t);
+    rodou.push(n - antes);
+  });
+  await acabou;
+  delete g.pipeline.render;
+  return { rodou: rodou.slice(0, 96).map((v) => Math.min(1, v)).join(''), fps: document.getElementById('fpsTela').textContent };
+}, hz);
 /** Clica num botão do ⚙ sem abrir o painel. */
 const botao = (page, id) => page.evaluate((id) => document.getElementById(id).click(), id);
 
@@ -108,10 +125,20 @@ test('SOBREVIVÊNCIA desligada: abre no lugar do link às 9 h, a vida espera int
   await botao(page, 'fpsNaTela');
   await expect(page.locator('#fpsTela')).toHaveText(/^\d+ FPS$/);
   expect(await page.evaluate(() => { const r = document.getElementById('fpsTela').getBoundingClientRect(); return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.id; })).not.toBe('fpsTela');
+  // LIMITE DE QUADROS: em 60 roda em todo quadro da tela; em 30, em um a cada dois (ou quatro, a 120 Hz), e o número diz 30.
+  await expect(page.locator('#limiteQuadros')).toHaveText('LIMITE DE QUADROS: 60');
+  expect((await quadrosDaTela(page, 60)).rodou).toMatch(/^.1{95}$/);
+  await botao(page, 'limiteQuadros');
+  await expect(page.locator('#limiteQuadros')).toHaveText('LIMITE DE QUADROS: 30');
+  const em30 = await quadrosDaTela(page, 60);
+  expect(em30.rodou.slice(32)).toMatch(/^1?(01)+0?$/);
+  expect(em30.fps).toBe('30 FPS');
+  expect((await quadrosDaTela(page, 120)).rodou.slice(48)).toMatch(/^0{0,3}(1000)+1?0{0,2}$/);
   const pulo = await page.evaluate(() => window.__GALAPAGO__.corpo.puloAuto);
   await page.reload({ waitUntil: 'domcontentloaded' });
   await pronto(page);
   expect(await page.evaluate(() => window.__GALAPAGO__.corpo.puloAuto)).toBe(pulo);
+  await expect(page.locator('#limiteQuadros')).toHaveText('LIMITE DE QUADROS: 30');
   await expect(page.locator('#fpsTela')).toHaveText(/^\d+ FPS$/, { timeout: 60_000 });
   expect(await page.evaluate(() => localStorage.getItem('galapago-vida-v1'))).toBe(VIDA);
   const recarregou = page.waitForEvent('load');

@@ -31,6 +31,7 @@
 import { QUADROS_POS_TROCA } from './metrica_streaming';
 import { percentilOrdenado } from './sim/estatistica';
 import { deAcordoComATela } from './sim/potencial';
+import { RITMOS, type Ritmo } from './sim/ritmo_quadros';
 import { BIOMAS_TERRA } from './sim/mapa/campo';
 
 /** Fases do laço, na ordem em que acontecem (somam o trabalho do quadro). */
@@ -214,8 +215,6 @@ export const MAX_LOAF = 10;
 export const JANELA_FASES_MS = 10_000;
 /** Quadros no anel (10 s a 120 Hz). */
 export const CAP_QUADROS = 1200;
-/** Limiar do quadro lento (ms): acima de 2 vsync de 60 Hz. */
-export const LIMIAR_LENTO_MS = 34;
 /** Quadros lentos guardados. */
 export const MAX_LENTOS = 40;
 /**
@@ -607,6 +606,8 @@ export interface AmostraSerie {
 }
 
 export class RegistroDesempenho {
+  /** O do LIMITE DE QUADROS em uso. */
+  ritmoDoLimite: Ritmo = RITMOS[60];
   private readonly agora: () => number;
   /** Fases e etapas do quadro em andamento. */
   private readonly atual = new Float64Array(COLUNAS);
@@ -1400,7 +1401,7 @@ export class RegistroDesempenho {
     s.gravar(off, 15, gpu);
     s.gravar(off, 16, m.quadros ? 1000 / Math.max(cpu, 1e-3) : 0);
     // Fora do MAPA DE TESTES a GPU é latência: o potencial nunca contradiz o FPS da linha. Na rajada, é ela que derruba o FPS.
-    s.gravar(off, 17, m.quadros && m.nGpu ? deAcordoComATela(1000 / Math.max(cpu, gpu, 1e-3), a.fps > 0 && !this.gpuEmRajada ? { media_ms: 1000 / a.fps, p95_ms: a.p95 } : null).fps : -1);
+    s.gravar(off, 17, m.quadros && m.nGpu ? deAcordoComATela(1000 / Math.max(cpu, gpu, 1e-3), a.fps > 0 && !this.gpuEmRajada ? { media_ms: 1000 / a.fps, p95_ms: a.p95 } : null, this.ritmoDoLimite).fps : -1);
     s.gravar(off, 18, a.x);
     s.gravar(off, 19, a.z);
     s.gravar(off, 20, a.lugar);

@@ -44,6 +44,7 @@ import { criarRastroNaTela, rastroNaTela } from './sim/agua_rastro';
 import { BEIRA_CHEIA, LIMIAR_MARGEM_POCA, celulaDaCheia, fluxoVisualGrade, profundidadeCheia, zonaDaCheia, coberturaNaCheia, obraMargemDaGrade, misturarFluxos, pesoEmpocada, profundidadePlana,
   relaxarProfundidade,
   suavizarProfundidade } from './sim/agua_poca';
+import { ORCAMENTO } from './sim/ritmo_quadros';
 import { fluxoVisual, MAX_EPICENTROS_AGUA, type BocaPluma, type EpicentroAgua, type ObstaculoNoCorte } from './sim/agua_fluidez';
 
 /** Os 8 vizinhos de um vértice da treliça (em passos da treliça). */
@@ -1655,7 +1656,7 @@ export function criarPocas(grupo: THREE.Object3D, opcoes: { orcamentoMs?: number
   };
   const avancar = (): void => {
     if (!obra) return;
-    const prazo = relogio() + orcamentoMs;
+    const prazo = relogio() + orcamentoMs * ORCAMENTO.vezes;
     let pedacos = 0;
     do {
       const r = obra.next();

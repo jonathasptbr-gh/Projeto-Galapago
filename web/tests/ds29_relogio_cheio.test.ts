@@ -5,6 +5,7 @@ import { CargaFixa } from '../src/carga_gpu';
 import { MapaTestes, pontasCheias, type ContextoMapa, type ResultadoMapa } from '../src/mapa_testes_view';
 import { linhasDoResultado } from '../src/resultado_mapa_testes';
 import { FORA_DO_JOGO, Perdidos, RAJADAS_GPU, RAJADAS_GPU_MAX, noRelogio, type ConfigMapaTestes } from '../src/sim/mapa_testes';
+import { RITMOS } from '../src/sim/ritmo_quadros';
 import { AquecedorGpu, RAJADA, RELOGIO_CHEIO, custoDaRajada, escolherRajadas, potencialDe, type RajadaComCarga } from '../src/sim/potencial';
 
 /** O quadro da estação e um desenho da carga fixa no relógio pleno (ms). */
@@ -72,7 +73,7 @@ async function rodar(a: Aparelho, travas: number[] = [], aCadaQuadro: (m: MapaTe
     cargaCpu: { preparar: () => { preparos.push(mapa!.passoAtual); }, amostra: () => { usos.push({ metodo: 'cpu', i: mapa!.passoAtual, passo: mapa!.roteiro[mapa!.passoAtual].tipo, medindo: dentro().fase?.fase === 'medir', amostrando: dentro().amostras !== null, marcando }); return 2.004; } },
     sombraInteira: () => {}, sombra: () => ({ passes: 0, refeitas: 0 }), amostrarGpu: (liga: boolean) => { amostra.ligada = liga; return amostra; },
     testeGpu: { carga, ativo: false, exigirPainel: true, iniciar: () => { inicioDoTeste.push(a.relogio); }, paraRegistro: () => ({}), interromper: () => {} },
-    dadosRegistro: () => ({}), registro: () => ({}), ...com.ctx,
+    ritmo: () => RITMOS[60], telaHz: () => null, dadosRegistro: () => ({}), registro: () => ({}), ...com.ctx,
   } as unknown as ContextoMapa;
   mapa = new MapaTestes(ctx, 'completo', com.cfg ?? cfg);
   let fim: ResultadoMapa | null = null;
@@ -169,6 +170,21 @@ describe('DS29: a GPU se mede no relógio cheio', () => {
     expect(r.medidas).toHaveLength(1);
     expect(r.medidas[0].quadro!.quadros).toBeGreaterThan(200);
     expect(r.medidas[0].potencial!.gpu_ms).toBeNull();
+  });
+
+  it('DS45: em 30, o LIMITE DE QUADROS vale no jogo normal e sai da frente da rajada e do TESTE DE GPU', async () => {
+    const livre = new Map<string, Set<boolean>>();
+    const { r } = await rodar(new Aparelho(), [], (m) => {
+      const d = m as unknown as { fase: { fase: string } | null; amostras: unknown[] | null }, tipo = m.roteiro[m.passoAtual]?.tipo;
+      const onde = tipo === 'gpu' ? 'gpu' : d.amostras ? 'rajada' : d.fase?.fase ?? 'chegando';
+      livre.set(onde, (livre.get(onde) ?? new Set()).add(m.semLimite));
+    }, { ctx: { ritmo: () => RITMOS[30], telaHz: () => 120 } });
+    expect([...livre.get('medir')!, ...livre.get('chegando')!, ...livre.get('rajada')!]).toEqual([false, false, true]);
+    // Aquecendo a cena do TESTE DE GPU, com limite; medindo, sem.
+    expect(livre.get('gpu')).toEqual(new Set([false, true]));
+    expect(r.energia).toMatchObject({ tela_hz: 120 });
+    // 4 ms de CPU e 9 de GPU no quadro de 33,3.
+    expect(r.medidas[0].potencial!.folga_pct).toBeCloseTo(100 * (1 - 30 / r.medidas[0].potencial!.fps), 0);
   });
 
   it('TESTE DE GPU parado no meio: sem a ponta do fim não se acusa relógio baixo', () => {

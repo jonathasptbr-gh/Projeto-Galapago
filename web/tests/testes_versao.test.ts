@@ -154,6 +154,8 @@ describe('testes da versão (⚙ MEDIÇÃO E TESTES)', () => {
       'janela_guardada.ts: lerPreferencia(CHAVE_INICIO)',
       // EM PÉ vale também no ensaio: a tela não vira no meio da medição.
       'tela_gira.ts: lerPreferencia(CHAVE)',
+      // O LIMITE DE QUADROS vale também no ensaio: o mapa mede no ritmo em que se joga, e o diz em `configuracao`.
+      'main.ts: lerPreferencia(CHAVE_LIMITE_QUADROS)',
       // Leitor passado adiante: o som (não muda o quadro) e a tabela dos testes (no ensaio o main passa outro leitor).
       'audio/som_jogo.ts: = lerPreferencia,', 'testes_versao.ts: = lerPreferencia)',
     ]);

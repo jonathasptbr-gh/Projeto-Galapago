@@ -6,6 +6,7 @@ import { linhasDoResultado } from '../src/resultado_mapa_testes';
 import { CargaCpu, contaFixa } from '../src/sim/carga_cpu';
 import { duracaoPrevista, montarRoteiro, validarConfig, type ConfigMapaTestes } from '../src/sim/mapa_testes';
 import { potencialDe } from '../src/sim/potencial';
+import { RITMOS } from '../src/sim/ritmo_quadros';
 import { ContaVazao, NA_FILA, compararComPossivel, resumirVazao, trechoNoArquivo, type PlanoVazao, type TrechoVazao } from '../src/sim/vazao';
 import { MotorVazao, type MedidaVazao } from '../src/vazao_motor';
 
@@ -194,7 +195,7 @@ describe('DS34: soltar o jogo da tela', () => {
     const comecar = vi.fn(), nada = (): void => {};
     const ctx = {
       pronto: () => true, janelaPronta: () => true, programasProntos: () => true, porEm: nada, momento: nada, manter: nada, sombraInteira: nada,
-      custo: () => ({ chamadas: 1, triangulos: 1 }), cpu: { zerar: nada }, testeGpu: {}, vazao: { comecar },
+      custo: () => ({ chamadas: 1, triangulos: 1 }), cpu: { zerar: nada }, testeGpu: {}, vazao: { comecar }, ritmo: () => RITMOS[60],
     } as unknown as ContextoMapa;
     const mapa = new MapaTestes(ctx, 'real', cfg);
     (mapa as unknown as { entrar(i: number, t: number): void }).entrar(1, 0);
