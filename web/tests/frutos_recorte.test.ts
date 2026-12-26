@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { criarCamadasFruto, estadoRecorteFrutos, recortarFrutos } from '../src/frutos_view';
-import { ESPECIES_FRUTO, pontosDoFruto, preencherFrutos, novosBuffersFruto } from '../src/sim/frutos';
+import { ESPECIES_FRUTO, PASSO_FRUTO, pontosDoFruto, preencherFrutos, novosBuffersFruto } from '../src/sim/frutos';
 
 /** Árvores de fruto numa fila em x (0..60 u), com âncoras de mentira. */
 function pontos(): Float32Array {
@@ -18,8 +18,8 @@ describe('recorte dos frutos pela vista (lote 6)', () => {
     const p = pontos();
     // Uma época com fruto à vista na árvore.
     let fracao = 0;
-    const buf = novosBuffersFruto(p.length / 12);
-    for (let t = 0; t < 1; t += 0.02) if (preencherFrutos(p, t, buf) > p.length / 12 / 2) { fracao = t; break; }
+    const buf = novosBuffersFruto(p.length / PASSO_FRUTO);
+    for (let t = 0; t < 1; t += 0.02) if (preencherFrutos(p, t, buf) > p.length / PASSO_FRUTO / 2) { fracao = t; break; }
     const [camada] = criarCamadasFruto(p, new THREE.MeshLambertMaterial(), null);
     // `atualizarFrutos` é global: a camada nova nasce sem fração; força pelo caminho público.
     (camada as unknown as { atualizar(f: number): void }).atualizar(fracao);
