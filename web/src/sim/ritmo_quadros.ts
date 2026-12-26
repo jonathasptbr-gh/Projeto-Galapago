@@ -21,9 +21,11 @@ export interface Ritmo {
   /** Não segurou, e a média ficou abaixo de tantos FPS: caiu. */
   readonly caiuFps: number;
 }
+/** Até tantas vezes o intervalo certo o ritmo de 30 está firme: o tremor dos carimbos passa, um quadro da tela a mais não. */
+const FIRME = 1.08;
 export const RITMOS: Readonly<Record<LimiteQuadros, Ritmo>> = {
   60: { fps: 60, perdidoMs: 25, foraDoRitmo: 1.6, lentoMs: 34, seguraMs: 1.05 * (1000 / 60), caiuFps: 57 },
-  30: { fps: 30, perdidoMs: 45, foraDoRitmo: 1.35, lentoMs: 45, seguraMs: 43, caiuFps: 28.5 },
+  30: { fps: 30, perdidoMs: 45, foraDoRitmo: 1.35, lentoMs: 45, seguraMs: FIRME * (1000 / 30), caiuFps: 28.5 },
 };
 
 const PERIODO_MS = 1000 / 30;
@@ -47,6 +49,12 @@ export class RitmoDeQuadros {
   private menorTela = Infinity;
   /** O menor intervalo (ms) entre dois quadros do jogo: pouco mais de meio quadro da tela antes do certo. */
   private espera = this.esperaPara(TELA_LENTA_MS);
+
+  private em30 = RITMOS[30];
+  /** O ritmo de 30 nesta tela: na de 100 Hz o certo são 40 ms, e na de 120 Hz 41,7 já é um quadro perdido. */
+  get ritmo30(): Ritmo {
+    return this.em30;
+  }
 
   /** A maior taxa vista na tela (Hz); `null` antes de medir. */
   get telaHz(): number | null {
@@ -89,40 +97,58 @@ export class RitmoDeQuadros {
       k++;
     }
     const tela = soma / k;
-    this.menorTela = Math.min(this.menorTela, tela);
+    if (tela < this.menorTela) {
+      this.menorTela = tela;
+      this.em30 = { ...RITMOS[30], seguraMs: FIRME * Math.max(1000 / 30, quadrosDaTela(tela) * tela) };
+    }
     this.espera = this.esperaPara(Math.min(tela, TELA_LENTA_MS));
   }
 }
 
-/**
- * Quantas vezes o orçamento de um quadro de 60 os trabalhos aos poucos (montar o mundo, ler o chão em volta) têm
- * neste quadro. Em 30 há metade dos quadros: com o dobro por quadro, o mundo chega na mesma hora. É 1 ou 2. `anteriorMs`: o trabalho do quadro anterior.
- */
-export const ORCAMENTO = { vezes: 1, anteriorMs: 0 };
-/** O trabalho (ms) que ainda cabe em 33,3 com folga para o desenho sair a tempo. */
-const CABE_NO_DOBRO_MS = 28;
+/** O trabalho (ms) até onde o dobro continua. Acima do de `CABE_OUTRA_MS`: senão o quadro que ela aceitou desligaria o dobro no seguinte. */
+const SEGUE_NO_DOBRO_MS = 31.5;
+/** O trabalho (ms) de um quadro de 33,3 com outra volta dentro: o dobro do que cabe em 60. */
+const CABE_OUTRA_MS = 30.5;
 /**
  * Em 30, pelo quadro anterior. Com um orçamento só (`antes` 1), dobra se ele caberia em 60: se não, em 60 o jogo já
  * cairia a 30 com esse mesmo orçamento, e dobrar custaria o ritmo. Já dobrado, segue enquanto couber.
  */
 export const vezesDoOrcamento = (intervaloMs: number, trabalhoMs: number, antes: number): number =>
-  (intervaloMs <= RITMOS[30].perdidoMs && trabalhoMs <= (antes > 1 ? CABE_NO_DOBRO_MS : 1000 / 60) ? 2 : 1);
+  (intervaloMs <= RITMOS[30].perdidoMs && trabalhoMs <= (antes > 1 ? SEGUE_NO_DOBRO_MS : 1000 / 60) ? 2 : 1);
 
-/** O trabalho (ms) que ainda cabe em 33,3, quando o custo da segunda volta já se conhece pela primeira. */
-const CABE_OUTRA_MS = 30;
 /**
- * O trabalho aos poucos que roda ao menos um pedaço por vez, mesmo maior que o orçamento: em vez de dobrar o
- * orçamento, repete a volta, e só se outra igual ainda cabe. O quadro anterior não avisa do pedaço pesado que chega agora.
+ * O trabalho aos poucos (montar o mundo, ler o chão em volta) no quadro em curso. Em 30 há metade dos quadros: com o
+ * dobro por quadro, o mundo não chega mais tarde que em 60 quadros por segundo.
  */
-export class EmDobro {
-  private custou = 0;
+export const ORCAMENTO = {
+  /** Quantas vezes vale o orçamento de um quadro de 60: 1 ou 2. */
+  vezes: 1,
+  /** O trabalho (ms) do quadro anterior, o dele sem as voltas, e o que as voltas deste já levaram. */
+  anteriorMs: 0,
+  restoMs: 0,
+  voltasMs: 0,
 
-  constructor(private readonly agora: () => number) {}
+  abrir(limitado: boolean, intervaloMs: number): void {
+    this.vezes = limitado ? vezesDoOrcamento(intervaloMs, this.anteriorMs, this.vezes) : 1;
+    this.voltasMs = 0;
+  },
 
-  rodar(volta: () => void, repete = true): void {
-    const resto = Math.max(0, ORCAMENTO.anteriorMs - this.custou), t = this.agora();
+  fechar(trabalhoMs: number): void {
+    this.anteriorMs = trabalhoMs;
+    this.restoMs = Math.max(0, trabalhoMs - this.voltasMs);
+  },
+
+  /** Uma volta de quem roda ao menos um pedaço por quadro, por maior que ele seja: dobrar o orçamento não a dobra. Devolve os ms dela. */
+  volta(agora: () => number, volta: () => void): number {
+    const t = agora();
     volta();
-    if (repete && ORCAMENTO.vezes > 1 && resto + 2 * (this.agora() - t) <= CABE_OUTRA_MS) volta();
-    this.custou = this.agora() - t;
-  }
-}
+    const ms = agora() - t;
+    this.voltasMs += ms;
+    return ms;
+  },
+
+  /** Em 30, outra volta igual à que levou `custou` ms, se ainda cabe: o quadro anterior não avisa do pedaço pesado que chega neste. */
+  outra(agora: () => number, volta: () => void, custou: number): void {
+    if (this.vezes > 1 && this.restoMs + this.voltasMs + custou <= CABE_OUTRA_MS) this.volta(agora, volta);
+  },
+};

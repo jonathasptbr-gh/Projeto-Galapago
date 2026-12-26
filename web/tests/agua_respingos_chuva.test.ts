@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { RespingosChuvaView, type QuadroRespingosChuva } from '../src/agua_respingos_chuva_view';
+import { ORCAMENTO } from '../src/sim/ritmo_quadros';
 import {
   CampoDaLamina, GOTAS_POR_PINGO, LADO_LADRILHO, MARGEM_RESPINGO, MAX_GOTAS_LADRILHO, MAX_LADRILHOS, SEM_AGUA, VERTICES_POR_PEDACO,
   gotasNoLadrilho, lugarDoPingo, saltoNaMargem, sorteioDoLadrilho, type MalhaDaLamina,
@@ -323,6 +324,20 @@ describe('respingos da chuva: na cena', () => {
       assentar(view, quadro(j, { tempo: 3 * volta + 0.1 }), 60);
       expect(p.visible, `volta ${volta}`).toBe(true);
     }
+  });
+
+  it('DS45: em 30 quadros a cópia da água leva metade deles', () => {
+    const quadros = (vezes: number): number => {
+      const cena = new THREE.Scene(), view = new RespingosChuvaView(cena), p = respingos(cena), j = lagoCheio(0);
+      ORCAMENTO.vezes = vezes;
+      let n = 0;
+      for (; !p.visible && n < 200; n++) view.atualizar(quadro(j));
+      ORCAMENTO.vezes = 1;
+      return n;
+    };
+    const um = quadros(1);
+    expect(um).toBeGreaterThan(6);
+    expect(quadros(2)).toBeLessThanOrEqual(Math.ceil(um / 2) + 1);
   });
 
   it('a cheia que troca de malha a cada quadro sobe a textura até duas vezes por segundo', () => {

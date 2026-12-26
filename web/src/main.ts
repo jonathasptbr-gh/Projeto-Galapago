@@ -7,7 +7,7 @@ import { ligarTelaGira } from './tela_gira';
 import { alivioNevoa, neblinaClimaDePerto } from './nevoa_perto';
 import { FAIXAS_SOMBRA, aplicarCaixaSombra, aposAssentar, faixaDaSombra, faltaMapaDaFaixa, ultimaCaixa, type FaixaSombra } from './caixa_sombra';
 import { Hud } from './hud';
-import { EmDobro, ORCAMENTO, RitmoDeQuadros, vezesDoOrcamento } from './sim/ritmo_quadros';
+import { ORCAMENTO, RitmoDeQuadros, type Ritmo } from './sim/ritmo_quadros';
 import { CHAVE_LIMITE_QUADROS, LimiteDeQuadros } from './limite_quadros';
 import { Overlays } from './overlays';
 import { PathView } from './path_view';
@@ -789,14 +789,16 @@ const limiteQuadros = new LimiteDeQuadros(document.getElementById('limiteQuadros
     usarRitmo();
     recomecarMetricas();
   });
+const ritmoDeQuadros = new RitmoDeQuadros();
+/** O ritmo com que as medições julgam o quadro. */
+const ritmoEmUso = (): Ritmo => (limiteQuadros.ritmo.fps === 30 ? ritmoDeQuadros.ritmo30 : limiteQuadros.ritmo);
 function usarRitmo(): void {
-  medidorStreaming.ritmo = desempenho.ritmoDoLimite = limiteQuadros.ritmo;
+  medidorStreaming.ritmo = desempenho.ritmoDoLimite = ritmoEmUso();
 }
 usarRitmo();
-const ritmoDeQuadros = new RitmoDeQuadros();
 /** O quadro em curso roda no limite de 30? */
 let limitado = false;
-const descarteEmDobro = new EmDobro(() => performance.now()), refeitosEmDobro = new EmDobro(() => performance.now());
+const agoraMs = (): number => performance.now(), voltaDescarte = (): void => { cenaJanela?.processarDescarte(2); }, voltaRefeitos = (): void => { cenaJanela?.processarRefeitos(4); };
 /** Envios à GPU, buffers/texturas criados e programas ligados (invólucros no contexto). */
 const contadorGl = ContadorGl.instalar(pipeline.renderer.getContext());
 /** O que o quadro passa ao fechar (reaproveitado: nada de objeto por quadro). */
@@ -1280,7 +1282,7 @@ function iniciarEnsaio(): void {
       if (corpo && mundo) corpo.comandar({ acao: 'pular' } as ComandoCorpo, mundo, alvos);
     },
     janela: () => (mapaJanela ? mapaJanela.origem.join(',') : ''),
-    ritmo: () => limiteQuadros.ritmo,
+    ritmo: ritmoEmUso,
     telaHz: () => ritmoDeQuadros.telaHz,
     testeGpu,
     vazao: (vazao = new MotorVazao({
@@ -4385,8 +4387,9 @@ function loop(now: number): void {
   if (vazao?.segura(now)) return;
   // No salto (tela coberta, só a montagem trabalha) e nos testes que medem a máquina, sem limite.
   limitado = limiteQuadros.ritmo.fps === 30 && !testeGpu.ativo && !mapaTestes?.semLimite && !coordenador?.salto;
-  if (!limitado) ORCAMENTO.vezes = 1;
-  if (ritmoDeQuadros.libera(now, limitado)) quadroDoLoop(now);
+  if (!ritmoDeQuadros.libera(now, limitado)) return;
+  ORCAMENTO.abrir(limitado, now - last);
+  quadroDoLoop(now);
 }
 
 /** Um quadro inteiro do jogo: da tela (`loop`) ou, no FPS REAL SEM LIMITE, um atrás do outro (`vazao_motor`). */
@@ -4400,7 +4403,6 @@ function quadroDoLoop(now: number): void {
   const inicioTrabalho = performance.now();
   const intervalo = now - last;
   quadroDoLaco++;
-  if (limitado) ORCAMENTO.vezes = vezesDoOrcamento(intervalo, ORCAMENTO.anteriorMs, ORCAMENTO.vezes);
   novoQuadroDaSubida(coordenador?.salto);
   // AC21: o MAPA DE TESTES anda o roteiro (o intervalo é o do quadro inteiro anterior).
   mapaTestes?.quadro(now, intervalo);
@@ -4485,13 +4487,18 @@ function quadroDoLoop(now: number): void {
   // ao shift), e a próxima começa a ser montada escondida assim que o corpo se
   // aproxima de uma borda.
   // DS20: no quadro da troca e no das copas, não: já têm o trabalho deles.
-  if (quadrosDaTroca > 1) descarteEmDobro.rodar(() => cenaJanela?.processarDescarte(2));
+  const custouDescarte = quadrosDaTroca > 1 ? ORCAMENTO.volta(agoraMs, voltaDescarte) : Infinity;
   desempenho.marca(F.descarte);
   // M-L9: os chunks refeitos por crateras montam aos poucos (a nuvem cobre).
-  refeitosEmDobro.rodar(() => cenaJanela?.processarRefeitos(4));
+  const custouRefeitos = ORCAMENTO.volta(agoraMs, voltaRefeitos);
   desempenho.marca(F.refeitos);
   atualizarPrefetch();
   desempenho.marca(F.preparo);
+  // DS45: em 30, outra volta só depois da primeira de todos, e se couber.
+  ORCAMENTO.outra(agoraMs, voltaRefeitos, custouRefeitos);
+  desempenho.marca(F.refeitos);
+  ORCAMENTO.outra(agoraMs, voltaDescarte, custouDescarte);
+  desempenho.marca(F.descarte);
   // AC19: as fases `vida` (etapas `vida_eventos` … `vida_plantas`), `acoes` e
   // `agua` (`agua_passo`, `agua_pocas`), para o registro dizer onde pesou.
   tEtapaAgua = performance.now();
@@ -4832,13 +4839,14 @@ function quadroDoLoop(now: number): void {
   perf?.depois();
   // `&gpu=1` (ou ESPERAR GPU): aqui a espera conta; no registro ela vai em `gpu_ms`.
   if (sincronizarGpu && !amostraGpu.todoQuadro) espera = 0;
-  ORCAMENTO.anteriorMs = performance.now() - inicioTrabalho - espera;
+  ORCAMENTO.fechar(performance.now() - inicioTrabalho - espera);
   medidorTrabalho.registrar(ORCAMENTO.anteriorMs);
   perf?.quadro(intervalo, performance.now() - inicioTrabalho - espera);
 
   const fpsReal = metrica.fps;
   const duracaoJanelaMs = metrica.duracaoJanelaMs;
   if (janelaFpsFechou && fpsReal !== null && duracaoJanelaMs !== null) {
+    usarRitmo();
     // HUD e AUTO compartilham a janela real; engasgos entram sem grampo.
     lastFps = fpsReal;
     hud.setFps(lastFps);

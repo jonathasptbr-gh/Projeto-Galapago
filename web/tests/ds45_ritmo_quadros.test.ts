@@ -157,7 +157,7 @@ describe('DS45: o trabalho aos poucos', () => {
   afterEach(() => { ORCAMENTO.vezes = 1; novoQuadroDaSubida(); });
 
   it('dobra só enquanto o quadro anterior coube; assim 30 nunca monta menos por segundo que 60', () => {
-    expect([[33.3, 5, 1], [33.3, 16, 1], [33.3, 17, 1], [33.3, 27, 2], [33.3, 29, 2], [41.7, 10, 1], [50, 10, 2]].map(([i, t, antes]) => vezesDoOrcamento(i, t, antes))).toEqual([2, 2, 1, 2, 1, 2, 1]);
+    expect([[33.3, 5, 1], [33.3, 16, 1], [33.3, 17, 1], [33.3, 27, 2], [33.3, 32, 2], [41.7, 10, 1], [50, 10, 2]].map(([i, t, antes]) => vezesDoOrcamento(i, t, antes))).toEqual([2, 2, 1, 2, 1, 2, 1]);
     // `base`: o resto do quadro; `passo`: o que um orçamento leva.
     const porSegundo = (base: number, passo: number, limite: 60 | 30): { montou: number; perdidos: number } => {
       let t = 0, montou = 0, vezes = 1, perdidos = 0;
@@ -181,6 +181,75 @@ describe('DS45: o trabalho aos poucos', () => {
   });
 });
 
+describe('DS45: as voltas do quadro numa conta só', () => {
+  afterEach(() => { Object.assign(ORCAMENTO, { vezes: 1, anteriorMs: 0, restoMs: 0, voltasMs: 0 }); });
+  /** Roda `n` quadros de 30 com `resto` ms e as voltas de `custos` (ms), que chegam no terceiro; devolve o trabalho de cada um e quantas voltas houve. */
+  const jogo = (resto: number, custos: readonly number[], n = 12, limitado = true): { trabalhos: number[]; voltas: number } => {
+    let t = 0, voltas = 0, intervalo = 1000 / 30;
+    const trabalhos: number[] = [];
+    for (let q = 0; q < n; q++) {
+      const t0 = t, custo = (k: number): (() => void) => () => { if (q >= 2 && custos[k]) { t += custos[k]; voltas++; } }, agora = (): number => t;
+      ORCAMENTO.abrir(limitado, intervalo);
+      const custou = custos.map((_, k) => ORCAMENTO.volta(agora, custo(k)));
+      custou.forEach((c, k) => ORCAMENTO.outra(agora, custo(k), c));
+      t += resto;
+      ORCAMENTO.fechar(t - t0);
+      trabalhos.push(t - t0);
+      intervalo = Math.max(1000 / 30, t - t0);
+    }
+    return { trabalhos, voltas };
+  };
+
+  it('várias que começam juntas não passam do quadro, se uma de cada cabe', () => {
+    for (const [resto, ...custos] of [[8, 7, 7], [8, 9, 10], [8, 10, 10], [16, 2, 4, 5], [8, 14], [3, 13], [12, 1, 1, 14]]) {
+      expect(Math.max(...jogo(resto, custos).trabalhos), `${resto} + ${custos}`).toBeLessThanOrEqual(30.5);
+    }
+  });
+
+  it('onde o quadro cabe em 60, todo quadro de 30 leva o dobro, sem alternar', () => {
+    for (let resto = 3; resto <= 14; resto += 0.5) for (const custo of [1, 6, 12, 13, 13.6]) {
+      if (resto + custo <= 1000 / 60) expect(jogo(resto, [custo], 62).voltas, `${resto} + ${custo}`).toBe(120);
+    }
+  });
+
+  it('em 60, uma volta só', () => expect(jogo(3, [2, 2], 12, false).voltas).toBe(20));
+
+  it('o quadro que estourou volta ao orçamento de um', () => {
+    ORCAMENTO.abrir(true, 33.3);
+    expect(ORCAMENTO.vezes).toBe(2);
+    ORCAMENTO.fechar(40);
+    ORCAMENTO.abrir(true, 50);
+    expect(ORCAMENTO.vezes).toBe(1);
+  });
+
+  it('o jogo: as segundas voltas vêm depois de todas as primeiras, e o quadro abre e fecha a conta', () => {
+    const main = readFileSync(new URL('../src/main.ts', import.meta.url), 'utf8'), laco = main.slice(main.indexOf('\nfunction loop('));
+    const ordem = [
+      "limitado = limiteQuadros.ritmo.fps === 30 && !testeGpu.ativo && !mapaTestes?.semLimite && !coordenador?.salto;",
+      '  if (!ritmoDeQuadros.libera(now, limitado)) return;\n  ORCAMENTO.abrir(limitado, now - last);\n  quadroDoLoop(now);',
+      'quadrosDaTroca > 1 ? ORCAMENTO.volta(agoraMs, voltaDescarte)', 'ORCAMENTO.volta(agoraMs, voltaRefeitos)', '  atualizarPrefetch();',
+      'ORCAMENTO.outra(agoraMs, voltaRefeitos, custouRefeitos)', 'ORCAMENTO.outra(agoraMs, voltaDescarte, custouDescarte)',
+      'ORCAMENTO.fechar(performance.now() - inicioTrabalho - espera)',
+    ].map((t) => laco.indexOf(t));
+    expect(ordem[0]).toBeGreaterThan(0);
+    expect(ordem).toEqual([...ordem].sort((a, b) => a - b));
+    // As medições julgam pelo ritmo da tela em que se joga.
+    for (const t of ['medidorStreaming.ritmo = desempenho.ritmoDoLimite = ritmoEmUso();', '\n    ritmo: ritmoEmUso,', '\n    telaHz: () => ritmoDeQuadros.telaHz,', 'limiteQuadros.ritmo.fps === 30 ? ritmoDeQuadros.ritmo30 : limiteQuadros.ritmo']) expect(main).toContain(t);
+  });
+
+  it('os orçamentos em ms, leituras e bytes que valem o dobro em 30', () => {
+    for (const [arquivo, ...trechos] of [
+      ['agua_relevo_view', 'relogio() + orcamentoMs * ORCAMENTO.vezes'],
+      ['cenario_vivo_view', 'relogio() + orcamentoMs * ORCAMENTO.vezes'],
+      ['subida_adiantada', 'SUBIDA_POR_QUADRO_BYTES * ORCAMENTO.vezes'],
+      ['sim/microfauna', '(this.defs.populacao.leituras_por_quadro ?? Infinity) * ORCAMENTO.vezes', 'LEITURAS_DA_FUGA * ORCAMENTO.vezes'],
+      ['sim/som_ambiente', 'this.d.escuta.leituras * ORCAMENTO.vezes'],
+      ['sombra_altura', 'PEDACOS_POR_QUADRO * DO_RITMO.vezes'],
+      ['sombra_blocos', 'juntas.terminar(() => passos++ === 0 || agora() - t0 < orcamento * ORCAMENTO.vezes)'],
+    ]) for (const t of trechos) expect(readFileSync(new URL(`../src/${arquivo}.ts`, import.meta.url), 'utf8'), arquivo).toContain(t);
+  });
+});
+
 describe('DS45: quem lê o mundo aos poucos lê o dobro por quadro em 30', () => {
   const jog = { x: 40, z: 40, movendo: true, correndo: false, noAr: false, nadando: false, escondida: false };
   afterEach(() => { ORCAMENTO.vezes = 1; });
@@ -200,12 +269,6 @@ describe('DS45: quem lê o mundo aos poucos lê o dobro por quadro em 30', () =>
     return n;
   }));
 
-  it('os respingos da chuva na água', () => metade(() => {
-    const passos = ORCAMENTO.vezes, fonte = readFileSync(new URL('../src/agua_respingos_chuva_view.ts', import.meta.url), 'utf8');
-    expect(fonte).toContain('for (let k = 0; k < ORCAMENTO.vezes; k++) {\n        if (!this.obra.next().done) continue;');
-    return 57 / passos;
-  }));
-
   it('as manchas do cenário', () => metade(() => {
     const cena = new CenarioVivo(42);
     let custa = 0, agora = 0, n = 0;
@@ -216,6 +279,7 @@ describe('DS45: quem lê o mundo aos poucos lê o dobro por quadro em 30', () =>
     // Só os quadros que leram: até a primeira leitura há uma espera em segundos.
     for (let q = 0; cena.plantas === antes && q < 200; q++) {
       const t = agora;
+      ORCAMENTO.voltasMs = 0;
       cena.passo(1 / 60, { ...jog, x: 540 }, { posicao: 0.3, noite: false }, mundo);
       if (agora > t) n++;
     }
@@ -266,11 +330,14 @@ describe('DS45: as medições no ritmo escolhido', () => {
     expect(potencialDe([10], [8], { media_ms: 42, p95_ms: 50 }, RITMOS[30])).toMatchObject({ fps: 30, contradiz: 'caiu' });
   });
 
-  it('numa tela de 75 ou 100 Hz, os 25 por segundo firmes são tela segura, com o tremor dos carimbos', () => {
+  it('o quadro firme em qualquer tela é tela segura, com o tremor dos carimbos, e um quadro da tela a mais não é', () => {
     for (const hz of [60, 75, 90, 100, 120, 144]) {
-      const v = vaos(rodados(new RitmoDeQuadros(), tela(hz, 30, 1))).slice(20).sort((a, b) => a - b);
+      const r = new RitmoDeQuadros(), v = vaos(rodados(r, tela(hz, 30, 1))).slice(20).sort((a, b) => a - b);
       const na = { media_ms: v.reduce((a, b) => a + b) / v.length, p95_ms: v[Math.floor(v.length * 0.95)] };
-      expect(potencialDe([10], [8], na, RITMOS[30])!.contradiz, `${hz} Hz`).toBeNull();
+      expect(potencialDe([10], [8], na, r.ritmo30)!.contradiz, `${hz} Hz`).toBeNull();
+      const cai = na.media_ms + 1000 / hz;
+      expect(potencialDe([20], [8], { media_ms: cai, p95_ms: cai }, r.ritmo30), `${hz} Hz`).toMatchObject({ fps: 30, contradiz: 'caiu' });
+      expect(potencialDe([36], [8], { media_ms: cai, p95_ms: cai }, r.ritmo30)!.fps, `${hz} Hz`).toBeLessThan(30);
     }
   });
 
@@ -287,6 +354,8 @@ describe('DS45: as medições no ritmo escolhido', () => {
       configuracao: limite && { limite_quadros: limite }, mais_caras: [], calor: null, energia: null, corrida: null, medidas: [],
       do_pior_ao_melhor: [{ estacao: 'x', rotulo: 'X', potencial: { ...potencialDe([10], [8])!, contradiz }, cor: 'verde', fps: 30, fps_1pc: 30, aviso: null }],
     } as never)[0].linhas[0];
+    // Em 30, a taxa da tela não é o ritmo em que se jogou.
+    expect(readFileSync(new URL('../src/resultado_mapa_testes.ts', import.meta.url), 'utf8')).toContain('limiteDe(r) === 60 ? `melhor ritmo na tela: ${energia.tela_hz} quadros/s` : `tela de ${energia.tela_hz} Hz`');
     expect(linhas(30, 'segurou')).toContain('X: 30 ou mais · MEDIDA INCERTA\n   a tela segurou 30,');
     expect(linhas(30, 'caiu')).toContain('caiu de 30');
     for (const l of [60, undefined]) expect(linhas(l, 'caiu')).toContain('caiu de 60');

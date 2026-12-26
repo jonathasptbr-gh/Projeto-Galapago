@@ -165,7 +165,7 @@ O ⚙, sozinho no topo, abre o painel dentro das áreas seguras e da altura vis�
 ### Limite de quadros
 - **60** é sem conta nenhuma: o jogo roda em todo quadro da tela, também a 90 e 120 Hz.
 - **30:** `RitmoDeQuadros` roda um quadro a cada N da tela (2 a 60 Hz, 3 a 90, 4 a 120; numa de 75 ou 100 Hz saem 25 por segundo), sem dívida depois de um atraso. Nos pulados não há trabalho.
-- **Orçamento por quadro** é escrito para 60. Em 30, `ORCAMENTO.vezes` o dá em dobro enquanto o quadro anterior couber: quem criar um novo o multiplica. Montagem, descarte e refeitos, com pedaço que pode passar dele, usam `EmDobro`: outra volta só se couber.
+- **Orçamento por quadro** é escrito para 60. Em 30, `ORCAMENTO.vezes` o dá em dobro enquanto o quadro anterior couber: quem criar um novo o multiplica. Com pedaço que pode passar dele (montagem, descarte, manchas), `ORCAMENTO.volta` e `outra`, que só roda se couber.
 - **Sem limite:** o salto do TELEPORTE, a rajada e a CPU parada do MAPA DE TESTES, o TESTE DE GPU, o FPS REAL e o TETO DA TELA.
 
 ## Versão do jogo
