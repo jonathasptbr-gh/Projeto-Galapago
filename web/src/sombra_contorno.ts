@@ -10,8 +10,8 @@ import { ehInstancia } from './sombra_indexada';
  * caixa da vista entre o chão visto e o topo de quem projeta), e o retângulo da
  * tesoura que o cobre tem o dobro da área. Aqui o polígono vira até 6 planos
  * de mundo paralelos à luz: a malha inteira além de um deles sai do passe, e
- * das instâncias de cada malha só vão as que o alcançam. Dentro do contorno o
- * mapa é o mesmo, texel a texel; fora dele ninguém lê.
+ * das instâncias de cada malha só vão as que o alcançam. Fora do contorno
+ * ninguém lê; dentro, só falta quem está depois da vista (abaixo).
  *
  * Preso ao mundo, o contorno vale enquanto a vista cabe nele; a folga em volta
  * (`FOLGA_CONTORNO_U`) só precisa durar até o sol pedir o próximo redesenho.
@@ -153,8 +153,8 @@ export function contornoDosPontos(
 }
 
 /**
- * Acrescenta a `c` os 4 lados da `vista` (planos de mundo para dentro; o de perto
- * não: os feixes leem até a câmera) e o chão `yBaixo` (`NaN`: não se sabe) que a luz
+ * Acrescenta a `c` os 4 lados da `vista` (planos de mundo para dentro, sem o de
+ * perto e o de longe) e o chão `yBaixo` (`NaN`: não se sabe) que a luz
  * (`dir`, unitária) atravessa para fora. Quem faz sombra num ponto lido está nele
  * ou antes dele, contra a luz: nunca além de um desses.
  */

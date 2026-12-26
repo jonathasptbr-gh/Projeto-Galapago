@@ -64,7 +64,7 @@ export const OTIM = {
   /**
    * DS19: o passe de sombra tira a malha e a instância que não alcançam o
    * CONTORNO do que a vista lê no mapa (`sombra_contorno`), metade do retângulo
-   * da tesoura. Vale no redesenho com o sol andando e no passe sem cache; com o
+   * da tesoura, nem quem está depois da vista no sentido da luz. Vale no redesenho com o sol andando e no passe sem cache; com o
    * sol lento, ou logo depois de a vista sair do contorno, fica o retângulo,
    * que cresce por faixas. Só com
    * `tesouraSombra` e `corteNaTesoura`. Desligada: só o retângulo corta.
