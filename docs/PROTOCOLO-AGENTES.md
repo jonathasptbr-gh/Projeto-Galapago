@@ -60,9 +60,7 @@ O guardião (`tools/docs.mjs`) diz a regra, o arquivo e a linha do que falta. A 
 
 ## Git
 
-O que é proibido está no [contrato](../AGENTS.md#regras-do-código).
-
-- Conferir o diff antes do commit. Mudança alheia ou inesperada: parar e perguntar, não absorver nem descartar.
+- O que é proibido está no [contrato](../AGENTS.md#regras-do-código). Conferir o diff antes do commit. Mudança alheia ou inesperada: parar e perguntar, não absorver nem descartar.
 - Conflito em pull ou push: mostrar o trecho e pedir decisão. Só no roadmap, vale o `main`, e a sessão edita as próprias linhas sem parar.
 
 ## Documentar
@@ -77,8 +75,7 @@ No mesmo commit do código. O que nasce e morre em cada tipo de doc está no [co
 ## Revisar
 
 Com o gate verde e **antes de publicar**, a sessão do lote chama um ou mais agentes (Opus) que não escreveram o código. Eles recebem o diff, a linha do item e esta seção; não a conclusão do autor. Não editam o clone.
-A pergunta 3 começa pela saída de `node tools/quebra.mjs` (em correção de bug, também `--desfaz`), que a sessão roda antes e entrega junto.
-Lote só de documentação ou trivial (texto, número, uma linha) dispensa a revisão.
+A pergunta 3 começa pela saída de `node tools/quebra.mjs` (em correção de bug, também `--desfaz`), que a sessão roda antes e entrega junto. Lote só de documentação ou trivial (texto, número, uma linha) dispensa a revisão.
 
 1. **Funciona?** O pedido vale no caso vizinho: duas coisas juntas, dedo ainda na tela, outra semente? Executar.
 2. **Irmãos:** quem mais lê, guarda, copia, limpa, desloca ou redimensiona o que mudou? Qual ficou de fora?
@@ -109,13 +106,11 @@ Lote só de documentação ou trivial (texto, número, uma linha) dispensa a rev
 - Lote sozinho: sempre `git pull --rebase origin main` antes do push; conjunto: `git fetch origin main`. Depois, `git push origin HEAD:main`.
 - O push vai num comando sozinho, exatamente assim: é o único que o operador liberou para todas as sessões (`.claude/settings.json`); forçar fica de fora.
 - No roadmap, mexer só na linha do próprio item e nas das sobras do lote; bug novo leva o próximo número livre, conferido depois desse `pull`.
-- Conferir com `tools/estado.sh --ci` que o site serve o jogo do HEAD. Push só de documentação roda só o guardião e não publica: o site segue no último código aprovado.
-- Reverter: `git revert` do commit e novo push em `main` (republica o anterior).
+- Conferir com `tools/estado.sh --ci` que o site serve o jogo do HEAD. Push só de documentação roda só o guardião e não publica: o site segue no último código aprovado. Reverter: `git revert` do commit e novo push em `main` (republica o anterior).
 
 ## Relatar
 
 Mensagens ao operador, em português, marcadas no início:
-
 - **DECISÃO**: só o que o agente não pode escolher; numerada, com opções, a recomendada e o que acontece sem resposta. O operador responde numa linha ("1a 2b").
 - **ENTREGA**: até ~5 linhas: o que muda para o operador, a versão publicada ([como se calcula](guias/web.md#versão-do-jogo)), commit e link do jogo; nunca onde olhar nem o que ficou sem verificar (falha conhecida vai como AVISO); risco só se for real e específico; achado ou sobra descartada, com o motivo, se houver.
 - **AVISO**: o que mudou o plano (atraso, bloqueio, limite de uso). **ESTADO**: quadro geral, quando o operador pedir.
@@ -135,36 +130,40 @@ O que cada papel faz e quem abre sessões está no [contrato](../AGENTS.md#como-
   - **De trabalho:** trocar só entre etapas, com o sha entregue; no meio de uma, só aos 40 pontos (`cost_usd` do `get_session`) ou no [teto](#reparar). Ela se mede a cada commit, para nele e entrega a passagem; só segue se faltar apenas gate e entrega.
   - **De publicação:** sessão nova a cada ciclo de 5 h em que publicou, ou depois de 4 publicações.
   - **Dividir antes de abrir:** item que não cabe nisso (cenário, mundo, água) vira etapas escritas pela gerência, cada uma com aceite próprio, ramo que possa ser publicado sozinho e sessão nova.
-  - **Avaliação do ciclo** (operador): a cada reinício do limite de 5 h, a gerência marca o seguinte e abre uma sessão que mede as outras. Ajuste de método ela adota e põe à prova; contrato, metas e revisão seguem com o operador. Na troca, a gerência nova remarca.
 - **Direção:** aberta pelo operador ao lado da gerência, não acima: fecha o conceito com o operador antes de um item entrar na fila. O que ela fecha chega à gerência pelo operador.
 - Retoque no mesmo assunto, pouco depois da entrega e com contexto moderado, volta à sessão que fez o lote; com muito tempo, contexto grande ou outros lotes nos mesmos arquivos, sessão nova.
+
+### Rotina da gerência
+
+Regra do operador: toda gerência cumpre a lista inteira ao abrir, venha ou não na passagem, e a mantém até a troca.
+1. **Ler** o que o [contrato](../AGENTS.md#como-trabalhamos) manda e, no artefato privado "Consumo por ciclo" (`list_artifacts`), o `dados.json`: consumo de cada ciclo e `experimentos` (ajustes de método em prova, que seguem valendo).
+2. **Assumir:** avisar as sessões vivas do seu id, arquivar a gerência anterior e dizer ao operador, em poucas linhas, o que corre e o que espera por ele.
+3. **Avaliação do ciclo** (consumo): ter sempre uma, e só uma, marcada nesta sessão (`list_triggers`, `send_later`), 3 minutos depois do reinício do limite de 5 h (`resetsAt`, no `get_session`).
+   - Ao disparar: marcar a seguinte; se alguma sessão de trabalho ou publicação gastou no ciclo, abrir `📊 Avaliação do ciclo` (Opus, médio), com o pedido de executar o `briefing.md` do mesmo artefato, o id da gerência e as horas do ciclo.
+   - Conferir que ela gravou o consumo no `dados.json`; adotar até 2 ajustes de método e anotá-los em `experimentos`. Contrato, metas e revisão seguem com o operador.
+4. **A cada sessão aberta:** `model` e `effort` escolhidos pela tarefa ([níveis](#executar-ou-delegar)) e escritos no `create_session`, sem exceção; conferir no `get_session` que valeram.
+5. **Regra nova que o operador der à gerência** entra no protocolo no mesmo dia, com aviso a ele: não é proposta, e regra só na passagem se perde.
 
 ## Abrir uma sessão
 
 Para quem abre (gerência ou operador). Na nuvem, `create_session` (mesmo ambiente e repositório, com [`model` e `effort`](#executar-ou-delegar)) com o prompt abaixo; sem a ferramenta, o prompt vai na resposta, num bloco de código para copiar.
-Na troca, a passagem leva o que o roadmap não diz: promessas e perguntas em aberto ao operador, sessões vivas com id e ramo, erros já achados. A nova gerência avisa as sessões vivas do seu id e só então arquiva a anterior (`archive_session`); a de trabalho, quem arquiva é a gerência.
-O prompt preenchido é efêmero: não vai ao repositório. Título (operador): `⭐ GERÊNCIA`, `🚀 Publicação`, `🧭 DIREÇÃO`, `🔨 <assunto> (<item>)`; parada, `💤`.
+Na troca, a passagem leva o que o roadmap não diz: promessas e perguntas em aberto ao operador, sessões vivas com id e ramo, erros já achados. A nova cumpre a [rotina da gerência](#rotina-da-gerência); a sessão de trabalho, quem arquiva (`archive_session`) é a gerência.
+O prompt preenchido é efêmero: não vai ao repositório, não repete o contrato (aponta o trecho), não leva token nem dado pessoal e descreve o estado atual do clone, não o plano antigo. Título (operador): `⭐ GERÊNCIA`, `🚀 Publicação`, `🧭 DIREÇÃO`, `🔨 <assunto> (<item>)`; parada, `💤`.
 ```md
 # Projeto Galápago — <item> (sessão nova)
 
-Executar só **<item>** do roadmap (docs/ROADMAP.md#<âncora>): <resultado aceitável>.
-Decisões já tomadas pelo operador: <...>. O que não presumir: <...>.
+Executar só **<item>** do roadmap (docs/ROADMAP.md#<âncora>): <resultado aceitável>. Decisões já tomadas pelo operador: <...>. O que não presumir: <...>.
 Estado medido: HEAD <sha>, site serve <sha>, CI <verde/vermelho>; confirmar com `tools/estado.sh --ci`.
 A cada commit, medir-se (`get_session` sem id): aos 40 pontos, parar e passar adiante; antes disso, trocar só entre etapas.
 
-Ler: AGENTS.md; protocolo §Começar, §Verificar, §Documentar, §Revisar,
-§Publicar; guia <sistema> §<seções>; <arquivos de código>. Não ler: acervo inteiro, material passado.
+Ler: AGENTS.md; protocolo §Começar, §Verificar, §Documentar, §Revisar, §Publicar; guia <sistema> §<seções>; <arquivos de código>. Não ler: acervo inteiro, material passado.
 
 Armadilhas já achadas:
 - <o que quebrou, causa e contorno>
 
-Fechar: `tools/testes.sh enxuto`, revisão conforme §Revisar, push conforme §Publicar,
-`tools/estado.sh --ci`, relatório conforme §Relatar.
+Fechar: `tools/testes.sh enxuto`, revisão conforme §Revisar, push conforme §Publicar, `tools/estado.sh --ci`, relatório conforme §Relatar.
 ```
-
-O prompt não repete o contrato (aponta o trecho), não leva token nem dado pessoal e descreve o estado atual do clone, não o plano antigo.
 
 ## Consultar o passado
 
-O git guarda o que saiu dos docs: `git log --oneline -- <arquivo>` acha o commit, e `git show <commit>:<arquivo>` mostra o texto de então. Material apagado na limpeza da revisão (estudos, relatórios, histórico do roadmap) se lê assim, a partir do commit anterior ao que o apagou.
-A lista do que saiu, com o commit de cada um: `git log --diff-filter=D --no-renames --name-only -- docs/`.
+O git guarda o que saiu dos docs: `git log --oneline -- <arquivo>` acha o commit, e `git show <commit>:<arquivo>` mostra o texto de então (material apagado: o commit anterior ao que o apagou). A lista do que saiu, com o commit de cada um: `git log --diff-filter=D --no-renames --name-only -- docs/`.

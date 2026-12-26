@@ -9,3 +9,6 @@ send_message
 create_session
 archive_session
 extraHeader
+briefing.md
+dados.json
+resetsAt
