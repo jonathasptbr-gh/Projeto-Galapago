@@ -89,11 +89,12 @@ export interface GpuEnsaio { estacao: string; etapas: string[]; teto_s?: number;
 /** FPS REAL SEM LIMITE: quanto roda em cada lugar (`medir_s`); `depois`: o possível se mede de novo no fim, já quente. */
 export interface VazaoEnsaio { acalmar_s: number; trecho_s: number; trecho_quadros: number; estacoes: { estacao: string; medir_s: number; depois?: boolean }[] }
 
-/** `real` é o FPS REAL SEM LIMITE, com roteiro próprio; `curto` e `realCurto` são os da prova no navegador. */
-export type Versao = 'completo' | 'rapido' | 'curto' | 'real' | 'realCurto';
+/** `agua` é o teste da água, do chão e das copas, só com o TESTE DE GPU; `real` é o FPS REAL SEM LIMITE, com roteiro próprio; `curto` e `realCurto` são os da prova no navegador. */
+export type Versao = 'completo' | 'rapido' | 'agua' | 'curto' | 'real' | 'realCurto';
 
 /** O que muda de uma versão do roteiro para a outra. */
 export interface VersaoEnsaio {
+  /** Onde se mede o jogo normal; sem nenhuma, o roteiro é só o TESTE DE GPU. */
   estacoes: string[];
   corrida: boolean;
   gpu: GpuEnsaio[];
@@ -135,7 +136,7 @@ export function validarConfig(cfg: ConfigMapaTestes): string[] {
   for (const e of cfg.estacoes) if (!(e.esperado?.chamadas > 0 && e.esperado.triangulos > 0)) erros.push(`esperado de ${e.id}`);
   if (!cfg.corrida.ate.length) erros.push('corrida sem pontos');
   for (const [nome, v] of Object.entries(cfg.versoes)) {
-    if (!v.estacoes.length) erros.push(`${nome} sem estações`);
+    if (!v.estacoes.length && !v.gpu.length) erros.push(`${nome} sem estações`);
     for (const id of [...v.estacoes, ...v.gpu.map((g) => g.estacao)]) if (!ids.has(id)) erros.push(`${nome}: ${id}`);
     for (const g of v.gpu) if (!g.etapas.length || new Set(g.etapas).size !== g.etapas.length) erros.push(`${nome}: etapas de ${g.estacao}`);
     const reais = v.vazao?.estacoes.map((e) => e.estacao);
@@ -146,7 +147,7 @@ export function validarConfig(cfg: ConfigMapaTestes): string[] {
   return erros;
 }
 
-/** Os passos, na ordem: as estações, a corrida, o TESTE DE GPU e a primeira estação de novo. */
+/** Os passos, na ordem: as estações, a corrida, o TESTE DE GPU e a primeira estação, se houver, de novo. */
 export function montarRoteiro(cfg: ConfigMapaTestes, versao: Versao): PassoMapa[] {
   const v = cfg.versoes[versao], tempos = v.tempos;
   const estacao = (id: string): EstacaoEnsaio => {
@@ -168,8 +169,8 @@ export function montarRoteiro(cfg: ConfigMapaTestes, versao: Versao): PassoMapa[
   return [
     ...v.estacoes.map((id, i): PassoMapa => ({ tipo: 'estacao', estacao: estacao(id), tempos: primeira(i) })),
     ...(v.corrida ? [{ tipo: 'corrida', corrida, tempos } as const] : []),
-    ...v.gpu.map((g): PassoMapa => ({ tipo: 'gpu', estacao: estacao(g.estacao), tempos, etapas: g.etapas, teto_s: g.teto_s ?? v.gpu_teto_s, blocos: g.blocos })),
-    { tipo: 'estacao', estacao: estacao(v.estacoes[0]), tempos, repete: true },
+    ...v.gpu.map((g, i): PassoMapa => ({ tipo: 'gpu', estacao: estacao(g.estacao), tempos: v.estacoes.length ? tempos : primeira(i), etapas: g.etapas, teto_s: g.teto_s ?? v.gpu_teto_s, blocos: g.blocos })),
+    ...v.estacoes.slice(0, 1).map((id): PassoMapa => ({ tipo: 'estacao', estacao: estacao(id), tempos, repete: true })),
   ];
 }
 
@@ -254,7 +255,7 @@ export function doPiorAoMelhor<T extends { quadro: ResumoMapa | null; potencial:
 
 /** Etapas que são pedaço de outra: fora da lista do que mais custa quando a outra foi medida na mesma estação. */
 export const PARTE_DE: Readonly<Record<string, string>> = {
-  'agua-luz': 'agua', 'agua-sem-pocas': 'agua', 'agua-reflexo-ceu': 'agua', 'agua-contato': 'agua', 'agua-movimento': 'agua',
+  'agua-luz': 'agua', 'agua-enxuta': 'agua', 'agua-lastro': 'agua', 'copa-sem-furo': 'copas', 'agua-sem-pocas': 'agua', 'agua-reflexo-ceu': 'agua', 'agua-contato': 'agua', 'agua-movimento': 'agua',
   'agua-sem-refracao': 'agua', 'agua-copia': 'agua', 'agua-espelho': 'agua', 'chao-sem-musgo': 'chao', 'chao-sem-neve': 'chao', 'chao-sem-lama': 'chao', 'chao-sem-folhas': 'chao', 'chao-sem-pedra': 'chao', 'chao-sem-beira': 'chao',
   relevo: 'chao', 'sombra-objetos': 'sombra', 'sombra-copas': 'sombra-objetos', 'sombra-lobo': 'sombra', fxaa: 'passe-final', nitidez: 'passe-final', nevoa: 'passe-final',
   formacoes: 'rochas', 'sub-bosque-fl1': 'plantas',

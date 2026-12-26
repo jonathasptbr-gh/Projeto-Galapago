@@ -80,8 +80,8 @@ describe('MAPA DE TESTES: os dados e o roteiro', () => {
     for (const v of Object.values(cfg.versoes)) for (const g of v.gpu) if (cfg.estacoes.find((e) => e.id === g.estacao)!.cena.cheia) {
       for (const e of ['agua-reflexo-ceu', 'agua-espelho']) expect(g.etapas).not.toContain(e);
     }
-    expect(opcoesDaGpu(de('outono'))).toEqual({ tetoMs: 34_000, cargas: 8, intercalado: { ...INTERCALADO_PADRAO, blocos: 32 } });
-    expect(opcoesDaGpu(de('lago'))).toEqual({ tetoMs: 18_000, cargas: 8, intercalado: INTERCALADO_PADRAO });
+    expect(opcoesDaGpu(de('outono'))).toEqual({ tetoMs: 34_000, prontoMaxMs: 20_000, cargas: 8, intercalado: { ...INTERCALADO_PADRAO, blocos: 32 } });
+    expect(opcoesDaGpu(de('lago'))).toEqual({ tetoMs: 18_000, prontoMaxMs: 20_000, cargas: 8, intercalado: INTERCALADO_PADRAO });
     const torto = structuredClone(cfg);
     torto.versoes.completo.gpu[0].blocos = 30;
     expect(validarConfig(torto)).toEqual(['completo: blocos de pedras']);
@@ -104,6 +104,29 @@ describe('MAPA DE TESTES: os dados e o roteiro', () => {
     expect(a.tempos.aquecer_s).toBeGreaterThanOrEqual(b.tempos.aquecer_s + 5);
     // Todo passo que mede a GPU a aquece; o da prova no navegador, não.
     for (const v of ['completo', 'rapido'] as const) for (const p of montarRoteiro(cfg, v)) expect(p.tempos.aquecer_gpu_s).toBeGreaterThan(1.5);
+  });
+
+  it('água: só o TESTE DE GPU, nos três lugares do estudo, e cada etapa começa antes do teto', () => {
+    const passos = montarRoteiro(cfg, 'agua');
+    expect(passos.map(nome)).toEqual(['gpu:lago', 'gpu:vagalumes', 'gpu:mata']);
+    // O quadro em rajada do S20 FE (ms) em cada um: 32 blocos de 3 quadros de 2 desenhos por etapa, depois de 3 s da referência longa.
+    const RAJADA: Record<string, number> = { lago: 69.6, vagalumes: 76.6, mata: 45.1 };
+    for (const p of passos) if (p.tipo === 'gpu') {
+      expect(opcoesDaGpu(p).intercalado).toEqual({ ...INTERCALADO_PADRAO, blocos: 32 });
+      const porEtapa = (p.blocos! * 3 * 2 * RAJADA[p.estacao.id]) / 1000;
+      // Sobram 5 s para compilar os programas novos.
+      expect(3 + porEtapa * (p.etapas.length - 1) + 5, p.estacao.id).toBeLessThan(p.teto_s);
+    }
+    // A primeira chega com o aparelho acabando de abrir o mundo.
+    expect(passos[0].tempos.aquecer_s).toBeGreaterThanOrEqual(passos[1].tempos.aquecer_s + 5);
+    expect(duracaoPrevista(cfg, 'agua')).toBeGreaterThan(200);
+    expect(duracaoPrevista(cfg, 'agua')).toBeLessThanOrEqual(300);
+    // Pedaço de outra não conta em dobro nas mais caras.
+    const e = (id: string) => ({ id, rotulo: id, dif_ms: 9, pct: 9, faixa_ms: [8, 10] as [number, number] });
+    expect(maisCaras([{ estacao: 'lago', etapas: ['agua', 'agua-enxuta', 'agua-lastro', 'copas', 'copa-sem-furo'].map(e) }]).map((x) => x.id)).toEqual(['agua', 'copas']);
+    const vazio = structuredClone(cfg);
+    vazio.versoes.agua.gpu = [];
+    expect(validarConfig(vazio)).toEqual(['agua sem estações']);
   });
 
   it('o roteiro é o mesmo a cada vez, e o curto corre poucos quadros', () => {

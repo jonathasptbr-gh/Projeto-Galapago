@@ -1294,7 +1294,7 @@ function iniciarEnsaio(): void {
     registro: () => ({ ...(JSON.parse(snapshot()) as Record<string, unknown>), teste_gpu: undefined, mapa_testes: undefined }),
   };
   mapaTestes = new MapaTestes(contexto);
-  if (mapaTestes.cfg.versoes[mapaTestes.versao].vazao) {
+  if (mapaTestes.ignoraLimite) {
     limiteQuadros.ignorar();
     usarRitmo();
   }
@@ -1335,7 +1335,7 @@ function atearEmVolta(l: { x: number; z: number }): void {
  * resultado da aba (reabre em ⚙ enquanto a aba viver).
  */
 function ligarMapaTestes(): void {
-  const botoes = { mapaTestes: 'completo', mapaTestesRapido: 'rapido', fpsReal: 'real' } as const;
+  const botoes = { mapaTestes: 'completo', mapaTestesRapido: 'rapido', testeAgua: 'agua', fpsReal: 'real' } as const;
   for (const [id, versao] of Object.entries(botoes)) {
     const b = document.getElementById(id);
     if (b) b.hidden = ENSAIO;

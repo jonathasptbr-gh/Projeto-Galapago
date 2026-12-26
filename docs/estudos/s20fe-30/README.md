@@ -114,24 +114,22 @@ Nada daqui se faz sem foto e sem o sim do operador. Ganho em rajada.
 
 ## 4. O teste no aparelho: a receita
 
-Uma rodada só, num roteiro novo do MAPA. Descrito, não construído. Ele responde duas perguntas: quanto rendem, no máximo, o corte 2 na água e o corte 1 nas copas?
+Uma rodada só: ⚙ › MEDIÇÃO E TESTES › **TESTE DA ÁGUA, DO CHÃO E DAS COPAS** ([medição](../../guias/medicao.md#mapa-de-testes)). Espera o resultado do aparelho. Ele responde duas perguntas: quanto rendem, no máximo, o corte 2 na água e o corte 1 nas copas?
 
 ### As etapas
 
 | etapa | o que faz | imagem |
 |---|---|---|
-| `agua-contato` (já existe) | zera os pontos de contato: `uAguaObstN` e `uAguaEpicentrosN`; o programa é o inteiro | perde anéis e contato |
-| `agua-enxuta` (nova) | o mesmo, com o programa enxuto | igual à de cima |
-| `agua-lastro` (nova) | a enxuta com 60 blocos que nunca rodam, até o tamanho da inteira | igual à de cima |
-| `copa-sem-furo` (nova) | o recorte das copas sem a conta do furo | muda só dentro do furo |
-| `agua`, `chao`, `copas`, `chao-sem-pedra` (já existem) | o custo de cada um, para conferir a conta | muda, menos a última |
+| `agua-contato` | zera os pontos de contato: `uAguaObstN` e `uAguaEpicentrosN`; o programa é o inteiro | perde anéis e contato |
+| `agua-enxuta` | o mesmo, com o programa enxuto | igual à de cima |
+| `agua-lastro` | a enxuta com 60 blocos que nunca rodam, até o tamanho da inteira | igual à de cima |
+| `copa-sem-furo` | o recorte das copas sem a conta do furo | muda só dentro do furo |
+| `agua`, `chao`, `copas`, `chao-sem-pedra` | o custo de cada um, para conferir a conta | muda, menos a última |
 
 - **Onde está a água:** as malhas `lago_rio` (rio e lago) e `pocas_relevo` (poça e cheia), material `agua_contorno`, em [`agua_relevo_view.ts`](../../../web/src/agua_relevo_view.ts).
-- **Como enxugar:** levar as funções de texto de [`agua_enxuta.mjs`](../../../web/bench/agua_enxuta.mjs). A da enxuta troca por constante o uniform que está zerado (chuva, anéis, sol, lua, câmera aberta) e as chaves do perfil, e larga o laço das pedras. A conta é a mesma com o mesmo número; por isso a imagem não muda.
-- **O lastro:** no mesmo arquivo. Fica com os registradores e as ondas da enxuta e cresce no tamanho. Também faz 60 comparações a mais por pixel, e o driver da Qualcomm pode rodar o que devia pular.
-- **Como trocar o programa:** do jeito de `chaoSem`, em [`teste_gpu_jogo.ts`](../../../web/src/teste_gpu_jogo.ts): embrulhar o `onBeforeCompile`, com chave de cache própria. Os contatos se zeram com `zerarNaAgua`, também a cada quadro.
-- **A chave leva o que foi fixado** (a função está no arquivo): o material é o mesmo em todo lugar, e sem isso os vagalumes usariam o programa do lago, sem luar.
-- **As copas:** no material das gêmeas (`prepasse:flora:Folhas_*`), cortar de `vec3 oclusaoEixo =` até o `discard` do sumiço. O programa cai de 328 para 59 instruções.
+- **Como se enxuga** ([`agua_enxuta.ts`](../../../web/src/agua_enxuta.ts)): troca por constante o uniform que está zerado (chuva, anéis, sol, lua, câmera aberta) e as chaves do perfil, e larga o laço das pedras. A conta é a mesma com o mesmo número; por isso a imagem não muda.
+- **O lastro** fica com os registradores e as ondas da enxuta e cresce no tamanho. Também faz 60 comparações a mais por pixel, e o driver da Qualcomm pode rodar o que devia pular.
+- **As copas:** no material das gêmeas (`prepasse:flora:Folhas_*`), sai o trecho de `vec3 oclusaoEixo =` até o `discard` do sumiço. O programa cai de 328 para 59 instruções.
 - **O chão:** é a malha `terreno_gerado`. `chao-sem-beira` não serve de versão enxuta: muda a imagem em todo lugar com água.
 
 | água do rio, no compilador aberto | instruções | tamanho | registradores | ondas |
@@ -170,10 +168,6 @@ Cada `dif_ms` é quanto a etapa poupa. O que vale é a diferença entre elas:
 - **Nas copas:** a conta prevê até 14 ms em rajada na `copa-sem-furo`; com 5 ou mais, o corte 1 vale, e rende uns dois terços do que ela mostrar.
 - **Tempo:** 12 etapas e três viagens, uns 5 minutos, dos quais ~2 min e 40 s são desenho (*conta*).
 - **Aparelho** frio e sem carregar; anotar a `carga_plena_ms` do começo e do fim.
-- **No código:** as três etapas novas entram também em `PARTE_DE` (`sim/mapa_testes.ts`), senão contam em dobro na lista das mais caras.
-- **O e2e das etapas** só lê a versão `completo`; tem de ler também a nova, senão passa sem testar nada.
-- **Antes de publicar as etapas:** `node bench/agua_enxuta.mjs` tem de dar 0 pixel de diferença nas três versões, e o `mapa_testes_etapas.spec.mjs`, passar.
-- **Esse teste pede que o quadro mude** com a etapa: as três da água mudam (o contato muda ~13 mil pixels no lago e ~14 mil nos vagalumes), mas a `chao-sem-pedra` nos vagalumes não muda e precisa de exceção.
 
 **Fica para outra rodada:** o perfil `media` em 720p, com foto (lista 2).
 

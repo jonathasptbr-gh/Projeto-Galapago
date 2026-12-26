@@ -276,9 +276,11 @@ const DESCARTE_GPU = 4;
 /** Amostras da carga fixa no começo e no fim de cada TESTE DE GPU. */
 const CARGAS_DO_TESTE = 8;
 
+/** Quanto o TESTE DE GPU espera por um programa novo (ms): o da água, no S20 FE, pode passar dos 6 s de sempre, e medido antes não vale. */
+const PRONTO_NO_MAPA_MS = 20_000;
 /** O teto e os blocos do TESTE DE GPU numa estação. */
 export const opcoesDaGpu = (p: Pick<Extract<PassoMapa, { tipo: 'gpu' }>, 'teto_s' | 'blocos'>): Partial<OpcoesTesteGpu> =>
-  ({ tetoMs: p.teto_s * 1000, cargas: CARGAS_DO_TESTE, intercalado: { ...INTERCALADO_PADRAO, blocos: p.blocos ?? INTERCALADO_PADRAO.blocos } });
+  ({ tetoMs: p.teto_s * 1000, prontoMaxMs: PRONTO_NO_MAPA_MS, cargas: CARGAS_DO_TESTE, intercalado: { ...INTERCALADO_PADRAO, blocos: p.blocos ?? INTERCALADO_PADRAO.blocos } });
 /** Quadros da corrida guardados com detalhe: onde todos se perdem, só os primeiros. */
 const DETALHES_MAX = 400;
 /** A corrida acaba a esta distância do último ponto (m). */
@@ -356,7 +358,7 @@ export class MapaTestes {
     if (erros.length) throw new Error(`mapa_testes.json: ${erros.join(', ')}`);
     this.versao = versao;
     this.roteiro = montarRoteiro(cfg, versao);
-    this.nome = cfg.versoes[versao].vazao ? 'FPS REAL SEM LIMITE' : 'MAPA DE TESTES';
+    this.nome = nomeDoRoteiro(versao);
     this.aquecedor = new AquecedorGpu(cfg.versoes[versao].tempos.aquecer_gpu_s * 1000);
     this.painel = document.createElement('div');
     this.painel.id = 'mapaTestesAndamento';
@@ -379,6 +381,12 @@ export class MapaTestes {
 
   get terminou(): boolean {
     return this.acabou;
+  }
+
+  /** O roteiro sem jogo normal (só o TESTE DE GPU) ou sem esperar a tela: o LIMITE DE QUADROS do jogador não entra. */
+  get ignoraLimite(): boolean {
+    const v = this.cfg.versoes[this.versao];
+    return !!v.vazao || !v.estacoes.length;
   }
 
   /** Fora do jogo normal (a rajada, a CPU no quadro parado e o TESTE DE GPU), o LIMITE DE QUADROS não vale. */
@@ -894,6 +902,9 @@ export class MapaTestes {
     });
   }
 }
+
+/** O nome do roteiro nas telas: o do andamento e o do resultado. */
+export const nomeDoRoteiro = (v: Versao): string => (v === 'agua' ? 'TESTE DA ÁGUA, DO CHÃO E DAS COPAS' : CONFIG_MAPA.versoes[v].vazao ? 'FPS REAL SEM LIMITE' : 'MAPA DE TESTES');
 
 /** As duas pontas de um TESTE DE GPU no relógio cheio? `null`: falta uma, e a outra não o desmente. */
 export function pontasCheias(c: CargaDoTeste | undefined, plena: number | null): boolean | null {
