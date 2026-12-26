@@ -20,7 +20,7 @@
  "anel_pulo": {
   "aneis": 12, "aneis_de_fitas": 3, "direcoes": 16, "fitas": 9, "desvio": 0.12, "nasce": 0.8, "borda": 2.6, "frente": 0.18,
   "altura": 0.3, "rolo": 0.55, "topo": 2.9, "some": [0.8, 0.94],
-  "rabo_s": 0.34, "meia_largura": 0.14, "alfa": 0.32, "atraso_s": 0.1, "parede": 1.3, "mergulha": 0.6, "sucede_s": 0.3,
+  "rabo_s": 0.34, "meia_largura": 0.3, "alfa": 0.3, "atraso_s": 0.1, "parede": 1.3, "mergulha": 0.6, "sucede_s": 0.3,
   "pecas": {
    "por_anel": 48, "tamanho": [0.13, 0.23], "chao": 0.03, "rente": 0.12, "antes_s": 0.08, "corre_min": 0.7, "corre_cedo": 0.3,
    "punhados": 8, "no_punhado": 0.65, "punhado_rad": 0.28, "punhado_m": 0.08, "cedo": 0.35, "fica": [0.5, 0.95], "passa": [0.72, 1.25],

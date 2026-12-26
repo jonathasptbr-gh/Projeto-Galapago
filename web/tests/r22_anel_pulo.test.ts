@@ -14,7 +14,7 @@ type Ponto = { x: number; y: number; z: number };
 
 /** Roda `s` segundos a 60 fps; `pulos` = [quando (s), linha do bote ax, az, bx, bz]. `ver` a cada quadro. */
 function rodar(
-  s: number, pulos: number[][], ver: (a: AnelDoPulo, t: number, fitas: Ponto[][], alfas: number[], pecas: Ponto[], alfa: number[][]) => void,
+  s: number, pulos: number[][], ver: (a: AnelDoPulo, t: number, fitas: Ponto[][], alfas: number[], pecas: Ponto[], alfa: number[][], largas: number[]) => void,
   o: { altura?: (x: number, z: number) => number | null; chao?: LeChao; semente?: number } = {},
 ): AnelDoPulo {
   const altura = o.altura ?? ((): number => 0);
@@ -35,7 +35,8 @@ function rodar(
       Array.from({ length: n }, (_v, l) => Array.from({ length: PONTOS_VEU }, (_w, j) => le(pos, l * PONTOS_VEU + j))),
       Array.from({ length: n }, (_v, l) => Math.max(...Array.from({ length: PONTOS_VEU }, (_w, j) => fita[(l * PONTOS_VEU + j) * 4 + 1]))),
       Array.from({ length: m }, (_v, k) => le(pP, k)),
-      Array.from({ length: n }, (_v, l) => Array.from({ length: PONTOS_VEU }, (_w, j) => fita[(l * PONTOS_VEU + j) * 4 + 1])));
+      Array.from({ length: n }, (_v, l) => Array.from({ length: PONTOS_VEU }, (_w, j) => fita[(l * PONTOS_VEU + j) * 4 + 1])),
+      Array.from({ length: n }, (_v, l) => fita[(l * PONTOS_VEU + PONTOS_VEU / 2) * 4]));
   }
   return a;
 }
@@ -101,6 +102,19 @@ describe('R22 — as fitas do pulo saem num anel', () => {
     }
     // O rolo, agora só das folhas, segue parando antes do topo.
     expect(anguloDoRolo(99, 5)).toBeLessThan(Math.PI);
+  });
+
+  it('R56: toda fita é névoa larga e rala; nenhuma é um traço em linha', () => {
+    for (const semente of [1, 2, 3, 4, 5, 6]) {
+      let vistas = 0;
+      rodar(1.5, [PULO], (_a, _t, _f, alfas, _p, _alfa, largas) => {
+        // Meia largura (m) no meio da fita: o traço tinha 0,03, e a névoa de 0,14 ainda lia como risco.
+        for (const m of largas) expect(m).toBeGreaterThan(0.19);
+        for (const x of alfas) expect(x).toBeLessThan(0.36);
+        vistas += largas.length;
+      }, { semente });
+      expect(vistas).toBeGreaterThan(100);
+    }
   });
 
   it('entra e sai sem piscar, e é um pouco mais forte no rumo do pulo', () => {
