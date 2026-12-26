@@ -192,9 +192,9 @@ export interface ContextoMapa {
   fases(): Record<string, number>;
   /** O que o quadro anterior mandou à GPU. */
   envios(): Pick<DetalheDoEngasgo, 'programas' | 'envios' | 'kb' | 'buffers' | 'texturas'>;
-  /** Coletas de memória na sessão. */
   /** O tempo (ms) nas mensagens do Worker desde o começo do último quadro. */
   mensagem(): number;
+  /** Coletas de memória na sessão. */
   coletas(): Coletas;
   /** Vigia as chamadas GL até `soltar` (só na corrida). */
   vigiarGl(): VigiaGl;
