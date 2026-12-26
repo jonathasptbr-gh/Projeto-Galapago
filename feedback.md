@@ -2,11 +2,11 @@
 
 Caderno do chat de FEEDBACK. Só no ramo `claude/feedback`; nunca entra no `main`.
 Tipos: bug (quebra leitura ou função), retoque (gosto ou acabamento), ideia (coisa nova).
-Próximo número: F18.
+Próximo número: F19.
 Ideias que ele marcar como "só uma ideia" ou "para outra hora": repassar como IDEIA SOLTA, separadas de bug, retoque e pedido.
 Gerência atual: session_01D2cKoZMyaMzNzj8qMSbSL8. A anterior informou em 2026-12-25 já ter recebido F11 e F12.
 Na gerência (Estacionamento): F1 e F2 = R49; F3 = R50; F4 = R51; F5 = R52; F6 = R53; F7 = R54; F8 = R55.
-F15 = R61; F16 = B107; F17 = R62. Próximo item: F18.
+F15 = R61; F16 = B107; F17 = R62. Próximo item: F19.
 
 ## Itens
 
@@ -70,3 +70,29 @@ Registro no contêiner (não vai ao repositório): /root/.claude/uploads/746227b
 
 ### F17 · 2026-12-25 · retoque · planta, moitas de esconderijo · repassado (2026-12-25)
 "Os arbustos que são usados para se esconder, as moitas, devem ser substituídas de painéis para objetos 3d, pois está ficando muito destacado os painéis deles."
+
+### F18 · 2026-12-26 · retoque · planta, disposição dos juncos (não só a taboa) · repassado (2026-12-26)
+"Feedback sobre os juncos, não apenas as taboas". São dois textos; dele: "não precisa levar ao pé da letra, mas o cerne do feedback deve ser analisado, oque você acha que podemos fazer para melhorar?"
+
+Texto 1: "A disposição dos juncos apresenta sinais de artificialidade em vários níveis:
+- Padrão geométrico e bordas: As manchas de juncos formam blocos, faixas e "cortinas" com alinhamento horizontal e vertical perceptível, contornos recortados e transições abruptas contra a água aberta e as margens, em vez de bordas irregulares e orgânicas.
+- Distribuição espacial e agrupamento: Há pouca variação de jitter ou clusterização em touceiras naturais; a ocupação parece depender de uma grade ou máscara rígida, mantendo densidade quase homogênea tanto em zonas abertas quanto em áreas de transição.
+- Relação com a batimetria e o ambiente: A densidade e a presença das hastes não acompanham de forma clara um gradiente de profundidade, margem ou correnteza (como o canal superior), faltando faixas de rarefação progressiva ao redor das clareiras e da estrutura central.
+- Escala, silhueta e variação: As hastes exibem altura, espessura e topo bastante uniformes — criando efeito de "tapete aparado" — com pouca mistura de brotações baixas, caules parcialmente submersos ou variação cromática/lumínica entre instâncias vizinhas."
+
+Texto 2: "[PROMPT DE REFINAMENTO DE AMBIENTE — PÂNTANO / BANHADO COM JUNCOS]
+Contexto: Analise e ajuste a geração procedural/renderização desta cena de área úmida (pântano/brejo) em visão top-down/isométrica. O objetivo é maximizar o realismo ecológico mantendo o estilo estilizado do jogo.
+1. MANTER (Pontos fortes atuais):
+- O zoneamento macro está excelente: transição coerente de água aberta -> margem lodosa -> banco de juncos alagado -> vegetação arbustiva densa no entorno.
+- O mosaico de poças rasas entre os juncos funciona bem (microtopografia úmida).
+- As bordas irregulares entre água e vegetação e a posição das plantas flutuantes/lírios nas clareiras de água calma estão ecologicamente corretas.
+- A presença de um tufo central mais claro/seco ajuda a quebrar a repetição.
+2. CORRIGIR / MELHORAR (Ajustes técnicos e visuais):
+- Variedade de porte e inclinação no miolo: evitar que os juncos do centro formem um "tapete" uniforme com a mesma altura e hastes retas verticais. Gerar crescimento em touceiras/rizomas com alturas heterogêneas, hastes curvadas pelo vento, quebradas ou acamadas (lodging) sobre a água.
+- Formato dos canais de água: substituir as manchas arredondadas de ruído procedural por canais mais meândricos, alongados e direcionais, simulando fluxo de drenagem ou trilhas de fauna.
+- Margem de lama/areia: quebrar a suavidade da faixa marrom superior esquerda adicionando brotos pioneiros esparsos, juncos isolados invadindo a margem e irregularidades no barro.
+- Matéria orgânica e variação de cor: inserir palha/folhas secas na base das touceiras e hastes amareladas entrelaçadas ao verde, aumentando a variação cromática e profundidade.
+- Plantas flutuantes: variar mais os tamanhos e agrupá-las preferencialmente junto às hastes dos juncos e bordas protegidas, reduzindo a aparência de grupos isolados e limpos demais.
+3. META VISUAL: Manter a leitura macro natural atual, mas eliminar artefatos de uniformidade procedural no primeiro plano, aproximando o resultado da aparência de um brejo/mangue real estilizado."
+
+Relacionado: F11 e F12 (taboa). Sem foto, lugar nem versão no pedido.
