@@ -18,11 +18,11 @@ import { parseArgs } from 'node:util';
 import { abrirChromium, abrirPreview } from '../../tools/navegador.mjs';
 import { semDesenho } from '../e2e/sem_desenho.mjs';
 
-/** Semente, rumo (células por segundo de jogo a 60 quadros) e a parada da montanha de onde ela sai. */
+/** Semente e rumo, em células por segundo de jogo a 60 quadros; `ensaio`: a corrida do MAPA DE TESTES, em que ela anda pela rota, com as próprias pernas. */
 const CASOS = {
   leste42: { semente: 42, v: [8, 0] },
   sul7: { semente: 7, v: [0, 8] },
-  montanha42: { semente: 42, v: [5, 5], de: 'alto' },
+  mapa: { ensaio: true },
   parada: { semente: 42, v: [0, 0] },
 };
 /** Quadros de corrida antes da conta: o código esquenta e a primeira troca de janela passa. */
@@ -79,7 +79,7 @@ function contarBuffers() {
 }
 
 /** Corre `n` quadros com o passo fixo; devolve o número de trocas de janela. */
-const correr = (pagina, n, vazar = false) => pagina.evaluate(({ v, n, vazar }) => new Promise((ok) => {
+const correr = (pagina, n, vazar = false) => pagina.evaluate(({ v, n, vazar }) => new Promise((ok, falha) => {
   const g = window.__GALAPAGO__, PX = 32, preso = (window.__vazamento ??= []);
   let origem = `${g.origem.x},${g.origem.y}`, trocas = 0;
   const vazamentoDeProposito = () => {
@@ -91,24 +91,26 @@ const correr = (pagina, n, vazar = false) => pagina.evaluate(({ v, n, vazar }) =
     if (agora !== origem) trocas++;
     origem = agora;
     if (vazar) vazamentoDeProposito();
-    g.corpo.cancelarRota();
-    g.corpo.pos.x += v[0] * PX / 60;
-    g.corpo.pos.y += v[1] * PX / 60;
+    if (v) {
+      g.corpo.cancelarRota();
+      g.corpo.pos.x += v[0] * PX / 60;
+      g.corpo.pos.y += v[1] * PX / 60;
+    } else if (!g.mapaTestes().correndo) { falha(new Error('a corrida do MAPA acabou antes da conta: menos --quadros')); return; }
     if (--n > 0) requestAnimationFrame(passo); else ok(trocas);
   };
   requestAnimationFrame(passo);
 }), { v: caso.v, n, vazar });
 
-/** Vai a uma parada da montanha e espera a cena de lá. */
-async function irAte(pagina, parada) {
-  await pagina.evaluate((nome) => {
-    const g = window.__GALAPAGO__, p = g.lugarDaMontanha(nome);
-    if (!p) throw new Error(`sem a parada ${nome}`);
-    g.corpo.cancelarRota();
-    g.corpo.pos.x = (p.x - g.origem.x) * 32;
-    g.corpo.pos.y = (p.z - g.origem.y) * 32;
-  }, parada);
-  await pagina.waitForTimeout(15_000);
+/** Só a corrida do MAPA DE TESTES: os outros passos saem, o fim não volta ao save, e a vigia do GL, que é do teste e também aloca, sai. */
+async function comecarEnsaio(pagina) {
+  await pagina.evaluate(() => {
+    const m = window.__GALAPAGO__.mapaTestes();
+    m.aoFim = () => {};
+    m.roteiro.splice(0, m.roteiro.length, m.roteiro.find((p) => p.tipo === 'corrida'));
+    m.i = -1;
+  });
+  await pagina.waitForFunction(() => window.__GALAPAGO__.mapaTestes().correndo, null, { timeout: 180_000 });
+  await pagina.evaluate(() => window.__GALAPAGO__.mapaTestes().vigia?.soltar());
 }
 
 async function abrir(base, preparar) {
@@ -120,10 +122,10 @@ async function abrir(base, preparar) {
   await semDesenho(pagina);
   await pagina.addInitScript(() => localStorage.setItem('galapago-sobrevivencia', '0'));
   await preparar?.(contexto, pagina);
-  await pagina.goto(`${base}?semente=${caso.semente}&debug=1`, { waitUntil: 'domcontentloaded' });
+  await pagina.goto(`${base}?${caso.ensaio ? 'ensaio=1' : `semente=${caso.semente}&debug=1`}`, { waitUntil: 'domcontentloaded' });
   await pagina.waitForFunction(() => document.querySelector('#loading.off:not(.segura)') || document.querySelector('#loading.err'), null, { timeout: 180_000 });
   if (await pagina.locator('#loading.err').count()) throw new Error(`o jogo não abriu: ${erros[0] ?? 'sem erro na página'}`);
-  if (caso.de) await irAte(pagina, caso.de);
+  if (caso.ensaio) await comecarEnsaio(pagina);
   await correr(pagina, AQUECE);
   return { navegador, contexto, pagina, erros, cdp: await contexto.newCDPSession(pagina) };
 }
