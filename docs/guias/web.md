@@ -70,7 +70,7 @@ O Vitest ([config](../../web/vitest.config.ts)) usa um worker por núcleo e 20 s
 Tempo de parede não se afirma no gate: em paralelo, o cronômetro mede a carga. O limite de tempo mora em [`web/bench/`](../../web/bench/tempo.test.ts), com um worker só, e roda por `tools/bench.sh`; no CI é um passo que avisa e não bloqueia.
 
 - `tempo.test.ts` afirma o tempo da `margemDoChunk` no melhor de 5 e registra o de `gerarChunk`, `gerarJanela` e da vegetação.
-- `geometria_fria.test.ts` mede as geometrias da flora feitas pela primeira vez; `corrida_cpu.test.ts` é a [corrida sem desenho](mundo.md#streaming-dos-chunks) (só com `GALAPAGO_CORRIDA=1`); `visibilidade_censo.mjs`, o [censo](medicao.md#censo-de-visibilidade), no navegador.
+- `geometria_fria.test.ts` mede as geometrias da flora feitas pela primeira vez; `corrida_cpu.test.ts` é a [corrida sem desenho](mundo.md#streaming-dos-chunks) (só com `GALAPAGO_CORRIDA=1`); `visibilidade_censo.mjs`, o [censo](medicao.md#censo-de-visibilidade), e `regua_memoria.mjs`, a [régua de memória](medicao.md#régua-de-memória), no navegador.
 
 ### e2e e CI
 

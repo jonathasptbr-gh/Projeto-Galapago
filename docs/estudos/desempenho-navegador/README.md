@@ -79,7 +79,7 @@ Tudo do [guia da Qualcomm][qcom], salvo indicação.
 | instância pequena | em parte | cada planta leva 64 bytes de matriz; metade bastaria (AC9b) |
 | poucas trocas de programa e de uniform | em parte | a ordem é a da profundidade grossa; uniforms comuns sobem por programa |
 | LRZ viva depois do pré-passe | em parte | o pré-passe grava profundidade com a cor desligada. O guia diz que escrita com *parte* dos canais desliga a escrita da LRZ; se cor *nenhuma* conta, é *suposição*. O opaco já foi desenhado antes, e o efeito seria pequeno |
-| medir lixo e coletas a cada mudança | não fazemos | só há o indício do aparelho; proposta 3 |
+| medir lixo e coletas a cada mudança | já fazemos | no contêiner, a [régua de memória](../../guias/medicao.md#régua-de-memória); no aparelho, só o indício |
 | agendar com postTask e yield | não fazemos | o orçamento por quadro já reparte; ganho incerto |
 | desenhar num Worker (`OffscreenCanvas`) | não fazemos | grande demais agora |
 | uniforms comuns num bloco (UBO) | não fazemos | dentro da proposta 7 |
@@ -107,23 +107,15 @@ Nenhuma muda o que se vê de propósito. O esforço: pequeno (uma sessão curta)
 - **Evidência:** a soma com os `ArrayBuffer` é que chama a coleta grande ([V8][heap], e o contêiner). O [Slow Roads][slow] reusa blocos assim. **Que o número de coletas caia é suposição.**
 - **Tamanho:** dos 3,7 MB/s da thread principal, perto de metade é de blocos fáceis de guardar: a cópia recortada e as esferas da grama (~25 MB em 20 s) e as tabelas da janela (~9 MB).
 - **Esforço:** médio. **Risco à imagem:** baixo, mas o erro típico é ver número velho num bloco reusado: limpar, e testar.
-- **Provar:** começar só pela cópia recortada e pelas esferas, contar coletas pela proposta 3 e parar ali se não caírem.
+- **Provar:** começar só pela cópia recortada e pelas esferas, contar coletas pela [régua](../../guias/medicao.md#régua-de-memória) e parar ali se não caírem.
 - **Arquivos:** `recorte_instancias.ts`, `recorte_grama.ts`, `mundo_chunks.ts`, `sim/superficie.ts`, a água da janela; depois, `prefetch_worker.ts`, para devolver blocos ao Worker.
-
-### 3. Uma régua de lixo e de coletas
-
-- **Ganho:** nenhum direto; sem ela as propostas 1, 2 e 4 se provam no escuro, e o lixo volta sem ninguém ver.
-- **Evidência:** as contas deste estudo saíram de um roteiro de ~60 linhas; o do contêiner deu 31 MB/s, perto dos ~40 do aparelho.
-- **Esforço:** pequeno. **Risco à imagem:** nenhum.
-- **Provar:** duas corridas iguais dão KB por quadro parecidos; um vazamento posto de propósito aparece.
-- **Arquivos:** `web/bench/` (novo), o guia de medição.
 
 ### 4. Cortar o lixo de todo quadro
 
 - **Ganho:** menos coletas pequenas e um pouco de CPU; parada, ela ainda faz ~600 KB por quadro.
 - **Evidência:** no contêiner, por quadro: `Math.hypot` 27 KB, o vento das árvores (`passo`) 26, os uniforms de três números do three 26, a lista de `baciasNaArea` 19, e a microfauna ~4 % do total. Ganho por quadro pequeno, pois objeto que morre cedo é barato ([V8][v8]).
 - **Esforço:** pequeno a médio. **Risco à imagem:** nenhum no desenho. **Não** trocar `hypot` no gerador: o último dígito pode mudar e, com ele, o mundo.
-- **Provar:** proposta 3, e os testes da simulação iguais.
+- **Provar:** a [régua](../../guias/medicao.md#régua-de-memória), e os testes da simulação iguais.
 - **Arquivos:** `sim/vento_arvores.ts`, `sim/microfauna.ts`, `microfauna_view.ts`, `sim/mapa/hidrografia.ts` (só a lista).
 
 ### 5. Um botão que mede o teto de 60
