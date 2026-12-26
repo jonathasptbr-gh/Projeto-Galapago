@@ -38,6 +38,7 @@ Os relatados pelo operador e os defeitos que as sessões acham; cada um sai da t
 | B112 | erro no meio do desenho deixa o three na lista 1: `criarOrdemOpacos` só prepara a 0; o reflexo do animal e a névoa da queda a leem congelada (lido, sem teste). Conserto: envolver `renderLists.get` para achar a lista em uso | desenho, água | aberto |
 | B113 | marca na boca da queda em coluna, na emenda da soleira com a folha: fresta escura (semente 99, em (87, -775)) e lasca branca (semente 2, em (-888, -178)) | água | aberto, sem data |
 | B114 | a sombra da planta baixa fica parada enquanto ela dobra no esbarrão ou no sopro (até ~0,5 u): amora, framboesa, rosa-mosqueta, samambaia e folha larga; antes de mexer, medir o custo de redesenhar a sombra guardada | sombra, flora | aberto, sem pressa |
+| B115 | parada de 2,6 s na corrida (S20 FE, 0.1.837): o chunk entrou na tela antes de o Worker entregar a grama, e a página a plantou inteira num quadro (`ultimoRecurso`; no S24, 75–190 ms). Falta plantar em pedaços | janelas, grama | aberto |
 
 ## Esqueleto — o jogo em versão crua (Agora)
 
