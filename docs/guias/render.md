@@ -246,5 +246,5 @@ O que foi medido ou estudado e recusado; o que depende do navegador ou do three 
 - **WebGPU e TSL, não agora:** não barateiam a GPU, que é o limite, e pedem reescrever todo `onBeforeCompile` e o pós. Rever se o multi-draw-indirect chegar ao Chrome Android sem flag, ou se o three resolver a [queda de fps no celular](https://github.com/mrdoob/three.js/issues/30560).
 - **MSAA no alvo da cena:** no WebGL2 do Chrome resolve por blit, caro em GPU de ladrilhos. **Occlusion query e Hi-Z:** resposta quadros atrasada, e de cima quase nada tapa um chunk inteiro.
 - **O Chrome Android quase nunca tem** o cronômetro de GPU (daí o [TESTE DE GPU](medicao.md#teste-de-gpu)), a compilação em paralelo (daí o aquecimento no boot) nem a instância com base; `WEBGL_multi_draw` poupa só CPU.
-- **`OffscreenCanvas` num Worker:** cena, toque e HUD por mensagem; só se a thread principal voltar a travar. Isolamento cross-origin e WASM: nada pede.
+- **`OffscreenCanvas` num Worker:** cena, toque e HUD por mensagem; só se a thread principal voltar a travar, ou se o [TETO DA TELA](medicao.md#teto-da-tela) mostrar bem mais de 60 nele e o jogo tiver folga. Isolamento cross-origin e WASM: nada pede.
 - **Adreno:** o vértice roda ao menos duas vezes (binning e ladrilho); `discard` desliga o early-Z da chamada; o sentido da profundidade não muda no meio do passe.

@@ -141,6 +141,7 @@ import { escolherSemente, sementePrevista, urlSemMundo } from './abertura';
 import { VERSAO, iniciarVersao } from './versao';
 import { baixarTexto, copiarTexto } from './copiar_baixar';
 import { ligarTeclado } from './teclado';
+import { TesteDoTeto } from './teto_tela_view';
 import { botaoDeGesto, ligarMouse } from './mouse';
 import type { ControleTeclado } from './sim/teclado';
 import {
@@ -762,6 +763,14 @@ const BUILD = (() => {
 const medidorStreaming = new MedidorStreaming();
 /** O quadro da volta do segundo plano não vira "quadro lento" (era o de 29 s). */
 let ignorarQuadroLento = false;
+/** Depois de um teste que parou o jogo: o tempo dele não é um quadro. */
+function recomecarMetricas(): void {
+  metrica.reiniciar();
+  metrica.ignorarProximo();
+  medidorStreaming.ignorarProximo();
+  desempenho.ignorarProximo();
+  ignorarQuadroLento = true;
+}
 
 /**
  * REGISTRO DETALHADO (2026-12-15): fases do quadro,
@@ -1125,17 +1134,34 @@ const testeGpu = new TesteGpuJogo({
   invalidarSombra,
   estavel: () =>
     (ENSAIO ? janelaPronta() : !coordenador?.pendente && (coordenador?.prefetch?.fase ?? 'pronto') === 'pronto') && !corpo?.emRota() && !corpo?.emInercia(),
-  aoTerminar: () => {
-    metrica.reiniciar();
-    metrica.ignorarProximo();
-    medidorStreaming.ignorarProximo();
-    desempenho.ignorarProximo();
-    ignorarQuadroLento = true;
-  },
+  aoTerminar: recomecarMetricas,
   dadosRegistro: () => ({ versao: VERSAO, build: BUILD, qualidade, modo, imagem: modoImagem.nome, buffer: pipeline.getSize(), dispositivo: dispositivo() }),
   semente: () => mapaJanela?.semente ?? gerente?.semente ?? 42,
   edicoes: () => edicoesRelevo,
 });
+/** TETO DA TELA: enquanto a medida está aberta, o jogo não pede quadro nenhum; `lacoParado`: o laço já parou por ela. */
+let tetoDaTela: TesteDoTeto | null = null;
+let lacoParado = false;
+function ligarTetoDaTela(): void {
+  const b = document.getElementById('tetoDaTela');
+  if (!b) return;
+  b.hidden = ENSAIO;
+  b.addEventListener('click', () => {
+    if (tetoDaTela || !corpo) return;
+    tetoDaTela = new TesteDoTeto({
+      criarWorker: () => new Worker(new URL('./teto_tela_worker.ts', import.meta.url), { type: 'module' }),
+      dados: () => ({ versao: VERSAO, build: BUILD, dispositivo: dispositivo() }),
+      aoSair: () => {
+        tetoDaTela = null;
+        recomecarMetricas();
+        last = performance.now();
+        if (lacoParado) requestAnimationFrame(loop);
+        lacoParado = false;
+      },
+    });
+  });
+}
+ligarTetoDaTela();
 /** AC21: o MAPA DE TESTES (só no mundo de ensaio, `?ensaio=1`). */
 let mapaTestes: MapaTestes | null = null;
 /** DS34: roda o jogo sem esperar a tela, só no FPS REAL SEM LIMITE do ensaio. */
@@ -4313,6 +4339,11 @@ function etapaAgua(e: number): void {
 }
 
 function loop(now: number): void {
+  // Quem fecha a medida pede o quadro de volta.
+  if (tetoDaTela) {
+    lacoParado = true;
+    return;
+  }
   requestAnimationFrame(loop);
   if (!vazao?.segura(now)) quadroDoLoop(now);
 }
