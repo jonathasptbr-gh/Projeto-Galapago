@@ -21,7 +21,7 @@ import { MEDIA_DO_ATLAS } from './sim/folha_cartao';
 import { AnelDoPulo, MAX_ANEIS, MAX_FITAS_ANEL, PECAS_ANEL } from './sim/anel_pulo';
 import { subirAte } from './subir_atributo';
 
-/** Os buffers levam o névoa da rajada e a do pulo, as folhas do ar e as do pulo: as mesmas duas chamadas. */
+/** Os buffers levam a névoa da rajada e a do pulo, as folhas do ar e as do pulo: as mesmas duas chamadas. */
 const MAX_FITAS = MAX_VEUS + MAX_FITAS_ANEL;
 const MAX_PECAS = MAX_SOLTAS + MAX_ANEIS * PECAS_ANEL;
 

@@ -1,5 +1,5 @@
 /**
- * O QUE ANDA NO AR (R22) — LÓGICA PURA: a névoa do vento e tudo que ele leva.
+ * O QUE ANDA NO AR (R22) — LÓGICA PURA: a névoa do vento e tudo o que ele leva.
  *
  * - **Véus** (`VeusDoVento`): o vento forte aparece como névoa — poucas
  *   fitas LARGAS (metros, não px), de corpo ralo e esgarçado, que correm no
