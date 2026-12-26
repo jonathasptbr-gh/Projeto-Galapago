@@ -558,16 +558,20 @@ export function samambaia(seed) {
 export const SUB_BOSQUE_HASTES = 7;
 export const SUB_BOSQUE_PIVO = [0, 0, 0];
 export function hastesDoSubBosque(malha) {
+  return emHastes(malha, SUB_BOSQUE_HASTES, SUB_BOSQUE_PIVO);
+}
+/** A malha feita de `hastes` hastes seguidas, com o mesmo número de triângulos, com os grupos delas (`fr`, `frondes`, `pivo`). */
+function emHastes(malha, hastes, pivo) {
   const tri = malha.c.length / 3;
-  if (!Number.isInteger(tri) || tri % SUB_BOSQUE_HASTES) throw new Error(`sub-bosque: ${tri} triângulos não dividem em ${SUB_BOSQUE_HASTES} hastes`);
-  const porHaste = tri / SUB_BOSQUE_HASTES;
+  if (!Number.isInteger(tri) || tri % hastes) throw new Error(`${tri} triângulos não dividem em ${hastes} hastes`);
+  const porHaste = tri / hastes;
   const fr = Array.from({ length: tri }, (_, t) => Math.floor(t / porHaste));
-  const frondes = Array.from({ length: SUB_BOSQUE_HASTES }, (_, g) => {
+  const frondes = Array.from({ length: hastes }, (_, g) => {
     const soma = [0, 0, 0];
     for (let k = g * porHaste * 3; k < (g + 1) * porHaste * 3; k++) for (let e = 0; e < 3; e++) soma[e] += malha.v[k * 3 + e];
-    return soma.map((s, e) => round(s / (porHaste * 3) - SUB_BOSQUE_PIVO[e]));
+    return soma.map((s, e) => round(s / (porHaste * 3) - pivo[e]));
   });
-  return { ...malha, fr, frondes, pivo: SUB_BOSQUE_PIVO.slice() };
+  return { ...malha, fr, frondes, pivo: pivo.slice() };
 }
 export function sub_bosque(seed) {
   return hastesDoSubBosque(subBosqueMalha(seed));
@@ -901,6 +905,10 @@ export function troncoCaidoEstilo(seed) {
  * Tufos de folha ao longo da metade de cima de cada vara; as âncoras de fruto
  * ficam entre `ancoraDe[0]` e `ancoraDe[1]` do comprimento, um pouco para
  * fora e para baixo da vara.
+ *
+ * R53: com `porVara`, cada vara com as folhas dela é um grupo (`emHastes`),
+ * que o jogo dobra inteiro, e a âncora leva também o centro do grupo da vara
+ * dela (x, y, z, Mx, My, Mz), para o fruto dobrar junto.
  */
 export function moitaF2(seed, p) {
   const r = new RNG(seed), o = new Oficina(), ancoras = [];
@@ -908,7 +916,7 @@ export function moitaF2(seed, p) {
   const perfil = t => Math.sin(t * Math.PI * (0.5 + 0.5 * p.arco));
   let pico = 0;
   for (let k = 0; k <= 40; k++) pico = Math.max(pico, perfil(k / 40));
-  const porVara = Math.ceil(p.ancoras / p.hastes);
+  const porVara = Math.ceil(p.ancoras / p.hastes), varaDaAncora = [];
   for (let i = 0; i < p.hastes; i++) {
     const ang = TAU * i / p.hastes + r.range(-0.35, 0.35);
     const radial = V(Math.cos(ang), 0, Math.sin(ang));
@@ -935,9 +943,12 @@ export function moitaF2(seed, p) {
       const t = p.ancoraDe[0] + (p.ancoraDe[1] - p.ancoraDe[0]) * (k + r.range(0.2, 0.8)) / porVara;
       const c = P(t);
       ancoras.push(add(c, add(mul(radial, p.fora ?? 0.06), V(0, -0.04, 0))).map(round));
+      varaDaAncora.push(i);
     }
   }
-  return { ...o.mesh(), ancoras };
+  if (!p.porVara) return { ...o.mesh(), ancoras };
+  const malha = emHastes(o.mesh(), p.hastes, [0, 0, 0]);
+  return { ...malha, ancoras: ancoras.map((a, k) => [...a, ...malha.frondes[varaDaAncora[k]]]) };
 }
 
 /** Amora (Rubus): varas arqueadas avermelhadas que voltam ao chão, folha escura. */
@@ -945,7 +956,7 @@ export function amoraEstilo(seed) {
   return emCartoes(() => moitaF2(seed, {
     hastes: 7, altura: [0.85, 1.1], alcance: [0.95, 1.3], arco: 0.72, trechos: 4, grossura: 0.022,
     corHaste: '#7a3d4a', corFolha: '#3c7434', tufos: 5, folhas: 5, tamFolha: [0.12, 0.18], largura: 0.42,
-    ancoras: 6, ancoraDe: [0.45, 0.8], fora: 0.08,
+    ancoras: 6, ancoraDe: [0.45, 0.8], fora: 0.08, porVara: true,
   }));
 }
 /** Framboesa (Rubus idaeus): varas eretas, folha mais clara. */
@@ -953,7 +964,7 @@ export function framboesaEstilo(seed) {
   return emCartoes(() => moitaF2(seed, {
     hastes: 8, altura: [1.0, 1.35], alcance: [0.22, 0.45], arco: 0.12, trechos: 4, grossura: 0.02,
     corHaste: '#8a6a4c', corFolha: '#5a9645', tufos: 4, folhas: 5, tamFolha: [0.11, 0.16], largura: 0.45,
-    ancoras: 6, ancoraDe: [0.55, 0.92], fora: 0.07,
+    ancoras: 6, ancoraDe: [0.55, 0.92], fora: 0.07, porVara: true,
   }));
 }
 /** Mirtilo (Vaccinium): moita baixa e densa de raminhos verdes, folha miúda. */
@@ -969,7 +980,7 @@ export function rosaMosquetaEstilo(seed) {
   return emCartoes(() => moitaF2(seed, {
     hastes: 6, altura: [1.2, 1.55], alcance: [0.6, 0.95], arco: 0.48, trechos: 4, grossura: 0.02,
     corHaste: '#5e6a3a', corFolha: '#4e8a3d', tufos: 5, folhas: 6, tamFolha: [0.07, 0.11], largura: 0.5,
-    ancoras: 6, ancoraDe: [0.6, 0.98], fora: 0.06,
+    ancoras: 6, ancoraDe: [0.6, 0.98], fora: 0.06, porVara: true,
   }));
 }
 

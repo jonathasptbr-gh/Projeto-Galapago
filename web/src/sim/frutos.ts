@@ -432,18 +432,19 @@ export function ancorasDoAsset(
 // --- lugar dos frutos -------------------------------------------------------
 
 /** Floats por fruto no buffer de pontos. */
-export const PASSO_FRUTO = 12;
+export const PASSO_FRUTO = 15;
 /*
- * Layout de um fruto (12 floats):
+ * Layout de um fruto (15 floats):
  *  0..2  ponto no galho (mundo)     3..5  ponto no chão (mundo; y = chão)
  *  6..8  base da árvore (mundo)     9     vento (B50): rigidez da árvore; negativo, o código da moita (R2, `codigoDaPlanta`); 0, parado
  *  10    índice da espécie          11    semente inteira do fruto (gera h1..h3)
+ *  12..14  R53: o centro da vara dele a partir da base (mundo), na moita de vara; zero nos outros
  * O y do chão é NaN quando o fruto cairia na água (ele some em vez de cair).
  */
 
 export interface ArvoreComFruto {
   especie: string;
-  /** Âncoras no espaço da malha (as do `flora_f1.json`, por variante). */
+  /** Âncoras no espaço da malha (as do `flora_f1.json`, por variante); na moita de vara, com o centro da vara (Mx, My, Mz) no fim. */
   ancoras: readonly (readonly number[])[];
   x: number;
   y: number;
@@ -457,6 +458,13 @@ export interface ArvoreComFruto {
   planta?: FormaF2;
   /** O fruto não balança (a copa do tronco caído). */
   parado?: boolean;
+}
+
+/** O centro da vara de uma âncora (os três últimos números dela) no mundo, a partir da base da moita; sem vara, zero. */
+function hasteNoMundo(a: readonly number[], cos: number, sen: number, [sx, sy, sz]: readonly [number, number, number]): [number, number, number] {
+  if (a.length < 6) return [0, 0, 0];
+  const x = a[3] * sx, z = a[5] * sz;
+  return [x * cos + z * sen, a[4] * sy, z * cos - x * sen];
 }
 
 const SAL_FRUTO = 0x5f7a;
@@ -513,6 +521,7 @@ export function pontosDoFruto(
         cx, naAgua ? NaN : chao(cx, cz), cz,
         arv.x, arv.y, arv.z, arv.parado ? 0 : arv.planta ? codigoDaPlanta(arv.planta, sy) : rigidezDaArvore(sx, sy),
         ie, Math.floor(hash2(qx, qz, sal + 5) * 0x7fffff),
+        ...hasteNoMundo(p, c, s, arv.escala),
       );
       n++;
     }
@@ -543,7 +552,7 @@ export function pontosDoCogumelo(
     const r = raio * Math.sqrt(hash2(qx, qz, sal + 1));
     const x = cx + Math.cos(ang) * r, z = cz + Math.sin(ang) * r;
     const y = chao(x, z) - 0.01;
-    saida.push(x, y, z, x, y, z, x, y, z, 0, ie, Math.floor(hash2(qx, qz, sal + 5) * 0x7fffff));
+    saida.push(x, y, z, x, y, z, x, y, z, 0, ie, Math.floor(hash2(qx, qz, sal + 5) * 0x7fffff), 0, 0, 0);
   }
   return n;
 }
@@ -579,6 +588,8 @@ export interface BuffersFruto {
   cores: Float32Array;
   /** Base da árvore e a rigidez dela × o balanço (B50; 0 = no chão, sem vento). */
   bases: Float32Array;
+  /** R53: o centro da vara do fruto a partir da base (mundo); zero fora da moita de vara. */
+  hastes: Float32Array;
   /** E3c: o destaque (0..1) por instância. */
   destaques: Float32Array;
   /**
@@ -603,6 +614,7 @@ export function novosBuffersFruto(capacidade: number): BuffersFruto {
     matrizes: new Float32Array(capacidade * 16),
     cores: new Float32Array(capacidade * 3),
     bases: new Float32Array(capacidade * 4),
+    hastes: new Float32Array(capacidade * 3),
     destaques: new Float32Array(capacidade),
     oclusoes: new Float32Array(capacidade),
   };
@@ -691,6 +703,7 @@ export function preencherFrutos(
     buf.bases[n * 4 + 1] = pontos[o + 7];
     buf.bases[n * 4 + 2] = pontos[o + 8];
     buf.bases[n * 4 + 3] = noChao ? 0 : pontos[o + 9];
+    for (let k = 0; k < 3; k++) buf.hastes[n * 3 + k] = pontos[o + 12 + k];
     buf.destaques[n] = e.destaque;
     buf.oclusoes[n] = frutoSegueCopa(fen.naCopa, noChao) ? 1 : 0;
     n++;

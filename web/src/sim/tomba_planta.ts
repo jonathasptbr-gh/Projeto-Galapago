@@ -10,6 +10,11 @@
  *
  * O fruto da moita usa a mesma conta com a mesma medida (`PLANTAS_F2`), no
  * ponto em que está preso: anda com o galho.
+ *
+ * **Moita de vara** (R53: amora, framboesa e rosa-mosqueta): cada vara gira
+ * INTEIRA, com um ângulo só (o da altura do centro dela, `tombarHaste`), e lê o
+ * sopro no próprio lugar; na passagem do animal também (`sim/fronde`). O fruto
+ * leva o centro da vara dele e faz as duas contas.
  */
 import type { FormaF2 } from './flora_f2';
 import { PORTES, type Porte } from './vento_porte';
@@ -62,16 +67,20 @@ export function glslVentoDaPlanta(flexivel: string, teto: string, ritmo: string)
 
 /**
  * GLSL: `tombarPlanta(m, empurra, altura, alcance)` dá o deslocamento (mundo)
- * de um ponto `m` (relativo ao pé) da planta cuja ponta anda `empurra`.
+ * de um ponto `m` (relativo ao pé) da planta cuja ponta anda `empurra`;
+ * `tombarHaste`, o de um ponto da haste rígida de centro à altura `y`.
  */
 export const GLSL_TOMBA_PLANTA = `
-vec3 tombarPlanta(vec3 m, vec2 empurra, float altura, float alcance) {
+vec3 tombarHaste(vec3 m, float y, vec2 empurra, float altura, float alcance) {
   float d = length(empurra);
   if (d < 1e-5) return vec3(0.0);
-  float ang = d / alcance * (${f3(TOMBA_PE)} + ${f3(1 - TOMBA_PE)} * clamp(m.y / altura, 0.0, 1.0));
+  float ang = d / alcance * (${f3(TOMBA_PE)} + ${f3(1 - TOMBA_PE)} * clamp(y / altura, 0.0, 1.0));
   vec3 k = vec3(empurra.y, 0.0, -empurra.x) / d;
   float c = 1.0 - cos(ang);
   return cross(k, m) * sin(ang) + (k * dot(k, m) - m) * c;
+}
+vec3 tombarPlanta(vec3 m, vec2 empurra, float altura, float alcance) {
+  return tombarHaste(m, m.y, empurra, altura, alcance);
 }
 `;
 
@@ -79,12 +88,13 @@ const escolha = (de: (p: MedidaPlanta) => string): string =>
   FORMAS.slice(0, -1).map((f, i) => `plantaForma < ${f3(i + 1.5)} ? ${de(PLANTAS_F2[f])} : `).join('') + de(PLANTAS_F2[FORMAS[FORMAS.length - 1]]);
 
 /**
- * GLSL (depois do `GLSL_VENTO_PORTE` e do `GLSL_TOMBA_PLANTA`):
- * `frutoDaPlanta(ponto, base, codigo)` é o deslocamento (mundo) do fruto preso
- * à moita de pé em `base`; `codigo` é o de `codigoDaPlanta`.
+ * GLSL (depois do `GLSL_VENTO_PORTE`, do `GLSL_TOMBA_PLANTA` e do `GLSL_FRONDE`):
+ * `frutoDaPlanta(ponto, base, codigo, haste)` é o deslocamento (mundo) do fruto
+ * preso à moita de pé em `base`; `codigo` é o de `codigoDaPlanta` e `haste`, o
+ * centro da vara dele a partir do pé (mundo; zero na moita sem varas).
  */
 export const GLSL_FRUTO_DA_PLANTA = `
-vec3 frutoDaPlanta(vec3 ponto, vec3 plantaBaseMundo, float codigo) {
+vec3 frutoDaPlanta(vec3 ponto, vec3 plantaBaseMundo, float codigo, vec3 haste) {
   float plantaForma = floor(-codigo);
   float plantaEscala = (-codigo - plantaForma) * ${f3(ESCALA_CHEIA)};
   // Porte (flexível, teto, ritmo) e medida (altura, alcance) da forma.
@@ -92,7 +102,13 @@ vec3 frutoDaPlanta(vec3 ponto, vec3 plantaBaseMundo, float codigo) {
   vec2 plantaMedida = ${escolha((p) => `vec2(${f3(p.altura)}, ${f3(Math.max(p.altura, p.raio))})`)};
   float plantaAltura = max(plantaMedida.x * plantaEscala, 0.05);
   ${glslVentoDaPlanta('plantaPorte.x', 'plantaPorte.y', 'plantaPorte.z')}
-  vec2 plantaEmpurra = uVentoDir * plantaVento + soproPonta(plantaBaseMundo.xz, plantaAltura);
-  return tombarPlanta(ponto - plantaBaseMundo, plantaEmpurra, plantaAltura, max(plantaMedida.y * plantaEscala, 0.05));
+  vec2 plantaEmpurra = uVentoDir * plantaVento + soproPonta(plantaBaseMundo.xz + haste.xz, plantaAltura);
+  vec3 m = ponto - plantaBaseMundo;
+  float alcance = max(plantaMedida.y * plantaEscala, 0.05);
+  if (dot(haste, haste) < 1e-8) return tombarPlanta(m, plantaEmpurra, plantaAltura, alcance);
+  // R53: a mesma ordem da vara: o giro da passagem e, sobre ele, o do vento.
+  vec4 fronde = vec4(haste, 0.0);
+  vec3 girado = girarFronde(m, fronde, frondeGiroMacia(fronde, plantaBaseMundo, mat3(1.0)), mat3(1.0));
+  return girado - m + tombarHaste(girado, haste.y, plantaEmpurra, plantaAltura, alcance);
 }
 `;

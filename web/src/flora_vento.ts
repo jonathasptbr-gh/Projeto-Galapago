@@ -16,7 +16,7 @@
  *   volta em ~1 s, sem trilho.
  *
  * Samambaia, folha larga, taboa e arbustos INCLINAM inteiros no vento e no sopro (`sim/tomba_planta`, R21). Na
- * passagem, a samambaia, a folha larga e a taboa giram em grupos rígidos
+ * passagem, a samambaia, a folha larga, a taboa e as moitas de vara giram em grupos rígidos
  * (`sim/fronde`); o que segue vale para a passagem das outras.
  *
  * O peso de cada vértice é a fração da altura OU do raio da malha (o maior);
@@ -101,8 +101,13 @@ export interface FormaPlanta {
   frondes?: boolean;
   /** V3b: os grupos são hastes de pé (o sub-bosque, a taboa), que tombam no rumo do empurrão (`sim/fronde`). */
   dePe?: boolean;
-  /** R60: a haste de pé troca de lado sem salto quando o animal cruza o pé dela (`frondeGiroTaboa`). */
+  /** R60: a haste de pé troca de lado sem salto quando o animal cruza o pé dela (`frondeGiroMacia`). */
   macia?: boolean;
+  /**
+   * R53: no vento e no sopro cada haste também gira inteira, sem curva, e lê o sopro no lugar dela (`tombarHaste`): a
+   * folha e o fruto da ponta não deformam. Só com `frondes` e `tomba`.
+   */
+  porHaste?: boolean;
   /** R21: no vento a planta inclina inteira em volta do pé (`sim/tomba_planta`), sem esticar. */
   tomba?: boolean;
 }
@@ -141,7 +146,8 @@ export function glslPlanta(forma: FormaPlanta): string {
         float plantaPeso = pow(plantaFrac, 1.5);
         ${glslVentoDaPlanta(f3(porte.flexivel), f3(porte.teto), f3(porte.ritmo))}
         // B38: o sopro do bote (sim/sopro), radial a partir da linha do bote.
-        vec2 plantaEmpurra = uVentoDir * plantaVento + soproPonta(plantaBaseMundo.xz, plantaAltura);
+        ${forma.porHaste ? `vec3 plantaHaste = plantaRot * aFronde.xyz;
+        vec2 plantaEmpurra = uVentoDir * plantaVento + soproPonta(plantaBaseMundo.xz + plantaHaste.xz, plantaAltura);` : 'vec2 plantaEmpurra = uVentoDir * plantaVento + soproPonta(plantaBaseMundo.xz, plantaAltura);'}
         ${forma.tomba ? `// R21: o vento inclina a planta em volta do pé; a passagem segue à parte.
         vec2 plantaTomba = plantaEmpurra;
         plantaEmpurra = vec2(0.0);` : ''}
@@ -150,14 +156,14 @@ export function glslPlanta(forma: FormaPlanta): string {
         ${forma.frondes ? `// L15 (B28): a fronde gira INTEIRA pela base (sim/fronde); V3b: a
         // haste do sub-bosque e a da taboa tombam inteiras. Sem o grupo, a dobra por vértice do L13.
         if (dot(aFronde.xyz, aFronde.xyz) > 1e-8) {
-          transformed = girarFronde(transformed, aFronde, ${forma.macia ? 'frondeGiroTaboa' : forma.dePe ? 'frondeGiroDePe' : 'frondeGiro'}(aFronde, plantaBaseMundo, plantaRot), plantaRot);
+          transformed = girarFronde(transformed, aFronde, ${forma.macia ? 'frondeGiroMacia' : forma.dePe ? 'frondeGiroDePe' : 'frondeGiro'}(aFronde, plantaBaseMundo, plantaRot), plantaRot);
         } else {
           plantaEmpurra += passagemEm(plantaRepouso.xz) * ${f3(forma.abre)};
         }` : `plantaEmpurra += passagemEm(plantaRepouso.xz) * ${f3(forma.abre)};`}
         // De volta ao local: a instância só gira em Y e escala (colunas
         // ortogonais), então basta projetar nas colunas — sem inverse().
         vec3 plantaM = vec3(plantaEmpurra.x, 0.0, plantaEmpurra.y) * plantaPeso;
-        ${forma.tomba ? `plantaM += tombarPlanta(plantaRot * transformed, plantaTomba, plantaAltura, ${f3(alcance)} / ${f3(forma.altura)} * plantaAltura);
+        ${forma.tomba ? `plantaM += ${forma.porHaste ? 'tombarHaste(plantaRot * transformed, plantaHaste.y,' : 'tombarPlanta(plantaRot * transformed,'} plantaTomba, plantaAltura, ${f3(alcance)} / ${f3(forma.altura)} * plantaAltura);
         transformed.y += dot(plantaRot[1], plantaM) / max(dot(plantaRot[1], plantaRot[1]), 1e-6);` : ''}
         transformed.x += dot(plantaRot[0], plantaM) / max(dot(plantaRot[0], plantaRot[0]), 1e-6);
         transformed.z += dot(plantaRot[2], plantaM) / max(dot(plantaRot[2], plantaRot[2]), 1e-6);

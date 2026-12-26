@@ -58,7 +58,7 @@ const caidos = malhasDeCaidos() as unknown as Record<string, Malha>;
 const TIPOS: Array<[string, (ligado: boolean) => THREE.BufferGeometry]> = [
   ['tronco', (l) => geoFlora(flora.Troncos_Betula_0, l)],
   ['samambaia', (l) => geoFlora(estilo.Samambaias_0, l, { fronde: true })],
-  ['arbusto F2', (l) => geoFlora(estilo.F2_Amora_0, l)],
+  ['arbusto F2', (l) => geoFlora(estilo.F2_Amora_0, l, { fronde: true })],
   ['copa T3', (l) => geoFlora(t3.Folhas_Betula_0, l, { t3: true })],
   ['copa T3 salgueiro', (l) => geoFlora(t3.Folhas_Salgueiro_0, l, { t3: true })],
   ['caída R6', (l) => geoFlora(Object.values(caidos)[0], l)],

@@ -49,14 +49,14 @@ import {
  *   ~0,1 u da folga só no topo, na rajada mais forte); o pêndulo das cortinas do salgueiro, teto 0,8 u local
  *   (`PORTE_CORTINA`). A curva da beira já está na esfera de cada árvore (`esfera_curvada`) e
  *   a queda da copa T3 recolhe o cartão inteiro num ponto (sem área).
- * - samambaia, sub-bosque e taboa ('beira'): a fronde gira inteira pela base até 0,6 rad (a
+ * - samambaia, sub-bosque, taboa ('beira') e moita ('arbusto', a de vara): a fronde gira inteira pela base até 0,6 rad (a
  *   corda ≤ 0,6 × a distância ao pivô ≤ 2r), vento (teto 0,16) e passagem (≤ 0,3).
- * - plantas (arbusto…): vento (teto ≤ 0,36) e passagem (≤ 0,3) no
+ * - as outras: vento (teto ≤ 0,36) e passagem (≤ 0,3) no
  *   mundo; rocha, caído, galho e raiz não andam (a mesma folga).
  */
 export function raioDeRecorte(tipo: string, r: number, s: number, salgueiro = false): number {
   if (tipo === 'copa' || tipo === 'tronco') return r + (salgueiro ? 1.85 : 1.05) * s + 0.6;
-  if (tipo === 'samambaia' || tipo === 'sub_bosque' || tipo === 'beira') return r * 2.2 + 0.6;
+  if (tipo === 'samambaia' || tipo === 'sub_bosque' || tipo === 'beira' || tipo === 'arbusto') return r * 2.2 + 0.6;
   return r + 0.8;
 }
 

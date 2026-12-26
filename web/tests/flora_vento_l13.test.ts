@@ -75,9 +75,9 @@ describe('L13 — materiais da taboa, samambaia e sub-bosque', () => {
     }
   });
 
-  it('as árvores e os frutos não abrem na passagem; desde o V3b leem a brisa da copa (a casca comum não)', () => {
+  it('as árvores não abrem na passagem (o fruto, só o da moita de vara: `r53_varas`); desde o V3b leem a brisa da copa (a casca comum não)', () => {
     const { wind, m } = materiais();
-    for (const mat of [copaDaMalha(m, 'Folhas_Mata_0').estilo, copaDaMalha(m, 'Folhas_Conifera_0').estilo, m.cascaArvore, m.casca, criarMaterialFruto(wind, criarUniformesPassagem())]) {
+    for (const mat of [copaDaMalha(m, 'Folhas_Mata_0').estilo, copaDaMalha(m, 'Folhas_Conifera_0').estilo, m.cascaArvore, m.casca]) {
       expect(compilar(mat).vertexShader).not.toContain('passagemEm');
     }
     for (const mat of [copaDaMalha(m, 'Folhas_Mata_0').estilo, copaDaMalha(m, 'Folhas_Conifera_0').estilo, m.cascaArvore, criarMaterialFruto(wind, criarUniformesPassagem())]) {

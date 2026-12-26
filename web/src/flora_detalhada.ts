@@ -75,7 +75,8 @@ import { ancorasDoCaido, especieDaMalhaF2, PREFIXO_F2, type FormaF2 } from './si
  * para balançar junto). O perene não leva a cor do outono.
  */
 export const FORMAS_F2: Readonly<Record<FormaF2, FormaPlanta>> = {
-  arbusto: { ...PLANTAS_F2.arbusto, abre: 0.14, tomba: true },
+  // R53: cada vara da amora, da framboesa e da rosa-mosqueta dobra inteira; `abre` só vale para a malha sem grupos.
+  arbusto: { ...PLANTAS_F2.arbusto, abre: 0.14, frondes: true, dePe: true, macia: true, tomba: true, porHaste: true },
   perene: { ...PLANTAS_F2.perene, abre: 0.12, tomba: true },
   baixo: { ...PLANTAS_F2.baixo, abre: 0.07, tomba: true },
   erva: { ...PLANTAS_F2.erva, abre: 0.2, tomba: true },
@@ -292,9 +293,10 @@ export interface MalhaFloraEstilo extends MalhaFlora, MalhaComFrondes {
   n: number[];
   c: string[];
 }
-/** L15: as malhas com grupos de frondes (`aFronde`), que giram inteiros na passagem; V3b e R60: e as hastes do sub-bosque e da taboa. */
+/** L15: as malhas com grupos de frondes (`aFronde`), que giram inteiros na passagem; V3b, R60 e R53: e as hastes do sub-bosque, da taboa e das moitas de vara. */
 export function comFrondes(nome: string): boolean {
-  return nome.startsWith('Samambaias_') || nome.startsWith('Sub_bosque_') || nome.startsWith(`${PREFIXO_BEIRA}_`);
+  return nome.startsWith('Samambaias_') || nome.startsWith('Sub_bosque_') || nome.startsWith(`${PREFIXO_BEIRA}_`)
+    || especieDaMalhaF2(nome)?.forma === 'arbusto';
 }
 /** O `flora_estilo.json` lido: as malhas e as âncoras de fruto da F2 (`meta.ancoras`). */
 export interface EstiloLido {
@@ -455,7 +457,7 @@ export function f2DoEstilo(estilo: EstiloLido | null): { meshes: Record<string, 
     if (!nome.startsWith(PREFIXO_F2)) continue;
     meshes[nome] = estilo.meshes[nome];
     const a = estilo.ancoras[nome];
-    if (Array.isArray(a)) ancoras[nome] = a.map((p) => [p[0], p[1], p[2]]);
+    if (Array.isArray(a)) ancoras[nome] = a.map((p) => p.slice(0, 6));
   }
   return { meshes, ancoras };
 }

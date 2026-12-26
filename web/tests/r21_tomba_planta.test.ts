@@ -50,12 +50,13 @@ describe('R2 — o fruto da moita balança com ela', () => {
   const vs = compilar(criarMaterialFruto(SEM_VENTO, criarUniformesPassagem())).vertexShader;
   const g = new Glsl(declaracoes(vs));
 
-  it.each(Object.keys(FORMAS_F2) as FormaF2[])('%s: o fruto fica no mesmo ponto do galho', (nome) => {
+  // A de vara (arbusto) gira por vara: `r53_varas`.
+  it.each((Object.keys(FORMAS_F2) as FormaF2[]).filter((n) => n !== 'arbusto'))('%s: o fruto fica no mesmo ponto do galho', (nome) => {
     const planta = daPlanta(nome, FORMAS_F2[nome]);
     for (const t of TEMPOS) for (const forca of FORCAS) for (const [s, sy] of [[1, 1], [0.62, 0.7], [1.3, 1.42]]) {
       for (const p of PONTOS) {
         const antes = noLugar(p, 0.7, s, sy), galho = planta(p, 0.7, s, sy, t, forca);
-        const d = comVento(g, t, forca).funcao('frutoDaPlanta')(antes, PE, codigoDaPlanta(nome, sy)) as unknown as V3;
+        const d = comVento(g, t, forca).funcao('frutoDaPlanta')(antes, PE, codigoDaPlanta(nome, sy), [0, 0, 0]) as unknown as V3;
         expect(dist(galho, [antes[0] + d[0], antes[1] + d[1], antes[2] + d[2]]), `${p}`).toBeLessThan(1e-3);
       }
     }
