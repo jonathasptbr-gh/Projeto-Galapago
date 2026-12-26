@@ -42,6 +42,9 @@ export interface QuadroEstilo {
   nevoa: number;
   /** E8: céu fechado (0–1; chuva, neve, nublado): a saturação vai à do nublado. */
   fechado: number;
+  /** Quanto é noite e quanto dela está sem lua (0–1): a saturação e a tinta das sombras vão às da noite. */
+  noite: number;
+  semLua: number;
   /** Quanto a pinça aproximou (0 na partida, 1 na mínima): alivia a bruma e firma o piso da névoa baixa (`nevoa_perto.ts`). */
   aproximacao: number;
   /** CÂMERA PRÓXIMA: a profundidade em que o véu fecha o mundo (infinita: sem véu) e a cor dele, a do horizonte. */
@@ -65,6 +68,13 @@ export interface GanchoEstiloImagem {
   /** Depois da cena, antes do passe em meia resolução. */
   depoisDaCena(camera: THREE.Camera): void;
 }
+
+/**
+ * A cor nos alvos: 8 bits guardados em sRGB (`SRGB8_ALPHA8`), que a GPU converte ao gravar, misturar e ler.
+ * As contas seguem lineares e o tamanho é o mesmo do RGBA8, mas os tons escuros ganham degraus: em linear, a
+ * noite inteira cabia em uns dez valores e virava manchas. O alfa segue linear.
+ */
+const COR_DOS_ALVOS = THREE.SRGBColorSpace;
 
 /** O véu fora do alcance de qualquer pixel: a cor passa inteira. */
 const SEM_VEU = [1e6, 2e6] as const;
@@ -214,6 +224,8 @@ export class Pipeline {
   private readonly corBruma = new THREE.Color();
   private readonly corLuzLado = new THREE.Color();
   private readonly corNevoa = new THREE.Color();
+  private readonly corTintaSombra = new THREE.Color();
+  private readonly corTintaNoite = new THREE.Color();
   /** Passe em meia resolução do estilo (tilt-shift + feixes). */
   private readonly meioScene = new THREE.Scene();
   private meioTarget: THREE.WebGLRenderTarget;
@@ -566,12 +578,14 @@ ${GLSL_NITIDEZ}
     });
     target.texture.minFilter = THREE.LinearFilter;
     target.texture.magFilter = THREE.LinearFilter;
+    target.texture.colorSpace = COR_DOS_ALVOS;
     target.texture.generateMipmaps = false;
     return target;
   }
 
   private makeFundo(w: number, h: number): THREE.FramebufferTexture {
     const t = new THREE.FramebufferTexture(w, h);
+    t.colorSpace = COR_DOS_ALVOS; // O mesmo formato do alvo, senão a cópia falha.
     t.minFilter = THREE.LinearFilter;
     t.magFilter = THREE.LinearFilter;
     return t;
@@ -607,6 +621,7 @@ ${GLSL_NITIDEZ}
 
   private makeMeio(w: number, h: number): THREE.WebGLRenderTarget {
     const t = new THREE.WebGLRenderTarget(w, h, { depthBuffer: false, stencilBuffer: false });
+    t.texture.colorSpace = COR_DOS_ALVOS;
     t.texture.minFilter = THREE.LinearFilter;
     t.texture.magFilter = THREE.LinearFilter;
     t.texture.generateMipmaps = false;
@@ -682,7 +697,8 @@ ${GLSL_NITIDEZ}
     u.uContraste.value = p.contraste;
     u.uSaturacao.value = p.saturacao;
     u.uLevantar.value = p.levantarPreto;
-    (u.uTintaSombra.value as THREE.Color).set(p.tintaSombra);
+    (u.uTintaSombra.value as THREE.Color).copy(this.corTintaSombra.set(p.tintaSombra));
+    this.corTintaNoite.set(p.tintaSombraNoite);
     u.uForcaSombra.value = p.forcaSombra;
     (u.uTintaLuz.value as THREE.Color).set(p.tintaLuz);
     u.uForcaLuz.value = p.forcaLuz;
@@ -727,6 +743,10 @@ ${GLSL_NITIDEZ}
     u.uAspecto.value = aspecto;
     u.uSaturacao.value = p.saturacao + (p.saturacaoNublado - p.saturacao) * q.fechado;
     u.uForcaSombra.value = p.forcaSombra + (p.forcaSombraNublado - p.forcaSombra) * q.fechado;
+    // De noite o olho perde a cor: mais ainda sem lua, quando o azul das flores e da água acenderia.
+    u.uSaturacao.value += (p.saturacaoLuaCheia - u.uSaturacao.value) * q.noite + (p.saturacaoLuaNova - p.saturacaoLuaCheia) * q.semLua;
+    u.uForcaSombra.value += (p.forcaSombraNoite - u.uForcaSombra.value) * q.noite;
+    (u.uTintaSombra.value as THREE.Color).copy(this.corTintaSombra).lerp(this.corTintaNoite, q.noite);
 
     const a = this.atmosfera;
     if (!a) return;

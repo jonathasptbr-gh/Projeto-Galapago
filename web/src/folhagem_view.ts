@@ -64,7 +64,12 @@ export interface UniformesFolhagem {
   uMolhado: { value: number };
   uSolDir: { value: THREE.Vector3 };
   uLuz: { value: THREE.Color };
+  /** Noite sem lua (0–1): a folha de baixo escurece mais que a de cima. */
+  uSemLua: { value: number };
 }
+
+/** Quanto a folha perde na noite sem lua, no pé e no topo da planta, e de que altura a que altura (u) vai a rampa. */
+const FOLHA_SEM_LUA = { pe: 0.5, topo: 0.12, copa: [1.5, 8], baixa: [0, 1.2] } as const;
 
 /**
  * O cfg fica preso ao conjunto de uniforms: `atualizarFolhagem` recebe só o
@@ -74,7 +79,7 @@ export interface UniformesFolhagem {
 const CFGS = new WeakMap<UniformesFolhagem, FolhagemCfg>();
 /** R35: as copas das árvores, uma por linha da tabela de espécies, na ordem de `FOLHAGENS`. */
 const ESPECIES = new WeakMap<UniformesFolhagem, UniformesFolhagem[]>();
-/** A data (em 1/8192 do ano) com que as copas das espécies foram escritas. */
+/** A data (em 1/8192 do ano) e, na fração, a noite sem lua com que as copas das espécies foram escritas. */
 const ESCRITAS = new WeakMap<UniformesFolhagem, number>();
 
 /**
@@ -113,7 +118,8 @@ float quedaDaArvore(float queda, mat4 inst) {
 `;
 
 /** Declarações do vértice (antes do shader do Lambert). */
-const VERTICE_DECL = `uniform float uQueda;
+const VERTICE_DECL = `uniform float uSemLua;
+uniform float uQueda;
 uniform float uQuedaT3;
 varying vec3 vFolhaNormal;
 varying vec2 vFolhaXZ;
@@ -127,7 +133,7 @@ ${QUEDA_DECL}
  * é o do chão (`chao_view.ts`) e da sombra de nuvem (`nuvens.ts`): as copas da
  * cena detalhada e as do gerador são `InstancedMesh`.
  */
-const VERTICE_CODIGO = `#include <begin_vertex>
+const verticeCodigo = (rigido: boolean): string => `#include <begin_vertex>
       #ifdef USE_INSTANCING
         vFolhaNormal = normalize(mat3(modelMatrix * instanceMatrix) * objectNormal);
         vec4 folhaMundo = modelMatrix * instanceMatrix * vec4(transformed, 1.0);
@@ -140,7 +146,12 @@ const VERTICE_CODIGO = `#include <begin_vertex>
         vFolhaBaseY = modelMatrix[3].y;
       #endif
       vFolhaXZ = folhaMundo.xz;
-      vFolhaY = folhaMundo.y;`;
+      vFolhaY = folhaMundo.y;
+      // Sem luminar a luz chega igual a toda folha, e a copa vira um recorte claro: o miolo e o pé recebem menos céu.
+      #if defined(USE_COLOR) || defined(USE_INSTANCING_COLOR)
+      vColor.rgb *= 1.0 - uSemLua * mix(${FOLHA_SEM_LUA.pe.toFixed(2)}, ${FOLHA_SEM_LUA.topo.toFixed(2)}, smoothstep(${
+  (rigido ? FOLHA_SEM_LUA.copa : FOLHA_SEM_LUA.baixa).map((v) => v.toFixed(1)).join(', ')}, vFolhaY - vFolhaBaseY));
+      #endif`;
 
 /**
  * Antes do `project_vertex`, DEPOIS do vento: a copa rígida perde o tufo de
@@ -245,6 +256,7 @@ export function criarFolhagem(cfg: unknown): UniformesFolhagem {
     // folhagem já desenha cor de primavera em vez de preto.
     uSolDir: { value: new THREE.Vector3(0, 1, 0) },
     uLuz: { value: new THREE.Color(1, 1, 1) },
+    uSemLua: { value: 0 },
   };
   CFGS.set(u, fonte);
   return u;
@@ -267,7 +279,8 @@ export function atualizarFolhagem(
   solDir: THREE.Vector3,
   luz: THREE.Color,
   /** T3: a fração do ano (contínua) para a desfolha gradual; sem ela, o meio da estação. */
-  fracaoAno?: number
+  fracaoAno?: number,
+  semLua = 0
 ): void {
   const cfg = CFGS.get(u) ?? {};
 
@@ -278,23 +291,26 @@ export function atualizarFolhagem(
     : paletaDaEstacao(c, estacao));
   const p = paletaDe(cfg);
   const ano = fracaoAno ?? (Math.floor(Number.isFinite(estacao) ? estacao : 0) + 0.5) / 4;
-  const data = Math.round(ano * 8192);
+  u.uSemLua.value = semLua;
+  // A cor da estação entra no fragmento, depois da do vértice: leva a perda média.
+  const tom = 1 - semLua * 0.5 * (FOLHA_SEM_LUA.pe + FOLHA_SEM_LUA.topo);
+  const data = Math.round(ano * 8192) + Math.round(semLua * 64) / 128;
   const especies = ESPECIES.get(u);
   if (especies && ESCRITAS.get(u) !== data) {
     ESCRITAS.set(u, data);
     especies.forEach((e, i) => {
       const f = FOLHAGENS[i];
       const pe = paletaDaEspecie(cfg, f, ano, paletaDe);
-      e.uCopaA.value.fromArray(pe.cor_a);
-      e.uCopaB.value.fromArray(pe.cor_b);
+      e.uCopaA.value.fromArray(pe.cor_a).multiplyScalar(tom);
+      e.uCopaB.value.fromArray(pe.cor_b).multiplyScalar(tom);
       e.uMistura.value = pe.mistura;
       e.uQueda.value = pe.queda;
       e.uQuedaT3.value = folhaCaida(f, ano);
       e.uRetem.value.x = f.retemNova;
     });
   }
-  u.uCopaA.value.set(p.cor_a[0], p.cor_a[1], p.cor_a[2]);
-  u.uCopaB.value.set(p.cor_b[0], p.cor_b[1], p.cor_b[2]);
+  u.uCopaA.value.set(p.cor_a[0], p.cor_a[1], p.cor_a[2]).multiplyScalar(tom);
+  u.uCopaB.value.set(p.cor_b[0], p.cor_b[1], p.cor_b[2]).multiplyScalar(tom);
   u.uMistura.value = p.mistura;
   u.uQueda.value = p.queda;
   u.uQuedaT3.value = desfolhaGradual(ano);
@@ -330,7 +346,7 @@ export function aplicarFolhagem(
     uniforms: { ...u },
     verticeDecl: VERTICE_DECL,
     vertice: [
-      ['#include <begin_vertex>', VERTICE_CODIGO],
+      ['#include <begin_vertex>', verticeCodigo(rigido)],
       ...(rigido ? [['#include <project_vertex>', cartoes ? QUEDA_T3_CODIGO : QUEDA_CODIGO] as const] : []),
     ],
     fragmentoDecl: FRAGMENTO_DECL,

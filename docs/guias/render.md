@@ -10,7 +10,7 @@ Arquivos: `render.ts`, `otim.ts`, `ordem_opacos.ts`, `glsl_comum.ts`, `remendo.t
 
 `Pipeline.render` ([`render.ts`](../../web/src/render.ts)) desenha nesta ordem:
 
-1. **Sombra e cena** num alvo próprio (RGBA8 linear, sem `samples`), com a [origem flutuante](mundo.md#precisão-longe-da-origem).
+1. **Sombra e cena** num alvo próprio (8 bits em sRGB, que a GPU converte: em linear a noite vira manchas; sem `samples`), com a [origem flutuante](mundo.md#precisão-longe-da-origem).
 2. **Passe em meia resolução:** feixes de luz e tilt-shift, só se o perfil os usa. Os feixes leem a matriz e o mapa de sombra depois do passe dela; com os do quadro anterior, o feixe desalinha da copa quando a câmera anda.
 3. **Passe final** na tela, nesta ordem: FXAA, nitidez, mistura do tilt-shift, bruma, névoa baixa, feixes, cor.
 4. **Cena por cima** (`cenaPorCima`): o pontilhado do caminho e o marcador do destino.

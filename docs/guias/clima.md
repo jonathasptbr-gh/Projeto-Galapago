@@ -70,14 +70,14 @@ Dados: `clima.json`
 
 Arquivos: `ceu_view.ts`, `nuvens.ts`, `sim/pantano.ts`
 
-- **Uma luz só com sombra.** Direção e cor misturam sol e lua pelo peso da lua; a força é a do mais forte dos dois. Uma luz do céu alinhada ao luminar dá a transição macia no lado oposto.
+- **Uma luz só com sombra.** Direção e cor misturam sol e lua pelo peso da lua; a força é a do mais forte dos dois. Uma luz do céu alinhada ao luminar dá a transição macia no lado oposto e, no horizonte, acende aos poucos com a dele (`LUZ_SEM_LUMINAR`), também sob chuva e neblina.
 - **Troca de luminar:** com a lua oposta ao sol, a mistura passa pelo zênite em segundos e a sombra varreria o chão. `sombraNaTrocaDeLuminar` a apaga enquanto a luz está longe do astro que domina.
-- **Céu fechado** apaga a sombra aos poucos e desbota as cores para um cinza que acompanha o dia.
-- **Sol e lua no horizonte:** a luz do céu acende aos poucos com a do luminar (`LUZ_SEM_LUMINAR`), também sob chuva e neblina.
-- **Noite:** o piso do cenário é `luz_minima_noite`, na luz do céu. `luzCena`, a luz das partículas e do que não recebe iluminação, tem piso próprio de 25 % do meio-dia. O brilho da folha molhada usa `luzBrilho`, sem piso: com ele, as copas salpicam de cinza-claro à noite e na chuva.
+- **Céu fechado** apaga a sombra aos poucos e desbota as cores para um cinza que acompanha o dia. Na tempestade forte há o clarão do relâmpago, sem raio desenhado.
+- **Noite:** a claridade vem da parte iluminada da lua (`lua.expoente`) e da altura dela, que também clareia o céu (`ceu_no_luar`). O piso são as estrelas: luz de todo lado (`luz_minima_noite`) e de um rumo fixo, sem sombra (`luz_estrelas`). Com o sol acima de 4°, nada disso entra.
+- **Quem não recebe iluminação** usa `luzCena`: de dia tem piso de 25 % do meio-dia; de noite é a luz do chão (`luzNoChao`), senão acende no escuro. O brilho da folha molhada usa `luzBrilho`, sem piso: com ele, as copas salpicam de cinza-claro na chuva.
+- **Sem lua** (`semLuaAgora`) o olho perde a cor: caem a saturação da tela, o corpo da água (`CORPO_SEM_LUA`) e a folha, mais no pé que no topo (`FOLHA_SEM_LUA`). Sem isso a copa vira um recorte claro e o azul acende.
 - **Névoa:** a neblina e a chuva encurtam a névoa da cena e engrossam a [névoa baixa](arte.md#atmosfera).
 - **Névoa do banhado** ([`pantano.ts`](../../web/src/sim/pantano.ts)): sobre a lama do pântano, de madrugada e de manhã cedo, com um resto à noite. É sorteada por dia, mais provável no clima úmido, e só visual.
-- **Relâmpago:** clarão na tempestade forte, sem raio desenhado.
 - **Nuvens** ([`nuvens.ts`](../../web/src/nuvens.ts)): uma textura feita por código serve ao domo e à sombra que anda no chão com o vento.
 
 **Armadilhas:**

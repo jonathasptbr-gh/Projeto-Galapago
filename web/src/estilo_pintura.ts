@@ -390,6 +390,7 @@ export class GanchoPintura implements GanchoEstiloImagem {
     this.pixel.aoRedimensionar(alvo);
     this.alvoPintura?.dispose();
     const t = new THREE.WebGLRenderTarget(alvo.width, alvo.height, { depthBuffer: false, stencilBuffer: false });
+    t.texture.colorSpace = alvo.texture.colorSpace;
     t.texture.minFilter = THREE.NearestFilter;
     t.texture.magFilter = THREE.NearestFilter;
     t.texture.generateMipmaps = false;

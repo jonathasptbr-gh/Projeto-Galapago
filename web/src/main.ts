@@ -3619,6 +3619,8 @@ const quadroEstilo: QuadroEstilo = {
   nublado: 0,
   nevoa: 1,
   fechado: 0,
+  noite: 0,
+  semLua: 0,
   aproximacao: 0,
   fimDoVeu: Infinity,
   veu: new THREE.Color(),
@@ -3645,6 +3647,8 @@ function atualizarEstiloDoQuadro(): void {
   const atm = ESTILO.atmosfera;
   q.nublado = THREE.MathUtils.smoothstep(ceu.nuvensAgora, 0.05, 0.4);
   q.fechado = THREE.MathUtils.smoothstep(ceu.nuvensAgora, 0.45, 0.9);
+  q.noite = ceu.noiteAgora;
+  q.semLua = ceu.semLuaAgora;
   const contraste = atm.feixesCeuLimpo + (1 - atm.feixesCeuLimpo) * q.nublado;
   const hora = feixesDoHorario(ceu.elevacaoSolAgora, atm);
   q.feixes
@@ -4555,7 +4559,8 @@ function quadroDoLoop(now: number): void {
       pausa ? 0 : dt,
       world.sunDir,
       ceu.luzBrilho,
-      fracaoDoAno(et)
+      fracaoDoAno(et),
+      ceu.semLuaAgora
     );
     // Item 2: frutos das árvores pelo calendário (`sim/frutos`).
     atualizarFrutos(fracaoDoAno(et));
@@ -4718,7 +4723,7 @@ function quadroDoLoop(now: number): void {
     corFeixeLua.copy(ceu.tardeAgora ? CORES_FEIXES.tarde : CORES_FEIXES.manha)
       .lerp(ceu.luminaresAgua.corSol, 1 - horaBrilho.dourado);
     atualizarLuzDaAgua(time, ceu.luzCena, corCeu, rig.camera, ceu.corZenite,
-      ceu.luminaresAgua, corFeixeLua);
+      ceu.luminaresAgua, corFeixeLua, ceu.semLuaAgora);
   }
   const tFluidez = performance.now();
   desempenho.etapa(E.agua_luz, tFluidez - tLuzAgua);
