@@ -31,43 +31,64 @@ const rodados = (r: RitmoDeQuadros, carimbos: readonly number[], limite: 60 | 30
 const vaos = (v: readonly number[]): number[] => v.slice(1).map((t, i) => t - v[i]);
 
 describe('DS45: o ritmo de 30', () => {
-  it('sem limite, e em 60 numa tela de 60 a 100 Hz, todo quadro da tela roda', () => {
+  it('sem limite, todo quadro da tela roda', () => {
     for (const hz of [60, 90, 120]) {
       const t = tela(hz, 2, 1);
       expect(rodados(new RitmoDeQuadros(), t, null)).toEqual(t);
     }
+  });
+
+  /** O laço ocupado: o rAF só volta no quadro da tela depois do trabalho (ms) que `custa` diz para o instante. */
+  const ocupado = (r: RitmoDeQuadros, hz: number, segundos: number, custa: (t: number) => number, limite: 60 | 30, tremor = 0, semente = 1): number[] => {
+    const t = tela(hz, segundos, tremor, 0, semente), foram: number[] = [];
+    for (let k = 0; k < t.length;) {
+      const rodou = r.libera(t[k], limite);
+      if (rodou) foram.push(t[k]);
+      k += rodou ? Math.max(1, Math.ceil((custa(t[k]) * hz) / 1000)) : 1;
+    }
+    return foram;
+  };
+
+  it('em 60, a tela rápida roda um quadro a cada N, o maior que não cai abaixo de 60, sem oscilar', () => {
+    for (const [hz, n, tremor] of [[119.88, 2, 1.2], [120, 2, 1.2], [120.3, 2, 1.2], [144, 2, 1.2], [165, 2, 1.2], [180, 3, 1], [240, 4, 0.6]]) for (let semente = 1; semente <= 5; semente++) {
+      const t = tela(hz, 60, tremor, 1000, semente), r = new RitmoDeQuadros(), foram = rodados(r, t, 60);
+      expect(new Set(vaos(foram.filter((x) => x > 1300).map((x) => t.indexOf(x)))), `${hz} Hz, semente ${semente}`).toEqual(new Set([n]));
+      expect(r.telaHz, `${hz} Hz`).toBe(Math.round(hz));
+    }
+  });
+
+  it('em 60 a 120 Hz, com trabalho de 0 a 28 ms sem regra, a tela medida não muda nem sai quadro a 8 ms; pesado de vez, também não', () => {
+    const r = new RitmoDeQuadros();
+    const foram = ocupado(r, 120, 40, (t) => (t < 1000 ? 3 : t < 30_000 ? (t * 7.13) % 28 : 12), 60);
+    for (const ms of vaos(foram.filter((t) => t > 300))) expect(ms).toBeGreaterThan(12.5);
+    expect(r.telaHz).toBe(120);
+  });
+
+  it('em 60, com ±2 ms de tremor, a tela de 60 a 100 Hz não pula quadro', () => {
     for (const hz of [59.94, 60, 60.05, 75, 90, 90.2, 100]) for (let semente = 1; semente <= 5; semente++) {
-      const t = tela(hz, 60, 1.2, 1000, semente);
+      const t = tela(hz, 60, 2, 1000, semente);
       expect(rodados(new RitmoDeQuadros(), t, 60).length, `${hz} Hz`).toBe(t.length);
     }
   });
 
-  it('em 60, a tela de 120 ou 144 Hz roda um quadro sim, outro não, sem oscilar', () => {
-    for (const hz of [119.88, 120, 120.3, 144]) for (let semente = 1; semente <= 5; semente++) {
-      const t = tela(hz, 60, 1.2, 1000, semente), r = new RitmoDeQuadros(), foram = rodados(r, t, 60);
-      expect(new Set(vaos(foram.filter((x) => x > 1300).map((x) => t.indexOf(x)))), `${hz} Hz, semente ${semente}`).toEqual(new Set([2]));
-      expect(r.telaHz).toBe(hz === 144 ? 144 : 120);
+  it('em 60, a tela que muda de taxa: o ritmo e a régua são os da nova', () => {
+    for (const [antes, depois] of [[120, 60], [60, 120], [120, 90], [90, 120], [144, 60], [60, 144], [165, 60], [144, 90], [180, 90], [180, 60], [240, 60]]) for (const tremor of [0, 0.5, 1, 1.2]) for (let semente = 1; semente <= 6; semente++) {
+      const r = new RitmoDeQuadros(), nome = `${antes} → ${depois}, ±${tremor}, semente ${semente}`;
+      rodados(r, tela(antes, 2, tremor, 0, semente), 60);
+      const v = vaos(rodados(r, tela(depois, 10, tremor, 2010, semente + 50), 60).filter((t) => t > 2700)), certo = depois >= 120 ? 2000 / depois : 1000 / depois;
+      for (const ms of v) expect(Math.abs(ms - certo), nome).toBeLessThan(2 * tremor + 0.01);
+      // O quadro certo não conta como perdido, e o que levou um da tela a mais conta.
+      expect(r.ritmo60.perdidoMs, nome).toBeGreaterThan(certo + 1.9);
+      expect(r.ritmo60.perdidoMs, nome).toBeLessThan(certo + 1000 / depois);
     }
   });
 
-  it('em 60, a tela que muda de taxa não fica abaixo de 60 por segundo nem passa de 72', () => {
-    for (const [antes, depois] of [[120, 60], [60, 120], [120, 90], [90, 120], [144, 60], [60, 144]]) {
-      const r = new RitmoDeQuadros(), nome = `${antes} → ${depois}`;
-      rodados(r, tela(antes, 2), 60);
-      const v = vaos(rodados(r, tela(depois, 3, 0.5, 2000 + 1000 / depois), 60).filter((t) => t > 2700)), certo = depois >= 120 ? 2000 / depois : 1000 / depois;
-      for (const ms of v) expect(Math.abs(ms - certo), nome).toBeLessThan(1.1);
+  it('em 60, o jogo que pesa e alivia não solta quadro a menos de 60 numa tela de 120 ou 144 Hz', () => {
+    for (const hz of [120, 144]) for (const tremor of [0, 1.2]) for (let semente = 1; semente <= 20; semente++) {
+      // De 3 ms no leve a 12 no pesado, trocando a cada 0,7 s.
+      const foram = ocupado(new RitmoDeQuadros(), hz, 20, (t) => (Math.floor(t / 700) % 2 ? 12 : 3), 60, tremor, semente);
+      for (const ms of vaos(foram.filter((t) => t > 300))) expect(ms, `${hz} Hz, ±${tremor}, semente ${semente}`).toBeGreaterThan(1500 / hz);
     }
-  });
-
-  it('em 60 a 120 Hz, o jogo que pesa e alivia não solta quadro a 8 ms', () => {
-    const r = new RitmoDeQuadros(), foram: number[] = [];
-    // O laço ocupado: o rAF só volta no quadro da tela depois do trabalho, de 3 ms no leve e 12 no pesado.
-    for (let k = 0; k < 120 * 12;) {
-      const t = (k * 1000) / 120, rodou = r.libera(t, 60);
-      if (rodou) foram.push(t);
-      k += rodou && Math.floor(t / 2000) % 2 ? 2 : 1;
-    }
-    for (const ms of vaos(foram.filter((t) => t > 300))) expect(ms).toBeCloseTo(1000 / 60, 3);
   });
 
   it('em 30, sempre o mesmo número de quadros da tela, sem oscilar, com o tremor dos carimbos', () => {
@@ -416,7 +437,7 @@ describe('DS45: as medições no ritmo escolhido', () => {
       do_pior_ao_melhor: [{ estacao: 'x', rotulo: 'X', potencial: { ...potencialDe([10], [8])!, contradiz }, cor: 'verde', fps: 30, fps_1pc: 30, aviso: null }],
     } as never)[0].linhas[0];
     // A taxa da tela não é o ritmo em que se jogou.
-    expect(readFileSync(new URL('../src/resultado_mapa_testes.ts', import.meta.url), 'utf8')).toContain('`tela de ${energia.tela_hz} Hz ·');
+    expect(readFileSync(new URL('../src/resultado_mapa_testes.ts', import.meta.url), 'utf8')).toContain('`melhor ritmo da tela: ${energia.tela_hz} Hz ·');
     expect(linhas(30, 'segurou')).toContain('X: 30 ou mais · MEDIDA INCERTA\n   a tela segurou 30,');
     expect(linhas(30, 'caiu')).toContain('caiu de 30');
     for (const l of [60, undefined]) expect(linhas(l, 'caiu')).toContain('caiu de 60');

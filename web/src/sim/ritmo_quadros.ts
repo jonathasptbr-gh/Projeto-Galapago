@@ -6,8 +6,6 @@
  * A conta parte do último quadro que rodou, não de uma grade de 33,3 ms: numa tela de 59,94 Hz a grade escorrega
  * e de tempos em tempos solta um quadro a 16 ms.
  */
-import { taxaComum } from './teto_tela';
-
 export type LimiteQuadros = 60 | 30;
 
 /** O que cada ritmo chama de quadro perdido, engasgo e tela segura. */
@@ -34,6 +32,16 @@ export const RITMOS: Readonly<Record<LimiteQuadros, Ritmo>> = {
 const PERIODO_MS = 1000 / 30;
 /** A tela mais lenta que se supõe: com o jogo pesado todo intervalo é múltiplo do dela, e o menor visto engana. */
 const TELA_LENTA_MS = 1000 / 60;
+/** As taxas (Hz) que as telas têm: perto de uma, a medida é ela. */
+const TAXAS = [60, 75, 90, 100, 120, 144, 165, 180, 240];
+const naTaxaComum = (ms: number): number => {
+  const taxa = TAXAS.find((hz) => Math.abs(ms * hz - 1000) < 50);
+  return taxa ? 1000 / taxa : ms;
+};
+/** Medidas seguidas iguais para acreditar que a tela é outra. */
+const REPETE = 10;
+/** O miolo dos intervalos passa disto de ponta a ponta: são dois ritmos, não o tremor de um. */
+const MISTURA = 1.5;
 /** Abaixo disto (ms) a tela passa de 60 Hz. */
 const TELA_RAPIDA_MS = 15;
 /** Intervalos da tela guardados, e com quantos já se acredita neles. */
@@ -46,7 +54,7 @@ const quadrosDaTela = (telaMs: number): number => Math.ceil(PERIODO_MS / telaMs 
 /** O mesmo no limite de 60, sem cair abaixo dele. */
 const quadrosEm60 = (telaMs: number): number => Math.max(1, Math.floor(1000 / 60 / telaMs + 0.12));
 /** O menor intervalo (ms) entre dois quadros do jogo, um a cada `n` da tela: pouco mais de meio quadro dela antes do certo. */
-const esperaDe = (n: number, telaMs: number): number => (n > 1 ? (n - 0.4) * telaMs : 0);
+const esperaDe = (n: number, telaMs: number, folga = 0.4): number => (n > 1 ? (n - folga) * telaMs : 0);
 type RitmoVivo = { -readonly [K in keyof Ritmo]: Ritmo[K] };
 
 /** Diz, a cada quadro da tela, se o jogo roda nele. */
@@ -59,8 +67,10 @@ export class RitmoDeQuadros {
   private menorTela = Infinity;
   private espera30 = esperaDe(quadrosDaTela(TELA_LENTA_MS), TELA_LENTA_MS);
   private espera60 = 0;
-  /** O quadro da tela (ms) no limite de 60. */
+  /** O quadro da tela (ms) no limite de 60, a última medida e quantas seguidas concordaram com ela. */
   private tela60 = TELA_LENTA_MS;
+  private candidata = 0;
+  private repetiu = 0;
 
   /** O ritmo de 30 nesta tela, sempre em dia: na de 100 Hz o certo são 40 ms, e na de 120 Hz 41,7 já é um quadro perdido. */
   readonly ritmo30: RitmoVivo = { ...RITMOS[30] };
@@ -69,7 +79,7 @@ export class RitmoDeQuadros {
 
   /** A maior taxa vista na tela (Hz); `null` antes de medir. */
   get telaHz(): number | null {
-    return this.menorTela < Infinity ? taxaComum(1000 / this.menorTela) : null;
+    return this.menorTela < Infinity ? Math.round(1000 / this.menorTela) : null;
   }
 
   /** `agora`: o carimbo do `requestAnimationFrame`; `limite`: o que vale neste quadro (`null`: nenhum). */
@@ -88,32 +98,44 @@ export class RitmoDeQuadros {
     return true;
   }
 
-  /** O quadro da tela pelos intervalos mais curtos: a média deles tira o tremor dos carimbos. */
-  private medirTela(): void {
+  /** O intervalo da tela (ms) agora: na média de seguidos o tremor dos carimbos se cancela. `null`: ainda não se sabe, ou a janela mistura dois ritmos. */
+  private intervaloDaTela(): number | null {
     const n = Math.min(this.n, GUARDA);
-    if (n < BASTAM) return;
+    if (n < BASTAM) return null;
     const v = this.ordem.subarray(0, n);
     v.set(this.vistos.subarray(0, n));
     v.sort();
-    const curto = v[n >> 2];
+    const mistura = v[n - 1 - (n >> 2)] > MISTURA * v[n >> 2];
+    // A mudança de taxa, ou o jogo que ora cabe na tela, ora não: vale a tela de antes. Sem nenhuma, a dos curtos.
+    if (mistura && this.menorTela < Infinity) return null;
+    // O quadro perdido fica de fora.
+    const teto = 1.6 * v[mistura ? n >> 3 : n >> 1];
     let soma = 0, k = 0;
-    for (const ms of v) {
-      // Até 1,6: o dobro é um quadro perdido, e um corte mais baixo tiraria os longos do tremor.
-      if (ms < 0.6 * curto || ms > 1.6 * curto) continue;
-      soma += ms;
-      k++;
-    }
-    const tela = soma / k;
-    this.menorTela = Math.min(this.menorTela, tela);
+    for (; k < n && v[k] <= teto; k++) soma += v[k];
+    return naTaxaComum(soma / k);
+  }
+
+  private medirTela(): void {
+    const tela = this.intervaloDaTela();
+    if (tela === null) return;
     const suposta = Math.min(tela, TELA_LENTA_MS), n30 = quadrosDaTela(suposta);
     this.espera30 = esperaDe(n30, suposta);
     this.ritmo30.seguraMs = FIRME * Math.max(1000 / 30, n30 * suposta);
-    // Com o quadro mais longo que o da tela, os intervalos dobram e a tela de 120 Hz parece de 60. Enquanto a conta
-    // dela não pula nenhum desses, segue valendo: senão, ao aliviar, sairiam quadros a 8 ms.
-    if (tela > 1.5 * this.tela60 && this.espera60 <= 0.9 * tela) return;
+    // Medidas que mudam são a janela atravessando uma troca: só vale a que se repete.
+    this.repetiu = Math.abs(tela - this.candidata) < 0.04 * tela ? this.repetiu + 1 : 0;
+    this.candidata = tela;
+    if (this.repetiu < REPETE) return;
+    this.menorTela = Math.min(this.menorTela, tela);
+    // Com o trabalho mais longo que o quadro da tela, todo intervalo é múltiplo do dela, e a de 120 Hz parece de 60.
+    // Ela segue valendo, senão ao aliviar sairiam quadros a 8 ms; e se for mesmo outra tela, nenhum quadro dela se pula.
+    const vezes = tela / this.tela60;
+    if (vezes > 1.5 && Math.abs(vezes - Math.round(vezes)) < 0.06 * vezes) {
+      this.espera60 = Math.min(this.espera60, 0.7 * tela);
+      return;
+    }
     this.tela60 = suposta;
     const n60 = quadrosEm60(suposta), rapida = suposta < TELA_RAPIDA_MS;
-    this.espera60 = esperaDe(n60, suposta);
+    this.espera60 = esperaDe(n60, suposta, 0.5);
     this.ritmo60.perdidoMs = rapida ? (n60 + 0.5) * suposta : RITMOS[60].perdidoMs;
     this.ritmo60.foraDoRitmo = rapida ? 1 + 0.6 / n60 : RITMOS[60].foraDoRitmo;
   }

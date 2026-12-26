@@ -1164,9 +1164,9 @@ export class RegistroDesempenho {
   }
 
   /**
-   * Lote 12: o ritmo do rAF numa janela curta (`janelaMs`, padrão 3 s): média,
-   * percentis e quantos intervalos (ms entre carimbos do rAF). Separa um teto
-   * de 60 Hz (~16,7) de um de 120 Hz (~8,3) e mostra o tremor do compositor.
+   * Lote 12: o ritmo dos quadros do jogo numa janela curta (`janelaMs`, padrão
+   * 3 s): média, percentis e quantos intervalos (ms entre carimbos do rAF). Mostra
+   * o tremor do compositor; os que o LIMITE DE QUADROS pula não entram.
    */
   ritmo(tMs: number, janelaMs = 3000): Record<string, number> {
     let n = 0, soma = 0;
