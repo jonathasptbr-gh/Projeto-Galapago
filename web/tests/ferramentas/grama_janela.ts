@@ -3,7 +3,7 @@ import type { NuvensUniforms } from '../../src/nuvens';
 import type { ChaoUniforms } from '../../src/chao_view';
 import { criarSistemaGrama, type Grama } from '../../src/grama_view';
 import type { GramaOpcoes } from '../../src/sim/grama_lote';
-import { instanciarGrama, prepararCamposGrama } from '../../src/sim/grama_lote';
+import { instanciarGrama, prepararCamposGrama } from '../apoio/de_uma_vez';
 import { lerGrama } from '../../src/sim/vegetacao';
 
 /**

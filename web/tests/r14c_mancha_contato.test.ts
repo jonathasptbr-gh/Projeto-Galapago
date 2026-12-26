@@ -7,7 +7,7 @@ import {
   abrigoDePlantasEm, manchaComSol, moitasDaBeira, plantasDeAbrigo, sombraDasMoitas,
 } from '../src/sim/mapa/mancha_contato';
 import { BEIRA_COLUNAS, CARTAO_ARBUSTO, CARTAO_ARBUSTO_FLOR, cartoesDaBeira, COPA_DEITADA_V, type PlantaBeira } from '../src/sim/mapa/beira_plantas';
-import { instanciarGrama, prepararCamposGrama } from '../src/sim/grama_lote';
+import { instanciarGrama, prepararCamposGrama } from './apoio/de_uma_vez';
 import { pontosDaBeira } from '../src/sim/grama_caixas';
 import { raioCopaArbusto, texturaBeira } from '../src/grama_textura';
 import { ALFA_BEIRA, FOLGA_SOMBRA_ARBUSTO, atlasDaBeira, criarSistemaGrama } from '../src/grama_view';

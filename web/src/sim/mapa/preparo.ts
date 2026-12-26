@@ -19,9 +19,10 @@
  * fallback).
  */
 
+import { deUmaVez, type AosPoucos } from '../aos_poucos';
 import type { ParamsEstiloGrama } from '../grama_estilo';
 import { CHUNKS_JANELA, TAMANHO_CHUNK } from './campo';
-import { arbustosForaDasCovas, buffersDoLote, gramaDosChunks, type GramaChunk } from './grama_chunk';
+import { arbustosForaDasCovas, buffersDoLote, gramaDosChunks, type FloraDaGrama, type GramaChunk } from './grama_chunk';
 import { chunkDaMemoria, gerarJanela, type MapaGerado, type MemoriaJanela } from './janela';
 import type { MemoChunks } from './regiao';
 import type { ChunkMapa } from './chunk';
@@ -33,7 +34,7 @@ import {
   relevoDoChunkNaJanela,
   type LaminaAgua,
 } from './margem_chunk';
-import { chaoDoChunk } from './relevo_chunk';
+import { chaoDoChunk, type ChunkRelevo } from './relevo_chunk';
 import { aplicarEdicoes, crateras, removerArvoresDasCrateras, type CampoEditavel, type EdicaoRelevo } from './edicao_relevo';
 import { gerarVegetacao, type VegetacaoMapa } from './vegetacao';
 import { buffersDoEstatico, estaticoDaJanela, type EstaticoJanela } from './estatico_janela';
@@ -238,6 +239,39 @@ export function chunksDaJanela(origemX: number, origemZ: number): Array<[number,
   return out;
 }
 
+/** A flora do chunk: a mesma conta no Worker e, sem os dados dele, na cena (etapa "flora" de `criarChunk`, uma parte por passo). */
+export function* floraDoChunkAosPoucos(
+  cx: number, cz: number, mapa: MapaGerado, regiao: MapaGerado, relevo: ChunkRelevo, vegetacaoDoChunk: VegetacaoMapa,
+  floraDaGrama: FloraDaGrama, resumoFlora: ResumoFlora, edicoes: readonly EdicaoRelevo[], memo: MemoChunks,
+): AosPoucos<FloraChunk> {
+  // Com os selos também fora do campo do chunk: a caída perto da divisa olha o chão do vizinho.
+  // T6: o fundo das crateras fica sem planta e com escombros.
+  const semente = mapa.semente, chao = chaoDoChunk(relevo), crs = craterasDoChunk(cx, cz, TAMANHO_CHUNK, edicoes);
+  const plano = planejarFlora(regiao, vegetacaoDoChunk, resumoFlora, {
+    densidadeSubBosque: DENSIDADE_SUB_BOSQUE_JOGO,
+    alturaChao: chao,
+    crateras: crs,
+    selosEmVolta: (relevo.campo as CampoEditavel).selos,
+  });
+  yield;
+  const flora = floraTipada(plano);
+  yield;
+  // R14b: as moitas da beira (cartões da grama): abrigo e sombra do sol (R14c: sem mancha).
+  const arbustos = arbustosForaDasCovas(cx, cz, semente, crs, mapa.relevo, floraDaGrama, memo);
+  const sombraMoitas = sombraDasMoitas(arbustos, chao);
+  yield;
+  return {
+    cx,
+    cz,
+    flora,
+    obstaculos: obstaculosNaAgua(plano.itens, (x, z) => aguaFixaEm(x, z, semente)),
+    colisores: [...colisoresDaFlora(plano.itens), ...colisoresDasTravessias(cx * TAMANHO_CHUNK, cz * TAMANHO_CHUNK, TAMANHO_CHUNK, semente)],
+    caidas: formasDeCaidas(plano.itens),
+    abrigos: [...plantasDeAbrigo(plano.itens), ...moitasDaBeira(arbustos)],
+    ...(sombraMoitas ? { sombraMoitas } : {}),
+  };
+}
+
 /**
  * Tudo o que uma janela precisa antes de virar cena (puro e determinístico).
  * `chunks`: de quais chunks preparar a grama (padrão: os 25 da janela).
@@ -291,27 +325,7 @@ export function prepararJanela(
     if (resumoFlora) {
       // A flora do chunk: a mesma chamada da etapa "flora" de `criarChunk`.
       const tf = performance.now();
-      // Com os selos também fora do campo do chunk: a caída perto da divisa olha o chão do vizinho.
-      const chao = chaoDoChunk(relevo), crs = craterasDoChunk(cx, cz, TAMANHO_CHUNK, edicoes);
-      const plano = planejarFlora(regiao, entradaFloraDoChunk(cx, cz, TAMANHO_CHUNK, vegetacao).vegetacao, resumoFlora, {
-        densidadeSubBosque: DENSIDADE_SUB_BOSQUE_JOGO,
-        alturaChao: chao,
-        crateras: crs,
-        selosEmVolta: (relevo.campo as CampoEditavel).selos,
-      });
-      // R14b: as moitas da beira (cartões da grama): abrigo e sombra do sol (R14c: sem mancha).
-      const arbustos = arbustosForaDasCovas(cx, cz, semente, crs, mapa.relevo, floraDaGrama, memo);
-      const sombraMoitas = sombraDasMoitas(arbustos, chao);
-      floras.push({
-        cx,
-        cz,
-        flora: floraTipada(plano),
-        obstaculos: obstaculosNaAgua(plano.itens, (x, z) => aguaFixaEm(x, z, semente)),
-        colisores: [...colisoresDaFlora(plano.itens), ...colisoresDasTravessias(cx * TAMANHO_CHUNK, cz * TAMANHO_CHUNK, TAMANHO_CHUNK, semente)],
-        caidas: formasDeCaidas(plano.itens),
-        abrigos: [...plantasDeAbrigo(plano.itens), ...moitasDaBeira(arbustos)],
-        ...(sombraMoitas ? { sombraMoitas } : {}),
-      });
+      floras.push(deUmaVez(floraDoChunkAosPoucos(cx, cz, mapa, regiao, relevo, entradaFloraDoChunk(cx, cz, TAMANHO_CHUNK, vegetacao).vegetacao, floraDaGrama, resumoFlora, edicoes, memo)));
       floraMs += performance.now() - tf;
     }
     const mt = margemETetoDoCampo(relevo);

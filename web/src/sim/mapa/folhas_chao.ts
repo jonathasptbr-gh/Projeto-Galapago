@@ -10,6 +10,7 @@
  * cartões estão na ordem em que caem: a vista desenha só os que já caíram, e
  * fora da época não desenha nenhum.
  */
+import type { AosPoucos } from '../aos_poucos';
 import type { CampoNiveis } from '../niveis';
 import { GRUPINHOS, MEIA_NA_CELULA, PUNHADOS } from '../folha_cartao';
 import { FOLHAGENS, folhaQueCai, folhagemDaArvore, type FolhagemDaEspecie } from '../folhas_especie';
@@ -88,12 +89,13 @@ export const alcanceDaFolha = (r: number): number => Math.min(r * ALCANCE.raios,
  * `arvores`: as do chunk e as de até `ALCANCE_FOLHAS` u em volta. `semGrama`:
  * a cova da árvore caída, onde a peça ficaria no ar. `moitas`: onde a folha
  * se amontoa além do tronco.
+ * B115: em pedaços; parando ou não, o resultado é o mesmo.
  */
-export function folhasDoChunk(
+export function* folhasDoChunkAosPoucos(
   cx: number, cz: number, semente: number, campo: CampoNiveis | null | undefined,
   arvores: readonly ArvoreMapa[], crateras: readonly EdicaoRelevo[] = [],
   semGrama?: (x: number, z: number, folga: number) => boolean, moitas: ReadonlyArray<{ x: number; z: number }> = [],
-): LoteFolhas | null {
+): AosPoucos<LoteFolhas | null> {
   const x0 = cx * TAMANHO_CHUNK, z0 = cz * TAMANHO_CHUNK;
   const fontes = arvores
     .map((a) => {
@@ -131,6 +133,7 @@ export function folhasDoChunk(
     const daqui: { quando: number; matriz: number[]; desenho: number; sobre: number }[] = [];
     let baixo = Infinity, alto = -Infinity;
     for (let z = z0; z < z0 + TAMANHO_CHUNK; z++) for (let x = tx; x < tx + LADO_TRECHO_FOLHAS; x++) {
+      if (x === tx) yield;
       const perto = fontes.filter((a) => Math.hypot(a.x - x - 0.5, a.z - z - 0.5) < a.longe + 1);
       if (!perto.length) continue;
       const montes = [

@@ -14,10 +14,11 @@ import * as THREE from 'three';
 import terrenosJson from '../../dados/terrenos.json';
 import aguaJson from '../../dados/agua.json';
 import estiloJson from '../../dados/estilo.json';
-import { GerenciadorJanela } from '../src/sim/mapa/gerenciador';
+import { GerenciadorJanela, origemDaJanela } from '../src/sim/mapa/gerenciador';
 import { prepararJanela, ParesGuardados, chaveDoPar } from '../src/sim/mapa/preparo';
 import { novaMemoriaJanela } from '../src/sim/mapa/janela';
 import { trocarMemoriaHidro, type MemoriaHidro } from '../src/sim/mapa/hidrografia';
+import { LARGURA_JANELA } from '../src/sim/mapa/campo';
 import type { Terrenos } from '../src/sim/mundo';
 import * as worldGen from '../src/world_gen';
 import { CoordenadorFila, chunksDeOrigem } from '../src/coordenador_fila';
@@ -50,6 +51,10 @@ const DETALHE = process.env.GALAPAGO_CORRIDA === '2';
 
 export interface Corrida {
   semente: number;
+  /** Onde a corrida começa (células de mundo; ausente: o meio da janela da origem). */
+  inicio?: [number, number];
+  /** O relógio da fila anda 1/60 s por quadro, como no jogo, e o corpo espera na borda da `Mundo` (ausente: o relógio do Node, mais rápido). */
+  tempoDeJogo?: boolean;
   /** Velocidade em células por quadro (60 Hz). */
   vel: { x: number; z: number };
   quadros: number;
@@ -99,11 +104,12 @@ export async function correr(c: Corrida): Promise<{ quadros: QuadroMedido[]; tro
     wolf: { root, mixer: new THREE.AnimationMixer(root), setClip: () => {}, setMarcha: () => {}, clips: [], foot: 0 },
     foot: 0,
   });
-  const gerente = new GerenciadorJanela(0, 0, c.semente);
+  const canto = c.inicio ? origemDaJanela(Math.floor(c.inicio[0] / 16) * 16 - 32, Math.floor(c.inicio[1] / 16) * 16 - 32) : ([0, 0] as const);
+  const gerente = new GerenciadorJanela(canto[0], canto[1], c.semente);
   const veg0 = gerarVegetacaoDaJanela(gerente.mapa);
   const mundo0 = mundoDaJanela(gerente.mapa, TERRENOS, veg0);
   const scene = new THREE.Scene();
-  const pos = { x: 40 * PX_CELULA, y: 40 * PX_CELULA };
+  const pos = c.inicio ? { x: (c.inicio[0] - canto[0]) * PX_CELULA, y: (c.inicio[1] - canto[1]) * PX_CELULA } : { x: 40 * PX_CELULA, y: 40 * PX_CELULA };
   const cena = await construirCenaJanela(scene, gerente.mapa, mundo0, { inicio: { ...pos }, vegetacao: veg0 });
   const ant = { ...pos };
   const rig = new CameraRig();
@@ -115,13 +121,15 @@ export async function correr(c: Corrida): Promise<{ quadros: QuadroMedido[]; tro
   const memoria = novaMemoriaJanela(c.semente);
   const pares = new ParesGuardados<{ mapa: never; vegetacao: never }>();
   let q = 0;
+  let tela: ReturnType<typeof pegadaDoRig> | null = null;
   let quadro: QuadroMedido = { q: 0, ms: 0, fases: {}, jobs: [], sinc: 0, buracos: 0 };
   const somar = (fase: string, ms: number): void => {
     quadro.fases[fase] = (quadro.fases[fase] ?? 0) + ms;
   };
   definirMedidorJobs((job, ms, cx, cz, dados) => quadro.jobs.push({ job: NOMES_JOBS[job] ?? String(job), ms, chunk: [cx, cz], dados }));
+  let inicioDoQuadro = performance.now();
   const coord = new CoordenadorFila<ConteudoJanela>({
-    agora: () => performance.now(),
+    agora: () => (c.tempoDeJogo ? (q * 1000) / 60 + performance.now() - inicioDoQuadro : performance.now()),
     gerente,
     cena,
     // A fila pede duas portas (a dela e a do Worker de socorro): cada resposta volta a quem pediu.
@@ -157,8 +165,10 @@ export async function correr(c: Corrida): Promise<{ quadros: QuadroMedido[]; tro
       const lead = g && q % g.ciclo < g.ligado ? g.lead : 0;
       rig.focus.set(fx + (vel.x / v) * lead, 0, fz + (vel.z / v) * lead);
       rig.updatePosition();
+      tela = pegadaDoRig(rig, [ALTURA_OBJETOS, 0, -3], 0);
       return pegadaDoRig(rig, [ALTURA_OBJETOS, 0, -3]);
     },
+    tela: () => tela,
     efeitos: {
       rebasear: (dx, dz) => {
         pos.x -= dx * PX_CELULA;
@@ -174,7 +184,8 @@ export async function correr(c: Corrida): Promise<{ quadros: QuadroMedido[]; tro
     },
     log: { info: (t, d) => logs.push([t, d]), aviso: (t, d) => logs.push([t, d]) },
   });
-  let livreEm = 0;
+  /** Quando cada Worker (o da fila e o de socorro, em paralelo) acaba o que tem. */
+  const livreEm = new Map<OuvintePreparo, number>();
   // Lote 11: o Worker tem a sua memória da hidrografia (bacias, `aguaEm`); a
   // thread principal aquece só a dela. Antes, o preparo do "Worker" no mesmo
   // processo deixava as bacias quentes para os jobs do quadro.
@@ -203,8 +214,8 @@ export async function correr(c: Corrida): Promise<{ quadros: QuadroMedido[]; tro
     item.resposta = janela
       ? { id, dados: clone, ms }
       : { id, chunks: { gramaChunks: clone.gramaChunks, margens: clone.margens, floras: clone.floras, chunksMapa: clone.chunksMapa }, ms };
-    livreEm = Math.max(q, livreEm) + (janela ? c.worker.janela : c.worker.chunks);
-    item.pronto = livreEm;
+    item.pronto = Math.max(q, livreEm.get(item.ouvinte) ?? 0) + (janela ? c.worker.janela : c.worker.chunks);
+    livreEm.set(item.ouvinte, item.pronto);
     workerMs.push(ms);
   };
   const workerMs: number[] = [];
@@ -221,8 +232,8 @@ export async function correr(c: Corrida): Promise<{ quadros: QuadroMedido[]; tro
     // O Worker prepara os pedidos novos (um por vez, na ordem) e responde depois da latência.
     for (const item of fila) if (item.resposta === null) preparar(item);
     // Respostas do Worker chegam entre quadros.
-    while (fila.length && fila[0].resposta !== null && fila[0].pronto <= q) {
-      const item = fila.shift()!;
+    for (const item of fila.filter((i) => i.resposta !== null && i.pronto <= q)) {
+      fila.splice(fila.indexOf(item), 1);
       item.ouvinte.resposta(item.resposta as never);
     }
     for (const e of c.roteiro ?? []) {
@@ -237,6 +248,8 @@ export async function correr(c: Corrida): Promise<{ quadros: QuadroMedido[]; tro
     }
     pos.x += vel.x * PX_CELULA;
     pos.y += vel.z * PX_CELULA;
+    if (c.tempoDeJogo) for (const e of ['x', 'y'] as const) pos[e] = Math.min((LARGURA_JANELA - 1) * PX_CELULA, Math.max(PX_CELULA, pos[e]));
+    inicioDoQuadro = performance.now();
     const n0 = logs.length;
     const t0 = performance.now();
     coord.atualizarJanela();
@@ -336,6 +349,8 @@ const LENTO = { janela: 16, chunks: 10 };
 const MUITO_LENTO = { janela: 30, chunks: 18 };
 /** Carregamento atrasado (aparelho ocupado, Worker frio): ~1 s por pedido de janela. */
 const ATRASADO = { janela: 60, chunks: 40 };
+/** B115: o S20 FE com o Worker preso numa conta longa: os dados da janela chegam, os dos chunks levam ~3,5 s. */
+const PRESO = { janela: 30, chunks: 200 };
 // GALAPAGO_OTIM_OFF=chave1,chave2 desliga chaves (comparar antes/depois).
 for (const k of (process.env.GALAPAGO_OTIM_OFF ?? '').split(',').filter(Boolean)) (OTIM as Record<string, boolean>)[k] = false;
 
@@ -362,6 +377,11 @@ describe.skipIf(!process.env.GALAPAGO_CORRIDA)('corrida sem desenho (lote 7)', (
     // e a diagonal da semente 7 em zoom 25 (relevo de 61 ms com os pesos calculados aqui).
     ['aparelho (semente 1691292606), zoom 25, rota com curvas', { semente: 1691292606, vel: { x: 0.1, z: 0.06 }, quadros: 1500, worker: NORMAL, altura: 25, yaw: -0.64,
       roteiro: [{ q: 500, vel: { x: -0.05, z: 0.12 } }, { q: 1000, vel: { x: 0.12, z: -0.02 } }] }],
+    // B115: a corrida do MAPA DE TESTES na encosta da montanha, e outras sementes, com o Worker preso.
+    ['B115: encosta da montanha, Worker preso', { semente: 20261130, tempoDeJogo: true, inicio: [-761, 542], vel: { x: -0.139, z: -0.055 }, quadros: 900, worker: PRESO }],
+    ['B115: leste, Worker preso, semente 42', { semente: 42, tempoDeJogo: true, vel: { x: 0.15, z: 0 }, quadros: 900, worker: PRESO }],
+    ['B115: diagonal, Worker preso, semente 7', { semente: 7, tempoDeJogo: true, vel: { x: 0.11, z: 0.11 }, quadros: 900, worker: PRESO }],
+    ['B115: sul, Worker preso, semente 1691292606', { semente: 1691292606, tempoDeJogo: true, vel: { x: 0, z: 0.15 }, quadros: 900, worker: PRESO }],
     ['diagonal sprint, zoom 25, Worker lento', { semente: 7, vel: { x: 0.11, z: 0.11 }, quadros: 1200, worker: LENTO, altura: 25 }],
   ];
   it.each(casos)('%s', async (nome, c) => {

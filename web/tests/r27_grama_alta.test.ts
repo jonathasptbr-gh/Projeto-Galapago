@@ -7,7 +7,7 @@ import { climaEm } from '../src/sim/mapa/beira_plantas';
 import { aguaComBordaEm } from '../src/sim/mapa/relevo';
 import { CRESCE_LONGE, CRESCE_PERTO, crescerDaGramaNaArea, gramaDosChunks } from '../src/sim/mapa/grama_chunk';
 import superficieJson from '../../dados/superficie.json';
-import { instanciarGrama, prepararCamposGrama } from '../src/sim/grama_lote';
+import { instanciarGrama, prepararCamposGrama } from './apoio/de_uma_vez';
 import { arbustoMiudoDaCelula, BLOCO_F2, especiesDoBloco } from '../src/sim/flora_f2';
 import { gerarJanela } from '../src/sim/mapa/janela';
 import { estiloQuente } from '../src/sim/grama_estilo';

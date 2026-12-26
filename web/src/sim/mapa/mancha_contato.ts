@@ -254,7 +254,7 @@ export function arbustosDoChunk(cx: number, cz: number, semente: number, cratera
     ...arbustosEm(plantasDaBeiraDoRelevo(x0, z0, x1, z1, semente), x0, z0, x1, z1),
     ...arbustosEm(moitasDaMataDoRelevo(x0, z0, x1, z1, semente), x0, z0, x1, z1),
   ];
-  // O fundo da cratera não tem cartão (`grama_chunk.repartir`): nem abrigo, nem sombra.
+  // O fundo da cratera não tem cartão (`grama_chunk.repartirAosPoucos`): nem abrigo, nem sombra.
   return crateras.length ? todos.filter((p) => !fundoDeCratera(crateras, p.x, p.z)) : todos;
 }
 

@@ -20,6 +20,7 @@ import {
   ruidoBordaU,
   umidade,
 } from './campo';
+import { deUmaVez, type AosPoucos } from '../aos_poucos';
 import type { Bioma } from './campo';
 import { aguaFixaEm } from './relevo';
 import { pesosHabitat } from './habitat';
@@ -71,6 +72,11 @@ function exigirInteiro(v: number, nome: string): void {
  * só para a terra.
  */
 export function gerarChunk(cx: number, cz: number, semente: number = SEMENTE_MUNDO): ChunkMapa {
+  return deUmaVez(gerarChunkAosPoucos(cx, cz, semente));
+}
+
+/** B115: `gerarChunk` que para a cada meia linha. */
+export function* gerarChunkAosPoucos(cx: number, cz: number, semente: number): AosPoucos<ChunkMapa> {
   exigirInteiro(cx, 'cx');
   exigirInteiro(cz, 'cz');
   const nivel = new Float32Array(CELULAS_CONTEUDO);
@@ -79,6 +85,7 @@ export function gerarChunk(cx: number, cz: number, semente: number = SEMENTE_MUN
   const material = new Float32Array(4);
 
   for (let i = 0; i < CELULAS_CONTEUDO; i++) {
+    if (i && i % (LADO_CONTEUDO / 2) === 0) yield;
     const x = cx * TAMANHO_CHUNK + (i % LADO_CONTEUDO);
     const z = cz * TAMANHO_CHUNK + Math.floor(i / LADO_CONTEUDO);
     // O selo vive em coordenadas de mundo: a mesma célula é rio/lago no chunk

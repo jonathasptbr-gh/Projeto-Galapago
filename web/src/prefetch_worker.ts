@@ -26,6 +26,7 @@ import { lerEstilo } from './estilo';
 import { definirFatorChaoMata } from './sim/chao_mata';
 
 import { formasDaMontanha, receberFormas, type FormasDaMontanha } from './sim/mapa/formacoes_montanha';
+import { travessiasProntas } from './sim/mapa/travessias_montanha';
 import { lugarPedido, type PedidoLugar } from './sim/mapa/lugares_bioma';
 
 /**
@@ -53,7 +54,9 @@ export interface MensagemChaoMata {
 
 /** MA4: pede as formas da montanha da semente (o plano leva segundos); a resposta é uma `MensagemFormas`. */
 export interface PedidoFormas { formasDe: number }
-/** MA4: as formas prontas: a resposta do pedido, e o que a thread principal repassa aos outros Workers. */
+/** B115: pede as mesmas formas com as travessias dos rios (mais uns segundos): vai depois, para não atrasar quem espera o plano. */
+export interface PedidoTravessias { travessiasDe: number }
+/** MA4: as formas prontas: a resposta dos dois pedidos, e o que a thread principal repassa aos outros Workers. */
 export interface MensagemFormas { semente: number; formas: FormasDaMontanha }
 
 /**
@@ -110,7 +113,7 @@ const pares = new ParesGuardados<{ mapa: DadosJanelaPreparados['mapa']; vegetaca
 
 const escopo = self as unknown as DedicatedWorkerGlobalScope;
 
-escopo.onmessage = (ev: MessageEvent<PedidoPreparo | MensagemResumoFlora | MensagemChaoMata | PedidoFormas | MensagemFormas | PedidoLugar>) => {
+escopo.onmessage = (ev: MessageEvent<PedidoPreparo | MensagemResumoFlora | MensagemChaoMata | PedidoFormas | PedidoTravessias | MensagemFormas | PedidoLugar>) => {
   if ('lugarDe' in ev.data) {
     escopo.postMessage(lugarPedido(ev.data));
     return;
@@ -118,6 +121,11 @@ escopo.onmessage = (ev: MessageEvent<PedidoPreparo | MensagemResumoFlora | Mensa
   if ('formasDe' in ev.data) {
     const semente = ev.data.formasDe;
     escopo.postMessage({ semente, formas: formasDaMontanha(semente) } satisfies MensagemFormas);
+    return;
+  }
+  if ('travessiasDe' in ev.data) {
+    const semente = ev.data.travessiasDe;
+    escopo.postMessage({ semente, formas: { ...formasDaMontanha(semente), travessias: travessiasProntas(semente) } } satisfies MensagemFormas);
     return;
   }
   if ('formas' in ev.data) {

@@ -4,6 +4,7 @@ import { MONTANHA, primeiraMontanha } from '../src/sim/mapa/montanha';
 import { caminhosDaMontanha } from '../src/sim/mapa/montanha_pedra';
 import type { DadosJanelaPreparados } from '../src/sim/mapa/preparo';
 import { LONGE_DO_RELEVO, alturaProcedural } from '../src/sim/mapa/relevo';
+import { travessiasDaMontanha } from '../src/sim/mapa/travessias_montanha';
 import { alturaEm } from '../src/sim/niveis';
 import { riosNoVale } from './apoio/rios_no_vale';
 
@@ -37,6 +38,30 @@ describe('no Worker', () => {
       expect(alturaEm(relevo, px, pz)).toBeCloseTo(alturaProcedural(px, pz, semente), 2);
     }
     escopo.onmessage!({ data: { formasDe: semente } });
-    expect((mandadas.pop() as MensagemFormas).formas.plano.caminhos).toHaveLength(3);
+    const { formas } = mandadas.pop() as MensagemFormas;
+    expect(formas.plano.caminhos).toHaveLength(3);
+    // B115: as travessias dos rios vêm no segundo pedido, com as mesmas formas.
+    expect(formas.travessias).toBeUndefined();
+    escopo.onmessage!({ data: { travessiasDe: semente } });
+    const { travessias, ...resto } = (mandadas.pop() as MensagemFormas).formas;
+    expect(resto).toEqual(formas);
+    expect(travessias!.flatMap((t) => t.valem.map((i) => t.lugares[i]))).toEqual(travessiasDaMontanha(semente));
+    expect(travessias!.some((t) => t.valem.length > 0)).toBe(true);
+    // Quem as recebe não refaz nenhuma: usa o que veio, mesmo que diga que nenhuma vale.
+    vi.resetModules();
+    const [F, T] = await Promise.all([import('../src/sim/mapa/formacoes_montanha'), import('../src/sim/mapa/travessias_montanha')]);
+    const tirado = travessias!.find((t) => t.valem.length > 0)!, sem = travessias!.map((t) => (t === tirado ? { ...t, valem: [] } : t));
+    F.receberFormas(semente, structuredClone({ ...formas, travessias: sem }));
+    const usadas = T.travessiasDaMontanha(semente);
+    expect(usadas).toEqual(sem.flatMap((t) => t.valem.map((i) => t.lugares[i])));
+    expect(usadas.length).toBeLessThan(travessiasDaMontanha(semente).length);
+    // Só falta algo da montanha onde ela está, e enquanto as travessias não chegam.
+    const m = primeiraMontanha(semente), aqui = [m.x, m.z, m.x + 16, m.z + 16] as const;
+    expect(F.faltaDaMontanha(...aqui, semente)).toBe(false);
+    vi.resetModules();
+    const G = await import('../src/sim/mapa/formacoes_montanha');
+    G.receberFormas(semente, structuredClone(formas));
+    expect(G.faltaDaMontanha(...aqui, semente)).toBe(true);
+    expect(G.faltaDaMontanha(m.x + 5000, m.z, m.x + 5016, m.z + 16, semente)).toBe(false);
   }, 60_000);
 });

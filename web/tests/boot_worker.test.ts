@@ -358,6 +358,14 @@ describe('M-L3 — o pedido do boot e o caminho de reserva', () => {
       await expect(q.mapa).resolves.toEqual({ ...MAPA, formas });
       expect(w4.recebidas[0]).toEqual({ semente: 42, formas });
       q.largar();
+
+      // B115: perto dela, as guardadas à parte (com as travessias) ganham das que vieram na janela.
+      const comTravessias = { ...formas, travessias: [] }, w5 = new WorkerFalso();
+      const perto = guardaFalsa(new Map<string, unknown>([['mapa', { ...MAPA, mapa: { ...MAPA.mapa, montanha: formas } }], ['formas', comTravessias]]));
+      const r = pedirPreparoDoBoot({ ...pedidoBase, guarda: perto, criarWorker: () => w5 });
+      expect((await r.mapa)?.formas).toEqual(comTravessias);
+      expect(w5.recebidas[0]).toEqual({ semente: 42, formas: comTravessias });
+      r.largar();
     } finally {
       vi.useRealTimers();
     }

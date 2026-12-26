@@ -65,7 +65,6 @@ import { criarNuvens, comSombraDeNuvens, type NuvensUniforms } from './nuvens';
 import {
   carregarFloraDetalhada,
   carregarFloraF1,
-  craterasDoChunk,
   criarSistemaFlora,
   entradaFloraDoChunk,
   vegetacaoEmVolta,
@@ -92,12 +91,11 @@ import {
   type EstaticoJanela,
   friezaDaJanela,
 } from './sim/mapa/estatico_janela';
-import { obstaculosNaAgua, type ObstaculoAgua } from './sim/agua_fluidez';
-import { CONTATO_DADOS, colisoresDasArvores, colisoresDaFlora, colisoresDe, type ColisorMundo } from './sim/contato';
-import { colisoresDasTravessias } from './sim/mapa/travessias_montanha';
-import { moitasDaBeira, plantasDeAbrigo, PASSO_SOMBRA_MOITA, sombraDasMoitas, type PlantaChao } from './sim/mapa/mancha_contato';
+import type { ObstaculoAgua } from './sim/agua_fluidez';
+import { CONTATO_DADOS, colisoresDasArvores, colisoresDe, type ColisorMundo } from './sim/contato';
+import { PASSO_SOMBRA_MOITA, type PlantaChao } from './sim/mapa/mancha_contato';
 import { malhaSombraMoitas } from './mancha_contato_view';
-import { formasDeCaidas, type FormaCaida } from './sim/caidas';
+import type { FormaCaida } from './sim/caidas';
 import { Superficie, type CopaCenario } from './sim/superficie';
 import {
   ALTURA_JANELA,
@@ -111,17 +109,18 @@ import {
   DENSIDADE_ARVORES_JOGO,
   DENSIDADE_SUB_BOSQUE_JOGO,
   chunksDaJanela,
+  floraDoChunkAosPoucos,
   type DadosJanelaPreparados,
   type FloraChunk,
   type MargemChunk,
 } from './sim/mapa/preparo';
 import { quedasDoChunk } from './sim/mapa/traco_queda';
-import { arbustosForaDasCovas, gramaDosChunks, type GramaChunk } from './sim/mapa/grama_chunk';
+import { gramaDosChunks, gramaDosChunksAosPoucos, type GramaChunk } from './sim/mapa/grama_chunk';
 import { type MemoChunks } from './sim/mapa/regiao';
 import type { ChunkMapa } from './sim/mapa/chunk';
 import type { DadosChunks } from './prefetch_worker';
 import { pesoSoltoDoChunk, regiaoDoChunk, relevoDoChunkComRegiao } from './sim/mapa/margem_chunk';
-import { chaoDoChunk as chaoComSelos, type ChunkRelevo } from './sim/mapa/relevo_chunk';
+import type { ChunkRelevo } from './sim/mapa/relevo_chunk';
 import {
   celulasDoSelo,
   crateras,
@@ -213,9 +212,13 @@ export const RETENCAO_CHUNKS = 1;
 const JOBS_POR_CHUNK = 12;
 /** DS23: o job que manda os buffers à GPU (`subida_adiantada`). */
 const JOB_SUBIDA = 11;
+/** B115: o job do plantio, que a cena adianta quando o Worker atrasa (`plantarAntes`). */
+const JOB_PLANTIO = 7;
+/** B115: até onde (u) do chunk o plantio lê o chão, com folga. */
+const LE_EM_VOLTA = 32;
 /** DS23: quanto dura (ms) cada passo do job que adianta os cortes. */
 const PASSO_CORTES_MS = 1;
-/** DS23: e de cada passo da malha do terreno e das malhas da grama. */
+/** DS23: e de cada passo da malha do terreno, do plantio e das malhas da grama. */
 const PASSO_MALHAS_MS = 1.5;
 const agoraDoPasso = (): number => performance.now();
 /** A luz a pino: o declive do chão se mede uma vez e vale para qualquer sol. */
@@ -764,6 +767,10 @@ export interface ChunkCena {
   readonly temDados: boolean;
   /** L4: algum job já rodou (os dados não mudam mais). */
   readonly iniciado: boolean;
+  /** B115: o lote da grama está feito (do Worker ou daqui). */
+  readonly plantado: boolean;
+  /** B115: planta a grama antes dos outros jobs, até o relógio passar de `fim`; o que o Worker mandar no meio ainda vale. Devolve `plantado`. */
+  plantar(fim: number): boolean;
   /** L7: o índice do próximo job (0 até `JOBS_POR_CHUNK`). */
   readonly proximoJob: number;
   readonly medicao: {
@@ -1131,6 +1138,13 @@ export interface CenaJanela extends World {
    * resta.
    */
   passoChunks(orcamentoMs: number, ordem: ReadonlyArray<readonly [number, number]>, obrigatorio?: boolean): number;
+  /**
+   * B115: planta aqui, até o orçamento, a grama do chunk que o Worker ainda não mandou (o trabalho mais longo sem os dados
+   * dele); `true` com ela feita, e daí `passoChunks` o monta. O que o Worker mandar antes do primeiro job ainda vale.
+   */
+  plantarAntes(cx: number, cz: number, fonte: FonteChunk, orcamentoMs: number): boolean;
+  /** B115: o plantio do chunk lê algo que um Worker ainda faz (`esperaPlantio`)? */
+  plantioEspera(cx: number, cz: number): boolean;
   /** Último recurso: monta o chunk inteiro agora (calcula o que faltar no quadro). */
   montarChunkJa(cx: number, cz: number, fonte: FonteChunk): void;
   /**
@@ -1226,6 +1240,8 @@ export interface OpcoesCenaJanela {
    * calcula tudo na thread principal, como antes.
    */
   preparo?: (resumo: ResumoFlora | null) => Promise<DadosJanelaPreparados | null>;
+  /** B115: algo que o plantio neste retângulo lê ainda vem de um Worker, e fazê-lo aqui para o jogo por segundos? O plantio adiantado espera. */
+  esperaPlantio?: (x0: number, z0: number, x1: number, z1: number) => boolean;
 }
 
 /**
@@ -1601,6 +1617,10 @@ export async function construirCenaJanela(
     let selosDoRelevo: readonly EdicaoRelevo[] = [];
     /** A água que o Worker mandou vale para este relevo (ver etapa 1b)? */
     let aguaDoWorker = false;
+    /** B115: a flora planejada aqui, sem a do Worker (a obra e o resultado), e quantos selos ela viu. */
+    let obraFlora: AosPoucos<FloraChunk> | null = null;
+    let floraDaqui: FloraChunk | null = null;
+    let selosDaFlora = 0;
     const medicao = {
       terrenoMs: 0,
       relevoMs: 0,
@@ -1618,15 +1638,6 @@ export async function construirCenaJanela(
     const entradaFlora = entradaFloraDoChunk(cx, cz, TAMANHO_CHUNK, vegetacaoJanela);
     const vegetacaoFlora = entradaFlora.vegetacao;
     const floraDaGrama = { vegetacao: vegetacaoEmVolta(cx, cz, TAMANHO_CHUNK, vegetacaoJanela), densidadeSub: DENSIDADE_SUB_BOSQUE_JOGO, densidadeArvores: DENSIDADE_ARVORES_JOGO };
-    // A altura da flora sai do relevo DO CHUNK (o mesmo em qualquer
-    // janela); antes do terreno montado, do campo da janela.
-    // Com os selos também fora do campo do chunk, como no Worker (`preparo`).
-    let chaoDele: { de: ChunkRelevo; em: (x: number, z: number) => number } | null = null;
-    const chaoDoChunk = (x: number, z: number): number => {
-      if (!relevoChunk) return alturaChao(mapaJanela.relevo, x, z, mapaJanela.semente);
-      if (chaoDele?.de !== relevoChunk) chaoDele = { de: relevoChunk, em: chaoComSelos(relevoChunk) };
-      return chaoDele.em(x, z);
-    };
     /**
      * L4: a partir de qual selo os dados do Worker podem estar velhos: os que
      * ele viu (`baseSelos`) e os que o campo da janela já tem (o relevo do
@@ -1647,6 +1658,34 @@ export async function construirCenaJanela(
       aguaDada?.pesos && !selosAlcancamChunk(selosDoRelevo, desdeDoWorker(), cx, cz)
         ? aguaDada.pesos
         : undefined;
+    /** B115: o plantio desta thread, a meio, e quantos selos havia quando começou. */
+    let obraPlantio: AosPoucos<GramaChunk[]> | null = null;
+    let selosDoPlantio = 0;
+    let plantioFalhou = false;
+    const largarPlantio = (): void => {
+      obraPlantio?.return([]);
+      obraPlantio = null;
+    };
+    /** Anda com o plantio até o relógio passar de `fim`; `true` com o lote feito. Um selo que alcança o chunk no meio recomeça a conta: o chão mudou. */
+    const plantarAte = (fim: number): boolean => {
+      if (lote) return true;
+      if (obraPlantio && selosAlcancamChunk(edicoesRelevo(), selosDoPlantio, cx, cz)) largarPlantio();
+      if (!obraPlantio) {
+        selosDoPlantio = edicoesRelevo().length;
+        obraPlantio = gramaDosChunksAosPoucos([[cx, cz]], mapaJanela.semente, memo, mapaJanela.relevo, estiloChao, floraDaGrama);
+      }
+      // Guardada só depois de andar: a conta que falha não fica para o quadro seguinte.
+      const obra = obraPlantio;
+      obraPlantio = null;
+      const r = andar(obra, agoraDoPasso, fim);
+      if (!r.done) {
+        obraPlantio = obra;
+        return false;
+      }
+      lote = r.value[0].lote;
+      baseSelos = selosDoPlantio;
+      return true;
+    };
     /** A casca do relevo sobre a malha do terreno (neve, lama). */
     const cascaDoChunk = (): void => {
       if (!terreno) return;
@@ -1747,43 +1786,39 @@ export async function construirCenaJanela(
       // 2. Flora detalhada: as árvores do chunk e o sub-bosque das células
       //    dele (a região tem 1 célula de margem, que o plano pula).
       () => {
-        if (!sistemaFlora || !regiao) return;
+        if (!sistemaFlora || !resumoFloraCena || !regiao || !relevoChunk) return;
         const t = performance.now();
         const selos = edicoesRelevo();
         // O plano do Worker vale com a regra da água (etapa 1b) e se nenhum
         // selo que chegou desde então alcança o chunk; senão planeja aqui
-        // (caminho de reserva).
-        if (floraDada && aguaDoWorker && !selosAlcancamChunk(selos, desdeDoWorker(), cx, cz)) {
-          // DO1: a árvore caída de espécie nova é feita antes, uma malha por vez.
-          if (sistemaFlora.prepararMalha(floraDada.flora)) {
-            medicao.floraMs += performance.now() - t;
-            return true;
+        // (caminho de reserva; B115: uma parte do plano por passo, e as malhas depois).
+        const doWorker = floraDada && aguaDoWorker && !selosAlcancamChunk(selos, desdeDoWorker(), cx, cz) ? floraDada : null;
+        const dados = doWorker ?? (floraDaqui && !selosAlcancamChunk(selos, selosDaFlora, cx, cz) ? floraDaqui : null);
+        if (!dados) {
+          if (!obraFlora || selosAlcancamChunk(selos, selosDaFlora, cx, cz)) {
+            selosDaFlora = selos.length;
+            obraFlora = floraDoChunkAosPoucos(cx, cz, mapaJanela, regiao, relevoChunk, vegetacaoFlora, floraDaGrama, resumoFloraCena, [...selos], memo);
           }
-          flora = sistemaFlora.montarPreparada(floraDada.flora);
-          obstaculos = floraDada.obstaculos;
-          colisoresCorpo = floraDada.colisores ?? [];
-          caidas = floraDada.caidas ?? [];
-          abrigos = floraDada.abrigos ?? [];
-          sombraMoitas = malhaSombraMoitas(floraDada.sombraMoitas);
-        } else {
-          flora = sistemaFlora.montar(regiao, vegetacaoFlora, {
-            densidadeSubBosque: DENSIDADE_SUB_BOSQUE_JOGO,
-            alturaChao: chaoDoChunk,
-            // T6: o fundo das crateras fica sem planta e com escombros.
-            crateras: craterasDoChunk(cx, cz, TAMANHO_CHUNK, selos),
-            selosEmVolta: ((relevoChunk?.campo ?? mapaJanela.relevo) as CampoEditavel | undefined)?.selos,
-          });
-          // A5: anéis na água em volta das rochas/troncos da margem (uma vez por chunk).
-          obstaculos = obstaculosNaAgua(flora.plano.itens, (x, z) => aguaFixaEm(x, z, mapaJanela.semente));
-          // R7: pedras e troncos caídos viram colisores do corpo.
-          colisoresCorpo = [...colisoresDaFlora(flora.plano.itens), ...colisoresDasTravessias(x0, z0, TAMANHO_CHUNK, mapaJanela.semente)];
-          caidas = formasDeCaidas(flora.plano.itens);
-          // R14: o abrigo das plantas, como o worker faria (R14c: sem mancha).
-          // R14b: e as moitas da beira (cartões da grama).
-          const arbustos = arbustosForaDasCovas(cx, cz, mapaJanela.semente, craterasDoChunk(cx, cz, TAMANHO_CHUNK, selos), mapaJanela.relevo, floraDaGrama, memo);
-          abrigos = [...plantasDeAbrigo(flora.plano.itens), ...moitasDaBeira(arbustos)];
-          sombraMoitas = malhaSombraMoitas(sombraDasMoitas(arbustos, chaoDoChunk));
+          const r = andar(obraFlora, agoraDoPasso, t + PASSO_MALHAS_MS);
+          if (r.done) {
+            floraDaqui = r.value;
+            obraFlora = null;
+          }
+          medicao.floraMs += performance.now() - t;
+          return true;
         }
+        // DO1: a árvore caída de espécie nova é feita antes, uma malha por vez.
+        if (sistemaFlora.prepararMalha(dados.flora)) {
+          medicao.floraMs += performance.now() - t;
+          return true;
+        }
+        flora = sistemaFlora.montarPreparada(dados.flora);
+        floraDaqui = null;
+        obstaculos = dados.obstaculos;
+        colisoresCorpo = dados.colisores ?? [];
+        caidas = dados.caidas ?? [];
+        abrigos = dados.abrigos ?? [];
+        sombraMoitas = malhaSombraMoitas(dados.sombraMoitas);
         // AC13: a sombra da flora e das moitas da beira entra e sai aos poucos (`sombra_esmaecer`).
         marcarEsmaecivel(flora.grupo);
         grupoChunk.add(flora.grupo);
@@ -1803,8 +1838,9 @@ export async function construirCenaJanela(
         // T6: lote semeado antes de um selo que alcança este chunk plantaria a
         // grama no chão velho (flutuando sobre a cratera, enterrada no aterro).
         if (lote && edicoesTocamChunk(edicoesRelevo(), baseSelos ?? mapaJanela.edicoesGrama ?? 0, cx, cz)) lote = null;
-        if (!lote) lote = gramaDosChunks([[cx, cz]], mapaJanela.semente, memo, mapaJanela.relevo, estiloChao, floraDaGrama)[0].lote;
+        const feito = plantarAte(t + PASSO_MALHAS_MS);
         medicao.gramaMs += performance.now() - t;
+        return !feito;
       },
       () => {
         const t = performance.now();
@@ -1893,6 +1929,25 @@ export async function construirCenaJanela(
       get iniciado(): boolean {
         return feitos > 0;
       },
+      get plantado(): boolean {
+        return feitos > JOB_PLANTIO || lote !== null || plantioFalhou;
+      },
+      plantar(fim: number): boolean {
+        if (feitos > JOB_PLANTIO) return true;
+        const t = performance.now();
+        let feito = true;
+        try {
+          feito = plantarAte(fim);
+          plantioFalhou = false;
+        } catch (e) {
+          // Uma vez só: o chunk segue, e o job do plantio tenta de novo e passa adiante (`passoJob`).
+          plantioFalhou = true;
+          throw e;
+        } finally {
+          medicao.gramaMs += performance.now() - t;
+        }
+        return feito;
+      },
       get proximoJob(): number {
         return feitos;
       },
@@ -1938,6 +1993,7 @@ export async function construirCenaJanela(
       },
       receberDados(d: DadosDoChunk): boolean {
         if (feitos > 0) return false;
+        largarPlantio();
         lote = d.lote;
         aguaDada = d.agua;
         floraDada = d.flora;
@@ -1970,6 +2026,7 @@ export async function construirCenaJanela(
             aguaInterior = null;
           },
           () => {
+            obraFlora = floraDaqui = null;
             if (!flora) return;
             flora.descartar();
             flora = null;
@@ -1984,6 +2041,7 @@ export async function construirCenaJanela(
             }
           },
           () => {
+            largarPlantio();
             obraGrama?.return(undefined as never);
             obraGrama = null;
             if (!grama) return;
@@ -2017,6 +2075,13 @@ export async function construirCenaJanela(
 
   /** Lote 8: o job mais lento da última chamada de montagem (reescrito, nunca recriado). */
   const picoPasso: PicoPasso = { job: -1, ms: 0, cx: 0, cz: 0, dados: false, jobs: 0 };
+  /** O chunk do cache; sem ele, um novo, sem dados. */
+  const noCache = (cx: number, cz: number, fonte: FonteChunk): ChunkCena => {
+    const chave = chaveDe(cx, cz);
+    let c = cache.get(chave);
+    if (!c) cache.set(chave, (c = criarChunk(cx, cz, fonte.mapa, fonte.vegetacao, null, memoCena)));
+    return c;
+  };
   const zerarPico = (): void => {
     picoPasso.job = -1;
     picoPasso.ms = 0;
@@ -2804,8 +2869,8 @@ export async function construirCenaJanela(
       zerarPico();
       proximo: for (const [cx, cz] of ordem) {
         const c = cache.get(chaveDe(cx, cz));
-        // Sem dados do Worker o chunk espera (calcular a grama aqui custa 200–400 ms no celular).
-        if (!c || c.pronto || !(c.temDados || c.iniciado)) continue;
+        // Sem dados do Worker nem a grama plantada aqui (`plantarAntes`) o chunk espera: o plantio custa 200–400 ms no celular.
+        if (!c || c.pronto || !(c.temDados || c.iniciado || c.plantado)) continue;
         while (!c.pronto) {
           const gasto = performance.now() - t0;
           const k = c.proximoJob;
@@ -2823,13 +2888,20 @@ export async function construirCenaJanela(
       }
       return jobs;
     },
+    plantioEspera(cx: number, cz: number): boolean {
+      const x0 = cx * TAMANHO_CHUNK - LE_EM_VOLTA, z0 = cz * TAMANHO_CHUNK - LE_EM_VOLTA, lado = TAMANHO_CHUNK + 2 * LE_EM_VOLTA;
+      return opcoes.esperaPlantio?.(x0, z0, x0 + lado, z0 + lado) ?? false;
+    },
+    plantarAntes(cx: number, cz: number, fonte: FonteChunk, orcamentoMs: number): boolean {
+      zerarPico();
+      const c = noCache(cx, cz, fonte), t = performance.now();
+      if (c.plantado) return true;
+      const feito = c.plantar(t + orcamentoMs);
+      notarPico(JOB_PLANTIO, performance.now() - t, c);
+      return feito;
+    },
     montarChunkJa(cx: number, cz: number, fonte: FonteChunk): void {
-      const chave = chaveDe(cx, cz);
-      let c = cache.get(chave);
-      if (!c) {
-        c = criarChunk(cx, cz, fonte.mapa, fonte.vegetacao, null, memoCena);
-        cache.set(chave, c);
-      }
+      const c = noCache(cx, cz, fonte);
       zerarPico();
       for (;;) {
         const k = c.proximoJob;

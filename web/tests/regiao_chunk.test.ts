@@ -2,12 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { gerarJanela } from '../src/sim/mapa/janela';
 import { gerarRegiao } from '../src/sim/mapa/regiao';
 import {
-  gramaDaRegiao,
   gramaDoChunk,
   gramaDosChunks,
   MARGEM_GRAMA_CHUNK,
   TRECHOS_GRAMA,
 } from '../src/sim/mapa/grama_chunk';
+import { gramaDaRegiao } from './apoio/de_uma_vez';
 import { gerarJanela as gerarMapa } from '../src/sim/mapa/janela';
 import { alturaChaoGrampeada } from '../src/sim/mapa/altura_jogo';
 import { TAMANHO_CHUNK } from '../src/sim/mapa/campo';

@@ -39,6 +39,7 @@
  * repetem os mesmos valores, no padrão de `sim/superficie.ts` e `sim/folhagem.ts`.
  */
 
+import { deUmaVez, type AosPoucos } from './aos_poucos';
 import { finito, fracao, numero, registro, triplo } from './cfg';
 import { ALTURA_NIVEL, X0, Z0 } from './natureza';
 import { clamp01, sementeDaCelula, smoothstep, sorteio } from './rng';
@@ -102,7 +103,7 @@ const SOBREAMOSTRA = 1.02;
  * Aglomeração: a densidade não é fixa por célula (isso lê como xadrez), ela vem
  * de um ruído de BAIXA FREQUÊNCIA — uma quadra a cada `BLOCO_DENSIDADE` células.
  * Células vizinhas ficam parecidas, então nascem moitas encostadas em clareiras,
- * e as moitas são também as mais altas (ver `tufosDaCelula`/`semearTufos`).
+ * e as moitas são também as mais altas (ver `tufosDaCelula`/`semearTufosAosPoucos`).
  */
 export const BLOCO_DENSIDADE = 6;
 /**
@@ -617,16 +618,23 @@ function ruidoValor(x: number, y: number): number {
   return (u1 + (u2 - u1) * sy) * 2 - 1;
 }
 
+/** B115: linhas do campo de densidade por pedaço. */
+const LINHAS_POR_PASSO = 32;
+
 /**
  * O campo de DENSIDADE da grama (0..1) a 8×8 amostras por célula, a partir da
  * máscara de célula. É determinístico: mesma máscara e mesmo canto, mesmo campo.
  */
-export function campoDensidade(
+export const campoDensidade = (mascara: Uint8Array, largura: number, altura: number, origem?: [number, number]): Campo =>
+  deUmaVez(campoDensidadeAosPoucos(mascara, largura, altura, origem));
+
+/** `campoDensidade` em pedaços (B115). */
+export function* campoDensidadeAosPoucos(
   mascara: Uint8Array,
   largura: number,
   altura: number,
   origem: [number, number] = [X0, Z0]
-): Campo {
+): AosPoucos<Campo> {
   const campo = campoVazio(largura, altura, origem);
   if (largura <= 0 || altura <= 0 || !mascara.length) return campo;
   const { largura: w, altura: h, escala } = campo;
@@ -642,8 +650,11 @@ export function campoDensidade(
       naoGrama[i] = g ? 0 : 1;
     }
   }
+  yield;
   const dParaNao = distanciaChamfer(naoGrama, w, h);
+  yield;
   const dParaGrama = distanciaChamfer(grama, w, h);
+  yield;
   // Distância que satura a rampa: além dela a densidade já é 0 ou 1.
   const tetoDist = escala * RAIO_BORDA * 2 + 2;
   const base = new Float32Array(w * h);
@@ -654,12 +665,14 @@ export function campoDensidade(
       base[i] = clamp01(0.5 + d / (escala * RAIO_BORDA * 2));
     }
   }
+  yield;
   alisarBox(base, w, h);
   // O ruído da borda é lido na amostra de MUNDO (2026-12-03): na amostra local
   // a mesma margem de gramado se desenhava diferente em cada janela.
   const amostraX0 = Math.round(origem[0] * escala);
   const amostraZ0 = Math.round(origem[1] * escala);
   for (let y = 0; y < h; y++) {
+    if (y % LINHAS_POR_PASSO === 0) yield;
     const wy = y + amostraZ0;
     for (let x = 0; x < w; x++) {
       const i = y * w + x;
@@ -1030,6 +1043,9 @@ function bloqueado(
   return bloqueio[cz * largura + cx] !== 0;
 }
 
+/** B115: quantas células semeadas entre uma parada e a seguinte. */
+const CELULAS_POR_PASSO = 24;
+
 /**
  * Semeia os tufos nas células de grama: `por_celula` é a MÉDIA e a aglomeração
  * de baixa frequência a espalha em `TUFOS_MIN..TUFOS_MAX` por célula (a célula
@@ -1044,14 +1060,9 @@ function bloqueado(
  *
  * A `mascara` vem de `mascaraGrama` (255 grama). Se o total passar do orçamento
  * (`cfg.limite`, `TETO_TUFOS`), o semeio ESPAÇA os tufos pela lista inteira.
+ * B115: em pedaços; parando ou não, o resultado é o mesmo.
  */
-export function semearTufos(
-  mascara: Uint8Array,
-  largura: number,
-  altura: number,
-  cfg: GramaCfg = {},
-  extras: SemeioExtras = {}
-): Tufo[] {
+export function* semearTufosAosPoucos(mascara: Uint8Array, largura: number, altura: number, cfg: GramaCfg = {}, extras: SemeioExtras = {}): AosPoucos<Tufo[]> {
   const por = Math.max(0, Math.round(numero(cfg.por_celula, PADRAO_GRAMA.por_celula)));
   const [x0, z0] = cfg.origem ?? PADRAO_GRAMA.origem;
   const teto = Math.max(0, Math.round(numero(cfg.limite, PADRAO_GRAMA.limite)));
@@ -1061,7 +1072,9 @@ export function semearTufos(
   const interior = extras.interior ?? campoInterior(mascara, largura, altura, [x0, z0]);
   const agua = extras.agua;
   const out: Tufo[] = [];
+  let n = 0;
   for (const k of celulas) {
+    if (++n % CELULAS_POR_PASSO === 0) yield;
     const cx = k % largura;
     const cy = Math.floor(k / largura);
     const wx = x0 + cx;
@@ -1115,14 +1128,9 @@ export function cartoesDaCelula(cx: number, cy: number, porCelula: number): numb
  * triângulos e cobre o que 4 lâminas finas não cobrem. Mesmo contrato dos
  * tufos: determinístico, com a MESMA borda desfiada e com espaçamento (não
  * corte) quando o total passa do orçamento.
+ * B115: em pedaços; parando ou não, o resultado é o mesmo.
  */
-export function semearCartoes(
-  mascara: Uint8Array,
-  largura: number,
-  altura: number,
-  cfg: GramaCfg = {},
-  extras: SemeioExtras = {}
-): Cartao[] {
+export function* semearCartoesAosPoucos(mascara: Uint8Array, largura: number, altura: number, cfg: GramaCfg = {}, extras: SemeioExtras = {}): AosPoucos<Cartao[]> {
   const por = Math.max(0, Math.round(numero(cfg.cartoes, PADRAO_GRAMA.cartoes)));
   const [x0, z0] = cfg.origem ?? PADRAO_GRAMA.origem;
   const teto = Math.max(0, Math.round(numero(cfg.limite_cartoes, PADRAO_GRAMA.limite_cartoes)));
@@ -1132,7 +1140,9 @@ export function semearCartoes(
   const interior = extras.interior ?? campoInterior(mascara, largura, altura, [x0, z0]);
   const agua = extras.agua;
   const out: Cartao[] = [];
+  let n = 0;
   for (const k of celulas) {
+    if (++n % CELULAS_POR_PASSO === 0) yield;
     const cx = k % largura;
     const cy = Math.floor(k / largura);
     const wx = x0 + cx;

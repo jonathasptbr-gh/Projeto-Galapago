@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { indiceNivel } from '../src/sim/niveis';
 import { deltaEm, type EdicaoRelevo } from '../src/sim/mapa/edicao_relevo';
-import { pedraDoChunk } from '../src/sim/mapa/malha_pedra';
+import { pedraDoChunk } from './apoio/de_uma_vez';
 import { MONTANHA, primeiraMontanha } from '../src/sim/mapa/montanha';
 import { caminhoEm, pedraEm } from '../src/sim/mapa/montanha_pedra';
 import { LONGE_DO_RELEVO, naPedraDaMontanha, planoDoRelevo, rampasDoRelevo } from '../src/sim/mapa/relevo';

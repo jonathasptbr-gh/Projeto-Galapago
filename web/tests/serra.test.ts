@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { bancadasNaArea, coroaDoCastelo, pinheirosNaArea } from '../src/sim/mapa/bancadas_serra';
 import { resumoDaFlora } from '../src/flora_detalhada';
-import { chunksDasLajes, lajesDoChunk, pedrasDoChunk } from '../src/sim/mapa/chao_pedras';
+import { chunksDasLajes, lajesDoChunk } from '../src/sim/mapa/chao_pedras';
+import { pedrasDoChunk } from './apoio/de_uma_vez';
 import { prepararJanela } from '../src/sim/mapa/preparo';
 import { floraDoJogo } from './apoio/flora';
 import { lugarDeSerra } from './apoio/lugar_de_serra';

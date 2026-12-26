@@ -8,7 +8,8 @@ import { janelaComVegetacao } from './apoio/janelas_flora';
 import { alturaJogoEm, campoDoJogo } from '../src/sim/mapa/altura_jogo';
 import { TAMANHO_CHUNK } from '../src/sim/mapa/campo';
 import { chunksDoSelo } from '../src/sim/mapa/edicao_relevo';
-import { buffersDasPedras, chunksDasLajes, lajesDoChunk, pedrasDoChunk } from '../src/sim/mapa/chao_pedras';
+import { buffersDasPedras, chunksDasLajes, lajesDoChunk } from '../src/sim/mapa/chao_pedras';
+import { pedrasDoChunk } from './apoio/de_uma_vez';
 
 import { alturaDaLajeEm, entregarLajes, lajeSob, sobreALaje, versaoDasLajes, type Laje } from '../src/sim/mapa/lajes_montanha';
 import { bancadasNaArea } from '../src/sim/mapa/bancadas_serra';

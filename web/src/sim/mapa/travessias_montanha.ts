@@ -8,7 +8,7 @@ import type { ColisorMundo } from '../contato';
 import { inclinacaoJogoEm } from './altura_jogo';
 import { sal } from './campo';
 import { MENOR_CACHOEIRA, baciasDescritasNaArea, type Rio } from './hidrografia';
-import { MONTANHA, RAIO_MACICO, primeiraMontanha, somaDaMontanha } from './montanha';
+import { MONTANHA, RAIO_MACICO, chaveDoMundo, primeiraMontanha, somaDaMontanha } from './montanha';
 import { LONGE_DO_RELEVO, aguaFixaEm, baseJogo } from './relevo';
 import { distAoSegmento } from '../rng';
 import { hipot } from '../vec';
@@ -157,15 +157,54 @@ export function chegadaDaTravessia(x: number, z: number, alcance: number, sement
   return d;
 }
 
+/** B115: as travessias de um rio, prontas para outra thread: os lugares dele e quais valem no chão de verdade. */
+export interface TravessiasDoRio { rio: string; lugares: Travessia[]; valem: number[] }
+/** As que outra thread já fez, por mundo e por rio: ficam mesmo quando a bacia sai da memória e volta. */
+const prontas = new Map<number, Map<string, TravessiasDoRio>>();
+/** O rio pela nascente: o mesmo em toda thread. */
+const nomeDoRio = (r: Rio): string => `${r.pontos[0]},${r.pontos[1]}`;
+const prontasDo = (r: Rio, semente: number): TravessiasDoRio | undefined => prontas.get(chaveDoMundo(semente))?.get(nomeDoRio(r));
+
+/** Os rios com lago no maciço da semente. */
+function riosDaMontanha(semente: number): Rio[] {
+  if (!MONTANHA.ligada) return [];
+  const m = primeiraMontanha(semente), R = RAIO_MACICO;
+  return baciasDescritasNaArea(m.x - R, m.z - R, m.x + R, m.z + R, semente, baseJogo).flatMap((b) => b.rios.filter((r) => r.lago));
+}
+
+/** As travessias de cada rio da montanha: segundos na primeira vez, porque cada chegada levanta as pedras em volta dela. */
+export const travessiasProntas = (semente: number): TravessiasDoRio[] => riosDaMontanha(semente).map((r) => {
+  const valem = travessiasDoRio(r, semente), todos = lugaresDoRio(r, semente);
+  return { rio: nomeDoRio(r), lugares: todos, valem: valem.map((t) => todos.indexOf(t)) };
+});
+
+/** As travessias de outra thread já chegaram? */
+export const temTravessias = (semente: number): boolean => prontas.has(chaveDoMundo(semente));
+
+/** Guarda as travessias que outra thread já fez: aqui elas não se refazem. */
+export function receberTravessias(semente: number, lista: readonly TravessiasDoRio[]): void {
+  const mundo = chaveDoMundo(semente);
+  if (prontas.has(mundo)) return;
+  if (prontas.size > 8) prontas.clear();
+  prontas.set(mundo, new Map(lista.map((t) => [t.rio, t])));
+}
+
 function travessiasDoRio(r: Rio, semente: number): Travessia[] {
   let lista = doRio.get(r);
-  if (!lista) doRio.set(r, lista = lugaresDoRio(r, semente).filter((t) => chegaSe(t, semente)));
+  if (lista) return lista;
+  const feitas = prontasDo(r, semente), todos = lugaresDoRio(r, semente);
+  doRio.set(r, lista = feitas ? feitas.valem.map((i) => todos[i]) : todos.filter((t) => chegaSe(t, semente)));
   return lista;
 }
 
 function lugaresDoRio(r: Rio, semente: number): Travessia[] {
   let lista = lugares.get(r);
   if (lista) return lista;
+  const feitas = prontasDo(r, semente);
+  if (feitas) {
+    lugares.set(r, feitas.lugares);
+    return feitas.lugares;
+  }
   lugares.set(r, lista = []);
   const n = r.niveis.length - 1, s = sal(S_TRAVESSIA, semente);
   for (let i = 3; r.lago && i < n - 2; i++) {

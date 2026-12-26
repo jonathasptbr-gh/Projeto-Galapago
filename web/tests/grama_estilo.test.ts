@@ -10,9 +10,9 @@ import {
   estiloSome,
   estiloRala,
   estiloTerra,
-  estilizarCamada,
   type ParamsEstiloGrama,
 } from '../src/sim/grama_estilo';
+import { estilizarCamada } from './apoio/de_uma_vez';
 import { buffersDoLote, gramaDosChunks, quenteNoLugar } from '../src/sim/mapa/grama_chunk';
 import { tomDosMontes } from '../src/sim/mapa/grama_alta';
 import { criarSistemaGrama } from '../src/grama_view';

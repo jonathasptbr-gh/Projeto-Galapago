@@ -43,7 +43,7 @@ export interface MapaDoBoot {
   vegetacao: VegetacaoMapa;
   /** A água, o banhado e as bacias da janela, para a thread principal não os refazer. */
   estatico?: EstaticoJanela;
-  /** As formas da montanha da semente, guardadas numa visita anterior (o plano leva segundos). */
+  /** As formas da montanha da semente, guardadas numa visita anterior, à parte ou com a janela (o plano leva segundos). */
   formas?: FormasDaMontanha;
 }
 /** Os 25 chunks e quanto o Worker levou neles. */
@@ -167,7 +167,8 @@ export function pedirPreparoDoBoot(p: PedidoBoot): PreparoBoot {
     const guardado = p.guarda ? await lida('mapa') : null;
     if (fechado) return;
     if (ehMapa(guardado, p)) {
-      const formas = guardado.mapa.montanha ?? ((await lida('formas')) as FormasDaMontanha | null);
+      // As guardadas à parte primeiro: trazem as travessias, que as da janela não têm.
+      const formas = ((await lida('formas')) as FormasDaMontanha | null) ?? guardado.mapa.montanha;
       if (fechado) return;
       // Antes de qualquer pedido: o Worker não refaz o plano.
       if (formas) w.postMessage({ semente: p.semente, formas });

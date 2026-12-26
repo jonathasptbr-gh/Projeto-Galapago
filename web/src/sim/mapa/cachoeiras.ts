@@ -45,8 +45,8 @@ function caiDeFato([[ax, az], [bx, bz]]: ReadonlyArray<readonly [number, number]
 }
 
 const doRio = new WeakMap<Rio, Cachoeira[]>();
-/** As quedas do rio: os segmentos em que a água cai mais que a da laje. */
-function quedasDe(r: Rio, semente: number): Cachoeira[] {
+/** As quedas do rio, por conferir (`cai`): os segmentos em que a água cai mais que a da laje. */
+function quedasDe(r: Rio): Cachoeira[] {
   let lista = doRio.get(r);
   if (lista) return lista;
   doRio.set(r, lista = []);
@@ -68,10 +68,20 @@ function quedasDe(r: Rio, semente: number): Cachoeira[] {
       const k = linha.length - 1;
       andou += Math.hypot(linha[k][0] - linha[k - 1][0], linha[k][1] - linha[k - 1][1]);
     }
-    // Onde outro rio já baixou a água não há degrau: nada cai ali.
-    if (linha.length > 1 && caiDeFato(linha, alto, r.niveis[i], semente)) lista.push({ linha, meia, alto, topo: r.niveis[i], aperta: passaApertado(r.raios[i] * AGUA_NO_RAIO, alto), rio: r });
+    if (linha.length > 1) lista.push({ linha, meia, alto, topo: r.niveis[i], aperta: passaApertado(r.raios[i] * AGUA_NO_RAIO, alto), rio: r });
   }
   return lista;
+}
+
+const conferidas = new WeakMap<Cachoeira, boolean>();
+/**
+ * Onde outro rio já baixou a água não há degrau: nada cai ali. B115: só se confere a queda que alguém usa: a de longe, no mesmo
+ * rio, lê outra bacia, e descrevê-la a frio são centenas de ms num passo só.
+ */
+function cai(q: Cachoeira, semente: number): boolean {
+  let v = conferidas.get(q);
+  if (v === undefined) conferidas.set(q, v = caiDeFato(q.linha, q.alto, q.topo, semente));
+  return v;
 }
 
 const memo = new Map<number, readonly Cachoeira[]>();
@@ -91,7 +101,7 @@ function naCelula(i: number, k: number, semente: number): readonly Cachoeira[] {
   if (Math.hypot(Math.max(x0 - m.x, 0, m.x - x0 - CELULA), Math.max(z0 - m.z, 0, m.z - z0 - CELULA)) < RAIO_MACICO) {
     const perto = ([x, z]: readonly [number, number]): boolean => x > x0 - FOLGA && x < x0 + CELULA + FOLGA && z > z0 - FOLGA && z < z0 + CELULA + FOLGA;
     for (const b of baciasDescritasNaArea(x0 - FOLGA, z0 - FOLGA, x0 + CELULA + FOLGA, z0 + CELULA + FOLGA, semente, baseJogo)) {
-      for (const r of b.rios) out.push(...quedasDe(r, semente).filter((q) => q.linha.some(perto)));
+      for (const r of b.rios) out.push(...quedasDe(r).filter((q) => q.linha.some(perto) && cai(q, semente)));
     }
   }
   memo.set(chave, v = out.length ? out : NENHUMA);

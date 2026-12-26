@@ -15,8 +15,7 @@ import { gramaDosChunks } from '../src/sim/mapa/grama_chunk';
 import { CARTAO_JUNCO, type CartaoBeira } from '../src/sim/mapa/beira_plantas';
 import { CHEIA_MAX } from '../src/sim/chuva_agua';
 import { aguaComBordaEm, alturaProcedural } from '../src/sim/mapa/relevo';
-import { instanciarGrama, prepararCamposGrama } from '../src/sim/grama_lote';
-import { repartir } from '../src/sim/mapa/grama_chunk';
+import { instanciarGrama, prepararCamposGrama, repartir } from './apoio/de_uma_vez';
 import superficieJson from '../../dados/superficie.json';
 import { OTIM } from '../src/otim';
 
