@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { herdarQueda } from './folha_caida';
 import { invalidarSombra } from './sombra_cache';
-import { profundidadeSemCor } from './sombra_tela';
+import { aceitaProfundidadeComum, chaveProfundidade, profundidadeSemCor } from './sombra_tela';
 import { clamp01 } from './sim/rng';
 import { CAMADA_SO_SOMBRA } from './mancha_contato_view';
 
@@ -86,7 +86,8 @@ ${fragmento.slice(j + 1)}`;
 /** Uma transição em curso: o seu uniforme e as variantes dos materiais. */
 interface Vaga {
   readonly u: { value: number };
-  readonly variantes: Map<THREE.Material | null, THREE.MeshDepthMaterial>;
+  /** Pelo material de origem; sem ele (o de profundidade padrão), pelo programa da malha (`semOrigem`). */
+  readonly variantes: Map<THREE.Material | string, THREE.MeshDepthMaterial>;
   livre: boolean;
 }
 
@@ -105,8 +106,12 @@ function origemDe(m: THREE.Material | undefined): THREE.MeshDepthMaterial | null
   return d;
 }
 
-function variante(vaga: Vaga, base: THREE.MeshDepthMaterial | null): THREE.MeshDepthMaterial {
-  let v = vaga.variantes.get(base);
+/** DS23: um material por programa: dividido entre a laje solta e a pedra instanciada, o three o procurava de novo a cada troca, no passe inteiro. */
+const semOrigem = (malha: THREE.Mesh): string => `${chaveProfundidade(malha)}${aceitaProfundidadeComum(malha.material) ? '' : ' recorte'}`;
+
+function variante(vaga: Vaga, base: THREE.MeshDepthMaterial | null, malha: THREE.Mesh): THREE.MeshDepthMaterial {
+  const chave = base ?? semOrigem(malha);
+  let v = vaga.variantes.get(chave);
   if (v) return v;
   v = new THREE.MeshDepthMaterial();
   const novo = v;
@@ -137,7 +142,7 @@ function variante(vaga: Vaga, base: THREE.MeshDepthMaterial | null): THREE.MeshD
     novo.customProgramCacheKey = (): string => 'profundidade|esmaecer';
   }
   profundidadeSemCor(novo);
-  vaga.variantes.set(base, novo);
+  vaga.variantes.set(chave, novo);
   return novo;
 }
 
@@ -191,7 +196,7 @@ function vestir(vaga: Vaga, malhas: readonly THREE.Mesh[]): Troca[] {
   const trocas: Troca[] = [];
   for (const malha of malhas) {
     const antes = malha.customDepthMaterial;
-    const agora = variante(vaga, origemDe(antes));
+    const agora = variante(vaga, origemDe(antes), malha);
     malha.customDepthMaterial = agora;
     trocas.push({ malha, antes, agora });
   }

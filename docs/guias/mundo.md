@@ -37,7 +37,7 @@ Sem vida salva nem canto no link, a criatura começa na margem seca do lago da b
 
 ## Relevo
 
-Arquivos: `sim/mapa/relevo.ts`, `sim/mapa/relevo_chunk.ts`, `sim/mapa/altura_jogo.ts`, `sim/niveis.ts`, `terreno_relevo_view.ts`
+Arquivos: `sim/mapa/relevo.ts`, `sim/mapa/relevo_chunk.ts`, `sim/mapa/altura_jogo.ts`, `sim/niveis.ts`, `terreno_relevo_view.ts`, `sim/aos_poucos.ts`
 Dados: `relevo.json`, `terrenos.json`
 
 - **Altura contínua:** o perfil `jogo` de [`relevo.json`](../../dados/relevo.json) leva a elevação à altura em unidades. A base já sai escavada por rios e lagos (`alturaProcedural`).
@@ -122,13 +122,13 @@ A janela de 5×5 chunks anda quando o corpo chega a `MARGEM_JANELA` células da 
 - **Alvos:** a próxima janela (W1) e a seguinte pela trajetória (W2). A ordem é por prazo: dados de W1, chunks que a troca exige, dados de W2, chunks dela, e o resto pela urgência. A troca em x e z juntos mira a janela diagonal.
 - **Urgência** é o tempo até a tela: a pegada da câmera no chão (`pegadaDaCamera`), com folga, estendida para o sol pelo alcance da sombra das copas, andando com o corpo.
 - **O que a troca exige:** os dados da janela e os chunks que cruzam a pegada mais `MARGEM_NECESSARIA` células. Os outros terminam depois e entram inteiros na tela.
-- **Montagem:** cada chunk sobe pelos trabalhos de `NOMES_JOBS`, dentro de `PREFETCH_ORCAMENTO_MS` por quadro: o seguinte só começa se a média dele cabe no que resta; o primeiro sempre roda. O da flora e o que mede a [sombra](render.md#sombra-do-sol) vão malha a malha.
+- **Montagem:** cada chunk sobe pelos trabalhos de `NOMES_JOBS`, dentro de `PREFETCH_ORCAMENTO_MS` por quadro: o seguinte só começa se a média dele cabe no que resta; o primeiro sempre roda. O da flora e o que mede a [sombra](render.md#sombra-do-sol) vão malha a malha; o terreno e a grama, em pedaços de `PASSO_MALHAS_MS`.
 - **Parado:** só depois de `QUADROS_PARADO` quadros sem passo de física; um quadro solto sem passo não muda o alvo. A janela que deixa de ser alvo ainda fica por um tempo.
 - **Antes de entrar na cena** (os dois últimos trabalhos): esferas, listas e caixa dos cortes, e os buffers na GPU, até `SUBIDA_POR_QUADRO_BYTES` por quadro. Sem isso, tudo pesa no primeiro desenho, e na troca vários chunks caem juntos na vista.
 - **Quadro da troca:** sem preparo (salvo urgente ou no salto), leitura do entorno dos bichos nem descarte. Eles relêem só o que ela (`leituraContinua`) e as lajes que entraram ou saíram (`lajesMudadas`) alcançam.
 - **Troca fatiada:** URL, copas das partículas e log vão nos quadros seguintes, e a outra troca espera `QUADROS_ENTRE_TROCAS` se a tela cabe na janela. O fogo troca junto com a água e a `Mundo`, porque o quadro lê a grade dele pelo índice local.
 - **Herança** ([`sim/continuidade.ts`](../../web/src/sim/continuidade.ts); o fogo em `sim/fogo.ts`): superfície, água e fogo da área comum passam por cópia de linha; o que sai da janela se perde (decisão do operador, por enquanto). Sopro em coordenada de mundo não se rebaseia.
-- **Faixa nova** não nasce seca: recebe a película de chuva e a umidade típicas da janela anterior; a cheia e o encharque valem para a janela inteira.
+- **Faixa nova** não nasce seca: recebe a película de chuva e a umidade típicas da janela anterior, e a neve perene, feita no preparo (`adiantarNeve`) e refeita se a linha dela andou; a cheia e o encharque valem para a janela inteira.
 - **Selo novo** (cratera, aterro) depois do pedido: o chunk que ele alcança (`selosAlcancamChunk`) pede os dados de novo, e o que é da janela se refaz no quadro.
 - **Memória do Worker:** `MemoriaJanela` guarda os chunks do mapa e o campo de relevo da última janela, e o Worker guarda os últimos pares de mapa e vegetação. O que sai para a thread principal é cópia.
 

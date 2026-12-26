@@ -117,27 +117,31 @@ export function lamaDaBeiraNaFrente(geo: THREE.BufferGeometry, bordaL: readonly 
   if (!beira || !margem || !viva) return 0;
   // Folga: a comparação é com a conta em 32 bits da GPU.
   const minimo = bordaL[0] - BORDA_RUIDO - 1e-3;
-  const frente: number[] = [], resto: number[] = [];
+  // DS23: os triângulos do resto ficam num rascunho da casa e os da frente vão direto ao começo do índice, que já foi lido até ali.
+  const ix = idx.array as Uint16Array;
+  if (restoDaLama.length < ix.length) restoDaLama = new Uint32Array(ix.length);
+  let nFrente = 0, nResto = 0;
   for (let o = 0; o < idx.count; o += 3) {
     let beiraMax = 0, beiraMin = Infinity, causaMax = -Infinity, alturaMin = Infinity, microMax = 0;
     for (let k = 0; k < 3; k++) {
-      const v = idx.getX(o + k), b = beira.getX(v);
+      const v = ix[o + k], b = beira.getX(v);
       beiraMax = Math.max(beiraMax, b);
       beiraMin = Math.min(beiraMin, b);
       causaMax = Math.max(causaMax, margem.getY(v));
       alturaMin = Math.min(alturaMin, margem.getX(v));
       microMax = Math.max(microMax, viva.getZ(v));
     }
-    const lado = tetoDaLamaDaBeira(beiraMax, beiraMin, causaMax, alturaMin, microMax) > minimo ? frente : resto;
-    lado.push(idx.getX(o), idx.getX(o + 1), idx.getX(o + 2));
+    if (tetoDaLamaDaBeira(beiraMax, beiraMin, causaMax, alturaMin, microMax) > minimo) {
+      for (let k = 0; k < 3; k++) ix[nFrente++] = ix[o + k];
+    } else for (let k = 0; k < 3; k++) restoDaLama[nResto++] = ix[o + k];
   }
-  if (frente.length && resto.length) {
-    (idx.array as Uint16Array).set(frente);
-    (idx.array as Uint16Array).set(resto, frente.length);
+  if (nFrente && nResto) {
+    for (let k = 0; k < nResto; k++) ix[nFrente + k] = restoDaLama[k];
     idx.needsUpdate = true;
   }
-  return frente.length;
+  return nFrente;
 }
+let restoDaLama = new Uint32Array(0);
 
 /** Lado do bloco do resumo do splat, em texels. Um bloco de folga em volta, com chunk e janela em passos de 16 u, cobre o filtro até o nível 2 do mipmap: o seguinte pede um pixel de mais de 2 unidades de chão. */
 const BLOCO_DO_SPLAT = 4;

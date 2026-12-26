@@ -19,6 +19,7 @@
  */
 
 import { smoothstep } from './rng';
+import { hipot } from './vec';
 
 /** Amostras da passada (o uniforme é `vec4[PASSAGEM_AMOSTRAS]`); a 0 é o animal agora. */
 export const PASSAGEM_AMOSTRAS = 24;
@@ -179,13 +180,14 @@ export class Passagem {
     let cx = 0;
     let cz = 0;
     let vivas = 0;
-    const pts: [number, number][] = [];
     if (this.animal) {
       d[0] = this.animal.x;
       d[1] = this.animal.z;
       d[2] = 0;
       d[3] = 1;
-      pts.push([this.animal.x, this.animal.z]);
+      cx += this.animal.x;
+      cz += this.animal.z;
+      vivas++;
     }
     let k = 1;
     for (let i = this.hx.length - 1; i >= 0 && k < PASSAGEM_AMOSTRAS; i--) {
@@ -195,15 +197,12 @@ export class Passagem {
       d[k * 4 + 1] = this.hz[i];
       d[k * 4 + 2] = Math.max(0, idade);
       d[k * 4 + 3] = 1;
-      pts.push([this.hx[i], this.hz[i]]);
+      cx += this.hx[i];
+      cz += this.hz[i];
+      vivas++;
       k++;
     }
     this.preencherGrupos();
-    for (const [x, z] of pts) {
-      cx += x;
-      cz += z;
-      vivas++;
-    }
     if (vivas === 0) {
       this.caixa[0] = 0;
       this.caixa[1] = 0;
@@ -212,8 +211,9 @@ export class Passagem {
     }
     cx /= vivas;
     cz /= vivas;
-    let r = 0;
-    for (const [x, z] of pts) r = Math.max(r, Math.hypot(x - cx, z - cz));
+    let r = this.animal ? Math.max(0, hipot(this.animal.x - cx, this.animal.z - cz)) : 0;
+    // As mesmas `k − 1` pisadas de cima, as mais novas.
+    for (let i = this.hx.length - 1, q = 1; q < k; i--, q++) r = Math.max(r, hipot(this.hx[i] - cx, this.hz[i] - cz));
     this.caixa[0] = cx;
     this.caixa[1] = cz;
     this.caixa[2] = r + PASSAGEM_RAIO[1];

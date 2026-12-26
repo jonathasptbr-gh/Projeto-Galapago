@@ -1,7 +1,7 @@
 import { finito } from './cfg';
 import { alturaNaAgua } from './agua';
 import { type Vec2, type Vec2i, cellKey, distance, lerp } from './vec';
-import { alturaEm as alturaDoCampo, inclinacaoEm, type CampoNiveis } from './niveis';
+import { alturaEm as alturaDoCampo, inclinacaoEm, trianguloAte, type CampoNiveis } from './niveis';
 import { ALTURA_NIVEL } from './natureza';
 import { MONTANHA } from './mapa/montanha';
 
@@ -81,6 +81,12 @@ export interface AguaDoCorpo {
   /** Fundura (unidades) em que o corpo deixa de dar pé (0: ele anda na lâmina). */
   profNado(): number;
 }
+
+/** DS23: os rascunhos de `andarNoSegmento`; nascem com fração para o motor os guardar no lugar. */
+const ultimoDoSegmento: Vec2 = { x: 0.5, y: 0.5 }, pontoDoSegmento: Vec2 = { x: 0.5, y: 0.5 };
+const celulaDoSegmento: Vec2i = { x: 0, y: 0 }, celulaAnterior: Vec2i = { x: 0, y: 0 }, cantoDoSegmento: Vec2i = { x: 0, y: 0 };
+/** A fila e as marcas de `noRecanto`; as marcas voltam a zero no fim de cada procura. */
+let filaDoRecanto = new Int32Array(0), vistosDoRecanto = new Uint8Array(0);
 
 /** Fração de `profNado` a partir da qual a água já sustenta o corpo: o leito íngreme não o barra nem freia. */
 export const AGUA_SUSTENTA = 0.5;
@@ -299,30 +305,45 @@ export class Mundo {
   }
 
   limitarSegmento(a: Vec2, b: Vec2, camada: Camada): Vec2 {
+    return this.andarNoSegmento(a, b, camada) ? { x: ultimoDoSegmento.x, y: ultimoDoSegmento.y } : a;
+  }
+
+  /** Quantos passos de `a` rumo a `b` se anda até barrar; onde parou fica em `ultimoDoSegmento`. Sem objeto por passo (DS23): a rota o chama dezenas de vezes por quadro. */
+  private andarNoSegmento(a: Vec2, b: Vec2, camada: Camada): number {
     const dist = distance(a, b);
-    if (dist < 0.001) return a;
-    const passos = Math.ceil(dist / PASSO_AMOSTRA);
-    let ultimo = a;
-    let cUltimo = this.celulaDe(a);
+    if (dist < 0.001) return 0;
+    const passos = Math.ceil(dist / PASSO_AMOSTRA), px = this.celulaPx;
+    const ultimo = ultimoDoSegmento, p = pontoDoSegmento, c = celulaDoSegmento, cUltimo = celulaAnterior, canto = cantoDoSegmento;
+    ultimo.x = a.x;
+    ultimo.y = a.y;
+    cUltimo.x = Math.floor(a.x / px);
+    cUltimo.y = Math.floor(a.y / px);
     for (let i = 1; i <= passos; i++) {
-      const p = lerp(a, b, i / passos);
-      const c = this.celulaDe(p);
+      const t = i / passos;
+      p.x = a.x + (b.x - a.x) * t;
+      p.y = a.y + (b.y - a.y) * t;
+      c.x = Math.floor(p.x / px);
+      c.y = Math.floor(p.y / px);
       // Falésia (T3): o passo de 4 px mais íngreme que o limite para aqui.
-      if (this.passoIngreme(ultimo, p, camada)) return ultimo;
+      if (this.passoIngreme(ultimo, p, camada)) return i - 1;
       if (c.x !== cUltimo.x || c.y !== cUltimo.y) {
-        if (!this.podeAndar(cUltimo, c, camada)) return ultimo;
+        if (!this.podeAndar(cUltimo, c, camada)) return i - 1;
         if (c.x !== cUltimo.x && c.y !== cUltimo.y) {
-          const h = { x: c.x, y: cUltimo.y };
-          const v = { x: cUltimo.x, y: c.y };
-          if (!this.podeAndar(cUltimo, h, camada) && !this.podeAndar(cUltimo, v, camada)) {
-            return ultimo;
+          canto.x = c.x;
+          canto.y = cUltimo.y;
+          if (!this.podeAndar(cUltimo, canto, camada)) {
+            canto.x = cUltimo.x;
+            canto.y = c.y;
+            if (!this.podeAndar(cUltimo, canto, camada)) return i - 1;
           }
         }
-        cUltimo = c;
+        cUltimo.x = c.x;
+        cUltimo.y = c.y;
       }
-      ultimo = p;
+      ultimo.x = p.x;
+      ultimo.y = p.y;
     }
-    return ultimo;
+    return passos;
   }
 
   pousoValido(origem: Vec2, destino: Vec2, camada: Camada): boolean {
@@ -403,27 +424,39 @@ export class Mundo {
     const r = this.relevo;
     if (!r) return false;
     const passo = 1 / r.resolucao, nx = r.largura * r.resolucao, nz = r.altura * r.resolucao;
-    const andavel = (i: number, j: number, t: number): boolean =>
-      inclinacaoEm(r, r.origem[0] + (i + (t ? 0.25 : 0.75)) * passo, r.origem[1] + (j + (t ? 0.75 : 0.25)) * passo) <= REGRA_RELEVO.andarMaxGraus;
     const u = (this.origem.x + pos.x / this.celulaPx - r.origem[0]) / passo, v = (this.origem.y + pos.y / this.celulaPx - r.origem[1]) / passo;
     const i0 = Math.floor(u), j0 = Math.floor(v);
     // Os triângulos da treliça: 0 é o de cima da diagonal; 1, o de baixo.
-    const fila = [((j0 * nx + i0) << 1) | (u - i0 >= v - j0 ? 0 : 1)], vistos = new Set(fila), basta = REGRA_MONTANHA.recanto / (passo * passo * 0.5);
-    const raio2 = (REGRA_MONTANHA.folgaRaio / passo) ** 2;
-    let falta = REGRA_MONTANHA.folga / (passo * passo * 0.5);
-    for (let k = 0; k < fila.length; k++) {
+    const basta = REGRA_MONTANHA.recanto / (passo * passo * 0.5), raio2 = (REGRA_MONTANHA.folgaRaio / passo) ** 2;
+    // DS23: a fila e as marcas são da casa, e o lugar de cada triângulo se limpa ao sair: esta procura roda em quadro de corrida.
+    if (vistosDoRecanto.length < nx * nz * 2) vistosDoRecanto = new Uint8Array(nx * nz * 2);
+    if (filaDoRecanto.length < basta + 4) filaDoRecanto = new Int32Array(Math.ceil(basta) + 4);
+    const fila = filaDoRecanto, vistos = vistosDoRecanto;
+    fila[0] = ((j0 * nx + i0) << 1) | (u - i0 >= v - j0 ? 0 : 1);
+    vistos[fila[0]] = 1;
+    let n = 1, falta = REGRA_MONTANHA.folga / (passo * passo * 0.5), sai = true;
+    procura: for (let k = 0; k < n; k++) {
       const t = fila[k] & 1, i = (fila[k] >> 1) % nx, j = Math.floor((fila[k] >> 1) / nx);
       if ((i - i0) ** 2 + (j - j0) ** 2 <= raio2) falta--;
-      if (fila.length >= basta) return falta > 0;
-      for (const [a, b] of t ? [[i, j], [i - 1, j], [i, j + 1]] : [[i, j], [i + 1, j], [i, j - 1]]) {
-        if (a < 0 || b < 0 || a >= nx || b >= nz) return false;
+      if (n >= basta) {
+        sai = falta > 0;
+        break;
+      }
+      // Os três vizinhos: o outro triângulo do quadrado, o do lado e o de cima ou de baixo.
+      for (let lado = 0; lado < 3; lado++) {
+        const a = lado === 1 ? (t ? i - 1 : i + 1) : i, b = lado === 2 ? (t ? j + 1 : j - 1) : j;
+        if (a < 0 || b < 0 || a >= nx || b >= nz) {
+          sai = false;
+          break procura;
+        }
         const id = ((b * nx + a) << 1) | (1 - t);
-        if (vistos.has(id) || !andavel(a, b, 1 - t)) continue;
-        vistos.add(id);
-        fila.push(id);
+        if (vistos[id] || !trianguloAte(r, a, b, t === 0, REGRA_RELEVO.andarMaxGraus)) continue;
+        vistos[id] = 1;
+        fila[n++] = id;
       }
     }
-    return true;
+    for (let k = 0; k < n; k++) vistos[fila[k]] = 0;
+    return sai;
   }
 
   pouso(origem: Vec2, alvo: Vec2, alcance: number, camada: Camada): Vec2 {

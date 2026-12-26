@@ -10,6 +10,7 @@
  * mais antiga. A que assentou fica um tempo e some encolhendo no meio das outras.
  */
 import { Rng, clamp01, naFaixa, smoothstep } from './rng';
+import { hipot } from './vec';
 
 /** Quantas pedras se movem ou descansam ao mesmo tempo. */
 export const MAX_SOLTAS = 192;
@@ -81,7 +82,8 @@ export class PedrasSoltas {
   private readonly rng: Rng;
   private proxima = 0;
   private vez = 0;
-  private antes: { x: number; z: number } | null = null;
+  /** Onde ela estava no passo anterior, se no chão. */
+  private readonly antes = { vale: false, x: 0, z: 0 };
   private subida = 0;
   private limite: number;
   private desdeDeslize = Infinity;
@@ -134,10 +136,12 @@ export class PedrasSoltas {
 
   /** O que o passo da criatura mexe: o que cada pata joga para trás e a encosta que cede. */
   private pisar(dt: number, c: PassoDaCriatura, chao: ChaoDasPedras): void {
-    const a = this.antes;
-    this.antes = c.noChao ? { x: c.x, z: c.z } : null;
-    if (!a || !c.noChao) return;
-    const dx = c.x - a.x, dz = c.z - a.z, d = Math.hypot(dx, dz);
+    const a = this.antes, havia = a.vale, dx = c.x - a.x, dz = c.z - a.z;
+    a.vale = c.noChao;
+    a.x = c.x;
+    a.z = c.z;
+    if (!havia || !c.noChao) return;
+    const d = hipot(dx, dz);
     if (d < 1e-4 || d > TELEPORTE) return;
     const fx = dx / d, fz = dz / d, v = d / dt, r = this.rng;
     const forca = smoothstep(FORCA[0], FORCA[1], v);
@@ -173,7 +177,7 @@ export class PedrasSoltas {
       const e = 0.15, ladeira = (chao.altura(pata.x + x * e, pata.z + z * e) - chao.altura(pata.x - x * e, pata.z - z * e)) / (2 * e);
       this.chutar(p, x, z, sai, (0.35 + 1.6 * forca * r.next()) * leva, ladeira);
     };
-    for (const p of this.pedras) if (p.viva && p.parada && p.idade < VIDA_SOLTA - SOME && Math.hypot(p.x - pata.x, p.z - pata.z) < ALCANCE) joga(p, p.raio < DESTACADA.raio[0] ? 1 : DESTACADA.leva);
+    for (const p of this.pedras) if (p.viva && p.parada && p.idade < VIDA_SOLTA - SOME && hipot(p.x - pata.x, p.z - pata.z) < ALCANCE) joga(p, p.raio < DESTACADA.raio[0] ? 1 : DESTACADA.leva);
     const solta = clamp01(chao.solta(pata.x, pata.z));
     if (solta <= 0) return;
     const poe = (raio: number, leva: number): void => joga(this.nova(pata.x + (r.next() - 0.5) * 0.1, pata.z + (r.next() - 0.5) * 0.1, raio, chao), leva);
@@ -196,7 +200,7 @@ export class PedrasSoltas {
 
   /** Põe a pedra em movimento no rumo `(x, z)`, a `forca` u/s, e `sobe` u/s acima do chão, que nesse rumo sobe `ladeira`. */
   private chutar(p: Solta, x: number, z: number, forca: number, sobe: number, ladeira = 0): void {
-    const l = Math.hypot(x, z) || 1;
+    const l = hipot(x, z) || 1;
     p.vx = (x / l) * forca; p.vz = (z / l) * forca; p.vy = sobe + Math.min(LEVANTA, ladeira * forca);
     p.parada = false;
     p.idade = 0;
@@ -211,7 +215,7 @@ export class PedrasSoltas {
       // A queda ao longo da encosta contra o atrito, que na água e no gramado é maior.
       const k = GRAVIDADE / (1 + gx * gx + gz * gz);
       p.vx -= gx * k * dt; p.vz -= gz * k * dt;
-      const agora = Math.hypot(p.vx, p.vz), sobra = agora - ATRITO * (p.solta ? 1 : 1.8) * dt;
+      const agora = hipot(p.vx, p.vz), sobra = agora - ATRITO * (p.solta ? 1 : 1.8) * dt;
       if (sobra < 0.05) {
         p.parada = true;
         p.y = p.piso;
@@ -237,11 +241,11 @@ export class PedrasSoltas {
       if (quica) { p.quiques++; p.vx *= DEIXA; p.vz *= DEIXA; }
       p.vy = Math.min(LEVANTA, p.vx * gx + p.vz * gz) - (quica ? DEVOLVE * bate : 0);
     }
-    girar(p.q, dz, -dx, Math.hypot(dx, dz) / Math.max(p.raio, 0.02));
+    girar(p.q, dz, -dx, hipot(dx, dz) / Math.max(p.raio, 0.02));
   }
 
   private escrever(i: number): void {
-    const p = this.pedras[i], [x, y, z, w] = p.q, o = i * 16, m = this.matrizes;
+    const p = this.pedras[i], q = p.q, x = q[0], y = q[1], z = q[2], w = q[3], o = i * 16, m = this.matrizes;
     const s = p.viva ? p.raio * (1 - smoothstep(VIDA_SOLTA - SOME, VIDA_SOLTA, p.idade)) : 0;
     // Achatada e estreita: nenhuma é uma bola.
     const sy = s * 0.75, sz = s * 0.85;
@@ -255,9 +259,9 @@ export class PedrasSoltas {
 
 /** Gira `q` por `angulo` em volta do eixo horizontal `(ex, 0, ez)`. */
 function girar(q: [number, number, number, number], ex: number, ez: number, angulo: number): void {
-  const l = Math.hypot(ex, ez);
+  const l = hipot(ex, ez);
   if (l < 1e-9) return;
-  const s = Math.sin(angulo / 2) / l, a = ex * s, c = ez * s, w = Math.cos(angulo / 2), [x, y, z, k] = q;
+  const s = Math.sin(angulo / 2) / l, a = ex * s, c = ez * s, w = Math.cos(angulo / 2), x = q[0], y = q[1], z = q[2], k = q[3];
   q[0] = w * x + a * k - c * y;
   q[1] = w * y - a * z + c * x;
   q[2] = w * z + a * y + c * k;

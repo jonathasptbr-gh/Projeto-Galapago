@@ -26,6 +26,7 @@
 import { VISTA_LARGA, tetoNaVista } from './vista_larga';
 import microJson from '../../../dados/microfauna.json';
 import { hash2 } from './mapa/ruido';
+import { deUmaVez } from './aos_poucos';
 import { clamp01, smoothstep } from './rng';
 import {
   DEFS_REACAO, FogoPerto, SEM_VENTO, empurrarDeriva, fugaDoAbalo, novaDeriva, passoDaDeriva, raioDoAbalo, type Abalo, type Deriva, type VentoMicro,
@@ -350,11 +351,6 @@ export function sorteioDaCelula(h: number, hab: Habitat, estacao: number, noite:
 type Busca<T> = Generator<number, T, undefined>;
 /** R25: o mapa da fuga de um cardume (a casa dele) e a leitura ainda em curso (`null`: lido). */
 interface FugaLida { x: number; z: number; mapa: MapaDeFuga; busca: Busca<void> | null }
-function deUmaVez<T>(b: Busca<T>): T {
-  let r = b.next();
-  while (!r.done) r = b.next();
-  return r.value;
-}
 /** B56: quantas leituras vale o habitat de um ponto, o lugar de um peixe, um passo da busca do junco e o junco rente ao sapo. */
 export const LEITURAS = { agua: 2, habitat: 2, peixe: 3, junco: 40, juncoRente: 10 } as const;
 /** B56: a busca do junco cresce deste passo (m) em passo: cada um lê só os ladrilhos novos. */

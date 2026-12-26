@@ -1,5 +1,5 @@
 import { clamp01 } from './rng';
-import { type Vec2, distance, dot, lerp, same, sub } from './vec';
+import { type Vec2, distance, dot, hipot, lerp, same, sub } from './vec';
 
 export function simplificar(pontos: Vec2[], tolerancia: number): Vec2[] {
   if (pontos.length < 3 || tolerancia <= 0) return pontos;
@@ -151,7 +151,7 @@ export function pontoEm(traco: Vec2[], s: number): Vec2 | null {
   for (let i = 0; i < traco.length - 1; i++) {
     const a = traco[i];
     const b = traco[i + 1];
-    const d = Math.hypot(b.x - a.x, b.y - a.y);
+    const d = hipot(b.x - a.x, b.y - a.y);
     if (acc + d >= s) {
       const t = d < 1e-6 ? 0 : (s - acc) / d;
       return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };

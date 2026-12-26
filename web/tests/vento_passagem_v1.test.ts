@@ -93,6 +93,13 @@ describe('V1/B16 — a passada abre e volta', () => {
       expect(d + PASSAGEM_RAIO[1]).toBeLessThanOrEqual(p.caixa[2] + 1e-6);
       expect(p.dados[i * 4 + 2]).toBeLessThan(PASSAGEM_VIDA);
     }
+    // Com o animal no chão e longe da origem: o centro é a média das vivas, ele entre elas, e o raio é justo.
+    for (let t = 0; t < 1; t += 1 / 60) p.atualizar(2 + t, 500 + 9 * t, -300 + 4 * t, true);
+    const v = Array.from({ length: PASSAGEM_AMOSTRAS }, (_, i) => [...p.dados.slice(i * 4, i * 4 + 4)]).filter((d) => d[3] > 0.5);
+    const media = [0, 1].map((e) => v.reduce((s, d) => s + d[e], 0) / v.length);
+    expect(p.caixa[0]).toBeCloseTo(media[0], 2);
+    expect(p.caixa[1]).toBeCloseTo(media[1], 2);
+    expect(p.caixa[2]).toBeCloseTo(Math.max(...v.map((d) => Math.hypot(d[0] - media[0], d[1] - media[1]))) + PASSAGEM_RAIO[1], 2);
     expect(vivas).toBeLessThanOrEqual(PASSAGEM_AMOSTRAS);
     expect(vivas).toBeGreaterThan(1);
     expect(PASSAGEM_PASSO).toBeLessThan(PASSAGEM_RAIO[1]);

@@ -182,6 +182,7 @@ import { MetricaQuadros } from './metrica_quadros';
 import { MedidorTrabalho } from './medidor_trabalho';
 import { MedidaCpu } from './medida_cpu';
 import { VigiaGl } from './gl_medido';
+import { tirarLixoDosUniformes } from './uniformes_sem_lixo';
 import { TesteGpuJogo, nomeDoPrograma, programasProntos } from './teste_gpu_jogo';
 import { censoInstancias, censoSombra, censoTela, type Categoria, type ContextoCenso } from './visibilidade';
 import { gramaDaFrente, gramaRecortada, opacosAntesDaGrama } from './visibilidade_etapas';
@@ -1400,9 +1401,10 @@ function localDe(q: Vec2): Vec2 {
 }
 
 /** Ponto local (px da sim) no formato `{x, z}` das vistas de cena. */
-function paraCena(q: Vec2): { x: number; z: number } {
-  const l = localDe(q);
-  return { x: l.x, z: l.y };
+function paraCena(q: Vec2, em = { x: 0, z: 0 }): { x: number; z: number } {
+  em.x = origemMundo.x + q.x / PX;
+  em.z = origemMundo.y + q.y / PX;
+  return em;
 }
 
 /**
@@ -2781,7 +2783,7 @@ function alturaCaminho(l: { x: number; z: number }): number {
   // O `PathView` soma +0,09 ao valor; a base do terreno entra aqui para o
   // caminho não ficar enterrado no mundo em chunks.
   const base = alturaChaoGuardada(l);
-  return base + (superficie ? 0.02 + 0.26 * superficie.amostrar(l.x, l.z).neve : 0);
+  return base + (superficie ? 0.02 + 0.26 * superficie.neveEm(l.x, l.z) : 0);
 }
 
 /**
@@ -3430,7 +3432,9 @@ function criarCoordenador(
       // M-L6: com o banhado e a água fixa do Worker, só repassa.
       superficie: (mapa, vegetacao, estatico) => {
         instalarBaciasDoEstatico(mapa, estatico);
-        return superficieDaJanela(mapa, vegetacao, estatico);
+        const nova = superficieDaJanela(mapa, vegetacao, estatico);
+        if (superficie) nova.adiantarNeve(superficie);
+        return nova;
       },
       agua: (mapa, estatico) => {
         instalarBaciasDoEstatico(mapa, estatico);
@@ -4378,6 +4382,7 @@ function quadroDoLoop(now: number): void {
   if (quadroDoLaco === 1) desempenho.marcosAbertura.atrasoRafQ1 = Math.max(0, inicioTrabalho - now);
   // Registro detalhado: abre as fases do quadro.
   contadorGl.zerarQuadro();
+  tirarLixoDosUniformes(pipeline.renderer);
   const intervaloValido = desempenho.iniciarQuadro(inicioTrabalho, intervalo);
   // Lote 8: o 2º quadro começa depois de tudo o que o 1º deixou (a espera da
   // GPU, o envio): agora a tela sai e o jogo aparece já andando.

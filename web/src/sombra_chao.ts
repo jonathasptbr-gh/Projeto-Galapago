@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { hipot } from './sim/vec';
 
 /*
  * O CHÃO QUE NÃO FAZ SOMBRA FICA FORA DO PASSE (DS19).
@@ -86,5 +87,5 @@ export function podeFazerSombra(malha: THREE.Mesh, dir: THREE.Vector3): boolean 
   const rumo = (Math.atan2(z, x) / PASSO + SETORES) % SETORES, k = Math.floor(rumo) % SETORES, f = (rumo - Math.floor(rumo)) * PASSO;
   // O rumo do sol é uma soma dos dois vizinhos, e o maior da soma não passa da soma dos maiores.
   const sobe = (Math.sin(PASSO - f) * d.rumos[k] + Math.sin(f) * d.rumos[(k + 1) % SETORES]) / Math.sin(PASSO);
-  return !(y - Math.hypot(x, z) * sobe > FOLGA_GIRO * Math.hypot(1, d.maior));
+  return !(y - hipot(x, z) * sobe > FOLGA_GIRO * hipot(1, d.maior));
 }

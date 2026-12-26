@@ -25,6 +25,7 @@ import { definirVolumeDeRecorte, volumeDeRecorte } from './recorte_chunks';
 import { registrarRecorteGrama } from './recorte_grama';
 import type { LoteGrama } from './sim/grama_lote';
 import { criarSistemaPedras, type SistemaPedras } from './chao_pedras_view';
+import { deUmaVez, type AosPoucos } from './sim/aos_poucos';
 import { criarSistemaFolhas, type SistemaFolhas } from './folhas_chao_view';
 import {
   CARTAO_INCLINA,
@@ -1396,6 +1397,8 @@ export interface SistemaGrama {
    * chão é da janela, a grama é de cada chunk.
    */
   malhas(lote: LoteGrama, origem: [number, number]): MalhasGrama;
+  /** DS23: `malhas` um balde por vez. Largada no meio (`return`), solta o que já fez. */
+  malhasAosPoucos(lote: LoteGrama, origem: [number, number]): AosPoucos<MalhasGrama>;
   /** B100: a mancha (`aEstilo.x`) do fio carregado em (x, z), ou do mais perto a até 2 u. */
   quenteEm(x: number, z: number): number | undefined;
   /** MA3b: uma instância degenerada de cada material do chão de pedras, para compilar no boot. */
@@ -1851,7 +1854,19 @@ export function criarSistemaGrama(
     return undefined;
   };
 
-  const malhas = (lote: LoteGrama, origemLote: [number, number]): MalhasGrama => {
+  const malhasAosPoucos = function* (lote: LoteGrama, origem: [number, number]): AosPoucos<MalhasGrama> {
+    const soltar: Array<() => void> = [];
+    let inteira = false;
+    try {
+      const r = yield* montarMalhas(lote, origem, soltar);
+      inteira = true;
+      return r;
+    } finally {
+      // Largada no meio: o que já nasceu sai dos registros (do recorte, das lajes).
+      if (!inteira) for (const f of soltar) f();
+    }
+  };
+  const montarMalhas = function* (lote: LoteGrama, origemLote: [number, number], soltar: Array<() => void>): AosPoucos<MalhasGrama> {
     const grupo = new THREE.Group();
     grupo.name = 'grama';
 
@@ -1915,7 +1930,7 @@ export function criarSistemaGrama(
           : caixa(xp, zp, xp + baldes.lado, zp + baldes.lado, yMin, yMax),
       };
     };
-    const camada = (
+    const camada = function* (
       nome: 'cartoes' | 'tufos' | 'flores' | 'beira',
       geo: THREE.BufferGeometry,
       mat: THREE.Material,
@@ -1928,7 +1943,7 @@ export function criarSistemaGrama(
       estilo?: Float32Array,
       /** L2.2: o material do pré-passe (só o cartão): cada malha ganha a gêmea. */
       matPre?: THREE.Material
-    ): { grupo: THREE.Group; malhas: THREE.InstancedMesh[] } => {
+    ): AosPoucos<{ grupo: THREE.Group; malhas: THREE.InstancedMesh[] }> {
       const sub = new THREE.Group();
       sub.name = nome;
       // C9: nada da grama se move; a matriz (identidade) é feita uma vez.
@@ -2004,6 +2019,7 @@ export function criarSistemaGrama(
         definirVolumeDeRecorte(malha, { caixa: caixaDoRecorte, dono: malha });
         sub.add(malha);
         malhas.push(malha);
+        soltar.push(() => malha.dispose());
         // A gêmea mora no mesmo grupo: some junto quando o grupo `grama` é
         // escondido (medidor `?perf=1`). Fora de `camadas`: não é uma malha
         // a mais de grama para quem conta.
@@ -2028,11 +2044,12 @@ export function criarSistemaGrama(
             },
           });
         }
+        yield;
       }
       grupo.add(sub);
       return { grupo: sub, malhas };
     };
-    const cartoes = camada(
+    const cartoes = yield* camada(
       'cartoes',
       geoCartoes,
       matCartao,
@@ -2043,8 +2060,8 @@ export function criarSistemaGrama(
       lote.estiloCartoes,
       matCartaoPre
     );
-    const tufos = camada('tufos', geoTufos, matGrama, lote.matrizesTufos, baldes.cortesTufos, true, undefined, lote.estiloTufos);
-    const flores = camada(
+    const tufos = yield* camada('tufos', geoTufos, matGrama, lote.matrizesTufos, baldes.cortesTufos, true, undefined, lote.estiloTufos);
+    const flores = yield* camada(
       'flores',
       geoFlores,
       matFlor,
@@ -2052,7 +2069,7 @@ export function criarSistemaGrama(
       baldes.cortesFlores,
       false
     );
-    const beira = camada(
+    const beira = yield* camada(
       'beira',
       geoBeira,
       matBeira,
@@ -2079,8 +2096,13 @@ export function criarSistemaGrama(
       sombra.updateMatrix();
       grupo.add(sombra);
     }
+    yield;
     // MA3b: a pedra solta do chão da montanha.
     const pedras = lote.pedras ? pedrasDaCena().malhas(lote.pedras, origemLote) : null;
+    if (pedras) {
+      soltar.push(pedras.soltar);
+      yield;
+    }
     const folhas = lote.folhas ? sistemaFolhas.malhas(lote.folhas, origemLote) : null;
     if (folhas) grupo.add(folhas.grupo);
     const carregado = { x: origemLote[0], z: origemLote[1], lado: baldes.colunas * baldes.lado, lote };
@@ -2132,7 +2154,8 @@ export function criarSistemaGrama(
 
   return {
     uniforms,
-    malhas,
+    malhas: (lote, origem) => deUmaVez(malhasAosPoucos(lote, origem)),
+    malhasAosPoucos,
     quenteEm,
     pedrasDeAquecer: () => pedrasDaCena().aquecer(),
     folhasDeAquecer: sistemaFolhas.aquecer,

@@ -70,6 +70,7 @@ import { partesDoVento, rajadaEm } from './vento_porte';
 import { BRISA_RAIO, BRISAS_MAX } from './brisas';
 import { envelopeDoSopro, leiDaAltura, oscilaDoSopro } from './resposta_altura';
 import { clamp, clamp01 } from './rng';
+import { hipot } from './vec';
 import {
   BATIDA_VAGAS, MESMA_ARVORE_M, SOPRO_VIDA_ARVORE, empurraoDasParcelas, mesmoSopro, parcelaDoSopro, parcelasDaBatida, type Parcela,
 } from './sopro';
@@ -253,7 +254,7 @@ export class CampoVentoArvores {
     // Como no GLSL: a batida só na árvore cuja base é esta.
     for (let i = 0; i < BATIDAS_VAGAS_CAMPO && d[o + 7] > 0.5; i++) {
       const b = LINHA_BATIDAS + i * 8;
-      if (!(d[b + 3] > 0.5) || !(Math.hypot(d[b] - x, d[b + 1] - z) < MESMA_ARVORE_M)) continue;
+      if (!(d[b + 3] > 0.5) || !(hipot(d[b] - x, d[b + 1] - z) < MESMA_ARVORE_M)) continue;
       tx += d[b + 4]; tz += d[b + 5]; fx += d[b + 6]; fz += d[b + 7];
       pontas += d[b + 2];
     }
@@ -267,7 +268,7 @@ export class CampoVentoArvores {
   private juntarBatidas(batida: ArrayLike<number> | null): void {
     for (const a of this.batidas) a.vivas = [];
     const por = (d: ArrayLike<number>): void => {
-      let a = this.batidas.find((q) => Math.hypot(q.x - d[0], q.z - d[1]) < MESMA_ARVORE_M);
+      let a = this.batidas.find((q) => hipot(q.x - d[0], q.z - d[1]) < MESMA_ARVORE_M);
       if (!a) this.batidas.push((a = { x: d[0], z: d[1], vaga: CampoVentoArvores.vaga(d[0], d[1]), vivas: [], pontas: null }));
       a.vivas.push(d);
     };
@@ -375,7 +376,7 @@ export class CampoVentoArvores {
           const emp = empurraoDasParcelas(parcelas);
           ctx = emp.tronco.x * CAMPO_SOPRO; ctz = emp.tronco.z * CAMPO_SOPRO;
           cfx = (emp.pontas.x - emp.tronco.x) * CAMPO_SOPRO; cfz = (emp.pontas.z - emp.tronco.z) * CAMPO_SOPRO;
-          mSopro = Math.hypot(emp.tronco.x, emp.tronco.z);
+          mSopro = hipot(emp.tronco.x, emp.tronco.z);
         }
         const alvoPontas = calma + PONTA_GANHO * Math.min(1.5, raj + forte + mSopro);
         const o = vaga * ESTADO;
@@ -385,7 +386,7 @@ export class CampoVentoArvores {
         const pAntes = p;
         for (let k = 0; k < n; k++) {
           // Tronco: acúmulo (vetor no rumo do vento) e mola.
-          const ft = Math.hypot(ex, ez) <= Math.abs(tT) ? ftCarga : ftSolta;
+          const ft = hipot(ex, ez) <= Math.abs(tT) ? ftCarga : ftSolta;
           ex += (dx * tT - ex) * ft;
           ez += (dz * tT - ez) * ft;
           vx += (wt2 * (ex + dx * brisa * CAMPO_BRISA_TRONCO - xx) - at * vx) * h;
@@ -393,7 +394,7 @@ export class CampoVentoArvores {
           xx += vx * h;
           xz += vz * h;
           // Folhas: o mesmo, leve e rápido.
-          const ff = Math.hypot(gx, gz) <= Math.abs(tF) ? ffCarga : ffSolta;
+          const ff = hipot(gx, gz) <= Math.abs(tF) ? ffCarga : ffSolta;
           gx += (dx * tF - gx) * ff;
           gz += (dz * tF - gz) * ff;
           ux += (wf2 * (gx + dx * brisa * CAMPO_BRISA_FOLHAS - yx) - af * ux) * h;
@@ -408,7 +409,7 @@ export class CampoVentoArvores {
         s[o + 6] = gx; s[o + 7] = gz; s[o + 8] = yx; s[o + 9] = ux; s[o + 10] = yz; s[o + 11] = uz;
         s[o + 12] = c; s[o + 13] = p;
         // O teto macio (|v| → teto·tanh(|v|/teto)): igual perto de zero, nunca passa.
-        const mt = Math.hypot(xx, xz), mf = Math.hypot(yx, yz);
+        const mt = hipot(xx, xz), mf = hipot(yx, yz);
         const kt = mt > 1e-9 ? (CAMPO_TETO_TRONCO * Math.tanh(mt / CAMPO_TETO_TRONCO)) / mt : 0;
         const kf = mf > 1e-9 ? (CAMPO_TETO_FOLHAS * Math.tanh(mf / CAMPO_TETO_FOLHAS)) / mf : 0;
         const t = vaga * TEXELS * 4;
@@ -425,7 +426,7 @@ export class CampoVentoArvores {
           const a = batidas[b];
           if (a.vaga !== vaga) continue;
           const emp = empurraoDasParcelas(a.vivas.flatMap((d) => parcelasDaBatida(d)));
-          const alvo = calma + PONTA_GANHO * Math.min(1.5, raj + forte + mSopro + Math.hypot(emp.tronco.x, emp.tronco.z));
+          const alvo = calma + PONTA_GANHO * Math.min(1.5, raj + forte + mSopro + hipot(emp.tronco.x, emp.tronco.z));
           let q = a.pontas ?? pAntes;
           for (let k = 0; k < n; k++) q += (alvo - q) * (Math.abs(alvo) >= Math.abs(q) ? fpCarga : fpSolta);
           a.pontas = q;

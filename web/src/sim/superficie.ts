@@ -342,6 +342,8 @@ export class Superficie {
   private linha = Number.NaN;
   /** A linha da neve do último passo, mesmo longe dela: a janela seguinte a herda. */
   private linhaDoAno = Number.NaN;
+  /** A neve perene daqui veio de `adiantarNeve`, e a troca ainda não a conferiu. */
+  private adiantada = false;
   private sujo = false;
   /** `passoEmPartes`: o tempo que cada parte ainda não andou, a da vez, se algum byte mudou nesta volta e o clima da última. */
   private readonly devendo = new Float64Array(PARTES);
@@ -533,6 +535,26 @@ export class Superficie {
   }
 
   /**
+   * DS23: a neve perene desta janela com a linha da que está na tela, ainda no preparo. Se a linha andar até a troca,
+   * `copiarSobreposicaoDe` recomeça do chão sem neve: a faixa nova nasce sempre na linha da troca.
+   */
+  adiantarNeve(atual: Superficie): void {
+    this.porLinhaDaNeve(atual.linhaDoAno);
+    this.adiantada = true;
+  }
+
+  /** O chão sem neve de quando a janela nasceu, e a linha por pôr. */
+  private esquecerNeve(): void {
+    this.linha = Number.NaN;
+    this.pisoNeve?.fill(0);
+    for (let k = 0; k < this.neve.length; k++) {
+      if (this.neve[k] === 0) continue;
+      this.neve[k] = 0;
+      this.escreverTexel(k);
+    }
+  }
+
+  /**
    * Avança neve/umidade/serapilheira/pegada.
    * `dt` em SEGUNDOS DE JOGO (já multiplicado pelo acelerador); dt não-finito
    * ou negativo não muda nada. `posicao` é a do ano, contínua: move a linha da neve perene.
@@ -714,11 +736,10 @@ export class Superficie {
 
   /** Lê um ponto em unidades de mundo; fora do mapa devolve zeros. */
   amostrar(x: number, z: number): { neve: number; umidade: number; serapilheira: number; pegada: number } {
-    const zero = { neve: 0, umidade: 0, serapilheira: 0, pegada: 0 };
-    if (!Number.isFinite(x) || !Number.isFinite(z)) return zero;
+    if (!Number.isFinite(x) || !Number.isFinite(z)) return { neve: 0, umidade: 0, serapilheira: 0, pegada: 0 };
     const i = Math.floor((x - this.cfg.x0) * this.cfg.resolucao);
     const j = Math.floor((z - this.cfg.z0) * this.cfg.resolucao);
-    if (i < 0 || j < 0 || i >= this.larguraTex || j >= this.alturaTex) return zero;
+    if (i < 0 || j < 0 || i >= this.larguraTex || j >= this.alturaTex) return { neve: 0, umidade: 0, serapilheira: 0, pegada: 0 };
     const k = j * this.larguraTex + i;
     return {
       neve: this.neve[k],
@@ -754,6 +775,8 @@ export class Superficie {
     if (!Number.isInteger(dx) || !Number.isInteger(dz)) return 0;
     anterior.quitar();
     // A faixa nova já nasce com a neve perene.
+    if (this.adiantada && this.linha !== anterior.linhaDoAno) this.esquecerNeve();
+    this.adiantada = false;
     this.porLinhaDaNeve(anterior.linhaDoAno);
     const i0 = Math.max(0, -dx);
     const i1 = Math.min(this.larguraTex, anterior.larguraTex - dx);

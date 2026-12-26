@@ -3,6 +3,8 @@
  * Consultas interpolam os mesmos triângulos da malha, nunca bilinear.
  * Dados planos/typed arrays: podem atravessar um Worker sem perder métodos.
  */
+import { hipot, hipot3 } from './vec';
+
 export interface CampoNiveis {
   origem: [number, number];
   largura: number; // células, não vértices
@@ -101,7 +103,7 @@ export function alturaEm(c: CampoNiveis, x: number, z: number): number {
 }
 
 function normal(dx: number, dz: number): NormalNivel {
-  const n = Math.hypot(dx, 1, dz);
+  const n = hipot3(dx, 1, dz);
   return { x: -dx / n, y: 1 / n, z: -dz / n };
 }
 
@@ -110,6 +112,17 @@ export function normalDoVertice(c: CampoNiveis, x: number, z: number): NormalNiv
   const i = indiceNivel(c, x, z), stride = strideNiveis(c), k = c.resolucao / 2;
   return normal((c.base[i + 1] - c.base[i - 1]) * k,
     (c.base[i + stride] - c.base[i - stride]) * k);
+}
+
+/** `normalDoVertice` da fileira `z` inteira, 3 números por vértice em `em` a partir de `o`: sem um objeto por vértice. */
+export function normaisDaFileira(c: CampoNiveis, z: number, em: Float32Array, o: number): void {
+  const stride = strideNiveis(c), k = c.resolucao / 2, b = c.base, n = c.largura * c.resolucao;
+  for (let x = 0, i = indiceNivel(c, 0, z); x <= n; x++, i++, o += 3) {
+    const dx = (b[i + 1] - b[i - 1]) * k, dz = (b[i + stride] - b[i - stride]) * k, h = hipot3(dx, 1, dz);
+    em[o] = -dx / h;
+    em[o + 1] = 1 / h;
+    em[o + 2] = -dz / h;
+  }
 }
 
 /**
@@ -149,7 +162,14 @@ export function inclinacaoEm(c: CampoNiveis, x: number, z: number): number {
     dx = base[d] - base[d - 1];
     dz = base[d - 1] - base[a];
   }
-  return (Math.atan(Math.hypot(dx, dz) * r) * 180) / Math.PI;
+  return (Math.atan(hipot(dx, dz) * r) * 180) / Math.PI;
+}
+
+/** `inclinacaoEm` ≤ `graus` no triângulo de baixo ou de cima do quadrado `(ix, iz)` da treliça, que tem de existir? */
+export function trianguloAte(c: CampoNiveis, ix: number, iz: number, baixo: boolean, graus: number): boolean {
+  const stride = strideNiveis(c), a = (iz + 1) * stride + ix + 1, d = a + stride + 1, base = c.base;
+  const dx = baixo ? base[d] - base[d - 1] : base[a + 1] - base[a], dz = baixo ? base[d - 1] - base[a] : base[d] - base[a + 1];
+  return (Math.atan(hipot(dx, dz) * c.resolucao) * 180) / Math.PI <= graus;
 }
 
 /** Resumo da célula GLOBAL. Média = integral exata dos triângulos / área.

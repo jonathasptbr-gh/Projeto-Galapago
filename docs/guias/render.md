@@ -6,7 +6,7 @@ Otimização decidida fica fixa; a que uma etapa do [TESTE DE GPU](medicao.md#te
 
 ## O quadro
 
-Arquivos: `render.ts`, `otim.ts`, `ordem_opacos.ts`, `glsl_comum.ts`, `remendo.ts`, `subir_atributo.ts`, `contexto_gl.ts`
+Arquivos: `render.ts`, `otim.ts`, `ordem_opacos.ts`, `glsl_comum.ts`, `remendo.ts`, `subir_atributo.ts`, `contexto_gl.ts`, `uniformes_sem_lixo.ts`
 
 `Pipeline.render` ([`render.ts`](../../web/src/render.ts)) desenha nesta ordem:
 
@@ -15,7 +15,7 @@ Arquivos: `render.ts`, `otim.ts`, `ordem_opacos.ts`, `glsl_comum.ts`, `remendo.t
 3. **Passe final** na tela, nesta ordem: FXAA, nitidez, mistura do tilt-shift, bruma, névoa baixa, feixes, cor.
 4. **Cena por cima** (`cenaPorCima`): o pontilhado do caminho e o marcador do destino.
 
-O alvo da cena e a tela não têm `clear` próprio: o fundo da cena e o `autoClear` já limpam. O céu é o último dos opacos, preso ao fundo da profundidade, e só pinta onde nada foi desenhado.
+O alvo da cena e a tela não têm `clear` próprio: o fundo da cena e o `autoClear` já limpam. O céu é o último dos opacos e só pinta onde nada foi desenhado. **Uniformes:** vetor, cor e matriz vão por `tirarLixoDosUniformes`: os valores do three, sem o lixo dele.
 
 **Ordem dos opacos** (`ordemOpacos`, [`ordem_opacos.ts`](../../web/src/ordem_opacos.ts)): depois do `sort` do three, cada trecho se parte de forma estável.
 
@@ -181,7 +181,7 @@ A grama tem muitas camadas por pixel e a copa T3 é toda recortada por alfa: o f
 
 ## Menos vértices e menos instâncias
 
-Arquivos: `atributos_compactos.ts`, `recorte_chunks.ts`, `recorte_instancias.ts`, `recorte_flora.ts`, `recorte_grama.ts`, `percurso_cena.ts`, `folha_caida.ts`, `esfera_curvada.ts`
+Arquivos: `atributos_compactos.ts`, `recorte_chunks.ts`, `recorte_instancias.ts`, `recorte_flora.ts`, `recorte_grama.ts`, `percurso_cena.ts`, `folha_caida.ts`, `esfera_curvada.ts`, `limites_geometria.ts`
 
 - **Por chunk** (`recorte_chunks.ts`): o chunk cuja caixa fica fora da vista sai do percurso da câmera; o passe de sombra vê todos. `__GALAPAGO__.recorteChunks.conferir` conta divergências: tem de dar 0. A matriz do objeto congelado não se confere.
 - **Por instância da flora** (`recorteFloraTela`): a malha cortada pela borda da vista desenha só as instâncias cuja esfera, com folga, toca a vista. A sombra tem corte próprio, o contorno. Nos dois, a árvore curvada da beira usa a esfera dela (`esfera_curvada.ts`), não a do chunk.

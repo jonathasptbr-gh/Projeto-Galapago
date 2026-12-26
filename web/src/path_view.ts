@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { numero } from './sim/cfg';
-import type { Vec2 } from './sim/vec';
+import { hipot, type Vec2 } from './sim/vec';
 import { comprimento, pontoEm } from './sim/trajetoria';
 import { mostrarSeTem } from './malhas_vazias';
 import { COR_CAMINHO, ESTILO_CAMINHO } from './cor_caminho';
@@ -36,9 +36,10 @@ export function inicioDoPontilhado(tracoT: number, comprimentoCorpoPx: number): 
 export class PathView {
   readonly dots: THREE.InstancedMesh;
   readonly marker: THREE.Group;
-  private readonly dummy = new THREE.Object3D();
   /** Ponto reaproveitado da amostragem (o `local` só lê x/y). */
   private readonly ponto: Vec2 = { x: 0, y: 0 };
+  /** O mesmo ponto na cena, onde o `local` o escreve. */
+  private readonly naCena = { x: 0, z: 0 };
   private readonly last: THREE.Vector3 = new THREE.Vector3();
 
   /**
@@ -57,8 +58,11 @@ export class PathView {
       depthWrite: false,
       depthTest: false,
       side: THREE.DoubleSide,
+      // DS23: sem isto o three desenha os discos duas vezes (o avesso, vazio, e o direito) e procura o programa de novo em cada uma, a cada quadro.
+      forceSinglePass: true,
     });
     this.dots = new THREE.InstancedMesh(geo, mat, MAX_DOTS);
+    // DS23: o `InstancedMesh` nasce com a identidade em todos; o `update` só escreve a posição, sem passar por `Object3D`.
     this.dots.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.dots.count = 0;
     mostrarSeTem(this.dots);
@@ -69,7 +73,7 @@ export class PathView {
 
     this.marker = new THREE.Group();
     this.marker.name = 'caminho-destino';
-    const matAnel = new THREE.MeshBasicMaterial({ color: GOLD, transparent: true, opacity: 0.95, side: THREE.DoubleSide, depthWrite: false, depthTest: false });
+    const matAnel = new THREE.MeshBasicMaterial({ color: GOLD, transparent: true, opacity: 0.95, side: THREE.DoubleSide, forceSinglePass: true, depthWrite: false, depthTest: false });
     const ring = new THREE.Mesh(new THREE.RingGeometry(0.16, 0.23, 24), matAnel);
     ring.rotation.x = -Math.PI / 2;
     ring.renderOrder = 4;
@@ -85,7 +89,7 @@ export class PathView {
   }
 
   /**
-   * `local` converte o ponto da sim em mundo; `alturaEm` (opcional) devolve o
+   * `local` converte o ponto da sim em mundo, no objeto `em` (um só para todos os pontos); `alturaEm` (opcional) devolve o
    * acréscimo de Y naquele ponto de mundo — o chão sobe com a neve, o caminho
    * sobe junto. `comprimentoCorpoPx`: o corpo do lobo (px da sim) — o
    * pontilhado começa em `inicioDoPontilhado` e não atravessa o corpo.
@@ -94,7 +98,7 @@ export class PathView {
   update(
     traco: Vec2[],
     tracoT: number,
-    local: (q: Vec2) => { x: number; z: number },
+    local: (q: Vec2, em: { x: number; z: number }) => { x: number; z: number },
     alturaEm?: (l: { x: number; z: number }) => number,
     comprimentoCorpoPx = 0,
     total = comprimento(traco)
@@ -109,6 +113,7 @@ export class PathView {
       return;
     }
     let n = 0;
+    const matrizes = this.dots.instanceMatrix.array;
     // Amostra SEMPRE a partir do início do traço, em passos fixos. O trecho
     // andado é escondido, mas os pontos restantes NÃO mudam de lugar: se a
     // amostragem começasse em `tracoT`, todos deslizariam como uma cobra.
@@ -127,7 +132,7 @@ export class PathView {
         for (; i < traco.length - 1; i++) {
           const a = traco[i];
           const b = traco[i + 1];
-          const d = Math.hypot(b.x - a.x, b.y - a.y);
+          const d = hipot(b.x - a.x, b.y - a.y);
           if (acc + d >= s) {
             const t = d < 1e-6 ? 0 : (s - acc) / d;
             this.ponto.x = a.x + (b.x - a.x) * t;
@@ -138,12 +143,10 @@ export class PathView {
           acc += d;
         }
       }
-      const l = local(q);
-      this.dummy.position.set(l.x, 0.09 + emAltura(l), l.z);
-      this.dummy.rotation.set(0, 0, 0);
-      this.dummy.scale.setScalar(1);
-      this.dummy.updateMatrix();
-      this.dots.setMatrixAt(n++, this.dummy.matrix);
+      const l = local(q, this.naCena), o = 16 * n++;
+      matrizes[o + 12] = l.x;
+      matrizes[o + 13] = 0.09 + emAltura(l);
+      matrizes[o + 14] = l.z;
     }
     // último ponto sempre aparece, mesmo se o passo não cair nele
     const fim = pontoEm(traco, total);
@@ -152,11 +155,11 @@ export class PathView {
     // Perto do fim, o último ponto também respeita a folga (não cai no corpo);
     // o marcador do destino segue aparecendo.
     if (fim && n < MAX_DOTS && total >= inicio - 0.001) {
-      const l = local(fim);
+      const l = local(fim, this.naCena), o = 16 * n++;
       hFim = emAltura(l);
-      this.dummy.position.set(l.x, 0.09 + hFim, l.z);
-      this.dummy.updateMatrix();
-      this.dots.setMatrixAt(n++, this.dummy.matrix);
+      matrizes[o + 12] = l.x;
+      matrizes[o + 13] = 0.09 + hFim;
+      matrizes[o + 14] = l.z;
     }
     // CAMINHO: SÓ DESTINO (opção do jogador): sem pontilhado, nem durante o
     // traço nem depois; o marcador do destino (abaixo) segue.
@@ -166,7 +169,7 @@ export class PathView {
     this.dots.instanceMatrix.needsUpdate = true;
 
     if (fim) {
-      const l = local(fim);
+      const l = local(fim, this.naCena);
       this.last.set(l.x, 0, l.z);
       this.marker.position.copy(this.last);
       // `emAltura` nunca dá NaN (o não finito vira 0): NaN aqui é "não calculada".

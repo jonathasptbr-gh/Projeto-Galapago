@@ -25,13 +25,15 @@
  */
 
 import * as THREE from 'three';
-import { indiceNivel, normalDoVertice } from './sim/niveis';
+import { limitarGeometria } from './limites_geometria';
+import { deUmaVez, type AosPoucos } from './sim/aos_poucos';
+import { indiceNivel, normaisDaFileira } from './sim/niveis';
 import { SOMA_NA_MONTANHA, TIRA_DA_QUEDA, type ChunkRelevo } from './sim/mapa/relevo_chunk';
 import { MARGEM_MAX } from './sim/agua_margem';
 import { CANAIS_VIVA, comOsDoCorte, laminaDoCampo, margemETetoDoCampo, tetoDoRecuo, vivaDoCampo, type LaminaAgua } from './sim/mapa/margem_chunk';
 import { LARGURA_BANCO } from './sim/mapa/hidrografia';
 import { MONTANHA } from './sim/mapa/montanha';
-import { blocosNoCampo } from './sim/mapa/relevo';
+import { blocosAosPoucos } from './sim/mapa/relevo';
 
 import { ALTO_DA_MONTANHA, COR_LAJE, COR_LAJE_ESCURA, ROCHA_MONTANHA_GLSL, UNIFORMS_ROCHAS, cosGraus } from './rocha_montanha_view';
 import { RELEVO_NOVO } from './sim/mapa/relevo_opcao';
@@ -155,7 +157,10 @@ export const BORDA_PADRAO = {
  * Geometria do chunk em coordenadas de MUNDO: posição, normal, pesos (`pesosBioma`, RGBA8 normalizado) e
  * índices dos triângulos NW–SE.
  */
-export function geometriaTerrenoRelevo(c: ChunkRelevo): THREE.BufferGeometry {
+export const geometriaTerrenoRelevo = (c: ChunkRelevo): THREE.BufferGeometry => deUmaVez(terrenoAosPoucos(c));
+
+/** DS23: `geometriaTerrenoRelevo` fileira a fileira, para a montagem do chunk caber no quadro. */
+export function* terrenoAosPoucos(c: ChunkRelevo): AosPoucos<THREE.BufferGeometry> {
   const campo = c.campo;
   const r = campo.resolucao;
   const nx = campo.largura * r;
@@ -185,17 +190,19 @@ export function geometriaTerrenoRelevo(c: ChunkRelevo): THREE.BufferGeometry {
         indices[o + 5] = d;
       }
     }
+    yield;
   }
   let normais = c.normais;
-  const blocos = c.blocos !== undefined ? c.blocos : blocosNoCampo(campo, c.semente);
+  const blocos = c.blocos !== undefined ? c.blocos : yield* blocosAosPoucos(campo, c.semente);
   if (blocos) {
     // O chão que se desenha é o do jogo sem os blocos: eles têm a malha deles.
-    const semBlocos = { ...campo, base: campo.base.map((y, i) => y - blocos[i]) };
+    const base = new Float32Array(campo.base), semBlocos = { ...campo, base };
+    for (let i = 0; i < base.length; i++) base[i] -= blocos[i];
     normais = new Float32Array(total * 3);
-    for (let z = 0; z <= nz; z++) for (let x = 0; x <= nx; x++) {
-      const i = z * lado + x, n = normalDoVertice(semBlocos, x, z);
-      pos[i * 3 + 1] = semBlocos.base[indiceNivel(campo, x, z)];
-      normais.set([n.x, n.y, n.z], i * 3);
+    for (let z = 0; z <= nz; z++) {
+      normaisDaFileira(semBlocos, z, normais, z * lado * 3);
+      for (let x = 0; x <= nx; x++) pos[(z * lado + x) * 3 + 1] = base[indiceNivel(campo, x, z)];
+      yield;
     }
   }
   const geo = new THREE.BufferGeometry();
@@ -230,8 +237,8 @@ export function geometriaTerrenoRelevo(c: ChunkRelevo): THREE.BufferGeometry {
   // R7c: ondulação da margem (cos/sen ao longo da corrente e o ritmo).
   geo.setAttribute('beiraOnda', new THREE.InterleavedBufferAttribute(intercalado, 3, 13));
   geo.setIndex(new THREE.BufferAttribute(indices, 1));
-  geo.computeBoundingBox();
-  geo.computeBoundingSphere();
+  yield;
+  limitarGeometria(geo);
   return geo;
 }
 
@@ -244,8 +251,8 @@ export function geometriaTerrenoRelevo(c: ChunkRelevo): THREE.BufferGeometry {
 export const ORDEM_CHAO = 0.5;
 
 /** A malha do terreno de um chunk (o material é o do chão, compartilhado). */
-export function malhaTerrenoRelevo(c: ChunkRelevo, material: THREE.Material): THREE.Mesh {
-  const mesh = new THREE.Mesh(geometriaTerrenoRelevo(c), material);
+export function malhaTerrenoRelevo(c: ChunkRelevo, material: THREE.Material, geometria = geometriaTerrenoRelevo(c)): THREE.Mesh {
+  const mesh = new THREE.Mesh(geometria, material);
   mesh.name = 'terreno_gerado';
   mesh.renderOrder = ORDEM_CHAO;
   mesh.receiveShadow = true;
