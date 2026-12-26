@@ -1,4 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { setFlagsFromString } from 'node:v8';
+import { runInNewContext } from 'node:vm';
+import { describe, expect, it, vi } from 'vitest';
 import {
   AcumuladorJanela,
   AnelSerie,
@@ -195,6 +197,24 @@ describe('registro detalhado — quadros lentos', () => {
     // Uma long task que começa antes do intervalo conta só a parte de dentro.
     r.longtask(c.t() - 200, 150);
     expect(r.lentos(true)[0].longtask_ms).toBe(60 + 30);
+  });
+
+  // O Node só avisa das grandes; a pequena à parte da grande se confere no Chrome (`e2e/mapa_testes.spec.mjs`).
+  it('os canários avisam toda coleta, não só a primeira, e o velho só depois de solto', async () => {
+    setFlagsFromString('--expose-gc');
+    const gc = runInNewContext('gc') as () => void, r = new RegistroDesempenho(relogio().agora);
+    r.ligarCanario();
+    expect(r.gcSuportado).toBe(true);
+    const vistas: number[] = [];
+    for (let n = 1; n <= 8; n++) {
+      // A tarefa em que o canário nasceu tem de acabar antes: até lá o objeto está preso.
+      await new Promise((ok) => setTimeout(ok));
+      gc();
+      await vi.waitFor(() => expect(r.totalColetas).toBe(n));
+      vistas.push(r.totalGc);
+    }
+    // Preso por três coletas, o velho sai na quarta; o seguinte, quatro depois.
+    expect(vistas).toEqual([0, 0, 0, 1, 1, 1, 1, 2]);
   });
 
   it('heap quantizado (celular: faixas em cache, muda 1-2 vezes) sai como null; coletas do canário vão no intervalo', () => {

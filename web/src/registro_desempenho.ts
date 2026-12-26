@@ -201,6 +201,10 @@ export const COLUNAS = N_FASES + N_ETAPAS + 15;
 export const NOMES_JOBS = ['regiao', 'relevo', 'margem', 'malha', 'casca', 'lamina', 'flora', 'plantio', 'grama', 'medidas'] as const;
 /** Piores quadros guardados por critério (intervalo, trabalho, preparo). */
 export const MAX_PIORES = 10;
+/** Coletas a que um objeto sobrevive até ser velho: o V8 o promove na segunda; uma de folga. */
+const COLETAS_ATE_VELHO = 3;
+/** Jogando, há uma coleta pequena a cada segundo ou menos: neste prazo o objeto já é velho. */
+const VELHO_MS = 10_000;
 /** Quadros da abertura guardados (atrás da tela de carregamento). */
 export const MAX_ABERTURA = 4;
 /** Long animation frames guardados (os piores da sessão). */
@@ -631,8 +635,12 @@ export class RegistroDesempenho {
   private gcPendente = 0;
   /** Coletas grandes na sessão. */
   totalGc = 0;
-  /** O `main` tem o canário de coleta (`FinalizationRegistry`). */
+  /** O canário de coleta está ligado (`ligarCanario`). */
   gcSuportado = false;
+  /** Guardado aqui de propósito: solto, o registro some na primeira coleta e não avisa nenhuma. */
+  private canario: FinalizationRegistry<'novo' | 'velho'> | null = null;
+  /** Coletas de memória na sessão, pequenas e grandes. */
+  totalColetas = 0;
   /**
    * A página é `crossOriginIsolated` (o Chrome dá então o heap preciso).
    * O GitHub Pages não manda COOP/COEP: no jogo publicado é `false`.
@@ -833,6 +841,44 @@ export class RegistroDesempenho {
    */
   get heapPreciso(): boolean {
     return this.heapIsolado || this.mudancasHeap >= MIN_MUDANCAS_HEAP;
+  }
+
+  /**
+   * Canários de coleta: objetos vazios num `FinalizationRegistry`, que avisa
+   * quando a coleta os recolhe (um ou dois objetos por coleta, nada por
+   * quadro). O NOVO sai em qualquer coleta, também na pequena, do jovem. O
+   * VELHO fica preso até passar por `COLETAS_ATE_VELHO` delas; aí já não é
+   * jovem, e só a GRANDE o leva. O V8 mais antigo só avisa das grandes, os
+   * dois: ali quem solta o velho é o prazo (`VELHO_MS`). No celular o
+   * `performance.memory` é quantizado e quase parado, então é este o sinal de
+   * coleta nos quadros lentos. O aviso é uma tarefa à parte: pode chegar
+   * depois do quadro seguinte.
+   */
+  ligarCanario(): void {
+    if (this.canario || typeof FinalizationRegistry === 'undefined') return;
+    let crescendo: object | null = null, idade = 0, prazo: ReturnType<typeof setTimeout> | undefined;
+    const criar = (): void => {
+      const este = {};
+      crescendo = este;
+      idade = 0;
+      canario.register(este, 'velho');
+      prazo = setTimeout(() => { crescendo = null; }, VELHO_MS);
+    };
+    const canario = new FinalizationRegistry<'novo' | 'velho'>((qual) => {
+      if (qual === 'velho') {
+        this.coletaGc();
+        clearTimeout(prazo);
+        criar();
+        return;
+      }
+      this.totalColetas++;
+      if (crescendo && ++idade >= COLETAS_ATE_VELHO) crescendo = null;
+      canario.register({}, 'novo');
+    });
+    canario.register({}, 'novo');
+    criar();
+    this.canario = canario;
+    this.gcSuportado = true;
   }
 
   /** O canário de coleta foi recolhido: houve uma coleta grande (entre quadros). */

@@ -71,6 +71,7 @@ it('cada parte do desenho cai na etapa dela, e o que a água desenha por dentro 
     pipeline.render();
     medida.guardarQuadro(ms);
   }
+  expect(medida.etapasDoDesenho()).toEqual(ETAPAS);
   medida.parar();
   intacto();
   expect(medida.resultado().jogo).toEqual({ desenhos: 2, ms: 530.5, media_ms: 530.5, etapas: ETAPAS, render_ms: 530 });

@@ -9,7 +9,7 @@
 import type * as THREE from 'three';
 import { cronometrarGl, esvaziarGl, semChamadas, type ChamadasGl, type PassouNoVazio } from './gl_medido';
 import type { Pipeline } from './render';
-import { ETAPAS_DO_DESENHO, lerRegimes, resumirRegime, type LeituraCpu, type RegimeCpu, type RegimesCpu } from './sim/potencial';
+import { ETAPAS_DO_DESENHO, lerRegimes, r2, resumirRegime, type LeituraCpu, type RegimeCpu, type RegimesCpu } from './sim/potencial';
 import { categoriaDe } from './visibilidade';
 
 const [ESPELHO, MATRIZES, CORTES, PERCURSO, SOMBRA, CENA, AGUA, POS] = ETAPAS_DO_DESENHO.map((_, i) => i);
@@ -143,6 +143,11 @@ export class MedidaCpu {
     this.t = t;
   }
 
+  /** As etapas do último desenho (ms), com as marcas ligadas: para o quadro perdido da corrida. */
+  etapasDoDesenho(): Record<(typeof ETAPAS_DO_DESENHO)[number], number> {
+    return Object.fromEntries(ETAPAS_DO_DESENHO.map((nome, e) => [nome, r2(this.atual[e])])) as Record<(typeof ETAPAS_DO_DESENHO)[number], number>;
+  }
+
   /** O quadro do jogo que acabou entra na conta, com a fase `render` que o registro mediu nele. */
   guardarQuadro(renderMs: number): void {
     this.jogo.push(...this.atual);
@@ -272,7 +277,7 @@ export class MedidaCpu {
   }
 
   resultado(): ResultadoCpu {
-    const jogo = resumirRegime(this.jogo), c = this.chamadas, r2 = (v: number): number => Math.round(v * 100) / 100;
+    const jogo = resumirRegime(this.jogo), c = this.chamadas;
     const s = this.series, r: RegimesCpu = { no_ritmo: resumirRegime(s.no_ritmo), seguidos: resumirRegime(s.seguidos), vazio_no_ritmo: resumirRegime(s.vazio_no_ritmo), vazio_seguidos: resumirRegime(s.vazio_seguidos) };
     const porQuadro = (v: number): number => r2(v / c!.quadros);
     return {

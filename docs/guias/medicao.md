@@ -31,7 +31,8 @@ Sempre ligado, em memória reservada de antemão: não aloca por quadro. **GRAVA
 
 ### Armadilhas do registro
 
-- **O heap não mostra coleta no celular:** sem isolamento cross-origin, que o GitHub Pages não dá, o Chrome devolve faixas em cache por minutos. Quando `dispositivo.heap` diz `quantizado`, o número da série é só ordem de grandeza. A coleta grande vem de `gc_grande`.
+- **O heap não mostra coleta no celular:** sem isolamento cross-origin, que o GitHub Pages não dá, o Chrome devolve faixas em cache por minutos. Quando `dispositivo.heap` diz `quantizado`, o número da série é só ordem de grandeza.
+- **A coleta grande** vem de `gc_grande`, contada pelos canários (`ligarCanario`); o aviso chega um quadro depois.
 - Ler o heap cria um objeto: por isso só se lê de tempos em tempos e no quadro lento.
 
 ## Teste de GPU
@@ -74,7 +75,9 @@ Dados: `mapa_testes.json`
 - **CPU do desenho** (`cpu_desenho`, só no JSON e só no mapa): `jogo` reparte a fase `render` em `ETAPAS_DO_DESENHO`, o reflexo das plantas em `espelho`. No fim o jogo para, e o mesmo quadro, com a sombra refeita, sai no ritmo da tela e sem pausa, com o GL normal e com ele vazio (a tela congela).
 - **Ler `cpu_desenho`:** `relogio_js_x` alto é relógio baixo ou cache; `gl_seguidos_ms`, driver e fila (o do ritmo da tela sai menor: com o GL vazio o relógio pode baixar); `longas` em `chamadas_gl` (acima de 0,5 ms), fila cheia. `voltou_igual` compara os pixels.
 - **Roteiro:** as estações, a corrida pela montanha, o TESTE DE GPU em 7 estações (etapas do JSON, até o teto; as que sobram vão em `nao_medidas`) e a primeira de novo: o que o `medido_fps` perdeu é o **calor**, salvo relógio mais baixo no começo (a tela avisa). A primeira descansa `descanso_s`.
-- **Engasgo** na corrida: quadro acima de 25 ms e de 1,6 vez a mediana, somado na troca mais perto. O culpado é a parte que mais pesou, ou a GPU e o navegador, se a maior parte passou fora do laço. `quadros` traz os 60 primeiros: fases, envios, programas novos e chamadas longas do GL (`VigiaGl`).
+- **Engasgo** na corrida: quadro acima de 25 ms e de 1,6 vez a mediana, somado na troca mais perto. O culpado é a parte que mais pesou, ou a GPU e o navegador, se a maior parte passou fora do laço.
+- **`corrida.quadros`** traz os 60 primeiros: fases, etapas do `render` (`desenho`), envios, programas novos, coletas de memória e o GL inteiro (`VigiaGl`).
+- **Ler um engasgo:** `gl_ms` alto é o driver ou a fila cheia, e `longas` diz a chamada. Com ele baixo, um `vao` quase do tamanho do excesso é uma parada só: com `coletas`, deve ser a memória; sem, uma função nossa ou o sistema. Vão pequeno é trabalho espalhado: ver `desenho`.
 - **Resultado:** tela na volta, da menor folga à maior: quem limita, CPU, GPU, FPS na tela, as 5 etapas mais caras (no relógio pleno), as não conclusivas, o calor e os engasgos. **COPIAR** (ou **BAIXAR**, em arquivo) leva tudo; VER O ÚLTIMO RESULTADO reabre enquanto a aba viver.
 - A tela fica acesa onde o navegador deixa. Nenhum diz se a economia de energia está ligada: `energia` traz o ritmo da tela (`tela_hz`). Cancelar ou o app no fundo volta ao save do jogador com o que já se mediu. Se o ensaio não abrir, a tela de erro tem VOLTAR AO SEU JOGO.
 

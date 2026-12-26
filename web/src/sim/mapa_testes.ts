@@ -298,6 +298,9 @@ export function maisCaras(gpu: readonly { estacao: string; sombra_refeita?: numb
 
 /** Um quadro da corrida: o intervalo até o seguinte e o trabalho que mais pesou nele. */
 export interface QuadroCorrida { ms: number; trabalho_ms: number; maior: string; maior_ms: number }
+/** Coletas de memória: todas (também as pequenas, do que acabou de nascer) e só as grandes, da memória inteira. */
+export interface Coletas { todas: number; grandes: number }
+const entre = (a: Coletas, b: Coletas): Coletas => ({ todas: b.todas - a.todas, grandes: b.grandes - a.grandes });
 /** O que se sabe de um quadro perdido na corrida, para achar a causa: o trabalho dele, o que mandou à GPU e o GL. */
 export interface DetalheDoEngasgo {
   fases: Record<string, number>;
@@ -306,12 +309,34 @@ export interface DetalheDoEngasgo {
   kb: number;
   buffers: number;
   texturas: number;
-  /** O tempo nas chamadas GL vigiadas (envio, desenho, criação) e as de mais de 0,5 ms. */
+  /** O tempo em todas as chamadas GL, as de mais de 0,5 ms e o trecho mais longo do quadro sem nenhuma. */
   gl_ms: number;
   longas: { nome: string; ms: number; programa?: string }[];
+  vao: { ms: number; de: string | null; ate: string; programa?: string } | null;
+  /** As etapas da fase `render` (ms); a água dos chunks que entraram na corrida conta em `cena`. */
+  desenho: Record<string, number>;
+  /** Coletas de memória avisadas até o fim do quadro seguinte: o aviso chega depois da coleta. */
+  coletas: Coletas;
   faltam_chunks: number;
   preparo: string | null;
 }
+/** De que quadro é a coleta de memória: o aviso dela é uma tarefa à parte, que pode chegar só depois do quadro seguinte. */
+export class ColetasPorQuadro {
+  /** O total no começo do último quadro e no do que veio antes dele. */
+  private antes: [Coletas, Coletas];
+
+  constructor(total: Coletas) {
+    this.antes = [total, total];
+  }
+
+  /** No começo de um quadro, com o total até ali: as do quadro que acabou e as do anterior a ele, já com o quadro a mais. */
+  quadro(total: Coletas): { deste: Coletas; anterior: Coletas } {
+    const [penultimo, ultimo] = this.antes;
+    this.antes = [ultimo, total];
+    return { deste: entre(ultimo, total), anterior: entre(penultimo, total) };
+  }
+}
+
 /** Abaixo disto (ms) nenhum quadro é engasgo; onde o jogo já anda devagar, só o que passa de `FORA_DO_RITMO` vezes a mediana. */
 export const ENGASGO_MS = 25;
 const FORA_DO_RITMO = 1.6;
@@ -402,7 +427,7 @@ export function engasgosDaCorrida(quadros: readonly QuadroCorrida[], trocas: rea
       lista.push({
         t_ms: Math.round(comeco), desde_troca_ms: daTroca === null ? null : Math.round(comeco - daTroca), troca: perto,
         ...q, ms: r1(q.ms), trabalho_ms: r1(q.trabalho_ms), trabalho_antes_ms: r1(quadros[i - 1]?.trabalho_ms ?? 0),
-        ...d, gl_ms: r1(d.gl_ms), longas: d.longas.map((l) => ({ ...l, ms: r1(l.ms) })),
+        ...d, gl_ms: r1(d.gl_ms), longas: d.longas.map((l) => ({ ...l, ms: r1(l.ms) })), vao: d.vao && { ...d.vao, ms: r1(d.vao.ms) },
       });
     }
     const nome = culpadoDe(q), n = nomes.get(nome) ?? { nome, engasgos: 0, pior_ms: 0 };
