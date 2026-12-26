@@ -5,10 +5,13 @@ import superficieJson from '../../dados/superficie.json';
 import terrenosJson from '../../dados/terrenos.json';
 import { criarSistemaGrama } from '../src/grama_view';
 import { limitarGeometria } from '../src/limites_geometria';
+import { malhaSombraMoitas } from '../src/mancha_contato_view';
+import { PathView } from '../src/path_view';
 import { adiantarRecorteGrama } from '../src/recorte_grama';
 import { andar, deUmaVez, type AosPoucos } from '../src/sim/aos_poucos';
+import { PASSO_SOMBRA_MOITA } from '../src/sim/mapa/mancha_contato';
 import { gramaDosChunks } from '../src/sim/mapa/grama_chunk';
-import { lajeSob } from '../src/sim/mapa/lajes_montanha';
+import { entregarLajes, lajeSob, sobreALaje, type Laje } from '../src/sim/mapa/lajes_montanha';
 import { primeiraMontanha } from '../src/sim/mapa/montanha';
 import { aguaEm, aguaPodeTocar, trocarMemoriaHidro } from '../src/sim/mapa/hidrografia';
 import { gerarChunkRelevo } from '../src/sim/mapa/relevo_chunk';
@@ -165,11 +168,21 @@ describe('DS23: a montagem em pedaços', () => {
     }
   });
 
+  it('a sombra das moitas é a dos cartões, vértice a vértice, com o índice do tamanho certo', () => {
+    for (const cartoes of [3, 17_000]) {
+      const n = cartoes * 4, dados = Float32Array.from({ length: n * PASSO_SOMBRA_MOITA }, (_, k) => k), g = malhaSombraMoitas(dados)!.geometry, i = n - 2;
+      expect([g.getAttribute('position').count, g.getAttribute('uv').count, g.index!.count]).toEqual([n, n, cartoes * 6]);
+      expect([...g.getAttribute('position').array.slice(i * 3, i * 3 + 3), ...g.getAttribute('uv').array.slice(i * 2, i * 2 + 2)]).toEqual([0, 1, 2, 3, 4].map((k) => Math.fround(i * PASSO_SOMBRA_MOITA + k)));
+      expect([...g.index!.array.slice(-6)]).toEqual([0, 1, 2, 0, 2, 3].map((k) => n - 4 + k));
+      expect(g.index!.array.BYTES_PER_ELEMENT).toBe(n > 65535 ? 4 : 2);
+    }
+  });
+
   it('a grama em pedaços é a inteira, e largada no meio não deixa malha nos recortes nem laje na cena', () => {
     const sis = criarSistemaGrama({}, superficieJson), [{ lote }] = gramaDosChunks([[8, 11]], 42);
     lote.pedras = {
       matrizesCartoes: new Float32Array(16), tonsCartoes: new Float32Array(3), cortesCartoes: Uint32Array.of(0, 1, 1), matrizesPedras: new Float32Array(16), tonsPedras: new Float32Array(3), alturas: new Float32Array(4),
-      lajes: { lajes: [{ x: 136, z: 184, raio: 3, a: 0, b: 0, c: 9, barra: false, pontos: [[133, 181], [139, 181], [139, 187], [133, 187]], lados: [] } as never], posicoes: new Float32Array(9), normais: new Int8Array(12), cores: new Uint8Array(12), indices: Uint16Array.of(0, 1, 2) },
+      lajes: { lajes: [{ x: 136, z: 184, raio: 5, a: 0, b: 0, c: 9, barra: false, borda: [133, 181, 139, 181, 139, 187, 133, 187] } as never], posicoes: new Float32Array(9), normais: new Int8Array(12), cores: new Uint8Array(12), indices: Uint16Array.of(0, 1, 2) },
     };
     const ver = (g: THREE.Object3D): unknown[] => { const l: unknown[] = []; g.traverse((o) => { const m = o as THREE.InstancedMesh; l.push([o.name, o.type, m.count, m.instanceMatrix?.array.length]); }); return l; };
     const inteira = sis.malhas(lote, [128, 176]), { valor, vezes } = aosPedacos(sis.malhasAosPoucos(lote, [128, 176]));
@@ -185,6 +198,7 @@ describe('DS23: a montagem em pedaços', () => {
       for (let k = 0; k < vezes - 1; k++) expect(obra.next().done).toBe(false);
       const recortadas = feitas.filter((m) => adiantarRecorteGrama(m));
       expect(recortadas.length).toBeGreaterThan(5);
+      expect(lajeSob(136, 184)).not.toBeNull();
       obra.return(undefined as never);
       expect(recortadas.some((m) => adiantarRecorteGrama(m))).toBe(false);
       expect(lajeSob(136, 184)).toBeNull();
@@ -193,14 +207,14 @@ describe('DS23: a montagem em pedaços', () => {
 });
 
 describe('DS23: as contas da simulação sem objeto por amostra', () => {
-  const morros = (semente: number, forca: number): CampoNiveis => {
+  const morros = (semente: number, forca: number, resolucao = 2): CampoNiveis => {
     const r = aleatorio(semente), f = [r(), r(), r(), r()];
-    return criarCampoNiveis([16, -32], 48, 48, 2, (x, z) => forca * (Math.sin(x * (0.3 + f[0]) + f[1] * 6) * Math.cos(z * (0.3 + f[2]) + f[3] * 6) + 0.3 * Math.sin((x + z) * 1.3)));
+    return criarCampoNiveis([16, -32], 48, 48, resolucao, (x, z) => forca * (Math.sin(x * (0.3 + f[0]) + f[1] * 6) * Math.cos(z * (0.3 + f[2]) + f[3] * 6) + 0.3 * Math.sin((x + z) * 1.3)));
   };
 
   it('a normal da fileira e o declive do triângulo são os do ponto', () => {
     for (const s of [1, 2, 3]) {
-      const c = morros(s, 1.5), nx = c.largura * c.resolucao, em = new Float32Array((nx + 1) * 3 + 5);
+      const c = morros(s, 1.5, [1, 2, 4][s - 1]), nx = c.largura * c.resolucao, em = new Float32Array((nx + 1) * 3 + 5);
       for (const z of [0, 7, c.altura * c.resolucao]) {
         normaisDaFileira(c, z, em, 5);
         for (let x = 0; x <= nx; x++) { const n = normalDoVertice(c, x, z); expect([...em.subarray(5 + x * 3, 8 + x * 3)]).toEqual([n.x, n.y, n.z].map(Math.fround)); }
@@ -267,6 +281,43 @@ describe('DS23: as contas da simulação sem objeto por amostra', () => {
     expect(a.x).toBeLessThanOrEqual(10.2 * px);
     expect(b).toEqual({ x: 6 * px, y: 20 * px });
     expect(a).toEqual(copia);
+  });
+
+  it('na diagonal, dois cantos fechados barram, e um só aberto deixa passar', () => {
+    const legenda = { '.': { nome: 'chao', altura: 0, andavel: true }, '#': { nome: 'pedra', altura: 0, andavel: false } };
+    const parar = (...celulas: string[]): number => { const m = new Mundo({ origem: [0, 0], celulas } as never, legenda as never), px = m.celulaPx; return m.limitarSegmento({ x: 0.5 * px, y: 0.5 * px }, { x: 1.5 * px, y: 1.5 * px }, SUPERFICIE).x / px; };
+    expect([parar('..', '..'), parar('.#', '..'), parar('..', '#.')]).toEqual([1.5, 1.5, 1.5]);
+    for (const x of [parar('.#', '#.'), parar('..', '.#')]) { expect(x).toBeGreaterThan(0.8); expect(x).toBeLessThan(1); }
+  });
+
+  it('a laje sob o ponto é a mais alta das que estão na cena, com chunk entrando e saindo, e a que barra não conta', () => {
+    const r = aleatorio(4), postas = new Map<string, Array<{ lajes: Laje[]; tirar: () => void }>>();
+    const umaLaje = (cx: number, cz: number): Laje => {
+      const x = (cx + r()) * 16, z = (cz + r()) * 16, l = 2 + r() * 4, borda = [x - l, z - l, x + l, z - l, x + l, z + l, x - l, z + l];
+      return { x, z, raio: l * Math.SQRT2, borda, a: 0, b: 0, c: r() * 50, barra: r() < 0.2 } as unknown as Laje;
+    };
+    let achou = 0;
+    for (let k = 0; k < 3000; k++) {
+      if (k % 10 === 0) {
+        const cx = Math.floor(r() * 5) - 2, cz = Math.floor(r() * 5) - 2, pilha = postas.get(`${cx},${cz}`) ?? [];
+        postas.set(`${cx},${cz}`, pilha);
+        if (pilha.length > 1 || (pilha.length && r() < 0.3)) pilha.splice(Math.floor(r() * pilha.length), 1)[0].tirar();
+        else { const lajes = Array.from({ length: 4 }, () => umaLaje(cx, cz)); pilha.push({ lajes, tirar: entregarLajes(cx, cz, lajes) }); }
+      }
+      const x = (r() - 0.5) * 90, z = (r() - 0.5) * 90;
+      let certa: Laje | null = null;
+      // Vale a última pilha de cada chunk, dos 3×3 em volta do ponto.
+      for (const [onde, pilha] of postas) {
+        const [cx, cz] = onde.split(',').map(Number);
+        if (Math.abs(cx - Math.floor(x / 16)) > 1 || Math.abs(cz - Math.floor(z / 16)) > 1) continue;
+        for (const l of pilha[pilha.length - 1]?.lajes ?? []) if (!l.barra && sobreALaje(l, x, z) && (!certa || l.c > certa.c)) certa = l;
+      }
+      expect(lajeSob(x, z)).toBe(certa);
+      if (certa) achou++;
+    }
+    for (const pilha of postas.values()) for (const p of pilha) p.tirar();
+    expect(achou).toBeGreaterThan(500);
+    expect(lajeSob(0, 0)).toBeNull();
   });
 
   it('a água que pode tocar o ponto é a da área mínima em volta dele', () => {
@@ -342,6 +393,37 @@ describe('DS23: o passe de sombra', () => {
     expect([escrever(muitos), escrever(muitos), escrever(outro), escrever(outro)]).toEqual([true, false, true, false]);
     s.limpar();
     expect(escrever(outro)).toBe(true);
+  });
+
+  it('a assinatura vê cada coisa da malha e do material que muda a sombra', () => {
+    const s = new Assinatura(), mat = new THREE.MeshBasicMaterial(), m = new THREE.InstancedMesh(new THREE.BoxGeometry(), mat, 3);
+    const mudou = (): boolean => { s.comecar(); s.malha(m); return s.terminar(); };
+    m.updateMatrixWorld();
+    mudou();
+    const mudancas: Array<() => void> = [
+      () => { mat.shadowSide = THREE.FrontSide; }, () => { mat.shadowSide = THREE.BackSide; }, () => { mat.shadowSide = null; }, () => { mat.side = THREE.DoubleSide; }, () => { mat.alphaTest = 0.4; }, () => { mat.visible = false; },
+      () => { mat.needsUpdate = true; }, () => { m.count = 2; }, () => { m.instanceMatrix.needsUpdate = true; }, () => { m.position.x = 0.1; m.updateMatrixWorld(); }, () => m.geometry.setDrawRange(0, 6), () => m.layers.set(3),
+      () => { m.geometry.index!.needsUpdate = true; }, () => { m.geometry.attributes.position.needsUpdate = true; },
+    ];
+    for (const muda of mudancas) {
+      expect(mudou(), String(muda)).toBe(false);
+      muda();
+      expect(mudou(), String(muda)).toBe(true);
+    }
+  });
+
+  it('os pontinhos do caminho caem no traço, de passo em passo, e o último no fim', () => {
+    const v = new PathView(new THREE.Scene()), traco = [{ x: 0, y: 0 }, { x: 300, y: 0 }, { x: 300, y: 450 }];
+    v.update(traco, 0, (q, em) => { em.x = q.x / 32; em.z = q.y / 32; return em; }, (l) => l.x * 0.5);
+    const lido = Array.from({ length: v.dots.count }, (_, i) => { const m = new THREE.Matrix4(); v.dots.getMatrixAt(i, m); return new THREE.Vector3().setFromMatrixPosition(m); });
+    expect(lido.length).toBeGreaterThan(10);
+    const arco = lido.map((q) => (q.z > 1e-6 ? 300 / 32 + q.z : q.x)), passo = arco[1] - arco[0];
+    for (const [i, q] of lido.entries()) {
+      expect(Math.min(Math.abs(q.z), Math.abs(q.x - 300 / 32))).toBeLessThan(1e-5);
+      expect(q.y).toBeCloseTo(0.09 + q.x * 0.5, 5);
+      if (i > 0 && i < lido.length - 1) expect(arco[i] - arco[i - 1]).toBeCloseTo(passo, 4);
+    }
+    expect(lido[lido.length - 1].z).toBeCloseTo(450 / 32, 5);
   });
 
   it('o esmaecer dá um material por programa: a malha solta e a instanciada não dividem o mesmo', () => {
