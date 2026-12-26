@@ -10,7 +10,7 @@ import { andar, deUmaVez, type AosPoucos } from '../src/sim/aos_poucos';
 import { gramaDosChunks } from '../src/sim/mapa/grama_chunk';
 import { lajeSob } from '../src/sim/mapa/lajes_montanha';
 import { primeiraMontanha } from '../src/sim/mapa/montanha';
-import { aguaPodeTocar } from '../src/sim/mapa/hidrografia';
+import { aguaEm, aguaPodeTocar, trocarMemoriaHidro } from '../src/sim/mapa/hidrografia';
 import { gerarChunkRelevo } from '../src/sim/mapa/relevo_chunk';
 import { Mundo, REGRA_MONTANHA, REGRA_RELEVO, SUPERFICIE } from '../src/sim/mundo';
 import { criarCampoNiveis, inclinacaoEm, normaisDaFileira, normalDoVertice, trianguloAte, type CampoNiveis } from '../src/sim/niveis';
@@ -18,7 +18,7 @@ import { Superficie, type SuperficieConfig } from '../src/sim/superficie';
 import { criarEsmaecer, marcarEsmaecivel } from '../src/sombra_esmaecer';
 import { Assinatura } from '../src/sombra_cache';
 import { geometriaTerrenoRelevo, terrenoAosPoucos } from '../src/terreno_relevo_view';
-import { tirarLixoDosUniformes } from '../src/uniformes_sem_lixo';
+import { esquecerMandados, tirarLixoDosUniformes } from '../src/uniformes_sem_lixo';
 
 function aleatorio(semente: number): () => number {
   let s = semente;
@@ -97,9 +97,25 @@ describe('DS23: os uniformes sem lixo mandam o que o three manda', () => {
     expect(depois).not.toBe(antes);
     programas.push(novo());
     tirarLixoDosUniformes(r);
-    programas[0].getUniforms();
-    programas[1].getUniforms();
-    expect([envio(programas[0]), envio(programas[1])]).toEqual([depois, depois]);
+    // O three dá a vaga de quem sai ao último da lista: o novo cai no meio, com o mesmo tamanho e o mesmo fim.
+    programas.splice(0, 1, novo());
+    tirarLixoDosUniformes(r);
+    for (const p of programas) p.getUniforms();
+    expect(programas.map(envio)).toEqual([depois, depois]);
+  });
+
+  it('esquecido o que se mandou (o GL vazio da medida de CPU), o mesmo valor sobe de novo, também dentro das estruturas', () => {
+    const c = contexto(), u = new WebGLUniforms(c.gl, {} as never) as Tabela, programa = { getUniforms: () => u };
+    tirarLixoDosUniformes({ info: { programs: [programa] } } as unknown as THREE.WebGLRenderer);
+    programa.getUniforms();
+    const mandar = (): number => {
+      const antes = c.mandados.length;
+      for (const [n, v] of [['f', 2], ['v2', new THREE.Vector2(1, 2)], ['v3', new THREE.Vector3(1, 2, 3)], ['v4', new THREE.Vector4(1, 2, 3, 4)], ['m3', new THREE.Matrix3()], ['m4', new THREE.Matrix4()], ['luz', { cor: new THREE.Color(1, 0.5, 0) }]] as const) u.setValue(c.gl, n, v);
+      return c.mandados.length - antes;
+    };
+    expect([mandar(), mandar()]).toEqual([7, 0]);
+    esquecerMandados(u as unknown as Parameters<typeof esquecerMandados>[0]);
+    expect(mandar()).toBe(7);
   });
 });
 
@@ -119,23 +135,21 @@ describe('DS23: a montagem em pedaços', () => {
     expect(deUmaVez((function* (): AosPoucos<string> { yield; yield; return 'fim'; })())).toBe('fim');
   });
 
-  it('o terreno em pedaços é o inteiro, com e sem os blocos da montanha, e cada pedaço é uma fileira', () => {
+  it.each([42, 7])('o terreno em pedaços é o inteiro, com e sem os blocos da montanha, e cada pedaço é uma fileira (semente %i)', (semente) => {
     let comBlocos = 0;
-    for (const semente of [42, 7]) {
-      const m = primeiraMontanha(semente), cx = Math.floor((m.x + 60) / 16), cz = Math.floor(m.z / 16);
-      for (const [x, z] of [[cx, cz], [9, -5]]) {
-        const inteiro = geometriaTerrenoRelevo(gerarChunkRelevo(x, z, semente)), c = gerarChunkRelevo(x, z, semente), { valor, vezes } = aosPedacos(terrenoAosPoucos(c));
-        expect(Object.keys(valor.attributes)).toEqual(Object.keys(inteiro.attributes));
-        for (const n of ['position', 'normal', 'pesosBioma', 'beiraAgua']) expect(valor.getAttribute(n).array).toEqual(inteiro.getAttribute(n).array);
-        expect(valor.index!.array).toEqual(inteiro.index!.array);
-        expect(vezes).toBeGreaterThan(c.campo.altura * c.campo.resolucao);
-        const normais = valor.getAttribute('normal').array;
-        if (normais !== c.normais) comBlocos++;
-        const cru = new THREE.BufferGeometry().setAttribute('position', valor.getAttribute('position'));
-        cru.computeBoundingBox();
-        cru.computeBoundingSphere();
-        expect([valor.boundingBox, valor.boundingSphere]).toEqual([cru.boundingBox, cru.boundingSphere]);
-      }
+    const m = primeiraMontanha(semente), cx = Math.floor((m.x + 60) / 16), cz = Math.floor(m.z / 16);
+    for (const [x, z] of [[cx, cz], [9, -5]]) {
+      const inteiro = geometriaTerrenoRelevo(gerarChunkRelevo(x, z, semente)), c = gerarChunkRelevo(x, z, semente), { valor, vezes } = aosPedacos(terrenoAosPoucos(c));
+      expect(Object.keys(valor.attributes)).toEqual(Object.keys(inteiro.attributes));
+      for (const n of ['position', 'normal', 'pesosBioma', 'beiraAgua']) expect(valor.getAttribute(n).array).toEqual(inteiro.getAttribute(n).array);
+      expect(valor.index!.array).toEqual(inteiro.index!.array);
+      expect(vezes).toBeGreaterThan(c.campo.altura * c.campo.resolucao);
+      const normais = valor.getAttribute('normal').array;
+      if (normais !== c.normais) comBlocos++;
+      const cru = new THREE.BufferGeometry().setAttribute('position', valor.getAttribute('position'));
+      cru.computeBoundingBox();
+      cru.computeBoundingSphere();
+      expect([valor.boundingBox, valor.boundingSphere]).toEqual([cru.boundingBox, cru.boundingSphere]);
     }
     expect(comBlocos).toBeGreaterThan(0);
   });
@@ -266,25 +280,57 @@ describe('DS23: as contas da simulação sem objeto por amostra', () => {
     expect(sim).toBeGreaterThan(100);
   });
 
-  it('a neve perene adiantada no preparo deixa a janela nova igual à feita na troca', () => {
+  it('a neve perene adiantada no preparo deixa a janela nova igual à feita na troca, com a linha parada, andando ou saltando', () => {
     const L = 24, res = superficieJson.resolucao, N = L * res * (L * res), frieza = Float32Array.from({ length: 2 * N }, (_, k) => (k < N ? 40 + ((k * 37) % 160) : 3));
-    type Aberta = { neve: Float32Array; pisoNeve: Float32Array };
+    type Aberta = { neve: Float32Array; pisoNeve: Float32Array; linhaDoAno: number };
     const aberta = (s: Superficie): Aberta => s as unknown as Aberta;
-    const criar = (x0: number): Superficie => new Superficie({ ...superficieJson, x0, z0: 0 } as unknown as SuperficieConfig, { largura: L, altura: L, celulas: Array<string>(L).fill('.'.repeat(L)), frieza });
-    const atual = criar(0), clima = { temperatura: 5, neve: 0, chuva: 0.3 } as never;
+    const criar = (x0: number): Superficie => new Superficie({ ...superficieJson, origem: { x0, z0: 0 } } as unknown as SuperficieConfig, { largura: L, altura: L, celulas: Array<string>(L).fill('.'.repeat(L)), frieza });
+    const atual = criar(0), clima = { temperatura: 5, neve: 0, chuva: 0.3 } as never, faixa = (8 * res) * (L * res);
     atual.passoEmPartes(1, clima, 0);
-    const adiantada = criar(8), naTroca = criar(8);
-    adiantada.adiantarNeve(atual);
-    expect(Math.max(...aberta(adiantada).neve)).toBeGreaterThan(0.5);
-    const antes = aberta(adiantada).pisoNeve.slice();
-    aberta(adiantada).pisoNeve.fill(0.123);
-    adiantada.copiarSobreposicaoDe(atual);
-    // Com a linha no lugar, a troca não refaz o piso.
-    expect(aberta(adiantada).pisoNeve.every((v) => v === Math.fround(0.123))).toBe(true);
-    naTroca.copiarSobreposicaoDe(atual);
-    expect(antes).toEqual(aberta(naTroca).pisoNeve);
-    expect(aberta(adiantada).neve).toEqual(aberta(naTroca).neve);
-    expect(adiantada.textura).toEqual(naTroca.textura);
+    for (const [naHora, depois] of [[90, 90], [80, 80.2], [80.2, 80], [90, 88], [82, 79], [79, 82], [52, 80], [90, 52], [NaN, 80], [80, NaN]]) {
+      const adiantada = criar(8), naTroca = criar(8);
+      aberta(atual).linhaDoAno = naHora;
+      adiantada.adiantarNeve(atual);
+      const preparada = aberta(adiantada).pisoNeve.slice();
+      aberta(atual).linhaDoAno = depois;
+      // Com a linha no lugar, a troca não refaz o piso.
+      if (naHora === depois) aberta(adiantada).pisoNeve.fill(0.123);
+      expect(adiantada.copiarSobreposicaoDe(atual)).toBe(N - faixa);
+      if (naHora === depois) {
+        expect(aberta(adiantada).pisoNeve.every((v) => v === Math.fround(0.123))).toBe(true);
+        aberta(adiantada).pisoNeve.set(preparada);
+      }
+      naTroca.copiarSobreposicaoDe(atual);
+      const caso = `${naHora} -> ${depois}`;
+      expect(aberta(adiantada).pisoNeve, caso).toEqual(aberta(naTroca).pisoNeve);
+      expect(aberta(adiantada).neve, caso).toEqual(aberta(naTroca).neve);
+      expect(adiantada.textura, caso).toEqual(naTroca.textura);
+      // A janela trocada segue a regra de sempre: a linha que anda pouco não a refaz.
+      for (const s of [adiantada, naTroca]) s.passoEmPartes(1, clima, 0);
+      expect(aberta(adiantada).neve, caso).toEqual(aberta(naTroca).neve);
+    }
+  });
+
+  it('a memória da hidrografia que volta traz as listas de bacias dela', () => {
+    const base = (x: number, z: number): number => 3 + Math.sin(x * 0.01) + Math.cos(z * 0.013), r = aleatorio(11);
+    const pontos = Array.from({ length: 30 }, () => [(r() - 0.5) * 1500, (r() - 0.5) * 1500]);
+    const agua = (lista: number[][]): unknown[] => lista.map(([x, z]) => [aguaPodeTocar(x, z, 0, 0, 42, base), aguaEm(x, z, 42, base)]);
+    const fora = trocarMemoriaHidro();
+    try {
+      const certa = pontos.map((p) => { trocarMemoriaHidro(); return agua([p])[0]; });
+      expect(certa.filter((c) => (c as unknown[])[0]).length).toBeGreaterThan(3);
+      for (let k = 1; k < pontos.length; k++) {
+        trocarMemoriaHidro();
+        agua([pontos[k]]);
+        const principal = trocarMemoriaHidro();
+        agua([pontos[k - 1]]);
+        trocarMemoriaHidro(principal);
+        // A alguns centímetros: a resposta guardada do próprio ponto não serve.
+        const [x, z] = pontos[k], perto = agua([[x + 0.03, z]]);
+        trocarMemoriaHidro();
+        expect(perto).toEqual(agua([[x + 0.03, z]]));
+      }
+    } finally { trocarMemoriaHidro(fora); }
   });
 });
 

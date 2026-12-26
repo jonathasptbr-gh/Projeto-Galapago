@@ -306,7 +306,7 @@ export function esquecerBacias(): void {
 export interface MemoriaHidro {
   caches: Map<number, Map<number, Bacia>>;
   memoAgua: typeof memoAgua;
-  vizinhanca: [number, number, Vizinha[]];
+  vizinhanca: [number, number, Vizinha[], ListasDaVizinhanca];
 }
 
 /**
@@ -320,11 +320,11 @@ export function trocarMemoriaHidro(nova?: MemoriaHidro): MemoriaHidro {
   const antes: MemoriaHidro = {
     caches,
     memoAgua,
-    vizinhanca: [vizinhancaChave, vizinhancaSemente, vizinhanca],
+    vizinhanca: [vizinhancaChave, vizinhancaSemente, vizinhanca, listasDaVizinhanca],
   };
   caches = nova?.caches ?? new Map();
   memoAgua = nova?.memoAgua ?? memoAguaVazia(0);
-  [vizinhancaChave, vizinhancaSemente, vizinhanca] = nova?.vizinhanca ?? [NaN, NaN, []];
+  [vizinhancaChave, vizinhancaSemente, vizinhanca, listasDaVizinhanca] = nova?.vizinhanca ?? [NaN, NaN, [], []];
   return antes;
 }
 
@@ -2018,12 +2018,13 @@ export function limiteDaBacia(gx: number, gz: number, semente: number): Bacia['c
 
 /** Uma bacia em volta da célula consultada: o limite dela e, só depois que alguém chega nele, ela. */
 interface Vizinha { gx: number; gz: number; limite: Bacia['caixa']; bacia: Bacia | null }
+type ListasDaVizinhanca = Array<readonly Bacia[] | undefined>;
 /** Última vizinhança 3×3 consultada (a consulta por vértice repete a célula). */
 let vizinhancaChave = NaN;
 let vizinhancaSemente = NaN;
 let vizinhanca: Vizinha[] = [];
 /** DS23: as listas já feitas desta vizinhança, pelas bacias que entram nela (um bit por célula 3×3): a consulta de um ponto não cria outra. */
-let listasDaVizinhanca: Array<readonly Bacia[] | undefined> = [];
+let listasDaVizinhanca: ListasDaVizinhanca = [];
 
 /** Põe em `vizinhanca` as 3×3 células em volta de `(cx, cz)`. */
 function porVizinhanca(cx: number, cz: number, semente: number): void {

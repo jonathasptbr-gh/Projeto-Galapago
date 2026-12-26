@@ -104,8 +104,14 @@ function trocarEnvio(u: Uniforme): void {
   u.setValue = envio[1];
 }
 
+/** Esquece o último valor mandado (o do three e o daqui): o próximo sobe de novo. */
+export function esquecerMandados(u: Uniforme): void {
+  if (u.cache) u.cache.length = 0;
+  u.mandado?.fill(NaN);
+  if (u.seq) for (const f of u.seq) esquecerMandados(f);
+}
+
 const vistos = new WeakSet<object>();
-let quantos = 0, ultimo: Programa | undefined;
 
 /**
  * Troca o envio nos programas novos. Pedir os uniformes de um programa espera ele compilar: a troca fica para
@@ -113,10 +119,8 @@ let quantos = 0, ultimo: Programa | undefined;
  */
 export function tirarLixoDosUniformes(renderer: THREE.WebGLRenderer): void {
   const programas = renderer.info.programs as unknown as Programa[] | null;
-  // Programa novo entra no fim da lista.
-  if (!programas || (programas.length === quantos && programas[quantos - 1] === ultimo)) return;
-  quantos = programas.length;
-  ultimo = programas[quantos - 1];
+  if (!programas) return;
+  // Todo quadro, a lista inteira: o programa novo pode cair em qualquer lugar dela (quem sai dá a vaga ao último).
   for (const p of programas) {
     if (vistos.has(p)) continue;
     vistos.add(p);

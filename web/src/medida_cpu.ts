@@ -10,6 +10,7 @@ import type * as THREE from 'three';
 import { cronometrarGl, esvaziarGl, semChamadas, type ChamadasGl, type PassouNoVazio } from './gl_medido';
 import type { Pipeline } from './render';
 import { ETAPAS_DO_DESENHO, lerRegimes, r2, resumirRegime, type LeituraCpu, type RegimeCpu, type RegimesCpu } from './sim/potencial';
+import { esquecerMandados } from './uniformes_sem_lixo';
 import { categoriaDe } from './visibilidade';
 
 const [ESPELHO, MATRIZES, CORTES, PERCURSO, SOMBRA, CENA, AGUA, POS] = ETAPAS_DO_DESENHO.map((_, i) => i);
@@ -250,14 +251,7 @@ export class MedidaCpu {
   /** O three esquece o que crê já ter mandado (estado, uniforms, sombra): com o GL vazio, nada disso chegou. */
   private soltarEstado(): void {
     const r = this.ctx.pipeline.renderer;
-    type Uniforme = { cache?: unknown[]; seq?: Uniforme[] };
-    const esquecer = (us: Uniforme[]): void => {
-      for (const u of us) {
-        if (u.cache) u.cache.length = 0;
-        if (u.seq) esquecer(u.seq);
-      }
-    };
-    for (const p of r.info.programs ?? []) esquecer((p.getUniforms() as unknown as { seq: Uniforme[] }).seq);
+    for (const p of r.info.programs ?? []) esquecerMandados(p.getUniforms() as unknown as Parameters<typeof esquecerMandados>[0]);
     r.resetState();
     this.ctx.invalidarSombra();
   }
