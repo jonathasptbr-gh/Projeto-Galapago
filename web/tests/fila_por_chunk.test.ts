@@ -41,6 +41,7 @@ import {
 } from '../src/sim/mapa/preparo';
 import type { VegetacaoMapa } from '../src/sim/mapa/vegetacao';
 import type { Mundo } from '../src/sim/mundo';
+import { ORCAMENTO } from '../src/sim/ritmo_quadros';
 import type { Superficie } from '../src/sim/superficie';
 import type { LoteGrama } from '../src/sim/grama_lote';
 import { selosAlcancamChunk, type EdicaoRelevo } from '../src/sim/mapa/edicao_relevo';
@@ -1001,7 +1002,8 @@ describe('fila por chunk — troca', () => {
     expect(m.coord.fatiasPendentes).toBe(0);
   });
 
-  it('DS20: no quadro da troca nenhuma obra da janela seguinte; ela recomeça no próximo', () => {
+  it.each([60, 30])('DS20: no quadro da troca nenhuma obra da janela seguinte; ela recomeça no próximo (em %i quadros)', (limite) => {
+    ORCAMENTO.vezes = 60 / limite;
     const m = prepararLeste(6);
     m.responderUltimo();
     m.cena.ordensPasso.length = m.ordem.length = 0;
@@ -1011,6 +1013,7 @@ describe('fila por chunk — troca', () => {
     expect(obra()).toBe(0);
     m.quadro(0, 0);
     expect(obra()).toBeGreaterThan(0);
+    ORCAMENTO.vezes = 1;
   });
 
   it('DS20: o chunk urgente (na folga da pegada, com os dados) sobe mesmo no quadro da troca', () => {
@@ -1129,6 +1132,43 @@ describe('fila por chunk — troca', () => {
     const primeiroW2 = ordem.findIndex(([cx]) => cx === 6);
     const ultimoW1 = ordem.map(([cx]) => cx).lastIndexOf(5);
     if (primeiroW2 >= 0 && ultimoW1 >= 0) expect(ultimoW1).toBeLessThan(primeiroW2);
+  });
+
+  it('DS45: em 30 quadros a janela seguinte não monta mais tarde que em 60', () => {
+    /** Quanto (ms) a coluna do leste leva para montar, com `base` ms de resto do jogo em cada quadro. */
+    const montagem = (limite: 60 | 30, base: number, custoJob: number): { ms: number; perdidos: number } => {
+      const m = montar({ pos: [50, 40] }), tela = 1000 / 60;
+      m.cena.jobsPorChunk = 24;
+      m.cena.custoJob = custoJob;
+      m.cena.montarTodos(m.gerente.origem);
+      m.quadro(8, 0);
+      for (let i = 0; i < 4; i++) m.responderUltimo();
+      const t0 = m.relogio.t;
+      ORCAMENTO.abrir(false, 0);
+      let perdidos = 0, trabalho = base, intervalo = 1000 / limite;
+      while (!COLUNA_LESTE.every((c) => m.cena.chunkMontado(...(c.split(',').map(Number) as [number, number])))) {
+        const t = m.relogio.t;
+        if (t - t0 > 20_000) throw new Error('não montou');
+        ORCAMENTO.fechar(trabalho);
+        ORCAMENTO.abrir(limite === 30, intervalo);
+        m.quadro(0, 0);
+        trabalho = base + m.relogio.t - t;
+        intervalo = Math.max(1000 / limite, Math.ceil(trabalho / tela) * tela);
+        if (intervalo > 34) perdidos++;
+        m.relogio.t = t + intervalo;
+      }
+      return { ms: m.relogio.t - t0, perdidos };
+    };
+    try {
+      for (const base of [3, 8, 14, 25]) for (const custo of [0.7, 1, 2.3, 7, 9, 12.6, 13, 13.4, 14, 18]) {
+        const nome = `${base} ms, job de ${custo}`, em30 = montagem(30, base, custo);
+        expect(em30.ms, nome).toBeLessThanOrEqual(montagem(60, base, custo).ms + 1000 / 30);
+        // O job pesado que chega num quadro leve não derruba o ritmo: a segunda volta só vem se couber.
+        if (base + custo <= 30) expect(em30.perdidos, nome).toBe(0);
+      }
+    } finally {
+      Object.assign(ORCAMENTO, { vezes: 1, anteriorMs: 0, restoMs: 0, voltasMs: 0 });
+    }
   });
 
   it('protege os chunks de W1 e W2 do despejo da cena', () => {

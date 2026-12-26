@@ -60,9 +60,12 @@ export const naEscalaDaPagina = (tempos: readonly number[], agoraNoWorker: numbe
 /** A taxa da tela que o maior ritmo visto deixa supor (a tela pode ir além); `null`: nada medido. */
 export function taxaDaTela(medidas: readonly MedidaDoTeto[]): number | null {
   const maior = Math.max(0, ...medidas.map((m) => m.ritmo ?? 0));
-  if (!maior) return null;
-  const perto = TAXAS.reduce((a, b) => (Math.abs(b - maior) < Math.abs(a - maior) ? b : a));
-  return Math.abs(perto - maior) / perto < 0.07 ? perto : Math.round(maior);
+  return maior ? taxaComum(maior) : null;
+}
+/** A taxa comum de tela mais perto de `hz`; longe de todas, ele mesmo, inteiro. */
+export function taxaComum(hz: number): number {
+  const perto = TAXAS.reduce((a, b) => (Math.abs(b - hz) < Math.abs(a - hz) ? b : a));
+  return Math.abs(perto - hz) / perto < 0.07 ? perto : Math.round(hz);
 }
 
 export interface RespostaDoTeto { titulo: string; destaque?: string; linhas: string[] }

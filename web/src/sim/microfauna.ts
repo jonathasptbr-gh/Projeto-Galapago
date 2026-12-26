@@ -33,6 +33,7 @@ import {
 } from './abalo';
 import { MOLHADO, desenhoDaAgua } from './agua_editada';
 import { aguaVizinha, alcancada, cortaACaminho, disparar, escolherFuga, mapaDeFuga, mapearFuga, rotaPelaAgua, temperamentoDoPeixe, trechoMolhado, type DefsFuga, type Esconderijo, type MapaDeFuga, type PedraNaAgua } from './fuga_peixe';
+import { ORCAMENTO } from './ritmo_quadros';
 import { PresencaClima, abrigadoNoClima, limiarDoBicho, type Condicoes } from './clima_fauna';
 
 export type EspecieMicro = 'insetos' | 'cigarra' | 'rato' | 'passaro' | 'sapo' | 'peixe';
@@ -873,12 +874,12 @@ export class Microfauna {
     this.ela.z = j.z;
     this.alcanceAlto = j.alcanceAlto ?? Infinity;
     this.chaoDela = m.altura?.(j.x, j.z) ?? 0;
-    this.leiturasQueSobram = this.defs.populacao.leituras_por_quadro ?? Infinity;
+    this.leiturasQueSobram = (this.defs.populacao.leituras_por_quadro ?? Infinity) * ORCAMENTO.vezes;
     if ((this.refazS -= dt) <= 0 && !extra.adiar && entornoPronto(m, j, this.defs.populacao.raio_m + VISTA_LARGA.aMais)) {
       // B51c, B56: no máximo `celulas_por_quadro` células novas e `leituras_por_quadro` leituras do mundo
       // por quadro; faltando, o resto no quadro seguinte.
       const P = this.defs.populacao;
-      const completo = this.refazer(j.x, j.z, m, ctx, P.celulas_por_quadro ?? Infinity, P.leituras_por_quadro ?? Infinity);
+      const completo = this.refazer(j.x, j.z, m, ctx, (P.celulas_por_quadro ?? Infinity) * ORCAMENTO.vezes, this.leiturasQueSobram);
       this.refazS = completo ? this.defs.populacao.refaz_s : 0;
       this.anelLido = completo;
     }
@@ -1324,7 +1325,7 @@ export class Microfauna {
 
   /** R25: lê do mapa o que cabe neste quadro; `true` com ele inteiro lido. */
   private lerFugaAosPoucos(f: FugaLida): boolean {
-    const agora = Math.min(LEITURAS_DA_FUGA, this.leiturasQueSobram);
+    const agora = Math.min(LEITURAS_DA_FUGA * ORCAMENTO.vezes, this.leiturasQueSobram);
     if (f.busca) this.leiturasQueSobram += this.lerFuga(f, agora) - agora;
     return !f.busca;
   }

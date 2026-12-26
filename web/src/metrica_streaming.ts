@@ -15,22 +15,22 @@
  *   adiante é o preparo da janela seguinte, que costuma começar logo depois.
  *
  * Cada faixa guarda quantos quadros, o maior intervalo e quantos passaram de
- * `LIMIAR_ENGASGO_MS` (um quadro perdido a 60 Hz). Pura: quem chama passa o
+ * `perdidoMs` do ritmo (um quadro perdido). Pura: quem chama passa o
  * intervalo, como na `MetricaQuadros`; o quadro da volta do segundo plano não
  * entra (`ignorarProximo`).
  */
 
+import { RITMOS, type Ritmo } from './sim/ritmo_quadros';
+
 /** Quadros medidos depois de cada troca (~0,5 s a 60 Hz). */
 export const QUADROS_POS_TROCA = 30;
-/** Intervalo acima disto conta como engasgo (perdeu ao menos um quadro a 60 Hz). */
-export const LIMIAR_ENGASGO_MS = 25;
 
 export interface FaixaQuadros {
   quadros: number;
   max_ms: number;
   /** Em qual quadro da faixa (1 = o primeiro) caiu o maior intervalo. */
   max_em: number;
-  /** Quadros acima de `LIMIAR_ENGASGO_MS`. */
+  /** Quadros perdidos (`perdidoMs` do ritmo). */
   engasgos: number;
 }
 
@@ -38,7 +38,7 @@ function faixaVazia(): FaixaQuadros {
   return { quadros: 0, max_ms: 0, max_em: 0, engasgos: 0 };
 }
 
-function somar(f: FaixaQuadros, intervaloMs: number): void {
+function somar(f: FaixaQuadros, intervaloMs: number, perdidoMs: number): void {
   f.quadros++;
   // Só o candidato a maior é arredondado (o texto do `toFixed` não nasce a cada quadro).
   if (intervaloMs > f.max_ms) {
@@ -48,10 +48,12 @@ function somar(f: FaixaQuadros, intervaloMs: number): void {
       f.max_em = f.quadros;
     }
   }
-  if (intervaloMs > LIMIAR_ENGASGO_MS) f.engasgos++;
+  if (intervaloMs > perdidoMs) f.engasgos++;
 }
 
 export class MedidorStreaming {
+  /** O do LIMITE DE QUADROS em uso. */
+  ritmo: Ritmo = RITMOS[60];
   private preparo = faixaVazia();
   /** Faixa pós-troca em andamento (é o MESMO objeto pendurado no registro). */
   private pos: FaixaQuadros | null = null;
@@ -73,10 +75,10 @@ export class MedidorStreaming {
     }
     if (!Number.isFinite(intervaloMs) || intervaloMs < 0) return;
     if (this.pos) {
-      somar(this.pos, intervaloMs);
+      somar(this.pos, intervaloMs, this.ritmo.perdidoMs);
       if (this.pos.quadros >= QUADROS_POS_TROCA) this.pos = null;
     }
-    if (preparando) somar(this.preparo, intervaloMs);
+    if (preparando) somar(this.preparo, intervaloMs, this.ritmo.perdidoMs);
   }
 
   /**

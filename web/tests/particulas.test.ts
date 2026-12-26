@@ -185,6 +185,16 @@ describe('autoqualidade das partículas — FPS real (B3)', () => {
     expect(q.escala).toBe(1);
   });
 
+  it('no LIMITE DE QUADROS de 30, segurar 30 mostra todas; abaixo dele, corta', () => {
+    const q = novo();
+    for (let i = 0; i < 20; i++) q.ajustarAuto(30, lim.espera, 30);
+    expect(q.escala).toBe(1);
+    q.ajustarAuto(17, lim.espera, 30);
+    expect(q.escala).toBe(lim.escalaBaixa);
+    q.ajustarAuto(30, lim.espera, 30);
+    expect(q.escala).toBe(1);
+  });
+
   it('entrada inválida não conta tempo nem muda a escala', () => {
     const q = novo();
     q.ajustarAuto(Number.NaN, lim.espera * 2);

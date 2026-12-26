@@ -11,6 +11,7 @@
 import { percentilOrdenado } from './estatistica';
 import { TAMANHO_CHUNK } from './mapa/campo';
 import { estaCheio, noRelogioPleno, relogioDe, type NoRelogioPleno, type Potencial } from './potencial';
+import { RITMOS, type Ritmo } from './ritmo_quadros';
 import type { PlanoVazao } from './vazao';
 
 /** Um momento do mundo: o clima, o relógio, o zoom e a água no chão. */
@@ -357,9 +358,6 @@ export class ColetasPorQuadro {
   }
 }
 
-/** Abaixo disto (ms) nenhum quadro é engasgo; onde o jogo já anda devagar, só o que passa de `FORA_DO_RITMO` vezes a mediana. */
-export const ENGASGO_MS = 25;
-const FORA_DO_RITMO = 1.6;
 /** Fora do código do jogo: a espera pela GPU, o navegador e a coleta de memória. */
 export const FORA_DO_JOGO = 'desenho na GPU e navegador';
 
@@ -380,7 +378,7 @@ export interface PerdidosDaEstacao { perdidos: number; culpado: string | null; q
 const PERDIDOS_MAX = 60;
 
 /**
- * Os quadros perdidos do jogo normal de uma estação: os que passam de `ENGASGO_MS`, também onde todos passam.
+ * Os quadros perdidos do jogo normal de uma estação: os que passam de `perdidoMs` do ritmo, também onde todos passam.
  * `detalhe` só é chamado neles.
  */
 export class Perdidos {
@@ -390,9 +388,11 @@ export class Perdidos {
   private t = 0;
   private antes = 0;
 
+  constructor(private readonly ritmo: Ritmo = RITMOS[60]) {}
+
   quadro(q: QuadroCorrida, detalhe: () => Pick<QuadroPerdido, 'fases' | 'faltam_chunks' | 'preparo'>): void {
     this.t += q.ms;
-    if (q.ms > ENGASGO_MS && ++this.n <= PERDIDOS_MAX) {
+    if (q.ms > this.ritmo.perdidoMs && ++this.n <= PERDIDOS_MAX) {
       const d = detalhe(), msg = d.fases.msg_worker ?? 0, nome = culpadoDe(q), culpado = nome === FORA_DO_JOGO && msg * 2 >= q.ms - q.trabalho_ms ? 'msg_worker' : nome;
       this.vezes.set(culpado, (this.vezes.get(culpado) ?? 0) + 1);
       this.quadros.push({ t_ms: Math.round(this.t), ...q, ms: r1(q.ms), trabalho_ms: r1(q.trabalho_ms), trabalho_antes_ms: r1(this.antes), ...d });
@@ -428,9 +428,9 @@ export interface EngasgosCorrida {
   quadros: Engasgo[];
 }
 
-/** Os engasgos da corrida por troca de janela; `trocas`: os índices dos quadros em que a janela trocou; `detalhes`: por índice, dos quadros acima de `ENGASGO_MS`. */
-export function engasgosDaCorrida(quadros: readonly QuadroCorrida[], trocas: readonly number[], detalhes: ReadonlyMap<number, DetalheDoEngasgo> = new Map()): EngasgosCorrida {
-  const ordem = quadros.map((q) => q.ms).sort((a, b) => a - b), limiar = Math.max(ENGASGO_MS, FORA_DO_RITMO * (percentilOrdenado(ordem, 50) || 0));
+/** Os engasgos da corrida por troca de janela; `trocas`: os índices dos quadros em que a janela trocou; `detalhes`: por índice, dos quadros perdidos. */
+export function engasgosDaCorrida(quadros: readonly QuadroCorrida[], trocas: readonly number[], detalhes: ReadonlyMap<number, DetalheDoEngasgo> = new Map(), ritmo: Ritmo = RITMOS[60]): EngasgosCorrida {
+  const ordem = quadros.map((q) => q.ms).sort((a, b) => a - b), limiar = Math.max(ritmo.perdidoMs, ritmo.foraDoRitmo * (percentilOrdenado(ordem, 50) || 0));
   const por = trocas.map(() => 0), nomes = new Map<string, { nome: string; engasgos: number; pior_ms: number }>();
   const lista: Engasgo[] = [];
   let engasgos = 0, t = 0, daTroca: number | null = null, k = 0;

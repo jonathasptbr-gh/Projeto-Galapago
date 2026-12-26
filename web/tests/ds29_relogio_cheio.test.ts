@@ -5,6 +5,7 @@ import { CargaFixa } from '../src/carga_gpu';
 import { MapaTestes, pontasCheias, type ContextoMapa, type ResultadoMapa } from '../src/mapa_testes_view';
 import { linhasDoResultado } from '../src/resultado_mapa_testes';
 import { FORA_DO_JOGO, Perdidos, RAJADAS_GPU, RAJADAS_GPU_MAX, noRelogio, type ConfigMapaTestes } from '../src/sim/mapa_testes';
+import { RITMOS } from '../src/sim/ritmo_quadros';
 import { AquecedorGpu, RAJADA, RELOGIO_CHEIO, custoDaRajada, escolherRajadas, potencialDe, type RajadaComCarga } from '../src/sim/potencial';
 
 /** O quadro da estação e um desenho da carga fixa no relógio pleno (ms). */
@@ -72,7 +73,7 @@ async function rodar(a: Aparelho, travas: number[] = [], aCadaQuadro: (m: MapaTe
     cargaCpu: { preparar: () => { preparos.push(mapa!.passoAtual); }, amostra: () => { usos.push({ metodo: 'cpu', i: mapa!.passoAtual, passo: mapa!.roteiro[mapa!.passoAtual].tipo, medindo: dentro().fase?.fase === 'medir', amostrando: dentro().amostras !== null, marcando }); return 2.004; } },
     sombraInteira: () => {}, sombra: () => ({ passes: 0, refeitas: 0 }), amostrarGpu: (liga: boolean) => { amostra.ligada = liga; return amostra; },
     testeGpu: { carga, ativo: false, exigirPainel: true, iniciar: () => { inicioDoTeste.push(a.relogio); }, paraRegistro: () => ({}), interromper: () => {} },
-    dadosRegistro: () => ({}), registro: () => ({}), ...com.ctx,
+    ritmo: () => RITMOS[60], telaHz: () => null, dadosRegistro: () => ({}), registro: () => ({}), ...com.ctx,
   } as unknown as ContextoMapa;
   mapa = new MapaTestes(ctx, 'completo', com.cfg ?? cfg);
   let fim: ResultadoMapa | null = null;
@@ -171,6 +172,21 @@ describe('DS29: a GPU se mede no relógio cheio', () => {
     expect(r.medidas[0].potencial!.gpu_ms).toBeNull();
   });
 
+  it('DS45: em 30, o LIMITE DE QUADROS vale no jogo normal e sai da frente da rajada e do TESTE DE GPU', async () => {
+    const livre = new Map<string, Set<boolean>>();
+    const { r } = await rodar(new Aparelho(), [], (m) => {
+      const d = m as unknown as { fase: { fase: string } | null; amostras: unknown[] | null }, tipo = m.roteiro[m.passoAtual]?.tipo;
+      const onde = tipo === 'gpu' ? 'gpu' : d.amostras ? 'rajada' : d.fase?.fase ?? 'chegando';
+      livre.set(onde, (livre.get(onde) ?? new Set()).add(m.semLimite));
+    }, { ctx: { ritmo: () => RITMOS[30], telaHz: () => 120 } });
+    expect([...livre.get('medir')!, ...livre.get('chegando')!, ...livre.get('rajada')!]).toEqual([false, false, true]);
+    // Aquecendo a cena do TESTE DE GPU, com limite; medindo, sem.
+    expect(livre.get('gpu')).toEqual(new Set([false, true]));
+    expect(r.energia).toMatchObject({ tela_hz: 120 });
+    // 4 ms de CPU e 9 de GPU no quadro de 33,3.
+    expect(r.medidas[0].potencial!.folga_pct).toBeCloseTo(100 * (1 - 30 / r.medidas[0].potencial!.fps), 0);
+  });
+
   it('TESTE DE GPU parado no meio: sem a ponta do fim não se acusa relógio baixo', () => {
     expect([[8, 8], [8, null], [16, null], [8, 16], [null, null]].map(([inicio, fim]) => pontasCheias({ inicio, fim }, 8))).toEqual([true, null, false, false, null]);
     expect([pontasCheias(undefined, 8), pontasCheias({ inicio: 8, fim: 8 }, null)]).toEqual([null, null]);
@@ -266,7 +282,7 @@ describe('DS36: a corrida diz o que cada engasgo fez', () => {
   /** O que veio logo depois de as etapas do desenho se ligarem na corrida. */
   const depoisDaCorrida = (marcas: string[]): string => marcas[marcas.indexOf('ligar:corrida') + 1];
   /** A corrida com uma troca de janela no quadro `troca` e um intervalo longo antes do quadro `longo`; `cancela`: o quadro em que o mapa para; `parada`: o quadro que uma mensagem do Worker de 44 ms atrasa. */
-  async function correr(troca: number, longo: number, cancela = Infinity, parada = Infinity) {
+  async function correr(troca: number, longo: number, cancela = Infinity, parada = Infinity, ritmo: 60 | 30 = 60) {
     const a = new Aparelho();
     let k = -1, vigias = 0, soltas = 0, zeros = 0, detalhados = 0;
     const cargas: { soltas: number; k: number }[] = [];
@@ -277,6 +293,7 @@ describe('DS36: a corrida diz o que cada engasgo fez', () => {
       cfg: so,
       atrasar: () => { if (k === parada) a.passar(45); },
       ctx: {
+        ritmo: () => RITMOS[ritmo],
         mensagem: () => (k === parada ? 44 : 0),
         correr: () => { k = 0; }, pular: () => {}, janela: () => (k >= troca ? '1,0' : '0,0'), posicao: () => ({ x: 0, z: 0 }),
         envios: () => (detalhados++, { programas: k, envios: 7, kb: 3, buffers: 2, texturas: 1 }),
@@ -306,6 +323,18 @@ describe('DS36: a corrida diz o que cada engasgo fez', () => {
     expect(cargas.filter((x) => x.k >= 40).map((x) => x.soltas)[0]).toBe(1);
     // As etapas do desenho também: o passo seguinte começa sem elas.
     expect(depoisDaCorrida(marcas)).toBe('zerar');
+  });
+
+  it('DS45: em 30, a corrida se julga pelo ritmo: o limiar do engasgo e a folga', async () => {
+    const [a, b] = [await correr(10, 14), await correr(10, 14, Infinity, Infinity, 30)].map(({ c }) => c as unknown as { limiar_ms: number; potencial: { fps: number; folga_pct: number } });
+    expect([a.limiar_ms, b.limiar_ms]).toEqual([26.7, RITMOS[30].perdidoMs]);
+    expect(b.potencial.folga_pct).toBeCloseTo(100 * (1 - 30 / b.potencial.fps), 0);
+  });
+
+  it('DS45: o quadro de 30 ms é perdido em 60 e não em 30', async () => {
+    const perdidos = async (ritmo: 60 | 30): Promise<number> => (await rodar(new Aparelho(), [50, 90], () => {}, { ctx: { ritmo: () => RITMOS[ritmo] } })).r.medidas[0].perdidos!.perdidos;
+    expect(await perdidos(60)).toBeGreaterThan(0);
+    expect(await perdidos(30)).toBe(0);
   });
 
   it('as coletas de antes da corrida não contam no primeiro quadro dela', async () => {

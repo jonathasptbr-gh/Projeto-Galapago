@@ -13,6 +13,7 @@
 
 import { ganhoPorDistancia, mixAmbiente, type DefsAmbiente, type Distancia, type EntradaAmbiente } from './som';
 import { clamp01, smoothstep } from './rng';
+import { ORCAMENTO } from './ritmo_quadros';
 import { corredeira, velocidadeCorrenteza } from './agua_fluidez';
 import { VozesDosBichos, type BichoQueSoa, type DefsBichos, type DefVoz, type TipoVoz } from './som_bichos';
 import type { AguaFixa } from './mapa/hidrografia';
@@ -102,7 +103,7 @@ export class EscutaDoRio {
 
   /** `em` devolve `undefined` onde não há água ou o mapa ainda não chegou: não se guarda, para o teleporte não ficar mudo. */
   passo(x: number, z: number, em: AguaEm): void {
-    const { raio, por_quadro, leituras } = this.d.escuta;
+    const { raio } = this.d.escuta, por_quadro = this.d.escuta.por_quadro * ORCAMENTO.vezes, leituras = this.d.escuta.leituras * ORCAMENTO.vezes;
     if (this.k === 0) {
       this.x = x;
       this.z = z;

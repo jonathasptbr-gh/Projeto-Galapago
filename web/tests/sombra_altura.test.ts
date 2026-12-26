@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { alturaProcedural } from '../src/sim/mapa/relevo';
+import { ORCAMENTO } from '../src/sim/ritmo_quadros';
 import { CELULA_ALTURA, GradeDoChao, adiantarMedida, alturaDaMalha, comecarAlturas, quedaAteOChao, quedaDaCaixa } from '../src/sombra_altura';
 
 /** Um chão de `n × n` u a cada 1 u, com o canto em (x0, z0). */
@@ -179,6 +180,11 @@ describe('quanto a sombra cai (DO1)', () => {
     expect(h[1]).toBe(99);
     comecarAlturas();
     expect(alturaDaMalha(largas[1], g, d, 99)).toBeLessThan(10);
+    // No limite de 30 quadros o orçamento é o de dois.
+    ORCAMENTO.vezes = 2;
+    comecarAlturas();
+    ORCAMENTO.vezes = 1;
+    expect([0, 1].map(() => alturaDaMalha(chaoDe(-16, -16, 60, () => 1), g, d, 99) < 10)).toEqual([true, true]);
   });
 
   it('a altura não depende da ordem dos vértices nem de como a posição está guardada (DS37)', () => {

@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
-  LIMIAR_ENGASGO_MS,
   MedidorStreaming,
   QUADROS_POS_TROCA,
 } from '../src/metrica_streaming';
+import { RITMOS } from '../src/sim/ritmo_quadros';
 
 describe('MedidorStreaming', () => {
   it('soma o preparo até a troca e o pendura no registro', () => {
@@ -44,7 +44,7 @@ describe('MedidorStreaming', () => {
     m.quadro(29000, false);
     m.quadro(Number.NaN, false);
     m.quadro(-1, false);
-    m.quadro(LIMIAR_ENGASGO_MS, false); // no limiar não é engasgo
-    expect(reg.pos).toEqual({ quadros: 1, max_ms: LIMIAR_ENGASGO_MS, max_em: 1, engasgos: 0 });
+    m.quadro(RITMOS[60].perdidoMs, false); // no limiar não é engasgo
+    expect(reg.pos).toEqual({ quadros: 1, max_ms: RITMOS[60].perdidoMs, max_em: 1, engasgos: 0 });
   });
 });
