@@ -7,7 +7,7 @@ Lista única do que fazer, só com o vivo; é a tela do operador. O método est�
 - **Prioridade (operador, 24/12):** **só desempenho**, com exclusividade: a fila OT, até 6 sessões ao mesmo tempo se preciso. Os biomas e a ambientação já satisfazem: ali, só ajuste pontual. Refazer o espelho de plantas custa 10 a 19% de um quadro.
 - **Primeira linha de chegada (operador, 25/12):** 60 de FPS potencial em todos os lugares do MAPA DE TESTES; depois a meta de folga, 90 e 75. **Objetivo final:** 60 reais o tempo todo, sem travada, e uns 100 de potencial em todos os lugares.
 - **Medido:** no MAPA, 60 reais nos 13 lugares, 1 quadro perdido (outono). **Possível:** outono 70 e 66, mata 74, lago 76, vagalumes e pedras 77, ravina 81, alto 82, incêndio 88, neve 89, encosta 91, margem 95, urze 99, campo 102. **FPS real, em rodada anterior:** outono 84, alto 99, campo 158.
-- **Em andamento:** [água brava](conceito/montanha.md#água-brava-r48) (R48), etapa 3. **Espera o operador medir,** no MAPA DE TESTES: os engasgos da corrida (DS37; eram 9, do JavaScript na troca de janela), a CPU do espelho (etapa `espelho`) e a sombra das copas (DS38, etapa `sombra-copas`; era ~26% de um quadro que a refaz).
+- **Espera o operador medir,** no MAPA DE TESTES: os engasgos da corrida (DS37; eram 9, do JavaScript na troca de janela), a CPU do espelho (etapa `espelho`) e a sombra das copas (DS38, etapa `sombra-copas`; era ~26% de um quadro que a refaz).
 - **Espelho de plantas, medido:** GPU 5 a 15% mais leve em 4 lugares, igual nas pedras, algo mais pesada no outono (1,51 a 1,56 cargas; eram 1,36 a 1,50); CPU ~0,5 ms a mais na água. **A observar:** CPU da `cena` (outono 3,2 a 3,5 ms; campo 2,9).
 - **Depois do desempenho:** nascentes da montanha (R47, por imagens, em etapas), escalada (ES1), B99 com LC5b, R46 e FC1. **E então, nesta ordem (operador):** barrancos com volume (RT8b), LC6, LC7, LC9 e LC12, LC17, LC13 a LC16, AC11b e AC9b.
 - **Varredura de prova**, uma vez, por volta de 2027-01-22, até US$ 50: as áreas que mais mudaram, revisadas por inteiro, com quem tente derrubar cada achado. Limpo: bem menos que 3 achados por mil linhas e nenhum tipo que o gate barra. Erro repetido: trocar a regra que falhou, não somar outra.
@@ -37,6 +37,7 @@ Os relatados pelo operador e os defeitos que as sessões acham; cada um sai da t
 | B110 | alguns tufos de grama nascem sob a crista da ondulação da margem: até 5 cm nas sementes 6, 11 e 14 e 10 cm na 262301052 (26 tufos num trecho; já era assim antes do B107) | flora | aberto, sem pressa |
 | B111 | o e2e `mapa_testes_cpu.spec.mjs` às vezes acha 11 bytes diferentes no passo do erro no meio do desenho: 0 em 47 páginas numa sessão, 4 em 7 e 2 em 6 noutras; causa não provada, suspeita: B112. Os ~3000 bytes: consertado | testes | aberto |
 | B112 | erro no meio do desenho deixa o three na lista 1: `criarOrdemOpacos` só prepara a 0; o reflexo do animal e a névoa da queda a leem congelada (lido, sem teste). Conserto: envolver `renderLists.get` para achar a lista em uso | desenho, água | aberto |
+| B113 | marca na boca da queda em coluna, na emenda da soleira com a folha: fresta escura (semente 99, em (87, -775)) e lasca branca (semente 2, em (-888, -178)) | água | aberto, sem data |
 
 ## Esqueleto — o jogo em versão crua (Agora)
 

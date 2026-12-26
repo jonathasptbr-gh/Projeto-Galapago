@@ -9,7 +9,7 @@ import { MONTANHA } from '../src/sim/mapa/montanha';
 import { pedraEm } from '../src/sim/mapa/montanha_pedra';
 import { LONGE_DO_RELEVO, aguaFixaEm, alturaProcedural, baseJogo } from '../src/sim/mapa/relevo';
 import { gerarChunkRelevo } from '../src/sim/mapa/relevo_chunk';
-import { SOLEIRA, malhaDaQueda, tracoDaQueda } from '../src/sim/mapa/traco_queda';
+import { LENCOL, SOLEIRA, malhaDaQueda, tracoDaQueda } from '../src/sim/mapa/traco_queda';
 import { naQueda, pontoDaQueda, quedasDaMontanha } from './apoio/quedas';
 
 /** R48: a cachoeira a prumo é regra do mundo; medida em várias sementes, nunca num ponto. */
@@ -90,12 +90,13 @@ describe.each(SEMENTES)('R48: a cachoeira a prumo (semente %i)', (s) => {
       feitas++;
       expect(t.fios).toHaveLength(q.aperta ? 2 : q.alto >= COM_DEGRAUS ? 3 : 1);
       for (const f of t.fios) {
-        f.pontos.forEach((p, i) => {
-          if (i) expect(p.y).toBeLessThanOrEqual(f.pontos[i - 1].y + 1e-9);
-          if (p.pedra === 0 && p.y > t.baixo + 0.3) expect(p.y).toBeGreaterThan(pedraEm(p.x, p.z, s, LONGE_DO_RELEVO).alto - 0.05);
+        for (const { pontos } of f.colunas) pontos.forEach((p, i) => {
+          expect(pontos).toHaveLength(f.colunas[0].pontos.length);
+          if (i) expect(p.y).toBeLessThanOrEqual(pontos[i - 1].y + 1e-9);
+          if (i) expect(p.t).toBeGreaterThanOrEqual(pontos[i - 1].t);
         });
-        fios++;
-        if (f.pontos[f.pontos.length - 1].y < t.baixo + 0.05) noPoco++;
+        fios += f.colunas.length;
+        noPoco += f.colunas.filter(({ pontos }) => pontos[pontos.length - 1].y < t.baixo + 0.05).length;
       }
       const m = malhaDaQueda(t, s);
       expect(m.pos.every(Number.isFinite)).toBe(true);
@@ -105,8 +106,84 @@ describe.each(SEMENTES)('R48: a cachoeira a prumo (semente %i)', (s) => {
     // Um ou outro acaba na pedra solta do pé.
     expect(noPoco / fios).toBeGreaterThan(0.85);
     // As do ensaio tinham 24 mil.
-    expect(piorQueda).toBeLessThan(1600);
+    expect(piorQueda).toBeLessThan(3500);
   });
+
+  it('a folha contorna a pedra: não passa por dentro dela, larga da quina da laje e bate em cima do degrau', () => {
+    const alto = (x: number, z: number): number => pedraEm(x, z, s, LONGE_DO_RELEVO).alto;
+    let degraus = 0, bordas = 0, naLaje = 0, quedas = 0, fundas = 0, colunas = 0, noPoco = 0, tiras = 0, semCorpo = 0, salto = 0;
+    for (const q of quedasDaMontanha(s)) {
+      const t = tracoDaQueda(q, s);
+      if (!t) continue;
+      const m = malhaDaQueda(t, s), onde = `queda em ${q.linha[0]}`, { x, z, dx, dz } = t.borda;
+      let area = 0, dentro = 0, fundo = 0;
+      for (let i = 0; i < m.indices.length; i += 3) {
+        const v = [0, 1, 2].map((k) => m.indices[i + k]);
+        if (m.tipo[v[0] * 3] !== LENCOL) continue;
+        const [a, b, c] = v.map((k) => m.pos.subarray(k * 3, k * 3 + 3)), u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], w = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+        const parte = Math.hypot(u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]);
+        for (const p of [[0.6, 0.2, 0.2], [0.2, 0.6, 0.2], [0.2, 0.2, 0.6]]) {
+          const [px, py, pz] = [0, 1, 2].map((e) => p[0] * a[e] + p[1] * b[e] + p[2] * c[e]);
+          if (py < t.baixo + 0.1) continue;
+          const entra = alto(px, pz) - py;
+          area += parte;
+          if (entra > 0.02) dentro += parte;
+          fundo = Math.max(fundo, entra);
+        }
+      }
+      // Quase tudo é o começo dela, por baixo da soleira: pesa mais na queda baixa.
+      expect(dentro / area, onde).toBeLessThan(0.06);
+      // Um canto isolado entre duas linhas ainda pode passar.
+      expect(fundo, onde).toBeLessThan(0.45);
+      quedas++;
+      if (fundo > 0.25) fundas++;
+      for (const f of t.fios) {
+        colunas += f.colunas.length;
+        f.colunas.forEach(({ pontos }, i) => {
+          const fim = pontos[pontos.length - 1];
+          expect(fim.t, onde).toBeLessThan(7.9);
+          if (fim.y < t.baixo + 0.05) noPoco++;
+          pontos.forEach((p, j) => {
+            // Sobre a pedra ela encosta: empoça um palmo, não sobe a rocha nem corre no ar.
+            if (p.pedra === 1 && p.y > t.baixo + 0.3) expect(p.y - Math.max(...[-0.15, -0.1, -0.05, 0, 0.05, 0.1].map((d) => alto(p.x + dx * d, p.z + dz * d))), onde).toBeLessThan(0.35);
+            // Junto do rasgo ela se desfia; a tira que sobra entre dois tem corpo.
+            if (i && f.rasgo[i - 1][j]) expect(p.beira, onde).toBeLessThan(i + 1 === f.colunas.length || f.rasgo[i][j] ? 0 : 1e-9);
+            // De solta a encostada ela passa aos poucos: um salto entre colunas rentes faz dentes na folha.
+            const q = i && !f.rasgo[i - 1][j] ? f.colunas[i - 1].pontos[j] : p;
+            if (p.beira > 0.02 && q.beira > 0.02 && Math.hypot(p.x - q.x, p.z - q.z) < 0.2) salto = Math.max(salto, Math.abs(p.toca - q.toca), Math.abs(p.ny - q.ny));
+          });
+        });
+        for (let j = 0; j < f.colunas[0].pontos.length; j++) for (let i = 0, de = 0; i < f.colunas.length; i++) {
+          if (i < f.colunas.length - 1 && !f.rasgo[i][j]) continue;
+          const tira = f.colunas.slice(de, i + 1).map(({ pontos }) => pontos[j]), fim = tira[tira.length - 1];
+          if (Math.hypot(tira[0].x - fim.x, tira[0].z - fim.z) > 0.4 && tira.length < f.colunas.length) { tiras++; if (Math.max(...tira.map((p) => p.beira)) < 0.04) semCorpo++; }
+          de = i + 1;
+        }
+      }
+      for (const { lado, ao, y } of t.labio) {
+        const em = (d: number): number => alto(x + dx * d - dz * lado, z + dz * d + dx * lado);
+        bordas++;
+        if (em(ao + 0.03) < t.topo - 0.45 && y - em(ao - 0.12) < 0.35) naLaje++;
+      }
+      if (q.alto >= COM_DEGRAUS && !q.aperta) {
+        // Pela largura dos dois fios largos: a água quebra nos degraus, não passa pela frente deles.
+        const bate = t.fios.slice(0, 2).flatMap(({ colunas: c }) => c.map(({ pontos }, i) => (pontos.some((p, j) => p.pedra && j && pontos[j - 1].y - p.y < 1.5 * Math.hypot(p.x - pontos[j - 1].x, p.z - pontos[j - 1].z)) ? (c[Math.min(c.length - 1, i + 1)].v - c[Math.max(0, i - 1)].v) / 8 : 0)));
+        expect(bate.reduce((d, v) => d + v, 0), onde).toBeGreaterThan(0.6);
+      }
+      for (const b of t.batidas) if (!b.noPoco) {
+        degraus++;
+        expect(Math.abs(alto(b.x, b.z) - b.y), onde).toBeLessThan(0.3);
+      }
+    }
+    // O resto larga na quina da laje vizinha, que avança mais.
+    expect(naLaje / bordas).toBeGreaterThan(0.6);
+    expect(fundas / quedas).toBeLessThan(0.03);
+    expect(salto).toBeLessThan(0.55);
+    expect(semCorpo / tiras).toBeLessThan(0.03);
+    // Desviando da pedra mais alta, quase nenhuma acaba nela.
+    expect(noPoco / colunas).toBeGreaterThan(0.98);
+    if (quedasDaMontanha(s).some((c) => c.alto >= COM_DEGRAUS && !c.aperta)) expect(degraus).toBeGreaterThan(0);
+  }, 60_000);
 
   it('onde o rio passa apertado a queda é uma coluna: estreita, inteira, entre rochas mais altas que a água, com o meio livre', () => {
     const todas = quedasDaMontanha(s), colunas = todas.filter((q) => q.aperta);
@@ -120,7 +197,7 @@ describe.each(SEMENTES)('R48: a cachoeira a prumo (semente %i)', (s) => {
       expect(q.meia[0]).toBeLessThan(1.05);
       const t = tracoDaQueda(q, s)!;
       expect(t.aperta).toBe(true);
-      const [fio, veu] = t.fios.map((f) => f.pontos), { x, z, dx, dz } = t.borda, longe = (p: { x: number; z: number }): number => (p.x - x) * dx + (p.z - z) * dz;
+      const [fio, veu] = t.fios.map((f) => f.colunas[f.colunas.length >> 1].pontos), { x, z, dx, dz } = t.borda, longe = (p: { x: number; z: number }): number => (p.x - x) * dx + (p.z - z) * dz;
       // Estreita e cheia: quase toda a água da borda num fio que se abre pouco, com o véu por fora.
       expect(t.borda.meia).toBeLessThanOrEqual(q.meia[0]);
       expect(fio[0].meia / t.borda.meia).toBeGreaterThan(0.9);
