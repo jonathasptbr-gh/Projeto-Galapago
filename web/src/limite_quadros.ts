@@ -7,6 +7,7 @@ type Botao = Pick<HTMLElement, 'textContent' | 'addEventListener'>;
 
 export class LimiteDeQuadros {
   private fps: LimiteQuadros;
+  private ignorado = false;
 
   constructor(private readonly botao: Botao, guardado: string | null, gravar: (valor: string) => void, aoTrocar: () => void) {
     this.fps = guardado === '30' ? 30 : 60;
@@ -23,8 +24,14 @@ export class LimiteDeQuadros {
     return RITMOS[this.fps];
   }
 
-  /** O FPS REAL SEM LIMITE roda inteiro em 60, e a escolha guardada fica. */
+  /** O limite que vale; `null`: nenhum. */
+  get limite(): LimiteQuadros | null {
+    return this.ignorado ? null : this.fps;
+  }
+
+  /** O FPS REAL SEM LIMITE roda inteiro sem limite, julgado por 60, e a escolha guardada fica. */
   ignorar(): void {
+    this.ignorado = true;
     this.fps = 60;
     this.pintar();
   }

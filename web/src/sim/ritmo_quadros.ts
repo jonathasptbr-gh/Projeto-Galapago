@@ -1,10 +1,13 @@
 /**
- * LIMITE DE QUADROS (60 ou 30). Em 60 o jogo roda em todo quadro da tela, sem conta nenhuma. Em 30 o laço só
- * trabalha de tantos em tantos quadros da tela, sempre o mesmo número, para o intervalo ser firme.
+ * LIMITE DE QUADROS (60 ou 30): o laço só trabalha de tantos em tantos quadros da tela, sempre o mesmo número, para o
+ * intervalo ser firme. Em 30, o menor que não passa de 30 por segundo; em 60, o maior que não cai abaixo de 60: numa
+ * tela de 60 ou 90 Hz o jogo roda em todos, e numa de 120 ou 144, em um a cada dois.
  *
  * A conta parte do último quadro que rodou, não de uma grade de 33,3 ms: numa tela de 59,94 Hz a grade escorrega
  * e de tempos em tempos solta um quadro a 16 ms.
  */
+import { taxaComum } from './teto_tela';
+
 export type LimiteQuadros = 60 | 30;
 
 /** O que cada ritmo chama de quadro perdido, engasgo e tela segura. */
@@ -31,6 +34,8 @@ export const RITMOS: Readonly<Record<LimiteQuadros, Ritmo>> = {
 const PERIODO_MS = 1000 / 30;
 /** A tela mais lenta que se supõe: com o jogo pesado todo intervalo é múltiplo do dela, e o menor visto engana. */
 const TELA_LENTA_MS = 1000 / 60;
+/** Abaixo disto (ms) a tela passa de 60 Hz. */
+const TELA_RAPIDA_MS = 15;
 /** Intervalos da tela guardados, e com quantos já se acredita neles. */
 const GUARDA = 32, BASTAM = 8;
 /** Intervalo maior que isto (ms) é parada, não quadro da tela. */
@@ -38,6 +43,11 @@ const PARADA_MS = 100;
 
 /** Quantos quadros da tela cabem no período, sem passar de 30 por segundo; a folga absorve o erro da medida. */
 const quadrosDaTela = (telaMs: number): number => Math.ceil(PERIODO_MS / telaMs - 0.2);
+/** O mesmo no limite de 60, sem cair abaixo dele. */
+const quadrosEm60 = (telaMs: number): number => Math.max(1, Math.floor(1000 / 60 / telaMs + 0.12));
+/** O menor intervalo (ms) entre dois quadros do jogo, um a cada `n` da tela: pouco mais de meio quadro dela antes do certo. */
+const esperaDe = (n: number, telaMs: number): number => (n > 1 ? (n - 0.4) * telaMs : 0);
+type RitmoVivo = { -readonly [K in keyof Ritmo]: Ritmo[K] };
 
 /** Diz, a cada quadro da tela, se o jogo roda nele. */
 export class RitmoDeQuadros {
@@ -47,20 +57,24 @@ export class RitmoDeQuadros {
   private anterior = Number.NaN;
   private ultimo = -Infinity;
   private menorTela = Infinity;
-  /** O menor intervalo (ms) entre dois quadros do jogo: pouco mais de meio quadro da tela antes do certo. */
-  private espera = this.esperaPara(TELA_LENTA_MS);
+  private espera30 = esperaDe(quadrosDaTela(TELA_LENTA_MS), TELA_LENTA_MS);
+  private espera60 = 0;
+  /** O quadro da tela (ms) no limite de 60. */
+  private tela60 = TELA_LENTA_MS;
 
   /** O ritmo de 30 nesta tela, sempre em dia: na de 100 Hz o certo são 40 ms, e na de 120 Hz 41,7 já é um quadro perdido. */
-  readonly ritmo30: { -readonly [K in keyof Ritmo]: Ritmo[K] } = { ...RITMOS[30] };
+  readonly ritmo30: RitmoVivo = { ...RITMOS[30] };
+  /** O de 60: numa tela rápida, um quadro dela a mais já é um quadro perdido (25 ms a 120 Hz). */
+  readonly ritmo60: RitmoVivo = { ...RITMOS[60] };
 
   /** A maior taxa vista na tela (Hz); `null` antes de medir. */
   get telaHz(): number | null {
-    return this.menorTela < Infinity ? Math.round(1000 / this.menorTela) : null;
+    return this.menorTela < Infinity ? taxaComum(1000 / this.menorTela) : null;
   }
 
-  /** `agora`: o carimbo do `requestAnimationFrame`; `limita`: vale o limite de 30 neste quadro. */
-  libera(agora: number, limita: boolean): boolean {
-    if (!limita) {
+  /** `agora`: o carimbo do `requestAnimationFrame`; `limite`: o que vale neste quadro (`null`: nenhum). */
+  libera(agora: number, limite: LimiteQuadros | null): boolean {
+    if (limite === null) {
       this.anterior = this.ultimo = agora;
       return true;
     }
@@ -68,14 +82,10 @@ export class RitmoDeQuadros {
     this.anterior = agora;
     if (passou > 0 && passou <= PARADA_MS) this.vistos[this.n++ % GUARDA] = passou;
     const desde = agora - this.ultimo;
-    if (desde >= 0 && desde < this.espera) return false;
+    if (desde >= 0 && desde < (limite === 30 ? this.espera30 : this.espera60)) return false;
     this.ultimo = agora;
     this.medirTela();
     return true;
-  }
-
-  private esperaPara(telaMs: number): number {
-    return (quadrosDaTela(telaMs) - 0.4) * telaMs;
   }
 
   /** O quadro da tela pelos intervalos mais curtos: a média deles tira o tremor dos carimbos. */
@@ -95,9 +105,17 @@ export class RitmoDeQuadros {
     }
     const tela = soma / k;
     this.menorTela = Math.min(this.menorTela, tela);
-    const suposta = Math.min(tela, TELA_LENTA_MS);
-    this.espera = this.esperaPara(suposta);
-    this.ritmo30.seguraMs = FIRME * Math.max(1000 / 30, quadrosDaTela(suposta) * suposta);
+    const suposta = Math.min(tela, TELA_LENTA_MS), n30 = quadrosDaTela(suposta);
+    this.espera30 = esperaDe(n30, suposta);
+    this.ritmo30.seguraMs = FIRME * Math.max(1000 / 30, n30 * suposta);
+    // Com o quadro mais longo que o da tela, os intervalos dobram e a tela de 120 Hz parece de 60. Enquanto a conta
+    // dela não pula nenhum desses, segue valendo: senão, ao aliviar, sairiam quadros a 8 ms.
+    if (tela > 1.5 * this.tela60 && this.espera60 <= 0.9 * tela) return;
+    this.tela60 = suposta;
+    const n60 = quadrosEm60(suposta), rapida = suposta < TELA_RAPIDA_MS;
+    this.espera60 = esperaDe(n60, suposta);
+    this.ritmo60.perdidoMs = rapida ? (n60 + 0.5) * suposta : RITMOS[60].perdidoMs;
+    this.ritmo60.foraDoRitmo = rapida ? 1 + 0.6 / n60 : RITMOS[60].foraDoRitmo;
   }
 }
 

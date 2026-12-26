@@ -791,13 +791,11 @@ const limiteQuadros = new LimiteDeQuadros(document.getElementById('limiteQuadros
   });
 const ritmoDeQuadros = new RitmoDeQuadros();
 /** O ritmo com que as medições julgam o quadro. */
-const ritmoEmUso = (): Ritmo => (limiteQuadros.ritmo.fps === 30 ? ritmoDeQuadros.ritmo30 : limiteQuadros.ritmo);
+const ritmoEmUso = (): Ritmo => (limiteQuadros.ritmo.fps === 30 ? ritmoDeQuadros.ritmo30 : ritmoDeQuadros.ritmo60);
 function usarRitmo(): void {
   medidorStreaming.ritmo = desempenho.ritmoDoLimite = ritmoEmUso();
 }
 usarRitmo();
-/** O quadro em curso roda no limite de 30? */
-let limitado = false;
 const agoraMs = (): number => performance.now(), voltaDescarte = (): void => { cenaJanela?.processarDescarte(2); }, voltaRefeitos = (): void => { cenaJanela?.processarRefeitos(4); };
 /** Envios à GPU, buffers/texturas criados e programas ligados (invólucros no contexto). */
 const contadorGl = ContadorGl.instalar(pipeline.renderer.getContext());
@@ -4386,9 +4384,9 @@ function loop(now: number): void {
   requestAnimationFrame(loop);
   if (vazao?.segura(now)) return;
   // No salto (tela coberta, só a montagem trabalha) e nos testes que medem a máquina, sem limite.
-  limitado = limiteQuadros.ritmo.fps === 30 && !testeGpu.ativo && !mapaTestes?.semLimite && !coordenador?.salto;
-  if (!ritmoDeQuadros.libera(now, limitado)) return;
-  ORCAMENTO.abrir(limitado, now - last);
+  const limite = testeGpu.ativo || mapaTestes?.semLimite || coordenador?.salto ? null : limiteQuadros.limite;
+  if (!ritmoDeQuadros.libera(now, limite)) return;
+  ORCAMENTO.abrir(limite === 30, now - last);
   quadroDoLoop(now);
 }
 

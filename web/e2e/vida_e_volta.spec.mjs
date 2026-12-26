@@ -125,9 +125,10 @@ test('SOBREVIVÊNCIA desligada: abre no lugar do link às 9 h, a vida espera int
   await botao(page, 'fpsNaTela');
   await expect(page.locator('#fpsTela')).toHaveText(/^\d+ FPS$/);
   expect(await page.evaluate(() => { const r = document.getElementById('fpsTela').getBoundingClientRect(); return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.id; })).not.toBe('fpsTela');
-  // LIMITE DE QUADROS: em 60 roda em todo quadro da tela; em 30, em um a cada dois (ou quatro, a 120 Hz), e o número diz 30.
+  // LIMITE DE QUADROS: em 60 roda em todo quadro da tela, e a 120 Hz em um a cada dois; em 30, em um a cada dois (ou quatro, a 120 Hz), e o número diz 30.
   await expect(page.locator('#limiteQuadros')).toHaveText('LIMITE DE QUADROS: 60');
   expect((await quadrosDaTela(page, 60)).rodou).toMatch(/^.1{95}$/);
+  expect((await quadrosDaTela(page, 120)).rodou.slice(48)).toMatch(/^1?(01)+0?$/);
   await botao(page, 'limiteQuadros');
   await expect(page.locator('#limiteQuadros')).toHaveText('LIMITE DE QUADROS: 30');
   // O registro passa a julgar o quadro por esse ritmo.
