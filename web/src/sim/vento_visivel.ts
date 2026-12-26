@@ -106,10 +106,17 @@ export interface VentoDoQuadro {
   sopro: ArrayLike<number>;
 }
 
-/** O vento visível num ponto: intensidade 0..1 e rumo (unitário). */
-export function ventoVisivelEm(v: VentoDoQuadro, x: number, z: number): { i: number; dx: number; dz: number; sopro: boolean } {
+/** Onde se lê a rajada de quem a sente `desloca` m adiante no rumo do vento. */
+export function adiante(v: VentoDoQuadro, x: number, z: number, desloca: number): { x: number; z: number } {
+  const l = Math.hypot(v.dirX, v.dirZ);
+  return l > 1e-6 ? { x: x + (v.dirX / l) * desloca, z: z + (v.dirZ / l) * desloca } : { x, z };
+}
+
+/** O vento visível num ponto: intensidade 0..1 e rumo (unitário). A rajada é lida `desloca` m adiante; o sopro, sempre no ponto. */
+export function ventoVisivelEm(v: VentoDoQuadro, x: number, z: number, desloca = 0): { i: number; dx: number; dz: number; sopro: boolean } {
   const { forte } = partesDoVento(v.base);
-  const iR = intensidadeDaRajada(rajadaEm(v.bandas, x, z), forte);
+  const p = adiante(v, x, z, desloca);
+  const iR = intensidadeDaRajada(rajadaEm(v.bandas, p.x, p.z), forte);
   const s = soproEm(v.sopro, x, z);
   const m = Math.hypot(s.x, s.z);
   const iS = intensidadeDoSopro(m);

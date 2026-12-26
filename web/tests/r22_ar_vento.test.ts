@@ -5,7 +5,7 @@ import {
   type LeChao, type QuadroSoltas,
 } from '../src/sim/ar_vento';
 import { ArVentoView, paletaLinear } from '../src/ar_vento_view';
-import type { AmostraChao, VentoDoQuadro } from '../src/sim/vento_visivel';
+import { ventoVisivelEm, type AmostraChao, type VentoDoQuadro } from '../src/sim/vento_visivel';
 import { Vento } from '../src/sim/vento';
 import { RAJADAS_MAX } from '../src/sim/vento_porte';
 import ventoJson from '../../dados/vento.json';
@@ -211,6 +211,28 @@ describe('R22 — a grama e a folha na mesma mecânica', () => {
       const meio = (l: readonly { tam: number }[]): number => l.reduce((n, p) => n + p.tam, 0) / l.length;
       expect(meio(grama)).toBeLessThan(meio(folhas) * 0.85);
     }
+  });
+
+  it('com rajada e pulo juntos, nenhuma lâmina da rajada nasce dentro do sopro, que tem as dele', () => {
+    let nasceram = 0;
+    const dentro: number[][] = [];
+    for (let semente = 1; semente <= 8; semente++) {
+      const s = novas(semente), vistas = new Set<object>();
+      for (let i = 0; i < 300; i++) {
+        // A faixa anda sobre o foco, e há um pulo a cada 2 s.
+        const bandas = Float32Array.from([(i / 30 - 5) * 3.2 / 8.5, 1.2, 1 / 8.5, 0, ...new Array(12).fill(0)]);
+        const vento = { ...CALMO, bandas, sopro: Float32Array.from([-1, 0, 1, 0, (i % 60) / 30, 2.2, 5.5, 0]) };
+        s.atualizar(quadro({ vento }), campo, plano);
+        for (const p of s.todas) {
+          if (vistas.has(p)) continue;
+          vistas.add(p);
+          nasceram++;
+          if (ventoVisivelEm(vento, p.x, p.z, p.desloca).sopro) dentro.push([semente, p.x, p.z]);
+        }
+      }
+    }
+    expect(nasceram).toBeGreaterThan(300);
+    expect(dentro).toEqual([]);
   });
 
   it('B104: a lâmina leva a mancha e a umidade do lugar de onde saiu, e vai ao desenho como capim', () => {

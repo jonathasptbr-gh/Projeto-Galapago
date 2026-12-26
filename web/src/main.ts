@@ -342,7 +342,7 @@ const quedas = new QuedasView(scene);
 const respingosChuva = new RespingosChuvaView(scene);
 /** AC12: o vento visível (poeira e gotículas) no sopro e nas rajadas fortes. */
 const ventoVisivel = new VentoVisivelView(scene);
-/** R22: o vapor do vento e a folha e a grama que ele leva. */
+/** R22: a névoa do vento e a folha e a grama que ele leva. */
 const arVento = new ArVentoView(scene, paletaLinear(particulasJson.folhas.cores));
 /** MA3b: o cascalho que a pata joga para trás e o do deslizamento (na montanha e na serra). */
 let pedrasSoltas: PedrasSoltasView | null = null;

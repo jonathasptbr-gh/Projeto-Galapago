@@ -15,7 +15,7 @@
  *   - A FOLHA sai da copa de uma árvore: a quantidade no ar é a soma das copas
  *     em volta × a estação (`intensidade`), e ela nunca passa da altura de onde
  *     caiu acima do chão (nem da copa de onde saiu). Sem árvore, sem folha.
- *   - A GRAMA sai do campo, só onde a rajada passa, rente ao chão.
+ *   - A GRAMA sai do campo, em volta de onde a rajada passa, rente ao chão.
  *
  * Orçamento fixo, determinístico (`Rng`), sem `three` nem DOM; as posições são
  * de mundo em 64 bits e o desenho (`ar_vento_view.ts`) as lê relativas ao foco.
@@ -25,7 +25,7 @@ import { Rng, clamp, clamp01, smoothstep } from './rng';
 import { soproEm, velocidadeDoSopro } from './sopro';
 import { rajadaEm } from './vento_porte';
 import { misturaDeEstacao } from './tempo';
-import { ventoVisivelEm, type AmostraChao, type VentoDoQuadro } from './vento_visivel';
+import { adiante, ventoVisivelEm, type AmostraChao, type VentoDoQuadro } from './vento_visivel';
 import { FOLHAGENS } from './folhas_especie';
 import { MEDIA_DO_ATLAS } from './folha_cartao';
 import { estiloQuente, type ParamsEstiloGrama } from './grama_estilo';
@@ -39,12 +39,6 @@ const S = dados.soltas;
 export type LeChao = (x: number, z: number) => AmostraChao | null;
 /** Só a altura do que se vê (chão ou lâmina); `null` fora da janela. Bem mais barata que `LeChao`. */
 export type LeAltura = (x: number, z: number) => number | null;
-
-/** Onde se lê a rajada de quem a sente `desloca` m adiante no rumo do vento. */
-function adiante(v: VentoDoQuadro, x: number, z: number, desloca: number): { x: number; z: number } {
-  const l = Math.hypot(v.dirX, v.dirZ);
-  return l > 1e-6 ? { x: x + (v.dirX / l) * desloca, z: z + (v.dirZ / l) * desloca } : { x, z };
-}
 
 /** A velocidade do ar (m/s) num ponto: fundo + rajada (lida `desloca` m adiante) no rumo do vento, mais o sopro do pulo. */
 export function arEm(v: VentoDoQuadro, x: number, z: number, desloca = 0): { x: number; z: number; rajada: number } {
@@ -469,8 +463,7 @@ export class SoltasNoVento {
       const d = G.raio * Math.sqrt(r.next());
       const x = q.foco.x + Math.cos(a) * d;
       const z = q.foco.z + Math.sin(a) * d;
-      const desloca = this.deslocar(), p = adiante(q.vento, x, z, desloca);
-      const v = ventoVisivelEm(q.vento, p.x, p.z);
+      const desloca = this.deslocar(), v = ventoVisivelEm(q.vento, x, z, desloca);
       // O sopro do pulo leva as do chão no anel dele (`anel_pulo`); aqui, só a rajada.
       if (v.sopro || !(v.i > 0) || r.next() >= v.i) continue;
       const c = chao(x, z);

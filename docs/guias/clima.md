@@ -310,7 +310,7 @@ O vento só aparece desenhado no sopro do bote e nas rajadas fortes. A brisa fic
 - **Folha e grama no ar** (`SoltasNoVento`), uma mecânica só: cada peça é puxada para a velocidade do ar (`arEm`: fundo, rajada e sopro do pulo), cai no seu peso com vaivém, sobe na rajada, pousa e some.
   - **Sem ordem** (decisão do operador): só a direção é comum. Cada peça sente a rajada adiantada ou atrasada (`espalha`) e tem a sua parte do ar (`leva`), pressa (`arrasto`) e desvio (`abre`). Iguais, elas se juntam na frente da faixa, mais lenta que o ar, e vão em linha.
   - **Folha:** sai de uma copa. A quantidade é a soma das copas em volta (`pesoDaCopa`) × a queda da estação (`Particulas.folhasAgora`): sem árvore, só com perene ou de copa nua, nenhuma. Não passa da altura da copa de onde saiu. Ao chegar num lugar o ar já se enche.
-  - **Grama:** só na rajada, sobre o campo sem neve; menor, fina, rente ao chão, na cor do lugar de onde saiu, como a do pulo.
+  - **Grama:** só com rajada a até `espalha` m, sobre o campo sem neve; menor, fina, rente ao chão, na cor do lugar de onde saiu, como a do pulo.
 - **Poeira** na terra seca e **gotículas** sobre a água (`tipoDoChao`), na rajada.
 - **Anel do pulo** (`AnelDoPulo`), como a poeira de quem cai de uma altura, no compasso da onda que dobra a grama:
   - **Fitas de névoa:** poucas, curtas e ralas. Nascem num anel afastado do corpo, em volta da linha do bote, com vãos desiguais, e nunca se cruzam. Correm rentes ao chão e se apagam antes da borda; nenhuma desenha a subida nem a volta (decisão do operador).
