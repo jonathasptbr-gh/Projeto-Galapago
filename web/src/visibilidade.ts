@@ -214,6 +214,7 @@ export function censoTela(ctx: ContextoCenso, so?: readonly Categoria[]): Result
   const camera = ctx.camera();
   const { w, h } = pipeline.getSize();
   const alvo = new THREE.WebGLRenderTarget(w, h, { depthBuffer: true, stencilBuffer: true });
+  alvo.texture.colorSpace = pipeline.fundoAgua.textura.colorSpace; // O formato do fundo, senão a cópia da água falha.
   const leitor = new LeitorEstencil();
   const px = new Uint8Array(w * h * 4);
   const lista = desenhaveis(cena);

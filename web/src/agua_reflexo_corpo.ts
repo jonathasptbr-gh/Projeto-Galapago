@@ -162,7 +162,7 @@ export function desenharCorpoNaAgua(
     caixa.set(0, 0, 0, 0);
     return false;
   }
-  alvo ??= new THREE.WebGLRenderTarget(1, 1, { stencilBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false });
+  alvo ??= new THREE.WebGLRenderTarget(1, 1, { colorSpace: THREE.SRGBColorSpace, stencilBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false });
   alvo.setSize(ladoDoAlvo(w / -caixa.z), ladoDoAlvo(h / caixa.w));
   corpoRefletido.tAguaCorpo.value = alvo.texture;
   corpoRefletido.uAguaCorpoLugar.value.set(_pe.x, nivel, _pe.z);

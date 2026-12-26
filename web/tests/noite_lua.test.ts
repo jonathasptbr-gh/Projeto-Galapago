@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import calendario from '../../dados/calendario.json';
@@ -9,10 +10,19 @@ import { lerEstilo } from '../src/estilo';
 import { atualizarFolhagem, criarFolhagem } from '../src/folhagem_view';
 import { criarNuvens } from '../src/nuvens';
 import type { EstadoClima } from '../src/sim/clima';
-import { LUZ_DOS_ELEMENTOS, comLuzDaNoite, comSombraDaNoite } from '../src/luz_dos_elementos';
+import { GLSL_LUZ_DOS_ELEMENTOS, LUZ_DOS_ELEMENTOS, comLuzDaNoite, comSombraDaNoite } from '../src/luz_dos_elementos';
 import { criarMicrofaunaView } from '../src/microfauna_view';
+import { ArVentoView } from '../src/ar_vento_view';
+import { criarCenarioVivoView } from '../src/cenario_vivo_view';
+import { criarMaterialFruto } from '../src/frutos_view';
+import { Particulas } from '../src/particulas_view';
+import { criarPerigoView } from '../src/perigo_view';
+import { Pipeline, saturacaoDoQuadro } from '../src/render';
 import { NOITES_DE_LUA, Tempo } from '../src/sim/tempo';
 import type { World } from '../src/world';
+import particulasJson from '../../dados/particulas.json';
+import { Glsl, trecho } from './apoio/glsl';
+import { compilar } from './apoio/shader';
 
 /** LC7 — a claridade da noite vem da lua, com piso das estrelas; o dia não muda. */
 
@@ -80,6 +90,26 @@ describe('a luz da noite', () => {
     }
   });
 
+  it('a lua alta clareia o céu inteiro, que a água reflete e a névoa repete', () => {
+    const { em } = noite();
+    const cor = (dia: number) => { const c = em(dia, 23); return [lum(c.corZenite), lum(c.corHorizonte)]; };
+    const [zc, hc] = cor(14), [zn, hn] = cor(27);
+    expect(zc / zn).toBeGreaterThan(1.5);
+    expect(hc / hn).toBeGreaterThan(1.5);
+  });
+
+  it('a cor da tela: de dia a do tempo; de noite cai, e mais sem lua, com qualquer céu', () => {
+    const p = { saturacao: 1.1, saturacaoNublado: 0.8, saturacaoLuaCheia: 0.6, saturacaoLuaNova: 0.4 };
+    const s = (fechado: number, noite: number, semLua: number): number => saturacaoDoQuadro(p, { fechado, noite, semLua });
+    expect([s(0, 0, 0), s(1, 0, 0)]).toEqual([1.1, 0.8]);
+    for (const fechado of [0, 1]) {
+      expect(s(fechado, 1, 0)).toBeCloseTo(0.6, 9);
+      expect(s(fechado, 1, 1)).toBeCloseTo(0.4, 9);
+      expect(s(fechado, 1, 0.5)).toBeCloseTo(0.5, 9);
+    }
+    expect(E.pos.saturacaoLuaNova).toBeLessThan(E.pos.saturacaoLuaCheia);
+  });
+
   it('de dia nada disto entra: outra lua, outras estrelas e outro piso dão a mesma luz', () => {
     const outro = { ...calendario, lua: { ...calendario.lua, intensidade_max: 9, intensidade_min: 5, ceu_no_luar: 7 }, ceu: { ...calendario.ceu, luz_minima_noite: 8, luz_estrelas: 9 } };
     const a = noite(), b = noite(outro);
@@ -111,11 +141,24 @@ describe('os botões das três luas', () => {
 });
 
 describe('quem fica fora da sombra', () => {
-  const compilar = (mat: THREE.Material, fonte: { vertexShader: string; fragmentShader: string }) => {
-    const sh = { uniforms: {} as Record<string, { value: unknown }>, ...fonte };
-    mat.onBeforeCompile(sh as never, null as never);
-    return sh;
+  /** `luminarEm` e `luzDoElemento` do jogo; o mapa tem um obstáculo na profundidade 0,5. */
+  const luzEm = (noite: number, forca: number) => {
+    const g = GLSL_LUZ_DOS_ELEMENTOS.replace('uniform highp sampler2DShadow tElSombra;', 'float noMapa(vec3 q) { return q.z <= 0.5 ? 1.0 : 0.0; }')
+      .replace('textureLod(tElSombra, vec3(s.xy, s.z + uElSombra.x), 0.0)', 'noMapa(vec3(s.xy, s.z + uElSombra.x))');
+    const glsl = new Glsl(g).por({ uElNoite: noite, uElSemLua: 0, uElCeu: [0.1, 0.1, 0.2], uElLuminar: [0.3, 0.4, 0.5], uElMatriz: new THREE.Matrix4().toArray(), uElSombra: [-0.01, forca] });
+    return { aceso: glsl.funcao<number>('luminarEm'), luz: glsl.funcao<number[]>('luzDoElemento') };
   };
+
+  it('atrás do obstáculo o luminar cai pela força da sombra; à frente e fora do mapa, inteiro; de dia, sempre 1', () => {
+    const n = luzEm(1, 0.6), d = luzEm(0, 0.6);
+    expect(n.aceso([0.5, 0.5, 0.8])).toBeCloseTo(0.4, 6);
+    expect(n.aceso([0.5, 0.5, 0.505])).toBeCloseTo(1, 6); // O viés.
+    for (const p of [[0.5, 0.5, 0.3], [1.2, 0.5, 0.8], [0.5, -0.1, 0.8], [0.5, 0.5, 1.1]]) expect(n.aceso(p)).toBe(1);
+    expect(luzEm(1, 0).aceso([0.5, 0.5, 0.8])).toBe(1);
+    expect(d.aceso([0.5, 0.5, 0.8])).toBe(1);
+    [0.1 + 0.3 * 0.4, 0.1 + 0.4 * 0.4, 0.2 + 0.5 * 0.4].forEach((v, i) => expect(n.luz(0.4)[i]).toBeCloseTo(v, 6));
+    for (const aceso of [0, 1]) expect([...d.luz(aceso)]).toEqual([1, 1, 1]);
+  });
 
   it('a luz do céu e a do luminar somam a do chão, e a força da sombra é a do luminar', () => {
     const { em, world } = noite();
@@ -140,7 +183,7 @@ describe('quem fica fora da sombra', () => {
     const cinza = /diffuseColor\.rgb = mix\(diffuseColor\.rgb, vec3\(dot\(diffuseColor\.rgb, vec3\(0\.2126, 0\.7152, 0\.0722\)\)\), 0\.\d+ \* uElSemLua\);/;
     const lambert = compilar(comSombraDaNoite(new THREE.MeshLambertMaterial()), THREE.ShaderLib.lambert).fragmentShader;
     expect(lambert.search(cinza)).toBeGreaterThan(lambert.indexOf('#include <color_fragment>'));
-    expect(lambert.search(cinza)).toBeLessThan(lambert.indexOf('#include <lights_lambert_fragment>'));
+    expect(lambert.search(cinza)).toBeLessThan(lambert.indexOf('#include <emissivemap_fragment>'));
     const ponto = compilar(comLuzDaNoite(new THREE.PointsMaterial()), THREE.ShaderLib.points).fragmentShader;
     expect(ponto.search(cinza)).toBeGreaterThan(ponto.indexOf('#include <color_fragment>'));
     expect(ponto.search(cinza)).toBeLessThan(ponto.indexOf('diffuseColor.rgb *= vElLuz;'));
@@ -153,7 +196,8 @@ describe('quem fica fora da sombra', () => {
     const sh = compilar(comSombraDaNoite(mat), THREE.ShaderLib.lambert);
     expect(mat.customProgramCacheKey()).toBe('antes|sombra-noite');
     expect(sh.vertexShader).toContain('// de antes');
-    expect(sh.vertexShader).toMatch(/float elAceso = uElNoite > 0\.0 \? luminarEm\([^\n]+\) : 1\.0;[\s\S]*vElAceso = elAceso;/);
+    // Os dois ramos, com e sem instância.
+    expect(sh.vertexShader).toMatch(/#ifdef USE_INSTANCING\s+float elAceso = uElNoite > 0\.0 \? luminarEm\(\(modelMatrix \* \(instanceMatrix [^\n]+\) : 1\.0;\s+#else\s+float elAceso = uElNoite > 0\.0 \? luminarEm\([^\n]+\) : 1\.0;\s+#endif\s+vElAceso = elAceso;/);
     const f = sh.fragmentShader;
     expect(f.indexOf('totalEmissiveRadiance *= luzDoElemento(vElAceso);')).toBeGreaterThan(f.indexOf('#include <emissivemap_fragment>'));
     expect(f.indexOf('totalEmissiveRadiance *=')).toBeLessThan(f.indexOf('#include <lights_lambert_fragment>'));
@@ -163,6 +207,7 @@ describe('quem fica fora da sombra', () => {
 
   it('uma leitura do mapa por vértice, e nenhuma de dia', () => {
     for (const sh of [compilar(comLuzDaNoite(new THREE.PointsMaterial()), THREE.ShaderLib.points), compilar(comLuzDaNoite(new THREE.MeshBasicMaterial()), THREE.ShaderLib.basic), compilar(comSombraDaNoite(new THREE.MeshLambertMaterial()), THREE.ShaderLib.lambert)]) {
+      expect(sh.uniforms.tElSombra).toBe(LUZ_DOS_ELEMENTOS.tElSombra);
       expect(sh.vertexShader.split('textureLod(tElSombra').length - 1).toBe(1);
       expect(sh.vertexShader.indexOf('if (forca <= 0.0) return 1.0;')).toBeLessThan(sh.vertexShader.indexOf('textureLod(tElSombra'));
       expect(sh.fragmentShader).not.toContain('tElSombra');
@@ -178,6 +223,64 @@ describe('quem fica fora da sombra', () => {
     const peixe = mat('microfauna-agua') as THREE.ShaderMaterial;
     expect(peixe.uniforms.uElNoite).toBe(LUZ_DOS_ELEMENTOS.uElNoite);
     expect(peixe.vertexShader).toContain('luminarEm(');
+    // Na mesma luz, o peixe da noite é bem mais escuro que o do dia: a silhueta.
+    const corpo = `uniform vec3 uLuz; uniform float uElNoite; varying float vTom; varying float vLuzFace; varying vec3 vLuzNoite;
+      vec3 peixe() { vec3 cor; float luz = clamp(max(max(uLuz.r, uLuz.g), uLuz.b), 0.0, 1.0);\n${trecho(peixe.fragmentShader, 'if (vTom < 0.5) cor =', '// O arranque acende')}\nreturn cor; }`;
+    const cor = (n: number): number => new Glsl(corpo).por({ uLuz: [1, 1, 1], uElNoite: n, vTom: 1, vLuzFace: 0.5, vLuzNoite: [1, 1, 1] }).funcao<number[]>('peixe')()[1];
+    expect(cor(1) / cor(0)).toBeGreaterThan(0.2);
+    expect(cor(1) / cor(0)).toBeLessThan(0.5);
+  });
+
+  it('flor, borboleta, esquilo, corpos e caçadores também; o vagalume segue aceso', () => {
+    const cena = new THREE.Scene();
+    criarCenarioVivoView(cena, 7);
+    const chave = (nome: string): string => ((cena.getObjectByName(nome) as THREE.Mesh).material as THREE.Material).customProgramCacheKey();
+    for (const n of ['cenario-formas', 'cenario-asas', 'cenario-rasteira']) expect(chave(n), n).toMatch(/\|sombra-noite$/);
+    expect(chave('cenario-pontos')).toMatch(/\|luz-noite$/);
+    expect(chave('cenario-vagalumes')).not.toMatch(/noite/);
+    const perigo = new THREE.Scene();
+    criarPerigoView(perigo, {} as never, 1);
+    let corpos = 0;
+    perigo.traverse((o) => {
+      const m = (o as THREE.Mesh).material;
+      if (!(m instanceof THREE.MeshLambertMaterial)) return;
+      corpos++;
+      expect(m.customProgramCacheKey()).toMatch(/\|sombra-noite$/);
+    });
+    expect(corpos).toBeGreaterThan(10);
+  });
+
+  it('o destaque do fruto, o véu do vento, a chuva e a neve perdem de noite o piso do dia', () => {
+    const fruto = compilar(criarMaterialFruto({} as never, {} as never));
+    expect(fruto.fragmentShader).toContain('totalEmissiveRadiance += mix(vec3(1.0), uElCeu, uElNoite) * vDestaque *');
+    expect(fruto.uniforms.uElCeu).toBe(LUZ_DOS_ELEMENTOS.uElCeu);
+    const vento = new THREE.Scene();
+    new ArVentoView(vento, [] as never);
+    const veus: THREE.ShaderMaterial[] = [];
+    vento.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.ShaderMaterial; if (m?.uniforms?.uElNoite) veus.push(m); });
+    expect(veus.length).toBeGreaterThan(0);
+    const piso = (n: number): number => new Glsl(`uniform vec3 uLuz; uniform float uElNoite; float veu() { ${trecho(veus[0].fragmentShader, 'float luz = clamp(', '\n')} return luz; }`)
+      .por({ uLuz: [0, 0, 0], uElNoite: n }).funcao('veu')();
+    expect([piso(0), piso(1)]).toEqual([Math.fround(0.3), 0]);
+    const cena = new THREE.Scene(), p = new Particulas(cena, particulasJson as never), tempo = new Tempo(calendario as never);
+    const forca = (n: number): number[] => {
+      p.atualizar(0.1, tempo.estado(), { ...limpo, tipo: 'chuva', chuva: 1, precipitacao: 1 }, new THREE.Vector3(), { x: 0, y: 0, forca: 0 }, new THREE.Color(0.1, 0.1, 0.1), 1, n);
+      const f: number[] = [];
+      cena.traverse((o) => { const u = ((o as THREE.Mesh).material as THREE.ShaderMaterial)?.uniforms?.uLuzForca; if (u && o.visible) f.push(u.value as number); });
+      return f;
+    };
+    expect(forca(0).length).toBeGreaterThan(0);
+    for (const f of forca(0)) expect(f).toBeCloseTo(0.1, 6);
+    for (const f of forca(1)) expect(f).toBeCloseTo(1, 6);
+  });
+
+  it('os alvos da cena e do fundo da água têm o mesmo formato, em sRGB, e o jogo passa a noite a quem a lê', () => {
+    const p = Pipeline.prototype as unknown as { makeTarget(w: number, h: number): THREE.WebGLRenderTarget; makeFundo(w: number, h: number): THREE.Texture };
+    expect(p.makeTarget(4, 4).texture.colorSpace).toBe(THREE.SRGBColorSpace);
+    expect(p.makeFundo(4, 4).colorSpace).toBe(THREE.SRGBColorSpace);
+    const main = readFileSync(new URL('../src/main.ts', import.meta.url), 'utf8');
+    expect(main).toMatch(/atualizarLuzDaAgua\([^;]*ceu\.semLuaAgora\);/);
+    expect(main).toMatch(/particulas\.atualizar\([^;]*ceu\.noiteAgora,?\s*\);/);
   });
 });
 

@@ -238,16 +238,16 @@ export class Ceu {
   /**
    * A6: luz das gotas d'água (respingos A5d), a difusa real da cena — céu
    * (hemisférica) mais o luminar pela altura dele —, escalada para o meio-dia
-   * ficar como `luzCena`. Sem o piso de 25% de `luzCena`, a gota não acende
-   * à noite: fica um pouco mais clara que a água, como de dia.
+   * ficar como `luzCena`. Sem o piso que `luzCena` tem de dia, a gota não
+   * acende no crepúsculo nem à noite: fica um pouco mais clara que a água.
    */
   readonly luzGotas = new THREE.Color(1, 1, 1);
   /**
    * Item 5 (operador, 2026-12-14: folha molhada à noite "bem estranha"): a
    * luz do REFLEXO especular — só o luminar que está no céu, na proporção da
-   * força dele (sem o piso de 25% de `luzCena`) e apagado pelo céu fechado e
-   * pela chuva. Antes a folha molhada refletia 25% da luz do meio-dia à noite
-   * e na tempestade, salpicando a copa de cinza-claro.
+   * força dele (sem o piso que `luzCena` tem de dia) e apagado pelo céu fechado
+   * e pela chuva. Com piso, a folha molhada salpica a copa de cinza-claro na
+   * tempestade.
    */
   readonly luzBrilho = new THREE.Color(0, 0, 0);
   private readonly cena: THREE.Scene;

@@ -54,6 +54,12 @@ export interface QuadroEstilo {
   serras: number;
 }
 
+/** A saturação da tela: de dia a do tempo. De noite o olho perde a cor, e mais sem lua, quando o azul das flores e da água acenderia. */
+export function saturacaoDoQuadro(p: Pick<EstiloPos, 'saturacao' | 'saturacaoNublado' | 'saturacaoLuaCheia' | 'saturacaoLuaNova'>, q: Pick<QuadroEstilo, 'fechado' | 'noite' | 'semLua'>): number {
+  const dia = p.saturacao + (p.saturacaoNublado - p.saturacao) * q.fechado;
+  return dia + (p.saturacaoLuaCheia - dia) * q.noite + (p.saturacaoLuaNova - p.saturacaoLuaCheia) * q.semLua;
+}
+
 /**
  * Gancho da opção de imagem Pixel 1/3 (`estilo_imagem.ts`): sem ele (`null`,
  * a Normal) o quadro é o de sempre.
@@ -741,10 +747,8 @@ ${GLSL_NITIDEZ}
     (u.uLadoDir.value as THREE.Vector2).set(q.ladoX, q.ladoY);
     const aspecto = this.cssW / Math.max(1, this.cssH);
     u.uAspecto.value = aspecto;
-    u.uSaturacao.value = p.saturacao + (p.saturacaoNublado - p.saturacao) * q.fechado;
+    u.uSaturacao.value = saturacaoDoQuadro(p, q);
     u.uForcaSombra.value = p.forcaSombra + (p.forcaSombraNublado - p.forcaSombra) * q.fechado;
-    // De noite o olho perde a cor: mais ainda sem lua, quando o azul das flores e da água acenderia.
-    u.uSaturacao.value += (p.saturacaoLuaCheia - u.uSaturacao.value) * q.noite + (p.saturacaoLuaNova - p.saturacaoLuaCheia) * q.semLua;
     u.uForcaSombra.value += (p.forcaSombraNoite - u.uForcaSombra.value) * q.noite;
     (u.uTintaSombra.value as THREE.Color).copy(this.corTintaSombra).lerp(this.corTintaNoite, q.noite);
 

@@ -59,7 +59,7 @@ float luminarEm(vec3 q) {
   float forca = uElNoite * uElSombra.y;
   if (forca <= 0.0) return 1.0;
   vec3 s = (uElMatriz * vec4(q, 1.0)).xyz;
-  if (any(lessThan(s, vec3(0.0))) || any(greaterThan(s, vec3(1.0)))) return 1.0;
+  if (s != clamp(s, vec3(0.0), vec3(1.0))) return 1.0; // Fora do mapa.
   return mix(1.0, textureLod(tElSombra, vec3(s.xy, s.z + uElSombra.x), 0.0), forca);
 }
 `;
@@ -79,7 +79,9 @@ export function comSombraDaNoite<M extends THREE.MeshLambertMaterial>(mat: M): M
     sh.vertexShader = `varying float vElAceso;\n${GLSL_LUZ_DOS_ELEMENTOS}` +
       sh.vertexShader.replace('#include <project_vertex>', `${ACESO_NO_VERTICE}\n  vElAceso = elAceso;`);
     sh.fragmentShader = `varying float vElAceso;\n${GLSL_LUZ_DO_ELEMENTO}` + sh.fragmentShader
-      .replace('#include <lights_lambert_fragment>', `${GLSL_COR_SEM_LUA}\n\ttotalEmissiveRadiance *= luzDoElemento(vElAceso);\n\t#include <lights_lambert_fragment>`)
+      // Antes do brilho próprio, que sai da mesma cor.
+      .replace('#include <emissivemap_fragment>', `${GLSL_COR_SEM_LUA}\n\t#include <emissivemap_fragment>`)
+      .replace('#include <lights_lambert_fragment>', `totalEmissiveRadiance *= luzDoElemento(vElAceso);\n\t#include <lights_lambert_fragment>`)
       .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n\treflectedLight.directDiffuse *= vElAceso;');
   });
   return mat;

@@ -29,8 +29,8 @@ import { OTIM } from './otim';
  * `geometryViewDir` (a `normal` em si fica `highp`: o brilho da copa eleva
  * `dot(normal, h)` à 28ª); `iblIrradiance`, `totalEmissiveRadiance`,
  * `outgoingLight` e o `fogFactor` (a profundidade da névoa é `highp`, só o
- * fator calculado é guardado em 16 bits). O alvo da cena é RGBA8 linear: um
- * degrau de 1/255 vale ~4 ulp do fp16 em 1,0.
+ * fator calculado é guardado em 16 bits). O alvo da cena guarda 8 bits em sRGB:
+ * em 1,0 o degrau vale ~9 ulp do fp16, e no escuro o fp16 tem degraus de sobra.
  *
  * Verificação: o SwiftShader calcula `mediump` em 32 bits. `EMULACAO_MEDIUMP`
  * (só para a captura) arredonda a mantissa de cada variável `mediump` a cada
