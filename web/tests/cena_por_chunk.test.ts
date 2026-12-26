@@ -1,10 +1,12 @@
 import { afterAll, describe, expect, it, vi } from 'vitest';
+import type * as THREE from 'three';
 import { prepararJanela } from '../src/sim/mapa/preparo';
 import * as terrenoView from '../src/terreno_relevo_view';
 import { estaticoDaJanela } from '../src/sim/mapa/estatico_janela';
 import type { EdicaoRelevo } from '../src/sim/mapa/edicao_relevo';
 import { chunksDeOrigem } from '../src/coordenador_fila';
 import { superficieDaJanela, type CenaJanela } from '../src/mundo_chunks';
+import { SUBIDA_POR_QUADRO_BYTES, definirSubida, novoQuadroDaSubida } from '../src/subida_adiantada';
 import { janelaDeTeste, montarCenaNode, type CenaNode, type JanelaDeTeste } from './apoio/cena_node';
 
 /**
@@ -48,7 +50,46 @@ describe('cena — montagem por chunk (L4)', () => {
     const d = prepararJanela(16, 0, SEMENTE, [[5, 1]]);
     expect(cena.garantirChunk(5, 1, fonte, { lote: d.gramaChunks[0].lote, agua: d.margens?.[0], baseSelos: 0 })).toBe(true);
     expect(cena.chunkTemDados(5, 1)).toBe(true);
-    for (let i = 0; i < 20 && !cena.chunkMontado(5, 1); i++) cena.passoChunks(0, [[5, 2], [5, 1]]);
+    // DS23: as malhas dele sobem à GPU aos poucos, antes de ele entrar na cena, e cada uma uma vez.
+    const subidas: THREE.Mesh[] = [], foram = new Set<unknown>();
+    let noQuadro: number[] = [], quadros = 0;
+    const bytes = (m: THREE.Mesh): number => {
+      let n = 0;
+      for (const a of [m.geometry.index, ...Object.values(m.geometry.attributes), matriz(m), (m as THREE.InstancedMesh).instanceColor] as Array<THREE.BufferAttribute | null | undefined>) {
+        if (!a || foram.has(a)) continue;
+        foram.add(a);
+        n += a.array.byteLength;
+      }
+      return n;
+    };
+    const matriz = (o: THREE.Object3D): unknown => (o as THREE.InstancedMesh).instanceMatrix;
+    definirSubida((ms) => { subidas.push(...ms); noQuadro.push(...ms.map(bytes).filter((n) => n > 0)); });
+    for (let i = 0; i < 400 && !cena.chunkMontado(5, 1); i++) {
+      noQuadro = [];
+      novoQuadroDaSubida();
+      // Duas chamadas no quadro, como com um chunk urgente.
+      cena.passoChunks(i % 2 ? 0 : 1000, [[5, 1]]);
+      cena.passoChunks(i % 2 ? 0 : 1000, [[5, 2], [5, 1]]);
+      if (noQuadro.length > 0) quadros++;
+      if (noQuadro.length > 1) expect(noQuadro.reduce((a, b) => a + b)).toBeLessThanOrEqual(SUBIDA_POR_QUADRO_BYTES);
+    }
+    definirSubida(null);
+    expect(quadros).toBeGreaterThan(1);
+    expect(new Set(subidas).size).toBe(subidas.length);
+    expect(naTela(cena, 5, 1)).toBe(false);
+    let raiz: THREE.Object3D = subidas[0];
+    while (raiz.parent) raiz = raiz.parent;
+    expect(raiz.name).toBe('chunk:5,1');
+    const visiveis: THREE.Object3D[] = [];
+    raiz.traverseVisible((o) => void ((o as THREE.Mesh).isMesh && visiveis.push(o)));
+    // Todas, menos a gêmea do pré-passe, que divide os buffers com a dona.
+    const gemeas = visiveis.filter((o) => o.name.endsWith(':pre'));
+    expect(gemeas.length).toBeGreaterThan(0);
+    expect(new Set(visiveis.filter((o) => !subidas.includes(o as THREE.Mesh)))).toEqual(new Set(gemeas));
+    for (const g of gemeas) {
+      const dona = subidas.find((m) => matriz(m) === matriz(g))!;
+      for (const a of Object.values((g as THREE.Mesh).geometry.attributes)) expect(Object.values(dona.geometry.attributes)).toContain(a);
+    }
     expect(cena.chunkMontado(5, 1)).toBe(true);
     expect(cena.chunkMontado(5, 2)).toBe(false);
     // Depois do primeiro job os dados não mudam mais.

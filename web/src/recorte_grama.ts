@@ -176,6 +176,11 @@ class RecorteGrama {
     return s.k;
   }
 
+  /** DS23: as esferas antes do primeiro desenho. */
+  adiantar(): void {
+    this.conferirFonte();
+  }
+
   soltar(): void {
     this.cortada.soltar();
   }
@@ -186,6 +191,13 @@ const _registro = new RegistroDeRecorte<RecorteGrama>();
 /** Registra uma malha de grama; ela sai sozinha no `dispose`. */
 export function registrarRecorteGrama(malha: THREE.InstancedMesh, regra: RegraDaGrama): void {
   _registro.registrar(malha, () => new RecorteGrama(malha, regra));
+}
+
+/** DS23: as esferas de um trecho de chunk ainda escondido; o corte só as refaz se a fonte ou o estilo mudar. Falso: ele não tem corte. */
+export function adiantarRecorteGrama(malha: THREE.Object3D): boolean {
+  const r = _registro.de(malha);
+  r?.adiantar();
+  return r !== undefined;
 }
 
 let _planos: ArrayLike<number> = [];

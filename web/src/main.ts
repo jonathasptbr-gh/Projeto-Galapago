@@ -176,6 +176,7 @@ import { novoCoordenador, type Caixa } from './coordenador_fila';
 import { aquecerJanelaInteira } from './aquecer_boot';
 import { aquecerTroca, estaticoNoCanto } from './aquecer_troca';
 import { ESTADO_AQUECER, definirCompiladorFaltantes, prepararAquecimentos } from './aquecer_programas';
+import { criarSubidaAdiantada, definirSubida, novoQuadroDaSubida } from './subida_adiantada';
 import { MetricaQuadros } from './metrica_quadros';
 import { MedidorTrabalho } from './medidor_trabalho';
 import { MedidaCpu } from './medida_cpu';
@@ -4326,6 +4327,7 @@ function quadroDoLoop(now: number): void {
   const inicioTrabalho = performance.now();
   const intervalo = now - last;
   quadroDoLaco++;
+  novoQuadroDaSubida(coordenador?.salto);
   // AC21: o MAPA DE TESTES anda o roteiro (o intervalo é o do quadro inteiro anterior).
   mapaTestes?.quadro(now, intervalo);
   // Lote 8: quanto o carimbo do 1º quadro é anterior ao callback (o quadro foi
@@ -5269,6 +5271,8 @@ function iniciarSistemas(copas?: CopaParticula[]): void {
     aquecerReflexoDaAgua(pipeline.renderer, raiz);
     return pipeline.compilarFaltantes(raiz, scene, rig.camera);
   });
+  // DS23: o programa dela compila aqui, antes da leitura que espera a GPU.
+  definirSubida(criarSubidaAdiantada(pipeline.renderer));
   alocarOutraFaixa();
   // Ler 1 pixel espera a GPU acabar esse desenho (o envio é assíncrono).
   const glAquecer = pipeline.renderer.getContext();

@@ -146,7 +146,7 @@ O mapa da ALTA tem a densidade de 4096 (regra do operador). **A caixa** ([`caixa
 
 **Troca de janela** ([`sombra_esmaecer.ts`](../../web/src/sombra_esmaecer.ts)): com sol baixo, a sombra longa da faixa nova surgiria de uma vez no meio da tela.
 
-- A flora e a sombra das moitas da faixa que entra vão ao passe com um material que descarta parte dos texels numa grade de Bayer, até `ESMAECER.duracaoS`; a faixa que sai se apaga no mesmo tempo, num grupo só da camada de sombra.
+- A flora e a sombra das moitas da faixa que entra vão ao passe com um material que descarta parte dos texels numa grade de Bayer, até `ESMAECER.duracaoS`, e só a partir do primeiro nível, porque no zero nenhum texel passa; a faixa que sai se apaga no mesmo tempo, num grupo só da camada de sombra.
 - Boot e teleporte chegam inteiros. Durante a transição o mapa se redesenha a cada nível da grade (`NIVEIS_ESMAECER`), e só se o que esmaece cai na região dele; os blocos do chunk que esmaece dão lugar aos originais.
 
 ## Câmera próxima

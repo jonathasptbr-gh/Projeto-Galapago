@@ -113,7 +113,7 @@ A regra está em `regra`, dentro de [`relevo.json`](../../dados/relevo.json); [`
 
 ## Streaming dos chunks
 
-Arquivos: `coordenador_fila.ts`, `streaming_comum.ts`, `prefetch_worker.ts`, `mundo_chunks.ts`, `sim/continuidade.ts`, `sim/mapa/gerenciador.ts`, `sim/mapa/janela.ts`, `sim/mapa/preparo.ts`, `sim/mapa/margem_chunk.ts`, `sim/mapa/estatico_janela.ts`, `sim/espera_bacias.ts`
+Arquivos: `coordenador_fila.ts`, `streaming_comum.ts`, `prefetch_worker.ts`, `mundo_chunks.ts`, `subida_adiantada.ts`, `sim/continuidade.ts`, `sim/mapa/gerenciador.ts`, `sim/mapa/janela.ts`, `sim/mapa/preparo.ts`, `sim/mapa/margem_chunk.ts`, `sim/mapa/estatico_janela.ts`, `sim/espera_bacias.ts`
 
 A janela de 5×5 chunks anda quando o corpo chega a `MARGEM_JANELA` células da borda (mais, na [tela larga](criatura.md#câmera)). A janela seguinte já vem pronta do Worker: a troca só muda ponteiros e rebaseia posições, uma vez.
 
@@ -122,8 +122,9 @@ A janela de 5×5 chunks anda quando o corpo chega a `MARGEM_JANELA` células da 
 - **Alvos:** a próxima janela (W1) e a seguinte pela trajetória (W2). A ordem é por prazo: dados de W1, chunks que a troca exige, dados de W2, chunks dela, e o resto pela urgência. A troca em x e z juntos mira a janela diagonal.
 - **Urgência** é o tempo até a tela: a pegada da câmera no chão (`pegadaDaCamera`), com folga, estendida para o sol pelo alcance da sombra das copas, andando com o corpo.
 - **O que a troca exige:** os dados da janela e os chunks que cruzam a pegada mais `MARGEM_NECESSARIA` células. Os outros terminam depois e entram inteiros na tela.
-- **Montagem:** cada chunk sobe em 10 trabalhos (`NOMES_JOBS`), dentro de `PREFETCH_ORCAMENTO_MS` por quadro: o seguinte só começa se a média dele cabe no que resta; o primeiro sempre roda. O da flora (`prepararMalha`) e o último, que mede a [sombra](render.md#sombra-do-sol), vão malha a malha.
+- **Montagem:** cada chunk sobe pelos trabalhos de `NOMES_JOBS`, dentro de `PREFETCH_ORCAMENTO_MS` por quadro: o seguinte só começa se a média dele cabe no que resta; o primeiro sempre roda. O da flora e o que mede a [sombra](render.md#sombra-do-sol) vão malha a malha.
 - **Parado:** só depois de `QUADROS_PARADO` quadros sem passo de física; um quadro solto sem passo não muda o alvo. A janela que deixa de ser alvo ainda fica por um tempo.
+- **Antes de entrar na cena** (os dois últimos trabalhos): esferas, listas e caixa dos cortes, e os buffers na GPU, até `SUBIDA_POR_QUADRO_BYTES` por quadro. Sem isso, tudo pesa no primeiro desenho, e na troca vários chunks caem juntos na vista.
 - **Quadro da troca:** sem preparo (salvo urgente ou no salto), leitura do entorno dos bichos nem descarte. Eles relêem só o que ela (`leituraContinua`) e as lajes que entraram ou saíram (`lajesMudadas`) alcançam.
 - **Troca fatiada:** URL, copas das partículas e log vão nos quadros seguintes, e a outra troca espera `QUADROS_ENTRE_TROCAS` se a tela cabe na janela. O fogo troca junto com a água e a `Mundo`, porque o quadro lê a grade dele pelo índice local.
 - **Herança** ([`sim/continuidade.ts`](../../web/src/sim/continuidade.ts); o fogo em `sim/fogo.ts`): superfície, água e fogo da área comum passam por cópia de linha; o que sai da janela se perde (decisão do operador, por enquanto). Sopro em coordenada de mundo não se rebaseia.
@@ -144,10 +145,9 @@ A janela de 5×5 chunks anda quando o corpo chega a `MARGEM_JANELA` células da 
 **Armadilhas:**
 
 - O que o Worker entrega é igual ao que a thread principal calcularia: o caminho síncrono e o último recurso dependem disso. Conta nova no Worker ganha teste de paridade (`boot_worker`, `pesos_worker`, `memoria_worker`).
-- Não mover a origem gráfica sem rebasear simulação, rota, traço e água.
 - Bacias, ravinas, pedras da serra (dezenas de ms a frio) e caminhos da montanha (segundos) têm memória por thread. O Worker as manda com a janela e uma folga (`MARGEM_PEDRAS`). Em volta, esperar as bacias e as formas da montanha (`EsperaBacias`); além, não ler: o caminho usa a altura da beira.
 - Chunk refeito pode espelhar um cartão de grama diferente: a paridade é do índice na região do pedido. Trocar chunk à vista pede algo que cubra, como a nuvem da cratera.
-- Geração e coordenada global se fazem em números JS, no mundo inteiro; a GPU só recebe coordenada local.
+- Geração e coordenada global se fazem em números JS, no mundo inteiro; a GPU só recebe coordenada local. Não mover a origem gráfica sem rebasear simulação, rota, traço e água.
 
 ## Precisão longe da origem
 

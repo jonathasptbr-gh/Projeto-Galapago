@@ -174,6 +174,11 @@ class RecorteMalha {
     return s.k;
   }
 
+  /** DS23: as esferas antes do primeiro desenho. */
+  adiantar(): void {
+    this.conferirFonte(this.malha.geometry);
+  }
+
   soltar(): void {
     this.cortada.soltar();
   }
@@ -184,6 +189,13 @@ const _registro = new RegistroDeRecorte<RecorteMalha>();
 /** Registra uma malha de flora (no `montarTipada`); ela sai sozinha no `dispose`. */
 export function registrarRecorteFlora(malha: THREE.InstancedMesh): void {
   _registro.registrar(malha, () => new RecorteMalha(malha));
+}
+
+/** DS23: as esferas de uma malha de chunk ainda escondido (matriz do mundo em dia); o corte só as refaz se a fonte mudar. Falso: ela não tem corte. */
+export function adiantarRecorteFlora(malha: THREE.Object3D): boolean {
+  const r = _registro.de(malha);
+  r?.adiantar();
+  return r !== undefined;
 }
 
 const _vista = new PlanosDaVista();

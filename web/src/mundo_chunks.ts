@@ -151,11 +151,15 @@ import { lerEstilo } from './estilo';
 import { configurarEstiloChao } from './estilo_chao';
 import { congelarFixo, fecharRamo } from './matrizes_fixas';
 import { GradeDoChao, adiantarMedida } from './sombra_altura';
+import { subidaCheia, subirDaFila } from './subida_adiantada';
+import { adiantarCaixa } from './recorte_chunks';
+import { adiantarRecorteFlora } from './recorte_flora';
+import { adiantarRecorteGrama } from './recorte_grama';
 import { podeFazerSombra } from './sombra_chao';
 import type { ChaoDaSombra } from './sombra_tela';
 import { chaveDoBloco, criarBlocosDaSombra, type GerenteBlocosSombra } from './sombra_blocos';
 import { invalidarSombra } from './sombra_cache';
-import { dividirEmRamos } from './percurso_cena';
+import { adiantarRamo, dividirEmRamos } from './percurso_cena';
 import { criarEsmaecer, marcarEsmaecivel } from './sombra_esmaecer';
 import { compilarFaltantes, registrarAquecimento } from './aquecer_programas';
 import { MONTANHA } from './sim/mapa/montanha';
@@ -202,9 +206,13 @@ export const RETENCAO_CHUNKS = 1;
 /**
  * Etapas da montagem de um chunk (`criarChunk`): região e relevo do chunk,
  * margem da água, malha do terreno e casca do relevo (L7: cada par em dois
- * jobs), lâmina d'água, flora, plantio, malhas da grama e medidas da sombra. Cada uma cabe num passo; o progresso da janela conta por elas.
+ * jobs), lâmina d'água, flora, plantio, malhas da grama, medidas da sombra e, DS23, cortes e subida à GPU. O progresso da janela conta por elas.
  */
-const JOBS_POR_CHUNK = 10;
+const JOBS_POR_CHUNK = 12;
+/** DS23: o job que manda os buffers à GPU (`subida_adiantada`). */
+const JOB_SUBIDA = 11;
+/** DS23: quanto dura (ms) cada passo do job que adianta os cortes. */
+const PASSO_CORTES_MS = 1;
 /** A luz a pino: o declive do chão se mede uma vez e vale para qualquer sol. */
 const A_PRUMO = new THREE.Vector3(0, -1, 0);
 
@@ -231,7 +239,7 @@ export interface PicoPasso {
 }
 
 /**
- * Medidor opcional de cada job da montagem de chunk (índice 0–9 em `NOMES_JOBS`, ms, chunk,
+ * Medidor opcional de cada job da montagem de chunk (índice em `NOMES_JOBS`, ms, chunk,
  * se tinha os dados do Worker): a simulação de corrida (`bench/corrida_cpu`)
  * o liga para achar o job que estoura o orçamento. `null` no jogo.
  */
@@ -776,6 +784,8 @@ export interface ChunkCena {
   readonly abrigos: readonly PlantaChao[];
   /** Um job da montagem (terreno, flora, grama). `true` = pronto. */
   passoJob(): boolean;
+  /** DS23: o próximo job é a subida, e a GPU já levou o que cabe neste quadro. */
+  esperaQuadro(): boolean;
   /** Etapas do descarte, independentes e idempotentes (como as da janela). */
   passosDescarte(): Array<() => void>;
   /**
@@ -930,7 +940,7 @@ export interface ChunkRefeito<C = ChunkCena> {
   readonly chave: string;
   /** O chunk que estava no cache quando o selo chegou (e continua na tela). */
   readonly velho: C;
-  readonly novo: C & { passoJob(): boolean };
+  readonly novo: C & { passoJob(): boolean; esperaQuadro?(): boolean };
   /** Os chunks do mesmo tiro trocam juntos (sem meia cratera com a borda do chunk). */
   lote: number;
   /** O novo terminou de montar (espera os outros do lote). */
@@ -1007,7 +1017,7 @@ export function executarRefeitos<C>(
       }
       i = -1;
     }
-    const r = fila.find((x) => !x.pronto && !x.espera?.());
+    const r = fila.find((x) => !x.pronto && !x.espera?.() && !x.novo.esperaQuadro?.());
     if (!r) break;
     if (feito.jobs > 0 && agora() - t0 >= orcamentoMs) break;
     feito.jobs++;
@@ -1428,6 +1438,12 @@ export async function construirCenaJanela(
   const esmaecer = criarEsmaecer();
   congelarFixo(esmaecer.fantasmas);
   conteudo.add(esmaecer.fantasmas);
+  // DS23: o que é da janela, num grupo dividido: a troca não refaz as listas do resto da cena.
+  const janelasGrupo = new THREE.Group();
+  janelasGrupo.name = 'janelas';
+  congelarFixo(janelasGrupo);
+  dividirEmRamos(janelasGrupo);
+  conteudo.add(janelasGrupo);
   /** AC13: já houve uma troca de janela de verdade (o boot e o teleporte não esmaecem). */
   let esmaecerLigado = false;
   // L3.1: as caixas do chão montado para o rastro da sombra (`sombra_tela`).
@@ -1448,8 +1464,10 @@ export async function construirCenaJanela(
   const avisarSombra = (e: { child: THREE.Object3D }): void => invalidarSombra('chunks', e.child);
   chunksGrupo.addEventListener('childadded', avisarSombra);
   chunksGrupo.addEventListener('childremoved', avisarSombra);
-  conteudo.addEventListener('childadded', avisarSombra);
-  conteudo.addEventListener('childremoved', avisarSombra);
+  for (const g of [conteudo, janelasGrupo]) {
+    g.addEventListener('childadded', avisarSombra);
+    g.addEventListener('childremoved', avisarSombra);
+  }
   const caixaChao = new THREE.Box3();
   const chaoDaSombra = (): ChaoDaSombra => {
     if (!chaoSujo) return chaoSombra;
@@ -1512,6 +1530,15 @@ export async function construirCenaJanela(
     const saida: THREE.Mesh[] = [];
     raiz.traverse((o) => {
       if ((o as THREE.Mesh).isMesh && o.castShadow) saida.push(o as THREE.Mesh);
+    });
+    return saida;
+  };
+
+  /** As malhas que o desenho do chunk visita (o que está escondido sobe quando aparecer). */
+  const malhasVisiveis = (raiz: THREE.Object3D): THREE.Mesh[] => {
+    const saida: THREE.Mesh[] = [];
+    raiz.traverseVisible((o) => {
+      if ((o as THREE.Mesh).isMesh) saida.push(o as THREE.Mesh);
     });
     return saida;
   };
@@ -1792,8 +1819,44 @@ export async function construirCenaJanela(
         }
         return aMedir.length > 0;
       },
+      // 5. DS23: o que o primeiro desenho faria de cada malha (caixas, listas e esferas dos cortes), aos poucos: na
+      //    troca, os chunks que caem na vista juntos o faziam num quadro só.
+      () => {
+        if (!aCortar) {
+          grupoChunk.updateMatrixWorld(true);
+          // Na ordem da cena: a dona antes da gêmea dela.
+          aCortar = malhasVisiveis(grupoChunk).reverse();
+          return true;
+        }
+        for (const t = performance.now(); aCortar.length && performance.now() - t < PASSO_CORTES_MS;) {
+          const m = aCortar.pop()!;
+          const inst = m as THREE.InstancedMesh;
+          if (inst.isInstancedMesh ? inst.boundingSphere === null : m.geometry.boundingSphere === null) (inst.isInstancedMesh ? inst : m.geometry).computeBoundingSphere();
+          // A gêmea do pré-passe não sobe: divide tudo com a dona (e o material dela não se troca).
+          if (adiantarRecorteFlora(m) || adiantarRecorteGrama(m)) comCorte.add(inst.instanceMatrix);
+          else if (inst.isInstancedMesh && comCorte.has(inst.instanceMatrix)) continue;
+          aSubir.push(m);
+        }
+        if (aCortar.length) return true;
+        if (!comRamo) {
+          comRamo = true;
+          adiantarRamo(grupoChunk);
+          return true;
+        }
+        adiantarCaixa(grupoChunk);
+        return false;
+      },
+      // 6. DS23: os buffers das malhas à GPU, o que cabe em cada quadro.
+      () => {
+        subirDaFila(aSubir);
+        return aSubir.length > 0;
+      },
     ];
     let feitos = 0;
+    let aCortar: THREE.Mesh[] | null = null;
+    let comRamo = false;
+    const aSubir: THREE.Mesh[] = [];
+    const comCorte = new Set<THREE.InstancedBufferAttribute>();
     let aMedir: THREE.Mesh[] | null = null;
 
     const chunk: ChunkCena = {
@@ -1836,6 +1899,7 @@ export async function construirCenaJanela(
       get caidas(): readonly FormaCaida[] {
         return caidas;
       },
+      esperaQuadro: () => feitos === JOB_SUBIDA && subidaCheia(),
       passoJob(): boolean {
         if (feitos >= jobs.length) return true;
         const k = feitos;
@@ -2264,7 +2328,7 @@ export async function construirCenaJanela(
       anterior.liberar();
       filaDescarte.push({ passos: anterior.passosDescarte(), proximo: 0 });
     }
-    conteudo.add(prep.grupo);
+    janelasGrupo.add(prep.grupo);
     // Os chunks da janela nova entram; os que saíram ficam guardados (fora da
     // tela) ou, longe, vão para o descarte.
     const grupos = new Set<THREE.Object3D>(prep.chunks.map((c) => c.grupo));
@@ -2477,13 +2541,13 @@ export async function construirCenaJanela(
     grupo.add(folhas.grupo);
     soltar.push(folhas.soltar);
     conteudo.add(grupo);
-    esmaecer.entrar([vestido, chunksGrupo], performance.now());
+    esmaecer.entrar([vestido, chunksGrupo], performance.now(), true);
     return {
       // Vestir de novo marca as variantes (`needsUpdate`), como na troca: o
       // segundo desenho compila a delas com a gêmea indexada da sombra.
       entre: () => {
         esmaecer.concluir();
-        esmaecer.entrar([vestido, chunksGrupo], performance.now());
+        esmaecer.entrar([vestido, chunksGrupo], performance.now(), true);
       },
       desfazer: () => {
         esmaecer.concluir();
@@ -2718,7 +2782,7 @@ export async function construirCenaJanela(
       const t0 = performance.now();
       let jobs = 0;
       zerarPico();
-      for (const [cx, cz] of ordem) {
+      proximo: for (const [cx, cz] of ordem) {
         const c = cache.get(chaveDe(cx, cz));
         // Sem dados do Worker o chunk espera (calcular a grama aqui custa 200–400 ms no celular).
         if (!c || c.pronto || !(c.temDados || c.iniciado)) continue;
@@ -2726,6 +2790,8 @@ export async function construirCenaJanela(
           const gasto = performance.now() - t0;
           const k = c.proximoJob;
           if ((jobs > 0 || !obrigatorio) && gasto + (ESTIMATIVA_JOB[k] ?? 0) > orcamentoMs) return jobs;
+          // Este espera, e o seguinte da lista anda.
+          if (c.esperaQuadro()) continue proximo;
           const tj = performance.now();
           c.passoJob();
           const ms = performance.now() - tj;

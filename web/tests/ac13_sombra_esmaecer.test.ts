@@ -90,7 +90,8 @@ describe('AC13 — sombra da faixa que entra e sai no tempo', () => {
       pedidosSombra.objetos.length = 0;
       if (sobe) e.entrar([c.grupo], 0);
       else e.sair([c.grupo], 0);
-      expect(new Set(pedidosSombra.objetos)).toEqual(new Set([c.flora, c.casca]));
+      // DS23: no começo o mapa não muda: a que entra não grava nada e a que sai está inteira.
+      expect(pedidosSombra.objetos).toEqual([]);
       const u = compilar(c.arvore.customDepthMaterial as THREE.MeshDepthMaterial, { fragmentShader: 'void main() {}', vertexShader: '' }).uniforms.uEsmaecer as { value: number };
       let avisos = 0;
       let antes = ficam(u.value);
@@ -113,6 +114,40 @@ describe('AC13 — sombra da faixa que entra e sai no tempo', () => {
       // Nunca o redesenho sem olhar onde estão.
       expect(pedidosSombra.tudo).toBe('');
     }
+  });
+
+  it('DS23: quem entra só vai ao passe no primeiro nível, e sai da transição lançando sombra', () => {
+    const lanca = (c: ReturnType<typeof chunk>): boolean[] => [c.arvore, c.casca, c.mancha].map((m) => m.castShadow);
+    for (const fim of ['no tempo', 'antes do primeiro nível']) {
+      const e = criarEsmaecer(), c = chunk('chunk:0,0');
+      e.entrar([c.grupo], 0);
+      expect(lanca(c)).toEqual([false, false, false]);
+      e.quadro(5);
+      expect(lanca(c)).toEqual([false, false, false]);
+      if (fim === 'no tempo') {
+        pedidosSombra.objetos.length = 0;
+        e.quadro(70);
+        expect(pedidosSombra.objetos).toContain(c.flora);
+        expect(lanca(c)).toEqual([true, true, false]);
+        e.quadro(1000);
+      } else e.concluir();
+      expect(lanca(c)).toEqual([true, true, false]);
+      // O aquecimento do boot precisa delas no passe desde já.
+      e.entrar([c.grupo], 2000, true);
+      expect(lanca(c)).toEqual([true, true, false]);
+      e.concluir();
+    }
+  });
+
+  it('DS23: a variante só se marca de novo quando a chave do programa dela muda', () => {
+    const e = criarEsmaecer(), c = chunk('chunk:0,0');
+    let chave = 'a';
+    c.prof.customProgramCacheKey = () => chave;
+    const versao = (): number => { e.entrar([c.grupo], 0); const v = (c.arvore.customDepthMaterial as THREE.Material).version; e.concluir(); return v; };
+    const primeira = versao();
+    expect(versao()).toBe(primeira);
+    chave = 'b';
+    expect(versao()).toBeGreaterThan(primeira);
   });
 
   it('saída: a flora vai aos fantasmas só na camada de sombra, apaga e volta ao chunk', () => {
