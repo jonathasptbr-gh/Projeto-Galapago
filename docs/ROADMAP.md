@@ -6,12 +6,12 @@ Lista única do que fazer, só com o vivo; é a tela do operador. O método est�
 
 - **Prioridade (operador, 24/12):** **só desempenho**, com exclusividade: a fila OT. Os biomas e a ambientação já satisfazem: ali, só ajuste pontual. **Sombra:** 32% de um desenho que a refaz no outono, 22% no alto; as copas, 8% no outono.
 - **Primeira linha de chegada (operador, 25/12), cumprida:** 60 de FPS potencial em todos os lugares do MAPA DE TESTES. Agora, a meta de folga, 90 e 75. **Objetivo final:** 60 reais o tempo todo, sem travada, e uns 100 de potencial em todos os lugares.
-- **Medido**, duas rodadas do MAPA (no carregador e fora dele, com economia de bateria): 60 reais nos 13 lugares; quadros perdidos, 1 e 3. **Engasgos da corrida:** 3 em cada, até 33 ms (antes 6, até 83); o de 83 não voltou, sem causa provada. Falta medir DS19 e DS23 no aparelho.
+- **Medido**, duas rodadas do MAPA (no carregador e fora dele, com economia de bateria): 60 reais nos 13 lugares; quadros perdidos, 1 e 3. **Engasgos da corrida:** 3 em cada, até 33 ms (antes 6, até 83); o de 83 não voltou, sem causa provada. Falta medir DS19, DS23 e DS42 no aparelho.
 - **Possível, 1ª/2ª:** outono 75 (incerta)/77, outono quente 75/74 (perto da meta de 75), alto 88/85, pedras 90/92, urze 102/103, encosta 96/91, vagalumes 93/91, margem 94/95, mata 92/89, neve 90/89, ravina 88/89, campo 102/102, lago 92/93, incêndio 94/94.
 - **Espelho de plantas, medido:** GPU 5 a 15% mais leve em 4 lugares, igual nas pedras, algo mais pesada no outono (1,51 a 1,56 cargas; eram 1,36 a 1,50); CPU ~0,5 ms a mais na água. **A observar:** CPU da `cena` (outono 3,2 a 3,5 ms; campo 2,9).
 - **Depois do desempenho:** nascentes da montanha (R47, por imagens, em etapas), escalada (ES1), B99 com LC5b, R46 e FC1. **E então, nesta ordem (operador):** barrancos com volume (RT8b), LC6, LC7, LC9 e LC12, LC17, LC13 a LC16, AC11b e AC9b.
 - **Varredura de prova**, uma vez, por volta de 2027-01-22, até US$ 50: as áreas que mais mudaram, revisadas por inteiro, com quem tente derrubar cada achado. Limpo: bem menos que 3 achados por mil linhas e nenhum tipo que o gate barra. Erro repetido: trocar a regra que falhou, não somar outra.
-- A gerência mantém **2 ou 3 sessões de trabalho** ao mesmo tempo, **até 6 na fase de desempenho**, em áreas separadas, no modelo mais leve que dê conta, e fecha as decisões antes de abrir (operador). Publicação em conjunto, uma ou duas por dia; conserto urgente sai na hora.
+- A gerência mantém **2 ou 3 sessões de trabalho** ao mesmo tempo, **até 6 na fase de desempenho**, em áreas separadas, com modelo e esforço pela tarefa ([protocolo](PROTOCOLO-AGENTES.md#executar-ou-delegar)), e fecha as decisões antes de abrir (operador). Publicação em conjunto, uma ou duas por dia; conserto urgente sai na hora.
 
 ## Decisões pendentes
 

@@ -39,6 +39,7 @@ Cada uma só muda com o operador (regra do operador).
 | direção | mantém foco, camadas, Estacionamento e conceito; não escreve código | conceito e roadmap |
 
 - **Quem abre sessões:** a gerência, até o número de sessões de trabalho ao mesmo tempo que o operador puser no §Agora do roadmap (gerência e direção não contam); sem número, só o operador. Nunca duas nos mesmos arquivos. Sessão de trabalho não abre outra sessão; pode chamar agentes dentro dela.
+- **Modelo e esforço pela tarefa** (operador): do Sonnet, no trabalho mecânico, ao Opus com esforço alto, no pesado; quem abre a sessão escreve sempre os dois ([níveis](docs/PROTOCOLO-AGENTES.md#executar-ou-delegar)).
 - **Teste no aparelho:** o item conta como pronto, e só volta a ser problema quando o operador relatar um erro.
 - **Relatório:** curto — o que mudou, a **versão publicada** (`0.S.P`, a do canto do jogo) e o link https://jonathasptbr-gh.github.io/Projeto-Galapago/ (sem parâmetro de debug); formato em [§Relatar](docs/PROTOCOLO-AGENTES.md#relatar). Sem resumo de consumo ou desempenho, salvo pedido.
 - O operador fala português, usa o celular e decide o design. O agente faz o código e nunca pede que ele mexa no repositório.

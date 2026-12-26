@@ -17,9 +17,10 @@ O [contrato](../AGENTS.md) diz o que vale; aqui fica o como.
 
 - Fazer direto o que é pequeno ou depende do contexto da conversa.
 - Delegar fatia autocontida quando há independência real ou ganho de contexto. O briefing traz objetivo e aceite, caminhos, invariantes, limites, comando de verificação e retorno esperado.
-- **Um escritor por clone por vez.** Leitura pode ser paralela; escrita, não. Trabalhador não redelega; correção relacionada volta ao mesmo agente.
-- Conferir o diff e a evidência do trabalhador, não só o relato.
-- Modelo: lote mecânico e bem descrito (tirar espécie, trocar cor ou valor, limpeza) vai no Sonnet; investigação, estudo, água, desempenho ou lote que mexe em muitos sistemas, no Opus. Quem abre a sessão diz o modelo.
+- **Um escritor por clone por vez.** Leitura pode ser paralela; escrita, não. Trabalhador não redelega; correção relacionada volta ao mesmo agente. Conferir o diff e a evidência do trabalhador, não só o relato.
+- **Modelo e esforço** (operador): quem abre a sessão escolhe os dois pela tarefa e os escreve sempre no `create_session` (`model` e `effort`; o esforço só se escolhe na abertura). Na dúvida entre dois, o de cima.
+  - **Sonnet, médio:** lote mecânico e bem descrito (tirar espécie, trocar cor ou valor, limpeza, só documentos). **Opus, médio:** lote comum, publicação, avaliação.
+  - **Opus, alto:** investigação, estudo, desempenho, sombra e luz, água, geração do mundo, revisão visual ou lote que mexe em muitos sistemas.
 
 ## Verificar
 
@@ -53,10 +54,9 @@ O guardião (`tools/docs.mjs`) diz a regra, o arquivo e a linha do que falta. A 
 
 ## Reparar
 
-- Cada tentativa parte de uma hipótese e termina com evidência nova.
+- Cada tentativa parte de uma hipótese e termina com evidência nova. Falha externa (rede, runner) não pede mudança especulativa de código.
 - **Teto: 3 tentativas ou 20 minutos no mesmo erro.** Trocar de agente não zera o teto. No limite, parar e devolver comando, erro, hipóteses e a decisão necessária.
 - **Engasgo ou lentidão sem causa provada** ganha uma sessão só; depois dela, espera uma rodada nova do teste no aparelho (operador).
-- Falha externa (rede, runner) não pede mudança especulativa de código.
 
 ## Git
 
@@ -141,7 +141,7 @@ O que cada papel faz e quem abre sessões está no [contrato](../AGENTS.md#como-
 
 ## Abrir uma sessão
 
-Para quem abre (gerência ou operador). Na nuvem, `create_session` (mesmo ambiente e repositório) com o prompt abaixo; sem a ferramenta, o prompt vai na resposta, num bloco de código para copiar.
+Para quem abre (gerência ou operador). Na nuvem, `create_session` (mesmo ambiente e repositório, com [`model` e `effort`](#executar-ou-delegar)) com o prompt abaixo; sem a ferramenta, o prompt vai na resposta, num bloco de código para copiar.
 Na troca, a passagem leva o que o roadmap não diz: promessas e perguntas em aberto ao operador, sessões vivas com id e ramo, erros já achados. A nova gerência avisa as sessões vivas do seu id e só então arquiva a anterior (`archive_session`); a de trabalho, quem arquiva é a gerência.
 O prompt preenchido é efêmero: não vai ao repositório. Título (operador): `⭐ GERÊNCIA`, `🚀 Publicação`, `🧭 DIREÇÃO`, `🔨 <assunto> (<item>)`; parada, `💤`.
 ```md
