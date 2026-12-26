@@ -136,6 +136,20 @@ describe('depois da vista, no sentido da luz', () => {
     contornoDosPontos(cantos, 8, ex, ey, LIDO, LIDO, FOLGA, c);
     expect(c.planos).toEqual(so.planos);
   });
+
+  it('corta logo além da margem do filtro e da folga: no lado por onde a luz sai e abaixo do chão visto, se ele é conhecido', () => {
+    const d = new THREE.Vector3(0.6, -0.8, 0), ex = new THREE.Vector3(0.8, 0.6, 0), ey = new THREE.Vector3(0, 0, 1);
+    // A vista vai de x = −10 a x = 10; a luz sai pelo lado de 10.
+    const vista = [new THREE.Plane(new THREE.Vector3(-1, 0, 0), 10), new THREE.Plane(new THREE.Vector3(1, 0, 0), 10)];
+    const fora = (yBaixo: number, x: number, y: number): boolean => {
+      const c = novoContorno();
+      fecharDepoisDaVista(c, vista, yBaixo, d, ex, ey, 0.5, 0.2, 2);
+      return foraDoContorno(c, new THREE.Vector3(x, y, 0), 0);
+    };
+    // Lado: 10 + 0,8 · 0,5 + 2. Chão: −3 − 0,6 · 0,5 − 4.
+    expect([fora(-3, 12.39, 0), fora(-3, 12.41, 0), fora(-3, -500, 0)]).toEqual([false, true, false]);
+    expect([fora(-3, 0, -7.29), fora(-3, 0, -7.31), fora(Number.NaN, 0, -500)]).toEqual([false, true, false]);
+  });
 });
 
 describe('corte das instâncias', () => {
