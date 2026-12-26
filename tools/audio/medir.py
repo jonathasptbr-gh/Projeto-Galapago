@@ -65,9 +65,10 @@ def golpe(d, i):
     """O corte `i` do som `d` com o volume 1, como o motor o toca."""
     x, taxa = ler(d['arquivo']), d.get('taxa', 1)
     ini = int(d.get('cortes', [0])[i] * SR)
-    y = passa_baixa(na_taxa(x[ini:ini + int(d.get('golpe', 2) * SR)], taxa), d.get('corte_hz', 0))
+    y = passa_baixa(na_taxa(x[ini:ini + int((d['golpes'][i] if 'golpes' in d else d.get('golpe', 2)) * SR)], taxa), d.get('corte_hz', 0))
     t, real = np.arange(len(y)) / SR, len(y) / SR
-    env = np.clip((real - t) / (real * 0.25), 0, 1)
+    # A frase de um bicho (`vozes_max`) já vem do arquivo com a entrada e a saída.
+    env = np.ones(len(y)) if 'vozes_max' in d else np.clip((real - t) / (real * 0.25), 0, 1)
     if d.get('ataque_s'):
         env = np.minimum(env, t / d['ataque_s'])
     return y * env * d.get('ganhos', [1] * (i + 1))[i]
@@ -97,6 +98,8 @@ def linhas(j):
         yield nome, C[nome], C[nome]['volume'], True
     yield 'pássaros', A['passaros'], A['passaros']['volume'], True
     yield 'insetos', A['insetos'], A['insetos']['volume'], True
+    if 'cigarra' in A:
+        yield 'cigarra', A['cigarra'], A['cigarra']['volume'], True
     yield 'sapo', A['sapos'], A['sapos']['volume'], True
     yield 'fogo', A['fogo'], A['fogo']['volume'], True
     yield 'corredeira', {**A['agua'], 'corte_hz': W['agua']['corte_cheio_hz']}, W['agua']['volume'], True

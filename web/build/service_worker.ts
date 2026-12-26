@@ -14,7 +14,7 @@ export const SOB_DEMANDA: readonly string[] = [
   'data/flora_estilo_copas.json',
   // AU1: os sons baixam depois da abertura, um por vez (`audio/som_jogo.ts`).
   ...['passo_grama', 'passo_pedra', 'passo_folhas', 'passo_neve', 'passo_agua', 'comer', 'gole', 'respiracao', 'ganido',
-    'vento', 'passaros', 'insetos', 'rio', 'chuva', 'fogo', 'passo_terra', 'ofego', 'sapo', 'mergulho', 'vento_pulo', 'trovao'].map((n) => `audio/${n}.ogg`),
+    'vento', 'passaros', 'insetos', 'cigarra', 'rio', 'chuva', 'fogo', 'passo_terra', 'ofego', 'sapo', 'mergulho', 'vento_pulo', 'trovao'].map((n) => `audio/${n}.ogg`),
 ];
 
 /** Fora da lista do SW (rede sempre): o próprio script, o carimbo do CI, a impressão do código e o crédito dos sons, que o jogo não lê. */

@@ -379,7 +379,7 @@ export function rotuloVolume(volume: number): string {
 export const SEQUENCIA_TESTE = [
   'passo:grama', 'passo:terra', 'passo:pedra', 'passo:folhas', 'passo:neve', 'passo:agua', 'passo:lama', 'rocar',
   'comer', 'beber', 'respiracao', 'ganido', 'dormir', 'mergulho', 'vento_pulo',
-  'vento', 'chuva', 'trovao', 'corredeira', 'cachoeira', 'coluna', 'passaros', 'insetos', 'sapos', 'fogo',
+  'vento', 'chuva', 'trovao', 'corredeira', 'cachoeira', 'coluna', 'passaros', 'insetos', 'cigarra', 'sapos', 'fogo',
 ] as const;
 export type ItemTeste = (typeof SEQUENCIA_TESTE)[number];
 
@@ -389,7 +389,7 @@ export const NOME_TESTE: Record<ItemTeste, string> = {
   'passo:folhas': 'PASSO NAS FOLHAS', 'passo:neve': 'PASSO NA NEVE', 'passo:agua': 'PASSO NA ÁGUA',
   'passo:lama': 'PASSO NA LAMA', rocar: 'ROÇAR NO MATO', comer: 'COMER', beber: 'BEBER', respiracao: 'OFEGO',
   ganido: 'GANIDO', dormir: 'DORMIR', mergulho: 'QUEDA NA ÁGUA', vento_pulo: 'VENTO DO PULO', vento: 'VENTO',
-  chuva: 'CHUVA', trovao: 'TROVÃO', corredeira: 'CORREDEIRA', cachoeira: 'CACHOEIRA', coluna: 'CACHOEIRA EM COLUNA', passaros: 'PÁSSAROS', insetos: 'INSETOS', sapos: 'SAPO', fogo: 'FOGO',
+  chuva: 'CHUVA', trovao: 'TROVÃO', corredeira: 'CORREDEIRA', cachoeira: 'CACHOEIRA', coluna: 'CACHOEIRA EM COLUNA', passaros: 'PÁSSAROS', insetos: 'INSETOS', cigarra: 'CIGARRA', sapos: 'SAPO', fogo: 'FOGO',
 };
 
 /** Quantos passos o teste dá andando, antes dos de corrida. */
@@ -401,6 +401,8 @@ export function compassoDoTeste(item: ItemTeste): { vao: number; vezes: number; 
   if (item === 'mergulho') return { vao: 1.2, vezes: 2, dur: 2.4 };
   if (item === 'vento_pulo') return { vao: 2.2, vezes: 2, dur: 4.4 };
   if (item === 'trovao') return { vao: 9, vezes: 1, dur: 9 };
+  if (item === 'passaros') return { vao: 3.2, vezes: 3, dur: 8.6 };
+  if (item === 'insetos' || item === 'cigarra') return { vao: 2.2, vezes: 2, dur: 3.8 };
   if (item.startsWith('passo:')) return { vao: 0.55, vezes: 2 * ANDANDO_NO_TESTE, dur: 3.45 };
   return { vao: 0.55, vezes: 3, dur: 1.8 };
 }

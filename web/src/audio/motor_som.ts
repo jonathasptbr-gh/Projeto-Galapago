@@ -1,7 +1,7 @@
 /**
  * AU1 — o motor de som (Web Audio). Executa o que `som_jogo.ts` decide:
- * camadas em laço (vento, chuva, água, pássaros, insetos, fogo, respiração,
- * sono) e golpes curtos (passos, comer, beber, ganido, coaxo, trovão).
+ * camadas em laço (vento, chuva, água, fogo, respiração, sono), golpes curtos
+ * (passos, comer, beber, ganido, trovão) e a voz dos bichos, que anda com eles.
  *
  * - O `AudioContext` só nasce no primeiro toque do jogador (autoplay).
  * - Os arquivos são baixados um por vez, depois do boot (`carregar`), e
@@ -23,6 +23,8 @@ type Ctor = typeof AudioContext;
 
 /** Tempo de suavização das trocas de volume (s). */
 const SUAVE = 0.12;
+/** A rampa (s) de quem cala no meio da frase: sem estalo. */
+const CALA = 0.04;
 const SILENCIO_PARA_PARAR_S = 3;
 /** Quanto espera para pedir de novo o som que não baixou; dobra a cada falha, até o teto. */
 const ESPERA_MS = 5_000;
@@ -55,6 +57,13 @@ export interface Golpe {
   /** SM2: entrada suave (s): sem ela, o corte que começa no meio da gravação estala. */
   ataqueS?: number;
   pos?: Ponto3 | null;
+}
+
+/** Um golpe que segue a fonte dele enquanto soa. */
+export interface GolpeVivo {
+  mover(pos: Ponto3, volume: number): void;
+  /** Cala em rampa, no meio do som. */
+  calar(): void;
 }
 
 export class MotorSom {
@@ -301,8 +310,35 @@ export class MotorSom {
 
   /** Um golpe curto (passo, mordida, gole, ganido), posicional se `pos`. */
   tocar(g: Golpe): boolean {
+    return !!this.lancar(g, false);
+  }
+
+  /** A frase de um bicho: a entrada e a saída já vêm no arquivo, e o volume e o lugar mudam enquanto soa. */
+  cantar(g: Golpe & { pos: Ponto3 }): GolpeVivo | null {
+    const l = this.lancar(g, true), ctx = this.ctx;
+    if (!l || !ctx) return null;
+    let enviado = g.volume;
+    return {
+      mover: (pos, volume) => {
+        if (l.p) this.moverPanner(l.p, pos);
+        // Só reenvia o que se ouve mudar (automação por quadro pesa).
+        if (Math.abs(volume - enviado) <= 0.03 * enviado) return;
+        enviado = volume;
+        l.gan.gain.cancelScheduledValues(ctx.currentTime);
+        l.gan.gain.setTargetAtTime(volume, ctx.currentTime, SUAVE);
+      },
+      calar: () => {
+        if (!this.soando.delete(l.f)) return;
+        l.gan.gain.cancelScheduledValues(ctx.currentTime);
+        l.gan.gain.setTargetAtTime(0, ctx.currentTime, CALA);
+        l.f.stop(ctx.currentTime + 8 * CALA);
+      },
+    };
+  }
+
+  private lancar(g: Golpe, vivo: boolean): { f: AudioBufferSourceNode; gan: GainNode; p: PannerNode | null } | null {
     const ctx = this.ctx, geral = this.geral, buf = this.buffers.get(g.arquivo);
-    if (!ctx || !geral || !buf || ctx.state !== 'running' || this.ganhoGeral <= 0) return false;
+    if (!ctx || !geral || !buf || ctx.state !== 'running' || this.ganhoGeral <= 0) return null;
     const f = ctx.createBufferSource();
     f.buffer = buf;
     f.playbackRate.value = g.taxa ?? 1;
@@ -310,12 +346,15 @@ export class MotorSom {
     const t = ctx.currentTime;
     const dur = Math.max(0.05, Math.min(g.dur, buf.duration - g.inicio));
     const real = dur / (g.taxa ?? 1);
-    if (g.ataqueS) {
+    if (vivo) gan.gain.setValueAtTime(g.volume, t);
+    else if (g.ataqueS) {
       gan.gain.setValueAtTime(0, t);
       gan.gain.linearRampToValueAtTime(g.volume, t + Math.min(g.ataqueS, real * 0.75));
     } else gan.gain.setValueAtTime(g.volume, t);
-    gan.gain.setValueAtTime(g.volume, t + real * 0.75);
-    gan.gain.linearRampToValueAtTime(0, t + real);
+    if (!vivo) {
+      gan.gain.setValueAtTime(g.volume, t + real * 0.75);
+      gan.gain.linearRampToValueAtTime(0, t + real);
+    }
     let saida: AudioNode = f;
     if (g.corteHz && g.corteHz > 0) {
       const fil = ctx.createBiquadFilter();
@@ -330,7 +369,7 @@ export class MotorSom {
       gan.connect(p);
       p.connect(geral);
     } else gan.connect(geral);
-    f.start(t, Math.max(0, g.inicio), dur + 0.02);
+    f.start(t, Math.max(0, g.inicio), vivo ? dur : dur + 0.02);
     this.soando.add(f);
     f.onended = () => {
       this.soando.delete(f);
@@ -339,7 +378,7 @@ export class MotorSom {
       p?.disconnect();
     };
     this.golpes++;
-    return true;
+    return { f, gan, p };
   }
 
   /** Corta os golpes que ainda soam (o teste passa de um som longo a outro). */

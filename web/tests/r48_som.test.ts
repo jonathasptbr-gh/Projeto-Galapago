@@ -11,7 +11,7 @@ import { AmbienteDaArea, borbulho, type AguaQueSoa, type EntradaArea } from '../
 const W = DEFS_SOM.area, Q = W.queda;
 const novo = (): AmbienteDaArea => new AmbienteDaArea(W, DEFS_SOM.ambiente, DEFS_SOM.distancia);
 const entrada = (o: Partial<EntradaArea>): EntradaArea => ({
-  dt: 1 / 30, x: 0, z: 0, luzSolar: 1, vento: 0.4, chuva: 0, neve: 0, aguaSom: () => null, quedas: () => [], bichos: () => [], sorteio: () => 0.5, ...o,
+  dt: 1 / 30, x: 0, y: 0, z: 0, luzSolar: 1, vento: 0.4, chuva: 0, neve: 0, aguaSom: () => null, quedas: () => [], bichos: () => [], sorteio: () => 0.5, ...o,
 });
 function rodar(a: AmbienteDaArea, s: number, o: Partial<EntradaArea>): AmbienteDaArea {
   for (let i = 0; i < s * 30; i++) a.quadro(entrada(o));

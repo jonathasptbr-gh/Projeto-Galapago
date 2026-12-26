@@ -38,24 +38,29 @@
     "vento": { "arquivo": "vento", "minimo": 0.25, "maximo": 2.2, "taxa_min": 0.85, "taxa_max": 1.15 },
     "chuva": { "arquivo": "chuva", "volume": 0.6 },
     "agua": { "arquivo": "rio" },
-    "passaros": { "arquivo": "passaros", "volume": 0.2, "luz_ini": 0.15, "luz_cheia": 0.6 },
-    "insetos": { "arquivo": "insetos", "volume": 0.18, "luz_ini": 0.05, "luz_cheia": 0.4 },
-    "sapos": { "arquivo": "sapo", "cortes": [0, 0.45, 0.9, 1.35, 1.8, 2.25], "golpe": 0.42, "volume": 0.15, "coaxos_por_s": 0.7 },
+    "passaros": {
+      "arquivo": "passaros", "cortes": [0, 2.32, 3.88, 5.64, 8.64, 10.84, 12.65], "golpes": [2.22, 1.46, 1.66, 2.9, 2.1, 1.71, 0.97],
+      "timbres": [[0, 1, 2], [3, 4], [5, 6]], "volume": 0.17, "luz_ini": 0.15, "luz_cheia": 0.6, "pausa_s": [6, 16], "vozes_max": 3
+    },
+    "insetos": {
+      "arquivo": "insetos", "cortes": [0, 1.78, 3.12], "golpes": [1.68, 1.24, 1.24], "volume": 0.13, "luz_ini": 0.05, "luz_cheia": 0.4,
+      "pausa_s": [1.5, 5], "vozes_max": 3
+    },
+    "cigarra": { "arquivo": "cigarra", "cortes": [0, 1.32, 2.58], "golpes": [1.22, 1.16, 1.34], "volume": 0.12, "pausa_s": [2, 6], "vozes_max": 2 },
+    "sapos": { "arquivo": "sapo", "cortes": [0, 0.45, 0.9, 1.35, 1.8, 2.25], "golpe": 0.45, "volume": 0.15, "pausa_s": [1.5, 5], "vozes_max": 2 },
     "trovao": { "arquivo": "trovao", "golpe": 9, "volume": 0.35, "atraso_s": [0.8, 3], "volume_longe": 0.5 },
     "fogo": { "arquivo": "fogo", "volume": 0.8, "raio": 30, "cheio_com": 8, "busca_s": 0.5 }
   },
-  "_leia_area": "R30: o ambiente que segue o lugar (web/src/sim/som_ambiente.ts). 'vento': 'piso' é a fração do volume na calmaria; o corte (Hz) abre da calmaria à ventania. 'agua': só soa a queda rápida com corrente; 'volume' é o teto, 'v' (u/s) onde a corrente passa a contar, e o corte (Hz) abre do trecho fraco ao cheio. 'queda': a cachoeira, a mesma gravação mais lenta (a coluna, mais grave), com alcance próprio. 'escuta': o raio (u) olhado em volta, as células por quadro e quantas delas são lidas do mapa. 'bichos': a soma dos bichos à mostra em volta (cada um pelo ganho da distância) em que o coro está a 63 %; 'segundo' é a cópia do canto que cobre as pausas da gravação. As rampas em segundos.",
+  "_leia_area": "R30: o ambiente que segue o lugar (web/src/sim/som_ambiente.ts). 'vento': 'piso' é a fração do volume na calmaria; o corte (Hz) abre da calmaria à ventania. 'agua': só soa a queda rápida com corrente; 'volume' é o teto, 'v' (u/s) onde a corrente passa a contar, e o corte (Hz) abre do trecho fraco ao cheio. 'queda': a cachoeira, a mesma gravação mais lenta (a coluna, mais grave), com alcance próprio. 'escuta': o raio (u) olhado em volta, as células por quadro e quantas delas são lidas do mapa. 'bichos' (SM3): a distância do bicho até a criatura, menor que o raio da microfauna, e o teto da soma das vozes, em vezes a de um bicho ao lado; a voz de cada tipo está em 'ambiente' ('golpes': a duração de cada frase; 'timbres': as frases de cada indivíduo; 'pausa_s' entre duas dele; 'vozes_max' ao mesmo tempo). A rampa em segundos.",
   "area": {
     "vento": { "volume": 0.8, "piso": 0.25, "corte_calmo_hz": 500, "corte_forte_hz": 6000 },
     "agua": { "volume": 0.17, "v": [0.8, 1.1], "corte_fraco_hz": 1800, "corte_cheio_hz": 6000 },
     "queda": { "volume": 0.3, "distancia": { "ref": 5, "max": 44, "queda": 1 }, "taxa_degraus": 0.8, "taxa_coluna": 0.58, "corte_fraco_hz": 900, "corte_cheio_hz": 3200 },
     "escuta": { "raio": 24, "por_quadro": 90, "leituras": 12 },
     "bichos": {
-      "distancia": { "ref": 6, "max": 36, "queda": 0.6 },
-      "passaros_soma": 5, "insetos_soma": 5, "sapos_soma": 0.8, "cigarra_dia": 0.35,
-      "segundo": { "taxa": 0.94, "volume": 0.7 }
+      "distancia": { "ref": 3, "max": 26, "queda": 1 },
+      "soma_max": 1.3, "cigarra_dia": 0.3
     },
-    "rampa_agua_s": 1.2,
-    "rampa_bichos_s": 3
+    "rampa_agua_s": 1.2
   }
 }

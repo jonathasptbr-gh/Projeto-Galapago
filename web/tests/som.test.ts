@@ -240,12 +240,13 @@ describe('AU1 — arquivos e créditos', () => {
     const golpes = [
       ...Object.values(passos.tipos), passos.rocar, criatura.comer, criatura.beber, criatura.mergulho, criatura.vento_pulo, ambiente.sapos,
       { ...ambiente.trovao, cortes: [0] },
+      ...[ambiente.passaros, ambiente.insetos, ambiente.cigarra].flatMap((v) => v.cortes.map((c, i) => ({ arquivo: v.arquivo, cortes: [c], golpe: v.golpes[i] }))),
     ];
     for (const g of golpes) for (const c of g.cortes) expect(c + g.golpe, `${g.arquivo} ${c}`).toBeLessThanOrEqual(duracao(g.arquivo) + 0.12);
   });
 
   it('o TESTAR SONS passa por todos os grupos do conceito', () => {
-    for (const k of ['passo:grama', 'passo:agua', 'comer', 'beber', 'respiracao', 'ganido', 'dormir', 'vento', 'chuva', 'corredeira', 'cachoeira', 'coluna', 'passaros', 'insetos', 'sapos', 'fogo']) {
+    for (const k of ['passo:grama', 'passo:agua', 'comer', 'beber', 'respiracao', 'ganido', 'dormir', 'vento', 'chuva', 'corredeira', 'cachoeira', 'coluna', 'passaros', 'insetos', 'cigarra', 'sapos', 'fogo']) {
       expect(SEQUENCIA_TESTE).toContain(k);
     }
   });
@@ -262,6 +263,7 @@ describe('AU1b — sons mais sutis', () => {
     som.motor.destravar = () => {};
     const golpes: { arquivo: string; volume: number; inicio: number }[] = [];
     som.motor.tocar = (g) => (golpes.push({ arquivo: g.arquivo, volume: g.volume, inicio: g.inicio }), true);
+    som.motor.cantar = (g) => (golpes.push({ arquivo: g.arquivo, volume: g.volume, inicio: g.inicio }), null);
     return { som, golpes, m };
   };
   const entrada = (over: Partial<EntradaSom>): EntradaSom => ({

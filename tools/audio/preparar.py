@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-AU1 e SM1 — prepara os sons do jogo a partir de fontes CC0 (OpenGameArt e Archive.org).
+AU1, SM1 e SM3 — prepara os sons do jogo a partir de fontes CC0 (OpenGameArt e Archive.org).
 
 Baixa cada fonte (a URL e o trecho ficam aqui, para refazer igual), corta,
 faz o laço sem emenda (cruzamento no fim), passa para mono, nivela e grava
@@ -31,14 +31,17 @@ FONTES = {
     'respiracao': (B + 'breathing%20tired.ogg', None),
     'cao': (B + 'montageAudio-20120706%40125721.mp3', None),
     'chuva': (B + 'amb_rain_loop_1.ogg', None),
-    'passaros': (B + 'birds-isaiah658.ogg', None),
-    'grilos': (B + 'crickets-oneloop.mp3', None),
     'folhas': (RED + 'Footsteps_2/R10-44-Footsteps%20in%20Leaves.wav', None),
     'passo_na_agua': (RED + 'Footsteps_2/R10-31-Walking%20in%20Water.wav', None),
     'terra': (RED + 'Footsteps_3/R11-11-Running%20on%20Dirt.wav', None),
     'lambidas': (RED + 'Animals_Dogs/R01-21-Dog%20Lapping.wav', None),
     'ofego': (RED + 'Animals_Dogs/R24-17-Fast%20Dog%20Panting.wav', None),
     'sapo': (RED + 'Animals_Misc/R28-18-Single%20Frog%20Chirps.wav', None),
+    'cotovia': (RED + 'Animals_Birds/R30-40-Western%20Meadow%20Lark%20Calls.wav', None),
+    'carrica': (RED + 'Animals_Birds/R30-39-Canyon%20Wren%20Sings.wav', None),
+    'passarinho': (RED + 'Animals_Birds/R30-38-Small%20Bird%20Calling.wav', None),
+    'grilo': (RED + 'Animals_Misc/R28-15-Chirping%20Crickets.wav', None),
+    'grilo_agudo': (RED + 'Animals_Misc/R28-17-High%20Chirping%20Crickets.wav', None),
     'respingos': (RED + 'Water_1/R23-09-Water%20Splashes.wav', None),
     'fogo': (RED + 'Fire/R09-66-Close%20Up%20Burning%20Fire.wav', None),
     'riacho': (SSE + 'WATER/FLOW/WATRFlow_Mountain%20stream%20gurgling%20and%20splashing_CS_USC.wav', None),
@@ -56,8 +59,6 @@ SONS = {
     'respiracao': ('respiracao', 0.0, 3.0, 0.12, 24, -20),
     'ganido': ('cao', 30.28, 1.65, 0, 24, -18),
     'chuva': ('chuva', 10.0, 14.0, 1.5, 24, -22),
-    'passaros': ('passaros', 2.0, 24.0, 2.0, 28, -24),
-    'insetos': ('grilos', 0.0, 11.0, 0.8, 24, -24),
 }
 
 # SM1 — nivelados pelo volume PERCEBIDO (ponderação A), não pelo RMS: o grave que o
@@ -81,6 +82,20 @@ GOLPES = {
     'mergulho': ('respingos', [0.4, 2.1, 3.79], 1.1, 24, -20.0, 80, None),
     'vento_pulo': ('rajada', [4.6, 8.2, 14.4], 2.0, 28, -20.0, 160, 'sopro'),
     'trovao': ('trovao', [0.3], 9.0, 24, -20.0, 40, 'trovao'),
+}
+
+# SM3 — a voz de UM bicho: frases inteiras, cada uma com a sua duração, em fila com um
+# vão mudo entre elas: (kbps, alvo dB(A), corta abaixo de Hz, [(fonte, corta acima de Hz
+# ou 0, [(início s, fim s)…])…]). Imprime os `cortes` e os `golpes` de `dados/audio.json`.
+VAO_MUDO = 0.1
+FRASES = {
+    'passaros': (28, -21.0, 900, [
+        ('cotovia', 0, [(2.63, 4.85), (6.74, 8.2), (10.84, 12.5)]),
+        ('carrica', 0, [(3.5, 6.4), (12.1, 14.2)]),
+        ('passarinho', 5500, [(2.74, 4.45), (5.45, 6.42)]),
+    ]),
+    'insetos': (24, -24.0, 900, [('grilo', 0, [(4.42, 6.1), (6.12, 7.36), (7.82, 9.06)])]),
+    'cigarra': (24, -24.0, 900, [('grilo_agudo', 0, [(1.24, 2.46), (2.58, 3.74), (3.84, 5.18)])]),
 }
 
 
@@ -210,12 +225,29 @@ def golpes(nome, fonte, inicios, vao, kbps, alvo, grave, molde):
     return gravar(nome, np.concatenate(partes), kbps)
 
 
+def frases(nome, kbps, alvo, grave, vozes):
+    partes, cortes, duracoes, em = [], [], [], 0.0
+    for fonte, agudo, trechos in vozes:
+        x = corta_grave(ler(baixar(fonte)), grave)
+        if agudo:
+            x = espectro(x, lambda f: 1 / np.sqrt(1 + (f / agudo) ** 4))
+        for a, b in trechos:
+            n = int(round((b - a) * SR))
+            p = x[int(a * SR):int(a * SR) + n] * forma(None, n)
+            partes += [p * 10 ** ((alvo - pico_a(p)) / 20), np.zeros(int(VAO_MUDO * SR))]
+            cortes.append(round(em, 2))
+            duracoes.append(round(b - a, 2))
+            em += b - a + VAO_MUDO
+    print(f'  {nome}: cortes {cortes}, golpes {duracoes}')
+    return gravar(nome, np.concatenate(partes), kbps)
+
+
 if __name__ == '__main__':
     # Sem nomes, refaz todos; com nomes, só esses (cada arquivo sai igual).
     so = set(sys.argv[2:])
     os.makedirs(SAIDA, exist_ok=True)
     total = 0
-    for tabela, fazer in ((SONS, preparar), (LACOS, laco), (GOLPES, golpes)):
+    for tabela, fazer in ((SONS, preparar), (LACOS, laco), (GOLPES, golpes), (FRASES, frases)):
         for nome, args in tabela.items():
             if so and nome not in so:
                 continue
