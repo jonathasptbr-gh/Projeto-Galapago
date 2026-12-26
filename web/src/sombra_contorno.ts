@@ -16,6 +16,13 @@ import { ehInstancia } from './sombra_indexada';
  * Preso ao mundo, o contorno vale enquanto a vista cabe nele; a folga em volta
  * (`FOLGA_CONTORNO_U`) só precisa durar até o sol pedir o próximo redesenho.
  *
+ * O contorno só olha o plano da luz: quem está DEPOIS da vista no sentido dela
+ * (o sol à esquerda, a árvore além da borda direita) cai dentro dele, e a sombra
+ * dessa árvore se afasta da tela. `fecharDepoisDaVista` acrescenta os lados da
+ * vista que a luz atravessa para fora: quem está além de um deles, com todo o
+ * rastro, não faz sombra em nada que se leia. Ali o mapa muda (guarda um chão
+ * mais fundo ou nada), sempre abaixo de quem lê.
+ *
  * DS38: da copa T3 que o contorno atravessa, sai também cada cartão inteiro fora
  * dele, no vértice (`uContornoSombra`): o recorte por alfa é caro pela área.
  */
@@ -30,26 +37,41 @@ const FOLGA_INSTANCIA = 1;
 export const FOLGA_ARVORE = 0.05;
 /** Malha com menos vértices que isto no passe não paga a cópia das instâncias. */
 const MIN_VERTICES = 600;
-const PLANOS = 6;
+/** Lados do contorno, paralelos à luz. */
+export const LADOS = 6;
+/** E mais, em volta da vista: os 4 lados dela e o chão mais baixo. */
+const PLANOS = LADOS + 5;
+/** Folga (u) mínima dos lados da vista: os feixes, em meia resolução, leem o ar um pouco além da borda da tela. */
+const FOLGA_DA_VISTA = 1;
+/** Folga (u) do chão mais baixo: ele muda de caixa em caixa enquanto a vista anda, e cortar mais fundo quase não custa. */
+const FOLGA_DO_CHAO = 4;
 
 /** O contorno: planos (nx, ny, nz, d) em mundo, unitários, para dentro; e quanto dentro de cada um a vista tem de ficar. */
 export interface Contorno {
-  /** 6 × 4; os que sobram são (0, 0, 0, 1): tudo dentro. */
+  /** `LADOS` paralelos à luz e depois os da vista, 4 números cada; os que sobram são (0, 0, 0, 1): tudo dentro. */
   planos: Float64Array;
   margens: Float64Array;
 }
 
 export function novoContorno(): Contorno {
-  return { planos: new Float64Array(PLANOS * 4), margens: new Float64Array(PLANOS) };
+  const c = { planos: new Float64Array(PLANOS * 4), margens: new Float64Array(PLANOS) };
+  for (let i = 0; i < PLANOS; i++) semPlano(c, i);
+  return c;
+}
+
+function semPlano(c: Contorno, i: number): void {
+  c.planos.fill(0, i * 4, i * 4 + 3);
+  c.planos[i * 4 + 3] = 1;
+  c.margens[i] = 0;
 }
 
 /** O contorno do passe nos eixos da câmera da sombra: 6 × (nx, ny, d), lido pelo vértice da copa (`CORTE_NO_VERTICE`). Sem contorno, tudo dentro. */
-export const uContornoSombra = { value: new Float32Array(PLANOS * 3) };
+export const uContornoSombra = { value: new Float32Array(LADOS * 3) };
 
 /** Leva `c` (`null`: sem corte) a `uContornoSombra`, na base da luz (`ex`, `ey`, posição). Perto da câmera os números são pequenos: em mundo, longe da origem, faltaria precisão. */
 export function levarContornoAoVertice(c: Contorno | null, ex: THREE.Vector3, ey: THREE.Vector3, luz: THREE.Vector3): void {
   const u = uContornoSombra.value;
-  for (let i = 0; i < PLANOS; i++) {
+  for (let i = 0; i < LADOS; i++) {
     if (c === null) {
       u[i * 3] = u[i * 3 + 1] = 0;
       u[i * 3 + 2] = 1;
@@ -91,7 +113,7 @@ export function fechoConvexo(pts: [number, number][]): [number, number][] {
  * O contorno dos `n` pontos de `verts` (mundo, x y z em sequência) no plano da
  * luz (`ex`, `ey` unitários), com `lidoX`/`lidoY` (u) de margem do filtro em
  * cada eixo do mapa e `folga` (u) a mais. Com mais de 6 lados, ficam os 6
- * maiores: a região só cresce. Falso sem um polígono.
+ * maiores: a região só cresce. Sai sem os lados da vista. Falso sem um polígono.
  */
 export function contornoDosPontos(
   verts: ArrayLike<number>, n: number, ex: THREE.Vector3, ey: THREE.Vector3,
@@ -110,13 +132,13 @@ export function contornoDosPontos(
     const b = f[(i + 1) % f.length];
     return { a, dx: b[0] - a[0], dy: b[1] - a[1], comprimento: Math.hypot(b[0] - a[0], b[1] - a[1]) };
   });
-  if (lados.length > PLANOS) lados.sort((a, b) => b.comprimento - a.comprimento).length = PLANOS;
+  if (lados.length > LADOS) lados.sort((a, b) => b.comprimento - a.comprimento).length = LADOS;
   const { planos, margens } = saida;
-  for (let i = 0; i < PLANOS; i++) {
+  for (let i = LADOS; i < PLANOS; i++) semPlano(saida, i);
+  for (let i = 0; i < LADOS; i++) {
     const l = lados[i], o = i * 4;
     if (l === undefined) {
-      planos[o] = planos[o + 1] = planos[o + 2] = margens[i] = 0;
-      planos[o + 3] = 1;
+      semPlano(saida, i);
       continue;
     }
     // Anti-horário: a normal para dentro é a direção do lado girada 90° à esquerda.
@@ -130,6 +152,29 @@ export function contornoDosPontos(
   return true;
 }
 
+/**
+ * Acrescenta a `c` os 4 lados da `vista` (planos de mundo para dentro; o de perto
+ * não: os feixes leem até a câmera) e o chão `yBaixo` (`NaN`: não se sabe) que a luz
+ * (`dir`, unitária) atravessa para fora. Quem faz sombra num ponto lido está nele
+ * ou antes dele, contra a luz: nunca além de um desses.
+ */
+export function fecharDepoisDaVista(
+  c: Contorno, vista: readonly THREE.Plane[], yBaixo: number, dir: THREE.Vector3, ex: THREE.Vector3, ey: THREE.Vector3,
+  lidoX: number, lidoY: number, folga: number,
+): void {
+  let i = LADOS;
+  const por = (n: THREE.Vector3, d: number, f: number): void => {
+    if (!(n.dot(dir) <= 0)) return;
+    c.margens[i] = Math.abs(n.dot(ex)) * lidoX + Math.abs(n.dot(ey)) * lidoY;
+    n.toArray(c.planos, i * 4);
+    c.planos[i * 4 + 3] = d + c.margens[i] + f;
+    i++;
+  };
+  for (const p of vista) por(p.normal, p.constant, Math.max(folga, FOLGA_DA_VISTA));
+  if (Number.isFinite(yBaixo)) por(_cima, -yBaixo, Math.max(folga, FOLGA_DO_CHAO));
+}
+const _cima = new THREE.Vector3(0, 1, 0);
+
 /** Os `n` pontos, cada um com a margem do filtro, ficam dentro do contorno? */
 export function cabeNoContorno(c: Contorno, verts: ArrayLike<number>, n: number): boolean {
   const p = c.planos;
@@ -142,7 +187,7 @@ export function cabeNoContorno(c: Contorno, verts: ArrayLike<number>, n: number)
   return true;
 }
 
-/** A esfera inteira fica além de algum lado do contorno? (a sombra dela anda com a luz, que é paralela aos planos) */
+/** A esfera inteira fica além de algum plano do contorno? (a sombra dela anda com a luz, que é paralela a ele ou sai por ele) */
 export function foraDoContorno(c: Contorno, centro: THREE.Vector3, raio: number): boolean {
   const p = c.planos;
   for (let o = 0; o < PLANOS * 4; o += 4) {

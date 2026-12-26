@@ -124,7 +124,7 @@ test.beforeEach(async ({ page }, { title }) => {
       // A comparação é um desenho num alvo do tamanho da região: sempre de verdade.
       const guardadas = Object.fromEntries(Object.keys(window.__glReal).map((f) => [f, P[f]]));
       Object.assign(P, window.__glReal);
-      const cmp = conf.comparar(a, b, regiao, e.contorno);
+      const cmp = conf.comparar(a, b, regiao, e.contorno, e.depois);
       Object.assign(P, guardadas);
       conf.soltar(a);
       conf.soltar(b);
@@ -317,7 +317,7 @@ test('sombra guardada na CÂMERA PRÓXIMA: o mapa é o do redesenho', async ({ p
   await provar({ conferidas: 5, remendos: 3 });
 });
 
-// DS19: com o sol andando o redesenho só leva o que alcança o contorno da vista. Dentro dele, o mapa é o do retângulo inteiro.
+// DS19: com o sol andando o redesenho só leva o que alcança o contorno da vista. Dentro dele, o mapa é o do retângulo inteiro, menos quem está depois da vista no sentido da luz.
 for (const [semente, estacao, hora] of [[42, 2, 10], [7, 0, 8.5], [1234, 1, 15.5]]) {
   test(`contorno da sombra na semente ${semente}: o mapa é o do retângulo inteiro`, async ({ page }) => {
     await page.evaluate(([e, h]) => window.__GALAPAGO__.tempo.pularPara({ estacao: e, diaDaEstacao: 14, hora: h }), [estacao, hora]);
@@ -336,6 +336,8 @@ for (const [semente, estacao, hora] of [[42, 2, 10], [7, 0, 8.5], [1234, 1, 15.5
     console.log('DS38 corte no vértice', JSON.stringify(corte));
     expect(corte?.dentro, 'texels lidos que o corte da copa muda').toBe(0);
     expect(corte.todo, 'texels de fora que o corte da copa poupa').toBeGreaterThan(0);
+    // Quem está depois da vista sai: o mapa muda ali, e só ali (`diferentes` 0).
+    expect(resultados.reduce((s, r) => s + (r.contorno ? r.depoisDaVista : 0), 0), 'texels de quem está depois da vista').toBeGreaterThan(0);
     const comContorno = resultados.filter((r) => r.contorno && r.diferentes === 0);
     expect(comContorno.length, 'conferências com o contorno ligado').toBeGreaterThanOrEqual(6);
     await provar({ conferidas: 6, remendos: 0 });

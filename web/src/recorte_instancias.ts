@@ -102,7 +102,7 @@ export class SelecaoInstancias {
   }
 
   /**
-   * Testa contra os planos (`p`: 6 × (nx, ny, nz, d), normais para dentro,
+   * Testa contra os planos (`p`: N × (nx, ny, nz, d), normais para dentro,
    * como o `THREE.Frustum`). Devolve se a seleção mudou (e a refaz).
    */
   testar(p: ArrayLike<number>): boolean {
@@ -167,7 +167,7 @@ export class PlanosDaVista {
 /** −1 fora de algum plano, 1 dentro de todos com o raio inteiro, 0 cortada pela borda. */
 export function classificar(p: ArrayLike<number>, x: number, y: number, z: number, r: number): number {
   let st = 1;
-  for (let i = 0; i < 24; i += 4) {
+  for (let i = 0; i < p.length; i += 4) {
     const d = p[i] * x + p[i + 1] * y + p[i + 2] * z + p[i + 3];
     if (d < -r) return -1;
     if (d < r) st = 0;
