@@ -2,11 +2,11 @@
 
 Caderno do chat de FEEDBACK. Só no ramo `claude/feedback`; nunca entra no `main`.
 Tipos: bug (quebra leitura ou função), retoque (gosto ou acabamento), ideia (coisa nova).
-Próximo número: F19.
+Próximo número: F20.
 Ideias que ele marcar como "só uma ideia" ou "para outra hora": repassar como IDEIA SOLTA, separadas de bug, retoque e pedido.
 Gerência atual: session_01D2cKoXoLzzuEhfbaV5i928. A anterior informou em 2026-12-25 já ter recebido F11 e F12.
 Na gerência (Estacionamento): F1 e F2 = R49; F3 = R50; F4 = R51; F5 = R52; F6 = R53; F7 = R54; F8 = R55.
-F15 = R61; F16 = B107; F17 = R62. Próximo item: F19.
+F15 = R61; F16 = B107; F17 = R62. Próximo item: F20.
 
 ## Itens
 
@@ -96,3 +96,7 @@ Contexto: Analise e ajuste a geração procedural/renderização desta cena de �
 3. META VISUAL: Manter a leitura macro natural atual, mas eliminar artefatos de uniformidade procedural no primeiro plano, aproximando o resultado da aparência de um brejo/mangue real estilizado."
 
 Relacionado: F11 e F12 (taboa). Sem foto, lugar nem versão no pedido.
+
+### F19 · 2026-12-26 · retoque · vento do pulo, formato em anel · repassado (2026-12-26)
+"Para o pulo, vamos rever as rajadas semi transparentes de vento, ao invés de ser em formato de raio, estrelado, vamos fazer ele em formato circular, como um anel que se expande."
+Relacionado: F9 (vento do pulo só na versão de névoa mais transparente).
