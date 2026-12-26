@@ -1,6 +1,6 @@
 # LC7 — a noite, resultado final (ramo de fotos, não vai ao main)
 
-Semente 42. **HOJE** é o jogo publicado (0.1.837); **FINAL** é o ramo `claude/lc7-noite` (`b5223e00`). O brilho no monitor não é o do celular.
+Semente 42. **HOJE** é o jogo publicado (0.1.837); **FINAL** é o ramo `claude/lc7-noite` (`a2684f84`; depois das fotos só mudaram o censo de medição, a precisão do reflexo do animal e a cor da borboleta sem lua). O brilho no monitor não é o do celular.
 
 ## Mata
 ![mata](mata.jpg)
@@ -21,6 +21,11 @@ Os pontinhos coloridos da chuva de HOJE são borboletas de dia que sobraram do s
 ![chuva](chuva.jpg)
 ### Neve, fogo e cachoeira, na versão final
 ![clima](clima.jpg)
+
+### Anoitecer com a lua quase cheia (campo, dia 10)
+O chão escurece uma vez só e depois a sombra da lua aparece. Brilho médio da tela: 80, 79, 70, 60 e 60 (hoje: 80, 79, 70, 36 e 37).
+
+![anoitecer](anoitecer.jpg)
 
 ## Sombra nos bichos: 1 leitura do mapa ou 4
 Lua cheia. Os números são a claridade do bicho / a do fundo (L*, 0 a 100). A diferença fica abaixo de 2 pontos: basta 1.
