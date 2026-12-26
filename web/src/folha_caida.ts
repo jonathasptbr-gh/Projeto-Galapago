@@ -84,6 +84,8 @@ function menorSolta(m: THREE.InstancedMesh, { x: retem, y: escala }: THREE.Vecto
 const inteiros = new WeakMap<THREE.BufferGeometry, THREE.BufferAttribute>();
 const cortados = new WeakMap<THREE.BufferAttribute, Map<number, THREE.BufferAttribute>>();
 const GUARDADOS = 2 * (DEGRAUS_RETEM + 1);
+/** O índice de `geo` com toda a folha, também se a sombra ou a tela já a cortou para a árvore e a data delas. */
+export const indiceInteiro = (geo: THREE.BufferGeometry): THREE.BufferAttribute | null => inteiros.get(geo) ?? geo.index;
 
 /**
  * Põe em `gemea` (a geometria indexada com que `malha` se desenha com `mat`) o

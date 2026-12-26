@@ -7,6 +7,7 @@ import { novoTipo, percorrerTipo, tirarTipo, type TipoDeMalha } from './percurso
 import { raioDeRecorte } from './recorte_flora';
 import { SelecaoInstancias } from './recorte_instancias';
 import { esferaDaArvore } from './esfera_curvada';
+import { indiceInteiro } from './folha_caida';
 import { ativosDoMaterial, ehInstancia, gemeaDeSombra } from './sombra_indexada';
 import { categoriaDe } from './visibilidade';
 
@@ -18,7 +19,8 @@ import { categoriaDe } from './visibilidade';
  * tela: o alvo se desenha para um nível, e cada lâmina soma o deslocamento dela.
  *
  * Só vai ao alvo o que pode cair em água à vista (`JanelaDaAgua`), e as instâncias da mesma planta em todos os chunks
- * vão numa chamada só (`Lote`), sem vértice repetido. As duas contas ficam guardadas enquanto a câmera anda menos de `ANDAR`.
+ * vão numa chamada só (`Lote`), sem vértice repetido. As duas contas
+ * ficam guardadas enquanto a câmera anda pouco (`ANDAR`, `DESVIO`).
  */
 
 export type GrupoDoEspelho = 'arvores' | 'arbustos' | 'beira' | 'bichos';
@@ -351,7 +353,7 @@ export class JanelaDaAgua {
     guardarCamera(this.camera, cam);
     // Sobra só para onde a câmera vai: parada ou girando, a janela é a da tela.
     const rumo = passo > 0 && passo < Infinity ? ANDAR / Math.max(Math.hypot(dx, dy), 1e-9) : 0;
-    [-dx, dx, -dy, dy].forEach((d, i) => { s[i] = perto ? 0 : DESVIO + Math.max(0, d * rumo); });
+    [-dx, dx, -dy, dy].forEach((d, i) => { s[i] = DESVIO + Math.max(0, d * rumo); });
     this.laminas = agora;
     this.versao++;
     this.perto = perto;
@@ -656,7 +658,7 @@ class Lote {
     for (const nome in base.attributes) geo.setAttribute(nome, ehInstancia(base.attributes[nome]) ? vazio(base.attributes[nome] as THREE.BufferAttribute) : base.attributes[nome]);
     // Sem cor própria, uma só para todas as instâncias. O `defaultAttributeValues` do three não serve: vale para o contexto, e a última malha montada pintaria as outras.
     if (!base.attributes.color) geo.setAttribute('color', new THREE.InstancedBufferAttribute(new Float32Array(this.material.userData.cor as number[]), 3, false, 1e6));
-    geo.setIndex(base.index);
+    geo.setIndex(indiceInteiro(base));
     geo.setDrawRange(base.drawRange.start, base.drawRange.count);
     const malha = (this.malha = new THREE.InstancedMesh(geo, this.material, 0));
     malha.instanceMatrix = vazio(de.instanceMatrix);
@@ -676,8 +678,8 @@ class Lote {
     this.malha = null;
   }
 }
-/** A mesma planta, qualquer que seja o chunk: a geometria é de cada um, e os vértices e o índice, de todos. */
-const mesmaForma = (a: THREE.BufferGeometry, b: THREE.BufferGeometry): boolean => a.index === b.index && a.attributes.position === b.attributes.position
+/** A malha do lote já tem a forma `a`? A geometria é de cada chunk; os vértices e o índice, de todos. */
+const mesmaForma = (a: THREE.BufferGeometry, b: THREE.BufferGeometry): boolean => indiceInteiro(a) === b.index && a.attributes.position === b.attributes.position
   && a.drawRange.start === b.drawRange.start && a.drawRange.count === b.drawRange.count;
 function copiar(de: THREE.BufferAttribute, i: number, para: THREE.BufferAttribute, k: number): void {
   const t = de.itemSize, a = de.array, b = para.array;

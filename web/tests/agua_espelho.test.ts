@@ -4,6 +4,8 @@ import { apontarEspelho, aquecerEspelho, desenharEspelho, desligarEspelho, espel
 import { CameraVista } from '../src/camera_vista';
 import { configurarQualidadeAgua, copiarFundoAgua, ligarFundoAgua, ligarReflexoDaAgua, luzAgua, materialAguaRasa, NOME_NEVOA_DA_QUEDA } from '../src/agua_relevo_view';
 import { registrarSombraSimples } from '../src/copa_sombra_simples';
+import { registrarQueda, tirarFolhaCaida } from '../src/folha_caida';
+import { gemeaDeSombra } from '../src/sombra_indexada';
 import { comBoiaSobreALamina } from '../src/grama_view';
 import { estadoPercurso } from '../src/percurso_cena';
 import { sorteio } from '../src/sim/rng';
@@ -204,7 +206,9 @@ describe('o espelho de plantas', () => {
         for (let j = 0; j < 20; j++) {
           const p = new THREE.Vector3(cam.position.x - 5 + (r() - 0.5) * 24, 2 + r() * 3, cam.position.z - 14 + (r() - 0.5) * 34);
           const q = p.clone().applyMatrix4(alvo.matrixWorldInverse).applyMatrix4(alvo.projectionMatrix), passa = janela.alcanca(p.x, p.y, p.z, 0.05);
-          if (Math.abs(q.x) <= 1 && Math.abs(q.y) <= 1 && Math.abs(q.z) <= 1) { dentro++; expect(passa).toBe(true); }
+          // A planta grande que só encosta no alvo também passa.
+          const raio = 0.5 + r() * 3, c = new THREE.Vector3(r() - 0.5, r() - 0.5, r() - 0.5).setLength(raio * 0.98).add(p);
+          if (Math.abs(q.x) <= 1 && Math.abs(q.y) <= 1 && Math.abs(q.z) <= 1) { dentro++; expect([passa, janela.alcanca(c.x, c.y, c.z, raio)]).toEqual([true, true]); }
           else if (!passa) fora++;
         }
       }
@@ -217,6 +221,10 @@ describe('o espelho de plantas', () => {
     const anda = (u: number): void => { cam.position.addScaledVector(lado, u); cam.updateMatrixWorld(); janela.conferir(larga, cam); };
     anda(0);
     expect([cabe(4.6), cabe(6), cabe(-4.6), cabe(-6)]).toEqual([true, false, true, false]);
+    // Em pé, 7 u para cada lado, e o alvo 8,12.
+    const alto = new THREE.Vector3(0, 1, 0).transformDirection(cam.matrixWorld);
+    const noAlto = (u: number): boolean => { const p = new THREE.Vector3(3, 2, -4).addScaledVector(alto, u); return janela.alcanca(p.x, 2 * janela.nivel - p.y, p.z, 0.1); };
+    expect([noAlto(8), noAlto(9.5), noAlto(-8), noAlto(-9.5)]).toEqual([true, false, true, false]);
     // Andando para a direita, a janela dura quase `ANDAR`, e só sobra desse lado.
     anda(0.3);
     const versao = janela.versao;
@@ -255,6 +263,30 @@ describe('o espelho de plantas', () => {
     quadro();
     expect(feitas[1].geometry).toBe(g);
     expect(feitas[1].count).toBe(1);
+  });
+
+  it('a copa que a sombra ou a tela já cortou para o inverno vai inteira ao alvo, e a que se desenhou sem programa ganha o índice depois', () => {
+    const { r, cru } = renderer(), cena = new THREE.Scene(), mat = new THREE.MeshBasicMaterial(), feitas: number[][] = [];
+    const programas = new Map<string, unknown>(), ativos = { position: 0, aT3: 0, instanceMatrix: 0 };
+    Object.assign(cru, { properties: { get: () => ({ programs: programas }) } });
+    cru.render = (c: THREE.Scene) => { const g = (c.children[0] as THREE.Mesh).geometry; feitas.push([g.index?.count ?? 0, g.attributes.position.count]); };
+    const o = planta('flora:Folhas_faia', mat, 'copa'), g = (o.geometry = new THREE.PlaneGeometry(1, 1, 3, 2).toNonIndexed());
+    g.setAttribute('aT3', new THREE.Float32BufferAttribute(new Float32Array(36 * 4), 4));
+    cena.add(agua(), o);
+    const quadro = (): void => { recomecarEspelho(); espelho.comoGirando = true; desenharEspelho(r, cena, camera(), 720, 1280, new THREE.Color()); espelho.comoGirando = false; };
+    quadro();
+    programas.set('p', { getAttributes: () => ativos });
+    quadro();
+    // A sombra no inverno: a gêmea é a mesma, e todo cartão dela caiu.
+    const gemea = gemeaDeSombra(g, ['position', 'aT3'])!, sombra = new THREE.MeshBasicMaterial();
+    registrarQueda(sombra, { uQuedaT3: { value: 1 }, uRetem: { value: new THREE.Vector2(0, 1) } });
+    expect([tirarFolhaCaida(gemea, o, sombra), gemea.index!.count]).toEqual([false, 0]);
+    quadro();
+    // Uma planta nova, com a gêmea já cortada, também.
+    soltarEspelho();
+    quadro();
+    expect(feitas).toEqual([[0, 36], [36, 12], [36, 12], [36, 12]]);
+    expect(gemea.index!.count, 'a da sombra fica como ela deixou').toBe(0);
   });
 
   it('a planta de vários chunks vai numa chamada só, sem a que não cai na água; só se refaz quando algo muda', () => {
