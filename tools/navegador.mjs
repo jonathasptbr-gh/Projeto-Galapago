@@ -11,12 +11,12 @@ const web = fileURLToPath(new URL('../web/', import.meta.url));
 
 /**
  * Sobe o `vite preview` e devolve o endereço dele, com a barra no fim. O
- * servidor morre com este processo (fim, erro ou sinal). Sem `web/dist` ou sem
- * resposta em ~30 s, avisa e sai com 2.
+ * servidor morre com este processo (fim, erro ou sinal). Sem o build ou sem
+ * resposta em ~30 s, avisa e sai com 2. `dist`: outra pasta de build.
  */
-export async function abrirPreview() {
-  if (!existsSync(`${web}dist/index.html`)) {
-    console.error('web/dist não existe: rode `cd web && pnpm build` antes.');
+export async function abrirPreview(dist = `${web}dist`) {
+  if (!existsSync(`${dist}/index.html`)) {
+    console.error(`${dist} não existe: rode \`cd web && pnpm build\` antes.`);
     process.exit(2);
   }
   const porta = await new Promise((ok, falha) => {
@@ -24,8 +24,9 @@ export async function abrirPreview() {
     s.once('error', falha);
     s.listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => ok(port)); });
   });
+  // `--bypass-lock`: a porta é só desta ferramenta, e o vite recusaria abrir ao lado de outro preview (até o da anterior, saindo).
   // Grupo próprio: o pnpm abre o vite como filho e matar só o pnpm o deixaria órfão.
-  const servidor = spawn('pnpm', ['exec', 'vite', 'preview', '--host', '127.0.0.1', '--port', String(porta), '--strictPort'],
+  const servidor = spawn('pnpm', ['exec', 'vite', 'preview', '--host', '127.0.0.1', '--port', String(porta), '--strictPort', '--bypass-lock', '--outDir', dist],
     { cwd: web, stdio: 'ignore', detached: true });
   servidor.unref();
   process.on('exit', () => { try { process.kill(-servidor.pid, 'SIGTERM'); } catch { /* já saiu */ } });
