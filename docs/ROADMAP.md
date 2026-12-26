@@ -30,7 +30,7 @@ Os relatados pelo operador e os defeitos que as sessões acham; cada um sai da t
 | B99 | na chuva, a casca de lama sobe 5 cm sobre o chão inteiro: cobre o verde entre os fios da grama e alisa a terra da trilha; ler a máscara de grama ali e nas pegadas. Muda a chuva no jogo todo: fotos antes | clima, desenho | aberto |
 | B103 | a perna da filhote estica como elástico ao andar, também no plano, e mais na encosta (visto em ensaio, com meio porte): o ritmo do clipe e o limite da trava da pata (`trava_max`) não seguem o porte. No adulto sobra pouco, só em parede de ~70°: passo descendo na diagonal e galope de lado | criatura | aberto |
 | B105 | na passagem, a dobra salta num quadro quando nasce uma amostra nova da passada (a cada 0,3 u): na grama alta e, por herança, na flor; flor quase na linha do corpo e a haste do sub-bosque trocam de lado. A taboa (`macio`) só salta na decolagem e no pouso | passagem | a olhar no aparelho |
-| B106 | planta baixa da mata, de folhas pequenas, escuras e pontudas, sem galho nem haste que as segure: as folhas parecem soltas no ar, há bastante tempo (operador, com foto). Espécie a confirmar; suspeita: azevinho | flora | aberto, sem pressa |
+| B106 | planta baixa da mata, de folhas pequenas, escuras e pontudas, sem galho nem haste que as segure: as folhas parecem soltas no ar, há tempo (operador, com foto). Espécie a confirmar; suspeita: azevinho | flora | aberto, sem pressa |
 | B108 | lâmina acima do chão em trechos raros: na laje e na corredeira (até 0,4 u; suspeita: o nível cai depressa); em confluências e no lago da montanha, até 0,8 u (sementes 42, em (-654, -105); 14, em (-833, 443); 2024, em (-610, -23)); dois furos de 1 u rente a uma lagoa (semente 6, em (-226, -13)) | água | aberto, sem pressa |
 | B109 | o registro de desempenho soma a origem da janela duas vezes no `x` e no `z` da série (`main.ts`, `amostraSerie`): o lugar sai errado, e o bioma e a MONTANHA também podem sair | medição | aberto |
 | B110 | alguns tufos de grama nascem sob a crista da ondulação da margem: até 5 cm nas sementes 6, 11 e 14 e 10 cm na 262301052 (26 tufos num trecho; já era assim antes do B107) | flora | aberto, sem pressa |
@@ -118,7 +118,7 @@ O detalhe de cada pedido fica no [Estacionamento](conceito/README.md#estacioname
 
 ## Regras da lista
 
-- O operador aprova; a gerência transforma em lote; a sessão mexe só na linha do próprio item, que sai no commit que publica, e nas das sobras do lote.
+- O operador aprova; a gerência ou a avulsa faz o lote; a sessão mexe só na linha do próprio item, que sai no commit que publica, e nas das sobras do lote.
 - **Bug × retoque:** em Bugs entra só o que quebra a leitura ou a função (planta na rocha, animal preso, coisa flutuando); retoque de gosto vai para o Estacionamento. Bug que bloqueia o jogo passa na frente de tudo.
 
 ## Fora do roadmap (confirmados)

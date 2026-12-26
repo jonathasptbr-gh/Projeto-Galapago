@@ -144,6 +144,29 @@ Regra do operador: toda gerência cumpre a lista inteira ao abrir, venha ou não
 4. **A cada sessão aberta:** `model` e `effort` escolhidos pela tarefa ([níveis](#executar-ou-delegar)) e escritos no `create_session`, sem exceção (a trava de `.claude/settings.json` recusa sem os dois); conferir no `get_session` que valeram.
 5. **Regra nova que o operador der à gerência** entra no protocolo no mesmo dia, com aviso a ele: não é proposta, e regra só na passagem se perde.
 
+## Sessão avulsa
+
+O operador abre uma sessão, conta um problema com as palavras dele, e ela resolve sozinha: do pedido ao site, sem gerência e sem outra sessão. É avulsa toda sessão que ele abriu e que não recebeu um papel nem o prompt de [§Abrir uma sessão](#abrir-uma-sessão).
+
+**O pedido dele já é a aprovação.** Não exige linha no roadmap, passagem nem prompt preenchido. Pergunta sem pedido de mudança se responde, sem mexer no código.
+
+1. **Situar-se:** `tools/estado.sh --ci` (site, CI, trava). Na nuvem, `list_sessions` e os ramos `claude/*` recentes dizem se alguém trabalha nos mesmos arquivos ou publica agora.
+   - Mesmo assunto ou arquivos de um lote vivo: dizer ao operador qual é e propor esperar ou seguir; o resto não para o trabalho.
+2. **Entender:** procurar o assunto no [roadmap](ROADMAP.md) (§Bugs incluso), no [Estacionamento](conceito/README.md#estacionamento) e no mapa do [contrato](../AGENTS.md#mapa-documental); ler o guia do sistema e o código que ele aponta. Do protocolo: §Verificar, §Reparar, §Documentar, §Revisar, §Publicar e §Relatar.
+   - Dizer em duas linhas o que entendeu e o que vai fazer, e seguir. Parar só no que o contrato manda: decisão de design (com imagem, se muda o cenário), gasto ou escopo.
+3. **Medir o tamanho:** cabe numa sessão, faz inteiro. Não cabe: fazer a primeira etapa que se publica sozinha, dizer o que ficou e pôr o resto no roadmap. Vários pedidos: um de cada vez, um merge por assunto.
+4. **Achar a causa antes de corrigir:** reproduzir em teste, medida ou registro ([§Revisar](#revisar), Bug). Sem causa provada, não publica palpite: diz o que tentou e qual teste no aparelho decide.
+5. **Fazer** num ramo `claude/<assunto>`: código, teste que falha sem o conserto, guia e roadmap no mesmo commit; empurrar o ramo a cada commit, porque o contêiner some.
+6. **Provar:** `tools/testes.sh enxuto`, `quebra.mjs`, o e2e do que mudou e a [revisão](#revisar) por um agente de dentro da sessão (ferramenta Agent), que não é outra sessão. Nada disso se dispensa por estar sozinha.
+7. **Publicar ela mesma** ([§Publicar](#publicar)) e ficar até o fim: o site servindo o sha e o completo verde. Vermelho seu: conserta ou reverte.
+   - Só entrega o sha em vez de publicar se uma sessão `🚀 Publicação` estiver **trabalhando agora**: manda por `send_message` e acompanha até ir ao ar. Parada ou arquivada não conta.
+   - Trava fechada por outro lote: ver se a dona conserta e esperar; sem dona viva, conserta ou reverte ela mesma (`--conserto`) e avisa o operador.
+8. **Relatar no chat**, ao operador ([§Relatar](#relatar)): não há `@parent`. Com gerência viva, mandar também a ela uma linha com o que publicou, sem esperar resposta.
+
+- **Modelo e esforço** são os que o operador escolheu ao abrir; se o trabalho pede mais ([níveis](#executar-ou-delegar)), ela avisa numa linha e segue.
+- **Passar adiante** é exceção: só no [teto](#reparar) ou aos 40 pontos com muito por fazer. Aí o ramo fica empurrado, e o prompt da próxima vai no chat, pronto para copiar.
+- **Acabou** quando está no ar, provado, documentado e relatado. "Pronto no ramo" não é entrega, salvo se ele pediu para não publicar.
+
 ## Abrir uma sessão
 
 Para quem abre (gerência ou operador). Na nuvem, `create_session` (mesmo ambiente e repositório, com [`model` e `effort`](#executar-ou-delegar)) com o prompt abaixo; sem a ferramenta, o prompt vai na resposta, num bloco de código para copiar.

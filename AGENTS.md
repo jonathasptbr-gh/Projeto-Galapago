@@ -32,11 +32,13 @@ Cada uma só muda com o operador (regra do operador).
 - **Imagem antes de construir:** cenário novo ou redesenhado começa por uma imagem do resultado num lugar só, tirada do jogo ou de ensaio; o operador aprova, e só então o lote se espalha.
 - **Camadas** esqueleto → músculo → pele: detalhe que aparece no meio vai para o Estacionamento do roadmap com uma linha, e o trabalho segue.
 - **Uma sessão = um lote:** entrega o ramo verde e revisado, relata e para. Com sessão de publicação aberta, quem publica é ela; sem ela, a própria sessão.
+- **Sessão avulsa:** a que o operador abre sem papel nem prompt preenchido. O pedido dele é a aprovação, e ela resolve sem gerência nem outra sessão.
 - **Papéis** ([detalhe](docs/PROTOCOLO-AGENTES.md#papéis)):
 
 | papel | faz | lê ao abrir |
 |---|---|---|
 | trabalho | executa um lote, passa-o pela [revisão](docs/PROTOCOLO-AGENTES.md#revisar), entrega o ramo (ou publica, sem sessão de publicação) e relata | este contrato, §Começar, §Verificar, §Documentar, §Revisar e §Publicar do protocolo, a linha do item, o guia do sistema |
+| avulsa | aberta direto pelo operador: resolve o pedido sozinha, do problema ao site ([passos](docs/PROTOCOLO-AGENTES.md#sessão-avulsa)) | este contrato e §Sessão avulsa, que diz o resto |
 | gerência | mantém §Agora e §Bugs do roadmap e abre sessões; não escreve código | roadmap, §Executar ou delegar, §Publicar, §Relatar, §Papéis e §Abrir uma sessão |
 | direção | mantém foco, camadas, Estacionamento e conceito; não escreve código | conceito e roadmap |
 
@@ -72,7 +74,7 @@ Não há histórico, diário, relatório nem fila de resíduos: o git guarda. Bu
 
 #### Método, máquina e roadmap
 
-- [Protocolo](docs/PROTOCOLO-AGENTES.md) (≤170), [ambiente](docs/AMBIENTE.md) (≤60), [roadmap](docs/ROADMAP.md) (≤130).
+- [Protocolo](docs/PROTOCOLO-AGENTES.md) (≤205), [ambiente](docs/AMBIENTE.md) (≤60), [roadmap](docs/ROADMAP.md) (≤130).
 
 #### Guias
 
