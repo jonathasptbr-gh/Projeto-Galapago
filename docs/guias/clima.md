@@ -300,24 +300,24 @@ As mechas pendem do galho e vão com ele; por cima, balançam como pêndulo, com
 
 ## Vento visível
 
-Arquivos: `sim/ar_vento.ts`, `ar_vento_view.ts` (vapor, folhas e grama); `sim/anel_pulo.ts` (o vento do pulo); `sim/vento_visivel.ts`, `vento_visivel_view.ts` (limiar, poeira e gotículas)
+Arquivos: `sim/ar_vento.ts`, `ar_vento_view.ts` (névoa, folhas e grama); `sim/anel_pulo.ts` (o vento do pulo); `sim/vento_visivel.ts`, `vento_visivel_view.ts` (limiar, poeira e gotículas)
 
 Dados: `vento_visivel.json`
 
 O vento só aparece desenhado no sopro do bote e nas rajadas fortes. A brisa fica limpa (decisão do operador): no dia limpo a rajada comum não passa de `LIMIAR_RAJADA`.
 
-- **Vapor** (`VeusDoVento`): poucas fitas largas, em metros, desfiadas por um ruído no fragmento, que correm no rumo do vento, acompanham o relevo, alargam e somem. Uma fração (`veus.fina`) sai como traço marcado.
-  - Nada de través, nem na água: linha a favor e crista de través juntas liam como espinha de peixe.
-- **Folha e grama no ar** (`SoltasNoVento`), uma mecânica só: cada peça é puxada para a velocidade do ar no ponto (`arEm`: fundo, rajada e sopro do pulo), cai no seu peso com vaivém, sobe na rajada, pousa e some.
+- **Névoa** (`VeusDoVento`): poucas fitas largas, em metros, desfiadas por um ruído no fragmento, que correm no rumo do vento, acompanham o relevo, alargam e somem. Nenhum traço em linha, nem aqui nem no pulo (decisão do operador), e nada de través: os dois juntos liam como espinha de peixe.
+- **Folha e grama no ar** (`SoltasNoVento`), uma mecânica só: cada peça é puxada para a velocidade do ar (`arEm`: fundo, rajada e sopro do pulo), cai no seu peso com vaivém, sobe na rajada, pousa e some.
+  - **Sem ordem** (decisão do operador): só a direção é comum. Cada peça sente a rajada adiantada ou atrasada (`espalha`) e tem a sua parte do ar (`leva`), pressa (`arrasto`) e desvio (`abre`). Iguais, elas se juntam na frente da faixa, mais lenta que o ar, e vão em linha.
   - **Folha:** sai de uma copa. A quantidade é a soma das copas em volta (`pesoDaCopa`) × a queda da estação (`Particulas.folhasAgora`): sem árvore, só com perene ou de copa nua, nenhuma. Não passa da altura da copa de onde saiu. Ao chegar num lugar o ar já se enche.
-  - **Grama:** só na rajada, sobre o campo sem neve; menor, fina, rente ao chão, na cor da grama da estação (`superficie.json`).
+  - **Grama:** só na rajada, sobre o campo sem neve; menor, fina, rente ao chão, na cor do lugar de onde saiu, como a do pulo.
 - **Poeira** na terra seca e **gotículas** sobre a água (`tipoDoChao`), na rajada.
 - **Anel do pulo** (`AnelDoPulo`), como a poeira de quem cai de uma altura, no compasso da onda que dobra a grama:
-  - **Linhas:** poucas, curtas e ralas. Nascem num anel afastado do corpo, em volta da linha do bote, com vãos desiguais, e nunca se cruzam. Correm rentes ao chão e se apagam antes da borda; nenhuma desenha a subida nem a volta (decisão do operador).
+  - **Fitas de névoa:** poucas, curtas e ralas. Nascem num anel afastado do corpo, em volta da linha do bote, com vãos desiguais, e nunca se cruzam. Correm rentes ao chão e se apagam antes da borda; nenhuma desenha a subida nem a volta (decisão do operador).
   - **Folhas** (sob copa que solta folha; fora dela, lâminas de grama: `pecaDoRolo`): cada uma com peso, arranque e arrasto sorteados, em punhados e falhas. Umas ficam baixas pelo caminho; as outras o rolo levanta, cada uma na sua borda, e larga num ponto diferente.
   - **Cor do lugar** (`lugarDaPeca`): lâmina e folha verde pela conta da grama (`GLSL_COR_MEDIA_GRAMA`), com a mancha do fio carregado ali (`quenteEm`); com a folha da espécie já no chão, a seca dela (`GLSL_COR_FOLHA_CHAO`). Luz do chão (`luzNoChao`), sem sombra de planta ou nuvem.
-  - Caem dos dois lados do anel, num círculo solto e não numa borda (decisão do operador), e encostam devagar. O anel vai um pouco mais longe no rumo do pulo. Seguem o relevo e param no paredão. No pulo seguinte, as linhas velhas somem logo.
-- **Custo fixo:** até três chamadas de desenho, com teto de véus e de peças (metade na BAIXA, menos as linhas do pulo), escondidas quando nada vive.
+  - Caem dos dois lados do anel, num círculo solto e não numa borda (decisão do operador), e encostam devagar. O anel vai um pouco mais longe no rumo do pulo. Seguem o relevo e param no paredão. No pulo seguinte, as fitas velhas somem logo.
+- **Custo fixo:** até três chamadas de desenho, com teto de véus e de peças (metade na BAIXA, menos as fitas do pulo), escondidas quando nada vive.
 
 **Conferir:** **RAJADA FORTE AGORA**, **SOPRO DO PULO AGORA** e `__GALAPAGO__.arVento()` (quantos véus, folhas e grama).
 

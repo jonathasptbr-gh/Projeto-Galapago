@@ -6,8 +6,8 @@
  *   um ruído procedural que anda com a fita e a esgarça (sem textura);
  * - **soltas**: `Points` do tamanho da peça em metros; o fragmento recorta a
  *   folha (amêndoa) ou a lâmina de grama, que gira e mostra a face e o fio.
- *   As que o pulo levanta têm a cor do lugar: as contas e a luz da grama e das
- *   folhas do chão.
+ *   A lâmina e o que o pulo levanta têm a cor do lugar: as contas e a luz da
+ *   grama e das folhas do chão.
  * As posições vão relativas ao foco (o objeto fica nele): longe da origem o
  * float32 do vértice não treme.
  */
@@ -16,13 +16,13 @@ import { GLSL_ESTILO_CHAO } from './estilo_chao';
 import { GLSL_COR_FOLHA_CHAO, folhasDoChaoAgora } from './folhas_chao_view';
 import { glslRuido } from './glsl_comum';
 import { GLSL_COR_MEDIA_GRAMA } from './grama_view';
-import { MAX_SOLTAS, MAX_VEUS, PONTOS_VEU, SoltasNoVento, VeusDoVento, type CoresPorEstacao } from './sim/ar_vento';
+import { MAX_SOLTAS, MAX_VEUS, MODO_PECA, PONTOS_VEU, SoltasNoVento, VeusDoVento, type CoresPorEstacao } from './sim/ar_vento';
 import { MEDIA_DO_ATLAS } from './sim/folha_cartao';
-import { AnelDoPulo, MAX_ANEIS, MAX_LINHAS_ANEL, PECAS_ANEL } from './sim/anel_pulo';
+import { AnelDoPulo, MAX_ANEIS, MAX_FITAS_ANEL, PECAS_ANEL } from './sim/anel_pulo';
 import { subirAte } from './subir_atributo';
 
-/** Os buffers levam o vapor da rajada e as linhas do pulo, as folhas do ar e as do pulo: as mesmas duas chamadas. */
-const MAX_FITAS = MAX_VEUS + MAX_LINHAS_ANEL;
+/** Os buffers levam o névoa da rajada e a do pulo, as folhas do ar e as do pulo: as mesmas duas chamadas. */
+const MAX_FITAS = MAX_VEUS + MAX_FITAS_ANEL;
 const MAX_PECAS = MAX_SOLTAS + MAX_ANEIS * PECAS_ANEL;
 
 const dinamico = (dados: Float32Array, n: number): THREE.BufferAttribute =>
@@ -31,10 +31,10 @@ const dinamico = (dados: Float32Array, n: number): THREE.BufferAttribute =>
 /** Os uniforms da grama que a cor do lugar lê; são copiados dela a cada quadro. */
 const DA_GRAMA_VETOR = ['uGramaA', 'uGramaB', 'uGramaBaseCor', 'uChaoQuente', 'uChaoFrio'] as const;
 const DA_GRAMA_NUMERO = ['uGramaVariacao', 'uGramaMatiz', 'uGramaBaseTom', 'uGramaPontaTom', 'uGramaMolhado', 'uChaoMancha'] as const;
-/** Em que ponto do gradiente da lâmina a peça do pulo é pintada: um pouco acima da média do gramado, para se ver sobre ele. */
+/** Em que ponto do gradiente da lâmina a peça na cor da grama é pintada: um pouco acima da média do gramado, para se ver sobre ele. */
 const ALTURA_DA_PECA = 0.7;
 
-/** O que pinta o que o pulo levanta: a grama do mundo e a luz que o chão recebe (o `Lambert` de uma face para cima). */
+/** O que pinta o que o vento tira do chão: a grama do mundo e a luz que o chão recebe (o `Lambert` de uma face para cima). */
 export interface CorDoLugar {
   grama: Readonly<Record<string, THREE.IUniform>>;
   luz: THREE.Color;
@@ -61,8 +61,8 @@ export class ArVentoView {
   private readonly sCor = new Float32Array(MAX_PECAS * 4);
   private readonly sForma = new Float32Array(MAX_PECAS * 3);
 
-  constructor(scene: THREE.Scene, coresFolha: CoresPorEstacao, coresGrama: CoresPorEstacao) {
-    this.soltas = new SoltasNoVento(coresFolha, coresGrama);
+  constructor(scene: THREE.Scene, coresFolha: CoresPorEstacao) {
+    this.soltas = new SoltasNoVento(coresFolha);
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', dinamico(this.gPos, 3));
     geo.setAttribute('outro', dinamico(this.gOutro, 3));
@@ -94,8 +94,8 @@ export class ArVentoView {
           vec2 d = (b.xy - a.xy) * uMeiaTela;
           float l = length(d);
           vec2 n = l > 1e-4 ? vec2(-d.y, d.x) / l : vec2(0.0, 1.0);
-          // Metros → px na ortográfica; o traço marcado não some abaixo de 1 px.
-          float px = max(0.75, fita.x * projectionMatrix[1][1] * uMeiaTela.y / a.w);
+          // Metros → px na ortográfica.
+          float px = fita.x * projectionMatrix[1][1] * uMeiaTela.y / a.w;
           a.xy += n * lado * px / uMeiaTela * a.w;
           vFita = fita;
           vLado = lado;
@@ -108,13 +108,10 @@ export class ArVentoView {
         ${glslRuido('nevoa', 'nevoaHash')}
         void main() {
           float p = 1.0 - vLado * vLado;
-          float a = vFita.y * p * p;
-          if (vFita.w >= 0.0) {
-            // O vapor: fiapos compridos no rumo do vento, mais ralos na beira.
-            vec2 q = vec2(vFita.z * 0.55, vLado * 2.4 + 0.5 * sin(vFita.z * 0.8 + vFita.w) + vFita.w * 7.0);
-            float n = 0.6 * nevoa(q) + 0.4 * nevoa(q * vec2(1.7, 2.6) + 17.0);
-            a *= smoothstep(0.38, 0.95, n + 0.12 * p);
-          }
+          // Fiapos compridos no rumo do vento, mais ralos na beira.
+          vec2 q = vec2(vFita.z * 0.55, vLado * 2.4 + 0.5 * sin(vFita.z * 0.8 + vFita.w) + vFita.w * 7.0);
+          float n = 0.6 * nevoa(q) + 0.4 * nevoa(q * vec2(1.7, 2.6) + 17.0);
+          float a = vFita.y * p * p * smoothstep(0.38, 0.95, n + 0.12 * p);
           if (a < 0.004) discard;
           // Branco do ar: só a força da luz (à noite apaga), não a cor dela.
           float luz = clamp(dot(uLuz, vec3(0.299, 0.587, 0.114)) * 1.25, 0.3, 1.0);
@@ -158,10 +155,10 @@ export class ArVentoView {
           // forma.z: o modo (MODO_PECA) e, na fração, a umidade do lugar.
           float modo = floor(forma.z + 0.05);
           float umido = clamp((forma.z - modo) * 2.5, 0.0, 1.0);
-          vForma = vec3(forma.y, modo == 1.0 || modo == 3.0 ? 1.0 : 0.0, gl_PointSize);
+          vForma = vec3(forma.y, modo == ${MODO_PECA.capim.toFixed(1)} ? 1.0 : 0.0, gl_PointSize);
           vec3 rgb = cor.rgb * uLuz;
-          if (modo == 2.0 || modo == 3.0) rgb = corMediaDaGrama(cor.r, cor.g, ${ALTURA_DA_PECA.toFixed(2)}) * (1.0 - uGramaMolhado * umido) * uLuzChao;
-          else if (modo == 4.0) rgb = corFolhaNoChao(cor.rgb, cor.rgb, 0.0, ${MEDIA_DO_ATLAS.claro.toFixed(3)}, uPodre, umido) * uLuzChao;
+          if (modo == ${MODO_PECA.folhaDoCapim.toFixed(1)} || modo == ${MODO_PECA.capim.toFixed(1)}) rgb = corMediaDaGrama(cor.r, cor.g, ${ALTURA_DA_PECA.toFixed(2)}) * (1.0 - uGramaMolhado * umido) * uLuzChao;
+          else if (modo == ${MODO_PECA.folhaSeca.toFixed(1)}) rgb = corFolhaNoChao(cor.rgb, cor.rgb, 0.0, ${MEDIA_DO_ATLAS.claro.toFixed(3)}, uPodre, umido) * uLuzChao;
           vCor = vec4(rgb, cor.a);
         }`,
       fragmentShader: `
@@ -194,7 +191,7 @@ export class ArVentoView {
   /** Sobe os buffers do quadro; `largura`/`altura`/`dpr`: o alvo da cena, como no `VentoVisivelView`. */
   atualizar(origem: THREE.Vector3, largura: number, altura: number, dpr: number, luz: THREE.Color, lugar?: CorDoLugar): void {
     const so = this.veus.preencher(origem, this.pos, this.outro, this.fita), p0 = so * PONTOS_VEU;
-    const nV = so + this.anel.preencherLinhas(origem, this.pos.subarray(p0 * 3), this.outro.subarray(p0 * 3), this.fita.subarray(p0 * 4));
+    const nV = so + this.anel.preencherFitas(origem, this.pos.subarray(p0 * 3), this.outro.subarray(p0 * 3), this.fita.subarray(p0 * 4));
     this.malhaVeus.visible = nV > 0;
     if (nV > 0) {
       for (let p = 0; p < nV * PONTOS_VEU; p++) {

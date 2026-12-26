@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  AnelDoPulo, LINHAS_ANEL, MAX_ANEIS, MAX_LINHAS_ANEL, PECAS_ANEL, anguloDoRolo, bordaDoAnel, caminhoDaPeca, prepararPeca, tempoDeQueda, type QuadroAnel,
+  AnelDoPulo, FITAS_ANEL, MAX_ANEIS, MAX_FITAS_ANEL, PECAS_ANEL, anguloDoRolo, bordaDoAnel, caminhoDaPeca, prepararPeca, tempoDeQueda, type QuadroAnel,
 } from '../src/sim/anel_pulo';
 import { PONTOS_VEU, type LeChao } from '../src/sim/ar_vento';
 import { chegadaDoSopro, foraDaLinha } from '../src/sim/sopro';
@@ -8,26 +8,27 @@ import dados from '../../dados/vento_visivel.json';
 
 const A = dados.anel_pulo;
 const O = { x: 0, y: 0, z: 0 };
+const PECA = { modo: 0, umido: 0, cor: [1, 0, 0] };
 const CAMPO = { agua: false, y: 0, terra: 0, rocha: 0, mata: 0, campo: 1, umidade: 0, neve: 0, copa: 0 };
 type Ponto = { x: number; y: number; z: number };
 
 /** Roda `s` segundos a 60 fps; `pulos` = [quando (s), linha do bote ax, az, bx, bz]. `ver` a cada quadro. */
 function rodar(
-  s: number, pulos: number[][], ver: (a: AnelDoPulo, t: number, linhas: Ponto[][], alfas: number[], pecas: Ponto[], alfa: number[][]) => void,
+  s: number, pulos: number[][], ver: (a: AnelDoPulo, t: number, fitas: Ponto[][], alfas: number[], pecas: Ponto[], alfa: number[][]) => void,
   o: { altura?: (x: number, z: number) => number | null; chao?: LeChao; semente?: number } = {},
 ): AnelDoPulo {
   const altura = o.altura ?? ((): number => 0);
   const a = new AnelDoPulo(o.semente);
-  const nL = MAX_LINHAS_ANEL * PONTOS_VEU, nP = MAX_ANEIS * PECAS_ANEL;
+  const nL = MAX_FITAS_ANEL * PONTOS_VEU, nP = MAX_ANEIS * PECAS_ANEL;
   const pos = new Float32Array(nL * 3), outro = pos.slice(), fita = new Float32Array(nL * 4);
   const pP = new Float32Array(nP * 3), cP = new Float32Array(nP * 4), fP = new Float32Array(nP * 3);
   for (let i = 0; i < s * 60; i++) {
     const t = i / 60;
     const p = [...pulos].reverse().find((q) => q[0] <= t);
     const sopro = p ? [p[1], p[2], p[3], p[4], t - p[0], 2.2, 5.5, 0] : new Array<number>(8).fill(0);
-    const q: QuadroAnel = { dt: 1 / 60, sopro, peca: () => ({ grama: false, cor: [1, 0, 0] }) };
+    const q: QuadroAnel = { dt: 1 / 60, sopro, peca: () => PECA };
     a.atualizar(q, o.chao ?? ((x, z) => ({ ...CAMPO, y: altura(x, z) ?? 0 })), altura);
-    const n = a.preencherLinhas(O, pos, outro, fita), m = a.preencherPecas(O, pP, cP, fP);
+    const n = a.preencherFitas(O, pos, outro, fita), m = a.preencherPecas(O, pP, cP, fP);
     expect([...pos.subarray(0, n * PONTOS_VEU * 3), ...fita.subarray(0, n * PONTOS_VEU * 4), ...pP.subarray(0, m * 3)].every(Number.isFinite)).toBe(true);
     const le = (b: Float32Array, k: number): Ponto => ({ x: b[k * 3], y: b[k * 3 + 1], z: b[k * 3 + 2] });
     ver(a, t,
@@ -49,21 +50,21 @@ const cruza = (a: Ponto[], b: Ponto[]): boolean => {
   return false;
 };
 
-describe('R22 — as linhas do pulo saem num anel', () => {
+describe('R22 — as fitas do pulo saem num anel', () => {
   it('nascem afastadas do corpo, para todos os lados, e nunca se cruzam', () => {
     for (const semente of [1, 2, 3, 4]) for (const pulo of [PULO, [0, 0, 0, 0, 0], [0, 2, 1, -1, 3]]) {
       let vistas = 0;
       const rumos = new Set<number>();
-      rodar(2, [pulo], (_a, _t, linhas) => {
-        vistas = Math.max(vistas, linhas.length);
-        linhas.forEach((l, i) => {
+      rodar(2, [pulo], (_a, _t, fitas) => {
+        vistas = Math.max(vistas, fitas.length);
+        fitas.forEach((l, i) => {
           for (const p of l) expect(longe(p, pulo)).toBeGreaterThan(A.nasce * 0.6);
           const d = l[0], r = Math.atan2(d.z - (pulo[2] + pulo[4]) / 2, d.x - (pulo[1] + pulo[3]) / 2);
           rumos.add(Math.floor(((r + Math.PI) / (2 * Math.PI)) * 7.999));
-          for (let j = i + 1; j < linhas.length; j++) expect(cruza(l, linhas[j])).toBe(false);
+          for (let j = i + 1; j < fitas.length; j++) expect(cruza(l, fitas[j])).toBe(false);
         });
       }, { semente });
-      expect(vistas).toBe(LINHAS_ANEL);
+      expect(vistas).toBe(FITAS_ANEL);
       expect(rumos.size).toBeGreaterThanOrEqual(7);
     }
   });
@@ -73,9 +74,9 @@ describe('R22 — as linhas do pulo saem num anel', () => {
       // Pulo parado: a direção e a distância de cada ponto saem direto da origem.
       const PARADO = [0, 0, 0, 0, 0];
       let ultima = 0, pico = 0, antes: number[] = [], passo: number[] = [];
-      rodar(3, [PARADO], (_a, t, linhas, _f, _p, alfa) => {
-        if (linhas.length) ultima = t;
-        const cabecas = linhas.map((l) => longe(l[0], PARADO));
+      rodar(3, [PARADO], (_a, t, fitas, _f, _p, alfa) => {
+        if (fitas.length) ultima = t;
+        const cabecas = fitas.map((l) => longe(l[0], PARADO));
         if (antes.length === cabecas.length) {
           // Para fora, e cada passo menor que o anterior: freiam sem parar.
           const agora = cabecas.map((r, i) => r - antes[i]);
@@ -86,7 +87,7 @@ describe('R22 — as linhas do pulo saem num anel', () => {
           passo = agora;
         } else passo = [];
         antes = cabecas;
-        linhas.forEach((l, i) => l.forEach((p, j) => {
+        fitas.forEach((l, i) => l.forEach((p, j) => {
           pico = Math.max(pico, alfa[i][j]);
           expect(p.y).toBeCloseTo(A.altura, 5);
           if (longe(p, PARADO) > bordaDoAnel(Math.atan2(p.z, p.x)) * A.some[1] + 1e-5) expect(alfa[i][j]).toBe(0);
@@ -111,12 +112,12 @@ describe('R22 — as linhas do pulo saem num anel', () => {
     expect(bordaDoAnel(0)).toBeGreaterThan(bordaDoAnel(Math.PI) * 1.2);
   });
 
-  it('no pulo seguinte as linhas velhas somem logo; os anéis não passam do teto', () => {
+  it('no pulo seguinte as fitas velhas somem logo; os anéis não passam do teto', () => {
     const pulos = Array.from({ length: 12 }, (_v, i) => [i * 0.6, i, 0, i + 1, 0]);
-    const a = rodar(8, pulos, (x, t, linhas) => {
+    const a = rodar(8, pulos, (x, t, fitas) => {
       expect(x.vivos).toBeLessThanOrEqual(MAX_ANEIS);
-      // Passado o esmaecer do velho, só o anel do último pulo tem linhas.
-      if (t < 7 && (t % 0.6) > A.sucede_s + 0.02 && t > 0.6) expect(linhas.length).toBeLessThanOrEqual(LINHAS_ANEL);
+      // Passado o esmaecer do velho, só o anel do último pulo tem fitas.
+      if (t < 7 && (t % 0.6) > A.sucede_s + 0.02 && t > 0.6) expect(fitas.length).toBeLessThanOrEqual(FITAS_ANEL);
     });
     expect(a.vivos).toBeGreaterThan(0);
     rodar(14, [PULO], (x, t) => {
@@ -134,7 +135,7 @@ describe('R22 — as linhas do pulo saem num anel', () => {
   });
 
   it('no meio de um sopro velho não nasce anel; o orçamento corta as peças', () => {
-    const a = new AnelDoPulo(), quadro = (idade: number, orcamento: number): QuadroAnel => ({ dt: 1 / 60, sopro: [0, 0, 1, 0, idade, 2, 5, 0], orcamento, peca: () => ({ grama: true, cor: [1, 1, 1] }) });
+    const a = new AnelDoPulo(), quadro = (idade: number, orcamento: number): QuadroAnel => ({ dt: 1 / 60, sopro: [0, 0, 1, 0, idade, 2, 5, 0], orcamento, peca: () => PECA });
     a.atualizar(quadro(1, 1), () => CAMPO, () => 0);
     expect(a.vivos).toBe(0);
     a.limpar();
@@ -145,15 +146,15 @@ describe('R22 — as linhas do pulo saem num anel', () => {
   });
 
   it('na ladeira segue o chão; o paredão a para; no barranco ela não mergulha', () => {
-    for (const k of [-0.4, 0.4]) rodar(1.8, [PULO], (_a, _t, linhas, alfas) => linhas.forEach((l, i) => {
+    for (const k of [-0.4, 0.4]) rodar(1.8, [PULO], (_a, _t, fitas, alfas) => fitas.forEach((l, i) => {
       if (alfas[i] > 0.02) for (const p of l) expect(Math.abs(p.y - k * p.x - A.altura)).toBeLessThan(0.15);
     }), { altura: (x) => k * x });
     // Muro de 6 m em x = 2,4: nada aparece depois dele.
-    rodar(1.8, [PULO], (_a, _t, linhas, alfas) => linhas.forEach((l, i) => {
+    rodar(1.8, [PULO], (_a, _t, fitas, alfas) => fitas.forEach((l, i) => {
       if (l.some((p) => p.x > 3)) expect(alfas[i]).toBeLessThan(0.45);
       if (l[PONTOS_VEU / 2].x > 3) expect(alfas[i]).toBeLessThan(0.02);
     }), { altura: (x) => (x > 2.4 ? 6 : 0) });
-    rodar(1.8, [PULO], (_a, _t, linhas) => linhas.forEach((l) => l.forEach((p) => expect(p.y).toBeGreaterThan(-3))), { altura: (x) => (x > 2 ? -20 : 0) });
+    rodar(1.8, [PULO], (_a, _t, fitas) => fitas.forEach((l) => l.forEach((p) => expect(p.y).toBeGreaterThan(-3))), { altura: (x) => (x > 2 ? -20 : 0) });
     // Fora da janela não há chão a ler.
     rodar(1.8, [PULO], () => {}, { altura: (x) => (x > 1.5 ? null : 0) });
   });
@@ -192,7 +193,7 @@ describe('R22 — as folhas do pulo', () => {
       const a = new AnelDoPulo(semente), fim = new Map<number, Ponto>();
       const pos = new Float32Array(PECAS_ANEL * 3), cor = new Float32Array(PECAS_ANEL * 4), forma = pos.slice();
       for (let i = 0; i < 540; i++) {
-        a.atualizar({ dt: 1 / 60, sopro: [0, 0, 0, 0, i / 60, 2.2, 5.5, 0], peca: () => ({ grama: false, cor: [1, 0, 0] }) }, () => CAMPO, () => 0);
+        a.atualizar({ dt: 1 / 60, sopro: [0, 0, 0, 0, i / 60, 2.2, 5.5, 0], peca: () => PECA }, () => CAMPO, () => 0);
         const n = a.preencherPecas(O, pos, cor, forma);
         // O tamanho é de cada peça: serve de nome.
         for (let k = 0; k < n; k++) fim.set(forma[k * 3], { x: pos[k * 3], y: pos[k * 3 + 1], z: pos[k * 3 + 2] });
@@ -271,7 +272,7 @@ describe('R22 — as folhas do pulo', () => {
     for (const altura of alturas) for (let semente = 1; semente <= 15; semente++) {
       const a = new AnelDoPulo(semente), antes = new Map<number, Ponto>();
       for (let i = 0; i < 780; i++) {
-        a.atualizar({ dt: 1 / 60, sopro: [-1, 0, 1, 0, i / 60, 2.2, 5.5, 0], peca: () => ({ grama: false, cor: [1, 0, 0] }) }, (x, z) => ({ ...CAMPO, y: altura(x, z) }), altura);
+        a.atualizar({ dt: 1 / 60, sopro: [-1, 0, 1, 0, i / 60, 2.2, 5.5, 0], peca: () => PECA }, (x, z) => ({ ...CAMPO, y: altura(x, z) }), altura);
         const n = a.preencherPecas(O, pos, cor, forma);
         for (let k = 0; k < n; k++) {
           const p = { x: pos[k * 3], y: pos[k * 3 + 1], z: pos[k * 3 + 2] }, q = antes.get(forma[k * 3]);

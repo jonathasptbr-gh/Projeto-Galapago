@@ -45,8 +45,6 @@ Cada linha já tem o seu item no [roadmap](../ROADMAP.md) (coluna *item*), que d
 | R53 | — | **planta de hastes altas e finas, com folhas escuras e pontudas na ponta** (operador, com foto; espécie a confirmar): dobrar ramo por ramo, como a samambaia, no empurrão do corpo e no vento do pulo, em vez de distorcer como a grama. Ver junto o B106 | flora |
 | R54 | — | **câmera automática na diagonal** (operador): diante de barranco ou descendo, virar um pouco de lado em relação ao caminho, para mostrar a inclinação e o que vem depois. O giro à mão não muda | câmera |
 | R55 | — | **tirar a barra do topo que gira a câmera** (operador): ficam os dois dedos, juntos ou o segundo durante o traço | controles |
-| R56 | — | **vento visível só em névoa** (operador): tirar o modelo que parece uma linha, no vento da tempestade e no do pulo, e deixar a névoa um pouco mais transparente | vento visível |
-| R57 | — | **folhas no vento sem ordem** (operador): na ventania e no temporal elas vão em ondas, como uma linha empurrada; devem ir dispersas, com velocidades e posições diferentes, só com a direção em comum | vento visível, folhas |
 | R59 | — | **taboa do tamanho dos juncos** (operador): hoje é desproporcional a eles; deve ter a mesma proporção, só um pouco mais alta, para se destacar levemente | flora |
 | R60 | — | **taboa que dobra de forma física** (operador): no esbarrão do animal ela se distorce, e o detalhe da ponta fica muito ruim; deve se afastar inteira, sem distorção. Ver junto a R53 | flora |
 | R61 | — | **peixe nada sempre alinhado com o corpo** (operador): hoje desliza de lado nas manobras; deve fazer curva com raio, e pode dobrar um pouco mais o corpo para a curva fechada e rápida | fauna |

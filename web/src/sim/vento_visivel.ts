@@ -1,6 +1,6 @@
 /**
  * VENTO VISÍVEL (AC12, conceito do operador, 2026-12-17) — LÓGICA PURA: onde o
- * vento aparece, e a poeira e a gotícula que ele tira do chão. O vapor, a folha
+ * vento aparece, e a poeira e a gotícula que ele tira do chão. A névoa, a folha
  * e a grama no ar são de `ar_vento`; o vento do pulo, de `anel_pulo`.
  *
  * O vento forte aparece na tela só no SOPRO do bote (`sim/sopro`, B38) e nas
