@@ -50,7 +50,7 @@ describe('DS45: o ritmo de 30', () => {
   };
 
   it('em 60, a tela rápida roda um quadro a cada N, o maior que não cai abaixo de 60, sem oscilar', () => {
-    for (const [hz, n, tremor] of [[119.88, 2, 1.2], [120, 2, 1.2], [120.3, 2, 1.2], [144, 2, 1.2], [165, 2, 1.2], [180, 3, 1], [240, 4, 0.6]]) for (let semente = 1; semente <= 5; semente++) {
+    for (const [hz, n, tremor] of [[119.88, 2, 1.2], [120, 2, 1.2], [120.3, 2, 1.2], [144, 2, 1.2], [165, 2, 1], [180, 3, 1], [240, 4, 0.6]]) for (let semente = 1; semente <= 5; semente++) {
       const t = tela(hz, 60, tremor, 1000, semente), r = new RitmoDeQuadros(), foram = rodados(r, t, 60);
       expect(new Set(vaos(foram.filter((x) => x > 1300).map((x) => t.indexOf(x)))), `${hz} Hz, semente ${semente}`).toEqual(new Set([n]));
       expect(r.telaHz, `${hz} Hz`).toBe(Math.round(hz));
@@ -95,6 +95,24 @@ describe('DS45: o ritmo de 30', () => {
         expect(Math.min(...v), nome).toBeGreaterThan(((n - (hz > 200 ? 1.5 : 0.5)) * 1000) / hz - 0.01);
         if (limite === 30) expect(Math.max(...v), nome).toBeLessThan(((n + 0.7) * 1000) / hz);
       }
+    }
+  });
+
+  it('a tela de taxa fora do comum não pula quadro em 60, e a régua não chama de perdido o quadro dela', () => {
+    for (const antes of [null, 60, 120]) for (const hz of [48, 50, 53, 66, 72, 78, 80, 85, 96, 105, 110, 113]) for (const tremor of [0, 0.3, 1]) {
+      const r = new RitmoDeQuadros(), nome = `${antes} → ${hz} Hz, ±${tremor}`;
+      if (antes) rodados(r, tela(antes, 2, tremor), 60);
+      const v = vaos(rodados(r, tela(hz, 20, tremor, 2010), 60).filter((t) => t > 4000));
+      expect(Math.max(...v), nome).toBeLessThan(1000 / hz + 2 * tremor + 0.01);
+      expect(r.ritmo60.perdidoMs, nome).toBeGreaterThan(1000 / hz + 2 * tremor);
+    }
+  });
+
+  it('em 30, as taxas menos comuns não passam de 30, e a queda de 240 para 60 Hz com tremor não pula um quadro a mais', () => {
+    for (const [antes, hz, n] of [[60, 72, 3], [60, 80, 3], [60, 96, 4], [60, 110, 4], [120, 110, 4], [240, 60, 2]]) for (let semente = 1; semente <= 12; semente++) {
+      const r = new RitmoDeQuadros();
+      rodados(r, tela(antes, 2, 0.6, 0, semente), 30);
+      for (const ms of vaos(rodados(r, tela(hz, 30, 1, 2010, semente + 50), 30).filter((t) => t > 4000))) expect(Math.round((ms * hz) / 1000), `${antes} → ${hz} Hz, semente ${semente}`).toBe(n);
     }
   });
 

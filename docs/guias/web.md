@@ -163,7 +163,7 @@ O ⚙, sozinho no topo, abre o painel dentro das áreas seguras e da altura vis�
 - Fecha pelo ✕, pelo ⚙, por Esc ou tocando fora: um fundo (`#configFundo`) engole o toque inteiro, até o `click` que vem depois de soltar, para ele não mandar o lobo andar nem mexer a câmera.
 
 ### Limite de quadros
-- **60:** `RitmoDeQuadros` roda um quadro a cada N da tela, o maior N que não cai abaixo de 60: todos a 60 e 90 Hz, um a cada 2 a 120 e 144 (60 e 72 por segundo).
+- **60:** `RitmoDeQuadros` roda um quadro a cada N da tela, o maior N que não cai abaixo de 60: todos a 60 e 90 Hz, um a cada 2 a 120 e 144 (60 e 72 por segundo). Uma taxa fora da lista `TELAS_MS` roda todos.
 - **30:** o menor N que não passa de 30 (2 a 60 Hz, 3 a 90, 4 a 120; numa de 75 ou 100 Hz saem 25). Nos dois não há dívida depois de um atraso, nem trabalho nos pulados. As medições julgam pelo `ritmo30` ou `ritmo60` da tela medida.
 - **Orçamento por quadro** é escrito para 60. Em 30, `ORCAMENTO.vezes` o dá em dobro enquanto o quadro anterior couber: quem criar um novo o multiplica. Com pedaço que pode passar dele (montagem, descarte, manchas), `ORCAMENTO.volta` e `outra`, que só roda se couber.
 - **Sem limite:** o salto do TELEPORTE, a rajada e a CPU parada do MAPA DE TESTES, o TESTE DE GPU, o FPS REAL e o TETO DA TELA.

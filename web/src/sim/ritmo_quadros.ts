@@ -30,12 +30,14 @@ export const RITMOS: Readonly<Record<LimiteQuadros, Ritmo>> = {
 };
 
 /** Os quadros (ms) das telas que se reconhecem, da mais lenta à mais rápida; antes de medir, e fora delas, vale a de 60 Hz. */
-const TELAS_MS = [60, 75, 90, 100, 120, 144, 165, 180, 200, 240, 360].map((hz) => 1000 / hz);
+const TELAS_MS = [60, 72, 75, 80, 90, 96, 100, 110, 120, 144, 165, 180, 200, 240, 360].map((hz) => 1000 / hz);
 const TELA_LENTA_MS = TELAS_MS[0];
 /** Intervalos da tela guardados, e com quantos já se acredita neles. */
 const GUARDA = 32, BASTAM = 12;
 /** Quanto do quadro da tela (em média) o tremor pode tirar um intervalo do múltiplo dele; um intervalo qualquer sobra 0,25. */
 const SOBRA = 0.18;
+/** Quantos intervalos de um só quadro a janela precisa mostrar para a tela ser aquela: 12,5 ms são três quadros de 240 Hz, mas a tela é de 80. */
+const VISTOS = 3;
 /** Intervalo maior que isto (ms) é parada, não quadro da tela. */
 const PARADA_MS = 100;
 
@@ -53,11 +55,11 @@ export class RitmoDeQuadros {
   private n = 0;
   private anterior = Number.NaN;
   private ultimo = -Infinity;
-  /** O quadro da tela (ms); `null` antes de medir. */
+  /** O quadro da tela (ms); `null` antes de medir, e numa taxa que não se reconhece. */
   private tela: number | null = null;
-  /** A que a última medida mostrou, e quantas seguidas antes dela mostraram a mesma. */
-  private parecia: number | undefined;
-  private seguidas = 0;
+  /** A que a última medida mostrou, e em que intervalo ela apareceu. */
+  private parecia: number | null = null;
+  private desde = 0;
   private espera30 = espera30De(TELA_LENTA_MS);
   private espera60 = 0;
 
@@ -87,18 +89,19 @@ export class RitmoDeQuadros {
     return true;
   }
 
-  /** Todo intervalo é um número inteiro de quadros da tela de `telaMs`, fora o tremor? */
-  private cabe(telaMs: number): boolean {
+  /** Todo intervalo é um número inteiro de quadros da tela de `telaMs`, fora o tremor, e ao menos `vistos` deles são de um só? */
+  private cabe(telaMs: number, vistos = 0): boolean {
     const n = Math.min(this.n, GUARDA);
-    let soma = 0, quadros = 0, sobra = 0;
+    let soma = 0, quadros = 0, sobra = 0, sos = 0;
     for (let i = 0; i < n; i++) {
       const ms = this.vistos[i], k = Math.max(1, Math.round(ms / telaMs));
       soma += ms;
       quadros += k;
+      if (k === 1) sos++;
       sobra += Math.abs(ms - k * telaMs);
     }
     // Na soma de seguidos o tremor se cancela: ela separa taxas vizinhas.
-    return sobra < SOBRA * n * telaMs && Math.abs(soma / quadros - telaMs) < 0.03 * telaMs;
+    return sos >= vistos && sobra < SOBRA * n * telaMs && Math.abs(soma / quadros - telaMs) < 0.03 * telaMs;
   }
 
   /**
@@ -107,13 +110,17 @@ export class RitmoDeQuadros {
    */
   private medirTela(): void {
     if (this.n < BASTAM) return;
-    const parece = TELAS_MS.find((ms) => this.cabe(ms));
-    this.seguidas = parece === this.parecia ? this.seguidas + 1 : 0;
+    const parece = TELAS_MS.find((ms) => this.cabe(ms, VISTOS)) ?? null;
+    if (parece !== this.parecia) this.desde = this.n;
     this.parecia = parece;
-    // Na troca de 90 para 120 Hz a janela mistura as duas, e parece de 360: só vale a que se repete por uma janela inteira.
-    if (parece === undefined || (this.tela !== null && this.seguidas < GUARDA)) return;
+    // Na troca de taxa a janela mistura as duas: só vale a que se repete por uma janela inteira.
+    if (this.tela !== null && this.n - this.desde < GUARDA) return;
     if (this.tela === null || !this.cabe(this.tela)) this.tela = parece;
-    const tela = this.tela, n30 = quadrosEm30(tela), n60 = quadrosEm60(tela), rapida = tela < TELA_LENTA_MS;
+    this.ajustar(this.tela ?? TELA_LENTA_MS, parece ?? this.tela ?? TELA_LENTA_MS);
+  }
+
+  private ajustar(tela: number, parece: number): void {
+    const n30 = quadrosEm30(tela), n60 = quadrosEm60(tela), rapida = tela < TELA_LENTA_MS;
     this.espera30 = Math.min(espera30De(tela), espera30De(parece));
     this.espera60 = Math.min(espera60De(tela), parece > tela ? Math.max(espera60De(parece), 0.7 * parece) : Infinity);
     this.ritmo30.seguraMs = FIRME * Math.max(1000 / 30, n30 * tela);
