@@ -266,10 +266,10 @@ describe('o espelho de plantas', () => {
   });
 
   it('a copa que a sombra ou a tela já cortou para o inverno vai inteira ao alvo, e a que se desenhou sem programa ganha o índice depois', () => {
-    const { r, cru } = renderer(), cena = new THREE.Scene(), mat = new THREE.MeshBasicMaterial(), feitas: number[][] = [];
+    const { r, cru } = renderer(), cena = new THREE.Scene(), mat = new THREE.MeshBasicMaterial(), feitas: number[][] = [], malhas: THREE.Object3D[] = [];
     const programas = new Map<string, unknown>(), ativos = { position: 0, aT3: 0, instanceMatrix: 0 };
     Object.assign(cru, { properties: { get: () => ({ programs: programas }) } });
-    cru.render = (c: THREE.Scene) => { const g = (c.children[0] as THREE.Mesh).geometry; feitas.push([g.index?.count ?? 0, g.attributes.position.count]); };
+    cru.render = (c: THREE.Scene) => { const g = (c.children[0] as THREE.Mesh).geometry; feitas.push([g.index?.count ?? 0, g.attributes.position.count]); malhas.push(c.children[0]); };
     const o = planta('flora:Folhas_faia', mat, 'copa'), g = (o.geometry = new THREE.PlaneGeometry(1, 1, 3, 2).toNonIndexed());
     g.setAttribute('aT3', new THREE.Float32BufferAttribute(new Float32Array(36 * 4), 4));
     cena.add(agua(), o);
@@ -282,6 +282,7 @@ describe('o espelho de plantas', () => {
     registrarQueda(sombra, { uQuedaT3: { value: 1 }, uRetem: { value: new THREE.Vector2(0, 1) } });
     expect([tirarFolhaCaida(gemea, o, sombra), gemea.index!.count]).toEqual([false, 0]);
     quadro();
+    expect(malhas[2], 'o corte da sombra não refaz a malha do lote').toBe(malhas[1]);
     // Uma planta nova, com a gêmea já cortada, também.
     soltarEspelho();
     quadro();
