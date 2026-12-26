@@ -204,6 +204,8 @@ describe('registro detalhado — quadros lentos', () => {
     setFlagsFromString('--expose-gc');
     const gc = runInNewContext('gc') as () => void, r = new RegistroDesempenho(relogio().agora);
     r.ligarCanario();
+    // Ligar de novo não põe outro canário: cada coleta conta uma vez.
+    r.ligarCanario();
     expect(r.gcSuportado).toBe(true);
     const vistas: number[] = [];
     for (let n = 1; n <= 8; n++) {
@@ -213,8 +215,40 @@ describe('registro detalhado — quadros lentos', () => {
       await vi.waitFor(() => expect(r.totalColetas).toBe(n));
       vistas.push(r.totalGc);
     }
-    // Preso por três coletas, o velho sai na quarta; o seguinte, quatro depois.
-    expect(vistas).toEqual([0, 0, 0, 1, 1, 1, 1, 2]);
+    // Preso por três coletas, o velho sai na quarta; o seguinte, três ou quatro depois: os dois avisos de uma coleta vêm em qualquer ordem.
+    expect(vistas.slice(0, 6)).toEqual([0, 0, 0, 1, 1, 1]);
+    expect(vistas[7]).toBe(2);
+  });
+
+  it('sem coletas que cheguem, o prazo solta o velho; o do velho que já saiu não solta o seguinte', async () => {
+    setFlagsFromString('--expose-gc');
+    const gc = runInNewContext('gc') as () => void, r = new RegistroDesempenho(relogio().agora);
+    const { setTimeout: tarefa } = globalThis;
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      const coletar = async (): Promise<number> => {
+        const n = r.totalColetas + 1;
+        await new Promise((ok) => tarefa(ok));
+        gc();
+        for (let i = 0; i < 200 && r.totalColetas < n; i++) await new Promise((ok) => tarefa(ok, 5));
+        expect(r.totalColetas).toBe(n);
+        return r.totalGc;
+      };
+      r.ligarCanario();
+      // Vencido o prazo, nada além do registro segura o canário: solto, ele não avisaria mais.
+      vi.advanceTimersByTime(10_000);
+      expect(await coletar()).toBe(1);
+      vi.advanceTimersByTime(5_000);
+      expect([await coletar(), await coletar()]).toEqual([1, 1]);
+      if (await coletar() < 2) await coletar();
+      expect(r.totalGc).toBe(2);
+      vi.advanceTimersByTime(6_000);
+      expect(await coletar()).toBe(2);
+      vi.advanceTimersByTime(4_000);
+      expect(await coletar()).toBe(3);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('heap quantizado (celular: faixas em cache, muda 1-2 vezes) sai como null; coletas do canário vão no intervalo', () => {
