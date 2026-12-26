@@ -4,7 +4,7 @@ Lista única do que fazer, só com o vivo; é a tela do operador. O método est�
 
 ## Agora
 
-- **Prioridade (operador, 24/12):** **só desempenho**, com exclusividade: a fila OT. Os biomas e a ambientação já satisfazem: ali, só ajuste pontual. **Exceção (operador, 26/12):** vento (R56, R57, B104) e taboa (R59, R60, R53), junto com os engasgos (DS23) e a água (DS7).
+- **Prioridade (operador, 24/12):** **só desempenho**, com exclusividade: a fila OT. Os biomas e a ambientação já satisfazem: ali, só ajuste pontual.
 - **Primeira linha de chegada (operador, 25/12), cumprida:** 60 de FPS potencial em todos os lugares do MAPA DE TESTES. Agora, a meta de folga, 90 e 75. **Objetivo final:** 60 reais o tempo todo, sem travada, e uns 100 de potencial em todos os lugares.
 - **Medido:** no MAPA, 60 reais nos 13 lugares, 1 quadro perdido (ravina). **Possível:** outono 81, quente 74, neve 84, mata e alto 86, vagalumes e pedras 87, lago e incêndio 88, margem 94, encosta e ravina 95, campo 99, urze 103; a CPU limita em 10 dos 13.
 - **Engasgos da corrida:** 6, o pior de 83 ms na troca de janela, JavaScript do desenho, sem causa provada (DS23). **Sombra:** 32% de um desenho que a refaz no outono, 22% no alto; as copas, 8% no outono.
@@ -37,6 +37,7 @@ Os relatados pelo operador e os defeitos que as sessões acham; cada um sai da t
 | B111 | o e2e `mapa_testes_cpu.spec.mjs` às vezes acha 11 bytes diferentes no passo do erro no meio do desenho: 0 em 47 páginas numa sessão, 4 em 7 e 2 em 6 noutras; causa não provada, suspeita: B112. Os ~3000 bytes: consertado | testes | aberto |
 | B112 | erro no meio do desenho deixa o three na lista 1: `criarOrdemOpacos` só prepara a 0; o reflexo do animal e a névoa da queda a leem congelada (lido, sem teste). Conserto: envolver `renderLists.get` para achar a lista em uso | desenho, água | aberto |
 | B113 | marca na boca da queda em coluna, na emenda da soleira com a folha: fresta escura (semente 99, em (87, -775)) e lasca branca (semente 2, em (-888, -178)) | água | aberto, sem data |
+| B114 | a sombra da planta baixa fica parada enquanto ela dobra no esbarrão ou no sopro (até ~0,5 u): amora, framboesa, rosa-mosqueta, samambaia e folha larga; antes de mexer, medir o custo de redesenhar a sombra guardada | sombra, flora | aberto, sem pressa |
 
 ## Esqueleto — o jogo em versão crua (Agora)
 
