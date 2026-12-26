@@ -314,7 +314,7 @@ describe('DS20 — o quadro da troca adia, e o seguinte faz igual', () => {
   it('o jogo: o descarte espera os quadros da troca e das copas, e os vivos sabem dela antes de rodar', () => {
     const main = readFileSync(new URL('../src/main.ts', import.meta.url), 'utf8');
     const laco = main.slice(main.indexOf('\nfunction loop('));
-    const [conta, janela, descarte] = ['  quadrosDaTroca++;', '  atualizarJanela();', '  if (quadrosDaTroca > 1) cenaJanela?.processarDescarte('].map((t) => laco.indexOf(t));
+    const [conta, janela, descarte] = ['  quadrosDaTroca++;', '  atualizarJanela();', '  for (let k = quadrosDaTroca > 1 ? ORCAMENTO.vezes : 0; k > 0; k--) cenaJanela?.processarDescarte('].map((t) => laco.indexOf(t));
     expect(conta).toBeGreaterThan(0);
     expect(janela).toBeGreaterThan(conta);
     expect(descarte).toBeGreaterThan(janela);
