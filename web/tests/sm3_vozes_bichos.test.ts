@@ -147,6 +147,34 @@ describe('SM3 — quem cala', () => {
     }
   });
 
+  it('o que se apaga não começa a cantar; o que volta do susto, ou ouviu calar tudo, espera a menor pausa', () => {
+    expect(ouvir([bicho('passaro', 3, 0, { alfa: 0.4 })], 60, 3).frases).toHaveLength(0);
+    const [menor] = A.passaros.pausa_s;
+    for (const semente of SEMENTES) {
+      const b = bicho('passaro', 3), a = novo();
+      // Escondido por mais tempo que a pausa inteira.
+      b.estado = 'escondido';
+      ouvir([b], 30, semente, {}, a);
+      b.estado = 'livre';
+      expect(ouvir([b], menor - 0.1, semente, {}, a).frases).toHaveLength(0);
+      expect(ouvir([b], 40, semente, {}, a).frases.length).toBeGreaterThan(0);
+      const c = cantando();
+      c.a.cantores.calar();
+      expect(ouvir(c.lista, menor - 0.1, semente, {}, c.a).frases).toHaveLength(0);
+    }
+  });
+
+  it('o bando que chega não começa junto, e a frase dura o arquivo no tom dela', () => {
+    for (const semente of SEMENTES) {
+      expect(ouvir(bando(16, semente, 'passaro', 5), 0.1, semente).juntas).toBeLessThan(2);
+      for (const fase of [0.1, 0.35, 0.8]) {
+        const dura = new Map<VozDeBicho, number>();
+        ouvir([bicho('passaro', 3, 0, { fase })], 60, semente, {}, novo(), (v) => { for (const q of v) dura.set(q, (dura.get(q) ?? 0) + 1 / 30); });
+        for (const [v, s] of dura) if (v.estado === 'acabou') expect(Math.abs(s - A.passaros.golpes[v.corte] / v.taxa)).toBeLessThan(0.035);
+      }
+    }
+  });
+
   it('a hora e o clima: ave de dia, grilo e sapo à noite, a cigarra de dia mais baixa; neve cala os insetos', () => {
     const max = (esp: string, o: Partial<EntradaArea>): number => Math.max(0, ...ouvir([bicho(esp, 2)], 60, 9, o).volumes);
     expect(max('passaro', { luzSolar: 0 })).toBe(0);
