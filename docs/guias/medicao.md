@@ -133,7 +133,7 @@ Arquivos: `visibilidade.ts`, `visibilidade_etapas.ts`, `sombra_conferencia.ts`
 
 Conta o que o quadro desenha e não aparece: fragmentos pintados e escondidos por categoria (por estêncil, num alvo próprio), instâncias fora da vista e da tesoura da sombra, e o que cada categoria muda no mapa de sombra.
 
-- `__GALAPAGO__.visibilidade` tem `tela`, `instancias`, `sombra` e `variante`. Para as estações do mapa de testes: `node bench/visibilidade_censo.mjs` em `web/`, depois do build.
+- `__GALAPAGO__.visibilidade` tem `tela`, `instancias`, `sombra` e `variante`. Para as estações do mapa de testes: `node bench/visibilidade_censo.mjs` em `web/`, depois do build. O peso de cada material no fragmento: `custo_fragmento.mjs`, ali do lado (compara; não é tempo).
 - `categoriaDe` é a tabela única de categorias, pelo nome do objeto: serve ao censo, ao TESTE DE GPU e ao `?perf=1`. Objeto novo precisa cair nela.
 - **Recusados, sem ganho acima do ruído:** na sombra, recortar planta baixa e rocha ou tirar o tronco de dentro da copa; grama da frente para trás; opacos antes do pré-passe da grama. Não desenhar bicho fora da vista quase não poupa processador.
 

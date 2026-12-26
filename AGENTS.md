@@ -83,4 +83,4 @@ Não há histórico, diário, relatório nem fila de resíduos: o git guarda. Bu
 
 #### Estudos abertos
 
-- [Biomas que faltam](docs/estudos/liberdade-biomas/README.md) (≤220), [desempenho no navegador](docs/estudos/desempenho-navegador/README.md) (≤200).
+- [Biomas que faltam](docs/estudos/liberdade-biomas/README.md) (≤220), [desempenho no navegador](docs/estudos/desempenho-navegador/README.md) (≤200), [S20 FE a 30 quadros](docs/estudos/s20fe-30/README.md) (≤200).
