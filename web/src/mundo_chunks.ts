@@ -151,7 +151,7 @@ import { lerEstilo } from './estilo';
 import { configurarEstiloChao } from './estilo_chao';
 import { congelarFixo, fecharRamo } from './matrizes_fixas';
 import { GradeDoChao, adiantarMedida } from './sombra_altura';
-import { LOTE_SUBIDA_BYTES, bytesDaMalha } from './subida_adiantada';
+import { subidaCheia, subirDaFila, type Envio } from './subida_adiantada';
 import { adiantarCaixa } from './recorte_chunks';
 import { adiantarRecorteFlora } from './recorte_flora';
 import { adiantarRecorteGrama } from './recorte_grama';
@@ -161,7 +161,7 @@ import { chaveDoBloco, criarBlocosDaSombra, type GerenteBlocosSombra } from './s
 import { invalidarSombra } from './sombra_cache';
 import { adiantarRamo, dividirEmRamos } from './percurso_cena';
 import { criarEsmaecer, marcarEsmaecivel } from './sombra_esmaecer';
-import { compilarFaltantes, registrarAquecimento, subirMalhas } from './aquecer_programas';
+import { compilarFaltantes, registrarAquecimento } from './aquecer_programas';
 import { MONTANHA } from './sim/mapa/montanha';
 import { celulasComCapimDaSerra } from './sim/mapa/serra';
 import { MEDIUMP_CHAO, comMediumpNoFragmento } from './fragmento_mediump';
@@ -209,9 +209,8 @@ export const RETENCAO_CHUNKS = 1;
  * jobs), lâmina d'água, flora, plantio, malhas da grama, medidas da sombra e, DS23, cortes e subida à GPU. O progresso da janela conta por elas.
  */
 const JOBS_POR_CHUNK = 12;
-/** DS23: o job que manda os buffers à GPU, e quantos lotes dele cabem num quadro: o relógio da CPU não vê a cópia do driver. */
+/** DS23: o job que manda os buffers à GPU (`subida_adiantada`). */
 const JOB_SUBIDA = 11;
-const LOTES_SUBIDA_POR_QUADRO = 2;
 /** DS23: quanto dura (ms) cada passo do job que adianta os cortes. */
 const PASSO_CORTES_MS = 1;
 /** A luz a pino: o declive do chão se mede uma vez e vale para qualquer sol. */
@@ -1436,7 +1435,6 @@ export async function construirCenaJanela(
   // apaga (os fantasmas: a flora que saiu, só no passe de sombra, por ~1 s).
   const esmaecer = criarEsmaecer();
   congelarFixo(esmaecer.fantasmas);
-  dividirEmRamos(esmaecer.fantasmas);
   conteudo.add(esmaecer.fantasmas);
   // DS23: o que é da janela, num grupo dividido: a troca não refaz as listas do resto da cena.
   const janelasGrupo = new THREE.Group();
@@ -1832,10 +1830,11 @@ export async function construirCenaJanela(
           const m = aCortar.pop()!;
           const inst = m as THREE.InstancedMesh;
           if (inst.isInstancedMesh ? inst.boundingSphere === null : m.geometry.boundingSphere === null) (inst.isInstancedMesh ? inst : m.geometry).computeBoundingSphere();
-          // A que tem corte desenha a cópia compacta das plantas à vista: os buffers dela quase nunca se usam. Nem
-          // sobe a gêmea do pré-passe, que divide a matriz com a dona (e cujo material não se troca).
-          if (adiantarRecorteFlora(m) || adiantarRecorteGrama(m)) comCorte.add(inst.instanceMatrix);
-          else if (!inst.isInstancedMesh || !comCorte.has(inst.instanceMatrix)) aSubir.push(m);
+          // A gêmea do pré-passe não sobe: divide a matriz com a dona (e o material dela não se troca).
+          if (adiantarRecorteFlora(m) || adiantarRecorteGrama(m)) {
+            comCorte.add(inst.instanceMatrix);
+            aSubir.push({ malha: m, soInstancias: true });
+          } else if (!inst.isInstancedMesh || !comCorte.has(inst.instanceMatrix)) aSubir.push({ malha: m, soInstancias: false });
         }
         if (aCortar.length) return true;
         if (!comRamo) {
@@ -1846,22 +1845,16 @@ export async function construirCenaJanela(
         adiantarCaixa(grupoChunk);
         return false;
       },
-      // 6. DS23: os buffers das malhas à GPU, um lote por vez.
+      // 6. DS23: os buffers das malhas à GPU, o que cabe em cada quadro.
       () => {
-        const lote: THREE.Mesh[] = [];
-        for (let bytes = 0; aSubir.length && bytes < LOTE_SUBIDA_BYTES;) {
-          const m = aSubir.pop()!;
-          lote.push(m);
-          bytes += bytesDaMalha(m);
-        }
-        subirMalhas(lote);
+        subirDaFila(aSubir);
         return aSubir.length > 0;
       },
     ];
     let feitos = 0;
     let aCortar: THREE.Mesh[] | null = null;
     let comRamo = false;
-    const aSubir: THREE.Mesh[] = [];
+    const aSubir: Envio[] = [];
     const comCorte = new Set<THREE.InstancedBufferAttribute>();
     let aMedir: THREE.Mesh[] | null = null;
 
@@ -2785,9 +2778,9 @@ export async function construirCenaJanela(
     },
     passoChunks(orcamentoMs: number, ordem: ReadonlyArray<readonly [number, number]>, obrigatorio = true): number {
       const t0 = performance.now();
-      let jobs = 0, lotes = 0;
+      let jobs = 0;
       zerarPico();
-      for (const [cx, cz] of ordem) {
+      proximo: for (const [cx, cz] of ordem) {
         const c = cache.get(chaveDe(cx, cz));
         // Sem dados do Worker o chunk espera (calcular a grama aqui custa 200–400 ms no celular).
         if (!c || c.pronto || !(c.temDados || c.iniciado)) continue;
@@ -2795,7 +2788,8 @@ export async function construirCenaJanela(
           const gasto = performance.now() - t0;
           const k = c.proximoJob;
           if ((jobs > 0 || !obrigatorio) && gasto + (ESTIMATIVA_JOB[k] ?? 0) > orcamentoMs) return jobs;
-          if (k === JOB_SUBIDA && ++lotes > LOTES_SUBIDA_POR_QUADRO) return jobs;
+          // DS23: a GPU já levou o que cabe no quadro: este espera, e o seguinte da lista anda.
+          if (k === JOB_SUBIDA && subidaCheia()) continue proximo;
           const tj = performance.now();
           c.passoJob();
           const ms = performance.now() - tj;

@@ -287,7 +287,7 @@ export function criarEsmaecer(): Esmaecer {
     ESTADO_ESMAECER.comecadas++;
     ESTADO_ESMAECER.malhas += malhas.length;
     ESTADO_ESMAECER.fantasmas += fant.length;
-    // DS23: no começo o mapa não muda (a que entra não grava nada, a que sai está inteira): o quadro da troca não o refaz.
+    // DS23: no começo o mapa não muda (a que entra não grava nada, a que sai está inteira): não é por ela que o quadro da troca o refaz.
     if (!fora && sobe) avisar(t);
   };
 

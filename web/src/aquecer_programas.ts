@@ -102,20 +102,6 @@ export function prepararAquecimentos(renderer: THREE.WebGLRenderer): Aquecimento
  */
 export type CompiladorFaltantes = (raiz: THREE.Object3D) => number;
 
-/** DS23: manda à GPU os buffers de malhas de um chunk escondido (`subida_adiantada`); o `main` liga ao renderer. */
-export type SubidaDeMalhas = (malhas: readonly THREE.Mesh[]) => void;
-
-let subida: SubidaDeMalhas | null = null;
-
-export function definirSubidaDeMalhas(fn: SubidaDeMalhas | null): void {
-  subida = fn;
-}
-
-/** Sem renderer (Node, boot) nada sobe: cada malha sobe no primeiro desenho dela, como o three faz. */
-export function subirMalhas(malhas: readonly THREE.Mesh[]): void {
-  if (malhas.length > 0) subida?.(malhas);
-}
-
 let compilador: CompiladorFaltantes | null = null;
 /** Totais para o teste e o relatório (`__GALAPAGO__.aquecerProgramas`). */
 export const ESTADO_AQUECER = { chunks: 0, objetos: 0 };

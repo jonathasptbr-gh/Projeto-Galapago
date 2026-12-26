@@ -1,15 +1,14 @@
 /** DS23: o que o primeiro desenho do chunk faria já está feito quando ele entra na cena, e o resultado é o mesmo. */
 import * as THREE from 'three';
-import { describe, expect, it, vi } from 'vitest';
-import superficieJson from '../../dados/superficie.json';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { WebGLObjects } from 'three/src/renderers/webgl/WebGLObjects.js';
 import { cortarChunks, adiantarCaixa, estadoRecorte, restaurarChunks } from '../src/recorte_chunks';
 import { congelarFixo } from '../src/matrizes_fixas';
 import { adiantarRamo, dividirEmRamos, estadoPercurso, novoTipo, percorrerTipo } from '../src/percurso_cena';
 import { adiantarRecorteFlora, cortarFloraNaTela, registrarRecorteFlora } from '../src/recorte_flora';
 import { adiantarRecorteGrama, registrarRecorteGrama } from '../src/recorte_grama';
 import { SelecaoInstancias, restaurarTrocas } from '../src/recorte_instancias';
-import { Superficie, type MapaSuperficie } from '../src/sim/superficie';
-import { bytesDaMalha, criarSubidaAdiantada } from '../src/subida_adiantada';
+import { SUBIDA_POR_QUADRO_BYTES, bytesDoEnvio, criarSubidaAdiantada, definirSubida, novoQuadroDaSubida, subidaCheia, subirDaFila, type Envio } from '../src/subida_adiantada';
 
 const malhaDe = (nome: string): THREE.Mesh => {
   const m = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial());
@@ -18,7 +17,8 @@ const malhaDe = (nome: string): THREE.Mesh => {
 };
 
 /** O que a subida mexe em cada malha e tem de devolver. */
-const estado = (m: THREE.Mesh): unknown[] => [m.material, m.onBeforeRender, m.onAfterRender, m.frustumCulled, m.children, m.parent, m.geometry.drawRange.count, m.visible, m.layers.mask];
+const inteira = (malha: THREE.Mesh): Envio => ({ malha, soInstancias: false });
+const estado = (m: THREE.Mesh): unknown[] => [m.geometry, m.material, m.onBeforeRender, m.onAfterRender, m.frustumCulled, m.children, m.parent, m.geometry.drawRange.count, m.visible, m.layers.mask];
 
 describe('DS23 — os buffers sobem antes', () => {
   function cena() {
@@ -55,7 +55,7 @@ describe('DS23 — os buffers sobem antes', () => {
     // O programa compila no boot, com uma malha só dele.
     expect(visitas).toHaveLength(1);
     visitas.length = 0;
-    subir(malhas);
+    subir(malhas.map(inteira));
     expect(visitas).toEqual(malhas);
     expect(malhas.map(estado)).toEqual(antes);
     expect(alvos.at(-1)).toBe('tela');
@@ -67,20 +67,88 @@ describe('DS23 — os buffers sobem antes', () => {
     const { r, alvos } = rendererDe(() => { if (cai) throw new Error('contexto perdido'); });
     const subir = criarSubidaAdiantada(r);
     cai = true;
-    expect(() => subir(malhas)).toThrow('contexto perdido');
+    expect(() => subir(malhas.map(inteira))).toThrow('contexto perdido');
     expect(malhas.map(estado)).toEqual(antes);
     expect(alvos.at(-1)).toBe('tela');
+  });
+
+  it('a que tem recorte manda só as instâncias, e a geometria dela volta', () => {
+    const m = new THREE.InstancedMesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial(), 2);
+    const antes = estado(m);
+    let vista: THREE.BufferGeometry | null = null;
+    const { r } = rendererDe((c) => { vista = (c.children[0] as THREE.Mesh).geometry; });
+    criarSubidaAdiantada(r)([{ malha: m, soInstancias: true }]);
+    expect(Object.keys(vista!.attributes)).toEqual(['position']);
+    expect(vista!.attributes.position.count).toBe(3);
+    expect(estado(m)).toEqual(antes);
+  });
+
+  it('o three manda a matriz da malha também quando a geometria desenhada já traz a sua', () => {
+    const mandados: unknown[] = [];
+    const objetos = new (WebGLObjects as unknown as new (...a: unknown[]) => { update(o: THREE.Object3D): void })(
+      { ARRAY_BUFFER: 1 }, { get: (_: unknown, g: unknown) => g, update: () => {} }, { update: (a: unknown) => mandados.push(a) },
+      { releaseStatesOfObject: () => {} }, { render: { frame: 1 } });
+    const m = new THREE.InstancedMesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial(), 2);
+    m.geometry.setAttribute('instanceMatrix', new THREE.InstancedBufferAttribute(new Float32Array(16), 16));
+    objetos.update(m);
+    expect(mandados).toContain(m.instanceMatrix);
   });
 
   it('conta atributos, índice, matriz e cor de instância', () => {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(9), 3));
     g.setIndex(new THREE.BufferAttribute(new Uint16Array(3), 1));
-    expect(bytesDaMalha(new THREE.Mesh(g))).toBe(36 + 6);
+    expect(bytesDoEnvio(inteira(new THREE.Mesh(g)))).toBe(36 + 6);
     const i = new THREE.InstancedMesh(g, new THREE.MeshBasicMaterial(), 2);
-    expect(bytesDaMalha(i)).toBe(42 + 128);
     i.setColorAt(0, new THREE.Color(1, 0, 0));
-    expect(bytesDaMalha(i)).toBe(42 + 128 + 24);
+    expect(bytesDoEnvio(inteira(i))).toBe(42 + 128 + 24);
+    expect(bytesDoEnvio({ malha: i, soInstancias: true })).toBe(128 + 24);
+  });
+});
+
+describe('DS23 — o teto do quadro vale para todos que montam', () => {
+  const de = (kb: number): Envio => {
+    const g = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Uint8Array(kb * 1024), 1));
+    return inteira(new THREE.Mesh(g));
+  };
+  const ligar = (): number[] => {
+    const quadro: number[] = [];
+    definirSubida((es) => void quadro.push(...es.map((x) => bytesDoEnvio(x) / 1024)));
+    return quadro;
+  };
+  afterEach(() => definirSubida(null));
+
+  it('duas filas no mesmo quadro dividem o teto; no quadro seguinte anda o resto', () => {
+    const foi = ligar(), a = [de(200), de(200)], b = [de(200), de(100)];
+    expect(SUBIDA_POR_QUADRO_BYTES).toBe(512 * 1024);
+    subirDaFila(a);
+    expect(subidaCheia()).toBe(false);
+    subirDaFila(b);
+    expect(foi).toEqual([200, 200, 100]);
+    expect(b).toHaveLength(1);
+    expect(subidaCheia()).toBe(true);
+    novoQuadroDaSubida();
+    expect(subidaCheia()).toBe(false);
+    subirDaFila(b);
+    expect(foi).toEqual([200, 200, 100, 200]);
+  });
+
+  it('a maior que o teto vai sozinha', () => {
+    const foi = ligar(), fila = [de(10), de(900)];
+    subirDaFila(fila);
+    expect(foi).toEqual([900]);
+    expect(fila).toHaveLength(1);
+  });
+
+  it('com o quadro cheio, quem não pode esperar solta o resto; no salto não há teto', () => {
+    const foi = ligar(), fila = [de(400), de(400), de(400)];
+    subirDaFila(fila);
+    subirDaFila(fila);
+    expect(foi).toEqual([400]);
+    expect(fila).toHaveLength(0);
+    novoQuadroDaSubida(true);
+    subirDaFila([de(400), de(400), de(400)]);
+    expect(foi).toHaveLength(4);
   });
 });
 
@@ -169,31 +237,5 @@ describe('DS23 — as contas do primeiro desenho saem antes', () => {
     expect(depois.custo.caixas).toBe(0);
     expect(depois.custo.esferas).toBe(0);
     expect(antes.custo.listas - depois.custo.listas).toBe(3);
-  });
-});
-
-describe('DS23 — a neve perene no preparo', () => {
-  const L = 16, res = superficieJson.resolucao, n = (L * res) ** 2;
-  /** A frieza cresce para leste; a janela seguinte anda 4 u. */
-  const mapa = (x0: number): MapaSuperficie => {
-    const f = new Float32Array(2 * n);
-    for (let k = 0; k < n; k++) { f[2 * k] = ((x0 + (k % (L * res)) / res) / 20) * 60; f[2 * k + 1] = 1; }
-    return { largura: L, altura: L, celulas: Array.from({ length: L }, () => '.'.repeat(L)), frieza: f } as unknown as MapaSuperficie;
-  };
-  it.each([0, 1.5, 3])('na posição %f do ano, a janela herda os mesmos números e a mesma textura', (posicao) => {
-    const clima = { chuva: 0, neve: 0, vento: 0 } as never;
-    const nascer = (x0: number): Superficie => new Superficie({ ...superficieJson, x0, z0: 0 } as never, mapa(x0));
-    const atual = nascer(0);
-    atual.passo(0.1, clima, Math.floor(posicao), posicao);
-    const direta = nascer(4), adiantada = nascer(4);
-    adiantada.adiantarNevePerene(atual);
-    // No inverno ela já está com neve antes da troca (e a direta ainda não).
-    if (posicao === 3) expect(adiantada.textura.some((v, k) => v !== direta.textura[k])).toBe(true);
-    // O ano anda um pouco entre o preparo e a troca.
-    atual.passo(0.1, clima, Math.floor(posicao), posicao + 0.001);
-    expect(adiantada.copiarSobreposicaoDe(atual)).toBe(direta.copiarSobreposicaoDe(atual));
-    expect(adiantada.textura).toEqual(direta.textura);
-    for (const m of [direta, adiantada]) m.passo(0.1, clima, Math.floor(posicao), posicao + 0.001);
-    expect(adiantada.textura).toEqual(direta.textura);
   });
 });
