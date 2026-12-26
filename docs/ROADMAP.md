@@ -4,10 +4,10 @@ Lista única do que fazer, só com o vivo; é a tela do operador. O método est�
 
 ## Agora
 
-- **Prioridade (operador, 24/12):** **só desempenho**, com exclusividade: a fila OT, até 6 sessões ao mesmo tempo se preciso. Os biomas e a ambientação já satisfazem: ali, só ajuste pontual. Refazer o espelho de plantas custa 10 a 19% de um quadro.
-- **Primeira linha de chegada (operador, 25/12):** 60 de FPS potencial em todos os lugares do MAPA DE TESTES; depois a meta de folga, 90 e 75. **Objetivo final:** 60 reais o tempo todo, sem travada, e uns 100 de potencial em todos os lugares.
-- **Medido:** no MAPA, 60 reais nos 13 lugares, 1 quadro perdido (outono). **Possível:** outono 70 e 66, mata 74, lago 76, vagalumes e pedras 77, ravina 81, alto 82, incêndio 88, neve 89, encosta 91, margem 95, urze 99, campo 102. **FPS real, em rodada anterior:** outono 84, alto 99, campo 158.
-- **Espera o operador medir,** no MAPA DE TESTES: os engasgos da corrida (DS37; eram 9, do JavaScript na troca de janela), a CPU do espelho (etapa `espelho`) e a sombra das copas (DS38, etapa `sombra-copas`; era ~26% de um quadro que a refaz).
+- **Prioridade (operador, 24/12):** **só desempenho**, com exclusividade: a fila OT. Os biomas e a ambientação já satisfazem: ali, só ajuste pontual. **Exceção (operador, 26/12):** vento (R56, R57, B104) e taboa (R59, R60, R53), junto com os engasgos (DS23) e a água (DS7).
+- **Primeira linha de chegada (operador, 25/12), cumprida:** 60 de FPS potencial em todos os lugares do MAPA DE TESTES. Agora, a meta de folga, 90 e 75. **Objetivo final:** 60 reais o tempo todo, sem travada, e uns 100 de potencial em todos os lugares.
+- **Medido:** no MAPA, 60 reais nos 13 lugares, 1 quadro perdido (ravina). **Possível:** outono 81, quente 74, neve 84, mata e alto 86, vagalumes e pedras 87, lago e incêndio 88, margem 94, encosta e ravina 95, campo 99, urze 103; a CPU limita em 10 dos 13.
+- **Engasgos da corrida:** 6, o pior de 83 ms na troca de janela, JavaScript do desenho, sem causa provada (DS23). **Sombra:** 32% de um desenho que a refaz no outono, 22% no alto; as copas, 8% no outono.
 - **Espelho de plantas, medido:** GPU 5 a 15% mais leve em 4 lugares, igual nas pedras, algo mais pesada no outono (1,51 a 1,56 cargas; eram 1,36 a 1,50); CPU ~0,5 ms a mais na água. **A observar:** CPU da `cena` (outono 3,2 a 3,5 ms; campo 2,9).
 - **Depois do desempenho:** nascentes da montanha (R47, por imagens, em etapas), escalada (ES1), B99 com LC5b, R46 e FC1. **E então, nesta ordem (operador):** barrancos com volume (RT8b), LC6, LC7, LC9 e LC12, LC17, LC13 a LC16, AC11b e AC9b.
 - **Varredura de prova**, uma vez, por volta de 2027-01-22, até US$ 50: as áreas que mais mudaram, revisadas por inteiro, com quem tente derrubar cada achado. Limpo: bem menos que 3 achados por mil linhas e nenhum tipo que o gate barra. Erro repetido: trocar a regra que falhou, não somar outra.
