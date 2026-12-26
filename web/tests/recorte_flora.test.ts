@@ -59,8 +59,8 @@ describe('recorte da flora por instância na tela (lote 9b)', () => {
     // Copa: balanço (≤ 1,01 u local) na escala + brisa e passagem; o salgueiro soma o pêndulo (0,8 u local).
     expect(raioDeRecorte('copa', 4, 2)).toBeGreaterThanOrEqual(4 + 2.02 + 0.25);
     expect(raioDeRecorte('copa', 4, 2, true)).toBeGreaterThanOrEqual(4 + 3.62 + 0.25);
-    // Fronde a 0,6 rad: corda ≤ 0,6 × 2r.
-    expect(raioDeRecorte('samambaia', 1, 1)).toBeGreaterThanOrEqual(1 + 1.2 + 0.4);
+    // Fronde (e haste da taboa) a 0,6 rad: corda ≤ 0,6 × 2r.
+    for (const tipo of ['samambaia', 'sub_bosque', 'beira']) expect(raioDeRecorte(tipo, 1, 1)).toBeGreaterThanOrEqual(1 + 1.2 + 0.4);
   });
 
   it('na cena: troca geometria e contagem, compacta matriz, cor e aCurva na mesma ordem e devolve tudo', () => {

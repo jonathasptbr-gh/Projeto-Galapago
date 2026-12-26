@@ -15,7 +15,7 @@
  *   ainda anda `flexivel × h × total`, `sim/vento_porte`). V3 (operador,
  *   2026-12-14: a brisa quase não se via nas plantas pequenas): ganho 0,8 →
  *   0,93 e expoente ½ → 0,3 — a grama de 0,2–0,4 u ganha ~1,4–1,6×, o junco
- *   de 1,2 u ~1,1×, a taboa ~1,05× e de ~2 u para cima fica como estava
+ *   e a taboa de 1,2 u ~1,1× e de ~2 u para cima fica como estava
  *   (±5%); a forma (período, amortecimento) não mudou;
  * - **deitada** `L(h) = BRISA_DEITA_MAX · h²/(h² + BRISA_DEITA_H²)`: a fração
  *   da resposta que acompanha o envelope do sopro; quase nada na grama, um

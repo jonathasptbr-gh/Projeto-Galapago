@@ -270,8 +270,11 @@ export const GLSL_PASSAGEM = `uniform vec4 uPassagem[${PASSAGEM_AMOSTRAS}];
 uniform vec3 uPassagemCaixa;
 uniform vec4 uPassagemGrupos[${PASSAGEM_GRUPOS}];
 // O contato é inteiro até raio.x e nenhum a partir de raio.y (no máximo o da grama alta, que a caixa cobre).
-vec2 passagemRaio(vec2 q, vec2 raio) {
+// macio > 0: a menos disso do ponto o empurrão cai até 0, as amostras fazem média em vez de somar, e a que nasce
+// embaixo do animal só ganha peso quando ele se afasta: nem cruzar o ponto nem amostra nova dão salto.
+vec2 passagemRaio(vec2 q, vec2 raio, float macio) {
   vec2 soma = vec2(0.0);
+  float peso = 0.0;
   if (distance(q, uPassagemCaixa.xy) > uPassagemCaixa.z) return soma;
   for (int g = 0; g < ${PASSAGEM_GRUPOS}; g++) {
   vec4 c = uPassagemGrupos[g];
@@ -286,11 +289,17 @@ vec2 passagemRaio(vec2 q, vec2 raio) {
     float idade = max(a.z, 0.0);
     float volta = exp(-idade / ${PASSAGEM_TAU.toFixed(3)}) * cos(${PASSAGEM_OMEGA.toFixed(3)} * idade)
       * (1.0 - smoothstep(${(0.6 * PASSAGEM_VIDA).toFixed(3)}, ${PASSAGEM_VIDA.toFixed(3)}, idade));
-    soma += (d / r) * toque * volta;
+    if (macio > 0.0 && g + j > 0 && uPassagem[0].w > 0.5) toque *= smoothstep(0.0, ${PASSAGEM_PASSO.toFixed(3)}, distance(a.xy, uPassagem[0].xy));
+    soma += (d / max(r, macio)) * toque * volta;
+    peso += toque * abs(volta);
   }
   }
+  if (macio > 0.0) return soma / max(peso, 1.0);
   float l = length(soma);
   return l > 1.0 ? soma / l : soma;
+}
+vec2 passagemRaio(vec2 q, vec2 raio) {
+  return passagemRaio(q, raio, 0.0);
 }
 vec2 passagemEm(vec2 q) {
   return passagemRaio(q, vec2(${PASSAGEM_RAIO[0].toFixed(3)}, ${PASSAGEM_RAIO[1].toFixed(3)}));

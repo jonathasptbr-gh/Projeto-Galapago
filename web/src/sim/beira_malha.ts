@@ -6,10 +6,14 @@
  * O `flora.json` é o asset congelado da oficina e não muda.
  *
  * Espaço local: a touceira nasce em volta da origem e sobe em +Y. Formato do asset: `v` em trios, `c` uma
- * cor por vértice. O material é o do sub-bosque (vento por altura, dupla
+ * cor por vértice. O material é o da taboa (`flora_vento`, dupla
  * face), então folha é fita de uma face só.
  *
- * Altura (escala 1): taboa ~1,6 u (a espiga marrom a ~1,3 u).
+ * Altura (escala 1): taboa ~1,37 u, um pouco acima das hastes do junco
+ * (`JUNCO_ALTURA`), com a folha fina, até o dobro da haste dele (R59).
+ *
+ * R60: cada folha e cada haste (com a espiga e a ponta) é um grupo (`fr`,
+ * `frondes`, `pivo`), que o shader gira inteiro pelo pé (`sim/fronde`).
  *
  * N3b: o junco, a ciperácea e o nenúfar saíram daqui. Eram touceiras de
  * ~55–220 triângulos (e um `InstancedMesh` por variante por chunk); viraram
@@ -19,10 +23,11 @@
  * a densidade de touceira fechada caber no orçamento.
  */
 import { misturarHex } from './cor';
+import { centrosDosGrupos, type GruposDeFronde } from './fronde';
 import { sorteio } from './rng';
 import type { V3 } from './v3';
 
-export interface MalhaBeira {
+export interface MalhaBeira extends GruposDeFronde {
   v: number[];
   c: string[];
   tri: number;
@@ -40,12 +45,19 @@ export const PREFIXO_BEIRA = 'Beira';
 class Construtor {
   v: number[] = [];
   c: string[] = [];
+  private readonly fr: number[] = [];
+  private grupo = -1;
+  /** Os triângulos daqui em diante são de um grupo novo (uma folha ou uma haste). */
+  novoGrupo(): void {
+    this.grupo++;
+  }
   tri(a: V3, b: V3, d: V3, ca: string, cb: string, cd: string): void {
     this.v.push(a[0], a[1], a[2], b[0], b[1], b[2], d[0], d[1], d[2]);
     this.c.push(ca, cb, cd);
+    this.fr.push(this.grupo);
   }
   malha(): MalhaBeira {
-    return { v: this.v, c: this.c, tri: this.c.length / 3 };
+    return { v: this.v, c: this.c, tri: this.c.length / 3, ...centrosDosGrupos(this.v, this.fr) };
   }
   /**
    * Fita (folha ou haste chata) de `segs` segmentos ao longo de `eixo(t)`,
@@ -115,22 +127,24 @@ function taboa(r: () => number): MalhaBeira {
   const n = 7 + Math.floor(r() * 4);
   for (let f = 0; f < n; f++) {
     const ang = r() * Math.PI * 2;
-    const comp = 1.2 + 0.45 * r();
-    folhaArqueada(cons, ang, comp, 0.08 + 0.025 * r(), 0.06 + 0.12 * r(), 0.12 + 0.22 * r(), 4,
-      '#46602f', r() < 0.3 ? '#a8aa62' : '#8a9c55', [(r() - 0.5) * 0.08, 0, (r() - 0.5) * 0.08]);
+    const comp = 0.97 + 0.36 * r();
+    cons.novoGrupo();
+    folhaArqueada(cons, ang, comp, 0.048 + 0.014 * r(), 0.06 + 0.12 * r(), 0.12 + 0.22 * r(), 4,
+      '#46602f', r() < 0.3 ? '#a8aa62' : '#8a9c55', [(r() - 0.5) * 0.06, 0, (r() - 0.5) * 0.06]);
   }
   const hastes = 1 + Math.floor(r() * 3);
   for (let h = 0; h < hastes; h++) {
     const ang = r() * Math.PI * 2;
-    const ox = Math.cos(ang) * 0.04, oz = Math.sin(ang) * 0.04;
-    const alto = 1.15 + 0.3 * r();
-    const lean = 0.03 + 0.05 * r();
+    const ox = Math.cos(ang) * 0.03, oz = Math.sin(ang) * 0.03;
+    const alto = 0.98 + 0.23 * r();
+    const lean = 0.025 + 0.04 * r();
     const dx = Math.cos(ang), dz = Math.sin(ang);
+    cons.novoGrupo();
     cons.fita((t) => [ox + dx * lean * t, alto * t, oz + dz * lean * t], () => 0.018, [-dz, dx], 2, '#4d6533', '#6d7f45');
     const topo: V3 = [ox + dx * lean, alto, oz + dz * lean];
-    cons.prisma(topo, 0.035, 0.2, 6, '#4a3020', '#5a3a26');
+    cons.prisma(topo, 0.026, 0.155, 6, '#4a3020', '#5a3a26');
     // A ponta fina acima da espiga.
-    cons.fita((t) => [topo[0], topo[1] + 0.2 + 0.16 * t, topo[2]], () => 0.01, [-dz, dx], 1, '#7a6a48', '#9a8a60');
+    cons.fita((t) => [topo[0], topo[1] + 0.155 + 0.125 * t, topo[2]], () => 0.009, [-dz, dx], 1, '#7a6a48', '#9a8a60');
   }
   return cons.malha();
 }

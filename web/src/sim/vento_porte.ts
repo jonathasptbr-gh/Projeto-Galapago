@@ -83,7 +83,7 @@ export const PORTES = {
   ciperacea: { flexivel: 0.26, teto: 0.32, ritmo: 1.35 },
   arbusto: { flexivel: 0.07, teto: 0.1, ritmo: 0.9 },
   // L13 (B24): as malhas da flora com o material do sub-bosque
-  // (`flora_vento.ts`). A taboa é firme como o junco (haste grossa, mais
+  // (`flora_vento.ts`). A taboa é firme como o junco (um pouco mais
   // alta); a fronde da samambaia é solta mas curta (teto baixo); a planta
   // do sub-bosque fica entre o arbusto e a ciperácea.
   taboa: { flexivel: 0.17, teto: 0.34, ritmo: 1.1 },

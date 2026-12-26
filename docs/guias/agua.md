@@ -430,6 +430,7 @@ Arquivos: `sim/mapa/beira_plantas.ts`, `sim/mapa/plantas_beira.ts`, `sim/mapa/be
 
 - **Onde não nasce:** no meio da correnteza, na lama à vista e na rocha da laje. Barranco e banco de cascalho não têm junco, taboa nem ciperácea.
 - **O que boia não se toca:** só nasce na vaga da quadra e encolhe até caber (`raioDaVaga`); vaga apertada demais fica vazia. O cartão acompanha a inclinação do nível, até `BOIA_INCLINA_MAX`.
+- **Taboa na proporção do junco:** folha fina e a ponta só um pouco acima dos juncos altos em volta. Mudou `JUNCO_ALTURA`, muda a malha junto.
 - Na cheia o que boia sobe junto (`uBeiraCheia`); sem isso ficaria sob a lâmina.
 - **Junco em molhos:** cada touceira são `JUNCO_MOLHOS` molhos de 3 ou 4 planos, com eixos repartidos em volta do pé, que se cruzam e pendem juntos.
 - Cada instância leva dois planos: `codificaPar` põe o segundo na cor, e o shader da grama repete a conta de `quadrosDoJunco`.
