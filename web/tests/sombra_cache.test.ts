@@ -1597,6 +1597,10 @@ describe('sombra presa ao mundo (AC2) no passe', () => {
         quadro(f, m);
         if (sombraGuardada.estado()!.passo[eixo === 'u' ? 0 : 1] !== 0) encostou++;
         expect(quadro(f, m), `vista ${i}`).toMatchObject({ ultimo: 'remendo' });
+        // A tolerância é só do arredondamento: maior que o mapa, ela anda 1 u e o mapa já não serve.
+        if (i < 59) continue;
+        andar(m, 0, 1);
+        expect(quadro(f, m)).toMatchObject({ ultimo: 'redesenho', motivo: 'borda' });
       }
       expect(encostou).toBe(60);
     });
@@ -1612,6 +1616,15 @@ describe('sombra presa ao mundo (AC2) no passe', () => {
         expect(quadro(f, m).ultimo).toBe('redesenho');
         expect(sombraGuardada.estado()!.passo).toEqual(p ?? passo);
       }
+    });
+
+    it.each(['tesouraSombra', 'sombraPresaAoMundo'] as const)('desligando %s, a caixa volta ao foco', (chave) => {
+      onTestFinished(() => { OTIM[chave] = true; });
+      const { f, m } = naMata(), foco = (q: ReturnType<typeof quadro>) => new THREE.Vector3().applyMatrix4(q.passes[0].matriz);
+      expect(Math.abs(foco(quadro(f, m)).x - 0.5)).toBeGreaterThan(0.1);
+      OTIM[chave] = false;
+      invalidarSombra('conferir');
+      expect(foco(quadro(f, m)).x).toBeCloseTo(0.5, 2);
     });
 
     it('sem a grade de texels a caixa não anda, e a borda volta a redesenhar', () => {

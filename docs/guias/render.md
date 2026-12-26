@@ -109,10 +109,10 @@ Fora do menu: só o código, os testes e a URL escolhem. `?estilo2=xbr|pintura|n
 
 Arquivos: `sombra_tela.ts`, `sombra_cache.ts`, `sombra_altura.ts`, `sombra_blocos.ts`, `sombra_juntas.ts`, `sombra_encaixe.ts`, `sombra_esmaecer.ts`, `sombra_indexada.ts`, `sombra_amostras.ts`, `sombra_chao.ts`, `sombra_contorno.ts`, `sombra_faixa.ts`, `caixa_sombra.ts`, `copa_sombra_simples.ts`
 
-O mapa da ALTA tem a densidade de 4096 (regra do operador). **A caixa** ([`caixa_sombra.ts`](../../web/src/caixa_sombra.ts), `caixaSombraPelaTela`) sai da pegada da vista no aspecto real da tela, com giro e sol livres, centrada no centro da tela.
+O mapa da ALTA tem a densidade de 4096 (regra do operador). **A caixa** ([`caixa_sombra.ts`](../../web/src/caixa_sombra.ts), `caixaSombraPelaTela`) sai da pegada da vista no aspecto real da tela, com giro e sol livres, em volta do centro da tela.
 
 - O texel no mundo é fixo, e o mapa cresce com a caixa: quem a dimensiona é a vista íntima. São duas faixas de zoom (`FAIXAS_SOMBRA`), com sobreposição contra o vaivém da pinça: a caixa única redesenharia o mapa maior em todo zoom.
-- **A caixa anda** (`passoDaCaixa`): com topo acima de `ALTURA_ACIMA`, a vista lê além do mapa de um lado e sobra do outro. Ela vai, em texels inteiros (a grade não muda), até caber o que se lê e mais `FOLGA_BORDA_U`. Vista maior que o mapa fica no foco e, andando, redesenha.
+- **A caixa anda** (`passoDaCaixa`): com topo ou chão além de `ALTURA_ACIMA` e `ALTURA_ABAIXO`, a vista passa do mapa de um lado e sobra mapa do outro. Ela vai, em texels inteiros, até caber o lido e mais `FOLGA_BORDA_U`. Vista maior que o mapa: só até a borda dela, e andando redesenha.
 - **Os dois mapas ficam vivos:** o da outra faixa nasce no boot e a troca só aponta `shadow.map` para ele. Girar o aparelho ou mudar a janela refaz na hora o mapa em uso; o da outra faixa, só com a tela assentada.
 - Profundidade de 16 bits (`sombraD16`; a câmera é ortográfica, e o degrau fica bem abaixo do `bias`) e cor R8, que ninguém lê. Quem não recorta por alfa compila um fragmento vazio (`sombraFragmentoVazio`).
 
@@ -142,7 +142,7 @@ O mapa da ALTA tem a densidade de 4096 (regra do operador). **A caixa** ([`caixa
   - Se o sol vai pedir outro redesenho em até `QUADROS_DO_SOL`, vale o contorno com `FOLGA_CONTORNO_U` em volta, sem faixas; a vista que sai dele redesenha com o retângulo (motivo `contorno`). Sol congelado conta com o último passo dele.
   - Pede `cacheSombra`, `tesouraSombra` e `corteNaTesoura` ligadas: desligar uma num teste desliga também o mapa preso.
 
-**Grade de texels** (`encaixeTexel`): a câmera da sombra anda até meio texel para uma âncora perto do foco cair num canto. Andando, a borda da sombra não cintila (escolha do operador).
+**Grade de texels** (`encaixeTexel`): a câmera da sombra anda até meio texel (mais o passo inteiro da caixa) para uma âncora perto do foco cair num canto. Andando, a borda da sombra não cintila (escolha do operador).
 
 **Troca de janela** ([`sombra_esmaecer.ts`](../../web/src/sombra_esmaecer.ts)): com sol baixo, a sombra longa da faixa nova surgiria de uma vez no meio da tela.
 

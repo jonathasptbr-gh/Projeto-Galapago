@@ -14,7 +14,8 @@ import { OTIM } from './otim';
  * (direita e cima da vista da luz) até um ponto fixo do mundo perto do foco, a
  * ÂNCORA, cair num canto de texel: com ela parada, cada ponto cai sempre na
  * mesma fração de texel, ande o foco o quanto andar. O deslocamento é de no
- * máximo meio texel em cada eixo (0,008 u × 0,011 u em 4096²); a extensão, a
+ * máximo meio texel em cada eixo (0,008 u × 0,011 u em 4096²), mais o passo da
+ * caixa (DS42), inteiro, que não muda a fração; a extensão, a
  * direção e a profundidade ao longo da luz não mudam. A luz em si volta à pose
  * do quadro logo depois: o sombreamento usa a direção de sempre, só a câmera
  * da sombra (e o `shadow.matrix`, que os materiais e os feixes leem depois do

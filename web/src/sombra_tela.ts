@@ -1669,7 +1669,7 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
   /**
    * AC2: a vista de agora cabe no mapa preso ao mundo? A região que o passe de
    * antes desenharia (a caixa da vista entre o chão visto e o topo + MARGEM,
-   * com a folga do filtro, cortada pelo mapa centrado no foco de agora) é
+   * com a folga do filtro, cortada pelo mapa onde a caixa iria agora) é
    * levada à pose do mapa: tem de caber nele ('borda') e na profundidade dele
    * ('profundidade'). Fora da região desenhada menos meia folga, as faixas que
    * a levam à região + `FOLGA_MUNDO_U` vão para `_faixas` (e a região nova
@@ -1692,7 +1692,7 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
     }
     const extra = folgaDoBias(sol);
     if (retanguloDosPontos(_verts, n, _pLuz, _ex, _ey, p, W, H, extra * Math.abs(p[0]), extra * Math.abs(p[5]), folgaDoFiltro(sol), _rMundo) === null) return 'vista';
-    // O mapa que o passe de antes usaria (centrado no foco de agora), em texels do mapa guardado. Pelo foco e não
+    // O mapa que o passe de antes usaria (no foco de agora, mais o passo da caixa), em texels do mapa guardado. Pelo foco e não
     // pela luz: ela gira em volta dele e anda ~1 texel por quadro, e a vista maior que o mapa (montanha) acusaria 'borda' parada.
     _q.setFromMatrixPosition(sol.target.matrixWorld).sub(cache.posAlvo);
     let dx = Math.round((_q.dot(_ex) * p[0] * W) / 2) - cache.passo[0], dy = Math.round((_q.dot(_ey) * p[5] * H) / 2) - cache.passo[1];

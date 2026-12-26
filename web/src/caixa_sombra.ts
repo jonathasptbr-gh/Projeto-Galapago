@@ -4,7 +4,8 @@ import { ALTURA_CAMERA_MAX, ALTURA_CAMERA_MIN, pitchDaAltura } from './controls'
 /**
  * CAIXA DA SOMBRA PELA CÂMERA E PELA TELA (lote 12, `OTIM.caixaSombraPelaTela`).
  *
- * A câmera da sombra do sol é ortográfica, centrada no foco. Um ponto da vista
+ * A câmera da sombra do sol é ortográfica, dimensionada em volta do foco (e
+ * anda dele o que `passoDaCaixa` mandar). Um ponto da vista
  * que recebe sombra está em (x, y) no plano da luz; quem o sombreia está no
  * MESMO (x, y), mais perto do sol. Então a caixa só precisa conter, no plano
  * da luz, os pontos que a vista pode ler: o retângulo da tela entre o chão mais
