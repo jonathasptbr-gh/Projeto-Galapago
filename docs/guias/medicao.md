@@ -141,7 +141,8 @@ Conta o que o quadro desenha e não aparece: fragmentos pintados e escondidos po
 [`regua_memoria.mjs`](../../web/bench/regua_memoria.mjs), em `web/` (~45 s, com build próprio, fora do gate): ela corre sem desenhar, e saem o lixo de cada quadro, os `ArrayBuffer`, a função que cria cada um, as coletas e o que ficou vivo.
 
 - **Antes e depois**, na mesma máquina: `--saida antes.json`, mudar, `--contra antes.json`. Duas corridas iguais diferem em até ~3% no lixo por quadro; a contagem de coletas e os ms são do contêiner e só comparam.
-- **SOBRA** é o que resta depois de coletar tudo: ~6 KB por quadro na corrida e ~1 com ela parada (`--caso parada`); no `mapa`, 55 a 70, com as memórias ainda enchendo. Bem acima disso é vazamento, e a última lista diz de quem. `--caso mapa` mede a corrida do MAPA DE TESTES, em que ela anda pela rota. `--vazar` prende ~14 KB por quadro de propósito, e a régua tem de acusar.
+- **SOBRA** é o que resta depois de coletar tudo: ~6 KB por quadro na corrida e ~1 com ela parada (`--caso parada`). Bem acima disso é vazamento, e a última lista diz de quem. `--vazar` prende ~14 KB por quadro de propósito, e a régua tem de acusar.
+- **`--caso mapa`** mede a corrida do MAPA DE TESTES, em que ela anda pela rota. A sobra dá de 55 a 70, com as memórias ainda enchendo.
 - **O que costuma ser lixo:** número com vírgula que passa por função não embutida, `Math.hypot`, objeto ou lista feitos por amostra ou por consulta.
 
 ## Chaves de desempenho
