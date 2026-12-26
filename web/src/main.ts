@@ -1221,6 +1221,7 @@ function iniciarEnsaio(): void {
     trabalho: () => desempenho.maiorTrabalho(),
     fases: () => desempenho.fasesDoQuadro(),
     envios: () => desempenho.enviosDoQuadro(),
+    mensagem: () => desempenho.mensagemMs,
     coletas: () => ({ todas: desempenho.totalColetas, grandes: desempenho.totalGc }),
     vigiarGl: () => new VigiaGl(pipeline.renderer.getContext(), (p) => nomeDoPrograma(pipeline.renderer, p)),
     cargaCpu,

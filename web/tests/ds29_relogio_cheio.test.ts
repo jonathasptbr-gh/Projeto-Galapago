@@ -47,8 +47,8 @@ const real = cfgJson as unknown as ConfigMapaTestes;
 /** Duas estações e um TESTE DE GPU, com os tempos do completo. */
 const cfg: ConfigMapaTestes = { ...real, versoes: { ...real.versoes, completo: { ...real.versoes.completo, estacoes: ['outono', 'alto'], corrida: false, gpu: [{ estacao: 'alto', etapas: ['agua'] }] } } };
 
-/** Roda o mapa no aparelho de mentira; \`travas\`: quadros de jogo (contados na estação) que levam 30 ms de CPU. */
-async function rodar(a: Aparelho, travas: number[] = [], aCadaQuadro: (m: MapaTestes) => void = () => {}, com: { cfg?: ConfigMapaTestes; ctx?: Partial<ContextoMapa> } = {}) {
+/** Roda o mapa no aparelho de mentira; \`travas\`: quadros de jogo (contados na estação) que levam 30 ms de CPU; `atrasar`: entre a hora marcada de um quadro e o começo dele. */
+async function rodar(a: Aparelho, travas: number[] = [], aCadaQuadro: (m: MapaTestes) => void = () => {}, com: { cfg?: ConfigMapaTestes; ctx?: Partial<ContextoMapa>; atrasar?: (a: Aparelho) => void } = {}) {
   const no = (): Record<string, unknown> => ({ style: {}, append: () => {}, appendChild: () => {}, addEventListener: () => {}, remove: () => {} });
   vi.stubGlobal('document', { createElement: no, body: no(), addEventListener: () => {}, visibilityState: 'visible' });
   vi.stubGlobal('navigator', {});
@@ -84,6 +84,7 @@ async function rodar(a: Aparelho, travas: number[] = [], aCadaQuadro: (m: MapaTe
     aCadaQuadro(mapa);
     if (mapa.terminou) break;
     const agora = a.agora;
+    com.atrasar?.(a);
     if (!mapa.quadroDaCpu()) {
       mapa.quadro(agora, agora - antes);
       if (dentro().fase?.fase === 'medir') jogo.push(a.relogio);
@@ -264,8 +265,8 @@ describe('DS36: a corrida diz o que cada engasgo fez', () => {
   const vao = { ms: 40.123, de: 'uniform3fv', ate: 'drawElements' };
   /** O que veio logo depois de as etapas do desenho se ligarem na corrida. */
   const depoisDaCorrida = (marcas: string[]): string => marcas[marcas.indexOf('ligar:corrida') + 1];
-  /** A corrida com uma troca de janela no quadro `troca` e um intervalo longo antes do quadro `longo`; `cancela`: o quadro em que o mapa para. */
-  async function correr(troca: number, longo: number, cancela = Infinity) {
+  /** A corrida com uma troca de janela no quadro `troca` e um intervalo longo antes do quadro `longo`; `cancela`: o quadro em que o mapa para; `parada`: o quadro que uma mensagem do Worker de 44 ms atrasa. */
+  async function correr(troca: number, longo: number, cancela = Infinity, parada = Infinity) {
     const a = new Aparelho();
     let k = -1, vigias = 0, soltas = 0, zeros = 0, detalhados = 0;
     const cargas: { soltas: number; k: number }[] = [];
@@ -274,12 +275,14 @@ describe('DS36: a corrida diz o que cada engasgo fez', () => {
       if (k === cancela) m.terminar('cancelado');
     }, {
       cfg: so,
+      atrasar: () => { if (k === parada) a.passar(45); },
       ctx: {
+        mensagem: () => (k === parada ? 44 : 0),
         correr: () => { k = 0; }, pular: () => {}, janela: () => (k >= troca ? '1,0' : '0,0'), posicao: () => ({ x: 0, z: 0 }),
         envios: () => (detalhados++, { programas: k, envios: 7, kb: 3, buffers: 2, texturas: 1 }),
         vigiarGl: () => { vigias++; return { quadro: () => { zeros++; return { ms: k, longas: [{ nome: 'texImage2D', ms: 9 }], vao, depois_ms: 61.23 }; }, soltar: () => { soltas++; } }; },
         // O aviso da coleta grande chega só no fim do quadro seguinte ao longo.
-        coletas: () => ({ todas: k > longo ? 6 : 5, grandes: k > longo ? 4 : 3 }),
+        coletas: () => ({ todas: (k > longo ? 6 : 5) + (k >= parada ? 1 : 0), grandes: k > longo ? 4 : 3 }),
         cargaCpu: { preparar: () => {}, amostra: () => { cargas.push({ soltas, k }); return 2; } },
       } as unknown as Partial<ContextoMapa>,
     });
@@ -309,6 +312,13 @@ describe('DS36: a corrida diz o que cada engasgo fez', () => {
     const { c } = await correr(10, 1);
     expect(c.quadros[0]).toMatchObject({ programas: 1, coletas: { todas: 0, grandes: 0 }, coletas_depois: { todas: 1, grandes: 1 } });
     expect(c.coletas).toEqual({ todas: 1, grandes: 1, quadros_com: 1 });
+  });
+
+  it('a parada entre dois quadros atrasa o segundo: é dele o engasgo, com a mensagem do Worker e as coletas daquele instante', async () => {
+    const { c } = await correr(10, 14, Infinity, 13);
+    expect(c.quadros[0]).toMatchObject({ programas: 14, antes: { atraso_ms: 45, depois_gl_ms: 61.2, msg_worker: 44, coletas: { todas: 1, grandes: 0 } }, coletas: { todas: 0, grandes: 0 } });
+    const { c: sem } = await correr(10, 14);
+    expect(sem.quadros[0]).toMatchObject({ antes: { atraso_ms: 0, msg_worker: 0, coletas: { todas: 0, grandes: 0 } } });
   });
 
   it('cancelar no meio devolve o GL e desliga as etapas', async () => {

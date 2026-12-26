@@ -902,6 +902,11 @@ export class RegistroDesempenho {
     return { ...fases, ...(this.msgPendente >= 0.1 ? { msg_worker: arred(this.msgPendente) } : {}), ...(this.gcPendente ? { gc_grande: this.gcPendente } : {}) };
   }
 
+  /** O tempo (ms) nas mensagens do Worker desde o começo do último quadro. */
+  get mensagemMs(): number {
+    return this.msgPendente;
+  }
+
   /** O que o último quadro fechado mandou à GPU: programas ligados, envios, buffers e texturas novos. */
   enviosDoQuadro(): { programas: number; envios: number; kb: number; buffers: number; texturas: number } {
     const q = this.atual;

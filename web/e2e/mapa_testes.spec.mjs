@@ -138,7 +138,7 @@ test('MAPA DE TESTES: roteiro curto, volta ao save intacto e repetível', async 
   expect(m.corrida).toHaveProperty('trabalhos');
   // Cada engasgo sai um a um, com o que se sabe dele, e a vigia do GL sai com a corrida.
   expect(m.corrida.quadros).toHaveLength(Math.min(60, m.corrida.engasgos));
-  for (const e of m.corrida.quadros) expect(e).toMatchObject({ fases: expect.any(Object), programas: expect.any(Number), kb: expect.any(Number), gl_ms: expect.any(Number), longas: expect.any(Array), vao: { ms: expect.any(Number), ate: expect.any(String) }, depois_gl_ms: expect.any(Number), desenho: { cena: expect.any(Number) }, coletas: { todas: expect.any(Number), grandes: expect.any(Number) } });
+  for (const e of m.corrida.quadros) expect(e).toMatchObject({ fases: expect.any(Object), programas: expect.any(Number), kb: expect.any(Number), gl_ms: expect.any(Number), longas: expect.any(Array), vao: { ms: expect.any(Number), ate: expect.any(String) }, depois_gl_ms: expect.any(Number), desenho: { cena: expect.any(Number) }, coletas: { todas: expect.any(Number), grandes: expect.any(Number) }, antes: { atraso_ms: expect.any(Number), depois_gl_ms: expect.any(Number), msg_worker: expect.any(Number), coletas: expect.any(Object) } });
   expect(m.corrida.coletas).toMatchObject({ todas: expect.any(Number), grandes: expect.any(Number), quadros_com: expect.any(Number) });
   // Os canários no Chrome de verdade: a coleta grande forçada se conta, e as pequenas do roteiro ficam à parte.
   const cdp = await page.context().newCDPSession(page), coletas = () => page.evaluate(() => [window.__GALAPAGO__.desempenho.totalColetas, window.__GALAPAGO__.desempenho.totalGc]);

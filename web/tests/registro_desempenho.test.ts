@@ -465,6 +465,12 @@ describe('registro detalhado — sessão, GPU e série', () => {
     expect(F.resto).toBe(N_FASES - 1);
     expect(E.troca_rebase).toBe(N_FASES);
     expect(E.msg_worker).toBe(N_FASES + N_ETAPAS - 1);
+    const m = new RegistroDesempenho(relogio().agora);
+    m.mensagemWorker(12);
+    m.mensagemWorker(3);
+    expect(m.mensagemMs).toBe(15);
+    m.iniciarQuadro(0, 16);
+    expect(m.mensagemMs).toBe(0);
     expect(X.trabalho).toBe(N_FASES + N_ETAPAS);
     expect(X.jobs).toBe(COLUNAS - 1);
     expect(X.picoJob).toBe(X.gc + 1);

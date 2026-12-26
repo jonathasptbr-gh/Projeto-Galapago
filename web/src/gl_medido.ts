@@ -119,7 +119,7 @@ const DO_PROGRAMA = /^(useProgram|getProgram(Parameter|InfoLog)|getActive(Unifor
 const LONGAS_MAX = 12;
 /** `programa`: o que estava em uso, nos desenhos, ou o da própria chamada. */
 export interface ChamadaLonga { nome: string; ms: number; programa?: string }
-/** O trecho mais longo do quadro sem chamada GL nenhuma: ali a CPU estava no JS, na coleta de memória ou parada pelo sistema. `de`: a chamada antes dele (`null`: o começo do quadro). */
+/** O trecho mais longo sem chamada GL nenhuma, do começo do quadro à última delas: ali a CPU estava no JS, na coleta de memória ou parada pelo sistema. `de`: a chamada antes dele (`null`: o começo do quadro). */
 export interface VaoDoGl { ms: number; de: string | null; ate: string; programa?: string }
 /**
  * O GL de um quadro: o tempo em todas as chamadas, as longas, o maior vão até uma delas (`null`: nenhuma chamada) e
