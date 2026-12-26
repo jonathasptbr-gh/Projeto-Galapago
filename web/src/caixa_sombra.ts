@@ -4,7 +4,8 @@ import { ALTURA_CAMERA_MAX, ALTURA_CAMERA_MIN, pitchDaAltura } from './controls'
 /**
  * CAIXA DA SOMBRA PELA CÂMERA E PELA TELA (lote 12, `OTIM.caixaSombraPelaTela`).
  *
- * A câmera da sombra do sol é ortográfica, centrada no foco. Um ponto da vista
+ * A câmera da sombra do sol é ortográfica, dimensionada em volta do foco (e
+ * anda dele o que `passoDaCaixa` mandar). Um ponto da vista
  * que recebe sombra está em (x, y) no plano da luz; quem o sombreia está no
  * MESMO (x, y), mais perto do sol. Então a caixa só precisa conter, no plano
  * da luz, os pontos que a vista pode ler: o retângulo da tela entre o chão mais
@@ -49,6 +50,21 @@ export const ALTURA_ABAIXO = 12;
 export const FOLGA_CAIXA_U = 0.6;
 /** O mapa cresce em degraus deste tamanho (texels). */
 export const PASSO_MAPA = 64;
+
+/** DS42: folga (u) entre o que a vista lê e a borda do mapa que a caixa procura deixar: é o que se anda antes de ele acabar. */
+export const FOLGA_BORDA_U = 6;
+
+/**
+ * DS42: quantos texels a caixa anda num eixo do mapa, de `lado` texels, para
+ * caber nele o que a vista lê, `[de, ate]`, com `folga` de cada lado (ou a que
+ * houver, igual dos dois). 0 quando já cabe. Vista maior que o mapa: anda só
+ * se de um lado sobra mapa sem nada lido.
+ */
+export function passoDaCaixa(de: number, ate: number, lado: number, folga: number): number {
+  const sobra = lado - (ate - de), f = sobra > 0 ? Math.min(folga, Math.floor(sobra / 2)) : 0;
+  const a = ate + f - lado, b = de - f;
+  return Math.min(Math.max(0, Math.min(a, b)), Math.max(a, b));
+}
 
 export interface CaixaSombra {
   meiaX: number;

@@ -81,12 +81,15 @@ test.beforeEach(async ({ page }, { title }) => {
       const info = { rotulo: rot, ultimo: c.ultimo, motivo: c.ultimoMotivo, seguidos: c.seguidos, mundo: c.mundo };
       const e = g.sombraGuardada.estado();
       info.contorno = !!e?.contorno;
+      info.passo = e?.passo;
       if (!e || c.ultimo === 'inteiro' || c.ultimo === 'pulo') return { ...info, semCache: true };
       const camA = sol.shadow.camera.matrixWorld.toArray();
       const a = conf.copiar(sol);
       const luz = sol.position.clone(), alvo = sol.target.position.clone();
       sol.position.copy(e.luz);
       sol.target.position.copy(e.alvo);
+      // DS42: e a caixa no mesmo lugar do mapa: a vista que andou desde o redesenho pediria outro.
+      g.sombraGuardada.passo = e.passo;
       const lobo = g.world.wolf.root;
       if (ctl) lobo.visible = false;
       // DS19: a referência leva o chão inteiro (o avesso pedido por escrito é o mesmo desenho, e o corte não mexe nele).
@@ -113,6 +116,7 @@ test.beforeEach(async ({ page }, { title }) => {
       } finally {
         sol.position.copy(luz);
         sol.target.position.copy(alvo);
+        g.sombraGuardada.passo = null;
         lobo.visible = true;
         chao.shadowSide = null;
         g.otim.contornoSombra = g.otim.sombraIndexada = true;
@@ -214,6 +218,20 @@ test('sombra guardada sem teto: o mapa é o do redesenho depois de chuva, neve, 
     g.corpo.finalizarRota();
   }, 50);
   await passo('caminhada parada', null, 16);
+  // DS42: a caixa longe do foco (onde a mata alta a põe): o remendo do lobo e as faixas vão para o mapa guardado ali.
+  for (const fora of [[160, -120], [-140, 180]]) {
+    await page.evaluate((k) => {
+      const g = window.__GALAPAGO__, c = g.mundo.celulaDe(g.corpo.pos), pontos = [];
+      g.sombraGuardada.passo = k;
+      g.invalidarSombra('preparo');
+      for (let i = 0; i <= 6; i++) pontos.push(g.mundo.centro({ x: c.x + i, y: c.y }));
+      g.corpo.tracar(pontos, g.mundo, true);
+      g.corpo.finalizarRota();
+    }, fora);
+    const r = await passo(`caixa em ${fora}`, null, 14);
+    expect(r.passo).toEqual(fora);
+    expect(r.ultimo, 'remendo com a caixa fora do foco').toBe('remendo');
+  }
   // Streaming: o lobo salta ~24 células e a janela monta chunks em volta.
   await passo('salto', () => {
     const g = window.__GALAPAGO__;
@@ -358,6 +376,7 @@ const semCorteNoVertice = () => pagina.evaluate(() => {
   let a, b, ea, eb;
   sol.position.copy(e.luz);
   sol.target.position.copy(e.alvo);
+  g.sombraGuardada.passo = e.passo;
   try {
     a = redesenhar();
     ea = g.sombraGuardada.estado();
@@ -368,6 +387,7 @@ const semCorteNoVertice = () => pagina.evaluate(() => {
   } finally {
     Object.defineProperty(u, 'value', { configurable: true, enumerable: true, writable: true, value: valor });
     conf.soltar(redesenhar());
+    g.sombraGuardada.passo = null;
     sol.position.copy(luz);
     sol.target.position.copy(alvo);
   }

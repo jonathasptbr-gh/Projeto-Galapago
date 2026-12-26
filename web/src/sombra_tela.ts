@@ -9,7 +9,8 @@ import {
   type Contorno, FOLGA_CONTORNO_U, LADOS, QUADROS_DO_SOL, cabeNoContorno, contornoDosPontos, cortarInstancias, fecharDepoisDaVista, foraDoContorno, levarContornoAoVertice, novoContorno,
 } from './sombra_contorno';
 import { tirarFolhaCaida } from './folha_caida';
-import { encaixarSombraNoTexel } from './sombra_encaixe';
+import { FOLGA_BORDA_U, passoDaCaixa } from './caixa_sombra';
+import { encaixarSombraNoTexel, passosDaSombra } from './sombra_encaixe';
 import { cortarPorDentro } from './sombra_faixa';
 import { ativosDoMaterial, estadoSombraIndexada, gemeaDeSombra, restaurarGemeasDaTela } from './sombra_indexada';
 import { estadoSombraSimples, geometriaDaSombraSimples } from './copa_sombra_simples';
@@ -163,7 +164,9 @@ export const ultimoCorteSombra = { yChao: Number.NaN, desligados: 0, pelaTesoura
  * `a·u + b·v + c·p + d < 0` nalgum quarteto de `depois`.
  */
 export const sombraGuardada = {
-  estado: (): { luz: THREE.Vector3; alvo: THREE.Vector3; regiao: [number, number, number, number]; contorno: number[] | null; depois: number[] } | null => null,
+  estado: (): { luz: THREE.Vector3; alvo: THREE.Vector3; passo: [number, number]; regiao: [number, number, number, number]; contorno: number[] | null; depois: number[] } | null => null,
+  /** DS42: os texels que a caixa anda no próximo redesenho, no lugar da conta (a prova repete a pose do mapa com outra vista, ou fotografa sem o passo); `null`, a conta. */
+  passo: null as readonly [number, number] | null,
 };
 
 const _xs: number[] = [];
@@ -1023,6 +1026,10 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
     _pLuz.set(m[12], m[13], m[14]);
   };
 
+  /** DS42: a caixa da sombra pode sair do foco? Só presa à grade (o encaixe é quem a anda) e com o mapa preso ao mundo. */
+  const caixaAnda = (sol: THREE.DirectionalLight): boolean => OTIM.encaixeTexel && presaAoMundo() && sol.shadow.camera.parent === null;
+  const folgaDaBorda = (escala: number, lado: number): number => Math.ceil((FOLGA_BORDA_U * Math.abs(escala) * lado) / 2);
+  const _lido: Ret = [0, 0, 0, 0];
   const _tes: [number, number, number, number] = [0, 0, 0, 0];
   const _vertsTes: number[] = [];
   const _extremos: number[] = [0, 0, 0, 0];
@@ -1067,8 +1074,16 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
     const p = sol.shadow.camera.projectionMatrix.elements;
     const extra = folgaDoBias(sol) + folgaU;
     const folga = folgaDoFiltro(sol);
-    const t = tesouraDosPontos(_vertsTes, n, _pLuz, _ex, _ey, p, alvo.width, alvo.height,
-      extra * Math.abs(p[0]), extra * Math.abs(p[5]), folga, _tes, _extremos);
+    const mx = extra * Math.abs(p[0]), my = extra * Math.abs(p[5]);
+    if (caixaAnda(sol) && retanguloDosPontos(_vertsTes, n, _pLuz, _ex, _ey, p, alvo.width, alvo.height, mx, my, folga, _lido) !== null) {
+      // DS42: a caixa anda até caber o que a vista lê; daqui em diante, `_pLuz` é a dela.
+      const k = passosDaSombra(sol.shadow);
+      const fixo = sombraGuardada.passo;
+      k[0] = fixo !== null ? fixo[0] : passoDaCaixa(_lido[0], _lido[2], alvo.width, folgaDaBorda(p[0], alvo.width));
+      k[1] = fixo !== null ? fixo[1] : passoDaCaixa(_lido[1], _lido[3], alvo.height, folgaDaBorda(p[5], alvo.height));
+      _pLuz.addScaledVector(_ex, (2 * k[0]) / (p[0] * alvo.width)).addScaledVector(_ey, (2 * k[1]) / (p[5] * alvo.height));
+    }
+    const t = tesouraDosPontos(_vertsTes, n, _pLuz, _ex, _ey, p, alvo.width, alvo.height, mx, my, folga, _tes, _extremos);
     if (t !== null) medirFolgaCaixa(p, alvo.width, alvo.height, folga, yBaixo - _pAlvo.y, yAlto - _pAlvo.y);
     return t;
   };
@@ -1097,6 +1112,8 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
     /** Pose da luz e do alvo no redesenho (antes do encaixe, que a refaz igual). */
     posLuz: new THREE.Vector3(),
     posAlvo: new THREE.Vector3(),
+    /** DS42: os texels que a caixa andou no redesenho. */
+    passo: [0, 0] as [number, number],
     dir: new THREE.Vector3(),
     /** A região do cache: a vista do redesenho (o corte usou raio + MARGEM + folga). */
     frustum: new THREE.Frustum(),
@@ -1151,7 +1168,7 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
     const regiao: [number, number, number, number] = cache.mundo
       ? [cache.regiao[0], cache.regiao[1], cache.regiao[2], cache.regiao[3]]
       : t !== null ? [t[0], t[1], t[0] + t[2], t[1] + t[3]] : [0, 0, alvo.width, alvo.height];
-    return { luz: cache.posLuz.clone(), alvo: cache.posAlvo.clone(), regiao, ...contornoEmTexels(alvo) };
+    return { luz: cache.posLuz.clone(), alvo: cache.posAlvo.clone(), passo: [cache.passo[0], cache.passo[1]], regiao, ...contornoEmTexels(alvo) };
   };
   /** O contorno do mapa guardado em texels dele: `a·u + b·v + c` por lado e, por lado da vista, também a profundidade. */
   const contornoEmTexels = (alvo: THREE.RenderTarget): { contorno: number[] | null; depois: number[] } => {
@@ -1586,6 +1603,8 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
     cache.luz = sol;
     cache.posLuz.setFromMatrixPosition(sol.matrixWorld);
     cache.posAlvo.setFromMatrixPosition(sol.target.matrixWorld);
+    const andou = passosDaSombra(sol.shadow);
+    cache.passo[0] = andou[0]; cache.passo[1] = andou[1];
     cache.dir.copy(_dir);
     for (let i = 0; i < 6; i++) cache.frustum.planes[i].copy(_frustum.planes[i]);
     cache.yChao = corte.yChao;
@@ -1650,7 +1669,7 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
   /**
    * AC2: a vista de agora cabe no mapa preso ao mundo? A região que o passe de
    * antes desenharia (a caixa da vista entre o chão visto e o topo + MARGEM,
-   * com a folga do filtro, cortada pelo mapa centrado no foco de agora) é
+   * com a folga do filtro, cortada pelo mapa onde a caixa iria agora) é
    * levada à pose do mapa: tem de caber nele ('borda') e na profundidade dele
    * ('profundidade'). Fora da região desenhada menos meia folga, as faixas que
    * a levam à região + `FOLGA_MUNDO_U` vão para `_faixas` (e a região nova
@@ -1673,10 +1692,18 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
     }
     const extra = folgaDoBias(sol);
     if (retanguloDosPontos(_verts, n, _pLuz, _ex, _ey, p, W, H, extra * Math.abs(p[0]), extra * Math.abs(p[5]), folgaDoFiltro(sol), _rMundo) === null) return 'vista';
-    // O mapa que o passe de antes usaria (centrado no foco de agora), em texels do mapa guardado. Pelo foco e não
+    // O mapa que o passe de antes usaria (no foco de agora, mais o passo da caixa), em texels do mapa guardado. Pelo foco e não
     // pela luz: ela gira em volta dele e anda ~1 texel por quadro, e a vista maior que o mapa (montanha) acusaria 'borda' parada.
     _q.setFromMatrixPosition(sol.target.matrixWorld).sub(cache.posAlvo);
-    const dx = Math.round((_q.dot(_ex) * p[0] * W) / 2), dy = Math.round((_q.dot(_ey) * p[5] * H) / 2);
+    let dx = Math.round((_q.dot(_ex) * p[0] * W) / 2) - cache.passo[0], dy = Math.round((_q.dot(_ey) * p[5] * H) / 2) - cache.passo[1];
+    if (caixaAnda(sol)) {
+      // A caixa que iria a até 2 texels daqui é esta: o encaixe e o arredondamento mudam isso parado, e a folga do filtro os cobre.
+      const mesma = (d: number): number => (Math.abs(d) <= 2 ? 0 : d);
+      dx += passoDaCaixa(_rMundo[0] - dx, _rMundo[2] - dx, W, folgaDaBorda(p[0], W));
+      dy += passoDaCaixa(_rMundo[1] - dy, _rMundo[3] - dy, H, folgaDaBorda(p[5], H));
+      dx = mesma(dx);
+      dy = mesma(dy);
+    }
     _mapaAgora[0] = dx;
     _mapaAgora[1] = dy;
     _mapaAgora[2] = dx + W;
@@ -1736,9 +1763,12 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
     const l0 = mL[12], l1 = mL[13], l2 = mL[14], a0 = mA[12], a1 = mA[13], a2 = mA[14];
     mL[12] = cache.posLuz.x; mL[13] = cache.posLuz.y; mL[14] = cache.posLuz.z;
     mA[12] = cache.posAlvo.x; mA[13] = cache.posAlvo.y; mA[14] = cache.posAlvo.z;
+    const k = passosDaSombra(sol.shadow), k0 = k[0], k1 = k[1];
+    k[0] = cache.passo[0]; k[1] = cache.passo[1];
     try {
       f();
     } finally {
+      k[0] = k0; k[1] = k1;
       mL[12] = l0; mL[13] = l1; mL[14] = l2;
       mA[12] = a0; mA[13] = a1; mA[14] = a2;
     }
@@ -1924,6 +1954,8 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
     percorrerTipo(cena, tipoProjetor, porNaLista);
     // L3.4: a câmera da sombra presa à grade de texels (chave `encaixeTexel`).
     encaixarSombraNoTexel(sol.shadow);
+    // DS42: a caixa no foco, até a tesoura deste passe dizer para onde ela anda.
+    passosDaSombra(sol.shadow).fill(0);
     let cortar = corteLigado;
     let comprimento = 0;
     if (cortar) {

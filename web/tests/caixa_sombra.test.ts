@@ -13,6 +13,7 @@ import {
   faixaDaSombra,
   mapasGuardados,
   meiaCaixaDaVista,
+  passoDaCaixa,
 } from '../src/caixa_sombra';
 import { ALTURA_CAMERA_MAX, ALTURA_CAMERA_MIN, pitchDaAltura } from '../src/controls';
 
@@ -45,6 +46,26 @@ function maiorNaLuz(
   }
   return { x: mx, y: my };
 }
+
+describe('a caixa anda até caber o que a vista lê (DS42)', () => {
+  it('parada quando cabe com folga; senão anda o que falta, e nunca corta de um lado o que cabia', () => {
+    expect(passoDaCaixa(400, 3800, 4224, 300)).toBe(0);
+    expect(passoDaCaixa(-84, 2917, 4224, 300)).toBe(-384);
+    expect(passoDaCaixa(1300, 4300, 4224, 300)).toBe(376);
+    // Sem lugar para a folga toda, ela se reparte.
+    expect(passoDaCaixa(100, 4200, 4224, 300)).toBe(38);
+    for (let de = -900; de <= 900; de += 37) for (const lido of [900, 3001, 4100, 4224]) {
+      const k = passoDaCaixa(de, de + lido, 4224, 300), folga = Math.min(300, Math.floor((4224 - lido) / 2));
+      expect(de - k).toBeGreaterThanOrEqual(folga);
+      expect(k + 4224 - (de + lido)).toBeGreaterThanOrEqual(folga);
+    }
+  });
+  it('vista maior que o mapa: fica no foco se o mapa já está todo nela; senão encosta na borda dela', () => {
+    expect(passoDaCaixa(-500, 5000, 4224, 300)).toBe(0);
+    expect(passoDaCaixa(200, 5000, 4224, 300)).toBe(200);
+    expect(passoDaCaixa(-2000, 4000, 4224, 300)).toBe(-224);
+  });
+});
 
 describe('caixa da sombra pela tela (lote 12)', () => {
   it('cobre a vista em toda a faixa de zoom, com giro e sol livres', () => {

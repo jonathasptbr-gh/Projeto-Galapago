@@ -621,7 +621,7 @@ export function tesouraDosPontos(
  * O mapa guardado fica na pose do redesenho (presa ao mundo); o foco andando
  * não o derruba. O redesenho desenha a região que a vista lê com uma folga em
  * volta (`FOLGA_MUNDO_U`); a cada quadro a região que o passe de antes
- * desenharia (a lida, cortada pela caixa centrada no foco de agora) é levada
+ * desenharia (a lida, cortada pela caixa onde ela iria agora) é levada
  * à pose do mapa e tem de caber na REGIÃO DESENHADA. Quando ela chega a menos
  * da metade da folga da borda, só a faixa que entra é desenhada (tesoura,
  * limpando só ali), e a região cresce até o retângulo que cobre as duas.

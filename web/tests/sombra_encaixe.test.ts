@@ -5,6 +5,7 @@ import {
   PASSO_ANCORA,
   deslocamentoDoEncaixe,
   encaixarSombraNoTexel,
+  passosDaSombra,
   seguirAncora,
   ultimoEncaixe,
 } from '../src/sombra_encaixe';
@@ -107,6 +108,27 @@ describe('encaixe da câmera da sombra em texel (L3.4)', () => {
       expect(ligado.saltos).toBeGreaterThan(0);
       expect(ligado.saltos).toBeLessThanOrEqual(6);
       expect(medir(false).pior).toBeGreaterThan(0.3);
+    }
+  });
+
+  it('DS42: a caixa que anda leva todo ponto o mesmo número inteiro de texels, na mesma profundidade', () => {
+    const r = sorteio(11), mapa = 4096;
+    for (let caso = 0; caso < 20; caso++) {
+      const dir = new THREE.Vector3(r() - 0.5, 0.4 + r(), r() - 0.5).normalize(), foco = new THREE.Vector3(500 * r(), 5 * r(), -500 * r());
+      const sol = criarSol(mapa), k = passosDaSombra(sol.shadow);
+      encaixarSombraNoTexel(sol.shadow);
+      posicionar(sol, foco, dir);
+      const pontos = Array.from({ length: 5 }, () => foco.clone().add(new THREE.Vector3(30 * r() - 15, 10 * r(), 30 * r() - 15)));
+      const ler = () => { sol.shadow.updateMatrices(sol); return pontos.map((p) => p.clone().applyMatrix4(sol.shadow.matrix)); };
+      const antes = ler();
+      k[0] = Math.round(900 * (r() - 0.5));
+      k[1] = Math.round(900 * (r() - 0.5));
+      ler().forEach((q, i) => {
+        // A caixa anda para um lado, o ponto vai para o outro no mapa.
+        expect((q.x - antes[i].x) * mapa).toBeCloseTo(-k[0], 5);
+        expect((q.y - antes[i].y) * mapa).toBeCloseTo(-k[1], 5);
+        expect(q.z).toBeCloseTo(antes[i].z, 9);
+      });
     }
   });
 

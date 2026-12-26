@@ -14,7 +14,8 @@ import { OTIM } from './otim';
  * (direita e cima da vista da luz) até um ponto fixo do mundo perto do foco, a
  * ÂNCORA, cair num canto de texel: com ela parada, cada ponto cai sempre na
  * mesma fração de texel, ande o foco o quanto andar. O deslocamento é de no
- * máximo meio texel em cada eixo (0,008 u × 0,011 u em 4096²); a extensão, a
+ * máximo meio texel em cada eixo (0,008 u × 0,011 u em 4096²), mais o passo da
+ * caixa (DS42), inteiro, que não muda a fração; a extensão, a
  * direção e a profundidade ao longo da luz não mudam. A luz em si volta à pose
  * do quadro logo depois: o sombreamento usa a direção de sempre, só a câmera
  * da sombra (e o `shadow.matrix`, que os materiais e os feixes leem depois do
@@ -61,7 +62,8 @@ export const ultimoEncaixe = { dx: 0, dy: 0, mundo: [0, 0, 0], ancora: [0, 0, 0]
  * de `largura × altura` texels da projeção `proj` (elementos da `Matrix4`,
  * coluna a coluna) presa ao mundo, com a `ancora` (ponto de mundo; omitida, a
  * origem) num canto de texel. Grava em `saida` e devolve as frações de
- * texel corrigidas `[dx, dy]` (|·| ≤ 0,5), ou `null` quando não há encaixe
+ * texel corrigidas `[dx, dy]` (|·| ≤ 0,5; fora delas, os texels inteiros de
+ * `passo`), ou `null` quando não há encaixe
  * (projeção não ortográfica, olho no alvo, vista paralela ao `cima`).
  */
 export function deslocamentoDoEncaixe(
@@ -73,6 +75,7 @@ export function deslocamentoDoEncaixe(
   altura: number,
   saida: number[] | Float64Array,
   ancora: ArrayLike<number> = ORIGEM,
+  passo: readonly [number, number] = SEM_PASSO,
 ): [number, number] | null {
   if (proj[3] !== 0 || proj[7] !== 0 || proj[11] !== 0 || proj[15] !== 1) return null;
   const sx = proj[0], sy = proj[5];
@@ -103,15 +106,27 @@ export function deslocamentoDoEncaixe(
   const dx = fx - Math.round(fx);
   const dy = fy - Math.round(fy);
   // Mover o olho δ ao longo de x tira sx·δ·largura/2 de fx.
-  const ax = (dx * 2) / (sx * largura);
-  const ay = (dy * 2) / (sy * altura);
+  const ax = ((dx + passo[0]) * 2) / (sx * largura);
+  const ay = ((dy + passo[1]) * 2) / (sy * altura);
   saida[0] = ax * xx + ay * yx;
   saida[1] = ax * xy + ay * yy;
   saida[2] = ax * xz + ay * yz;
   return [dx, dy];
 }
 
+/**
+ * DS42: quantos texels inteiros a caixa da sombra anda no plano da luz, além do
+ * encaixe (`[x, y]`; sem nenhum, `[0, 0]`). Inteiro: a fase da grade é a mesma.
+ */
+const passos = new WeakMap<THREE.LightShadow, [number, number]>();
+export function passosDaSombra(sombra: THREE.LightShadow): [number, number] {
+  let p = passos.get(sombra);
+  if (p === undefined) passos.set(sombra, (p = [0, 0]));
+  return p;
+}
+
 const ORIGEM = [0, 0, 0];
+const SEM_PASSO = [0, 0] as const;
 const _olho = [0, 0, 0];
 const _alvo = [0, 0, 0];
 const _cima = [0, 1, 0];
@@ -145,7 +160,7 @@ export function encaixarSombraNoTexel(sombra: THREE.LightShadow): void {
     const altura = sombra.map?.height ?? sombra.mapSize.y;
     if (seguirAncora(ancora, _alvo)) ultimoEncaixe.saltos++;
     const fase = cam.parent === null
-      ? deslocamentoDoEncaixe(_olho, _alvo, _cima, cam.projectionMatrix.elements, largura, altura, _desloc, ancora)
+      ? deslocamentoDoEncaixe(_olho, _alvo, _cima, cam.projectionMatrix.elements, largura, altura, _desloc, ancora, passosDaSombra(sombra))
       : null;
     if (fase === null) {
       original(luz, ...resto);
