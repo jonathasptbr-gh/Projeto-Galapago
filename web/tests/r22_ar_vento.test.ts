@@ -227,7 +227,9 @@ describe('R22 — a grama e a folha na mesma mecânica', () => {
           if (vistas.has(p)) continue;
           vistas.add(p);
           nasceram++;
-          if (ventoVisivelEm(vento, p.x, p.z, p.desloca).sopro) dentro.push([semente, p.x, p.z]);
+          // Cada um lido sem o outro: o sopro onde ela nasceu, a rajada que ela sente.
+          const sopro = ventoVisivelEm({ ...vento, bandas: CALMO.bandas }, p.x, p.z).i, rajada = ventoVisivelEm({ ...vento, sopro: CALMO.sopro }, p.x, p.z, p.desloca).i;
+          if (sopro > rajada) dentro.push([semente, p.x, p.z]);
         }
       }
     }
