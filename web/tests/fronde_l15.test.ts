@@ -1,8 +1,8 @@
 /**
  * L15 (B28): a samambaia abre na passagem do animal em grupos de frondes que
  * giram INTEIROS pela base — sem a "lupa" da dobra por vértice do L13.
- * Prova a malha em grupos (várias samambaias), o atributo e o texto do
- * shader; o giro em si só se vê no aparelho.
+ * Prova a malha em grupos (várias samambaias), o atributo, o texto do shader e
+ * o giro na passagem (o da folha larga também).
  */
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
@@ -12,13 +12,15 @@ import { criarFolhagem } from '../src/folhagem_view';
 import { criarOclusao } from '../src/oclusao_view';
 import type { ChaoUniforms } from '../src/chao_view';
 import { comFrondes, criarMateriaisFlora } from '../src/flora_detalhada';
-import { atributoFronde, criarUniformesPassagem } from '../src/flora_vento';
+import { atributoFronde, criarUniformesPassagem, FORMAS_FLORA } from '../src/flora_vento';
 import {
   FRONDE_GIRO,
   FRONDE_GRUPOS,
 } from '../src/sim/fronde';
 import floraEstilo from '../public/data/flora_estilo.json';
 import floraJson from '../public/data/flora.json';
+import { Passagem } from '../src/sim/passagem';
+import { dist, noMundo, planta, type Instancia } from './apoio/planta';
 import { compilar } from './apoio/shader';
 
 interface MalhaF { v: number[]; c: string[]; tri: number; fr: number[]; frondes: number[][]; pivo: number[] }
@@ -96,5 +98,18 @@ describe('L15 — o shader da samambaia', () => {
     expect(vs).toContain('vec3 frondeGiro(vec4 fronde, vec3 base, mat3 rot)');
     expect(vs).toContain('transformed = girarFronde(transformed, aFronde, frondeGiro(aFronde, plantaBaseMundo, plantaRot), plantaRot);');
     expect(vs).toContain(FRONDE_GIRO.toFixed(3));
+  });
+
+  it.each([['samambaia', estilo.Samambaias_0], ['sub_bosque', (floraJson.meshes as unknown as Record<string, MalhaF>).Sub_bosque_0]] as const)('%s: na passagem do animal o grupo gira de verdade, sem esticar', (nome, malha) => {
+    const i: Instancia = { pe: [3.2, 1.7, -2.4], giro: 0.7, lado: 1, alto: 1 }, p = new Passagem(), a = atributoFronde(malha as never);
+    p.atualizar(1, i.pe[0] + 0.4, i.pe[2] + 0.2, true);
+    const v = planta(nome, FORMAS_FLORA[nome])({ passada: p }), pivo = noMundo([0, malha.pivo[1], 0], i);
+    let anda = 0;
+    for (let k = 0; k < malha.c.length; k++) {
+      const q = vert(malha, k), antes = noMundo(q, i), depois = v(q, [a.getX(k), a.getY(k), a.getZ(k), a.getW(k)], i);
+      expect(Math.abs(dist(depois, pivo) - dist(antes, pivo))).toBeLessThan(2e-3);
+      anda = Math.max(anda, dist(antes, depois));
+    }
+    expect(anda).toBeGreaterThan(0.2);
   });
 });

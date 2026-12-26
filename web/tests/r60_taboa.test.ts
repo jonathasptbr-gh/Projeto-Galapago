@@ -132,7 +132,8 @@ describe('R60 — a taboa se afasta por haste, sem deformar', () => {
     }
     process.stdout.write(`R60 ponta: ${maior.toFixed(2)} u no pior quadro, ${anda.toFixed(2)} u no total\n`);
     expect(anda).toBeGreaterThan(0.35);
-    expect(maior).toBeLessThan(0.3);
+    expect(anda).toBeLessThan(0.65);
+    expect(maior).toBeLessThan(0.2);
   }, 60_000);
 
   it('no vento e no sopro do pulo a espiga mantém a forma', () => {
