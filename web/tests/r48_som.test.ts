@@ -11,7 +11,7 @@ import { AmbienteDaArea, borbulho, type AguaQueSoa, type EntradaArea } from '../
 const W = DEFS_SOM.area, Q = W.queda;
 const novo = (): AmbienteDaArea => new AmbienteDaArea(W, DEFS_SOM.ambiente, DEFS_SOM.distancia);
 const entrada = (o: Partial<EntradaArea>): EntradaArea => ({
-  dt: 1 / 30, x: 0, z: 0, luzSolar: 1, vento: 0.4, chuva: 0, neve: 0, aguaSom: () => null, quedas: () => [], bichos: () => [], sorteio: () => 0.5, ...o,
+  dt: 1 / 30, x: 0, y: 0, z: 0, luzSolar: 1, vento: 0.4, chuva: 0, neve: 0, aguaSom: () => null, quedas: () => [], chaoEm: () => 0, bichos: () => [], sorteio: () => 0.5, ...o,
 });
 function rodar(a: AmbienteDaArea, s: number, o: Partial<EntradaArea>): AmbienteDaArea {
   for (let i = 0; i < s * 30; i++) a.quadro(entrada(o));
@@ -94,7 +94,7 @@ describe('R48: a voz da cachoeira', () => {
     for (let i = 0; i < 900; i++) som.quadro({
       dt: 1 / 30, camera: { pos: { x: 0, y: 5, z: 5 }, frente: { x: 0, y: 0, z: -1 }, cima: { x: 0, y: 1, z: 0 } }, criatura: { x: 0, y: 0, z: 0 },
       escala: 1, correndo: false, passada: null, pausa: false, chao: () => null, eventos: [], sinais: null, luzSolar: 0.3, vento: 0.4, chuva: 0, neve: 0, sopro: null, clarao: 0,
-      aguaEm: () => 0, aguaSom: () => ({ v: 1.6, branca: 0.6, queda: 0 }), quedas: () => QuedasView.vozes(chunks), bichos: () => [], fogoPerto: () => null,
+      aguaEm: () => 0, aguaSom: () => ({ v: 1.6, branca: 0.6, queda: 0 }), quedas: () => QuedasView.vozes(chunks), chaoEm: () => 0, bichos: () => [], fogoPerto: () => null,
     });
     expect(vol.get('queda')!.at(-1)).toBeGreaterThan(0.2);
     expect(taxa.get('queda')).toBeCloseTo(Q.taxa_coluna, 2);

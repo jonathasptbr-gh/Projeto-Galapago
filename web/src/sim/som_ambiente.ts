@@ -1,21 +1,20 @@
 /**
  * SOM AMBIENTE (R30) — a parte pura do ambiente que segue o lugar: a água pela
- * força dela, os bichos pelos que estão em volta e tudo em rampa, sem salto.
+ * força dela, os bichos (`som_bichos.ts`) e tudo em rampa, sem salto.
  *
  * - **Água:** o som nasce de queda rápida com corrente (`forcaDoSom`), em rio
  *   de qualquer largura. O resto cala: rio e riacho calmos, lago, lagoa, poça e
  *   pântano. O volume cheio fica abaixo dos passos.
  * - **Cachoeira:** cada queda tem a voz dela (`VozDaQueda`), que vai mais longe;
  *   a coluna é a mais grave. A corredeira borbulha; a queda ronca igual.
- * - **Bichos:** o canto e os grilos crescem com quantos pássaros, insetos e
- *   cigarras há em volta, à mostra; o coaxo sai de um sapo que existe.
- *   Escondido, fugindo ou abrigado do clima, o bicho cala.
+ * - **Bichos:** cada um com a voz e o lugar dele (`som_bichos.ts`).
  * - **Rampa:** volume e lugar andam no tempo; a busca espaçada não aparece.
  */
 
 import { ganhoPorDistancia, mixAmbiente, type DefsAmbiente, type Distancia, type EntradaAmbiente } from './som';
 import { clamp01, smoothstep } from './rng';
 import { corredeira, velocidadeCorrenteza } from './agua_fluidez';
+import { VozesDosBichos, type BichoQueSoa, type DefsBichos, type DefVoz, type TipoVoz } from './som_bichos';
 import type { AguaFixa } from './mapa/hidrografia';
 import type { VozDaQueda } from './mapa/traco_queda';
 
@@ -34,8 +33,6 @@ export function aguaQueSoa(f: Readonly<AguaFixa> | null): AguaQueSoa | null {
 /** A água num ponto: o rio, `null` na água parada e `undefined` sem água (ou sem mapa ainda). */
 export type AguaEm = (x: number, z: number) => AguaQueSoa | null | undefined;
 
-export interface BichoQueSoa { esp: string; x: number; z: number; estado: string; alfa: number }
-
 export interface DefsArea {
   /** O corte (Hz) da calmaria à ventania: calmo e aberto, ele tem o timbre da água. */
   vento: { volume: number; piso: number; corte_calmo_hz: number; corte_forte_hz: number };
@@ -45,17 +42,9 @@ export interface DefsArea {
   queda: { volume: number; distancia: Distancia; taxa_degraus: number; taxa_coluna: number; corte_fraco_hz: number; corte_cheio_hz: number };
   /** O alcance da escuta (u), as células olhadas e as lidas do mapa por quadro. */
   escuta: { raio: number; por_quadro: number; leituras: number };
-  bichos: {
-    /** O alcance do canto (o bicho longe conta menos). */
-    distancia: Distancia;
-    /** A soma dos bichos em volta (cada um pelo ganho da distância) em que o som está a ~63 %. */
-    passaros_soma: number; insetos_soma: number; sapos_soma: number;
-    /** A cigarra canta de dia a esta fração do coro da noite. */
-    cigarra_dia: number;
-  };
-  /** Segundos da rampa: da água e dos bichos. */
+  bichos: DefsBichos;
+  /** Segundos da rampa da água. */
   rampa_agua_s: number;
-  rampa_bichos_s: number;
 }
 
 /** Quanto um trecho soa (0..1): declive e velocidade juntos, sem degrau; a queda d'água vale por si. */
@@ -149,27 +138,6 @@ export class EscutaDoRio {
   }
 }
 
-/** Os bichos de um tipo em volta: a soma pelo ganho da distância e o meio deles. */
-export interface Vozes { soma: number; x: number; z: number }
-
-/** Soma as vozes das espécies `especies` à mostra em volta de (x, z). */
-export function vozesDaArea(bichos: Iterable<BichoQueSoa>, especies: readonly string[], x: number, z: number, dist: Readonly<Distancia>): Vozes {
-  let soma = 0, sx = 0, sz = 0;
-  for (const b of bichos) {
-    if (b.estado !== 'livre' || !especies.includes(b.esp)) continue;
-    const g = ganhoPorDistancia(Math.hypot(b.x - x, b.z - z), dist) * clamp01(b.alfa);
-    soma += g;
-    sx += b.x * g;
-    sz += b.z * g;
-  }
-  return soma > 0 ? { soma, x: sx / soma, z: sz / soma } : { soma: 0, x, z };
-}
-
-/** De quantos bichos em volta a quanto do coro (0..1): poucos já se ouvem, muitos não passam de 1. */
-export function coroDaArea(soma: number, meia: number): number {
-  return 1 - Math.exp(-Math.max(0, soma) / meia);
-}
-
 /** Um som com lugar que anda em rampa: o volume sempre; o lugar, só enquanto soa (calado, ele pula). */
 export class FonteEmRampa {
   volume = 0;
@@ -188,12 +156,16 @@ export class FonteEmRampa {
 
 export interface EntradaArea extends EntradaAmbiente {
   dt: number;
+  /** A criatura (u, mundo). */
   x: number;
+  y: number;
   z: number;
   aguaSom: AguaEm;
   /** As quedas dos chunks em volta. */
   quedas: () => Iterable<VozDaQueda>;
   bichos: () => Iterable<BichoQueSoa>;
+  /** A altura (u) do chão num ponto. */
+  chaoEm: (x: number, z: number) => number;
   sorteio: () => number;
 }
 
@@ -210,8 +182,6 @@ export function borbulho(t: number): number {
 /** A rampa (s) do tom, de uma queda à outra: mais curta, ele escorrega. */
 const TOM_S = 6;
 
-/** De quanto em quanto (s) se contam os bichos em volta. */
-const CONTA_S = 0.5;
 /** Andar mais que isto num quadro é teleporte: as rampas recomeçam do silêncio. */
 export const SALTO_M = 8;
 
@@ -219,8 +189,6 @@ export const SALTO_M = 8;
 export class AmbienteDaArea {
   readonly agua = new FonteEmRampa();
   readonly queda = new FonteEmRampa();
-  readonly passaros = new FonteEmRampa();
-  readonly insetos = new FonteEmRampa();
   vento = 0;
   taxaVento = 1;
   chuva = 0;
@@ -231,26 +199,20 @@ export class AmbienteDaArea {
   /** O borbulho deste quadro, a multiplicar a água por fora da rampa, que o apagaria. */
   vivo = 1;
   private relogioS = 0;
-  /** O coaxo deste quadro, ou `null`. */
-  coaxo: { x: number; z: number; volume: number } | null = null;
+  /** Os bichos que cantam agora, cada um do lugar dele. */
+  readonly cantores: VozesDosBichos;
   private readonly escuta: EscutaDoRio;
-  private contaS = 0;
-  private aves: Vozes = { soma: 0, x: 0, z: 0 };
-  private grilos: Vozes = { soma: 0, x: 0, z: 0 };
-  private cigarras: Vozes = { soma: 0, x: 0, z: 0 };
-  private readonly sapos: BichoQueSoa[] = [];
-  private somaSapos = 0;
-  private coaxoS = 0;
   private antes: { x: number; z: number } | null = null;
 
   constructor(
     private readonly d: Readonly<DefsArea>,
     private readonly A: Readonly<DefsAmbiente> & {
-      chuva: { volume: number }; passaros: { volume: number }; insetos: { volume: number }; sapos: { volume: number; coaxos_por_s: number };
-    },
-    private readonly dist: Readonly<Distancia>,
+      chuva: { volume: number };
+    } & Record<TipoVoz, DefVoz>,
+    dist: Readonly<Distancia>,
   ) {
     this.escuta = new EscutaDoRio(d, dist);
+    this.cantores = new VozesDosBichos(d.bichos, A);
     this.corteHz = d.agua.corte_fraco_hz;
     this.corteVentoHz = d.vento.corte_calmo_hz;
     this.corteQuedaHz = d.queda.corte_fraco_hz;
@@ -260,9 +222,9 @@ export class AmbienteDaArea {
   quadro(e: Readonly<EntradaArea>): void {
     const { d, A } = this;
     if (this.antes && Math.hypot(e.x - this.antes.x, e.z - this.antes.z) > SALTO_M) {
-      for (const f of [this.agua, this.queda, this.passaros, this.insetos]) f.volume = 0;
+      for (const f of [this.agua, this.queda]) f.volume = 0;
       this.escuta.zerar();
-      this.contaS = 0;
+      this.cantores.calar();
     }
     this.antes = { x: e.x, z: e.z };
     // --- a água
@@ -290,42 +252,14 @@ export class AmbienteDaArea {
     this.queda.andar(e.dt, Q.volume * quedas.forca, daQueda, d.rampa_agua_s);
     // Ao lado da cachoeira o rio, que é a mesma gravação, dá lugar a ela.
     this.agua.andar(e.dt, d.agua.volume * ouvida.forca * (1 - CEDE * clamp01(quedas.forca / CEDE_COM)), lugar, d.rampa_agua_s);
-    // --- os bichos em volta
-    this.contaS -= e.dt;
-    if (this.contaS <= 0) {
-      this.contaS = CONTA_S;
-      const b = d.bichos, bichos = [...e.bichos()];
-      this.aves = vozesDaArea(bichos, ['passaro'], e.x, e.z, b.distancia);
-      this.grilos = vozesDaArea(bichos, ['insetos', 'cigarra'], e.x, e.z, b.distancia);
-      this.cigarras = vozesDaArea(bichos, ['cigarra'], e.x, e.z, b.distancia);
-      this.sapos.length = 0;
-      for (const s of bichos) if (s.esp === 'sapo' && s.estado === 'livre' && s.alfa > 0.5) this.sapos.push(s);
-      this.somaSapos = vozesDaArea(this.sapos, ['sapo'], e.x, e.z, b.distancia).soma;
-    }
-    const mix = mixAmbiente(e, A);
-    const escuro = mixAmbiente({ ...e, luzSolar: 0 }, A);
-    const canto = mix.passaros * coroDaArea(this.aves.soma, d.bichos.passaros_soma);
-    this.passaros.andar(e.dt, A.passaros.volume * canto, this.aves.soma > 0 ? this.aves : null, d.rampa_bichos_s);
-    const noite = mix.insetos * coroDaArea(this.grilos.soma, d.bichos.insetos_soma);
-    const dia = (escuro.insetos - mix.insetos) * d.bichos.cigarra_dia * coroDaArea(this.cigarras.soma, d.bichos.insetos_soma);
-    this.insetos.andar(e.dt, A.insetos.volume * (noite + dia), this.grilos.soma > 0 ? this.grilos : null, d.rampa_bichos_s);
+    // --- os bichos em volta, cada um com a voz dele
+    const mix = mixAmbiente(e, A), escuro = mixAmbiente({ ...e, luzSolar: 0 }, A);
+    this.cantores.quadro(e.dt, e, e.chaoEm, e.bichos(), mix, escuro, e.sorteio);
     // --- o vento, sempre presente, e a chuva
     const forca = clamp01((e.vento - A.vento.minimo) / (A.vento.maximo - A.vento.minimo));
     this.vento = d.vento.volume * (d.vento.piso + (1 - d.vento.piso) * forca);
     this.taxaVento = mix.taxaVento;
     this.corteVentoHz = d.vento.corte_calmo_hz * (d.vento.corte_forte_hz / d.vento.corte_calmo_hz) ** forca;
     this.chuva = A.chuva.volume * mix.chuva;
-    // --- o coaxo, de um sapo que existe
-    this.coaxo = null;
-    const coro = mix.sapos * coroDaArea(this.somaSapos, d.bichos.sapos_soma);
-    if (coro > 0.02) {
-      this.coaxoS -= e.dt * A.sapos.coaxos_por_s * coro;
-      if (this.coaxoS <= 0) {
-        this.coaxoS = 0.4 + e.sorteio() * 1.6;
-        const s = this.sapos[Math.floor(e.sorteio() * this.sapos.length)];
-        const g = ganhoPorDistancia(Math.hypot(s.x - e.x, s.z - e.z), this.dist);
-        if (s.estado === 'livre' && g > 0.02) this.coaxo = { x: s.x, z: s.z, volume: A.sapos.volume * g * mix.sapos };
-      }
-    }
   }
 }

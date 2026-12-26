@@ -4,8 +4,8 @@
  *
  * Criatura: passos por terreno, comer, beber, respiração cansada, ganido de
  * dor, o sono, a queda na água e o vento do pulo. Ambiente: vento, chuva,
- * trovão, água de queda rápida, os bichos que há em volta
- * (`sim/som_ambiente`) e o fogo.
+ * trovão, água de queda rápida (`sim/som_ambiente`), a voz de cada bicho
+ * em volta (`sim/som_bichos`) e o fogo.
  * Sem música e sem os sons do caçador e da interface (por enquanto).
  */
 import defsJson from '../../../dados/audio.json';
@@ -16,10 +16,11 @@ import {
   SEQUENCIA_TESTE, Trovao, VentoDoPulo,
   type ChaoSom, type Distancia, type ItemTeste, type PontoPerto, type PrefsSom, type TipoPasso,
 } from '../sim/som';
-import { AmbienteDaArea, SALTO_M, type AguaEm, type BichoQueSoa } from '../sim/som_ambiente';
+import { AmbienteDaArea, SALTO_M, type AguaEm } from '../sim/som_ambiente';
+import type { BichoQueSoa, DefVoz, TipoVoz, VozDeBicho } from '../sim/som_bichos';
 import type { VozDaQueda } from '../sim/mapa/traco_queda';
 import type { SoproDoBote } from '../sim/sopro';
-import { MotorSom, type Ponto3 } from './motor_som';
+import { MotorSom, type GolpeVivo, type Ponto3 } from './motor_som';
 
 export const DEFS_SOM = defsJson;
 
@@ -67,13 +68,15 @@ export interface EntradaSom {
   quedas: () => Iterable<VozDaQueda>;
   /** R30: os bichos em volta. */
   bichos: () => Iterable<BichoQueSoa>;
+  /** A altura (u) do chão num ponto. */
+  chaoEm: (x: number, z: number) => number;
   fogoPerto: (x: number, z: number, raio: number) => (PontoPerto & { n: number }) | null;
 }
 
 /** Todos os arquivos, na ordem de carga (os pequenos e os da criatura antes). */
 export const ARQUIVOS_SOM: readonly string[] = [
   'passo_grama', 'passo_pedra', 'passo_folhas', 'passo_neve', 'passo_agua', 'comer', 'gole', 'respiracao', 'ganido',
-  'passo_terra', 'ofego', 'mergulho', 'vento_pulo', 'vento', 'passaros', 'insetos', 'sapo', 'rio', 'chuva', 'trovao', 'fogo',
+  'passo_terra', 'ofego', 'mergulho', 'vento_pulo', 'vento', 'passaros', 'insetos', 'cigarra', 'sapo', 'rio', 'chuva', 'trovao', 'fogo',
 ];
 
 /** Quanto (s) um laço toca na sequência e sozinho, e quanto o teste espera um som que ainda baixa. */
@@ -99,8 +102,10 @@ export class SomJogo {
   private readonly posAgua: Ponto3 = { x: 0, y: 0, z: 0 };
   private readonly posQueda: Ponto3 = { x: 0, y: 0, z: 0 };
   private readonly posFogo: Ponto3 = { x: 0, y: 0, z: 0 };
-  private readonly posAves: Ponto3 = { x: 0, y: 0, z: 0 };
-  private readonly posGrilos: Ponto3 = { x: 0, y: 0, z: 0 };
+  /** As frases dos bichos que o motor toca agora. */
+  private readonly cantos = new Map<VozDeBicho, GolpeVivo>();
+  /** As que já foram pedidas ao motor: sem o arquivo, a frase passa muda, sem repetir o pedido. */
+  private readonly pedidas = new WeakSet<VozDeBicho>();
   /** R30: o ambiente que segue o lugar. */
   readonly area = new AmbienteDaArea(DEFS_SOM.area, DEFS_SOM.ambiente, DEFS_SOM.distancia);
   private mordidas: number | null = null;
@@ -128,9 +133,6 @@ export class SomJogo {
     this.motor.camada('queda', a.agua.arquivo, true, DEFS_SOM.area.queda.taxa_degraus, 16000);
     // Só o TESTAR SONS a toca: no jogo a coluna sai da camada 'queda', com a taxa dela.
     this.motor.camada('coluna', a.agua.arquivo, true, DEFS_SOM.area.queda.taxa_coluna, 16000);
-    this.motor.camada('aves', a.passaros.arquivo, true);
-    this.motor.camada('aves2', a.passaros.arquivo, true, DEFS_SOM.area.bichos.segundo.taxa);
-    this.motor.camada('grilos', a.insetos.arquivo, true);
     this.motor.camada('fogo', a.fogo.arquivo, true);
     this.motor.camada('respiracao', c.respiracao.arquivo, true, c.respiracao.taxa);
     this.motor.camada('dormir', c.dormir.arquivo, true, c.dormir.taxa, c.dormir.corte_hz);
@@ -159,6 +161,7 @@ export class SomJogo {
   testar(item?: ItemTeste, fim?: (tocou: boolean) => void): void {
     this.acabarTeste(true);
     this.destravar();
+    this.calarBichos();
     this.motor.calarGolpes();
     this.teste = { itens: item ? [item] : SEQUENCIA_TESTE, i: 0, t: 0, tocou: -1, espera: 0, fim };
     this.testeMs = performance.now();
@@ -215,8 +218,33 @@ export class SomJogo {
     this.motor.tocar({ arquivo: DEFS_SOM.criatura.ganido.arquivo, inicio: 0, dur: 2, volume: DEFS_SOM.criatura.ganido.volume, taxa: 1.05, pos });
   }
 
-  private coaxo(pos: Ponto3, volume: number): void {
-    this.golpe(DEFS_SOM.ambiente.sapos, pos, volume, 0.1);
+  /** A frase `corte` de um bicho, que o motor deixa mover e calar. */
+  private cantar(tipo: TipoVoz, corte: number, pos: Ponto3, volume: number, taxa = 1): GolpeVivo | null {
+    const d: DefVoz & { arquivo: string } = DEFS_SOM.ambiente[tipo];
+    return this.motor.cantar({ arquivo: d.arquivo, inicio: d.cortes[corte], dur: d.golpes?.[corte] ?? d.golpe ?? 1, volume, taxa, pos });
+  }
+
+  /** O que cada bicho canta agora: a frase nova começa, a do bicho que anda o segue e a de quem calou some. */
+  private vozesDosBichos(): void {
+    for (const [v, c] of this.cantos) {
+      if (v.estado === 'soa') c.mover(v, v.volume);
+      else {
+        if (v.estado === 'calou') c.calar();
+        this.cantos.delete(v);
+      }
+    }
+    for (const v of this.area.cantores.vozes) {
+      if (this.pedidas.has(v)) continue;
+      this.pedidas.add(v);
+      const c = this.cantar(v.tipo, v.corte, v, v.volume, v.taxa);
+      if (c) this.cantos.set(v, c);
+    }
+  }
+
+  private calarBichos(): void {
+    this.area.cantores.calar();
+    for (const c of this.cantos.values()) c.calar();
+    this.cantos.clear();
   }
 
   /** A queda na água, ao fim de um pulo. */
@@ -242,6 +270,7 @@ export class SomJogo {
     if (!this.estado.audivel) {
       this.acabarTeste(true);
       this.trovao.esquecer();
+      this.calarBichos();
       this.ultimo = null;
       // Ao religar, a água é procurada de novo: ela pode ter ido longe calada.
       this.buscaS = 0;
@@ -331,26 +360,20 @@ export class SomJogo {
     this.ambienteDoLugar(e);
   }
 
-  /** R30: a água pela força dela, os bichos que há em volta, tudo em rampa. */
+  /** R30: a água pela força dela, a voz de cada bicho em volta, tudo em rampa. */
   private ambienteDoLugar(e: EntradaSom): void {
     const a = this.area, y = e.criatura.y;
     a.quadro({
-      dt: e.dt, x: e.criatura.x, z: e.criatura.z, luzSolar: e.luzSolar, vento: e.vento, chuva: e.chuva, neve: e.neve,
-      aguaSom: e.aguaSom, quedas: e.quedas, bichos: e.bichos, sorteio: () => this.rnd(),
+      dt: e.dt, x: e.criatura.x, y, z: e.criatura.z, luzSolar: e.luzSolar, vento: e.vento, chuva: e.chuva, neve: e.neve,
+      aguaSom: e.aguaSom, quedas: e.quedas, bichos: e.bichos, chaoEm: e.chaoEm, sorteio: () => this.rnd(),
     });
     this.motor.ajustar('vento', a.vento, a.taxaVento, a.corteVentoHz);
     this.motor.ajustar('chuva', a.chuva);
     this.motor.ajustar('agua', a.agua.volume * a.vivo, undefined, a.corteHz);
     this.motor.ajustar('queda', a.queda.volume, a.taxaQueda, a.corteQuedaHz);
-    this.motor.ajustar('aves', a.passaros.volume);
-    this.motor.ajustar('aves2', a.passaros.volume * DEFS_SOM.area.bichos.segundo.volume);
-    this.motor.ajustar('grilos', a.insetos.volume);
     this.por('agua', this.posAgua, a.agua.pos, y);
     this.por('queda', this.posQueda, a.queda.pos, y);
-    this.por('aves', this.posAves, a.passaros.pos, y);
-    this.por('aves2', this.posAves, a.passaros.pos, y);
-    this.por('grilos', this.posGrilos, a.insetos.pos, y);
-    if (a.coaxo) this.coaxo({ x: a.coaxo.x, y, z: a.coaxo.z }, a.coaxo.volume);
+    this.vozesDosBichos();
   }
 
   private por(id: string, p: Ponto3, em: { x: number; z: number }, y: number): void {
@@ -363,7 +386,7 @@ export class SomJogo {
   /** O som de um item do teste, no volume que tem no jogo. */
   private somDoTeste(item: ItemTeste, lado: Ponto3): SomDoTeste {
     const A = DEFS_SOM.ambiente, C = DEFS_SOM.criatura, P = DEFS_SOM.passos, W = DEFS_SOM.area;
-    const golpe = (d: { arquivo: string }, toca: () => void): SomDoTeste => ({ arquivo: d.arquivo, golpe: toca });
+    const golpe = (d: { arquivo: string }, toca: (n: number) => void): SomDoTeste => ({ arquivo: d.arquivo, golpe: toca });
     const laco = (camada: string, d: { arquivo: string; taxa?: number }, volume: number, corte?: number): SomDoTeste =>
       ({ arquivo: d.arquivo, camada, volume, taxa: d.taxa ?? 1, corte });
     switch (item) {
@@ -374,7 +397,6 @@ export class SomJogo {
       case 'mergulho': return golpe(C.mergulho, () => this.mergulho(lado));
       case 'vento_pulo': return golpe(C.vento_pulo, () => this.soprar(lado, 1));
       case 'trovao': return golpe(A.trovao, () => this.trovejar(1));
-      case 'sapos': return golpe(A.sapos, () => this.coaxo(lado, A.sapos.volume));
       case 'respiracao': return laco('respiracao', C.respiracao, C.respiracao.volume);
       case 'dormir': return laco('dormir', C.dormir, C.dormir.volume);
       case 'corredeira': return laco('agua', A.agua, W.agua.volume, W.agua.corte_cheio_hz);
@@ -382,8 +404,11 @@ export class SomJogo {
       case 'coluna': return laco('coluna', { ...A.agua, taxa: W.queda.taxa_coluna }, W.queda.volume, W.queda.corte_cheio_hz);
       case 'vento': return laco('vento', A.vento, W.vento.volume, W.vento.corte_forte_hz);
       case 'chuva': return laco('chuva', A.chuva, A.chuva.volume);
-      case 'passaros': return laco('aves', A.passaros, A.passaros.volume);
-      case 'insetos': return laco('grilos', A.insetos, A.insetos.volume);
+      case 'passaros': case 'insetos': case 'cigarra': case 'sapos': {
+        // Um bicho ao lado, uma frase por vez: a primeira de cada timbre, ou uma depois da outra.
+        const d: DefVoz = A[item];
+        return golpe(A[item], (n) => void this.cantar(item, d.timbres?.[n]?.[0] ?? n % d.cortes.length, lado, d.volume));
+      }
       case 'fogo': return laco('fogo', A.fogo, A.fogo.volume);
       default: {
         const tipo = item.slice(6) as TipoPasso;
@@ -443,7 +468,7 @@ export class SomJogo {
       ligado: this.estado.prefs.ligado, volume: this.estado.prefs.volume, destravado: this.estado.destravado,
       contexto: this.motor.ctx?.state ?? null, decodificados: this.motor.decodificados(), bytes: this.motor.bytes,
       camadas: this.motor.camadasTocando(), golpes: this.motor.golpes, ultimoPasso: this.ultimoPasso,
-      passos: this.passos, rocares: this.rocares,
+      bichos: this.cantos.size, passos: this.passos, rocares: this.rocares,
       testando: this.testando, custoMs: Number(this.custoMs.toFixed(2)), quadros: this.quadros, custoMsQuadro: this.quadros ? Number((this.custoMs / this.quadros).toFixed(4)) : null,
     };
   }

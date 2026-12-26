@@ -138,13 +138,13 @@ Sem os ossos, o jogo usa a marcha de reserva, sem trava. Trocar o ator ou as pro
 
 ## Som
 
-Arquivos: `sim/som.ts`, `sim/som_ambiente.ts`, `audio/*.ts`
+Arquivos: `sim/som.ts`, `sim/som_ambiente.ts`, `sim/som_bichos.ts`, `audio/*.ts`
 
 Dados: `audio.json`
 
-Gravações reais de natureza, macias e próximas, como num documentário: posicionais (menos vento, chuva, pássaros e insetos), sem música, e por enquanto sem os sons do caçador e da interface. Som novo só de biblioteca CC0, porque o repositório é público.
+Gravações reais de natureza, macias e próximas, como num documentário: posicionais (menos vento, chuva e trovão), sem música, e por enquanto sem os sons do caçador e da interface. Som novo só de biblioteca CC0, porque o repositório é público.
 
-- **Partes:** [`sim/som.ts`](../../web/src/sim/som.ts) decide (puro, testado); [`audio/motor_som.ts`](../../web/src/audio/motor_som.ts) toca no Web Audio (camadas em laço, golpes curtos); [`audio/som_jogo.ts`](../../web/src/audio/som_jogo.ts) lê o retrato do quadro; [`audio/som_ui.ts`](../../web/src/audio/som_ui.ts) cuida do ⚙ e da pausa.
+- **Partes:** [`sim/som.ts`](../../web/src/sim/som.ts) decide (puro, testado); [`audio/motor_som.ts`](../../web/src/audio/motor_som.ts) toca no Web Audio (camadas em laço, golpes curtos e a voz que segue o bicho); [`audio/som_jogo.ts`](../../web/src/audio/som_jogo.ts) lê o retrato do quadro; [`audio/som_ui.ts`](../../web/src/audio/som_ui.ts) cuida do ⚙ e da pausa.
 - **Volumes, distâncias, cortes e limiares** moram em [`dados/audio.json`](../../dados/audio.json); origem e licença, em [`CREDITOS.md`](../../web/public/audio/CREDITOS.md). Os arquivos se refazem por [`tools/audio/preparar.py`](../../tools/audio/preparar.py).
 - **Distância:** a câmera é o ouvinte e dá o lado; o volume cai pela distância da fonte até a **criatura**.
 - **Passos:** macios, quase calados, bem abaixo dos outros sons (até do vento calmo), e no compasso da passada: saem quando a fase do clipe que toca (`WolfActor.faseMarcha`) cruza as `batidas`. Parado, no pulo ou no ataque, nada. Animal sem clipe pisa por distância andada.
@@ -161,7 +161,11 @@ Gravações reais de natureza, macias e próximas, como num documentário: posic
   - **Cachoeira:** cada queda da montanha tem a voz dela (`vozDaQueda`), do lugar onde a água bate no poço: a força sai da batida e da altura, e o som vai mais longe que o do rio (`area.queda.distancia`).
     - É a gravação do rio mais lenta; a da [coluna](agua.md#cachoeira-a-prumo) é a mais grave. A que mais soa dá o volume e o timbre, e ao lado dela o rio baixa. A queda só soa com o chunk dela carregado.
   - **Volume da água:** sai do lugar do trecho (`EscutaDoRio`) e cai com a distância. O teto (`area.agua.volume`) fica na altura das mordidas.
-  - **Bichos:** canto, grilos e coaxo vêm dos pássaros, insetos, cigarras e sapos da [microfauna](fauna.md#comida-mínima-e-microfauna-e3d) em volta; escondido ou fugindo, cala. O canto pede luz e tempo calmo; grilo e sapo, noite (a cigarra também de dia, baixa). Rato e peixe não têm som.
+- **Bichos** ([`sim/som_bichos.ts`](../../web/src/sim/som_bichos.ts), `area.bichos`): cada som sai de um pássaro, sapo, cigarra ou nuvem de insetos da [microfauna](fauna.md#comida-mínima-e-microfauna-e3d), do lugar e da altura dele, e o acompanha enquanto soa. Rato e peixe não têm som.
+  - **Regra do operador:** o número e a distância mandam. Cada um canta uma frase e faz a sua pausa (`pausa_s`), sempre com o mesmo timbre e tom; vários se ouvem como vários, até `vozes_max` ao mesmo tempo, e juntos não passam de `soma_max`. O volume some antes de o bicho sair da lista da microfauna.
+  - **Cala no meio da frase**, em rampa curta, quem foge, se esconde, se abriga ou some. Quem volta espera a menor pausa.
+  - **Hora e clima:** o canto pede luz e tempo calmo; grilo e sapo, noite (a cigarra também de dia, baixa). Chuva abafa, neve cala os insetos.
+  - **Gravação:** só frase de um bicho sozinho. Bando gravado junto soa como bando mesmo com um pássaro só. A entrada e a saída da frase já vêm no arquivo (`FRASES` no `preparar.py`, que imprime os `cortes` e os `golpes`).
 - **Controles:** ⚙ › SOM (`galapago-som-ligado`, `galapago-som-volume`). Nada sai antes do primeiro gesto, por regra do navegador; com a aba escondida o contexto suspende.
 - **Carga:** os arquivos baixam um por vez depois da abertura, [sob demanda](web.md#pwa-e-publicação); o que falhar é pedido de novo, cada vez mais espaçado. Camada calada por um tempo para de tocar.
 - **Som novo:** fita antiga traz a voz de quem anuncia a tomada, e gravação de parque, conversa ao fundo: passar um detector de voz no trecho cortado. O volume se nivela pelo que se ouve (`preparar.py`, ponderação A), porque o celular não toca o grave.
@@ -172,7 +176,7 @@ Gravações reais de natureza, macias e próximas, como num documentário: posic
 **Conferir:** ⚙ › TELEPORTE › **TESTAR SONS** abre a lista, com um botão por som e todos em sequência.
 
 - Cada um sai no volume que tem no jogo (o passo, três vezes andando e três correndo).
-- Também TELEPORTE › CORREDEIRA e CACHOEIRA (a segunda vez, a coluna): anda-se para longe e o som cai. SOPRO DO PULO AGORA e `__GALAPAGO__.som()`. Testes `som.test.ts`, `r30_som_ambiente.test.ts` e `r48_som.test.ts`.
+- Também TELEPORTE › CORREDEIRA e CACHOEIRA (a segunda vez, a coluna): anda-se para longe e o som cai. SOPRO DO PULO AGORA e `__GALAPAGO__.som()`. Testes `som.test.ts`, `r30_som_ambiente.test.ts`, `r48_som.test.ts` e `sm3_vozes_bichos.test.ts`.
 
 ## Modelo 3D pronto
 
