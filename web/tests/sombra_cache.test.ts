@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import * as THREE from 'three';
 import {
   ATRASO_MAX_PX,
@@ -31,7 +31,7 @@ import {
 
 /** Remendos seguidos antes de cada redesenho pedido, nos ciclos de cópia. */
 const REMENDOS = 7;
-import { FOLGA_ESFERA_TESOURA, definirBlocosDaSombra, definirChaoDaSombra, ligarSombraSoDaTela, ultimoCorteSombra } from '../src/sombra_tela';
+import { FOLGA_ESFERA_TESOURA, definirBlocosDaSombra, definirChaoDaSombra, ligarSombraSoDaTela, sombraGuardada, ultimoCorteSombra } from '../src/sombra_tela';
 import { podeFazerSombra } from '../src/sombra_chao';
 import { GradeDoChao } from '../src/sombra_altura';
 import { registrarQueda } from '../src/folha_caida';
@@ -1511,6 +1511,97 @@ describe('sombra presa ao mundo (AC2) no passe', () => {
       fim = quadro(f, m);
     }
     expect([fim.ultimo, fim.motivo]).toEqual(['redesenho', 'borda']);
+  });
+
+  describe('DS42: com uma árvore alta a vista não cabe no mapa centrado no foco', () => {
+    /** A vista lê ~10 u além da borda do mapa em x, do lado da câmera, e sobra mapa do outro. */
+    const naMata = () => {
+      const f = rendererFalso();
+      ligarSombraSoDaTela(f.r, { leitorDoMapa: () => false });
+      const m = mundo();
+      Object.assign(m.camera, { left: -4, right: 4, top: 8, bottom: -8, far: 120 });
+      m.camera.updateProjectionMatrix();
+      m.camera.position.set(0, 50, 50);
+      m.camera.updateMatrixWorld();
+      m.arvore.scale.y = 30 / 8;
+      m.chao.scale.set(3, 1, 3);
+      m.dir.set(0.5, 0.85, 0).normalize();
+      m.posicionar(new THREE.Vector3());
+      definirChaoDaSombra(() => ({ caixas: [-90, -90, 90, 90, 0, 0] }));
+      return { f, m };
+    };
+    /** Os pontos da vista de agora, do chão ao topo da árvore, no mapa (0 a 1). */
+    const lidos = (m: ReturnType<typeof mundo>) => {
+      const olhar = m.camera.getWorldDirection(new THREE.Vector3()), r: THREE.Vector3[] = [];
+      for (const x of [-1, 1]) for (const y of [-1, 1]) for (const alto of [0, 30]) {
+        const p = new THREE.Vector3(x, y, -1).unproject(m.camera);
+        r.push(p.addScaledVector(olhar, (alto - p.y) / olhar.y).applyMatrix4(m.sol.shadow.matrix));
+      }
+      return r;
+    };
+    const cabe = (m: ReturnType<typeof mundo>) => {
+      for (const p of lidos(m)) for (const v of [p.x, p.y]) {
+        expect(v).toBeGreaterThan(0);
+        expect(v).toBeLessThan(1);
+      }
+    };
+
+    it.each([1, -1])('andando 5 u (%i em z), ninguém redesenha pela borda, e tudo o que se lê está no mapa, o lobo também', (lado) => {
+      const { f, m } = naMata();
+      expect(quadro(f, m).ultimo).toBe('redesenho');
+      expect(sombraGuardada.estado()!.passo).not.toEqual([0, 0]);
+      const matriz = m.sol.shadow.matrix.clone();
+      for (let i = 0; i < 20; i++) {
+        andar(m, 0, 0.25 * lado);
+        const q = quadro(f, m);
+        expect(q.ultimo).toBe('remendo');
+        expect(m.sol.shadow.matrix.equals(matriz)).toBe(true);
+        cabe(m);
+        // O remendo desenha o lobo onde quem lê o procura.
+        const lobo = m.lobo.position.clone().applyMatrix4(matriz), [x, y, w, h] = q.passes.at(-1)!.tesoura!;
+        expect(lobo.x * 1024 - x).toBeGreaterThan(0);
+        expect(x + w - lobo.x * 1024).toBeGreaterThan(0);
+        expect(lobo.y * 1024 - y).toBeGreaterThan(0);
+        expect(y + h - lobo.y * 1024).toBeGreaterThan(0);
+      }
+    });
+
+    it('o passe sem mapa guardado anda a caixa do mesmo jeito: a sombra do canto não pisca entre os dois', () => {
+      const a = naMata(), b = naMata();
+      expect(quadro(a.f, a.m).ultimo).toBe('redesenho');
+      OTIM.cacheSombra = false;
+      expect(quadro(b.f, b.m).ultimo).toBe('inteiro');
+      cabe(b.m);
+      expect(b.m.sol.shadow.matrix.elements).toEqual(a.m.sol.shadow.matrix.elements);
+    });
+
+    it('parada, com a vista maior que o mapa ou do tamanho dele e a caixa encostada na borda dela, não redesenha', () => {
+      let encostou = 0;
+      for (let i = 0; i < 60; i++) {
+        const { f, m } = naMata();
+        // A tela cada vez mais comprida: do que cabe folgado ao que passa do mapa, ainda só de um lado do foco.
+        m.camera.top = 8 + i * 0.15;
+        m.camera.bottom = -m.camera.top;
+        m.camera.updateProjectionMatrix();
+        m.posicionar(new THREE.Vector3(0.37 * i, 0, 0.21 * i));
+        m.camera.position.add(m.sol.target.position);
+        m.camera.updateMatrixWorld();
+        quadro(f, m);
+        if (sombraGuardada.estado()!.passo[0] !== 0) encostou++;
+        expect(quadro(f, m), `vista ${i}`).toMatchObject({ ultimo: 'remendo' });
+      }
+      expect(encostou).toBe(60);
+    });
+
+    it('sem a grade de texels a caixa não anda, e a borda volta a redesenhar', () => {
+      onTestFinished(() => { OTIM.encaixeTexel = true; });
+      OTIM.encaixeTexel = false;
+      const { f, m } = naMata();
+      quadro(f, m);
+      expect(sombraGuardada.estado()!.passo).toEqual([0, 0]);
+      const motivos = [1, -1].map((lado) => { andar(m, 0, 0.5 * lado); return quadro(f, m).motivo; });
+      expect(motivos).toContain('borda');
+    });
   });
 
   it('DO1: o passe vai em ordem de material de profundidade, cada malha uma vez, com o ramo dentro da raiz', () => {

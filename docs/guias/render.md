@@ -111,8 +111,8 @@ Arquivos: `sombra_tela.ts`, `sombra_cache.ts`, `sombra_altura.ts`, `sombra_bloco
 
 O mapa da ALTA tem a densidade de 4096 (regra do operador). **A caixa** ([`caixa_sombra.ts`](../../web/src/caixa_sombra.ts), `caixaSombraPelaTela`) sai da pegada da vista no aspecto real da tela, com giro e sol livres, centrada no centro da tela.
 
-- O tamanho do texel no mundo é fixo; o mapa cresce com a caixa. Quem dimensiona é a vista íntima: a copa alta na borda de baixo da tela fica longe do foco.
-- Duas faixas de zoom (`FAIXAS_SOMBRA`), com sobreposição contra o vaivém da pinça: a caixa única redesenharia o mapa maior em todo zoom.
+- O texel no mundo é fixo, e o mapa cresce com a caixa: quem a dimensiona é a vista íntima. São duas faixas de zoom (`FAIXAS_SOMBRA`), com sobreposição contra o vaivém da pinça: a caixa única redesenharia o mapa maior em todo zoom.
+- **A caixa anda** (`passoDaCaixa`): com topo acima de `ALTURA_ACIMA`, a vista lê além do mapa de um lado e sobra do outro. Ela vai, em texels inteiros (a grade não muda), até caber o que se lê e mais `FOLGA_BORDA_U`. Vista maior que o mapa fica no foco e, andando, redesenha.
 - **Os dois mapas ficam vivos:** o da outra faixa nasce no boot e a troca só aponta `shadow.map` para ele. Girar o aparelho ou mudar a janela refaz na hora o mapa em uso; o da outra faixa, só com a tela assentada.
 - Profundidade de 16 bits (`sombraD16`; a câmera é ortográfica, e o degrau fica bem abaixo do `bias`) e cor R8, que ninguém lê. Quem não recorta por alfa compila um fragmento vazio (`sombraFragmentoVazio`).
 
