@@ -42,7 +42,7 @@ Cada linha já tem o seu item no [roadmap](../ROADMAP.md) (coluna *item*), que d
 | R50 | ES1 | **queda grande só no pulo manual** (operador): o pulo automático e o caminho não descem queda muito grande; o pulo dado à mão ignora o limite e desce de qualquer altura | criatura |
 | R51 | — | **respingos ao andar na água** (operador): rever o formato dos que saltam para cima | água |
 | R52 | — | **som de andar na água** (operador): hoje parece passo; deve soar como água empurrada, contínua; talvez juntar dois sons | som |
-| R53 | — | **planta de hastes altas e finas, com folhas escuras e pontudas na ponta** (operador, com foto; espécie a escolher pelo operador: rosa-mosqueta, amora ou framboesa, as três da forma `arbusto`): dobrar ramo por ramo, como a samambaia, no empurrão do corpo e no vento do pulo, em vez de distorcer como a grama. | flora |
+| R53 | — | **planta de hastes altas e finas, folhas escuras e pontudas na ponta** (operador escolhe: rosa-mosqueta, amora ou framboesa, forma `arbusto`): dobrar ramo por ramo, como a samambaia, no empurrão do corpo e no vento do pulo, em vez de distorcer | flora |
 | R54 | — | **câmera automática na diagonal** (operador): diante de barranco ou descendo, virar um pouco de lado em relação ao caminho, para mostrar a inclinação e o que vem depois. O giro à mão não muda | câmera |
 | R55 | — | **tirar a barra do topo que gira a câmera** (operador): ficam os dois dedos, juntos ou o segundo durante o traço | controles |
 | R56 | — | **vento visível só em névoa** (operador): tirar o modelo que parece uma linha, no vento da tempestade e no do pulo, e deixar a névoa um pouco mais transparente | vento visível |
