@@ -6,7 +6,7 @@ import { FOLGA_ESFERA_CURVADA, esferaDaArvore, registrarEsferaReta } from '../sr
 import { limiarDoNivel, nivelDaQueda, registrarQueda, semCaidos, tirarFolhaCaida } from '../src/folha_caida';
 import { curvarPonto } from '../src/sim/curva_arvore';
 import { Rng } from '../src/sim/rng';
-import { FOLGA_ARVORE, contornoDosPontos, cortarInstancias, novoContorno, type Contorno } from '../src/sombra_contorno';
+import { FOLGA_ARVORE, contornoDosPontos, cortarInstancias, fecharDepoisDaVista, novoContorno, type Contorno } from '../src/sombra_contorno';
 import { criarEsmaecer, marcarEsmaecivel } from '../src/sombra_esmaecer';
 import { cortarPorDentro, fatiar } from '../src/sombra_faixa';
 import { lerT3 } from './apoio/flora';
@@ -267,6 +267,14 @@ describe('a malha junta cortada por dentro', () => {
       m.updateMatrixWorld();
       expect(cortarPorDentro(m, c)!.n).toBe(0);
     }
+  });
+
+  it('sai também a fatia depois da vista, na luz', () => {
+    const m = moitas(4), c = quadrado(60), d = new THREE.Vector3(0.6, -0.8, 0);
+    fecharDepoisDaVista(c, [new THREE.Plane(new THREE.Vector3(-1, 0, 0), 2)], Number.NaN, d, new THREE.Vector3(0.8, 0.6, 0), new THREE.Vector3(0, 0, 1), 0, 0, 0);
+    const r = cortarPorDentro(m, c)!, vao = new Set(tris(r.geo, r.geo.drawRange.start, r.n)), pos = m.geometry.attributes.position;
+    for (const t of tris(m.geometry)) if (t.split(',').some((v) => pos.getX(Number(v)) <= 3)) expect(vao.has(t)).toBe(true);
+    expect(r.n).toBeLessThan(N * 6 * 0.75);
   });
 
   it('tudo dentro, outra malha ou sem índice: a geometria dela', () => {

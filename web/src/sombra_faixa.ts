@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { Contorno } from './sombra_contorno';
+import { novoContorno, type Contorno } from './sombra_contorno';
 import { aoMorrer, soltarGeometria } from './sombra_indexada';
 
 /*
@@ -97,11 +97,11 @@ function deGeometria(geo: THREE.BufferGeometry): Fatiada | null {
   return r;
 }
 
-const _planos = new Float64Array(24);
+const _planos = new Float64Array(novoContorno().planos.length);
 /** Os planos do contorno no espaço da malha. */
 function planosLocais(c: Contorno, m: THREE.Matrix4): void {
   const p = c.planos, e = m.elements;
-  for (let o = 0; o < 24; o += 4) {
+  for (let o = 0; o < p.length; o += 4) {
     for (let k = 0; k < 3; k++) _planos[o + k] = p[o] * e[k * 4] + p[o + 1] * e[k * 4 + 1] + p[o + 2] * e[k * 4 + 2];
     _planos[o + 3] = p[o] * e[12] + p[o + 1] * e[13] + p[o + 2] * e[14] + p[o + 3] + FOLGA_FATIA;
   }
@@ -109,7 +109,7 @@ function planosLocais(c: Contorno, m: THREE.Matrix4): void {
 /** Falso só com a caixa `f` inteira além de um lado do contorno. */
 function alcanca(c: Float64Array, f: number): boolean {
   const i = f * 6, p = _planos;
-  for (let o = 0; o < 24; o += 4) {
+  for (let o = 0; o < p.length; o += 4) {
     const x = p[o] * c[p[o] > 0 ? i + 3 : i], y = p[o + 1] * c[p[o + 1] > 0 ? i + 4 : i + 1], z = p[o + 2] * c[p[o + 2] > 0 ? i + 5 : i + 2];
     if (x + y + z + p[o + 3] < 0) return false;
   }

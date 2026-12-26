@@ -998,15 +998,17 @@ describe('contorno da vista no mapa guardado (DS19)', () => {
       return f.passes.slice(antes);
     };
     let redesenho: Passe | null = null, noVertice: number[] = [], nosEixos: number[][] = [];
+    const luzDoRedesenho = new THREE.Vector3();
     for (let i = 0; i < 40; i++) {
       const p = quadro();
       if (estadoCacheSombra.ultimo !== 'redesenho') continue;
       redesenho = p[0];
+      luzDoRedesenho.copy(dir).negate();
       noVertice = [...uContornoSombra.value];
       const luz = m.sol.shadow.camera.matrixWorldInverse;
       nosEixos = caixas.map((c) => c.position.clone().applyMatrix4(luz).toArray());
     }
-    return { f, m, caixas, foco, quadro, redesenho: redesenho!, noVertice, nosEixos };
+    return { f, m, caixas, foco, quadro, redesenho: redesenho!, noVertice, nosEixos, luzDoRedesenho };
   };
   const GIRO = 0.003;
 
@@ -1026,7 +1028,7 @@ describe('contorno da vista no mapa guardado (DS19)', () => {
   it('DS38: o redesenho com contorno o leva ao vértice da copa; sem ele, o vértice não corta nada', () => {
     const TUDO_DENTRO = [0, 1, 2, 3, 4, 5].flatMap(() => [0, 0, 1]);
     // Fora da origem: com o foco nela, a posição da luz não pesa no uniforme.
-    const { noVertice, nosEixos, caixas, redesenho } = montar(GIRO, new THREE.Vector3(5, 0, -4)), foram = new Set(redesenho.desenhados), raio = Math.hypot(0.15, 0.15, 0.15) + FOLGA_ESFERA_TESOURA;
+    const { m, noVertice, nosEixos, luzDoRedesenho, caixas, redesenho } = montar(GIRO, new THREE.Vector3(5, 0, -4)), foram = new Set(redesenho.desenhados), raio = Math.hypot(0.15, 0.15, 0.15) + FOLGA_ESFERA_TESOURA;
     expect(noVertice).toHaveLength(18);
     // As normais são unitárias no plano da luz.
     const lados = [0, 1, 2, 3, 4, 5].map((i) => noVertice.slice(i * 3, i * 3 + 3)).filter(([x, y]) => x !== 0 || y !== 0);
@@ -1034,14 +1036,27 @@ describe('contorno da vista no mapa guardado (DS19)', () => {
     for (const [x, y] of lados) expect(Math.hypot(x, y)).toBeCloseTo(1, 5);
     expect(noVertice).not.toEqual(TUDO_DENTRO);
     // Nos eixos da câmera da sombra, o uniforme escolhe as mesmas caixas que o passe escolheu em mundo (menos a rente ao lado, pelo encaixe no texel, e a da borda do mapa, que sai por ela).
-    let fora = 0;
+    const vista = new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(m.camera.projectionMatrix, m.camera.matrixWorldInverse));
+    const deSaida = vista.planes.slice(0, 4).filter((l) => l.normal.dot(luzDoRedesenho) <= 0);
+    /** Quanto (u) o ponto passa do lado da vista que a luz atravessa para fora. */
+    const passa = (p: THREE.Vector3): number => Math.max(...deSaida.map((l) => -l.distanceToPoint(p)));
+    let fora = 0, depoisDaVista = 0;
     caixas.forEach((c, i) => {
       const folga = Math.min(...lados.map(([x, y, d]) => x * nosEixos[i][0] + y * nosEixos[i][1] + d)) + raio;
       if (Math.abs(folga) < 0.05 || Math.abs(nosEixos[i][0]) > 33) return;
+      // Depois da vista, no sentido da luz, ela sai mesmo dentro do contorno: com 1 u de folga e a margem do filtro (menos de 1 u aqui).
+      const alem = passa(c.position) - raio - 1;
+      if (folga > 0 && alem > 0) {
+        if (alem < 1) return;
+        expect(foram.has(c), `caixa ${i}, depois da vista`).toBe(false);
+        depoisDaVista++;
+        return;
+      }
       expect(foram.has(c), `caixa ${i}`).toBe(folga > 0);
       if (folga < 0) fora++;
     });
     expect(fora).toBeGreaterThan(20);
+    expect(depoisDaVista).toBeGreaterThan(20);
     expect(montar(0).noVertice).toEqual(TUDO_DENTRO);
   });
 

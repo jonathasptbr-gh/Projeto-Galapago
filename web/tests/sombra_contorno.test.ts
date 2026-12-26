@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { cabeNoContorno, contornoDosPontos, cortarInstancias, fechoConvexo, foraDoContorno, levarContornoAoVertice, novoContorno, uContornoSombra, type Contorno } from '../src/sombra_contorno';
+import { cabeNoContorno, contornoDosPontos, cortarInstancias, fecharDepoisDaVista, fechoConvexo, foraDoContorno, levarContornoAoVertice, novoContorno, uContornoSombra, type Contorno } from '../src/sombra_contorno';
 import { Rng } from '../src/sim/rng';
 
 const criarRng = (semente: number): (() => number) => {
@@ -61,6 +61,107 @@ describe('fecho e planos', () => {
       expect(foraDoContorno(c, p, Math.SQRT2 - 0.01)).toBe(true);
       expect(foraDoContorno(c, p, Math.SQRT2 + 0.01)).toBe(false);
     }
+  });
+});
+
+describe('depois da vista, no sentido da luz', () => {
+  const YB = -2, YA = 18, LIDO = 0.2, FOLGA = 1;
+  /** Uma câmera que olha para baixo, o contorno do que ela lê entre YB e YA e um sorteio de pontos lidos. */
+  function caso(r: () => number, perspectiva: boolean) {
+    const [ex, ey, d] = luz(r), centro = new THREE.Vector3((r() - 0.5) * 3000, 0, (r() - 0.5) * 3000);
+    const cam = perspectiva ? new THREE.PerspectiveCamera(40, 0.5, 0.1, 400) : new THREE.OrthographicCamera(-7, 7, 14, -14, 0.1, 400);
+    const giro = r() * 6.28, desce = 0.7 + r() * 0.5, longe = perspectiva ? 40 : 120;
+    cam.position.set(Math.cos(giro) * Math.cos(desce), Math.sin(desce), Math.sin(giro) * Math.cos(desce)).multiplyScalar(longe).add(centro);
+    cam.lookAt(centro);
+    cam.updateMatrixWorld();
+    const vista = new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
+    /** O ponto da tela (sx, sy) na altura y. */
+    const naTela = (sx: number, sy: number, y: number): THREE.Vector3 => {
+      const a = new THREE.Vector3(sx, sy, -1).unproject(cam), b = new THREE.Vector3(sx, sy, 1).unproject(cam);
+      return a.lerp(b, (a.y - y) / (a.y - b.y));
+    };
+    const cantos = [YB, YA].flatMap((y) => [[-1, -1], [1, -1], [1, 1], [-1, 1]].flatMap(([x, z]) => naTela(x, z, y).toArray()));
+    const c = novoContorno();
+    expect(contornoDosPontos(cantos, 8, ex, ey, LIDO, LIDO, FOLGA, c)).toBe(true);
+    const so = { planos: c.planos.slice(), margens: c.margens.slice() };
+    fecharDepoisDaVista(c, vista.planes.slice(0, 4), YB, d, ex, ey, LIDO, LIDO, FOLGA);
+    return { ex, ey, d, c, so, cantos, vista, lido: () => naTela(r() * 2 - 1, r() * 2 - 1, YB + r() * (YA - YB)) };
+  }
+
+  it('quem faz sombra num ponto lido, com a margem do filtro, nunca sai: na ortográfica e na câmera próxima', () => {
+    const r = criarRng(77);
+    for (let k = 0; k < 60; k++) {
+      const { ex, ey, d, c, cantos, lido } = caso(r, k % 2 === 1);
+      expect(cabeNoContorno(c, cantos, 8)).toBe(true);
+      for (let i = 0; i < 100; i++) {
+        const q = lido().addScaledVector(ex, r() < 0.5 ? LIDO : -LIDO).addScaledVector(ey, r() < 0.5 ? LIDO : -LIDO).addScaledVector(d, -r() * 60);
+        expect(foraDoContorno(c, q, 0)).toBe(false);
+      }
+    }
+  });
+
+  it('sai quem o contorno deixava e cuja sombra cai para longe da tela; quem sai a mais nunca sombreia ponto lido', () => {
+    const r = criarRng(5), p = new THREE.Vector3(), q = new THREE.Vector3();
+    let deixava = 0, saiu = 0;
+    for (let k = 0; k < 60; k++) {
+      const { d, c, so, cantos, vista } = caso(r, k % 2 === 1), n = nuvem(r, 200, 70);
+      for (let i = 0; i < 200; i++) {
+        p.set(n[i * 3] + cantos[0], YB + Math.abs(n[i * 3 + 1]) / 4, n[i * 3 + 2] + cantos[2]);
+        if (foraDoContorno(so, p, 0)) continue;
+        deixava++;
+        if (!foraDoContorno(c, p, 0)) continue;
+        saiu++;
+        for (let t = 0; t < 60; t++) {
+          q.copy(p).addScaledVector(d, t);
+          expect(q.y >= YB && vista.planes.slice(0, 4).every((l) => l.distanceToPoint(q) >= 0)).toBe(false);
+        }
+      }
+    }
+    expect(saiu).toBeGreaterThan(deixava * 0.2);
+  });
+
+  it('a vista que anda além da folga de um lado dela não cabe mais, e o contorno refeito esquece os lados de antes', () => {
+    const r = criarRng(31), { c, so, cantos, ex, ey, vista, d } = caso(r, false);
+    const lado = vista.planes.slice(0, 4).find((l) => l.normal.dot(d) < -0.05)!;
+    const anda = (u: number): number[] => cantos.map((x, i) => x - lado.normal.getComponent(i % 3) * u);
+    // Só os lados da vista: o contorno pediria redesenho antes, conforme o rumo.
+    const daVista = { planos: c.planos.slice(24), margens: c.margens.slice(6) };
+    const cabe = (v: number[]): boolean => {
+      for (let i = 0; i < 5; i++) for (let k = 0; k < 24; k += 3) {
+        if (daVista.planos[i * 4] * v[k] + daVista.planos[i * 4 + 1] * v[k + 1] + daVista.planos[i * 4 + 2] * v[k + 2] + daVista.planos[i * 4 + 3] < daVista.margens[i]) return false;
+      }
+      return true;
+    };
+    expect([cabe(anda(0.9 * FOLGA)), cabe(anda(1.1 * FOLGA)), cabeNoContorno(c, anda(1.1 * FOLGA), 8)]).toEqual([true, false, false]);
+    contornoDosPontos(cantos, 8, ex, ey, LIDO, LIDO, FOLGA, c);
+    expect(c.planos).toEqual(so.planos);
+  });
+
+  it('corta logo além da margem do filtro e da folga: no lado por onde a luz sai e abaixo do chão visto, se ele é conhecido', () => {
+    const d = new THREE.Vector3(0.6, -0.8, 0), ex = new THREE.Vector3(0.8, 0.6, 0), ey = new THREE.Vector3(0, 0, 1);
+    // A vista vai de x = −10 a x = 10; a luz sai pelo lado de 10.
+    const vista = [new THREE.Plane(new THREE.Vector3(-1, 0, 0), 10), new THREE.Plane(new THREE.Vector3(1, 0, 0), 10)];
+    const fora = (yBaixo: number, x: number, y: number): boolean => {
+      const c = novoContorno();
+      fecharDepoisDaVista(c, vista, yBaixo, d, ex, ey, 0.5, 0.2, 2);
+      return foraDoContorno(c, new THREE.Vector3(x, y, 0), 0);
+    };
+    // Lado: 10 + 0,8 · 0,5 + 2. Chão: −3 − 0,6 · 0,5 − 4.
+    expect([fora(-3, 12.39, 0), fora(-3, 12.41, 0), fora(-3, -500, 0)]).toEqual([false, true, false]);
+    expect([fora(-3, 0, -7.29), fora(-3, 0, -7.31), fora(Number.NaN, 0, -500)]).toEqual([false, true, false]);
+  });
+
+  it('o lado da vista sozinho já pede redesenho à vista que passa da folga dele, e corta a instância além', () => {
+    const d = new THREE.Vector3(0.6, -0.8, 0), ex = new THREE.Vector3(0.8, 0.6, 0), ey = new THREE.Vector3(0, 0, 1), c = novoContorno();
+    // Sem os lados paralelos à luz: só os da vista decidem.
+    fecharDepoisDaVista(c, [new THREE.Plane(new THREE.Vector3(-1, 0, 0), 10)], Number.NaN, d, ex, ey, 0.5, 0.2, 2);
+    expect([cabeNoContorno(c, [11.9, 0, 0], 1), cabeNoContorno(c, [12.1, 0, 0], 1)]).toEqual([true, false]);
+    const m = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 32, 32), new THREE.MeshBasicMaterial(), 40);
+    m.geometry.computeBoundingSphere();
+    for (let i = 0; i < 40; i++) m.setMatrixAt(i, new THREE.Matrix4().makeTranslation(i, 0, 0));
+    m.updateMatrixWorld();
+    // 12,4 do corte + 1 do raio + 1 de folga da instância: ficam as de 0 a 14.
+    expect(cortarInstancias(m, m.geometry, c)!.n).toBe(15);
   });
 });
 

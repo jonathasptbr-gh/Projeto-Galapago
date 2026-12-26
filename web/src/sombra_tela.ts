@@ -6,7 +6,7 @@ import { novoTipo, percorrerTipo } from './percurso_cena';
 import { GradeDoChao, alturaDaMalha, comecarAlturas, quedaDaCaixa } from './sombra_altura';
 import { podeFazerSombra } from './sombra_chao';
 import {
-  type Contorno, FOLGA_CONTORNO_U, QUADROS_DO_SOL, cabeNoContorno, contornoDosPontos, cortarInstancias, foraDoContorno, levarContornoAoVertice, novoContorno,
+  type Contorno, FOLGA_CONTORNO_U, LADOS, QUADROS_DO_SOL, cabeNoContorno, contornoDosPontos, cortarInstancias, fecharDepoisDaVista, foraDoContorno, levarContornoAoVertice, novoContorno,
 } from './sombra_contorno';
 import { tirarFolhaCaida } from './folha_caida';
 import { encaixarSombraNoTexel } from './sombra_encaixe';
@@ -158,10 +158,12 @@ export const ultimoCorteSombra = { yChao: Number.NaN, desligados: 0, pelaTesoura
  * AC6b (conferência do mapa guardado, `sombra_conferencia`): a pose do
  * redesenho (luz e alvo, antes do encaixe) e a região do mapa que ele
  * desenhou (`[x0, y0, x1, y1]`, texels), ou `null` sem cache válido. Com o
- * contorno (DS19), só vale o texel (u, v) com `a·u + b·v + c ≥ 0` em cada trio dele.
+ * contorno (DS19), só vale o texel (u, v) com `a·u + b·v + c ≥ 0` em cada trio dele,
+ * e nele pode faltar quem está depois da vista: a profundidade p com
+ * `a·u + b·v + c·p + d < 0` nalgum quarteto de `depois`.
  */
 export const sombraGuardada = {
-  estado: (): { luz: THREE.Vector3; alvo: THREE.Vector3; regiao: [number, number, number, number]; contorno: number[] | null } | null => null,
+  estado: (): { luz: THREE.Vector3; alvo: THREE.Vector3; regiao: [number, number, number, number]; contorno: number[] | null; depois: number[] } | null => null,
 };
 
 const _xs: number[] = [];
@@ -1073,11 +1075,15 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
 
   /**
    * DS19 (`OTIM.contornoSombra`): o contorno do que a vista lê, com `folga` u a
-   * mais, dos vértices e da base da luz que o `tesouraDaVista` acabou de usar.
+   * mais, dos vértices e da base da luz que o `tesouraDaVista` acabou de usar,
+   * fechado pelos lados da vista que a luz atravessa para fora.
    */
   const contornoDaVista = (sol: THREE.DirectionalLight, folga: number, saida: Contorno): Contorno | null => {
     const alvo = sol.shadow.map!, p = sol.shadow.camera.projectionMatrix.elements, bias = folgaDoBias(sol), t = 2 * folgaDoFiltro(sol);
-    return contornoDosPontos(_vertsTes, _vertsTes.length / 3, _ex, _ey, bias + t / Math.abs(p[0] * alvo.width), bias + t / Math.abs(p[5] * alvo.height), folga, saida) ? saida : null;
+    const lidoX = bias + t / Math.abs(p[0] * alvo.width), lidoY = bias + t / Math.abs(p[5] * alvo.height);
+    if (!contornoDosPontos(_vertsTes, _vertsTes.length / 3, _ex, _ey, lidoX, lidoY, folga, saida)) return null;
+    fecharDepoisDaVista(saida, _frustum.planes.slice(0, 4), corte.yChao, _dir, _ex, _ey, lidoX, lidoY, folga);
+    return saida;
   };
   const _contornoDoQuadro = novoContorno();
 
@@ -1145,19 +1151,24 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
     const regiao: [number, number, number, number] = cache.mundo
       ? [cache.regiao[0], cache.regiao[1], cache.regiao[2], cache.regiao[3]]
       : t !== null ? [t[0], t[1], t[0] + t[2], t[1] + t[3]] : [0, 0, alvo.width, alvo.height];
-    return { luz: cache.posLuz.clone(), alvo: cache.posAlvo.clone(), regiao, contorno: contornoEmTexels(alvo) };
+    return { luz: cache.posLuz.clone(), alvo: cache.posAlvo.clone(), regiao, ...contornoEmTexels(alvo) };
   };
-  /** O contorno do mapa guardado em texels dele: `a·u + b·v + c`, por lado. */
-  const contornoEmTexels = (alvo: THREE.RenderTarget): number[] | null => {
-    if (!cache.mundo || cache.contorno === null) return null;
+  /** O contorno do mapa guardado em texels dele: `a·u + b·v + c` por lado e, por lado da vista, também a profundidade. */
+  const contornoEmTexels = (alvo: THREE.RenderTarget): { contorno: number[] | null; depois: number[] } => {
+    if (!cache.mundo || cache.contorno === null) return { contorno: null, depois: [] };
     baseDoMapaGuardado();
-    const p = cache.luz!.shadow.camera.projectionMatrix.elements, r: number[] = [];
+    const p = cache.luz!.shadow.camera.projectionMatrix.elements, contorno: number[] = [], depois: number[] = [];
     for (let i = 0; i < cache.contorno.planos.length; i += 4) {
       _q.fromArray(cache.contorno.planos, i);
       const x = _q.dot(_ex) / p[0], y = _q.dot(_ey) / p[5];
-      r.push((2 * x) / alvo.width, (2 * y) / alvo.height, _q.dot(_pLuz) + cache.contorno.planos[i + 3] - x * (1 + p[12]) - y * (1 + p[13]));
+      const u = (2 * x) / alvo.width, v = (2 * y) / alvo.height, d = _q.dot(_pLuz) + cache.contorno.planos[i + 3] - x * (1 + p[12]) - y * (1 + p[13]);
+      if (i < LADOS * 4) contorno.push(u, v, d);
+      else {
+        const z = _q.dot(_ez) / p[10];
+        depois.push(u, v, 2 * z, d - z * (1 + p[14]));
+      }
     }
-    return r;
+    return { contorno, depois };
   };
   const conf = {
     dinamicos: _dinamicos,
