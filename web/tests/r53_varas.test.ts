@@ -82,9 +82,9 @@ describe('R53 — as três moitas de vara', () => {
       for (const a of ancoras) {
         const g = m.frondes.findIndex((c) => c.every((x, e) => x === a[3 + e]));
         expect(g, nome).toBeGreaterThanOrEqual(0);
-        // O fruto fica junto da vara do grupo que ele leva, e longe das outras.
+        // O fruto fica junto da vara do grupo que ele leva (na framboesa, duas varas se tocam).
         const perto = varas(m).map((v) => Math.min(...v.pontos.map((p) => dist(p, a))));
-        expect(perto[g], nome).toBeLessThan(0.25);
+        expect(perto[g], nome).toBeLessThan(0.1);
       }
     }
   });
@@ -115,6 +115,13 @@ describe('R53 — as três moitas de vara', () => {
         for (let k = 0; k < antes.length; k += 5) expect(Math.abs(dist(depois[k], f.depois) - dist(antes[k], f.antes)), nome).toBeLessThan(3e-3);
       }
     }
+  });
+
+  it('a vara de centro mais alto inclina mais, até a ponta andar o que o vento pede', () => {
+    const tomba = fruto.funcao('tombarHaste');
+    // O ponto a 1 u do pé: a corda dá o ângulo.
+    const angulo = (y: number): number => 2 * Math.asin(Math.hypot(...(tomba([0, 1, 0], y, [0.29, 0], 1.45, 1.45) as unknown as V3)) / 2);
+    for (const [y, fator] of [[0, 0.6], [0.725, 0.8], [1.45, 1], [3, 1]]) expect(angulo(y)).toBeCloseTo(0.2 * fator, 3);
   });
 
   it('o fruto das outras moitas não se mexe na passagem do animal', () => {
@@ -198,6 +205,7 @@ describe('R53 — as três moitas de vara', () => {
   it('a vara do fruto e a passada do animal chegam ao desenho, também com o recorte da vista', () => {
     const passagem = criarUniformesPassagem(), sh = compilar(criarMaterialFruto(SEM_VENTO, passagem));
     for (const u of ['uPassagem', 'uPassagemCaixa', 'uPassagemGrupos'] as const) expect(sh.uniforms[u]).toBe(passagem[u]);
+    expect(sh.vertexShader).toContain('frutoDaPlanta(frutoMundo, (modelMatrix * vec4(aBase.xyz, 1.0)).xyz, aBase.w, aHaste)');
     const { chave, ancoras } = MOITAS[0], pts: number[] = [];
     pontosDoFruto({ especie: chave, ancoras, x: 1, y: 2, z: 3, giro: 0.4, escala: [1, 1, 1], planta: 'arbusto' }, () => 0, null, pts);
     const buf = novosBuffersFruto(pts.length / PASSO_FRUTO);
@@ -210,7 +218,7 @@ describe('R53 — as três moitas de vara', () => {
     pontosDoFruto({ especie: chave, ancoras, x: -60, y: 2, z: 3, giro: 1.7, escala: [1, 1, 1], planta: 'arbusto' }, () => 0, null, longe);
     const [camada] = criarCamadasFruto(Float32Array.from([...longe, ...pts]), new THREE.MeshLambertMaterial(), null);
     (camada as unknown as { atualizar(f: number): void }).atualizar(fracao);
-    const chunk = new THREE.Group(), cam = new THREE.OrthographicCamera(-8, 8, 8, -8, 0.1, 100), a = camada.malha.geometry.getAttribute('aHaste');
+    const chunk = new THREE.Group(), cam = new THREE.OrthographicCamera(-8, 8, 8, -8, 0.1, 100), a = camada.malha.geometry.getAttribute('aHaste') as THREE.InstancedBufferAttribute;
     const primeira = (k: number): number[] => [a.getX(k), a.getY(k), a.getZ(k)];
     expect(camada.visiveis).toBe(2 * n);
     for (let k = 0; k < n; k++) expect(primeira(n + k)).toEqual([...buf.hastes.subarray(k * 3, k * 3 + 3)]);
@@ -220,7 +228,9 @@ describe('R53 — as três moitas de vara', () => {
     cam.up.set(0, 0, -1);
     cam.lookAt(1, 0, 3);
     cam.updateMatrixWorld();
+    const enviada = a.version;
     recortarFrutos(chunk, cam);
+    expect(a.version).toBeGreaterThan(enviada);
     expect(camada.malha.count).toBe(n);
     for (let k = 0; k < n; k++) expect(primeira(k)).toEqual([...buf.hastes.subarray(k * 3, k * 3 + 3)]);
   });

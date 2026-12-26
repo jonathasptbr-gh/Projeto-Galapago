@@ -229,7 +229,7 @@ Por cima do sub-bosque comum entra uma **camada a mais**, só com plantas que j�
 
 **Conferir:** TELEPORTE › LUGARES › **MATA**. `fl1_chao_mata.test.ts` prova que o 1× é idêntico ao chão sem a camada; `fl1c_moita_mata.test.ts`, as touceiras.
 
-**Samambaia e folha larga em grupos rígidos:** a malha traz o grupo de cada triângulo e o pivô (`aFronde`), e a [passagem](clima.md#passagem-na-vegetação) gira o grupo inteiro. Malha sem grupos leva zeros e dobra vértice a vértice.
+**Samambaia, folha larga, taboa e moita de vara em grupos rígidos:** a malha traz o grupo de cada triângulo e o pivô (`aFronde`), e a [passagem](clima.md#passagem-na-vegetação) gira o grupo inteiro. Malha sem grupos leva zeros e dobra vértice a vértice.
 
 **Nervura da folha larga** ([`nervura_view.ts`](../../web/src/nervura_view.ts)): desenho por pixel sobre a malha, sem textura. **Casca da bétula** ([`casca_betula.ts`](../../web/src/casca_betula.ts)): idem, reconhecida pela cor clara do vértice; no outono a copa dela só amarela (`folhagens`).
 

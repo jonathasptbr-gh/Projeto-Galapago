@@ -60,8 +60,8 @@ export const FRONDE_AMOSTRAS: readonly number[] = [0.6, 1.6];
 /**
  * A taboa (R60) e as moitas de vara (R53): o giro máximo (rad; a ponta anda ~0,5 u, perto do junco) e a
  * distância (u) do animal ao ponto abaixo da qual o empurrão cai até 0. As
- * hastes são quase a prumo e leem a passada no mesmo lugar: sem isso, o animal
- * que cruza o pé as joga de um lado para o outro num quadro.
+ * hastes da taboa são quase a prumo e leem a passada no mesmo lugar: sem isso, o animal
+ * que cruza o pé as joga de um lado para o outro num quadro (na moita, o que cruza a vara).
  */
 export const HASTE_GIRO = 0.4;
 export const HASTE_MACIO = 0.3;
