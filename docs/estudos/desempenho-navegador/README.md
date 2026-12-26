@@ -15,7 +15,7 @@ O que os criadores do Chrome, do V8, do three e da GPU recomendam, cruzado com o
 1. O jogo já faz quase tudo que os manuais pedem para a GPU; ali sobra pouco sem mexer na imagem.
 2. O que falta está na CPU e na memória: cerca de 600 KB de lixo por quadro, a maior parte mesmo com ela parada.
 3. A coleta grande não vem só de objetos pequenos: conta também cada bloco de números (malha, matriz) que nasce e morre na troca de janela.
-4. O three tem um laço caro que o jogo aciona a cada troca, e o conserto cabe em poucas linhas.
+4. O three tinha um laço caro que o jogo aciona a cada troca; o [remendo](../../guias/render.md#trabalho-que-o-quadro-não-faz) dele está no jogo.
 5. O Chrome do Android segura a página em 60 quadros numa tela de 120: 100 é folga, não quadro na tela, enquanto o desenho morar na thread principal.
 
 ## O que aprendemos
@@ -91,15 +91,6 @@ Tudo do [guia da Qualcomm][qcom], salvo indicação.
 ## As propostas, da melhor à pior
 
 Nenhuma muda o que se vê de propósito. O esforço: pequeno (uma sessão curta), médio (um lote), grande (mais de um).
-
-### 1. Consertar o laço do three no descarte
-
-- **Ganho:** engasgo e CPU na troca de janela.
-- **Evidência:** cada malha de instâncias descartada percorre todas as geometrias vivas, cerca de 2 mil (`releaseStatesOfObject`, em `WebGLBindingStates.js:586` do three 0.187).
-- **Teste no contêiner**, com um índice de quem usa o quê: de 361 para 23 ms em 17 trocas, e de 91 para 2,3 MB de lixo em 20. São ~45 dos ~640 KB por quadro.
-- **Esforço:** pequeno. **Risco à imagem:** nenhum esperado; o remendo tem de ser refeito quando o three subir de versão.
-- **Provar:** teste que desenha, descarta e confere que nenhum VAO sobra nem some; a mesma corrida, antes e depois.
-- **Arquivos:** `web/pnpm-workspace.yaml`, `web/patches/` (novo, por `pnpm patch`).
 
 ### 2. Reusar os blocos grandes na troca de janela
 
