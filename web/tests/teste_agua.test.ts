@@ -164,6 +164,7 @@ describe('a leitura', () => {
     expect(resposta(agua('lago', 0, 9, 0), agua('vagalumes', 0, 4, 0))[0]).toContain('não confirmam nem negam');
     expect(resposta(agua('lago', 0, 9, 0))[0]).toContain('ficaram sem medida');
     expect(resposta(agua('lago', 0, 9, 0), agua('vagalumes', 0, 0, 0))[0]).toContain('discordam');
+    expect(resposta(agua('lago', 0, 0, 0), agua('vagalumes', 0, 9, 0))[0]).toContain('discordam');
     expect(resposta(agua('vagalumes', 0, 9, 0))[0]).toContain('não foi medido');
   });
 

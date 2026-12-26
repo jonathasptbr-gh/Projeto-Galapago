@@ -130,7 +130,7 @@ export function leituraDoTesteDaAgua(gpu: readonly GpuDoLugar[], rotulo: (estaca
       ...semProntos.map((e) => `⚠ o programa não ficou pronto a tempo em ${onde}, medida descartada: ${nomeDaEtapa(e.id)}`),
       ...(g.erros ?? []).filter((x) => !semProntos.some((e) => x.startsWith(`${e.rotulo}: programa`))).map((x) => `⚠ ${onde}: ${x}`),
       ...(g.relogio_cheio === false ? [`⚠ a GPU não ficou no relógio cheio em ${onde}: os ms saem maiores do que são`] : []),
-      ...(medidasQueValem(g).size && relogioDo(g) === null ? [`⚠ faltou o relógio da GPU em ${onde}: um ganho ali não vira resposta`] : []),
+      ...(medidasQueValem(g).size && relogioDo(g) === null ? [`⚠ faltou o relógio da GPU em ${onde}: os ms podem sair maiores do que são`] : []),
     ];
   })];
   return [
