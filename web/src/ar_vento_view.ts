@@ -11,6 +11,7 @@
  * As posições vão relativas ao foco (o objeto fica nele): longe da origem o
  * float32 do vértice não treme.
  */
+import { UNIFORMS_OBJ } from './lc7_ensaio';
 import * as THREE from 'three';
 import { GLSL_ESTILO_CHAO } from './estilo_chao';
 import { GLSL_COR_FOLHA_CHAO, folhasDoChaoAgora } from './folhas_chao_view';
@@ -100,7 +101,7 @@ export class ArVentoView {
     geo.setIndex(indices);
     this.malhaVeus = new THREE.Mesh(geo, new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, side: THREE.DoubleSide,
-      uniforms: { uMeiaTela: { value: new THREE.Vector2(1, 1) }, uLuz: { value: new THREE.Color(1, 1, 1) } },
+      uniforms: { ...UNIFORMS_OBJ, uMeiaTela: { value: new THREE.Vector2(1, 1) }, uLuz: { value: new THREE.Color(1, 1, 1) } },
       vertexShader: `
         attribute vec3 outro;
         attribute vec4 fita;
@@ -123,6 +124,7 @@ export class ArVentoView {
         }`,
       fragmentShader: `
         uniform vec3 uLuz;
+        uniform float uObjNoite;
         varying vec4 vFita;
         varying float vLado;
         ${GLSL_CORPO_DA_NEVOA}
@@ -130,7 +132,7 @@ export class ArVentoView {
           float a = vFita.y * corpoDaNevoa(vFita, vLado);
           if (a < 0.004) discard;
           // Branco do ar: só a força da luz (à noite apaga), não a cor dela.
-          float luz = clamp(dot(uLuz, vec3(0.299, 0.587, 0.114)) * 1.25, 0.3, 1.0);
+          float luz = clamp(dot(uLuz, vec3(0.299, 0.587, 0.114)) * 1.25, 0.3 * (1.0 - uObjNoite), 1.0);
           gl_FragColor = vec4(vec3(0.95, 0.97, 1.0) * luz, a);
           #include <colorspace_fragment>
         }`,

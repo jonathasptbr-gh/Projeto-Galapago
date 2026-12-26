@@ -3,6 +3,7 @@ import type { EstiloAtmosfera, EstiloPos } from './estilo';
 import { glslRuido } from './glsl_comum';
 import type { NuvensUniforms } from './nuvens';
 import type { FundoAgua } from './agua_relevo_view';
+import { LC7, LUZ_OBJ } from './lc7_ensaio';
 import { ligarSombraSoDaTela } from './sombra_tela';
 import { desenharComOrigemFlutuante } from './origem_render';
 import type { CronometroGpu } from './cronometro_gpu';
@@ -179,6 +180,7 @@ const FRAG_MEIO = `
   }
 `;
 
+const AZUL_DA_NOITE = new THREE.Color('#2f5288');
 export class Pipeline {
   readonly renderer: THREE.WebGLRenderer;
   /** AC8: prepara a lista da cena para a ordem dos opacos (`ordem_opacos.ts`; lê a chave a cada quadro). */
@@ -566,12 +568,14 @@ ${GLSL_NITIDEZ}
     });
     target.texture.minFilter = THREE.LinearFilter;
     target.texture.magFilter = THREE.LinearFilter;
+    if (LC7.srgb) target.texture.colorSpace = THREE.SRGBColorSpace;
     target.texture.generateMipmaps = false;
     return target;
   }
 
   private makeFundo(w: number, h: number): THREE.FramebufferTexture {
     const t = new THREE.FramebufferTexture(w, h);
+    if (LC7.srgb) t.colorSpace = THREE.SRGBColorSpace;
     t.minFilter = THREE.LinearFilter;
     t.magFilter = THREE.LinearFilter;
     return t;
@@ -607,6 +611,7 @@ ${GLSL_NITIDEZ}
 
   private makeMeio(w: number, h: number): THREE.WebGLRenderTarget {
     const t = new THREE.WebGLRenderTarget(w, h, { depthBuffer: false, stencilBuffer: false });
+    if (LC7.srgb) t.texture.colorSpace = THREE.SRGBColorSpace;
     t.texture.minFilter = THREE.LinearFilter;
     t.texture.magFilter = THREE.LinearFilter;
     t.texture.generateMipmaps = false;
@@ -727,6 +732,10 @@ ${GLSL_NITIDEZ}
     u.uAspecto.value = aspecto;
     u.uSaturacao.value = p.saturacao + (p.saturacaoNublado - p.saturacao) * q.fechado;
     u.uForcaSombra.value = p.forcaSombra + (p.forcaSombraNublado - p.forcaSombra) * q.fechado;
+    const azul = (LC7.opcao?.azul ?? 0) * LUZ_OBJ.noite;
+    (u.uTintaSombra.value as THREE.Color).set(p.tintaSombra).lerp(AZUL_DA_NOITE, azul);
+    u.uSaturacao.value += (0.95 - u.uSaturacao.value) * azul;
+    u.uForcaSombra.value += (0.6 - u.uForcaSombra.value) * azul;
 
     const a = this.atmosfera;
     if (!a) return;

@@ -7,6 +7,7 @@ import { clamp01, passoLcg, smoothstep, sorteio } from './sim/rng';
 import type { NuvensUniforms } from './nuvens';
 import type { EstiloCeu, EstiloLuz } from './estilo';
 import { DISTANCIA_LONGE } from './controls';
+import { LC7, LUZ_OBJ } from './lc7_ensaio';
 import { alivioNevoa, empurraCenaComClima } from './nevoa_perto';
 import { CAMADA_SO_SOMBRA } from './mancha_contato_view';
 
@@ -434,6 +435,11 @@ export class Ceu {
     this.corZenite.lerp(pal.zeniteCrepusculo, crepusculo);
     this.corHorizonte.copy(pal.horizonteNoite).lerp(pal.horizonteDia, claro);
     this.corHorizonte.lerp(pal.horizonteCrepusculo, crepusculo);
+    if (LC7.opcao) {
+      const k = 1 + LC7.opcao.ceuNoLuar * (1 - claro) * estado.iluminacaoLua * smoothstep(0, 20, estado.elevacaoLua) * (1 - nuvens);
+      this.corZenite.multiplyScalar(k);
+      this.corHorizonte.multiplyScalar(k);
+    }
     if (this.clarao > 0.001) {
       this.corZenite.lerp(this.corAux.set('#c7d8ff'), this.clarao * 0.5);
       this.corHorizonte.lerp(this.corAux.set('#dce6ff'), this.clarao * 0.6);
@@ -476,7 +482,9 @@ export class Ceu {
     // Nuvem come a luz do sol (e mais ainda a da lua, que é fraca).
     const intensidadeSol = pal.intensidadeSol * forcaSol * (1 - 0.7 * nuvens);
     // A lua só ilumina ACIMA do horizonte: cheia abaixo dele é noite escura.
-    const forcaLua = pal.luaMin + (pal.luaMax - pal.luaMin) * Math.pow(estado.iluminacaoLua, 1.5);
+    const op = LC7.opcao;
+    const luaMin = op?.luaMin ?? pal.luaMin, luaMax = op?.luaMax ?? pal.luaMax;
+    const forcaLua = luaMin + (luaMax - luaMin) * Math.pow(estado.iluminacaoLua, op?.expoente ?? 1.5);
     const intensidadeLua = forcaLua * (1 - claro) * smoothstep(0, 4, estado.elevacaoLua) * (1 - 0.85 * nuvens);
     const pesoLua = intensidadeLua / Math.max(1e-5, intensidadeSol + intensidadeLua);
 
@@ -507,7 +515,7 @@ export class Ceu {
     this.forcaSombraTroca = sombraNaTrocaDeLuminar((this.dirLuminar.angleTo(this.dirDominante) * 180) / Math.PI);
 
     this.corSol.copy(pal.corSolNascer).lerp(pal.corSol, smoothstep(2, 18, estado.elevacaoSol));
-    this.corLuz.copy(this.corSol).lerp(pal.corLua, pesoLua * 0.85);
+    this.corLuz.copy(this.corSol).lerp(pal.corLua, pesoLua * (op ? 1 : 0.85));
     const intensidade = Math.max(intensidadeSol, intensidadeLua);
     // Sem luminar no céu, a cor da luz é a da noite (senão o quente de
     // `corSol`, calculado pela elevação, tinge de laranja a madrugada).
@@ -529,7 +537,7 @@ export class Ceu {
     this.elevacaoSolAgora = estado.elevacaoSol;
     this.tardeAgora = estado.hora > (estado.nascer + estado.porDoSol) / 2;
     this.forcaFeixes = this.forcaSolVisivel * ceuAberto;
-    this.forcaFeixesLua = Math.min(1, intensidadeLua / Math.max(0.001, pal.luaMax)) * pesoLua * ceuAberto;
+    this.forcaFeixesLua = Math.min(1, intensidadeLua / Math.max(0.001, luaMax)) * pesoLua * ceuAberto;
     // A4: sem piso noturno nem clarão de relâmpago na trilha. O horizonte e o
     // céu fechado apagam o brilho, mesmo que a iluminação ambiente continue.
     this.luminaresAgua.forcaSol = this.forcaFeixes * smoothstep(0, 3, estado.elevacaoSol);
@@ -566,10 +574,14 @@ export class Ceu {
       .lerp(this.corHorizonte, crepusculo * 0.55);
     this.hemi.groundColor.copy(pal.hemiChaoNoite).lerp(chaoDia, claro);
     // Noite nublada é mais escura que noite limpa (o piso cai com a nuvem).
-    const pisoNoite = pal.luzMinimaNoite * (1 - 0.35 * nuvens);
+    const pisoNoite = (op?.piso ?? pal.luzMinimaNoite) * (1 - 0.35 * nuvens);
     this.hemi.intensity =
       Math.max(pisoNoite, pal.hemiDia * claro * (1 - 0.15 * nuvens)) + this.clarao * 2.6;
 
+    if (op) {
+      this.hemi.color.lerp(this.corAux.set('#46557a'), (1 - claro) * (1 - crepusculo * 0.55));
+      this.hemi.groundColor.lerp(this.corAux.set('#1c2230'), 1 - claro);
+    }
     // As mesmas três luzes do material do chão: o luminar, a hemisférica e a envolvente, sobre π.
     const alto = this.dirLuminar.y;
     this.luzNoChao
@@ -577,6 +589,11 @@ export class Ceu {
       .add(this.corAux.copy(this.hemi.color).multiplyScalar(this.hemi.intensity))
       .add(this.corAux.copy(this.envolve.groundColor).lerp(this.envolve.color, 0.5 * alto + 0.5).multiplyScalar(this.envolve.intensity))
       .multiplyScalar(1 / Math.PI);
+    LUZ_OBJ.noite = 1 - claro;
+    LUZ_OBJ.sol = this.sol;
+    LUZ_OBJ.direta.copy(this.sol.color).multiplyScalar((this.sol.intensity * Math.max(0, alto)) / Math.PI);
+    LUZ_OBJ.ceu.copy(this.luzNoChao).sub(LUZ_OBJ.direta);
+    if (LC7.corrigir) this.luzCena.lerp(this.luzNoChao, 1 - claro);
 
     this.luzGotas
       .copy(this.hemi.color)

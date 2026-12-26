@@ -1,3 +1,4 @@
+import { comLuzDoObjeto, comSombraDoObjeto } from './lc7_ensaio';
 import { A_MAIS_MAX, VISTA_LARGA, tetoNaVista } from './sim/vista_larga';
 import * as THREE from 'three';
 import type { JogadorMicro } from './sim/microfauna';
@@ -387,8 +388,8 @@ function comBrilho(mat: THREE.MeshLambertMaterial): void {
       .replace('#include <common>', '#include <common>\nattribute float brilho;\nvarying float vBrilho;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvBrilho = brilho;');
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying float vBrilho;')
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vBrilho;');
+      .replace('#include <common>', '#include <common>\nvarying float vBrilho;\nuniform float uObjNoite;\nuniform vec3 uObjCeu;\nuniform vec3 uObjDireta;')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vBrilho * mix(vec3(1.0), uObjCeu + uObjDireta, uObjNoite);');
   };
   mat.customProgramCacheKey = () => 'cenario-brilho';
 }
@@ -598,6 +599,8 @@ export function criarCenarioVivoView(scene: THREE.Scene, semente: number, vento?
   const matLuzes = new THREE.PointsMaterial({
     map: disco, size: VN.px, vertexColors: true, sizeAttenuation: false, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false,
   });
+  comLuzDoObjeto(pontos.obj.material as THREE.PointsMaterial);
+  for (const im of [formas, asas, rasteira]) comSombraDoObjeto(im.material as THREE.MeshLambertMaterial);
   const luzes = novosPontos(MAX, 'cenario-vagalumes', matLuzes);
   scene.add(formas, asas, rasteira, pontos.obj, luzes.obj);
 

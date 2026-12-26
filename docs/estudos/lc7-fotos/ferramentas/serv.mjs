@@ -1,0 +1,3 @@
+import http from 'node:http'; import { readFile } from 'node:fs/promises'; import { extname, join, normalize } from 'node:path';
+const T={'.html':'text/html','.js':'text/javascript','.css':'text/css','.json':'application/json','.wasm':'application/wasm','.png':'image/png','.svg':'image/svg+xml','.webmanifest':'application/manifest+json'};
+export function servir(raiz){return new Promise(ok=>{const s=http.createServer(async(q,r)=>{let c=normalize(decodeURIComponent(new URL(q.url,'http://x').pathname));if(c==='/')c='/index.html';try{const d=await readFile(join(raiz,c));r.writeHead(200,{'content-type':T[extname(c)]??'application/octet-stream'});r.end(d)}catch{r.writeHead(404);r.end()}});s.listen(0,'127.0.0.1',()=>ok(`http://127.0.0.1:${s.address().port}/`))})}

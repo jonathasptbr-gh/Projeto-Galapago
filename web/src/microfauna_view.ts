@@ -1,3 +1,4 @@
+import { GLSL_OBJ, UNIFORMS_OBJ, comLuzDoObjeto, comSombraDoObjeto } from './lc7_ensaio';
 import { A_MAIS_MAX, VISTA_LARGA, tetoNaVista } from './sim/vista_larga';
 import * as THREE from 'three';
 import {
@@ -828,6 +829,7 @@ export function geometriaDaAgua(): THREE.BufferGeometry {
   return geo;
 }
 
+/* LC7 */
 function criarMalhaAgua(): {
   malha: THREE.InstancedMesh; dados: THREE.InstancedBufferAttribute; nado: THREE.InstancedBufferAttribute; tempo: { value: number };
 } {
@@ -845,7 +847,7 @@ function criarMalhaAgua(): {
     depthTest: true,
     side: THREE.FrontSide,
     fog: true,
-    uniforms: { uLuz: { value: luzDaAgua() }, uTempo: tempo, ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog) },
+    uniforms: { uLuz: { value: luzDaAgua() }, uTempo: tempo, ...UNIFORMS_OBJ, ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog) },
     vertexShader: `
       attribute float aParte;
       attribute float aTom;
@@ -856,8 +858,11 @@ function criarMalhaAgua(): {
       varying vec4 vDado;
       varying float vTom;
       varying float vLuzFace;
+      varying vec3 vObjLuz;
+      ${GLSL_OBJ}
       #include <fog_pars_vertex>
       void main() {
+        vObjLuz = objLuz((modelMatrix * vec4(instanceMatrix[3].xyz, 1.0)).xyz);
         vP = uv * 2.0 - 1.0;
         vDado = aDado;
         vTom = aTom;
@@ -890,6 +895,8 @@ function criarMalhaAgua(): {
       varying vec4 vDado;
       varying float vTom;
       varying float vLuzFace;
+      varying vec3 vObjLuz;
+      uniform float uObjNoite;
       #include <fog_pars_fragment>
       void main() {
         // vDado: tipo (0 peixe, 1 sombra), alfa (já com o entrar/sair), flanco (arranque), fase.
@@ -903,16 +910,16 @@ function criarMalhaAgua(): {
           else if (vTom < 1.5) cor = vec3(0.17, 0.2, 0.14);
           else if (vTom < 2.5) cor = vec3(0.3, 0.3, 0.25);
           else cor = vec3(0.06, 0.065, 0.045);
-          cor *= (0.45 + 0.75 * vLuzFace) * (0.65 + 0.35 * luz);
+          cor *= (0.45 + 0.75 * vLuzFace) * mix(vec3(0.65 + 0.35 * luz), vObjLuz, uObjNoite);
           // O arranque acende o flanco (o brilho prateado que se vê de cima).
           float fl = vTom > 0.5 && vTom < 1.5 ? vDado.z : vTom < 0.5 ? vDado.z * 0.35 : 0.0;
-          cor = mix(cor, vec3(0.85, 0.9, 0.92) * max(0.3, luz), fl * 0.7);
+          cor = mix(cor, vec3(0.85, 0.9, 0.92) * mix(vec3(max(0.3, luz)), vObjLuz, uObjNoite), fl * 0.7);
           alfa = vDado.y * (vTom > 2.5 ? 0.75 : 1.0);
         } else {
           // Sombra no leito: o fuso borrado.
           float d = length(vec2((vP.x - 0.05) / 0.85, vP.y / 0.62));
           alfa = (1.0 - smoothstep(0.35, 1.0, d)) * vDado.y;
-          cor = vec3(0.02, 0.04, 0.04);
+          cor = vec3(0.02, 0.04, 0.04) * vObjLuz;
         }
         if (alfa < 0.01) discard;
         gl_FragColor = vec4(cor, alfa);
@@ -967,8 +974,11 @@ export function criarMicrofaunaView(scene: THREE.Scene, semente: number): Microf
 
   const disco = new THREE.CircleGeometry(0.15, 8);
   disco.rotateX(-Math.PI / 2);
+  comLuzDoObjeto(pontos.material as THREE.PointsMaterial);
   const buracos = new THREE.InstancedMesh(disco, new THREE.MeshBasicMaterial({ color: 0x1a140f }), MAX_BURACOS);
   buracos.name = 'microfauna-buracos';
+  comLuzDoObjeto(buracos.material as THREE.MeshBasicMaterial);
+  comSombraDoObjeto(formas.material as THREE.MeshLambertMaterial);
   buracos.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   buracos.frustumCulled = false;
   buracos.count = 0;

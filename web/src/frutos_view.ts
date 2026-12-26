@@ -21,6 +21,7 @@
  * registro `QUEDAS` e a camada da árvore refaz na hora.
  */
 
+import { UNIFORMS_OBJ } from './lc7_ensaio';
 import * as THREE from 'three';
 import { geometriaPonto, materialPonto, ORDEM_MANCHA } from './mancha_contato_view';
 import { ligarVentoCopa, topoVentoCopa, type WindUniforms } from './world';
@@ -49,7 +50,7 @@ const GLSL_DESTAQUE_FRAGMENTO = `
   {
     float rimD = 1.0 - abs(dot(normalize(normal), normalize(vViewPosition)));
     vec3 claroD = mix(diffuseColor.rgb, vec3(1.0, 0.96, 0.84), 0.5);
-    totalEmissiveRadiance += vDestaque * (diffuseColor.rgb * ${f3(E3C.destaque.brilho)} + claroD * ${f3(E3C.destaque.contorno)} * rimD * rimD);
+    totalEmissiveRadiance += mix(vec3(1.0), uObjCeu + uObjDireta, uObjNoite) * vDestaque * (diffuseColor.rgb * ${f3(E3C.destaque.brilho)} + claroD * ${f3(E3C.destaque.contorno)} * rimD * rimD);
   }`;
 
 /** Passo do calendário em que os frutos são reescritos (fração do ano). */
@@ -121,6 +122,7 @@ export function criarMaterialFruto(wind: WindUniforms, vento: UniformesPassagem)
   const mat = new THREE.MeshLambertMaterial({ color: 0xffffff });
   mat.name = 'fruto';
   mat.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, UNIFORMS_OBJ);
     shader.uniforms.uWindTime = wind.time;
     shader.uniforms.uWindDir = wind.dir;
     shader.uniforms.uWindForce = wind.force;
@@ -155,7 +157,7 @@ export function criarMaterialFruto(wind: WindUniforms, vento: UniformesPassagem)
         }
         #endif`,
       );
-    shader.fragmentShader = 'varying float vDestaque;\n' + shader.fragmentShader.replace(
+    shader.fragmentShader = 'uniform float uObjNoite;\nuniform vec3 uObjCeu;\nuniform vec3 uObjDireta;\nvarying float vDestaque;\n' + shader.fragmentShader.replace(
       '#include <emissivemap_fragment>',
       `#include <emissivemap_fragment>${GLSL_DESTAQUE_FRAGMENTO}`,
     );

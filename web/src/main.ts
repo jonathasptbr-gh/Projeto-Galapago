@@ -236,6 +236,7 @@ import gestosJson from '../../dados/gestos.json';
 import ventoJson from '../../dados/vento.json';
 import aguaJson from '../../dados/agua.json';
 import fogoJson from '../../dados/fogo.json';
+import { LC7, LUZ_OBJ } from './lc7_ensaio';
 import calendarioJson from '../../dados/calendario.json';
 import folhagemJson from '../../dados/folhagem.json';
 import climaJson from '../../dados/clima.json';
@@ -5033,6 +5034,13 @@ function iniciarSistemas(copas?: CopaParticula[]): void {
 
   coordenador?.iniciarPrefetch();
   (window as unknown as { __GALAPAGO__: unknown }).__GALAPAGO__ = {
+    lc7: {
+      LC7, LUZ_OBJ, quadro: (n: number) => quadroDoLoop(n), sobrevivencia, habilidades,
+      get ceu() { return ceu; }, get micro() { return microfauna; }, get cena() { return cenarioVivo; }, get perigo() { return perigoView; },
+      get particulas() { return particulas; }, get vento() { return ventoVisivel; }, arVento, respingos: respingosAgua, get copas() { return copasCenario; },
+      altura: (x: number, z: number) => alturaChaoEm({ x, z }), bioma: (x: number, z: number) => mundoMicro.bioma(x, z), por: (x: number, z: number) => porNoPonto(x, z), pronta: () => janelaPronta(),
+      cam: () => rig.camera,
+    },
     pipeline,
     // MA4: quanto a silhueta do lobo está acesa (0..1).
     silhueta: () => silhueta?.acesa ?? 0,
