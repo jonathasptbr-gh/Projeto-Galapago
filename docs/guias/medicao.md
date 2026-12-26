@@ -28,10 +28,8 @@ Sempre ligado, em memória reservada de antemão: não aloca por quadro. **GRAVA
 - Também traz as opções de TESTES DA VERSÃO em uso (`configuracao`), histograma, trocas de janela, estado da sombra, `capacidades` do aparelho (nada pede permissão), a versão e os últimos `teste_gpu` e `mapa_testes`.
 
 ### Armadilhas do registro
-
 - **O heap não mostra coleta no celular:** sem isolamento cross-origin, que o GitHub Pages não dá, o Chrome devolve faixas em cache por minutos. Quando `dispositivo.heap` diz `quantizado`, o número da série é só ordem de grandeza.
-- **A coleta grande** vem de `gc_grande`, contada pelos canários (`ligarCanario`); o aviso chega um quadro depois.
-- Ler o heap cria um objeto: por isso só se lê de tempos em tempos e no quadro lento.
+- **A coleta grande** vem de `gc_grande`, contada pelos canários (`ligarCanario`); o aviso chega um quadro depois. Ler o heap cria um objeto: por isso só se lê de tempos em tempos e no quadro lento.
 
 ## Teste de GPU
 Arquivos: `teste_gpu.ts`, `teste_gpu_jogo.ts`, `flora_sombra_medicao.ts`
@@ -77,9 +75,8 @@ Dados: `mapa_testes.json`
 - **Ler um engasgo**, pela parte que cobre o excesso (o de `t_ms` 0 é o começo do teste: descartar):
   - `antes.atraso_ms`: a parada veio antes do quadro, já marcado, e o trabalho dele não a mostra. Foi o Worker (`antes.msg_worker`, ms), a coleta (abaixo), o quadro anterior longo (`trabalho_antes_ms`) ou, sem nada disso, o navegador ou o sistema.
   - `trabalho_ms`: o próprio quadro passou do prazo; as três linhas seguintes dizem onde. Se nada aparece nelas, foi depois do desenho: ver `fases`. `depois_gl_ms` traz isso somado à espera da tela.
-  - `gl_ms`: o driver ou a fila cheia; `longas` diz a chamada.
+  - `gl_ms`: o driver ou a fila cheia; `longas` diz a chamada. Trabalho alto que nem GL nem vão cobrem está espalhado: ver `desenho`.
   - `vao`: entre duas chamadas, uma parada da memória, do sistema ou de código nosso, que pode atravessar fases. Com `de: null`, soma quase tudo antes do desenho: ver `fases`.
-  - Trabalho alto que nem GL nem vão cobrem está espalhado: ver `desenho`.
   - `depois_gl_ms` com `trabalho_ms` e atraso baixos: fora do laço, na GPU, no navegador, no Worker, na coleta ou no sistema.
 - **Coleta de memória:** uma `grandes` em `antes.coletas`, `coletas` ou `coletas_depois` é indício: o aviso atrasa, e o da parada antes do quadro costuma cair em `coletas`. Só os três zerados a afastam.
 - **Erros da conta das grandes:** uma logo depois de outra pode faltar; depois de 10 s com no máximo uma coleta, uma pequena conta como grande. **Coleta pequena:** curta e frequente; só pesa se `corrida.coletas.quadros_com` for raro.
@@ -97,8 +94,13 @@ Arquivos: `vazao_motor.ts`, `sim/vazao.ts`, `sim/carga_cpu.ts`
 - **Ler:** com `depois`, o começo se compara com o possível de antes, e o fim com o de depois. O navegador ainda mostra na tela o que couber, e a espera pela GPU ocupa a CPU: os dois custos estão dentro. `aparelho` traz as cargas para comparar celulares.
 - **Qual número vale:** o real diz quanto o aparelho aguenta; o MAPA DE TESTES acha o que pesa. O possível é prudente no lugar pesado e fica bem abaixo do real no leve. O `relogio` dos trechos não corrige o FPS: sai baixo, e a suspeita, sem prova, é que a carga se mede com a fila já vazia.
 
-### Trocar uma estação
+### Teto da tela
+Arquivos: `teto_tela_view.ts`, `teto_tela_worker.ts`, `sim/teto_tela.ts`
 
+**TETO DA TELA (~30 s)** conta os quadros que o navegador entrega na página e num Worker com `OffscreenCanvas`, sem tocar e com o dedo, com o jogo parado e só um quadradinho se mexendo (`FASES_DO_TETO`). Só vale o tempo com o dedo como a fase pede.
+- A taxa da tela é a comum mais perto do maior ritmo visto. O navegador não diz se a economia de bateria está ligada: se nada passa de 60, o texto a dá como suspeita e pede para desligá-la. Que o quadro do Worker aparece na tela não se mede.
+
+### Trocar uma estação
 `estacoes_pesadas.test.ts` reprova a estação que deixou de ser pesada ou perdeu o motivo dela. Quem acha a substituta é [`piores_lugares.mjs`](../../web/bench/piores_lugares.mjs), em `web/`:
 
 - `varrer` prepara as janelas em Node e soma o custo por célula; `ordenar` dá os piores pontos de cada motivo. O `peso` só ordena: não é tempo. `medir`, de onde sai o `esperado`, conta no navegador as chamadas, os triângulos e, com `--partes tela`, os fragmentos por pixel.
@@ -114,7 +116,6 @@ Os botões de **TESTES DA VERSÃO** são os de `TESTES_LIGA_DESLIGA` ([`testes_v
 
 - Ficam ali só as escolhas abertas e o que o operador ainda não viu; sem botão nenhum, o subgrupo não aparece. A URL vence a escolha guardada, que vence o padrão do código.
 - Botão que sai entra em `CHAVES_APOSENTADAS`: a abertura apaga a escolha guardada, sem tocar no save nem na vida. Mudou o padrão de um botão: chave guardada nova, senão a escolha velha do aparelho vence.
-- O que era teste e virou padrão está fixo no código: nitidez cheia com FXAA na ALTA, SUB-BOSQUE 2×, sombra na grade e guardada com 1 px.
 
 ## Teleporte
 Arquivos: `procura_lugar.ts`, `sim/saida_a_pe.ts`, `sim/mapa/lugares_bioma.ts`

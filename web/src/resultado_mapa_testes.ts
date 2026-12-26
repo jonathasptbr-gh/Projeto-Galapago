@@ -1,7 +1,8 @@
 /**
  * A tela do resultado do MAPA DE TESTES, por cima do jogo, na volta do ensaio: os lugares do
  * pior ao melhor, o que mais custa, o calor e os engasgos, e os botões que copiam ou baixam tudo
- * (medidas, TESTE DE GPU, engasgos e registro). As linhas saem de `linhasDoResultado`, pura.
+ * (medidas, TESTE DE GPU, engasgos e registro). As linhas saem de `linhasDoResultado`, pura. O TETO DA TELA
+ * mostra o dele na mesma tela (`abrirTelaDeResultado`).
  */
 import { baixarTexto, copiarTexto } from './copiar_baixar';
 import type { ResultadoMapa } from './mapa_testes_view';
@@ -98,9 +99,10 @@ export function linhasDoResultado(r: ResultadoMapa): SecaoResultado[] {
   return s;
 }
 
-const ESTILO = 'position:fixed;inset:0;z-index:9999;overflow:auto;background:#10151a;color:#eef3f0;'
+/** A tela inteira por cima do jogo, também a do teste do TETO DA TELA. */
+export const ESTILO = 'position:fixed;inset:0;z-index:9999;overflow:auto;background:#10151a;color:#eef3f0;'
   + 'font:15px/1.5 system-ui,sans-serif;padding:max(16px,env(safe-area-inset-top)) 16px 24px;box-sizing:border-box';
-const BOTAO = 'display:block;width:100%;min-height:52px;margin:10px 0;border:0;border-radius:10px;font:600 17px system-ui,sans-serif';
+export const BOTAO = 'display:block;width:100%;min-height:52px;margin:10px 0;border:0;border-radius:10px;font:600 17px system-ui,sans-serif';
 /** COPIAR e BAIXAR: lado a lado onde cabem, um sob o outro na tela estreita. */
 const BOTAO_PAR = `${BOTAO};flex:1 1 170px;width:auto;margin:0;background:#ffd166;color:#10151a`;
 
@@ -110,8 +112,20 @@ function nomeDoArquivo(teste: string, versao: string, d: Date): string {
   return `galapago-${teste}-${versao}-${d.getFullYear()}-${dois(d.getMonth() + 1)}-${dois(d.getDate())}-${dois(d.getHours())}h${dois(d.getMinutes())}m${dois(d.getSeconds())}.json`;
 }
 
+export interface TelaDeResultado {
+  titulo: string;
+  /** Linhas apagadas sob o título. */
+  notas: string[];
+  secoes: SecaoResultado[];
+  /** O começo do nome do arquivo do BAIXAR, e a versão que vai nele. */
+  arquivo: string;
+  versao: string;
+  /** O que o COPIAR e o BAIXAR levam. */
+  tudo(): string;
+}
+
 /** Abre a tela; fechar volta ao jogo, que já está atrás. */
-export function mostrarResultadoDoMapa(r: ResultadoMapa): void {
+export function abrirTelaDeResultado(r: TelaDeResultado): void {
   document.getElementById('mapaTestesTela')?.remove();
   const tela = document.createElement('div');
   tela.id = 'mapaTestesTela';
@@ -125,32 +139,28 @@ export function mostrarResultadoDoMapa(r: ResultadoMapa): void {
     tela.appendChild(e);
     return e;
   };
-  por('div', r.fps_real ? 'FPS REAL SEM LIMITE' : 'MAPA DE TESTES', 'font-size:20px;font-weight:700');
-  if (r.fps_real) por('div', 'Quantos quadros por segundo o celular fez de verdade, sem esperar a tela. No jogo, o limite da tela continua.', 'opacity:.75');
-  const energia = r.energia as { tela_hz?: number; economia?: string } | null;
-  if (energia?.tela_hz && !r.fps_real) por('div', `melhor ritmo na tela: ${energia.tela_hz} quadros/s · economia de energia: ${energia.economia ?? '?'}`, 'opacity:.75');
-  por('div', `${r.estado === 'fim' ? 'completo' : `interrompido (${String(r.motivo)})`} em ${Math.round(r.duracao_s / 6) / 10} min · versão ${String(r.versao)}`, 'opacity:.75');
+  por('div', r.titulo, 'font-size:20px;font-weight:700');
+  for (const nota of r.notas) por('div', nota, 'opacity:.75');
   const par = por('div', '', 'display:flex;flex-wrap:wrap;gap:8px;margin:10px 0');
   const copiar = por('button', 'COPIAR RESULTADO', BOTAO_PAR);
   copiar.id = 'mapaTestesCopiar';
   const baixar = por('button', 'BAIXAR RESULTADO', BOTAO_PAR);
   baixar.id = 'mapaTestesBaixar';
   par.append(copiar, baixar);
-  const tudo = (): string => JSON.stringify({ mapa_testes: r });
   copiar.addEventListener('click', () => {
-    void copiarTexto(tudo()).then((ok) => {
+    void copiarTexto(r.tudo()).then((ok) => {
       copiar.textContent = ok ? 'COPIADO: COLE NO CHAT' : 'NÃO COPIOU: TENTE DE NOVO';
     });
   });
   baixar.addEventListener('click', () => {
     try {
-      baixarTexto(nomeDoArquivo(r.fps_real ? 'fps-real' : 'mapa-testes', String(r.versao), new Date()), tudo(), 'application/json');
+      baixarTexto(nomeDoArquivo(r.arquivo, r.versao, new Date()), r.tudo(), 'application/json');
       baixar.textContent = 'BAIXADO: VEJA EM DOWNLOADS';
     } catch {
       baixar.textContent = 'NÃO BAIXOU: USE O COPIAR';
     }
   });
-  for (const s of linhasDoResultado(r)) {
+  for (const s of r.secoes) {
     por('div', s.titulo, 'margin-top:16px;font-weight:700;color:#ffd166');
     if (s.destaque) por('div', s.destaque, 'font-size:30px;line-height:1.3;font-weight:700');
     s.linhas.forEach((l, i) => por('div', l, `white-space:pre-line;padding:3px 0;border-bottom:1px solid #ffffff1a;color:${s.cores?.[i] ? TINTA[s.cores[i]] : 'inherit'}`));
@@ -159,4 +169,20 @@ export function mostrarResultadoDoMapa(r: ResultadoMapa): void {
   fechar.id = 'mapaTestesFechar';
   fechar.addEventListener('click', () => tela.remove());
   document.body.appendChild(tela);
+}
+
+export function mostrarResultadoDoMapa(r: ResultadoMapa): void {
+  const energia = r.energia as { tela_hz?: number; economia?: string } | null;
+  abrirTelaDeResultado({
+    titulo: r.fps_real ? 'FPS REAL SEM LIMITE' : 'MAPA DE TESTES',
+    notas: [
+      ...(r.fps_real ? ['Quantos quadros por segundo o celular fez de verdade, sem esperar a tela. No jogo, o limite da tela continua.'] : []),
+      ...(energia?.tela_hz && !r.fps_real ? [`melhor ritmo na tela: ${energia.tela_hz} quadros/s · economia de energia: ${energia.economia ?? '?'}`] : []),
+      `${r.estado === 'fim' ? 'completo' : `interrompido (${String(r.motivo)})`} em ${Math.round(r.duracao_s / 6) / 10} min · versão ${String(r.versao)}`,
+    ],
+    secoes: linhasDoResultado(r),
+    arquivo: r.fps_real ? 'fps-real' : 'mapa-testes',
+    versao: String(r.versao),
+    tudo: () => JSON.stringify({ mapa_testes: r }),
+  });
 }
