@@ -166,6 +166,8 @@ export interface CenaFila<C extends ConteudoFila> extends CenaStreaming<C> {
   passoChunks(orcamentoMs: number, ordem: ReadonlyArray<readonly [number, number]>, obrigatorio?: boolean): number;
   /** B115: planta aqui, até o orçamento, a grama do chunk sem os dados do Worker; `true`: feita, e `passoChunks` já o monta. */
   plantarAntes(cx: number, cz: number, fonte: FonteChunk, orcamentoMs: number): boolean;
+  /** B115: plantar o chunk agora faria aqui, por segundos, o que um Worker ainda vai mandar? Fora da tela, ele espera. */
+  plantioEspera(cx: number, cz: number): boolean;
   montarChunkJa(cx: number, cz: number, fonte: FonteChunk): void;
   /** Lote 8: o job mais lento da última chamada de montagem (sem ele, o registro não atribui). */
   readonly picoPasso?: PicoPasso;
@@ -1406,16 +1408,16 @@ export class CoordenadorFila<C extends ConteudoFila> implements CoordenadorStrea
     const voo = this.emVooJanela, peg = this.peg, pendente = this._janelaPendente;
     if (voo && this.agora() - voo.enviadoEm > WORKER_ATRASADO_MS) this.workerAtrasado = true;
     if (!peg || (this.temWorker && !pendente && !(voo && this.workerAtrasado))) return;
-    const { cena, gerente } = this.deps;
+    const { cena, gerente } = this.deps, atrasado = this.workerAtrasado || !this.temWorker;
     let melhor = Infinity;
     for (const [ox, oz] of pendente ? [gerente.origem, [pendente.origemX, pendente.origemZ]] : [gerente.origem]) {
       const cx0 = Math.floor(ox / TAMANHO_CHUNK), cz0 = Math.floor(oz / TAMANHO_CHUNK);
       for (let z = cz0; z < cz0 + CHUNKS_JANELA; z++) for (let x = cx0; x < cx0 + CHUNKS_JANELA; x++) {
-        if (!chunkCruza(x, z, peg, MARGEM_PLANTIO) || cena.chunkTemDados(x, z) || cena.refeitoPendente(x, z)) continue;
+        if (!chunkCruza(x, z, peg, MARGEM_PLANTIO) || cena.chunkTemDados(x, z) || cena.refeitoPendente(x, z) || cena.plantioEspera(x, z)) continue;
         const d = this.prioridade(x, z), fonte = d < melhor ? this.fonte(x, z) : null;
         if (!fonte) continue;
         melhor = d;
-        this.aPlantar = { chunk: [x, z], fonte, sobra: !this.workerAtrasado || !chunkCruza(x, z, peg, MARGEM_NECESSARIA) };
+        this.aPlantar = { chunk: [x, z], fonte, sobra: !atrasado || !chunkCruza(x, z, peg, MARGEM_NECESSARIA) };
       }
     }
   }
@@ -1439,7 +1441,11 @@ export class CoordenadorFila<C extends ConteudoFila> implements CoordenadorStrea
     // DS20: o quadro da troca já tem o trabalho dela; a obra da janela seguinte recomeça no próximo.
     const trocou = this.trocouNoQuadro;
     this.trocouNoQuadro = false;
-    if (trocou && !this.salto && this.urgente === null && this.aPlantar === null) return;
+    if (trocou && !this.salto && this.urgente === null) {
+      // B115: o plantio que já falta pouco para a tela não para.
+      if (this.aPlantar?.sobra === false) this.plantar(PREFETCH_ORCAMENTO_MS);
+      return;
+    }
     const t0 = this.agora();
     // DO1: no salto o jogo está parado e nada é desenhado: o quadro é da montagem. B115: com o corpo parado na borda, ou com
     // um chunk sem dados a menos de meio segundo da tela, o que não couber agora travaria um quadro inteiro logo depois.
@@ -1475,11 +1481,13 @@ export class CoordenadorFila<C extends ConteudoFila> implements CoordenadorStrea
     }
     if (resta()) {
       const ordem = this.ordemMontagem(janelas);
-      if (ordem.length) this.passo(orcamento - (this.agora() - t0), ordem, !fez, janelas[0]);
+      if (ordem.length && this.passo(orcamento - (this.agora() - t0), ordem, !fez, janelas[0]) > 0) fez = true;
     }
     if (this.aPlantar) {
-      this.plantar(orcamento - (this.agora() - t0));
-      if (this.urgente !== null) this.passo(orcamento - (this.agora() - t0), [this.urgente], false);
+      const t = this.agora();
+      this.plantar(orcamento - (t - t0));
+      // O pedaço que acabou agora já foi o trabalho do quadro; o que já estava plantado começa, por maior que seja o job.
+      if (this.urgente !== null) this.passo(orcamento - (this.agora() - t0), [this.urgente], !fez && this.agora() - t < 1);
     }
     for (const j of janelas) {
       if (j.prontaLogada || !this.pronta(j)) continue;
@@ -1526,6 +1534,8 @@ export class CoordenadorFila<C extends ConteudoFila> implements CoordenadorStrea
         const ix = cx0 + x;
         const iz = cz0 + z;
         if (!chunkCruza(ix, iz, peg) || cena.chunkMontado(ix, iz)) continue;
+        // B115: na folga, o que espera o Worker da montanha não segura os outros.
+        if (!naTela(ix, iz) && !cena.chunkTemDados(ix, iz) && !this.dadosChunk.has(chaveChunk(ix, iz)) && !cena.refeitoPendente(ix, iz) && cena.plantioEspera(ix, iz)) continue;
         // O que aparece na tela vem antes de qualquer um da folga, por mais perto que este esteja.
         const d = distanciaDoChunk(ix, iz, this.corpoX, this.corpoZ, this.corpoX, this.corpoZ) + (naTela(ix, iz) ? 0 : 1e6);
         if (d < melhorD) {

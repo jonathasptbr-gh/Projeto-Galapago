@@ -3,6 +3,7 @@ import estiloJson from '../../dados/estilo.json';
 import { lerEstilo } from '../src/estilo';
 import * as gramaChunk from '../src/sim/mapa/grama_chunk';
 import type { AosPoucos } from '../src/sim/aos_poucos';
+import { campoDensidadeAosPoucos } from '../src/sim/vegetacao';
 import type { EdicaoRelevo } from '../src/sim/mapa/edicao_relevo';
 import { gerarJanela } from '../src/sim/mapa/janela';
 import { prepararJanela } from '../src/sim/mapa/preparo';
@@ -35,6 +36,13 @@ describe('B115 — a conta do plantio em pedaços', () => {
     chunks.forEach((c, i) => expect(lotes[i]).toEqual(gramaDosChunks([c], semente, undefined, mapa.relevo, estilo, flora)[0]));
     for (const n of passos) expect(n).toBeGreaterThan(100);
   }, 60_000);
+
+  it('o campo de densidade para entre as contas da borda e a cada 32 linhas do ruído', () => {
+    const conta = campoDensidadeAosPoucos(new Uint8Array(24 * 24).fill(1), 24, 24, [0, 0]);
+    let n = 0;
+    while (!conta.next().done) n++;
+    expect(n).toBe(4 + (24 * 8) / 32);
+  });
 });
 
 describe('B115 — o plantio na cena', () => {

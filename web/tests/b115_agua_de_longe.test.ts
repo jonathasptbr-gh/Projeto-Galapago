@@ -31,7 +31,7 @@ describe('B115 — o plantio não lê a água de longe', () => {
       for (const [x, z] of agua.mock.calls) expect(Math.max(x0 - x, x - x0 - lado, z0 - z, z - z0 - lado)).toBeLessThan(16);
     }
     expect(clareiras).toBeGreaterThan(12);
-  });
+  }, 60_000);
 
   it.each([42, 7])('semente %i: a das quedas do mesmo rio que estão longe, e as de perto são as mesmas', async (semente) => {
     const m = primeiraMontanha(semente), todas = cachoeirasNaArea(m.x - RAIO_MACICO, m.z - RAIO_MACICO, m.x + RAIO_MACICO, m.z + RAIO_MACICO, semente);

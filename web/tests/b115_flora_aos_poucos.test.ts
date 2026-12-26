@@ -73,20 +73,13 @@ describe('B115 — a flora e os selos', () => {
     }
   }, 60_000);
 
-  it('enquanto algo que o plantio lê vem de um Worker, o plantio adiantado espera, sem começar conta nenhuma', async () => {
-    const { cena } = await cenaDoBoot(), cz = cz0 + 3, e = vi.spyOn(gramaChunk, 'gramaDosChunksAosPoucos'), pedidos: number[][] = [];
-    try {
-      espera = (...a) => { pedidos.push(a); return true; };
-      expect(cena.plantarAntes(cx, cz, fonte, 5)).toBe(false);
-      expect(e).not.toHaveBeenCalled();
-      const [x0, z0, x1, z1] = pedidos[0];
-      expect([x0 < cx * 16 - 16, z0 < cz * 16 - 16, x1 > cx * 16 + 32, z1 > cz * 16 + 32]).toEqual([true, true, true, true]);
-      espera = () => false;
-      cena.plantarAntes(cx, cz, fonte, 5);
-      expect(e).toHaveBeenCalledTimes(1);
-    } finally {
-      e.mockRestore();
-    }
+  it('o plantio espera o Worker pela área que ele lê: o chunk e 32 u em volta', async () => {
+    const { cena } = await cenaDoBoot(), cz = cz0 + 3, pedidos: number[][] = [];
+    espera = (...a) => { pedidos.push(a); return true; };
+    expect(cena.plantioEspera(cx, cz)).toBe(true);
+    expect(pedidos).toEqual([[cx * 16 - 32, cz * 16 - 32, cx * 16 + 48, cz * 16 + 48]]);
+    espera = () => false;
+    expect(cena.plantioEspera(cx, cz)).toBe(false);
   }, 60_000);
 
   it('a conta que falha lança uma vez só, e o chunk segue para a montagem', async () => {

@@ -125,7 +125,7 @@ A janela de 5×5 chunks anda quando o corpo chega a `MARGEM_JANELA` células da 
 - **Montagem:** cada chunk sobe pelos trabalhos de `NOMES_JOBS`, dentro de `PREFETCH_ORCAMENTO_MS` por quadro: o seguinte só começa se a média dele cabe no que resta; o primeiro sempre roda. O da flora e o da [sombra](render.md#sombra-do-sol) vão malha a malha; o terreno, o plantio e a grama, em pedaços de `PASSO_MALHAS_MS`.
 - **Parado:** só depois de `QUADROS_PARADO` quadros sem passo de física; um quadro solto sem passo não muda o alvo. A janela que deixa de ser alvo ainda fica por um tempo.
 - **Antes de entrar na cena** (os dois últimos trabalhos): esferas, listas e caixa dos cortes, e os buffers na GPU, até `SUBIDA_POR_QUADRO_BYTES` por quadro. Sem isso, tudo pesa no primeiro desenho, e na troca vários chunks caem juntos na vista.
-- **Quadro da troca:** sem preparo (salvo no salto ou com chunk da pegada por montar ou plantar), leitura do entorno dos bichos nem descarte. Eles relêem só o que ela (`leituraContinua`) e as lajes que entraram ou saíram (`lajesMudadas`) alcançam.
+- **Quadro da troca:** sem preparo (salvo urgente, no salto ou o plantio que a tela alcança logo), leitura do entorno dos bichos nem descarte. Eles relêem só o que ela (`leituraContinua`) e as lajes que entraram ou saíram (`lajesMudadas`) alcançam.
 - **Troca fatiada:** URL, copas das partículas e log vão nos quadros seguintes, e a outra troca espera `QUADROS_ENTRE_TROCAS` se a tela cabe na janela. O fogo troca junto com a água e a `Mundo`, porque o quadro lê a grade dele pelo índice local.
 - **Herança** ([`sim/continuidade.ts`](../../web/src/sim/continuidade.ts); o fogo em `sim/fogo.ts`): superfície, água e fogo da área comum passam por cópia de linha; o que sai da janela se perde (decisão do operador, por enquanto). Sopro em coordenada de mundo não se rebaseia.
 - **Faixa nova** não nasce seca: recebe a película de chuva e a umidade típicas da janela anterior, e a neve perene, feita no preparo (`adiantarNeve`) e refeita se a linha dela andou; a cheia e o encharque valem para a janela inteira.
@@ -134,7 +134,7 @@ A janela de 5×5 chunks anda quando o corpo chega a `MARGEM_JANELA` células da 
 
 **Quando o Worker atrasa**, nesta ordem:
 1. Chunk da pegada não montado passa à frente. Sem os dados, a página planta a grama dele em pedaços (`plantarAntes`), até `ORCAMENTO_SALTO_MS` por quadro; o que o Worker mandar no meio ainda vale. O refeito de uma cratera espera até `ESPERA_CHUNK_MS`.
-   - Com o Worker atrasado (`WORKER_ATRASADO_MS`), troca pendente ou sem Worker, a sobra do quadro já planta o que está a `MARGEM_PLANTIO` da pegada (`plantarCedo`), e espera o que o Worker da montanha ainda faz (`esperaPlantio`).
+   - Atrasado (`WORKER_ATRASADO_MS`), ausente ou com troca pendente, a sobra do quadro já planta a `MARGEM_PLANTIO` da pegada (`plantarCedo`). Fora da tela, o que lê a obra do Worker da montanha espera por ela (`plantioEspera`).
    - Já na tela, o que falta se termina no quadro, um chunk por quadro (`GALAPAGO_CHUNK_SINC`): travar é melhor que um buraco no chão.
 2. Troca pendente sem os dados: o Worker de **socorro** prepara só os dados da janela, em paralelo com o da fila, que é serial. Ele nasce e se aquece no boot; se a pendente muda, larga o pedido e pede a nova.
 3. Na borda da `Mundo`, o corpo **espera ali** até `ESPERA_BORDA_MS`, com o preparo andando em `ORCAMENTO_SALTO_MS`. No **salto** (o TELEPORTE o põe fora dela), o jogo para atrás da tela de espera até a janela e os chunks da câmera ficarem prontos, por até `ESPERA_SALTO_MS`.

@@ -1143,6 +1143,8 @@ export interface CenaJanela extends World {
    * dele); `true` com ela feita, e daí `passoChunks` o monta. O que o Worker mandar antes do primeiro job ainda vale.
    */
   plantarAntes(cx: number, cz: number, fonte: FonteChunk, orcamentoMs: number): boolean;
+  /** B115: o plantio do chunk lê algo que um Worker ainda faz (`esperaPlantio`)? */
+  plantioEspera(cx: number, cz: number): boolean;
   /** Último recurso: monta o chunk inteiro agora (calcula o que faltar no quadro). */
   montarChunkJa(cx: number, cz: number, fonte: FonteChunk): void;
   /**
@@ -2886,10 +2888,12 @@ export async function construirCenaJanela(
       }
       return jobs;
     },
+    plantioEspera(cx: number, cz: number): boolean {
+      const x0 = cx * TAMANHO_CHUNK - LE_EM_VOLTA, z0 = cz * TAMANHO_CHUNK - LE_EM_VOLTA, lado = TAMANHO_CHUNK + 2 * LE_EM_VOLTA;
+      return opcoes.esperaPlantio?.(x0, z0, x0 + lado, z0 + lado) ?? false;
+    },
     plantarAntes(cx: number, cz: number, fonte: FonteChunk, orcamentoMs: number): boolean {
       zerarPico();
-      const x0 = cx * TAMANHO_CHUNK - LE_EM_VOLTA, z0 = cz * TAMANHO_CHUNK - LE_EM_VOLTA, lado = TAMANHO_CHUNK + 2 * LE_EM_VOLTA;
-      if (opcoes.esperaPlantio?.(x0, z0, x0 + lado, z0 + lado)) return false;
       const c = noCache(cx, cz, fonte), t = performance.now();
       if (c.plantado) return true;
       const feito = c.plantar(t + orcamentoMs);

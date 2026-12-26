@@ -180,7 +180,13 @@ class CenaFalsa implements CenaFila<ConteudoFalso> {
     return !!c && (c.temDados || c.feitos > 0);
   }
 
-  passoChunks(orcamentoMs: number, ordem: ReadonlyArray<readonly [number, number]>): number {
+  /** Chunks que esperam o Worker da montanha. */
+  readonly esperam = new Set<string>();
+  plantioEspera(cx: number, cz: number): boolean {
+    return this.esperam.has(k(cx, cz));
+  }
+
+  passoChunks(orcamentoMs: number, ordem: ReadonlyArray<readonly [number, number]>, obrigatorio = true): number {
     this.ordensPasso.push([...ordem]);
     if (this.jobsPausados) return 0;
     const t0 = this.relogio.t;
@@ -189,7 +195,8 @@ class CenaFalsa implements CenaFila<ConteudoFalso> {
       const c = this.chunks.get(k(cx, cz));
       if (!c || c.feitos >= this.jobsPorChunk || !(c.temDados || c.feitos > 0 || this.plantando.get(k(cx, cz)) === 0)) continue;
       while (c.feitos < this.jobsPorChunk) {
-        if (jobs > 0 && this.relogio.t - t0 >= orcamentoMs) {
+        // Como a cena de verdade: o job só começa se a estimativa dele cabe, menos o primeiro obrigatório.
+        if ((jobs > 0 || !obrigatorio) && this.relogio.t - t0 + this.custoJob > orcamentoMs) {
           this.jobsPorQuadro.push(jobs);
           return jobs;
         }
@@ -733,6 +740,7 @@ describe('fila por chunk — troca', () => {
     m.cena.plantarAntes = (cx, cz, _fonte, ms) => {
       const ch = k(cx, cz);
       if (!m.cena.chunks.has(ch)) m.cena.chunks.set(ch, { temDados: false, feitos: 0 });
+      if ((falta.get(ch) ?? total) <= 0) return true;
       orcamentos.push(ms);
       const resta = (falta.get(ch) ?? total) - Math.max(ms, 1);
       m.relogio.t += Math.max(ms, 1);
@@ -833,6 +841,100 @@ describe('fila por chunk — troca', () => {
       expect(orcamentos.length).toBeGreaterThan(n);
     }
     expect(m.gerente.origem).toEqual([16, 0]);
+  });
+
+  it.each([['com o Worker atrasado', false], ['sem Worker', true]])('B115: %s, o chunk plantado cedo se monta mesmo com um job maior que o orçamento, e a coluna inteira fica pronta antes da pegada', (_, semWorker) => {
+    const m = montar({ pos: [50, 40], pegada: 26 });
+    for (const cz of [1, 2, 3]) m.cena.chunks.delete(k(4, cz));
+    m.estado.caixa = { x0: 30, z0: 20, x1: 50, z1: 60 };
+    m.cena.custoJob = PREFETCH_ORCAMENTO_MS + 1;
+    m.quadro(0, 0);
+    m.quadro(0, 0);
+    if (semWorker) m.porta().ouvinte.erro('quebrou');
+    m.relogio.t += WORKER_ATRASADO_MS + 1;
+    for (let i = 0; i < 60; i++) m.quadro(0, 0);
+    for (const cz of [1, 2, 3]) expect(m.cena.chunkMontado(4, cz)).toBe(true);
+    expect(m.cena.montadosJa).toEqual([]);
+  });
+
+  it('B115: o quadro em que o plantio adiantado acaba não leva também um job inteiro; ele vai no seguinte', () => {
+    const m = montar({ pos: [50, 40], pegada: 26 });
+    m.cena.chunks.delete('4,2');
+    m.estado.caixa = { x0: 30, z0: 20, x1: 50, z1: 60 };
+    plantioDeVerdade(m, 2 * PREFETCH_ORCAMENTO_MS);
+    m.cena.custoJob = PREFETCH_ORCAMENTO_MS + 3;
+    m.quadro(0, 0);
+    m.quadro(0, 0);
+    m.relogio.t += WORKER_ATRASADO_MS + 1;
+    const ms = [0, 1, 2, 3].map(() => { const t = m.relogio.t; m.quadro(0, 0); return m.relogio.t - t; });
+    expect(ms).toEqual([PREFETCH_ORCAMENTO_MS, PREFETCH_ORCAMENTO_MS, m.cena.custoJob, m.cena.custoJob]);
+    expect(m.cena.chunkMontado(4, 2)).toBe(true);
+  });
+
+  it('B115: no quadro da troca, o plantio de quem está longe da pegada espera o seguinte, e nada se monta', () => {
+    const m = prepararLeste(6), passos: number[] = [], passo = m.cena.passoChunks.bind(m.cena);
+    m.cena.passoChunks = (ms, ordem, ob) => { passos.push(ms); return passo(ms, ordem, ob); };
+    const { orcamentos } = plantioDeVerdade(m, 1e6);
+    // Já com o Worker atrasado: a coluna 5 (em 80) fica além da MARGEM_NECESSARIA e aquém da MARGEM_PLANTIO.
+    m.relogio.t += WORKER_ATRASADO_MS + 1;
+    m.estado.caixa = { x0: 50, z0: 0, x1: 80 - MARGEM_NECESSARIA - 2, z1: 80 };
+    passos.length = 0;
+    m.quadro(6 * PX_CELULA, 0);
+    expect(m.gerente.origem).toEqual([16, 0]);
+    expect([passos.length, orcamentos.length]).toEqual([0, 0]);
+    m.quadro(0, 0);
+    expect(orcamentos.length).toBeGreaterThan(0);
+  });
+
+  it('B115: o chunk que espera o Worker da montanha não segura os outros, nem na margem nem na pegada; na tela, não espera', () => {
+    for (const x1 of [50, 70]) {
+      const m = montar({ pos: [50, 40], pegada: 26 });
+      for (const cz of [1, 2, 3]) m.cena.chunks.delete(k(4, cz));
+      m.cena.esperam.add('4,2');
+      m.estado.caixa = { x0: 30, z0: 20, x1, z1: 60 };
+      m.quadro(0, 0);
+      m.quadro(0, 0);
+      m.relogio.t += WORKER_ATRASADO_MS + 1;
+      for (let i = 0; i < 60; i++) m.quadro(0, 0);
+      expect([1, 2, 3].map((cz) => m.cena.chunkMontado(4, cz))).toEqual([true, false, true]);
+      expect(m.cena.montadosJa).toEqual([]);
+      m.estado.caixaTela = m.estado.caixa = { x0: 30, z0: 20, x1: 70, z1: 60 };
+      m.quadro(0, 0);
+      expect(m.cena.montadosJa).toEqual(['4,2']);
+    }
+  });
+
+  it('B115: sem Worker, o plantio perto da pegada ganha o orçamento do salto; só com a troca pendente, leva a sobra; e o fim dele também se mede', () => {
+    const m = montar({ pos: [50, 40], pegada: 26 });
+    m.cena.chunks.delete('4,2');
+    m.estado.caixa = { x0: 30, z0: 20, x1: 60, z1: 60 };
+    const { orcamentos } = plantioDeVerdade(m, 12);
+    m.quadro(0, 0);
+    m.quadro(0, 0);
+    m.porta().ouvinte.erro('quebrou');
+    m.quadro(0, 0);
+    expect(orcamentos.reduce((a, b) => a + b, 0)).toBe(ORCAMENTO_SALTO_MS);
+    m.medidas.length = 0;
+    m.cena.jobsPausados = true;
+    m.cena.passoChunks = () => 0;
+    const n = orcamentos.length;
+    const passos = (): number => m.medidas.filter((e) => e === 'prep_passo').length;
+    m.quadro(0, 0);
+    expect(orcamentos.length).toBe(n + 1);
+    expect(m.cena.plantando.get('4,2')).toBe(0);
+    // O passo do urgente e o último pedaço do plantio.
+    expect(passos()).toBeGreaterThanOrEqual(2);
+
+    const p = prepararLeste(6);
+    p.estado.pegada = 40;
+    p.quadro(6 * PX_CELULA, 0);
+    expect(p.coord.pendente).toEqual([16, 0]);
+    p.estado.caixa = { x0: 40, z0: 0, x1: 76, z1: 80 };
+    const daPendente = plantioDeVerdade(p, 1e6);
+    p.quadro(0, 0);
+    expect(p.coord.pendente).toEqual([16, 0]);
+    expect(daPendente.orcamentos.length).toBeGreaterThan(0);
+    expect(daPendente.orcamentos.reduce((a, b) => a + b, 0)).toBeLessThanOrEqual(PREFETCH_ORCAMENTO_MS);
   });
 
   it('B115: na espera da borda, a montagem ganha o orçamento do salto', () => {
@@ -1318,7 +1420,9 @@ describe('fila por chunk — troca', () => {
     for (let i = 0; i < 4; i++) m.responderUltimo();
     m.cena.jobsPorQuadro.length = 0;
     for (let i = 0; i < 10; i++) m.quadro(0, 0);
-    expect(m.cena.jobsPorQuadro.every((j) => j === 1)).toBe(true);
+    // No quadro em que uma etapa da janela já gastou o tempo, nenhum.
+    expect(m.cena.jobsPorQuadro.every((j) => j <= 1)).toBe(true);
+    expect(m.cena.jobsPorQuadro.slice(-5)).toEqual([1, 1, 1, 1, 1]);
     const ordem = m.cena.ordensPasso.at(-1) ?? [];
     const primeiroW2 = ordem.findIndex(([cx]) => cx === 6);
     const ultimoW1 = ordem.map(([cx]) => cx).lastIndexOf(5);
