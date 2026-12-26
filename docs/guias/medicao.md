@@ -142,8 +142,7 @@ Conta o que o quadro desenha e não aparece: fragmentos pintados e escondidos po
 
 - **Antes e depois**, na mesma máquina: `--saida antes.json`, mudar, `--contra antes.json`. Duas corridas iguais diferem em até ~3% no lixo por quadro; a contagem de coletas e os ms são do contêiner e só comparam.
 - **SOBRA** é o que resta depois de coletar tudo: ~6 KB por quadro na corrida e ~1 com ela parada (`--caso parada`). Bem acima disso é vazamento, e a última lista diz de quem. `--vazar` prende ~14 KB por quadro de propósito, e a régua tem de acusar.
-- **`--caso mapa`** mede a corrida do MAPA DE TESTES, em que ela anda pela rota. A sobra dá de 55 a 70, com as memórias ainda enchendo.
-- **O que costuma ser lixo:** número com vírgula que passa por função não embutida, `Math.hypot`, objeto ou lista feitos por amostra ou por consulta.
+- **`--caso mapa`** mede a corrida do MAPA DE TESTES, em que ela anda pela rota. A sobra dá de 55 a 70, com as memórias enchendo. **Costuma ser lixo:** número com vírgula que passa por função não embutida, `Math.hypot`, objeto ou lista feitos por amostra.
 
 ## Chaves de desempenho
 
