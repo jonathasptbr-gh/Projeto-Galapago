@@ -9,6 +9,15 @@ Semente 42. **HOJE** é o jogo publicado (0.1.837); **FINAL** é o ramo `claude/
 ## Margem do lago
 ![margem](margem.jpg)
 
+## O que mudou depois da aprovação das fotos
+Em cima, o aprovado (`b5223e00`); embaixo, o final (`a2684f84`), no mesmo quadro e ampliado.
+
+![ajustes da revisão](ajustes_revisao.jpg)
+
+- **Borboleta na lua nova:** o azul fica um pouco menos vivo (até 21 de 255). Na cheia, a olho, nada muda.
+- **Libélula na lua nova:** quase não se nota (até 11 de 255).
+- **Reflexo da criatura:** não se nota nem de perto. Na cheia, 64 de 25.600 pixels mudam mais de 4 em 255, no máximo 8; na nova, 18 pixels, no máximo 30.
+
 ## Os acertos
 
 ### Flores azuis na lua nova
