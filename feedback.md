@@ -4,7 +4,7 @@ Caderno do chat de FEEDBACK. Só no ramo `claude/feedback`; nunca entra no `main
 Tipos: bug (quebra leitura ou função), retoque (gosto ou acabamento), ideia (coisa nova).
 Próximo número: F19.
 Ideias que ele marcar como "só uma ideia" ou "para outra hora": repassar como IDEIA SOLTA, separadas de bug, retoque e pedido.
-Gerência atual: session_01D2cKoZMyaMzNzj8qMSbSL8. A anterior informou em 2026-12-25 já ter recebido F11 e F12.
+Gerência atual: session_01D2cKoXoLzzuEhfbaV5i928. A anterior informou em 2026-12-25 já ter recebido F11 e F12.
 Na gerência (Estacionamento): F1 e F2 = R49; F3 = R50; F4 = R51; F5 = R52; F6 = R53; F7 = R54; F8 = R55.
 F15 = R61; F16 = B107; F17 = R62. Próximo item: F19.
 
