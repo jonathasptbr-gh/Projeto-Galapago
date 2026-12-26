@@ -162,9 +162,9 @@ describe('a folha no ar', () => {
     for (const f of FOLHAGENS) {
       expect(pesoDaCopa(copa(f)), f.nome).toBeCloseTo(cheia * f.cai, 6);
       if (!f.cai) continue;
-      const s = new SoltasNoVento([[[0, 0, 1]], [[0, 0, 1]], [[0, 0, 1]], []], [[[0, 1, 0]], [[0, 1, 0]], [[0, 1, 0]], [[0, 1, 0]]], 1);
+      const s = new SoltasNoVento([[[0, 0, 1]], [[0, 0, 1]], [[0, 0, 1]], []], 1);
       const calmo = { base: 0.6, bandas: new Float32Array(16), dir: { x: 1, z: 0 }, sopro: new Float32Array(8) };
-      s.atualizar({ dt: 1 / 30, foco: { x: 0, y: 0, z: 0 }, vento: calmo as never, intensidade: 0.5, posicaoEstacao: 2, copas: [copa(f)] }, () => null, () => 0);
+      s.atualizar({ dt: 1 / 30, foco: { x: 0, y: 0, z: 0 }, vento: calmo as never, intensidade: 0.5, posicaoEstacao: 2, copas: [copa(f)], lugar: () => ({ quente: 0, umidade: 0, caiu: 0 }) }, () => null, () => 0);
       expect(s.todas.length, f.nome).toBeGreaterThan(0);
       for (const p of s.todas) expect(f.seca.some((c) => [p.r, p.g, p.b].every((v, k) => Math.abs(v - c[k]) < 1e-6)), `${f.nome} seca`).toBe(true);
     }

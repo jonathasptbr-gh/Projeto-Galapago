@@ -2,7 +2,7 @@
  * O ANEL DO PULO (R22) — LÓGICA PURA: o vento do bote desenhado como o anel de
  * poeira de quem cai de uma altura, a cabeça de cogumelo de ponta-cabeça.
  *
- * - **Linhas:** poucas, curtas e ralas, nascem num anel afastado do corpo, correm
+ * - **Fitas de névoa:** poucas, curtas e ralas, nenhuma em traço (operador, R56); nascem num anel afastado do corpo, correm
  *   rentes ao chão, cada uma na sua direção, e se apagam antes da borda. Nenhuma
  *   desenha a subida nem a volta: quem faz a curva são as folhas (operador, B88).
  * - **Peças** (folha ou lâmina de grama): cada uma com o seu peso e o seu arrasto,
@@ -19,18 +19,18 @@
 import { Rng, clamp, clamp01, smoothstep } from './rng';
 import { chegadaDoSopro, frenteDoSopro, mesmoSopro, velocidadeDoSopro } from './sopro';
 import { tipoDoChao } from './vento_visivel';
-import { PONTOS_VEU, type LeAltura, type LeChao, type PecaDoLugar } from './ar_vento';
+import { PONTOS_VEU, formaDaPeca, type LeAltura, type LeChao, type PecaDoLugar } from './ar_vento';
 import dados from '../../../dados/vento_visivel.json';
 
 const A = dados.anel_pulo;
 const F = A.pecas;
 /** Anéis vivos ao mesmo tempo (pulos seguidos). */
 export const MAX_ANEIS = A.aneis;
-export const LINHAS_ANEL = A.linhas;
-/** As direções em que o chão é lido em volta; só algumas levam linha. */
+export const FITAS_ANEL = A.fitas;
+/** As direções em que o chão é lido em volta; só algumas levam fita. */
 const DIRECOES = A.direcoes;
-/** Linhas vivas ao mesmo tempo: as do anel sucedido somem logo. */
-export const MAX_LINHAS_ANEL = A.aneis_de_linhas * A.linhas;
+/** Fitas vivas ao mesmo tempo: as do anel sucedido somem logo. */
+export const MAX_FITAS_ANEL = A.aneis_de_fitas * A.fitas;
 export const PECAS_ANEL = F.por_anel;
 
 /** Distâncias (m) em que o chão é lido ao longo de cada direção, até a peça que vai mais longe. */
@@ -82,8 +82,7 @@ interface Peca extends PecaDoAnel {
   desceu: number;
   /** Até onde (m) ela vai (`limite`), com `lidas` colunas do chão lidas. */
   ate: number; lidas: number;
-  grama: boolean; cor: readonly number[];
-  modo?: number; umido?: number;
+  cor: readonly number[]; modo: number; umido: number;
 }
 
 /** O tempo de vento que a peça já sentiu `s` s depois de a frente a alcançar: ela arranca do zero, no `pega` dela. */
@@ -198,11 +197,11 @@ interface Anel {
   /** O meio da linha do bote, a meia distância dela e o rumo do pulo. */
   x: number; z: number; meia: number; rumo: number;
   idade: number;
-  /** Quando outro pulo o sucedeu (idade dele); as linhas somem para não cruzar as novas. */
+  /** Quando outro pulo o sucedeu (idade dele); as fitas somem para não cruzar as novas. */
   sucedido: number;
   angulos: number[];
-  /** Cada linha: a direção dela (em `angulos`), onde já sumiu (m), vapor largo ou traço fino, a força e quanto sai atrás das outras (s). */
-  linhas: { i: number; fim: number; fina: boolean; larga: number; alfa: number; atraso: number; fase: number }[];
+  /** Cada fita: a direção dela (em `angulos`), onde já sumiu (m), a meia largura, a força e quanto sai atrás das outras (s). */
+  fitas: { i: number; fim: number; larga: number; alfa: number; atraso: number; fase: number }[];
   /** O chão por direção e coluna; o do ar não mergulha no barranco. */
   chao: Float64Array; ar: Float64Array;
   lidas: number;
@@ -222,13 +221,13 @@ export interface QuadroAnel {
 export class AnelDoPulo {
   private readonly aneis: Anel[] = [];
   private readonly rng: Rng;
-  /** Sorteio só das linhas: mexer nelas não muda as peças. */
-  private readonly rngLinhas: Rng;
+  /** Sorteio só das fitas: mexer nelas não muda as peças. */
+  private readonly rngFitas: Rng;
   private readonly antes = new Float32Array(8);
 
   constructor(semente = 31) {
     this.rng = new Rng(semente);
-    this.rngLinhas = new Rng(semente + 1);
+    this.rngFitas = new Rng(semente + 1);
   }
 
   get vivos(): number {
@@ -276,7 +275,7 @@ export class AnelDoPulo {
   /** O rolo larga a peça: a altura de onde ela cai e quanto demora, no relevo de verdade. */
   private soltar(n: Anel, p: Peca): void {
     const ate = this.limite(n, p);
-    const solo = (y: Float64Array, a: number, fora: number): number => this.entreLinhas(n, y, a, Math.min(fora, ate)).y;
+    const solo = (y: Float64Array, a: number, fora: number): number => this.entreDirecoes(n, y, a, Math.min(fora, ate)).y;
     p.base = solo(n.ar, p.a + abriu(p, p.chega + p.dura), noRolo(p, p.dura).fora);
     p.queda = tempoDeQueda(p, (fora, a) => solo(n.chao, a, fora) - p.base);
   }
@@ -284,7 +283,7 @@ export class AnelDoPulo {
   /** Até onde (m) a peça vai: o paredão mais perto entre as direções por que ela passa ao abrir para o lado. */
   private limite(n: Anel, p: Peca): number {
     if (p.lidas !== n.lidas) {
-      p.ate = Math.min(this.entreLinhas(n, n.ar, p.a, 0).ate, this.entreLinhas(n, n.ar, p.a + p.vira, 0).ate);
+      p.ate = Math.min(this.entreDirecoes(n, n.ar, p.a, 0).ate, this.entreDirecoes(n, n.ar, p.a + p.vira, 0).ate);
       p.lidas = n.lidas;
     }
     return p.ate;
@@ -293,7 +292,7 @@ export class AnelDoPulo {
   /** A que fica pelo caminho e passou da beira desce no peso dela; só descansa (e some) depois de chegar ao chão. */
   private descer(n: Anel, p: Peca, dt: number): void {
     const c = caminhoDaPeca(p, n.idade), fora = Math.min(c.fora, this.limite(n, p));
-    const falta = Math.max(0, this.entreLinhas(n, n.ar, c.a, fora).y - this.entreLinhas(n, n.chao, c.a, fora).y);
+    const falta = Math.max(0, this.entreDirecoes(n, n.ar, c.a, fora).y - this.entreDirecoes(n, n.chao, c.a, fora).y);
     p.desceu = Math.min(falta, p.desceu + p.peso * dt);
     if (falta - p.desceu > 0.01 && n.idade < VIDA - F.repouso_s[1]) p.chega = Math.max(p.chega, n.idade);
   }
@@ -307,7 +306,7 @@ export class AnelDoPulo {
     const n = DIRECOES;
     const vira = r.next();
     const angulos = Array.from({ length: n }, (_v, i) => ((i + vira + r.range(-A.desvio, A.desvio)) / n) * 2 * Math.PI);
-    // Um jeito por direção, com linha ou sem.
+    // Um jeito por direção, com fita ou sem.
     const jeitos = angulos.map(() => ({ larga: r.range(0.7, 1.3), alfa: r.range(0.65, 1), atraso: r.range(0, A.atraso_s), fase: r.range(0, 100) }));
     const m = Math.floor(PECAS_ANEL * orc);
     this.aneis.push({
@@ -316,16 +315,16 @@ export class AnelDoPulo {
       angulos,
       chao: new Float64Array(n * COLUNAS), ar: new Float64Array(n * COLUNAS), lidas: 0, ate: new Float64Array(n).fill(Infinity),
       pecas: this.sortear(m),
-      linhas: [],
+      fitas: [],
     });
     // Vãos desiguais em volta: repartidas por igual, liam como raios desenhados.
-    const pula = this.rngLinhas.next();
-    this.aneis[this.aneis.length - 1].linhas = Array.from({ length: LINHAS_ANEL }, (_v, k) => {
-      const i = Math.floor(((k + pula) * n) / LINHAS_ANEL);
-      const fina = k % A.fina_cada === 0, j = jeitos[i];
+    const pula = this.rngFitas.next();
+    this.aneis[this.aneis.length - 1].fitas = Array.from({ length: FITAS_ANEL }, (_v, k) => {
+      const i = Math.floor(((k + pula) * n) / FITAS_ANEL);
+      const j = jeitos[i];
       return {
-        i, fim: bordaDoAnel(angulos[i]) * this.rngLinhas.range(A.some[0], A.some[1]), fina, atraso: j.atraso, fase: j.fase,
-        larga: (fina ? A.meia_largura : A.vapor_meia) * j.larga, alfa: (fina ? A.alfa : A.vapor_alfa) * j.alfa,
+        i, fim: bordaDoAnel(angulos[i]) * this.rngFitas.range(A.some[0], A.some[1]), atraso: j.atraso, fase: j.fase,
+        larga: A.meia_largura * j.larga, alfa: A.alfa * j.alfa,
       };
     });
   }
@@ -348,7 +347,7 @@ export class AnelDoPulo {
         vira: F.vira * perto(), fase: r.range(0, 2 * Math.PI), ritmo: faixa(F.ritmo), giro: r.range(0, 2 * Math.PI),
         roda: faixa(F.roda) * (r.next() < 0.5 ? -1 : 1), repouso: faixa(F.repouso_s),
       });
-      return { ...p, tam: faixa(F.tamanho), sorte: r.next(), estado: 0, base: Number.NaN, desceu: 0, ate: Infinity, lidas: 0, grama: false, cor: [1, 1, 1] };
+      return { ...p, tam: faixa(F.tamanho), sorte: r.next(), estado: 0, base: Number.NaN, desceu: 0, ate: Infinity, lidas: 0, cor: [1, 1, 1], modo: 0, umido: 0 };
     });
   }
 
@@ -386,7 +385,7 @@ export class AnelDoPulo {
   }
 
   /** O chão e o paredão numa direção qualquer: entre as duas direções lidas vizinhas. */
-  private entreLinhas(n: Anel, solo: Float64Array, a: number, fora: number): { y: number; ate: number } {
+  private entreDirecoes(n: Anel, solo: Float64Array, a: number, fora: number): { y: number; ate: number } {
     const q = DIRECOES;
     const volta = 2 * Math.PI;
     const de = (((a - n.angulos[0]) % volta) + volta) % volta;
@@ -400,12 +399,12 @@ export class AnelDoPulo {
     return { y: this.naColuna(solo, n, i, f) * (1 - t) + this.naColuna(solo, n, j, f) * t, ate };
   }
 
-  /** As linhas, no formato das fitas de `VeusDoVento.preencher`. Devolve quantas. */
-  preencherLinhas(origem: { x: number; y: number; z: number }, pos: Float32Array, outro: Float32Array, fita: Float32Array): number {
+  /** As fitas, no formato das fitas de `VeusDoVento.preencher`. Devolve quantas. */
+  preencherFitas(origem: { x: number; y: number; z: number }, pos: Float32Array, outro: Float32Array, fita: Float32Array): number {
     let n = 0;
-    // Só os mais novos têm linhas: as do sucedido já somem.
-    for (const anel of this.aneis.slice(-A.aneis_de_linhas)) {
-      for (const { i, fim, fina, larga, alfa, atraso, fase } of anel.linhas) {
+    // Só os mais novos têm fitas: as do sucedido já somem.
+    for (const anel of this.aneis.slice(-A.aneis_de_fitas)) {
+      for (const { i, fim, larga, alfa, atraso, fase } of anel.fitas) {
         const a = anel.angulos[i];
         const nasce = chegadaDoSopro(A.nasce);
         const t = anel.idade - atraso;
@@ -432,7 +431,8 @@ export class AnelDoPulo {
           fita[k * 4] = larga * (0.35 + 0.65 * Math.sin(Math.PI * clamp(q, 0.08, 0.92)));
           fita[k * 4 + 1] = alfa * smoothstep(nasce, nasce + 0.08, tj) * (1 + A.frente * Math.cos(a)) * forca * Math.sin(Math.PI * clamp01(q * 0.92 + 0.08)) * clamp01((anel.ate[i] - fora) / 0.4) * (1 - smoothstep((A.nasce + fim) / 2, fim, fora));
           fita[k * 4 + 2] = frenteDoSopro(tj);
-          fita[k * 4 + 3] = fina ? -1 - fase : fase;
+          // Negativa: a névoa macia (`GLSL_CORPO_DA_NEVOA`).
+          fita[k * 4 + 3] = -1 - fase;
         }
         n++;
       }
@@ -451,7 +451,7 @@ export class AnelDoPulo {
         // O paredão segura a peça no pé dele.
         const fora = Math.min(c.fora, this.limite(anel, p));
         const o = this.ponto(anel, c.a, fora, c.lado);
-        const solo = c.solta && !Number.isNaN(p.base) ? p.base : this.entreLinhas(anel, anel.ar, c.a, fora).y - p.desceu;
+        const solo = c.solta && !Number.isNaN(p.base) ? p.base : this.entreDirecoes(anel, anel.ar, c.a, fora).y - p.desceu;
         pos[n * 3] = o.x - origem.x;
         pos[n * 3 + 1] = solo + c.alto - origem.y;
         pos[n * 3 + 2] = o.z - origem.z;
@@ -459,8 +459,7 @@ export class AnelDoPulo {
         cor[n * 4 + 3] = c.alfa;
         forma[n * 3] = p.tam;
         forma[n * 3 + 1] = c.giro;
-        // O modo (`MODO_PECA`) e, na fração, a umidade do lugar.
-        forma[n * 3 + 2] = p.modo === undefined ? +p.grama : p.modo + 0.4 * (p.umido ?? 0);
+        forma[n * 3 + 2] = formaDaPeca(p.modo, p.umido);
         n++;
       }
     }

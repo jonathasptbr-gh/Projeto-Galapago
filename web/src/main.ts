@@ -33,7 +33,7 @@ import { QuedasView } from './quedas_view';
 import { RespingosChuvaView } from './agua_respingos_chuva_view';
 import { VentoVisivelView } from './vento_visivel_view';
 import { ArVentoView, paletaLinear } from './ar_vento_view';
-import { FOLHA, GRAMA, lugarDaPeca } from './sim/ar_vento';
+import { FOLHA, GRAMA, lugarDaPeca, type LugarDaPeca } from './sim/ar_vento';
 import type { AmostraChao } from './sim/vento_visivel';
 import { indicePesoJanela } from './sim/mapa/janela';
 import { NuvemCrateraView } from './nuvem_cratera_view';
@@ -240,7 +240,6 @@ import calendarioJson from '../../dados/calendario.json';
 import folhagemJson from '../../dados/folhagem.json';
 import climaJson from '../../dados/clima.json';
 import particulasJson from '../../dados/particulas.json';
-import superficieJson from '../../dados/superficie.json';
 import terrenosJson from '../../dados/terrenos.json';
 import estiloJson from '../../dados/estilo.json';
 import { crescerDaGramaNaArea, gramaDesenhada, type CrescerDaGrama } from './sim/mapa/grama_chunk';
@@ -343,8 +342,8 @@ const quedas = new QuedasView(scene);
 const respingosChuva = new RespingosChuvaView(scene);
 /** AC12: o vento visível (poeira e gotículas) no sopro e nas rajadas fortes. */
 const ventoVisivel = new VentoVisivelView(scene);
-/** R22: o vapor do vento e a folha e a grama que ele leva. */
-const arVento = new ArVentoView(scene, paletaLinear(particulasJson.folhas.cores), superficieJson.visual.grama.cores);
+/** R22: a névoa do vento e a folha e a grama que ele leva. */
+const arVento = new ArVentoView(scene, paletaLinear(particulasJson.folhas.cores));
 /** MA3b: o cascalho que a pata joga para trás e o do deslizamento (na montanha e na serra). */
 let pedrasSoltas: PedrasSoltasView | null = null;
 const chaoDasPedras = {
@@ -1615,8 +1614,9 @@ function passoVentoVisivel(dt: number, aqui: Vec2, posicaoEstacao: number): void
   ventoVisivel.simulacao.atualizar({ dt, focoX: aqui.x, focoZ: aqui.y, vento: ventoAqui, orcamento }, amostraChaoVento);
   const foco = rig.focus;
   arVento.veus.atualizar(dt, foco, ventoAqui, alturaDoAr, orcamento);
-  arVento.anel.atualizar({ dt, sopro: ventoAqui.sopro, orcamento, peca: (x, z, s) => arVento.soltas.pecaDoRolo(x, z, s, lugarDaPeca(x, z, ESTILO.chao, amostraChaoVento(x, z)?.umidade ?? 0, folhasDoChaoAgora().ate, world!.grama?.quenteEm(x, z))) }, amostraChaoVento, alturaDoAr);
-  if (particulas) arVento.soltas.atualizar({ dt, foco, vento: ventoAqui, posicaoEstacao, orcamento, ...particulas.folhasAgora }, amostraChaoVento, alturaDoAr);
+  const lugar = (x: number, z: number): LugarDaPeca => lugarDaPeca(x, z, ESTILO.chao, amostraChaoVento(x, z)?.umidade ?? 0, folhasDoChaoAgora().ate, world!.grama?.quenteEm(x, z));
+  arVento.anel.atualizar({ dt, sopro: ventoAqui.sopro, orcamento, peca: (x, z, s) => arVento.soltas.pecaDoRolo(x, z, s, lugar(x, z)) }, amostraChaoVento, alturaDoAr);
+  if (particulas) arVento.soltas.atualizar({ dt, foco, vento: ventoAqui, posicaoEstacao, orcamento, lugar, ...particulas.folhasAgora }, amostraChaoVento, alturaDoAr);
 }
 
 /**
