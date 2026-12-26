@@ -68,7 +68,14 @@ describe('R60 — a taboa se afasta por haste, sem deformar', () => {
       const espigas = new Set(m.fr.filter((_, t) => m.c[t * 3] === '#4a3020'));
       expect(espigas.size).toBeGreaterThan(0);
       for (const g of grupos) {
-        const ys = pontos(m).filter((q) => q.g === g).map((q) => q.p[1]);
+        // Uma folha (7 triângulos) ou uma haste com a espiga e a ponta (28), nunca duas juntas.
+        expect(m.fr.filter((x) => x === g).length, `${nome} grupo ${g}`).toBe(espigas.has(g) ? 28 : 7);
+        const deste = pontos(m).filter((q) => q.g === g), ys = deste.map((q) => q.p[1]);
+        // O centro que vai ao shader é a média dos vértices do grupo.
+        for (let e = 0; e < 3; e++) expect(deste.reduce((s, q) => s + q.p[e], 0) / deste.length).toBeCloseTo(m.frondes[g][e], 5);
+        // A ponta fina sai do alto da espiga, sem vão.
+        const cor = (c: string): number[] => m.c.flatMap((x, k) => (x === c && m.fr[Math.floor(k / 3)] === g ? [m.v[k * 3 + 1]] : []));
+        if (espigas.has(g)) expect(Math.min(...cor('#7a6a48'))).toBeCloseTo(Math.max(...cor('#4a3020')), 5);
         // Todo grupo nasce no chão e sobe: nem folha partida, nem espiga solta.
         expect(Math.min(...ys)).toBeLessThan(0.01);
         expect(Math.max(...ys)).toBeGreaterThan(0.6);
