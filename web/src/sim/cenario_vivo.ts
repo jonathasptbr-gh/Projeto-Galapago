@@ -658,7 +658,9 @@ export class CenarioVivo {
     this.horas.avancar(dt);
     if ((this.refazS -= dt) <= 0 && !extra.adiar && entornoPronto(m, j, Math.max(this.defs.manchas.raio_m, this.defs.populacao.raio_m + VISTA_LARGA.aMais))) {
       // Uma célula na rocha da montanha custa ms: o anel novo inteiro, num quadro só, travava a chegada.
-      this.refazS = this.refazer(j.x, j.z, m, ctx, this.defs.manchas.ms_por_quadro * ORCAMENTO.vezes) ? this.defs.populacao.refaz_s : 0;
+      let completo = false;
+      for (let k = 0; k < ORCAMENTO.vezes && !completo; k++) completo = this.refazer(j.x, j.z, m, ctx, this.defs.manchas.ms_por_quadro);
+      this.refazS = completo ? this.defs.populacao.refaz_s : 0;
     }
     if (extra.abalos) for (const a of extra.abalos) this.abalo(a);
     this.passoDoFogo(dt, m);

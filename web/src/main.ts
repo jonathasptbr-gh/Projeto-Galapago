@@ -7,7 +7,7 @@ import { ligarTelaGira } from './tela_gira';
 import { alivioNevoa, neblinaClimaDePerto } from './nevoa_perto';
 import { FAIXAS_SOMBRA, aplicarCaixaSombra, aposAssentar, faixaDaSombra, faltaMapaDaFaixa, ultimaCaixa, type FaixaSombra } from './caixa_sombra';
 import { Hud } from './hud';
-import { ORCAMENTO, RitmoDeQuadros, vezesDoOrcamento } from './sim/ritmo_quadros';
+import { EmDobro, ORCAMENTO, RitmoDeQuadros, vezesDoOrcamento } from './sim/ritmo_quadros';
 import { CHAVE_LIMITE_QUADROS, LimiteDeQuadros } from './limite_quadros';
 import { Overlays } from './overlays';
 import { PathView } from './path_view';
@@ -796,8 +796,7 @@ usarRitmo();
 const ritmoDeQuadros = new RitmoDeQuadros();
 /** O quadro em curso roda no limite de 30? */
 let limitado = false;
-/** O trabalho (ms) do quadro anterior do jogo; 0 depois de um quadro sem conta (o salto, um teste). */
-let trabalhoAntes = 0;
+const descarteEmDobro = new EmDobro(() => performance.now()), refeitosEmDobro = new EmDobro(() => performance.now());
 /** Envios à GPU, buffers/texturas criados e programas ligados (invólucros no contexto). */
 const contadorGl = ContadorGl.instalar(pipeline.renderer.getContext());
 /** O que o quadro passa ao fechar (reaproveitado: nada de objeto por quadro). */
@@ -2418,7 +2417,7 @@ function snapshot(): string {
       },
       // Registro detalhado: cada troca ganha `fases_preparo` e `fases_pos`.
       shifts: shiftLog,
-      // > 34 ms, os 40 últimos, com as fases do quadro anterior e `fora_ms` (o
+      // Os 40 últimos (acima de `lentoMs` do ritmo), com as fases do quadro anterior e `fora_ms` (o
       // intervalo fora do laço: GPU, compositor, coleta).
       quadros_lentos: desempenho.lentos(longtaskSuportada),
       dispositivo: dispositivo(),
@@ -4386,6 +4385,7 @@ function loop(now: number): void {
   if (vazao?.segura(now)) return;
   // No salto (tela coberta, só a montagem trabalha) e nos testes que medem a máquina, sem limite.
   limitado = limiteQuadros.ritmo.fps === 30 && !testeGpu.ativo && !mapaTestes?.semLimite && !coordenador?.salto;
+  if (!limitado) ORCAMENTO.vezes = 1;
   if (ritmoDeQuadros.libera(now, limitado)) quadroDoLoop(now);
 }
 
@@ -4400,8 +4400,7 @@ function quadroDoLoop(now: number): void {
   const inicioTrabalho = performance.now();
   const intervalo = now - last;
   quadroDoLaco++;
-  ORCAMENTO.vezes = limitado ? vezesDoOrcamento(intervalo, trabalhoAntes, ORCAMENTO.vezes) : 1;
-  trabalhoAntes = 0;
+  if (limitado) ORCAMENTO.vezes = vezesDoOrcamento(intervalo, ORCAMENTO.anteriorMs, ORCAMENTO.vezes);
   novoQuadroDaSubida(coordenador?.salto);
   // AC21: o MAPA DE TESTES anda o roteiro (o intervalo é o do quadro inteiro anterior).
   mapaTestes?.quadro(now, intervalo);
@@ -4486,10 +4485,10 @@ function quadroDoLoop(now: number): void {
   // ao shift), e a próxima começa a ser montada escondida assim que o corpo se
   // aproxima de uma borda.
   // DS20: no quadro da troca e no das copas, não: já têm o trabalho deles.
-  for (let k = quadrosDaTroca > 1 ? ORCAMENTO.vezes : 0; k > 0; k--) cenaJanela?.processarDescarte(2);
+  if (quadrosDaTroca > 1) descarteEmDobro.rodar(() => cenaJanela?.processarDescarte(2));
   desempenho.marca(F.descarte);
   // M-L9: os chunks refeitos por crateras montam aos poucos (a nuvem cobre).
-  for (let k = 0; k < ORCAMENTO.vezes; k++) cenaJanela?.processarRefeitos(4);
+  refeitosEmDobro.rodar(() => cenaJanela?.processarRefeitos(4));
   desempenho.marca(F.refeitos);
   atualizarPrefetch();
   desempenho.marca(F.preparo);
@@ -4833,8 +4832,8 @@ function quadroDoLoop(now: number): void {
   perf?.depois();
   // `&gpu=1` (ou ESPERAR GPU): aqui a espera conta; no registro ela vai em `gpu_ms`.
   if (sincronizarGpu && !amostraGpu.todoQuadro) espera = 0;
-  trabalhoAntes = performance.now() - inicioTrabalho - espera;
-  medidorTrabalho.registrar(trabalhoAntes);
+  ORCAMENTO.anteriorMs = performance.now() - inicioTrabalho - espera;
+  medidorTrabalho.registrar(ORCAMENTO.anteriorMs);
   perf?.quadro(intervalo, performance.now() - inicioTrabalho - espera);
 
   const fpsReal = metrica.fps;

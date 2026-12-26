@@ -23,7 +23,7 @@ export interface Ritmo {
 }
 export const RITMOS: Readonly<Record<LimiteQuadros, Ritmo>> = {
   60: { fps: 60, perdidoMs: 25, foraDoRitmo: 1.6, lentoMs: 34, seguraMs: 1.05 * (1000 / 60), caiuFps: 57 },
-  30: { fps: 30, perdidoMs: 45, foraDoRitmo: 1.35, lentoMs: 45, seguraMs: 41, caiuFps: 28.5 },
+  30: { fps: 30, perdidoMs: 45, foraDoRitmo: 1.35, lentoMs: 45, seguraMs: 43, caiuFps: 28.5 },
 };
 
 const PERIODO_MS = 1000 / 30;
@@ -96,9 +96,9 @@ export class RitmoDeQuadros {
 
 /**
  * Quantas vezes o orçamento de um quadro de 60 os trabalhos aos poucos (montar o mundo, ler o chão em volta) têm
- * neste quadro. Em 30 há metade dos quadros: com o dobro por quadro, o mundo chega na mesma hora. É 1 ou 2.
+ * neste quadro. Em 30 há metade dos quadros: com o dobro por quadro, o mundo chega na mesma hora. É 1 ou 2. `anteriorMs`: o trabalho do quadro anterior.
  */
-export const ORCAMENTO = { vezes: 1 };
+export const ORCAMENTO = { vezes: 1, anteriorMs: 0 };
 /** O trabalho (ms) que ainda cabe em 33,3 com folga para o desenho sair a tempo. */
 const CABE_NO_DOBRO_MS = 28;
 /**
@@ -107,3 +107,22 @@ const CABE_NO_DOBRO_MS = 28;
  */
 export const vezesDoOrcamento = (intervaloMs: number, trabalhoMs: number, antes: number): number =>
   (intervaloMs <= RITMOS[30].perdidoMs && trabalhoMs <= (antes > 1 ? CABE_NO_DOBRO_MS : 1000 / 60) ? 2 : 1);
+
+/** O trabalho (ms) que ainda cabe em 33,3, quando o custo da segunda volta já se conhece pela primeira. */
+const CABE_OUTRA_MS = 30;
+/**
+ * O trabalho aos poucos que roda ao menos um pedaço por vez, mesmo maior que o orçamento: em vez de dobrar o
+ * orçamento, repete a volta, e só se outra igual ainda cabe. O quadro anterior não avisa do pedaço pesado que chega agora.
+ */
+export class EmDobro {
+  private custou = 0;
+
+  constructor(private readonly agora: () => number) {}
+
+  rodar(volta: () => void, repete = true): void {
+    const resto = Math.max(0, ORCAMENTO.anteriorMs - this.custou), t = this.agora();
+    volta();
+    if (repete && ORCAMENTO.vezes > 1 && resto + 2 * (this.agora() - t) <= CABE_OUTRA_MS) volta();
+    this.custou = this.agora() - t;
+  }
+}

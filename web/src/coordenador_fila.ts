@@ -38,7 +38,7 @@ import type { Superficie } from './sim/superficie';
 import { chunksAlcancados, selosAlcancamChunk, type EdicaoRelevo } from './sim/mapa/edicao_relevo';
 import type { EstaticoJanela } from './sim/mapa/estatico_janela';
 import type { ChunkMapa } from './sim/mapa/chunk';
-import { ORCAMENTO } from './sim/ritmo_quadros';
+import { EmDobro } from './sim/ritmo_quadros';
 import type { DadosDoChunk, FonteChunk, PicoPasso } from './mundo_chunks';
 import type { DadosChunks } from './prefetch_worker';
 import {
@@ -410,6 +410,8 @@ export class CoordenadorFila<C extends ConteudoFila> implements CoordenadorStrea
   /** O que sobrou da última troca (fatiada): um por quadro. */
   private readonly fatias: Array<() => void> = [];
   private trocouNoQuadro = false;
+  /** DS45: a montagem no limite de 30. */
+  private readonly montagem = new EmDobro(() => this.agora());
   /** DS37: quadros desde a última troca. */
   private desdeATroca = Infinity;
   // Leitura do quadro para a prioridade.
@@ -1550,8 +1552,8 @@ export class CoordenadorFila<C extends ConteudoFila> implements CoordenadorStrea
     this.entregarDados();
     this.escalonar();
     this.escalonarSocorro();
-    // DS45: repetir, e não dobrar o orçamento: o job maior que ele roda um por vez. No quadro da troca, uma só.
-    for (let k = this.trocouNoQuadro ? 1 : ORCAMENTO.vezes; k > 0; k--) this.montar();
+    // No quadro da troca, uma volta só.
+    this.montagem.rodar(() => this.montar(), !this.trocouNoQuadro);
     const ms = this.agora() - t0;
     if (ms > LIMIAR_TAREFA_MS) log.info('GALAPAGO_TAREFA', { onde: 'prefetch_frame', ms: Number(ms.toFixed(1)) });
   }

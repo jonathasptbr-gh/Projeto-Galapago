@@ -13,8 +13,12 @@ import { Perdidos, engasgosDaCorrida } from '../src/sim/mapa_testes';
 import { corDaMeta, potencialDe } from '../src/sim/potencial';
 import { ORCAMENTO, RITMOS, RitmoDeQuadros, vezesDoOrcamento } from '../src/sim/ritmo_quadros';
 import { Rng } from '../src/sim/rng';
+import { CenarioVivo } from '../src/sim/cenario_vivo';
+import { Microfauna } from '../src/sim/microfauna';
+import { EscutaDoRio } from '../src/sim/som_ambiente';
 import { Vento } from '../src/sim/vento';
 import acoesJson from '../../dados/acoes.json';
+import audioJson from '../../dados/audio.json';
 import terrenosJson from '../../dados/terrenos.json';
 
 /** Os carimbos de uma tela de `hz`, com o tremor do compositor (± ms), a partir de `de`. */
@@ -177,6 +181,60 @@ describe('DS45: o trabalho aos poucos', () => {
   });
 });
 
+describe('DS45: quem lê o mundo aos poucos lê o dobro por quadro em 30', () => {
+  const jog = { x: 40, z: 40, movendo: true, correndo: false, noAr: false, nadando: false, escondida: false };
+  afterEach(() => { ORCAMENTO.vezes = 1; });
+  /** Em 30 (o dobro), metade dos quadros, e a mesma hora. */
+  const metade = (quadros: () => number): void => {
+    const um = quadros();
+    ORCAMENTO.vezes = 2;
+    const dois = quadros();
+    expect(um).toBeGreaterThan(5);
+    expect(dois).toBeLessThanOrEqual(Math.ceil(um / 2) + 1);
+  };
+
+  it('a escuta do rio', () => metade(() => {
+    const e = new EscutaDoRio(audioJson.area as never, { cheia: 4, some: 30 } as never), antes = e.ouvida;
+    let n = 0;
+    for (; e.ouvida === antes && n < 500; n++) e.passo(0, 0, () => null);
+    return n;
+  }));
+
+  it('os respingos da chuva na água', () => metade(() => {
+    const passos = ORCAMENTO.vezes, fonte = readFileSync(new URL('../src/agua_respingos_chuva_view.ts', import.meta.url), 'utf8');
+    expect(fonte).toContain('for (let k = 0; k < ORCAMENTO.vezes; k++) {\n        if (!this.obra.next().done) continue;');
+    return 57 / passos;
+  }));
+
+  it('as manchas do cenário', () => metade(() => {
+    const cena = new CenarioVivo(42);
+    let custa = 0, agora = 0, n = 0;
+    const mundo = { prof: () => 0, bioma: () => { agora += custa; return 'planicie'; }, junco: () => null, tronco: () => null, altura: () => 0, relogio: () => agora };
+    for (let i = 0; i < 90; i++) cena.passo(1 / 60, jog, { posicao: 0.3, noite: false }, mundo);
+    const antes = cena.plantas;
+    custa = 1;
+    // Só os quadros que leram: até a primeira leitura há uma espera em segundos.
+    for (let q = 0; cena.plantas === antes && q < 200; q++) {
+      const t = agora;
+      cena.passo(1 / 60, { ...jog, x: 540 }, { posicao: 0.3, noite: false }, mundo);
+      if (agora > t) n++;
+    }
+    return n;
+  }));
+
+  it('os bichos pequenos', () => {
+    const lidas = (vezes: number): number => {
+      let n = 0;
+      ORCAMENTO.vezes = vezes;
+      new Microfauna(42).passo(1 / 60, { ...jog, x: 0, z: 0 } as never, { posicao: 0.3, noite: false, come: () => false } as never, { prof: () => 0, bioma: () => (n++, 'planicie'), junco: () => null, altura: () => 0 } as never, null);
+      return n;
+    };
+    const uma = lidas(1);
+    expect(uma).toBeGreaterThan(0);
+    expect(lidas(2)).toBeGreaterThan(1.5 * uma);
+  });
+});
+
 describe('DS45: as medições no ritmo escolhido', () => {
   const q = (ms: number) => ({ ms, trabalho_ms: 8, maior: 'vida', maior_ms: 5 });
   const nada = () => ({ fases: {}, faltam_chunks: 0, preparo: null });
@@ -206,6 +264,14 @@ describe('DS45: as medições no ritmo escolhido', () => {
     expect(incerta).toMatchObject({ fps: 30, contradiz: 'segurou' });
     expect(corDaMeta(incerta, 75)).toBe('incerto');
     expect(potencialDe([10], [8], { media_ms: 42, p95_ms: 50 }, RITMOS[30])).toMatchObject({ fps: 30, contradiz: 'caiu' });
+  });
+
+  it('numa tela de 75 ou 100 Hz, os 25 por segundo firmes são tela segura, com o tremor dos carimbos', () => {
+    for (const hz of [60, 75, 90, 100, 120, 144]) {
+      const v = vaos(rodados(new RitmoDeQuadros(), tela(hz, 30, 1))).slice(20).sort((a, b) => a - b);
+      const na = { media_ms: v.reduce((a, b) => a + b) / v.length, p95_ms: v[Math.floor(v.length * 0.95)] };
+      expect(potencialDe([10], [8], na, RITMOS[30])!.contradiz, `${hz} Hz`).toBeNull();
+    }
   });
 
   it('a troca de janela conta engasgo no ritmo em uso', () => {
@@ -249,6 +315,10 @@ describe('DS45: a opção em ⚙', () => {
     const t = montar('30');
     t.opcao.ignorar();
     expect([t.opcao.ritmo.fps, t.botao.textContent, t.gravado]).toEqual([60, 'LIMITE DE QUADROS: 60', []]);
+  });
+
+  it('o AUTO das partículas recebe o limite em uso', () => {
+    expect(readFileSync(new URL('../src/main.ts', import.meta.url), 'utf8')).toContain('ajustarAuto(fpsReal, duracaoJanelaMs / 1000, limiteQuadros.ritmo.fps)');
   });
 
   it('o botão nasce em IMAGEM E DESEMPENHO, com o padrão', () => {

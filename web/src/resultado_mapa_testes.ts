@@ -180,7 +180,7 @@ export function mostrarResultadoDoMapa(r: ResultadoMapa): void {
     titulo: r.fps_real ? 'FPS REAL SEM LIMITE' : 'MAPA DE TESTES',
     notas: [
       ...(r.fps_real ? ['Quantos quadros por segundo o celular fez de verdade, sem esperar a tela. No jogo, o limite da tela continua.'] : []),
-      ...(energia?.tela_hz && !r.fps_real ? [`melhor ritmo na tela: ${energia.tela_hz} quadros/s · economia de energia: ${energia.economia ?? '?'}`] : []),
+      ...(energia?.tela_hz && !r.fps_real ? [`${limiteDe(r) === 60 ? `melhor ritmo na tela: ${energia.tela_hz} quadros/s` : `tela de ${energia.tela_hz} Hz`} · economia de energia: ${energia.economia ?? '?'}`] : []),
       ...(limiteDe(r) === 60 ? [] : [`medido com o LIMITE DE QUADROS em ${limiteDe(r)}: a folga e os quadros perdidos são desse ritmo`]),
       `${r.estado === 'fim' ? 'completo' : `interrompido (${String(r.motivo)})`} em ${Math.round(r.duracao_s / 6) / 10} min · versão ${String(r.versao)}`,
     ],

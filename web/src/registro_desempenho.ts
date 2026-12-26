@@ -13,7 +13,7 @@
  * - anel dos últimos ~10 s de quadros (fases, etapas e os contadores de
  *   GPU/memória de cada um) → média, p95 e máximo por fase; máximo da sessão;
  * - histograma dos intervalos (sessão e últimos 60 s, anel de 60 baldes de 1 s);
- * - quadros lentos (> 34 ms, os 40 últimos) com as fases do quadro ANTERIOR
+ * - quadros lentos (> `lentoMs` do ritmo, os 40 últimos) com as fases do quadro ANTERIOR
  *   (o trabalho que precede o intervalo longo), em vagas pré-alocadas;
  * - janelas de troca: soma por fase nos quadros de preparo e pós-troca e o
  *   quadro mais lento de cada uma;

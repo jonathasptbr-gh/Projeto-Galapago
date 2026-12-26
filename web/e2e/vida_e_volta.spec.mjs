@@ -130,6 +130,8 @@ test('SOBREVIVÊNCIA desligada: abre no lugar do link às 9 h, a vida espera int
   expect((await quadrosDaTela(page, 60)).rodou).toMatch(/^.1{95}$/);
   await botao(page, 'limiteQuadros');
   await expect(page.locator('#limiteQuadros')).toHaveText('LIMITE DE QUADROS: 30');
+  // O registro passa a julgar o quadro por esse ritmo.
+  expect(await page.evaluate(() => window.__GALAPAGO__.desempenho.ritmoDoLimite.fps)).toBe(30);
   const em30 = await quadrosDaTela(page, 60);
   expect(em30.rodou.slice(32)).toMatch(/^1?(01)+0?$/);
   expect(em30.fps).toBe('30 FPS');

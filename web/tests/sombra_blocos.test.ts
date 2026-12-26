@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { definirBlocosDaSombra, definirSombraSoDaTela, ligarSombraSoDaTela } from '../src/sombra_tela';
 import { chaveDoBloco, criarBlocosDaSombra, triangulosDe, usarBloco, type GerenteBlocosSombra } from '../src/sombra_blocos';
+import { ORCAMENTO } from '../src/sim/ritmo_quadros';
 import { esferaRetaDe, registrarEsferaReta } from '../src/esfera_curvada';
 import { OTIM } from '../src/otim';
 import { criarEsmaecer, marcarEsmaecivel } from '../src/sombra_esmaecer';
@@ -658,6 +659,24 @@ describe('montagem com um passo por quadro', () => {
     }
     expect(g.estado.refeitos).toBe(1);
     expect(q).toBeLessThanOrEqual(8);
+  });
+
+  it('no limite de 30 quadros, o bloco se monta em menos quadros', () => {
+    const quadros = (vezes: number): number => {
+      let t = 0, q = 0;
+      // Três leituras do relógio por passo: um passo por orçamento.
+      const g = criarBlocosDaSombra({ orcamentoMs: 1, agora: () => (t += 0.34) }), malhas = quatroChunks(chaveDoBloco);
+      ORCAMENTO.vezes = vezes;
+      for (; q < 40 && g.estado.refeitos === 0; q++) {
+        g.comecar();
+        for (const { m, bloco } of malhas) g.candidata(m, bloco);
+        g.ativar([]);
+        g.terminar();
+      }
+      ORCAMENTO.vezes = 1;
+      return q;
+    };
+    expect(quadros(2)).toBeLessThan(quadros(1));
   });
 
   it('um grupo cujo conjunto pisca não prende a fila dos outros', () => {

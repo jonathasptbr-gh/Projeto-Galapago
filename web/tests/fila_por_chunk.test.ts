@@ -1134,7 +1134,7 @@ describe('fila por chunk — troca', () => {
 
   it('DS45: em 30 quadros a janela seguinte não monta mais tarde que em 60', () => {
     /** Quanto (ms) a coluna do leste leva para montar, com `base` ms de resto do jogo em cada quadro. */
-    const chegada = (limite: 60 | 30, base: number, custoJob: number): number => {
+    const montagem = (limite: 60 | 30, base: number, custoJob: number): { ms: number; perdidos: number } => {
       const m = montar({ pos: [50, 40] }), tela = 1000 / 60;
       m.cena.jobsPorChunk = 24;
       m.cena.custoJob = custoJob;
@@ -1143,22 +1143,30 @@ describe('fila por chunk — troca', () => {
       for (let i = 0; i < 4; i++) m.responderUltimo();
       const t0 = m.relogio.t;
       ORCAMENTO.vezes = 1;
-      let trabalho = base, intervalo = 1000 / limite;
+      let perdidos = 0, trabalho = base, intervalo = 1000 / limite;
       while (!COLUNA_LESTE.every((c) => m.cena.chunkMontado(...(c.split(',').map(Number) as [number, number])))) {
         const t = m.relogio.t;
         if (t - t0 > 20_000) throw new Error('não montou');
         ORCAMENTO.vezes = limite === 30 ? vezesDoOrcamento(intervalo, trabalho, ORCAMENTO.vezes) : 1;
+        ORCAMENTO.anteriorMs = trabalho;
         m.quadro(0, 0);
         trabalho = base + m.relogio.t - t;
         intervalo = Math.max(1000 / limite, Math.ceil(trabalho / tela) * tela);
+        if (intervalo > 34) perdidos++;
         m.relogio.t = t + intervalo;
       }
-      return m.relogio.t - t0;
+      return { ms: m.relogio.t - t0, perdidos };
     };
     try {
-      for (const base of [3, 8, 14, 25]) for (const custo of [0.7, 1, 2.3, 7]) expect(chegada(30, base, custo), `${base} ms, job de ${custo}`).toBeLessThanOrEqual(chegada(60, base, custo) + 1000 / 30);
+      for (const base of [3, 8, 14, 25]) for (const custo of [0.7, 1, 2.3, 7, 9, 14, 18]) {
+        const nome = `${base} ms, job de ${custo}`, em30 = montagem(30, base, custo);
+        expect(em30.ms, nome).toBeLessThanOrEqual(montagem(60, base, custo).ms + 1000 / 30);
+        // O job pesado que chega num quadro leve não derruba o ritmo: a segunda volta só vem se couber.
+        if (base + custo <= 30) expect(em30.perdidos, nome).toBe(0);
+      }
     } finally {
       ORCAMENTO.vezes = 1;
+      ORCAMENTO.anteriorMs = 0;
     }
   });
 

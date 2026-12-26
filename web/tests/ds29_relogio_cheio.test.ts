@@ -282,7 +282,7 @@ describe('DS36: a corrida diz o que cada engasgo fez', () => {
   /** O que veio logo depois de as etapas do desenho se ligarem na corrida. */
   const depoisDaCorrida = (marcas: string[]): string => marcas[marcas.indexOf('ligar:corrida') + 1];
   /** A corrida com uma troca de janela no quadro `troca` e um intervalo longo antes do quadro `longo`; `cancela`: o quadro em que o mapa para; `parada`: o quadro que uma mensagem do Worker de 44 ms atrasa. */
-  async function correr(troca: number, longo: number, cancela = Infinity, parada = Infinity) {
+  async function correr(troca: number, longo: number, cancela = Infinity, parada = Infinity, ritmo: 60 | 30 = 60) {
     const a = new Aparelho();
     let k = -1, vigias = 0, soltas = 0, zeros = 0, detalhados = 0;
     const cargas: { soltas: number; k: number }[] = [];
@@ -293,6 +293,7 @@ describe('DS36: a corrida diz o que cada engasgo fez', () => {
       cfg: so,
       atrasar: () => { if (k === parada) a.passar(45); },
       ctx: {
+        ritmo: () => RITMOS[ritmo],
         mensagem: () => (k === parada ? 44 : 0),
         correr: () => { k = 0; }, pular: () => {}, janela: () => (k >= troca ? '1,0' : '0,0'), posicao: () => ({ x: 0, z: 0 }),
         envios: () => (detalhados++, { programas: k, envios: 7, kb: 3, buffers: 2, texturas: 1 }),
@@ -322,6 +323,18 @@ describe('DS36: a corrida diz o que cada engasgo fez', () => {
     expect(cargas.filter((x) => x.k >= 40).map((x) => x.soltas)[0]).toBe(1);
     // As etapas do desenho também: o passo seguinte começa sem elas.
     expect(depoisDaCorrida(marcas)).toBe('zerar');
+  });
+
+  it('DS45: em 30, a corrida se julga pelo ritmo: o limiar do engasgo e a folga', async () => {
+    const [a, b] = [await correr(10, 14), await correr(10, 14, Infinity, Infinity, 30)].map(({ c }) => c as unknown as { limiar_ms: number; potencial: { fps: number; folga_pct: number } });
+    expect([a.limiar_ms, b.limiar_ms]).toEqual([26.7, RITMOS[30].perdidoMs]);
+    expect(b.potencial.folga_pct).toBeCloseTo(100 * (1 - 30 / b.potencial.fps), 0);
+  });
+
+  it('DS45: o quadro de 30 ms é perdido em 60 e não em 30', async () => {
+    const perdidos = async (ritmo: 60 | 30): Promise<number> => (await rodar(new Aparelho(), [50, 90], () => {}, { ctx: { ritmo: () => RITMOS[ritmo] } })).r.medidas[0].perdidos!.perdidos;
+    expect(await perdidos(60)).toBeGreaterThan(0);
+    expect(await perdidos(30)).toBe(0);
   });
 
   it('as coletas de antes da corrida não contam no primeiro quadro dela', async () => {
