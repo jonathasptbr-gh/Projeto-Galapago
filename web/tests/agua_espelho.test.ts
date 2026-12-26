@@ -187,6 +187,73 @@ describe('o espelho de plantas', () => {
     }
   });
 
+  it('o que sai por estar fora do alvo não pintaria nada nele, andando para qualquer lado; parada, a janela não sobra em volta da tela', () => {
+    const alvo = new THREE.OrthographicCamera(), larga = [agua(2, 3, -4, 80)];
+    alvo.matrixAutoUpdate = alvo.matrixWorldAutoUpdate = false;
+    for (const semente of [5, 61, 804]) for (const perto of [false, true]) {
+      const r = sorteio(semente), janela = new JanelaDaAgua(), cam = perto ? cameraPerto() : camera();
+      let dentro = 0, fora = 0, rumo = 0;
+      for (let k = 0; k < 300; k++) {
+        if (k % 25 === 0) rumo = r() * 2 * Math.PI;
+        if (k % 25 < 20) { cam.position.x += Math.cos(rumo) * 0.15; cam.position.z += Math.sin(rumo) * 0.15; cam.updateMatrixWorld(); }
+        janela.conferir(larga, cam);
+        apontarEspelho(cam, janela.nivel, 280, 500, alvo);
+        for (let j = 0; j < 20; j++) {
+          const p = new THREE.Vector3(cam.position.x - 5 + (r() - 0.5) * 24, 2 + r() * 3, cam.position.z - 14 + (r() - 0.5) * 34);
+          const q = p.clone().applyMatrix4(alvo.matrixWorldInverse).applyMatrix4(alvo.projectionMatrix), passa = janela.alcanca(p.x, p.y, p.z, 0.05);
+          if (Math.abs(q.x) <= 1 && Math.abs(q.y) <= 1 && Math.abs(q.z) <= 1) { dentro++; expect(passa).toBe(true); }
+          else if (!passa) fora++;
+        }
+      }
+      expect(dentro).toBeGreaterThan(300);
+      expect(fora).toBeGreaterThan(300);
+    }
+    // A tela tem 4 u para cada lado; o alvo, 4,64.
+    const cam = camera(), janela = new JanelaDaAgua(), lado = new THREE.Vector3(1, 0, 0).transformDirection(cam.matrixWorld);
+    const cabe = (u: number): boolean => { const p = new THREE.Vector3(3, 2, -4).addScaledVector(lado, u); return janela.alcanca(p.x, p.y, p.z, 0.1); };
+    const anda = (u: number): void => { cam.position.addScaledVector(lado, u); cam.updateMatrixWorld(); janela.conferir(larga, cam); };
+    anda(0);
+    expect([cabe(4.6), cabe(6), cabe(-4.6), cabe(-6)]).toEqual([true, false, true, false]);
+    // Andando para a direita, a janela dura quase `ANDAR`, e só sobra desse lado.
+    anda(0.3);
+    const versao = janela.versao;
+    expect([cabe(6.5), cabe(-6)]).toEqual([true, false]);
+    for (let u = 0; u < 2; u += 0.2) anda(0.2);
+    expect(janela.versao).toBe(versao);
+    anda(0.4);
+    expect(janela.versao).toBe(versao + 1);
+    // Voltou: refaz logo. Parou: aperta uma vez só.
+    anda(-0.4);
+    expect(janela.versao).toBe(versao + 2);
+    for (let k = 0; k < 3; k++) anda(0);
+    expect(janela.versao).toBe(versao + 3);
+  });
+
+  it('a planta de triângulos soltos vai ao alvo com índice, sem vértice repetido, com os mesmos triângulos na mesma ordem; outro chunk da mesma planta não refaz a malha', () => {
+    const { r, cru } = renderer(), cena = new THREE.Scene(), mat = new THREE.MeshBasicMaterial(), feitas: THREE.InstancedMesh[] = [];
+    // Os programas do three, como depois de compilar: o do espelho lê a posição e o uv, e não a normal.
+    const programas = new Map([['p', { getAttributes: () => ({ position: 0, uv: 0, instanceMatrix: 0 }) }]]);
+    Object.assign(cru, { properties: { get: () => ({ programs: programas }) } });
+    cru.render = (c: THREE.Scene) => { feitas.push(...(c.children as THREE.InstancedMesh[])); };
+    const solta = new THREE.PlaneGeometry(1, 1, 3, 2).toNonIndexed(), doChunk = (): THREE.InstancedMesh => {
+      const o = planta('flora:Samambaia', mat, 'samambaia');
+      o.geometry = new THREE.BufferGeometry();
+      for (const n in solta.attributes) o.geometry.setAttribute(n, solta.attributes[n]);
+      return o;
+    };
+    const a = doChunk(), b = doChunk();
+    cena.add(agua(), a, b);
+    const quadro = (): void => { recomecarEspelho(); desenharEspelho(r, cena, camera(), 720, 1280, new THREE.Color()); };
+    quadro();
+    const g = feitas[0].geometry, i = g.index!, vertices = (nome: string): number[] => Array.from({ length: i.count }, (_, k) => [g.attributes[nome].getX(i.getX(k)), g.attributes[nome].getY(i.getX(k))]).flat();
+    expect([i.count, g.attributes.position.count, g.attributes.normal]).toEqual([36, 12, undefined]);
+    for (const nome of ['position', 'uv']) expect(vertices(nome)).toEqual(Array.from({ length: 36 }, (_, k) => [solta.attributes[nome].getX(k), solta.attributes[nome].getY(k)]).flat());
+    a.visible = false;
+    quadro();
+    expect(feitas[1].geometry).toBe(g);
+    expect(feitas[1].count).toBe(1);
+  });
+
   it('a planta de vários chunks vai numa chamada só, sem a que não cai na água; só se refaz quando algo muda', () => {
     const { r, cru } = renderer(), cena = new THREE.Scene(), mat = new THREE.MeshBasicMaterial(), feitas: THREE.InstancedMesh[] = [];
     const a = planta('flora:Samambaia', mat, 'samambaia', [[3, 2, -4], [40, 2, 40], [3.5, 2, -4]]), b = planta('flora:Samambaia', mat, 'samambaia', [[2.5, 2, -4]]), longe = planta('flora:Samambaia', mat, 'samambaia', [[60, 2, 60]]);
@@ -343,7 +410,11 @@ describe('o espelho de plantas', () => {
       const { r, feito } = renderer(), cena = new THREE.Scene();
       cena.add(...aguas, ...o);
       soltarEspelho();
-      desenharEspelho(r, cena, camera(), 720, 1280, new THREE.Color());
+      // A tela alta mostra também a água de cima.
+      const cam = camera();
+      cam.top = 12;
+      cam.updateProjectionMatrix();
+      desenharEspelho(r, cena, cam, 720, 1280, new THREE.Color());
       return feito.flat();
     };
     const moita = (alto: number): THREE.InstancedMesh => planta('beira:0', undefined, undefined, [acima(alto)]), bicho = planta('cenario-formas', undefined, undefined, [acima(8)]);

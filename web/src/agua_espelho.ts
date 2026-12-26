@@ -6,7 +6,8 @@ import { separarTranslacaoDaVista, somarRestoNaProjecao } from './origem_render'
 import { novoTipo, percorrerTipo, tirarTipo, type TipoDeMalha } from './percurso_cena';
 import { raioDeRecorte } from './recorte_flora';
 import { SelecaoInstancias } from './recorte_instancias';
-import { ehInstancia } from './sombra_indexada';
+import { esferaDaArvore } from './esfera_curvada';
+import { ativosDoMaterial, ehInstancia, gemeaDeSombra } from './sombra_indexada';
 import { categoriaDe } from './visibilidade';
 
 /**
@@ -17,7 +18,7 @@ import { categoriaDe } from './visibilidade';
  * tela: o alvo se desenha para um nível, e cada lâmina soma o deslocamento dela.
  *
  * Só vai ao alvo o que pode cair em água à vista (`JanelaDaAgua`), e as instâncias da mesma planta em todos os chunks
- * vão numa chamada só (`Lote`). As duas contas ficam guardadas enquanto a câmera anda menos de `ANDAR`.
+ * vão numa chamada só (`Lote`), sem vértice repetido. As duas contas ficam guardadas enquanto a câmera anda menos de `ANDAR`.
  */
 
 export type GrupoDoEspelho = 'arvores' | 'arbustos' | 'beira' | 'bichos';
@@ -40,8 +41,8 @@ export const espelho = {
 const REDUCAO = 3;
 /** Folga em volta da tela (fração do lado): a onda e a água de outro nível leem fora dela. */
 const FOLGA = 0.08;
-/** A janela da água vale enquanto a câmera anda menos que isto (u). */
-const ANDAR = 2;
+/** A janela da água vale enquanto a câmera anda menos que isto (u) para onde ia, e `DESVIO` para os outros lados (soma aos dois). */
+const ANDAR = 2, DESVIO = 0.25;
 /** O quanto (u) a onda entorta a leitura do alvo, mais o passo entre os vértices da lâmina. */
 const FOLGA_DA_ONDA = 1.5;
 /** Até esta distância (u) da linha d'água, terra adentro, a lâmina pode aparecer: a margem ondula. */
@@ -272,6 +273,11 @@ function andou(g: Float64Array, cam: THREE.Camera): number {
   for (let i = 0; i < 16; i++) if ((i < 12 && Math.abs(g[i] - m[i]) > 1e-6) || Math.abs(g[16 + i] - p[i]) > 1e-6) return Infinity;
   return Math.hypot(g[12] - m[12], g[13] - m[13], g[14] - m[14]);
 }
+/** O quanto (u) ela andou para a direita e para cima da tela. */
+function naTela(g: Float64Array, cam: THREE.Camera): [number, number] {
+  const m = cam.matrixWorld.elements, x = m[12] - g[12], y = m[13] - g[13], z = m[14] - g[14];
+  return [m[0] * x + m[1] * y + m[2] * z, m[4] * x + m[5] * y + m[6] * z];
+}
 const espelhado = (nivel: number): THREE.Matrix4 => _e.makeScale(1, -1, 1).setPosition(0, 2 * nivel, 0);
 const naPerspectiva = (cam: THREE.Camera): boolean => Number.isFinite((cam as { olho?: number }).olho ?? Infinity);
 
@@ -322,6 +328,11 @@ export class JanelaDaAgua {
   /** Na câmera próxima, a distância da água mais perto do olho. */
   private distancia = 1;
   private readonly camera = new Float64Array(32);
+  /** A câmera da conferência anterior, e o quanto (u) ela ainda pode andar para a esquerda, a direita, baixo e cima da tela. */
+  private readonly ultima = new Float64Array(32);
+  private readonly sobra = [0, 0, 0, 0];
+  /** O que o alvo mostra enquanto a janela dura, em células: x0, x1, y0, y1. */
+  private readonly vista = [0, 0, 0, 0];
   private laminas: unknown[] = [];
 
   get vazia(): boolean { return this.largura === 0; }
@@ -332,8 +343,15 @@ export class JanelaDaAgua {
   /** Lê a água à vista de novo, se a câmera ou as lâminas mudaram. */
   conferir(laminas: readonly THREE.Mesh[], cam: THREE.Camera): void {
     const perto = naPerspectiva(cam), agora = laminas.flatMap((l) => [l.geometry, (l.geometry.attributes.position as THREE.BufferAttribute | undefined)?.version]);
-    if (agora.length && agora.length === this.laminas.length && agora.every((x, i) => x === this.laminas[i]) && andou(this.camera, cam) <= (perto ? 0 : ANDAR)) return;
+    const passo = andou(this.ultima, cam), [dx, dy] = naTela(this.ultima, cam), [x, y] = naTela(this.camera, cam), s = this.sobra;
+    guardarCamera(this.ultima, cam);
+    const serve = perto ? andou(this.camera, cam) === 0
+      : andou(this.camera, cam) < Infinity && -x <= s[0] && x <= s[1] && -y <= s[2] && y <= s[3] && (passo > 0 || Math.max(...s) <= DESVIO);
+    if (serve && agora.length && agora.length === this.laminas.length && agora.every((x, i) => x === this.laminas[i])) return;
     guardarCamera(this.camera, cam);
+    // Sobra só para onde a câmera vai: parada ou girando, a janela é a da tela.
+    const rumo = passo > 0 && passo < Infinity ? ANDAR / Math.max(Math.hypot(dx, dy), 1e-9) : 0;
+    [-dx, dx, -dy, dy].forEach((d, i) => { s[i] = perto ? 0 : DESVIO + Math.max(0, d * rumo); });
     this.laminas = agora;
     this.versao++;
     this.perto = perto;
@@ -380,6 +398,7 @@ export class JanelaDaAgua {
       this.porUnidade = 1 / CELULA;
       this.ida.set(e[0], e[1], e[2], 0, e[4], -e[5], e[6], 0, 0, 0, 0, 0, 0, 0, 0, CELULA);
     }
+    this.enquadrar(e, proj);
     const p = this.pontos;
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
     this.distancia = Infinity;
@@ -411,6 +430,21 @@ export class JanelaDaAgua {
     this.caixa.max.set(x1 + 1 + folga, y1 + 1 + folga);
   }
 
+  /** O que o alvo mostra, com a `sobra` do andar e uma célula pelo encaixe da grade dele (`apontarEspelho`). */
+  private enquadrar(e: ArrayLike<number>, proj: ArrayLike<number>): void {
+    const v = this.vista, borda = 1 + 2 * FOLGA;
+    if (this.perto) {
+      v[0] = v[2] = -borda * CELULAS_PERTO - 1;
+      v[1] = v[3] = borda * CELULAS_PERTO + 1;
+      return;
+    }
+    const cx = e[0] * e[12] + e[1] * e[13] + e[2] * e[14], cy = e[4] * e[12] + e[5] * (e[13] - 2 * this.nivel) + e[6] * e[14];
+    v[0] = (cx - (borda + proj[12]) / proj[0] - this.sobra[0]) / CELULA - 1;
+    v[1] = (cx + (borda - proj[12]) / proj[0] + this.sobra[1]) / CELULA + 1;
+    v[2] = (cy - (borda + proj[13]) / proj[5] - this.sobra[2]) / CELULA - 1;
+    v[3] = (cy + (borda - proj[13]) / proj[5] + this.sobra[3]) / CELULA + 1;
+  }
+
   /** A folga da onda, em células: na câmera próxima, a da água mais perto do olho. */
   private folga(): number { return (FOLGA_DA_ONDA * this.porUnidade) / (this.perto ? Math.max(1, this.distancia) : 1); }
 
@@ -425,8 +459,10 @@ export class JanelaDaAgua {
         return true;
       }
     }
-    const r = (raio * this.porUnidade) / (this.perto ? w - raio : 1) + this.folga(), l = this.largura + 1;
+    const tamanho = (raio * this.porUnidade) / (this.perto ? w - raio : 1), r = tamanho + this.folga(), l = this.largura + 1, v = this.vista;
     const cx = (e[0] * x + e[4] * y + e[8] * z + e[12]) / w - this.x0, cy = (e[1] * x + e[5] * y + e[9] * z + e[13]) / w - this.y0;
+    // Fora do alvo não se desenha nada.
+    if (cx + this.x0 + tamanho < v[0] || cx + this.x0 - tamanho > v[1] || cy + this.y0 + tamanho < v[2] || cy + this.y0 - tamanho > v[3]) return false;
     if (cx + r < 0 || cy + r < 0 || cx - r > this.largura || cy - r > this.altura) return false;
     const a = Math.max(0, Math.floor(cx - r)), b = Math.min(this.largura, Math.floor(cx + r) + 1);
     const c = Math.max(0, Math.floor(cy - r)), d = Math.min(this.altura, Math.floor(cy + r) + 1);
@@ -479,7 +515,8 @@ function esferaDaInstancia(m: THREE.InstancedMesh, i: number, grupo: GrupoDoEspe
   }
   if (g.boundingSphere === null) g.computeBoundingSphere();
   const escala = _instancia.getMaxScaleOnAxis(), malha = String(m.userData.malha ?? '');
-  _esfera.copy(g.boundingSphere!).applyMatrix4(_instancia);
+  esferaDaArvore(g, g.boundingSphere!, i, _esfera);
+  _esfera.applyMatrix4(_instancia);
   _esfera.radius = raioDeRecorte(String(m.userData.tipo ?? ''), _esfera.radius, escala, malha.startsWith('Folhas_Salgueiro_'));
   return _esfera;
 }
@@ -517,7 +554,6 @@ class Lote {
   vazio = 0;
   solto = false;
   private malha: THREE.InstancedMesh | null = null;
-  private base: THREE.BufferGeometry | null = null;
   /** A janela, as fontes e as instâncias delas que a malha guarda. */
   private janela = 0;
   private assinatura: unknown[] = [];
@@ -539,12 +575,14 @@ class Lote {
     this.solto = true;
   }
 
-  private formaDe(g: THREE.BufferGeometry): THREE.BufferGeometry {
-    return (this.material.userData.simples ? geometriaDaSombraSimples(g) : null) ?? g;
+  /** A forma que vai ao alvo: a copa simples, se há, e sem os vértices repetidos que o programa (já compilado) leria de novo. */
+  private formaDe(g: THREE.BufferGeometry, r?: THREE.WebGLRenderer): THREE.BufferGeometry {
+    const forma = (this.material.userData.simples ? geometriaDaSombraSimples(g) : null) ?? g, ativos = r ? ativosDoMaterial(r, this.material) : null;
+    return (ativos && gemeaDeSombra(forma, ativos)) ?? forma;
   }
 
   /** A malha em dia com as fontes, ou `null` sem nenhuma instância. */
-  preparar(janela: JanelaDaAgua): THREE.InstancedMesh | null {
+  preparar(janela: JanelaDaAgua, r: THREE.WebGLRenderer): THREE.InstancedMesh | null {
     const f = this.fontes.map((x) => x.o as THREE.InstancedMesh), a = this.assinatura;
     if (espelho.comoGirando) a.length = 0;
     let mesmas = this.malha !== null && a.length === f.length * 4;
@@ -555,7 +593,7 @@ class Lote {
       a.length = 0;
       for (const m of f) a.push(m, m.instanceMatrix.version, m.count, m.instanceColor?.version);
     }
-    if (!mesmas || this.janela !== janela.versao) this.encher(f, this.escolher(janela, f, mesmas));
+    if (!mesmas || this.janela !== janela.versao) this.encher(f, this.escolher(janela, f, mesmas), r);
     this.janela = janela.versao;
     return this.malha!.count ? this.malha : null;
   }
@@ -581,12 +619,12 @@ class Lote {
     return igual && k === antes ? -1 : k;
   }
 
-  private encher(f: readonly THREE.InstancedMesh[], n: number): void {
+  private encher(f: readonly THREE.InstancedMesh[], n: number, r: THREE.WebGLRenderer): void {
     if (n < 0) return;
-    const base = this.formaDe(f[0].geometry);
+    const base = this.formaDe(f[0].geometry, r);
     let cabem = 0;
     for (const m of f) cabem += m.count;
-    if (!this.malha || base !== this.base || this.malha.instanceMatrix.count < cabem) this.criar(f[0], base, cabem);
+    if (!this.malha || !mesmaForma(base, this.malha.geometry) || this.malha.instanceMatrix.count < cabem) this.criar(f[0], base, cabem);
     const alvo = this.malha!, nomes = Object.keys(base.attributes).filter((n) => ehInstancia(base.attributes[n]));
     alvo.matrixWorld.copy(f[0].matrixWorld);
     _inversa.copy(alvo.matrixWorld).invert();
@@ -625,7 +663,6 @@ class Lote {
     if (de.instanceColor) malha.instanceColor = vazio(de.instanceColor);
     malha.name = de.name;
     malha.frustumCulled = malha.matrixAutoUpdate = malha.matrixWorldAutoUpdate = false;
-    this.base = base;
   }
 
   soltar(): void {
@@ -639,6 +676,9 @@ class Lote {
     this.malha = null;
   }
 }
+/** A mesma planta, qualquer que seja o chunk: a geometria é de cada um, e os vértices e o índice, de todos. */
+const mesmaForma = (a: THREE.BufferGeometry, b: THREE.BufferGeometry): boolean => a.index === b.index && a.attributes.position === b.attributes.position
+  && a.drawRange.start === b.drawRange.start && a.drawRange.count === b.drawRange.count;
 function copiar(de: THREE.BufferAttribute, i: number, para: THREE.BufferAttribute, k: number): void {
   const t = de.itemSize, a = de.array, b = para.array;
   for (let q = 0; q < t; q++) b[k * t + q] = a[i * t + q];
@@ -785,7 +825,7 @@ export function desenharEspelho(r: THREE.WebGLRenderer, cena: THREE.Object3D, ca
   }
   g.fila.children.length = 0;
   for (const l of g.lotes.values()) {
-    const malha = l.fontes.length ? l.preparar(janela) : null;
+    const malha = l.fontes.length ? l.preparar(janela, r) : null;
     if (malha) g.fila.children.push(malha);
   }
   descansarLotes(g);
