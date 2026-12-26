@@ -225,19 +225,22 @@
           "estacao": "lago",
           "etapas": [ "agua", "agua-contato", "agua-enxuta", "agua-lastro" ],
           "teto_s": 70,
-          "blocos": 32
+          "blocos": 32,
+          "pronto_s": 20
         },
         {
           "estacao": "vagalumes",
           "etapas": [ "agua", "agua-contato", "agua-enxuta", "agua-lastro", "chao", "chao-sem-pedra" ],
           "teto_s": 110,
-          "blocos": 32
+          "blocos": 32,
+          "pronto_s": 20
         },
         {
           "estacao": "mata",
           "etapas": [ "copa-sem-furo", "copas" ],
           "teto_s": 25,
-          "blocos": 32
+          "blocos": 32,
+          "pronto_s": 20
         }
       ],
       "gpu_teto_s": 70,

@@ -276,11 +276,9 @@ const DESCARTE_GPU = 4;
 /** Amostras da carga fixa no começo e no fim de cada TESTE DE GPU. */
 const CARGAS_DO_TESTE = 8;
 
-/** Quanto o TESTE DE GPU espera por um programa novo (ms): o da água, no S20 FE, pode passar dos 6 s de sempre, e medido antes não vale. */
-const PRONTO_NO_MAPA_MS = 20_000;
 /** O teto e os blocos do TESTE DE GPU numa estação. */
-export const opcoesDaGpu = (p: Pick<Extract<PassoMapa, { tipo: 'gpu' }>, 'teto_s' | 'blocos'>): Partial<OpcoesTesteGpu> =>
-  ({ tetoMs: p.teto_s * 1000, prontoMaxMs: PRONTO_NO_MAPA_MS, cargas: CARGAS_DO_TESTE, intercalado: { ...INTERCALADO_PADRAO, blocos: p.blocos ?? INTERCALADO_PADRAO.blocos } });
+export const opcoesDaGpu = (p: Pick<Extract<PassoMapa, { tipo: 'gpu' }>, 'teto_s' | 'blocos' | 'pronto_s'>): Partial<OpcoesTesteGpu> =>
+  ({ tetoMs: p.teto_s * 1000, ...(p.pronto_s ? { prontoMaxMs: p.pronto_s * 1000 } : {}), cargas: CARGAS_DO_TESTE, intercalado: { ...INTERCALADO_PADRAO, blocos: p.blocos ?? INTERCALADO_PADRAO.blocos } });
 /** Quadros da corrida guardados com detalhe: onde todos se perdem, só os primeiros. */
 const DETALHES_MAX = 400;
 /** A corrida acaba a esta distância do último ponto (m). */

@@ -50,7 +50,7 @@ const limiteDe = (r: ResultadoMapa): number => (r.configuracao as { limite_quadr
 
 export function linhasDoResultado(r: ResultadoMapa): SecaoResultado[] {
   if (r.fps_real) return linhasDoReal(r.fps_real as FpsReal, r.energia as { carregando?: boolean } | null);
-  if (r.roteiro === 'agua') return leituraDoTesteDaAgua((r.gpu ?? []) as GpuDoLugar[], (id) => (r.estacoes as { id: string; rotulo: string }[] | undefined)?.find((e) => e.id === id)?.rotulo ?? id);
+  if (r.roteiro === 'agua') return leituraDoTesteDaAgua((r.gpu ?? []) as GpuDoLugar[], (id) => (r.estacoes as { id: string; rotulo: string }[] | undefined)?.find((e) => e.id === id)?.rotulo ?? id, !!(r.energia as { carregando?: boolean } | null)?.carregando);
   const lista = r.do_pior_ao_melhor as { estacao: string; rotulo: string; potencial: Potencial; cor: Cor; fps: number; fps_1pc: number; aviso: string | null; relogio?: number | null; relogio_cheio?: boolean | null; perdidos?: { perdidos: number; culpado: string | null } | null; corrigido?: NoRelogioPleno | null }[];
   const limite = limiteDe(r);
   const nome = (id: string): string => lista.find((l) => l.estacao === id)?.rotulo ?? id;

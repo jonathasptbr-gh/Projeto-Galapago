@@ -83,8 +83,8 @@ export interface TemposEnsaio {
   aquecer_gpu_s: number;
 }
 
-/** O TESTE DE GPU numa estação: as etapas, na ordem, até `teto_s` (sem ele, o `gpu_teto_s` da versão), em `blocos` ABBA (sem ele, os do teste). */
-export interface GpuEnsaio { estacao: string; etapas: string[]; teto_s?: number; blocos?: number }
+/** O TESTE DE GPU numa estação: as etapas, na ordem, até `teto_s` (sem ele, o `gpu_teto_s` da versão), em `blocos` ABBA, esperando até `pronto_s` por um programa novo (sem eles, os do teste). */
+export interface GpuEnsaio { estacao: string; etapas: string[]; teto_s?: number; blocos?: number; pronto_s?: number }
 
 /** FPS REAL SEM LIMITE: quanto roda em cada lugar (`medir_s`); `depois`: o possível se mede de novo no fim, já quente. */
 export interface VazaoEnsaio { acalmar_s: number; trecho_s: number; trecho_quadros: number; estacoes: { estacao: string; medir_s: number; depois?: boolean }[] }
@@ -122,7 +122,7 @@ export interface ConfigMapaTestes {
 export type PassoMapa =
   | { tipo: 'estacao'; estacao: EstacaoEnsaio; tempos: TemposEnsaio; repete?: boolean }
   | { tipo: 'corrida'; corrida: CorridaEnsaio; tempos: TemposEnsaio }
-  | { tipo: 'gpu'; estacao: EstacaoEnsaio; tempos: TemposEnsaio; etapas: string[]; teto_s: number; blocos?: number | undefined }
+  | { tipo: 'gpu'; estacao: EstacaoEnsaio; tempos: TemposEnsaio; etapas: string[]; teto_s: number; blocos?: number | undefined; pronto_s?: number | undefined }
   | { tipo: 'vazao'; estacao: EstacaoEnsaio; tempos: TemposEnsaio; plano: PlanoVazao };
 
 /** Confere os dados (erro com o motivo: o botão não abre um roteiro quebrado). */
@@ -169,7 +169,7 @@ export function montarRoteiro(cfg: ConfigMapaTestes, versao: Versao): PassoMapa[
   return [
     ...v.estacoes.map((id, i): PassoMapa => ({ tipo: 'estacao', estacao: estacao(id), tempos: primeira(i) })),
     ...(v.corrida ? [{ tipo: 'corrida', corrida, tempos } as const] : []),
-    ...v.gpu.map((g, i): PassoMapa => ({ tipo: 'gpu', estacao: estacao(g.estacao), tempos: v.estacoes.length ? tempos : primeira(i), etapas: g.etapas, teto_s: g.teto_s ?? v.gpu_teto_s, blocos: g.blocos })),
+    ...v.gpu.map((g, i): PassoMapa => ({ tipo: 'gpu', estacao: estacao(g.estacao), tempos: v.estacoes.length ? tempos : primeira(i), etapas: g.etapas, teto_s: g.teto_s ?? v.gpu_teto_s, blocos: g.blocos, pronto_s: g.pronto_s })),
     ...v.estacoes.slice(0, 1).map((id): PassoMapa => ({ tipo: 'estacao', estacao: estacao(id), tempos, repete: true })),
   ];
 }

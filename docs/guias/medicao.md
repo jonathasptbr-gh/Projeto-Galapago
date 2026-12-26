@@ -31,7 +31,7 @@ Sempre ligado, em memória reservada de antemão: não aloca por quadro. **GRAVA
 - **A coleta grande** vem de `gc_grande`, contada pelos canários (`ligarCanario`); o aviso chega um quadro depois. Ler o heap cria um objeto: por isso só se lê de tempos em tempos e no quadro lento.
 
 ## Teste de GPU
-Arquivos: `teste_gpu.ts`, `teste_gpu_jogo.ts`, `agua_enxuta.ts`, `flora_sombra_medicao.ts`
+Arquivos: `teste_gpu.ts`, `teste_gpu_jogo.ts`, `agua_enxuta.ts`, `etapas_teste_agua.ts`, `flora_sombra_medicao.ts`
 
 Mede quanto cada etapa do desenho custa no aparelho, que não tem cronômetro de GPU. `zoom-perto` e `camera-proxima` só comparam a vista.
 A lista de etapas é `etapasDoJogo` ([`teste_gpu_jogo.ts`](../../web/src/teste_gpu_jogo.ts)); só entram as que o perfil e a cena usam (as das poças, só com poças na tela).
@@ -57,7 +57,7 @@ Dados: `mapa_testes.json`
 
 - **Mundo de ensaio** (vida protegida, relógio a 1×, câmera automática desligada): o botão grava o save, guarda na aba o endereço de volta e recarrega com `?ensaio=1`: semente do JSON, sem tela de abertura, sem ler vida nem edições, e o [armazenamento](web.md#preferências-e-save) não grava nada.
 - **Configuração fixa:** o SUB-BOSQUE e as `opcoes` do JSON (as que estão para virar padrão); o resto fica no padrão do código, e escolha visual do jogador não entra. A qualidade é a do jogador. Tudo vai em `configuracao`.
-- **TESTE DA ÁGUA, DO CHÃO E DAS COPAS (~5 min):** só o TESTE DE GPU, sem o LIMITE DE QUADROS, com as etapas e as réguas do [estudo](../estudos/s20fe-30/README.md#4-o-teste-no-aparelho-a-receita). Na dúvida a resposta é repetir, e medida que não vale não vira resposta (`leituraDoTesteDaAgua`).
+- **TESTE DA ÁGUA, DO CHÃO E DAS COPAS (~5 min), temporário:** responde ao [estudo](../estudos/s20fe-30/README.md#4-o-teste-no-aparelho-a-receita), só com o TESTE DE GPU e sem o LIMITE DE QUADROS. Com a resposta dos dois aparelhos sai inteiro: botão, roteiro `agua`, `etapas_teste_agua.ts` e leitura.
 - **Estação** é um lugar com um momento: clima, mês, hora, zoom, cheia, poça, fogo ou vagalumes. Uma é leve de propósito, a referência.
 - **Cena conferida:** a medida espera a janela em volta dela e os programas (com teto). O resultado avisa `cena errada` quando ela não está no ponto, a cena não carregou, falta o que ela pede (fogo, poça, vagalumes, cheia) ou o pior quadro fica abaixo do `esperado`, em chamadas ou triângulos.
 - **FPS potencial** é o número principal: 1000 / o maior entre a CPU (trabalho do quadro) e a GPU. A **folga** é o que sobra dos 16,7 ms (33,3 no limite de 30; as cores não mudam). A amostra da GPU é da câmera parada, com um quarto do espelho de plantas: o custo inteiro está na etapa `agua-espelho`.

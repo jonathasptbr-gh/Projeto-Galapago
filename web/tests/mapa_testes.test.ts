@@ -12,6 +12,7 @@ import { superficieDepoisDe } from '../src/sim/superficie_volta';
 import { Tempo } from '../src/sim/tempo';
 import { completarSha, opcaoDoEnsaio, opcoesDaGpu, type ResultadoMapa } from '../src/mapa_testes_view';
 import { gerarVegetacaoDaJanela, mundoDaJanela } from '../src/mundo_chunks';
+import { QUADROS_DA_ETAPA } from '../src/leitura_teste_agua';
 import { linhasDoResultado } from '../src/resultado_mapa_testes';
 import { Corpo, type Defs } from '../src/sim/corpo';
 import { MARGEM_JANELA } from '../src/sim/mapa/gerenciador';
@@ -80,8 +81,8 @@ describe('MAPA DE TESTES: os dados e o roteiro', () => {
     for (const v of Object.values(cfg.versoes)) for (const g of v.gpu) if (cfg.estacoes.find((e) => e.id === g.estacao)!.cena.cheia) {
       for (const e of ['agua-reflexo-ceu', 'agua-espelho']) expect(g.etapas).not.toContain(e);
     }
-    expect(opcoesDaGpu(de('outono'))).toEqual({ tetoMs: 34_000, prontoMaxMs: 20_000, cargas: 8, intercalado: { ...INTERCALADO_PADRAO, blocos: 32 } });
-    expect(opcoesDaGpu(de('lago'))).toEqual({ tetoMs: 18_000, prontoMaxMs: 20_000, cargas: 8, intercalado: INTERCALADO_PADRAO });
+    expect(opcoesDaGpu(de('outono'))).toEqual({ tetoMs: 34_000, cargas: 8, intercalado: { ...INTERCALADO_PADRAO, blocos: 32 } });
+    expect(opcoesDaGpu(de('lago'))).toEqual({ tetoMs: 18_000, cargas: 8, intercalado: INTERCALADO_PADRAO });
     const torto = structuredClone(cfg);
     torto.versoes.completo.gpu[0].blocos = 30;
     expect(validarConfig(torto)).toEqual(['completo: blocos de pedras']);
@@ -112,7 +113,8 @@ describe('MAPA DE TESTES: os dados e o roteiro', () => {
     // O quadro em rajada do S20 FE (ms) em cada um: 32 blocos de 3 quadros de 2 desenhos por etapa, depois de 3 s da referência longa.
     const RAJADA: Record<string, number> = { lago: 69.6, vagalumes: 76.6, mata: 45.1 };
     for (const p of passos) if (p.tipo === 'gpu') {
-      expect(opcoesDaGpu(p).intercalado).toEqual({ ...INTERCALADO_PADRAO, blocos: 32 });
+      expect(opcoesDaGpu(p)).toMatchObject({ prontoMaxMs: 20_000, intercalado: { ...INTERCALADO_PADRAO, blocos: 32 } });
+      expect((p.blocos! / 2) * INTERCALADO_PADRAO.quadros).toBe(QUADROS_DA_ETAPA);
       const porEtapa = (p.blocos! * 3 * 2 * RAJADA[p.estacao.id]) / 1000;
       // Sobram 5 s para compilar os programas novos.
       expect(3 + porEtapa * (p.etapas.length - 1) + 5, p.estacao.id).toBeLessThan(p.teto_s);

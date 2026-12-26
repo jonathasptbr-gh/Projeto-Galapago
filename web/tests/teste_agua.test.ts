@@ -9,7 +9,8 @@ import { aplicarOclusao, criarOclusao } from '../src/oclusao_view';
 import { PERFIS } from '../src/qualidade';
 import { linhasDoResultado } from '../src/resultado_mapa_testes';
 import type { EtapaMedida } from '../src/sim/mapa_testes';
-import { etapasDoJogo, etapasQuebradas, semFuro, type ContextoTesteGpu } from '../src/teste_gpu_jogo';
+import { etapasDoTesteDaAgua, semFuro } from '../src/etapas_teste_agua';
+import { comOutroPrograma, etapasDoJogo, recusados, type ContextoTesteGpu } from '../src/teste_gpu_jogo';
 import { compilar, contar } from './apoio/shader';
 
 const guardados = Object.fromEntries(['uAguaObstN', 'uAguaEpicentrosN', 'uAguaChuva'].map((n) => [n, (luzAgua as unknown as Record<string, { value: number }>)[n].value]));
@@ -18,9 +19,7 @@ afterEach(() => {
   luzAgua.uAguaBrilhoLua.value.setRGB(0, 0, 0);
 });
 
-const etapasDe = (cena: THREE.Scene) => etapasDoJogo({
-  pipeline: { dpr: 1 }, cena, perfil: () => PERFIS.alta, sol: () => null, lobo: () => null, camera: () => new THREE.OrthographicCamera(),
-} as unknown as ContextoTesteGpu);
+const etapasDe = etapasDoTesteDaAgua;
 const malha = (cena: THREE.Scene, nome: string, mat: THREE.Material): void => {
   const m = new THREE.Mesh(new THREE.BufferGeometry(), mat);
   m.name = nome;
@@ -68,12 +67,23 @@ describe('a água enxuta e o lastro', () => {
     }
     // A de sempre, e a enxuta e o lastro com e sem luar.
     expect(chaves.size).toBe(5);
-    expect(chaveDaAgua(luzAgua)).not.toBe(chaveDaAgua({ ...luzAgua, uAguaRefracao: { value: 1 - luzAgua.uAguaRefracao.value } }));
+    // Tudo o que o texto fixa entra na chave.
+    const tudo = ['uAguaChuva', 'uAguaEpicentrosN', 'uAguaOlho', 'uAguaObstN', 'uAguaRefracao', 'uAguaMarolas', 'uAguaEspelhoLigado', 'uAguaBrilhoSol', 'uAguaBrilhoLua'];
+    const zero = Object.fromEntries(tudo.map((n) => [n, { value: n.includes('Brilho') ? new THREE.Color(0, 0, 0) : 0 }]));
+    expect(new Set([chaveDaAgua(zero), ...tudo.map((n) => chaveDaAgua({ ...zero, [n]: { value: 1 } }))]).size).toBe(tudo.length + 1);
   });
 
-  it('sem água nem copa com pré-passe, as etapas não existem', () => {
-    const ids = etapasDe(new THREE.Scene()).map((e) => e.id);
-    for (const id of ['agua-enxuta', 'agua-lastro', 'copa-sem-furo']) expect(ids).not.toContain(id);
+  it('sem água nem copa com pré-passe, as etapas não existem; no TESTE DE GPU avulso, nunca', () => {
+    const cena = new THREE.Scene();
+    expect(etapasDe(cena)).toEqual([]);
+    malha(cena, 'lago_rio', materialAguaRasa(undefined, { fixa: true }));
+    malha(cena, 'prepasse:flora:Folhas_Mata_0', new THREE.MeshLambertMaterial());
+    const novas = etapasDe(cena).map((e) => e.id);
+    expect(novas).toEqual(['agua-enxuta', 'agua-lastro', 'copa-sem-furo']);
+    const avulso = etapasDoJogo({
+      pipeline: { dpr: 1 }, cena, perfil: () => PERFIS.alta, sol: () => null, lobo: () => null, camera: () => new THREE.OrthographicCamera(),
+    } as unknown as ContextoTesteGpu).map((e) => e.id);
+    expect(avulso.filter((id) => novas.includes(id))).toEqual([]);
   });
 });
 
@@ -87,17 +97,26 @@ it('a copa sem furo perde a conta inteira e só ela', () => {
   expect(() => semFuro(sem)).toThrow('furo');
 });
 
-it('o programa que o aparelho recusou diz de que etapa é', () => {
-  const p = (cacheKey: string, runnable?: boolean) => ({ name: 'MeshLambertMaterial', cacheKey, diagnostics: runnable === undefined ? undefined : { runnable } });
-  const info = { programs: [p('a|teste:agua-enxuta|000|1-1-1,x', true), p('a|teste:agua-lastro|000|1-1-1,x', false), p('b|teste:agua-lastro|000|1-1-1,x', false), p('outro', false), p('c')] };
-  expect(etapasQuebradas({ info } as never)).toEqual(['agua-lastro']);
+it('o programa que o aparelho recusou diz de que etapa é, só se este teste o usou; e materiais diferentes não dividem a chave', () => {
+  const a = new THREE.MeshLambertMaterial(), b = new THREE.MeshLambertMaterial();
+  a.onBeforeCompile = (s) => { s.fragmentShader += '// a'; };
+  b.onBeforeCompile = (s) => { s.fragmentShader += '// b'; };
+  const volta = comOutroPrograma([a, b], 'etapa-x', () => {}, () => 'dia'), chaves = [a, b].map((m) => m.customProgramCacheKey());
+  expect(chaves[0]).not.toBe(chaves[1]);
+  volta();
+  const p = (cacheKey: string, runnable?: boolean) => ({ name: 'M', cacheKey, diagnostics: runnable === undefined ? undefined : { runnable } });
+  const com = (...programs: object[]) => recusados({ info: { programs } } as never);
+  expect(com(p(chaves[0], false), p('outro'))).toEqual({ programas_quebrados: ['M'], etapas_quebradas: ['etapa-x'] });
+  // O do outro lugar segue vivo e recusado, e não é o deste.
+  expect(com(p(chaves[0].replace('dia', 'noite'), false), p(chaves[0], true))).toEqual({ programas_quebrados: ['M'] });
+  expect(com(p(chaves[0], true))).toEqual({});
 });
 
 describe('a leitura', () => {
-  const e = (id: string, dif_ms: number, folga = 1): EtapaMedida => ({ id, rotulo: `rótulo ${id}`, dif_ms, pct: dif_ms * 2, faixa_ms: [dif_ms - folga, dif_ms + folga] });
+  const e = (id: string, dif_ms: number, folga = 1, quadros = 32, ref_ms = 50): EtapaMedida & { quadros: number; ref_ms: number } => ({ quadros, ref_ms, id, rotulo: `rótulo ${id}`, dif_ms, pct: dif_ms * 2, faixa_ms: [dif_ms - folga, dif_ms + folga] });
   const agua = (estacao: string, contato: number, enxuta: number, lastro: number, mais: Partial<GpuDoLugar> = {}, folga = 1): GpuDoLugar =>
     ({ estacao, aviso: null, estado: 'fim', erros: [], relogio: [1, 1], relogio_cheio: true, resultado: { etapas: [e('agua', 30), e('agua-contato', contato, folga), e('agua-enxuta', enxuta, folga), e('agua-lastro', lastro, folga)] }, ...mais });
-  const mata = (furo: number, folga = 1): GpuDoLugar => ({ estacao: 'mata', aviso: null, estado: 'fim', relogio: [1, 1], resultado: { etapas: [e('copa-sem-furo', furo, folga), e('copas', 20)] } });
+  const mata = (furo: number, folga = 1, relogio = 1): GpuDoLugar => ({ estacao: 'mata', aviso: null, estado: 'fim', relogio: [1, relogio], resultado: { etapas: [e('copa-sem-furo', furo, folga), e('copas', 20)] } });
   const ler = (...g: GpuDoLugar[]) => leituraDoTesteDaAgua(g, (id) => id.toUpperCase());
   const resposta = (...g: GpuDoLugar[]) => ler(...g).slice(0, 2).map((s) => s.linhas[0]);
 
@@ -115,14 +134,25 @@ describe('a leitura', () => {
 
   it('o lago decide: os vagalumes só confirmam ou derrubam', () => {
     expect(resposta(agua('lago', 0, 9, 0), agua('vagalumes', 0, 4, 0))[0]).toContain('não confirmam nem negam');
-    expect(resposta(agua('lago', 0, 9, 0))[0]).toContain('não confirmam nem negam');
+    expect(resposta(agua('lago', 0, 9, 0))[0]).toContain('ficaram sem medida');
     expect(resposta(agua('lago', 0, 9, 0), agua('vagalumes', 0, 0, 0))[0]).toContain('discordam');
     expect(resposta(agua('vagalumes', 0, 9, 0))[0]).toContain('não foi medido');
   });
 
   it('com o relógio baixo os ms são maiores: só rende o que passa da régua no pleno', () => {
     expect(resposta(agua('lago', 0, 7, 0, { relogio: [1, 0.6], relogio_cheio: false }))[0]).toContain('Repetir');
+    expect(resposta(agua('lago', 0, 7, 0, { relogio: [0.6, 1] }))[0]).toContain('Repetir');
     expect(resposta(agua('lago', 0, 7, 0, { relogio: [null, 0.8] }))[0]).toContain('rende neste celular');
+    // O ganho anunciado é o do pleno: 12 × 0,75 × 2/3.
+    expect(resposta(mata(12, 1, 0.75))[1]).toContain('uns 6 ms');
+  });
+
+  it('no quadro curto do S24 a régua em ms não decide', () => {
+    const curto = (contato: number, enxuta: number, folga = 0.3): GpuDoLugar => ({ ...agua('lago', 0, 0, 0), resultado: { etapas: [e('agua-contato', contato, folga, 32, 10), e('agua-enxuta', enxuta, folga, 32, 10)] } });
+    expect(resposta(curto(0, 2.8))[0]).toContain('a régua do S20 FE não decide aqui');
+    expect(resposta(curto(0, 0.1))[0]).toContain('não rende neste celular');
+    expect(resposta(curto(0, 0.1, 2))[0]).toContain('Repetir');
+    expect(resposta(curto(0, 6))[0]).toContain('rende neste celular');
   });
 
   it('o lastro só sugere a causa', () => {
@@ -140,8 +170,8 @@ describe('a leitura', () => {
       [{ aviso: 'ela ficou a 5 m do lugar' }, 'cena errada em LAGO'],
       [{ nao_medidas: ['agua-enxuta'], resultado: { etapas: [e('agua-contato', 2)] } }, 'não deu tempo em LAGO: a água enxuta'],
       [{ etapas_quebradas: ['agua-enxuta'] }, 'recusou o programa em LAGO, medida descartada: a água enxuta'],
-      [{ erros: ['rótulo agua-enxuta: programa não ficou pronto em 20000 ms (medido assim mesmo)'] }, 'programa não ficou pronto'],
-      [{ estado: 'interrompido', motivo: 'cancelado', resultado: { etapas: [e('agua-contato', 2), e('agua-enxuta', 12)] } }, 'parado no meio em LAGO: cancelado'],
+      [{ erros: ['rótulo agua-enxuta: programa não ficou pronto em 20000 ms (medido assim mesmo)'] }, 'o programa não ficou pronto a tempo em LAGO, medida descartada: a água enxuta'],
+      [{ estado: 'interrompido', motivo: 'cancelado', resultado: { etapas: [e('agua-contato', 2), e('agua-enxuta', 12, 1, 30)] } }, 'parado no meio em LAGO: cancelado'],
     ];
     for (const [mais, aviso] of casos) {
       const s = ler(agua('lago', 2, 12, 2, mais));
@@ -151,12 +181,15 @@ describe('a leitura', () => {
     // O lastro recusado não derruba a resposta da enxuta.
     expect(ler(agua('lago', 2, 12, 2, { etapas_quebradas: ['agua-lastro'] }))[0].linhas.join()).toMatch(/rende neste celular.*sem pista da causa/s);
     expect(ler()).toHaveLength(3);
+    // Parou no começo da seguinte: a anterior está inteira e vale.
+    expect(resposta(agua('lago', 2, 12, 2, { estado: 'interrompido', motivo: 'erro', resultado: { etapas: [e('agua-contato', 2), e('agua-enxuta', 12)] } }))[0]).toContain('rende neste celular');
   });
 
   it('a tela do resultado usa a leitura, com o nome de cada lugar', () => {
-    const r = { roteiro: 'agua', estado: 'fim', gpu: [agua('lago', 2, 12, 2)], estacoes: [{ id: 'lago', rotulo: 'LAGO COM VITÓRIA-RÉGIA' }], do_pior_ao_melhor: [], mais_caras: [], calor: null, corrida: null } as unknown as ResultadoMapa;
+    const r = { roteiro: 'agua', estado: 'fim', gpu: [agua('lago', 2, 12, 2)], estacoes: [{ id: 'lago', rotulo: 'LAGO COM VITÓRIA-RÉGIA' }], do_pior_ao_melhor: [], mais_caras: [], calor: null, corrida: null, energia: { carregando: true } } as unknown as ResultadoMapa;
     const tudo = linhasDoResultado(r).flatMap((s) => [s.titulo, ...s.linhas]).join('\n');
     expect(tudo).toContain('LAGO COM VITÓRIA-RÉGIA: a água inteira, 30,0 ms (de 29,0 a 31,0), 60% do quadro');
+    expect(tudo).toContain('no carregador');
     expect(tudo).not.toContain('DO PIOR AO MELHOR');
   });
 });
