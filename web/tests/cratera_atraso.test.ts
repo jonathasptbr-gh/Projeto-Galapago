@@ -26,6 +26,19 @@ const falso = (id: string, jobs: number): Falso => ({
 });
 
 describe('M-L9 — fila dos chunks refeitos (executarRefeitos)', () => {
+  it('DS23: o que espera a GPU não roda a subida neste quadro, e o seguinte da fila anda', () => {
+    const feitos: string[] = [];
+    let cheia = true;
+    const de = (nome: string, espera: () => boolean) => ({ passoJob: () => { feitos.push(nome); return true; }, esperaQuadro: espera });
+    const fila = [{ chave: 'a', velho: de('va', () => false), novo: de('a', () => cheia), lote: 1 }, { chave: 'b', velho: de('vb', () => false), novo: de('b', () => false), lote: 1 }];
+    const rodar = () => executarRefeitos(fila, 5, () => true, () => {}, () => {}, () => 0);
+    expect(rodar()).toEqual({ trocados: 0, perdidos: 0, jobs: 1 });
+    expect(feitos).toEqual(['b']);
+    cheia = false;
+    expect(rodar()).toEqual({ trocados: 2, perdidos: 0, jobs: 1 });
+    expect(feitos).toEqual(['b', 'a']);
+  });
+
   it('anda pelo menos um job por quadro e troca só quando o chunk fica pronto', () => {
     const cache = new Map<string, Falso>([['a', falso('a-velho', 1)]]);
     const fila: Array<ChunkRefeito<Falso>> = [{ chave: 'a', velho: cache.get('a')!, novo: falso('a-novo', 3), lote: 1 }];

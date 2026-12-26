@@ -14,36 +14,38 @@ import * as THREE from 'three';
 /** O teto de um quadro (bytes), de todos os caminhos que montam chunk: o relógio da CPU não vê a cópia do driver. Um envio maior vai sozinho. */
 export const SUBIDA_POR_QUADRO_BYTES = 512 * 1024;
 
-/**
- * O que sobe de uma malha. `soInstancias`: a que tem recorte na tela desenha uma cópia compacta da geometria, mas o three
- * manda a matriz e a cor da malha de todo jeito, e a sombra as usa.
- */
-export interface Envio {
-  readonly malha: THREE.Mesh;
-  readonly soInstancias: boolean;
+type Atributo = THREE.BufferAttribute | THREE.InterleavedBufferAttribute;
+
+/** Os buffers que já foram: as geometrias divididas (entre chunks, ou o terreno e a casca) sobem uma vez só. */
+let foram = new WeakSet<object>();
+
+/** Os buffers da malha que faltam ir. */
+function faltam(malha: THREE.Mesh): Map<object, number> {
+  const m = new Map<object, number>();
+  const por = (a: Atributo | null | undefined): void => {
+    if (!a) return;
+    const dono = (a as THREE.InterleavedBufferAttribute).isInterleavedBufferAttribute ? (a as THREE.InterleavedBufferAttribute).data : (a as THREE.BufferAttribute);
+    if (!foram.has(dono)) m.set(dono, dono.array.byteLength);
+  };
+  const { index, attributes } = malha.geometry;
+  por(index);
+  for (const nome in attributes) por(attributes[nome]);
+  if ((malha as THREE.InstancedMesh).isInstancedMesh) {
+    por((malha as THREE.InstancedMesh).instanceMatrix);
+    por((malha as THREE.InstancedMesh).instanceColor);
+  }
+  return m;
 }
 
-const tamanho = (a: THREE.BufferAttribute | THREE.InterleavedBufferAttribute | null): number =>
-  a === null ? 0 : (a as THREE.InterleavedBufferAttribute).isInterleavedBufferAttribute ? (a as THREE.InterleavedBufferAttribute).data.array.byteLength : a.array.byteLength;
-
-/** O que o envio manda à GPU, por alto (o que é dividido com outra conta de novo). */
-export function bytesDoEnvio({ malha, soInstancias }: Envio): number {
-  const inst = malha as THREE.InstancedMesh;
-  let n = inst.isInstancedMesh ? tamanho(inst.instanceMatrix) + tamanho(inst.instanceColor) : 0;
-  if (soInstancias) return n;
-  n += tamanho(malha.geometry.index);
-  for (const nome in malha.geometry.attributes) n += tamanho(malha.geometry.attributes[nome]);
-  return n;
-}
-
-let subir: ((envios: readonly Envio[]) => void) | null = null;
+let subir: ((malhas: readonly THREE.Mesh[]) => void) | null = null;
 let noQuadro = 0;
 let teto = SUBIDA_POR_QUADRO_BYTES;
 let cheia = false;
 
 /** O `main` liga ao renderer. Sem ele (Node, boot) nada sobe: cada malha sobe no primeiro desenho dela, como o three faz. */
-export function definirSubida(fn: ((envios: readonly Envio[]) => void) | null): void {
+export function definirSubida(fn: ((malhas: readonly THREE.Mesh[]) => void) | null): void {
   subir = fn;
+  foram = new WeakSet();
   novoQuadroDaSubida();
 }
 
@@ -57,20 +59,23 @@ export function novoQuadroDaSubida(semTeto = false): void {
 /** Este quadro não leva mais nada: quem pode esperar, espera. */
 export const subidaCheia = (): boolean => cheia;
 
-/** Manda do fim da `fila` o que cabe no quadro. Com o quadro já cheio (quem não pode esperar), solta o resto para o primeiro desenho. */
-export function subirDaFila(fila: Envio[]): void {
+/** Manda do fim da `fila` o que cabe no quadro. Com o quadro já cheio (quem não pode esperar por `subidaCheia`), solta o resto para o primeiro desenho. */
+export function subirDaFila(fila: THREE.Mesh[]): void {
   if (subir === null || cheia) {
     fila.length = 0;
     return;
   }
-  const lote: Envio[] = [];
+  const lote: THREE.Mesh[] = [];
   while (fila.length > 0) {
-    const n = bytesDoEnvio(fila[fila.length - 1]);
-    if (noQuadro > 0 && noQuadro + n > teto) {
+    const buffers = faltam(fila[fila.length - 1]);
+    let n = 0;
+    for (const b of buffers.values()) n += b;
+    if (n > 0 && noQuadro > 0 && noQuadro + n > teto) {
       cheia = true;
       break;
     }
     noQuadro += n;
+    for (const dono of buffers.keys()) foram.add(dono);
     lote.push(fila.pop()!);
   }
   if (lote.length > 0) subir(lote);
@@ -79,8 +84,8 @@ export function subirDaFila(fila: Envio[]): void {
 const NADA = (): void => {};
 const SEM_FILHOS: THREE.Object3D[] = [];
 
-/** Devolve a função que sobe os envios pelo `renderer`. O programa dela, um só para toda malha, compila aqui: chamar no boot. */
-export function criarSubidaAdiantada(renderer: THREE.WebGLRenderer): (envios: readonly Envio[]) => void {
+/** Devolve a função que sobe as malhas pelo `renderer`. O programa dela, um só para toda malha, compila aqui: chamar no boot. */
+export function criarSubidaAdiantada(renderer: THREE.WebGLRenderer): (malhas: readonly THREE.Mesh[]) => void {
   const cena = new THREE.Scene();
   cena.matrixWorldAutoUpdate = false;
   const camera = new THREE.Camera();
@@ -94,30 +99,26 @@ export function criarSubidaAdiantada(renderer: THREE.WebGLRenderer): (envios: re
     depthWrite: false,
     colorWrite: false,
   });
-  /** A forma das que só mandam as instâncias. */
-  const minima = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(9), 3));
-  const mandar = (envios: readonly Envio[]): void => {
-    const antes = envios.map(({ malha: m, soInstancias }) => {
+  const mandar = (malhas: readonly THREE.Mesh[]): void => {
+    const antes = malhas.map((m) => {
       const { material: mat, onBeforeRender, onAfterRender, frustumCulled, children, geometry } = m;
       const contagem = geometry.drawRange.count;
       m.material = material;
       m.onBeforeRender = m.onAfterRender = NADA;
       m.frustumCulled = false;
       m.children = SEM_FILHOS;
-      if (soInstancias) m.geometry = minima;
       return () => {
         m.material = mat;
         m.onBeforeRender = onBeforeRender;
         m.onAfterRender = onAfterRender;
         m.frustumCulled = frustumCulled;
         m.children = children;
-        m.geometry = geometry;
         geometry.drawRange.count = contagem;
       };
     });
-    for (const { malha } of envios) malha.geometry.drawRange.count = 0;
+    for (const m of malhas) m.geometry.drawRange.count = 0;
     const alvoAntes = renderer.getRenderTarget();
-    cena.children = envios.map((e) => e.malha);
+    cena.children = [...malhas];
     try {
       renderer.setRenderTarget(alvo);
       renderer.render(cena, camera);
@@ -127,6 +128,8 @@ export function criarSubidaAdiantada(renderer: THREE.WebGLRenderer): (envios: re
       for (const voltar of antes) voltar();
     }
   };
-  mandar([{ malha: new THREE.Mesh(minima, material), soInstancias: false }]);
+  const deAquecer = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(9), 3));
+  mandar([new THREE.Mesh(deAquecer, material)]);
+  deAquecer.dispose();
   return mandar;
 }

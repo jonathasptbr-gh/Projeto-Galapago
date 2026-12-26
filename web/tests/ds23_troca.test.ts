@@ -8,7 +8,7 @@ import { adiantarRamo, dividirEmRamos, estadoPercurso, novoTipo, percorrerTipo }
 import { adiantarRecorteFlora, cortarFloraNaTela, registrarRecorteFlora } from '../src/recorte_flora';
 import { adiantarRecorteGrama, registrarRecorteGrama } from '../src/recorte_grama';
 import { SelecaoInstancias, restaurarTrocas } from '../src/recorte_instancias';
-import { SUBIDA_POR_QUADRO_BYTES, bytesDoEnvio, criarSubidaAdiantada, definirSubida, novoQuadroDaSubida, subidaCheia, subirDaFila, type Envio } from '../src/subida_adiantada';
+import { SUBIDA_POR_QUADRO_BYTES, criarSubidaAdiantada, definirSubida, novoQuadroDaSubida, subidaCheia, subirDaFila } from '../src/subida_adiantada';
 
 const malhaDe = (nome: string): THREE.Mesh => {
   const m = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial());
@@ -17,8 +17,7 @@ const malhaDe = (nome: string): THREE.Mesh => {
 };
 
 /** O que a subida mexe em cada malha e tem de devolver. */
-const inteira = (malha: THREE.Mesh): Envio => ({ malha, soInstancias: false });
-const estado = (m: THREE.Mesh): unknown[] => [m.geometry, m.material, m.onBeforeRender, m.onAfterRender, m.frustumCulled, m.children, m.parent, m.geometry.drawRange.count, m.visible, m.layers.mask];
+const estado = (m: THREE.Mesh): unknown[] => [m.material, m.onBeforeRender, m.onAfterRender, m.frustumCulled, m.children, m.parent, m.geometry.drawRange.count, m.visible, m.layers.mask];
 
 describe('DS23 — os buffers sobem antes', () => {
   function cena() {
@@ -55,7 +54,7 @@ describe('DS23 — os buffers sobem antes', () => {
     // O programa compila no boot, com uma malha só dele.
     expect(visitas).toHaveLength(1);
     visitas.length = 0;
-    subir(malhas.map(inteira));
+    subir(malhas);
     expect(visitas).toEqual(malhas);
     expect(malhas.map(estado)).toEqual(antes);
     expect(alvos.at(-1)).toBe('tela');
@@ -67,20 +66,9 @@ describe('DS23 — os buffers sobem antes', () => {
     const { r, alvos } = rendererDe(() => { if (cai) throw new Error('contexto perdido'); });
     const subir = criarSubidaAdiantada(r);
     cai = true;
-    expect(() => subir(malhas.map(inteira))).toThrow('contexto perdido');
+    expect(() => subir(malhas)).toThrow('contexto perdido');
     expect(malhas.map(estado)).toEqual(antes);
     expect(alvos.at(-1)).toBe('tela');
-  });
-
-  it('a que tem recorte manda só as instâncias, e a geometria dela volta', () => {
-    const m = new THREE.InstancedMesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial(), 2);
-    const antes = estado(m);
-    let vista: THREE.BufferGeometry | null = null;
-    const { r } = rendererDe((c) => { vista = (c.children[0] as THREE.Mesh).geometry; });
-    criarSubidaAdiantada(r)([{ malha: m, soInstancias: true }]);
-    expect(Object.keys(vista!.attributes)).toEqual(['position']);
-    expect(vista!.attributes.position.count).toBe(3);
-    expect(estado(m)).toEqual(antes);
   });
 
   it('o three manda a matriz da malha também quando a geometria desenhada já traz a sua', () => {
@@ -94,29 +82,40 @@ describe('DS23 — os buffers sobem antes', () => {
     expect(mandados).toContain(m.instanceMatrix);
   });
 
-  it('conta atributos, índice, matriz e cor de instância', () => {
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(9), 3));
-    g.setIndex(new THREE.BufferAttribute(new Uint16Array(3), 1));
-    expect(bytesDoEnvio(inteira(new THREE.Mesh(g)))).toBe(36 + 6);
-    const i = new THREE.InstancedMesh(g, new THREE.MeshBasicMaterial(), 2);
-    i.setColorAt(0, new THREE.Color(1, 0, 0));
-    expect(bytesDoEnvio(inteira(i))).toBe(42 + 128 + 24);
-    expect(bytesDoEnvio({ malha: i, soInstancias: true })).toBe(128 + 24);
-  });
 });
 
 describe('DS23 — o teto do quadro vale para todos que montam', () => {
-  const de = (kb: number): Envio => {
-    const g = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Uint8Array(kb * 1024), 1));
-    return inteira(new THREE.Mesh(g));
-  };
+  const geo = (kb: number): THREE.BufferGeometry => new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Uint8Array(kb * 1024), 1));
+  const de = (kb: number): THREE.Mesh => new THREE.Mesh(geo(kb));
+  /** O tamanho da posição de cada malha que subiu. */
   const ligar = (): number[] => {
-    const quadro: number[] = [];
-    definirSubida((es) => void quadro.push(...es.map((x) => bytesDoEnvio(x) / 1024)));
-    return quadro;
+    const foi: number[] = [];
+    definirSubida((ms) => void foi.push(...ms.map((m) => (m.geometry.attributes.position as THREE.BufferAttribute).array.byteLength / 1024)));
+    return foi;
   };
   afterEach(() => definirSubida(null));
+
+  it('contam atributos, índice, matriz e cor de instância', () => {
+    const G = 1024, cor = 12 * G, matriz = 64 * G;
+    // 1024 plantas (64 + 12 KB) com 200 KB de posição e 100 de índice: 376; mais 136 cabem, 137 não.
+    for (const [resto, cabe] of [[136, true], [137, false]] as const) {
+      const foi = ligar(), g = geo(200).setIndex(new THREE.BufferAttribute(new Uint16Array(50 * G), 1));
+      const m = new THREE.InstancedMesh(g, new THREE.MeshBasicMaterial(), G);
+      m.setColorAt(0, new THREE.Color(1, 0, 0));
+      expect(m.instanceMatrix.array.byteLength + m.instanceColor!.array.byteLength).toBe(matriz + cor);
+      subirDaFila([de(resto), m]);
+      expect(foi).toEqual(cabe ? [200, resto] : [200]);
+    }
+  });
+
+  it('o buffer dividido conta uma vez: a segunda malha dele cabe até no quadro que já passou do teto', () => {
+    const foi = ligar(), g = geo(600), a = [new THREE.Mesh(g), new THREE.Mesh(g)];
+    subirDaFila(a);
+    expect(foi).toEqual([600, 600]);
+    expect(subidaCheia()).toBe(false);
+    subirDaFila([de(1)]);
+    expect(subidaCheia()).toBe(true);
+  });
 
   it('duas filas no mesmo quadro dividem o teto; no quadro seguinte anda o resto', () => {
     const foi = ligar(), a = [de(200), de(200)], b = [de(200), de(100)];

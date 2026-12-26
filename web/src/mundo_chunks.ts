@@ -151,7 +151,7 @@ import { lerEstilo } from './estilo';
 import { configurarEstiloChao } from './estilo_chao';
 import { congelarFixo, fecharRamo } from './matrizes_fixas';
 import { GradeDoChao, adiantarMedida } from './sombra_altura';
-import { subidaCheia, subirDaFila, type Envio } from './subida_adiantada';
+import { subidaCheia, subirDaFila } from './subida_adiantada';
 import { adiantarCaixa } from './recorte_chunks';
 import { adiantarRecorteFlora } from './recorte_flora';
 import { adiantarRecorteGrama } from './recorte_grama';
@@ -784,6 +784,8 @@ export interface ChunkCena {
   readonly abrigos: readonly PlantaChao[];
   /** Um job da montagem (terreno, flora, grama). `true` = pronto. */
   passoJob(): boolean;
+  /** DS23: o próximo job é a subida, e a GPU já levou o que cabe neste quadro. */
+  esperaQuadro(): boolean;
   /** Etapas do descarte, independentes e idempotentes (como as da janela). */
   passosDescarte(): Array<() => void>;
   /**
@@ -938,7 +940,7 @@ export interface ChunkRefeito<C = ChunkCena> {
   readonly chave: string;
   /** O chunk que estava no cache quando o selo chegou (e continua na tela). */
   readonly velho: C;
-  readonly novo: C & { passoJob(): boolean };
+  readonly novo: C & { passoJob(): boolean; esperaQuadro?(): boolean };
   /** Os chunks do mesmo tiro trocam juntos (sem meia cratera com a borda do chunk). */
   lote: number;
   /** O novo terminou de montar (espera os outros do lote). */
@@ -1015,7 +1017,7 @@ export function executarRefeitos<C>(
       }
       i = -1;
     }
-    const r = fila.find((x) => !x.pronto && !x.espera?.());
+    const r = fila.find((x) => !x.pronto && !x.espera?.() && !x.novo.esperaQuadro?.());
     if (!r) break;
     if (feito.jobs > 0 && agora() - t0 >= orcamentoMs) break;
     feito.jobs++;
@@ -1830,11 +1832,10 @@ export async function construirCenaJanela(
           const m = aCortar.pop()!;
           const inst = m as THREE.InstancedMesh;
           if (inst.isInstancedMesh ? inst.boundingSphere === null : m.geometry.boundingSphere === null) (inst.isInstancedMesh ? inst : m.geometry).computeBoundingSphere();
-          // A gêmea do pré-passe não sobe: divide a matriz com a dona (e o material dela não se troca).
-          if (adiantarRecorteFlora(m) || adiantarRecorteGrama(m)) {
-            comCorte.add(inst.instanceMatrix);
-            aSubir.push({ malha: m, soInstancias: true });
-          } else if (!inst.isInstancedMesh || !comCorte.has(inst.instanceMatrix)) aSubir.push({ malha: m, soInstancias: false });
+          // A gêmea do pré-passe não sobe: divide tudo com a dona (e o material dela não se troca).
+          if (adiantarRecorteFlora(m) || adiantarRecorteGrama(m)) comCorte.add(inst.instanceMatrix);
+          else if (inst.isInstancedMesh && comCorte.has(inst.instanceMatrix)) continue;
+          aSubir.push(m);
         }
         if (aCortar.length) return true;
         if (!comRamo) {
@@ -1854,7 +1855,7 @@ export async function construirCenaJanela(
     let feitos = 0;
     let aCortar: THREE.Mesh[] | null = null;
     let comRamo = false;
-    const aSubir: Envio[] = [];
+    const aSubir: THREE.Mesh[] = [];
     const comCorte = new Set<THREE.InstancedBufferAttribute>();
     let aMedir: THREE.Mesh[] | null = null;
 
@@ -1898,6 +1899,7 @@ export async function construirCenaJanela(
       get caidas(): readonly FormaCaida[] {
         return caidas;
       },
+      esperaQuadro: () => feitos === JOB_SUBIDA && subidaCheia(),
       passoJob(): boolean {
         if (feitos >= jobs.length) return true;
         const k = feitos;
@@ -2788,8 +2790,8 @@ export async function construirCenaJanela(
           const gasto = performance.now() - t0;
           const k = c.proximoJob;
           if ((jobs > 0 || !obrigatorio) && gasto + (ESTIMATIVA_JOB[k] ?? 0) > orcamentoMs) return jobs;
-          // DS23: a GPU já levou o que cabe no quadro: este espera, e o seguinte da lista anda.
-          if (k === JOB_SUBIDA && subidaCheia()) continue proximo;
+          // Este espera, e o seguinte da lista anda.
+          if (c.esperaQuadro()) continue proximo;
           const tj = performance.now();
           c.passoJob();
           const ms = performance.now() - tj;
