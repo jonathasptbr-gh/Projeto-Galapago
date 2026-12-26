@@ -9,7 +9,7 @@ Lista única do que fazer, só com o vivo; é a tela do operador. O método est�
 - **Medido com DS19, DS23 e DS42** (MAPA): 60 reais nos 13 lugares, nenhum quadro perdido. Sombra ~0,5 ms mais leve na CPU no outono e na mata; na GPU, sem ganho visível. **Engasgos da corrida:** 5, até 50 ms (eram 3, até 33); 3 com indício de coleta grande de memória ([DS23](conceito/README.md#estacionamento)).
 - **Possível:** outono 76, outono quente 78, alto 78, vagalumes 81, lago 83, pedras 85, mata 86, neve 88, ravina 89, encosta 89, margem 93, incêndio 94, urze 98, campo 109. Todos acima de 75; abaixo de 90, dez medidas.
 - **Espelho de plantas, medido:** GPU 5 a 15% mais leve em 4 lugares, igual nas pedras, algo mais pesada no outono (1,51 a 1,56 cargas; eram 1,36 a 1,50); CPU ~0,5 ms a mais na água. **A observar:** CPU da `cena` (outono 3,2 a 3,5 ms; campo 2,9).
-- **Depois do desempenho:** nascentes da montanha (R47, por imagens, em etapas), escalada (ES1), B99 com LC5b, R46 e FC1. **E então, nesta ordem (operador):** barrancos com volume (RT8b), LC6, LC7, LC9 e LC12, LC17, LC13 a LC16, AC11b e AC9b.
+- **Depois do desempenho:** nascentes da montanha (R47, por imagens, em etapas), escalada (ES1), B99 com LC5b, R46 e FC1. **E então, nesta ordem (operador):** barrancos com volume (RT8b), LC6, LC9 e LC12, LC17, LC13 a LC16, AC11b e AC9b.
 - **Varredura de prova**, uma vez, por volta de 2027-01-22, até US$ 50: as áreas que mais mudaram, revisadas por inteiro, com quem tente derrubar cada achado. Limpo: bem menos que 3 achados por mil linhas e nenhum tipo que o gate barra. Erro repetido: trocar a regra que falhou, não somar outra.
 - A gerência mantém **2 ou 3 sessões de trabalho** ao mesmo tempo, **até 6 na fase de desempenho**, em áreas separadas, com modelo e esforço pela tarefa ([protocolo](PROTOCOLO-AGENTES.md#executar-ou-delegar)), e fecha as decisões antes de abrir (operador). Publicação em conjunto, uma ou duas por dia; conserto urgente sai na hora.
 
@@ -60,7 +60,6 @@ Na ordem, com o "sim" do operador; em paralelo, só lotes sem arquivos em comum.
 | AC11b | **Modo Artístico: cortes** | o modo econômico: pintura com formas, cores e materiais da cena mudados antes do passe; os cortes C1–C12 do [estilo](conceito/estilo.md#cortes-do-modo-artístico); toda mecânica de jogo visível (frutos em destaque). Depois da fila do Natural |
 | AC9b | **Instância em 2 `vec4`** | no lugar da matriz de instância; mexe em todo patch que lê a matriz |
 | LC6 | **Pântano como brejo de amieiros** | chão encharcado, poça escura, árvore de pé na água |
-| LC7 | **Noite pela lua** | lua cheia clara, lua nova escura |
 | LC9, LC12 | **Bolsões frios; vida no cume** | peças frias na serra e na montanha; líquen, neve na fenda e ninho no alto |
 | LC17 | **Cor da água por lugar** | rio, lago e pântano distintos |
 | LC13–LC16 | **Biomas novos** | nesta ordem: mata fria, taiga, turfeira e vale cárstico, este só com conceito antes |
