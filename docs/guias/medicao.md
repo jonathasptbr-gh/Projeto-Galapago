@@ -22,8 +22,7 @@ Sempre ligado, em memória reservada de antemão: não aloca por quadro. **GRAVA
 - **Fases e etapas:** o laço é medido em `FASES`, que somam o trabalho do quadro; `ETAPAS` são partes delas (troca, preparo, água, vida) e não entram na soma. Fase nova se declara ali.
 - **Quadros lentos** (acima de `lentoMs` do ritmo) guardam as fases do quadro **anterior**, que é o trabalho que precede o intervalo longo, e `fora_ms`, o que passou fora do laço (GPU, compositor, coleta).
 - **Piores da sessão** por intervalo, trabalho e preparo, com o job de montagem que mais pesou (`pico_job`; nomes em `NOMES_JOBS`), e os piores long animation frames. **`abertura`** são os quadros atrás da tela de carregamento: ficam fora do histograma, dos lentos e dos máximos.
-- **Envios à GPU:** o contador embrulha as funções do contexto e soma chamadas, bytes, buffers, texturas e programas ligados.
-- A **série** tem uma linha a cada 10 s: lugar (`x`, `z` e o índice em `lugares`), zoom, e as médias de `cpu_ms`, `render_ms`, `fora_ms` e dos potenciais.
+- **Envios à GPU:** o contador embrulha as funções do contexto e soma chamadas, bytes, buffers, texturas e programas ligados. A **série** tem uma linha a cada 10 s: lugar (`x`, `z` e o índice em `lugares`), zoom, e as médias de `cpu_ms`, `render_ms`, `fora_ms` e dos potenciais.
 - **GPU na série:** só com o PAINEL DEBUG aberto, 1 quadro a cada 5 s, porque esperar por ela custa um tranco; sem amostra, `gpu_ms` e `potencial_fps` são -1 e fica só o `potencial_cpu_fps`.
 - Também traz as opções de TESTES DA VERSÃO em uso (`configuracao`), histograma, trocas de janela, estado da sombra, `capacidades` do aparelho (nada pede permissão), a versão e os últimos `teste_gpu` e `mapa_testes`.
 
@@ -32,7 +31,7 @@ Sempre ligado, em memória reservada de antemão: não aloca por quadro. **GRAVA
 - **A coleta grande** vem de `gc_grande`, contada pelos canários (`ligarCanario`); o aviso chega um quadro depois. Ler o heap cria um objeto: por isso só se lê de tempos em tempos e no quadro lento.
 
 ## Teste de GPU
-Arquivos: `teste_gpu.ts`, `teste_gpu_jogo.ts`, `flora_sombra_medicao.ts`
+Arquivos: `teste_gpu.ts`, `teste_gpu_jogo.ts`, `agua_enxuta.ts`, `etapas_teste_agua.ts`, `flora_sombra_medicao.ts`
 
 Mede quanto cada etapa do desenho custa no aparelho, que não tem cronômetro de GPU. `zoom-perto` e `camera-proxima` só comparam a vista.
 A lista de etapas é `etapasDoJogo` ([`teste_gpu_jogo.ts`](../../web/src/teste_gpu_jogo.ts)); só entram as que o perfil e a cena usam (as das poças, só com poças na tela).
@@ -47,16 +46,18 @@ A lista de etapas é `etapasDoJogo` ([`teste_gpu_jogo.ts`](../../web/src/teste_g
 - **Etapa nova:** `id`, rótulo e `aplicar`, que devolve o desfazer de tudo o que mexeu. Chave que ela troca entra em `CHAVES_OTIM`; categoria inteira se esconde por `categoriaDe`.
 - `quadro-vazio` tira a cena e a sombra: o `ms` dela é a espera da medida mais os passes de tela inteira. A `dif_ms` menos a soma das partes, com as de rodadas anteriores, é mais ou menos o que está sem dono. `sombra` menos `sombra-objetos` é o custo fixo do mapa: limpar, gravar e receber o lobo.
 - Etapa que esconde flora ou a tira da sombra vai dentro de `semBlocos`: os blocos de sombra continuariam a projetá-la. Exceção: `sombra-copas`, que os deixa para o resto da flora seguir junto. O contraste da criatura é cor pintada no material dela: a etapa `lobo` o mede junto.
+- **Outro programa** (`comOutroPrograma`): a chave de cache leva a etapa e o que muda com o lugar; o que o aparelho recusa sai em `etapas_quebradas`. `agua-enxuta` e `agua-lastro` pintam o mesmo que `agua-contato`: `node bench/agua_enxuta.mjs`, em `web/`, tem de dar 0 pixel.
 - As `chao-sem-*` cortam o texto do shader pronto (`PARTES_DO_CHAO`; `ds17_etapas.test.ts` reprova o corte que sumiu dele). O programa que a etapa muda compila no aquecimento. O e2e lê a lista do jogo. Fora: a copa T3 contra a do estilo (troca de material) e a sombra de cada objeto.
 
 ## Mapa de testes
-Arquivos: `mapa_testes_view.ts`, `resultado_mapa_testes.ts`, `carga_gpu.ts`, `medida_cpu.ts`, `gl_medido.ts`, `sim/mapa_testes.ts`, `sim/potencial.ts`
+Arquivos: `mapa_testes_view.ts`, `resultado_mapa_testes.ts`, `leitura_teste_agua.ts`, `carga_gpu.ts`, `medida_cpu.ts`, `gl_medido.ts`, `sim/mapa_testes.ts`, `sim/potencial.ts`
 Dados: `mapa_testes.json`
 
 **MAPA DE TESTES (~10 min)** mede o jogo sempre nos piores lugares do mundo e diz onde ele pesa e por quê. O **RÁPIDO (~2,5 min)** vai só aos 3 piores. O TESTE DE GPU sozinho depende de onde o animal está.
 
 - **Mundo de ensaio** (vida protegida, relógio a 1×, câmera automática desligada): o botão grava o save, guarda na aba o endereço de volta e recarrega com `?ensaio=1`: semente do JSON, sem tela de abertura, sem ler vida nem edições, e o [armazenamento](web.md#preferências-e-save) não grava nada.
 - **Configuração fixa:** o SUB-BOSQUE e as `opcoes` do JSON (as que estão para virar padrão); o resto fica no padrão do código, e escolha visual do jogador não entra. A qualidade é a do jogador. Tudo vai em `configuracao`.
+- **TESTE DA ÁGUA, DO CHÃO E DAS COPAS (~5 min), temporário:** responde ao [estudo](../estudos/s20fe-30/README.md#4-o-teste-no-aparelho-a-receita), só com o TESTE DE GPU e sem o LIMITE DE QUADROS. Com a resposta dos dois aparelhos sai inteiro, com seus testes: botão, roteiro `agua`, `*_teste_agua*`, `agua_enxuta*`.
 - **Estação** é um lugar com um momento: clima, mês, hora, zoom, cheia, poça, fogo ou vagalumes. Uma é leve de propósito, a referência.
 - **Cena conferida:** a medida espera a janela em volta dela e os programas (com teto). O resultado avisa `cena errada` quando ela não está no ponto, a cena não carregou, falta o que ela pede (fogo, poça, vagalumes, cheia) ou o pior quadro fica abaixo do `esperado`, em chamadas ou triângulos.
 - **FPS potencial** é o número principal: 1000 / o maior entre a CPU (trabalho do quadro) e a GPU. A **folga** é o que sobra dos 16,7 ms (33,3 no limite de 30; as cores não mudam). A amostra da GPU é da câmera parada, com um quarto do espelho de plantas: o custo inteiro está na etapa `agua-espelho`.
@@ -71,8 +72,7 @@ Dados: `mapa_testes.json`
 - **Ler `cpu_desenho`:** `relogio_js_x` alto é relógio baixo ou cache; `gl_seguidos_ms`, driver e fila (o do ritmo da tela sai menor: com o GL vazio o relógio pode baixar); `longas` em `chamadas_gl` (acima de 0,5 ms), fila cheia. `voltou_igual` compara os pixels.
 - **Roteiro:** as estações, a corrida pela montanha, o TESTE DE GPU em 7 estações (etapas do JSON, até o teto; as que sobram vão em `nao_medidas`) e a primeira de novo: o que o `medido_fps` perdeu é o **calor**, salvo relógio mais baixo no começo (a tela avisa). A primeira descansa `descanso_s`.
 - **Engasgo** na corrida: quadro acima de 25 ms e de 1,6 vez a mediana (45 e 1,35 no limite de 30; em tela rápida, os de `ritmo60`), somado na troca mais perto. O culpado é a parte que mais pesou, ou a GPU e o navegador, se a maior parte passou fora do laço.
-- **`corrida.quadros`** traz os 60 primeiros: fases, etapas do `render` (`desenho`), envios, programas novos, coletas de memória e o GL inteiro (`VigiaGl`).
-- **Ler um engasgo**, pela parte que cobre o excesso (o de `t_ms` 0 é o começo do teste: descartar):
+- **`corrida.quadros`** traz os 60 primeiros: fases, etapas do `render` (`desenho`), envios, programas novos, coletas de memória e o GL inteiro (`VigiaGl`). **Ler um engasgo**, pela parte que cobre o excesso (o de `t_ms` 0 é o começo do teste: descartar):
   - `antes.atraso_ms`: a parada veio antes do quadro, já marcado, e o trabalho dele não a mostra. Foi o Worker (`antes.msg_worker`, ms), a coleta (abaixo), o quadro anterior longo (`trabalho_antes_ms`) ou, sem nada disso, o navegador ou o sistema.
   - `trabalho_ms`: o próprio quadro passou do prazo; as três linhas seguintes dizem onde. Se nada aparece nelas, foi depois do desenho: ver `fases`. `depois_gl_ms` traz isso somado à espera da tela.
   - `gl_ms`: o driver ou a fila cheia; `longas` diz a chamada. Trabalho alto que nem GL nem vão cobrem está espalhado: ver `desenho`.
@@ -106,7 +106,8 @@ Arquivos: `teto_tela_view.ts`, `teto_tela_worker.ts`, `sim/teto_tela.ts`
 - `varrer` prepara as janelas em Node e soma o custo por célula; `ordenar` dá os piores pontos de cada motivo. O `peso` só ordena: não é tempo. `medir`, de onde sai o `esperado`, conta no navegador as chamadas, os triângulos e, com `--partes tela`, os fragmentos por pixel.
 - `caminho` liga dois pontos sem barreira. A rota da corrida é um trecho de `caminhosDaMontanha`; se `mapa_testes.test.ts` não chega ao fim dela, escolha outro.
 - `comparar` põe o lote contra o `origin/main` nas estações: chamadas, triângulos, preparo e, com `--tela`, a sobreposição. Rode antes de publicar o que muda a imagem ou o mundo.
-- Etapa do TESTE DE GPU que entra na lista passa por `mapa_testes_etapas.spec.mjs`: o quadro tem de mudar com ela (ou fazer menos chamadas) e voltar idêntico. Que ela tira só o que o rótulo diz, o teste não prova. Na estação leve, onde o ruído ganha, `blocos` pede mais blocos.
+- Etapa do TESTE DE GPU que entra na lista passa por `mapa_testes_etapas.spec.mjs`: o quadro tem de mudar com ela (ou fazer menos chamadas) e voltar idêntico; a que não muda a imagem ali entra em `MESMA_IMAGEM`, e o teste confere que o programa dela entrou.
+- Que a etapa tira só o que o rótulo diz, o teste não prova. Onde o ruído ganha, `blocos` pede mais blocos.
 - Preferência nova que mude o quadro precisa cair no padrão dentro do ensaio: o teste `testes_versao` acusa leitura fora da lista. Exceção: o [LIMITE DE QUADROS](web.md#limite-de-quadros) vale no jogo normal e na corrida, e vai em `configuracao.limite_quadros`: só se comparam rodadas com o mesmo.
 
 ## Testes da versão
@@ -154,7 +155,6 @@ A que nasce desligada, ou é escolha visual, diz no comentário o que espera: `[
 | `encaixeTexel`, `cacheSombra` | ligadas | etapa `sombra-p0` |
 | `sombraPresaAoMundo`, `tesouraSombra`, `corteNaTesoura`, `sombraIndexada`, `caixaSombraPelaTela`, `sombraD16`, `sombraFragmentoVazio` | ligadas | etapas da sombra |
 | `blocosSombra`, `contornoSombra` | ligadas | sem etapa própria: o censo as desliga; as etapas que mexem na flora, só os blocos; o e2e `sombra_teto`, o contorno e a `sombraIndexada` |
-| `laminaMinima`, `cartaoAjustado`, `ordemOpacos`, `mediumpFragmento` | ligadas | só etapa |
-| `prepasseCartoes`, `prepasseCopasT3`, `recorteFloraTela`, `nitidezFinal` | ligadas | só etapa |
+| `laminaMinima`, `cartaoAjustado`, `ordemOpacos`, `mediumpFragmento`, `prepasseCartoes`, `prepasseCopasT3`, `recorteFloraTela`, `nitidezFinal` | ligadas | só etapa |
 | `floraIndexadaTela` | ligada | medir com `tools/captura/id_triangulos.mjs` |
 | `copaVentoNoVertice`, `campoVentoArvores`, `sombraJunco` | ligadas | só medição: a etapa as desliga |

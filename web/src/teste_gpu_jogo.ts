@@ -6,7 +6,7 @@
  * AC17: cada item (etapa ou referência) só mede depois de todos os programas
  * da cena estarem prontos (`programasProntos`, `teste_gpu.ts`).
  *
- * As etapas escondem objetos (`visible`), trocam programa (as `chao-sem-*` e algumas chaves),
+ * As etapas escondem objetos (`visible`), trocam programa (`comOutroPrograma` e algumas chaves),
  * mexem em uniforms, no tamanho do mapa de sombra, no `shadowMap.autoUpdate`,
  * em chaves `OTIM` e na resolução (`pipeline.setDpr`) — o que a troca de
  * QUALIDADE e os botões de teste já fazem. Cada `aplicar` guarda o valor de
@@ -33,6 +33,7 @@ import { TAMANHO_CHUNK } from './sim/mapa/campo';
 import type { EdicaoRelevo } from './sim/mapa/edicao_relevo';
 import { craterasDoChunk } from './sim/flora_plano';
 import { quadrosDaMataNoChunk } from './sim/mapa/mancha_contato';
+import { etapasDoTesteDaAgua } from './etapas_teste_agua';
 import { etapasPintura } from './estilo_pintura';
 import { categoriaDe, CATEGORIAS, type Categoria } from './visibilidade';
 import { foraDaSombra } from './visibilidade_etapas';
@@ -91,20 +92,38 @@ export const PARTES_DO_CHAO: Readonly<Record<string, { rotulo: string; cortes: r
 export const semParteDoChao = (fragmento: string, parte: string): string =>
   PARTES_DO_CHAO[parte].cortes.reduce((f, [re, por]) => f.replace(re, por), fragmento);
 
-/** O material do chão sem a parte: outro programa, que o three guarda ao lado do de sempre. O desfazer devolve o de antes. */
-function chaoSem(cena: THREE.Object3D, parte: string): () => void {
+/** Os materiais das malhas que `filtro` aceita, cada um uma vez. */
+export function materiaisDe(cena: THREE.Object3D, filtro: (o: THREE.Object3D) => boolean): Set<THREE.Material> {
   const materiais = new Set<THREE.Material>();
   cena.traverse((o) => {
-    if (categoriaDe(o) !== 'chao') return;
-    for (const m of [(o as THREE.Mesh).material].flat()) if (m) materiais.add(m);
+    if (filtro(o)) for (const m of [(o as THREE.Mesh).material].flat()) if (m) materiais.add(m);
   });
+  return materiais;
+}
+
+type ShaderDoMaterial = Parameters<THREE.Material['onBeforeCompile']>[0];
+/** Marca, na chave de cache, o programa que uma etapa do teste compilou: por ela se sabe qual não ligou. */
+const MARCA_DA_ETAPA = '|teste:';
+/** As marcas que o teste em curso pôs em uso: o programa recusado num lugar segue vivo no seguinte, onde pode não ser o dele. */
+const marcasEmUso = new Set<string>();
+/**
+ * Outro programa para os materiais, com o texto que `mexer` devolve; o three o guarda ao lado do de sempre.
+ * `variante`: o que muda o texto de um lugar para outro. O desfazer devolve o de antes.
+ */
+export function comOutroPrograma(materiais: Iterable<THREE.Material>, etapa: string, mexer: (shader: ShaderDoMaterial) => void, variante = (): string => ''): () => void {
   const volta = [...materiais].map((m) => {
     const compilar = m.onBeforeCompile, chave = m.customProgramCacheKey;
+    // Lida antes da troca: a chave padrão do three é o texto do `onBeforeCompile`, que passa a ser igual em todos.
+    const deAntes = chave.call(m);
     m.onBeforeCompile = (shader, renderer) => {
       compilar.call(m, shader, renderer);
-      shader.fragmentShader = semParteDoChao(shader.fragmentShader, parte);
+      mexer(shader);
     };
-    m.customProgramCacheKey = () => `${chave.call(m)}|sem-${parte}`;
+    m.customProgramCacheKey = () => {
+      const marca = `${MARCA_DA_ETAPA}${etapa}|${variante()}`;
+      marcasEmUso.add(marca);
+      return deAntes + marca;
+    };
     m.needsUpdate = true;
     return () => {
       m.onBeforeCompile = compilar;
@@ -115,10 +134,15 @@ function chaoSem(cena: THREE.Object3D, parte: string): () => void {
   return () => volta.forEach((f) => f());
 }
 
+/** O material do chão sem a parte. */
+const chaoSem = (cena: THREE.Object3D, parte: string): (() => void) =>
+  comOutroPrograma(materiaisDe(cena, (o) => categoriaDe(o) === 'chao'), `chao-sem-${parte}`, (s) => { s.fragmentShader = semParteDoChao(s.fragmentShader, parte); });
+
 /** O que o teste lê de cada programa do three (`renderer.info.programs`). */
 interface ProgramaThree {
   program?: unknown;
   name?: string;
+  cacheKey?: string;
   isReady?: () => boolean;
   diagnostics?: { runnable?: boolean } | null;
 }
@@ -145,6 +169,13 @@ export function nomeDoPrograma(renderer: THREE.WebGLRenderer, programa: unknown)
 export function programasQuebrados(renderer: THREE.WebGLRenderer): string[] {
   const progs = (renderer.info.programs ?? []) as unknown as ProgramaThree[];
   return progs.filter((p) => p.diagnostics?.runnable === false).map((p) => p.name ?? '?');
+}
+/** O que o aparelho recusou, para o registro; `etapas_quebradas`: as etapas deste teste cuja malha sumiu, e a medida é a de não desenhar nada. */
+export function recusados(renderer: THREE.WebGLRenderer): { programas_quebrados?: string[]; etapas_quebradas?: string[] } {
+  const programas = programasQuebrados(renderer), progs = (renderer.info.programs ?? []) as unknown as ProgramaThree[];
+  const marcas = [...marcasEmUso].filter((m) => progs.some((p) => p.diagnostics?.runnable === false && p.cacheKey?.includes(m)));
+  const etapas = [...new Set(marcas.map((m) => m.slice(MARCA_DA_ETAPA.length).split('|')[0]))];
+  return { ...(programas.length ? { programas_quebrados: programas } : {}), ...(etapas.length ? { etapas_quebradas: etapas } : {}) };
 }
 /** Chaves OTIM que alguma etapa troca (a base guardada as confere no fim). */
 const CHAVES_OTIM = [
@@ -665,7 +696,7 @@ export function etapasDoJogo(ctx: ContextoTesteGpu): EtapaGpu[] {
       // Os pontos de contato entram no shader da água por contagem; o quadro parado os refaz.
       id: 'agua-contato',
       rotulo: 'água: contato com pedra, tronco e com ela (linha, anéis, rastro)',
-      ...zerarNaAgua(['uAguaObstN', 'uAguaEpicentrosN']),
+      ...contatoZerado(),
     },
     {
       id: 'agua-movimento',
@@ -828,6 +859,9 @@ function zerarNaAgua(nomes: readonly NumeroDaAgua[]): Pick<EtapaGpu, 'aplicar' |
     porQuadro: zerar,
   };
 }
+const CONTATO_DA_AGUA = ['uAguaObstN', 'uAguaEpicentrosN'] as const;
+/** A água sem os pontos de contato (pedra, tronco e ela). */
+export const contatoZerado = (): Pick<EtapaGpu, 'aplicar' | 'porQuadro'> => zerarNaAgua(CONTATO_DA_AGUA);
 type NumeroDaAgua = 'uAguaObstN' | 'uAguaEpicentrosN' | 'uAguaMarolas' | 'uAguaEspumaForca' | 'uAguaChuvaCamadas';
 
 /** O que o teste guarda no começo e confere no fim (além do desfazer de cada etapa). */
@@ -932,7 +966,8 @@ export class TesteGpuJogo {
     GUARDAR_BLOCOS.value = true;
     this.registro = null;
     this.cargaMs = this.primeiro = null;
-    const todas = this.etapas(), etapas = soEtapas ? soEtapas.flatMap((id) => todas.filter((e) => e.id === id)) : todas;
+    marcasEmUso.clear();
+    const todas = soEtapas ? this.etapas() : etapasDoJogo(this.ctx), etapas = soEtapas ? soEtapas.flatMap((id) => todas.filter((e) => e.id === id)) : todas;
     this.andantes = new Set(etapas.filter((e) => e.andando).map((e) => e.id));
     this.passo = 0;
     this.tela = [window.innerWidth, window.innerHeight];
@@ -1020,9 +1055,9 @@ export class TesteGpuJogo {
     return () => mover(-1);
   }
 
-  /** As etapas que valem agora, na ordem do teste (também a prova de que cada uma tira algo do quadro). */
+  /** Todas as etapas que valem agora, também as do teste da água, que só o MAPA DE TESTES pede (e a prova de que cada uma tira algo do quadro). */
   etapas(): EtapaGpu[] {
-    return etapasDoJogo(this.ctx);
+    return [...etapasDoJogo(this.ctx), ...etapasDoTesteDaAgua(this.ctx.cena)];
   }
 
   /** Quadro parado avulso (prova no navegador): o estilo refeito e a cena desenhada, sem medir. */
@@ -1058,8 +1093,7 @@ export class TesteGpuJogo {
       this.base = null;
     }
     ctx.invalidarSombra('teste_gpu');
-    const quebrados = programasQuebrados(ctx.pipeline.renderer);
-    this.registro = { ...ctx.dadosRegistro(), ...(quebrados.length ? { programas_quebrados: quebrados } : {}) };
+    this.registro = { ...ctx.dadosRegistro(), ...recusados(ctx.pipeline.renderer) };
     ctx.aoTerminar();
   }
 

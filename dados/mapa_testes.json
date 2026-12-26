@@ -1,5 +1,5 @@
 {
-  "_leia": "MAPA DE TESTES (⚙ › MEDIÇÃO E TESTES): o mundo de ensaio, as estações e os roteiros. As estações são os piores lugares da semente, achados por bench/piores_lugares.mjs, e um leve de referência (urze e ravina valem pelo motivo, não pelo peso); tests/estacoes_pesadas.test.ts reprova a que deixar de ser pesada. x e z em metros do mundo, yaw da câmera em radianos; cena: clima (id de forcar do clima.json), mes, dia, hora, zoom, poca, cheia, fogo, vagalumes. esperado: 70% do menor custo do pior quadro entre em pé e deitado (piores_lugares.mjs medir); na leve, 150% do maior, e vale como teto. opcoes: param de TESTES DA VERSÃO ligadas no ensaio. A ordem das estações é a do menor caminho entre os teleportes, com a de mais chamadas primeiro (ela se repete no fim). gpu: as etapas do TESTE DE GPU, na ordem, até gpu_teto_s (ou o teto_s da estação), em blocos ABBA (mais onde o quadro é leve e a medida balança). curto: o roteiro da prova no navegador. real: o FPS REAL SEM LIMITE, que em cada lugar de vazao mede o possível, roda medir_s sem esperar a tela (em trechos de trecho_s, depois de acalmar_s) e, com depois, mede o possível de novo; realCurto: a prova dele.",
+  "_leia": "MAPA DE TESTES (⚙ › MEDIÇÃO E TESTES): o mundo de ensaio, as estações e os roteiros. As estações são os piores lugares da semente, achados por bench/piores_lugares.mjs, e um leve de referência (urze e ravina valem pelo motivo, não pelo peso); tests/estacoes_pesadas.test.ts reprova a que deixar de ser pesada. x e z em metros do mundo, yaw da câmera em radianos; cena: clima (id de forcar do clima.json), mes, dia, hora, zoom, poca, cheia, fogo, vagalumes. esperado: 70% do menor custo do pior quadro entre em pé e deitado (piores_lugares.mjs medir); na leve, 150% do maior, e vale como teto. opcoes: param de TESTES DA VERSÃO ligadas no ensaio. A ordem das estações é a do menor caminho entre os teleportes, com a de mais chamadas primeiro (ela se repete no fim). gpu: as etapas do TESTE DE GPU, na ordem, até gpu_teto_s (ou o teto_s da estação), em blocos ABBA (mais onde o quadro é leve e a medida balança). agua: o teste da água, do chão e das copas, só com o TESTE DE GPU. curto: o roteiro da prova no navegador. real: o FPS REAL SEM LIMITE, que em cada lugar de vazao mede o possível, roda medir_s sem esperar a tela (em trechos de trecho_s, depois de acalmar_s) e, com depois, mede o possível de novo; realCurto: a prova dele.",
   "formato": 4,
   "semente": 20261130,
   "sub_bosque": 3,
@@ -216,6 +216,36 @@
       "gpu_teto_s": 15,
       "descanso_s": 6,
       "tempos": { "aquecer_s": 2, "aquecer_quadros": 30, "aquecer_max_s": 40, "medir_s": 4, "medir_quadros": 60, "aquecer_gpu_s": 2.5 }
+    },
+    "agua": {
+      "estacoes": [],
+      "corrida": false,
+      "gpu": [
+        {
+          "estacao": "lago",
+          "etapas": [ "agua", "agua-contato", "agua-enxuta", "agua-lastro" ],
+          "teto_s": 70,
+          "blocos": 32,
+          "pronto_s": 20
+        },
+        {
+          "estacao": "vagalumes",
+          "etapas": [ "agua", "agua-contato", "agua-enxuta", "agua-lastro", "chao", "chao-sem-pedra" ],
+          "teto_s": 110,
+          "blocos": 32,
+          "pronto_s": 20
+        },
+        {
+          "estacao": "mata",
+          "etapas": [ "copa-sem-furo", "copas" ],
+          "teto_s": 25,
+          "blocos": 32,
+          "pronto_s": 20
+        }
+      ],
+      "gpu_teto_s": 70,
+      "descanso_s": 6,
+      "tempos": { "aquecer_s": 2, "aquecer_quadros": 30, "aquecer_max_s": 40, "medir_s": 0, "medir_quadros": 0, "aquecer_gpu_s": 2.5 }
     },
     "curto": {
       "estacoes": [ "mata", "campo" ],

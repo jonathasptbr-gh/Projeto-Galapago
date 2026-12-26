@@ -80,7 +80,7 @@ Senão correm lado a lado o `gate` (tudo menos a suíte, e o bench), `testes` (o
 | spec | confere | desenha |
 |---|---|---|
 | `smoke.spec.mjs` | boot, opções, troca de janela, gestos e cratera | sim |
-| `teste_gpu.spec.mjs`, `mapa_testes_etapas.spec.mjs`, `mapa_testes_cpu.spec.mjs`, `fps_real.spec.mjs` | o TESTE DE GPU, a CPU do desenho e o FPS REAL rodam, cancelam e devolvem o jogo; cada etapa tira algo | sim |
+| `teste_gpu.spec.mjs`, `mapa_testes_etapas.spec.mjs`, `mapa_testes_cpu.spec.mjs`, `fps_real.spec.mjs`, `teste_agua.spec.mjs` | o TESTE DE GPU, a CPU do desenho e o FPS REAL rodam, cancelam e devolvem o jogo; cada etapa tira algo | sim |
 | `vao_three.spec.mjs`, `sombra_teto.spec.mjs`, `agua_reflexo.spec.mjs`, `respingos_chuva.spec.mjs` | com o [remendo](render.md#trabalho-que-o-quadro-não-faz) do three, a mesma imagem e nenhum VAO a mais; a sombra guardada é igual ao redesenho; o espelho de plantas pinta o lago e não treme ao andar, e o animal aparece inteiro na poça; a gota da chuva sai onde a regra manda | sim |
 | `pwa.spec.mjs` | instalar, atualizar e abrir sem rede | sim |
 | `rapido.spec.mjs`, `paisagem.spec.mjs`, `dois_dedos.spec.mjs`, `mapa_testes.spec.mjs`, `abertura.spec.mjs`, `vida_e_volta.spec.mjs`, `montanha.spec.mjs`, `relevo.spec.mjs`, `cachoeira.spec.mjs`, `teto_tela.spec.mjs` | o TETO DA TELA para o jogo e o devolve; versão, andar e troca de janela; tela deitada e giro, gestos, roteiro, abertura, save, e a janela da MONTANHA e a do RELEVO NOVO vindas do Worker | não |

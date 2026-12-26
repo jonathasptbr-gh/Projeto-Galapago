@@ -5,7 +5,8 @@
  * mostra o dele na mesma tela (`abrirTelaDeResultado`).
  */
 import { baixarTexto, copiarTexto } from './copiar_baixar';
-import type { ResultadoMapa } from './mapa_testes_view';
+import { leituraDoTesteDaAgua, type GpuDoLugar } from './leitura_teste_agua';
+import { nomeDoRoteiro, type ResultadoMapa } from './mapa_testes_view';
 import { naoConclui, type CustoMedido, type EngasgosCorrida, type EtapaMedida } from './sim/mapa_testes';
 import { porcento } from './sim/estatistica';
 import type { Cor, NoRelogioPleno, Potencial } from './sim/potencial';
@@ -49,6 +50,7 @@ const limiteDe = (r: ResultadoMapa): number => (r.configuracao as { limite_quadr
 
 export function linhasDoResultado(r: ResultadoMapa): SecaoResultado[] {
   if (r.fps_real) return linhasDoReal(r.fps_real as FpsReal, r.energia as { carregando?: boolean } | null);
+  if (r.roteiro === 'agua') return leituraDoTesteDaAgua((r.gpu ?? []) as GpuDoLugar[], (id) => (r.estacoes as { id: string; rotulo: string }[] | undefined)?.find((e) => e.id === id)?.rotulo ?? id, !!(r.energia as { carregando?: boolean } | null)?.carregando);
   const lista = r.do_pior_ao_melhor as { estacao: string; rotulo: string; potencial: Potencial; cor: Cor; fps: number; fps_1pc: number; aviso: string | null; relogio?: number | null; relogio_cheio?: boolean | null; perdidos?: { perdidos: number; culpado: string | null } | null; corrigido?: NoRelogioPleno | null }[];
   const limite = limiteDe(r);
   const nome = (id: string): string => lista.find((l) => l.estacao === id)?.rotulo ?? id;
@@ -177,7 +179,7 @@ export function abrirTelaDeResultado(r: TelaDeResultado): void {
 export function mostrarResultadoDoMapa(r: ResultadoMapa): void {
   const energia = r.energia as { tela_hz?: number; economia?: string } | null;
   abrirTelaDeResultado({
-    titulo: r.fps_real ? 'FPS REAL SEM LIMITE' : 'MAPA DE TESTES',
+    titulo: nomeDoRoteiro(r.roteiro),
     notas: [
       ...(r.fps_real ? ['Quantos quadros por segundo o celular fez de verdade, sem esperar a tela. No jogo, o limite da tela continua.'] : []),
       ...(energia?.tela_hz && !r.fps_real ? [`melhor ritmo da tela: ${energia.tela_hz} Hz · economia de energia: ${energia.economia ?? '?'}`] : []),
@@ -185,7 +187,7 @@ export function mostrarResultadoDoMapa(r: ResultadoMapa): void {
       `${r.estado === 'fim' ? 'completo' : `interrompido (${String(r.motivo)})`} em ${Math.round(r.duracao_s / 6) / 10} min · versão ${String(r.versao)}`,
     ],
     secoes: linhasDoResultado(r),
-    arquivo: r.fps_real ? 'fps-real' : 'mapa-testes',
+    arquivo: r.fps_real ? 'fps-real' : r.roteiro === 'agua' ? 'teste-agua' : 'mapa-testes',
     versao: String(r.versao),
     tudo: () => JSON.stringify({ mapa_testes: r }),
   });
