@@ -23,6 +23,7 @@
 
 import * as THREE from 'three';
 import { geometriaPonto, materialPonto, ORDEM_MANCHA } from './mancha_contato_view';
+import { LUZ_DOS_ELEMENTOS } from './luz_dos_elementos';
 import { ligarVentoCopa, topoVentoCopa, type WindUniforms } from './world';
 import type { UniformesPassagem } from './flora_vento';
 import { GLSL_FRUTO_DA_PLANTA, GLSL_TOMBA_PLANTA } from './sim/tomba_planta';
@@ -39,7 +40,7 @@ const f3 = (n: number): string => n.toFixed(3);
 /**
  * E3c: o destaque no material dos frutos. No vértice, a cor da instância
  * ganha saturação (`vDestaque`); no fragmento, um brilho leve e um contorno
- * claro na borda (rim), que se lê de longe.
+ * claro na borda (rim), que se lê de longe. De noite os dois seguem a luz do céu.
  */
 const GLSL_DESTAQUE_VERTICE = `
   #ifdef USE_INSTANCING_COLOR
@@ -49,7 +50,7 @@ const GLSL_DESTAQUE_FRAGMENTO = `
   {
     float rimD = 1.0 - abs(dot(normalize(normal), normalize(vViewPosition)));
     vec3 claroD = mix(diffuseColor.rgb, vec3(1.0, 0.96, 0.84), 0.5);
-    totalEmissiveRadiance += vDestaque * (diffuseColor.rgb * ${f3(E3C.destaque.brilho)} + claroD * ${f3(E3C.destaque.contorno)} * rimD * rimD);
+    totalEmissiveRadiance += mix(vec3(1.0), uElCeu, uElNoite) * vDestaque * (diffuseColor.rgb * ${f3(E3C.destaque.brilho)} + claroD * ${f3(E3C.destaque.contorno)} * rimD * rimD);
   }`;
 
 /** Passo do calendário em que os frutos são reescritos (fração do ano). */
@@ -127,7 +128,8 @@ export function criarMaterialFruto(wind: WindUniforms, vento: UniformesPassagem)
     ligarVentoCopa(shader.uniforms, wind, vento);
     // R53: o fruto da moita de vara gira com a vara na passagem do animal.
     const { uPassagem, uPassagemCaixa, uPassagemGrupos } = vento;
-    Object.assign(shader.uniforms, { uPassagem, uPassagemCaixa, uPassagemGrupos });
+    const { uElNoite, uElCeu } = LUZ_DOS_ELEMENTOS;
+    Object.assign(shader.uniforms, { uPassagem, uPassagemCaixa, uPassagemGrupos, uElNoite, uElCeu });
     shader.vertexShader =
       'uniform float uWindTime;\nuniform vec2 uWindDir;\nuniform float uWindForce;\nattribute vec4 aBase;\nattribute vec3 aHaste;\n' +
       'attribute float aDestaque;\nvarying float vDestaque;\n' +
@@ -155,7 +157,7 @@ export function criarMaterialFruto(wind: WindUniforms, vento: UniformesPassagem)
         }
         #endif`,
       );
-    shader.fragmentShader = 'varying float vDestaque;\n' + shader.fragmentShader.replace(
+    shader.fragmentShader = 'uniform float uElNoite;\nuniform vec3 uElCeu;\nvarying float vDestaque;\n' + shader.fragmentShader.replace(
       '#include <emissivemap_fragment>',
       `#include <emissivemap_fragment>${GLSL_DESTAQUE_FRAGMENTO}`,
     );

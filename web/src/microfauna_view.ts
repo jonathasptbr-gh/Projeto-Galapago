@@ -5,6 +5,7 @@ import {
   type JogadorMicro, type MundoMicro,
 } from './sim/microfauna';
 import { luzDaAgua } from './agua_relevo_view';
+import { GLSL_LUZ_DOS_ELEMENTOS, LUZ_DOS_ELEMENTOS, comLuzDaNoite, comSombraDaNoite } from './luz_dos_elementos';
 import { subirAte } from './subir_atributo';
 import { VIDA_EPICENTRO, type EpicentroAgua } from './sim/agua_fluidez';
 import { GLSL_BICHO_ANIMA, anel, desenharRato, facesDoIcosaedro, novaMalhaBicho, poseDoBicho, viradoParaFora, COMPRIMENTO_BICHO, type Estacao } from './bichos_forma';
@@ -828,6 +829,9 @@ export function geometriaDaAgua(): THREE.BufferGeometry {
   return geo;
 }
 
+/** De noite o peixe é uma silhueta mais escura que a água em qualquer lua (fração da luz do lugar), e o inseto, um ponto claro sobre o capim. */
+const PEIXE_DE_NOITE = 0.35, INSETO_DE_NOITE = new THREE.Color(0.8, 0.8, 0.72);
+
 function criarMalhaAgua(): {
   malha: THREE.InstancedMesh; dados: THREE.InstancedBufferAttribute; nado: THREE.InstancedBufferAttribute; tempo: { value: number };
 } {
@@ -845,7 +849,7 @@ function criarMalhaAgua(): {
     depthTest: true,
     side: THREE.FrontSide,
     fog: true,
-    uniforms: { uLuz: { value: luzDaAgua() }, uTempo: tempo, ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog) },
+    uniforms: { uLuz: { value: luzDaAgua() }, uTempo: tempo, ...LUZ_DOS_ELEMENTOS, ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog) },
     vertexShader: `
       attribute float aParte;
       attribute float aTom;
@@ -856,6 +860,8 @@ function criarMalhaAgua(): {
       varying vec4 vDado;
       varying float vTom;
       varying float vLuzFace;
+      varying vec3 vLuzNoite;
+      ${GLSL_LUZ_DOS_ELEMENTOS}
       #include <fog_pars_vertex>
       void main() {
         vP = uv * 2.0 - 1.0;
@@ -879,6 +885,7 @@ function criarMalhaAgua(): {
         }
         vec3 nw = normalize(mat3(modelMatrix) * mat3(instanceMatrix) * n);
         vLuzFace = max(dot(nw, normalize(vec3(0.3, 1.0, 0.2))), 0.0);
+        vLuzNoite = luzDoElemento(uElNoite > 0.0 ? luminarEm((modelMatrix * (instanceMatrix * vec4(p, 1.0))).xyz) : 1.0);
         vec4 mvPosition = modelViewMatrix * instanceMatrix * vec4(p, 1.0);
         gl_Position = projectionMatrix * mvPosition;
         #include <fog_vertex>
@@ -890,6 +897,8 @@ function criarMalhaAgua(): {
       varying vec4 vDado;
       varying float vTom;
       varying float vLuzFace;
+      varying vec3 vLuzNoite;
+      uniform float uElNoite;
       #include <fog_pars_fragment>
       void main() {
         // vDado: tipo (0 peixe, 1 sombra), alfa (já com o entrar/sair), flanco (arranque), fase.
@@ -903,16 +912,17 @@ function criarMalhaAgua(): {
           else if (vTom < 1.5) cor = vec3(0.17, 0.2, 0.14);
           else if (vTom < 2.5) cor = vec3(0.3, 0.3, 0.25);
           else cor = vec3(0.06, 0.065, 0.045);
-          cor *= (0.45 + 0.75 * vLuzFace) * (0.65 + 0.35 * luz);
+          // De noite, sem os pisos do dia: a luz do lugar, já com a sombra.
+          cor *= (0.45 + 0.75 * vLuzFace) * mix(vec3(0.65 + 0.35 * luz), ${PEIXE_DE_NOITE} * vLuzNoite, uElNoite);
           // O arranque acende o flanco (o brilho prateado que se vê de cima).
           float fl = vTom > 0.5 && vTom < 1.5 ? vDado.z : vTom < 0.5 ? vDado.z * 0.35 : 0.0;
-          cor = mix(cor, vec3(0.85, 0.9, 0.92) * max(0.3, luz), fl * 0.7);
+          cor = mix(cor, vec3(0.85, 0.9, 0.92) * mix(vec3(max(0.3, luz)), vLuzNoite, uElNoite), fl * 0.7);
           alfa = vDado.y * (vTom > 2.5 ? 0.75 : 1.0);
         } else {
           // Sombra no leito: o fuso borrado.
           float d = length(vec2((vP.x - 0.05) / 0.85, vP.y / 0.62));
           alfa = (1.0 - smoothstep(0.35, 1.0, d)) * vDado.y;
-          cor = vec3(0.02, 0.04, 0.04);
+          cor = vec3(0.02, 0.04, 0.04) * vLuzNoite;
         }
         if (alfa < 0.01) discard;
         gl_FragColor = vec4(cor, alfa);
@@ -946,7 +956,7 @@ export function criarMicrofaunaView(scene: THREE.Scene, semente: number): Microf
   geoFormas.setAttribute('aCorA', instCorA);
   geoFormas.setAttribute('aCorB', instCorB);
   geoFormas.setAttribute('aCorC', instCorC);
-  const formas = new THREE.InstancedMesh(geoFormas, materialDasFormas(), MAX);
+  const formas = new THREE.InstancedMesh(geoFormas, comSombraDaNoite(materialDasFormas()), MAX);
   formas.name = 'microfauna-formas';
   formas.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   formas.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 3), 3).setUsage(THREE.DynamicDrawUsage);
@@ -961,13 +971,13 @@ export function criarMicrofaunaView(scene: THREE.Scene, semente: number): Microf
   geoPontos.setAttribute('position', new THREE.BufferAttribute(posPontos, 3).setUsage(THREE.DynamicDrawUsage));
   geoPontos.setAttribute('color', new THREE.BufferAttribute(corPontos, 3).setUsage(THREE.DynamicDrawUsage));
   geoPontos.setDrawRange(0, 0);
-  const pontos = new THREE.Points(geoPontos, new THREE.PointsMaterial({ size: D.ponto_m, vertexColors: true, sizeAttenuation: false }));
+  const pontos = new THREE.Points(geoPontos, comLuzDaNoite(new THREE.PointsMaterial({ size: D.ponto_m, vertexColors: true, sizeAttenuation: false })));
   pontos.name = 'microfauna-pontos';
   pontos.frustumCulled = false;
 
   const disco = new THREE.CircleGeometry(0.15, 8);
   disco.rotateX(-Math.PI / 2);
-  const buracos = new THREE.InstancedMesh(disco, new THREE.MeshBasicMaterial({ color: 0x1a140f }), MAX_BURACOS);
+  const buracos = new THREE.InstancedMesh(disco, comLuzDaNoite(new THREE.MeshBasicMaterial({ color: 0x1a140f })), MAX_BURACOS);
   buracos.name = 'microfauna-buracos';
   buracos.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   buracos.frustumCulled = false;
@@ -1214,12 +1224,13 @@ export function criarMicrofaunaView(scene: THREE.Scene, semente: number): Microf
           // R18: a nuvem levada pelo vento se desfaz — abre e se estica pelo caminho — e se junta de novo.
           const disp = b.der?.disp ?? 0, ox = b.der?.ox ?? 0, oz = b.der?.oz ?? 0;
           const nPontos = Math.ceil(PONTOS_NUVEM * b.alfa);
+          const corNuvem = cor.copy(corEsp).lerp(INSETO_DE_NOITE, LUZ_DOS_ELEMENTOS.uElNoite.value);
           for (let k = 0; k < nPontos && np < MAX_PONTOS; k++) {
             const a = t * (1.3 + k * 0.17) + k * 0.9;
             const r = (0.25 + 0.12 * Math.sin(t * 0.7 + k)) * (1 + NUVEM_ABRE * disp);
             const atras = 0.7 * disp * (k / (PONTOS_NUVEM - 1));
             const yk = chao + f.alto - baixa + (0.25 + 0.5 * disp) * Math.sin(t * 1.9 + k * 1.3);
-            ponto(np++, b.x - ox * atras + Math.cos(a) * r, yk, b.z - oz * atras + Math.sin(a) * r, corEsp);
+            ponto(np++, b.x - ox * atras + Math.cos(a) * r, yk, b.z - oz * atras + Math.sin(a) * r, corNuvem);
           }
           continue;
         }

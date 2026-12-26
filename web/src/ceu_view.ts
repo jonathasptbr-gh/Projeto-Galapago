@@ -8,6 +8,7 @@ import type { NuvensUniforms } from './nuvens';
 import type { EstiloCeu, EstiloLuz } from './estilo';
 import { DISTANCIA_LONGE } from './controls';
 import { alivioNevoa, empurraCenaComClima } from './nevoa_perto';
+import { atualizarLuzDosElementos } from './luz_dos_elementos';
 import { CAMADA_SO_SOMBRA } from './mancha_contato_view';
 
 /**
@@ -231,6 +232,9 @@ export class Ceu {
   readonly luzCena = new THREE.Color(1, 1, 1);
   /** A luz que o `Lambert` dá a uma face para cima, sem sombra: quem não é iluminado e imita o chão (`ar_vento_view`). */
   readonly luzNoChao = new THREE.Color(1, 1, 1);
+  /** As duas partes dela: a sombra só tira a do luminar. */
+  private readonly luzDoLuminar = new THREE.Color();
+  private readonly luzDoCeu = new THREE.Color();
   /**
    * A6: luz das gotas d'água (respingos A5d), a difusa real da cena — céu
    * (hemisférica) mais o luminar pela altura dele —, escalada para o meio-dia
@@ -604,11 +608,13 @@ export class Ceu {
     this.hemi.intensity = pisoNoite + pal.hemiDia * claro * (1 - 0.15 * nuvens) + this.clarao * 2.6;
 
     // As mesmas três luzes do material do chão: o luminar, a hemisférica e a envolvente, sobre π.
-    this.luzNoChao
-      .copy(this.sol.color).multiplyScalar(this.sol.intensity * Math.max(0, this.dirLuminar.y))
-      .add(this.corAux.copy(this.hemi.color).multiplyScalar(this.hemi.intensity))
+    this.luzDoLuminar.copy(this.sol.color).multiplyScalar((this.sol.intensity * Math.max(0, this.dirLuminar.y)) / Math.PI);
+    this.luzDoCeu
+      .copy(this.hemi.color).multiplyScalar(this.hemi.intensity)
       .add(this.corAux.copy(this.envolve.groundColor).lerp(this.envolve.color, 0.5 * this.envolve.position.y + 0.5).multiplyScalar(this.envolve.intensity))
       .multiplyScalar(1 / Math.PI);
+    this.luzNoChao.copy(this.luzDoLuminar).add(this.luzDoCeu);
+    atualizarLuzDosElementos(noite, this.luzDoCeu, this.luzDoLuminar, this.sol.shadow);
     // De noite, quem não é iluminado recebe a luz do chão: com o piso do meio-dia acenderia no escuro.
     this.luzCena.lerp(this.luzNoChao, noite);
 

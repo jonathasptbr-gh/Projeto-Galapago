@@ -9,7 +9,9 @@ import { lerEstilo } from '../src/estilo';
 import { atualizarFolhagem, criarFolhagem } from '../src/folhagem_view';
 import { criarNuvens } from '../src/nuvens';
 import type { EstadoClima } from '../src/sim/clima';
-import { Tempo } from '../src/sim/tempo';
+import { LUZ_DOS_ELEMENTOS, comLuzDaNoite, comSombraDaNoite } from '../src/luz_dos_elementos';
+import { criarMicrofaunaView } from '../src/microfauna_view';
+import { NOITES_DE_LUA, Tempo } from '../src/sim/tempo';
 import type { World } from '../src/world';
 
 /** LC7 — a claridade da noite vem da lua, com piso das estrelas; o dia não muda. */
@@ -89,6 +91,80 @@ describe('a luz da noite', () => {
       expect(a.world.hemi.intensity).toBe(b.world.hemi.intensity);
       expect(a.world.sun.intensity).toBe(b.world.sun.intensity);
     }
+  });
+});
+
+describe('os botões das três luas', () => {
+  it('em qualquer estação: noite fechada, a cheia e a meia altas, a nova ausente', () => {
+    const { em, tempo } = noite();
+    for (let estacao = 0; estacao < 4; estacao++) for (const [lua, quando] of Object.entries(NOITES_DE_LUA)) {
+      tempo.pularPara({ estacao, ...quando });
+      const e = tempo.estado(), onde = `${lua}, estação ${estacao}`;
+      expect(e.elevacaoSol, onde).toBeLessThan(-12);
+      if (lua === 'nova') expect(e.iluminacaoLua, onde).toBeLessThan(0.05);
+      else expect(e.elevacaoLua, onde).toBeGreaterThan(20);
+      if (lua === 'cheia') expect(e.iluminacaoLua, onde).toBeGreaterThan(0.95);
+      if (lua === 'meia') expect(Math.abs(e.iluminacaoLua - 0.5), onde).toBeLessThan(0.06);
+    }
+    expect(em(14, 23).noiteAgora).toBe(1);
+  });
+});
+
+describe('quem fica fora da sombra', () => {
+  const compilar = (mat: THREE.Material, fonte: { vertexShader: string; fragmentShader: string }) => {
+    const sh = { uniforms: {} as Record<string, { value: unknown }>, ...fonte };
+    mat.onBeforeCompile(sh as never, null as never);
+    return sh;
+  };
+
+  it('a luz do céu e a do luminar somam a do chão, e a força da sombra é a do luminar', () => {
+    const { em, world } = noite();
+    const ceu = em(14, 23), L = LUZ_DOS_ELEMENTOS;
+    expect(L.uElNoite.value).toBe(1);
+    L.uElCeu.value.clone().add(L.uElLuminar.value).toArray().forEach((v, i) => expect(v).toBeCloseTo(ceu.luzNoChao.toArray()[i], 10));
+    expect(lum(L.uElLuminar.value)).toBeGreaterThan(lum(L.uElCeu.value));
+    // Sem mapa não há sombra a ler; com ele, a força é a de `shadow.intensity` (nuvem e troca de luminar já nela).
+    expect(L.uElSombra.value.y).toBe(0);
+    world.sun.shadow.map = { depthTexture: new THREE.DepthTexture(4, 4) } as never;
+    world.sun.shadow.intensity = 0.4;
+    expect(L.uElSombra.value.y).toBe(0.4);
+    expect(L.uElMatriz.value).toBe(world.sun.shadow.matrix);
+    em(12, 11);
+    expect(L.uElNoite.value).toBe(0);
+  });
+
+  it('Lambert: a sombra só tira a luz direta, o brilho próprio segue a luz do lugar e o remendo de antes fica', () => {
+    const mat = new THREE.MeshLambertMaterial();
+    mat.onBeforeCompile = (sh) => { sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n// de antes'); };
+    mat.customProgramCacheKey = () => 'antes';
+    const sh = compilar(comSombraDaNoite(mat), THREE.ShaderLib.lambert);
+    expect(mat.customProgramCacheKey()).toBe('antes|sombra-noite');
+    expect(sh.vertexShader).toContain('// de antes');
+    expect(sh.vertexShader).toMatch(/float elAceso = uElNoite > 0\.0 \? luminarEm\([^\n]+\) : 1\.0;[\s\S]*vElAceso = elAceso;/);
+    const f = sh.fragmentShader;
+    expect(f.indexOf('totalEmissiveRadiance *= luzDoElemento(vElAceso);')).toBeGreaterThan(f.indexOf('#include <emissivemap_fragment>'));
+    expect(f.indexOf('totalEmissiveRadiance *=')).toBeLessThan(f.indexOf('#include <lights_lambert_fragment>'));
+    expect(f.indexOf('reflectedLight.directDiffuse *= vElAceso;')).toBeGreaterThan(f.indexOf('#include <lights_fragment_end>'));
+    expect(sh.uniforms.uElNoite).toBe(LUZ_DOS_ELEMENTOS.uElNoite);
+  });
+
+  it('uma leitura do mapa por vértice, e nenhuma de dia', () => {
+    for (const sh of [compilar(comLuzDaNoite(new THREE.PointsMaterial()), THREE.ShaderLib.points), compilar(comLuzDaNoite(new THREE.MeshBasicMaterial()), THREE.ShaderLib.basic), compilar(comSombraDaNoite(new THREE.MeshLambertMaterial()), THREE.ShaderLib.lambert)]) {
+      expect(sh.vertexShader.split('textureLod(tElSombra').length - 1).toBe(1);
+      expect(sh.vertexShader.indexOf('if (forca <= 0.0) return 1.0;')).toBeLessThan(sh.vertexShader.indexOf('textureLod(tElSombra'));
+      expect(sh.fragmentShader).not.toContain('tElSombra');
+    }
+  });
+
+  it('peixe, inseto, buraco e bichos do chão leem a luz da noite', () => {
+    const cena = new THREE.Scene();
+    criarMicrofaunaView(cena, 42);
+    const mat = (nome: string): THREE.Material => (cena.getObjectByName(nome) as THREE.Mesh).material as THREE.Material;
+    for (const n of ['microfauna-pontos', 'microfauna-buracos']) expect(mat(n).customProgramCacheKey()).toMatch(/\|luz-noite$/);
+    expect(mat('microfauna-formas').customProgramCacheKey()).toMatch(/\|sombra-noite$/);
+    const peixe = mat('microfauna-agua') as THREE.ShaderMaterial;
+    expect(peixe.uniforms.uElNoite).toBe(LUZ_DOS_ELEMENTOS.uElNoite);
+    expect(peixe.vertexShader).toContain('luminarEm(');
   });
 });
 

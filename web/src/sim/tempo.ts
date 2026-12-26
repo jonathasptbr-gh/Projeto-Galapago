@@ -303,6 +303,13 @@ export function rotuloVelocidade(v: number): string {
   return `${v < 0 ? '−' : ''}${String(Math.round(Math.abs(v) * 10) / 10).replace('.', ',')}×`;
 }
 
+/** Dia da estação e hora em que cada lua se vê alta (a nova, ausente) e o céu já está escuro, em qualquer estação. */
+export const NOITES_DE_LUA = {
+  cheia: { diaDaEstacao: 14, hora: 23 },
+  meia: { diaDaEstacao: 21, hora: 3.5 },
+  nova: { diaDaEstacao: 27, hora: 23 },
+} as const;
+
 export class Tempo {
   private readonly cfg: Norm;
   private _segundos: number;

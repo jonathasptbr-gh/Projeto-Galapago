@@ -349,7 +349,8 @@ export class Particulas {
    * Atualiza os uniforms. `dt` é tempo REAL (as partículas não aceleram junto
    * com o relógio do jogo), `vento` é o campo já uniformizado e `escala`, a
    * escala de render (1 = 100%): o floco é px do alvo da cena, e num alvo
-   * menor ficaria maior na tela.
+   * menor ficaria maior na tela. `noite` (0–1): a `luz` já é a do chão, e a
+   * partícula a recebe inteira; pesada outra vez pela força, sumia no escuro.
    */
   atualizar(
     dt: number,
@@ -359,6 +360,7 @@ export class Particulas {
     vento: { x: number; y: number; forca: number },
     luz: THREE.Color,
     escala = 1,
+    noite = 0,
   ): void {
     const ano = fracaoDoAno(estado);
     this.seguirFolhas(ano);
@@ -393,7 +395,7 @@ export class Particulas {
     this.quedaChuva = (this.quedaChuva + (this.chuva.mat.uniforms.uQueda.value as number) * passo) % caixa.altura;
     this.quedaNeve = (this.quedaNeve + (this.neve.mat.uniforms.uQueda.value as number) * passo) % caixa.altura;
 
-    const luzForca = Math.min(1, Math.max(this.luz.r, this.luz.g, this.luz.b));
+    const forca = Math.min(1, Math.max(this.luz.r, this.luz.g, this.luz.b)), luzForca = forca + (1 - forca) * noite;
     for (const sis of [this.chuva, this.neve]) {
       const u = sis.mat.uniforms;
       u.uTempo.value = this.tempo;

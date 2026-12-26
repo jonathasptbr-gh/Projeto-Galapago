@@ -91,7 +91,7 @@ import { v2, type Vec2 } from './sim/vec';
 import { ADIANTO_CAMINHO, CameraAuto, FRENTE_MAX, FRENTE_TRECHO, FrenteDaCorrida, PitchSemOclusaoMemo, SEM_OCLUSAO_MONTANHA, type CaminhoAFrente, type OpcoesSemOclusao } from './sim/camera3d';
 import { Clima, opcoesDeForcar, type EstadoClima, type OpcaoForcar } from './sim/clima';
 import { nevoaDoPantano } from './sim/pantano';
-import { Tempo, formatarHora, rotuloData, segundosDoJogoNovo, velocidadeValida } from './sim/tempo';
+import { NOITES_DE_LUA, Tempo, formatarHora, rotuloData, segundosDoJogoNovo, velocidadeValida } from './sim/tempo';
 import { Vento } from './sim/vento';
 import { Passagem } from './sim/passagem';
 import { RAJADA, custoDaRajada } from './sim/potencial';
@@ -2054,6 +2054,13 @@ function ligarBotoesCenario(): void {
     noite.textContent = `NOITE COM VAGALUMES (22 H): ${chamar(true)} EM VOLTA`;
     atualizarHudTempo();
   });
+  for (const [id, lua] of Object.entries({ testeLuaCheia: 'cheia', testeMeiaLua: 'meia', testeLuaNova: 'nova' } as const)) {
+    document.getElementById(id)?.addEventListener('click', () => {
+      if (!tempo) return;
+      tempo.pularPara({ estacao: tempo.estado().estacao, ...NOITES_DE_LUA[lua] });
+      atualizarHudTempo();
+    });
+  }
   const prima = document.getElementById('testePrimavera');
   prima?.addEventListener('click', () => {
     if (!tempo) return;
@@ -4697,6 +4704,7 @@ function quadroDoLoop(now: number): void {
       { x: world.wind.dir.value.x, y: world.wind.dir.value.y, forca: world.wind.force.value },
       ceu.luzCena,
       pipeline.scale / 100,
+      ceu.noiteAgora,
     );
   }
   // AC12: os buffers do vento visível (escondido quando nada vive: custo zero na calmaria).

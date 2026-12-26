@@ -4,6 +4,7 @@ import type { JogadorMicro } from './sim/microfauna';
 import { leituraContinua, type TrocaDeJanela } from './sim/continuidade';
 import { GLSL_FLOR_VENTO } from './sim/flor_vento';
 import { GLSL_VENTO_PORTE, GLSL_VENTO_TOPO } from './sim/vento_porte';
+import { comLuzDaNoite, comSombraDaNoite } from './luz_dos_elementos';
 import { subirAte } from './subir_atributo';
 import { criarUniformesPassagem, ligarVentoPorte, type UniformesPassagem } from './flora_vento';
 import { GLSL_PASSAGEM } from './sim/passagem';
@@ -587,7 +588,7 @@ export function criarCenarioVivoView(scene: THREE.Scene, semente: number, vento?
     obj.frustumCulled = false;
     return { pos, cor, geo, obj };
   };
-  const pontos = novosPontos(MAX_PONTOS, 'cenario-pontos', new THREE.PointsMaterial({ size: D.ponto_m, vertexColors: true, sizeAttenuation: false }));
+  const pontos = novosPontos(MAX_PONTOS, 'cenario-pontos', comLuzDaNoite(new THREE.PointsMaterial({ size: D.ponto_m, vertexColors: true, sizeAttenuation: false })));
   const disco = new THREE.DataTexture(pixelsDiscoSuave(VN.textura_px, VN.miolo, VN.halo), VN.textura_px, VN.textura_px, THREE.RGBAFormat);
   disco.colorSpace = THREE.SRGBColorSpace;
   disco.magFilter = THREE.LinearFilter;
@@ -599,6 +600,7 @@ export function criarCenarioVivoView(scene: THREE.Scene, semente: number, vento?
     map: disco, size: VN.px, vertexColors: true, sizeAttenuation: false, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false,
   });
   const luzes = novosPontos(MAX, 'cenario-vagalumes', matLuzes);
+  for (const im of [formas, asas, rasteira]) comSombraDaNoite(im.material as THREE.MeshLambertMaterial);
   scene.add(formas, asas, rasteira, pontos.obj, luzes.obj);
 
   const o = new THREE.Object3D();
