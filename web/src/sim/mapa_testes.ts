@@ -298,6 +298,20 @@ export function maisCaras(gpu: readonly { estacao: string; sombra_refeita?: numb
 
 /** Um quadro da corrida: o intervalo até o seguinte e o trabalho que mais pesou nele. */
 export interface QuadroCorrida { ms: number; trabalho_ms: number; maior: string; maior_ms: number }
+/** Coletas de memória: todas (também as pequenas, do que acabou de nascer) e só as grandes, da memória inteira. */
+export interface Coletas { todas: number; grandes: number }
+/**
+ * Entre um quadro e o seguinte: a parada ali começa com o seguinte já marcado, então atrasa a chegada dele e alarga
+ * o intervalo dele, não o do quadro que veio antes.
+ */
+export interface AntesDoQuadro {
+  /** Da hora marcada do quadro até ele começar de fato. */
+  atraso_ms: number;
+  /** Da última chamada GL do quadro anterior até este. */
+  depois_gl_ms: number;
+  msg_worker: number;
+  coletas: Coletas;
+}
 /** O que se sabe de um quadro perdido na corrida, para achar a causa: o trabalho dele, o que mandou à GPU e o GL. */
 export interface DetalheDoEngasgo {
   fases: Record<string, number>;
@@ -306,12 +320,43 @@ export interface DetalheDoEngasgo {
   kb: number;
   buffers: number;
   texturas: number;
-  /** O tempo nas chamadas GL vigiadas (envio, desenho, criação) e as de mais de 0,5 ms. */
+  /** O tempo em todas as chamadas GL, as de mais de 0,5 ms, o trecho mais longo sem nenhuma e o que vai da última ao quadro seguinte. */
   gl_ms: number;
   longas: { nome: string; ms: number; programa?: string }[];
+  vao: { ms: number; de: string | null; ate: string; programa?: string } | null;
+  depois_gl_ms: number;
+  /** As etapas da fase `render` (ms); a água dos chunks que entraram na corrida conta em `cena`. */
+  desenho: Record<string, number>;
+  /** Coletas de memória avisadas até o quadro seguinte e, à parte, as do quadro seguinte: o aviso é uma tarefa, que pode atrasar. */
+  coletas: Coletas;
+  coletas_depois?: Coletas;
+  /** `null`: o primeiro quadro da corrida. */
+  antes: AntesDoQuadro | null;
   faltam_chunks: number;
   preparo: string | null;
 }
+/** As coletas de memória quadro a quadro, e em quantos quadros da corrida houve alguma: sem essa conta, a do engasgo pode ser acaso. */
+export class ColetasPorQuadro {
+  private readonly soma = { todas: 0, grandes: 0, quadros_com: 0 };
+
+  constructor(private antes: Coletas) {}
+
+  /** No começo de um quadro, com o total até ali: as avisadas desde o começo do anterior. */
+  quadro(total: Coletas): Coletas {
+    const n = { todas: total.todas - this.antes.todas, grandes: total.grandes - this.antes.grandes };
+    this.antes = total;
+    this.soma.todas += n.todas;
+    this.soma.grandes += n.grandes;
+    if (n.todas || n.grandes) this.soma.quadros_com++;
+    return n;
+  }
+
+  /** O total da corrida. */
+  resumo(): Coletas & { quadros_com: number } {
+    return { ...this.soma };
+  }
+}
+
 /** Abaixo disto (ms) nenhum quadro é engasgo; onde o jogo já anda devagar, só o que passa de `FORA_DO_RITMO` vezes a mediana. */
 export const ENGASGO_MS = 25;
 const FORA_DO_RITMO = 1.6;
@@ -402,7 +447,8 @@ export function engasgosDaCorrida(quadros: readonly QuadroCorrida[], trocas: rea
       lista.push({
         t_ms: Math.round(comeco), desde_troca_ms: daTroca === null ? null : Math.round(comeco - daTroca), troca: perto,
         ...q, ms: r1(q.ms), trabalho_ms: r1(q.trabalho_ms), trabalho_antes_ms: r1(quadros[i - 1]?.trabalho_ms ?? 0),
-        ...d, gl_ms: r1(d.gl_ms), longas: d.longas.map((l) => ({ ...l, ms: r1(l.ms) })),
+        ...d, gl_ms: r1(d.gl_ms), longas: d.longas.map((l) => ({ ...l, ms: r1(l.ms) })), vao: d.vao && { ...d.vao, ms: r1(d.vao.ms) }, depois_gl_ms: r1(d.depois_gl_ms),
+        antes: d.antes && { ...d.antes, atraso_ms: r1(d.antes.atraso_ms), depois_gl_ms: r1(d.antes.depois_gl_ms), msg_worker: r1(d.antes.msg_worker) },
       });
     }
     const nome = culpadoDe(q), n = nomes.get(nome) ?? { nome, engasgos: 0, pior_ms: 0 };

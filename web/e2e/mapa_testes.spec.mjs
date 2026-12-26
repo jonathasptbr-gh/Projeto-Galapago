@@ -138,7 +138,17 @@ test('MAPA DE TESTES: roteiro curto, volta ao save intacto e repetível', async 
   expect(m.corrida).toHaveProperty('trabalhos');
   // Cada engasgo sai um a um, com o que se sabe dele, e a vigia do GL sai com a corrida.
   expect(m.corrida.quadros).toHaveLength(Math.min(60, m.corrida.engasgos));
-  for (const e of m.corrida.quadros) expect(e).toMatchObject({ fases: expect.any(Object), programas: expect.any(Number), kb: expect.any(Number), gl_ms: expect.any(Number), longas: expect.any(Array) });
+  for (const e of m.corrida.quadros.filter((q) => q.antes)) expect(e).toMatchObject({ fases: expect.any(Object), programas: expect.any(Number), kb: expect.any(Number), gl_ms: expect.any(Number), longas: expect.any(Array), vao: { ms: expect.any(Number), ate: expect.any(String) }, depois_gl_ms: expect.any(Number), desenho: { cena: expect.any(Number) }, coletas: { todas: expect.any(Number), grandes: expect.any(Number) }, antes: { atraso_ms: expect.any(Number), depois_gl_ms: expect.any(Number), msg_worker: expect.any(Number), coletas: expect.any(Object) } });
+  expect(m.corrida.coletas).toMatchObject({ todas: expect.any(Number), grandes: expect.any(Number), quadros_com: expect.any(Number) });
+  // Os canários no Chrome de verdade: a coleta grande forçada se conta, e as pequenas do roteiro ficam à parte.
+  const cdp = await page.context().newCDPSession(page), coletas = () => page.evaluate(() => [window.__GALAPAGO__.desempenho.totalColetas, window.__GALAPAGO__.desempenho.totalGc]);
+  const [todas, grandes] = await coletas();
+  expect(todas).toBeGreaterThan(grandes);
+  // O canário velho pode ter acabado de nascer: até envelhecer, a grande não o leva.
+  await expect.poll(async () => {
+    await cdp.send('HeapProfiler.collectGarbage');
+    return (await coletas())[1];
+  }).toBeGreaterThan(grandes);
   // A da GPU é um relance só: vem `null` quando o ruído engole a amostra.
   expect(m.corrida.carga_jogo_ms).toHaveLength(2);
   expect(m.corrida.carga_cpu_jogo_ms.every((c) => c > 0)).toBe(true);

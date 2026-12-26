@@ -1,4 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { setFlagsFromString } from 'node:v8';
+import { runInNewContext } from 'node:vm';
+import { describe, expect, it, vi } from 'vitest';
 import {
   AcumuladorJanela,
   AnelSerie,
@@ -195,6 +197,58 @@ describe('registro detalhado — quadros lentos', () => {
     // Uma long task que começa antes do intervalo conta só a parte de dentro.
     r.longtask(c.t() - 200, 150);
     expect(r.lentos(true)[0].longtask_ms).toBe(60 + 30);
+  });
+
+  // O Node só avisa das grandes; a pequena à parte da grande se confere no Chrome (`e2e/mapa_testes.spec.mjs`).
+  it('os canários avisam toda coleta, não só a primeira, e o velho só depois de solto', async () => {
+    setFlagsFromString('--expose-gc');
+    const gc = runInNewContext('gc') as () => void, r = new RegistroDesempenho(relogio().agora);
+    r.ligarCanario();
+    // Ligar de novo não põe outro canário: cada coleta conta uma vez.
+    r.ligarCanario();
+    expect(r.gcSuportado).toBe(true);
+    const vistas: number[] = [];
+    for (let n = 1; n <= 8; n++) {
+      // A tarefa em que o canário nasceu tem de acabar antes: até lá o objeto está preso.
+      await new Promise((ok) => setTimeout(ok));
+      gc();
+      await vi.waitFor(() => expect(r.totalColetas).toBe(n));
+      vistas.push(r.totalGc);
+    }
+    // Preso por três coletas, o velho sai na quarta; o seguinte, três ou quatro depois: os dois avisos de uma coleta vêm em qualquer ordem.
+    expect(vistas.slice(0, 6)).toEqual([0, 0, 0, 1, 1, 1]);
+    expect(vistas[7]).toBe(2);
+  });
+
+  it('sem coletas que cheguem, o prazo solta o velho; o do velho que já saiu não solta o seguinte', async () => {
+    setFlagsFromString('--expose-gc');
+    const gc = runInNewContext('gc') as () => void, r = new RegistroDesempenho(relogio().agora);
+    const { setTimeout: tarefa } = globalThis;
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      const coletar = async (): Promise<number> => {
+        const n = r.totalColetas + 1;
+        await new Promise((ok) => tarefa(ok));
+        gc();
+        for (let i = 0; i < 200 && r.totalColetas < n; i++) await new Promise((ok) => tarefa(ok, 5));
+        expect(r.totalColetas).toBe(n);
+        return r.totalGc;
+      };
+      r.ligarCanario();
+      // Vencido o prazo, nada além do registro segura o canário: solto, ele não avisaria mais.
+      vi.advanceTimersByTime(10_000);
+      expect(await coletar()).toBe(1);
+      vi.advanceTimersByTime(5_000);
+      expect([await coletar(), await coletar()]).toEqual([1, 1]);
+      if (await coletar() < 2) await coletar();
+      expect(r.totalGc).toBe(2);
+      vi.advanceTimersByTime(6_000);
+      expect(await coletar()).toBe(2);
+      vi.advanceTimersByTime(4_000);
+      expect(await coletar()).toBe(3);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('heap quantizado (celular: faixas em cache, muda 1-2 vezes) sai como null; coletas do canário vão no intervalo', () => {
@@ -411,6 +465,12 @@ describe('registro detalhado — sessão, GPU e série', () => {
     expect(F.resto).toBe(N_FASES - 1);
     expect(E.troca_rebase).toBe(N_FASES);
     expect(E.msg_worker).toBe(N_FASES + N_ETAPAS - 1);
+    const m = new RegistroDesempenho(relogio().agora);
+    m.mensagemWorker(12);
+    m.mensagemWorker(3);
+    expect(m.mensagemMs).toBe(15);
+    m.iniciarQuadro(0, 16);
+    expect(m.mensagemMs).toBe(0);
     expect(X.trabalho).toBe(N_FASES + N_ETAPAS);
     expect(X.jobs).toBe(COLUNAS - 1);
     expect(X.picoJob).toBe(X.gc + 1);

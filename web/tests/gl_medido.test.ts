@@ -93,16 +93,52 @@ describe('a vigia da corrida', () => {
     gl.drawElements(4, 6);
     custo.bufferSubData = 3;
     gl.bufferSubData(1, 0, 'dado');
-    // O uniform não é vigiado.
+    // Com a fila cheia, até o uniform espera.
     gl.uniform1f(1, 2);
     const q = v.quadro();
-    expect(q.ms).toBeCloseTo(15.2, 6);
-    expect(q.longas.map(({ nome, programa }) => [nome, programa])).toEqual([['drawElements', 'copa'], ['bufferSubData', undefined]]);
+    expect(q.ms).toBeCloseTo(24.2, 6);
+    expect(q.longas.map(({ nome, programa }) => [nome, programa])).toEqual([['drawElements', 'copa'], ['bufferSubData', undefined], ['uniform1f', undefined]]);
     // Os argumentos chegam na mesma conta: o WebGL escolhe a assinatura pelo número deles.
-    expect(chegou.filter((c) => c[0] !== 'uniform1f').map((c) => c.length - 1)).toEqual([1, 2, 2, 3]);
-    expect(v.quadro()).toEqual({ ms: 0, longas: [] });
+    expect(chegou.map((c) => c.length - 1)).toEqual([1, 2, 2, 3, 2]);
+    expect(v.quadro()).toEqual({ ms: 0, longas: [], vao: null, depois_ms: 0 });
     v.soltar();
     expect(Object.keys(gl)).toEqual([]);
+  });
+
+  it('a lista de um quadro sem chamada longa não recebe a do seguinte', () => {
+    const { gl } = contexto();
+    let t = 0, passo = 0;
+    const v = new VigiaGl(gl, () => undefined, () => (t += passo));
+    gl.enable(1);
+    const curto = v.quadro();
+    passo = 3;
+    gl.enable(1);
+    expect(curto.longas).toEqual([]);
+    expect(v.quadro().longas).toEqual([{ nome: 'enable', ms: 3 }]);
+  });
+
+  it('o maior vão sem GL diz entre que chamadas foi, desde o começo do quadro', () => {
+    const { gl } = contexto();
+    let t = 0;
+    const v = new VigiaGl(gl, (p) => (p === 'P' ? 'copa' : undefined), () => t);
+    t = 7;
+    gl.useProgram('P');
+    t = 10;
+    gl.uniform1f(1);
+    t = 70;
+    gl.drawElements(1);
+    t = 75;
+    gl.enable(1);
+    expect(v.quadro().vao).toEqual({ ms: 60, de: 'uniform1f', ate: 'drawElements', programa: 'copa' });
+    // O tempo da última chamada GL até o quadro seguinte sai à parte: é a espera da tela ou uma parada depois do desenho. O de antes da primeira chamada é vão.
+    t = 200;
+    expect(v.quadro()).toEqual({ ms: 0, longas: [], vao: null, depois_ms: 125 });
+    t = 220;
+    gl.enable(1);
+    t = 230;
+    gl.enable(1);
+    t = 290;
+    expect(v.quadro()).toMatchObject({ vao: { ms: 20, de: null, ate: 'enable' }, depois_ms: 60 });
   });
 
   it('o programa do GL sai com o nome do material', () => {

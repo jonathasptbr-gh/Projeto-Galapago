@@ -836,20 +836,7 @@ function resumirLoaf(bruta: PerformanceEntry): ResumoLoaf {
   };
 }
 
-/**
- * Canário de coleta: um objeto vazio registrado num `FinalizationRegistry`;
- * quando uma coleta GRANDE o recolhe, conta e registra outro (um objeto por
- * coleta, nada por quadro). No celular o `performance.memory` é quantizado e
- * quase parado, então é este o sinal de coleta nos quadros lentos.
- */
-if (typeof FinalizationRegistry !== 'undefined') {
-  const canario = new FinalizationRegistry<number>(() => {
-    desempenho.coletaGc();
-    canario.register({}, 0);
-  });
-  canario.register({}, 0);
-  desempenho.gcSuportado = true;
-}
+desempenho.ligarCanario();
 /** Isolada (COOP/COEP), o Chrome dá o heap preciso; o GitHub Pages não isola. */
 desempenho.heapIsolado = typeof crossOriginIsolated !== 'undefined' && crossOriginIsolated === true;
 
@@ -1233,6 +1220,8 @@ function iniciarEnsaio(): void {
     trabalho: () => desempenho.maiorTrabalho(),
     fases: () => desempenho.fasesDoQuadro(),
     envios: () => desempenho.enviosDoQuadro(),
+    mensagem: () => desempenho.mensagemMs,
+    coletas: () => ({ todas: desempenho.totalColetas, grandes: desempenho.totalGc }),
     vigiarGl: () => new VigiaGl(pipeline.renderer.getContext(), (p) => nomeDoPrograma(pipeline.renderer, p)),
     cargaCpu,
     renderMs: () => desempenho.renderMs,

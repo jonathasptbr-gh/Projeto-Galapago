@@ -71,11 +71,16 @@ it('cada parte do desenho cai na etapa dela, e o que a água desenha por dentro 
     pipeline.render();
     medida.guardarQuadro(ms);
   }
+  expect(medida.etapasDoDesenho()).toEqual(ETAPAS);
   medida.parar();
   intacto();
   expect(medida.resultado().jogo).toEqual({ desenhos: 2, ms: 530.5, media_ms: 530.5, etapas: ETAPAS, render_ms: 530 });
   medida.zerar();
   expect(medida.resultado()).toMatchObject({ jogo: null, no_ritmo: null, chamadas_gl: null, passou_no_vazio: null, voltou_igual: null, erro: null });
+  // A estação seguinte começa sem as marcas que a corrida deixou ligadas.
+  medida.ligarEtapas();
+  medida.zerar();
+  intacto();
 });
 
 it('o quadro parado: um passo por quadro da tela, os regimes certos e tudo de volta', () => {

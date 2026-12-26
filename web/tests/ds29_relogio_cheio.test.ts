@@ -47,8 +47,8 @@ const real = cfgJson as unknown as ConfigMapaTestes;
 /** Duas estações e um TESTE DE GPU, com os tempos do completo. */
 const cfg: ConfigMapaTestes = { ...real, versoes: { ...real.versoes, completo: { ...real.versoes.completo, estacoes: ['outono', 'alto'], corrida: false, gpu: [{ estacao: 'alto', etapas: ['agua'] }] } } };
 
-/** Roda o mapa no aparelho de mentira; \`travas\`: quadros de jogo (contados na estação) que levam 30 ms de CPU. */
-async function rodar(a: Aparelho, travas: number[] = [], aCadaQuadro: (m: MapaTestes) => void = () => {}, com: { cfg?: ConfigMapaTestes; ctx?: Partial<ContextoMapa> } = {}) {
+/** Roda o mapa no aparelho de mentira; \`travas\`: quadros de jogo (contados na estação) que levam 30 ms de CPU; `atrasar`: entre a hora marcada de um quadro e o começo dele. */
+async function rodar(a: Aparelho, travas: number[] = [], aCadaQuadro: (m: MapaTestes) => void = () => {}, com: { cfg?: ConfigMapaTestes; ctx?: Partial<ContextoMapa>; atrasar?: (a: Aparelho) => void } = {}) {
   const no = (): Record<string, unknown> => ({ style: {}, append: () => {}, appendChild: () => {}, addEventListener: () => {}, remove: () => {} });
   vi.stubGlobal('document', { createElement: no, body: no(), addEventListener: () => {}, visibilityState: 'visible' });
   vi.stubGlobal('navigator', {});
@@ -56,6 +56,7 @@ async function rodar(a: Aparelho, travas: number[] = [], aCadaQuadro: (m: MapaTe
   vi.spyOn(performance, 'now').mockImplementation(() => a.agora);
   const carga = new CargaFixa(() => a.renderer), usos: { metodo: string; i: number; passo: string; medindo: boolean; amostrando: boolean; marcando: boolean }[] = [];
   let mapa: MapaTestes | null = null, onde = { x: 0, z: 0 }, trabalho = 4, medidos = 0, marcando = false;
+  const marcas: string[] = [];
   const dentro = () => mapa as unknown as { fase: { fase: string } | null; amostras: unknown[] | null };
   for (const metodo of ['bloco', 'encher', 'relance'] as const) {
     const f = carga[metodo].bind(carga) as () => number | null;
@@ -67,7 +68,7 @@ async function rodar(a: Aparelho, travas: number[] = [], aCadaQuadro: (m: MapaTe
     pronto: () => true, janelaPronta: () => true, programasProntos: () => true, posicao: () => onde,
     porEm: (x: number, z: number) => { onde = { x, z }; }, momento: () => {}, manter: () => {}, cenaAgora: () => ({}), montagem: () => ({ faltam_chunks: 2, preparo: 'dados' }),
     custo: () => ({ chamadas: 999, triangulos: 1e6 }), trabalho: () => ({ trabalho_ms: trabalho, maior: 'vida', maior_ms: trabalho }), fases: () => ({ vida: trabalho }), renderMs: () => 1,
-    cpu: { quadro: () => false, zerar: () => {}, parar: () => { marcando = false; }, ligarEtapas: () => { marcando = true; }, guardarQuadro: () => {}, comecar: () => {}, resultado: () => null },
+    cpu: { quadro: () => false, zerar: () => { marcas.push('zerar'); marcando = false; }, parar: () => { marcas.push('parar'); marcando = false; }, ligarEtapas: () => { marcas.push(`ligar:${mapa!.roteiro[mapa!.passoAtual].tipo}`); marcando = true; }, guardarQuadro: () => {}, etapasDoDesenho: (): Record<string, number> => (marcando ? { cena: 1 } : {}), comecar: () => {}, resultado: () => null },
     cargaCpu: { preparar: () => { preparos.push(mapa!.passoAtual); }, amostra: () => { usos.push({ metodo: 'cpu', i: mapa!.passoAtual, passo: mapa!.roteiro[mapa!.passoAtual].tipo, medindo: dentro().fase?.fase === 'medir', amostrando: dentro().amostras !== null, marcando }); return 2.004; } },
     sombraInteira: () => {}, sombra: () => ({ passes: 0, refeitas: 0 }), amostrarGpu: (liga: boolean) => { amostra.ligada = liga; return amostra; },
     testeGpu: { carga, ativo: false, exigirPainel: true, iniciar: () => { inicioDoTeste.push(a.relogio); }, paraRegistro: () => ({}), interromper: () => {} },
@@ -83,6 +84,7 @@ async function rodar(a: Aparelho, travas: number[] = [], aCadaQuadro: (m: MapaTe
     aCadaQuadro(mapa);
     if (mapa.terminou) break;
     const agora = a.agora;
+    com.atrasar?.(a);
     if (!mapa.quadroDaCpu()) {
       mapa.quadro(agora, agora - antes);
       if (dentro().fase?.fase === 'medir') jogo.push(a.relogio);
@@ -101,7 +103,7 @@ async function rodar(a: Aparelho, travas: number[] = [], aCadaQuadro: (m: MapaTe
     a.passar(Math.max(0.1, Math.ceil((a.agora - agora) / TELA) * TELA - (a.agora - agora)));
   }
   await vi.waitFor(() => { if (!fim) throw new Error('esperando'); });
-  return { r: fim! as ResultadoMapa, usos, jogo, inicioDoTeste, rajadas, preparos };
+  return { r: fim! as ResultadoMapa, usos, jogo, inicioDoTeste, rajadas, preparos, marcas };
 }
 
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
@@ -260,8 +262,11 @@ describe('DS29: o que a tela diz', () => {
 
 describe('DS36: a corrida diz o que cada engasgo fez', () => {
   const so: ConfigMapaTestes = { ...real, corrida: { ...real.corrida, max_quadros: 40 }, versoes: { ...real.versoes, completo: { ...real.versoes.completo, estacoes: ['outono'], corrida: true, gpu: [] } } };
-  /** A corrida com uma troca de janela no quadro `troca` e um intervalo longo antes do quadro `longo`; `cancela`: o quadro em que o mapa para. */
-  async function correr(troca: number, longo: number, cancela = Infinity) {
+  const vao = { ms: 40.123, de: 'uniform3fv', ate: 'drawElements' };
+  /** O que veio logo depois de as etapas do desenho se ligarem na corrida. */
+  const depoisDaCorrida = (marcas: string[]): string => marcas[marcas.indexOf('ligar:corrida') + 1];
+  /** A corrida com uma troca de janela no quadro `troca` e um intervalo longo antes do quadro `longo`; `cancela`: o quadro em que o mapa para; `parada`: o quadro que uma mensagem do Worker de 44 ms atrasa. */
+  async function correr(troca: number, longo: number, cancela = Infinity, parada = Infinity) {
     const a = new Aparelho();
     let k = -1, vigias = 0, soltas = 0, zeros = 0, detalhados = 0;
     const cargas: { soltas: number; k: number }[] = [];
@@ -270,20 +275,25 @@ describe('DS36: a corrida diz o que cada engasgo fez', () => {
       if (k === cancela) m.terminar('cancelado');
     }, {
       cfg: so,
+      atrasar: () => { if (k === parada) a.passar(45); },
       ctx: {
+        mensagem: () => (k === parada ? 44 : 0),
         correr: () => { k = 0; }, pular: () => {}, janela: () => (k >= troca ? '1,0' : '0,0'), posicao: () => ({ x: 0, z: 0 }),
         envios: () => (detalhados++, { programas: k, envios: 7, kb: 3, buffers: 2, texturas: 1 }),
-        vigiarGl: () => { vigias++; return { quadro: () => { zeros++; return { ms: k, longas: [{ nome: 'texImage2D', ms: 9 }] }; }, soltar: () => { soltas++; } }; },
+        vigiarGl: () => { vigias++; return { quadro: () => { zeros++; return { ms: k, longas: [{ nome: 'texImage2D', ms: 9 }], vao, depois_ms: 61.23 }; }, soltar: () => { soltas++; } }; },
+        // O aviso da coleta grande chega só no fim do quadro seguinte ao longo.
+        coletas: () => ({ todas: (k > longo ? 6 : 5) + (k >= parada ? 1 : 0), grandes: k > longo ? 4 : 3 }),
         cargaCpu: { preparar: () => {}, amostra: () => { cargas.push({ soltas, k }); return 2; } },
       } as unknown as Partial<ContextoMapa>,
     });
-    return { c: lido.r.corrida as unknown as Record<string, never> & { quadros: Record<string, number>[]; engasgos: number; carga_cpu_jogo_ms: number[] }, vigias, soltas, zeros, cargas, detalhados };
+    return { marcas: lido.marcas, c: lido.r.corrida as unknown as Record<string, never> & { quadros: Record<string, number>[]; engasgos: number; carga_cpu_jogo_ms: number[] }, vigias, soltas, zeros, cargas, detalhados };
   }
 
   it('o detalhe é o do quadro do engasgo, com os ms desde a troca, e a carga fica fora da corrida', async () => {
-    const { c, vigias, soltas, zeros, cargas, detalhados } = await correr(10, 14);
+    const { c, vigias, soltas, zeros, cargas, detalhados, marcas } = await correr(10, 14);
     expect(c.engasgos).toBe(1);
-    expect(c.quadros[0]).toMatchObject({ troca: 0, programas: 14, gl_ms: 14, envios: 7, kb: 3, buffers: 2, texturas: 1, faltam_chunks: 2, longas: [{ nome: 'texImage2D', ms: 9 }] });
+    expect(c.quadros[0]).toMatchObject({ troca: 0, programas: 14, gl_ms: 14, envios: 7, kb: 3, buffers: 2, texturas: 1, faltam_chunks: 2, longas: [{ nome: 'texImage2D', ms: 9 }], vao: { ...vao, ms: 40.1 }, depois_gl_ms: 61.2, desenho: { cena: 1 }, coletas: { todas: 0, grandes: 0 }, coletas_depois: { todas: 1, grandes: 1 } });
+    expect(c.coletas).toEqual({ todas: 1, grandes: 1, quadros_com: 1 });
     expect(c.quadros[0].desde_troca_ms).toBeGreaterThan(60);
     expect(c.quadros[0].desde_troca_ms).toBeLessThan(60 + 5 * 2 * TELA);
     expect([vigias, soltas, zeros]).toEqual([1, 1, 40]);
@@ -294,10 +304,26 @@ describe('DS36: a corrida diz o que cada engasgo fez', () => {
     expect(c.carga_cpu_jogo_ms).toEqual([2, 2]);
     // Depois da corrida, o GL já está sem a vigia: ela pesaria no resto do mapa.
     expect(cargas.filter((x) => x.k >= 40).map((x) => x.soltas)[0]).toBe(1);
+    // As etapas do desenho também: o passo seguinte começa sem elas.
+    expect(depoisDaCorrida(marcas)).toBe('zerar');
   });
 
-  it('cancelar no meio devolve o GL', async () => {
-    const { vigias, soltas } = await correr(10, 14, 20);
+  it('as coletas de antes da corrida não contam no primeiro quadro dela', async () => {
+    const { c } = await correr(10, 1);
+    expect(c.quadros[0]).toMatchObject({ programas: 1, antes: null, coletas: { todas: 0, grandes: 0 }, coletas_depois: { todas: 1, grandes: 1 } });
+    expect(c.coletas).toEqual({ todas: 1, grandes: 1, quadros_com: 1 });
+  });
+
+  it('a parada entre dois quadros atrasa o segundo: é dele o engasgo, com a mensagem do Worker e as coletas avisadas antes dele', async () => {
+    const { c } = await correr(10, 14, Infinity, 13);
+    expect(c.quadros[0]).toMatchObject({ programas: 14, antes: { atraso_ms: 45, depois_gl_ms: 61.2, msg_worker: 44, coletas: { todas: 1, grandes: 0 } }, coletas: { todas: 0, grandes: 0 } });
+    const { c: sem } = await correr(10, 14);
+    expect(sem.quadros[0]).toMatchObject({ antes: { atraso_ms: 0, msg_worker: 0, coletas: { todas: 0, grandes: 0 } } });
+  });
+
+  it('cancelar no meio devolve o GL e desliga as etapas', async () => {
+    const { vigias, soltas, marcas } = await correr(10, 14, 20);
     expect([vigias, soltas]).toEqual([1, 1]);
+    expect(depoisDaCorrida(marcas)).toBe('parar');
   });
 });

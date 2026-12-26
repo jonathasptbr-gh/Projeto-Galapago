@@ -18,7 +18,7 @@ import { MARGEM_JANELA } from '../src/sim/mapa/gerenciador';
 import { gerarJanela } from '../src/sim/mapa/janela';
 import {
   FORA_DO_JOGO, FaseParada, cantoDaJanela, cenaErrada,doPiorAoMelhor, duracaoPrevista, engasgosDaCorrida, maisCaras, montarRoteiro, naoConclui, quedaPorCalor, resumirMapa, validarConfig,
-  type ConfigMapaTestes, type DetalheDoEngasgo, type PassoMapa, type QuadroCorrida, type Versao,
+  type Coletas, ColetasPorQuadro, type ConfigMapaTestes, type DetalheDoEngasgo, type PassoMapa, type QuadroCorrida, type Versao,
 } from '../src/sim/mapa_testes';
 import type { Mundo, Terrenos } from '../src/sim/mundo';
 import { potencialDe } from '../src/sim/potencial';
@@ -191,7 +191,7 @@ describe('MAPA DE TESTES: as contas', () => {
 
   it('cada engasgo sai com o detalhe dele, o tempo desde a troca e o trabalho do quadro anterior', () => {
     const q = (ms: number, trabalho_ms = 5): QuadroCorrida => ({ ms, trabalho_ms, maior: 'render', maior_ms: 4 });
-    const d = (programas: number): DetalheDoEngasgo => ({ fases: { render: 4 }, programas, envios: 3, kb: 7, buffers: 2, texturas: 0, gl_ms: 1.234, longas: [{ nome: 'drawElements', ms: 0.567, programa: 'copa' }], faltam_chunks: 1, preparo: null });
+    const d = (programas: number): DetalheDoEngasgo => ({ fases: { render: 4 }, programas, envios: 3, kb: 7, buffers: 2, texturas: 0, gl_ms: 1.234, longas: [{ nome: 'drawElements', ms: 0.567, programa: 'copa' }], vao: { ms: 2.345, de: 'uniform1f', ate: 'drawElements' }, depois_gl_ms: 5.678, desenho: { cena: 3 }, coletas: { todas: 2, grandes: 1 }, antes: { atraso_ms: 44.44, depois_gl_ms: 46.66, msg_worker: 45.55, coletas: { todas: 1, grandes: 0 } }, faltam_chunks: 1, preparo: null });
     const qs = Array.from({ length: 50 }, () => q(10));
     qs[4] = q(33.33, 6);
     qs[19] = q(10, 8);
@@ -201,13 +201,20 @@ describe('MAPA DE TESTES: as contas', () => {
     const r = engasgosDaCorrida(qs, [20], new Map([[4, d(0)], [20, d(1)], [23, d(2)], [30, d(9)]]));
     expect(r.engasgos).toBe(3);
     expect(r.quadros.map((e) => [e.t_ms, e.desde_troca_ms, e.troca, e.programas, e.trabalho_antes_ms])).toEqual([[40, null, 0, 0, 5], [223, 0, 0, 1, 8], [283, 60, 0, 2, 5]]);
-    expect(r.quadros[0]).toMatchObject({ ms: 33.3, trabalho_ms: 6, maior: 'render', fases: { render: 4 }, envios: 3, kb: 7, buffers: 2, gl_ms: 1.2, longas: [{ nome: 'drawElements', ms: 0.6, programa: 'copa' }], faltam_chunks: 1, preparo: null });
+    expect(r.quadros[0]).toMatchObject({ ms: 33.3, trabalho_ms: 6, maior: 'render', fases: { render: 4 }, envios: 3, kb: 7, buffers: 2, gl_ms: 1.2, longas: [{ nome: 'drawElements', ms: 0.6, programa: 'copa' }], vao: { ms: 2.3, de: 'uniform1f', ate: 'drawElements' }, depois_gl_ms: 5.7, desenho: { cena: 3 }, coletas: { todas: 2, grandes: 1 }, antes: { atraso_ms: 44.4, depois_gl_ms: 46.7, msg_worker: 45.6, coletas: { todas: 1, grandes: 0 } }, faltam_chunks: 1, preparo: null });
     // Todos contam; o detalhe para nos 60 primeiros.
     const muitos = Array.from({ length: 300 }, (_, i) => ({ ...qs[0], ms: i % 4 ? 16 : 50 }));
     const teto = engasgosDaCorrida(muitos, [], new Map(muitos.map((_, i) => [i, d(i)])));
     expect([teto.engasgos, teto.quadros.length]).toEqual([75, 60]);
     // Sem troca nenhuma, e sem detalhe, o engasgo só conta.
     expect(engasgosDaCorrida(qs, [], new Map([[4, d(0)]]))).toMatchObject({ engasgos: 3, quadros: [{ desde_troca_ms: null, troca: null }] });
+  });
+
+  it('a coleta de memória é do quadro em que o aviso chegou, e a corrida diz em quantos houve alguma', () => {
+    const n = (todas: number, grandes: number): Coletas => ({ todas, grandes }), c = new ColetasPorQuadro(n(5, 1));
+    // Duas no 1º quadro, uma delas grande; nenhuma no 2º; uma pequena no 3º.
+    expect([n(7, 2), n(7, 2), n(8, 2), n(8, 2)].map((t) => c.quadro(t))).toEqual([n(2, 1), n(0, 0), n(1, 0), n(0, 0)]);
+    expect(c.resumo()).toEqual({ todas: 3, grandes: 1, quadros_com: 2 });
   });
 
   it('a corrida cabe no tempo dela', () => {

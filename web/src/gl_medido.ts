@@ -113,34 +113,53 @@ export function cronometrarGl(gl: object, c: ChamadasGl, agora: () => number = (
   });
 }
 
-/** O que o quadro chama e pode segurar a CPU: envio, desenho, cópia de tela, criação, programa e troca de alvo. Os uniforms ficam de fora: são muitos e curtos. */
-const PODE_SEGURAR = /^(buffer(Sub)?Data|(compressed)?[tT]ex(Sub)?Image[23]D|copyTex(Sub)?Image[23]D|texStorage[23]D|renderbufferStorage(Multisample)?|generateMipmap|draw(Arrays|Elements|RangeElements)(Instanced)?|clear|useProgram|linkProgram|compileShader|getShader(Parameter|InfoLog)|getProgram(Parameter|InfoLog)|getActive(Uniform|Attrib)|get(Uniform|Attrib)Location|(create|delete)(Buffer|Texture|VertexArray|Framebuffer)|bindFramebuffer|bindVertexArray|blitFramebuffer|readPixels|flush|finish|fenceSync|clientWaitSync)$/;
 /** As que recebem o programa: a primeira consulta de um programa novo é a que espera ele ficar pronto. */
 const DO_PROGRAMA = /^(useProgram|getProgram(Parameter|InfoLog)|getActive(Uniform|Attrib)|get(Uniform|Attrib)Location)$/;
 /** As chamadas longas guardadas por quadro, as piores; as outras só somam. */
 const LONGAS_MAX = 12;
 /** `programa`: o que estava em uso, nos desenhos, ou o da própria chamada. */
 export interface ChamadaLonga { nome: string; ms: number; programa?: string }
-/** O GL de um quadro: o tempo nas chamadas vigiadas e as longas. */
-export interface GlDoQuadro { ms: number; longas: ChamadaLonga[] }
+/** O trecho mais longo sem chamada GL nenhuma, do começo do quadro à última delas: ali a CPU estava no JS, na coleta de memória ou parada pelo sistema. `de`: a chamada antes dele (`null`: o começo do quadro). */
+export interface VaoDoGl { ms: number; de: string | null; ate: string; programa?: string }
+/**
+ * O GL de um quadro: o tempo em todas as chamadas, as longas, o maior vão até uma delas (`null`: nenhuma chamada) e
+ * `depois_ms`, da última até o quadro seguinte: o que veio depois do desenho e a espera normal da tela.
+ */
+export interface GlDoQuadro { ms: number; longas: ChamadaLonga[]; vao: VaoDoGl | null; depois_ms: number }
 
 /**
- * Vigia o contexto quadro a quadro na corrida do MAPA DE TESTES. Só aloca na chamada longa: lixo por chamada
- * daria ele mesmo o engasgo que se procura.
+ * Vigia o contexto quadro a quadro na corrida do MAPA DE TESTES. Todas as chamadas: com a fila da GPU cheia, a que
+ * espera é qualquer uma, até um uniform. Nenhum objeto por chamada, só na longa e no fim do quadro: o lixo daria ele
+ * mesmo o engasgo que se procura.
  */
 export class VigiaGl {
   private readonly voltar: () => void;
   private ms = 0;
   private longas: ChamadaLonga[] = [];
   private programa: unknown = null;
+  /** Quando acabou a última chamada (ou começou o quadro), e qual foi. */
+  private fim: number;
+  private ultima: string | null = null;
+  private vaoMs = -1;
+  private vaoDe: string | null = null;
+  private vaoAte = '';
+  private vaoPrograma: unknown = null;
 
-  constructor(gl: object, nomeDe: (programa: unknown) => string | undefined, agora: () => number = () => performance.now()) {
+  constructor(gl: object, private readonly nomeDe: (programa: unknown) => string | undefined, private readonly agora: () => number = () => performance.now()) {
+    this.fim = agora();
     this.voltar = trocarFuncoes(gl, (nome, _, crua) => {
-      if (!PODE_SEGURAR.test(nome)) return null;
       const vigia = this, usa = nome === 'useProgram', recebe = DO_PROGRAMA.test(nome), desenha = nome.startsWith('draw');
       return function (a?: unknown, b?: unknown, c?: unknown, d?: unknown, e?: unknown, g?: unknown, h?: unknown, i?: unknown, j?: unknown, k?: unknown, l?: unknown, m?: unknown) {
         // eslint-disable-next-line prefer-rest-params
-        const n = arguments.length, t = agora(), r = chamar(crua, gl, n, a, b, c, d, e, g, h, i, j, k, l, m), ms = agora() - t;
+        const n = arguments.length, t = agora(), r = chamar(crua, gl, n, a, b, c, d, e, g, h, i, j, k, l, m), fim = agora(), ms = fim - t;
+        if (t - vigia.fim > vigia.vaoMs) {
+          vigia.vaoMs = t - vigia.fim;
+          vigia.vaoDe = vigia.ultima;
+          vigia.vaoAte = nome;
+          vigia.vaoPrograma = vigia.programa;
+        }
+        vigia.fim = fim;
+        vigia.ultima = nome;
         if (usa) vigia.programa = a;
         vigia.ms += ms;
         if (ms > LONGA_MS) vigia.guardar(nome, ms, recebe || desenha ? nomeDe(recebe ? a : vigia.programa) : undefined);
@@ -159,11 +178,16 @@ export class VigiaGl {
     this.longas.push(programa ? { nome, ms, programa } : { nome, ms });
   }
 
-  /** O que passou desde a última vez. */
+  /** O que passou desde a última vez; chamar no começo do quadro. A lista sai com quem a pediu: a do quadro seguinte é outra. */
   quadro(): GlDoQuadro {
-    const r = { ms: this.ms, longas: this.longas };
+    const programa = this.vaoPrograma === null ? undefined : this.nomeDe(this.vaoPrograma);
+    const vao = this.vaoMs < 0 ? null : { ms: this.vaoMs, de: this.vaoDe, ate: this.vaoAte, ...(programa ? { programa } : {}) };
+    const agora = this.agora(), r = { ms: this.ms, longas: this.longas, vao, depois_ms: agora - this.fim };
     this.ms = 0;
-    if (this.longas.length) this.longas = [];
+    this.longas = [];
+    this.vaoMs = -1;
+    this.ultima = null;
+    this.fim = agora;
     return r;
   }
 
