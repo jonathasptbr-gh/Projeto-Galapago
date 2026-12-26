@@ -91,6 +91,11 @@ export class RitmoDeQuadros {
 
   /** Todo intervalo é um número inteiro de quadros da tela de `telaMs`, fora o tremor, e ao menos `vistos` deles são de um só? */
   private cabe(telaMs: number, vistos = 0): boolean {
+    return this.desvio(telaMs, vistos) < 0.03;
+  }
+
+  /** De quanto (fração) a média dos intervalos foge da tela de `telaMs`; `Infinity` se eles não são múltiplos dela. */
+  private desvio(telaMs: number, vistos: number): number {
     const n = Math.min(this.n, GUARDA);
     let soma = 0, quadros = 0, sobra = 0, sos = 0;
     for (let i = 0; i < n; i++) {
@@ -101,7 +106,7 @@ export class RitmoDeQuadros {
       sobra += Math.abs(ms - k * telaMs);
     }
     // Na soma de seguidos o tremor se cancela: ela separa taxas vizinhas.
-    return sos >= vistos && sobra < SOBRA * n * telaMs && Math.abs(soma / quadros - telaMs) < 0.015 * telaMs;
+    return sos >= vistos && sobra < SOBRA * n * telaMs ? Math.abs(soma / quadros / telaMs - 1) : Infinity;
   }
 
   /**
@@ -110,7 +115,10 @@ export class RitmoDeQuadros {
    */
   private medirTela(): void {
     if (this.n < BASTAM) return;
-    const parece = TELAS_MS.find((ms) => this.cabe(ms, VISTOS)) ?? null;
+    const i = TELAS_MS.findIndex((ms) => this.cabe(ms, VISTOS)), vizinha = TELAS_MS[i + 1];
+    let parece = i < 0 ? null : TELAS_MS[i];
+    // 160 e 165 Hz, e 175 e 180, cabem quase nos mesmos intervalos: fica a mais próxima deles.
+    if (parece !== null && vizinha > 0.95 * parece && this.desvio(vizinha, VISTOS) < this.desvio(parece, VISTOS)) parece = vizinha;
     if (parece !== this.parecia) this.desde = this.n;
     this.parecia = parece;
     // Na troca de taxa a janela mistura as duas: só vale a que se repete por uma janela inteira.

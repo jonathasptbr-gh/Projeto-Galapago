@@ -108,6 +108,26 @@ describe('DS45: o ritmo de 30', () => {
     }
   });
 
+  it('com o relógio da tela desviado em até 1,5%, as de 60, 90 e 120 Hz são reconhecidas, abrindo leve ou pesado', () => {
+    for (const [hz, n60, n30] of [[60, 1, 2], [90, 1, 3], [120, 2, 4]]) for (const desvio of [-1.5, -1, 1, 1.5]) for (const tremor of [0, 1, 1.5]) for (const abre of [3, 14, 22]) for (const limite of [60, 30] as const) for (let semente = 1; semente <= 4; semente++) {
+      const real = hz * (1 + desvio / 100), nome = `${hz} Hz ${desvio}%, ±${tremor}, abre com ${abre} ms, limite ${limite}, semente ${semente}`, r = new RitmoDeQuadros();
+      const v = vaos(ocupado(r, real, 12, (t) => (t < 4000 ? abre : 3), limite, tremor, semente).filter((t) => t > 6000));
+      expect(r.telaHz, nome).toBe(hz);
+      expect(r.ritmo60.perdidoMs, nome).toBeCloseTo(hz === 60 ? 25 : ((n60 + 0.5) * 1000) / hz, 3);
+      // Com ±1,5 ms e o desvio, um quadro solto ainda escapa em 30: a garantia do ritmo é até ±1.
+      if (tremor <= 1) for (const ms of v) expect(Math.round((ms * real) / 1000), nome).toBe(limite === 60 ? n60 : n30);
+    }
+  });
+
+  it('entre 60 e 120 Hz no meio do jogo, com desvio e tremor, nenhum quadro fica fora do ritmo depois de 1,5 s', () => {
+    for (const [antes, depois, n60, n30] of [[120, 60, 1, 2], [60, 120, 2, 4]]) for (const desvio of [-1.5, -1, 0, 1, 1.5]) for (const tremor of [0, 1]) for (const trabalho of [3, 7]) for (const limite of [60, 30] as const) for (let semente = 1; semente <= 4; semente++) {
+      const fator = 1 + desvio / 100, nome = `${antes} → ${depois} Hz ${desvio}%, ±${tremor}, ${trabalho} ms, limite ${limite}, semente ${semente}`, r = new RitmoDeQuadros();
+      ocupado(r, antes * fator, 3, () => trabalho, limite, tremor, semente);
+      const v = vaos(ocupado(r, depois * fator, 8, () => trabalho, limite, tremor, semente + 50, 3010).filter((t) => t > 4510));
+      for (const ms of v) expect(Math.round((ms * depois * fator) / 1000), nome).toBe(limite === 60 ? n60 : n30);
+    }
+  });
+
   it('em 30, as taxas menos comuns não passam de 30, e a queda de 240 para 60 Hz com tremor não pula um quadro a mais', () => {
     for (const [antes, hz, n] of [[60, 72, 3], [60, 80, 3], [60, 96, 4], [60, 110, 4], [120, 110, 4], [240, 60, 2]]) for (let semente = 1; semente <= 12; semente++) {
       const r = new RitmoDeQuadros();
