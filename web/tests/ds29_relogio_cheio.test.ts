@@ -310,11 +310,11 @@ describe('DS36: a corrida diz o que cada engasgo fez', () => {
 
   it('as coletas de antes da corrida não contam no primeiro quadro dela', async () => {
     const { c } = await correr(10, 1);
-    expect(c.quadros[0]).toMatchObject({ programas: 1, coletas: { todas: 0, grandes: 0 }, coletas_depois: { todas: 1, grandes: 1 } });
+    expect(c.quadros[0]).toMatchObject({ programas: 1, antes: null, coletas: { todas: 0, grandes: 0 }, coletas_depois: { todas: 1, grandes: 1 } });
     expect(c.coletas).toEqual({ todas: 1, grandes: 1, quadros_com: 1 });
   });
 
-  it('a parada entre dois quadros atrasa o segundo: é dele o engasgo, com a mensagem do Worker e as coletas daquele instante', async () => {
+  it('a parada entre dois quadros atrasa o segundo: é dele o engasgo, com a mensagem do Worker e as coletas avisadas antes dele', async () => {
     const { c } = await correr(10, 14, Infinity, 13);
     expect(c.quadros[0]).toMatchObject({ programas: 14, antes: { atraso_ms: 45, depois_gl_ms: 61.2, msg_worker: 44, coletas: { todas: 1, grandes: 0 } }, coletas: { todas: 0, grandes: 0 } });
     const { c: sem } = await correr(10, 14);

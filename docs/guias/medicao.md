@@ -78,13 +78,14 @@ Dados: `mapa_testes.json`
 - **Engasgo** na corrida: quadro acima de 25 ms e de 1,6 vez a mediana, somado na troca mais perto. O culpado é a parte que mais pesou, ou a GPU e o navegador, se a maior parte passou fora do laço.
 - **`corrida.quadros`** traz os 60 primeiros: fases, etapas do `render` (`desenho`), envios, programas novos, coletas de memória e o GL inteiro (`VigiaGl`).
 - **Ler um engasgo**, pela parte que cobre o excesso (o de `t_ms` 0 é o começo do teste: descartar):
-  - `antes.atraso_ms`: a parada veio antes do quadro, já marcado, e o trabalho dele não a mostra. `antes` diz se foi mensagem do Worker (`msg_worker`, ms) ou coleta; sem as duas, o quadro anterior longo (`trabalho_antes_ms`), o navegador ou o sistema.
-  - `trabalho_ms`: o próprio quadro passou do prazo; as três linhas seguintes dizem onde. O `depois_gl_ms` dele é então só a espera da tela.
+  - `antes.atraso_ms`: a parada veio antes do quadro, já marcado, e o trabalho dele não a mostra. Foi o Worker (`antes.msg_worker`, ms), a coleta (abaixo), o quadro anterior longo (`trabalho_antes_ms`) ou, sem nada disso, o navegador ou o sistema.
+  - `trabalho_ms`: o próprio quadro passou do prazo; as três linhas seguintes dizem onde. Se nada aparece nelas, foi depois do desenho: ver `fases`. `depois_gl_ms` traz isso somado à espera da tela.
   - `gl_ms`: o driver ou a fila cheia; `longas` diz a chamada.
   - `vao`: entre duas chamadas, uma parada da memória, do sistema ou de código nosso, que pode atravessar fases. Com `de: null`, soma quase tudo antes do desenho: ver `fases`.
   - Trabalho alto que nem GL nem vão cobrem está espalhado: ver `desenho`.
   - `depois_gl_ms` com `trabalho_ms` e atraso baixos: fora do laço, na GPU, no navegador, no Worker, na coleta ou no sistema.
-- **Coleta de memória:** uma `grandes` em `coletas`, `coletas_depois` (o aviso atrasa) ou `antes.coletas` é indício. Uma logo depois de outra pode não contar, e a primeira pequena depois de 10 s sem nenhuma conta como grande.
+- **Coleta de memória:** uma `grandes` em `antes.coletas`, `coletas` ou `coletas_depois` é indício: o aviso atrasa, e o da parada antes do quadro costuma cair em `coletas`. Só os três zerados a afastam.
+- **Erros da conta das grandes:** uma logo depois de outra pode faltar; depois de 10 s com no máximo uma coleta, uma pequena conta como grande.
 - **Coleta pequena:** curta e frequente; só pesa se `corrida.coletas.quadros_com` for raro.
 - **Resultado:** tela na volta, da menor folga à maior: quem limita, CPU, GPU, FPS na tela, as 5 etapas mais caras (no relógio pleno), as não conclusivas, o calor e os engasgos. **COPIAR** (ou **BAIXAR**, em arquivo) leva tudo; VER O ÚLTIMO RESULTADO reabre enquanto a aba viver.
 - A tela fica acesa onde o navegador deixa. Nenhum diz se a economia de energia está ligada: `energia` traz o ritmo da tela (`tela_hz`). Cancelar ou o app no fundo volta ao save do jogador com o que já se mediu. Se o ensaio não abrir, a tela de erro tem VOLTAR AO SEU JOGO.

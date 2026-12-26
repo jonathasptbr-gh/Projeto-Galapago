@@ -330,7 +330,8 @@ export interface DetalheDoEngasgo {
   /** Coletas de memória avisadas até o quadro seguinte e, à parte, as do quadro seguinte: o aviso é uma tarefa, que pode atrasar. */
   coletas: Coletas;
   coletas_depois?: Coletas;
-  antes: AntesDoQuadro;
+  /** `null`: o primeiro quadro da corrida. */
+  antes: AntesDoQuadro | null;
   faltam_chunks: number;
   preparo: string | null;
 }
@@ -447,7 +448,7 @@ export function engasgosDaCorrida(quadros: readonly QuadroCorrida[], trocas: rea
         t_ms: Math.round(comeco), desde_troca_ms: daTroca === null ? null : Math.round(comeco - daTroca), troca: perto,
         ...q, ms: r1(q.ms), trabalho_ms: r1(q.trabalho_ms), trabalho_antes_ms: r1(quadros[i - 1]?.trabalho_ms ?? 0),
         ...d, gl_ms: r1(d.gl_ms), longas: d.longas.map((l) => ({ ...l, ms: r1(l.ms) })), vao: d.vao && { ...d.vao, ms: r1(d.vao.ms) }, depois_gl_ms: r1(d.depois_gl_ms),
-        antes: { ...d.antes, atraso_ms: r1(d.antes.atraso_ms), depois_gl_ms: r1(d.antes.depois_gl_ms), msg_worker: r1(d.antes.msg_worker) },
+        antes: d.antes && { ...d.antes, atraso_ms: r1(d.antes.atraso_ms), depois_gl_ms: r1(d.antes.depois_gl_ms), msg_worker: r1(d.antes.msg_worker) },
       });
     }
     const nome = culpadoDe(q), n = nomes.get(nome) ?? { nome, engasgos: 0, pior_ms: 0 };
