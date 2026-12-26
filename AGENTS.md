@@ -56,7 +56,7 @@ Cada uma só muda com o operador (regra do operador).
 - **Preservação:** limpeza e refatoração não reduzem funções, mecânicas, assets nem qualidade visual sem decisão do operador.
 - **Procurar antes de escrever**, pela constante e pela forma, não só pelo nome. Se já existe e é privado, exportar; quem extrai migra os usos.
 - **Git:** `git add <caminhos>` explícitos, nunca `-A`, `.` ou `commit -a`; commits seriais; não usar `checkout`, `reset`, `stash`, `clean` ou `restore` para apagar ou desfazer trabalho.
-- Teste lógico, typecheck e build não provam imagem nem FPS: diga à gerência o que ficou sem verificar.
+- Teste lógico, typecheck e build não provam imagem nem FPS: diga a quem recebe o relatório o que ficou sem verificar.
 
 ## Documentação
 
