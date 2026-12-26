@@ -76,7 +76,7 @@ Arquivos: `ceu_view.ts`, `luz_dos_elementos.ts`, `nuvens.ts`, `sim/pantano.ts`
 - **Noite:** a claridade vem da parte iluminada da lua (`lua.expoente`) e da altura dela, que também clareia o céu (`ceu_no_luar`). O piso são as estrelas: luz de todo lado (`luz_minima_noite`) e de um rumo fixo, sem sombra (`luz_estrelas`). Com o sol acima de 4°, nada disso entra.
 - **Quem não recebe iluminação** usa `luzCena`: de dia tem piso de 25 % do meio-dia; de noite é a luz do chão (`luzNoChao`). O brilho da folha molhada usa `luzBrilho`, sem piso: com ele, as copas salpicam de cinza-claro na chuva.
 - **Bicho, inseto, flor e caçador** não recebem a sombra e acenderiam no escuro: só de noite, cada vértice lê o mapa dela uma vez (`luz_dos_elementos.ts`). Elemento novo sem `receiveShadow` passa por `comSombraDaNoite` ou `comLuzDaNoite`. Vagalume e fogo brilham por si.
-- **Sem lua** (`semLuaAgora`) o olho perde a cor: caem a saturação da tela, o corpo da água (`CORPO_SEM_LUA`) e a folha, mais no pé que no topo (`FOLHA_SEM_LUA`). Sem isso a copa vira um recorte claro e o azul acende.
+- **Sem lua** (`semLuaAgora`) o olho perde a cor: caem a saturação da tela, a cor de bicho e flor (`COR_SEM_LUA`), o corpo da água (`CORPO_SEM_LUA`) e a folha, mais no pé que no topo (`FOLHA_SEM_LUA`). Sem isso a copa vira um recorte claro e o azul acende.
 - **Névoa do banhado** ([`pantano.ts`](../../web/src/sim/pantano.ts)): sobre a lama do pântano, de madrugada e de manhã cedo, com um resto à noite. É sorteada por dia, mais provável no clima úmido, e só visual.
 - **Nuvens** ([`nuvens.ts`](../../web/src/nuvens.ts)): uma textura feita por código serve ao domo e à sombra que anda no chão com o vento.
 

@@ -17,6 +17,8 @@ const parSombra = new THREE.Vector2(), SEM_MATRIZ = new THREE.Matrix4();
 export const LUZ_DOS_ELEMENTOS = {
   /** 0 de dia, 1 com o crepúsculo acabado. */
   uElNoite: { value: 0 },
+  /** Quanto da noite está sem lua (0–1). */
+  uElSemLua: { value: 0 },
   /** A luz que o chão recebe do céu e a que recebe do luminar (`Ceu.luzNoChao` é a soma). */
   uElCeu: { value: new THREE.Color(1, 1, 1) },
   uElLuminar: { value: new THREE.Color(0, 0, 0) },
@@ -27,8 +29,9 @@ export const LUZ_DOS_ELEMENTOS = {
 };
 
 /** Por quadro, do `Ceu`. */
-export function atualizarLuzDosElementos(noite: number, ceu: THREE.Color, luminar: THREE.Color, sombraDoLuminar: THREE.DirectionalLightShadow): void {
+export function atualizarLuzDosElementos(noite: number, semLua: number, ceu: THREE.Color, luminar: THREE.Color, sombraDoLuminar: THREE.DirectionalLightShadow): void {
   LUZ_DOS_ELEMENTOS.uElNoite.value = noite;
+  LUZ_DOS_ELEMENTOS.uElSemLua.value = semLua;
   LUZ_DOS_ELEMENTOS.uElCeu.value.copy(ceu);
   LUZ_DOS_ELEMENTOS.uElLuminar.value.copy(luminar);
   sombra = sombraDoLuminar;
@@ -36,10 +39,17 @@ export function atualizarLuzDosElementos(noite: number, ceu: THREE.Color, lumina
 
 /** A luz do lugar, de noite; de dia, 1. `aceso`: quanto do luminar chega ali. */
 const GLSL_LUZ_DO_ELEMENTO = `uniform float uElNoite;
+uniform float uElSemLua;
 uniform vec3 uElCeu;
 uniform vec3 uElLuminar;
 vec3 luzDoElemento(float aceso) { return mix(vec3(1.0), uElCeu + uElLuminar * aceso, uElNoite); }
 `;
+
+/** Quanto da cor própria o elemento perde sem lua (0–1): a luz das estrelas é azul, e a flor azul acenderia nela. */
+const COR_SEM_LUA = 0.7;
+
+/** No fragmento: a cor do elemento sem lua, perto do cinza de mesma claridade. */
+const GLSL_COR_SEM_LUA = `diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722))), ${COR_SEM_LUA.toFixed(2)} * uElSemLua);`;
 
 /** No vértice: `luminarEm(ponto do mundo)`, 0..1 (de dia 1, sem ler o mapa), e `luzDoElemento`. */
 export const GLSL_LUZ_DOS_ELEMENTOS = `${GLSL_LUZ_DO_ELEMENTO}uniform highp sampler2DShadow tElSombra;
@@ -69,7 +79,7 @@ export function comSombraDaNoite<M extends THREE.MeshLambertMaterial>(mat: M): M
     sh.vertexShader = `varying float vElAceso;\n${GLSL_LUZ_DOS_ELEMENTOS}` +
       sh.vertexShader.replace('#include <project_vertex>', `${ACESO_NO_VERTICE}\n  vElAceso = elAceso;`);
     sh.fragmentShader = `varying float vElAceso;\n${GLSL_LUZ_DO_ELEMENTO}` + sh.fragmentShader
-      .replace('#include <lights_lambert_fragment>', 'totalEmissiveRadiance *= luzDoElemento(vElAceso);\n\t#include <lights_lambert_fragment>')
+      .replace('#include <lights_lambert_fragment>', `${GLSL_COR_SEM_LUA}\n\ttotalEmissiveRadiance *= luzDoElemento(vElAceso);\n\t#include <lights_lambert_fragment>`)
       .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n\treflectedLight.directDiffuse *= vElAceso;');
   });
   return mat;
@@ -81,7 +91,7 @@ export function comLuzDaNoite<M extends THREE.PointsMaterial | THREE.MeshBasicMa
     Object.assign(sh.uniforms, LUZ_DOS_ELEMENTOS);
     sh.vertexShader = `varying vec3 vElLuz;\n${GLSL_LUZ_DOS_ELEMENTOS}` +
       sh.vertexShader.replace('#include <project_vertex>', `${ACESO_NO_VERTICE}\n  vElLuz = luzDoElemento(elAceso);`);
-    sh.fragmentShader = 'varying vec3 vElLuz;\n' + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n\tdiffuseColor.rgb *= vElLuz;');
+    sh.fragmentShader = 'varying vec3 vElLuz;\nuniform float uElSemLua;\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>\n\t${GLSL_COR_SEM_LUA}\n\tdiffuseColor.rgb *= vElLuz;`);
   });
   return mat;
 }

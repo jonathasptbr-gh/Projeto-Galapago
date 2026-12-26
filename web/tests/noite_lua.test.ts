@@ -129,8 +129,21 @@ describe('quem fica fora da sombra', () => {
     world.sun.shadow.intensity = 0.4;
     expect(L.uElSombra.value.y).toBe(0.4);
     expect(L.uElMatriz.value).toBe(world.sun.shadow.matrix);
+    expect(L.uElSemLua.value).toBeLessThan(0.1);
+    em(27, 23);
+    expect(L.uElSemLua.value).toBeGreaterThan(0.9);
     em(12, 11);
-    expect(L.uElNoite.value).toBe(0);
+    expect([L.uElNoite.value, L.uElSemLua.value]).toEqual([0, 0]);
+  });
+
+  it('sem lua a cor própria se apaga antes de receber a luz, no Lambert e no ponto', () => {
+    const cinza = /diffuseColor\.rgb = mix\(diffuseColor\.rgb, vec3\(dot\(diffuseColor\.rgb, vec3\(0\.2126, 0\.7152, 0\.0722\)\)\), 0\.\d+ \* uElSemLua\);/;
+    const lambert = compilar(comSombraDaNoite(new THREE.MeshLambertMaterial()), THREE.ShaderLib.lambert).fragmentShader;
+    expect(lambert.search(cinza)).toBeGreaterThan(lambert.indexOf('#include <color_fragment>'));
+    expect(lambert.search(cinza)).toBeLessThan(lambert.indexOf('#include <lights_lambert_fragment>'));
+    const ponto = compilar(comLuzDaNoite(new THREE.PointsMaterial()), THREE.ShaderLib.points).fragmentShader;
+    expect(ponto.search(cinza)).toBeGreaterThan(ponto.indexOf('#include <color_fragment>'));
+    expect(ponto.search(cinza)).toBeLessThan(ponto.indexOf('diffuseColor.rgb *= vElLuz;'));
   });
 
   it('Lambert: a sombra só tira a luz direta, o brilho próprio segue a luz do lugar e o remendo de antes fica', () => {

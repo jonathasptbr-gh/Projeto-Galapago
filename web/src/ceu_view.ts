@@ -614,7 +614,7 @@ export class Ceu {
       .add(this.corAux.copy(this.envolve.groundColor).lerp(this.envolve.color, 0.5 * this.envolve.position.y + 0.5).multiplyScalar(this.envolve.intensity))
       .multiplyScalar(1 / Math.PI);
     this.luzNoChao.copy(this.luzDoLuminar).add(this.luzDoCeu);
-    atualizarLuzDosElementos(noite, this.luzDoCeu, this.luzDoLuminar, this.sol.shadow);
+    atualizarLuzDosElementos(noite, this.semLuaAgora, this.luzDoCeu, this.luzDoLuminar, this.sol.shadow);
     // De noite, quem não é iluminado recebe a luz do chão: com o piso do meio-dia acenderia no escuro.
     this.luzCena.lerp(this.luzNoChao, noite);
 
