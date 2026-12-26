@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { LARGURA_SOMBRA_ARBUSTO } from './mancha_contato_view';
 import { andarDaSombra } from './sombra_cache';
+import { ORCAMENTO as DO_RITMO } from './sim/ritmo_quadros';
 
 /*
  * QUANTO A SOMBRA CAI, POR PEDAÇO (DO1).
@@ -290,8 +291,8 @@ let saldo = ORCAMENTO;
 let saldoPedacos = PEDACOS_POR_QUADRO;
 /** Um quadro novo: o orçamento volta. */
 export function comecarAlturas(): void {
-  saldoPedacos = PEDACOS_POR_QUADRO;
-  saldo = ORCAMENTO;
+  saldoPedacos = PEDACOS_POR_QUADRO * DO_RITMO.vezes;
+  saldo = ORCAMENTO * DO_RITMO.vezes;
 }
 
 /** Uma medida nova da malha selada em `_selo`, ainda sem os pedaços. */

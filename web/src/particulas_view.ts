@@ -224,9 +224,10 @@ export class AutoqualidadeParticulas {
     else if (modo === 'reduzido') this._escala = this.cfg.escalaBaixa;
   }
 
-  /** Recebe FPS e segundos REAIS da mesma janela fechada. */
-  ajustarAuto(fps: number, segundos: number): void {
+  /** Recebe FPS e segundos REAIS da mesma janela fechada. `alvo`: o LIMITE DE QUADROS; os limiares são de 60, e quem segura os 30 pedidos não está pesado. */
+  ajustarAuto(fpsNaTela: number, segundos: number, alvo = 60): void {
     if (this.modo !== 'auto') return;
+    const fps = fpsNaTela * (60 / alvo);
     if (!Number.isFinite(fps) || fps < 0 || !Number.isFinite(segundos) || segundos < 0) return;
     this.contador += segundos;
     if (this.contador < this.cfg.espera) return;
@@ -341,8 +342,8 @@ export class Particulas {
   }
 
   /** Chamado ao fechar a janela do FPS, com sua duração real em segundos. */
-  ajustarAuto(fps: number, segundos: number): void {
-    this.qualidade.ajustarAuto(fps, segundos);
+  ajustarAuto(fps: number, segundos: number, alvo: number): void {
+    this.qualidade.ajustarAuto(fps, segundos, alvo);
   }
 
   /**

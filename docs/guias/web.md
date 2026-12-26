@@ -3,7 +3,6 @@
 Rodar, testar, abrir, guardar preferências e publicar. O desenho do quadro está em [render](render.md); medir e comparar dentro do jogo, em [medição](medicao.md); a janela que anda e o Worker, em [mundo](mundo.md#streaming-dos-chunks).
 
 ## Estrutura
-
 Arquivos: `main.ts`, `types.ts`, `copiar_baixar.ts`, `overlays.ts`, `sim/rng.ts`, `sim/vec.ts`, `sim/vec3.ts`, `sim/v3.ts`, `sim/cfg.ts`, `sim/cor.ts`, `sim/estatistica.ts`
 
 O jogo é a PWA em [`web/`](../../web/), TypeScript + three.js.
@@ -32,7 +31,6 @@ tools/testes.sh          # o gate: docs, código, testes e build (`enxuto`: só 
 O Playwright abre o próprio preview. Onde o Chromium da máquina tem outra revisão, `GALAPAGO_CHROMIUM` aponta o executável, para os e2e e para a captura. Teste e build não provam a imagem nem o FPS no aparelho.
 
 ### Guardião do código
-
 `tools/codigo.mjs` barra no gate o que o compilador deixa passar: função sem leitor no jogo (pelo knip, [`knip.json`](../../web/knip.json)), interruptor que ninguém troca, comentário `/** … */` solto,
 botão citado que não existe, simulação que usa tela, relógio ou sorteio e conta que já existe em outro lugar. O erro diz o que fazer.
 
@@ -108,7 +106,6 @@ Senão correm lado a lado o `gate` (tudo menos a suíte, e o bench), `testes` (o
 - O runner do CI pode levar segundos por quadro: o e2e não depende da ordem em que trabalhos assíncronos terminam. No SwiftShader os tempos não valem para o aparelho, e `mediump` é calculado em 32 bits.
 
 ## Boot
-
 Arquivos: `preparo_boot.ts`, `janela_guardada.ts`, `aquecer_boot.ts`, `aquecer_programas.ts`, `aquecer_troca.ts`, `malhas_vazias.ts`
 
 1. A [abertura](mundo.md#semente-e-abertura) decide a semente. Com a tela da semente à vista, `adiantarAbertura` já busca a flora e o lobo e pede o mundo da semente escrita nela; quem entra noutro mundo larga esse pedido.
@@ -137,7 +134,6 @@ Dado da abertura se pede por `baixarJson`, `baixarComprimido` ou `comTentativas`
 - O carimbo do `requestAnimationFrame` do 1º quadro é de antes da última tarefa do boot: medir a partir dele a soma. Os quadros atrás da tela vão para `abertura` no registro.
 
 ## Preferências e save
-
 Arquivos: `armazenamento.ts`, `arquivos.ts`, `dono_do_save.ts`
 
 - Todo acesso a `localStorage` passa por [`armazenamento.ts`](../../web/src/armazenamento.ts): o navegador pode recusar já na leitura do objeto. Sem armazenamento, o jogo abre e a escolha vale só na visita.
@@ -147,15 +143,14 @@ Arquivos: `armazenamento.ts`, `arquivos.ts`, `dono_do_save.ts`
 - Dado e modelo de `public/` se pedem por `urlDoArquivo`, que põe o `?v=<hash>` da versão.
 
 ## Painel de opções
-
-Arquivos: `painel_opcoes.ts`, `hud.ts`, `fps_na_tela.ts`, `tela_gira.ts`
+Arquivos: `painel_opcoes.ts`, `hud.ts`, `fps_na_tela.ts`, `tela_gira.ts`, `limite_quadros.ts`, `sim/ritmo_quadros.ts`
 
 O ⚙, sozinho no topo, abre o painel dentro das áreas seguras e da altura visível; a lista rola por dentro. O cabeçalho traz versão, relógio, data, lua, clima, fps e potencial. As categorias são os `<details class="grupo">` de [`index.html`](../../web/index.html), e a lista de botões é a de lá.
 **Celular deitado:** um bloco só do `style.css` (deitada e até 540 px de altura) troca altura por largura no ⚙, no relatório, na abertura, na barra da vida e na faixa de girar. O computador fica com o de sempre.
 
 | categoria | o que tem | guia |
 |---|---|---|
-| IMAGEM E DESEMPENHO | o MODO e **FPS NA TELA** (desligado por padrão): o FPS real no canto superior esquerdo, embaixo da barra da vida quando ela aparece; o ensaio do MAPA DE TESTES não o mostra | [render](render.md#qualidade-e-modo) |
+| IMAGEM E DESEMPENHO | o MODO, o **LIMITE DE QUADROS** (60, o padrão, ou 30) e **FPS NA TELA** (desligado por padrão): o FPS real no canto superior esquerdo, embaixo da barra da vida quando ela aparece; o ensaio do MAPA DE TESTES não o mostra | [render](render.md#qualidade-e-modo) |
 | SOM | liga/desliga e volume | [arte](arte.md#som) |
 | CONTROLE E CÂMERA | [TELA](#pwa-e-publicação), câmera e pulo automáticos, caminho, sensibilidade, habilidades | [criatura](criatura.md) |
 | SOBREVIVÊNCIA | o esqueleto e os testes dele | [criatura](criatura.md), [fauna](fauna.md) |
@@ -167,8 +162,13 @@ O ⚙, sozinho no topo, abre o painel dentro das áreas seguras e da altura vis�
 - As categorias abrem **sempre recolhidas**, também ao reabrir na mesma partida, e nada lembra quais estavam abertas (regra do operador). Abrir uma não fecha as outras.
 - Fecha pelo ✕, pelo ⚙, por Esc ou tocando fora: um fundo (`#configFundo`) engole o toque inteiro, até o `click` que vem depois de soltar, para ele não mandar o lobo andar nem mexer a câmera.
 
-## Versão do jogo
+### Limite de quadros
+- **60:** `RitmoDeQuadros` roda um quadro a cada N da tela, o maior N que não cai abaixo de 60: todos a 60 e 90 Hz, um a cada 2 a 120 e 144 (60 e 72 por segundo). Uma taxa fora da lista `TELAS_MS` roda todos.
+- **30:** o menor N que não passa de 30 (2 a 60 Hz, 3 a 90, 4 a 120; numa de 75 ou 100 Hz saem 25). Nos dois não há dívida depois de um atraso, nem trabalho nos pulados. As medições julgam pelo `ritmo30` ou `ritmo60` da tela medida.
+- **Orçamento por quadro** é escrito para 60. Em 30, `ORCAMENTO.vezes` o dá em dobro enquanto o quadro anterior couber: quem criar um novo o multiplica. Com pedaço que pode passar dele (montagem, descarte, manchas), `ORCAMENTO.volta` e `outra`, que só roda se couber.
+- **Sem limite:** o salto do TELEPORTE, a rajada e a CPU parada do MAPA DE TESTES, o TESTE DE GPU, o FPS REAL e o TETO DA TELA.
 
+## Versão do jogo
 Arquivos: `versao.ts`
 
 Versão alfa **`0.S.P`**, calculada no build por [`build/versao.ts`](../../web/build/versao.ts). Aparece no título das opções, na abertura, no registro (`versao`) e no painel de debug.

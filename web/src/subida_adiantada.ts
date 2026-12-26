@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { ORCAMENTO } from './sim/ritmo_quadros';
 
 /*
  * DS23 — OS BUFFERS DO CHUNK NA GPU ANTES DA TROCA.
@@ -52,7 +53,7 @@ export function definirSubida(fn: ((malhas: readonly THREE.Mesh[]) => void) | nu
 /** O laço abre um quadro: o teto volta a valer inteiro. No salto (`semTeto`) o jogo está parado e nada é desenhado. */
 export function novoQuadroDaSubida(semTeto = false): void {
   noQuadro = 0;
-  teto = semTeto ? Infinity : SUBIDA_POR_QUADRO_BYTES;
+  teto = semTeto ? Infinity : SUBIDA_POR_QUADRO_BYTES * ORCAMENTO.vezes;
   cheia = false;
 }
 

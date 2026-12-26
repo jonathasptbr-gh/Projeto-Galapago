@@ -28,6 +28,7 @@ import { leituraContinua, type TrocaDeJanela } from './continuidade';
 import { misturaDeEstacao } from './tempo';
 import { DEFS_REACAO, FogoPerto, SEM_VENTO, empurrarDeriva, novaDeriva, passoDaDeriva, raioDoAbalo, type Abalo, type Deriva, type VentoMicro } from './abalo';
 import { PresencaClima, abrigadoNoClima, limiarDoBicho, type Condicoes } from './clima_fauna';
+import { ORCAMENTO } from './ritmo_quadros';
 import { RASTEIRA_EXTRA, camadasExtras } from './chao_mata';
 
 /**
@@ -657,7 +658,11 @@ export class CenarioVivo {
     this.horas.avancar(dt);
     if ((this.refazS -= dt) <= 0 && !extra.adiar && entornoPronto(m, j, Math.max(this.defs.manchas.raio_m, this.defs.populacao.raio_m + VISTA_LARGA.aMais))) {
       // Uma célula na rocha da montanha custa ms: o anel novo inteiro, num quadro só, travava a chegada.
-      this.refazS = this.refazer(j.x, j.z, m, ctx, this.defs.manchas.ms_por_quadro) ? this.defs.populacao.refaz_s : 0;
+      let completo = false;
+      const agora = m.relogio ?? ((): number => 0), ler = (): void => { completo = this.refazer(j.x, j.z, m, ctx, this.defs.manchas.ms_por_quadro); };
+      const custou = ORCAMENTO.volta(agora, ler);
+      if (!completo) ORCAMENTO.outra(agora, ler, custou);
+      this.refazS = completo ? this.defs.populacao.refaz_s : 0;
     }
     if (extra.abalos) for (const a of extra.abalos) this.abalo(a);
     this.passoDoFogo(dt, m);

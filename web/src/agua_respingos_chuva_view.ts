@@ -5,6 +5,7 @@ import {
 } from './sim/agua_respingos_chuva';
 import { chuvaQueCai } from './sim/chuva_agua';
 import { RESOLUCAO_RELEVO } from './sim/mapa/relevo';
+import { ORCAMENTO } from './sim/ritmo_quadros';
 import { Rng } from './sim/rng';
 
 /** De quanto em quanto (s) se confere se as malhas da água trocaram (na cheia, a das poças troca sem parar). */
@@ -178,7 +179,11 @@ export class RespingosChuvaView {
   /** Leva as malhas da água à textura quando alguma troca, um pedaço por quadro; o quadro da troca só abre a obra. */
   private copiarAgua(q: QuadroRespingosChuva): void {
     if (this.obra) {
-      if (this.obra.next().done) this.entregar();
+      for (let k = 0; k < ORCAMENTO.vezes; k++) {
+        if (!this.obra.next().done) continue;
+        this.entregar();
+        break;
+      }
       return;
     }
     const { origem, largura, altura } = q.janela, r = RESOLUCAO_RELEVO;

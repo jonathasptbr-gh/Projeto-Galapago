@@ -17,6 +17,7 @@ import {
 } from './bichos_forma';
 import { virarPara } from './sim/imagem';
 import { GRAMA_SOME } from './sim/grama_lote';
+import { ORCAMENTO } from './sim/ritmo_quadros';
 import { smoothstep } from './sim/rng';
 
 /**
@@ -665,7 +666,7 @@ export function criarCenarioVivoView(scene: THREE.Scene, semente: number, vento?
       iPreparo = 0;
     }
     const lista = sim.plantas;
-    const prazo = relogio() + orcamentoMs;
+    const prazo = relogio() + orcamentoMs * ORCAMENTO.vezes;
     const alcance = D.flor_perto_m + VISTA_LARGA.aMais + VISTA_LARGA.forma + PREPARO_PLANTAS.folga_m;
     let feitas = 0;
     let pronta = true;

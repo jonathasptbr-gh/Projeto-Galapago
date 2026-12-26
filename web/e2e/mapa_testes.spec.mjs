@@ -42,6 +42,7 @@ test('MAPA DE TESTES: roteiro curto, volta ao save intacto e repetível', async 
     localStorage.setItem('galapago-debug-gpu', '1');
     localStorage.setItem('galapago-caminho-so-destino', '1');
     localStorage.setItem('galapago-fps-na-tela', '1');
+    localStorage.setItem('galapago-limite-quadros', '30');
   });
   await page.reload({ waitUntil: 'domcontentloaded' });
   await esperarJogo();
@@ -93,6 +94,8 @@ test('MAPA DE TESTES: roteiro curto, volta ao save intacto e repetível', async 
   // O ESPERAR GPU guardado pelo jogador não vale no ensaio; o modo é o padrão.
   expect(m.configuracao.esperar_gpu).toBe(false);
   expect(m.configuracao.calib).toBe(false);
+  // O LIMITE DE QUADROS do jogador, sim: o mapa mede no ritmo em que se joga, e o diz.
+  expect(m.configuracao.limite_quadros).toBe(30);
   expect(m.configuracao.modo).toBe(m.modo);
   // As escolhas visuais do jogador ficam no padrão no ensaio e vão listadas.
   expect(m.configuracao.escolhas_ignoradas).toMatchObject({ 'galapago-caminho-so-destino': '1', 'galapago-fps-na-tela': '1' });

@@ -12,7 +12,7 @@ Arquivos: `medidor_trabalho.ts`, `metrica_quadros.ts`, `metrica_streaming.ts`, `
 - **ESPERAR GPU** (`?debug=1&gpu=1`) lê 1 pixel por quadro para esperar a GPU: o número passa a incluir o desenho. A espera custa; só age com o painel aberto e serve para comparar versões.
 - **`?perf=1`** abre um medidor à parte (fica guardado; `?perf=0` desliga): FPS médio e 1 % pior, p95 e p99, resolução, e botões que tiram um sistema por vez (sombra, copa, flora, grama, água, pós, DPR 1).
   - **MEDIR** roda a sequência sozinho e COPIAR leva a tabela. Mostra o tempo de GPU por passe onde existe `EXT_disjoint_timer_query_webgl2`, que no Chrome do Android costuma faltar.
-- `metrica_streaming.ts` prende a cada troca de janela os quadros do preparo e os `QUADROS_POS_TROCA` seguintes, com quantos passaram de `LIMIAR_ENGASGO_MS`.
+- `metrica_streaming.ts` prende a cada troca de janela os quadros do preparo e os `QUADROS_POS_TROCA` seguintes, com quantos se perderam (`perdidoMs` do ritmo).
 
 ## Registro detalhado
 Arquivos: `registro_desempenho.ts`, `contador_gl.ts`
@@ -20,7 +20,7 @@ Arquivos: `registro_desempenho.ts`, `contador_gl.ts`
 Sempre ligado, em memória reservada de antemão: não aloca por quadro. **GRAVAR DADOS** baixa o JSON e **COPIAR REGISTRO** o põe na área de transferência.
 
 - **Fases e etapas:** o laço é medido em `FASES`, que somam o trabalho do quadro; `ETAPAS` são partes delas (troca, preparo, água, vida) e não entram na soma. Fase nova se declara ali.
-- **Quadros lentos** (acima de `LIMIAR_LENTO_MS`) guardam as fases do quadro **anterior**, que é o trabalho que precede o intervalo longo, e `fora_ms`, o que passou fora do laço (GPU, compositor, coleta).
+- **Quadros lentos** (acima de `lentoMs` do ritmo) guardam as fases do quadro **anterior**, que é o trabalho que precede o intervalo longo, e `fora_ms`, o que passou fora do laço (GPU, compositor, coleta).
 - **Piores da sessão** por intervalo, trabalho e preparo, com o job de montagem que mais pesou (`pico_job`; nomes em `NOMES_JOBS`), e os piores long animation frames. **`abertura`** são os quadros atrás da tela de carregamento: ficam fora do histograma, dos lentos e dos máximos.
 - **Envios à GPU:** o contador embrulha as funções do contexto e soma chamadas, bytes, buffers, texturas e programas ligados.
 - A **série** tem uma linha a cada 10 s: lugar (`x`, `z` e o índice em `lugares`), zoom, e as médias de `cpu_ms`, `render_ms`, `fora_ms` e dos potenciais.
@@ -59,18 +59,18 @@ Dados: `mapa_testes.json`
 - **Configuração fixa:** o SUB-BOSQUE e as `opcoes` do JSON (as que estão para virar padrão); o resto fica no padrão do código, e escolha visual do jogador não entra. A qualidade é a do jogador. Tudo vai em `configuracao`.
 - **Estação** é um lugar com um momento: clima, mês, hora, zoom, cheia, poça, fogo ou vagalumes. Uma é leve de propósito, a referência.
 - **Cena conferida:** a medida espera a janela em volta dela e os programas (com teto). O resultado avisa `cena errada` quando ela não está no ponto, a cena não carregou, falta o que ela pede (fogo, poça, vagalumes, cheia) ou o pior quadro fica abaixo do `esperado`, em chamadas ou triângulos.
-- **FPS potencial** é o número principal: 1000 / o maior entre a CPU (trabalho do quadro) e a GPU. A **folga** é o que sobra dos 16,7 ms. A amostra da GPU é da câmera parada, com um quarto do espelho de plantas: o custo inteiro está na etapa `agua-espelho`.
+- **FPS potencial** é o número principal: 1000 / o maior entre a CPU (trabalho do quadro) e a GPU. A **folga** é o que sobra dos 16,7 ms (33,3 no limite de 30; as cores não mudam). A amostra da GPU é da câmera parada, com um quarto do espelho de plantas: o custo inteiro está na etapa `agua-espelho`.
 - **GPU em rajada:** (5 desenhos seguidos − 1 desenho) / 4, metade refazendo a sombra (`redesenho_ms`). Vale a fração `sombra_refeita`, contada no jogo. Um desenho só é latência (`latencia_gpu_ms`): soma envio, sincronização e relógio baixo; é assim a `gpu_ms` do jogo comum.
 - **Relógio da GPU:** o do celular varia quase 2 vezes sozinho. Junto de cada medida, e nas duas pontas de cada TESTE DE GPU do roteiro, vai a **carga fixa** (`carga_gpu.ts`): o mesmo desenho em toda versão, fora da cena. O `relogio` é a carga no pleno (das menores da rodada) sobre a do momento.
 - **Relógio cheio:** segurando 60, a GPU cai a menos de metade. O jogo normal da estação roda assim; só depois a carga fixa leva a GPU ao cheio (`AquecedorGpu`, teto `aquecer_gpu_s`), e a rajada com ele baixo se refaz. No TESTE DE GPU também, antes dele. `relogio_cheio: false`: não chegou lá.
-- **Quadros perdidos** (`perdidos`): os do jogo normal acima de 25 ms, com o instante, as fases e o que faltava montar. `relogio_jogo` e `carga_cpu_jogo_ms`: a GPU e a CPU num relance ao chegar e logo depois. Os ms de CPU de duas rodadas se comparam divididos por essa carga.
+- **Quadros perdidos** (`perdidos`): os do jogo normal acima de 25 ms (45 no limite de 30; 20,8 em 60 a 120 Hz), com instante, fases e o que faltava montar. `relogio_jogo` e `carga_cpu_jogo_ms`: GPU e CPU ao chegar e depois. Os ms de CPU de duas rodadas se comparam divididos por essa carga.
 - **FPS corrigido** (`corrigido`) é o potencial no relógio pleno, ao lado do cru; a cor segue o cru. A CPU não se corrige. Entre duas rodadas, compare `gpu_em_cargas`, só com `relogio_cheio` e `carga_plena_ms` parecida nas duas: relógio baixo dá menos cargas, e o cheio é o melhor da rodada.
 - **Trava** (`deAcordoComATela`): o potencial nunca fica abaixo do FPS da tela nem, onde ela caiu, acima de 60. Segurou 60 com medida mais de 10% pior, ou sem GPU: MEDIDA INCERTA, em cinza. `medido_fps` guarda o cru.
 - **Cores:** verde na meta do [contrato](../../AGENTS.md) (75 nos piores lugares, 90 no leve), vermelho abaixo de 66, amarelo no meio.
 - **CPU do desenho** (`cpu_desenho`, só no JSON e só no mapa): `jogo` reparte a fase `render` em `ETAPAS_DO_DESENHO`, o reflexo das plantas em `espelho`. No fim o jogo para, e o mesmo quadro, com a sombra refeita, sai no ritmo da tela e sem pausa, com o GL normal e com ele vazio (a tela congela).
 - **Ler `cpu_desenho`:** `relogio_js_x` alto é relógio baixo ou cache; `gl_seguidos_ms`, driver e fila (o do ritmo da tela sai menor: com o GL vazio o relógio pode baixar); `longas` em `chamadas_gl` (acima de 0,5 ms), fila cheia. `voltou_igual` compara os pixels.
 - **Roteiro:** as estações, a corrida pela montanha, o TESTE DE GPU em 7 estações (etapas do JSON, até o teto; as que sobram vão em `nao_medidas`) e a primeira de novo: o que o `medido_fps` perdeu é o **calor**, salvo relógio mais baixo no começo (a tela avisa). A primeira descansa `descanso_s`.
-- **Engasgo** na corrida: quadro acima de 25 ms e de 1,6 vez a mediana, somado na troca mais perto. O culpado é a parte que mais pesou, ou a GPU e o navegador, se a maior parte passou fora do laço.
+- **Engasgo** na corrida: quadro acima de 25 ms e de 1,6 vez a mediana (45 e 1,35 no limite de 30; em tela rápida, os de `ritmo60`), somado na troca mais perto. O culpado é a parte que mais pesou, ou a GPU e o navegador, se a maior parte passou fora do laço.
 - **`corrida.quadros`** traz os 60 primeiros: fases, etapas do `render` (`desenho`), envios, programas novos, coletas de memória e o GL inteiro (`VigiaGl`).
 - **Ler um engasgo**, pela parte que cobre o excesso (o de `t_ms` 0 é o começo do teste: descartar):
   - `antes.atraso_ms`: a parada veio antes do quadro, já marcado, e o trabalho dele não a mostra. Foi o Worker (`antes.msg_worker`, ms), a coleta (abaixo), o quadro anterior longo (`trabalho_antes_ms`) ou, sem nada disso, o navegador ou o sistema.
@@ -107,7 +107,7 @@ Arquivos: `teto_tela_view.ts`, `teto_tela_worker.ts`, `sim/teto_tela.ts`
 - `caminho` liga dois pontos sem barreira. A rota da corrida é um trecho de `caminhosDaMontanha`; se `mapa_testes.test.ts` não chega ao fim dela, escolha outro.
 - `comparar` põe o lote contra o `origin/main` nas estações: chamadas, triângulos, preparo e, com `--tela`, a sobreposição. Rode antes de publicar o que muda a imagem ou o mundo.
 - Etapa do TESTE DE GPU que entra na lista passa por `mapa_testes_etapas.spec.mjs`: o quadro tem de mudar com ela (ou fazer menos chamadas) e voltar idêntico. Que ela tira só o que o rótulo diz, o teste não prova. Na estação leve, onde o ruído ganha, `blocos` pede mais blocos.
-- Preferência nova que mude o quadro precisa cair no padrão dentro do ensaio: o teste `testes_versao` acusa leitura fora da lista.
+- Preferência nova que mude o quadro precisa cair no padrão dentro do ensaio: o teste `testes_versao` acusa leitura fora da lista. Exceção: o [LIMITE DE QUADROS](web.md#limite-de-quadros) vale no jogo normal e na corrida, e vai em `configuracao.limite_quadros`: só se comparam rodadas com o mesmo.
 
 ## Testes da versão
 Arquivos: `testes_versao.ts`
