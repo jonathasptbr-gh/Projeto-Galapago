@@ -91,6 +91,8 @@ Tudo do [guia da Qualcomm][qcom], salvo indicação.
 
 ## As propostas, da melhor à pior
 
+A 1, a 3 e a 5 foram feitas e estão nos guias: o [remendo do three](../../guias/render.md#trabalho-que-o-quadro-não-faz), a [régua de memória](../../guias/medicao.md#régua-de-memória) e o [TETO DA TELA](../../guias/medicao.md#teto-da-tela). As outras esperam o operador, com o número de sempre.
+
 Nenhuma muda o que se vê de propósito. O esforço: pequeno (uma sessão curta), médio (um lote), grande (mais de um).
 
 ### 2. Reusar os blocos grandes na troca de janela
