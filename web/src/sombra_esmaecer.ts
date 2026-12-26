@@ -18,7 +18,8 @@ import { CAMADA_SO_SOMBRA } from './mancha_contato_view';
  *   das moitas da beira, R14b) vão ao passe de sombra com uma VARIANTE do
  *   material de profundidade que descarta parte dos texels por uma grade de
  *   Bayer 4×4 no mapa (`uEsmaecer` de 0 a 1 em `ESMAECER.duracaoS`); o filtro
- *   da sombra no chão junta os texels e a sombra aparece aos poucos;
+ *   da sombra no chão junta os texels e a sombra aparece aos poucos. Até o
+ *   primeiro nível nenhum texel passa, e eles ficam fora do passe (DS23);
  * - SAÍDA: a flora e as moitas da faixa que sai não somem na troca: vão a um
  *   grupo de FANTASMAS na camada só de sombra (`CAMADA_SO_SOMBRA`: a câmera
  *   principal e a da água não as veem; a cor some na troca, como antes) e se
@@ -177,6 +178,8 @@ interface Transicao {
   raizes: THREE.Object3D[];
   /** O nível que o mapa tem. */
   nivel: number;
+  /** DS23: a entrada ainda no nível 0, em que nenhum texel passa: os lançadores ficam fora do passe até o primeiro nível. */
+  fora: boolean;
 }
 
 /** O mapa muda onde estão os lançadores da transição (e só lá). */
@@ -192,8 +195,14 @@ function vestir(vaga: Vaga, malhas: readonly THREE.Mesh[]): Troca[] {
     malha.customDepthMaterial = agora;
     trocas.push({ malha, antes, agora });
   }
-  // A chave do fragmento vazio pode ter mudado desde a compilação (teste).
-  for (const v of vaga.variantes.values()) v.needsUpdate = true;
+  // A chave do fragmento vazio pode ter mudado desde a compilação (teste). DS23: só então a variante se marca:
+  // marcada a cada troca, o three refazia a chave e os uniformes de todas no quadro dela.
+  for (const v of vaga.variantes.values()) {
+    const chave = v.customProgramCacheKey();
+    if (v.userData.chave === chave) continue;
+    v.userData.chave = chave;
+    v.needsUpdate = true;
+  }
   return trocas;
 }
 
@@ -208,8 +217,11 @@ export interface Esmaecer {
   readonly fantasmas: THREE.Group;
   /** Transições em curso. */
   readonly ativas: number;
-  /** A sombra destes grupos de chunk (que acabaram de entrar) aparece aos poucos. */
-  entrar(grupos: readonly THREE.Object3D[], agora: number): void;
+  /**
+   * A sombra destes grupos de chunk (que acabaram de entrar) aparece aos poucos. `jaNoPasse`: os lançadores vão ao passe
+   * desde o nível 0, em que não gravam nada (o aquecimento do boot, que compila as variantes).
+   */
+  entrar(grupos: readonly THREE.Object3D[], agora: number, jaNoPasse?: boolean): void;
   /** A sombra destes grupos de chunk (que acabaram de sair) some aos poucos. */
   sair(grupos: readonly THREE.Object3D[], agora: number): void;
   /** Um quadro: avança as transições e avisa o cache do mapa a cada nível novo. */
@@ -238,10 +250,18 @@ export function criarEsmaecer(): Esmaecer {
     return v;
   };
 
+  /** Os lançadores que esperavam o primeiro nível voltam ao passe. */
+  const porNoPasse = (t: Transicao): void => {
+    if (!t.fora) return;
+    t.fora = false;
+    for (const { malha } of t.trocas) malha.castShadow = true;
+  };
+
   const encerrar = (t: Transicao): void => {
     const i = transicoes.indexOf(t);
     if (i < 0) return;
     transicoes.splice(i, 1);
+    porNoPasse(t);
     despir(t.trocas);
     for (const f of t.fantasmas) {
       for (const [camada, mascara] of f.camadas) camada.mask = mascara;
@@ -254,19 +274,21 @@ export function criarEsmaecer(): Esmaecer {
     avisar(t);
   };
 
-  const comecar = (sobe: boolean, raizes: THREE.Object3D[], fant: Fantasma[], agora: number): void => {
+  const comecar = (sobe: boolean, raizes: THREE.Object3D[], fant: Fantasma[], agora: number, fora: boolean): void => {
     const malhas: THREE.Mesh[] = [];
     for (const r of raizes) lancadoresEsmaeciveis(r, malhas);
     if (!malhas.length && !fant.length) return;
     const vaga = vagaLivre();
     vaga.u.value = sobe ? 0 : 1;
-    const t: Transicao = { vaga, t0: agora, sobe, trocas: vestir(vaga, malhas), fantasmas: fant, raizes, nivel: sobe ? 0 : NIVEIS_ESMAECER };
+    const t: Transicao = { vaga, t0: agora, sobe, trocas: vestir(vaga, malhas), fantasmas: fant, raizes, nivel: sobe ? 0 : NIVEIS_ESMAECER, fora };
+    if (fora) for (const malha of malhas) malha.castShadow = false;
     transicoes.push(t);
     ESTADO_ESMAECER.ativas = transicoes.length;
     ESTADO_ESMAECER.comecadas++;
     ESTADO_ESMAECER.malhas += malhas.length;
     ESTADO_ESMAECER.fantasmas += fant.length;
-    avisar(t);
+    // DS23: no começo o mapa não muda (a que entra não grava nada, a que sai está inteira): o quadro da troca não o refaz.
+    if (!fora && sobe) avisar(t);
   };
 
   return {
@@ -274,10 +296,10 @@ export function criarEsmaecer(): Esmaecer {
     get ativas(): number {
       return transicoes.length;
     },
-    entrar(grupos, agora): void {
+    entrar(grupos, agora, jaNoPasse = false): void {
       const raizes: THREE.Object3D[] = [];
       for (const g of grupos) g.traverse((o) => void (o.userData[MARCA_ESMAECER] === true && raizes.push(o)));
-      comecar(true, raizes, [], agora);
+      comecar(true, raizes, [], agora, !jaNoPasse);
     },
     sair(grupos, agora): void {
       const fant: Fantasma[] = [];
@@ -293,7 +315,7 @@ export function criarEsmaecer(): Esmaecer {
           fantasmas.add(obj);
         }
       }
-      comecar(false, fant.map((f) => f.obj), fant, agora);
+      comecar(false, fant.map((f) => f.obj), fant, agora, false);
     },
     quadro(agora): void {
       if (!transicoes.length) return;
@@ -307,6 +329,7 @@ export function criarEsmaecer(): Esmaecer {
         const nivel = nivelDoEsmaecer(t.sobe ? f : 1 - f);
         if (nivel === t.nivel) continue;
         t.nivel = nivel;
+        porNoPasse(t);
         t.vaga.u.value = nivel / NIVEIS_ESMAECER;
         avisar(t);
       }

@@ -114,6 +114,11 @@ function ramoDe(raiz: THREE.Object3D): Ramo {
   return r;
 }
 
+/** DS23: a lista de um chunk ainda escondido, antes de ele entrar na cena; entrar nela não a refaz. */
+export function adiantarRamo(raiz: THREE.Object3D): void {
+  ramoDe(raiz);
+}
+
 function todosVisiveis(pais: readonly THREE.Object3D[]): boolean {
   for (let i = 0; i < pais.length; i++) if (!pais[i].visible) return false;
   return true;

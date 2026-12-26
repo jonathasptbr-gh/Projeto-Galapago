@@ -532,6 +532,11 @@ export class Superficie {
     }
   }
 
+  /** DS23: a neve perene no preparo, com a linha da janela atual: na troca, `copiarSobreposicaoDe` já a acha feita. */
+  adiantarNevePerene(atual: Superficie): void {
+    this.porLinhaDaNeve(atual.linhaDoAno);
+  }
+
   /**
    * Avança neve/umidade/serapilheira/pegada.
    * `dt` em SEGUNDOS DE JOGO (já multiplicado pelo acelerador); dt não-finito

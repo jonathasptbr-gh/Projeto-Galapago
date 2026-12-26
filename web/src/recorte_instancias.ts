@@ -341,6 +341,11 @@ export class RegistroDeRecorte<R extends { vivo: boolean; soltar(): void }> {
     malha.addEventListener('dispose', this.aoDescartar);
   }
 
+  /** O recorte da malha, se ela é deste registro. */
+  de(malha: THREE.Object3D): R | undefined {
+    return this.malhas.get(malha);
+  }
+
   private readonly aoDescartar = (ev: { target: unknown }): void => {
     const m = ev.target as THREE.InstancedMesh;
     m.removeEventListener('dispose', this.aoDescartar);

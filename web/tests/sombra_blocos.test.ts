@@ -444,9 +444,10 @@ describe('blocos de sombra da flora (L3.3)', () => {
       e.quadro(ms);
       const { on, off } = ab(j, cam);
       expect(on.instancias).toEqual(off.instancias);
-      expect(doBloco(on)).toEqual([]);
+      // DS23: no nível 0 o que entra ainda não vai ao passe, e o bloco dos três vizinhos continua valendo.
+      expect(doBloco(on)).toHaveLength(ms === 0 ? 2 : 0);
     }
-    // Uma montagem por malha (Samambaia e Tronco), feita no 1º passe; nada depois.
+    // Uma montagem por malha (Samambaia e Tronco), feita no 1º passe com ele; nada depois.
     expect(j.gerente.estado.refeitos - antes.refeitos).toBe(2);
     expect(j.gerente.estado.pendentes).toBe(0);
     const passos = j.gerente.estado.passos;

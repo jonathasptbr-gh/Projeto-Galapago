@@ -274,6 +274,12 @@ function refazer(c: CacheChunk, chunk: THREE.Object3D): void {
   estadoRecorte.refeitas++;
 }
 
+/** DS23: a caixa de um chunk montado e ainda escondido (matrizes em dia); entrar na cena não a refaz. */
+export function adiantarCaixa(chunk: THREE.Object3D): void {
+  const c = cacheDe(chunk);
+  if (c.sujo) refazer(c, chunk);
+}
+
 function mesmaMatriz(c: CacheChunk, i: number, m: THREE.Matrix4): boolean {
   const e = m.elements;
   const base = i * PASSO;

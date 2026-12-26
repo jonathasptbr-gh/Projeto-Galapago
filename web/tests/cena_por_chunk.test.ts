@@ -1,4 +1,8 @@
 import { afterAll, describe, expect, it, vi } from 'vitest';
+import type * as THREE from 'three';
+import { definirSubidaDeMalhas } from '../src/aquecer_programas';
+import { adiantarRecorteFlora } from '../src/recorte_flora';
+import { adiantarRecorteGrama } from '../src/recorte_grama';
 import { prepararJanela } from '../src/sim/mapa/preparo';
 import * as terrenoView from '../src/terreno_relevo_view';
 import { estaticoDaJanela } from '../src/sim/mapa/estatico_janela';
@@ -48,7 +52,34 @@ describe('cena — montagem por chunk (L4)', () => {
     const d = prepararJanela(16, 0, SEMENTE, [[5, 1]]);
     expect(cena.garantirChunk(5, 1, fonte, { lote: d.gramaChunks[0].lote, agua: d.margens?.[0], baseSelos: 0 })).toBe(true);
     expect(cena.chunkTemDados(5, 1)).toBe(true);
-    for (let i = 0; i < 20 && !cena.chunkMontado(5, 1); i++) cena.passoChunks(0, [[5, 2], [5, 1]]);
+    // DS23: as malhas dele sobem à GPU aos poucos, antes de ele entrar na cena, e cada uma uma vez.
+    const subidas: THREE.Mesh[] = [];
+    let lotes = 0, maisLotes = 0;
+    definirSubidaDeMalhas((ms) => { lotes++; subidas.push(...ms); });
+    for (let i = 0; i < 200 && !cena.chunkMontado(5, 1); i++) {
+      lotes = 0;
+      cena.passoChunks(i % 2 ? 0 : 1000, [[5, 2], [5, 1]]);
+      maisLotes = Math.max(maisLotes, lotes);
+    }
+    definirSubidaDeMalhas(null);
+    expect(maisLotes).toBeGreaterThan(0);
+    expect(maisLotes).toBeLessThanOrEqual(2);
+    expect(new Set(subidas).size).toBe(subidas.length);
+    expect(naTela(cena, 5, 1)).toBe(false);
+    let raiz: THREE.Object3D = subidas[0];
+    while (raiz.parent) raiz = raiz.parent;
+    expect(raiz.name).toBe('chunk:5,1');
+    const visiveis: THREE.Object3D[] = [];
+    raiz.traverseVisible((o) => void ((o as THREE.Mesh).isMesh && visiveis.push(o)));
+    // Menos as que o recorte na tela desenha por uma cópia compacta: os buffers delas quase nunca se usam.
+    // Nem a gêmea do pré-passe, que divide a matriz das plantas com uma delas.
+    const matriz = (o: THREE.Object3D): unknown => (o as THREE.InstancedMesh).instanceMatrix;
+    const cortadas = new Set(visiveis.filter((o) => adiantarRecorteFlora(o) || adiantarRecorteGrama(o)).map(matriz));
+    const semCorte = visiveis.filter((o) => !cortadas.has(matriz(o)));
+    expect(visiveis.some((o) => o.name.endsWith(':pre'))).toBe(true);
+    expect(semCorte.some((o) => o.name.endsWith(':pre'))).toBe(false);
+    expect(semCorte.length).toBeLessThan(visiveis.length);
+    expect(new Set(subidas)).toEqual(new Set(semCorte));
     expect(cena.chunkMontado(5, 1)).toBe(true);
     expect(cena.chunkMontado(5, 2)).toBe(false);
     // Depois do primeiro job os dados não mudam mais.
