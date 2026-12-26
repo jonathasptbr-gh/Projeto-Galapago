@@ -88,7 +88,7 @@ Lote só de documentação ou trivial (texto, número, uma linha) dispensa a rev
 7. **Texto:** comentário e guia dos arquivos tocados ainda são verdade?
 
 - O revisor aponta também regressão, pedido que faltou e regra do contrato ferida; sugestão de estilo não vira fila. Defeito que já existia vem à parte e é sobra vista (§Documentar).
-- A sessão corrige cada achado ou o descarta com motivo no relatório. Código mudado depois da revisão pede nova olhada.
+- A sessão corrige cada achado ou o descarta com motivo no relatório. Código mudado depois da revisão pede nova olhada, com o mesmo rigor: revisor parado há mais de 5 minutos não se chama de novo; abre-se outro, só com os achados e o diff da correção.
 - **Bug:** a sessão primeiro reproduz e mostra a causa (teste, medida ou registro); correção sem causa provada não publica. No relatório, o que só o aparelho confirma fica marcado como pendente do aparelho.
 
 ## Publicar
@@ -131,6 +131,7 @@ O que cada papel faz e quem abre sessões está no [contrato](../AGENTS.md#como-
 - **Gerência:** transforma itens em lotes, abre as sessões, recolhe os relatórios e arquiva. Junta o que chegou na rodada num só commit de roadmap. Mudança no contrato ou no protocolo chega ao operador como proposta, não como commit.
 - **Sessão limpa** (operador, sem perguntar): reler conversa longa é o maior gasto. A gerência troca de sessão quando fecha um ciclo (tema publicado, série de decisões, análise grande) ou perto de metade do contexto.
   - **De trabalho:** trocar só entre etapas, com o sha entregue; no meio de uma, só aos 40 pontos (`cost_usd` do `get_session`) ou no [teto](#reparar). Ela se mede a cada commit, para nele e entrega a passagem; só segue se faltar apenas gate e entrega.
+  - **De publicação:** sessão nova a cada ciclo de 5 h em que publicou, ou depois de 4 publicações.
   - **Dividir antes de abrir:** item que não cabe nisso (cenário, mundo, água) vira etapas escritas pela gerência, cada uma com aceite próprio, ramo que possa ser publicado sozinho e sessão nova.
   - **Avaliação do ciclo** (operador): a cada reinício do limite de 5 h, a gerência marca o seguinte e abre uma sessão que mede as outras. Ajuste de método ela adota e põe à prova; contrato, metas e revisão seguem com o operador. Na troca, a gerência nova remarca.
 - **Direção:** aberta pelo operador ao lado da gerência, não acima: fecha o conceito com o operador antes de um item entrar na fila. O que ela fecha chega à gerência pelo operador.
