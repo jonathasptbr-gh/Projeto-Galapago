@@ -1,0 +1,78 @@
+diff --git a/build/three.module.js b/build/three.module.js
+index 4dc5bcedc5dc72dabb37a3da0a98bbaa05321a8a..0f9545c3ff07df3812f2bd398c19f6adacd03368 100644
+--- a/build/three.module.js
++++ b/build/three.module.js
+@@ -1616,6 +1616,9 @@ function WebGLBindingStates( gl, attributes ) {
+ 
+ 	const bindingStates = {};
+ 
++	// Galapago (DS43): for each InstancedMesh id, the ids of the geometries it has binding states in.
++	const geometriesOfObject = new Map();
++
+ 	const defaultState = createBindingState( null );
+ 	let currentState = defaultState;
+ 	let forceUpdate = false;
+@@ -1700,6 +1703,15 @@ function WebGLBindingStates( gl, attributes ) {
+ 			programMap = {};
+ 			objectMap[ objectId ] = programMap;
+ 
++			if ( objectId !== 0 ) {
++
++				const geometryIds = geometriesOfObject.get( objectId );
++
++				if ( geometryIds === undefined ) geometriesOfObject.set( objectId, new Set( [ geometry.id ] ) );
++				else geometryIds.add( geometry.id );
++
++			}
++
+ 		}
+ 
+ 		let stateMap = programMap[ program.id ];
+@@ -2129,6 +2141,8 @@ function WebGLBindingStates( gl, attributes ) {
+ 
+ 		}
+ 
++		geometriesOfObject.clear();
++
+ 	}
+ 
+ 	function releaseStatesOfGeometry( geometry ) {
+@@ -2139,6 +2153,16 @@ function WebGLBindingStates( gl, attributes ) {
+ 
+ 		for ( const objectId in objectMap ) {
+ 
++			const geometryIds = geometriesOfObject.get( Number( objectId ) );
++
++			if ( geometryIds !== undefined ) {
++
++				geometryIds.delete( geometry.id );
++
++				if ( geometryIds.size === 0 ) geometriesOfObject.delete( Number( objectId ) );
++
++			}
++
+ 			const programMap = objectMap[ objectId ];
+ 
+ 			for ( const programId in programMap ) {
+@@ -2195,11 +2219,18 @@ function WebGLBindingStates( gl, attributes ) {
+ 
+ 	function releaseStatesOfObject( object ) {
+ 
+-		for ( const geometryId in bindingStates ) {
++		const objectId = ( object.isInstancedMesh === true ) ? object.id : 0;
+ 
+-			const objectMap = bindingStates[ geometryId ];
++		// Only the geometries this object was drawn with, not every live one.
++		const geometryIds = ( objectId !== 0 ) ? geometriesOfObject.get( objectId ) : Object.keys( bindingStates );
++
++		if ( geometryIds === undefined ) return;
++
++		geometriesOfObject.delete( objectId );
+ 
+-			const objectId = ( object.isInstancedMesh === true ) ? object.id : 0;
++		for ( const geometryId of geometryIds ) {
++
++			const objectMap = bindingStates[ geometryId ];
+ 
+ 			const programMap = objectMap[ objectId ];
+ 
