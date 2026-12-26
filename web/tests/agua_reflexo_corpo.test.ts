@@ -217,6 +217,7 @@ describe('DS7: o passe do reflexo do animal no quadro', () => {
     expect(q.desenhadas.map((d) => [d.o, d.m])).toEqual([[q.pele, q.pele.material]]);
     const [d] = q.desenhadas;
     expect(d.alvo.texture).toBe(corpoRefletido.tAguaCorpo.value);
+    expect(d.alvo.texture.colorSpace).toBe(THREE.SRGBColorSpace);
     // A luz e a névoa do corpo são as da câmera do quadro; só a projeção muda. Sem outra câmera, o three não a trocaria.
     expect(d.c).not.toBe(q.cam);
     expect(d.c.matrixWorldInverse.equals(q.cam.matrixWorldInverse)).toBe(true);

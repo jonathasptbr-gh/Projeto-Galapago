@@ -275,8 +275,9 @@ describe('quem fica fora da sombra', () => {
   });
 
   it('os alvos da cena e do fundo da água têm o mesmo formato, em sRGB, e o jogo passa a noite a quem a lê', () => {
-    const p = Pipeline.prototype as unknown as { makeTarget(w: number, h: number): THREE.WebGLRenderTarget; makeFundo(w: number, h: number): THREE.Texture };
+    const p = Pipeline.prototype as unknown as { makeTarget(w: number, h: number): THREE.WebGLRenderTarget; makeFundo(w: number, h: number): THREE.Texture; makeMeio(w: number, h: number): THREE.WebGLRenderTarget };
     expect(p.makeTarget(4, 4).texture.colorSpace).toBe(THREE.SRGBColorSpace);
+    expect(p.makeMeio(4, 4).texture.colorSpace).toBe(THREE.SRGBColorSpace);
     expect(p.makeFundo(4, 4).colorSpace).toBe(THREE.SRGBColorSpace);
     const main = readFileSync(new URL('../src/main.ts', import.meta.url), 'utf8');
     expect(main).toMatch(/atualizarLuzDaAgua\([^;]*ceu\.semLuaAgora\);/);
