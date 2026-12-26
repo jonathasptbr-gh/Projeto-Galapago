@@ -54,6 +54,9 @@ export function medirFase(id: MedidaDoTeto['id'], tempos: readonly number[], tre
   return { id, fps: r1((quadros * 1000) / ms), ritmo: meio > 0 ? r1(1000 / meio) : null, quadros, s, aviso };
 }
 
+/** As horas do Worker na escala da página: cada um conta do seu nascimento, e a hora de parede dos dois se separa quando o celular dorme. */
+export const naEscalaDaPagina = (tempos: readonly number[], agoraNoWorker: number, agoraNaPagina: number): number[] => tempos.map((t) => t - agoraNoWorker + agoraNaPagina);
+
 /** A taxa da tela que o maior ritmo visto deixa supor (a tela pode ir além); `null`: nada medido. */
 export function taxaDaTela(medidas: readonly MedidaDoTeto[]): number | null {
   const maior = Math.max(0, ...medidas.map((m) => m.ritmo ?? 0));
@@ -67,38 +70,45 @@ export interface RespostaDoTeto { titulo: string; destaque?: string; linhas: str
 /** A tela do resultado, em palavras simples. */
 export function respostaDoTeto(medidas: readonly MedidaDoTeto[]): RespostaDoTeto[] {
   const de = (id: MedidaDoTeto['id']): number | null => medidas.find((m) => m.id === id)?.fps ?? null;
-  const passa = (id: MedidaDoTeto['id']): boolean => (de(id) ?? 0) > PASSA_DE_60;
+  // `null`: não mediu, e daí não se afirma nada.
+  const passa = (id: MedidaDoTeto['id']): boolean | null => { const f = de(id); return f === null ? null : f > PASSA_DE_60; };
   const n = (v: number): string => String(Math.round(v));
   const maior = (...ids: MedidaDoTeto['id'][]): string => n(Math.max(...ids.map((id) => de(id) ?? 0)));
-  const mediu = medidas.filter((m) => m.fps !== null), algum = mediu.some((m) => passa(m.id));
-  const semWorker = de('worker') === null && de('worker_dedo') === null, tela = taxaDaTela(medidas);
+  const mediu = medidas.filter((m) => m.fps !== null), algum = mediu.some((m) => passa(m.id)), tela = taxaDaTela(medidas);
+  const [pagina, comDedo, worker, workerComDedo] = [passa('pagina'), passa('pagina_dedo'), passa('worker'), passa('worker_dedo')];
+  const nem60 = mediu.every((m) => m.fps! < NEM_60), faltou = FASES_DO_TETO.filter((f) => de(f.id) === null).map((f) => f.rotulo);
 
   let destaque: string;
   const linhas: string[] = [];
   if (!mediu.length) {
     destaque = 'Não deu para medir';
     linhas.push('Tente de novo com a tela ligada e o jogo à frente.');
-  } else if (!algum) {
-    destaque = 'Nada passou de 60';
-    linhas.push('A tela, ou o navegador, está segurando tudo em 60. Este resultado só vale com a economia de bateria desligada: veja abaixo.');
-  } else if (passa('pagina')) {
+  } else if (pagina) {
     destaque = `A página já vai a ${maior('pagina', 'pagina_dedo')}`;
     linhas.push('Aqui o navegador não prende o jogo em 60: se ele for leve o bastante, os quadros a mais aparecem na tela.');
-  } else if (passa('worker') || passa('worker_dedo')) {
-    destaque = `Só fora da página passa de 60: vai a ${maior('worker', 'worker_dedo')}`;
-    linhas.push(`O navegador prende a página em 60, onde o jogo desenha hoje. Desenhando fora dela (num Worker), dá para passar disso${passa('worker') ? '' : ', mas só com o dedo na tela'}.`);
+  } else if (comDedo) {
+    destaque = `Com o dedo na tela, a página vai a ${maior('pagina_dedo')}`;
+    if (pagina === false) linhas.push(`Sem tocar, ela fica em ${maior('pagina')}.`);
+    if (worker) linhas.push(`Fora da página (num Worker), passa de 60 também sem tocar: vai a ${maior('worker')}.`);
+    else if (worker === false) linhas.push(workerComDedo ? 'Fora da página (num Worker) é igual: sem tocar, não passa de 60.' : 'Desenhar fora da página (num Worker) não ajudou.');
+  } else if (worker || workerComDedo) {
+    destaque = `${pagina === false && comDedo === false ? 'Só fora da página passa de 60: vai' : 'Fora da página vai'} a ${maior('worker', 'worker_dedo')}`;
+    if (pagina === false || comDedo === false) linhas.push(`Na página, onde o jogo desenha hoje, ficou em ${maior('pagina', 'pagina_dedo')}.`);
+    linhas.push(`Desenhando fora dela (num Worker), dá para passar de 60${worker === false ? ', mas só com o dedo na tela' : ''}.`);
+  } else if (nem60) {
+    destaque = `Nem 60: ficou em ${n(Math.max(...mediu.map((m) => m.fps!)))}`;
+    linhas.push('Com a tela quase vazia, o normal seria ao menos 60: veja abaixo.');
   } else {
-    destaque = 'Só com o dedo na tela passa de 60';
-    linhas.push('Sem tocar, tudo fica em 60.');
+    destaque = faltou.length ? 'O que foi medido não passou de 60' : 'Nada passou de 60';
+    linhas.push('A tela, ou o navegador, está segurando em 60. Este resultado só vale com a economia de bateria desligada: veja abaixo.');
   }
-  if (!passa('pagina') && passa('pagina_dedo')) linhas.push(`Com o dedo na tela, a página vai a ${n(de('pagina_dedo')!)}.`);
-  if (mediu.length && semWorker) linhas.push('⚠ Fora da página não deu para medir: não se sabe se passaria de 60.');
+  if (mediu.length && faltou.length) linhas.push(`⚠ Faltou medir: ${faltou.join('; ')}. A resposta é só do que foi medido.`);
 
   const daTela: string[] = [];
   if (tela !== null) daTela.push(`o ritmo mais rápido que apareceu foi o de uma tela de ${tela} por segundo`);
   if (algum) daTela.push('sem sinal de economia de bateria: a tela passou de 60');
   else if (mediu.length) {
-    if (mediu.every((m) => m.fps! < NEM_60)) daTela.push('⚠ nem 60 saíram com a tela quase vazia: sinal forte de economia de bateria ou de celular muito quente');
+    if (nem60) daTela.push('⚠ nem 60 saíram com a tela quase vazia: sinal forte de economia de bateria ou de celular muito quente');
     daTela.push('⚠ pode ser a economia de bateria: ela trava a tela em 60, e o navegador não conta se está ligada. Desligue e meça de novo',
       'se ela já estava desligada, veja em Configurações › Visor se a suavidade de movimentos está em Adaptável, e não em Padrão');
   }

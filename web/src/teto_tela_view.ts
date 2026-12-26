@@ -4,7 +4,7 @@
  * primeiro sem tocar e depois com o dedo. As contas e as frases são de `sim/teto_tela.ts`.
  */
 import { BOTAO, ESTILO, abrirTelaDeResultado } from './resultado_mapa_testes';
-import { FASES_DO_TETO, duracao, medirFase, pintarPasso, respostaDoTeto, taxaDaTela, type FaseDoTeto, type MedidaDoTeto, type Trecho } from './sim/teto_tela';
+import { FASES_DO_TETO, duracao, medirFase, naEscalaDaPagina, pintarPasso, respostaDoTeto, taxaDaTela, type FaseDoTeto, type MedidaDoTeto, type Trecho } from './sim/teto_tela';
 import type { PedidoDoTeto, QuadrosDoWorker } from './teto_tela_worker';
 
 /** Quanto se mede em cada fase (ms). */
@@ -16,8 +16,6 @@ const DESISTE_MS = 25_000;
 /** O Worker que não responde não prende o teste (ms). */
 const RESPOSTA_MS = 2000;
 const LADO = 96;
-
-const agora = (): number => performance.timeOrigin + performance.now();
 
 interface OpcoesDoTeto {
   /** `new Worker(new URL(...))` fica no `main.ts`, para o Vite empacotá-lo. */
@@ -88,7 +86,7 @@ export class TesteDoTeto {
     try {
       const canvas = this.doWorker.transferControlToOffscreen();
       this.worker = this.op.criarWorker();
-      this.worker.onmessage = (ev: MessageEvent<QuadrosDoWorker>) => this.receber?.(ev.data.tempos);
+      this.worker.onmessage = (ev: MessageEvent<QuadrosDoWorker>) => this.receber?.(naEscalaDaPagina(ev.data.tempos, ev.data.agora, performance.now()));
       this.worker.onerror = () => { this.erroDoWorker = 'o Worker não abriu'; };
       this.worker.postMessage({ canvas } satisfies PedidoDoTeto, [canvas]);
     } catch {
@@ -122,14 +120,14 @@ export class TesteDoTeto {
 
   /** Uma fase: anda, espera o dedo estar como ela pede e conta só esse tempo. */
   private async medir(f: FaseDoTeto, qual: string): Promise<MedidaDoTeto> {
-    const tempos: number[] = [], trechos: Trecho[] = [], comeco = agora();
+    const tempos: number[] = [], trechos: Trecho[] = [], comeco = performance.now();
     let andando = true, certoDesde = comeco;
     if (f.worker) this.worker!.postMessage({ andar: true } satisfies PedidoDoTeto);
     else {
       const c = this.daPagina.getContext('2d')!;
       const passo = (t: number): void => {
         if (!andando) return;
-        tempos.push(performance.timeOrigin + t);
+        tempos.push(t);
         pintarPasso(c, LADO, tempos.length);
         requestAnimationFrame(passo);
       };
@@ -138,7 +136,7 @@ export class TesteDoTeto {
     let desistiu = false;
     while (!this.saiu) {
       await new Promise((r) => setTimeout(r, 50));
-      const t = agora(), certo = this.dedos.size > 0 === f.dedo, aberto = certo && t - certoDesde > ACALMA_MS[f.dedo ? 'dedo' : 'solto'];
+      const t = performance.now(), certo = this.dedos.size > 0 === f.dedo, aberto = certo && t - certoDesde > ACALMA_MS[f.dedo ? 'dedo' : 'solto'];
       if (!certo) certoDesde = t;
       // O trecho aberto cresce; o dedo que muda o fecha onde estava na última olhada.
       if (aberto) {

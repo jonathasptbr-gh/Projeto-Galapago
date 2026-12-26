@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { FASES_DO_TETO, medirFase, respostaDoTeto, taxaDaTela, type MedidaDoTeto, type Trecho } from '../src/sim/teto_tela';
+import { FASES_DO_TETO, medirFase, naEscalaDaPagina, respostaDoTeto, taxaDaTela, type MedidaDoTeto, type Trecho } from '../src/sim/teto_tela';
 
 /** Quadros a `fps` entre `de` e `ate` (ms). */
 const a = (fps: number, de: number, ate: number): number[] => Array.from({ length: Math.floor(((ate - de) * fps) / 1000) }, (_, i) => de + (i * 1000) / fps);
@@ -30,8 +30,14 @@ describe('TETO DA TELA — a conta', () => {
     expect(medirFase('worker', [], [], 'o Worker não abriu').aviso).toBe('o Worker não abriu');
   });
 
+  it('o Worker conta desde o nascimento dele: na escala da página, os quadros caem no trecho', () => {
+    // O Worker nasceu 60 s depois da página (com o celular dormindo no meio, a hora de parede não os alinharia).
+    const m = medirFase('worker', naEscalaDaPagina(a(120, 500, 4500), 4500, 64_500), [[60_500, 64_500]]);
+    expect(m).toMatchObject({ fps: 120, ritmo: 120 });
+  });
+
   it('a taxa da tela é a comum mais perto do maior ritmo', () => {
-    expect(taxaDaTela(medidas(60, 119.5, 60, 60))).toBe(120);
+    expect(taxaDaTela(medidas(60, 117, 60, 60))).toBe(120);
     expect(taxaDaTela(medidas(59.8, 60, null, null))).toBe(60);
     expect(taxaDaTela(medidas(105, 60, 60, 60))).toBe(105);
     expect(taxaDaTela(medidas(null, null, null, null))).toBeNull();
@@ -42,12 +48,32 @@ describe('TETO DA TELA — a resposta', () => {
   it('diz o que cada combinação quer dizer', () => {
     expect(destaque(60, 120, 60, 120)).toBe('Só fora da página passa de 60: vai a 120');
     expect(destaque(120, 120, 120, 120)).toBe('A página já vai a 120');
-    expect(destaque(60, 60, 120, 60)).toBe('Só com o dedo na tela passa de 60');
+    expect(destaque(60, 60, 120, 60)).toBe('Com o dedo na tela, a página vai a 120');
+    expect(tudo(60, 60, 120, 60)).toContain('não ajudou');
+    expect(tudo(60, 60, 120, 120)).toContain('Fora da página (num Worker) é igual');
     expect(destaque(60, 60, 60, 60)).toBe('Nada passou de 60');
     expect(destaque(null, null, null, null)).toBe('Não deu para medir');
     expect(tudo(60, 60, 60, 120)).toContain('mas só com o dedo na tela');
-    expect(tudo(60, 120, 120, 120)).toContain('Com o dedo na tela, a página vai a 120.');
-    expect(tudo(60, null, 60, null)).toContain('Fora da página não deu para medir');
+    expect(destaque(60, 120, 120, 120)).toBe('Com o dedo na tela, a página vai a 120');
+    expect(tudo(60, 120, 120, 120)).toContain('passa de 60 também sem tocar: vai a 120');
+    expect(destaque(30, 30, 30, 30)).toBe('Nem 60: ficou em 30');
+    expect(tudo(30, 30, 30, 30)).not.toContain('segurando em 60');
+    expect(tudo(60, 120, 60, 120)).not.toContain('mas só com o dedo na tela');
+    expect(tudo(60, 120, 60, 120)).toContain('uma tela de 120 por segundo');
+  });
+
+  it('do que não mediu não afirma nada, e diz o que faltou', () => {
+    for (let i = 0; i < 16; i++) {
+      for (const alto of [60, 120]) {
+        const fps = [0, 1, 2, 3].map((k) => (i & (1 << k) ? null : alto)), texto = respostaDoTeto(medidas(...fps))[0];
+        expect([texto.destaque, ...texto.linhas].join().includes('Faltou medir'), String(fps)).toBe(i > 0 && i < 15);
+      }
+    }
+    // A página sem tocar não foi medida: não se diz que ela fica em 60, nem que só o Worker passa.
+    expect(tudo(null, 120, 120, 120)).not.toContain('Sem tocar, ela fica');
+    expect(destaque(null, 120, 60, 120)).toBe('Fora da página vai a 120');
+    expect(tudo(60, null, null, 120)).not.toContain('mas só com o dedo');
+    expect(destaque(60, 60, null, null)).toBe('O que foi medido não passou de 60');
   });
 
   it('o sinal de economia só aparece quando nada passa de 60, e é forte quando nem 60 saem', () => {
