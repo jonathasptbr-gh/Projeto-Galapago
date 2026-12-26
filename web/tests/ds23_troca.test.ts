@@ -51,7 +51,11 @@ describe('DS23 — os buffers sobem antes', () => {
         m.onBeforeRender(r, c as THREE.Scene, new THREE.Camera(), m.geometry, m.material as THREE.Material, null as unknown as THREE.Group);
       }
     });
-    criarSubidaAdiantada(r)(malhas);
+    const subir = criarSubidaAdiantada(r);
+    // O programa compila no boot, com uma malha só dele.
+    expect(visitas).toHaveLength(1);
+    visitas.length = 0;
+    subir(malhas);
     expect(visitas).toEqual(malhas);
     expect(malhas.map(estado)).toEqual(antes);
     expect(alvos.at(-1)).toBe('tela');
@@ -59,8 +63,11 @@ describe('DS23 — os buffers sobem antes', () => {
 
   it('se o desenho falha, volta tudo do mesmo jeito', () => {
     const { malhas } = cena(), antes = malhas.map(estado);
-    const { r, alvos } = rendererDe(() => { throw new Error('contexto perdido'); });
-    expect(() => criarSubidaAdiantada(r)(malhas)).toThrow('contexto perdido');
+    let cai = false;
+    const { r, alvos } = rendererDe(() => { if (cai) throw new Error('contexto perdido'); });
+    const subir = criarSubidaAdiantada(r);
+    cai = true;
+    expect(() => subir(malhas)).toThrow('contexto perdido');
     expect(malhas.map(estado)).toEqual(antes);
     expect(alvos.at(-1)).toBe('tela');
   });

@@ -28,7 +28,7 @@ export function bytesDaMalha(m: THREE.Mesh): number {
 const NADA = (): void => {};
 const SEM_FILHOS: THREE.Object3D[] = [];
 
-/** Devolve a função que sobe as malhas pelo `renderer`. */
+/** Devolve a função que sobe as malhas pelo `renderer`. O programa dela, um só para toda malha, compila aqui: chamar no boot. */
 export function criarSubidaAdiantada(renderer: THREE.WebGLRenderer): (malhas: readonly THREE.Mesh[]) => void {
   const cena = new THREE.Scene();
   cena.matrixWorldAutoUpdate = false;
@@ -43,7 +43,7 @@ export function criarSubidaAdiantada(renderer: THREE.WebGLRenderer): (malhas: re
     depthWrite: false,
     colorWrite: false,
   });
-  return (malhas) => {
+  const subir = (malhas: readonly THREE.Mesh[]): void => {
     const antes = malhas.map((m) => {
       const { material: mat, onBeforeRender, onAfterRender, frustumCulled, children, geometry } = m;
       const contagem = geometry.drawRange.count;
@@ -72,4 +72,8 @@ export function criarSubidaAdiantada(renderer: THREE.WebGLRenderer): (malhas: re
       for (const voltar of antes) voltar();
     }
   };
+  const deAquecer = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(9), 3));
+  subir([new THREE.Mesh(deAquecer, material)]);
+  deAquecer.dispose();
+  return subir;
 }

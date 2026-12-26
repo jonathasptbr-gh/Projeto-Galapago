@@ -5272,6 +5272,7 @@ function iniciarSistemas(copas?: CopaParticula[]): void {
     aquecerReflexoDaAgua(pipeline.renderer, raiz);
     return pipeline.compilarFaltantes(raiz, scene, rig.camera);
   });
+  // DS23: o programa dela compila aqui, antes da leitura que espera a GPU.
   definirSubidaDeMalhas(criarSubidaAdiantada(pipeline.renderer));
   alocarOutraFaixa();
   // Ler 1 pixel espera a GPU acabar esse desenho (o envio é assíncrono).
