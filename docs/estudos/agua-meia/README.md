@@ -124,7 +124,7 @@ Média do quadro na tela, em ms; firme pede ~28. Tudo *conta*, com os preços da
 
 ## O teste no aparelho: a receita
 
-Descrito, não construído. Cabe na mesma rodada do DS46, no [roteiro](../s20fe-30/README.md#4-o-teste-no-aparelho-a-receita) dele, que já traz a etapa `agua`.
+Descrito, não construído. Entra no mesmo teste do DS46 (se a rodada dele já tiver saído, vale outra, com a etapa `agua` de régua), no [roteiro](../s20fe-30/README.md#4-o-teste-no-aparelho-a-receita) dele.
 
 | etapa nova | o que faz | para quê |
 |---|---|---|
