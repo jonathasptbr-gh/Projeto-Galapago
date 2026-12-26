@@ -202,7 +202,7 @@ export class Pipeline {
   readonly quadScene = new THREE.Scene();
   readonly quadCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   readonly uniforms: Record<string, THREE.IUniform>;
-  private target: THREE.WebGLRenderTarget;
+  target: THREE.WebGLRenderTarget;
   private readonly quad: THREE.Mesh;
   private readonly material: THREE.ShaderMaterial;
   private materialCru: THREE.ShaderMaterial | null = null;

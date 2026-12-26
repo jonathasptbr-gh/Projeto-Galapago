@@ -10,12 +10,14 @@ const cfg = JSON.parse(readFileSync(new URL('../../dados/mapa_testes.json', impo
 const POR_TESTE = 8;
 const ROTEIROS = { completo: 'MAPA DE TESTES', agua: 'TESTE DA ÁGUA' };
 // Longe da montanha a pedra do chão já não pinta nada: a etapa mede o programa menor, e o que se prova é que ele entrou.
-const MESMA_IMAGEM = { agua: { vagalumes: ['chao-sem-pedra'] } };
+// Também a troca de alvo não pinta nada: a etapa mede o preço dela.
+const MESMA_IMAGEM = { agua: { vagalumes: ['chao-sem-pedra', 'agua-troca'], lago: ['agua-troca'] } };
+const SEM_PROGRAMA = ['agua-troca'];
 // Com os mesmos contatos zerados, a água menor pinta o mesmo que a inteira.
 const IGUAL_A = { 'agua-enxuta': 'agua-contato', 'agua-lastro': 'agua-contato' };
 const casos = Object.entries(ROTEIROS).flatMap(([versao, nome]) => cfg.versoes[versao].gpu.flatMap(({ estacao, etapas }) => Array.from({ length: Math.ceil(etapas.length / POR_TESTE) }, (_, i) =>
-  ({ nome, estacao, parte: i + 1, etapas: etapas.slice(i * POR_TESTE, (i + 1) * POR_TESTE), mesmaImagem: MESMA_IMAGEM[versao]?.[estacao] ?? [] }))));
-for (const { nome, estacao, parte, etapas, mesmaImagem } of casos) test(`${nome}: cada etapa da GPU em ${estacao} tira algo do quadro e devolve, parte ${parte}`, async ({ page }) => {
+  ({ versao, nome, estacao, parte: i + 1, etapas: etapas.slice(i * POR_TESTE, (i + 1) * POR_TESTE), mesmaImagem: MESMA_IMAGEM[versao]?.[estacao] ?? [] }))));
+for (const { versao, nome, estacao, parte, etapas, mesmaImagem } of casos) test(`${nome}: cada etapa da GPU em ${estacao} tira algo do quadro e devolve, parte ${parte}`, async ({ page }) => {
   test.setTimeout(600_000);
   const erros = [];
   page.on('pageerror', (e) => erros.push(e.stack ?? e.message));
@@ -28,6 +30,7 @@ for (const { nome, estacao, parte, etapas, mesmaImagem } of casos) test(`${nome}
   // A densidade do S24: com 2 (a desta janela) o jogo não tem antisserrilhado para a etapa tirar.
   await page.evaluate(() => window.__GALAPAGO__.pipeline.setDpr(1.75));
   await desenhar(page, true);
+  await page.evaluate((ids) => window.__GALAPAGO__.testeGpu.prepararAgua(ids), cfg.versoes[versao].gpu.find((g) => g.estacao === estacao).etapas);
   const medir = () => page.evaluate(({ ids, igualA }) => {
     const g = window.__GALAPAGO__, t = g.testeGpu, gl = g.pipeline.renderer.getContext();
     // Como no teste do aparelho: o espelho de plantas da referência se refaz em todo desenho.
@@ -72,7 +75,7 @@ for (const { nome, estacao, parte, etapas, mesmaImagem } of casos) test(`${nome}
     expect(r.etapas.filter((e) => e.sobra), 'o quadro vazio ainda desenha a cena').toEqual([]);
     expect(r.etapas.filter((e) => e.falta || e.voltou !== 0), JSON.stringify(r.etapas)).toEqual([]);
     expect(r.etapas.filter((e) => e.fora), 'a água menor não pinta o mesmo que a inteira').toEqual([]);
-    for (const e of r.etapas.filter((x) => x.id in IGUAL_A || mesmaImagem.includes(x.id))) expect(e.compilou, e.id).toBe(true);
+    for (const e of r.etapas.filter((x) => x.id in IGUAL_A || mesmaImagem.includes(x.id) && !SEM_PROGRAMA.includes(x.id))) expect(e.compilou, e.id).toBe(true);
     for (const e of r.etapas) if (e.mudou > 0 || e.menos > 0 || mesmaImagem.includes(e.id)) semEfeito.delete(e.id);
   }
   expect([...semEfeito]).toEqual([]);

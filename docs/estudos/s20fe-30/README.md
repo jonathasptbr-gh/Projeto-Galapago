@@ -114,7 +114,7 @@ Nada daqui se faz sem foto e sem o sim do operador. Ganho em rajada.
 
 ## 4. O teste no aparelho: a receita
 
-Uma rodada só: ⚙ › MEDIÇÃO E TESTES › **TESTE DA ÁGUA, DO CHÃO E DAS COPAS** ([medição](../../guias/medicao.md#mapa-de-testes)). Espera o resultado do aparelho. Ele responde duas perguntas: quanto rendem, no máximo, o corte 2 na água e o corte 1 nas copas?
+Uma rodada só: ⚙ › MEDIÇÃO E TESTES › **TESTE DA ÁGUA, DO CHÃO E DAS COPAS** ([medição](../../guias/medicao.md#mapa-de-testes)). Espera o resultado do aparelho. Ele responde três perguntas: quanto rendem, no máximo, o corte 2 na água e o corte 1 nas copas, e quanto poupa cada valor da opção [ÁGUA](../../guias/agua.md#em-menos-pixels)?
 
 ### As etapas
 
@@ -123,6 +123,8 @@ Uma rodada só: ⚙ › MEDIÇÃO E TESTES › **TESTE DA ÁGUA, DO CHÃO E DAS 
 | `agua-contato` | zera os pontos de contato: `uAguaObstN` e `uAguaEpicentrosN`; o programa é o inteiro | perde anéis e contato |
 | `agua-enxuta` | o mesmo, com o programa enxuto | igual à de cima |
 | `agua-lastro` | a enxuta com 60 blocos que nunca rodam, até o tamanho da inteira | igual à de cima |
+| `agua-2-3`, `agua-1-3` | a água em menos pixels; as outras etapas partem da água cheia | muda pouco |
+| `agua-troca` | a água cheia, mais a ida e volta a um alvo vazio: o preço da troca | igual à de hoje |
 | `copa-sem-furo` | o recorte das copas sem a conta do furo | muda só dentro do furo |
 | `agua`, `chao`, `copas`, `chao-sem-pedra` | o custo de cada um, para conferir a conta | muda, menos a última |
 

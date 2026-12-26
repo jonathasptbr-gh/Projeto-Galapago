@@ -1,6 +1,6 @@
 /**
  * A leitura do TESTE DA ÁGUA, DO CHÃO E DAS COPAS em português simples: quanto a água enxuta poupa além de tirar o
- * contato, e quanto poupa a copa sem a conta do furo. As réguas são as do estudo do S20 FE: abaixo de `POUCO_MS` não
+ * contato, quanto poupa a copa sem a conta do furo e quanto poupa cada valor da opção ÁGUA. As réguas são as do estudo do S20 FE: abaixo de `POUCO_MS` não
  * rende, de `RENDE_MS` para cima vale a obra, e no meio (ou com as faixas se cruzando) a resposta é repetir. Pura.
  */
 import type { EtapaMedida } from './sim/mapa_testes';
@@ -33,6 +33,7 @@ const POUCO_DO_QUADRO = 0.1;
 const PARTE_DO_CORTE = 2 / 3;
 const NOMES: Readonly<Record<string, string>> = {
   agua: 'a água inteira', 'agua-contato': 'a água sem o contato', 'agua-enxuta': 'a água enxuta', 'agua-lastro': 'a enxuta com lastro',
+  'agua-2-3': 'a água em 2/3', 'agua-1-3': 'a água em 1/3', 'agua-troca': 'a troca de alvo',
   chao: 'o chão inteiro', 'chao-sem-pedra': 'a pedra e o cascalho do chão', copas: 'as copas inteiras', 'copa-sem-furo': 'a copa sem furo',
 };
 export const nomeDaEtapa = (id: string): string => NOMES[id] ?? id;
@@ -100,6 +101,21 @@ function causa(contato: Etapa, enxuta: Etapa, lastro: Etapa): string {
   return 'o lastro não deixou clara a causa';
 }
 
+/** Cada valor da opção ÁGUA contra a água cheia; o lago responde. */
+function aguaEmMenosPixels(gpu: readonly GpuDoLugar[], rotulo: (estacao: string) => string): SecaoDaLeitura {
+  const lugares = (['lago', 'vagalumes'] as const).map((id) => ({ id, m: medidasQueValem(gpu.find((g) => g.estacao === id)) }));
+  const curto = (e: Etapa | undefined): string => !e ? 'não foi medida'
+    : e.faixa_ms![0] > 0 ? `poupa ${n(e.dif_ms)} ms, ${n(e.pct, 0)}% do quadro` : e.faixa_ms![1] < 0 ? `sai ${n(-e.dif_ms)} ms mais cara` : 'ficou na dúvida: repetir';
+  const dif = (e: Etapa): string => texto({ ms: e.dif_ms, faixa: e.faixa_ms!, pct: e.pct }), doLago = lugares[0].m;
+  return { titulo: 'ÁGUA EM MENOS PIXELS, CONTRA A ÁGUA CHEIA', linhas: [
+    `RESPOSTA: ${doLago.has('agua-2-3') || doLago.has('agua-1-3') ? `no lago, a água em 2/3 ${curto(doLago.get('agua-2-3'))}; em 1/3, ${curto(doLago.get('agua-1-3'))}` : 'sem resposta, o lago não foi medido. Repetir'}`,
+    ...lugares.flatMap(({ id, m }) => ['agua-2-3', 'agua-1-3', 'agua-troca'].flatMap((etapa) => {
+      const e = m.get(etapa);
+      return e ? [`${rotulo(id)}: ${etapa === 'agua-troca' ? `a troca de alvo sozinha custa ${texto({ ms: -e.dif_ms, faixa: [-e.faixa_ms![1], -e.faixa_ms![0]], pct: -e.pct })}` : `${nomeDaEtapa(etapa)} poupa ${dif(e)}`}`] : [];
+    })),
+  ] };
+}
+
 /** `rotulo`: o nome do lugar na tela. */
 export function leituraDoTesteDaAgua(gpu: readonly GpuDoLugar[], rotulo: (estacao: string) => string, carregando = false): SecaoDaLeitura[] {
   const de = (id: string): GpuDoLugar | undefined => gpu.find((g) => g.estacao === id);
@@ -138,6 +154,7 @@ export function leituraDoTesteDaAgua(gpu: readonly GpuDoLugar[], rotulo: (estaca
     { titulo: 'COPAS: O FURO EM VOLTA DELA', linhas: !d ? ['RESPOSTA: sem resposta, a mata não teve medida que valha. Repetir'] : [
       `RESPOSTA: ${v === 'rende' ? `fazer a conta só perto do furo rende neste celular, uns ${n(d.ms * (d.relogio ?? 1) * PARTE_DO_CORTE, 0)} ms` : v === 'curto' ? SO_PORCENTAGEM : v === 'nao' ? 'fazer a conta só perto do furo não rende neste celular' : 'sem resposta, a diferença ficou na dúvida. Repetir'}`,
       `${rotulo('mata')}: a copa sem furo poupa ${texto(d)}`] },
+    aguaEmMenosPixels(gpu, rotulo),
     ...(custos.length ? [{ titulo: 'QUANTO CADA PARTE CUSTA HOJE', linhas: custos }] : []),
     ...(avisos.length ? [{ titulo: 'AVISOS', linhas: avisos }] : []),
     { titulo: 'COMO LER', linhas: [`Tudo é medido com a placa de vídeo sem descanso, então os ms são maiores que os do jogo. Rende: ${RENDE_MS} ms ou mais, com as faixas separadas. Menos de ${POUCO_MS} ms não rende. No meio, repetir. A régua é a do S20 FE; num quadro curto, como o do S24 Ultra, vale a porcentagem.`] },

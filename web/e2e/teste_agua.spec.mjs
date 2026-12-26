@@ -53,7 +53,7 @@ test('TESTE DA ÁGUA: um toque no botão mede as etapas nos três lugares e volt
   }
   const tela = page.locator('#mapaTestesTela');
   await expect(tela).toContainText('TESTE DA ÁGUA, DO CHÃO E DAS COPAS');
-  await expect(tela.getByText(/^RESPOSTA: /)).toHaveCount(2);
+  await expect(tela.getByText(/^RESPOSTA: /)).toHaveCount(3);
   await expect(tela).not.toContainText('LIMITE DE QUADROS');
   await expect(tela.locator('#mapaTestesCopiar')).toHaveText('COPIAR RESULTADO');
 

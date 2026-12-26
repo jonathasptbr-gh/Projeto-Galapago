@@ -57,7 +57,7 @@ Dados: `mapa_testes.json`
 
 - **Mundo de ensaio** (vida protegida, relógio a 1×, câmera automática desligada): o botão grava o save, guarda na aba o endereço de volta e recarrega com `?ensaio=1`: semente do JSON, sem tela de abertura, sem ler vida nem edições, e o [armazenamento](web.md#preferências-e-save) não grava nada.
 - **Configuração fixa:** o SUB-BOSQUE e as `opcoes` do JSON (as que estão para virar padrão); o resto fica no padrão do código, e escolha visual do jogador não entra. A qualidade é a do jogador. Tudo vai em `configuracao`.
-- **TESTE DA ÁGUA, DO CHÃO E DAS COPAS (~5 min), temporário:** responde ao [estudo](../estudos/s20fe-30/README.md#4-o-teste-no-aparelho-a-receita), só com o TESTE DE GPU e sem o LIMITE DE QUADROS. Com a resposta dos dois aparelhos sai inteiro, com seus testes: botão, roteiro `agua`, `*_teste_agua*`, `agua_enxuta*`.
+- **TESTE DA ÁGUA, DO CHÃO E DAS COPAS (~5 min), temporário:** responde ao [estudo](../estudos/s20fe-30/README.md#4-o-teste-no-aparelho-a-receita), só com o TESTE DE GPU e sem o LIMITE DE QUADROS, e compara a água cheia com 2/3 e 1/3. Com a resposta dos dois aparelhos sai inteiro, com seus testes: botão, roteiro `agua`, `*_teste_agua*`, `agua_enxuta*`.
 - **Estação** é um lugar com um momento: clima, mês, hora, zoom, cheia, poça, fogo ou vagalumes. Uma é leve de propósito, a referência.
 - **Cena conferida:** a medida espera a janela em volta dela e os programas (com teto). O resultado avisa `cena errada` quando ela não está no ponto, a cena não carregou, falta o que ela pede (fogo, poça, vagalumes, cheia) ou o pior quadro fica abaixo do `esperado`, em chamadas ou triângulos.
 - **FPS potencial** é o número principal: 1000 / o maior entre a CPU (trabalho do quadro) e a GPU. A **folga** é o que sobra dos 16,7 ms (33,3 no limite de 30; as cores não mudam). A amostra da GPU é da câmera parada, com um quarto do espelho de plantas: o custo inteiro está na etapa `agua-espelho`.
@@ -108,7 +108,7 @@ Arquivos: `teto_tela_view.ts`, `teto_tela_worker.ts`, `sim/teto_tela.ts`
 - `comparar` põe o lote contra o `origin/main` nas estações: chamadas, triângulos, preparo e, com `--tela`, a sobreposição. Rode antes de publicar o que muda a imagem ou o mundo.
 - Etapa do TESTE DE GPU que entra na lista passa por `mapa_testes_etapas.spec.mjs`: o quadro tem de mudar com ela (ou fazer menos chamadas) e voltar idêntico; a que não muda a imagem ali entra em `MESMA_IMAGEM`, e o teste confere que o programa dela entrou.
 - Que a etapa tira só o que o rótulo diz, o teste não prova. Onde o ruído ganha, `blocos` pede mais blocos.
-- Preferência nova que mude o quadro precisa cair no padrão dentro do ensaio: o teste `testes_versao` acusa leitura fora da lista. Exceção: o [LIMITE DE QUADROS](web.md#limite-de-quadros) vale no jogo normal e na corrida, e vai em `configuracao.limite_quadros`: só se comparam rodadas com o mesmo.
+- Preferência nova que mude o quadro precisa cair no padrão dentro do ensaio: o teste `testes_versao` acusa leitura fora da lista. Exceção: o [LIMITE DE QUADROS](web.md#limite-de-quadros) e a [ÁGUA](agua.md#em-menos-pixels) valem e vão em `configuracao`: compare só rodadas iguais nos dois.
 
 ## Testes da versão
 Arquivos: `testes_versao.ts`
