@@ -5,10 +5,10 @@ Lista única do que fazer, só com o vivo; é a tela do operador. O método est�
 ## Agora
 
 - **Prioridade (operador, 24/12):** **só desempenho**, com exclusividade: a fila OT. Os biomas e a ambientação já satisfazem: ali, só ajuste pontual. **Sombra:** 32% de um desenho que a refaz no outono, 22% no alto; as copas, 8% no outono.
-- **Primeira linha de chegada (operador, 25/12), cumprida:** 60 de FPS potencial em todos os lugares do MAPA DE TESTES. Agora, a meta de folga, 90 e 75. **Objetivo final:** 60 reais o tempo todo, sem travada, e uns 100 de potencial em todos os lugares.
+- **Meta atual:** a de folga, 90 e 75 de FPS potencial (os 60 em todo lugar, cumpridos). **Objetivo final:** 60 reais o tempo todo, sem travada, e uns 100 de potencial em todos os lugares.
 - **Medido com DS19, DS23 e DS42** (MAPA): 60 reais nos 13 lugares, nenhum quadro perdido. Sombra ~0,5 ms mais leve na CPU no outono e na mata; na GPU, nada. **Engasgos da corrida:** 5, até 50 ms (eram 3, até 33); 3 com indício de coleta grande de memória ([DS23](conceito/README.md#estacionamento)).
 - **Possível:** outono 76, outono quente 78, alto 78, vagalumes 81, lago 83, pedras 85, mata 86, neve 88, ravina 89, encosta 89, margem 93, incêndio 94, urze 98, campo 109. Todos acima de 75; abaixo de 90, dez medidas.
-- **Segundo aparelho (operador, 26/12): S20 FE, 30 estáveis** no Natural, sem picos. Média na tela: vagalumes 15, lago 17, alto 19, pedras 20, margem 24, outono 25, ravina 29, resto 31 a 60. O S24 não muda.
+- **Segundo aparelho (operador, 26/12): S20 FE, 30 estáveis** no Natural, sem picos. Média na tela: vagalumes 15, lago 17, alto 19, pedras 20, margem 24, outono 25, ravina 29, resto 31 a 60. Em obra (DS47): água em 2/3 (S24) ou 1/3 (S20 FE), opção em ⚙.
 - **Depois do desempenho:** nascentes da montanha (R47, por imagens, em etapas), escalada (ES1), B99 com LC5b, R46 e FC1. **E então, nesta ordem (operador):** barrancos com volume (RT8b), LC6, LC9 e LC12, LC17, LC13 a LC16, AC11b e AC9b.
 - **Varredura de prova**, uma vez, por volta de 2027-01-22, até US$ 50: as áreas que mais mudaram, revisadas por inteiro, com quem tente derrubar cada achado. Limpo: bem menos que 3 achados por mil linhas e nenhum tipo que o gate barra. Erro repetido: trocar a regra que falhou, não somar outra.
 - A gerência mantém **2 ou 3 sessões de trabalho** ao mesmo tempo, **até 6 na fase de desempenho**, em áreas separadas, com modelo e esforço pela tarefa ([protocolo](PROTOCOLO-AGENTES.md#executar-ou-delegar)), e fecha as decisões antes de abrir (operador). Publicação em conjunto, uma ou duas por dia; conserto urgente sai na hora.
@@ -38,6 +38,8 @@ Os relatados pelo operador e os defeitos que as sessões acham; cada um sai da t
 | B112 | erro no meio do desenho deixa o three na lista 1: `criarOrdemOpacos` só prepara a 0; o reflexo do animal e a névoa da queda a leem congelada (lido, sem teste). Conserto: envolver `renderLists.get` para achar a lista em uso | desenho, água | aberto |
 | B113 | marca na boca da queda em coluna, na emenda da soleira com a folha: fresta escura (semente 99, em (87, -775)) e lasca branca (semente 2, em (-888, -178)) | água | aberto, sem data |
 | B114 | a sombra da planta baixa fica parada enquanto ela dobra no esbarrão ou no sopro (até ~0,5 u): amora, framboesa, rosa-mosqueta, samambaia e folha larga; antes de mexer, medir o custo de redesenhar a sombra guardada | sombra, flora | aberto, sem pressa |
+| B116 | degrau reto de tom na água, como um quadrado da grade: na encosta (acima da soleira), nos vagalumes e, fraco, no lago; causa desconhecida | água | aberto, sem pressa |
+| B117 | o guia da água e o `main.ts` contam com o TELEPORTE › CORREDEIRA, mas o botão não existe no `index.html` | menu | aberto |
 
 ## Esqueleto — o jogo em versão crua (Agora)
 
