@@ -45,8 +45,6 @@ Cada linha já tem o seu item no [roadmap](../ROADMAP.md) (coluna *item*), que d
 | R53 | — | **planta de hastes altas e finas, folhas escuras e pontudas na ponta** (operador escolhe: rosa-mosqueta, amora ou framboesa, forma `arbusto`): dobrar ramo por ramo, como a samambaia, no empurrão do corpo e no vento do pulo, em vez de distorcer | flora |
 | R54 | — | **câmera automática na diagonal** (operador): diante de barranco ou descendo, virar um pouco de lado em relação ao caminho, para mostrar a inclinação e o que vem depois. O giro à mão não muda | câmera |
 | R55 | — | **tirar a barra do topo que gira a câmera** (operador): ficam os dois dedos, juntos ou o segundo durante o traço | controles |
-| R56 | — | **vento visível só em névoa** (operador): tirar o modelo que parece uma linha, no vento da tempestade e no do pulo, e deixar a névoa um pouco mais transparente | vento visível |
-| R57 | — | **folhas no vento sem ordem** (operador): na ventania e no temporal elas vão em ondas, como uma linha empurrada; devem ir dispersas, com velocidades e posições diferentes, só com a direção em comum | vento visível, folhas |
 | R61 | — | **peixe nada sempre alinhado com o corpo** (operador): hoje desliza de lado nas manobras; deve fazer curva com raio, e pode dobrar um pouco mais o corpo para a curva fechada e rápida | fauna |
 | R62 | — | **moitas de esconderijo em 3D, no lugar dos painéis** (operador): os painéis se destacam demais; imagem antes | flora |
 | R38 | — | cavernas, tocas e túneis simples no relevo novo, importantes para a narrativa e para vários elementos de interação; pedem conceito próprio | relevo, mundo, conceito |
@@ -54,7 +52,7 @@ Cada linha já tem o seu item no [roadmap](../ROADMAP.md) (coluna *item*), que d
 | DS3 | 22 | tronco simplificado no zoom afastado: tronco e galho são 40–55 % dos triângulos da árvore; a etapa `troncos` mede o teto | desempenho, item 22 |
 | DS4 | 22 | um desenho por espécie na janela, juntando os trechos; prioridade baixa: no aparelho, lugar com o dobro de chamadas gasta quase a mesma CPU | desempenho, item 22 |
 | DS6 | 22 | grama mais larga e com menos lâminas no zoom afastado, no mesmo volume; esbarra na regra da densidade, então só com o sim do operador | grama |
-| DS7 | OT | **água mais barata**, o maior peso do jogo: o que falta é a refração e a cópia da cena, que não sai sozinha: a refração lê dela a cor. Imagem parada igual, sem fantasma andando | água |
+| DS7 | OT | **água mais barata, resto**: no espelho de plantas, junco e moita são cerca de metade dos fragmentos ou mais, e 7 em 10 deles o recorte joga fora. Falta medir a refração sozinha (`agua-sem-refracao`); a cópia da cena é barata e fica. Imagem parada igual, sem fantasma andando | água |
 | DS8 | GL5 | precisão longe da origem (além de ~20 mil células): sombra do sol, grão do chão, cor sorteada de folhas, grama e flores e a queda das folhas (`glslHash`, por seno); caminho: hash inteiro, como o `aguaHash`. Antes do GL5 ou junto | mundo |
 | DS12 | — | umidade mais esticada, para andar no eixo x trocar de bioma mais depressa | mundo |
 | DS13 | 21 | espécies novas de sub-bosque: giesta (arbusto de flor amarela, no campo) e sabugueiro (arbusto alto de margem, com fruto). A urze já foi para a MA3 | flora |

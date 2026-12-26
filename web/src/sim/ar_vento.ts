@@ -1,17 +1,21 @@
 /**
- * O QUE ANDA NO AR (R22) — LÓGICA PURA: o vapor do vento e tudo que ele leva.
+ * O QUE ANDA NO AR (R22) — LÓGICA PURA: a névoa do vento e tudo o que ele leva.
  *
- * - **Véus** (`VeusDoVento`): o vento forte aparece como vapor fino — poucas
+ * - **Véus** (`VeusDoVento`): o vento forte aparece como névoa — poucas
  *   fitas LARGAS (metros, não px), de corpo ralo e esgarçado, que correm no
- *   rumo do vento, alargam e somem. Só `veus.fina` delas é um traço marcado.
+ *   rumo do vento, alargam e somem. Nenhuma é um traço marcado (operador, R56).
  * - **Soltas** (`SoltasNoVento`): folha e lâmina de grama na MESMA mecânica.
- *   Cada uma tem velocidade própria e é puxada para a do ar no ponto dela
- *   (fundo + rajada + sopro do pulo), cai no seu peso, vaivém de lado, sobe na
- *   rajada e pousa. Muda só o que ela é: peso, tamanho, cor e de onde sai.
+ *   Cada uma é puxada para a velocidade do ar (fundo + rajada + sopro do pulo),
+ *   cai no seu peso, vaivém de lado, sobe na rajada e pousa. Muda só o que ela
+ *   é: peso, tamanho, cor e de onde sai.
+ *   - SEM ORDEM (operador, R57): a faixa da rajada anda mais devagar que o ar
+ *     dela; com todas iguais, as folhas se juntavam na frente e iam em linha.
+ *     Por isso cada uma sente a faixa adiantada ou atrasada (`desloca`), leva a
+ *     sua parte do ar (`leva`), com a sua pressa (`arrasto`) e o seu desvio.
  *   - A FOLHA sai da copa de uma árvore: a quantidade no ar é a soma das copas
  *     em volta × a estação (`intensidade`), e ela nunca passa da altura de onde
  *     caiu acima do chão (nem da copa de onde saiu). Sem árvore, sem folha.
- *   - A GRAMA sai do campo, só onde a rajada passa, rente ao chão.
+ *   - A GRAMA sai do campo, em volta de onde a rajada passa, rente ao chão.
  *
  * Orçamento fixo, determinístico (`Rng`), sem `three` nem DOM; as posições são
  * de mundo em 64 bits e o desenho (`ar_vento_view.ts`) as lê relativas ao foco.
@@ -21,7 +25,7 @@ import { Rng, clamp, clamp01, smoothstep } from './rng';
 import { soproEm, velocidadeDoSopro } from './sopro';
 import { rajadaEm } from './vento_porte';
 import { misturaDeEstacao } from './tempo';
-import { ventoVisivelEm, type AmostraChao, type VentoDoQuadro } from './vento_visivel';
+import { adiante, ventoVisivelEm, type AmostraChao, type VentoDoQuadro } from './vento_visivel';
 import { FOLHAGENS } from './folhas_especie';
 import { MEDIA_DO_ATLAS } from './folha_cartao';
 import { estiloQuente, type ParamsEstiloGrama } from './grama_estilo';
@@ -36,28 +40,31 @@ export type LeChao = (x: number, z: number) => AmostraChao | null;
 /** Só a altura do que se vê (chão ou lâmina); `null` fora da janela. Bem mais barata que `LeChao`. */
 export type LeAltura = (x: number, z: number) => number | null;
 
-/** A velocidade do ar (m/s) num ponto: fundo + rajada no rumo do vento, mais o sopro do pulo. */
-export function arEm(v: VentoDoQuadro, x: number, z: number): { x: number; z: number; rajada: number } {
+/** A velocidade do ar (m/s) num ponto: fundo + rajada (lida `desloca` m adiante) no rumo do vento, mais o sopro do pulo. */
+export function arEm(v: VentoDoQuadro, x: number, z: number, desloca = 0): { x: number; z: number; rajada: number } {
   const l = Math.hypot(v.dirX, v.dirZ);
-  const rajada = rajadaEm(v.bandas, x, z);
+  const p = adiante(v, x, z, desloca);
+  const rajada = rajadaEm(v.bandas, p.x, p.z);
   const vel = l > 1e-6 ? (S.fundo_ms * Math.max(0, v.base) + S.rajada_ms * rajada) / l : 0;
   const s = soproEm(v.sopro, x, z);
   const f = velocidadeDoSopro(v.sopro[4]);
   return { x: v.dirX * vel + s.x * f, z: v.dirZ * vel + s.z * f, rajada };
 }
 
-/** O que o desenho faz com a cor da peça: a dela no ar (R22) ou a do lugar (o vento do pulo). */
-export const MODO_PECA = { folhaNoAr: 0, laminaNoAr: 1, folhaDoCapim: 2, capim: 3, folhaSeca: 4 } as const;
+/** O que o desenho faz com a cor da peça: a dela (a folha que cai da copa) ou a do lugar de onde saiu. */
+export const MODO_PECA = { folhaNoAr: 0, folhaDoCapim: 1, capim: 2, folhaSeca: 3 } as const;
 
-/** Onde a peça do pulo estava: a mancha da grama ali, a umidade e até que data já caiu folha no chão (0: nenhuma). */
+/** O modo e, na fração, a umidade do lugar: o `forma.z` do desenho. */
+export const formaDaPeca = (modo: number, umido: number): number => modo + 0.4 * umido;
+
+/** Onde a peça estava: a mancha da grama ali, a umidade e até que data já caiu folha no chão (0: nenhuma). */
 export interface LugarDaPeca { quente: number; umidade: number; caiu: number }
 
 /** `cor`: rgb na folha seca; nas da cor da grama, a mancha e o tufo. */
 export interface PecaDoLugar {
-  grama: boolean;
   cor: readonly number[];
-  modo?: number;
-  umido?: number;
+  modo: number;
+  umido: number;
 }
 
 /** O lugar em (x, z): `quente` é o que o fio de grama dali leva no `aEstilo.x`. */
@@ -84,7 +91,6 @@ interface Veu {
   vel: number; nasc: number; vida: number;
   comp: number; meia: number; alfa: number;
   onda: number; ritmo: number; fase: number;
-  fina: boolean;
 }
 
 export class VeusDoVento {
@@ -93,7 +99,6 @@ export class VeusDoVento {
   tempo = 0;
   private acc = 0;
   nascidos = 0;
-  nascidosFinos = 0;
   private antes = { x: Number.NaN, z: Number.NaN };
 
   constructor(semente = 11) {
@@ -132,7 +137,6 @@ export class VeusDoVento {
     if (v.sopro || !(v.i > 0) || r.next() >= v.i || this.veus.length >= teto) return;
     const solo = altura(x, z);
     if (solo === null || !Number.isFinite(solo)) return;
-    const fina = r.chance(V.fina);
     const vida = r.range(V.vida[0], V.vida[1]);
     const comp = r.range(V.comprimento[0], V.comprimento[1]);
     const alto = r.range(V.altura[0], V.altura[1]);
@@ -145,29 +149,28 @@ export class VeusDoVento {
     this.veus.push({
       x, z, y, dx: v.dx, dz: v.dz, vel,
       nasc: this.tempo, vida, comp,
-      meia: fina ? V.fina_meia : r.range(V.meia_largura[0], V.meia_largura[1]),
-      alfa: (fina ? V.fina_alfa : r.range(V.alfa[0], V.alfa[1])) * (0.6 + 0.4 * v.i),
+      meia: r.range(V.meia_largura[0], V.meia_largura[1]),
+      alfa: r.range(V.alfa[0], V.alfa[1]) * (0.6 + 0.4 * v.i),
       onda: r.range(V.onda[0], V.onda[1]), ritmo: r.range(V.onda_ritmo[0], V.onda_ritmo[1]),
-      fase: r.range(0, 100), fina,
+      fase: r.range(0, 100),
     });
     this.nascidos++;
-    if (fina) this.nascidosFinos++;
   }
 
   /**
    * As fitas para o desenho, coladas no começo dos buffers, `PONTOS_VEU` pontos
    * cada: `pos` (relativa a `origem`), `outro` (o vizinho rumo à cabeça),
-   * `fita` = [meia largura (m), alfa, metros ao longo da fita, fase; a fase é
-   * negativa na fita fina]. Devolve quantas.
+   * `fita` = [meia largura (m), alfa, metros ao longo da fita, fase, negativa só
+   * na do pulo]. Devolve quantas.
    */
   preencher(origem: { x: number; y: number; z: number }, pos: Float32Array, outro: Float32Array, fita: Float32Array): number {
     let n = 0;
     for (const v of this.veus) {
       const t = this.tempo - v.nasc;
       const u = t / v.vida;
-      // Entra e sai devagar: o vapor se forma e se desfaz, não pisca.
+      // Entra e sai devagar: a névoa se forma e se desfaz, não pisca.
       const env = smoothstep(0, 0.3, u) * (1 - smoothstep(0.45, 1, u));
-      const larg = v.meia * (v.fina ? 1 : 0.6 + 0.9 * u);
+      const larg = v.meia * (0.6 + 0.9 * u);
       const s0 = v.vel * t;
       const trilho = (ALTURAS_VEU - 1) / (v.comp + v.vel * v.vida);
       const ponto = (s: number, o: number, em: Float32Array): void => {
@@ -190,7 +193,7 @@ export class VeusDoVento {
         fita[k * 4] = larg * (0.45 + 0.55 * Math.sin(Math.PI * clamp(q, 0.08, 0.92)));
         fita[k * 4 + 1] = v.alfa * env * Math.sin(Math.PI * q);
         fita[k * 4 + 2] = s;
-        fita[k * 4 + 3] = v.fina ? -1 - v.fase : v.fase;
+        fita[k * 4 + 3] = v.fase;
       }
       n++;
     }
@@ -217,6 +220,8 @@ export interface QuadroSoltas {
   posicaoEstacao: number;
   /** As copas inteiras da janela (a lista muda de identidade quando muda). */
   copas: readonly CopaDaFolha[];
+  /** O chão de onde a lâmina sai, para a cor dela (`lugarDaPeca`). */
+  lugar: (x: number, z: number) => LugarDaPeca;
   orcamento?: number;
 }
 
@@ -229,7 +234,10 @@ interface Solta {
   /** Quanto ela pode subir acima do chão e a altura absoluta que não passa. */
   sobe: number; teto: number;
   queda: number; giro: number; ritmo: number; fase: number;
-  r: number; g: number; b: number; tam: number;
+  /** O jeito dela no vento: quanto (m) adiante lê a rajada, que parte do ar leva, com que pressa (1/s) e quanto abre para o lado (fração). */
+  desloca: number; leva: number; arrasto: number; abre: number;
+  /** A cor dela ou, na lâmina, a mancha do lugar e o tufo; e a umidade de lá. */
+  r: number; g: number; b: number; umido: number; tam: number;
   idade: number;
   /** Segundos desde que pousou; −1 no ar. */
   pousada: number;
@@ -274,11 +282,7 @@ export class SoltasNoVento {
   /** Segundos em que o ar ainda se enche de uma vez (chegou agora: as copas e a intensidade vêm quadros depois). */
   private enchendo = 0;
 
-  constructor(
-    private readonly coresFolha: CoresPorEstacao,
-    private readonly coresGrama: CoresPorEstacao,
-    semente = 23,
-  ) {
+  constructor(private readonly coresFolha: CoresPorEstacao, semente = 23) {
     this.rng = new Rng(semente);
   }
 
@@ -303,10 +307,10 @@ export class SoltasNoVento {
     const [a, b = a] = especie?.seca ?? [];
     if (especie && a && lugar.caiu > quandoCai(especie, 0.1)) {
       const tom = 0.72 + 0.5 * ((sorteio * 13) % 1);
-      return { grama: false, modo: MODO_PECA.folhaSeca, umido: lugar.umidade, cor: a.map((v, k) => (v + (b[k] - v) * MEDIA_DO_ATLAS.veio) * tom) };
+      return { modo: MODO_PECA.folhaSeca, umido: lugar.umidade, cor: a.map((v, k) => (v + (b[k] - v) * MEDIA_DO_ATLAS.veio) * tom) };
     }
     // Quem pinta é o shader da grama (`ar_vento_view`): aqui vão a mancha do lugar e o tufo.
-    return { grama: !copa, modo: copa ? MODO_PECA.folhaDoCapim : MODO_PECA.capim, umido: lugar.umidade, cor: [lugar.quente, sorteio, 0] };
+    return { modo: copa ? MODO_PECA.folhaDoCapim : MODO_PECA.capim, umido: lugar.umidade, cor: [lugar.quente, sorteio, 0] };
   }
 
   /** As cores da folha desta copa: no outono, as da espécie (`folhas_especie`). */
@@ -368,15 +372,15 @@ export class SoltasNoVento {
         continue;
       }
       if (s.pousada >= 0) continue;
-      const ar = arEm(q.vento, s.x, s.z);
+      const ar = arEm(q.vento, s.x, s.z, s.desloca);
       const forca = Math.hypot(ar.x, ar.z);
       s.fase += s.ritmo * (1 + S.vaivem_rajada * ar.rajada) * dt;
       s.giro += s.ritmo * (S.giro + S.giro_vento * Math.min(1, forca / 5)) * dt;
-      const k = 1 - Math.exp(-dt * S.arrasto);
+      const k = 1 - Math.exp(-dt * s.arrasto);
       const lado = S.vaivem_ms * Math.sin(s.fase);
       const outro = S.vaivem_ms * Math.cos(0.83 * s.fase + s.ritmo);
-      s.vx += (ar.x + lado - s.vx) * k;
-      s.vz += (ar.z + outro - s.vz) * k;
+      s.vx += ((ar.x - ar.z * s.abre) * s.leva + lado - s.vx) * k;
+      s.vz += ((ar.z + ar.x * s.abre) * s.leva + outro - s.vz) * k;
       // A folha de frente cai devagar, de fio cai depressa; a rajada a sustenta e joga para cima.
       const cai = s.queda * (1 + 0.35 * Math.cos(2 * s.fase));
       const sobe = S.sustenta_ms * ar.rajada * (0.55 + 0.45 * Math.sin(1.7 * s.fase));
@@ -436,13 +440,15 @@ export class SoltasNoVento {
     const d = c.raio * Math.sqrt(r.next());
     const x = c.x + Math.cos(a) * d;
     const z = c.z + Math.sin(a) * d;
-    if (queda >= 1 && r.next() * (1 + F.mais_na_rajada) > 1 + F.mais_na_rajada * Math.min(1, rajadaEm(q.vento.bandas, x, z))) return false;
+    // A rajada que a solta é a que ela sente: na da copa, nasceriam em linha.
+    const desloca = this.deslocar(), p = adiante(q.vento, x, z, desloca);
+    if (queda >= 1 && r.next() * (1 + F.mais_na_rajada) > 1 + F.mais_na_rajada * Math.min(1, rajadaEm(q.vento.bandas, p.x, p.z))) return false;
     const solo = altura(x, z);
     if (solo === null || !Number.isFinite(solo)) return false;
     const alto = c.topo - c.chao;
     const y = Math.max(solo + 0.03, c.chao + alto * queda * r.range(0.7, 1));
     const cor = corDaEstacao(this.coresDe(c), q.posicaoEstacao, r.next());
-    this.por(FOLHA, x, y, z, solo, alto, c.topo, F.queda, F.tamanho, cor);
+    this.por({ tipo: FOLHA, x, y, z, chao: solo, sobe: alto, teto: c.topo, desloca, umido: 0 }, F, cor);
     return true;
   }
 
@@ -457,36 +463,40 @@ export class SoltasNoVento {
       const d = G.raio * Math.sqrt(r.next());
       const x = q.foco.x + Math.cos(a) * d;
       const z = q.foco.z + Math.sin(a) * d;
-      const v = ventoVisivelEm(q.vento, x, z);
+      const desloca = this.deslocar(), v = ventoVisivelEm(q.vento, x, z, desloca);
       // O sopro do pulo leva as do chão no anel dele (`anel_pulo`); aqui, só a rajada.
       if (v.sopro || !(v.i > 0) || r.next() >= v.i) continue;
       const c = chao(x, z);
       if (!c || c.agua || !Number.isFinite(c.y) || c.campo < G.campo_min || c.neve > 0.3) continue;
       if (vivas < 0) vivas = this.quantas(GRAMA);
       if (vivas >= teto) return;
-      const cor = corDaEstacao(this.coresGrama, q.posicaoEstacao, r.next());
-      const tom = r.range(G.tom[0], G.tom[1]);
-      this.por(GRAMA, x, c.y + r.range(G.altura[0], G.altura[1]), z, c.y, G.sobe, Infinity, G.queda, G.tamanho, [cor[0] * tom, cor[1] * tom, cor[2] * tom]);
+      const y = c.y, lugar = q.lugar(x, z);
+      this.por({ tipo: GRAMA, x, y: y + r.range(G.altura[0], G.altura[1]), z, chao: y, sobe: G.sobe, teto: Infinity, desloca, umido: lugar.umidade }, G, [lugar.quente, r.next(), 0]);
       vivas++;
     }
   }
 
+  private deslocar(): number {
+    return this.rng.range(-S.espalha, S.espalha);
+  }
+
   private por(
-    tipo: number, x: number, y: number, z: number, chao: number, sobe: number, teto: number,
-    queda: readonly number[], tamanho: readonly number[], cor: readonly number[],
+    o: Pick<Solta, 'tipo' | 'x' | 'y' | 'z' | 'chao' | 'sobe' | 'teto' | 'desloca' | 'umido'>,
+    de: { queda: readonly number[]; tamanho: readonly number[] }, cor: readonly number[],
   ): void {
-    const r = this.rng;
+    const r = this.rng, faixa = (f: readonly number[]): number => r.range(f[0], f[1]);
     this.lista.push({
-      tipo, x, y, z, vx: 0, vy: 0, vz: 0, chao, chaoRumo: 0, leitura: r.range(0, S.reler_chao), sobe, teto,
-      queda: r.range(queda[0], queda[1]), giro: r.range(0, Math.PI * 2), ritmo: r.range(S.ritmo[0], S.ritmo[1]),
-      fase: r.range(0, Math.PI * 2), r: cor[0], g: cor[1], b: cor[2], tam: r.range(tamanho[0], tamanho[1]),
+      ...o, vx: 0, vy: 0, vz: 0, chaoRumo: 0, leitura: r.range(0, S.reler_chao),
+      queda: faixa(de.queda), giro: r.range(0, Math.PI * 2), ritmo: faixa(S.ritmo), fase: r.range(0, Math.PI * 2),
+      leva: faixa(S.leva), arrasto: faixa(S.arrasto), abre: r.range(-S.abre, S.abre),
+      r: cor[0], g: cor[1], b: cor[2], tam: faixa(de.tamanho),
       idade: 0, pousada: -1,
     });
   }
 
   /**
    * Para o desenho, coladas no começo: `pos` (relativa a `origem`), `cor`
-   * (rgb e alfa) e `forma` = [tamanho (m), giro (rad), tipo]. Devolve quantas.
+   * (rgb e alfa) e `forma` = [tamanho (m), giro (rad), `formaDaPeca`]. Devolve quantas.
    */
   preencher(origem: { x: number; y: number; z: number }, pos: Float32Array, cor: Float32Array, forma: Float32Array): number {
     this.lista.forEach((s, i) => {
@@ -501,7 +511,7 @@ export class SoltasNoVento {
       cor[i * 4 + 3] = (1 - longe) * smoothstep(0, 0.25, s.idade) * (s.pousada < 0 ? 1 : 1 - smoothstep(0.4, 1, s.pousada / S.repouso_s));
       forma[i * 3] = s.tam;
       forma[i * 3 + 1] = s.giro;
-      forma[i * 3 + 2] = s.tipo;
+      forma[i * 3 + 2] = formaDaPeca(s.tipo === GRAMA ? MODO_PECA.capim : MODO_PECA.folhaNoAr, s.umido);
     });
     return this.lista.length;
   }

@@ -16,9 +16,9 @@ const CARVALHO = folhagemDaMalha('Folhas_Carvalho_0');
 const copa = { x: 0, z: 0, raio: 3, topo: 6, chao: 0, porte: 1.2, folhagem: CARVALHO.indice };
 /** As soltas com uma copa lida em volta da origem. */
 function comCopa(): SoltasNoVento {
-  const s = new SoltasNoVento([[], [], [], []], [[], [], [], []], 1);
+  const s = new SoltasNoVento([[], [], [], []], 1);
   const calmo = { base: 0.3, bandas: new Float32Array(16), dirX: 1, dirZ: 0, sopro: new Float32Array(8) };
-  s.atualizar({ dt: 1 / 30, foco: { x: 0, y: 0, z: 0 }, vento: calmo, intensidade: 0, posicaoEstacao: 2, copas: [copa] }, () => null, () => 0);
+  s.atualizar({ dt: 1 / 30, foco: { x: 0, y: 0, z: 0 }, vento: calmo, intensidade: 0, posicaoEstacao: 2, copas: [copa], lugar: () => lugar() }, () => null, () => 0);
   return s;
 }
 
@@ -49,12 +49,12 @@ describe('B100 — o que o vento do pulo levanta tem a cor do lugar', () => {
   });
 
   it('o desenho copia da grama a cor da estação e leva a luz do chão', () => {
-    const vista = new ArVentoView(new THREE.Scene(), [], []);
+    const vista = new ArVentoView(new THREE.Scene(), []);
     const u = vista.pontos.material.uniforms, grama: Record<string, THREE.IUniform> = {};
     for (const n of Object.keys(u)) if (n.startsWith('uGrama') || n.startsWith('uChao')) grama[n] = { value: u[n].value instanceof THREE.Vector3 ? new THREE.Vector3(0.1, 0.2, 0.3) : 0.7 };
     // Só com peça no ar o desenho sobe os uniformes dos pontos.
     const chao = () => ({ agua: false, y: 0, terra: 0, rocha: 0, mata: 0, campo: 1, umidade: 0, neve: 0, copa: 0 });
-    for (let i = 0; i < 60; i++) vista.anel.atualizar({ dt: 1 / 60, sopro: [-1, 0, 1, 0, i / 60, 2.2, 5.5, 0], peca: () => ({ grama: true, modo: MODO_PECA.capim, cor: [0, 0.5, 0] }) }, chao, () => 0);
+    for (let i = 0; i < 60; i++) vista.anel.atualizar({ dt: 1 / 60, sopro: [-1, 0, 1, 0, i / 60, 2.2, 5.5, 0], peca: () => ({ modo: MODO_PECA.capim, umido: 0, cor: [0, 0.5, 0] }) }, chao, () => 0);
     vista.atualizar(new THREE.Vector3(), 400, 800, 1, new THREE.Color(1, 1, 1), { grama, luz: new THREE.Color(0.2, 0.3, 0.4) });
     expect((u.uGramaA.value as THREE.Vector3).toArray()).toEqual([0.1, 0.2, 0.3]);
     expect(u.uGramaMolhado.value).toBe(0.7);
@@ -63,16 +63,16 @@ describe('B100 — o que o vento do pulo levanta tem a cor do lugar', () => {
 
   it('a lâmina e a folha verde levam a mancha do lugar; o shader da grama as pinta', () => {
     const s = comCopa();
-    expect(s.pecaDoRolo(20, 0, 0.3, lugar({ quente: -1.4 }))).toEqual({ grama: true, modo: MODO_PECA.capim, umido: 0, cor: [-1.4, 0.3, 0] });
+    expect(s.pecaDoRolo(20, 0, 0.3, lugar({ quente: -1.4 }))).toEqual({ modo: MODO_PECA.capim, umido: 0, cor: [-1.4, 0.3, 0] });
     // Na primavera e no verão nenhuma folha caiu: a da copa sai da cor da grama.
-    expect(s.pecaDoRolo(0, 0, 0.3, lugar({ quente: 0.9 }))).toEqual({ grama: false, modo: MODO_PECA.folhaDoCapim, umido: 0, cor: [0.9, 0.3, 0] });
+    expect(s.pecaDoRolo(0, 0, 0.3, lugar({ quente: 0.9 }))).toEqual({ modo: MODO_PECA.folhaDoCapim, umido: 0, cor: [0.9, 0.3, 0] });
   });
 
   it('com a folha da espécie já no chão, a folha é a seca dela, entre as duas cores', () => {
     const s = comCopa(), caiu = quandoCai(CARVALHO, 0.5);
     for (const sorteio of [0.05, 0.3, 0.7, 0.95]) {
       const p = s.pecaDoRolo(0, 0, sorteio, lugar({ caiu, umidade: 0.6 }));
-      expect([p.grama, p.modo, p.umido]).toEqual([false, MODO_PECA.folhaSeca, 0.6]);
+      expect([p.modo, p.umido]).toEqual([MODO_PECA.folhaSeca, 0.6]);
       const tom = 0.72 + 0.5 * ((sorteio * 13) % 1), [a, b = a] = CARVALHO.seca;
       for (let k = 0; k < 3; k++) {
         expect(p.cor[k]).toBeGreaterThanOrEqual(Math.min(a[k], b[k]) * tom - 1e-6);
@@ -88,7 +88,7 @@ describe('B100 — o que o vento do pulo levanta tem a cor do lugar', () => {
     const anel = new AnelDoPulo();
     const chao = () => ({ agua: false, y: 0, terra: 0, rocha: 0, mata: 0, campo: 1, umidade: 0, neve: 0, copa: 0 });
     for (let i = 0; i < 60; i++) {
-      anel.atualizar({ dt: 1 / 60, sopro: [-1, 0, 1, 0, i / 60, 2.2, 5.5, 0], peca: () => ({ grama: false, modo: MODO_PECA.folhaSeca, umido: 0.5, cor: [0.1, 0.2, 0.3] }) }, chao, () => 0);
+      anel.atualizar({ dt: 1 / 60, sopro: [-1, 0, 1, 0, i / 60, 2.2, 5.5, 0], peca: () => ({ modo: MODO_PECA.folhaSeca, umido: 0.5, cor: [0.1, 0.2, 0.3] }) }, chao, () => 0);
     }
     const pos = new Float32Array(900), cor = new Float32Array(1200), forma = new Float32Array(900);
     const n = anel.preencherPecas({ x: 0, y: 0, z: 0 }, pos, cor, forma);
@@ -97,7 +97,7 @@ describe('B100 — o que o vento do pulo levanta tem a cor do lugar', () => {
   });
 
   it('o desenho pinta pela conta da grama e pela da folha do chão, na luz do chão', () => {
-    const m = new ArVentoView(new THREE.Scene(), [], []).pontos.material;
+    const m = new ArVentoView(new THREE.Scene(), []).pontos.material;
     for (const conta of ['corMediaDaGrama(cor.r', 'corFolhaNoChao(cor.rgb', 'uLuzChao']) expect(m.vertexShader).toContain(conta);
   });
 

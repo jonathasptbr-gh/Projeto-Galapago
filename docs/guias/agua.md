@@ -203,7 +203,8 @@ A lâmina fixa tem uma malha por chunk (`laminaDoCampo`, no Worker); a da grade,
   - O alfa guarda a altura do que reflete. A primeira leitura a estima e a onda entorta a segunda nessa medida: o pé do junco quase não balança. A força cai de 80% no pé para 40% na copa (`FORCA`, escolha do operador): inteira, o salgueiro vira mancha verde.
   - **Não refletem** grama, o que boia (nenúfar, vitória-régia), chão, pedra, paredão, a água das quedas nem inseto (`grupoDoEspelho`).
   - **Ritmo** (`espelho.cada`): girando, todo quadro; andando, um sim e um não; parado, um em quatro; um salto da câmera refaz já. Andando, o alvo de um quadro atrás cai no lugar certo.
-  - **Só entra o que pode cair em água à vista** (`JanelaDaAgua`), e a mesma planta de todos os chunks vai numa chamada (`Lote`). A conta dura até a câmera andar 2 u ou girar, e só se reenvia o que mudou.
+  - **Só entra o que pode cair em água à vista** (`JanelaDaAgua`), e a mesma planta de todos os chunks vai numa chamada (`Lote`), sem vértice repetido (`gemeaDeSombra`). O que cai fora do alvo sai.
+  - **A conta dura** até a câmera girar, andar 2 u para onde ia (`ANDAR`) ou 0,25 u para outro lado (`DESVIO`); parada, a janela é a do alvo. Só se reenvia o que mudou.
   - O animal do jogador ficaria um passo atrás no alvo: entra pelo passe dele, refeito em todo quadro.
   - Nada tapa o reflexo: o morro não esconde o que está atrás. Por isso a planta com a base mais de `PAREDAO` acima da água não se reflete nela: estaria no alto de um paredão.
   - Com o rio de cima e o poço na mesma tela, ela vai ao alvo com a altura da base no alfa (negativo), e cada água decide por ela. A água bem abaixo do nível de referência fica só com o céu.
