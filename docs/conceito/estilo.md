@@ -45,6 +45,8 @@ Valem para tudo o que nasce, do agente ou do operador. Se um falha, a peça não
 
 A [pintura](../guias/render.md#opção-de-imagem) já existe atrás do MODO; faltam os cortes. O Artístico é o modo econômico: ~250 mil triângulos e menos de 150 chamadas por quadro. Vem depois da fila do Natural, e nada aqui muda o Natural.
 
+**Meta** ([contrato](../../AGENTS.md#regras-do-produto)): 60 quadros no S20 FE; além da placa de vídeo, a CPU dele, hoje de 12 a 17 ms por quadro, precisa de folga.
+
 Referências do operador: [a pintura que ele quer](../estudos/artistico/referencia/pintura-referencia.jpg) e [a primeira versão no aparelho](../estudos/artistico/referencia/pintura-0.1.61-aparelho.jpg), que ele achou verde demais e sem contorno.
 
 Ganho em mil triângulos e em chamadas (ch), no campo / mata / rio, contado antes das últimas otimizações (recontar ao abrir o item). Total da conta: 385 / 438 / 610 mil e 192 / 235 / 276 ch; com C1 a C5: 244 / 283 / 404 mil e 129 / 150 / 186 ch.
