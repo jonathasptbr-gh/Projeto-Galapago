@@ -19,7 +19,11 @@ Semente 42. **HOJE** é o jogo publicado (0.1.837); **FINAL** é o ramo `claude/
 Os pontinhos coloridos da chuva de HOJE são borboletas de dia que sobraram do salto de hora da foto.
 
 ![chuva](chuva.jpg)
-### Neve, fogo e cachoeira, na versão final
+### Neve
+A primeira foto da neve na lua nova estava errada: o céu dela estava limpo. Aqui, as três luas nevando e as três com céu limpo. Nevando, a nuvem tapa quase toda a lua.
+
+![neve](neve.jpg)
+### Fogo e cachoeira, na versão final
 ![clima](clima.jpg)
 
 ### Anoitecer com a lua quase cheia (campo, dia 10)
