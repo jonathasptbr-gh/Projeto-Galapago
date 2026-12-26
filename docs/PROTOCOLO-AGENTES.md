@@ -141,7 +141,7 @@ Regra do operador: toda gerência cumpre a lista inteira ao abrir, venha ou não
 3. **Avaliação do ciclo** (consumo): ter sempre uma, e só uma, marcada nesta sessão (`list_triggers`, `send_later`), 3 minutos depois do reinício do limite de 5 h (`resetsAt`, no `get_session`).
    - Ao disparar: marcar a seguinte; se alguma sessão de trabalho ou publicação gastou no ciclo, abrir `📊 Avaliação do ciclo` (Opus, médio), com o pedido de executar o `briefing.md` do mesmo artefato, o id da gerência e as horas do ciclo.
    - Conferir que ela gravou o consumo no `dados.json`; adotar até 2 ajustes de método e anotá-los em `experimentos`. Contrato, metas e revisão seguem com o operador.
-4. **A cada sessão aberta:** `model` e `effort` escolhidos pela tarefa ([níveis](#executar-ou-delegar)) e escritos no `create_session`, sem exceção; conferir no `get_session` que valeram.
+4. **A cada sessão aberta:** `model` e `effort` escolhidos pela tarefa ([níveis](#executar-ou-delegar)) e escritos no `create_session`, sem exceção (a trava de `.claude/settings.json` recusa sem os dois); conferir no `get_session` que valeram.
 5. **Regra nova que o operador der à gerência** entra no protocolo no mesmo dia, com aviso a ele: não é proposta, e regra só na passagem se perde.
 
 ## Abrir uma sessão

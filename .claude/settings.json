@@ -3,5 +3,18 @@
     "allow": [
       "Bash(git push origin HEAD:main)"
     ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "mcp__.*__create_session",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/sessao_com_esforco.mjs\""
+          }
+        ]
+      }
+    ]
   }
 }
