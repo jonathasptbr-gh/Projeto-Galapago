@@ -4,10 +4,10 @@ Lista única do que fazer, só com o vivo; é a tela do operador. O método est�
 
 ## Agora
 
-- **Prioridade (operador, 24/12):** **só desempenho**, com exclusividade: a fila OT. Os biomas e a ambientação já satisfazem: ali, só ajuste pontual.
+- **Prioridade (operador, 24/12):** **só desempenho**, com exclusividade: a fila OT. Os biomas e a ambientação já satisfazem: ali, só ajuste pontual. **Sombra:** 32% de um desenho que a refaz no outono, 22% no alto; as copas, 8% no outono.
 - **Primeira linha de chegada (operador, 25/12), cumprida:** 60 de FPS potencial em todos os lugares do MAPA DE TESTES. Agora, a meta de folga, 90 e 75. **Objetivo final:** 60 reais o tempo todo, sem travada, e uns 100 de potencial em todos os lugares.
-- **Medido:** no MAPA, 60 reais nos 13 lugares, 1 quadro perdido (ravina). **Possível:** outono 81, quente 74, neve 84, mata e alto 86, vagalumes e pedras 87, lago e incêndio 88, margem 94, encosta e ravina 95, campo 99, urze 103; a CPU limita em 10 dos 13.
-- **Engasgos da corrida:** 6, o pior de 83 ms na troca de janela, sem causa provada (DS23); o medidor consertado espera a próxima rodada do MAPA no aparelho. **Sombra:** 32% de um desenho que a refaz no outono, 22% no alto; as copas, 8% no outono.
+- **Medido**, duas rodadas do MAPA (no carregador e fora dele, com economia de bateria): 60 reais nos 13 lugares; quadros perdidos, 1 e 3. **Engasgos da corrida:** 3 em cada, até 33 ms (antes 6, até 83); o de 83 não voltou, sem causa provada. Falta medir DS19 e DS23 no aparelho.
+- **Possível, 1ª/2ª:** outono 75 (incerta)/77, outono quente 75/74 (perto da meta de 75), alto 88/85, pedras 90/92, urze 102/103, encosta 96/91, vagalumes 93/91, margem 94/95, mata 92/89, neve 90/89, ravina 88/89, campo 102/102, lago 92/93, incêndio 94/94.
 - **Espelho de plantas, medido:** GPU 5 a 15% mais leve em 4 lugares, igual nas pedras, algo mais pesada no outono (1,51 a 1,56 cargas; eram 1,36 a 1,50); CPU ~0,5 ms a mais na água. **A observar:** CPU da `cena` (outono 3,2 a 3,5 ms; campo 2,9).
 - **Depois do desempenho:** nascentes da montanha (R47, por imagens, em etapas), escalada (ES1), B99 com LC5b, R46 e FC1. **E então, nesta ordem (operador):** barrancos com volume (RT8b), LC6, LC7, LC9 e LC12, LC17, LC13 a LC16, AC11b e AC9b.
 - **Varredura de prova**, uma vez, por volta de 2027-01-22, até US$ 50: as áreas que mais mudaram, revisadas por inteiro, com quem tente derrubar cada achado. Limpo: bem menos que 3 achados por mil linhas e nenhum tipo que o gate barra. Erro repetido: trocar a regra que falhou, não somar outra.
@@ -57,7 +57,7 @@ Na ordem, com o "sim" do operador; em paralelo, só lotes sem arquivos em comum.
 | SM1b | **Canto de pássaros** | canto de uma gravação contínua: o de hoje é uma montagem, com emendas secas e uma pausa |
 | ES1 | **Escalada** | três alturas fixas (anda, pula, agarra e puxa), traço que mostra o arco do pulo e o ponto em que não passa, fiel ao caminho, apoio igual ao topo desenhado ([núcleo](conceito/nucleo.md#escalada-decidido-pelo-operador)); antes do foco |
 | FC1 | **Modo foco** | parar o dedo no desenho acinzenta a tela e marca comida, água, abrigo, perigo e rastro nas cores das barras ([núcleo](conceito/nucleo.md#modo-foco-decidido-pelo-operador)) |
-| OT | **Fila de otimização** | um lote por linha do [Estacionamento](conceito/README.md#estacionamento), nesta ordem, com a montanha fixa no ar: água (DS7), sombra (DS19), troca de janela (DS23), abertura (DS21) |
+| OT | **Fila de otimização** | um lote por linha do [Estacionamento](conceito/README.md#estacionamento), nesta ordem, com a montanha fixa no ar: água (DS7), sombra ao andar na mata (DS42, em curso), abertura (DS21) |
 | AC11b | **Modo Artístico: cortes** | o modo econômico: pintura com formas, cores e materiais da cena mudados antes do passe; os cortes C1–C12 do [estilo](conceito/estilo.md#cortes-do-modo-artístico); toda mecânica de jogo visível (frutos em destaque). Depois da fila do Natural |
 | AC9b | **Instância em 2 `vec4`** | no lugar da matriz de instância; mexe em todo patch que lê a matriz |
 | LC6 | **Pântano como brejo de amieiros** | chão encharcado, poça escura, árvore de pé na água |

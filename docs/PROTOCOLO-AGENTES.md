@@ -55,6 +55,7 @@ O guardião (`tools/docs.mjs`) diz a regra, o arquivo e a linha do que falta. A 
 
 - Cada tentativa parte de uma hipótese e termina com evidência nova.
 - **Teto: 3 tentativas ou 20 minutos no mesmo erro.** Trocar de agente não zera o teto. No limite, parar e devolver comando, erro, hipóteses e a decisão necessária.
+- **Engasgo ou lentidão sem causa provada** ganha uma sessão só; depois dela, espera uma rodada nova do teste no aparelho (operador).
 - Falha externa (rede, runner) não pede mudança especulativa de código.
 
 ## Git
@@ -129,7 +130,8 @@ Lote que não cabe na sessão, ou sessão pesada ([sessão limpa](#papéis)): co
 O que cada papel faz e quem abre sessões está no [contrato](../AGENTS.md#como-trabalhamos); aqui, o detalhe.
 
 - **Gerência:** transforma itens em lotes, abre as sessões, recolhe os relatórios e arquiva. Junta o que chegou na rodada num só commit de roadmap. Mudança no contrato ou no protocolo chega ao operador como proposta, não como commit.
-- **Sessão limpa** (operador, sem perguntar): reler conversa longa é o maior gasto. A gerência troca de sessão quando fecha um ciclo (tema publicado, série de decisões, análise grande) ou perto de metade do contexto.
+- **Sessão limpa** (operador, sem perguntar): reler conversa longa é o maior gasto. A gerência troca de sessão quando fecha um ciclo (tema publicado, série de decisões, análise grande).
+  - **Metade do contexto** (operador; só a gerência): na primeira vez, compacta num momento calmo (pede ao operador `/compact`); na segunda, troca de sessão.
   - **De trabalho:** trocar só entre etapas, com o sha entregue; no meio de uma, só aos 40 pontos (`cost_usd` do `get_session`) ou no [teto](#reparar). Ela se mede a cada commit, para nele e entrega a passagem; só segue se faltar apenas gate e entrega.
   - **De publicação:** sessão nova a cada ciclo de 5 h em que publicou, ou depois de 4 publicações.
   - **Dividir antes de abrir:** item que não cabe nisso (cenário, mundo, água) vira etapas escritas pela gerência, cada uma com aceite próprio, ramo que possa ser publicado sozinho e sessão nova.
