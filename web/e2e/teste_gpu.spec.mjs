@@ -204,6 +204,8 @@ for (let parte = 0; parte < PARTES; parte++) test(`TESTE DE GPU: o sexto ${parte
   expect(todas).toEqual(expect.arrayContaining(['sombra', 'grama', 'copas', 'agua', 'agua-reflexo-ceu', 'ceu', 'lobo', 'quadro-vazio', 'passe-final', 'sombra-andando', 'dpr-1', 'dpr-1.5']));
   expect(todas).not.toContain('agua-caustica-nova');
   expect(todas).not.toContain('agua-sem-pocas');
+  // As do TESTE DA ÁGUA são só dele.
+  for (const id of ['agua-enxuta', 'agua-lastro', 'copa-sem-furo']) expect(todas).not.toContain(id);
   // Cada etapa em 2 blocos (referência, etapa), mais a referência longa.
   expect(total).toBe(2 * etapas.length + 1);
   const visto = new Set();

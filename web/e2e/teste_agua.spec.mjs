@@ -57,17 +57,19 @@ test('TESTE DA ÁGUA: um toque no botão mede as etapas nos três lugares e volt
     await page.evaluate(() => { document.getElementById('mapaTestesTela')?.remove(); document.getElementById('testeAgua').click(); });
     await page.waitForURL(/ensaio=1/, { timeout: 120_000 });
     await esperarJogo();
-    await page.evaluate(() => {
+    const lsDoEnsaio = await page.evaluate(() => {
       const olhar = () => {
         if (window.__GALAPAGO__.mapaTestes().ctx.testeGpu.teste.itemAtual?.etapa?.id === 'agua-enxuta') document.getElementById('mapaTestesCancelar').click();
         else requestAnimationFrame(olhar);
       };
       olhar();
+      return window.__ls0;
     });
     await page.waitForURL((u) => !u.searchParams.has('ensaio'), { timeout: 300_000 });
     await esperarJogo();
     const c = await page.evaluate(() => ({ r: window.__GALAPAGO__.mapaTestesResultado().mapa_testes, ls: window.__ls0 }));
-    expect(c.ls).toEqual(ensaio.ls);
+    // Nada gravado neste ensaio (o dono do save muda a cada jogo aberto, então a foto é a dele).
+    expect(c.ls).toEqual(lsDoEnsaio);
     expect([c.r.estado, c.r.motivo, c.r.gpu.map((g) => [g.estacao, g.estado])]).toEqual(['interrompido', 'cancelado', [['lago', 'interrompido']]]);
     await expect(tela).toContainText('sem resposta: o lago, que decide, não foi medido');
   });

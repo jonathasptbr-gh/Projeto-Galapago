@@ -1,16 +1,18 @@
 /** DS46 — o TESTE DA ÁGUA, DO CHÃO E DAS COPAS: os programas menores, a chave deles e a leitura do resultado. */
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
 import { aguaEnxuta, chaveDaAgua, comLastro } from '../src/agua_enxuta';
+import { espelho } from '../src/agua_espelho';
 import { luzAgua, materialAguaRasa } from '../src/agua_relevo_view';
 import { leituraDoTesteDaAgua, type GpuDoLugar } from '../src/leitura_teste_agua';
 import type { ResultadoMapa } from '../src/mapa_testes_view';
 import { aplicarOclusao, criarOclusao } from '../src/oclusao_view';
 import { PERFIS } from '../src/qualidade';
 import { linhasDoResultado } from '../src/resultado_mapa_testes';
+import { GUARDAR_BLOCOS } from '../src/sombra_juntas';
 import type { EtapaMedida } from '../src/sim/mapa_testes';
 import { etapasDoTesteDaAgua, semFuro } from '../src/etapas_teste_agua';
-import { comOutroPrograma, etapasDoJogo, recusados, type ContextoTesteGpu } from '../src/teste_gpu_jogo';
+import { comOutroPrograma, etapasDoJogo, recusados, TesteGpuJogo, type ContextoTesteGpu } from '../src/teste_gpu_jogo';
 import { compilar, contar } from './apoio/shader';
 
 const guardados = Object.fromEntries(['uAguaObstN', 'uAguaEpicentrosN', 'uAguaChuva'].map((n) => [n, (luzAgua as unknown as Record<string, { value: number }>)[n].value]));
@@ -110,6 +112,32 @@ it('o programa que o aparelho recusou diz de que etapa é, só se este teste o u
   // O do outro lugar segue vivo e recusado, e não é o deste.
   expect(com(p(chaves[0].replace('dia', 'noite'), false), p(chaves[0], true))).toEqual({ programas_quebrados: ['M'] });
   expect(com(p(chaves[0], true))).toEqual({});
+
+  // Começar outro lugar esquece as marcas do anterior; e o TESTE DE GPU avulso não pede as etapas daqui.
+  const ouvinte = { addEventListener: () => {}, innerWidth: 360, innerHeight: 640 };
+  vi.stubGlobal('window', ouvinte);
+  vi.stubGlobal('document', { getElementById: () => null, addEventListener: () => {} });
+  const cena = new THREE.Scene();
+  malha(cena, 'lago_rio', materialAguaRasa(undefined, { fixa: true }));
+  const teste = new TesteGpuJogo({
+    pipeline: { renderer: { domElement: ouvinte, shadowMap: {}, info: {} }, dpr: 1, uniforms: { uBrumaForca: { value: 0 } } }, cena, perfil: () => PERFIS.alta,
+    sol: () => null, lobo: () => null, camera: () => new THREE.OrthographicCamera(),
+  } as unknown as ContextoTesteGpu);
+  const pedidas: string[][] = [];
+  vi.spyOn(teste.teste, 'iniciar').mockImplementation((etapas) => { pedidas.push(etapas.map((e) => e.id)); });
+  const cada = espelho.cada, girando = espelho.comoGirando, guardar = GUARDAR_BLOCOS.value;
+  try {
+    teste.iniciar();
+    expect(com(p(chaves[0], false))).toEqual({ programas_quebrados: ['M'] });
+    teste.iniciar({}, ['agua-enxuta', 'agua']);
+  } finally {
+    Object.assign(espelho, { cada, comoGirando: girando });
+    GUARDAR_BLOCOS.value = guardar;
+    vi.unstubAllGlobals();
+  }
+  expect(pedidas[0]).toContain('agua');
+  expect(pedidas[0]).not.toContain('agua-enxuta');
+  expect(pedidas[1]).toEqual(['agua-enxuta', 'agua']);
 });
 
 describe('a leitura', () => {
@@ -142,7 +170,12 @@ describe('a leitura', () => {
   it('com o relógio baixo os ms são maiores: só rende o que passa da régua no pleno', () => {
     expect(resposta(agua('lago', 0, 7, 0, { relogio: [1, 0.6], relogio_cheio: false }))[0]).toContain('Repetir');
     expect(resposta(agua('lago', 0, 7, 0, { relogio: [0.6, 1] }))[0]).toContain('Repetir');
-    expect(resposta(agua('lago', 0, 7, 0, { relogio: [null, 0.8] }))[0]).toContain('rende neste celular');
+    expect(resposta(agua('lago', 0, 7, 0, { relogio: [1, 0.8] }))[0]).toContain('rende neste celular');
+    // Parado no meio, falta o do fim: a GPU pode ter baixado.
+    const semFim = ler(agua('lago', 0, 7, 0, { relogio: [1, null] }));
+    expect(semFim[0].linhas[0]).toContain('Repetir');
+    expect(semFim.find((x) => x.titulo === 'AVISOS')!.linhas.join()).toContain('faltou o relógio da GPU em LAGO');
+    expect(resposta(agua('lago', 0, 1, 0, { relogio: [1, null] }))[0]).toContain('não rende neste celular');
     // O ganho anunciado é o do pleno: 12 × 0,75 × 2/3.
     expect(resposta(mata(12, 1, 0.75))[1]).toContain('uns 6 ms');
   });
@@ -153,6 +186,20 @@ describe('a leitura', () => {
     expect(resposta(curto(0, 0.1))[0]).toContain('não rende neste celular');
     expect(resposta(curto(0, 0.1, 2))[0]).toContain('Repetir');
     expect(resposta(curto(0, 6))[0]).toContain('rende neste celular');
+    // Faixa toda acima de zero, mas menor que um décimo do quadro.
+    expect(resposta(curto(0, 0.7, 0.1))[0]).toContain('não rende neste celular');
+    const lugar = (id: string, poupa: number, folga: number, quadro: number, mais: Partial<GpuDoLugar> = {}): GpuDoLugar =>
+      ({ ...agua(id, 0, 0, 0, mais), resultado: { etapas: [e('agua-contato', 0, 0, 32, quadro), e('agua-enxuta', poupa, folga, 32, quadro), e('agua-lastro', 0, 0, 32, quadro)] } });
+    // O quadro que só o relógio baixo alonga continua curto.
+    expect(resposta(lugar('lago', 2.8, 0.3, 26, { relogio: [0.5, 1] }))[0]).toContain('a régua do S20 FE não decide aqui');
+    // Os dois poupam, um de cada lado da régua: não é discórdia. E de cada lado do décimo, com as faixas se cruzando, também não.
+    expect(resposta(lugar('lago', 5.2, 0.3, 15), lugar('vagalumes', 4.8, 0.3, 18))[0]).toMatch(/rende neste celular.*também poupa/);
+    expect(resposta(lugar('lago', 4.5, 0.3, 15), lugar('vagalumes', 5.5, 0.3, 18))[0]).toMatch(/não decide aqui.*também poupa/);
+    expect(resposta(lugar('lago', 2.8, 0.3, 24), lugar('vagalumes', 2.8, 0.3, 26))[0]).toMatch(/não decide aqui.*não confirmam nem negam/);
+    expect(resposta(lugar('lago', 4.5, 0.3, 15), lugar('vagalumes', 0, 0.3, 18))[0]).toContain('discordam');
+    // O lastro se lê em ms: num quadro curto não dá pista da causa.
+    expect(ler(lugar('lago', 8, 0.3, 15))[0].linhas).toHaveLength(3);
+    expect(ler(lugar('lago', 8, 0.3, 50))[0].linhas).toHaveLength(4);
   });
 
   it('o lastro só sugere a causa', () => {
@@ -182,7 +229,7 @@ describe('a leitura', () => {
     expect(ler(agua('lago', 2, 12, 2, { etapas_quebradas: ['agua-lastro'] }))[0].linhas.join()).toMatch(/rende neste celular.*sem pista da causa/s);
     expect(ler()).toHaveLength(3);
     // Parou no começo da seguinte: a anterior está inteira e vale.
-    expect(resposta(agua('lago', 2, 12, 2, { estado: 'interrompido', motivo: 'erro', resultado: { etapas: [e('agua-contato', 2), e('agua-enxuta', 12)] } }))[0]).toContain('rende neste celular');
+    expect(resposta(agua('lago', 2, 12, 2, { estado: 'interrompido', motivo: 'erro', relogio: [1, null], resultado: { etapas: [e('agua-contato', 2), e('agua-enxuta', 3)] } }))[0]).toContain('não rende neste celular');
   });
 
   it('a tela do resultado usa a leitura, com o nome de cada lugar', () => {

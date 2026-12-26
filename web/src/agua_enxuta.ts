@@ -1,6 +1,6 @@
 /**
  * O programa da água só com o que está ligado no lugar (`aguaEnxuta`), e o mesmo programa engordado com conta que
- * nunca roda (`comLastro`): as etapas `agua-enxuta` e `agua-lastro` do TESTE DE GPU (`teste_gpu_jogo.ts`), que dizem
+ * nunca roda (`comLastro`): as etapas `agua-enxuta` e `agua-lastro` (`etapas_teste_agua.ts`), que dizem
  * se enxugar rende e se é pelo tamanho. Só mexe no texto do shader. As duas pedem os pontos de contato zerados, e a
  * imagem é a da água inteira sem eles: `bench/agua_enxuta.mjs` confere, pixel a pixel.
  */
