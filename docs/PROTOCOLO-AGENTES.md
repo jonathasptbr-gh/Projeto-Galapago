@@ -144,6 +144,31 @@ Regra do operador: toda gerência cumpre a lista inteira ao abrir, venha ou não
 4. **A cada sessão aberta:** `model` e `effort` escolhidos pela tarefa ([níveis](#executar-ou-delegar)) e escritos no `create_session`, sem exceção (a trava de `.claude/settings.json` recusa sem os dois); conferir no `get_session` que valeram.
 5. **Regra nova que o operador der à gerência** entra no protocolo no mesmo dia, com aviso a ele: não é proposta, e regra só na passagem se perde.
 
+## Sessão avulsa
+
+O operador abre uma sessão, conta um problema com as palavras dele, e ela resolve sozinha: do pedido ao site, sem gerência e sem outra sessão. É avulsa toda sessão que ele abriu e que não recebeu um papel nem o prompt de [§Abrir uma sessão](#abrir-uma-sessão). Onde outra seção disser diferente, para ela vale esta.
+
+**O pedido direto já é a aprovação.** Passa à frente da fila e da prioridade do roadmap, sem linha, conceito nem prompt preenchido.
+Só sistema novo de jogo ou cenário novo ou redesenhado pede antes conceito ou imagem; mudar o valor do que existe (mais chuva, outra cor) não pede. Pergunta sem pedido de mudança se responde, sem mexer no código.
+
+1. **Situar-se:** `git fetch origin main` e `tools/estado.sh --ci` (site, CI, trava). Na nuvem, `list_sessions` e os ramos `claude/*` recentes dizem se alguém mexe nos mesmos arquivos ou publica agora.
+   - Lote vivo nos mesmos arquivos: avisar o operador numa linha e seguir; esperar só se for o mesmo trecho.
+2. **Entender:** procurar o assunto no [roadmap](ROADMAP.md), no [Estacionamento](conceito/README.md#estacionamento) e no mapa do [contrato](../AGENTS.md#mapa-documental); ler o guia do sistema e o código que ele aponta. Do protocolo: de §Verificar a §Relatar.
+   - Dizer em duas linhas o que entendeu e o que vai fazer, e seguir. Falta um dado (celular, lugar)? Perguntar numa linha e adiantar o resto. Parar só em decisão de design, gasto ou escopo.
+3. **Medir o tamanho:** cabe numa sessão, faz inteiro. Não cabe: fazer a primeira etapa que se publica sozinha e pôr o resto no roadmap. Vários pedidos: um de cada vez, um merge por assunto.
+4. **Achar a causa antes de corrigir:** reproduzir em teste, medida ou registro ([§Revisar](#revisar), Bug). Sem causa provada, não publica palpite: diz o que tentou e qual teste no aparelho decide. O pedido direto reabre o engasgo que já teve a sua sessão ([§Reparar](#reparar)).
+5. **Fazer** num ramo `claude/<assunto>` que nasce de `origin/main`: código, teste que falha sem o conserto, guia e roadmap no mesmo commit. Empurrar o ramo a cada commit, porque o contêiner some.
+6. **Provar:** `tools/testes.sh enxuto`, `quebra.mjs`, o e2e do que mudou e a [revisão](#revisar) por um agente de dentro da sessão (ferramenta Agent), que não é outra sessão. Só dispensa o que §Revisar dispensa; estar sozinha não é motivo.
+7. **Publicar ela mesma** ([§Publicar](#publicar)) e ficar até o fim: o site servindo o sha e o completo verde. Vermelho seu: conserta ou reverte.
+   - Depois do `pull --rebase`, vai direto ao `main`; o ramo não se empurra de novo (pediria forçar). Conflito de código ela resolve, repetindo gate e revisão; ao operador só leva escolha de design.
+   - Sessão `🚀 Publicação` só leva o lote se estiver **trabalhando agora** (`status_bucket` `working`) ou com push cujo CI corre: manda o sha por `send_message` e acompanha até ir ao ar. Parada não conta.
+   - Trava fechada por outro lote: se um completo mais novo corre, esperar por ele. Senão, a dona é a do rodapé `Claude-Session` do commit; sem resposta nem commit dela em 30 minutos, a avulsa conserta ou reverte (`--conserto`), num commit à parte, e avisa o operador.
+8. **Relatar no chat**, ao operador ([§Relatar](#relatar)): não há `@parent`. Em bug, uma linha diz o que só o aparelho confirma. Com gerência viva, mandar a ela uma linha com o que publicou, sem esperar resposta.
+
+- **Modelo e esforço** são os que o operador escolheu ao abrir; se o trabalho pede mais ([níveis](#executar-ou-delegar)), ela avisa numa linha e segue.
+- **Passar adiante** é exceção: só no [teto](#reparar) ou aos 40 pontos com muito por fazer. Aí o ramo fica empurrado, e o prompt da próxima vai no chat, pronto para copiar.
+- **Acabou** quando está no ar, provado, documentado e relatado. "Pronto no ramo" não é entrega, salvo se ele pediu para não publicar.
+
 ## Abrir uma sessão
 
 Para quem abre (gerência ou operador). Na nuvem, `create_session` (mesmo ambiente e repositório, com [`model` e `effort`](#executar-ou-delegar)) com o prompt abaixo; sem a ferramenta, o prompt vai na resposta, num bloco de código para copiar.

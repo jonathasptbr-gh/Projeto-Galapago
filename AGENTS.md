@@ -17,6 +17,7 @@ Cada uma só muda com o operador (regra do operador).
 - **Tudo é procedural:** o mapa nasce por chunks conforme o jogador explora; item de mundo é regra que se repete com variação, e o teste prova a regra em várias sementes, não numa coordenada.
 - **Qualidade:** otimizar busca a mesma qualidade visual, não o mesmo pixel. Não reduzir a densidade da grama. O mapa de sombra fica no 4096 (3072 e 2048 recusados); a sombra a cada 2 quadros parado foi retirada.
 - **Desempenho:** resolução travada em 720p no lado curto, em todo aparelho (não baixa nem no S20 FE); pré-passe da grama é padrão. A meta de ~250 mil triângulos e menos de 150 chamadas por quadro é do modo Artístico; o Natural não tem teto de triângulos.
+- **Exceção dos 720p, só a água:** desenhada em 2/3 ou 1/3, pela opção em ⚙, com a borda no pixel cheio.
 - **Quadros por segundo, estáveis:** S24 Ultra, 60 no Natural e 60 com folga no Artístico; S20 FE, 30 no Natural e 60 no Artístico. O S24 não perde imagem por causa do S20 FE.
 - **Meta de folga:** no S24 Ultra, já quente, FPS potencial (o pior entre CPU e GPU) de 90 ou mais no jogo comum e de 75 ou mais nos piores lugares do teste. Entrega que estoura a meta não sai sem otimizar, sem perder qualidade visual.
 - **Sem retrocompatibilidade até a primeira versão oficial:** save, mundo, edição e cratera podem se perder a cada atualização. Nada de migração nem código para save antigo; o velho é descartado e não trava o jogo. Quem muda o mundo sobe a `VERSAO_GERADOR` no próprio lote, sem esperar outro.
@@ -31,11 +32,13 @@ Cada uma só muda com o operador (regra do operador).
 - **Imagem antes de construir:** cenário novo ou redesenhado começa por uma imagem do resultado num lugar só, tirada do jogo ou de ensaio; o operador aprova, e só então o lote se espalha.
 - **Camadas** esqueleto → músculo → pele: detalhe que aparece no meio vai para o Estacionamento do roadmap com uma linha, e o trabalho segue.
 - **Uma sessão = um lote:** entrega o ramo verde e revisado, relata e para. Com sessão de publicação aberta, quem publica é ela; sem ela, a própria sessão.
+- **Sessão avulsa:** a que o operador abre sem papel nem prompt preenchido. O pedido dele é a aprovação, e ela resolve sem gerência nem outra sessão.
 - **Papéis** ([detalhe](docs/PROTOCOLO-AGENTES.md#papéis)):
 
 | papel | faz | lê ao abrir |
 |---|---|---|
 | trabalho | executa um lote, passa-o pela [revisão](docs/PROTOCOLO-AGENTES.md#revisar), entrega o ramo (ou publica, sem sessão de publicação) e relata | este contrato, §Começar, §Verificar, §Documentar, §Revisar e §Publicar do protocolo, a linha do item, o guia do sistema |
+| avulsa | aberta direto pelo operador: resolve o pedido sozinha, do problema ao site ([passos](docs/PROTOCOLO-AGENTES.md#sessão-avulsa)) | este contrato e §Sessão avulsa, que diz o resto |
 | gerência | mantém §Agora e §Bugs do roadmap e abre sessões; não escreve código | roadmap, §Executar ou delegar, §Publicar, §Relatar, §Papéis e §Abrir uma sessão |
 | direção | mantém foco, camadas, Estacionamento e conceito; não escreve código | conceito e roadmap |
 
@@ -53,7 +56,7 @@ Cada uma só muda com o operador (regra do operador).
 - **Preservação:** limpeza e refatoração não reduzem funções, mecânicas, assets nem qualidade visual sem decisão do operador.
 - **Procurar antes de escrever**, pela constante e pela forma, não só pelo nome. Se já existe e é privado, exportar; quem extrai migra os usos.
 - **Git:** `git add <caminhos>` explícitos, nunca `-A`, `.` ou `commit -a`; commits seriais; não usar `checkout`, `reset`, `stash`, `clean` ou `restore` para apagar ou desfazer trabalho.
-- Teste lógico, typecheck e build não provam imagem nem FPS: diga à gerência o que ficou sem verificar.
+- Teste lógico, typecheck e build não provam imagem nem FPS: diga a quem recebe o relatório o que ficou sem verificar.
 
 ## Documentação
 
@@ -71,7 +74,7 @@ Não há histórico, diário, relatório nem fila de resíduos: o git guarda. Bu
 
 #### Método, máquina e roadmap
 
-- [Protocolo](docs/PROTOCOLO-AGENTES.md) (≤170), [ambiente](docs/AMBIENTE.md) (≤60), [roadmap](docs/ROADMAP.md) (≤130).
+- [Protocolo](docs/PROTOCOLO-AGENTES.md) (≤205), [ambiente](docs/AMBIENTE.md) (≤60), [roadmap](docs/ROADMAP.md) (≤130).
 
 #### Guias
 
