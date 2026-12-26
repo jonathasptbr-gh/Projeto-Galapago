@@ -67,7 +67,7 @@ async function rodar(a: Aparelho, travas: number[] = [], aCadaQuadro: (m: MapaTe
     pronto: () => true, janelaPronta: () => true, programasProntos: () => true, posicao: () => onde,
     porEm: (x: number, z: number) => { onde = { x, z }; }, momento: () => {}, manter: () => {}, cenaAgora: () => ({}), montagem: () => ({ faltam_chunks: 2, preparo: 'dados' }),
     custo: () => ({ chamadas: 999, triangulos: 1e6 }), trabalho: () => ({ trabalho_ms: trabalho, maior: 'vida', maior_ms: trabalho }), fases: () => ({ vida: trabalho }), renderMs: () => 1,
-    cpu: { quadro: () => false, zerar: () => {}, parar: () => { marcando = false; }, ligarEtapas: () => { marcando = true; }, guardarQuadro: () => {}, comecar: () => {}, resultado: () => null },
+    cpu: { quadro: () => false, zerar: () => {}, parar: () => { marcando = false; }, ligarEtapas: () => { marcando = true; }, guardarQuadro: () => {}, etapasDoDesenho: () => ({}), comecar: () => {}, resultado: () => null },
     cargaCpu: { preparar: () => { preparos.push(mapa!.passoAtual); }, amostra: () => { usos.push({ metodo: 'cpu', i: mapa!.passoAtual, passo: mapa!.roteiro[mapa!.passoAtual].tipo, medindo: dentro().fase?.fase === 'medir', amostrando: dentro().amostras !== null, marcando }); return 2.004; } },
     sombraInteira: () => {}, sombra: () => ({ passes: 0, refeitas: 0 }), amostrarGpu: (liga: boolean) => { amostra.ligada = liga; return amostra; },
     testeGpu: { carga, ativo: false, exigirPainel: true, iniciar: () => { inicioDoTeste.push(a.relogio); }, paraRegistro: () => ({}), interromper: () => {} },
@@ -260,6 +260,7 @@ describe('DS29: o que a tela diz', () => {
 
 describe('DS36: a corrida diz o que cada engasgo fez', () => {
   const so: ConfigMapaTestes = { ...real, corrida: { ...real.corrida, max_quadros: 40 }, versoes: { ...real.versoes, completo: { ...real.versoes.completo, estacoes: ['outono'], corrida: true, gpu: [] } } };
+  const vao = { ms: 40.123, de: 'uniform3fv', ate: 'drawElements' };
   /** A corrida com uma troca de janela no quadro `troca` e um intervalo longo antes do quadro `longo`; `cancela`: o quadro em que o mapa para. */
   async function correr(troca: number, longo: number, cancela = Infinity) {
     const a = new Aparelho();
@@ -273,7 +274,9 @@ describe('DS36: a corrida diz o que cada engasgo fez', () => {
       ctx: {
         correr: () => { k = 0; }, pular: () => {}, janela: () => (k >= troca ? '1,0' : '0,0'), posicao: () => ({ x: 0, z: 0 }),
         envios: () => (detalhados++, { programas: k, envios: 7, kb: 3, buffers: 2, texturas: 1 }),
-        vigiarGl: () => { vigias++; return { quadro: () => { zeros++; return { ms: k, longas: [{ nome: 'texImage2D', ms: 9 }] }; }, soltar: () => { soltas++; } }; },
+        vigiarGl: () => { vigias++; return { quadro: () => { zeros++; return { ms: k, longas: [{ nome: 'texImage2D', ms: 9 }], vao }; }, soltar: () => { soltas++; } }; },
+        // O aviso da coleta grande chega só no fim do quadro seguinte ao longo.
+        coletas: () => ({ todas: k > longo ? 1 : 0, grandes: k > longo ? 1 : 0 }),
         cargaCpu: { preparar: () => {}, amostra: () => { cargas.push({ soltas, k }); return 2; } },
       } as unknown as Partial<ContextoMapa>,
     });
@@ -283,7 +286,7 @@ describe('DS36: a corrida diz o que cada engasgo fez', () => {
   it('o detalhe é o do quadro do engasgo, com os ms desde a troca, e a carga fica fora da corrida', async () => {
     const { c, vigias, soltas, zeros, cargas, detalhados } = await correr(10, 14);
     expect(c.engasgos).toBe(1);
-    expect(c.quadros[0]).toMatchObject({ troca: 0, programas: 14, gl_ms: 14, envios: 7, kb: 3, buffers: 2, texturas: 1, faltam_chunks: 2, longas: [{ nome: 'texImage2D', ms: 9 }] });
+    expect(c.quadros[0]).toMatchObject({ troca: 0, programas: 14, gl_ms: 14, envios: 7, kb: 3, buffers: 2, texturas: 1, faltam_chunks: 2, longas: [{ nome: 'texImage2D', ms: 9 }], vao: { ...vao, ms: 40.1 }, desenho: {}, coletas: { todas: 1, grandes: 1 } });
     expect(c.quadros[0].desde_troca_ms).toBeGreaterThan(60);
     expect(c.quadros[0].desde_troca_ms).toBeLessThan(60 + 5 * 2 * TELA);
     expect([vigias, soltas, zeros]).toEqual([1, 1, 40]);
