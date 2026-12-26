@@ -28,7 +28,7 @@ Valem para tudo o que nasce, do agente ou do operador. Se um falha, a peça não
 | 4 | **Zonas, não sorteio por igual** | a tela tem cheio, vazio e borda | moitas em touceiras, urze em manchas | pontilhado uniforme |
 | 5 | **Cheio de perto, legível de longe** | chão coberto; três massas de valor na tela | gramado cheio com copa clara e sombra funda | chão nu ou tudo no mesmo verde |
 | 6 | **Reage a ela, e volta** | cada elemento novo tem ao menos uma reação | capim que abre, pedra empurrada, bicho que foge | cenário de papelão |
-| 7 | **Efeito discreto** | sem o efeito, sente-se falta; com ele, não se repara | vento como vapor, tronco submerso sem espuma | vento ilustrativo, som que ensurdece, câmera que sacode |
+| 7 | **Efeito discreto** | sem o efeito, sente-se falta; com ele, não se repara | vento como névoa, tronco submerso sem espuma | vento ilustrativo, som que ensurdece, câmera que sacode |
 | 8 | **Uma família, muitos indivíduos** | mesma espécie, tamanhos coerentes, forma e idade variam | muda a anciã na mesma mata | cópias iguais ou versões de tamanhos sem relação |
 | 9 | **O tempo passa por tudo** | conferir quatro estações, noite, chuva, neve e fogo | queda e cor por espécie | planta que só funciona na primavera |
 | 10 | **A criatura e a consequência se leem** | achar a criatura em 1 segundo; o lugar dá comida, abrigo ou perigo | junco esconde, tronco vira ponte | beleza que esconde o jogo |
