@@ -116,7 +116,7 @@ export class RitmoDeQuadros {
   private medirTela(): void {
     if (this.n < BASTAM) return;
     const i = TELAS_MS.findIndex((ms) => this.cabe(ms, VISTOS)), vizinha = TELAS_MS[i + 1];
-    let parece = i < 0 ? null : TELAS_MS[i];
+    let parece = TELAS_MS[i] ?? null;
     // 160 e 165 Hz, e 175 e 180, cabem quase nos mesmos intervalos: fica a mais próxima deles.
     if (parece !== null && vizinha > 0.95 * parece && this.desvio(vizinha, VISTOS) < this.desvio(parece, VISTOS)) parece = vizinha;
     if (parece !== this.parecia) this.desde = this.n;
