@@ -5,7 +5,6 @@ Tudo fica em ⚙ › **MEDIÇÃO E TESTES** e ⚙ › **TELEPORTE**. O que o qua
 **Regra do operador:** o que ele precisa testar ganha um botão no mesmo commit, nunca só um parâmetro na URL. Lugar ou momento vai no TELEPORTE. A mudança entra fixa, sem liga/desliga para comparar; o que ele não gostar se reverte.
 
 ## Painel de debug
-
 Arquivos: `medidor_trabalho.ts`, `metrica_quadros.ts`, `metrica_streaming.ts`, `medidor_perf.ts`, `cronometro_gpu.ts`
 
 - **PAINEL DEBUG** (ou `?debug=1`) mostra FPS, tempos de quadro, chamadas, triângulos, streaming, sombra e as fases mais caras. A métrica usa o intervalo real entre quadros, não o `dt` limitado da simulação.
@@ -16,7 +15,6 @@ Arquivos: `medidor_trabalho.ts`, `metrica_quadros.ts`, `metrica_streaming.ts`, `
 - `metrica_streaming.ts` prende a cada troca de janela os quadros do preparo e os `QUADROS_POS_TROCA` seguintes, com quantos passaram de `LIMIAR_ENGASGO_MS`.
 
 ## Registro detalhado
-
 Arquivos: `registro_desempenho.ts`, `contador_gl.ts`
 
 Sempre ligado, em memória reservada de antemão: não aloca por quadro. **GRAVAR DADOS** baixa o JSON e **COPIAR REGISTRO** o põe na área de transferência.
@@ -30,10 +28,8 @@ Sempre ligado, em memória reservada de antemão: não aloca por quadro. **GRAVA
 - Também traz as opções de TESTES DA VERSÃO em uso (`configuracao`), histograma, trocas de janela, estado da sombra, `capacidades` do aparelho (nada pede permissão), a versão e os últimos `teste_gpu` e `mapa_testes`.
 
 ### Armadilhas do registro
-
 - **O heap não mostra coleta no celular:** sem isolamento cross-origin, que o GitHub Pages não dá, o Chrome devolve faixas em cache por minutos. Quando `dispositivo.heap` diz `quantizado`, o número da série é só ordem de grandeza.
-- **A coleta grande** vem de `gc_grande`, contada pelos canários (`ligarCanario`); o aviso chega um quadro depois.
-- Ler o heap cria um objeto: por isso só se lê de tempos em tempos e no quadro lento.
+- **A coleta grande** vem de `gc_grande`, contada pelos canários (`ligarCanario`); o aviso chega um quadro depois. Ler o heap cria um objeto: por isso só se lê de tempos em tempos e no quadro lento.
 
 ## Teste de GPU
 Arquivos: `teste_gpu.ts`, `teste_gpu_jogo.ts`, `flora_sombra_medicao.ts`
@@ -54,7 +50,6 @@ A lista de etapas é `etapasDoJogo` ([`teste_gpu_jogo.ts`](../../web/src/teste_g
 - As `chao-sem-*` cortam o texto do shader pronto (`PARTES_DO_CHAO`; `ds17_etapas.test.ts` reprova o corte que sumiu dele). O programa que a etapa muda compila no aquecimento. O e2e lê a lista do jogo. Fora: a copa T3 contra a do estilo (troca de material) e a sombra de cada objeto.
 
 ## Mapa de testes
-
 Arquivos: `mapa_testes_view.ts`, `resultado_mapa_testes.ts`, `carga_gpu.ts`, `medida_cpu.ts`, `gl_medido.ts`, `sim/mapa_testes.ts`, `sim/potencial.ts`
 Dados: `mapa_testes.json`
 
@@ -80,13 +75,11 @@ Dados: `mapa_testes.json`
 - **Ler um engasgo**, pela parte que cobre o excesso (o de `t_ms` 0 é o começo do teste: descartar):
   - `antes.atraso_ms`: a parada veio antes do quadro, já marcado, e o trabalho dele não a mostra. Foi o Worker (`antes.msg_worker`, ms), a coleta (abaixo), o quadro anterior longo (`trabalho_antes_ms`) ou, sem nada disso, o navegador ou o sistema.
   - `trabalho_ms`: o próprio quadro passou do prazo; as três linhas seguintes dizem onde. Se nada aparece nelas, foi depois do desenho: ver `fases`. `depois_gl_ms` traz isso somado à espera da tela.
-  - `gl_ms`: o driver ou a fila cheia; `longas` diz a chamada.
+  - `gl_ms`: o driver ou a fila cheia; `longas` diz a chamada. Trabalho alto que nem GL nem vão cobrem está espalhado: ver `desenho`.
   - `vao`: entre duas chamadas, uma parada da memória, do sistema ou de código nosso, que pode atravessar fases. Com `de: null`, soma quase tudo antes do desenho: ver `fases`.
-  - Trabalho alto que nem GL nem vão cobrem está espalhado: ver `desenho`.
   - `depois_gl_ms` com `trabalho_ms` e atraso baixos: fora do laço, na GPU, no navegador, no Worker, na coleta ou no sistema.
 - **Coleta de memória:** uma `grandes` em `antes.coletas`, `coletas` ou `coletas_depois` é indício: o aviso atrasa, e o da parada antes do quadro costuma cair em `coletas`. Só os três zerados a afastam.
-- **Erros da conta das grandes:** uma logo depois de outra pode faltar; depois de 10 s com no máximo uma coleta, uma pequena conta como grande.
-- **Coleta pequena:** curta e frequente; só pesa se `corrida.coletas.quadros_com` for raro.
+- **Erros da conta das grandes:** uma logo depois de outra pode faltar; depois de 10 s com no máximo uma coleta, uma pequena conta como grande. **Coleta pequena:** curta e frequente; só pesa se `corrida.coletas.quadros_com` for raro.
 - **Resultado:** tela na volta, da menor folga à maior: quem limita, CPU, GPU, FPS na tela, as 5 etapas mais caras (no relógio pleno), as não conclusivas, o calor e os engasgos. **COPIAR** (ou **BAIXAR**, em arquivo) leva tudo; VER O ÚLTIMO RESULTADO reabre enquanto a aba viver.
 - A tela fica acesa onde o navegador deixa. Nenhum diz se a economia de energia está ligada: `energia` traz o ritmo da tela (`tela_hz`). Cancelar ou o app no fundo volta ao save do jogador com o que já se mediu. Se o ensaio não abrir, a tela de erro tem VOLTAR AO SEU JOGO.
 
@@ -101,8 +94,13 @@ Arquivos: `vazao_motor.ts`, `sim/vazao.ts`, `sim/carga_cpu.ts`
 - **Ler:** com `depois`, o começo se compara com o possível de antes, e o fim com o de depois. O navegador ainda mostra na tela o que couber, e a espera pela GPU ocupa a CPU: os dois custos estão dentro. `aparelho` traz as cargas para comparar celulares.
 - **Qual número vale:** o real diz quanto o aparelho aguenta; o MAPA DE TESTES acha o que pesa. O possível é prudente no lugar pesado e fica bem abaixo do real no leve. O `relogio` dos trechos não corrige o FPS: sai baixo, e a suspeita, sem prova, é que a carga se mede com a fila já vazia.
 
-### Trocar uma estação
+### Teto da tela
+Arquivos: `teto_tela_view.ts`, `teto_tela_worker.ts`, `sim/teto_tela.ts`
 
+**TETO DA TELA (~30 s)** conta os quadros que o navegador entrega na página e num Worker com `OffscreenCanvas`, sem tocar e com o dedo, com o jogo parado e só um quadradinho se mexendo (`FASES_DO_TETO`). Só vale o tempo com o dedo como a fase pede.
+- A taxa da tela é a comum mais perto do maior ritmo visto. O navegador não diz se a economia de bateria está ligada: se nada passa de 60, o texto a dá como suspeita e pede para desligá-la. Que o quadro do Worker aparece na tela não se mede.
+
+### Trocar uma estação
 `estacoes_pesadas.test.ts` reprova a estação que deixou de ser pesada ou perdeu o motivo dela. Quem acha a substituta é [`piores_lugares.mjs`](../../web/bench/piores_lugares.mjs), em `web/`:
 
 - `varrer` prepara as janelas em Node e soma o custo por célula; `ordenar` dá os piores pontos de cada motivo. O `peso` só ordena: não é tempo. `medir`, de onde sai o `esperado`, conta no navegador as chamadas, os triângulos e, com `--partes tela`, os fragmentos por pixel.
@@ -111,7 +109,6 @@ Arquivos: `vazao_motor.ts`, `sim/vazao.ts`, `sim/carga_cpu.ts`
 - Etapa do TESTE DE GPU que entra na lista passa por `mapa_testes_etapas.spec.mjs`: o quadro tem de mudar com ela (ou fazer menos chamadas) e voltar idêntico. Que ela tira só o que o rótulo diz, o teste não prova. Na estação leve, onde o ruído ganha, `blocos` pede mais blocos.
 - Preferência nova que mude o quadro precisa cair no padrão dentro do ensaio: o teste `testes_versao` acusa leitura fora da lista.
 
-
 ## Testes da versão
 Arquivos: `testes_versao.ts`
 
@@ -119,10 +116,8 @@ Os botões de **TESTES DA VERSÃO** são os de `TESTES_LIGA_DESLIGA` ([`testes_v
 
 - Ficam ali só as escolhas abertas e o que o operador ainda não viu; sem botão nenhum, o subgrupo não aparece. A URL vence a escolha guardada, que vence o padrão do código.
 - Botão que sai entra em `CHAVES_APOSENTADAS`: a abertura apaga a escolha guardada, sem tocar no save nem na vida. Mudou o padrão de um botão: chave guardada nova, senão a escolha velha do aparelho vence.
-- O que era teste e virou padrão está fixo no código: nitidez cheia com FXAA na ALTA, SUB-BOSQUE 2×, sombra na grade e guardada com 1 px.
 
 ## Teleporte
-
 Arquivos: `procura_lugar.ts`, `sim/saida_a_pe.ts`, `sim/mapa/lugares_bioma.ts`
 
 Seção própria do ⚙, que não guarda nada. Os botões são os de `lugaresBox` e `momentosBox` em [`index.html`](../../web/index.html).
@@ -134,7 +129,6 @@ Seção própria do ⚙, que não guarda nada. Os botões são os de `lugaresBox
 - Bioma novo ganha um botão e uma regra em `ehDoBioma`, nunca uma coordenada nem o ponto de um teste. **MOMENTOS** dispara um instante: noite com vagalumes, as três luas, primavera florida, meio da virada da estação, rajada forte, sopro do pulo, todos os sons em sequência.
 
 ## Censo de visibilidade
-
 Arquivos: `visibilidade.ts`, `visibilidade_etapas.ts`, `sombra_conferencia.ts`
 
 Conta o que o quadro desenha e não aparece: fragmentos pintados e escondidos por categoria (por estêncil, num alvo próprio), instâncias fora da vista e da tesoura da sombra, e o que cada categoria muda no mapa de sombra.
@@ -142,6 +136,12 @@ Conta o que o quadro desenha e não aparece: fragmentos pintados e escondidos po
 - `__GALAPAGO__.visibilidade` tem `tela`, `instancias`, `sombra` e `variante`. Para as estações do mapa de testes: `node bench/visibilidade_censo.mjs` em `web/`, depois do build.
 - `categoriaDe` é a tabela única de categorias, pelo nome do objeto: serve ao censo, ao TESTE DE GPU e ao `?perf=1`. Objeto novo precisa cair nela.
 - **Recusados, sem ganho acima do ruído:** na sombra, recortar planta baixa e rocha ou tirar o tronco de dentro da copa; grama da frente para trás; opacos antes do pré-passe da grama. Não desenhar bicho fora da vista quase não poupa processador.
+
+## Régua de memória
+[`regua_memoria.mjs`](../../web/bench/regua_memoria.mjs), em `web/` (~45 s, com build próprio, fora do gate): ela corre sem desenhar, e saem o lixo de cada quadro, os `ArrayBuffer`, a função que cria cada um, as coletas e o que ficou vivo.
+
+- **Antes e depois**, na mesma máquina: `--saida antes.json`, mudar, `--contra antes.json`. Duas corridas iguais diferem em até ~3% no lixo por quadro; a contagem de coletas e os ms são do contêiner e só comparam.
+- **SOBRA** é o que resta depois de coletar tudo: ~6 KB por quadro na corrida e ~1 com ela parada (`--caso parada`). Bem acima disso é vazamento, e a última lista diz de quem. `--vazar` prende ~14 KB por quadro de propósito, e a régua tem de acusar.
 
 ## Chaves de desempenho
 

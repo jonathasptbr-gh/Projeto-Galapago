@@ -439,7 +439,7 @@ export function configDoKnip(texto, nomes) {
   for (const k of proibidas) erro('web/knip.json', `\`${k}\` cala o knip sem motivo nem teto: use \`@soTeste motivo\` na declaração`);
   // Arquivo de entrada não tem os exports conferidos: só os dois programas do jogo.
   for (const f of JSON.parse(texto).entry ?? []) {
-    if (/^(?:\.\/)?src\//.test(f) && !['src/main.ts!', 'src/prefetch_worker.ts!'].includes(f)) erro('web/knip.json', `${f} em \`entry\` deixa de ser conferido: tire-o, ou some-o aqui se é um programa novo do jogo`);
+    if (/^(?:\.\/)?src\//.test(f) && !['src/main.ts!', 'src/prefetch_worker.ts!', 'src/teto_tela_worker.ts!'].includes(f)) erro('web/knip.json', `${f} em \`entry\` deixa de ser conferido: tire-o, ou some-o aqui se é um programa novo do jogo`);
   }
   for (const n of nomes) if (/^knip-suppressions.*\.json$/.test(n)) erro(`web/${n}`, 'lista de exceções do knip: use `@soTeste motivo` na declaração');
   return erros;

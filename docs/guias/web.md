@@ -70,7 +70,7 @@ O Vitest ([config](../../web/vitest.config.ts)) usa um worker por núcleo e 20 s
 Tempo de parede não se afirma no gate: em paralelo, o cronômetro mede a carga. O limite de tempo mora em [`web/bench/`](../../web/bench/tempo.test.ts), com um worker só, e roda por `tools/bench.sh`; no CI é um passo que avisa e não bloqueia.
 
 - `tempo.test.ts` afirma o tempo da `margemDoChunk` no melhor de 5 e registra o de `gerarChunk`, `gerarJanela` e da vegetação.
-- `geometria_fria.test.ts` mede as geometrias da flora feitas pela primeira vez; `corrida_cpu.test.ts` é a [corrida sem desenho](mundo.md#streaming-dos-chunks) (só com `GALAPAGO_CORRIDA=1`); `visibilidade_censo.mjs`, o [censo](medicao.md#censo-de-visibilidade), no navegador.
+- `geometria_fria.test.ts` mede as geometrias da flora feitas pela primeira vez; `corrida_cpu.test.ts` é a [corrida sem desenho](mundo.md#streaming-dos-chunks) (só com `GALAPAGO_CORRIDA=1`); `visibilidade_censo.mjs`, o [censo](medicao.md#censo-de-visibilidade), e `regua_memoria.mjs`, a [régua de memória](medicao.md#régua-de-memória), no navegador.
 
 ### e2e e CI
 
@@ -83,9 +83,9 @@ Senão correm lado a lado o `gate` (tudo menos a suíte, e o bench), `testes` (o
 |---|---|---|
 | `smoke.spec.mjs` | boot, opções, troca de janela, gestos e cratera | sim |
 | `teste_gpu.spec.mjs`, `mapa_testes_etapas.spec.mjs`, `mapa_testes_cpu.spec.mjs`, `fps_real.spec.mjs` | o TESTE DE GPU, a CPU do desenho e o FPS REAL rodam, cancelam e devolvem o jogo; cada etapa tira algo | sim |
-| `sombra_teto.spec.mjs`, `agua_reflexo.spec.mjs`, `respingos_chuva.spec.mjs` | a sombra guardada é igual ao redesenho; o espelho de plantas pinta o lago e não treme ao andar, e o animal aparece inteiro na poça; a gota da chuva sai onde a regra manda | sim |
+| `vao_three.spec.mjs`, `sombra_teto.spec.mjs`, `agua_reflexo.spec.mjs`, `respingos_chuva.spec.mjs` | com o [remendo](render.md#trabalho-que-o-quadro-não-faz) do three, a mesma imagem e nenhum VAO a mais; a sombra guardada é igual ao redesenho; o espelho de plantas pinta o lago e não treme ao andar, e o animal aparece inteiro na poça; a gota da chuva sai onde a regra manda | sim |
 | `pwa.spec.mjs` | instalar, atualizar e abrir sem rede | sim |
-| `rapido.spec.mjs`, `paisagem.spec.mjs`, `dois_dedos.spec.mjs`, `mapa_testes.spec.mjs`, `abertura.spec.mjs`, `vida_e_volta.spec.mjs`, `montanha.spec.mjs`, `relevo.spec.mjs`, `cachoeira.spec.mjs` | versão, andar e troca de janela; tela deitada e giro, gestos, roteiro, abertura, save, e a janela da MONTANHA e a do RELEVO NOVO vindas do Worker | não |
+| `rapido.spec.mjs`, `paisagem.spec.mjs`, `dois_dedos.spec.mjs`, `mapa_testes.spec.mjs`, `abertura.spec.mjs`, `vida_e_volta.spec.mjs`, `montanha.spec.mjs`, `relevo.spec.mjs`, `cachoeira.spec.mjs`, `teto_tela.spec.mjs` | o TETO DA TELA para o jogo e o devolve; versão, andar e troca de janela; tela deitada e giro, gestos, roteiro, abertura, save, e a janela da MONTANHA e a do RELEVO NOVO vindas do Worker | não |
 | `carregamento_sem_engasgo.spec.mjs` | nada compila depois do aquecimento | não |
 
 - **Repartição:** `tools/e2e_partes.mjs` divide entre os jobs os testes e2e e os arquivos da suíte, pelos dois `tempos.json` (`--medir <run>` os atualiza). Teste novo entra sozinho. Um teste não se divide entre jobs: o longo se parte em testes que abrem o jogo do zero.

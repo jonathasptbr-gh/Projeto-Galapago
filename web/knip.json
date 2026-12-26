@@ -1,7 +1,7 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
   "entry": [
-    "src/main.ts!", "src/prefetch_worker.ts!",
+    "src/main.ts!", "src/prefetch_worker.ts!", "src/teto_tela_worker.ts!",
     "tests/**/*.test.ts", "tests/ceder_laco.ts", "bench/**/*.{ts,mjs}", "e2e/**/*.mjs",
     "vite.config.ts", "vitest.config.ts", "playwright.config.mjs"
   ],
