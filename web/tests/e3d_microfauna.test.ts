@@ -240,7 +240,7 @@ describe('E3d — frutos do E3c (queda e mordida no marcado)', () => {
     const fen = fenologiaDe(iEsp)!;
     let s = 1;
     while (estadoAgora(fen, 0.5, s, 0, 0).fase !== 'maduro') s++;
-    const pontos = new Float32Array([0, 2, 0, 0.3, 0, 0, 0, 0, 0, 0, iEsp, s]);
+    const pontos = new Float32Array([0, 2, 0, 0.3, 0, 0, 0, 0, 0, 0, iEsp, s, 0, 0, 0]);
     const quedas = new Quedas();
     quedas.marcar(s, 0, 0, 0.5);
     const mede = (): { y: number; esc: number } => {
@@ -281,7 +281,7 @@ describe('E3d — frutos do E3c (queda e mordida no marcado)', () => {
     const fen = fenologiaDe(iEsp)!;
     const sementes: number[] = [];
     for (let s = 1; sementes.length < 2 && s < 5000; s++) if (estadoAgora(fen, 0.5, s, 0, 0).fase === 'maduro') sementes.push(s);
-    const fruto = (x: number, s: number) => [x, 0.8, 0, x, 0, 0, 0, 0, 0, 0, iEsp, s];
+    const fruto = (x: number, s: number) => [x, 0.8, 0, x, 0, 0, 0, 0, 0, 0, iEsp, s, 0, 0, 0];
     const pontos = new Float32Array([...fruto(0.4, sementes[0]), ...fruto(0.9, sementes[1])]);
     expect(pontos.length).toBe(2 * PASSO_FRUTO);
     const perto = procurarNoBuffer(pontos, 0.5, 0, 0, 0, 1.1, 1.4, ESPECIES_FRUTO, new Comidos(), null);

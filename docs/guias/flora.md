@@ -282,7 +282,7 @@ As seis árvores de fruto, a tília (flor e semente) e os arbustos frutificam na
 - **No chão** cai sob o galho dele, a até `ROLA_NO_CHAO`; o que cai na água some. Fica maior e erguido (`chao_x`, `chao_sobe`), senão a grama o esconde.
 - **Escala:** o fruto é exagerado de propósito; no tamanho real sumiria na tela.
 - **Desenho:** uma malha instanciada por chunk, sem sombra, mais uma de boleto e mata-moscas onde há, com a mancha de contato deles; a ostra vai com os frutos. Só os visíveis são escritos, a cada 1/8 de dia de jogo; sem nenhum, não há chamada.
-- O fruto no galho balança com a copa, e o da moita, com a moita (`frutoDaPlanta`); no chão fica parado.
+- O fruto no galho balança com a copa, e o da moita, com a moita (`frutoDaPlanta`): na de vara, com a vara dele, também quando o animal passa (`aHaste`); no chão fica parado.
 
 O pico é do fim da primavera ao começo do verão: alguns milhares de frutos na janela, a 20 triângulos cada. No inverno, quase nada.
 

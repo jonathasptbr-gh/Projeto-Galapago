@@ -11,7 +11,7 @@
  *
  * Vento: o fruto no galho anda com a copa da árvore dele (a mesma conta
  * rígida da copa em `world.makeLeafMaterial`, pela base da árvore em
- * `aBase`); o da moita, com a moita (`aBase.w` negativo, `sim/tomba_planta`);
+ * `aBase`); o da moita, com a moita (`aBase.w` negativo, `sim/tomba_planta`) e, na de vara, com a vara dele (`aHaste`);
  * o fruto no chão (`aBase.w = 0`) fica parado.
  *
  * E3c: o maduro comível tem DESTAQUE (`aDestaque`, do `sim/frutos`): mais
@@ -24,8 +24,10 @@
 import * as THREE from 'three';
 import { geometriaPonto, materialPonto, ORDEM_MANCHA } from './mancha_contato_view';
 import { ligarVentoCopa, topoVentoCopa, type WindUniforms } from './world';
-import type { UniformesVentoPorte } from './pendulo_view';
+import type { UniformesPassagem } from './flora_vento';
 import { GLSL_FRUTO_DA_PLANTA, GLSL_TOMBA_PLANTA } from './sim/tomba_planta';
+import { GLSL_FRONDE } from './sim/fronde';
+import { GLSL_PASSAGEM } from './sim/passagem';
 import { subirAte } from './subir_atributo';
 import { novoTipo, percorrerTipo } from './percurso_cena';
 import { PlanosDaVista, classificar } from './recorte_instancias';
@@ -115,7 +117,7 @@ export function criarMaterialCogumelo(): THREE.MeshLambertMaterial {
   return mat;
 }
 
-export function criarMaterialFruto(wind: WindUniforms, vento: UniformesVentoPorte): THREE.MeshLambertMaterial {
+export function criarMaterialFruto(wind: WindUniforms, vento: UniformesPassagem): THREE.MeshLambertMaterial {
   const mat = new THREE.MeshLambertMaterial({ color: 0xffffff });
   mat.name = 'fruto';
   mat.onBeforeCompile = (shader) => {
@@ -123,10 +125,13 @@ export function criarMaterialFruto(wind: WindUniforms, vento: UniformesVentoPort
     shader.uniforms.uWindDir = wind.dir;
     shader.uniforms.uWindForce = wind.force;
     ligarVentoCopa(shader.uniforms, wind, vento);
+    // R53: o fruto da moita de vara gira com a vara na passagem do animal.
+    const { uPassagem, uPassagemCaixa, uPassagemGrupos } = vento;
+    Object.assign(shader.uniforms, { uPassagem, uPassagemCaixa, uPassagemGrupos });
     shader.vertexShader =
-      'uniform float uWindTime;\nuniform vec2 uWindDir;\nuniform float uWindForce;\nattribute vec4 aBase;\n' +
+      'uniform float uWindTime;\nuniform vec2 uWindDir;\nuniform float uWindForce;\nattribute vec4 aBase;\nattribute vec3 aHaste;\n' +
       'attribute float aDestaque;\nvarying float vDestaque;\n' +
-      topoVentoCopa(shader.vertexShader) + GLSL_TOMBA_PLANTA + GLSL_FRUTO_DA_PLANTA +
+      topoVentoCopa(shader.vertexShader) + GLSL_PASSAGEM + GLSL_FRONDE + GLSL_TOMBA_PLANTA + GLSL_FRUTO_DA_PLANTA +
       shader.vertexShader.replace(
         '#include <color_vertex>',
         `#include <color_vertex>
@@ -138,7 +143,7 @@ export function criarMaterialFruto(wind: WindUniforms, vento: UniformesVentoPort
         if (aBase.w < 0.0) {
           // R2: o fruto da moita anda com o galho: o mesmo tombo da planta (sim/tomba_planta).
           vec3 frutoMundo = (modelMatrix * vec4(instanceMatrix[3].xyz, 1.0)).xyz;
-          vec3 frutoTomba = frutoDaPlanta(frutoMundo, (modelMatrix * vec4(aBase.xyz, 1.0)).xyz, aBase.w);
+          vec3 frutoTomba = frutoDaPlanta(frutoMundo, (modelMatrix * vec4(aBase.xyz, 1.0)).xyz, aBase.w, aHaste);
           transformed += frutoTomba / vec3(instanceMatrix[0][0], instanceMatrix[1][1], instanceMatrix[2][2]);
         } else if (aBase.w > 0.0) {
           // B50: a mesma dobra da copa (sim/dobra_arvore) no ponto do fruto, no
@@ -155,7 +160,7 @@ export function criarMaterialFruto(wind: WindUniforms, vento: UniformesVentoPort
       `#include <emissivemap_fragment>${GLSL_DESTAQUE_FRAGMENTO}`,
     );
   };
-  mat.customProgramCacheKey = () => 'fruto-dobra-r2';
+  mat.customProgramCacheKey = () => 'fruto-dobra-r53';
   return mat;
 }
 
@@ -198,11 +203,12 @@ class Camada implements CamadaFruto {
   naVista = 0;
   private readonly buf: BuffersFruto;
   private readonly atribBase: THREE.InstancedBufferAttribute;
+  private readonly atribHaste: THREE.InstancedBufferAttribute;
   private readonly atribDestaque: THREE.InstancedBufferAttribute;
   /** CAM1: 1 = segue a transparência da copa da árvore (`oclusao_view`, tipo `fruto`). */
   private readonly atribOclusao: THREE.InstancedBufferAttribute;
   /** O que a malha desenha: os visíveis do calendário (sem recorte) ou só os da vista, na mesma ordem. */
-  private readonly desenho: { matrizes: Float32Array; cores: Float32Array; bases: Float32Array; destaques: Float32Array; oclusoes: Float32Array };
+  private readonly desenho: { matrizes: Float32Array; cores: Float32Array; bases: Float32Array; hastes: Float32Array; destaques: Float32Array; oclusoes: Float32Array };
   /** E3c: as árvores de fruto do chunk (base e frutos), feitas na primeira consulta. */
   private arvores: ArvoreCamada[] | null = null;
   /** As células das plantas com fruto, feitas na primeira consulta do fogo. */
@@ -225,12 +231,14 @@ class Camada implements CamadaFruto {
   ) {
     this.total = contarDoGrupo(pontos, cogumelos);
     this.buf = novosBuffersFruto(this.total);
-    this.desenho = { matrizes: new Float32Array(this.total * 16), cores: new Float32Array(this.total * 3), bases: new Float32Array(this.total * 4), destaques: new Float32Array(this.total), oclusoes: new Float32Array(this.total) };
+    this.desenho = { matrizes: new Float32Array(this.total * 16), cores: new Float32Array(this.total * 3), bases: new Float32Array(this.total * 4), hastes: new Float32Array(this.total * 3), destaques: new Float32Array(this.total), oclusoes: new Float32Array(this.total) };
     const base = cogumelos ? geometriaCogumelo() : geometriaFruto();
     const geo = new THREE.BufferGeometry();
     for (const nome of Object.keys(base.attributes)) geo.setAttribute(nome, base.attributes[nome]);
     this.atribBase = new THREE.InstancedBufferAttribute(this.desenho.bases, 4);
     geo.setAttribute('aBase', this.atribBase);
+    this.atribHaste = new THREE.InstancedBufferAttribute(this.desenho.hastes, 3);
+    geo.setAttribute('aHaste', this.atribHaste);
     this.atribDestaque = new THREE.InstancedBufferAttribute(this.desenho.destaques, 1);
     geo.setAttribute('aDestaque', this.atribDestaque);
     this.atribOclusao = new THREE.InstancedBufferAttribute(this.desenho.oclusoes, 1);
@@ -385,7 +393,7 @@ class Camada implements CamadaFruto {
     const n = this.visiveis, d = this.desenho, b = this.buf;
     d.matrizes.set(b.matrizes.subarray(0, n * 16));
     d.cores.set(b.cores.subarray(0, n * 3));
-    d.bases.set(b.bases.subarray(0, n * 4));
+    d.bases.set(b.bases.subarray(0, n * 4)); d.hastes.set(b.hastes.subarray(0, n * 3));
     d.destaques.set(b.destaques.subarray(0, n));
     d.oclusoes.set(b.oclusoes.subarray(0, n));
     this.selecao = null;
@@ -399,6 +407,7 @@ class Camada implements CamadaFruto {
     subirAte(this.malha.instanceMatrix, n);
     subirAte(this.malha.instanceColor, n);
     subirAte(this.atribBase, n);
+    subirAte(this.atribHaste, n);
     subirAte(this.atribDestaque, n);
     subirAte(this.atribOclusao, n);
   }
@@ -438,6 +447,7 @@ class Camada implements CamadaFruto {
       d.matrizes.set(src.matrizes.subarray(i * 16, i * 16 + 16), j * 16);
       d.cores.set(src.cores.subarray(i * 3, i * 3 + 3), j * 3);
       d.bases.set(src.bases.subarray(i * 4, i * 4 + 4), j * 4);
+      d.hastes.set(src.hastes.subarray(i * 3, i * 3 + 3), j * 3);
       d.destaques[j] = src.destaques[i];
       d.oclusoes[j] = src.oclusoes[i];
     }
@@ -475,7 +485,7 @@ class Camada implements CamadaFruto {
     // `soltarEnvolta` da flora).
     const geo = this.malha.geometry;
     for (const nome of Object.keys(geo.attributes)) {
-      if (nome !== 'aBase' && nome !== 'aDestaque' && nome !== 'aOclusaoFruto') geo.deleteAttribute(nome);
+      if (nome !== 'aBase' && nome !== 'aHaste' && nome !== 'aDestaque' && nome !== 'aOclusaoFruto') geo.deleteAttribute(nome);
     }
     geo.dispose();
   }

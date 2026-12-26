@@ -222,7 +222,7 @@ Grama, flor, beira, taboa, samambaia e sub-bosque usam a mesma conta, `ventoPort
 - **Rigidez:** o mesmo cálculo com `RIGIDEZ_LENHOSA` serve à copa, que anda menos e para antes.
 - **Rajada** deita a planta quando a faixa passa no ponto dela.
 - **Vento forte** vem em ondas que correm no rumo do vento, em camadas (`CAMADAS_FORTE`), nunca em uníssono (decisão do operador). A fase anda quadro a quadro a partir do lugar do animal (`FasesDoForte`): longe da origem do mundo a onda tem a mesma velocidade. A planta alta só acompanha as longas.
-- **Inclinar, não esticar** ([`tomba_planta.ts`](../../web/src/sim/tomba_planta.ts)): samambaia, folha larga, taboa e arbustos de malha giram inteiros em volta do pé, como a árvore; o fruto faz a mesma conta. A moita de cartões, da camada da beira, dobra pouco, com o capim.
+- **Inclinar, não esticar** ([`tomba_planta.ts`](../../web/src/sim/tomba_planta.ts)): samambaia, folha larga, taboa e arbustos de malha giram inteiros em volta do pé, como a árvore. A moita de vara, vara por vara (`tombarHaste`). O fruto faz a mesma conta. A de cartões, da camada da beira, dobra pouco, com o capim.
 - **Flor da grama:** balança com o porte do capim, na altura dela. Quando a criatura passa, a flor do campo (nas duas camadas) acena: inclina de leve para longe do corpo, pela mola da [passagem](#passagem-na-vegetação) com contato curto (`florAceno`, `FLOR_ACENO`), e volta sem vaivém.
 
 **Armadilhas:**
@@ -241,9 +241,9 @@ A planta abre quando o animal passa e volta em cerca de 1 s, sem trilho. A memó
 - **Grama baixa** abre só na largura do animal, com mola que não balança de volta (`molaBaixa`). Depois, a [pisada](#superfície-do-chão) segura o caminho aberto por 10 a 20 s reais.
 - **Grama alta** (`GRAMA_ALTA`) abre e fecha, sem caminho. Entre as duas alturas, mistura. Com trilha na alta, a passagem parecia a de um elefante.
 - **Samambaia:** frondes em grupos rígidos que giram inteiros pela base. Vértice a vértice, a planta parecia vista por uma lupa.
-- **Sub-bosque e taboa:** cada haste (na taboa, com a espiga) e cada folha da taboa tomba inteira no rumo do empurrão. A regra está em [`fronde.ts`](../../web/src/sim/fronde.ts); a malha traz o grupo de cada vértice.
+- **Sub-bosque, taboa e moita de vara** (amora, framboesa, rosa-mosqueta): cada haste, com as folhas, a espiga ou os frutos dela, tomba inteira no rumo do empurrão. A regra está em [`fronde.ts`](../../web/src/sim/fronde.ts); a malha traz o grupo de cada vértice.
 
-**Armadilhas:** o empurrão na taboa cai a 0 perto do pé (`TABOA_MACIO`); sem isso a haste troca de lado num quadro quando o animal o cruza. A pisada mora numa grade de 0,5 u: o caminho que fica não afina abaixo disso.
+**Armadilhas:** o empurrão na taboa e na moita de vara cai a 0 perto do pé (`HASTE_MACIO`); sem isso a haste troca de lado num quadro quando o animal o cruza. A pisada mora numa grade de 0,5 u: o caminho que fica não afina abaixo disso.
 
 ## Sopro do bote e do pulo
 
