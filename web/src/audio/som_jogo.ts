@@ -68,6 +68,8 @@ export interface EntradaSom {
   quedas: () => Iterable<VozDaQueda>;
   /** R30: os bichos em volta. */
   bichos: () => Iterable<BichoQueSoa>;
+  /** A altura (u) do chão num ponto. */
+  chaoEm: (x: number, z: number) => number;
   fogoPerto: (x: number, z: number, raio: number) => (PontoPerto & { n: number }) | null;
 }
 
@@ -363,7 +365,7 @@ export class SomJogo {
     const a = this.area, y = e.criatura.y;
     a.quadro({
       dt: e.dt, x: e.criatura.x, y, z: e.criatura.z, luzSolar: e.luzSolar, vento: e.vento, chuva: e.chuva, neve: e.neve,
-      aguaSom: e.aguaSom, quedas: e.quedas, bichos: e.bichos, sorteio: () => this.rnd(),
+      aguaSom: e.aguaSom, quedas: e.quedas, bichos: e.bichos, chaoEm: e.chaoEm, sorteio: () => this.rnd(),
     });
     this.motor.ajustar('vento', a.vento, a.taxaVento, a.corteVentoHz);
     this.motor.ajustar('chuva', a.chuva);

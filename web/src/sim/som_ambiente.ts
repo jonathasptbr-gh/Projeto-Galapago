@@ -164,6 +164,8 @@ export interface EntradaArea extends EntradaAmbiente {
   /** As quedas dos chunks em volta. */
   quedas: () => Iterable<VozDaQueda>;
   bichos: () => Iterable<BichoQueSoa>;
+  /** A altura (u) do chão num ponto. */
+  chaoEm: (x: number, z: number) => number;
   sorteio: () => number;
 }
 
@@ -252,7 +254,7 @@ export class AmbienteDaArea {
     this.agua.andar(e.dt, d.agua.volume * ouvida.forca * (1 - CEDE * clamp01(quedas.forca / CEDE_COM)), lugar, d.rampa_agua_s);
     // --- os bichos em volta, cada um com a voz dele
     const mix = mixAmbiente(e, A), escuro = mixAmbiente({ ...e, luzSolar: 0 }, A);
-    this.cantores.quadro(e.dt, e, e.bichos(), mix, escuro, e.sorteio);
+    this.cantores.quadro(e.dt, e, e.chaoEm, e.bichos(), mix, escuro, e.sorteio);
     // --- o vento, sempre presente, e a chuva
     const forca = clamp01((e.vento - A.vento.minimo) / (A.vento.maximo - A.vento.minimo));
     this.vento = d.vento.volume * (d.vento.piso + (1 - d.vento.piso) * forca);

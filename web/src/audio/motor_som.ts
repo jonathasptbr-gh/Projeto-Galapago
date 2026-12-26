@@ -343,11 +343,12 @@ export class MotorSom {
     f.buffer = buf;
     f.playbackRate.value = g.taxa ?? 1;
     const gan = ctx.createGain();
+    // Já nasce no volume: mover ou calar no mesmo instante do relógio cancela o que se agendou, e o nó ficaria em 1.
+    gan.gain.value = g.volume;
     const t = ctx.currentTime;
     const dur = Math.max(0.05, Math.min(g.dur, buf.duration - g.inicio));
     const real = dur / (g.taxa ?? 1);
-    if (vivo) gan.gain.setValueAtTime(g.volume, t);
-    else if (g.ataqueS) {
+    if (g.ataqueS) {
       gan.gain.setValueAtTime(0, t);
       gan.gain.linearRampToValueAtTime(g.volume, t + Math.min(g.ataqueS, real * 0.75));
     } else gan.gain.setValueAtTime(g.volume, t);

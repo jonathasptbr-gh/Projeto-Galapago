@@ -9,6 +9,7 @@
  */
 import { ganhoPorDistancia, type Distancia, type MixAmbiente } from './som';
 import { clamp01 } from './rng';
+import { alturaNoVoo, type VooAve } from './microfauna';
 
 export interface BichoQueSoa {
   esp: string;
@@ -18,8 +19,8 @@ export interface BichoQueSoa {
   alfa: number;
   /** O sorteio fixo dele (0..1): o timbre e o tom, sempre os mesmos. */
   fase?: number;
-  /** A altura (u) sobre o chão, voando, e a do poleiro (u, mundo). */
-  voo?: number;
+  /** O voo em curso e, pousado no alto, a altura do poleiro (u, mundo). */
+  trajeto?: VooAve | null;
   poleiroY?: number | null;
 }
 
@@ -79,9 +80,9 @@ export class VozesDosBichos {
 
   constructor(private readonly d: Readonly<DefsBichos>, private readonly defs: Readonly<Record<TipoVoz, DefVoz>>) {}
 
-  /** `ela`: a criatura. `escuro`: o ambiente deste clima à noite (a cigarra de dia sai dele). */
+  /** `ela`: a criatura. `chaoEm`: a altura do chão (só lida por quem canta). `escuro`: o ambiente deste clima à noite (a cigarra de dia sai dele). */
   quadro(
-    dt: number, ela: { x: number; y: number; z: number }, bichos: Iterable<BichoQueSoa>,
+    dt: number, ela: { x: number; y: number; z: number }, chaoEm: (x: number, z: number) => number, bichos: Iterable<BichoQueSoa>,
     agora: Readonly<MixAmbiente>, escuro: Readonly<MixAmbiente>, sorteio: () => number,
   ): void {
     const n = ++this.n, { mix } = this;
@@ -105,7 +106,7 @@ export class VozesDosBichos {
       }
       q.faltaS -= dt;
       if (q.faltaS > 0) continue;
-      const y = alturaDe(b, ela.y);
+      const y = alturaDe(b, chaoEm);
       if (this.ganho(b, y, ela) * mix[tipo] < INAUDIVEL || this.soando(tipo) >= def.vozes_max) {
         q.faltaS = ESPERA_S * (1 + sorteio());
         continue;
@@ -120,7 +121,7 @@ export class VozesDosBichos {
     let soma = 0;
     for (let i = this.vozes.length - 1; i >= 0; i--) {
       const v = this.vozes[i], b = v.bicho, q = this.quem.get(b)!;
-      const y = alturaDe(b, ela.y), g = this.ganho(b, y, ela) * mix[v.tipo] * clamp01(b.alfa);
+      const y = alturaDe(b, chaoEm), g = this.ganho(b, y, ela) * mix[v.tipo] * clamp01(b.alfa);
       if (v.volume > 0) v.restaS -= dt;
       if (q.visto !== n || b.estado !== 'livre' || !(g > 0)) v.estado = 'calou';
       else if (v.restaS <= 0) v.estado = 'acabou';
@@ -163,5 +164,6 @@ export class VozesDosBichos {
   }
 }
 
-/** A altura (u, mundo) do bicho: a do poleiro ou a do voo sobre o chão dela. */
-const alturaDe = (b: Readonly<BichoQueSoa>, chao: number): number => b.poleiroY ?? chao + (b.voo ?? 0);
+/** A altura (u, mundo) do bicho: no voo, no poleiro ou no chão. */
+const alturaDe = (b: Readonly<BichoQueSoa>, chaoEm: (x: number, z: number) => number): number =>
+  b.trajeto ? alturaNoVoo(b.trajeto, chaoEm(b.x, b.z)) : b.poleiroY ?? chaoEm(b.x, b.z);

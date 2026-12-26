@@ -13,7 +13,7 @@ const novo = (): AmbienteDaArea => new AmbienteDaArea(W, DEFS_SOM.ambiente, DEFS
 const rio = (declive: number): AguaQueSoa => ({ v: velocidadeCorrenteza(declive), branca: corredeira(declive), queda: 0 });
 const CHEIA: AguaQueSoa = { v: 1.6, branca: 1, queda: 0 };
 const entrada = (o: Partial<EntradaArea>): EntradaArea => ({
-  dt: 1 / 30, x: 0, y: 0, z: 0, luzSolar: 1, vento: 0.4, chuva: 0, neve: 0, aguaSom: () => null, quedas: () => [], bichos: () => [], sorteio: () => 0.5, ...o,
+  dt: 1 / 30, x: 0, y: 0, z: 0, luzSolar: 1, vento: 0.4, chuva: 0, neve: 0, aguaSom: () => null, quedas: () => [], chaoEm: () => 0, bichos: () => [], sorteio: () => 0.5, ...o,
 });
 /** Roda `s` segundos parado na entrada `o`. */
 function rodar(a: AmbienteDaArea, s: number, o: Partial<EntradaArea>): AmbienteDaArea {
@@ -191,7 +191,7 @@ describe('R30 — o motor', () => {
         som.quadro({
           dt: 1 / 30, camera: { pos: { x: 0, y: 5, z: 5 }, frente: { x: 0, y: 0, z: -1 }, cima: { x: 0, y: 1, z: 0 } }, criatura: { x, y: 0, z: 0 },
           escala: 1, correndo: false, passada: null, pausa: false, chao: () => null, eventos: [], sinais: null, luzSolar: 0.3, vento: 0.4, chuva: 0, neve: 0, sopro: null, clarao: 0,
-          aguaEm: (px) => (px >= 2 && px < 60 ? 0.3 : 0), aguaSom: (px) => (px >= 2 && px < 60 ? CHEIA : null), quedas: () => [], bichos: () => [], fogoPerto: () => null,
+          aguaEm: (px) => (px >= 2 && px < 60 ? 0.3 : 0), aguaSom: (px) => (px >= 2 && px < 60 ? CHEIA : null), quedas: () => [], chaoEm: () => 0, bichos: () => [], fogoPerto: () => null,
         });
       }
       return [...vol].filter(([, v]) => v > 0).map(([id]) => id).sort();

@@ -20,7 +20,7 @@ function ouvir(bichos: BichoQueSoa[], s: number, semente: number, o: Partial<Ent
   let juntas = 0, soma = 0, som = 0;
   for (let i = 0; i < s * 30; i++) {
     a.quadro({
-      dt: 1 / 30, x: 0, y: 0, z: 0, luzSolar: 1, vento: 0.4, chuva: 0, neve: 0, aguaSom: () => null, quedas: () => [],
+      dt: 1 / 30, x: 0, y: 0, z: 0, luzSolar: 1, vento: 0.4, chuva: 0, neve: 0, aguaSom: () => null, quedas: () => [], chaoEm: () => 0,
       bichos: () => bichos, sorteio: r, ...o,
     });
     const v = a.cantores.vozes;
@@ -88,8 +88,8 @@ describe('SM3 — a distância manda no volume', () => {
     const b = bicho('passaro', 3, 1, { fase: 0.4 });
     let antes = -1, visto = 0;
     ouvir([b], 60, 5, {}, novo(), (v) => {
-      if (!v.length) { b.x = 3; b.voo = 0; antes = -1; return; }
-      expect([v[0].x, v[0].y, v[0].z]).toEqual([b.x, b.voo ?? 0, b.z]);
+      if (!v.length) { b.x = 3; antes = -1; return; }
+      expect([v[0].x, v[0].y, v[0].z]).toEqual([b.x, 0, b.z]);
       if (antes >= 0) {
         expect(v[0].volume).toBeLessThanOrEqual(antes);
         expect(antes - v[0].volume).toBeLessThan(A.passaros.volume * 0.12);
@@ -97,9 +97,28 @@ describe('SM3 — a distância manda no volume', () => {
       }
       antes = v[0].volume;
       b.x += 0.2;
-      b.voo = 1;
     });
     expect(visto).toBeGreaterThan(50);
+  });
+
+  it('a voz sobe do chão à copa com o voo, sem salto no pouso, e segue a altura do chão de cada um', () => {
+    const b = bicho('passaro', 3), chaoEm = (x: number): number => x / 3;
+    const voo = { sx: 3, sz: 0, ex: 6, ez: 0, p: 0, dur: 1.5, h: 1, deY: null, paraY: 7 };
+    let antes: number | null = null, subiu = 0;
+    ouvir([b], 40, 5, { chaoEm }, novo(), (v) => {
+      if (!v.length) return;
+      if (antes === null) expect(v[0].y).toBe(1);
+      else expect(Math.abs(v[0].y - antes)).toBeLessThan(0.7);
+      antes = v[0].y;
+      subiu = Math.max(subiu, antes);
+      if (voo.p >= 1) { b.trajeto = null; b.poleiroY = 7; return; }
+      voo.p += 1 / 30;
+      b.x = 3 + 3 * Math.min(1, voo.p);
+      b.trajeto = voo;
+    });
+    expect(b.poleiroY).toBe(7);
+    expect(antes).toBe(7);
+    expect(subiu).toBeGreaterThanOrEqual(7);
   });
 });
 
@@ -155,7 +174,7 @@ describe('SM3 — com a microfauna de verdade', () => {
       // Ela corre de um lado para outro e espanta quem está perto.
       const x = Math.sin(i / 150) * 9, correndo = i % 900 > 600;
       sim.passo(1 / 30, { x, z: 0, movendo: correndo, correndo, noAr: false, nadando: false, escondida: false }, ctx, mundo, null);
-      a.quadro({ dt: 1 / 30, x, y: 0, z: 0, luzSolar: 1, vento: 0.4, chuva: 0, neve: 0, aguaSom: () => null, quedas: () => [], bichos: () => sim.bichos.values(), sorteio: r });
+      a.quadro({ dt: 1 / 30, x, y: 0, z: 0, luzSolar: 1, vento: 0.4, chuva: 0, neve: 0, aguaSom: () => null, quedas: () => [], chaoEm: () => 0, bichos: () => sim.bichos.values(), sorteio: r });
       for (const v of a.cantores.vozes) {
         const b = [...sim.bichos.values()].find((q) => q === v.bicho);
         expect(b?.estado).toBe('livre');
@@ -174,7 +193,7 @@ describe('SM3 — o motor', () => {
   const entrada = (o: Partial<EntradaSom>): EntradaSom => ({
     dt: 1 / 30, camera: { pos: { x: 0, y: 5, z: 5 }, frente: { x: 0, y: 0, z: -1 }, cima: { x: 0, y: 1, z: 0 } }, criatura: { x: 0, y: 0, z: 0 },
     escala: 1, correndo: false, passada: null, pausa: false, chao: () => null, eventos: [], sinais: null, luzSolar: 1, vento: 0.4, chuva: 0, neve: 0, sopro: null, clarao: 0,
-    aguaEm: () => 0, aguaSom: () => null, quedas: () => [], bichos: () => [], fogoPerto: () => null, ...o,
+    aguaEm: () => 0, aguaSom: () => null, quedas: () => [], chaoEm: () => 0, bichos: () => [], fogoPerto: () => null, ...o,
   });
   /** Um SomJogo audível que anota as frases pedidas, os movimentos e os silêncios. */
   const jogo = () => {
@@ -243,7 +262,7 @@ describe('SM3 — o motor', () => {
 
   it('a frase entra no volume dela, sem a saída do golpe; mover reenvia só o que muda; calar desce em rampa e depois para', () => {
     const feito: [string, number, number][] = [], paradas: number[] = [];
-    const param = { cancelScheduledValues: () => {}, setValueAtTime: (v: number, t: number) => feito.push(['fixo', v, t]),
+    const param = { value: 1, cancelScheduledValues: () => {}, setValueAtTime: (v: number, t: number) => feito.push(['fixo', v, t]),
       linearRampToValueAtTime: (v: number, t: number) => feito.push(['linha', v, t]), setTargetAtTime: (v: number, t: number) => feito.push(['rampa', v, t]) };
     const eixo = () => ({ value: 0 });
     const panner = { connect: () => {}, disconnect: () => {}, positionX: eixo(), positionY: eixo(), positionZ: eixo() };
@@ -252,6 +271,8 @@ describe('SM3 — o motor', () => {
     Object.assign(motor, { ctx: { state: 'running', currentTime: 10, createBufferSource: () => ({ ...no }), createGain: () => no, createPanner: () => panner }, geral: no, ganhoGeral: 1 });
     (motor as unknown as { buffers: Map<string, unknown> }).buffers.set('a', { duration: 5 });
     const c = motor.cantar({ arquivo: 'a', inicio: 1, dur: 2, volume: 0.2, pos: { x: 1, y: 0, z: 0 } })!;
+    // O nó nasce no volume: `mover` e `calar` no mesmo instante cancelam o agendado, e o ganho do Web Audio nasce em 1.
+    expect(param.value).toBe(0.2);
     expect(feito).toEqual([['fixo', 0.2, 10]]);
     c.mover({ x: 7, y: 2, z: 3 }, 0.2);
     expect([panner.positionX.value, panner.positionY.value, panner.positionZ.value]).toEqual([7, 2, 3]);
