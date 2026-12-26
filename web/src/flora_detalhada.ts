@@ -477,7 +477,7 @@ export function validarFloraEstilo(json: unknown): Record<string, MalhaFloraEsti
 // Mora em `sim/flora_plano.ts`, para rodar também no Worker; daqui sai só o
 // que a cena importa junto com o resto da flora.
 
-export { craterasDoChunk, entradaFloraDoChunk, resumoDaFlora, vegetacaoEmVolta } from './sim/flora_plano';
+export { entradaFloraDoChunk, resumoDaFlora, vegetacaoEmVolta } from './sim/flora_plano';
 export type { ResumoFlora } from './sim/flora_plano';
 
 // --- cena (three) -----------------------------------------------------------
@@ -585,9 +585,10 @@ export interface OpcoesSistemaFlora {
 
 export interface SistemaFlora {
   readonly materiais: MateriaisFlora;
+  /** Planeja e monta de uma vez, para os testes; o jogo planeja antes (`floraDoChunkAosPoucos`) e chama `montarPreparada`. */
   montar(mapa: MapaGerado, vegetacao: VegetacaoMapa, opcoes?: OpcoesPlanoFlora): CenaFlora;
   /**
-   * Monta o plano que o Worker fez (`prepararJanela`): só cria os
+   * Monta o plano pronto (do Worker ou de `floraDoChunkAosPoucos`): só cria os
    * `InstancedMesh` a partir dos buffers. O `plano.itens` da cena fica vazio.
    */
   montarPreparada(dados: FloraTipada): CenaFlora;
@@ -1352,8 +1353,7 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
     return { grupo, plano, triangulos: dados.triangulos, drawCalls: desenhos, ms, descartar };
   };
 
-  // Caminho síncrono (reserva e cena inteira): planeja aqui e passa pela
-  // mesma montagem dos buffers.
+  // Planeja aqui e passa pela mesma montagem dos buffers.
   const montar = (mapa: MapaGerado, vegetacao: VegetacaoMapa, opcoesPlano: OpcoesPlanoFlora = {}): CenaFlora => {
     const inicio = performance.now();
     const plano = planejarFlora(mapa, vegetacao, asset, opcoesPlano);

@@ -10,7 +10,8 @@ import { motivosNaArea, terraDaTrilha, zonaEm, type No, type Zona } from '../../
 import { DENSIDADE_ARVORES_JOGO } from '../../src/sim/mapa/preparo';
 import { gerarRegiao } from '../../src/sim/mapa/regiao';
 import { distanciaDaAguaDoRelevo } from '../../src/sim/mapa/relevo';
-import { arvoresNaArea, gerarVegetacao, type ArvoreMapa } from '../../src/sim/mapa/vegetacao';
+import { gerarVegetacao, type ArvoreMapa } from '../../src/sim/mapa/vegetacao';
+import { arvoresNaArea } from './de_uma_vez';
 
 export const PARADAS_DA_MATA = ['bosque', 'borda', 'clareira', 'trilha', 'velha'] as const;
 export type ParadaDaMata = (typeof PARADAS_DA_MATA)[number];

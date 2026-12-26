@@ -25,15 +25,14 @@ import {
   medidasDe,
   RAIO_BORDA,
   SEM_GRAMA,
-  semearCartoes,
   semearFlores,
-  semearTufos,
   TETO_CARTOES,
   TETO_FLORES,
   TETO_TUFOS,
   TUFOS_MAX,
   TUFOS_MIN,
 } from '../src/sim/vegetacao';
+import { semearCartoes, semearTufos } from './apoio/de_uma_vez';
 import { ALTURA, LARGURA, X0, Z0 } from '../src/sim/natureza';
 import { criarChao } from '../src/chao_view';
 import { geometriaCartao, geometriaCerdas } from '../src/grama_view';

@@ -16,11 +16,7 @@ import {
   prepararJanela,
 } from '../src/sim/mapa/preparo';
 import { gerarVegetacao } from '../src/sim/mapa/vegetacao';
-import {
-  instanciarGrama,
-  prepararCamposGrama,
-} from '../src/sim/grama_lote';
-import { alturaEm, lerGrama, semearCartoes } from '../src/sim/vegetacao';
+import { alturaEm, lerGrama } from '../src/sim/vegetacao';
 import { criarGrama } from './ferramentas/grama_janela';
 import { criarChao } from '../src/chao_view';
 import {
@@ -33,7 +29,7 @@ import {
 import type { Terrenos } from '../src/sim/mundo';
 import { buffersDoLote } from '../src/sim/mapa/grama_chunk';
 import { estaticoDaJanela } from '../src/sim/mapa/estatico_janela';
-import { estilizarLote } from '../src/sim/grama_estilo';
+import { estilizarLote, instanciarGrama, prepararCamposGrama, semearCartoes } from './apoio/de_uma_vez';
 import { margemDoCampo, relevoDoChunkNaJanela } from '../src/sim/mapa/margem_chunk';
 import {
   geometriaAguaInterior,

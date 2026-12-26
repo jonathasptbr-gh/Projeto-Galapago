@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
-import { FAIXA_TRECHO_GRAMA, gramaDosChunks, repartir, TRECHOS_GRAMA } from '../src/sim/mapa/grama_chunk';
+import { FAIXA_TRECHO_GRAMA, gramaDosChunks, TRECHOS_GRAMA } from '../src/sim/mapa/grama_chunk';
+import { repartir } from './apoio/de_uma_vez';
 import { LADO_BALDE_GRAMA, type LoteGrama } from '../src/sim/grama_lote';
 import {
   EXTENSAO_POR_BALDE,

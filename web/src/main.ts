@@ -124,7 +124,7 @@ import type { MapaGerado } from './sim/mapa/janela';
 import { AlturaDaRota, naJanela } from './sim/altura_da_rota';
 import { GerenciadorJanela, MARGEM_JANELA, origemDaJanela } from './sim/mapa/gerenciador';
 import { ALTURA_JANELA, LARGURA_JANELA, TAMANHO_CHUNK } from './sim/mapa/campo';
-import type { MensagemFormas, PedidoFormas } from './prefetch_worker';
+import type { MensagemFormas, PedidoFormas, PedidoTravessias } from './prefetch_worker';
 import { pedrasAltasDa, receberFormas, type FormasDaMontanha, type PedraAlta } from './sim/mapa/formacoes_montanha';
 import { ID_BOOT, pedirPreparoDoBoot, umPedidoPorVez, type PreparoBoot, type WorkerPreparo } from './preparo_boot';
 import { guardaDaJanela, lembrarInicio } from './janela_guardada';
@@ -3297,11 +3297,15 @@ function pedirLugar(pedido: PedidoLugar): Promise<LugarDoBioma | null> {
 let planoNoWorker: Promise<void> | null = null;
 const workersDoPreparo = new Set<Worker>();
 function prepararMontanha(semente: number, prontas: FormasDaMontanha | undefined, guardar: (f: FormasDaMontanha) => void): void {
-  // DS21: vieram com a janela da abertura, ou de uma visita anterior.
+  const repassar = (m: MensagemFormas): void => {
+    formasProntas = m;
+    receberFormas(m.semente, m.formas);
+    for (const p of workersDoPreparo) p.postMessage(m);
+  };
+  // DS21: vieram com a janela da abertura, ou de uma visita anterior (B115: só esta traz as travessias).
   if (prontas) {
-    formasProntas = { semente, formas: prontas };
-    for (const p of workersDoPreparo) p.postMessage(formasProntas);
-    return;
+    repassar({ semente, formas: prontas });
+    if (prontas.travessias) return;
   }
   let w: Worker;
   try {
@@ -3310,19 +3314,25 @@ function prepararMontanha(semente: number, prontas: FormasDaMontanha | undefined
     return; // Sem Worker, cada thread faz as suas quando precisar.
   }
   let soltar = (): void => {};
-  planoNoWorker = new Promise((ok) => { soltar = ok; });
+  if (prontas) w.postMessage(formasProntas);
+  else planoNoWorker = new Promise((ok) => { soltar = ok; });
   const acabar = (): void => {
     w.terminate();
     planoNoWorker = null;
     soltar();
   };
   w.onmessage = (ev: MessageEvent<MensagemFormas>) => {
-    formasProntas = ev.data;
-    receberFormas(ev.data.semente, ev.data.formas);
+    repassar(ev.data);
     guardar(ev.data.formas);
-    for (const p of workersDoPreparo) p.postMessage(formasProntas);
-    console.log('GALAPAGO_MONTANHA', { formas: ev.data.formas.formacoes.length });
-    acabar();
+    console.log('GALAPAGO_MONTANHA', { formas: ev.data.formas.formacoes.length, travessias: !!ev.data.formas.travessias });
+    if (ev.data.formas.travessias) {
+      acabar();
+      return;
+    }
+    // B115: quem espera o plano já segue; o mesmo Worker continua com as travessias.
+    planoNoWorker = null;
+    soltar();
+    w.postMessage({ travessiasDe: semente } satisfies PedidoTravessias);
   };
   w.onerror = acabar;
   w.postMessage({ formasDe: semente } satisfies PedidoFormas);
@@ -5382,7 +5392,7 @@ async function bootJanela(semente: number, origemUrl: [number, number] | null): 
   const feito = (await preparoBoot?.mapa) ?? null;
   marcarBoot('esperaMapa');
   // Só a guarda: uma seta da sessão que levasse o preparo prenderia os chunks da abertura (dezenas de MB).
-  const guarda = preparoBoot?.guarda, formas = feito?.mapa.montanha ?? feito?.formas;
+  const guarda = preparoBoot?.guarda, formas = feito?.formas ?? feito?.mapa.montanha;
   if (formas) receberFormas(semente, formas);
   if (feito) {
     instalarBaciasDoEstatico(feito.mapa, feito.estatico);

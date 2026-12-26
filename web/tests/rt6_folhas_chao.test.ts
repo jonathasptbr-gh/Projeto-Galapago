@@ -10,7 +10,7 @@ import { criarSistemaGrama } from '../src/grama_view';
 import { compilar } from './apoio/shader';
 import { FOLHAGENS, folhagemDaArvore } from '../src/sim/folhas_especie';
 import { FORMAS_DE_FOLHA, GRUPINHOS, MEIA_NA_CELULA, PUNHADOS, atlasDasFolhas } from '../src/sim/folha_cartao';
-import { ALCANCE_FOLHAS, alcanceDaFolha, coresDasFolhas, folhasDoChunk, folhasNoChao, quandoCai } from '../src/sim/mapa/folhas_chao';
+import { ALCANCE_FOLHAS, alcanceDaFolha, coresDasFolhas, folhasNoChao, quandoCai } from '../src/sim/mapa/folhas_chao';
 import { COPA_NO_AR } from '../src/sim/mapa/estatico_janela';
 import { desfolhaGradual } from '../src/sim/folhagem';
 import { gramaDosChunks } from '../src/sim/mapa/grama_chunk';
@@ -21,7 +21,8 @@ import { seloTocaArea } from '../src/sim/mapa/edicao_relevo';
 import { matrizDeitada } from '../src/sim/mapa/cartao_deitado';
 import { gerarRegiao } from '../src/sim/mapa/regiao';
 import { aguaComBordaEm } from '../src/sim/mapa/relevo';
-import { arvoresNaArea, type ArvoreMapa } from '../src/sim/mapa/vegetacao';
+import type { ArvoreMapa } from '../src/sim/mapa/vegetacao';
+import { arvoresNaArea, folhasDoChunk } from './apoio/de_uma_vez';
 import { janelaComVegetacao } from './apoio/janelas_flora';
 
 const arvore = (extra: Partial<ArvoreMapa>): ArvoreMapa => ({

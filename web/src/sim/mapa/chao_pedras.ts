@@ -8,6 +8,7 @@
  * O lote de um chunk viaja dentro do lote da grama (`LoteGrama.pedras`): nasce
  * no Worker com ela e é refeito com ela quando o chão muda.
  */
+import type { AosPoucos } from '../aos_poucos';
 import type { CampoNiveis } from '../niveis';
 import { alturaChao } from './altura_jogo';
 import { bancadasNaArea } from './bancadas_serra';
@@ -18,7 +19,7 @@ import { coberturaDaMontanha, coberturaDoChao, coberturaVazia, type CoberturaMon
 import { comBlocos, malhaDasLajes, type LoteLajes } from './laje_malha';
 import { sobreALaje, type Laje } from './lajes_montanha';
 import { MONTANHA, RAIO_MACICO, pesoDaMontanha, primeiraMontanha } from './montanha';
-import { pedraDoChunk } from './malha_pedra';
+import { pedraDoChunkAosPoucos } from './malha_pedra';
 import { INGREME, pedraEm, quedaDoMiolo } from './montanha_pedra';
 
 import { PAREDE } from './pedras_montanha';
@@ -144,11 +145,12 @@ const soloDaSerra = (c: CoberturaSerra): number => smoothstep(0.5, 0.8, c.peso) 
 /**
  * As pedras do chunk `(cx, cz)`; `null` onde não há nenhuma. `cobre` troca a
  * cobertura da montanha por outra (o teste).
+ * B115: em pedaços; parando ou não, o resultado é o mesmo.
  */
-export function pedrasDoChunk(
+export function* pedrasDoChunkAosPoucos(
   cx: number, cz: number, semente: number, campo: CampoNiveis | null | undefined,
   crateras: readonly EdicaoRelevo[] = [], cobre?: (x: number, z: number) => CobrePedra, lajes: readonly Laje[] = [],
-): LotePedras | null {
+): AosPoucos<LotePedras | null> {
   const x0 = cx * TAMANHO_CHUNK, z0 = cz * TAMANHO_CHUNK, x1 = x0 + TAMANHO_CHUNK, z1 = z0 + TAMANHO_CHUNK;
   const m = primeiraMontanha(semente), monte = MONTANHA.ligada && Math.hypot(Math.max(x0 - m.x, 0, m.x - x1), Math.max(z0 - m.z, 0, m.z - z1)) < RAIO_MACICO;
   const meio = TAMANHO_CHUNK / 2, serra = [0, 1, 2].some((b) => [0, 1, 2].some((a) => serraEm(x0 + a * meio, z0 + b * meio, semente) > 0.4));
@@ -166,6 +168,7 @@ export function pedrasDoChunk(
   let algum = false;
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
     const k = j * n + i;
+    if (!i) yield;
     encosta[k] = Math.hypot(em(i + 1, j) - em(i - 1, j), em(i, j + 1) - em(i, j - 1)) / 2;
     // A mesma conta de `coberturaDaMontanha`, com o chão já lido.
     const q = cobre ? cobre(x0 + i, z0 + j) : pedraDaCobertura(coberturaDoChao(x0 + i, z0 + j, semente, em(i, j), (Math.atan(encosta[k]) * 180) / Math.PI, daRegra), aqui);
@@ -228,11 +231,11 @@ export function pedrasDoChunk(
   const anotarEm = (t: number) => (y: number): void => { alturas[t * 2] = Math.min(alturas[t * 2], y); alturas[t * 2 + 1] = Math.max(alturas[t * 2 + 1], y); };
   const temSolo = (x: number, z: number): boolean => { const k = (z - z0) * n + x - x0; return solo[k] + solo[k + 1] + solo[k + n] + solo[k + n + 1] > 0; };
   // As maiores do chunk primeiro: o pedrisco se arruma em volta delas.
-  for (let z = z0; z < z1; z++) for (let x = x0; x < x1; x++) if (temSolo(x, z)) maioresDaCelula(x, z, anotarEm(Math.floor((x - x0) / LADO_TRECHO)));
+  for (let z = z0; z < z1; z++, yield) for (let x = x0; x < x1; x++) if (temSolo(x, z)) maioresDaCelula(x, z, anotarEm(Math.floor((x - x0) / LADO_TRECHO)));
   const temMargem = (x: number, z: number): boolean => { const k = (z - z0) * n + x - x0; return seixo[k] + seixo[k + 1] + seixo[k + n] + seixo[k + n + 1] > 0; };
   for (let t = 0; t < TRECHOS_PEDRAS; t++) {
     const tx = x0 + t * LADO_TRECHO, anotar = anotarEm(t);
-    for (let z = z0; z < z1; z++) for (let x = tx; x < tx + LADO_TRECHO; x++) {
+    for (let z = z0; z < z1; z++, yield) for (let x = tx; x < tx + LADO_TRECHO; x++) {
       const beira = temAgua && temMargem(x, z);
       if (!beira && !temSolo(x, z)) continue;
       for (let q = 0; q < CARTOES_POR_CELULA; q++) {
@@ -276,7 +279,8 @@ export function pedrasDoChunk(
     cortes[t + 1] = tons.length / 3;
   }
   const minhas = lajes.filter((l) => l.x >= x0 && l.x < x1 && l.z >= z0 && l.z < z1);
-  const kit = monte ? pedraDoChunk(cx, cz, semente, LONGE_DO_RELEVO, crateras) : null;
+  yield;
+  const kit = monte ? yield* pedraDoChunkAosPoucos(cx, cz, semente, LONGE_DO_RELEVO, crateras) : null;
   if (!cartoes.length && !pedras.length && !minhas.length && !kit) return null;
   return {
     ...(kit ? { lajes: comBlocos(malhaDasLajes(minhas, x0, z0), kit) } : minhas.length ? { lajes: malhaDasLajes(minhas, x0, z0) } : {}),

@@ -5,7 +5,7 @@ import { Corpo, type Defs } from '../src/sim/corpo';
 import { alturaJogoEm } from '../src/sim/mapa/altura_jogo';
 import { altoDoBloco } from '../src/sim/mapa/blocos_pedra';
 import { coberturaDaMontanha } from '../src/sim/mapa/cobertura_montanha';
-import { pedraDoChunk } from '../src/sim/mapa/malha_pedra';
+import { pedraDoChunk } from './apoio/de_uma_vez';
 import { primeiraMontanha, somaDaMontanha } from '../src/sim/mapa/montanha';
 import { INGREME, blocosPerto, caminhoEm, caminhosDaMontanha, chaoDoMiolo, pedraEm, quedaDoMiolo } from '../src/sim/mapa/montanha_pedra';
 import { LONGE_DO_RELEVO, distanciaDaAguaDoRelevo } from '../src/sim/mapa/relevo';

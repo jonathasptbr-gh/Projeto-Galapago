@@ -17,8 +17,9 @@
  *    máscara da grama) e dos chunks que a câmera vê ou vai ver logo; o resto
  *    termina depois, pela fila.
  * 5. Último recurso: um chunk que já aparece na tela e não está montado é
- *    montado inteiro no quadro (um por quadro); o da folga em volta dela espera
- *    os dados e sobe no orçamento. O caminho síncrono da janela inteira
+ *    terminado no quadro (um por quadro); o da folga em volta dela sobe no
+ *    orçamento, com os dados do Worker ou, se eles não chegaram, com a grama
+ *    plantada aqui em pedaços (B115). O caminho síncrono da janela inteira
  *    fica para quando nem os dados da janela pendente existem.
  * 6. Troca fatiada: copas/fogo, URL e o log grande vão para os quadros
  *    seguintes.
@@ -120,14 +121,18 @@ export const ESPERA_BORDA_MS = 2000;
  * por quadro, no celular). Passado o teto, o caminho da borda.
  */
 export const ESPERA_SALTO_MS = 12000;
-/** DO1: o orçamento da montagem por quadro no salto (o dobro do de sempre). */
+/** DO1: o orçamento da montagem por quadro no salto, na espera da borda e no plantio de um chunk da pegada (o dobro do de sempre). */
 export const ORCAMENTO_SALTO_MS = 10;
 /**
- * DO1: quanto o chunk que a câmera alcança e ainda não tem os dados espera o
- * Worker antes de ser calculado no quadro (o plantio sozinho são 75–190 ms no
- * celular). Só vale na folga da pegada: o que já aparece na tela (`tela`) não espera, para não abrir buraco no chão.
+ * DO1: quanto o chunk que a câmera alcança, sem os dados e na fila de refeitos de uma cratera, espera o refeito antes de ser
+ * calculado no quadro. Só vale na folga da pegada: o que já aparece na tela (`tela`) não espera, para não abrir buraco no chão.
  */
 export const ESPERA_CHUNK_MS = 2500;
+/**
+ * B115: com um pedido há mais que isto no Worker (os de sempre levam de 70 a 700 ms), ele está atrasado: a grama do que a câmera
+ * alcança logo (`MARGEM_NECESSARIA`) começa a se plantar aqui, com o que sobra do quadro, antes de chegar à folga da pegada.
+ */
+export const WORKER_ATRASADO_MS = 1000;
 /** AC18: dados de janela guardados sem a janela (o alvo mudou com o pedido em voo). */
 export const MAX_ORFAS = 3;
 
@@ -155,6 +160,8 @@ export interface CenaFila<C extends ConteudoFila> extends CenaStreaming<C> {
   chunkMontado(cx: number, cz: number): boolean;
   chunkTemDados(cx: number, cz: number): boolean;
   passoChunks(orcamentoMs: number, ordem: ReadonlyArray<readonly [number, number]>, obrigatorio?: boolean): number;
+  /** B115: planta aqui, até o orçamento, a grama do chunk sem os dados do Worker; `true`: feita, e `passoChunks` já o monta. */
+  plantarAntes(cx: number, cz: number, fonte: FonteChunk, orcamentoMs: number): boolean;
   montarChunkJa(cx: number, cz: number, fonte: FonteChunk): void;
   /** Lote 8: o job mais lento da última chamada de montagem (sem ele, o registro não atribui). */
   readonly picoPasso?: PicoPasso;
@@ -393,10 +400,12 @@ export class CoordenadorFila<C extends ConteudoFila> implements CoordenadorStrea
   private readonly orfas = new Map<string, { dados: NonNullable<JanelaFila<C>['dados']>; workerMs: number; cloneMs: number | null; selos: number }>();
   /** AC18: desde quando o corpo espera na borda da `Mundo` pela janela (null: não espera). */
   private bordaDesde: number | null = null;
-  /** DO1: o chunk da pegada sem dados que a fila espera, e desde quando. */
+  /** DO1: o chunk da pegada, sem dados, cujo refeito a fila espera, e desde quando. */
   private semDados: { chave: string; desde: number } | null = null;
   /** DO1: o chunk da pegada com dados e sem montar: o primeiro da montagem deste quadro. */
   private urgente: [number, number] | null = null;
+  /** B115: o chunk a que a câmera chega antes dos dados do Worker: a grama dele se planta aqui, no orçamento do quadro. */
+  private aPlantar: { chunk: [number, number]; fonte: FonteChunk; sobra: boolean } | null = null;
   private _adiamentos = 0;
   private _deslocamentos = 0;
   private _ultimoShiftMs = 0;
@@ -1382,17 +1391,55 @@ export class CoordenadorFila<C extends ConteudoFila> implements CoordenadorStrea
     return jobs;
   }
 
-  /** O chunk urgente (DO1), a fase `dados` (W1 antes de W2), trabalhos da janela e jobs de chunk, no orçamento. */
+  /**
+   * B115: com o Worker atrasado, o primeiro chunk sem dados que a câmera alcança logo, da janela atual ou da pendente (a
+   * troca que já devia ter saído é atraso, sem olhar o relógio).
+   */
+  private plantarCedo(): void {
+    const voo = this.emVooJanela, peg = this.peg, pendente = this._janelaPendente;
+    if (!peg || (this.temWorker && !pendente && !(voo && this.agora() - voo.enviadoEm > WORKER_ATRASADO_MS))) return;
+    const { cena, gerente } = this.deps;
+    let melhor = Infinity;
+    for (const [ox, oz] of pendente ? [gerente.origem, [pendente.origemX, pendente.origemZ]] : [gerente.origem]) {
+      const cx0 = Math.floor(ox / TAMANHO_CHUNK), cz0 = Math.floor(oz / TAMANHO_CHUNK);
+      for (let z = cz0; z < cz0 + CHUNKS_JANELA; z++) for (let x = cx0; x < cx0 + CHUNKS_JANELA; x++) {
+        if (!chunkCruza(x, z, peg, MARGEM_NECESSARIA) || cena.chunkTemDados(x, z) || cena.refeitoPendente(x, z)) continue;
+        const d = this.prioridade(x, z), fonte = d < melhor ? this.fonte(x, z) : null;
+        if (!fonte) continue;
+        melhor = d;
+        this.aPlantar = { chunk: [x, z], fonte, sobra: true };
+      }
+    }
+  }
+
+  /** B115: um pedaço do plantio de `aPlantar`; com a grama feita, ele passa a `urgente`. */
+  private plantar(orcamentoMs: number): boolean {
+    const p = this.aPlantar;
+    if (!p) return false;
+    const { cena } = this.deps, t = this.agora();
+    if (cena.plantarAntes(p.chunk[0], p.chunk[1], p.fonte, orcamentoMs)) {
+      this.urgente = p.chunk;
+      return false;
+    }
+    this.deps.medir?.('prep_passo', this.agora() - t);
+    if (cena.picoPasso) this.deps.medirPico?.('prep_passo', cena.picoPasso);
+    return true;
+  }
+
+  /** O chunk urgente (DO1, B115), a fase `dados` (W1 antes de W2), trabalhos da janela e jobs de chunk, no orçamento. */
   private montar(): void {
     const { cena, log, gerente } = this.deps;
     // DS20: o quadro da troca já tem o trabalho dela; a obra da janela seguinte recomeça no próximo.
     const trocou = this.trocouNoQuadro;
     this.trocouNoQuadro = false;
-    if (trocou && !this.salto && this.urgente === null) return;
+    if (trocou && !this.salto && this.urgente === null && this.aPlantar === null) return;
     const t0 = this.agora();
-    // DO1: no salto o jogo está parado e nada é desenhado: o quadro é da montagem.
-    const orcamento = this.salto ? ORCAMENTO_SALTO_MS : PREFETCH_ORCAMENTO_MS;
-    let fez = this.urgente !== null && this.passo(orcamento, [this.urgente], true) > 0;
+    // DO1: no salto o jogo está parado e nada é desenhado: o quadro é da montagem. B115: com o corpo parado na borda, ou com
+    // um chunk sem dados a menos de meio segundo da tela, o que não couber agora travaria um quadro inteiro logo depois.
+    const apertado = this.aPlantar?.sobra === false;
+    const orcamento = this.salto || this.bordaDesde !== null || apertado ? ORCAMENTO_SALTO_MS : PREFETCH_ORCAMENTO_MS;
+    let fez = apertado && this.plantar(orcamento);
+    if (this.urgente !== null && this.passo(orcamento - (this.agora() - t0), [this.urgente], true) > 0) fez = true;
     // L7: a etapa seguinte só roda se a estimativa dela cabe no que resta.
     const resta = (estimativa = 0): boolean => !fez || this.agora() - t0 + estimativa < orcamento;
     const janelas = this.ordemJanelas();
@@ -1421,6 +1468,10 @@ export class CoordenadorFila<C extends ConteudoFila> implements CoordenadorStrea
       const ordem = this.ordemMontagem(janelas);
       if (ordem.length) this.passo(orcamento - (this.agora() - t0), ordem, !fez, janelas[0]);
     }
+    if (this.aPlantar?.sobra && resta()) {
+      this.plantar(orcamento - (this.agora() - t0));
+      if (this.urgente !== null) this.passo(orcamento - (this.agora() - t0), [this.urgente], !fez);
+    }
     for (const j of janelas) {
       if (j.prontaLogada || !this.pronta(j)) continue;
       j.prontaLogada = true;
@@ -1441,13 +1492,14 @@ export class CoordenadorFila<C extends ConteudoFila> implements CoordenadorStrea
 
   /**
    * O chunk da janela ATUAL que a pegada cruza e não está montado: primeiro os
-   * da tela, depois o mais perto do corpo. DO1, na folga da pegada: com os dados do Worker ele passa à frente na montagem, no
-   * orçamento do quadro (`urgente`); sem eles, espera até `ESPERA_CHUNK_MS`.
-   * ÚLTIMO RECURSO (item 4): sem Worker, na tela ou passada a espera, é montado inteiro
-   * agora, com o que faltar calculado aqui, no máximo um por quadro.
+   * da tela, depois o mais perto do corpo. Na folga da pegada ele passa à frente na montagem, no orçamento do quadro: com os
+   * dados do Worker (DO1) ou, sem eles, com a grama plantada aqui (B115), que é o que mais demora e, inteira num quadro, travava
+   * o jogo por segundos. O que o Worker mandar enquanto ela não acaba ainda vale.
+   * ÚLTIMO RECURSO (item 4): na tela, o que falta dele é calculado agora, no máximo um por quadro.
    */
   private ultimoRecurso(): void {
     this.urgente = null;
+    this.aPlantar = null;
     const peg = this.peg;
     if (!peg || this.salto) return;
     const { gerente, cena, log } = this.deps;
@@ -1476,6 +1528,7 @@ export class CoordenadorFila<C extends ConteudoFila> implements CoordenadorStrea
     }
     if (melhorD === Infinity) {
       this.semDados = null;
+      this.plantarCedo();
       return;
     }
     const fonte = { mapa: gerente.mapa, vegetacao: cena.vegetacao };
@@ -1487,9 +1540,10 @@ export class CoordenadorFila<C extends ConteudoFila> implements CoordenadorStrea
     }
     const comDados = cena.chunkTemDados(cx, cz);
     const aparece = naTela(cx, cz);
-    if (comDados && !aparece && !cena.refeitoPendente(cx, cz)) {
+    if (!aparece && !cena.refeitoPendente(cx, cz)) {
       this.semDados = null;
-      this.urgente = [cx, cz];
+      if (comDados) this.urgente = [cx, cz];
+      else this.aPlantar = { chunk: [cx, cz], fonte, sobra: false };
       return;
     }
     if (!comDados && this.temWorker && !aparece) {

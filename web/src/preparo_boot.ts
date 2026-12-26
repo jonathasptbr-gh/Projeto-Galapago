@@ -167,7 +167,8 @@ export function pedirPreparoDoBoot(p: PedidoBoot): PreparoBoot {
     const guardado = p.guarda ? await lida('mapa') : null;
     if (fechado) return;
     if (ehMapa(guardado, p)) {
-      const formas = guardado.mapa.montanha ?? ((await lida('formas')) as FormasDaMontanha | null);
+      // As guardadas à parte primeiro: trazem as travessias, que as da janela não têm.
+      const formas = ((await lida('formas')) as FormasDaMontanha | null) ?? guardado.mapa.montanha;
       if (fechado) return;
       // Antes de qualquer pedido: o Worker não refaz o plano.
       if (formas) w.postMessage({ semente: p.semente, formas });

@@ -12,7 +12,8 @@
  */
 
 import { TAMANHO_CHUNK, materialDeBioma, rotuloDoIndice } from './campo';
-import { gerarChunk, type ChunkMapa } from './chunk';
+import type { AosPoucos } from '../aos_poucos';
+import { gerarChunk, gerarChunkAosPoucos, type ChunkMapa } from './chunk';
 import type { MapaGerado } from './janela';
 
 /** Memória de chunks gerados, por `cx,cz` (opcional; só evita refazer). */
@@ -25,6 +26,11 @@ function chunkDe(cx: number, cz: number, semente: number, memo: MemoChunks): Chu
   const novo = gerarChunk(cx, cz, semente);
   memo.set(chave, novo);
   return novo;
+}
+
+/** B115: gera o chunk em pedaços e o põe na memória, se ainda não está. */
+export function* adiantarChunk(cx: number, cz: number, semente: number, memo: MemoChunks): AosPoucos<void> {
+  if (!memo.get(`${cx},${cz}`)) memo.set(`${cx},${cz}`, yield* gerarChunkAosPoucos(cx, cz, semente));
 }
 
 /**

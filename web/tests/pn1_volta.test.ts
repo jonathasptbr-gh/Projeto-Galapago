@@ -4,6 +4,7 @@ import { MONTANHA, primeiraMontanha } from '../src/sim/mapa/montanha';
 import { caminhosDaMontanha } from '../src/sim/mapa/montanha_pedra';
 import type { DadosJanelaPreparados } from '../src/sim/mapa/preparo';
 import { LONGE_DO_RELEVO, alturaProcedural } from '../src/sim/mapa/relevo';
+import { travessiasDaMontanha } from '../src/sim/mapa/travessias_montanha';
 import { alturaEm } from '../src/sim/niveis';
 import { riosNoVale } from './apoio/rios_no_vale';
 
@@ -37,6 +38,19 @@ describe('no Worker', () => {
       expect(alturaEm(relevo, px, pz)).toBeCloseTo(alturaProcedural(px, pz, semente), 2);
     }
     escopo.onmessage!({ data: { formasDe: semente } });
-    expect((mandadas.pop() as MensagemFormas).formas.plano.caminhos).toHaveLength(3);
+    const { formas } = mandadas.pop() as MensagemFormas;
+    expect(formas.plano.caminhos).toHaveLength(3);
+    // B115: as travessias dos rios vêm no segundo pedido, com as mesmas formas.
+    expect(formas.travessias).toBeUndefined();
+    escopo.onmessage!({ data: { travessiasDe: semente } });
+    const { travessias, ...resto } = (mandadas.pop() as MensagemFormas).formas;
+    expect(resto).toEqual(formas);
+    expect(travessias!.flatMap((t) => t.valem.map((i) => t.lugares[i]))).toEqual(travessiasDaMontanha(semente));
+    expect(travessias!.some((t) => t.valem.length > 0)).toBe(true);
+    // Quem as recebe não refaz nenhuma: usa o que veio, mesmo que diga que nenhuma vale.
+    vi.resetModules();
+    const [F, T] = await Promise.all([import('../src/sim/mapa/formacoes_montanha'), import('../src/sim/mapa/travessias_montanha')]);
+    F.receberFormas(semente, structuredClone({ ...formas, travessias: travessias!.map((t, i) => (i ? t : { ...t, valem: [] })) }));
+    expect(T.travessiasDaMontanha(semente)).toEqual(travessias!.slice(1).flatMap((t) => t.valem.map((i) => t.lugares[i])));
   }, 60_000);
 });

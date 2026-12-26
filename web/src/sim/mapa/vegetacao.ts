@@ -24,6 +24,7 @@ import {
   rotuloBioma,
   umidade,
 } from './campo';
+import { deUmaVez, type AosPoucos } from '../aos_poucos';
 import { TAU, chaveInteira } from '../vec';
 import { POI_GRADE, POI_INICIO_RAIO, clareiraDaGrade, jitter } from './clareiras';
 import { pinheirosNaArea } from './bancadas_serra';
@@ -383,9 +384,9 @@ export function gerarVegetacao(
   semente: number = mapa.semente,
   opcoes: OpcoesVegetacao = {},
 ): VegetacaoMapa {
-  const { arvores, pois } = vegetacaoNaArea(mapa, semente, opcoes, {
+  const { arvores, pois } = deUmaVez(vegetacaoNaArea(mapa, semente, opcoes, {
     x0: mapa.origem[0], z0: mapa.origem[1], largura: LARGURA_JANELA, altura: ALTURA_JANELA,
-  }, MARGEM);
+  }, MARGEM));
   return { arvores, pois };
 }
 
@@ -398,12 +399,13 @@ const DENSIDADE_MAXIMA = Math.max(...Object.values(DENSIDADE_ARVORE));
  * As árvores de um retângulo de mundo com `folga` células em volta (R32: as que
  * cobrem um chunk de folhas), as mesmas de qualquer janela que as contenha; o
  * `mapa` só poupa a leitura do campo nas células que ele tem.
+ * B115: em pedaços; parando ou não, o resultado é o mesmo.
  */
-export function arvoresNaArea(mapa: MapaGerado, semente: number, densidade: number, area: AreaDeMundo, folga: number): ArvoreMapa[] {
-  return vegetacaoNaArea(mapa, semente, { densidade }, area, folga).arvores;
+export function* arvoresNaAreaAosPoucos(mapa: MapaGerado, semente: number, densidade: number, area: AreaDeMundo, folga: number): AosPoucos<ArvoreMapa[]> {
+  return (yield* vegetacaoNaArea(mapa, semente, { densidade }, area, folga)).arvores;
 }
 
-function vegetacaoNaArea(mapa: MapaGerado, semente: number, opcoes: OpcoesVegetacao, area: AreaDeMundo, folga: number): VegetacaoMapa {
+function* vegetacaoNaArea(mapa: MapaGerado, semente: number, opcoes: OpcoesVegetacao, area: AreaDeMundo, folga: number): AosPoucos<VegetacaoMapa> {
   const densidadePedida = opcoes.densidade ?? 1;
   const fatorArvore = Number.isFinite(densidadePedida) && densidadePedida >= 0 ? densidadePedida : 1;
   const arvores: ArvoreMapa[] = [];
@@ -414,6 +416,7 @@ function vegetacaoNaArea(mapa: MapaGerado, semente: number, opcoes: OpcoesVegeta
   const chanceMaxima = DENSIDADE_MAXIMA * fatorArvore * (MATA_ZONAS.ligada ? MAIS_ARVORE : 1);
 
   for (let wz = area.z0 - folga; wz < area.z0 + area.altura + folga; wz++) {
+    yield;
     for (let wx = area.x0 - folga; wx < area.x0 + area.largura + folga; wx++) {
       const pinheiro = pinheiros.size > 0 && fatorArvore > 0 && pinheiros.has(`${wx},${wz}`);
       const velha = velhas.size > 0 && fatorArvore > 0 && velhas.has(`${wx},${wz}`), solitario = pinheiro || velha;
@@ -499,6 +502,7 @@ function vegetacaoNaArea(mapa: MapaGerado, semente: number, opcoes: OpcoesVegeta
     }
   }
 
+  yield;
   const pois = gerarPois(mapa, semente, memo, {
     x0: area.x0 - folga + MARGEM, z0: area.z0 - folga + MARGEM,
     largura: area.largura + 2 * (folga - MARGEM), altura: area.altura + 2 * (folga - MARGEM),

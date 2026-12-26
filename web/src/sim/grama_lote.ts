@@ -27,15 +27,16 @@ import {
   lerGrama,
   mascaraGrama,
   medidasDe,
-  semearCartoes,
+  semearCartoesAosPoucos,
   semearFlores,
-  semearTufos,
+  semearTufosAosPoucos,
   type Campo,
   type Cartao,
   type Flor,
   type Tufo,
 } from './vegetacao';
 import relevoJson from '../../../dados/relevo.json';
+import type { AosPoucos } from './aos_poucos';
 import { clamp01, ruidoValor, smoothstep } from './mapa/ruido';
 import { CARTAO_JUNCO, JUNCO_ENTERRA, quadrosDoJunco, type CartaoBeira } from './mapa/beira_plantas';
 import type { ParamsEstiloGrama } from './grama_estilo';
@@ -300,24 +301,29 @@ export interface OpcoesCamposGrama extends GramaOpcoes {
  * Máscara + campos de borda/água/altura de uma região. É a metade "dados" da
  * grama: o preparo pode rodar num Worker e o resultado (buffers tipados)
  * atravessa para a thread principal sem tocar no desenho.
+ * B115: em pedaços; parando ou não, o resultado é o mesmo.
  */
-export function prepararCamposGrama(
-  celulas: string[],
-  opcoes: OpcoesCamposGrama = {}
-): CamposGrama {
+export function* prepararCamposGramaAosPoucos(celulas: string[], opcoes: OpcoesCamposGrama = {}): AosPoucos<CamposGrama> {
   const { largura, altura } = medidasDe(celulas);
   const [x0, z0] = opcoes.origem ?? [0, 0];
   const origem: [number, number] = [x0, z0];
-  const bytes = mascaraGrama(celulas);
+  const bytes = mascaraGrama(celulas), bloqueio = bloqueioGrama(celulas);
+  yield;
+  const densidade = campoDensidade(bytes, largura, altura, origem);
+  yield;
+  const interior = campoInterior(bytes, largura, altura, origem);
+  yield;
+  const agua = campoAgua(celulas, origem);
+  yield;
   return {
     largura,
     altura,
     origem,
     mascara: bytes.length ? bytes : new Uint8Array(1),
-    bloqueio: bloqueioGrama(celulas),
-    densidade: campoDensidade(bytes, largura, altura, origem),
-    interior: campoInterior(bytes, largura, altura, origem),
-    agua: campoAgua(celulas, origem),
+    bloqueio,
+    densidade,
+    interior,
+    agua,
     alturaCampo: campoAltura(celulas, opcoes.terrenos, {
       origem,
       yNivel1: opcoes.yNivel1,
@@ -435,15 +441,15 @@ export function juncoNoChao(out: Float32Array, i: number, b: CartaoBeira, chao: 
   out[o + 13] = y - JUNCO_ENTERRA;
 }
 
+/** B115: quantas plantas entre uma parada e a seguinte. */
+const PLANTAS_POR_PASSO = 48;
+
 /**
  * Semeia as três camadas e devolve as matrizes prontas, sem `InstancedMesh`
  * — o desenho (`criarSistemaGrama().malhas`) só copia o buffer.
+ * B115: em pedaços; parando ou não, o resultado é o mesmo.
  */
-export function instanciarGrama(
-  campos: CamposGrama,
-  cfg: unknown,
-  opcoes: OpcoesInstanciar = {}
-): LoteGrama {
+export function* instanciarGramaAosPoucos(campos: CamposGrama, cfg: unknown, opcoes: OpcoesInstanciar = {}): AosPoucos<LoteGrama> {
   const g = lerGrama(cfg);
   const f = lerFlor(cfg);
   const origem = campos.origem;
@@ -462,9 +468,20 @@ export function instanciarGrama(
     agua: perto ? undefined : campos.agua,
     bloqueio: campos.bloqueio,
   };
-  let tufos = semearTufos(campos.mascara, campos.largura, campos.altura, g, extras);
-  let cartoes = semearCartoes(campos.mascara, campos.largura, campos.altura, g, extras);
+  let tufos = yield* semearTufosAosPoucos(campos.mascara, campos.largura, campos.altura, g, extras);
+  yield;
+  let cartoes = yield* semearCartoesAosPoucos(campos.mascara, campos.largura, campos.altura, g, extras);
+  yield;
   let flores = semearFlores(campos.mascara, campos.largura, campos.altura, f, opcoes.florir);
+  yield;
+  const ficam = function* <T>(lista: T[], fica: (it: T) => boolean): AosPoucos<T[]> {
+    const out: T[] = [];
+    for (let i = 0; i < lista.length; i++) {
+      if (i % PLANTAS_POR_PASSO === PLANTAS_POR_PASSO - 1) yield;
+      if (fica(lista[i])) out.push(lista[i]);
+    }
+    return out;
+  };
   if (perto) {
     // R2 (ajuste do operador): na parede de terra perto da água (o barranco)
     // não nasce grama — a encosta do chão desenhado acima de ~45° apaga o fio
@@ -480,35 +497,28 @@ export function instanciarGrama(
     // gramado); abaixo de `GRAMA_SOME` ela sai. Flor só longe da lama.
     // O cartão do carpete encolhido vira borrão (textura minúscula): encolhe
     // pouco (`CARPETE_BASE`); os fios levam o degradê até o limiar.
-    const encolher = <T extends { x: number; z: number; orla: number }>(lista: T[], some: number, base: number): T[] => {
-      const out: T[] = [];
-      for (const it of lista) {
-        const k = perto(it.x, it.z) * encosta(it.x, it.z);
-        if (k >= 1) {
-          out.push(it);
-          continue;
-        }
-        // A borda: o mesmo limiar para fios e cartões, recortado pelo ruído.
-        if (!gramaNaBorda(k, it.x, it.z, some)) continue;
-        it.orla *= base + (1 - base) * k;
-        out.push(it);
-      }
-      return out;
-    };
-    tufos = encolher(tufos, GRAMA_SOME, 0);
-    cartoes = encolher(cartoes, GRAMA_SOME, CARPETE_BASE);
-    flores = flores.filter((fl) => perto(fl.x, fl.z) > 0.7 && encosta(fl.x, fl.z) > 0.7);
+    const encolher = <T extends { x: number; z: number; orla: number }>(lista: T[], some: number, base: number): AosPoucos<T[]> => ficam(lista, (it) => {
+      const k = perto(it.x, it.z) * encosta(it.x, it.z);
+      if (k >= 1) return true;
+      // A borda: o mesmo limiar para fios e cartões, recortado pelo ruído.
+      if (!gramaNaBorda(k, it.x, it.z, some)) return false;
+      it.orla *= base + (1 - base) * k;
+      return true;
+    });
+    tufos = yield* encolher(tufos, GRAMA_SOME, 0);
+    cartoes = yield* encolher(cartoes, GRAMA_SOME, CARPETE_BASE);
+    flores = yield* ficam(flores, (fl) => perto(fl.x, fl.z) > 0.7 && encosta(fl.x, fl.z) > 0.7);
   }
   const gastar = opcoes.gastarNaAgua;
   if (gastar) {
     // CB3: o trilho pisado tem fios ralos e nenhuma flor; o sorteio é pela
     // posição (o mesmo em qualquer chunk ou janela).
-    tufos = tufos.filter((t) => ruidoValor(t.x / 0.21, t.z / 0.21, S_GASTO) >= TRILHO_RALEIA * gastar(t.x, t.z));
+    tufos = yield* ficam(tufos, (t) => ruidoValor(t.x / 0.21, t.z / 0.21, S_GASTO) >= TRILHO_RALEIA * gastar(t.x, t.z));
     flores = flores.filter((fl) => gastar(fl.x, fl.z) < 0.15);
   }
 
   const sobPlanta = opcoes.sobPlanta;
-  if (sobPlanta) tufos = tufos.filter((t) => !sobPlanta(t.x, t.z));
+  if (sobPlanta) tufos = yield* ficam(tufos, (t) => !sobPlanta(t.x, t.z));
 
   const recentes = opcoes.recentes;
   if (recentes) {
@@ -528,6 +538,7 @@ export function instanciarGrama(
   const painel = recentes?.cartoes ?? [], totalCartoes = cartoes.length + painel.length;
   const matrizesCartoes = new Float32Array(totalCartoes * 16);
   for (let i = 0; i < cartoes.length; i++) {
+    if (i % PLANTAS_POR_PASSO === PLANTAS_POR_PASSO - 1) yield;
     const c: Cartao = cartoes[i];
     // Espelhar a largura em metade dos cartões dobra a variedade da textura
     // (a mesma 128×128 serve sem repetir o padrão no olho).
@@ -558,6 +569,7 @@ export function instanciarGrama(
   const matrizesTufos = new Float32Array(totalTufos * 16);
   const deitar = opcoes.deitarNaAgua;
   for (let i = 0; i < tufos.length; i++) {
+    if (i % PLANTAS_POR_PASSO === PLANTAS_POR_PASSO - 1) yield;
     const t: Tufo = tufos[i];
     const k = crescer ? crescer(t.x, t.z) : 1;
     const orla = orlaCrescida(t.orla, k);
@@ -581,6 +593,7 @@ export function instanciarGrama(
   const alturaMedia = (g.altura[0] + g.altura[1]) / 2;
   soltos.forEach((s, i) => compor(matrizesTufos, tufos.length + i, s.x, s.y, s.z, s.giro, s.tam, alturaMedia * s.tam * noLugar(s), s.tam, s.tombo));
 
+  yield;
   // --- flores --------------------------------------------------------------
   const matrizesFlores = new Float32Array(flores.length * 16);
   for (let i = 0; i < flores.length; i++) {
@@ -619,6 +632,7 @@ export function instanciarGrama(
     tonsBeira[i * 3 + 2] = b.tampa ? 1 : 0;
   }
 
+  yield;
   // --- baldes de desenho ----------------------------------------------------
   const lado = LADO_BALDE_GRAMA;
   const colunas = Math.max(1, Math.ceil(campos.largura / lado));

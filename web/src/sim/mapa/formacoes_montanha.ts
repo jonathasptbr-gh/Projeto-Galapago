@@ -17,6 +17,7 @@ import { receberPlano, type Plano } from './paredoes';
 import { NA_TRILHA, caminhoEm, chaoDoMiolo, quedaDoMiolo, temCaminhos } from './montanha_pedra';
 import { LONGE_DO_RELEVO, distanciaDaAguaDoRelevo, granitoDoRelevo, planoDoRelevo, rampaDoRelevo, rampasDoRelevo } from './relevo';
 import { hash2 } from './ruido';
+import { receberTravessias, type TravessiasDoRio } from './travessias_montanha';
 
 export interface Formacao {
   tipo: 'pinaculo' | 'arco';
@@ -111,8 +112,8 @@ export function formacoesDaMontanha(semente: number): readonly Formacao[] {
   return memo.get(chaveDoMundo(semente)) ?? guardar(semente, [...arcos(semente), ...pinaculos(semente)]);
 }
 
-/** O que se sabe da montanha inteira: o plano (com a divisa das rochas e os caminhos) e as formações. */
-export interface FormasDaMontanha { plano: Plano; formacoes: readonly Formacao[] }
+/** O que se sabe da montanha inteira: o plano (com a divisa das rochas e os caminhos), as formações e, vindas de outra thread, as travessias dos rios (B115). */
+export interface FormasDaMontanha { plano: Plano; formacoes: readonly Formacao[]; travessias?: readonly TravessiasDoRio[] }
 
 /** O retângulo entra no maciço? */
 function noMacico(x0: number, z0: number, x1: number, z1: number, semente: number): boolean {
@@ -135,6 +136,7 @@ export const formasDaMontanha = (semente: number): FormasDaMontanha => ({ plano:
 export function receberFormas(semente: number, f: FormasDaMontanha): void {
   receberPlano(semente, f.plano);
   if (!memo.has(chaveDoMundo(semente))) guardar(semente, f.formacoes);
+  if (f.travessias) receberTravessias(semente, f.travessias);
 }
 
 /** O que cobre a vista: um cilindro de pedra, do chão (ou do vão) ao topo (u). */

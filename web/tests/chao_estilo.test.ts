@@ -6,7 +6,7 @@ import { CARTAO_LADO, laminasDoCartaoPintado, texturaCartaoPintada } from '../sr
 import { NOMES_ESTILO_CHAO, matiz } from '../src/estilo_chao';
 import { ESTILO_PADRAO } from '../src/estilo';
 import { criarNuvens } from '../src/nuvens';
-import { instanciarGrama, prepararCamposGrama } from '../src/sim/grama_lote';
+import { instanciarGrama, prepararCamposGrama } from './apoio/de_uma_vez';
 import superficieJson from '../../dados/superficie.json';
 import { compilar } from './apoio/shader';
 

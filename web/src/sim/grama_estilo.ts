@@ -23,6 +23,7 @@
  * mudam.
  */
 
+import type { AosPoucos } from './aos_poucos';
 import type { LoteGrama } from './grama_lote';
 import { clamp01 } from './rng';
 
@@ -185,24 +186,24 @@ export function mesmoEstilo(a: ParamsEstiloGrama | undefined, b: ParamsEstiloGra
   return !!a && a.manchaEscala === b.manchaEscala && a.terraEscala === b.terraEscala && a.terraLimiar === b.terraLimiar;
 }
 
+/** B115: quantos fios entre uma parada e a seguinte. */
+export const FIOS_POR_PASSO = 512;
+
 /**
  * Estilo de uma camada (cartões ou tufos): calcula (quente, terra) na base de
  * cada instância e tira as de `some = 1`, mantendo a ordem das que ficam e
  * refazendo os cortes por balde. Devolve as matrizes e o estilo compactados.
+ * B115: em pedaços; parando ou não, o resultado é o mesmo.
  */
-export function estilizarCamada(
-  matrizes: Float32Array,
-  n: number,
-  cortes: Uint32Array,
-  p: ParamsEstiloGrama,
-  salvos?: ReadonlySet<string>,
-  cheio?: (x: number, z: number) => boolean
-): { matrizes: Float32Array; estilo: Float32Array; n: number; cortes: Uint32Array; sumiram: number } {
+export function* estilizarCamadaAosPoucos(
+  matrizes: Float32Array, n: number, cortes: Uint32Array, p: ParamsEstiloGrama, salvos?: ReadonlySet<string>, cheio?: (x: number, z: number) => boolean,
+): AosPoucos<{ matrizes: Float32Array; estilo: Float32Array; n: number; cortes: Uint32Array; sumiram: number }> {
   const fica = new Uint8Array(n);
   const q = new Float32Array(n);
   const t = new Float32Array(n);
   let m = 0;
   for (let i = 0; i < n; i++) {
+    if (i % FIOS_POR_PASSO === FIOS_POR_PASSO - 1) yield;
     // A base em float32 é a do buffer (o que o `instanceMatrix[3]` dá na GPU).
     const x = matrizes[i * 16 + 12];
     const z = matrizes[i * 16 + 14];
@@ -214,6 +215,7 @@ export function estilizarCamada(
     t[i] = terra;
     m++;
   }
+  yield;
   const saida = m === n ? matrizes : new Float32Array(m * 16);
   const estilo = new Float32Array(m * PASSO_ESTILO);
   const novos = new Uint32Array(cortes.length);
@@ -235,10 +237,12 @@ export function estilizarCamada(
  * Estiliza o lote (cartões e tufos; flor e beira não leem o estilo). Muda o
  * lote no lugar e o devolve. `yMin`/`yMax` e a extensão por balde ficam como
  * vieram — calculadas com todas as instâncias (C7). Onde `cheio` diz sim não há clareira.
+ * B115: em pedaços; parando ou não, o resultado é o mesmo.
  */
-export function estilizarLote(lote: LoteGrama, p: ParamsEstiloGrama, cheio?: (x: number, z: number) => boolean): LoteGrama {
-  const c = estilizarCamada(lote.matrizesCartoes, lote.cartoes, lote.baldes.cortesCartoes, p, lote.touceiras, cheio);
-  const t = estilizarCamada(lote.matrizesTufos, lote.tufos, lote.baldes.cortesTufos, p, lote.touceiras, cheio);
+export function* estilizarLoteAosPoucos(lote: LoteGrama, p: ParamsEstiloGrama, cheio?: (x: number, z: number) => boolean): AosPoucos<LoteGrama> {
+  const c = yield* estilizarCamadaAosPoucos(lote.matrizesCartoes, lote.cartoes, lote.baldes.cortesCartoes, p, lote.touceiras, cheio);
+  yield;
+  const t = yield* estilizarCamadaAosPoucos(lote.matrizesTufos, lote.tufos, lote.baldes.cortesTufos, p, lote.touceiras, cheio);
   lote.matrizesCartoes = c.matrizes;
   lote.cartoes = c.n;
   lote.baldes.cortesCartoes = c.cortes;

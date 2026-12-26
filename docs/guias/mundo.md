@@ -83,7 +83,7 @@ Uma montanha por semente, de ~120 u, longe do começo do jogo. O plano do bioma 
   - **Lagos do alto** (`lagosDoAlto`): onde o rio é manso, na parte alta, ele alarga num lago plano de 4 a 9,5 u de raio e 1 a 2 u de fundo, de 3 a 12 por montanha. A água para nele e sai pela outra ponta.
 - **Pedras** (`pedrasDaMontanha`, em `pedra_malha.ts`), por zona, só no chão entre os blocos: pé, borda, patamar e sopé; na parede, só cascalho. As soltas têm [forma única](arte.md#pedras-soltas), e a partir de `GRANDE` só com apoio. As da água têm [desenho próprio](agua.md#margem-na-montanha).
 - **Volta:** de todo lugar a que se chega se sai a pé, pulando ou caindo; o que fecharia um canto, o pulo recusa. Teste `apoio/volta_montanha.ts`: nada prende, cume a pé, os três caminhos livres de ponta a ponta e 98% do chão andável ao alcance.
-- **Plano** (`planoDaMontanha`, 1,5 a 3 s): sai de um Worker próprio logo após o boot e vai às outras threads (`receberFormas`). Traz os caminhos e os rumos dos dois ou três **gigantes**, que só escolhem a divisa das rochas e as paradas do TELEPORTE.
+- **Plano** (`planoDaMontanha`, 1,5 a 3 s): sai de um Worker próprio após o boot e vai às outras threads (`receberFormas`); as travessias dos rios, 1 a 3 s depois. Traz os caminhos e os rumos dos dois ou três **gigantes**, que só escolhem a divisa das rochas e as paradas do TELEPORTE.
 - **Duas rochas** (`granitoDoRelevo`): uma linha que ondula entre os gigantes separa o granito (contrafortes, matacões, fendas a prumo) da rocha em camadas (ressaltos deitados, blocos). Forma, pedra e cor leem a mesma conta.
 - **Formações** (`formacoesDaMontanha`): um a três pináculos de 5 a 10 u por cume, fincados entre os blocos, e um ou dois arcos, portões da trilha. São uma lista só; a laje rente sai por célula.
 - **O que barra:** a pedra solta, o pináculo e os dois pés do arco; cascalho e laje, não. O bloco da montanha é chão: barra pela inclinação. Nada que barre cai no caminho nem onde fecharia uma passagem (`fechaPassagem`) ou deixaria um canto de chão preso entre a pedra e a queda (`fechaCanto`).
@@ -122,7 +122,7 @@ A janela de 5×5 chunks anda quando o corpo chega a `MARGEM_JANELA` células da 
 - **Alvos:** a próxima janela (W1) e a seguinte pela trajetória (W2). A ordem é por prazo: dados de W1, chunks que a troca exige, dados de W2, chunks dela, e o resto pela urgência. A troca em x e z juntos mira a janela diagonal.
 - **Urgência** é o tempo até a tela: a pegada da câmera no chão (`pegadaDaCamera`), com folga, estendida para o sol pelo alcance da sombra das copas, andando com o corpo.
 - **O que a troca exige:** os dados da janela e os chunks que cruzam a pegada mais `MARGEM_NECESSARIA` células. Os outros terminam depois e entram inteiros na tela.
-- **Montagem:** cada chunk sobe pelos trabalhos de `NOMES_JOBS`, dentro de `PREFETCH_ORCAMENTO_MS` por quadro: o seguinte só começa se a média dele cabe no que resta; o primeiro sempre roda. O da flora e o que mede a [sombra](render.md#sombra-do-sol) vão malha a malha; o terreno e a grama, em pedaços de `PASSO_MALHAS_MS`.
+- **Montagem:** cada chunk sobe pelos trabalhos de `NOMES_JOBS`, dentro de `PREFETCH_ORCAMENTO_MS` por quadro: o seguinte só começa se a média dele cabe no que resta; o primeiro sempre roda. O da flora e o da [sombra](render.md#sombra-do-sol) vão malha a malha; o terreno, o plantio e a grama, em pedaços de `PASSO_MALHAS_MS`.
 - **Parado:** só depois de `QUADROS_PARADO` quadros sem passo de física; um quadro solto sem passo não muda o alvo. A janela que deixa de ser alvo ainda fica por um tempo.
 - **Antes de entrar na cena** (os dois últimos trabalhos): esferas, listas e caixa dos cortes, e os buffers na GPU, até `SUBIDA_POR_QUADRO_BYTES` por quadro. Sem isso, tudo pesa no primeiro desenho, e na troca vários chunks caem juntos na vista.
 - **Quadro da troca:** sem preparo (salvo urgente ou no salto), leitura do entorno dos bichos nem descarte. Eles relêem só o que ela (`leituraContinua`) e as lajes que entraram ou saíram (`lajesMudadas`) alcançam.
@@ -133,19 +133,19 @@ A janela de 5×5 chunks anda quando o corpo chega a `MARGEM_JANELA` células da 
 - **Memória do Worker:** `MemoriaJanela` guarda os chunks do mapa e o campo de relevo da última janela, e o Worker guarda os últimos pares de mapa e vegetação. O que sai para a thread principal é cópia.
 
 **Quando o Worker atrasa**, nesta ordem:
-
-1. Chunk da janela atual na pegada e não montado: na folga da pegada, com os dados passa à frente, no orçamento, e sem eles espera até `ESPERA_CHUNK_MS`. Já na tela, ou sem Worker, é montado no quadro, um por quadro (`GALAPAGO_CHUNK_SINC`): travar é melhor que um buraco no chão.
+1. Chunk da pegada não montado passa à frente. Sem os dados, a página planta a grama dele em pedaços (`plantarAntes`), até `ORCAMENTO_SALTO_MS` por quadro; o que o Worker mandar no meio ainda vale. O refeito de uma cratera espera até `ESPERA_CHUNK_MS`.
+   - Com um pedido há mais de `WORKER_ATRASADO_MS`, troca pendente ou sem Worker, a sobra do quadro já planta o que está a `MARGEM_NECESSARIA` da pegada (`plantarCedo`).
+   - Já na tela, o que falta se termina no quadro, um chunk por quadro (`GALAPAGO_CHUNK_SINC`): travar é melhor que um buraco no chão.
 2. Troca pendente sem os dados: o Worker de **socorro** prepara só os dados da janela, em paralelo com o da fila, que é serial. Ele nasce e se aquece no boot; se a pendente muda, larga o pedido e pede a nova.
-3. Na borda da `Mundo`, o corpo **espera ali** até `ESPERA_BORDA_MS`, com o preparo andando no orçamento. No **salto** (o TELEPORTE o põe fora dela), o jogo para atrás da tela de espera até a janela e os chunks da câmera ficarem prontos, por até `ESPERA_SALTO_MS`.
+3. Na borda da `Mundo`, o corpo **espera ali** até `ESPERA_BORDA_MS`, com o preparo andando em `ORCAMENTO_SALTO_MS`. No **salto** (o TELEPORTE o põe fora dela), o jogo para atrás da tela de espera até a janela e os chunks da câmera ficarem prontos, por até `ESPERA_SALTO_MS`.
 4. Depois disso, troca forçada, com os chunks que faltam pelo último recurso; sem os dados, ou sem Worker, o preparo síncrono, que trava o quadro.
 
 **Conferir:** `?debug=1` e os logs `GALAPAGO_JANELA`, `GALAPAGO_TAREFA`, `GALAPAGO_SOCORRO` e `GALAPAGO_ESPERA_BORDA`. O registro traz esperas da borda e trocas síncronas. No jogo inteiro, em `web/`, após o build: `node bench/troca_janela.mjs 35 leste42`.
-**Corrida sem desenho:** `GALAPAGO_CORRIDA=1 tools/bench.sh bench/corrida_cpu.test.ts` anda com a cena e a fila de verdade, em Node, com Worker de latência fixa: CPU por fase, adiamentos e chunks sem montar na tela. `GALAPAGO_OTIM_OFF=chave,…` desliga chaves de `OTIM`.
+**Corrida sem desenho:** `GALAPAGO_CORRIDA=1 tools/bench.sh bench/corrida_cpu.test.ts` anda com a cena e a fila de verdade, em Node, com Worker de latência fixa (nos `B115`, preso): CPU por fase, adiamentos e chunks sem montar na tela. `GALAPAGO_OTIM_OFF=chave,…` desliga chaves de `OTIM`.
 
 **Armadilhas:**
-
 - O que o Worker entrega é igual ao que a thread principal calcularia: o caminho síncrono e o último recurso dependem disso. Conta nova no Worker ganha teste de paridade (`boot_worker`, `pesos_worker`, `memoria_worker`).
-- Bacias, ravinas, pedras da serra (dezenas de ms a frio) e caminhos da montanha (segundos) têm memória por thread. O Worker as manda com a janela e uma folga (`MARGEM_PEDRAS`). Em volta, esperar as bacias e as formas da montanha (`EsperaBacias`); além, não ler: o caminho usa a altura da beira.
+- Bacias, ravinas, pedras da serra (dezenas de ms a frio) e caminhos e travessias da montanha (segundos) têm memória por thread. O Worker as manda com folga (`MARGEM_PEDRAS`). Em volta, esperar as bacias e as formas da montanha (`EsperaBacias`); além, não ler: o caminho usa a altura da beira.
 - Chunk refeito pode espelhar um cartão de grama diferente: a paridade é do índice na região do pedido. Trocar chunk à vista pede algo que cubra, como a nuvem da cratera.
 - Geração e coordenada global se fazem em números JS, no mundo inteiro; a GPU só recebe coordenada local. Não mover a origem gráfica sem rebasear simulação, rota, traço e água.
 

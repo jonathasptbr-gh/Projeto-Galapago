@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { instanciarGrama, LADO_BALDE_GRAMA, prepararCamposGrama } from '../src/sim/grama_lote';
-import { alturaEm, lerFlor, lerGrama, semearCartoes, semearFlores, semearTufos } from '../src/sim/vegetacao';
+import { LADO_BALDE_GRAMA } from '../src/sim/grama_lote';
+import { alturaEm, lerFlor, lerGrama, semearFlores } from '../src/sim/vegetacao';
+import { instanciarGrama, prepararCamposGrama, semearCartoes, semearTufos } from './apoio/de_uma_vez';
 import superficieJson from '../../dados/superficie.json';
 
 /** Um gramado 40×24 com uma faixa de pedra: 3×2 baldes de 16 células. */

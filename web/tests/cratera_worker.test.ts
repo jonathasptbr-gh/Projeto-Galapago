@@ -89,7 +89,7 @@ async function cenaComCratera(
     }
   }
   // Daqui em diante, a grama plantada na thread principal (a do Worker já veio).
-  const grama = vi.spyOn(gramaChunk, 'gramaDosChunks');
+  const grama = vi.spyOn(gramaChunk, 'gramaDosChunksAosPoucos');
   while (cena.refeitosPendentes > 0) cena.processarRefeitos(Infinity);
   const hash = hashDosChunks(cena, sujos);
   const gramaNoQuadro = grama.mock.calls.length;

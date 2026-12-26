@@ -19,8 +19,8 @@
 import superficieJson from '../../../../dados/superficie.json';
 import {
   gramaNaBorda,
-  instanciarGrama,
-  prepararCamposGrama,
+  instanciarGramaAosPoucos,
+  prepararCamposGramaAosPoucos,
   type LoteGrama,
 } from '../grama_lote';
 import {
@@ -32,7 +32,8 @@ import {
   pontosCerdas,
   pontosFlor,
 } from '../grama_caixas';
-import { estilizarLote, PASSO_ESTILO, type ParamsEstiloGrama } from '../grama_estilo';
+import { estilizarLoteAosPoucos, FIOS_POR_PASSO, PASSO_ESTILO, type ParamsEstiloGrama } from '../grama_estilo';
+import { deUmaVez, type AosPoucos } from '../aos_poucos';
 import { lerGrama } from '../vegetacao';
 import { ALTURA_NIVEL } from '../natureza';
 import type { CampoNiveis } from '../niveis';
@@ -59,10 +60,10 @@ import { ruidoValor, smoothstep } from './ruido';
 import { AVANCO_MAX, ONDA_AMP, beiraAnda, inclinacaoEm, microRelevoEm, receitaDaBeira } from '../beira_viva';
 import { gramaDasRecentes } from '../arvore_deitada';
 import { recentesDaRegiao } from '../flora_plano';
-import { gerarRegiao, type MemoChunks } from './regiao';
-import { ALCANCE_FOLHAS, buffersDasFolhas, folhasDoChunk } from './folhas_chao';
-import { arvoresNaArea, type VegetacaoMapa } from './vegetacao';
-import { buffersDasPedras, lajesDoChunk, pedrasDoChunk } from './chao_pedras';
+import { adiantarChunk, gerarRegiao, type MemoChunks } from './regiao';
+import { ALCANCE_FOLHAS, buffersDasFolhas, folhasDoChunkAosPoucos } from './folhas_chao';
+import { arvoresNaAreaAosPoucos, type VegetacaoMapa } from './vegetacao';
+import { buffersDasPedras, lajesDoChunk, pedrasDoChunkAosPoucos } from './chao_pedras';
 import { naLajeDaMontanha, sobreALaje, type Laje } from './lajes_montanha';
 import { fundoDeCratera, removerArvoresDasCrateras, seloTocaArea, type CampoEditavel, type EdicaoRelevo } from './edicao_relevo';
 
@@ -233,9 +234,13 @@ export function margemDaGramaNaArea(
   altura: number,
   semente: number,
 ): MargemDaGrama | undefined {
+  return deUmaVez(margemDaGramaAosPoucos(x0, z0, largura, altura, semente));
+}
+
+function* margemDaGramaAosPoucos(x0: number, z0: number, largura: number, altura: number, semente: number): AosPoucos<MargemDaGrama | undefined> {
   const grade = gradeDaMargem(x0, z0, largura, altura, semente);
   if (!grade) return undefined;
-  grade.lerTudo();
+  yield* grade.lerTudo();
   return grade.temBeira() ? grade.margem : undefined;
 }
 
@@ -363,7 +368,7 @@ function gradeDaMargem(x0: number, z0: number, largura: number, altura: number, 
   /** Cria os campos da receita e a grade fina; obrigatório antes de usar `margem` (`distancia` e `temBeira` não os usam). */
   alocar: () => void;
   /** Lê a grade inteira, no nível de `perto` (sem isto, cada conta lê os pontos que usa). */
-  lerTudo: () => void;
+  lerTudo: () => AosPoucos<void>;
   lidos: () => number;
   /** Algum ponto da grade está perto da beira? Sem nenhum, a grama da área é a de longe da água. */
   temBeira: () => boolean;
@@ -444,9 +449,9 @@ function gradeDaMargem(x0: number, z0: number, largura: number, altura: number, 
     }
     if (Number.isFinite(v.nivel)) alto[i] = Math.min(1, alturaProcedural(x0 + x, z0 + z, semente) - v.nivel);
   };
-  const lerTudo = (): void => {
+  const lerTudo = function* (): AosPoucos<void> {
     alocar();
-    for (let z = 0; z < nz; z++) for (let x = 0; x < nx; x++) ler(x, z, LIDO_TUDO);
+    for (let z = 0; z < nz; z++, yield) for (let x = 0; x < nx; x++) ler(x, z, LIDO_TUDO);
     cheia = true;
   };
   const temBeira = (): boolean => {
@@ -694,27 +699,31 @@ const urzalPlantado = (semente: number, chao: (x: number, z: number) => number) 
  * `beira`: os cartões de junco e ciperácea, se houver. `recentes`: a cova e a
  * touceira das árvores caídas (R36). `chaoExato`: o chão que vale também fora da
  * região (a inclinação na borda), se `alturaChao` não valer.
+ * B115: em pedaços; parando ou não, o resultado é o mesmo.
  */
-export function gramaDaRegiao(
-  regiao: MapaGerado,
-  semente: number,
-  alturaChao: (x: number, z: number) => number,
-  beira?: readonly CartaoBeira[],
-  recentes?: ReturnType<typeof gramaDasRecentes>,
-  chaoExato = alturaChao,
-): LoteGrama {
-  const campos = prepararCamposGrama(celulasComCapimDaSerra(celulasComGramaNaAgua(regiao.celulas, regiao.origem, semente), regiao.origem, semente), {
+export function* gramaDaRegiaoAosPoucos(
+  regiao: MapaGerado, semente: number, alturaChao: (x: number, z: number) => number, beira?: readonly CartaoBeira[],
+  recentes?: ReturnType<typeof gramaDasRecentes>, chaoExato = alturaChao,
+): AosPoucos<LoteGrama> {
+  const naAgua = celulasComGramaNaAgua(regiao.celulas, regiao.origem, semente);
+  yield;
+  const celulas = celulasComCapimDaSerra(naAgua, regiao.origem, semente);
+  yield;
+  const campos = yield* prepararCamposGramaAosPoucos(celulas, {
     origem: regiao.origem,
     yNivel1: ALTURA_NIVEL,
     niveis: regiao.alturas,
   });
-  const margem = margemDaGramaNaArea(regiao.origem[0], regiao.origem[1], regiao.largura, regiao.altura, semente);
+  yield;
+  const margem = yield* margemDaGramaAosPoucos(regiao.origem[0], regiao.origem[1], regiao.largura, regiao.altura, semente);
+  yield;
   const altura1 = alturaDaGrama(campoGramaAlta(semente), semente), monte = gramaPelaCobertura(regiao, semente, chaoExato);
   const perto = monte ? (x: number, z: number): number => monte(x, z) * (margem ? margem.perto(x, z) : 1) : margem?.perto ?? (RELEVO_NOVO.ligada ? () => 1 : undefined);
   // R27: as manchas de grama alta ficam além do capim da beira; onde a grama da margem é outra, vale a da margem.
   const crescerNaAgua = (x: number, z: number): number => altura1(margem ? margem.crescer(x, z) : 1, x, z);
   const naMata = MATA_ZONAS.ligada;
-  return instanciarGrama(campos, superficieJson, {
+  yield;
+  return yield* instanciarGramaAosPoucos(campos, superficieJson, {
     beira: naMata ? beira?.filter((b) => b.tipo === CARTAO_ARBUSTO || b.tipo === CARTAO_ARBUSTO_FLOR || !trilhaLimpa(b.x, b.z, semente)) : beira,
     recentes,
     alturaChao,
@@ -820,6 +829,13 @@ export function gramaDosChunks(
   /** R36: com ela, a grama conhece as árvores caídas; R32: e, com a densidade das árvores, o chunk ganha as folhas no chão. */
   flora?: FloraDaGrama
 ): GramaChunk[] {
+  return deUmaVez(gramaDosChunksAosPoucos(chunks, semente, memo, relevo, estilo, flora));
+}
+
+/** B115: `gramaDosChunks` em pedaços: a página planta ao longo de vários quadros o chunk que o Worker não entregou. O lote é o mesmo, parando ou não. */
+export function* gramaDosChunksAosPoucos(
+  chunks: ReadonlyArray<readonly [number, number]>, semente: number, memo: MemoChunks = new Map(), relevo?: CampoNiveis, estilo?: ParamsEstiloGrama, flora?: FloraDaGrama,
+): AosPoucos<GramaChunk[]> {
   if (!chunks.length) return [];
   let cx0 = Infinity;
   let cz0 = Infinity;
@@ -832,6 +848,11 @@ export function gramaDosChunks(
     cz1 = Math.max(cz1, cz);
   }
   const m = MARGEM_GRAMA_CHUNK;
+  // Os chunks do mapa que a região lê, um por vez.
+  for (let cz = cz0 - 1; cz <= cz1 + 1; cz++) for (let cx = cx0 - 1; cx <= cx1 + 1; cx++) {
+    yield* adiantarChunk(cx, cz, semente, memo);
+    yield;
+  }
   const regiao = gerarRegiao(
     cx0 * TAMANHO_CHUNK - m,
     cz0 * TAMANHO_CHUNK - m,
@@ -862,7 +883,14 @@ export function gramaDosChunks(
   // As plantas de uma consulta só: a dos pés de junco (B40), que vai mais longe.
   const longe = plantasDosPes(...area, semente, FAIXA_JUNCO.alcance);
   const plantas = longe.filter((p) => p.x >= areaBeira[0] && p.x < areaBeira[2] && p.z >= areaBeira[1] && p.z < areaBeira[3]);
+  yield;
   const dasCaidas = flora ? gramaDasCaidas(regiao, semente, campoRelevo, flora) : undefined;
+  yield;
+  // Um ladrilho de moitas por vez: cada um fica guardado.
+  for (let z = cz0 - 1; z <= cz1 + 1; z++) for (let x = cx0 - 1; x <= cx1 + 1; x++) {
+    moitasDaMataDoRelevo(x * TAMANHO_CHUNK, z * TAMANHO_CHUNK, (x + 1) * TAMANHO_CHUNK, (z + 1) * TAMANHO_CHUNK, semente);
+    yield;
+  }
   // FL1c: e as moitas de esconder longe da água (os mesmos cartões da moita da beira).
   // R36: a moita que estava na cova saiu com a terra (`arbustosForaDasCovas` tira o abrigo e a sombra).
   const cartoesBeira = cartoesDaBeira([...plantas, ...moitasDaMataDoRelevo(...areaBeira, semente)]
@@ -879,10 +907,13 @@ export function gramaDosChunks(
     ),
   );
   const chao = (x: number, z: number): number => alturaChaoGrampeada(campoRelevo, x, z);
-  const lote = gramaDaRegiao(regiao, semente, chao, cartoesBeira, dasCaidas, chaoDoChunk({ campo: campoRelevo, semente }));
+  const lote = yield* gramaDaRegiaoAosPoucos(regiao, semente, chao, cartoesBeira, dasCaidas, chaoDoChunk({ campo: campoRelevo, semente }));
+  yield;
   // MA4d: a grama não atravessa as lajes da montanha. Uma cratera no chunk vizinho também tira a laje que alcança este.
   const lajes = chunks.map(([cx, cz]) => lajesDoChunk(cx, cz, semente, (relevo as CampoEditavel | undefined)?.crateras));
-  const porChunk = repartir(lote, chunks, crs, lajes);
+  yield;
+  const porChunk = yield* repartirAosPoucos(lote, chunks, crs, lajes);
+  yield;
   if (dasCaidas) {
     // Só no chunk que tem touceira: a chave de cada tufo custa mais que o estilo dele.
     for (const g of porChunk) {
@@ -892,7 +923,8 @@ export function gramaDosChunks(
   }
   for (const g of porChunk) {
     g.lote.semente = semente;
-    if (estilo) estilizarNoLugar(g.lote, estilo);
+    if (estilo) yield* estilizarNoLugarAosPoucos(g.lote, estilo);
+    yield;
   }
   // B40: a faixa do junco na água, com os pés até o alcance fora dos chunks
   // (a faixa do vizinho entra sem corte na divisa).
@@ -903,13 +935,16 @@ export function gramaDosChunks(
       if (f) g.lote.faixaJunco = f;
     }
   }
+  yield;
   // MA3b: o chão de pedra e de terra da montanha ganha pedra solta.
   for (const [i, g] of porChunk.entries()) {
-    const p = pedrasDoChunk(g.cx, g.cz, semente, campoRelevo, crs, undefined, lajes[i]);
+    const p = yield* pedrasDoChunkAosPoucos(g.cx, g.cz, semente, campoRelevo, crs, undefined, lajes[i]);
     if (p) g.lote.pedras = p;
+    yield;
   }
   if (flora?.densidadeArvores) {
-    const arvores = arvoresNaArea(regiao, semente, flora.densidadeArvores, { x0: area[0], z0: area[1], largura: area[2] - area[0], altura: area[3] - area[1] }, ALCANCE_FOLHAS);
+    const arvores = yield* arvoresNaAreaAosPoucos(regiao, semente, flora.densidadeArvores, { x0: area[0], z0: area[1], largura: area[2] - area[0], altura: area[3] - area[1] }, ALCANCE_FOLHAS);
+    yield;
     // A árvore que uma cratera levou não solta mais folha, nem no chunk vizinho (todas as crateras, não só as daqui).
     // O vizinho já montado que o selo não toca só muda quando for refeito.
     removerArvoresDasCrateras({ arvores }, (relevo as CampoEditavel | undefined)?.crateras ?? []);
@@ -918,8 +953,9 @@ export function gramaDosChunks(
     for (const [i, g] of porChunk.entries()) {
       // MA4d: a folha não nasce por dentro da laje.
       const tira = lajes[i].length ? (x: number, z: number, folga: number): boolean => !!dasCaidas?.tira(x, z, folga) || lajes[i].some((l) => sobreALaje(l, x, z)) : dasCaidas?.tira;
-      const f = folhasDoChunk(g.cx, g.cz, semente, campoRelevo, arvores, crs, tira, moitas);
+      const f = yield* folhasDoChunkAosPoucos(g.cx, g.cz, semente, campoRelevo, arvores, crs, tira, moitas);
       if (f) g.lote.folhas = f;
+      yield;
     }
   }
   return porChunk;
@@ -940,12 +976,19 @@ export function quenteNoLugar(semente: number): (quente: number, x: number, z: n
 
 /** O estilo do lote (`estilizarLote`) com o tom do lugar dele: no preparo do chunk e na vista, que o refaz quando os números mudam. */
 export function estilizarNoLugar(lote: LoteGrama, p: ParamsEstiloGrama): LoteGrama {
+  return deUmaVez(estilizarNoLugarAosPoucos(lote, p));
+}
+
+function* estilizarNoLugarAosPoucos(lote: LoteGrama, p: ParamsEstiloGrama): AosPoucos<LoteGrama> {
   const semente = lote.semente;
-  estilizarLote(lote, p, semente !== undefined ? (x, z) => serraPorCima(x, z, semente) > SEM_CLAREIRA : undefined);
+  yield* estilizarLoteAosPoucos(lote, p, semente !== undefined ? (x, z) => serraPorCima(x, z, semente) > SEM_CLAREIRA : undefined);
   if (lote.semente === undefined) return lote;
   const tom = quenteNoLugar(lote.semente);
   for (const [m, e] of [[lote.matrizesCartoes, lote.estiloCartoes!], [lote.matrizesTufos, lote.estiloTufos!]] as const) {
-    for (let i = 0, j = 0; i < e.length; i += PASSO_ESTILO, j += 16) e[i] = tom(e[i], m[j + 12], m[j + 14]);
+    for (let i = 0, j = 0; i < e.length; i += PASSO_ESTILO, j += 16) {
+      if (i % (FIOS_POR_PASSO * PASSO_ESTILO) === 0) yield;
+      e[i] = tom(e[i], m[j + 12], m[j + 14]);
+    }
   }
   return lote;
 }
@@ -993,13 +1036,11 @@ function separarTonsAgua(e: Float32Array): { tons: Float32Array; agua: Float32Ar
  * Dentro do chunk a ordem é a do lote (a de antes do L2.1), em
  * `TRECHOS_GRAMA` trechos contíguos (ver `FAIXA_TRECHO_GRAMA`); `yMin`/`yMax`,
  * o retângulo das posições e a extensão real (C7) por trecho.
+ * B115: em pedaços; parando ou não, o resultado é o mesmo.
  */
-export function repartir(
-  lote: LoteGrama,
-  chunks: ReadonlyArray<readonly [number, number]>,
-  crateras: readonly EdicaoRelevo[] = [],
-  lajes: ReadonlyArray<readonly Laje[]> = [],
-): GramaChunk[] {
+export function* repartirAosPoucos(
+  lote: LoteGrama, chunks: ReadonlyArray<readonly [number, number]>, crateras: readonly EdicaoRelevo[] = [], lajes: ReadonlyArray<readonly Laje[]> = [],
+): AosPoucos<GramaChunk[]> {
   const n = chunks.length;
   // O índice de cada chunk pedido no retângulo que envolve todos (-1: não pedido).
   let cx0 = Infinity, cz0 = Infinity, cx1 = -Infinity, cz1 = -Infinity;
@@ -1029,9 +1070,10 @@ export function repartir(
   const baldeLote = camadas.map((cm) => new Int32Array(cm.total));
   const minCol = new Int32Array(n).fill(2 ** 30);
   const minLin = new Int32Array(n).fill(2 ** 30);
-  camadas.forEach((cm, li) => {
+  for (const [li, cm] of camadas.entries()) {
     let b = 0;
     for (let i = 0; i < cm.total; i++) {
+      if (i % FIOS_POR_PASSO === 0) yield;
       while (b + 1 < cm.cortes.length && cm.cortes[b + 1] <= i) b++;
       const x = cm.matrizes[i * 16 + 12];
       const z = cm.matrizes[i * 16 + 14];
@@ -1046,14 +1088,14 @@ export function repartir(
       minCol[k] = Math.min(minCol[k], b % colunas);
       minLin[k] = Math.min(minLin[k], Math.floor(b / colunas));
     }
-  });
+  }
   // Por trecho (chunk × trecho): a altura de plantio e o retângulo das
   // posições (piso das células) das quatro camadas.
   const yMin = new Float32Array(n * NT).fill(Infinity);
   const yMax = new Float32Array(n * NT).fill(-Infinity);
   const ret = new Float32Array(n * NT * 4);
   for (let v = 0; v < n * NT; v++) ret.set([Infinity, Infinity, -Infinity, -Infinity], v * 4);
-  const reparte = (cm: Camada, li: number): { m: Float32Array[]; n: number[]; e: Float32Array[]; cortes: Uint32Array[] } => {
+  const reparte = function* (cm: Camada, li: number): AosPoucos<{ m: Float32Array[]; n: number[]; e: Float32Array[]; cortes: Uint32Array[] }> {
     const vaga = new Int32Array(cm.total);
     const conta = new Uint32Array(n * NT);
     // A faixa corrente de cada peça de cada chunk (monótona na ordem do lote).
@@ -1084,6 +1126,7 @@ export function repartir(
       if (fx + 1 > ret[r + 2]) ret[r + 2] = fx + 1;
       if (fz + 1 > ret[r + 3]) ret[r + 3] = fz + 1;
     }
+    yield;
     // Cortes de cada chunk (NT + 1) e o cursor de cada trecho. O trecho cresce
     // ao longo da ordem do lote dentro do chunk: a cópia pelos cursores
     // devolve a MESMA sequência de antes, só com os cortes.
@@ -1111,7 +1154,12 @@ export function repartir(
     }
     return { m, n: totais, e, cortes };
   };
-  const [c, t, f, be] = camadas.map(reparte);
+  const c = yield* reparte(camadas[0], 0);
+  yield;
+  const t = yield* reparte(camadas[1], 1);
+  yield;
+  const f = yield* reparte(camadas[2], 2), be = yield* reparte(camadas[3], 3);
+  yield;
   const forma = formasDaGrama();
   const passo = NT * EXTENSAO_POR_BALDE;
   return chunks.map(([cx, cz], k) => {
