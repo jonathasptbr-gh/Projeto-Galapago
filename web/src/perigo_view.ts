@@ -5,6 +5,7 @@ import {
   Cacadores, ESPECIES, FILHOTES, empurrar, tratoDaDieta, type Cacador, type ConsultasCacador, type DefsCacadores, type Especie,
   type GolpeDela, type Membro, type Motivo, type Oferta, type Zona,
 } from './sim/cacadores';
+import { comSombraDaNoite } from './luz_dos_elementos';
 import { virarPara } from './sim/imagem';
 import { AlturaDoCorpo, type Apoio } from './sim/altura_corpo';
 import type { Sobrevivencia } from './sobrevivencia';
@@ -103,23 +104,25 @@ const COR = {
 };
 const COR_ZONA = 0xd41a14;
 
+const corpoDeCor = (color: number): THREE.MeshLambertMaterial => comSombraDaNoite(new THREE.MeshLambertMaterial({ color }));
+
 function montarCacador(scene: THREE.Scene, esp: Especie): CorpoCacador {
   const herb = esp === 'herbivoro';
   const cor = COR[esp];
   const g = new THREE.Group();
   const raio = herb ? 0.42 : 0.3;
   const comp = herb ? 1.0 : 0.8;
-  const corpo = new THREE.Mesh(new THREE.CapsuleGeometry(raio, comp, 3, 8), new THREE.MeshLambertMaterial({ color: cor.corpo }));
+  const corpo = new THREE.Mesh(new THREE.CapsuleGeometry(raio, comp, 3, 8), corpoDeCor(cor.corpo));
   corpo.rotation.z = Math.PI / 2;
   const cabeca = new THREE.Group();
   const cab = new THREE.Mesh(
     new THREE.BoxGeometry(herb ? 0.42 : 0.34, herb ? 0.36 : 0.28, herb ? 0.36 : 0.28),
-    new THREE.MeshLambertMaterial({ color: cor.cabeca }),
+    corpoDeCor(cor.cabeca),
   );
   cab.position.x = herb ? 0.2 : 0.16;
   cabeca.add(cab);
   if (herb) {
-    const mat = new THREE.MeshLambertMaterial({ color: 0xe6dcc4 });
+    const mat = corpoDeCor(0xe6dcc4);
     for (const s of [-1, 1]) {
       const chifre = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.3, 6), mat);
       chifre.position.set(0.22, 0.24, s * 0.15);
@@ -128,13 +131,13 @@ function montarCacador(scene: THREE.Scene, esp: Especie): CorpoCacador {
     }
   }
   cabeca.position.set(comp / 2 + raio * 0.7, 0.12, 0);
-  const pata = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.34, 0.1), new THREE.MeshLambertMaterial({ color: cor.cabeca }));
+  const pata = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.34, 0.1), corpoDeCor(cor.cabeca));
   pata.position.set(comp / 2, -raio, 0.12);
   g.add(corpo, cabeca, pata);
   g.visible = false;
 
   const cria: THREE.Mesh[] = [];
-  const matCria = new THREE.MeshLambertMaterial({ color: cor.cria });
+  const matCria = corpoDeCor(cor.cria);
   for (let k = 0; k < FILHOTES; k++) {
     const f = new THREE.Mesh(new THREE.SphereGeometry(herb ? 0.2 : 0.14, 8, 6), matCria);
     f.scale.set(1.4, 0.9, 1);
@@ -145,7 +148,7 @@ function montarCacador(scene: THREE.Scene, esp: Especie): CorpoCacador {
   if (herb) {
     const geo = new THREE.CapsuleGeometry(raio * 0.9, comp * 0.9, 3, 8);
     geo.rotateZ(Math.PI / 2);
-    const mat = new THREE.MeshLambertMaterial({ color: 0x806a4e });
+    const mat = corpoDeCor(0x806a4e);
     for (let k = 0; k < (DC.herbivoro.manada ?? 3); k++) {
       const b = new THREE.Mesh(geo, mat);
       b.visible = false;
@@ -237,7 +240,7 @@ export function criarPerigoView(scene: THREE.Scene, sobrevivencia: Sobrevivencia
 
   const presa = new THREE.Mesh(
     new THREE.SphereGeometry(0.2, 10, 8),
-    new THREE.MeshLambertMaterial({ color: 0xd8c08a }),
+    corpoDeCor(0xd8c08a),
   );
   presa.scale.set(1.3, 0.9, 1);
   presa.visible = false;
@@ -253,7 +256,7 @@ export function criarPerigoView(scene: THREE.Scene, sobrevivencia: Sobrevivencia
   const pedidos = new Map<Especie, ((c: Cacador) => void) | null>();
   /** E4b-2 (teste OFERECER COMIDA): a carne largada aos pés dela. */
   let carne: Oferta | null = null;
-  const carneVista = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.14, 0.2), new THREE.MeshLambertMaterial({ color: 0x8c2a22 }));
+  const carneVista = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.14, 0.2), corpoDeCor(0x8c2a22));
   carneVista.visible = false;
   scene.add(carneVista);
   let ultimoJ: { x: number; z: number } | null = null;

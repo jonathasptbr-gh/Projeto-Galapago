@@ -132,16 +132,16 @@ describe('água A6 — gotas acompanham a luz real (respingos A5d)', () => {
   }
   const lum = (c: THREE.Color) => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
 
-  it('ao meio-dia a gota fica perto de luzCena; à noite cai bem abaixo do piso de 25%', () => {
+  it('ao meio-dia a gota fica perto de luzCena; à noite nunca passa da luz do chão', () => {
     const atualizar = preparar();
     const dia = atualizar(14, 12);
     expect(lum(dia.gotas) / lum(dia.cena)).toBeGreaterThan(0.8);
     expect(lum(dia.gotas) / lum(dia.cena)).toBeLessThan(1.3);
-    // Lua cheia às 23 h e lua nova às 23 h: a gota nunca acende como a partícula.
-    for (const d of [14, 0]) {
+    // Lua cheia às 23 h e lua nova às 23 h: a gota nunca acende sobre o chão.
+    for (const [d, teto] of [[14, 0.45], [0, 0.08]]) {
       const noite = atualizar(d, 23);
-      expect(lum(noite.gotas)).toBeLessThan(lum(noite.cena) * 0.6);
-      expect(lum(noite.gotas)).toBeLessThan(lum(dia.gotas) * 0.15);
+      expect(lum(noite.gotas)).toBeLessThan(lum(noite.cena));
+      expect(lum(noite.gotas)).toBeLessThan(lum(dia.gotas) * teto);
     }
   });
 });

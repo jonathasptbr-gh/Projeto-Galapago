@@ -415,10 +415,15 @@ function temNevoaDeQueda(renderer: THREE.WebGLRenderer, cena: THREE.Scene): bool
   return renderer.renderLists.get(cena, 0).transparent.some(({ object }) => object.name === NOME_NEVOA_DA_QUEDA);
 }
 
+/** As cores do corpo da água, como nos dados. */
+const corpoDaAgua = { rasa: new THREE.Color(), funda: new THREE.Color() };
+/** Quanto o corpo da água perde na noite sem lua: azul sobre luz azul, ele acendia ao lado do capim. */
+const CORPO_SEM_LUA = 0.6;
+
 /** Paleta da água (`dados/estilo.json` → `agua`), compartilhada pelas poças, rios e lagos. */
 export function configurarEstiloAgua(e: EstiloAgua): void {
-  luzAgua.uAguaRasa.value.set(e.rasa);
-  luzAgua.uAguaFunda.value.set(e.funda);
+  luzAgua.uAguaRasa.value.copy(corpoDaAgua.rasa.set(e.rasa));
+  luzAgua.uAguaFunda.value.copy(corpoDaAgua.funda.set(e.funda));
   luzAgua.uAguaEspuma.value.set(e.espuma);
   luzAgua.uAguaEspumaForca.value = e.espumaForca;
   luzAgua.uAguaReflexo.value = e.reflexo;
@@ -482,13 +487,15 @@ export function luzDaAgua(): THREE.Color {
  * Por quadro: tempo, luz e as cores do céu (horizonte = `ceu`, a da névoa;
  * `zenite` o alto do domo; o reflexo pinta o gradiente entre as duas). A câmera
  * é a do jogo: a lâmina relê a matriz exata do quadro (`atualizarCameraAgua`).
- * Os astros (`LuminaresAgua`) acendem o brilho do sol e da lua.
+ * Os astros (`LuminaresAgua`) acendem o brilho do sol e da lua; `semLua` (0–1) escurece o corpo da água.
  */
 export function atualizarLuzDaAgua(
   tempo: number, luz: THREE.Color,
   ceu: THREE.Color, camera: THREE.Camera, zenite?: THREE.Color,
-  astros?: LuminaresAgua, corSol?: THREE.Color,
+  astros?: LuminaresAgua, corSol?: THREE.Color, semLua = 0,
 ): void {
+  luzAgua.uAguaRasa.value.copy(corpoDaAgua.rasa).multiplyScalar(1 - CORPO_SEM_LUA * semLua);
+  luzAgua.uAguaFunda.value.copy(corpoDaAgua.funda).multiplyScalar(1 - CORPO_SEM_LUA * semLua);
   luzAgua.uAguaTempo.value = tempo;
   atualizarBeiraViva(tempo);
   luzAgua.uAguaLuz.value.copy(luz);

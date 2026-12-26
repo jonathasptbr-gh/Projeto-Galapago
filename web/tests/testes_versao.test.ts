@@ -50,7 +50,7 @@ describe('testes da versão (⚙ MEDIÇÃO E TESTES)', () => {
       'ir_campo', 'ir_mata', 'ir_serra', 'ir_montanha', 'ir_cachoeira', 'ir_pantano', 'ir_rio', 'ir_lago', 'ir_colina', 'ir_ravina',
     ]);
     expect(ids(corte('id="momentosBox"', '<details class="grupo" id="grupoMedicao">'))).toEqual([
-      'testeNoiteVagalumes', 'testePrimavera', 'testeVirada', 'testeRajada', 'testeSoproPulo', 'testeSons',
+      'testeNoiteVagalumes', 'testeLuaCheia', 'testeMeiaLua', 'testeLuaNova', 'testePrimavera', 'testeVirada', 'testeRajada', 'testeSoproPulo', 'testeSons',
     ]);
     // TESTES DA VERSÃO: só escolhas abertas e entregas ainda não vistas.
     expect(ids(corte('id="testesBox"', 'id="necessidades"'))).toEqual([]);

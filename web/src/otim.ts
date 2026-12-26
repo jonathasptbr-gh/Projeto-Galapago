@@ -189,7 +189,7 @@ export const OTIM = {
    * SwiftShader (que calcula em 32 bits) a imagem é a mesma (0 px) e, com o
    * arredondamento do fp16 emulado, 99,3 % dos pixels ficam com a mesma
    * luminância, a média igual e o resto em pontos soltos de 1–4 níveis (um
-   * degrau do alvo RGBA8 linear), sem faixa; o ganho se mede no aparelho
+   * degrau do alvo de 8 bits), sem faixa; o ganho se mede no aparelho
    * (TESTE DE GPU, etapa `sem-mediump`).
    * Desligada: o fragmento de antes, todo `highp`.
    */

@@ -136,7 +136,7 @@ function guardar(mats: Iterable<THREE.Material>): () => void {
   };
 }
 
-/** O leitor do estêncil: 8 passes de tela, um por bit, somados na cor (valor exato 0..255). */
+/** O leitor do estêncil: 8 passes de tela, um por bit, somados no alfa (valor exato 0..255): a cor do alvo é sRGB, e a soma sairia curva. */
 class LeitorEstencil {
   private readonly cena = new THREE.Scene();
   private readonly cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
@@ -147,7 +147,7 @@ class LeitorEstencil {
     for (let b = 0; b < 8; b++) {
       const m = new THREE.ShaderMaterial({
         vertexShader: 'void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }',
-        fragmentShader: `void main() { gl_FragColor = vec4(${((1 << b) / 255).toFixed(10)}, 0.0, 0.0, 1.0); }`,
+        fragmentShader: `void main() { gl_FragColor = vec4(0.0, 0.0, 0.0, ${((1 << b) / 255).toFixed(10)}); }`,
         depthTest: false,
         depthWrite: false,
         blending: THREE.CustomBlending,
@@ -214,6 +214,7 @@ export function censoTela(ctx: ContextoCenso, so?: readonly Categoria[]): Result
   const camera = ctx.camera();
   const { w, h } = pipeline.getSize();
   const alvo = new THREE.WebGLRenderTarget(w, h, { depthBuffer: true, stencilBuffer: true });
+  alvo.texture.colorSpace = pipeline.fundoAgua.textura.colorSpace; // O formato do fundo, senão a cópia da água falha.
   const leitor = new LeitorEstencil();
   const px = new Uint8Array(w * h * 4);
   const lista = desenhaveis(cena);
@@ -242,7 +243,7 @@ export function censoTela(ctx: ContextoCenso, so?: readonly Categoria[]): Result
   const contar = (): Uint8Array => {
     leitor.ler(renderer, alvo, px);
     const v = new Uint8Array(w * h);
-    for (let i = 0; i < w * h; i++) v[i] = px[i * 4];
+    for (let i = 0; i < w * h; i++) v[i] = px[i * 4 + 3];
     return v;
   };
   const presentes = [...new Set(por.values())];

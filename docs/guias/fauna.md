@@ -136,8 +136,8 @@ Quatro chamadas no máximo: pontos, formas, buracos e água.
 ![Peixe nadando e sapo, no palco](../estudos/b51c/b51c_palco.png)
 
 - **Formas:** uma malha só tem todos os desenhos (`geometriaDasFormas`); a instância escolhe o dela em `aPose.x` e o resto colapsa num ponto. Pose e cor vêm por instância; patas e cauda se mexem no vértice, pelo osso (`aOsso`, `GLSL_BICHO_ANIMA`).
-- **Água** (`geometriaDaAgua`): peixe em fuso com nado no vértice e a sombra borrada no leito, depois da lâmina.
-- **Tamanho de leitura** (`PISO_LEITURA`): o bicho não fica menor que um piso, fixo em qualquer altura da câmera, senão some na tela. São pontos a nuvem de insetos e, de longe, a cigarra.
+- **Água** (`geometriaDaAgua`): peixe em fuso com nado no vértice e a sombra borrada no leito, depois da lâmina. De noite ele é uma silhueta mais escura que a água (`PEIXE_DE_NOITE`), em qualquer lua.
+- **Tamanho de leitura** (`PISO_LEITURA`): o bicho não fica menor que um piso, fixo em qualquer altura da câmera, senão some na tela. São pontos a nuvem de insetos (de noite, clara sobre o capim) e, de longe, a cigarra.
 
 **Conferir:** etapa `microfauna` do [TESTE DE GPU](medicao.md#teste-de-gpu). Testes `b51b_r18b_bichos.test.ts` e `r18e_esquilo_rato.test.ts`.
 
@@ -180,7 +180,7 @@ Vida só visual: nada disto alimenta. Usa o habitat e a grade da microfauna, com
 - **Borboleta e libélula** têm quase o tamanho real e se destacam por cor e brilho leve. As asas leem um atlas com borda, mancha e nervura (`pixelsAtlasAsas`).
 - **Flor de perto** é um cartão deitado com cinco pétalas e o miolo da espécie; de longe, um ponto.
 
-**Conferir:** ⚙ › TELEPORTE › LUGARES › **CAMPO** e **MATA**, de dia; MOMENTOS › **NOITE COM VAGALUMES** e **PRIMAVERA FLORIDA**; etapa `cenario-vivo` do TESTE DE GPU. Testes `e3e_cenario_vivo`, `lc8_flores`, `r25_borboletas`, `r34_esquilo`, `esquilo_casca` e `cb6_bichos`.
+**Conferir:** ⚙ › TELEPORTE › LUGARES › **CAMPO** e **MATA**, de dia; MOMENTOS › **NOITE COM VAGALUMES**, as [três luas](clima.md#céu-e-luz) e **PRIMAVERA FLORIDA**; etapa `cenario-vivo` do TESTE DE GPU. Testes `e3e_cenario_vivo`, `lc8_flores`, `r25_borboletas`, `r34_esquilo`, `esquilo_casca` e `cb6_bichos`.
 
 **Armadilhas:**
 

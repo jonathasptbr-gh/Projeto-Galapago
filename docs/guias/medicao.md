@@ -131,7 +131,7 @@ Seção própria do ⚙, que não guarda nada. Os botões são os de `lugaresBox
 - **O candidato** (`candidatoDoBioma`) sai só da regra do mapa, num Worker, sem ler a rocha: o ponto do bioma mais perto dela. O rótulo diz PROCURANDO.
 - **O ponto exato** (`pontoLivre`) sai do chão pronto: ela vai para lá atrás da tela de espera e, com a janela montada, um `Corpo` à parte ensaia sair dali a pé (`andaLivre`): rumos abertos em volta e `TRECHO_LIVRE` u de caminho, no seco e fora de pedra, tronco e planta.
 - Lugar sem ponto bom é descartado, até `TENTATIVAS`; sem nenhum, ela volta para onde estava e o botão avisa. Durante a ida, o save guarda o ponto de partida. A morte encerra a busca. Teste `tl1_teleporte.test.ts`, em várias sementes.
-- Bioma novo ganha um botão e uma regra em `ehDoBioma`, nunca uma coordenada nem o ponto de um teste. **MOMENTOS** dispara um instante: noite com vagalumes, primavera florida, meio da virada da estação, rajada forte, sopro do pulo, todos os sons em sequência.
+- Bioma novo ganha um botão e uma regra em `ehDoBioma`, nunca uma coordenada nem o ponto de um teste. **MOMENTOS** dispara um instante: noite com vagalumes, as três luas, primavera florida, meio da virada da estação, rajada forte, sopro do pulo, todos os sons em sequência.
 
 ## Censo de visibilidade
 

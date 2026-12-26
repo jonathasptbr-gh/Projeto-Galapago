@@ -27,7 +27,7 @@ Dados: `estilo.json`
 | `agua` | raso e fundo, margem, reflexo | `agua_relevo_view.ts` |
 | `criatura` | [pelo](#aparência-da-criatura) | `criatura_estilo.ts` |
 
-- **Luz:** de dia, céu verde-claro e sol quente. Uma parte da luz do luminar vira **luz envolvente**, alinhada a ele: suaviza a passagem para o lado escuro e o tinge de verde-azulado. Noite e crepúsculo seguem o calendário.
+- **Luz:** de dia, céu verde-claro e sol quente. Uma parte da luz do luminar vira **luz envolvente**, alinhada a ele: suaviza a passagem para o lado escuro e o tinge de verde-azulado. Noite e crepúsculo seguem o calendário e, em `pos`, a saturação e a tinta `*_lua_*` e `*_noite`.
 - **Cor da tela:** o tone mapping age na luminância. Depois, em sRGB: saturação, contraste, sombras verde-azuladas, luzes quentes e preto levantado. A bruma clareia o que está longe do foco, no alto da tela.
 - **Céu:** horizonte creme-esverdeado e zênite azul suave. Na câmera do jogo a abóbada não aparece; o horizonte vale porque dá a cor da névoa, do fundo e do céu refletido na água.
 - **Céu fechado** (chuva, neve, nublado): a luz do céu, a saturação e a tinta das sombras vão aos valores `*_nublado`. Sem isso o verde pinta neve, chuva e pelo.
@@ -113,12 +113,12 @@ Diferença de claridade (L de 0 a 100) entre ela e o chão em volta:
 
 | campo | mata | margem | chuva na mata | cume | neve | lua cheia | lua nova | incêndio |
 |---|---|---|---|---|---|---|---|---|
-| +7 | +10 | +9 | +15 | +19 | −17 | +2 | +2 | +5 |
+| +7 | +10 | +9 | +15 | +19 | −17 | +5 | +10 | +5 |
 
 - **Armadilha:** a distância de cor média não serve de prova: um cinza escuro fica mais longe da grama que o marfim, e mesmo assim se confunde com a sombra dela. Castanho por inteiro tem a claridade da grama.
 - **Medida:** repetida, ela varia menos de 1, e até 5 no incêndio, onde a chama se move.
 - **Recusada:** a luz de recorte na borda do corpo. Rendia 1 a 4 de claridade e fazia o marfim devolver mais luz do que recebia.
-- **Limite:** ela se destaca mais na mata, na margem, na chuva e no cume. Na neve é mais escura que o chão. À noite quase não se destaca: a lua nova deixa a tela quase preta.
+- **Limite:** ela se destaca mais na mata, na margem, na chuva e no cume. Na neve é mais escura que o chão. À noite ela se acha melhor quanto menos lua há: o chão escurece mais que o marfim.
 
 **Conferir:** teste `criatura_estilo.test.ts`.
 

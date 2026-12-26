@@ -58,6 +58,11 @@ export interface EstiloPos {
   saturacaoNublado: number;
   /** E8: força da tinta das sombras com céu fechado (sem sol não há sombra colorida). */
   forcaSombraNublado: number;
+  /** De noite: a saturação com a lua cheia e sem lua, e a tinta das sombras. */
+  saturacaoLuaCheia: number;
+  saturacaoLuaNova: number;
+  tintaSombraNoite: string;
+  forcaSombraNoite: number;
 }
 
 /**
@@ -257,6 +262,10 @@ export const ESTILO_PADRAO: ConfigEstilo = {
     fxaa: true,
     saturacaoNublado: 1.05,
     forcaSombraNublado: 0.2,
+    saturacaoLuaCheia: 1.05,
+    saturacaoLuaNova: 0.7,
+    tintaSombraNoite: '#2d5b77',
+    forcaSombraNoite: 0.54,
   },
   atmosfera: {
     feixesForca: 0.15,
@@ -399,6 +408,10 @@ export function lerEstilo(json: unknown): ConfigEstilo {
       fxaa: typeof p.fxaa === 'boolean' ? p.fxaa : P.fxaa,
       saturacaoNublado: num(p.saturacao_nublado, P.saturacaoNublado, 0, 2),
       forcaSombraNublado: num(p.forca_sombra_nublado, P.forcaSombraNublado, 0, 1),
+      saturacaoLuaCheia: num(p.saturacao_lua_cheia, P.saturacaoLuaCheia, 0, 2),
+      saturacaoLuaNova: num(p.saturacao_lua_nova, P.saturacaoLuaNova, 0, 2),
+      tintaSombraNoite: hex(p.tinta_sombra_noite, P.tintaSombraNoite),
+      forcaSombraNoite: num(p.forca_sombra_noite, P.forcaSombraNoite, 0, 1),
     },
     atmosfera: {
       feixesForca: num(a.feixes_forca, A.feixesForca, 0, 2),

@@ -8,6 +8,7 @@ import type { NuvensUniforms } from './nuvens';
 import type { EstiloCeu, EstiloLuz } from './estilo';
 import { DISTANCIA_LONGE } from './controls';
 import { alivioNevoa, empurraCenaComClima } from './nevoa_perto';
+import { atualizarLuzDosElementos } from './luz_dos_elementos';
 import { CAMADA_SO_SOMBRA } from './mancha_contato_view';
 
 /**
@@ -29,7 +30,7 @@ import { CAMADA_SO_SOMBRA } from './mancha_contato_view';
 
 export interface CeuConfig {
   ceu?: Record<string, unknown>;
-  lua?: { cor?: string; intensidade_min?: number; intensidade_max?: number };
+  lua?: { cor?: string; intensidade_min?: number; intensidade_max?: number; expoente?: number; ceu_no_luar?: number };
 }
 
 interface Paleta {
@@ -46,6 +47,8 @@ interface Paleta {
   estrelas: number;
   halo: number;
   luzMinimaNoite: number;
+  /** Força da luz das estrelas: de um lado do céu, sem sombra, em qualquer fase da lua. */
+  luzEstrelas: number;
   nevoaPerto: number;
   nevoaLonge: number;
   corSol: THREE.Color;
@@ -62,6 +65,10 @@ interface Paleta {
   corLua: THREE.Color;
   luaMin: number;
   luaMax: number;
+  /** Curva da força da lua pela parte iluminada (a meia-lua fica entre a nova e a cheia). */
+  luaExpoente: number;
+  /** Quanto a lua cheia, alta, clareia o céu (somado a 1). */
+  ceuNoLuar: number;
   /** Fração da luz que vira envolvente (E1). */
   envolve: number;
   envolveCostas: THREE.Color;
@@ -96,7 +103,8 @@ function paleta(cfg: CeuConfig, e: EstiloLuz, ce: EstiloCeu): Paleta {
     corEstrela: cor(c.cor_estrela, '#e6eeff'),
     estrelas: Math.max(0, Math.round(numero(c.estrelas, 260))),
     halo: numero(c.halo_luz, 0.35),
-    luzMinimaNoite: Math.max(0, numero(c.luz_minima_noite, 0.28)),
+    luzMinimaNoite: Math.max(0, numero(c.luz_minima_noite, 1)),
+    luzEstrelas: Math.max(0, numero(c.luz_estrelas, 1.4)),
     nevoaPerto: Math.max(1, numero(c.nevoa_perto, 40)),
     nevoaLonge: Math.max(2, numero(c.nevoa_longe, 150)),
     corSol: new THREE.Color(e.corSol),
@@ -107,12 +115,14 @@ function paleta(cfg: CeuConfig, e: EstiloLuz, ce: EstiloCeu): Paleta {
     hemiDia: e.hemiDia,
     hemiCeuDia: new THREE.Color(e.hemiCeuDia),
     hemiChaoDia: new THREE.Color(e.hemiChaoDia),
-    hemiCeuNoite: cor(c.cor_hemi_ceu_noite, '#2b3a66'),
-    hemiChaoNoite: cor(c.cor_hemi_chao_noite, '#0d1018'),
+    hemiCeuNoite: cor(c.cor_hemi_ceu_noite, '#46557a'),
+    hemiChaoNoite: cor(c.cor_hemi_chao_noite, '#1c2230'),
     elevacaoMinima: numero(c.luz_elevacao_minima_graus, 3),
     corLua: cor(cfg.lua?.cor, '#b9ccff'),
-    luaMin: numero(cfg.lua?.intensidade_min, 0.08),
-    luaMax: numero(cfg.lua?.intensidade_max, 0.5),
+    luaMin: numero(cfg.lua?.intensidade_min, 0.16),
+    luaMax: numero(cfg.lua?.intensidade_max, 1.6),
+    luaExpoente: Math.max(0.1, numero(cfg.lua?.expoente, 1.3)),
+    ceuNoLuar: Math.max(0, numero(cfg.lua?.ceu_no_luar, 1.2)),
     envolve: e.envolve,
     envolveCostas: new THREE.Color(e.envolveCostas),
     sombraRaio: e.sombraRaio,
@@ -128,6 +138,10 @@ const DISTANCIA_LUMINAR = 90;
 const ESTRELA_PX = 2.4;
 /** Força da luz em que a cor dela passa da noite (sem luminar no céu) à do sol ou da lua. */
 const LUZ_SEM_LUMINAR = [0.002, 0.03] as const;
+/** Altura (graus) em que a lua que nasce chega à força toda: abaixo de uns 8, o campo acenderia de estalo. */
+const SUBIDA_DA_LUA = 8;
+/** De onde vem a luz das estrelas: um rumo fixo e baixo, que dá volume à copa sem luminar no céu. */
+const DIR_ESTRELAS = new THREE.Vector3(-0.62, 0.6, -0.5).normalize();
 /** Fim do núcleo claro das texturas do sol e da lua (fração do meio-tamanho). */
 const NUCLEO_SOL = 0.4;
 const NUCLEO_LUA = 0.46;
@@ -214,23 +228,26 @@ export class Ceu {
   private readonly corAux = new THREE.Color();
   private readonly hemiCeuDiaAgora = new THREE.Color();
   private readonly hemiChaoDiaAgora = new THREE.Color();
-  /** A luz do cenário num tom só: partículas e superfícies sem iluminação leem. */
+  /** A luz do cenário num tom só: partículas e superfícies sem iluminação leem. De noite é a `luzNoChao`. */
   readonly luzCena = new THREE.Color(1, 1, 1);
   /** A luz que o `Lambert` dá a uma face para cima, sem sombra: quem não é iluminado e imita o chão (`ar_vento_view`). */
   readonly luzNoChao = new THREE.Color(1, 1, 1);
+  /** As duas partes dela: a sombra só tira a do luminar. */
+  private readonly luzDoLuminar = new THREE.Color();
+  private readonly luzDoCeu = new THREE.Color();
   /**
    * A6: luz das gotas d'água (respingos A5d), a difusa real da cena — céu
    * (hemisférica) mais o luminar pela altura dele —, escalada para o meio-dia
-   * ficar como `luzCena`. Sem o piso de 25% de `luzCena`, a gota não acende
-   * à noite: fica um pouco mais clara que a água, como de dia.
+   * ficar como `luzCena`. Sem o piso que `luzCena` tem de dia, a gota não
+   * acende no crepúsculo nem à noite: fica um pouco mais clara que a água.
    */
   readonly luzGotas = new THREE.Color(1, 1, 1);
   /**
    * Item 5 (operador, 2026-12-14: folha molhada à noite "bem estranha"): a
    * luz do REFLEXO especular — só o luminar que está no céu, na proporção da
-   * força dele (sem o piso de 25% de `luzCena`) e apagado pelo céu fechado e
-   * pela chuva. Antes a folha molhada refletia 25% da luz do meio-dia à noite
-   * e na tempestade, salpicando a copa de cinza-claro.
+   * força dele (sem o piso que `luzCena` tem de dia) e apagado pelo céu fechado
+   * e pela chuva. Com piso, a folha molhada salpica a copa de cinza-claro na
+   * tempestade.
    */
   readonly luzBrilho = new THREE.Color(0, 0, 0);
   private readonly cena: THREE.Scene;
@@ -248,6 +265,9 @@ export class Ceu {
    */
   forcaFeixes = 0;
   forcaFeixesLua = 0;
+  /** Quanto é noite (0 de dia, 1 com o crepúsculo acabado) e quanto dela está sem lua (nova, posta ou atrás da nuvem). */
+  noiteAgora = 0;
+  semLuaAgora = 0;
   /** Cobertura de nuvens do quadro (0–1). */
   nuvensAgora = 0;
   /** Elevação do sol (graus) e se já passou do meio-dia solar (feixes). */
@@ -434,6 +454,11 @@ export class Ceu {
     this.corZenite.lerp(pal.zeniteCrepusculo, crepusculo);
     this.corHorizonte.copy(pal.horizonteNoite).lerp(pal.horizonteDia, claro);
     this.corHorizonte.lerp(pal.horizonteCrepusculo, crepusculo);
+    // A lua alta clareia o próprio céu, que a água reflete e a névoa repete.
+    const noite = 1 - claro;
+    const ceuDoLuar = 1 + pal.ceuNoLuar * noite * estado.iluminacaoLua * smoothstep(0, 20, estado.elevacaoLua) * (1 - nuvens);
+    this.corZenite.multiplyScalar(ceuDoLuar);
+    this.corHorizonte.multiplyScalar(ceuDoLuar);
     if (this.clarao > 0.001) {
       this.corZenite.lerp(this.corAux.set('#c7d8ff'), this.clarao * 0.5);
       this.corHorizonte.lerp(this.corAux.set('#dce6ff'), this.clarao * 0.6);
@@ -476,8 +501,8 @@ export class Ceu {
     // Nuvem come a luz do sol (e mais ainda a da lua, que é fraca).
     const intensidadeSol = pal.intensidadeSol * forcaSol * (1 - 0.7 * nuvens);
     // A lua só ilumina ACIMA do horizonte: cheia abaixo dele é noite escura.
-    const forcaLua = pal.luaMin + (pal.luaMax - pal.luaMin) * Math.pow(estado.iluminacaoLua, 1.5);
-    const intensidadeLua = forcaLua * (1 - claro) * smoothstep(0, 4, estado.elevacaoLua) * (1 - 0.85 * nuvens);
+    const forcaLua = pal.luaMin + (pal.luaMax - pal.luaMin) * Math.pow(estado.iluminacaoLua, pal.luaExpoente);
+    const intensidadeLua = forcaLua * noite * smoothstep(0, SUBIDA_DA_LUA, estado.elevacaoLua) * (1 - 0.85 * nuvens);
     const pesoLua = intensidadeLua / Math.max(1e-5, intensidadeSol + intensidadeLua);
 
     // UMA luz contínua: direção, cor e intensidade interpolam com o peso da
@@ -507,7 +532,7 @@ export class Ceu {
     this.forcaSombraTroca = sombraNaTrocaDeLuminar((this.dirLuminar.angleTo(this.dirDominante) * 180) / Math.PI);
 
     this.corSol.copy(pal.corSolNascer).lerp(pal.corSol, smoothstep(2, 18, estado.elevacaoSol));
-    this.corLuz.copy(this.corSol).lerp(pal.corLua, pesoLua * 0.85);
+    this.corLuz.copy(this.corSol).lerp(pal.corLua, pesoLua);
     const intensidade = Math.max(intensidadeSol, intensidadeLua);
     // Sem luminar no céu, a cor da luz é a da noite (senão o quente de
     // `corSol`, calculado pela elevação, tinge de laranja a madrugada).
@@ -520,16 +545,29 @@ export class Ceu {
     this.envolve.groundColor.copy(pal.envolveCostas);
     this.envolve.intensity = intensidade * pal.envolve;
     this.envolve.position.copy(this.dirLuminar);
+    // As estrelas entram na envolvente: outra direção e outra cor, na proporção da força de cada uma.
+    // Ao quadrado: no crepúsculo o sol ainda manda.
+    const estrelas = pal.luzEstrelas * noite * noite * (1 - 0.35 * nuvens);
+    if (estrelas > 0) {
+      const peso = estrelas / (this.envolve.intensity + estrelas);
+      this.envolve.color.lerp(pal.hemiCeuNoite, peso);
+      this.envolve.groundColor.lerp(pal.hemiChaoNoite, peso);
+      this.envolve.position.lerp(DIR_ESTRELAS, peso).normalize();
+      this.envolve.intensity += estrelas;
+    }
     this.forcaSolVisivel =
       Math.min(1, intensidadeSol / Math.max(0.001, pal.intensidadeSol)) * (1 - pesoLua);
     // Nuvem parcial ainda deixa feixe (é ela que dá o contraste); céu
     // fechado, chuva e neve apagam.
     const ceuAberto = (1 - smoothstep(0.6, 0.9, nuvens)) * (1 - smoothstep(0.02, 0.25, clima.precipitacao));
     this.nuvensAgora = nuvens;
+    this.noiteAgora = noite;
+    const luar = Math.min(1, intensidadeLua / Math.max(0.001, pal.luaMax));
+    this.semLuaAgora = noite * (1 - luar);
     this.elevacaoSolAgora = estado.elevacaoSol;
     this.tardeAgora = estado.hora > (estado.nascer + estado.porDoSol) / 2;
     this.forcaFeixes = this.forcaSolVisivel * ceuAberto;
-    this.forcaFeixesLua = Math.min(1, intensidadeLua / Math.max(0.001, pal.luaMax)) * pesoLua * ceuAberto;
+    this.forcaFeixesLua = luar * pesoLua * ceuAberto;
     // A4: sem piso noturno nem clarão de relâmpago na trilha. O horizonte e o
     // céu fechado apagam o brilho, mesmo que a iluminação ambiente continue.
     this.luminaresAgua.forcaSol = this.forcaFeixes * smoothstep(0, 3, estado.elevacaoSol);
@@ -565,18 +603,20 @@ export class Ceu {
       .lerp(ceuDia, claro)
       .lerp(this.corHorizonte, crepusculo * 0.55);
     this.hemi.groundColor.copy(pal.hemiChaoNoite).lerp(chaoDia, claro);
-    // Noite nublada é mais escura que noite limpa (o piso cai com a nuvem).
-    const pisoNoite = pal.luzMinimaNoite * (1 - 0.35 * nuvens);
-    this.hemi.intensity =
-      Math.max(pisoNoite, pal.hemiDia * claro * (1 - 0.15 * nuvens)) + this.clarao * 2.6;
+    // Noite nublada é mais escura que noite limpa (o piso cai com a nuvem). O piso sai com o dia, antes de somar com ele.
+    const pisoNoite = pal.luzMinimaNoite * noite * noite * (1 - 0.35 * nuvens);
+    this.hemi.intensity = pisoNoite + pal.hemiDia * claro * (1 - 0.15 * nuvens) + this.clarao * 2.6;
 
     // As mesmas três luzes do material do chão: o luminar, a hemisférica e a envolvente, sobre π.
-    const alto = this.dirLuminar.y;
-    this.luzNoChao
-      .copy(this.sol.color).multiplyScalar(this.sol.intensity * Math.max(0, alto))
-      .add(this.corAux.copy(this.hemi.color).multiplyScalar(this.hemi.intensity))
-      .add(this.corAux.copy(this.envolve.groundColor).lerp(this.envolve.color, 0.5 * alto + 0.5).multiplyScalar(this.envolve.intensity))
+    this.luzDoLuminar.copy(this.sol.color).multiplyScalar((this.sol.intensity * Math.max(0, this.dirLuminar.y)) / Math.PI);
+    this.luzDoCeu
+      .copy(this.hemi.color).multiplyScalar(this.hemi.intensity)
+      .add(this.corAux.copy(this.envolve.groundColor).lerp(this.envolve.color, 0.5 * this.envolve.position.y + 0.5).multiplyScalar(this.envolve.intensity))
       .multiplyScalar(1 / Math.PI);
+    this.luzNoChao.copy(this.luzDoLuminar).add(this.luzDoCeu);
+    atualizarLuzDosElementos(noite, this.semLuaAgora, this.luzDoCeu, this.luzDoLuminar, this.sol.shadow);
+    // De noite, quem não é iluminado recebe a luz do chão: com o piso do meio-dia acenderia no escuro.
+    this.luzCena.lerp(this.luzNoChao, noite);
 
     this.luzGotas
       .copy(this.hemi.color)
