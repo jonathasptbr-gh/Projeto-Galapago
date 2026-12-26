@@ -125,7 +125,7 @@ import { AlturaDaRota, naJanela } from './sim/altura_da_rota';
 import { GerenciadorJanela, MARGEM_JANELA, origemDaJanela } from './sim/mapa/gerenciador';
 import { ALTURA_JANELA, LARGURA_JANELA, TAMANHO_CHUNK } from './sim/mapa/campo';
 import type { MensagemFormas, PedidoFormas, PedidoTravessias } from './prefetch_worker';
-import { pedrasAltasDa, receberFormas, type FormasDaMontanha, type PedraAlta } from './sim/mapa/formacoes_montanha';
+import { faltaDaMontanha, pedrasAltasDa, receberFormas, type FormasDaMontanha, type PedraAlta } from './sim/mapa/formacoes_montanha';
 import { ID_BOOT, pedirPreparoDoBoot, umPedidoPorVez, type PreparoBoot, type WorkerPreparo } from './preparo_boot';
 import { guardaDaJanela, lembrarInicio } from './janela_guardada';
 import { anteciparLobo } from './world_gen';
@@ -3295,6 +3295,8 @@ function pedirLugar(pedido: PedidoLugar): Promise<LugarDoBioma | null> {
 }
 /** Cumprida quando o Worker responde ou falha; null: não há o que esperar. */
 let planoNoWorker: Promise<void> | null = null;
+/** B115: o Worker da montanha ainda trabalha (no plano ou, depois dele, nas travessias). */
+let montanhaNoWorker = false;
 const workersDoPreparo = new Set<Worker>();
 function prepararMontanha(semente: number, prontas: FormasDaMontanha | undefined, guardar: (f: FormasDaMontanha) => void): void {
   const repassar = (m: MensagemFormas): void => {
@@ -3314,11 +3316,13 @@ function prepararMontanha(semente: number, prontas: FormasDaMontanha | undefined
     return; // Sem Worker, cada thread faz as suas quando precisar.
   }
   let soltar = (): void => {};
+  montanhaNoWorker = true;
   if (prontas) w.postMessage(formasProntas);
   else planoNoWorker = new Promise((ok) => { soltar = ok; });
   const acabar = (): void => {
     w.terminate();
     planoNoWorker = null;
+    montanhaNoWorker = false;
     soltar();
   };
   w.onmessage = (ev: MessageEvent<MensagemFormas>) => {
@@ -5453,6 +5457,7 @@ async function bootJanela(semente: number, origemUrl: [number, number] | null): 
     inicio: corpo.pos,
     edicoes: () => edicoesRelevo,
     vegetacao,
+    esperaPlantio: (x0, z0, x1, z1) => montanhaNoWorker && faltaDaMontanha(x0, z0, x1, z1, mapaJanela?.semente ?? 42),
     ...(pedidoBoot
       ? {
           preparo: async () => {

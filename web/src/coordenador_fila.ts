@@ -130,9 +130,13 @@ export const ORCAMENTO_SALTO_MS = 10;
 export const ESPERA_CHUNK_MS = 2500;
 /**
  * B115: com um pedido há mais que isto no Worker (os de sempre levam de 70 a 700 ms), ele está atrasado: a grama do que a câmera
- * alcança logo (`MARGEM_NECESSARIA`) começa a se plantar aqui, com o que sobra do quadro, antes de chegar à folga da pegada.
+ * alcança logo (`MARGEM_PLANTIO`) começa a se plantar aqui, com o que sobra do quadro, e com o orçamento do salto a partir da
+ * `MARGEM_NECESSARIA`, antes de chegar à folga da pegada.
+ * Continua atrasado até responder a um pedido dentro do prazo.
  */
 export const WORKER_ATRASADO_MS = 1000;
+/** B115: células além da pegada em que o plantio adiantado começa: uma coluna inteira de chunks, um por vez, leva mais que a corrida pela `MARGEM_NECESSARIA`. */
+export const MARGEM_PLANTIO = 16;
 /** AC18: dados de janela guardados sem a janela (o alvo mudou com o pedido em voo). */
 export const MAX_ORFAS = 3;
 
@@ -406,6 +410,8 @@ export class CoordenadorFila<C extends ConteudoFila> implements CoordenadorStrea
   private urgente: [number, number] | null = null;
   /** B115: o chunk a que a câmera chega antes dos dados do Worker: a grama dele se planta aqui, no orçamento do quadro. */
   private aPlantar: { chunk: [number, number]; fonte: FonteChunk; sobra: boolean } | null = null;
+  /** B115: o último pedido de janela passou de `WORKER_ATRASADO_MS`. */
+  private workerAtrasado = false;
   private _adiamentos = 0;
   private _deslocamentos = 0;
   private _ultimoShiftMs = 0;
@@ -774,6 +780,7 @@ export class CoordenadorFila<C extends ConteudoFila> implements CoordenadorStrea
     const meta = this.pedidosJanela.get(r.id);
     this.pedidosJanela.delete(r.id);
     if (this.emVooJanela && this.emVooJanela.id === r.id) {
+      this.workerAtrasado = tMsg - this.emVooJanela.enviadoEm > WORKER_ATRASADO_MS;
       this.emVooJanela = null;
       this.protecaoSuja = true;
     }
@@ -1397,33 +1404,33 @@ export class CoordenadorFila<C extends ConteudoFila> implements CoordenadorStrea
    */
   private plantarCedo(): void {
     const voo = this.emVooJanela, peg = this.peg, pendente = this._janelaPendente;
-    if (!peg || (this.temWorker && !pendente && !(voo && this.agora() - voo.enviadoEm > WORKER_ATRASADO_MS))) return;
+    if (voo && this.agora() - voo.enviadoEm > WORKER_ATRASADO_MS) this.workerAtrasado = true;
+    if (!peg || (this.temWorker && !pendente && !(voo && this.workerAtrasado))) return;
     const { cena, gerente } = this.deps;
     let melhor = Infinity;
     for (const [ox, oz] of pendente ? [gerente.origem, [pendente.origemX, pendente.origemZ]] : [gerente.origem]) {
       const cx0 = Math.floor(ox / TAMANHO_CHUNK), cz0 = Math.floor(oz / TAMANHO_CHUNK);
       for (let z = cz0; z < cz0 + CHUNKS_JANELA; z++) for (let x = cx0; x < cx0 + CHUNKS_JANELA; x++) {
-        if (!chunkCruza(x, z, peg, MARGEM_NECESSARIA) || cena.chunkTemDados(x, z) || cena.refeitoPendente(x, z)) continue;
+        if (!chunkCruza(x, z, peg, MARGEM_PLANTIO) || cena.chunkTemDados(x, z) || cena.refeitoPendente(x, z)) continue;
         const d = this.prioridade(x, z), fonte = d < melhor ? this.fonte(x, z) : null;
         if (!fonte) continue;
         melhor = d;
-        this.aPlantar = { chunk: [x, z], fonte, sobra: true };
+        this.aPlantar = { chunk: [x, z], fonte, sobra: !this.workerAtrasado || !chunkCruza(x, z, peg, MARGEM_NECESSARIA) };
       }
     }
   }
 
   /** B115: um pedaço do plantio de `aPlantar`; com a grama feita, ele passa a `urgente`. */
-  private plantar(orcamentoMs: number): boolean {
+  private plantar(orcamentoMs: number): void {
     const p = this.aPlantar;
-    if (!p) return false;
+    if (!p || orcamentoMs <= 0) return;
     const { cena } = this.deps, t = this.agora();
     if (cena.plantarAntes(p.chunk[0], p.chunk[1], p.fonte, orcamentoMs)) {
       this.urgente = p.chunk;
-      return false;
+      this.aPlantar = null;
     }
     this.deps.medir?.('prep_passo', this.agora() - t);
     if (cena.picoPasso) this.deps.medirPico?.('prep_passo', cena.picoPasso);
-    return true;
   }
 
   /** O chunk urgente (DO1, B115), a fase `dados` (W1 antes de W2), trabalhos da janela e jobs de chunk, no orçamento. */
@@ -1438,7 +1445,9 @@ export class CoordenadorFila<C extends ConteudoFila> implements CoordenadorStrea
     // um chunk sem dados a menos de meio segundo da tela, o que não couber agora travaria um quadro inteiro logo depois.
     const apertado = this.aPlantar?.sobra === false;
     const orcamento = this.salto || this.bordaDesde !== null || apertado ? ORCAMENTO_SALTO_MS : PREFETCH_ORCAMENTO_MS;
-    let fez = apertado && this.plantar(orcamento);
+    // O que o orçamento ganhou é do plantio; o resto segue como sempre, para o chunk com dados e a janela seguinte não pararem.
+    if (apertado) this.plantar(orcamento - PREFETCH_ORCAMENTO_MS);
+    let fez = false;
     if (this.urgente !== null && this.passo(orcamento - (this.agora() - t0), [this.urgente], true) > 0) fez = true;
     // L7: a etapa seguinte só roda se a estimativa dela cabe no que resta.
     const resta = (estimativa = 0): boolean => !fez || this.agora() - t0 + estimativa < orcamento;
@@ -1468,9 +1477,9 @@ export class CoordenadorFila<C extends ConteudoFila> implements CoordenadorStrea
       const ordem = this.ordemMontagem(janelas);
       if (ordem.length) this.passo(orcamento - (this.agora() - t0), ordem, !fez, janelas[0]);
     }
-    if (this.aPlantar?.sobra && resta()) {
+    if (this.aPlantar) {
       this.plantar(orcamento - (this.agora() - t0));
-      if (this.urgente !== null) this.passo(orcamento - (this.agora() - t0), [this.urgente], !fez);
+      if (this.urgente !== null) this.passo(orcamento - (this.agora() - t0), [this.urgente], false);
     }
     for (const j of janelas) {
       if (j.prontaLogada || !this.pronta(j)) continue;

@@ -5,8 +5,8 @@
  * (8×8 amostras por célula) e ~114 mil instâncias (cartões + cerdas + flores).
  * Aqui ele fica PURO e destacado da camada de desenho:
  *
- * 1. `prepararCamposGrama` monta a máscara e os quatro campos que o semeio lê.
- * 2. `instanciarGrama` semeia as três camadas e devolve as MATRIZES de
+ * 1. `prepararCamposGramaAosPoucos` monta a máscara e os quatro campos que o semeio lê.
+ * 2. `instanciarGramaAosPoucos` semeia as três camadas e devolve as MATRIZES de
  *    instância já compostas em `Float32Array` (coluna a coluna, o mesmo layout
  *    do `InstancedBufferAttribute` do three).
  *
@@ -21,7 +21,7 @@ import {
   bloqueioGrama,
   campoAgua,
   campoAltura,
-  campoDensidade,
+  campoDensidadeAosPoucos,
   campoInterior,
   lerFlor,
   lerGrama,
@@ -309,7 +309,7 @@ export function* prepararCamposGramaAosPoucos(celulas: string[], opcoes: OpcoesC
   const origem: [number, number] = [x0, z0];
   const bytes = mascaraGrama(celulas), bloqueio = bloqueioGrama(celulas);
   yield;
-  const densidade = campoDensidade(bytes, largura, altura, origem);
+  const densidade = yield* campoDensidadeAosPoucos(bytes, largura, altura, origem);
   yield;
   const interior = campoInterior(bytes, largura, altura, origem);
   yield;

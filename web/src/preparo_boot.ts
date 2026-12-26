@@ -43,7 +43,7 @@ export interface MapaDoBoot {
   vegetacao: VegetacaoMapa;
   /** A água, o banhado e as bacias da janela, para a thread principal não os refazer. */
   estatico?: EstaticoJanela;
-  /** As formas da montanha da semente, guardadas numa visita anterior (o plano leva segundos). */
+  /** As formas da montanha da semente, guardadas numa visita anterior, à parte ou com a janela (o plano leva segundos). */
   formas?: FormasDaMontanha;
 }
 /** Os 25 chunks e quanto o Worker levou neles. */

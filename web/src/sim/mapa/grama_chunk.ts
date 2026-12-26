@@ -727,7 +727,7 @@ export function* gramaDaRegiaoAosPoucos(
     beira: naMata ? beira?.filter((b) => b.tipo === CARTAO_ARBUSTO || b.tipo === CARTAO_ARBUSTO_FLOR || !trilhaLimpa(b.x, b.z, semente)) : beira,
     recentes,
     alturaChao,
-    // RT8: com o relevo novo a regra da parede de terra (`instanciarGrama`) vale também longe da água.
+    // RT8: com o relevo novo a regra da parede de terra (`instanciarGramaAosPoucos`) vale também longe da água.
     // LC5: e na trilha de bicho da mata não nasce fio; o da beira dela tomba sobre a terra.
     pertoDaAgua: naMata ? (x, z) => (perto ? perto(x, z) : 1) * gramaNaTrilha(x, z, semente) : perto,
     deitarNaAgua: naMata ? (x, z) => Math.max(margem ? margem.deitar(x, z) : 0, tomboNaTrilha(x, z, semente, crescerNaAgua)) : margem?.deitar,
@@ -746,7 +746,7 @@ const PASSA_DA_CELULA = 0.3;
 const EM_VOLTA: readonly (readonly [number, number])[] = [[0, 0], ...[1, 0.5].flatMap((r) => [0, 1, 2, 3, 4, 5, 6, 7].map((i) => [r * PATAS * Math.cos((i * Math.PI) / 4), r * PATAS * Math.sin((i * Math.PI) / 4)] as const))];
 
 /**
- * SM2: ela pisa grama desenhada no ponto da janela? As regras de `gramaDaRegiao`
+ * SM2: ela pisa grama desenhada no ponto da janela? As regras de `gramaDaRegiaoAosPoucos`
  * (célula, cobertura da montanha e da serra, margem e trilha), lidas só onde se
  * pergunta: o passo que se ouve segue o que se vê. A urze da serra conta como grama. `margem` é `crescerDaGramaNaArea`
  * na área do ponto. A cratera e a laje, que tiram a grama depois, ficam com quem chama;
@@ -863,7 +863,7 @@ export function* gramaDosChunksAosPoucos(
   );
   // Altura do plantio (T2): a do relevo contínuo. O campo da janela cobre todos
   // os chunks pedidos; o que cai na MARGEM fora dele é descartado por
-  // `repartir`, então grampear ali não muda nada que fica. Sem campo dado
+  // `repartirAosPoucos`, então grampear ali não muda nada que fica. Sem campo dado
   // (testes, ferramenta), um campo do retângulo dos chunks.
   const campoRelevo =
     relevo ??
@@ -876,7 +876,7 @@ export function* gramaDosChunksAosPoucos(
     );
   // N3b: os molhos de junco e ciperácea dos chunks pedidos, com a faixa do
   // raio do molho em volta (o molho do vizinho que entra no chunk); cada
-  // cartão fica no chunk onde cai (`repartir`).
+  // cartão fica no chunk onde cai (`repartirAosPoucos`).
   const folga = MOLHO_RAIO * 1.5;
   const area = [cx0 * TAMANHO_CHUNK, cz0 * TAMANHO_CHUNK, (cx1 + 1) * TAMANHO_CHUNK, (cz1 + 1) * TAMANHO_CHUNK] as const;
   const areaBeira = [area[0] - folga, area[1] - folga, area[2] + folga, area[3] + folga] as const;
@@ -974,7 +974,7 @@ export function quenteNoLugar(semente: number): (quente: number, x: number, z: n
   };
 }
 
-/** O estilo do lote (`estilizarLote`) com o tom do lugar dele: no preparo do chunk e na vista, que o refaz quando os números mudam. */
+/** O estilo do lote (`estilizarLoteAosPoucos`) com o tom do lugar dele: no preparo do chunk e na vista, que o refaz quando os números mudam. */
 export function estilizarNoLugar(lote: LoteGrama, p: ParamsEstiloGrama): LoteGrama {
   return deUmaVez(estilizarNoLugarAosPoucos(lote, p));
 }

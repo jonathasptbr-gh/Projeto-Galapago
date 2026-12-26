@@ -214,6 +214,8 @@ const JOBS_POR_CHUNK = 12;
 const JOB_SUBIDA = 11;
 /** B115: o job do plantio, que a cena adianta quando o Worker atrasa (`plantarAntes`). */
 const JOB_PLANTIO = 7;
+/** B115: até onde (u) do chunk o plantio lê o chão, com folga. */
+const LE_EM_VOLTA = 32;
 /** DS23: quanto dura (ms) cada passo do job que adianta os cortes. */
 const PASSO_CORTES_MS = 1;
 /** DS23: e de cada passo da malha do terreno, do plantio e das malhas da grama. */
@@ -1236,6 +1238,8 @@ export interface OpcoesCenaJanela {
    * calcula tudo na thread principal, como antes.
    */
   preparo?: (resumo: ResumoFlora | null) => Promise<DadosJanelaPreparados | null>;
+  /** B115: algo que o plantio neste retângulo lê ainda vem de um Worker, e fazê-lo aqui para o jogo por segundos? O plantio adiantado espera. */
+  esperaPlantio?: (x0: number, z0: number, x1: number, z1: number) => boolean;
 }
 
 /**
@@ -1655,6 +1659,7 @@ export async function construirCenaJanela(
     /** B115: o plantio desta thread, a meio, e quantos selos havia quando começou. */
     let obraPlantio: AosPoucos<GramaChunk[]> | null = null;
     let selosDoPlantio = 0;
+    let plantioFalhou = false;
     const largarPlantio = (): void => {
       obraPlantio?.return([]);
       obraPlantio = null;
@@ -1667,9 +1672,14 @@ export async function construirCenaJanela(
         selosDoPlantio = edicoesRelevo().length;
         obraPlantio = gramaDosChunksAosPoucos([[cx, cz]], mapaJanela.semente, memo, mapaJanela.relevo, estiloChao, floraDaGrama);
       }
-      const r = andar(obraPlantio, agoraDoPasso, fim);
-      if (!r.done) return false;
+      // Guardada só depois de andar: a conta que falha não fica para o quadro seguinte.
+      const obra = obraPlantio;
       obraPlantio = null;
+      const r = andar(obra, agoraDoPasso, fim);
+      if (!r.done) {
+        obraPlantio = obra;
+        return false;
+      }
       lote = r.value[0].lote;
       baseSelos = selosDoPlantio;
       return true;
@@ -1918,12 +1928,22 @@ export async function construirCenaJanela(
         return feitos > 0;
       },
       get plantado(): boolean {
-        return feitos > JOB_PLANTIO || lote !== null;
+        return feitos > JOB_PLANTIO || lote !== null || plantioFalhou;
       },
       plantar(fim: number): boolean {
         if (feitos > JOB_PLANTIO) return true;
-        const t = performance.now(), feito = plantarAte(fim);
-        medicao.gramaMs += performance.now() - t;
+        const t = performance.now();
+        let feito = true;
+        try {
+          feito = plantarAte(fim);
+          plantioFalhou = false;
+        } catch (e) {
+          // Uma vez só: o chunk segue, e o job do plantio tenta de novo e passa adiante (`passoJob`).
+          plantioFalhou = true;
+          throw e;
+        } finally {
+          medicao.gramaMs += performance.now() - t;
+        }
         return feito;
       },
       get proximoJob(): number {
@@ -2867,10 +2887,12 @@ export async function construirCenaJanela(
       return jobs;
     },
     plantarAntes(cx: number, cz: number, fonte: FonteChunk, orcamentoMs: number): boolean {
+      zerarPico();
+      const x0 = cx * TAMANHO_CHUNK - LE_EM_VOLTA, z0 = cz * TAMANHO_CHUNK - LE_EM_VOLTA, lado = TAMANHO_CHUNK + 2 * LE_EM_VOLTA;
+      if (opcoes.esperaPlantio?.(x0, z0, x0 + lado, z0 + lado)) return false;
       const c = noCache(cx, cz, fonte), t = performance.now();
       if (c.plantado) return true;
       const feito = c.plantar(t + orcamentoMs);
-      zerarPico();
       notarPico(JOB_PLANTIO, performance.now() - t, c);
       return feito;
     },

@@ -178,6 +178,9 @@ export const travessiasProntas = (semente: number): TravessiasDoRio[] => riosDaM
   return { rio: nomeDoRio(r), lugares: todos, valem: valem.map((t) => todos.indexOf(t)) };
 });
 
+/** As travessias de outra thread já chegaram? */
+export const temTravessias = (semente: number): boolean => prontas.has(chaveDoMundo(semente));
+
 /** Guarda as travessias que outra thread já fez: aqui elas não se refazem. */
 export function receberTravessias(semente: number, lista: readonly TravessiasDoRio[]): void {
   const mundo = chaveDoMundo(semente);

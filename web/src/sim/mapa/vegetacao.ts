@@ -295,7 +295,7 @@ function removerDentroDePoi<T extends { x: number; z: number }>(itens: T[], pois
 interface AreaDeMundo { x0: number; z0: number; largura: number; altura: number }
 
 interface PoisGerados {
-  /** Todos os POIs que podem afetar a janela (a remoção usa esta lista). */
+  /** Os POIs que alcançam a área com a margem dela, e o selo de início (a remoção usa esta lista). */
   remocao: PoiMapa[];
   /** Só os que desenham/afetam a janela (saída de `gerarVegetacao`). */
   saida: PoiMapa[];
@@ -336,6 +336,9 @@ function gerarPois(
       const circulo = clareiraDaGrade(gx, gz);
       if (!circulo) continue;
       const { x, z, raio } = circulo;
+      // B115: a que não alcança a área não tira nem desenha nada. Ler o chão dela pode descrever, a frio, uma bacia que só ela pede (1 s).
+      const longe = MARGEM + 1 + raio;
+      if (x <= x0 - longe || x >= x0 + largura + longe || z <= z0 - longe || z >= z0 + altura + longe) continue;
       const celula = celulaDeMundo(mapa, Math.floor(x), Math.floor(z), semente, memo);
       if (celula.nivel < 1 || celula.nivel > 4.5) continue;
 

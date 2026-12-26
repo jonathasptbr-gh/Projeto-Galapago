@@ -17,7 +17,7 @@ import { receberPlano, type Plano } from './paredoes';
 import { NA_TRILHA, caminhoEm, chaoDoMiolo, quedaDoMiolo, temCaminhos } from './montanha_pedra';
 import { LONGE_DO_RELEVO, distanciaDaAguaDoRelevo, granitoDoRelevo, planoDoRelevo, rampaDoRelevo, rampasDoRelevo } from './relevo';
 import { hash2 } from './ruido';
-import { receberTravessias, type TravessiasDoRio } from './travessias_montanha';
+import { receberTravessias, temTravessias, type TravessiasDoRio } from './travessias_montanha';
 
 export interface Formacao {
   tipo: 'pinaculo' | 'arco';
@@ -128,6 +128,10 @@ export const formasDaJanela = (x0: number, z0: number, semente: number): FormasD
 
 /** DS23: ler o chão neste retângulo traçaria os caminhos da montanha nesta thread, em segundos? */
 export const faltamFormas = (x0: number, z0: number, x1: number, z1: number, semente: number): boolean => !temCaminhos(semente) && noMacico(x0, z0, x1, z1, semente);
+
+/** B115: plantar neste retângulo faria aqui os caminhos ou as travessias que o Worker da montanha ainda vai mandar? */
+export const faltaDaMontanha = (x0: number, z0: number, x1: number, z1: number, semente: number): boolean =>
+  !(temCaminhos(semente) && temTravessias(semente)) && noMacico(x0, z0, x1, z1, semente);
 
 /** As formas da montanha da semente: segundos na primeira vez de cada thread. */
 export const formasDaMontanha = (semente: number): FormasDaMontanha => ({ plano: planoDoRelevo(semente), formacoes: formacoesDaMontanha(semente) });

@@ -7,6 +7,8 @@ import {
   ESPERA_SALTO_MS,
   LOTE_CHUNKS,
   ORCAMENTO_SALTO_MS,
+  MARGEM_NECESSARIA,
+  MARGEM_PLANTIO,
   WORKER_ATRASADO_MS,
   FOLGA_ENTRE_TROCAS, QUADROS_ENTRE_TROCAS,
   QUADROS_PARADO,
@@ -669,7 +671,8 @@ describe('fila por chunk — troca', () => {
       expect(m.relogio.t - t).toBeLessThanOrEqual(ORCAMENTO_SALTO_MS + 3);
     }
     expect(falta()).toEqual([]);
-    expect(quadros).toBeGreaterThanOrEqual(semDados.length * m.cena.pedacosDoPlantio);
+    // Até dois pedaços por quadro: o do plantio e a sobra.
+    expect(2 * quadros).toBeGreaterThanOrEqual(semDados.length * m.cena.pedacosDoPlantio);
     expect([...m.cena.plantando.keys()]).toEqual(expect.arrayContaining(semDados));
     expect(m.cena.montadosJa).toEqual([]);
   });
@@ -704,24 +707,132 @@ describe('fila por chunk — troca', () => {
   });
 
   it('B115: com o pedido há mais de WORKER_ATRASADO_MS no Worker, o que a câmera alcança logo se planta com a sobra do quadro; antes disso, não', () => {
-    // A pegada para a 6 células da beira: a coluna de leste está fora dela e dentro da margem.
+    // A pegada acaba 4 células antes da coluna de leste, dentro da margem; andando, alcança (4,2) e (4,3), e (4,1) não.
     const m = montar({ pos: [50, 40], pegada: 26 });
     for (const cz of [1, 2, 3]) m.cena.chunks.delete(k(4, cz));
-    m.estado.caixa = { x0: 30, z0: 20, x1: 60, z1: 60 };
-    m.quadro(0.05, 0);
-    m.quadro(0.05, 0);
+    m.estado.caixa = { x0: 30, z0: 38, x1: 60, z1: 60 };
+    const andar = 0.05 * PX_CELULA;
+    m.quadro(andar, 0);
+    m.quadro(andar, 0);
     expect(m.porta().pedidos.length).toBeGreaterThan(0);
     m.relogio.t += WORKER_ATRASADO_MS - 100;
-    m.quadro(0.05, 0);
+    m.quadro(andar, 0);
     expect(m.cena.plantando.size).toBe(0);
     m.relogio.t += 200;
-    m.quadro(0.05, 0);
-    // Um por vez.
-    expect(m.cena.plantando.size).toBe(1);
-    expect(['4,1', '4,2', '4,3']).toContain([...m.cena.plantando.keys()][0]);
+    m.quadro(andar, 0);
+    // Um por vez, o que a câmera alcança primeiro.
+    expect([...m.cena.plantando.keys()]).toEqual(['4,2']);
     for (let i = 0; i < 40; i++) m.quadro(0, 0);
     for (const cz of [1, 2, 3]) expect(m.cena.chunkMontado(4, cz)).toBe(true);
     expect(m.cena.montadosJa).toEqual([]);
+  });
+
+  /** Espia o plantio: o orçamento de cada chamada, com o relógio gasto por inteiro, como o `andar` de verdade, até `total` ms por chunk. */
+  function plantioDeVerdade(m: ReturnType<typeof montar>, total: number) {
+    const orcamentos: number[] = [], falta = new Map<string, number>();
+    m.cena.plantarAntes = (cx, cz, _fonte, ms) => {
+      const ch = k(cx, cz);
+      if (!m.cena.chunks.has(ch)) m.cena.chunks.set(ch, { temDados: false, feitos: 0 });
+      orcamentos.push(ms);
+      const resta = (falta.get(ch) ?? total) - Math.max(ms, 1);
+      m.relogio.t += Math.max(ms, 1);
+      falta.set(ch, resta);
+      m.cena.plantando.set(ch, Math.max(0, Math.ceil(resta)));
+      return resta <= 0;
+    };
+    return { orcamentos, falta };
+  }
+
+  it('B115: um plantio longo não segura o chunk com os dados, e nunca roda sem tempo', () => {
+    const m = prepararLeste(6);
+    m.quadro(6 * PX_CELULA, 0);
+    expect(m.gerente.origem).toEqual([16, 0]);
+    const { orcamentos } = plantioDeVerdade(m, 600);
+    // A coluna de oeste tem os dados e está mais longe que a de leste, sem eles; as duas na pegada.
+    const comDados: Array<[number, number]> = [[1, 0], [1, 1], [1, 2]];
+    expect([0, 4].some((cz) => !m.cena.chunkTemDados(5, cz))).toBe(true);
+    for (const [cx, cz] of comDados) m.cena.chunks.set(k(cx, cz), { temDados: true, feitos: 0 });
+    m.cena.custoJob = 3;
+    m.estado.pegada = 40;
+    for (let i = 0; i < 20; i++) m.quadro(0, 0);
+    for (const [cx, cz] of comDados) expect(m.cena.chunkMontado(cx, cz)).toBe(true);
+    // Ainda no meio do primeiro.
+    expect(m.cena.plantando.size).toBe(1);
+    expect([...m.cena.plantando.values()][0]).toBeGreaterThan(300);
+    expect(orcamentos.length).toBeGreaterThan(10);
+    expect(Math.min(...orcamentos)).toBeGreaterThan(0);
+    // E a montagem que gasta o quadro inteiro não segura o plantio: a parte dele vem antes.
+    m.cena.chunks.set('1,0', { temDados: true, feitos: 0 });
+    m.cena.passoChunks = (ms) => { m.relogio.t += Math.max(ms, 0); return 1; };
+    orcamentos.length = 0;
+    m.quadro(0, 0);
+    expect(orcamentos).toEqual([ORCAMENTO_SALTO_MS - PREFETCH_ORCAMENTO_MS]);
+    expect(m.cena.montadosJa).toEqual([]);
+  });
+
+  it('B115: o plantio adiantado leva a sobra do quadro longe da pegada e o orçamento do salto a MARGEM_NECESSARIA dela; e deixa o refeito de lado', () => {
+    const m = montar({ pos: [50, 40], pegada: 26 });
+    m.cena.chunks.delete('4,2');
+    m.cena.chunks.delete('4,3');
+    m.cena.refeitos.add('4,2');
+    const { orcamentos, falta } = plantioDeVerdade(m, 1000);
+    m.estado.caixa = { x0: 30, z0: 38, x1: 64 - MARGEM_NECESSARIA - 1, z1: 60 };
+    m.quadro(0, 0);
+    m.quadro(0, 0);
+    m.relogio.t += WORKER_ATRASADO_MS + 1;
+    m.quadro(0, 0);
+    expect(orcamentos).toEqual([PREFETCH_ORCAMENTO_MS]);
+    m.estado.caixa.x1 += 2;
+    m.quadro(0, 0);
+    expect(orcamentos.reduce((a, b) => a + b, 0)).toBe(PREFETCH_ORCAMENTO_MS + ORCAMENTO_SALTO_MS);
+    m.estado.caixa.x1 = 64 - MARGEM_PLANTIO - 1;
+    m.quadro(0, 0);
+    expect(orcamentos.reduce((a, b) => a + b, 0)).toBe(PREFETCH_ORCAMENTO_MS + ORCAMENTO_SALTO_MS);
+    expect([...falta.keys()]).toEqual(['4,3']);
+  });
+
+  it('B115: o Worker que atrasou continua atrasado no pedido seguinte, até responder a um no prazo', () => {
+    const m = montar({ pos: [50, 40], pegada: 26 });
+    for (const cz of [1, 2, 3]) m.cena.chunks.delete(k(4, cz));
+    m.estado.caixa = { x0: 30, z0: 20, x1: 60, z1: 60 };
+    const { orcamentos } = plantioDeVerdade(m, 1e6);
+    m.cena.guardarMapa = () => {};
+    m.quadro(0, 0);
+    m.quadro(0, 0);
+    expect(orcamentos).toEqual([]);
+    m.relogio.t += WORKER_ATRASADO_MS + 1;
+    // A resposta atrasada, sem o que falta: o pedido que sai em seguida já nasce atrasado.
+    const responder = () => m.porta().ouvinte.resposta({ id: m.porta().pedidos.at(-1)!.id, ms: 1 } as never);
+    responder();
+    const antes = m.porta().pedidos.length;
+    m.quadro(0, 0);
+    m.quadro(0, 0);
+    expect(m.porta().pedidos.length).toBeGreaterThanOrEqual(antes);
+    expect(orcamentos.length).toBeGreaterThan(0);
+    responder();
+    m.quadro(0, 0);
+    const n = orcamentos.length;
+    m.quadro(0, 0);
+    expect(orcamentos.length).toBe(n);
+  });
+
+  it('B115: com a troca pendente, os chunks da janela nova se plantam sem olhar o relógio, e o quadro da troca não para o plantio', () => {
+    const m = prepararLeste(40);
+    const { orcamentos, falta } = plantioDeVerdade(m, 1e6);
+    m.quadro(6 * PX_CELULA, 0);
+    expect(m.coord.pendente).toEqual([16, 0]);
+    m.quadro(0, 0);
+    expect(falta.size).toBe(1);
+    expect(Number([...falta.keys()][0].split(',')[0])).toBe(5);
+    // Na borda, a troca sai à força depois de ESPERA_BORDA_MS.
+    m.quadro((LARGURA_JANELA - 1) * PX_CELULA - m.pos.x, 0);
+    for (let i = 0; i < 300 && m.gerente.origem[0] === 0; i++) {
+      m.relogio.t += 16;
+      const n = orcamentos.length;
+      m.quadro(0, 0);
+      expect(orcamentos.length).toBeGreaterThan(n);
+    }
+    expect(m.gerente.origem).toEqual([16, 0]);
   });
 
   it('B115: na espera da borda, a montagem ganha o orçamento do salto', () => {

@@ -39,7 +39,7 @@
  * repetem os mesmos valores, no padrão de `sim/superficie.ts` e `sim/folhagem.ts`.
  */
 
-import type { AosPoucos } from './aos_poucos';
+import { deUmaVez, type AosPoucos } from './aos_poucos';
 import { finito, fracao, numero, registro, triplo } from './cfg';
 import { ALTURA_NIVEL, X0, Z0 } from './natureza';
 import { clamp01, sementeDaCelula, smoothstep, sorteio } from './rng';
@@ -103,7 +103,7 @@ const SOBREAMOSTRA = 1.02;
  * Aglomeração: a densidade não é fixa por célula (isso lê como xadrez), ela vem
  * de um ruído de BAIXA FREQUÊNCIA — uma quadra a cada `BLOCO_DENSIDADE` células.
  * Células vizinhas ficam parecidas, então nascem moitas encostadas em clareiras,
- * e as moitas são também as mais altas (ver `tufosDaCelula`/`semearTufos`).
+ * e as moitas são também as mais altas (ver `tufosDaCelula`/`semearTufosAosPoucos`).
  */
 export const BLOCO_DENSIDADE = 6;
 /**
@@ -618,16 +618,23 @@ function ruidoValor(x: number, y: number): number {
   return (u1 + (u2 - u1) * sy) * 2 - 1;
 }
 
+/** B115: linhas do campo de densidade por pedaço. */
+const LINHAS_POR_PASSO = 32;
+
 /**
  * O campo de DENSIDADE da grama (0..1) a 8×8 amostras por célula, a partir da
  * máscara de célula. É determinístico: mesma máscara e mesmo canto, mesmo campo.
  */
-export function campoDensidade(
+export const campoDensidade = (mascara: Uint8Array, largura: number, altura: number, origem?: [number, number]): Campo =>
+  deUmaVez(campoDensidadeAosPoucos(mascara, largura, altura, origem));
+
+/** `campoDensidade` em pedaços (B115). */
+export function* campoDensidadeAosPoucos(
   mascara: Uint8Array,
   largura: number,
   altura: number,
   origem: [number, number] = [X0, Z0]
-): Campo {
+): AosPoucos<Campo> {
   const campo = campoVazio(largura, altura, origem);
   if (largura <= 0 || altura <= 0 || !mascara.length) return campo;
   const { largura: w, altura: h, escala } = campo;
@@ -643,8 +650,11 @@ export function campoDensidade(
       naoGrama[i] = g ? 0 : 1;
     }
   }
+  yield;
   const dParaNao = distanciaChamfer(naoGrama, w, h);
+  yield;
   const dParaGrama = distanciaChamfer(grama, w, h);
+  yield;
   // Distância que satura a rampa: além dela a densidade já é 0 ou 1.
   const tetoDist = escala * RAIO_BORDA * 2 + 2;
   const base = new Float32Array(w * h);
@@ -655,12 +665,14 @@ export function campoDensidade(
       base[i] = clamp01(0.5 + d / (escala * RAIO_BORDA * 2));
     }
   }
+  yield;
   alisarBox(base, w, h);
   // O ruído da borda é lido na amostra de MUNDO (2026-12-03): na amostra local
   // a mesma margem de gramado se desenhava diferente em cada janela.
   const amostraX0 = Math.round(origem[0] * escala);
   const amostraZ0 = Math.round(origem[1] * escala);
   for (let y = 0; y < h; y++) {
+    if (y % LINHAS_POR_PASSO === 0) yield;
     const wy = y + amostraZ0;
     for (let x = 0; x < w; x++) {
       const i = y * w + x;

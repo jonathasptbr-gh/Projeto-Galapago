@@ -6,12 +6,15 @@ import { semDesenho } from './sem_desenho.mjs';
 // tela notasse. Aqui o TELEPORTE leva à montanha e a janela chega por ele.
 test('MONTANHA: o teleporte chega e a janela vem do Worker, sem erro', async ({ page }) => {
   const erros = [], janelas = [];
-  let plano = false;
+  let plano = false, travessias = false;
   page.on('pageerror', (e) => erros.push(`pageerror: ${e.stack ?? e.message}`));
   page.on('console', (m) => {
     const t = m.text();
     if (m.type() === 'error' || t.includes('GALAPAGO_PREFETCH_ERRO')) erros.push(`console.${m.type()}: ${t}`);
-    if (t.startsWith('GALAPAGO_MONTANHA')) plano = true;
+    if (t.startsWith('GALAPAGO_MONTANHA')) {
+      plano = true;
+      travessias ||= t.includes('travessias: true');
+    }
     if (/^GALAPAGO_JANELA\b/.test(t)) Promise.all(m.args().map((a) => a.jsonValue())).then(([, d]) => janelas.push(d)).catch(() => {});
   });
   // O pedido do plano sai 6 s depois: o toque chega sempre antes da resposta.
@@ -51,6 +54,8 @@ test('MONTANHA: o teleporte chega e a janela vem do Worker, sem erro', async ({ 
   }, { message: 'a janela troca para a montanha', timeout: 180_000 }).toBe(true);
   // A troca usou a janela preparada pelo Worker, não o caminho síncrono (que não tem `prefetchMs`).
   await expect.poll(() => janelas.some((d) => d?.prefetch === true && d.prefetchMs?.worker > 0), { message: 'a janela da montanha vem do Worker', timeout: 180_000 }).toBe(true);
+  // B115: depois do plano, o mesmo Worker manda as travessias dos rios, que o plantio na página lê.
+  await expect.poll(() => travessias, { message: 'as travessias chegam do Worker', timeout: 180_000 }).toBe(true);
   expect(erros).toEqual([]);
 });
 

@@ -50,7 +50,18 @@ describe('no Worker', () => {
     // Quem as recebe não refaz nenhuma: usa o que veio, mesmo que diga que nenhuma vale.
     vi.resetModules();
     const [F, T] = await Promise.all([import('../src/sim/mapa/formacoes_montanha'), import('../src/sim/mapa/travessias_montanha')]);
-    F.receberFormas(semente, structuredClone({ ...formas, travessias: travessias!.map((t, i) => (i ? t : { ...t, valem: [] })) }));
-    expect(T.travessiasDaMontanha(semente)).toEqual(travessias!.slice(1).flatMap((t) => t.valem.map((i) => t.lugares[i])));
+    const tirado = travessias!.find((t) => t.valem.length > 0)!, sem = travessias!.map((t) => (t === tirado ? { ...t, valem: [] } : t));
+    F.receberFormas(semente, structuredClone({ ...formas, travessias: sem }));
+    const usadas = T.travessiasDaMontanha(semente);
+    expect(usadas).toEqual(sem.flatMap((t) => t.valem.map((i) => t.lugares[i])));
+    expect(usadas.length).toBeLessThan(travessiasDaMontanha(semente).length);
+    // Só falta algo da montanha onde ela está, e enquanto as travessias não chegam.
+    const m = primeiraMontanha(semente), aqui = [m.x, m.z, m.x + 16, m.z + 16] as const;
+    expect(F.faltaDaMontanha(...aqui, semente)).toBe(false);
+    vi.resetModules();
+    const G = await import('../src/sim/mapa/formacoes_montanha');
+    G.receberFormas(semente, structuredClone(formas));
+    expect(G.faltaDaMontanha(...aqui, semente)).toBe(true);
+    expect(G.faltaDaMontanha(m.x + 5000, m.z, m.x + 5016, m.z + 16, semente)).toBe(false);
   }, 60_000);
 });
