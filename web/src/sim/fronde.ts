@@ -36,6 +36,9 @@
  * cada haste recebe o empurrão para fora do lado dela, e a touceira se abre
  * deitada em volta dele; ao lado, as hastes tombam para longe.
  *
+ * **A taboa** (R60) usa o giro de pé: cada folha e cada haste com a espiga é um
+ * grupo (`sim/beira_malha`), e a espiga se afasta sem deformar.
+ *
  * Atributo da malha no jogo: `aFronde` = (Mx, My, Mz, pivô y), o pivô em
  * (0, y, 0) local. `M` zero (a samambaia histórica do `flora.json`, enquanto
  * o estilo não chega) cai na dobra por vértice do L13.
@@ -50,6 +53,24 @@ export const FRONDE_GRUPOS = 4;
 export const FRONDE_GIRO = 0.6;
 /** Pontos do eixo do grupo onde a passada é consultada (frações do centro M). */
 export const FRONDE_AMOSTRAS: readonly number[] = [0.6, 1.6];
+
+/** Os grupos de uma malha: o de cada triângulo, o centro de cada um (a partir do pivô) e o pivô. */
+export interface GruposDeFronde {
+  fr: number[];
+  frondes: number[][];
+  pivo: number[];
+}
+
+/** Os grupos de uma malha gerada no jogo, com o pivô na origem: `fr` dá o grupo (0, 1, …) de cada triângulo de `v`. */
+export function centrosDosGrupos(v: readonly number[], fr: number[]): GruposDeFronde {
+  const soma: number[][] = [];
+  for (let i = 0; i < v.length; i++) {
+    const g = fr[Math.floor(i / 9)];
+    (soma[g] ??= [0, 0, 0, 0])[i % 3] += v[i];
+    soma[g][3] += 1 / 3;
+  }
+  return { fr, frondes: soma.map(([x, y, z, n]) => [x / n, y / n, z / n]), pivo: [0, 0, 0] };
+}
 
 const f3 = (n: number): string => n.toFixed(3);
 

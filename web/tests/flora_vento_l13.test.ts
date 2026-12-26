@@ -131,17 +131,16 @@ describe('L13 — medida e porte', () => {
     expect(PORTES.sub_bosque.flexivel).toBeGreaterThan(PORTES.arbusto.flexivel);
   });
 
-  it('a passada abre a ponta da taboa ao lado e volta em ~1 s, sem trilho', () => {
+  it('a passada empurra a planta ao lado e volta em ~1 s, sem trilho', () => {
     const p = new Passagem();
     // O animal passou por x de 0 a 2,1 (z 0) a 2 u/s.
     p.atualizar(10, 0, 0, true);
     for (let x = 0.3; x <= 2.11; x += 0.3) p.atualizar(10 + x / 2, x, 0, true);
-    const abre = FORMAS_FLORA.taboa.abre;
     // Logo depois: a folha a 0,3 u do animal abre para fora (+z)...
     const [, ez] = p.empurraoEm(1.9, 0.3);
-    expect(ez * abre).toBeGreaterThan(0.1);
+    expect(ez).toBeGreaterThan(0.33);
     // ...e a de 1 s atrás já voltou (o balanço curto, bem menor).
-    expect(Math.abs(p.empurraoEm(0.1, 0.3)[1] * abre)).toBeLessThan(0.03);
+    expect(Math.abs(p.empurraoEm(0.1, 0.3)[1])).toBeLessThan(0.1);
     // Longe não mexe.
     expect(Math.hypot(...p.empurraoEm(1.9, 1.2))).toBe(0);
     // Passada a vida, nada sobra.

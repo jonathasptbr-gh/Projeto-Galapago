@@ -48,7 +48,7 @@ import type { MapaGerado } from './sim/mapa/janela';
 import type { VegetacaoMapa } from './sim/mapa/vegetacao';
 import { ESPECIES_F1 } from './sim/mapa/flora_f1';
 import { malhasDeRaiz } from './sim/raiz_malha';
-import { malhasDaBeira } from './sim/beira_malha';
+import { PREFIXO_BEIRA, malhasDaBeira } from './sim/beira_malha';
 import { COPA_CAIDA, malhasDeCaidos, type MalhaCaido } from './sim/caidos_malha';
 import { MALHA_COVA, formaDaCaida, malhaDaCova, nomeDaRecenteInteira, recenteInteira, troncoDaCaida, troncoDaRecente, type MedidaDeitada } from './sim/arvore_deitada';
 import { antigaInteira, lerTronco, troncoLido } from './sim/arvore_antiga';
@@ -292,9 +292,9 @@ export interface MalhaFloraEstilo extends MalhaFlora, MalhaComFrondes {
   n: number[];
   c: string[];
 }
-/** L15: as malhas com grupos de frondes (`aFronde`), que giram inteiros na passagem; V3b: e as hastes do sub-bosque. */
+/** L15: as malhas com grupos de frondes (`aFronde`), que giram inteiros na passagem; V3b e R60: e as hastes do sub-bosque e da taboa. */
 export function comFrondes(nome: string): boolean {
-  return nome.startsWith('Samambaias_') || nome.startsWith('Sub_bosque_');
+  return nome.startsWith('Samambaias_') || nome.startsWith('Sub_bosque_') || nome.startsWith(`${PREFIXO_BEIRA}_`);
 }
 /** O `flora_estilo.json` lido: as malhas e as âncoras de fruto da F2 (`meta.ancoras`). */
 export interface EstiloLido {

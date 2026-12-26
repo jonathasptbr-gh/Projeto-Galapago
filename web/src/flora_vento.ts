@@ -15,12 +15,12 @@
  *   passada do animal NO PRÓPRIO PONTO (dobra por contato), abre para fora e
  *   volta em ~1 s, sem trilho.
  *
- * Samambaia, folha larga e arbustos INCLINAM inteiros no vento e no sopro
- * (`sim/tomba_planta`, R21); o que segue vale para a passagem e a taboa.
+ * Todas INCLINAM inteiras no vento e no sopro (`sim/tomba_planta`, R21). Na
+ * passagem, a samambaia, a folha larga e a taboa giram em grupos rígidos
+ * (`sim/fronde`); o que segue vale para a passagem das outras.
  *
- * O peso de cada vértice é a fração da altura OU do raio da malha (o maior):
- * a taboa dobra pela altura; a fronde da samambaia, que se abre deitada, pela
- * distância ao centro; o pé fica preso no chão.
+ * O peso de cada vértice é a fração da altura OU do raio da malha (o maior);
+ * o pé fica preso no chão.
  *
  * As árvores NÃO usam isto: a copa e o tronco têm os materiais próprios
  * (`copas`, `cascaArvore`) e os frutos delas seguem a conta
@@ -99,21 +99,20 @@ export interface FormaPlanta {
   raio: number;
   /** L15: a malha vem em grupos de frondes (`aFronde`) que giram inteiros na passagem. */
   frondes?: boolean;
-  /** V3b: os grupos são hastes de pé (o sub-bosque), que tombam no rumo do empurrão (`sim/fronde`). */
+  /** V3b: os grupos são hastes de pé (o sub-bosque, a taboa), que tombam no rumo do empurrão (`sim/fronde`). */
   dePe?: boolean;
   /** R21: no vento a planta inclina inteira em volta do pé (`sim/tomba_planta`), sem esticar. */
   tomba?: boolean;
 }
 
 /**
- * As três formas (medidas nas malhas: `Beira_Taboa_*` 1,65 × 0,68 u;
+ * As três formas (medidas nas malhas: `Beira_Taboa_*` 1,37 × 0,54 u;
  * `Samambaias_*` do estilo 0,63–0,73 × 1,23–1,27 u; `Sub_bosque_*`
- * 1,0–1,08 × 0,68 u). A abertura segue a da beira do V1: a taboa como o
- * junco (0,32), a samambaia como a ciperácea, a planta do sub-bosque pouco
- * acima do arbusto (0,14).
+ * 1,0–1,08 × 0,68 u). As três abrem em grupos rígidos (`aFronde`); `abre` só
+ * vale para a malha sem grupos.
  */
 export const FORMAS_FLORA = {
-  taboa: { porte: PORTES.taboa, abre: 0.3, altura: 1.65, raio: 0.68 },
+  taboa: { porte: PORTES.taboa, abre: 0.3, altura: 1.37, raio: 0.54, frondes: true, dePe: true, tomba: true },
   samambaia: { porte: PORTES.samambaia, abre: 0.26, altura: 0.7, raio: 1.25, frondes: true, tomba: true },
   // V3b: o sub-bosque abre em hastes rígidas (`hastesDoSubBosque`); 0,16 u fica
   // para a malha sem grupos.
