@@ -34,6 +34,7 @@ Sempre ligado, em memória reservada de antemão: não aloca por quadro. **GRAVA
 - **O heap não mostra coleta no celular:** sem isolamento cross-origin, que o GitHub Pages não dá, o Chrome devolve faixas em cache por minutos. Quando `dispositivo.heap` diz `quantizado`, o número da série é só ordem de grandeza.
 - **A coleta grande** vem de `gc_grande`, contada pelos canários (`ligarCanario`); o aviso chega um quadro depois.
 - Ler o heap cria um objeto: por isso só se lê de tempos em tempos e no quadro lento.
+- **Quem enche a memória** na corrida: `node bench/lixo_corrida.mjs 30` em `web/`, depois de `pnpm exec vite build --minify false`, dá os KB por quadro de cada função. Número com vírgula que passa por função não embutida, ou lista feita por consulta, já é lixo.
 
 ## Teste de GPU
 Arquivos: `teste_gpu.ts`, `teste_gpu_jogo.ts`, `flora_sombra_medicao.ts`

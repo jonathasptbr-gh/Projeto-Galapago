@@ -893,7 +893,7 @@ export function distanciaALinha(l: Float64Array, x: number, z: number): number {
  */
 export function brejoDePassagem(x: number, z: number, semente: number, base: BaseRelevo, original = Number.NaN): number {
   let v = 0;
-  for (const b of baciasNaArea(x, z, x, z, semente, base)) {
+  for (const b of baciasNoPonto(x, z, semente, base)) {
     for (const rr of b.rios) {
       if (!rr.passagens.length || !naCaixa(rr.caixa, x, z, x, z)) continue;
       for (const pa of rr.passagens) {
@@ -2022,33 +2022,58 @@ interface Vizinha { gx: number; gz: number; limite: Bacia['caixa']; bacia: Bacia
 let vizinhancaChave = NaN;
 let vizinhancaSemente = NaN;
 let vizinhanca: Vizinha[] = [];
+/** DS23: as listas já feitas desta vizinhança, pelas bacias que entram nela (um bit por célula 3×3): a consulta de um ponto não cria outra. */
+let listasDaVizinhanca: Array<readonly Bacia[] | undefined> = [];
+
+/** Põe em `vizinhanca` as 3×3 células em volta de `(cx, cz)`. */
+function porVizinhanca(cx: number, cz: number, semente: number): void {
+  const chave = chaveInteira(cx, cz), mundo = chaveDoMundo(semente);
+  if (chave === vizinhancaChave && mundo === vizinhancaSemente) return;
+  const lista: Vizinha[] = [];
+  for (let gz = cz - 1; gz <= cz + 1; gz++) {
+    for (let gx = cx - 1; gx <= cx + 1; gx++) lista.push({ gx, gz, limite: limiteDaBacia(gx, gz, semente), bacia: null });
+  }
+  vizinhanca = lista;
+  listasDaVizinhanca = [];
+  vizinhancaChave = chave;
+  vizinhancaSemente = mundo;
+}
+
+/** As bacias da vizinhança com o bit ligado em `quais`, na ordem das células. */
+const listaDaVizinhanca = (quais: number): readonly Bacia[] =>
+  (listasDaVizinhanca[quais] ??= vizinhanca.filter((_, i) => quais & (1 << i)).map((v) => v.bacia!));
+
+/** `baciasNaArea` de um ponto só, a consulta de cada vértice. */
+function baciasNoPonto(x: number, z: number, semente: number, base: BaseRelevo): readonly Bacia[] {
+  porVizinhanca(Math.floor(x / PASSO_BACIA), Math.floor(z / PASSO_BACIA), semente);
+  let quais = 0;
+  for (let i = 0; i < 9; i++) {
+    const v = vizinhanca[i], l = v.limite;
+    if (!(x >= l[0] && x <= l[2] && z >= l[1] && z <= l[3])) continue;
+    const c = (v.bacia ??= descreverBacia(v.gx, v.gz, semente, base)).caixa;
+    if (x >= c[0] && x <= c[2] && z >= c[1] && z <= c[3]) quais |= 1 << i;
+  }
+  return listaDaVizinhanca(quais);
+}
 
 /** Bacias cuja caixa toca o retângulo (as 3×3 células de grade vizinhas bastam). */
 function baciasNaArea(
   x0: number, z0: number, x1: number, z1: number, semente: number, base: BaseRelevo,
-): Bacia[] {
-  const out: Bacia[] = [];
+): readonly Bacia[] {
   const cx0 = Math.floor(x0 / PASSO_BACIA), cx1 = Math.floor(x1 / PASSO_BACIA);
   const cz0 = Math.floor(z0 / PASSO_BACIA), cz1 = Math.floor(z1 / PASSO_BACIA);
   if (cx0 === cx1 && cz0 === cz1) {
-    const chave = chaveInteira(cx0, cz0);
-    const mundo = chaveDoMundo(semente);
-    if (chave !== vizinhancaChave || mundo !== vizinhancaSemente) {
-      const lista: Vizinha[] = [];
-      for (let gz = cz0 - 1; gz <= cz0 + 1; gz++) {
-        for (let gx = cx0 - 1; gx <= cx0 + 1; gx++) lista.push({ gx, gz, limite: limiteDaBacia(gx, gz, semente), bacia: null });
-      }
-      vizinhanca = lista;
-      vizinhancaChave = chave;
-      vizinhancaSemente = mundo;
-    }
-    for (const v of vizinhanca) {
+    porVizinhanca(cx0, cz0, semente);
+    let quais = 0;
+    for (let i = 0; i < 9; i++) {
+      const v = vizinhanca[i];
       if (!naCaixa(v.limite, x0, z0, x1, z1)) continue;
       const b = (v.bacia ??= descreverBacia(v.gx, v.gz, semente, base));
-      if (naCaixa(b.caixa, x0, z0, x1, z1)) out.push(b);
+      if (naCaixa(b.caixa, x0, z0, x1, z1)) quais |= 1 << i;
     }
-    return out;
+    return listaDaVizinhanca(quais);
   }
+  const out: Bacia[] = [];
   for (let gz = cz0 - 1; gz <= cz1 + 1; gz++) {
     for (let gx = cx0 - 1; gx <= cx1 + 1; gx++) {
       if (!naCaixa(limiteDaBacia(gx, gz, semente), x0, z0, x1, z1)) continue;
@@ -3517,7 +3542,7 @@ function tetoDosBlocos(r: Rio): Float64Array {
  * da interpolação, que com `u = 1` pode passar do maior dos dois níveis.
  */
 export function tetoNivelAguaEm(x: number, z: number, semente: number, base: BaseRelevo): number {
-  const bacias = baciasNaArea(x, z, x, z, semente, base);
+  const bacias = baciasNoPonto(x, z, semente, base);
   let teto = -Infinity;
   for (const b of bacias) {
     if (b.nivelLago > teto) {
@@ -3652,7 +3677,7 @@ function calcularAguaEm(
   let perto: PontoRio | null = null, bordaPerto = -Infinity, nivelRio = Infinity, rioPerto = 0, pocoPerto = 0, poca = -Infinity, dique = -Infinity, tetoDique = Infinity;
   let turvo = 0;
   const aguas: AguaPerto[] | null = firme && monte < 1 ? [] : null;
-  const bacias = baciasNaArea(x, z, x, z, semente, base);
+  const bacias = baciasNoPonto(x, z, semente, base);
   // Margem irregular (A8): dois campos de onda, um por margem do rio (a
   // direita lê o 0, a esquerda o 1, misturados em 1 u em volta do eixo); o
   // lago lê o 0 com amplitude menor. O mesmo fator vale para lâmina e leito.
@@ -4029,7 +4054,7 @@ export function margemVivaEm(x: number, z: number, semente: number, base: BaseRe
   let melhor = -Infinity;
   // O relevo sem a água no ponto, calculado só se alguém o ler.
   let original = Number.NaN;
-  for (const b of baciasNaArea(x, z, x, z, semente, base)) {
+  for (const b of baciasNoPonto(x, z, semente, base)) {
     // O lago (água parada, margem de enseada) não tem lado de curva. N4: a
     // beira dele é a do relevo, com o delta.
     const lago = contornoDoLago(b, x, z, semente);
@@ -4321,7 +4346,7 @@ export function turbidezPantano(r: number, raioLago: number): number {
 /** A turbidez do pântano no ponto, na água ou fora dela: a que `aguaEm` põe na água fixa dali. */
 export function turbidezEm(x: number, z: number, semente: number, base: BaseRelevo): number {
   let turvo = 0;
-  for (const b of baciasNaArea(x, z, x, z, semente, base)) {
+  for (const b of baciasNoPonto(x, z, semente, base)) {
     if (b.pantano) turvo = Math.max(turvo, turbidezPantano(hipot(x - b.lagoX, z - b.lagoZ), b.raioLago));
   }
   return turvo;
@@ -4834,6 +4859,7 @@ export function bocasNaArea(
 export function aguaPodeTocar(
   x0: number, z0: number, largura: number, altura: number, semente: number, base: BaseRelevo,
 ): boolean {
+  if (!largura && !altura) return baciasNoPonto(x0, z0, semente, base).length > 0;
   return baciasNaArea(x0, z0, x0 + largura, z0 + altura, semente, base).length > 0;
 }
 

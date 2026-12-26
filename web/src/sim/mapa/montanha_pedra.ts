@@ -875,11 +875,17 @@ function empacotar(out: number[], { x, z, porte, raio, lugar, familia, pose: p, 
 function desempacotar(b: Float64Array): Bloco[] {
   const out: Bloco[] = [], quantos: number[] = [];
   for (let k = 0; k < b.length;) {
-    const [x, z, porte, raio, lugar, familia, px, py, pz, dx, dz, deita, tomba, largo, fundo, alto, desce, alcance, verde, tom, i, j, m, n] = b.subarray(k, k += 24);
+    // Lido vaga a vaga, na ordem de `empacotar` (DS23): desmontar uma fatia do vetor cria um objeto por número.
+    const o = k, n = b[o + 23];
+    k += 24;
     const planos: Plano[] = [];
     for (let q = 0; q < n; q++, k += 4) planos.push({ n: [b[k], b[k + 1], b[k + 2]], d: b[k + 3] });
-    out.push({ x, z, porte, raio, lugar: LUGARES_PRONTOS[lugar], familia: FAMILIAS[familia], pose: { x: px, y: py, z: pz, dx, dz, deita, tomba, largo, fundo, alto, desce }, planos, alcance, verde, tom, i, j, encostados: [] });
-    quantos.push(m);
+    out.push({
+      x: b[o], z: b[o + 1], porte: b[o + 2], raio: b[o + 3], lugar: LUGARES_PRONTOS[b[o + 4]], familia: FAMILIAS[b[o + 5]],
+      pose: { x: b[o + 6], y: b[o + 7], z: b[o + 8], dx: b[o + 9], dz: b[o + 10], deita: b[o + 11], tomba: b[o + 12], largo: b[o + 13], fundo: b[o + 14], alto: b[o + 15], desce: b[o + 16] },
+      planos, alcance: b[o + 17], verde: b[o + 18], tom: b[o + 19], i: b[o + 20], j: b[o + 21], encostados: [],
+    });
+    quantos.push(b[o + 22]);
   }
   quantos.forEach((m, k) => { if (m) out[k].encostados = out.slice(k + 1, k + 1 + m); });
   return out;

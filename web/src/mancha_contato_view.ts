@@ -70,15 +70,25 @@ export function malhaSombraMoitas(dados: Float32Array | undefined): THREE.Mesh |
   const pos = new Float32Array(n * 3), uv = new Float32Array(n * 2);
   for (let i = 0; i < n; i++) {
     const o = i * PASSO_SOMBRA_MOITA;
-    pos.set(dados.subarray(o, o + 3), i * 3);
-    uv.set(dados.subarray(o + 3, o + 5), i * 2);
+    pos[i * 3] = dados[o];
+    pos[i * 3 + 1] = dados[o + 1];
+    pos[i * 3 + 2] = dados[o + 2];
+    uv[i * 2] = dados[o + 3];
+    uv[i * 2 + 1] = dados[o + 4];
   }
-  const indice = new Uint32Array((n / 4) * 6);
-  for (let q = 0; q < n / 4; q++) indice.set([q * 4, q * 4 + 1, q * 4 + 2, q * 4, q * 4 + 2, q * 4 + 3], q * 6);
+  const indice = new (n > 65535 ? Uint32Array : Uint16Array)((n / 4) * 6);
+  for (let v = 0, k = 0; v < n; v += 4) {
+    indice[k++] = v;
+    indice[k++] = v + 1;
+    indice[k++] = v + 2;
+    indice[k++] = v;
+    indice[k++] = v + 2;
+    indice[k++] = v + 3;
+  }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
-  g.setIndex(new THREE.BufferAttribute(n > 65535 ? indice : new Uint16Array(indice), 1));
+  g.setIndex(new THREE.BufferAttribute(indice, 1));
   g.computeBoundingSphere();
   const malha = new THREE.Mesh(g, materialSoSombra());
   malha.name = 'sombra-moita-beira';

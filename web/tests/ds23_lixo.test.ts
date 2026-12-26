@@ -1,0 +1,312 @@
+import * as THREE from 'three';
+import { WebGLUniforms } from 'three/src/renderers/webgl/WebGLUniforms.js';
+import { describe, expect, it } from 'vitest';
+import superficieJson from '../../dados/superficie.json';
+import terrenosJson from '../../dados/terrenos.json';
+import { criarSistemaGrama } from '../src/grama_view';
+import { limitarGeometria } from '../src/limites_geometria';
+import { adiantarRecorteGrama } from '../src/recorte_grama';
+import { andar, deUmaVez, type AosPoucos } from '../src/sim/aos_poucos';
+import { gramaDosChunks } from '../src/sim/mapa/grama_chunk';
+import { lajeSob } from '../src/sim/mapa/lajes_montanha';
+import { primeiraMontanha } from '../src/sim/mapa/montanha';
+import { aguaPodeTocar } from '../src/sim/mapa/hidrografia';
+import { gerarChunkRelevo } from '../src/sim/mapa/relevo_chunk';
+import { Mundo, REGRA_MONTANHA, REGRA_RELEVO, SUPERFICIE } from '../src/sim/mundo';
+import { criarCampoNiveis, inclinacaoEm, normaisDaFileira, normalDoVertice, trianguloAte, type CampoNiveis } from '../src/sim/niveis';
+import { Superficie, type SuperficieConfig } from '../src/sim/superficie';
+import { criarEsmaecer, marcarEsmaecivel } from '../src/sombra_esmaecer';
+import { Assinatura } from '../src/sombra_cache';
+import { geometriaTerrenoRelevo, terrenoAosPoucos } from '../src/terreno_relevo_view';
+import { tirarLixoDosUniformes } from '../src/uniformes_sem_lixo';
+
+function aleatorio(semente: number): () => number {
+  let s = semente;
+  return () => (s = (s * 16807) % 2147483647) / 2147483647;
+}
+
+describe('DS23: os uniformes sem lixo mandam o que o three manda', () => {
+  const GL = { FLOAT: 0x1406, VEC2: 0x8b50, VEC3: 0x8b51, VEC4: 0x8b52, MAT3: 0x8b5b, MAT4: 0x8b5c, INT: 0x1404 };
+  const DECLARADOS = [
+    { name: 'f', type: GL.FLOAT, size: 1 }, { name: 'v2', type: GL.VEC2, size: 1 }, { name: 'v3', type: GL.VEC3, size: 1 }, { name: 'cor', type: GL.VEC3, size: 1 },
+    { name: 'v4', type: GL.VEC4, size: 1 }, { name: 'm3', type: GL.MAT3, size: 1 }, { name: 'm4', type: GL.MAT4, size: 1 }, { name: 'n', type: GL.INT, size: 1 },
+    { name: 'lista[0]', type: GL.VEC3, size: 3 }, { name: 'luz.cor', type: GL.VEC3, size: 1 },
+  ];
+  /** Um contexto que só guarda, por uniforme, o que chegou à GPU, e quantas vezes. */
+  function contexto() {
+    const mandados: string[] = [];
+    const gl: Record<string, unknown> = {
+      ACTIVE_UNIFORMS: 1, getProgramParameter: () => DECLARADOS.length, getActiveUniform: (_: unknown, i: number) => DECLARADOS[i], getUniformLocation: (_: unknown, nome: string) => nome,
+    };
+    for (const f of ['1f', '2f', '3f', '4f', '1i', '1fv', '2fv', '3fv', '4fv']) gl[`uniform${f}`] = (onde: string, ...v: unknown[]) => mandados.push(`${onde} ${[...Float32Array.from(typeof v[0] === 'object' ? (v[0] as number[]) : (v as number[]))]}`);
+    for (const f of ['3fv', '4fv']) gl[`uniformMatrix${f}`] = (onde: string, _: boolean, v: number[]) => mandados.push(`${onde} ${[...Float32Array.from(v)]}`);
+    return { gl: gl as unknown as WebGLRenderingContext, mandados };
+  }
+  type Tabela = InstanceType<typeof WebGLUniforms> & { setValue(gl: unknown, nome: string, v: unknown): void };
+
+  it('mesmos valores, na mesma ordem e só quando mudam, com números, vetores, cores, matrizes e listas', () => {
+    const a = contexto(), b = contexto();
+    const doTres = new WebGLUniforms(a.gl, {} as never) as Tabela, nossos = new WebGLUniforms(b.gl, {} as never) as Tabela;
+    const programa = { getUniforms: () => nossos }, programas: unknown[] = [programa];
+    tirarLixoDosUniformes({ info: { programs: programas } } as unknown as THREE.WebGLRenderer);
+    const u = programa.getUniforms();
+    expect(u).toBe(nossos);
+    const r = aleatorio(7), poucos = (): number => [0, 0.1, 1 / 3, -2.5][Math.floor(r() * 4)];
+    let mandou = 0;
+    for (let k = 0; k < 4000; k++) {
+      const casos: Array<[string, unknown]> = [
+        ['f', poucos()], ['n', Math.floor(r() * 3)], ['v2', new THREE.Vector2(poucos(), poucos())], ['v3', new THREE.Vector3(poucos(), 0.1, poucos())],
+        ['cor', new THREE.Color(poucos(), 0.2, poucos())], ['v4', new THREE.Vector4(0.3, poucos(), 0.7, poucos())],
+        ['m3', new THREE.Matrix3().set(1, poucos(), 0, 0, 1, 0, 0, 0, poucos())], ['m4', new THREE.Matrix4().makeTranslation(poucos(), 0, poucos())],
+        ['v2', [poucos(), 0.5]], ['v3', new Float32Array([poucos(), 0.5, 1])], ['v4', [poucos(), 1, 2, 3]],
+        ['m3', [1, 0, 0, 0, 1, 0, 0, 0, poucos()]], ['m4', new Float32Array(16).fill(poucos())],
+      ];
+      const [nome, v] = casos[Math.floor(r() * casos.length)], antes = a.mandados.length;
+      doTres.setValue(a.gl, nome, v);
+      u.setValue(b.gl, nome, v);
+      mandou += a.mandados.length - antes;
+      // Repetido, o objeto não se manda de novo (a lista, que o jogo não usa nestes, vai sempre pelo three).
+      const feitos = b.mandados.length;
+      doTres.setValue(a.gl, nome, v);
+      u.setValue(b.gl, nome, v);
+      if (!Array.isArray(v) && !ArrayBuffer.isView(v)) expect(b.mandados.length).toBe(feitos);
+      const ultimo = (l: string[]): string | undefined => l.filter((m) => m.startsWith(`${nome} `)).pop();
+      expect(ultimo(b.mandados)).toBe(ultimo(a.mandados));
+    }
+    for (const [t, c] of [[doTres, a], [u, b]] as const) {
+      t.setValue(c.gl, 'lista', [new THREE.Vector3(1, 2, 3), new THREE.Vector3(4, 5, 6), new THREE.Vector3(7, 8, 9)]);
+      t.setValue(c.gl, 'luz', { cor: new THREE.Color(0.1, 0.2, 0.3) });
+      t.setValue(c.gl, 'luz', { cor: new THREE.Color(0.1, 0.2, 0.3) });
+    }
+    expect(mandou).toBeGreaterThan(1000);
+    const semRepetir = (l: string[]): string[] => { const ultimo = new Map<string, string>(); return l.filter((m) => { const n = m.split(' ')[0], igual = ultimo.get(n) === m; ultimo.set(n, m); return !igual; }); };
+    expect(semRepetir(b.mandados)).toEqual(semRepetir(a.mandados));
+  });
+
+  it('programa novo entra quando o three pede os uniformes dele, uma vez só', () => {
+    let pedidos = 0;
+    const novo = () => { const c = contexto(), t = new WebGLUniforms(c.gl, {} as never); return { t, getUniforms: () => { pedidos++; return t; } }; };
+    const programas = [novo()], r = { info: { programs: programas } } as unknown as THREE.WebGLRenderer;
+    tirarLixoDosUniformes(r);
+    expect(pedidos).toBe(0);
+    const cru = Object.getPrototypeOf(programas[0].t) as object, envio = (p: ReturnType<typeof novo>): unknown => (p.t as unknown as { map: Record<string, { setValue: unknown }> }).map.v3.setValue;
+    expect(cru).toBe(WebGLUniforms.prototype);
+    const antes = envio(programas[0]);
+    programas[0].getUniforms();
+    const depois = envio(programas[0]);
+    expect(depois).not.toBe(antes);
+    programas.push(novo());
+    tirarLixoDosUniformes(r);
+    programas[0].getUniforms();
+    programas[1].getUniforms();
+    expect([envio(programas[0]), envio(programas[1])]).toEqual([depois, depois]);
+  });
+});
+
+describe('DS23: a montagem em pedaços', () => {
+  const nunca = (): number => 1;
+  /** A conta um pedaço por chamada, como no quadro sem folga. */
+  function aosPedacos<T>(conta: AosPoucos<T>): { valor: T; vezes: number } {
+    for (let vezes = 1; ; vezes++) { const r = andar(conta, nunca, 0); if (r.done) return { valor: r.value, vezes }; }
+  }
+
+  it('`andar` para no prazo e continua de onde parou', () => {
+    let t = 0;
+    const conta = (function* (): AosPoucos<number> { for (let k = 0; k < 10; k++) { t++; yield; } return 42; })();
+    expect(andar(conta, () => t, 4).done).toBe(false);
+    expect(t).toBe(4);
+    expect(andar(conta, () => t, 100)).toEqual({ done: true, value: 42 });
+    expect(deUmaVez((function* (): AosPoucos<string> { yield; yield; return 'fim'; })())).toBe('fim');
+  });
+
+  it('o terreno em pedaços é o inteiro, com e sem os blocos da montanha, e cada pedaço é uma fileira', () => {
+    let comBlocos = 0;
+    for (const semente of [42, 7]) {
+      const m = primeiraMontanha(semente), cx = Math.floor((m.x + 60) / 16), cz = Math.floor(m.z / 16);
+      for (const [x, z] of [[cx, cz], [9, -5]]) {
+        const inteiro = geometriaTerrenoRelevo(gerarChunkRelevo(x, z, semente)), c = gerarChunkRelevo(x, z, semente), { valor, vezes } = aosPedacos(terrenoAosPoucos(c));
+        expect(Object.keys(valor.attributes)).toEqual(Object.keys(inteiro.attributes));
+        for (const n of ['position', 'normal', 'pesosBioma', 'beiraAgua']) expect(valor.getAttribute(n).array).toEqual(inteiro.getAttribute(n).array);
+        expect(valor.index!.array).toEqual(inteiro.index!.array);
+        expect(vezes).toBeGreaterThan(c.campo.altura * c.campo.resolucao);
+        const normais = valor.getAttribute('normal').array;
+        if (normais !== c.normais) comBlocos++;
+        const cru = new THREE.BufferGeometry().setAttribute('position', valor.getAttribute('position'));
+        cru.computeBoundingBox();
+        cru.computeBoundingSphere();
+        expect([valor.boundingBox, valor.boundingSphere]).toEqual([cru.boundingBox, cru.boundingSphere]);
+      }
+    }
+    expect(comBlocos).toBeGreaterThan(0);
+  });
+
+  it('a caixa e a esfera são as do three, também na malha vazia', () => {
+    const r = aleatorio(3);
+    for (const n of [0, 1, 2, 300]) {
+      const pos = Float32Array.from({ length: n * 3 }, () => (r() - 0.3) * 900), a = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(pos, 3)), b = a.clone();
+      limitarGeometria(a);
+      b.computeBoundingBox();
+      b.computeBoundingSphere();
+      expect([a.boundingBox, a.boundingSphere]).toEqual([b.boundingBox, b.boundingSphere]);
+    }
+  });
+
+  it('a grama em pedaços é a inteira, e largada no meio não deixa malha nos recortes nem laje na cena', () => {
+    const sis = criarSistemaGrama({}, superficieJson), [{ lote }] = gramaDosChunks([[8, 11]], 42);
+    lote.pedras = {
+      matrizesCartoes: new Float32Array(16), tonsCartoes: new Float32Array(3), cortesCartoes: Uint32Array.of(0, 1, 1), matrizesPedras: new Float32Array(16), tonsPedras: new Float32Array(3), alturas: new Float32Array(4),
+      lajes: { lajes: [{ x: 136, z: 184, raio: 3, a: 0, b: 0, c: 9, barra: false, pontos: [[133, 181], [139, 181], [139, 187], [133, 187]], lados: [] } as never], posicoes: new Float32Array(9), normais: new Int8Array(12), cores: new Uint8Array(12), indices: Uint16Array.of(0, 1, 2) },
+    };
+    const ver = (g: THREE.Object3D): unknown[] => { const l: unknown[] = []; g.traverse((o) => { const m = o as THREE.InstancedMesh; l.push([o.name, o.type, m.count, m.instanceMatrix?.array.length]); }); return l; };
+    const inteira = sis.malhas(lote, [128, 176]), { valor, vezes } = aosPedacos(sis.malhasAosPoucos(lote, [128, 176]));
+    const malhas = [...inteira.camadas.cartoes, ...inteira.camadas.tufos, ...inteira.camadas.flores, ...inteira.camadas.beira];
+    expect(ver(valor.grupo)).toEqual(ver(inteira.grupo));
+    expect(vezes).toBeGreaterThan(malhas.length);
+    inteira.dispose();
+    valor.dispose();
+    const feitas: THREE.InstancedMesh[] = [], somou = THREE.Group.prototype.add;
+    THREE.Group.prototype.add = function (this: THREE.Group, ...o: THREE.Object3D[]) { for (const x of o) if ((x as THREE.InstancedMesh).isInstancedMesh) feitas.push(x as THREE.InstancedMesh); return somou.apply(this, o); } as typeof somou;
+    try {
+      const obra = sis.malhasAosPoucos(lote, [128, 176]);
+      for (let k = 0; k < vezes - 1; k++) expect(obra.next().done).toBe(false);
+      const recortadas = feitas.filter((m) => adiantarRecorteGrama(m));
+      expect(recortadas.length).toBeGreaterThan(5);
+      obra.return(undefined as never);
+      expect(recortadas.some((m) => adiantarRecorteGrama(m))).toBe(false);
+      expect(lajeSob(136, 184)).toBeNull();
+    } finally { THREE.Group.prototype.add = somou; }
+  });
+});
+
+describe('DS23: as contas da simulação sem objeto por amostra', () => {
+  const morros = (semente: number, forca: number): CampoNiveis => {
+    const r = aleatorio(semente), f = [r(), r(), r(), r()];
+    return criarCampoNiveis([16, -32], 48, 48, 2, (x, z) => forca * (Math.sin(x * (0.3 + f[0]) + f[1] * 6) * Math.cos(z * (0.3 + f[2]) + f[3] * 6) + 0.3 * Math.sin((x + z) * 1.3)));
+  };
+
+  it('a normal da fileira e o declive do triângulo são os do ponto', () => {
+    for (const s of [1, 2, 3]) {
+      const c = morros(s, 1.5), nx = c.largura * c.resolucao, em = new Float32Array((nx + 1) * 3 + 5);
+      for (const z of [0, 7, c.altura * c.resolucao]) {
+        normaisDaFileira(c, z, em, 5);
+        for (let x = 0; x <= nx; x++) { const n = normalDoVertice(c, x, z); expect([...em.subarray(5 + x * 3, 8 + x * 3)]).toEqual([n.x, n.y, n.z].map(Math.fround)); }
+      }
+      const r = aleatorio(s + 9);
+      for (let k = 0; k < 3000; k++) {
+        const ix = Math.floor(r() * nx), iz = Math.floor(r() * nx), baixo = r() < 0.5;
+        const x = c.origem[0] + (ix + (baixo ? 0.25 : 0.75)) / c.resolucao, z = c.origem[1] + (iz + (baixo ? 0.75 : 0.25)) / c.resolucao, g = inclinacaoEm(c, x, z);
+        expect(trianguloAte(c, ix, iz, baixo, g)).toBe(true);
+        expect(trianguloAte(c, ix, iz, baixo, g - 1e-9)).toBe(false);
+      }
+    }
+  });
+
+  /** A procura escrita do jeito direto: um conjunto e uma lista. */
+  function recantoDireto(r: CampoNiveis, x: number, z: number): boolean {
+    const passo = 1 / r.resolucao, nx = r.largura * r.resolucao, nz = r.altura * r.resolucao, u = (x - r.origem[0]) / passo, v = (z - r.origem[1]) / passo, i0 = Math.floor(u), j0 = Math.floor(v);
+    const andavel = (i: number, j: number, t: number): boolean => inclinacaoEm(r, r.origem[0] + (i + (t ? 0.25 : 0.75)) * passo, r.origem[1] + (j + (t ? 0.75 : 0.25)) * passo) <= REGRA_RELEVO.andarMaxGraus;
+    const area = passo * passo * 0.5, fila: Array<[number, number, number]> = [[i0, j0, u - i0 >= v - j0 ? 0 : 1]], vistos = new Set([String(fila[0])]);
+    let perto = 0;
+    for (let k = 0; k < fila.length; k++) {
+      const [i, j, t] = fila[k];
+      if ((i - i0) ** 2 + (j - j0) ** 2 <= (REGRA_MONTANHA.folgaRaio / passo) ** 2) perto++;
+      if (fila.length >= REGRA_MONTANHA.recanto / area) return REGRA_MONTANHA.folga / area - perto > 0;
+      for (const [a, b] of t ? [[i, j], [i - 1, j], [i, j + 1]] : [[i, j], [i + 1, j], [i, j - 1]]) {
+        if (a < 0 || b < 0 || a >= nx || b >= nz) return false;
+        const id = String([a, b, 1 - t]);
+        if (vistos.has(id) || !andavel(a, b, 1 - t)) continue;
+        vistos.add(id);
+        fila.push([a, b, 1 - t]);
+      }
+    }
+    return true;
+  }
+
+  /** Salas de 10 u de lado entre paredes a pique, com uma porta aqui e ali. */
+  const salas = (semente: number): CampoNiveis => criarCampoNiveis([16, -32], 48, 48, 2, (x, z) => {
+    const porta = (a: number, b: number): boolean => Math.sin(Math.floor(a / 10) * 12.9 + Math.floor(b / 10) * 78.2 + semente) > 0.7 && Math.abs((((b % 10) + 10) % 10) - 5) < 2;
+    const parede = (a: number, b: number): boolean => ((a % 10) + 10) % 10 < 1.5 && !porta(a, b);
+    return parede(x, z) || parede(z, x) ? 8 : 0;
+  });
+
+  it('o recanto é o da procura direta, e uma procura não suja a seguinte', () => {
+    let sim = 0, nao = 0;
+    for (const [s, forca] of [[1, 1], [2, 1.6], [3, 2.4], [5, 0.2], [6, 0], [7, 0], [8, 0]]) {
+      const relevo = forca ? morros(s, forca) : salas(s), m = new Mundo({ origem: relevo.origem, celulas: Array<string>(48).fill('.'.repeat(48)), relevo } as never, terrenosJson as never), r = aleatorio(s);
+      for (let k = 0; k < 60; k++) {
+        const x = 1 + r() * 46, z = 1 + r() * 46, tem = m.noRecanto({ x: x * m.celulaPx, y: z * m.celulaPx });
+        expect(tem).toBe(recantoDireto(relevo, x + relevo.origem[0], z + relevo.origem[1]));
+        if (tem) sim++; else nao++;
+      }
+    }
+    expect([sim, nao].map((n) => n > 20), `${sim} ${nao}`).toEqual([true, true]);
+  });
+
+  it('o segmento barrado no primeiro passo devolve o próprio começo; o que anda, um ponto só dele', () => {
+    const relevo = criarCampoNiveis([0, 0], 32, 32, 2, (x) => (x >= 10 && x < 12 ? (x - 10) * 20 : x >= 12 ? 40 : 0)), simbolo = Object.keys(terrenosJson)[0];
+    const m = new Mundo({ origem: [0, 0], celulas: Array<string>(32).fill('.'.repeat(32)), relevo } as never, { ...terrenosJson, '.': { ...(terrenosJson as unknown as Record<string, object>)[simbolo], andavel: true } } as never), px = m.celulaPx;
+    const colado = { x: 9.99 * px, y: 5 * px }, longe = { x: 20 * px, y: 5 * px };
+    expect(m.limitarSegmento(colado, longe, SUPERFICIE)).toBe(colado);
+    expect(m.limitarSegmento(colado, { x: colado.x + 0.0001, y: colado.y }, SUPERFICIE)).toBe(colado);
+    const a = m.limitarSegmento({ x: 2 * px, y: 5 * px }, longe, SUPERFICIE), copia = { ...a }, b = m.limitarSegmento({ x: 2 * px, y: 20 * px }, { x: 6 * px, y: 20 * px }, SUPERFICIE);
+    expect(a.x).toBeGreaterThan(9 * px);
+    expect(a.x).toBeLessThanOrEqual(10.2 * px);
+    expect(b).toEqual({ x: 6 * px, y: 20 * px });
+    expect(a).toEqual(copia);
+  });
+
+  it('a água que pode tocar o ponto é a da área mínima em volta dele', () => {
+    const base = (x: number, z: number): number => 3 + Math.sin(x * 0.01) + Math.cos(z * 0.013), r = aleatorio(5);
+    let sim = 0;
+    for (const semente of [42, 7]) for (let k = 0; k < 4000; k++) {
+      const x = (r() - 0.5) * 500, z = (r() - 0.5) * 500, toca = aguaPodeTocar(x, z, 0, 0, semente, base);
+      expect(toca).toBe(aguaPodeTocar(x, z, 1e-9, 1e-9, semente, base));
+      if (toca) sim++;
+    }
+    expect(sim).toBeGreaterThan(100);
+  });
+
+  it('a neve perene adiantada no preparo deixa a janela nova igual à feita na troca', () => {
+    const L = 24, res = superficieJson.resolucao, N = L * res * (L * res), frieza = Float32Array.from({ length: 2 * N }, (_, k) => (k < N ? 40 + ((k * 37) % 160) : 3));
+    type Aberta = { neve: Float32Array; pisoNeve: Float32Array };
+    const aberta = (s: Superficie): Aberta => s as unknown as Aberta;
+    const criar = (x0: number): Superficie => new Superficie({ ...superficieJson, x0, z0: 0 } as unknown as SuperficieConfig, { largura: L, altura: L, celulas: Array<string>(L).fill('.'.repeat(L)), frieza });
+    const atual = criar(0), clima = { temperatura: 5, neve: 0, chuva: 0.3 } as never;
+    atual.passoEmPartes(1, clima, 0);
+    const adiantada = criar(8), naTroca = criar(8);
+    adiantada.adiantarNeve(atual);
+    expect(Math.max(...aberta(adiantada).neve)).toBeGreaterThan(0.5);
+    const antes = aberta(adiantada).pisoNeve.slice();
+    aberta(adiantada).pisoNeve.fill(0.123);
+    adiantada.copiarSobreposicaoDe(atual);
+    // Com a linha no lugar, a troca não refaz o piso.
+    expect(aberta(adiantada).pisoNeve.every((v) => v === Math.fround(0.123))).toBe(true);
+    naTroca.copiarSobreposicaoDe(atual);
+    expect(antes).toEqual(aberta(naTroca).pisoNeve);
+    expect(aberta(adiantada).neve).toEqual(aberta(naTroca).neve);
+    expect(adiantada.textura).toEqual(naTroca.textura);
+  });
+});
+
+describe('DS23: o passe de sombra', () => {
+  it('a assinatura muda com um número trocado, a mais ou a menos, também depois de crescer', () => {
+    const s = new Assinatura(), escrever = (v: readonly number[]): boolean => { s.comecar(); for (const x of v) s.num(x); return s.terminar(); };
+    const muitos = Array.from({ length: 9000 }, (_, k) => k / 7), outro = [...muitos.slice(0, -1), 0];
+    expect([escrever([1, 2.5]), escrever([1, 2.5]), escrever([1, 2.25]), escrever([1]), escrever([1, 2.25]), escrever([1, 2.25])]).toEqual([true, false, true, true, true, false]);
+    expect([escrever(muitos), escrever(muitos), escrever(outro), escrever(outro)]).toEqual([true, false, true, false]);
+    s.limpar();
+    expect(escrever(outro)).toBe(true);
+  });
+
+  it('o esmaecer dá um material por programa: a malha solta e a instanciada não dividem o mesmo', () => {
+    const e = criarEsmaecer(), grupo = new THREE.Group(), mat = new THREE.MeshBasicMaterial();
+    const soltas = [0, 1].map(() => new THREE.Mesh(new THREE.BoxGeometry(), mat)), instanciada = new THREE.InstancedMesh(new THREE.BoxGeometry(), mat, 2);
+    for (const m of [...soltas, instanciada]) { m.castShadow = true; marcarEsmaecivel(m); grupo.add(m); }
+    e.entrar([grupo], 1000);
+    expect(soltas[0].customDepthMaterial).toBeDefined();
+    expect(soltas[1].customDepthMaterial).toBe(soltas[0].customDepthMaterial);
+    expect(instanciada.customDepthMaterial).not.toBe(soltas[0].customDepthMaterial);
+    e.concluir();
+    expect(instanciada.customDepthMaterial).toBeUndefined();
+  });
+});

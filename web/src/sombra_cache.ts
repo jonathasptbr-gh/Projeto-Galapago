@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { CameraVista } from './camera_vista';
+import { hipot3 } from './sim/vec';
 
 /*
  * CACHE DO MAPA DE SOMBRA ESTÁTICO + REMENDO DOS DINÂMICOS (L3.5, P1, 2026-12-15).
@@ -330,7 +331,10 @@ const ARESTAS = [0, 1, 1, 3, 3, 2, 2, 0, 4, 5, 5, 7, 7, 6, 6, 4, 0, 4, 1, 5, 2, 
  */
 export class Assinatura {
   private readonly refs: unknown[] = [];
-  private readonly nums: number[] = [];
+  /** DS23: em vetor tipado e com as contas no lugar: número com vírgula que passa por função vira lixo a cada quadro. */
+  private nums = new Float64Array(4096);
+  private nNums = 0;
+  private readonly lote = new Float64Array(32);
   private ir = 0;
   private inum = 0;
   /** Alguma entrada diferiu desde o `comecar`. */
@@ -350,24 +354,39 @@ export class Assinatura {
   }
 
   num(x: number): void {
-    const i = this.inum++;
-    if (i < this.nums.length && this.nums[i] === x) return;
-    this.mudou = true;
-    this.nums[i] = x;
+    this.lote[0] = x;
+    this.numeros(this.lote, 1);
+  }
+
+  /** Os `n` primeiros números de `v`, na ordem. */
+  private numeros(v: ArrayLike<number>, n: number): void {
+    const i0 = this.inum, fim = (this.inum = i0 + n);
+    if (fim > this.nums.length) {
+      const maior = new Float64Array(Math.max(fim, this.nums.length * 2));
+      maior.set(this.nums);
+      this.nums = maior;
+    }
+    const nums = this.nums, tinha = this.nNums;
+    for (let k = 0, i = i0; k < n; k++, i++) {
+      if (i < tinha && nums[i] === v[k]) continue;
+      this.mudou = true;
+      nums[i] = v[k];
+    }
+    if (fim > tinha) this.nNums = fim;
   }
 
   /** Fecha a escrita: a lista de antes mais longa também é diferença. */
   terminar(): boolean {
-    if (this.ir !== this.refs.length || this.inum !== this.nums.length) this.mudou = true;
+    if (this.ir !== this.refs.length || this.inum !== this.nNums) this.mudou = true;
     this.refs.length = this.ir;
-    this.nums.length = this.inum;
+    this.nNums = this.inum;
     return this.mudou;
   }
 
   /** Esquece tudo (o próximo passe difere). */
   limpar(): void {
     this.refs.length = 0;
-    this.nums.length = 0;
+    this.nNums = 0;
     this.mudou = true;
   }
 
@@ -385,8 +404,7 @@ export class Assinatura {
     this.ref(prof);
     if (prof) this.num(prof.version);
     this.num(m.layers.mask);
-    const e = m.matrixWorld.elements;
-    for (let i = 0; i < 16; i++) this.num(e[i]);
+    this.numeros(m.matrixWorld.elements, 16);
     const at = geo.attributes;
     for (const nome in at) {
       const a = at[nome] as THREE.BufferAttribute | THREE.InterleavedBufferAttribute;
@@ -400,11 +418,13 @@ export class Assinatura {
     const idx = geo.index;
     this.ref(idx);
     if (idx) this.num(idx.version);
-    this.num(geo.drawRange.start);
-    this.num(geo.drawRange.count);
-    this.num(geo.groups.length);
+    const v = this.lote;
+    v[0] = geo.drawRange.start;
+    v[1] = geo.drawRange.count;
+    v[2] = geo.groups.length;
+    this.numeros(v, 3);
     const infl = m.morphTargetInfluences;
-    if (infl) for (let i = 0; i < infl.length; i++) this.num(infl[i]);
+    if (infl) this.numeros(infl, infl.length);
     const inst = m as unknown as THREE.InstancedMesh;
     if (inst.isInstancedMesh) {
       this.num(inst.count);
@@ -419,11 +439,13 @@ export class Assinatura {
 
   private material(m: THREE.Material): void {
     this.ref(m);
-    this.num(m.version);
-    this.num(m.side);
-    this.num(m.shadowSide ?? -1);
-    this.num(m.alphaTest);
-    this.num(m.visible ? 1 : 0);
+    const v = this.lote;
+    v[0] = m.version;
+    v[1] = m.side;
+    v[2] = m.shadowSide ?? -1;
+    v[3] = m.alphaTest;
+    v[4] = m.visible ? 1 : 0;
+    this.numeros(v, 5);
   }
 }
 
@@ -470,7 +492,7 @@ function raiosDosOssos(malha: THREE.SkinnedMesh): Float64Array | null {
  */
 export function escalaMaxima(m: THREE.Matrix4): number {
   const e = m.elements;
-  const a = Math.hypot(e[0], e[1], e[2]), b = Math.hypot(e[4], e[5], e[6]), c = Math.hypot(e[8], e[9], e[10]);
+  const a = hipot3(e[0], e[1], e[2]), b = hipot3(e[4], e[5], e[6]), c = hipot3(e[8], e[9], e[10]);
   const s = Math.max(a, b, c);
   const tol = 1e-6 * s * s;
   const ortogonal =

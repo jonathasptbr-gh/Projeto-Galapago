@@ -151,14 +151,34 @@ export function entregarLajes(cx: number, cz: number, lajes: readonly Laje[]): (
 /** A altura (u) do topo da laje `l` no ponto. */
 const topo = (l: Laje, x: number, z: number): number => l.a * x + l.b * z + l.c;
 
+/** DS23: as lajes que dão chão nos 3×3 chunks da última consulta, na ordem deles: quem pergunta anda pelo mesmo chunk. */
+const emVolta: { cx: number; cz: number; versao: number; lajes: Laje[] } = { cx: 0, cz: 0, versao: -1, lajes: [] };
+function lajesEmVolta(cx: number, cz: number): readonly Laje[] {
+  if (emVolta.cx === cx && emVolta.cz === cz && emVolta.versao === trocas) return emVolta.lajes;
+  emVolta.cx = cx;
+  emVolta.cz = cz;
+  emVolta.versao = trocas;
+  emVolta.lajes.length = 0;
+  for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
+    const lista = naCena.get(daCena(cx + i, cz + j))?.at(-1);
+    if (lista) for (const l of lista) if (!l.barra) emVolta.lajes.push(l);
+  }
+  return emVolta.lajes;
+}
+
 /** A laje mais alta sob o ponto, das que estão na cena. */
 export function lajeSob(x: number, z: number): Laje | null {
   if (!naCena.size) return null;
-  let qual: Laje | null = null;
-  const cx = Math.floor(x / TAMANHO_CHUNK), cz = Math.floor(z / TAMANHO_CHUNK);
-  for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
-    const lista = naCena.get(daCena(cx + i, cz + j))?.at(-1);
-    if (lista) for (const l of lista) if (!l.barra && sobreALaje(l, x, z) && (!qual || topo(l, x, z) > topo(qual, x, z))) qual = l;
+  let qual: Laje | null = null, alto = 0;
+  const lajes = lajesEmVolta(Math.floor(x / TAMANHO_CHUNK), Math.floor(z / TAMANHO_CHUNK));
+  for (let k = 0; k < lajes.length; k++) {
+    const l = lajes[k];
+    // O círculo de `sobreALaje`, antes de a chamar: quase toda laje cai aqui.
+    if ((x - l.x) ** 2 + (z - l.z) ** 2 > l.raio ** 2 || !sobreALaje(l, x, z)) continue;
+    const y = topo(l, x, z);
+    if (qual && !(y > alto)) continue;
+    qual = l;
+    alto = y;
   }
   return qual;
 }

@@ -533,6 +533,14 @@ export class Superficie {
   }
 
   /**
+   * DS23: a neve perene desta janela com a linha da que está na tela, ainda no preparo: a troca, que copia o resto dela
+   * (`copiarSobreposicaoDe`), só a refaz se a linha andou `LINHA_ANDA` desde então.
+   */
+  adiantarNeve(atual: Superficie): void {
+    this.porLinhaDaNeve(atual.linhaDoAno);
+  }
+
+  /**
    * Avança neve/umidade/serapilheira/pegada.
    * `dt` em SEGUNDOS DE JOGO (já multiplicado pelo acelerador); dt não-finito
    * ou negativo não muda nada. `posicao` é a do ano, contínua: move a linha da neve perene.
@@ -714,11 +722,10 @@ export class Superficie {
 
   /** Lê um ponto em unidades de mundo; fora do mapa devolve zeros. */
   amostrar(x: number, z: number): { neve: number; umidade: number; serapilheira: number; pegada: number } {
-    const zero = { neve: 0, umidade: 0, serapilheira: 0, pegada: 0 };
-    if (!Number.isFinite(x) || !Number.isFinite(z)) return zero;
+    if (!Number.isFinite(x) || !Number.isFinite(z)) return { neve: 0, umidade: 0, serapilheira: 0, pegada: 0 };
     const i = Math.floor((x - this.cfg.x0) * this.cfg.resolucao);
     const j = Math.floor((z - this.cfg.z0) * this.cfg.resolucao);
-    if (i < 0 || j < 0 || i >= this.larguraTex || j >= this.alturaTex) return zero;
+    if (i < 0 || j < 0 || i >= this.larguraTex || j >= this.alturaTex) return { neve: 0, umidade: 0, serapilheira: 0, pegada: 0 };
     const k = j * this.larguraTex + i;
     return {
       neve: this.neve[k],

@@ -40,6 +40,7 @@ import {
   geometriaDaLamina,
   vivaDoChunk,
   malhaTerrenoRelevo,
+  terrenoAosPoucos,
   margemDoChunk,
   semearMargemDoChunk,
   tetoDoChunk,
@@ -47,6 +48,7 @@ import {
 } from './terreno_relevo_view';
 import { criarChao, type Chao } from './chao_view';
 import { configurarEstiloAgua, copiarFundoAgua, ligarSplatAgua, materialAguaRasa } from './agua_relevo_view';
+import { andar, type AosPoucos } from './sim/aos_poucos';
 import { lerVolume } from './sim/relevo';
 import { velocidadeCorrenteza } from './sim/agua_fluidez';
 import {
@@ -213,6 +215,9 @@ const JOBS_POR_CHUNK = 12;
 const JOB_SUBIDA = 11;
 /** DS23: quanto dura (ms) cada passo do job que adianta os cortes. */
 const PASSO_CORTES_MS = 1;
+/** DS23: e de cada passo da malha do terreno e das malhas da grama. */
+const PASSO_MALHAS_MS = 1.5;
+const agoraDoPasso = (): number => performance.now();
 /** A luz a pino: o declive do chão se mede uma vez e vale para qualquer sol. */
 const A_PRUMO = new THREE.Vector3(0, -1, 0);
 
@@ -1702,8 +1707,13 @@ export async function construirCenaJanela(
       // 1c. Malha do terreno e casca do relevo.
       () => {
         if (!relevoChunk) return;
-        const t = performance.now();
-        terreno = malhaTerrenoRelevo(relevoChunk, chaoMat);
+        const t = performance.now(), r = andar((obraTerreno ??= terrenoAosPoucos(relevoChunk)), agoraDoPasso, t + PASSO_MALHAS_MS);
+        if (!r.done) {
+          medicao.terrenoMs += performance.now() - t;
+          return true;
+        }
+        obraTerreno = null;
+        terreno = malhaTerrenoRelevo(relevoChunk, chaoMat, r.value);
         grupoChunk.add(terreno);
         medicao.triangulosTerreno = (terreno.geometry.index?.count ?? 0) / 3;
         medicao.terrenoMs += performance.now() - t;
@@ -1799,7 +1809,13 @@ export async function construirCenaJanela(
       () => {
         const t = performance.now();
         if (!lote) return;
-        grama = sistemaGrama.malhas(lote, [x0, z0]);
+        const r = andar((obraGrama ??= sistemaGrama.malhasAosPoucos(lote, [x0, z0])), agoraDoPasso, t + PASSO_MALHAS_MS);
+        if (!r.done) {
+          medicao.gramaMs += performance.now() - t;
+          return true;
+        }
+        obraGrama = null;
+        grama = r.value;
         grupoChunk.add(grama.grupo);
         if (grama.pedras) {
           marcarEsmaecivel(grama.pedras);
@@ -1853,6 +1869,8 @@ export async function construirCenaJanela(
       },
     ];
     let feitos = 0;
+    let obraTerreno: AosPoucos<THREE.BufferGeometry> | null = null;
+    let obraGrama: AosPoucos<MalhasGrama> | null = null;
     let aCortar: THREE.Mesh[] | null = null;
     let comRamo = false;
     const aSubir: THREE.Mesh[] = [];
@@ -1966,6 +1984,8 @@ export async function construirCenaJanela(
             }
           },
           () => {
+            obraGrama?.return(undefined as never);
+            obraGrama = null;
             if (!grama) return;
             grama.dispose();
             grama = null;

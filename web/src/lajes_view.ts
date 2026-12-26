@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { criarRochaDaMontanha } from './flora_detalhada';
 import { comSombraDeNuvens, type NuvensUniforms } from './nuvens';
+import { limitarGeometria } from './limites_geometria';
 import { TAMANHO_CHUNK } from './sim/mapa/campo';
 import type { LoteLajes } from './sim/mapa/laje_malha';
 
@@ -25,8 +26,7 @@ export function malhaDeLajes(lote: LoteLajes, mat: THREE.Material, [x0, z0]: rea
   g.setAttribute('normal', new THREE.BufferAttribute(lote.normais, 4, true));
   g.setAttribute('color', new THREE.BufferAttribute(lote.cores, 4, true));
   g.setIndex(new THREE.BufferAttribute(lote.indices, 1));
-  g.computeBoundingBox();
-  g.computeBoundingSphere();
+  limitarGeometria(g);
   const m = new THREE.Mesh(g, mat);
   m.name = `lajes:${x0 / TAMANHO_CHUNK},${z0 / TAMANHO_CHUNK}`;
   m.position.set(x0, 0, z0);

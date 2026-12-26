@@ -37,6 +37,7 @@ import {
   distance,
   dot,
   fromAngle,
+  hipot,
   length,
   lerp,
   mul,
@@ -2739,13 +2740,12 @@ export class Corpo {
     for (let i = 0; i < this.rota.length - 1; i++) {
       const a = this.rota[i];
       const b = this.rota[i + 1];
-      const ab = sub(b, a);
-      const l2 = dot(ab, ab);
+      const abx = b.x - a.x, aby = b.y - a.y;
+      const l2 = abx * abx + aby * aby;
       let t = 0;
-      if (l2 > 0.0001) t = clamp(dot(sub(q, a), ab) / l2, 0, 1);
-      const p = add(a, mul(ab, t));
-      const d = distance(p, q);
-      const s = this._arcosRota[i] + length(ab) * t;
+      if (l2 > 0.0001) t = clamp(((q.x - a.x) * abx + (q.y - a.y) * aby) / l2, 0, 1);
+      const d = hipot(a.x + abx * t - q.x, a.y + aby * t - q.y);
+      const s = this._arcosRota[i] + hipot(abx, aby) * t;
       const custo = d + peso * Math.abs(s - alvoS);
       if (custo < melhorCusto) {
         melhorCusto = custo;
@@ -2941,12 +2941,12 @@ export class Corpo {
     for (let i = 0; i < this.traco.length - 1; i++) {
       const a = this.traco[i];
       const b = this.traco[i + 1];
-      const ab = sub(b, a);
-      const l2 = dot(ab, ab);
+      const abx = b.x - a.x, aby = b.y - a.y;
+      const l2 = abx * abx + aby * aby;
       let t = 0;
-      if (l2 > 0.0001) t = clamp(dot(sub(pAtual, a), ab) / l2, 0, 1);
-      const d = distance(add(a, mul(ab, t)), pAtual);
-      const s = arcos[i] + length(ab) * t;
+      if (l2 > 0.0001) t = clamp(((pAtual.x - a.x) * abx + (pAtual.y - a.y) * aby) / l2, 0, 1);
+      const d = hipot(a.x + abx * t - pAtual.x, a.y + aby * t - pAtual.y);
+      const s = arcos[i] + hipot(abx, aby) * t;
       const custo = d + peso * Math.abs(s - alvo);
       if (custo < melhor) {
         melhor = custo;

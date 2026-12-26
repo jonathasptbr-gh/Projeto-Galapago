@@ -21,9 +21,10 @@ export class Overlays {
 
   constructor(scene: THREE.Scene) {
     // Os anéis da carga, do atingido, do golpe e as marcas de mira também: rente ao chão, a grama e a neve os cobriam.
+    // DS23: `forceSinglePass` em todos; o anel chato sai igual, e o three não desenha duas vezes nem procura o programa de novo.
     this.charge = new THREE.Mesh(
       new THREE.RingGeometry(0.56, 0.7, 32),
-      new THREE.MeshBasicMaterial({ color: GOLD, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending })
+      new THREE.MeshBasicMaterial({ color: GOLD, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false, depthTest: false, forceSinglePass: true, blending: THREE.AdditiveBlending })
     );
     this.charge.rotation.x = -Math.PI / 2;
     this.charge.visible = false;
@@ -32,7 +33,7 @@ export class Overlays {
 
     this.marca = new THREE.Mesh(
       new THREE.RingGeometry(0.62, 0.78, 32),
-      new THREE.MeshBasicMaterial({ color: 0xff3b30, transparent: true, opacity: 0.95, side: THREE.DoubleSide, depthWrite: false, depthTest: false })
+      new THREE.MeshBasicMaterial({ color: 0xff3b30, transparent: true, opacity: 0.95, side: THREE.DoubleSide, depthWrite: false, depthTest: false, forceSinglePass: true })
     );
     this.marca.rotation.x = -Math.PI / 2;
     this.marca.visible = false;
@@ -41,7 +42,7 @@ export class Overlays {
 
     this.hit = new THREE.Mesh(
       new THREE.RingGeometry(0.34, 0.55, 24),
-      new THREE.MeshBasicMaterial({ color: 0xff5a44, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending })
+      new THREE.MeshBasicMaterial({ color: 0xff5a44, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false, depthTest: false, forceSinglePass: true, blending: THREE.AdditiveBlending })
     );
     this.hit.rotation.x = -Math.PI / 2;
     this.hit.visible = false;
@@ -51,7 +52,7 @@ export class Overlays {
     this.attack = new THREE.Group();
     const arc = new THREE.Mesh(
       new THREE.RingGeometry(0.72, 0.9, 32, 1, -0.55, 1.1),
-      new THREE.MeshBasicMaterial({ color: GOLD, transparent: true, opacity: 0.5, side: THREE.DoubleSide, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending })
+      new THREE.MeshBasicMaterial({ color: GOLD, transparent: true, opacity: 0.5, side: THREE.DoubleSide, depthWrite: false, depthTest: false, forceSinglePass: true, blending: THREE.AdditiveBlending })
     );
     arc.rotation.x = -Math.PI / 2;
     arc.renderOrder = 3;
@@ -63,7 +64,7 @@ export class Overlays {
       const g = new THREE.Group();
       const ring = new THREE.Mesh(
         new THREE.RingGeometry(0.2, 0.28, 20),
-        new THREE.MeshBasicMaterial({ color: GOLD, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending })
+        new THREE.MeshBasicMaterial({ color: GOLD, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false, depthTest: false, forceSinglePass: true, blending: THREE.AdditiveBlending })
       );
       ring.rotation.x = -Math.PI / 2;
       g.add(ring);

@@ -40,6 +40,7 @@ export type { AguaFixa, BocaRio, DecorMargem, HidroCelula, MargemViva } from './
 import type { PlantaBeira } from './beira_plantas';
 import { CHAO_MATA } from '../chao_mata';
 import { MONTANHA, RAIO_MACICO, chaveDoMundo, comMontanha, primeiraMontanha, somaDaMontanha } from './montanha';
+import { deUmaVez, type AosPoucos } from '../aos_poucos';
 import { indiceNivel, type CampoNiveis } from '../niveis';
 import { pedraEm } from './montanha_pedra';
 
@@ -196,15 +197,20 @@ const longeDaAgua: LongeDaAgua = Object.assign(
 /** O que a montanha de pedra lê do mundo. */
 export const LONGE_DO_RELEVO = longeDaAgua;
 /** Quanto (u) os blocos da montanha de pedra sobem do chão em cada ponto do campo, na ordem de `base`; `null` sem nenhum. */
-export function blocosNoCampo(c: CampoNiveis, semente: number): Float32Array | null {
+export const blocosNoCampo = (c: CampoNiveis, semente: number): Float32Array | null => deUmaVez(blocosAosPoucos(c, semente));
+/** `blocosNoCampo` fileira a fileira. */
+export function* blocosAosPoucos(c: CampoNiveis, semente: number): AosPoucos<Float32Array | null> {
   const m = primeiraMontanha(semente), [x0, z0] = c.origem;
   if (!MONTANHA.ligada || Math.hypot(Math.max(x0 - m.x, 0, m.x - x0 - c.largura), Math.max(z0 - m.z, 0, m.z - z0 - c.altura)) >= RAIO_MACICO) return null;
   let sobem: Float32Array | null = null;
-  for (let j = -1; j <= c.altura * c.resolucao + 1; j++) for (let i = -1; i <= c.largura * c.resolucao + 1; i++) {
-    const x = x0 + i / c.resolucao, z = z0 + j / c.resolucao;
-    if (somaDaMontanha(x, z, semente) <= 0) continue;
-    const { alto, miolo } = pedraEm(x, z, semente, longeDaAgua);
-    if (alto > miolo) (sobem ??= new Float32Array(c.base.length))[indiceNivel(c, i, j)] = alto - miolo;
+  for (let j = -1; j <= c.altura * c.resolucao + 1; j++) {
+    for (let i = -1; i <= c.largura * c.resolucao + 1; i++) {
+      const x = x0 + i / c.resolucao, z = z0 + j / c.resolucao;
+      if (somaDaMontanha(x, z, semente) <= 0) continue;
+      const { alto, miolo } = pedraEm(x, z, semente, longeDaAgua);
+      if (alto > miolo) (sobem ??= new Float32Array(c.base.length))[indiceNivel(c, i, j)] = alto - miolo;
+    }
+    yield;
   }
   return sobem;
 }
