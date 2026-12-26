@@ -121,12 +121,15 @@ const LONGAS_MAX = 12;
 export interface ChamadaLonga { nome: string; ms: number; programa?: string }
 /** O trecho mais longo do quadro sem chamada GL nenhuma: ali a CPU estava no JS, na coleta de memória ou parada pelo sistema. `de`: a chamada antes dele (`null`: o começo do quadro). */
 export interface VaoDoGl { ms: number; de: string | null; ate: string; programa?: string }
-/** O GL de um quadro: o tempo em todas as chamadas, as longas e o maior vão entre duas (`null`: nenhuma chamada). */
-export interface GlDoQuadro { ms: number; longas: ChamadaLonga[]; vao: VaoDoGl | null }
+/**
+ * O GL de um quadro: o tempo em todas as chamadas, as longas, o maior vão até uma delas (`null`: nenhuma chamada) e
+ * `depois_ms`, da última até o quadro seguinte: o que veio depois do desenho e a espera normal da tela.
+ */
+export interface GlDoQuadro { ms: number; longas: ChamadaLonga[]; vao: VaoDoGl | null; depois_ms: number }
 
 /**
  * Vigia o contexto quadro a quadro na corrida do MAPA DE TESTES. Todas as chamadas: com a fila da GPU cheia, a que
- * espera é qualquer uma, até um uniform. Só aloca na chamada longa e no fim do quadro: lixo por chamada daria ele
+ * espera é qualquer uma, até um uniform. Nenhum objeto por chamada, só na longa e no fim do quadro: o lixo daria ele
  * mesmo o engasgo que se procura.
  */
 export class VigiaGl {
@@ -179,12 +182,12 @@ export class VigiaGl {
   quadro(): GlDoQuadro {
     const programa = this.vaoPrograma === null ? undefined : this.nomeDe(this.vaoPrograma);
     const vao = this.vaoMs < 0 ? null : { ms: this.vaoMs, de: this.vaoDe, ate: this.vaoAte, ...(programa ? { programa } : {}) };
-    const r = { ms: this.ms, longas: this.longas, vao };
+    const agora = this.agora(), r = { ms: this.ms, longas: this.longas, vao, depois_ms: agora - this.fim };
     this.ms = 0;
     this.longas = [];
     this.vaoMs = -1;
     this.ultima = null;
-    this.fim = this.agora();
+    this.fim = agora;
     return r;
   }
 

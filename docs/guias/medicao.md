@@ -77,7 +77,12 @@ Dados: `mapa_testes.json`
 - **Roteiro:** as estações, a corrida pela montanha, o TESTE DE GPU em 7 estações (etapas do JSON, até o teto; as que sobram vão em `nao_medidas`) e a primeira de novo: o que o `medido_fps` perdeu é o **calor**, salvo relógio mais baixo no começo (a tela avisa). A primeira descansa `descanso_s`.
 - **Engasgo** na corrida: quadro acima de 25 ms e de 1,6 vez a mediana, somado na troca mais perto. O culpado é a parte que mais pesou, ou a GPU e o navegador, se a maior parte passou fora do laço.
 - **`corrida.quadros`** traz os 60 primeiros: fases, etapas do `render` (`desenho`), envios, programas novos, coletas de memória e o GL inteiro (`VigiaGl`).
-- **Ler um engasgo:** `gl_ms` alto é o driver ou a fila cheia, e `longas` diz a chamada. Com ele baixo, um `vao` quase do tamanho do excesso é uma parada só: com `coletas`, deve ser a memória; sem, uma função nossa ou o sistema. Vão pequeno é trabalho espalhado: ver `desenho`.
+- **Ler um engasgo**, pela parte que cobre o excesso (o de `t_ms` 0 é o começo do teste: descartar):
+  - `depois_gl_ms`: fora do desenho. Se `trabalho_ms` é baixo, foi fora do laço: Worker (`msg_worker`), navegador, coleta ou sistema.
+  - `gl_ms`: o driver ou a fila cheia; `longas` diz a chamada.
+  - `vao` com `de`: uma parada só no meio do desenho, da memória, de uma função nossa ou do sistema. Com `de: null`, soma tudo antes do desenho: ver `fases`.
+  - Nenhuma cobre: trabalho espalhado; ver `desenho`.
+- **Coleta de memória:** `coletas.grandes` no engasgo é indício. A pequena é curta e frequente: só pesa se `corrida.coletas.quadros_com` for raro. Uma grande logo depois de outra pode não contar; zero não prova que não houve.
 - **Resultado:** tela na volta, da menor folga à maior: quem limita, CPU, GPU, FPS na tela, as 5 etapas mais caras (no relógio pleno), as não conclusivas, o calor e os engasgos. **COPIAR** (ou **BAIXAR**, em arquivo) leva tudo; VER O ÚLTIMO RESULTADO reabre enquanto a aba viver.
 - A tela fica acesa onde o navegador deixa. Nenhum diz se a economia de energia está ligada: `energia` traz o ritmo da tela (`tela_hz`). Cancelar ou o app no fundo volta ao save do jogador com o que já se mediu. Se o ensaio não abrir, a tela de erro tem VOLTAR AO SEU JOGO.
 

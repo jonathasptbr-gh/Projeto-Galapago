@@ -100,7 +100,7 @@ describe('a vigia da corrida', () => {
     expect(q.longas.map(({ nome, programa }) => [nome, programa])).toEqual([['drawElements', 'copa'], ['bufferSubData', undefined], ['uniform1f', undefined]]);
     // Os argumentos chegam na mesma conta: o WebGL escolhe a assinatura pelo número deles.
     expect(chegou.map((c) => c.length - 1)).toEqual([1, 2, 2, 3, 2]);
-    expect(v.quadro()).toEqual({ ms: 0, longas: [], vao: null });
+    expect(v.quadro()).toEqual({ ms: 0, longas: [], vao: null, depois_ms: 0 });
     v.soltar();
     expect(Object.keys(gl)).toEqual([]);
   });
@@ -130,14 +130,15 @@ describe('a vigia da corrida', () => {
     t = 75;
     gl.enable(1);
     expect(v.quadro().vao).toEqual({ ms: 60, de: 'uniform1f', ate: 'drawElements', programa: 'copa' });
-    // O tempo até a próxima chamada de `quadro` é a espera da tela, não é vão; o de antes da primeira chamada GL, sim.
+    // O tempo da última chamada GL até o quadro seguinte sai à parte: é a espera da tela ou uma parada depois do desenho. O de antes da primeira chamada é vão.
     t = 200;
-    v.quadro();
+    expect(v.quadro()).toEqual({ ms: 0, longas: [], vao: null, depois_ms: 125 });
     t = 220;
     gl.enable(1);
     t = 230;
     gl.enable(1);
-    expect(v.quadro().vao).toMatchObject({ ms: 20, de: null, ate: 'enable' });
+    t = 290;
+    expect(v.quadro()).toMatchObject({ vao: { ms: 20, de: null, ate: 'enable' }, depois_ms: 60 });
   });
 
   it('o programa do GL sai com o nome do material', () => {
