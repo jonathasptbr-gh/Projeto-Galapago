@@ -47,6 +47,18 @@ function ateOFim(c: Corpo, m: Mundo, s = 20): boolean {
   return !c.emRota();
 }
 
+describe('a linha do caminho apaga o pedaço andado', () => {
+  it('o arco andado é o do ponto do traço mais perto dela, longe da origem, também na curva', () => {
+    const c = criatura(3, metros(40, 25)), arco = 0.1 * PX;
+    c.traco = desenho([metros(40, 25), metros(46, 25), metros(46, 31)]);
+    for (let s = 0; s <= 12 * PX; s += arco) {
+      const x = Math.min(s, 6 * PX), y = Math.max(0, s - 6 * PX);
+      c._atualizarTracoT(DT, v2(40 * PX + x, 25 * PX + y));
+      expect(Math.abs(c.tracoT - s)).toBeLessThan(0.1 * PX);
+    }
+  });
+});
+
 describe('o dedo continua na tela depois do fim do traço', () => {
   const casos = Array.from({ length: 30 }, (_, i) => i + 1);
 

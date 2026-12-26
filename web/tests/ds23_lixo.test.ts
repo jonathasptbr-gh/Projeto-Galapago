@@ -14,9 +14,10 @@ import { gramaDosChunks } from '../src/sim/mapa/grama_chunk';
 import { entregarLajes, lajeSob, sobreALaje, type Laje } from '../src/sim/mapa/lajes_montanha';
 import { primeiraMontanha } from '../src/sim/mapa/montanha';
 import { aguaEm, aguaPodeTocar, trocarMemoriaHidro } from '../src/sim/mapa/hidrografia';
+import { blocosNoCampo } from '../src/sim/mapa/relevo';
 import { gerarChunkRelevo } from '../src/sim/mapa/relevo_chunk';
 import { Mundo, REGRA_MONTANHA, REGRA_RELEVO, SUPERFICIE } from '../src/sim/mundo';
-import { criarCampoNiveis, inclinacaoEm, normaisDaFileira, normalDoVertice, trianguloAte, type CampoNiveis } from '../src/sim/niveis';
+import { criarCampoNiveis, inclinacaoEm, indiceNivel, normaisDaFileira, normalDoVertice, trianguloAte, type CampoNiveis } from '../src/sim/niveis';
 import { Superficie, type SuperficieConfig } from '../src/sim/superficie';
 import { criarEsmaecer, marcarEsmaecivel } from '../src/sombra_esmaecer';
 import { Assinatura } from '../src/sombra_cache';
@@ -56,10 +57,21 @@ describe('DS23: os uniformes sem lixo mandam o que o three manda', () => {
     expect(u).toBe(nossos);
     const r = aleatorio(7), poucos = (): number => [0, 0.1, 1 / 3, -2.5][Math.floor(r() * 4)];
     let mandou = 0;
+    // Um eixo só que muda também sobe.
+    for (const [nome, tipo, eixos] of [['v2', THREE.Vector2, 'xy'], ['v3', THREE.Vector3, 'xyz'], ['cor', THREE.Color, 'rgb'], ['v4', THREE.Vector4, 'xyzw']] as const) {
+      const v = new (tipo as new (...n: number[]) => object)(1, 1, 1, 1) as Record<string, number>;
+      for (const e of ['', ...eixos]) {
+        if (e) v[e] = 0.5;
+        const antes = b.mandados.length;
+        doTres.setValue(a.gl, nome, v);
+        u.setValue(b.gl, nome, v);
+        expect(b.mandados.length, `${nome}.${e}`).toBe(antes + 1);
+      }
+    }
     for (let k = 0; k < 4000; k++) {
       const casos: Array<[string, unknown]> = [
-        ['f', poucos()], ['n', Math.floor(r() * 3)], ['v2', new THREE.Vector2(poucos(), poucos())], ['v3', new THREE.Vector3(poucos(), 0.1, poucos())],
-        ['cor', new THREE.Color(poucos(), 0.2, poucos())], ['v4', new THREE.Vector4(0.3, poucos(), 0.7, poucos())],
+        ['f', poucos()], ['n', Math.floor(r() * 3)], ['v2', new THREE.Vector2(poucos(), poucos())], ['v3', new THREE.Vector3(poucos(), poucos(), poucos())],
+        ['cor', new THREE.Color(poucos(), poucos(), poucos())], ['v4', new THREE.Vector4(poucos(), poucos(), poucos(), poucos())],
         ['m3', new THREE.Matrix3().set(1, poucos(), 0, 0, 1, 0, 0, 0, poucos())], ['m4', new THREE.Matrix4().makeTranslation(poucos(), 0, poucos())],
         ['v2', [poucos(), 0.5]], ['v3', new Float32Array([poucos(), 0.5, 1])], ['v4', [poucos(), 1, 2, 3]],
         ['m3', [1, 0, 0, 0, 1, 0, 0, 0, poucos()]], ['m4', new Float32Array(16).fill(poucos())],
@@ -105,6 +117,16 @@ describe('DS23: os uniformes sem lixo mandam o que o three manda', () => {
     tirarLixoDosUniformes(r);
     for (const p of programas) p.getUniforms();
     expect(programas.map(envio)).toEqual([depois, depois]);
+    // Outros quadros e outros pedidos não embrulham de novo: a lista ainda chega ao envio do three, e o repetido não sobe.
+    const c = contexto(), t = new WebGLUniforms(c.gl, {} as never) as Tabela, um = { getUniforms: () => t }, so = { info: { programs: [um] } } as unknown as THREE.WebGLRenderer, crua = um.getUniforms;
+    for (let k = 0; k < 3; k++) {
+      tirarLixoDosUniformes(so);
+      um.getUniforms();
+      expect(um.getUniforms).toBe(crua);
+    }
+    t.setValue(c.gl, 'v3', [1, 2, 3]);
+    for (let k = 0; k < 2; k++) t.setValue(c.gl, 'v3', new THREE.Vector3(4, 5, 6));
+    expect(c.mandados).toEqual(['v3 1,2,3', 'v3 4,5,6']);
   });
 
   it('esquecido o que se mandou (o GL vazio da medida de CPU), o mesmo valor sobe de novo, também dentro das estruturas', () => {
@@ -147,8 +169,17 @@ describe('DS23: a montagem em pedaços', () => {
       for (const n of ['position', 'normal', 'pesosBioma', 'beiraAgua']) expect(valor.getAttribute(n).array).toEqual(inteiro.getAttribute(n).array);
       expect(valor.index!.array).toEqual(inteiro.index!.array);
       expect(vezes).toBeGreaterThan(c.campo.altura * c.campo.resolucao);
-      const normais = valor.getAttribute('normal').array;
-      if (normais !== c.normais) comBlocos++;
+      // O chão desenhado é o campo menos os blocos, com a normal desse chão.
+      const blocos = c.blocos !== undefined ? c.blocos : blocosNoCampo(c.campo, semente), chao = { ...c.campo, base: c.campo.base.map((h, i) => h - (blocos?.[i] ?? 0)) }, lado = c.campo.largura * c.campo.resolucao + 1;
+      if (blocos?.some((h) => h !== 0)) comBlocos++;
+      const pos = valor.getAttribute('position').array, normais = valor.getAttribute('normal').array, alturas: number[] = [], deitadas: number[] = [];
+      for (let i = 0; i < pos.length / 3; i++) {
+        const vx = i % lado, vz = Math.floor(i / lado), n = normalDoVertice(chao, vx, vz);
+        alturas.push(chao.base[indiceNivel(chao, vx, vz)]);
+        deitadas.push(...[n.x, n.y, n.z].map(Math.fround));
+      }
+      expect(Array.from({ length: alturas.length }, (_, i) => pos[i * 3 + 1])).toEqual(alturas);
+      if (blocos) expect([...normais]).toEqual(deitadas);
       const cru = new THREE.BufferGeometry().setAttribute('position', valor.getAttribute('position'));
       cru.computeBoundingBox();
       cru.computeBoundingSphere();
@@ -381,6 +412,12 @@ describe('DS23: as contas da simulação sem objeto por amostra', () => {
         trocarMemoriaHidro();
         expect(perto).toEqual(agua([[x + 0.03, z]]));
       }
+      // Uma memória só, com o lugar e a semente mudando a cada consulta: a mesma célula de outro mundo não serve.
+      const toca = ([x, z]: number[], semente: number): boolean => aguaPodeTocar(x, z, 0, 0, semente, base);
+      const daVez = pontos.map((p) => [42, 7].map((s) => { trocarMemoriaHidro(); return toca(p, s); }));
+      expect(daVez.some(([a, b]) => a !== b)).toBe(true);
+      trocarMemoriaHidro();
+      expect(pontos.map((p) => [42, 7].map((s) => toca(p, s)))).toEqual(daVez);
     } finally { trocarMemoriaHidro(fora); }
   });
 });

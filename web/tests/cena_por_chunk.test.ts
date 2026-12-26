@@ -1,11 +1,13 @@
 import { afterAll, describe, expect, it, vi } from 'vitest';
 import type * as THREE from 'three';
+import { Group } from 'three';
 import { prepararJanela } from '../src/sim/mapa/preparo';
 import * as terrenoView from '../src/terreno_relevo_view';
 import { estaticoDaJanela } from '../src/sim/mapa/estatico_janela';
 import type { EdicaoRelevo } from '../src/sim/mapa/edicao_relevo';
 import { chunksDeOrigem } from '../src/coordenador_fila';
 import { superficieDaJanela, type CenaJanela } from '../src/mundo_chunks';
+import { adiantarRecorteGrama } from '../src/recorte_grama';
 import { SUBIDA_POR_QUADRO_BYTES, definirSubida, novoQuadroDaSubida } from '../src/subida_adiantada';
 import { janelaDeTeste, montarCenaNode, type CenaNode, type JanelaDeTeste } from './apoio/cena_node';
 
@@ -137,6 +139,29 @@ describe('cena — montagem por chunk (L4)', () => {
     cena.descartarConteudo(cena.preparar(viz.mapa, viz.mundo, { vegetacao: viz.vegetacao, gramaChunks: [] }));
     expect(cena.chunksGuardados).toBe(antes - 1);
     cena.processarDescarte(Infinity);
+  });
+
+  it('DS23: chunk largado com a grama pela metade solta as malhas que já tinham nascido', async () => {
+    const { cena } = await cenaDoBoot();
+    const longe = janelaDeTeste(160, 0, SEMENTE), viz = leste(), d = prepararJanela(160, 0, SEMENTE, [[12, 1]]);
+    cena.garantirChunk(12, 1, { mapa: longe.mapa, vegetacao: longe.vegetacao }, { lote: d.gramaChunks[0].lote, agua: d.margens?.[0], baseSelos: 0 });
+    const feitas: THREE.Object3D[] = [], somou = Group.prototype.add;
+    Group.prototype.add = function (this: THREE.Group, ...o: THREE.Object3D[]) { feitas.push(...o); return somou.apply(this, o); } as typeof somou;
+    // Cada olhada no relógio gasta o prazo do passo: um pedaço por chamada.
+    let ms = performance.now();
+    const relogio = vi.spyOn(performance, 'now').mockImplementation(() => (ms += 5)), vivas = (): THREE.Object3D[] => feitas.filter((m) => adiantarRecorteGrama(m));
+    try {
+      for (let k = 0; k < 2000 && vivas().length < 2; k++) cena.passoChunks(0, [[12, 1]]);
+      const meio = vivas();
+      expect(meio.length).toBe(2);
+      expect(cena.chunkMontado(12, 1)).toBe(false);
+      cena.descartarConteudo(cena.preparar(viz.mapa, viz.mundo, { vegetacao: viz.vegetacao, gramaChunks: [] }));
+      cena.processarDescarte(Infinity);
+      expect(meio.filter((m) => adiantarRecorteGrama(m)).length).toBe(0);
+    } finally {
+      Group.prototype.add = somou;
+      relogio.mockRestore();
+    }
   });
 });
 

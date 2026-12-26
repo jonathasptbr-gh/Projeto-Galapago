@@ -43,6 +43,15 @@ const centros = (s: PedrasSoltas): Array<[number, number, number, number]> => {
 };
 
 describe('MA3b: o cascalho que a pata joga', () => {
+  it('o quadro em que ela pousa não é passo: a pata dele não joga pedra, a do seguinte joga', () => {
+    const s = new PedrasSoltas(3), chao = encosta(0), v = 4 * DT;
+    s.passo(DT, { x: 0, z: 0, noChao: false, patas: [] }, chao);
+    s.passo(DT, { x: v, z: 0, noChao: true, patas: [{ x: v, z: 0 }] }, chao);
+    expect(centros(s)).toHaveLength(0);
+    s.passo(DT, { x: 2 * v, z: 0, noChao: true, patas: [{ x: 2 * v, z: 0 }] }, chao);
+    expect(centros(s).length).toBeGreaterThan(0);
+  });
+
   /** Uma pata toca o chão em (0, 0) com ela a `v` u/s no rumo dado; devolve quanto cada pedra andou ao longo e de lado, e quanto levou até todas pararem. */
   const umaPata = (v: number, rx: number, rz: number, semente: number, t = 0): { ao: number[]; lado: number[]; seg: number; alto: number } => {
     const s = new PedrasSoltas(semente), chao = encosta(t), d = v * DT;
