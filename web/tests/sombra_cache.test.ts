@@ -1514,8 +1514,8 @@ describe('sombra presa ao mundo (AC2) no passe', () => {
   });
 
   describe('DS42: com uma árvore alta a vista não cabe no mapa centrado no foco', () => {
-    /** A vista lê ~10 u além da borda do mapa em x, do lado da câmera, e sobra mapa do outro. */
-    const naMata = () => {
+    /** A vista lê ~10 u além da borda do mapa num eixo dele (o do rumo do sol), do lado da câmera, e sobra mapa do outro. */
+    const naMata = (eixo: 'u' | 'v' = 'u') => {
       const f = rendererFalso();
       ligarSombraSoDaTela(f.r, { leitorDoMapa: () => false });
       const m = mundo();
@@ -1525,7 +1525,7 @@ describe('sombra presa ao mundo (AC2) no passe', () => {
       m.camera.updateMatrixWorld();
       m.arvore.scale.y = 30 / 8;
       m.chao.scale.set(3, 1, 3);
-      m.dir.set(0.5, 0.85, 0).normalize();
+      m.dir.set(eixo === 'u' ? 0.5 : 0, 0.85, eixo === 'u' ? 0 : -0.5).normalize();
       m.posicionar(new THREE.Vector3());
       definirChaoDaSombra(() => ({ caixas: [-90, -90, 90, 90, 0, 0] }));
       return { f, m };
@@ -1546,10 +1546,12 @@ describe('sombra presa ao mundo (AC2) no passe', () => {
       }
     };
 
-    it.each([1, -1])('andando 5 u (%i em z), ninguém redesenha pela borda, e tudo o que se lê está no mapa, o lobo também', (lado) => {
-      const { f, m } = naMata();
+    it.each([['u', 1], ['u', -1], ['v', 1], ['v', -1]] as const)('faltando mapa em %s, andando 5 u (%i em z): ninguém redesenha pela borda, e tudo o que se lê está no mapa, o lobo também', (eixo, lado) => {
+      const { f, m } = naMata(eixo);
       expect(quadro(f, m).ultimo).toBe('redesenho');
-      expect(sombraGuardada.estado()!.passo).not.toEqual([0, 0]);
+      const { passo } = sombraGuardada.estado()!;
+      expect(passo[eixo === 'u' ? 0 : 1]).not.toBe(0);
+      expect(passo[eixo === 'u' ? 1 : 0]).toBe(0);
       const matriz = m.sol.shadow.matrix.clone();
       for (let i = 0; i < 20; i++) {
         andar(m, 0, 0.25 * lado);
@@ -1591,6 +1593,19 @@ describe('sombra presa ao mundo (AC2) no passe', () => {
         expect(quadro(f, m), `vista ${i}`).toMatchObject({ ultimo: 'remendo' });
       }
       expect(encostou).toBe(60);
+    });
+
+    it('a prova manda no passo do redesenho seguinte, e solta', () => {
+      onTestFinished(() => { sombraGuardada.passo = null; });
+      const { f, m } = naMata();
+      quadro(f, m);
+      const { passo } = sombraGuardada.estado()!;
+      for (const p of [[7, -9], [0, 0], null] as const) {
+        sombraGuardada.passo = p;
+        invalidarSombra('conferir');
+        expect(quadro(f, m).ultimo).toBe('redesenho');
+        expect(sombraGuardada.estado()!.passo).toEqual(p ?? passo);
+      }
     });
 
     it('sem a grade de texels a caixa não anda, e a borda volta a redesenhar', () => {
