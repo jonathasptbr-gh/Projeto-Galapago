@@ -15,7 +15,7 @@
  *   passada do animal NO PRÓPRIO PONTO (dobra por contato), abre para fora e
  *   volta em ~1 s, sem trilho.
  *
- * Todas INCLINAM inteiras no vento e no sopro (`sim/tomba_planta`, R21). Na
+ * Samambaia, folha larga, taboa e arbustos INCLINAM inteiros no vento e no sopro (`sim/tomba_planta`, R21). Na
  * passagem, a samambaia, a folha larga e a taboa giram em grupos rígidos
  * (`sim/fronde`); o que segue vale para a passagem das outras.
  *
@@ -101,6 +101,8 @@ export interface FormaPlanta {
   frondes?: boolean;
   /** V3b: os grupos são hastes de pé (o sub-bosque, a taboa), que tombam no rumo do empurrão (`sim/fronde`). */
   dePe?: boolean;
+  /** R60: a haste de pé troca de lado sem salto quando o animal cruza o pé dela (`frondeGiroTaboa`). */
+  macia?: boolean;
   /** R21: no vento a planta inclina inteira em volta do pé (`sim/tomba_planta`), sem esticar. */
   tomba?: boolean;
 }
@@ -112,7 +114,7 @@ export interface FormaPlanta {
  * vale para a malha sem grupos.
  */
 export const FORMAS_FLORA = {
-  taboa: { porte: PORTES.taboa, abre: 0.3, altura: 1.37, raio: 0.54, frondes: true, dePe: true, tomba: true },
+  taboa: { porte: PORTES.taboa, abre: 0.3, altura: 1.37, raio: 0.54, frondes: true, dePe: true, macia: true, tomba: true },
   samambaia: { porte: PORTES.samambaia, abre: 0.26, altura: 0.7, raio: 1.25, frondes: true, tomba: true },
   // V3b: o sub-bosque abre em hastes rígidas (`hastesDoSubBosque`); 0,16 u fica
   // para a malha sem grupos.
@@ -146,9 +148,9 @@ export function glslPlanta(forma: FormaPlanta): string {
         // A passagem: cada vértice no próprio ponto (dobra por contato).
         vec3 plantaRepouso = (modelMatrix * vec4(plantaBase + plantaRot * transformed, 1.0)).xyz;
         ${forma.frondes ? `// L15 (B28): a fronde gira INTEIRA pela base (sim/fronde); V3b: a
-        // haste do sub-bosque tomba inteira. Sem o grupo, a dobra por vértice do L13.
+        // haste do sub-bosque e a da taboa tombam inteiras. Sem o grupo, a dobra por vértice do L13.
         if (dot(aFronde.xyz, aFronde.xyz) > 1e-8) {
-          transformed = girarFronde(transformed, aFronde, ${forma.dePe ? 'frondeGiroDePe' : 'frondeGiro'}(aFronde, plantaBaseMundo, plantaRot), plantaRot);
+          transformed = girarFronde(transformed, aFronde, ${forma.macia ? 'frondeGiroTaboa' : forma.dePe ? 'frondeGiroDePe' : 'frondeGiro'}(aFronde, plantaBaseMundo, plantaRot), plantaRot);
         } else {
           plantaEmpurra += passagemEm(plantaRepouso.xz) * ${f3(forma.abre)};
         }` : `plantaEmpurra += passagemEm(plantaRepouso.xz) * ${f3(forma.abre)};`}

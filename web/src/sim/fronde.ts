@@ -36,13 +36,15 @@
  * cada haste recebe o empurrão para fora do lado dela, e a touceira se abre
  * deitada em volta dele; ao lado, as hastes tombam para longe.
  *
- * **A taboa** (R60) usa o giro de pé: cada folha e cada haste com a espiga é um
+ * **A taboa** (R60) usa o giro de pé, menor e macio (`frondeGiroTaboa`): cada folha e cada haste com a espiga é um
  * grupo (`sim/beira_malha`), e a espiga se afasta sem deformar.
  *
  * Atributo da malha no jogo: `aFronde` = (Mx, My, Mz, pivô y), o pivô em
  * (0, y, 0) local. `M` zero (a samambaia histórica do `flora.json`, enquanto
  * o estilo não chega) cai na dobra por vértice do L13.
  */
+
+import { PASSAGEM_RAIO } from './passagem';
 
 /**
  * Grupos de frondes da samambaia (2 frondes vizinhas cada).
@@ -53,6 +55,15 @@ export const FRONDE_GRUPOS = 4;
 export const FRONDE_GIRO = 0.6;
 /** Pontos do eixo do grupo onde a passada é consultada (frações do centro M). */
 export const FRONDE_AMOSTRAS: readonly number[] = [0.6, 1.6];
+
+/**
+ * A taboa (R60): o giro máximo (rad; a ponta anda ~0,5 u, perto do junco) e a
+ * distância (u) do animal ao ponto abaixo da qual o empurrão cai até 0. As
+ * hastes são quase a prumo e leem a passada no mesmo lugar: sem isso, o animal
+ * que cruza o pé as joga de um lado para o outro num quadro.
+ */
+export const TABOA_GIRO = 0.4;
+export const TABOA_MACIO = 0.3;
 
 /** Os grupos de uma malha: o de cada triângulo, o centro de cada um (a partir do pivô) e o pivô. */
 export interface GruposDeFronde {
@@ -75,7 +86,7 @@ export function centrosDosGrupos(v: readonly number[], fr: number[]): GruposDeFr
 const f3 = (n: number): string => n.toFixed(3);
 
 /** O GLSL do giro de um grupo (deitado ou de pé), gerado da regra. */
-function glslGiro(nome: string, dePe: boolean): string {
+function glslGiro(nome: string, dePe: boolean, passada = 'passagemEm(', fim = ')', giro = FRONDE_GIRO, peso = 1): string {
   return `
 vec3 ${nome}(vec4 fronde, vec3 base, mat3 rot) {
   vec3 pivo = rot * vec3(0.0, fronde.w, 0.0);
@@ -88,14 +99,15 @@ vec3 ${nome}(vec4 fronde, vec3 base, mat3 rot) {
   float deita = 0.0;
   vec2 soma = vec2(0.0);
   ${FRONDE_AMOSTRAS.map((f) => `{
-    vec2 p = passagemEm((base + pivo + eixo * ${f3(f)}).xz);
+    vec2 p = ${passada}(base + pivo + eixo * ${f3(f)}).xz${fim};
+    p *= ${f3(peso)};
     lado += dot(p, lat);
     deita += abs(dot(p, h));
     soma += p;
   }`).join('\n  ')}
-  vec3 w = ${dePe ? 'vec3(soma.y, 0.0, -soma.x)' : 'vec3(-lat.x * deita, -lado, -lat.y * deita)'} * ${f3(FRONDE_GIRO)};
+  vec3 w = ${dePe ? 'vec3(soma.y, 0.0, -soma.x)' : 'vec3(-lat.x * deita, -lado, -lat.y * deita)'} * ${f3(giro)};
   float ang = length(w);
-  if (ang > ${f3(FRONDE_GIRO)}) w *= ${f3(FRONDE_GIRO)} / ang;
+  if (ang > ${f3(giro)}) w *= ${f3(giro)} / ang;
   return w;
 }
 `;
@@ -103,11 +115,12 @@ vec3 ${nome}(vec4 fronde, vec3 base, mat3 rot) {
 
 /**
  * GLSL: `frondeGiro(fronde, base, rot)` (deitada, a samambaia) e
- * `frondeGiroDePe(…)` (de pé, o sub-bosque) dão o vetor de giro no mundo, e
+ * `frondeGiroDePe(…)` (de pé, o sub-bosque; `frondeGiroTaboa`, a taboa) dão o vetor de giro no mundo, e
  * `girarFronde(pos, fronde, w, rot)` o vértice local girado. Precisa do
  * `passagemEm` (`GLSL_PASSAGEM`) antes.
  */
-export const GLSL_FRONDE = glslGiro('frondeGiro', false) + glslGiro('frondeGiroDePe', true) + `
+export const GLSL_FRONDE = glslGiro('frondeGiro', false) + glslGiro('frondeGiroDePe', true)
+  + glslGiro('frondeGiroTaboa', true, 'passagemRaio(', `, vec2(${f3(PASSAGEM_RAIO[0])}, ${f3(PASSAGEM_RAIO[1])}), ${f3(TABOA_MACIO)})`, TABOA_GIRO, 1 / FRONDE_AMOSTRAS.length) + `
 vec3 girarFronde(vec3 pos, vec4 fronde, vec3 w, mat3 rot) {
   float ang = length(w);
   if (ang < 1e-6) return pos;

@@ -6,11 +6,11 @@
  * O `flora.json` é o asset congelado da oficina e não muda.
  *
  * Espaço local: a touceira nasce em volta da origem e sobe em +Y. Formato do asset: `v` em trios, `c` uma
- * cor por vértice. O material é o do sub-bosque (vento por altura, dupla
+ * cor por vértice. O material é o da taboa (`flora_vento`, dupla
  * face), então folha é fita de uma face só.
  *
  * Altura (escala 1): taboa ~1,37 u, um pouco acima das hastes do junco
- * (`JUNCO_ALTURA`), com a folha e a haste na grossura dele (R59).
+ * (`JUNCO_ALTURA`), com a folha fina, até o dobro da haste dele (R59).
  *
  * R60: cada folha e cada haste (com a espiga e a ponta) é um grupo (`fr`,
  * `frondes`, `pivo`), que o shader gira inteiro pelo pé (`sim/fronde`).

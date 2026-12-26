@@ -3,10 +3,11 @@ import { atributoFronde, FORMAS_FLORA } from '../src/flora_vento';
 import { comFrondes } from '../src/flora_detalhada';
 import { raioDeRecorte } from '../src/recorte_flora';
 import { malhasDaBeira } from '../src/sim/beira_malha';
-import { CARTAO_JUNCO, cartoesDaBeira } from '../src/sim/mapa/beira_plantas';
+import { JUNCO_HASTE } from '../src/grama_textura';
+import { CARTAO_JUNCO, JUNCO_LARGURA, cartoesDaBeira } from '../src/sim/mapa/beira_plantas';
 import { Passagem } from '../src/sim/passagem';
 import { plantasPerto } from './apoio/margem';
-import { dist, noMundo, vertices, type Empurra, type Instancia, type V3 } from './apoio/planta';
+import { dist, noMundo, planta, type Empurra, type Instancia, type V3 } from './apoio/planta';
 
 /** R59 e R60 — a taboa na proporção do junco, e cada folha e haste que se afasta inteira pelo pé. */
 
@@ -39,6 +40,7 @@ describe('R59 — a taboa do tamanho do junco', () => {
   });
 });
 
+const taboa = planta('taboa', FORMAS_FLORA.taboa);
 const PE: V3 = [3.2, 1.7, -2.4];
 const INSTANCIAS: Instancia[] = [{ pe: PE, giro: 0.7, lado: 1, alto: 1 }, { pe: PE, giro: 2.9, lado: 1.2, alto: 1.3 }, { pe: PE, giro: 5.1, lado: 0.8, alto: 0.8 }];
 /** O animal parado a (dx, dz) do pé. */
@@ -57,6 +59,18 @@ function pontos(m: (typeof MALHAS)[number][1]): { p: V3; g: number; fronde: numb
     p: [m.v[i * 3], m.v[i * 3 + 1], m.v[i * 3 + 2]], g: m.fr[Math.floor(i / 3)], fronde: [a.getX(i), a.getY(i), a.getZ(i), a.getW(i)],
   }));
 }
+
+describe('R59 — a folha', () => {
+  it('não passa de ~2 hastes do junco de largura', () => {
+    // A haste do junco: ~7 px de 128 no cartão de ~0,53 u (`JUNCO_HASTE`, `JUNCO_LARGURA`).
+    const junco = ((JUNCO_HASTE[0] + JUNCO_HASTE[1]) / 2 / 128) * ((JUNCO_LARGURA[0] + JUNCO_LARGURA[1]) / 2);
+    for (const [nome, m] of MALHAS) for (let t = 0; t < m.tri; t++) {
+      // O pé da folha: os dois primeiros vértices do primeiro triângulo dela.
+      if (m.c[t * 3] !== '#46602f' || m.c[t * 3 + 1] !== '#46602f' || m.v[t * 9 + 1] > 0.01) continue;
+      expect(Math.hypot(m.v[t * 9] - m.v[t * 9 + 3], m.v[t * 9 + 2] - m.v[t * 9 + 5]) / junco, nome).toBeLessThan(2.2);
+    }
+  });
+});
 
 describe('R60 — a taboa se afasta por haste, sem deformar', () => {
   it('cada folha e cada haste com a espiga é um grupo, e a flora manda o grupo ao shader', () => {
@@ -84,7 +98,7 @@ describe('R60 — a taboa se afasta por haste, sem deformar', () => {
   });
 
   it.each([['ao lado', 0.35, 0.1], ['do outro lado', -0.2, -0.3], ['em cima', 0.02, 0.01]] as const)('animal %s: nenhuma distância muda dentro da haste, e a ponta se afasta dele', (_n, dx, dz) => {
-    const v = vertices('taboa', FORMAS_FLORA.taboa, { passada: animal(dx, dz) });
+    const v = taboa({ passada: animal(dx, dz) });
     for (const i of INSTANCIAS) for (const [nome, m] of MALHAS) {
       const todos = pontos(m);
       let foge = 0;
@@ -102,9 +116,28 @@ describe('R60 — a taboa se afasta por haste, sem deformar', () => {
     }
   });
 
+  it('o animal que cruza o pé não joga a haste de um lado para o outro num quadro', () => {
+    let maior = 0, anda = 0;
+    for (const [, m] of MALHAS) for (const lado of [0.02, 0.1, 0.3]) for (const veloz of [1.5, 4]) {
+      const p = new Passagem(), i = INSTANCIAS[0], todos = pontos(m);
+      const topos = m.frondes.map((_, g) => todos.filter((q) => q.g === g).reduce((t, q) => (q.p[1] > t.p[1] ? q : t)));
+      const antes = topos.map((q) => noMundo(q.p, i));
+      let ontem: V3[] = antes;
+      for (let k = 0; -1.2 + (k * veloz) / 60 < 1.2; k++) {
+        p.atualizar(1 + k / 60, PE[0] - 1.2 + (k * veloz) / 60, PE[2] + lado, true);
+        const v = taboa({ passada: p }), hoje = topos.map((q) => v(q.p, q.fronde, i));
+        hoje.forEach((h, t) => { maior = Math.max(maior, dist(h, ontem[t])); anda = Math.max(anda, dist(h, antes[t])); });
+        ontem = hoje;
+      }
+    }
+    process.stdout.write(`R60 ponta: ${maior.toFixed(2)} u no pior quadro, ${anda.toFixed(2)} u no total\n`);
+    expect(anda).toBeGreaterThan(0.35);
+    expect(maior).toBeLessThan(0.3);
+  }, 60_000);
+
   it('no vento e no sopro do pulo a espiga mantém a forma', () => {
     for (const e of [{ forca: 2.4 }, { sopro: sopro(1.5) }] as Empurra[]) {
-      const v = vertices('taboa', FORMAS_FLORA.taboa, e);
+      const v = taboa(e);
       let anda = 0;
       for (const i of INSTANCIAS) for (const [nome, m] of MALHAS) {
         const espiga = pontos(m).filter((_, k) => m.c[k] === '#4a3020');
@@ -121,7 +154,7 @@ describe('R60 — a taboa se afasta por haste, sem deformar', () => {
 
   it('com o animal, a tempestade e o sopro juntos, nada sai da esfera do recorte de tela', () => {
     for (const [dx, dz] of [[0.3, 0.2], [-0.35, 0], [0, 0.4]]) {
-      const v = vertices('taboa', FORMAS_FLORA.taboa, { passada: animal(dx, dz), sopro: sopro(3), forca: 2.4 });
+      const v = taboa({ passada: animal(dx, dz), sopro: sopro(3), forca: 2.4 });
       for (const i of INSTANCIAS) for (const [nome, m] of MALHAS) {
         const alto = TOPO(m.v), centro = noMundo([0, alto / 2, 0], i), todos = pontos(m);
         const raio = raioDeRecorte('beira', Math.max(...todos.map((q) => dist(noMundo(q.p, i), centro))), i.alto);
