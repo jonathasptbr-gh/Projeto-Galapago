@@ -50,7 +50,7 @@ describe('DS45: o ritmo de 30', () => {
   };
 
   it('em 60, a tela rápida roda um quadro a cada N, o maior que não cai abaixo de 60, sem oscilar', () => {
-    for (const [hz, n, tremor] of [[119.88, 2, 1.2], [120, 2, 1.2], [120.3, 2, 1.2], [144, 2, 1.2], [165, 2, 1], [180, 3, 1], [240, 4, 0.6]]) for (let semente = 1; semente <= 5; semente++) {
+    for (const [hz, n, tremor] of [[119.88, 2, 1.2], [120, 2, 1.2], [120.3, 2, 1.2], [144, 2, 1.2], [160, 2, 1], [165, 2, 1], [174.96, 2, 1], [180, 3, 1], [240, 4, 0.6]]) for (let semente = 1; semente <= 5; semente++) {
       const t = tela(hz, 60, tremor, 1000, semente), r = new RitmoDeQuadros(), foram = rodados(r, t, 60);
       expect(new Set(vaos(foram.filter((x) => x > 1300).map((x) => t.indexOf(x)))), `${hz} Hz, semente ${semente}`).toEqual(new Set([n]));
       expect(r.telaHz, `${hz} Hz`).toBe(Math.round(hz));

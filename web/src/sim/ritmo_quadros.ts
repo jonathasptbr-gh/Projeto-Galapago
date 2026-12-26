@@ -30,7 +30,7 @@ export const RITMOS: Readonly<Record<LimiteQuadros, Ritmo>> = {
 };
 
 /** Os quadros (ms) das telas que se reconhecem, da mais lenta à mais rápida; antes de medir, e fora delas, vale a de 60 Hz. */
-const TELAS_MS = [60, 72, 75, 80, 90, 96, 100, 110, 120, 144, 165, 180, 200, 240, 360].map((hz) => 1000 / hz);
+const TELAS_MS = [60, 72, 75, 80, 90, 96, 100, 110, 120, 144, 160, 165, 175, 180, 200, 240, 360].map((hz) => 1000 / hz);
 const TELA_LENTA_MS = TELAS_MS[0];
 /** Intervalos da tela guardados, e com quantos já se acredita neles. */
 const GUARDA = 32, BASTAM = 12;
@@ -43,7 +43,7 @@ const PARADA_MS = 100;
 
 /** De quantos em quantos quadros da tela o jogo roda em 30, sem passar de 30 por segundo, e em 60, sem cair abaixo de 60. */
 const quadrosEm30 = (telaMs: number): number => Math.ceil(1000 / 30 / telaMs - 0.1);
-const quadrosEm60 = (telaMs: number): number => Math.floor(1000 / 60 / telaMs + 0.1);
+const quadrosEm60 = (telaMs: number): number => Math.floor(1000 / 60 / telaMs + 0.05);
 /** O menor intervalo (ms) entre dois quadros do jogo: perto de meio quadro da tela antes do certo. */
 const espera30De = (telaMs: number): number => (quadrosEm30(telaMs) - 0.4) * telaMs;
 const espera60De = (telaMs: number): number => (quadrosEm60(telaMs) > 1 ? (quadrosEm60(telaMs) - 0.5) * telaMs : 0);
@@ -101,7 +101,7 @@ export class RitmoDeQuadros {
       sobra += Math.abs(ms - k * telaMs);
     }
     // Na soma de seguidos o tremor se cancela: ela separa taxas vizinhas.
-    return sos >= vistos && sobra < SOBRA * n * telaMs && Math.abs(soma / quadros - telaMs) < 0.03 * telaMs;
+    return sos >= vistos && sobra < SOBRA * n * telaMs && Math.abs(soma / quadros - telaMs) < 0.015 * telaMs;
   }
 
   /**
