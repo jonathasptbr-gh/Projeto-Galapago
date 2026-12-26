@@ -934,6 +934,7 @@ function capacidades(): Record<string, unknown> {
       cross_origin_isolado: typeof crossOriginIsolated !== 'undefined' && crossOriginIsolated === true,
     },
     ritmo_raf: desempenho.ritmo(performance.now()),
+    tela_hz: ritmoDeQuadros.telaHz,
   };
 }
 
@@ -991,8 +992,9 @@ function dispositivo(): Record<string, unknown> {
     buffer_desenho: [gl.drawingBufferWidth, gl.drawingBufferHeight],
     alvo_cena: [tam.w, tam.h],
     ...(limite ? { heap_limite_mb: Math.round(limite / 1048576) } : {}),
-    // Intervalo de quadro mediano dos últimos 10 s (~16,7 a 60 Hz, ~8,3 a 120 Hz) e o p5.
+    // Intervalo mediano dos quadros do jogo nos últimos 10 s, e o p5: no LIMITE DE QUADROS, não é o da tela (`tela_hz`).
     vsync_ms: arred(iv.mediana, 2),
+    tela_hz: ritmoDeQuadros.telaHz,
     intervalo_p5_ms: arred(iv.p5, 2),
   };
 }

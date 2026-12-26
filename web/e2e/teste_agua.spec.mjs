@@ -18,6 +18,8 @@ test('TESTE DA ÁGUA: um toque no botão mede as etapas nos três lugares e volt
   await page.evaluate(() => localStorage.setItem('galapago-limite-quadros', '30'));
   await page.reload({ waitUntil: 'domcontentloaded' });
   await esperarJogo();
+  const limite = page.locator('#limiteQuadros');
+  await expect(limite).toHaveText('LIMITE DE QUADROS: 30');
   const botao = page.locator('#grupoMedicao #testeAgua');
   await expect(botao).toHaveText('TESTE DA ÁGUA, DO CHÃO E DAS COPAS (≈5 MIN)');
   await botao.evaluate((b) => b.click());
@@ -29,12 +31,14 @@ test('TESTE DA ÁGUA: um toque no botão mede as etapas nos três lugares e volt
     return { ls: window.__ls0, versao: m.versao, etapas: m.cfg.versoes.agua.gpu.map((g) => [g.estacao, g.etapas]) };
   });
   expect(ensaio.versao).toBe('agua');
+  await expect(limite).toHaveText('LIMITE DE QUADROS: 60');
   await page.waitForURL((u) => !u.searchParams.has('ensaio'), { timeout: 500_000 });
   await esperarJogo();
   await page.waitForFunction(() => window.__GALAPAGO__?.mapaTestesResultado?.(), null, { timeout: 120_000 });
   const { r, ls } = await page.evaluate(() => ({ r: window.__GALAPAGO__.mapaTestesResultado().mapa_testes, ls: window.__ls0 }));
   // Nada gravado no ensaio.
   expect(ls).toEqual(ensaio.ls);
+  await expect(limite).toHaveText('LIMITE DE QUADROS: 30');
   expect([r.estado, r.roteiro, r.medidas]).toEqual(['fim', 'agua', []]);
   // O limite de 30 do jogador não vale no teste.
   expect(r.configuracao.limite_quadros).toBe(60);
@@ -70,6 +74,7 @@ test('TESTE DA ÁGUA: um toque no botão mede as etapas nos três lugares e volt
     const c = await page.evaluate(() => ({ r: window.__GALAPAGO__.mapaTestesResultado().mapa_testes, ls: window.__ls0 }));
     // Nada gravado neste ensaio (o dono do save muda a cada jogo aberto, então a foto é a dele).
     expect(c.ls).toEqual(lsDoEnsaio);
+    await expect(limite).toHaveText('LIMITE DE QUADROS: 30');
     expect([c.r.estado, c.r.motivo, c.r.gpu.map((g) => [g.estacao, g.estado])]).toEqual(['interrompido', 'cancelado', [['lago', 'interrompido']]]);
     await expect(tela).toContainText('sem resposta: o lago, que decide, não foi medido');
   });
