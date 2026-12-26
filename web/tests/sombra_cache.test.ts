@@ -290,6 +290,8 @@ interface Passe {
   instancias: Map<THREE.Object3D, { n: number; geo: THREE.BufferGeometry }>;
   /** Quantas posições do índice cada malha indexada mandou. */
   indices: Map<THREE.Object3D, number>;
+  /** Do mundo ao mapa, na câmera com que o passe desenhou. */
+  matriz: THREE.Matrix4;
 }
 
 /** Uma cópia de profundidade como a GPU a faria: de onde leu e onde gravou (os framebuffers ligados de verdade). */
@@ -362,7 +364,7 @@ function rendererFalso() {
         for (const o of desenhados as THREE.InstancedMesh[]) if (o.isInstancedMesh) instancias.set(o, { n: o.count, geo: o.geometry });
         const indices: Passe['indices'] = new Map();
         for (const o of desenhados as THREE.Mesh[]) if (o.geometry.index) indices.set(o, Math.min(o.geometry.drawRange.count, o.geometry.index.count));
-        passes.push({ desenhados, tesoura: mapa.scissorTest ? mapa.scissor.toArray() : null, instancias, indices });
+        passes.push({ desenhados, tesoura: mapa.scissorTest ? mapa.scissor.toArray() : null, instancias, indices, matriz: sol.shadow.matrix.clone() });
         r.setRenderTarget(antes);
       },
     },
@@ -1555,11 +1557,15 @@ describe('sombra presa ao mundo (AC2) no passe', () => {
       const matriz = m.sol.shadow.matrix.clone();
       for (let i = 0; i < 20; i++) {
         andar(m, 0, 0.25 * lado);
+        // A vista fecha um pouco: a caixa de agora pediria outro passo, e o mapa guardado fica no dele.
+        m.camera.zoom = 1 + i * 0.02;
+        m.camera.updateProjectionMatrix();
         const q = quadro(f, m);
         expect(q.ultimo).toBe('remendo');
         expect(m.sol.shadow.matrix.equals(matriz)).toBe(true);
         cabe(m);
-        // O remendo desenha o lobo onde quem lê o procura.
+        // O remendo desenha o lobo na câmera do mapa guardado, onde quem lê o procura.
+        expect(q.passes.at(-1)!.matriz.elements).toEqual(matriz.elements);
         const lobo = m.lobo.position.clone().applyMatrix4(matriz), [x, y, w, h] = q.passes.at(-1)!.tesoura!;
         expect(lobo.x * 1024 - x).toBeGreaterThan(0);
         expect(x + w - lobo.x * 1024).toBeGreaterThan(0);
@@ -1577,19 +1583,19 @@ describe('sombra presa ao mundo (AC2) no passe', () => {
       expect(b.m.sol.shadow.matrix.elements).toEqual(a.m.sol.shadow.matrix.elements);
     });
 
-    it('parada, com a vista maior que o mapa ou do tamanho dele e a caixa encostada na borda dela, não redesenha', () => {
+    it.each(['u', 'v'] as const)('parada, com a vista maior que o mapa em %s ou do tamanho dele e a caixa encostada na borda dela, não redesenha', (eixo) => {
       let encostou = 0;
       for (let i = 0; i < 60; i++) {
-        const { f, m } = naMata();
+        const { f, m } = naMata(eixo);
         // A tela cada vez mais comprida: do que cabe folgado ao que passa do mapa, ainda só de um lado do foco.
-        m.camera.top = 8 + i * 0.15;
+        m.camera.top = 8 + i * (eixo === 'u' ? 0.15 : 0.25);
         m.camera.bottom = -m.camera.top;
         m.camera.updateProjectionMatrix();
         m.posicionar(new THREE.Vector3(0.37 * i, 0, 0.21 * i));
         m.camera.position.add(m.sol.target.position);
         m.camera.updateMatrixWorld();
         quadro(f, m);
-        if (sombraGuardada.estado()!.passo[0] !== 0) encostou++;
+        if (sombraGuardada.estado()!.passo[eixo === 'u' ? 0 : 1] !== 0) encostou++;
         expect(quadro(f, m), `vista ${i}`).toMatchObject({ ultimo: 'remendo' });
       }
       expect(encostou).toBe(60);
@@ -1614,6 +1620,7 @@ describe('sombra presa ao mundo (AC2) no passe', () => {
       const { f, m } = naMata();
       quadro(f, m);
       expect(sombraGuardada.estado()!.passo).toEqual([0, 0]);
+      expect(quadro(f, m).ultimo).toBe('remendo');
       const motivos = [1, -1].map((lado) => { andar(m, 0, 0.5 * lado); return quadro(f, m).motivo; });
       expect(motivos).toContain('borda');
     });
