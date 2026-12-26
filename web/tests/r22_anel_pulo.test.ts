@@ -122,22 +122,25 @@ describe('R22 — as fitas do pulo saem num anel', () => {
   it('R56: a névoa do pulo é uma mancha só de lado a lado, sem riscos paralelos; a do vento segue desfiada', () => {
     const corpo = new Glsl(GLSL_CORPO_DA_NEVOA).funcao<number>('corpoDaNevoa');
     /** Cortes de través com mais de um risco: um vale que perde 10 % do pico entre duas partes claras. */
-    const riscados = (sinal: number): { riscados: number; cortes: number; media: number } => {
-      let quantos = 0, cortes = 0, soma = 0;
+    const riscados = (sinal: number): { riscados: number; cortes: number; media: number; miolo: number } => {
+      let quantos = 0, cortes = 0, soma = 0, miolo = 0;
       for (let fase = 0.37; fase < 100; fase += 3.1) for (let m = 0.8; m < 3.1; m += 0.45) {
         const l = Array.from({ length: 41 }, (_v, i) => corpo([0.3, 0.3, m, sinal < 0 ? -1 - fase : fase], -1 + i / 20));
         const pico = Math.max(...l);
         const vale = l.some((x, i) => Math.min(Math.max(...l.slice(0, i + 1)), Math.max(...l.slice(i))) - x > 0.1 * pico);
         if (vale) quantos++;
         cortes++;
+        miolo += l.filter((x) => x > pico / 2).length * 0.05;
         soma += l.reduce((a, b) => a + b, 0) / l.length;
       }
-      return { riscados: quantos, cortes, media: soma / cortes };
+      return { riscados: quantos, cortes, media: soma / cortes, miolo: miolo / cortes };
     };
     const pulo = riscados(-1), vento = riscados(1);
     expect(pulo.riscados).toBe(0);
     expect(vento.riscados / vento.cortes).toBeGreaterThan(0.3);
-    // À vista, e com a mesma força da desfiada: a transparência aprovada não muda.
+    // O miolo (a parte acima de meia força, em meias larguras) não afina até virar um risco só.
+    expect(pulo.miolo).toBeGreaterThan(0.55);
+    // À vista, e com força média parecida com a da desfiada.
     expect(pulo.media / vento.media).toBeGreaterThan(0.8);
     expect(pulo.media / vento.media).toBeLessThan(1.15);
     // E toda fita do anel vai ao desenho como névoa macia.
