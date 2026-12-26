@@ -192,6 +192,9 @@ describe('o espelho de plantas', () => {
     alvo.matrixAutoUpdate = alvo.matrixWorldAutoUpdate = false;
     for (const semente of [5, 61, 804]) for (const perto of [false, true]) {
       const r = sorteio(semente), janela = new JanelaDaAgua(), cam = perto ? cameraPerto() : camera();
+      // A tela não precisa estar no centro da câmera.
+      const torta = semente === 61 ? -1 : 1;
+      if (!perto) { cam.left = -4 + torta; cam.right = 4 + torta; cam.top = 7 - 2 * torta; cam.bottom = -7 - 2 * torta; cam.updateProjectionMatrix(); }
       let dentro = 0, fora = 0, rumo = 0;
       for (let k = 0; k < 300; k++) {
         if (k % 25 === 0) rumo = r() * 2 * Math.PI;
