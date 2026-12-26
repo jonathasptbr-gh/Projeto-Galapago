@@ -431,7 +431,8 @@ export class AnelDoPulo {
           fita[k * 4] = larga * (0.35 + 0.65 * Math.sin(Math.PI * clamp(q, 0.08, 0.92)));
           fita[k * 4 + 1] = alfa * smoothstep(nasce, nasce + 0.08, tj) * (1 + A.frente * Math.cos(a)) * forca * Math.sin(Math.PI * clamp01(q * 0.92 + 0.08)) * clamp01((anel.ate[i] - fora) / 0.4) * (1 - smoothstep((A.nasce + fim) / 2, fim, fora));
           fita[k * 4 + 2] = frenteDoSopro(tj);
-          fita[k * 4 + 3] = fase;
+          // Negativa: a névoa macia (`GLSL_CORPO_DA_NEVOA`).
+          fita[k * 4 + 3] = -1 - fase;
         }
         n++;
       }

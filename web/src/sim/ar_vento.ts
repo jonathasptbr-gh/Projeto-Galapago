@@ -160,8 +160,8 @@ export class VeusDoVento {
   /**
    * As fitas para o desenho, coladas no começo dos buffers, `PONTOS_VEU` pontos
    * cada: `pos` (relativa a `origem`), `outro` (o vizinho rumo à cabeça),
-   * `fita` = [meia largura (m), alfa, metros ao longo da fita, fase]. Devolve
-   * quantas.
+   * `fita` = [meia largura (m), alfa, metros ao longo da fita, fase, negativa só
+   * na do pulo]. Devolve quantas.
    */
   preencher(origem: { x: number; y: number; z: number }, pos: Float32Array, outro: Float32Array, fita: Float32Array): number {
     let n = 0;

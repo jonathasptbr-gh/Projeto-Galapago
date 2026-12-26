@@ -4,6 +4,8 @@ import {
 } from '../src/sim/anel_pulo';
 import { PONTOS_VEU, type LeChao } from '../src/sim/ar_vento';
 import { chegadaDoSopro, foraDaLinha } from '../src/sim/sopro';
+import { GLSL_CORPO_DA_NEVOA } from '../src/ar_vento_view';
+import { Glsl } from './apoio/glsl';
 import dados from '../../dados/vento_visivel.json';
 
 const A = dados.anel_pulo;
@@ -115,6 +117,38 @@ describe('R22 — as fitas do pulo saem num anel', () => {
       }, { semente });
       expect(vistas).toBeGreaterThan(100);
     }
+  });
+
+  it('R56: a névoa do pulo é uma mancha só de lado a lado, sem riscos paralelos; a do vento segue desfiada', () => {
+    const corpo = new Glsl(GLSL_CORPO_DA_NEVOA).funcao<number>('corpoDaNevoa');
+    /** Cortes de través com mais de um risco: um vale que perde 10 % do pico entre duas partes claras. */
+    const riscados = (sinal: number): { riscados: number; cortes: number; media: number } => {
+      let quantos = 0, cortes = 0, soma = 0;
+      for (let fase = 0.37; fase < 100; fase += 3.1) for (let m = 0.8; m < 3.1; m += 0.45) {
+        const l = Array.from({ length: 41 }, (_v, i) => corpo([0.3, 0.3, m, sinal < 0 ? -1 - fase : fase], -1 + i / 20));
+        const pico = Math.max(...l);
+        const vale = l.some((x, i) => Math.min(Math.max(...l.slice(0, i + 1)), Math.max(...l.slice(i))) - x > 0.1 * pico);
+        if (vale) quantos++;
+        cortes++;
+        soma += l.reduce((a, b) => a + b, 0) / l.length;
+      }
+      return { riscados: quantos, cortes, media: soma / cortes };
+    };
+    const pulo = riscados(-1), vento = riscados(1);
+    expect(pulo.riscados).toBe(0);
+    expect(vento.riscados / vento.cortes).toBeGreaterThan(0.3);
+    // À vista, e com a mesma força da desfiada: a transparência aprovada não muda.
+    expect(pulo.media / vento.media).toBeGreaterThan(0.8);
+    expect(pulo.media / vento.media).toBeLessThan(1.15);
+    // E toda fita do anel vai ao desenho como névoa macia.
+    let fitas = 0;
+    rodar(1, [PULO], (a) => {
+      const pos = new Float32Array(MAX_FITAS_ANEL * PONTOS_VEU * 3), fita = new Float32Array(MAX_FITAS_ANEL * PONTOS_VEU * 4);
+      const n = a.preencherFitas(O, pos, pos.slice(), fita);
+      for (let k = 0; k < n * PONTOS_VEU; k++) expect(fita[k * 4 + 3]).toBeLessThan(0);
+      fitas += n;
+    });
+    expect(fitas).toBeGreaterThan(50);
   });
 
   it('entra e sai sem piscar, e é um pouco mais forte no rumo do pulo', () => {

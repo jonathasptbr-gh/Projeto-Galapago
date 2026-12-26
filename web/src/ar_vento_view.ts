@@ -45,6 +45,26 @@ export function paletaLinear(cores: readonly (readonly string[])[]): CoresPorEst
   return cores.map((l) => l.map((h) => new THREE.Color(h).toArray()));
 }
 
+/**
+ * O corpo da névoa (0..1) em `lado` (−1..1 da largura) da `fita`: a do vento é
+ * desfiada em fiapos compridos no rumo dele; a do pulo (fase negativa), curta e
+ * junto do chão, é macia, porque nela os fiapos liam como riscos paralelos.
+ */
+export const GLSL_CORPO_DA_NEVOA = `${glslRuido('nevoa', 'nevoaHash')}
+float corpoDaNevoa(vec4 fita, float lado) {
+  float p = 1.0 - lado * lado;
+  if (fita.w < 0.0) {
+    // Um miolo só, mais estreito que a fita (cheia, ela lia como bola), que serpenteia.
+    float f = fita.w * 7.0;
+    float c = (lado + 1.1 * (nevoa(vec2(fita.z * 1.6, f)) - 0.5)) / 0.68;
+    float m = max(0.0, 1.0 - c * c);
+    return p * m * m * (0.25 + 0.6 * smoothstep(0.15, 0.85, nevoa(vec2(fita.z * 1.1 + lado * 0.5, lado * 0.5 - f))));
+  }
+  vec2 q = vec2(fita.z * 0.55, lado * 2.4 + 0.5 * sin(fita.z * 0.8 + fita.w) + fita.w * 7.0);
+  float n = 0.6 * nevoa(q) + 0.4 * nevoa(q * vec2(1.7, 2.6) + 17.0);
+  return p * p * smoothstep(0.38, 0.95, n + 0.12 * p);
+}`;
+
 export class ArVentoView {
   readonly veus = new VeusDoVento();
   readonly soltas: SoltasNoVento;
@@ -105,13 +125,9 @@ export class ArVentoView {
         uniform vec3 uLuz;
         varying vec4 vFita;
         varying float vLado;
-        ${glslRuido('nevoa', 'nevoaHash')}
+        ${GLSL_CORPO_DA_NEVOA}
         void main() {
-          float p = 1.0 - vLado * vLado;
-          // Fiapos compridos no rumo do vento, mais ralos na beira.
-          vec2 q = vec2(vFita.z * 0.55, vLado * 2.4 + 0.5 * sin(vFita.z * 0.8 + vFita.w) + vFita.w * 7.0);
-          float n = 0.6 * nevoa(q) + 0.4 * nevoa(q * vec2(1.7, 2.6) + 17.0);
-          float a = vFita.y * p * p * smoothstep(0.38, 0.95, n + 0.12 * p);
+          float a = vFita.y * corpoDaNevoa(vFita, vLado);
           if (a < 0.004) discard;
           // Branco do ar: só a força da luz (à noite apaga), não a cor dela.
           float luz = clamp(dot(uLuz, vec3(0.299, 0.587, 0.114)) * 1.25, 0.3, 1.0);
