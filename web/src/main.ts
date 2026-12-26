@@ -4846,7 +4846,6 @@ function quadroDoLoop(now: number): void {
   const fpsReal = metrica.fps;
   const duracaoJanelaMs = metrica.duracaoJanelaMs;
   if (janelaFpsFechou && fpsReal !== null && duracaoJanelaMs !== null) {
-    usarRitmo();
     // HUD e AUTO compartilham a janela real; engasgos entram sem grampo.
     lastFps = fpsReal;
     hud.setFps(lastFps);

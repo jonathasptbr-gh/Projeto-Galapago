@@ -341,6 +341,21 @@ describe('DS45: as medições no ritmo escolhido', () => {
     }
   });
 
+  it('o jogo que já começa pesado não passa por tela segura', () => {
+    // O laço ocupado: o rAF só volta no quadro da tela depois do trabalho.
+    for (const [hz, trabalho] of [[60, 36], [60, 45], [60, 60], [90, 38], [100, 45], [120, 40], [144, 36]]) {
+      const r = new RitmoDeQuadros(), foram: number[] = [];
+      for (let k = 0; k < hz * 20;) {
+        const t = (k * 1000) / hz, rodou = r.libera(t, true);
+        if (rodou) foram.push(t);
+        k += rodou ? Math.ceil((trabalho * hz) / 1000) : 1;
+      }
+      const ms = vaos(foram).at(-1)!, p = potencialDe([trabalho], [8], { media_ms: ms, p95_ms: ms }, r.ritmo30)!;
+      expect(p.fps, `${hz} Hz, ${trabalho} ms`).toBeCloseTo(1000 / trabalho, 0);
+      expect(p.contradiz).toBeNull();
+    }
+  });
+
   it('a troca de janela conta engasgo no ritmo em uso', () => {
     const m = new MedidorStreaming(), reg: Record<string, unknown> = {};
     m.ritmo = RITMOS[30];

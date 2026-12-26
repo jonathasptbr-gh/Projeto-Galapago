@@ -50,11 +50,8 @@ export class RitmoDeQuadros {
   /** O menor intervalo (ms) entre dois quadros do jogo: pouco mais de meio quadro da tela antes do certo. */
   private espera = this.esperaPara(TELA_LENTA_MS);
 
-  private em30 = RITMOS[30];
-  /** O ritmo de 30 nesta tela: na de 100 Hz o certo são 40 ms, e na de 120 Hz 41,7 já é um quadro perdido. */
-  get ritmo30(): Ritmo {
-    return this.em30;
-  }
+  /** O ritmo de 30 nesta tela, sempre em dia: na de 100 Hz o certo são 40 ms, e na de 120 Hz 41,7 já é um quadro perdido. */
+  readonly ritmo30: { -readonly [K in keyof Ritmo]: Ritmo[K] } = { ...RITMOS[30] };
 
   /** A maior taxa vista na tela (Hz); `null` antes de medir. */
   get telaHz(): number | null {
@@ -97,11 +94,10 @@ export class RitmoDeQuadros {
       k++;
     }
     const tela = soma / k;
-    if (tela < this.menorTela) {
-      this.menorTela = tela;
-      this.em30 = { ...RITMOS[30], seguraMs: FIRME * Math.max(1000 / 30, quadrosDaTela(tela) * tela) };
-    }
-    this.espera = this.esperaPara(Math.min(tela, TELA_LENTA_MS));
+    this.menorTela = Math.min(this.menorTela, tela);
+    const suposta = Math.min(tela, TELA_LENTA_MS);
+    this.espera = this.esperaPara(suposta);
+    this.ritmo30.seguraMs = FIRME * Math.max(1000 / 30, quadrosDaTela(suposta) * suposta);
   }
 }
 
