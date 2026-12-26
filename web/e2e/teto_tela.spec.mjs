@@ -43,7 +43,9 @@ test('TETO DA TELA: mede página e Worker, com e sem o dedo, e devolve o jogo', 
   for (let i = 0; i < 400 && !(await resultado.count()); i++) {
     await page.mouse.move(150 + (i % 20) * 4, 500);
     await page.waitForTimeout(50);
-    if (await texto.count()) expect(await quadros(page)).toBe(parado);
+    // Numa leitura só: entre duas, a medida acaba e o jogo volta a andar.
+    const n = await page.evaluate(() => (document.getElementById('tetoTela') ? window.__quadros : null));
+    if (n !== null) expect(n).toBe(parado);
   }
   await page.mouse.up();
   await expect(resultado).toContainText('QUADROS POR SEGUNDO');

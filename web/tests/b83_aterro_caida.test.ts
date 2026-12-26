@@ -43,7 +43,10 @@ describe('B83: o aterro perto de um tronco caído', () => {
 
   it('a cena sem o Worker e a cova da grama leem os mesmos selos do chão', () => {
     const fonte = (nome: string): string => readFileSync(new URL(`../src/${nome}.ts`, import.meta.url), 'utf8');
-    expect(fonte('mundo_chunks')).toContain('selosEmVolta: ((relevoChunk?.campo ?? mapaJanela.relevo) as CampoEditavel | undefined)?.selos,');
+    // A cena chama a conta do Worker com o relevo do chunk, e é ela que lê os selos dele.
+    expect(fonte('mundo_chunks')).toContain('floraDoChunkAosPoucos(cx, cz, mapaJanela, regiao, relevoChunk, ');
+    expect(fonte('mundo_chunks')).not.toContain('planejarFlora(');
+    expect(fonte('sim/mapa/preparo')).toContain('selosEmVolta: (relevo.campo as CampoEditavel).selos,');
     expect(fonte('sim/mapa/grama_chunk')).toContain('chaoDoChunk({ campo, semente }), (campo as CampoEditavel).selos ?? [])');
   });
 });
