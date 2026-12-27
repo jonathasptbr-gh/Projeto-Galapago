@@ -17,7 +17,7 @@ Os dois maiores gastos do jogo, vistos pelo código: o desenho da cena no proces
 2. **O gasto não é fixo:** há um piso que todo lugar paga e uma parte que cresce com a cena.
 3. **Copas:** recortar folha em cartão é caro por natureza, e o método escolhido é o certo. A ordem em que os cartões são desenhados não é.
 4. **Desenhar cada copa do topo para a base** corta de 44 a 60% dos pixels trabalhados à toa, com a imagem igual. Só o S24 diz se isso vira tempo.
-5. **Os 24% e 31% estão inflados:** o teste refaz a sombra das copas em todo quadro, e o jogo a refaz em ~1 de cada 8.
+5. **Os 24% e 31% estavam inflados:** o teste refazia a sombra das copas em todo quadro, e o jogo a refaz em ~1 de cada 8. O TESTE DE LIMITES agora dá a copa em tela e sombra, já descontada; falta a rodada.
 
 ## 1. O processador
 
@@ -27,8 +27,6 @@ Os dois maiores gastos do jogo, vistos pelo código: o desenho da cena no proces
 |---|---|---|
 | **Valores repetidos.** Cada troca de material reenvia luz, névoa, vento e sombra, iguais no quadro inteiro | 80 a 90% dos valores enviados são repetidos: ~410 de 458 no campo, ~680 de 818 no outono. *Contado* | sim |
 | **Muitas malhas soltas.** O mundo é cortado em pedaços para não desenhar o que está fora da tela | 104 desenhos no campo, 184 no outono, 192 na mata; a grama sozinha é ~25% do desenho no processador. *Contêiner* | em parte |
-| **Lista da sombra refeita à toa.** Todo quadro junta tudo o que projeta sombra; no quadro comum só usa o que se mexe (o lobo) | 1.128 malhas no campo, 1.661 no outono (`percorrerTipo` em [`sombra_tela.ts`](../../../web/src/sombra_tela.ts)). *Lido e contado* | sim |
-| **Conferência por desenho.** O three reconfere todos os atributos da malha, que quase nunca mudam | ~1.230 comparações por quadro no outono com sol baixo, nenhuma mudança na cena (`needsUpdate`). *Lido e contado* | sim |
 
 ### Por que parece igual em todo lugar
 
@@ -42,11 +40,10 @@ Porcentagem do desenho inteiro no processador (*contêiner*). São tetos e não 
 
 | nº | corte | teto | tamanho | risco |
 |---|---|---|---|---|
-| P1 | **Lista da sombra só quando o mapa se refaz**; no resto, só o que se mexe | ~3% | pequeno, um arquivo | baixo: provar que o mapa sai igual |
-| P2 | **Não reconferir atributos** (remendo no three, com número de versão), com o teste repetido da grama e as malhas vazias de carona | 2 a 5% | pequeno | baixo: troca não percebida desenharia malha velha; pede teste |
 | P3 | **Bloco comum de valores** (UBO): luz, névoa, sombra e vento sobem uma vez por quadro | 6 a 13% | grande: todos os materiais | médio: a leitura do bloco na placa não foi medida |
 | P4 | **Juntar os trechos da grama** num desenho por camada | menos de 25%, que é a grama inteira | grande | alto: perde a ordem de perto para longe e pode pesar na placa |
 
+- **Casca do relevo vazia:** ela decide dentro do próprio desenho que não tem o que pintar, e o three já trocou de programa (5 por quadro no campo). Entra com o P3, que mexe nesses valores.
 - **P3 se prova pequeno antes:** só luz, névoa e sombra, medindo processador e placa no S24. O caminho pronto do three confere o bloco em todo desenho e devolve parte do ganho: melhor um bloco próprio.
 - **Não vale:** `multi_draw` e `BatchedMesh` (falta a instância com base no Chrome do Android), reordenar por programa, comparar as listas antes de enviar (0 a 5% da cena, sem padrão), um material só para todas as copas (0 a 6% da cena, e o P3 já colhe).
 
@@ -88,22 +85,20 @@ Os cartões de cada copa são desenhados na ordem em que a [oficina](../../../to
 
 - **Não reabrir:** copa opaca na sombra (recusada pelo operador), impostor, menos conta por pixel, vento no vértice (teto de 1,3 ms, já colhido), sombra da copa com uma amostra.
 
-### Por que o 24% e o 31% enganam
+### Como ler o peso das copas
 
-- A etapa `copas` tira a copa da tela **e do mapa de sombra**, e o teste refaz o mapa a cada desenho. O desconto por quadros existe para as etapas de sombra (`DO_REDESENHO`), mas não para ela. *Lido.*
-- `sombra-copas`, que daria o desconto, não está no roteiro de nenhum caso. Quanto sobra das copas, só o aparelho diz.
-- Há o erro contrário: escondida a copa, aparecem grama e chão, que passam a custar.
-- Não se achou o arquivo de origem desses números: falta saber se são de antes ou depois dos dois mapas de sombra.
+- O TESTE DE LIMITES separa a copa na tela da copa na sombra e desconta a sombra pelos quadros em que o jogo a refaz ([medição](../../guias/medicao.md)).
+- Os 24% e os 31% são de antes disso, sem arquivo de origem: a referência é a próxima rodada.
+- Escondida a copa, aparecem grama e chão, que passam a custar: o peso medido é um piso.
 
 ## 3. Ordem sugerida
 
-1. **Uma rodada que decide as copas** (pequena): no TESTE DE LIMITES, pôr `sombra-copas` e descontá-la; comparar a ordem de hoje com a do topo para a base; encolher as copas a zero no vértice, para separar vértice de pixel.
-2. **P1 e P2:** pequenos e independentes. Rendem pouco, mas em todo lugar.
-3. **Se a ordem render,** adotá-la na tela e na sombra, com o C2 de carona. **Se não render,** levar ao operador as fotos da poda (C3).
-4. **Prova pequena do P3.** Só vira lote se o S24 mostrar o ganho.
-5. **P4** só como ensaio, se o processador ainda limitar.
+1. **Uma rodada que decide as copas** (pequena): no TESTE DE LIMITES, a ordem de hoje contra a do topo para a base; se preciso, encolher as copas a zero no vértice, para separar vértice de pixel.
+2. **Se a ordem render,** adotá-la na tela e na sombra, com o C2 de carona. **Se não render,** levar ao operador as fotos da poda (C3).
+3. **Prova pequena do P3.** Só vira lote se o S24 mostrar o ganho.
+4. **P4** só como ensaio, se o processador ainda limitar.
 
-**O que esperar:** P1, P2 e P3 juntos dão uns 10 a 20% do desenho no processador, pelo teto do contêiner: alívio, não solução. Nas copas, a ordem pode ser o maior ganho sem mexer na imagem, ou nada.
+**O que esperar:** o P3 dá de 6 a 13% do desenho no processador, pelo teto do contêiner: alívio, não solução. Nas copas, a ordem pode ser o maior ganho sem mexer na imagem, ou nada.
 
 ## O que não se sabe
 
