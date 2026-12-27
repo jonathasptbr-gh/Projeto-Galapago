@@ -106,12 +106,12 @@ Senão correm lado a lado o `gate` (tudo menos a suíte, e o bench), `testes` (o
 - O runner do CI pode levar segundos por quadro: o e2e não depende da ordem em que trabalhos assíncronos terminam. No SwiftShader os tempos não valem para o aparelho, e `mediump` é calculado em 32 bits.
 
 ## Boot
-Arquivos: `preparo_boot.ts`, `janela_guardada.ts`, `aquecer_boot.ts`, `aquecer_programas.ts`, `aquecer_troca.ts`, `malhas_vazias.ts`
+Arquivos: `preparo_boot.ts`, `ceder.ts`, `janela_guardada.ts`, `aquecer_boot.ts`, `aquecer_programas.ts`, `aquecer_troca.ts`, `malhas_vazias.ts`
 
 1. A [abertura](mundo.md#semente-e-abertura) decide a semente. Com a tela da semente à vista, `adiantarAbertura` já busca a flora e o lobo e pede o mundo da semente escrita nela; quem entra noutro mundo larga esse pedido.
 2. O Worker faz o mapa (`pedirPreparoDoBoot`), que a thread principal adota, e, com o resumo do asset da flora, os 25 chunks. Enquanto isso, ela faz `Mundo`, superfície, água, fogo e as geometrias da flora.
    O mapa e os chunks ficam guardados no aparelho (`janela_guardada`, IndexedDB, `TETO_JANELAS`): quem volta ao mesmo canto os lê, e o Worker só se aquece (`workerMs: 0`). A chave tem o hash do arquivo do Worker, semente, canto, selos e flora. É cálculo, não save: vale no ensaio; no dev, não.
-3. A cena só monta as malhas, em fatias (`FATIA_BOOT_MS`). O mesmo Worker segue vivo no streaming, já quente. Sem ele, com erro ou sem resposta em `LIMITE_BOOT_MS`, a thread principal faz tudo.
+3. A cena só monta as malhas, em fatias (`FATIA_BOOT_MS`); entre elas, `ceder` devolve a vez (o Chromium às vezes não dispara um `setTimeout`). O mesmo Worker segue vivo no streaming, já quente. Sem ele, com erro ou sem resposta em `LIMITE_BOOT_MS`, a thread principal faz tudo.
 4. Dois desenhos de aquecimento, atrás da tela de carregamento, compilam os programas e sobem a janela inteira à GPU; a leitura de 1 pixel espera a GPU acabar. A tela sai no 2º quadro do laço.
 
 **O que o aquecimento faz**, para nenhum programa novo compilar no jogo (o e2e do carregamento prova isso numa troca de janela, na tempestade e à noite):
