@@ -378,7 +378,6 @@ export function montarLobo(
   const mixer = new THREE.AnimationMixer(root);
   const actions = new Map<string, THREE.AnimationAction>();
   for (const clip of gltf.animations) actions.set(clip.name, mixer.clipAction(clip));
-  const clips = [...actions.keys()];
   let current: THREE.AnimationAction | null = null;
   const setClip = (name: string) => {
     const next = actions.get(name) ?? actions.get('Idle') ?? actions.values().next().value;
@@ -413,5 +412,5 @@ export function montarLobo(
   // O comprimento do corpo (u) na escala de nascença: o pontilhado do
   // caminho começa à frente dele (`path_view.inicioDoPontilhado`).
   const comprimento = Number.isFinite(box.min.x) ? Math.max(box.max.x - box.min.x, box.max.z - box.min.z) : 0;
-  return { wolf: { root, mixer, setClip: trocar, setMarcha, faseMarcha, clips, foot, patas, comprimento, escalaNascenca: root.scale.x }, foot };
+  return { wolf: { root, mixer, setClip: trocar, setMarcha, faseMarcha, foot, patas, comprimento, escalaNascenca: root.scale.x }, foot };
 }

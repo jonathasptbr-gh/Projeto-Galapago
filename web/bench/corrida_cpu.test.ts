@@ -101,7 +101,7 @@ export async function correr(c: Corrida): Promise<{ quadros: QuadroMedido[]; tro
   vi.spyOn(console, 'log').mockImplementation(() => {});
   const root = new THREE.Group();
   vi.spyOn(worldGen, 'carregarLobo').mockResolvedValue({
-    wolf: { root, mixer: new THREE.AnimationMixer(root), setClip: () => {}, setMarcha: () => {}, clips: [], foot: 0 },
+    wolf: { root, mixer: new THREE.AnimationMixer(root), setClip: () => {}, setMarcha: () => {}, foot: 0 },
     foot: 0,
   });
   const canto = c.inicio ? origemDaJanela(Math.floor(c.inicio[0] / 16) * 16 - 32, Math.floor(c.inicio[1] / 16) * 16 - 32) : ([0, 0] as const);

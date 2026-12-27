@@ -88,8 +88,6 @@ export interface Rio {
   niveis: Float64Array;
   /** Comprimento total, em células. */
   comprimento: number;
-  /** Maior corte do leito no relevo (unidades): alarga o vale. */
-  corteMax: number;
   caixa: [number, number, number, number];
   /**
    * A mesma linha amostrada `FINO` vezes mais densa (x, z intercalados), pela
@@ -105,8 +103,7 @@ export interface Rio {
    * nascente à foz e abre em boca antes do destino (`FOZ_*`). Nunca constante.
    */
   raios: Float64Array;
-  /** Raio na nascente e na foz, sem a boca (o afluente desemboca mais estreito). */
-  raio0: number;
+  /** Raio na foz, sem a boca (o afluente desemboca mais estreito). */
   raio1: number;
   /** Fundo do leito sob o nível na foz (`profundidade`). */
   fundo1: number;
@@ -1672,8 +1669,8 @@ function tracarRio(
     caixa[2] = Math.max(caixa[2], pa.caixa[2]); caixa[3] = Math.max(caixa[3], pa.caixa[3]);
   }
   return {
-    pontos, niveis, comprimento: caminho, corteMax, caixa,
-    fino, blocos, raios, raio0, raio1: dest.raioFoz, fundo1: dest.fundo, afluente: dest.afluente,
+    pontos, niveis, comprimento: caminho, caixa,
+    fino, blocos, raios, raio1: dest.raioFoz, fundo1: dest.fundo, afluente: dest.afluente,
     passagens, garganta, serra: Float32Array.from(serras), laje, queda, saidas, lago,
   };
 }

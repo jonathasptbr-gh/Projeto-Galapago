@@ -532,13 +532,6 @@ export class Pegadas {
       this.versao++;
     }
   }
-
-  /** Apaga tudo (troca de mundo, edição que refaz o chão). */
-  limpar(): void {
-    if (this.marcas.length === 0) return;
-    this.marcas.length = 0;
-    this.versao++;
-  }
 }
 
 /**

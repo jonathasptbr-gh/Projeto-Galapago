@@ -172,8 +172,7 @@ export class VentoVisivel {
   /** Relógio próprio (s). */
   tempo = 0;
   private acc = 0;
-  /** Contadores para verificação (não controlam o desenho). */
-  nascidasParticulas = 0;
+  /** Contador para verificação (não controla o desenho). */
   readonly nascidasPorTipo = [0, 0];
 
   constructor(semente = 7) {
@@ -280,7 +279,6 @@ export class VentoVisivel {
     this.parts[k + P.fase] = r.range(0, Math.PI * 2);
     this.parts[k + P.alfa] = alfa;
     this.parts[k + P.freia] = v.sopro && tipo === TIPO_POEIRA ? POEIRA_FREIA : 0;
-    this.nascidasParticulas++;
     this.nascidasPorTipo[tipo]++;
   }
 

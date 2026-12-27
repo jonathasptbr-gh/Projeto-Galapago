@@ -29,10 +29,6 @@ export class Rng {
   chance(p: number): boolean {
     return this.next() < p;
   }
-
-  pick<T>(items: readonly T[]): T {
-    return items[Math.min(items.length - 1, Math.floor(this.next() * items.length))];
-  }
 }
 
 /** Um passo do LCG de 32 bits de `sorteio` (para quem guarda o estado num campo). */

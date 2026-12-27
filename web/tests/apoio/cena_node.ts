@@ -34,7 +34,7 @@ export const janelaDeTeste = (ox: number, oz: number, semente = 42, edicoes: rea
 function espiarLobo() {
   const root = new THREE.Group();
   return vi.spyOn(worldGen, 'carregarLobo').mockResolvedValue({
-    wolf: { root, mixer: new THREE.AnimationMixer(root), setClip: () => {}, setMarcha: () => {}, clips: [], foot: 0 },
+    wolf: { root, mixer: new THREE.AnimationMixer(root), setClip: () => {}, setMarcha: () => {}, foot: 0 },
     foot: 0,
   });
 }

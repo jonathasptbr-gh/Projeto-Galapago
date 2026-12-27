@@ -221,13 +221,6 @@ export class SoprosBaixos {
       n++;
     }
   }
-
-  /** Esquece tudo (troca de mundo). */
-  limpar(): void {
-    this.herdados.length = 0;
-    this.ultimo.fill(0);
-    this.dados.fill(0);
-  }
 }
 
 const f4 = (n: number): string => n.toFixed(4);

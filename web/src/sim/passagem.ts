@@ -135,15 +135,6 @@ export class Passagem {
     this.preencher();
   }
 
-  /** Esquece a passada (troca de janela longe, teleporte). */
-  limpar(): void {
-    this.hx.length = 0;
-    this.hz.length = 0;
-    this.ht.length = 0;
-    this.animal = null;
-    this.preencher();
-  }
-
   /** O empurrão (x, z) no ponto, de comprimento ≤ 1. Espelho do GLSL de `passagemEm`. */
   empurraoEm(x: number, z: number): [number, number] {
     return this.empurrao(x, z, contato, mola);

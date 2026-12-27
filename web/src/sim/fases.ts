@@ -165,8 +165,6 @@ export class CicloDeVida {
   mudancas: Opcao[] = [];
   /** Luas já passadas. */
   luas = 0;
-  /** A última troca de lua (o painel mostra e some). */
-  ultimaLua: TrocaDeLua | null = null;
   private viuDia = false;
   private viuNoite = false;
 
@@ -333,9 +331,7 @@ export class CicloDeVida {
     this.lembrar.clear();
     const nomes: Record<string, string> = {};
     for (const k of Object.keys(pesos)) nomes[k] = opcoes.get(k)?.nome ?? k;
-    const r = { lua: this.luas, tema, mudanca, pesos, soVivencia, nomes };
-    this.ultimaLua = r;
-    return r;
+    return { lua: this.luas, tema, mudanca, pesos, soVivencia, nomes };
   }
 
   /** Teste: pula a idade até a próxima troca de lua e a aplica. */
@@ -451,7 +447,6 @@ export class CicloDeVida {
     this.mudancas = [];
     this.lembrar.clear();
     this.luas = 0;
-    this.ultimaLua = null;
     this.viuDia = false;
     this.viuNoite = false;
   }
