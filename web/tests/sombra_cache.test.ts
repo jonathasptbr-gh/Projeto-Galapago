@@ -39,6 +39,9 @@ import { Rng } from '../src/sim/rng';
 import { OTIM } from '../src/otim';
 import { ligarVoltaDoContexto } from '../src/contexto_gl';
 import { uContornoSombra } from '../src/sombra_contorno';
+import { novoMapaDaSombra, parDoMapa } from '../src/sombra_alvo';
+import { LE_OS_DOIS_MAPAS, SOMBRA_UMA_AMOSTRA } from '../src/sombra_amostras';
+import { INTERVALO_MISTURA_MS, MISTURA_DA_SOMBRA } from '../src/sombra_mistura';
 
 /** L3.5: cache do mapa de sombra estático + remendo dos dinâmicos (P1). */
 
@@ -292,6 +295,8 @@ interface Passe {
   indices: Map<THREE.Object3D, number>;
   /** Do mundo ao mapa, na câmera com que o passe desenhou. */
   matriz: THREE.Matrix4;
+  /** O mapa em que o passe desenhou. */
+  alvo: THREE.WebGLRenderTarget;
 }
 
 /** Uma cópia de profundidade como a GPU a faria: de onde leu e onde gravou (os framebuffers ligados de verdade). */
@@ -366,7 +371,7 @@ function rendererFalso() {
         for (const o of desenhados as THREE.InstancedMesh[]) if (o.isInstancedMesh) instancias.set(o, { n: o.count, geo: o.geometry });
         const indices: Passe['indices'] = new Map();
         for (const o of desenhados as THREE.Mesh[]) if (o.geometry.index) indices.set(o, Math.min(o.geometry.drawRange.count, o.geometry.index.count));
-        passes.push({ desenhados, tesoura: mapa.scissorTest ? mapa.scissor.toArray() : null, instancias, indices, matriz: sol.shadow.matrix.clone() });
+        passes.push({ desenhados, tesoura: mapa.scissorTest ? mapa.scissor.toArray() : null, instancias, indices, matriz: sol.shadow.matrix.clone(), alvo: mapa });
         r.setRenderTarget(antes);
       },
     },
@@ -441,6 +446,23 @@ function mundo() {
   camera.lookAt(0, 0, 0);
   camera.updateMatrixWorld();
   return { sol, cena, camera, chao, arvore, longe, lobo, posicionar, dir };
+}
+
+/** O relógio dos testes: anda um quadro de 60 Hz por passe do sol. */
+let relogio = 0;
+beforeEach(() => {
+  relogio = 0;
+  vi.spyOn(performance, 'now').mockImplementation(() => relogio);
+});
+afterEach(() => vi.restoreAllMocks());
+
+/** Um mapa só, refeito quando a sombra anda 1 px: o caminho que `OTIM.sombraMisturada` desligada mantém. */
+function umMapaSo(): void {
+  const antes = OTIM.sombraMisturada;
+  OTIM.sombraMisturada = false;
+  onTestFinished(() => {
+    OTIM.sombraMisturada = antes;
+  });
 }
 
 describe('cache do mapa de sombra no passe (L3.5)', () => {
@@ -531,6 +553,7 @@ describe('cache do mapa de sombra no passe (L3.5)', () => {
   });
 
   it('DS37: o quadro do redesenho não corta a malha que chegou; a conferência do quadro seguinte mede', () => {
+    umMapaSo();
     OTIM.sombraPresaAoMundo = true;
     const f = rendererFalso();
     ligarSombraSoDaTela(f.r, { leitorDoMapa: () => false });
@@ -807,19 +830,19 @@ describe('tesoura do passe de sombra (L5)', () => {
     expect(mapa.depthTexture!.type).toBe(THREE.UnsignedShortType);
     expect(mapa.depthTexture!.format).toBe(THREE.DepthFormat);
     expect(mapa.depthTexture!.compareFunction).toBe(THREE.LessEqualCompare);
-    // A cor sai do framebuffer do mapa uma vez só, e o alvo da cena volta a ser o ligado.
-    const solta = f.gl.framebufferTexture2D;
-    expect(solta.mock.calls).toEqual([[f.gl.FRAMEBUFFER, f.gl.COLOR_ATTACHMENT0, f.gl.TEXTURE_2D, null, 0]]);
+    // A cor sai do framebuffer dele e do par uma vez só, e o alvo da cena volta a ser o ligado.
+    const solta = f.gl.framebufferTexture2D, semCor = [f.gl.FRAMEBUFFER, f.gl.COLOR_ATTACHMENT0, f.gl.TEXTURE_2D, null, 0];
+    expect(solta.mock.calls).toEqual([semCor, semCor]);
     // E a memória dela é solta.
-    expect(f.gl.deleteTexture.mock.calls).toEqual([[mapa.texture]]);
+    expect(f.gl.deleteTexture.mock.calls).toEqual([[mapa.texture], [parDoMapa(f.r, mapa as THREE.WebGLRenderTarget).texture]]);
     expect(f.r.getRenderTarget()).toBe(f.alvoCena);
     passe(f, m);
     expect(m.sol.shadow.map).toBe(mapa);
-    expect(solta).toHaveBeenCalledTimes(1);
+    expect(solta).toHaveBeenCalledTimes(2);
     // O contexto volta: o three monta outro framebuffer, com a cor, e ela sai dele também.
     (f.r.properties.get(mapa) as { __webglFramebuffer: object }).__webglFramebuffer = { fb: 'novo' };
     passe(f, m);
-    expect(solta).toHaveBeenCalledTimes(2);
+    expect(solta).toHaveBeenCalledTimes(3);
     OTIM.sombraD16 = false;
     passe(f, m);
     expect(m.sol.shadow.map).not.toBe(mapa);
@@ -1030,6 +1053,7 @@ describe('contorno da vista no mapa guardado (DS19)', () => {
   const GIRO = 0.003;
 
   it('com o sol andando, sai quem não alcança o contorno; com ele parado, vale o retângulo', () => {
+    umMapaSo();
     const conta = (giro: number, ligado: boolean): number => {
       OTIM.contornoSombra = ligado;
       const { redesenho, caixas } = montar(giro);
@@ -1043,6 +1067,7 @@ describe('contorno da vista no mapa guardado (DS19)', () => {
   });
 
   it('DS38: o redesenho com contorno o leva ao vértice da copa; sem ele, o vértice não corta nada', () => {
+    umMapaSo();
     const TUDO_DENTRO = [0, 1, 2, 3, 4, 5].flatMap(() => [0, 0, 1]);
     // Fora da origem: com o foco nela, a posição da luz não pesa no uniforme.
     const { m, noVertice, nosEixos, luzDoRedesenho, caixas, redesenho } = montar(GIRO, new THREE.Vector3(5, 0, -4)), foram = new Set(redesenho.desenhados), raio = Math.hypot(0.15, 0.15, 0.15) + FOLGA_ESFERA_TESOURA;
@@ -1128,6 +1153,7 @@ describe('contorno da vista no mapa guardado (DS19)', () => {
   });
 
   it('DS33: o redesenho que o sol pede não confere a cena antes; a sonda e o remendo, sim', () => {
+    umMapaSo();
     const { m, quadro } = montar(GIRO), conferidas = vi.spyOn(Assinatura.prototype, 'malha');
     const conta = (g?: number): [string, number] => {
       conferidas.mockClear();
@@ -1236,6 +1262,7 @@ describe('contorno da vista no mapa guardado (DS19)', () => {
   });
 
   it('girando a câmera, a vista que sai do contorno leva o retângulo, e não outro contorno que ela deixaria logo', () => {
+    umMapaSo();
     const { m, caixas, f, quadro } = montar(GIRO);
     for (let i = 0; i < 40 && estadoCacheSombra.ultimo !== 'remendo'; i++) quadro();
     const conta = (p: Passe): number => { const set = new Set(p.desenhados); return caixas.filter((c) => set.has(c)).length; };
@@ -1267,6 +1294,7 @@ describe('contorno da vista no mapa guardado (DS19)', () => {
   });
 
   it('o sol que para devolve o retângulo: a vista andando cresce por faixas, sem redesenhar', () => {
+    umMapaSo();
     const { m, foco, quadro } = montar(GIRO);
     for (let i = 0; i < 20; i++) quadro(0);
     const anda = (): void => {
@@ -1392,6 +1420,7 @@ describe('sombra presa ao mundo (AC2) no passe', () => {
   });
 
   it('DS19: o chão que não faz sombra fica fora do redesenho, das faixas e da conferência; com o barranco, entra', () => {
+    umMapaSo();
     const f = rendererFalso();
     ligarSombraSoDaTela(f.r, { leitorDoMapa: () => false });
     const m = mundo();
@@ -1458,6 +1487,7 @@ describe('sombra presa ao mundo (AC2) no passe', () => {
   });
 
   it.each([[3, 0], [-3, 0], [0, 3], [0, -3]])('andando (%i, %i) u, além da meia folga, só a faixa que entra é desenhada; a região cresce e a conferência segue', (dx, dz) => {
+    umMapaSo();
     const f = rendererFalso();
     ligarSombraSoDaTela(f.r, { leitorDoMapa: () => false });
     const m = mundo();
@@ -1508,6 +1538,7 @@ describe('sombra presa ao mundo (AC2) no passe', () => {
   });
 
   it.each([['u', 1], ['u', -1], ['v', 1], ['v', -1]] as const)('andando só no eixo %s do mapa (%i), a vista chega à borda dele e o redesenho vem: nunca lê fora', (eixo, lado) => {
+    umMapaSo();
     const f = rendererFalso();
     ligarSombraSoDaTela(f.r, { leitorDoMapa: () => false });
     const m = mundo();
@@ -1697,6 +1728,7 @@ describe('sombra presa ao mundo (AC2) no passe', () => {
   });
 
   it('a vista que sai do mapa guardado redesenha (borda); desligada, o foco andando redesenha (pose)', () => {
+    umMapaSo();
     const f = rendererFalso();
     ligarSombraSoDaTela(f.r, { leitorDoMapa: () => false });
     const m = mundo();
@@ -1715,6 +1747,7 @@ describe('sombra presa ao mundo (AC2) no passe', () => {
   });
 
   it('a região guardada tem as quatro bordas certas: a pedra que encosta nela redesenha, a que passa rente não', () => {
+    umMapaSo();
     const f = rendererFalso();
     ligarSombraSoDaTela(f.r, { leitorDoMapa: () => false });
     const m = mundo();
@@ -1751,6 +1784,7 @@ describe('sombra presa ao mundo (AC2) no passe', () => {
   });
 
   it('a árvore que mexe dentro da região redesenha; a pedra longe, fora dela, não', () => {
+    umMapaSo();
     const f = rendererFalso();
     ligarSombraSoDaTela(f.r, { leitorDoMapa: () => false });
     const m = mundo();
@@ -1762,5 +1796,331 @@ describe('sombra presa ao mundo (AC2) no passe', () => {
     expect(quadro(f, m).ultimo).toBe('remendo');
     m.arvore.position.x += 0.01;
     expect(quadro(f, m)).toMatchObject({ ultimo: 'redesenho', motivo: 'cena' });
+  });
+});
+
+describe('a mistura de dois mapas (`sombra_mistura`)', () => {
+  const M = MISTURA_DA_SOMBRA;
+  beforeEach(() => {
+    definirChaoDaSombra(() => ({ caixas: [-30, -30, 30, 30, 0, 0] }));
+    definirBlocosDaSombra(null);
+    pedidosSombra.tudo = '';
+    pedidosSombra.objetos.length = 0;
+  });
+  afterEach(() => definirChaoDaSombra(null));
+
+  /** O jogo em miniatura: `quadro(giro)` gira o sol (rad), anda 1/60 s e diz o que o passe fez. */
+  const montar = (relogioAnda = 1000 / 60) => {
+    const f = rendererFalso(), m = mundo(), dir = m.dir.clone(), foco = new THREE.Vector3();
+    ligarSombraSoDaTela(f.r, { leitorDoMapa: () => false });
+    const quadro = (giro = 0) => {
+      relogio += relogioAnda;
+      const antes = f.passes.length;
+      m.posicionar(foco, dir.applyAxisAngle(new THREE.Vector3(0, 1, 0), giro));
+      m.cena.updateMatrixWorld(true);
+      const secos = estadoCacheSombra.secos;
+      f.r.shadowMap.render([m.sol], m.cena, m.camera);
+      const e = estadoCacheSombra;
+      return { ultimo: e.ultimo, motivo: e.ultimo === 'redesenho' ? e.ultimoMotivo : '', seco: e.secos > secos, peso: M.uPesoAntes.value[0], mapa: m.sol.shadow.map!, passes: f.passes.slice(antes) };
+    };
+    return { f, m, foco, dir, quadro };
+  };
+  /** O sol do jogo com a sombra andando mais de 1 px por quadro (o crepúsculo). */
+  const GIRO = 0.004;
+
+  it('o sol andando pede um mapa a cada 8 quadros a 60 por segundo e a cada 4 a 30, um em cada alvo do par', () => {
+    for (const [porSegundo, cada] of [[60, 8], [30, 4]]) {
+      const { quadro } = montar(1000 / porSegundo);
+      for (let i = 0; i < 40; i++) quadro(GIRO);
+      const vistos = Array.from({ length: cada * 6 }, () => quadro(GIRO));
+      const novos = vistos.map((q, i) => ({ ...q, i })).filter((q) => q.ultimo === 'redesenho');
+      expect(novos.length).toBe(6);
+      expect(novos.every((q) => q.motivo === 'sol' && !q.seco)).toBe(true);
+      novos.slice(1).forEach((q, i) => expect([q.i - novos[i].i, q.mapa === novos[i].mapa]).toEqual([cada, false]));
+      expect(new Set(vistos.map((q) => q.mapa)).size).toBe(2);
+    }
+  });
+
+  it('o peso sai de 1 no mapa que nasce e cai em linha reta até 0: nada salta quando ele chega nem quando o de antes sai', () => {
+    const { quadro } = montar();
+    for (let i = 0; i < 40; i++) quadro(GIRO);
+    let antes = quadro(GIRO);
+    for (let i = 0; i < 40; i++) {
+      const q = quadro(GIRO);
+      if (q.ultimo === 'redesenho') {
+        expect(q.peso).toBe(1);
+        // O que aparecia por inteiro no quadro anterior é o que pesa agora.
+        expect(M.tSombraAntes.value[0]).toBe(antes.mapa.depthTexture);
+        expect(antes.peso).toBeLessThan(1000 / 60 / INTERVALO_MISTURA_MS);
+      } else expect(antes.peso - q.peso).toBeCloseTo(1000 / 60 / INTERVALO_MISTURA_MS, 5);
+      antes = q;
+    }
+  });
+
+  it('a matriz leva o ponto do mapa novo ao mesmo ponto no de antes', () => {
+    const { m, quadro } = montar();
+    const matrizes = new Map<THREE.Texture, THREE.Matrix4>();
+    for (let i = 0; i < 60; i++) {
+      const q = quadro(GIRO);
+      matrizes.set(q.mapa.depthTexture!, m.sol.shadow.matrix.clone());
+      if (q.peso === 0) continue;
+      const p = new THREE.Vector3(3, 1.5, -2), noNovo = p.clone().applyMatrix4(m.sol.shadow.matrix);
+      const noAntes = p.clone().applyMatrix4(matrizes.get(M.tSombraAntes.value[0]!)!);
+      expect(noNovo.applyMatrix4(M.uSombraAntes.value[0]).distanceTo(noAntes)).toBeLessThan(1e-5);
+      // Quem lê a câmera da sombra depois do passe a acha na pose do mapa novo.
+      const c = m.sol.shadow.camera;
+      for (const v of [c.matrixWorldInverse, c.matrixWorld.clone().invert()]) {
+        const noClip = p.clone().applyMatrix4(v).applyMatrix4(c.projectionMatrix).multiplyScalar(0.5).addScalar(0.5);
+        expect(noClip.distanceTo(p.clone().applyMatrix4(m.sol.shadow.matrix))).toBeLessThan(1e-5);
+      }
+    }
+  });
+
+  it('o lobo anda nos dois mapas enquanto o de antes pesa, e só no novo depois', () => {
+    const { m, quadro } = montar();
+    // Longe do eixo e num mapa fino, as duas poses põem o lobo em texels bem diferentes.
+    m.sol.shadow.mapSize.set(4096, 4096);
+    m.lobo.position.x = 5;
+    const poses = new Map<THREE.WebGLRenderTarget, THREE.Matrix4>();
+    const andar = (giro: number): ReturnType<typeof quadro> => {
+      const q = quadro(giro);
+      poses.set(q.mapa as THREE.WebGLRenderTarget, m.sol.shadow.matrix.clone());
+      return q;
+    };
+    for (let i = 0; i < 40; i++) andar(GIRO);
+    let comDois = 0, separados = 0;
+    for (let i = 0; i < 24; i++) {
+      m.lobo.position.x -= 0.05;
+      const q = andar(i < 12 ? GIRO : 0), so = q.passes.filter((p) => p.desenhados.length === 1 && p.desenhados[0] === m.lobo.children[0]);
+      expect(so.length).toBe(q.peso > 0 ? 2 : 1);
+      expect(new Set(so.map((p) => p.alvo)).size).toBe(so.length);
+      const lugares = so.map((p) => {
+        const [x, y, w, h] = p.tesoura!, c = m.lobo.position.clone().applyMatrix4(poses.get(p.alvo)!).multiplyScalar(4096);
+        // No mapa em que entrou, na pose dele.
+        expect(Math.hypot(x + w / 2 - c.x, y + h / 2 - c.y)).toBeLessThan(1.5);
+        return c;
+      });
+      if (q.peso === 0) continue;
+      comDois++;
+      if (lugares[0].distanceTo(lugares[1]) > 4) separados++;
+    }
+    expect(comDois).toBeGreaterThan(8);
+    expect(separados).toBeGreaterThan(4);
+  });
+
+  it('a conferência da cena, que custa quase um mapa, roda uma vez por intervalo e longe do quadro que desenha', () => {
+    const conta = vi.spyOn(Assinatura.prototype, 'terminar');
+    const { quadro } = montar();
+    const medir = (n: number, giro: number): { mapas: number; fora: number } => {
+      let mapas = 0, fora = 0;
+      for (let i = 0; i < n; i++) {
+        conta.mockClear();
+        if (quadro(giro).ultimo === 'redesenho') mapas++;
+        else fora += conta.mock.calls.length;
+      }
+      return { mapas, fora };
+    };
+    for (let i = 0; i < 40; i++) quadro();
+    expect(medir(80, 0)).toEqual({ mapas: 0, fora: 10 });
+    for (let i = 0; i < 40; i++) quadro(GIRO);
+    // O sol já pede cada mapa: só um intervalo em quatro confere.
+    expect(medir(160, GIRO)).toEqual({ mapas: 20, fora: 5 });
+  });
+
+  it('andando com o sol parado, o mapa nasce antes de a vista chegar à borda; o de antes só cai se faltar mais que a tolerância', () => {
+    // Em 8 quadros a vista anda 1,6 ou 2,7 u; a arrancada de 2,6 u ainda cabe no mapa novo, e só no de antes do passo curto.
+    for (const [passo, cai] of [[0.2, false], [0.33, true]] as const) {
+      const { m, foco, quadro } = montar();
+      definirChaoDaSombra(() => ({ caixas: [-90, -90, 90, 90, 0, 0] }));
+      m.chao.scale.set(3, 1, 3);
+      const andar = (u: number = passo): ReturnType<typeof quadro> => {
+        m.lobo.position.x = foco.x += u;
+        m.camera.position.x += u;
+        m.camera.updateMatrixWorld();
+        return quadro();
+      };
+      for (let i = 0; i < 30; i++) quadro();
+      const vistos = Array.from({ length: 60 }, () => andar()), novos = vistos.filter((q) => q.ultimo === 'redesenho');
+      expect(novos.length, String(passo)).toBeGreaterThan(5);
+      expect(novos.every((q) => q.motivo === 'contorno' && !q.seco), String(passo)).toBe(true);
+      for (let i = 0; i < 20 && andar().peso !== 1; i++);
+      const q = andar(2.6);
+      expect([q.ultimo, q.peso > 0], String(passo)).toEqual(['remendo', !cai]);
+    }
+    // Depressa, o mapa que entrou de uma vez não espera o relógio: o seguinte entra misturado.
+    const { m, foco, quadro } = montar();
+    definirChaoDaSombra(() => ({ caixas: [-90, -90, 90, 90, 0, 0] }));
+    m.chao.scale.set(3, 1, 3);
+    for (let i = 0; i < 30; i++) quadro();
+    let misturados = 0;
+    for (let i = 0; i < 60; i++) {
+      m.lobo.position.x = foco.x += 0.4;
+      m.camera.position.x += 0.4;
+      m.camera.updateMatrixWorld();
+      const q = quadro();
+      if (q.ultimo === 'redesenho' && !q.seco) misturados++;
+    }
+    expect(misturados).toBeGreaterThan(2);
+  });
+
+  it.each([
+    ['a noite sem lua', (m: ReturnType<typeof mundo>) => { m.sol.intensity = 0; }],
+    ['o relógio acelerado', () => definirSombraSempreRefeita(() => true)],
+    ['a chave desligada', () => umMapaSo()],
+    ['o erro no passe', (_m: unknown, f: ReturnType<typeof rendererFalso>) => { f.gl.blitFramebuffer.mockImplementation(() => { throw new Error('provocado'); }); }],
+  ] as [string, (m: ReturnType<typeof mundo>, f: ReturnType<typeof rendererFalso>) => void][])('%s tira o mapa de antes dos materiais', (_, provocar) => {
+    onTestFinished(() => definirSombraSempreRefeita(null));
+    const { f, m, quadro } = montar();
+    for (let i = 0; i < 40; i++) quadro(GIRO);
+    for (let i = 0; i < 10 && quadro(GIRO).peso < 0.5; i++);
+    expect(M.uPesoAntes.value[0]).toBeGreaterThan(0.4);
+    provocar(m, f);
+    try {
+      quadro(GIRO);
+    } catch (e) {
+      expect((e as Error).message).toBe('provocado');
+    }
+    expect(M.uPesoAntes.value[0]).toBe(0);
+  });
+
+  it('com tudo parado nenhum mapa nasce e o de antes não se lê', () => {
+    const { quadro } = montar();
+    for (let i = 0; i < 30; i++) quadro();
+    for (let i = 0; i < 60; i++) expect(quadro()).toMatchObject({ ultimo: 'remendo', peso: 0 });
+  });
+
+  it('quem muda na cena espera o relógio e entra misturado, avisado ou não; o que troca o mapa inteiro entra na hora', () => {
+    const { m, quadro } = montar();
+    for (let i = 0; i < 30; i++) quadro();
+    const ateONovo = (): { n: number; q: ReturnType<typeof quadro> } => {
+      for (let n = 1; n <= 20; n++) {
+        const q = quadro();
+        if (q.ultimo === 'redesenho') return { n, q };
+      }
+      throw new Error('nenhum mapa novo');
+    };
+    invalidarSombra('chunks', m.arvore);
+    let r = ateONovo();
+    expect(r.q).toMatchObject({ motivo: 'produtor', seco: false, peso: 1 });
+    expect(r.n).toBeLessThanOrEqual(8);
+    // Ninguém avisa: a conferência do meio do caminho vê. No pior caso ela acabou de passar.
+    for (let i = 0; i < 30; i++) quadro();
+    m.arvore.position.x += 0.5;
+    r = ateONovo();
+    expect(r.q).toMatchObject({ motivo: 'cena', seco: false, peso: 1 });
+    expect(r.n).toBeLessThanOrEqual(16);
+    expect(r.q.passes[0].desenhados).toContain(m.arvore);
+    // A pedra longe não pede nada.
+    for (let i = 0; i < 30; i++) quadro();
+    invalidarSombra('chunks', m.longe);
+    for (let i = 0; i < 20; i++) expect(quadro().ultimo).toBe('remendo');
+    invalidarSombra('botao');
+    expect(quadro()).toMatchObject({ ultimo: 'redesenho', motivo: 'botao', seco: true, peso: 0 });
+  });
+
+  it('o sol que salta (hora pulada, troca de luminar) entra na hora, sem misturar duas luzes', () => {
+    const { quadro } = montar();
+    for (let i = 0; i < 42; i++) quadro(GIRO);
+    expect(quadro(0.2)).toMatchObject({ ultimo: 'redesenho', motivo: 'salto', seco: true, peso: 0 });
+  });
+
+  it('a vista que sai do mapa novo o redesenha na hora; girando devagar, só pelo relógio', () => {
+    const { m, quadro } = montar();
+    const girar = (g: number): void => {
+      m.camera.position.applyAxisAngle(new THREE.Vector3(0, 1, 0), g);
+      m.camera.lookAt(0, 0, 0);
+      m.camera.updateMatrixWorld();
+    };
+    for (let i = 0; i < 40; i++) quadro(GIRO);
+    for (let i = 0; i < 60; i++) {
+      girar(0.004);
+      expect(quadro(GIRO).seco).toBe(false);
+    }
+    girar(0.8);
+    expect(quadro(GIRO)).toMatchObject({ ultimo: 'redesenho', seco: true, peso: 0 });
+  });
+
+  it('a vista que nem cabe no mapa (montanha) segue o relógio: refazê-lo não a faria caber', () => {
+    // Maior que o mapa nos lados; e um chão que afunda abaixo do longe da câmera da luz.
+    for (const [caso, motivo] of [['lados', 'borda'], ['fundo', 'profundidade']]) {
+      const { m, quadro } = montar();
+      Object.assign(m.camera, { left: -60, right: 60, top: 60, bottom: -60, far: 400 });
+      m.camera.updateProjectionMatrix();
+      m.chao.scale.set(3, 1, 3);
+      if (caso === 'fundo') {
+        m.sol.shadow.camera.far = 75;
+        m.sol.shadow.camera.updateProjectionMatrix();
+      }
+      definirChaoDaSombra(() => ({ caixas: [-90, -90, 90, 90, 0, 0] }));
+      // De tão longe a sombra tem de andar mais para dar 1 px.
+      const giro = 0.007;
+      for (let i = 0; i < 40; i++) quadro(giro);
+      const vistos = Array.from({ length: 48 }, () => quadro(giro));
+      expect(vistos.filter((q) => q.ultimo === 'redesenho').length, motivo).toBe(6);
+      expect(vistos.some((q) => q.seco), motivo).toBe(false);
+      // Com tudo parado, nenhum.
+      for (let i = 0; i < 30; i++) quadro();
+      expect(Array.from({ length: 96 }, () => quadro()).filter((q) => q.ultimo === 'redesenho').length, motivo).toBe(0);
+      // O que muda na cena continua entrando.
+      m.arvore.position.x += 0.5;
+      expect(Array.from({ length: 16 }, () => quadro()).filter((q) => q.ultimo === 'redesenho').map((q) => [q.motivo, q.seco]), motivo).toEqual([['cena', false]]);
+      // E ela segue conferida pelo contorno: a vista que pula para o lado redesenha na hora.
+      m.camera.position.x += 12;
+      m.camera.updateMatrixWorld();
+      expect(quadro(GIRO), motivo).toMatchObject({ ultimo: 'redesenho', seco: true });
+    }
+  });
+
+  it('o par nasce com o mapa, sem cor, e morre com ele, por qualquer dos dois', () => {
+    const { f } = montar();
+    for (const qual of [0, 1]) {
+      const a = novoMapaDaSombra(64, 32, 'x', false), b = parDoMapa(f.r, a);
+      expect([b.width, b.height, parDoMapa(f.r, b) === a, parDoMapa(f.r, a) === b]).toEqual([64, 32, true, true]);
+      const mortos: string[] = [];
+      a.addEventListener('dispose', () => mortos.push('a'));
+      b.addEventListener('dispose', () => mortos.push('b'));
+      // A memória está na profundidade; quem solta um solta a dele, e o par vai junto.
+      [b, a][qual].depthTexture!.addEventListener('dispose', () => mortos.push('profundidade do outro'));
+      expect(f.gl.deleteTexture).toHaveBeenCalledWith(b.texture);
+      [a, b][qual].dispose();
+      expect([...mortos].sort()).toEqual(['a', 'b', 'profundidade do outro']);
+      expect(parDoMapa(f.r, a)).not.toBe(b);
+    }
+  });
+
+  it('o mapa que morre não fica nos materiais: o giro do aparelho não deixa textura órfã', () => {
+    const { m, quadro } = montar();
+    for (let i = 0; i < 40; i++) quadro(GIRO);
+    for (let i = 0; i < 10 && quadro(GIRO).peso < 0.5; i++);
+    const novo = m.sol.shadow.map!, deAntes = M.tSombraAntes.value[0];
+    expect(deAntes).not.toBeNull();
+    expect(deAntes).not.toBe(novo.depthTexture);
+    novo.depthTexture!.dispose();
+    novo.dispose();
+    m.sol.shadow.map = null;
+    expect([M.tSombraAntes.value[0], M.uPesoAntes.value[0]]).toEqual([null, 0]);
+    expect(quadro(GIRO)).toMatchObject({ ultimo: 'redesenho', seco: true, peso: 0 });
+  });
+
+  it('todo material do three que lê a sombra do sol divide os uniforms do segundo mapa, com o clone dele no meio', () => {
+    for (const id of ['basic', 'lambert', 'phong', 'standard', 'toon', 'shadow'] as const) {
+      const fonte = THREE.ShaderLib[id].uniforms;
+      if (!('directionalShadowMatrix' in fonte)) continue;
+      const u = THREE.UniformsUtils.clone(fonte) as typeof M;
+      for (const k of Object.keys(M) as (keyof typeof M)[]) expect(u[k].value, `${id} ${k}`).toBe(M[k].value);
+    }
+    expect('tSombraAntes' in THREE.ShaderLib.lambert.uniforms).toBe(true);
+  });
+
+  it('as leituras são as de antes, repartidas: 5 no disco, cada ponto dele uma vez, ou 1', () => {
+    expect(LE_OS_DOIS_MAPAS).toBe(true);
+    const cinco = THREE.ShaderChunk.shadowmap_pars_fragment;
+    // Limite fixo e saída no `break`: com voltas variáveis o D3D não compila.
+    const lacos = [...cinco.matchAll(/for \( int j = ([^)]+) \) \{\s*if \( ([^)]+) \) break;\s*shadow \+= texture\( (\w+)/g)].map((x) => x.slice(1, 4));
+    expect(lacos).toEqual([['0; j < 5; j ++', 'j >= doAntes', 'tSombraAntes'], ['4; j >= 0; j --', 'j < doAntes', 'shadowMap']]);
+    for (const linha of ['int doAntes = int( 5.0 * uPesoAntes[ 0 ] + interleavedGradientNoise(', 'shadow = 0.0;', 'shadow *= 0.2;']) expect(cinco).toContain(linha);
+    expect(new Set([0, 1, 2, 3, 4].map((j) => (j * 3) % 5)).size).toBe(5);
+    expect(SOMBRA_UMA_AMOSTRA.split('shadow = texture(').length - 1).toBe(2);
+    expect(SOMBRA_UMA_AMOSTRA).not.toContain('vogelDiskSample( ( j');
   });
 });

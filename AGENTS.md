@@ -15,7 +15,7 @@ O que vale sempre. O como está no [protocolo](docs/PROTOCOLO-AGENTES.md); o que
 Cada uma só muda com o operador (regra do operador).
 
 - **Tudo é procedural:** o mapa nasce por chunks conforme o jogador explora; item de mundo é regra que se repete com variação, e o teste prova a regra em várias sementes, não numa coordenada.
-- **Qualidade:** otimizar busca a mesma qualidade visual, não o mesmo pixel. Não reduzir a densidade da grama. O mapa de sombra fica no 4096 (3072 e 2048 recusados); a sombra a cada 2 quadros parado foi retirada.
+- **Qualidade:** otimizar busca a mesma qualidade visual, não o mesmo pixel. Não reduzir a densidade da grama. O mapa de sombra fica no 4096 (3072 e 2048 recusados); ele se refaz ~7,5 vezes por segundo, misturando dois mapas (de uma vez, só se a vista sai dele ou a luz salta).
 - **Desempenho:** resolução travada em 720p no lado curto, em todo aparelho (não baixa nem no S20 FE); pré-passe da grama é padrão. A meta de ~250 mil triângulos e menos de 150 chamadas por quadro é do modo Artístico; o Natural não tem teto de triângulos.
 - **Exceção dos 720p, só a água:** desenhada em 1/3 ou 1/4, pela opção em ⚙, com a borda no pixel cheio.
 - **Quadros por segundo, estáveis:** S24 Ultra, 60 no Natural e 60 com folga no Artístico; S20 FE, 30 no Natural e 60 no Artístico. O S24 não perde imagem por causa do S20 FE.
@@ -87,4 +87,4 @@ Não há histórico, diário, relatório nem fila de resíduos: o git guarda. Bu
 
 #### Estudos abertos
 
-- [Biomas que faltam](docs/estudos/liberdade-biomas/README.md) (≤220), [desempenho no navegador](docs/estudos/desempenho-navegador/README.md) (≤200), [S20 FE a 30 quadros](docs/estudos/s20fe-30/README.md) (≤200), [medição confiável](docs/estudos/medicao-confiavel/README.md) (≤80), [sombra mais barata](docs/estudos/sombra-barata/README.md) (≤160).
+- [Biomas que faltam](docs/estudos/liberdade-biomas/README.md) (≤220), [desempenho no navegador](docs/estudos/desempenho-navegador/README.md) (≤200), [S20 FE a 30 quadros](docs/estudos/s20fe-30/README.md) (≤200), [medição confiável](docs/estudos/medicao-confiavel/README.md) (≤80).

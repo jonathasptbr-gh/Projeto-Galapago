@@ -15,6 +15,7 @@ function rendererFalso() {
   const passes: string[] = [];
   const r = {
     domElement, getContext: () => ({}), getRenderTarget: () => null, setRenderTarget: () => undefined,
+    getActiveCubeFace: () => 0, getActiveMipmapLevel: () => 0, clear: () => undefined,
     initRenderTarget: () => undefined, properties: { get: () => ({}) },
   } as Record<string, unknown>;
   const nascer = (nome: string): void => {

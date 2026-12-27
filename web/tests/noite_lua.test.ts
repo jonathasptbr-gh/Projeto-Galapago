@@ -22,6 +22,7 @@ import { NOITES_DE_LUA, Tempo } from '../src/sim/tempo';
 import type { World } from '../src/world';
 import particulasJson from '../../dados/particulas.json';
 import { Glsl, trecho } from './apoio/glsl';
+import { GLSL_UNIFORMS_MISTURA } from '../src/sombra_mistura';
 import { compilar } from './apoio/shader';
 
 /** LC7 — a claridade da noite vem da lua, com piso das estrelas; o dia não muda. */
@@ -142,10 +143,13 @@ describe('os botões das três luas', () => {
 
 describe('quem fica fora da sombra', () => {
   /** `luminarEm` e `luzDoElemento` do jogo; o mapa tem um obstáculo na profundidade 0,5. */
-  const luzEm = (noite: number, forca: number) => {
+  const luzEm = (noite: number, forca: number, peso = 0) => {
     const g = GLSL_LUZ_DOS_ELEMENTOS.replace('uniform highp sampler2DShadow tElSombra;', 'float noMapa(vec3 q) { return q.z <= 0.5 ? 1.0 : 0.0; }')
-      .replace('textureLod(tElSombra, vec3(s.xy, s.z + uElSombra.x), 0.0)', 'noMapa(vec3(s.xy, s.z + uElSombra.x))');
-    const glsl = new Glsl(g).por({ uElNoite: noite, uElSemLua: 0, uElCeu: [0.1, 0.1, 0.2], uElLuminar: [0.3, 0.4, 0.5], uElMatriz: new THREE.Matrix4().toArray(), uElSombra: [-0.01, forca] });
+      .replace('textureLod(tElSombra, vec3(s.xy, s.z + uElSombra.x), 0.0)', 'noMapa(vec3(s.xy, s.z + uElSombra.x))')
+      // A mistura: no mapa de antes, o obstáculo está 0,2 mais longe.
+      .replace(GLSL_UNIFORMS_MISTURA, 'uniform mat4 uAntes;\nuniform float uPeso;\n').replaceAll('uSombraAntes[0]', 'uAntes').replaceAll('uPesoAntes[0]', 'uPeso')
+      .replace('textureLod(tSombraAntes[0], vec3(a.xy, a.z + uElSombra.x), 0.0)', 'noMapa(vec3(a.xy, a.z + uElSombra.x))');
+    const glsl = new Glsl(g).por({ uElNoite: noite, uElSemLua: 0, uElCeu: [0.1, 0.1, 0.2], uElLuminar: [0.3, 0.4, 0.5], uElMatriz: new THREE.Matrix4().toArray(), uElSombra: [-0.01, forca], uAntes: new THREE.Matrix4().makeTranslation(0, 0, -0.2).toArray(), uPeso: peso });
     return { aceso: glsl.funcao<number>('luminarEm'), luz: glsl.funcao<number[]>('luzDoElemento') };
   };
 
@@ -158,6 +162,12 @@ describe('quem fica fora da sombra', () => {
     expect(d.aceso([0.5, 0.5, 0.8])).toBe(1);
     [0.1 + 0.3 * 0.4, 0.1 + 0.4 * 0.4, 0.2 + 0.5 * 0.4].forEach((v, i) => expect(n.luz(0.4)[i]).toBeCloseTo(v, 6));
     for (const aceso of [0, 1]) expect([...d.luz(aceso)]).toEqual([1, 1, 1]);
+  });
+
+  it('na mistura, os dois mapas se somam pelo peso, cada um na sua matriz', () => {
+    // A 0,6 o mapa novo faz sombra, e o de antes (0,2 mais raso ali), não; a 0,8 os dois fazem.
+    for (const [peso, luz] of [[0, 0.4], [0.25, 0.55], [1, 1]]) expect(luzEm(1, 0.6, peso).aceso([0.5, 0.5, 0.6])).toBeCloseTo(luz, 6);
+    expect(luzEm(1, 0.6, 0.5).aceso([0.5, 0.5, 0.8])).toBeCloseTo(0.4, 6);
   });
 
   it('a luz do céu e a do luminar somam a do chão, e a força da sombra é a do luminar', () => {

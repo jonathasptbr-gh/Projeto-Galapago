@@ -135,6 +135,8 @@ describe('depois da vista, no sentido da luz', () => {
     expect([cabe(anda(0.9 * FOLGA)), cabe(anda(1.1 * FOLGA)), cabeNoContorno(c, anda(1.1 * FOLGA), 8)]).toEqual([true, false, false]);
     contornoDosPontos(cantos, 8, ex, ey, LIDO, LIDO, FOLGA, c);
     expect(c.planos).toEqual(so.planos);
+    // Nos lados do polígono a sobra pede e perdoa: os cantos de que ele saiu têm a folga, e só ela.
+    expect([cabeNoContorno(c, cantos, 8, 0.99 * FOLGA), cabeNoContorno(c, cantos, 8, 1.01 * FOLGA)]).toEqual([true, false]);
   });
 
   it('corta logo além da margem do filtro e da folga: no lado por onde a luz sai e abaixo do chão visto, se ele é conhecido', () => {
@@ -151,11 +153,19 @@ describe('depois da vista, no sentido da luz', () => {
     expect([fora(-3, 0, -7.29), fora(-3, 0, -7.31), fora(Number.NaN, 0, -500)]).toEqual([false, true, false]);
   });
 
+  it('com menos de 6 lados, os que faltam não pedem nada: a vista parada na câmera próxima não refaz o mapa sem fim', () => {
+    const quadrado = [-5, 0, -5, 5, 0, -5, 5, 0, 5, -5, 0, 5], c = novoContorno();
+    expect(contornoDosPontos(quadrado, 4, new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 0, 1), 0.1, 0.1, 2.5, c)).toBe(true);
+    expect([cabeNoContorno(c, quadrado, 4, 1.25), cabeNoContorno(c, quadrado, 4, 2.6)]).toEqual([true, false]);
+  });
+
   it('o lado da vista sozinho já pede redesenho à vista que passa da folga dele, e corta a instância além', () => {
     const d = new THREE.Vector3(0.6, -0.8, 0), ex = new THREE.Vector3(0.8, 0.6, 0), ey = new THREE.Vector3(0, 0, 1), c = novoContorno();
     // Sem os lados paralelos à luz: só os da vista decidem.
     fecharDepoisDaVista(c, [new THREE.Plane(new THREE.Vector3(-1, 0, 0), 10)], Number.NaN, d, ex, ey, 0.5, 0.2, 2);
     expect([cabeNoContorno(c, [11.9, 0, 0], 1), cabeNoContorno(c, [12.1, 0, 0], 1)]).toEqual([true, false]);
+    // Sobra negativa perdoa; a positiva não conta neste lado, que a vista encosta sempre.
+    expect([cabeNoContorno(c, [12.9, 0, 0], 1, -1), cabeNoContorno(c, [13.1, 0, 0], 1, -1), cabeNoContorno(c, [11.9, 0, 0], 1, 1)]).toEqual([true, false, true]);
     const m = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 32, 32), new THREE.MeshBasicMaterial(), 40);
     m.geometry.computeBoundingSphere();
     for (let i = 0; i < 40; i++) m.setMatrixAt(i, new THREE.Matrix4().makeTranslation(i, 0, 0));

@@ -2,13 +2,14 @@
  * A LUZ DA NOITE EM QUEM FICA FORA DA SOMBRA — bicho pequeno, inseto, buraco,
  * flor e caçador não recebem a sombra do luminar (`receiveShadow` falso), e
  * alguns nem luz recebem. De dia não se nota; de noite acendiam sobre o chão
- * escuro. Aqui cada vértice lê o mapa da sombra uma vez (o `sampler2DShadow` já
+ * escuro. Aqui cada vértice lê o mapa da sombra uma vez, ou duas na mistura (o `sampler2DShadow` já
  * compara 2×2 texels) e tira a luz do luminar. Nenhuma chamada nem passe a mais.
  *
  * De dia nada muda: o desvio sai antes da leitura, e a luz vale 1.
  */
 import * as THREE from 'three';
 import { encadearRemendo } from './remendo';
+import { GLSL_UNIFORMS_MISTURA, MISTURA_DA_SOMBRA } from './sombra_mistura';
 
 let sombra: THREE.DirectionalLightShadow | null = null;
 const parSombra = new THREE.Vector2(), SEM_MATRIZ = new THREE.Matrix4();
@@ -26,6 +27,7 @@ export const LUZ_DOS_ELEMENTOS = {
   uElMatriz: { get value(): THREE.Matrix4 { return sombra?.matrix ?? SEM_MATRIZ; } },
   /** (viés, força da sombra: a da troca de luminar e a da nuvem já vêm nela; 0 sem mapa). */
   uElSombra: { get value(): THREE.Vector2 { return parSombra.set(sombra?.bias ?? 0, sombra?.map?.depthTexture ? sombra.intensity : 0); } },
+  ...MISTURA_DA_SOMBRA,
 };
 
 /** Por quadro, do `Ceu`. */
@@ -55,12 +57,17 @@ const GLSL_COR_SEM_LUA = `diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diff
 export const GLSL_LUZ_DOS_ELEMENTOS = `${GLSL_LUZ_DO_ELEMENTO}uniform highp sampler2DShadow tElSombra;
 uniform mat4 uElMatriz;
 uniform vec2 uElSombra;
-float luminarEm(vec3 q) {
+${GLSL_UNIFORMS_MISTURA}float luminarEm(vec3 q) {
   float forca = uElNoite * uElSombra.y;
   if (forca <= 0.0) return 1.0;
   vec3 s = (uElMatriz * vec4(q, 1.0)).xyz;
   if (s != clamp(s, vec3(0.0), vec3(1.0))) return 1.0; // Fora do mapa.
-  return mix(1.0, textureLod(tElSombra, vec3(s.xy, s.z + uElSombra.x), 0.0), forca);
+  float luz = textureLod(tElSombra, vec3(s.xy, s.z + uElSombra.x), 0.0);
+  if (uPesoAntes[0] > 0.0) {
+    vec3 a = (uSombraAntes[0] * vec4(s, 1.0)).xyz;
+    luz = mix(luz, textureLod(tSombraAntes[0], vec3(a.xy, a.z + uElSombra.x), 0.0), uPesoAntes[0]);
+  }
+  return mix(1.0, luz, forca);
 }
 `;
 

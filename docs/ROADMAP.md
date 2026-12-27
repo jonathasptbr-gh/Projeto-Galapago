@@ -7,7 +7,7 @@ Lista única do que fazer, só com o vivo; é a tela do operador. O método est�
 - **Prioridade (operador, 24/12):** **só desempenho**, com exclusividade: a fila OT. Os biomas e a ambientação já satisfazem: ali, só ajuste pontual. O topo da lista, com os números: [o que pesa hoje](estudos/desempenho-navegador/README.md#o-que-pesa-hoje).
 - **Meta atual:** a de folga, 90 e 75 de FPS potencial **em economia de energia** (os 60 em todo lugar, cumpridos). **Objetivo final:** 60 reais o tempo todo, sem travada, e uns 100 de potencial em todos os lugares.
 - **S24 com a água em 1/3 (DS47), fora do carregador:** 60 reais nos 13 lugares, 2 quadros perdidos. **Corrida:** 6 engasgos de 33 ms (eram 2), 1 com coleta. Fica em 1/3 (operador).
-- **S24 em economia de energia, quente e sem limite:** abaixo de 75, a sombra (58), grama e copas (65) e tudo junto (69); de 74 a 87, montanha, noite, lago e incêndio ([números](estudos/medicao-confiavel/README.md#em-economia-de-energia)). A sombra é de CPU. **Falta** o operador rodar o TESTE GERAL e o TESTE DE LIMITES novos.
+- **S24 em economia de energia, quente e sem limite:** em 27/12, sombra 63, grama e copas 74, montanha 76, lago 83, tudo junto 84, noite 87, incêndio 98. 60 nos 13 lugares do TESTE GERAL, 12 engasgos de 33 ms na corrida. **Falta** o TESTE DE LIMITES com a sombra de dois mapas.
 - **S20 FE (operador, 27/12): não é objetivo ativo**, só teste eventual.
 - **Depois do desempenho:** nascentes da montanha (R47, por imagens, em etapas), escalada (ES1), B99 com LC5b, R46 e FC1. **E então, nesta ordem (operador):** barrancos com volume (RT8b), LC6, LC9 e LC12, LC17, LC13 a LC16, AC11b e AC9b.
 - **Varredura de prova**, uma vez, por volta de 2027-01-22, até US$ 50: as áreas que mais mudaram, revisadas por inteiro, com quem tente derrubar cada achado. Limpo: bem menos que 3 achados por mil linhas e nenhum tipo que o gate barra. Erro repetido: trocar a regra que falhou, não somar outra.
@@ -18,7 +18,6 @@ Lista única do que fazer, só com o vivo; é a tela do operador. O método est�
 1. **Cortes sem mudar a imagem: liberados todos** (operador, 24/12), sem perguntar um a um, com antes e depois que o prove. Segue com ele o que muda a imagem.
 2. **Bocas do relevo no Worker:** mandar as bocas junto com os pesos, como as bacias. Pico de 57 ms a frio ao entrar na água em célula nova, 1 quadro em 161 s. Em espera.
 3. **Núcleo e narrativa:** onde a premissa nova bate com decisões antigas, sem pressa (só trava o músculo): em que fase entra o elemento, velhice como clímax e corpo robô no final ([núcleo](conceito/nucleo.md#perguntas-abertas), [narrativa](conceito/narrativa.md#perguntas-abertas)).
-4. **Sombra mais barata:** refazê-la ~7,5 vezes por segundo, passando de um mapa ao outro aos poucos. Reabre "sem pular quadro"; o 4096 fica ([decisões](estudos/sombra-barata/README.md#decisões)).
 
 ## Bugs
 
@@ -109,7 +108,7 @@ A ordem sai do E6; a lista é o estoque por sistema, não uma sequência. Cada g
 |---|------|---------------|
 | 5b | **Revisão visual da neve** | levantar com capturas (chão, copas, flora, água, criatura, céu, partículas, transições, a faixa nova da janela que nasce sem neve) e corrigir; a chuva é a referência |
 | 21 | **Calibragem visual** | passada única sobre luz, paleta, neblina, partículas, UI, feedback e som (caçador, interface e música, que faltam); com o R3 e o que sobrar dos RT |
-| 22 | **Otimização final** | o que sobrar do acabamento, com a fauna e a criatura na conta: 60 fps no celular alvo; propostas DS2 a DS4, DS6, DS7 e DS14 do Estacionamento |
+| 22 | **Otimização final** | o que sobrar do acabamento, com a fauna e a criatura na conta: 60 fps no celular alvo; propostas DS3, DS4, DS6, DS7 e DS14 do Estacionamento |
 
 ## Estacionamento
 

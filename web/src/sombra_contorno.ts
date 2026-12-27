@@ -175,13 +175,15 @@ export function fecharDepoisDaVista(
 }
 const _cima = new THREE.Vector3(0, 1, 0);
 
-/** Os `n` pontos, cada um com a margem do filtro, ficam dentro do contorno? */
-export function cabeNoContorno(c: Contorno, verts: ArrayLike<number>, n: number): boolean {
+/** Os `n` pontos, cada um com a margem do filtro e mais `sobra` (u), ficam dentro do contorno? `sobra` negativa perdoa. */
+export function cabeNoContorno(c: Contorno, verts: ArrayLike<number>, n: number, sobra = 0): boolean {
   const p = c.planos;
   for (let i = 0; i < PLANOS; i++) {
     const o = i * 4;
+    // Lado que o polígono não tem: nada fica fora dele, nem com sobra.
+    if (p[o] === 0 && p[o + 1] === 0 && p[o + 2] === 0) continue;
     for (let k = 0; k < n; k++) {
-      if (!(p[o] * verts[k * 3] + p[o + 1] * verts[k * 3 + 1] + p[o + 2] * verts[k * 3 + 2] + p[o + 3] >= c.margens[i])) return false;
+      if (!(p[o] * verts[k * 3] + p[o + 1] * verts[k * 3 + 1] + p[o + 2] * verts[k * 3 + 2] + p[o + 3] >= c.margens[i] + (i < LADOS ? sobra : Math.min(0, sobra)))) return false;
     }
   }
   return true;
