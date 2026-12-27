@@ -104,6 +104,8 @@ const comparar = () => {
   const foto = (id) => {
     g.aguaMenor.escolha = PARTES[id] ?? 0;
     const volta = id === 'agua' && etapas.find((e) => e.id === id).aplicar(), px = new Uint8Array(w * h * 4);
+    // A mistura dos dois mapas de sombra segue o relógio: a foto a refaz.
+    g.invalidarSombra('e2e');
     t.desenharParado();
     gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px);
     const alvo = g.alvoDaAgua();

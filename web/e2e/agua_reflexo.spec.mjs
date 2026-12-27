@@ -18,6 +18,8 @@ const espelhoNoLago = () => {
   const w = g.drawingBufferWidth, h = g.drawingBufferHeight;
   const refaz = (sim) => { const n = sim ? 1 : Infinity; E.cada = { girando: n, andando: n, parado: n }; };
   const foto = () => {
+    // A mistura dos dois mapas de sombra segue o relógio, e os feitos sem desenho estão vazios: a foto a refaz.
+    G.invalidarSombra('e2e');
     G.testeGpu.desenharParado();
     const px = new Uint8Array(w * h * 4);
     g.readPixels(0, 0, w, h, g.RGBA, g.UNSIGNED_BYTE, px);
@@ -81,6 +83,7 @@ const reflexoDoAnimal = () => {
   G.world.wolf.root.parent.traverse((o) => { if (o.name === 'pocas_relevo') lamina = o; });
   const w = g.drawingBufferWidth, h = g.drawingBufferHeight;
   const foto = () => {
+    G.invalidarSombra('e2e');
     G.testeGpu.desenharParado();
     const px = new Uint8Array(w * h * 4);
     g.readPixels(0, 0, w, h, g.RGBA, g.UNSIGNED_BYTE, px);
