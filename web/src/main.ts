@@ -2398,9 +2398,10 @@ function moverPara(pontos: Vec2[]): string {
   return corpo.comandar({ acao: 'mover', alvo: pontos[pontos.length - 1], pontos } as ComandoCorpo, mundo, alvos);
 }
 
-/** Põe ela no ponto de mundo (m), sem rota (os botões de TELEPORTE). */
+/** Põe ela no ponto de mundo (m), sem rota (os botões de TELEPORTE). O dedo que desenhava não a manda de volta: o traço dele acabou. */
 function porNoPonto(x: number, z: number): void {
   if (!corpo) return;
+  if (gestos) anularGesto(gestos.cancelarTudo(nowMs()));
   corpo.porEm(simDeMundo(x, z));
 }
 

@@ -217,7 +217,9 @@ export class Gestos {
     // O segundo toque desceu dentro da janela: o primeiro espera ele se decidir.
     const espera = this.segundoToque && this.caminho !== -1 && !this.desenhoFlag && !this.segurandoAgora
       && tMs - this.t0 <= this.lim.toque_max_ms;
-    if (this.pendenteT >= 0 && !espera && tMs - this.pendenteT > this.lim.toque_duplo_janela_ms) {
+    // O dedo de agora desceu longe: não há duplo a esperar, e a soltura dele poria outro toque no lugar deste.
+    const semDuplo = this.caminho !== -1 && !this.segundoToque;
+    if (this.pendenteT >= 0 && (semDuplo || !espera && tMs - this.pendenteT > this.lim.toque_duplo_janela_ms)) {
       if (this.pendenteEv) out.push(this.pendenteEv);
       this.pendenteT = -1;
     }
