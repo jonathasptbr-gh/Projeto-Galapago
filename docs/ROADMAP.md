@@ -4,7 +4,7 @@ Lista única do que fazer, só com o vivo; é a tela do operador. O método est�
 
 ## Agora
 
-- **Prioridade (operador, 24/12):** **só desempenho**, com exclusividade: a fila OT. Os biomas e a ambientação já satisfazem: ali, só ajuste pontual. **Sombra:** 32% de um desenho que a refaz no outono, 22% no alto; as copas, 8% no outono.
+- **Prioridade (operador, 24/12):** **só desempenho**, com exclusividade: a fila OT. Os biomas e a ambientação já satisfazem: ali, só ajuste pontual. O topo da lista, com os números: [o que pesa hoje](estudos/desempenho-navegador/README.md#o-que-pesa-hoje).
 - **Meta atual:** a de folga, 90 e 75 de FPS potencial (os 60 em todo lugar, cumpridos). **Objetivo final:** 60 reais o tempo todo, sem travada, e uns 100 de potencial em todos os lugares.
 - **S24 com a água em 1/3 (DS47), fora do carregador** (MAPA): 60 reais nos 13 lugares, 2 quadros perdidos. **Corrida:** 6 engasgos de 33 ms (eram 2), 1 com coleta. Fica em 1/3 (operador).
 - **Possível:** outono 76 (60 na chegada, com a GPU a meio relógio), alto 79, mata 79, vagalumes 83, pedras 85, ravina 85, lago 85, incêndio 86, encosta 86, neve 87, margem 92, urze 93, campo 103. A água poupou 1,4 a 2 ms no lago e nos vagalumes; a mata, sem ela, variou 1,1.

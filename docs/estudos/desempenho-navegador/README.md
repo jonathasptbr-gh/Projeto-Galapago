@@ -18,6 +18,25 @@ O que os criadores do Chrome, do V8, do three e da GPU recomendam, cruzado com o
 4. O three tinha um laço caro que o jogo aciona a cada troca; o [remendo](../../guias/render.md#trabalho-que-o-quadro-não-faz) dele está no jogo.
 5. O Chrome do Android segura a página em 60 quadros numa tela de 120: 100 é folga, não quadro na tela, enquanto o desenho morar na thread principal.
 
+## O que pesa hoje
+
+*Aparelho:* S24 Ultra com a água em 1/3, fora do carregador (TESTE DE GPU do MAPA); S20 FE com a água cheia, e o [estudo dele](../s20fe-30/README.md). A porcentagem é do desenho com a sombra refeita.
+
+| o que pesa | S24 Ultra | S20 FE |
+|---|---|---|
+| sombra do que projeta (`sombra-objetos`) | outono 26% (12 ms), alto 24% (10), pedras 23% (11) | 0,5 a 12 ms |
+| espelho das plantas (`agua-espelho`) | lago 14% (3,4 ms), pedras 14% (6), vagalumes 12% (2,8) | 5,5 a 7,4 ms |
+| beira: moita e junco; plantas baixas | margem 16% (4,4 ms); encosta 13% (5,1), outono 8% (3,5) | sem medida boa |
+| copas | margem 8% (2,3 ms); mata 30%, com a água cheia | mata 31% (11,6 ms) |
+| chão | não medido | vagalumes 16% (10,2 ms) |
+| passe final | margem 12% (3,6 ms), outono 5% (2,5) | 2,1 ms |
+| processador, no quadro | 10 a 12,5 ms; é o limite na margem e no campo | 10 a 24 ms |
+
+- **Cuidado:** nas pedras a GPU estava a meio relógio, e os ms saem maiores. A sombra só se refaz em 25 a 50% dos quadros do MAPA (100% na neve). Uma rodada só; entre rodadas, 1 ms é ruído.
+- **Água:** de cheia a 1/3, poupou 1,4 a 2 ms no lago e nos vagalumes do S24. Os pontos em que ela roda no lago caem de 430 para 60 mil, e abaixo disso sobra pouco: 1/4 daria mais 1 ou 2 ms no S20 FE. *Conta.*
+- **Ordem sugerida, com a mesma imagem, à espera do sim do operador:** espelho das plantas (DS7); sombra com o sol baixo (DS2), medida antes, porque o MAPA quase não passa por esse horário; pré-passe nas moitas e nas plantas baixas (cortes 3 e 6 do S20 FE).
+- **Sem corte à vista:** as copas, porque tirar a conta do furo rendeu 2 ms, e o chão.
+
 ## O que aprendemos
 
 ### Memória
