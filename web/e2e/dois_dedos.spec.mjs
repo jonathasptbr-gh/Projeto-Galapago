@@ -137,8 +137,9 @@ test('segurar com rota, arrastar e soltar: ela segue correndo; segurar de novo e
 
 test('com o dedo da câmera na tela, o outro desenha de novo; parado no fim do traço, ela chega e para', async ({ page }) => {
   const corpo = () => page.evaluate(() => {
-    const c = window.__GALAPAGO__.corpo;
-    return { emRota: c.emRota(), feito: c.tracoFeito(), anda: c.emDeslocamento(), x: c.pos.x, y: c.pos.y };
+    // No mundo: a janela do mapa pode trocar no meio, e a posição nela salta sem a criatura andar.
+    const { corpo: c, janela: { origem } } = window.__GALAPAGO__;
+    return { emRota: c.emRota(), feito: c.tracoFeito(), anda: c.emDeslocamento(), x: c.pos.x + origem[0] * 32, y: c.pos.y + origem[1] * 32 };
   });
   // desenha com o 1, gira com o 2, o 1 sai e um dedo novo desenha
   await toque('touchStart', [[120, 560, 1]]);

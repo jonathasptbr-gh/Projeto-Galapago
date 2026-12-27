@@ -39,6 +39,8 @@ test('ÁGUA: trocar a opção, girar a tela, andar e perder o contexto não deix
   const { erros, noBoot } = await abrir(page, 'lago');
   // O rio e lago, a poça e a profundidade: prontos com a tela de carregamento ainda na frente.
   expect(noBoot).toBe(3);
+  // A lâmina do lago pode chegar uns quadros depois do chão: o alvo nasce no primeiro desenho dela.
+  await expect.poll(async () => (await agua(page)).alvo, { timeout: 60_000 }).not.toBeNull();
   const a = await agua(page), certo = (x, f) => expect(x).toMatchObject({ alvo: parte(x.cena, f), compor: [true], quebrados: 0, erro: 0 });
   certo(a, 3);
   expect(a.botao).toBe('ÁGUA: 1/3');
