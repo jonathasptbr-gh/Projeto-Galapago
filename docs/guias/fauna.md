@@ -100,7 +100,7 @@ Arquivos: `sim/fuga_peixe.ts`, `sim/agua_editada.ts`
 **Peixe** (bloco `peixe_rio` e `raso_*`):
 
 - **No lago** nada em volta da casa, no raso, afastado da beira visível, com um arranque de vez em quando. Pode vir em cardume. **No rio** fica parado contra a corrente forte, com a cauda na velocidade da água e o cardume em fila; no rio calmo nada como no lago.
-- **Assustado,** nada pela água, sem cortar pela terra nem passar por ela, até um **esconderijo**, e só some dentro dele: um feixe de juncos (prefere o cheio, longe dela), o vão entre duas pedras grandes (`PEDRA_QUE_ESCONDE`, `VAO_QUE_ESCONDE`) ou, só no lago, água de `FUNDO_QUE_ESCONDE` ou mais.
+- **Assustado,** nada pela água, sem cruzar a terra, ela nem uma queda (`QUEDA_M`), até um **esconderijo**, e só some nele: feixe de juncos (o cheio, longe dela), o vão entre duas pedras grandes (`PEDRA_QUE_ESCONDE`, `VAO_QUE_ESCONDE`) ou, só no lago, água de `FUNDO_QUE_ESCONDE` ou mais.
 - **Temperamento** (`temperamentoDoPeixe`): a semente do peixe diz até onde ele vai (a maioria perto, poucos longe), quando se assusta, a demora e a velocidade. A cada susto só o alcance varia um pouco.
 - **Sem esconderijo até `esconde_m`,** nada para longe, de trecho em trecho (`lerAdiante`), seja qual for o temperamento, até achar um ou sair da vista; sem saída, fica à vista. Se ela lhe corta o caminho (`cortaACaminho`), escolhe outro, até `DESVIOS_SEGUIDOS` vezes, e dispara por um lado.
 - **O mapa da fuga** (`mapearFuga`) é um por célula, lido aos poucos quando ela se aproxima, com o que sobra do limite de leituras do quadro.
@@ -112,14 +112,14 @@ Arquivos: `sim/fuga_peixe.ts`, `sim/agua_editada.ts`
 
 - No trecho que eles soltam, a borda, o junco e a margem aberta saem da água da grade, não da do mapa. O junco que a cratera arrancou não conta: vale o próximo de pé.
 - A célula perto deles guarda o desenho da água de quando foi lida. Quando ele muda, é relida, também na troca de janela.
-- Rato, pássaro, nuvem e cigarra ficam onde estavam: uma poça não os tira, só a água que cobre o lugar do rato e do pássaro.
+- Rato, pássaro, nuvem e cigarra ficam onde estavam: uma poça não os tira, só a água que cobre a casa do rato e do pássaro do chão (`ALAGADO_M`), também na cheia do rio; ela baixando, eles voltam. Alcançado por ela longe de casa, o pássaro volta voando.
 - O sapo vai aos pulos para o lugar novo. O peixe que fica no seco corre para a água vizinha (`aguaVizinha`) e dali se esconde; o que não tem água ao alcance se apaga deitado no chão e pode aparecer noutra água da célula. A água nova pode ganhar os dois.
 - A altura do bicho também é a da lâmina da grade, e na cheia ela vale em toda margem. Com a do mapa, o peixe da cratera e o sapo da cheia ficam embaixo.
 - O [cenário vivo](#cenário-vivo-e3e) relê os lugares dele pela mesma conta.
 
 Arranque, fuga e mergulho abrem **ondas na lâmina**, na mesma ondulação do [rastro](agua.md#rastro-e-obstáculos) (`ONDA_MICRO`).
 
-**Conferir:** ⚙ › TELEPORTE › LUGARES › **LAGO** e **RIO**, com os peixes no raso e os sapos na lama da margem. Testes `b51_agua_micro`, `b51c_peixes_sapos`, `b51d_peixes_rio`, `r25_fuga_peixe`, `bg2_peixe_esconde`, `cb6_bichos` e `b63_agua_mudou`.
+**Conferir:** ⚙ › TELEPORTE › LUGARES › **LAGO** e **RIO**, com os peixes no raso e os sapos na lama da margem. Testes `b51_agua_micro`, `b51c_peixes_sapos`, `b51d_peixes_rio`, `r25_fuga_peixe`, `bg2_peixe_esconde`, `cb6_bichos`, `b63_agua_mudou` e `b120_bichos`.
 
 **Armadilhas:**
 
