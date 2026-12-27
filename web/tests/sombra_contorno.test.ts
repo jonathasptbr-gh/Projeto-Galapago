@@ -153,6 +153,12 @@ describe('depois da vista, no sentido da luz', () => {
     expect([fora(-3, 0, -7.29), fora(-3, 0, -7.31), fora(Number.NaN, 0, -500)]).toEqual([false, true, false]);
   });
 
+  it('com menos de 6 lados, os que faltam não pedem nada: a vista parada na câmera próxima não refaz o mapa sem fim', () => {
+    const quadrado = [-5, 0, -5, 5, 0, -5, 5, 0, 5, -5, 0, 5], c = novoContorno();
+    expect(contornoDosPontos(quadrado, 4, new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 0, 1), 0.1, 0.1, 2.5, c)).toBe(true);
+    expect([cabeNoContorno(c, quadrado, 4, 1.25), cabeNoContorno(c, quadrado, 4, 2.6)]).toEqual([true, false]);
+  });
+
   it('o lado da vista sozinho já pede redesenho à vista que passa da folga dele, e corta a instância além', () => {
     const d = new THREE.Vector3(0.6, -0.8, 0), ex = new THREE.Vector3(0.8, 0.6, 0), ey = new THREE.Vector3(0, 0, 1), c = novoContorno();
     // Sem os lados paralelos à luz: só os da vista decidem.
