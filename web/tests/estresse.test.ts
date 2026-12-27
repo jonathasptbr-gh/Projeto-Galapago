@@ -277,10 +277,17 @@ describe('TESTE DE LIMITES: o FPS de cada estação e a margem', () => {
   });
 
   it('nos piores, o que pesa: a parte do quadro, a sombra com o redesenho, e o que não deu para dizer', () => {
-    const pesa = [{ id: 'sombra', rotulo: 'sombra do sol', ms: 4.2, pct: 21.4, por_redesenho_ms: 7 }, { id: 'copas', rotulo: 'copas', ms: 3, pct: 15 }];
+    const pesa = [{ id: 'sombra', rotulo: 'sombra do sol', ms: 4.2, pct: 21.4, por_redesenho_ms: 7 }, { id: 'copas', rotulo: 'copas', ms: 3, pct: 15, tela_ms: 2.5, sombra_ms: 0.5, por_redesenho_ms: 4 }];
     const gpu = [{ estacao: 'b', aviso: 'ela ficou a 5 m do lugar', estado: 'interrompido', motivo: 'a tela girou', nao_medidas: ['plantas'], pesa, resultado: { etapas: [{ id: 'chao', rotulo: 'chão', dif_ms: 1, pct: 2, faixa_ms: [-15, 9] }] } }];
     const [b, a] = tela(SEIS, { gpu });
-    expect(b.linhas).toContain('o que mais pesa na GPU:\n   sombra do sol: 21% (4,2 ms; 7,0 cada vez que se refaz)\n   copas: 15% (3,0 ms)');
+    expect(b.linhas).toContain('o que mais pesa na GPU:\n   sombra do sol: 21% (4,2 ms; 7,0 cada vez que se refaz)\n   copas: 15% (3,0 ms: 2,5 na tela e 0,5 na sombra; 4,0 cada vez que a sombra se refaz)\n   (na tela, a copa pesa mais que isso: sem ela, a grama e o chão de baixo\n   passam a custar. Com água à vista pode pesar menos: o teste refaz o\n   reflexo toda vez.\n   A sombra dela também está na do sol)');
+    // Sem a medida da tela não há o que ler nela.
+    expect(tela(SEIS, { gpu: [{ ...gpu[0], pesa: [{ ...pesa[1], tela_ms: null }] }] })[0].linhas).toContain('o que mais pesa na GPU:\n   copas: 15% (3,0 ms: na tela, sem medida certa e 0,5 na sombra; 4,0 cada vez que a sombra se refaz)');
+    expect(tela(SEIS, { gpu: [{ ...gpu[0], pesa: [{ ...pesa[1], sombra_ms: null, por_redesenho_ms: undefined }] }] })[0].linhas.join('\n')).toContain('copas: 15% (3,0 ms: 2,5 na tela e na sombra, sem medida certa)\n');
+    // Sem a sombra medida, a porcentagem é um mínimo, e só quando há o que descontar.
+    const minimo = (sombra_refeita: number | null, etapas: object[]): boolean => tela(SEIS, { gpu: [{ ...gpu[0], sombra_refeita, resultado: { etapas } }] })[0].linhas.some((l) => l.includes('um mínimo'));
+    const sombra = { id: 'sombra', rotulo: 'sombra', dif_ms: 7, pct: 30, faixa_ms: [6, 8] };
+    expect([minimo(0.1, [sombra]), minimo(null, []), minimo(0.1, []), minimo(0.1, [{ ...sombra, faixa_ms: [-1, 19] }]), minimo(0.1, [{ ...sombra, dif_ms: 0.1, faixa_ms: [-0.1, 0.3] }])]).toEqual([false, false, true, true, false]);
     for (const l of ['sem conclusão: chão', 'não deu tempo: plantas', '⚠ parou no meio do que pesa: a tela girou', '⚠ cena errada no que pesa: ela ficou a 5 m do lugar']) expect(b.linhas).toContain(l);
     expect(a.linhas.join('\n')).not.toContain('pesa');
     expect(tela(SEIS, { gpu: [{ ...gpu[0], pesa: [] }] })[0].linhas).toContain('o que pesa: nenhuma parte foi medida');

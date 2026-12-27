@@ -70,18 +70,31 @@ function linhasDoGeral(r: ResultadoMapa): SecaoResultado[] {
 }
 
 interface Visita { estacao: string; rotulo: string; rodada: number | null; firmou: boolean; no_degrau: boolean; relogio: number | null; trechos: { t_s: number }[]; aviso: string | null; real: ResumoVazao | null; provados: number; enviados_na_prova: number }
-interface Dissecada { estacao: string; aviso: string | null; estado?: string; motivo?: string | null; nao_medidas?: string[]; pesa: Peso[]; resultado?: { etapas?: EtapaMedida[] } | null }
+interface Dissecada { estacao: string; aviso: string | null; estado?: string; motivo?: string | null; nao_medidas?: string[]; sombra_refeita?: number | null; pesa: Peso[]; resultado?: { etapas?: EtapaMedida[] } | null }
 interface Aparelho { carga_gpu_ms: number | null; carga_cpu_ms: number | null }
 
 function paraCompararCelulares({ carga_gpu_ms: g, carga_cpu_ms: c }: Aparelho): SecaoResultado {
   return { titulo: 'PARA COMPARAR CELULARES', linhas: [`conta fixa, menor é mais rápido:\n   GPU ${g === null ? 'sem medida' : `${n(g, 2)} ms`} · CPU ${c === null ? 'sem medida' : `${n(c, 2)} ms`}`] };
 }
 
+/** O peso de uma parte: por quadro, cada vez que a sombra se refaz e, nas copas, quanto é da tela e quanto é da sombra. */
+const pesoEscrito = (p: Peso): string => {
+  const parte = (v: number | null | undefined, onde: string): string => (v == null ? `${onde}, sem medida certa` : `${n(v)} ${onde}`);
+  return [
+    `   ${p.rotulo}: ${n(p.pct, 0)}% (${n(p.ms)} ms`, ...(p.tela_ms === undefined ? [] : [`: ${parte(p.tela_ms, 'na tela')} e ${parte(p.sombra_ms, 'na sombra')}`]),
+    ...(p.por_redesenho_ms === undefined ? [] : [`; ${n(p.por_redesenho_ms)} cada vez que ${p.tela_ms === undefined ? 'se refaz' : 'a sombra se refaz'}`]), ')',
+  ].join('');
+};
+/** Dois erros opostos que a medida da tela leva: o que a folha cobria passa a custar, e o espelho da água se refaz em todo desenho do teste. */
+const LEITURA_DAS_COPAS = '   (na tela, a copa pesa mais que isso: sem ela, a grama e o chão de baixo\n   passam a custar. Com água à vista pode pesar menos: o teste refaz o\n   reflexo toda vez.\n   A sombra dela também está na do sol)';
+
 /** O que pesa num dos piores casos. */
 const linhasDoPeso = (g: Dissecada): string[] => {
   const duvida = (g.resultado?.etapas ?? []).filter(naoConclui);
   return [
-    ...(g.pesa.length ? [`o que mais pesa na GPU:\n${g.pesa.map((p) => `   ${p.rotulo}: ${n(p.pct, 0)}% (${n(p.ms)} ms${p.por_redesenho_ms === undefined ? '' : `; ${n(p.por_redesenho_ms)} cada vez que se refaz`})`).join('\n')}`] : ['o que pesa: nenhuma parte foi medida']),
+    ...(g.pesa.length ? [`o que mais pesa na GPU:\n${g.pesa.flatMap((p) => [pesoEscrito(p), ...(p.tela_ms == null ? [] : [LEITURA_DAS_COPAS])]).join('\n')}`] : ['o que pesa: nenhuma parte foi medida']),
+    // O quadro do jogo não se conhece: o do teste, com a sombra inteira, é maior, e a parte sai menor.
+    ...(g.pesa.length && g.sombra_refeita != null && !(g.resultado?.etapas ?? []).some((e) => e.id === 'sombra' && !naoConclui(e)) ? ['as porcentagens são um mínimo: a sombra do sol ficou sem medida'] : []),
     ...(duvida.length ? [`sem conclusão: ${duvida.map((e) => e.rotulo).join(', ')}`] : []),
     ...(g.nao_medidas?.length ? [`não deu tempo: ${g.nao_medidas.join(', ')}`] : []),
     ...(g.estado === 'interrompido' ? [`⚠ parou no meio do que pesa: ${g.motivo}`] : []),
