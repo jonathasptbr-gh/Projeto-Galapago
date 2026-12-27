@@ -308,6 +308,8 @@ describe('recorte da grama por instância na tela (P3)', () => {
       ['chunk', () => { mundo.position.x = 3; cena.updateMatrixWorld(true); }, () => { mundo.position.x = 0; cena.updateMatrixWorld(true); }],
       ['chunk em z', () => { mundo.position.z = 3; cena.updateMatrixWorld(true); }, () => { mundo.position.z = 0; cena.updateMatrixWorld(true); }],
       ['chunk em y', () => { mundo.position.y = 0.5; cena.updateMatrixWorld(true); }, () => { mundo.position.y = 0; cena.updateMatrixWorld(true); }],
+      // O sopro do pulo só muda a caixa e a folga: nem a malha nem a forma dizem que algo mudou.
+      ['sopro', () => { (u.uSoproBaixo.value as Float32Array).set([0, 0, 1, 0, 0.2, 2.2, 5.5, 0]); }, () => { (u.uSoproBaixo.value as Float32Array).fill(0); }],
       ['altura', () => { u.uGramaAltura.value = alto * 3; }, () => { u.uGramaAltura.value = alto; }],
     ];
     for (const [nome, faz, desfaz] of mudancas) {
