@@ -15,8 +15,9 @@ const abrir = async (page, estacao) => {
   await page.goto('/?ensaio=1', { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => window.__GALAPAGO__?.mapaTestes?.(), null, { timeout: 300_000 });
   const noBoot = await page.evaluate(() => window.__GALAPAGO__.pipeline.renderer.info.programs.filter((p) => ['agua_prof', 'agua_menor'].includes(p.name)).length);
-  await page.evaluate((l) => window.__GALAPAGO__.mapaTestes().visitar(l), estacoes.find((e) => e.id === estacao));
-  return { erros, noBoot };
+  const ir = () => page.evaluate((l) => window.__GALAPAGO__.mapaTestes().visitar(l), estacoes.find((e) => e.id === estacao));
+  await ir();
+  return { erros, noBoot, ir };
 };
 /** O estado da água depois de um quadro do jogo. */
 const agua = (page) => page.evaluate(async () => {
@@ -36,11 +37,9 @@ const tocar = (page, id) => page.evaluate((id) => document.getElementById(id).cl
 
 test('ÁGUA: trocar a opção, girar a tela, andar e perder o contexto não deixam lâmina velha nem água por compilar', async ({ page }) => {
   test.setTimeout(400_000);
-  const { erros, noBoot } = await abrir(page, 'lago');
+  const { erros, noBoot, ir } = await abrir(page, 'lago');
   // O rio e lago, a poça e a profundidade: prontos com a tela de carregamento ainda na frente.
   expect(noBoot).toBe(3);
-  // A lâmina do lago pode chegar uns quadros depois do chão: o alvo nasce no primeiro desenho dela.
-  await expect.poll(async () => (await agua(page)).alvo, { timeout: 60_000 }).not.toBeNull();
   const a = await agua(page), certo = (x, f) => expect(x).toMatchObject({ alvo: parte(x.cena, f), compor: [true], quebrados: 0, erro: 0 });
   certo(a, 3);
   expect(a.botao).toBe('ÁGUA: 1/3');
@@ -71,6 +70,8 @@ test('ÁGUA: trocar a opção, girar a tela, andar e perder o contexto não deix
   await expect.poll(async () => (await agua(page)).malhas.filter((m) => !d.malhas.includes(m)).length, { timeout: 60_000 }).toBeGreaterThan(0);
   const e = await agua(page);
   certo(e, 4);
+  // De volta ao lago: a troca do MODO solta o alvo, e ele só renasce com água na tela. Onde o passeio parou depende do Worker.
+  await ir();
 
   // Na pintura do ARTÍSTICO a água é a cheia; de volta ao NATURAL, a escolhida. A do rio e a da poça compilam no toque, e só na primeira vez.
   const lamina = () => page.evaluate(() => window.__GALAPAGO__.pipeline.renderer.info.programs.filter((p) => p.name === 'agua_contorno').length);
