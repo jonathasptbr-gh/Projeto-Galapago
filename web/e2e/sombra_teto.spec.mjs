@@ -49,7 +49,7 @@ test.beforeEach(async ({ page }, { title }) => {
   });
   await page.setViewportSize({ width: 240, height: 420 });
   await page.clock.install();
-  await page.goto(`/?semente=${/semente (\d+)/.exec(title)?.[1] ?? 42}&qualidade=media`, { waitUntil: 'domcontentloaded' });
+  await page.goto(`/?semente=${/semente (\d+)/.exec(title)?.[1] ?? 42}&qualidade=${title.includes('na ALTA') ? 'alta' : 'media'}`, { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => window.__GALAPAGO__ || document.querySelector('#loading.err'), null, { timeout: 180_000 });
   await expect(page.locator('#loading')).toHaveClass(/off/);
   await page.evaluate(() => {
@@ -399,38 +399,80 @@ for (const [semente, estacao, hora] of [[42, 2, 10], [7, 0, 8.5], [1234, 1, 15.5
   });
 }
 
-// A leitura repartida: com o MESMO mapa nos dois lugares, o peso não muda um pixel; deslocado, muda.
-test('mistura da sombra: o mapa de antes se lê no lugar certo', async ({ page }) => {
-  await relogio(false);
-  await page.evaluate(() => {
-    const g = window.__GALAPAGO__;
-    g.clima.forcar('limpo');
-    g.tempo.pularPara({ estacao: 1, diaDaEstacao: 14, hora: 9 });
-  });
-  await quadros(60);
-  await desenhar(page, true);
-  const r = await page.evaluate(() => {
-    const g = window.__GALAPAGO__, M = g.misturaSombra, sol = g.world.sun, sh = g.pipeline.renderer.shadowMap, passe = sh.render, tela = g.pipeline.renderer.domElement;
-    const foto = (peso, fora) => {
-      sh.render = (...a) => {
-        passe.call(sh, ...a);
-        M.tSombraAntes.value[0] = sol.shadow.map.depthTexture;
-        M.uSombraAntes.value[0].makeTranslation(fora, fora, 0);
-        M.uPesoAntes.value[0] = peso;
+/*
+ * A leitura repartida, na tela: grama, folhas e pedras (uma amostra), o resto
+ * (5) e, na ALTA, os feixes. O mapa de antes é o par de verdade, vazio: peso 0
+ * dá a foto do novo, peso 1 a do mundo sem sombra, pixel a pixel, e o meio, o
+ * meio. Com o mesmo mapa nos dois lugares o peso não muda nada; deslocado, muda.
+ */
+for (const qualidade of ['média', 'ALTA']) {
+  test(`mistura da sombra na ${qualidade}: cada leitura acha o mapa que pesa`, async ({ page }) => {
+    await relogio(false);
+    await page.evaluate(() => {
+      const g = window.__GALAPAGO__;
+      g.clima.forcar('limpo');
+      g.tempo.pularPara({ estacao: 1, diaDaEstacao: 14, hora: 9 });
+    });
+    await quadros(60);
+    // O par: o alvo de antes de um mapa que nasce misturado.
+    const par = await page.evaluate(() => { window.__par = window.__GALAPAGO__.world.sun.shadow.map; return window.__GALAPAGO__.cacheSombra.redesenhos; });
+    await relogio(true);
+    for (let i = 0; i < 60 && await page.evaluate(() => window.__GALAPAGO__.world.sun.shadow.map === window.__par); i++) await quadros(1);
+    await relogio(false);
+    expect(await page.evaluate(() => window.__GALAPAGO__.cacheSombra.redesenhos)).toBeGreaterThan(par);
+    await quadros(20);
+    await desenhar(page, true);
+    const r = await page.evaluate(async () => {
+      const g = window.__GALAPAGO__, M = g.misturaSombra, sol = g.world.sun, rend = g.pipeline.renderer, sh = rend.shadowMap, passe = sh.render, tela = rend.domElement;
+      const cheio = sol.shadow.map, vazio = window.__par;
+      if (cheio === vazio) throw new Error('o par não nasceu');
+      const lona = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+      const foto = (novo, antes, peso, fora = 0) => {
+        sh.render = (...a) => {
+          sol.shadow.map = cheio;
+          passe.call(sh, ...a);
+          const alvo = rend.getRenderTarget();
+          rend.setRenderTarget(vazio);
+          rend.clear(false, true, false);
+          rend.setRenderTarget(alvo);
+          sol.shadow.map = novo;
+          M.tSombraAntes.value[0] = antes.depthTexture;
+          M.uSombraAntes.value[0].makeTranslation(fora, fora, 0);
+          M.uPesoAntes.value[0] = peso;
+        };
+        g.testeGpu.desenharParado();
+        lona.canvas.width = tela.width;
+        lona.canvas.height = tela.height;
+        lona.drawImage(tela, 0, 0);
+        return lona.getImageData(0, 0, tela.width, tela.height).data;
       };
-      g.testeGpu.desenharParado();
-      return tela.toDataURL('image/png');
-    };
-    try {
-      const so = foto(0, 0);
-      return { meio: foto(0.5, 0) === so, todo: foto(1, 0) === so, deslocado: foto(1, 0.05) === so };
-    } finally {
-      sh.render = passe;
-    }
+      const difere = (a, b) => { let n = 0; for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) n++; return n / a.length; };
+      const soma = (a) => { let n = 0; for (let i = 0; i < a.length; i++) n += a[i]; return n; };
+      try {
+        // A primeira foto aquece: na ALTA ela ainda traz o quadro de antes de a tela ligar.
+        foto(cheio, cheio, 0);
+        const sombra = foto(cheio, cheio, 0), luz = foto(vazio, vazio, 0), meio = foto(cheio, vazio, 0.5);
+        return {
+          temSombra: difere(sombra, luz) > 0.05,
+          mesmoMapa: [difere(foto(cheio, cheio, 0.5), sombra), difere(foto(cheio, cheio, 1), sombra)],
+          peso0: difere(foto(cheio, vazio, 0), sombra),
+          peso1: difere(foto(cheio, vazio, 1), luz),
+          trocados: difere(foto(vazio, cheio, 1), sombra),
+          meio: (soma(meio) - soma(sombra)) / (soma(luz) - soma(sombra)),
+          deslocado: difere(foto(cheio, cheio, 1, 0.05), sombra) > 0,
+        };
+      } finally {
+        sh.render = passe;
+        sol.shadow.map = cheio;
+      }
+    });
+    console.log('mistura', qualidade, JSON.stringify(r));
+    expect(r).toMatchObject({ temSombra: true, mesmoMapa: [0, 0], peso0: 0, peso1: 0, trocados: 0, deslocado: true });
+    expect(r.meio).toBeGreaterThan(0.35);
+    expect(r.meio).toBeLessThan(0.65);
+    expect(errors).toEqual([]);
   });
-  expect(r).toEqual({ meio: true, todo: true, deslocado: false });
-  expect(errors).toEqual([]);
-});
+}
 
 /** DS38: o mesmo redesenho sem o corte dos cartões no vértice da copa. Quantos texels mudam dentro do contorno, e quantos no mapa todo; `null` sem contorno. */
 const semCorteNoVertice = () => pagina.evaluate(() => {

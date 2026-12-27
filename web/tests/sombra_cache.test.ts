@@ -1643,9 +1643,11 @@ describe('sombra presa ao mundo (AC2) no passe', () => {
         quadro(f, m);
         if (sombraGuardada.estado()!.passo[eixo === 'u' ? 0 : 1] !== 0) encostou++;
         expect(quadro(f, m), `vista ${i}`).toMatchObject({ ultimo: 'remendo' });
-        // A tolerância é só do arredondamento: maior que o mapa, ela anda 1 u e o mapa já não serve.
+        // Maior que o mapa, ela anda 1 u e espera o relógio; além de `TOLERANCIA_BORDA_U` ele já não serve.
         if (i < 59) continue;
         andar(m, 0, 1);
+        expect(quadro(f, m).ultimo).toBe('remendo');
+        andar(m, 0, 2.5);
         expect(quadro(f, m)).toMatchObject({ ultimo: 'redesenho', motivo: 'borda' });
       }
       expect(encostou).toBe(60);
@@ -1680,7 +1682,7 @@ describe('sombra presa ao mundo (AC2) no passe', () => {
       quadro(f, m);
       expect(sombraGuardada.estado()!.passo).toEqual([0, 0]);
       expect(quadro(f, m).ultimo).toBe('remendo');
-      const motivos = [1, -1].map((lado) => { andar(m, 0, 0.5 * lado); return quadro(f, m).motivo; });
+      const motivos = [1, -1].map((lado) => { andar(m, 0, 3 * lado); return quadro(f, m).motivo; });
       expect(motivos).toContain('borda');
     });
   });
@@ -2042,7 +2044,7 @@ describe('a mistura de dois mapas (`sombra_mistura`)', () => {
 
   it('a vista que nem cabe no mapa (montanha) segue o relógio: refazê-lo não a faria caber', () => {
     // Maior que o mapa nos lados; e um chão que afunda abaixo do longe da câmera da luz.
-    for (const [caso, motivo] of [['lados', 'borda'], ['fundo', 'profundidade']]) {
+    for (const [caso, motivo] of [['lados', 'vista maior'], ['fundo', 'profundidade']]) {
       const { m, quadro } = montar();
       Object.assign(m.camera, { left: -60, right: 60, top: 60, bottom: -60, far: 400 });
       m.camera.updateProjectionMatrix();
@@ -2068,6 +2070,64 @@ describe('a mistura de dois mapas (`sombra_mistura`)', () => {
       m.camera.position.x += 12;
       m.camera.updateMatrixWorld();
       expect(quadro(GIRO), motivo).toMatchObject({ ultimo: 'redesenho', seco: true });
+    }
+  });
+
+  it('andando onde a vista é maior que o mapa (cachoeira, cume), ele nasce pelo relógio, misturado', () => {
+    // Um passo de lobo (6 u/s) e o da corrida (12 u/s), com o sol parado e andando.
+    for (const passo of [0.1, 0.2]) for (const giro of [0, 0.007]) {
+      const { m, foco, quadro } = montar();
+      Object.assign(m.camera, { left: -60, right: 60, top: 60, bottom: -60, far: 400 });
+      m.camera.updateProjectionMatrix();
+      m.chao.scale.set(9, 1, 9);
+      m.sol.shadow.camera.far = 400;
+      m.sol.shadow.camera.updateProjectionMatrix();
+      definirChaoDaSombra(() => ({ caixas: [-270, -270, 270, 270, 0, 0] }));
+      for (let i = 0; i < 40; i++) quadro(giro);
+      const vistos = Array.from({ length: 80 }, () => {
+        m.lobo.position.x = foco.x += passo;
+        m.camera.position.x += passo;
+        m.camera.updateMatrixWorld();
+        return quadro(giro);
+      });
+      const novos = vistos.filter((q) => q.ultimo === 'redesenho'), caso = `${passo} ${giro}`;
+      expect(novos.length, caso).toBeGreaterThan(3);
+      expect(novos.length, caso).toBeLessThanOrEqual(10);
+      expect(novos.filter((q) => q.seco), caso).toEqual([]);
+    }
+  });
+
+  it('a vista que sai do mapa com o sol andando não faz a sombra saltar: ela segue de onde aparecia e alcança o sol depois', () => {
+    // A direção da luz na tela é a dos dois mapas, pesada. Ela segue ~8 passos do sol atrás dele: saltar isso é o defeito.
+    for (const porQuadro of [0.02, 0.05, 0.09, 0.3]) {
+      const { m, dir, quadro } = montar();
+      const deCada = new Map<THREE.Texture, THREE.Vector3>();
+      const naTela = (q: ReturnType<typeof quadro>): THREE.Vector3 => {
+        const e = sombraGuardada.estado()!;
+        deCada.set(q.mapa.depthTexture!, e.alvo.clone().sub(e.luz).normalize());
+        const nova = deCada.get(q.mapa.depthTexture!)!.clone();
+        return q.peso === 0 ? nova : nova.lerp(deCada.get(M.tSombraAntes.value[0]!)!, q.peso).normalize();
+      };
+      const girar = (g: number): void => {
+        m.camera.position.applyAxisAngle(new THREE.Vector3(0, 1, 0), g);
+        m.camera.lookAt(0, 0, 0);
+        m.camera.updateMatrixWorld();
+      };
+      let q = quadro(GIRO), antes = naTela(q), secos = 0, maior = 0, atraso = 0;
+      for (let i = 0; i < 40; i++) antes = naTela(quadro(GIRO));
+      for (let i = 0; i < 120; i++) {
+        girar(porQuadro);
+        q = quadro(GIRO);
+        if (q.seco) secos++;
+        const agora = naTela(q);
+        maior = Math.max(maior, agora.angleTo(antes));
+        atraso = Math.max(atraso, agora.angleTo(dir.clone().negate()));
+        antes = agora;
+      }
+      const passoDoSol = dir.angleTo(dir.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), GIRO));
+      if (porQuadro > 0.02) expect(secos, String(porQuadro)).toBeGreaterThan(2);
+      expect(maior / passoDoSol, String(porQuadro)).toBeLessThan(5);
+      expect(atraso / passoDoSol, String(porQuadro)).toBeLessThan(18);
     }
   });
 

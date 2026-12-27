@@ -149,7 +149,7 @@ export function caixaDaSombra(
 /**
  * Os mapas parados de cada sombra (B, 2026-12-16): o da outra faixa de zoom
  * fica vivo, e a troca de faixa só aponta `shadow.map` para ele. Antes a
- * troca soltava o mapa e o passe seguinte alocava ~107 MB (perto, retrato) no
+ * troca soltava o mapa e o passe seguinte alocava ~71 MB por mapa (perto, retrato) no
  * meio da pinça — a GPU parava 150–230 ms no S24 Ultra.
  */
 const guardados = new WeakMap<THREE.LightShadow, THREE.RenderTarget[]>();
