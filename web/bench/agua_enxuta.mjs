@@ -37,7 +37,7 @@ function comparar() {
   };
   const dif = (a, b) => { let n = 0, max = 0; for (let i = 0; i < a.length; i += 4) { const d = Math.max(Math.abs(a[i] - b[i]), Math.abs(a[i + 1] - b[i + 1]), Math.abs(a[i + 2] - b[i + 2])); if (d) n++; if (d > max) max = d; } return { pixels: n, max }; };
   // As etapas partem da água cheia.
-  g.testeGpu.prepararAgua(['agua-2-3']);
+  g.testeGpu.prepararAgua(['agua-1-3']);
   quadro();
   const com = quadro(), base = usar('agua-contato'), v = { contato: dif(base, com) };
   for (const id of ['agua-contato', 'agua-enxuta', 'agua-lastro']) v[id] = dif(base, usar(id));

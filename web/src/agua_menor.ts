@@ -9,20 +9,20 @@
 import * as THREE from 'three';
 
 /** Pixels da tela por pixel da água, em cada lado. */
-export const FATORES_DA_AGUA = { '2/3': 1.5, '1/3': 3 } as const;
+export const FATORES_DA_AGUA = { '1/3': 3, '1/4': 4 } as const;
 export type TamanhoDaAgua = keyof typeof FATORES_DA_AGUA;
 export const CHAVE_AGUA = 'galapago-agua';
 
 type Botao = Pick<HTMLElement, 'textContent' | 'addEventListener'>;
 
-/** O botão ÁGUA: 2/3, o padrão, ou 1/3. Trocar só muda o tamanho do alvo: nenhum programa compila. */
+/** O botão ÁGUA: 1/3, o padrão, ou 1/4. Trocar só muda o tamanho do alvo: nenhum programa compila. */
 export class OpcaoDaAgua {
   tamanho: TamanhoDaAgua;
 
   constructor(private readonly botao: Botao, guardado: string | null, gravar: (valor: string) => void) {
-    this.tamanho = guardado === '1/3' ? '1/3' : '2/3';
+    this.tamanho = guardado === '1/4' ? '1/4' : '1/3';
     botao.addEventListener('click', () => {
-      this.tamanho = this.tamanho === '2/3' ? '1/3' : '2/3';
+      this.tamanho = this.tamanho === '1/3' ? '1/4' : '1/3';
       gravar(this.tamanho);
       this.usar();
     });
@@ -40,7 +40,7 @@ export const aguaMenor = {
   escolha: 0,
   /** O TESTE DE GPU põe outro no lugar da escolha. */
   doTeste: null as number | null,
-  /** Só no teste: a água cheia, mais a ida e volta a um alvo de 2/3 vazio. */
+  /** Só no teste: a água cheia, mais a ida e volta a um alvo de 1/3 vazio. */
   soTroca: false,
   /** Só no teste: os alvos ficam até o fim, para a etapa não medir a criação deles. */
   guardar: false,
@@ -184,7 +184,7 @@ const corDeAntes = new THREE.Color();
  * O quadro se conhece pelo contador do three, e não por `copiado`: a etapa `agua-copia` do teste não pode pular isto.
  */
 export function desenharAguaMenor(r: THREE.WebGLRenderer, cena: THREE.Scene, camera: THREE.Camera, alvoCena: THREE.WebGLRenderTarget): boolean {
-  const fator = aguaMenor.soTroca ? FATORES_DA_AGUA['2/3'] : aguaMenor.fator;
+  const fator = aguaMenor.soTroca ? FATORES_DA_AGUA['1/3'] : aguaMenor.fator;
   if (!fator || !alvoCena.depthTexture || feitoNoQuadro === r.info.render.frame) return false;
   feitoNoQuadro = r.info.render.frame;
   const alvo = alvoDe(alvoCena.width, alvoCena.height, fator), quad = passeDaProfundidade(), alfa = r.getClearAlpha();

@@ -81,7 +81,7 @@ Senão correm lado a lado o `gate` (tudo menos a suíte, e o bench), `testes` (o
 |---|---|---|
 | `smoke.spec.mjs` | boot, opções, troca de janela, gestos e cratera | sim |
 | `teste_gpu.spec.mjs`, `mapa_testes_etapas.spec.mjs`, `mapa_testes_cpu.spec.mjs`, `fps_real.spec.mjs`, `teste_agua.spec.mjs` | o TESTE DE GPU, a CPU do desenho e o FPS REAL rodam, cancelam e devolvem o jogo; cada etapa tira algo | sim |
-| `vao_three.spec.mjs`, `sombra_teto.spec.mjs`, `agua_menor.spec.mjs`, `agua_reflexo.spec.mjs`, `respingos_chuva.spec.mjs` | a água em 2/3 e 1/3 só muda a água; com o [remendo](render.md#trabalho-que-o-quadro-não-faz) do three, a mesma imagem e nenhum VAO a mais; a sombra guardada é igual ao redesenho; o espelho de plantas pinta o lago e não treme ao andar, e o animal aparece inteiro na poça; a gota da chuva sai onde a regra manda | sim |
+| `vao_three.spec.mjs`, `sombra_teto.spec.mjs`, `agua_menor.spec.mjs`, `agua_reflexo.spec.mjs`, `respingos_chuva.spec.mjs` | a água em 1/3 e 1/4 só muda a água; com o [remendo](render.md#trabalho-que-o-quadro-não-faz) do three, a mesma imagem e nenhum VAO a mais; a sombra guardada é igual ao redesenho; o espelho de plantas pinta o lago e não treme ao andar, e o animal aparece inteiro na poça; a gota da chuva sai onde a regra manda | sim |
 | `pwa.spec.mjs` | instalar, atualizar e abrir sem rede | sim |
 | `rapido.spec.mjs`, `paisagem.spec.mjs`, `dois_dedos.spec.mjs`, `mapa_testes.spec.mjs`, `abertura.spec.mjs`, `vida_e_volta.spec.mjs`, `montanha.spec.mjs`, `relevo.spec.mjs`, `cachoeira.spec.mjs`, `teto_tela.spec.mjs` | o TETO DA TELA para o jogo e o devolve; versão, andar e troca de janela; tela deitada e giro, gestos, roteiro, abertura, save, e a janela da MONTANHA e a do RELEVO NOVO vindas do Worker | não |
 | `carregamento_sem_engasgo.spec.mjs` | nada compila depois do aquecimento | não |
@@ -150,7 +150,7 @@ O ⚙, sozinho no topo, abre o painel dentro das áreas seguras e da altura vis�
 
 | categoria | o que tem | guia |
 |---|---|---|
-| IMAGEM E DESEMPENHO | o MODO, o **LIMITE DE QUADROS** (60, o padrão, ou 30), a [**ÁGUA**](agua.md#em-menos-pixels) (2/3, o padrão, ou 1/3) e **FPS NA TELA** (desligado por padrão): o FPS real no canto superior esquerdo, embaixo da barra da vida quando ela aparece; o ensaio do MAPA DE TESTES não o mostra | [render](render.md#qualidade-e-modo) |
+| IMAGEM E DESEMPENHO | o MODO, o **LIMITE DE QUADROS** (60, o padrão, ou 30), a [**ÁGUA**](agua.md#em-menos-pixels) (1/3, o padrão, ou 1/4) e **FPS NA TELA** (desligado por padrão): o FPS real no canto superior esquerdo, embaixo da barra da vida quando ela aparece; o ensaio do MAPA DE TESTES não o mostra | [render](render.md#qualidade-e-modo) |
 | SOM | liga/desliga e volume | [arte](arte.md#som) |
 | CONTROLE E CÂMERA | [TELA](#pwa-e-publicação), câmera e pulo automáticos, caminho, sensibilidade, habilidades | [criatura](criatura.md) |
 | SOBREVIVÊNCIA | o esqueleto e os testes dele | [criatura](criatura.md), [fauna](fauna.md) |

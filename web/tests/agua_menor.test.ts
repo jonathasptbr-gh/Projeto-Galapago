@@ -55,32 +55,32 @@ function jogo(laminas: THREE.Mesh[]) {
   return { quadro, pipeline, alvo, atual: () => atual, copias: () => copias };
 }
 
-it('a opção nasce em 2/3, alterna com 1/3 e guarda a escolha', () => {
+it('a opção nasce em 1/3, alterna com 1/4 e guarda a escolha', () => {
   let tocar = (): void => {};
   const botao = { textContent: '', addEventListener: (_: string, f: () => void) => { tocar = f; } }, guardado: string[] = [];
   const abrir = (g: string | null) => new OpcaoDaAgua(botao as never, g, (v) => guardado.push(v));
   for (const g of [null, '2/3', '1/2', 'cheia']) {
-    expect(abrir(g).tamanho).toBe('2/3');
-    expect([botao.textContent, aguaMenor.escolha]).toEqual(['ÁGUA: 2/3', 1.5]);
+    expect(abrir(g).tamanho).toBe('1/3');
+    expect([botao.textContent, aguaMenor.escolha]).toEqual(['ÁGUA: 1/3', 3]);
   }
   tocar();
-  expect([botao.textContent, aguaMenor.escolha, guardado]).toEqual(['ÁGUA: 1/3', 3, ['1/3']]);
+  expect([botao.textContent, aguaMenor.escolha, guardado]).toEqual(['ÁGUA: 1/4', 4, ['1/4']]);
   tocar();
-  expect([botao.textContent, guardado]).toEqual(['ÁGUA: 2/3', ['1/3', '2/3']]);
-  expect(abrir('1/3').tamanho).toBe('1/3');
+  expect([botao.textContent, guardado]).toEqual(['ÁGUA: 1/3', ['1/4', '1/3']]);
+  expect(abrir('1/4').tamanho).toBe('1/4');
 });
 
 describe('os materiais', () => {
   it.each([['rio e lago', true], ['poça e cheia', false]])('%s: a lâmina compõe e a gêmea calcula, sem ler o fundo nem recortar a margem', (_, fixa) => {
     const m = materialAguaRasa(undefined, { fixa }), j = jogo([lamina('lago_rio', m)]), cheia = texto(m).fragmentShader;
     expect(cheia).not.toBe(FRAGMENTO_COMPOR);
-    aguaMenor.escolha = 1.5;
+    aguaMenor.escolha = 3;
     const antes = m.version;
     j.quadro();
-    // Trocar de 2/3 para 1/3 não pede programa novo.
+    // Trocar de 1/3 para 1/4 não pede programa novo.
     const v = m.version;
     expect(v).toBeGreaterThan(antes);
-    aguaMenor.escolha = 3;
+    aguaMenor.escolha = 4;
     j.quadro();
     expect(m.version).toBe(v);
     const compor = texto(m);
@@ -111,7 +111,7 @@ describe('os materiais', () => {
 describe('o TESTE DE GPU', () => {
   it('o teste que compara os tamanhos parte da água cheia, com os alvos guardados; os outros, da opção', () => {
     const { prepararAgua } = TesteGpuJogo.prototype, estado = () => [aguaMenor.doTeste, aguaMenor.guardar];
-    prepararAgua(['agua', 'agua-2-3']);
+    prepararAgua(['agua', 'agua-1-3']);
     expect(estado()).toEqual([0, true]);
     for (const ids of [['agua', 'agua-copia'], []]) {
       prepararAgua(ids);
@@ -123,7 +123,7 @@ describe('o TESTE DE GPU', () => {
     aguaMenor.cabe = true;
     const cena = new THREE.Scene(), antes = { ...aguaMenor };
     cena.add(lamina('lago_rio', materialAguaRasa(undefined, { fixa: true })));
-    for (const [id, troca] of [['agua-2-3', { doTeste: 1.5 }], ['agua-1-3', { doTeste: 3 }], ['agua-troca', { soTroca: true }]] as const) {
+    for (const [id, troca] of [['agua-1-3', { doTeste: 3 }], ['agua-1-4', { doTeste: 4 }], ['agua-troca', { soTroca: true }]] as const) {
       const volta = etapasDoTesteDaAgua(cena).find((e) => e.id === id)!.aplicar();
       expect(aguaMenor, id).toEqual({ ...antes, ...troca });
       volta();
@@ -137,7 +137,7 @@ describe('o TESTE DE GPU', () => {
     const naLuz = (): number => { const volta = etapas().find((e) => e.id === 'agua-luz')!.aplicar(), n = j.quadro().length; volta(); return n; };
     expect(etapas().map((e) => e.id)).toContain('agua-sem-refracao');
     expect(etapas().find((e) => e.id === 'agua-luz')!.rotulo).toContain('refração');
-    aguaMenor.escolha = 1.5;
+    aguaMenor.escolha = 3;
     j.quadro();
     expect(etapas().map((e) => e.id)).not.toContain('agua-sem-refracao');
     expect(etapas().find((e) => e.id === 'agua-luz')!.rotulo).not.toContain('refração');
@@ -155,7 +155,7 @@ describe('o quadro', () => {
   it('todas as lâminas vão ao alvo menor uma vez, e o alvo da cena volta', () => {
     const j = jogo([rio(), rio(), pocas()]);
     expect(j.quadro()).toEqual([]);
-    for (const [fator, tela] of [[1.5, '480x963'], [3, '240x481']] as const) {
+    for (const [fator, tela] of [[3, '240x481'], [4, '180x361']] as const) {
       aguaMenor.escolha = fator;
       expect(j.quadro().map(([n, a]) => [n, a])).toEqual([['agua_prof', tela], ...Array(3).fill(['agua_menor', tela])]);
       expect(j.atual()).toBe(j.alvo);
@@ -166,14 +166,14 @@ describe('o quadro', () => {
 
   it('na meia cheia a gêmea leva a opacidade da lâmina fixa', () => {
     const j = jogo([rio(), pocas()]);
-    aguaMenor.escolha = 1.5;
+    aguaMenor.escolha = 3;
     definirPesoCheia(0.25);
     expect(j.quadro().slice(1).map((x) => x[2])).toEqual([0.75, 1]);
   });
 
   it('a etapa que pula a cópia da cena não pula a água', () => {
     const j = jogo([rio()]);
-    aguaMenor.escolha = 1.5;
+    aguaMenor.escolha = 3;
     Object.defineProperty(j.pipeline.fundoAgua, 'copiado', { get: () => true, set() {} });
     expect(j.quadro()).toHaveLength(2);
     expect(j.copias()).toBe(0);
@@ -182,7 +182,7 @@ describe('o quadro', () => {
 
   it('fora da ALTA e do NATURAL a água é a cheia', () => {
     const m = rio(), j = jogo([m]);
-    aguaMenor.escolha = 1.5;
+    aguaMenor.escolha = 3;
     j.quadro();
     expect(alvoDaAgua()).toBeDefined();
     j.pipeline.estiloImagem = {} as never;
@@ -205,7 +205,7 @@ describe('o quadro', () => {
       properties: { get: () => ({ programs: new Map() }) },
       compile: (g: THREE.Object3D, _: unknown, luzes: unknown) => { pedidos.push([g.children.map((o) => ((o as THREE.Mesh).material as THREE.Material).name), j.atual() === j.alvo, luzes === cena]); },
     });
-    aguaMenor.escolha = 1.5;
+    aguaMenor.escolha = 3;
     trocarAguaDoModo({ ...j.pipeline, target: j.alvo }, cena, new THREE.OrthographicCamera());
     expect(rios.material).toHaveProperty('defines.AGUA_COMPOR');
     trocarAguaDoModo({ ...j.pipeline, estiloImagem: {} as never, target: j.alvo }, cena, new THREE.OrthographicCamera());
@@ -217,21 +217,21 @@ describe('o quadro', () => {
   it('o alvo velho se solta na troca da opção e da tela; no teste os dois ficam', () => {
     const j = jogo([rio()]), soltos: string[] = [];
     const olhar = (): void => { const a = alvoDaAgua()!, nome = `${a.width}x${a.height}`; a.addEventListener('dispose', () => soltos.push(nome)); };
-    aguaMenor.escolha = 1.5;
+    aguaMenor.escolha = 3;
     j.quadro();
     olhar();
     j.quadro();
     expect(soltos).toEqual([]);
-    aguaMenor.escolha = 3;
+    aguaMenor.escolha = 4;
     j.quadro();
     olhar();
-    expect(soltos).toEqual(['480x963']);
+    expect(soltos).toEqual(['240x481']);
     // Deitou a tela: o alvo de antes sai já no começo do quadro.
     prepararAguaMenor(H, W, true);
-    expect(soltos).toEqual(['480x963', '240x481']);
+    expect(soltos).toEqual(['240x481', '180x361']);
     prepararAguaMenor(W, H, true);
     aguaMenor.guardar = true;
-    aguaMenor.doTeste = FATORES_DA_AGUA['2/3'];
+    aguaMenor.doTeste = FATORES_DA_AGUA['1/3'];
     j.quadro();
     olhar();
     aguaMenor.doTeste = 0;
@@ -247,7 +247,7 @@ describe('o quadro', () => {
 
   it('a lâmina que sai leva a gêmea', () => {
     const m = materialAguaRasa(undefined, { fixa: true }), j = jogo([lamina('lago_rio', m)]);
-    aguaMenor.escolha = 1.5;
+    aguaMenor.escolha = 3;
     expect(j.quadro()).toHaveLength(2);
     m.dispose();
     expect(j.quadro()).toHaveLength(1);
