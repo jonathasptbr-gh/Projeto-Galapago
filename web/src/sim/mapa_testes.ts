@@ -255,7 +255,7 @@ export function doPiorAoMelhor<T extends { quadro: ResumoMapa | null; potencial:
 
 /** Etapas que são pedaço de outra: fora da lista do que mais custa quando a outra foi medida na mesma estação. */
 export const PARTE_DE: Readonly<Record<string, string>> = {
-  'agua-luz': 'agua', 'agua-enxuta': 'agua', 'agua-lastro': 'agua', 'copa-sem-furo': 'copas', 'agua-sem-pocas': 'agua', 'agua-reflexo-ceu': 'agua', 'agua-contato': 'agua', 'agua-movimento': 'agua',
+  'agua-luz': 'agua', 'agua-enxuta': 'agua', 'agua-lastro': 'agua', 'agua-2-3': 'agua', 'agua-1-3': 'agua', 'agua-troca': 'agua', 'copa-sem-furo': 'copas', 'agua-sem-pocas': 'agua', 'agua-reflexo-ceu': 'agua', 'agua-contato': 'agua', 'agua-movimento': 'agua',
   'agua-sem-refracao': 'agua', 'agua-copia': 'agua', 'agua-espelho': 'agua', 'chao-sem-musgo': 'chao', 'chao-sem-neve': 'chao', 'chao-sem-lama': 'chao', 'chao-sem-folhas': 'chao', 'chao-sem-pedra': 'chao', 'chao-sem-beira': 'chao',
   relevo: 'chao', 'sombra-objetos': 'sombra', 'sombra-copas': 'sombra-objetos', 'sombra-lobo': 'sombra', fxaa: 'passe-final', nitidez: 'passe-final', nevoa: 'passe-final',
   formacoes: 'rochas', 'sub-bosque-fl1': 'plantas',

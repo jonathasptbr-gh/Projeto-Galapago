@@ -115,7 +115,7 @@ Nada daqui se faz sem foto e sem o sim do operador. Ganho em rajada.
 
 ## 4. O teste no aparelho: a receita
 
-Uma rodada só: ⚙ › MEDIÇÃO E TESTES › **TESTE DA ÁGUA, DO CHÃO E DAS COPAS** ([medição](../../guias/medicao.md#mapa-de-testes)). Espera o resultado do aparelho. Ele responde duas perguntas: quanto rendem, no máximo, o corte 2 na água e o corte 1 nas copas?
+Uma rodada só: ⚙ › MEDIÇÃO E TESTES › **TESTE DA ÁGUA, DO CHÃO E DAS COPAS** ([medição](../../guias/medicao.md#mapa-de-testes)). Espera o resultado do aparelho. Ele responde três perguntas: quanto rendem, no máximo, o corte 2 na água e o corte 1 nas copas, e quanto poupa cada valor da opção [ÁGUA](../../guias/agua.md#em-menos-pixels)?
 
 ### As etapas
 
@@ -124,6 +124,8 @@ Uma rodada só: ⚙ › MEDIÇÃO E TESTES › **TESTE DA ÁGUA, DO CHÃO E DAS 
 | `agua-contato` | zera os pontos de contato: `uAguaObstN` e `uAguaEpicentrosN`; o programa é o inteiro | perde anéis e contato |
 | `agua-enxuta` | o mesmo, com o programa enxuto | igual à de cima |
 | `agua-lastro` | a enxuta com 60 blocos que nunca rodam, até o tamanho da inteira | igual à de cima |
+| `agua-2-3`, `agua-1-3` | a água em menos pixels; as outras etapas partem da água cheia | muda pouco |
+| `agua-troca` | a água cheia, mais a ida e volta a um alvo vazio: o preço da troca | igual à de hoje |
 | `copa-sem-furo` | o recorte das copas sem a conta do furo | muda só dentro do furo |
 | `agua`, `chao`, `copas`, `chao-sem-pedra` | o custo de cada um, para conferir a conta | muda, menos a última |
 
@@ -167,10 +169,8 @@ Cada `dif_ms` é quanto a etapa poupa. O que vale é a diferença entre elas:
 - **O ruído:** na rodada medida, com o padrão, a faixa teve 1,6 ms no lago e 7 nos vagalumes: o lago decide, e os vagalumes confirmam.
 - **Conta como resposta** na água: 5 ms ou mais entre duas etapas no lago, com as faixas sem se cruzar. Menos de 3 é "igual". Entre 3 e 5, repetir. Abaixo de 5 o corte 2 não paga o risco.
 - **Nas copas:** a conta prevê até 14 ms em rajada na `copa-sem-furo`; com 5 ou mais, o corte 1 vale, e rende uns dois terços do que ela mostrar.
-- **Tempo:** 12 etapas e três viagens, uns 5 minutos, dos quais ~2 min e 40 s são desenho (*conta*).
-- **Aparelho** frio e sem carregar; anotar a `carga_plena_ms` do começo e do fim.
-
-**Fica para outra rodada:** o perfil `media` em 720p, com foto (lista 2).
+- **Tempo:** 12 etapas e três viagens, uns 5 minutos, dos quais ~2 min e 40 s são desenho (*conta*). **Aparelho** frio e sem carregar; anotar a `carga_plena_ms` do começo e do fim.
+- **Fica para outra rodada:** o perfil `media` em 720p, com foto (lista 2).
 
 ### O resultado
 

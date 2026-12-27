@@ -173,7 +173,7 @@ Os números são a seção `chuva` de [`agua.json`](../../dados/agua.json); a va
 
 ## Lâmina
 
-Arquivos: `agua_relevo_view.ts`, `agua_reflexo_corpo.ts`, `agua_espelho.ts`, `agua_caustica.ts`
+Arquivos: `agua_relevo_view.ts`, `agua_menor.ts`, `agua_reflexo_corpo.ts`, `agua_espelho.ts`, `agua_caustica.ts`
 
 [`agua_relevo_view.ts`](../../web/src/agua_relevo_view.ts) desenha tudo com um material (`materialAguaRasa`).
 
@@ -185,6 +185,33 @@ A lâmina fixa tem uma malha por chunk (`laminaDoCampo`, no Worker); a da grade,
 | cáustica | sim | sim | não |
 | reflexo | plantas, bichos, animal e céu | só céu | só céu |
 | ondulação da margem | sim | sim | não |
+
+### Em menos pixels
+
+Na ALTA do MODO NATURAL, a cor da água sai num alvo menor que a tela: ⚙ › IMAGEM E DESEMPENHO › **ÁGUA**, com **2/3** do lado (o padrão) ou **1/3**, mais leve e com o miolo pixelado (escolhas do operador). O resto da cena segue em 720p.
+
+Vale para rio, lago, poça e cheia. Fica de fora a água das quedas, que tem outro material. No ARTÍSTICO, na MÉDIA e na BAIXA a água se desenha direto na cena, inteira.
+
+A cor da água é `A + K × fundo`, e só essa conta, no fim, precisa do fundo. Por isso são três passos ([`agua_menor.ts`](../../web/src/agua_menor.ts)), na primeira lâmina do quadro, depois da cópia da cena:
+
+1. **`agua_prof`:** a profundidade da cena vai ao alvo menor, a mais longe de cada bloco. A pedra só apaga a água onde o bloco inteiro é pedra, e a cor dela nunca entra no alvo.
+2. **`agua_menor`**, a gêmea da lâmina: o programa inteiro da água, sem ler o fundo nem recortar a margem. Grava A, K e, na terceira cor, o desvio da refração e a distância à margem.
+3. **A lâmina de sempre**, no pixel cheio e com a profundidade da cena: lê os três com filtro, lê o fundo desviado e recorta a margem pela distância.
+
+- **A borda fica no pixel cheio:** pedra, planta, animal e queda cortam a água pela profundidade da cena. A linha da margem sai da distância filtrada e pode andar menos de um pixel; em 1/3, um ou outro ponto a até 5 pixels dela muda poucos níveis.
+- **Um material, uma gêmea:** `materialAguaRasa` cria as duas, e todos os chunks dividem o material. A malha que chega andando já vem certa, e o botão ÁGUA não percorre malha nenhuma.
+- **Trocar 2/3 por 1/3 não compila nada:** só muda o tamanho do alvo. Os programas saem no boot (`aquecerAguaMenor`). Trocar o MODO compila os do outro no toque, com o menu aberto, também os da poça que ainda não há (`trocarAguaDoModo`).
+- O alvo se refaz com o tamanho da cena a cada giro, e o velho se solta no começo do quadro (`prepararAguaMenor`).
+
+**Conferir:** `node bench/agua_menor.mjs`, em `web/`: pixels pintados, o que muda na imagem e fora da água (tem de ser 0), com fotos; teste `agua_menor.spec.mjs`.
+
+**Armadilhas:**
+
+- **Conta nova que mistura ou cobre `outgoingLight`** depois da refração tem de mexer em `kFundo` também: sem isso o fundo aparece por cima dela. O `agua_menor.test.ts` cobra.
+- As cores do alvo vão multiplicadas pela cobertura, e quem compõe divide pelo alfa filtrado: o pixel vazio não pesa e a beira não escurece.
+- O passe da profundidade é um triângulo sem atributo: `renderBufferDirect` não sobe geometria. Com um quadrado comum ele não desenha nada e, sem erro nem mudança na imagem, a água roda atrás de tudo.
+- O desvio cabe até 0,8 de inclinação da onda (`DESVIO_MAX`), que a corredeira usa; K, até 1,7 (`K_MAX`), na cáustica.
+- O quadro se conhece pelo contador do three, não por `copiado`: a etapa `agua-copia` segura `copiado`, e a água não pode parar junto.
 
 ### Corpo e fundo
 
@@ -235,9 +262,10 @@ A lâmina fixa tem uma malha por chunk (`laminaDoCampo`, no Worker); a da grade,
 As etapas da água no [TESTE DE GPU](medicao.md#teste-de-gpu):
 
 - `agua` esconde tudo; `agua-luz`, `agua-reflexo-ceu`, `agua-sem-refracao` e `agua-sem-pocas` tiram uma parte.
-- `agua-reflexo-ceu` tira o espelho de plantas, a leitura dele e o animal; `agua-sem-refracao` leva junto a cópia da cena, que só ela lê.
+- `agua-reflexo-ceu` tira o espelho de plantas, a leitura dele e o animal; `agua-sem-refracao` leva junto a cópia da cena, que só ela lê, e só existe com a água cheia; em menos pixels, `agua-luz` deixa a refração.
 - **Com a mesma imagem:** `agua-copia` tira a cópia da cena e o passe do animal; `agua-espelho`, o desenho do espelho de plantas.
 - Durante o teste o espelho se refaz em todo desenho, como a sombra, e com a conta de quem gira (`espelho.comoGirando`). A diferença de `agua-espelho` é um redesenho inteiro; andando, ele sai quadro sim, quadro não.
+- `agua-2-3`, `agua-1-3` e `agua-troca` (a ida e volta a um alvo vazio) são só do [TESTE DA ÁGUA](medicao.md#mapa-de-testes), que parte da água cheia (`prepararAgua`), e só na ALTA do NATURAL: as outras etapas dele medem o programa inteiro. Os outros testes medem a água da opção.
 - `agua-reflexo-ceu` e `agua-espelho` só entram com rio ou lago (`algumRioOuLago`): na cheia, nenhum.
 
 **Armadilhas:**

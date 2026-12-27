@@ -8,6 +8,7 @@ import { alivioNevoa, neblinaClimaDePerto } from './nevoa_perto';
 import { FAIXAS_SOMBRA, aplicarCaixaSombra, aposAssentar, faixaDaSombra, faltaMapaDaFaixa, ultimaCaixa, type FaixaSombra } from './caixa_sombra';
 import { Hud } from './hud';
 import { ORCAMENTO, RitmoDeQuadros, type Ritmo } from './sim/ritmo_quadros';
+import { aguaMenor, alvoDaAgua, CHAVE_AGUA, OpcaoDaAgua } from './agua_menor';
 import { CHAVE_LIMITE_QUADROS, LimiteDeQuadros } from './limite_quadros';
 import { Overlays } from './overlays';
 import { PathView } from './path_view';
@@ -43,7 +44,7 @@ import { nivelContatoRespingo, type ContatoRespingo } from './sim/agua_respingos
 import { fluxoVisualGrade } from './sim/agua_poca';
 import { espelho, informarAnimal } from './agua_espelho';
 import {
-  aquecerReflexoDaAgua, atualizarFluidezAgua, atualizarLuzDaAgua, configurarQualidadeAgua, criarPocas, ligarFundoAgua, ligarReflexoDaAgua,
+  aquecerReflexoDaAgua, trocarAguaDoModo, atualizarFluidezAgua, atualizarLuzDaAgua, configurarQualidadeAgua, criarPocas, ligarFundoAgua, ligarReflexoDaAgua,
   definirPesoCheia, obstaculosDoPerfilAgua, regiaoDaCamera, type FluidezQuadro,
 } from './agua_relevo_view';
 import { fixarTempoDaBeira } from './beira_viva_view';
@@ -789,6 +790,8 @@ const limiteQuadros = new LimiteDeQuadros(document.getElementById('limiteQuadros
     usarRitmo();
     recomecarMetricas();
   });
+/** ÁGUA (⚙ › IMAGEM E DESEMPENHO). Vale também no ensaio, como o limite. */
+const opcaoDaAgua = new OpcaoDaAgua(document.getElementById('tamanhoAgua')!, lerPreferencia(CHAVE_AGUA), (v) => gravarPreferencia(CHAVE_AGUA, v));
 const ritmoDeQuadros = new RitmoDeQuadros();
 /** O ritmo com que as medições julgam o quadro. */
 const ritmoEmUso = (): Ritmo => (limiteQuadros.ritmo.fps === 30 ? ritmoDeQuadros.ritmo30 : ritmoDeQuadros.ritmo60);
@@ -1067,6 +1070,7 @@ function configuracaoDeTeste(): Record<string, unknown> {
     qualidade,
     modo,
     limite_quadros: limiteQuadros.ritmo.fps,
+    agua: opcaoDaAgua.tamanho,
     painel_debug: !!painelDebug,
     esperar_gpu: sincronizarGpu,
     calib: !!painelCalib,
@@ -3673,6 +3677,7 @@ function aplicarQualidade(): void {
 function cicloModo(): void {
   modo = proximoModo(modo);
   aplicarModo();
+  trocarAguaDoModo(pipeline, scene, rig.camera);
   gravarPreferencia(CHAVE_MODO, modo);
 }
 
@@ -5189,6 +5194,8 @@ function iniciarSistemas(copas?: CopaParticula[]): void {
     testeGpu,
     // O espelho de plantas dos rios e lagos: o que reflete, o ritmo e o gasto.
     aguaEspelho: espelho,
+    aguaMenor,
+    alvoDaAgua,
     // AC20: o censo de visibilidade (só medição, `bench/visibilidade_censo.mjs`).
     visibilidade: (() => {
       const ctx: ContextoCenso = {
@@ -5346,8 +5353,8 @@ function iniciarSistemas(copas?: CopaParticula[]): void {
   pegadasView ??= criarPegadasView();
   pegadasView.aquecer(pipeline.renderer);
   const registrados = prepararAquecimentos(pipeline.renderer);
-  // Também a planta que ainda não caiu em água nenhuma.
-  aquecerReflexoDaAgua(pipeline.renderer, scene);
+  // Também a planta que ainda não caiu em água nenhuma, e a água em menos pixels.
+  aquecerReflexoDaAgua(pipeline, scene, scene, rig.camera);
   // L7: a janela inteira, sem os recortes pela vista e com as malhas vazias
   // escondidas à mostra (`aquecer_boot`).
   const desfazerAquecer = aquecerJanelaInteira(scene, pipeline.cenaPorCima);
@@ -5367,7 +5374,7 @@ function iniciarSistemas(copas?: CopaParticula[]): void {
   // AC18: daqui em diante, o chunk montado escondido compila o material novo
   // na hora (`mundo_chunks.aoTerminarChunk`), não no desenho da troca.
   definirCompiladorFaltantes((raiz) => {
-    aquecerReflexoDaAgua(pipeline.renderer, raiz);
+    aquecerReflexoDaAgua(pipeline, raiz, scene, rig.camera);
     return pipeline.compilarFaltantes(raiz, scene, rig.camera);
   });
   // DS23: o programa dela compila aqui, antes da leitura que espera a GPU.

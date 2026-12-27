@@ -21,6 +21,7 @@
  */
 import * as THREE from 'three';
 import { espelho } from './agua_espelho';
+import { aguaMenor } from './agua_menor';
 import { algumRioOuLago, configurarQualidadeAgua, luzAgua } from './agua_relevo_view';
 import { CargaFixa } from './carga_gpu';
 import { OTIM } from './otim';
@@ -312,7 +313,8 @@ function etapasDaAgua(ctx: ContextoTesteGpu): EtapaGpu[] {
   const vale: Record<string, boolean> = {
     'agua-sem-pocas': pocas,
     'agua-reflexo-ceu': espelha,
-    'agua-sem-refracao': p.refracaoAgua,
+    // Em menos pixels não há água sem refração: a etapa mediria outra água, em 720p.
+    'agua-sem-refracao': p.refracaoAgua && !aguaMenor.fator,
     'agua-copia': reflexo || p.refracaoAgua,
     'agua-espelho': espelha,
   };
@@ -338,7 +340,7 @@ function etapasDaAgua(ctx: ContextoTesteGpu): EtapaGpu[] {
     },
     {
       // A lâmina lê a cópia do quadro anterior, igual com o jogo parado: a imagem é a mesma, sem a parada
-      // no meio do passe, a cópia da cor (com cachoeira à vista, a da profundidade) e o passe do animal refletido.
+      // no meio do passe (com a água em menos pixels ela fica), a cópia da cor (com cachoeira à vista, a da profundidade) e o passe do animal refletido.
       id: 'agua-copia',
       rotulo: 'água: cópia da cena e passe do animal refletido (a mesma imagem)',
       aplicar: () => {
@@ -710,10 +712,10 @@ export function etapasDoJogo(ctx: ContextoTesteGpu): EtapaGpu[] {
     },
     {
       id: 'agua-luz',
-      rotulo: 'luz da água (refração, reflexo, cáusticas)',
+      rotulo: `luz da água (${aguaMenor.fator ? '' : 'refração, '}reflexo, cáusticas)`,
       aplicar: () => {
         const p = ctx.perfil();
-        configurarQualidadeAgua(false, false, 'ceu', p.fluidezAgua);
+        configurarQualidadeAgua(aguaMenor.fator > 0, false, 'ceu', p.fluidezAgua);
         return () => configurarQualidadeAgua(p.refracaoAgua, p.causticas, p.reflexoAgua, p.fluidezAgua);
       },
     },
@@ -964,6 +966,7 @@ export class TesteGpuJogo {
     espelho.cada = { girando: 1, andando: 1, parado: 1 };
     espelho.comoGirando = true;
     GUARDAR_BLOCOS.value = true;
+    this.prepararAgua(soEtapas ?? []);
     this.registro = null;
     this.cargaMs = this.primeiro = null;
     marcasEmUso.clear();
@@ -972,6 +975,12 @@ export class TesteGpuJogo {
     this.passo = 0;
     this.tela = [window.innerWidth, window.innerHeight];
     this.teste.iniciar(etapas, performance.now());
+  }
+
+  /** O teste que compara os tamanhos da água parte da cheia, a de antes da opção; os outros medem a do jogo. */
+  prepararAgua(etapas: readonly string[]): void {
+    aguaMenor.guardar = etapas.includes('agua-2-3');
+    aguaMenor.doTeste = aguaMenor.guardar ? 0 : null;
   }
 
   interromper(motivo: string): void {
@@ -1088,6 +1097,7 @@ export class TesteGpuJogo {
       espelho.cada = b.espelho;
       espelho.comoGirando = false;
       GUARDAR_BLOCOS.value = false;
+      this.prepararAgua([]);
       ctx.pipeline.renderer.shadowMap.autoUpdate = b.autoUpdate;
       ctx.pipeline.uniforms.uBrumaForca.value = b.bruma;
       this.base = null;

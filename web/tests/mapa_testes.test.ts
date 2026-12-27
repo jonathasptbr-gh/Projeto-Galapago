@@ -122,10 +122,10 @@ describe('MAPA DE TESTES: os dados e o roteiro', () => {
     // A primeira chega com o aparelho acabando de abrir o mundo.
     expect(passos[0].tempos.aquecer_s).toBeGreaterThanOrEqual(passos[1].tempos.aquecer_s + 5);
     expect(duracaoPrevista(cfg, 'agua')).toBeGreaterThan(200);
-    expect(duracaoPrevista(cfg, 'agua')).toBeLessThanOrEqual(300);
+    expect(duracaoPrevista(cfg, 'agua')).toBeLessThanOrEqual(310);
     // Pedaço de outra não conta em dobro nas mais caras.
     const e = (id: string) => ({ id, rotulo: id, dif_ms: 9, pct: 9, faixa_ms: [8, 10] as [number, number] });
-    expect(maisCaras([{ estacao: 'lago', etapas: ['agua', 'agua-enxuta', 'agua-lastro', 'copas', 'copa-sem-furo'].map(e) }]).map((x) => x.id)).toEqual(['agua', 'copas']);
+    expect(maisCaras([{ estacao: 'lago', etapas: ['agua', 'agua-enxuta', 'agua-lastro', 'agua-2-3', 'agua-1-3', 'agua-troca', 'copas', 'copa-sem-furo'].map(e) }]).map((x) => x.id)).toEqual(['agua', 'copas']);
     const vazio = structuredClone(cfg);
     vazio.versoes.agua.gpu = [];
     expect(validarConfig(vazio)).toEqual(['agua sem estações']);

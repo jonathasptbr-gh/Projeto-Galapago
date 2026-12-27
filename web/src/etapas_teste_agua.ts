@@ -5,6 +5,7 @@
  */
 import type * as THREE from 'three';
 import { aguaEnxuta, chaveDaAgua, comLastro } from './agua_enxuta';
+import { aguaMenor, FATORES_DA_AGUA } from './agua_menor';
 import { luzAgua } from './agua_relevo_view';
 import type { EtapaGpu } from './teste_gpu';
 import { comOutroPrograma, contatoZerado, materiaisDe } from './teste_gpu_jogo';
@@ -13,7 +14,7 @@ import { comOutroPrograma, contatoZerado, materiaisDe } from './teste_gpu_jogo';
 const ehLamina = (o: THREE.Object3D): boolean => o.name === 'lago_rio' || o.name === 'pocas_relevo';
 
 /** A água sem os pontos de contato e só com o que está ligado aqui; com `lastro`, engordada até passar do tamanho da inteira. */
-function aguaMenor(cena: THREE.Object3D, id: string, lastro: boolean): Pick<EtapaGpu, 'aplicar' | 'porQuadro'> {
+function comMenosPrograma(cena: THREE.Object3D, id: string, lastro: boolean): Pick<EtapaGpu, 'aplicar' | 'porQuadro'> {
   const contato = contatoZerado();
   return {
     ...contato,
@@ -32,6 +33,12 @@ function aguaMenor(cena: THREE.Object3D, id: string, lastro: boolean): Pick<Etap
   };
 }
 
+function trocar<K extends 'doTeste' | 'soTroca'>(chave: K, valor: (typeof aguaMenor)[K]): () => void {
+  const antes = aguaMenor[chave];
+  aguaMenor[chave] = valor;
+  return () => { aguaMenor[chave] = antes; };
+}
+
 /** A conta do furo e a do sumiço de perto (`oclusao_view`), do eixo até o último descarte. */
 const FURO_DA_COPA = /vec3 oclusaoEixo = [\s\S]*?oclusaoSome \* [\d.]+\)\) discard;/;
 /** O fragmento do recorte da copa sem a conta do furo. */
@@ -47,8 +54,14 @@ const recorteDasCopas = (cena: THREE.Object3D): Set<THREE.Material> =>
 export function etapasDoTesteDaAgua(cena: THREE.Object3D): EtapaGpu[] {
   return [
     ...(materiaisDe(cena, ehLamina).size ? [
-      { id: 'agua-enxuta', rotulo: 'água: sem o contato e em programa enxuto', ...aguaMenor(cena, 'agua-enxuta', false) },
-      { id: 'agua-lastro', rotulo: 'água: a enxuta com lastro (o tamanho da inteira)', ...aguaMenor(cena, 'agua-lastro', true) },
+      { id: 'agua-enxuta', rotulo: 'água: sem o contato e em programa enxuto', ...comMenosPrograma(cena, 'agua-enxuta', false) },
+      { id: 'agua-lastro', rotulo: 'água: a enxuta com lastro (o tamanho da inteira)', ...comMenosPrograma(cena, 'agua-lastro', true) },
+    ] : []),
+    // Comparadas com a água cheia (`TesteGpuJogo.prepararAgua`), onde o perfil e o MODO aceitam a menor.
+    ...(aguaMenor.cabe && materiaisDe(cena, ehLamina).size ? [
+      { id: 'agua-2-3', rotulo: 'água: em 2/3 da resolução', aplicar: () => trocar('doTeste', FATORES_DA_AGUA['2/3']) },
+      { id: 'agua-1-3', rotulo: 'água: em 1/3 da resolução', aplicar: () => trocar('doTeste', FATORES_DA_AGUA['1/3']) },
+      { id: 'agua-troca', rotulo: 'água: a cheia, mais a ida e volta a um alvo de 2/3 vazio', aplicar: () => trocar('soTroca', true) },
     ] : []),
     ...(recorteDasCopas(cena).size ? [{
       id: 'copa-sem-furo',

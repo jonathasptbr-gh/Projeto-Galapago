@@ -65,7 +65,7 @@ Os perfis ALTA, MÉDIA e BAIXA (`PERFIS` em [`qualidade.ts`](../../web/src/quali
 O perfil vale do boot em diante, e o passe em meia resolução compila no boot em todos (`Pipeline.aquecer`). Não há queda automática de resolução pelo FPS.
 
 **Resolução travada em 720p** (regra do operador: não descer abaixo): o lado **menor** do desenho tem no máximo `LADO_MENOR_MAX` pixels, na proporção da tela (`dprTravado`). O perfil que já desenha menos fica com o dele. O `resize` refaz a conta a cada giro ou mudança de janela.
-A meia unidade no cálculo faz o `Math.floor` do three dar 720, não 719.
+A meia unidade no cálculo faz o `Math.floor` do three dar 720, não 719. Só a [cor da água](agua.md#em-menos-pixels) sai num alvo menor (operador).
 
 ## Nitidez e FXAA
 

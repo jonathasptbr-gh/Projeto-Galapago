@@ -37,6 +37,7 @@ import { texturaDaCaustica } from './agua_caustica';
 import type { Pipeline } from './render';
 import { ESPUMA_DA_CORREDEIRA, GLSL_CORREDEIRA, LUZ_DA_CORREDEIRA, PEDRA_NA_CORREDEIRA, VERTICE_CORREDEIRA } from './agua_corredeira';
 import { aquecerEspelho, desenharEspelho, desligarEspelho, GLSL_ESPELHO, uniformsDoEspelho } from './agua_espelho';
+import { aquecerAguaMenor, aquecerLaminas, comAguaMenor, DECLARA_AGUA_MENOR, desenharAguaMenor, FRAGMENTO_COMPOR, GRAVA_AGUA_MENOR, prepararAguaMenor, uniformsAguaMenor } from './agua_menor';
 import { corpoRefletido, desenharCorpoNaAgua, GLSL_CORPO_REFLETIDO } from './agua_reflexo_corpo';
 import { NO_QUADRADO } from './relevo_view';
 import { GLSL_CORRENTEZA, LACO_OBSTACULOS, LACO_RASTRO, MAX_OBSTACULOS_AGUA, PEDRAS_DO_VERTICE } from './agua_correnteza';
@@ -343,18 +344,31 @@ export function algumRioOuLago(cena: THREE.Object3D): boolean {
   return tem;
 }
 
-/** Antes da cena, em todo quadro do jogo: o espelho de plantas que os rios e lagos leem (`agua_espelho`). */
-export function ligarReflexoDaAgua(pipeline: Pick<Pipeline, 'renderer' | 'antesDaCena' | 'fundoAgua'>): void {
+/** A água em menos pixels (`agua_menor`) só cabe na ALTA do MODO NATURAL: ela precisa da cópia da cena, e a pintura e o Pixel têm alvo próprio. */
+const menorCabe = (p: Pick<Pipeline, 'estiloImagem'>): boolean => refracaoLigada && p.estiloImagem === null;
+
+/** Antes da cena, em todo quadro do jogo: o tamanho da água e o espelho de plantas que os rios e lagos leem (`agua_espelho`). */
+export function ligarReflexoDaAgua(pipeline: Pick<Pipeline, 'renderer' | 'antesDaCena' | 'fundoAgua' | 'estiloImagem'>): void {
   pipeline.antesDaCena = (cena, camera, w, h) => {
+    prepararAguaMenor(w, h, menorCabe(pipeline));
     // Só vale a cópia deste quadro (a névoa pode estar à vista sem água na tela).
     if (!pipeline.fundoAgua.copiado) luzAgua.tAguaProf.value = null;
     if (reflexoModo !== 'ceu') desenharEspelho(pipeline.renderer, cena, camera, w, h, luzAgua.uAguaZenite.value);
   };
 }
 
-/** Compila o que o espelho de plantas usaria para `raiz` (a cena no boot, um chunk novo), se o perfil o usa. */
-export function aquecerReflexoDaAgua(renderer: THREE.WebGLRenderer, raiz: THREE.Object3D): void {
-  if (reflexoModo !== 'ceu') aquecerEspelho(renderer, raiz);
+/** Compila o que o espelho de plantas e a água em menos pixels usariam para `raiz` (a cena no boot, um chunk novo), se o perfil os usa. */
+export function aquecerReflexoDaAgua(pipeline: Pick<Pipeline, 'renderer' | 'target' | 'estiloImagem'>, raiz: THREE.Object3D, cena: THREE.Scene, camera: THREE.Camera): void {
+  if (reflexoModo !== 'ceu') aquecerEspelho(pipeline.renderer, raiz);
+  const { width: w, height: h } = pipeline.target;
+  prepararAguaMenor(w, h, menorCabe(pipeline));
+  aquecerAguaMenor(pipeline.renderer, raiz, cena, camera, w, h);
+}
+
+/** Depois de trocar o MODO: a água muda de programa inteira, e nada dela fica para compilar andando. */
+export function trocarAguaDoModo(pipeline: Pick<Pipeline, 'renderer' | 'target' | 'estiloImagem'>, cena: THREE.Scene, camera: THREE.Camera): void {
+  aquecerReflexoDaAgua(pipeline, cena, cena, camera);
+  aquecerLaminas(pipeline.renderer, cena, camera, pipeline.target);
 }
 
 const CAMERA_DA_AGUA = {
@@ -389,8 +403,19 @@ export function copiarFundoAgua(
     return;
   }
   luzAgua.uAguaRefracao.value = refracaoLigada ? 1 : 0;
-  if (f.copiado) return;
-  f.copiado = true;
+  let soltou = false;
+  if (!f.copiado) {
+    f.copiado = true;
+    soltou = copiarCena(renderer, f, alvo, img, cena, camera, querReflexo);
+  }
+  if (cena && camera) soltou = desenharAguaMenor(renderer, cena as THREE.Scene, camera, alvo) || soltou;
+  // A cópia da profundidade, o passe do animal e a água em menos pixels soltam o alvo da cena.
+  if (soltou) renderer.setRenderTarget(alvo);
+}
+
+/** A cópia do quadro e o animal refletido. `true`: soltou o alvo da cena. */
+function copiarCena(renderer: THREE.WebGLRenderer, f: FundoAgua, alvo: THREE.WebGLRenderTarget, img: { width: number; height: number },
+  cena: THREE.Object3D | undefined, camera: THREE.Camera | undefined, querReflexo: boolean): boolean {
   let soltou = false;
   if (refracaoLigada) {
     renderer.copyFramebufferToTexture(f.textura);
@@ -407,8 +432,7 @@ export function copiarFundoAgua(
   }
   corpoRefletido.uAguaCorpoCaixa.value.set(0, 0, 0, 0);
   if (querReflexo && cena && camera) soltou = desenharCorpoNaAgua(renderer, cena as THREE.Scene, camera, CAMERA_DA_AGUA, img.width, img.height) || soltou;
-  // A cópia da profundidade e o passe do animal soltam o alvo da cena.
-  if (soltou) renderer.setRenderTarget(alvo);
+  return soltou;
 }
 
 /** A névoa de uma cachoeira está na lista que o three está desenhando? */
@@ -582,7 +606,7 @@ export function materialAguaRasa(
     // DS30: a lâmina não recebe a sombra do sol (`receiveShadow` falso): sem a conta, sai também o varying dela.
     shader.vertexShader = `#undef USE_SHADOWMAP\n${shader.vertexShader}`;
     shader.fragmentShader = `#undef USE_SHADOWMAP\n${shader.fragmentShader}`;
-    Object.assign(shader.uniforms, luzAgua, uniformsBeira, {
+    Object.assign(shader.uniforms, luzAgua, uniformsBeira, uniformsAguaMenor, {
       uAguaRasaAntiga: { value: paletaAntiga[0] },
       uAguaFundaAntiga: { value: paletaAntiga[1] },
     });
@@ -650,13 +674,21 @@ ${VERTICE_CORREDEIRA}#endif
   vProfAgua = profAgua;
   vFluxoAgua = fluxoAgua;
   vTurvoAgua = turvoAgua;
-  vPedrasAgua = pedrasDoVertice(vAguaXZ);`,
+#ifdef AGUA_COMPOR
+  vPedrasAgua = ivec2(0);
+#else
+  vPedrasAgua = pedrasDoVertice(vAguaXZ);
+#endif`,
       );
+    if (shader.defines && 'AGUA_COMPOR' in shader.defines) {
+      shader.fragmentShader = FRAGMENTO_COMPOR;
+      return;
+    }
     shader.fragmentShader = shader.fragmentShader
       .replace(
         '#include <common>',
         `#include <common>
-${NO_QUADRADO}varying vec2 vAguaXZ;
+${NO_QUADRADO}${DECLARA_AGUA_MENOR}varying vec2 vAguaXZ;
 varying vec3 vAguaMundo;
 uniform float uAguaTempo;
 #ifdef BEIRA_VIVA
@@ -889,7 +921,11 @@ ${GLSL_ESPELHO}
       // dentro (até ~12 cm), sem passar da malha.
       if (vMargemAgua < 0.6) dMargem -= 0.06 * (1.0 + beiraForma(vAguaXZ, 0.5));
 #endif
+#ifdef AGUA_MENOR
+      margemMenor = dMargem;
+#else
       recorte = smoothstep(-0.02, 0.05, dMargem);
+#endif
       // Espuma fina: uma linha nítida na beira e uma marola que vai e volta.
       float linha = 1.0 - smoothstep(0.05, 0.12 + 0.04 * nBeira, dMargem);
       float vaivem = 0.24 + 0.05 * sin(uAguaTempo * 0.9 + nBeira * 5.0);
@@ -911,7 +947,12 @@ ${GLSL_ESPELHO}
     diffuseColor.a = aguaCobertura;
     // DS30: o que a margem recorta (até um quinto dos pixels da lâmina nos rios estreitos) para aqui. Só
     // com o quadrado 2×2 todo recortado: o vizinho que fica ainda pede derivadas (cáustica, brilho dos astros).
+#ifdef AGUA_MENOR
+    // O recorte fica para quem compõe; aqui a água passa uns pixels da beira, que o filtro lê.
+    if (NO_QUADRADO(max(margemMenor + 0.04 + 2.0 * fwidth(vMargemAgua), 0.0)) <= 0.0) discard;
+#else
     if (NO_QUADRADO(aguaCobertura) <= 0.0) discard;
+#endif
     // Fluidez (A5): o que a água carrega ou o que bate nela vira espuma fosca,
     // como a da beira (sem reflexo nem brilho por cima).
     {
@@ -1025,6 +1066,11 @@ ${LUZ_DA_CORREDEIRA}#endif
                      (1.0 - turvo);
     vec3 corpoAgua = outgoingLight;
     float alfaAgua = 1.0;
+#ifdef AGUA_MENOR
+    desvioMenor = normalAgua.xz * clamp(profAgua * 5.0, 0.0, 1.0);
+    kFundo = transm * (1.0 + caustica * 0.65);
+    outgoingLight = corpoAgua * (1.0 - transm);
+#else
     if (uAguaRefracao > 0.5) {
       // Refração: o leito (a cena opaca, copiada antes da 1ª lâmina) visto
       // através da superfície ondulada; o desvio cresce com a profundidade.
@@ -1045,6 +1091,7 @@ ${LUZ_DA_CORREDEIRA}#endif
       alfaAgua = clamp(1.0 - dot(transm, vec3(0.3333)), 0.2, 1.0);
       outgoingLight = corpoAgua + irradAgua * caustica * 0.18 * (1.0 - alfaAgua) / alfaAgua;
     }
+#endif
     // B45c: a espuma é a da 0.1.106, mais branca: a cor e a luz que a acende
     // puxadas para o neutro (o sol da tarde a deixava amarelada), na mesma
     // luminância (ESPUMA_BRANCA).
@@ -1058,6 +1105,9 @@ ${LUZ_DA_CORREDEIRA}#endif
     float soRisco = clamp(aguaRiscosLinha / max(aguaEspumaLinha, 1e-4), 0.0, 1.0);
     soRisco *= soRisco;
     corEspuma = mix(corEspuma, outgoingLight, ${RISCOS_SUAVE.toFixed(2)} * soRisco * soRisco);
+#ifdef AGUA_MENOR
+    kFundo *= mix(1.0, ${RISCOS_SUAVE.toFixed(2)} * soRisco * soRisco, aguaEspumaLinha);
+#endif
     outgoingLight = mix(outgoingLight, corEspuma, aguaEspumaLinha);
     float alfaCorpo = max(alfaAgua, aguaEspumaLinha * 0.92);
     // O reflexo (A3), por cima do corpo da água (leito refratado + luz
@@ -1096,6 +1146,9 @@ ${LUZ_DA_CORREDEIRA}#endif
     float alfaTotal = forcaRef + (1.0 - forcaRef) * alfaCorpo;
     outgoingLight = (refletido * forcaRef + outgoingLight * ((1.0 - forcaRef) * alfaCorpo)) / max(alfaTotal, 1e-4);
     diffuseColor.a = alfaTotal * aguaCobertura;
+#ifdef AGUA_MENOR
+    kFundo *= (1.0 - forcaRef) * alfaCorpo / max(alfaTotal, 1e-4);
+#endif
   }
   // B2 cobre a camada da água também sem refração (MÉDIA/BAIXA).
   // Compensa o alfa: o brilho não some nos perfis de composição por alfa.
@@ -1111,9 +1164,11 @@ ${LUZ_DA_CORREDEIRA}#endif
       brilho += uAguaBrilhoLua * min(60.0 * aguaReflexoAstro(uAguaAstroLua, uAguaRaioLua, gAgua, vistaAgua), 2.0);
   }
   outgoingLight += brilho * uAguaBrilho * semEspuma * aguaCobertura / max(diffuseColor.a, 0.2);`,
-      );
+      )
+      .replace('#include <dithering_fragment>', `#include <dithering_fragment>\n${GRAVA_AGUA_MENOR}`);
     luzAgua.tAguaCaustica.value ??= texturaDaCaustica();
   };
+  comAguaMenor(material);
   return material;
 }
 
@@ -1536,7 +1591,8 @@ export function* obraGeometriaPocas(
   geo.setAttribute('turvoAgua', new THREE.Float32BufferAttribute(turvos, 1));
   geo.setIndex(indices);
   yield;
-  if (indices.length) geo.computeVertexNormals();
+  // Também vazia: sem normais ela pediria outro programa, e é por ela que se compila a água da primeira poça.
+  geo.computeVertexNormals();
   yield;
   geo.computeBoundingSphere();
   return geo;
