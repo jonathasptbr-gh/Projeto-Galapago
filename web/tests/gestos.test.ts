@@ -46,6 +46,32 @@ describe('reconhecedor de gestos', () => {
     expect(nomes(g2.tick(900))).toEqual([]);
   });
 
+  it.each([60, 120, 200, 330, 400])('B120: dois toques em lugares diferentes, com %i ms entre eles, são dois toques, cada um no seu ponto', (vao) => {
+    const g = novo(), a = v2(100, 400), b = v2(300, 400), saiu: string[] = [];
+    const ver = (evs: EventoGesto[]): void => { saiu.push(...evs.map((e) => `${e.gesto}@${e.fim.x}`)); };
+    ver(toque(g, a, 0, 80));
+    for (let t = 90; t < 80 + vao; t += 16) ver(g.tick(t));
+    g.iniciar(1, b, 80 + vao);
+    // Como no jogo: antes de soltar, o que estava vencido sai com o retrato dele.
+    ver(g.tick(160 + vao, true));
+    expect(saiu).toEqual(['toque@100']);
+    ver(g.soltar(1, b, 160 + vao));
+    for (let t = 170 + vao; t < 1500; t += 16) ver(g.tick(t));
+    expect(saiu).toEqual(['toque@100', 'toque@300']);
+  });
+
+  it('B120: o traço longe, logo depois do toque, não o come nem o atrasa; perto, o toque espera a janela do duplo', () => {
+    for (const [x, sai] of [[300, true], [130, false]] as const) {
+      const g = novo();
+      toque(g, v2(100, 400), 0, 80);
+      g.iniciar(1, v2(x, 400), 150);
+      expect(nomes(g.tick(160))).toEqual(sai ? ['toque'] : []);
+      g.mover(1, v2(x + 60, 400), 200);
+      expect(nomes(g.tick(430))).toEqual(sai ? [] : ['toque']);
+      expect(nomes(g.soltar(1, v2(x + 90, 400), 500))).toEqual(['trajetoria']);
+    }
+  });
+
   it('toque longo vira nada', () => {
     const g = novo();
     expect(nomes(toque(g, v2(600, 300), 0, 500))).toEqual(['nada']);
