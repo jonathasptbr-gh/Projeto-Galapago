@@ -742,7 +742,7 @@ export interface OpcoesSombraTela {
    * Sem leitor, sol ou sombra em intensidade 0 dispensam o passe (L1.9).
    */
   leitorDoMapa?: () => boolean;
-  /** Tempo de GPU por passe (`?perf=1`); `null` desligado. */
+  /** Tempo de GPU por passe; `null` não mede. */
   cronometro?: () => CronometroGpu | null;
 }
 

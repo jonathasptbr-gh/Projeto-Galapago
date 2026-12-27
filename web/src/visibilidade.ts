@@ -53,8 +53,8 @@ export const CATEGORIAS = [
 export type Categoria = (typeof CATEGORIAS)[number];
 
 /**
- * A categoria de um objeto desenhável, pelo nome: a tabela única do censo, das
- * etapas da GPU que escondem uma categoria inteira e do `?perf=1`.
+ * A categoria de um objeto desenhável, pelo nome: a tabela única do censo e das
+ * etapas da GPU que escondem uma categoria inteira.
  */
 export function categoriaDe(o: THREE.Object3D): Categoria {
   // L3.3: os blocos e as juntas de sombra (`sombra-bloco:nível:cx,cz|Malha`) contam como a malha deles.

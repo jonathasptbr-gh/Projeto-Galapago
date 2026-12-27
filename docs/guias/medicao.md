@@ -5,12 +5,10 @@ Tudo fica em ⚙ › **MEDIÇÃO E TESTES** e ⚙ › **TELEPORTE**. O que o qua
 **Regra do operador:** o que ele precisa testar ganha um botão no mesmo commit, nunca só um parâmetro na URL. Lugar ou momento vai no TELEPORTE. A mudança entra fixa, sem liga/desliga para comparar; o que ele não gostar se reverte.
 
 ## O tempo do quadro
-Arquivos: `medidor_trabalho.ts`, `metrica_quadros.ts`, `metrica_streaming.ts`, `medidor_perf.ts`, `cronometro_gpu.ts`
+Arquivos: `medidor_trabalho.ts`, `metrica_quadros.ts`, `metrica_streaming.ts`, `cronometro_gpu.ts`
 
 - FPS, em ⚙ e no FPS NA TELA, e os tempos de quadro do registro: a métrica usa o intervalo real entre quadros, não o `dt` limitado da simulação.
 - **Potencial:** o navegador entrega um quadro por atualização da tela. Isso limita o que se mostra, não quanto se trabalha: a vazão se mede no [TESTE DE LIMITES](#teste-de-limites). O `potencial N fps`, em ⚙, é quantos quadros caberiam sem esse teto, pelo tempo que a CPU trabalha no quadro.
-- **`?perf=1`** abre um medidor à parte (fica guardado; `?perf=0` desliga): FPS médio e 1 % pior, p95 e p99, resolução, e botões que tiram um sistema por vez (sombra, copa, flora, grama, água, pós, DPR 1).
-  - **MEDIR** roda a sequência sozinho e COPIAR leva a tabela. Mostra o tempo de GPU por passe onde existe `EXT_disjoint_timer_query_webgl2`, que no Chrome do Android costuma faltar.
 - `metrica_streaming.ts` prende a cada troca de janela os quadros do preparo e os `QUADROS_POS_TROCA` seguintes, com quantos se perderam (`perdidoMs` do ritmo).
 
 ## Registro detalhado
@@ -125,7 +123,7 @@ Arquivos: `visibilidade.ts`, `visibilidade_etapas.ts`, `sombra_conferencia.ts`
 Conta o que o quadro desenha e não aparece: fragmentos pintados e escondidos por categoria (por estêncil, num alvo próprio), instâncias fora da vista e da tesoura da sombra, e o que cada categoria muda no mapa de sombra.
 
 - `__GALAPAGO__.visibilidade` tem `tela`, `instancias`, `sombra` e `variante`. Para as estações dos testes: `node bench/visibilidade_censo.mjs` em `web/`, depois do build. O peso de cada material no fragmento: `custo_fragmento.mjs`, ali do lado (compara; não é tempo).
-- `categoriaDe` é a tabela única de categorias, pelo nome do objeto: serve ao censo, às etapas da GPU e ao `?perf=1`. Objeto novo precisa cair nela.
+- `categoriaDe` é a tabela única de categorias, pelo nome do objeto: serve ao censo e às etapas da GPU. Objeto novo precisa cair nela.
 - **Recusados, sem ganho acima do ruído:** na sombra, recortar planta baixa e rocha ou tirar o tronco de dentro da copa; grama da frente para trás; opacos antes do pré-passe da grama. Não desenhar bicho fora da vista quase não poupa processador.
 
 ## Régua de memória

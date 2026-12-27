@@ -2021,7 +2021,7 @@ export function criarSistemaGrama(
         malhas.push(malha);
         soltar.push(() => malha.dispose());
         // A gêmea mora no mesmo grupo: some junto quando o grupo `grama` é
-        // escondido (medidor `?perf=1`). Fora de `camadas`: não é uma malha
+        // escondido. Fora de `camadas`: não é uma malha
         // a mais de grama para quem conta.
         const gemea = matPre ? gemeaDePrepasse(malha, matPre) : null;
         if (gemea) sub.add(gemea);

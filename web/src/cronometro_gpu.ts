@@ -1,12 +1,11 @@
 /**
- * TEMPO DE GPU POR PASSE (`?perf=1`, L0.5; registro detalhado, 2026-12-15) —
+ * TEMPO DE GPU POR PASSE (registro detalhado, 2026-12-15) —
  * `EXT_disjoint_timer_query_webgl2`.
  *
- * Existe com a extensão presente (no Chrome do Android ela costuma faltar: o
- * painel diz isso e segue sem). O registro detalhado (sempre ligado) o cria
- * quando o `?perf=1` não criou, então onde a extensão existe há uma consulta
- * `TIME_ELAPSED` por trecho e um `coletar()` por quadro sempre. Sem a
- * extensão o `Pipeline` tem `cronometro = null` e não faz chamada de GL a mais.
+ * O registro (sempre ligado) o cria onde a extensão existe (no Chrome do
+ * Android ela costuma faltar): uma consulta `TIME_ELAPSED` por trecho e um
+ * `coletar()` por quadro. Sem a extensão o `Pipeline` tem `cronometro = null`
+ * e não faz chamada de GL a mais.
  *
  * Uma consulta de tempo por trecho, uma de cada vez (o GL não aninha
  * `TIME_ELAPSED`): o passe da cena é partido em volta do da sombra, que
@@ -16,7 +15,7 @@
  */
 
 export type PasseGpu = 'sombra' | 'cena' | 'meio' | 'final';
-export const PASSES_GPU: readonly PasseGpu[] = ['sombra', 'cena', 'meio', 'final'];
+const PASSES_GPU: readonly PasseGpu[] = ['sombra', 'cena', 'meio', 'final'];
 
 interface ExtTimer {
   readonly TIME_ELAPSED_EXT: number;
@@ -30,27 +29,14 @@ interface Pendente {
   fim: boolean;
 }
 
-/** Soma por passe e quadros completos: média em ms por quadro (pura, testada). */
-export function mediaGpuMs(somaNs: Readonly<Record<PasseGpu, number>>, quadros: number): Record<PasseGpu, number> | null {
-  if (quadros <= 0) return null;
-  const r = { sombra: 0, cena: 0, meio: 0, final: 0 };
-  for (const p of PASSES_GPU) r[p] = somaNs[p] / quadros / 1e6;
-  return r;
-}
-
 export class CronometroGpu {
   /** Trechos livres, reaproveitados com a consulta (sem alocar por quadro). */
   private readonly livres: Pendente[] = [];
   private readonly pendentes: Pendente[] = [];
   private ativo: Pendente | null = null;
-  private readonly soma: Record<PasseGpu, number> = { sombra: 0, cena: 0, meio: 0, final: 0 };
-  private quadros = 0;
   /** ns por passe do quadro em leitura (os trechos chegam em ordem). */
   private readonly doQuadro: Record<PasseGpu, number> = { sombra: 0, cena: 0, meio: 0, final: 0 };
-  /**
-   * Registro detalhado: chamado a cada quadro completo lido, com ms por passe
-   * (`registro_desempenho`). Sem ele, só a média de sempre.
-   */
+  /** Registro detalhado: chamado a cada quadro completo lido, com ms por passe (`registro_desempenho`). */
   aoQuadro: ((sombra: number, cena: number, meio: number, final: number) => void) | null = null;
 
   private constructor(
@@ -58,7 +44,7 @@ export class CronometroGpu {
     private readonly ext: ExtTimer,
   ) {}
 
-  /** `null` sem a extensão (o painel mostra que falta). */
+  /** `null` sem a extensão. */
   static criar(gl: WebGL2RenderingContext): CronometroGpu | null {
     const ext = gl.getExtension('EXT_disjoint_timer_query_webgl2') as ExtTimer | null;
     return ext ? new CronometroGpu(gl, ext) : null;
@@ -107,11 +93,8 @@ export class CronometroGpu {
     for (; lidos < this.pendentes.length; lidos++) {
       const p = this.pendentes[lidos];
       if (!gl.getQueryParameter(p.q, gl.QUERY_RESULT_AVAILABLE)) break;
-      const ns = gl.getQueryParameter(p.q, gl.QUERY_RESULT) as number;
-      this.soma[p.passe] += ns;
-      this.doQuadro[p.passe] += ns;
+      this.doQuadro[p.passe] += gl.getQueryParameter(p.q, gl.QUERY_RESULT) as number;
       if (p.fim) {
-        this.quadros++;
         const q = this.doQuadro;
         this.aoQuadro?.(q.sombra / 1e6, q.cena / 1e6, q.meio / 1e6, q.final / 1e6);
         q.sombra = 0;
@@ -136,16 +119,5 @@ export class CronometroGpu {
     this.pendentes.length = 0;
     this.ativo = null;
     for (const p of PASSES_GPU) this.doQuadro[p] = 0;
-  }
-
-  /** Recomeça a média (o medidor zera junto com a janela de quadros). */
-  zerar(): void {
-    for (const p of PASSES_GPU) this.soma[p] = 0;
-    this.quadros = 0;
-  }
-
-  /** ms de GPU por quadro em cada passe, na média desde o último `zerar`. */
-  media(): Record<PasseGpu, number> | null {
-    return mediaGpuMs(this.soma, this.quadros);
   }
 }

@@ -266,7 +266,6 @@ import { EsperaBacias } from './sim/espera_bacias';
 import type { Abalo, TipoAbalo, VentoMicro } from './sim/abalo';
 import { criarQuedaDeFrutos, ligarBotoesFrutos } from './frutos_queda';
 import { CHAVE_MODO, PERFIS, ROTULO_MODO, dprTravado, modoInicial, proximoModo, qualidadeInicial, type NomeModo, type NomeQualidade } from './qualidade';
-import { MedidorPerf, perfPedido } from './medidor_perf';
 import { OTIM } from './otim';
 import { EMULACAO_MEDIUMP, ULTIMO_MEDIUMP } from './fragmento_mediump';
 import { conferirMatrizes, congelarFixo } from './matrizes_fixas';
@@ -538,14 +537,6 @@ if (ESTILO2_INICIAL !== null) estilo2.usar(ESTILO2_INICIAL);
 aplicarModo();
 // T3: a copa de ramos só nas qualidades alta e média (antes da flora nascer).
 definirFolhagemT3(PERFIS[qualidade].folhagemT3);
-/** RV-D: medidor de FPS para o aparelho (`?perf=1`); desligado é `null` e não custa nada. */
-// AC21: no ensaio o medidor só vem da URL do ensaio (que não o pede), nunca do guardado.
-const perf = perfPedido(ENSAIO ? '' : location.search, lerEscolhaDoJogador, (k, v) => {
-  if (v === null) apagarPreferencia(k);
-  else gravarPreferencia(k, v);
-})
-  ? new MedidorPerf({ pipeline, qualidade: () => qualidade, reaplicarQualidade: () => aplicarQualidade() })
-  : null;
 
 let world: World | null = null;
 let cenaJanela: CenaJanela | null = null;
@@ -863,12 +854,12 @@ function heapMb(): number {
 }
 
 /**
- * Tempo de GPU por passe no registro: o cronômetro do `?perf=1`, ou um próprio
- * quando a extensão existe (no Chrome do Android ela costuma faltar).
+ * Tempo de GPU por passe no registro, quando a extensão existe (no Chrome do
+ * Android ela costuma faltar).
  */
 function ligarGpuNoRegistro(): void {
   const gl = pipeline.renderer.getContext();
-  if (!pipeline.cronometro && typeof WebGL2RenderingContext !== 'undefined' && gl instanceof WebGL2RenderingContext) {
+  if (typeof WebGL2RenderingContext !== 'undefined' && gl instanceof WebGL2RenderingContext) {
     pipeline.cronometro = CronometroGpu.criar(gl);
   }
   const c = pipeline.cronometro;
@@ -4648,14 +4639,11 @@ function quadroDoLoop(now: number): void {
   desempenho.marca(F.luz_agua);
   atualizarEstiloDoQuadro();
   quadroDoSom(dtReal, eventosCorpo, pausa);
-  perf?.antes(scene);
   desempenho.marca(F.estilo);
   pipeline.render(scene, rig.camera);
   desempenho.marca(F.render);
-  perf?.depois();
   ORCAMENTO.fechar(performance.now() - inicioTrabalho);
   medidorTrabalho.registrar(ORCAMENTO.anteriorMs);
-  perf?.quadro(intervalo, performance.now() - inicioTrabalho);
 
   const fpsReal = metrica.fps;
   const duracaoJanelaMs = metrica.duracaoJanelaMs;

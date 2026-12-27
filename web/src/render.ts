@@ -208,7 +208,7 @@ export class Pipeline {
   private materialCru: THREE.ShaderMaterial | null = null;
   /** Opção de imagem Pixel 1/3 (`estilo_imagem.ts`); `null` nas outras. */
   estiloImagem: GanchoEstiloImagem | null = null;
-  /** Tempo de GPU por passe (`?perf=1` com a extensão); `null` não mede nada. */
+  /** Tempo de GPU por passe (com a extensão); `null` não mede nada. */
   cronometro: CronometroGpu | null = null;
   /** Sombra do luminar que os feixes leem (L1.11: matriz e mapa lidos depois do passe). */
   private sombraFeixes: THREE.LightShadow | null = null;
