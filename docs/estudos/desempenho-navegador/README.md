@@ -40,14 +40,15 @@ O que os criadores do Chrome, do V8, do three e da GPU recomendam, cruzado com o
 
 - **O relógio engana o processador.** Segurando 60, o aparelho roda a CPU a ~40%: a carga fixa leva 3,2 ms no jogo e 1,4 a pleno, 2,3 a 2,6 vezes. Os 10 a 12,5 ms são desse relógio, por isso quase iguais em todo lugar; a pleno, o desenho leva 4 a 8.
 - **Quem limita é a GPU a pleno:** 8,6 ms no campo, 9,3 na margem, 10,6 a 11,5 em oito lugares, 12,3 na mata e 12,8 no outono. Para 100 de possível faltam 1 a 3 ms nesses dez. Isso é pela rajada; solto da tela, a CPU faz 54 a 81% do quadro ([medição confiável](../medicao-confiavel/README.md#no-modo-normal)).
-- **Onde vai a CPU:** o desenho é 67 a 84% do quadro. Cena 3,2 a 3,9 ms, percurso e cortes 2,0 a 2,7, sombra 1,4 a 2,9, espelho 0,5, água 0,5. Cena, percurso e cortes quase não mudam do campo (600 chamadas GL) ao outono (1.240): é custo fixo, não por chamada.
+- **Onde vai a CPU:** o desenho é 67 a 84% do quadro. Cena 3,2 a 3,9 ms, percurso e cortes 2,0 a 2,7, sombra 1,4 a 2,9, espelho 0,5, água 0,5.
+  Cena, percurso e cortes quase não mudam do campo (600 chamadas GL) ao outono (1.240), mas não é custo fixo: há um piso por material, e o relógio baixo achata o resto ([cena e copas](../cena-e-copas/README.md#1-o-processador)).
 - **A etapa da GPU mistura os dois:** no quadro parado, 13 a 16 dos 24 a 30 ms são envio na CPU. Da sombra, um terço é envio (3 a 4 dos 12 ms no outono); do espelho, metade (1,9 de 3,4 no lago). Moitas e passe final são só GPU.
 - **Os ms crus saem inflados:** em 5 dos 7 testes a referência subiu de ~24 para ~39 ms segundos depois de começar, com o relógio dado como cheio nas pontas. No pleno, a sombra do outono custa 9,2 ms por redesenho (4,6 no quadro médio, antes da mistura).
 - **Sem dono:** as etapas medidas somam 15 a 40% da cena; no lago, 29 dos 34 ms. Chão, copas, grama e troncos não rodaram no S24.
 - **Sol baixo, pela conta:** com a sombra refeita em todo quadro, a GPU a pleno dá 16 ms no outono (62 quadros), 14,5 na mata e 14,3 no alto. Sombra mais comprida pode custar mais: não medido.
 - **Engasgos da corrida:** os 6 são um quadro de 18 a 30 ms de trabalho no relógio baixo (desenho de 13 a 19, mais ~4,5 do preparo); um com coleta. Parada no outono, a microfauna fez um pico de 27,7 ms.
 - **Ordem sugerida, com a mesma imagem:** pôr chão, copas, grama e troncos no roteiro do S24, para dar dono ao resto; depois a sombra (o maior dono medido, DS19), o espelho (DS7) e o pré-passe nas moitas e plantas baixas. À parte, o pico da microfauna.
-- **Sem corte à vista:** as copas, porque tirar a conta do furo rendeu 2 ms.
+- **Copas:** tirar a conta do furo rendeu 2 ms; o corte a provar é a [ordem dos cartões](../cena-e-copas/README.md#o-desperdício-achado-a-ordem-dos-cartões).
 
 ## O que aprendemos
 
