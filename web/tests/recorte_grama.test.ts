@@ -306,6 +306,8 @@ describe('recorte da grama por instância na tela (P3)', () => {
     // O chunk anda e a câmera não; a altura do estilo muda a caixa; uma instância vai para longe.
     const mudancas: [string, () => void, () => void][] = [
       ['chunk', () => { mundo.position.x = 3; cena.updateMatrixWorld(true); }, () => { mundo.position.x = 0; cena.updateMatrixWorld(true); }],
+      ['chunk em z', () => { mundo.position.z = 3; cena.updateMatrixWorld(true); }, () => { mundo.position.z = 0; cena.updateMatrixWorld(true); }],
+      ['chunk em y', () => { mundo.position.y = 0.5; cena.updateMatrixWorld(true); }, () => { mundo.position.y = 0; cena.updateMatrixWorld(true); }],
       ['altura', () => { u.uGramaAltura.value = alto * 3; }, () => { u.uGramaAltura.value = alto; }],
     ];
     for (const [nome, faz, desfaz] of mudancas) {
