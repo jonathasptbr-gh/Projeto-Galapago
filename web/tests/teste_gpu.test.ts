@@ -6,7 +6,6 @@ import {
   percentil,
   referenciaEm,
   TesteGpu,
-  textoResultado,
   type EtapaGpu,
   type MedidaItem,
 } from '../src/teste_gpu';
@@ -54,7 +53,7 @@ function rodar(t: TesteGpu, custo: (id: string | null) => number, estavel = () =
   return { agora, quadrosDoTeste };
 }
 
-describe('TESTE DE GPU — sequência', () => {
+describe('etapas da GPU — sequência', () => {
   it('referência no início, no meio e no fim, com cada etapa uma vez', () => {
     const { etapas } = cenario(5);
     const seq = montarSequencia(etapas).map((i) => i.etapa?.id ?? 'ref');
@@ -135,7 +134,7 @@ describe('TESTE DE GPU — sequência', () => {
   });
 });
 
-describe('TESTE DE GPU — interrupção e erro', () => {
+describe('etapas da GPU — interrupção e erro', () => {
   it('interromper no meio desfaz a etapa aplicada e devolve o resultado parcial', () => {
     const { estado, etapas } = cenario(4);
     const t = new TesteGpu(RAPIDO);
@@ -197,7 +196,7 @@ describe('TESTE DE GPU — interrupção e erro', () => {
   });
 });
 
-describe('TESTE DE GPU — cálculo', () => {
+describe('etapas da GPU — cálculo', () => {
   it('mediana e percentil', () => {
     expect(mediana([3, 1, 2])).toBe(2);
     expect(mediana([4, 1, 2, 3])).toBe(2.5);
@@ -237,13 +236,6 @@ describe('TESTE DE GPU — cálculo', () => {
     const sombra = r.etapas.find((e) => e.id === 'sombra')!;
     expect(sombra).toMatchObject({ ms: 24, ref_ms: 30, dif_ms: 6, pct: 20, cpu_ms: 7.2 });
     expect(r.etapas.find((e) => e.id === 'ceu')!.dif_ms).toBe(0.5);
-    const texto = textoResultado(r);
-    expect(texto[0]).toContain('30,0 ms de desenho');
-    expect(texto).toContain('sombra do sol: custa 6,0 ms de 30,0 (20%).');
-    expect(texto).toContain('céu: custa 0,5 ms de 30,0 (2%).');
-    expect(texto).toContain('resolução 1×: economiza 15,0 ms (50%).');
-    // A sombra (mais cara) vem antes do céu.
-    expect(texto.findIndex((l) => l.startsWith('sombra'))).toBeLessThan(texto.findIndex((l) => l.startsWith('céu')));
   });
 
   it('aquecimento no meio do teste não vira custo de etapa', () => {
@@ -258,11 +250,9 @@ describe('TESTE DE GPU — cálculo', () => {
     const r = calcularResultado(medidas);
     expect(r.etapas.map((e) => e.dif_ms)).toEqual([0, 0]);
     expect(r.deriva_pct).toBe(50);
-    expect(textoResultado(r).some((l) => l.startsWith('Atenção: a referência piorou 50%'))).toBe(true);
-    expect(textoResultado(r)).toContain('Sem custo medível: nada, nada 2.');
   });
 
-  it('etapa que deixa o quadro mais lento tem a linha dela, fora do "Sem custo medível"', () => {
+  it('a etapa que deixa o quadro mais lento sai com o custo negativo', () => {
     const med = (indice: number, id: string, rotulo: string, ms: number): MedidaItem => ({ indice, id, rotulo, cpu: [5], total: [ms] });
     const r = calcularResultado([
       med(0, 'referencia', 'r', 30),
@@ -272,18 +262,7 @@ describe('TESTE DE GPU — cálculo', () => {
       med(4, 'sem-prepasse', 'copas sem o pré-passe', 36),
       med(5, 'referencia', 'r', 30),
     ]);
-    const texto = textoResultado(r);
-    expect(texto.slice(1)).toEqual([
-      'céu: custa 1,0 ms de 30,0 (3%).',
-      'copas sem o pré-passe: a etapa deixa o quadro 6,0 ms mais lento que os 30,0 (20%).',
-      'opacos sem a ordem: a etapa deixa o quadro 1,5 ms mais lento que os 30,0 (5%).',
-      'Sem custo medível: nada.',
-    ]);
-    // No modo intercalado a faixa acompanha o sinal da frase.
-    const etapa = { ...r.etapas[3], faixa_ms: [-7, -4.5] as [number, number] };
-    expect(textoResultado({ ...r, etapas: [etapa] })[1]).toBe(
-      'copas sem o pré-passe: a etapa deixa o quadro 6,0 ms mais lento que os 30,0 (20%) [4,5 a 7,0].',
-    );
+    expect(r.etapas.map((e) => [e.id, e.dif_ms])).toEqual([['ceu', 1], ['nada', -0.05], ['sem-ordem', -1.5], ['sem-prepasse', -6]]);
   });
 
   it('registro sem medida de referência não inventa números', () => {
@@ -292,6 +271,6 @@ describe('TESTE DE GPU — cálculo', () => {
     t.interromper('cancelado', 5);
     expect(t.resultado).toBeNull();
     const reg = t.paraRegistro();
-    expect(reg).toMatchObject({ estado: 'interrompido', motivo: 'cancelado', resultado: null, texto: [] });
+    expect(reg).toMatchObject({ estado: 'interrompido', motivo: 'cancelado', resultado: null });
   });
 });

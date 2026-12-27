@@ -21,7 +21,7 @@ export function armazenamentoDaAba(): Storage | null {
 }
 
 /**
- * AC21: no mundo de ensaio do MAPA DE TESTES nada é gravado nem apagado (o
+ * AC21: no mundo de ensaio nada é gravado nem apagado (o
  * save e as preferências do jogador ficam como estavam); a leitura continua.
  * Ligado já na carga do módulo pelo `?ensaio=1`, antes de qualquer gravação.
  */

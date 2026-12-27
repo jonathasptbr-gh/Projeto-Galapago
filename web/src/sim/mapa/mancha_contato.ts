@@ -245,7 +245,7 @@ export function abrigoDePlantasEm(plantas: readonly PlantaChao[], x: number, z: 
  * por ladrilho em `relevo`, a mesma consulta da grama e da taboa). FL1c: e as
  * moitas de esconder longe da água (`moitasDaMataDoRelevo`), POR ÚLTIMO — a
  * sombra delas fica no fim da malha (`quadrosDaMataNoChunk` conta quantos
- * quadriláteros; a etapa do TESTE DE GPU corta por ali).
+ * quadriláteros; a etapa da GPU corta por ali).
  */
 export function arbustosDoChunk(cx: number, cz: number, semente: number, crateras: readonly EdicaoRelevo[] = []): PlantaBeira[] {
   const x0 = cx * TAMANHO_CHUNK, z0 = cz * TAMANHO_CHUNK;

@@ -92,7 +92,7 @@ interface Vaga {
 }
 
 const vagas: Vaga[] = [];
-/** A vaga do teste de GPU (fixa, fora das transições). */
+/** A vaga da etapa da GPU (fixa, fora das transições). */
 let vagaTeste: Vaga | null = null;
 
 function novaVaga(): Vaga {
@@ -346,7 +346,7 @@ export function criarEsmaecer(): Esmaecer {
 }
 
 /**
- * TESTE DE GPU (`sombra-esmaecendo`): os lançadores destes grupos de chunk
+ * A etapa `sombra-esmaecendo` da GPU: os lançadores destes grupos de chunk
  * ficam com a variante do esmaecer a `valor`, parados no meio da transição,
  * até o desfazer.
  */

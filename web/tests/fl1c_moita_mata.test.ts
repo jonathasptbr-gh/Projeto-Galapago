@@ -271,7 +271,7 @@ describe('FL1c: serve de esconderijo, como na beira', () => {
           const arbustos = arbustosDoChunk(cx, cz, s);
           const lista = moitasDaBeira(arbustos);
           const k = arbustos.filter((p) => p.mata).length;
-          // A sombra delas é o fim da malha: a etapa do TESTE DE GPU corta por ali.
+          // A sombra delas é o fim da malha: a etapa da GPU corta por ali.
           const antes = sombraDasMoitas(arbustos.slice(0, lista.length - k), () => 0)?.length ?? 0;
           const toda = sombraDasMoitas(arbustos, () => 0)?.length ?? 0;
           expect((toda - antes) / (4 * PASSO_SOMBRA_MOITA)).toBe(quadrosDaMataNoChunk(cx, cz, s));
@@ -302,7 +302,7 @@ describe('FL1c: serve de esconderijo, como na beira', () => {
 });
 
 describe('FL1c: o desenho é o da moita da beira', () => {
-  it('os cartões da moita da mata são os da moita da beira, com o tom marcado (+2) para a etapa do TESTE DE GPU', () => {
+  it('os cartões da moita da mata são os da moita da beira, com o tom marcado (+2) para a etapa da GPU', () => {
     const ms = moitas(42, 96, 144, 2).slice(0, 20);
     const cm = cartoesDaBeira(ms);
     const cb = cartoesDaBeira(ms.map((p) => ({ ...p, mata: false })));

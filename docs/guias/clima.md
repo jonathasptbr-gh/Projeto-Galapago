@@ -168,7 +168,7 @@ Arquivos: `folhas_chao_view.ts`, `cartoes_chao_view.ts`, `sim/folha_cartao.ts`, 
 - **Custo:** viaja no lote da grama do Worker e usa os uniforms dela; não projeta sombra. Um chunk são até duas malhas (`TRECHOS_FOLHAS`), e só as já caídas são desenhadas.
 - **Peso:** na mata mais cheia medida, ~4.800 peças por chunk (até 6.700) e ~5% a mais de triângulos na tela que os cartões antigos; o resto da janela fica fora do recorte da câmera.
 - **Outro cartão sobre o chão** usa `malhaDeCartoes` e `matrizDeitada`, com o seu material.
-- **Conferir:** `__GALAPAGO__.folhasNoAr()`; no TESTE DE GPU, a etapa `grama` as soma.
+- **Conferir:** `__GALAPAGO__.folhasNoAr()`; a etapa da GPU `grama` as soma.
 
 ## Partículas
 
@@ -279,7 +279,7 @@ A árvore se inclina em parábola: pé parado, topo mais longe, ponta do galho m
 - **Sopro ou batida novos somam** ao que ainda balança: quem perde a vaga segue a curva até o fim (`herdar`).
 - **Peso da altura:** parábola até `DOBRA_ALTURA` e daí uma reta. Só com a parábola, a copa da árvore alta batia no teto e parava enquanto o corpo seguia curvando.
 
-**Conferir:** **RAJADA FORTE AGORA**, em ⚙ › TELEPORTE › MOMENTOS. No [TESTE DE GPU](medicao.md#teste-de-gpu), `copas-sem-vento` e `arvores-campo-parado` medem o custo.
+**Conferir:** **RAJADA FORTE AGORA**, em ⚙ › TELEPORTE › MOMENTOS. Nas [etapas da GPU](medicao.md#etapas-da-gpu), `copas-sem-vento` e `arvores-campo-parado` medem o custo.
 
 **Armadilhas:**
 

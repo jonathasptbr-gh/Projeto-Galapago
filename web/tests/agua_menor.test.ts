@@ -1,19 +1,18 @@
 /** DS47 — a água em menos pixels: a opção, a lâmina que compõe, a gêmea do alvo menor e a vida dos alvos. */
 import { afterEach, describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { alvoDaAgua, aguaMenor, FATORES_DA_AGUA, FRAGMENTO_COMPOR, OpcaoDaAgua, prepararAguaMenor } from '../src/agua_menor';
+import { alvoDaAgua, aguaMenor, FRAGMENTO_COMPOR, OpcaoDaAgua, prepararAguaMenor } from '../src/agua_menor';
 import { configurarQualidadeAgua, copiarFundoAgua, definirPesoCheia, ligarFundoAgua, ligarReflexoDaAgua, luzAgua, materialAguaRasa, trocarAguaDoModo } from '../src/agua_relevo_view';
 import type { Pipeline } from '../src/render';
-import { etapasDoTesteDaAgua } from '../src/etapas_teste_agua';
 import { PERFIS } from '../src/qualidade';
-import { etapasDoJogo, TesteGpuJogo, type ContextoTesteGpu } from '../src/teste_gpu_jogo';
+import { etapasDoJogo, type ContextoTesteGpu } from '../src/teste_gpu_jogo';
 import { contar } from './apoio/shader';
 
 const W = 720, H = 1444;
 /** Como no three, o contador de quadros nunca volta. */
 let quadros = 0;
 afterEach(() => {
-  Object.assign(aguaMenor, { escolha: 0, doTeste: null, soTroca: false, guardar: false });
+  Object.assign(aguaMenor, { escolha: 0 });
   prepararAguaMenor(W, H, false);
   configurarQualidadeAgua(true, true, 'cena');
   definirPesoCheia(0);
@@ -108,28 +107,7 @@ describe('os materiais', () => {
   });
 });
 
-describe('o TESTE DE GPU', () => {
-  it('o teste que compara os tamanhos parte da água cheia, com os alvos guardados; os outros, da opção', () => {
-    const { prepararAgua } = TesteGpuJogo.prototype, estado = () => [aguaMenor.doTeste, aguaMenor.guardar];
-    prepararAgua(['agua', 'agua-1-3']);
-    expect(estado()).toEqual([0, true]);
-    for (const ids of [['agua', 'agua-copia'], []]) {
-      prepararAgua(ids);
-      expect(estado()).toEqual([null, false]);
-    }
-  });
-
-  it('cada etapa troca só o dela e devolve', () => {
-    aguaMenor.cabe = true;
-    const cena = new THREE.Scene(), antes = { ...aguaMenor };
-    cena.add(lamina('lago_rio', materialAguaRasa(undefined, { fixa: true })));
-    for (const [id, troca] of [['agua-1-3', { doTeste: 3 }], ['agua-1-4', { doTeste: 4 }], ['agua-troca', { soTroca: true }]] as const) {
-      const volta = etapasDoTesteDaAgua(cena).find((e) => e.id === id)!.aplicar();
-      expect(aguaMenor, id).toEqual({ ...antes, ...troca });
-      volta();
-      expect(aguaMenor, id).toEqual(antes);
-    }
-  });
+describe('as etapas da GPU', () => {
 
   it('em menos pixels nenhuma etapa desliga a refração: a água voltaria inteira', () => {
     const m = materialAguaRasa(undefined, { fixa: true }), j = jogo([lamina('lago_rio', m)]);
@@ -230,18 +208,11 @@ describe('o quadro', () => {
     prepararAguaMenor(H, W, true);
     expect(soltos).toEqual(['240x481', '180x361']);
     prepararAguaMenor(W, H, true);
-    aguaMenor.guardar = true;
-    aguaMenor.doTeste = FATORES_DA_AGUA['1/3'];
     j.quadro();
     olhar();
-    aguaMenor.doTeste = 0;
+    // A água cheia não guarda o alvo.
+    aguaMenor.escolha = 0;
     expect(j.quadro()).toEqual([]);
-    aguaMenor.soTroca = true;
-    // Só a ida e volta: a profundidade, e nenhuma lâmina.
-    expect(j.quadro().map((x) => x[0])).toEqual(['agua_prof']);
-    expect(soltos).toHaveLength(2);
-    Object.assign(aguaMenor, { soTroca: false, guardar: false });
-    j.quadro();
     expect(soltos).toHaveLength(3);
   });
 

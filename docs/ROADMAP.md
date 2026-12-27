@@ -5,10 +5,10 @@ Lista única do que fazer, só com o vivo; é a tela do operador. O método est�
 ## Agora
 
 - **Prioridade (operador, 24/12):** **só desempenho**, com exclusividade: a fila OT. Os biomas e a ambientação já satisfazem: ali, só ajuste pontual. O topo da lista, com os números: [o que pesa hoje](estudos/desempenho-navegador/README.md#o-que-pesa-hoje).
-- **Meta atual:** a de folga, 90 e 75 de FPS potencial (os 60 em todo lugar, cumpridos). **Objetivo final:** 60 reais o tempo todo, sem travada, e uns 100 de potencial em todos os lugares.
-- **S24 com a água em 1/3 (DS47), fora do carregador** (MAPA): 60 reais nos 13 lugares, 2 quadros perdidos. **Corrida:** 6 engasgos de 33 ms (eram 2), 1 com coleta. Fica em 1/3 (operador).
-- **Possível:** outono 76 (60 na chegada, com a GPU a meio relógio), alto e mata 79, vagalumes 83, os outros de 85 a 93, campo 103. A água poupou 1,4 a 2 ms no lago e nos vagalumes; a mata, sem ela, variou 1,1.
-- **S20 FE (operador, 27/12): não é objetivo ativo**, só teste eventual. **No S24**, sem limite, a CPU faz 54–81% do quadro e o calor tira 32% em 11 min; o pior é a sombra, 63 FPS quente ([1ª rodada](estudos/medicao-confiavel/README.md#a-primeira-rodada-no-s24)). **O MAPA DE ESTRESSE** mede quente; falta conferir.
+- **Meta atual:** a de folga, 90 e 75 de FPS potencial **em economia de energia** (os 60 em todo lugar, cumpridos). **Objetivo final:** 60 reais o tempo todo, sem travada, e uns 100 de potencial em todos os lugares.
+- **S24 com a água em 1/3 (DS47), fora do carregador:** 60 reais nos 13 lugares, 2 quadros perdidos. **Corrida:** 6 engasgos de 33 ms (eram 2), 1 com coleta. Fica em 1/3 (operador).
+- **S24 em economia de energia, quente e sem limite:** abaixo de 75, a sombra (58), grama e copas (65) e tudo junto (69); de 74 a 87, montanha, noite, lago e incêndio ([números](estudos/medicao-confiavel/README.md#em-economia-de-energia)). A sombra é de CPU. **Falta** o operador rodar o TESTE GERAL e o TESTE DE LIMITES novos.
+- **S20 FE (operador, 27/12): não é objetivo ativo**, só teste eventual.
 - **Depois do desempenho:** nascentes da montanha (R47, por imagens, em etapas), escalada (ES1), B99 com LC5b, R46 e FC1. **E então, nesta ordem (operador):** barrancos com volume (RT8b), LC6, LC9 e LC12, LC17, LC13 a LC16, AC11b e AC9b.
 - **Varredura de prova**, uma vez, por volta de 2027-01-22, até US$ 50: as áreas que mais mudaram, revisadas por inteiro, com quem tente derrubar cada achado. Limpo: bem menos que 3 achados por mil linhas e nenhum tipo que o gate barra. Erro repetido: trocar a regra que falhou, não somar outra.
 - A gerência mantém **2 ou 3 sessões de trabalho** ao mesmo tempo, **até 6 na fase de desempenho**, em áreas separadas, com modelo e esforço pela tarefa ([protocolo](PROTOCOLO-AGENTES.md#executar-ou-delegar)), e fecha as decisões antes de abrir (operador). Publicação em conjunto, uma ou duas por dia; conserto urgente sai na hora.
@@ -34,7 +34,6 @@ Os relatados pelo operador e os defeitos que as sessões acham; cada um sai da t
 | B108 | lâmina acima do chão em trechos raros: na laje e na corredeira (até 0,4 u; suspeita: o nível cai depressa); em confluências e no lago da montanha, até 0,8 u (sementes 42, em (-654, -105); 14, em (-833, 443); 2024, em (-610, -23)); dois furos de 1 u rente a uma lagoa (semente 6, em (-226, -13)) | água | aberto, sem pressa |
 | B109 | o registro de desempenho soma a origem da janela duas vezes no `x` e no `z` da série (`main.ts`, `amostraSerie`): o lugar sai errado, e o bioma e a MONTANHA também podem sair | medição | aberto |
 | B110 | alguns tufos de grama nascem sob a crista da ondulação da margem: até 5 cm nas sementes 6, 11 e 14 e 10 cm na 262301052 (26 tufos num trecho; já era assim antes do B107) | flora | aberto, sem pressa |
-| B111 | o e2e `mapa_testes_cpu.spec.mjs` às vezes acha 11 bytes diferentes no passo do erro no meio do desenho: 0 em 47 páginas numa sessão, 4 em 7 e 2 em 6 noutras; causa não provada, suspeita: B112. Os ~3000 bytes: consertado | testes | aberto |
 | B112 | erro no meio do desenho deixa o three na lista 1: `criarOrdemOpacos` só prepara a 0; o reflexo do animal e a névoa da queda a leem congelada (lido, sem teste). Conserto: envolver `renderLists.get` para achar a lista em uso | desenho, água | aberto |
 | B113 | marca na boca da queda em coluna, na emenda da soleira com a folha: fresta escura (semente 99, em (87, -775)) e lasca branca (semente 2, em (-888, -178)) | água | aberto, sem data |
 | B114 | a sombra da planta baixa fica parada enquanto ela dobra no esbarrão ou no sopro (até ~0,5 u): amora, framboesa, rosa-mosqueta, samambaia e folha larga; antes de mexer, medir o custo de redesenhar a sombra guardada | sombra, flora | aberto, sem pressa |
@@ -51,7 +50,7 @@ O esqueleto existe: necessidades, barra, comer, beber, dormir, frio, perigo e ca
 
 ## Acabamento — fila única, ao lado do esqueleto
 
-Na ordem, com o "sim" do operador; em paralelo, só lotes sem arquivos em comum. Cada lote que precisa de medida traz a sua etapa ABBA no TESTE DE GPU. Os RT reúnem os [pedidos](conceito/README.md#estacionamento) do Estacionamento e entram depois das correções (CB).
+Na ordem, com o "sim" do operador; em paralelo, só lotes sem arquivos em comum. Cada lote que precisa de medida traz a sua etapa da GPU. Os RT reúnem os [pedidos](conceito/README.md#estacionamento) do Estacionamento e entram depois das correções (CB).
 
 | # | item | o que entrega |
 |---|------|---------------|

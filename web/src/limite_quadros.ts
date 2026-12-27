@@ -29,7 +29,7 @@ export class LimiteDeQuadros {
     return this.ignorado ? null : this.fps;
   }
 
-  /** O FPS REAL SEM LIMITE roda inteiro sem limite, julgado por 60, e a escolha guardada fica. */
+  /** O TESTE DE LIMITES roda inteiro sem limite, julgado por 60, e a escolha guardada fica. */
   ignorar(): void {
     this.ignorado = true;
     this.fps = 60;

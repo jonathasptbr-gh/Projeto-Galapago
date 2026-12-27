@@ -377,7 +377,7 @@ describe.skipIf(!process.env.GALAPAGO_CORRIDA)('corrida sem desenho (lote 7)', (
     // e a diagonal da semente 7 em zoom 25 (relevo de 61 ms com os pesos calculados aqui).
     ['aparelho (semente 1691292606), zoom 25, rota com curvas', { semente: 1691292606, vel: { x: 0.1, z: 0.06 }, quadros: 1500, worker: NORMAL, altura: 25, yaw: -0.64,
       roteiro: [{ q: 500, vel: { x: -0.05, z: 0.12 } }, { q: 1000, vel: { x: 0.12, z: -0.02 } }] }],
-    // B115: a corrida do MAPA DE TESTES na encosta da montanha, e outras sementes, com o Worker preso.
+    // B115: a corrida do ensaio na encosta da montanha, e outras sementes, com o Worker preso.
     ['B115: encosta da montanha, Worker preso', { semente: 20261130, tempoDeJogo: true, inicio: [-761, 542], vel: { x: -0.139, z: -0.055 }, quadros: 900, worker: PRESO }],
     ['B115: leste, Worker preso, semente 42', { semente: 42, tempoDeJogo: true, vel: { x: 0.15, z: 0 }, quadros: 900, worker: PRESO }],
     ['B115: diagonal, Worker preso, semente 7', { semente: 7, tempoDeJogo: true, vel: { x: 0.11, z: 0.11 }, quadros: 900, worker: PRESO }],

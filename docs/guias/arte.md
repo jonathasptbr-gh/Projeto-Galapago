@@ -70,7 +70,7 @@ Arquivos: `mancha_contato_view.ts`, `sim/mapa/mancha_contato.ts`
 - **Mancha de contato:** resta só nos cogumelos, um disco por pé (`materialPonto`, `MANCHA_PADRAO`). Ela multiplica a cor da tela em três alturas, então escurece o chão e a base da grama em volta. Com sol, anda para o lado oposto; sem sol, volta ao pé, mais fraca e larga.
 - **Abrigo:** as plantas de `ABRIGA` escondem quem para dentro delas, dos [caçadores](fauna.md#saídas-além-de-fugir-e-lutar-e4b-2) e da [microfauna](fauna.md#comida-mínima-e-microfauna-e3d), como a copa, a árvore caída e o [junco](agua.md#faixa-de-abrigo-do-junco). Do [sono e do frio](criatura.md#noite-sono-e-frio-e3), moita não abriga. A que o [fogo](clima.md#fogo) levou não esconde até rebrotar (`abrigoDePlantasDePe`).
 
-**Conferir:** ⚙ › TELEPORTE › LUGARES › **MATA** e **RIO**, ao lado das moitas; etapa `sombra-moitas-beira` do [TESTE DE GPU](medicao.md#teste-de-gpu); teste `r14c_mancha_contato.test.ts`.
+**Conferir:** ⚙ › TELEPORTE › LUGARES › **MATA** e **RIO**, ao lado das moitas; etapa `sombra-moitas-beira` das [etapas da GPU](medicao.md#etapas-da-gpu); teste `r14c_mancha_contato.test.ts`.
 
 **Armadilhas:**
 

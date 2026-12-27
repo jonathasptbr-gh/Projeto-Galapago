@@ -1,5 +1,5 @@
 /**
- * FPS REAL SEM LIMITE: quem roda o jogo sem esperar a tela, só no mundo de ensaio e só durante o teste.
+ * TESTE DE LIMITES: quem roda o jogo sem esperar a tela, só no mundo de ensaio e só durante o teste.
  *
  * O navegador entrega um `requestAnimationFrame` por atualização da tela, mas não limita quanto se trabalha
  * entre dois deles. Aqui o quadro inteiro do jogo (`quadro`, o mesmo do laço) roda de uma mensagem do

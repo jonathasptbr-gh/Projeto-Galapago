@@ -15,7 +15,7 @@
  * - FLORA: some toda a flora instanciada (troncos, copas, plantas, rochas);
  * - GRAMA: some a grama volumétrica (tufos, cartões, flores, moitas da beira);
  * - ÁGUA: some a lâmina d'água (lago, rio e poças), como a etapa `agua` do
- *   TESTE DE GPU;
+ *   etapas da GPU;
  * - PÓS: sem feixes, tilt-shift e FXAA (o passe final continua);
  * - DPR 1: desenha a 1 pixel por pixel CSS (mede o custo da resolução).
  *

@@ -38,12 +38,6 @@ export class OpcaoDaAgua {
 /** `fator` é o do quadro; 0: a água cheia, desenhada direto na cena. */
 export const aguaMenor = {
   escolha: 0,
-  /** O TESTE DE GPU põe outro no lugar da escolha. */
-  doTeste: null as number | null,
-  /** Só no teste: a água cheia, mais a ida e volta a um alvo de 1/3 vazio. */
-  soTroca: false,
-  /** Só no teste: os alvos ficam até o fim, para a etapa não medir a criação deles. */
-  guardar: false,
   /** O perfil e o modo do quadro a aceitam. */
   cabe: false,
   fator: 0,
@@ -140,10 +134,10 @@ function alvoDe(w: number, h: number, fator: number): THREE.WebGLRenderTarget {
 /** Antes de cada quadro, com o tamanho do alvo da cena: a lâmina certa, e nenhum alvo de outro tamanho. */
 export function prepararAguaMenor(w: number, h: number, cabe: boolean): void {
   aguaMenor.cabe = cabe;
-  const fator = aguaMenor.fator = cabe ? aguaMenor.doTeste ?? aguaMenor.escolha : 0;
+  const fator = aguaMenor.fator = cabe ? aguaMenor.escolha : 0;
   for (const m of gemeas.keys()) compor(m, fator > 0);
   for (const [f, alvo] of alvos) {
-    if ((f === fator || aguaMenor.guardar) && alvo.width === lado(w, f) && alvo.height === lado(h, f)) continue;
+    if (f === fator && alvo.width === lado(w, f) && alvo.height === lado(h, f)) continue;
     alvo.dispose();
     alvos.delete(f);
   }
@@ -184,7 +178,7 @@ const corDeAntes = new THREE.Color();
  * O quadro se conhece pelo contador do three, e não por `copiado`: a etapa `agua-copia` do teste não pode pular isto.
  */
 export function desenharAguaMenor(r: THREE.WebGLRenderer, cena: THREE.Scene, camera: THREE.Camera, alvoCena: THREE.WebGLRenderTarget): boolean {
-  const fator = aguaMenor.soTroca ? FATORES_DA_AGUA['1/3'] : aguaMenor.fator;
+  const fator = aguaMenor.fator;
   if (!fator || !alvoCena.depthTexture || feitoNoQuadro === r.info.render.frame) return false;
   feitoNoQuadro = r.info.render.frame;
   const alvo = alvoDe(alvoCena.width, alvoCena.height, fator), quad = passeDaProfundidade(), alfa = r.getClearAlpha();
@@ -198,7 +192,7 @@ export function desenharAguaMenor(r: THREE.WebGLRenderer, cena: THREE.Scene, cam
   r.setClearColor(corDeAntes, alfa);
   // Com a cena, e não null: a névoa dela entra na chave do programa, e o do boot é o mesmo.
   r.renderBufferDirect(camera2d, cena, quad.geometry, quad.material, quad, null as never);
-  if (!aguaMenor.soTroca) for (const { object: o, geometry, material, group } of r.renderLists.get(cena, 0).transparent) {
+  for (const { object: o, geometry, material, group } of r.renderLists.get(cena, 0).transparent) {
     const gemea = geometry && gemeas.get(material);
     if (!gemea) continue;
     gemea.opacity = material.opacity;

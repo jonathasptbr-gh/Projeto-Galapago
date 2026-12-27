@@ -137,7 +137,7 @@ export class Junta {
   }
 }
 
-/** Só o TESTE DE GPU liga: bloco e junta que a etapa tira da vista ficam guardados, e a referência seguinte já desenha com eles, sem remontar. */
+/** Só uma etapa da GPU liga: bloco e junta que a etapa tira da vista ficam guardados, e a referência seguinte já desenha com eles, sem remontar. */
 export const GUARDAR_BLOCOS = { value: false };
 
 interface Registro { vistos: THREE.Mesh[]; passe: number; junta: Junta | null; recusada: THREE.Mesh[] | null; recusadaEm: number }

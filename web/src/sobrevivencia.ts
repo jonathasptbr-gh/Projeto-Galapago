@@ -76,7 +76,7 @@ export interface Sobrevivencia {
   ligada(): boolean;
   relogio(): number;
   morta(): boolean;
-  /** AC21: no MAPA DE TESTES a criatura não morre (`amparar`: vida e trechos num piso). */
+  /** AC21: no ensaio a criatura não morre (`amparar`: vida e trechos num piso). */
   proteger(on: boolean): void;
   /** E4b-2: a vida (0..1), que pesa na intimidação e no trato dos caçadores. */
   vida(): number;
@@ -174,7 +174,7 @@ export function criarSobrevivencia(opts: {
 }): Sobrevivencia {
   const C = DEFS.comer;
   const FS = DEFS.frio_sono;
-  // AC21: no ensaio do MAPA DE TESTES a sobrevivência, o relógio e a dieta ficam no padrão.
+  // AC21: no ensaio a sobrevivência, o relógio e a dieta ficam no padrão.
   let ligada = sobrevivenciaLigada(lerEscolhaDoJogador(CHAVE_SOBREVIVENCIA));
   const guardado = Number(lerEscolhaDoJogador(CHAVE_RELOGIO));
   let relogio = DEFS.relogio_teste.includes(guardado) ? guardado : 1;
@@ -576,7 +576,7 @@ export function criarSobrevivencia(opts: {
   desenharBarras();
   desenharFase();
 
-  /** AC21: o MAPA DE TESTES segura a vida (a criatura não morre durante o roteiro). */
+  /** AC21: o ensaio segura a vida (a criatura não morre durante o roteiro). */
   let protegida = false;
   /** Desligada na tela de morte: a tela sai e fica pronta uma vida nova para quando religar. */
   const cancelarRecomeco = (): void => {
@@ -875,7 +875,7 @@ export function criarSobrevivencia(opts: {
       }
       // E5: o relatório aberto (E5b: ou o da lua) pausa tudo até a escolha.
       if (ciclo.relatorioAberto || painelLua) return;
-      // AC21: no MAPA DE TESTES os trechos e a vida não passam do piso.
+      // AC21: no ensaio os trechos e a vida não passam do piso.
       if (protegida) amparar(nec);
       // E3: o ambiente não precisa ser lido a cada quadro.
       if ((ambS -= dt) <= 0) {

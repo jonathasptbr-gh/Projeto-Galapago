@@ -1,15 +1,12 @@
 /**
- * MAPA DE TESTES: o roteiro (puro) e as contas do resultado.
+ * Os dois testes do ensaio (⚙ › MEDIÇÃO E TESTES): o roteiro (puro) e as contas do resultado.
  *
- * O mundo de ensaio, as estações e os tempos vêm de `dados/mapa_testes.json`. As estações
- * são os piores lugares do mundo para o desenho, achados por medida
- * (`bench/piores_lugares.mjs`), cada uma com a sua cena (clima, mês, hora, zoom, fogo, poça),
- * e um lugar leve de referência. O roteiro: cada estação parada, a corrida que troca de
- * janela, o TESTE DE GPU nas piores e, no fim, a primeira estação de novo (o que ela perdeu é
- * o calor do aparelho). Quem executa é `mapa_testes_view.ts`.
+ * O mundo de ensaio, as estações e os tempos vêm de `dados/mapa_testes.json`. As estações são os piores lugares do
+ * mundo para o desenho, achados por medida (`bench/piores_lugares.mjs`), cada uma com a sua cena (clima, mês, hora,
+ * zoom, fogo, poça), e um lugar leve de referência. O TESTE GERAL joga normal em cada uma e corre pela montanha; o
+ * TESTE DE LIMITES mede os piores casos sem esperar a tela. Quem executa é `mapa_testes_view.ts`.
  */
 import { percentilOrdenado } from './estatistica';
-import { estaCheio, noRelogioPleno, relogioDe, type NoRelogioPleno, type Potencial } from './potencial';
 import { RITMOS, type Ritmo } from './ritmo_quadros';
 import { duracaoDoPlano } from './vazao';
 import type { CaudaFirme, PlanoVazao } from './vazao';
@@ -73,46 +70,44 @@ export interface TemposEnsaio {
   aquecer_max_s: number;
   medir_s: number;
   medir_quadros: number;
-  /** Até quanto a GPU leva para chegar ao relógio cheio antes de cada amostra dela e de cada TESTE DE GPU (s). */
-  aquecer_gpu_s: number;
 }
 
-/** O TESTE DE GPU numa estação: as etapas, na ordem, até `teto_s` (sem ele, o `gpu_teto_s` da versão), em `blocos` ABBA, esperando até `pronto_s` por um programa novo (sem eles, os do teste). */
-export interface GpuEnsaio { estacao: string; etapas: string[]; teto_s?: number; blocos?: number; pronto_s?: number }
-
 /**
- * FPS REAL SEM LIMITE: quanto roda em cada lugar (`medir_s`); `depois`: o possível se mede de novo no fim, já quente.
- * `rodadas`: o roteiro inteiro se repete tantas vezes, cada uma numa ordem (`ordemDaRodada`): é o MAPA DE ESTRESSE.
- * `quente`: as rodadas se medem com o aparelho já quente (`QuenteEnsaio`).
+ * Quando a medida firma, como no `CaudaFirme` do plano, em segundos e %; sem `fps_pct`, o FPS não importa.
+ * `degrau_pct`: a carga fixa da GPU a até tanto da do fim do aquecimento.
  */
-export interface VazaoEnsaio { acalmar_s: number; trecho_s: number; trecho_quadros: number; rodadas?: number; quente?: QuenteEnsaio; estacoes: { estacao: string; medir_s: number; depois?: boolean }[] }
-
-/** Quando a medida firma, como no `CaudaFirme` do plano, em segundos e %; sem `fps_pct`, o FPS não importa. */
-export interface FirmeEnsaio { trechos: number; fps_pct?: number; carga_pct: number; max_s: number }
+export interface FirmeEnsaio { trechos: number; fps_pct?: number; carga_pct: number; degrau_pct?: number; max_s: number }
 /**
- * Medir quente: uma rodada fria primeiro (parada e `fria_s` sem limite, sem margem), depois `aquecer` (o jogo sem limite numa estação,
- * no mínimo `min_s`, até a carga fixa da GPU parar), e então as rodadas, só sem limite, cada visita até `firme`.
+ * TESTE DE LIMITES: o jogo sem esperar a tela. Primeiro `aquecer` (numa estação, no mínimo `min_s`, até a carga fixa da GPU
+ * parar); depois `rodadas` por todas as estações, cada uma numa ordem (`ordemDaRodada`), cada visita até `firme`; e, nas
+ * `piores` que elas acharem, as etapas da GPU.
  */
-export interface QuenteEnsaio { fria_s: number; aquecer: FirmeEnsaio & { estacao: string; trecho_s: number; min_s: number }; firme: FirmeEnsaio }
+export interface LimitesEnsaio {
+  rodadas: number;
+  acalmar_s: number;
+  trecho_s: number;
+  trecho_quadros: number;
+  medir_s: number;
+  aquecer: FirmeEnsaio & { estacao: string; trecho_s: number; min_s: number };
+  firme: FirmeEnsaio;
+  gpu: { piores: number; teto_s: number; aquecer_s: number; etapas: Record<string, string[]> };
+}
 
-/** Uma estação do MAPA DE ESTRESSE: um lugar que já é estação (`lugar`), com outra cena, a pior daquele tipo de peso. */
+/** Uma estação do TESTE DE LIMITES: um lugar que já é estação (`lugar`), com outra cena, a pior daquele tipo de peso. */
 export interface EstacaoDeEstresse extends Pick<EstacaoEnsaio, 'id' | 'rotulo' | 'cena' | 'por_que' | 'esperado'> { lugar: string }
 
-/** `agua` é o teste da água, do chão e das copas, só com o TESTE DE GPU; `real` é o FPS REAL SEM LIMITE, com roteiro próprio; `estresse` é o MAPA DE ESTRESSE, o FPS real em rodadas; `curto`, `realCurto` e `estresseCurto` são os da prova no navegador. */
-export type Versao = 'completo' | 'rapido' | 'agua' | 'curto' | 'real' | 'realCurto' | 'estresse' | 'estresseCurto';
+/** O TESTE GERAL, o TESTE DE LIMITES e a prova de cada um no navegador. */
+export type Versao = 'geral' | 'limites' | 'geralCurto' | 'limitesCurto';
 
 /** O que muda de uma versão do roteiro para a outra. */
 export interface VersaoEnsaio {
-  /** Onde se mede o jogo normal; sem nenhuma, o roteiro é só o TESTE DE GPU. */
   estacoes: string[];
   corrida: boolean;
-  gpu: GpuEnsaio[];
-  gpu_teto_s: number;
   /** Quanto a primeira estação espera a mais antes de medir (s): o aparelho acabou de abrir o mundo. */
   descanso_s?: number;
   tempos: TemposEnsaio;
   max_quadros_corrida?: number;
-  vazao?: VazaoEnsaio;
+  limites?: LimitesEnsaio;
 }
 
 export interface ConfigMapaTestes {
@@ -123,7 +118,7 @@ export interface ConfigMapaTestes {
   /** `param` das opções de TESTES DA VERSÃO ligadas no ensaio (as outras ficam no padrão do código). */
   opcoes: string[];
   estacoes: EstacaoEnsaio[];
-  /** As estações só do MAPA DE ESTRESSE. */
+  /** As estações só do TESTE DE LIMITES. */
   estresse: EstacaoDeEstresse[];
   corrida: CorridaEnsaio;
   versoes: Record<Versao, VersaoEnsaio>;
@@ -131,20 +126,20 @@ export interface ConfigMapaTestes {
 
 /** Um passo do roteiro. */
 export type PassoMapa =
-  | { tipo: 'estacao'; estacao: EstacaoEnsaio; tempos: TemposEnsaio; repete?: boolean }
+  | { tipo: 'estacao'; estacao: EstacaoEnsaio; tempos: TemposEnsaio }
   | { tipo: 'corrida'; corrida: CorridaEnsaio; tempos: TemposEnsaio }
-  | { tipo: 'gpu'; estacao: EstacaoEnsaio; tempos: TemposEnsaio; etapas: string[]; teto_s: number; blocos?: number | undefined; pronto_s?: number | undefined }
-  | { tipo: 'vazao'; estacao: EstacaoEnsaio; tempos: TemposEnsaio; plano: PlanoVazao; rodada?: number; papel?: PapelDaVazao };
+  /** O jogo sem esperar a tela, até a medida firmar; `rodada` nula: só para esquentar, fora do resultado. */
+  | { tipo: 'vazao'; estacao: EstacaoEnsaio; tempos: TemposEnsaio; plano: PlanoVazao; rodada: number | null }
+  /** As etapas da GPU, na ordem, até `teto_s`, depois de até `aquecer_s` levando a GPU ao relógio que ela segura. */
+  | { tipo: 'gpu'; estacao: EstacaoEnsaio; tempos: TemposEnsaio; etapas: string[]; teto_s: number; aquecer_s: number };
 /**
- * Na medida que espera firmar, o sol não sai do lugar da cena: o relógio do jogo anda 1 h em 16 s, e uma visita de 20 s
+ * Na medida sem limite, o sol não sai do lugar da cena: o relógio do jogo anda 1 h em 16 s, e uma visita de 20 s
  * acabaria com outra sombra. Passando disto (h) da hora da cena, a hora volta a ela.
  */
 export const HORA_SEGURA = 0.125;
 export const saiuDaHora = (agora: number, daCena: number): boolean => (((agora - daCena) % 24) + 24) % 24 >= HORA_SEGURA;
-/** No roteiro que mede quente: a visita da rodada fria e o aquecimento; sem papel, a visita vale no resultado. */
-export type PapelDaVazao = 'fria' | 'aquecer';
 
-/** Todas as estações: as dos piores lugares e as do MAPA DE ESTRESSE, cada uma no lugar da estação que ela cita. */
+/** Todas as estações: as dos piores lugares e as do TESTE DE LIMITES, cada uma no lugar da estação que ela cita. */
 export function todasAsEstacoes(cfg: ConfigMapaTestes): EstacaoEnsaio[] {
   return [...cfg.estacoes, ...cfg.estresse.flatMap(({ lugar, ...e }): EstacaoEnsaio[] => {
     const l = cfg.estacoes.find((x) => x.id === lugar);
@@ -178,83 +173,71 @@ export function validarConfig(cfg: ConfigMapaTestes): string[] {
   for (const e of todas) if (!(e.esperado?.chamadas > 0 && e.esperado.triangulos > 0)) erros.push(`esperado de ${e.id}`);
   if (!cfg.corrida.ate.length) erros.push('corrida sem pontos');
   for (const [nome, v] of Object.entries(cfg.versoes)) {
-    if (!v.estacoes.length && !v.gpu.length) erros.push(`${nome} sem estações`);
-    for (const id of [...v.estacoes, ...v.gpu.map((g) => g.estacao)]) if (!ids.has(id)) erros.push(`${nome}: ${id}`);
-    for (const g of v.gpu) if (!g.etapas.length || new Set(g.etapas).size !== g.etapas.length) erros.push(`${nome}: etapas de ${g.estacao}`);
-    const reais = v.vazao?.estacoes.map((e) => e.estacao);
-    if (reais && (reais.join() !== v.estacoes.join() || v.vazao!.estacoes.some((e) => !(e.medir_s >= 0)))) erros.push(`${nome}: vazão`);
-    // Nas rodadas não há "de novo": a rodada seguinte já é a mesma estação mais quente.
-    const rodadas = v.vazao?.rodadas;
-    if (rodadas !== undefined && (!Number.isInteger(rodadas) || rodadas < 2 || rodadas % 2 || v.vazao!.estacoes.some((e) => e.depois))) erros.push(`${nome}: rodadas`);
-    const q = v.vazao?.quente, firme = (f: FirmeEnsaio, min_s: number): boolean => Number.isInteger(f.trechos) && f.trechos >= 2 && f.carga_pct > 0 && (f.fps_pct ?? 1) > 0 && f.max_s >= min_s;
-    // As rodadas só se medem quentes: frias, o calor de uma rodada para a outra tira mais que a diferença que se procura.
-    if (!q !== (rodadas === undefined) || q && !(q.fria_s >= 0 && ids.has(q.aquecer.estacao) && q.aquecer.trecho_s >= 0 && q.aquecer.min_s >= 0 && firme(q.aquecer, q.aquecer.min_s)
-      && firme(q.firme, Math.max(...v.vazao!.estacoes.map((e) => e.medir_s))))) erros.push(`${nome}: quente`);
-    // ABBA inteiro: com a sobra, a referência e a etapa ficariam em lados diferentes da deriva.
-    for (const g of v.gpu) if (g.blocos !== undefined && (g.blocos < 4 || g.blocos % 4)) erros.push(`${nome}: blocos de ${g.estacao}`);
+    if (!v.estacoes.length) erros.push(`${nome} sem estações`);
+    for (const id of v.estacoes) if (!ids.has(id)) erros.push(`${nome}: ${id}`);
+    const l = v.limites;
+    if (!l) continue;
+    const firme = (f: FirmeEnsaio, min_s: number): boolean => Number.isInteger(f.trechos) && f.trechos >= 2 && f.carga_pct > 0 && (f.fps_pct ?? 1) > 0 && (f.degrau_pct ?? 1) > 0 && f.max_s >= min_s;
+    // Em número par, a ida e a volta põem toda estação, na média, no meio do roteiro.
+    if (!Number.isInteger(l.rodadas) || l.rodadas < 2 || l.rodadas % 2) erros.push(`${nome}: rodadas`);
+    if (!(ids.has(l.aquecer.estacao) && l.aquecer.trecho_s >= 0 && l.aquecer.min_s >= 0 && firme(l.aquecer, l.aquecer.min_s) && firme(l.firme, l.medir_s))) erros.push(`${nome}: firme`);
+    if (!(l.gpu.piores >= 1 && l.gpu.piores <= v.estacoes.length)) erros.push(`${nome}: piores`);
+    // Qualquer estação pode sair entre as piores.
+    for (const id of v.estacoes) { const e = l.gpu.etapas[id] ?? []; if (!e.length || new Set(e).size !== e.length) erros.push(`${nome}: etapas de ${id}`); }
   }
   return erros;
 }
 
-/** Os passos, na ordem: as estações, a corrida, o TESTE DE GPU e a primeira estação, se houver, de novo. */
+/**
+ * Os passos, na ordem. TESTE GERAL: cada estação no jogo normal e a corrida. TESTE DE LIMITES: esquentar, as rodadas e as
+ * etapas da GPU nas piores; antes de as rodadas dizerem quais são (`trocarPiores`), as primeiras do roteiro fazem o lugar delas.
+ */
 export function montarRoteiro(cfg: ConfigMapaTestes, versao: Versao): PassoMapa[] {
-  const v = cfg.versoes[versao], tempos = v.tempos;
-  const todas = todasAsEstacoes(cfg);
-  const estacao = (id: string): EstacaoEnsaio => {
-    const e = todas.find((x) => x.id === id);
-    if (!e) throw new Error(`mapa de testes: ${id} não existe`);
-    return e;
-  };
-  const primeira = (i: number): TemposEnsaio => (i ? tempos : { ...tempos, aquecer_s: tempos.aquecer_s + (v.descanso_s ?? 0) });
-  if (v.vazao) {
-    const { acalmar_s, trecho_s, trecho_quadros, estacoes, rodadas } = v.vazao;
-    // O possível, o real e, onde o calor conta, o possível de novo: tudo no mesmo lugar.
-    const visita = (e: (typeof estacoes)[number], i: number): PassoMapa[] => [
-      { tipo: 'estacao', estacao: estacao(e.estacao), tempos: primeira(i) },
-      { tipo: 'vazao', estacao: estacao(e.estacao), tempos, plano: { acalmar_ms: acalmar_s * 1000, trecho_ms: trecho_s * 1000, trecho_quadros, total_ms: e.medir_s * 1000 } },
-      ...(e.depois ? [{ tipo: 'estacao', estacao: estacao(e.estacao), tempos, repete: true } as const] : []),
-    ];
-    const { quente } = v.vazao;
-    if (!rodadas || !quente) return estacoes.flatMap(visita);
+  const v = cfg.versoes[versao], { tempos, limites: l } = v;
+  if (l) {
     const cauda = (f: FirmeEnsaio): CaudaFirme => ({ trechos: f.trechos, fps: f.fps_pct === undefined ? null : f.fps_pct / 100, carga: f.carga_pct / 100, max_ms: f.max_s * 1000 });
-    const { aquecer } = quente, plano = { acalmar_ms: acalmar_s * 1000, trecho_ms: trecho_s * 1000, trecho_quadros };
+    const plano = { acalmar_ms: l.acalmar_s * 1000, trecho_ms: l.trecho_s * 1000, trecho_quadros: l.trecho_quadros };
     return [
-      // Fria: o possível e o real de cada uma, uma vez, antes de esquentar.
-      ...estacoes.flatMap((e, i) => visita({ estacao: e.estacao, medir_s: quente.fria_s }, i).map((p): PassoMapa => (p.tipo === 'vazao' ? { ...p, papel: 'fria' } : p))),
-      { tipo: 'vazao', estacao: estacao(aquecer.estacao), tempos, papel: 'aquecer', plano: { ...plano, trecho_ms: aquecer.trecho_s * 1000, total_ms: aquecer.min_s * 1000, firme: cauda(aquecer) } },
-      // Quente: só o jogo sem limite, para o aparelho não esfriar entre uma visita e a outra.
-      ...Array.from({ length: rodadas }, (_, rodada) => ordemDaRodada(estacoes.length, rodada).map((k): PassoMapa => (
-        { tipo: 'vazao', estacao: estacao(estacoes[k].estacao), tempos, rodada, plano: { ...plano, total_ms: estacoes[k].medir_s * 1000, firme: cauda(quente.firme) } }))).flat(),
+      { tipo: 'vazao', estacao: estacaoDe(cfg, l.aquecer.estacao), tempos, rodada: null, plano: { ...plano, trecho_ms: l.aquecer.trecho_s * 1000, total_ms: l.aquecer.min_s * 1000, firme: cauda(l.aquecer) } },
+      ...Array.from({ length: l.rodadas }, (_, rodada) => ordemDaRodada(v.estacoes.length, rodada).map((k): PassoMapa => (
+        { tipo: 'vazao', estacao: estacaoDe(cfg, v.estacoes[k]), tempos, rodada, plano: { ...plano, total_ms: l.medir_s * 1000, firme: cauda(l.firme) } }))).flat(),
+      ...passosDaGpu(cfg, versao, v.estacoes),
     ];
   }
   const corrida = { ...cfg.corrida, max_quadros: Math.min(cfg.corrida.max_quadros, v.max_quadros_corrida ?? Infinity) };
   return [
-    ...v.estacoes.map((id, i): PassoMapa => ({ tipo: 'estacao', estacao: estacao(id), tempos: primeira(i) })),
+    // A primeira espera mais: o aparelho acabou de abrir o mundo.
+    ...v.estacoes.map((id, i): PassoMapa => ({ tipo: 'estacao', estacao: estacaoDe(cfg, id), tempos: i ? tempos : { ...tempos, aquecer_s: tempos.aquecer_s + (v.descanso_s ?? 0) } })),
     ...(v.corrida ? [{ tipo: 'corrida', corrida, tempos } as const] : []),
-    ...v.gpu.map((g, i): PassoMapa => ({ tipo: 'gpu', estacao: estacao(g.estacao), tempos: v.estacoes.length ? tempos : primeira(i), etapas: g.etapas, teto_s: g.teto_s ?? v.gpu_teto_s, blocos: g.blocos, pronto_s: g.pronto_s })),
-    ...v.estacoes.slice(0, 1).map((id): PassoMapa => ({ tipo: 'estacao', estacao: estacao(id), tempos, repete: true })),
   ];
 }
 
+const estacaoDe = (cfg: ConfigMapaTestes, id: string): EstacaoEnsaio => {
+  const e = todasAsEstacoes(cfg).find((x) => x.id === id);
+  if (!e) throw new Error(`mapa_testes.json: ${id} não existe`);
+  return e;
+};
+
+/** Os passos da GPU nas primeiras `piores` de `ids`. As com fogo por último: o lugar queimado não serve a outra cena dele. */
+function passosDaGpu(cfg: ConfigMapaTestes, versao: Versao, ids: readonly string[]): PassoMapa[] {
+  const { tempos, limites: l } = cfg.versoes[versao];
+  if (!l) return [];
+  return ids.slice(0, l.gpu.piores).map((id) => estacaoDe(cfg, id)).sort((a, b) => Number(!!a.cena.fogo) - Number(!!b.cena.fogo))
+    .map((estacao): PassoMapa => ({ tipo: 'gpu', estacao, tempos, etapas: l.gpu.etapas[estacao.id] ?? [], teto_s: l.gpu.teto_s, aquecer_s: l.gpu.aquecer_s }));
+}
+
+/** O mesmo roteiro com os passos da GPU nas estações que as rodadas acharam piores (`ids`, da pior para a melhor). */
+export const trocarPiores = (roteiro: readonly PassoMapa[], cfg: ConfigMapaTestes, versao: Versao, ids: readonly string[]): PassoMapa[] =>
+  [...roteiro.filter((p) => p.tipo !== 'gpu'), ...passosDaGpu(cfg, versao, ids)];
+
 /** Quanto o roteiro leva no aparelho (s): o que se mede, o teto das etapas e `CHEGADA_S` por teleporte. `desde`: só do passo de índice tal em diante. */
 export function duracaoPrevista(cfg: ConfigMapaTestes, versao: Versao, desde = 0): number {
-  const passos = montarRoteiro(cfg, versao);
-  // No FPS REAL os passos do mesmo lugar são seguidos: só o primeiro espera a janela.
-  const onde = (p: PassoMapa | undefined): string | undefined => (p && p.tipo !== 'corrida' ? p.estacao.id : undefined);
-  const chega = (i: number): boolean => !cfg.versoes[versao].vazao || onde(passos[i - 1]) !== onde(passos[i]);
-  return passos.reduce((s, p, i) => (i < desde ? s : s + (chega(i) ? CHEGADA_S : 0) + p.tempos.aquecer_s + (p.tipo === 'vazao' ? duracaoDoPlano(p.plano) / 1000 : (p.tipo === 'corrida' ? 0 : Math.min(AQUECER_GPU_S, p.tempos.aquecer_gpu_s))
-    + (p.tipo === 'estacao' ? p.tempos.medir_s + AMOSTRA_GPU_S + (cfg.versoes[versao].vazao ? 0 : MEDIDA_CPU_S) : p.tipo === 'corrida' ? p.corrida.max_s : p.teto_s))), 0);
+  return montarRoteiro(cfg, versao).slice(desde).reduce((s, p) => s + CHEGADA_S + p.tempos.aquecer_s + (
+    p.tipo === 'vazao' ? duracaoDoPlano(p.plano) / 1000 : p.tipo === 'gpu' ? Math.min(AQUECER_GPU_S, p.aquecer_s) + p.teto_s : p.tipo === 'corrida' ? p.corrida.max_s : p.tempos.medir_s), 0);
 }
-/** A amostra da GPU no fim de cada estação: tantas rajadas (9 desenhos cada, os 7 da carga fixa e os que seguram o relógio) e o que levam (s, estimado). */
-export const RAJADAS_GPU = 16;
-const AMOSTRA_GPU_S = 3.4;
-/** Até quantas, se o relógio cair no meio: as que saíram com ele baixo se refazem. */
-export const RAJADAS_GPU_MAX = 28;
-/** O que o aquecimento da GPU costuma levar (s, estimado); o teto é `aquecer_gpu_s`. */
+/** O que o aquecimento da GPU costuma levar (s, estimado); o teto é `aquecer_s` do passo. */
 const AQUECER_GPU_S = 1.5;
-/** A CPU do desenho no fim de cada estação (`QUADROS_DA_CPU`): ~50 quadros da tela e 42 desenhos sem pausa (s, estimado). */
-const MEDIDA_CPU_S = 1.5;
-/** Teleporte (a janela chega lá em trocas), chunks e programas da cena, por passo (s; acertado pelos 432 s do completo no S24 Ultra). */
+/** Teleporte (a janela chega lá em trocas), chunks e programas da cena, por passo (s, do S24 Ultra). */
 const CHEGADA_S = 6;
 
 export interface ResumoMapa {
@@ -311,25 +294,21 @@ const MOTIVOS_DA_CENA = [['fogo', 'queimando', 'fogo'], ['vagalumes', 'vagalumes
 /** Mais longe que isto (m) ela não está na estação. */
 const LONGE_M = 2;
 
-/** Da menor folga para a maior (FPS potencial; no empate da trava, o FPS da tela); as medidas sem quadro ficam de fora. */
-export function doPiorAoMelhor<T extends { quadro: ResumoMapa | null; potencial: Potencial | null }>(medidas: readonly T[]): (T & { quadro: ResumoMapa; potencial: Potencial })[] {
-  return medidas.filter((m): m is T & { quadro: ResumoMapa; potencial: Potencial } => m.quadro !== null && m.potencial !== null).sort((a, b) => a.potencial.fps - b.potencial.fps || b.quadro.media_ms - a.quadro.media_ms);
+/** O que a tela mostrou num lugar: o ritmo firme, quase nele, ou abaixo. */
+export type Segurou = 'sim' | 'quase' | 'não';
+/** Firme: 95% dos quadros no ritmo. Sem isso, com a média ainda nele, é quase. */
+export const seguraORitmo = (q: Pick<ResumoMapa, 'media_ms' | 'p95_ms'>, ritmo: Ritmo = RITMOS[60]): Segurou =>
+  (q.p95_ms <= ritmo.seguraMs ? 'sim' : 1000 / Math.max(1e-3, q.media_ms) >= ritmo.caiuFps ? 'quase' : 'não');
+
+/** Do lugar que mais perde quadros (a parte deles) para o que menos perde; no empate, o mais lento antes. As medidas sem quadro ficam de fora. */
+export function doPiorAoMelhor<T extends { quadro: ResumoMapa | null; perdidos: Pick<PerdidosDaEstacao, 'perdidos'> | null }>(medidas: readonly T[]): (T & { quadro: ResumoMapa })[] {
+  const perde = (m: T & { quadro: ResumoMapa }): number => (m.perdidos?.perdidos ?? 0) / m.quadro.quadros;
+  return medidas.filter((m): m is T & { quadro: ResumoMapa } => m.quadro !== null).sort((a, b) => perde(b) - perde(a) || b.quadro.media_ms - a.quadro.media_ms);
 }
 
-/** Etapas que são pedaço de outra: fora da lista do que mais custa quando a outra foi medida na mesma estação. */
-export const PARTE_DE: Readonly<Record<string, string>> = {
-  'agua-luz': 'agua', 'agua-enxuta': 'agua', 'agua-lastro': 'agua', 'agua-1-3': 'agua', 'agua-1-4': 'agua', 'agua-troca': 'agua', 'copa-sem-furo': 'copas', 'agua-sem-pocas': 'agua', 'agua-reflexo-ceu': 'agua', 'agua-contato': 'agua', 'agua-movimento': 'agua',
-  'agua-sem-refracao': 'agua', 'agua-copia': 'agua', 'agua-espelho': 'agua', 'chao-sem-musgo': 'chao', 'chao-sem-neve': 'chao', 'chao-sem-lama': 'chao', 'chao-sem-folhas': 'chao', 'chao-sem-pedra': 'chao', 'chao-sem-beira': 'chao',
-  relevo: 'chao', 'sombra-objetos': 'sombra', 'sombra-copas': 'sombra-objetos', 'sombra-lobo': 'sombra', fxaa: 'passe-final', nitidez: 'passe-final', nevoa: 'passe-final',
-  formacoes: 'rochas', 'sub-bosque-fl1': 'plantas',
-};
-/** Etapas que não tiram um pedaço da cena (trocam a câmera, ou a tiram inteira): fora da mesma lista. */
-export const SO_COMPARA: ReadonlySet<string> = new Set(['zoom-perto', 'camera-proxima', 'quadro-vazio']);
-
 export interface EtapaMedida { id: string; rotulo: string; dif_ms: number; pct: number; faixa_ms?: [number, number] }
-export interface CustoMedido { id: string; rotulo: string; ms: number; pct: number; estacao: string;
-  /** Como medido, quando `ms` está no relógio pleno da GPU. */
-  cru_ms?: number;
+/** Quanto uma parte do desenho pesa num quadro do jogo. */
+export interface Peso { id: string; rotulo: string; ms: number; pct: number;
   /** Só na sombra: o custo de um redesenho; `ms` é a média por quadro. */
   por_redesenho_ms?: number }
 
@@ -343,22 +322,15 @@ export const naoConclui = (e: Pick<EtapaMedida, 'faixa_ms'>): boolean =>
 const DO_REDESENHO: ReadonlySet<string> = new Set(['sombra', 'sombra-objetos', 'sombra-copas']);
 
 /**
- * As `n` etapas que mais custam, cada uma na estação em que pesou mais; a que cruza o zero de um bloco a outro é ruído.
- * O teste refaz a sombra em todo quadro: a etapa dela vale pela fração em que o jogo a refaz (`sombra_refeita`).
- * Com `ref_plena_ms` (o quadro no relógio pleno) em todas, as estações se comparam nele: a parte em % não depende do relógio.
+ * As `n` partes que mais pesam num lugar; a que cruza o zero de um bloco a outro é ruído. O teste refaz a sombra em
+ * todo quadro: a dela vale pela fração em que o jogo a refaz (`sombra_refeita`).
  */
-export function maisCaras(gpu: readonly { estacao: string; sombra_refeita?: number | null | undefined; ref_plena_ms?: number | null; etapas: readonly EtapaMedida[] }[], n = 5): CustoMedido[] {
-  const melhor = new Map<string, CustoMedido>(), noPleno = gpu.every((g) => !g.etapas.length || g.ref_plena_ms);
-  for (const g of gpu) {
-    const plena = noPleno ? g.ref_plena_ms : null;
-    const tem = new Set(g.etapas.map((e) => e.id));
-    for (const e of g.etapas) {
-      if (SO_COMPARA.has(e.id) || tem.has(PARTE_DE[e.id]) || !(e.dif_ms > 0) || (e.faixa_ms && e.faixa_ms[0] <= 0)) continue;
-      const refaz = DO_REDESENHO.has(e.id) && g.sombra_refeita !== undefined, vezes = refaz ? (g.sombra_refeita ?? 0) : 1, dif = plena ? (plena * e.pct) / 100 : e.dif_ms, ms = dif * vezes;
-      if (ms > (melhor.get(e.id)?.ms ?? 0)) melhor.set(e.id, { id: e.id, rotulo: e.rotulo, ms: r1(ms), pct: r1(e.pct * vezes), estacao: g.estacao, ...(plena ? { cru_ms: r1(e.dif_ms * vezes) } : {}), ...(refaz ? { por_redesenho_ms: r1(dif) } : {}) });
-    }
-  }
-  return [...melhor.values()].sort((a, b) => b.ms - a.ms).slice(0, n);
+export function oQuePesa(etapas: readonly EtapaMedida[], sombra_refeita: number | null = null, n = 4): Peso[] {
+  return etapas.flatMap((e): Peso[] => {
+    if (!(e.dif_ms > 0) || (e.faixa_ms && e.faixa_ms[0] <= 0)) return [];
+    const refaz = DO_REDESENHO.has(e.id) && sombra_refeita !== null, vezes = refaz ? sombra_refeita : 1, ms = e.dif_ms * vezes;
+    return ms > 0 ? [{ id: e.id, rotulo: e.rotulo, ms: r1(ms), pct: r1(e.pct * vezes), ...(refaz ? { por_redesenho_ms: r1(e.dif_ms) } : {}) }] : [];
+  }).sort((a, b) => b.ms - a.ms).slice(0, n);
 }
 
 /** Um quadro da corrida: o intervalo até o seguinte e o trabalho que mais pesou nele. */
@@ -422,22 +394,32 @@ export class ColetasPorQuadro {
   }
 }
 
-/** Fora do código do jogo: a espera pela GPU, o navegador e a coleta de memória. */
+/** Fora do código do jogo: a espera pela GPU e o navegador; e a coleta de memória, quando houve uma grande no intervalo. */
 export const FORA_DO_JOGO = 'desenho na GPU e navegador';
+export const COLETA = 'coleta de memória';
 
-const culpadoDe = (q: QuadroCorrida): string => (q.ms - q.trabalho_ms > q.trabalho_ms ? FORA_DO_JOGO : q.maior);
+/** A causa de um quadro perdido: a fase que mais trabalhou ou, se quase tudo passou fora dela, o que apareceu no intervalo (`gc_grande`: quantas coletas, não ms). */
+function culpadoDe(q: QuadroCorrida, { msg_worker = 0, gc_grande = 0 }: Readonly<Record<string, number>> = {}): string {
+  const fora = q.ms - q.trabalho_ms;
+  if (fora <= q.trabalho_ms) return q.maior;
+  return msg_worker * 2 >= fora ? 'msg_worker' : gc_grande ? COLETA : FORA_DO_JOGO;
+}
+
+/** Travada: o jogo parou por três quadros do ritmo ou mais (os 2,5 dão folga ao tremor dos carimbos). */
+export const travadaMs = (ritmo: Pick<Ritmo, 'fps'>): number => 2500 / ritmo.fps;
 
 /** Um quadro perdido de uma estação: quando, o trabalho dele e o do anterior, e o que ainda se montava. */
 export interface QuadroPerdido extends QuadroCorrida {
   /** Desde o começo da medição (ms). */
   t_ms: number;
+  culpado: string;
   trabalho_antes_ms: number;
   fases: Record<string, number>;
   /** Chunks por montar e a janela seguinte em preparo naquele instante. */
   faltam_chunks: number;
   preparo: string | null;
 }
-export interface PerdidosDaEstacao { perdidos: number; culpado: string | null; quadros: QuadroPerdido[] }
+export interface PerdidosDaEstacao { perdidos: number; travadas: number; culpado: string | null; quadros: QuadroPerdido[] }
 /** Quadros perdidos guardados por estação; os outros só contam. */
 const PERDIDOS_MAX = 60;
 
@@ -449,6 +431,7 @@ export class Perdidos {
   private readonly quadros: QuadroPerdido[] = [];
   private readonly vezes = new Map<string, number>();
   private n = 0;
+  private travadas = 0;
   private t = 0;
   private antes = 0;
 
@@ -456,16 +439,17 @@ export class Perdidos {
 
   quadro(q: QuadroCorrida, detalhe: () => Pick<QuadroPerdido, 'fases' | 'faltam_chunks' | 'preparo'>): void {
     this.t += q.ms;
+    if (q.ms > travadaMs(this.ritmo)) this.travadas++;
     if (q.ms > this.ritmo.perdidoMs && ++this.n <= PERDIDOS_MAX) {
-      const d = detalhe(), msg = d.fases.msg_worker ?? 0, nome = culpadoDe(q), culpado = nome === FORA_DO_JOGO && msg * 2 >= q.ms - q.trabalho_ms ? 'msg_worker' : nome;
+      const d = detalhe(), culpado = culpadoDe(q, d.fases);
       this.vezes.set(culpado, (this.vezes.get(culpado) ?? 0) + 1);
-      this.quadros.push({ t_ms: Math.round(this.t), ...q, ms: r1(q.ms), trabalho_ms: r1(q.trabalho_ms), trabalho_antes_ms: r1(this.antes), ...d });
+      this.quadros.push({ t_ms: Math.round(this.t), culpado, ...q, ms: r1(q.ms), trabalho_ms: r1(q.trabalho_ms), trabalho_antes_ms: r1(this.antes), ...d });
     }
     this.antes = q.trabalho_ms;
   }
 
   resultado(): PerdidosDaEstacao {
-    return { perdidos: this.n, culpado: [...this.vezes].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null, quadros: this.quadros };
+    return { perdidos: this.n, travadas: this.travadas, culpado: [...this.vezes].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null, quadros: this.quadros };
   }
 }
 
@@ -476,6 +460,7 @@ export interface Engasgo extends QuadroCorrida, DetalheDoEngasgo {
   desde_troca_ms: number | null;
   /** O índice, em `por_troca`, da troca a que ele se atribui. */
   troca: number | null;
+  culpado: string;
   trabalho_antes_ms: number;
 }
 
@@ -483,6 +468,10 @@ export interface EngasgosCorrida {
   limiar_ms: number;
   trocas: number;
   engasgos: number;
+  /** Os quadros fora do ritmo, como nas estações: onde a corrida inteira é lenta, todos se perdem e só os piores são engasgo. */
+  perdidos: number;
+  /** Os que passam de `travadaMs`. */
+  travadas: number;
   /** Engasgos de cada troca: do preparo dela até a metade do caminho para a seguinte. */
   por_troca: number[];
   pior_ms: number;
@@ -506,69 +495,38 @@ export function engasgosDaCorrida(quadros: readonly QuadroCorrida[], trocas: rea
     engasgos++;
     const perto = trocas.length ? trocas.reduce((m, x, j) => (Math.abs(x - i) < Math.abs(trocas[m] - i) ? j : m), 0) : null;
     if (perto !== null) por[perto]++;
-    const d = detalhes.get(i);
+    const d = detalhes.get(i), nome = culpadoDe(q, d?.fases);
     if (d && lista.length < PERDIDOS_MAX) {
       lista.push({
-        t_ms: Math.round(comeco), desde_troca_ms: daTroca === null ? null : Math.round(comeco - daTroca), troca: perto,
+        t_ms: Math.round(comeco), desde_troca_ms: daTroca === null ? null : Math.round(comeco - daTroca), troca: perto, culpado: nome,
         ...q, ms: r1(q.ms), trabalho_ms: r1(q.trabalho_ms), trabalho_antes_ms: r1(quadros[i - 1]?.trabalho_ms ?? 0),
         ...d, gl_ms: r1(d.gl_ms), longas: d.longas.map((l) => ({ ...l, ms: r1(l.ms) })), vao: d.vao && { ...d.vao, ms: r1(d.vao.ms) }, depois_gl_ms: r1(d.depois_gl_ms),
         antes: d.antes && { ...d.antes, atraso_ms: r1(d.antes.atraso_ms), depois_gl_ms: r1(d.antes.depois_gl_ms), msg_worker: r1(d.antes.msg_worker) },
       });
     }
-    const nome = culpadoDe(q), n = nomes.get(nome) ?? { nome, engasgos: 0, pior_ms: 0 };
+    const n = nomes.get(nome) ?? { nome, engasgos: 0, pior_ms: 0 };
     nomes.set(nome, { nome, engasgos: n.engasgos + 1, pior_ms: Math.max(n.pior_ms, r1(q.ms)) });
   });
   return {
-    limiar_ms: r1(limiar), trocas: trocas.length, engasgos, por_troca: por, pior_ms: r1(ordem[ordem.length - 1] ?? 0),
+    limiar_ms: r1(limiar), trocas: trocas.length, engasgos, perdidos: quadros.filter((q) => q.ms > ritmo.perdidoMs).length, travadas: quadros.filter((q) => q.ms > travadaMs(ritmo)).length, por_troca: por, pior_ms: r1(ordem[ordem.length - 1] ?? 0),
     trabalhos: [...nomes.values()].sort((a, b) => b.engasgos - a.engasgos || b.pior_ms - a.pior_ms),
     quadros: lista,
   };
 }
 
-/** A carga fixa no começo e no fim de um TESTE DE GPU (ms); `null`: não mediu. */
+/** Uma travada do TESTE GERAL: onde (`null`: na corrida), quando, quanto e por quê. */
+export interface Travada { estacao: string | null; t_ms: number; ms: number; culpado: string; desde_troca_ms: number | null }
+/** As travadas guardadas da rodada, da maior para a menor; `total`: também as que passaram do que cada lugar guarda. */
+export function travadasDe(lugares: readonly { estacao: string; perdidos: PerdidosDaEstacao | null }[], corrida: Pick<EngasgosCorrida, 'travadas' | 'quadros'> | null, ritmo: Ritmo = RITMOS[60]): { total: number; quais: Travada[] } {
+  const quais = [
+    ...lugares.flatMap(({ estacao, perdidos }) => (perdidos?.quadros ?? []).map((q): Travada => ({ estacao, t_ms: q.t_ms, ms: q.ms, culpado: q.culpado, desde_troca_ms: null }))),
+    ...(corrida?.quadros ?? []).map((q): Travada => ({ estacao: null, t_ms: q.t_ms, ms: q.ms, culpado: q.culpado, desde_troca_ms: q.desde_troca_ms })),
+  ].filter((t) => t.ms > travadaMs(ritmo)).sort((a, b) => b.ms - a.ms);
+  return { total: lugares.reduce((s, l) => s + (l.perdidos?.travadas ?? 0), corrida?.travadas ?? 0), quais };
+}
+
+/** A carga fixa no começo e no fim das etapas da GPU num lugar (ms); `null`: não mediu. */
 export interface CargaDoTeste { inicio: number | null; fim: number | null }
-/**
- * O quadro de referência de um TESTE DE GPU no relógio pleno (ms): cada ponta pelo relógio dela, porque ele muda no
- * meio do teste. `refs`: as referências em ordem (a primeira e a última são as das pontas). O envio e a espera fixa da
- * leitura, que não são do relógio, vão juntos na conta: pesam pouco onde a GPU limita.
- */
-export function referenciaPlena(refs: readonly { ms: number }[], carga: CargaDoTeste | null | undefined, plena: number | null): number | null {
-  if (!refs.length || !carga) return null;
-  const pontas = ([[refs[0].ms, carga.inicio], [refs[refs.length - 1].ms, carga.fim]] as const)
-    .flatMap(([ms, c]) => { const r = relogioDe(c, plena); return r === null ? [] : [ms * r]; });
-  return pontas.length ? r1(pontas.reduce((s, x) => s + x, 0) / pontas.length) : null;
-}
-
-/** O que o relógio da GPU diz de uma medida: em que fração do pleno ela foi feita e o potencial nele. */
-export interface NoRelogio {
-  relogio: number | null;
-  corrigido: NoRelogioPleno | null;
-  /** A medida saiu no relógio cheio? `null`: não se sabe. */
-  relogio_cheio: boolean | null;
-  /** A GPU em unidades da carga fixa: compara duas rodadas, mas só as medidas feitas em relógios parecidos. */
-  gpu_em_cargas: number | null;
-}
-export function noRelogio(m: { potencial: Potencial | null; carga_ms: number | null }, plena: number | null): NoRelogio {
-  const relogio = relogioDe(m.carga_ms, plena), gpu = m.potencial?.gpu_ms;
-  return {
-    relogio: relogio === null ? null : Number(relogio.toFixed(3)), relogio_cheio: relogio === null ? null : estaCheio(m.carga_ms, plena), corrigido: m.potencial && noRelogioPleno(m.potencial, relogio),
-    gpu_em_cargas: gpu && m.carga_ms ? Number((gpu / m.carga_ms).toFixed(2)) : null,
-  };
-}
-
-/**
- * O calor: quanto (%) o FPS potencial da primeira estação caiu na repetição do fim, com o aparelho quente. O calor
- * age baixando o relógio; se ele estava mais baixo no começo, a diferença não é calor (`relogio` diz).
- */
-export function quedaPorCalor(a: MedidaDoCalor | null, d: MedidaDoCalor | null): { frio: number; quente: number; queda_pct: number; incerto: boolean; relogio: [number, number] | null; corrigido: [number, number] | null } | null {
-  const antes = a?.potencial, depois = d?.potencial;
-  if (!antes || !depois) return null;
-  // Pelo medido: os dois lados com a mesma régua, sem a trava da tela.
-  return { frio: antes.medido_fps, quente: depois.medido_fps, queda_pct: r1((100 * (antes.medido_fps - depois.medido_fps)) / antes.medido_fps),
-    incerto: [antes, depois].some((p) => p.contradiz === 'segurou' || p.gpu_ms === null),
-    relogio: a.relogio && d.relogio ? [a.relogio, d.relogio] : null, corrigido: a.corrigido && d.corrigido ? [a.corrigido.medido_fps, d.corrigido.medido_fps] : null };
-}
-type MedidaDoCalor = { potencial: Potencial | null } & Partial<Pick<NoRelogio, 'relogio' | 'corrigido'>>;
 
 /**
  * Fases de um passo parado: `aquecer` até os mínimos (s E quadros) com a

@@ -95,10 +95,12 @@ test('ÁGUA: trocar a opção, girar a tela, andar e perder o contexto não deix
 /** O mesmo quadro parado, cru (sem o passe final, que espalha a cor): cheia, 1/3 e 1/4. */
 const comparar = () => {
   const g = window.__GALAPAGO__, t = g.testeGpu, r = g.pipeline.renderer, gl = r.getContext(), w = gl.drawingBufferWidth, h = gl.drawingBufferHeight;
-  t.prepararAgua(['agua-1-3']);
+  // A água cheia é a base; 'agua' tira a água do quadro.
+  const escolhida = g.aguaMenor.escolha, PARTES = { 'agua-1-3': 3, 'agua-1-4': 4 };
   const etapas = t.etapas(), cru = g.pipeline.passeFinalCru();
   const foto = (id) => {
-    const volta = id && etapas.find((e) => e.id === id).aplicar(), px = new Uint8Array(w * h * 4);
+    g.aguaMenor.escolha = PARTES[id] ?? 0;
+    const volta = id === 'agua' && etapas.find((e) => e.id === id).aplicar(), px = new Uint8Array(w * h * 4);
     t.desenharParado();
     gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px);
     const alvo = g.alvoDaAgua();
@@ -108,7 +110,7 @@ const comparar = () => {
       r.readRenderTargetPixels(alvo, 0, 0, alvo.width, alvo.height, a, undefined, 2);
       for (let i = 3; i < a.length; i += 4) if (a[i]) pintou++;
     }
-    volta?.();
+    if (volta) volta();
     return { px, pintou };
   };
   // Sem o triângulo da profundidade (`agua_prof`), a água roda também atrás da pedra.
@@ -146,7 +148,7 @@ const comparar = () => {
   }
   v.voltou = foto().px.every((x, i) => x === cheia[i]);
   cru();
-  t.prepararAgua([]);
+  g.aguaMenor.escolha = escolhida;
   return v;
 };
 

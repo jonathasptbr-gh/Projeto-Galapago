@@ -97,7 +97,7 @@ export class CargaFixa {
   }
 
   /** Manda desenhos da carga sem esperar por eles: a GPU segue ocupada enquanto a CPU faz outra coisa. */
-  encher(): void {
+  private encher(): void {
     this.preparar();
     this.noAlvo(() => {
       this.enviar(NA_FILA);

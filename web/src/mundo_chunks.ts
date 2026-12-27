@@ -1823,7 +1823,7 @@ export async function construirCenaJanela(
         marcarEsmaecivel(flora.grupo);
         grupoChunk.add(flora.grupo);
         if (sombraMoitas) {
-          // As da mata que ficaram, para o TESTE DE GPU saber quanto da malha é delas.
+          // As da mata que ficaram, para as etapas da GPU saberem quanto da malha é delas.
           sombraMoitas.userData.moitasMata = abrigos.filter((a) => a.mata);
           marcarEsmaecivel(sombraMoitas);
           grupoChunk.add(sombraMoitas);

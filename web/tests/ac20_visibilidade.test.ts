@@ -33,7 +33,7 @@ const zDe = (m: THREE.InstancedMesh): number[] =>
   Array.from({ length: m.count }, (_, i) => new THREE.Matrix4().fromArray(m.instanceMatrix.array, i * 16).elements[14]);
 
 describe('AC20 — variantes do estudo de visibilidade', () => {
-  it('categorias pelo nome, como as etapas do TESTE DE GPU', () => {
+  it('categorias pelo nome, como as etapas da GPU', () => {
     const o = (nome: string, tipo?: string): THREE.Object3D => {
       const x = new THREE.Object3D();
       x.name = nome;

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { TesteGpu, type EtapaGpu } from '../src/teste_gpu';
 
 /**
- * AC17: no 1º TESTE DE GPU da 0.1.169 quatro etapas da água mediram a água
+ * AC17: nas etapas da GPU da 0.1.169 quatro etapas da água mediram a água
  * inteira — o programa variante ainda compilava. Agora o aquecimento de cada
  * item só fecha com os programas prontos (o jogo diz em `registrar`).
  */
@@ -39,7 +39,7 @@ function rodar(t: TesteGpu, compila: (id: string | null) => number) {
   return { agora, medidosSemPronto };
 }
 
-describe('AC17 — TESTE DE GPU aquece os programas antes de medir', () => {
+describe('AC17 — as etapas da GPU aquecem os programas antes de medir', () => {
   it('etapa com programa lento: nenhum quadro medido antes de ele ficar pronto, e a medida é a de verdade', () => {
     const t = new TesteGpu(RAPIDO);
     t.iniciar([etapa('agua-reflexo-ceu'), etapa('sombra')], 0);

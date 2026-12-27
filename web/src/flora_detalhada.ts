@@ -696,7 +696,7 @@ export function criarMateriaisFlora(opcoes: Omit<OpcoesSistemaFlora, 'asset'>): 
     aplicarCurva(m);
     if (salgueiro) aplicarPendulo(m, opcoes.wind, passagem);
     aplicarCopaT3(m, uT3);
-    // AC14: a chave de medição do TESTE DE GPU (vento por árvore); ligada = hoje.
+    // AC14: a chave de medição das etapas da GPU (vento por árvore); ligada = hoje.
     comChavesDaCopa(m);
     // AC5: mediump no fragmento (cor e luz; o recorte e o dither que o pré-passe repete seguem highp).
     comMediumpNoFragmento(m, MEDIUMP_COPA);

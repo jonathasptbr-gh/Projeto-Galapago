@@ -11,7 +11,7 @@
  *
  * O fator é a quantidade do chão em relação ao de hoje: 1× é o de hoje,
  * idêntico (a camada a mais não existe); 2× (o padrão) e 3× somam 1 e 2 vezes
- * a camada. O jogo usa sempre o 2×; o MAPA DE TESTES fixa o dele. O Worker do
+ * a camada. O jogo usa sempre o 2×; o ensaio fixa o dele. O Worker do
  * preparo recebe o mesmo valor numa mensagem (`{ fatorChaoMata }`) logo que
  * nasce, então o plano dele e o da thread principal batem.
  *

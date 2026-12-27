@@ -7,7 +7,7 @@
  * o censo de visibilidade (`visibilidade.ts`) e a captura
  * (`__GALAPAGO__.otim`). Marcas: [reserva] caminho alternativo pronto que
  * nasce desligado; [escolha] opção visual que um botão liga; [medição] só
- * uma etapa do TESTE DE GPU a desliga, para medir o custo; [decisão: …] espera
+ * uma etapa da GPU a desliga, para medir o custo; [decisão: …] espera
  * a linha citada do roadmap, seja decisão, bug ou lote (o guardião dos docs confere que ela existe).
  */
 export const OTIM = {
@@ -131,7 +131,7 @@ export const OTIM = {
    * têm `invariant gl_Position` (sem isso o EQUAL abre furos pontilhados).
    * Desligada: sem gêmea, cartão em `LessEqual` e sem `invariant` (o de antes).
    * Ligada por padrão desde 2026-12-16 (operador): no aparelho (S24 Ultra,
-   * 0.1.38, TESTE DE GPU na mata) o pré-passe poupou 14,9 ms do quadro medido
+   * 0.1.38, etapas da GPU na mata) o pré-passe poupou 14,9 ms do quadro medido
    * (−22 %), com os 8 blocos entre 3 e 21 ms — a grama é limitada por
    * fragmento também no celular. Sem furos vistos pelo operador.
    */
@@ -147,7 +147,7 @@ export const OTIM = {
    * (`copa_t3_view.comPrepasseT3`). A sombra não muda (material próprio).
    * Desligada: sem gêmea, copa em `LessEqual` e sem `invariant` (o de antes).
    * Ligada por padrão: no SwiftShader a imagem com e sem é a mesma; o ganho
-   * se mede no aparelho (TESTE DE GPU, etapa `copas-sem-prepasse`).
+   * se mede no aparelho (etapa `copas-sem-prepasse` da GPU).
    */
   prepasseCopasT3: true,
   /**
@@ -177,7 +177,7 @@ export const OTIM = {
    * profundidade (a cor dos pré-passes em `EqualDepth`) fica no lugar e fecha o
    * trecho; `renderOrder` (pré-passes −2, chão, água, céu) e transparentes não
    * mudam. Ligada: no SwiftShader a imagem com e sem é a mesma; o ganho se
-   * mede no aparelho (TESTE DE GPU, etapa `opacos-sem-ordem`). Desligada: a
+   * mede no aparelho (etapa `opacos-sem-ordem` da GPU). Desligada: a
    * ordem do three.
    */
   ordemOpacos: true,
@@ -190,20 +190,20 @@ export const OTIM = {
    * arredondamento do fp16 emulado, 99,3 % dos pixels ficam com a mesma
    * luminância, a média igual e o resto em pontos soltos de 1–4 níveis (um
    * degrau do alvo de 8 bits), sem faixa; o ganho se mede no aparelho
-   * (TESTE DE GPU, etapa `sem-mediump`).
+   * (etapa `sem-mediump` da GPU).
    * Desligada: o fragmento de antes, todo `highp`.
    */
   mediumpFragmento: true,
   /**
    * AC14 [medição]: a copa T3 soma no vértice o balanço do vento por árvore
-   * (o de hoje). Só o TESTE DE GPU desliga (etapa `copas-sem-vento`): o teto do
+   * (o de hoje). Só a etapa `copas-sem-vento` da GPU desliga: o teto do
    * que o vento calculado uma vez por árvore pouparia
    * (`flora_sombra_medicao`).
    */
   copaVentoNoVertice: true,
   /**
    * B50c [medição]: o campo de vento das árvores (`sim/vento_arvores`, o AC14
-   * nº 1) avança a cada quadro na CPU e sobe a textura. Só o TESTE DE GPU
+   * nº 1) avança a cada quadro na CPU e sobe a textura. Só uma etapa da GPU
    * desliga (etapa `arvores-campo-parado`): o campo congela no último quadro
    * (as árvores param no lugar), e o negativo é o custo dele.
    */
@@ -219,7 +219,7 @@ export const OTIM = {
   /**
    * B40 [medição]: a faixa escura da água ao longo da touceira de junco
    * (`grama_view`, malha `sombra-junco`, uma chamada por chunk com junco na
-   * água). Só a etapa `grama-sem-sombra-junco` do TESTE DE GPU a desliga,
+   * água). Só a etapa `grama-sem-sombra-junco` da GPU a desliga,
    * para medir o custo dela.
    */
   sombraJunco: true,

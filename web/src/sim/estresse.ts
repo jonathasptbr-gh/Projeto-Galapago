@@ -1,5 +1,5 @@
 /**
- * MAPA DE ESTRESSE: as rodadas de cada estação viram um FPS com margem (puro).
+ * TESTE DE LIMITES: as rodadas de cada estação viram um FPS com margem (puro).
  *
  * Cada estação é medida uma vez por rodada. O aparelho esquenta de uma rodada para a outra, e isso mexe em todas
  * as estações juntas: a conta separa o que é da estação, o que é da rodada e o que sobra, que é o ruído do teste.

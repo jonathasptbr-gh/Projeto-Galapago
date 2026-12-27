@@ -69,7 +69,7 @@ describe('AC14 — chave de medição da copa T3', () => {
     }
   });
 
-  it('a etapa do TESTE DE GPU desliga a chave e a devolve', () => {
+  it('a etapa da GPU desliga a chave e a devolve', () => {
     const etapas = etapasDoJogo({
       pipeline: { dpr: 1 }, cena: new THREE.Scene(), perfil: () => PERFIS.alta, sol: () => null, lobo: () => null, camera: () => new THREE.OrthographicCamera(),
     } as unknown as ContextoTesteGpu);

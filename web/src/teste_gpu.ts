@@ -1,5 +1,5 @@
 /**
- * TESTE DE GPU (2026-12-15) — a lógica pura: sequência, fases, restauração e
+ * As etapas da GPU do TESTE DE LIMITES (2026-12-15) — a lógica pura: sequência, fases, restauração e
  * cálculo. Sem DOM, `three` nem GL: quem desenha é `teste_gpu_jogo.ts`.
  *
  * O teste desliga uma etapa do desenho por vez e mede quanto o quadro fica mais
@@ -21,18 +21,17 @@
  * compilar (KHR_parallel_shader_compile; sem a extensão a compilação para o
  * próprio quadro e ele já sai pronto). Os quadros de aquecimento contam só
  * depois disso; um programa que não fica pronto em `prontoMaxMs` segue para a
- * medição com o aviso nos erros. No 1º TESTE DE GPU da 0.1.169 quatro etapas
- * da água mediram a água inteira (o programa variante ainda compilava).
+ * medição com o aviso nos erros: sem isso a etapa mede o programa de antes,
+ * enquanto o variante ainda compila.
  *
  * Restauração: `aplicar()` de cada etapa devolve o seu desfazer, guardado até a
- * etapa sair. `interromper` (app em segundo plano, painel fechado, erro,
+ * etapa sair. `interromper` (app em segundo plano, outra opção tocada, erro,
  * contexto perdido, botão) e o fim normal passam pelo mesmo `restaurar`, que
  * desfaz o que estiver aplicado e roda o `aoRestaurar` geral, cada um num
  * try/catch: um desfazer que falha não impede os outros.
  */
 
 import { percentilOrdenado } from './sim/estatistica';
-import { naoConclui } from './sim/mapa_testes';
 
 /** Uma etapa do desenho que dá para desligar ou reduzir por alguns segundos. */
 export interface EtapaGpu {
@@ -341,47 +340,7 @@ export function calcularResultado(medidas: readonly MedidaItem[]): ResultadoCalc
 
 export const fmt = (v: number, casas = 1) => (Number.isFinite(v) ? v.toFixed(casas).replace('.', ',') : '—');
 
-/**
- * Leitura para o operador: o quadro de referência e cada etapa como "custa X ms
- * de Y", da mais cara para a mais barata; resolução à parte (custo por pixel).
- */
-export function textoResultado(r: ResultadoCalculado): string[] {
-  const linhas: string[] = [];
-  if (!Number.isFinite(r.ref_ms)) return ['sem medida de referência'];
-  linhas.push(
-    `Quadro parado (referência): ${fmt(r.ref_ms)} ms de desenho (${fmt(r.ref_cpu_ms)} ms de envio na CPU, o resto é GPU).`,
-  );
-  const duvida = (e: LinhaResultado): string => (naoConclui(e) ? ', não conclusivo' : '');
-  const cortes = r.etapas.filter((e) => !e.id.startsWith('dpr') && !e.id.startsWith('sombra-p'));
-  const ordem = [...cortes].sort((a, b) => b.dif_ms - a.dif_ms);
-  for (const e of ordem) {
-    if (!(e.dif_ms > 0.05)) continue;
-    const faixa = e.faixa_ms ? ` [${fmt(e.faixa_ms[0])} a ${fmt(e.faixa_ms[1])}]` : '';
-    linhas.push(`${e.rotulo}: custa ${fmt(e.dif_ms)} ms de ${fmt(e.ref_ms)} (${fmt(e.pct, 0)}%)${faixa}${duvida(e)}.`);
-  }
-  // Diferença negativa: aplicar a etapa custa mais (o que ela tira ou troca economiza). Da pior para a menor.
-  for (const e of [...ordem].reverse()) {
-    if (!(e.dif_ms < -0.05)) continue;
-    const faixa = e.faixa_ms ? ` [${fmt(-e.faixa_ms[1])} a ${fmt(-e.faixa_ms[0])}]` : '';
-    linhas.push(`${e.rotulo}: a etapa deixa o quadro ${fmt(-e.dif_ms)} ms mais lento que os ${fmt(e.ref_ms)} (${fmt(-e.pct, 0)}%)${faixa}${duvida(e)}.`);
-  }
-  const nada = ordem.filter((e) => !(Math.abs(e.dif_ms) > 0.05)).map((e) => e.rotulo);
-  if (nada.length) linhas.push(`Sem custo medível: ${nada.join(', ')}.`);
-  for (const e of r.etapas) {
-    if (cortes.includes(e)) continue;
-    const verbo = e.dif_ms >= 0 ? 'economiza' : 'custa a mais';
-    const faixa = e.faixa_ms ? ` [${fmt(e.faixa_ms[0])} a ${fmt(e.faixa_ms[1])}]` : '';
-    linhas.push(`${e.rotulo}: ${verbo} ${fmt(Math.abs(e.dif_ms))} ms (${fmt(e.pct, 0)}%)${faixa}${duvida(e)}.`);
-  }
-  if (Math.abs(r.deriva_pct) >= 5) {
-    linhas.push(
-      `Atenção: a referência ${r.deriva_pct > 0 ? 'piorou' : 'melhorou'} ${fmt(Math.abs(r.deriva_pct), 0)}% do início ao fim (aquecimento?); as diferenças usam a referência interpolada.`,
-    );
-  }
-  return linhas;
-}
-
-/** O que o teste guarda no COPIAR REGISTRO (`teste_gpu`). */
+/** O que o teste deixa no arquivo do TESTE DE LIMITES. */
 export interface RegistroTesteGpu {
   estado: EstadoTeste;
   motivo: string | null;
@@ -390,7 +349,6 @@ export interface RegistroTesteGpu {
   duracao_s: number;
   metodo: string;
   resultado: ResultadoCalculado | null;
-  texto: string[];
   erros: string[];
   [extra: string]: unknown;
 }
@@ -577,7 +535,6 @@ export class TesteGpu {
         ? `intercalado: cada etapa em ${this.opcoes.intercalado.blocos} blocos ABBA com a referência (${this.opcoes.intercalado.descartar} + ${this.opcoes.intercalado.quadros} quadros por bloco, ${this.opcoes.rajada ?? 1} desenhos seguidos por quadro), mediana do tempo do pipeline.render até a leitura de 1 pixel voltar, por desenho; dif = mediana das diferenças bloco a bloco (referência vizinha − etapa); faixa = das diferenças bloco a bloco, sem as piores de cada ponta (${aparaDaFaixa(this.opcoes.intercalado.blocos >> 1)})`
         : 'mediana por item do tempo do pipeline.render até a leitura de 1 pixel voltar (envio + GPU, GPU vazia antes); jogo parado; sombra redesenhada todo quadro salvo na etapa "sombra guardada"; ref = interpolada entre as referências do início, meio e fim',
       resultado: this._resultado,
-      texto: this._resultado ? textoResultado(this._resultado) : [],
       erros: [...this.erros],
       ...(this.naoMedidas.length ? { nao_medidas: [...this.naoMedidas] } : {}),
     };

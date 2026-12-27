@@ -9,8 +9,8 @@ import { AlturaDoCorpo } from '../src/sim/altura_corpo';
 import { FrenteDaCorrida } from '../src/sim/camera3d';
 import { Corpo, type Defs } from '../src/sim/corpo';
 import { Mundo, type Terrenos } from '../src/sim/mundo';
-import { Perdidos, engasgosDaCorrida } from '../src/sim/mapa_testes';
-import { corDaMeta, potencialDe } from '../src/sim/potencial';
+import { Perdidos, engasgosDaCorrida, seguraORitmo } from '../src/sim/mapa_testes';
+import { deAcordoComATela } from '../src/sim/potencial';
 import { ORCAMENTO, RITMOS, RitmoDeQuadros, vezesDoOrcamento } from '../src/sim/ritmo_quadros';
 import { Rng } from '../src/sim/rng';
 import { CenarioVivo } from '../src/sim/cenario_vivo';
@@ -332,7 +332,7 @@ describe('DS45: as voltas do quadro numa conta só', () => {
   it('o jogo: as segundas voltas vêm depois de todas as primeiras, e o quadro abre e fecha a conta', () => {
     const main = readFileSync(new URL('../src/main.ts', import.meta.url), 'utf8'), laco = main.slice(main.indexOf('\nfunction loop('));
     const ordem = [
-      'const limite = testeGpu.ativo || mapaTestes?.semLimite || coordenador?.salto ? null : limiteQuadros.limite;',
+      'const limite = testeGpu.ativo || coordenador?.salto ? null : limiteQuadros.limite;',
       '  if (!ritmoDeQuadros.libera(now, limite)) return;\n  ORCAMENTO.abrir(limite === 30, now - last);\n  quadroDoLoop(now);',
       'quadrosDaTroca > 1 ? ORCAMENTO.volta(agoraMs, voltaDescarte)', 'ORCAMENTO.volta(agoraMs, voltaRefeitos)', '  atualizarPrefetch();',
       'ORCAMENTO.outra(agoraMs, voltaRefeitos, custouRefeitos)', 'ORCAMENTO.outra(agoraMs, voltaDescarte, custouDescarte)',
@@ -427,24 +427,20 @@ describe('DS45: as medições no ritmo escolhido', () => {
     expect(engasgosDaCorrida(qs, []).engasgos).toBe(0);
   });
 
-  it('segurou e caiu: contra 30, e a folga é a do quadro de 33 ms', () => {
+  it('segurou e caiu: contra 30', () => {
     const firme = { media_ms: 33.4, p95_ms: 34.2 };
-    expect(potencialDe([10], [8], firme, RITMOS[30])).toMatchObject({ fps: 100, folga_pct: 70, contradiz: null });
-    // A medida diz 25, e a tela segurou 30: incerta.
-    const incerta = potencialDe([10], [40], firme, RITMOS[30])!;
-    expect(incerta).toMatchObject({ fps: 30, contradiz: 'segurou' });
-    expect(corDaMeta(incerta, 75)).toBe('incerto');
-    expect(potencialDe([10], [8], { media_ms: 42, p95_ms: 50 }, RITMOS[30])).toMatchObject({ fps: 30, contradiz: 'caiu' });
+    expect([100, 25].map((fps) => deAcordoComATela(fps, firme, RITMOS[30]))).toEqual([100, 30]);
+    expect(deAcordoComATela(100, { media_ms: 42, p95_ms: 50 }, RITMOS[30])).toBe(30);
   });
 
   it('o quadro firme em qualquer tela é tela segura, com o tremor dos carimbos, e um quadro da tela a mais não é', () => {
     for (const hz of [60, 75, 90, 100, 120, 144]) {
       const r = new RitmoDeQuadros(), v = vaos(rodados(r, tela(hz, 30, 1))).slice(20).sort((a, b) => a - b);
       const na = { media_ms: v.reduce((a, b) => a + b) / v.length, p95_ms: v[Math.floor(v.length * 0.95)] };
-      expect(potencialDe([10], [8], na, r.ritmo30)!.contradiz, `${hz} Hz`).toBeNull();
-      const cai = na.media_ms + 1000 / hz;
-      expect(potencialDe([20], [8], { media_ms: cai, p95_ms: cai }, r.ritmo30), `${hz} Hz`).toMatchObject({ fps: 30, contradiz: 'caiu' });
-      expect(potencialDe([36], [8], { media_ms: cai, p95_ms: cai }, r.ritmo30)!.fps, `${hz} Hz`).toBeLessThan(30);
+      expect([seguraORitmo(na, r.ritmo30), deAcordoComATela(100, na, r.ritmo30)], `${hz} Hz`).toEqual(['sim', 100]);
+      const cai = na.media_ms + 1000 / hz, caiu = { media_ms: cai, p95_ms: cai };
+      expect([seguraORitmo(caiu, r.ritmo30), deAcordoComATela(50, caiu, r.ritmo30)], `${hz} Hz`).toEqual(['não', 30]);
+      expect(deAcordoComATela(1000 / 36, caiu, r.ritmo30), `${hz} Hz`).toBeLessThan(30);
     }
   });
 
@@ -455,7 +451,7 @@ describe('DS45: as medições no ritmo escolhido', () => {
       for (const ms of [firme - 1, firme, firme + 1, longo - 1, longo]) p.quadro(q(ms), nada);
       expect(p.resultado().perdidos, `${hz} Hz`).toBe(2);
       expect(engasgosDaCorrida(Array.from({ length: 60 }, (_, i) => q(i === 30 ? longo : firme)), [], undefined, r.ritmo60).engasgos, `${hz} Hz`).toBe(1);
-      expect(potencialDe([5], [5], { media_ms: firme, p95_ms: firme }, r.ritmo60)!.contradiz).toBeNull();
+      expect(seguraORitmo({ media_ms: firme, p95_ms: firme }, r.ritmo60)).toBe('sim');
     }
     const r = new RitmoDeQuadros();
     rodados(r, tela(60, 5, 1), 60);
@@ -471,9 +467,9 @@ describe('DS45: as medições no ritmo escolhido', () => {
         if (rodou) foram.push(t);
         k += rodou ? Math.ceil((trabalho * hz) / 1000) : 1;
       }
-      const ms = vaos(foram).at(-1)!, p = potencialDe([trabalho], [8], { media_ms: ms, p95_ms: ms }, r.ritmo30)!;
-      expect(p.fps, `${hz} Hz, ${trabalho} ms`).toBeCloseTo(1000 / trabalho, 0);
-      expect(p.contradiz).toBeNull();
+      const ms = vaos(foram).at(-1)!;
+      expect(seguraORitmo({ media_ms: ms, p95_ms: ms }, r.ritmo30), `${hz} Hz, ${trabalho} ms`).toBe('não');
+      expect(deAcordoComATela(1000 / trabalho, { media_ms: ms, p95_ms: ms }, r.ritmo30), `${hz} Hz, ${trabalho} ms`).toBeCloseTo(1000 / trabalho, 0);
     }
   });
 
@@ -485,16 +481,9 @@ describe('DS45: as medições no ritmo escolhido', () => {
     expect(reg.pos).toMatchObject({ quadros: 3, engasgos: 1 });
   });
 
-  it('a tela do resultado diz o ritmo medido', () => {
-    const linhas = (limite: number | undefined, contradiz: 'segurou' | 'caiu'): string => linhasDoResultado({
-      configuracao: limite && { limite_quadros: limite }, mais_caras: [], calor: null, energia: null, corrida: null, medidas: [],
-      do_pior_ao_melhor: [{ estacao: 'x', rotulo: 'X', potencial: { ...potencialDe([10], [8])!, contradiz }, cor: 'verde', fps: 30, fps_1pc: 30, aviso: null }],
-    } as never)[0].linhas[0];
-    // A taxa da tela não é o ritmo em que se jogou.
-    expect(readFileSync(new URL('../src/resultado_mapa_testes.ts', import.meta.url), 'utf8')).toContain('`melhor ritmo da tela: ${energia.tela_hz} Hz ·');
-    expect(linhas(30, 'segurou')).toContain('X: 30 ou mais · MEDIDA INCERTA\n   a tela segurou 30,');
-    expect(linhas(30, 'caiu')).toContain('caiu de 30');
-    for (const l of [60, undefined]) expect(linhas(l, 'caiu')).toContain('caiu de 60');
+  it('a tela do resultado pergunta pelo ritmo medido', () => {
+    const titulo = (limite?: number): string => linhasDoResultado({ configuracao: limite && { limite_quadros: limite }, corrida: null, do_pior_ao_melhor: [], travadas: { total: 0, quais: [] } } as never)[0].titulo;
+    expect([titulo(30), titulo(60), titulo()]).toEqual(['SEGUROU OS 30?', 'SEGUROU OS 60?', 'SEGUROU OS 60?']);
   });
 });
 
@@ -516,7 +505,7 @@ describe('DS45: a opção em ⚙', () => {
     expect([t.gravado, t.trocas]).toEqual([['60', '30'], [60, 30]]);
   });
 
-  it('o FPS REAL SEM LIMITE roda em 60 sem apagar a escolha', () => {
+  it('o TESTE DE LIMITES roda em 60 sem apagar a escolha', () => {
     const t = montar('30');
     expect([t.opcao.limite, montar(null).opcao.limite]).toEqual([30, 60]);
     t.opcao.ignorar();

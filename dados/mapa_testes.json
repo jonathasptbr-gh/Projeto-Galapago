@@ -1,6 +1,6 @@
 {
-  "_leia": "MAPA DE TESTES (⚙ › MEDIÇÃO E TESTES): o mundo de ensaio, as estações e os roteiros. As estações são os piores lugares da semente, achados por bench/piores_lugares.mjs, e um leve de referência (urze e ravina valem pelo motivo, não pelo peso); tests/estacoes_pesadas.test.ts reprova a que deixar de ser pesada. x e z em metros do mundo, yaw da câmera em radianos; cena: clima (id de forcar do clima.json), mes, dia, hora, zoom, poca, cheia, fogo, vagalumes. esperado: 70% do menor custo do pior quadro entre em pé e deitado (piores_lugares.mjs medir); na leve, 150% do maior, e vale como teto. opcoes: param de TESTES DA VERSÃO ligadas no ensaio. A ordem das estações é a do menor caminho entre os teleportes, com a de mais chamadas primeiro (ela se repete no fim). gpu: as etapas do TESTE DE GPU, na ordem, até gpu_teto_s (ou o teto_s da estação), em blocos ABBA (mais onde o quadro é leve e a medida balança). agua: o teste da água, do chão e das copas, só com o TESTE DE GPU. curto: o roteiro da prova no navegador. real: o FPS REAL SEM LIMITE, que em cada lugar de vazao mede o possível, roda medir_s sem esperar a tela (em trechos de trecho_s, depois de acalmar_s) e, com depois, mede o possível de novo; realCurto: a prova dele. estresse (a lista): as estações do MAPA DE ESTRESSE, cada uma o pior momento de um tipo de peso num lugar que já é estação (lugar), com o esperado medido do mesmo jeito; estresse (o roteiro): mede quente (quente): uma rodada fria, parada e sem limite; o aquecimento, sem limite numa estação até a carga fixa da GPU parar (trechos seguidos a carga_pct um do outro, de min_s a max_s); e as rodadas, só sem limite, em ordens diferentes, cada visita até os últimos trechos ficarem a fps_pct e carga_pct um do outro (firme); depois de uma com fogo vem sempre outro lugar; estresseCurto: a prova dele.",
-  "formato": 4,
+  "_leia": "O ENSAIO dos dois testes de ⚙ › MEDIÇÃO E TESTES: o mundo, as estações e os roteiros. estacoes: os piores lugares da semente, achados por bench/piores_lugares.mjs, e um leve de referência (urze e ravina valem pelo motivo, não pelo peso); tests/estacoes_pesadas.test.ts reprova a que deixar de ser pesada. estresse: os piores casos do jogo, cada um o pior momento de um tipo de peso num lugar que já é estação (lugar). x e z em metros do mundo, yaw da câmera em radianos; cena: clima (id de forcar do clima.json), mes, dia, hora, zoom, poca, cheia, fogo, vagalumes. esperado: 70% do menor custo do pior quadro entre em pé e deitado (piores_lugares.mjs medir); na leve, 150% do maior, e vale como teto. opcoes: param de TESTES DA VERSÃO ligadas no ensaio. geral (TESTE GERAL): o jogo normal em cada estação, na ordem do menor caminho entre os teleportes, e a corrida. limites (TESTE DE LIMITES): esquenta o celular jogando sem esperar a tela na estação aquecer, até a carga fixa da GPU parar (trechos seguidos a carga_pct um do outro, de min_s a max_s); mede cada caso uma vez por rodada, em ordens diferentes, até os últimos trechos ficarem a fps_pct e carga_pct um do outro e a carga ficar a degrau_pct da do fim do aquecimento (firme), com teto em max_s; e, nos piores (gpu.piores) da própria rodada, mede as etapas do TesteGpu, na ordem, até teto_s. Depois de um caso com fogo vem sempre outro lugar. geralCurto e limitesCurto: a prova de cada um no navegador.",
+  "formato": 5,
   "semente": 20261130,
   "sub_bosque": 3,
   "opcoes": [],
@@ -209,187 +209,64 @@
     "max_quadros": 9000
   },
   "versoes": {
-    "completo": {
+    "geral": {
       "estacoes": [ "outono", "alto", "pedras", "urze", "encosta", "vagalumes", "margem", "mata", "neve", "ravina", "campo", "lago", "incendio" ],
       "corrida": true,
-      "gpu": [
-        {
-          "estacao": "pedras",
-          "etapas": [ "agua-espelho", "quadro-vazio", "moitas", "sombra", "sombra-objetos", "sombra-copas", "chao-pedras" ],
-          "teto_s": 20
-        },
-        {
-          "estacao": "alto",
-          "etapas": [ "quadro-vazio", "moitas", "sombra-objetos", "sombra-copas", "chao-pedras", "relevo", "lajes" ],
-          "teto_s": 20
-        },
-        {
-          "estacao": "encosta",
-          "etapas": [ "quadro-vazio", "passe-final", "lajes", "rochas", "plantas", "nitidez" ],
-          "teto_s": 18
-        },
-        {
-          "estacao": "vagalumes",
-          "etapas": [ "agua-espelho", "quadro-vazio", "moitas", "grama", "passe-final", "sombra-lobo", "feixes" ],
-          "teto_s": 23
-        },
-        {
-          "estacao": "margem",
-          "etapas": [ "quadro-vazio", "moitas", "passe-final", "fxaa", "copas" ],
-          "teto_s": 16
-        },
-        {
-          "estacao": "lago",
-          "etapas": [ "agua-espelho", "quadro-vazio", "moitas", "relevo", "passe-final", "agua-copia" ],
-          "teto_s": 18
-        },
-        {
-          "estacao": "outono",
-          "etapas": [ "quadro-vazio", "plantas", "passe-final", "sombra-objetos", "sombra-copas", "troncos", "chao-pedras" ],
-          "teto_s": 34,
-          "blocos": 32
-        }
-      ],
-      "gpu_teto_s": 28,
       "descanso_s": 6,
-      "tempos": { "aquecer_s": 2, "aquecer_quadros": 30, "aquecer_max_s": 40, "medir_s": 5, "medir_quadros": 60, "aquecer_gpu_s": 2.5 }
+      "tempos": { "aquecer_s": 2, "aquecer_quadros": 30, "aquecer_max_s": 40, "medir_s": 5, "medir_quadros": 60 }
     },
-    "rapido": {
-      "estacoes": [ "outono", "margem", "encosta" ],
-      "corrida": false,
-      "gpu": [
-        {
-          "estacao": "encosta",
-          "etapas": [ "quadro-vazio", "agua", "sombra", "lajes", "passe-final" ]
-        },
-        {
-          "estacao": "margem",
-          "etapas": [ "quadro-vazio", "agua", "moitas", "grama" ]
-        },
-        {
-          "estacao": "outono",
-          "etapas": [ "quadro-vazio", "grama", "sombra", "copas", "plantas" ]
-        }
-      ],
-      "gpu_teto_s": 15,
-      "descanso_s": 6,
-      "tempos": { "aquecer_s": 2, "aquecer_quadros": 30, "aquecer_max_s": 40, "medir_s": 4, "medir_quadros": 60, "aquecer_gpu_s": 2.5 }
-    },
-    "agua": {
-      "estacoes": [],
-      "corrida": false,
-      "gpu": [
-        {
-          "estacao": "lago",
-          "etapas": [ "agua", "agua-contato", "agua-enxuta", "agua-lastro", "agua-1-3", "agua-1-4", "agua-troca" ],
-          "teto_s": 105,
-          "blocos": 32,
-          "pronto_s": 20
-        },
-        {
-          "estacao": "vagalumes",
-          "etapas": [ "agua", "agua-contato", "agua-enxuta", "agua-lastro", "agua-1-3", "agua-1-4", "agua-troca", "chao", "chao-sem-pedra" ],
-          "teto_s": 145,
-          "blocos": 32,
-          "pronto_s": 20
-        },
-        {
-          "estacao": "mata",
-          "etapas": [ "copa-sem-furo", "copas" ],
-          "teto_s": 25,
-          "blocos": 32,
-          "pronto_s": 20
-        }
-      ],
-      "gpu_teto_s": 70,
-      "descanso_s": 6,
-      "tempos": { "aquecer_s": 2, "aquecer_quadros": 30, "aquecer_max_s": 40, "medir_s": 0, "medir_quadros": 0, "aquecer_gpu_s": 2.5 }
-    },
-    "curto": {
-      "estacoes": [ "mata", "campo" ],
-      "corrida": true,
-      "gpu": [
-        {
-          "estacao": "mata",
-          "etapas": [ "ceu", "lobo" ]
-        }
-      ],
-      "gpu_teto_s": 600,
-      "tempos": { "aquecer_s": 0, "aquecer_quadros": 2, "aquecer_max_s": 600, "medir_s": 0, "medir_quadros": 4, "aquecer_gpu_s": 0 },
-      "max_quadros_corrida": 6
-    },
-    "real": {
-      "estacoes": [ "outono", "alto", "campo" ],
-      "corrida": false,
-      "gpu": [],
-      "gpu_teto_s": 0,
-      "descanso_s": 2,
-      "tempos": { "aquecer_s": 2, "aquecer_quadros": 30, "aquecer_max_s": 40, "medir_s": 4, "medir_quadros": 60, "aquecer_gpu_s": 2.5 },
-      "vazao": {
-        "acalmar_s": 3,
-        "trecho_s": 5,
-        "trecho_quadros": 30,
-        "estacoes": [ { "estacao": "outono", "medir_s": 60, "depois": true }, { "estacao": "alto", "medir_s": 60 }, { "estacao": "campo", "medir_s": 20 } ]
-      }
-    },
-    "realCurto": {
-      "estacoes": [ "campo", "mata" ],
-      "corrida": false,
-      "gpu": [],
-      "gpu_teto_s": 0,
-      "tempos": { "aquecer_s": 0, "aquecer_quadros": 2, "aquecer_max_s": 600, "medir_s": 0, "medir_quadros": 4, "aquecer_gpu_s": 0 },
-      "vazao": {
-        "acalmar_s": 0,
-        "trecho_s": 0,
-        "trecho_quadros": 3,
-        "estacoes": [ { "estacao": "campo", "medir_s": 0, "depois": true }, { "estacao": "mata", "medir_s": 0 } ]
-      }
-    },
-    "estresse": {
+    "limites": {
       "estacoes": [ "e-sombra", "e-copas", "e-fogo", "e-agua", "e-tudo", "e-montanha", "e-noite" ],
       "corrida": false,
-      "gpu": [],
-      "gpu_teto_s": 0,
-      "descanso_s": 6,
-      "tempos": { "aquecer_s": 1, "aquecer_quadros": 30, "aquecer_max_s": 40, "medir_s": 2, "medir_quadros": 60, "aquecer_gpu_s": 2.5 },
-      "vazao": {
-        "acalmar_s": 2,
+      "tempos": { "aquecer_s": 1, "aquecer_quadros": 30, "aquecer_max_s": 40, "medir_s": 0, "medir_quadros": 0 },
+      "limites": {
+        "rodadas": 2,
+        "acalmar_s": 1.5,
         "trecho_s": 3,
         "trecho_quadros": 30,
-        "rodadas": 4,
-        "quente": {
-          "fria_s": 6,
-          "aquecer": { "estacao": "e-copas", "trecho_s": 5, "min_s": 120, "trechos": 8, "carga_pct": 4, "max_s": 300 },
-          "firme": { "trechos": 2, "fps_pct": 4, "carga_pct": 5, "max_s": 24 }
-        },
-        "estacoes": [
-          { "estacao": "e-sombra", "medir_s": 6 },
-          { "estacao": "e-copas", "medir_s": 6 },
-          { "estacao": "e-fogo", "medir_s": 6 },
-          { "estacao": "e-agua", "medir_s": 6 },
-          { "estacao": "e-tudo", "medir_s": 6 },
-          { "estacao": "e-montanha", "medir_s": 6 },
-          { "estacao": "e-noite", "medir_s": 6 }
-        ]
+        "medir_s": 6,
+        "aquecer": { "estacao": "e-copas", "trecho_s": 5, "min_s": 50, "trechos": 5, "carga_pct": 4, "max_s": 150 },
+        "firme": { "trechos": 2, "fps_pct": 4, "carga_pct": 5, "degrau_pct": 8, "max_s": 20 },
+        "gpu": {
+          "piores": 3,
+          "teto_s": 20,
+          "aquecer_s": 2.5,
+          "etapas": {
+            "e-sombra": [ "sombra", "copas", "grama", "plantas", "troncos", "passe-final" ],
+            "e-copas": [ "copas", "grama", "sombra", "plantas", "troncos", "passe-final" ],
+            "e-fogo": [ "copas", "grama", "sombra", "particulas", "plantas", "passe-final" ],
+            "e-agua": [ "agua", "chao", "grama", "sombra", "moitas", "passe-final" ],
+            "e-tudo": [ "copas", "sombra", "grama", "particulas", "plantas", "passe-final" ],
+            "e-montanha": [ "agua", "chao", "sombra", "grama", "lajes", "passe-final" ],
+            "e-noite": [ "agua", "chao", "grama", "sombra", "moitas", "passe-final" ]
+          }
+        }
       }
     },
-    "estresseCurto": {
+    "geralCurto": {
+      "estacoes": [ "mata", "campo" ],
+      "corrida": true,
+      "tempos": { "aquecer_s": 0, "aquecer_quadros": 2, "aquecer_max_s": 600, "medir_s": 0, "medir_quadros": 4 },
+      "max_quadros_corrida": 6
+    },
+    "limitesCurto": {
       "estacoes": [ "e-copas", "e-agua" ],
       "corrida": false,
-      "gpu": [],
-      "gpu_teto_s": 0,
-      "tempos": { "aquecer_s": 0, "aquecer_quadros": 2, "aquecer_max_s": 600, "medir_s": 0, "medir_quadros": 4, "aquecer_gpu_s": 0 },
-      "vazao": {
+      "tempos": { "aquecer_s": 0, "aquecer_quadros": 2, "aquecer_max_s": 600, "medir_s": 0, "medir_quadros": 0 },
+      "limites": {
+        "rodadas": 2,
         "acalmar_s": 0,
         "trecho_s": 0,
         "trecho_quadros": 3,
-        "rodadas": 2,
-        "quente": {
-          "fria_s": 0,
-          "aquecer": { "estacao": "e-copas", "trecho_s": 0, "min_s": 0, "trechos": 2, "carga_pct": 1000000, "max_s": 0 },
-          "firme": { "trechos": 2, "fps_pct": 1000000, "carga_pct": 1000000, "max_s": 0 }
-        },
-        "estacoes": [ { "estacao": "e-copas", "medir_s": 0 }, { "estacao": "e-agua", "medir_s": 0 } ]
+        "medir_s": 0,
+        "aquecer": { "estacao": "e-copas", "trecho_s": 0, "min_s": 0, "trechos": 2, "carga_pct": 1000000, "max_s": 0 },
+        "firme": { "trechos": 2, "fps_pct": 1000000, "carga_pct": 1000000, "degrau_pct": 1000000, "max_s": 0 },
+        "gpu": {
+          "piores": 1,
+          "teto_s": 600,
+          "aquecer_s": 0,
+          "etapas": { "e-copas": [ "ceu", "lobo" ], "e-agua": [ "ceu", "lobo" ] }
+        }
       }
     }
   }

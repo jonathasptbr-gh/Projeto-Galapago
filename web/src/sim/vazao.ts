@@ -1,19 +1,15 @@
 /**
- * FPS REAL SEM LIMITE: as contas da vazão (puro). O jogo inteiro roda quadro atrás de quadro, sem esperar a
- * tela, com até `NA_FILA` quadros na GPU, e só conta o quadro que ela terminou. Quem roda é `vazao_motor.ts`.
+ * O jogo sem esperar a tela, no TESTE DE LIMITES: as contas da vazão (puro). O jogo inteiro roda quadro atrás de
+ * quadro, com até `NA_FILA` quadros na GPU, e só conta o quadro que ela terminou. Quem roda é `vazao_motor.ts`.
  *
  * A medida vem em TRECHOS de poucos segundos. No fim de cada um a fila esvazia e as cargas fixas dizem em que
  * relógio a GPU e a CPU estavam; esse tempo fica fora da conta. O primeiro trecho é só para acalmar.
  */
 import { percentilOrdenado } from './estatistica';
-import { relogioDe, type Potencial } from './potencial';
+import { relogioDe } from './potencial';
 
 /** Quadros na GPU ao mesmo tempo: um em desenho e um à espera, para ela não parar enquanto a CPU monta o seguinte. */
 export const NA_FILA = 2;
-/** O FPS do começo e o do fim são os destes segundos de cada ponta. */
-export const PONTA_S = 10;
-/** Esperando a GPU por mais que esta fração do tempo, quem limita é ela. */
-const LIMITA_GPU = 0.05;
 
 const r1 = (v: number): number => Math.round(v * 10) / 10;
 const r2 = (v: number): number => Math.round(v * 100) / 100;
@@ -96,11 +92,12 @@ export class ContaVazao {
 
 /**
  * A medida só acaba firme: com os últimos `trechos` a `fps` um do outro no FPS (`null`: não importa) e a `carga` na carga fixa
- * da GPU (frações), ou no teto `max_ms`. O relógio da GPU anda em degraus com o calor, e o número só repete com ele parado.
+ * da GPU (frações), ou no teto `max_ms`. O relógio da GPU anda em degraus com o calor, e o número só repete com ele parado e no
+ * mesmo degrau: `degrau` é a carga fixa do fim do aquecimento (ms), e a dos últimos trechos fica a até `folga` dela.
  */
-export interface CaudaFirme { trechos: number; fps: number | null; carga: number; max_ms: number }
-/** Quanto se mede: `total_ms` em trechos (com `firme`, o mínimo), depois de `acalmar_ms`; os mínimos de quadros valem no aparelho lento. */
-export interface PlanoVazao { acalmar_ms: number; trecho_ms: number; trecho_quadros: number; total_ms: number; firme?: CaudaFirme }
+export interface CaudaFirme { trechos: number; fps: number | null; carga: number; max_ms: number; degrau?: { carga_ms: number; folga: number } }
+/** Quanto se mede: no mínimo `total_ms` em trechos, depois de `acalmar_ms`; os mínimos de quadros valem no aparelho lento. */
+export interface PlanoVazao { acalmar_ms: number; trecho_ms: number; trecho_quadros: number; total_ms: number; firme: CaudaFirme }
 /** Menos trechos que isto não têm começo e fim. */
 const TRECHOS_MIN = 2;
 export const trechoCheio = (p: PlanoVazao, acalmando: boolean, ms: number, quadros: number): boolean =>
@@ -108,68 +105,62 @@ export const trechoCheio = (p: PlanoVazao, acalmando: boolean, ms: number, quadr
 export function vazaoCompleta(p: PlanoVazao, trechos: readonly TrechoVazao[]): boolean {
   const v = trechos.filter((t) => !t.acalmando), ms = v.reduce((s, t) => s + t.ms, 0);
   if (v.length < TRECHOS_MIN || ms < p.total_ms) return false;
-  return !p.firme || ms >= p.firme.max_ms || caudaFirme(p.firme, trechos) !== null;
+  return ms >= p.firme.max_ms || caudaFirme(p.firme, trechos) !== null;
 }
 
 const juntos = (v: readonly number[], folga: number): boolean => Math.max(...v) <= Math.min(...v) * (1 + folga);
+const cargasDe = (v: readonly TrechoVazao[]): number[] => v.flatMap((t) => t.carga_gpu_ms ?? []);
+/** A GPU no degrau do fim do aquecimento, nos dois sentidos: acima dele o FPS sai alto demais, e abaixo, baixo. Sem o que comparar, vale. */
+const noDegrau = (f: CaudaFirme, cargas: readonly number[]): boolean => !f.degrau || cargas.every((c) => juntos([c, f.degrau!.carga_ms], f.degrau!.folga));
 /** Os últimos trechos inteiros, se estão firmes; `null`, ainda não. Sem a carga fixa da GPU em algum deles, vale só o FPS; sem ela nem ele, nada firma. */
 export function caudaFirme(f: CaudaFirme, trechos: readonly TrechoVazao[]): TrechoVazao[] | null {
-  const c = trechos.filter((t) => !t.acalmando && t.inteiro && t.quadros > 0 && t.ms > 0).slice(-f.trechos), cargas = c.flatMap((t) => t.carga_gpu_ms ?? []);
-  if (c.length < f.trechos || (cargas.length < c.length ? f.fps === null : !juntos(cargas, f.carga))) return null;
+  const c = trechos.filter((t) => !t.acalmando && t.inteiro && t.quadros > 0 && t.ms > 0).slice(-f.trechos), cargas = cargasDe(c);
+  if (c.length < f.trechos || !noDegrau(f, cargas) || (cargas.length < c.length ? f.fps === null : !juntos(cargas, f.carga))) return null;
   return f.fps === null || juntos(c.map((t) => t.quadros / t.ms), f.fps) ? c : null;
 }
 
-/** Os trechos que valem no resultado: todos, ou, na medida que espera firmar, só a cauda (`firmou: false`: parou no teto, e valem os últimos). */
-export function trechosQueValem(p: PlanoVazao, trechos: readonly TrechoVazao[]): { trechos: readonly TrechoVazao[]; firmou: boolean | null } {
-  if (!p.firme) return { trechos, firmou: null };
-  const cauda = caudaFirme(p.firme, trechos);
-  return { trechos: cauda ?? trechos.filter((t) => !t.acalmando).slice(-p.firme.trechos), firmou: cauda !== null };
+/** Os trechos que valem no resultado: a cauda firme ou, se parou no teto (`firmou: false`), os últimos. `no_degrau`: a GPU neles estava no relógio do fim do aquecimento. */
+export function trechosQueValem({ firme }: PlanoVazao, trechos: readonly TrechoVazao[]): { trechos: readonly TrechoVazao[]; firmou: boolean; no_degrau: boolean } {
+  const cauda = caudaFirme(firme, trechos), valem = cauda ?? trechos.filter((t) => !t.acalmando).slice(-firme.trechos);
+  return { trechos: valem, firmou: cauda !== null, no_degrau: noDegrau(firme, cargasDe(valem)) };
 }
 
-/** Quanto a medida costuma levar (ms): a que espera firmar passa um quarto do caminho entre o mínimo e o teto. */
-export const duracaoDoPlano = (p: PlanoVazao): number => p.acalmar_ms + (p.firme ? Math.min(p.firme.max_ms, p.total_ms + (p.firme.max_ms - p.total_ms) / 4) : p.total_ms);
+/** A carga fixa da GPU no fim do aquecimento (ms), nos trechos que valem; `null` sem nenhuma. */
+export function degrauDe(p: PlanoVazao, trechos: readonly TrechoVazao[]): number | null {
+  const c = cargasDe(trechosQueValem(p, trechos).trechos);
+  return c.length ? c.reduce((s, x) => s + x, 0) / c.length : null;
+}
+
+/** Quanto a medida costuma levar (ms): do mínimo ela passa um décimo do caminho até o teto. */
+export const duracaoDoPlano = (p: PlanoVazao): number => p.acalmar_ms + p.total_ms + Math.max(0, p.firme.max_ms - p.total_ms) / 10;
 
 const fpsDos = (v: readonly TrechoVazao[]): number => (1000 * v.reduce((s, t) => s + t.quadros, 0)) / Math.max(1e-3, v.reduce((s, t) => s + t.ms, 0));
 const pc = (v: readonly number[], p: number): number => percentilOrdenado([...v].sort((a, b) => a - b), p);
 
-/** Os trechos de uma ponta que somam `PONTA_S`; no teste curto, no máximo metade deles. */
-function ponta(v: readonly TrechoVazao[]): TrechoVazao[] {
-  const r: TrechoVazao[] = [];
-  for (let ms = 0; r.length < Math.max(1, v.length >> 1) && ms < PONTA_S * 1000 * 0.95; ms += r[r.length - 1].ms) r.push(v[r.length]);
-  return r;
-}
-
 export interface ResumoVazao {
   /** Quadros terminados por segundo na medida inteira. */
   fps: number;
-  /** O dos 5% piores quadros (o p95 dos intervalos), como o do FPS potencial. */
+  /** O dos 5% piores quadros (o p95 dos intervalos). */
   fps_5pc: number;
-  fps_comeco: number;
-  fps_fim: number;
-  /** Quanto caiu do começo ao fim (%); negativo, subiu. */
-  queda_pct: number;
   quadros: number;
   s: number;
-  limita: 'CPU' | 'GPU';
   /** Quanto do tempo se esperou pela GPU com a fila cheia (%). */
   espera_gpu_pct: number;
   /** O trabalho da CPU por quadro (mediana, ms). */
   cpu_ms: number;
 }
 
-/** O resultado de uma estação; `null` sem nenhum trecho de medida. */
+/** O resultado de uma visita; `null` sem nenhum trecho de medida. */
 export function resumirVazao(trechos: readonly TrechoVazao[]): ResumoVazao | null {
   const medidos = trechos.filter((t) => !t.acalmando && t.quadros > 0 && t.ms > 0), inteiros = medidos.filter((t) => t.inteiro);
-  // O pedaço de um teste interrompido tem poucos quadros: na ponta, pareceria uma queda. Só vale se não há outro.
+  // O pedaço de um teste interrompido tem poucos quadros. Só vale se não há outro.
   const v = inteiros.length ? inteiros : medidos;
   if (!v.length) return null;
-  const ms = v.reduce((s, t) => s + t.ms, 0), espera = v.reduce((s, t) => s + t.espera_ms, 0) / ms, intervalos = v.flatMap((t) => t.intervalos);
-  const fps = fpsDos(v), comeco = fpsDos(ponta(v)), fim = fpsDos(ponta([...v].reverse()));
+  const ms = v.reduce((s, t) => s + t.ms, 0), espera = v.reduce((s, t) => s + t.espera_ms, 0) / ms, intervalos = v.flatMap((t) => t.intervalos), fps = fpsDos(v);
   return {
     fps: r1(fps), fps_5pc: r1(intervalos.length ? 1000 / Math.max(1e-3, pc(intervalos, 95)) : fps),
-    fps_comeco: r1(comeco), fps_fim: r1(fim), queda_pct: r1((100 * (comeco - fim)) / comeco),
     quadros: v.reduce((s, t) => s + t.quadros, 0), s: r1(ms / 1000),
-    limita: espera > LIMITA_GPU ? 'GPU' : 'CPU', espera_gpu_pct: r1(100 * espera), cpu_ms: r2(pc(v.flatMap((t) => t.cpu), 50)),
+    espera_gpu_pct: r1(100 * espera), cpu_ms: r2(pc(v.flatMap((t) => t.cpu), 50)),
   };
 }
 
@@ -183,9 +174,3 @@ export function trechoNoArquivo(t: TrechoVazao, plena: number | null): Record<st
   };
 }
 
-/** O real ao lado do possível: `dif_pct` negativo, o real ficou abaixo. */
-export interface RealEPossivel { real: number; possivel: number; dif_pct: number; incerto: boolean }
-export function compararComPossivel(real: number | undefined, p: Potencial | null | undefined): RealEPossivel | null {
-  if (!real || !p) return null;
-  return { real, possivel: p.fps, dif_pct: r1((100 * (real - p.fps)) / p.fps), incerto: p.contradiz === 'segurou' || p.gpu_ms === null };
-}

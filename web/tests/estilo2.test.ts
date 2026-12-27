@@ -151,7 +151,7 @@ describe('AC11a: pintura', () => {
   });
 });
 
-describe('AC11a: etapa do TESTE DE GPU', () => {
+describe('AC11a: etapa da GPU', () => {
   it('sem a pintura ligada, nenhuma etapa a mais', () => {
     expect(etapasPintura({ estiloImagem: null } as unknown as Pipeline)).toEqual([]);
   });

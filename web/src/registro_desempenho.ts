@@ -1,7 +1,7 @@
 /**
  * REGISTRO DETALHADO DE DESEMPENHO (2026-12-15) — onde vai o tempo do quadro.
  *
- * O registro do jogo (GRAVAR DADOS / COPIAR REGISTRO) dizia QUANTO o quadro
+ * O registro do jogo (BAIXAR REGISTRO) dizia QUANTO o quadro
  * demorava, não ONDE. Esta camada, sempre ligada,
  * mede o laço do `main` em FASES sequenciais e guarda o bastante para um
  * registro copiado do celular apontar a causa:
@@ -565,7 +565,7 @@ export const CAMPOS_SERIE = [
   't_s', 'fps', 'p95_ms', 'heap_mb', 'geometrias', 'texturas', 'programas',
   'chunks', 'triangulos_k', 'chamadas', 'trocas', 'distancia_u',
   // Médias desde a linha anterior: o trabalho (CPU), a fase `render`, o que passou fora do laço e a
-  // GPU (amostrada com o PAINEL DEBUG aberto e no MAPA DE TESTES); o potencial só da CPU e o do pior
+  // GPU (amostrada com o PAINEL DEBUG aberto); o potencial só da CPU e o do pior
   // dos dois lados. Sem amostra da GPU, ela e o último são -1.
   'cpu_ms', 'render_ms', 'fora_ms', 'gpu_ms', 'potencial_cpu_fps', 'potencial_fps',
   // Onde ela está: metros do mundo, índice em `lugares` e o zoom.
@@ -669,7 +669,6 @@ export class RegistroDesempenho {
   readonly serie = new AnelSerie(CAMPOS_SERIE, CAP_SERIE);
   private proximaSerie = CADENCIA_SERIE_MS;
   /** Somas desde a última linha da série. */
-  private gpuEmRajada = false;
   private readonly desdeALinha = { quadros: 0, cpu: 0, render: 0, fora: 0, nFora: 0, gpu: 0, nGpu: 0 };
   /** O trabalho do quadro anterior, para o que passou fora do laço. */
   private trabalhoAntes = 0;
@@ -797,10 +796,9 @@ export class RegistroDesempenho {
     this.cursor = this.agora();
   }
 
-  /** Uma amostra do quadro na GPU (ms); `rajada`: o custo medido no MAPA DE TESTES, e não a latência. */
-  amostraGpu(ms: number, rajada = false): void {
+  /** Uma amostra do quadro na GPU (ms): a latência, até ler 1 pixel. */
+  amostraGpu(ms: number): void {
     if (this.emAbertura) return;
-    this.gpuEmRajada = rajada;
     this.desdeALinha.gpu += ms;
     this.desdeALinha.nGpu++;
   }
@@ -1400,8 +1398,8 @@ export class RegistroDesempenho {
     s.gravar(off, 14, m.fora / Math.max(1, m.nFora));
     s.gravar(off, 15, gpu);
     s.gravar(off, 16, m.quadros ? 1000 / Math.max(cpu, 1e-3) : 0);
-    // Fora do MAPA DE TESTES a GPU é latência: o potencial nunca contradiz o FPS da linha. Na rajada, é ela que derruba o FPS.
-    s.gravar(off, 17, m.quadros && m.nGpu ? deAcordoComATela(1000 / Math.max(cpu, gpu, 1e-3), a.fps > 0 && !this.gpuEmRajada ? { media_ms: 1000 / a.fps, p95_ms: a.p95 } : null, this.ritmoDoLimite).fps : -1);
+    // A GPU é latência: o potencial nunca contradiz o FPS da linha.
+    s.gravar(off, 17, m.quadros && m.nGpu ? deAcordoComATela(1000 / Math.max(cpu, gpu, 1e-3), a.fps > 0 ? { media_ms: 1000 / a.fps, p95_ms: a.p95 } : null, this.ritmoDoLimite) : -1);
     s.gravar(off, 18, a.x);
     s.gravar(off, 19, a.z);
     s.gravar(off, 20, a.lugar);
@@ -1450,7 +1448,7 @@ export function jsonCompacto(valor: unknown): string {
 
 /*
  * CAPACIDADES (lote 12). Colhidas uma vez por sessão, fora do laço do quadro,
- * para o GRAVAR DADOS / COPIAR REGISTRO: o que a GPU e o navegador do
+ * para o BAIXAR REGISTRO: o que a GPU e o navegador do
  * aparelho oferecem. Nada aqui pede permissão ao usuário nem cria contexto:
  * o WebGL é o do jogo e o WebGPU só pede o adaptador (sem `requestDevice`).
  */

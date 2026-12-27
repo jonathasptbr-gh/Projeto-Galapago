@@ -48,7 +48,7 @@ O contêiner não tem GPU: o SwiftShader leva 1–2 s por quadro e seus tempos n
 2. **Assinatura dos dados:** hash ou comparação de buffers, alturas, instâncias e grafo de cena antes × depois prova "mesmo resultado" para mudança que não mexe no desenho.
 3. **Simulação sem desenho** (Node ou navegador com o render desligado) para trajetos, carregamento e tempo de CPU por fase: muitos trajetos em vez de uma corrida.
 4. **Print no SwiftShader** só quando a mudança mexe no desenho: tela pequena, poucos quadros, relógio virtual, uma rodada antes e uma depois; nunca medição de tempo.
-5. **Desempenho real** só no aparelho do operador (registro detalhado, TESTE DE GPU, MAPA DE TESTES).
+5. **Desempenho real** só no aparelho do operador (registro, TESTE GERAL, TESTE DE LIMITES).
 
 O guardião (`tools/docs.mjs`) diz a regra, o arquivo e a linha do que falta. A seção dona que ele cobra de cada TypeScript de `web/src` e JSON de `dados/` é a linha `Arquivos:` ou `Dados:` de um guia.
 

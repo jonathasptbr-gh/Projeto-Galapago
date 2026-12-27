@@ -1,16 +1,18 @@
 /**
- * DS17 — as etapas do TESTE DE GPU que tiram uma parte do material do chão e a cópia da cena da água.
+ * DS17 — as etapas da GPU que tiram uma parte do material do chão e a cópia da cena da água.
  * As do chão cortam o texto do shader pronto: se o shader do chão mudar, é aqui que se vê.
  */
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
 import superficieJson from '../../dados/superficie.json';
 import { luzAgua } from '../src/agua_relevo_view';
 import { criarChao } from '../src/chao_view';
 import { comMediumpNoFragmento, MEDIUMP_CHAO } from '../src/fragmento_mediump';
 import { PERFIS } from '../src/qualidade';
+import { espelho } from '../src/agua_espelho';
+import { GUARDAR_BLOCOS } from '../src/sombra_juntas';
 import { comBiomasRelevo } from '../src/terreno_relevo_view';
-import { PARTES_DO_CHAO, etapasDoJogo, type ContextoTesteGpu } from '../src/teste_gpu_jogo';
+import { PARTES_DO_CHAO, TesteGpuJogo, comOutroPrograma, etapasDoJogo, recusados, type ContextoTesteGpu } from '../src/teste_gpu_jogo';
 import { compilar, contar } from './apoio/shader';
 
 const etapa = (id: string, cena: THREE.Scene, pipeline: object = {}) => etapasDoJogo({
@@ -90,5 +92,40 @@ describe('DS38 — a etapa que tira as copas da sombra', () => {
     expect([...saem, ...ficam].every((o) => o.visible)).toBe(true);
     desfazer();
     expect(projeta()).toEqual(antes);
+  });
+});
+
+describe('o programa que o aparelho recusou', () => {
+  it('diz de que etapa é, só se este teste o usou; e materiais diferentes não dividem a chave', () => {
+    const a = new THREE.MeshLambertMaterial(), b = new THREE.MeshLambertMaterial();
+    a.onBeforeCompile = (s) => { s.fragmentShader += '// a'; };
+    b.onBeforeCompile = (s) => { s.fragmentShader += '// b'; };
+    const volta = comOutroPrograma([a, b], 'etapa-x', () => {}), chaves = [a, b].map((m) => m.customProgramCacheKey());
+    expect(chaves[0]).not.toBe(chaves[1]);
+    volta();
+    const p = (cacheKey: string, runnable?: boolean) => ({ name: 'M', cacheKey, diagnostics: runnable === undefined ? undefined : { runnable } });
+    const com = (...programs: object[]) => recusados({ info: { programs } } as never);
+    expect(com(p(chaves[0], false), p('outro'))).toEqual({ programas_quebrados: ['M'], etapas_quebradas: ['etapa-x'] });
+    expect(com(p(chaves[0], true))).toEqual({});
+
+    // Começar outro lugar esquece as marcas do anterior; e as etapas saem na ordem pedida.
+    const ouvinte = { addEventListener: () => {}, innerWidth: 360, innerHeight: 640 };
+    vi.stubGlobal('window', ouvinte);
+    vi.stubGlobal('document', { getElementById: () => null, addEventListener: () => {} });
+    const teste = new TesteGpuJogo({
+      pipeline: { renderer: { domElement: ouvinte, shadowMap: {}, info: {} }, dpr: 1, uniforms: { uBrumaForca: { value: 0 } } }, cena: new THREE.Scene(), perfil: () => PERFIS.alta,
+      sol: () => null, lobo: () => null, camera: () => new THREE.OrthographicCamera(),
+    } as unknown as ContextoTesteGpu);
+    const pedidas: string[][] = [], { cada, comoGirando } = espelho, guardar = GUARDAR_BLOCOS.value;
+    vi.spyOn(teste.teste, 'iniciar').mockImplementation((etapas) => { pedidas.push(etapas.map((e) => e.id)); });
+    try {
+      teste.iniciar({}, ['passe-final', 'agua', 'nenhuma']);
+      expect(com(p(chaves[0], false))).toEqual({ programas_quebrados: ['M'] });
+      expect(pedidas).toEqual([['passe-final', 'agua']]);
+    } finally {
+      Object.assign(espelho, { cada, comoGirando });
+      GUARDAR_BLOCOS.value = guardar;
+      vi.unstubAllGlobals();
+    }
   });
 });

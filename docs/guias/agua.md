@@ -260,13 +260,12 @@ A cor da água é `A + K × fundo`, e só essa conta, no fim, precisa do fundo. 
 
 ### Opções de medição
 
-As etapas da água no [TESTE DE GPU](medicao.md#teste-de-gpu):
+As [etapas da GPU](medicao.md#etapas-da-gpu) que mexem na água, medida como a opção a deixa:
 
 - `agua` esconde tudo; `agua-luz`, `agua-reflexo-ceu`, `agua-sem-refracao` e `agua-sem-pocas` tiram uma parte.
 - `agua-reflexo-ceu` tira o espelho de plantas, a leitura dele e o animal; `agua-sem-refracao` leva junto a cópia da cena, que só ela lê, e só existe com a água cheia; em menos pixels, `agua-luz` deixa a refração.
 - **Com a mesma imagem:** `agua-copia` tira a cópia da cena e o passe do animal; `agua-espelho`, o desenho do espelho de plantas.
 - Durante o teste o espelho se refaz em todo desenho, como a sombra, e com a conta de quem gira (`espelho.comoGirando`). A diferença de `agua-espelho` é um redesenho inteiro; andando, ele sai quadro sim, quadro não.
-- `agua-1-3`, `agua-1-4` e `agua-troca` (a ida e volta a um alvo vazio) são só do [TESTE DA ÁGUA](medicao.md#mapa-de-testes), que parte da água cheia (`prepararAgua`), e só na ALTA do NATURAL: as outras etapas dele medem o programa inteiro. Os outros testes medem a água da opção.
 - `agua-reflexo-ceu` e `agua-espelho` só entram com rio ou lago (`algumRioOuLago`): na cheia, nenhum.
 
 **Armadilhas:**

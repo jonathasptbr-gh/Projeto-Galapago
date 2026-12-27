@@ -1,164 +1,143 @@
 /**
- * A tela do resultado do MAPA DE TESTES, por cima do jogo, na volta do ensaio: os lugares do
- * pior ao melhor, o que mais custa, o calor e os engasgos, e os botões que copiam ou baixam tudo
- * (medidas, TESTE DE GPU, engasgos e registro). As linhas saem de `linhasDoResultado`, pura. O TETO DA TELA
- * mostra o dele na mesma tela (`abrirTelaDeResultado`).
+ * As telas do TESTE GERAL e do TESTE DE LIMITES, por cima do jogo: a pergunta da economia de energia antes de começar
+ * e, na volta do ensaio, o resultado, com os botões que copiam ou baixam tudo. As linhas saem de `linhasDoResultado`,
+ * pura. O TETO DA TELA mostra o dele na mesma tela (`abrirTelaDeResultado`).
  */
 import { baixarTexto, copiarTexto } from './copiar_baixar';
-import { leituraDoTesteDaAgua, type GpuDoLugar } from './leitura_teste_agua';
-import { ehEstresse, nomeDoRoteiro, type ResultadoMapa } from './mapa_testes_view';
-import { naoConclui, type CustoMedido, type EngasgosCorrida, type EtapaMedida, type PapelDaVazao } from './sim/mapa_testes';
-import { porcento } from './sim/estatistica';
-import type { Cor, NoRelogioPleno, Potencial } from './sim/potencial';
-import type { RealEPossivel, ResumoVazao } from './sim/vazao';
+import { ehLimites, nomeDoRoteiro, type EconomiaDeEnergia, type ResultadoMapa } from './mapa_testes_view';
+import { COLETA, FORA_DO_JOGO, naoConclui, type EngasgosCorrida, type EtapaMedida, type Peso, type Segurou, type Travada, type Versao } from './sim/mapa_testes';
+import { META_PIOR, corDaMeta, type Cor } from './sim/potencial';
+import type { ResumoVazao } from './sim/vazao';
 import { media, type ResumoEstresse } from './sim/estresse';
+import type { NomeFase } from './registro_desempenho';
 import { fmt as n } from './teste_gpu';
 
-/** As linhas de cada parte; `cores`: a da meta, na mesma ordem; `destaque`: o número que se procura, em letra grande. */
-export interface SecaoResultado { titulo: string; destaque?: string; linhas: string[]; cores?: Cor[] }
-const TINTA: Record<Cor, string> = { verde: '#6fe09a', amarelo: '#ffd166', vermelho: '#ff7b6b', incerto: '#9fb0b8' };
+/** As linhas de cada parte; `cores`: uma por linha, na mesma ordem; `destaque`: o número que se procura, em letra grande. */
+export interface SecaoResultado { titulo: string; destaque?: string; corDestaque?: Cor; linhas: string[]; cores?: Cor[] }
+const TINTA: Record<Cor, string> = { verde: '#6fe09a', amarelo: '#ffd166', vermelho: '#ff7b6b' };
 
-interface LugarReal {
-  estacao: string; rodada?: number; rotulo: string;
-  /** No teste que mede quente: a visita fria e o aquecimento; nas outras, se a medida firmou e o relógio da GPU nela (partes do pleno). */
-  papel?: PapelDaVazao; firmou?: boolean; relogio?: number | null; trechos?: { t_s: number }[]; aviso: string | null; real: ResumoVazao | null; comparado: RealEPossivel | null; comparado_fim: RealEPossivel | null; provados: number; enviados_na_prova: number;
-}
-interface FpsReal { lugares: LugarReal[]; aparelho: { carga_gpu_ms: number | null; carga_cpu_ms: number | null } }
+type Energia = { economia?: EconomiaDeEnergia; carregando?: boolean } | null;
 
-/** Abaixo disto (s), menos que um trecho, o FPS real é de poucos quadros. */
-const REAL_MIN_S = 4;
-/** FPS REAL SEM LIMITE: uma parte por lugar. */
-function linhasDoReal({ lugares, aparelho }: FpsReal, energia: { carregando?: boolean } | null): SecaoResultado[] {
-  const quanto = (c: RealEPossivel): string => (Math.abs(c.dif_pct) < 1 ? 'praticamente iguais' : `o real ficou ${n(Math.abs(c.dif_pct), 0)}% ${c.dif_pct < 0 ? 'abaixo' : 'acima'}`) + (c.incerto ? '\n   ⚠ o possível é uma medida incerta' : '');
-  const lado = (quando: string, c: RealEPossivel): string => `${quando}: real ${n(c.real, 0)}, possível ${n(c.possivel, 0)}\n   ${quanto(c)}`;
-  const s = lugares.map(({ rotulo, aviso, real, comparado, comparado_fim, provados, enviados_na_prova }): SecaoResultado => ({
-    titulo: rotulo,
-    ...(real ? { destaque: `${n(real.fps, 0)} FPS reais` } : {}),
-    linhas: real ? [
-      `nos 5% piores quadros: ${n(real.fps_5pc, 0)} FPS`,
-      ...(real.s < REAL_MIN_S ? [`⚠ mediu só ${n(real.s, 1)} s: não confie no FPS real`] : []),
-      ...(comparado_fim ? [...(comparado ? [lado('no começo', comparado)] : []), lado(`no fim dos ${n(real.s, 0)} s`, comparado_fim)]
-        : [...(comparado ? [`FPS possível: ${n(comparado.possivel, 0)}\n   ${quanto(comparado)}`] : []), `no começo ${n(real.fps_comeco, 0)}, no fim dos ${n(real.s, 0)} s ${n(real.fps_fim, 0)}`]),
-      ...(real.queda_pct >= 1 ? [`do começo ao fim caiu ${n(real.queda_pct, 0)}%`] : []),
-      `quem limita: ${real.limita}`,
-      ...(provados === enviados_na_prova ? [] : [`⚠ a GPU contou ${provados} de ${enviados_na_prova} quadros: não confie no FPS real`]),
-      ...(aviso ? [`⚠ cena errada: ${aviso}`] : []),
-    ] : ['parou antes de medir'],
-  }));
-  if (!s.length) s.push({ titulo: 'FPS REAL', linhas: ['nenhum lugar foi medido'] });
-  s.push(paraCompararCelulares(aparelho, energia));
+/** A fase do quadro que causou a perda, no nome que o operador lê. */
+const NOME_DA_CAUSA: Readonly<Record<NomeFase | 'msg_worker' | typeof COLETA | typeof FORA_DO_JOGO, string>> = {
+  entrada: 'leitura dos toques', corpo: 'movimento da criatura', janela: 'troca de trecho do mundo', descarte: 'descarte do trecho antigo', refeitos: 'chão refeito', preparo: 'preparo do trecho seguinte',
+  vida: 'bichos em volta', acoes: 'ações da criatura', agua: 'água', fogo: 'fogo', caminho: 'traço do caminho', lobo: 'animação da criatura', camera: 'câmera', ceu: 'céu e clima', superficie: 'neve e umidade do chão',
+  vento: 'vento', pegadas: 'pegadas', particulas: 'partículas', luz_agua: 'luz da água', estilo: 'cores do quadro', render: 'envio do desenho', resto: 'outras contas',
+  msg_worker: 'chegada de um trecho do mundo', [COLETA]: 'limpeza da memória', [FORA_DO_JOGO]: 'GPU ou navegador',
+};
+const causa = (nome: string): string => (nome.startsWith('montagem: ') ? `montagem do mundo (${nome.slice(10)})` : NOME_DA_CAUSA[nome as NomeFase] ?? nome);
+const vezes = (q: number, um: string, muitos: string): string => `${q} ${q === 1 ? um : muitos}`;
+
+const COR_DO_RITMO: Record<Segurou, Cor> = { sim: 'verde', quase: 'amarelo', não: 'vermelho' };
+interface LugarGeral { estacao: string; rotulo: string; segurou: Segurou; fps: number; quadros: number; perdidos: number; travadas: number; culpado: string | null; aviso: string | null }
+type Corrida = EngasgosCorrida & { s: number; aviso: string | null; segurou: Segurou | null; quadro: { quadros: number } | null };
+/** As travadas mostradas uma a uma. */
+const TRAVADAS_NA_TELA = 12;
+
+/** TESTE GERAL: se segurou o ritmo, onde não, e por que travou. */
+function linhasDoGeral(r: ResultadoMapa): SecaoResultado[] {
+  const lugares = r.do_pior_ao_melhor as LugarGeral[], c = r.corrida as Corrida | null, { total, quais } = r.travadas as { total: number; quais: Travada[] }, limite = limiteDe(r);
+  const caiu = lugares.filter((l) => l.segurou !== 'sim'), notas: Segurou[] = [...lugares.map((l) => l.segurou), ...(c?.segurou ? [c.segurou] : [])];
+  const pior: Segurou = notas.includes('não') ? 'não' : notas.includes('quase') ? 'quase' : 'sim', nome = (id: string | null): string => (id === null ? 'na corrida' : lugares.find((l) => l.estacao === id)?.rotulo ?? id);
+  const perdidos = lugares.reduce((s, l) => s + l.perdidos, 0) + (c?.perdidos ?? 0), quadros = lugares.reduce((s, l) => s + l.quadros, 0) + (c?.quadro?.quadros ?? 0);
+  if (!notas.length) return [{ titulo: `SEGUROU OS ${limite}?`, linhas: ['nenhum lugar foi medido'] }];
+  const s: SecaoResultado[] = [{
+    titulo: `SEGUROU OS ${limite}?`, destaque: pior.toUpperCase(), corDestaque: COR_DO_RITMO[pior],
+    linhas: [
+      `${lugares.length - caiu.length} de ${vezes(lugares.length, 'lugar firme', 'lugares firmes')}${c?.segurou ? ` · corrida: ${c.segurou === 'sim' ? 'firme' : c.segurou === 'quase' ? 'quase firme' : 'não segurou'}` : ''}`,
+      `perdeu ${vezes(perdidos, 'quadro', 'quadros')} de ${quadros} (${n((100 * perdidos) / Math.max(1, quadros))}%) · ${vezes(total, 'travada', 'travadas')}`,
+    ],
+  }, {
+    titulo: 'OS LUGARES, DO PIOR AO MELHOR',
+    linhas: lugares.map((l, i) => `${i + 1}. ${l.rotulo}: ${n(l.fps, 0)} FPS · ${l.perdidos ? `perdeu ${vezes(l.perdidos, 'quadro', 'quadros')}` : 'nenhum quadro perdido'}`
+      + (l.perdidos ? `\n   ${l.travadas ? `${vezes(l.travadas, 'travada', 'travadas')} · ` : ''}mais por ${causa(l.culpado ?? FORA_DO_JOGO)}` : '') + (l.aviso ? `\n   ⚠ cena errada: ${l.aviso}` : '')),
+    cores: lugares.map((l) => COR_DO_RITMO[l.segurou]),
+  }, {
+    titulo: 'AS TRAVADAS (o jogo parou por 3 quadros ou mais)',
+    linhas: total ? [
+      ...quais.slice(0, TRAVADAS_NA_TELA).map((t) => `${n(t.ms, 0)} ms · ${nome(t.estacao)}, aos ${n(t.t_ms / 1000, 0)} s${t.desde_troca_ms === null ? '' : `, ${n(t.desde_troca_ms / 1000)} s depois de trocar de trecho`}\n   ${causa(t.culpado)}`),
+      ...(total > Math.min(quais.length, TRAVADAS_NA_TELA) ? [`e mais ${total - Math.min(quais.length, TRAVADAS_NA_TELA)}`] : []),
+    ] : ['nenhuma'],
+  }];
+  if (c) {
+    s.push({
+      titulo: 'A CORRIDA PELA MONTANHA',
+      linhas: [`${n(c.s, 0)} s, com ${vezes(c.trocas, 'troca', 'trocas')} de trecho do mundo`, `perdeu ${vezes(c.perdidos, 'quadro', 'quadros')} · o pior levou ${n(c.pior_ms, 0)} ms`,
+        ...(c.aviso ? [`⚠ ${c.aviso}`] : []), ...c.trabalhos.slice(0, 3).map((t) => `${causa(t.nome)}: ${t.engasgos} (o pior, ${n(t.pior_ms, 0)} ms)`)],
+    });
+  }
   return s;
 }
 
-function paraCompararCelulares({ carga_gpu_ms: g, carga_cpu_ms: c }: FpsReal['aparelho'], energia: { carregando?: boolean } | null): SecaoResultado {
-  return { titulo: 'PARA COMPARAR CELULARES', linhas: [`conta fixa, menor é mais rápido:\n   GPU ${g === null ? 'sem medida' : `${n(g, 2)} ms`} · CPU ${c === null ? 'sem medida' : `${n(c, 2)} ms`}`, ...(energia?.carregando ? ['⚠ o celular estava no carregador: ele esquenta mais'] : [])] };
+interface Visita { estacao: string; rotulo: string; rodada: number | null; firmou: boolean; no_degrau: boolean; relogio: number | null; trechos: { t_s: number }[]; aviso: string | null; real: ResumoVazao | null; provados: number; enviados_na_prova: number }
+interface Dissecada { estacao: string; aviso: string | null; estado?: string; motivo?: string | null; nao_medidas?: string[]; pesa: Peso[]; resultado?: { etapas?: EtapaMedida[] } | null }
+interface Aparelho { carga_gpu_ms: number | null; carga_cpu_ms: number | null }
+
+function paraCompararCelulares({ carga_gpu_ms: g, carga_cpu_ms: c }: Aparelho): SecaoResultado {
+  return { titulo: 'PARA COMPARAR CELULARES', linhas: [`conta fixa, menor é mais rápido:\n   GPU ${g === null ? 'sem medida' : `${n(g, 2)} ms`} · CPU ${c === null ? 'sem medida' : `${n(c, 2)} ms`}`] };
 }
+
+/** O que pesa num dos piores casos. */
+const linhasDoPeso = (g: Dissecada): string[] => {
+  const duvida = (g.resultado?.etapas ?? []).filter(naoConclui);
+  return [
+    ...(g.pesa.length ? [`o que mais pesa na GPU:\n${g.pesa.map((p) => `   ${p.rotulo}: ${n(p.pct, 0)}% (${n(p.ms)} ms${p.por_redesenho_ms === undefined ? '' : `; ${n(p.por_redesenho_ms)} cada vez que se refaz`})`).join('\n')}`] : ['o que pesa: nenhuma parte foi medida']),
+    ...(duvida.length ? [`sem conclusão: ${duvida.map((e) => e.rotulo).join(', ')}`] : []),
+    ...(g.nao_medidas?.length ? [`não deu tempo: ${g.nao_medidas.join(', ')}`] : []),
+    ...(g.estado === 'interrompido' ? [`⚠ parou no meio do que pesa: ${g.motivo}`] : []),
+    ...(g.aviso ? [`⚠ cena errada no que pesa: ${g.aviso}`] : []),
+  ];
+};
 
 /** A última rodada mais lenta que a primeira por mais que isto (%): o aparelho esquentou no meio do teste. */
 const ESQUENTOU_PCT = 5;
-/** MAPA DE ESTRESSE: uma parte por estação, da mais pesada para a mais leve, e o quanto confiar no teste. */
-function linhasDoEstresse(e: ResumoEstresse | null, { lugares, aparelho }: FpsReal, energia: { carregando?: boolean } | null): SecaoResultado[] {
-  if (!e) return [{ titulo: 'MAPA DE ESTRESSE', linhas: ['nenhuma rodada chegou ao fim: sem resultado'] }, paraCompararCelulares(aparelho, energia)];
+/** TESTE DE LIMITES: uma parte por caso, do mais pesado para o mais leve, e o quanto confiar no teste. */
+function linhasDosLimites(r: ResultadoMapa): SecaoResultado[] {
+  const e = r.resumo as ResumoEstresse | null, visitas = r.visitas as Visita[], aparelho = r.aparelho as Aparelho, gpu = r.gpu as Dissecada[];
+  if (!e) return [{ titulo: 'QUANTO O JOGO PESA', linhas: ['nenhuma rodada chegou ao fim: sem resultado'] }, paraCompararCelulares(aparelho)];
   const sinal = (v: number): string => `${Math.round(v) > 0 ? '+' : Math.round(v) < 0 ? '−' : ''}${n(Math.abs(v), 0)}%`;
-  const aquecer = lugares.find((v) => v.papel === 'aquecer'), valem = lugares.filter((v) => !v.papel && v.rodada !== undefined && e.rodadas.includes(v.rodada));
+  const aquecer = visitas.find((v) => v.rodada === null), valem = visitas.filter((v): v is Visita & { rodada: number } => v.rodada !== null && e.rodadas.includes(v.rodada)), naMeta = (r.energia as Energia)?.economia === 'ligada';
   const s = e.estacoes.map((l): SecaoResultado => {
-    const visitas = valem.filter((v) => v.estacao === l.estacao), reais = visitas.flatMap((v) => v.real ?? []), piores = Math.min(...reais.map((r) => r.fps_5pc));
-    const passada = lugares.find((v) => v.papel === 'fria' && v.estacao === l.estacao), fria = passada?.real?.fps;
+    const dela = valem.filter((v) => v.estacao === l.estacao), reais = dela.flatMap((v) => v.real ?? []), piores = Math.min(...reais.map((x) => x.fps_5pc)), g = gpu.find((x) => x.estacao === l.estacao);
     return {
-      titulo: visitas[0]?.rotulo ?? l.estacao,
-      destaque: `${n(l.fps, 0)} FPS com o celular quente`,
+      titulo: dela[0]?.rotulo ?? l.estacao, destaque: `${n(l.fps, 0)} FPS`,
+      // A meta é com a economia de energia ligada: sem ela, o número não ganha cor.
+      ...(naMeta ? { corDestaque: corDaMeta(l.fps) } : {}),
       linhas: [
-        ...(l.faixa ? [`entre ${n(l.faixa[0], 0)} e ${n(l.faixa[1], 0)}, com 95% de confiança`] : []),
-        `em cada rodada: ${l.rodadas.map((f) => n(f, 0)).join(' · ')}`,
+        `em cada rodada: ${l.rodadas.map((f) => n(f, 0)).join(' · ')}${l.faixa ? ` (entre ${n(l.faixa[0], 0)} e ${n(l.faixa[1], 0)}, com 95% de confiança)` : ''}`,
         ...(Number.isFinite(piores) ? [`nos 5% piores quadros: ${n(piores, 0)} FPS`] : []),
-        ...(fria ? [`frio, antes de esquentar: ${n(fria, 0)} FPS${fria > l.fps ? `\n   o calor tira ${n(100 * (1 - l.fps / fria), 0)}%` : ''}`] : []),
         // Quem limita não é um nome: a thread do jogo trabalha a maior parte do quadro e espera a GPU no resto.
-        ...(reais.length ? [`a CPU trabalha ${n(media(reais.map((r) => r.cpu_ms)), 1)} ms por quadro\n   e espera a GPU em ${n(media(reais.map((r) => r.espera_gpu_pct)), 0)}% do tempo`] : []),
-        ...(passada?.aviso ? [`⚠ cena errada na passada fria: ${passada.aviso}`] : []),
-        ...visitas.flatMap((v) => [
-          ...(v.firmou === false ? [`⚠ na rodada ${v.rodada! + 1} o FPS não firmou`] : []),
-          ...(v.aviso ? [`⚠ cena errada na rodada ${v.rodada! + 1}: ${v.aviso}`] : []),
-          ...(v.provados === v.enviados_na_prova ? [] : [`⚠ na rodada ${v.rodada! + 1} a GPU contou ${v.provados} de ${v.enviados_na_prova} quadros`]),
+        ...(reais.length ? [`a CPU trabalha ${n(media(reais.map((x) => x.cpu_ms)), 1)} ms por quadro\n   e espera a GPU em ${n(media(reais.map((x) => x.espera_gpu_pct)), 0)}% do tempo`] : []),
+        ...(g ? linhasDoPeso(g) : []),
+        ...dela.flatMap((v) => [
+          ...(v.no_degrau ? v.firmou ? [] : [`⚠ na rodada ${v.rodada + 1} o FPS não firmou`] : [`⚠ na rodada ${v.rodada + 1} a GPU ficou noutro relógio que o do aquecimento: não compare este caso`]),
+          ...(v.aviso ? [`⚠ cena errada na rodada ${v.rodada + 1}: ${v.aviso}`] : []),
+          ...(v.provados === v.enviados_na_prova ? [] : [`⚠ na rodada ${v.rodada + 1} a GPU contou ${v.provados} de ${v.enviados_na_prova} quadros`]),
         ]),
       ],
     };
   });
-  const ultima = e.rodada_pct[e.rodada_pct.length - 1] ?? 0, feitas = new Set(lugares.flatMap((v) => (v.rodada === undefined ? [] : [v.rodada]))).size;
+  const ultima = e.rodada_pct[e.rodada_pct.length - 1] ?? 0, feitas = new Set(visitas.flatMap((v) => v.rodada ?? [])).size;
   const relogios = valem.flatMap((v) => v.relogio ?? []), pct = (v: number): string => n(100 * v, 0);
   s.push({
     titulo: 'QUANTO CONFIAR',
     linhas: [
-      e.margem_pct === null ? '⚠ uma rodada só: sem margem de erro' : `margem de cada lugar: ${n(e.margem_pct, 1)}% para mais ou para menos\n   vale dentro deste teste; entre dois testes a diferença tem de ser maior`,
-      ...(e.ruido_pct === null ? [] : [`uma visita sozinha varia ${n(e.ruido_pct, 1)}%`]),
+      e.margem_pct === null ? '⚠ uma rodada só: sem margem de erro' : `margem de cada caso: ${n(e.margem_pct)}% para mais ou para menos`,
+      'entre dois testes, diferença menor que 5% não quer dizer nada',
       `cada rodada em relação à primeira: ${e.rodada_pct.map(sinal).join(' · ')}`,
       ...(ultima <= -ESQUENTOU_PCT ? [`⚠ o celular esquentou: a última rodada ficou ${n(-ultima, 0)}% mais lenta`] : []),
       ...(feitas > e.rodadas.length ? [`⚠ só ${e.rodadas.length} de ${feitas} rodadas chegaram ao fim e entraram na conta`] : []),
-      ...(aquecer ? [`antes de medir, esquentou por ${n(aquecer.trechos?.at(-1)?.t_s ?? 0, 0)} s${aquecer.firmou === false ? '\n   ⚠ o relógio da GPU não parou: o celular ainda esquentava' : ''}`] : []),
-      ...(relogios.length ? [`relógio da GPU nas medidas: de ${pct(Math.min(...relogios))}% a ${pct(Math.max(...relogios))}% do pleno`] : []),
+      ...(aquecer ? [`antes de medir, esquentou por ${n(aquecer.trechos.at(-1)?.t_s ?? 0, 0)} s${aquecer.firmou ? '' : '\n   ⚠ o relógio da GPU não parou: o celular ainda esquentava'}`] : []),
+      ...(relogios.length ? [`relógio da GPU nas medidas: de ${pct(Math.min(...relogios))}% a ${pct(Math.max(...relogios))}% do mais alto`] : []),
     ],
   });
-  s.push(paraCompararCelulares(aparelho, energia));
+  s.push(paraCompararCelulares(aparelho));
   return s;
 }
 
 const limiteDe = (r: ResultadoMapa): number => (r.configuracao as { limite_quadros?: number } | undefined)?.limite_quadros ?? 60;
 
-export function linhasDoResultado(r: ResultadoMapa): SecaoResultado[] {
-  if (r.fps_real && ehEstresse(r.roteiro)) return linhasDoEstresse((r.estresse ?? null) as ResumoEstresse | null, r.fps_real as FpsReal, r.energia as { carregando?: boolean } | null);
-  if (r.fps_real) return linhasDoReal(r.fps_real as FpsReal, r.energia as { carregando?: boolean } | null);
-  if (r.roteiro === 'agua') return leituraDoTesteDaAgua((r.gpu ?? []) as GpuDoLugar[], (id) => (r.estacoes as { id: string; rotulo: string }[] | undefined)?.find((e) => e.id === id)?.rotulo ?? id, !!(r.energia as { carregando?: boolean } | null)?.carregando);
-  const lista = r.do_pior_ao_melhor as { estacao: string; rotulo: string; potencial: Potencial; cor: Cor; fps: number; fps_1pc: number; aviso: string | null; relogio?: number | null; relogio_cheio?: boolean | null; perdidos?: { perdidos: number; culpado: string | null } | null; corrigido?: NoRelogioPleno | null }[];
-  const limite = limiteDe(r);
-  const nome = (id: string): string => lista.find((l) => l.estacao === id)?.rotulo ?? id;
-  const caras = r.mais_caras as CustoMedido[], calor = r.calor as { frio: number; quente: number; queda_pct: number; incerto?: boolean; relogio?: [number, number] | null; corrigido?: [number, number] | null } | null;
-  const c = r.corrida as (EngasgosCorrida & { s: number; aviso: string | null }) | null, energia = r.energia as { carregando?: boolean } | null;
-  const s: SecaoResultado[] = [{
-    titulo: 'DO PIOR AO MELHOR, EM FPS POTENCIAL (nos piores momentos)',
-    linhas: lista.length ? lista.map((l, i) => {
-      const p = l.potencial, gpu = p.gpu_ms === null ? ' · GPU sem medida,' : ` · GPU ${n(p.gpu_ms)}`;
-      const cru = `o teste mediu ${n(p.medido_fps, 0)}`;
-      return (p.contradiz === 'segurou' ? `${i + 1}. ${l.rotulo}: ${limite} ou mais · MEDIDA INCERTA\n   a tela segurou ${limite}, e ${cru}`
-        : `${i + 1}. ${l.rotulo}: ${n(p.fps, 0)} (${n(p.fps_5pc, 0)}) · folga ${n(p.folga_pct, 0)}%${p.contradiz ? `\n   a tela ${p.contradiz === 'caiu' ? `caiu de ${limite}` : 'deu mais'}, e ${cru}` : ''}`)
-        + `\n   limita: ${p.gargalo} · CPU ${n(p.cpu_ms)}${gpu} ms · na tela ${n(l.fps, 0)} FPS (1% pior ${n(l.fps_1pc, 0)})`
-        + (l.relogio && l.corrigido ? `\n   relógio da GPU a ${porcento(l.relogio)}: no pleno, ${n(l.corrigido.fps, 0)} FPS (GPU ${n(l.corrigido.gpu_ms)} ms)` : '')
-        + (l.relogio_cheio === false ? '\n   ⚠ a GPU não chegou ao relógio cheio: não compare a GPU daqui com a de outra rodada' : '')
-        + (l.perdidos?.perdidos ? `\n   quadros perdidos: ${l.perdidos.perdidos} (mais por ${l.perdidos.culpado})` : '')
-        + (l.aviso ? `\n   ⚠ cena errada: ${l.aviso}` : '');
-    }) : ['nenhum lugar foi medido'],
-    cores: lista.map((l) => l.cor),
-  }];
-  const gpu = (r.gpu as { estacao: string; aviso: string | null; estado?: string; motivo?: string | null; nao_medidas?: string[]; relogio_cheio?: boolean | null; resultado?: { etapas?: EtapaMedida[] } | null }[] | undefined) ?? [];
-  const duvida = gpu.map((g) => ({ g, etapas: (g.resultado?.etapas ?? []).filter(naoConclui) })).filter((x) => x.etapas.length);
-  if (gpu.length) {
-    s.push({
-      titulo: `O QUE MAIS CUSTA${caras.some((e) => e.cru_ms !== undefined) ? ' (no relógio pleno da GPU)' : ''}`,
-      linhas: [...(caras.length ? caras.map((e, i) => `${i + 1}. ${e.rotulo}: ${n(e.ms)} ms${e.por_redesenho_ms === undefined ? '' : ` por quadro em média (${n(e.por_redesenho_ms)} por redesenho)`} em ${nome(e.estacao)}${e.cru_ms === undefined || n(e.cru_ms) === n(e.ms) ? '' : ` (medido: ${n(e.cru_ms)})`}`) : ['nenhuma parte foi medida']),
-        ...gpu.filter((g) => g.aviso).map((g) => `⚠ cena errada em ${nome(g.estacao)}: ${g.aviso}`),
-        ...gpu.filter((g) => g.estado === 'interrompido').map((g) => `⚠ teste parado no meio em ${nome(g.estacao)}: ${g.motivo}`),
-        ...gpu.filter((g) => g.relogio_cheio === false).map((g) => `⚠ a GPU não ficou no relógio cheio em ${nome(g.estacao)}`),
-        ...duvida.map(({ g, etapas }) => `não conclusivo em ${nome(g.estacao)}: ${etapas.map((e) => e.rotulo).join(', ')}`),
-        ...gpu.filter((g) => g.nao_medidas?.length).map((g) => `não deu tempo em ${nome(g.estacao)}: ${g.nao_medidas!.join(', ')}`)],
-    });
-  }
-  if (calor) {
-    s.push({
-      titulo: 'CALOR (o 1º lugar de novo no fim)',
-      linhas: [`${n(calor.frio, 0)} → ${n(calor.quente, 0)} FPS potencial (${calor.queda_pct > 0 ? `caiu ${n(calor.queda_pct, 0)}%` : 'não caiu'})${calor.incerto ? ' · MEDIDA INCERTA' : ''}`,
-        ...(calor.relogio && calor.corrigido ? [`relógio da GPU: ${porcento(calor.relogio[0])} → ${porcento(calor.relogio[1])}; no pleno, ${n(calor.corrigido[0], 0)} → ${n(calor.corrigido[1], 0)} FPS`,
-          ...(calor.relogio[1] > calor.relogio[0] * 1.05 ? ['⚠ o relógio estava mais baixo no começo: a diferença não é calor'] : [])] : []),
-        ...(energia?.carregando ? ['⚠ o celular estava no carregador: ele esquenta mais'] : [])],
-    });
-  }
-  if (c) {
-    s.push({
-      titulo: 'ENGASGOS NA CORRIDA',
-      linhas: [`${c.engasgos} em ${c.trocas} trocas de janela (${n(c.s, 0)} s); pior quadro ${n(c.pior_ms, 0)} ms`,
-        ...(c.aviso ? [`⚠ ${c.aviso}`] : []),
-        ...c.trabalhos.slice(0, 3).map((t) => `${t.nome}: ${t.engasgos} (pior ${n(t.pior_ms, 0)} ms)`)],
-    });
-  }
-  return s;
-}
+export const linhasDoResultado = (r: ResultadoMapa): SecaoResultado[] => (ehLimites(r.roteiro) ? linhasDosLimites(r) : linhasDoGeral(r));
 
 /** A tela inteira por cima do jogo, também a do teste do TETO DA TELA. */
 export const ESTILO = 'position:fixed;inset:0;z-index:9999;overflow:auto;background:#10151a;color:#eef3f0;'
@@ -167,8 +146,8 @@ export const BOTAO = 'display:block;width:100%;min-height:52px;margin:10px 0;bor
 /** COPIAR e BAIXAR: lado a lado onde cabem, um sob o outro na tela estreita. */
 const BOTAO_PAR = `${BOTAO};flex:1 1 170px;width:auto;margin:0;background:#ffd166;color:#10151a`;
 
-/** O arquivo do BAIXAR: a versão do ensaio e a data e a hora do aparelho. */
-function nomeDoArquivo(teste: string, versao: string, d: Date): string {
+/** O arquivo de um teste ou do registro: a versão que rodou e a data e a hora do aparelho. */
+export function nomeDoArquivo(teste: string, versao: string, d: Date): string {
   const dois = (v: number): string => String(v).padStart(2, '0');
   return `galapago-${teste}-${versao}-${d.getFullYear()}-${dois(d.getMonth() + 1)}-${dois(d.getDate())}-${dois(d.getHours())}h${dois(d.getMinutes())}m${dois(d.getSeconds())}.json`;
 }
@@ -185,21 +164,30 @@ export interface TelaDeResultado {
   tudo(): string;
 }
 
-/** Abre a tela; fechar volta ao jogo, que já está atrás. */
-export function abrirTelaDeResultado(r: TelaDeResultado): void {
-  document.getElementById('mapaTestesTela')?.remove();
+/** A tela vazia, por cima do jogo, e quem põe cada coisa nela. */
+function abrirTela(id: string): { tela: HTMLElement; por: (tag: string, texto: string, css?: string) => HTMLElement } {
+  document.getElementById(id)?.remove();
   const tela = document.createElement('div');
-  tela.id = 'mapaTestesTela';
+  tela.id = id;
   tela.style.cssText = ESTILO;
   // Os toques na tela não viram traço da criatura.
   for (const ev of ['pointerdown', 'pointermove', 'pointerup', 'touchstart', 'touchmove']) tela.addEventListener(ev, (e) => e.stopPropagation());
-  const por = (tag: string, texto: string, css = ''): HTMLElement => {
-    const e = document.createElement(tag);
-    e.textContent = texto;
-    e.style.cssText = css;
-    tela.appendChild(e);
-    return e;
+  document.body.appendChild(tela);
+  return {
+    tela,
+    por: (tag, texto, css = '') => {
+      const e = document.createElement(tag);
+      e.textContent = texto;
+      e.style.cssText = css;
+      tela.appendChild(e);
+      return e;
+    },
   };
+}
+
+/** Abre a tela do resultado; fechar volta ao jogo, que já está atrás. */
+export function abrirTelaDeResultado(r: TelaDeResultado): void {
+  const { tela, por } = abrirTela('mapaTestesTela');
   por('div', r.titulo, 'font-size:20px;font-weight:700');
   for (const nota of r.notas) por('div', nota, 'opacity:.75');
   const par = por('div', '', 'display:flex;flex-wrap:wrap;gap:8px;margin:10px 0');
@@ -223,28 +211,48 @@ export function abrirTelaDeResultado(r: TelaDeResultado): void {
   });
   for (const s of r.secoes) {
     por('div', s.titulo, 'margin-top:16px;font-weight:700;color:#ffd166');
-    if (s.destaque) por('div', s.destaque, 'font-size:30px;line-height:1.3;font-weight:700');
+    if (s.destaque) por('div', s.destaque, `font-size:30px;line-height:1.3;font-weight:700;color:${s.corDestaque ? TINTA[s.corDestaque] : 'inherit'}`);
     s.linhas.forEach((l, i) => por('div', l, `white-space:pre-line;padding:3px 0;border-bottom:1px solid #ffffff1a;color:${s.cores?.[i] ? TINTA[s.cores[i]] : 'inherit'}`));
   }
   const fechar = por('button', 'VOLTAR AO JOGO', `${BOTAO};background:#2b3a42;color:#eef3f0;margin-top:20px`);
   fechar.id = 'mapaTestesFechar';
   fechar.addEventListener('click', () => tela.remove());
-  document.body.appendChild(tela);
 }
 
 export function mostrarResultadoDoMapa(r: ResultadoMapa): void {
-  const energia = r.energia as { tela_hz?: number; economia?: string } | null;
+  const energia = r.energia as Energia, limites = ehLimites(r.roteiro), limite = limiteDe(r);
   abrirTelaDeResultado({
     titulo: nomeDoRoteiro(r.roteiro),
     notas: [
-      ...(r.fps_real ? [`${ehEstresse(r.roteiro) ? 'Os piores casos do jogo, um por tipo de peso, medidos em rodadas. ' : ''}Quantos quadros por segundo o celular fez de verdade, sem esperar a tela. No jogo, o limite da tela continua.`] : []),
-      ...(energia?.tela_hz && !r.fps_real ? [`melhor ritmo da tela: ${energia.tela_hz} Hz · economia de energia: ${energia.economia ?? '?'}`] : []),
-      ...(limiteDe(r) === 60 ? [] : [`medido com o LIMITE DE QUADROS em ${limiteDe(r)}: a folga e os quadros perdidos são desse ritmo`]),
-      `${r.estado === 'fim' ? 'completo' : `interrompido (${String(r.motivo)})`} em ${Math.round(r.duracao_s / 6) / 10} min · versão ${String(r.versao)}`,
+      limites ? `Os piores casos do jogo com o celular quente, sem esperar a tela: quanto ele pesa. A meta é ${META_PIOR} FPS ou mais. No jogo, o limite da tela continua.`
+        : `O jogo no ritmo normal${limite === 60 ? '' : `, com o LIMITE DE QUADROS em ${limite}`}, nos lugares mais pesados e correndo pela montanha.`,
+      energia?.economia === 'ligada' ? 'economia de energia: ligada' : `⚠ economia de energia ${energia?.economia ?? 'não informada'}: não vale para a meta, que é com ela ligada`,
+      ...(energia?.carregando ? ['⚠ o celular estava no carregador: ele esquenta mais'] : []),
+      `${r.estado === 'fim' ? 'completo' : `interrompido (${String(r.motivo)})`} em ${n(r.duracao_s / 60)} min · versão ${String(r.versao)}`,
     ],
     secoes: linhasDoResultado(r),
-    arquivo: ehEstresse(r.roteiro) ? 'mapa-estresse' : r.fps_real ? 'fps-real' : r.roteiro === 'agua' ? 'teste-agua' : 'mapa-testes',
+    arquivo: limites ? 'teste-de-limites' : 'teste-geral',
     versao: String(r.versao),
     tudo: () => JSON.stringify({ mapa_testes: r }),
   });
 }
+
+/** O toque antes de começar: nenhum navegador diz se a economia de energia está ligada, e um resultado só se compara com outro do mesmo modo. */
+export function perguntarEconomia(versao: Versao, comecar: (economia: boolean) => void): void {
+  const { tela, por } = abrirTela('testeEconomia');
+  por('div', nomeDoRoteiro(versao), 'font-size:20px;font-weight:700');
+  por('div', 'A economia de energia do celular está ligada?', 'margin-top:16px;font-size:18px;font-weight:600');
+  por('div', 'A meta de desempenho vale com ela ligada. Se estiver desligada, dá para ligar agora e voltar aqui. Tire do carregador, deixe a tela ligada e não toque nela até o fim.', 'opacity:.75;margin:6px 0 10px');
+  const botao = (id: string, texto: string, cor: string, tocar?: () => void): void => {
+    const b = por('button', texto, `${BOTAO};${cor}`);
+    b.id = id;
+    b.addEventListener('click', () => {
+      tela.remove();
+      tocar?.();
+    });
+  };
+  botao('economiaLigada', 'LIGADA: COMEÇAR', 'background:#ffd166;color:#10151a', () => comecar(true));
+  botao('economiaDesligada', 'DESLIGADA: COMEÇAR ASSIM MESMO', 'background:#2b3a42;color:#eef3f0', () => comecar(false));
+  botao('economiaCancelar', 'CANCELAR', 'background:#2b3a42;color:#eef3f0');
+}
+

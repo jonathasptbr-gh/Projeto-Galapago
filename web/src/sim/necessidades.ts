@@ -481,7 +481,7 @@ export function urlDoRecomeco(href: string): string {
 }
 
 /**
- * Rede de segurança do MAPA DE TESTES (AC21): durante o roteiro a criatura
+ * Rede de segurança do ensaio (AC21): durante o roteiro a criatura
  * não morre. Segura a vida e os três trechos num piso (fração da caixa), desfaz
  * a morte do quadro e devolve se precisou mexer. Acima do piso, nada muda:
  * a fome, a sede e o sono seguem caindo e o operador vê o efeito.

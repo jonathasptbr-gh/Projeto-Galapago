@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { desenhar, pararRelogio } from './sem_desenho.mjs';
 
-// TESTE DE GPU (MEDIÇÃO): o teste roda inteiro no jogo real (SwiftShader), devolve
+// As etapas da GPU do TESTE DE LIMITES: rodam inteiras no jogo real (SwiftShader) e devolvem
 // o jogo exatamente como estava e o quadro desenhado depois é o de antes, byte a
 // byte. Relógio virtual (`page.clock`): o jogo só anda quando a prova manda, então
 // o quadro de antes e o de depois são do mesmo instante. Com o relógio virtual os
@@ -102,35 +102,30 @@ test.beforeEach(async ({ page }) => {
 
 test.afterEach(() => expect(errors).toEqual([]));
 
-test('TESTE DE GPU: o botão abre o teste e cancela; tudo volta (0 bytes de diferença)', async ({ page }) => {
-  // O botão mora em MEDIÇÃO E TESTES; abrir a categoria não mexe no teste.
-  await expect(page.locator('#grupoMedicao #testeGpu')).toHaveText('TESTE DE GPU');
-  await page.evaluate(() => { document.getElementById('grupoMedicao').open = true; });
-  // Opções curtas antes do clique (o botão usa as opções do teste).
-  await page.evaluate(() => Object.assign(window.__GALAPAGO__.testeGpu.teste.opcoes,
-    { aquecerMs: 0, aquecerQuadros: 1, medirMs: 0, medirQuadros: 2, esperaMaxMs: 0 }));
-  await tocar('testeGpu');
-  await expect(page.locator('#testeGpu')).toHaveText(/CANCELAR TESTE/);
+test('ETAPAS DA GPU: tocar outra opção no meio interrompe; tudo volta (0 bytes de diferença)', async ({ page }) => {
+  await page.evaluate(() => {
+    const t = window.__GALAPAGO__.testeGpu;
+    t.aoFim = () => { window.__B = window.__quadroParado(); };
+    t.iniciar({ aquecerMs: 0, aquecerQuadros: 1, medirMs: 0, medirQuadros: 2, esperaMaxMs: 0 });
+  });
   // Até a 3ª etapa estar aplicada (a 2ª pode trocar o mapa de sombra).
   for (let k = 0; k < 80; k++) {
     const p = await page.evaluate(() => window.__GALAPAGO__.testeGpu.teste.progresso.feito);
     if (p >= 3) break;
     await page.clock.runFor(16);
   }
-  expect(await page.evaluate(() => window.__GALAPAGO__.testeGpu.teste.estado)).toBe('medindo');
-  await page.evaluate(() => {
-    window.__GALAPAGO__.testeGpu.aoFim = () => { window.__B = window.__quadroParado(); };
-  });
-  await tocar('testeGpu');
-  expect(await page.evaluate(() => window.__GALAPAGO__.testeGpu.teste.estado)).toBe('interrompido');
-  await expect(page.locator('#testeGpuResultado')).toContainText('interrompido (cancelado)');
-  await expect(page.locator('#testeGpu')).toHaveText('TESTE DE GPU');
+  const estado = () => page.evaluate(() => [window.__GALAPAGO__.testeGpu.teste.estado, window.__GALAPAGO__.testeGpu.teste.motivo]);
+  // Abrir uma categoria não mexe nele.
+  await page.evaluate(() => document.querySelector('#grupoMedicao summary').click());
+  expect((await estado())[0]).toBe('medindo');
+  await tocar('fpsNaTela');
+  expect(await estado()).toEqual(['interrompido', 'outra opção']);
   const depois = await page.evaluate(() => ({ estado: window.__estadoGpu(), dif: window.__diferenca(window.__A, window.__B) }));
   expect(depois.estado).toEqual(antes.estado);
   expect(depois.dif).toBe(0);
 });
 
-test('TESTE DE GPU: girar a tela no meio para o teste, e o jogo fica com o alvo e a sombra da tela nova', async ({ page }) => {
+test('ETAPAS DA GPU: girar a tela no meio para o teste, e o jogo fica com o alvo e a sombra da tela nova', async ({ page }) => {
   const deitado = { width: 420, height: 240 }, em_pe = { width: 240, height: 420 };
   const daTela = () => page.evaluate(() => {
     const g = window.__GALAPAGO__, s = g.world.sun.shadow, c = s.camera;
@@ -177,7 +172,7 @@ test('CARGA FIXA: desenha de verdade, a amostra não cria programa nem textura e
 
 // Todas as etapas, um sexto em cada teste: uma a cada seis, na ordem do jogo.
 const PARTES = 6;
-for (let parte = 0; parte < PARTES; parte++) test(`TESTE DE GPU: o sexto ${parte + 1} das etapas roda, referência 3×, e restaura o jogo (0 bytes de diferença)`, async ({ page }) => {
+for (let parte = 0; parte < PARTES; parte++) test(`ETAPAS DA GPU: o sexto ${parte + 1} das etapas roda, referência 3×, e restaura o jogo (0 bytes de diferença)`, async ({ page }) => {
   // As etapas são as que o jogo pôs na fila (`etapasDoJogo`, pelo perfil e pela
   // cena): etapa nova não mexe aqui. A prova é que cada uma roda, sai no
   // resultado e devolve o jogo como estava.
@@ -204,8 +199,6 @@ for (let parte = 0; parte < PARTES; parte++) test(`TESTE DE GPU: o sexto ${parte
   expect(todas).toEqual(expect.arrayContaining(['sombra', 'grama', 'copas', 'agua', 'agua-reflexo-ceu', 'ceu', 'lobo', 'quadro-vazio', 'passe-final', 'sombra-andando', 'dpr-1', 'dpr-1.5']));
   expect(todas).not.toContain('agua-caustica-nova');
   expect(todas).not.toContain('agua-sem-pocas');
-  // As do TESTE DA ÁGUA são só dele.
-  for (const id of ['agua-enxuta', 'agua-lastro', 'copa-sem-furo']) expect(todas).not.toContain(id);
   // Cada etapa em 2 blocos (referência, etapa), mais a referência longa.
   expect(total).toBe(2 * etapas.length + 1);
   const visto = new Set();
@@ -223,7 +216,7 @@ for (let parte = 0; parte < PARTES; parte++) test(`TESTE DE GPU: o sexto ${parte
     return {
       estado: g.testeGpu.teste.estado,
       motivo: g.testeGpu.teste.motivo,
-      registro: JSON.parse(g.registro()).teste_gpu,
+      registro: g.testeGpu.paraRegistro(),
       dif: window.__diferenca(window.__A, window.__B),
       estadoFim: window.__estadoFim,
     };
@@ -240,8 +233,6 @@ for (let parte = 0; parte < PARTES; parte++) test(`TESTE DE GPU: o sexto ${parte
   expect(reg.resultado.referencias).toHaveLength(3);
   expect(reg.resultado.etapas.map((e) => e.id)).toEqual(etapas);
   for (const e of reg.resultado.etapas) expect(e.quadros).toBeGreaterThanOrEqual(1);
-  await expect(page.locator('#testeGpuResultado table tr')).toHaveCount(etapas.length + 2);
-  await expect(page.locator('#testeGpuResultado')).toContainText('teste_gpu no COPIAR REGISTRO');
 
   // O jogo volta a andar depois do teste.
   const t0 = await page.evaluate(() => window.__GALAPAGO__.tempo.segundos);

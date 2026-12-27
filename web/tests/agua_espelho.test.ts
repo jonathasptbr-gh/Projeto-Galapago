@@ -639,7 +639,7 @@ describe('o espelho de plantas', () => {
     expect(rodar(null)).toEqual(['alvo']);
   });
 
-  it('no TESTE DE GPU a referência refaz o espelho em todo desenho e a etapa em nenhum; no fim, o ritmo do jogo volta', () => {
+  it('nas etapas da GPU a referência refaz o espelho em todo desenho e a etapa em nenhum; no fim, o ritmo do jogo volta', () => {
     const ouvinte = { addEventListener: () => {}, innerWidth: 360, innerHeight: 640 };
     vi.stubGlobal('window', ouvinte);
     vi.stubGlobal('document', { getElementById: () => null, addEventListener: () => {} });

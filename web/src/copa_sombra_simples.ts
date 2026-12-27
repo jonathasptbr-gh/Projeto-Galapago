@@ -6,7 +6,7 @@ import { aoMorrer, ehInstancia, soltarGeometria } from './sombra_indexada';
 /*
  * AC15 — COPA SIMPLIFICADA SÓ NO MAPA DE SOMBRA (aprovada no TG2; fixa desde o RT2, sem chave).
  *
- * O TESTE DE GPU da 0.1.159 mediu que a copa T3 no mapa de sombra custa ~5 ms,
+ * A etapa da GPU mediu, na 0.1.159, que a copa T3 no mapa de sombra custa ~5 ms,
  * boa parte no vértice: o mapa roda o vértice de
  * cada cartão de novo para o sol. Aqui o passe de sombra desenha a copa com
  * MENOS cartões, e a cor da copa na tela fica a mesma (a troca só existe dentro

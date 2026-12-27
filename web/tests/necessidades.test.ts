@@ -122,7 +122,7 @@ describe('recomeço e opção SOBREVIVÊNCIA', () => {
   });
 });
 
-describe('a rede de segurança do MAPA DE TESTES (amparar)', () => {
+describe('a rede de segurança do ensaio (amparar)', () => {
   it('desfaz a morte e segura a vida e os trechos no piso', () => {
     const n = new Necessidades(DEFS, 600);
     n.ferir(2, 'predador');

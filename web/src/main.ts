@@ -97,7 +97,6 @@ import { nevoaDoPantano } from './sim/pantano';
 import { NOITES_DE_LUA, Tempo, formatarHora, rotuloData, segundosDoJogoNovo, velocidadeValida } from './sim/tempo';
 import { Vento } from './sim/vento';
 import { Passagem } from './sim/passagem';
-import { RAJADA, custoDaRajada } from './sim/potencial';
 import { BRISAS_MAX, RAJADAS_MAX } from './sim/vento_porte';
 import {
   MARCHA_LOBO_GALOPE,
@@ -142,7 +141,7 @@ import { temperaturaSobre } from './sim/mapa/temperatura';
 import { resumoDaFlora } from './flora_detalhada';
 import { escolherSemente, sementePrevista, urlSemMundo } from './abertura';
 import { VERSAO, iniciarVersao } from './versao';
-import { baixarTexto, copiarTexto } from './copiar_baixar';
+import { baixarTexto } from './copiar_baixar';
 import { ligarTeclado } from './teclado';
 import { TesteDoTeto } from './teto_tela_view';
 import { botaoDeGesto, ligarMouse } from './mouse';
@@ -190,7 +189,7 @@ import { TesteGpuJogo, nomeDoPrograma, programasProntos } from './teste_gpu_jogo
 import { censoInstancias, censoSombra, censoTela, type Categoria, type ContextoCenso } from './visibilidade';
 import { gramaDaFrente, gramaRecortada, opacosAntesDaGrama } from './visibilidade_etapas';
 import { CONFIG_MAPA, MapaTestes, irAoEnsaio, modoEnsaio, opcaoDoEnsaio, primeiroLugar, resultadoGuardado, voltarDoEnsaio, voltouDoEnsaio, type ContextoMapa, type MontagemAgora } from './mapa_testes_view';
-import { mostrarResultadoDoMapa } from './resultado_mapa_testes';
+import { mostrarResultadoDoMapa, nomeDoArquivo, perguntarEconomia } from './resultado_mapa_testes';
 import { CargaCpu } from './sim/carga_cpu';
 import { MotorVazao } from './vazao_motor';
 import { saiuDaHora } from './sim/mapa_testes';
@@ -319,7 +318,7 @@ iniciarVersao();
 const canvas = document.getElementById('game') as HTMLCanvasElement;
 const bar = document.getElementById('bar') as HTMLElement;
 const pipeline = new Pipeline(canvas);
-/** AC21: a página é o mundo de ensaio do MAPA DE TESTES (sem ler nem gravar o save do jogador). */
+/** AC21: a página é o mundo de ensaio dos testes (sem ler nem gravar o save do jogador). */
 const ENSAIO = modoEnsaio();
 // Testes da versão (⚙ MEDIÇÃO E TESTES).
 // AC21: no ensaio vale o padrão do código e o sub-bosque do `mapa_testes.json`, não a escolha do jogador nem a URL.
@@ -403,8 +402,7 @@ const hud = new Hud({
   },
   onHabilidade: (h) => trocarHabilidade(h),
   onClimaForcado: () => cicloClima(),
-  onRecord: () => gravarDados(),
-  onCopy: () => copiarRegistro(),
+  onRecord: () => baixarRegistro(),
   onApagarRelevo: () => apagarEdicoesRelevo(),
   onTrocarSemente: () => trocarSemente(),
   onModo: () => cicloModo(),
@@ -780,12 +778,12 @@ function recomecarMetricas(): void {
  * REGISTRO DETALHADO (2026-12-15): fases do quadro,
  * envios à GPU, histograma, quadros lentos com causa, janelas de troca e
  * série de 10 s (`registro_desempenho.ts`). Sempre ligado e sem alocar por
- * quadro; só entra no JSON do GRAVAR DADOS / COPIAR REGISTRO e numa linha do
+ * quadro; só entra no JSON do BAIXAR REGISTRO e numa linha do
  * painel.
  */
 const desempenho = new RegistroDesempenho(() => performance.now());
 desempenho.ignorarProximo();
-/** LIMITE DE QUADROS (⚙ › IMAGEM E DESEMPENHO). Vale também no ensaio: o MAPA DE TESTES mede no ritmo em que se joga. */
+/** LIMITE DE QUADROS (⚙ › IMAGEM E DESEMPENHO). Vale também no TESTE GERAL, que mede no ritmo em que se joga. */
 const limiteQuadros = new LimiteDeQuadros(document.getElementById('limiteQuadros')!, lerPreferencia(CHAVE_LIMITE_QUADROS),
   (v) => gravarPreferencia(CHAVE_LIMITE_QUADROS, v), () => {
     usarRitmo();
@@ -896,7 +894,6 @@ function ligarGpuNoRegistro(): void {
   if (!c) return;
   c.aoQuadro = (sombra, cena, meio, final) => {
     desempenho.quadroGpu(performance.now(), sombra, cena, meio, final);
-    mapaTestes?.quadroGpu(sombra + cena + meio + final);
   };
 }
 ligarGpuNoRegistro();
@@ -1065,7 +1062,7 @@ function criarPainelDebug(forcar = false): void {
   painelDebug = el;
 }
 
-/** AC21: a configuração de teste em uso, para o resultado do MAPA DE TESTES (duas medidas só se comparam com a mesma). */
+/** AC21: a configuração de teste em uso, para o resultado dos testes (duas medidas só se comparam com a mesma). */
 function configuracaoDeTeste(): Record<string, unknown> {
   return {
     qualidade,
@@ -1109,32 +1106,10 @@ function esperarGpu(): number {
   gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, PIXEL_SYNC);
   return performance.now() - t;
 }
-/** A amostra da GPU: `todoQuadro` é do MAPA DE TESTES (em rajada); `ms`, a última; `um`, a do desenho sozinho; `carga`, a da carga fixa logo depois. */
-const amostraGpu = { todoQuadro: false, ultima: 0, ms: 0, um: 0, vez: 0, comSombra: false, carga: 0 };
-/** O tempo de `n` desenhos seguidos da mesma cena até a GPU acabar; `sombra`: os desenhos a mais a refazem inteira. */
-function rajadaGpu(n: number, sombra: boolean): number {
-  const t = performance.now();
-  for (let k = 0; k < n; k++) {
-    if (sombra && k > 0) invalidarSombra('botao');
-    pipeline.render(scene, rig.camera);
-  }
-  esperarGpu();
-  return performance.now() - t;
-}
-/** O custo do quadro na GPU (`sim/potencial`): a longa e a de um só trocam de ordem a cada vez, depois de uma que a tira do relógio baixo. */
-function amostrarEmRajada(): void {
-  esperarGpu();
-  rajadaGpu(2, false);
-  // Dois a dois: um par sem refazer a sombra, o seguinte refazendo sempre (`gpuNaFracao`).
-  const vez = amostraGpu.vez++, longaAntes = vez % 2 === 1;
-  amostraGpu.comSombra = vez % 4 >= 2;
-  const a = rajadaGpu(longaAntes ? RAJADA : 1, amostraGpu.comSombra), b = rajadaGpu(longaAntes ? 1 : RAJADA, amostraGpu.comSombra);
-  amostraGpu.um = longaAntes ? b : a;
-  amostraGpu.ms = custoDaRajada(amostraGpu.um, longaAntes ? a : b);
-  amostraGpu.carga = testeGpu.carga.amostra();
-}
+/** A amostra da GPU no jogo: quando foi a última. */
+let ultimaAmostraGpu = 0;
 const AMOSTRA_GPU_MS = 5000;
-/** TESTE DE GPU (MEDIÇÃO): o jogo parado, uma etapa do desenho desligada por vez (`teste_gpu_jogo`). */
+/** As etapas da GPU do TESTE DE LIMITES: o jogo parado, uma etapa do desenho desligada por vez (`teste_gpu_jogo`). */
 const testeGpu = new TesteGpuJogo({
   pipeline,
   cena: scene,
@@ -1186,11 +1161,11 @@ function ligarTetoDaTela(): void {
   });
 }
 ligarTetoDaTela();
-/** AC21: o MAPA DE TESTES (só no mundo de ensaio, `?ensaio=1`). */
+/** AC21: o TESTE GERAL ou o DE LIMITES (só no mundo de ensaio, `?ensaio=1`). */
 let mapaTestes: MapaTestes | null = null;
-/** DS34: roda o jogo sem esperar a tela, só no FPS REAL SEM LIMITE do ensaio. */
+/** DS34: roda o jogo sem esperar a tela, só no TESTE DE LIMITES. */
 let vazao: MotorVazao | null = null;
-/** E5c: a gravação da vida (o MAPA DE TESTES grava antes de ir ao ensaio). */
+/** E5c: a gravação da vida (os testes gravam antes de ir ao ensaio). */
 let salvarVidaAgora: { gravar(): void } | null = null;
 /** AC21: o save do jogador gravado agora (vida e edições), antes de ir ao ensaio. */
 function gravarSaveAgora(): void {
@@ -1264,11 +1239,6 @@ function iniciarEnsaio(): void {
       const c = estadoCacheSombra, refeitas = c.redesenhos + c.inteiros;
       return { passes: refeitas + c.remendos, refeitas };
     },
-    amostrarGpu: (liga) => {
-      amostraGpu.todoQuadro = liga;
-      if (!liga) amostraGpu.vez = 0;
-      return amostraGpu;
-    },
     custo: () => ({ chamadas: pipeline.getStats().calls, triangulos: pipeline.getStats().triangles }),
     trabalho: () => desempenho.maiorTrabalho(),
     fases: () => desempenho.fasesDoQuadro(),
@@ -1278,7 +1248,7 @@ function iniciarEnsaio(): void {
     vigiarGl: () => new VigiaGl(pipeline.renderer.getContext(), (p) => nomeDoPrograma(pipeline.renderer, p)),
     cargaCpu,
     renderMs: () => desempenho.renderMs,
-    cpu: new MedidaCpu({ pipeline, cena: scene, camera: () => rig.camera, invalidarSombra: () => invalidarSombra('botao'), esperarGpu }),
+    cpu: new MedidaCpu({ pipeline, cena: scene }),
     correr: (pontos) => {
       const pts = pontosSim(pontos);
       if (!corpo || !mundo || !pts.length) return;
@@ -1299,8 +1269,8 @@ function iniciarEnsaio(): void {
       versao: VERSAO, build: BUILD, qualidade, dpr: pipeline.dpr, buffer: pipeline.getSize(), modo, imagem: modoImagem.nome,
       configuracao: configuracaoDeTeste(), dispositivo: dispositivo(),
     }),
-    // O TESTE DE GPU e o mapa já vão no resultado: aqui, só o resto do registro.
-    registro: () => ({ ...(JSON.parse(snapshot()) as Record<string, unknown>), teste_gpu: undefined, mapa_testes: undefined }),
+    // O último resultado da aba é de outra rodada: aqui, só o resto do registro.
+    registro: () => ({ ...(JSON.parse(snapshot()) as Record<string, unknown>), mapa_testes: undefined }),
   };
   mapaTestes = new MapaTestes(contexto);
   if (mapaTestes.ignoraLimite) {
@@ -1343,15 +1313,15 @@ function atearEmVolta(l: { x: number; z: number }): void {
   }
 }
 /**
- * No jogo normal, os botões do MAPA DE TESTES e, na volta do ensaio, a tela do último
+ * No jogo normal, os botões do TESTE GERAL e do TESTE DE LIMITES e, na volta do ensaio, a tela do último
  * resultado da aba (reabre em ⚙ enquanto a aba viver).
  */
 function ligarMapaTestes(): void {
-  const botoes = { mapaTestes: 'completo', mapaTestesRapido: 'rapido', mapaEstresse: 'estresse', testeAgua: 'agua', fpsReal: 'real' } as const;
+  const botoes = { testeGeral: 'geral', testeLimites: 'limites' } as const;
   for (const [id, versao] of Object.entries(botoes)) {
     const b = document.getElementById(id);
     if (b) b.hidden = ENSAIO;
-    if (!ENSAIO) b?.addEventListener('click', () => irAoEnsaio(gravarSaveAgora, versao));
+    if (!ENSAIO) b?.addEventListener('click', () => perguntarEconomia(versao, (economia) => irAoEnsaio(gravarSaveAgora, versao, economia)));
   }
   const r = ENSAIO ? undefined : resultadoGuardado()?.mapa_testes, ver = document.getElementById('mapaTestesResultado');
   if (!r || !ver) return;
@@ -1361,7 +1331,7 @@ function ligarMapaTestes(): void {
   try {
     if (voltouDoEnsaio()) mostrarResultadoDoMapa(r);
   } catch (e) {
-    console.error('MAPA DE TESTES: tela do resultado', e);
+    console.error('testes do ensaio: tela do resultado', e);
   }
 }
 ligarMapaTestes();
@@ -2452,9 +2422,7 @@ function snapshot(): string {
       gpu_passes: desempenho.resumoGpu(agora),
       gpu_envios_total: { chamadas: contadorGl.totalEnvios, mb: arred(contadorGl.totalBytes / 1048576, 1), programas: contadorGl.totalProgramas },
       serie: desempenho.resumoSerie(),
-      // TESTE DE GPU (MEDIÇÃO): o último resultado, com dispositivo e versão.
-      teste_gpu: testeGpu.paraRegistro(),
-      // AC21: o último MAPA DE TESTES desta aba (o mesmo JSON do COPIAR RESULTADO).
+      // AC21: o último teste do ensaio nesta aba (o mesmo JSON do BAIXAR RESULTADO).
       mapa_testes: resultadoGuardado()?.mapa_testes ?? null,
       janela: mapaJanela
         ? {
@@ -2493,12 +2461,9 @@ function snapshot(): string {
   return jsonCompacto(relatorio);
 }
 
-function gravarDados(): void {
-  baixarTexto(`galapago-teste-${new Date().toISOString().replace(/[:.]/g, '-')}.json`, snapshot(), 'application/json');
-}
-
-async function copiarRegistro(): Promise<void> {
-  await copiarTexto(snapshot());
+/** BAIXAR REGISTRO: o jogo normal, com o que se jogou até agora. */
+function baixarRegistro(): void {
+  baixarTexto(nomeDoArquivo('registro', VERSAO, new Date()), snapshot(), 'application/json');
 }
 
 function processar(evs: EventoGesto[]): void {
@@ -2623,7 +2588,7 @@ function faltaMontar(): number {
 /** Sem nada andar na fila por isto (ms), o que falta montar está fora da vista e ninguém vai pedir. */
 const FILA_QUIETA_MS = 5000;
 let filaVista = { estado: '', desde: 0 };
-/** MAPA DE TESTES e TELEPORTE: a janela em volta dela inteira e nada em preparo, ou a fila quieta (parada, ela não pede o que a vista não toca). */
+/** Testes do ensaio e TELEPORTE: a janela em volta dela inteira e nada em preparo, ou a fila quieta (parada, ela não pede o que a vista não toca). */
 function janelaPronta(): boolean {
   const faltam = faltaMontar(), pre = coordenador?.prefetch;
   if (faltam < 0) return false;
@@ -4410,18 +4375,17 @@ function loop(now: number): void {
   }
   requestAnimationFrame(loop);
   if (vazao?.segura(now)) return;
-  // No salto (tela coberta, só a montagem trabalha) e nos testes que medem a máquina, sem limite.
-  const limite = testeGpu.ativo || mapaTestes?.semLimite || coordenador?.salto ? null : limiteQuadros.limite;
+  // No salto (tela coberta, só a montagem trabalha) e nas etapas da GPU, sem limite.
+  const limite = testeGpu.ativo || coordenador?.salto ? null : limiteQuadros.limite;
   if (!ritmoDeQuadros.libera(now, limite)) return;
   ORCAMENTO.abrir(limite === 30, now - last);
   quadroDoLoop(now);
 }
 
-/** Um quadro inteiro do jogo: da tela (`loop`) ou, no FPS REAL SEM LIMITE, um atrás do outro (`vazao_motor`). */
+/** Um quadro inteiro do jogo: da tela (`loop`) ou, no TESTE DE LIMITES, um atrás do outro (`vazao_motor`). */
 function quadroDoLoop(now: number): void {
-  // TESTE DE GPU: o quadro é do teste (jogo parado); o relógio do laço não acumula.
-  // O MAPA DE TESTES medindo a CPU do desenho também: o quadro parado é dele.
-  if (testeGpu.quadro(now) || mapaTestes?.quadroDaCpu()) {
+  // As etapas da GPU e o aquecimento antes delas: o quadro é do teste (jogo parado); o relógio do laço não acumula.
+  if (testeGpu.quadro(now) || mapaTestes?.quadroParado()) {
     last = now;
     return;
   }
@@ -4429,7 +4393,7 @@ function quadroDoLoop(now: number): void {
   const intervalo = now - last;
   quadroDoLaco++;
   novoQuadroDaSubida(coordenador?.salto);
-  // AC21: o MAPA DE TESTES anda o roteiro (o intervalo é o do quadro inteiro anterior).
+  // AC21: o teste do ensaio anda o roteiro (o intervalo é o do quadro inteiro anterior).
   mapaTestes?.quadro(now, intervalo);
   // Lote 8: quanto o carimbo do 1º quadro é anterior ao callback (o quadro foi
   // agendado durante a última tarefa do boot e só rodou depois dela).
@@ -4839,31 +4803,24 @@ function quadroDoLoop(now: number): void {
   desempenho.marca(F.estilo);
   // Amostra da GPU no jogo: ela se esvazia antes, e do começo do desenho até ler 1 pixel é a latência
   // dela, sempre maior que o custo. Esperar dá um tranco: só com o painel aberto, a cada poucos segundos.
-  const amostrar = !amostraGpu.todoQuadro && (painelDebug !== null && (sincronizarGpu || (!ENSAIO && inicioTrabalho - amostraGpu.ultima >= AMOSTRA_GPU_MS)));
+  const amostrar = painelDebug !== null && (sincronizarGpu || (!ENSAIO && inicioTrabalho - ultimaAmostraGpu >= AMOSTRA_GPU_MS));
   let espera = 0;
   if (amostrar) {
     espera = esperarGpu();
     desempenho.saltar();
-    amostraGpu.ultima = inicioTrabalho;
+    ultimaAmostraGpu = inicioTrabalho;
   }
   const tDesenho = performance.now();
   pipeline.render(scene, rig.camera);
   desempenho.marca(F.render);
   if (amostrar) {
     espera += esperarGpu();
-    amostraGpu.ms = performance.now() - tDesenho;
-    desempenho.amostraGpu(amostraGpu.ms);
-    desempenho.saltar();
-  } else if (amostraGpu.todoQuadro) {
-    const t = performance.now();
-    amostrarEmRajada();
-    espera = performance.now() - t;
-    desempenho.amostraGpu(amostraGpu.ms, true);
+    desempenho.amostraGpu(performance.now() - tDesenho);
     desempenho.saltar();
   }
   perf?.depois();
   // `&gpu=1` (ou ESPERAR GPU): aqui a espera conta; no registro ela vai em `gpu_ms`.
-  if (sincronizarGpu && !amostraGpu.todoQuadro) espera = 0;
+  if (sincronizarGpu) espera = 0;
   ORCAMENTO.fechar(performance.now() - inicioTrabalho - espera);
   medidorTrabalho.registrar(ORCAMENTO.anteriorMs);
   perf?.quadro(intervalo, performance.now() - inicioTrabalho - espera);
@@ -5196,7 +5153,7 @@ function iniciarSistemas(copas?: CopaParticula[]): void {
     aquecerProgramas: ESTADO_AQUECER,
     // AC5: a emulação do mediump (bits da mantissa, só captura) e o que cada material pôs em mediump.
     mediump: { emulacao: EMULACAO_MEDIUMP, ultimo: ULTIMO_MEDIUMP },
-    // TESTE DE GPU: `iniciar(opcoes)`, `teste.estado`, `paraRegistro()`, `desenharParado()`.
+    // As etapas da GPU: `iniciar(opcoes)`, `teste.estado`, `paraRegistro()`, `desenharParado()`.
     testeGpu,
     // O espelho de plantas dos rios e lagos: o que reflete, o ritmo e o gasto.
     aguaEspelho: espelho,
@@ -5226,12 +5183,12 @@ function iniciarSistemas(copas?: CopaParticula[]): void {
         },
       };
     })(),
-    // AC21: o MAPA DE TESTES (no ensaio), a ida (`curto`: o roteiro da prova) e o último resultado.
+    // AC21: o teste do ensaio, a ida (`geralCurto`, `limitesCurto`: os roteiros da prova) e o último resultado.
     mapaTestes: () => mapaTestes,
     irAoMapaTestes: (versao: Versao) => irAoEnsaio(gravarSaveAgora, versao),
     mapaTestesResultado: resultadoGuardado,
     ensaio: ENSAIO,
-    // O JSON do GRAVAR DADOS / COPIAR REGISTRO (captura e smoke).
+    // O JSON do BAIXAR REGISTRO (captura e smoke).
     registro: () => snapshot(),
     // L1.2: objetos com a matriz de mundo diferente de pai × local (0 = em dia).
     conferirMatrizes: () => conferirMatrizes(scene),

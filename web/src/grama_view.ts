@@ -489,7 +489,7 @@ export function atlasDaBeira(): THREE.DataTexture {
   return tex;
 }
 
-/** FL1c: o uniforme que tira a moita da mata do desenho (só a etapa do TESTE DE GPU o liga). */
+/** FL1c: o uniforme que tira a moita da mata do desenho (só a etapa da GPU o liga). */
 export const SEM_MOITA_MATA: { value: number } = { value: 0 };
 
 /** Quanto o junco e a ciperácea secam (mistura para palha) por estação. */
@@ -627,7 +627,7 @@ const BEIRA_VERTICE_CODIGO = `#include <begin_vertex>
         float beiraSobra = sobraDaQueima(beiraBaseMundo.xz);
         transformed *= beiraTampa > 0.5 ? step(0.5, beiraSobra) : beiraSobra;
       }
-      // FL1c: a etapa do TESTE DE GPU tira a moita da mata (triângulos degenerados: a GPU descarta).
+      // FL1c: a etapa da GPU tira a moita da mata (triângulos degenerados: a GPU descarta).
       if (beiraMata * uSemMoitaMata > 0.5) transformed = vec3(0.0);
       ${NORMAL_CIMA_VERTICE}`;
 
@@ -821,7 +821,7 @@ void main() {
     blendSrcAlpha: THREE.ZeroFactor,
     blendDstAlpha: THREE.OneFactor,
   });
-  // A chave OTIM.sombraJunco (a etapa `grama-sem-sombra-junco` do TESTE DE GPU) liga e desliga sem refazer a malha.
+  // A chave OTIM.sombraJunco (a etapa `grama-sem-sombra-junco` da GPU) liga e desliga sem refazer a malha.
   Object.defineProperty(m, 'visible', { configurable: true, get: (): boolean => OTIM.sombraJunco, set: (): void => {} });
   return m;
 }
@@ -1695,7 +1695,7 @@ export function criarSistemaGrama(
     uBeiraSecura: { value: 0 },
     // N3b: a subida da cheia (A7e, `Agua.sobeCheia`): o nenúfar boia com ela.
     uBeiraCheia: { value: 0 },
-    // FL1c: 1 tira os cartões da moita da mata (a etapa `sub-bosque-fl1` do TESTE DE GPU).
+    // FL1c: 1 tira os cartões da moita da mata (a etapa `sub-bosque-fl1` da GPU).
     uSemMoitaMata: SEM_MOITA_MATA,
     // A passada do animal (V1), as rajadas, as brisas e o vento de fundo (V2) e
     // o sopro do bote (B38): os objetos que o `main.ts` enche a cada quadro e a

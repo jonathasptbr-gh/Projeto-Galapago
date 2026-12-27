@@ -33,7 +33,7 @@ Arquivos: `flora_detalhada.ts`, `casca_betula.ts`, `flora_t3_bin.ts`, `world.ts`
 - **Perenes** são a conífera e o azevinho: não perdem folha nem mudam de cor.
 - Material novo de flora entra em `montarAquecimento`, para não compilar no meio do jogo.
 
-**Se um arquivo falha:** quando ele não baixa, o boot avisa e espera a escolha do jogador (`floraIncompleta`; o mapa de testes não avisa). O que se vê sem ele:
+**Se um arquivo falha:** quando ele não baixa, o boot avisa e espera a escolha do jogador (`floraIncompleta`; o ensaio dos testes não avisa). O que se vê sem ele:
 
 | falha | o que se vê |
 |---|---|
@@ -215,7 +215,7 @@ Arquivos: `sim/chao_mata.ts`, `nervura_view.ts`
 
 Por cima do sub-bosque comum entra uma **camada a mais**, só com plantas que já existem, para a mata não parecer árvores num campo.
 
-- **Fator** (`CHAO_MATA`): 1× é o chão sem a camada, **2× é o do jogo**, 3× soma duas (o MAPA DE TESTES usa 3×).
+- **Fator** (`CHAO_MATA`): 1× é o chão sem a camada, **2× é o do jogo**, 3× soma duas (o ensaio dos testes usa 3×).
 - O `main` fixa o fator antes de planejar a flora e o manda ao Worker; a memória das plantas da beira o leva na chave.
 - **Moita de esconder** (`MOITA_MATA`): a principal da camada, pedida pelo operador. São as moitas da beira dos rios em touceiras, com clareiras entre elas, longe da água. Encostam no tronco e valem de esconderijo.
   - **Onde:** mata, borda da mata, campo e pântano; fora da serra. Na mata, touceiras de 3 a 6; no resto, de 2 a 5 e mais esparsas. Por tela (160 u²): ~8 no campo, ~11 na mata.
@@ -225,7 +225,7 @@ Por cima do sub-bosque comum entra uma **camada a mais**, só com plantas que j�
 - **Flores e folhagem rasteira** (`RASTEIRA_EXTRA`): no desenho do cenário vivo, em volta do animal.
 - **O que conta como mata:** para as plantas pequenas, floresta, mais margem e pântano com clima de mata (`MATA_MINIMA`); para a moita de esconder, só o clima (`mataMin`), sem olhar o bioma.
 
-**Custo do 2× sobre o 1×**, por chunk (o teste o imprime): na flora, ~8 plantas, +4 % de triângulos e ~2 chamadas, contando a da sombra. À parte, ~14 moitas, que são ~110 cartões da grama, os mesmos na sombra. Beira e rasteira não entram na conta. Etapa `sub-bosque-fl1` do [TESTE DE GPU](medicao.md#teste-de-gpu).
+**Custo do 2× sobre o 1×**, por chunk (o teste o imprime): na flora, ~8 plantas, +4 % de triângulos e ~2 chamadas, contando a da sombra. À parte, ~14 moitas, que são ~110 cartões da grama, os mesmos na sombra. Beira e rasteira não entram na conta. Etapa `sub-bosque-fl1` das [etapas da GPU](medicao.md#etapas-da-gpu).
 
 **Conferir:** TELEPORTE › LUGARES › **MATA**. `fl1_chao_mata.test.ts` prova que o 1× é idêntico ao chão sem a camada; `fl1c_moita_mata.test.ts`, as touceiras.
 
