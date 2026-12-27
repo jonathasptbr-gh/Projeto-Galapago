@@ -77,11 +77,22 @@ function paraCompararCelulares({ carga_gpu_ms: g, carga_cpu_ms: c }: Aparelho): 
   return { titulo: 'PARA COMPARAR CELULARES', linhas: [`conta fixa, menor é mais rápido:\n   GPU ${g === null ? 'sem medida' : `${n(g, 2)} ms`} · CPU ${c === null ? 'sem medida' : `${n(c, 2)} ms`}`] };
 }
 
+/** O peso de uma parte: por quadro, cada vez que a sombra se refaz e, nas copas, quanto é da tela e quanto é da sombra. */
+const pesoEscrito = (p: Peso): string => {
+  const parte = (v: number | null | undefined, onde: string): string => (v == null ? `${onde}, sem medida` : `${n(v)} ${onde}`);
+  return [
+    `   ${p.rotulo}: ${n(p.pct, 0)}% (${n(p.ms)} ms`, ...(p.tela_ms === undefined ? [] : [`: ${parte(p.tela_ms, 'na tela')} e ${parte(p.sombra_ms, 'na sombra')}`]),
+    ...(p.por_redesenho_ms === undefined ? [] : [`; ${n(p.por_redesenho_ms)} cada vez que ${p.tela_ms === undefined ? 'se refaz' : 'a sombra se refaz'}`]), ')',
+  ].join('');
+};
+/** Tirar a folha deixa a grama e o chão de baixo à vista, e eles passam a custar. */
+const LEITURA_DAS_COPAS = '   (sem a folha aparecem a grama e o chão de baixo, que passam a custar:\n   na tela, a copa pesa isso ou mais; a sombra dela também está na do sol)';
+
 /** O que pesa num dos piores casos. */
 const linhasDoPeso = (g: Dissecada): string[] => {
   const duvida = (g.resultado?.etapas ?? []).filter(naoConclui);
   return [
-    ...(g.pesa.length ? [`o que mais pesa na GPU:\n${g.pesa.map((p) => `   ${p.rotulo}: ${n(p.pct, 0)}% (${n(p.ms)} ms${p.por_redesenho_ms === undefined ? '' : `; ${n(p.por_redesenho_ms)} cada vez que se refaz`})`).join('\n')}`] : ['o que pesa: nenhuma parte foi medida']),
+    ...(g.pesa.length ? [`o que mais pesa na GPU:\n${g.pesa.flatMap((p) => [pesoEscrito(p), ...(p.tela_ms == null ? [] : [LEITURA_DAS_COPAS])]).join('\n')}`] : ['o que pesa: nenhuma parte foi medida']),
     ...(duvida.length ? [`sem conclusão: ${duvida.map((e) => e.rotulo).join(', ')}`] : []),
     ...(g.nao_medidas?.length ? [`não deu tempo: ${g.nao_medidas.join(', ')}`] : []),
     ...(g.estado === 'interrompido' ? [`⚠ parou no meio do que pesa: ${g.motivo}`] : []),

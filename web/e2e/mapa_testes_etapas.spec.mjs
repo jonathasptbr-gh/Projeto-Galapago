@@ -43,15 +43,24 @@ for (const [estacao, etapas] of Object.entries(DO_TESTE)) test(`TESTE DE LIMITES
       r.renderBufferDirect = desenha;
       return n;
     };
+    // As folhas de cada desenho: na tela (com o espelho da água) e no mapa de sombra, que o three desenha sem cena.
+    const folhas = () => {
+      const n = { tela: 0, sombra: 0 };
+      r.renderBufferDirect = function (...a) { if (a[4].name.includes('Folhas_')) n[a[1] ? 'tela' : 'sombra'] += a[4].count ?? 1; return desenha.apply(this, a); };
+      g.invalidarSombra('e2e');
+      t.desenharParado();
+      r.renderBufferDirect = desenha;
+      return n;
+    };
     const dif = (a, b) => a.reduce((n, v, i) => n + (v !== b[i]), 0), chamadas = () => g.pipeline.getStats().calls;
     ler();
-    const todas = t.etapas(), base = ler(), cheio = chamadas(), firme = dif(base, ler());
-    return { firme, cheia: naCena(), etapas: ids.map((id) => {
+    const todas = t.etapas(), todasAsFolhas = folhas(), base = ler(), cheio = chamadas(), firme = dif(base, ler());
+    return { firme, cheia: naCena(), folhas: todasAsFolhas, etapas: ids.map((id) => {
       const e = todas.find((x) => x.id === id);
       if (!e) return { id, falta: true };
-      const desfazer = e.aplicar(), px = ler(e), mudou = dif(base, px), menos = cheio - chamadas(), sobra = id === 'quadro-vazio' ? naCena() : 0;
+      const desfazer = e.aplicar(), px = ler(e), mudou = dif(base, px), menos = cheio - chamadas(), sobra = id === 'quadro-vazio' ? naCena() : 0, ficam = id.includes('copas') ? folhas() : null;
       desfazer();
-      return { id, mudou, menos, sobra, voltou: dif(base, ler()) };
+      return { id, mudou, menos, sobra, ficam, voltou: dif(base, ler()) };
     }) };
   }, etapas);
   // O que a etapa tira pode estar entre dois anéis (na margem, o contato é só o que o lobo parado faz na
@@ -64,6 +73,12 @@ for (const [estacao, etapas] of Object.entries(DO_TESTE)) test(`TESTE DE LIMITES
     expect(r.cheia).toBeGreaterThan(0);
     expect(r.etapas.filter((e) => e.sobra), 'o quadro vazio ainda desenha a cena').toEqual([]);
     expect(r.etapas.filter((e) => e.falta || e.voltou !== 0), JSON.stringify(r.etapas)).toEqual([]);
+    // Cada etapa das copas tira a folha de um lado só, e o outro desenha as mesmas.
+    for (const [id, lado] of [['copas-tela', 'tela'], ['sombra-copas', 'sombra']]) {
+      if (!etapas.includes(id)) continue;
+      expect(r.folhas[lado], `folhas em ${lado}`).toBeGreaterThan(0);
+      expect(r.etapas.find((e) => e.id === id).ficam, id).toEqual({ ...r.folhas, [lado]: 0 });
+    }
     for (const e of r.etapas) if (e.mudou > 0 || e.menos > 0) semEfeito.delete(e.id);
   }
   expect([...semEfeito]).toEqual([]);

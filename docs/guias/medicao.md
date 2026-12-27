@@ -41,7 +41,7 @@ Medem quanto cada parte do desenho custa no aparelho, que não tem cronômetro d
 - **Ler:** `dif_ms` é referência − etapa: positivo é o custo do que a etapa tira, negativo é o que a otimização desligada poupa. A **faixa** dá as diferenças bloco a bloco, sem as piores de cada ponta (`aparaDaFaixa`); cruzando o zero é **não conclusivo**, como diferença de até 0,05 ms.
 - **Etapa nova:** `id`, rótulo e `aplicar`, que devolve o desfazer de tudo o que mexeu. Chave que ela troca entra em `CHAVES_OTIM`; categoria inteira se esconde por `categoriaDe`.
 - `quadro-vazio` tira a cena e a sombra: o `ms` dela é a espera da medida mais os passes de tela inteira. `sombra` menos `sombra-objetos` é o custo fixo do mapa: limpar, gravar e receber o lobo.
-- Etapa que esconde flora ou a tira da sombra vai dentro de `semBlocos`: os blocos de sombra continuariam a projetá-la. Exceção: `sombra-copas`, que os deixa para o resto da flora seguir junto. O contraste da criatura é cor pintada no material dela: a etapa `lobo` o mede junto.
+- Etapa que esconde flora ou a tira da sombra vai dentro de `semBlocos`: os blocos de sombra continuariam a projetá-la. Exceção: `sombra-copas` e `copas-tela`, que os deixam para o resto da flora seguir como na referência. O contraste da criatura é cor pintada no material dela: a etapa `lobo` o mede junto.
 - As `chao-sem-*` cortam o texto do shader pronto (`PARTES_DO_CHAO`; `ds17_etapas.test.ts` reprova o corte que sumiu dele), por `comOutroPrograma`: a chave de cache leva a etapa, e o que o aparelho recusa sai em `etapas_quebradas`. Fora: a copa T3 contra a do estilo e a sombra de cada objeto.
 
 ## Os dois testes
@@ -86,6 +86,8 @@ O jogo inteiro, no tempo real, roda quadro atrás de quadro por `MessageChannel`
 - **Até firmar** (`caudaFirme`): a visita acaba com os dois últimos trechos iguais no FPS e na carga fixa, e no degrau do aquecimento, ou no teto; valem só eles. Fora do degrau (`no_degrau: false`), a tela diz para não comparar aquele caso.
 - **Resultado** (`resumirEstresse`): a média das rodadas, com a faixa de 95%, o trabalho da CPU e a espera pela GPU. Entre dois testes, diferença menor que 5% não quer dizer nada.
 - **O que pesa** (`oQuePesa`): as [etapas da GPU](#etapas-da-gpu) nos piores que a rodada achou (`trocarPiores`), até `teto_s` cada; as que sobram vão em `nao_medidas`. A sombra, refeita em todo desenho do teste, vale pela fração em que o jogo a refez nas visitas (`sombra_refeita`).
+- **As copas** se medem em duas etapas: `copas-tela` (a folha some da tela, e a sombra continua) e `sombra-copas`. O resultado as soma numa linha, com a sombra já nessa fração, e diz quanto é de cada lado (`tela_ms`, `sombra_ms`). A etapa `copas`, fora do roteiro, mistura as duas com a sombra cheia.
+  - Escondida a folha, aparecem a grama e o chão de baixo, que passam a custar: `tela_ms` é o mínimo que ela pesa. A parte da sombra também está em `sombra`: as duas linhas não se somam.
 - **Cores,** só com a economia de energia ligada: verde na [meta](../../AGENTS.md) de 75 dos piores lugares, vermelho abaixo de 66, amarelo no meio. A meta de 90, do jogo comum, nenhum teste mede.
 - `aparelho` traz as cargas fixas no melhor momento, para comparar celulares. O navegador ainda mostra na tela o que couber, e a espera pela GPU ocupa a CPU: os dois custos estão dentro.
 
