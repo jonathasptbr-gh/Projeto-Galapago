@@ -233,7 +233,7 @@ export function cortarFloraNaTela(cena: THREE.Object3D, camera: THREE.Camera): v
   percorrerTipo(cena, _registro.tipo, cortarMalha);
   e.registradas = _registro.quantas;
   e.ms = performance.now() - t0;
-  cortarGramaNaTela(cena, _vista.planos);
+  cortarGramaNaTela(cena, _vista.planos, _vista.geracao);
 }
 
 /**

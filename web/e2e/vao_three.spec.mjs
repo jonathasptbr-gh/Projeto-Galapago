@@ -4,7 +4,7 @@ import { expect, test } from '@playwright/test';
 
 /**
  * O remendo do three (`web/patches/`) no WebGL de verdade: o mesmo roteiro de desenhar, trocar a geometria,
- * descartar fora de ordem e perder o contexto corre com o three do jogo e com o original (`three/src`, sem
+ * trocar atributo, conteúdo e índice, descartar fora de ordem e perder o contexto corre com o three do jogo e com o original (`three/src`, sem
  * remendo). Passo a passo, a imagem é a mesma, e nenhum VAO sobra nem some.
  */
 const TRES = fileURLToPath(new URL('../node_modules/three/', import.meta.url));
@@ -65,6 +65,28 @@ async function roteiro(modulo) {
   desenhar('as malhas saem depois');
   cena.add(lotes[1]);
   desenhar('o lote descartado volta');
+  // DS52: o que muda sem trocar a malha nem a geometria. Cada passo tem de mudar a imagem.
+  const esticar = (geometria, y) => { const p = geometria.attributes.position.clone(); for (let i = 0; i < p.count; i++) p.setY(i, p.getY(i) * y); return p; };
+  caixa.setAttribute('position', esticar(caixa, 1.8));
+  desenhar('troca um atributo');
+  const lote2 = lotes[2], pose = new THREE.Matrix4();
+  lotes[1].setMatrixAt(0, pose.makeTranslation(0, 2.5, 0));
+  lotes[1].instanceMatrix.needsUpdate = true;
+  desenhar('sobe o conteúdo');
+  lotes[1].setMatrixAt(2, pose.makeTranslation(3, -1.2, 2));
+  lotes[1].instanceMatrix.addUpdateRange(32, 16);
+  lotes[1].instanceMatrix.needsUpdate = true;
+  desenhar('sobe só um pedaço');
+  const matrizes = lote2.instanceMatrix.clone();
+  matrizes.setX(0, 2.5);
+  lote2.instanceMatrix = matrizes;
+  desenhar('troca o atributo da malha');
+  caixa.setIndex([...caixa.index.array].slice(0, 24));
+  desenhar('troca o índice');
+  const dados = new THREE.InterleavedBuffer(new Float32Array(caixa.attributes.position.count * 4), 4), juntos = new THREE.InterleavedBufferAttribute(dados, 3, 1);
+  for (let i = 0; i < juntos.count; i++) juntos.setXYZ(i, caixa.attributes.position.getX(i) * 1.5, caixa.attributes.position.getY(i), caixa.attributes.position.getZ(i));
+  caixa.setAttribute('position', juntos);
+  desenhar('troca por um intercalado');
   // O contexto se perde com tudo vivo; um lote sai enquanto ele está perdido.
   const perda = gl.getExtension('WEBGL_lose_context');
   const aviso = (tipo) => new Promise((ok) => renderer.domElement.addEventListener(tipo, () => setTimeout(ok), { once: true }));
@@ -78,6 +100,8 @@ async function roteiro(modulo) {
   perda.restoreContext();
   await voltou;
   desenhar('o contexto voltou');
+  caixa.setAttribute('position', esticar(caixa, 0.5));
+  desenhar('troca um atributo depois da volta');
   cena.remove(lotes[1], ...soltas);
   lotes[1].dispose();
   desenhar('sai o que era de antes da perda');
@@ -100,7 +124,7 @@ test('o remendo do three: imagem igual e nenhum VAO sobra nem some', async ({ pa
     return page.evaluate(roteiro, modulo);
   };
   const jogo = await correr('/tres/build/three.module.js'), original = await correr('/tres/src/Three.js');
-  expect(jogo.passos).toHaveLength(8);
+  expect(jogo.passos).toHaveLength(15);
   expect(jogo).toEqual(original);
   expect(jogo.sobra).toBe(0);
   const vaos = jogo.passos.map((p) => p.vaos);
@@ -109,6 +133,7 @@ test('o remendo do three: imagem igual e nenhum VAO sobra nem some', async ({ pa
   expect(jogo.passos.slice(0, -1).map((p) => p.erro)).toEqual(jogo.passos.slice(0, -1).map(() => 0));
   // O roteiro mexe mesmo nos VAOs e na imagem: nasce com a troca, cai com cada descarte.
   expect(vaos[1]).toBeGreaterThan(vaos[0]);
-  for (const i of [2, 3, 7]) expect(vaos[i], jogo.passos[i].nome).toBeLessThan(vaos[i - 1]);
-  expect(new Set(jogo.passos.map((p) => p.imagem)).size).toBeGreaterThanOrEqual(6);
+  for (const i of [2, 3, 14]) expect(vaos[i], jogo.passos[i].nome).toBeLessThan(vaos[i - 1]);
+  expect(new Set(jogo.passos.map((p) => p.imagem)).size).toBeGreaterThanOrEqual(13);
+  for (const i of [6, 7, 8, 9, 10, 11, 13]) expect(jogo.passos[i].imagem, jogo.passos[i].nome).not.toBe(jogo.passos[i - 1].imagem);
 });

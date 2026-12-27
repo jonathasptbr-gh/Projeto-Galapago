@@ -54,7 +54,8 @@ export const estadoRecorteGrama = {
   cortadas: 0,
   instancias: 0,
   desenhadas: 0,
-  /** Malhas que escolheram de novo e as que subiram cópias neste quadro. */
+  /** Malhas que se compararam com a vista (parada, nenhuma), as que escolheram de novo e as que subiram cópias neste quadro. */
+  comparadas: 0,
   testadas: 0,
   subidas: 0,
   ms: 0,
@@ -76,6 +77,15 @@ class RecorteGrama {
   private n = -1;
   private alto = Number.NaN;
   private largo = Number.NaN;
+  /** O que a última comparação com a vista viu: a geração dos planos, o lugar da malha, a caixa e a folga. */
+  private geracao = Number.NaN;
+  private x = 0;
+  private y = 0;
+  private z = 0;
+  private folga = 0;
+  private readonly caixa = new THREE.Box3();
+  /** O que ela disse: −2 fora, −1 inteira dentro, 0 cortada. */
+  private onde = 0;
   vivo = true;
 
   constructor(readonly malha: THREE.InstancedMesh, readonly regra: RegraDaGrama) {
@@ -142,12 +152,40 @@ class RecorteGrama {
     return true;
   }
 
-  /** Quantas instâncias vão ao desenho com a vista `planos` (mundo): −1, todas; −2, a malha está fora da vista. */
-  preparar(planos: ArrayLike<number>): number {
+  /** Nada mudou desde a última comparação com a vista? */
+  private mesmaVista(geracao: number, w: readonly number[], c: THREE.Box3, folga: number): boolean {
+    return geracao === this.geracao && w[12] === this.x && w[13] === this.y && w[14] === this.z && folga === this.folga && c.equals(this.caixa);
+  }
+
+  /**
+   * Quantas instâncias vão ao desenho com a vista `planos` (mundo): −1, todas; −2, a malha está fora da vista.
+   * `geracao` é a dos planos: com a mesma, e a malha no lugar, vale o que já se viu.
+   */
+  preparar(planos: ArrayLike<number>, geracao: number): number {
     const w = this.malha.matrixWorld.elements;
     // A grama só anda de lugar com o chunk (matriz congelada): outra matriz, sem recorte.
     if (w[0] !== 1 || w[5] !== 1 || w[10] !== 1) return -1;
-    const c = this.regra.caixa(), folga = this.regra.folga(), sobe = this.regra.sobe;
+    const c = this.regra.caixa(), folga = this.regra.folga();
+    if (this.mesmaVista(geracao, w, c, folga)) {
+      if (this.onde < 0) return this.onde;
+      this.conferirFonte();
+      // Com a fonte de antes, `_p` não faz falta: a escolha é a desta vista.
+      if (this.sel.valida) return this.encher();
+    }
+    this.geracao = geracao;
+    this.x = w[12];
+    this.y = w[13];
+    this.z = w[14];
+    this.folga = folga;
+    this.caixa.copy(c);
+    this.onde = this.comparar(planos, w, c, folga);
+    return this.onde < 0 ? this.onde : this.escolher(c);
+  }
+
+  /** Onde a malha está na vista (`onde`); deixa os planos no espaço dela, com a folga, em `_p`. */
+  private comparar(planos: ArrayLike<number>, w: readonly number[], c: THREE.Box3, folga: number): number {
+    estadoRecorteGrama.comparadas++;
+    const sobe = this.regra.sobe;
     let dentro = true;
     for (let i = 0; i < 24; i += 4) {
       const nx = planos[i], ny = planos[i + 1], nz = planos[i + 2];
@@ -161,7 +199,11 @@ class RecorteGrama {
       _p[i + 2] = nz;
       _p[i + 3] = d + folga * (Math.abs(nx) + Math.abs(ny) + Math.abs(nz)) + sobe * Math.max(0, ny);
     }
-    if (dentro) return -1;
+    return dentro ? -1 : 0;
+  }
+
+  /** A escolha para os planos em `_p`, a guardada enquanto a vista não come a margem. */
+  private escolher(c: THREE.Box3): number {
     this.conferirFonte();
     const s = this.sel;
     if (!s.valida || !this.aindaVale(c)) {
@@ -171,6 +213,11 @@ class RecorteGrama {
       estadoRecorteGrama.testadas++;
       if (s.testar(_comMargem)) this.cortada.marcar();
     }
+    return this.encher();
+  }
+
+  private encher(): number {
+    const s = this.sel;
     if (s.k === s.n) return -1;
     if (this.cortada.encher(this.malha.geometry, s.sel, s.k)) estadoRecorteGrama.subidas++;
     return s.k;
@@ -201,11 +248,12 @@ export function adiantarRecorteGrama(malha: THREE.Object3D): boolean {
 }
 
 let _planos: ArrayLike<number> = [];
+let _geracao = Number.NaN;
 function cortarMalha(r: RecorteGrama): void {
   const e = estadoRecorteGrama, m = r.malha;
   // O aquecimento do boot (`frustumCulled` falso), a flor fora da estação e o que não vai ao percurso: como está.
   if (!r.vivo || !m.visible || !m.frustumCulled || m.count === 0 || !(m.material as THREE.Material).visible) return;
-  const k = r.preparar(_planos);
+  const k = r.preparar(_planos, _geracao);
   if (k === -2) return;
   e.malhas++;
   e.instancias += m.count;
@@ -219,12 +267,13 @@ function cortarMalha(r: RecorteGrama): void {
   e.desenhadas += k;
 }
 
-/** Corta as malhas de grama de `cena` pelos planos da vista (6 × nx, ny, nz, d, em mundo, normais para dentro). */
-export function cortarGramaNaTela(cena: THREE.Object3D, planos: ArrayLike<number>): void {
+/** Corta as malhas de grama de `cena` pelos planos da vista (6 × nx, ny, nz, d, em mundo, normais para dentro). Sem `geracao` (`PlanosDaVista`), toda malha se compara de novo. */
+export function cortarGramaNaTela(cena: THREE.Object3D, planos: ArrayLike<number>, geracao = Number.NaN): void {
   const t0 = performance.now();
   const e = estadoRecorteGrama;
-  e.malhas = e.cortadas = e.instancias = e.desenhadas = e.testadas = e.subidas = 0;
+  e.malhas = e.cortadas = e.instancias = e.desenhadas = e.comparadas = e.testadas = e.subidas = 0;
   _planos = planos;
+  _geracao = geracao;
   percorrerTipo(cena, _registro.tipo, cortarMalha);
   e.ms = performance.now() - t0;
 }

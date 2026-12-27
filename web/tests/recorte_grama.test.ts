@@ -292,6 +292,43 @@ describe('recorte da grama por instância na tela (P3)', () => {
     malha.dispose();
   });
 
+  it('DS52: câmera parada, nenhuma malha se compara de novo; o que muda sem ela andar é percebido', () => {
+    const { sis, cena, mundo, camadas, soltar } = cenaDeGrama();
+    const cam = camera(124, 172, false), todas = CAMADAS.flatMap((c) => camadas[c]);
+    const foto = (): string => todas.map((m) => (m.geometry.getAttribute('instanceMatrix') ? desenhadas(m).join() : 'inteira')).join('|');
+    const quadro = (): { foto: string; comparadas: number } => { cortarFloraNaTela(cena, cam); return { foto: foto(), comparadas: estadoRecorteGrama.comparadas }; };
+    const antes = quadro();
+    expect(antes.comparadas).toBeGreaterThan(10);
+    expect(antes.foto).toMatch(/\d,\d/);
+    expect(quadro()).toEqual({ foto: antes.foto, comparadas: 0 });
+    const u = sis.uniforms, alto = u.uGramaAltura.value as number, m = todas.find((x) => x.geometry.getAttribute('instanceMatrix') && x.count > 2)!;
+    restaurarTrocas();
+    // O chunk anda e a câmera não; a altura do estilo muda a caixa; uma instância vai para longe.
+    const mudancas: [string, () => void, () => void][] = [
+      ['chunk', () => { mundo.position.x = 3; cena.updateMatrixWorld(true); }, () => { mundo.position.x = 0; cena.updateMatrixWorld(true); }],
+      ['altura', () => { u.uGramaAltura.value = alto * 3; }, () => { u.uGramaAltura.value = alto; }],
+    ];
+    for (const [nome, faz, desfaz] of mudancas) {
+      faz();
+      expect(quadro().comparadas, nome).toBeGreaterThan(10);
+      expect(quadro().comparadas, nome).toBe(0);
+      restaurarTrocas();
+      desfaz();
+      expect(quadro().comparadas, nome).toBeGreaterThan(10);
+      expect(quadro().comparadas, nome).toBe(0);
+      restaurarTrocas();
+    }
+    cortarFloraNaTela(cena, cam);
+    const fica = desenhadas(m)[0], n = m.count;
+    restaurarTrocas();
+    m.instanceMatrix.array[fica * 16 + 12] += 1e4;
+    m.instanceMatrix.needsUpdate = true;
+    expect(quadro().comparadas).toBe(1);
+    expect(m.count).toBe(n - 1);
+    expect(desenhadas(m)).not.toContain(fica);
+    soltar();
+  });
+
   it('trocar o buffer da malha (as variantes do estudo) refaz a escolha; o descarte tira a malha do registro', () => {
     const { cena, camadas, soltar } = cenaDeGrama();
     const cam = camera(124, 172, false);
