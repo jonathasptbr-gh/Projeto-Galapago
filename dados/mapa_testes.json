@@ -141,7 +141,7 @@
       "lugar": "outono",
       "rotulo": "SOMBRA: BOSQUE DE OUTONO, SOL BAIXO",
       "cena": { "clima": "limpo", "mes": 2, "dia": 20, "hora": 15.6 },
-      "por_que": "o lugar de mais chamadas, com o sol baixo: a sombra das árvores se refaz em todo quadro",
+      "por_que": "o lugar de mais chamadas, com o sol baixo, quando a sombra das árvores mais custa",
       "esperado": { "chamadas": 230, "triangulos": 370000 }
     },
     {
@@ -173,7 +173,7 @@
       "lugar": "mata",
       "rotulo": "TUDO JUNTO: MATA, SOL BAIXO, VENTO E FOGO",
       "cena": { "clima": "ventania", "mes": 1, "hora": 17.3, "fogo": true },
-      "por_que": "a cena que mais pinta a tela, com a sombra refeita em todo quadro, a ventania e o fogo: o pior que o jogo empilha num lugar só",
+      "por_que": "a cena que mais pinta a tela, com a sombra comprida, a ventania e o fogo: o pior que o jogo empilha num lugar só",
       "esperado": { "chamadas": 155, "triangulos": 265000 }
     },
     {

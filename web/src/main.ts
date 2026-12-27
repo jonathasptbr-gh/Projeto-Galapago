@@ -94,7 +94,7 @@ import { v2, type Vec2 } from './sim/vec';
 import { ADIANTO_CAMINHO, CameraAuto, FRENTE_MAX, FRENTE_TRECHO, FrenteDaCorrida, PitchSemOclusaoMemo, SEM_OCLUSAO_MONTANHA, type CaminhoAFrente, type OpcoesSemOclusao } from './sim/camera3d';
 import { Clima, opcoesDeForcar, type EstadoClima, type OpcaoForcar } from './sim/clima';
 import { nevoaDoPantano } from './sim/pantano';
-import { NOITES_DE_LUA, Tempo, formatarHora, rotuloData, segundosDoJogoNovo, velocidadeValida } from './sim/tempo';
+import { HORAS_ANTES_DO_OCASO, NOITES_DE_LUA, Tempo, formatarHora, rotuloData, segundosDoJogoNovo, velocidadeValida } from './sim/tempo';
 import { Vento } from './sim/vento';
 import { Passagem } from './sim/passagem';
 import { BRISAS_MAX, RAJADAS_MAX } from './sim/vento_porte';
@@ -1902,6 +1902,20 @@ function ligarBotoesCenario(): void {
     const l = localDe(corpo.pos);
     return cenarioVivo.chamar(l.x, l.y, mundoCena, noite);
   };
+  document.getElementById('testePorDoSol')?.addEventListener('click', () => {
+    if (!tempo) return;
+    // Acelerado, o sol não mostra a sombra do jogo (mapa refeito todo quadro); com nuvem, não há sombra.
+    const e = tempo.estado(), limpo = opcoesClima.findIndex((o) => o.id === 'limpo');
+    if (clima && limpo >= 0) {
+      climaForcado = limpo + 1;
+      clima.forcar(opcoesClima[limpo].estado, opcoesClima[limpo].frioC);
+      hud.setClimaForcado(opcoesClima[limpo].rotulo);
+    }
+    mudarVelocidade(1);
+    hud.setVelocidade(1);
+    tempo.pularPara({ estacao: e.estacao, diaDaEstacao: e.diaDaEstacao, hora: e.porDoSol - HORAS_ANTES_DO_OCASO });
+    atualizarHudTempo();
+  });
   const noite = document.getElementById('testeNoiteVagalumes');
   noite?.addEventListener('click', () => {
     if (!tempo) return;
@@ -3755,7 +3769,7 @@ function outraFaixa(f: FaixaSombra): FaixaSombra {
 /**
  * B (2026-12-16): o mapa da outra faixa nasce no boot, atrás da tela de
  * carregamento, e fica guardado (`caixa_sombra`): a troca de faixa na pinça
- * só aponta para ele e redesenha, sem alocar ~107 MB no meio do zoom. Sem
+ * só aponta para ele e redesenha, sem alocar ~143 MB (o par) no meio do zoom. Sem
  * efeito se ele já está guardado.
  */
 function alocarOutraFaixa(): void {
