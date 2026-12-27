@@ -862,7 +862,7 @@ export function cartoesDaBeira(plantas: readonly PlantaBeira[]): CartaoBeira[] {
       const b = out[primeiro + 1 + Math.floor(hash2(qx, qz, S_MOLHO + 17) * (n - 1))];
       out.push({ ...b, giro: b.giro + 1.9, largura: b.largura * ARBUSTO_COPA, altura: 1, tampa: m.altura * 0.5 });
       // FL1c: a moita da mata leva o tom + `TOM_MOITA_MATA` (o shader tira; a
-      // etapa do TESTE DE GPU a acha por ele). O desenho é o mesmo.
+      // etapa da GPU a acha por ele). O desenho é o mesmo.
       if (p.mata) for (let q = primeiro; q < out.length; q++) out[q].tom += TOM_MOITA_MATA;
       continue;
     }

@@ -2,11 +2,11 @@ import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 import { semDesenho } from './sem_desenho.mjs';
 
-// MAPA DE TESTES: o roteiro curto (2 estações, a corrida, 2 etapas do TESTE DE GPU, a
-// primeira estação de novo, poucos quadros) roda no mundo de ensaio, volta ao jogo do jogador
+const cfg = JSON.parse(readFileSync(new URL('../../dados/mapa_testes.json', import.meta.url), 'utf8'));
+// TESTE GERAL: o roteiro curto (2 estações e a corrida, poucos quadros) roda no mundo de ensaio, volta ao jogo do jogador
 // com o save intacto, mostra o resultado e dá o mesmo roteiro duas vezes. O SwiftShader não diz nada de
 // tempo: a prova confere o JSON, a volta e a repetição, não números.
-test('MAPA DE TESTES: roteiro curto, volta ao save intacto e repetível', async ({ page }) => {
+test('TESTE GERAL: roteiro curto, volta ao save intacto e repetível', async ({ page }) => {
   test.setTimeout(900_000);
   const errors = [];
   page.on('pageerror', (error) => errors.push(`pageerror: ${error.stack ?? error.message}`));
@@ -54,12 +54,11 @@ test('MAPA DE TESTES: roteiro curto, volta ao save intacto e repetível', async 
     g.corpo.autonomia = 'parado';
   });
   // O botão mora em MEDIÇÃO E TESTES, com a frase do que faz.
-  await expect(page.locator('#grupoMedicao #mapaTestes')).toHaveText('MAPA DE TESTES (≈10 MIN)');
-  await expect(page.locator('#grupoMedicao #mapaTestesRapido')).toHaveText('MAPA DE TESTES RÁPIDO (≈2,5 MIN)');
+  await expect(page.locator('#grupoMedicao #testeGeral')).toHaveText('TESTE GERAL (≈4 MIN)');
   const antes = await lugar();
 
   const rodar = async () => {
-    await page.evaluate(() => window.__GALAPAGO__.irAoMapaTestes('curto'));
+    await page.evaluate(() => window.__GALAPAGO__.irAoMapaTestes('geralCurto'));
     await page.waitForURL(/ensaio=1/, { timeout: 120_000 });
     await esperarJogo();
     await page.waitForFunction(() => window.__GALAPAGO__?.ensaio === true, null, { timeout: 120_000 });
@@ -83,7 +82,7 @@ test('MAPA DE TESTES: roteiro curto, volta ao save intacto e repetível', async 
 
   const m = a.volta.r.mapa_testes;
   expect(m.estado).toBe('fim');
-  expect(m.roteiro).toBe('curto');
+  expect(m.roteiro).toBe('geralCurto');
   expect(m).toHaveProperty('sha');
   expect(typeof m.versao).toBe('string');
   expect(m.qualidade).toBeTruthy();
@@ -100,18 +99,12 @@ test('MAPA DE TESTES: roteiro curto, volta ao save intacto e repetível', async 
   // As escolhas visuais do jogador ficam no padrão no ensaio e vão listadas.
   expect(m.configuracao.escolhas_ignoradas).toMatchObject({ 'galapago-caminho-so-destino': '1', 'galapago-fps-na-tela': '1' });
   expect(m.configuracao.hud).toEqual({ caminho_so_destino: false, fps_na_tela: false });
-  expect(m.medidas.map((x) => [x.estacao, x.repete])).toEqual([['mata', false], ['campo', false], ['mata', true]]);
+  expect(m.medidas.map((x) => x.estacao)).toEqual(['mata', 'campo']);
   for (const x of m.medidas) {
     expect(x.quadro.quadros).toBeGreaterThan(0);
-    // O potencial é o do lado que demora mais, com a GPU amostrada.
-    expect(x.potencial.gpu_ms).toBeGreaterThan(0);
-    expect(x.latencia_gpu_ms).toBeGreaterThan(0);
-    // A carga fixa foi medida junto (sem desenho o tempo dela não diz nada; a conta se prova em carga_gpu.test).
-    for (const k of ['carga_ms', 'relogio', 'relogio_cheio', 'corrigido', 'gpu_em_cargas']) expect(x).toHaveProperty(k);
     // O relógio antes e depois do jogo normal, e os quadros que ele perdeu, com as fases de cada um.
     expect(x.carga_jogo_ms).toHaveLength(2);
     expect(x.carga_cpu_jogo_ms.every((c) => c > 0)).toBe(true);
-    expect(x.relogio_jogo).toHaveLength(2);
     expect(x.perdidos.perdidos).toBeLessThanOrEqual(x.quadro.quadros);
     for (const q of x.perdidos.quadros) {
       expect(q.t_ms).toBeGreaterThan(0);
@@ -122,21 +115,20 @@ test('MAPA DE TESTES: roteiro curto, volta ao save intacto e repetível', async 
     // A fração contada (a conta se prova em potencial.test).
     expect(x.sombra_refeita).toBeGreaterThanOrEqual(0);
     expect(x.sombra_refeita).toBeLessThanOrEqual(1);
-    expect(x.potencial.medido_fps).toBeCloseTo(1000 / Math.max(x.potencial.cpu_ms, x.potencial.gpu_ms), -1);
-    // E nunca abaixo do que a tela mostrou.
-    expect(x.potencial.fps).toBeGreaterThanOrEqual(1000 / x.quadro.media_ms - 0.5);
     for (const k of ['media_ms', 'p50_ms', 'p95_ms', 'p99_ms', 'pior_ms']) expect(x.quadro).toHaveProperty(k);
     expect(x.cena.clima).toBe('limpo');
-    // A CPU do desenho: as etapas somam a fase `render` dos mesmos quadros, e o quadro parado volta igual.
+    // A CPU do desenho: as etapas somam a fase `render` dos mesmos quadros.
     const cpu = x.cpu_desenho;
-    expect(cpu).toMatchObject({ voltou_igual: true, erro: null, no_ritmo: { desenhos: 2 }, seguidos: { desenhos: 2 }, vazio_no_ritmo: { desenhos: 2 }, vazio_seguidos: { desenhos: 2 }, chamadas_gl: { quadros: 2 } });
-    expect(cpu.jogo.desenhos).toBe(x.quadro.quadros);
-    expect(Math.abs(cpu.jogo.render_ms - cpu.jogo.media_ms)).toBeLessThan(0.3 + 0.03 * cpu.jogo.render_ms);
+    expect(cpu.desenhos).toBe(x.quadro.quadros);
+    expect(Math.abs(cpu.render_ms - cpu.media_ms)).toBeLessThan(0.3 + 0.03 * cpu.render_ms);
     // No lugar certo e com o custo que se espera dela.
     expect(x.aviso).toBeNull();
   }
   expect(m.do_pior_ao_melhor.map((x) => x.estacao).sort()).toEqual(['campo', 'mata']);
-  expect(m.calor).toHaveProperty('queda_pct');
+  // Só o jogo no ritmo normal: nada de GPU dissecada nem de jogo sem limite.
+  for (const k of ['gpu', 'visitas', 'resumo']) expect(m).not.toHaveProperty(k);
+  expect(m.travadas.total).toBe(m.medidas.reduce((s, x) => s + x.perdidos.travadas, m.corrida.travadas));
+  for (const t of m.travadas.quais) expect(t).toMatchObject({ ms: expect.any(Number), culpado: expect.any(String) });
   expect(m.corrida.quadro.quadros).toBeGreaterThan(0);
   expect(m.corrida).toHaveProperty('trabalhos');
   // Cada engasgo sai um a um, com o que se sabe dele, e a vigia do GL sai com a corrida.
@@ -155,24 +147,18 @@ test('MAPA DE TESTES: roteiro curto, volta ao save intacto e repetível', async 
   // A da GPU é um relance só: vem `null` quando o ruído engole a amostra.
   expect(m.corrida.carga_jogo_ms).toHaveLength(2);
   expect(m.corrida.carga_cpu_jogo_ms.every((c) => c > 0)).toBe(true);
-  expect(m.gpu.map((x) => [x.estacao, x.estado])).toEqual([['mata', 'fim']]);
-  expect(m.gpu[0].aviso).toBeNull();
-  // A carga fixa nas duas pontas do TESTE DE GPU.
-  expect(Object.keys(m.gpu[0].carga_ms)).toEqual(['inicio', 'fim']);
-  expect(m.gpu[0].relogio).toHaveLength(2);
-  expect(m.gpu[0].resultado.etapas.map((e) => e.id).sort()).toEqual(['ceu', 'lobo']);
   // O registro do ensaio vai junto: um botão só copia tudo.
   expect(m.registro.janela.semente).toBe(20261130);
-  // A tela abre sozinha na volta, por cima do jogo; o resultado também vai no COPIAR REGISTRO.
+  // A tela abre sozinha na volta, por cima do jogo; o resultado também vai no registro.
   expect(await page.evaluate(() => JSON.parse(window.__GALAPAGO__.registro()).mapa_testes.estado)).toBe('fim');
-  await expect(page.locator('#mapaTestesTela')).toContainText('DO PIOR AO MELHOR');
+  for (const parte of ['SEGUROU OS 30?', 'OS LUGARES, DO PIOR AO MELHOR', 'AS TRAVADAS', 'A CORRIDA PELA MONTANHA']) await expect(page.locator('#mapaTestesTela')).toContainText(parte);
   await expect(page.locator('#mapaTestesTela #mapaTestesCopiar')).toHaveText('COPIAR RESULTADO');
   // BAIXAR RESULTADO entrega em arquivo o mesmo texto do copiar.
   const baixarIgualAoCopiar = async () => {
     await page.evaluate(() => { navigator.clipboard.writeText = async (t) => { window.__copiado = t; }; });
     await page.locator('#mapaTestesCopiar').click();
     const [arquivo] = await Promise.all([page.waitForEvent('download'), page.locator('#mapaTestesBaixar').click()]);
-    expect(arquivo.suggestedFilename()).toMatch(/^galapago-mapa-testes-.+-\d{4}-\d\d-\d\d-\d\dh\d\dm\d\d\.json$/);
+    expect(arquivo.suggestedFilename()).toMatch(/^galapago-teste-geral-.+-\d{4}-\d\d-\d\d-\d\dh\d\dm\d\d\.json$/);
     expect(arquivo.suggestedFilename()).toContain(m.versao);
     expect(readFileSync(await arquivo.path(), 'utf8')).toBe(await page.evaluate(() => window.__copiado));
     expect(JSON.parse(await page.evaluate(() => window.__copiado)).mapa_testes.medidas).toEqual(m.medidas);
@@ -195,8 +181,18 @@ test('MAPA DE TESTES: roteiro curto, volta ao save intacto e repetível', async 
     expect(b.volta.ls).toEqual(b.ensaio.ls);
     expect(Math.hypot(b.depois.x - antes.x, b.depois.z - antes.z)).toBeLessThan(0.5);
   });
-  await test.step('cancelar no meio do TESTE DE GPU, com a aba sem lugar para o registro: volta ao jogo com o que mediu', async () => {
-    await page.evaluate(() => { document.getElementById('mapaTestesTela')?.remove(); window.__GALAPAGO__.irAoMapaTestes('curto'); });
+  await test.step('o botão pergunta pela economia de energia; cancelar na chegada ao segundo lugar, com a aba sem lugar para o registro, guarda o primeiro', async () => {
+    const tocar = (id) => page.evaluate((i) => document.getElementById(i).click(), id);
+    await page.evaluate(() => document.getElementById('mapaTestesTela')?.remove());
+    // Desistir da pergunta deixa o jogo como estava.
+    await tocar('testeLimites');
+    await expect(page.locator('#testeEconomia')).toContainText('TESTE DE LIMITES');
+    await tocar('economiaCancelar');
+    await expect(page.locator('#testeEconomia')).toHaveCount(0);
+    expect(page.url()).not.toContain('ensaio=1');
+    await tocar('testeGeral');
+    await expect(page.locator('#testeEconomia')).toContainText('A economia de energia do celular está ligada?');
+    await tocar('economiaLigada');
     await page.waitForURL(/ensaio=1/, { timeout: 120_000 });
     await esperarJogo();
     await page.evaluate(() => {
@@ -206,25 +202,6 @@ test('MAPA DE TESTES: roteiro curto, volta ao save intacto e repetível', async 
         por.call(this, k, v);
       };
       const olhar = () => {
-        if (window.__GALAPAGO__.mapaTestes().ctx.testeGpu.teste.progresso.feito > 1) document.getElementById('mapaTestesCancelar').click();
-        else requestAnimationFrame(olhar);
-      };
-      olhar();
-    });
-    await page.waitForURL((u) => !u.searchParams.has('ensaio'), { timeout: 800_000 });
-    await esperarJogo();
-    const c = (await page.evaluate(() => window.__GALAPAGO__.mapaTestesResultado())).mapa_testes;
-    expect([c.estado, c.motivo, c.registro]).toEqual(['interrompido', 'cancelado', null]);
-    expect(c.gpu.map((x) => [x.estacao, x.estado])).toEqual([['mata', 'interrompido']]);
-    expect(c.medidas.length).toBeGreaterThan(0);
-    await expect(page.locator('#mapaTestesTela')).toContainText('interrompido (cancelado)');
-  });
-  await test.step('cancelar na chegada ao segundo lugar: só a medida do primeiro', async () => {
-    await page.evaluate(() => { document.getElementById('mapaTestesTela')?.remove(); window.__GALAPAGO__.irAoMapaTestes('curto'); });
-    await page.waitForURL(/ensaio=1/, { timeout: 120_000 });
-    await esperarJogo();
-    await page.evaluate(() => {
-      const olhar = () => {
         if (window.__GALAPAGO__.mapaTestes().passoAtual === 1) document.getElementById('mapaTestesCancelar').click();
         else requestAnimationFrame(olhar);
       };
@@ -233,7 +210,10 @@ test('MAPA DE TESTES: roteiro curto, volta ao save intacto e repetível', async 
     await page.waitForURL((u) => !u.searchParams.has('ensaio'), { timeout: 800_000 });
     await esperarJogo();
     const c = (await page.evaluate(() => window.__GALAPAGO__.mapaTestesResultado())).mapa_testes;
-    expect(c.medidas.map((x) => x.estacao)).toEqual(['mata']);
+    expect([c.estado, c.motivo, c.roteiro, c.registro, c.energia.economia]).toEqual(['interrompido', 'cancelado', 'geral', null, 'ligada']);
+    expect(c.medidas.map((x) => x.estacao)).toEqual([cfg.versoes.geral.estacoes[0]]);
+    await expect(page.locator('#mapaTestesTela')).toContainText('interrompido (cancelado)');
+    await expect(page.locator('#mapaTestesTela')).toContainText('economia de energia: ligada');
   });
   expect(errors.filter((e) => !e.includes('não coube na aba'))).toEqual([]);
 });

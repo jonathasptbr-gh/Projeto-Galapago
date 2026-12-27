@@ -2,7 +2,7 @@
  * AC20 — as variantes que o censo de visibilidade mede (docs/guias/medicao.md):
  * cada uma troca só a ordem, o subconjunto de instâncias, o `renderOrder` ou o
  * `castShadow` — nenhum programa novo — e devolve o desfazer. `foraDaSombra`
- * serve ao TESTE DE GPU; as outras, ao censo no navegador (`__GALAPAGO__.visibilidade.variante`). **Nenhuma fica ligada no jogo.**
+ * serve às etapas da GPU; as outras, ao censo no navegador (`__GALAPAGO__.visibilidade.variante`). **Nenhuma fica ligada no jogo.**
  *
  * Valem para o quadro parado: a ordem e o recorte saem da câmera de agora.
  */

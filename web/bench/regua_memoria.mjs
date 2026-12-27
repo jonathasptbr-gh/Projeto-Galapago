@@ -18,7 +18,7 @@ import { parseArgs } from 'node:util';
 import { abrirChromium, abrirPreview } from '../../tools/navegador.mjs';
 import { semDesenho } from '../e2e/sem_desenho.mjs';
 
-/** Semente e rumo, em células por segundo de jogo a 60 quadros; `ensaio`: a corrida do MAPA DE TESTES, em que ela anda pela rota, com as próprias pernas. */
+/** Semente e rumo, em células por segundo de jogo a 60 quadros; `ensaio`: a corrida do TESTE GERAL, em que ela anda pela rota, com as próprias pernas. */
 const CASOS = {
   leste42: { semente: 42, v: [8, 0] },
   sul7: { semente: 7, v: [0, 8] },
@@ -95,13 +95,13 @@ const correr = (pagina, n, vazar = false) => pagina.evaluate(({ v, n, vazar }) =
       g.corpo.cancelarRota();
       g.corpo.pos.x += v[0] * PX / 60;
       g.corpo.pos.y += v[1] * PX / 60;
-    } else if (!g.mapaTestes().correndo) { falha(new Error('a corrida do MAPA acabou antes da conta: menos --quadros')); return; }
+    } else if (!g.mapaTestes().correndo) { falha(new Error('a corrida do TESTE GERAL acabou antes da conta: menos --quadros')); return; }
     if (--n > 0) requestAnimationFrame(passo); else ok(trocas);
   };
   requestAnimationFrame(passo);
 }), { v: caso.v, n, vazar });
 
-/** Só a corrida do MAPA DE TESTES: os outros passos saem, o fim não volta ao save, e a vigia do GL, que é do teste e também aloca, sai. */
+/** Só a corrida do TESTE GERAL: os outros passos saem, o fim não volta ao save, e a vigia do GL, que é do teste e também aloca, sai. */
 async function comecarEnsaio(pagina) {
   await pagina.evaluate(() => {
     const m = window.__GALAPAGO__.mapaTestes();

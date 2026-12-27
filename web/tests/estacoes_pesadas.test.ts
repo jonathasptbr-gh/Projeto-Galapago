@@ -40,7 +40,7 @@ const perto = (forma: 'ravina'): boolean => {
  * Reprovou? O mundo mudou e a estação já não é das piores: `bench/piores_lugares.mjs`
  * (varrer, ordenar, medir) acha a que entra no lugar dela em `dados/mapa_testes.json`.
  */
-describe('as estações do MAPA DE TESTES continuam sendo os piores lugares', () => {
+describe('as estações do ensaio continuam sendo os piores lugares', () => {
   const comMundo = <T>(f: () => T): T => {
     const desfazer = ligarOpcoesDoMundo(cfg.opcoes);
     try { return f(); } finally { desfazer(); }

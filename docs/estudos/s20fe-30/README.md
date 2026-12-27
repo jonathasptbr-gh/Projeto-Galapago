@@ -7,8 +7,8 @@ Segundo aparelho do jogo: Galaxy S20 FE (Adreno 650), modo Natural, 720 × 1444,
 
 **Como ler a prova:**
 
-- *Aparelho:* medido no S20 FE, numa rodada do MAPA DE TESTES. O outono, o único lugar repetido, variou 12 ms em rajada.
-- *Contado:* contado no contêiner, no quadro de verdade dos 13 lugares do MAPA. Contagem vale; tempo do contêiner não aparece aqui.
+- *Aparelho:* medido no S20 FE, num teste que não existe mais (as etapas da GPU logo depois do jogo normal, em 7 lugares). O outono, o único lugar repetido, variou 12 ms em rajada.
+- *Contado:* contado no contêiner, no quadro de verdade dos 13 lugares do [TESTE GERAL](../../guias/medicao.md#teste-geral). Contagem vale; tempo do contêiner não aparece aqui.
 - *Conta:* milissegundos calculados, juntando o contado com o medido ([como](#a-conta)). É estimativa.
 - *Suposição:* sem prova ainda.
 
@@ -18,7 +18,7 @@ Segundo aparelho do jogo: Galaxy S20 FE (Adreno 650), modo Natural, 720 × 1444,
 2. Nos lugares com água, o peso é o programa da água e, depois, o do chão: cada pixel deles faz uma conta enorme. *Contado, e bate com o aparelho.*
 3. Na mata, é o recorte das folhas das copas, feito em média 10 vezes por pixel. *Contado.*
 4. Com a mesma imagem, não dá para prometer 30 firmes nos lugares com água: os cortes mais prováveis são pequenos ali, e o grande ninguém provou. *Conta.*
-5. Um teste curto no aparelho diz se o corte grande rende; ele vem antes de qualquer obra na água.
+5. No aparelho, o corte grande rendeu de 8 a 10 ms na água cheia, e quase nada sobra dele com a [água em menos pixels](#4-o-que-o-aparelho-respondeu).
 
 ## O que pesa
 
@@ -70,7 +70,7 @@ Ganho em ms, do quadro na tela ao quadro em rajada, pela *conta*. "Mesma imagem"
 - O que está desligado (chuva, rastro, pedra longe) **já não roda** hoje. Só há ganho se o tamanho do programa for a causa.
 - O teto supõe a água com o preço dos programas pequenos. Provavelmente não se alcança: enxuta, a do rio ainda tem 31 KB e a poça, 19, mais que os 16 da memória.
 - **A imagem é a mesma:** com os contatos (anéis e pedras) zerados nas duas versões, nenhum pixel mudou no lago, nos vagalumes, no alto e na margem. O trabalho contado também não mudou (no lago, 0,7 %). *Contado.*
-- **No jogo rende menos:** onde há pedra ou anel vivo, a versão enxuta guarda essa parte e fica maior. O teste mede o teto.
+- **No jogo rende menos:** onde há pedra ou anel vivo, a versão enxuta guarda essa parte e fica maior.
 - **No chão sobra pouco:** quase todo o que se vê nos lugares com água é beira, e tirá-la muda a imagem. Só dá para tirar a montanha longe dela (idêntico nos vagalumes e no lago): de 30 para 22 KB, com teto de 9 e 4 ms a mais.
 
 ## 2. O que mudaria a imagem, só no aparelho fraco
@@ -113,66 +113,13 @@ Nada daqui se faz sem foto e sem o sim do operador. Ganho em rajada.
 - **Os cortes:** 1, 2, 4 e 5 servem, mas rendem perto de 1/9, porque ali a cena tem 1/9 dos pixels. O 3 e o 6 não: os [cortes do Artístico](../../conceito/estilo.md#cortes-do-modo-artístico) tiram os pré-passes.
 - **Falta processador:** ele gasta 12 a 17 ms por quadro no Natural (*aparelho*), e 60 quadros pedem 16,7. Sobram 5 no melhor lugar e falta ~0,5 no pior; no outono, com 21 a 30, faltam de 4 a 13. O Artístico não foi medido neste aparelho.
 
-## 4. O teste no aparelho: a receita
+## 4. O que o aparelho respondeu
 
-Uma rodada só: ⚙ › MEDIÇÃO E TESTES › **TESTE DA ÁGUA, DO CHÃO E DAS COPAS** ([medição](../../guias/medicao.md#mapa-de-testes)). Espera o resultado do aparelho. Ele responde três perguntas: quanto rendem, no máximo, o corte 2 na água e o corte 1 nas copas, e quanto poupa cada valor da opção [ÁGUA](../../guias/agua.md#em-menos-pixels)?
+O quanto rendem, no máximo, o corte 2 na água e o corte 1 nas copas. As medidas, contra o quadro inteiro:
 
-### As etapas
-
-| etapa | o que faz | imagem |
-|---|---|---|
-| `agua-contato` | zera os pontos de contato: `uAguaObstN` e `uAguaEpicentrosN`; o programa é o inteiro | perde anéis e contato |
-| `agua-enxuta` | o mesmo, com o programa enxuto | igual à de cima |
-| `agua-lastro` | a enxuta com 60 blocos que nunca rodam, até o tamanho da inteira | igual à de cima |
-| `agua-1-3`, `agua-1-4` | a água em menos pixels; as outras etapas partem da água cheia | muda pouco |
-| `agua-troca` | a água cheia, mais a ida e volta a um alvo vazio: o preço da troca | igual à de hoje |
-| `copa-sem-furo` | o recorte das copas sem a conta do furo | muda só dentro do furo |
-| `agua`, `chao`, `copas`, `chao-sem-pedra` | o custo de cada um, para conferir a conta | muda, menos a última |
-
-- **Onde está a água:** as malhas `lago_rio` (rio e lago) e `pocas_relevo` (poça e cheia), material `agua_contorno`, em [`agua_relevo_view.ts`](../../../web/src/agua_relevo_view.ts).
-- **Como se enxuga** ([`agua_enxuta.ts`](../../../web/src/agua_enxuta.ts)): troca por constante o uniform que está zerado (chuva, anéis, sol, lua, câmera aberta) e as chaves do perfil, e larga o laço das pedras. A conta é a mesma com o mesmo número; por isso a imagem não muda.
-- **O lastro** fica com os registradores e as ondas da enxuta e cresce no tamanho. Também faz 60 comparações a mais por pixel, e o driver da Qualcomm pode rodar o que devia pular.
-- **As copas:** no material das gêmeas (`prepasse:flora:Folhas_*`), sai o trecho de `vec3 oclusaoEixo =` até o `discard` do sumiço. O programa cai de 328 para 59 instruções.
-- **O chão:** é a malha `terreno_gerado`. `chao-sem-beira` não serve de versão enxuta: muda a imagem em todo lugar com água.
-
-| água do rio, no compilador aberto | instruções | tamanho | registradores | ondas |
-|---|---|---|---|---|
-| inteira | 8.135 | 54 KB | 21 | 6 |
-| enxuta (lago) | 4.194 | 31 KB | 16 | 8 |
-| lastro (lago) | 8.456 | 59 KB | 16 | 8 |
-
-### Como ler
-
-Cada `dif_ms` é quanto a etapa poupa. O que vale é a diferença entre elas:
-
-| resultado | o que quer dizer | corte 2 |
-|---|---|---|
-| enxuta poupa bem mais que contato, e lastro ≈ contato | combina com o tamanho como causa | vale tentar |
-| enxuta poupa bem mais que contato, e lastro ≈ enxuta | passar de 31 para 59 KB não pesa; o ganho vem dos registradores, das ondas ou dos laços | vale tentar |
-| enxuta poupa bem mais, e lastro fica no meio | os dois juntos | vale tentar |
-| enxuta ≈ contato | enxugar até 31 KB não rende | morre |
-| lastro poupa menos que contato | o lastro custa por si; só vale a comparação da enxuta | pela enxuta |
-
-- **A suposição do tamanho:** lastro ≈ enxuta derruba que o tamanho pese acima de 31 KB. Não diz nada sobre um programa que coubesse nos 16 da memória, e nenhuma versão testada com a mesma imagem chega lá.
-- **Se o corte 2 morrer,** o caminho mais provável para a água ficar barata é fazer menos conta, e isso muda a imagem.
-- **`agua` confere a conta:** ela prevê ~31 ms de água no lago e ~37 nos vagalumes, **mais** o espelho e a cópia do fundo, que somem junto (o espelho custou 5,5 a 7,4). Se vier menos da metade, a conta está errada, e o estudo se refaz antes de qualquer corte.
-
-### Onde, quanto e a diferença mínima
-
-| lugar | etapas |
-|---|---|
-| lago | `agua`, `agua-contato`, `agua-enxuta`, `agua-lastro` |
-| vagalumes | as quatro do lago, `chao` e `chao-sem-pedra` |
-| mata | `copas`, `copa-sem-furo` |
-
-- **Blocos:** `blocos` 32 em cada lugar, o dobro do padrão, e `teto_s` de ~70 no lago, ~110 nos vagalumes e ~25 na mata. Sem o teto maior, as últimas etapas ficam em `nao_medidas`.
-- **O ruído:** na rodada medida, com o padrão, a faixa teve 1,6 ms no lago e 7 nos vagalumes: o lago decide, e os vagalumes confirmam.
-- **Conta como resposta** na água: 5 ms ou mais entre duas etapas no lago, com as faixas sem se cruzar. Menos de 3 é "igual". Entre 3 e 5, repetir. Abaixo de 5 o corte 2 não paga o risco.
-- **Nas copas:** a conta prevê até 14 ms em rajada na `copa-sem-furo`; com 5 ou mais, o corte 1 vale, e rende uns dois terços do que ela mostrar.
-- **Tempo:** 12 etapas e três viagens, uns 5 minutos, dos quais ~2 min e 40 s são desenho (*conta*). **Aparelho** frio e sem carregar; anotar a `carga_plena_ms` do começo e do fim.
-- **Fica para outra rodada:** o perfil `media` em 720p, com foto (lista 2).
-
-### O resultado
+- **Contato:** a água sem os pontos de contato (anéis e pedras).
+- **Enxuta:** a mesma em programa enxuto, só com o que está ligado ali, sem mudar a imagem. **Lastro:** a enxuta inchada até o tamanho da inteira.
+- **Copa sem furo:** o recorte das copas sem a conta do furo.
 
 *Aparelho*, frio, fora do carregador e com a GPU no relógio cheio. Em ms de rajada; entre parênteses, a faixa.
 
@@ -188,7 +135,7 @@ Cada `dif_ms` é quanto a etapa poupa. O que vale é a diferença entre elas:
 - **Corte 2 (água enxuta): rende,** e o lastro não deixou clara a causa. No S24 ficou sem resposta: 1,6 ms no lago, com a faixa passando pelo zero.
 - **Mas a água menor (DS47) vem antes e come o ganho dele:** em 1/3 roda um nono dos pixels, e sobraria ~1 ms; em 1/4, um dezesseis avos, e sobraria ~0,5. *Conta.*
 
-**Recomendação:** publicar a água menor, medir de novo e só então decidir o corte 2. O 3 segue possível, com ganho pequeno e só pela *conta*, que errou nas copas.
+**Recomendação:** com a água em 1/3 já no jogo, o corte 2 não paga o risco. O 3 segue possível, com ganho pequeno e só pela *conta*, que errou nas copas.
 
 ## A conta
 

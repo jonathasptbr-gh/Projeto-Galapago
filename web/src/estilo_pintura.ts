@@ -345,7 +345,7 @@ export class GanchoPintura implements GanchoEstiloImagem {
   private readonly cena = new THREE.Scene();
   private readonly camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   private alvoPintura: THREE.WebGLRenderTarget | null = null;
-  /** `false` só na etapa `pintura` do TESTE DE GPU. */
+  /** `false` só na etapa `pintura` da GPU. */
   passeLigado = true;
 
   constructor(private readonly p: Pipeline, foco: THREE.Vector3, param: ParamPintura) {
@@ -422,7 +422,7 @@ export class GanchoPintura implements GanchoEstiloImagem {
 }
 
 /**
- * TESTE DE GPU: com a pintura ligada, a etapa `pintura` tira só o passe dela
+ * Etapas da GPU: com a pintura ligada, a etapa `pintura` tira só o passe dela
  * (o final continua lendo o último alvo pintado; o jogo está parado). Sem a
  * pintura, nenhuma etapa a mais.
  */

@@ -21,8 +21,8 @@ export interface HudCallbacks {
   /** E2b: liga/desliga uma habilidade do seletor (fogo, cratera, água, vento). */
   onHabilidade(h: Habilidade): void;
   onClimaForcado(): void;
+  /** BAIXAR REGISTRO. */
   onRecord(): void;
-  onCopy(): void;
   /** Apaga as crateras e aterros guardados (recarrega o jogo). */
   onApagarRelevo(): void;
   /** Volta à tela de abertura para escolher outra semente (S1). */
@@ -56,11 +56,10 @@ export class Hud {
   private readonly configBtn = document.getElementById('config') as HTMLButtonElement;
   private readonly configPanel = document.getElementById('configPanel')!;
   private readonly recordBtn = document.getElementById('record') as HTMLButtonElement;
-  private readonly copyBtn = document.getElementById('copy') as HTMLButtonElement;
   private readonly relevoInfoEl = document.getElementById('relevoInfo');
   private readonly sementeInfoEl = document.getElementById('sementeInfo');
   private readonly modoBtn = document.getElementById('modo') as HTMLButtonElement | null;
-  /** No ensaio do MAPA DE TESTES vale o padrão (desligado): a medida é a mesma com a opção ligada ou não. */
+  /** Nos testes do ensaio vale o padrão (desligado): a medida é a mesma com a opção ligada ou não. */
   readonly fpsNaTela = new FpsNaTela(document.getElementById('fpsTela')!, document.getElementById('fpsNaTela')!,
     lerEscolhaDoJogador(CHAVE_FPS_NA_TELA), (v) => gravarPreferencia(CHAVE_FPS_NA_TELA, v));
   /** Painel ⚙: categorias recolhíveis, toque fora fecha ([painel_opcoes](./painel_opcoes.ts)). */
@@ -87,7 +86,6 @@ export class Hud {
       cb.onSensTraco(v);
     });
     this.recordBtn.addEventListener('click', cb.onRecord);
-    this.copyBtn.addEventListener('click', cb.onCopy);
     this.opcoes = new PainelOpcoes(
       this.configPanel,
       document.getElementById('configFundo'),

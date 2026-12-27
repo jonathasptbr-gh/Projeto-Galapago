@@ -1,4 +1,4 @@
-// DS44 — quanto cada material custa no fragmento, contado no quadro de verdade das estações do MAPA DE TESTES.
+// DS44 — quanto cada material custa no fragmento, contado no quadro de verdade das estações do ensaio.
 //
 //   node bench/custo_fragmento.mjs [--estacoes lago,campo] [--saida arq.json] [--programas pasta]
 //        [--pesos pesos.json] [--largura 412 --altura 826] [--busca qualidade=media] [--antes "código da página"]

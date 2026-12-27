@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { aparaDaFaixa, calcularResultado, INTERCALADO_PADRAO, type MedidaItem, montarSequenciaIntercalada, TesteGpu, textoResultado, type EtapaGpu, type OpcoesTesteGpu } from '../src/teste_gpu';
+import { naoConclui } from '../src/sim/mapa_testes';
+import { aparaDaFaixa, calcularResultado, INTERCALADO_PADRAO, type MedidaItem, montarSequenciaIntercalada, TesteGpu, type EtapaGpu, type OpcoesTesteGpu } from '../src/teste_gpu';
 
 /**
  * Um aparelho de mentira: cada etapa desligada tira `custo` ms do quadro e o
@@ -36,7 +37,7 @@ function rodar(opcoes: Partial<OpcoesTesteGpu>, custos: Record<string, number>) 
   return t.resultado!;
 }
 
-describe('TESTE DE GPU intercalado (lote 6)', () => {
+describe('as etapas da GPU intercaladas', () => {
   it('sequência: referência longa e, por etapa, blocos ABBA marcados com a etapa', () => {
     const e = (id: string): EtapaGpu => ({ id, rotulo: id, aplicar: () => () => {} });
     const seq = montarSequenciaIntercalada([e('a'), e('b')], 4);
@@ -53,14 +54,14 @@ describe('TESTE DE GPU intercalado (lote 6)', () => {
     });
     const r = calcularResultado(medidas(custo));
     expect(r.etapas[0]).toMatchObject({ dif_ms: 3, faixa_ms: [2, 5] });
-    expect(textoResultado(r).join()).not.toContain('não conclusivo');
+    expect(naoConclui(r.etapas[0])).toBe(false);
     // O relógio salta no meio: a etapa que poupa 1 em cada par não vira custo nem sai da faixa.
     const salto = medidas(Array(8).fill(1)).map((m) => ({ ...m, total: m.total.map((t) => t + (m.indice > 8 ? 20 : 0)) }));
     expect(calcularResultado(salto).etapas[0]).toMatchObject({ dif_ms: 1, faixa_ms: [1, 1] });
     // Com menos pares nada se apara.
     const curto = calcularResultado(medidas([-15, 9, 3, 1]));
     expect(curto.etapas[0].faixa_ms).toEqual([-15, 9]);
-    expect(textoResultado(curto).join()).toContain('não conclusivo');
+    expect(naoConclui(curto.etapas[0])).toBe(true);
   });
 
   it('com mais blocos a faixa apara mais: a confiança fica, e a faixa não alarga', () => {
@@ -83,6 +84,5 @@ describe('TESTE DE GPU intercalado (lote 6)', () => {
     }
     expect(novo.etapas.find((l) => l.id === 'nada')!.dif_ms).toBeGreaterThan(-0.5);
     expect(novo.referencias).toHaveLength(3);
-    expect(textoResultado(novo).some((s) => s.includes(' a '))).toBe(true);
   });
 });

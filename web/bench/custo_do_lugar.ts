@@ -2,7 +2,7 @@
  * O custo de um lugar do mundo, sem navegador: o que o preparo da janela planta em volta
  * dele, somado em células de `CELULA` u e lido no retângulo que a câmera vê. Serve à
  * varredura dos piores lugares (`bench/piores_lugares.mjs`) e ao teste que reprova a
- * estação do MAPA DE TESTES que deixou de ser pesada (`tests/estacoes_pesadas.test.ts`).
+ * estação do ensaio que deixou de ser pesada (`tests/estacoes_pesadas.test.ts`).
  *
  * O `peso` só ordena lugares (não é ms medido): os multiplicadores estão em `PESOS`. O
  * custo de verdade (chamadas, triângulos, fragmentos) sai do navegador, na segunda metade

@@ -187,7 +187,7 @@ describe('FL1: a camada a mais da flora', () => {
     }
   });
 
-  it('a camada a mais fica no fim de cada grupo (a etapa do TESTE DE GPU desenha só as de antes)', () => {
+  it('a camada a mais fica no fim de cada grupo (a etapa da GPU desenha só as de antes)', () => {
     const p = plano(42, 96, 144, 2);
     const t = floraTipada(p);
     let comFl1 = 0;

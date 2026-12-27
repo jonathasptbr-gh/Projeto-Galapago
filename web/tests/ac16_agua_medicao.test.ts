@@ -1,5 +1,5 @@
 /**
- * AC16 — a água no TESTE DE GPU e a cáustica, que é uma só, a de textura. As
+ * AC16 — a água nas etapas da GPU e a cáustica, que é uma só, a de textura. As
  * etapas existem só no perfil e na cena que desenham a parte medida.
  */
 import { createHash } from 'node:crypto';

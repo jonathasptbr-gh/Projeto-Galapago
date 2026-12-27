@@ -272,7 +272,7 @@ Dados: `necessidades.json`
 **Armadilhas:**
 
 - O porte sai sempre da medida de nascença do lobo (`porteDoLobo`), nunca da escala atual. Senão, ligar e desligar encolhia o lobo.
-- `proteger` e `amparar` seguram a vida durante o [MAPA DE TESTES](medicao.md#mapa-de-testes). Não são regra de jogo.
+- `proteger` e `amparar` seguram a vida durante os [dois testes](medicao.md#os-dois-testes). Não são regra de jogo.
 
 ## Comer, beber, dormir e afinidade (E3b)
 
@@ -309,7 +309,7 @@ Não há botão de comer. Parada um instante (`parado_para_agir`), ela age sozin
 - **Sobe** ao atender uma necessidade baixa e andando junto. **Desce** com trecho baixo (o que mais pesa), comandos demais seguidos e mandar comer o recusado. Com o sono em dia ela vale mais.
 - **Baixa**, ela hesita antes de sair e às vezes larga a rota no meio. Nunca trava.
 
-**Conferir** (⚙ › SOBREVIVÊNCIA): **FOME A 20 % E SONO A 40 %** mostra o instinto; **AFINIDADE** a força alta ou baixa. O COPIAR REGISTRO traz o que ela comeu desde que a página abriu. Teste `e3b_comer_dormir.test.ts`.
+**Conferir** (⚙ › SOBREVIVÊNCIA): **FOME A 20 % E SONO A 40 %** mostra o instinto; **AFINIDADE** a força alta ou baixa. O BAIXAR REGISTRO traz o que ela comeu desde que a página abriu. Teste `e3b_comer_dormir.test.ts`.
 
 **Armadilhas:**
 

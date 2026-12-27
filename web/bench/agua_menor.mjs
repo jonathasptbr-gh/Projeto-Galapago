@@ -42,8 +42,16 @@ function comparar() {
     try { return f(); } finally { delete gl.drawArrays; }
   };
   const nivel = (a, b, i) => Math.max(Math.abs(a[i] - b[i]), Math.abs(a[i + 1] - b[i + 1]), Math.abs(a[i + 2] - b[i + 2]));
-  t.prepararAgua(['agua-1-3']);
-  const etapas = t.etapas(), com = (id) => { const volta = etapas.find((e) => e.id === id).aplicar(), q = quadro(), pintados = contar(); volta(); return { ...q, pintados }; };
+  // A água cheia é a base; 'agua' tira a água do quadro.
+  const escolhida = g.aguaMenor.escolha, PARTES = { 'agua-1-3': 3, 'agua-1-4': 4 };
+  g.aguaMenor.escolha = 0;
+  const etapas = t.etapas(), com = (id) => {
+    g.aguaMenor.escolha = PARTES[id] ?? 0;
+    const volta = PARTES[id] ? () => {} : etapas.find((e) => e.id === id).aplicar(), q = quadro(), pintados = contar();
+    volta();
+    g.aguaMenor.escolha = 0;
+    return { ...q, pintados };
+  };
   // Aquecer: o primeiro desenho de cada programa e do espelho de plantas.
   for (const id of ['agua', 'agua-1-3', 'agua-1-4']) com(id);
   quadro();
@@ -67,8 +75,8 @@ function comparar() {
     return perto;
   };
   v.agua_na_tela = agua.reduce((s, x) => s + x, 0);
-  for (const id of ['agua-1-3', 'agua-1-4', 'agua-troca']) {
-    const q = com(id), c = crua(id), d = { pintados: q.pintados, sem_prof: id === 'agua-troca' ? 0 : semProfundidade(() => com(id).pintados), mudou: 0, mais_de_8: 0, mais_de_24: 0, linha: 0, alcance: 0, fora: 0 };
+  for (const id of ['agua-1-3', 'agua-1-4']) {
+    const q = com(id), c = crua(id), d = { pintados: q.pintados, sem_prof: semProfundidade(() => com(id).pintados), mudou: 0, mais_de_8: 0, mais_de_24: 0, linha: 0, alcance: 0, fora: 0 };
     for (let i = 0; i < w * h; i++) {
       const k = nivel(cheia.px, q.px, i * 4);
       if (k) d.mudou++;
@@ -90,7 +98,7 @@ function comparar() {
   v.voltou = volta.px.reduce((s, x, i) => s + (x !== cheia.px[i]), 0);
   v.erro = gl.getError();
   v.quebrados = r.info.programs.filter((p) => p.diagnostics?.runnable === false).length;
-  t.prepararAgua([]);
+  g.aguaMenor.escolha = escolhida;
   return { v, fotos };
 }
 
@@ -127,7 +135,7 @@ for (const id of ir ? [ir] : arg('estacoes', 'lago,vagalumes,pedras,margem').spl
   if (arg('perto', null)) await p.evaluate((sim) => { window.__GALAPAGO__.testeGpu.ctx.chegarPerto(sim); }, arg('perto', null) === 'perspectiva');
   await desenhar(p, true);
   const { v, fotos } = await p.evaluate(comparar);
-  const bom = !v.erro && !v.quebrados && !v.voltou && !v['agua-troca'].mudou && !v['agua-1-3'].fora && !v['agua-1-4'].fora && ['agua-1-3', 'agua-1-4'].every((k) => v[k].pintados > 0 && v[k].pintados < v[k].sem_prof);
+  const bom = !v.erro && !v.quebrados && !v.voltou && !v['agua-1-3'].fora && !v['agua-1-4'].fora && ['agua-1-3', 'agua-1-4'].every((k) => v[k].pintados > 0 && v[k].pintados < v[k].sem_prof);
   if (!bom) ruins++;
   console.log(id, bom ? 'BOM' : 'RUIM', JSON.stringify(v));
   if (pasta) {

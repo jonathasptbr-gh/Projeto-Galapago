@@ -212,7 +212,7 @@ export class Pipeline {
   cronometro: CronometroGpu | null = null;
   /** Sombra do luminar que os feixes leem (L1.11: matriz e mapa lidos depois do passe). */
   private sombraFeixes: THREE.LightShadow | null = null;
-  /** Só no MAPA DE TESTES (`medida_cpu`): marca onde vai a CPU do desenho. */
+  /** Só no TESTE GERAL (`medida_cpu`): marca onde vai a CPU do desenho. */
   medida: { abrir(): void; fechar(): void } | null = null;
   private cssW = 1;
   private cssH = 1;

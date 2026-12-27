@@ -2,14 +2,13 @@ import type * as THREE from 'three';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import cfgJson from '../../dados/mapa_testes.json';
 import { CargaFixa } from '../src/carga_gpu';
-import { MapaTestes, pontasCheias, type ContextoMapa, type ResultadoMapa } from '../src/mapa_testes_view';
-import { linhasDoResultado } from '../src/resultado_mapa_testes';
-import { FORA_DO_JOGO, Perdidos, RAJADAS_GPU, RAJADAS_GPU_MAX, noRelogio, type ConfigMapaTestes } from '../src/sim/mapa_testes';
+import { MapaTestes, type ContextoMapa, type MedidaMapa, type ResultadoMapa } from '../src/mapa_testes_view';
+import { FORA_DO_JOGO, Perdidos, type ConfigMapaTestes, type Versao } from '../src/sim/mapa_testes';
 import { RITMOS } from '../src/sim/ritmo_quadros';
-import { AquecedorGpu, RAJADA, RELOGIO_CHEIO, custoDaRajada, escolherRajadas, potencialDe, type RajadaComCarga } from '../src/sim/potencial';
+import { AquecedorGpu } from '../src/sim/potencial';
 
-/** O quadro da estação e um desenho da carga fixa no relógio pleno (ms). */
-const QUADRO = 9, CARGA = 8, TELA = 1000 / 60;
+/** O quadro da estação e um desenho da carga fixa no relógio pleno (ms); desta fração dele para cima o relógio está cheio. */
+const QUADRO = 9, CARGA = 8, TELA = 1000 / 60, RELOGIO_CHEIO = 0.88;
 
 /**
  * Uma GPU com regulador: ocupada, o relógio sobe ao teto; folgada, desce a 0,4. O tempo só anda na espera pela
@@ -45,40 +44,41 @@ class Aparelho {
 }
 
 const real = cfgJson as unknown as ConfigMapaTestes;
-/** Duas estações e um TESTE DE GPU, com os tempos do completo. */
-const cfg: ConfigMapaTestes = { ...real, versoes: { ...real.versoes, completo: { ...real.versoes.completo, estacoes: ['outono', 'alto'], corrida: false, gpu: [{ estacao: 'alto', etapas: ['agua'] }] } } };
+/** Dois lugares, com os tempos do TESTE GERAL; o de LIMITES, inteiro. */
+const cfg: ConfigMapaTestes = { ...real, versoes: { ...real.versoes, geral: { ...real.versoes.geral, estacoes: ['outono', 'alto'], corrida: false } } };
 
-/** Roda o mapa no aparelho de mentira; \`travas\`: quadros de jogo (contados na estação) que levam 30 ms de CPU; `atrasar`: entre a hora marcada de um quadro e o começo dele. */
-async function rodar(a: Aparelho, travas: number[] = [], aCadaQuadro: (m: MapaTestes) => void = () => {}, com: { cfg?: ConfigMapaTestes; ctx?: Partial<ContextoMapa>; atrasar?: (a: Aparelho) => void } = {}) {
+/** Roda o teste no aparelho de mentira; `travas`: quadros de jogo (contados na estação) que levam 30 ms de CPU; `atrasar`: entre a hora marcada de um quadro e o começo dele. */
+async function rodar(a: Aparelho, travas: number[] = [], aCadaQuadro: (m: MapaTestes) => void = () => {}, com: { versao?: Versao; cfg?: ConfigMapaTestes; ctx?: Partial<ContextoMapa>; atrasar?: (a: Aparelho) => void } = {}) {
   const no = (): Record<string, unknown> => ({ style: {}, append: () => {}, appendChild: () => {}, addEventListener: () => {}, remove: () => {} });
   vi.stubGlobal('document', { createElement: no, body: no(), addEventListener: () => {}, visibilityState: 'visible' });
   vi.stubGlobal('navigator', {});
   vi.stubGlobal('fetch', async () => { throw new Error('sem rede'); });
   vi.spyOn(performance, 'now').mockImplementation(() => a.agora);
-  const carga = new CargaFixa(() => a.renderer), usos: { metodo: string; i: number; passo: string; medindo: boolean; amostrando: boolean; marcando: boolean }[] = [];
+  const carga = new CargaFixa(() => a.renderer), usos: { metodo: string; i: number; passo: string; medindo: boolean; marcando: boolean }[] = [];
   let mapa: MapaTestes | null = null, onde = { x: 0, z: 0 }, trabalho = 4, medidos = 0, marcando = false;
   const marcas: string[] = [];
-  const dentro = () => mapa as unknown as { fase: { fase: string } | null; amostras: unknown[] | null };
-  for (const metodo of ['bloco', 'encher', 'relance'] as const) {
+  const medindo = (): boolean => (mapa as unknown as { fase: { fase: string } | null }).fase?.fase === 'medir';
+  const usou = (metodo: string): void => { usos.push({ metodo, i: mapa!.passoAtual, passo: mapa!.roteiro[mapa!.passoAtual].tipo, medindo: medindo(), marcando }); };
+  for (const metodo of ['bloco', 'relance'] as const) {
     const f = carga[metodo].bind(carga) as () => number | null;
-    vi.spyOn(carga, metodo).mockImplementation((() => { usos.push({ metodo, i: mapa!.passoAtual, passo: mapa!.roteiro[mapa!.passoAtual].tipo, medindo: dentro().fase?.fase === 'medir', amostrando: dentro().amostras !== null, marcando }); return f(); }) as never);
+    vi.spyOn(carga, metodo).mockImplementation(() => { usou(metodo); return f(); });
   }
-  const amostra = { ligada: false, vez: 0, ms: 0, um: 0, carga: 0, comSombra: false };
-  const inicioDoTeste: number[] = [], preparos: number[] = [], rajadas = [0, 0, 0, 0];
+  const inicioDasEtapas: number[] = [], preparos: number[] = [];
+  const trecho = { acalmando: false, inteiro: true, t_s: 3, quadros: 200, ms: 3000, intervalos: [15], cpu: [4], espera_ms: 0, carga_gpu_ms: CARGA, carga_cpu_ms: 2 };
   const ctx = {
     pronto: () => true, janelaPronta: () => true, programasProntos: () => true, posicao: () => onde,
     porEm: (x: number, z: number) => { onde = { x, z }; }, momento: () => {}, manter: () => {}, cenaAgora: () => ({}), montagem: () => ({ faltam_chunks: 2, preparo: 'dados' }),
     custo: () => ({ chamadas: 999, triangulos: 1e6 }), trabalho: () => ({ trabalho_ms: trabalho, maior: 'vida', maior_ms: trabalho }), fases: () => ({ vida: trabalho }), renderMs: () => 1,
-    cpu: { quadro: () => false, zerar: () => { marcas.push('zerar'); marcando = false; }, parar: () => { marcas.push('parar'); marcando = false; }, ligarEtapas: () => { marcas.push(`ligar:${mapa!.roteiro[mapa!.passoAtual].tipo}`); marcando = true; }, guardarQuadro: () => {}, etapasDoDesenho: (): Record<string, number> => (marcando ? { cena: 1 } : {}), comecar: () => {}, resultado: () => null },
-    cargaCpu: { preparar: () => { preparos.push(mapa!.passoAtual); }, amostra: () => { usos.push({ metodo: 'cpu', i: mapa!.passoAtual, passo: mapa!.roteiro[mapa!.passoAtual].tipo, medindo: dentro().fase?.fase === 'medir', amostrando: dentro().amostras !== null, marcando }); return 2.004; } },
-    sombraInteira: () => {}, sombra: () => ({ passes: 0, refeitas: 0 }), amostrarGpu: (liga: boolean) => { amostra.ligada = liga; return amostra; },
-    testeGpu: { carga, ativo: false, exigirPainel: true, iniciar: () => { inicioDoTeste.push(a.relogio); }, paraRegistro: () => ({}), interromper: () => {} },
+    cpu: { zerar: () => { marcas.push('zerar'); marcando = false; }, parar: () => { marcas.push('parar'); marcando = false; }, ligarEtapas: () => { marcas.push(`ligar:${mapa!.roteiro[mapa!.passoAtual].tipo}`); marcando = true; }, guardarQuadro: () => {}, etapasDoDesenho: (): Record<string, number> => (marcando ? { cena: 1 } : {}), resultado: () => null },
+    cargaCpu: { preparar: () => { preparos.push(mapa!.passoAtual); }, amostra: () => { usou('cpu'); return 2.004; } },
+    sombraInteira: () => {}, sombra: () => ({ passes: 0, refeitas: 0 }),
+    vazao: { comecar: (_: unknown, fim: (erro: unknown) => void) => { a.fila += CARGA; a.ler(); fim(null); }, parar: () => ({ trechos: [trecho, trecho], enviados: 400, provados: 400, enviados_na_prova: 400, sem_desenho: 0, carga_antes_ms: { gpu: CARGA, cpu: 2 } }) },
+    testeGpu: { carga, ativo: false, iniciar: () => { inicioDasEtapas.push(a.relogio); }, paraRegistro: () => ({}), interromper: () => {} },
     ritmo: () => RITMOS[60], telaHz: () => null, dadosRegistro: () => ({}), registro: () => ({}), ...com.ctx,
   } as unknown as ContextoMapa;
-  mapa = new MapaTestes(ctx, 'completo', com.cfg ?? cfg);
+  mapa = new MapaTestes(ctx, com.versao ?? 'geral', com.cfg ?? cfg);
   let fim: ResultadoMapa | null = null;
   mapa.aoFim = (r) => { fim = r.mapa_testes; };
-  const rajada = (n: number): number => { const t = a.agora; a.fila += QUADRO * n; a.ler(); return a.agora - t; };
   const jogo: number[] = [];
   for (let antes = a.agora, k = 0; mapa.passoAtual < mapa.roteiro.length; k++) {
     if (k > 20_000) throw new Error('não acabou');
@@ -86,114 +86,65 @@ async function rodar(a: Aparelho, travas: number[] = [], aCadaQuadro: (m: MapaTe
     if (mapa.terminou) break;
     const agora = a.agora;
     com.atrasar?.(a);
-    if (!mapa.quadroDaCpu()) {
+    if (!mapa.quadroParado()) {
       mapa.quadro(agora, agora - antes);
-      if (dentro().fase?.fase === 'medir') jogo.push(a.relogio);
-      medidos = dentro().fase?.fase === 'medir' ? medidos + 1 : 0;
+      if (medindo()) jogo.push(a.relogio);
+      medidos = medindo() ? medidos + 1 : 0;
       trabalho = travas.includes(medidos) ? 30 : 4;
       a.passar(trabalho);
       a.fila += QUADRO;
-      if (amostra.ligada) {
-        rajadas[mapa.passoAtual]++;
-        a.ler();
-        const longaAntes = amostra.vez++ % 2 === 1, x = rajada(longaAntes ? RAJADA : 1), y = rajada(longaAntes ? 1 : RAJADA);
-        Object.assign(amostra, { comSombra: (amostra.vez - 1) % 4 >= 2, um: longaAntes ? y : x, ms: longaAntes ? custoDaRajada(y, x) : custoDaRajada(x, y), carga: carga.amostra() });
-      }
     }
     antes = agora;
     a.passar(Math.max(0.1, Math.ceil((a.agora - agora) / TELA) * TELA - (a.agora - agora)));
   }
   await vi.waitFor(() => { if (!fim) throw new Error('esperando'); });
-  return { r: fim! as ResultadoMapa, usos, jogo, inicioDoTeste, rajadas, preparos, marcas };
+  return { r: fim! as ResultadoMapa, usos, jogo, inicioDasEtapas, preparos, marcas };
 }
 
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
-describe('DS29: a GPU se mede no relógio cheio', () => {
-  it('o jogo normal roda com o relógio baixo, sem aquecimento; a rajada e o TESTE DE GPU, com ele cheio', async () => {
-    const { r, usos, jogo, inicioDoTeste, preparos } = await rodar(new Aparelho());
+describe('DS29: em que relógio a GPU se mede', () => {
+  it('TESTE GERAL: o jogo roda com o relógio baixo, sem aquecimento, e a carga só passa um relance antes e depois', async () => {
+    const { r, usos, jogo, preparos } = await rodar(new Aparelho());
     // A conta da CPU esquenta antes do primeiro passo: dentro dele, a primeira medida sairia com a CPU já acelerada.
     expect(preparos).toEqual([-1]);
     // O aparelho poupa enquanto segura 60: é o que o jogador tem.
     expect(jogo.reduce((s, v) => s + v, 0) / jogo.length).toBeLessThan(0.75);
-    // Durante os 5 s ninguém toca na carga; antes deles, só o relance da chegada, da GPU e da CPU.
+    // Durante a medida ninguém toca na carga. Nas duas pontas, a da CPU vem antes: esperar a GPU baixaria o relógio dela.
     expect(usos.filter((u) => u.medindo || u.marcando)).toEqual([]);
-    expect(usos.filter((u) => u.passo === 'estacao' && !u.amostrando).map((u) => u.metodo)).toEqual(['cpu', 'relance', 'cpu', 'relance', 'cpu', 'relance']);
-    // Nas duas pontas, a da CPU vem antes: esperar a GPU baixaria o relógio dela.
-    expect(usos.filter((u) => u.passo === 'estacao' && u.amostrando && u.metodo !== 'bloco' && u.metodo !== 'encher').map((u) => u.metodo)).toEqual(['cpu', 'relance', 'cpu', 'relance', 'cpu', 'relance']);
-    for (const m of r.medidas) expect(m.carga_cpu_jogo_ms).toEqual([2, 2]);
-    // Em cada passo a carga leva a GPU lá antes da primeira rajada ou do teste.
-    for (let i = 0; i < 4; i++) expect(usos.filter((u) => u.i === i && u.metodo === 'bloco').length, String(i)).toBeGreaterThanOrEqual(2);
-    expect(r.medidas).toHaveLength(3);
-    for (const m of r.medidas as unknown as Record<string, number & boolean & number[]>[]) {
-      expect(m.relogio_cheio).toBe(true);
-      // A mesma régua para todas: 9 ms de quadro sobre 8 de carga.
-      expect(Math.abs(m.gpu_em_cargas - QUADRO / CARGA)).toBeLessThan(0.08);
-      expect(m.relogio_jogo[1]).toBeLessThan(RELOGIO_CHEIO);
+    for (const i of [0, 1]) expect(usos.filter((u) => u.i === i).map((u) => u.metodo)).toEqual(['cpu', 'relance', 'cpu', 'relance']);
+    expect(r.medidas).toHaveLength(2);
+    for (const m of r.medidas as unknown as MedidaMapa[]) {
+      expect(m.carga_cpu_jogo_ms).toEqual([2, 2]);
+      expect(m.carga_jogo_ms[1]!).toBeGreaterThan(CARGA / RELOGIO_CHEIO);
+      expect(m.quadro!.quadros).toBeGreaterThan(280);
     }
-    expect(inicioDoTeste).toHaveLength(1);
-    expect(inicioDoTeste[0]).toBeGreaterThan(RELOGIO_CHEIO);
+    expect((r.do_pior_ao_melhor as { segurou: string }[]).map((m) => m.segurou)).toEqual(['sim', 'sim']);
   });
 
-  it('o aparelho que esquenta e não volta ao cheio: a medida sai, marcada, e o teste não se arrasta', async () => {
-    const bom = await rodar(new Aparelho()), a = new Aparelho();
-    const { r, usos } = await rodar(a, [], (m) => { if (m.passoAtual === 1) a.teto = 0.5; });
-    expect((r.medidas as unknown as { relogio_cheio: boolean }[]).map((m) => m.relogio_cheio)).toEqual([true, false, false]);
-    for (const m of r.medidas) expect(m.potencial!.gpu_ms).toBeGreaterThan(0);
-    // Parou abaixo do cheio: desiste antes do teto, e não pede rajada a mais.
-    expect(usos.filter((u) => u.i === 3 && u.metodo === 'bloco').length).toBeLessThan(9);
-    expect(r.duracao_s - bom.r.duracao_s).toBeLessThan(3 * 6);
+  it('TESTE DE LIMITES: antes das etapas da GPU a carga a leva ao relógio cheio, e as visitas não têm aquecimento de carga', async () => {
+    const { r, usos, inicioDasEtapas } = await rodar(new Aparelho(), [], undefined, { versao: 'limites' });
+    expect(inicioDasEtapas).toHaveLength(3);
+    for (const x of inicioDasEtapas) expect(x).toBeGreaterThan(RELOGIO_CHEIO);
+    expect(usos.filter((u) => u.metodo === 'bloco').every((u) => u.passo === 'gpu')).toBe(true);
+    for (let i = 15; i < 18; i++) expect(usos.filter((u) => u.i === i && u.metodo === 'bloco').length, String(i)).toBeGreaterThanOrEqual(2);
+    expect((r.gpu as unknown[])).toHaveLength(3);
   });
 
-  it('o relógio que cai só durante as rajadas: elas se refazem, até o limite', async () => {
-    const cai = (de: number, ate: number) => {
-      const a = new Aparelho();
-      return rodar(a, [], (m) => {
-        const n = m.passoAtual === 1 ? ((m as unknown as { amostras: unknown[] | null }).amostras?.length ?? 0) : 0;
-        a.teto = n >= de && n < ate ? 0.45 : 1;
-      });
-    };
-    const { r, rajadas } = await cai(4, 8);
-    expect(rajadas[0]).toBeLessThanOrEqual(RAJADAS_GPU + 1);
-    expect(rajadas[1]).toBeGreaterThan(rajadas[0]);
-    expect(rajadas[1]).toBeLessThan(RAJADAS_GPU_MAX);
-    const semVolta = await cai(4, 99);
-    expect(semVolta.rajadas[1]).toBe(rajadas[0] + RAJADAS_GPU_MAX - RAJADAS_GPU);
-    const m = r.medidas[1] as unknown as { relogio_cheio: boolean; gpu_em_cargas: number };
-    expect(m.relogio_cheio).toBe(true);
-    expect(Math.abs(m.gpu_em_cargas - QUADRO / CARGA)).toBeLessThan(0.08);
+  it('o aparelho quente, que não volta ao cheio: as etapas saem mesmo assim, e o teste não se arrasta', async () => {
+    const { usos, inicioDasEtapas } = await rodar(new Aparelho(0.5), [], undefined, { versao: 'limites' });
+    expect(inicioDasEtapas).toHaveLength(3);
+    for (let i = 15; i < 18; i++) expect(usos.filter((u) => u.i === i && u.metodo === 'bloco').length, String(i)).toBeLessThan(9);
   });
 
-  it('cancelar no aquecimento guarda o jogo normal, sem GPU', async () => {
-    const { r } = await rodar(new Aparelho(), [], (m) => { if ((m as unknown as { aquecedor: AquecedorGpu }).aquecedor.ativo) m.terminar('cancelado'); });
-    expect(r.estado).toBe('interrompido');
-    expect(r.medidas).toHaveLength(1);
-    expect(r.medidas[0].quadro!.quadros).toBeGreaterThan(200);
-    expect(r.medidas[0].potencial!.gpu_ms).toBeNull();
-  });
-
-  it('DS45: em 30, o LIMITE DE QUADROS vale no jogo normal e sai da frente da rajada e do TESTE DE GPU', async () => {
-    const livre = new Map<string, Set<boolean>>();
-    const { r } = await rodar(new Aparelho(), [], (m) => {
-      const d = m as unknown as { fase: { fase: string } | null; amostras: unknown[] | null }, tipo = m.roteiro[m.passoAtual]?.tipo;
-      const onde = tipo === 'gpu' ? 'gpu' : d.amostras ? 'rajada' : d.fase?.fase ?? 'chegando';
-      livre.set(onde, (livre.get(onde) ?? new Set()).add(m.semLimite));
-    }, { ctx: { ritmo: () => RITMOS[30], telaHz: () => 120 } });
-    expect([...livre.get('medir')!, ...livre.get('chegando')!, ...livre.get('rajada')!]).toEqual([false, false, true]);
-    // Aquecendo a cena do TESTE DE GPU, com limite; medindo, sem.
-    expect(livre.get('gpu')).toEqual(new Set([false, true]));
-    expect(r.energia).toMatchObject({ tela_hz: 120 });
-    // 4 ms de CPU e 9 de GPU no quadro de 33,3.
-    expect(r.medidas[0].potencial!.folga_pct).toBeCloseTo(100 * (1 - 30 / r.medidas[0].potencial!.fps), 0);
-  });
-
-  it('TESTE DE GPU parado no meio: sem a ponta do fim não se acusa relógio baixo', () => {
-    expect([[8, 8], [8, null], [16, null], [8, 16], [null, null]].map(([inicio, fim]) => pontasCheias({ inicio, fim }, 8))).toEqual([true, null, false, false, null]);
-    expect([pontasCheias(undefined, 8), pontasCheias({ inicio: 8, fim: 8 }, null)]).toEqual([null, null]);
+  it('cancelar no aquecimento da GPU guarda as visitas, sem as etapas', async () => {
+    const { r } = await rodar(new Aparelho(), [], (m) => { if ((m as unknown as { aquecedor: AquecedorGpu }).aquecedor.ativo) m.terminar('cancelado'); }, { versao: 'limites' });
+    expect([r.estado, (r.visitas as unknown[]).length, r.gpu]).toEqual(['interrompido', 15, []]);
+    expect((r.resumo as { rodadas: number[] }).rodadas).toEqual([0, 1]);
   });
 
   it('os quadros perdidos ficam guardados com o instante e as fases', async () => {
-    const { r } = await rodar(new Aparelho(), [60, 61, 200]), p = r.medidas[1].perdidos!;
+    const { r } = await rodar(new Aparelho(), [60, 61, 200]), p = (r.medidas as MedidaMapa[])[1].perdidos!;
     expect(p.perdidos).toBeGreaterThanOrEqual(3);
     expect(p.culpado).toBe('vida');
     expect(p.quadros[0]).toMatchObject({ trabalho_ms: 30, trabalho_antes_ms: 4, fases: { vida: 30 }, faltam_chunks: 2, preparo: 'dados' });
@@ -209,56 +160,26 @@ describe('DS29: o aquecedor', () => {
     expect([a.bloco(200, 20), a.bloco(400, 20), a.bloco(1400, 20)]).toEqual([true, true, true]);
     expect([a.bloco(1600, 10), a.bloco(1700, 10)]).toEqual([true, true]);
     expect(a.bloco(1800, 10)).toBe(false);
-    expect(a.chegou).toBe(true);
     // Da segunda em diante já há régua: dois blocos cheios bastam, e um só não.
     a.comecar(9000);
     expect([a.bloco(9100, 10), a.bloco(9200, 10.2)]).toEqual([true, false]);
   });
 
-  it('no que não sobe, desiste logo; no que sobe devagar, vai até o teto; e nenhum diz que chegou', () => {
+  it('no que não sobe, desiste logo; no que sobe devagar, vai até o teto', () => {
     for (const [carga, blocos] of [[() => 20, 5], [(k: number) => 100 * 0.97 ** k, 13]] as const) {
       const a = new AquecedorGpu(2500);
-      for (const c of [10, 10, 10]) a.ver(c);
+      // A régua da rodada: o relógio cheio de antes.
+      a.comecar(-9000);
+      for (const c of [10, 10, 10]) a.bloco(-6000, c);
       a.comecar(0);
       let k = 1;
       while (a.bloco(k * 200, carga(k))) k++;
       expect(k).toBe(blocos);
-      expect(a.chegou).toBe(false);
     }
   });
 });
 
-describe('DS29: as rajadas que valem', () => {
-  const r = (i: number, carga: number): RajadaComCarga => ({ ms: carga * 1.5, um: 1, carga, comSombra: i % 4 >= 2 });
-  const serie = (cargas: number[]) => cargas.map((c, i) => r(i, c));
-  it('as de relógio baixo saem em pares inteiros, com a sombra dos dois jeitos', () => {
-    // Pares: 0 sem, 1 com, 2 sem (baixo), 3 com, 4 sem.
-    const todas = serie([10, 10, 10, 10, 20, 10, 10, 10, 10, 10]), e = escolherRajadas(todas, 10, 8);
-    expect(e.bastam).toBe(true);
-    expect(e.usar).toEqual([...todas.slice(0, 4), ...todas.slice(6)]);
-    expect(escolherRajadas(todas.slice(0, 8), 10, 8).bastam).toBe(false);
-  });
-  it('sem pares cheios que cheguem, ficam os de relógio mais alto', () => {
-    const e = escolherRajadas(serie([20, 20, 21, 21, 15, 15, 16, 16]), 10, 4);
-    expect(e.bastam).toBe(false);
-    expect(e.usar.map((x) => x.carga)).toEqual([15, 15, 16, 16]);
-    expect(escolherRajadas([], null, 16)).toEqual({ usar: [], bastam: false });
-    expect(RAJADAS_GPU_MAX % 4).toBe(0);
-  });
-});
-
-describe('DS29: o que a tela diz', () => {
-  it('a medida longe do relógio cheio avisa, a cheia não; e os quadros perdidos aparecem', () => {
-    const linha = (carga: number, perdidos: number) => {
-      const potencial = potencialDe([5], [10])!, m = noRelogio({ potencial, carga_ms: carga }, 10);
-      return linhasDoResultado({ mais_caras: [], calor: null, energia: null, corrida: null, do_pior_ao_melhor: [{ estacao: 'x', rotulo: 'X', potencial, cor: 'verde', fps: 60, fps_1pc: 60, aviso: null, ...m, perdidos: { perdidos, culpado: FORA_DO_JOGO } }],
-        gpu: [{ estacao: 'x', aviso: null, relogio_cheio: m.relogio_cheio }] } as unknown as ResultadoMapa).flatMap((s) => s.linhas).join('\n');
-    };
-    expect(linha(20, 27)).toContain('não chegou ao relógio cheio');
-    expect(linha(20, 27)).toContain('não ficou no relógio cheio em X');
-    expect(linha(20, 27)).toContain(`quadros perdidos: 27 (mais por ${FORA_DO_JOGO})`);
-    expect(linha(10.5, 0)).not.toMatch(/relógio cheio|perdidos/);
-  });
+describe('DS29: os quadros perdidos', () => {
 
   it('perdido é o que passa de 25 ms, também onde todos passam; a mensagem do Worker leva a culpa dela', () => {
     const p = new Perdidos(), detalhe = vi.fn(() => ({ fases: {}, faltam_chunks: 0, preparo: null }));
@@ -277,7 +198,7 @@ describe('DS29: o que a tela diz', () => {
 });
 
 describe('DS36: a corrida diz o que cada engasgo fez', () => {
-  const so: ConfigMapaTestes = { ...real, corrida: { ...real.corrida, max_quadros: 40 }, versoes: { ...real.versoes, completo: { ...real.versoes.completo, estacoes: ['outono'], corrida: true, gpu: [] } } };
+  const so: ConfigMapaTestes = { ...real, corrida: { ...real.corrida, max_quadros: 40 }, versoes: { ...real.versoes, geral: { ...real.versoes.geral, estacoes: ['outono'] } } };
   const vao = { ms: 40.123, de: 'uniform3fv', ate: 'drawElements' };
   /** O que veio logo depois de as etapas do desenho se ligarem na corrida. */
   const depoisDaCorrida = (marcas: string[]): string => marcas[marcas.indexOf('ligar:corrida') + 1];
@@ -321,18 +242,18 @@ describe('DS36: a corrida diz o que cada engasgo fez', () => {
     expect(c.carga_cpu_jogo_ms).toEqual([2, 2]);
     // Depois da corrida, o GL já está sem a vigia: ela pesaria no resto do mapa.
     expect(cargas.filter((x) => x.k >= 40).map((x) => x.soltas)[0]).toBe(1);
-    // As etapas do desenho também: o passo seguinte começa sem elas.
-    expect(depoisDaCorrida(marcas)).toBe('zerar');
+    // As etapas do desenho também: a corrida é o último passo.
+    expect(depoisDaCorrida(marcas)).toBe('parar');
   });
 
-  it('DS45: em 30, a corrida se julga pelo ritmo: o limiar do engasgo e a folga', async () => {
-    const [a, b] = [await correr(10, 14), await correr(10, 14, Infinity, Infinity, 30)].map(({ c }) => c as unknown as { limiar_ms: number; potencial: { fps: number; folga_pct: number } });
+  it('DS45: em 30, a corrida se julga pelo ritmo: o limiar do engasgo e se segurou', async () => {
+    const [a, b] = [await correr(10, 14), await correr(10, 14, Infinity, Infinity, 30)].map(({ c }) => c as unknown as { limiar_ms: number; segurou: string });
     expect([a.limiar_ms, b.limiar_ms]).toEqual([26.7, RITMOS[30].perdidoMs]);
-    expect(b.potencial.folga_pct).toBeCloseTo(100 * (1 - 30 / b.potencial.fps), 0);
+    expect([a.segurou, b.segurou]).toEqual(['sim', 'sim']);
   });
 
   it('DS45: o quadro de 30 ms é perdido em 60 e não em 30', async () => {
-    const perdidos = async (ritmo: 60 | 30): Promise<number> => (await rodar(new Aparelho(), [50, 90], () => {}, { ctx: { ritmo: () => RITMOS[ritmo] } })).r.medidas[0].perdidos!.perdidos;
+    const perdidos = async (ritmo: 60 | 30): Promise<number> => ((await rodar(new Aparelho(), [50, 90], () => {}, { ctx: { ritmo: () => RITMOS[ritmo] } })).r.medidas as MedidaMapa[])[0].perdidos!.perdidos;
     expect(await perdidos(60)).toBeGreaterThan(0);
     expect(await perdidos(30)).toBe(0);
   });

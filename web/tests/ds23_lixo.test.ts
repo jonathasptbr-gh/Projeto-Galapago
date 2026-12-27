@@ -22,7 +22,7 @@ import { Superficie, type SuperficieConfig } from '../src/sim/superficie';
 import { criarEsmaecer, marcarEsmaecivel } from '../src/sombra_esmaecer';
 import { Assinatura } from '../src/sombra_cache';
 import { geometriaTerrenoRelevo, terrenoAosPoucos } from '../src/terreno_relevo_view';
-import { esquecerMandados, tirarLixoDosUniformes } from '../src/uniformes_sem_lixo';
+import { tirarLixoDosUniformes } from '../src/uniformes_sem_lixo';
 
 function aleatorio(semente: number): () => number {
   let s = semente;
@@ -127,20 +127,6 @@ describe('DS23: os uniformes sem lixo mandam o que o three manda', () => {
     t.setValue(c.gl, 'v3', [1, 2, 3]);
     for (let k = 0; k < 2; k++) t.setValue(c.gl, 'v3', new THREE.Vector3(4, 5, 6));
     expect(c.mandados).toEqual(['v3 1,2,3', 'v3 4,5,6']);
-  });
-
-  it('esquecido o que se mandou (o GL vazio da medida de CPU), o mesmo valor sobe de novo, também dentro das estruturas', () => {
-    const c = contexto(), u = new WebGLUniforms(c.gl, {} as never) as Tabela, programa = { getUniforms: () => u };
-    tirarLixoDosUniformes({ info: { programs: [programa] } } as unknown as THREE.WebGLRenderer);
-    programa.getUniforms();
-    const mandar = (): number => {
-      const antes = c.mandados.length;
-      for (const [n, v] of [['f', 2], ['v2', new THREE.Vector2(1, 2)], ['v3', new THREE.Vector3(1, 2, 3)], ['v4', new THREE.Vector4(1, 2, 3, 4)], ['m3', new THREE.Matrix3()], ['m4', new THREE.Matrix4()], ['luz', { cor: new THREE.Color(1, 0.5, 0) }]] as const) u.setValue(c.gl, n, v);
-      return c.mandados.length - antes;
-    };
-    expect([mandar(), mandar()]).toEqual([7, 0]);
-    esquecerMandados(u as unknown as Parameters<typeof esquecerMandados>[0]);
-    expect(mandar()).toBe(7);
   });
 });
 

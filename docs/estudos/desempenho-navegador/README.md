@@ -20,7 +20,7 @@ O que os criadores do Chrome, do V8, do three e da GPU recomendam, cruzado com o
 
 ## O que pesa hoje
 
-*Aparelho:* S24 Ultra com a água em 1/3, fora do carregador (TESTE DE GPU do MAPA); S20 FE com a água cheia, e o [estudo dele](../s20fe-30/README.md). A porcentagem é do desenho com a sombra refeita.
+*Aparelho:* S24 Ultra com a água em 1/3, fora do carregador (etapas da GPU); S20 FE com a água cheia, e o [estudo dele](../s20fe-30/README.md). A porcentagem é do desenho com a sombra refeita.
 
 | o que pesa | S24 Ultra | S20 FE |
 |---|---|---|
@@ -32,16 +32,16 @@ O que os criadores do Chrome, do V8, do three e da GPU recomendam, cruzado com o
 | passe final | margem 12% (3,6 ms), outono 5% (2,5) | 2,1 ms |
 | processador, no quadro | 10 a 12,5 ms, no relógio baixo (abaixo) | 10 a 24 ms |
 
-- **Cuidado:** os ms da tabela são crus, e a porcentagem é de um desenho de teste de 24 a 47 ms, não do quadro do jogo. A sombra só se refaz em 25 a 50% dos quadros do MAPA (100% na neve).
+- **Cuidado:** os ms da tabela são crus, e a porcentagem é de um desenho de teste de 24 a 47 ms, não do quadro do jogo. A sombra só se refaz em 25 a 50% dos quadros do jogo (100% na neve).
 - **Ruído:** entre rodadas, o mesmo lugar variou até 2,8 ms (mata, lago, vagalumes, outono); a margem, 0,3: serve de controle.
 - **Água:** contra a rodada quente, 1/3 poupou 1,4 a 2 ms no lago e nos vagalumes do S24; contra a anterior a essa, 0,2 a 0,3, e a mata, sem água, melhorou 1. No lago ela cai de 430 para 60 mil pontos. *Conta.*
 
 ### O registro cru do S24 (uma rodada, água em 1/3)
 
-- **O relógio engana o processador.** Segurando 60, o aparelho roda a CPU a ~40%: a carga fixa leva 3,2 ms no jogo e 1,4 a pleno, e `relogio_js_x` dá 2,3 a 2,6. Os 10 a 12,5 ms são desse relógio, por isso quase iguais em todo lugar; a pleno, o desenho leva 4 a 8.
-- **Quem limita é a GPU a pleno:** 8,6 ms no campo, 9,3 na margem, 10,6 a 11,5 em oito lugares, 12,3 na mata e 12,8 no outono. Para 100 de possível faltam 1 a 3 ms nesses dez. Isso é pela rajada; solto da tela, a CPU faz 54 a 81% do quadro ([1ª rodada do estresse](../medicao-confiavel/README.md#a-primeira-rodada-no-s24)).
+- **O relógio engana o processador.** Segurando 60, o aparelho roda a CPU a ~40%: a carga fixa leva 3,2 ms no jogo e 1,4 a pleno, 2,3 a 2,6 vezes. Os 10 a 12,5 ms são desse relógio, por isso quase iguais em todo lugar; a pleno, o desenho leva 4 a 8.
+- **Quem limita é a GPU a pleno:** 8,6 ms no campo, 9,3 na margem, 10,6 a 11,5 em oito lugares, 12,3 na mata e 12,8 no outono. Para 100 de possível faltam 1 a 3 ms nesses dez. Isso é pela rajada; solto da tela, a CPU faz 54 a 81% do quadro ([medição confiável](../medicao-confiavel/README.md#no-modo-normal)).
 - **Onde vai a CPU:** o desenho é 67 a 84% do quadro. Cena 3,2 a 3,9 ms, percurso e cortes 2,0 a 2,7, sombra 1,4 a 2,9, espelho 0,5, água 0,5. Cena, percurso e cortes quase não mudam do campo (600 chamadas GL) ao outono (1.240): é custo fixo, não por chamada.
-- **A etapa do TESTE DE GPU mistura os dois:** no quadro parado, 13 a 16 dos 24 a 30 ms são envio na CPU. Da sombra, um terço é envio (3 a 4 dos 12 ms no outono); do espelho, metade (1,9 de 3,4 no lago). Moitas e passe final são só GPU.
+- **A etapa da GPU mistura os dois:** no quadro parado, 13 a 16 dos 24 a 30 ms são envio na CPU. Da sombra, um terço é envio (3 a 4 dos 12 ms no outono); do espelho, metade (1,9 de 3,4 no lago). Moitas e passe final são só GPU.
 - **Os ms crus saem inflados:** em 5 dos 7 testes a referência subiu de ~24 para ~39 ms segundos depois de começar, com o relógio dado como cheio nas pontas. No pleno, a sombra do outono custa 9,2 ms por redesenho e 4,6 no quadro médio.
 - **Sem dono:** as etapas medidas somam 15 a 40% da cena; no lago, 29 dos 34 ms. Chão, copas, grama e troncos não rodaram no S24.
 - **Sol baixo, pela conta:** com a sombra refeita em todo quadro, a GPU a pleno dá 16 ms no outono (62 quadros), 14,5 na mata e 14,3 no alto. Sombra mais comprida pode custar mais: não medido.
@@ -88,7 +88,7 @@ Tudo do [guia da Qualcomm][qcom], salvo indicação.
 
 ### Medir
 
-- **Sem cabo:** tempo de quadro, fases, envios, indício de coleta e o TESTE DE GPU, tudo já no jogo. O heap vem arredondado, porque a página não é isolada.
+- **Sem cabo:** tempo de quadro, fases, envios, indício de coleta e as etapas da GPU, tudo já no jogo. O heap vem arredondado, porque a página não é isolada.
 - **Com cabo** ([Chrome, depuração remota][remota]): o motivo de cada coleta, o perfil da CPU e quem aloca. Quem aloca também se vê no contêiner; quantas vezes coleta, ali, só serve para comparar antes e depois.
 
 ## Cruzamento com o jogo
@@ -146,7 +146,7 @@ O número que falta é de proposta já feita, que está nos guias. Nenhuma muda 
 - **Ganho:** memória, subida à GPU e a cópia recortada, que cai pela metade. As matrizes de instância são ~26 dos 118 MB de `ArrayBuffer` vivos.
 - **Evidência:** foto do heap no contêiner; a Qualcomm pede vértice enxuto ([guia][qcom]). Ganho de GPU é *suposição*.
 - **Esforço:** grande: mexe em todo remendo que lê a matriz. **Risco à imagem:** médio; planta inclinada na encosta usa cisalhamento, que posição, giro e escala não guardam.
-- **Provar:** imagem igual em vários lugares, com sombra, vento e fogo; TESTE DE GPU.
+- **Provar:** imagem igual em vários lugares, com sombra, vento e fogo; etapas da GPU.
 - **Arquivos:** os de grama, flora, sombra e recorte. Se a 2 for feita antes, esta rende menos.
 
 ### 7. Menos trocas de programa e de uniform
@@ -154,7 +154,7 @@ O número que falta é de proposta já feita, que está nos guias. Nenhuma muda 
 - **Ganho:** CPU do `render`. No contêiner, `setProgram` leva ~1,8 ms por quadro, metade disso subindo uniforms.
 - **Evidência:** o [MDN][mdn] pede juntar trocas; o tempo é do contêiner, e a parte do aparelho é *suposição*.
 - **Esforço:** médio. **Risco à imagem:** baixo; na ordem, só entre opacos sem `discard`, para não perder a rejeição cedo.
-- **Provar:** `contador_gl.ts` conta trocas antes e depois; o tempo do `render` no MAPA.
+- **Provar:** `contador_gl.ts` conta trocas antes e depois; o tempo do `render` no TESTE GERAL.
 - **Arquivos:** `ordem_opacos.ts`, os remendos que põem uniforms iguais em cada material.
 
 ### 8. Página isolada só para medir

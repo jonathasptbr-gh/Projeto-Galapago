@@ -129,7 +129,7 @@ export function aplicarTestesIniciais(busca: string, ler = lerPreferencia): void
   for (const t of TESTES_LIGA_DESLIGA) t.escrever(ligadoInicial(busca, t.param, ler(t.chave), t.ler()));
 }
 
-/** AC21: o estado de cada teste agora (pelo `param`), para o MAPA DE TESTES. */
+/** AC21: o estado de cada teste agora (pelo `param`), para o ensaio. */
 export function estadoDosTestes(): Record<string, boolean> {
   return Object.fromEntries(TESTES_LIGA_DESLIGA.map((t) => [t.param, t.ler()]));
 }

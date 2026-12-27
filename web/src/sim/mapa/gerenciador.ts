@@ -114,7 +114,7 @@ export function deslizarJanela(
     }
   }
 
-  // O salto que não reaproveita nenhum chunk (TELEPORTE, MAPA DE TESTES) cai com ela no meio da janela: andando
+  // O salto que não reaproveita nenhum chunk (TELEPORTE, ensaio) cai com ela no meio da janela: andando
   // só até caber, a janela de quem chega dependia do lado de onde veio, e as árvores de uma borda mudavam.
   if (Math.abs(dx) >= LARGURA_JANELA || Math.abs(dz) >= ALTURA_JANELA) {
     const [cx, cz] = origemDaJanela(...cantoDaJanela(origemX + localX, origemZ + localZ));

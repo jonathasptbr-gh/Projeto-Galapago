@@ -1427,7 +1427,7 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
   const solAnterior = new THREE.Vector3();
   const alvoAnterior = new THREE.Vector3(Number.NaN, 0, 0);
   let rapidosSeguidos = 0;
-  /** DS19: quanto a sombra andou (px) no último quadro em que o sol andou; 0 enquanto ele não andou. Com ele congelado (TESTE DE GPU) fica o último: a sombra medida é a do jogo. */
+  /** DS19: quanto a sombra andou (px) no último quadro em que o sol andou; 0 enquanto ele não andou. Com ele congelado (etapas da GPU) fica o último: a sombra medida é a do jogo. */
   let passoDoSol = 0;
   /** Quadros de sonda que ainda vão ao cache: o redesenho e a conferência que mede a altura de novo. */
   let sonda = 0;

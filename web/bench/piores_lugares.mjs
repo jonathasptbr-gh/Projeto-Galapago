@@ -14,7 +14,7 @@
 //     preparo e peso em Node e, com `--tela`, a sobreposição (fragmentos por pixel). ~3 min; com `--tela`, ~8. Refaz o `dist`:
 //     não rode com um e2e em curso.
 //
-// Fora do CI. As opções do mundo são as do MAPA DE TESTES (`opcoes` em `dados/mapa_testes.json`).
+// Fora do CI. As opções do mundo são as do ensaio (`opcoes` em `dados/mapa_testes.json`).
 import { execFileSync, fork } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';

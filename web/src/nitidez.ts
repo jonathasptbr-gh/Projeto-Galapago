@@ -18,7 +18,7 @@
  * desenha 1,75 no S24: tem FXAA e RCAS juntos (escolha do operador).
  *
  * Força fixa em 1, o RCAS cheio (0 stop do FSR). `OTIM.nitidezFinal` desligada
- * (etapa `nitidez` do TESTE DE GPU) dá o quadro de antes, com o FXAA.
+ * (etapa `nitidez` da GPU) dá o quadro de antes, com o FXAA.
  */
 
 /** Força (0–1): 1, o RCAS cheio (operador, 2026-12-17). */

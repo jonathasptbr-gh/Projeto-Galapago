@@ -1,4 +1,4 @@
-// AC20 — censo de visibilidade nas estações do MAPA DE TESTES (mundo de ensaio,
+// AC20 — censo de visibilidade nas estações do ensaio (mundo de ensaio,
 // semente e configuração fixas do `dados/mapa_testes.json`). Fora do CI: as
 // contagens (fragmentos, instâncias, texels) não dependem da GPU, então o
 // SwiftShader serve; tempo, não.

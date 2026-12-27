@@ -104,13 +104,6 @@ function trocarEnvio(u: Uniforme): void {
   u.setValue = envio[1];
 }
 
-/** Esquece o último valor mandado (o do three e o daqui): o próximo sobe de novo. */
-export function esquecerMandados(u: Uniforme): void {
-  if (u.cache) u.cache.length = 0;
-  u.mandado?.fill(NaN);
-  if (u.seq) for (const f of u.seq) esquecerMandados(f);
-}
-
 const vistos = new WeakSet<object>();
 
 /**

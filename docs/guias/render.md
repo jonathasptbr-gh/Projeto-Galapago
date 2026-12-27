@@ -2,7 +2,7 @@
 
 A regra das otimizações: imagem e mecânica ficam iguais; sai só trabalho que não aparece.
 
-Otimização decidida fica fixa; a que uma etapa do [TESTE DE GPU](medicao.md#teste-de-gpu) mede, que um botão escolhe ou que fica de reserva tem chave em `OTIM`. A lista das abertas está em [medição](medicao.md#chaves-de-desempenho).
+Otimização decidida fica fixa; a que uma [etapa da GPU](medicao.md#etapas-da-gpu) mede, que um botão escolhe ou que fica de reserva tem chave em `OTIM`. A lista das abertas está em [medição](medicao.md#chaves-de-desempenho).
 
 ## O quadro
 
@@ -214,7 +214,7 @@ Onde não há gramado, o chão da [montanha](mundo.md#montanha) é rocha firme c
 - **Pedra jogada** (`PedrasSoltas`): cada pata que toca o chão joga cascalho para **trás** do passo, com pouca abertura (`ABRE`). É um chute seco: sai rápido, dá até `QUIQUES` quiques, o atrito (`ATRITO`) a para em cerca de 1 s, até na encosta, e ela fica onde parou até sumir (`VIDA_SOLTA`).
   - Correndo, muitas e longe; andando, quase nenhuma; parada, nada. A destacada sai às vezes e anda pouco (`DESTACADA`). A que já estava no chão sob a pata é jogada de novo. No máximo `MAX_SOLTAS`, numa malha só.
 - **Deslizamento:** subindo encosta solta (`CEDE`), de tempos em tempos poucas pedras miúdas (`PEDRAS_DESLIZE`) escorrem morro abaixo, e o passo perde até `ATRASO_DESLIZE` por `DURA_DESLIZE` s. Não derruba, não prende e não acontece descendo.
-- **Custo:** dois trechos de cartões, uma malha de pedras e uma de lajes por chunk; etapas `chao-pedras` e `lajes` no TESTE DE GPU. Os programas compilam no boot (`pedrasDeAquecer`).
+- **Custo:** dois trechos de cartões, uma malha de pedras e uma de lajes por chunk; etapas da GPU `chao-pedras` e `lajes`. Os programas compilam no boot (`pedrasDeAquecer`).
 
 ## Trabalho que o quadro não faz
 Arquivos: `matrizes_fixas.ts`, `sim/altura_da_rota.ts`
@@ -245,6 +245,6 @@ O que foi medido ou estudado e recusado; o que depende do navegador ou do three 
 - **Normal por derivada no tronco:** pouparia vértices, mas a normal por vértice também move a leitura da sombra (`normalBias`), a neve na casca (`vNeveUp`) e a curva da beira.
 - **WebGPU e TSL, não agora:** não barateiam a GPU, que é o limite, e pedem reescrever todo `onBeforeCompile` e o pós. Rever se o multi-draw-indirect chegar ao Chrome Android sem flag, ou se o three resolver a [queda de fps no celular](https://github.com/mrdoob/three.js/issues/30560).
 - **MSAA no alvo da cena:** no WebGL2 do Chrome resolve por blit, caro em GPU de ladrilhos. **Occlusion query e Hi-Z:** resposta quadros atrasada, e de cima quase nada tapa um chunk inteiro.
-- **O Chrome Android quase nunca tem** o cronômetro de GPU (daí o [TESTE DE GPU](medicao.md#teste-de-gpu)), a compilação em paralelo (daí o aquecimento no boot) nem a instância com base; `WEBGL_multi_draw` poupa só CPU.
+- **O Chrome Android quase nunca tem** o cronômetro de GPU (daí as [etapas da GPU](medicao.md#etapas-da-gpu)), a compilação em paralelo (daí o aquecimento no boot) nem a instância com base; `WEBGL_multi_draw` poupa só CPU.
 - **`OffscreenCanvas` num Worker:** cena, toque e HUD por mensagem; só se a thread principal voltar a travar, ou se o [TETO DA TELA](medicao.md#teto-da-tela) mostrar bem mais de 60 nele e o jogo tiver folga. Isolamento cross-origin e WASM: nada pede.
 - **Adreno:** o vértice roda ao menos duas vezes (binning e ladrilho); `discard` desliga o early-Z da chamada; o sentido da profundidade não muda no meio do passe.

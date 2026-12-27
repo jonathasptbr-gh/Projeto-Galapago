@@ -5,7 +5,7 @@
  *
  * Três contas, no quadro parado, sem mexer em programa nenhum (só estado de
  * estêncil, profundidade, `colorWrite`, `material.visible` e `castShadow`, como
- * as etapas do TESTE DE GPU):
+ * as etapas da GPU):
  *
  * - **Tela** (`censoTela`): a cena desenhada num alvo próprio com estêncil, do
  *   mesmo tamanho do alvo da cena. Para cada categoria, um desenho inteiro com o
@@ -39,13 +39,13 @@ export interface ContextoCenso {
   camera(): THREE.Camera;
   sol(): THREE.DirectionalLight | null;
   invalidarSombra(motivo: string): void;
-  /** O quadro parado do TESTE DE GPU (estilo do quadro + `pipeline.render`). */
+  /** O quadro parado das etapas da GPU (estilo do quadro + `pipeline.render`). */
   desenharParado(): void;
   /** L5: o retângulo da tesoura do último passe de sombra (texels), `null` = o mapa inteiro. */
   tesoura(): readonly [number, number, number, number] | null;
 }
 
-/** As categorias do estudo (a etapa do TESTE DE GPU que as mede entre parênteses no relatório). */
+/** As categorias do estudo (a etapa da GPU que as mede entre parênteses no relatório). */
 export const CATEGORIAS = [
   'chao', 'grama-cartao', 'grama-cartao-pre', 'grama-cerda', 'moitas', 'copas', 'copas-pre', 'troncos', 'plantas',
   'rochas', 'chao-pedras', 'folhas-chao', 'frutos', 'vivos', 'lobo', 'agua', 'agua-extra', 'ceu', 'particulas', 'outros',
@@ -54,7 +54,7 @@ export type Categoria = (typeof CATEGORIAS)[number];
 
 /**
  * A categoria de um objeto desenhável, pelo nome: a tabela única do censo, das
- * etapas do TESTE DE GPU que escondem uma categoria inteira e do `?perf=1`.
+ * etapas da GPU que escondem uma categoria inteira e do `?perf=1`.
  */
 export function categoriaDe(o: THREE.Object3D): Categoria {
   // L3.3: os blocos e as juntas de sombra (`sombra-bloco:nível:cx,cz|Malha`) contam como a malha deles.
@@ -522,7 +522,7 @@ void main() { saida = vec4(texelFetch(tA, ivec2(gl_FragCoord.xy) + origem, 0).r,
 
 /**
  * A conta da sombra (ver o topo): o mapa redesenhado inteiro (sem os blocos de
- * sombra, que juntam as copas, como as etapas do TESTE DE GPU) com cada
+ * sombra, que juntam as copas, como as etapas da GPU) com cada
  * combinação de quem projeta, lido na tesoura. O receptor é o chão (o mapa só
  * com o chão): um texel tem sombra quando o mapa fica à frente dele. Cada
  * passo é um quadro inteiro desenhado.

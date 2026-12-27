@@ -1241,7 +1241,7 @@ describe('contorno da vista no mapa guardado (DS19)', () => {
     expect(f.passes.length, 'sem redesenho pelo sol').toBe(-1);
   });
 
-  it('com o sol congelado (TESTE DE GPU), o redesenho pedido segue o do jogo: nem uma malha a mais', () => {
+  it('com o sol congelado (etapas da GPU), o redesenho pedido segue o do jogo: nem uma malha a mais', () => {
     const { caixas, redesenho, quadro } = montar(GIRO);
     const conta = (p: Passe): number => { const set = new Set(p.desenhados); return caixas.filter((c) => set.has(c)).length; };
     for (let i = 0; i < 20; i++) quadro(0);

@@ -296,7 +296,7 @@ export class CameraRig {
   }
 
   updatePosition(): void {
-    // A CÂMERA PRÓXIMA mudou, com o modo de imagem ou no TESTE DE GPU.
+    // A CÂMERA PRÓXIMA mudou, com o modo de imagem ou nas etapas da GPU.
     if (this.proxima !== cameraProxima()) return this.updateProjection();
     this.euler.set(this.pitch + this.ajustePitch, this.yaw, 0, 'YXZ');
     this.back.set(0, 0, 1).applyEuler(this.euler);

@@ -1,6 +1,6 @@
 /**
- * TESTE DE GPU no jogo (2026-12-15): as etapas da ALTA que dá para desligar por
- * alguns segundos, o quadro parado que mede e o botão do painel ⚙ (MEDIÇÃO).
+ * As etapas da GPU no jogo (2026-12-15), do TESTE DE LIMITES: as partes da ALTA que dá para
+ * desligar por alguns segundos e o quadro parado que as mede.
  * A lógica (sequência, fases, restauração, cálculo) é `teste_gpu.ts`.
  *
  * AC17: cada item (etapa ou referência) só mede depois de todos os programas
@@ -34,13 +34,12 @@ import { TAMANHO_CHUNK } from './sim/mapa/campo';
 import type { EdicaoRelevo } from './sim/mapa/edicao_relevo';
 import { craterasDoChunk } from './sim/flora_plano';
 import { quadrosDaMataNoChunk } from './sim/mapa/mancha_contato';
-import { etapasDoTesteDaAgua } from './etapas_teste_agua';
 import { etapasPintura } from './estilo_pintura';
 import { categoriaDe, CATEGORIAS, type Categoria } from './visibilidade';
 import { foraDaSombra } from './visibilidade_etapas';
 import type { PerfilQualidade } from './qualidade';
 import type { Pipeline } from './render';
-import { INTERCALADO_PADRAO, OPCOES_PADRAO, RAJADA_PADRAO, TesteGpu, textoResultado, type EtapaGpu, type ItemTeste, type OpcoesTesteGpu } from './teste_gpu';
+import { INTERCALADO_PADRAO, OPCOES_PADRAO, RAJADA_PADRAO, TesteGpu, type EtapaGpu, type ItemTeste, type OpcoesTesteGpu } from './teste_gpu';
 
 export interface ContextoTesteGpu {
   pipeline: Pipeline;
@@ -108,10 +107,9 @@ const MARCA_DA_ETAPA = '|teste:';
 /** As marcas que o teste em curso pôs em uso: o programa recusado num lugar segue vivo no seguinte, onde pode não ser o dele. */
 const marcasEmUso = new Set<string>();
 /**
- * Outro programa para os materiais, com o texto que `mexer` devolve; o three o guarda ao lado do de sempre.
- * `variante`: o que muda o texto de um lugar para outro. O desfazer devolve o de antes.
+ * Outro programa para os materiais, com o texto que `mexer` devolve; o three o guarda ao lado do de sempre. O desfazer devolve o de antes.
  */
-export function comOutroPrograma(materiais: Iterable<THREE.Material>, etapa: string, mexer: (shader: ShaderDoMaterial) => void, variante = (): string => ''): () => void {
+export function comOutroPrograma(materiais: Iterable<THREE.Material>, etapa: string, mexer: (shader: ShaderDoMaterial) => void): () => void {
   const volta = [...materiais].map((m) => {
     const compilar = m.onBeforeCompile, chave = m.customProgramCacheKey;
     // Lida antes da troca: a chave padrão do three é o texto do `onBeforeCompile`, que passa a ser igual em todos.
@@ -121,7 +119,7 @@ export function comOutroPrograma(materiais: Iterable<THREE.Material>, etapa: str
       mexer(shader);
     };
     m.customProgramCacheKey = () => {
-      const marca = `${MARCA_DA_ETAPA}${etapa}|${variante()}`;
+      const marca = `${MARCA_DA_ETAPA}${etapa}|`;
       marcasEmUso.add(marca);
       return deAntes + marca;
     };
@@ -888,14 +886,9 @@ export class TesteGpuJogo {
   private registro: Record<string, unknown> | null = null;
   /** O tamanho da tela (px de CSS) no começo do teste. */
   private tela = [0, 0];
-  private readonly botao: HTMLButtonElement | null;
-  private readonly saida: HTMLElement | null;
-  private readonly painel: HTMLElement | null;
   /** Gancho de prova (e2e): chamado uma vez no fim (ou na interrupção), com tudo já restaurado. */
   aoFim: (() => void) | null = null;
-  /** AC21: o MAPA DE TESTES roda as etapas com o painel fechado (fechar o painel não cancela). */
-  exigirPainel = true;
-  /** A carga fixa (o relógio da GPU), que o MAPA DE TESTES mede também nas estações. */
+  /** A carga fixa (o relógio da GPU), que os testes do ensaio medem também fora daqui. */
   readonly carga: CargaFixa;
   private cargaMs: CargaDoTeste | null = null;
   private primeiro: ItemTeste | null = null;
@@ -907,20 +900,14 @@ export class TesteGpuJogo {
     this.carga = new CargaFixa(() => ctx.pipeline.renderer);
     this.teste = new TesteGpu(opcoes);
     this.teste.aoRestaurar = () => this.restaurarBase();
-    this.teste.aoMudar = () => this.mostrar();
-    this.botao = document.getElementById('testeGpu') as HTMLButtonElement | null;
-    this.saida = document.getElementById('testeGpuResultado');
-    this.painel = document.getElementById('configPanel');
-    this.botao?.addEventListener('click', () => (this.teste.ativo ? this.interromper('cancelado') : this.iniciar()));
+    this.teste.aoMudar = () => this.avisarFim();
     // Outra opção tocada durante o teste: restaura ANTES de a opção agir (fase
-    // de captura). Abrir ou fechar uma categoria (`summary`) não mexe em nada.
-    this.painel?.addEventListener(
+    // de captura). Abrir ou fechar uma categoria (`summary`) ou o painel não mexe em nada.
+    document.getElementById('configPanel')?.addEventListener(
       'click',
       (e) => {
-        if (!this.teste.ativo || !(e.target instanceof Element)) return;
-        const alvo = e.target.closest('button, input, select');
-        if (!alvo || alvo.id === 'testeGpu') return;
-        this.interromper(alvo.id === 'configFechar' ? 'painel fechado' : 'outra opção');
+        const alvo = this.teste.ativo && e.target instanceof Element ? e.target.closest('button, input, select') : null;
+        if (alvo && alvo.id !== 'configFechar') this.interromper('outra opção');
       },
       true,
     );
@@ -941,12 +928,12 @@ export class TesteGpuJogo {
 
   /**
    * Começa (o laço parte do próximo quadro). `opcoes` só para a prova no
-   * navegador; `soEtapas` (MAPA DE TESTES) escolhe as etapas, na ordem dela.
+   * navegador; `soEtapas` (TESTE DE LIMITES) escolhe as etapas, na ordem dela.
    */
   iniciar(opcoes?: Partial<OpcoesTesteGpu>, soEtapas?: readonly string[]): void {
     if (this.teste.ativo) return;
     // Lote 6: blocos intercalados; a prova no navegador pode pedir outro tamanho
-    // (e o roteiro curto do MAPA DE TESTES, a sequência sem blocos: `null`).
+    // (e o roteiro curto do TESTE DE LIMITES, a sequência sem blocos: `null`).
     this.teste.opcoes.intercalado = { ...INTERCALADO_PADRAO };
     this.teste.opcoes.rajada = RAJADA_PADRAO;
     this.teste.opcoes.cargas = 0;
@@ -966,21 +953,14 @@ export class TesteGpuJogo {
     espelho.cada = { girando: 1, andando: 1, parado: 1 };
     espelho.comoGirando = true;
     GUARDAR_BLOCOS.value = true;
-    this.prepararAgua(soEtapas ?? []);
     this.registro = null;
     this.cargaMs = this.primeiro = null;
     marcasEmUso.clear();
-    const todas = soEtapas ? this.etapas() : etapasDoJogo(this.ctx), etapas = soEtapas ? soEtapas.flatMap((id) => todas.filter((e) => e.id === id)) : todas;
+    const todas = this.etapas(), etapas = soEtapas ? soEtapas.flatMap((id) => todas.filter((e) => e.id === id)) : todas;
     this.andantes = new Set(etapas.filter((e) => e.andando).map((e) => e.id));
     this.passo = 0;
     this.tela = [window.innerWidth, window.innerHeight];
     this.teste.iniciar(etapas, performance.now());
-  }
-
-  /** O teste que compara os tamanhos da água parte da cheia, a de antes da opção; os outros medem a do jogo. */
-  prepararAgua(etapas: readonly string[]): void {
-    aguaMenor.guardar = etapas.includes('agua-1-3');
-    aguaMenor.doTeste = aguaMenor.guardar ? 0 : null;
   }
 
   interromper(motivo: string): void {
@@ -991,10 +971,6 @@ export class TesteGpuJogo {
   quadro(agora: number): boolean {
     if (!this.teste.ativo) return false;
     const ctx = this.ctx;
-    if (this.exigirPainel && this.painel && !this.painel.classList.contains('on')) {
-      this.interromper('painel fechado');
-      return false;
-    }
     try {
       const item = this.teste.quadro(agora, ctx.estavel()), cargas = this.teste.opcoes.cargas ?? 0;
       if (!item) {
@@ -1024,10 +1000,9 @@ export class TesteGpuJogo {
       const t2 = performance.now();
       // AC17: o aquecimento do item só fecha com os programas prontos.
       this.teste.registrar((t1 - t0) / rajada, (t2 - t0) / rajada, programasProntos(ctx.pipeline.renderer));
-      this.mostrarProgresso(agora);
       return true;
     } catch (e) {
-      console.error('TESTE DE GPU: erro, estado restaurado', e);
+      console.error('etapas da GPU: erro, estado restaurado', e);
       this.teste.falhou(e, performance.now());
       return false;
     }
@@ -1064,9 +1039,9 @@ export class TesteGpuJogo {
     return () => mover(-1);
   }
 
-  /** Todas as etapas que valem agora, também as do teste da água, que só o MAPA DE TESTES pede (e a prova de que cada uma tira algo do quadro). */
+  /** Todas as etapas que valem agora (e a prova de que cada uma tira algo do quadro). */
   etapas(): EtapaGpu[] {
-    return [...etapasDoJogo(this.ctx), ...etapasDoTesteDaAgua(this.ctx.cena)];
+    return etapasDoJogo(this.ctx);
   }
 
   /** Quadro parado avulso (prova no navegador): o estilo refeito e a cena desenhada, sem medir. */
@@ -1075,7 +1050,7 @@ export class TesteGpuJogo {
     this.ctx.pipeline.render(this.ctx.cena, this.ctx.camera());
   }
 
-  /** `teste_gpu` do COPIAR REGISTRO (null se o teste nunca rodou). */
+  /** O que o último teste mediu (null se nunca rodou). */
   paraRegistro(): Record<string, unknown> | null {
     if (this.teste.estado === 'parado') return null;
     return { ...(this.registro ?? {}), ...this.teste.paraRegistro(), ...(this.cargaMs ? { carga_ms: this.cargaMs } : {}) };
@@ -1097,7 +1072,6 @@ export class TesteGpuJogo {
       espelho.cada = b.espelho;
       espelho.comoGirando = false;
       GUARDAR_BLOCOS.value = false;
-      this.prepararAgua([]);
       ctx.pipeline.renderer.shadowMap.autoUpdate = b.autoUpdate;
       ctx.pipeline.uniforms.uBrumaForca.value = b.bruma;
       this.base = null;
@@ -1107,69 +1081,11 @@ export class TesteGpuJogo {
     ctx.aoTerminar();
   }
 
-  private ultimoProgresso = 0;
-  private mostrarProgresso(agora: number): void {
-    if (agora - this.ultimoProgresso < 250) return;
-    this.ultimoProgresso = agora;
-    this.mostrar();
+  /** O gancho do fim, uma vez, com tudo já restaurado. */
+  private avisarFim(): void {
+    if (this.teste.ativo || this.teste.estado === 'parado') return;
+    const { aoFim } = this;
+    this.aoFim = null;
+    aoFim?.();
   }
-
-  /** Botão e área do resultado: progresso durante, tabela e texto no fim. */
-  private mostrar(): void {
-    const t = this.teste;
-    if (this.botao) {
-      const p = t.progresso;
-      this.botao.textContent = t.ativo ? `CANCELAR TESTE (${Math.min(p.feito + 1, p.total)}/${p.total})` : 'TESTE DE GPU';
-      this.botao.classList.toggle('on', t.ativo);
-    }
-    const s = this.saida;
-    if (!s) return;
-    s.hidden = false;
-    s.replaceChildren();
-    if (t.ativo) {
-      const p = t.progresso;
-      linha(s, `medindo ${p.rotulo}… (alguns minutos; fechar o painel cancela)`);
-      return;
-    }
-    if (!t.ativo && t.estado !== 'parado') {
-      const fim = t.estado === 'fim';
-      if (!fim) linha(s, `interrompido (${t.motivo ?? '—'}); o jogo foi restaurado.`);
-      const r = t.resultado;
-      if (r) {
-        const tab = document.createElement('table');
-        const cab = tab.insertRow();
-        const comFaixa = r.etapas.some((e) => e.faixa_ms);
-        for (const c of ['desligado', 'ms', 'dif', '% quadro', ...(comFaixa ? ['faixa'] : [])]) {
-          const th = document.createElement('th');
-          th.textContent = c;
-          cab.appendChild(th);
-        }
-        const ref = tab.insertRow();
-        for (const c of ['referência', fmt(r.ref_ms), '', '100', ...(comFaixa ? [''] : [])]) ref.insertCell().textContent = c;
-        for (const e of r.etapas) {
-          const row = tab.insertRow();
-          const faixa = e.faixa_ms ? [`${fmt(-e.faixa_ms[1], true)} a ${fmt(-e.faixa_ms[0], true)}`] : comFaixa ? [''] : [];
-          for (const c of [e.rotulo, fmt(e.ms), fmt(-e.dif_ms, true), fmt(e.pct), ...faixa]) row.insertCell().textContent = c;
-        }
-        s.appendChild(tab);
-        for (const l of textoResultado(r)) linha(s, l);
-        linha(s, 'O resultado vai em teste_gpu no COPIAR REGISTRO.');
-      }
-      const aoFim = this.aoFim;
-      this.aoFim = null;
-      aoFim?.();
-    }
-  }
-}
-
-function fmt(v: number, sinal = false): string {
-  if (!Number.isFinite(v)) return '—';
-  const t = v.toFixed(1).replace('.', ',');
-  return sinal && v > 0 ? `+${t}` : t;
-}
-
-function linha(pai: HTMLElement, texto: string): void {
-  const d = document.createElement('div');
-  d.textContent = texto;
-  pai.appendChild(d);
 }

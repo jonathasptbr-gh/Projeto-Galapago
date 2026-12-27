@@ -1,4 +1,4 @@
-/** As opções do MAPA DE TESTES (`opcoes` do JSON) ligadas em Node, para a varredura e os testes. */
+/** As opções do ensaio (`opcoes` do JSON) ligadas em Node, para a varredura e os testes. */
 import { TESTES_LIGA_DESLIGA } from '../src/testes_versao';
 
 export function ligarOpcoesDoMundo(opcoes: readonly string[]): () => void {

@@ -2,10 +2,10 @@ import * as THREE from 'three';
 import { OTIM } from './otim';
 
 /**
- * AC14 — CHAVE DE MEDIÇÃO DA COPA T3 (guia em `docs/guias/medicao.md#teste-de-gpu`).
+ * AC14 — CHAVE DE MEDIÇÃO DA COPA T3 (guia em `docs/guias/medicao.md#etapas-da-gpu`).
  *
  * Uma chave do `OTIM` que nasce LIGADA (o jogo de hoje, o mesmo programa e a
- * mesma chave de programa) e que só o TESTE DE GPU desliga:
+ * mesma chave de programa) e que só uma etapa da GPU desliga:
  *
  * - `copaVentoNoVertice`: desligada, a copa T3 (cor e a gêmea do pré-passe,
  *   o mesmo texto de vértice) não soma a dobra do vento (B50, `dobraCopa`,
