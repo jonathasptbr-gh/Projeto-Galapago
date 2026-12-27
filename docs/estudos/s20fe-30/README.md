@@ -49,7 +49,7 @@ Segundo aparelho do jogo: Galaxy S20 FE (Adreno 650), modo Natural, 720 × 1444,
 - **Espelho das plantas:** 5,5 a 7,4 ms em cada quadro que o refaz. **Sombra:** 0,5 a 12, refeita em quase todo quadro. **Passe final:** 2,1. *Aparelho.* A conta erra nesses três; vale o medido.
 - **"3 vezes o S24 aqui, 5 a 6 ali"** não prova nada sobre a placa do S24: o piso dele é o pior entre processador e placa e quase não varia (9 a 13 ms).
 
-**O ritmo:** a placa enche a fila; um quadro sai em 17 ms, outro em 33, até ela travar e um levar 100. O limite de 30 (DS45) deve acertar o passo onde a placa cabe em ~28 ms e, onde não cabe, cair para 20. Não substitui os cortes. *Suposição, coerente com o medido.*
+**O ritmo:** a placa enche a fila; um quadro sai em 17 ms, outro em 33, até ela travar e um levar 100. O limite de 30 (DS45) acerta o passo onde a placa cabe: correndo na planície e perto do mar, 80 s a 29,3–30,1, com o p95 em 33 a 42 ms. Na montanha, 24 e, no fim, 17, com o p95 em 109: ele não substitui os cortes. *Aparelho, uma corrida só; não separa o lugar do calor.*
 
 ## 1. Cortes com a mesma imagem
 
