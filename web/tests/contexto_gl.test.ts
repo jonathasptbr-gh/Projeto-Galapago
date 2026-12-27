@@ -13,7 +13,10 @@ import { ligarSombraSoDaTela } from '../src/sombra_tela';
 function rendererFalso() {
   const domElement = new EventTarget();
   const passes: string[] = [];
-  const r = { domElement, getContext: () => ({}), getRenderTarget: () => null, setRenderTarget: () => undefined } as Record<string, unknown>;
+  const r = {
+    domElement, getContext: () => ({}), getRenderTarget: () => null, setRenderTarget: () => undefined,
+    initRenderTarget: () => undefined, properties: { get: () => ({}) },
+  } as Record<string, unknown>;
   const nascer = (nome: string): void => {
     r.shadowMap = { enabled: true, autoUpdate: true, needsUpdate: false, type: THREE.PCFShadowMap, render: () => { passes.push(nome); } };
     r.state = { buffers: { color: { setMask: () => { passes.push(`mascara ${nome}`); } }, depth: { getReversed: () => false } } };
@@ -65,11 +68,12 @@ describe('volta do contexto WebGL', () => {
     ligarRecorteDeChunks(r, cena, { camera: () => camera, chunks: () => null });
     ligarRecorteFloraNaTela(r, cena, () => camera);
     ligarVoltaDoContexto(r);
-    const inteiros = (): number => { const n = estadoCacheSombra.inteiros; r.shadowMap.render([sol()], cena, camera); return estadoCacheSombra.inteiros - n; };
-    expect(inteiros()).toBe(1);
+    const refeitos = (): number => estadoCacheSombra.inteiros + estadoCacheSombra.redesenhos;
+    const passe = (): number => { const n = refeitos(); r.shadowMap.render([sol()], cena, camera); return refeitos() - n; };
+    expect(passe()).toBe(1);
     voltar();
     passes.length = 0;
-    expect(inteiros()).toBe(1);
+    expect(passe()).toBe(1);
     expect(passes).toContain('novo');
     expect(passes.filter((p) => p.includes('velho'))).toEqual([]);
   });

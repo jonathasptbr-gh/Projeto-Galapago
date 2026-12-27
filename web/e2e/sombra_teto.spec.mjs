@@ -409,6 +409,16 @@ async function provar(minimo) {
   expect(controle.semCache).toBeUndefined();
   expect(controle.diferentes).toBeGreaterThan(0);
 
+  const alvo = await pagina.evaluate(() => {
+    const r = window.__GALAPAGO__.pipeline.renderer, gl = r.getContext(), antes = gl.getParameter(gl.FRAMEBUFFER_BINDING);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, r.properties.get(window.__GALAPAGO__.world.sun.shadow.map).__webglFramebuffer);
+    const cor = gl.getFramebufferAttachmentParameter(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.FRAMEBUFFER_ATTACHMENT_OBJECT_TYPE);
+    const completo = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, antes);
+    return { semCor: cor === gl.NONE, completo };
+  });
+  expect(alvo, 'o mapa de sombra só tem profundidade').toEqual({ semCor: true, completo: true });
+
   console.log('AC6b motivos', JSON.stringify(await pagina.evaluate(() => window.__GALAPAGO__.cacheSombra.motivos)));
   const percurso = await pagina.evaluate(() => ({ ...window.__GALAPAGO__.recorteFlora.percurso }));
   expect(percurso.conferidas, 'listas conferidas').toBeGreaterThan(100);
