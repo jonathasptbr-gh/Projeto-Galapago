@@ -30,12 +30,24 @@ O que os criadores do Chrome, do V8, do three e da GPU recomendam, cruzado com o
 | copas | margem 8% (2,3 ms); mata 30%, com a água cheia | mata 31% (11,6 ms) |
 | chão | não medido | vagalumes 16% (10,2 ms) |
 | passe final | margem 12% (3,6 ms), outono 5% (2,5) | 2,1 ms |
-| processador, no quadro | 10 a 12,5 ms; é o limite na margem e no campo | 10 a 24 ms |
+| processador, no quadro | 10 a 12,5 ms, no relógio baixo (abaixo) | 10 a 24 ms |
 
-- **Cuidado:** nas pedras a GPU estava a meio relógio, e os ms saem maiores. A sombra só se refaz em 25 a 50% dos quadros do MAPA (100% na neve). Uma rodada só; entre rodadas, 1 ms é ruído.
-- **Água:** de cheia a 1/3, poupou 1,4 a 2 ms no lago e nos vagalumes do S24. Os pontos em que ela roda no lago caem de 430 para 60 mil, e abaixo disso sobra pouco: 1/4 daria mais 1 ou 2 ms no S20 FE. *Conta.*
-- **Ordem sugerida, com a mesma imagem, à espera do sim do operador:** espelho das plantas (DS7); sombra com o sol baixo (DS2), medida antes, porque o MAPA quase não passa por esse horário; pré-passe nas moitas e nas plantas baixas (cortes 3 e 6 do S20 FE).
-- **Sem corte à vista:** as copas, porque tirar a conta do furo rendeu 2 ms, e o chão.
+- **Cuidado:** os ms da tabela são crus, e a porcentagem é de um desenho de teste de 24 a 47 ms, não do quadro do jogo. A sombra só se refaz em 25 a 50% dos quadros do MAPA (100% na neve).
+- **Ruído:** entre rodadas, o mesmo lugar variou até 2,8 ms (mata, lago, vagalumes, outono); a margem, 0,3: serve de controle.
+- **Água:** contra a rodada quente, 1/3 poupou 1,4 a 2 ms no lago e nos vagalumes do S24; contra a anterior a essa, 0,2 a 0,3, e a mata, sem água, melhorou 1. No lago ela cai de 430 para 60 mil pontos. *Conta.*
+
+### O registro cru do S24 (uma rodada, água em 1/3)
+
+- **O relógio engana o processador.** Segurando 60, o aparelho roda a CPU a ~40%: a carga fixa leva 3,2 ms no jogo e 1,4 a pleno, e `relogio_js_x` dá 2,3 a 2,6. Os 10 a 12,5 ms são desse relógio, por isso quase iguais em todo lugar; a pleno, o desenho leva 4 a 8.
+- **Quem limita é a GPU a pleno:** 8,6 ms no campo, 9,3 na margem, 10,6 a 11,5 em oito lugares, 12,3 na mata e 12,8 no outono. Para 100 de possível faltam 1 a 3 ms nesses dez.
+- **Onde vai a CPU:** o desenho é 67 a 84% do quadro. Cena 3,2 a 3,9 ms, percurso e cortes 2,0 a 2,7, sombra 1,4 a 2,9, espelho 0,5, água 0,5. Cena, percurso e cortes quase não mudam do campo (600 chamadas GL) ao outono (1.240): é custo fixo, não por chamada.
+- **A etapa do TESTE DE GPU mistura os dois:** no quadro parado, 13 a 16 dos 24 a 30 ms são envio na CPU. Da sombra, um terço é envio (3 a 4 dos 12 ms no outono); do espelho, metade (1,9 de 3,4 no lago). Moitas e passe final são só GPU.
+- **Os ms crus saem inflados:** em 5 dos 7 testes a referência subiu de ~24 para ~39 ms segundos depois de começar, com o relógio dado como cheio nas pontas. No pleno, a sombra do outono custa 9,2 ms por redesenho e 4,6 no quadro médio.
+- **Sem dono:** as etapas medidas somam 15 a 40% da cena; no lago, 29 dos 34 ms. Chão, copas, grama e troncos não rodaram no S24.
+- **Sol baixo, pela conta:** com a sombra refeita em todo quadro, a GPU a pleno dá 16 ms no outono (62 quadros), 14,5 na mata e 14,3 no alto. Sombra mais comprida pode custar mais: não medido.
+- **Engasgos da corrida:** os 6 são um quadro de 18 a 30 ms de trabalho no relógio baixo (desenho de 13 a 19, mais ~4,5 do preparo); um com coleta. Parada no outono, a microfauna fez um pico de 27,7 ms.
+- **Ordem sugerida, com a mesma imagem:** pôr chão, copas, grama e troncos no roteiro do S24, para dar dono ao resto; depois a sombra (o maior dono medido, DS19 e DS2), o espelho (DS7) e o pré-passe nas moitas e plantas baixas. À parte, o pico da microfauna.
+- **Sem corte à vista:** as copas, porque tirar a conta do furo rendeu 2 ms.
 
 ## O que aprendemos
 
