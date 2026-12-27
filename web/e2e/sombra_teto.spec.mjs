@@ -30,7 +30,7 @@ const ACOES = {
   },
   fogo: (segundos) => {
     const g = window.__GALAPAGO__;
-    for (let i = 0; i < segundos * 2; i++) g.fogo.passo(0.5);
+    for (let i = 0; i < segundos * 2; i++) (g.fogo.__passo ?? g.fogo.passo).call(g.fogo, 0.5);
     return g.fogo.focosVivos();
   },
   relevo: (tipo) => window.__GALAPAGO__.editarRelevo(tipo),
@@ -180,11 +180,14 @@ test.beforeEach(async ({ page }, { title }) => {
   };
 
   // O relógio do dia parado: o sol não redesenha, os remendos se acumulam e só os
-  // eventos mudam o mapa. O fogo, o Worker e o lobo seguem no tempo real do laço.
+  // eventos mudam o mapa. O fogo para junto: aceso, ele queima a flora sem parar, e a mistura teria sempre uma mudança à
+  // espera do próximo mapa. O Worker e o lobo seguem no tempo real do laço.
   relogio = (anda) => page.evaluate((a) => {
-    const t = window.__GALAPAGO__.tempo;
+    const { tempo: t, fogo: f } = window.__GALAPAGO__;
     t.__avancar ??= t.avancar;
     t.avancar = a ? t.__avancar : () => {};
+    f.__passo ??= f.passo;
+    f.passo = a ? f.__passo : () => {};
   }, anda);
 });
 
