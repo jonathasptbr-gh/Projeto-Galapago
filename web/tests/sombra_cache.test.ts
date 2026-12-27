@@ -311,8 +311,8 @@ function rendererFalso() {
   const gl = {
     FRAMEBUFFER, READ_FRAMEBUFFER, DRAW_FRAMEBUFFER, DEPTH_BUFFER_BIT: 0x100, NEAREST: 0x2600,
     drawingBufferWidth: 400, drawingBufferHeight: 800,
-    COLOR_ATTACHMENT0: 0x8ce0, TEXTURE_2D: 0xde1, NONE: 0,
-    framebufferTexture2D: vi.fn(), drawBuffers: vi.fn(), deleteTexture: vi.fn(),
+    COLOR_ATTACHMENT0: 0x8ce0, TEXTURE_2D: 0xde1,
+    framebufferTexture2D: vi.fn(), deleteTexture: vi.fn(),
     invalidateFramebuffer: vi.fn(),
     bindFramebuffer: (alvo: number, fb: object | null): void => {
       if (alvo === FRAMEBUFFER || alvo === READ_FRAMEBUFFER) real.read = fb;
@@ -391,7 +391,10 @@ function rendererFalso() {
     },
     getActiveCubeFace: () => 0,
     getActiveMipmapLevel: () => 0,
-    initRenderTarget: vi.fn(),
+    // Como o three: monta o alvo com a textura da cor.
+    initRenderTarget: vi.fn((alvo: THREE.WebGLRenderTarget) => {
+      Object.assign(r.properties.get(alvo.texture), { __webglTexture: alvo.texture });
+    }),
     clear: () => {
       limpezas++;
     },
@@ -807,7 +810,8 @@ describe('tesoura do passe de sombra (L5)', () => {
     // A cor sai do framebuffer do mapa uma vez só, e o alvo da cena volta a ser o ligado.
     const solta = f.gl.framebufferTexture2D;
     expect(solta.mock.calls).toEqual([[f.gl.FRAMEBUFFER, f.gl.COLOR_ATTACHMENT0, f.gl.TEXTURE_2D, null, 0]]);
-    expect(f.gl.drawBuffers).toHaveBeenCalledWith([f.gl.NONE]);
+    // E a memória dela é solta.
+    expect(f.gl.deleteTexture.mock.calls).toEqual([[mapa.texture]]);
     expect(f.r.getRenderTarget()).toBe(f.alvoCena);
     passe(f, m);
     expect(m.sol.shadow.map).toBe(mapa);

@@ -28,9 +28,9 @@ export function novoMapaDaSombra(largura: number, altura: number, nome: string, 
 const semCor = new WeakMap<THREE.RenderTarget, WebGLFramebuffer>();
 
 /**
- * Tira a cor do framebuffer de `alvo` e solta a memória dela. O three guarda a
- * lista de `drawBuffers` por framebuffer e não a refaz; o clear e o descarte da
- * cor passam a não ter efeito. Só para alvo de que ninguém lê a `texture`.
+ * Tira a cor do framebuffer de `alvo` e solta a memória dela: o clear e o
+ * descarte da cor passam a não ter efeito. Só para alvo de que ninguém lê a
+ * `texture`.
  */
 export function tirarCorDoAlvo(renderer: THREE.WebGLRenderer, alvo: THREE.WebGLRenderTarget): void {
   const props = renderer.properties;
@@ -41,7 +41,6 @@ export function tirarCorDoAlvo(renderer: THREE.WebGLRenderer, alvo: THREE.WebGLR
   const gl = renderer.getContext() as WebGL2RenderingContext;
   renderer.state.bindFramebuffer(gl.FRAMEBUFFER, fb);
   gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, null, 0);
-  gl.drawBuffers([gl.NONE]);
   const cor = (props.get(alvo.texture) as { __webglTexture?: WebGLTexture }).__webglTexture;
   if (cor !== undefined) gl.deleteTexture(cor);
   semCor.set(alvo, fb);

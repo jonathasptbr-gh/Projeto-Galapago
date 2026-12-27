@@ -766,7 +766,7 @@ export function sombraDispensavel(
 const COR_DO_ALVO = [0x8ce0];
 
 /**
- * Cria (no formato do passe: D16 + cor R8) e limpa o mapa do `mapSize` atual
+ * Cria (no formato do passe: D16, sem cor) e limpa o mapa do `mapSize` atual
  * do sol, sem desenhar a cena. Só com a sombra ligada (`ligarSombraSoDaTela`);
  * devolve se há mapa (com `sombraD16` desligada o three faz o dele no passe).
  */
@@ -808,7 +808,7 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
     medindo = c !== null && c.medindo ? c : null;
     medindo?.trocar('sombra');
     aplicarFragmentoVazio(OTIM.sombraFragmentoVazio);
-    // O clear do mapa continua limpando a cor (nada a carregar da memória).
+    // O clear do mapa continua limpando a cor, se houver (nada a carregar da memória).
     renderer.state.buffers.color.setMask(true);
     sombraEmCurso = sol.shadow;
   };
@@ -1500,14 +1500,14 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
     return nova;
   };
 
-  /** O three limpa ao entrar no alvo: no remendo ele fica, só a cor é descartada. */
+  /** O three limpa ao entrar no alvo: no remendo ele fica; só a cor, se houver (o mapa do three), é descartada. */
   const soDescartarCor = (): void => {
     gl.invalidateFramebuffer(gl.FRAMEBUFFER, COR_DO_ALVO);
   };
 
   /**
    * Os dinâmicos no mapa, na pose do cache: guarda na reserva o estático do
-   * retângulo deles e os desenha só ali (tesoura, sem limpar; a cor do alvo é
+   * retângulo deles e os desenha só ali (tesoura, sem limpar; a cor, se houver, é
    * descartada ao entrar, nada a carregar). Sem retângulo (só no redesenho):
    * o mapa inteiro, sem limpar, e o próximo quadro redesenha.
    */

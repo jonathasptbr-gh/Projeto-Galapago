@@ -81,13 +81,13 @@ O que come parte do ganho, e por isso não prometo a divisão por oito:
 - **Caminho de hoje** com o ACELERADOR ligado e na troca entre sol e lua.
 - **Leem os dois mapas:** as duas leituras do material (`sombra_amostras.ts`), os feixes de luz (`render.ts`) e a luz da noite no vértice (`luz_dos_elementos.ts`).
 - **Armadilha:** a leitura de 1 se acha pelo texto do three; trocar a de 5 antes faz a grama ler 5, sem erro.
-- **Memória:** hoje, ~153 MB nas duas faixas de zoom. Dois mapas do tamanho da faixa perto, sem a cor que ninguém lê, servem todo zoom com ~143. *Conta.* Só vale se o custo seguir a área desenhada, o que o corte 1 responde.
+- **Memória:** hoje, ~101 MB nas duas faixas de zoom, só profundidade. Dois mapas do tamanho da faixa perto servem todo zoom com ~143. *Conta.* Só vale se o custo seguir a área desenhada, o que o corte 1 responde.
 
 ## O que mais rende
 
-**Corte 1, imagem idêntica (sem decisão, já liberado):** limpar só a região desenhada, em vez do mapa inteiro, e soltar a cor de 8 bits que acompanha a profundidade e ninguém lê.
+**Corte 1, imagem idêntica (sem decisão, já liberado):** limpar só a região desenhada, em vez do mapa inteiro.
 
-- O tempo que rende é incerto: a etapa `sombra` menos `sombra-objetos` dá o teto. A memória cai ~51 MB (*conta*).
+- O tempo que rende é incerto: a etapa `sombra` menos `sombra-objetos` dá o teto.
 - Limpar a região antiga **e** a nova, para nunca sobrar resto velho.
 
 **Reserva, se ainda faltar:**
