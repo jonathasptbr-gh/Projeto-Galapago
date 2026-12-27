@@ -2008,7 +2008,18 @@ describe('a mistura de dois mapas (`sombra_mistura`)', () => {
     grupo.visible = true;
     outro.visible = false;
     expect(noRemendo()).toEqual([doLobo]);
+    // Escondido e longe, também não alarga o pedaço que se redesenha; o de volta traz o material da sombra.
+    const tesoura = quadro().passes[0].tesoura;
+    outro.position.set(4, 0.5, 4);
+    quadro();
+    expect(quadro().passes[0].tesoura).toEqual(tesoura);
+    outro.position.set(1, 0.5, 1);
+    const malha = outro.children[0] as THREE.Mesh, vestida = malha.customDepthMaterial;
+    expect(vestida).toBeDefined();
+    malha.customDepthMaterial = undefined;
     outro.visible = true;
+    expect(noRemendo()).toEqual([doLobo, malha]);
+    expect(malha.customDepthMaterial).toBe(vestida);
     m.cena.remove(m.lobo);
     expect(noRemendo()).toEqual([outro.children[0]]);
   });
