@@ -39,7 +39,7 @@ Os relatados pelo operador e os defeitos que as sessões acham; cada um sai da t
 | B116 | degrau reto de tom na água, como um quadrado da grade: na encosta (acima da soleira), nos vagalumes e, fraco, no lago; causa desconhecida | água | aberto, sem pressa |
 | B118 | sombra com o sol a 8° ou menos: num ensaio a troca de mapa ainda aparecia um pouco (1,26×), sem causa achada; de 8° a 5,7°, a lua e o lobo correndo e pulando não foram vistos em movimento. Se aparecer, encurtar antes o intervalo da mistura | sombra | a olhar no aparelho |
 | B119 | pulo e bote na montanha (2C-05, 07, 08 e 12) | criatura | em curso |
-| B120 | peixe que atravessa a queda, pássaro na cheia, árvore na pedra, cogumelo na parede, toque duplo longe, traço no TELEPORTE (2C-04, 09, 10, 17 a 19) | fauna, flora, toque | em curso |
+| B121 | casos raros dos bichos na água: ao sair do seco, o peixe não confere o desnível (`aguaVizinha`, `sairDoSeco`; lido, sem teste) nem a queda que corta a célula do junco rente à margem; o pássaro do chão sem terra seca ao alcance ainda pousa na água | fauna | aberto, sem pressa |
 | B117 | o guia da água e o `main.ts` contam com o TELEPORTE › CORREDEIRA, mas o botão não existe no `index.html` | menu | aberto |
 
 ## Esqueleto — o jogo em versão crua (Agora)
