@@ -18,7 +18,7 @@ O [contrato](../AGENTS.md) diz o que vale; aqui fica o como.
 - Fazer direto o que é pequeno ou depende do contexto da conversa.
 - Delegar fatia autocontida quando há independência real ou ganho de contexto. O briefing traz objetivo e aceite, caminhos, invariantes, limites, comando de verificação e retorno esperado.
 - **Um escritor por clone por vez.** Leitura pode ser paralela; escrita, não. Trabalhador não redelega; correção relacionada volta ao mesmo agente. Conferir o diff e a evidência do trabalhador, não só o relato.
-- **Modelo e esforço** (operador): quem abre a sessão escolhe os dois pela tarefa e os escreve sempre no `create_session` (`model` e `effort`; o esforço só se escolhe na abertura). Na dúvida entre dois, o de cima.
+- **Modelo e esforço** (operador): quem abre a sessão escolhe os dois pela tarefa e os escreve sempre no `create_session` (`model` e `effort`; o esforço só se escolhe na abertura). Na dúvida entre dois, o de cima. Só Sonnet e Opus: **nunca o Fable**, nem em agente de dentro da sessão.
   - **Sonnet, médio:** lote mecânico e bem descrito (tirar espécie, trocar cor ou valor, limpeza, só documentos). **Opus, médio:** lote comum, publicação, avaliação.
   - **Opus, alto:** investigação, estudo, desempenho, sombra e luz, água, geração do mundo, revisão visual ou lote que mexe em muitos sistemas.
 
