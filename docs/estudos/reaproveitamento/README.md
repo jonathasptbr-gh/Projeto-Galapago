@@ -127,7 +127,7 @@ Vale pela simplicidade; o cético mediu o tempo do primeiro ponto, sozinho, e fi
 - **Como ficaria:** `apoioEm(x, z, prof, saida)`, sem criar objeto; o salto entre pedras e o mergulho seguem só dela.
 - **Atenção:** para ela nada muda; para os bichos muda, e por isso vai num commit à parte, como correção.
 
-## Pedem o seu sim antes
+## Poderiam sair, e ficam
 
 | o que sairia | por que pergunta |
 |---|---|
@@ -135,7 +135,7 @@ Vale pela simplicidade; o cético mediu o tempo do primeiro ponto, sozinho, e fi
 | Passada de reserva para animal sem osso nas patas (`sim/pegadas.ts`, ~120 linhas) | o lobo não precisa; outro corpo, no futuro, talvez |
 | Vento antigo em pedra, tronco caído, galho e raiz (`world.ts`, ~15 linhas) | muda a imagem: hoje eles mexem até ~2 cm com o vento |
 
-Sem resposta, os três ficam como estão.
+Decidido pelo operador: os três ficam como estão.
 
 ## O que parece repetido e não vale juntar
 

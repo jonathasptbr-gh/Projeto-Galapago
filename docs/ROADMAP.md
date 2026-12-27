@@ -5,7 +5,7 @@ Lista única do que fazer, só com o vivo; é a tela do operador. O método est�
 ## Agora
 
 - **Prioridade (operador, 24/12):** **só desempenho**, com exclusividade: a fila OT. Os biomas e a ambientação já satisfazem: ali, só ajuste pontual. O topo da lista, com os números: [o que pesa hoje](estudos/desempenho-navegador/README.md#o-que-pesa-hoje).
-- **Em curso (operador, 27/12), sem mudar o jogo:** caça a bugs (falta desenho, água e som) e estudo de reaproveitamento. Os da SOBREVIVÊNCIA (SB1 a SB3) só se registram até ela ser refinada.
+- **Em curso (operador, 27/12), sem mudar o jogo:** caça a bugs (desenho, água e som depois de 30/12) e reaproveitamento (DS50, DS51). Os da SOBREVIVÊNCIA (SB1 a SB3) só se registram até ela ser refinada.
 - **Meta atual:** a de folga, 90 e 75 de FPS potencial **em economia de energia** (os 60 em todo lugar, cumpridos). **Objetivo final:** 60 reais o tempo todo, sem travada, e uns 100 de potencial em todos os lugares. S20 FE: só teste eventual (operador, 27/12).
 - **S24 com a água em 1/3 (DS47), fora do carregador:** 60 reais nos 13 lugares; corrida com 6 engasgos de 33 ms. Fica em 1/3 (operador).
 - **S24 em economia de energia, quente e sem limite:** em 27/12, sombra 63, grama e copas 74, montanha 76, lago 83, tudo junto 84, noite 87, incêndio 98. Na corrida, 12 engasgos de 33 ms. **Falta** repetir com dois mapas de sombra e olhar o PÔR DO SOL.
