@@ -113,7 +113,6 @@ export interface VersaoEnsaio {
 export interface ConfigMapaTestes {
   formato: number;
   semente: number;
-  /** SUB-BOSQUE fixo no ensaio (1–3; o chão da mata, FL1). */
   estacoes: EstacaoEnsaio[];
   /** As estações só do TESTE DE LIMITES. */
   estresse: EstacaoDeEstresse[];

@@ -68,4 +68,3 @@ export function alvoDaVirada(estacaoAtual: number, total = 4): { estacao: number
 export function rotuloVirada(nomeDestino?: string): string {
   return nomeDestino ? `VIRADA DA ESTAÇÃO: MEIO → ${nomeDestino.toUpperCase()}` : 'VIRADA DA ESTAÇÃO: PULAR AO MEIO';
 }
-
