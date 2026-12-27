@@ -295,6 +295,8 @@ interface Passe {
   indices: Map<THREE.Object3D, number>;
   /** Do mundo ao mapa, na câmera com que o passe desenhou. */
   matriz: THREE.Matrix4;
+  /** O mapa em que o passe desenhou. */
+  alvo: THREE.WebGLRenderTarget;
 }
 
 /** Uma cópia de profundidade como a GPU a faria: de onde leu e onde gravou (os framebuffers ligados de verdade). */
@@ -369,7 +371,7 @@ function rendererFalso() {
         for (const o of desenhados as THREE.InstancedMesh[]) if (o.isInstancedMesh) instancias.set(o, { n: o.count, geo: o.geometry });
         const indices: Passe['indices'] = new Map();
         for (const o of desenhados as THREE.Mesh[]) if (o.geometry.index) indices.set(o, Math.min(o.geometry.drawRange.count, o.geometry.index.count));
-        passes.push({ desenhados, tesoura: mapa.scissorTest ? mapa.scissor.toArray() : null, instancias, indices, matriz: sol.shadow.matrix.clone() });
+        passes.push({ desenhados, tesoura: mapa.scissorTest ? mapa.scissor.toArray() : null, instancias, indices, matriz: sol.shadow.matrix.clone(), alvo: mapa });
         r.setRenderTarget(antes);
       },
     },
@@ -394,7 +396,10 @@ function rendererFalso() {
     },
     getActiveCubeFace: () => 0,
     getActiveMipmapLevel: () => 0,
-    initRenderTarget: vi.fn(),
+    // Como o three: monta o alvo com a textura da cor.
+    initRenderTarget: vi.fn((alvo: THREE.WebGLRenderTarget) => {
+      Object.assign(r.properties.get(alvo.texture), { __webglTexture: alvo.texture });
+    }),
     clear: () => {
       limpezas++;
     },
@@ -825,18 +830,18 @@ describe('tesoura do passe de sombra (L5)', () => {
     expect(mapa.depthTexture!.type).toBe(THREE.UnsignedShortType);
     expect(mapa.depthTexture!.format).toBe(THREE.DepthFormat);
     expect(mapa.depthTexture!.compareFunction).toBe(THREE.LessEqualCompare);
-    // A cor sai do framebuffer do mapa uma vez só, e o alvo da cena volta a ser o ligado.
-    const solta = f.gl.framebufferTexture2D;
-    expect(solta.mock.calls).toEqual([[f.gl.FRAMEBUFFER, f.gl.COLOR_ATTACHMENT0, f.gl.TEXTURE_2D, null, 0]]);
+    // A cor sai do framebuffer dele e do par uma vez só, e o alvo da cena volta a ser o ligado.
+    const solta = f.gl.framebufferTexture2D, semCor = [f.gl.FRAMEBUFFER, f.gl.COLOR_ATTACHMENT0, f.gl.TEXTURE_2D, null, 0];
+    expect(solta.mock.calls).toEqual([semCor, semCor]);
     expect(f.gl.drawBuffers).toHaveBeenCalledWith([f.gl.NONE]);
     expect(f.r.getRenderTarget()).toBe(f.alvoCena);
     passe(f, m);
     expect(m.sol.shadow.map).toBe(mapa);
-    expect(solta).toHaveBeenCalledTimes(1);
+    expect(solta).toHaveBeenCalledTimes(2);
     // O contexto volta: o three monta outro framebuffer, com a cor, e ela sai dele também.
     (f.r.properties.get(mapa) as { __webglFramebuffer: object }).__webglFramebuffer = { fb: 'novo' };
     passe(f, m);
-    expect(solta).toHaveBeenCalledTimes(2);
+    expect(solta).toHaveBeenCalledTimes(3);
     OTIM.sombraD16 = false;
     passe(f, m);
     expect(m.sol.shadow.map).not.toBe(mapa);
@@ -1861,20 +1866,120 @@ describe('a mistura de dois mapas (`sombra_mistura`)', () => {
       const p = new THREE.Vector3(3, 1.5, -2), noNovo = p.clone().applyMatrix4(m.sol.shadow.matrix);
       const noAntes = p.clone().applyMatrix4(matrizes.get(M.tSombraAntes.value[0]!)!);
       expect(noNovo.applyMatrix4(M.uSombraAntes.value[0]).distanceTo(noAntes)).toBeLessThan(1e-5);
+      // Quem lê a câmera da sombra depois do passe a acha na pose do mapa novo.
+      const c = m.sol.shadow.camera;
+      for (const v of [c.matrixWorldInverse, c.matrixWorld.clone().invert()]) {
+        const noClip = p.clone().applyMatrix4(v).applyMatrix4(c.projectionMatrix).multiplyScalar(0.5).addScalar(0.5);
+        expect(noClip.distanceTo(p.clone().applyMatrix4(m.sol.shadow.matrix))).toBeLessThan(1e-5);
+      }
     }
   });
 
   it('o lobo anda nos dois mapas enquanto o de antes pesa, e só no novo depois', () => {
     const { m, quadro } = montar();
-    for (let i = 0; i < 40; i++) quadro(GIRO);
-    let comDois = 0;
+    // Longe do eixo e num mapa fino, as duas poses põem o lobo em texels bem diferentes.
+    m.sol.shadow.mapSize.set(4096, 4096);
+    m.lobo.position.x = 5;
+    const poses = new Map<THREE.WebGLRenderTarget, THREE.Matrix4>();
+    const andar = (giro: number): ReturnType<typeof quadro> => {
+      const q = quadro(giro);
+      poses.set(q.mapa as THREE.WebGLRenderTarget, m.sol.shadow.matrix.clone());
+      return q;
+    };
+    for (let i = 0; i < 40; i++) andar(GIRO);
+    let comDois = 0, separados = 0;
     for (let i = 0; i < 24; i++) {
-      m.lobo.position.x += 0.05;
-      const q = quadro(i < 12 ? GIRO : 0), so = q.passes.filter((p) => p.desenhados.length === 1 && p.desenhados[0] === m.lobo.children[0]);
+      m.lobo.position.x -= 0.05;
+      const q = andar(i < 12 ? GIRO : 0), so = q.passes.filter((p) => p.desenhados.length === 1 && p.desenhados[0] === m.lobo.children[0]);
       expect(so.length).toBe(q.peso > 0 ? 2 : 1);
-      if (q.peso > 0) comDois++;
+      expect(new Set(so.map((p) => p.alvo)).size).toBe(so.length);
+      const lugares = so.map((p) => {
+        const [x, y, w, h] = p.tesoura!, c = m.lobo.position.clone().applyMatrix4(poses.get(p.alvo)!).multiplyScalar(4096);
+        // No mapa em que entrou, na pose dele.
+        expect(Math.hypot(x + w / 2 - c.x, y + h / 2 - c.y)).toBeLessThan(1.5);
+        return c;
+      });
+      if (q.peso === 0) continue;
+      comDois++;
+      if (lugares[0].distanceTo(lugares[1]) > 4) separados++;
     }
     expect(comDois).toBeGreaterThan(8);
+    expect(separados).toBeGreaterThan(4);
+  });
+
+  it('a conferência da cena, que custa quase um mapa, roda uma vez por intervalo e longe do quadro que desenha', () => {
+    const conta = vi.spyOn(Assinatura.prototype, 'terminar');
+    const { quadro } = montar();
+    const medir = (n: number, giro: number): { mapas: number; fora: number } => {
+      let mapas = 0, fora = 0;
+      for (let i = 0; i < n; i++) {
+        conta.mockClear();
+        if (quadro(giro).ultimo === 'redesenho') mapas++;
+        else fora += conta.mock.calls.length;
+      }
+      return { mapas, fora };
+    };
+    for (let i = 0; i < 40; i++) quadro();
+    expect(medir(80, 0)).toEqual({ mapas: 0, fora: 10 });
+    for (let i = 0; i < 40; i++) quadro(GIRO);
+    // O sol já pede cada mapa: só um intervalo em quatro confere.
+    expect(medir(160, GIRO)).toEqual({ mapas: 20, fora: 5 });
+  });
+
+  it('andando com o sol parado, o mapa nasce antes de a vista chegar à borda; o de antes só cai se faltar mais que a tolerância', () => {
+    // Em 8 quadros a vista anda 1,6 ou 2,7 u; a arrancada de 2,6 u ainda cabe no mapa novo, e só no de antes do passo curto.
+    for (const [passo, cai] of [[0.2, false], [0.33, true]] as const) {
+      const { m, foco, quadro } = montar();
+      definirChaoDaSombra(() => ({ caixas: [-90, -90, 90, 90, 0, 0] }));
+      m.chao.scale.set(3, 1, 3);
+      const andar = (u: number = passo): ReturnType<typeof quadro> => {
+        m.lobo.position.x = foco.x += u;
+        m.camera.position.x += u;
+        m.camera.updateMatrixWorld();
+        return quadro();
+      };
+      for (let i = 0; i < 30; i++) quadro();
+      const vistos = Array.from({ length: 60 }, () => andar()), novos = vistos.filter((q) => q.ultimo === 'redesenho');
+      expect(novos.length, String(passo)).toBeGreaterThan(5);
+      expect(novos.every((q) => q.motivo === 'contorno' && !q.seco), String(passo)).toBe(true);
+      for (let i = 0; i < 20 && andar().peso !== 1; i++);
+      const q = andar(2.6);
+      expect([q.ultimo, q.peso > 0], String(passo)).toEqual(['remendo', !cai]);
+    }
+    // Depressa, o mapa que entrou de uma vez não espera o relógio: o seguinte entra misturado.
+    const { m, foco, quadro } = montar();
+    definirChaoDaSombra(() => ({ caixas: [-90, -90, 90, 90, 0, 0] }));
+    m.chao.scale.set(3, 1, 3);
+    for (let i = 0; i < 30; i++) quadro();
+    let misturados = 0;
+    for (let i = 0; i < 60; i++) {
+      m.lobo.position.x = foco.x += 0.4;
+      m.camera.position.x += 0.4;
+      m.camera.updateMatrixWorld();
+      const q = quadro();
+      if (q.ultimo === 'redesenho' && !q.seco) misturados++;
+    }
+    expect(misturados).toBeGreaterThan(2);
+  });
+
+  it.each([
+    ['a noite sem lua', (m: ReturnType<typeof mundo>) => { m.sol.intensity = 0; }],
+    ['o relógio acelerado', () => definirSombraSempreRefeita(() => true)],
+    ['a chave desligada', () => umMapaSo()],
+    ['o erro no passe', (_m: unknown, f: ReturnType<typeof rendererFalso>) => { f.gl.blitFramebuffer.mockImplementation(() => { throw new Error('provocado'); }); }],
+  ] as [string, (m: ReturnType<typeof mundo>, f: ReturnType<typeof rendererFalso>) => void][])('%s tira o mapa de antes dos materiais', (_, provocar) => {
+    onTestFinished(() => definirSombraSempreRefeita(null));
+    const { f, m, quadro } = montar();
+    for (let i = 0; i < 40; i++) quadro(GIRO);
+    for (let i = 0; i < 10 && quadro(GIRO).peso < 0.5; i++);
+    expect(M.uPesoAntes.value[0]).toBeGreaterThan(0.4);
+    provocar(m, f);
+    try {
+      quadro(GIRO);
+    } catch (e) {
+      expect((e as Error).message).toBe('provocado');
+    }
+    expect(M.uPesoAntes.value[0]).toBe(0);
   });
 
   it('com tudo parado nenhum mapa nasce e o de antes não se lê', () => {
@@ -1952,6 +2057,9 @@ describe('a mistura de dois mapas (`sombra_mistura`)', () => {
       const vistos = Array.from({ length: 48 }, () => quadro(giro));
       expect(vistos.filter((q) => q.ultimo === 'redesenho').length, motivo).toBe(6);
       expect(vistos.some((q) => q.seco), motivo).toBe(false);
+      // Com tudo parado, nenhum.
+      for (let i = 0; i < 30; i++) quadro();
+      expect(Array.from({ length: 96 }, () => quadro()).filter((q) => q.ultimo === 'redesenho').length, motivo).toBe(0);
       // E ela segue conferida pelo contorno: a vista que pula para o lado redesenha na hora.
       m.camera.position.x += 12;
       m.camera.updateMatrixWorld();
@@ -1967,10 +2075,27 @@ describe('a mistura de dois mapas (`sombra_mistura`)', () => {
       const mortos: string[] = [];
       a.addEventListener('dispose', () => mortos.push('a'));
       b.addEventListener('dispose', () => mortos.push('b'));
+      // A memória está na profundidade; quem solta um solta a dele, e o par vai junto.
+      [b, a][qual].depthTexture!.addEventListener('dispose', () => mortos.push('profundidade do outro'));
+      expect(f.gl.deleteTexture).toHaveBeenCalledWith(b.texture);
       [a, b][qual].dispose();
-      expect([...mortos].sort()).toEqual(['a', 'b']);
+      expect([...mortos].sort()).toEqual(['a', 'b', 'profundidade do outro']);
       expect(parDoMapa(f.r, a)).not.toBe(b);
     }
+  });
+
+  it('o mapa que morre não fica nos materiais: o giro do aparelho não deixa textura órfã', () => {
+    const { m, quadro } = montar();
+    for (let i = 0; i < 40; i++) quadro(GIRO);
+    for (let i = 0; i < 10 && quadro(GIRO).peso < 0.5; i++);
+    const novo = m.sol.shadow.map!, deAntes = M.tSombraAntes.value[0];
+    expect(deAntes).not.toBeNull();
+    expect(deAntes).not.toBe(novo.depthTexture);
+    novo.depthTexture!.dispose();
+    novo.dispose();
+    m.sol.shadow.map = null;
+    expect([M.tSombraAntes.value[0], M.uPesoAntes.value[0]]).toEqual([null, 0]);
+    expect(quadro(GIRO)).toMatchObject({ ultimo: 'redesenho', seco: true, peso: 0 });
   });
 
   it('todo material do three que lê a sombra do sol divide os uniforms do segundo mapa, com o clone dele no meio', () => {
@@ -1986,8 +2111,10 @@ describe('a mistura de dois mapas (`sombra_mistura`)', () => {
   it('as leituras são as de antes, repartidas: 5 no disco, cada ponto dele uma vez, ou 1', () => {
     expect(LE_OS_DOIS_MAPAS).toBe(true);
     const cinco = THREE.ShaderChunk.shadowmap_pars_fragment;
-    const lacos = [...cinco.matchAll(/for \( int j = (\w+); j < (\w+); j \+\+ \) shadow \+= texture\( (\w+)/g)].map((x) => x.slice(1, 4));
-    expect(lacos).toEqual([['0', 'doAntes', 'tSombraAntes'], ['doAntes', '5', 'shadowMap']]);
+    // Limite fixo e saída no `break`: com voltas variáveis o D3D não compila.
+    const lacos = [...cinco.matchAll(/for \( int j = ([^)]+) \) \{\s*if \( ([^)]+) \) break;\s*shadow \+= texture\( (\w+)/g)].map((x) => x.slice(1, 4));
+    expect(lacos).toEqual([['0; j < 5; j ++', 'j >= doAntes', 'tSombraAntes'], ['4; j >= 0; j --', 'j < doAntes', 'shadowMap']]);
+    expect(cinco).toContain('shadow = 0.0;');
     expect(new Set([0, 1, 2, 3, 4].map((j) => (j * 3) % 5)).size).toBe(5);
     expect(SOMBRA_UMA_AMOSTRA.split('shadow = texture(').length - 1).toBe(2);
     expect(SOMBRA_UMA_AMOSTRA).not.toContain('vogelDiskSample( ( j');

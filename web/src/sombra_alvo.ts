@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { esquecerMapa } from './sombra_mistura';
 
 /**
  * O ALVO DO MAPA DE SOMBRA: só a profundidade.
@@ -44,13 +45,15 @@ export function parDoMapa(renderer: THREE.WebGLRenderer, alvo: THREE.WebGLRender
       if (pares.get(a) !== b) return;
       pares.delete(a);
       pares.delete(b);
+      esquecerMapa(a.depthTexture);
+      esquecerMapa(b.depthTexture);
       b.depthTexture?.dispose();
       b.dispose();
     });
   };
   soltar(alvo, novo);
   soltar(novo, alvo);
-  // Limpo já: o driver aloca aqui (no boot, atrás da tela de carregamento), não no meio do jogo.
+  // Limpo já: o driver aloca aqui, junto com o outro, e não no primeiro mapa misturado.
   tirarCorDoAlvo(renderer, novo);
   limparAlvo(renderer, novo);
   return novo;

@@ -1976,6 +1976,7 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
     if (!conferida && pendente === '' && !soOSol && agora >= decisao - INTERVALO_MISTURA_MS / 2) {
       conferida = true;
       pendente = conferirTudo(sol, camera);
+      if (cache.naoCabe !== '' && (pendente === 'borda' || pendente === 'profundidade')) pendente = '';
     }
     juntarDinamicos();
     if (_dinamicos.length !== 0 && retanguloDosDinamicos(sol) === null) return 'dinamico';
@@ -1988,11 +1989,12 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
     if (_faixas.length !== 0) return 'faixa';
     if (antes.valido && antes.contorno !== null && !cabeNoContorno(antes.contorno, _verts, n, -TOLERANCIA_ANTES_U)) antes.valido = false;
     seco = false;
+    // Perto da borda o mapa nasce assim que a mistura de antes acaba, sem esperar a vista sair e ele entrar de uma vez.
+    if (agora - cache.nasceu >= INTERVALO_MISTURA_MS && cache.contorno !== null && !cabeNoContorno(cache.contorno, _verts, n, FOLGA_MISTURA_U / 2)) return 'contorno';
     if (agora < decisao) return '';
     decisao = agora + INTERVALO_MISTURA_MS;
     conferida = false;
     if (pendente !== '') return pendente;
-    if (cache.contorno !== null && !cabeNoContorno(cache.contorno, _verts, n, FOLGA_MISTURA_U / 2)) return 'contorno';
     if (vigiadosMudaram()) return 'uniforme';
     if (andarDaSombra(cache.dir, _dir, estadoCacheSombra.hSol) * pxDaCena(camera) > ATRASO_MAX_PX) return 'sol';
     return '';
@@ -2090,6 +2092,7 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
     const w = Math.min(sombra.mapSize.x, teto), h = Math.min(sombra.mapSize.y, teto);
     sombra.map = novoMapaDaSombra(w, h, sol.name + '.shadowMap', renderer.state.buffers.depth.getReversed());
     tirarCorDoAlvo(renderer, sombra.map as THREE.WebGLRenderTarget);
+    if (OTIM.sombraMisturada) parDoMapa(renderer, sombra.map as THREE.WebGLRenderTarget);
     sombra.camera.updateProjectionMatrix();
   };
 
@@ -2101,7 +2104,6 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
     const alvo = sol.shadow.map;
     if (alvo === null) return false;
     limparAlvo(renderer, alvo as THREE.WebGLRenderTarget);
-    if (OTIM.sombraMisturada && alvo.depthTexture?.type === THREE.UnsignedShortType) parDoMapa(renderer, alvo as THREE.WebGLRenderTarget);
     return true;
   };
 

@@ -6,7 +6,7 @@ import { clamp01 } from './sim/rng';
  *
  * O mapa do sol não se refaz todo quadro: a cada `INTERVALO_MISTURA_MS` nasce
  * um, com o sol de agora, e até o seguinte o peso passa do mapa de antes ao
- * novo. A sombra anda sem salto, sempre 0,13 a 0,27 s atrás do sol, e a conta
+ * novo. A sombra anda sem salto, ~0,13 s atrás do sol, e a conta
  * de refazê-la cai para cerca de um quadro em oito. O relógio é o tempo, não o
  * quadro: a 30 por segundo a sombra anda igual.
  *
@@ -60,6 +60,14 @@ export function porMistura(antes: { mapa: THREE.Texture; matriz: THREE.Matrix4 }
   if (antes === null) return;
   m.tSombraAntes.value[0] = antes.mapa;
   m.uSombraAntes.value[0].copy(novo).invert().premultiply(antes.matriz);
+}
+
+/** O mapa morreu: nenhum material o segura. O three alocaria de novo a textura morta, e ninguém mais a soltaria. */
+export function esquecerMapa(mapa: THREE.Texture | null): void {
+  const m = MISTURA_DA_SOMBRA;
+  if (mapa === null || m.tSombraAntes.value[0] !== mapa) return;
+  m.tSombraAntes.value[0] = null;
+  m.uPesoAntes.value[0] = 0;
 }
 
 // Entram nos uniforms de todo material do three que lê a sombra do sol, antes de o primeiro nascer: um lugar só, e nenhum

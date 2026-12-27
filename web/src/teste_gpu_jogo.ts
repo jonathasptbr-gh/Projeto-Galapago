@@ -463,7 +463,7 @@ export function etapasDoJogo(ctx: ContextoTesteGpu): EtapaGpu[] {
     {
       // Lote 12: a profundidade de 24 bits de antes (o mapa de 16 fica guardado).
       id: 'sombra-d24',
-      rotulo: 'sombra em 24 bits (sem D16)',
+      rotulo: 'sombra em 24 bits, num mapa só (sem D16 nem mistura)',
       aplicar: () => comMapa((x) => x, (y) => y, false),
     },
     {

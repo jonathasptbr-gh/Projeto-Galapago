@@ -6,6 +6,10 @@ import { hipot3 } from './sim/vec';
 /*
  * CACHE DO MAPA DE SOMBRA ESTÁTICO + REMENDO DOS DINÂMICOS (L3.5, P1, 2026-12-15).
  *
+ * Na mistura de dois mapas (`sombra_mistura`, o jogo de hoje) o relógio diz
+ * quando um mapa nasce, e os motivos abaixo só pedem o próximo; sozinhos, eles
+ * mandam no caminho de um mapa só.
+ *
  * O mapa de sombra do sol (4096²) era redesenhado inteiro em todo quadro. Com
  * o sol quase parado e nada mudando na cena, o desenho sai igual ao do quadro
  * anterior; só o lobo (e o que mais for marcado como dinâmico) se mexe.
@@ -44,7 +48,7 @@ export const ATRASO_MAX_PX = 1;
 export const SONDA_SOL = 30;
 /**
  * Sol baixo (−dir.y): abaixo disto (~17° de elevação) o mapa é redesenhado em
- * todo quadro, como antes (amanhecer, entardecer, sol rasante).
+ * todo quadro (amanhecer, entardecer, sol rasante). Só no caminho de um mapa.
  */
 export const SOL_BAIXO = 0.3;
 /** Lado da reserva de profundidade do remendo (texels; a cópia só toca o retângulo usado). */

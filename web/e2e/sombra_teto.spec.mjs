@@ -392,6 +392,39 @@ for (const [semente, estacao, hora] of [[42, 2, 10], [7, 0, 8.5], [1234, 1, 15.5
   });
 }
 
+// A leitura repartida: com o MESMO mapa nos dois lugares, o peso não muda um pixel; deslocado, muda.
+test('mistura da sombra: o mapa de antes se lê no lugar certo', async ({ page }) => {
+  await relogio(false);
+  await page.evaluate(() => {
+    const g = window.__GALAPAGO__;
+    g.clima.forcar('limpo');
+    g.tempo.pularPara({ estacao: 1, diaDaEstacao: 14, hora: 9 });
+  });
+  await quadros(60);
+  await desenhar(page, true);
+  const r = await page.evaluate(() => {
+    const g = window.__GALAPAGO__, M = g.misturaSombra, sol = g.world.sun, sh = g.pipeline.renderer.shadowMap, passe = sh.render, tela = g.pipeline.renderer.domElement;
+    const foto = (peso, fora) => {
+      sh.render = (...a) => {
+        passe.call(sh, ...a);
+        M.tSombraAntes.value[0] = sol.shadow.map.depthTexture;
+        M.uSombraAntes.value[0].makeTranslation(fora, fora, 0);
+        M.uPesoAntes.value[0] = peso;
+      };
+      g.testeGpu.desenharParado();
+      return tela.toDataURL('image/png');
+    };
+    try {
+      const so = foto(0, 0);
+      return { meio: foto(0.5, 0) === so, todo: foto(1, 0) === so, deslocado: foto(1, 0.05) === so };
+    } finally {
+      sh.render = passe;
+    }
+  });
+  expect(r).toEqual({ meio: true, todo: true, deslocado: false });
+  expect(errors).toEqual([]);
+});
+
 /** DS38: o mesmo redesenho sem o corte dos cartões no vértice da copa. Quantos texels mudam dentro do contorno, e quantos no mapa todo; `null` sem contorno. */
 const semCorteNoVertice = () => pagina.evaluate(() => {
   const g = window.__GALAPAGO__, sol = g.world.sun, conf = (window.__confSombra ??= g.conferenciaSombra()), P = WebGL2RenderingContext.prototype;
