@@ -2022,6 +2022,9 @@ describe('a mistura de dois mapas (`sombra_mistura`)', () => {
     expect(malha.customDepthMaterial).toBe(vestida);
     m.cena.remove(m.lobo);
     expect(noRemendo()).toEqual([outro.children[0]]);
+    // Escondido e sozinho, é como não haver nenhum: o mapa guardado serve, sem se refazer inteiro.
+    outro.visible = false;
+    for (let i = 0; i < 20; i++) expect(quadro().ultimo).toBe('remendo');
   });
 
   it('andando com o sol parado, o mapa nasce antes de a vista chegar à borda; o de antes só cai se faltar mais que a tolerância', () => {
