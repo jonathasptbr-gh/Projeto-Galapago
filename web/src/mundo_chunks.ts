@@ -46,6 +46,7 @@ import {
   tetoDoChunk,
   PALETA_AGUA_INTERIOR,
 } from './terreno_relevo_view';
+import { ceder } from './ceder';
 import { criarChao, type Chao } from './chao_view';
 import { configurarEstiloAgua, copiarFundoAgua, ligarSplatAgua, materialAguaRasa } from './agua_relevo_view';
 import { andar, type AosPoucos } from './sim/aos_poucos';
@@ -1290,8 +1291,6 @@ export function aquecerGeometriasFlora(sistema: SistemaFlora, asset: FloraAsset)
   return nomes.length;
 }
 
-/** Cede a thread ao navegador (a tela de carregamento continua viva). */
-const ceder = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
 /** Fatia da montagem do boot com os dados do Worker, por tarefa (ms). */
 const FATIA_BOOT_MS = 24;
 
