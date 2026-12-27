@@ -223,14 +223,14 @@
       "gpu": [
         {
           "estacao": "lago",
-          "etapas": [ "agua", "agua-contato", "agua-enxuta", "agua-lastro", "agua-2-3", "agua-1-3", "agua-troca" ],
+          "etapas": [ "agua", "agua-contato", "agua-enxuta", "agua-lastro", "agua-1-3", "agua-1-4", "agua-troca" ],
           "teto_s": 105,
           "blocos": 32,
           "pronto_s": 20
         },
         {
           "estacao": "vagalumes",
-          "etapas": [ "agua", "agua-contato", "agua-enxuta", "agua-lastro", "agua-2-3", "agua-1-3", "agua-troca", "chao", "chao-sem-pedra" ],
+          "etapas": [ "agua", "agua-contato", "agua-enxuta", "agua-lastro", "agua-1-3", "agua-1-4", "agua-troca", "chao", "chao-sem-pedra" ],
           "teto_s": 145,
           "blocos": 32,
           "pronto_s": 20

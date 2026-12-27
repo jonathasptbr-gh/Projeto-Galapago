@@ -86,7 +86,7 @@ describe('a água enxuta e o lastro', () => {
     aguaMenor.cabe = true;
     const novas = etapasDe(cena).map((e) => e.id);
     aguaMenor.cabe = false;
-    expect(novas).toEqual(['agua-enxuta', 'agua-lastro', 'agua-2-3', 'agua-1-3', 'agua-troca', 'copa-sem-furo']);
+    expect(novas).toEqual(['agua-enxuta', 'agua-lastro', 'agua-1-3', 'agua-1-4', 'agua-troca', 'copa-sem-furo']);
     const avulso = etapasDoJogo({
       pipeline: { dpr: 1 }, cena, perfil: () => PERFIS.alta, sol: () => null, lobo: () => null, camera: () => new THREE.OrthographicCamera(),
     } as unknown as ContextoTesteGpu).map((e) => e.id);
@@ -211,16 +211,16 @@ describe('a leitura', () => {
   it('a água em menos pixels: cada valor contra a cheia, e a troca de alvo como preço', () => {
     const lugar = (id: string, ...etapas: ReturnType<typeof e>[]): GpuDoLugar => ({ ...agua(id, 0, 0, 0), resultado: { etapas } });
     const secao = (...g: GpuDoLugar[]) => ler(...g).find((s) => s.titulo.startsWith('ÁGUA EM MENOS PIXELS'))!.linhas;
-    expect(secao(lugar('lago', e('agua-2-3', 14), e('agua-1-3', 26), e('agua-troca', -2, 0.5)), lugar('vagalumes', e('agua-2-3', 9)))).toEqual([
-      'RESPOSTA: no lago, a água em 2/3 poupa 14,0 ms, 28% do quadro; em 1/3, poupa 26,0 ms, 52% do quadro',
-      'LAGO: a água em 2/3 poupa 14,0 ms (de 13,0 a 15,0), 28% do quadro',
-      'LAGO: a água em 1/3 poupa 26,0 ms (de 25,0 a 27,0), 52% do quadro',
+    expect(secao(lugar('lago', e('agua-1-3', 14), e('agua-1-4', 26), e('agua-troca', -2, 0.5)), lugar('vagalumes', e('agua-1-3', 9)))).toEqual([
+      'RESPOSTA: no lago, a água em 1/3 poupa 14,0 ms, 28% do quadro; em 1/4, poupa 26,0 ms, 52% do quadro',
+      'LAGO: a água em 1/3 poupa 14,0 ms (de 13,0 a 15,0), 28% do quadro',
+      'LAGO: a água em 1/4 poupa 26,0 ms (de 25,0 a 27,0), 52% do quadro',
       'LAGO: a troca de alvo sozinha custa 2,0 ms (de 1,5 a 2,5), 4% do quadro',
-      'VAGALUMES: a água em 2/3 poupa 9,0 ms (de 8,0 a 10,0), 18% do quadro',
+      'VAGALUMES: a água em 1/3 poupa 9,0 ms (de 8,0 a 10,0), 18% do quadro',
     ]);
-    expect(secao(lugar('lago', e('agua-2-3', 0.4), e('agua-1-3', -3)))[0]).toBe('RESPOSTA: no lago, a água em 2/3 ficou na dúvida: repetir; em 1/3, sai 3,0 ms mais cara');
-    expect(secao(lugar('lago', e('agua-1-3', 5)))[0]).toContain('em 2/3 não foi medida; em 1/3, poupa');
-    expect(secao(lugar('vagalumes', e('agua-2-3', 9)))[0]).toContain('sem resposta');
+    expect(secao(lugar('lago', e('agua-1-3', 0.4), e('agua-1-4', -3)))[0]).toBe('RESPOSTA: no lago, a água em 1/3 ficou na dúvida: repetir; em 1/4, sai 3,0 ms mais cara');
+    expect(secao(lugar('lago', e('agua-1-4', 5)))[0]).toContain('em 1/3 não foi medida; em 1/4, poupa');
+    expect(secao(lugar('vagalumes', e('agua-1-3', 9)))[0]).toContain('sem resposta');
   });
 
   it('o lastro só sugere a causa', () => {

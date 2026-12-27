@@ -979,7 +979,7 @@ export class TesteGpuJogo {
 
   /** O teste que compara os tamanhos da água parte da cheia, a de antes da opção; os outros medem a do jogo. */
   prepararAgua(etapas: readonly string[]): void {
-    aguaMenor.guardar = etapas.includes('agua-2-3');
+    aguaMenor.guardar = etapas.includes('agua-1-3');
     aguaMenor.doTeste = aguaMenor.guardar ? 0 : null;
   }
 

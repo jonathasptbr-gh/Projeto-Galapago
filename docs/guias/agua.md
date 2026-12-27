@@ -188,7 +188,7 @@ A lâmina fixa tem uma malha por chunk (`laminaDoCampo`, no Worker); a da grade,
 
 ### Em menos pixels
 
-Na ALTA do MODO NATURAL, a cor da água sai num alvo menor que a tela: ⚙ › IMAGEM E DESEMPENHO › **ÁGUA**, com **2/3** do lado (o padrão) ou **1/3**, mais leve e com o miolo pixelado (escolhas do operador). O resto da cena segue em 720p.
+Na ALTA do MODO NATURAL, a cor da água sai num alvo menor que a tela: ⚙ › IMAGEM E DESEMPENHO › **ÁGUA**, com **1/3** do lado (o padrão) ou **1/4**, mais leve e com o miolo mais pixelado (escolhas do operador). O resto da cena segue em 720p.
 
 Vale para rio, lago, poça e cheia. Fica de fora a água das quedas, que tem outro material. No ARTÍSTICO, na MÉDIA e na BAIXA a água se desenha direto na cena, inteira.
 
@@ -198,9 +198,9 @@ A cor da água é `A + K × fundo`, e só essa conta, no fim, precisa do fundo. 
 2. **`agua_menor`**, a gêmea da lâmina: o programa inteiro da água, sem ler o fundo nem recortar a margem. Grava A, K e, na terceira cor, o desvio da refração e a distância à margem.
 3. **A lâmina de sempre**, no pixel cheio e com a profundidade da cena: lê os três com filtro, lê o fundo desviado e recorta a margem pela distância.
 
-- **A borda fica no pixel cheio:** pedra, planta, animal e queda cortam a água pela profundidade da cena. A linha da margem sai da distância filtrada e pode andar menos de um pixel; em 1/3, um ou outro ponto a até 5 pixels dela muda poucos níveis.
+- **A borda fica no pixel cheio:** pedra, planta, animal e queda cortam a água pela profundidade da cena. A linha da margem sai da distância filtrada e pode andar menos de um pixel; um ou outro ponto a até 5 pixels dela, em 1/3, ou 6, em 1/4, muda de cor: o filtro lê um pixel e meio do alvo menor.
 - **Um material, uma gêmea:** `materialAguaRasa` cria as duas, e todos os chunks dividem o material. A malha que chega andando já vem certa, e o botão ÁGUA não percorre malha nenhuma.
-- **Trocar 2/3 por 1/3 não compila nada:** só muda o tamanho do alvo. Os programas saem no boot (`aquecerAguaMenor`). Trocar o MODO compila os do outro no toque, com o menu aberto, também os da poça que ainda não há (`trocarAguaDoModo`).
+- **Trocar 1/3 por 1/4 não compila nada:** só muda o tamanho do alvo. Os programas saem no boot (`aquecerAguaMenor`). Trocar o MODO compila os do outro no toque, com o menu aberto, também os da poça que ainda não há (`trocarAguaDoModo`).
 - O alvo se refaz com o tamanho da cena a cada giro, e o velho se solta no começo do quadro (`prepararAguaMenor`).
 
 **Conferir:** `node bench/agua_menor.mjs`, em `web/`: pixels pintados, o que muda na imagem e fora da água (tem de ser 0), com fotos; teste `agua_menor.spec.mjs`.
@@ -265,7 +265,7 @@ As etapas da água no [TESTE DE GPU](medicao.md#teste-de-gpu):
 - `agua-reflexo-ceu` tira o espelho de plantas, a leitura dele e o animal; `agua-sem-refracao` leva junto a cópia da cena, que só ela lê, e só existe com a água cheia; em menos pixels, `agua-luz` deixa a refração.
 - **Com a mesma imagem:** `agua-copia` tira a cópia da cena e o passe do animal; `agua-espelho`, o desenho do espelho de plantas.
 - Durante o teste o espelho se refaz em todo desenho, como a sombra, e com a conta de quem gira (`espelho.comoGirando`). A diferença de `agua-espelho` é um redesenho inteiro; andando, ele sai quadro sim, quadro não.
-- `agua-2-3`, `agua-1-3` e `agua-troca` (a ida e volta a um alvo vazio) são só do [TESTE DA ÁGUA](medicao.md#mapa-de-testes), que parte da água cheia (`prepararAgua`), e só na ALTA do NATURAL: as outras etapas dele medem o programa inteiro. Os outros testes medem a água da opção.
+- `agua-1-3`, `agua-1-4` e `agua-troca` (a ida e volta a um alvo vazio) são só do [TESTE DA ÁGUA](medicao.md#mapa-de-testes), que parte da água cheia (`prepararAgua`), e só na ALTA do NATURAL: as outras etapas dele medem o programa inteiro. Os outros testes medem a água da opção.
 - `agua-reflexo-ceu` e `agua-espelho` só entram com rio ou lago (`algumRioOuLago`): na cheia, nenhum.
 
 **Armadilhas:**

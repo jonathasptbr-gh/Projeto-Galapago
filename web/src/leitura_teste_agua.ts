@@ -33,7 +33,7 @@ const POUCO_DO_QUADRO = 0.1;
 const PARTE_DO_CORTE = 2 / 3;
 const NOMES: Readonly<Record<string, string>> = {
   agua: 'a água inteira', 'agua-contato': 'a água sem o contato', 'agua-enxuta': 'a água enxuta', 'agua-lastro': 'a enxuta com lastro',
-  'agua-2-3': 'a água em 2/3', 'agua-1-3': 'a água em 1/3', 'agua-troca': 'a troca de alvo',
+  'agua-1-3': 'a água em 1/3', 'agua-1-4': 'a água em 1/4', 'agua-troca': 'a troca de alvo',
   chao: 'o chão inteiro', 'chao-sem-pedra': 'a pedra e o cascalho do chão', copas: 'as copas inteiras', 'copa-sem-furo': 'a copa sem furo',
 };
 export const nomeDaEtapa = (id: string): string => NOMES[id] ?? id;
@@ -108,8 +108,8 @@ function aguaEmMenosPixels(gpu: readonly GpuDoLugar[], rotulo: (estacao: string)
     : e.faixa_ms![0] > 0 ? `poupa ${n(e.dif_ms)} ms, ${n(e.pct, 0)}% do quadro` : e.faixa_ms![1] < 0 ? `sai ${n(-e.dif_ms)} ms mais cara` : 'ficou na dúvida: repetir';
   const dif = (e: Etapa): string => texto({ ms: e.dif_ms, faixa: e.faixa_ms!, pct: e.pct }), doLago = lugares[0].m;
   return { titulo: 'ÁGUA EM MENOS PIXELS, CONTRA A ÁGUA CHEIA', linhas: [
-    `RESPOSTA: ${doLago.has('agua-2-3') || doLago.has('agua-1-3') ? `no lago, a água em 2/3 ${curto(doLago.get('agua-2-3'))}; em 1/3, ${curto(doLago.get('agua-1-3'))}` : 'sem resposta, o lago não foi medido. Repetir'}`,
-    ...lugares.flatMap(({ id, m }) => ['agua-2-3', 'agua-1-3', 'agua-troca'].flatMap((etapa) => {
+    `RESPOSTA: ${doLago.has('agua-1-3') || doLago.has('agua-1-4') ? `no lago, a água em 1/3 ${curto(doLago.get('agua-1-3'))}; em 1/4, ${curto(doLago.get('agua-1-4'))}` : 'sem resposta, o lago não foi medido. Repetir'}`,
+    ...lugares.flatMap(({ id, m }) => ['agua-1-3', 'agua-1-4', 'agua-troca'].flatMap((etapa) => {
       const e = m.get(etapa);
       return e ? [`${rotulo(id)}: ${etapa === 'agua-troca' ? `a troca de alvo sozinha custa ${texto({ ms: -e.dif_ms, faixa: [-e.faixa_ms![1], -e.faixa_ms![0]], pct: -e.pct })}` : `${nomeDaEtapa(etapa)} poupa ${dif(e)}`}`] : [];
     })),

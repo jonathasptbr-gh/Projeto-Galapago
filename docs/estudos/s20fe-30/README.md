@@ -124,7 +124,7 @@ Uma rodada só: ⚙ › MEDIÇÃO E TESTES › **TESTE DA ÁGUA, DO CHÃO E DAS 
 | `agua-contato` | zera os pontos de contato: `uAguaObstN` e `uAguaEpicentrosN`; o programa é o inteiro | perde anéis e contato |
 | `agua-enxuta` | o mesmo, com o programa enxuto | igual à de cima |
 | `agua-lastro` | a enxuta com 60 blocos que nunca rodam, até o tamanho da inteira | igual à de cima |
-| `agua-2-3`, `agua-1-3` | a água em menos pixels; as outras etapas partem da água cheia | muda pouco |
+| `agua-1-3`, `agua-1-4` | a água em menos pixels; as outras etapas partem da água cheia | muda pouco |
 | `agua-troca` | a água cheia, mais a ida e volta a um alvo vazio: o preço da troca | igual à de hoje |
 | `copa-sem-furo` | o recorte das copas sem a conta do furo | muda só dentro do furo |
 | `agua`, `chao`, `copas`, `chao-sem-pedra` | o custo de cada um, para conferir a conta | muda, menos a última |
@@ -186,7 +186,7 @@ Cada `dif_ms` é quanto a etapa poupa. O que vale é a diferença entre elas:
 
 - **Corte 1 (copas): morre.** Rende menos de 3 ms, contra os até 14 previstos: a conta erra nas copas. No S24, 2,1 ms (0,8 a 3,4).
 - **Corte 2 (água enxuta): rende,** e o lastro não deixou clara a causa. No S24 ficou sem resposta: 1,6 ms no lago, com a faixa passando pelo zero.
-- **Mas a água menor (DS47) vem antes e come o ganho dele:** em 1/3 roda um nono dos pixels, e sobraria ~1 ms; em 2/3, ~4. *Conta.*
+- **Mas a água menor (DS47) vem antes e come o ganho dele:** em 1/3 roda um nono dos pixels, e sobraria ~1 ms; em 1/4, um dezesseis avos, e sobraria ~0,5. *Conta.*
 
 **Recomendação:** publicar a água menor, medir de novo e só então decidir o corte 2. O 3 segue possível, com ganho pequeno e só pela *conta*, que errou nas copas.
 
