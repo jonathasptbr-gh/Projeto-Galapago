@@ -5,7 +5,7 @@
  */
 import { baixarTexto, copiarTexto } from './copiar_baixar';
 import { ehLimites, nomeDoRoteiro, type EconomiaDeEnergia, type ResultadoMapa } from './mapa_testes_view';
-import { COLETA, FORA_DO_JOGO, custa, naoConclui, type EngasgosCorrida, type EtapaMedida, type Peso, type Segurou, type Travada, type Versao } from './sim/mapa_testes';
+import { COLETA, FORA_DO_JOGO, naoConclui, type EngasgosCorrida, type EtapaMedida, type Peso, type Segurou, type Travada, type Versao } from './sim/mapa_testes';
 import { META_PIOR, corDaMeta, type Cor } from './sim/potencial';
 import type { ResumoVazao } from './sim/vazao';
 import { media, type ResumoEstresse } from './sim/estresse';
@@ -94,7 +94,7 @@ const linhasDoPeso = (g: Dissecada): string[] => {
   return [
     ...(g.pesa.length ? [`o que mais pesa na GPU:\n${g.pesa.flatMap((p) => [pesoEscrito(p), ...(p.tela_ms == null ? [] : [LEITURA_DAS_COPAS])]).join('\n')}`] : ['o que pesa: nenhuma parte foi medida']),
     // O quadro do jogo não se conhece: o do teste, com a sombra inteira, é maior, e a parte sai menor.
-    ...(g.pesa.length && g.sombra_refeita != null && !(g.resultado?.etapas ?? []).some((e) => e.id === 'sombra' && custa(e)) ? ['as porcentagens são um mínimo: a sombra do sol ficou sem medida'] : []),
+    ...(g.pesa.length && g.sombra_refeita != null && !(g.resultado?.etapas ?? []).some((e) => e.id === 'sombra' && !naoConclui(e)) ? ['as porcentagens são um mínimo: a sombra do sol ficou sem medida'] : []),
     ...(duvida.length ? [`sem conclusão: ${duvida.map((e) => e.rotulo).join(', ')}`] : []),
     ...(g.nao_medidas?.length ? [`não deu tempo: ${g.nao_medidas.join(', ')}`] : []),
     ...(g.estado === 'interrompido' ? [`⚠ parou no meio do que pesa: ${g.motivo}`] : []),

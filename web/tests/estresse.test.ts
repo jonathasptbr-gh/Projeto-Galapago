@@ -287,7 +287,7 @@ describe('TESTE DE LIMITES: o FPS de cada estação e a margem', () => {
     // Sem a sombra medida, a porcentagem é um mínimo, e só quando há o que descontar.
     const minimo = (sombra_refeita: number | null, etapas: object[]): boolean => tela(SEIS, { gpu: [{ ...gpu[0], sombra_refeita, resultado: { etapas } }] })[0].linhas.some((l) => l.includes('um mínimo'));
     const sombra = { id: 'sombra', rotulo: 'sombra', dif_ms: 7, pct: 30, faixa_ms: [6, 8] };
-    expect([minimo(0.1, [sombra]), minimo(null, []), minimo(0.1, []), minimo(0.1, [{ ...sombra, faixa_ms: [-1, 19] }])]).toEqual([false, false, true, true]);
+    expect([minimo(0.1, [sombra]), minimo(null, []), minimo(0.1, []), minimo(0.1, [{ ...sombra, faixa_ms: [-1, 19] }]), minimo(0.1, [{ ...sombra, dif_ms: 0.1, faixa_ms: [-0.1, 0.3] }])]).toEqual([false, false, true, true, false]);
     for (const l of ['sem conclusão: chão', 'não deu tempo: plantas', '⚠ parou no meio do que pesa: a tela girou', '⚠ cena errada no que pesa: ela ficou a 5 m do lugar']) expect(b.linhas).toContain(l);
     expect(a.linhas.join('\n')).not.toContain('pesa');
     expect(tela(SEIS, { gpu: [{ ...gpu[0], pesa: [] }] })[0].linhas).toContain('o que pesa: nenhuma parte foi medida');

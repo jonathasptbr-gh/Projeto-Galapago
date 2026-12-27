@@ -317,7 +317,7 @@ export const naoConclui = (e: Pick<EtapaMedida, 'faixa_ms'>): boolean =>
   !!e.faixa_ms && e.faixa_ms[0] <= 0 && e.faixa_ms[1] >= 0 && Math.max(-e.faixa_ms[0], e.faixa_ms[1]) > SEM_CUSTO_MS;
 
 /** A etapa custa mesmo: a que cruza o zero de um bloco a outro é ruído. */
-export const custa = (e: Pick<EtapaMedida, 'dif_ms' | 'faixa_ms'>): boolean => e.dif_ms > 0 && !(e.faixa_ms && e.faixa_ms[0] <= 0);
+const custa = (e: Pick<EtapaMedida, 'dif_ms' | 'faixa_ms'>): boolean => e.dif_ms > 0 && !(e.faixa_ms && e.faixa_ms[0] <= 0);
 
 /** O que só se paga quando a sombra se refaz; o remendo do lobo é de todo quadro. */
 const DO_REDESENHO: ReadonlySet<string> = new Set(['sombra', 'sombra-objetos', 'sombra-copas']);
@@ -326,7 +326,7 @@ const DO_REDESENHO: ReadonlySet<string> = new Set(['sombra', 'sombra-objetos', '
 const DAS_COPAS = { tela: 'copas-tela', sombra: 'sombra-copas' };
 
 /**
- * As `n` partes que mais pesam num lugar; a que cruza o zero de um bloco a outro é ruído. O teste refaz a sombra em
+ * As `n` partes que mais pesam num lugar, pela `pct`; a que cruza o zero de um bloco a outro é ruído. O teste refaz a sombra em
  * todo quadro: a dela vale pela fração em que o jogo a refaz (`sombra_refeita`), também na parte das copas e no quadro
  * de que `pct` é a parte. Ela sai das `pct` das etapas, nunca dos ms: cada uma se compara com a referência dela, e o
  * relógio da GPU anda de uma para outra. Sem a etapa `sombra` medida, `pct` é um mínimo.
@@ -351,7 +351,7 @@ export function oQuePesa(etapas: readonly EtapaMedida[], sombra_refeita: number 
     ...pSombra, id: 'copas', rotulo: 'copas (folhas das árvores)', ms: (tela ?? 0) + (sombra ?? 0), pct: (pTela?.pct ?? 0) + (pSombra?.pct ?? 0),
     tela_ms: tela === null ? null : r1(tela), sombra_ms: sombra === null ? null : r1(sombra),
   }];
-  const ordem = [...pesos.filter((p) => p.ms > 0 && p !== pTela && p !== pSombra), ...copas].sort((a, b) => b.ms - a.ms);
+  const ordem = [...pesos.filter((p) => p.ms > 0 && p !== pTela && p !== pSombra), ...copas].sort((a, b) => b.pct - a.pct);
   return ordem.filter((p, i) => i < n || p.id === 'copas').map((p) => ({ ...p, ms: r1(p.ms), pct: r1(p.pct) }));
 }
 

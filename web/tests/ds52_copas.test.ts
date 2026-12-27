@@ -102,7 +102,7 @@ describe('DS52 — o peso das copas', () => {
     const rng = sorteio(52), um = (max: number): number => rng() * max;
     const vistos = { depois: 0, semSombra: 0, ruidosa: 0, refletidas: 0 };
     for (let k = 0; k < 2000; k++) {
-      // O quadro do teste refaz a sombra e o reflexo inteiros; o do jogo, a sombra na fração `f` e o reflexo numa de cada 4.
+      // O quadro do teste refaz a sombra e o reflexo inteiros (aqui, um que nenhuma etapa tira); o do jogo, a sombra na fração `f` e o reflexo numa de cada 4.
       const p = { tela: um(8), copas: um(6), resto: um(6), grama: um(8), plantas: um(6), troncos: um(4), final: um(3), base: 4 + um(10) };
       const f = k % 5 ? rng() : null, reflexo = k % 7 === 0 ? 1 + um(4) : 0, falta = k % 6 === 1, ruidosa = k % 6 === 2;
       const sombra = p.copas + p.resto, fora = p.base + p.tela + p.grama + p.plantas + p.troncos + p.final, teste = fora + sombra + reflexo, jogo = fora + sombra * (f ?? 1) + reflexo / 4;
@@ -110,7 +110,7 @@ describe('DS52 — o peso das copas', () => {
       const relogio: Record<string, number> = {};
       const e = (id: string, dif: number): EtapaMedida => { const r = (relogio[id] = k % 3 ? 1 + rng() : 1); return { id, rotulo: id, dif_ms: dif * r, pct: Math.round((1000 * dif) / teste) / 10, faixa_ms: [dif * r * 0.9, dif * r * 1.1] }; };
       const etapas = [e('copas-tela', p.tela), e('sombra-copas', p.copas), e('grama', p.grama), e('plantas', p.plantas), e('troncos', p.troncos), e('passe-final', p.final)];
-      if (!falta) etapas.splice(k % 5, 0, { ...e('sombra', sombra), ...(ruidosa ? { faixa_ms: [-1, 19] as [number, number] } : {}) });
+      if (!falta) etapas.splice(k % 5, 0, { ...e('sombra', sombra), ...(ruidosa ? { dif_ms: sombra * 2, pct: (200 * sombra) / teste, faixa_ms: [-1, 40] as [number, number] } : {}) });
       const pesa = oQuePesa(etapas, f), vezes = f ?? 1;
       const certo: Record<string, number> = { sombra: sombra * vezes, copas: p.tela + p.copas * vezes, grama: p.grama, plantas: p.plantas, troncos: p.troncos, 'passe-final': p.final };
       const ms: Record<string, number> = Object.fromEntries(Object.keys(certo).map((id) => [id, certo[id] * (relogio[id] ?? 1)]));
@@ -128,6 +128,7 @@ describe('DS52 — o peso das copas', () => {
       expect(pesa.filter((x) => x.id === 'copas')).toHaveLength(1);
       expect(pesa.some((x) => x.id === 'sombra') && (falta || ruidosa)).toBe(false);
       expect(pesa.length).toBeLessThanOrEqual(5);
+      expect(pesa.map((x) => x.pct)).toEqual(pesa.map((x) => x.pct).sort((x, y) => y - x));
       if (pesa.length === 5) { vistos.depois++; expect(pesa[4].id).toBe('copas'); }
       if (falta) vistos.semSombra++;
       if (ruidosa) vistos.ruidosa++;
