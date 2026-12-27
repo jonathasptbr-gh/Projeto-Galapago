@@ -1,6 +1,8 @@
 import { setFlagsFromString } from 'node:v8';
 import { runInNewContext } from 'node:vm';
 import { describe, expect, it, vi } from 'vitest';
+import { BIOMAS_TERRA } from '../src/sim/mapa/campo';
+import { pesoDaMontanha } from '../src/sim/mapa/montanha';
 import {
   AcumuladorJanela,
   AnelSerie,
@@ -15,6 +17,7 @@ import {
   faixaDoIntervalo,
   HistogramaQuadros,
   jsonCompacto,
+  lugarDaSerie,
   CAP_LONGTASKS,
   MAX_LENTOS,
   MAX_PIORES,
@@ -641,3 +644,25 @@ describe('capacidades e ritmo do rAF (lote 12)', () => {
     expect(await capacidadesWebgpu({ gpu: { requestAdapter: async () => { throw new Error('bloqueado'); } } })).toEqual({ erro: 'bloqueado' });
   });
 });
+
+describe('o lugar na série (B109)', () => {
+  it('lê o ponto do mundo na janela, contado do canto dela, e a montanha pelo ponto', () => {
+    const origem = [16, -32] as const, fila = Array<string>(80).fill('planicie');
+    const janela = { origem, semente: 42, biomas: Array.from({ length: 80 }, () => [...fila]) };
+    janela.biomas[5][3] = 'floresta';
+    const campo = 1 + BIOMAS_TERRA.indexOf('planicie'), floresta = 1 + BIOMAS_TERRA.indexOf('floresta');
+    expect([pesoDaMontanha(19.5, -26.5, 42), campo > 0, floresta > 0]).toEqual([0, true, true]);
+    expect([lugarDaSerie(19.5, -26.5, janela), lugarDaSerie(18.5, -26.5, janela), lugarDaSerie(19.5, -33, janela)]).toEqual([floresta, campo, 0]);
+    const [cx, cz] = centroDaMontanha();
+    expect(lugarDaSerie(cx, cz, janela)).toBe(BIOMAS_TERRA.length + 2);
+  });
+});
+
+/** O primeiro ponto do alto de uma montanha da semente 42. */
+function centroDaMontanha(): [number, number] {
+  for (let r = 0; r < 3000; r += 40) for (let a = 0; a < 6.28; a += 40 / Math.max(40, r)) {
+    const x = r * Math.cos(a), z = r * Math.sin(a);
+    if (pesoDaMontanha(x, z, 42) >= 0.5) return [x, z];
+  }
+  throw new Error('sem montanha');
+}

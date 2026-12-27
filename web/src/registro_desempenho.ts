@@ -31,6 +31,7 @@
 import { QUADROS_POS_TROCA } from './metrica_streaming';
 import { percentilOrdenado } from './sim/estatistica';
 import { BIOMAS_TERRA } from './sim/mapa/campo';
+import { pesoDaMontanha } from './sim/mapa/montanha';
 
 /** Fases do laço, na ordem em que acontecem (somam o trabalho do quadro). */
 export const FASES = [
@@ -569,7 +570,12 @@ export const CAMPOS_SERIE = [
 ] as const;
 const CASAS_SERIE = [0, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 1];
 /** O `lugar` de cada linha: o bioma sob ela, ou a MONTANHA (`montanha` é o bioma da serra; `oceano`, a água fixa). */
-export const LUGARES_SERIE = ['?', ...BIOMAS_TERRA, 'oceano', 'MONTANHA'] as const;
+const LUGARES_SERIE = ['?', ...BIOMAS_TERRA, 'oceano', 'MONTANHA'] as const;
+/** O índice em `LUGARES_SERIE` do ponto (x, z) do mundo; `biomas` é da janela, contado do canto dela. */
+export function lugarDaSerie(x: number, z: number, janela: { origem: readonly [number, number]; biomas: readonly (readonly string[])[]; semente: number }): number {
+  const nome = pesoDaMontanha(x, z, janela.semente) >= 0.5 ? 'MONTANHA' : janela.biomas[Math.floor(z - janela.origem[1])]?.[Math.floor(x - janela.origem[0])];
+  return Math.max(0, (LUGARES_SERIE as readonly string[]).indexOf(nome ?? '?'));
+}
 /** Série a cada 10 s, 30 min. */
 export const CADENCIA_SERIE_MS = 10_000;
 export const CAP_SERIE = 180;

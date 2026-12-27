@@ -74,7 +74,7 @@ import { InclinacaoDoCorpo } from './sim/inclina_corpo';
 import { abrigoDeCaidas, ponteDeCaidas, troncoAntigoEm, type FormaCaida } from './sim/caidas';
 import { cascaDaArvore, galhoDaArvore } from './sim/flora_plano';
 import { CHAO_MATA, definirFatorChaoMata } from './sim/chao_mata';
-import { encostaSemPlanta, pesoDaMontanha } from './sim/mapa/montanha';
+import { encostaSemPlanta } from './sim/mapa/montanha';
 
 import { naClareira, pisoDaMata, sombraNaZona } from './sim/mapa/mata_zonas';
 import { serraEm } from './sim/mapa/serra';
@@ -201,7 +201,7 @@ import {
   F,
   FAIXAS_HIST,
   jsonCompacto,
-  LUGARES_SERIE,
+  lugarDaSerie,
   RegistroDesempenho,
   resumoHistograma,
   type AmostraSerie,
@@ -4689,10 +4689,9 @@ function fecharQuadroDetalhado(preparando: boolean): void {
   a.chamadas = calls;
   const l = corpo ? localDe(corpo.pos) : null;
   if (l && mapaJanela) {
-    const [ox, oz] = mapaJanela.origem, nome = pesoDaMontanha(l.x + ox, l.y + oz, mapaJanela.semente) >= 0.5 ? 'MONTANHA' : mapaJanela.biomas[Math.floor(l.y)]?.[Math.floor(l.x)];
-    a.x = l.x + ox;
-    a.z = l.y + oz;
-    a.lugar = Math.max(0, (LUGARES_SERIE as readonly string[]).indexOf(nome ?? '?'));
+    a.x = l.x;
+    a.z = l.y;
+    a.lugar = lugarDaSerie(l.x, l.y, mapaJanela);
   }
   a.zoom = rig.height;
   desempenho.amostrarSerie(t, a);
