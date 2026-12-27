@@ -1,0 +1,5 @@
+*.png
+*.log
+out*.txt
+pid
+r3_codigo_novo/baixada_*.json
