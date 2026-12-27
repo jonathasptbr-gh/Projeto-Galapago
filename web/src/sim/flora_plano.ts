@@ -708,6 +708,9 @@ function dentroDePoi(pois: VegetacaoMapa['pois'], x: number, z: number, baixa = 
   return false;
 }
 
+/** O maior raio (u) das pedras da montanha: até ele fora do chunk há árvore que a pedra daqui alcança. */
+const MAIOR_PEDRA = 1.8;
+
 /** Distância mínima (u) da moita à linha d'água (o raio da copa dela). */
 const SUB_LONGE_AGUA = 0.4;
 
@@ -869,6 +872,7 @@ export function planejarFlora(
   // Item 2: os frutos das árvores com âncora (`sim/frutos`).
   const frutos: number[] = [];
   const cogumelosDasArvores: Array<() => void> = [];
+  const cogumeloPega = (x: number, z: number): boolean => !paredaoEm(x, z, mapa.semente, opcoes.alturaChao) && !naLajeDaMontanha(x, z, mapa.semente);
   let arvores = 0;
   for (let i = 0; i < vegetacao.arvores.length; i++) {
     const a = vegetacao.arvores[i];
@@ -953,7 +957,7 @@ export function planejarFlora(
         if (dentroDePoi(vegetacao.pois, cx, cz, true) || (crs.length && fundoDeCratera(crs, cx, cz))) continue;
         if (bordaEm(cx, cz).borda > -0.6) continue;
         const yArv = y;
-        cogumelosDasArvores.push(() => pontosDoCogumelo(c.chave, cx, cz, n, 0.35, chao ?? (() => yArv), frutos));
+        cogumelosDasArvores.push(() => pontosDoCogumelo(c.chave, cx, cz, n, 0.35, chao ?? (() => yArv), frutos, cogumeloPega));
       }
     }
     usadas.add(par.tronco);
@@ -1384,9 +1388,10 @@ export function planejarFlora(
   if (MONTANHA.ligada && densidadeSub > 0 && opcoes.alturaChao && Number.isFinite(mapa.semente)) {
     const chaoP = opcoes.alturaChao;
     const x0 = mapa.origem[0] + margem, z0 = mapa.origem[1] + margem;
+    const troncos = [...vegetacao.arvores, ...(vegetacao.arvoresNaBeira ?? [])];
     for (const p of pedrasDaMontanha(x0, z0, mapa.origem[0] + mapa.largura - margem, mapa.origem[1] + mapa.altura - margem, mapa.semente, chaoP)) {
       const cx = Math.floor(p.x), cz = Math.floor(p.z);
-      if (p.barra && !p.pes && celulasDeArvore.has(`${cx},${cz}`)) continue;
+      if (p.barra && !p.pes && (celulasDeArvore.has(`${cx},${cz}`) || troncos.some((a) => Math.hypot(a.x - p.x, a.z - p.z) < p.escala))) continue;
       if (dentroDePoi(vegetacao.pois, p.x, p.z) || (crs.length && fundoDeCratera(crs, p.x, p.z))) continue;
       const daAgua = p.zona === 'margem' || p.zona === 'agua' || p.zona === 'miuda';
       if (!daAgua && aguaComBordaEm(p.x, p.z, mapa.semente).borda > -SUB_LONGE_AGUA - p.escala) continue;
@@ -1760,8 +1765,8 @@ export function floraTipada(plano: PlanoFlora): FloraTipada {
 // --- a flora de um chunk (as mesmas entradas na cena e no Worker) ------------
 
 /**
- * O que o plano de um chunk recebe da janela: as árvores com tronco nele, os
- * POIs cuja clareira alcança a beira dele e as crateras que o tocam. A cena
+ * O que o plano de um chunk recebe da janela: as árvores com tronco nele (e, à
+ * parte, as dos vizinhos rente à beira), os POIs cuja clareira alcança a beira dele e as crateras que o tocam. A cena
  * (`mundo_chunks.criarChunk`) e o Worker chamam ESTA função, então o recorte é
  * o mesmo.
  */
@@ -1785,7 +1790,9 @@ export function entradaFloraDoChunk(
       p.z + p.raio >= z0 - 1 &&
       p.z - p.raio <= z0 + tamanho + 1,
   );
-  return { vegetacao: { arvores, pois: poisPerto } };
+  const arvoresNaBeira = vegetacao.arvores.filter((a) => !dentro(a.x, a.z)
+    && a.x > x0 - MAIOR_PEDRA && a.x < x0 + tamanho + MAIOR_PEDRA && a.z > z0 - MAIOR_PEDRA && a.z < z0 + tamanho + MAIOR_PEDRA);
+  return { vegetacao: { arvores, pois: poisPerto, arvoresNaBeira } };
 }
 
 /** R36: o recorte da vegetação que `recentesDaRegiao` lê para a grama de um chunk (a touceira do vizinho entra nele). */
