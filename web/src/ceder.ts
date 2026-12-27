@@ -3,7 +3,7 @@
  *
  * Por dois caminhos, o que voltar primeiro: o Chromium às vezes não dispara um
  * `setTimeout(0)` que ninguém cancelou, com os outros temporizadores andando
- * (raro; visto no contêiner e no CI), e só com ele a abertura não terminava.
+ * (raro; flagrado no contêiner, e no CI só se viu a abertura parada), e só com ele ela não terminava.
  */
 export const ceder = (): Promise<void> => new Promise((volta) => {
   const canal = new MessageChannel();
