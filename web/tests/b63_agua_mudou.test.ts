@@ -267,14 +267,15 @@ describe('B63 — a cratera ou o aterro muda a água, e os bichos dela vão junt
     expect(maisAlto() - antes).toBeCloseTo(0.5, 1);
   });
 
-  it('longe de cratera e aterro nada é relido', () => {
+  it('longe de cratera e aterro nada é relido, só a água na casa do rato e do pássaro do chão (a cheia)', () => {
     let lidos = 0;
     const m: MundoMicro = { prof: () => { lidos++; return 0; }, bioma: () => 'planicie', junco: () => null, aguaMudou: () => false };
     const mf = new Microfauna(42);
     mf.refazer(0, 0, m, ctx);
-    const antes = lidos;
+    const antes = lidos, daTerra = [...mf.bichos.values()].filter((b) => b.esp === 'rato' || b.esp === 'passaro').length;
+    expect(daTerra).toBeGreaterThan(0);
     mf.refazer(0, 0, m, ctx);
-    expect(lidos).toBe(antes);
+    expect(lidos - antes).toBe(daTerra);
   });
 
   it.each([42, 7, 1234, 5, 9001])('semente %i: com a água assentada, os bichos são os de quem lê o lugar agora', (semente) => {

@@ -2,7 +2,7 @@
  * R25: a FUGA DO PEIXE. Assustado, ele nada pela água até um esconderijo e
  * some dentro dele: um feixe de juncos, o vão entre duas pedras grandes ou,
  * só no lago, a água funda. Sem esconderijo ao alcance ele nada para longe, à
- * vista. O caminho nunca cruza o seco. Até onde ele vai é do temperamento
+ * vista. O caminho nunca cruza o seco nem uma queda d'água. Até onde ele vai é do temperamento
  * dele (`temperamentoDoPeixe`): a maioria se esconde perto.
  *
  * A água em volta da casa é lida uma vez, de dentro para fora e em partes
@@ -24,6 +24,8 @@ export interface AguaDaFuga {
   lago?(x: number, z: number): boolean;
   /** As pedras que barram a até `raio` m do ponto. */
   pedras?(x: number, z: number, raio: number): PedraNaAgua[];
+  /** A altura (m, mundo) da água à vista; sem ela, a água é toda de um nível só. */
+  altura?(x: number, z: number): number;
 }
 export interface PedraNaAgua { x: number; z: number; raio: number }
 interface Ponto { x: number; z: number }
@@ -77,6 +79,8 @@ export interface MapaDeFuga {
   /** O caminho (m) desde a primeira. */
   anda: Float32Array;
   fundo: Float32Array;
+  /** A altura (m) da água em cada célula alcançada. */
+  nivel: Float32Array;
   /** 1 onde o fundo do lago esconde (`FUNDO_QUE_ESCONDE`). */
   some: Uint8Array;
   /** As células alcançadas, da mais perto à mais longe. */
@@ -108,6 +112,10 @@ const folgaDela = (d: number): number => Math.min(1, 0.8 * d);
 
 const nadavel = (m: AguaDaFuga, x: number, z: number): boolean => m.prof(x, z) > MOLHADO && (!m.borda || m.borda(x, z) >= 0);
 
+/** Entre dois pontos vizinhos, um degrau da água maior que isto (m) é queda: o peixe não passa por ela. */
+const QUEDA_M = 0.6;
+const ehQueda = (antes: number, agora: number): boolean => Math.abs(agora - antes) > QUEDA_M;
+
 /** Até onde (m) o peixe em seco alcança a água vizinha. */
 const AGUA_VIZINHA_M = 3;
 
@@ -127,7 +135,7 @@ export function mapaDeFuga(x: number, z: number, D: DefsFuga): MapaDeFuga {
   const r = Math.ceil(D.esconde_m), lado = 2 * r + 1;
   return {
     x0: Math.floor(x) - r, z0: Math.floor(z) - r, lado, pai: new Int16Array(lado * lado).fill(-1), anda: new Float32Array(lado * lado),
-    fundo: new Float32Array(lado * lado), some: new Uint8Array(lado * lado), ordem: [], juncos: [],
+    fundo: new Float32Array(lado * lado), nivel: new Float32Array(lado * lado), some: new Uint8Array(lado * lado), ordem: [], juncos: [],
   };
 }
 
@@ -138,7 +146,7 @@ const RUMOS = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, 
  * `yield` diz quantas leituras custou; parado no meio, o que já leu vale.
  */
 export function* mapearFuga(mapa: MapaDeFuga, m: AguaDaFuga, D: DefsFuga): Generator<number, void, undefined> {
-  const { lado, pai, anda, ordem } = mapa;
+  const { lado, pai, anda, nivel, ordem } = mapa;
   const visto = new Uint8Array(lado * lado);
   const ladrilhos = new Set<string>();
   const pes = new Set<string>();
@@ -146,6 +154,8 @@ export function* mapearFuga(mapa: MapaDeFuga, m: AguaDaFuga, D: DefsFuga): Gener
   pai[inicio] = inicio;
   visto[inicio] = 1;
   ordem.push(inicio);
+  const meio = centro(mapa, inicio);
+  nivel[inicio] = m.altura?.(meio.x, meio.z) ?? 0;
   for (let k = 0; k < ordem.length; k++) {
     const c = ordem[k];
     const { x, z } = centro(mapa, c);
@@ -180,10 +190,17 @@ export function* mapearFuga(mapa: MapaDeFuga, m: AguaDaFuga, D: DefsFuga): Gener
       const d = anda[c] + Math.hypot(di, dl);
       if (d > D.esconde_m) continue;
       if (!visto[v]) {
-        visto[v] = 1;
         const p = centro(mapa, v);
         leu += LE_AGUA;
-        if (!nadavel(m, p.x, p.z)) continue;
+        if (!nadavel(m, p.x, p.z)) {
+          visto[v] = 1;
+          continue;
+        }
+        const y = m.altura?.(p.x, p.z) ?? 0;
+        // (a do outro lado da queda pode ser alcançada por outra volta)
+        if (ehQueda(nivel[c], y)) continue;
+        visto[v] = 1;
+        nivel[v] = y;
         pai[v] = c;
         anda[v] = d;
         ordem.push(v);
@@ -238,10 +255,17 @@ function ramo(mapa: MapaDeFuga, de: number, ate: number): number[] {
   return ida.concat(volta.reverse());
 }
 
-/** Só há água de `p` a `q` (sem contar o próprio `p`)? */
+/** Só há água de `p` a `q` (sem contar o próprio `p`), e nenhuma queda no meio? */
 export function trechoMolhado(m: AguaDaFuga, p: Ponto, q: Ponto): boolean {
   const n = Math.ceil(Math.hypot(q.x - p.x, q.z - p.z) / 0.25);
-  for (let k = 1; k <= n; k++) if (m.prof(p.x + ((q.x - p.x) * k) / n, p.z + ((q.z - p.z) * k) / n) <= MOLHADO) return false;
+  let antes = m.altura?.(p.x, p.z) ?? 0;
+  for (let k = 1; k <= n; k++) {
+    const x = p.x + ((q.x - p.x) * k) / n, z = p.z + ((q.z - p.z) * k) / n;
+    if (m.prof(x, z) <= MOLHADO) return false;
+    const y = m.altura?.(x, z) ?? 0;
+    if (ehQueda(antes, y)) return false;
+    antes = y;
+  }
   return true;
 }
 
