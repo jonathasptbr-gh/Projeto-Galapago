@@ -102,8 +102,8 @@ const MERGULHO_G = 14;
 export const TRACO_JA_ANDADO = 'ok: traço já andado';
 /** B81: quantas vezes o caminho achado pode ser barrado antes de ela desistir. */
 const SAIDAS_BARRADAS_MAX = 4;
-/** Correndo, o pulo automático só mira um ponto do traço até ~40° do rumo (cosseno). */
-const POUSO_NA_FRENTE = 0.77;
+/** Quanto (rad) o pulo automático, correndo, vira na decolagem para cair no traço. */
+const PULO_VIRA = 0.7;
 /** Em quantos passos de `dt` ela voa um arco de `t` segundos (o da decolagem conta). */
 const quadrosNoAr = (t: number, dt: number): number => Math.max(Math.ceil(t / Math.max(dt, 1e-6) - 1e-6), 1);
 const ZERO = (): Vec2 => ({ x: 0, y: 0 });
@@ -367,7 +367,7 @@ export class Corpo {
   _desvioRef = 0; // arco do último desvio (só encerra depois de folga)
   _desvioInicioS = 0; // arco onde o contorno começou (teto de teimosia)
   _desvioAngulo = 0; // ângulo do contorno em curso (anti-tremor)
-  /** O ponto do traço (px de arco) a que ela vai em reta, com o leque esgotado; −1, nenhum. */
+  /** O ponto do traço (px de arco) a que ela vai em reta depois de barrada; −1, nenhum. */
   _quinaS = -1;
   // DIREÇÃO SUAVE (v0.11.3): o alvo pode mudar 2 px por quadro; a criatura não.
   _dirSuave: Vec2 = v2(0, 0);
@@ -901,6 +901,8 @@ export class Corpo {
     // o susto corta o sprint (a rota continua guardada)
     this._sprint = false;
     this._sprintCaudaT = 0;
+    // o golpe no meio do pulo automático desfaz a mira: ela cai de onde estiver
+    this._puloAte = null;
     this.eventos.push('levou:golpe');
     this._cairDaPedra(d, Math.max(forcaPx, 0));
     return true;
@@ -1227,9 +1229,9 @@ export class Corpo {
     return Math.max(this.rotaCfg.rampa_s ?? 0.3, 0.0001);
   }
 
-  /** Quanto da velocidade vale AGORA: 0,15 → 1,0 em `_rampaS()`, smoothstep. */
-  _fatorRampa(): number {
-    const u = clamp(this._rampaT / this._rampaS(), 0, 1);
+  /** Quanto da velocidade vale AGORA (ou `daqui` a uns segundos): 0,15 → 1,0 em `_rampaS()`, smoothstep. */
+  _fatorRampa(daqui = 0): number {
+    const u = clamp((this._rampaT + daqui) / this._rampaS(), 0, 1);
     return 0.15 + 0.85 * smoothstep(0, 1, u);
   }
 
@@ -1465,6 +1467,8 @@ export class Corpo {
     this._mergulha = false;
     this._puloEncosta = false;
     this._puloAte = this._saltoPedra = null;
+    // o pulo passa do ponto a que ela ia: voltar a ele seria um vaivém
+    this._quinaS = -1;
     this.eventos.push('pulo:on');
     if (bote && d.bote) this._armarBote(d, alvos);
   }
@@ -2281,7 +2285,7 @@ export class Corpo {
     this._iniciarPulo();
     this._puloAutoVel = dist / Math.max(this._puloDur, 0.1);
     // por cima das raízes ela sobe no tronco: quem a leva é a ponte
-    if (!porCima) this._mirarPouso(mundo, base, pouso, Math.max(this._velNoAr(passo, dt), this._puloAutoVel), this.rotaT, dt);
+    if (!porCima) this._mirarPouso(mundo, base, pouso, dt);
     // o arco acompanha o obstáculo (o pulinho na pedra baixa não vira salto)
     const alto = alturaEm(r.c, r.p) * px;
     this._puloAltura = porCima ? Math.max(alto * 1.1, alturaPadrao * 0.35) : Math.min(alturaPadrao * this.fatorPulo, Math.max(alto * 1.6, alturaPadrao * 0.35));
@@ -2290,28 +2294,34 @@ export class Corpo {
     return true;
   }
 
-  /** A velocidade (px/s) que o passo no chão vira no ar: a corrida alonga o pulo. */
-  _velNoAr(passo: number, dt: number): number {
-    return (passo / Math.max(dt, 1e-6)) * (this._fatorSprint() > 1.001 ? Math.max(this.defs.pular?.sprint_fator ?? 1, 1) : 1);
+  /** A velocidade (px/s) média do pulo automático que sai agora e cai perto de `perto`: ela segue acelerando no ar, e a corrida o alonga. */
+  _velNoAr(mundo: Mundo, perto: Vec2): number {
+    const corre = this._fatorSprint(), ar = corre > 1.001 ? Math.max(this.defs.pular?.sprint_fator ?? 1, 1) : 1;
+    const encosta = (this._encostaF + mundo.fatorInclinacao(perto)) / 2;
+    return this.velocidadeBase() * this._fatorEmbalo() * corre * ar * this._fatorRampa(this._puloDur / 2) * this._fatorTerreno() * encosta;
   }
 
   /**
    * Onde o pulo automático que acaba de sair vai cair. `perto` é o pouso já
-   * conferido; se a velocidade `vel` a leva além dele no tempo do arco, vale o
-   * ponto do traço (depois do arco `s0`) mais longe que ela alcança e em que
-   * cabe. Alcançando menos, o arco encurta: no ar ela não freia nem espera.
+   * conferido; se a velocidade dela a leva além dele no tempo do arco, vale o
+   * lugar mais longe em que ela cabe, virando para o traço ou reto. Se só cabe
+   * antes, o arco encurta, até a metade: no ar ela não freia de repente nem
+   * espera. `cruza`: o pouso tem de ficar do outro lado do degrau.
    */
-  _mirarPouso(mundo: Mundo, base: Vec2, perto: Vec2, vel: number, s0: number, dt: number): void {
-    const dur = this._puloDur, alcance = vel * quadrosNoAr(dur, dt) * dt, l0 = distance(perto, base), rumo = normalized(sub(perto, base));
+  _mirarPouso(mundo: Mundo, base: Vec2, perto: Vec2, dt: number, cruza = false): void {
+    const dur = this._puloDur, l0 = distance(perto, base), rumo = normalized(sub(perto, base));
+    const vel = Math.max(this._velNoAr(mundo, perto), l0 / dur), alcance = vel * quadrosNoAr(dur, dt) * dt;
+    const v = sub(this._pontoEmRota(this.rotaT + alcance), base);
+    const vira = rotated(rumo, clamp(Math.atan2(rumo.x * v.y - rumo.y * v.x, dot(rumo, v)), -PULO_VIRA, PULO_VIRA));
     let ate = perto;
-    if (alcance > l0 + PASSO_TERRENO) for (let s = Math.min(this.rotaT + alcance * 1.5, this.totalRota); s > s0; s -= PASSO_TERRENO) {
-      const p = this._pontoEmRota(s), v = sub(p, base), l = length(v);
-      if (l <= l0 || l > alcance || dot(v, rumo) < l * POUSO_NA_FRENTE || !this._pousoLivre(mundo, base, p)) continue;
+    procura: for (let l = Math.min(alcance, this.totalRota - this.rotaT); l > l0 + PASSO_TERRENO; l -= PASSO_TERRENO) for (const d of [vira, rumo]) {
+      const p = add(base, mul(d, l));
+      if (!this._pousoLivre(mundo, base, p) || (cruza && mundo.caminhoLivre(base, p, SUPERFICIE))) continue;
       ate = p;
-      break;
+      break procura;
     }
     const l = distance(ate, base);
-    this._puloDur = this._puloT = clamp(l / Math.max(vel, 1e-6), dur / 2, dur);
+    this._puloDur = this._puloT = clamp(l / vel, dur / 2, dur);
     this._puloAutoVel = l / this._puloDur;
     this._puloAte = { ...ate };
   }
@@ -2587,10 +2597,11 @@ export class Corpo {
       }
     }
     let passo = this.velocidadeBase() * this._fatorEmbalo() * fatorSprint * fatorAr * fatorRampa * fatorChao * dt;
-    // R7: o tranco do esbarrão na árvore; no pulo por cima das raízes, a
-    // velocidade que a leva ao tronco.
+    // R7: o tranco do esbarrão na árvore; no pulo por cima das raízes, a velocidade
+    // que a leva ao tronco; depois de um golpe no ar, a que o pulo tinha.
     if (this._esbarraoT > 0) passo *= clamp(this._contato.esbarrao_fator, 0, 1);
     if (!this.noAr()) this._puloAutoVel = 0;
+    else if (this.naEncostaPulando()) passo = this._puloAutoVel * dt;
     else if (this._puloAutoVel > 0) passo = Math.max(passo, this._puloAutoVel * dt);
     // ALVO: o ponto MAIS LONGE da estrada que a linha reta alcança andando
     let alvo = this._alvoVisivel(base, mundo);
@@ -2659,8 +2670,6 @@ export class Corpo {
     let novo = this._rodeiaS >= 0 && !this.noAr() ? this._rodear(base, passo, mundo)
       : this._quinaS >= 0 ? this._irAQuina(base, passo, mundo)
       : this._passoComDesvio(base, this._dirSuave, passo, destino, mundo, contorno || alvo.aoLado);
-    // o leque desistiu, mas há reta livre até o traço logo à frente: vai a ele
-    if (novo === base && this._rodeiaS < 0 && this._lequeEsgotado() && this._acharQuina(base, mundo)) novo = this._irAQuina(base, passo, mundo);
     const esbarrou = this._checarEsbarrao(base);
     // B48: o esbarrão na árvore interrompe o movimento e desfaz o caminho
     // (o jogador traça de novo); fica o tranco (`_esbarraoT`), parada.
@@ -2673,7 +2682,8 @@ export class Corpo {
       // B75: numa cunha entre pedras nem a tangente nem o leque passam: rodeia já
       if (this._deslizeC && this._rodeiaS < 0) this._contornoPx = this._contato.rodeia_m * mundo.celulaPx + 1;
       this._atualizarTracoT(dt, base);
-      this._tentarPuloAuto(mundo, base, this._dirSuave, passo, dt);
+      // nem contorno nem pulo, mas há reta livre até o traço logo à frente: vai a ele
+      if (!this._tentarPuloAuto(mundo, base, this._dirSuave, passo, dt) && !this.noAr() && this._rodeiaS < 0 && !this._deslizeC && this._acharQuina(base, mundo)) this._barrado = false;
       return base;
     }
     this._barrado = false;
@@ -2761,7 +2771,7 @@ export class Corpo {
               : mundo.altura(p2) <= h0 + 1.01)
           ) {
             this._iniciarPulo();
-            this._mirarPouso(mundo, base, p, Math.max(this._velNoAr(passo, dt), distance(p, base) / Math.max(this._puloDur, 0.1)), s, dt);
+            this._mirarPouso(mundo, base, p, dt, true);
             this.eventos.push('pulo:auto');
             this.eventos.push('pulo:degrau');
             return true;
@@ -3346,12 +3356,6 @@ export class Corpo {
     this._desvioAngulo = 0;
   }
 
-  /** O leque já desviou demais, ou (TEIMOSIA, v0.11.2) rodeia sem a rota andar: ela PARA na fronteira. */
-  _lequeEsgotado(): boolean {
-    return this._desvios >= (this.rotaCfg.desvios_max ?? 80) ||
-      (this._desvios >= (this.rotaCfg.desvio_teimoso_apos ?? 36) && this.rotaT - this._desvioInicioS < (this.rotaCfg.desvio_teimoso_px ?? 6));
-  }
-
   /** O primeiro ponto do traço em reta livre até 2 u adiante, com o traço livre por mais 2 u (ou até o fim) depois dele. */
   _acharQuina(base: Vec2, mundo: Mundo): boolean {
     const px = mundo.celulaPx, livre = (a: Vec2, b: Vec2): boolean => mundo.caminhoLivre(a, b, SUPERFICIE);
@@ -3367,11 +3371,11 @@ export class Corpo {
   /**
    * Um passo na reta até o ponto da quina. A reta se confere de 4 em 4 px e passa
    * por cima da lasca de falésia mais fina que isso, em que o passo miúdo pararia:
-   * aí ele vai até a amostra seguinte. Chegando, o avanço no traço passa para lá.
+   * aí ele cresce o bastante para passá-la. Chegando, o avanço no traço passa para lá.
    */
   _irAQuina(base: Vec2, passo: number, mundo: Mundo): Vec2 {
     const alvo = this._pontoEmRota(this._quinaS), l = distance(alvo, base), rumo = normalized(sub(alvo, base));
-    for (const d of [passo, PASSO_TERRENO, 2 * PASSO_TERRENO]) {
+    for (let d = passo; d <= Math.max(passo, 2 * PASSO_TERRENO); d++) {
       const p = d >= l ? alvo : add(base, mul(rumo, d));
       if (!mundo.caminhoLivre(base, p, SUPERFICIE)) continue;
       if (p === alvo) {
@@ -3390,7 +3394,14 @@ export class Corpo {
    * troca de lado se aquele não passar. Devolve `base` se nada passar.
    */
   _desvioLeque(base: Vec2, dir: Vec2, passo: number, alvo: Vec2, mundo: Mundo, renovar = true): Vec2 {
-    if (this._lequeEsgotado()) return base;
+    if (this._desvios >= (this.rotaCfg.desvios_max ?? 80)) return base;
+    // TEIMOSIA (v0.11.2): contorno que rodeia sem a rota andar PARA na fronteira
+    if (
+      this._desvios >= (this.rotaCfg.desvio_teimoso_apos ?? 36) &&
+      this.rotaT - this._desvioInicioS < (this.rotaCfg.desvio_teimoso_px ?? 6)
+    ) {
+      return base;
+    }
     const angulos = this.rotaCfg.desvio_angulos ?? [
       20, -20, 40, -40, 60, -60, 80, -80, 100, -100, 120, -120,
     ];
@@ -3581,7 +3592,7 @@ export class Corpo {
       fatorAr = Math.max(this.defs.pular?.sprint_fator ?? 1.0, 1);
     }
     const fatorChao = this._fatorTerreno() * this._fatorEncosta(mundo, dt);
-    const passo = this.velocidadeBase() * this._fatorEmbalo() * fatorSprint * fatorAr * this._fatorRampa() * fatorChao * dt;
+    const passo = this.naEncostaPulando() ? this._puloAutoVel * dt : this.velocidadeBase() * this._fatorEmbalo() * fatorSprint * fatorAr * this._fatorRampa() * fatorChao * dt;
     const suavidade = Math.max(this.rotaCfg.giro_suavidade ?? 10, 0);
     const giroMax = Math.max(this.rotaCfg.giro_max_graus_s ?? 720, 0);
     this._dirSuave = this._suavizarDirecao(this._dirSuave, this._direta, dt, suavidade, giroMax);

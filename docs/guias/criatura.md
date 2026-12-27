@@ -168,7 +168,7 @@ Arquivos: `sim/marca.ts`, `sim/alvos.ts`
 | correr | nada | rastro de água no seco; sobre a água, corre na lâmina |
 
 - **Mira do tiro:** o inimigo marcado; sem ele, o destino que o traço do jogador tem na hora do toque (`Corpo.destinoDoTraco`); indo sozinha, nenhum. Mais longe que o alcance, o tiro cai no meio, na direção dele. Depois do disparo ela segue o caminho.
-- **Tiro:** força e carga fixas (`tiro_carga_s`); ela para enquanto carrega, e no ar a carga espera o pouso. Sem fome ou sem FOGO, o inimigo marcado leva o rosnado. A fome é gasta no **disparo**: carga desfeita ou toque repetido não custa.
+- **Tiro:** força e carga fixas (`tiro_carga_s`); ela para enquanto carrega, e no ar a carga espera o pouso. Sem fome ou sem FOGO, o inimigo marcado leva o rosnado. A fome é gasta no **disparo**: carga desfeita (também por traço novo) ou toque repetido não custa.
 - **Cratera recusada** (chão mexido demais, fora da janela) não gasta fome.
 - **Fogo** só pega em célula com combustível e seca.
 - **Bote:** para cima e para a frente, também parada; vai mais longe correndo e muda com a fase.
@@ -206,10 +206,10 @@ Números no bloco `contato` de [`acoes.json`](../../dados/acoes.json). A régua 
 
 - **Tronco caído:** ela só o pula se o traço o cruza (`_cruzaTronco`), no ponto baixo para o porte; senão, vai pela ponta ou pela frente das raízes, na volta mais curta (`_voltaDoTronco`). Ao longo dele, segue ao lado; no canto com as raízes, rodeia por elas.
 - **Pulo automático** (PULO AUTO, ligado; a escolha fica em `galapago-pulo-auto`): é um arco, não o bote, e gasta menos sede. Também sobe e desce degrau do relevo (`pulo_auto_sobe_m`, `pulo_auto_desce_m`) quando o caminho continua. Degrau maior pede o bote.
-  - O pouso se escolhe na decolagem (`_mirarPouso`), e ela voa reto até ele, na velocidade que tinha. Correndo, é o ponto do traço mais longe que o arco alcança e em que cabe; se só cabe perto, o arco encurta. Traço e tiro pedidos no ar esperam o chão.
+  - O pouso se escolhe na decolagem (`_mirarPouso`), e ela voa reto até ele, na velocidade que tinha: ao lugar mais longe que alcança e em que cabe, virando para o traço (`PULO_VIRA`). Se só cabe perto, o arco encurta. Traço e tiro pedidos no ar esperam o chão.
 - **Pulo da encosta** (`_tentarPuloEncosta`, `pular.encosta`): correndo barranco acima, ela sobe em saltos curtos, só onde são mais rápidos que a corrida que a [encosta](mundo.md#andar-no-relevo) freia (~40°). Gasta a sede do pulo automático; vale no teclado. A quina ao lado de um traço livre se contorna (`aoLado`).
 - **Contorno:** barrada, ela escorrega pela tangente do colisor e mantém o sentido do giro até se afastar dele (`esquece_lado_m`). No canto entre dois obstáculos, vira. Andando, passa um pouco longe da árvore; em vão estreito, rente. Água, rocha e desnível usam o leque (`desvio_angulos`).
-- **Quina** (`_acharQuina`): com o leque esgotado, se há reta livre até o traço logo adiante, com o traço livre depois, ela vai reto a esse ponto e segue. Sem reta livre, para ali.
+- **Quina** (`_acharQuina`): barrada, sem contorno nem pulo, se há reta livre até o traço logo adiante, com o traço livre depois, ela vai reto a esse ponto e segue. Sem reta livre, para ali.
 - **Rodear** (`_rodear`): se contorna `rodeia_m` sem avançar no traço (tronco com pedra na ponta, duas pedras juntas), segue a parede sempre do mesmo lado, passando ao vizinho no canto, até ver o traço depois do obstáculo. Numa cunha onde nenhum passo cabe, começa na hora.
 - **Saída** (`acharSaida`): se em `desiste_volta_m` a parede não a levou ao traço, procura uma vez o caminho mais curto até ele, numa grade fina de 12 m para cada lado, e anda por ele. Se o traço logo depois está num bolso fechado, vai ao primeiro ponto adiante que alcança.
 - **Caminho perdido** (o pulo a tirou dele, algo o barrou): procura outro, até `SAIDAS_BARRADAS_MAX` vezes. **Cercada**, sem caminho, para ali, com a rota guardada, e só procura de novo se o traço crescer.

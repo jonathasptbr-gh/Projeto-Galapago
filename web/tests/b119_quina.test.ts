@@ -22,9 +22,9 @@ function rente(m: Mundo, p: Vec2, r: Rng, n: number): Vec2[] {
   return t;
 }
 
-it.each([5, 99, 3, 11])('semente %i: parada, não há reta livre até o traço logo adiante', (s) => {
+it.each([5, 99, 3, 11].flatMap((s) => [[s, 'no trote'], [s, 'correndo']] as const))('semente %i, %s: parada, não há reta livre até o traço logo adiante', (s, marcha) => {
   const mt = primeiraMontanha(s), m = chaoDoLugar(mt.x - 200, mt.z + 120, 48, s), r = new Rng(s), presas: string[] = [];
-  let tracos = 0, paradas = 0;
+  let tracos = 0, paradas = 0, furou = 0;
   for (let k = 0; k < 6000 && tracos < 120; k++) {
     const p = v2(r.range(8, 40) * PX, r.range(8, 40) * PX);
     const borda = [0, 1, 2, 3].some((q) => m.falesiaEm(add(p, mul(fromAngle(q * 1.571), 14))));
@@ -34,10 +34,13 @@ it.each([5, 99, 3, 11])('semente %i: parada, não há reta livre até o traço l
     c.pos = { ...p };
     if (!c.tracar(rente(m, p, r, 60), m, true).startsWith('ok')) continue;
     c.dedoNoTraco = false;
+    if (marcha === 'correndo') c.comandar({ acao: 'segurar' }, m, []);
     tracos++;
     let ref = c.pos, parada = 0, t = 0;
     for (; t < 20 && c.emRota() && parada < 1.5; t += 1 / 60) {
+      const antes = { ...c.pos }, noChao = !c.noAr();
       c.passo(1 / 60, m, []);
+      if (noChao && !c.noAr() && !m.caminhoLivre(antes, c.pos, SUPERFICIE)) furou++;
       parada += 1 / 60;
       if (distance(c.pos, ref) > 6) { ref = { ...c.pos }; parada = 0; }
     }
@@ -52,4 +55,5 @@ it.each([5, 99, 3, 11])('semente %i: parada, não há reta livre até o traço l
   }
   expect(paradas).toBeGreaterThan(5);
   expect(presas).toEqual([]);
+  expect(furou, 'passos por dentro da falésia').toBe(0);
 });

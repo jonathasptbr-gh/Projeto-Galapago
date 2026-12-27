@@ -33,8 +33,8 @@ function traca(c: Corpo, m: Mundo, pontos: Vec2[], correr: boolean): boolean {
   return true;
 }
 
-/** O pulo automático visto de fora; distâncias em u, passos em px. */
-interface Pulo { tipo: string; de: Vec2; caiu: Vec2; voou: number; recuou: number; menor: number; maior: number }
+/** O pulo automático visto de fora; distâncias em u, passos em px. `recuou` e `avancou` são do quadro do pouso. */
+interface Pulo { tipo: string; de: Vec2; caiu: Vec2; voou: number; recuou: number; avancou: number; menor: number; maior: number }
 
 /** Anda até `seg` s e devolve os pulos automáticos; `noVoo` recebe a fração do arco a cada quadro no ar. */
 function pulos(c: Corpo, m: Mundo, seg: number, noVoo?: (u: number) => void, dt = (): number => DT): Pulo[] {
@@ -45,11 +45,11 @@ function pulos(c: Corpo, m: Mundo, seg: number, noVoo?: (u: number) => void, dt 
     c.passo(dt(), m, []);
     const ev = c.drenarEventos(), anda = sub(c.pos, antes), l = distance(c.pos, antes);
     if (p && ev.includes('pulo:off')) {
-      r.push({ ...p, caiu: antes, voou: distance(antes, p.de) / PX, recuou: Math.max(0, -dot(anda, rumo)) / PX });
+      r.push({ ...p, caiu: antes, voou: distance(antes, p.de) / PX, recuou: Math.max(0, -dot(anda, rumo)) / PX, avancou: dot(anda, rumo) / PX });
       p = null;
     }
     const novo = ev.find((e) => /^pulo:(degrau|obstaculo|encosta)/.test(e));
-    if (novo) p = { tipo: novo.split(':')[1], de: antes, caiu: antes, voou: 0, recuou: 0, menor: Infinity, maior: 0 };
+    if (novo) p = { tipo: novo.split(':')[1], de: antes, caiu: antes, voou: 0, recuou: 0, avancou: 0, menor: Infinity, maior: 0 };
     if (!p) continue;
     if (l > 0) { p.menor = Math.min(p.menor, l); p.maior = Math.max(p.maior, l); rumo = mul(anda, 1 / l); }
     noVoo?.(1 - c._puloT / c._puloDur);
@@ -105,9 +105,46 @@ describe('por cima da pedra baixa e larga', () => {
     let n = 0;
     for (const s of SEMENTES) for (const longe of [2.2, 2.6, 3]) {
       const { m, c, pedras } = cena(s, true, (a) => [pedra(add(centro, mul(fromAngle(a), longe * PX)), 0.45)]);
-      for (const p of pulos(c, m, 3)) { n++; expect(dentro(p.caiu, pedras), `semente ${s}, a ${longe} u`).toBe(false); }
+      const vel = c.velocidade * acoesJson.sprint.fator * acoesJson.pular.sprint_fator, primeiro = pulos(c, m, 3)[0];
+      n++;
+      expect(dentro(primeiro.caiu, pedras), `semente ${s}, a ${longe} u`).toBe(false);
+      // caindo antes, o arco é que encurta: no ar ela não freia
+      expect(primeiro.maior / DT / vel, `semente ${s}, a ${longe} u`).toBeCloseTo(1, 1);
     }
     expect(n).toBeGreaterThan(20);
+  });
+
+  it('o tiro sem carga sai na hora, no ar, e também não muda o pouso', () => {
+    for (const s of SEMENTES) for (const correr of [false, true]) {
+      const livre = cena(s, correr), sem = pulos(livre.c, livre.m, 3)[0], { m, c } = cena(s, correr);
+      c.cargaTiroS = 0;
+      let pediu = false;
+      const com = pulos(c, m, 3, (u) => { if (!pediu && u > 0.4) { pediu = true; expect(c.comandar({ acao: 'tiro', destino: c.destinoDoTraco()! }, m, [])).toBe('ok: tiro'); } })[0];
+      expect(pediu).toBe(true);
+      expect(distance(com.caiu, sem.caiu), `semente ${s}`).toBeLessThan(0.01);
+    }
+  });
+
+  it('com uma árvore depois da pedra, correndo, ela não voa por dentro do tronco', () => {
+    for (const s of SEMENTES) for (const longe of [1.7, 2, 2.4]) {
+      let arvore: Colisor | null = null;
+      const { m, c } = cena(s, true, (a) => { arvore = { tipo: 'arvore', a: add(centro, mul(fromAngle(a + 0.1), longe * PX)), b: v2(0, 0), raio: 0.3 * PX, altura: 99 }; arvore.b = { ...arvore.a }; return [arvore]; });
+      let perto = Infinity, voou = 0;
+      pulos(c, m, 3, () => { voou++; perto = Math.min(perto, distanciaAoEixo(c.pos, arvore!)); });
+      expect(voou).toBeGreaterThan(0);
+      expect(perto, `semente ${s}, a ${longe} u`).toBeGreaterThan(0.3 * PX);
+    }
+  });
+
+  it('posta noutro lugar no meio do pulo, ela não volta ao pouso que mirava', () => {
+    for (const s of SEMENTES) {
+      const { m, c } = cena(s, true), la = v2(5 * PX, 5 * PX);
+      let foi = false;
+      for (let t = 0; t < 3 && !foi; t += DT) { c.passo(DT, m, []); if (c._puloAte && c._puloT < c._puloDur * 0.6) { c.porEm(la); foi = true; } }
+      expect(foi).toBe(true);
+      for (let i = 0; i < 40; i++) c.passo(DT, m, []);
+      expect(distance(c.pos, la), `semente ${s}`).toBeLessThan(0.01);
+    }
   });
 
   it.each([false, true])('o tiro pedido no ar (correndo: %s) não muda o pouso, e sai depois dele', (correr) => {
@@ -138,14 +175,33 @@ describe('por cima da pedra baixa e larga', () => {
     }
   });
 
+  it('o golpe levado no ar a segura ali: no pouso ela não salta para o ponto que mirava', () => {
+    for (const s of SEMENTES) {
+      const { m, c, a } = cena(s, true);
+      let levou = false;
+      const [p] = pulos(c, m, 3, (u) => { if (!levou && u > 0.3) { levou = true; expect(c.levarGolpe(fromAngle(a + 1.6), 20, 0.3)).toBe(true); } });
+      expect(levou).toBe(true);
+      expect(distance(p.caiu, c._puloDecolagem) / PX, `semente ${s}`).toBeLessThan(3);
+      expect(p.avancou, `semente ${s}`).toBeLessThan(0.2);
+    }
+  });
+
+  it('no ar o avanço no traço acompanha o corpo, e no chão ela segue dali', () => {
+    for (const s of SEMENTES) for (const correr of [false, true]) {
+      const { m, c } = cena(s, correr), atras: number[] = [];
+      pulos(c, m, 3, () => { if (c.emRota()) atras.push(distance(c._pontoEmRota(c.rotaT), c.pos)); });
+      expect(Math.max(...atras), `semente ${s}`).toBeLessThan(0.3 * PX);
+    }
+  });
+
   it('com quadros de duração desigual, ela cai no mesmo lugar', () => {
     for (const s of SEMENTES) {
-      const livre = cena(s, true), sem = pulos(livre.c, livre.m, 3)[0], { m, c, pedras } = cena(s, true), r = new Rng(s);
-      let ate = v2(0, 0), chao = v2(0, 0);
-      pulos(c, m, 3, () => { ate = c._puloAte ?? ate; chao = c.pos; }, () => r.range(0.008, 0.05));
-      expect(distance(ate, chao) / PX).toBeLessThan(0.6);
-      expect(dentro(ate, pedras)).toBe(false);
-      expect(sem.voou).toBeGreaterThan(3);
+      const { m, c, pedras } = cena(s, true), r = new Rng(s), confere = c._validarPouso.bind(c), sobras: number[] = [];
+      let ate = v2(0, 0);
+      c._validarPouso = (mundo) => { sobras.push(distance(c.pos, ate)); expect(dentro(c.pos, pedras)).toBe(false); confere(mundo); };
+      pulos(c, m, 3, () => { ate = c._puloAte ?? ate; }, () => r.range(0.008, 0.05));
+      expect(sobras.length, `semente ${s}`).toBeGreaterThan(0);
+      expect(Math.max(...sobras), `semente ${s}`).toBeLessThan(0.01);
     }
   });
 });
