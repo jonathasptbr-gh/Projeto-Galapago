@@ -37,7 +37,7 @@ export const VERSAO_SAVE = 2;
  * 12 (2026-12-25): a queda alta em rio estreito passa apertada entre rochas.
  * Edições de outro gerador não batem com o chão: quem carrega as descarta.
  */
-export const VERSAO_GERADOR = 12;
+export const VERSAO_GERADOR = 13;
 
 export type TipoEdicao = 'escavado' | 'arvore_removida';
 
