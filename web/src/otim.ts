@@ -3,8 +3,7 @@
  *
  * Cada chave escolhe entre dois caminhos do desenho e é lida no ponto de uso;
  * o valor daqui é o padrão do jogo. Podem escrevê-las as etapas do TESTE DE
- * GPU (`teste_gpu_jogo`), os botões de ⚙ › TESTES DA VERSÃO,
- * o censo de visibilidade (`visibilidade.ts`) e a captura
+ * GPU (`teste_gpu_jogo`), o censo de visibilidade (`visibilidade.ts`) e a captura
  * (`__GALAPAGO__.otim`). Marcas: [reserva] caminho alternativo pronto que
  * nasce desligado; [escolha] opção visual que um botão liga; [medição] só
  * uma etapa da GPU a desliga, para medir o custo; [decisão: …] espera
