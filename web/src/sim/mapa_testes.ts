@@ -9,7 +9,6 @@
  * o calor do aparelho). Quem executa é `mapa_testes_view.ts`.
  */
 import { percentilOrdenado } from './estatistica';
-import { TAMANHO_CHUNK } from './mapa/campo';
 import { estaCheio, noRelogioPleno, relogioDe, type NoRelogioPleno, type Potencial } from './potencial';
 import { RITMOS, type Ritmo } from './ritmo_quadros';
 import type { PlanoVazao } from './vazao';
@@ -28,12 +27,6 @@ export interface MomentoCena {
   poca?: boolean;
   /** Rios e lagos na cheia. */
   cheia?: boolean;
-}
-
-/** O canto da janela de `lado` m que tem o ponto no meio, na grade dos chunks. */
-export function cantoDaJanela(x: number, z: number, lado: number): [number, number] {
-  const em = (v: number): number => Math.round((v - lado / 2) / TAMANHO_CHUNK) * TAMANHO_CHUNK;
-  return [em(x), em(z)];
 }
 
 /** O momento de uma estação, com fogo em volta dela ou um enxame de vagalumes. */
@@ -86,11 +79,17 @@ export interface TemposEnsaio {
 /** O TESTE DE GPU numa estação: as etapas, na ordem, até `teto_s` (sem ele, o `gpu_teto_s` da versão), em `blocos` ABBA, esperando até `pronto_s` por um programa novo (sem eles, os do teste). */
 export interface GpuEnsaio { estacao: string; etapas: string[]; teto_s?: number; blocos?: number; pronto_s?: number }
 
-/** FPS REAL SEM LIMITE: quanto roda em cada lugar (`medir_s`); `depois`: o possível se mede de novo no fim, já quente. */
-export interface VazaoEnsaio { acalmar_s: number; trecho_s: number; trecho_quadros: number; estacoes: { estacao: string; medir_s: number; depois?: boolean }[] }
+/**
+ * FPS REAL SEM LIMITE: quanto roda em cada lugar (`medir_s`); `depois`: o possível se mede de novo no fim, já quente.
+ * `rodadas`: o roteiro inteiro se repete tantas vezes, cada uma numa ordem (`ordemDaRodada`): é o MAPA DE ESTRESSE.
+ */
+export interface VazaoEnsaio { acalmar_s: number; trecho_s: number; trecho_quadros: number; rodadas?: number; estacoes: { estacao: string; medir_s: number; depois?: boolean }[] }
 
-/** `agua` é o teste da água, do chão e das copas, só com o TESTE DE GPU; `real` é o FPS REAL SEM LIMITE, com roteiro próprio; `curto` e `realCurto` são os da prova no navegador. */
-export type Versao = 'completo' | 'rapido' | 'agua' | 'curto' | 'real' | 'realCurto';
+/** Uma estação do MAPA DE ESTRESSE: um lugar que já é estação (`lugar`), com outra cena, a pior daquele tipo de peso. */
+export interface EstacaoDeEstresse extends Pick<EstacaoEnsaio, 'id' | 'rotulo' | 'cena' | 'por_que' | 'esperado'> { lugar: string }
+
+/** `agua` é o teste da água, do chão e das copas, só com o TESTE DE GPU; `real` é o FPS REAL SEM LIMITE, com roteiro próprio; `estresse` é o MAPA DE ESTRESSE, o FPS real em rodadas; `curto`, `realCurto` e `estresseCurto` são os da prova no navegador. */
+export type Versao = 'completo' | 'rapido' | 'agua' | 'curto' | 'real' | 'realCurto' | 'estresse' | 'estresseCurto';
 
 /** O que muda de uma versão do roteiro para a outra. */
 export interface VersaoEnsaio {
@@ -114,26 +113,50 @@ export interface ConfigMapaTestes {
   /** `param` das opções de TESTES DA VERSÃO ligadas no ensaio (as outras ficam no padrão do código). */
   opcoes: string[];
   estacoes: EstacaoEnsaio[];
+  /** As estações só do MAPA DE ESTRESSE. */
+  estresse: EstacaoDeEstresse[];
   corrida: CorridaEnsaio;
   versoes: Record<Versao, VersaoEnsaio>;
 }
 
 /** Um passo do roteiro. */
 export type PassoMapa =
-  | { tipo: 'estacao'; estacao: EstacaoEnsaio; tempos: TemposEnsaio; repete?: boolean }
+  | { tipo: 'estacao'; estacao: EstacaoEnsaio; tempos: TemposEnsaio; repete?: boolean; rodada?: number }
   | { tipo: 'corrida'; corrida: CorridaEnsaio; tempos: TemposEnsaio }
   | { tipo: 'gpu'; estacao: EstacaoEnsaio; tempos: TemposEnsaio; etapas: string[]; teto_s: number; blocos?: number | undefined; pronto_s?: number | undefined }
-  | { tipo: 'vazao'; estacao: EstacaoEnsaio; tempos: TemposEnsaio; plano: PlanoVazao };
+  | { tipo: 'vazao'; estacao: EstacaoEnsaio; tempos: TemposEnsaio; plano: PlanoVazao; rodada?: number };
+
+/** Todas as estações: as dos piores lugares e as do MAPA DE ESTRESSE, cada uma no lugar da estação que ela cita. */
+export function todasAsEstacoes(cfg: ConfigMapaTestes): EstacaoEnsaio[] {
+  return [...cfg.estacoes, ...(cfg.estresse ?? []).flatMap(({ lugar, ...e }): EstacaoEnsaio[] => {
+    const l = cfg.estacoes.find((x) => x.id === lugar);
+    return l ? [{ ...e, x: l.x, z: l.z, yaw: l.yaw }] : [];
+  })];
+}
+
+/**
+ * A ordem das estações na rodada `r` (índices de 0 a `n` − 1): ida, volta, salteada e a salteada de volta. Cada par
+ * de rodadas põe toda estação, na média, no meio do roteiro: o que o aparelho esquenta do começo ao fim de uma
+ * rodada não favorece nenhuma. A salteada troca os vizinhos, para a cena de antes não ser sempre a mesma.
+ */
+export function ordemDaRodada(n: number, r: number): number[] {
+  const mdc = (a: number, b: number): number => (b ? mdc(b, a % b) : a);
+  // O menor salto que passa por todas; sem nenhum (até 2 estações), a salteada é a ida.
+  let salto = 2;
+  while (salto < n && mdc(salto, n) !== 1) salto++;
+  const passo = (r >> 1) % 2 && salto < n ? salto : 1, ida = Array.from({ length: n }, (_, i) => (i * passo) % n);
+  return r % 2 ? ida.reverse() : ida;
+}
 
 /** Confere os dados (erro com o motivo: o botão não abre um roteiro quebrado). */
 export function validarConfig(cfg: ConfigMapaTestes): string[] {
   const erros: string[] = [];
-  const ids = new Set(cfg.estacoes.map((e) => e.id));
+  const todas = todasAsEstacoes(cfg), ids = new Set(todas.map((e) => e.id));
   if (!Number.isInteger(cfg.semente)) erros.push('semente');
   if (![1, 2, 3].includes(cfg.sub_bosque)) erros.push('sub_bosque');
-  if (ids.size !== cfg.estacoes.length) erros.push('estação repetida');
-  for (const e of [...cfg.estacoes, cfg.corrida]) if (![e.x, e.z, e.yaw].every(Number.isFinite) || !e.cena?.clima) erros.push(`estação ${e.id}`);
-  for (const e of cfg.estacoes) if (!(e.esperado?.chamadas > 0 && e.esperado.triangulos > 0)) erros.push(`esperado de ${e.id}`);
+  if (ids.size !== cfg.estacoes.length + (cfg.estresse ?? []).length) erros.push('estação repetida ou sem lugar');
+  for (const e of [...todas, cfg.corrida]) if (![e.x, e.z, e.yaw].every(Number.isFinite) || !e.cena?.clima) erros.push(`estação ${e.id}`);
+  for (const e of todas) if (!(e.esperado?.chamadas > 0 && e.esperado.triangulos > 0)) erros.push(`esperado de ${e.id}`);
   if (!cfg.corrida.ate.length) erros.push('corrida sem pontos');
   for (const [nome, v] of Object.entries(cfg.versoes)) {
     if (!v.estacoes.length && !v.gpu.length) erros.push(`${nome} sem estações`);
@@ -141,6 +164,9 @@ export function validarConfig(cfg: ConfigMapaTestes): string[] {
     for (const g of v.gpu) if (!g.etapas.length || new Set(g.etapas).size !== g.etapas.length) erros.push(`${nome}: etapas de ${g.estacao}`);
     const reais = v.vazao?.estacoes.map((e) => e.estacao);
     if (reais && (reais.join() !== v.estacoes.join() || v.vazao!.estacoes.some((e) => !(e.medir_s >= 0)))) erros.push(`${nome}: vazão`);
+    // Nas rodadas não há "de novo": a rodada seguinte já é a mesma estação mais quente.
+    const rodadas = v.vazao?.rodadas;
+    if (rodadas !== undefined && (!Number.isInteger(rodadas) || rodadas < 2 || v.vazao!.estacoes.some((e) => e.depois))) erros.push(`${nome}: rodadas`);
     // ABBA inteiro: com a sobra, a referência e a etapa ficariam em lados diferentes da deriva.
     for (const g of v.gpu) if (g.blocos !== undefined && (g.blocos < 4 || g.blocos % 4)) erros.push(`${nome}: blocos de ${g.estacao}`);
   }
@@ -150,20 +176,23 @@ export function validarConfig(cfg: ConfigMapaTestes): string[] {
 /** Os passos, na ordem: as estações, a corrida, o TESTE DE GPU e a primeira estação, se houver, de novo. */
 export function montarRoteiro(cfg: ConfigMapaTestes, versao: Versao): PassoMapa[] {
   const v = cfg.versoes[versao], tempos = v.tempos;
+  const todas = todasAsEstacoes(cfg);
   const estacao = (id: string): EstacaoEnsaio => {
-    const e = cfg.estacoes.find((x) => x.id === id);
+    const e = todas.find((x) => x.id === id);
     if (!e) throw new Error(`mapa de testes: ${id} não existe`);
     return e;
   };
   const primeira = (i: number): TemposEnsaio => (i ? tempos : { ...tempos, aquecer_s: tempos.aquecer_s + (v.descanso_s ?? 0) });
   if (v.vazao) {
-    const { acalmar_s, trecho_s, trecho_quadros, estacoes } = v.vazao;
+    const { acalmar_s, trecho_s, trecho_quadros, estacoes, rodadas } = v.vazao;
     // O possível, o real e, onde o calor conta, o possível de novo: tudo no mesmo lugar.
-    return estacoes.flatMap((e, i): PassoMapa[] => [
-      { tipo: 'estacao', estacao: estacao(e.estacao), tempos: primeira(i) },
-      { tipo: 'vazao', estacao: estacao(e.estacao), tempos, plano: { acalmar_ms: acalmar_s * 1000, trecho_ms: trecho_s * 1000, trecho_quadros, total_ms: e.medir_s * 1000 } },
+    const visita = (e: (typeof estacoes)[number], i: number, rodada?: number): PassoMapa[] => [
+      { tipo: 'estacao', estacao: estacao(e.estacao), tempos: primeira(i), ...(rodada === undefined ? {} : { rodada }) },
+      { tipo: 'vazao', estacao: estacao(e.estacao), tempos, plano: { acalmar_ms: acalmar_s * 1000, trecho_ms: trecho_s * 1000, trecho_quadros, total_ms: e.medir_s * 1000 }, ...(rodada === undefined ? {} : { rodada }) },
       ...(e.depois ? [{ tipo: 'estacao', estacao: estacao(e.estacao), tempos, repete: true } as const] : []),
-    ]);
+    ];
+    if (!rodadas) return estacoes.flatMap((e, i) => visita(e, i));
+    return Array.from({ length: rodadas }, (_, r) => ordemDaRodada(estacoes.length, r).flatMap((k, i) => visita(estacoes[k], r + i, r))).flat();
   }
   const corrida = { ...cfg.corrida, max_quadros: Math.min(cfg.corrida.max_quadros, v.max_quadros_corrida ?? Infinity) };
   return [

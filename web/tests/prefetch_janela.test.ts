@@ -78,11 +78,17 @@ describe('streaming — regra pura e previsão', () => {
     // A margem é exclusiva: 16 ainda está na borda, 15 desloca.
     expect(deslizarJanela(0, 0, 16, 40).mudou).toBe(false);
     expect(deslizarJanela(0, 0, 15, 40).mudou).toBe(true);
-    // DO1: um salto longe vai direto à janela que tem o jogador (antes, de 8 em 8 chunks: uma espera por pulo).
+    // DO1: um salto longe vai direto à janela que tem o jogador (antes, de 8 em 8 chunks: uma espera por pulo),
+    // e com ele no meio dela, venha de onde vier.
     expect(deslizarJanela(0, 0, -1000, -1000)).toMatchObject({
-      dx: -64 * TAMANHO_CHUNK,
-      dz: -64 * TAMANHO_CHUNK,
+      dx: -65 * TAMANHO_CHUNK,
+      dz: -65 * TAMANHO_CHUNK,
     });
+    for (const [ox, oz] of [[0, 0], [-4000, 320], [1600, -2400], [-1040, 4800]]) {
+      expect(deslizarJanela(ox, oz, -1000 - ox, 500 - oz, 24)).toMatchObject({ origemX: -1040, origemZ: 464 });
+    }
+    // Perto, a janela anda só até caber: os chunks que ficam se reaproveitam.
+    expect(deslizarJanela(0, 0, 100, 40, 24)).toMatchObject({ origemX: 48, dz: 0 });
     expect(deslizarJanela(0, 0, Number.NaN, Number.NaN).mudou).toBe(false);
     expect(gerente.origem).toEqual([0, 0]);
 

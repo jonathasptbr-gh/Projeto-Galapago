@@ -15,10 +15,10 @@ import { gerarVegetacaoDaJanela, mundoDaJanela } from '../src/mundo_chunks';
 import { QUADROS_DA_ETAPA } from '../src/leitura_teste_agua';
 import { linhasDoResultado } from '../src/resultado_mapa_testes';
 import { Corpo, type Defs } from '../src/sim/corpo';
-import { MARGEM_JANELA } from '../src/sim/mapa/gerenciador';
+import { MARGEM_JANELA, cantoDaJanela } from '../src/sim/mapa/gerenciador';
 import { gerarJanela } from '../src/sim/mapa/janela';
 import {
-  FORA_DO_JOGO, FaseParada, cantoDaJanela, cenaErrada,doPiorAoMelhor, duracaoPrevista, engasgosDaCorrida, maisCaras, montarRoteiro, naoConclui, quedaPorCalor, resumirMapa, validarConfig,
+  FORA_DO_JOGO, FaseParada, cenaErrada,doPiorAoMelhor, duracaoPrevista, engasgosDaCorrida, maisCaras, montarRoteiro, naoConclui, quedaPorCalor, resumirMapa, validarConfig,
   type Coletas, ColetasPorQuadro, type ConfigMapaTestes, type DetalheDoEngasgo, type PassoMapa, type QuadroCorrida, type Versao,
 } from '../src/sim/mapa_testes';
 import type { Mundo, Terrenos } from '../src/sim/mundo';
@@ -34,12 +34,12 @@ const nome = (p: PassoMapa): string => (p.tipo === 'corrida' ? 'corrida' : `${p.
 describe('MAPA DE TESTES: os dados e o roteiro', () => {
   it('a janela do ensaio nasce na grade dos chunks com o ponto longe da borda', () => {
     for (const v of [-888.5, -0.1, 0, 7.9, 63.3, 599.1]) {
-      const [x] = cantoDaJanela(v, 0, 80);
+      const [x] = cantoDaJanela(v, 0);
       expect(Math.abs(x % 16)).toBe(0);
       expect(v - x).toBeGreaterThanOrEqual(32);
       expect(v - x).toBeLessThanOrEqual(48);
     }
-    expect(cantoDaJanela(40, 72, 80)).toEqual([0, 32]);
+    expect(cantoDaJanela(40, 72)).toEqual([0, 32]);
   });
 
   it('os dados valem: mata no 3×, climas e opções que existem', () => {

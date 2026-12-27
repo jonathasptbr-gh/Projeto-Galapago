@@ -49,8 +49,10 @@ import {
   type PerdidosDaEstacao,
   type QuadroCorrida,
   type ResumoMapa,
+  todasAsEstacoes,
   type Versao,
 } from './sim/mapa_testes';
+import { resumirEstresse } from './sim/estresse';
 import { QUADROS_DA_CPU, type MedidaCpu, type ResultadoCpu } from './medida_cpu';
 import { AquecedorGpu, META_COMUM, META_PIOR, cargaDe, cargaPlena, corDaMeta, escolherRajadas, estaCheio, fracaoRefeita, gpuNaFracao, potencialDe, r2, relogioDe, type AmostraRajada, type RajadaComCarga, type PassesDeSombra, type Potencial } from './sim/potencial';
 import type { Ritmo } from './sim/ritmo_quadros';
@@ -232,6 +234,8 @@ export interface MedidaMapa {
   rotulo: string;
   /** A primeira estação de novo, no fim (o calor). */
   repete: boolean;
+  /** No MAPA DE ESTRESSE, em que rodada (de 0) a visita foi. */
+  rodada?: number;
   /** Por que a cena não é a que se queria medir; `null`: é. */
   aviso: string | null;
   pos: [number, number];
@@ -261,7 +265,7 @@ export interface MedidaMapa {
 }
 
 /** O FPS real de um lugar. */
-interface VazaoDoLugar { estacao: string; rotulo: string; aviso: string | null; custo: CustoCena; medida: MedidaVazao }
+interface VazaoDoLugar { estacao: string; rotulo: string; rodada?: number; aviso: string | null; custo: CustoCena; medida: MedidaVazao }
 
 export type ResultadoMapa = Record<string, unknown> & {
   estado: 'fim' | 'interrompido';
@@ -586,6 +590,7 @@ export class MapaTestes {
       estacao: e.id,
       rotulo: e.rotulo,
       repete: p.repete === true,
+      ...(p.rodada === undefined ? {} : { rodada: p.rodada }),
       aviso: cenaErrada(e, this.custoMax, Math.hypot(pos.x - e.x, pos.z - e.z), semPronto, this.cenaInicio),
       pos: [r1(pos.x), r1(pos.z)],
       custo: this.custoMax,
@@ -737,11 +742,11 @@ export class MapaTestes {
   }
 
   /** O FPS real deste lugar, inteiro ou só até onde foi. */
-  private guardarVazao({ estacao: e }: Extract<PassoMapa, { tipo: 'vazao' }>): void {
+  private guardarVazao({ estacao: e, rodada }: Extract<PassoMapa, { tipo: 'vazao' }>): void {
     const medida = this.ctx.vazao.parar(), pos = this.ctx.posicao();
     this.vazaoIniciada = false;
     if (medida?.trechos.length) {
-      this.vazoes.push({ estacao: e.id, rotulo: e.rotulo, aviso: cenaErrada(e, this.custoMax, Math.hypot(pos.x - e.x, pos.z - e.z), this.semPronto, this.ctx.cenaAgora()), custo: this.custoMax, medida });
+      this.vazoes.push({ estacao: e.id, rotulo: e.rotulo, ...(rodada === undefined ? {} : { rodada }), aviso: cenaErrada(e, this.custoMax, Math.hypot(pos.x - e.x, pos.z - e.z), this.semPronto, this.ctx.cenaAgora()), custo: this.custoMax, medida });
     }
   }
 
@@ -751,7 +756,7 @@ export class MapaTestes {
     const cargas = (k: 'carga_gpu_ms' | 'carga_cpu_ms'): number[] => this.vazoes.flatMap((v) => v.medida.trechos.flatMap((t) => t[k] ?? [])).sort((a, b) => a - b);
     return {
       lugares: this.vazoes.map(({ medida: { trechos, ...contas }, ...v }) => {
-        const real = resumirVazao(trechos), possivel = (repete: boolean) => medidas.find((m) => m.estacao === v.estacao && m.repete === repete)?.potencial;
+        const real = resumirVazao(trechos), possivel = (repete: boolean) => medidas.find((m) => m.estacao === v.estacao && m.repete === repete && m.rodada === v.rodada)?.potencial;
         const depois = possivel(true);
         return {
           ...v, real, ...contas,
@@ -772,13 +777,13 @@ export class MapaTestes {
     if (!p || agora - this.ultimoTexto < 250) return;
     this.ultimoTexto = agora;
     const s = (agora - this.inicio) / 1000, tg = this.ctx.testeGpu;
-    const falta = Math.max(0, duracaoPrevista(this.cfg, this.versao) - s);
+    const falta = Math.max(0, duracaoPrevista(this.cfg, this.versao) - s), rodada = p.tipo === 'estacao' || p.tipo === 'vazao' ? p.rodada : undefined;
     const fazendo = p.tipo === 'vazao' ? 'o jogo sem esperar a tela' : p.tipo === 'gpu' && tg.ativo ? `o que cada parte custa ${tg.teste.progresso.feito}/${tg.teste.progresso.total}`
       : p.tipo === 'corrida' && this.correndo ? 'correndo'
         : !this.fase ? 'chegando' : this.amostras || this.esquentou ? 'medindo a GPU' : this.fase.fase === 'medir' ? 'medindo' : 'preparando';
     this.texto.textContent = [
       `${this.nome} ${this.i + 1}/${this.roteiro.length} · faltam ~${falta < 60 ? `${Math.ceil(falta / 10) * 10} s` : `${Math.round(falta / 60)} min`}`,
-      `${lugarDo(p).rotulo}${p.tipo === 'estacao' && p.repete ? ' (DE NOVO)' : ''} · ${fazendo}`,
+      `${lugarDo(p).rotulo}${p.tipo === 'estacao' && p.repete ? ' (DE NOVO)' : ''} · ${fazendo}${rodada === undefined ? '' : ` · rodada ${rodada + 1} de ${this.cfg.versoes[this.versao].vazao?.rodadas ?? 1}`}`,
       this.bateria?.charging ? 'TIRE DO CARREGADOR: ele esquenta o aparelho' : 'Tela ligada, sem tocar, e a economia de energia desligada',
     ].join('\n');
   }
@@ -810,7 +815,7 @@ export class MapaTestes {
 
   /** A meta de FPS potencial da estação: a dos piores lugares, ou a do jogo comum na leve. */
   private meta(id: string): number {
-    return this.cfg.estacoes.find((e) => e.id === id)?.leve ? META_COMUM : META_PIOR;
+    return todasAsEstacoes(this.cfg).find((e) => e.id === id)?.leve ? META_COMUM : META_PIOR;
   }
 
   /** O registro do jogo; sem ele, o resultado sai do mesmo jeito. */
@@ -864,7 +869,8 @@ export class MapaTestes {
         gpu: etapas,
         fps_real: this.resultadoVazao(medidas, plena),
         metodo: 'potencial = 1000 / o maior entre a CPU (trabalho do quadro) e a GPU (rajada: o tempo de 5 desenhos seguidos menos o de 1, por desenho a mais, com a sombra refeita na fração sombra_refeita, contada no jogo), posto de acordo com o FPS da tela (contradiz; medido_fps é o cru); latencia_gpu_ms = um desenho sozinho até ler 1 pixel; quadro = intervalo entre quadros do jogo andando, sem a chegada nem o aquecimento; custo = o pior quadro, com a sombra; gpu = TESTE DE GPU na estação, dif_ms = referência − etapa, com a sombra refeita em todo quadro (o de sombra é um redesenho, e o que projeta sombra traz a parte dele num redesenho); carga_ms = um desenho de uma carga fixa, sempre a mesma, no instante da medida: relogio = carga_plena_ms (das menores da rodada) / carga_ms; a rajada vem depois de a carga fixa levar a GPU ao relógio cheio, e relogio_cheio = false diz que a medida não chegou lá; perdidos = os quadros perdidos do jogo normal, antes disso: t_ms desde o começo dele, fases do trabalho daquele intervalo em ms (gc_grande é quantas coletas de memória, não ms); relogio_jogo = o relógio num relance ao chegar e logo depois do jogo normal; carga_cpu_jogo_ms = a carga fixa da CPU nos mesmos dois momentos: cpu_desenho.jogo só se compara entre rodadas dividido por ela; a corrida traz as duas cargas, antes e depois; corrida.quadros = os 60 primeiros engasgos, um a um: o quadro que veio antes do intervalo longo, com as fases, o que mandou à GPU, gl_ms em todas as chamadas GL e as 12 piores acima de 0,5 ms (longas), vao = o trecho mais longo sem chamada GL até uma delas, e entre que duas (JS, coleta de memória ou a CPU parada pelo sistema; pode atravessar fases, e de null = desde o começo do quadro, em geral com todas as de antes do desenho), depois_gl_ms = da última chamada GL ao quadro seguinte (o que veio depois do desenho e a espera normal da tela), desenho = as etapas da fase render em ms (a água dos chunks que entraram na corrida conta em cena), coletas = as coletas de memória avisadas até o quadro seguinte, todas e só as grandes (a que vem logo depois de outra pode faltar, e uma pequena depois de 10 s com no máximo uma coleta conta como grande), e coletas_depois as do quadro seguinte, porque o aviso pode atrasar; antes = entre o quadro anterior e este, onde uma parada alarga este intervalo sem aparecer no trabalho dele: atraso_ms = da hora marcada do quadro até ele começar, depois_gl_ms, msg_worker em ms e as coletas avisadas desde o começo do quadro anterior (o aviso da coleta que atrasou este quadro costuma cair em coletas, não em antes); corrida.coletas = as da corrida inteira, e em quantos quadros houve alguma; o engasgo de t_ms 0 é o começo do próprio teste; a corrida cronometra cada chamada GL, e isso encarece a CPU dela; corrigido = o potencial com a GPU no relógio pleno; gpu_em_cargas = gpu_ms / carga_ms, para comparar duas rodadas, só entre medidas com relogio_cheio (o melhor relógio que a própria rodada viu) e com carga_plena_ms parecida nas duas; ref_plena_ms = a referência do TESTE DE GPU no relógio pleno, e o ms de mais_caras é a % da etapa sobre ela (cru_ms é o medido); não corrige a CPU, e a parte que espera pela memória sai otimista com o relógio baixo; cpu_desenho = a CPU de um desenho: jogo = no jogo andando, as etapas somando render_ms; os outros são o mesmo quadro parado, com a sombra refeita: no_ritmo = um por quadro da tela, seguidos = sem pausa, vazio_* = com o GL sem fazer nada (só o nosso JS e o do three); relogio_x e relogio_js_x = no ritmo / seguidos; gl_*_ms = o que o driver e a espera pela fila somam ao JS (vale o gl_seguidos_ms: no ritmo da tela, o GL vazio alivia a CPU, o relógio pode baixar e a diferença sai menor); chamadas_gl = por quadro, com cada chamada cronometrada (isso encarece o quadro): longas passam de 0,5 ms',
-        estacoes: this.cfg.estacoes,
+        estresse: this.cfg.versoes[this.versao].vazao?.rodadas ? resumirEstresse(this.vazoes.flatMap((v) => { const fps = resumirVazao(v.medida.trechos)?.fps; return fps && v.rodada !== undefined ? [{ estacao: v.estacao, rodada: v.rodada, fps }] : []; })) : null,
+        estacoes: todasAsEstacoes(this.cfg),
         registro: this.registro(),
       },
     };
@@ -901,8 +907,10 @@ export class MapaTestes {
   }
 }
 
+/** O roteiro em rodadas, com as estações do pior caso. */
+export const ehEstresse = (v: Versao): boolean => !!CONFIG_MAPA.versoes[v]?.vazao?.rodadas;
 /** O nome do roteiro nas telas: o do andamento e o do resultado. */
-export const nomeDoRoteiro = (v: Versao): string => (v === 'agua' ? 'TESTE DA ÁGUA, DO CHÃO E DAS COPAS' : CONFIG_MAPA.versoes[v].vazao ? 'FPS REAL SEM LIMITE' : 'MAPA DE TESTES');
+export const nomeDoRoteiro = (v: Versao): string => (v === 'agua' ? 'TESTE DA ÁGUA, DO CHÃO E DAS COPAS' : ehEstresse(v) ? 'MAPA DE ESTRESSE' : CONFIG_MAPA.versoes[v].vazao ? 'FPS REAL SEM LIMITE' : 'MAPA DE TESTES');
 
 /** As duas pontas de um TESTE DE GPU no relógio cheio? `null`: falta uma, e a outra não o desmente. */
 export function pontasCheias(c: CargaDoTeste | undefined, plena: number | null): boolean | null {

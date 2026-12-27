@@ -114,7 +114,22 @@ export function deslizarJanela(
     }
   }
 
+  // O salto que não reaproveita nenhum chunk (TELEPORTE, MAPA DE TESTES) cai com ela no meio da janela: andando
+  // só até caber, a janela de quem chega dependia do lado de onde veio, e as árvores de uma borda mudavam.
+  if (Math.abs(dx) >= LARGURA_JANELA || Math.abs(dz) >= ALTURA_JANELA) {
+    const [cx, cz] = origemDaJanela(...cantoDaJanela(origemX + localX, origemZ + localZ));
+    const lx = origemX + localX - cx, lz = origemZ + localZ - cz;
+    if (Math.min(lx, lz) >= margem && lx <= LARGURA_JANELA - margem && lz <= ALTURA_JANELA - margem) {
+      return { origemX: cx, origemZ: cz, dx: cx - origemX, dz: cz - origemZ, mudou: true };
+    }
+  }
   return { origemX: ox, origemZ: oz, dx, dz, mudou: dx !== 0 || dz !== 0 };
+}
+
+/** O canto da janela que tem o ponto do mundo no meio, na grade dos chunks. */
+export function cantoDaJanela(x: number, z: number): [number, number] {
+  const em = (v: number, lado: number): number => Math.round((v - lado / 2) / TAMANHO_CHUNK) * TAMANHO_CHUNK;
+  return [em(x, LARGURA_JANELA), em(z, ALTURA_JANELA)];
 }
 
 /** A janela que vai valer quando o jogador cruzar a borda. */

@@ -125,7 +125,7 @@ import type { Superficie } from './sim/superficie';
 import { herdarSobreposicao, type Herdado, type TrocaDeJanela } from './sim/continuidade';
 import type { MapaGerado } from './sim/mapa/janela';
 import { AlturaDaRota, naJanela } from './sim/altura_da_rota';
-import { GerenciadorJanela, MARGEM_JANELA, origemDaJanela } from './sim/mapa/gerenciador';
+import { GerenciadorJanela, MARGEM_JANELA, cantoDaJanela, origemDaJanela } from './sim/mapa/gerenciador';
 import { ALTURA_JANELA, LARGURA_JANELA, TAMANHO_CHUNK } from './sim/mapa/campo';
 import type { MensagemFormas, PedidoFormas, PedidoTravessias } from './prefetch_worker';
 import { faltaDaMontanha, pedrasAltasDa, receberFormas, type FormasDaMontanha, type PedraAlta } from './sim/mapa/formacoes_montanha';
@@ -193,7 +193,7 @@ import { CONFIG_MAPA, MapaTestes, irAoEnsaio, modoEnsaio, opcaoDoEnsaio, primeir
 import { mostrarResultadoDoMapa } from './resultado_mapa_testes';
 import { CargaCpu } from './sim/carga_cpu';
 import { MotorVazao } from './vazao_motor';
-import { cantoDaJanela, type MomentoCena, type Versao } from './sim/mapa_testes';
+import type { MomentoCena, Versao } from './sim/mapa_testes';
 import { MedidorStreaming } from './metrica_streaming';
 import {
   arred,
@@ -1341,7 +1341,7 @@ function atearEmVolta(l: { x: number; z: number }): void {
  * resultado da aba (reabre em ⚙ enquanto a aba viver).
  */
 function ligarMapaTestes(): void {
-  const botoes = { mapaTestes: 'completo', mapaTestesRapido: 'rapido', testeAgua: 'agua', fpsReal: 'real' } as const;
+  const botoes = { mapaTestes: 'completo', mapaTestesRapido: 'rapido', mapaEstresse: 'estresse', testeAgua: 'agua', fpsReal: 'real' } as const;
   for (const [id, versao] of Object.entries(botoes)) {
     const b = document.getElementById(id);
     if (b) b.hidden = ENSAIO;
@@ -5585,7 +5585,7 @@ async function boot(): Promise<void> {
   adiantarAbertura();
   try {
     // AC21: o ensaio entra direto no mundo do mapa (sem tela, sem lembrar a semente).
-    const { semente, origem } = ENSAIO ? { semente: CONFIG_MAPA.semente, origem: cantoDaJanela(primeiroLugar().x, primeiroLugar().z, LARGURA_JANELA) } : await escolha!;
+    const { semente, origem } = ENSAIO ? { semente: CONFIG_MAPA.semente, origem: cantoDaJanela(primeiroLugar().x, primeiroLugar().z) } : await escolha!;
     await bootJanela(semente, origem);
   } catch (err) {
     console.error(err);

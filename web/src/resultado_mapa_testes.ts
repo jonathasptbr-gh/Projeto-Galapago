@@ -6,18 +6,19 @@
  */
 import { baixarTexto, copiarTexto } from './copiar_baixar';
 import { leituraDoTesteDaAgua, type GpuDoLugar } from './leitura_teste_agua';
-import { nomeDoRoteiro, type ResultadoMapa } from './mapa_testes_view';
+import { ehEstresse, nomeDoRoteiro, type ResultadoMapa } from './mapa_testes_view';
 import { naoConclui, type CustoMedido, type EngasgosCorrida, type EtapaMedida } from './sim/mapa_testes';
 import { porcento } from './sim/estatistica';
 import type { Cor, NoRelogioPleno, Potencial } from './sim/potencial';
 import type { RealEPossivel, ResumoVazao } from './sim/vazao';
+import type { ResumoEstresse } from './sim/estresse';
 import { fmt as n } from './teste_gpu';
 
 /** As linhas de cada parte; `cores`: a da meta, na mesma ordem; `destaque`: o número que se procura, em letra grande. */
 export interface SecaoResultado { titulo: string; destaque?: string; linhas: string[]; cores?: Cor[] }
 const TINTA: Record<Cor, string> = { verde: '#6fe09a', amarelo: '#ffd166', vermelho: '#ff7b6b', incerto: '#9fb0b8' };
 
-interface LugarReal { rotulo: string; aviso: string | null; real: ResumoVazao | null; comparado: RealEPossivel | null; comparado_fim: RealEPossivel | null; provados: number; enviados_na_prova: number }
+interface LugarReal { estacao: string; rodada?: number; rotulo: string; aviso: string | null; real: ResumoVazao | null; comparado: RealEPossivel | null; comparado_fim: RealEPossivel | null; provados: number; enviados_na_prova: number }
 interface FpsReal { lugares: LugarReal[]; aparelho: { carga_gpu_ms: number | null; carga_cpu_ms: number | null } }
 
 /** Abaixo disto (s), menos que um trecho, o FPS real é de poucos quadros. */
@@ -41,14 +42,57 @@ function linhasDoReal({ lugares, aparelho }: FpsReal, energia: { carregando?: bo
     ] : ['parou antes de medir'],
   }));
   if (!s.length) s.push({ titulo: 'FPS REAL', linhas: ['nenhum lugar foi medido'] });
-  const { carga_gpu_ms: g, carga_cpu_ms: c } = aparelho;
-  s.push({ titulo: 'PARA COMPARAR CELULARES', linhas: [`conta fixa, menor é mais rápido:\n   GPU ${g === null ? 'sem medida' : `${n(g, 2)} ms`} · CPU ${c === null ? 'sem medida' : `${n(c, 2)} ms`}`, ...(energia?.carregando ? ['⚠ o celular estava no carregador: ele esquenta mais'] : [])] });
+  s.push(paraCompararCelulares(aparelho, energia));
+  return s;
+}
+
+function paraCompararCelulares({ carga_gpu_ms: g, carga_cpu_ms: c }: FpsReal['aparelho'], energia: { carregando?: boolean } | null): SecaoResultado {
+  return { titulo: 'PARA COMPARAR CELULARES', linhas: [`conta fixa, menor é mais rápido:\n   GPU ${g === null ? 'sem medida' : `${n(g, 2)} ms`} · CPU ${c === null ? 'sem medida' : `${n(c, 2)} ms`}`, ...(energia?.carregando ? ['⚠ o celular estava no carregador: ele esquenta mais'] : [])] };
+}
+
+/** A última rodada mais lenta que a primeira por mais que isto (%): o aparelho esquentou no meio do teste. */
+const ESQUENTOU_PCT = 5;
+/** MAPA DE ESTRESSE: uma parte por estação, da mais pesada para a mais leve, e o quanto confiar no teste. */
+function linhasDoEstresse(e: ResumoEstresse | null, { lugares, aparelho }: FpsReal, energia: { carregando?: boolean } | null): SecaoResultado[] {
+  if (!e) return [{ titulo: 'MAPA DE ESTRESSE', linhas: ['nenhuma rodada chegou ao fim: sem resultado'] }, paraCompararCelulares(aparelho, energia)];
+  const sinal = (v: number): string => `${v > 0 ? '+' : v < 0 ? '−' : ''}${n(Math.abs(v), 0)}%`;
+  const s = e.estacoes.map((l): SecaoResultado => {
+    const visitas = lugares.filter((v) => v.estacao === l.estacao && v.rodada !== undefined && e.rodadas.includes(v.rodada)), gpu = visitas.filter((v) => v.real?.limita === 'GPU').length;
+    const piores = Math.min(...visitas.flatMap((v) => (v.real ? [v.real.fps_5pc] : [])));
+    return {
+      titulo: visitas[0]?.rotulo ?? l.estacao,
+      destaque: `${n(l.fps, 0)} FPS sem limite`,
+      linhas: [
+        ...(l.faixa ? [`entre ${n(l.faixa[0], 0)} e ${n(l.faixa[1], 0)}, com 95% de confiança`] : []),
+        `em cada rodada: ${l.rodadas.map((f) => n(f, 0)).join(' · ')}`,
+        ...(Number.isFinite(piores) ? [`nos 5% piores quadros: ${n(piores, 0)} FPS`] : []),
+        `quem limita: ${gpu === visitas.length ? 'GPU' : gpu === 0 ? 'CPU' : `GPU em ${gpu} de ${visitas.length} rodadas, CPU nas outras`}`,
+        ...visitas.flatMap((v) => [
+          ...(v.aviso ? [`⚠ cena errada na rodada ${v.rodada! + 1}: ${v.aviso}`] : []),
+          ...(v.provados === v.enviados_na_prova ? [] : [`⚠ na rodada ${v.rodada! + 1} a GPU contou ${v.provados} de ${v.enviados_na_prova} quadros`]),
+        ]),
+      ],
+    };
+  });
+  const ultima = e.rodada_pct[e.rodada_pct.length - 1] ?? 0, feitas = new Set(lugares.flatMap((v) => (v.rodada === undefined ? [] : [v.rodada]))).size;
+  s.push({
+    titulo: 'QUANTO CONFIAR',
+    linhas: [
+      e.margem_pct === null ? '⚠ uma rodada só: sem margem de erro' : `margem de cada lugar: ${n(e.margem_pct, 1)}% para mais ou para menos\n   diferença menor que isso não é diferença`,
+      ...(e.ruido_pct === null ? [] : [`uma visita sozinha varia ${n(e.ruido_pct, 1)}%`]),
+      `cada rodada em relação à primeira: ${e.rodada_pct.map(sinal).join(' · ')}`,
+      ...(ultima <= -ESQUENTOU_PCT ? [`⚠ o celular esquentou: a última rodada ficou ${n(-ultima, 0)}% mais lenta`] : []),
+      ...(feitas > e.rodadas.length ? [`⚠ só ${e.rodadas.length} de ${feitas} rodadas chegaram ao fim e entraram na conta`] : []),
+    ],
+  });
+  s.push(paraCompararCelulares(aparelho, energia));
   return s;
 }
 
 const limiteDe = (r: ResultadoMapa): number => (r.configuracao as { limite_quadros?: number } | undefined)?.limite_quadros ?? 60;
 
 export function linhasDoResultado(r: ResultadoMapa): SecaoResultado[] {
+  if (r.fps_real && ehEstresse(r.roteiro)) return linhasDoEstresse((r.estresse ?? null) as ResumoEstresse | null, r.fps_real as FpsReal, r.energia as { carregando?: boolean } | null);
   if (r.fps_real) return linhasDoReal(r.fps_real as FpsReal, r.energia as { carregando?: boolean } | null);
   if (r.roteiro === 'agua') return leituraDoTesteDaAgua((r.gpu ?? []) as GpuDoLugar[], (id) => (r.estacoes as { id: string; rotulo: string }[] | undefined)?.find((e) => e.id === id)?.rotulo ?? id, !!(r.energia as { carregando?: boolean } | null)?.carregando);
   const lista = r.do_pior_ao_melhor as { estacao: string; rotulo: string; potencial: Potencial; cor: Cor; fps: number; fps_1pc: number; aviso: string | null; relogio?: number | null; relogio_cheio?: boolean | null; perdidos?: { perdidos: number; culpado: string | null } | null; corrigido?: NoRelogioPleno | null }[];
@@ -181,13 +225,13 @@ export function mostrarResultadoDoMapa(r: ResultadoMapa): void {
   abrirTelaDeResultado({
     titulo: nomeDoRoteiro(r.roteiro),
     notas: [
-      ...(r.fps_real ? ['Quantos quadros por segundo o celular fez de verdade, sem esperar a tela. No jogo, o limite da tela continua.'] : []),
+      ...(r.fps_real ? [`${ehEstresse(r.roteiro) ? 'Os piores casos do jogo, um por tipo de peso, medidos em rodadas. ' : ''}Quantos quadros por segundo o celular fez de verdade, sem esperar a tela. No jogo, o limite da tela continua.`] : []),
       ...(energia?.tela_hz && !r.fps_real ? [`melhor ritmo da tela: ${energia.tela_hz} Hz · economia de energia: ${energia.economia ?? '?'}`] : []),
       ...(limiteDe(r) === 60 ? [] : [`medido com o LIMITE DE QUADROS em ${limiteDe(r)}: a folga e os quadros perdidos são desse ritmo`]),
       `${r.estado === 'fim' ? 'completo' : `interrompido (${String(r.motivo)})`} em ${Math.round(r.duracao_s / 6) / 10} min · versão ${String(r.versao)}`,
     ],
     secoes: linhasDoResultado(r),
-    arquivo: r.fps_real ? 'fps-real' : r.roteiro === 'agua' ? 'teste-agua' : 'mapa-testes',
+    arquivo: ehEstresse(r.roteiro) ? 'mapa-estresse' : r.fps_real ? 'fps-real' : r.roteiro === 'agua' ? 'teste-agua' : 'mapa-testes',
     versao: String(r.versao),
     tudo: () => JSON.stringify({ mapa_testes: r }),
   });
