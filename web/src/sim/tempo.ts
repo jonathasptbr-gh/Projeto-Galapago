@@ -310,6 +310,9 @@ export const NOITES_DE_LUA = {
   nova: { diaDaEstacao: 27, hora: 23 },
 } as const;
 
+/** Horas antes do ocaso em que a sombra já é comprida: a 1×, ~30 s até o sol se pôr. */
+export const HORAS_ANTES_DO_OCASO = 2;
+
 export class Tempo {
   private readonly cfg: Norm;
   private _segundos: number;

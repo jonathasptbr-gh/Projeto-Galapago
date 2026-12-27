@@ -94,7 +94,7 @@ import { v2, type Vec2 } from './sim/vec';
 import { ADIANTO_CAMINHO, CameraAuto, FRENTE_MAX, FRENTE_TRECHO, FrenteDaCorrida, PitchSemOclusaoMemo, SEM_OCLUSAO_MONTANHA, type CaminhoAFrente, type OpcoesSemOclusao } from './sim/camera3d';
 import { Clima, opcoesDeForcar, type EstadoClima, type OpcaoForcar } from './sim/clima';
 import { nevoaDoPantano } from './sim/pantano';
-import { NOITES_DE_LUA, Tempo, formatarHora, rotuloData, segundosDoJogoNovo, velocidadeValida } from './sim/tempo';
+import { HORAS_ANTES_DO_OCASO, NOITES_DE_LUA, Tempo, formatarHora, rotuloData, segundosDoJogoNovo, velocidadeValida } from './sim/tempo';
 import { Vento } from './sim/vento';
 import { Passagem } from './sim/passagem';
 import { BRISAS_MAX, RAJADAS_MAX } from './sim/vento_porte';
@@ -1904,11 +1904,16 @@ function ligarBotoesCenario(): void {
   };
   document.getElementById('testePorDoSol')?.addEventListener('click', () => {
     if (!tempo) return;
-    // Duas horas antes do ocaso da estação: ~30 s de sombra comprida. Acelerado, o sol não mostra a sombra do jogo (mapa refeito todo quadro).
-    const e = tempo.estado();
+    // Acelerado, o sol não mostra a sombra do jogo (mapa refeito todo quadro); com nuvem, não há sombra.
+    const e = tempo.estado(), limpo = opcoesClima.findIndex((o) => o.id === 'limpo');
+    if (clima && limpo >= 0) {
+      climaForcado = limpo + 1;
+      clima.forcar(opcoesClima[limpo].estado);
+      hud.setClimaForcado(opcoesClima[limpo].rotulo);
+    }
     mudarVelocidade(1);
     hud.setVelocidade(1);
-    tempo.pularPara({ estacao: e.estacao, diaDaEstacao: e.diaDaEstacao, hora: e.porDoSol - 2 });
+    tempo.pularPara({ estacao: e.estacao, diaDaEstacao: e.diaDaEstacao, hora: e.porDoSol - HORAS_ANTES_DO_OCASO });
     atualizarHudTempo();
   });
   const noite = document.getElementById('testeNoiteVagalumes');
