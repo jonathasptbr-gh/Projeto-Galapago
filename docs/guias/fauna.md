@@ -133,8 +133,6 @@ Arquivos: `microfauna_view.ts`, `bichos_forma.ts`
 
 Quatro chamadas no máximo: pontos, formas, buracos e água.
 
-![Peixe nadando e sapo, no palco](../estudos/b51c/b51c_palco.png)
-
 - **Formas:** uma malha só tem todos os desenhos (`geometriaDasFormas`); a instância escolhe o dela em `aPose.x` e o resto colapsa num ponto. Pose e cor vêm por instância; patas e cauda se mexem no vértice, pelo osso (`aOsso`, `GLSL_BICHO_ANIMA`).
 - **Água** (`geometriaDaAgua`): peixe em fuso com nado no vértice e a sombra borrada no leito, depois da lâmina. De noite ele é uma silhueta mais escura que a água (`PEIXE_DE_NOITE`), em qualquer lua.
 - **Tamanho de leitura** (`PISO_LEITURA`): o bicho não fica menor que um piso, fixo em qualquer altura da câmera, senão some na tela. São pontos a nuvem de insetos (de noite, clara sobre o capim) e, de longe, a cigarra.
@@ -215,8 +213,6 @@ Cada caçador vive num lugar e ataca por um **motivo que se lê na postura e no 
 - **Prioridade:** cria, disputa, fome, território. O herbívoro não usa fome nem disputa; ferido, investe na hora.
 - **Corrida do carnívoro:** uma fração da corrida máxima dela (`fracao_da_corrida_dela`), em qualquer fase. Só a alcança desprevenida. O fôlego acaba e ele desiste.
 - **Fome:** sobe com o tempo e cai quando ele come ou morde na caça.
-
-![A zona vermelha da investida, enchendo](../estudos/cacadores/zona_investida.jpg)
 
 **Zona vermelha:** todo ataque mostra no chão onde vai cair, e a carga enche até o golpe. O dano, o raio e o preparo de cada um estão em `ataques` e `investida`.
 

@@ -118,8 +118,6 @@ Arquivos: `path_view.ts`, `cor_caminho.ts`
 
 O pontilhado e a marca do destino são desenhados numa cena própria **depois** do passe final (`Pipeline.cenaPorCima`), sem profundidade: nada os cobre, e névoa e tilt-shift não os borram.
 
-![O caminho por cima da cena, sem contorno](../estudos/caminho/depois_sem_contorno.jpg)
-
 - **Começa à frente do corpo** (`inicioDoPontilhado`): `FOLGA_CORPO` vezes o comprimento dela, na escala da fase, contado do centro do corpo. Perto do destino, o último ponto também respeita a folga.
 - **Cor:** um creme só para pontos, anel e diamante (`COR_CAMINHO`), lido na grama, na noite e na neve.
 - **CAMINHO: PONTILHADO / SÓ DESTINO** (⚙ › CONTROLE E CÂMERA, `galapago-caminho-so-destino`): em SÓ DESTINO ficam o anel e o diamante.

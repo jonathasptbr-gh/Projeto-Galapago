@@ -123,8 +123,6 @@ Arquivos: `copa_t3_view.ts`, `malha_t3.ts`
 
 É a copa da ALTA e da MÉDIA. As folhas de fora são **cartões de ramo** recortados do atlas; as de dentro, **billboards** com um tufo solto. O salgueiro ganha cortinas em camadas.
 
-![Salgueiro, tília, carvalho e bétula com a copa de ramos](../estudos/t3/copas_t3.jpg)
-
 - **Uma malha só:** o billboard é marcado em `aT3` (lado e sorteio da queda), então não há chamada de desenho a mais.
 - **Ordem no vértice:** o billboard abre **depois** do `project_vertex`, quando curva, vento e pêndulo já andaram o centro. O patch da copa entra depois de vento, folhagem, oclusão, curva e pêndulo; só medição, `mediump` e pré-passe vêm depois dele.
 - **Cor:** a do vértice e da estação. O atlas é cinza (brilho e alfa) e multiplica depois da paleta e da neve; por isso o desenho da folha não some no outono. `uTomT3` acerta o tom na cena.

@@ -486,8 +486,6 @@ A água ao longo do junco escurece numa faixa (`FAIXA_JUNCO`), que liga a toucei
 - A `largura` é a da sombra na água aberta, fora das hastes; o esconderijo tem raio próprio e não depende dela.
 - Só existe sobre a água, e na cheia sobe com o nível e cobre a terra alagada. `sombraJunco` a desliga na etapa `grama-sem-sombra-junco`.
 
-![Beira de junco sem e com a faixa de abrigo](../estudos/juncos/faixa_b40_antes_depois.jpg)
-
 ## Beira viva
 
 Arquivos: `sim/beira_viva.ts`, `beira_viva_view.ts`
@@ -506,8 +504,6 @@ A linha d'água tem recorte miúdo e anda devagar para dentro e para fora. É on
 - Na BAIXA e na cheia a ondulação para; o micro-relevo fica.
 
 **Conferir:** `tools/captura.sh --lobo X,Z --onda N --passo S` tira N quadros. `__GALAPAGO__.fixarTempoDaBeira(t)` congela o instante; `null` solta.
-
-![Avanço da linha d'água no tempo e ao longo da margem](../estudos/r7/r7c_ondulacao_espaco_tempo.jpg)
 
 **Armadilhas:**
 
