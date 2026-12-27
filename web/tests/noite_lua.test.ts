@@ -141,7 +141,7 @@ describe('os botões das três luas', () => {
   });
 });
 
-describe('o botão PÔR DO SOL', () => {
+describe('a hora do botão PÔR DO SOL', () => {
   it('em qualquer estação: a 1×, meio minuto de sol baixo, até quase se pôr', () => {
     const { tempo } = noite();
     for (let estacao = 0; estacao < 4; estacao++) {
