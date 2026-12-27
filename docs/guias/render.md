@@ -107,7 +107,7 @@ Fora do menu: só o código, os testes e a URL escolhem. `?estilo2=xbr|pintura|n
 
 ## Sombra do sol
 
-Arquivos: `sombra_tela.ts`, `sombra_cache.ts`, `sombra_blocos.ts`, `sombra_juntas.ts`, `sombra_encaixe.ts`, `sombra_esmaecer.ts`, `sombra_indexada.ts`, `sombra_a*.ts`, `sombra_chao.ts`, `sombra_contorno.ts`, `sombra_faixa.ts`, `caixa_sombra.ts`, `copa_sombra_simples.ts`
+Arquivos: `sombra_tela.ts`, `sombra_cache.ts`, `sombra_blocos.ts`, `sombra_juntas.ts`, `sombra_e*.ts`, `sombra_indexada.ts`, `sombra_a*.ts`, `sombra_chao.ts`, `sombra_contorno.ts`, `sombra_faixa.ts`, `sombra_mistura.ts`, `caixa_sombra.ts`, `copa_sombra_simples.ts`
 
 O mapa da ALTA tem a densidade de 4096 (regra do operador). **A caixa** ([`caixa_sombra.ts`](../../web/src/caixa_sombra.ts), `caixaSombraPelaTela`) sai da pegada da vista no aspecto real da tela, com giro e sol livres, em volta do centro da tela.
 
@@ -117,7 +117,6 @@ O mapa da ALTA tem a densidade de 4096 (regra do operador). **A caixa** ([`caixa
 - Profundidade de 16 bits (`sombraD16`; a câmera é ortográfica, e o degrau fica bem abaixo do `bias`) e sem cor, que ninguém lia ([`sombra_alvo.ts`](../../web/src/sombra_alvo.ts) a tira do alvo do three). Quem não recorta por alfa compila um fragmento vazio (`sombraFragmentoVazio`).
 
 **O que entra no passe** ([`sombra_tela.ts`](../../web/src/sombra_tela.ts)):
-
 - **Corte pela vista:** no passe inteiro (sem mapa guardado), fica fora o objeto cuja sombra, varrida no sentido da luz, não alcança o volume da câmera.
   - Com o mapa preso ao mundo esse corte não vale, porque a vista vai andar: só a tesoura corta. O rastro para no chão mais baixo que a vista enxerga (`rastroAteOChao`); com sol rasante ou fora do chão montado, vai até o fundo da câmera da sombra.
 - **Chão** ([`sombra_chao.ts`](../../web/src/sombra_chao.ts)): o passe desenha o avesso do chão, então o chunk sem nenhum triângulo de costas para o sol não grava nada e sai; conta o maior declive em 32 rumos contra o sol do redesenho, com 2° de folga.
@@ -131,21 +130,20 @@ O mapa da ALTA tem a densidade de 4096 (regra do operador). **A caixa** ([`caixa
 - Com sol ou sombra em intensidade 0 e os feixes sem ler o mapa, o passe inteiro é pulado. Quantas amostras cada material lê está em `sombra_amostras.ts`: a grama, as folhas e as pedras do chão leem uma (o comparador já filtra 2×2); o resto, as 5 do PCF.
 
 **Mapa guardado** (`cacheSombra`, [`sombra_cache.ts`](../../web/src/sombra_cache.ts)): o mapa sem o lobo fica guardado e só o retângulo dele se redesenha (o remendo).
-
-- Redesenha quando muda a cena da região, a vista, um uniforme da profundidade ou o sol (`ATRASO_MAX_PX`). Parado, é o sol: a sombra de uma copa de 16 a 22 u anda ~25 px/s.
+- **Dois mapas que se misturam** ([`sombra_mistura.ts`](../../web/src/sombra_mistura.ts), `sombraMisturada`; operador): a cada ~0,13 s nasce um, se algo pede, e até o seguinte o peso passa do de antes a ele. A sombra anda sem salto, um pouco atrás do sol. O relógio é o tempo, não o quadro.
+  - **Quem pede:** o sol (`ATRASO_MAX_PX`), um uniforme da profundidade, a cena da região, a vista perto da borda. Todos esperam o relógio. A conferência da cena vai no meio do intervalo, longe do quadro que desenha: a mudança que ninguém avisa entra em até ~0,25 s.
+  - **Na hora, sem mistura** (`cacheSombra.secos`): a vista que sai do mapa novo, o sol que salta, a troca de mapa e o `invalidarSombra` sem objeto. A vista que já não cabia quando ele nasceu (`naoCabe`, na montanha) não conta: refazê-lo não ajuda.
+  - **Quem lê:** `shadow.map` é o novo, e `MISTURA_DA_SOMBRA` traz o de antes. As leituras são as de um mapa só, repartidas: 5 no material, 1 na grama, os 4 passos dos feixes. A luz da noite, no vértice, lê os dois. O lobo se redesenha nos que pesam.
+  - Cada mapa traz o par dele (`parDoMapa`), criado no boot: ~204 MB nas duas faixas de zoom.
 - **Altura da sombra:** mede-se por pedaço da malha contra o chão em células ([`sombra_altura.ts`](../../web/src/sombra_altura.ts)); a do chunk se adianta na montagem dele (`adiantarMedida`), e a assinatura do redesenho não mede nenhuma.
-- Sol baixo, relógio acelerado, uniforme andando ou sol que num quadro só passa do atraso: mapa inteiro todo quadro, sem conferir (o sol rápido se confere de novo a cada `SONDA_SOL` quadros). O redesenho que o sol pede, pela altura da última conferência, também sai sem conferir antes.
-- **Quem muda a sombra avisa:** uniforme novo num material de profundidade entra em `vigiarNaSombra`; troca que a cena não mostra chama `invalidarSombra`; o que se mexe todo quadro leva `userData.sombraDinamica` e vai pelo remendo.
-- O vento não entra na profundidade: a sombra da flora não balança. Com ele, o mapa guardado cairia todo quadro.
-- Não há teto de quadros: o e2e `sombra_teto.spec.mjs` compara o mapa guardado, texel a texel, com o redesenho completo (só o que está depois da vista pode diferir). `__GALAPAGO__.cacheSombra` conta redesenhos, remendos, faixas e motivos.
-- **Preso ao mundo** (`sombraPresaAoMundo`): com o foco andando, o mapa fica na pose do redesenho, com folga em volta (`FOLGA_MUNDO_U`), e só a faixa que entra é desenhada. Redesenha se a vista sai do mapa ou se as faixas passam de `FAIXA_MAX_PARTE` da região.
-  - Se o sol vai pedir outro redesenho em até `QUADROS_DO_SOL`, vale o contorno com `FOLGA_CONTORNO_U` em volta, sem faixas; a vista que sai dele redesenha com o retângulo (motivo `contorno`). Sol congelado conta com o último passo dele.
-  - Pede `cacheSombra`, `tesouraSombra` e `corteNaTesoura` ligadas: desligar uma num teste desliga também o mapa preso.
+- **Relógio acelerado:** mapa inteiro todo quadro, sem conferir. Com `sombraMisturada` desligada, também com sol baixo, uniforme andando ou sol que num quadro passa do atraso (ele se confere de novo a cada `SONDA_SOL` quadros).
+- **Quem muda a sombra avisa:** uniforme novo de profundidade entra em `vigiarNaSombra`; troca que a cena não mostra chama `invalidarSombra`; o que se mexe todo quadro leva `userData.sombraDinamica` e vai pelo remendo. O vento não entra: a sombra da flora não balança.
+- O e2e `sombra_teto.spec.mjs` compara cada mapa guardado, texel a texel, com o redesenho completo na pose dele (só o que está depois da vista pode diferir). `__GALAPAGO__.cacheSombra` conta redesenhos, remendos e motivos.
+- **Preso ao mundo** (`sombraPresaAoMundo`): com o foco andando, o mapa fica na pose em que nasceu e cobre o contorno da vista com `FOLGA_MISTURA_U` em volta. Pede `cacheSombra`, `tesouraSombra` e `corteNaTesoura` ligadas. Sem a mistura, com o sol lento, cresce por faixas (`FOLGA_MUNDO_U`).
 
 **Grade de texels** (`encaixeTexel`): a câmera da sombra anda até meio texel (mais o passo inteiro da caixa) para uma âncora perto do foco cair num canto. Andando, a borda da sombra não cintila (escolha do operador).
 
 **Troca de janela** ([`sombra_esmaecer.ts`](../../web/src/sombra_esmaecer.ts)): com sol baixo, a sombra longa da faixa nova surgiria de uma vez no meio da tela.
-
 - A flora e a sombra das moitas da faixa que entra vão ao passe com um material que descarta parte dos texels numa grade de Bayer, até `ESMAECER.duracaoS`, e só a partir do primeiro nível, porque no zero nenhum texel passa; a faixa que sai se apaga no mesmo tempo, num grupo só da camada de sombra.
 - Boot e teleporte chegam inteiros. Durante a transição o mapa se redesenha a cada nível da grade (`NIVEIS_ESMAECER`), e só se o que esmaece cai na região dele; os blocos do chunk que esmaece dão lugar aos originais.
 
@@ -232,7 +230,7 @@ Arquivos: `matrizes_fixas.ts`, `sim/altura_da_rota.ts`
 
 O que foi medido ou estudado e recusado; o que depende do navegador ou do three diz o que faria rever.
 
-- **Sombra:** o mapa de 2048 e o de 3072 na ALTA e a forma opaca da copa foram recusados pelo operador no aparelho. Refazer o mapa a cada 2 quadros parado também saiu.
+- **Sombra:** 2048, 3072 e a copa opaca, recusados pelo operador no aparelho. **Refazer menos vezes sem misturar** dá um tranco a cada mapa (1,6 a 2,2× a mudança de um quadro). **Pedra em baixa resolução** rende menos de 1 ms. **Sol que para mais alto** encurta a sombra do entardecer.
 - **Trocar o mapa de sombra soltando o antigo** aloca muita memória no meio da pinça e trava a GPU: os dois ficam vivos. **Mapa com a pose do foco:** a cada passo reamostra a borda da sombra das copas; preso ao mundo, ela para quieta.
 - **Copa no contorno:** poupa área recortada, mas não mediu ganho no aparelho e quase dobra os triângulos das copas na tela e no pré-passe (a sombra usa a copa simples e não muda). Retirada.
 - **Cartão com mais vértices** (octógono, ramo de 5, tufo de 7): a área a mais poupada não paga o vértice. **Pré-passe sem `invariant`** abre furos pontilhados; vale só para folhagem recortada com fragmento caro.
