@@ -17,14 +17,38 @@ O operador pediu dois testes (27/12): o longo, que imita a jogatina, e o de estr
 
 ## O que já vale
 
-- **FPS sem limite** como número principal: o jogo solto da tela satura o aparelho, e o regulador sobe o relógio sozinho.
+- **FPS sem limite** como número principal: o jogo solto da tela. Ele não leva a GPU ao relógio cheio, ao contrário do que a pesquisa prometia ([a primeira rodada](#a-primeira-rodada-no-s24)).
 - **Pior caso por tipo de peso**, num mapa só, com a cena conferida a cada visita.
 - **Rodadas em ordens diferentes** e a margem tirada do que sobra depois de separar a estação da rodada: o calor de cada rodada sai da conta e aparece à parte.
+
+## A primeira rodada no S24
+
+MAPA DE ESTRESSE de 27/12 (*aparelho*, fora do carregador, bateria de 100 a 96%): 28 visitas em 11 minutos, nenhuma cena errada, e as contagens de cada estação iguais nas 4 rodadas (1%).
+
+| estação | FPS sem limite, rodada 1 → 4 | a CPU trabalha (ms por quadro) | espera a GPU |
+|---|---|---|---|
+| sombra | 89 → 63 | 8,6 → 12,4 | 12 a 19% |
+| grama e copas | 144 → 78 | 4,6 → 6,7 | 29 a 42% |
+| tudo junto | 130 → 79 | 5,7 → 8,6 | 15 a 27% |
+| montanha | 118 → 90 | 6,2 → 8,2 | 18 a 21% |
+| noite | 143 → 90 | 5,1 → 7,1 | 21 a 31% |
+| lago | 135 → 94 | 5,4 → 7,7 | 19 a 24% |
+| incêndio | 134 → 111 | 5,6 → 7,7 | 9 a 20% |
+
+- **A margem saiu ±11%** (cada visita varia 10,5%): serve para ordenar o pior, não para ver uma otimização de 5%.
+- **O calor tirou 32% em 11 minutos** (cada rodada contra a primeira: −17%, −27%, −32%). O próprio teste esquenta o aparelho.
+- **O relógio da GPU anda em degraus.** A carga fixa, de 9 ms no pleno, levou de 10 a 15 ms na primeira rodada e parou em 21,4 ms (42% do pleno) em 5 das 7 visitas da última. O degrau troca no meio da visita, e a conta por rodada não o tira.
+- **No degrau de baixo o número repete:** as visitas inteiras a 42% deram trechos a 0,1 a 5% um do outro, e a mata, 77,0 e 78,4 em duas rodadas.
+- **A CPU faz a maior parte do quadro:** de 54 a 81% do tempo é trabalho da thread do jogo, e de 9 a 42%, espera pela GPU. Tirar todo o custo da GPU daria de +10% a +70%; o resto é CPU. O rótulo "quem limita: GPU" sai em toda visita (basta esperar 5%) e não informa.
+- **A sombra é o pior caso, e é de CPU:** 357 chamadas, a sombra refeita em todo quadro, e o maior trabalho por quadro. Quente, 63 FPS.
+- **Dividir pelo relógio não salvou:** quadro sobre a carga fixa da GPU zera o efeito do calor (0, +2, −3, −3%), mas o ruído fica em 9 a 10%, porque o quadro mistura CPU e GPU. As sondas de hoje são piores que o FPS: a rajada da GPU varia 14 a 20%, e a carga fixa da CPU, uma amostra só, de 2 a 8 ms.
+- **Não se sabe** se os 60% do relógio na primeira visita, com o aparelho frio, são calor da carga da bateria ou escolha do regulador.
 
 ## O que falta
 
 Cada etapa se publica sozinha. A ordem é a sugerida.
 
+0. **Margem de 3% no próprio teste.** A saída que os dados apontam: esquentar primeiro, até a carga fixa da GPU parar no degrau de baixo, e medir ali; visita em que o degrau trocou se refaz. *Decisão do operador:* medir quente ou frio, e quanto o teste pode durar.
 1. **Antes e depois, com veredito.** Hoje a margem vale dentro de uma rodada do teste; entre duas sessões, não se sabe.
    - Rodar duas vezes sem mudar nada (teste A/A), para achar o ruído entre sessões.
    - As cargas fixas da GPU e da CPU como porteiro: rodada com o aparelho em outro estado não se compara.

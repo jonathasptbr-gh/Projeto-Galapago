@@ -39,7 +39,7 @@ O que os criadores do Chrome, do V8, do three e da GPU recomendam, cruzado com o
 ### O registro cru do S24 (uma rodada, água em 1/3)
 
 - **O relógio engana o processador.** Segurando 60, o aparelho roda a CPU a ~40%: a carga fixa leva 3,2 ms no jogo e 1,4 a pleno, e `relogio_js_x` dá 2,3 a 2,6. Os 10 a 12,5 ms são desse relógio, por isso quase iguais em todo lugar; a pleno, o desenho leva 4 a 8.
-- **Quem limita é a GPU a pleno:** 8,6 ms no campo, 9,3 na margem, 10,6 a 11,5 em oito lugares, 12,3 na mata e 12,8 no outono. Para 100 de possível faltam 1 a 3 ms nesses dez.
+- **Quem limita é a GPU a pleno:** 8,6 ms no campo, 9,3 na margem, 10,6 a 11,5 em oito lugares, 12,3 na mata e 12,8 no outono. Para 100 de possível faltam 1 a 3 ms nesses dez. Isso é pela rajada; solto da tela, a CPU faz 54 a 81% do quadro ([1ª rodada do estresse](../medicao-confiavel/README.md#a-primeira-rodada-no-s24)).
 - **Onde vai a CPU:** o desenho é 67 a 84% do quadro. Cena 3,2 a 3,9 ms, percurso e cortes 2,0 a 2,7, sombra 1,4 a 2,9, espelho 0,5, água 0,5. Cena, percurso e cortes quase não mudam do campo (600 chamadas GL) ao outono (1.240): é custo fixo, não por chamada.
 - **A etapa do TESTE DE GPU mistura os dois:** no quadro parado, 13 a 16 dos 24 a 30 ms são envio na CPU. Da sombra, um terço é envio (3 a 4 dos 12 ms no outono); do espelho, metade (1,9 de 3,4 no lago). Moitas e passe final são só GPU.
 - **Os ms crus saem inflados:** em 5 dos 7 testes a referência subiu de ~24 para ~39 ms segundos depois de começar, com o relógio dado como cheio nas pontas. No pleno, a sombra do outono custa 9,2 ms por redesenho e 4,6 no quadro médio.
