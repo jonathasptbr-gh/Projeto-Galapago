@@ -48,7 +48,7 @@ export const OTIM = {
    * @soTeste o caminho de um mapa só sai quando a mistura for aprovada no aparelho (DS19).
    *
    * Dois mapas do sol que se misturam (`sombra_mistura`): um novo a cada
-   * ~133 ms, e o peso passa do de antes a ele. Só com o mapa preso ao
+   * 125 ms, e o peso passa do de antes a ele. Só com o mapa preso ao
    * mundo. Desligada: um mapa só, refeito quando a sombra anda 1 px (com o sol
    * baixo ou a folha caindo, todo quadro).
    */

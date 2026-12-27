@@ -32,7 +32,7 @@ O que os criadores do Chrome, do V8, do three e da GPU recomendam, cruzado com o
 | passe final | margem 12% (3,6 ms), outono 5% (2,5) | 2,1 ms |
 | processador, no quadro | 10 a 12,5 ms, no relógio baixo (abaixo) | 10 a 24 ms |
 
-- **Cuidado:** os ms da tabela são crus, e a porcentagem é de um desenho de teste de 24 a 47 ms, não do quadro do jogo. A sombra só se refaz em 25 a 50% dos quadros do jogo (100% na neve).
+- **Cuidado:** os ms da tabela são crus, e a porcentagem é de um desenho de teste de 24 a 47 ms, não do quadro do jogo. Eles são de antes da mistura de dois mapas: hoje a sombra se refaz em ~1 quadro de cada 8.
 - **Ruído:** entre rodadas, o mesmo lugar variou até 2,8 ms (mata, lago, vagalumes, outono); a margem, 0,3: serve de controle.
 - **Água:** contra a rodada quente, 1/3 poupou 1,4 a 2 ms no lago e nos vagalumes do S24; contra a anterior a essa, 0,2 a 0,3, e a mata, sem água, melhorou 1. No lago ela cai de 430 para 60 mil pontos. *Conta.*
 
@@ -42,7 +42,7 @@ O que os criadores do Chrome, do V8, do three e da GPU recomendam, cruzado com o
 - **Quem limita é a GPU a pleno:** 8,6 ms no campo, 9,3 na margem, 10,6 a 11,5 em oito lugares, 12,3 na mata e 12,8 no outono. Para 100 de possível faltam 1 a 3 ms nesses dez. Isso é pela rajada; solto da tela, a CPU faz 54 a 81% do quadro ([medição confiável](../medicao-confiavel/README.md#no-modo-normal)).
 - **Onde vai a CPU:** o desenho é 67 a 84% do quadro. Cena 3,2 a 3,9 ms, percurso e cortes 2,0 a 2,7, sombra 1,4 a 2,9, espelho 0,5, água 0,5. Cena, percurso e cortes quase não mudam do campo (600 chamadas GL) ao outono (1.240): é custo fixo, não por chamada.
 - **A etapa da GPU mistura os dois:** no quadro parado, 13 a 16 dos 24 a 30 ms são envio na CPU. Da sombra, um terço é envio (3 a 4 dos 12 ms no outono); do espelho, metade (1,9 de 3,4 no lago). Moitas e passe final são só GPU.
-- **Os ms crus saem inflados:** em 5 dos 7 testes a referência subiu de ~24 para ~39 ms segundos depois de começar, com o relógio dado como cheio nas pontas. No pleno, a sombra do outono custa 9,2 ms por redesenho e 4,6 no quadro médio.
+- **Os ms crus saem inflados:** em 5 dos 7 testes a referência subiu de ~24 para ~39 ms segundos depois de começar, com o relógio dado como cheio nas pontas. No pleno, a sombra do outono custa 9,2 ms por redesenho (4,6 no quadro médio, antes da mistura).
 - **Sem dono:** as etapas medidas somam 15 a 40% da cena; no lago, 29 dos 34 ms. Chão, copas, grama e troncos não rodaram no S24.
 - **Sol baixo, pela conta:** com a sombra refeita em todo quadro, a GPU a pleno dá 16 ms no outono (62 quadros), 14,5 na mata e 14,3 no alto. Sombra mais comprida pode custar mais: não medido.
 - **Engasgos da corrida:** os 6 são um quadro de 18 a 30 ms de trabalho no relógio baixo (desenho de 13 a 19, mais ~4,5 do preparo); um com coleta. Parada no outono, a microfauna fez um pico de 27,7 ms.
@@ -101,11 +101,11 @@ Tudo do [guia da Qualcomm][qcom], salvo indicação.
 | subir só o que mudou, e antes de desenhar | já fazemos | `subir_atributo.ts`, `subida_adiantada.ts` |
 | não perguntar nada à GPU no quadro | já fazemos | a espera por ela só existe nos testes |
 | opaco sem `discard` primeiro; pré-passe da folhagem | já fazemos | `ordem_opacos.ts`, `remendo.ts` |
-| sombra com fragmento vazio, 16 bits, cache e só o pedaço novo | já fazemos | `sombra_tela.ts` |
+| sombra com fragmento vazio, 16 bits, só profundidade, e dois mapas que se misturam | já fazemos | `sombra_tela.ts` |
 | `mediump` onde não aparece | já fazemos | `fragmento_mediump.ts`, nome por nome |
 | números curtos nos vértices | já fazemos | posição em buffer próprio, `f16`, `int8`, `uint16` |
 | matrizes paradas e lista plana da cena | já fazemos | `matrizes_fixas.ts`, `percurso_cena.ts` |
-| avisar a GPU do que não se lê mais | já fazemos onde rende | a cor da sombra. A profundidade da cena é lida no passe final, então o ladrilho já saiu da memória rápida: avisar depois não poupa isso |
+| avisar a GPU do que não se lê mais | já fazemos onde rende | a profundidade da cena é lida no passe final, então o ladrilho já saiu da memória rápida: avisar depois não poupa isso |
 | não criar memória no laço | em parte | ~600 KB por quadro no contêiner, ~40 MB/s no aparelho |
 | reusar os blocos grandes | em parte | a cópia recortada, as esferas e as tabelas da janela nascem de novo a cada troca |
 | instância pequena | em parte | cada planta leva 64 bytes de matriz; metade bastaria (AC9b) |

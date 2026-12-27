@@ -48,7 +48,7 @@ import {
 } from './sombra_cache';
 import { limparAlvo, novoMapaDaSombra, parDoMapa, tirarCorDoAlvo } from './sombra_alvo';
 import { LE_OS_DOIS_MAPAS } from './sombra_amostras';
-import { FOLGA_MISTURA_U, INTERVALO_MISTURA_MS, TOLERANCIA_ANTES_U, luzSaltou, pesoDoNovo, porMistura } from './sombra_mistura';
+import { FOLGA_MISTURA_U, INTERVALO_MISTURA_MS, SALTO_MAX_PX, TOLERANCIA_ANTES_U, TOLERANCIA_BORDA_U, luzSaltou, pesoDoNovo, porMistura } from './sombra_mistura';
 
 /**
  * SOMBRA SÓ DO QUE PODE APARECER NA TELA (otimização, 2026-12-12).
@@ -1145,8 +1145,8 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
     /** Mistura: quando nasceu (ms), e até que altura a região dele cobre o que a vista lê. */
     nasceu: -Infinity,
     yAlto: Number.NaN,
-    /** Mistura: por que a vista já não cabia no mapa quando ele nasceu (`''`: cabia). Na montanha ela é maior que ele, e refazê-lo não ajuda. */
-    naoCabe: '',
+    /** Mistura: o chão visto já passava do fundo do mapa quando ele nasceu, e refazê-lo não ajuda. */
+    fundoDemais: false,
     /** Os arrays fixos (os campos apontam para eles ou são `null`). */
     retFixo: [0, 0, 0, 0] as Ret,
     tesFixa: [0, 0, 0, 0] as Ret,
@@ -1162,6 +1162,8 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
   const _rMundo: Ret = [0, 0, 0, 0];
   const _nMundo: Ret = [0, 0, 0, 0];
   const _mapaAgora: Ret = [0, 0, 0, 0];
+  /** Do último `planoDoMundo`: a vista é maior que o mapa, mesmo com ele no foco de agora; e quanto (u) do que ele cobriria falta no guardado. */
+  let vistaMaior = false, faltaNoMapa = 0;
   const _parametros: number[] = [];
   const _dinamicos: THREE.Object3D[] = [];
   /** L5b: as malhas que o corte deixou no passe sem cache (o corte pelo retângulo as confere). */
@@ -1602,9 +1604,9 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
     let tesoura = corte.medirTopo ? tesouraDaVista(camera, sol, corte.yChao, corte.topo + MARGEM, mundo ? 0 : FOLGA_CACHE) : null;
     // DS19: com o sol pedindo outro redesenho logo, só o que a vista lê; sem pressa, o retângulo, que cresce por faixas.
     // A vista que acabou de sair do contorno (a câmera gira ou corre) também leva o retângulo: sairia de novo em poucos quadros.
-    // Na mistura o seguinte vem logo de qualquer jeito: sempre o contorno, com o dobro da folga para a vista que o deixou no meio do caminho.
+    // Na mistura o seguinte vem logo de qualquer jeito: sempre o contorno, com o dobro da folga enquanto a vista o deixa no meio do caminho.
     const logo = misturar || (passoDoSol * QUADROS_DO_SOL >= ATRASO_MAX_PX && motivo !== 'contorno');
-    const folga = !misturar ? FOLGA_CONTORNO_U : seco && motivo === 'contorno' ? 2 * FOLGA_MISTURA_U : FOLGA_MISTURA_U;
+    const folga = !misturar ? FOLGA_CONTORNO_U : saiuDaVista ? 2 * FOLGA_MISTURA_U : FOLGA_MISTURA_U;
     cache.yAlto = corte.topo + MARGEM;
     corte.contorno = OTIM.contornoSombra && mundo && tesoura !== null && logo ? contornoDaVista(sol, folga, cache.contornoFixo) : null;
     if (mundo && tesoura !== null) tesoura = alargarTesoura(sol, tesoura, corte.contorno === null ? FOLGA_MUNDO_U : folga);
@@ -1744,8 +1746,12 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
     _mapaAgora[1] = dy;
     _mapaAgora[2] = dx + W;
     _mapaAgora[3] = dy + H;
+    vistaMaior = !contido(_rMundo, _mapaAgora);
     if (intersecao(_rMundo, _mapaAgora, _rMundo) === null) return 'vista';
-    if (_rMundo[0] < 0 || _rMundo[1] < 0 || _rMundo[2] > W || _rMundo[3] > H) return 'borda';
+    if (_rMundo[0] < 0 || _rMundo[1] < 0 || _rMundo[2] > W || _rMundo[3] > H) {
+      faltaNoMapa = Math.max((2 * Math.max(-_rMundo[0], _rMundo[2] - W)) / Math.abs(p[0] * W), (2 * Math.max(-_rMundo[1], _rMundo[3] - H)) / Math.abs(p[5] * H));
+      return 'borda';
+    }
     if (cache.contorno !== null) return contido(_rMundo, cache.regiao) && cabeNoContorno(cache.contorno, _verts, n) ? '' : 'contorno';
     const lx = Math.ceil((FOLGA_MUNDO_U * Math.abs(p[0]) * W) / 2), ly = Math.ceil((FOLGA_MUNDO_U * Math.abs(p[5]) * H) / 2);
     alargar(_rMundo, lx >> 1, ly >> 1, W, H, _nMundo);
@@ -1927,6 +1933,11 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
   /** Quando (ms) se decide o próximo mapa, e se a cena já se conferiu para essa decisão. */
   let decisao = -Infinity, conferida = false;
   let nascidos = 0, porSol = false;
+  /** O mapa que nasce, ou o anterior a ele, veio porque a vista saiu do guardado: ela está girando ou correndo. */
+  let saiuDaVista = false;
+  /** Motivos `seco` em que a luz é a mesma: só falta mapa para a vista. */
+  const DA_VISTA = new Set(['contorno', 'borda', 'vista', 'profundidade', 'faixa', 'dinamico']);
+  const _dirDaTela = new THREE.Vector3(), _dirDeAgora = new THREE.Vector3();
   /** Com o sol pedindo mapa atrás de mapa, um em cada tantos confere a cena e mede de novo a altura da sombra. */
   const MAPAS_POR_MEDIDA = 4;
 
@@ -1976,7 +1987,8 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
     if (!conferida && pendente === '' && !soOSol && agora >= decisao - INTERVALO_MISTURA_MS / 2) {
       conferida = true;
       pendente = conferirTudo(sol, camera);
-      if (cache.naoCabe !== '' && (pendente === 'borda' || pendente === 'profundidade')) pendente = '';
+      // A borda se confere abaixo, todo quadro.
+      if (pendente === 'borda' || (cache.fundoDemais && pendente === 'profundidade')) pendente = '';
     }
     juntarDinamicos();
     if (_dinamicos.length !== 0 && retanguloDosDinamicos(sol) === null) return 'dinamico';
@@ -1984,11 +1996,18 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
     let fora = planoDoMundo(camera, sol, corte.yChao, topo);
     // Os vértices da vista são os que o `planoDoMundo` acabou de deixar.
     const n = _verts.length / 3;
-    if (fora !== '' && fora === cache.naoCabe) fora = cache.contorno !== null && cabeNoContorno(cache.contorno, _verts, n) ? '' : 'contorno';
+    // A vista maior que o mapa nunca cabe nele: o foco que andou pouco espera o relógio, e o contorno a confere.
+    const ficouPraTras = fora === 'borda' && vistaMaior && faltaNoMapa <= TOLERANCIA_BORDA_U;
+    if (ficouPraTras || (fora === 'profundidade' && cache.fundoDemais)) fora = cache.contorno !== null && cabeNoContorno(cache.contorno, _verts, n) ? '' : 'contorno';
     if (fora !== '') return fora;
     if (_faixas.length !== 0) return 'faixa';
-    if (antes.valido && antes.contorno !== null && !cabeNoContorno(antes.contorno, _verts, n, -TOLERANCIA_ANTES_U)) antes.valido = false;
+    if (antes.valido && antes.contorno !== null && !cabeNoContorno(antes.contorno, _verts, n, -TOLERANCIA_ANTES_U)) {
+      const salto = (1 - pesoDoNovo(agora - cache.nasceu)) * andarDaSombra(antes.dir, cache.dir, estadoCacheSombra.hSol) * pxDaCena(camera);
+      if (salto > SALTO_MAX_PX) return 'contorno';
+      antes.valido = false;
+    }
     seco = false;
+    if (ficouPraTras && agora - cache.nasceu >= INTERVALO_MISTURA_MS) return 'borda';
     // Perto da borda o mapa nasce assim que a mistura de antes acaba, sem esperar a vista sair e ele entrar de uma vez.
     if (agora - cache.nasceu >= INTERVALO_MISTURA_MS && cache.contorno !== null && !cabeNoContorno(cache.contorno, _verts, n, FOLGA_MISTURA_U / 2)) return 'contorno';
     if (agora < decisao) return '';
@@ -2006,6 +2025,29 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
     antes = cache;
     cache = deAntes;
     sol.shadow.map = parDoMapa(renderer, antes.alvo as THREE.WebGLRenderTarget);
+  };
+
+  /**
+   * `f` com a luz na direção em que a sombra aparece agora, entre os dois mapas.
+   * O mapa que entra de uma vez porque a vista saiu nasce assim: com o sol de
+   * agora ela saltaria o atraso da mistura num quadro. O seguinte a alcança; se a
+   * vista sai de novo antes dele, este anda o que ela ficou parada, e o atraso não cresce.
+   */
+  const naLuzDaTela = (sol: THREE.DirectionalLight, agora: number, f: () => void): void => {
+    const idade = agora - cache.nasceu;
+    if (antes.valido) _dirDaTela.copy(antes.dir).lerp(cache.dir, pesoDoNovo(idade)).normalize();
+    else _dirDaTela.copy(cache.dir).lerp(_dir, pesoDoNovo(idade / 2)).normalize();
+    const m = sol.matrixWorld.elements, a = sol.target.matrixWorld.elements, x = m[12], y = m[13], z = m[14];
+    const longe = Math.hypot(x - a[12], y - a[13], z - a[14]);
+    _dirDeAgora.copy(_dir);
+    _dir.copy(_dirDaTela);
+    m[12] = a[12] - _dir.x * longe; m[13] = a[13] - _dir.y * longe; m[14] = a[14] - _dir.z * longe;
+    try {
+      f();
+    } finally {
+      _dir.copy(_dirDeAgora);
+      m[12] = x; m[13] = y; m[14] = z;
+    }
   };
 
   /** `f` com o mapa de antes no lugar do novo. */
@@ -2032,15 +2074,20 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
     pedidosSombra.objetos.length = 0;
     if (motivo === '') remendar(luzes, cena, camera, sol);
     else {
+      const saiu = seco && DA_VISTA.has(motivo);
+      saiuDaVista = saiuDaVista || saiu;
+      const desenha = (): void => redesenhar(motivo, luzes, cena, camera, sol, comprimento, blocos, true);
+      if (!seco) trocarPar(sol);
+      if (saiu) naLuzDaTela(sol, agora, desenha);
+      else desenha();
       if (seco) antes.valido = false;
-      else trocarPar(sol);
-      redesenhar(motivo, luzes, cena, camera, sol, comprimento, blocos, true);
-      const fora = cache.valido && cache.mundo ? planoDoMundo(camera, sol, corte.yChao, cache.yAlto) : '';
-      cache.naoCabe = fora === 'borda' || fora === 'profundidade' ? fora : '';
+      cache.fundoDemais = cache.valido && cache.mundo && planoDoMundo(camera, sol, corte.yChao, cache.yAlto) === 'profundidade';
       _faixas.length = 0;
       cache.nasceu = agora;
-      decisao = agora + INTERVALO_MISTURA_MS;
-      conferida = false;
+      // O que nasceu com a luz da tela não adia o seguinte, que traz a de agora; a cena ele acabou de ler.
+      if (!saiu) decisao = agora + INTERVALO_MISTURA_MS;
+      conferida = saiu;
+      saiuDaVista = saiu;
       pendente = '';
       nascidos++;
       porSol = motivo === 'sol';

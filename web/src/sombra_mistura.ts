@@ -21,6 +21,10 @@ export const INTERVALO_MISTURA_MS = 125;
 export const FOLGA_MISTURA_U = 2.5;
 /** Quanto (u) o mapa de antes pode faltar na borda da tela sem cair: ali, por poucos quadros e já apagando, vê-se menos que o salto. */
 export const TOLERANCIA_ANTES_U = 2;
+/** Onde a vista é maior que o mapa (montanha), quanto (u) ele pode ficar para trás do foco até o mapa seguinte: a borda dele já corta a sombra ali. */
+export const TOLERANCIA_BORDA_U = 2.5;
+/** Salto (px) da sombra que passa despercebido quando o mapa de antes cai no meio da mistura. */
+export const SALTO_MAX_PX = 2;
 /** Mais que isto entre o sol do mapa e o de agora não é o dia andando (~0,1° por intervalo): a hora saltou ou o luminar trocou. */
 const COS_DO_SALTO = Math.cos(THREE.MathUtils.degToRad(1.5));
 

@@ -1902,6 +1902,15 @@ function ligarBotoesCenario(): void {
     const l = localDe(corpo.pos);
     return cenarioVivo.chamar(l.x, l.y, mundoCena, noite);
   };
+  document.getElementById('testePorDoSol')?.addEventListener('click', () => {
+    if (!tempo) return;
+    // Duas horas antes do ocaso da estação: ~30 s de sombra comprida. Acelerado, o sol não mostra a sombra do jogo (mapa refeito todo quadro).
+    const e = tempo.estado();
+    mudarVelocidade(1);
+    hud.setVelocidade(1);
+    tempo.pularPara({ estacao: e.estacao, diaDaEstacao: e.diaDaEstacao, hora: e.porDoSol - 2 });
+    atualizarHudTempo();
+  });
   const noite = document.getElementById('testeNoiteVagalumes');
   noite?.addEventListener('click', () => {
     if (!tempo) return;
@@ -3755,7 +3764,7 @@ function outraFaixa(f: FaixaSombra): FaixaSombra {
 /**
  * B (2026-12-16): o mapa da outra faixa nasce no boot, atrás da tela de
  * carregamento, e fica guardado (`caixa_sombra`): a troca de faixa na pinça
- * só aponta para ele e redesenha, sem alocar ~107 MB no meio do zoom. Sem
+ * só aponta para ele e redesenha, sem alocar ~143 MB (o par) no meio do zoom. Sem
  * efeito se ele já está guardado.
  */
 function alocarOutraFaixa(): void {
