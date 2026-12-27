@@ -210,6 +210,7 @@ Números no bloco `contato` de [`acoes.json`](../../dados/acoes.json). A régua 
   - Traço, toque e tiro feitos no ar esperam o chão.
 - **Pulo da encosta** (`_tentarPuloEncosta`, `pular.encosta`): correndo barranco acima, ela sobe em saltos curtos, só onde são mais rápidos que a corrida que a [encosta](mundo.md#andar-no-relevo) freia (~40°). Gasta a sede do pulo automático; vale no teclado. A quina ao lado de um traço livre se contorna (`aoLado`).
 - **Contorno:** barrada, ela escorrega pela tangente do colisor e mantém o sentido do giro até se afastar dele (`esquece_lado_m`). No canto entre dois obstáculos, vira. Andando, passa um pouco longe da árvore; em vão estreito, rente. Água, rocha e desnível usam o leque (`desvio_angulos`).
+- **Quina** (`_acharQuina`): com o leque esgotado, se há reta livre até o traço logo adiante, com o traço livre depois, ela vai reto a esse ponto e segue. Sem reta livre, para ali.
 - **Rodear** (`_rodear`): se contorna `rodeia_m` sem avançar no traço (tronco com pedra na ponta, duas pedras juntas), segue a parede sempre do mesmo lado, passando ao vizinho no canto, até ver o traço depois do obstáculo. Numa cunha onde nenhum passo cabe, começa na hora.
 - **Saída** (`acharSaida`): se em `desiste_volta_m` a parede não a levou ao traço, procura uma vez o caminho mais curto até ele, numa grade fina de 12 m para cada lado, e anda por ele. Se o traço logo depois está num bolso fechado, vai ao primeiro ponto adiante que alcança.
 - **Caminho perdido** (o pulo a tirou dele, algo o barrou): procura outro, até `SAIDAS_BARRADAS_MAX` vezes. **Cercada**, sem caminho, para ali, com a rota guardada, e só procura de novo se o traço crescer.
@@ -222,13 +223,14 @@ Números no bloco `contato` de [`acoes.json`](../../dados/acoes.json). A régua 
 - **Troca de janela:** os colisores são refeitos, e o corpo acha na lista nova, pelo lugar, o tronco em que anda, a pedra que contorna e a árvore já batida (`_religarColisores`).
 
 **Conferir:** ⚙ › TELEPORTE › LUGARES › **MATA**, correndo contra uma árvore; a travessia de pedras, no e2e `montanha.spec.mjs`.
-Testes `r7_contato.test.ts`, `b44b_ponte.test.ts`, `b48_esbarrao.test.ts`, `b70_esbarrao_certo.test.ts`, `b75_b76_contato.test.ts`, `cb6_rota.test.ts`, `saida_rota.test.ts`, `cb7_raizes.test.ts`, `pt1_travessia.test.ts`, `bg2_subida.test.ts` e `b119_pulo.test.ts`.
+Testes `r7_contato.test.ts`, `b44b_ponte.test.ts`, `b48_esbarrao.test.ts`, `b70_esbarrao_certo.test.ts`, `b75_b76_contato.test.ts`, `cb6_rota.test.ts`, `saida_rota.test.ts`, `cb7_raizes.test.ts`, `pt1_travessia.test.ts`, `bg2_subida.test.ts`, `b119_pulo.test.ts` e `b119_quina.test.ts`.
 
 **Armadilhas:**
 
 - A célula inteira da árvore como parede foi trocada pelo círculo: ela travava rotas que hoje chegam.
 - O leque de desvios sozinho seguia em paralelo ao caminho, sem sair do contorno: por isso o colisor usa a tangente. E um passo reto livre não encerra o contorno: esquecer o lado nele a prendia num vaivém diante da pedra.
 - No canto, seguir pelo vizinho sem largar o passo reto a deixa tremendo, e só virar de lado a faz ir e voltar. Por isso `_rodear` ignora o passo reto e mira o traço depois do obstáculo: o alvo comum, logo à frente, a puxa de volta ao canto.
+- A reta se confere de 4 em 4 px, e o passo dela na encosta é menor: a lasca de falésia mais fina que isso não aparece na reta, mas barra o passo.
 - Virar com o traço no ar a fazia passar do pouso conferido, e a regra do relevo a puxava de volta no chão.
 - O esbarrão já soltou vento e balançou a mata em volta: recusado. A batida só chega à copa, ao tronco e aos frutos daquela árvore.
 

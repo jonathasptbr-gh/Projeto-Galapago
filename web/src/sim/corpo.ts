@@ -367,6 +367,8 @@ export class Corpo {
   _desvioRef = 0; // arco do último desvio (só encerra depois de folga)
   _desvioInicioS = 0; // arco onde o contorno começou (teto de teimosia)
   _desvioAngulo = 0; // ângulo do contorno em curso (anti-tremor)
+  /** O ponto do traço (px de arco) a que ela vai em reta, com o leque esgotado; −1, nenhum. */
+  _quinaS = -1;
   // DIREÇÃO SUAVE (v0.11.3): o alvo pode mudar 2 px por quadro; a criatura não.
   _dirSuave: Vec2 = v2(0, 0);
   _olharSuave: Vec2 = v2(0, 0);
@@ -1075,14 +1077,10 @@ export class Corpo {
     this.autonomia = '';
     this._autoDestino = ZERO();
     // o traço mudou: o ponto depois do obstáculo é procurado de novo
-    this._rodeiaS = -1;
+    this._rodeiaS = this._quinaS = -1;
     if (reiniciar) {
       this.rotaT = 0;
-      this._desvios = 0;
-      this._desvioLado = 0;
-      this._desvioRef = 0;
-      this._desvioInicioS = 0;
-      this._desvioAngulo = 0;
+      this._largarDesvio();
       this._deslizeC = null;
       this._largarSaida();
       this._contornoS = 0;
@@ -1308,11 +1306,7 @@ export class Corpo {
     this.traco = [];
     this.tracoT = 0;
     this._barrado = false;
-    this._desvios = 0;
-    this._desvioLado = 0;
-    this._desvioRef = 0;
-    this._desvioInicioS = 0;
-    this._desvioAngulo = 0;
+    this._largarDesvio();
     this._inerciaT = 0;
     this.marcas = [];
     this._disparadas = {};
@@ -2657,12 +2651,16 @@ export class Corpo {
     if (distance(base, this._contornoPos) > mundo.celulaPx * 0.5) {
       this._deslizeC = null;
       this._contornoPx = 0;
-      this._rodeiaS = -1;
+      this._rodeiaS = this._quinaS = -1;
       this._largarSaida();
     }
     this._contornoPos = base;
     if (this._rodeiaS < 0 && this._deslizeC && this._contornoPx > this._contato.rodeia_m * mundo.celulaPx) this._rodeiaS = this._depoisDoObstaculo(mundo);
-    let novo = this._rodeiaS >= 0 && !this.noAr() ? this._rodear(base, passo, mundo) : this._passoComDesvio(base, this._dirSuave, passo, destino, mundo, contorno || alvo.aoLado);
+    let novo = this._rodeiaS >= 0 && !this.noAr() ? this._rodear(base, passo, mundo)
+      : this._quinaS >= 0 ? this._irAQuina(base, passo, mundo)
+      : this._passoComDesvio(base, this._dirSuave, passo, destino, mundo, contorno || alvo.aoLado);
+    // o leque desistiu, mas há reta livre até o traço logo à frente: vai a ele
+    if (novo === base && this._lequeEsgotado() && this._acharQuina(base, mundo)) novo = this._irAQuina(base, passo, mundo);
     const esbarrou = this._checarEsbarrao(base);
     // B48: o esbarrão na árvore interrompe o movimento e desfaz o caminho
     // (o jogador traça de novo); fica o tranco (`_esbarraoT`), parada.
@@ -3098,13 +3096,7 @@ export class Corpo {
         // (só no contorno de colisor fino; água, rocha e desnível seguem como eram)
         const contorno = this._desvioLeque(base, dir, passo, alvo, mundo, !this._desvioFino);
         if (contorno !== base) return contorno;
-      } else {
-        this._desvios = 0;
-        this._desvioLado = 0;
-        this._desvioRef = 0;
-        this._desvioInicioS = 0;
-        this._desvioAngulo = 0;
-      }
+      } else this._largarDesvio();
       return fim;
     }
     const bloq = this._primeiroBloqueio(base, ideal, mundo);
@@ -3346,19 +3338,59 @@ export class Corpo {
     return null;
   }
 
+  _largarDesvio(): void {
+    this._desvios = 0;
+    this._desvioLado = 0;
+    this._desvioRef = 0;
+    this._desvioInicioS = 0;
+    this._desvioAngulo = 0;
+  }
+
+  /** O leque já desviou demais, ou (TEIMOSIA, v0.11.2) rodeia sem a rota andar: ela PARA na fronteira. */
+  _lequeEsgotado(): boolean {
+    return this._desvios >= (this.rotaCfg.desvios_max ?? 80) ||
+      (this._desvios >= (this.rotaCfg.desvio_teimoso_apos ?? 36) && this.rotaT - this._desvioInicioS < (this.rotaCfg.desvio_teimoso_px ?? 6));
+  }
+
+  /** O primeiro ponto do traço em reta livre até 2 u adiante, com o traço livre por mais 2 u (ou até o fim) depois dele. */
+  _acharQuina(base: Vec2, mundo: Mundo): boolean {
+    const px = mundo.celulaPx, livre = (a: Vec2, b: Vec2): boolean => mundo.caminhoLivre(a, b, SUPERFICIE);
+    for (let s = this.rotaT + px / 4; s <= Math.min(this.rotaT + 2 * px, this.totalRota); s += PASSO_TERRENO) {
+      const p = this._pontoEmRota(s), q = this._pontoEmRota(s + px), r = this._pontoEmRota(s + 2 * px);
+      if (distance(p, base) < px / 6 || this._ocupado(p, mundo) || !livre(base, p) || !livre(p, q) || !livre(q, r)) continue;
+      this._quinaS = s;
+      return true;
+    }
+    return false;
+  }
+
+  /**
+   * Um passo na reta até o ponto da quina. A reta se confere de 4 em 4 px e passa
+   * por cima da lasca de falésia mais fina que isso, em que o passo miúdo pararia:
+   * aí ele vai até a amostra seguinte. Chegando, o avanço no traço passa para lá.
+   */
+  _irAQuina(base: Vec2, passo: number, mundo: Mundo): Vec2 {
+    const alvo = this._pontoEmRota(this._quinaS), l = distance(alvo, base), rumo = normalized(sub(alvo, base));
+    for (const d of [passo, PASSO_TERRENO, 2 * PASSO_TERRENO]) {
+      const p = d >= l ? alvo : add(base, mul(rumo, d));
+      if (!mundo.caminhoLivre(base, p, SUPERFICIE)) continue;
+      if (p === alvo) {
+        this.rotaT = Math.max(this.rotaT, this._quinaS);
+        this._quinaS = -1;
+        this._largarDesvio();
+      }
+      return p;
+    }
+    this._quinaS = -1;
+    return base;
+  }
+
   /**
    * O LEQUE de desvios (v0.6/v0.11.1): mantém o LADO escolhido (histerese) e
    * troca de lado se aquele não passar. Devolve `base` se nada passar.
    */
   _desvioLeque(base: Vec2, dir: Vec2, passo: number, alvo: Vec2, mundo: Mundo, renovar = true): Vec2 {
-    if (this._desvios >= (this.rotaCfg.desvios_max ?? 80)) return base;
-    // TEIMOSIA (v0.11.2): contorno que rodeia sem a rota andar PARA na fronteira
-    if (
-      this._desvios >= (this.rotaCfg.desvio_teimoso_apos ?? 36) &&
-      this.rotaT - this._desvioInicioS < (this.rotaCfg.desvio_teimoso_px ?? 6)
-    ) {
-      return base;
-    }
+    if (this._lequeEsgotado()) return base;
     const angulos = this.rotaCfg.desvio_angulos ?? [
       20, -20, 40, -40, 60, -60, 80, -80, 100, -100, 120, -120,
     ];
@@ -3459,11 +3491,7 @@ export class Corpo {
     this.rotaT = 0;
     this.totalRota = 0;
     this._barrado = false;
-    this._desvios = 0;
-    this._desvioLado = 0;
-    this._desvioRef = 0;
-    this._desvioInicioS = 0;
-    this._desvioAngulo = 0;
+    this._largarDesvio();
     this._sprint = false;
     this.marcas = [];
     this._encerrarTraco();
