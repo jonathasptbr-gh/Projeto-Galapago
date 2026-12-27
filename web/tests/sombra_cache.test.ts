@@ -33,6 +33,7 @@ import {
 const REMENDOS = 7;
 import { FOLGA_ESFERA_TESOURA, definirBlocosDaSombra, definirChaoDaSombra, ligarSombraSoDaTela, sombraGuardada, ultimoCorteSombra } from '../src/sombra_tela';
 import { podeFazerSombra } from '../src/sombra_chao';
+import { dividirEmRamos } from '../src/percurso_cena';
 import { GradeDoChao } from '../src/sombra_altura';
 import { registrarQueda } from '../src/folha_caida';
 import { Rng } from '../src/sim/rng';
@@ -1929,6 +1930,87 @@ describe('a mistura de dois mapas (`sombra_mistura`)', () => {
     for (let i = 0; i < 40; i++) quadro(GIRO);
     // O sol já pede cada mapa: só um intervalo em quatro confere.
     expect(medir(160, GIRO)).toEqual({ mapas: 20, fora: 5 });
+  });
+
+  it('DS52: o quadro que só remenda não olha quem projeta; o que desenha ou confere, sim', () => {
+    const { m, quadro } = montar();
+    let leituras = 0;
+    // A pedra longe só se lê para saber se ela projeta: o passe nunca a desenha.
+    Object.defineProperty(m.longe, 'castShadow', { get: () => { leituras++; return true; }, set: () => {} });
+    const conta = vi.spyOn(Assinatura.prototype, 'terminar');
+    const medir = (n: number, giro: number): { olhou: number; precisou: number } => {
+      const r = { olhou: 0, precisou: 0 };
+      for (let i = 0; i < n; i++) {
+        leituras = 0;
+        conta.mockClear();
+        const precisou = quadro(giro).ultimo === 'redesenho' || conta.mock.calls.length > 0;
+        expect(leituras > 0).toBe(precisou);
+        if (leituras) r.olhou++;
+        if (precisou) r.precisou++;
+      }
+      return r;
+    };
+    for (let i = 0; i < 40; i++) quadro();
+    expect(medir(80, 0)).toEqual({ olhou: 10, precisou: 10 });
+    for (let i = 0; i < 40; i++) quadro(GIRO);
+    expect(medir(160, GIRO)).toEqual({ olhou: 25, precisou: 25 });
+  });
+
+  it('DS52: quem entra, sai, some, volta a projetar ou troca de forma ou de chunk chega ao mapa em até 16 quadros, sem ninguém avisar', () => {
+    const { m, quadro } = montar();
+    const janela = new THREE.Group(), chunk = (): THREE.Group => { const g = new THREE.Group(); janela.add(g); return g; };
+    dividirEmRamos(janela);
+    m.cena.add(janela);
+    const a = chunk(), b = chunk(), pe = new THREE.Mesh(new THREE.BoxGeometry(1, 3, 1).translate(0, 1.5, 0), new THREE.MeshLambertMaterial());
+    pe.castShadow = true;
+    pe.position.set(-2, 0, 1);
+    /** O que o mapa novo desenhou depois de `mudar` a cena, em qualquer altura do intervalo. */
+    const depoisDe = (espera: number, mudar: () => void): THREE.Object3D[] => {
+      for (let i = 0; i < 40 + espera; i++) quadro();
+      mudar();
+      for (let n = 1; n <= 16; n++) {
+        const q = quadro();
+        if (q.ultimo === 'redesenho') return q.passes[0].desenhados;
+      }
+      throw new Error('a mudança não chegou ao mapa');
+    };
+    for (let espera = 0; espera < 8; espera++) {
+      expect(depoisDe(espera, () => a.add(pe))).toContain(pe);
+      expect(depoisDe(espera, () => { a.visible = false; })).not.toContain(pe);
+      expect(depoisDe(espera, () => { a.visible = true; })).toContain(pe);
+      expect(depoisDe(espera, () => { pe.castShadow = false; })).not.toContain(pe);
+      expect(depoisDe(espera, () => { pe.castShadow = true; })).toContain(pe);
+      // A cratera refaz o chão no lugar; a troca de janela leva a malha a outro chunk, e o de antes sai.
+      expect(depoisDe(espera, () => { m.chao.geometry = m.chao.geometry.clone(); })).toContain(m.chao);
+      expect(depoisDe(espera, () => { b.position.x = 1; b.add(pe); janela.remove(a); })).toContain(pe);
+      expect(depoisDe(espera, () => b.remove(pe))).not.toContain(pe);
+      b.position.x = 0;
+      janela.add(a);
+    }
+  });
+
+  it('DS52: o que se mexe entra e sai do remendo no quadro seguinte, também dentro de um grupo', () => {
+    const { m, quadro } = montar();
+    for (let i = 0; i < 41; i++) quadro();
+    const noRemendo = (): THREE.Object3D[] => {
+      const q = quadro();
+      expect(q.ultimo).toBe('remendo');
+      return q.passes.flatMap((p) => p.desenhados);
+    };
+    const doLobo = m.lobo.children[0], grupo = new THREE.Group(), outro = m.lobo.clone();
+    expect(noRemendo()).toEqual([doLobo]);
+    outro.position.set(1, 0.5, 1);
+    grupo.add(outro);
+    m.cena.add(grupo);
+    expect(noRemendo()).toEqual([doLobo, outro.children[0]]);
+    grupo.visible = false;
+    expect(noRemendo()).toEqual([doLobo]);
+    grupo.visible = true;
+    outro.visible = false;
+    expect(noRemendo()).toEqual([doLobo]);
+    outro.visible = true;
+    m.cena.remove(m.lobo);
+    expect(noRemendo()).toEqual([outro.children[0]]);
   });
 
   it('andando com o sol parado, o mapa nasce antes de a vista chegar à borda; o de antes só cai se faltar mais que a tolerância', () => {
