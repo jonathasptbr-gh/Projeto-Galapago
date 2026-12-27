@@ -2074,7 +2074,7 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
     pedidosSombra.objetos.length = 0;
     if (motivo === '') remendar(luzes, cena, camera, sol);
     else {
-      const saiu = seco && cache.valido && !luzSaltou(cache.dir, _dir) && DA_VISTA.has(motivo);
+      const saiu = seco && !luzSaltou(cache.dir, _dir) && DA_VISTA.has(motivo);
       saiuDaVista = saiuDaVista || saiu;
       const desenha = (): void => redesenhar(motivo, luzes, cena, camera, sol, comprimento, blocos, true);
       if (!seco) trocarPar(sol);

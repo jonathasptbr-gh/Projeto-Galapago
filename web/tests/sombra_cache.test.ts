@@ -2127,7 +2127,7 @@ describe('a mistura de dois mapas (`sombra_mistura`)', () => {
     expect(naTela().angleTo(m.sol.target.position.clone().sub(m.sol.position))).toBeGreaterThan(0.007);
   });
 
-  it('a hora que salta no mesmo quadro em que a vista sai entra na hora, com o sol de agora', () => {
+  it('a hora que salta com o mapa já derrubado (o lobo não coube) entra na hora, com o sol de agora', () => {
     const { m, quadro } = montar();
     for (let i = 0; i < 42; i++) quadro(GIRO);
     // O lobo que não cabe na reserva derruba o mapa a cada quadro, e a conferência do salto não chega a rodar.

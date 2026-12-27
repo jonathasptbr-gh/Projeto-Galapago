@@ -1908,7 +1908,7 @@ function ligarBotoesCenario(): void {
     const e = tempo.estado(), limpo = opcoesClima.findIndex((o) => o.id === 'limpo');
     if (clima && limpo >= 0) {
       climaForcado = limpo + 1;
-      clima.forcar(opcoesClima[limpo].estado);
+      clima.forcar(opcoesClima[limpo].estado, opcoesClima[limpo].frioC);
       hud.setClimaForcado(opcoesClima[limpo].rotulo);
     }
     mudarVelocidade(1);
