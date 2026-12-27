@@ -2060,6 +2060,9 @@ describe('a mistura de dois mapas (`sombra_mistura`)', () => {
       // Com tudo parado, nenhum.
       for (let i = 0; i < 30; i++) quadro();
       expect(Array.from({ length: 96 }, () => quadro()).filter((q) => q.ultimo === 'redesenho').length, motivo).toBe(0);
+      // O que muda na cena continua entrando.
+      m.arvore.position.x += 0.5;
+      expect(Array.from({ length: 16 }, () => quadro()).filter((q) => q.ultimo === 'redesenho').map((q) => [q.motivo, q.seco]), motivo).toEqual([['cena', false]]);
       // E ela segue conferida pelo contorno: a vista que pula para o lado redesenha na hora.
       m.camera.position.x += 12;
       m.camera.updateMatrixWorld();
@@ -2114,7 +2117,7 @@ describe('a mistura de dois mapas (`sombra_mistura`)', () => {
     // Limite fixo e saída no `break`: com voltas variáveis o D3D não compila.
     const lacos = [...cinco.matchAll(/for \( int j = ([^)]+) \) \{\s*if \( ([^)]+) \) break;\s*shadow \+= texture\( (\w+)/g)].map((x) => x.slice(1, 4));
     expect(lacos).toEqual([['0; j < 5; j ++', 'j >= doAntes', 'tSombraAntes'], ['4; j >= 0; j --', 'j < doAntes', 'shadowMap']]);
-    expect(cinco).toContain('shadow = 0.0;');
+    for (const linha of ['int doAntes = int( 5.0 * uPesoAntes[ 0 ] + interleavedGradientNoise(', 'shadow = 0.0;', 'shadow *= 0.2;']) expect(cinco).toContain(linha);
     expect(new Set([0, 1, 2, 3, 4].map((j) => (j * 3) % 5)).size).toBe(5);
     expect(SOMBRA_UMA_AMOSTRA.split('shadow = texture(').length - 1).toBe(2);
     expect(SOMBRA_UMA_AMOSTRA).not.toContain('vogelDiskSample( ( j');

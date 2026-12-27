@@ -180,6 +180,8 @@ export function cabeNoContorno(c: Contorno, verts: ArrayLike<number>, n: number,
   const p = c.planos;
   for (let i = 0; i < PLANOS; i++) {
     const o = i * 4;
+    // Lado que o polígono não tem: nada fica fora dele, nem com sobra.
+    if (p[o] === 0 && p[o + 1] === 0 && p[o + 2] === 0) continue;
     for (let k = 0; k < n; k++) {
       if (!(p[o] * verts[k * 3] + p[o + 1] * verts[k * 3 + 1] + p[o + 2] * verts[k * 3 + 2] + p[o + 3] >= c.margens[i] + (i < LADOS ? sobra : Math.min(0, sobra)))) return false;
     }
