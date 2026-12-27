@@ -1,5 +1,5 @@
 /**
- * Com a escala de render abaixo de 100% (pixel 1/3, Artístico) a cena é
+ * Com a escala de render abaixo de 100% (Artístico) a cena é
  * desenhada num alvo menor que a tela. O ponto medido em px tem de encolher
  * junto, senão aparece maior na tela: vento visível, nuvem da cratera,
  * respingos, neve, vagalumes e estrelas (B74).

@@ -676,12 +676,12 @@ ${GLSL_NITIDEZ}
 
   /**
    * Põe um estilo no quadro: o gancho, o passe final dele (mesmos uniforms) e a
-   * escala do alvo em %. Sem gancho, o passe de sempre; sem escala, o alvo fica.
+   * escala do alvo em %. Sem gancho, o passe de sempre.
    */
-  instalarEstilo(g: GanchoEstiloImagem | null, escala: number | null): void {
+  instalarEstilo(g: GanchoEstiloImagem | null, escala: number): void {
     this.estiloImagem = g;
     this.quad.material = g?.material ?? this.material;
-    if (escala !== null) this.setScale(escala);
+    this.setScale(escala);
   }
 
   /** Só na medição (etapa `passe-final`): a tela recebe a cena sem filtro nem cor. Devolve o desfazer. */
@@ -930,7 +930,7 @@ ${GLSL_NITIDEZ}
       this.renderer.render(this.meioScene, this.quadCamera);
     }
     c?.trocar('final');
-    // AC4: a nitidez só no passe final do Normal (o Pixel e o estilo2 trocam o material).
+    // AC4: a nitidez só no passe final do NATURAL (a pintura troca o material).
     this.atualizarFxaa();
     u.uNitidez.value = OTIM.nitidezFinal && this.quad.material === this.material ? FORCA_NITIDEZ : 0;
     this.renderer.setRenderTarget(null);

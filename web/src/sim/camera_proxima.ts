@@ -8,7 +8,7 @@
 import type { Vec3 } from './vec3';
 import { clamp, clamp01, smoothstep } from './rng';
 
-/** `ligada` só se desliga nas etapas da GPU e nos testes, para comparar. `cabe`: o quadro de agora aceita a perspectiva (o Artístico e o Pixel são presos à grade da ortográfica). */
+/** `ligada` só se desliga nas etapas da GPU e nos testes, para comparar. `cabe`: o quadro de agora aceita a perspectiva (o Artístico é preso à grade da ortográfica). */
 export const CAMERA_PROXIMA = { ligada: true, cabe: true };
 
 export function cameraProxima(): boolean {

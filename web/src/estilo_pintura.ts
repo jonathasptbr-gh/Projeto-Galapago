@@ -1,7 +1,8 @@
 /**
  * AC11a — o estilo de pintura do modo Artístico (guia em
  * `docs/guias/render.md#estilo-artístico`): a câmera em degraus num alvo de 1/3
- * (`estilo_imagem.ts`) e a ampliação xBR-lv2 (`estilo2.ts`). Entre os dois entra um passe **no alvo pequeno** (1/9 dos pixels da tela).
+ * (`estilo_imagem.ts`) e a ampliação xBR-lv2 (`estilo2.ts`). Entre os dois entra
+ * um passe **no alvo pequeno** (1/9 dos pixels da tela).
  *
  * Rodada 1 do operador (2026-12-16): **contorno acima de tudo**, menos
  * detalhe perdido e **paleta própria**. A ordem do passe:
@@ -370,7 +371,7 @@ export class GanchoPintura implements GanchoEstiloImagem {
     this.cena.add(quad);
   }
 
-  /** Troca os números na hora (o raio só vale ao recarregar: está no programa). */
+  /** Troca os números na hora (menos o raio, que está no programa). */
   ajustar(param: Partial<ParamPintura>): void {
     const u = this.p.uniforms;
     if (param.tons !== undefined) u.uPinTons.value = param.tons;

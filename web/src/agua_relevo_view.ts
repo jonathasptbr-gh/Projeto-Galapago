@@ -344,7 +344,7 @@ export function algumRioOuLago(cena: THREE.Object3D): boolean {
   return tem;
 }
 
-/** A água em menos pixels (`agua_menor`) só cabe na ALTA do MODO NATURAL: ela precisa da cópia da cena, e a pintura e o Pixel têm alvo próprio. */
+/** A água em menos pixels (`agua_menor`) só cabe na ALTA do MODO NATURAL: ela precisa da cópia da cena, e a pintura tem alvo próprio. */
 const menorCabe = (p: Pick<Pipeline, 'estiloImagem'>): boolean => refracaoLigada && p.estiloImagem === null;
 
 /** Antes da cena, em todo quadro do jogo: o tamanho da água e o espelho de plantas que os rios e lagos leem (`agua_espelho`). */
