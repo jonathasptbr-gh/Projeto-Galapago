@@ -7,6 +7,7 @@
   "[chromium] › dois_dedos.spec.mjs › CÂMERA AUTO: vira para o fim do caminho; o giro do segundo dedo fica; o traço novo a religa": 9,
   "[chromium] › dois_dedos.spec.mjs › a batida na árvore encerra o traço em curso; um traço novo a leva": 7,
   "[chromium] › dois_dedos.spec.mjs › com o dedo da câmera na tela, o outro desenha de novo; parado no fim do traço, ela chega e para": 10,
+  "[chromium] › dois_dedos.spec.mjs › o dedo desenhando na chegada do TELEPORTE não faz rota nenhuma": 9,
   "[chromium] › dois_dedos.spec.mjs › dois dedos juntos para o lado: gira 0,35°/px, sem zoom": 9,
   "[chromium] › dois_dedos.spec.mjs › segurar com rota, arrastar e soltar: ela segue correndo; segurar de novo e soltar, para": 10,
   "[chromium] › dois_dedos.spec.mjs › um desenhando, o outro girando: o caminho continua": 10,
