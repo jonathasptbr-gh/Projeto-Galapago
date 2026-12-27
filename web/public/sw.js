@@ -223,6 +223,6 @@ self.addEventListener('fetch', (event) => {
 
 self.addEventListener('message', (event) => {
   if (Array.isArray(event.data?.galapagoUsados)) event.waitUntil(guardarUsados(event.data.galapagoUsados));
-  // Só para leitura em testes e no `?debug=1` (qual versão do SW está ativa).
+  // Só para leitura em testes (qual versão do SW está ativa).
   if (event.data === 'galapago-versao') event.source?.postMessage({ galapagoVersao: VERSAO });
 });

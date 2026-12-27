@@ -143,6 +143,7 @@ test('boot da seed 42 com assets e desenho reais', async ({ page }) => {
       grassTufts: g.grama.tufos,
       grassInScene: g.grama.mesh.parent !== null,
       detailedFlora: g.cenaJanela.flora !== null,
+      falhasDeCopa: JSON.parse(g.registro()).falhas_copa,
     };
   });
   expect(boot.seed).toBe(42);
@@ -155,6 +156,8 @@ test('boot da seed 42 com assets e desenho reais', async ({ page }) => {
   expect(boot.grassTufts).toBeGreaterThan(0);
   expect(boot.grassInScene).toBe(true);
   expect(boot.detailedFlora).toBe(true);
+  // A copa que falha só se vê aqui e no console.
+  expect(boot.falhasDeCopa).toEqual([]);
   await assertRendered();
   await expect(page.locator('#relogio')).not.toContainText('--:--');
   await expect(page.locator('#fps')).toContainText(/\d+ fps/);

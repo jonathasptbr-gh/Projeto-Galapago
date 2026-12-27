@@ -48,7 +48,7 @@ export const NIVEIS_ESMAECER = 16;
 /** O nível de `f` (0–1): quantos dos limiares ele passa. Dois valores do mesmo nível descartam os mesmos texels. */
 export const nivelDoEsmaecer = (f: number): number => Math.floor(clamp01(f) * NIVEIS_ESMAECER + 0.5);
 
-/** Para a captura e o painel (`__GALAPAGO__.esmaecerSombra.estado`): em curso, começadas e lançadores trocados. */
+/** Para a captura (`__GALAPAGO__.esmaecerSombra.estado`): em curso, começadas e lançadores trocados. */
 export const ESTADO_ESMAECER = { ativas: 0, comecadas: 0, malhas: 0, fantasmas: 0 };
 
 /** Transições ao mesmo tempo (a troca, a entrada e a saída, os chunks que terminam depois). */

@@ -861,7 +861,7 @@ function zerarNaAgua(nomes: readonly NumeroDaAgua[]): Pick<EtapaGpu, 'aplicar' |
 }
 const CONTATO_DA_AGUA = ['uAguaObstN', 'uAguaEpicentrosN'] as const;
 /** A água sem os pontos de contato (pedra, tronco e ela). */
-export const contatoZerado = (): Pick<EtapaGpu, 'aplicar' | 'porQuadro'> => zerarNaAgua(CONTATO_DA_AGUA);
+const contatoZerado = (): Pick<EtapaGpu, 'aplicar' | 'porQuadro'> => zerarNaAgua(CONTATO_DA_AGUA);
 type NumeroDaAgua = 'uAguaObstN' | 'uAguaEpicentrosN' | 'uAguaMarolas' | 'uAguaEspumaForca' | 'uAguaChuvaCamadas';
 
 /** O que o teste guarda no começo e confere no fim (além do desfazer de cada etapa). */

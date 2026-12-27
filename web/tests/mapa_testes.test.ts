@@ -131,10 +131,10 @@ describe('TESTE GERAL: as contas', () => {
   });
 
   it('a travada é de três quadros do ritmo ou mais, e a causa diz o que houve quando o jogo não trabalhou', () => {
-    expect([travadaMs(RITMOS[60]), travadaMs(RITMOS[30])].map((x) => Number(x.toFixed(1)))).toEqual([41.7, 83.3]);
-    const de = (ms: number, trabalho_ms: number, fases: Record<string, number>) => {
+    expect([travadaMs(RITMOS[60]), travadaMs(RITMOS[30])].map((x) => Number(x.toFixed(1)))).toEqual([45.8, 91.7]);
+    const de = (ms: number, trabalho_ms: number, fases: Record<string, number>, msg_worker = 0, grandes = 0) => {
       const p = new Perdidos();
-      p.quadro({ ms, trabalho_ms, maior: 'vida', maior_ms: trabalho_ms }, () => ({ fases, faltam_chunks: 0, preparo: null }));
+      p.quadro({ ms, trabalho_ms, maior: 'vida', maior_ms: trabalho_ms }, () => ({ fases, antes: { msg_worker, coletas: { todas: grandes, grandes } }, faltam_chunks: 0, preparo: null }));
       const { perdidos, travadas, culpado } = p.resultado();
       return [perdidos, travadas, culpado];
     };
@@ -144,21 +144,31 @@ describe('TESTE GERAL: as contas', () => {
     // A mensagem do Worker só leva a culpa se ocupou a maior parte do que passou fora do jogo.
     expect(de(50, 5, { msg_worker: 30 })).toEqual([1, 1, 'msg_worker']);
     expect(de(50, 5, { msg_worker: 2, gc_grande: 1 })).toEqual([1, 1, COLETA]);
+    // A parada antes do quadro também alarga o intervalo dele, sozinha ou somada ao que veio depois.
+    expect([de(61, 5, {}, 44), de(61, 5, { msg_worker: 15 }, 15), de(61, 5, {}, 10)].map((x) => x[2])).toEqual(['msg_worker', 'msg_worker', FORA_DO_JOGO]);
+    expect(de(61, 5, {}, 0, 1)).toEqual([1, 1, COLETA]);
     // O trabalho do jogo foi o maior: a coleta no mesmo intervalo não o desculpa.
     expect(de(50, 40, { gc_grande: 1 })).toEqual([1, 1, 'vida']);
   });
 
   it('as travadas dos lugares e da corrida saem juntas, da maior para a menor, com o total também das que não couberam', () => {
     const p = new Perdidos();
-    for (let k = 0; k < 100; k++) p.quadro({ ms: k % 10 ? 50 : 30, trabalho_ms: 5, maior: 'render', maior_ms: 3 }, () => ({ fases: {}, faltam_chunks: 0, preparo: null }));
+    for (let k = 0; k < 100; k++) p.quadro({ ms: k % 10 ? 50 : 30, trabalho_ms: 5, maior: 'render', maior_ms: 3 }, () => ({ fases: {}, antes: { msg_worker: 0, coletas: { todas: 0, grandes: 0 } }, faltam_chunks: 0, preparo: null }));
     const qs = Array.from({ length: 30 }, (_, i): QuadroCorrida => ({ ms: i === 12 ? 90 : 16, trabalho_ms: i === 12 ? 80 : 5, maior: 'janela', maior_ms: 70 }));
-    const d = { fases: {}, gl_ms: 0, longas: [], vao: null, depois_gl_ms: 0, antes: null } as unknown as DetalheDoEngasgo;
+    const d = { fases: {}, gl_ms: 0, longas: [], vao: null, depois_gl_ms: 0, antes: { atraso_ms: 0, depois_gl_ms: 0, msg_worker: 0, coletas: { todas: 0, grandes: 0 } } } as unknown as DetalheDoEngasgo;
     const t = travadasDe([{ estacao: 'mata', perdidos: p.resultado() }, { estacao: 'campo', perdidos: null }], engasgosDaCorrida(qs, [10], new Map([[12, d]])));
     expect(t.total).toBe(91);
     expect(t.quais[0]).toEqual({ estacao: null, t_ms: 192, ms: 90, culpado: 'janela', desde_troca_ms: 32 });
     expect(t.quais[1]).toMatchObject({ estacao: 'mata', ms: 50, culpado: FORA_DO_JOGO, desde_troca_ms: null });
     expect(t.quais.every((x) => x.ms > travadaMs(RITMOS[60]))).toBe(true);
     expect(travadasDe([], null)).toEqual({ total: 0, quais: [] });
+    // Rente ao limiar, o total e a lista contam os mesmos.
+    for (const ritmo of [RITMOS[60], RITMOS[30]]) for (let ms = travadaMs(ritmo) - 0.2; ms < travadaMs(ritmo) + 0.2; ms += 0.01) {
+      const rente = new Perdidos(ritmo);
+      rente.quadro({ ms, trabalho_ms: 5, maior: 'render', maior_ms: 3 }, () => ({ fases: {}, antes: { msg_worker: 0, coletas: { todas: 0, grandes: 0 } }, faltam_chunks: 0, preparo: null }));
+      const { total, quais } = travadasDe([{ estacao: 'mata', perdidos: rente.resultado() }], null, ritmo);
+      expect(quais, String(ms)).toHaveLength(total);
+    }
   });
 
 
@@ -260,6 +270,9 @@ describe('TESTE GERAL: as contas', () => {
     expect([s[0].destaque, s[0].corDestaque, s[1].cores]).toEqual(['NÃO', 'vermelho', ['vermelho', 'verde']]);
     for (const parte of ['1 de 2 lugares firmes · corrida: quase firme', 'perdeu 61 quadros de 3000 (2,0%) · 14 travadas', '1. MATA: 48 FPS · perdeu 60 quadros\n   2 travadas · mais por céu e clima\n   ⚠ cena errada: 3 mil triângulos', '2. CAMPO: 60 FPS · nenhum quadro perdido',
       '116 ms · MATA, aos 2 s\n   limpeza da memória', '90 ms · na corrida, aos 9 s, 0,3 s depois de trocar de trecho\n   montagem do mundo (plantio)', 'e mais 2', 'parou a 9 m do fim', 'montagem do mundo (plantio): 1 (o pior, 90 ms)']) expect(tudo).toContain(parte);
+    // Os lugares firmes não escondem a corrida que não segurou.
+    const naCorrida = linhasDoResultado({ ...base, corrida: { ...corrida, segurou: 'não' }, do_pior_ao_melhor: [lugar('campo', 'sim')], travadas: { total: 0, quais: [] } } as unknown as ResultadoMapa);
+    expect([naCorrida[0].destaque, naCorrida[0].corDestaque]).toEqual(['NÃO', 'vermelho']);
     const bom = linhasDoResultado({ ...base, corrida: null, do_pior_ao_melhor: [lugar('campo', 'sim')], travadas: { total: 0, quais: [] } } as unknown as ResultadoMapa);
     expect([bom[0].destaque, bom[0].linhas[0], bom[2].linhas, bom.length]).toEqual(['SIM', '1 de 1 lugar firme', ['nenhuma'], 3]);
     expect(linhasDoResultado({ ...base, configuracao: { limite_quadros: 30 }, corrida: null, do_pior_ao_melhor: [], travadas: { total: 0, quais: [] } } as unknown as ResultadoMapa)).toEqual([{ titulo: 'SEGUROU OS 30?', linhas: ['nenhum lugar foi medido'] }]);

@@ -367,8 +367,7 @@ export interface DetalheDoEngasgo {
   /** Coletas de memória avisadas até o quadro seguinte e, à parte, as do quadro seguinte: o aviso é uma tarefa, que pode atrasar. */
   coletas: Coletas;
   coletas_depois?: Coletas;
-  /** `null`: o primeiro quadro da corrida. */
-  antes: AntesDoQuadro | null;
+  antes: AntesDoQuadro;
   faltam_chunks: number;
   preparo: string | null;
 }
@@ -398,15 +397,22 @@ export class ColetasPorQuadro {
 export const FORA_DO_JOGO = 'desenho na GPU e navegador';
 export const COLETA = 'coleta de memória';
 
-/** A causa de um quadro perdido: a fase que mais trabalhou ou, se quase tudo passou fora dela, o que apareceu no intervalo (`gc_grande`: quantas coletas, não ms). */
-function culpadoDe(q: QuadroCorrida, { msg_worker = 0, gc_grande = 0 }: Readonly<Record<string, number>> = {}): string {
+/** O que houve na parada antes do quadro, que alarga o intervalo dele. */
+type ParadaAntes = Pick<AntesDoQuadro, 'msg_worker' | 'coletas'>;
+/**
+ * A causa de um quadro perdido: a fase que mais trabalhou ou, se quase tudo passou fora dela, o que apareceu no intervalo
+ * (`gc_grande`: quantas coletas, não ms) e na parada antes dele.
+ */
+function culpadoDe(q: QuadroCorrida, { msg_worker = 0, gc_grande = 0 }: Readonly<Record<string, number>> = {}, antes: ParadaAntes | null = null): string {
   const fora = q.ms - q.trabalho_ms;
   if (fora <= q.trabalho_ms) return q.maior;
-  return msg_worker * 2 >= fora ? 'msg_worker' : gc_grande ? COLETA : FORA_DO_JOGO;
+  return (msg_worker + (antes?.msg_worker ?? 0)) * 2 >= fora ? 'msg_worker' : gc_grande || antes?.coletas.grandes ? COLETA : FORA_DO_JOGO;
 }
 
-/** Travada: o jogo parou por três quadros do ritmo ou mais (os 2,5 dão folga ao tremor dos carimbos). */
-export const travadaMs = (ritmo: Pick<Ritmo, 'fps'>): number => 2500 / ritmo.fps;
+/** Travada: o jogo parou por três quadros do ritmo ou mais. Os 2,75 ficam entre dois quadros de qualquer tela: 2,5 são cinco dela a 60 ou 120 Hz, e o tremor decidiria. */
+export const travadaMs = (ritmo: Pick<Ritmo, 'fps'>): number => 2750 / ritmo.fps;
+/** Pelo ms que se guarda: o total e a lista contam os mesmos. */
+const ehTravada = (ms: number, ritmo: Ritmo): boolean => r1(ms) > travadaMs(ritmo);
 
 /** Um quadro perdido de uma estação: quando, o trabalho dele e o do anterior, e o que ainda se montava. */
 export interface QuadroPerdido extends QuadroCorrida {
@@ -415,6 +421,7 @@ export interface QuadroPerdido extends QuadroCorrida {
   culpado: string;
   trabalho_antes_ms: number;
   fases: Record<string, number>;
+  antes: ParadaAntes;
   /** Chunks por montar e a janela seguinte em preparo naquele instante. */
   faltam_chunks: number;
   preparo: string | null;
@@ -437,11 +444,11 @@ export class Perdidos {
 
   constructor(private readonly ritmo: Ritmo = RITMOS[60]) {}
 
-  quadro(q: QuadroCorrida, detalhe: () => Pick<QuadroPerdido, 'fases' | 'faltam_chunks' | 'preparo'>): void {
+  quadro(q: QuadroCorrida, detalhe: () => Pick<QuadroPerdido, 'fases' | 'antes' | 'faltam_chunks' | 'preparo'>): void {
     this.t += q.ms;
-    if (q.ms > travadaMs(this.ritmo)) this.travadas++;
+    if (ehTravada(q.ms, this.ritmo)) this.travadas++;
     if (q.ms > this.ritmo.perdidoMs && ++this.n <= PERDIDOS_MAX) {
-      const d = detalhe(), culpado = culpadoDe(q, d.fases);
+      const d = detalhe(), culpado = culpadoDe(q, d.fases, d.antes);
       this.vezes.set(culpado, (this.vezes.get(culpado) ?? 0) + 1);
       this.quadros.push({ t_ms: Math.round(this.t), culpado, ...q, ms: r1(q.ms), trabalho_ms: r1(q.trabalho_ms), trabalho_antes_ms: r1(this.antes), ...d });
     }
@@ -495,20 +502,20 @@ export function engasgosDaCorrida(quadros: readonly QuadroCorrida[], trocas: rea
     engasgos++;
     const perto = trocas.length ? trocas.reduce((m, x, j) => (Math.abs(x - i) < Math.abs(trocas[m] - i) ? j : m), 0) : null;
     if (perto !== null) por[perto]++;
-    const d = detalhes.get(i), nome = culpadoDe(q, d?.fases);
+    const d = detalhes.get(i), nome = culpadoDe(q, d?.fases, d?.antes);
     if (d && lista.length < PERDIDOS_MAX) {
       lista.push({
         t_ms: Math.round(comeco), desde_troca_ms: daTroca === null ? null : Math.round(comeco - daTroca), troca: perto, culpado: nome,
         ...q, ms: r1(q.ms), trabalho_ms: r1(q.trabalho_ms), trabalho_antes_ms: r1(quadros[i - 1]?.trabalho_ms ?? 0),
         ...d, gl_ms: r1(d.gl_ms), longas: d.longas.map((l) => ({ ...l, ms: r1(l.ms) })), vao: d.vao && { ...d.vao, ms: r1(d.vao.ms) }, depois_gl_ms: r1(d.depois_gl_ms),
-        antes: d.antes && { ...d.antes, atraso_ms: r1(d.antes.atraso_ms), depois_gl_ms: r1(d.antes.depois_gl_ms), msg_worker: r1(d.antes.msg_worker) },
+        antes: { ...d.antes, atraso_ms: r1(d.antes.atraso_ms), depois_gl_ms: r1(d.antes.depois_gl_ms), msg_worker: r1(d.antes.msg_worker) },
       });
     }
     const n = nomes.get(nome) ?? { nome, engasgos: 0, pior_ms: 0 };
     nomes.set(nome, { nome, engasgos: n.engasgos + 1, pior_ms: Math.max(n.pior_ms, r1(q.ms)) });
   });
   return {
-    limiar_ms: r1(limiar), trocas: trocas.length, engasgos, perdidos: quadros.filter((q) => q.ms > ritmo.perdidoMs).length, travadas: quadros.filter((q) => q.ms > travadaMs(ritmo)).length, por_troca: por, pior_ms: r1(ordem[ordem.length - 1] ?? 0),
+    limiar_ms: r1(limiar), trocas: trocas.length, engasgos, perdidos: quadros.filter((q) => q.ms > ritmo.perdidoMs).length, travadas: quadros.filter((q) => ehTravada(q.ms, ritmo)).length, por_troca: por, pior_ms: r1(ordem[ordem.length - 1] ?? 0),
     trabalhos: [...nomes.values()].sort((a, b) => b.engasgos - a.engasgos || b.pior_ms - a.pior_ms),
     quadros: lista,
   };
@@ -521,7 +528,7 @@ export function travadasDe(lugares: readonly { estacao: string; perdidos: Perdid
   const quais = [
     ...lugares.flatMap(({ estacao, perdidos }) => (perdidos?.quadros ?? []).map((q): Travada => ({ estacao, t_ms: q.t_ms, ms: q.ms, culpado: q.culpado, desde_troca_ms: null }))),
     ...(corrida?.quadros ?? []).map((q): Travada => ({ estacao: null, t_ms: q.t_ms, ms: q.ms, culpado: q.culpado, desde_troca_ms: q.desde_troca_ms })),
-  ].filter((t) => t.ms > travadaMs(ritmo)).sort((a, b) => b.ms - a.ms);
+  ].filter((t) => ehTravada(t.ms, ritmo)).sort((a, b) => b.ms - a.ms);
   return { total: lugares.reduce((s, l) => s + (l.perdidos?.travadas ?? 0), corrida?.travadas ?? 0), quais };
 }
 

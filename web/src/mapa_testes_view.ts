@@ -18,6 +18,7 @@ import {
   ColetasPorQuadro,
   FaseParada,
   Perdidos,
+  type QuadroPerdido,
   cenaErrada,
   doPiorAoMelhor,
   duracaoPrevista,
@@ -260,7 +261,7 @@ export type ResultadoMapa = Record<string, unknown> & {
   duracao_s: number;
 };
 
-const METODO_GERAL = 'o jogo normal, na tela, em cada lugar e na corrida; quadro = intervalo entre quadros, sem a chegada nem o aquecimento, e trabalho = a CPU do jogo nele; segurou = 95% dos quadros no ritmo (sim), só a média (quase) ou nem ela (não); perdidos = intervalos que passam do ritmo, com t_ms desde o começo da medida e as fases do trabalho em ms (gc_grande é quantas coletas de memória, não ms); travada = três quadros do ritmo ou mais; culpado = a fase que mais trabalhou ou, se quase tudo passou fora do jogo, a mensagem do Worker, a coleta de memória ou a GPU e o navegador; custo = o pior quadro, com a sombra; carga_jogo_ms e carga_cpu_jogo_ms = uma conta fixa na GPU e na CPU, antes e depois do jogo: o relógio em que se jogou, e os ms de duas rodadas só se comparam divididos por ela; cpu_desenho = as etapas da CPU de um desenho, que somam render_ms; corrida.quadros = os 60 primeiros engasgos: gl_ms em todas as chamadas GL e as 12 piores acima de 0,5 ms (longas), vao = o trecho mais longo sem chamada GL e entre que duas, depois_gl_ms = da última chamada GL ao quadro seguinte, coletas = as avisadas até o quadro seguinte (o aviso pode atrasar: coletas_depois), antes = entre o quadro anterior e este; o de t_ms 0 é o começo do próprio teste, e a corrida cronometra cada chamada GL, o que encarece a CPU dela';
+const METODO_GERAL = 'o jogo normal, na tela, em cada lugar e na corrida; quadro = intervalo entre quadros, sem a chegada nem o aquecimento, e trabalho = a CPU do jogo nele; segurou = 95% dos quadros no ritmo (sim), só a média (quase) ou nem ela (não); perdidos = intervalos que passam do ritmo, com t_ms desde o começo da medida e as fases do trabalho em ms (gc_grande é quantas coletas de memória, não ms); travada = três quadros do ritmo ou mais; culpado = a fase que mais trabalhou ou, se quase tudo passou fora do jogo, a mensagem do Worker, a coleta de memória ou a GPU e o navegador; custo = o pior quadro, com a sombra; carga_jogo_ms e carga_cpu_jogo_ms = uma conta fixa na GPU e na CPU, antes e depois do jogo: o relógio em que se jogou, e os ms de duas rodadas só se comparam divididos por ela; cpu_desenho = as etapas da CPU de um desenho, que somam render_ms; corrida.quadros = os 60 primeiros engasgos: gl_ms em todas as chamadas GL e as 12 piores acima de 0,5 ms (longas), vao = o trecho mais longo sem chamada GL e entre que duas, depois_gl_ms = da última chamada GL ao quadro seguinte, coletas = as avisadas até o quadro seguinte (o aviso pode atrasar: coletas_depois), antes = entre o quadro anterior e este; a corrida cronometra cada chamada GL, o que encarece a CPU dela';
 const METODO_LIMITES = 'o jogo inteiro (simulação e desenho, no tempo real) quadro atrás de quadro, sem esperar a tela, com até 2 quadros na fila da GPU; fps = quadros que a GPU terminou (fenceSync) por segundo, nos trechos que valem: os últimos, quando o FPS e a carga fixa param (firmou) no relógio em que o aquecimento deixou a GPU (no_degrau); rodada nula = o aquecimento, fora da conta; resumo = a média geométrica das rodadas, com 95% de confiança; provados = os que a própria GPU contou, igual a enviados_na_prova; espera_gpu_ms = com a fila cheia, esperando a GPU; carga_gpu_ms e carga_cpu_ms = as contas fixas entre um trecho e outro, e relogio = a da GPU no melhor momento da rodada sobre a do momento; aparelho = as duas no melhor momento, para comparar celulares; gpu = nos piores casos, a mesma cena parada com e sem cada parte, em blocos alternados: dif_ms = referência − etapa, com a sombra refeita em todo quadro; pesa = o que conta num quadro do jogo, com a sombra na fração sombra_refeita, contada nas visitas (por_redesenho_ms é o redesenho inteiro)';
 
 /** Amostras da carga fixa no começo e no fim das etapas da GPU num lugar. */
@@ -323,8 +324,10 @@ export class MapaTestes {
   private detalhes = new Map<number, DetalheDoEngasgo>();
   private vigia: VigiaGl | null = null;
   private coletas = new ColetasPorQuadro({ todas: 0, grandes: 0 });
-  /** O que houve logo antes do quadro em curso da corrida. */
+  /** A parada antes do quadro que vem na corrida; `null`: ele é o primeiro dela. */
   private antes: AntesDoQuadro | null = null;
+  /** A mesma parada num lugar. */
+  private parada: QuadroPerdido['antes'] = { msg_worker: 0, coletas: { todas: 0, grandes: 0 } };
   private proximoPulo = 0;
   private distancia = 0;
   private ultimaPos = { x: 0, z: 0 };
@@ -499,13 +502,17 @@ export class MapaTestes {
       this.ctx.sombraInteira();
       this.cenaInicio = this.ctx.cenaAgora();
       this.ctx.cpu.ligarEtapas();
+      this.coletas = new ColetasPorQuadro(this.ctx.coletas());
+      this.parada = { msg_worker: 0, coletas: { todas: 0, grandes: 0 } };
     }
     // O intervalo que acaba neste quadro é do quadro anterior: só conta se ele já era medição.
     if (era === 'medir') {
       const q = { ms: intervalo, ...this.ctx.trabalho() };
       this.ms.push(intervalo);
       this.cpu.push(q.trabalho_ms);
-      this.perdidos.quadro(q, () => ({ fases: this.ctx.fases(), ...this.ctx.montagem() }));
+      const antes = this.parada;
+      this.perdidos.quadro(q, () => ({ fases: this.ctx.fases(), antes, ...this.ctx.montagem() }));
+      this.parada = { msg_worker: r1(this.ctx.mensagem()), coletas: this.coletas.quadro(this.ctx.coletas()) };
       this.ctx.cpu.guardarQuadro(this.ctx.renderMs());
       this.custoMax = maiorCusto(this.custoMax, this.ctx.custo());
       this.contarSombra();
@@ -575,15 +582,17 @@ export class MapaTestes {
       this.ctx.correr(c.ate);
       return;
     }
-    const atraso_ms = Math.max(0, performance.now() - agora), gl = this.vigia!.quadro(), coletas = this.coletas.quadro(this.ctx.coletas()), anterior = this.detalhes.get(this.quadros.length - 1);
+    const atraso_ms = Math.max(0, performance.now() - agora), gl = this.vigia!.quadro(), coletas = this.coletas.quadro(this.ctx.coletas()), anterior = this.detalhes.get(this.quadros.length - 1), { antes } = this;
     if (anterior) anterior.coletas_depois = coletas;
+    this.antes = { atraso_ms, depois_gl_ms: gl.depois_ms, msg_worker: this.ctx.mensagem(), coletas };
+    // O primeiro intervalo é o do começo do próprio teste (a rota, a vigia do GL), não do jogo.
+    if (!antes) return;
     if (intervalo > this.ctx.ritmo().perdidoMs && this.detalhes.size < DETALHES_MAX) {
       this.detalhes.set(this.quadros.length, {
         fases: this.ctx.fases(), ...this.ctx.envios(), gl_ms: gl.ms, longas: gl.longas, vao: gl.vao, depois_gl_ms: gl.depois_ms, desenho: this.ctx.cpu.etapasDoDesenho(),
-        coletas, antes: this.antes, ...this.ctx.montagem(),
+        coletas, antes, ...this.ctx.montagem(),
       });
     }
-    this.antes = { atraso_ms, depois_gl_ms: gl.depois_ms, msg_worker: this.ctx.mensagem(), coletas };
     this.quadros.push({ ms: intervalo, ...this.ctx.trabalho() });
     this.custoMax = maiorCusto(this.custoMax, this.ctx.custo());
     const aqui = this.ctx.posicao(), jan = this.ctx.janela(), s = (agora - this.comecoCorrida) / 1000;

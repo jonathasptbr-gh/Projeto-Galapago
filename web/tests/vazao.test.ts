@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import cfgJson from '../../dados/mapa_testes.json';
 import { MapaTestes, type ContextoMapa } from '../src/mapa_testes_view';
 import { CargaCpu, contaFixa } from '../src/sim/carga_cpu';
-import { montarRoteiro, type ConfigMapaTestes } from '../src/sim/mapa_testes';
+import { montarRoteiro, type ConfigMapaTestes, type PassoMapa } from '../src/sim/mapa_testes';
 import { RITMOS } from '../src/sim/ritmo_quadros';
 import { ContaVazao, NA_FILA, caudaFirme, degrauDe, duracaoDoPlano, resumirVazao, trechoNoArquivo, trechosQueValem, vazaoCompleta, type PlanoVazao, type TrechoVazao } from '../src/sim/vazao';
 import { MotorVazao, type MedidaVazao } from '../src/vazao_motor';
@@ -193,6 +193,10 @@ describe('DS34: o resultado', () => {
     const { degrau: _, ...solto } = plano.firme;
     expect(degrauDe({ ...plano, firme: solto }, [t(120, 15), t(80, 24.4), t(80, 24.8)])).toBeCloseTo(24.6, 6);
     expect(degrauDe({ ...plano, firme: solto }, [t(80, null), t(80, null)])).toBeNull();
+    // Parou no teto entre dois degraus: o do último, e não a média, onde nenhuma visita a acharia.
+    const entre = { ...plano, firme: { ...solto, trechos: 5, fps: null } };
+    expect(degrauDe(entre, [10, 10, 14.9, 14.9, 14.9].map((c) => t(90, c)))).toBe(14.9);
+    expect(degrauDe(entre, [t(90, 10), t(90, 14.9), t(90, null)])).toBe(14.9);
   });
 
   it('o pedaço de um teste interrompido não conta; sozinho, é o que há', () => {
@@ -269,6 +273,61 @@ describe('DS34: soltar o jogo da tela', () => {
     // As três de menos FPS, com a que tem fogo no fim.
     expect(mapa.roteiro.flatMap((p) => (p.tipo === 'gpu' ? [p.estacao.id] : []))).toEqual(['e-noite', 'e-sombra', 'e-tudo']);
     mapa.terminar('cancelado');
+  });
+
+  it('o arquivo: cada visita pela cauda, a interrompida fora da conta, a sombra das visitas no que pesa, e a cancelada até onde foi', async () => {
+    vi.stubGlobal('sessionStorage', { getItem: () => JSON.stringify({ volta: 'x', versao: 'limites', economia: true }), setItem: () => {}, removeItem: () => {} });
+    const t = (fps: number, carga_gpu_ms: number, x: Partial<TrechoVazao> = {}): TrechoVazao =>
+      ({ acalmando: false, inteiro: true, t_s: 5, quadros: fps * 3, ms: 3000, intervalos: [], cpu: [], espera_ms: 0, carga_gpu_ms, carga_cpu_ms: 1, ...x });
+    const firme = (fps: number, carga: number, x: Partial<TrechoVazao> = {}): TrechoVazao[] => Array.from({ length: 5 }, () => t(fps, carga, x));
+    let trechos: TrechoVazao[] = [], acaba: ((erro: unknown) => void) | null = null, sombra = { passes: 0, refeitas: 0 };
+    const { mapa } = preparar({
+      sombra: () => ({ ...sombra }), testeGpu: { paraRegistro: () => ({ resultado: { etapas: [{ id: 'sombra', rotulo: 'sombra', dif_ms: 8, pct: 16, faixa_ms: [7, 9] }] } }) },
+      vazao: { comecar: (_: PlanoVazao, fim: typeof acaba) => { acaba = fim; }, parar: () => ({ trechos, enviados: 1, provados: 1, enviados_na_prova: 1, sem_desenho: 0, carga_antes_ms: { gpu: 30, cpu: 1 } }) },
+    });
+    const dentro = mapa as unknown as { entrar(i: number, t: number): void; guardarEtapas(p: PassoMapa): void };
+    dentro.entrar(0, 0);
+    let agora = 0;
+    const ate = (pronto: () => boolean): void => { for (; !pronto(); agora += 16) mapa.quadro(agora, 16); };
+    while (mapa.roteiro[mapa.passoAtual].tipo === 'vazao') {
+      const p = mapa.roteiro[mapa.passoAtual] as Extract<PassoMapa, { tipo: 'vazao' }>;
+      ate(() => acaba !== null);
+      // Dois quadros com o jogo solto; no aquecimento a sombra se refaz sempre, e nas visitas em 4 de cada 10 passes.
+      for (let k = 0; k < 2; k++) {
+        mapa.quadro(agora += 16, 16);
+        sombra = { passes: sombra.passes + 10, refeitas: sombra.refeitas + (p.rodada === null ? 10 : 4) };
+      }
+      trechos = p.rodada === null ? firme(90, 24.6) : p.estacao.id === 'e-agua' ? firme(120, 16) : p.estacao.id === 'e-fogo' && p.rodada === 1 ? [...firme(70, 24.6), t(1, 24.6, { inteiro: false })] : [t(120, 16), ...firme(60, 24.6)];
+      const f = acaba!;
+      acaba = null;
+      (f as (erro: unknown) => void)(null);
+    }
+    dentro.guardarEtapas(mapa.roteiro[mapa.passoAtual]);
+    const r = mapa.resultado('cancelado').mapa_testes as unknown as { energia: object; resumo: { rodadas: number[]; estacoes: { estacao: string; fps: number }[] }; visitas: { estacao: string; rodada: number | null; real: { fps: number }; firmou: boolean; no_degrau: boolean; sombra_refeita: number }[]; gpu: { sombra_refeita: number; pesa: { ms: number }[] }[]; aparelho: object };
+    expect(r.energia).toMatchObject({ economia: 'ligada' });
+    expect(r.resumo.rodadas).toEqual([0]);
+    const visita = (id: string, rodada: number | null) => r.visitas.find((v) => v.estacao === id && v.rodada === rodada)!;
+    // Os primeiros trechos, com a GPU ainda noutro degrau, não entram.
+    expect(visita('e-sombra', 0)).toMatchObject({ real: { fps: 60 }, firmou: true, no_degrau: true, sombra_refeita: 0.4 });
+    expect(visita('e-agua', 0)).toMatchObject({ firmou: false, no_degrau: false });
+    expect(visita('e-copas', null).sombra_refeita).toBe(1);
+    expect(r.gpu[0]).toMatchObject({ sombra_refeita: 0.4, pesa: [{ ms: 3.2 }] });
+    // O relógio pleno é o melhor que as visitas viram, não só o das pontas.
+    expect(r.aparelho).toMatchObject({ carga_gpu_ms: 16 });
+    // Cancelada no meio de uma visita, ela fica até onde foi.
+    const antes = r.visitas.length;
+    dentro.entrar(1, agora);
+    ate(() => acaba !== null);
+    mapa.quadro(agora + 16, 16);
+    const fim = new Promise<{ mapa_testes: { visitas?: unknown } }>((pronto) => { mapa.aoFim = pronto as never; });
+    mapa.terminar('cancelado');
+    expect((await fim).mapa_testes.visitas).toHaveLength(antes + 1);
+  });
+
+  it('o LIMITE DE QUADROS do jogador vale no GERAL e não no de LIMITES, e o jogo o solta', () => {
+    const { mapa } = preparar({});
+    expect(mapa.ignoraLimite).toBe(true);
+    expect(new MapaTestes((mapa as unknown as { ctx: ContextoMapa }).ctx, 'geral', cfg).ignoraLimite).toBe(false);
   });
 });
 

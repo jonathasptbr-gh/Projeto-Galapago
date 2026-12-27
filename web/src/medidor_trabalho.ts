@@ -14,7 +14,7 @@
 export class MedidorTrabalho {
   private somaMs = 0;
   private quadros = 0;
-  private _mediaMs: number | null = null;
+  private mediaMs: number | null = null;
 
   /** Soma um quadro de `ms` de trabalho. */
   registrar(ms: number): void {
@@ -25,18 +25,13 @@ export class MedidorTrabalho {
   /** Fecha a janela (a mesma do fps): guarda a média e zera a soma. */
   fechar(): void {
     if (this.quadros === 0) return;
-    this._mediaMs = this.somaMs / this.quadros;
+    this.mediaMs = this.somaMs / this.quadros;
     this.somaMs = 0;
     this.quadros = 0;
   }
 
-  /** ms médio de trabalho por quadro na última janela (null: nenhuma fechada). */
-  get mediaMs(): number | null {
-    return this._mediaMs;
-  }
-
   /** Quadros por segundo que caberiam sem o teto da tela. */
   get fpsPotencial(): number | null {
-    return this._mediaMs && this._mediaMs > 0 ? 1000 / this._mediaMs : null;
+    return this.mediaMs ? 1000 / this.mediaMs : null;
   }
 }

@@ -125,9 +125,12 @@ export function trechosQueValem({ firme }: PlanoVazao, trechos: readonly TrechoV
   return { trechos: valem, firmou: cauda !== null, no_degrau: noDegrau(firme, cargasDe(valem)) };
 }
 
-/** A carga fixa da GPU no fim do aquecimento (ms), nos trechos que valem; `null` sem nenhuma. */
+/**
+ * A carga fixa da GPU no fim do aquecimento (ms), nos trechos que valem; `null` sem nenhuma. Parou no teto sem firmar: a do
+ * último, porque a média de dois degraus é um em que a GPU nunca esteve, e nenhuma visita o acharia.
+ */
 export function degrauDe(p: PlanoVazao, trechos: readonly TrechoVazao[]): number | null {
-  const c = cargasDe(trechosQueValem(p, trechos).trechos);
+  const v = trechosQueValem(p, trechos), c = cargasDe(v.trechos).slice(v.firmou ? 0 : -1);
   return c.length ? c.reduce((s, x) => s + x, 0) / c.length : null;
 }
 

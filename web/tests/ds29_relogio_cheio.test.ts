@@ -74,7 +74,7 @@ async function rodar(a: Aparelho, travas: number[] = [], aCadaQuadro: (m: MapaTe
     sombraInteira: () => {}, sombra: () => ({ passes: 0, refeitas: 0 }),
     vazao: { comecar: (_: unknown, fim: (erro: unknown) => void) => { a.fila += CARGA; a.ler(); fim(null); }, parar: () => ({ trechos: [trecho, trecho], enviados: 400, provados: 400, enviados_na_prova: 400, sem_desenho: 0, carga_antes_ms: { gpu: CARGA, cpu: 2 } }) },
     testeGpu: { carga, ativo: false, iniciar: () => { inicioDasEtapas.push(a.relogio); }, paraRegistro: () => ({}), interromper: () => {} },
-    ritmo: () => RITMOS[60], telaHz: () => null, dadosRegistro: () => ({}), registro: () => ({}), ...com.ctx,
+    ritmo: () => RITMOS[60], telaHz: () => null, mensagem: () => 0, coletas: () => ({ todas: 0, grandes: 0 }), dadosRegistro: () => ({}), registro: () => ({}), ...com.ctx,
   } as unknown as ContextoMapa;
   mapa = new MapaTestes(ctx, com.versao ?? 'geral', com.cfg ?? cfg);
   let fim: ResultadoMapa | null = null;
@@ -182,7 +182,7 @@ describe('DS29: o aquecedor', () => {
 describe('DS29: os quadros perdidos', () => {
 
   it('perdido é o que passa de 25 ms, também onde todos passam; a mensagem do Worker leva a culpa dela', () => {
-    const p = new Perdidos(), detalhe = vi.fn(() => ({ fases: {}, faltam_chunks: 0, preparo: null }));
+    const p = new Perdidos(), detalhe = vi.fn(() => ({ fases: {}, antes: { msg_worker: 0, coletas: { todas: 0, grandes: 0 } }, faltam_chunks: 0, preparo: null }));
     for (let k = 0; k < 20; k++) p.quadro({ ms: 16, trabalho_ms: 5, maior: 'render', maior_ms: 3 }, detalhe);
     expect(detalhe).not.toHaveBeenCalled();
     expect(p.resultado()).toMatchObject({ perdidos: 0, culpado: null });
@@ -192,7 +192,7 @@ describe('DS29: os quadros perdidos', () => {
     // Todos contam; guardar com as fases, só os primeiros.
     expect(lento.resultado().quadros).toHaveLength(60);
     const worker = new Perdidos();
-    worker.quadro({ ms: 33, trabalho_ms: 6, maior: 'render', maior_ms: 3 }, () => ({ fases: { msg_worker: 20 }, faltam_chunks: 0, preparo: null }));
+    worker.quadro({ ms: 33, trabalho_ms: 6, maior: 'render', maior_ms: 3 }, () => ({ fases: { msg_worker: 20 }, antes: { msg_worker: 0, coletas: { todas: 0, grandes: 0 } }, faltam_chunks: 0, preparo: null }));
     expect(worker.resultado().culpado).toBe('msg_worker');
   });
 });
@@ -234,7 +234,8 @@ describe('DS36: a corrida diz o que cada engasgo fez', () => {
     expect(c.coletas).toEqual({ todas: 1, grandes: 1, quadros_com: 1 });
     expect(c.quadros[0].desde_troca_ms).toBeGreaterThan(60);
     expect(c.quadros[0].desde_troca_ms).toBeLessThan(60 + 5 * 2 * TELA);
-    expect([vigias, soltas, zeros]).toEqual([1, 1, 40]);
+    // O primeiro quadro, o do começo do teste, passa pela vigia e não conta.
+    expect([vigias, soltas, zeros]).toEqual([1, 1, 41]);
     // Só o quadro longo paga o detalhe.
     expect(detalhados).toBe(1);
     // Uma carga fixa no meio da corrida seria ela mesma um engasgo.
@@ -258,17 +259,24 @@ describe('DS36: a corrida diz o que cada engasgo fez', () => {
     expect(await perdidos(30)).toBe(0);
   });
 
-  it('as coletas de antes da corrida não contam no primeiro quadro dela', async () => {
+  it('o intervalo do começo do teste não é do jogo: nem perdido, nem engasgo, nem travada', async () => {
     const { c } = await correr(10, 1);
-    expect(c.quadros[0]).toMatchObject({ programas: 1, antes: null, coletas: { todas: 0, grandes: 0 }, coletas_depois: { todas: 1, grandes: 1 } });
+    expect(c).toMatchObject({ engasgos: 0, perdidos: 0, travadas: 0, quadros: [], trabalhos: [] });
+  });
+
+  it('as coletas de antes da corrida não contam no primeiro quadro dela', async () => {
+    const { c } = await correr(10, 2);
+    expect(c.quadros[0]).toMatchObject({ t_ms: 0, programas: 2, antes: { msg_worker: 0, coletas: { todas: 0, grandes: 0 } }, coletas: { todas: 0, grandes: 0 }, coletas_depois: { todas: 1, grandes: 1 } });
     expect(c.coletas).toEqual({ todas: 1, grandes: 1, quadros_com: 1 });
   });
 
   it('a parada entre dois quadros atrasa o segundo: é dele o engasgo, com a mensagem do Worker e as coletas avisadas antes dele', async () => {
     const { c } = await correr(10, 14, Infinity, 13);
     expect(c.quadros[0]).toMatchObject({ programas: 14, antes: { atraso_ms: 45, depois_gl_ms: 61.2, msg_worker: 44, coletas: { todas: 1, grandes: 0 } }, coletas: { todas: 0, grandes: 0 } });
+    // Só a parada da mensagem, sem o intervalo longo do outro: a culpa é dela.
+    expect((await correr(10, Infinity, Infinity, 13)).c.quadros).toEqual([expect.objectContaining({ programas: 14, culpado: 'msg_worker' })]);
     const { c: sem } = await correr(10, 14);
-    expect(sem.quadros[0]).toMatchObject({ antes: { atraso_ms: 0, msg_worker: 0, coletas: { todas: 0, grandes: 0 } } });
+    expect(sem.quadros[0]).toMatchObject({ culpado: FORA_DO_JOGO, antes: { atraso_ms: 0, msg_worker: 0, coletas: { todas: 0, grandes: 0 } } });
   });
 
   it('cancelar no meio devolve o GL e desliga as etapas', async () => {

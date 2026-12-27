@@ -9,7 +9,7 @@
 import * as THREE from 'three';
 
 /** Pixels da tela por pixel da água, em cada lado. */
-export const FATORES_DA_AGUA = { '1/3': 3, '1/4': 4 } as const;
+const FATORES_DA_AGUA = { '1/3': 3, '1/4': 4 } as const;
 export type TamanhoDaAgua = keyof typeof FATORES_DA_AGUA;
 export const CHAVE_AGUA = 'galapago-agua';
 

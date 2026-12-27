@@ -407,7 +407,7 @@ describe('DS45: quem lê o mundo aos poucos lê o dobro por quadro em 30', () =>
 
 describe('DS45: as medições no ritmo escolhido', () => {
   const q = (ms: number) => ({ ms, trabalho_ms: 8, maior: 'vida', maior_ms: 5 });
-  const nada = () => ({ fases: {}, faltam_chunks: 0, preparo: null });
+  const nada = () => ({ fases: {}, antes: { msg_worker: 0, coletas: { todas: 0, grandes: 0 } }, faltam_chunks: 0, preparo: null });
 
   it('quadro perdido: em 30, o de 50 ms; o do próprio ritmo, em qualquer tela, não', () => {
     const conta = (ritmo: 60 | 30, ms: number[]): number => {

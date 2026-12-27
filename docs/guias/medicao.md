@@ -66,10 +66,10 @@ Joga no ritmo normal, com o LIMITE DE QUADROS do jogador, em cada estação (`me
 
 - **Segurou** (`seguraORitmo`): **sim**, com 95% dos quadros no ritmo; **quase**, só com a média nele; **não**, nem ela. A tela abre com o pior dos lugares e lista do que mais perde quadros ao que menos perde.
 - **Quadros perdidos** (`perdidos`): acima de 25 ms (45 no limite de 30; 20,8 em 60 a 120 Hz), com instante, fases e o que faltava montar. **Travada** (`travadas`): três quadros do ritmo ou mais.
-- **Culpado:** a parte que mais pesou no quadro ou, se quase tudo passou fora do jogo, a mensagem do Worker, a coleta de memória ou a GPU e o navegador.
+- **Culpado:** a parte que mais pesou no quadro ou, se quase tudo passou fora do jogo, a mensagem do Worker, a coleta de memória (também as da parada antes do quadro, `antes`) ou a GPU e o navegador.
 - **`cpu_desenho`** (só no arquivo) reparte a fase `render` em `ETAPAS_DO_DESENHO`, o reflexo das plantas em `espelho`. Os ms de CPU de duas rodadas se comparam divididos por `carga_cpu_jogo_ms`, que traz a carga ao chegar e depois.
 - **Engasgo** na corrida: quadro acima de 25 ms e de 1,6 vez a mediana (45 e 1,35 no limite de 30; em tela rápida, os de `ritmo60`), somado na troca mais perto. A tela conta em `perdidos` todo quadro fora do ritmo.
-- **`corrida.quadros`** traz os 60 primeiros: fases, etapas do `render` (`desenho`), envios, programas novos, coletas de memória e o GL inteiro (`VigiaGl`). **Ler um engasgo**, pela parte que cobre o excesso (o de `t_ms` 0 é o começo do teste: descartar):
+- **`corrida.quadros`** traz os 60 primeiros: fases, etapas do `render` (`desenho`), envios, programas novos, coletas de memória e o GL inteiro (`VigiaGl`). **Ler um engasgo**, pela parte que cobre o excesso:
   - `antes.atraso_ms`: a parada veio antes do quadro, já marcado, e o trabalho dele não a mostra. Foi o Worker (`antes.msg_worker`, ms), a coleta (abaixo), o quadro anterior longo (`trabalho_antes_ms`) ou, sem nada disso, o navegador ou o sistema.
   - `trabalho_ms`: o próprio quadro passou do prazo; as três linhas seguintes dizem onde. Se nada aparece nelas, foi depois do desenho: ver `fases`. `depois_gl_ms` traz isso somado à espera da tela.
   - `gl_ms`: o driver ou a fila cheia; `longas` diz a chamada. Trabalho alto que nem GL nem vão cobrem está espalhado: ver `desenho`.

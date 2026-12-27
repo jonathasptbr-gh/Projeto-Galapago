@@ -160,7 +160,7 @@ export function sombraSempreRefeita(): boolean {
   return sempreRefeita !== null && sempreRefeita();
 }
 
-/** Contadores para a captura e o painel (`__GALAPAGO__.cacheSombra`). */
+/** Contadores para a captura e o registro (`__GALAPAGO__.cacheSombra`). */
 export const estadoCacheSombra = {
   /** Passes de sombra vistos (com o sol desenhando). */
   quadros: 0,
