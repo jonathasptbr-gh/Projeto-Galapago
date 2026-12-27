@@ -126,6 +126,8 @@ Diferença de claridade (L de 0 a 100) entre ela e o chão em volta:
 
 O ator provisório é o [`Lobo.glb`](../../web/public/models/Lobo.glb), com a [ficha de origem](../../arte/modelos/Lobo.credito.txt). Os clipes se escolhem em [`main.ts`](../../web/src/main.ts) e [`world_gen.ts`](../../web/src/world_gen.ts). Nenhuma regra de jogo depende de osso, clipe ou malha.
 
+O arquivo servido traz só os clipes que o jogo toca. O [original](../../arte/modelos/Lobo.glb) tem mais (comer, morrer, reagir a golpe): para usar outro, ponha-o em `CLIPES_DO_JOGO` e rode [`tools/lobo.mjs`](../../tools/lobo.mjs).
+
 A apresentação depende. Um modelo que troque o lobo precisa de:
 
 - **ossos dos pés** (`FF.L`, `FF.R`, `FFB.L`, `FFB.R` e as pontas `*_end`), para a [pegada](clima.md#pegadas-na-lama) nascer no pouso;

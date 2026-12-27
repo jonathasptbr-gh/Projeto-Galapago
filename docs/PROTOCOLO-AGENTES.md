@@ -39,7 +39,7 @@ O [contrato](../AGENTS.md) diz o que vale; aqui fica o como.
 | captura de tela | `tools/captura.sh` ([guia web](guias/web.md#captura-de-tela)) |
 | juntar lotes; publicado? | `node tools/juntar.mjs` (§Publicar); `tools/estado.sh --ci`; log de falha: `node tools/ci-log.mjs <run_id>` |
 | saúde do método (opcional) | `tools/reavaliar.sh` (`tools/reavaliar.mjs`, `tools/reavaliar_contas.mjs`) |
-| modelo do Sketchfab | `node tools/sketchfab.mjs` ([guia de arte](guias/arte.md)) |
+| modelo do Sketchfab; clipes do lobo servido | `node tools/sketchfab.mjs`; `node tools/lobo.mjs` ([guia de arte](guias/arte.md)) |
 
 **Código primeiro** (regra do operador): o problema se acha e a correção se prova pela leitura do código e por contadores exatos (triângulos, chamadas, geometrias, hashes, tempo de CPU em Node).
 O contêiner não tem GPU: o SwiftShader leva 1–2 s por quadro e seus tempos não dizem nada do aparelho. Ordem, parando no primeiro degrau que prova o item:

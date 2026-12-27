@@ -23,7 +23,7 @@ describe('E7 — material pintado da criatura', () => {
     const meshes: THREE.SkinnedMesh[] = [];
     gltf.scene.traverse(o => { if ((o as THREE.SkinnedMesh).isSkinnedMesh) meshes.push(o as THREE.SkinnedMesh); });
     expect(meshes).toHaveLength(4);
-    expect(gltf.animations).toHaveLength(24);
+    expect(gltf.animations).toHaveLength(5);
     const fotos = meshes.map(mesh => {
       const mat = mesh.material as THREE.MeshStandardMaterial;
       return { mesh, geo: mesh.geometry, atributos: { ...mesh.geometry.attributes }, skeleton: mesh.skeleton,
