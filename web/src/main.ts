@@ -5019,8 +5019,8 @@ function iniciarSistemas(copas?: CopaParticula[]): void {
     irAoMapaTestes: (versao: Versao) => irAoEnsaio(gravarSaveAgora, versao),
     mapaTestesResultado: resultadoGuardado,
     ensaio: ENSAIO,
-    // O preparo da próxima janela, para o e2e esperar por ele.
-    streaming: () => relatorioStreaming(coordenador),
+    // O preparo da próxima janela, para o e2e esperar por ele, e o ritmo com que o registro julga os quadros dela.
+    streaming: () => ({ ...relatorioStreaming(coordenador), ritmo_fps: medidorStreaming.ritmo.fps }),
     // O JSON do BAIXAR REGISTRO (captura e smoke).
     registro: () => snapshot(),
     // L1.2: objetos com a matriz de mundo diferente de pai × local (0 = em dia).
