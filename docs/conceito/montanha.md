@@ -111,7 +111,7 @@ A textura projetada de cima estica na parede: ali ela se projeta de lado (tripla
 
 ## Altitude, frio e o nível
 
-O frio pela altura já existe ([guia](../guias/clima.md#temperatura)). O que ele dá em cada andar:
+O frio pela altura já existe ([guia](../guias/clima.md#temperatura)), mas só a criatura o sente, e no cume ele é menor que o da tabela. O nível (1–8) não se estende à montanha: recalibraria os biomas e a linha de árvore. O alvo de cada andar:
 
 Faixa amena (verão médio 27 °C, inverno médio 1 °C, sem o desvio do clima e sem a oscilação do dia):
 
@@ -274,7 +274,7 @@ Bloco "Montanha — bioma completo": espera o teste do esqueleto (E6), por escol
 
 | # | item | entrega | depende de |
 |---|------|---------|------------|
-| M1 | **Maciço e soerguimento** | campo do maciço (cadeias e isolados), soerguimento até ~100 u com sopé de ~290 u, picos, ruído girado; início intacto, também na crista de fora (hoje o vale de um rio vizinho pode cortá-la); frio pela altura em u; testes de emenda, sementes, área e rio que não sobe | E6 |
+| M1 | **Maciço e soerguimento** | campo do maciço (cadeias e isolados), soerguimento até ~100 u com sopé de ~290 u, picos, ruído girado; início intacto, também na crista de fora (hoje o vale de um rio vizinho pode cortá-la); testes de emenda, sementes, área e rio que não sobe | E6 |
 | M2 | **Forma alpina e anti-poço** | cristas, colos, circos, vales em U, terraços e escarpas em três escalas (B), duas rochas; queda limitada a ~6 u; teste de alcance e volta em 10 sementes | M1 |
 | M3 | **Rocha e leitura** | material pela inclinação, terra seca, grama cortada > 35°, parede escura com topo marcado (C e E); sombra cobrindo o pico | M2 |
 | M4 | **Água de montanha e transições** | nascentes e lagos de circo, lago de altitude, vale em U com lagos em rosário, leque de cascalho no pé, cânion com saídas, entalhe na escarpa alta; recalibrar a foz (no protótipo, só a altura já mudou a forma dela) | M2 |
