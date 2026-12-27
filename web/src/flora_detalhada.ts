@@ -59,7 +59,7 @@ import { encadearRemendo, remendar } from './remendo';
 import { GLSL_CURVA } from './sim/curva_arvore';
 import { aplicarPendulo, atributoPendulo } from './pendulo_view';
 import { compactarGeometria, compactarSolto } from './atributos_compactos';
-import { aplicarCopaT3, atributoT3, lerContornosT3, type ContornosT3, comPrepasseT3, criarSombraT3, gemeaDePrepasseT3, criarUniformesT3, maiorBillboard, texturaDoAtlasT3, type UniformesT3 } from './copa_t3_view';
+import { aplicarCopaT3, atributoT3, lerContornosT3, type ContornosT3, comPrepasseT3, criarSombraT3, gemeaDePrepasseT3, criarUniformesT3, maiorBillboard, texturaDoAtlasT3, type MalhaT3, type UniformesT3 } from './copa_t3_view';
 import { engrossarTroncosF1 } from './sim/tronco_grosso';
 import { criarCamadasFruto, criarMaterialCogumelo, criarMaterialFruto } from './frutos_view';
 import { ancorasDoAsset } from './sim/frutos';
@@ -95,6 +95,7 @@ import {
 import superficieJson from '../../dados/superficie.json';
 import { baixarComprimido, baixarJson, FalhaAoBaixar } from './arquivos';
 import { lerFloraT3, type FloraT3 } from './flora_t3_bin';
+import { doTopoParaABase } from './malha_t3';
 import { registrarRecorteFlora } from './recorte_flora';
 import { MEDIUMP_COPA, comMediumpNoFragmento } from './fragmento_mediump';
 import { comChavesDaCopa, vigiarChavesDaCopa } from './flora_sombra_medicao';
@@ -945,9 +946,10 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
     if (!malhasT3) return null;
     const pronto = feitosT3.get(nome);
     if (pronto !== undefined) return pronto;
-    const malha = malhasT3.malha(nome);
+    const original = malhasT3.malha(nome);
     let feito: AtributosMalha | null = null;
-    if (malha) {
+    if (original) {
+      const malha = doTopoParaABase(original);
       const geo = makeGeometry({ v: malha.v.slice(), n: malha.n.slice(), c: malha.c.slice(), i: [], tri: malha.c.length / 3 });
       if (malha.p) geo.setAttribute('aPendulo', atributoPendulo(malha.p));
       compactarGeometria(geo);
@@ -959,19 +961,15 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
       // O billboard abre além do centro gravado na posição.
       feito.esfera.radius += maiorBillboard(malha) * 0.75;
       // AC15: a forma simplificada que o mapa de sombra desenha no lugar desta.
-      const simples = sombraSimplesDe(nome);
+      const simples = sombraSimplesDe(original);
       if (simples) registrarSombraSimples(feito.position, simples);
     }
     feitosT3.set(nome, feito);
     return feito;
   }
-  /** AC15: a copa T3 simplificada do mapa de sombra, por copa. */
-  const sombrasSimples = new Map<string, ModeloSombraSimples | null>();
-  function sombraSimplesDe(nome: string): ModeloSombraSimples | null {
-    const pronto = sombrasSimples.get(nome);
-    if (pronto !== undefined) return pronto;
-    const original = malhasT3?.malha(nome);
-    const s = original ? simplificarCopaDaSombra(original, contornosT3) : null;
+  /** AC15: a copa T3 simplificada do mapa de sombra. Recebe a do arquivo: é pela ordem dele que os ramos se escolhem. */
+  function sombraSimplesDe(original: MalhaT3): ModeloSombraSimples | null {
+    const simples = simplificarCopaDaSombra(original, contornosT3), s = simples && doTopoParaABase(simples);
     let feito: ModeloSombraSimples | null = null;
     if (s) {
       const geo = makeGeometry({ v: s.v.slice(), n: s.n.slice(), c: s.c.slice(), i: [], tri: s.c.length / 3 });
@@ -982,7 +980,6 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
         aT3: compactarSolto('aT3', atributoT3(s.b, 4)),
       };
     }
-    sombrasSimples.set(nome, feito);
     return feito;
   }
   /** Instâncias de copa vivas, para trocar o material quando a qualidade muda. */
@@ -1003,7 +1000,7 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
     if (fonte === 't3') {
       const original = malhasT3?.malha(copa);
       if (original) {
-        const malha = deitarCopa(original, undefined, medida);
+        const malha = doTopoParaABase(deitarCopa(original, undefined, medida));
         const geo = makeGeometry({ v: malha.v.slice(), n: malha.n.slice(), c: malha.c.slice(), i: [], tri: malha.c.length / 3 });
         compactarGeometria(geo);
         feito = {

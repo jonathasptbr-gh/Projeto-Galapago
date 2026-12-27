@@ -15,7 +15,7 @@ Os dois maiores gastos do jogo, vistos pelo código: o desenho da cena no proces
 
 1. **Processador:** há motivo, mas parte é repetição evitável. O three reenvia a cada material os mesmos valores de luz, névoa, vento e sombra.
 2. **O gasto não é fixo:** há um piso que todo lugar paga e uma parte que cresce com a cena.
-3. **Copas:** recortar folha em cartão é caro por natureza, e o método escolhido é o certo. A ordem em que os cartões são desenhados não é.
+3. **Copas:** recortar folha em cartão é caro por natureza, e o método escolhido é o certo. A ordem em que os cartões eram desenhados não era.
 4. **Desenhar cada copa do topo para a base** corta de 44 a 60% dos pixels trabalhados à toa, com a imagem igual. Só o S24 diz se isso vira tempo.
 5. **Os 24% e 31% estão inflados:** o teste refaz a sombra das copas em todo quadro, e o jogo a refaz em ~1 de cada 8.
 
@@ -62,9 +62,9 @@ Porcentagem do desenho inteiro no processador (*contêiner*). São tetos e não 
 
 ### O desperdício achado: a ordem dos cartões
 
-Os cartões de cada copa são desenhados na ordem em que a [oficina](../../../tools/flora/README.md) os gravou. A câmera olha de cima, então a folha de baixo costuma ser trabalhada antes da que a cobre. Do topo para a base, pixels de copa trabalhados por pixel de tela:
+Os cartões de cada copa eram desenhados na ordem em que a [oficina](../../../tools/flora/README.md) os gravou. A câmera olha de cima, então a folha de baixo costumava ser trabalhada antes da que a cobre. Do topo para a base, pixels de copa trabalhados por pixel de tela:
 
-| cena | hoje | do topo para a base | corte |
+| cena | na ordem do arquivo | do topo para a base | corte |
 |---|---|---|---|
 | mata | 8,1 | 4,0 | 51% |
 | tudo junto | 8,2 | 4,0 | 51% |
@@ -72,7 +72,8 @@ Os cartões de cada copa são desenhados na ordem em que a [oficina](../../../to
 | sombra (outono, sol baixo) | 3,2 | 1,7 | 47% |
 
 - **Imagem:** de 0 a 6 pixels diferentes em ~1 milhão. Três contagens separadas deram de 40 a 60%.
-- **No mapa de sombra,** a mesma ordem corta de 25 a 60%. A imagem do mapa não foi conferida.
+- **No mapa de sombra,** a mesma ordem corta de 25 a 60%, e o mapa sai igual, texel a texel.
+- **No espelho da água,** que olha de baixo, ela quase dobraria o trabalho; do avesso, corta um terço.
 - **Custo:** nenhum por quadro. Ordena-se uma vez, ao montar o modelo, por cartão inteiro: por triângulo, separa os painéis da cortina do salgueiro.
 - **A dúvida que decide:** só rende se a placa rejeitar o pixel escondido *antes* de trabalhá-lo, num desenho que recorta e grava profundidade. O driver aberto da Adreno faz isso; o guia da Qualcomm diz que o recorte desliga essa rejeição. **Se desligar, o ganho é zero.**
 - **Dois avisos:** a grama de frente para trás prometia 20 a 27% e deu 0,55 ms, dentro do ruído; o furo prometia até 14 ms e deu 2. Na câmera próxima e baixa, o corte cai a 21 a 32%.
@@ -81,7 +82,7 @@ Os cartões de cada copa são desenhados na ordem em que a [oficina](../../../to
 
 | nº | corte | o que se sabe | imagem |
 |---|---|---|---|
-| C1 | **Ordem do topo para a base**, na tela e na sombra | acima | igual |
+| C1 | **Ordem do topo para a base**, na tela e na sombra: feita ([guia](../../guias/flora.md#copa-de-ramos-e-billboards)); falta o resultado no S24 | acima | igual |
 | C2 | **Tirar da cor o recorte repetido**, que o primeiro passe já resolveu | pequeno: a cor roda só 0,45 por pixel | dezenas a ~350 pixels em 1 milhão |
 | C3 | **Podar os cartões que quase não aparecem**, em carvalho, castanheiro, frutíferas e salgueiro | 13 a 22% menos triângulos; em pixels, 8 a 16%, ou só 2 a 4% se o C1 funcionar | muda ~2% da copa: pede foto e o seu sim |
 | C4 | **Cartão no contorno, só na tela** | a recusa antiga mediu tela e sombra juntas; esperança baixa | a comparar por foto |
@@ -97,9 +98,9 @@ Os cartões de cada copa são desenhados na ordem em que a [oficina](../../../to
 
 ## 3. Ordem sugerida
 
-1. **Uma rodada que decide as copas** (pequena): no TESTE DE LIMITES, pôr `sombra-copas` e descontá-la; comparar a ordem de hoje com a do topo para a base; encolher as copas a zero no vértice, para separar vértice de pixel.
+1. **Uma rodada que decide as copas** (pequena): no TESTE DE LIMITES, pôr `sombra-copas` e descontá-la; comparar a rodada de antes da ordem nova com a de depois; encolher as copas a zero no vértice, para separar vértice de pixel.
 2. **P1 e P2:** pequenos e independentes. Rendem pouco, mas em todo lugar.
-3. **Se a ordem render,** adotá-la na tela e na sombra, com o C2 de carona. **Se não render,** levar ao operador as fotos da poda (C3).
+3. **Se a ordem render,** o C2 de carona. **Se não render,** revertê-la e levar ao operador as fotos da poda (C3).
 4. **Prova pequena do P3.** Só vira lote se o S24 mostrar o ganho.
 5. **P4** só como ensaio, se o processador ainda limitar.
 

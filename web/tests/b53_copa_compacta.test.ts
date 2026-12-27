@@ -1,10 +1,11 @@
 import * as THREE from 'three';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { geometriaDaSombraSimples } from '../src/copa_sombra_simples';
+import { geometriaDaSombraSimples, simplificarCopaDaSombra } from '../src/copa_sombra_simples';
+import { lerContornosT3 } from '../src/copa_t3_view';
 import { carregarFloraT3, definirFolhagemT3, reiniciarFolhagemT3ParaTeste } from '../src/flora_detalhada';
 import { chunksDaJanela, prepararJanela } from '../src/sim/mapa/preparo';
 import { resumoDaFlora } from '../src/sim/flora_plano';
-import { ARQUIVO_T3, criarFloraDeTeste, floraDoJogo } from './apoio/flora';
+import { ARQUIVO_T3, criarFloraDeTeste, floraDoJogo, lerT3 } from './apoio/flora';
 
 /** O jogo sempre compacta; desligado, a flora sai em Float32, para comparar. */
 const COMPACTO = vi.hoisted(() => ({ ligado: true }));
@@ -24,6 +25,7 @@ vi.mock('../src/atributos_compactos', async (importar) => {
 // A janela 42/96,144 tem caída recente (o plano do B49b): a copa deitada T3
 // entra na prova. O plano vem do preparo do Worker, com a flora do jogo.
 const ASSET = floraDoJogo();
+const T3 = lerT3();
 const FLORAS = prepararJanela(96, 144, 42, chunksDaJanela(96, 144), [], resumoDaFlora(ASSET), { semGrama: true }).floras!;
 
 function montar() {
@@ -108,5 +110,30 @@ describe('a copa T3 nos atributos compactos', () => {
     for (const [a, erro] of Object.entries(ERRO)) expect(pior[a], a).toBeLessThanOrEqual(erro);
     m.sistema.descartar();
     m0.sistema.descartar();
+  });
+
+  it('DS53: as três formas saem do topo para a base, e a da sombra com os ramos que a ordem do arquivo escolhe', async () => {
+    const m = montar();
+    await esperarCarga();
+    for (const [nome, g] of formas(m)) {
+      const p = g.getAttribute('position') as THREE.BufferAttribute;
+      const mesmo = (i: number, j: number): boolean => p.getX(i) === p.getX(j) && p.getY(i) === p.getY(j) && p.getZ(i) === p.getZ(j);
+      let antes = Infinity;
+      for (let t = 0; t < p.count; ) {
+        // O cartão de 6 vértices, com os vértices 1 e 2 de cada triângulo já trocados.
+        const n = t + 6 <= p.count && mesmo(t, t + 3) && mesmo(t + 1, t + 5) ? 6 : 3;
+        let y = 0;
+        for (let i = t; i < t + n; i++) y += p.getY(i) / n;
+        if (y > antes + 2 * ERRO.position) expect.fail(`${nome}: o cartão do vértice ${t} está acima do anterior`);
+        antes = y;
+        t += n;
+      }
+      if (!nome.startsWith('sombra simples')) continue;
+      const doArquivo = simplificarCopaDaSombra(T3.meshes[nome.split(':')[1]], lerContornosT3(T3))!;
+      const x = Float64Array.from({ length: p.count }, (_, i) => p.getX(i)).sort(), x0 = Float64Array.from(doArquivo.v.filter((_, i) => i % 3 === 0)).sort();
+      expect(x.length, nome).toBe(x0.length);
+      expect(x.reduce((pior, v, i) => Math.max(pior, Math.abs(v - x0[i])), 0), nome).toBeLessThanOrEqual(ERRO.position);
+    }
+    m.sistema.descartar();
   });
 });

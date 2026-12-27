@@ -286,7 +286,8 @@ describe('o espelho de plantas', () => {
     // Uma planta nova, com a gêmea já cortada, também.
     soltarEspelho();
     quadro();
-    expect(feitas).toEqual([[0, 36], [36, 12], [36, 12], [36, 12]]);
+    // Sem programa, os vértices ainda se repetem; o índice que há é só o do avesso.
+    expect(feitas).toEqual([[36, 36], [36, 12], [36, 12], [36, 12]]);
     expect(gemea.index!.count, 'a da sombra fica como ela deixou').toBe(0);
   });
 
@@ -565,6 +566,43 @@ describe('o espelho de plantas', () => {
     desenharEspelho(r, cena, camera(), 720, 1280, new THREE.Color());
     expect(feitas.map((m) => [m.geometry.attributes.position.count, ...m.geometry.attributes.color.array])).toEqual([[3, 0.25, 0.5, 0], [3, 0, 0.75, 0.5]]);
     for (const m of feitas) expect((m.geometry.attributes.color as THREE.InstancedBufferAttribute).meshPerAttribute).toBeGreaterThan(1e5);
+  });
+
+  it.each([['em pé', 'flora:Folhas_salgueiro', 'copa-t3'], ['deitada', 'flora:Copas_caidas_larga@Folhas_salgueiro', 'copa-deitada-t3']])('DS53: a copa %s vai da base para o topo, com e sem índice, e a malha do lote não se refaz por isso', (_, nome, material) => {
+    const { r, cru } = renderer(), cena = new THREE.Scene(), feitas: THREE.InstancedMesh[] = [], mat = new THREE.MeshBasicMaterial({ name: material });
+    const programas = new Map<string, unknown>();
+    Object.assign(cru, { properties: { get: () => ({ programs: programas }) } });
+    cru.render = (c: THREE.Scene) => { feitas.push(...(c.children as THREE.InstancedMesh[])); };
+    // Três cartões, do topo para a base; os dois triângulos do último repetem dois vértices.
+    const v = [0, 3, 0, 1, 3, 0, 0, 3, 1, 0, 2, 0, 1, 2, 0, 0, 2, 1, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0, 1, 0, 0, 1, 1, 1, 0, 1], n = v.length / 3;
+    const o = planta(nome, mat, 'copa');
+    o.geometry = o.geometry.toNonIndexed();
+    const forma = { position: new THREE.Float32BufferAttribute(v, 3), aUvT3: new THREE.Float32BufferAttribute(new Float32Array(n * 2), 2), aT3: new THREE.Float32BufferAttribute(new Float32Array(n * 4), 4) };
+    // Em pé, a forma é a da copa da sombra; a deitada vai com a dela mesma.
+    if (material === 'copa-t3') registrarSombraSimples(o.geometry.attributes.position, forma as never);
+    else {
+      for (const a of Object.keys(o.geometry.attributes)) o.geometry.deleteAttribute(a);
+      for (const [a, b] of Object.entries(forma)) o.geometry.setAttribute(a, b);
+    }
+    cena.add(agua(), o);
+    const quadro = (): number[] => {
+      recomecarEspelho();
+      espelho.comoGirando = true;
+      desenharEspelho(r, cena, camera(), 720, 1280, new THREE.Color());
+      espelho.comoGirando = false;
+      const { index, attributes: { position: p } } = feitas.at(-1)!.geometry;
+      return Array.from({ length: index!.count }, (_, k) => [p.getX(index!.getX(k)), p.getY(index!.getX(k)), p.getZ(index!.getX(k))]).flat();
+    };
+    // O mesmo sentido em cada triângulo, e os triângulos do último ao primeiro.
+    const avesso = [3, 2, 1, 0].flatMap((t) => v.slice(t * 9, t * 9 + 9));
+    expect(quadro()).toEqual(avesso);
+    quadro();
+    expect(feitas[1], 'sem índice').toBe(feitas[0]);
+    programas.set('p', { getAttributes: () => ({ position: 0, aUvT3: 0, aT3: 0, instanceMatrix: 0 }) });
+    expect(quadro()).toEqual(avesso);
+    expect(feitas[2].geometry.attributes.position.count).toBe(n - 2);
+    quadro();
+    expect(feitas[3], 'com índice').toBe(feitas[2]);
   });
 
   it('o aquecimento compila uma vez cada material que reflete, no alvo do espelho, também no chunk escondido', () => {

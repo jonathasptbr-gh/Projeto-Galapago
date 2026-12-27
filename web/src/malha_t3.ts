@@ -1,8 +1,8 @@
 import type { ContornosT3, MalhaT3 } from './copa_t3_view';
 
 /*
- * O que a copa da sombra (`copa_sombra_simples`) lê de uma malha T3: a célula do atlas de cada
- * cartão, o teste de ramo inteiro e a cópia de um vértice.
+ * O que se lê de uma malha T3 cartão a cartão: a ordem em que são desenhados e, para a copa da
+ * sombra (`copa_sombra_simples`), a célula do atlas, o teste de ramo inteiro e a cópia de um vértice.
  */
 
 /** A grade do atlas (o que importa dos contornos para achar a célula de um uv). */
@@ -47,4 +47,52 @@ export function copiarVertice(
   out.uv.push(m.uv[i * 2], m.uv[i * 2 + 1]);
   out.b.push(m.b[i * 4], m.b[i * 4 + 1], m.b[i * 4 + 2], m.b[i * 4 + 3]);
   if (m.p) pOut.push(m.p[i * 3], m.p[i * 3 + 1], m.p[i * 3 + 2]);
+}
+
+/** O que a ordem dos cartões precisa: a copa em pé, a da sombra e a deitada (sem pêndulo) têm. */
+type MalhaEmCartoes = Omit<MalhaT3, 'tri'>;
+
+/** Os vértices do cartão que começa em `t`: 6 se os dois triângulos têm a diagonal em comum (billboard, painel de cortina), senão 3. */
+function verticesDoCartao(v: readonly number[], t: number): 3 | 6 {
+  for (let k = 0; k < 3; k++) {
+    if (v[(t + 3) * 3 + k] !== v[t * 3 + k] || v[(t + 4) * 3 + k] !== v[(t + 2) * 3 + k]) return 3;
+  }
+  return 6;
+}
+
+/**
+ * A mesma copa com os cartões do mais alto para o mais baixo (DS53). A câmera e o sol olham de cima: o
+ * cartão que cobre grava a profundidade antes, e a placa que rejeita o pixel escondido não trabalha o de
+ * baixo. Vai o cartão inteiro: triângulo por triângulo, os painéis da cortina do salgueiro se separam.
+ * Depois de `simplificarCopaDaSombra`, que escolhe os ramos pela ordem do arquivo.
+ */
+export function doTopoParaABase<M extends MalhaEmCartoes>(m: M): M {
+  const nv = m.c.length, inicio: number[] = [], altura: number[] = [];
+  for (let t = 0; t < nv; ) {
+    const n = verticesDoCartao(m.v, t);
+    let y = 0;
+    for (let i = t; i < t + n; i++) y += m.v[i * 3 + 1];
+    inicio.push(t);
+    altura.push(y / n);
+    t += n;
+  }
+  const ordem = inicio.map((_, k) => k).sort((a, b) => altura[b] - altura[a]);
+  inicio.push(nv);
+  const por = <T>(a: readonly T[], k: number): T[] => {
+    const out = new Array<T>(a.length);
+    let o = 0;
+    for (const c of ordem) for (let i = inicio[c] * k; i < inicio[c + 1] * k; i++) out[o++] = a[i];
+    return out;
+  };
+  return { ...m, v: por(m.v, 3), n: por(m.n, 3), c: por(m.c, 1), uv: por(m.uv, 2), b: por(m.b, 4), ...(m.p ? { p: por(m.p, 3) } : {}) };
+}
+
+/** O índice (`null`: `n` vértices na ordem) com os triângulos do último ao primeiro: a copa da base para o topo, para quem a olha de baixo. */
+export function doAvesso(indice: Uint16Array | Uint32Array | null, n: number): Uint16Array | Uint32Array {
+  const total = indice?.length ?? n, out = n < 65536 ? new Uint16Array(total) : new Uint32Array(total);
+  for (let i = 0; i < total; i++) {
+    const de = total - 3 - i + 2 * (i % 3);
+    out[i] = indice ? indice[de] : de;
+  }
+  return out;
 }

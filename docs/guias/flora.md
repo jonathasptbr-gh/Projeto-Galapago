@@ -125,6 +125,7 @@ Arquivos: `copa_t3_view.ts`, `malha_t3.ts`
 
 - **Uma malha só:** o billboard é marcado em `aT3` (lado e sorteio da queda), então não há chamada de desenho a mais.
 - **Ordem no vértice:** o billboard abre **depois** do `project_vertex`, quando curva, vento e pêndulo já andaram o centro. O patch da copa entra depois de vento, folhagem, oclusão, curva e pêndulo; só medição, `mediump` e pré-passe vêm depois dele.
+- **Ordem dos cartões** (`doTopoParaABase`, ao montar o modelo): do mais alto para o mais baixo, na tela, na sombra e na deitada. A placa que rejeita cedo o pixel escondido poupa o de baixo. Vai o cartão inteiro, não o triângulo. O [espelho](agua.md#reflexo), que olha de baixo, usa o avesso.
 - **Cor:** a do vértice e da estação. O atlas é cinza (brilho e alfa) e multiplica depois da paleta e da neve; por isso o desenho da folha não some no outono. `uTomT3` acerta o tom na cena.
 - **Recorte:** o alfa cresce com o mip, para a folha não afinar de longe.
 - **Queda:** cada cartão some pelo próprio sorteio misturado ao da árvore. O miolo cai primeiro e os galhos aparecem. Quando cai é do [clima](clima.md#folhagem-na-estação-e-no-tempo).
