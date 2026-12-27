@@ -47,12 +47,13 @@ import {
   ColetasPorQuadro,
   type DetalheDoEngasgo,
   type PerdidosDaEstacao,
+  type PapelDaVazao,
   type QuadroCorrida,
   type ResumoMapa,
   todasAsEstacoes,
   type Versao,
 } from './sim/mapa_testes';
-import { resumirEstresse } from './sim/estresse';
+import { media, resumirEstresse } from './sim/estresse';
 import { QUADROS_DA_CPU, type MedidaCpu, type ResultadoCpu } from './medida_cpu';
 import { AquecedorGpu, META_COMUM, META_PIOR, cargaDe, cargaPlena, corDaMeta, escolherRajadas, estaCheio, fracaoRefeita, gpuNaFracao, potencialDe, r2, relogioDe, type AmostraRajada, type RajadaComCarga, type PassesDeSombra, type Potencial } from './sim/potencial';
 import type { Ritmo } from './sim/ritmo_quadros';
@@ -61,7 +62,8 @@ import type { TesteGpuJogo } from './teste_gpu_jogo';
 import type { VigiaGl } from './gl_medido';
 import type { CargaCpu } from './sim/carga_cpu';
 import { TESTES_LIGA_DESLIGA } from './testes_versao';
-import { compararComPossivel, resumirVazao, trechoNoArquivo } from './sim/vazao';
+import { compararComPossivel, resumirVazao, trechoNoArquivo, trechosQueValem } from './sim/vazao';
+import type { PlanoVazao } from './sim/vazao';
 import type { MedidaVazao, MotorVazao } from './vazao_motor';
 
 export const CONFIG_MAPA = cfgJson as unknown as ConfigMapaTestes;
@@ -180,8 +182,8 @@ export interface ContextoMapa {
   porEm(x: number, z: number, yaw: number): void;
   /** Clima, relógio, chão e zoom da cena; `chegando`: a janela já é a dela (enche a poça, chama os vagalumes). */
   momento(cena: CenaEnsaio, chegando: boolean): void;
-  /** A cada quadro parado na cena: mantém o fogo aceso. */
-  manter(cena: CenaEnsaio): void;
+  /** A cada quadro parado na cena: mantém o fogo aceso e, com `segurarHora`, o sol no lugar (`saiuDaHora`). */
+  manter(cena: CenaEnsaio, segurarHora?: boolean): void;
   /** O que a cena tem de fato: clima, hora, água no chão, células queimando, vagalumes. */
   cenaAgora(): Record<string, unknown>;
   /** O que ainda se monta; barato, para o quadro que se mede. */
@@ -234,8 +236,6 @@ export interface MedidaMapa {
   rotulo: string;
   /** A primeira estação de novo, no fim (o calor). */
   repete: boolean;
-  /** No MAPA DE ESTRESSE, em que rodada (de 0) a visita foi. */
-  rodada?: number;
   /** Por que a cena não é a que se queria medir; `null`: é. */
   aviso: string | null;
   pos: [number, number];
@@ -265,7 +265,7 @@ export interface MedidaMapa {
 }
 
 /** O FPS real de um lugar. */
-interface VazaoDoLugar { estacao: string; rotulo: string; rodada?: number; aviso: string | null; custo: CustoCena; medida: MedidaVazao }
+interface VazaoDoLugar { estacao: string; rotulo: string; rodada?: number; papel?: PapelDaVazao; plano: PlanoVazao; aviso: string | null; custo: CustoCena; medida: MedidaVazao }
 
 export type ResultadoMapa = Record<string, unknown> & {
   estado: 'fim' | 'interrompido';
@@ -590,7 +590,6 @@ export class MapaTestes {
       estacao: e.id,
       rotulo: e.rotulo,
       repete: p.repete === true,
-      ...(p.rodada === undefined ? {} : { rodada: p.rodada }),
       aviso: cenaErrada(e, this.custoMax, Math.hypot(pos.x - e.x, pos.z - e.z), semPronto, this.cenaInicio),
       pos: [r1(pos.x), r1(pos.z)],
       custo: this.custoMax,
@@ -721,7 +720,8 @@ export class MapaTestes {
 
   /** O possível já se mediu aqui: solta o jogo da tela e espera o motor acabar. Os quadros dele também passam por aqui. */
   private quadroVazao(agora: number, f: FaseParada, p: Extract<PassoMapa, { tipo: 'vazao' }>): void {
-    this.ctx.manter(p.estacao.cena);
+    // A fria também: o que ela diz se compara com as quentes.
+    this.ctx.manter(p.estacao.cena, !!p.plano.firme || p.papel === 'fria');
     if (this.vazaoIniciada) {
       this.custoMax = maiorCusto(this.custoMax, this.ctx.custo());
       return;
@@ -742,18 +742,18 @@ export class MapaTestes {
   }
 
   /** O FPS real deste lugar, inteiro ou só até onde foi. */
-  private guardarVazao({ estacao: e, rodada }: Extract<PassoMapa, { tipo: 'vazao' }>): void {
+  private guardarVazao({ estacao: e, rodada, papel, plano }: Extract<PassoMapa, { tipo: 'vazao' }>): void {
     const medida = this.ctx.vazao.parar(), pos = this.ctx.posicao();
     this.vazaoIniciada = false;
     if (medida?.trechos.length) {
-      this.vazoes.push({ estacao: e.id, rotulo: e.rotulo, ...(rodada === undefined ? {} : { rodada }), aviso: cenaErrada(e, this.custoMax, Math.hypot(pos.x - e.x, pos.z - e.z), this.semPronto, this.ctx.cenaAgora()), custo: this.custoMax, medida });
+      this.vazoes.push({ estacao: e.id, rotulo: e.rotulo, ...(rodada === undefined ? {} : { rodada }), ...(papel ? { papel } : {}), plano, aviso: cenaErrada(e, this.custoMax, Math.hypot(pos.x - e.x, pos.z - e.z), this.semPronto, this.ctx.cenaAgora()), custo: this.custoMax, medida });
     }
   }
 
-  /** MAPA DE ESTRESSE: o FPS de cada estação com a margem. A visita interrompida não conta, e a rodada dela fica de fora. */
+  /** MAPA DE ESTRESSE: o FPS de cada estação com a margem, das visitas das rodadas. A interrompida não conta, e a rodada dela fica de fora. */
   private resultadoEstresse(): ReturnType<typeof resumirEstresse> {
     return resumirEstresse(this.vazoes.flatMap((v) => {
-      const fps = v.medida.trechos.every((t) => t.inteiro) ? resumirVazao(v.medida.trechos)?.fps : undefined;
+      const fps = !v.papel && v.medida.trechos.every((t) => t.inteiro) ? resumirVazao(trechosQueValem(v.plano, v.medida.trechos).trechos)?.fps : undefined;
       return fps && v.rodada !== undefined ? [{ estacao: v.estacao, rodada: v.rodada, fps }] : [];
     }), this.cfg.versoes[this.versao].estacoes);
   }
@@ -763,11 +763,15 @@ export class MapaTestes {
     if (!this.cfg.versoes[this.versao].vazao) return null;
     const cargas = (k: 'carga_gpu_ms' | 'carga_cpu_ms'): number[] => this.vazoes.flatMap((v) => v.medida.trechos.flatMap((t) => t[k] ?? [])).sort((a, b) => a - b);
     return {
-      lugares: this.vazoes.map(({ medida: { trechos, ...contas }, ...v }) => {
-        const real = resumirVazao(trechos), possivel = (repete: boolean) => medidas.find((m) => m.estacao === v.estacao && m.repete === repete && m.rodada === v.rodada)?.potencial;
+      lugares: this.vazoes.map(({ medida: { trechos, ...contas }, plano, ...v }) => {
+        const valem = trechosQueValem(plano, trechos), real = resumirVazao(valem.trechos), relogios = valem.trechos.flatMap((t) => relogioDe(t.carga_gpu_ms, plena) ?? []);
+        // O possível se mede parado, na rodada fria ou logo antes: o aquecimento e as rodadas quentes não têm o deles.
+        const possivel = (repete: boolean) => (v.papel === 'aquecer' || v.rodada !== undefined ? undefined : medidas.find((m) => m.estacao === v.estacao && m.repete === repete)?.potencial);
         const depois = possivel(true);
         return {
           ...v, real, ...contas,
+          // Na medida que espera firmar: se firmou, e o relógio da GPU nos trechos que valem (partes do pleno).
+          ...(valem.firmou === null ? {} : { firmou: valem.firmou, relogio: relogios.length ? r2(media(relogios)) : null }),
           // Onde o possível se mediu nas duas pontas, cada um fica com a ponta dele.
           comparado: compararComPossivel(depois ? real?.fps_comeco : real?.fps, possivel(false)),
           comparado_fim: compararComPossivel(real?.fps_fim, depois),
@@ -785,8 +789,9 @@ export class MapaTestes {
     if (!p || agora - this.ultimoTexto < 250) return;
     this.ultimoTexto = agora;
     const s = (agora - this.inicio) / 1000, tg = this.ctx.testeGpu;
-    const falta = Math.max(0, duracaoPrevista(this.cfg, this.versao) - s), rodada = p.tipo === 'estacao' || p.tipo === 'vazao' ? p.rodada : undefined;
-    const fazendo = p.tipo === 'vazao' ? 'o jogo sem esperar a tela' : p.tipo === 'gpu' && tg.ativo ? `o que cada parte custa ${tg.teste.progresso.feito}/${tg.teste.progresso.total}`
+    // O que falta nunca é menos que os passos que nem começaram: a medida que espera firmar pode passar do previsto.
+    const falta = Math.max(duracaoPrevista(this.cfg, this.versao) - s, duracaoPrevista(this.cfg, this.versao, this.i + 1)), rodada = p.tipo === 'vazao' ? p.rodada : undefined;
+    const fazendo = p.tipo === 'vazao' ? (p.papel === 'aquecer' ? 'esquentando o celular, até o relógio da GPU parar' : p.papel === 'fria' ? 'o jogo sem esperar a tela, ainda frio' : 'o jogo sem esperar a tela') : p.tipo === 'gpu' && tg.ativo ? `o que cada parte custa ${tg.teste.progresso.feito}/${tg.teste.progresso.total}`
       : p.tipo === 'corrida' && this.correndo ? 'correndo'
         : !this.fase ? 'chegando' : this.amostras || this.esquentou ? 'medindo a GPU' : this.fase.fase === 'medir' ? 'medindo' : 'preparando';
     this.texto.textContent = [

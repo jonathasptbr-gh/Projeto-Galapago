@@ -7,18 +7,22 @@
 import { baixarTexto, copiarTexto } from './copiar_baixar';
 import { leituraDoTesteDaAgua, type GpuDoLugar } from './leitura_teste_agua';
 import { ehEstresse, nomeDoRoteiro, type ResultadoMapa } from './mapa_testes_view';
-import { naoConclui, type CustoMedido, type EngasgosCorrida, type EtapaMedida } from './sim/mapa_testes';
+import { naoConclui, type CustoMedido, type EngasgosCorrida, type EtapaMedida, type PapelDaVazao } from './sim/mapa_testes';
 import { porcento } from './sim/estatistica';
 import type { Cor, NoRelogioPleno, Potencial } from './sim/potencial';
 import type { RealEPossivel, ResumoVazao } from './sim/vazao';
-import type { ResumoEstresse } from './sim/estresse';
+import { media, type ResumoEstresse } from './sim/estresse';
 import { fmt as n } from './teste_gpu';
 
 /** As linhas de cada parte; `cores`: a da meta, na mesma ordem; `destaque`: o número que se procura, em letra grande. */
 export interface SecaoResultado { titulo: string; destaque?: string; linhas: string[]; cores?: Cor[] }
 const TINTA: Record<Cor, string> = { verde: '#6fe09a', amarelo: '#ffd166', vermelho: '#ff7b6b', incerto: '#9fb0b8' };
 
-interface LugarReal { estacao: string; rodada?: number; rotulo: string; aviso: string | null; real: ResumoVazao | null; comparado: RealEPossivel | null; comparado_fim: RealEPossivel | null; provados: number; enviados_na_prova: number }
+interface LugarReal {
+  estacao: string; rodada?: number; rotulo: string;
+  /** No teste que mede quente: a visita fria e o aquecimento; nas outras, se a medida firmou e o relógio da GPU nela (partes do pleno). */
+  papel?: PapelDaVazao; firmou?: boolean; relogio?: number | null; trechos?: { t_s: number }[]; aviso: string | null; real: ResumoVazao | null; comparado: RealEPossivel | null; comparado_fim: RealEPossivel | null; provados: number; enviados_na_prova: number;
+}
 interface FpsReal { lugares: LugarReal[]; aparelho: { carga_gpu_ms: number | null; carga_cpu_ms: number | null } }
 
 /** Abaixo disto (s), menos que um trecho, o FPS real é de poucos quadros. */
@@ -56,18 +60,23 @@ const ESQUENTOU_PCT = 5;
 function linhasDoEstresse(e: ResumoEstresse | null, { lugares, aparelho }: FpsReal, energia: { carregando?: boolean } | null): SecaoResultado[] {
   if (!e) return [{ titulo: 'MAPA DE ESTRESSE', linhas: ['nenhuma rodada chegou ao fim: sem resultado'] }, paraCompararCelulares(aparelho, energia)];
   const sinal = (v: number): string => `${Math.round(v) > 0 ? '+' : Math.round(v) < 0 ? '−' : ''}${n(Math.abs(v), 0)}%`;
+  const aquecer = lugares.find((v) => v.papel === 'aquecer'), valem = lugares.filter((v) => !v.papel && v.rodada !== undefined && e.rodadas.includes(v.rodada));
   const s = e.estacoes.map((l): SecaoResultado => {
-    const visitas = lugares.filter((v) => v.estacao === l.estacao && v.rodada !== undefined && e.rodadas.includes(v.rodada)), gpu = visitas.filter((v) => v.real?.limita === 'GPU').length;
-    const piores = Math.min(...visitas.flatMap((v) => (v.real ? [v.real.fps_5pc] : [])));
+    const visitas = valem.filter((v) => v.estacao === l.estacao), reais = visitas.flatMap((v) => v.real ?? []), piores = Math.min(...reais.map((r) => r.fps_5pc));
+    const passada = lugares.find((v) => v.papel === 'fria' && v.estacao === l.estacao), fria = passada?.real?.fps;
     return {
       titulo: visitas[0]?.rotulo ?? l.estacao,
-      destaque: `${n(l.fps, 0)} FPS sem limite`,
+      destaque: `${n(l.fps, 0)} FPS com o celular quente`,
       linhas: [
         ...(l.faixa ? [`entre ${n(l.faixa[0], 0)} e ${n(l.faixa[1], 0)}, com 95% de confiança`] : []),
         `em cada rodada: ${l.rodadas.map((f) => n(f, 0)).join(' · ')}`,
         ...(Number.isFinite(piores) ? [`nos 5% piores quadros: ${n(piores, 0)} FPS`] : []),
-        `quem limita: ${gpu === visitas.length ? 'GPU' : gpu === 0 ? 'CPU' : `GPU em ${gpu} de ${visitas.length} rodadas, CPU nas outras`}`,
+        ...(fria ? [`frio, antes de esquentar: ${n(fria, 0)} FPS${fria > l.fps ? `\n   o calor tira ${n(100 * (1 - l.fps / fria), 0)}%` : ''}`] : []),
+        // Quem limita não é um nome: a thread do jogo trabalha a maior parte do quadro e espera a GPU no resto.
+        ...(reais.length ? [`a CPU trabalha ${n(media(reais.map((r) => r.cpu_ms)), 1)} ms por quadro\n   e espera a GPU em ${n(media(reais.map((r) => r.espera_gpu_pct)), 0)}% do tempo`] : []),
+        ...(passada?.aviso ? [`⚠ cena errada na passada fria: ${passada.aviso}`] : []),
         ...visitas.flatMap((v) => [
+          ...(v.firmou === false ? [`⚠ na rodada ${v.rodada! + 1} o FPS não firmou`] : []),
           ...(v.aviso ? [`⚠ cena errada na rodada ${v.rodada! + 1}: ${v.aviso}`] : []),
           ...(v.provados === v.enviados_na_prova ? [] : [`⚠ na rodada ${v.rodada! + 1} a GPU contou ${v.provados} de ${v.enviados_na_prova} quadros`]),
         ]),
@@ -75,6 +84,7 @@ function linhasDoEstresse(e: ResumoEstresse | null, { lugares, aparelho }: FpsRe
     };
   });
   const ultima = e.rodada_pct[e.rodada_pct.length - 1] ?? 0, feitas = new Set(lugares.flatMap((v) => (v.rodada === undefined ? [] : [v.rodada]))).size;
+  const relogios = valem.flatMap((v) => v.relogio ?? []), pct = (v: number): string => n(100 * v, 0);
   s.push({
     titulo: 'QUANTO CONFIAR',
     linhas: [
@@ -83,6 +93,8 @@ function linhasDoEstresse(e: ResumoEstresse | null, { lugares, aparelho }: FpsRe
       `cada rodada em relação à primeira: ${e.rodada_pct.map(sinal).join(' · ')}`,
       ...(ultima <= -ESQUENTOU_PCT ? [`⚠ o celular esquentou: a última rodada ficou ${n(-ultima, 0)}% mais lenta`] : []),
       ...(feitas > e.rodadas.length ? [`⚠ só ${e.rodadas.length} de ${feitas} rodadas chegaram ao fim e entraram na conta`] : []),
+      ...(aquecer ? [`antes de medir, esquentou por ${n(aquecer.trechos?.at(-1)?.t_s ?? 0, 0)} s${aquecer.firmou === false ? '\n   ⚠ o relógio da GPU não parou: o celular ainda esquentava' : ''}`] : []),
+      ...(relogios.length ? [`relógio da GPU nas medidas: de ${pct(Math.min(...relogios))}% a ${pct(Math.max(...relogios))}% do pleno`] : []),
     ],
   });
   s.push(paraCompararCelulares(aparelho, energia));

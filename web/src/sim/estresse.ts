@@ -7,7 +7,7 @@
  */
 
 const r1 = (v: number): number => Math.round(v * 10) / 10;
-const media = (v: readonly number[]): number => v.reduce((s, x) => s + x, 0) / v.length;
+export const media = (v: readonly number[]): number => v.reduce((s, x) => s + x, 0) / v.length;
 
 /** O t de Student de 95% (dois lados) por graus de liberdade, de 1 a 30; acima disso, 1,96. */
 const T95 = [12.706, 4.303, 3.182, 2.776, 2.571, 2.447, 2.365, 2.306, 2.262, 2.228, 2.201, 2.179, 2.16, 2.145, 2.131,

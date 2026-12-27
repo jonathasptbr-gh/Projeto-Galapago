@@ -193,6 +193,7 @@ import { CONFIG_MAPA, MapaTestes, irAoEnsaio, modoEnsaio, opcaoDoEnsaio, primeir
 import { mostrarResultadoDoMapa } from './resultado_mapa_testes';
 import { CargaCpu } from './sim/carga_cpu';
 import { MotorVazao } from './vazao_motor';
+import { saiuDaHora } from './sim/mapa_testes';
 import type { MomentoCena, Versao } from './sim/mapa_testes';
 import { MedidorStreaming } from './metrica_streaming';
 import {
@@ -1241,8 +1242,10 @@ function iniciarEnsaio(): void {
       rig.setHeight(c.zoom ?? ALTURA_ENSAIO);
       if (chegando && c.vagalumes && corpo) cenarioVivo?.chamar(localDe(corpo.pos).x, localDe(corpo.pos).y, mundoCena, true);
     },
-    manter: (c) => {
+    manter: (c, segurarHora) => {
       if (c.fogo && fogo && corpo && fogo.queimando() < FOGO_DO_ENSAIO) atearEmVolta(paraCena(corpo.pos));
+      const op = opcoesClima.find((o) => o.id === c.clima), data = op && dataDaCena(c, op);
+      if (segurarHora && data && tempo && saiuDaHora(tempo.estado().hora, data.hora)) tempo.pularPara(data);
     },
     montagem,
     cenaAgora: () => {
@@ -1311,13 +1314,16 @@ const HORAS_DO_CHAO = 24;
 const POCA_DA_CENA = 0.02;
 /** Há água de poça, de verdade, a até 3 m? */
 const pocaPerto = (l: { x: number; z: number }): boolean => [-3, -2, -1, 0, 1, 2, 3].some((dx) => [-3, -2, -1, 0, 1, 2, 3].some((dz) => profundidadeAguaEm(l.x + dx, l.z + dz) > POCA_DA_CENA));
+/** A data e a hora da cena do ensaio: as dela, ou as do clima que ela força. */
+const dataDaCena = (c: MomentoCena, op: (typeof opcoesClima)[number]): { estacao: number; diaDaEstacao: number; hora: number } =>
+  ({ estacao: c.mes ?? op.estacao, diaDaEstacao: c.dia ?? 14, hora: c.hora ?? op.hora });
 /** Clima, relógio (a 1×) e chão de uma cena do ensaio; `chegando`: a janela já é a dela (enche a poça). */
 function porMomento(c: MomentoCena, chegando: boolean): void {
   const op = opcoesClima.find((o) => o.id === c.clima);
   if (!op || !clima || !tempo || !superficie || !agua || !corpo) return;
   clima.forcar(op.estado, op.frioC);
   tempo.definirVelocidade(1);
-  tempo.pularPara({ estacao: c.mes ?? op.estacao, diaDaEstacao: c.dia ?? 14, hora: c.hora ?? op.hora });
+  tempo.pularPara(dataDaCena(c, op));
   const e = tempo.estado(), copa = superficieDepoisDe(superficie, clima.atualizar(e), e.estacao, HORAS_DO_CHAO, folhagemJson);
   if (world) world.folhagem.uNeveCopa.value = copa;
   agua.cheia = agua.encharque = c.cheia ? 1 : 0;

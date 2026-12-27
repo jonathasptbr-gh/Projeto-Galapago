@@ -94,16 +94,40 @@ export class ContaVazao {
   }
 }
 
-/** Quanto se mede: `total_ms` em trechos, depois de `acalmar_ms`; os mínimos de quadros valem no aparelho lento. */
-export interface PlanoVazao { acalmar_ms: number; trecho_ms: number; trecho_quadros: number; total_ms: number }
+/**
+ * A medida só acaba firme: com os últimos `trechos` a `fps` um do outro no FPS (`null`: não importa) e a `carga` na carga fixa
+ * da GPU (frações), ou no teto `max_ms`. O relógio da GPU anda em degraus com o calor, e o número só repete com ele parado.
+ */
+export interface CaudaFirme { trechos: number; fps: number | null; carga: number; max_ms: number }
+/** Quanto se mede: `total_ms` em trechos (com `firme`, o mínimo), depois de `acalmar_ms`; os mínimos de quadros valem no aparelho lento. */
+export interface PlanoVazao { acalmar_ms: number; trecho_ms: number; trecho_quadros: number; total_ms: number; firme?: CaudaFirme }
 /** Menos trechos que isto não têm começo e fim. */
 const TRECHOS_MIN = 2;
 export const trechoCheio = (p: PlanoVazao, acalmando: boolean, ms: number, quadros: number): boolean =>
   ms >= (acalmando ? p.acalmar_ms : p.trecho_ms) && quadros >= (acalmando ? 1 : p.trecho_quadros);
 export function vazaoCompleta(p: PlanoVazao, trechos: readonly TrechoVazao[]): boolean {
-  const v = trechos.filter((t) => !t.acalmando);
-  return v.length >= TRECHOS_MIN && v.reduce((s, t) => s + t.ms, 0) >= p.total_ms;
+  const v = trechos.filter((t) => !t.acalmando), ms = v.reduce((s, t) => s + t.ms, 0);
+  if (v.length < TRECHOS_MIN || ms < p.total_ms) return false;
+  return !p.firme || ms >= p.firme.max_ms || caudaFirme(p.firme, trechos) !== null;
 }
+
+const juntos = (v: readonly number[], folga: number): boolean => Math.max(...v) <= Math.min(...v) * (1 + folga);
+/** Os últimos trechos inteiros, se estão firmes; `null`, ainda não. Sem a carga fixa da GPU em algum deles, vale só o FPS; sem ela nem ele, nada firma. */
+export function caudaFirme(f: CaudaFirme, trechos: readonly TrechoVazao[]): TrechoVazao[] | null {
+  const c = trechos.filter((t) => !t.acalmando && t.inteiro && t.quadros > 0 && t.ms > 0).slice(-f.trechos), cargas = c.flatMap((t) => t.carga_gpu_ms ?? []);
+  if (c.length < f.trechos || (cargas.length < c.length ? f.fps === null : !juntos(cargas, f.carga))) return null;
+  return f.fps === null || juntos(c.map((t) => t.quadros / t.ms), f.fps) ? c : null;
+}
+
+/** Os trechos que valem no resultado: todos, ou, na medida que espera firmar, só a cauda (`firmou: false`: parou no teto, e valem os últimos). */
+export function trechosQueValem(p: PlanoVazao, trechos: readonly TrechoVazao[]): { trechos: readonly TrechoVazao[]; firmou: boolean | null } {
+  if (!p.firme) return { trechos, firmou: null };
+  const cauda = caudaFirme(p.firme, trechos);
+  return { trechos: cauda ?? trechos.filter((t) => !t.acalmando).slice(-p.firme.trechos), firmou: cauda !== null };
+}
+
+/** Quanto a medida costuma levar (ms): a que espera firmar passa um quarto do caminho entre o mínimo e o teto. */
+export const duracaoDoPlano = (p: PlanoVazao): number => p.acalmar_ms + (p.firme ? Math.min(p.firme.max_ms, p.total_ms + (p.firme.max_ms - p.total_ms) / 4) : p.total_ms);
 
 const fpsDos = (v: readonly TrechoVazao[]): number => (1000 * v.reduce((s, t) => s + t.quadros, 0)) / Math.max(1e-3, v.reduce((s, t) => s + t.ms, 0));
 const pc = (v: readonly number[], p: number): number => percentilOrdenado([...v].sort((a, b) => a - b), p);

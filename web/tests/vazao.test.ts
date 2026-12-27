@@ -7,7 +7,7 @@ import { CargaCpu, contaFixa } from '../src/sim/carga_cpu';
 import { duracaoPrevista, montarRoteiro, validarConfig, type ConfigMapaTestes } from '../src/sim/mapa_testes';
 import { potencialDe } from '../src/sim/potencial';
 import { RITMOS } from '../src/sim/ritmo_quadros';
-import { ContaVazao, NA_FILA, compararComPossivel, resumirVazao, trechoNoArquivo, type PlanoVazao, type TrechoVazao } from '../src/sim/vazao';
+import { ContaVazao, NA_FILA, caudaFirme, compararComPossivel, duracaoDoPlano, resumirVazao, trechoNoArquivo, trechosQueValem, vazaoCompleta, type PlanoVazao, type TrechoVazao } from '../src/sim/vazao';
 import { MotorVazao, type MedidaVazao } from '../src/vazao_motor';
 
 const cfg = cfgJson as unknown as ConfigMapaTestes;
@@ -144,6 +144,38 @@ describe('DS34: o resultado', () => {
     expect(trechoNoArquivo(trecho(100, 1000, { carga_gpu_ms: null }), 3)).toMatchObject({ relogio: null });
   });
 
+  it('a medida que espera firmar só acaba com os últimos trechos iguais no FPS e na carga da GPU, ou no teto', () => {
+    const plano: PlanoVazao = { acalmar_ms: 2000, trecho_ms: 3000, trecho_quadros: 30, total_ms: 6000, firme: { trechos: 2, fps: 0.03, carga: 0.05, max_ms: 15000 } };
+    const t = (fps: number, carga: number | null, x: Partial<TrechoVazao> = {}): TrechoVazao => trecho(fps * 3, 3000, { carga_gpu_ms: carga, ...x });
+    const calmo = t(50, 9, { acalmando: true });
+    // O relógio da GPU desceu um degrau no meio: o FPS cai, e a carga fixa sobe.
+    const descendo = [calmo, t(120, 14), t(100, 21)], firme = [...descendo, t(79, 21.4), t(78, 21.3)];
+    expect([vazaoCompleta(plano, [calmo, t(120, 14)]), vazaoCompleta(plano, descendo), vazaoCompleta(plano, firme.slice(0, 4)), vazaoCompleta(plano, firme)]).toEqual([false, false, false, true]);
+    expect(trechosQueValem(plano, firme)).toEqual({ trechos: firme.slice(-2), firmou: true });
+    expect(resumirVazao(trechosQueValem(plano, firme).trechos)!.fps).toBe(78.5);
+    // O FPS igual com a carga diferente não firma, nem a carga igual com o FPS diferente; sem a carga fixa, vale só o FPS.
+    expect(caudaFirme(plano.firme!, [t(80, 15), t(80, 21)])).toBeNull();
+    expect(caudaFirme(plano.firme!, [t(90, 21), t(80, 21)])).toBeNull();
+    expect(caudaFirme(plano.firme!, [t(80, null), t(80, null)])).toHaveLength(2);
+    expect(caudaFirme({ ...plano.firme!, fps: null }, [t(90, 21), t(80, 21)])).toHaveLength(2);
+    // Quem só olha a carga (o aquecimento) não firma sem ela: uma leitura que falhou não é relógio parado.
+    expect(caudaFirme({ ...plano.firme!, fps: null }, [t(80, 21), t(80, null)])).toBeNull();
+    expect(caudaFirme(plano.firme!, [t(80, 14), t(80, null)])).toHaveLength(2);
+    // O que se compara é o FPS, não a contagem: um trecho mais curto com o mesmo FPS firma; o trecho vazio não entra.
+    expect(caudaFirme(plano.firme!, [t(80, 21), trecho(160, 2000, { carga_gpu_ms: 21 })])).toHaveLength(2);
+    expect(caudaFirme(plano.firme!, [t(80, 21), t(80, 21), trecho(0, 0, { carga_gpu_ms: 21 })])).toEqual([t(80, 21), t(80, 21)]);
+    // O trecho interrompido não entra na cauda.
+    expect(caudaFirme(plano.firme!, [t(80, 21), t(80, 21, { inteiro: false })])).toBeNull();
+    // No teto, sem firmar: acaba, valem os últimos, e o resultado diz que não firmou.
+    const teto = [calmo, t(120, 10), t(110, 12), t(100, 14), t(90, 16), t(80, 18)];
+    expect([vazaoCompleta(plano, teto.slice(0, 5)), vazaoCompleta(plano, teto)]).toEqual([false, true]);
+    expect(trechosQueValem(plano, teto)).toEqual({ trechos: teto.slice(-2), firmou: false });
+    // Sem `firme`, valem todos, e a medida acaba no total.
+    const { firme: _, ...solto } = plano;
+    expect([vazaoCompleta(solto, descendo), trechosQueValem(solto, descendo)]).toEqual([true, { trechos: descendo, firmou: null }]);
+    expect([duracaoDoPlano(solto), duracaoDoPlano(plano), duracaoDoPlano({ ...plano, total_ms: 20000 })]).toEqual([8000, 2000 + 6000 + 9000 / 4, 17000]);
+  });
+
   it('o pedaço de um teste interrompido não vira queda; sozinho, é o que há', () => {
     const pedaco = trecho(1, 20, { inteiro: false });
     expect(resumirVazao([trecho(500, 5000), pedaco])).toMatchObject({ fps: 100, fps_fim: 100, queda_pct: 0, quadros: 500 });
@@ -208,6 +240,28 @@ describe('DS34: soltar o jogo da tela', () => {
     expect(soltou).toBeLessThan(2100);
     expect(comecar).toHaveBeenCalledTimes(1);
     expect(comecar.mock.calls[0][0]).toEqual({ acalmar_ms: 3000, trecho_ms: 5000, trecho_quadros: 30, total_ms: 60_000 });
+  });
+
+  it('a hora da cena fica presa no roteiro que mede quente, e solta no FPS REAL', () => {
+    const no = (): Record<string, unknown> => ({ style: {}, append: () => {}, appendChild: () => {}, addEventListener: () => {} });
+    vi.stubGlobal('document', { createElement: no, body: no(), addEventListener: () => {}, visibilityState: 'visible' });
+    vi.stubGlobal('navigator', {});
+    const manter = vi.fn(), nada = (): void => {};
+    const ctx = {
+      pronto: () => true, janelaPronta: () => true, programasProntos: () => true, porEm: nada, momento: nada, manter, sombraInteira: nada,
+      custo: () => ({ chamadas: 1, triangulos: 1 }), cpu: { zerar: nada }, testeGpu: {}, vazao: { comecar: nada }, ritmo: () => RITMOS[60],
+    } as unknown as ContextoMapa;
+    // No estresse, o passo 1 é a vazão fria da primeira estação; o 14, o aquecimento; o 15, a primeira visita quente.
+    const presas = ([['real', 1], ['estresse', 1], ['estresse', 14], ['estresse', 15]] as const).map(([versao, i]) => {
+      const mapa = new MapaTestes(ctx, versao, cfg), passos = montarRoteiro(cfg, versao);
+      manter.mockClear();
+      (mapa as unknown as { entrar(i: number, t: number): void }).entrar(i, 0);
+      for (let t = 0; t < 200; t += 16) mapa.quadro(t, 16);
+      expect(manter.mock.calls.length).toBeGreaterThan(0);
+      for (const [cena] of manter.mock.calls) expect(cena).toBe((passos[i] as { estacao: { cena: unknown } }).estacao.cena);
+      return [...new Set(manter.mock.calls.map((c) => c[1] as boolean))];
+    });
+    expect(presas).toEqual([[false], [true], [true], [true]]);
   });
 });
 

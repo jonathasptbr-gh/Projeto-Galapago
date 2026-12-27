@@ -11,7 +11,8 @@
 import { percentilOrdenado } from './estatistica';
 import { estaCheio, noRelogioPleno, relogioDe, type NoRelogioPleno, type Potencial } from './potencial';
 import { RITMOS, type Ritmo } from './ritmo_quadros';
-import type { PlanoVazao } from './vazao';
+import { duracaoDoPlano } from './vazao';
+import type { CaudaFirme, PlanoVazao } from './vazao';
 
 /** Um momento do mundo: o clima, o relógio, o zoom e a água no chão. */
 export interface MomentoCena {
@@ -82,8 +83,17 @@ export interface GpuEnsaio { estacao: string; etapas: string[]; teto_s?: number;
 /**
  * FPS REAL SEM LIMITE: quanto roda em cada lugar (`medir_s`); `depois`: o possível se mede de novo no fim, já quente.
  * `rodadas`: o roteiro inteiro se repete tantas vezes, cada uma numa ordem (`ordemDaRodada`): é o MAPA DE ESTRESSE.
+ * `quente`: as rodadas se medem com o aparelho já quente (`QuenteEnsaio`).
  */
-export interface VazaoEnsaio { acalmar_s: number; trecho_s: number; trecho_quadros: number; rodadas?: number; estacoes: { estacao: string; medir_s: number; depois?: boolean }[] }
+export interface VazaoEnsaio { acalmar_s: number; trecho_s: number; trecho_quadros: number; rodadas?: number; quente?: QuenteEnsaio; estacoes: { estacao: string; medir_s: number; depois?: boolean }[] }
+
+/** Quando a medida firma, como no `CaudaFirme` do plano, em segundos e %; sem `fps_pct`, o FPS não importa. */
+export interface FirmeEnsaio { trechos: number; fps_pct?: number; carga_pct: number; max_s: number }
+/**
+ * Medir quente: uma rodada fria primeiro (parada e `fria_s` sem limite, sem margem), depois `aquecer` (o jogo sem limite numa estação,
+ * no mínimo `min_s`, até a carga fixa da GPU parar), e então as rodadas, só sem limite, cada visita até `firme`.
+ */
+export interface QuenteEnsaio { fria_s: number; aquecer: FirmeEnsaio & { estacao: string; trecho_s: number; min_s: number }; firme: FirmeEnsaio }
 
 /** Uma estação do MAPA DE ESTRESSE: um lugar que já é estação (`lugar`), com outra cena, a pior daquele tipo de peso. */
 export interface EstacaoDeEstresse extends Pick<EstacaoEnsaio, 'id' | 'rotulo' | 'cena' | 'por_que' | 'esperado'> { lugar: string }
@@ -121,10 +131,18 @@ export interface ConfigMapaTestes {
 
 /** Um passo do roteiro. */
 export type PassoMapa =
-  | { tipo: 'estacao'; estacao: EstacaoEnsaio; tempos: TemposEnsaio; repete?: boolean; rodada?: number }
+  | { tipo: 'estacao'; estacao: EstacaoEnsaio; tempos: TemposEnsaio; repete?: boolean }
   | { tipo: 'corrida'; corrida: CorridaEnsaio; tempos: TemposEnsaio }
   | { tipo: 'gpu'; estacao: EstacaoEnsaio; tempos: TemposEnsaio; etapas: string[]; teto_s: number; blocos?: number | undefined; pronto_s?: number | undefined }
-  | { tipo: 'vazao'; estacao: EstacaoEnsaio; tempos: TemposEnsaio; plano: PlanoVazao; rodada?: number };
+  | { tipo: 'vazao'; estacao: EstacaoEnsaio; tempos: TemposEnsaio; plano: PlanoVazao; rodada?: number; papel?: PapelDaVazao };
+/**
+ * Na medida que espera firmar, o sol não sai do lugar da cena: o relógio do jogo anda 1 h em 16 s, e uma visita de 20 s
+ * acabaria com outra sombra. Passando disto (h) da hora da cena, a hora volta a ela.
+ */
+export const HORA_SEGURA = 0.125;
+export const saiuDaHora = (agora: number, daCena: number): boolean => (((agora - daCena) % 24) + 24) % 24 >= HORA_SEGURA;
+/** No roteiro que mede quente: a visita da rodada fria e o aquecimento; sem papel, a visita vale no resultado. */
+export type PapelDaVazao = 'fria' | 'aquecer';
 
 /** Todas as estações: as dos piores lugares e as do MAPA DE ESTRESSE, cada uma no lugar da estação que ela cita. */
 export function todasAsEstacoes(cfg: ConfigMapaTestes): EstacaoEnsaio[] {
@@ -168,6 +186,10 @@ export function validarConfig(cfg: ConfigMapaTestes): string[] {
     // Nas rodadas não há "de novo": a rodada seguinte já é a mesma estação mais quente.
     const rodadas = v.vazao?.rodadas;
     if (rodadas !== undefined && (!Number.isInteger(rodadas) || rodadas < 2 || rodadas % 2 || v.vazao!.estacoes.some((e) => e.depois))) erros.push(`${nome}: rodadas`);
+    const q = v.vazao?.quente, firme = (f: FirmeEnsaio, min_s: number): boolean => Number.isInteger(f.trechos) && f.trechos >= 2 && f.carga_pct > 0 && (f.fps_pct ?? 1) > 0 && f.max_s >= min_s;
+    // As rodadas só se medem quentes: frias, o calor de uma rodada para a outra tira mais que a diferença que se procura.
+    if (!q !== (rodadas === undefined) || q && !(q.fria_s >= 0 && ids.has(q.aquecer.estacao) && q.aquecer.trecho_s >= 0 && q.aquecer.min_s >= 0 && firme(q.aquecer, q.aquecer.min_s)
+      && firme(q.firme, Math.max(...v.vazao!.estacoes.map((e) => e.medir_s))))) erros.push(`${nome}: quente`);
     // ABBA inteiro: com a sobra, a referência e a etapa ficariam em lados diferentes da deriva.
     for (const g of v.gpu) if (g.blocos !== undefined && (g.blocos < 4 || g.blocos % 4)) erros.push(`${nome}: blocos de ${g.estacao}`);
   }
@@ -187,13 +209,23 @@ export function montarRoteiro(cfg: ConfigMapaTestes, versao: Versao): PassoMapa[
   if (v.vazao) {
     const { acalmar_s, trecho_s, trecho_quadros, estacoes, rodadas } = v.vazao;
     // O possível, o real e, onde o calor conta, o possível de novo: tudo no mesmo lugar.
-    const visita = (e: (typeof estacoes)[number], i: number, rodada?: number): PassoMapa[] => [
-      { tipo: 'estacao', estacao: estacao(e.estacao), tempos: primeira(i), ...(rodada === undefined ? {} : { rodada }) },
-      { tipo: 'vazao', estacao: estacao(e.estacao), tempos, plano: { acalmar_ms: acalmar_s * 1000, trecho_ms: trecho_s * 1000, trecho_quadros, total_ms: e.medir_s * 1000 }, ...(rodada === undefined ? {} : { rodada }) },
+    const visita = (e: (typeof estacoes)[number], i: number): PassoMapa[] => [
+      { tipo: 'estacao', estacao: estacao(e.estacao), tempos: primeira(i) },
+      { tipo: 'vazao', estacao: estacao(e.estacao), tempos, plano: { acalmar_ms: acalmar_s * 1000, trecho_ms: trecho_s * 1000, trecho_quadros, total_ms: e.medir_s * 1000 } },
       ...(e.depois ? [{ tipo: 'estacao', estacao: estacao(e.estacao), tempos, repete: true } as const] : []),
     ];
-    if (!rodadas) return estacoes.flatMap((e, i) => visita(e, i));
-    return Array.from({ length: rodadas }, (_, r) => ordemDaRodada(estacoes.length, r).flatMap((k, i) => visita(estacoes[k], r + i, r))).flat();
+    const { quente } = v.vazao;
+    if (!rodadas || !quente) return estacoes.flatMap(visita);
+    const cauda = (f: FirmeEnsaio): CaudaFirme => ({ trechos: f.trechos, fps: f.fps_pct === undefined ? null : f.fps_pct / 100, carga: f.carga_pct / 100, max_ms: f.max_s * 1000 });
+    const { aquecer } = quente, plano = { acalmar_ms: acalmar_s * 1000, trecho_ms: trecho_s * 1000, trecho_quadros };
+    return [
+      // Fria: o possível e o real de cada uma, uma vez, antes de esquentar.
+      ...estacoes.flatMap((e, i) => visita({ estacao: e.estacao, medir_s: quente.fria_s }, i).map((p): PassoMapa => (p.tipo === 'vazao' ? { ...p, papel: 'fria' } : p))),
+      { tipo: 'vazao', estacao: estacao(aquecer.estacao), tempos, papel: 'aquecer', plano: { ...plano, trecho_ms: aquecer.trecho_s * 1000, total_ms: aquecer.min_s * 1000, firme: cauda(aquecer) } },
+      // Quente: só o jogo sem limite, para o aparelho não esfriar entre uma visita e a outra.
+      ...Array.from({ length: rodadas }, (_, rodada) => ordemDaRodada(estacoes.length, rodada).map((k): PassoMapa => (
+        { tipo: 'vazao', estacao: estacao(estacoes[k].estacao), tempos, rodada, plano: { ...plano, total_ms: estacoes[k].medir_s * 1000, firme: cauda(quente.firme) } }))).flat(),
+    ];
   }
   const corrida = { ...cfg.corrida, max_quadros: Math.min(cfg.corrida.max_quadros, v.max_quadros_corrida ?? Infinity) };
   return [
@@ -204,13 +236,14 @@ export function montarRoteiro(cfg: ConfigMapaTestes, versao: Versao): PassoMapa[
   ];
 }
 
-/** Quanto o roteiro leva no aparelho (s): o que se mede, o teto das etapas e `CHEGADA_S` por teleporte. */
-export function duracaoPrevista(cfg: ConfigMapaTestes, versao: Versao): number {
+/** Quanto o roteiro leva no aparelho (s): o que se mede, o teto das etapas e `CHEGADA_S` por teleporte. `desde`: só do passo de índice tal em diante. */
+export function duracaoPrevista(cfg: ConfigMapaTestes, versao: Versao, desde = 0): number {
   const passos = montarRoteiro(cfg, versao);
   // No FPS REAL os passos do mesmo lugar são seguidos: só o primeiro espera a janela.
-  const chega = (i: number): boolean => !cfg.versoes[versao].vazao || passos[i].tipo === 'estacao' && passos[i + 1]?.tipo === 'vazao';
-  return passos.reduce((s, p, i) => s + (chega(i) ? CHEGADA_S : 0) + p.tempos.aquecer_s + (p.tipo === 'vazao' ? (p.plano.acalmar_ms + p.plano.total_ms) / 1000 : (p.tipo === 'corrida' ? 0 : Math.min(AQUECER_GPU_S, p.tempos.aquecer_gpu_s))
-    + (p.tipo === 'estacao' ? p.tempos.medir_s + AMOSTRA_GPU_S + (cfg.versoes[versao].vazao ? 0 : MEDIDA_CPU_S) : p.tipo === 'corrida' ? p.corrida.max_s : p.teto_s)), 0);
+  const onde = (p: PassoMapa | undefined): string | undefined => (p && p.tipo !== 'corrida' ? p.estacao.id : undefined);
+  const chega = (i: number): boolean => !cfg.versoes[versao].vazao || onde(passos[i - 1]) !== onde(passos[i]);
+  return passos.reduce((s, p, i) => (i < desde ? s : s + (chega(i) ? CHEGADA_S : 0) + p.tempos.aquecer_s + (p.tipo === 'vazao' ? duracaoDoPlano(p.plano) / 1000 : (p.tipo === 'corrida' ? 0 : Math.min(AQUECER_GPU_S, p.tempos.aquecer_gpu_s))
+    + (p.tipo === 'estacao' ? p.tempos.medir_s + AMOSTRA_GPU_S + (cfg.versoes[versao].vazao ? 0 : MEDIDA_CPU_S) : p.tipo === 'corrida' ? p.corrida.max_s : p.teto_s))), 0);
 }
 /** A amostra da GPU no fim de cada estação: tantas rajadas (9 desenhos cada, os 7 da carga fixa e os que seguram o relógio) e o que levam (s, estimado). */
 export const RAJADAS_GPU = 16;

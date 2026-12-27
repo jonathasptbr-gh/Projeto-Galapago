@@ -17,7 +17,7 @@ O operador pediu dois testes (27/12): o longo, que imita a jogatina, e o de estr
 
 ## O que já vale
 
-- **FPS sem limite** como número principal: o jogo solto da tela. Ele não leva a GPU ao relógio cheio, ao contrário do que a pesquisa prometia ([a primeira rodada](#a-primeira-rodada-no-s24)).
+- **FPS sem limite, com o aparelho quente** (operador, 27/12): uma rodada fria, o aquecimento até a carga fixa da GPU parar, e cada visita medida até firmar. Solto da tela, o jogo não leva a GPU ao relógio cheio, ao contrário do que a pesquisa prometia ([a primeira rodada](#a-primeira-rodada-no-s24)).
 - **Pior caso por tipo de peso**, num mapa só, com a cena conferida a cada visita.
 - **Rodadas em ordens diferentes** e a margem tirada do que sobra depois de separar a estação da rodada: o calor de cada rodada sai da conta e aparece à parte.
 
@@ -48,7 +48,7 @@ MAPA DE ESTRESSE de 27/12 (*aparelho*, fora do carregador, bateria de 100 a 96%)
 
 Cada etapa se publica sozinha. A ordem é a sugerida.
 
-0. **Margem de 3% no próprio teste.** A saída que os dados apontam: esquentar primeiro, até a carga fixa da GPU parar no degrau de baixo, e medir ali; visita em que o degrau trocou se refaz. *Decisão do operador:* medir quente ou frio, e quanto o teste pode durar.
+0. **Conferir a medida quente no S24.** O operador quer enxergar 10% entre o antes e o depois: a margem de cada estação tem de ficar perto de ±5%. Se ficar bem abaixo, o teste cai de 4 para 2 rodadas (de ~15 para ~10 min); se o aquecimento não firmar, os tempos dele mudam no JSON.
 1. **Antes e depois, com veredito.** Hoje a margem vale dentro de uma rodada do teste; entre duas sessões, não se sabe.
    - Rodar duas vezes sem mudar nada (teste A/A), para achar o ruído entre sessões.
    - As cargas fixas da GPU e da CPU como porteiro: rodada com o aparelho em outro estado não se compara.
