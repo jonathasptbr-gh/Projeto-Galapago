@@ -18,7 +18,7 @@ import { criarMaterialFruto } from '../src/frutos_view';
 import { Particulas } from '../src/particulas_view';
 import { criarPerigoView } from '../src/perigo_view';
 import { Pipeline, saturacaoDoQuadro } from '../src/render';
-import { NOITES_DE_LUA, Tempo } from '../src/sim/tempo';
+import { HORAS_ANTES_DO_OCASO, NOITES_DE_LUA, Tempo } from '../src/sim/tempo';
 import type { World } from '../src/world';
 import particulasJson from '../../dados/particulas.json';
 import { Glsl, trecho } from './apoio/glsl';
@@ -138,6 +138,22 @@ describe('os botões das três luas', () => {
       if (lua === 'meia') expect(Math.abs(e.iluminacaoLua - 0.5), onde).toBeLessThan(0.06);
     }
     expect(em(14, 23).noiteAgora).toBe(1);
+  });
+});
+
+describe('o botão PÔR DO SOL', () => {
+  it('em qualquer estação: a 1×, meio minuto de sol baixo, até quase se pôr', () => {
+    const { tempo } = noite();
+    for (let estacao = 0; estacao < 4; estacao++) {
+      tempo.pularPara({ estacao, diaDaEstacao: 14, hora: 12 });
+      tempo.pularPara({ estacao, diaDaEstacao: 14, hora: tempo.estado().porDoSol - HORAS_ANTES_DO_OCASO });
+      const sol = tempo.estado().elevacaoSol;
+      expect(sol, `estação ${estacao}`).toBeGreaterThan(15);
+      expect(sol, `estação ${estacao}`).toBeLessThan(30);
+      tempo.avancar(30);
+      expect(tempo.estado().elevacaoSol, `estação ${estacao}`).toBeGreaterThan(0);
+      expect(tempo.estado().elevacaoSol, `estação ${estacao}`).toBeLessThan(5);
+    }
   });
 });
 

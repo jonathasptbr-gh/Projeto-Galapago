@@ -406,7 +406,7 @@ for (const [semente, estacao, hora] of [[42, 2, 10], [7, 0, 8.5], [1234, 1, 15.5
  * meio. Com o mesmo mapa nos dois lugares o peso não muda nada; deslocado, muda.
  */
 for (const qualidade of ['média', 'ALTA']) {
-  test(`mistura da sombra na ${qualidade}: cada leitura acha o mapa que pesa`, async ({ page }) => {
+  test(`mistura da sombra na ${qualidade}: grama, material e feixes acham o mapa que pesa`, async ({ page }) => {
     await relogio(false);
     await page.evaluate(() => {
       const g = window.__GALAPAGO__;

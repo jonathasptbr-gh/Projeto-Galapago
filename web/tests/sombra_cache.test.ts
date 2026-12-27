@@ -1820,8 +1820,10 @@ describe('a mistura de dois mapas (`sombra_mistura`)', () => {
       const antes = f.passes.length;
       m.posicionar(foco, dir.applyAxisAngle(new THREE.Vector3(0, 1, 0), giro));
       m.cena.updateMatrixWorld(true);
-      const secos = estadoCacheSombra.secos;
+      const secos = estadoCacheSombra.secos, luz = m.sol.matrixWorld.clone(), alvo = m.sol.target.matrixWorld.clone();
       f.r.shadowMap.render([m.sol], m.cena, m.camera);
+      // O mapa pode nascer com a luz de antes; quem lê o sol depois do passe acha a de agora.
+      expect([m.sol.matrixWorld.equals(luz), m.sol.target.matrixWorld.equals(alvo)]).toEqual([true, true]);
       const e = estadoCacheSombra;
       return { ultimo: e.ultimo, motivo: e.ultimo === 'redesenho' ? e.ultimoMotivo : '', seco: e.secos > secos, peso: M.uPesoAntes.value[0], mapa: m.sol.shadow.map!, passes: f.passes.slice(antes) };
     };
@@ -2080,7 +2082,7 @@ describe('a mistura de dois mapas (`sombra_mistura`)', () => {
       Object.assign(m.camera, { left: -60, right: 60, top: 60, bottom: -60, far: 400 });
       m.camera.updateProjectionMatrix();
       m.chao.scale.set(9, 1, 9);
-      m.sol.shadow.camera.far = 400;
+      m.sol.shadow.camera.far = 800; // o fundo da vista cabe: quem pede é a borda, não a profundidade
       m.sol.shadow.camera.updateProjectionMatrix();
       definirChaoDaSombra(() => ({ caixas: [-270, -270, 270, 270, 0, 0] }));
       for (let i = 0; i < 40; i++) quadro(giro);
@@ -2095,6 +2097,45 @@ describe('a mistura de dois mapas (`sombra_mistura`)', () => {
       expect(novos.length, caso).toBeLessThanOrEqual(10);
       expect(novos.filter((q) => q.seco), caso).toEqual([]);
     }
+  });
+
+  it('o foco que anda menos que o contorno pede também traz um mapa: a borda não fica para trás', () => {
+    const { m, foco, quadro } = montar();
+    Object.assign(m.camera, { left: -60, right: 60, top: 60, bottom: -60, far: 400 });
+    m.camera.updateProjectionMatrix();
+    m.chao.scale.set(9, 1, 9);
+    m.sol.shadow.camera.far = 800;
+    m.sol.shadow.camera.updateProjectionMatrix();
+    definirChaoDaSombra(() => ({ caixas: [-270, -270, 270, 270, 0, 0] }));
+    const ir = (u: number): void => {
+      m.lobo.position.x = foco.x += u;
+      m.camera.position.x += u;
+      m.camera.updateMatrixWorld();
+    };
+    for (let i = 0; i < 40; i++) quadro();
+    ir(0.8);
+    // Um só, no relógio (até 8 quadros), e misturado.
+    const vindos = Array.from({ length: 20 }, () => ({ ...quadro() }));
+    const mapas = vindos.filter((q) => q.ultimo === 'redesenho');
+    expect(mapas).toMatchObject([{ motivo: 'borda', seco: false, peso: 1 }]);
+    expect(vindos.indexOf(mapas[0])).toBeLessThan(9);
+    // Além da tolerância ele entra na hora, e também com a luz em que a sombra aparecia.
+    for (let i = 0; i < 43; i++) quadro(0.007);
+    const naTela = (): THREE.Vector3 => { const e = sombraGuardada.estado()!; return e.alvo.sub(e.luz).normalize(); };
+    ir(6);
+    expect(quadro(0.007)).toMatchObject({ ultimo: 'redesenho', motivo: 'borda', seco: true });
+    expect(naTela().angleTo(m.sol.target.position.clone().sub(m.sol.position))).toBeGreaterThan(0.007);
+  });
+
+  it('a hora que salta no mesmo quadro em que a vista sai entra na hora, com o sol de agora', () => {
+    const { m, quadro } = montar();
+    for (let i = 0; i < 42; i++) quadro(GIRO);
+    // O lobo que não cabe na reserva derruba o mapa a cada quadro, e a conferência do salto não chega a rodar.
+    m.lobo.scale.setScalar(60);
+    expect(quadro(GIRO).ultimo).toBe('redesenho');
+    expect(quadro(1).ultimo).toBe('redesenho');
+    const alvo = m.sol.shadow.camera.getWorldDirection(new THREE.Vector3());
+    expect(alvo.angleTo(m.sol.target.position.clone().sub(m.sol.position))).toBeLessThan(1e-3);
   });
 
   it('a vista que sai do mapa com o sol andando não faz a sombra saltar: ela segue de onde aparecia e alcança o sol depois', () => {
