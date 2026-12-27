@@ -14,7 +14,7 @@
 //     preparo e peso em Node e, com `--tela`, a sobreposição (fragmentos por pixel). ~3 min; com `--tela`, ~8. Refaz o `dist`:
 //     não rode com um e2e em curso.
 //
-// Fora do CI. As opções do mundo são as do ensaio (`opcoes` em `dados/mapa_testes.json`).
+// Fora do CI.
 import { execFileSync, fork } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -27,15 +27,14 @@ const cfg = JSON.parse(readFileSync(join(WEB, '../dados/mapa_testes.json'), 'utf
 const semente = Number(arg('semente', cfg.semente)), pasta = arg('pasta', null), JANELA = 80, PROCESSOS = 4;
 const nomeDe = (x, z) => join(pasta, `${semente}_${x}_${z}.bin`);
 
-/** O código do jogo em Node, com as opções do ensaio ligadas. */
+/** O código do jogo em Node. */
 async function carregar() {
   const { createServer } = await import('vite');
   const s = await createServer({
     root: WEB, configFile: false, appType: 'custom', logLevel: 'error', optimizeDeps: { noDiscovery: true },
     server: { middlewareMode: true, hmr: false, ws: false, watch: null },
   });
-  const [custo, opcoes] = [await s.ssrLoadModule('/bench/custo_do_lugar.ts'), await s.ssrLoadModule('/bench/opcoes_do_mundo.ts')];
-  opcoes.ligarOpcoesDoMundo(cfg.opcoes);
+  const custo = await s.ssrLoadModule('/bench/custo_do_lugar.ts');
   const { lugarDoRelevo } = await s.ssrLoadModule('/src/sim/mapa/lugares_relevo.ts');
   return { ...custo, lugarDoRelevo, fechar: () => s.close() };
 }

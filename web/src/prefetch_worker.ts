@@ -23,7 +23,6 @@ import { novaMemoriaJanela, type MemoriaJanela } from './sim/mapa/janela';
 import type { ResumoFlora } from './sim/flora_plano';
 import estiloJson from '../../dados/estilo.json';
 import { lerEstilo } from './estilo';
-import { definirFatorChaoMata } from './sim/chao_mata';
 
 import { formasDaMontanha, receberFormas, type FormasDaMontanha } from './sim/mapa/formacoes_montanha';
 import { travessiasProntas } from './sim/mapa/travessias_montanha';
@@ -45,12 +44,6 @@ export interface MensagemResumoFlora {
   resumoFlora: ResumoFlora;
 }
 let resumoFlora: ResumoFlora | undefined;
-
-/** FL1: o fator do chão da mata da thread principal (`sim/chao_mata`), mandado quando o Worker nasce. */
-export interface MensagemChaoMata {
-  fatorChaoMata: number;
-}
-
 
 /** MA4: pede as formas da montanha da semente (o plano leva segundos); a resposta é uma `MensagemFormas`. */
 export interface PedidoFormas { formasDe: number }
@@ -113,7 +106,7 @@ const pares = new ParesGuardados<{ mapa: DadosJanelaPreparados['mapa']; vegetaca
 
 const escopo = self as unknown as DedicatedWorkerGlobalScope;
 
-escopo.onmessage = (ev: MessageEvent<PedidoPreparo | MensagemResumoFlora | MensagemChaoMata | PedidoFormas | PedidoTravessias | MensagemFormas | PedidoLugar>) => {
+escopo.onmessage = (ev: MessageEvent<PedidoPreparo | MensagemResumoFlora | PedidoFormas | PedidoTravessias | MensagemFormas | PedidoLugar>) => {
   if ('lugarDe' in ev.data) {
     escopo.postMessage(lugarPedido(ev.data));
     return;
@@ -134,10 +127,6 @@ escopo.onmessage = (ev: MessageEvent<PedidoPreparo | MensagemResumoFlora | Mensa
   }
   if ('resumoFlora' in ev.data) {
     resumoFlora = ev.data.resumoFlora;
-    return;
-  }
-  if ('fatorChaoMata' in ev.data) {
-    definirFatorChaoMata(ev.data.fatorChaoMata);
     return;
   }
 

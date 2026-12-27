@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import cfgJson from '../../dados/mapa_testes.json';
 import { QUADROS_DA_VISTA, custoNaVista, gradeDaJanela, pesoDe, serveDeEstacao, type Custo } from '../bench/custo_do_lugar';
-import { ligarOpcoesDoMundo } from '../bench/opcoes_do_mundo';
 import { TAMANHO_CHUNK } from '../src/sim/mapa/campo';
 import { lugarDoRelevo } from '../src/sim/mapa/lugares_relevo';
 import type { ConfigMapaTestes } from '../src/sim/mapa_testes';
@@ -41,17 +40,12 @@ const perto = (forma: 'ravina'): boolean => {
  * (varrer, ordenar, medir) acha a que entra no lugar dela em `dados/mapa_testes.json`.
  */
 describe('as estações do ensaio continuam sendo os piores lugares', () => {
-  const comMundo = <T>(f: () => T): T => {
-    const desfazer = ligarOpcoesDoMundo(cfg.opcoes);
-    try { return f(); } finally { desfazer(); }
-  };
-
   it('todas têm prova, e uma só é a leve', () => {
     expect(cfg.estacoes.filter((e) => !e.leve).map((e) => e.id).sort()).toEqual(Object.keys(MOTIVO).sort());
     expect(cfg.estacoes.filter((e) => e.leve)).toHaveLength(1);
   });
 
-  for (const e of cfg.estacoes) it(`${e.id}: ${e.por_que}`, () => comMundo(() => {
+  for (const e of cfg.estacoes) it(`${e.id}: ${e.por_que}`, () => {
     const [ox, oz] = [e.x, e.z].map((v) => (Math.floor(v / TAMANHO_CHUNK) - 2) * TAMANHO_CHUNK), chunks: [number, number][] = [];
     for (let z = -1; z <= 1; z++) for (let x = -1; x <= 1; x++) chunks.push([Math.floor(e.x / TAMANHO_CHUNK) + x, Math.floor(e.z / TAMANHO_CHUNK) + z]);
     const g = gradeDaJanela(ox, oz, s, chunks), v = custoNaVista(() => g, e.x, e.z, e.yaw, QUADROS_DA_VISTA.em_pe), peso = pesoDe(v.custo, v.celulas);
@@ -63,5 +57,5 @@ describe('as estações do ensaio continuam sendo os piores lugares', () => {
     }
     // Ela cabe ali e a câmera fica livre (a ravina tem parede de propósito).
     if (e.id !== 'ravina') expect(serveDeEstacao(g, e.x, e.z, e.yaw, s), dito).toBe(true);
-  }), 30_000);
+  }, 30_000);
 });

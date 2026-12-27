@@ -10,7 +10,7 @@ import { Clima, opcoesDeForcar } from '../src/sim/clima';
 import { Superficie } from '../src/sim/superficie';
 import { superficieDepoisDe } from '../src/sim/superficie_volta';
 import { Tempo } from '../src/sim/tempo';
-import { completarSha, opcaoDoEnsaio, type ResultadoMapa } from '../src/mapa_testes_view';
+import { completarSha, type ResultadoMapa } from '../src/mapa_testes_view';
 import { gerarVegetacaoDaJanela, mundoDaJanela } from '../src/mundo_chunks';
 import { linhasDoResultado } from '../src/resultado_mapa_testes';
 import { Corpo, type Defs } from '../src/sim/corpo';
@@ -24,7 +24,6 @@ import type { Mundo, Terrenos } from '../src/sim/mundo';
 import { RITMOS } from '../src/sim/ritmo_quadros';
 import { Rng } from '../src/sim/rng';
 import { v2, type Vec2 } from '../src/sim/vec';
-import { TESTES_LIGA_DESLIGA } from '../src/testes_versao';
 
 const cfg = cfgJson as unknown as ConfigMapaTestes;
 const nome = (p: PassoMapa): string => (p.tipo === 'corrida' ? 'corrida' : p.estacao.id);
@@ -40,18 +39,10 @@ describe('TESTE GERAL: os dados e o roteiro', () => {
     expect(cantoDaJanela(40, 72)).toEqual([0, 32]);
   });
 
-  it('os dados valem: mata no 3×, climas e opções que existem', () => {
+  it('os dados valem: climas que existem', () => {
     expect(validarConfig(cfg)).toEqual([]);
-    expect(cfg.sub_bosque).toBe(3);
-    expect(validarConfig({ ...cfg, sub_bosque: 4 })).toContain('sub_bosque');
     const climas = climaJson.forcar.map((o) => o.id);
     for (const l of [...cfg.estacoes, cfg.corrida]) expect(climas).toContain(l.cena.clima);
-    for (const param of cfg.opcoes) expect(TESTES_LIGA_DESLIGA.map((t) => t.param)).toContain(param);
-  });
-
-  it('as opções do mapa ligam no ensaio; as outras ficam no padrão', () => {
-    for (const t of TESTES_LIGA_DESLIGA) expect(opcaoDoEnsaio(t.chave)).toBe(cfg.opcoes.includes(t.param) ? '1' : null);
-    expect(opcaoDoEnsaio('galapago-vida')).toBeNull();
   });
 
   it('passa uma vez por todas as estações no ritmo normal e acaba na corrida, em cerca de 4 minutos', () => {

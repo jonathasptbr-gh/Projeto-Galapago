@@ -215,8 +215,7 @@ Arquivos: `sim/chao_mata.ts`, `nervura_view.ts`
 
 Por cima do sub-bosque comum entra uma **camada a mais**, só com plantas que já existem, para a mata não parecer árvores num campo.
 
-- **Fator** (`CHAO_MATA`): 1× é o chão sem a camada, **2× é o do jogo**, 3× soma duas (o ensaio dos testes usa 3×).
-- O `main` fixa o fator antes de planejar a flora e o manda ao Worker; a memória das plantas da beira o leva na chave.
+- **Fator** (`CHAO_MATA`): 1× é o chão sem a camada, **2× é o do jogo**, 3× soma duas (só nos testes da suíte).
 - **Moita de esconder** (`MOITA_MATA`): a principal da camada, pedida pelo operador. São as moitas da beira dos rios em touceiras, com clareiras entre elas, longe da água. Encostam no tronco e valem de esconderijo.
   - **Onde:** mata, borda da mata, campo e pântano; fora da serra. Na mata, touceiras de 3 a 6; no resto, de 2 a 5 e mais esparsas. Por tela (160 u²): ~8 no campo, ~11 na mata.
   - **Onde não:** nas [clareiras](#onde-cada-planta-nasce), no miolo do monte de grama alta e no fundo de cratera.

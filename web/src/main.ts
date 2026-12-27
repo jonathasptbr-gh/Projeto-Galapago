@@ -73,7 +73,6 @@ import { AlturaDoCorpo, type Apoio } from './sim/altura_corpo';
 import { InclinacaoDoCorpo } from './sim/inclina_corpo';
 import { abrigoDeCaidas, ponteDeCaidas, troncoAntigoEm, type FormaCaida } from './sim/caidas';
 import { cascaDaArvore, galhoDaArvore } from './sim/flora_plano';
-import { CHAO_MATA, definirFatorChaoMata } from './sim/chao_mata';
 import { encostaSemPlanta } from './sim/mapa/montanha';
 
 import { naClareira, pisoDaMata, sombraNaZona } from './sim/mapa/mata_zonas';
@@ -186,7 +185,7 @@ import { tirarLixoDosUniformes } from './uniformes_sem_lixo';
 import { TesteGpuJogo, nomeDoPrograma, programasProntos } from './teste_gpu_jogo';
 import { censoInstancias, censoSombra, censoTela, type Categoria, type ContextoCenso } from './visibilidade';
 import { gramaDaFrente, gramaRecortada, opacosAntesDaGrama } from './visibilidade_etapas';
-import { CONFIG_MAPA, MapaTestes, irAoEnsaio, modoEnsaio, opcaoDoEnsaio, primeiroLugar, resultadoGuardado, voltarDoEnsaio, voltouDoEnsaio, type ContextoMapa, type MontagemAgora } from './mapa_testes_view';
+import { CONFIG_MAPA, MapaTestes, irAoEnsaio, modoEnsaio, primeiroLugar, resultadoGuardado, voltarDoEnsaio, voltouDoEnsaio, type ContextoMapa, type MontagemAgora } from './mapa_testes_view';
 import { mostrarResultadoDoMapa, nomeDoArquivo, perguntarEconomia } from './resultado_mapa_testes';
 import { CargaCpu } from './sim/carga_cpu';
 import { MotorVazao } from './vazao_motor';
@@ -252,7 +251,7 @@ import { ESMAECER, ESTADO_ESMAECER } from './sombra_esmaecer';
 import { calibracaoPedida, criarPainelCalibracao, type PainelCalibracao } from './calibracao_view';
 import { SALTOS_CALIBRACAO, linhasCalibracao, saltoParaProximaEstacao } from './sim/calibracao';
 import {
-  RAJADA_TESTE, SOPRO_PULO_TESTE, alvoDaVirada, apagarChavesAposentadas, aplicarTestesIniciais, estadoDosTestes, ligarBotoesTestes, rotuloRajadaTeste, rotuloSoproPulo, rotuloVirada,
+  RAJADA_TESTE, SOPRO_PULO_TESTE, alvoDaVirada, apagarChavesAposentadas, rotuloRajadaTeste, rotuloSoproPulo, rotuloVirada,
 } from './testes_versao';
 import { DOBRA_RAJADA_ENTRADA, UNIFORME_RAJADAS_ARVORE } from './sim/dobra_arvore';
 import { passoCampoArvores } from './vento_arvores_view';
@@ -317,15 +316,7 @@ const bar = document.getElementById('bar') as HTMLElement;
 const pipeline = new Pipeline(canvas);
 /** AC21: a página é o mundo de ensaio dos testes (sem ler nem gravar o save do jogador). */
 const ENSAIO = modoEnsaio();
-// Testes da versão (⚙ MEDIÇÃO E TESTES).
-// AC21: no ensaio vale o padrão do código e o sub-bosque do `mapa_testes.json`, não a escolha do jogador nem a URL.
-if (ENSAIO) {
-  aplicarTestesIniciais('', opcaoDoEnsaio);
-  definirFatorChaoMata(CONFIG_MAPA.sub_bosque);
-} else {
-  apagarChavesAposentadas();
-  aplicarTestesIniciais(location.search);
-}
+if (!ENSAIO) apagarChavesAposentadas();
 
 /** Com o jogo em duas abas, só a última em que se jogou grava. */
 const donoDoSave = criarDonoDoSave(crypto.randomUUID?.() ?? `${Date.now()}-${Math.random()}`);
@@ -991,11 +982,9 @@ function configuracaoDeTeste(): Record<string, unknown> {
     limite_quadros: limiteQuadros.ritmo.fps,
     agua: opcaoDaAgua.tamanho,
     calib: !!painelCalib,
-    sub_bosque: CHAO_MATA.fator,
     hud: { caminho_so_destino: ESTILO_CAMINHO.soDestino, fps_na_tela: hud.fpsNaTela.ligada },
     // As escolhas visuais do jogador (HUD, caminho) que o ensaio deixou no padrão: chave → a dele.
     escolhas_ignoradas: { ...ESCOLHAS_IGNORADAS },
-    testes: estadoDosTestes(),
   };
 }
 
@@ -3076,11 +3065,7 @@ function apagarEdicoesRelevo(): void {
 
 /** Um Worker do preparo (o `new URL` fica aqui para o Vite empacotá-lo). */
 function novoWorkerPreparo(): Worker {
-  const w = new Worker(new URL('./prefetch_worker.ts', import.meta.url), { type: 'module' });
-  // FL1: o fator do chão da mata, antes de qualquer pedido (as mensagens chegam em ordem).
-  w.postMessage({ fatorChaoMata: CHAO_MATA.fator });
-
-  return w;
+  return new Worker(new URL('./prefetch_worker.ts', import.meta.url), { type: 'module' });
 }
 
 /**
@@ -3196,7 +3181,7 @@ const pedirMundo = umPedidoPorVez((semente, origem, edicoes) => pedirPreparoDoBo
   edicoes,
   resumo: carregarFloraDaCena().then((asset) => (asset ? resumoDaFlora(asset) : null)),
   // No dev o nome do Worker não muda com o código: nada se guarda.
-  guarda: import.meta.env.PROD ? guardaDaJanela(JSON.stringify([1, URL_WORKER_PREPARO, CHAO_MATA.fator, semente, origem, edicoes])) : null,
+  guarda: import.meta.env.PROD ? guardaDaJanela(JSON.stringify([1, URL_WORKER_PREPARO, semente, origem, edicoes])) : null,
 }));
 /** O começo do mundo como canto da janela. */
 function cantoDoInicio(semente: number): [number, number] {
@@ -5329,7 +5314,6 @@ async function boot(): Promise<void> {
   resize();
   ligarEntradas();
   ligarTelaGira(document.getElementById('telaGira') as HTMLButtonElement | null, document.getElementById('telaGiraDica'));
-  ligarBotoesTestes(() => invalidarSombra('botao'));
   // AC10: VIRADA DA ESTAÇÃO pula ao meio da próxima virada (grama, chão e copas a 50 %).
   const virada = document.getElementById('testeVirada');
   virada?.addEventListener('click', () => {

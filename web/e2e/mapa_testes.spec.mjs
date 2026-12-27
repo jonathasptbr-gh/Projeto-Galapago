@@ -88,7 +88,6 @@ test('TESTE GERAL: roteiro curto, volta ao save intacto e repetível', async ({ 
   expect(m.qualidade).toBeTruthy();
   expect(m.dpr).toBeGreaterThan(0);
   // A configuração do ensaio é a fixa do mapa (3×, o resto no padrão), não a do jogador; e vai no JSON.
-  expect(m.configuracao.sub_bosque).toBe(3);
   expect(m.configuracao.qualidade).toBe(m.qualidade);
   expect(m.configuracao.calib).toBe(false);
   // O LIMITE DE QUADROS do jogador, sim: o mapa mede no ritmo em que se joga, e o diz.

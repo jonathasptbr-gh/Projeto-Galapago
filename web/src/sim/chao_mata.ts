@@ -11,13 +11,10 @@
  *
  * O fator é a quantidade do chão em relação ao de hoje: 1× é o de hoje,
  * idêntico (a camada a mais não existe); 2× (o padrão) e 3× somam 1 e 2 vezes
- * a camada. O jogo usa sempre o 2×; o ensaio fixa o dele. O Worker do
- * preparo recebe o mesmo valor numa mensagem (`{ fatorChaoMata }`) logo que
- * nasce, então o plano dele e o da thread principal batem.
+ * a camada. O jogo usa sempre o 2×; os outros são dos testes, que comparam.
  *
  * Puro: um valor de módulo, lido por `flora_plano`, `beira_plantas` e
- * `cenario_vivo`. Quem troca o valor depois de a flora planejada precisa
- * recarregar (as memórias de chunk e da beira não sabem do fator).
+ * `cenario_vivo`.
  */
 
 /** O fator do jogo (FL1): ~2× o chão de antes. */
@@ -34,6 +31,7 @@ export function lerFatorChaoMata(v: unknown): number | null {
   return r >= 1 && r <= 3 ? r : null;
 }
 
+/** @soTeste os testes comparam o 1× e o 3× com o do jogo. */
 export function definirFatorChaoMata(v: unknown): void {
   CHAO_MATA.fator = lerFatorChaoMata(v) ?? FATOR_CHAO_MATA_PADRAO;
 }

@@ -114,9 +114,6 @@ export interface ConfigMapaTestes {
   formato: number;
   semente: number;
   /** SUB-BOSQUE fixo no ensaio (1–3; o chão da mata, FL1). */
-  sub_bosque: number;
-  /** `param` das opções de TESTES DA VERSÃO ligadas no ensaio (as outras ficam no padrão do código). */
-  opcoes: string[];
   estacoes: EstacaoEnsaio[];
   /** As estações só do TESTE DE LIMITES. */
   estresse: EstacaoDeEstresse[];
@@ -167,7 +164,6 @@ export function validarConfig(cfg: ConfigMapaTestes): string[] {
   const erros: string[] = [];
   const todas = todasAsEstacoes(cfg), ids = new Set(todas.map((e) => e.id));
   if (!Number.isInteger(cfg.semente)) erros.push('semente');
-  if (![1, 2, 3].includes(cfg.sub_bosque)) erros.push('sub_bosque');
   if (ids.size !== cfg.estacoes.length + cfg.estresse.length) erros.push('estação repetida ou sem lugar');
   for (const e of [...todas, cfg.corrida]) if (![e.x, e.z, e.yaw].every(Number.isFinite) || !e.cena?.clima) erros.push(`estação ${e.id}`);
   for (const e of todas) if (!(e.esperado?.chamadas > 0 && e.esperado.triangulos > 0)) erros.push(`esperado de ${e.id}`);

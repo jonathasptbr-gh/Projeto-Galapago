@@ -21,7 +21,7 @@ Sempre ligado, em memória reservada de antemão: não aloca por quadro. **BAIXA
 - **Piores da sessão** por intervalo, trabalho e preparo, com o job de montagem que mais pesou (`pico_job`; nomes em `NOMES_JOBS`), e os piores long animation frames. **`abertura`** são os quadros atrás da tela de carregamento: ficam fora do histograma, dos lentos e dos máximos.
 - **Envios à GPU:** o contador embrulha as funções do contexto e soma chamadas, bytes, buffers, texturas e programas ligados. A **série** tem uma linha a cada 10 s: lugar (`x`, `z` e o índice em `lugares`), zoom, e as médias de `cpu_ms`, `render_ms`, `fora_ms` e `potencial_cpu_fps`.
 - **O tempo da GPU não está na série:** esperar por ela custa um tranco no jogo. Quem a mede é o [TESTE DE LIMITES](#teste-de-limites).
-- Também traz as falhas de copa (`falhas_copa`), as opções de TESTES DA VERSÃO em uso (`configuracao`), histograma, trocas de janela, estado da sombra, `capacidades` do aparelho (nada pede permissão), a versão e o último `mapa_testes`.
+- Também traz as falhas de copa (`falhas_copa`), a `configuracao`, histograma, trocas de janela, estado da sombra, `capacidades` do aparelho (nada pede permissão), a versão e o último `mapa_testes`.
 
 ### Armadilhas do registro
 - **O heap não mostra coleta no celular:** sem isolamento cross-origin, que o GitHub Pages não dá, o Chrome devolve faixas em cache por minutos. Quando `dispositivo.heap` diz `quantizado`, o número da série é só ordem de grandeza.
@@ -51,7 +51,7 @@ Dados: `mapa_testes.json`
 São dois (operador): o **TESTE GERAL (~4 min)** mede a qualidade da jogatina, e o **TESTE DE LIMITES (~6 min)**, o peso do jogo no aparelho. Com o [registro](#registro-detalhado) do jogo comum, fecham os três arquivos da medição.
 
 - **Mundo de ensaio** (vida protegida, relógio a 1×, câmera automática desligada): o botão grava o save, guarda na aba o endereço de volta e recarrega com `?ensaio=1`: semente do JSON, sem tela de abertura, sem ler vida nem edições, e o [armazenamento](web.md#preferências-e-save) não grava nada.
-- **Configuração fixa:** o SUB-BOSQUE e as `opcoes` do JSON (as que estão para virar padrão); o resto fica no padrão do código, e escolha visual do jogador não entra. A qualidade é a do jogador. Tudo vai em `configuracao`.
+- **O mesmo jogo:** o mundo e o desenho são os do código, sem ajuste próprio do ensaio, e escolha visual do jogador não entra. A qualidade é a do jogador. Tudo vai em `configuracao`.
 - **Economia de energia:** a meta vale com ela ligada, e nenhum navegador diz se está. O botão pergunta antes de começar (`perguntarEconomia`), e a resposta vai na tela e em `energia.economia`. Só se comparam testes do mesmo modo.
 - **Estação** é um lugar com um momento: clima, mês, hora, zoom, cheia, poça, fogo ou vagalumes. Uma é leve de propósito. As de `estresse` no JSON são outro momento, o pior, num lugar que já é estação (`todasAsEstacoes`).
 - **Cena conferida:** a medida espera a janela em volta dela e os programas (com teto). O resultado avisa `cena errada` quando ela não está no ponto, a cena não carregou, falta o que ela pede (fogo, poça, vagalumes, cheia) ou o pior quadro fica abaixo do `esperado`, em chamadas ou triângulos.
@@ -101,10 +101,9 @@ O jogo inteiro, no tempo real, roda quadro atrás de quadro por `MessageChannel`
 ## Testes da versão
 Arquivos: `testes_versao.ts`
 
-Os botões de **TESTES DA VERSÃO** são os de `TESTES_LIGA_DESLIGA` ([`testes_versao.ts`](../../web/src/testes_versao.ts)): cada um traz rótulo, parâmetro de URL, chave guardada e se recarrega.
+O subgrupo **TESTES DA VERSÃO** (`testesBox` em [`index.html`](../../web/index.html)) recebe o botão do que o operador ainda não viu; sem botão nenhum, não aparece. Os que disparam um momento ficam no [TELEPORTE](#teleporte).
 
-- Ficam ali só as escolhas abertas e o que o operador ainda não viu; sem botão nenhum, o subgrupo não aparece. A URL vence a escolha guardada, que vence o padrão do código.
-- Botão que sai entra em `CHAVES_APOSENTADAS`: a abertura apaga a escolha guardada, sem tocar no save nem na vida. Mudou o padrão de um botão: chave guardada nova, senão a escolha velha do aparelho vence.
+- Botão que sai e guardava escolha entra em `CHAVES_APOSENTADAS` ([`testes_versao.ts`](../../web/src/testes_versao.ts)): a abertura apaga a escolha, sem tocar no save nem na vida.
 
 ## Teleporte
 Arquivos: `procura_lugar.ts`, `sim/saida_a_pe.ts`, `sim/mapa/lugares_bioma.ts`

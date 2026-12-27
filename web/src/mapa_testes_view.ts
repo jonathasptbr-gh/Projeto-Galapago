@@ -59,17 +59,11 @@ import { INTERCALADO_PADRAO, type OpcoesTesteGpu } from './teste_gpu';
 import type { TesteGpuJogo } from './teste_gpu_jogo';
 import type { VigiaGl } from './gl_medido';
 import type { CargaCpu } from './sim/carga_cpu';
-import { TESTES_LIGA_DESLIGA } from './testes_versao';
 import { degrauDe, resumirVazao, trechoNoArquivo, trechosQueValem } from './sim/vazao';
 import type { PlanoVazao } from './sim/vazao';
 import type { MedidaVazao, MotorVazao } from './vazao_motor';
 
 export const CONFIG_MAPA = cfgJson as unknown as ConfigMapaTestes;
-
-/** Leitor das preferências do ensaio: as `opcoes` do JSON ligadas; nada do jogador. */
-export function opcaoDoEnsaio(chave: string): string | null {
-  return TESTES_LIGA_DESLIGA.some((t) => t.chave === chave && CONFIG_MAPA.opcoes.includes(t.param)) ? '1' : null;
-}
 
 /** Plano da ida (endereço de volta e versão do roteiro), na aba. */
 const CHAVE_PLANO = 'galapago-mapa-testes-plano';

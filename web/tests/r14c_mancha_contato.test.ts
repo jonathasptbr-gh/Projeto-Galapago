@@ -14,7 +14,6 @@ import { ALFA_BEIRA, FOLGA_SOMBRA_ARBUSTO, atlasDaBeira, criarSistemaGrama } fro
 import { criarNuvens } from '../src/nuvens';
 import { materiaisDaGrama } from './apoio/grama';
 import { compilar } from './apoio/shader';
-import { TESTES_LIGA_DESLIGA } from '../src/testes_versao';
 import { CAMADA_SO_SOMBRA, LARGURA_SOMBRA_ARBUSTO, malhaSombraMoitas } from '../src/mancha_contato_view';
 
 /**
@@ -30,12 +29,9 @@ const beira = (x: number, z: number, longe: number, tipo: PlantaBeira['tipo'] = 
 });
 
 describe('R14c: sem mancha nas plantas e nos bichos; o aprovado fica fixo', () => {
-  it('a mancha que resta (cogumelos) é a A, sem botão; a sombra NOVA do arbusto fica', () => {
+  it('a mancha que resta (cogumelos) é a A; a sombra NOVA do arbusto fica', () => {
     expect(MANCHA_PADRAO).toEqual({ forca: 0.6, alcance: 0.9 });
     expect(LARGURA_SOMBRA_ARBUSTO).toBeCloseTo(1.3, 6);
-    for (const b of ['testeManchaContato', 'testeSombraArbusto', 'testeEsmaecerSombra', 'testeRastroAgua']) {
-      expect(TESTES_LIGA_DESLIGA.find((t) => t.botao === b)).toBeUndefined();
-    }
   });
 });
 

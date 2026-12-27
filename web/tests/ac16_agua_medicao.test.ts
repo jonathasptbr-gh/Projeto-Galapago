@@ -6,7 +6,6 @@ import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { atualizarFluidezAgua, configurarQualidadeAgua, copiarFundoAgua, definirPesoCheia, materialAguaRasa } from '../src/agua_relevo_view';
-import { TESTES_LIGA_DESLIGA } from '../src/testes_versao';
 import { CAUSTICA_LADO, pixelsCaustica, texturaDaCaustica } from '../src/agua_caustica';
 import { PERFIS } from '../src/qualidade';
 import { etapasDoJogo, type ContextoTesteGpu } from '../src/teste_gpu_jogo';
@@ -117,6 +116,5 @@ describe('AC16 — a cáustica e as etapas da água', () => {
     expect(sh.uniforms.uAguaChuvaCamadas.value).toBe(1);
     configurarQualidadeAgua(true, true, 'cena');
     expect(sh.uniforms.uAguaChuvaCamadas.value).toBe(2);
-    expect(TESTES_LIGA_DESLIGA.map((t) => t.botao)).not.toContain('testeAneisChuva');
   });
 });

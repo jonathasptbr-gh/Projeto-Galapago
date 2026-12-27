@@ -1,19 +1,10 @@
 import { readdirSync, readFileSync } from 'node:fs';
-import { afterEach, describe, expect, it } from 'vitest';
-import { OTIM } from '../src/otim';
+import { describe, expect, it } from 'vitest';
 import { CHAVE_VIDA } from '../src/sim/salvar_vida';
 import {
   CHAVES_APOSENTADAS,
-  TESTES_LIGA_DESLIGA,
   apagarChavesAposentadas,
-  aplicarTestesIniciais,
-  estadoDosTestes,
-  ligadoInicial,
-  rotuloLigaDesliga,
 } from '../src/testes_versao';
-
-const OTIM_ANTES = { ...OTIM };
-afterEach(() => Object.assign(OTIM, OTIM_ANTES));
 
 /**
  * As leituras diretas de preferência de um módulo, sem importação nem comentário e com a quebra de linha desfeita.
@@ -26,20 +17,6 @@ function leiturasDePreferencia(fonte: string): string[] {
 }
 
 describe('testes da versão (⚙ MEDIÇÃO E TESTES)', () => {
-  it('URL vence o guardado, que vence o padrão', () => {
-    expect(ligadoInicial('?mediump=0', 'mediump', '1', true)).toBe(false);
-    expect(ligadoInicial('?mediump=1', 'mediump', '0', false)).toBe(true);
-    expect(ligadoInicial('', 'mediump', '0', true)).toBe(false);
-    expect(ligadoInicial('?mediump=xyz', 'mediump', null, true)).toBe(true);
-  });
-
-  it('cada botão existe no index.html com o rótulo do padrão', () => {
-    const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-    const caixa = html.slice(html.indexOf('id="testesBox"'), html.indexOf('id="necessidades"'));
-    expect(caixa.match(/<button id="\w+">[^<]*: [^<]*<\/button>/g) ?? [])
-      .toEqual(TESTES_LIGA_DESLIGA.map((t) => `<button id="${t.botao}">${rotuloLigaDesliga(t, t.ler())}</button>`));
-  });
-
   it('R19: TELEPORTE é uma seção própria (LUGARES e MOMENTOS) e as entregas aprovadas saíram', () => {
     const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
     const corte = (de: string, ate: string): string => html.slice(html.indexOf(de), html.indexOf(ate));
@@ -73,58 +50,24 @@ describe('testes da versão (⚙ MEDIÇÃO E TESTES)', () => {
     }
   });
 
-  it('aplica URL e guardado nas chaves', () => {
-    const antes = estadoDosTestes();
-    for (const t of TESTES_LIGA_DESLIGA) {
-      const outro = !antes[t.param], valor = outro ? '1' : '0';
-      for (const [url, guardado] of [[`?${t.param}=${valor}`, null], ['', valor]] as const) {
-        aplicarTestesIniciais(url, (k) => (k === t.chave ? guardado : null));
-        expect(estadoDosTestes()).toEqual({ ...antes, [t.param]: outro });
-        t.escrever(antes[t.param]);
-      }
-    }
-    // Sem nada, as chaves ficam no padrão do código.
-    aplicarTestesIniciais('', () => null);
-    expect(estadoDosTestes()).toEqual(antes);
-  });
-
-  it('AC21: no ensaio TODA chave de TESTES DA VERSÃO (as novas também) fica no padrão e vai no estado', () => {
-    aplicarTestesIniciais('', () => null);
-    const padrao = estadoDosTestes();
-    expect(Object.keys(padrao).sort()).toEqual(TESTES_LIGA_DESLIGA.map((t) => t.param).sort());
-    // O jogador com o contrário de cada uma guardado: toda chave passa pelo leitor.
-    const jogador: Record<string, string> = Object.fromEntries(TESTES_LIGA_DESLIGA.map((t) => [t.chave, padrao[t.param] ? '0' : '1']));
-    aplicarTestesIniciais('', (k) => jogador[k] ?? null);
-    const doJogador = estadoDosTestes();
-    for (const t of TESTES_LIGA_DESLIGA) expect([t.param, doJogador[t.param]]).toEqual([t.param, !padrao[t.param]]);
-    // De volta ao padrão do código.
-    for (const t of TESTES_LIGA_DESLIGA) t.escrever(padrao[t.param]);
-    // O main passa no ensaio um leitor que só devolve as opções do mapa (`opcaoDoEnsaio`).
-    const main = readFileSync(new URL('../src/main.ts', import.meta.url), 'utf8');
-    expect(main).toMatch(/if \(ENSAIO\) \{\s*aplicarTestesIniciais\('', opcaoDoEnsaio\);\s*definirFatorChaoMata\(CONFIG_MAPA\.sub_bosque\);/);
-  });
-
-  it('os aposentados: a escolha guardada some, não muda nada, e o save e as escolhas vivas ficam', () => {
+  it('os aposentados: a escolha guardada some, ninguém mais a lê, e o save e as escolhas vivas ficam', () => {
     const guardado = new Map<string, string>(CHAVES_APOSENTADAS.map((c) => [c, '0']));
-    const vivas = [CHAVE_VIDA, 'galapago-save-42', 'galapago-camera-auto', ...TESTES_LIGA_DESLIGA.map((t) => t.chave)];
+    const vivas = [CHAVE_VIDA, 'galapago-save-42', 'galapago-camera-auto'];
     for (const c of vivas) guardado.set(c, 'x');
-    const antes = { ...OTIM };
     const url = '?nitidez=0&fxaaAlta=0&laminaMinima=0&cartaoAjustado=0&cartaoAjustadoCopas=1&ordemOpacos=0&mediump=0&subBosque=1&tetoSombra=8&contornoLinha=1&espumaCorrenteza=0&rastroV=0&contrasteCriatura=0&aguaAcertos=0&pocaNaGrama=0&boiaReage=0&cameraProxima=0'
       + '&arvoreCaida=0&folhaEspecie=0&folhasChao=0&cameraFrente=0&furoCopas=0&contatoCorrida=0&tremor=0&urze=0&somAmbiente=0&ventoVisivel=0&pocasPorMudanca=0&reflexoEnxuto=0';
-    aplicarTestesIniciais(url, (k) => guardado.get(k) ?? null);
-    expect(OTIM).toEqual(antes);
     apagarChavesAposentadas((c) => guardado.delete(c));
     expect([...guardado.keys()].sort()).toEqual([...vivas].sort());
     // Ninguém mais lê a chave nem o parâmetro, e o boot apaga.
     const raiz = new URL('../src/', import.meta.url);
     const fontes = readdirSync(raiz, { recursive: true, encoding: 'utf8' }).filter((a) => a.endsWith('.ts') && a !== 'testes_versao.ts')
       .map((a) => [a, readFileSync(new URL(a, raiz), 'utf8')] as const);
-    const params = [...new URLSearchParams(url).keys(), 'atributosCompactos', 'copaCaida', 'destaqueMaduro'];
+    const params = [...new URLSearchParams(url).keys(), 'atributosCompactos', 'copaCaida', 'destaqueMaduro', 'perf'];
     for (const [a, texto] of fontes) {
       for (const c of CHAVES_APOSENTADAS) expect(texto.includes(`'${c}'`), `${a}: ${c}`).toBe(false);
       for (const p of params) expect(texto.includes(`get('${p}')`), `${a}: ${p}`).toBe(false);
     }
-    expect(readFileSync(new URL('main.ts', raiz), 'utf8')).toContain('  apagarChavesAposentadas();\n');
+    expect(readFileSync(new URL('main.ts', raiz), 'utf8')).toContain('if (!ENSAIO) apagarChavesAposentadas();\n');
   });
 
   it('a guarda das preferências vê a chamada quebrada em linhas e o leitor passado adiante', () => {
@@ -137,8 +80,7 @@ describe('testes da versão (⚙ MEDIÇÃO E TESTES)', () => {
   });
 
   it('AC21: nenhum módulo lê preferência nova sem passar pelo ensaio', () => {
-    // Toda leitura direta de preferência em web/src foi pensada para o ensaio: a
-    // configuração de teste passa pelo leitor de `aplicarTestesIniciais`, as escolhas
+    // Toda leitura direta de preferência em web/src foi pensada para o ensaio: as escolhas
     // visuais e de jogo por `lerEscolhaDoJogador`; as daqui são desligadas, fixas ou
     // puladas no ensaio (save, vida), ou não mudam o quadro (som).
     const permitidas = new Set([
@@ -158,8 +100,8 @@ describe('testes da versão (⚙ MEDIÇÃO E TESTES)', () => {
       'main.ts: lerPreferencia(CHAVE_LIMITE_QUADROS)',
       // A ÁGUA também: o mapa mede a que se joga, e o diz em `configuracao`.
       'main.ts: lerPreferencia(CHAVE_AGUA)',
-      // Leitor passado adiante: o som (não muda o quadro) e a tabela dos testes (no ensaio o main passa outro leitor).
-      'audio/som_jogo.ts: = lerPreferencia,', 'testes_versao.ts: = lerPreferencia)',
+      // Leitor passado adiante: o som (não muda o quadro).
+      'audio/som_jogo.ts: = lerPreferencia,',
     ]);
     const raiz = new URL('../src/', import.meta.url);
     const arquivos = (readdirSync(raiz, { recursive: true }) as string[])

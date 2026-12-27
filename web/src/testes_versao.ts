@@ -1,28 +1,9 @@
-import { apagarPreferencia, gravarPreferencia, lerPreferencia } from './armazenamento';
-
+import { apagarPreferencia } from './armazenamento';
 
 /**
- * TESTES DA VERSÃO (operador, 2026-12-16): todo teste que o operador faz numa
- * versão ganha um botão em ⚙ > MEDIÇÃO E TESTES, nunca só um parâmetro na URL.
- * Cada botão troca em tempo real, grava a escolha como as outras preferências e
- * mostra o estado no rótulo. A URL continua valendo e vence a preferência.
- *
- * R19 (operador, 2026-12-17): aqui ficam só as escolhas ainda abertas e as
- * entregas que o operador ainda não viu; a entrega aprovada perde o
- * liga/desliga e fica fixa. Levar a um lugar ou disparar um momento mora na aba TELEPORTE de ⚙ (LUGARES e MOMENTOS), com os mesmos ids.
- *
- * T1b (operador, 2026-12-17): quem aplica o resultado de um teste do operador
- * tira, no mesmo commit, o liga/desliga do que foi aprovado. Saíram assim
- * SOM: AU1b / AU1 (AU1b aprovado) e as escolhas do T1 — COR DO CAMINHO (A,
- * creme), CONTORNO DO CAMINHO (sem), FAIXA DO JUNCO (A, 0,6 · 0,5 u) e SOPRO
- * DO BOTE (1×).
- *
- * RT1 (TG1, operador, 2026-12-17): saíram SOMBRA DA FAIXA NOVA (AC13, ESMAECE),
- * RASTRO NA ÁGUA (B45c, ANTIGO), SOMBRA DO ARBUSTO (R14b, NOVA) e MANCHA DE
- * CONTATO (R14c: fica só nos cogumelos, no A).
- *
- * RT2 (operador, 2026-12-23): saíram os que já tinham virado padrão, de
- * desempenho, de sombra e o destaque do maduro (`CHAVES_APOSENTADAS`).
+ * TESTES DA VERSÃO: os momentos do TELEPORTE que o operador dispara (rajada, sopro do pulo,
+ * virada da estação) e as chaves dos botões de teste que já saíram. Mudança nova entra
+ * valendo, sem liga/desliga (regra do operador).
  */
 
 /**
@@ -48,38 +29,6 @@ export const CHAVES_APOSENTADAS: readonly string[] = [
 export function apagarChavesAposentadas(apagar: (chave: string) => void = apagarPreferencia): void {
   for (const c of CHAVES_APOSENTADAS) apagar(c);
 }
-
-/** `1`/`0` (ou `on`/`off`) da URL vence o guardado; senão o padrão. */
-export function ligadoInicial(busca: string, param: string, salvo: string | null, padrao: boolean): boolean {
-  const daUrl = new URLSearchParams(busca).get(param);
-  for (const v of [daUrl, salvo]) {
-    if (v === '1' || v === 'on') return true;
-    if (v === '0' || v === 'off') return false;
-  }
-  return padrao;
-}
-
-/** Um botão liga/desliga sobre uma chave `OTIM` (ou outra troca booleana). */
-export interface TesteLigaDesliga {
-  /** `id` do botão no `index.html`. */
-  readonly botao: string;
-  /** Rótulo antes dos dois-pontos. */
-  readonly nome: string;
-  /** Parâmetro da URL (`?<param>=1|0`). */
-  readonly param: string;
-  /** Chave do `localStorage`. */
-  readonly chave: string;
-  readonly ler: () => boolean;
-  readonly escrever: (on: boolean) => void;
-  /** Rótulos do estado (padrão ON/OFF). */
-  readonly sim?: string;
-  readonly nao?: string;
-  /** A troca só vale com o jogo recarregado (ex.: o mapa): o clique grava e recarrega. */
-  readonly recarrega?: boolean;
-}
-
-/** Os liga/desliga vigentes; hoje nenhum. */
-export const TESTES_LIGA_DESLIGA: readonly TesteLigaDesliga[] = [];
 
 /**
  * AC12: RAJADA FORTE AGORA solta uma banda de rajada forte atrás do animal,
@@ -120,41 +69,3 @@ export function rotuloVirada(nomeDestino?: string): string {
   return nomeDestino ? `VIRADA DA ESTAÇÃO: MEIO → ${nomeDestino.toUpperCase()}` : 'VIRADA DA ESTAÇÃO: PULAR AO MEIO';
 }
 
-export function rotuloLigaDesliga(t: TesteLigaDesliga, on: boolean): string {
-  return `${t.nome}: ${on ? (t.sim ?? 'ON') : (t.nao ?? 'OFF')}`;
-}
-
-/** Estado inicial: URL, senão guardado, senão o padrão de agora (o do código). */
-export function aplicarTestesIniciais(busca: string, ler = lerPreferencia): void {
-  for (const t of TESTES_LIGA_DESLIGA) t.escrever(ligadoInicial(busca, t.param, ler(t.chave), t.ler()));
-}
-
-/** AC21: o estado de cada teste agora (pelo `param`), para o ensaio. */
-export function estadoDosTestes(): Record<string, boolean> {
-  return Object.fromEntries(TESTES_LIGA_DESLIGA.map((t) => [t.param, t.ler()]));
-}
-
-/** Liga os botões do subgrupo TESTES DA VERSÃO. `aoTrocar`: o mapa de sombra refaz. */
-export function ligarBotoesTestes(aoTrocar: () => void): void {
-  for (const t of TESTES_LIGA_DESLIGA) {
-    const b = document.getElementById(t.botao);
-    if (!b) continue;
-    const pintar = (): void => {
-      const on = t.ler();
-      b.textContent = rotuloLigaDesliga(t, on);
-      b.classList.toggle('on', on);
-    };
-    b.addEventListener('click', () => {
-      const on = !t.ler();
-      t.escrever(on);
-      gravarPreferencia(t.chave, on ? '1' : '0');
-      pintar();
-      if (t.recarrega) {
-        location.reload();
-        return;
-      }
-      aoTrocar();
-    });
-    pintar();
-  }
-}
