@@ -1,0 +1,126 @@
+--- a/web/src/frutos_view.ts	2026-12-27 01:25:25.895263311 +0000
++++ b/web/src/frutos_view.ts	2026-12-27 20:37:20.763747282 +0000
+@@ -379,6 +379,7 @@
+     const yLoc = chaoY + (_loc.y - p.y);
+     const r = this.malha.geometry.boundingSphere;
+     if (r && Math.hypot(r.center.x - _loc.x, r.center.z - _loc.z) > r.radius + alcance) return melhor;
++    const EV = (globalThis as any).__EV; (globalThis as any).__evLoc = EV ? { x: EV.x + _loc.x - p.x, z: EV.z + _loc.z - p.z } : null;
+     const achado = procurarNoBuffer(this.pontos, fracao, _loc.x, yLoc, _loc.z, alcance, alto, ESPECIES_FRUTO, COMIDOS, melhor ? melhor.achado : null, aceita, QUEDAS, QUEIMA.size > 0 ? galhoQueimado : null);
+     return achado && achado !== melhor?.achado ? { achado, camada: this } : melhor;
+   }
+@@ -562,7 +563,7 @@
+ export function procurarComida(
+   x: number, chaoY: number, z: number, fracao: number, alcance: number, alto: number,
+   aceita?: (especie: string) => boolean,
+-): { especie: string; x: number; z: number; podre: boolean; comer: () => void } | null {
++): { especie: string; x: number; z: number; podre: boolean; alt?: number; comer: () => void } | null {
+   _p.set(x, chaoY, z);
+   let melhor: AchadoCena | null = null;
+   for (const c of vivas) melhor = c.procurar(_p, chaoY, fracao, alcance, alto, melhor, aceita);
+@@ -575,7 +576,7 @@
+     especie: achado.especie,
+     x: _p.x,
+     z: _p.z,
+-    podre: achado.podre,
++    podre: achado.podre, alt: achado.alt,
+     comer: () => {
+       COMIDOS.marcar(achado.semente, achado.x, achado.z);
+       // A mesma semente e lugar podem estar na camada dos cogumelos e na outra: refaz as do chunk.
+--- a/web/src/main.ts	2026-12-27 20:01:59.528889906 +0000
++++ b/web/src/main.ts	2026-12-27 20:37:20.772026264 +0000
+@@ -2354,8 +2354,13 @@
+   if (ponto && sobrevivencia.ligada() && tempo) {
+     const l = localDe(ponto);
+     const chaoDali = alturaChaoEm({ x: l.x, z: l.y });
+-    const achado = procurarComida(l.x, chaoDali, l.y, fracaoDoAno(tempo.estado()), 0.9 * rig.folgaDoPonto(l.x, chaoDali, l.y), 2.2);
+-    if (achado) {
++    const achado = procurarComida(l.x, chaoDali, l.y, fracaoDoAno(tempo.estado()), 0.9 * rig.folgaDoPonto(l.x, chaoDali, l.y), (window as any).__CF1 ? 1.4 : 2.2);
++    const W = window as any;
++    if (W.__CF2) {
++      rig.rumoDoOlhar(l.x, chaoDali, l.y, _vTela); const o = { x: _vTela.x / -_vTela.y, z: _vTela.z / -_vTela.y }; let mel: any = null, dm = 0.9;
++      for (let h = 0; h <= 1.45; h += 0.1) { const qx = l.x - o.x * h, qz = l.y - o.z * h, a = procurarComida(qx, chaoDali, qz, fracaoDoAno(tempo.estado()), dm, h + 0.08); if (!a) continue; const D = Math.hypot(a.x + o.x * (a.alt ?? 0) - l.x, a.z + o.z * (a.alt ?? 0) - l.y); if (D < dm) { dm = D; mel = a; } }
++      if (mel) { const id = `comida:${mel.x.toFixed(2)},${mel.z.toFixed(2)}`; especieDaComida.clear(); especieDaComida.set(id, mel.especie); if (id !== comidaMarcada?.id) out.push({ id, tipo: 'comida', pos: simDeMundo(mel.x, mel.z), visto: { ...ponto }, raio: raioDaComida(mel) }); }
++    } else if (achado) {
+       const id = `comida:${achado.x.toFixed(2)},${achado.z.toFixed(2)}`;
+       especieDaComida.clear();
+       especieDaComida.set(id, achado.especie);
+@@ -2548,7 +2553,7 @@
+     // a comida comida (ou fora da época) deixa de existir sob a marca
+     if ((marcaQuadros = (marcaQuadros + 1) % 15) !== 0) return;
+     const l = { x: comidaMarcada.x, z: comidaMarcada.z };
+-    const ainda = tempo ? procurarComida(l.x, alturaChaoEm(l), l.z, fracaoDoAno(tempo.estado()), 0.3, 2.2) : null;
++    const ainda = tempo ? procurarComida(l.x, alturaChaoEm(l), l.z, fracaoDoAno(tempo.estado()), (window as any).__CF3 ? 0.08 : 0.3, 2.2) : null;
+     // a marca que não é de bicho inimigo sai também quando o alvo sai da tela
+     if (!ainda || !sobrevivencia.ligada() || !naTelaMundo(l.x, alturaChaoEm(l), l.z)) {
+       corpo.marcar('');
+--- a/web/src/sim/cacadores.ts	2026-12-27 01:25:25.908517174 +0000
++++ b/web/src/sim/cacadores.ts	2026-12-27 20:30:52.226891585 +0000
+@@ -709,7 +709,9 @@
+     if (c.golpeT > 0) {
+       // O golpe: o corpo vai rápido até o fim do salto ou da linha.
+       const u = Math.min(1, dt / c.golpeT);
+-      moverContornando(c, c.gx - c.x, c.gz - c.z, Math.hypot(c.gx - c.x, c.gz - c.z) * u, q, true);
++      const gv = (globalThis as any).__CF6 ? ((c as any).gv ??= Math.hypot(c.gx - c.x, c.gz - c.z) / c.golpeT) * dt : Infinity;
++      moverContornando(c, c.gx - c.x, c.gz - c.z, Math.min(gv, Math.hypot(c.gx - c.x, c.gz - c.z) * u), q, true);
++      if (c.golpeT <= dt) (c as any).gv = undefined;
+       c.golpeT = Math.max(0, c.golpeT - dt);
+       return;
+     }
+@@ -1049,6 +1051,10 @@
+         if (q.parede(c.x + ((j.x - c.x) * u) / dist, c.z + ((j.z - c.z) * u) / dist)) return 'parede';
+       }
+     }
++    if ((globalThis as any).__CF7 && (q as any).prof) {
++      const L = Math.hypot(j.x - c.x, j.z - c.z), lim = c.especie === 'carnivoro' ? t.agua_m : 0.449;
++      if (L <= ateParede) for (let u = 0.2; u < L; u += 0.2) if ((q as any).prof(c.x + (j.x - c.x) * u / L, c.z + (j.z - c.z) * u / L) > lim) return 'agua';
++    }
+     const n = Math.max(0, Math.round(t.fogo_amostras));
+     for (let k = 1; k <= n; k++) {
+       const u = k / (n + 1);
+--- a/web/src/sim/comer.ts	2026-12-27 01:25:25.908517174 +0000
++++ b/web/src/sim/comer.ts	2026-12-27 20:37:20.759746527 +0000
+@@ -115,6 +115,7 @@
+   pz: number;
+   /** E3c: podre (no chão depois dos dias bons): faz mal leve. */
+   podre: boolean;
++  alt?: number;
+ }
+ 
+ /**
+@@ -177,8 +178,11 @@
+       d = dg; y = pontos[o + 1];
+     }
+     if (d > dMax || y - chaoY > alcanceAlto) continue;
++    const W = globalThis as any, ev = W.__evLoc;
++    if (ev && Math.hypot((noChao ? cx : gx) - ev.x, (noChao ? cz : gz) - ev.z) < 0.5) continue;
++    if (W.__PISO && y - chaoY < -1.4) continue;
+     dMax = d;
+-    melhor = { especie, semente: s, x: gx, z: gz, d, px: noChao ? cx : gx, pz: noChao ? cz : gz, podre: e.fase === 'podre' };
++    melhor = { especie, semente: s, x: gx, z: gz, d, px: noChao ? cx : gx, pz: noChao ? cz : gz, podre: e.fase === 'podre', alt: y - chaoY };
+   }
+   return melhor;
+ }
+--- a/web/src/sim/perigo.ts	2026-12-27 01:25:25.918340791 +0000
++++ b/web/src/sim/perigo.ts	2026-12-27 20:30:52.226315558 +0000
+@@ -159,7 +159,8 @@
+     ? [0, ...DESVIOS.map((d) => d * lado), ...DESVIOS.map((d) => -d * lado)]
+     : [0, ...DESVIOS.flatMap((d) => [d, -d])];
+   // Sem nenhum rumo com folga à frente, serve o que dá o passo.
+-  let d = angulos.find((v) => folgado(base + v)) ?? angulos.find((v) => livre(base + v, passo));
++  const CF6 = lancado && (globalThis as any).__CF6;
++  let d = CF6 ? angulos.find((v) => folgado(base + v, Math.max(olha, passo))) : angulos.find((v) => folgado(base + v)) ?? angulos.find((v) => livre(base + v, passo));
+   if (d === undefined) return false;
+   if (b.desvio && lado) {
+     // Rente à quina a abertura vai e volta: segue no rumo em que está até haver folga de verdade para endireitar.
+--- a/web/src/sobrevivencia.ts	2026-12-27 20:01:59.536889907 +0000
++++ b/web/src/sobrevivencia.ts	2026-12-27 20:37:20.767793022 +0000
+@@ -775,7 +775,9 @@
+       procuraS = DEFS.instinto.procura_s;
+       const r = raioDoInstinto(f, DEFS.instinto);
+       // E3d: a carnívora não vai à fruta (não alimenta).
++      const W = globalThis as any; if (W.__CF5) W.__EV = evitar;
+       instintoAlvo = f > 0 && come(dieta, 'fruta') ? opts.procurarComida(r, C.alcance_alto, (e) => !recusas.recusa(e)) : null;
++      W.__EV = null;
+     }
+     const pos = opts.posicao();
+     if (evitar && (evitar.s -= dt) <= 0) evitar = null;
