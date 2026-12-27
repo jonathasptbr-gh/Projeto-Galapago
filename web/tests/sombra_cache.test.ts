@@ -311,6 +311,8 @@ function rendererFalso() {
   const gl = {
     FRAMEBUFFER, READ_FRAMEBUFFER, DRAW_FRAMEBUFFER, DEPTH_BUFFER_BIT: 0x100, NEAREST: 0x2600,
     drawingBufferWidth: 400, drawingBufferHeight: 800,
+    COLOR_ATTACHMENT0: 0x8ce0, TEXTURE_2D: 0xde1, NONE: 0,
+    framebufferTexture2D: vi.fn(), drawBuffers: vi.fn(), deleteTexture: vi.fn(),
     invalidateFramebuffer: vi.fn(),
     bindFramebuffer: (alvo: number, fb: object | null): void => {
       if (alvo === FRAMEBUFFER || alvo === READ_FRAMEBUFFER) real.read = fb;
@@ -789,7 +791,7 @@ describe('tesoura do passe de sombra (L5)', () => {
     OTIM.sombraD16 = true;
   });
 
-  it('lote 12: o mapa em 16 bits e cor R8 nasce antes do three (já com tesoura); desligada, o do three volta', () => {
+  it('lote 12: o mapa em 16 bits, sem cor, nasce antes do three (já com tesoura); desligada, o do three volta', () => {
     OTIM.cacheSombra = false;
     OTIM.sombraD16 = true;
     const f = rendererFalso();
@@ -802,9 +804,18 @@ describe('tesoura do passe de sombra (L5)', () => {
     expect(mapa.depthTexture!.type).toBe(THREE.UnsignedShortType);
     expect(mapa.depthTexture!.format).toBe(THREE.DepthFormat);
     expect(mapa.depthTexture!.compareFunction).toBe(THREE.LessEqualCompare);
-    expect(mapa.texture.format).toBe(THREE.RedFormat);
+    // A cor sai do framebuffer do mapa uma vez só, e o alvo da cena volta a ser o ligado.
+    const solta = f.gl.framebufferTexture2D;
+    expect(solta.mock.calls).toEqual([[f.gl.FRAMEBUFFER, f.gl.COLOR_ATTACHMENT0, f.gl.TEXTURE_2D, null, 0]]);
+    expect(f.gl.drawBuffers).toHaveBeenCalledWith([f.gl.NONE]);
+    expect(f.r.getRenderTarget()).toBe(f.alvoCena);
     passe(f, m);
     expect(m.sol.shadow.map).toBe(mapa);
+    expect(solta).toHaveBeenCalledTimes(1);
+    // O contexto volta: o three monta outro framebuffer, com a cor, e ela sai dele também.
+    (f.r.properties.get(mapa) as { __webglFramebuffer: object }).__webglFramebuffer = { fb: 'novo' };
+    passe(f, m);
+    expect(solta).toHaveBeenCalledTimes(2);
     OTIM.sombraD16 = false;
     passe(f, m);
     expect(m.sol.shadow.map).not.toBe(mapa);

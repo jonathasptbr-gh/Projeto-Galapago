@@ -106,14 +106,14 @@ O MODO escolhe: NATURAL é o `Pipeline` sem gancho; ARTÍSTICO, a pintura. Ela j
 
 ## Sombra do sol
 
-Arquivos: `sombra_tela.ts`, `sombra_cache.ts`, `sombra_altura.ts`, `sombra_blocos.ts`, `sombra_juntas.ts`, `sombra_encaixe.ts`, `sombra_esmaecer.ts`, `sombra_indexada.ts`, `sombra_amostras.ts`, `sombra_chao.ts`, `sombra_contorno.ts`, `sombra_faixa.ts`, `caixa_sombra.ts`, `copa_sombra_simples.ts`
+Arquivos: `sombra_tela.ts`, `sombra_cache.ts`, `sombra_altura.ts`, `sombra_blocos.ts`, `sombra_juntas.ts`, `sombra_encaixe.ts`, `sombra_esmaecer.ts`, `sombra_indexada.ts`, `sombra_amostras.ts`, `sombra_chao.ts`, `sombra_contorno.ts`, `sombra_faixa.ts`, `sombra_alvo.ts`, `caixa_sombra.ts`, `copa_sombra_simples.ts`
 
 O mapa da ALTA tem a densidade de 4096 (regra do operador). **A caixa** ([`caixa_sombra.ts`](../../web/src/caixa_sombra.ts), `caixaSombraPelaTela`) sai da pegada da vista no aspecto real da tela, com giro e sol livres, em volta do centro da tela.
 
 - O texel no mundo é fixo, e o mapa cresce com a caixa: quem a dimensiona é a vista íntima. São duas faixas de zoom (`FAIXAS_SOMBRA`), com sobreposição contra o vaivém da pinça: a caixa única redesenharia o mapa maior em todo zoom.
 - **A caixa anda** (`passoDaCaixa`): com topo ou chão além de `ALTURA_ACIMA` e `ALTURA_ABAIXO`, a vista passa do mapa de um lado e sobra mapa do outro. Ela vai, em texels inteiros, até caber o lido e mais `FOLGA_BORDA_U`. Vista maior que o mapa: só até a borda dela, e andando redesenha.
 - **Os dois mapas ficam vivos:** o da outra faixa nasce no boot e a troca só aponta `shadow.map` para ele. Girar o aparelho ou mudar a janela refaz na hora o mapa em uso; o da outra faixa, só com a tela assentada.
-- Profundidade de 16 bits (`sombraD16`; a câmera é ortográfica, e o degrau fica bem abaixo do `bias`) e cor R8, que ninguém lê. Quem não recorta por alfa compila um fragmento vazio (`sombraFragmentoVazio`).
+- Profundidade de 16 bits (`sombraD16`; a câmera é ortográfica, e o degrau fica bem abaixo do `bias`) e sem cor, que ninguém lia ([`sombra_alvo.ts`](../../web/src/sombra_alvo.ts) a tira do alvo do three). Quem não recorta por alfa compila um fragmento vazio (`sombraFragmentoVazio`).
 
 **O que entra no passe** ([`sombra_tela.ts`](../../web/src/sombra_tela.ts)):
 

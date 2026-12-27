@@ -46,6 +46,7 @@ import {
   vigiadosAndaram,
   vigiadosMudaram,
 } from './sombra_cache';
+import { novoMapaDaSombra, tirarCorDoAlvo } from './sombra_alvo';
 
 /**
  * SOMBRA SÓ DO QUE PODE APARECER NA TELA (otimização, 2026-12-12).
@@ -786,8 +787,9 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
   };
   const gl = renderer.getContext() as WebGL2RenderingContext;
   // L1.10: a cor do mapa de sombra nunca é lida (luz e feixes leem o
-  // `depthTexture`). Ao sair do alvo dela, o descarte avisa a GPU de ladrilhos
-  // (Adreno) que não precisa gravar 4096² de cor na memória.
+  // `depthTexture`). O de 16 bits não tem cor (`sombra_alvo`); no do three
+  // (`sombraD16` desligada), o descarte ao sair do alvo avisa a GPU de
+  // ladrilhos (Adreno) que não precisa gravá-la na memória.
   let sombraEmCurso: THREE.LightShadow | null = null;
   const trocarAlvo = renderer.setRenderTarget.bind(renderer);
   renderer.setRenderTarget = (alvo, face, nivel): void => {
@@ -1493,7 +1495,7 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
     const prof = new THREE.DepthTexture(RESERVA, RESERVA, dt.type);
     prof.format = dt.format;
     const nova = new THREE.WebGLRenderTarget(RESERVA, RESERVA, { depthTexture: prof });
-    renderer.initRenderTarget(nova);
+    tirarCorDoAlvo(renderer, nova);
     cache.reserva = nova;
     return nova;
   };
@@ -1885,9 +1887,9 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
    * `UnsignedIntType` (24 bits, 32 na memória) e reaproveita um mapa que já
    * exista. Aqui o mapa nasce igual ao dele (mesmo alvo, formato, filtro e
    * comparação), só que em `UnsignedShortType` (DEPTH_COMPONENT16): metade da
-   * banda e da memória da profundidade. A cor, que ninguém lê (L1.10: só se
-   * descarta), nasce em R8 em vez de RGBA8: ¼ da memória. Com a chave
-   * desligada, um mapa de 16 bits é solto e o three faz o dele.
+   * banda e da memória da profundidade, e sem a cor, que ninguém lê
+   * (`sombra_alvo`). Com a chave desligada, um mapa de 16 bits é solto e o
+   * three faz o dele, com cor.
    */
   const prepararMapa = (sol: THREE.DirectionalLight): void => {
     if (renderer.shadowMap.type !== THREE.PCFShadowMap) return;
@@ -1895,7 +1897,11 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
     const tipo = OTIM.sombraD16 ? THREE.UnsignedShortType : THREE.UnsignedIntType;
     const atual = sombra.map;
     if (atual !== null) {
-      if (atual.depthTexture === null || atual.depthTexture.type === tipo) return;
+      if (atual.depthTexture === null || atual.depthTexture.type === tipo) {
+        // Todo quadro: na volta do contexto o three monta o framebuffer de novo, com a cor.
+        if (OTIM.sombraD16 && atual.depthTexture !== null) tirarCorDoAlvo(renderer, atual as THREE.WebGLRenderTarget);
+        return;
+      }
       atual.depthTexture.dispose();
       atual.dispose();
       sombra.map = null;
@@ -1903,15 +1909,8 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
     if (!OTIM.sombraD16) return;
     const teto = renderer.capabilities?.maxTextureSize ?? Infinity;
     const w = Math.min(sombra.mapSize.x, teto), h = Math.min(sombra.mapSize.y, teto);
-    const alvo = new THREE.WebGLRenderTarget(w, h, { format: THREE.RedFormat });
-    const prof = new THREE.DepthTexture(w, h, THREE.UnsignedShortType);
-    prof.name = sol.name + '.shadowMap';
-    prof.format = THREE.DepthFormat;
-    prof.compareFunction = renderer.state.buffers.depth.getReversed() ? THREE.GreaterEqualCompare : THREE.LessEqualCompare;
-    prof.minFilter = THREE.LinearFilter;
-    prof.magFilter = THREE.LinearFilter;
-    alvo.depthTexture = prof;
-    sombra.map = alvo;
+    sombra.map = novoMapaDaSombra(w, h, sol.name + '.shadowMap', renderer.state.buffers.depth.getReversed());
+    tirarCorDoAlvo(renderer, sombra.map as THREE.WebGLRenderTarget);
     sombra.camera.updateProjectionMatrix();
   };
 
