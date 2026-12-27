@@ -36,16 +36,16 @@ export interface ResumoEstresse {
   ruido_pct: number | null;
   /** A margem de cada estação (%, 95%): metade da largura da faixa. */
   margem_pct: number | null;
-  /** O FPS de cada rodada em relação à primeira (%): negativo, o aparelho ficou mais lento. */
+  /** O FPS de cada rodada em relação à primeira das que entraram (%): negativo, o aparelho ficou mais lento. */
   rodada_pct: number[];
 }
 
-/** `null` sem nenhuma rodada inteira. As estações são as da primeira rodada inteira; rodada com estação faltando fica de fora. */
-export function resumirEstresse(visitas: readonly VisitaEstresse[]): ResumoEstresse | null {
-  const validas = visitas.filter((v) => v.fps > 0), ids = [...new Set(validas.map((v) => v.estacao))];
+/** `estacoes`: as do roteiro. Rodada em que falta alguma delas fica de fora; `null` sem nenhuma rodada inteira. */
+export function resumirEstresse(visitas: readonly VisitaEstresse[], estacoes: readonly string[]): ResumoEstresse | null {
+  const validas = visitas.filter((v) => v.fps > 0), ids = [...new Set(estacoes)];
   const de = (estacao: string, rodada: number): number | undefined => validas.find((v) => v.estacao === estacao && v.rodada === rodada)?.fps;
   const rodadas = [...new Set(validas.map((v) => v.rodada))].sort((a, b) => a - b).filter((r) => ids.every((id) => de(id, r) !== undefined));
-  if (!rodadas.length) return null;
+  if (!rodadas.length || !ids.length) return null;
   const y = ids.map((id) => rodadas.map((r) => Math.log(de(id, r)!))), S = ids.length, R = rodadas.length;
   const daEstacao = y.map(media), geral = media(daEstacao), daRodada = rodadas.map((_, j) => media(y.map((l) => l[j])) - geral);
   // Com uma estação só não há como separar a rodada do ruído: o que varia entre as rodadas é tudo ruído.

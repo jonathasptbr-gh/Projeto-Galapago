@@ -35,7 +35,7 @@ test('MAPA DE ESTRESSE: duas rodadas em ordens opostas, a mesma cena nas duas, o
   await page.goto('/?semente=42&debug=1', { waitUntil: 'domcontentloaded' });
   await abriu();
   await page.evaluate(() => Object.assign(window.__GALAPAGO__.corpo, { _autoEspera: 1e9, autonomia: 'parado' }));
-  await expect(page.locator('#grupoMedicao #mapaEstresse')).toHaveText('MAPA DE ESTRESSE (≈10 MIN)');
+  await expect(page.locator('#grupoMedicao #mapaEstresse')).toHaveText('MAPA DE ESTRESSE (≈11 MIN)');
 
   await page.evaluate(() => { sessionStorage.removeItem('janelas'); window.__GALAPAGO__.irAoMapaTestes('estresseCurto'); });
   await page.waitForURL(/ensaio=1/, { timeout: 120_000 });

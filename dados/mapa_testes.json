@@ -346,25 +346,25 @@
       }
     },
     "estresse": {
-      "estacoes": [ "e-sombra", "e-fogo", "e-copas", "e-agua", "e-tudo", "e-montanha", "e-noite" ],
+      "estacoes": [ "e-sombra", "e-copas", "e-fogo", "e-agua", "e-tudo", "e-montanha", "e-noite" ],
       "corrida": false,
       "gpu": [],
       "gpu_teto_s": 0,
       "descanso_s": 6,
-      "tempos": { "aquecer_s": 1, "aquecer_quadros": 30, "aquecer_max_s": 40, "medir_s": 3, "medir_quadros": 60, "aquecer_gpu_s": 2.5 },
+      "tempos": { "aquecer_s": 1, "aquecer_quadros": 30, "aquecer_max_s": 40, "medir_s": 2, "medir_quadros": 60, "aquecer_gpu_s": 2.5 },
       "vazao": {
         "acalmar_s": 2,
-        "trecho_s": 5,
+        "trecho_s": 3,
         "trecho_quadros": 30,
-        "rodadas": 3,
+        "rodadas": 4,
         "estacoes": [
-          { "estacao": "e-sombra", "medir_s": 10 },
-          { "estacao": "e-fogo", "medir_s": 10 },
-          { "estacao": "e-copas", "medir_s": 10 },
-          { "estacao": "e-agua", "medir_s": 10 },
-          { "estacao": "e-tudo", "medir_s": 10 },
-          { "estacao": "e-montanha", "medir_s": 10 },
-          { "estacao": "e-noite", "medir_s": 10 }
+          { "estacao": "e-sombra", "medir_s": 6 },
+          { "estacao": "e-copas", "medir_s": 6 },
+          { "estacao": "e-fogo", "medir_s": 6 },
+          { "estacao": "e-agua", "medir_s": 6 },
+          { "estacao": "e-tudo", "medir_s": 6 },
+          { "estacao": "e-montanha", "medir_s": 6 },
+          { "estacao": "e-noite", "medir_s": 6 }
         ]
       }
     },

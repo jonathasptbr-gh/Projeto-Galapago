@@ -218,8 +218,9 @@ describe('GerenciadorJanela', () => {
 
     expect(gerente.atualizar(-1000, -1000)).toBe(true);
 
-    expect(gerente.deslocamento).toEqual([-64 * TAMANHO_CHUNK, -64 * TAMANHO_CHUNK]);
-    expect(gerente.origem).toEqual([-64 * TAMANHO_CHUNK, -64 * TAMANHO_CHUNK]);
+    // O salto longe cai com o corpo no meio da janela, não só até caber.
+    expect(gerente.deslocamento).toEqual([-65 * TAMANHO_CHUNK, -65 * TAMANHO_CHUNK]);
+    expect(gerente.origem).toEqual([-65 * TAMANHO_CHUNK, -65 * TAMANHO_CHUNK]);
     const [ox] = gerente.origem;
     expect(-1000 - ox).toBeGreaterThanOrEqual(16); // com a margem
     expect(gerente.atualizar(-1000 - ox, -1000 - ox)).toBe(false);

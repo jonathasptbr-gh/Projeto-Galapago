@@ -92,9 +92,9 @@ Arquivos: `vazao_motor.ts`, `sim/vazao.ts`, `sim/carga_cpu.ts`
 - **Trechos:** entre um e outro a fila esvazia e as cargas fixas, a da GPU e a da CPU, dizem o relógio; essa pausa não conta. Os 5% piores são o p95 do intervalo entre quadros. O primeiro trecho só acalma; o interrompido só vale se for o único.
 - **Ler:** com `depois`, o começo se compara com o possível de antes, e o fim com o de depois. O navegador ainda mostra na tela o que couber, e a espera pela GPU ocupa a CPU: os dois custos estão dentro. `aparelho` traz as cargas para comparar celulares.
 - **Qual número vale:** o real diz quanto o aparelho aguenta; o MAPA DE TESTES acha o que pesa. O possível é prudente no lugar pesado e fica bem abaixo do real no leve. O `relogio` dos trechos não corrige o FPS: sai baixo, e a suspeita, sem prova, é que a carga se mede com a fila já vazia.
-- **MAPA DE ESTRESSE (~10 min)**, o teste de otimizar (roteiro `estresse`): 7 estações, cada uma o pior caso de um tipo de peso, medidas paradas e depois 10 s sem limite, em 3 rodadas de ordens diferentes (`ordemDaRodada`). O MAPA DE TESTES segue como o teste longo, o da jogatina.
+- **MAPA DE ESTRESSE (~11 min)**, o teste de otimizar (roteiro `estresse`): 7 estações, cada uma o pior caso de um tipo de peso, medidas paradas e depois 6 s sem limite, em 4 rodadas de ordens diferentes (`ordemDaRodada`; aos pares, o calor não favorece nenhuma). O MAPA DE TESTES é o longo.
 - **As 7:** sombra (bosque de outono, sol baixo), grama e copas (mata), pedra e água (alto), lago na cheia, incêndio com ventania, noite de vagalumes e tudo junto (mata, sol baixo, vento e fogo). Tempestade fica de fora: sem sombra do sol, no S24 é das leves, e a chuva apaga o fogo.
-- **Resultado** (`resumirEstresse`): o FPS da estação é a média das rodadas, e a faixa de 95% sai do que sobra depois de separar a estação da rodada; `rodada_pct` é o calor. O relógio anda 1 h de jogo em 16 s: a hora do sol baixo cabe no passo. Depois de estação com fogo vem outro lugar.
+- **Resultado** (`resumirEstresse`): o FPS da estação é a média das rodadas, e a faixa de 95% sai do que sobra depois de separar a estação da rodada; `rodada_pct` é o calor. Visita ou rodada interrompida fica de fora. Depois de fogo vem outro lugar.
 
 ### Teto da tela
 Arquivos: `teto_tela_view.ts`, `teto_tela_worker.ts`, `sim/teto_tela.ts`

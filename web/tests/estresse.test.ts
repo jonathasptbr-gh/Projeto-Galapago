@@ -108,9 +108,16 @@ describe('MAPA DE ESTRESSE: as rodadas', () => {
     }
   });
 
-  it('dura cerca de 10 minutos', () => {
-    expect(duracaoPrevista(cfg, 'estresse')).toBeGreaterThan(540);
-    expect(duracaoPrevista(cfg, 'estresse')).toBeLessThanOrEqual(615);
+  it('dura cerca de 10 minutos, em rodadas aos pares', () => {
+    expect(duracaoPrevista(cfg, 'estresse')).toBeGreaterThan(570);
+    expect(duracaoPrevista(cfg, 'estresse')).toBeLessThanOrEqual(660);
+    // Aos pares, toda estação fica, na média, no meio da rodada: o calor de uma rodada não favorece nenhuma.
+    expect(R % 2).toBe(0);
+    const passos = visitas(montarRoteiro(cfg, 'estresse'));
+    for (const id of v.estacoes) {
+      const vez = Array.from({ length: R }, (_, r) => passos.filter((x) => x.rodada === r).findIndex((x) => x.id === id));
+      expect(vez.reduce((s, x) => s + x, 0) / R, id).toBe(3);
+    }
   });
 
   it('os dados quebrados não abrem o roteiro', () => {
@@ -120,9 +127,11 @@ describe('MAPA DE ESTRESSE: as rodadas', () => {
       return validarConfig(c);
     };
     expect(torto((c) => { c.versoes.estresse.vazao!.rodadas = 1; })).toEqual(['estresse: rodadas']);
+    expect(torto((c) => { c.versoes.estresse.vazao!.rodadas = 3; })).toEqual(['estresse: rodadas']);
     expect(torto((c) => { c.versoes.estresse.vazao!.estacoes[0].depois = true; })).toEqual(['estresse: rodadas']);
     expect(torto((c) => { c.estresse[0].lugar = 'nenhum'; })).toContain('estação repetida ou sem lugar');
     expect(torto((c) => { c.estresse[0].id = 'mata'; })).toContain('estação repetida ou sem lugar');
+    expect(torto((c) => { c.estresse[0].cena = {} as never; })).toEqual(['estação e-sombra']);
   });
 
   it('o salto de uma estação para a outra cai sempre na mesma janela, venha de onde vier', () => {
@@ -141,10 +150,12 @@ describe('MAPA DE ESTRESSE: as rodadas', () => {
 describe('MAPA DE ESTRESSE: o FPS de cada estação e a margem', () => {
   const tabela = (porEstacao: Record<string, number[]>): VisitaEstresse[] =>
     Object.entries(porEstacao).flatMap(([estacao, f]) => f.map((fps, rodada) => ({ estacao, rodada, fps })));
+  /** Sem a lista, as estações do roteiro são as que têm visita. */
+  const resumo = (visitas: VisitaEstresse[], estacoes = visitas.map((x) => x.estacao)) => resumirEstresse(visitas, estacoes);
 
   it('o que o aparelho perde de uma rodada para a outra sai da margem', () => {
     // Três estações, e cada rodada 5% mais lenta que a anterior em todas: nenhum ruído.
-    const r = resumirEstresse(tabela({ a: [100, 95, 90.25], b: [60, 57, 54.15], c: [80, 76, 72.2] }))!;
+    const r = resumo(tabela({ a: [100, 95, 90.25], b: [60, 57, 54.15], c: [80, 76, 72.2] }))!;
     expect(r.estacoes.map((e) => e.estacao)).toEqual(['b', 'c', 'a']);
     expect(r.rodada_pct).toEqual([0, -5, -9.7]);
     expect([r.ruido_pct, r.margem_pct]).toEqual([0, 0]);
@@ -152,7 +163,7 @@ describe('MAPA DE ESTRESSE: o FPS de cada estação e a margem', () => {
   });
 
   it('o ruído vira margem, a mesma parte do FPS em todas', () => {
-    const r = resumirEstresse(tabela({ a: [100, 104, 96], b: [60, 58, 62], c: [80, 80, 80] }))!;
+    const r = resumo(tabela({ a: [100, 104, 96], b: [60, 58, 62], c: [80, 80, 80] }))!;
     expect(r.rodadas).toEqual([0, 1, 2]);
     expect(r.ruido_pct!).toBeGreaterThan(2);
     expect(r.ruido_pct!).toBeLessThan(5);
@@ -166,16 +177,24 @@ describe('MAPA DE ESTRESSE: o FPS de cada estação e a margem', () => {
   });
 
   it('rodada pela metade fica de fora; uma só não tem margem; sem nenhuma, não há resultado', () => {
-    const meia = resumirEstresse([...tabela({ a: [100, 98], b: [60, 59] }), { estacao: 'a', rodada: 2, fps: 30 }])!;
+    const meia = resumo([...tabela({ a: [100, 98], b: [60, 59] }), { estacao: 'a', rodada: 2, fps: 30 }])!;
     expect(meia.rodadas).toEqual([0, 1]);
     expect(meia.estacoes.find((e) => e.estacao === 'a')!.rodadas).toEqual([100, 98]);
-    const uma = resumirEstresse(tabela({ a: [100], b: [60] }))!;
+    const uma = resumo(tabela({ a: [100], b: [60] }))!;
     expect([uma.margem_pct, uma.ruido_pct, uma.estacoes[0].faixa]).toEqual([null, null, null]);
-    expect(resumirEstresse([])).toBeNull();
-    expect(resumirEstresse([{ estacao: 'a', rodada: 0, fps: 0 }])).toBeNull();
+    expect(resumo([])).toBeNull();
+    expect(resumo([{ estacao: 'a', rodada: 0, fps: 0 }])).toBeNull();
+    // Parado no meio da primeira rodada: as estações que faltam são do roteiro, e a rodada não fechou.
+    expect(resumo(tabela({ a: [100], b: [60] }), ['a', 'b', 'c'])).toBeNull();
+    expect(resumo(tabela({ a: [100, 98], b: [60], c: [80, 79] }), ['a', 'b', 'c'])!.rodadas).toEqual([0]);
+    expect(resumo([], [])).toBeNull();
+    // Conta à mão, 2 estações e 2 rodadas (1 grau, t = 12,706): o que sobra é ln 2 / 2, e a margem, t × isso / √2.
+    const mao = resumo(tabela({ a: [100, 200], b: [100, 100] }).reverse())!;
+    expect([mao.rodadas, mao.ruido_pct, mao.margem_pct]).toEqual([[0, 1], 41.4, 2150.6]);
     // Uma estação só: o que varia entre as rodadas é ruído.
-    expect(resumirEstresse(tabela({ a: [100, 90, 110] }))!.margem_pct!).toBeGreaterThan(10);
-    expect([t95(0), t95(1), t95(12), t95(30), t95(200)]).toEqual([Infinity, 12.706, 2.179, 2.042, 1.96]);
+    expect(resumo(tabela({ a: [100, 90, 110] }))!.margem_pct!).toBeGreaterThan(10);
+    expect([t95(0), t95(1), t95(12), t95(18), t95(30), t95(200)]).toEqual([Infinity, 12.706, 2.179, 2.101, 2.042, 1.96]);
+    for (let g = 2; g <= 31; g++) expect(t95(g), `${g}`).toBeLessThan(t95(g - 1));
   });
 
   it('a tela diz o FPS de cada lugar, a faixa, as rodadas e quanto confiar', () => {
@@ -183,7 +202,7 @@ describe('MAPA DE ESTRESSE: o FPS de cada estação e a margem', () => {
     const lugar = (estacao: string, rodada: number, fps: number, limita: 'CPU' | 'GPU' = 'GPU', aviso: string | null = null) =>
       ({ estacao, rodada, rotulo: estacao.toUpperCase(), aviso, real: real(fps, limita), comparado: null, comparado_fim: null, provados: 9, enviados_na_prova: 9 });
     const lugares = [lugar('a', 0, 100), lugar('b', 0, 60), lugar('b', 1, 54, 'CPU'), lugar('a', 1, 92), lugar('a', 2, 88, 'GPU', 'a cena está sem fogo'), lugar('b', 2, 53)];
-    const estresse = resumirEstresse(lugares.map((l) => ({ estacao: l.estacao, rodada: l.rodada, fps: l.real.fps })));
+    const estresse = resumo(lugares.map((l) => ({ estacao: l.estacao, rodada: l.rodada, fps: l.real.fps })));
     const r = { estado: 'fim', motivo: null, roteiro: 'estresse', duracao_s: 590, energia: null, estresse, fps_real: { lugares, aparelho: { carga_gpu_ms: 1.4, carga_cpu_ms: 0.6 } } } as unknown as ResultadoMapa;
     const s = linhasDoResultado(r), texto = s.flatMap((x) => [x.titulo, x.destaque ?? '', ...x.linhas]).join('\n');
     expect(s.map((x) => x.titulo)).toEqual(['B', 'A', 'QUANTO CONFIAR', 'PARA COMPARAR CELULARES']);
@@ -193,10 +212,27 @@ describe('MAPA DE ESTRESSE: o FPS de cada estação e a margem', () => {
     expect(texto).toContain('quem limita: GPU em 2 de 3 rodadas, CPU nas outras');
     expect(texto).toMatch(/entre \d+ e \d+, com 95% de confiança/);
     expect(texto).toContain('⚠ cena errada na rodada 3: a cena está sem fogo');
-    expect(texto).toMatch(/margem de cada lugar: [\d,]+% para mais ou para menos/);
+    expect(texto).toMatch(/margem de cada lugar: [\d,]+% para mais ou para menos\n {3}vale dentro deste teste/);
+    // Menos de meio por cento não ganha sinal.
+    expect(linhasDoResultado({ ...r, estresse: { ...estresse!, rodada_pct: [0, -0.3, 0.4] } } as ResultadoMapa).at(-2)!.linhas.join('\n')).toContain('primeira: 0% · 0% · 0%');
     expect(texto).toContain('cada rodada em relação à primeira: 0% · −9% · −12%');
     expect(texto).toContain('⚠ o celular esquentou: a última rodada ficou 12% mais lenta');
     // Interrompido antes de fechar uma rodada: diz isso, sem inventar número.
     expect(linhasDoResultado({ ...r, estresse: null } as ResultadoMapa)[0].linhas).toEqual(['nenhuma rodada chegou ao fim: sem resultado']);
+    expect(texto).not.toContain('chegaram ao fim');
+    // Parado no meio da terceira rodada: só as duas inteiras entram, e a tela avisa.
+    const telaCom = (quais: typeof lugares) => linhasDoResultado({
+      ...r, estresse: resumo(quais.map((l) => ({ estacao: l.estacao, rodada: l.rodada, fps: l.real.fps })), ['a', 'b']), fps_real: { ...r.fps_real!, lugares: quais },
+    } as unknown as ResultadoMapa);
+    const cortado = telaCom(lugares.filter((l) => l.rodada < 2 || l.estacao === 'a'));
+    expect(cortado.at(-2)!.linhas).toContain('⚠ só 2 de 3 rodadas chegaram ao fim e entraram na conta');
+    expect(cortado[0].linhas).toContain('em cada rodada: 60 · 54');
+    // Uma rodada só: o FPS de cada lugar, sem faixa, sem margem e sem ruído.
+    const uma = telaCom(lugares.filter((l) => l.rodada === 0));
+    expect(uma.at(-2)!.linhas).toEqual(['⚠ uma rodada só: sem margem de erro', 'cada rodada em relação à primeira: 0%']);
+    expect(uma[0].linhas).toEqual(['em cada rodada: 60', 'nos 5% piores quadros: 52 FPS', 'quem limita: GPU']);
+    // Estação do resumo sem visita na lista: o nome é o id, e não se inventa o pior quadro.
+    const semVisita = linhasDoResultado({ ...r, fps_real: { ...r.fps_real!, lugares: lugares.filter((l) => l.estacao === 'a') } } as unknown as ResultadoMapa)[0];
+    expect([semVisita.titulo, semVisita.linhas.some((l) => l.includes('piores'))]).toEqual(['b', false]);
   });
 });

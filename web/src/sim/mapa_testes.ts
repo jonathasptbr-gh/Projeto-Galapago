@@ -128,7 +128,7 @@ export type PassoMapa =
 
 /** Todas as estações: as dos piores lugares e as do MAPA DE ESTRESSE, cada uma no lugar da estação que ela cita. */
 export function todasAsEstacoes(cfg: ConfigMapaTestes): EstacaoEnsaio[] {
-  return [...cfg.estacoes, ...(cfg.estresse ?? []).flatMap(({ lugar, ...e }): EstacaoEnsaio[] => {
+  return [...cfg.estacoes, ...cfg.estresse.flatMap(({ lugar, ...e }): EstacaoEnsaio[] => {
     const l = cfg.estacoes.find((x) => x.id === lugar);
     return l ? [{ ...e, x: l.x, z: l.z, yaw: l.yaw }] : [];
   })];
@@ -137,7 +137,8 @@ export function todasAsEstacoes(cfg: ConfigMapaTestes): EstacaoEnsaio[] {
 /**
  * A ordem das estações na rodada `r` (índices de 0 a `n` − 1): ida, volta, salteada e a salteada de volta. Cada par
  * de rodadas põe toda estação, na média, no meio do roteiro: o que o aparelho esquenta do começo ao fim de uma
- * rodada não favorece nenhuma. A salteada troca os vizinhos, para a cena de antes não ser sempre a mesma.
+ * rodada não favorece nenhuma, desde que as rodadas sejam em número par. Com 7 estações a salteada troca os vizinhos,
+ * para a cena de antes não ser sempre a mesma.
  */
 export function ordemDaRodada(n: number, r: number): number[] {
   const mdc = (a: number, b: number): number => (b ? mdc(b, a % b) : a);
@@ -154,7 +155,7 @@ export function validarConfig(cfg: ConfigMapaTestes): string[] {
   const todas = todasAsEstacoes(cfg), ids = new Set(todas.map((e) => e.id));
   if (!Number.isInteger(cfg.semente)) erros.push('semente');
   if (![1, 2, 3].includes(cfg.sub_bosque)) erros.push('sub_bosque');
-  if (ids.size !== cfg.estacoes.length + (cfg.estresse ?? []).length) erros.push('estação repetida ou sem lugar');
+  if (ids.size !== cfg.estacoes.length + cfg.estresse.length) erros.push('estação repetida ou sem lugar');
   for (const e of [...todas, cfg.corrida]) if (![e.x, e.z, e.yaw].every(Number.isFinite) || !e.cena?.clima) erros.push(`estação ${e.id}`);
   for (const e of todas) if (!(e.esperado?.chamadas > 0 && e.esperado.triangulos > 0)) erros.push(`esperado de ${e.id}`);
   if (!cfg.corrida.ate.length) erros.push('corrida sem pontos');
@@ -166,7 +167,7 @@ export function validarConfig(cfg: ConfigMapaTestes): string[] {
     if (reais && (reais.join() !== v.estacoes.join() || v.vazao!.estacoes.some((e) => !(e.medir_s >= 0)))) erros.push(`${nome}: vazão`);
     // Nas rodadas não há "de novo": a rodada seguinte já é a mesma estação mais quente.
     const rodadas = v.vazao?.rodadas;
-    if (rodadas !== undefined && (!Number.isInteger(rodadas) || rodadas < 2 || v.vazao!.estacoes.some((e) => e.depois))) erros.push(`${nome}: rodadas`);
+    if (rodadas !== undefined && (!Number.isInteger(rodadas) || rodadas < 2 || rodadas % 2 || v.vazao!.estacoes.some((e) => e.depois))) erros.push(`${nome}: rodadas`);
     // ABBA inteiro: com a sobra, a referência e a etapa ficariam em lados diferentes da deriva.
     for (const g of v.gpu) if (g.blocos !== undefined && (g.blocos < 4 || g.blocos % 4)) erros.push(`${nome}: blocos de ${g.estacao}`);
   }

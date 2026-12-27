@@ -55,7 +55,7 @@ const ESQUENTOU_PCT = 5;
 /** MAPA DE ESTRESSE: uma parte por estação, da mais pesada para a mais leve, e o quanto confiar no teste. */
 function linhasDoEstresse(e: ResumoEstresse | null, { lugares, aparelho }: FpsReal, energia: { carregando?: boolean } | null): SecaoResultado[] {
   if (!e) return [{ titulo: 'MAPA DE ESTRESSE', linhas: ['nenhuma rodada chegou ao fim: sem resultado'] }, paraCompararCelulares(aparelho, energia)];
-  const sinal = (v: number): string => `${v > 0 ? '+' : v < 0 ? '−' : ''}${n(Math.abs(v), 0)}%`;
+  const sinal = (v: number): string => `${Math.round(v) > 0 ? '+' : Math.round(v) < 0 ? '−' : ''}${n(Math.abs(v), 0)}%`;
   const s = e.estacoes.map((l): SecaoResultado => {
     const visitas = lugares.filter((v) => v.estacao === l.estacao && v.rodada !== undefined && e.rodadas.includes(v.rodada)), gpu = visitas.filter((v) => v.real?.limita === 'GPU').length;
     const piores = Math.min(...visitas.flatMap((v) => (v.real ? [v.real.fps_5pc] : [])));
@@ -78,7 +78,7 @@ function linhasDoEstresse(e: ResumoEstresse | null, { lugares, aparelho }: FpsRe
   s.push({
     titulo: 'QUANTO CONFIAR',
     linhas: [
-      e.margem_pct === null ? '⚠ uma rodada só: sem margem de erro' : `margem de cada lugar: ${n(e.margem_pct, 1)}% para mais ou para menos\n   diferença menor que isso não é diferença`,
+      e.margem_pct === null ? '⚠ uma rodada só: sem margem de erro' : `margem de cada lugar: ${n(e.margem_pct, 1)}% para mais ou para menos\n   vale dentro deste teste; entre dois testes a diferença tem de ser maior`,
       ...(e.ruido_pct === null ? [] : [`uma visita sozinha varia ${n(e.ruido_pct, 1)}%`]),
       `cada rodada em relação à primeira: ${e.rodada_pct.map(sinal).join(' · ')}`,
       ...(ultima <= -ESQUENTOU_PCT ? [`⚠ o celular esquentou: a última rodada ficou ${n(-ultima, 0)}% mais lenta`] : []),
