@@ -372,6 +372,8 @@ const SECOS: ReadonlySet<Habitat | null> = new Set<Habitat | null>(['campo', 'ma
 const DA_AGUA: ReadonlySet<EspecieMicro | null> = new Set<EspecieMicro | null>(['sapo', 'peixe']);
 /** Com mais água que isto (m) no lugar dele, o rato e o pássaro do chão saem (a poça da chuva não chega aqui). */
 export const ALAGADO_M = 0.15;
+/** Quem saiu só volta com a água a menos disto (m): na beira do limite ele iria e viria sem parar. */
+const SECOU_M = 0.1;
 
 /**
  * O habitat para os bichos da TERRA quando a água de uma célula muda (cratera, aterro): o lugar que era
@@ -435,6 +437,8 @@ interface CelulaMicro {
   lama?: { x: number; z: number; refX: number; refZ: number };
   /** B51d: o lugar do peixe no rio da célula (`undefined` = não procurado; `null` = sem rio). */
   rio?: LugarNoRio | null;
+  /** A água cobriu o lugar do rato ou do pássaro do chão, e ainda não baixou. */
+  alagada?: boolean;
   /** B63: o desenho da água quando a célula foi lida (`desenhoDaAgua`; 0 longe de cratera e aterro). */
   agua: number;
 }
@@ -780,15 +784,20 @@ export class Microfauna {
     // A água chegou perto de um lugar que era seco: o sapo e o peixe seguem a água, e quem é da terra fica.
     const daAgua = DA_AGUA.has(esp) ? esp : null;
     esp = sorteioDaCelula(h0, c.terra!, ctx.estacao, ctx.noite, this.defs);
-    if ((esp === 'rato' || esp === 'passaro') && m.prof(c.x, c.z) > ALAGADO_M) esp = null;
     return [
       ...(daAgua ? yield* this.bichosDaEspecie(daAgua, chave, c, i, k, m) : []),
       ...(esp ? yield* this.bichosDaEspecie(esp, chave, c, i, k, m) : []),
     ];
   }
 
-  /** Os bichos da espécie sorteada na célula, sem os comidos. */
+  /** Os bichos da espécie sorteada na célula, sem os comidos nem os da terra com a casa debaixo d'água (a cheia sobe e baixa sem mudar a célula). */
   private* bichosDaEspecie(esp: EspecieMicro, chave: string, c: CelulaMicro, i: number, k: number, m: MundoMicro): Busca<Bicho[]> {
+    const bs = yield* this.bichosNaCasa(esp, chave, c, i, k, m);
+    if (esp !== 'rato' && esp !== 'passaro') return bs;
+    return bs.filter((b) => b.casaY !== null || !(c.alagada = m.prof(b.casaX, b.casaZ) > (c.alagada ? SECOU_M : ALAGADO_M)));
+  }
+
+  private* bichosNaCasa(esp: EspecieMicro, chave: string, c: CelulaMicro, i: number, k: number, m: MundoMicro): Busca<Bicho[]> {
     const rio = esp === 'peixe' ? c.rio ?? null : null;
     const PR = defsPeixeRio(this.defs);
     const forte = !!rio && rio.cor.v >= PR.forte_ms;
@@ -1601,13 +1610,21 @@ export class Microfauna {
     }
   }
 
-  /** R18c: um pulo no chão do pássaro, de `l` m no `rumo` (com batida de asa na caminhada); à beira da água, para o outro lado. */
+  /** R18c: um pulo no chão do pássaro, de `l` m no `rumo` (com batida de asa na caminhada); à beira da água, para o outro lado. Com água funda dos dois lados ele não pula: se já volta para casa, ou se a água o alcançou, vai voando. */
   private saltar(b: Bicho, rumo: number, l: number, asa: boolean, m: MundoMicro): void {
     const A = this.defs.ave;
     const molha = (r: number): boolean => !chaoSeco(m, b.x + Math.cos(r) * l, b.z + Math.sin(r) * l);
-    if (molha(rumo) && !molha(rumo + Math.PI)) rumo += Math.PI;
+    const funda = (r: number): boolean => m.prof(b.x + Math.cos(r) * l, b.z + Math.sin(r) * l) > ALAGADO_M;
+    if (molha(rumo) && (!molha(rumo + Math.PI) || funda(rumo))) rumo += Math.PI;
     b.rumo = rumo;
     b.acao = 'parado';
+    if (funda(rumo)) {
+      b.passos = 0;
+      b.acaoS = A.bica_s[0];
+      const volta = b.fora && b.confiaS >= A.confia_s, alagou = m.prof(b.x, b.z) > ALAGADO_M;
+      if ((volta || alagou) && Math.hypot(b.casaX - b.x, b.casaZ - b.z) > 0.15) this.iniciarVoo(b, b.casaX, b.casaZ, b.casaY, A.volta_ms);
+      return;
+    }
     const dur = asa ? A.salto_asa_s : A.salto_s;
     b.salto = { sx: b.x, sz: b.z, ex: b.x + Math.cos(rumo) * l, ez: b.z + Math.sin(rumo) * l, u: 0, dur, asa };
     b.acaoS = dur;
