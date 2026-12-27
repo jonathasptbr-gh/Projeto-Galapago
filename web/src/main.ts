@@ -44,7 +44,7 @@ import { nivelContatoRespingo, type ContatoRespingo } from './sim/agua_respingos
 import { fluxoVisualGrade } from './sim/agua_poca';
 import { espelho, informarAnimal } from './agua_espelho';
 import {
-  aquecerReflexoDaAgua, atualizarFluidezAgua, atualizarLuzDaAgua, configurarQualidadeAgua, criarPocas, ligarFundoAgua, ligarReflexoDaAgua,
+  aquecerReflexoDaAgua, trocarAguaDoModo, atualizarFluidezAgua, atualizarLuzDaAgua, configurarQualidadeAgua, criarPocas, ligarFundoAgua, ligarReflexoDaAgua,
   definirPesoCheia, obstaculosDoPerfilAgua, regiaoDaCamera, type FluidezQuadro,
 } from './agua_relevo_view';
 import { fixarTempoDaBeira } from './beira_viva_view';
@@ -3677,6 +3677,7 @@ function aplicarQualidade(): void {
 function cicloModo(): void {
   modo = proximoModo(modo);
   aplicarModo();
+  trocarAguaDoModo(pipeline, scene, rig.camera);
   gravarPreferencia(CHAVE_MODO, modo);
 }
 

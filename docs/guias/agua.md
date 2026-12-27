@@ -198,9 +198,9 @@ A cor da água é `A + K × fundo`, e só essa conta, no fim, precisa do fundo. 
 2. **`agua_menor`**, a gêmea da lâmina: o programa inteiro da água, sem ler o fundo nem recortar a margem. Grava A, K e, na terceira cor, o desvio da refração e a distância à margem.
 3. **A lâmina de sempre**, no pixel cheio e com a profundidade da cena: lê os três com filtro, lê o fundo desviado e recorta a margem pela distância.
 
-- **A borda fica no pixel cheio:** pedra, planta, animal e queda cortam a água pela profundidade da cena. A linha da margem sai da distância filtrada e pode andar menos de um pixel.
+- **A borda fica no pixel cheio:** pedra, planta, animal e queda cortam a água pela profundidade da cena. A linha da margem sai da distância filtrada e pode andar menos de um pixel; em 1/3, um ou outro ponto a até 5 pixels dela muda poucos níveis.
 - **Um material, uma gêmea:** `materialAguaRasa` cria as duas, e todos os chunks dividem o material. A malha que chega andando já vem certa, e a troca não percorre malha nenhuma.
-- **Trocar 2/3 por 1/3 não compila nada:** só muda o tamanho do alvo. Os programas da gêmea e da profundidade saem no boot (`aquecerAguaMenor`). Entrar no ARTÍSTICO compila a água inteira na hora.
+- **Trocar 2/3 por 1/3 não compila nada:** só muda o tamanho do alvo. Os programas saem no boot (`aquecerAguaMenor`). Trocar o MODO compila os do outro no toque, com o menu aberto, também os da poça que ainda não há (`trocarAguaDoModo`).
 - O alvo se refaz com o tamanho da cena a cada giro, e o velho se solta no começo do quadro (`prepararAguaMenor`).
 
 **Conferir:** `node bench/agua_menor.mjs`, em `web/`: pixels pintados, o que muda na imagem e fora da água (tem de ser 0), com fotos; teste `agua_menor.spec.mjs`.

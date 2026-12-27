@@ -37,7 +37,7 @@ import { texturaDaCaustica } from './agua_caustica';
 import type { Pipeline } from './render';
 import { ESPUMA_DA_CORREDEIRA, GLSL_CORREDEIRA, LUZ_DA_CORREDEIRA, PEDRA_NA_CORREDEIRA, VERTICE_CORREDEIRA } from './agua_corredeira';
 import { aquecerEspelho, desenharEspelho, desligarEspelho, GLSL_ESPELHO, uniformsDoEspelho } from './agua_espelho';
-import { aquecerAguaMenor, comAguaMenor, DECLARA_AGUA_MENOR, desenharAguaMenor, FRAGMENTO_COMPOR, GRAVA_AGUA_MENOR, prepararAguaMenor, uniformsAguaMenor } from './agua_menor';
+import { aquecerAguaMenor, aquecerLaminas, comAguaMenor, DECLARA_AGUA_MENOR, desenharAguaMenor, FRAGMENTO_COMPOR, GRAVA_AGUA_MENOR, prepararAguaMenor, uniformsAguaMenor } from './agua_menor';
 import { corpoRefletido, desenharCorpoNaAgua, GLSL_CORPO_REFLETIDO } from './agua_reflexo_corpo';
 import { NO_QUADRADO } from './relevo_view';
 import { GLSL_CORRENTEZA, LACO_OBSTACULOS, LACO_RASTRO, MAX_OBSTACULOS_AGUA, PEDRAS_DO_VERTICE } from './agua_correnteza';
@@ -363,6 +363,12 @@ export function aquecerReflexoDaAgua(pipeline: Pick<Pipeline, 'renderer' | 'targ
   const { width: w, height: h } = pipeline.target;
   prepararAguaMenor(w, h, menorCabe(pipeline));
   aquecerAguaMenor(pipeline.renderer, raiz, cena, camera, w, h);
+}
+
+/** Depois de trocar o MODO: a água muda de programa inteira, e nada dela fica para compilar andando. */
+export function trocarAguaDoModo(pipeline: Pick<Pipeline, 'renderer' | 'target' | 'estiloImagem'>, cena: THREE.Scene, camera: THREE.Camera): void {
+  aquecerReflexoDaAgua(pipeline, cena, cena, camera);
+  aquecerLaminas(pipeline.renderer, cena, camera, pipeline.target);
 }
 
 const CAMERA_DA_AGUA = {
@@ -1585,7 +1591,8 @@ export function* obraGeometriaPocas(
   geo.setAttribute('turvoAgua', new THREE.Float32BufferAttribute(turvos, 1));
   geo.setIndex(indices);
   yield;
-  if (indices.length) geo.computeVertexNormals();
+  // Também vazia: sem normais ela pediria outro programa, e é por ela que se compila a água da primeira poça.
+  geo.computeVertexNormals();
   yield;
   geo.computeBoundingSphere();
   return geo;

@@ -34,7 +34,7 @@ const agua = (page) => page.evaluate(async () => {
 const parte = ([w, h], f) => [Math.round(w / f), Math.round(h / f)];
 const tocar = (page, id) => page.evaluate((id) => document.getElementById(id).click(), id);
 
-test('ÁGUA: trocar a opção, girar a tela, andar e perder o contexto não deixam lâmina velha nem compilam nada', async ({ page }) => {
+test('ÁGUA: trocar a opção, girar a tela, andar e perder o contexto não deixam lâmina velha nem água por compilar', async ({ page }) => {
   test.setTimeout(400_000);
   const { erros, noBoot } = await abrir(page, 'lago');
   // O rio e lago, a poça e a profundidade: prontos com a tela de carregamento ainda na frente.
@@ -53,6 +53,7 @@ test('ÁGUA: trocar a opção, girar a tela, andar e perder o contexto não deix
   const c = await agua(page);
   certo(c, 3);
   expect(c.cena[0]).toBeGreaterThan(c.cena[1]);
+  expect(c.programas).toBe(a.programas);
   await page.setViewportSize(tela);
   await page.waitForFunction(([w]) => window.__GALAPAGO__.pipeline.target.width !== w, c.cena);
 
@@ -69,11 +70,17 @@ test('ÁGUA: trocar a opção, girar a tela, andar e perder o contexto não deix
   const e = await agua(page);
   certo(e, 3);
 
-  // Na pintura do ARTÍSTICO a água é a cheia; de volta ao NATURAL, a escolhida.
+  // Na pintura do ARTÍSTICO a água é a cheia; de volta ao NATURAL, a escolhida. A do rio e a da poça compilam no toque, e só na primeira vez.
+  const lamina = () => page.evaluate(() => window.__GALAPAGO__.pipeline.renderer.info.programs.filter((p) => p.name === 'agua_contorno').length);
+  expect(await lamina()).toBe(2);
+  await page.evaluate(() => { document.getElementById('modo').click(); window.__noToque = window.__GALAPAGO__.pipeline.renderer.info.programs.filter((p) => p.name === 'agua_contorno').length; });
+  expect(await page.evaluate(() => window.__noToque)).toBe(4);
+  const f = await agua(page);
+  expect(f).toMatchObject({ alvo: null, compor: [false], quebrados: 0 });
   await tocar(page, 'modo');
-  expect(await agua(page)).toMatchObject({ alvo: null, compor: [false], quebrados: 0 });
-  await tocar(page, 'modo');
-  certo(await agua(page), 3);
+  const h = await agua(page);
+  certo(h, 3);
+  expect([h.programas, await lamina()]).toEqual([f.programas, 4]);
 
   await page.evaluate(() => { window.__perda = window.__GALAPAGO__.pipeline.renderer.getContext().getExtension('WEBGL_lose_context'); window.__perda.loseContext(); });
   await page.waitForTimeout(500);
@@ -104,20 +111,28 @@ const comparar = () => {
     volta?.();
     return { px, pintou };
   };
+  // Sem o triângulo da profundidade (`agua_prof`), a água roda também atrás da pedra.
+  const semProfundidade = (f) => {
+    const desenha = gl.drawArrays;
+    gl.drawArrays = function (modo, de, n) { if (n !== 3 || gl.getParameter(gl.VIEWPORT)[2] === w) desenha.call(this, modo, de, n); };
+    try { return f(); } finally { delete gl.drawArrays; }
+  };
   for (const id of ['agua', 'agua-2-3', 'agua-1-3', null]) foto(id);
   const cheia = foto().px, sem = foto('agua').px, nivel = (a, b, i) => Math.max(...[0, 1, 2].map((k) => Math.abs(a[i * 4 + k] - b[i * 4 + k])));
   const agua = Array.from({ length: w * h }, (_, i) => nivel(cheia, sem, i) > 0);
-  const perto = (i) => { for (let y = -3; y <= 3; y++) for (let x = -3; x <= 3; x++) if (agua[i + y * w + x]) return true; return false; };
+  // A linha d'água sai da distância filtrada, que lê até um pixel e meio do alvo pequeno: em 2/3, 3 pixels da tela; em 1/3, 5.
+  const perto = (i, n) => { for (let y = -n; y <= n; y++) for (let x = -n; x <= n; x++) if (agua[i + y * w + x]) return true; return false; };
   const v = { tela: w * h, agua: agua.filter(Boolean).length };
-  for (const id of ['agua-2-3', 'agua-1-3']) {
-    const { px, pintou } = foto(id), d = (v[id] = { pintou, mudou: 0, muito: 0, fora: 0 });
+  for (const [id, faixa] of [['agua-2-3', 3], ['agua-1-3', 5]]) {
+    const { px, pintou } = foto(id), d = (v[id] = { pintou, semProf: semProfundidade(() => foto(id).pintou), mudou: 0, oito: 0, muito: 0, fora: 0 });
     for (let i = 0; i < w * h; i++) {
       const k = nivel(cheia, px, i);
       if (!k) continue;
       d.mudou++;
+      if (k > 8) d.oito++;
       if (k > 24) d.muito++;
       // Um nível ou dois são água tão rala que escondê-la não muda nada.
-      if (k > 2 && !agua[i] && !perto(i)) d.fora++;
+      if (k > 2 && !agua[i] && !perto(i, faixa)) d.fora++;
     }
   }
   v.voltou = foto().px.every((x, i) => x === cheia[i]);
@@ -136,7 +151,8 @@ test('ÁGUA: em 2/3 e em 1/3 ela roda em menos pixels, atrás da pedra não roda
   console.log('água em menos pixels nas pedras', JSON.stringify(v));
   expect(v.agua / v.tela).toBeGreaterThan(0.05);
   for (const [id, f] of [['agua-2-3', 1.5], ['agua-1-3', 3]]) {
-    // Sem a profundidade no alvo menor, a água atrás das pedras rodaria à toa e passaria do teto.
+    // A profundidade do que tapa a água poupa pixel.
+    expect(v[id].pintou / v[id].semProf, `${id}: a água roda atrás da pedra`).toBeLessThan(0.97);
     expect(v[id].pintou * f * f / v.agua, id).toBeGreaterThan(0.9);
     expect(v[id].pintou * f * f / v.agua, id).toBeLessThan(1.45);
     expect(v[id].mudou, id).toBeGreaterThan(0);

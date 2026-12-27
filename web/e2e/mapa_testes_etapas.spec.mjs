@@ -76,6 +76,7 @@ for (const { versao, nome, estacao, parte, etapas, mesmaImagem } of casos) test(
     expect(r.etapas.filter((e) => e.falta || e.voltou !== 0), JSON.stringify(r.etapas)).toEqual([]);
     expect(r.etapas.filter((e) => e.fora), 'a água menor não pinta o mesmo que a inteira').toEqual([]);
     for (const e of r.etapas.filter((x) => x.id in IGUAL_A || mesmaImagem.includes(x.id) && !SEM_PROGRAMA.includes(x.id))) expect(e.compilou, e.id).toBe(true);
+    for (const e of r.etapas.filter((x) => SEM_PROGRAMA.includes(x.id))) expect(e.menos, `${e.id}: não fez nada a mais`).toBeLessThan(0);
     for (const e of r.etapas) if (e.mudou > 0 || e.menos > 0 || mesmaImagem.includes(e.id)) semEfeito.delete(e.id);
   }
   expect([...semEfeito]).toEqual([]);

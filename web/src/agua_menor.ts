@@ -157,7 +157,10 @@ const triangulo = (): THREE.BufferGeometry => {
   g.setDrawRange(0, 3);
   return g;
 };
-/** A mais longe do bloco: a pedra na frente só apaga o pixel da água onde o bloco inteiro é pedra. */
+/**
+ * A mais longe do bloco: a pedra na frente só apaga o pixel da água onde o bloco inteiro é pedra. A folga (0,0005, uns 10 cm) é da
+ * água rente ao chão, que o meio do bloco põe atrás dele: sem ela somem pedaços do rio do alto, e um décimo dela poupa menos de 10%.
+ */
 const passeDaProfundidade = (): NonNullable<typeof quadProf> => quadProf ??= new THREE.Mesh(triangulo(), new THREE.ShaderMaterial({
   name: 'agua_prof', depthFunc: THREE.AlwaysDepth, colorWrite: false,
   uniforms: { tProf: { value: null }, uFator: { value: new THREE.Vector2() } },
@@ -204,6 +207,20 @@ export function desenharAguaMenor(r: THREE.WebGLRenderer, cena: THREE.Scene, cam
     r.renderBufferDirect(camera, cena, geometry, gemea, o as THREE.Mesh, group as never);
   }
   return true;
+}
+
+/** O MODO mudou: a lâmina de todas as águas, também a da poça que ainda não há, troca de programa já, com o menu aberto, e não andando. */
+export function aquecerLaminas(r: THREE.WebGLRenderer, cena: THREE.Scene, camera: THREE.Camera, alvoCena: THREE.WebGLRenderTarget): void {
+  const uma = new Map<THREE.Material, THREE.Mesh>();
+  cena.traverse((o) => {
+    const { material, geometry } = o as THREE.Mesh;
+    if (gemeas.has(material as THREE.Material) && !uma.has(material as THREE.Material)) uma.set(material as THREE.Material, new THREE.Mesh(geometry, material));
+  });
+  if (!uma.size) return;
+  const antes = r.getRenderTarget();
+  r.setRenderTarget(alvoCena);
+  r.compile(new THREE.Group().add(...uma.values()), camera, cena);
+  r.setRenderTarget(antes);
 }
 
 /** Compila a gêmea das lâminas de `raiz` (a cena no boot, um chunk novo) que ainda não tem programa, e o passe da profundidade. */

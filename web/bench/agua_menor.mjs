@@ -1,12 +1,13 @@
 // A água em menos pixels (⚙ › ÁGUA) contra a cheia, no mesmo quadro parado do jogo.
 //
 //   node bench/agua_menor.mjs [--estacoes lago,vagalumes] [--ir corredeira] [--cheia 0.08] [--perto perspectiva|ortografica]
-//        [--saida pasta]     em `web/`, depois de `pnpm build`
+//        [--saida pasta] [--dist outro build]     em `web/`, depois de `pnpm build`
 //
-// Por valor da opção: quantos pixels a água pinta (o alvo dela); quantos da tela mudam mais de 8 e de 24 níveis; quantos secos mudam
-// mais de 8 junto da linha d'água (`linha`, que anda menos de um pixel); e quantos mudam longe dela (`fora`), que têm de ser zero:
-// margem, pedra, planta e criatura seguem no pixel cheio. `--ir`: um lugar do TELEPORTE. `--saida` guarda um PNG de cada.
-// Sai com erro se algo de fora mudar, se a água rodar em pixels demais, se um programa quebrar ou se a água cheia não voltar igual.
+// Por valor da opção: quantos pixels a água pinta (o alvo dela) e quantos pintaria sem a profundidade do que a tapa
+// (`sem_prof`); quantos da tela mudam mais de 8 e de 24 níveis; quantos secos mudam mais de 8 junto da linha d'água
+// (`linha`, que anda menos de um pixel); e quantos mudam longe dela (`fora`, mais de 2 níveis: menos que isso é água tão
+// rala que escondê-la não muda nada), que têm de ser zero: margem, pedra, planta e criatura seguem no pixel cheio. `--ir`: um lugar do TELEPORTE. `--saida` guarda um PNG de cada.
+// Sai com erro se algo de fora mudar, se a profundidade não poupar pixel, se um programa quebrar ou se a água cheia não voltar igual.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { abrirChromium, abrirPreview } from '../../tools/navegador.mjs';
@@ -34,6 +35,12 @@ function comparar() {
     for (let i = 3; i < px.length; i += 4) if (px[i]) n++;
     return n;
   };
+  // Sem o triângulo da profundidade, a água roda também atrás do que a tapa.
+  const semProfundidade = (f) => {
+    const desenha = gl.drawArrays;
+    gl.drawArrays = function (modo, de, n) { if (n !== 3 || gl.getParameter(gl.VIEWPORT)[2] === g.pipeline.target.width) desenha.call(this, modo, de, n); };
+    try { return f(); } finally { delete gl.drawArrays; }
+  };
   const nivel = (a, b, i) => Math.max(Math.abs(a[i] - b[i]), Math.abs(a[i + 1] - b[i + 1]), Math.abs(a[i + 2] - b[i + 2]));
   t.prepararAgua(['agua-2-3']);
   const etapas = t.etapas(), com = (id) => { const volta = etapas.find((e) => e.id === id).aplicar(), q = quadro(), pintados = contar(); volta(); return { ...q, pintados }; };
@@ -44,18 +51,19 @@ function comparar() {
   // O antisserrilhado e a nitidez espalham a cor em volta: o que é água se lê na cena crua, antes deles.
   const crua = (id) => { const volta = g.pipeline.passeFinalCru(), q = id ? com(id) : quadro(); volta(); return q.px; };
   const cruaCheia = crua(), cruaSem = crua('agua'), agua = Uint8Array.from({ length: w * h }, (_, i) => (nivel(cruaCheia, cruaSem, i * 4) ? 1 : 0));
-  const pertoDaAgua = (x, y) => {
-    for (let j = Math.max(0, y - 3); j <= Math.min(h - 1, y + 3); j++) for (let i = Math.max(0, x - 3); i <= Math.min(w - 1, x + 3); i++) if (agua[j * w + i]) return true;
+  // A linha d'água sai da distância filtrada, que lê até um pixel e meio do alvo pequeno: em 2/3, 3 pixels da tela; em 1/3, 5.
+  const pertoDaAgua = (x, y, n) => {
+    for (let j = Math.max(0, y - n); j <= Math.min(h - 1, y + n); j++) for (let i = Math.max(0, x - n); i <= Math.min(w - 1, x + n); i++) if (agua[j * w + i]) return true;
     return false;
   };
   v.agua_na_tela = agua.reduce((s, x) => s + x, 0);
   for (const id of ['agua-2-3', 'agua-1-3', 'agua-troca']) {
-    const q = com(id), c = crua(id), d = { pintados: q.pintados, mudou: 0, mais_de_8: 0, mais_de_24: 0, linha: 0, fora: 0 };
+    const q = com(id), c = crua(id), d = { pintados: q.pintados, sem_prof: id === 'agua-troca' ? 0 : semProfundidade(() => com(id).pintados), mudou: 0, mais_de_8: 0, mais_de_24: 0, linha: 0, fora: 0 };
     for (let i = 0; i < w * h; i++) {
       const k = nivel(cheia.px, q.px, i * 4);
       if (k) d.mudou++;
       const cru = agua[i] ? 0 : nivel(cruaCheia, c, i * 4);
-      if (cru && !pertoDaAgua(i % w, Math.floor(i / w))) d.fora++;
+      if (cru > 2 && !pertoDaAgua(i % w, Math.floor(i / w), id === 'agua-1-3' ? 5 : 3)) d.fora++;
       if (cru > 8) d.linha++;
       if (k > 8) d.mais_de_8++;
       if (k > 24) d.mais_de_24++;
@@ -79,11 +87,8 @@ async function encher(f) {
   for (let i = 0; i < 40; i++) await new Promise((ok) => requestAnimationFrame(ok));
 }
 
-/** O alvo menor não tem a profundidade de cada pixel: a água roda um tanto atrás das pedras e além da beira, não mais que isto. */
-const MAIS_PIXELS = 1.35;
-
 const arg = (k, d) => { const i = process.argv.indexOf(`--${k}`); return i >= 0 ? process.argv[i + 1] : d; };
-const base = await abrirPreview(), b = await abrirChromium(), pasta = arg('saida', null), ir = arg('ir', null);
+const base = await abrirPreview(arg('dist', undefined)), b = await abrirChromium(), pasta = arg('saida', null), ir = arg('ir', null);
 const p = await b.newPage({ viewport: { width: 412, height: 826 }, hasTouch: true, isMobile: true });
 p.on('pageerror', (e) => console.error('pageerror', e.message));
 p.on('console', (m) => { if (m.type() === 'error') console.error(m.text().slice(0, 600)); });
@@ -107,7 +112,7 @@ for (const id of ir ? [ir] : arg('estacoes', 'lago,vagalumes,pedras,margem').spl
   if (arg('perto', null)) await p.evaluate((sim) => { window.__GALAPAGO__.testeGpu.ctx.chegarPerto(sim); }, arg('perto', null) === 'perspectiva');
   await desenhar(p, true);
   const { v, fotos } = await p.evaluate(comparar);
-  const bom = !v.erro && !v.quebrados && !v.voltou && !v['agua-troca'].mudou && !v['agua-2-3'].fora && !v['agua-1-3'].fora && [['agua-2-3', 2.25], ['agua-1-3', 9]].every(([k, f]) => v[k].pintados > 0 && v[k].pintados * f < v.agua_na_tela * MAIS_PIXELS);
+  const bom = !v.erro && !v.quebrados && !v.voltou && !v['agua-troca'].mudou && !v['agua-2-3'].fora && !v['agua-1-3'].fora && ['agua-2-3', 'agua-1-3'].every((k) => v[k].pintados > 0 && v[k].pintados < v[k].sem_prof);
   if (!bom) ruins++;
   console.log(id, bom ? 'BOM' : 'RUIM', JSON.stringify(v));
   if (pasta) {

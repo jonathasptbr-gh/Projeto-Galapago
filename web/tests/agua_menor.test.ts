@@ -2,8 +2,9 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { alvoDaAgua, aguaMenor, FATORES_DA_AGUA, FRAGMENTO_COMPOR, OpcaoDaAgua, prepararAguaMenor } from '../src/agua_menor';
-import { configurarQualidadeAgua, copiarFundoAgua, definirPesoCheia, ligarFundoAgua, ligarReflexoDaAgua, luzAgua, materialAguaRasa } from '../src/agua_relevo_view';
+import { configurarQualidadeAgua, copiarFundoAgua, definirPesoCheia, ligarFundoAgua, ligarReflexoDaAgua, luzAgua, materialAguaRasa, trocarAguaDoModo } from '../src/agua_relevo_view';
 import type { Pipeline } from '../src/render';
+import { etapasDoTesteDaAgua } from '../src/etapas_teste_agua';
 import { PERFIS } from '../src/qualidade';
 import { etapasDoJogo, TesteGpuJogo, type ContextoTesteGpu } from '../src/teste_gpu_jogo';
 import { contar } from './apoio/shader';
@@ -118,14 +119,28 @@ describe('o TESTE DE GPU', () => {
     }
   });
 
+  it('cada etapa troca só o dela e devolve', () => {
+    aguaMenor.cabe = true;
+    const cena = new THREE.Scene(), antes = { ...aguaMenor };
+    cena.add(lamina('lago_rio', materialAguaRasa(undefined, { fixa: true })));
+    for (const [id, troca] of [['agua-2-3', { doTeste: 1.5 }], ['agua-1-3', { doTeste: 3 }], ['agua-troca', { soTroca: true }]] as const) {
+      const volta = etapasDoTesteDaAgua(cena).find((e) => e.id === id)!.aplicar();
+      expect(aguaMenor, id).toEqual({ ...antes, ...troca });
+      volta();
+      expect(aguaMenor, id).toEqual(antes);
+    }
+  });
+
   it('em menos pixels nenhuma etapa desliga a refração: a água voltaria inteira', () => {
     const m = materialAguaRasa(undefined, { fixa: true }), j = jogo([lamina('lago_rio', m)]);
     const etapas = () => etapasDoJogo({ pipeline: { dpr: 1 }, cena: new THREE.Scene(), perfil: () => PERFIS.alta, sol: () => null, lobo: () => null, camera: () => new THREE.OrthographicCamera() } as unknown as ContextoTesteGpu);
     const naLuz = (): number => { const volta = etapas().find((e) => e.id === 'agua-luz')!.aplicar(), n = j.quadro().length; volta(); return n; };
     expect(etapas().map((e) => e.id)).toContain('agua-sem-refracao');
+    expect(etapas().find((e) => e.id === 'agua-luz')!.rotulo).toContain('refração');
     aguaMenor.escolha = 1.5;
     j.quadro();
     expect(etapas().map((e) => e.id)).not.toContain('agua-sem-refracao');
+    expect(etapas().find((e) => e.id === 'agua-luz')!.rotulo).not.toContain('refração');
     expect(naLuz()).toBe(2);
     aguaMenor.escolha = 0;
     j.quadro();
@@ -178,6 +193,22 @@ describe('o quadro', () => {
     configurarQualidadeAgua(false, true, 'ceu');
     expect(j.quadro()).toEqual([]);
     expect(alvoDaAgua()).toBeUndefined();
+  });
+
+  it('trocar o MODO compila já a lâmina de todas as águas, no alvo da cena', () => {
+    const rios = rio(), poca = pocas(), j = jogo([rios, poca]), pedidos: [string[], boolean][] = [], cena = new THREE.Scene();
+    cena.add(rios, new THREE.Mesh(rios.geometry, rios.material), poca);
+    Object.assign(j.pipeline.renderer, {
+      properties: { get: () => ({ programs: new Map() }) },
+      compile: (g: THREE.Object3D) => { pedidos.push([g.children.map((o) => ((o as THREE.Mesh).material as THREE.Material).name), j.atual() === j.alvo]); },
+    });
+    aguaMenor.escolha = 1.5;
+    trocarAguaDoModo({ ...j.pipeline, target: j.alvo }, cena, new THREE.OrthographicCamera());
+    expect(rios.material).toHaveProperty('defines.AGUA_COMPOR');
+    trocarAguaDoModo({ ...j.pipeline, estiloImagem: {} as never, target: j.alvo }, cena, new THREE.OrthographicCamera());
+    expect(rios.material).not.toHaveProperty('defines.AGUA_COMPOR');
+    expect(pedidos).toEqual(Array(2).fill([['agua_contorno', 'agua_contorno'], true]));
+    expect(j.atual()).toBe(j.alvo);
   });
 
   it('o alvo velho se solta na troca da opção e da tela; no teste os dois ficam', () => {

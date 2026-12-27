@@ -162,6 +162,14 @@ describe('água A7 — a lâmina da grade no estilo dos lagos', () => {
     geo.dispose();
   });
 
+  it('refeita sem água nenhuma, leva os mesmos atributos: é a malha que aquece o programa da primeira poça', () => {
+    const { g, mapa } = bacia(), cheia = geometriaPocas(g, mapa);
+    for (let i = 0; i < g.agua.length; i++) g.definirAgua({ x: i % g.largura, y: Math.floor(i / g.largura) }, 0);
+    const vazia = geometriaPocas(g, mapa), ler = (geo: typeof cheia) => Object.entries(geo.attributes).map(([n, a]) => [n, a.itemSize]).sort();
+    expect(vazia.index!.count).toBe(0);
+    expect(ler(vazia)).toEqual(ler(cheia));
+  });
+
   it('a beira da bacia é redonda: a margem cai com o raio igual em eixo e diagonal', () => {
     const { g, mapa } = bacia();
     const geo = geometriaPocas(g, mapa);

@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
 import { aguaEnxuta, chaveDaAgua, comLastro } from '../src/agua_enxuta';
 import { espelho } from '../src/agua_espelho';
+import { aguaMenor } from '../src/agua_menor';
 import { luzAgua, materialAguaRasa } from '../src/agua_relevo_view';
 import { leituraDoTesteDaAgua, type GpuDoLugar } from '../src/leitura_teste_agua';
 import type { ResultadoMapa } from '../src/mapa_testes_view';
@@ -80,7 +81,11 @@ describe('a água enxuta e o lastro', () => {
     expect(etapasDe(cena)).toEqual([]);
     malha(cena, 'lago_rio', materialAguaRasa(undefined, { fixa: true }));
     malha(cena, 'prepasse:flora:Folhas_Mata_0', new THREE.MeshLambertMaterial());
+    // Fora da ALTA e do NATURAL não há água em menos pixels a comparar.
+    expect(etapasDe(cena).map((e) => e.id)).toEqual(['agua-enxuta', 'agua-lastro', 'copa-sem-furo']);
+    aguaMenor.cabe = true;
     const novas = etapasDe(cena).map((e) => e.id);
+    aguaMenor.cabe = false;
     expect(novas).toEqual(['agua-enxuta', 'agua-lastro', 'agua-2-3', 'agua-1-3', 'agua-troca', 'copa-sem-furo']);
     const avulso = etapasDoJogo({
       pipeline: { dpr: 1 }, cena, perfil: () => PERFIS.alta, sol: () => null, lobo: () => null, camera: () => new THREE.OrthographicCamera(),

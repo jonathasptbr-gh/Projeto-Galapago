@@ -56,7 +56,9 @@ export function etapasDoTesteDaAgua(cena: THREE.Object3D): EtapaGpu[] {
     ...(materiaisDe(cena, ehLamina).size ? [
       { id: 'agua-enxuta', rotulo: 'água: sem o contato e em programa enxuto', ...comMenosPrograma(cena, 'agua-enxuta', false) },
       { id: 'agua-lastro', rotulo: 'água: a enxuta com lastro (o tamanho da inteira)', ...comMenosPrograma(cena, 'agua-lastro', true) },
-      // As três de baixo se comparam com a água cheia (`TesteGpuJogo.prepararAgua`).
+    ] : []),
+    // Comparadas com a água cheia (`TesteGpuJogo.prepararAgua`), onde o perfil e o MODO aceitam a menor.
+    ...(aguaMenor.cabe && materiaisDe(cena, ehLamina).size ? [
       { id: 'agua-2-3', rotulo: 'água: em 2/3 da resolução', aplicar: () => trocar('doTeste', FATORES_DA_AGUA['2/3']) },
       { id: 'agua-1-3', rotulo: 'água: em 1/3 da resolução', aplicar: () => trocar('doTeste', FATORES_DA_AGUA['1/3']) },
       { id: 'agua-troca', rotulo: 'água: a cheia, mais a ida e volta a um alvo de 2/3 vazio', aplicar: () => trocar('soTroca', true) },
