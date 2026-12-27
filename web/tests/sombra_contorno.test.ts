@@ -135,6 +135,8 @@ describe('depois da vista, no sentido da luz', () => {
     expect([cabe(anda(0.9 * FOLGA)), cabe(anda(1.1 * FOLGA)), cabeNoContorno(c, anda(1.1 * FOLGA), 8)]).toEqual([true, false, false]);
     contornoDosPontos(cantos, 8, ex, ey, LIDO, LIDO, FOLGA, c);
     expect(c.planos).toEqual(so.planos);
+    // Nos lados do polígono a sobra pede e perdoa: os cantos de que ele saiu têm a folga, e só ela.
+    expect([cabeNoContorno(c, cantos, 8, 0.99 * FOLGA), cabeNoContorno(c, cantos, 8, 1.01 * FOLGA)]).toEqual([true, false]);
   });
 
   it('corta logo além da margem do filtro e da folga: no lado por onde a luz sai e abaixo do chão visto, se ele é conhecido', () => {
@@ -156,6 +158,8 @@ describe('depois da vista, no sentido da luz', () => {
     // Sem os lados paralelos à luz: só os da vista decidem.
     fecharDepoisDaVista(c, [new THREE.Plane(new THREE.Vector3(-1, 0, 0), 10)], Number.NaN, d, ex, ey, 0.5, 0.2, 2);
     expect([cabeNoContorno(c, [11.9, 0, 0], 1), cabeNoContorno(c, [12.1, 0, 0], 1)]).toEqual([true, false]);
+    // Sobra negativa perdoa; a positiva não conta neste lado, que a vista encosta sempre.
+    expect([cabeNoContorno(c, [12.9, 0, 0], 1, -1), cabeNoContorno(c, [13.1, 0, 0], 1, -1), cabeNoContorno(c, [11.9, 0, 0], 1, 1)]).toEqual([true, false, true]);
     const m = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 32, 32), new THREE.MeshBasicMaterial(), 40);
     m.geometry.computeBoundingSphere();
     for (let i = 0; i < 40; i++) m.setMatrixAt(i, new THREE.Matrix4().makeTranslation(i, 0, 0));

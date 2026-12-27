@@ -144,7 +144,7 @@ O mapa da ALTA tem a densidade de 4096 (regra do operador). **A caixa** ([`caixa
 
 **Troca de janela** ([`sombra_esmaecer.ts`](../../web/src/sombra_esmaecer.ts)): com sol baixo, a sombra longa da faixa nova surgiria de uma vez no meio da tela.
 - A flora e a sombra das moitas da faixa que entra vão ao passe com um material que descarta parte dos texels numa grade de Bayer, até `ESMAECER.duracaoS`, e só a partir do primeiro nível, porque no zero nenhum texel passa; a faixa que sai se apaga no mesmo tempo, num grupo só da camada de sombra.
-- Boot e teleporte chegam inteiros. Durante a transição o mapa se redesenha a cada nível da grade (`NIVEIS_ESMAECER`), e só se o que esmaece cai na região dele; os blocos do chunk que esmaece dão lugar aos originais.
+- Boot e teleporte chegam inteiros. Durante a transição os níveis da grade (`NIVEIS_ESMAECER`) entram no próximo mapa da mistura, e só se o que esmaece cai na região dele; os blocos do chunk que esmaece dão lugar aos originais.
 
 ## Câmera próxima
 
@@ -158,7 +158,7 @@ Na pinça a perspectiva abre do zero, na partida, a `ABERTURA_GRAUS` na mínima:
 - **Além do véu** (`alemDoVeu`): sem chão à vista, cristas de mata em alturas fixas; é desenho, entra com a pinça e some na neblina (`forcaDasSerras`). O pixel vazio pula antisserrilhado e nitidez, e o domo do céu não se desenha. Textura deitada no fundo do vale parece um lago.
 - **Copa e tronco diante dela** somem pela distância à câmera (`faixaDoSumico`), por manchas presas ao mundo; a sombra fica. Arbusto e sub-bosque não somem. A [silhueta do lobo](#silhueta-do-lobo) olha a linha dele à câmera e para nela.
 - **Toque:** o bicho e a comida longe aparecem menores, e a folga do dedo cresce com a distância (`CameraRig.folgaDoPonto`).
-- **Sombra:** o mapa guardado, o preso ao mundo e a tesoura valem iguais. O atraso do sol se mede no chão mais perto da câmera (`chaoMaisPerto`, lido no relevo), o maior da tela: o mapa inteiro todo quadro começa um pouco mais cedo na pinça.
+- **Sombra:** o mapa guardado, o preso ao mundo e a tesoura valem iguais. O atraso do sol se mede no chão mais perto da câmera (`chaoMaisPerto`, lido no relevo), o maior da tela.
 
 **Conferir:** `cp1_camera_proxima.test.ts` e o e2e `sombra_teto`.
 

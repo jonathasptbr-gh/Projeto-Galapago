@@ -8,7 +8,9 @@ import { GLSL_UNIFORMS_MISTURA } from './sombra_mistura';
  * - com as 5 do disco de Vogel (o PCF do three), as primeiras vêm do mapa de
  *   antes e o resto do novo. O ruído por pixel arredonda quantas, e a ordem
  *   intercala centro e borda do disco. Dois laços, e não um desvio por amostra:
- *   assim o driver não tem como ler os dois mapas e jogar um fora;
+ *   assim o driver não tem como ler os dois mapas e jogar um fora. Eles têm
+ *   limite fixo e saem no `break`: o Chrome do Windows (D3D) não compila leitura
+ *   de sombra em laço de voltas variáveis;
  * - D-L5: com UMA (o `texture` de um `sampler2DShadow` já compara 2×2 texels com
  *   filtro; a borda fica 1 texel mais dura), o ruído escolhe o mapa. Leem assim
  *   a grama, as folhas e as pedras do chão.
@@ -25,9 +27,15 @@ const CINCO = `
         shadow = 0.0;
         if ( doAntes > 0 ) {
           highp vec3 antes = ${NO_ANTES};
-          for ( int j = 0; j < doAntes; j ++ ) shadow += texture( tSombraAntes[ 0 ], vec3( antes.xy + vogelDiskSample( ( j * 3 ) % 5, 5, phi ) * radius, antes.z ) );
+          for ( int j = 0; j < 5; j ++ ) {
+            if ( j >= doAntes ) break;
+            shadow += texture( tSombraAntes[ 0 ], vec3( antes.xy + vogelDiskSample( ( j * 3 ) % 5, 5, phi ) * radius, antes.z ) );
+          }
         }
-        for ( int j = doAntes; j < 5; j ++ ) shadow += texture( shadowMap, vec3( shadowCoord.xy + vogelDiskSample( ( j * 3 ) % 5, 5, phi ) * radius, shadowCoord.z ) );
+        for ( int j = 4; j >= 0; j -- ) {
+          if ( j < doAntes ) break;
+          shadow += texture( shadowMap, vec3( shadowCoord.xy + vogelDiskSample( ( j * 3 ) % 5, 5, phi ) * radius, shadowCoord.z ) );
+        }
         shadow *= 0.2;`;
 const UMA = `
         if ( ${RUIDO} < uPesoAntes[ 0 ] ) shadow = texture( tSombraAntes[ 0 ], ${NO_ANTES} );

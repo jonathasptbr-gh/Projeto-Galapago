@@ -46,7 +46,7 @@ O que os criadores do Chrome, do V8, do three e da GPU recomendam, cruzado com o
 - **Sem dono:** as etapas medidas somam 15 a 40% da cena; no lago, 29 dos 34 ms. Chão, copas, grama e troncos não rodaram no S24.
 - **Sol baixo, pela conta:** com a sombra refeita em todo quadro, a GPU a pleno dá 16 ms no outono (62 quadros), 14,5 na mata e 14,3 no alto. Sombra mais comprida pode custar mais: não medido.
 - **Engasgos da corrida:** os 6 são um quadro de 18 a 30 ms de trabalho no relógio baixo (desenho de 13 a 19, mais ~4,5 do preparo); um com coleta. Parada no outono, a microfauna fez um pico de 27,7 ms.
-- **Ordem sugerida, com a mesma imagem:** pôr chão, copas, grama e troncos no roteiro do S24, para dar dono ao resto; depois a sombra (o maior dono medido, DS19 e DS2), o espelho (DS7) e o pré-passe nas moitas e plantas baixas. À parte, o pico da microfauna.
+- **Ordem sugerida, com a mesma imagem:** pôr chão, copas, grama e troncos no roteiro do S24, para dar dono ao resto; depois a sombra (o maior dono medido, DS19), o espelho (DS7) e o pré-passe nas moitas e plantas baixas. À parte, o pico da microfauna.
 - **Sem corte à vista:** as copas, porque tirar a conta do furo rendeu 2 ms.
 
 ## O que aprendemos
