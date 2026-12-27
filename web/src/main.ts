@@ -248,8 +248,6 @@ import { crescerDaGramaNaArea, gramaDesenhada, type CrescerDaGrama } from './sim
 import { feixesDoHorario, lerEstilo } from './estilo';
 import { definirFolhagemT3, falhasDaCopa, floraIncompleta, instalarQuedaSeguraT3 } from './flora_detalhada';
 import { ESMAECER, ESTADO_ESMAECER } from './sombra_esmaecer';
-import { calibracaoPedida, criarPainelCalibracao, type PainelCalibracao } from './calibracao_view';
-import { SALTOS_CALIBRACAO, linhasCalibracao, saltoParaProximaEstacao } from './sim/calibracao';
 import {
   RAJADA_TESTE, SOPRO_PULO_TESTE, alvoDaVirada, apagarChavesAposentadas, rotuloRajadaTeste, rotuloSoproPulo, rotuloVirada,
 } from './testes_versao';
@@ -981,7 +979,6 @@ function configuracaoDeTeste(): Record<string, unknown> {
     modo,
     limite_quadros: limiteQuadros.ritmo.fps,
     agua: opcaoDaAgua.tamanho,
-    calib: !!painelCalib,
     hud: { caminho_so_destino: ESTILO_CAMINHO.soDestino, fps_na_tela: hud.fpsNaTela.ligada },
     // As escolhas visuais do jogador (HUD, caminho) que o ensaio deixou no padrão: chave → a dele.
     escolhas_ignoradas: { ...ESCOLHAS_IGNORADAS },
@@ -3651,44 +3648,6 @@ function atualizarHudTempo(): void {
   hud.setRelogio(`${formatarHora(e.hora)} · ${e.nomeEstacao}`, e.nomeFaseLua, rotuloData(e));
   const c = clima ? clima.atualizar(e) : null;
   if (c) hud.setClima(`${c.rotulo} · ${Math.round(c.temperatura)}°C`);
-  if (painelCalib) {
-    let chao = null;
-    if (superficie && corpo) {
-      const l = localDe(corpo.pos);
-      const a = superficie.amostrar(l.x, l.y);
-      const lama = superficie.lamaEm(origemMundo.x + corpo.pos.x / PX, origemMundo.y + corpo.pos.y / PX);
-      chao = { neve: a.neve, umidade: a.umidade, lama };
-    }
-    const copa = world?.folhagem ? world.folhagem.uNeveCopa.value : null;
-    const forcado = climaForcado > 0 ? opcoesClima[climaForcado - 1]?.rotulo ?? null : null;
-    painelCalib.atualizar(linhasCalibracao(e, c, chao, tempo.segundosReaisPorDia, copa, forcado));
-  }
-}
-
-/** Item 5: painel `?calib=1` (valores e saltos de relógio para calibrar no aparelho). */
-let painelCalib: PainelCalibracao | null = null;
-function iniciarCalibracao(): void {
-  if (painelCalib || ENSAIO || !calibracaoPedida(location.search, lerPreferencia('galapago-calib'))) return;
-  painelCalib = criarPainelCalibracao({
-    pular: (s) => {
-      if (!tempo) return;
-      tempo.segundos = tempo.segundos + s;
-      atualizarHudTempo();
-    },
-    proximaEstacao: () => {
-      if (!tempo) return;
-      tempo.segundos = tempo.segundos + saltoParaProximaEstacao(tempo.estado());
-      atualizarHudTempo();
-    },
-    proximoClima: () => {
-      if (!clima) return;
-      climaForcado = (climaForcado + 1) % (opcoesClima.length + 1);
-      const op = climaForcado > 0 ? opcoesClima[climaForcado - 1] : null;
-      clima.forcar(op ? op.estado : null, op?.frioC);
-      hud.setClimaForcado(op ? op.rotulo : null);
-      atualizarHudTempo();
-    },
-  }, SALTOS_CALIBRACAO);
 }
 
 function mudarVelocidade(v: number): void {
@@ -4898,7 +4857,6 @@ function iniciarSistemas(copas?: CopaParticula[]): void {
   hud.setClimaForcado(null);
   const inicial = tempo.estado();
   hud.setRelogio(`${formatarHora(inicial.hora)} · ${inicial.nomeEstacao}`, inicial.nomeFaseLua, rotuloData(inicial));
-  iniciarCalibracao();
 
   const local = localDe(corpo.pos);
   rig.focusOn(local.x, alturaChaoEm({ x: local.x, z: local.y }) + 0.55, local.y);

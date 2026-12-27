@@ -330,7 +330,7 @@ Números no bloco `frio_sono` de [`necessidades.json`](../../dados/necessidades.
 - **Molhado:** a chuva a céu aberto molha aos poucos; entrar na água, na hora. Copa e árvore caída abrigam; a mata do chão, só em parte. Encharcada, o frio começa antes e dói o dobro.
 - Deitar, molhar e secar andam em segundos reais; o resto, no relógio das necessidades.
 
-**Conferir:** `sono_passeio.test.ts`; ⚙ › SOBREVIVÊNCIA › **MOLHAR** e **ESTADO**; ⚙ › TEMPO E CLIMA para acelerar e mudar o clima. Hora e estação se escolhem com `?calib=1` ([painel](clima.md#painel-de-calibração)).
+**Conferir:** `sono_passeio.test.ts`; ⚙ › SOBREVIVÊNCIA › **MOLHAR** e **ESTADO**; ⚙ › TEMPO E CLIMA para acelerar e mudar o clima.
 
 ## Frutos em destaque e derrubar (E3c)
 

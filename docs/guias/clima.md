@@ -31,12 +31,6 @@ Dados: `calendario.json`
 
 **Armadilha:** mudar a duração do dia muda o ritmo real de tudo o que se mede em hora de jogo. Taxa de neve, secagem, pisada, pegada e rampa do clima precisam da mesma razão.
 
-## Painel de calibração
-
-Arquivos: `sim/calibracao.ts`, `calibracao_view.ts`
-
-`?calib=1` (ou `galapago-calib` = `1`) abre um painel com relógio, sol, lua, clima, temperatura, canais e o chão sob o animal. Os botões andam 1 h, 6 h, 1 dia ou 1 semana, pulam a estação e trocam o clima **sem mexer no relógio**. Tocar no título recolhe.
-
 ## Temperatura
 
 Arquivos: `sim/mapa/temperatura.ts`
@@ -64,7 +58,7 @@ Dados: `clima.json`
 - **Canais contínuos:** nuvens, precipitação, vento, neblina e temperatura andam em rampa entre os trechos, com um ruído lento. O rótulo do cartão sai dos canais (`rotuloDe`); o nome do estado só importa ao raio que acende [fogo](#fogo).
 - **Neve** é precipitação com frio (`neve.limiar_c`), não um estado.
 - O plano sai do dia e da estação, com semente própria: é o mesmo em todo mundo.
-- **CLIMA: AUTO** (⚙ › TEMPO E CLIMA) força um estado e leva o relógio à estação e à hora em que ele se vê bem. Não fica guardado. A GAROA só existe ali: o plano do dia não a sorteia. Para forçar sem mexer no relógio, use o [painel](#painel-de-calibração).
+- **CLIMA: AUTO** (⚙ › TEMPO E CLIMA) força um estado e leva o relógio à estação e à hora em que ele se vê bem. Não fica guardado. A GAROA só existe ali: o plano do dia não a sorteia.
 
 ## Céu e luz
 
