@@ -48,7 +48,7 @@ Cada linha já tem o seu item no [roadmap](../ROADMAP.md) (coluna *item*), que d
 | R62 | — | **moitas de esconderijo em 3D, no lugar dos painéis** (operador): os painéis se destacam demais; imagem antes | flora |
 | R63 | — | **vento do pulo em anel que se expande** (operador): a névoa meio transparente hoje sai em raios, como estrela; deve ser uma forma circular, um anel que cresce em volta do pulo. Folhas e grama soltas ficam; imagem antes | clima, vento |
 | R38 | — | cavernas, tocas e túneis simples no relevo novo, importantes para a narrativa e para vários elementos de interação; pedem conceito próprio | relevo, mundo, conceito |
-| DS2 | 22 | com o sol baixo a sombra é redesenhada em todo quadro (`SOL_BAIXO`); reaproveitá-la pouparia até ~14 ms ao amanhecer e ao entardecer, estimados | desempenho, item 22 |
+| DS2 | 22 | **sombra refeita menos vezes, com mistura de dois mapas**: hoje, com o sol baixo, todo quadro (`SOL_BAIXO`). Tirar só a regra não poupa nada na mata; o [estudo](../estudos/sombra-barata/README.md) espera a decisão do operador | sombra |
 | DS3 | 22 | tronco simplificado no zoom afastado: tronco e galho são 40–55 % dos triângulos da árvore; a etapa `troncos` mede o teto | desempenho, item 22 |
 | DS4 | 22 | um desenho por espécie na janela, juntando os trechos; prioridade baixa: no aparelho, lugar com o dobro de chamadas gasta quase a mesma CPU | desempenho, item 22 |
 | DS6 | 22 | grama mais larga e com menos lâminas no zoom afastado, no mesmo volume; esbarra na regra da densidade, então só com o sim do operador | grama |
@@ -60,7 +60,7 @@ Cada linha já tem o seu item no [roadmap](../ROADMAP.md) (coluna *item*), que d
 | LC18 | GL3 | tundra completa, depois dos bolsões frios ([ficha](../estudos/liberdade-biomas/README.md#tundra)) | biomas |
 | LC19 | GL5 | calota de gelo ([ficha](../estudos/liberdade-biomas/README.md#calota)) | biomas |
 | LC20 | GL7 | estepe seca no lugar de savana e deserto ([ficha](../estudos/liberdade-biomas/README.md#estepe-seca-faixa-quente-por-último)) | biomas |
-| DS19 | OT | **sombra**. Resta limpar só a região desenhada (teto: `sombra` − `sombra-objetos` nas etapas da GPU; só o aparelho diz). Mapa em 4096 e sem pular quadro (operador) | sombra |
+| DS19 | OT | **sombra**. Resta limpar só a região desenhada e soltar a cor que ninguém lê, o corte 1 do [estudo](../estudos/sombra-barata/README.md#o-que-mais-rende) (teto: `sombra` − `sombra-objetos` nas etapas da GPU; só o aparelho diz). Mapa em 4096 e sem pular quadro (operador) | sombra |
 | DS42 | OT | **sombra andando na urze da montanha, resto**: ali a vista passa do mapa dos dois lados (até ~95 u: sem chão sob ela toda, o que se lê vai ao fundo da câmera), e ~98% dos quadros redesenham, por `borda` ou `profundidade`. Limitar o que se lê pelo chão mais baixo montado | sombra |
 | DS22 | OT | **rocha nova da montanha, resto**: a janela fria no cume ainda leva ~2,5 s em Node; a meta era ~2. Sobram o nível da água na grade de 0,4 (`tapaAgua`), os lugares do rio (`lugaresDoRio`) e os encostados das casas da margem, sem função dominante | desempenho |
 | DS23 | OT | **quadros longos da corrida, resto** ([ler](../guias/medicao.md#teste-geral)): conferir no TESTE GERAL. A coleta grande vem da soma dos `ArrayBuffer`: reusar os do recorte da grama (~1,2 MB/s) e os da janela. ~30 KB por quadro são do cenário vivo. A `flora` de espécie nova ainda leva 8 a 15 ms numa malha, em Node | desempenho |

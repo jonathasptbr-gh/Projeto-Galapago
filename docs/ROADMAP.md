@@ -18,6 +18,7 @@ Lista única do que fazer, só com o vivo; é a tela do operador. O método est�
 1. **Cortes sem mudar a imagem: liberados todos** (operador, 24/12), sem perguntar um a um, com antes e depois que o prove. Segue com ele o que muda a imagem.
 2. **Bocas do relevo no Worker:** mandar as bocas junto com os pesos, como as bacias. Pico de 57 ms a frio ao entrar na água em célula nova, 1 quadro em 161 s. Em espera.
 3. **Núcleo e narrativa:** onde a premissa nova bate com decisões antigas, sem pressa (só trava o músculo): em que fase entra o elemento, velhice como clímax e corpo robô no final ([núcleo](conceito/nucleo.md#perguntas-abertas), [narrativa](conceito/narrativa.md#perguntas-abertas)).
+4. **Sombra mais barata:** refazê-la ~7,5 vezes por segundo, passando de um mapa ao outro aos poucos. Reabre "sem pular quadro"; o 4096 fica ([decisões](estudos/sombra-barata/README.md#decisões)).
 
 ## Bugs
 
