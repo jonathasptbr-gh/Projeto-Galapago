@@ -3,7 +3,7 @@
 Estado: aberto
 Destino: aprovado como cardápio; cada ficha sai daqui para o [conceito](../../conceito/biomas.md) ou o guia quando o seu item LC do [roadmap](../../ROADMAP.md) entra.
 
-Fonte dos itens LC, pelos [princípios](../../conceito/estilo.md#princípios) do estilo. Tundra, calota e estepe ficam para depois. As faixas frias são as do conceito. Este texto as detalha, refaz dois lugares que já existem e propõe um novo, o vale cárstico.
+Fonte dos itens LC, pelos [princípios](../../conceito/estilo.md#princípios) do estilo. Tundra, calota e estepe ficam para depois. As faixas frias são as do conceito. Este texto as detalha, refaz o pântano e propõe um novo, o vale cárstico.
 
 ## Regras para todos
 
@@ -14,7 +14,7 @@ Fonte dos itens LC, pelos [princípios](../../conceito/estilo.md#princípios) do
 - **Bolsão frio:** a serra e a montanha recebem antes as peças de mata fria, taiga, turfeira e tundra. É assim que o jogador as vê sem horas de trote.
 - **Bicho** citado além da microfauna espera os itens 7 a 9 do roadmap. **Fruto e abrigo** seguem as regras que já existem.
 
-**Ordem sugerida:** serra, pântano, mata fria, taiga com turfeira, vale cárstico, tundra, calota, estepe.
+**Ordem sugerida:** pântano, mata fria, taiga com turfeira, vale cárstico, tundra, calota, estepe.
 
 ## Pântano: o brejo de amieiros (refazer)
 

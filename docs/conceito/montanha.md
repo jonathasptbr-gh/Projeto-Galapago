@@ -6,7 +6,7 @@ O operador quer altitudes elevadas, picos e montanhas como **bioma à parte**, c
 
 As [11 decisões](#decisões-para-o-operador) estão fechadas. O resto do texto é o desenho que as cumpre, com números **não medidos no jogo**. A primeira montanha já existe, com ~120 u, toda de pedra ([guia do mundo](../guias/mundo.md#montanha)).
 
-A [próxima fatia](#próxima-fatia-natureza-e-formações) traz a natureza e as formações; a ordem do resto está na [proposta de roadmap](#proposta-de-roadmap).
+A ordem do que falta está na [proposta de roadmap](#proposta-de-roadmap).
 
 ![Corte da planície ao pico na faixa amena: sopé, andares de altitude com a temperatura, rio que desce sem subir, cachoeiras nas escarpas, lago de circo](../estudos/mb/mb_corte.png)
 
@@ -111,16 +111,7 @@ A textura projetada de cima estica na parede: ali ela se projeta de lado (tripla
 
 ## Altitude, frio e o nível
 
-**O pico não precisa de nível próprio; precisa de um termo extra pela altura em u, com teto.** O nível (1–8) é lido pela regra dos mapas sem relevo, pelos biomas e pela linha de árvore: estendê-lo recalibraria tudo isso.
-
-A elevação continua dizendo "serra baixa", e o maciço soma u por cima. Proposta para [`temperatura.ts`](../../web/src/sim/mapa/temperatura.ts):
-
-```
-ΔT_montanha = −0,23 °C × fatorAltitude(ΔT_lat) × max(0, altura_u − 12), teto −30 °C
-```
-
-- Fora da montanha a altura não passa de 12 u (salvo os degraus do B, até 3,5 u, que dão no máximo −1 °C): **a faixa amena fica bit a bit igual** onde o maciço é zero.
-- O `fatorAltitude` (1 na amena, 2 na tundra) vale também aqui: a montanha fria esfria mais rápido ao subir.
+O frio pela altura já existe ([guia](../guias/clima.md#temperatura)). O que ele dá em cada andar:
 
 Faixa amena (verão médio 27 °C, inverno médio 1 °C, sem o desvio do clima e sem a oscilação do dia):
 
@@ -277,21 +268,13 @@ Depois do GL2:
 
 ## Proposta de roadmap
 
-Bloco "Montanha — bioma completo". A próxima fatia vem antes do teste do esqueleto (E6), por escolha do operador; o resto espera o E6.
-
-### Próxima fatia: natureza e formações
-
-A montanha alta, com paredões, rampas, pedras, rios que só descem, cachoeiras e lagos do alto, já existe em todo mundo ([guia](../guias/mundo.md#montanha)). Na câmera a altura total não aparece: o que se lê é o **desnível dentro da tela**.
-
-Os gramados, a vegetação que rareia, a urze, as margens de pedra e o [chão de pedras](../guias/render.md#chão-de-pedras) que reage também já existem ali, assim como as duas rochas, as formações, o tom da altitude e a silhueta do lobo atrás da rocha.
-
-**Gasto:** nenhuma compra.
+Bloco "Montanha — bioma completo": espera o teste do esqueleto (E6), por escolha do operador. Na câmera a altura total não aparece: o que se lê é o **desnível dentro da tela**.
 
 ### Etapas
 
 | # | item | entrega | depende de |
 |---|------|---------|------------|
-| M1 | **Maciço e soerguimento** | campo do maciço (cadeias e isolados), soerguimento até ~100 u com sopé de ~290 u, picos, ruído girado; início intacto, também na crista de fora (hoje o vale de um rio vizinho pode cortá-la); frio pela altura em u; testes de emenda, sementes, área e rio que não sobe | próxima fatia, E6 |
+| M1 | **Maciço e soerguimento** | campo do maciço (cadeias e isolados), soerguimento até ~100 u com sopé de ~290 u, picos, ruído girado; início intacto, também na crista de fora (hoje o vale de um rio vizinho pode cortá-la); frio pela altura em u; testes de emenda, sementes, área e rio que não sobe | E6 |
 | M2 | **Forma alpina e anti-poço** | cristas, colos, circos, vales em U, terraços e escarpas em três escalas (B), duas rochas; queda limitada a ~6 u; teste de alcance e volta em 10 sementes | M1 |
 | M3 | **Rocha e leitura** | material pela inclinação, terra seca, grama cortada > 35°, parede escura com topo marcado (C e E); sombra cobrindo o pico | M2 |
 | M4 | **Água de montanha e transições** | nascentes e lagos de circo, lago de altitude, vale em U com lagos em rosário, leque de cascalho no pé, cânion com saídas, entalhe na escarpa alta; recalibrar a foz (no protótipo, só a altura já mudou a forma dela) | M2 |

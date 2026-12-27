@@ -49,9 +49,9 @@ Regra de ouro: na faixa amena a latitude não esfria nada; só a altitude pesa, 
 
 **Quem usa depois:** a fauna lê a faixa como lê o bioma, a migração vale/serra segue a altitude fria, a zona sazonal é faixa × estação; no frio o fruto atrasa e o fogo tem menos o que queimar.
 
-## Lugares aprovados (LC2, LC6, LC9 e LC13 a LC16)
+## Lugares aprovados (LC6, LC9 e LC13 a LC16)
 
-Serra e pântano refeitos, mata fria, taiga, turfeira e vale cárstico: a ficha de cada um está no [estudo dos biomas](../estudos/liberdade-biomas/README.md), fonte até o item entrar. O vale pede conceito com o operador antes.
+Pântano refeito, mata fria, taiga, turfeira e vale cárstico: a ficha de cada um está no [estudo dos biomas](../estudos/liberdade-biomas/README.md), fonte até o item entrar. O vale pede conceito com o operador antes.
 **Bolsões frios:** a serra e a montanha estreiam as peças das faixas frias, em manchas; o vizinho entra primeiro no chão, depois na moita, por fim na árvore.
 
 ## Perguntas abertas
