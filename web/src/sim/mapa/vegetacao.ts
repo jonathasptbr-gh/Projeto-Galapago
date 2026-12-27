@@ -73,6 +73,8 @@ export interface PoiMapa {
 export interface VegetacaoMapa {
   arvores: ArvoreMapa[];
   pois: PoiMapa[];
+  /** No recorte de um chunk, as árvores dos vizinhos rente à beira dele: a pedra daqui não pode cobrir o tronco de lá. */
+  arvoresNaBeira?: ArvoreMapa[];
 }
 
 /** Margem local varrida além da janela (copas que invadem a borda). */
