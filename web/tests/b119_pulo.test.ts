@@ -77,6 +77,35 @@ describe('na montanha, correndo encosta acima com o traço virando', () => {
   });
 });
 
+describe('no degrau da falésia', () => {
+  it.each([5, 99, 3, 11])('semente %i: com pedra alta ou árvore onde cairia, ela cai noutro lugar ou não pula', (s) => {
+    const mt = primeiraMontanha(s), r = new Rng(s);
+    let n = 0;
+    for (const [x, z] of [[mt.x - 200, mt.z + 120], [mt.x + 60, mt.z - 260]]) {
+      const m = chaoDoLugar(x, z, 48, s), degrau = (c: Corpo): Pulo | undefined => pulos(c, m, 3).find((q) => q.tipo === 'degrau');
+      for (let k = 0, feitos = 0; k < 1500 && feitos < 6; k++) {
+        const p = v2(r.range(8, 40) * PX, r.range(8, 40) * PX), a = r.range(0, 6.283), t = curva(p, a, 0, 30);
+        if (m.falesiaEm(p) || !m.andavel(m.celulaDe(p), SUPERFICIE) || !t.slice(0, 12).some((q) => m.falesiaEm(q))) continue;
+        colisoresDe(m).definir('flora', []);
+        const c = corpo(p, k), correr = k % 2 === 0;
+        if (!traca(c, m, t, correr)) continue;
+        const sem = degrau(c);
+        if (!sem) continue;
+        const la = c._puloDecolagem, alvo = sem.caiu, cheia: Colisor = { tipo: k % 4 < 2 ? 'arvore' : 'pedra', a: alvo, b: { ...alvo }, raio: 0.35 * PX, altura: 2 };
+        if (distance(la, alvo) < PX * 0.7) continue;
+        colisoresDe(m).definir('flora', [cheia]);
+        const d = corpo(p, k);
+        if (!traca(d, m, t, correr)) continue;
+        n++;
+        feitos++;
+        const com = degrau(d);
+        if (com) expect(distanciaAoEixo(com.caiu, cheia), `k ${k}`).toBeGreaterThan(cheia.raio);
+      }
+    }
+    expect(n).toBeGreaterThan(5);
+  });
+});
+
 describe('por cima da pedra baixa e larga', () => {
   const pedra = (p: Vec2, raio: number, altura = 0.35): Colisor => ({ tipo: 'pedra', a: p, b: { ...p }, raio: raio * PX, altura });
   const centro = v2(20 * PX, 20 * PX);
@@ -179,7 +208,7 @@ describe('por cima da pedra baixa e larga', () => {
     for (const s of SEMENTES) {
       const { m, c, a } = cena(s, true);
       let levou = false;
-      const [p] = pulos(c, m, 3, (u) => { if (!levou && u > 0.3) { levou = true; expect(c.levarGolpe(fromAngle(a + 1.6), 20, 0.3)).toBe(true); } });
+      const [p] = pulos(c, m, 3, (u) => { if (!levou && u > 0.3) { levou = true; expect(c.levarGolpe(fromAngle(a + 1.6), 20, 0.3)).toBe(true); expect(c._puloAte).toBeNull(); } });
       expect(levou).toBe(true);
       expect(distance(p.caiu, c._puloDecolagem) / PX, `semente ${s}`).toBeLessThan(3);
       expect(p.avancou, `semente ${s}`).toBeLessThan(0.2);

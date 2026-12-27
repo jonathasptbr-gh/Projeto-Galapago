@@ -2788,8 +2788,8 @@ export class Corpo {
   /**
    * O ponto `p` da rota serve de pouso do pulo automático? Sem relevo: a célula
    * exatamente UM nível acima (o degrau). Com relevo (T3): o pouso é válido pela
-   * regra do pulo (até `puloSobe` acima; descer, qualquer altura) e fica do outro
-   * lado de uma falésia — de `base` até lá não se chega andando.
+   * regra do pulo (até `puloSobe` acima; descer, qualquer altura), sem pedra nem
+   * árvore, e fica do outro lado de uma falésia — de `base` não se chega andando.
    */
   _pousoDoPuloAuto(mundo: Mundo, p: Vec2, base: Vec2, h0: number): boolean {
     if (!mundo.relevo) return this._umNivelAcima(mundo, mundo.celulaDe(p), h0);
@@ -2797,7 +2797,7 @@ export class Corpo {
     const lim = this.limitesContato();
     const dh = mundo.apoioEm(p) - mundo.apoioEm(base);
     if (dh > lim.sobe + 1e-6 || -dh > lim.desce + 1e-6) return false;
-    return mundo.pousoValido(base, p, SUPERFICIE) && !mundo.caminhoLivre(base, p, SUPERFICIE);
+    return this._pousoLivre(mundo, base, p) && !mundo.caminhoLivre(base, p, SUPERFICIE);
   }
 
   /** A célula `c` está exatamente UM nível acima de `h0`? */

@@ -22,7 +22,7 @@ function rente(m: Mundo, p: Vec2, r: Rng, n: number): Vec2[] {
   return t;
 }
 
-it.each([5, 99, 3, 11].flatMap((s) => [[s, 'no trote'], [s, 'correndo']] as const))('semente %i, %s: parada, não há reta livre até o traço logo adiante', (s, marcha) => {
+it.each([5, 99, 3, 2, 7].flatMap((s) => [[s, 'no trote'], [s, 'correndo']] as const))('semente %i, %s: parada, não há reta livre até o traço logo adiante', (s, marcha) => {
   const mt = primeiraMontanha(s), m = chaoDoLugar(mt.x - 200, mt.z + 120, 48, s), r = new Rng(s), presas: string[] = [];
   let tracos = 0, paradas = 0, furou = 0;
   for (let k = 0; k < 6000 && tracos < 120; k++) {
