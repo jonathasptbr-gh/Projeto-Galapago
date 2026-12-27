@@ -3,6 +3,7 @@ import type { EstiloAtmosfera, EstiloPos } from './estilo';
 import { glslRuido } from './glsl_comum';
 import type { NuvensUniforms } from './nuvens';
 import type { FundoAgua } from './agua_relevo_view';
+import { GLSL_UNIFORMS_MISTURA, MISTURA_DA_SOMBRA } from './sombra_mistura';
 import { ligarSombraSoDaTela } from './sombra_tela';
 import { desenharComOrigemFlutuante } from './origem_render';
 import type { CronometroGpu } from './cronometro_gpu';
@@ -141,6 +142,7 @@ const FRAG_MEIO = `
   uniform sampler2DShadow tSombra;
   uniform mat4 uSombraMatriz;
   uniform float uSombraBias;
+  ${GLSL_UNIFORMS_MISTURA}
   uniform sampler2D tNuvem;
   uniform vec2 uNuvemOff;
   uniform float uNuvemEscala;
@@ -149,13 +151,16 @@ const FRAG_MEIO = `
   varying vec2 vUv;
   ${GLSL_ATMOSFERA}
 
-  // Quanto do sol chega ao ponto q do mundo (0 = sombra de copa ou de nuvem).
-  float aceso(vec3 q) {
+  // Quanto do sol chega ao ponto q do mundo (0 = sombra de copa ou de nuvem), lido no mapa de sombra de antes ou no novo.
+  float aceso(vec3 q, bool antes) {
     float luz = 1.0;
     if (uSombraAtiva > 0.5) {
       vec4 sc = uSombraMatriz * vec4(q, 1.0);
       bool dentro = all(greaterThan(sc.xyz, vec3(0.0))) && all(lessThan(sc.xyz, vec3(1.0)));
-      if (dentro) luz = texture(tSombra, vec3(sc.xy, sc.z + uSombraBias));
+      if (dentro && antes) {
+        vec3 sa = (uSombraAntes[0] * vec4(sc.xyz, 1.0)).xyz;
+        luz = texture(tSombraAntes[0], vec3(sa.xy, sa.z + uSombraBias));
+      } else if (dentro) luz = texture(tSombra, vec3(sc.xy, sc.z + uSombraBias));
     }
     float nuvem = smoothstep(0.28, 0.82, texture2D(tNuvem, q.xz * uNuvemEscala + uNuvemOff).r);
     return luz * (1.0 - uFeixesNuvem * nuvem);
@@ -185,9 +190,11 @@ const FRAG_MEIO = `
       float trecho = min(prof - uNear, uFeixesAltura / max(0.2, -rv.y));
       float tremor = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
       // D-L9: 4 passos de marcha (eram 8); o tremor por pixel cobre o vão.
+      // A mistura dos dois mapas: os passos se repartem entre eles, sem leitura a mais.
+      float tremorAntes = fract(52.9829189 * fract(dot(gl_FragCoord.yx + 17.0, vec2(0.06711056, 0.00583715))));
       float ar = 0.0;
       for (int k = 0; k < 4; k++) {
-        ar += aceso(p - rv * (trecho * (float(k) + tremor) / 4.0));
+        ar += aceso(p - rv * (trecho * (float(k) + tremor) / 4.0), float((k * 3) % 4) + tremorAntes < 4.0 * uPesoAntes[0]);
       }
       saida.a = ar / 4.0;
     }
@@ -312,6 +319,7 @@ export class Pipeline {
       tSombra: { value: null },
       uSombraMatriz: { value: new THREE.Matrix4() },
       uSombraBias: { value: 0 },
+      ...MISTURA_DA_SOMBRA,
       tNuvem: { value: null },
       uNuvemOff: { value: new THREE.Vector2() },
       uNuvemEscala: { value: 0.028 },

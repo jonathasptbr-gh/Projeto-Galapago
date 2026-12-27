@@ -10,8 +10,14 @@ import { desenhar, pararRelogio } from './sem_desenho.mjs';
 // Qualquer mudança que a assinatura, a invalidação ou os uniformes vigiados
 // deixassem passar aparece aqui como texel diferente.
 //
+// Na mistura de dois mapas quem muda na cena espera o relógio: a conferência vem
+// depois de dois intervalos dele (`ASSENTAR`), nunca no quadro que desenhou, e
+// olha também o mapa de antes (`conferirOsDois`).
+//
 // Duas metades, cada uma com o jogo aberto do zero: no CI elas se repartem entre os jobs.
-let pagina, errors, resultados, quadros, conferir, passo, relogio;
+let pagina, errors, resultados, quadros, conferir, conferirOsDois, passo, relogio;
+/** Quadros de 16 ms em dois intervalos da mistura, e um a mais. */
+const ASSENTAR = 17;
 
 /** O que muda o mundo na primeira metade; a segunda repete tudo no preparo. */
 const ACOES = {
@@ -72,19 +78,21 @@ test.beforeEach(async ({ page }, { title }) => {
   resultados = [];
   // O mapa do último quadro × o redesenho do mesmo instante na mesma pose.
   // Controle: o lobo escondido só no redesenho de referência (a conferência tem de ver a diferença).
-  conferir = async (rotulo, controle = false) => {
-    const r = await page.evaluate(([rot, ctl]) => {
+  // `deAntes`: o mapa que ainda pesa na mistura, na pose dele.
+  conferir = async (rotulo, controle = false, deAntes = false) => {
+    for (let i = 0; i < 3 && await page.evaluate(() => window.__GALAPAGO__.cacheSombra.ultimo === 'redesenho'); i++) await quadros(1);
+    const r = await page.evaluate(([rot, ctl, deAntes]) => {
       const g = window.__GALAPAGO__, P = WebGL2RenderingContext.prototype;
       const conf = (window.__confSombra ??= g.conferenciaSombra());
       const sol = g.world.sun;
       const c = g.cacheSombra;
       const info = { rotulo: rot, ultimo: c.ultimo, motivo: c.ultimoMotivo, seguidos: c.seguidos, mundo: c.mundo };
-      const e = g.sombraGuardada.estado();
+      const e = g.sombraGuardada.estado(deAntes);
       info.contorno = !!e?.contorno;
       info.passo = e?.passo;
       if (!e || c.ultimo === 'inteiro' || c.ultimo === 'pulo') return { ...info, semCache: true };
       const camA = sol.shadow.camera.matrixWorld.toArray();
-      const a = conf.copiar(sol);
+      const a = conf.copiar(sol, e.mapa);
       const luz = sol.position.clone(), alvo = sol.target.position.clone();
       sol.position.copy(e.luz);
       sol.target.position.copy(e.alvo);
@@ -135,19 +143,36 @@ test.beforeEach(async ({ page }, { title }) => {
       return {
         ...info,
         redesenhoB: `${c.ultimo}:${c.ultimoMotivo}`,
-        mesmaPose: !!e2 && e2.luz.equals(e.luz) && e2.alvo.equals(e.alvo) && camA.every((v, i) => v === camB[i]),
+        mesmaPose: !!e2 && e2.luz.equals(e.luz) && e2.alvo.equals(e.alvo) && (deAntes || camA.every((v, i) => v === camB[i])),
         regiao,
         ...cmp,
       };
-    }, [rotulo, controle]);
+    }, [rotulo, controle, deAntes]);
     resultados.push(r);
     console.log('AC6b', JSON.stringify(r));
     return r;
   };
   passo = async (rotulo, acao, n, arg) => {
     if (acao) await page.evaluate(acao, arg);
-    await quadros(n);
+    await quadros(n + ASSENTAR);
+    // O que ainda muda (o fogo que queima, a faixa que esmaece) espera o relógio: a conferência é com a cena assentada.
+    const assentada = () => page.evaluate((n) => {
+      const g = window.__GALAPAGO__, c = g.cacheSombra;
+      return g.esmaecerSombra.estado.ativas === 0 && (c.ultimo !== 'remendo' || c.ultimoMotivo === 'sol' || c.seguidos >= n);
+    }, 2 * ASSENTAR);
+    for (let i = 0; i < 40 && !(await assentada()); i++) await quadros(6);
+    if (await page.evaluate(() => window.__GALAPAGO__.cacheSombra.ultimoMotivo === 'sol')) await quadros(ASSENTAR);
     return conferir(rotulo);
+  };
+  // Com o sol andando: o mapa de antes no meio do peso, e depois o novo. A conferência zera a mistura: cada um espera os seus mapas.
+  conferirOsDois = async (rotulo) => {
+    const pesando = () => page.evaluate(() => { const c = window.__GALAPAGO__.cacheSombra; return c.ultimo === 'remendo' && c.pesoAntes > 0.2 && c.pesoAntes < 0.8; });
+    await quadros(ASSENTAR);
+    for (let i = 0; i < 60 && !(await pesando()); i++) await quadros(1);
+    expect(await pesando(), `${rotulo}: dois mapas em uso`).toBe(true);
+    await conferir(`${rotulo}, o mapa de antes`, false, true);
+    await quadros(ASSENTAR);
+    await conferir(`${rotulo}, o novo`);
   };
 
   // O relógio do dia parado: o sol não redesenha, os remendos se acumulam e só os
@@ -161,7 +186,7 @@ test.beforeEach(async ({ page }, { title }) => {
 
 test('sombra guardada sem teto: o mapa é o do redesenho depois de fogo, cratera, aterro, porte e queda das folhas', async () => {
   // Nada acontece: só o sol andando (o redesenho pelo sol a cada poucos quadros) e o lobo respirando.
-  await passo('sol andando', null, 20);
+  await conferirOsDois('sol andando');
   await relogio(false);
   await passo('parado', null, 16);
   // Fogo começando ao lado do lobo, alastrando, queimando a flora e apagando.
@@ -233,7 +258,8 @@ test('sombra guardada sem teto: o mapa é o do redesenho depois de chuva, neve, 
     expect(r.ultimo, 'remendo com a caixa fora do foco').toBe('remendo');
   }
   // Streaming: o lobo salta ~24 células e a janela monta chunks em volta.
-  await passo('salto', () => {
+  // (Enquanto eles entram e esmaecem o mapa espera o relógio: a conferência é depois do último.)
+  await page.evaluate(() => {
     const g = window.__GALAPAGO__;
     const c = g.mundo.celulaDe(g.corpo.pos);
     for (let r = 24; r < 40; r++) {
@@ -245,7 +271,8 @@ test('sombra guardada sem teto: o mapa é o do redesenho depois de chuva, neve, 
         }
       }
     }
-  }, 30);
+  });
+  await quadros(30 + ASSENTAR);
   await passo('streaming assentado', null, 20);
 
   await provar({ conferidas: 5, remendos: 2 });
@@ -263,7 +290,7 @@ test('sombra guardada na troca de janela: não se refaz, e o mapa é o do redese
   await quadros(30);
   const estado = () => page.evaluate(() => {
     const g = window.__GALAPAGO__, c = g.cacheSombra;
-    return { x: g.origem.x, redesenhos: c.redesenhos, ultimo: c.ultimo, motivos: { ...c.motivos } };
+    return { x: g.origem.x, secos: c.secos, motivos: { ...c.motivos } };
   });
   let guardadas = 0;
   for (let n = 0; n < 2; n++) {
@@ -276,13 +303,13 @@ test('sombra guardada na troca de janela: não se refaz, e o mapa é o do redese
       agora = await estado();
     }
     expect(agora.x, 'a janela trocou').not.toBe(antes.x);
-    if (agora.redesenhos === antes.redesenhos && agora.ultimo === 'remendo') guardadas++;
+    if (agora.secos === antes.secos) guardadas++;
     await conferir(`troca ${n + 1}`);
     await passo(`troca ${n + 1}, mais 10 quadros`, null, 10);
     expect(Object.keys((await estado()).motivos)).not.toContain('rebase');
   }
-  expect(guardadas, 'trocas que não refizeram o mapa').toBe(2);
-  await provar({ conferidas: 4, remendos: 4 });
+  expect(guardadas, 'trocas em que o mapa não entrou de uma vez').toBe(2);
+  await provar({ conferidas: 4, remendos: 2 });
 });
 
 // CP1: a CÂMERA PRÓXIMA (perspectiva) no meio da pinça, no fim dela, andando, girando e deitada.
@@ -304,12 +331,15 @@ test('sombra guardada na CÂMERA PRÓXIMA: o mapa é o do redesenho', async ({ p
   });
   const esmaecendo = () => page.evaluate(() => window.__GALAPAGO__.esmaecerSombra.estado.ativas > 0);
   for (let i = 0; i < 200 && !(await esmaecendo()); i++) await quadros(1);
-  for (const n of [2, 3, 5, 8]) {
-    await quadros(n);
-    expect(await esmaecendo()).toBe(true);
-    await conferir(`esmaecendo, mais ${n} quadros`);
-  }
+  // Cada nível espera o relógio, e o mapa guardado nunca fica mais de um intervalo para trás.
+  const redesenhos = () => page.evaluate(() => window.__GALAPAGO__.cacheSombra.redesenhos);
+  const antes = await redesenhos();
+  await quadros(32);
+  expect(await esmaecendo()).toBe(true);
+  expect((await redesenhos()) - antes, 'mapas em quatro intervalos do esmaecer').toBeGreaterThanOrEqual(3);
+  expect((await redesenhos()) - antes, 'mapas em quatro intervalos do esmaecer').toBeLessThanOrEqual(6);
   await assentar();
+  await passo('esmaecer acabado', null, 0);
   // No começo da pinça a câmera está a centenas de unidades: a névoa da cena vai junto, senão cobriria tudo.
   await page.evaluate(altura, 17);
   await quadros(10);
@@ -340,7 +370,7 @@ for (const [semente, estacao, hora] of [[42, 2, 10], [7, 0, 8.5], [1234, 1, 15.5
   test(`contorno da sombra na semente ${semente}: o mapa é o do retângulo inteiro`, async ({ page }) => {
     await page.evaluate(([e, h]) => window.__GALAPAGO__.tempo.pularPara({ estacao: e, diaDaEstacao: 14, hora: h }), [estacao, hora]);
     await quadros(20);
-    for (let i = 0; i < 3; i++) await passo(`parado ${i + 1}`, null, 3);
+    await conferirOsDois('parado');
     await passo('girando', () => { window.__GALAPAGO__.rig.yaw += 0.8; }, 5);
     for (let i = 0; i < 3; i++) await passo(`andando ${i + 1}`, () => {
       const g = window.__GALAPAGO__, c = g.mundo.celulaDe(g.corpo.pos);

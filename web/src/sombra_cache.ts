@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { MISTURA_DA_SOMBRA } from './sombra_mistura';
 import type { CameraVista } from './camera_vista';
 import { hipot3 } from './sim/vec';
 
@@ -166,6 +167,9 @@ export const estadoCacheSombra = {
   quadros: 0,
   redesenhos: 0,
   remendos: 0,
+  /** Mistura: quanto o mapa de antes pesa neste quadro, e quantos mapas entraram de uma vez. */
+  get pesoAntes(): number { return MISTURA_DA_SOMBRA.uPesoAntes.value[0]; },
+  secos: 0,
   /** Passes pelo caminho de antes (chave desligada, acelerador, câmera que não dá). */
   inteiros: 0,
   /** Quantas vezes cada motivo redesenhou. */

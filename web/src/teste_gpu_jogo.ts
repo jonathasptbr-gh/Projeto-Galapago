@@ -180,7 +180,7 @@ export function recusados(renderer: THREE.WebGLRenderer): { programas_quebrados?
 const CHAVES_OTIM = [
   'blocosSombra', 'cacheSombra', 'encaixeTexel', 'tesouraSombra', 'corteNaTesoura', 'contornoSombra', 'sombraIndexada', 'recorteFloraTela',
   'caixaSombraPelaTela', 'sombraD16', 'sombraFragmentoVazio', 'prepasseCartoes',
-  'prepasseCopasT3', 'sombraPresaAoMundo', 'laminaMinima', 'cartaoAjustado', 'ordemOpacos', 'nitidezFinal',
+  'prepasseCopasT3', 'sombraPresaAoMundo', 'sombraMisturada', 'laminaMinima', 'cartaoAjustado', 'ordemOpacos', 'nitidezFinal',
   'mediumpFragmento', 'sombraJunco', 'copaVentoNoVertice', 'campoVentoArvores',
 ] as const;
 

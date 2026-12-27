@@ -42,7 +42,8 @@ void main() {
 }`;
 
 export function criarConferenciaSombra(renderer: THREE.WebGLRenderer): {
-  copiar(sol: THREE.DirectionalLight): CopiaMapa | null;
+  /** Sem `mapa`, o do sol (na mistura, o novo). */
+  copiar(sol: THREE.DirectionalLight, mapa?: THREE.RenderTarget): CopiaMapa | null;
   /** `contorno`: trios (a, b, c); só conta o texel (u, v) com `a·u + b·v + c ≥ 0` em todos. `depois`: quartetos (a, b, c, d); a diferença não conta quando o mais perto da luz dos dois, na profundidade p, tem `a·u + b·v + c·p + d < 0` nalgum. */
   comparar(a: CopiaMapa, b: CopiaMapa, regiao: readonly [number, number, number, number], contorno?: readonly number[] | null, depois?: readonly number[]): Comparacao;
   soltar(c: CopiaMapa): void;
@@ -70,8 +71,8 @@ export function criarConferenciaSombra(renderer: THREE.WebGLRenderer): {
   };
 
   return {
-    copiar(sol) {
-      const mapa = sol.shadow.map;
+    copiar(sol, dado) {
+      const mapa = dado ?? sol.shadow.map;
       const dt = mapa?.depthTexture;
       if (!mapa || !dt) return null;
       const prof = new THREE.DepthTexture(mapa.width, mapa.height, dt.type);

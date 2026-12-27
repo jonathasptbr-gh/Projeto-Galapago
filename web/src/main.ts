@@ -13,6 +13,7 @@ import { CHAVE_LIMITE_QUADROS, LimiteDeQuadros } from './limite_quadros';
 import { Overlays } from './overlays';
 import { PathView } from './path_view';
 import { Pipeline, type QuadroEstilo } from './render';
+import { MISTURA_DA_SOMBRA } from './sombra_mistura';
 import { alocarMapaDaSombra, definirBlocosDaSombra, definirChaoDaSombra, sombraGuardada, ultimoCorteSombra } from './sombra_tela';
 import { criarConferenciaSombra } from './sombra_conferencia';
 import { definirSombraSempreRefeita, estadoCacheSombra, invalidarSombra } from './sombra_cache';
@@ -4884,6 +4885,8 @@ function iniciarSistemas(copas?: CopaParticula[]): void {
     // AC6b: a pose e a região do mapa guardado, e a leitura do mapa (prova do teto, `sombra_conferencia`).
     sombraGuardada,
     conferenciaSombra: () => criarConferenciaSombra(pipeline.renderer),
+    // Os uniforms do mapa de antes (`sombra_mistura`): a prova força o peso e troca o mapa.
+    misturaSombra: MISTURA_DA_SOMBRA,
     // Lote 6: gêmeas indexadas do passe de sombra (trocadas no último passe, compactações e ms).
     sombraIndexada: estadoSombraIndexada,
     // AC15: copas trocadas pela forma simplificada no último passe de sombra.
