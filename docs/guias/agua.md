@@ -199,7 +199,7 @@ A cor da água é `A + K × fundo`, e só essa conta, no fim, precisa do fundo. 
 3. **A lâmina de sempre**, no pixel cheio e com a profundidade da cena: lê os três com filtro, lê o fundo desviado e recorta a margem pela distância.
 
 - **A borda fica no pixel cheio:** pedra, planta, animal e queda cortam a água pela profundidade da cena. A linha da margem sai da distância filtrada e pode andar menos de um pixel; em 1/3, um ou outro ponto a até 5 pixels dela muda poucos níveis.
-- **Um material, uma gêmea:** `materialAguaRasa` cria as duas, e todos os chunks dividem o material. A malha que chega andando já vem certa, e a troca não percorre malha nenhuma.
+- **Um material, uma gêmea:** `materialAguaRasa` cria as duas, e todos os chunks dividem o material. A malha que chega andando já vem certa, e o botão ÁGUA não percorre malha nenhuma.
 - **Trocar 2/3 por 1/3 não compila nada:** só muda o tamanho do alvo. Os programas saem no boot (`aquecerAguaMenor`). Trocar o MODO compila os do outro no toque, com o menu aberto, também os da poça que ainda não há (`trocarAguaDoModo`).
 - O alvo se refaz com o tamanho da cena a cada giro, e o velho se solta no começo do quadro (`prepararAguaMenor`).
 
@@ -265,7 +265,7 @@ As etapas da água no [TESTE DE GPU](medicao.md#teste-de-gpu):
 - `agua-reflexo-ceu` tira o espelho de plantas, a leitura dele e o animal; `agua-sem-refracao` leva junto a cópia da cena, que só ela lê, e só existe com a água cheia; em menos pixels, `agua-luz` deixa a refração.
 - **Com a mesma imagem:** `agua-copia` tira a cópia da cena e o passe do animal; `agua-espelho`, o desenho do espelho de plantas.
 - Durante o teste o espelho se refaz em todo desenho, como a sombra, e com a conta de quem gira (`espelho.comoGirando`). A diferença de `agua-espelho` é um redesenho inteiro; andando, ele sai quadro sim, quadro não.
-- `agua-2-3`, `agua-1-3` e `agua-troca` (a ida e volta a um alvo vazio) são só do [TESTE DA ÁGUA](medicao.md#mapa-de-testes), que parte da água cheia (`prepararAgua`): as outras etapas dele medem o programa inteiro. Os outros testes medem a água da opção.
+- `agua-2-3`, `agua-1-3` e `agua-troca` (a ida e volta a um alvo vazio) são só do [TESTE DA ÁGUA](medicao.md#mapa-de-testes), que parte da água cheia (`prepararAgua`), e só na ALTA do NATURAL: as outras etapas dele medem o programa inteiro. Os outros testes medem a água da opção.
 - `agua-reflexo-ceu` e `agua-espelho` só entram com rio ou lago (`algumRioOuLago`): na cheia, nenhum.
 
 **Armadilhas:**

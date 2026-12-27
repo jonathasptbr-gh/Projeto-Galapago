@@ -158,7 +158,7 @@ const triangulo = (): THREE.BufferGeometry => {
   return g;
 };
 /**
- * A mais longe do bloco: a pedra na frente só apaga o pixel da água onde o bloco inteiro é pedra. A folga (0,0005, uns 10 cm) é da
+ * A mais longe do bloco: a pedra na frente só apaga o pixel da água onde o bloco inteiro é pedra. A folga (0,0005, uns 10 cm na câmera de cima) é da
  * água rente ao chão, que o meio do bloco põe atrás dele: sem ela somem pedaços do rio do alto, e um décimo dela poupa menos de 10%.
  */
 const passeDaProfundidade = (): NonNullable<typeof quadProf> => quadProf ??= new THREE.Mesh(triangulo(), new THREE.ShaderMaterial({

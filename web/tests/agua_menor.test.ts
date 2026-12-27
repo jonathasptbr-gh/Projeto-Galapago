@@ -196,19 +196,22 @@ describe('o quadro', () => {
   });
 
   it('trocar o MODO compila já a lâmina de todas as águas, no alvo da cena', () => {
-    const rios = rio(), poca = pocas(), j = jogo([rios, poca]), pedidos: [string[], boolean][] = [], cena = new THREE.Scene();
+    const rios = rio(), poca = pocas(), j = jogo([rios, poca]), pedidos: unknown[] = [], cena = new THREE.Scene();
+    // A poça sem água está escondida, e o desenho parou noutro alvo.
+    poca.visible = false;
+    j.pipeline.renderer.setRenderTarget(null);
     cena.add(rios, new THREE.Mesh(rios.geometry, rios.material), poca);
     Object.assign(j.pipeline.renderer, {
       properties: { get: () => ({ programs: new Map() }) },
-      compile: (g: THREE.Object3D) => { pedidos.push([g.children.map((o) => ((o as THREE.Mesh).material as THREE.Material).name), j.atual() === j.alvo]); },
+      compile: (g: THREE.Object3D, _: unknown, luzes: unknown) => { pedidos.push([g.children.map((o) => ((o as THREE.Mesh).material as THREE.Material).name), j.atual() === j.alvo, luzes === cena]); },
     });
     aguaMenor.escolha = 1.5;
     trocarAguaDoModo({ ...j.pipeline, target: j.alvo }, cena, new THREE.OrthographicCamera());
     expect(rios.material).toHaveProperty('defines.AGUA_COMPOR');
     trocarAguaDoModo({ ...j.pipeline, estiloImagem: {} as never, target: j.alvo }, cena, new THREE.OrthographicCamera());
     expect(rios.material).not.toHaveProperty('defines.AGUA_COMPOR');
-    expect(pedidos).toEqual(Array(2).fill([['agua_contorno', 'agua_contorno'], true]));
-    expect(j.atual()).toBe(j.alvo);
+    expect(pedidos).toEqual(Array(2).fill([['agua_contorno', 'agua_contorno'], true, true]));
+    expect(j.atual()).toBeNull();
   });
 
   it('o alvo velho se solta na troca da opção e da tela; no teste os dois ficam', () => {
