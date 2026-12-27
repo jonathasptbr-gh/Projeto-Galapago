@@ -4,7 +4,7 @@ O que o jogo quer ser e ainda não é. O que já existe está nos [guias](../gui
 
 ## Premissa (regra do operador)
 
-Um jogo sobre **uma criatura e o desenvolvimento dela num ecossistema, para sobreviver e explorar**. O ambiente define a criatura. O jogador é uma IA dentro de um corpo biológico artificial, e uma vida é uma partida (ver o [mapa](#mapa)).
+Um jogo sobre **manter o equilíbrio de um mundo vivo, explorando-o e interagindo com ele**. O jogador é uma IA num corpo biológico artificial que toma a forma dos animais e absorve elementos das plantas (ver o [mapa](#mapa)).
 
 ## Princípios do mundo
 
@@ -16,7 +16,7 @@ Um jogo sobre **uma criatura e o desenvolvimento dela num ecossistema, para sobr
 
 | documento | o que guarda | itens |
 |---|---|---|
-| [núcleo](nucleo.md) | premissa, sintonia, saúde, desenvolvimento, filhote, metamorfose, elementos, cenário destrutível | 11 a 15 e 20 |
+| [núcleo](nucleo.md) | premissa, desequilíbrios, formas, elementos, tempo e idade, morte, saúde, cenário destrutível | 11 a 15 e 20 |
 | [narrativa](narrativa.md) | pesquisador, simulação, filhote órfão, final | 18 e 19 |
 | [ecossistema](ecossistema.md) | teia de fauna, microfauna, mundo que se lembra | 6 a 10 |
 | [biomas](biomas.md) | mapa global, faixas de clima, gelo | GL2 a GL7 |

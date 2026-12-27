@@ -1,7 +1,7 @@
 # Projeto Galápago
 
-Jogo mobile sobre uma criatura e o desenvolvimento dela num ecossistema vivo,
-para sobreviver e explorar. Hoje o trabalho está no esqueleto jogável: o núcleo
+Jogo mobile sobre manter o equilíbrio de um mundo vivo, na forma dos animais
+e com os elementos. Hoje o trabalho está no esqueleto jogável: o núcleo
 da criatura em versão crua, sobre o mundo que já existe.
 
 - **Jogar:** **https://jonathasptbr-gh.github.io/Projeto-Galapago/**

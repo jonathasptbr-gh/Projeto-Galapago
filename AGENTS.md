@@ -5,7 +5,7 @@ O que vale sempre. O como está no [protocolo](docs/PROTOCOLO-AGENTES.md); o que
 ## O produto
 
 - Jogo web: TypeScript + three.js, mobile-first, PWA. O Godot saiu e não volta.
-- **Visão:** um jogo sobre uma criatura e o desenvolvimento dela num ecossistema, para sobreviver e explorar. **Foco: o esqueleto jogável** — o núcleo em versão crua sobre o mundo de hoje, antes de mais mundo e de acabamento ([conceito](docs/conceito/README.md)).
+- **Visão:** um jogo sobre manter o equilíbrio de um mundo vivo, explorando-o na forma dos animais e com os elementos; a sobrevivência só tempera. **Foco: o esqueleto jogável** — o núcleo em versão crua sobre o mundo de hoje, antes de mais mundo e de acabamento ([conceito](docs/conceito/README.md)).
 - Código em `web/`: simulação pura em `web/src/sim/`, desenho e entrada em `web/src/`. Dados de design em `dados/`.
 - Rodar: `cd web && pnpm install && pnpm dev`. Gate: `tools/testes.sh` (guardiões dos docs e do código, testes e build); só docs: `tools/docs.sh`.
 - Publicação: o push em `main` roda o gate enxuto (`.github/workflows/web.yml`) e publica no GitHub Pages; o completo (`lentos.yml`) roda em seguida e marca a versão estável. O site serve o SHA em `version.json` (`tools/estado.sh --ci`).
@@ -24,7 +24,7 @@ Cada uma só muda com o operador (regra do operador).
 - **Sem retrocompatibilidade até a primeira versão oficial:** save, mundo, edição e cratera podem se perder a cada atualização. Nada de migração nem código para save antigo; o velho é descartado e não trava o jogo. Quem muda o mundo sobe a `VERSAO_GERADOR` no próprio lote, sem esperar outro.
 - **Versão nova sempre fixa:** toda mudança, na água também, entra já valendo, sem opção de voltar nem comparação de duas versões no jogo. O que ele não gostar se reverte; por isso cada mudança visível sai num merge que se reverte sozinho.
 - **Testes do operador:** o que ele precisa testar ganha um botão em ⚙ (MEDIÇÃO E TESTES; momento no TELEPORTE) no mesmo commit, que nunca liga e desliga a mudança. O TELEPORTE leva por bioma ou região, não a ponto fixo de um teste. As seções de ⚙ abrem recolhidas.
-- **PC** só testa desempenho e movimento, sem teclas novas para ações. **Esqueleto:** sem arte nova; tudo atrás da opção SOBREVIVÊNCIA em ⚙, desligada por padrão (desligada, o jogo e o lobo são os de sempre).
+- **PC** só testa desempenho e movimento, sem teclas novas para ações. **Esqueleto:** sem arte nova; tudo atrás da opção SOBREVIVÊNCIA em ⚙, desligada por padrão (desligada, o jogo e o lobo são os de sempre). **Na gameplay, sem calendário nem hora:** o tempo se percebe pelo mundo.
 
 ## Como trabalhamos
 
