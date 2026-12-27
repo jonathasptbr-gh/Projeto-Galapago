@@ -2,31 +2,9 @@ import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { describe, expect, it, vi } from 'vitest';
 import { LEITURA_FUNDO, LEITURA_PADRAO, trocarUma } from '../src/estilo_imagem';
-import { ESTILO2_INICIAL, Estilo2, fragmentoXbr } from '../src/estilo2';
-import { ESTILOS2, PINTURA_PADRAO, estilo2DaUrl, pinturaDaUrl } from '../src/sim/estilo2';
+import { Estilo2, fragmentoXbr } from '../src/estilo2';
 import { LEITURA_XBR, LINHA_BRUMA, PALETA, etapasPintura, fragmentoFinalPintura, fragmentoPintura } from '../src/estilo_pintura';
 import type { GanchoEstiloImagem, Pipeline } from '../src/render';
-
-describe('ESTILO2: parâmetro do endereço', () => {
-  it('sem ?estilo2= quem escolhe é o MODO', () => {
-    expect(estilo2DaUrl('')).toBeNull();
-    expect(estilo2DaUrl('?semente=42&debug=1')).toBeNull();
-    // Nos testes não há `location`.
-    expect(ESTILO2_INICIAL).toBeNull();
-  });
-
-  it('cada nome conhecido volta igual; desconhecido liga o ESTILO2 no Normal', () => {
-    for (const n of ESTILOS2) expect(estilo2DaUrl(`?estilo2=${n}`)).toBe(n);
-    expect(estilo2DaUrl('?estilo2=')).toBe('normal');
-    expect(estilo2DaUrl('?estilo2=pixel9')).toBe('normal');
-  });
-
-  it('normal, xBR e pintura (aquarela e chão pintado descartados)', () => {
-    expect([...ESTILOS2]).toEqual(['normal', 'xbr', 'pintura']);
-    expect(estilo2DaUrl('?estilo2=aquarela')).toBe('normal');
-    expect(estilo2DaUrl('?estilo2=chao')).toBe('normal');
-  });
-});
 
 describe('ESTILO2: trechos de shader', () => {
   const render = readFileSync(new URL('../src/render.ts', import.meta.url), 'utf8');
@@ -140,14 +118,6 @@ describe('AC11a: pintura', () => {
     expect(quente.r).toBeGreaterThan(quente.g);
     // Magenta = vermelho e azul acima do verde: nenhum dos três é.
     for (const v of [frio, quente, longe]) expect(v.r > v.g && v.b > v.g).toBe(false);
-  });
-
-  it('&pinta=: padrão, ordem, faixas e valores inválidos', () => {
-    expect(pinturaDaUrl('')).toEqual(PINTURA_PADRAO);
-    expect(pinturaDaUrl('?pinta=3,4,0.2,0.1,0.9,0.3,0.5')).toEqual({ raio: 3, tons: 4, frio: 0.2, quente: 0.1, longe: 0.9, borda: 0.3, paleta: 0.5 });
-    expect(pinturaDaUrl('?pinta=9,1,-1,2,,x,7')).toEqual({ ...PINTURA_PADRAO, raio: 3, tons: 3, frio: 0, quente: 1, paleta: 1 });
-    expect(pinturaDaUrl('?pinta=1.6')).toEqual({ ...PINTURA_PADRAO, raio: 2 });
-    expect(pinturaDaUrl('?pinta=,,,,,,0')).toEqual({ ...PINTURA_PADRAO, paleta: 0 });
   });
 });
 

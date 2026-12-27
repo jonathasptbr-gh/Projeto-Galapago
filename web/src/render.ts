@@ -61,8 +61,8 @@ export function saturacaoDoQuadro(p: Pick<EstiloPos, 'saturacao' | 'saturacaoNub
 }
 
 /**
- * Gancho da opção de imagem Pixel 1/3 (`estilo_imagem.ts`): sem ele (`null`,
- * a Normal) o quadro é o de sempre.
+ * Gancho do estilo ARTÍSTICO (`estilo_pintura.ts`): sem ele (`null`, o
+ * NATURAL) o quadro é o de sempre.
  */
 export interface GanchoEstiloImagem {
   /** O passe final do estilo. */
@@ -206,7 +206,7 @@ export class Pipeline {
   private readonly quad: THREE.Mesh;
   private readonly material: THREE.ShaderMaterial;
   private materialCru: THREE.ShaderMaterial | null = null;
-  /** Opção de imagem Pixel 1/3 (`estilo_imagem.ts`); `null` nas outras. */
+  /** O gancho do modo ARTÍSTICO (`estilo_pintura.ts`); `null` no NATURAL. */
   estiloImagem: GanchoEstiloImagem | null = null;
   /** Tempo de GPU por passe (com a extensão); `null` não mede nada. */
   cronometro: CronometroGpu | null = null;
@@ -669,7 +669,7 @@ ${GLSL_NITIDEZ}
     this.uniforms.uFxaa.value = (this.estiloPos?.fxaa ?? true) && this.fxaaLigado && pedeFxaa(this.dpr * (this.scale / 100)) ? 1 : 0;
   }
 
-  /** Pixel 1/3: o código do passe final, para o modo montar o seu (sem a nitidez do AC4). */
+  /** O código do passe final, para o ARTÍSTICO montar o seu (sem a nitidez do AC4). */
   get fragmentoFinal(): string {
     return this.material.fragmentShader.replace(LINHA_NITIDEZ, '');
   }

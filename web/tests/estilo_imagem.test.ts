@@ -1,9 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { LEITURA_FUNDO, LEITURA_PADRAO, fragmentoPixel } from '../src/estilo_imagem';
+import { LEITURA_FUNDO, LEITURA_PADRAO, fragmentoDoAlvoPequeno } from '../src/estilo_imagem';
 import { DEGRAUS_PIXEL, afimDeTresPontos, alturaEmDegrau, anguloEmDegrau, travarNaGrade } from '../src/sim/imagem';
 
-describe('Pixel 1/3: câmera em degraus', () => {
+describe('câmera em degraus do ARTÍSTICO', () => {
   it('posição travada cai no texel de baixo e o resto fica entre 0 e 1', () => {
     const g = travarNaGrade(10.3, 0.25);
     expect(g.indice).toBe(41);
@@ -58,12 +58,12 @@ describe('Pixel 1/3: câmera em degraus', () => {
     expect(afimDeTresPontos([[0, 0], [1, 1], [2, 2]], de)).toBeNull();
   });
 
-  it('o trecho do passe final que o pixel troca continua no render.ts', () => {
+  it('o trecho do passe final que a pintura troca continua no render.ts', () => {
     const fonte = readFileSync(new URL('../src/render.ts', import.meta.url), 'utf8');
     expect(fonte.split(LEITURA_PADRAO).length - 1).toBe(1);
     expect(fonte.split('varying vec2 vUv;').length - 1).toBeGreaterThanOrEqual(1);
     const base = `varying vec2 vUv;\nvoid main(){ ${LEITURA_FUNDO} ${LEITURA_PADRAO} }`;
-    const f = fragmentoPixel(base);
+    const f = fragmentoDoAlvoPequeno(base, 'cor(texelCont)');
     expect(f).toContain('uniform vec4 uPixM;');
     expect(f).not.toContain('fxaa(');
   });

@@ -1,19 +1,16 @@
 /**
- * OPÇÃO DE IMAGEM nas configurações (decisão do operador, 2026-12-14; guia em
- * `docs/guias/render.md#opção-de-imagem`). A lógica pura (degraus da câmera
- * do pixel) mora em `sim/imagem.ts`; aqui ela liga no `Pipeline`.
+ * A CÂMERA EM DEGRAUS do modo ARTÍSTICO (guia em
+ * `docs/guias/render.md#estilo-artístico`). A lógica pura mora em
+ * `sim/imagem.ts`; aqui ela liga no `Pipeline`.
  *
- * - **Normal**: sem gancho e com o passe final de sempre — o quadro é o mesmo
- *   de antes da opção existir.
- * - **Pixel 1/3**: a cena num alvo de 1/3 da resolução do perfil, ampliada sem
- *   suavização. Contra a cintilação da grama recortada, a câmera que desenha o
- *   alvo pequeno anda só em degraus: posição travada na grade de texels, giro
- *   em degraus de 1,5°, inclinação de 1° e altura da vista de 10%. O passe
- *   final leva o alvo até a câmera de verdade por uma afim (exata no plano do
- *   foco), então na tela o movimento continua liso e os texels só trocam de
- *   conteúdo no degrau. Sem FXAA e sem tilt-shift (desfoque sobre pixel vira
- *   borrão); os feixes ficam, no passe em meia resolução do alvo pequeno. O
- *   HUD é HTML e continua nítido.
+ * A cena vai para um alvo de 1/3 da resolução do perfil. Contra a cintilação
+ * da grama recortada, a câmera que o desenha anda só em degraus: posição
+ * travada na grade de texels, giro em degraus de 1,5°, inclinação de 1° e
+ * altura da vista de 10%. O passe final leva o alvo até a câmera de verdade
+ * por uma afim (exata no plano do foco), então na tela o movimento continua
+ * liso e os texels só trocam de conteúdo no degrau. Sem FXAA e sem tilt-shift
+ * (desfoque sobre pixel vira borrão); os feixes ficam, no passe em meia
+ * resolução do alvo pequeno. O HUD é HTML e continua nítido.
  */
 import * as THREE from 'three';
 import type { GanchoEstiloImagem, Pipeline } from './render';
@@ -24,7 +21,6 @@ import {
   alturaEmDegrau,
   anguloEmDegrau,
   travarNaGrade,
-  type NomeImagem,
 } from './sim/imagem';
 
 /**
@@ -74,15 +70,9 @@ export function fragmentoDoAlvoPequeno(base: string, cor: string): string {
   return trocarUma(g, LEITURA_PADRAO, `vec3 col = ${cor};`);
 }
 
-/** Passe final do pixel: a ampliação crua, um texel por vez. */
-export function fragmentoPixel(base: string): string {
-  return fragmentoDoAlvoPequeno(base, 'texture2D(tScene, vUv).rgb');
-}
-
 /**
- * O gancho do Pixel 1/3, que o `Pipeline` chama nos três pontos do quadro.
- * `fragmento` monta o passe final (o ESTILO2 troca a ampliação crua
- * pela xBR; `estilo2.ts`).
+ * O gancho da câmera em degraus, que o `Pipeline` chama nos três pontos do
+ * quadro. `fragmento` monta o passe final (a pintura, `estilo_pintura.ts`).
  */
 export class GanchoPixel implements GanchoEstiloImagem {
   readonly material: THREE.ShaderMaterial;
@@ -107,7 +97,7 @@ export class GanchoPixel implements GanchoEstiloImagem {
   constructor(
     private readonly p: Pipeline,
     private readonly foco: THREE.Vector3,
-    fragmento: (base: string) => string = fragmentoPixel
+    fragmento: (base: string) => string
   ) {
     const u = p.uniforms;
     u.uPixM = { value: new THREE.Vector4(1, 0, 0, 1) };
@@ -228,44 +218,5 @@ export class GanchoPixel implements GanchoEstiloImagem {
     camera.bottom = this.salvaFr[3];
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
-  }
-}
-
-/**
- * A opção de imagem ligada no `Pipeline`. `aplicar` troca o modo na hora (o
- * programa do Pixel 1/3 compila na primeira vez que ele é escolhido).
- */
-export class ModoImagem {
-  nome: NomeImagem = 'normal';
-  private pixel: GanchoPixel | null = null;
-
-  constructor(
-    private readonly p: Pipeline,
-    private readonly foco: THREE.Vector3
-  ) {}
-
-  aplicar(nome: NomeImagem, dpr: number): void {
-    const p = this.p;
-    if (nome === 'pixel3') {
-      if (!this.pixel) {
-        try {
-          this.pixel = new GanchoPixel(p, this.foco);
-        } catch (e) {
-          // O passe final mudou e a troca não achou o trecho: fica a Normal.
-          console.warn(e);
-          nome = 'normal';
-        }
-      }
-    }
-    this.nome = nome;
-    if (nome === 'pixel3' && this.pixel) {
-      this.pixel.reiniciar();
-      p.dpr = dpr;
-      p.instalarEstilo(this.pixel, ESCALA_ALVO_PEQUENO);
-      return;
-    }
-    const refazer = p.dpr !== dpr || p.scale !== 100;
-    p.dpr = dpr;
-    p.instalarEstilo(null, refazer ? 100 : null);
   }
 }

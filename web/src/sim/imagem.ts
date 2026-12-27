@@ -1,14 +1,7 @@
 /**
- * OPÇÃO DE IMAGEM (decisão do operador, 2026-12-14) —
+ * A CÂMERA EM DEGRAUS do modo ARTÍSTICO (`estilo_imagem.ts`) e os ângulos —
  * lógica pura, sem DOM nem `three`.
- *
- * - **Normal**: o padrão; o quadro de sempre.
- * - **Pixel 1/3**: a cena num alvo de 1/3 da resolução, ampliada sem
- *   suavização (`estilo_imagem.ts`). Fora do menu; os testes a ligam por
- *   `__GALAPAGO__.imagem.aplicar`.
  */
-
-export type NomeImagem = 'normal' | 'pixel3';
 
 /** Escala do alvo do pixel (% do buffer do perfil). */
 export const ESCALA_PIXEL = 100 / 3;

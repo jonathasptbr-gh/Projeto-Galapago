@@ -43,7 +43,7 @@ Valem para tudo o que nasce, do agente ou do operador. Se um falha, a peça não
 
 ## Cortes do modo Artístico
 
-A [pintura](../guias/render.md#opção-de-imagem) já existe atrás do MODO; faltam os cortes. O Artístico é o modo econômico: ~250 mil triângulos e menos de 150 chamadas por quadro. Vem depois da fila do Natural, e nada aqui muda o Natural.
+A [pintura](../guias/render.md#estilo-artístico) já existe atrás do MODO; faltam os cortes. O Artístico é o modo econômico: ~250 mil triângulos e menos de 150 chamadas por quadro. Vem depois da fila do Natural, e nada aqui muda o Natural.
 
 **Meta** ([contrato](../../AGENTS.md#regras-do-produto)): 60 quadros no S20 FE; além da placa de vídeo, a CPU dele, hoje de 12 a 17 ms por quadro, precisa de folga.
 

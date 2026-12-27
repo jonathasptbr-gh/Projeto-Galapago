@@ -1,25 +1,19 @@
 /**
  * ESTILO2: o passe final do modo ARTÍSTICO. O módulo é sempre criado
  * (`main.ts`) e o MODO escolhe: ARTÍSTICO usa a pintura (AC11a,
- * `estilo_pintura.ts`), NATURAL o quadro normal. `?estilo2=xbr`, `pintura` ou
- * `normal` força o estilo e vence o MODO; o `xbr` (a base da pintura) só
- * aparece por ele.
+ * `estilo_pintura.ts`), NATURAL o quadro normal.
  *
- * O Pixel 1/3 da opção IMAGEM (a mesma câmera em degraus, travada na grade)
- * com a ampliação **xBR nível 2** (Hyllian) no lugar da crua. Escolhida contra
- * o MMPX (só 2×, grade inteira) e o ScaleFX (3× exato e em 4–5 passes com
- * alvos intermediários): o xBR-lv2 é um passe só, decide a borda pela fração
- * do texel e por isso aceita a escala não inteira e a afim do giro em degraus
- * do Pixel 1/3. 21 leituras por pixel da tela.
+ * A pintura amplia o alvo de 1/3 com a **xBR nível 2** (Hyllian). Escolhida
+ * contra o MMPX (só 2×, grade inteira) e o ScaleFX (3× exato e em 4–5 passes
+ * com alvos intermediários): o xBR-lv2 é um passe só, decide a borda pela
+ * fração do texel e por isso aceita a escala não inteira e a afim do giro em
+ * degraus. 21 leituras por pixel da tela.
  */
 import type * as THREE from 'three';
 import type { Pipeline } from './render';
-import { ESCALA_ALVO_PEQUENO, GanchoPixel, fragmentoDoAlvoPequeno, trocarUma } from './estilo_imagem';
-import { estilo2DaUrl, pinturaDaUrl, type NomeEstilo2 } from './sim/estilo2';
+import { ESCALA_ALVO_PEQUENO, fragmentoDoAlvoPequeno, trocarUma } from './estilo_imagem';
+import { PINTURA_PADRAO, type NomeEstilo2 } from './sim/estilo2';
 import { GanchoPintura } from './estilo_pintura';
-
-/** O estilo do endereço; `null` = quem escolhe é o MODO. */
-export const ESTILO2_INICIAL = estilo2DaUrl(typeof location !== 'undefined' ? location.search : '');
 
 /** xBR-lv2 sobre o alvo pequeno; `p` é a posição contínua em texels (y para cima). */
 const GLSL_XBR = `
@@ -96,16 +90,15 @@ const GLSL_XBR = `
   }
 `;
 
-/** Passe final do xBR: o do Pixel 1/3 com a leitura da cor pela xBR. */
+/** Passe final sobre o alvo pequeno, com a leitura da cor pela xBR. */
 export function fragmentoXbr(base: string): string {
   return trocarUma(fragmentoDoAlvoPequeno(base, 'xbr(texelCont)'), 'void main() {', `${GLSL_XBR}
         void main() {`);
 }
 
-/** Troca de estilo na hora (o MODO, o endereço e `__GALAPAGO__.estilo2.usar`). */
+/** Troca de estilo na hora (o MODO e `__GALAPAGO__.estilo2.usar`). */
 export class Estilo2 {
   nome: NomeEstilo2 = 'normal';
-  private xbr: GanchoPixel | null = null;
   /** AC11a: a pintura (`estilo_pintura.ts`); `ajustar` troca os números na hora. */
   pintura: GanchoPintura | null = null;
 
@@ -116,15 +109,9 @@ export class Estilo2 {
     this.nome = nome;
     if (nome !== 'pintura') this.pintura?.soltarAlvo();
     if (nome === 'pintura') {
-      this.pintura ??= new GanchoPintura(p, this.foco, pinturaDaUrl(typeof location !== 'undefined' ? location.search : ''));
+      this.pintura ??= new GanchoPintura(p, this.foco, PINTURA_PADRAO);
       this.pintura.reiniciar();
       p.instalarEstilo(this.pintura, ESCALA_ALVO_PEQUENO);
-      return;
-    }
-    if (nome === 'xbr') {
-      this.xbr ??= new GanchoPixel(p, this.foco, fragmentoXbr);
-      this.xbr.reiniciar();
-      p.instalarEstilo(this.xbr, ESCALA_ALVO_PEQUENO);
       return;
     }
     p.instalarEstilo(null, 100);

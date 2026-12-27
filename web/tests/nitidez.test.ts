@@ -12,9 +12,9 @@ describe('AC4: nitidez no passe final', () => {
     expect([1, 1.75, 2, 3].map(pedeFxaa)).toEqual([true, true, false, false]);
   });
 
-  it('a linha entra logo depois da leitura da cena, e o Pixel/estilo2 recebem o passe sem ela', () => {
+  it('a linha entra logo depois da leitura da cena, e a pintura recebe o passe sem ela', () => {
     const fonte = readFileSync(new URL('../src/render.ts', import.meta.url), 'utf8');
-    // A leitura que o Pixel 1/3 e o estilo2 trocam continua única e intacta.
+    // A leitura que a pintura troca continua única e intacta.
     expect(fonte.split(LEITURA_PADRAO).length - 1).toBe(1);
     expect(fonte).toMatch(/fxaa\(vUv\) : texture2D\(tScene, vUv\)\.rgb;\n\s*\$\{LINHA_NITIDEZ\}/);
     expect(fonte).toContain("fragmentShader.replace(LINHA_NITIDEZ, '')");

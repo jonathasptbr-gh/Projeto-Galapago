@@ -59,7 +59,7 @@ Arquivos: `qualidade.ts`
 O menu tem um botão só, **MODO** (`galapago-modo`; `?modo=natural|artistico` vence):
 
 - **NATURAL** (padrão): o perfil ALTA.
-- **ARTÍSTICO (EM CONSTRUÇÃO)**: o perfil ALTA com a [pintura](#opção-de-imagem). Os cortes que faltam estão no [conceito](../conceito/estilo.md#cortes-do-modo-artístico).
+- **ARTÍSTICO (EM CONSTRUÇÃO)**: o perfil ALTA com a [pintura](#estilo-artístico). Os cortes que faltam estão no [conceito](../conceito/estilo.md#cortes-do-modo-artístico).
 
 Os perfis ALTA, MÉDIA e BAIXA (`PERFIS` em [`qualidade.ts`](../../web/src/qualidade.ts)) só se escolhem por `?qualidade=alta|media|baixa`, para teste e captura; nada guardado os escolhe. Mudam resolução, feixes, tilt-shift, tamanho do mapa de sombra, FXAA, partículas, luz da água e a copa.
 O perfil vale do boot em diante, e o passe em meia resolução compila no boot em todos (`Pipeline.aquecer`). Não há queda automática de resolução pelo FPS.
@@ -76,7 +76,7 @@ A tela amplia os 720p e a imagem amolece. O passe final corrige sem passe novo, 
 - **RCAS** do FSR 1 (AMD, MIT): afasta o pixel da média da cruz em volta, limitado pelo mínimo e pelo máximo dos vizinhos (sem halo) e menor onde parece ruído. Conta na cor comprimida `c/(1+c)`, porque a cena é HDR.
 - Força fixa em 1, o RCAS cheio (`FORCA_NITIDEZ`, escolha do operador).
 - **FXAA** entra abaixo de `dpr` 2, junto com a nitidez: a ALTA em 720p usa os dois (escolha do operador).
-- Só no modo normal: Pixel 1/3, xBR e pintura recebem o passe final sem a linha.
+- Só no modo NATURAL: a pintura recebe o passe final sem a linha.
 
 ## Precisão no fragmento
 
@@ -88,22 +88,21 @@ Arquivos: `fragmento_mediump.ts`
 - **`highp`:** posição, UV, coordenada e profundidade da sombra, profundidade da névoa, entrada de hash e ruído, distâncias da beira, peso de borda de bioma, a `normal` (o brilho da copa a eleva a potência alta) e tudo o que decide `discard`, porque o pré-passe recorta com o mesmo texto.
 - **Para ver a precisão no SwiftShader,** que calcula tudo em 32 bits: `__GALAPAGO__.mediump.emulacao.bits` arredonda a mantissa (10 = fp16, 8 = pessimista). Só captura.
 
-## Opção de imagem
+## Estilo artístico
 
 Arquivos: `estilo_imagem.ts`, `estilo2.ts`, `estilo_pintura.ts`, `sim/imagem.ts`, `sim/estilo2.ts`
 
-Fora do menu: só o código, os testes e a URL escolhem. `?estilo2=xbr|pintura|normal` vence o MODO; `__GALAPAGO__.imagem.aplicar('pixel3')` liga o Pixel 1/3.
+O MODO escolhe: NATURAL é o `Pipeline` sem gancho; ARTÍSTICO, a pintura. Ela junta três coisas:
 
-- **Normal:** o `Pipeline` sem gancho.
-- **Pixel 1/3:** a cena num alvo de 1/3 da resolução, com folga em volta, ampliada sem suavização; sem FXAA nem tilt-shift. O HUD é HTML e continua nítido.
+- **Alvo de 1/3:** a cena sai num alvo de 1/3 da resolução, com folga em volta; sem FXAA nem tilt-shift. O HUD é HTML e continua nítido.
   - Contra a cintilação, a câmera que desenha o alvo anda **em degraus** (`DEGRAUS_PIXEL`), com histerese; o passe final leva o alvo à câmera de verdade por uma afim, exata no plano do foco. O movimento na tela continua liso.
   - Névoa, bruma e feixes reconstroem o mundo com a câmera que desenhou o alvo.
-- **xBR:** o Pixel 1/3 com a ampliação xBR nível 2 no lugar da crua.
-- **Pintura:** o xBR com um passe a mais no alvo de 1/3, entre a cena e a ampliação.
+- **Ampliação:** xBR nível 2, no passe final.
+- **Pintura:** um passe a mais no alvo de 1/3, entre a cena e a ampliação.
   - O contorno vem primeiro: no salto de profundidade e de valor o texel fica o original e ganha uma linha no tom mais fundo do material.
   - Dentro, Kuwahara de 4 quadrantes só com texels da mesma superfície. A criatura fica sem mancha nem paleta, com silhueta.
   - Cada texel cai num material e o valor em degraus escolhe o tom da rampa dele (`PALETA`; sem rosa, conferido em teste). O longe vai em 3 faixas verde-azuladas, no lugar da bruma lisa.
-  - Os números (`PINTURA_PADRAO`) vêm de `&pinta=raio,tons,frio,quente,longe,borda,paleta` e trocam na hora por `__GALAPAGO__.estilo2.pintura.ajustar({...})`; o raio, só ao recarregar.
+  - Os números (`PINTURA_PADRAO`) trocam na hora por `__GALAPAGO__.estilo2.pintura.ajustar({...})`; o raio está no programa e só muda no código.
 
 ## Sombra do sol
 

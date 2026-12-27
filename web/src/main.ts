@@ -266,8 +266,7 @@ import { CHAVE_MODO, PERFIS, ROTULO_MODO, dprTravado, modoInicial, proximoModo, 
 import { OTIM } from './otim';
 import { EMULACAO_MEDIUMP, ULTIMO_MEDIUMP } from './fragmento_mediump';
 import { conferirMatrizes, congelarFixo } from './matrizes_fixas';
-import { ModoImagem } from './estilo_imagem';
-import { ESTILO2_INICIAL, Estilo2 } from './estilo2';
+import { Estilo2 } from './estilo2';
 import { criarSobrevivencia } from './sobrevivencia';
 import { apagarVidaGuardada, haVidaGuardada, lerVidaGuardada, ligarSalvarVida } from './salvar_vida_view';
 import type { PosicaoSalva } from './sim/salvar_vida';
@@ -507,22 +506,16 @@ ligarReflexoDaAgua(pipeline);
 configurarQualidadeAgua(PERFIS[qualidade].refracaoAgua, PERFIS[qualidade].causticas, PERFIS[qualidade].reflexoAgua, PERFIS[qualidade].fluidezAgua);
 // Um programa extra só no boot, em qualquer perfil: voltar para ALTA não compila nada.
 pipeline.aquecer();
-// Opção de imagem (Normal / Pixel 1/3): fora do menu desde o MODO (2026-12-16);
-// começa Normal. Os testes trocam por `__GALAPAGO__.imagem.aplicar`.
-const modoImagem = new ModoImagem(pipeline, rig.focus);
-modoImagem.aplicar('normal', dprDoPerfil());
-// ESTILO2 (docs/guias/render.md#opção-de-imagem): xBR e pintura. `?estilo2=` vence o MODO;
-// sem ele, o MODO ARTÍSTICO usa a pintura e o NATURAL o quadro de sempre.
+// ESTILO2 (docs/guias/render.md#estilo-artístico): o MODO ARTÍSTICO usa a pintura; o NATURAL, o quadro de sempre.
 const estilo2 = new Estilo2(pipeline, rig.focus);
 // AC21: no ensaio o modo é o padrão (nem a URL nem o guardado do jogador).
 let modo: NomeModo = ENSAIO ? modoInicial('', null) : modoInicial(location.search, lerPreferencia(CHAVE_MODO));
 function aplicarModo(): void {
-  if (ESTILO2_INICIAL === null) estilo2.usar(modo === 'artistico' ? 'pintura' : 'normal');
-  // A pintura e o Pixel são presos à grade da câmera ortográfica.
-  CAMERA_PROXIMA.cabe = modo !== 'artistico' && ESTILO2_INICIAL === null;
+  estilo2.usar(modo === 'artistico' ? 'pintura' : 'normal');
+  // A pintura é presa à grade da câmera ortográfica.
+  CAMERA_PROXIMA.cabe = modo !== 'artistico';
   hud.setModo(ROTULO_MODO[modo]);
 }
-if (ESTILO2_INICIAL !== null) estilo2.usar(ESTILO2_INICIAL);
 aplicarModo();
 // T3: a copa de ramos só nas qualidades alta e média (antes da flora nascer).
 definirFolhagemT3(PERFIS[qualidade].folhagemT3);
@@ -1019,7 +1012,7 @@ const testeGpu = new TesteGpuJogo({
   estavel: () =>
     (ENSAIO ? janelaPronta() : !coordenador?.pendente && (coordenador?.prefetch?.fase ?? 'pronto') === 'pronto') && !corpo?.emRota() && !corpo?.emInercia(),
   aoTerminar: recomecarMetricas,
-  dadosRegistro: () => ({ versao: VERSAO, build: BUILD, qualidade, modo, imagem: modoImagem.nome, buffer: pipeline.getSize(), dispositivo: dispositivo() }),
+  dadosRegistro: () => ({ versao: VERSAO, build: BUILD, qualidade, modo, buffer: pipeline.getSize(), dispositivo: dispositivo() }),
   semente: () => mapaJanela?.semente ?? gerente?.semente ?? 42,
   edicoes: () => edicoesRelevo,
 });
@@ -1129,7 +1122,7 @@ function iniciarEnsaio(): void {
       renderer: () => pipeline.renderer, quadro: quadroDoLoop, cargaGpu: () => testeGpu.carga.relance(), cargaCpu,
     })),
     dadosRegistro: () => ({
-      versao: VERSAO, build: BUILD, qualidade, dpr: pipeline.dpr, buffer: pipeline.getSize(), modo, imagem: modoImagem.nome,
+      versao: VERSAO, build: BUILD, qualidade, dpr: pipeline.dpr, buffer: pipeline.getSize(), modo,
       configuracao: configuracaoDeTeste(), dispositivo: dispositivo(),
     }),
     // O último resultado da aba é de outra rodada: aqui, só o resto do registro.
@@ -4874,7 +4867,6 @@ function iniciarSistemas(copas?: CopaParticula[]): void {
     pedrasSoltas: () => ({ vivas: pedrasSoltas?.sim.vivas ?? 0, rolando: pedrasSoltas?.sim.rolando ?? 0, deslizes: pedrasSoltas?.sim.deslizes ?? 0, passo: pedrasSoltas?.sim.fatorPasso() ?? 1 }),
     // R32: quantas folhas do chão estão no ar.
     folhasNoAr: () => folhasSoltas.voando,
-    imagem: modoImagem,
     // ESTILO2: `usar(nome)` troca na hora (o MODO ARTÍSTICO usa a pintura).
     estilo2,
     // L3.1: o y do chão do último passe de sombra (NaN = rastro inteiro) e quantos saíram.

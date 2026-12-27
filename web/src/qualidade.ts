@@ -4,7 +4,7 @@
  * O menu só tem o MODO (operador, 2026-12-16): `MODO: NATURAL` ↔
  * `MODO: ARTÍSTICO (EM CONSTRUÇÃO)`, salvo em `galapago-modo` (`?modo=` vence).
  * NATURAL é o perfil ALTA (padrão). ARTÍSTICO é, por enquanto, só um marcador:
- * o perfil ALTA com o passe de pintura do `?estilo2=pintura` (AC11a, encerrado).
+ * o perfil ALTA com o passe de pintura (AC11a, encerrado).
  *
  * Os perfis ALTA, MÉDIA e BAIXA continuam no código para os testes e o TESTE
  * DE GPU, fora do menu: `?qualidade=alta|media|baixa` na URL. MÉDIA e BAIXA

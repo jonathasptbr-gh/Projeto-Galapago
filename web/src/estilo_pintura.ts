@@ -1,8 +1,7 @@
 /**
- * AC11a — o estilo de pintura do modo Artístico (`?estilo2=pintura`;
- * `docs/guias/render.md#opção-de-imagem`). Parte do xBR (`estilo2.ts`): a mesma câmera
- * em degraus do Pixel 1/3, o mesmo alvo de 1/3 e a mesma ampliação xBR-lv2.
- * Entre os dois entra um passe **no alvo pequeno** (1/9 dos pixels da tela).
+ * AC11a — o estilo de pintura do modo Artístico (guia em
+ * `docs/guias/render.md#estilo-artístico`): a câmera em degraus num alvo de 1/3
+ * (`estilo_imagem.ts`) e a ampliação xBR-lv2 (`estilo2.ts`). Entre os dois entra um passe **no alvo pequeno** (1/9 dos pixels da tela).
  *
  * Rodada 1 do operador (2026-12-16): **contorno acima de tudo**, menos
  * detalhe perdido e **paleta própria**. A ordem do passe:
@@ -336,7 +335,7 @@ export function fragmentoFinalPintura(base: string): string {
 }
 
 /**
- * O gancho da pintura: o do Pixel 1/3 (câmera em degraus) e, depois da cena,
+ * O gancho da pintura: o da câmera em degraus e, depois da cena,
  * o passe da pintura no alvo pequeno.
  */
 export class GanchoPintura implements GanchoEstiloImagem {
