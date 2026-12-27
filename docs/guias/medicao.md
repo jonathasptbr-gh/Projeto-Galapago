@@ -41,7 +41,8 @@ Medem quanto cada parte do desenho custa no aparelho, que não tem cronômetro d
 - **Ler:** `dif_ms` é referência − etapa: positivo é o custo do que a etapa tira, negativo é o que a otimização desligada poupa. A **faixa** dá as diferenças bloco a bloco, sem as piores de cada ponta (`aparaDaFaixa`); cruzando o zero é **não conclusivo**, como diferença de até 0,05 ms.
 - **Etapa nova:** `id`, rótulo e `aplicar`, que devolve o desfazer de tudo o que mexeu. Chave que ela troca entra em `CHAVES_OTIM`; categoria inteira se esconde por `categoriaDe`.
 - `quadro-vazio` tira a cena e a sombra: o `ms` dela é a espera da medida mais os passes de tela inteira. `sombra` menos `sombra-objetos` é o custo fixo do mapa: limpar, gravar e receber o lobo.
-- Etapa que esconde flora ou a tira da sombra vai dentro de `semBlocos`: os blocos de sombra continuariam a projetá-la. Exceção: `sombra-copas` e `copas-tela`, que os deixam para o resto da flora seguir como na referência. O contraste da criatura é cor pintada no material dela: a etapa `lobo` o mede junto.
+- Etapa que esconde flora ou a tira da sombra vai dentro de `semBlocos`: os blocos de sombra continuariam a projetá-la. Exceção: `sombra-copas` e `copas-tela`, que os deixam para o resto da flora seguir como na referência.
+- O contraste da criatura é cor pintada no material dela: a etapa `lobo` o mede junto.
 - As `chao-sem-*` cortam o texto do shader pronto (`PARTES_DO_CHAO`; `ds17_etapas.test.ts` reprova o corte que sumiu dele), por `comOutroPrograma`: a chave de cache leva a etapa, e o que o aparelho recusa sai em `etapas_quebradas`. Fora: a copa T3 contra a do estilo e a sombra de cada objeto.
 
 ## Os dois testes
