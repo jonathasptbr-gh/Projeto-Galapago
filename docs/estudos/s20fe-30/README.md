@@ -171,9 +171,23 @@ Cada `dif_ms` é quanto a etapa poupa. O que vale é a diferença entre elas:
 
 **Fica para outra rodada:** o perfil `media` em 720p, com foto (lista 2).
 
-**Recomendação:** rodar este teste antes de mexer na água. Se a `copa-sem-furo` confirmar, fazer o corte 1; depois o 3. O corte 2, só se a `agua-enxuta` render.
+### O resultado
 
-Se ela não render, os lugares com água pedem outra ideia: a água desenhada de outro jeito, com imagem para o operador aprovar.
+*Aparelho*, frio, fora do carregador e com a GPU no relógio cheio. Em ms de rajada; entre parênteses, a faixa.
+
+| medida | lago (quadro de 61) | vagalumes (66) | mata (39) |
+|---|---|---|---|
+| água inteira | 31,7 | 33,5 | |
+| enxuta além do contato | **8,4** (6,9 a 10,6) | **9,6** (6,9 a 11,5) | |
+| lastro além do contato | 4,2 | 7,6 | |
+| chão; só a pedra dele | | 10,2; 1,1, não conclusivo | |
+| copas; copa sem furo | | | 11,6; **1,9** (1,4 a 2,7) |
+
+- **Corte 1 (copas): morre.** Rende menos de 3 ms, contra os até 14 previstos: a conta erra nas copas. No S24, 2,1 ms (0,8 a 3,4).
+- **Corte 2 (água enxuta): rende,** e o lastro não deixou clara a causa. No S24 ficou sem resposta: 1,6 ms no lago, com a faixa passando pelo zero.
+- **Mas a água menor (DS47) vem antes e come o ganho dele:** em 1/3 roda um nono dos pixels, e sobraria ~1 ms; em 2/3, ~4. *Conta.*
+
+**Recomendação:** publicar a água menor, medir de novo e só então decidir o corte 2. O 3 segue possível, com ganho pequeno e só pela *conta*, que errou nas copas.
 
 ## A conta
 
