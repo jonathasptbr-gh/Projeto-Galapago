@@ -89,7 +89,7 @@ O jogo inteiro, no tempo real, roda quadro atrás de quadro por `MessageChannel`
 - **O que pesa** (`oQuePesa`): as [etapas da GPU](#etapas-da-gpu) nos piores que a rodada achou (`trocarPiores`), até `teto_s` cada; as que sobram vão em `nao_medidas`. A sombra, refeita em todo desenho do teste, vale pela fração em que o jogo a refez nas visitas (`sombra_refeita`).
 - **As copas** se medem em duas etapas: `copas-tela` (a folha some da tela, e a sombra continua) e `sombra-copas`. O resultado as soma numa linha, com a sombra já nessa fração, e diz quanto é de cada lado (`tela_ms`, `sombra_ms`). A etapa `copas`, fora do roteiro, mistura as duas com a sombra cheia.
   - `tela_ms` erra para menos (sem a folha, a grama e o chão de baixo passam a custar) e, com água à vista, para mais (o teste refaz o reflexo em todo desenho).
-  - A parte da sombra também está em `sombra`: as duas linhas não se somam. `pct` é do quadro do jogo, sem os redesenhos que só o teste faz.
+  - A parte da sombra também está em `sombra`: as duas linhas não se somam. `pct` é do quadro do jogo, sem os redesenhos da sombra que só o teste faz; com água à vista ou sem a etapa `sombra` medida, é um mínimo.
 - **Cores,** só com a economia de energia ligada: verde na [meta](../../AGENTS.md) de 75 dos piores lugares, vermelho abaixo de 66, amarelo no meio. A meta de 90, do jogo comum, nenhum teste mede.
 - `aparelho` traz as cargas fixas no melhor momento, para comparar celulares. O navegador ainda mostra na tela o que couber, e a espera pela GPU ocupa a CPU: os dois custos estão dentro.
 

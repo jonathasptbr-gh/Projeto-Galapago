@@ -5,7 +5,7 @@
  */
 import { baixarTexto, copiarTexto } from './copiar_baixar';
 import { ehLimites, nomeDoRoteiro, type EconomiaDeEnergia, type ResultadoMapa } from './mapa_testes_view';
-import { COLETA, FORA_DO_JOGO, naoConclui, type EngasgosCorrida, type EtapaMedida, type Peso, type Segurou, type Travada, type Versao } from './sim/mapa_testes';
+import { COLETA, FORA_DO_JOGO, custa, naoConclui, type EngasgosCorrida, type EtapaMedida, type Peso, type Segurou, type Travada, type Versao } from './sim/mapa_testes';
 import { META_PIOR, corDaMeta, type Cor } from './sim/potencial';
 import type { ResumoVazao } from './sim/vazao';
 import { media, type ResumoEstresse } from './sim/estresse';
@@ -70,7 +70,7 @@ function linhasDoGeral(r: ResultadoMapa): SecaoResultado[] {
 }
 
 interface Visita { estacao: string; rotulo: string; rodada: number | null; firmou: boolean; no_degrau: boolean; relogio: number | null; trechos: { t_s: number }[]; aviso: string | null; real: ResumoVazao | null; provados: number; enviados_na_prova: number }
-interface Dissecada { estacao: string; aviso: string | null; estado?: string; motivo?: string | null; nao_medidas?: string[]; pesa: Peso[]; resultado?: { etapas?: EtapaMedida[] } | null }
+interface Dissecada { estacao: string; aviso: string | null; estado?: string; motivo?: string | null; nao_medidas?: string[]; sombra_refeita?: number | null; pesa: Peso[]; resultado?: { etapas?: EtapaMedida[] } | null }
 interface Aparelho { carga_gpu_ms: number | null; carga_cpu_ms: number | null }
 
 function paraCompararCelulares({ carga_gpu_ms: g, carga_cpu_ms: c }: Aparelho): SecaoResultado {
@@ -86,13 +86,15 @@ const pesoEscrito = (p: Peso): string => {
   ].join('');
 };
 /** Dois erros opostos que a medida da tela leva: o que a folha cobria passa a custar, e o espelho da água se refaz em todo desenho do teste. */
-const LEITURA_DAS_COPAS = '   (na tela, a copa pesa um pouco mais: sem ela aparecem a grama e o chão.\n   Com água à vista pode pesar menos: o teste refaz o reflexo toda vez.\n   A sombra dela também está na do sol)';
+const LEITURA_DAS_COPAS = '   (na tela, a copa pesa mais que isso: sem ela, a grama e o chão de baixo\n   passam a custar. Com água à vista pode pesar menos: o teste refaz o\n   reflexo toda vez.\n   A sombra dela também está na do sol)';
 
 /** O que pesa num dos piores casos. */
 const linhasDoPeso = (g: Dissecada): string[] => {
   const duvida = (g.resultado?.etapas ?? []).filter(naoConclui);
   return [
     ...(g.pesa.length ? [`o que mais pesa na GPU:\n${g.pesa.flatMap((p) => [pesoEscrito(p), ...(p.tela_ms == null ? [] : [LEITURA_DAS_COPAS])]).join('\n')}`] : ['o que pesa: nenhuma parte foi medida']),
+    // O quadro do jogo não se conhece: o do teste, com a sombra inteira, é maior, e a parte sai menor.
+    ...(g.pesa.length && g.sombra_refeita != null && !(g.resultado?.etapas ?? []).some((e) => e.id === 'sombra' && custa(e)) ? ['as porcentagens são um mínimo: a sombra do sol ficou sem medida'] : []),
     ...(duvida.length ? [`sem conclusão: ${duvida.map((e) => e.rotulo).join(', ')}`] : []),
     ...(g.nao_medidas?.length ? [`não deu tempo: ${g.nao_medidas.join(', ')}`] : []),
     ...(g.estado === 'interrompido' ? [`⚠ parou no meio do que pesa: ${g.motivo}`] : []),

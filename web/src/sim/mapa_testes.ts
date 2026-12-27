@@ -316,6 +316,9 @@ const SEM_CUSTO_MS = 0.5;
 export const naoConclui = (e: Pick<EtapaMedida, 'faixa_ms'>): boolean =>
   !!e.faixa_ms && e.faixa_ms[0] <= 0 && e.faixa_ms[1] >= 0 && Math.max(-e.faixa_ms[0], e.faixa_ms[1]) > SEM_CUSTO_MS;
 
+/** A etapa custa mesmo: a que cruza o zero de um bloco a outro é ruído. */
+export const custa = (e: Pick<EtapaMedida, 'dif_ms' | 'faixa_ms'>): boolean => e.dif_ms > 0 && !(e.faixa_ms && e.faixa_ms[0] <= 0);
+
 /** O que só se paga quando a sombra se refaz; o remendo do lobo é de todo quadro. */
 const DO_REDESENHO: ReadonlySet<string> = new Set(['sombra', 'sombra-objetos', 'sombra-copas']);
 
@@ -325,30 +328,31 @@ const DAS_COPAS = { tela: 'copas-tela', sombra: 'sombra-copas' };
 /**
  * As `n` partes que mais pesam num lugar; a que cruza o zero de um bloco a outro é ruído. O teste refaz a sombra em
  * todo quadro: a dela vale pela fração em que o jogo a refaz (`sombra_refeita`), também na parte das copas e no quadro
- * de que `pct` é a parte. As copas medidas aparecem sempre, mesmo abaixo das `n`: sem a linha, não há antes e depois.
+ * de que `pct` é a parte. Ela sai das `pct` das etapas, nunca dos ms: cada uma se compara com a referência dela, e o
+ * relógio da GPU anda de uma para outra. Sem a etapa `sombra` medida, `pct` é um mínimo.
+ * As copas medidas aparecem sempre, mesmo abaixo das `n`: sem a linha, não há antes e depois.
  */
 export function oQuePesa(etapas: readonly EtapaMedida[], sombra_refeita: number | null = null, n = 4): Peso[] {
-  const pesam = etapas.filter((e) => e.dif_ms > 0 && !(e.faixa_ms && e.faixa_ms[0] <= 0)), refeita = sombra_refeita ?? 1;
-  // O quadro do teste, pela etapa que mais pesa (a que menos sofre com o arredondamento), sem os redesenhos que o jogo não faz.
-  const maior = pesam.reduce<EtapaMedida | null>((m, e) => (m === null || e.pct > m.pct ? e : m), null);
-  const redesenho = Math.max(0, ...pesam.filter((e) => DO_REDESENHO.has(e.id)).map((e) => e.dif_ms));
-  const quadro = maior === null ? 0 : (100 * maior.dif_ms) / maior.pct - redesenho * (1 - refeita);
+  const pesam = etapas.filter(custa), refeita = sombra_refeita ?? 1;
+  // O quadro do jogo, em % do quadro do teste: sem os redesenhos da sombra que só o teste faz.
+  const redesenho = Math.max(0, ...pesam.filter((e) => DO_REDESENHO.has(e.id)).map((e) => e.pct)), quadro = (100 - redesenho * (1 - refeita)) / 100;
   const pesos = pesam.map((e): Peso => {
-    const refaz = DO_REDESENHO.has(e.id) && sombra_refeita !== null;
-    return { id: e.id, rotulo: e.rotulo, ms: e.dif_ms * (refaz ? refeita : 1), pct: 0, ...(refaz ? { por_redesenho_ms: r1(e.dif_ms) } : {}) };
+    const refaz = DO_REDESENHO.has(e.id) && sombra_refeita !== null, vezes = refaz ? refeita : 1;
+    return { id: e.id, rotulo: e.rotulo, ms: e.dif_ms * vezes, pct: (e.pct * vezes) / quadro, ...(refaz ? { por_redesenho_ms: r1(e.dif_ms) } : {}) };
   });
+  const de = (id: string): Peso | undefined => pesos.find((p) => p.id === id), pTela = de(DAS_COPAS.tela), pSombra = de(DAS_COPAS.sombra);
   /** `null`: não medida ou sem conclusão; 0: medida, e não custa. */
   const parte = (id: string): number | null => {
     const e = etapas.find((x) => x.id === id);
-    return pesos.find((p) => p.id === id)?.ms ?? (e === undefined || naoConclui(e) ? null : 0);
+    return de(id)?.ms ?? (e === undefined || naoConclui(e) ? null : 0);
   };
   const tela = parte(DAS_COPAS.tela), sombra = parte(DAS_COPAS.sombra);
   const copas: Peso[] = tela === null && sombra === null ? [] : [{
-    ...pesos.find((p) => p.id === DAS_COPAS.sombra), id: 'copas', rotulo: 'copas (folhas das árvores)', ms: (tela ?? 0) + (sombra ?? 0), pct: 0,
+    ...pSombra, id: 'copas', rotulo: 'copas (folhas das árvores)', ms: (tela ?? 0) + (sombra ?? 0), pct: (pTela?.pct ?? 0) + (pSombra?.pct ?? 0),
     tela_ms: tela === null ? null : r1(tela), sombra_ms: sombra === null ? null : r1(sombra),
   }];
-  const ordem = [...pesos.filter((p) => p.ms > 0 && p.id !== DAS_COPAS.tela && p.id !== DAS_COPAS.sombra), ...copas].sort((a, b) => b.ms - a.ms);
-  return ordem.filter((p, i) => i < n || p.id === 'copas').map((p) => ({ ...p, ms: r1(p.ms), pct: quadro > 0 ? r1((100 * p.ms) / quadro) : 0 }));
+  const ordem = [...pesos.filter((p) => p.ms > 0 && p !== pTela && p !== pSombra), ...copas].sort((a, b) => b.ms - a.ms);
+  return ordem.filter((p, i) => i < n || p.id === 'copas').map((p) => ({ ...p, ms: r1(p.ms), pct: r1(p.pct) }));
 }
 
 /** Um quadro da corrida: o intervalo até o seguinte e o trabalho que mais pesou nele. */

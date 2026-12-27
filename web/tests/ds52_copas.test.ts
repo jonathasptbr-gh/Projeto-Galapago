@@ -84,7 +84,7 @@ describe('DS52 — o peso das copas', () => {
     expect(medir({ tela: 3, sombra: 8, grama: 0 }, 0.5).pesa[0]).toMatchObject({ tela_ms: base.tela_ms, sombra_ms: 4 });
   });
 
-  it('a grama que aparece sem a folha desconta do peso dela na tela: o número é o mínimo', () => {
+  it('a grama que aparece sem a folha desconta do peso dela na tela', () => {
     expect(medir({ tela: 3, sombra: 4, grama: 1 }, 0.5).pesa[0]).toMatchObject({ tela_ms: 2, sombra_ms: 2 });
   });
 
@@ -98,25 +98,42 @@ describe('DS52 — o peso das copas', () => {
     expect(oQuePesa([e('copas-tela', 0.04), e('sombra-copas', 0.08)], 0.5)[0]).toMatchObject({ ms: 0.1, tela_ms: 0, sombra_ms: 0 });
   });
 
-  it('em qualquer mistura de pesos, os ms e a porcentagem são os do quadro do jogo, com as copas sempre na lista', () => {
-    const rng = sorteio(52), um = (max: number): number => Math.round(rng() * max * 10) / 10;
-    let depois = 0;
-    for (let k = 0; k < 500; k++) {
-      // O quadro do teste refaz a sombra inteira; o do jogo, na fração `f`.
-      const p = { tela: um(8), copas: um(6), resto: um(6), grama: um(8), plantas: um(6), troncos: um(4), final: um(3), base: 4 + um(10) }, f = k % 5 ? rng() : null;
-      const sombra = p.copas + p.resto, fora = p.base + p.tela + p.grama + p.plantas + p.troncos + p.final, teste = fora + sombra, jogo = fora + sombra * (f ?? 1);
-      const e = (id: string, dif: number): EtapaMedida => ({ id, rotulo: id, dif_ms: dif, pct: Math.round((1000 * dif) / teste) / 10, faixa_ms: dif > 0 ? [dif * 0.9, dif * 1.1] : [0, 0] });
-      const pesa = oQuePesa([e('sombra', sombra), e('copas-tela', p.tela), e('sombra-copas', p.copas), e('grama', p.grama), e('plantas', p.plantas), e('troncos', p.troncos), e('passe-final', p.final)], f);
-      const certo: Record<string, number> = { sombra: sombra * (f ?? 1), copas: p.tela + p.copas * (f ?? 1), grama: p.grama, plantas: p.plantas, troncos: p.troncos, 'passe-final': p.final };
+  it('em qualquer mistura de pesos, relógio e etapa que falta, os ms e a porcentagem são os do quadro do jogo, com as copas sempre na lista', () => {
+    const rng = sorteio(52), um = (max: number): number => rng() * max;
+    const vistos = { depois: 0, semSombra: 0, ruidosa: 0, refletidas: 0 };
+    for (let k = 0; k < 2000; k++) {
+      // O quadro do teste refaz a sombra e o reflexo inteiros; o do jogo, a sombra na fração `f` e o reflexo numa de cada 4.
+      const p = { tela: um(8), copas: um(6), resto: um(6), grama: um(8), plantas: um(6), troncos: um(4), final: um(3), base: 4 + um(10) };
+      const f = k % 5 ? rng() : null, reflexo = k % 7 === 0 ? 1 + um(4) : 0, falta = k % 6 === 1, ruidosa = k % 6 === 2;
+      const sombra = p.copas + p.resto, fora = p.base + p.tela + p.grama + p.plantas + p.troncos + p.final, teste = fora + sombra + reflexo, jogo = fora + sombra * (f ?? 1) + reflexo / 4;
+      // Cada etapa se compara com a referência dela, e o relógio da GPU anda de uma etapa para outra.
+      const relogio: Record<string, number> = {};
+      const e = (id: string, dif: number): EtapaMedida => { const r = (relogio[id] = k % 3 ? 1 + rng() : 1); return { id, rotulo: id, dif_ms: dif * r, pct: Math.round((1000 * dif) / teste) / 10, faixa_ms: [dif * r * 0.9, dif * r * 1.1] }; };
+      const etapas = [e('copas-tela', p.tela), e('sombra-copas', p.copas), e('grama', p.grama), e('plantas', p.plantas), e('troncos', p.troncos), e('passe-final', p.final)];
+      if (!falta) etapas.splice(k % 5, 0, { ...e('sombra', sombra), ...(ruidosa ? { faixa_ms: [-1, 19] as [number, number] } : {}) });
+      const pesa = oQuePesa(etapas, f), vezes = f ?? 1;
+      const certo: Record<string, number> = { sombra: sombra * vezes, copas: p.tela + p.copas * vezes, grama: p.grama, plantas: p.plantas, troncos: p.troncos, 'passe-final': p.final };
+      const ms: Record<string, number> = Object.fromEntries(Object.keys(certo).map((id) => [id, certo[id] * (relogio[id] ?? 1)]));
+      ms.copas = p.tela * relogio['copas-tela'] + p.copas * vezes * relogio['sombra-copas'];
+      // Sem saber a sombra inteira, ou com o reflexo no quadro, a porcentagem só pode ficar abaixo, nunca além.
+      const minimo = f !== null && (falta || ruidosa) || reflexo > 0;
       for (const x of pesa) {
-        expect(Math.abs(x.ms - certo[x.id]), `${k} ${x.id}`).toBeLessThan(0.06);
-        expect(Math.abs(x.pct - (100 * certo[x.id]) / jogo), `${k} ${x.id} %`).toBeLessThan(1);
+        const pct = (100 * certo[x.id]) / jogo;
+        expect(Math.abs(x.ms - ms[x.id]), `${k} ${x.id}`).toBeLessThan(0.06);
+        expect(x.pct - pct, `${k} ${x.id} %`).toBeLessThan(0.4);
+        if (!minimo) expect(pct - x.pct, `${k} ${x.id} %`).toBeLessThan(0.4);
+        // E nunca pior que a do quadro do teste.
+        else expect(x.pct - (100 * certo[x.id]) / teste, `${k} ${x.id} %`).toBeGreaterThan(-0.4);
       }
       expect(pesa.filter((x) => x.id === 'copas')).toHaveLength(1);
+      expect(pesa.some((x) => x.id === 'sombra') && (falta || ruidosa)).toBe(false);
       expect(pesa.length).toBeLessThanOrEqual(5);
-      if (pesa.length === 5) { depois++; expect(pesa[4].id).toBe('copas'); }
+      if (pesa.length === 5) { vistos.depois++; expect(pesa[4].id).toBe('copas'); }
+      if (falta) vistos.semSombra++;
+      if (ruidosa) vistos.ruidosa++;
+      if (reflexo) vistos.refletidas++;
     }
-    expect(depois).toBeGreaterThan(20);
+    for (const n of Object.values(vistos)) expect(n).toBeGreaterThan(50);
   });
 
   it('a parte medida que não custa é 0; a que não se mediu ou não se concluiu, sem número', () => {
