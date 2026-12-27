@@ -155,6 +155,10 @@ test.beforeEach(async ({ page }, { title }) => {
   passo = async (rotulo, acao, n, arg) => {
     if (acao) await page.evaluate(acao, arg);
     await quadros(n + ASSENTAR);
+    // O relevo vem do Worker, no tempo de verdade: sem mapa novo desde a conferência anterior, ele ainda não chegou.
+    if (acao === ACOES.relevo) {
+      for (let i = 0; i < 100 && await page.evaluate(() => window.__GALAPAGO__.cacheSombra.ultimoMotivo === 'conferir'); i++) await quadros(6);
+    }
     // O que ainda muda (o fogo que queima, a faixa que esmaece) espera o relógio: a conferência é com a cena assentada.
     const assentada = () => page.evaluate((n) => {
       const g = window.__GALAPAGO__, c = g.cacheSombra;
