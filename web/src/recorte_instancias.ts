@@ -286,26 +286,32 @@ export class GeometriaCortada {
   }
 }
 
-/** Trocas deste quadro: malha, geometria de antes, geometria cortada, contagem original e a cortada. */
-const _trocas: { m: THREE.InstancedMesh; antes: THREE.BufferGeometry; geo: THREE.BufferGeometry; n: number; k: number }[] = [];
+/** Trocas deste quadro: malha, geometria de antes, geometria cortada, contagem original, a cortada e se a malha se escondeu. */
+const _trocas: { m: THREE.InstancedMesh; antes: THREE.BufferGeometry; geo: THREE.BufferGeometry; n: number; k: number; some: boolean }[] = [];
 let _nTrocas = 0;
 
-/** Até o fim do desenho, `m` desenha `geo` com `k` instâncias. */
+/**
+ * Até o fim do desenho, `m` desenha `geo` com `k` instâncias. Com nenhuma, `m` some da lista da tela (DS52): o three
+ * trocaria de programa e subiria os valores dela para não pintar nada.
+ */
 export function trocarNoQuadro(m: THREE.InstancedMesh, geo: THREE.BufferGeometry, k: number): void {
-  const t = _trocas[_nTrocas];
-  if (t === undefined) _trocas.push({ m, antes: m.geometry, geo, n: m.count, k });
-  else { t.m = m; t.antes = m.geometry; t.geo = geo; t.n = m.count; t.k = k; }
+  const t = _trocas[_nTrocas], some = k === 0 && m.visible;
+  if (t === undefined) _trocas.push({ m, antes: m.geometry, geo, n: m.count, k, some });
+  else { t.m = m; t.antes = m.geometry; t.geo = geo; t.n = m.count; t.k = k; t.some = some; }
   _nTrocas++;
   m.geometry = geo;
   m.count = k;
+  if (some) m.visible = false;
 }
 
-/** Devolve a geometria e a contagem de todas as malhas cortadas (passe de sombra, fim do desenho). */
+/** Devolve a geometria, a contagem e a vista de todas as malhas cortadas (passe de sombra, fim do desenho). */
 export function restaurarTrocas(): void {
   for (let i = 0; i < _nTrocas; i++) {
     const t = _trocas[i];
     if (t.m.geometry === t.geo) t.m.geometry = t.antes;
     t.m.count = t.n;
+    if (t.some) t.m.visible = true;
+    t.some = false;
   }
 }
 /** Só a contagem cortada de volta (depois do passe de sombra: a lista da tela já guardou a geometria). */

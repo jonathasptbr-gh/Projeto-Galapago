@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { cortarFloraNaTela, estadoRecorteFlora, raioDeRecorte, registrarRecorteFlora } from '../src/recorte_flora';
 import { FOLGA_ESFERA_CURVADA, esferaDaArvore, registrarEsferaReta } from '../src/esfera_curvada';
-import { restaurarTrocas, SelecaoInstancias } from '../src/recorte_instancias';
+import { esquecerTrocas, reaplicarContagens, restaurarTrocas, SelecaoInstancias } from '../src/recorte_instancias';
 
 /** Planos da vista no formato do recorte (6 × nx, ny, nz, d). */
 function planosDe(cam: THREE.Camera): Float32Array {
@@ -146,6 +146,39 @@ describe('recorte da flora por instância na tela (lote 9b)', () => {
     // Descarte: a malha sai do registro e a geometria do recorte é solta sem levar a compartilhada.
     malha.dispose();
     expect(geo.getAttribute('position')).toBeDefined();
+  });
+
+  it('DS52: a malha que toca a vista sem nenhuma instância nela sai da lista da tela, e volta inteira para a sombra e no fim do desenho', () => {
+    const cena = new THREE.Scene(), malha = new THREE.InstancedMesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial(), 2);
+    malha.userData = { tipo: 'rocha' };
+    // Duas pedras longe uma da outra: a esfera da malha cobre o meio, onde não há nenhuma.
+    malha.setMatrixAt(0, new THREE.Matrix4().makeTranslation(-40, 0, 0));
+    malha.setMatrixAt(1, new THREE.Matrix4().makeTranslation(40, 0, 0));
+    malha.computeBoundingSphere();
+    cena.add(malha);
+    cena.updateMatrixWorld(true);
+    registrarRecorteFlora(malha);
+    const olhar = (x: number): THREE.Camera => { const c = new THREE.PerspectiveCamera(20, 1, 1, 200); c.position.set(x, 5, 30); c.lookAt(x, 0, 0); c.updateMatrixWorld(); return c; };
+    for (let volta = 0; volta < 2; volta++) {
+      cortarFloraNaTela(cena, olhar(0));
+      expect([malha.count, malha.visible]).toEqual([0, false]);
+      // O passe de sombra vê a malha de antes, e a lista da tela já se fez.
+      restaurarTrocas();
+      expect([malha.count, malha.visible]).toEqual([2, true]);
+      reaplicarContagens();
+      expect(malha.visible).toBe(true);
+      esquecerTrocas();
+      expect([malha.count, malha.visible]).toEqual([2, true]);
+      cortarFloraNaTela(cena, olhar(40));
+      expect([malha.count, malha.visible]).toEqual([1, true]);
+      esquecerTrocas();
+    }
+    // Quem já estava escondida continua: o recorte não a mostra.
+    malha.visible = false;
+    cortarFloraNaTela(cena, olhar(0));
+    esquecerTrocas();
+    expect(malha.visible).toBe(false);
+    malha.dispose();
   });
 
   it('DS33: a árvore curvada se corta pela esfera dela, e nenhuma que toca a vista sai', () => {
