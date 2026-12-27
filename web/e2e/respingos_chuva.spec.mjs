@@ -92,7 +92,9 @@ const olhar = (instantes) => new Promise((pronto) => {
   const gravar = () => { for (const nome of ['drawElements', 'drawArrays', 'drawArraysInstanced']) {
     const d = guardadas[nome] = P[nome];
     P[nome] = function (...a) {
-      const pr = g.getParameter(g.CURRENT_PROGRAM), agua = pr && g.getUniformLocation(pr, 'uAguaRasa'), chuva = pr && g.getUniformLocation(pr, 'tLamina');
+      const pr = g.getParameter(g.CURRENT_PROGRAM);
+      // A água que chega à tela: em menos pixels é a lâmina que compõe (`tAguaA`), e não a gêmea do alvo menor (`saiK`).
+      const agua = pr && (g.getUniformLocation(pr, 'tAguaA') || (g.getUniformLocation(pr, 'uAguaRasa') && g.getFragDataLocation(pr, 'saiK') < 0)), chuva = pr && g.getUniformLocation(pr, 'tLamina');
       if (!agua && !chuva) return d.apply(this, a);
       const [x, y, w, h] = g.getParameter(g.VIEWPORT), fundo = g.getParameter(g.COLOR_CLEAR_VALUE), mistura = g.isEnabled(g.BLEND);
       /** O alfa do que só este desenho pinta. */
