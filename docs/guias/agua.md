@@ -198,7 +198,8 @@ A cor da água é `A + K × fundo`, e só essa conta, no fim, precisa do fundo. 
 2. **`agua_menor`**, a gêmea da lâmina: o programa inteiro da água, sem ler o fundo nem recortar a margem. Grava A, K e, na terceira cor, o desvio da refração e a distância à margem.
 3. **A lâmina de sempre**, no pixel cheio e com a profundidade da cena: lê os três com filtro, lê o fundo desviado e recorta a margem pela distância.
 
-- **A borda fica no pixel cheio:** pedra, planta, animal e queda cortam a água pela profundidade da cena. A linha da margem sai da distância filtrada e pode andar menos de um pixel; um ou outro ponto a até 5 pixels dela, em 1/3, ou 6, em 1/4, muda de cor: o filtro lê um pixel e meio do alvo menor.
+- **A borda fica no pixel cheio:** pedra, planta, animal e queda cortam a água pela profundidade da cena. A linha da margem sai da distância filtrada e pode andar menos de um pixel.
+- **Junto da linha** mudam de cor uns poucos pontos (até ~60 na tela em 1/3 e ~200 em 1/4), a até 3 pixels dela em 1/3 e 4 em 1/4: é o alcance do filtro, um pixel do alvo menor.
 - **Um material, uma gêmea:** `materialAguaRasa` cria as duas, e todos os chunks dividem o material. A malha que chega andando já vem certa, e o botão ÁGUA não percorre malha nenhuma.
 - **Trocar 1/3 por 1/4 não compila nada:** só muda o tamanho do alvo. Os programas saem no boot (`aquecerAguaMenor`). Trocar o MODO compila os do outro no toque, com o menu aberto, também os da poça que ainda não há (`trocarAguaDoModo`).
 - O alvo se refaz com o tamanho da cena a cada giro, e o velho se solta no começo do quadro (`prepararAguaMenor`).

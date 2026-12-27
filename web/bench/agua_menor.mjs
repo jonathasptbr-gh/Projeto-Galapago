@@ -51,10 +51,19 @@ function comparar() {
   // O antisserrilhado e a nitidez espalham a cor em volta: o que é água se lê na cena crua, antes deles.
   const crua = (id) => { const volta = g.pipeline.passeFinalCru(), q = id ? com(id) : quadro(); volta(); return q.px; };
   const cruaCheia = crua(), cruaSem = crua('agua'), agua = Uint8Array.from({ length: w * h }, (_, i) => (nivel(cruaCheia, cruaSem, i * 4) ? 1 : 0));
-  // A quantos pixels está a água mais perto, até 16.
+  // Com o que a planta e a pedra escondem: na beira do junco, a água mais perto pode não aparecer.
+  const laminas = new Set();
+  let cena = g.world.sun;
+  while (cena.parent) cena = cena.parent;
+  cena.traverse((o) => { if (o.name === 'lago_rio' || o.name === 'pocas_relevo') laminas.add(o.material); });
+  for (const m of laminas) m.depthTest = false;
+  const nua = crua(), inteira = agua.map((x, i) => x || (nivel(nua, cruaSem, i * 4) ? 1 : 0));
+  for (const m of laminas) m.depthTest = true;
+  // A quantos pixels está a água mais perto, até 16. Em cima do que a tapa, só conta a que se vê.
   const ateAAgua = (x, y) => {
+    const mapa = inteira[y * w + x] ? agua : inteira;
     let perto = 16;
-    for (let j = Math.max(0, y - 15); j <= Math.min(h - 1, y + 15); j++) for (let i = Math.max(0, x - 15); i <= Math.min(w - 1, x + 15); i++) if (agua[j * w + i]) perto = Math.min(perto, Math.max(Math.abs(i - x), Math.abs(j - y)));
+    for (let j = Math.max(0, y - 15); j <= Math.min(h - 1, y + 15); j++) for (let i = Math.max(0, x - 15); i <= Math.min(w - 1, x + 15); i++) if (mapa[j * w + i]) perto = Math.min(perto, Math.max(Math.abs(i - x), Math.abs(j - y)));
     return perto;
   };
   v.agua_na_tela = agua.reduce((s, x) => s + x, 0);
@@ -67,8 +76,8 @@ function comparar() {
       if (cru > 2) {
         const longe = ateAAgua(i % w, Math.floor(i / w));
         d.alcance = Math.max(d.alcance, longe);
-        // O filtro de quem compõe lê até um pixel e meio do alvo pequeno: em 1/3, 5 pixels da tela; em 1/4, 6.
-        if (longe > (id === 'agua-1-4' ? 6 : 5)) d.fora++;
+        // O filtro de quem compõe lê até um pixel do alvo pequeno: em 1/3, 3 pixels da tela; em 1/4, 4.
+        if (longe > (id === 'agua-1-4' ? 4 : 3)) d.fora++;
       }
       if (cru > 8) d.linha++;
       if (k > 8) d.mais_de_8++;

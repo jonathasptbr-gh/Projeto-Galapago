@@ -120,10 +120,19 @@ const comparar = () => {
   for (const id of ['agua', 'agua-1-3', 'agua-1-4', null]) foto(id);
   const cheia = foto().px, sem = foto('agua').px, nivel = (a, b, i) => Math.max(...[0, 1, 2].map((k) => Math.abs(a[i * 4 + k] - b[i * 4 + k])));
   const agua = Array.from({ length: w * h }, (_, i) => nivel(cheia, sem, i) > 0);
-  // A linha d'água sai da distância filtrada, que lê até um pixel e meio do alvo pequeno: em 1/3, 5 pixels da tela; em 1/4, 6.
-  const perto = (i, n) => { for (let y = -n; y <= n; y++) for (let x = -n; x <= n; x++) if (agua[i + y * w + x]) return true; return false; };
+  // Com o que a planta e a pedra escondem: na beira do junco, a água mais perto pode não aparecer.
+  const laminas = new Set();
+  let cena = g.world.sun;
+  while (cena.parent) cena = cena.parent;
+  cena.traverse((o) => { if (o.name === 'lago_rio' || o.name === 'pocas_relevo') laminas.add(o.material); });
+  for (const m of laminas) m.depthTest = false;
+  const nua = foto().px, inteira = agua.map((x, i) => x || nivel(nua, sem, i) > 0);
+  for (const m of laminas) m.depthTest = true;
+  // A linha d'água sai da distância filtrada, que lê até um pixel do alvo pequeno: em 1/3, 3 pixels da tela; em 1/4, 4.
+  // Em cima do que tapa a água, só conta a que se vê.
+  const perto = (i, n) => { const mapa = inteira[i] ? agua : inteira; for (let y = -n; y <= n; y++) for (let x = -n; x <= n; x++) if (mapa[i + y * w + x]) return true; return false; };
   const v = { tela: w * h, agua: agua.filter(Boolean).length };
-  for (const [id, faixa] of [['agua-1-3', 5], ['agua-1-4', 6]]) {
+  for (const [id, faixa] of [['agua-1-3', 3], ['agua-1-4', 4]]) {
     const { px, pintou } = foto(id), d = (v[id] = { pintou, semProf: semProfundidade(() => foto(id).pintou), mudou: 0, oito: 0, muito: 0, fora: 0 });
     for (let i = 0; i < w * h; i++) {
       const k = nivel(cheia, px, i);
