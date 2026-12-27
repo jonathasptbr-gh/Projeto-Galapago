@@ -26,6 +26,7 @@ const POSICAO: Record<string, (c: Corpo, p: Ponto) => void> = {
   _tracoCorte: (c, p) => { c._tracoCorte = { n: 1, de: p() }; },
   _tracoFeito: (c, p) => { c._tracoFeito = { n: 1, fim: p() }; },
   _puloDecolagem: (c, p) => { c._puloDecolagem = p(); },
+  _puloAte: (c, p) => { c._puloAte = p(); },
   _boteDe: (c, p) => { c._boteDe = p(); },
   _boteAte: (c, p) => { c._boteAte = p(); },
   _ultimaPosValida: (c, p) => { c._ultimaPosValida = p(); },

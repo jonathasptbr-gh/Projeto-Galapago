@@ -102,6 +102,10 @@ const MERGULHO_G = 14;
 export const TRACO_JA_ANDADO = 'ok: traço já andado';
 /** B81: quantas vezes o caminho achado pode ser barrado antes de ela desistir. */
 const SAIDAS_BARRADAS_MAX = 4;
+/** Correndo, o pulo automático só mira um ponto do traço até ~40° do rumo (cosseno). */
+const POUSO_NA_FRENTE = 0.77;
+/** Em quantos passos de `dt` ela voa um arco de `t` segundos (o da decolagem conta). */
+const quadrosNoAr = (t: number, dt: number): number => Math.max(Math.ceil(t / Math.max(dt, 1e-6) - 1e-6), 1);
 const ZERO = (): Vec2 => ({ x: 0, y: 0 });
 const RIGHT = (): Vec2 => ({ x: 1, y: 0 });
 const degToRad = (graus: number): number => (graus * Math.PI) / 180;
@@ -534,6 +538,8 @@ export class Corpo {
   _puloAutoVel = 0;
   /** O pulo em curso é o salto curto da encosta: voa só na velocidade dele. */
   _puloEncosta = false;
+  /** O pouso do pulo automático, escolhido na decolagem: ela voa reto até ele. */
+  _puloAte: Vec2 | null = null;
   /** O fator da marcha pela encosta, amaciado: o chão muda de triângulo em triângulo. */
   _encostaF = 1;
   /** B44b: o tronco-ponte em que ela anda agora (o colisor dele não barra). */
@@ -748,7 +754,7 @@ export class Corpo {
     this._puloT = this.z = this._puloFilaT = 0;
     this._bote = false;
     this._boteRotaS = -1;
-    this._saltoPedra = this._naPonte = this._ponteSaida = null;
+    this._puloAte = this._saltoPedra = this._naPonte = this._ponteSaida = null;
     this.pos = { ...p };
   }
 
@@ -810,6 +816,7 @@ export class Corpo {
     mexer(this._boteDe);
     mexer(this._boteAte);
     mexer(this._puloDecolagem);
+    if (this._puloAte) mexer(this._puloAte);
     mexer(this._ultimaPosValida);
     mexer(this._contornoPos);
     for (const p of this._saida ?? []) mexer(p);
@@ -1463,7 +1470,7 @@ export class Corpo {
     this._bote = false;
     this._mergulha = false;
     this._puloEncosta = false;
-    this._saltoPedra = null;
+    this._puloAte = this._saltoPedra = null;
     this.eventos.push('pulo:on');
     if (bote && d.bote) this._armarBote(d, alvos);
   }
@@ -2243,9 +2250,9 @@ export class Corpo {
    * R7 — PULO AUTOMÁTICO NO OBSTÁCULO: pedra ou tronco caído logo à frente,
    * BAIXO e LARGO para o porte (`decidir` = 'pula'), com o pouso livre do
    * outro lado e o caminho seguindo depois dele: ela pula sozinha (o arco do
-   * pulo, não o bote) com a velocidade que a leva ao pouso.
+   * pulo, não o bote) com a velocidade que a leva ao pouso. Correndo, na dela.
    */
-  _tentarPuloObstaculo(mundo: Mundo, base: Vec2, dir: Vec2, passo: number): boolean {
+  _tentarPuloObstaculo(mundo: Mundo, base: Vec2, dir: Vec2, passo: number, dt: number): boolean {
     const real = this._mundoReal;
     if (!this.puloAuto || !real || this.noAr()) return false;
     if (this.bloqueio.pular || (this._recargas['pular'] ?? 0) > 0) return false;
@@ -2279,12 +2286,73 @@ export class Corpo {
     const alturaPadrao = this.defs.pular?.altura ?? 26;
     this._iniciarPulo();
     this._puloAutoVel = dist / Math.max(this._puloDur, 0.1);
+    // por cima das raízes ela sobe no tronco: quem a leva é a ponte
+    if (!porCima) this._mirarPouso(mundo, base, pouso, Math.max(this._velNoAr(passo, dt), this._puloAutoVel), this.rotaT, dt);
     // o arco acompanha o obstáculo (o pulinho na pedra baixa não vira salto)
     const alto = alturaEm(r.c, r.p) * px;
     this._puloAltura = porCima ? Math.max(alto * 1.1, alturaPadrao * 0.35) : Math.min(alturaPadrao * this.fatorPulo, Math.max(alto * 1.6, alturaPadrao * 0.35));
     this.eventos.push('pulo:auto');
     this.eventos.push(`pulo:obstaculo:${r.c.tipo}`);
     return true;
+  }
+
+  /** A velocidade (px/s) que o passo no chão vira no ar: a corrida alonga o pulo. */
+  _velNoAr(passo: number, dt: number): number {
+    return (passo / Math.max(dt, 1e-6)) * (this._fatorSprint() > 1.001 ? Math.max(this.defs.pular?.sprint_fator ?? 1, 1) : 1);
+  }
+
+  /**
+   * Onde o pulo automático que acaba de sair vai cair. `perto` é o pouso já
+   * conferido; se a velocidade `vel` a leva além dele no tempo do arco, vale o
+   * ponto do traço (depois do arco `s0`) mais longe que ela alcança e em que
+   * cabe. Alcançando menos, o arco encurta: no ar ela não freia nem espera.
+   */
+  _mirarPouso(mundo: Mundo, base: Vec2, perto: Vec2, vel: number, s0: number, dt: number): void {
+    const dur = this._puloDur, alcance = vel * quadrosNoAr(dur, dt) * dt, l0 = distance(perto, base), rumo = normalized(sub(perto, base));
+    let ate = perto;
+    if (alcance > l0 + PASSO_TERRENO) for (let s = Math.min(this.rotaT + alcance * 1.5, this.totalRota); s > s0; s -= PASSO_TERRENO) {
+      const p = this._pontoEmRota(s), v = sub(p, base), l = length(v);
+      if (l <= l0 || l > alcance || dot(v, rumo) < l * POUSO_NA_FRENTE || !this._pousoLivre(mundo, base, p)) continue;
+      ate = p;
+      break;
+    }
+    const l = distance(ate, base);
+    this._puloDur = this._puloT = clamp(l / Math.max(vel, 1e-6), dur / 2, dur);
+    this._puloAutoVel = l / this._puloDur;
+    this._puloAte = { ...ate };
+  }
+
+  /** O pulo automático de `base` cai bem em `p`, sem árvore nem colisor alto no meio do voo? */
+  _pousoLivre(mundo: Mundo, base: Vec2, p: Vec2): boolean {
+    if (this._ocupado(p, mundo) || !mundo.pousoValido(base, p, SUPERFICIE)) return false;
+    const real = this._mundoReal ?? mundo, lim = this.limitesContato();
+    return !cortar(base, p, colisoresDe(real).perto(base, p, 2 * mundo.celulaPx), (c) => (c.tipo === 'arvore' || c.altura > lim.sobe ? this._raioContato(real, c, lim) : 0)).c;
+  }
+
+  /**
+   * Um quadro do pulo automático: reto até o pouso escolhido, em passos iguais.
+   * O traço, o toque e o tiro esperam o chão; a rota só anda junto.
+   */
+  _voarPulo(dt: number, mundo: Mundo): Vec2 {
+    const base = { ...this.pos }, v = sub(this._puloAte!, base), resta = length(v);
+    const passo = Math.min(resta / quadrosNoAr(this._puloT, dt), this._puloAutoVel * dt);
+    this._rampaT = Math.min(this._rampaT + dt, this._rampaS());
+    this._fatorEncosta(mundo, dt);
+    this._barrado = false;
+    if (passo < 0.001) return base;
+    this._dirSuave = normalized(v);
+    const novo = add(base, mul(this._dirSuave, passo));
+    this._olharSuave = this._suavizarDirecao(length(this._olharSuave) < 0.01 ? this._dirSuave : this._olharSuave, this._dirSuave, dt, Math.max(this.rotaCfg.giro_suavidade ?? 10, 0), Math.max(this.rotaCfg.giro_max_graus_s ?? 720, 0));
+    this.olhar = this._olharSuave;
+    this._contornoPos = novo;
+    this._contornoPx = 0;
+    if (this.emRota()) {
+      const esperado = Math.max(passo * 2, 2);
+      this.rotaT = clamp(this._projetar(novo, esperado).s, this.rotaT, this.rotaT + Math.max(esperado * 4, 24));
+      this._contornoS = Math.max(this._contornoS, this.rotaT);
+      this._atualizarTracoT(dt, novo);
+    }
+    return novo;
   }
 
   /** O fator da marcha pela encosta, sem saltar de um triângulo do chão para o outro. */
@@ -2304,7 +2372,7 @@ export class Corpo {
    * mais depressa que a corrida que a encosta freia. O pouso é chão que se alcança
    * a pé, sem colisor no caminho; `resta` é o que falta do traço (px).
    */
-  _tentarPuloEncosta(mundo: Mundo, base: Vec2, dir: Vec2, resta = Infinity): boolean {
+  _tentarPuloEncosta(mundo: Mundo, base: Vec2, dir: Vec2, dt: number, resta = Infinity): boolean {
     const d = this.defs.pular?.encosta;
     if (!d || !mundo.relevo || !this.puloAuto || this._naPonte || this.noAr() || !this._correndo()) return false;
     if (this.bloqueio.pular || (this._recargas['pular'] ?? 0) > 0 || length(dir) < 0.01) return false;
@@ -2318,13 +2386,14 @@ export class Corpo {
     // o empate não paga a sede do salto
     if (f <= mundo.fatorInclinacao(logo) * 1.05) return false;
     const vel = this.velocidadeBase() * this._fatorEmbalo() * this._fatorSprint() * this._fatorTerreno() * f;
-    const pouso = add(base, mul(rumo, vel * d.dura_s));
-    if (resta < vel * d.dura_s || distance(mundo.limitarSegmento(base, pouso, SUPERFICIE), pouso) >= 0.01) return false;
+    const vai = vel * quadrosNoAr(d.dura_s, dt) * dt, pouso = add(base, mul(rumo, vai));
+    if (resta < vai || distance(mundo.limitarSegmento(base, pouso, SUPERFICIE), pouso) >= 0.01) return false;
     this._iniciarPulo();
     this._puloEncosta = true;
     this._puloDur = this._puloT = d.dura_s;
     this._puloAltura = d.altura * this.fatorPulo;
-    this._puloAutoVel = vel;
+    this._puloAutoVel = vai / d.dura_s;
+    this._puloAte = pouso;
     this.eventos.push('pulo:auto', 'pulo:encosta');
     return true;
   }
@@ -2419,14 +2488,20 @@ export class Corpo {
       this._checarMarcas(alvos);
       return;
     }
-    // pausa curta do tiro: para para atirar e depois segue
-    if (this._pausaT > 0) {
+    // o pulo automático também se leva sozinho ao pouso
+    if (this._puloAte) {
+      this.pos = this._voarPulo(dt, mundo);
+      this._checarMarcas(alvos);
+      return;
+    }
+    // pausa curta do tiro: para para atirar e depois segue (o tiro pedido no ar espera o chão)
+    if (this._pausaT > 0 && !this.noAr()) {
       this._pausaT = Math.max(this._pausaT - dt, 0);
       this._checarMarcas(alvos);
       return;
     }
     // CARGA do tiro do TOQUE: o animal PARA enquanto carrega
-    if (this._cargaAtiva) {
+    if (this._cargaAtiva && !this.noAr()) {
       this._cargaT = Math.min(this._cargaT + dt, this._cargaMaxS);
       if (this._cargaT >= this._cargaMaxS - 0.0001) this._dispararCarga(alvos);
       else this._checarMarcas(alvos);
@@ -2518,11 +2593,10 @@ export class Corpo {
       }
     }
     let passo = this.velocidadeBase() * this._fatorEmbalo() * fatorSprint * fatorAr * fatorRampa * fatorChao * dt;
-    // R7: o tranco do esbarrão na árvore; no ar do pulo automático, a
-    // velocidade que leva ao pouso do outro lado do obstáculo.
+    // R7: o tranco do esbarrão na árvore; no pulo por cima das raízes, a
+    // velocidade que a leva ao tronco.
     if (this._esbarraoT > 0) passo *= clamp(this._contato.esbarrao_fator, 0, 1);
     if (!this.noAr()) this._puloAutoVel = 0;
-    else if (this.naEncostaPulando()) passo = this._puloAutoVel * dt;
     else if (this._puloAutoVel > 0) passo = Math.max(passo, this._puloAutoVel * dt);
     // ALVO: o ponto MAIS LONGE da estrada que a linha reta alcança andando
     let alvo = this._alvoVisivel(base, mundo);
@@ -2576,9 +2650,8 @@ export class Corpo {
     }
     // R7: obstáculo baixo e largo logo à frente? pula sozinha (sem o bote).
     // (rodeando não: o pulo a levaria de volta para dentro do grupo)
-    if (this._rodeiaS < 0 && !this._tentarPuloObstaculo(mundo, base, this._dirSuave, passo) && this._tentarPuloEncosta(mundo, base, this._dirSuave, this.totalRota - this.rotaT)) {
-      passo = this._puloAutoVel * dt;
-    }
+    if (this._rodeiaS < 0 && !this._tentarPuloObstaculo(mundo, base, this._dirSuave, passo, dt)) this._tentarPuloEncosta(mundo, base, this._dirSuave, dt, this.totalRota - this.rotaT);
+    if (this._puloAte) return this._voarPulo(dt, mundo);
     this._tocado = null;
     // B75: outro movimento a tirou do lugar (bote, empurrão): o contorno acabou
     if (distance(base, this._contornoPos) > mundo.celulaPx * 0.5) {
@@ -2602,7 +2675,7 @@ export class Corpo {
       // B75: numa cunha entre pedras nem a tangente nem o leque passam: rodeia já
       if (this._deslizeC && this._rodeiaS < 0) this._contornoPx = this._contato.rodeia_m * mundo.celulaPx + 1;
       this._atualizarTracoT(dt, base);
-      this._tentarPuloAuto(mundo, base, this._dirSuave, passo);
+      this._tentarPuloAuto(mundo, base, this._dirSuave, passo, dt);
       return base;
     }
     this._barrado = false;
@@ -2632,7 +2705,7 @@ export class Corpo {
    * para CIMA e o desenho CONTINUA em cima dela? Pula sozinho. Aceita a célula
    * bloqueada que já é o degrau ou um VÃO DE ÁGUA curto antes dele.
    */
-  _tentarPuloAuto(mundo: Mundo, base: Vec2, dir: Vec2, passo: number): boolean {
+  _tentarPuloAuto(mundo: Mundo, base: Vec2, dir: Vec2, passo: number, dt: number): boolean {
     if (!this.puloAuto || this.noAr()) return false;
     if ((this._recargas['pular'] ?? 0) > 0) return false;
     if (length(dir) < 0.01 || this.totalRota - this.rotaT < PASSO_TERRENO * 2) return false;
@@ -2677,7 +2750,6 @@ export class Corpo {
         this._pousoDoPuloAuto(mundo, p, base, h0)
       ) {
         if (distance(p, base) > alcance) return false; // o pulo não chega
-        const salto = distance(p, base);
         let s2 = s + cp * 0.75;
         while (s2 <= Math.min(this.rotaT + cp * 4, this.totalRota)) {
           const q2 = this._pontoEmRota(s2);
@@ -2691,7 +2763,7 @@ export class Corpo {
               : mundo.altura(p2) <= h0 + 1.01)
           ) {
             this._iniciarPulo();
-            this._puloAutoVel = salto / Math.max(this._puloDur, 0.1);
+            this._mirarPouso(mundo, base, p, Math.max(this._velNoAr(passo, dt), distance(p, base) / Math.max(this._puloDur, 0.1)), s, dt);
             this.eventos.push('pulo:auto');
             this.eventos.push('pulo:degrau');
             return true;
@@ -3481,12 +3553,14 @@ export class Corpo {
       fatorAr = Math.max(this.defs.pular?.sprint_fator ?? 1.0, 1);
     }
     const fatorChao = this._fatorTerreno() * this._fatorEncosta(mundo, dt);
-    let passo = this.velocidadeBase() * this._fatorEmbalo() * fatorSprint * fatorAr * this._fatorRampa() * fatorChao * dt;
+    const passo = this.velocidadeBase() * this._fatorEmbalo() * fatorSprint * fatorAr * this._fatorRampa() * fatorChao * dt;
     const suavidade = Math.max(this.rotaCfg.giro_suavidade ?? 10, 0);
     const giroMax = Math.max(this.rotaCfg.giro_max_graus_s ?? 720, 0);
     this._dirSuave = this._suavizarDirecao(this._dirSuave, this._direta, dt, suavidade, giroMax);
-    this._tentarPuloEncosta(mundo, base, this._dirSuave);
-    if (this.naEncostaPulando()) passo = this._puloAutoVel * dt;
+    if (this._tentarPuloEncosta(mundo, base, this._dirSuave, dt)) {
+      this.pos = this._voarPulo(dt, mundo);
+      return;
+    }
     this._contatoUltimo = null;
     let novo = this._passoDireto(base, this._dirSuave, passo, mundo);
     // Correndo no teclado ela também esbarra (balança e solta fruto), mas
@@ -3691,13 +3765,17 @@ export class Corpo {
       this.z = 0;
       return;
     }
-    this._puloT = Math.max(this._puloT - dt, 0);
+    // o resto do arredondamento não vale um quadro parada no ar
+    this._puloT = this._puloT - dt > 1e-6 ? this._puloT - dt : 0;
     const u = 1 - this._puloT / Math.max(this._puloDur, 0.001);
     this.z = Math.sin(Math.PI * u) * this._puloAltura;
     // E2b: o bote voa sozinho pela reta de-até (a rota espera o pouso)
     if (this._bote && mundo) this._voarBote(mundo);
     if (this._puloT <= 0) {
       this.z = 0;
+      // o último passo do pulo automático, se o quadro veio mais longo que os do voo
+      if (this._puloAte && distance(this.pos, this._puloAte) <= this._puloAutoVel * dt) this.pos = { ...this._puloAte };
+      this._puloAte = null;
       if (mundo) this._validarPouso(mundo);
       if (this._bote && mundo) this._pousarBote(mundo, alvos);
       this._bote = false;
