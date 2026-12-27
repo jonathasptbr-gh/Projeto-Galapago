@@ -21,7 +21,7 @@
       "yaw": 0,
       "cena": { "clima": "limpo", "mes": 1, "hora": 10 },
       "por_que": "mata sem água à vista: copas, moitas, sub-bosque e sombra densas",
-      "esperado": { "chamadas": 170, "triangulos": 320000 }
+      "esperado": { "chamadas": 145, "triangulos": 250000 }
     },
     {
       "id": "margem",
@@ -31,7 +31,7 @@
       "yaw": 0,
       "cena": { "clima": "tempestade", "mes": 1, "hora": 15, "cheia": true, "poca": true },
       "por_que": "junco, salgueiro e nenúfar, água em quase metade da tela, chuva, poça e cheia",
-      "esperado": { "chamadas": 85, "triangulos": 170000 }
+      "esperado": { "chamadas": 85, "triangulos": 155000 }
     },
     {
       "id": "encosta",
@@ -41,7 +41,7 @@
       "yaw": 0,
       "cena": { "clima": "limpo", "mes": 1, "hora": 10 },
       "por_que": "montanha: queda, espuma e rochas",
-      "esperado": { "chamadas": 120, "triangulos": 230000 }
+      "esperado": { "chamadas": 120, "triangulos": 215000 }
     },
     {
       "id": "pedras",
@@ -91,7 +91,7 @@
       "yaw": 1.571,
       "cena": { "clima": "ensolarado", "mes": 1, "hora": 13, "fogo": true },
       "por_que": "mata com fogo em volta: chama, fumaça, luz e queimado",
-      "esperado": { "chamadas": 145, "triangulos": 260000 }
+      "esperado": { "chamadas": 120, "triangulos": 220000 }
     },
     {
       "id": "vagalumes",
@@ -121,7 +121,7 @@
       "yaw": -2.876,
       "cena": { "clima": "limpo", "mes": 1, "hora": 10 },
       "por_que": "as duas paredes do relevo novo",
-      "esperado": { "chamadas": 140, "triangulos": 215000 }
+      "esperado": { "chamadas": 140, "triangulos": 180000 }
     },
     {
       "id": "campo",
