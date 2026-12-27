@@ -43,7 +43,6 @@ const publicada = 'https://jonathasptbr-gh.github.io/Projeto-Galapago/';
 
 const url = new URL(local ? await abrirPreview() : arg('--url', publicada));
 if (!url.searchParams.has('semente')) url.searchParams.set('semente', semente);
-if (!url.searchParams.has('debug')) url.searchParams.set('debug', '1');
 if (qualidade) url.searchParams.set('qualidade', qualidade);
 // A origem da janela (múltipla de 16) deixa o ponto do --lobo perto do meio dela.
 const origemLobo = lobo?.length === 2 ? lobo.map((v) => Math.round((v - 40) / 16) * 16) : null;

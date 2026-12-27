@@ -20,7 +20,7 @@ test.beforeEach(async ({ page }) => {
   // Tela pequena: o SwiftShader desenha mais rápido e a prova é a mesma.
   await page.setViewportSize({ width: 240, height: 420 });
   await page.clock.install();
-  await page.goto('/?semente=42&debug=1', { waitUntil: 'domcontentloaded' });
+  await page.goto('/?semente=42', { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => window.__GALAPAGO__ || document.querySelector('#loading.err'), null, { timeout: 180_000 });
   await expect(page.locator('#loading')).toHaveClass(/off/);
   await page.evaluate(() => {

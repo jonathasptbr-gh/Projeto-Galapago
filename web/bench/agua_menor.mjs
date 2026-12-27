@@ -120,7 +120,7 @@ if (ir && ir !== 'rio') await p.route((u) => u.searchParams.has('semente'), asyn
   const resposta = await rota.fetch(), texto = await resposta.text();
   await rota.fulfill({ response: resposta, body: texto.includes(`id="ir_${ir}"`) ? texto : texto.replace('id="ir_rio"', `id="ir_${ir}"`) });
 });
-await p.goto(`${base}?${ir ? 'semente=42' : 'ensaio=1'}&debug=1`, { waitUntil: 'domcontentloaded' });
+await p.goto(`${base}?${ir ? 'semente=42' : 'ensaio=1'}`, { waitUntil: 'domcontentloaded' });
 await p.waitForFunction((ir) => (ir ? window.__GALAPAGO__?.testeGpu : window.__GALAPAGO__?.mapaTestes?.()), ir, { timeout: 300_000 });
 let ruins = 0;
 for (const id of ir ? [ir] : arg('estacoes', 'lago,vagalumes,pedras,margem').split(',')) {

@@ -45,7 +45,7 @@ test('AC18: nenhum programa novo depois do aquecimento e a troca sem o síncrono
       .map((p) => `${p.name || '?'} [${p.cacheKey.slice(0, 60)}]`);
   });
 
-  await page.goto('/?semente=42&debug=1', { waitUntil: 'domcontentloaded' });
+  await page.goto('/?semente=42', { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => window.__ac18Boot || document.querySelector('#loading.err'), null, { timeout: 180_000 });
   await expect(page.locator('#loading')).not.toHaveClass(/err/);
   const nBoot = await page.evaluate(() => window.__ac18Boot.length);

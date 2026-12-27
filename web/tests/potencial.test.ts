@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { RAJADA, corDaMeta, custoDaRajada, deAcordoComATela, fracaoRefeita, resumirRegime } from '../src/sim/potencial';
+import { RAJADA, corDaMeta, custoDaRajada, fracaoRefeita, resumirRegime } from '../src/sim/potencial';
 
 describe('as réguas', () => {
   it('a cor é a da meta de 75, pelo número que a tela mostra', () => {
@@ -17,26 +17,6 @@ describe('a sombra do sol', () => {
   it('conta só os passes entre os dois instantes', () => {
     expect(fracaoRefeita({ passes: 100, refeitas: 90 }, { passes: 200, refeitas: 130 })).toBe(0.4);
     expect(fracaoRefeita({ passes: 100, refeitas: 90 }, { passes: 100, refeitas: 90 })).toBeNull();
-  });
-});
-
-describe('a trava do FPS potencial do registro', () => {
-  const sessenta = { media_ms: 1000 / 60.2, p95_ms: 16.8 };
-
-  it('segurou 60: nunca sai abaixo do que a tela mostrou, e com folga medida vale a medida', () => {
-    for (const medido of [19.6, 34]) expect(deAcordoComATela(medido, sessenta)).toBeCloseTo(60.2, 6);
-    expect(deAcordoComATela(100, sessenta)).toBe(100);
-    // Um engasgo de 400 ms num lugar que segura 60 não é queda.
-    expect(deAcordoComATela(95.2, { media_ms: 18.1, p95_ms: 16.7 })).toBe(95.2);
-    expect(deAcordoComATela(40, null)).toBe(40);
-  });
-
-  it('caiu de 60: nunca sai acima de 60, nem abaixo do que a tela mostrou', () => {
-    expect(deAcordoComATela(125, { media_ms: 26.7, p95_ms: 33.4 })).toBe(60);
-    expect(deAcordoComATela(19.8, { media_ms: 26.7, p95_ms: 33.4 })).toBeCloseTo(37.5, 1);
-    // Os quadros vêm em degraus de 16,7 e 33,3: 30 na tela pode ser um quadro de 20 ms, e vale a medida.
-    expect(deAcordoComATela(50, { media_ms: 33.3, p95_ms: 33.4 })).toBe(50);
-    expect(deAcordoComATela(100, { media_ms: 18.2, p95_ms: 33.3 })).toBe(60);
   });
 });
 

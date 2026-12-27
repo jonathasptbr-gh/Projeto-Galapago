@@ -4,12 +4,11 @@ Tudo fica em ⚙ › **MEDIÇÃO E TESTES** e ⚙ › **TELEPORTE**. O que o qua
 
 **Regra do operador:** o que ele precisa testar ganha um botão no mesmo commit, nunca só um parâmetro na URL. Lugar ou momento vai no TELEPORTE. A mudança entra fixa, sem liga/desliga para comparar; o que ele não gostar se reverte.
 
-## Painel de debug
+## O tempo do quadro
 Arquivos: `medidor_trabalho.ts`, `metrica_quadros.ts`, `metrica_streaming.ts`, `medidor_perf.ts`, `cronometro_gpu.ts`
 
-- **PAINEL DEBUG** (ou `?debug=1`) mostra FPS, tempos de quadro, chamadas, triângulos, streaming, sombra e as fases mais caras. A métrica usa o intervalo real entre quadros, não o `dt` limitado da simulação.
-- **Potencial:** o navegador entrega um quadro por atualização da tela. Isso limita o que se mostra, não quanto se trabalha: a vazão se mede no [TESTE DE LIMITES](#teste-de-limites). O `potencial N fps`, também na HUD, é quantos quadros caberiam sem esse teto, pelo tempo que o quadro trabalha.
-- **ESPERAR GPU** (`?debug=1&gpu=1`) lê 1 pixel por quadro para esperar a GPU: o número passa a incluir o desenho. A espera custa; só age com o painel aberto e serve para comparar versões.
+- FPS, em ⚙ e no FPS NA TELA, e os tempos de quadro do registro: a métrica usa o intervalo real entre quadros, não o `dt` limitado da simulação.
+- **Potencial:** o navegador entrega um quadro por atualização da tela. Isso limita o que se mostra, não quanto se trabalha: a vazão se mede no [TESTE DE LIMITES](#teste-de-limites). O `potencial N fps`, em ⚙, é quantos quadros caberiam sem esse teto, pelo tempo que a CPU trabalha no quadro.
 - **`?perf=1`** abre um medidor à parte (fica guardado; `?perf=0` desliga): FPS médio e 1 % pior, p95 e p99, resolução, e botões que tiram um sistema por vez (sombra, copa, flora, grama, água, pós, DPR 1).
   - **MEDIR** roda a sequência sozinho e COPIAR leva a tabela. Mostra o tempo de GPU por passe onde existe `EXT_disjoint_timer_query_webgl2`, que no Chrome do Android costuma faltar.
 - `metrica_streaming.ts` prende a cada troca de janela os quadros do preparo e os `QUADROS_POS_TROCA` seguintes, com quantos se perderam (`perdidoMs` do ritmo).
@@ -22,9 +21,9 @@ Sempre ligado, em memória reservada de antemão: não aloca por quadro. **BAIXA
 - **Fases e etapas:** o laço é medido em `FASES`, que somam o trabalho do quadro; `ETAPAS` são partes delas (troca, preparo, água, vida) e não entram na soma. Fase nova se declara ali.
 - **Quadros lentos** (acima de `lentoMs` do ritmo) guardam as fases do quadro **anterior**, que é o trabalho que precede o intervalo longo, e `fora_ms`, o que passou fora do laço (GPU, compositor, coleta).
 - **Piores da sessão** por intervalo, trabalho e preparo, com o job de montagem que mais pesou (`pico_job`; nomes em `NOMES_JOBS`), e os piores long animation frames. **`abertura`** são os quadros atrás da tela de carregamento: ficam fora do histograma, dos lentos e dos máximos.
-- **Envios à GPU:** o contador embrulha as funções do contexto e soma chamadas, bytes, buffers, texturas e programas ligados. A **série** tem uma linha a cada 10 s: lugar (`x`, `z` e o índice em `lugares`), zoom, e as médias de `cpu_ms`, `render_ms`, `fora_ms` e dos potenciais.
-- **GPU na série:** só com o PAINEL DEBUG aberto, 1 quadro a cada 5 s, porque esperar por ela custa um tranco; sem amostra, `gpu_ms` e `potencial_fps` são -1 e fica só o `potencial_cpu_fps`.
-- Também traz as opções de TESTES DA VERSÃO em uso (`configuracao`), histograma, trocas de janela, estado da sombra, `capacidades` do aparelho (nada pede permissão), a versão e o último `mapa_testes`.
+- **Envios à GPU:** o contador embrulha as funções do contexto e soma chamadas, bytes, buffers, texturas e programas ligados. A **série** tem uma linha a cada 10 s: lugar (`x`, `z` e o índice em `lugares`), zoom, e as médias de `cpu_ms`, `render_ms`, `fora_ms` e `potencial_cpu_fps`.
+- **O tempo da GPU não está na série:** esperar por ela custa um tranco no jogo. Quem a mede é o [TESTE DE LIMITES](#teste-de-limites).
+- Também traz as falhas de copa (`falhas_copa`), as opções de TESTES DA VERSÃO em uso (`configuracao`), histograma, trocas de janela, estado da sombra, `capacidades` do aparelho (nada pede permissão), a versão e o último `mapa_testes`.
 
 ### Armadilhas do registro
 - **O heap não mostra coleta no celular:** sem isolamento cross-origin, que o GitHub Pages não dá, o Chrome devolve faixas em cache por minutos. Quando `dispositivo.heap` diz `quantizado`, o número da série é só ordem de grandeza.
@@ -35,7 +34,7 @@ Arquivos: `teste_gpu.ts`, `teste_gpu_jogo.ts`, `flora_sombra_medicao.ts`
 
 Medem quanto cada parte do desenho custa no aparelho, que não tem cronômetro de GPU. Rodam dentro do [TESTE DE LIMITES](#teste-de-limites), com a lista do JSON. A completa é `etapasDoJogo`; só entram as que o perfil e a cena usam (as das poças, só com poças na tela). `zoom-perto` e `camera-proxima` só comparam a vista.
 
-- **Uma etapa fora do JSON** se mede na página com `?debug=1`: `__GALAPAGO__.testeGpu.iniciar({}, ['id'])` e, no fim, `testeGpu.paraRegistro()`. No aparelho, ela entra no JSON.
+- **Uma etapa fora do JSON** se mede no console da página: `__GALAPAGO__.testeGpu.iniciar({}, ['id'])` e, no fim, `testeGpu.paraRegistro()`. No aparelho, ela entra no JSON.
 - **Jogo parado:** espera não haver preparo de janela nem rota do lobo (com teto; `estavel` diz como começou). Dali em diante o quadro é do teste: sem corpo, streaming, relógio, clima nem câmera.
 - **Medida:** do início do `pipeline.render` até a leitura de 1 pixel voltar, com a GPU vazia antes, por desenho (`RAJADA_PADRAO` seguidos). Vale a diferença: o absoluto traz a espera fixa. Sombra e espelho de plantas se refazem a cada desenho: a parte deles é de um redesenho.
 - **Blocos ABBA** (`INTERCALADO_PADRAO`): referência, etapa, etapa, referência… A etapa só se compara com as referências vizinhas, então a deriva do clock e o aquecimento caem igual dos dois lados.
@@ -91,12 +90,6 @@ O jogo inteiro, no tempo real, roda quadro atrás de quadro por `MessageChannel`
 - **O que pesa** (`oQuePesa`): as [etapas da GPU](#etapas-da-gpu) nos piores que a rodada achou (`trocarPiores`), até `teto_s` cada; as que sobram vão em `nao_medidas`. A sombra, refeita em todo desenho do teste, vale pela fração em que o jogo a refez nas visitas (`sombra_refeita`).
 - **Cores,** só com a economia de energia ligada: verde na [meta](../../AGENTS.md) de 75 dos piores lugares, vermelho abaixo de 66, amarelo no meio. A meta de 90, do jogo comum, nenhum teste mede.
 - `aparelho` traz as cargas fixas no melhor momento, para comparar celulares. O navegador ainda mostra na tela o que couber, e a espera pela GPU ocupa a CPU: os dois custos estão dentro.
-
-### Teto da tela
-Arquivos: `teto_tela_view.ts`, `teto_tela_worker.ts`, `sim/teto_tela.ts`
-
-**TETO DA TELA (~30 s)** conta os quadros que o navegador entrega na página e num Worker com `OffscreenCanvas`, sem tocar e com o dedo, com o jogo parado e só um quadradinho se mexendo (`FASES_DO_TETO`). Só vale o tempo com o dedo como a fase pede.
-- A taxa da tela é a comum mais perto do maior ritmo visto. O navegador não diz se a economia de bateria está ligada: se nada passa de 60, o texto a dá como suspeita e pede para desligá-la. Que o quadro do Worker aparece na tela não se mede.
 
 ### Trocar uma estação
 `estacoes_pesadas.test.ts` reprova a estação que deixou de ser pesada ou perdeu o motivo dela. Quem acha a substituta é [`piores_lugares.mjs`](../../web/bench/piores_lugares.mjs), em `web/`:

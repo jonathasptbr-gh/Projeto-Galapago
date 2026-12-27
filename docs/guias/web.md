@@ -83,7 +83,7 @@ Senão correm lado a lado o `gate` (tudo menos a suíte, e o bench), `testes` (o
 | `teste_gpu.spec.mjs`, `mapa_testes_etapas.spec.mjs`, `estresse.spec.mjs` | o TESTE DE LIMITES e as etapas da GPU rodam, cancelam e devolvem o jogo; cada etapa tira algo | sim |
 | `vao_three.spec.mjs`, `sombra_teto.spec.mjs`, `agua_menor.spec.mjs`, `agua_reflexo.spec.mjs`, `respingos_chuva.spec.mjs` | a água em 1/3 e 1/4 só muda a água; com o [remendo](render.md#trabalho-que-o-quadro-não-faz) do three, a mesma imagem e nenhum VAO a mais; a sombra guardada é igual ao redesenho; o espelho de plantas pinta o lago e não treme ao andar, e o animal aparece inteiro na poça; a gota da chuva sai onde a regra manda | sim |
 | `pwa.spec.mjs` | instalar, atualizar e abrir sem rede | sim |
-| `rapido.spec.mjs`, `paisagem.spec.mjs`, `dois_dedos.spec.mjs`, `mapa_testes.spec.mjs`, `abertura.spec.mjs`, `vida_e_volta.spec.mjs`, `montanha.spec.mjs`, `relevo.spec.mjs`, `cachoeira.spec.mjs`, `teto_tela.spec.mjs` | o TETO DA TELA para o jogo e o devolve; versão, andar e troca de janela; tela deitada e giro, gestos, TESTE GERAL, abertura, save, e a janela da MONTANHA e a do RELEVO NOVO vindas do Worker | não |
+| `rapido.spec.mjs`, `paisagem.spec.mjs`, `dois_dedos.spec.mjs`, `mapa_testes.spec.mjs`, `abertura.spec.mjs`, `vida_e_volta.spec.mjs`, `montanha.spec.mjs`, `relevo.spec.mjs`, `cachoeira.spec.mjs` | versão, andar e troca de janela; tela deitada e giro, gestos, TESTE GERAL, abertura, save, e a janela da MONTANHA e a do RELEVO NOVO vindas do Worker | não |
 | `carregamento_sem_engasgo.spec.mjs` | nada compila depois do aquecimento | não |
 
 - **Repartição:** `tools/e2e_partes.mjs` divide entre os jobs os testes e2e e os arquivos da suíte, pelos dois `tempos.json` (`--medir <run>` os atualiza). Teste novo entra sozinho. Um teste não se divide entre jobs: o longo se parte em testes que abrem o jogo do zero.
@@ -157,7 +157,7 @@ O ⚙, sozinho no topo, abre o painel dentro das áreas seguras e da altura vis�
 | TEMPO E CLIMA | acelerador e clima | [clima](clima.md) |
 | MUNDO E SAVE | trocar semente, apagar edições | [mundo](mundo.md#semente-e-abertura) |
 | TELEPORTE | levar a um lugar ou disparar um momento | [medição](medicao.md#teleporte) |
-| MEDIÇÃO E TESTES | painel debug, testes, registro | [medição](medicao.md) |
+| MEDIÇÃO E TESTES | os dois testes, registro, testes da versão | [medição](medicao.md) |
 
 - As categorias abrem **sempre recolhidas**, também ao reabrir na mesma partida, e nada lembra quais estavam abertas (regra do operador). Abrir uma não fecha as outras.
 - Fecha pelo ✕, pelo ⚙, por Esc ou tocando fora: um fundo (`#configFundo`) engole o toque inteiro, até o `click` que vem depois de soltar, para ele não mandar o lobo andar nem mexer a câmera.
@@ -166,12 +166,12 @@ O ⚙, sozinho no topo, abre o painel dentro das áreas seguras e da altura vis�
 - **60:** `RitmoDeQuadros` roda um quadro a cada N da tela, o maior N que não cai abaixo de 60: todos a 60 e 90 Hz, um a cada 2 a 120 e 144 (60 e 72 por segundo). Uma taxa fora da lista `TELAS_MS` roda todos.
 - **30:** o menor N que não passa de 30 (2 a 60 Hz, 3 a 90, 4 a 120; numa de 75 ou 100 Hz saem 25). Nos dois não há dívida depois de um atraso, nem trabalho nos pulados. As medições julgam pelo `ritmo30` ou `ritmo60` da tela medida.
 - **Orçamento por quadro** é escrito para 60. Em 30, `ORCAMENTO.vezes` o dá em dobro enquanto o quadro anterior couber: quem criar um novo o multiplica. Com pedaço que pode passar dele (montagem, descarte, manchas), `ORCAMENTO.volta` e `outra`, que só roda se couber.
-- **Sem limite:** o salto do TELEPORTE, o TESTE DE LIMITES, com as etapas da GPU, e o TETO DA TELA.
+- **Sem limite:** o salto do TELEPORTE e o TESTE DE LIMITES, com as etapas da GPU.
 
 ## Versão do jogo
 Arquivos: `versao.ts`
 
-Versão alfa **`0.S.P`**, calculada no build por [`build/versao.ts`](../../web/build/versao.ts). Aparece no título das opções, na abertura, no registro (`versao`) e no painel de debug.
+Versão alfa **`0.S.P`**, calculada no build por [`build/versao.ts`](../../web/build/versao.ts). Aparece no título das opções, na abertura e no registro (`versao`).
 
 - **S** é a série, em [`web/versao.json`](../../web/versao.json). Subir é decisão do operador: trocar `serie`, zerar `patchInicial` e publicar. P acima de `PATCH_MAXIMO` falha o build e a pede.
 - **P** = `patchInicial` + commits que tocam o que entra no build (`dados/` e `web/`, menos `FORA_DO_BUILD`) desde o último commit que mudou `web/versao.json`. Commit de docs, ferramenta ou teste não muda o número, nem merge.

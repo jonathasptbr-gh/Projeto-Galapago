@@ -45,7 +45,7 @@ test('ÁGUA: o espelho de plantas pinta o lago, e andando o alvo de um quadro at
   const erros = [];
   page.on('console', (m) => { if (m.type() === 'error') erros.push(m.text()); });
   await semDesenho(page);
-  await page.goto('/?ensaio=1&debug=1', { waitUntil: 'domcontentloaded' });
+  await page.goto('/?ensaio=1', { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => window.__GALAPAGO__?.mapaTestes?.(), null, { timeout: 300_000 });
   await page.evaluate((l) => window.__GALAPAGO__.mapaTestes().visitar(l), estacoes.find((e) => e.id === 'lago'));
   const r = await page.evaluate(espelhoNoLago);
@@ -104,7 +104,7 @@ const reflexoDoAnimal = () => {
 
 test('ÁGUA: o animal do jogador aparece inteiro na poça, parado e depois de andar', async ({ page }) => {
   await semDesenho(page);
-  await page.goto('/?ensaio=1&debug=1', { waitUntil: 'domcontentloaded' });
+  await page.goto('/?ensaio=1', { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => window.__GALAPAGO__?.mapaTestes?.(), null, { timeout: 300_000 });
   const campo = estacoes.find((e) => e.id === 'campo');
   await page.evaluate((l) => window.__GALAPAGO__.mapaTestes().visitar(l), { ...campo, yaw: 0, cena: { clima: 'tempestade', mes: 1, hora: 13, poca: true } });

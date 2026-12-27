@@ -141,7 +141,6 @@ describe('registro detalhado — fases do quadro', () => {
     res = r.resumoFases(c.t()) as { fases: Record<string, number[]> };
     expect(res.fases.corpo[2]).toBe(1);
     expect(res.fases.corpo[3]).toBe(30);
-    expect(r.maisCaras(c.t(), 2)[0]).toEqual(['corpo', 1]);
   });
 
   it('anel não passa da capacidade (10 s a 120 Hz)', () => {
@@ -430,7 +429,7 @@ describe('registro detalhado — sessão, GPU e série', () => {
     expect(s.linhas[0].slice(-4)).toEqual([-12, 7, 2, 6]);
   });
 
-  it('cada linha da série traz o trabalho, o render, o que passou fora do laço, a GPU e o potencial', () => {
+  it('cada linha da série traz o trabalho, o render, o que passou fora do laço e o potencial da CPU', () => {
     const c = relogio(), r = new RegistroDesempenho(c.agora);
     const a = { fps: 60, p95: 17, heapMb: 0, geometrias: 0, texturas: 0, programas: 0, chunks: 0, triangulos: 0, chamadas: 0, x: 0, z: 0, lugar: 0, zoom: 6 };
     const fechar = () => r.fecharQuadro({ envios: 0, bytes: 0, programas: 0, buffers: 0, texturas: 0 }, false);
@@ -440,25 +439,19 @@ describe('registro detalhado — sessão, GPU e série', () => {
       r.marca(F.entrada);
       c.passo(5);
       r.marca(F.render);
-      if (i === 9) {
-        // A espera da amostra não é trabalho.
-        c.passo(12);
-        r.amostraGpu(16);
-        r.saltar();
-      }
       fechar();
     }
     const linha = () => { const s = r.resumoSerie(), l = s.linhas.at(-1)!; return Object.fromEntries(s.campos.map((n, i) => [n, l[i]])); };
     r.amostrarSerie(10_000, a);
     // Fora: 20 no primeiro (sem trabalho antes) e 20 − 8 nos outros.
-    expect(linha()).toMatchObject({ cpu_ms: 8, render_ms: 5, fora_ms: 12.8, gpu_ms: 16, potencial_cpu_fps: 125, potencial_fps: 63 });
-    // A linha seguinte começa do zero; sem amostra da GPU só há o potencial da CPU.
+    expect(linha()).toMatchObject({ cpu_ms: 8, render_ms: 5, fora_ms: 12.8, potencial_cpu_fps: 125 });
+    // A linha seguinte começa do zero.
     r.iniciarQuadro(c.agora(), 20);
     c.passo(4);
     r.marca(F.render);
     fechar();
     r.amostrarSerie(20_000, a);
-    expect(linha()).toMatchObject({ cpu_ms: 4, gpu_ms: -1, potencial_cpu_fps: 250, potencial_fps: -1 });
+    expect(linha()).toMatchObject({ cpu_ms: 4, potencial_cpu_fps: 250 });
   });
 
   it('colunas: fases, etapas e extras sem sobreposição', () => {

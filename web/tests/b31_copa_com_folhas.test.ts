@@ -149,7 +149,7 @@ describe('B31 — falha da T3: erro visível e nenhuma copa de reserva (decisão
     sistema.descartar();
   });
 
-  it('flora_t3.bin falha (404): erro no console e no painel, copa vazia, nada baixado no lugar', async () => {
+  it('flora_t3.bin falha (404): erro no console e no registro, copa vazia, nada baixado no lugar', async () => {
     servirT3(false);
     const erro = vi.spyOn(console, 'error').mockImplementation(() => {});
     vi.spyOn(console, 'warn').mockImplementation(() => {});

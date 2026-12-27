@@ -29,7 +29,7 @@ await p.addInitScript(() => {
     v.pipeline.render = (s, c) => { window.__capQuadros++; window.__capScene = s; window.__capCam = c; return o(s, c); };
   } });
 });
-const url = `${base}?semente=42&debug=1&qualidade=alta&x=${X}&z=${Z}`;
+const url = `${base}?semente=42&qualidade=alta&x=${X}&z=${Z}`;
 await p.goto(url, { waitUntil: 'domcontentloaded', timeout: 60000 });
 await p.waitForFunction(() => window.__capQuadros >= 3, null, { timeout: 240000 });
 await p.waitForTimeout(15000);

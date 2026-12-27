@@ -30,7 +30,7 @@ test('RELEVO NOVO: o teleporte acha a ravina e a janela vem do Worker, sem erro'
   });
   await semDesenho(page);
   await page.setViewportSize({ width: 240, height: 420 });
-  await page.goto('/?semente=42&debug=1', { waitUntil: 'domcontentloaded' });
+  await page.goto('/?semente=42', { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => window.__GALAPAGO__ || document.querySelector('#loading.err'), null, { timeout: 180_000 });
   await expect(page.locator('#loading')).not.toHaveClass(/err/);
 

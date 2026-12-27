@@ -81,7 +81,7 @@ test.beforeEach(async ({ page }) => {
 /** Abre o jogo com a autonomia parada e sem desenhar; o laço, a cena e o streaming seguem rodando. */
 async function abrir(page) {
   await semDesenho(page);
-  await page.goto('/?semente=42&debug=1', { waitUntil: 'domcontentloaded' });
+  await page.goto('/?semente=42', { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => window.__GALAPAGO__ || document.querySelector('#loading.err'));
   await expect(page.locator('#loading')).toHaveClass(/off/);
   await page.evaluate(() => {
@@ -115,7 +115,7 @@ test('boot da seed 42 com assets e desenho reais', async ({ page }) => {
   // Árvores F1 (oficiais desde 2026-12-04): somadas ao asset congelado.
   const floraF1 = page.waitForResponse((response) => new URL(response.url()).pathname.endsWith('/data/flora_f1.json'));
   const lobo = page.waitForResponse((response) => new URL(response.url()).pathname.endsWith('/models/Lobo.glb'));
-  await page.goto('/?semente=42&debug=1', { waitUntil: 'domcontentloaded' });
+  await page.goto('/?semente=42', { waitUntil: 'domcontentloaded' });
   expect((await flora).status()).toBe(200);
   expect((await floraF1).status()).toBe(200);
   expect((await lobo).status()).toBe(200);
@@ -156,7 +156,6 @@ test('boot da seed 42 com assets e desenho reais', async ({ page }) => {
   expect(boot.grassInScene).toBe(true);
   expect(boot.detailedFlora).toBe(true);
   await assertRendered();
-  await expect(page.locator('#debug')).toContainText(/calls [1-9]\d*/);
   await expect(page.locator('#relogio')).not.toContainText('--:--');
   await expect(page.locator('#fps')).toContainText(/\d+ fps/);
   await expect(page.locator('#fpsPotencial')).toContainText(/potencial \d+ fps/);
@@ -184,12 +183,8 @@ test('opções abrem pela HUD real', async ({ page }) => {
   await expect(page.getByRole('slider', { name: 'Acelerador do tempo' })).toBeVisible();
   await expect(page.locator('#sementeInfo')).toHaveText('SEMENTE 42');
   await expect(page.getByRole('button', { name: 'TROCAR SEMENTE', exact: true })).toBeVisible();
-  // O painel de debug abre e fecha pelas opções, sem mexer no link.
-  await page.getByRole('button', { name: 'PAINEL DEBUG: ON', exact: true }).click();
-  await expect(page.locator('#debug')).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'ESPERAR GPU: OFF', exact: true })).toBeDisabled();
-  await page.getByRole('button', { name: 'PAINEL DEBUG: OFF', exact: true }).click();
-  await expect(page.locator('#debug')).toContainText(/calls [1-9]\d*/);
+  // MEDIÇÃO E TESTES tem só os dois testes e o registro (o último resultado aparece depois de um teste).
+  await expect(page.locator('#debugBox button:visible')).toHaveText([/^TESTE GERAL/, /^TESTE DE LIMITES/, 'BAIXAR REGISTRO']);
   // MODO: NATURAL ↔ ARTÍSTICO (o passe da pintura compila e desenha); a escolha fica gravada.
   // O Pixel 1/3 saiu do menu, mas segue no código: trocado direto e desenhado.
   // Uma avaliação só (o quadro do SwiftShader é lento): erro de shader vira console.error.
@@ -272,7 +267,7 @@ test('cenário preparado cruza a borda pelo loop e consome o prefetch real', asy
     message: 'O Worker real precisa responder e a montagem fatiada da próxima janela precisa concluir',
     timeout: 180_000,
   }).toBe(true);
-  await expect(page.locator('#debug')).toContainText('pref pronto', { timeout: 180_000 });
+  await expect.poll(() => page.evaluate(() => window.__GALAPAGO__.streaming().pref?.fase), { timeout: 180_000 }).toBe('pronto');
   expect(workers.some((url) => /prefetch_worker[^/]*\.js$/.test(new URL(url).pathname))).toBe(true);
   const prepared = prontas().filter((data) => passo(origin, data.origem) === 16).at(-1);
   expect(Number.isFinite(prepared.workerMs)).toBe(true);
@@ -323,7 +318,7 @@ test('cenário preparado cruza a borda pelo loop e consome o prefetch real', asy
   // Com o corpo no corredor, os chunks que a pegada vai cruzar mudam e a W1
   // pode voltar a `cena` até montá-los. No run 644 (12,8 s/quadro) os 45 s
   // padrão eram ~3 quadros: a mesma margem da troca, abaixo.
-  await expect(page.locator('#debug')).toContainText('pref pronto', { timeout: 180_000 });
+  await expect.poll(() => page.evaluate(() => window.__GALAPAGO__.streaming().pref?.fase), { timeout: 180_000 }).toBe('pronto');
   expect(await page.evaluate(() => window.__GALAPAGO__.janela.origem)).toEqual(scenario.origin);
   const command = await page.evaluate(({ start, end }) => {
     const g = window.__GALAPAGO__;
@@ -550,7 +545,7 @@ test.afterEach(async ({ page }, testInfo) => {
   await Promise.all(consoleTasks);
   const state = await page.evaluate(() => ({
     loading: document.getElementById('loading')?.textContent,
-    debug: document.getElementById('debug')?.textContent,
+    preparo: window.__GALAPAGO__?.streaming(),
     contextLosses: window.__e2eContextLosses,
     origin: window.__GALAPAGO__?.origem,
   })).catch((error) => ({ unavailable: error.message }));

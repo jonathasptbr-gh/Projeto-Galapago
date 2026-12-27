@@ -198,7 +198,7 @@ function conferir(v) {
 
 test('RESPINGOS DA CHUVA: cada gota onde a regra manda, só na água, e nada sem chuva', async ({ page }) => {
   await semDesenho(page);
-  await page.goto('/?ensaio=1&debug=1', { waitUntil: 'domcontentloaded' });
+  await page.goto('/?ensaio=1', { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => window.__GALAPAGO__?.mapaTestes?.(), null, { timeout: 300_000 });
   const quadro = async (clima) => {
     // A cópia da água leva alguns quadros: 60 sobram.

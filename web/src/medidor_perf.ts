@@ -42,7 +42,7 @@ export interface ResumoPerf {
   fps1Pior: number;
   msMedio: number;
   msMax: number;
-  /** Percentis do intervalo de quadro (ms), a mesma conta do painel `debug=1`. */
+  /** Percentis do intervalo de quadro (ms), a mesma conta do registro. */
   msP95: number;
   msP99: number;
 }

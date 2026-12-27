@@ -143,7 +143,6 @@ import { escolherSemente, sementePrevista, urlSemMundo } from './abertura';
 import { VERSAO, iniciarVersao } from './versao';
 import { baixarTexto } from './copiar_baixar';
 import { ligarTeclado } from './teclado';
-import { TesteDoTeto } from './teto_tela_view';
 import { botaoDeGesto, ligarMouse } from './mouse';
 import type { ControleTeclado } from './sim/teclado';
 import {
@@ -169,7 +168,6 @@ import {
   seloMoveArvore,
 } from './mundo_chunks';
 import {
-  linhaPainelStreaming,
   PX_CELULA,
   relatorioStreaming,
   type CoordenadorStreaming,
@@ -334,7 +332,7 @@ if (ENSAIO) {
 const donoDoSave = criarDonoDoSave(crypto.randomUUID?.() ?? `${Date.now()}-${Math.random()}`);
 recarregarAoVoltar(donoDoSave, () => location.reload());
 // B31: copa T3 que não compila no aparelho é desligada e o erro vai ao console
-// e ao painel `?debug=1` (sem copa de reserva, decisão do operador).
+// e ao registro (`falhas_copa`; sem copa de reserva, decisão do operador).
 instalarQuedaSeguraT3(pipeline.renderer);
 const scene = new THREE.Scene();
 // L1.2: a cena nunca se move (o GL1 só mexe na câmera).
@@ -406,8 +404,6 @@ const hud = new Hud({
   onApagarRelevo: () => apagarEdicoesRelevo(),
   onTrocarSemente: () => trocarSemente(),
   onModo: () => cicloModo(),
-  onPainelDebug: () => togglePainelDebug(),
-  onDebugGpu: () => toggleDebugGpu(),
 });
 /** R15: o bioma onde ela está dá o tom da barra. */
 const tomDaBarra = criarTomDaBarra({
@@ -717,7 +713,7 @@ let gestoPontosMundo: Vec2[] = [];
 let gestoIndice = 0;
 let gestoCorpoInicio: Vec2 = v2(0, 0);
 /**
- * FPS REAL (2026-12-02) do HUD, do painel e do relatório: vem da
+ * FPS REAL (2026-12-02) do HUD e do relatório: vem da
  * `metrica` (intervalo bruto do quadro, ANTES do grampo de 0,1 s do `dt`).
  * Antes era medido com o `dt` grampeado, e um engasgo de 1 s contava 0,1 s.
  */
@@ -729,21 +725,7 @@ let lastFps = 60;
 const metrica = new MetricaQuadros();
 metrica.ignorarProximo();
 
-/**
- * PAINEL DE DIAGNÓSTICO (`?debug=1`) — números na tela, sem console no celular.
- *
- * Existe para separar três causas de FPS caindo que se parecem (2026-11-30):
- * - `geo`/`tex`/`prog` SUBINDO a cada shift → vazamento de recurso;
- * - `tri` SUBINDO conforme o bioma → densidade da janela (floresta/serra);
- * - tudo estável e o fps caindo → térmica do aparelho.
- *
- * `shift` é o ms do último `atualizarJanela`, `n` quantos shifts já houve e
- * `pref` a fase da pré-construção (`—` quando não há). `traco perdidos` conta os
- * pontos que o teto do traço rejeitou — é o número para calibrar o limite no
- * aparelho. Os números do streaming (`shift`, `n`, `pref`, e no relatório
- * `adiamentos`/`pendente`) vêm do `coordenador`.
- */
-let painelDebug: HTMLPreElement | null = null;
+/** Quantos pontos o teto do traço rejeitou: o número para calibrar o limite no aparelho. */
 let pontosPerdidos = 0;
 /** O que a última troca de janela herdou da anterior (B1), para o relatório. */
 let ultimaHeranca: Herdado | null = null;
@@ -778,8 +760,7 @@ function recomecarMetricas(): void {
  * REGISTRO DETALHADO (2026-12-15): fases do quadro,
  * envios à GPU, histograma, quadros lentos com causa, janelas de troca e
  * série de 10 s (`registro_desempenho.ts`). Sempre ligado e sem alocar por
- * quadro; só entra no JSON do BAIXAR REGISTRO e numa linha do
- * painel.
+ * quadro; só entra no JSON do BAIXAR REGISTRO.
  */
 const desempenho = new RegistroDesempenho(() => performance.now());
 desempenho.ignorarProximo();
@@ -795,7 +776,7 @@ const ritmoDeQuadros = new RitmoDeQuadros();
 /** O ritmo com que as medições julgam o quadro. */
 const ritmoEmUso = (): Ritmo => (limiteQuadros.ritmo.fps === 30 ? ritmoDeQuadros.ritmo30 : ritmoDeQuadros.ritmo60);
 function usarRitmo(): void {
-  medidorStreaming.ritmo = desempenho.ritmoDoLimite = ritmoEmUso();
+  medidorStreaming.ritmo = ritmoEmUso();
 }
 usarRitmo();
 const agoraMs = (): number => performance.now(), voltaDescarte = (): void => { cenaJanela?.processarDescarte(2); }, voltaRefeitos = (): void => { cenaJanela?.processarRefeitos(4); };
@@ -1011,57 +992,6 @@ function registrarShift(dados: Record<string, unknown>): void {
   if (shiftLog.length > MAX_LOG) shiftLog.shift();
 }
 
-const PARAMS_DEBUG = new URLSearchParams(location.search);
-/** `?debug=1` abre o painel sempre; sem ele vale o botão das opções. */
-function painelDebugPedido(): boolean {
-  // AC21: no ensaio a preferência do jogador não liga o painel (só a URL, para as provas).
-  return PARAMS_DEBUG.get('debug') === '1' || (!ENSAIO && lerPreferencia('galapago-debug') === '1');
-}
-
-function togglePainelDebug(): void {
-  if (painelDebug) {
-    painelDebug.remove();
-    painelDebug = null;
-    gravarPreferencia('galapago-debug', '0');
-  } else {
-    gravarPreferencia('galapago-debug', '1');
-    criarPainelDebug(true);
-    atualizarPainelDebug();
-  }
-  hud.setPainelDebug(painelDebug !== null);
-  hud.setDebugGpu(sincronizarGpu, painelDebug !== null);
-}
-
-function toggleDebugGpu(): void {
-  sincronizarGpu = !sincronizarGpu;
-  gravarPreferencia('galapago-debug-gpu', sincronizarGpu ? '1' : '0');
-  hud.setDebugGpu(sincronizarGpu, painelDebug !== null);
-}
-
-function criarPainelDebug(forcar = false): void {
-  if (!forcar && !painelDebugPedido()) return;
-  if (painelDebug) return;
-  const el = document.createElement('pre');
-  el.id = 'debug';
-  el.style.cssText = [
-    'position:fixed',
-    'left:8px',
-    'bottom:8px',
-    'margin:0',
-    'padding:6px 8px',
-    'z-index:60',
-    'font:11px/1.35 ui-monospace,monospace',
-    'color:#fff',
-    'background:rgba(0,0,0,.55)',
-    'border-radius:6px',
-    'white-space:pre',
-    'pointer-events:none',
-    'text-shadow:0 1px 2px #000',
-  ].join(';');
-  document.body.appendChild(el);
-  painelDebug = el;
-}
-
 /** AC21: a configuração de teste em uso, para o resultado dos testes (duas medidas só se comparam com a mesma). */
 function configuracaoDeTeste(): Record<string, unknown> {
   return {
@@ -1069,8 +999,6 @@ function configuracaoDeTeste(): Record<string, unknown> {
     modo,
     limite_quadros: limiteQuadros.ritmo.fps,
     agua: opcaoDaAgua.tamanho,
-    painel_debug: !!painelDebug,
-    esperar_gpu: sincronizarGpu,
     calib: !!painelCalib,
     sub_bosque: CHAO_MATA.fator,
     hud: { caminho_so_destino: ESTILO_CAMINHO.soDestino, fps_na_tela: hud.fpsNaTela.ligada },
@@ -1080,25 +1008,8 @@ function configuracaoDeTeste(): Record<string, unknown> {
   };
 }
 
-/** Linha do painel debug: o que o passe de sombra fez desde a abertura. */
-function linhaSombra(): string {
-  const c = estadoCacheSombra;
-  const total = c.redesenhos + c.remendos + c.inteiros;
-  const pct = (n: number): string => (total > 0 ? `${Math.round((100 * n) / total)}%` : '—');
-  return `sombra guardada ${OTIM.cacheSombra ? 'on' : 'off'}  remendo ${pct(c.remendos)}  redesenho ${pct(c.redesenhos + c.inteiros)}  último ${c.ultimo}${c.ultimoMotivo ? `:${c.ultimoMotivo}` : ''}`;
-}
-
-/** Botões das opções refletem o estado inicial (link ou escolha guardada). */
-function sincronizarBotoesDebug(): void {
-  hud.setPainelDebug(painelDebug !== null);
-  hud.setDebugGpu(sincronizarGpu, painelDebug !== null);
-}
-
 /** Trabalho por quadro e fps potencial (sem o teto da tela): ver `medidor_trabalho`. */
 const medidorTrabalho = new MedidorTrabalho();
-/** Espera da GPU na medição: `&gpu=1` ou o botão ESPERAR GPU; só age com o painel aberto. */
-// AC21: no ensaio o ESPERAR GPU guardado pelo jogador não vale (mudaria o tempo do quadro).
-let sincronizarGpu = PARAMS_DEBUG.get('gpu') === '1' || (!ENSAIO && lerPreferencia('galapago-debug-gpu') === '1');
 const PIXEL_SYNC = new Uint8Array(4);
 /** Espera a GPU acabar o que tem (lê 1 pixel); devolve quanto esperou (ms). */
 function esperarGpu(): number {
@@ -1106,9 +1017,6 @@ function esperarGpu(): number {
   gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, PIXEL_SYNC);
   return performance.now() - t;
 }
-/** A amostra da GPU no jogo: quando foi a última. */
-let ultimaAmostraGpu = 0;
-const AMOSTRA_GPU_MS = 5000;
 /** As etapas da GPU do TESTE DE LIMITES: o jogo parado, uma etapa do desenho desligada por vez (`teste_gpu_jogo`). */
 const testeGpu = new TesteGpuJogo({
   pipeline,
@@ -1138,29 +1046,7 @@ const testeGpu = new TesteGpuJogo({
   semente: () => mapaJanela?.semente ?? gerente?.semente ?? 42,
   edicoes: () => edicoesRelevo,
 });
-/** TETO DA TELA: enquanto a medida está aberta, o jogo não pede quadro nenhum; `lacoParado`: o laço já parou por ela. */
-let tetoDaTela: TesteDoTeto | null = null;
-let lacoParado = false;
-function ligarTetoDaTela(): void {
-  const b = document.getElementById('tetoDaTela');
-  if (!b) return;
-  b.hidden = ENSAIO;
-  b.addEventListener('click', () => {
-    if (tetoDaTela || !corpo) return;
-    tetoDaTela = new TesteDoTeto({
-      criarWorker: () => new Worker(new URL('./teto_tela_worker.ts', import.meta.url), { type: 'module' }),
-      dados: () => ({ versao: VERSAO, build: BUILD, dispositivo: dispositivo() }),
-      aoSair: () => {
-        tetoDaTela = null;
-        recomecarMetricas();
-        last = performance.now();
-        if (lacoParado) requestAnimationFrame(loop);
-        lacoParado = false;
-      },
-    });
-  });
-}
-ligarTetoDaTela();
+
 /** AC21: o TESTE GERAL ou o DE LIMITES (só no mundo de ensaio, `?ensaio=1`). */
 let mapaTestes: MapaTestes | null = null;
 /** DS34: roda o jogo sem esperar a tela, só no TESTE DE LIMITES. */
@@ -1335,40 +1221,7 @@ function ligarMapaTestes(): void {
   }
 }
 ligarMapaTestes();
-function linhaTrabalho(): string {
-  const media = medidorTrabalho.mediaMs;
-  const potencial = medidorTrabalho.fpsPotencial;
-  if (media === null || potencial === null) return 'trabalho —';
-  const fonte = sincronizarGpu && painelDebug ? 'cpu+gpu' : 'cpu';
-  return `trabalho ${media.toFixed(1)} ms (max ${(medidorTrabalho.maximoMs ?? 0).toFixed(1)})  potencial ${Math.round(potencial)} fps [${fonte}]`;
-}
 
-/** As 4 fases mais caras do quadro nos últimos 10 s (média, ms). */
-function linhaFases(): string {
-  const caras = desempenho.maisCaras(performance.now(), 4);
-  return `fases ${caras.map(([nome, ms]) => `${nome} ${ms.toFixed(1)}`).join('  ')}`;
-}
-
-function atualizarPainelDebug(): void {
-  if (!painelDebug) return;
-  const info = pipeline.renderer.info;
-  const { calls, triangles } = pipeline.getStats();
-  const tri =
-    triangles >= 1e6 ? `${(triangles / 1e6).toFixed(2)}M` : `${Math.round(triangles / 1000)}k`;
-  const quadro = metrica.resumo();
-  painelDebug.textContent = [
-    `versao ${VERSAO}  build ${BUILD}`,
-    `fps ${lastFps.toFixed(1)}  tri ${tri}  calls ${calls}`,
-    `quadro p95 ${quadro.p95.toFixed(1)}  p99 ${quadro.p99.toFixed(1)}  max ${quadro.maximo.toFixed(1)} ms`,
-    linhaTrabalho(),
-    linhaFases(),
-    `geo ${info.memory.geometries}  tex ${info.memory.textures}  prog ${info.programs?.length ?? 0}`,
-    linhaPainelStreaming(coordenador),
-    `janela ${origemMundo.x},${origemMundo.y}  chunks ${cenaJanela?.chunksGuardados ?? 0}  traco perdidos ${pontosPerdidos}`,
-    linhaSombra(),
-    ...falhasDaCopa(),
-  ].join('\n');
-}
 const cameraAuto = new CameraAuto(lerPreferencia('galapago-camera-auto') !== '0');
 let tempo: Tempo | null = null;
 let clima: Clima | null = null;
@@ -2379,6 +2232,7 @@ function snapshot(): string {
       gerado_em: now,
       fps: Number(lastFps.toFixed(1)),
       erros_soltos: window.galapagoCarga?.erros ?? [],
+      falhas_copa: falhasDaCopa(),
       debug: {
         fps: Number(lastFps.toFixed(1)),
         // Intervalo de quadro REAL nos últimos 10 s (ms, posto mais próximo).
@@ -4368,11 +4222,6 @@ function etapaAgua(e: number): void {
 }
 
 function loop(now: number): void {
-  // Quem fecha a medida pede o quadro de volta.
-  if (tetoDaTela) {
-    lacoParado = true;
-    return;
-  }
   requestAnimationFrame(loop);
   if (vazao?.segura(now)) return;
   // No salto (tela coberta, só a montagem trabalha) e nas etapas da GPU, sem limite.
@@ -4801,29 +4650,12 @@ function quadroDoLoop(now: number): void {
   quadroDoSom(dtReal, eventosCorpo, pausa);
   perf?.antes(scene);
   desempenho.marca(F.estilo);
-  // Amostra da GPU no jogo: ela se esvazia antes, e do começo do desenho até ler 1 pixel é a latência
-  // dela, sempre maior que o custo. Esperar dá um tranco: só com o painel aberto, a cada poucos segundos.
-  const amostrar = painelDebug !== null && (sincronizarGpu || (!ENSAIO && inicioTrabalho - ultimaAmostraGpu >= AMOSTRA_GPU_MS));
-  let espera = 0;
-  if (amostrar) {
-    espera = esperarGpu();
-    desempenho.saltar();
-    ultimaAmostraGpu = inicioTrabalho;
-  }
-  const tDesenho = performance.now();
   pipeline.render(scene, rig.camera);
   desempenho.marca(F.render);
-  if (amostrar) {
-    espera += esperarGpu();
-    desempenho.amostraGpu(performance.now() - tDesenho);
-    desempenho.saltar();
-  }
   perf?.depois();
-  // `&gpu=1` (ou ESPERAR GPU): aqui a espera conta; no registro ela vai em `gpu_ms`.
-  if (sincronizarGpu) espera = 0;
-  ORCAMENTO.fechar(performance.now() - inicioTrabalho - espera);
+  ORCAMENTO.fechar(performance.now() - inicioTrabalho);
   medidorTrabalho.registrar(ORCAMENTO.anteriorMs);
-  perf?.quadro(intervalo, performance.now() - inicioTrabalho - espera);
+  perf?.quadro(intervalo, performance.now() - inicioTrabalho);
 
   const fpsReal = metrica.fps;
   const duracaoJanelaMs = metrica.duracaoJanelaMs;
@@ -4833,7 +4665,6 @@ function quadroDoLoop(now: number): void {
     hud.setFps(lastFps);
     medidorTrabalho.fechar();
     hud.setFpsPotencial(medidorTrabalho.fpsPotencial);
-    atualizarPainelDebug();
     particulas?.ajustarAuto(fpsReal, duracaoJanelaMs / 1000, limiteQuadros.ritmo.fps);
     atualizarHudTempo();
   }
@@ -5188,6 +5019,8 @@ function iniciarSistemas(copas?: CopaParticula[]): void {
     irAoMapaTestes: (versao: Versao) => irAoEnsaio(gravarSaveAgora, versao),
     mapaTestesResultado: resultadoGuardado,
     ensaio: ENSAIO,
+    // O preparo da próxima janela, para o e2e esperar por ele.
+    streaming: () => relatorioStreaming(coordenador),
     // O JSON do BAIXAR REGISTRO (captura e smoke).
     registro: () => snapshot(),
     // L1.2: objetos com a matriz de mundo diferente de pai × local (0 = em dia).
@@ -5509,8 +5342,6 @@ async function boot(): Promise<void> {
   resize();
   ligarEntradas();
   ligarTelaGira(document.getElementById('telaGira') as HTMLButtonElement | null, document.getElementById('telaGiraDica'));
-  criarPainelDebug();
-  sincronizarBotoesDebug();
   ligarBotoesTestes(() => invalidarSombra('botao'));
   // AC10: VIRADA DA ESTAÇÃO pula ao meio da próxima virada (grama, chão e copas a 50 %).
   const virada = document.getElementById('testeVirada');

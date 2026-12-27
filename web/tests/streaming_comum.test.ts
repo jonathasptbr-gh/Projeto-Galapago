@@ -10,7 +10,6 @@ import {
   PREFETCH_ORCAMENTO_MS,
   PREFETCH_VIGIA_MS,
   PX_CELULA,
-  linhaPainelStreaming,
   naBordaDaMundo,
   relatorioStreaming,
 } from '../src/streaming_comum';
@@ -41,7 +40,7 @@ describe('streaming — números e borda', () => {
     expect(naBordaDaMundo(40, ALTURA_JANELA - b)).toBe(true);
   });
 
-  it('relatório e painel sem coordenador são os valores iniciais', () => {
+  it('relatório sem coordenador são os valores iniciais', () => {
     const r = relatorioStreaming(null);
     expect(Object.keys(r)).toEqual([
       'ultimo_shift_ms',
@@ -57,7 +56,6 @@ describe('streaming — números e borda', () => {
       pendente: null,
       pref: null,
     });
-    expect(linhaPainelStreaming(null)).toBe('shift 0.0ms  n 0  pref —');
   });
 
   it('direcaoPeloMovimento: eixo além do disparo ou parado não conta', () => {

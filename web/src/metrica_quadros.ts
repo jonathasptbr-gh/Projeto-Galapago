@@ -3,8 +3,8 @@
  *
  * O laço do `main` grampeia o `dt` da simulação em 0,1 s (um engasgo não pode
  * virar um salto de física). Até aqui o FPS era medido com esse `dt`
- * grampeado: um engasgo de 1 s contava só 0,1 s e o número saía alto — o HUD,
- * o painel e o relatório escondiam justamente o que deviam mostrar. Esta
+ * grampeado: um engasgo de 1 s contava só 0,1 s e o número saía alto — o HUD
+ * e o relatório escondiam justamente o que deviam mostrar. Esta
  * métrica recebe o intervalo BRUTO de cada quadro, em ms, antes do grampo.
  *
  * Pura: sem DOM, sem `three`, sem relógio próprio — quem chama passa o
@@ -33,7 +33,7 @@ export const JANELA_ROLANTE_MS = 10_000;
 /** Teto de amostras da janela rolante (10 s a 120 Hz). */
 export const MAX_AMOSTRAS = 1200;
 
-/** O que o painel e o relatório leem de uma vez (uma ordenação só). */
+/** O que o relatório lê de uma vez (uma ordenação só). */
 export interface ResumoMetrica {
   /** FPS real da última janela curta fechada; `null` antes da primeira. */
   fps: number | null;

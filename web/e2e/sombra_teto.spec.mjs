@@ -43,7 +43,7 @@ test.beforeEach(async ({ page }, { title }) => {
   });
   await page.setViewportSize({ width: 240, height: 420 });
   await page.clock.install();
-  await page.goto(`/?semente=${/semente (\d+)/.exec(title)?.[1] ?? 42}&debug=1&qualidade=media`, { waitUntil: 'domcontentloaded' });
+  await page.goto(`/?semente=${/semente (\d+)/.exec(title)?.[1] ?? 42}&qualidade=media`, { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => window.__GALAPAGO__ || document.querySelector('#loading.err'), null, { timeout: 180_000 });
   await expect(page.locator('#loading')).toHaveClass(/off/);
   await page.evaluate(() => {

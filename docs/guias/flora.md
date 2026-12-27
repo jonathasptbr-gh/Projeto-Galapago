@@ -40,7 +40,7 @@ Arquivos: `flora_detalhada.ts`, `casca_betula.ts`, `flora_t3_bin.ts`, `world.ts`
 | `flora.json` | a mata simples de [`world_gen.ts`](../../web/src/world_gen.ts), sem apagar a vegetação da simulação |
 | `flora_f1.json` | cada espécie dele vira a sua espécie-base (`BASE_DA_F1`); sem arbustos, plantas de chão nem cogumelo-ostra, que entram no mesmo passo |
 | `flora_estilo.json` | samambaia, rocha e tronco caído de reserva; sem arbustos nem plantas de chão |
-| copa da qualidade ou o shader dela | árvore **sem copa** até recarregar; o erro sai no console e em `?debug=1` (`falhasDaCopa`) |
+| copa da qualidade ou o shader dela | árvore **sem copa** até recarregar; o erro sai no console e no registro (`falhas_copa`) |
 
 Não há copa de reserva por decisão do operador: a T3 tem de funcionar. Shader que não compila no aparelho cai em `instalarQuedaSeguraT3`.
 

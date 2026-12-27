@@ -301,7 +301,7 @@ export interface CoordenadorStreaming extends EstadoStreaming {
   janelasEmPreparo(): JanelaEmPreparo[];
 }
 
-/** O que o relatório, o painel e o registro de quadro lento leem. */
+/** O que o relatório e o registro de quadro lento leem. */
 export interface EstadoStreaming {
   readonly ultimoShiftMs: number;
   readonly deslocamentos: number;
@@ -326,12 +326,4 @@ export function relatorioStreaming(e: EstadoStreaming | null): {
     pendente: e?.pendente ?? null,
     pref: prefetch ? { fase: prefetch.fase, worker_ms: Math.round(prefetch.workerMs) } : null,
   };
-}
-
-/** A linha do streaming no painel `?debug=1`. */
-export function linhaPainelStreaming(e: EstadoStreaming | null): string {
-  const prefetch = e?.prefetch ?? null;
-  const fase = prefetch ? prefetch.fase : '—';
-  const worker = prefetch && prefetch.workerMs > 0 ? ` ${Math.round(prefetch.workerMs)}ms` : '';
-  return `shift ${(e?.ultimoShiftMs ?? 0).toFixed(1)}ms  n ${e?.deslocamentos ?? 0}  pref ${fase}${worker}`;
 }

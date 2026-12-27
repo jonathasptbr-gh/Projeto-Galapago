@@ -88,7 +88,7 @@ test.beforeEach(async ({ page }) => {
       };
     };
   });
-  await page.goto('/?semente=42&debug=1', { waitUntil: 'domcontentloaded' });
+  await page.goto('/?semente=42', { waitUntil: 'domcontentloaded' });
   await abriu(page);
   await page.evaluate(() => Object.assign(window.__GALAPAGO__.corpo, { _autoEspera: 1e9, autonomia: 'parado' }));
   antes = await lugar(page);

@@ -42,7 +42,7 @@ export const CHAVES_APOSENTADAS: readonly string[] = [
   'galapago-teste-arvore-caida-r37', 'galapago-teste-folha-especie-r35', 'galapago-teste-folhas-chao-r32', 'galapago-teste-camera-frente-r24',
   'galapago-teste-furo-copas-r29', 'galapago-teste-contato-corrida-r31', 'galapago-teste-tremor-r31', 'galapago-teste-urze-ma3',
   'galapago-teste-som-ambiente-r30', 'galapago-teste-vento-visivel-r22', 'galapago-teste-mata-zonas-lc5',
-  'galapago-teste-pocas-por-mudanca-do1', 'galapago-teste-reflexo-enxuto-do1',
+  'galapago-teste-pocas-por-mudanca-do1', 'galapago-teste-reflexo-enxuto-do1', 'galapago-debug', 'galapago-debug-gpu',
 ];
 
 export function apagarChavesAposentadas(apagar: (chave: string) => void = apagarPreferencia): void {

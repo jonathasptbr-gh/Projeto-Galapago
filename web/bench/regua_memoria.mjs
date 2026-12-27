@@ -122,7 +122,7 @@ async function abrir(base, preparar) {
   await semDesenho(pagina);
   await pagina.addInitScript(() => localStorage.setItem('galapago-sobrevivencia', '0'));
   await preparar?.(contexto, pagina);
-  await pagina.goto(`${base}?${caso.ensaio ? 'ensaio=1' : `semente=${caso.semente}&debug=1`}`, { waitUntil: 'domcontentloaded' });
+  await pagina.goto(`${base}?${caso.ensaio ? 'ensaio=1' : `semente=${caso.semente}`}`, { waitUntil: 'domcontentloaded' });
   await pagina.waitForFunction(() => document.querySelector('#loading.off:not(.segura)') || document.querySelector('#loading.err'), null, { timeout: 180_000 });
   if (await pagina.locator('#loading.err').count()) throw new Error(`o jogo não abriu: ${erros[0] ?? 'sem erro na página'}`);
   if (caso.ensaio) await comecarEnsaio(pagina);

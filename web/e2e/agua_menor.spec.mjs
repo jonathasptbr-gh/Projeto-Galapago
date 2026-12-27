@@ -12,7 +12,7 @@ const abrir = async (page, estacao) => {
   page.on('pageerror', (e) => erros.push(e.stack ?? e.message));
   page.on('console', (m) => { if (m.type() === 'error') erros.push(m.text()); });
   await semDesenho(page);
-  await page.goto('/?ensaio=1&debug=1', { waitUntil: 'domcontentloaded' });
+  await page.goto('/?ensaio=1', { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => window.__GALAPAGO__?.mapaTestes?.(), null, { timeout: 300_000 });
   const noBoot = await page.evaluate(() => window.__GALAPAGO__.pipeline.renderer.info.programs.filter((p) => ['agua_prof', 'agua_menor'].includes(p.name)).length);
   await page.evaluate((l) => window.__GALAPAGO__.mapaTestes().visitar(l), estacoes.find((e) => e.id === estacao));

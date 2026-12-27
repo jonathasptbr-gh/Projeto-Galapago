@@ -27,7 +27,7 @@ test('MONTANHA: o teleporte chega e a janela vem do Worker, sem erro', async ({ 
   });
   await semDesenho(page);
   await page.setViewportSize({ width: 240, height: 420 });
-  await page.goto('/?semente=42&debug=1', { waitUntil: 'domcontentloaded' });
+  await page.goto('/?semente=42', { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => window.__GALAPAGO__ || document.querySelector('#loading.err'), null, { timeout: 180_000 });
   await expect(page.locator('#loading')).not.toHaveClass(/err/);
 
@@ -70,7 +70,7 @@ for (const [camera, perto] of [['', false], [', com a câmera no fim da pinça',
     localStorage.setItem('galapago-camera-auto', '0');
     localStorage.setItem('galapago-sobrevivencia', '0');
   });
-  await page.goto('/?semente=42&debug=1&montanha=1', { waitUntil: 'domcontentloaded' });
+  await page.goto('/?semente=42&montanha=1', { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => window.__GALAPAGO__ || document.querySelector('#loading.err'), null, { timeout: 180_000 });
   await expect(page.locator('#loading')).toHaveClass(/off/);
   await page.evaluate(() => {

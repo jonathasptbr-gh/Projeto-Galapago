@@ -109,13 +109,11 @@ function lerPlano(): Plano | null {
   }
 }
 
-/** O endereço do ensaio: a página sem semente nem canto, com `ensaio=1` (e o `debug` de agora). */
+/** O endereço do ensaio: a página sem semente nem canto, com `ensaio=1`. */
 function urlDoEnsaio(href: string): string {
   const atual = new URL(href);
   const url = new URL(atual.pathname, atual.origin);
   url.searchParams.set('ensaio', '1');
-  const debug = atual.searchParams.get('debug');
-  if (debug) url.searchParams.set('debug', debug);
   return url.toString();
 }
 

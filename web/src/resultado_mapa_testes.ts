@@ -1,7 +1,7 @@
 /**
  * As telas do TESTE GERAL e do TESTE DE LIMITES, por cima do jogo: a pergunta da economia de energia antes de começar
  * e, na volta do ensaio, o resultado, com os botões que copiam ou baixam tudo. As linhas saem de `linhasDoResultado`,
- * pura. O TETO DA TELA mostra o dele na mesma tela (`abrirTelaDeResultado`).
+ * pura.
  */
 import { baixarTexto, copiarTexto } from './copiar_baixar';
 import { ehLimites, nomeDoRoteiro, type EconomiaDeEnergia, type ResultadoMapa } from './mapa_testes_view';
@@ -139,10 +139,10 @@ const limiteDe = (r: ResultadoMapa): number => (r.configuracao as { limite_quadr
 
 export const linhasDoResultado = (r: ResultadoMapa): SecaoResultado[] => (ehLimites(r.roteiro) ? linhasDosLimites(r) : linhasDoGeral(r));
 
-/** A tela inteira por cima do jogo, também a do teste do TETO DA TELA. */
-export const ESTILO = 'position:fixed;inset:0;z-index:9999;overflow:auto;background:#10151a;color:#eef3f0;'
+/** A tela inteira por cima do jogo. */
+const ESTILO = 'position:fixed;inset:0;z-index:9999;overflow:auto;background:#10151a;color:#eef3f0;'
   + 'font:15px/1.5 system-ui,sans-serif;padding:max(16px,env(safe-area-inset-top)) 16px 24px;box-sizing:border-box';
-export const BOTAO = 'display:block;width:100%;min-height:52px;margin:10px 0;border:0;border-radius:10px;font:600 17px system-ui,sans-serif';
+const BOTAO = 'display:block;width:100%;min-height:52px;margin:10px 0;border:0;border-radius:10px;font:600 17px system-ui,sans-serif';
 /** COPIAR e BAIXAR: lado a lado onde cabem, um sob o outro na tela estreita. */
 const BOTAO_PAR = `${BOTAO};flex:1 1 170px;width:auto;margin:0;background:#ffd166;color:#10151a`;
 
@@ -152,7 +152,7 @@ export function nomeDoArquivo(teste: string, versao: string, d: Date): string {
   return `galapago-${teste}-${versao}-${d.getFullYear()}-${dois(d.getMonth() + 1)}-${dois(d.getDate())}-${dois(d.getHours())}h${dois(d.getMinutes())}m${dois(d.getSeconds())}.json`;
 }
 
-export interface TelaDeResultado {
+interface TelaDeResultado {
   titulo: string;
   /** Linhas apagadas sob o título. */
   notas: string[];
@@ -186,7 +186,7 @@ function abrirTela(id: string): { tela: HTMLElement; por: (tag: string, texto: s
 }
 
 /** Abre a tela do resultado; fechar volta ao jogo, que já está atrás. */
-export function abrirTelaDeResultado(r: TelaDeResultado): void {
+function abrirTelaDeResultado(r: TelaDeResultado): void {
   const { tela, por } = abrirTela('mapaTestesTela');
   por('div', r.titulo, 'font-size:20px;font-weight:700');
   for (const nota of r.notas) por('div', nota, 'opacity:.75');

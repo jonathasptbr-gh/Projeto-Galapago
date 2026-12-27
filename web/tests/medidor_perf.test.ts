@@ -22,7 +22,7 @@ describe('medidor de desempenho (?perf=1, RV-D)', () => {
     expect(resumirPerf(v)!.fps1Pior).toBeCloseTo(1000 / 60, 5);
   });
 
-  it('p95 e p99 do quadro, a mesma conta do painel debug=1', () => {
+  it('p95 e p99 do quadro, a mesma conta do registro', () => {
     // 1..100 ms: p95 = 95, p99 = 99 (posto ceil(p·n/100)).
     const v = Array.from({ length: 100 }, (_, i) => 100 - i);
     const r = resumirPerf(v)!;

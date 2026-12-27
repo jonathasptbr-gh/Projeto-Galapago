@@ -343,13 +343,13 @@ export function definirFolhagemT3(ligada: boolean): void {
  * usam SÓ a copa T3; a baixa, só a copa do estilo (`flora_estilo_copas.json`).
  * A copa clássica de `flora.json`/`flora_f1.json` vai só como resumo
  * (`tools/flora/copa_resumo.mjs`). Se a copa da qualidade falha (asset, atlas
- * ou shader da T3), o erro fica no console e no painel `?debug=1`
+ * ou shader da T3), o erro fica no console e no registro
  * (`falhasDaCopa`) e a árvore fica sem copa até recarregar: nenhuma outra copa
  * é baixada no lugar.
  */
 let folhagemT3Quebrada = false;
 const falhas: string[] = [];
-/** As falhas de copa desta sessão, para o painel `?debug=1`. */
+/** As falhas de copa desta sessão, para o registro (`falhas_copa`). */
 export function falhasDaCopa(): readonly string[] {
   return falhas;
 }

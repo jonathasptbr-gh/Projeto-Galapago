@@ -30,8 +30,6 @@
 
 import { QUADROS_POS_TROCA } from './metrica_streaming';
 import { percentilOrdenado } from './sim/estatistica';
-import { deAcordoComATela } from './sim/potencial';
-import { RITMOS, type Ritmo } from './sim/ritmo_quadros';
 import { BIOMAS_TERRA } from './sim/mapa/campo';
 
 /** Fases do laço, na ordem em que acontecem (somam o trabalho do quadro). */
@@ -82,7 +80,7 @@ export const FASES = [
   'estilo',
   /** `pipeline.render` (CPU: o envio do desenho). */
   'render',
-  /** O que sobra: HUD, painel, ajustes automáticos. */
+  /** O que sobra: HUD e ajustes automáticos. */
   'resto',
 ] as const;
 
@@ -564,14 +562,12 @@ export class AnelSerie {
 export const CAMPOS_SERIE = [
   't_s', 'fps', 'p95_ms', 'heap_mb', 'geometrias', 'texturas', 'programas',
   'chunks', 'triangulos_k', 'chamadas', 'trocas', 'distancia_u',
-  // Médias desde a linha anterior: o trabalho (CPU), a fase `render`, o que passou fora do laço e a
-  // GPU (amostrada com o PAINEL DEBUG aberto); o potencial só da CPU e o do pior
-  // dos dois lados. Sem amostra da GPU, ela e o último são -1.
-  'cpu_ms', 'render_ms', 'fora_ms', 'gpu_ms', 'potencial_cpu_fps', 'potencial_fps',
+  // Médias desde a linha anterior: o trabalho (CPU), a fase `render`, o que passou fora do laço e o potencial só da CPU.
+  'cpu_ms', 'render_ms', 'fora_ms', 'potencial_cpu_fps',
   // Onde ela está: metros do mundo, índice em `lugares` e o zoom.
   'x', 'z', 'lugar', 'zoom',
 ] as const;
-const CASAS_SERIE = [0, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 0, 0, 0, 0, 0, 1];
+const CASAS_SERIE = [0, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 1];
 /** O `lugar` de cada linha: o bioma sob ela, ou a MONTANHA (`montanha` é o bioma da serra; `oceano`, a água fixa). */
 export const LUGARES_SERIE = ['?', ...BIOMAS_TERRA, 'oceano', 'MONTANHA'] as const;
 /** Série a cada 10 s, 30 min. */
@@ -606,8 +602,6 @@ export interface AmostraSerie {
 }
 
 export class RegistroDesempenho {
-  /** O do LIMITE DE QUADROS em uso. */
-  ritmoDoLimite: Ritmo = RITMOS[60];
   private readonly agora: () => number;
   /** Fases e etapas do quadro em andamento. */
   private readonly atual = new Float64Array(COLUNAS);
@@ -669,7 +663,7 @@ export class RegistroDesempenho {
   readonly serie = new AnelSerie(CAMPOS_SERIE, CAP_SERIE);
   private proximaSerie = CADENCIA_SERIE_MS;
   /** Somas desde a última linha da série. */
-  private readonly desdeALinha = { quadros: 0, cpu: 0, render: 0, fora: 0, nFora: 0, gpu: 0, nGpu: 0 };
+  private readonly desdeALinha = { quadros: 0, cpu: 0, render: 0, fora: 0, nFora: 0 };
   /** O trabalho do quadro anterior, para o que passou fora do laço. */
   private trabalhoAntes = 0;
   trocas = 0;
@@ -789,18 +783,6 @@ export class RegistroDesempenho {
     this.desdeALinha.fora += Math.max(0, intervalo - this.trabalhoAntes);
     this.desdeALinha.nFora++;
     return true;
-  }
-
-  /** O tempo desde a última marca não é de fase nenhuma (a espera de uma amostra da GPU): fica fora do trabalho. */
-  saltar(): void {
-    this.cursor = this.agora();
-  }
-
-  /** Uma amostra do quadro na GPU (ms): a latência, até ler 1 pixel. */
-  amostraGpu(ms: number): void {
-    if (this.emAbertura) return;
-    this.desdeALinha.gpu += ms;
-    this.desdeALinha.nGpu++;
   }
 
   /** Fecha a fase `f`: soma o tempo desde a marca anterior. */
@@ -1119,26 +1101,6 @@ export class RegistroDesempenho {
     for (let k = 0; k < 4; k++) if (g[l * 4 + k] > this.maxGpuSessao[k]) this.maxGpuSessao[k] = g[l * 4 + k];
   }
 
-  /** Média de uma coluna nos últimos 10 s (sem alocar: serve ao painel). */
-  media(col: number, tMs: number): number {
-    let soma = 0, n = 0;
-    for (let i = 0; i < this.nAnel; i++) {
-      const l = (this.inicioAnel + i) % CAP_QUADROS;
-      if (this.tempos[l] < tMs - JANELA_FASES_MS) continue;
-      soma += this.anel[l * COLUNAS + col];
-      n++;
-    }
-    return n ? soma / n : 0;
-  }
-
-  /** As `n` fases mais caras (média dos últimos 10 s), para o painel. */
-  maisCaras(tMs: number, n: number): Array<[NomeFase, number]> {
-    const r: Array<[NomeFase, number]> = [];
-    for (let i = 0; i < N_FASES; i++) r.push([FASES[i], this.media(i, tMs)]);
-    r.sort((a, b) => b[1] - a[1]);
-    return r.slice(0, n);
-  }
-
   /** [média, p95, máximo] de uma coluna nos últimos 10 s. */
   estatistica(col: number, tMs: number): [number, number, number] {
     let n = 0, soma = 0, max = 0;
@@ -1392,19 +1354,16 @@ export class RegistroDesempenho {
     s.gravar(off, 9, a.chamadas);
     s.gravar(off, 10, this.trocas);
     s.gravar(off, 11, this.distanciaU);
-    const m = this.desdeALinha, n = Math.max(1, m.quadros), cpu = m.cpu / n, gpu = m.nGpu ? m.gpu / m.nGpu : -1;
+    const m = this.desdeALinha, n = Math.max(1, m.quadros), cpu = m.cpu / n;
     s.gravar(off, 12, cpu);
     s.gravar(off, 13, m.render / n);
     s.gravar(off, 14, m.fora / Math.max(1, m.nFora));
-    s.gravar(off, 15, gpu);
-    s.gravar(off, 16, m.quadros ? 1000 / Math.max(cpu, 1e-3) : 0);
-    // A GPU é latência: o potencial nunca contradiz o FPS da linha.
-    s.gravar(off, 17, m.quadros && m.nGpu ? deAcordoComATela(1000 / Math.max(cpu, gpu, 1e-3), a.fps > 0 ? { media_ms: 1000 / a.fps, p95_ms: a.p95 } : null, this.ritmoDoLimite) : -1);
-    s.gravar(off, 18, a.x);
-    s.gravar(off, 19, a.z);
-    s.gravar(off, 20, a.lugar);
-    s.gravar(off, 21, a.zoom);
-    m.quadros = m.cpu = m.render = m.fora = m.nFora = m.gpu = m.nGpu = 0;
+    s.gravar(off, 15, m.quadros ? 1000 / Math.max(cpu, 1e-3) : 0);
+    s.gravar(off, 16, a.x);
+    s.gravar(off, 17, a.z);
+    s.gravar(off, 18, a.lugar);
+    s.gravar(off, 19, a.zoom);
+    m.quadros = m.cpu = m.render = m.fora = m.nFora = 0;
     return true;
   }
 

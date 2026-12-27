@@ -1,9 +1,7 @@
 /**
- * As réguas das medições: a meta de folga, a trava do FPS potencial do registro, o relógio da GPU e as etapas do
- * desenho na CPU.
+ * As réguas das medições: a meta de folga, o relógio da GPU e as etapas do desenho na CPU.
  */
 import { percentilOrdenado } from './estatistica';
-import { RITMOS, type Ritmo } from './ritmo_quadros';
 import { clamp01 } from './rng';
 
 /** A meta dos piores lugares (AGENTS.md, Meta de folga), com a economia de energia ligada; abaixo de `VERMELHO` nem os 60 têm folga. */
@@ -23,21 +21,10 @@ export function fracaoRefeita(antes: PassesDeSombra, depois: PassesDeSombra): nu
   return passes > 0 ? clamp01((depois.refeitas - antes.refeitas) / passes) : null;
 }
 
-/** O que a tela mostrou no mesmo lugar (ms entre quadros). */
-export interface NaTela { media_ms: number; p95_ms: number }
-
 /** Junta as amostras duas a duas (a longa antes e a longa depois): o viés da ordem se cancela. */
 const emPares = (v: readonly number[]): number[] => (v.length < 2 ? [...v] : Array.from({ length: v.length >> 1 }, (_, i) => (v[2 * i] + v[2 * i + 1]) / 2));
 
 export type Cor = 'verde' | 'amarelo' | 'vermelho';
-
-/** A trava do FPS potencial do registro: nunca abaixo do que a tela mostrou, nem acima do ritmo (LIMITE DE QUADROS) onde ela caiu dele. */
-export function deAcordoComATela(medido: number, tela: NaTela | null, ritmo: Ritmo = RITMOS[60]): number {
-  if (!tela) return medido;
-  const real = 1000 / Math.max(tela.media_ms, 1e-3), segurou = tela.p95_ms <= ritmo.seguraMs, piso = segurou ? Math.max(ritmo.fps, real) : real;
-  if (medido < piso) return piso;
-  return !segurou && real < ritmo.caiuFps && medido > ritmo.fps ? ritmo.fps : medido;
-}
 
 /** Verde na meta dos piores casos, vermelho abaixo de `VERMELHO`, amarelo no meio; pelo número inteiro, o que a tela mostra. */
 export function corDaMeta(fps: number): Cor {

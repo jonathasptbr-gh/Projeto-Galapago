@@ -35,11 +35,11 @@ test('TESTE GERAL: roteiro curto, volta ao save intacto e repetível', async ({ 
     return { semente: r.janela.semente, x: r.janela.origem[0] + r.corpo.pos[0] / 32, z: r.janela.origem[1] + r.corpo.pos[1] / 32 };
   });
 
-  // O jogador com uma configuração de teste fora do padrão: a mata em zonas ligada no botão e uma escolha aposentada.
-  await page.goto('/?semente=42&debug=1', { waitUntil: 'domcontentloaded' });
+  // O jogador com uma configuração de teste fora do padrão: duas escolhas de botões que saíram, a do caminho, a do FPS e a do limite.
+  await page.goto('/?semente=42', { waitUntil: 'domcontentloaded' });
   await page.evaluate(() => {
     localStorage.setItem('galapago-teste-sub-bosque', '1');
-    localStorage.setItem('galapago-debug-gpu', '1');
+    localStorage.setItem('galapago-debug', '1');
     localStorage.setItem('galapago-caminho-so-destino', '1');
     localStorage.setItem('galapago-fps-na-tela', '1');
     localStorage.setItem('galapago-limite-quadros', '30');
@@ -47,7 +47,7 @@ test('TESTE GERAL: roteiro curto, volta ao save intacto e repetível', async ({ 
   await page.reload({ waitUntil: 'domcontentloaded' });
   await esperarJogo();
   // A escolha de um botão que saiu some na abertura.
-  expect(await page.evaluate(() => localStorage.getItem('galapago-teste-sub-bosque'))).toBeNull();
+  expect(await page.evaluate(() => ['galapago-teste-sub-bosque', 'galapago-debug'].map((c) => localStorage.getItem(c)))).toEqual([null, null]);
   await page.evaluate(() => {
     const g = window.__GALAPAGO__;
     g.corpo._autoEspera = 1e9;
@@ -90,11 +90,10 @@ test('TESTE GERAL: roteiro curto, volta ao save intacto e repetível', async ({ 
   // A configuração do ensaio é a fixa do mapa (3×, o resto no padrão), não a do jogador; e vai no JSON.
   expect(m.configuracao.sub_bosque).toBe(3);
   expect(m.configuracao.qualidade).toBe(m.qualidade);
-  // O ESPERAR GPU guardado pelo jogador não vale no ensaio; o modo é o padrão.
-  expect(m.configuracao.esperar_gpu).toBe(false);
   expect(m.configuracao.calib).toBe(false);
   // O LIMITE DE QUADROS do jogador, sim: o mapa mede no ritmo em que se joga, e o diz.
   expect(m.configuracao.limite_quadros).toBe(30);
+  // O modo é o padrão.
   expect(m.configuracao.modo).toBe(m.modo);
   // As escolhas visuais do jogador ficam no padrão no ensaio e vão listadas.
   expect(m.configuracao.escolhas_ignoradas).toMatchObject({ 'galapago-caminho-so-destino': '1', 'galapago-fps-na-tela': '1' });

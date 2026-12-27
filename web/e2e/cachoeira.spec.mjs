@@ -8,7 +8,7 @@ test('CACHOEIRA: o teleporte chega ao pé dela, a queda aparece e some da cena f
   page.on('console', (m) => { if (m.type() === 'error') erros.push(`console: ${m.text()}`); });
   await semDesenho(page);
   await page.setViewportSize({ width: 240, height: 420 });
-  await page.goto('/?semente=42&debug=1', { waitUntil: 'domcontentloaded' });
+  await page.goto('/?semente=42', { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => window.__GALAPAGO__ || document.querySelector('#loading.err'), null, { timeout: 180_000 });
   await expect(page.locator('#loading')).not.toHaveClass(/err/);
   const quedas = () => page.evaluate(() => {

@@ -29,7 +29,7 @@ try {
   const p = await b.newPage({ viewport: { width: largura, height: altura } });
   p.on('console', (m) => { if (m.text().startsWith('censo')) console.error(m.text()); });
   p.on('pageerror', (e) => console.error('pageerror', e.message));
-  await p.goto(`${base}?ensaio=1&debug=1`, { waitUntil: 'domcontentloaded' });
+  await p.goto(`${base}?ensaio=1`, { waitUntil: 'domcontentloaded' });
   await p.waitForFunction(() => window.__GALAPAGO__?.mapaTestes?.(), null, { timeout: 300_000 });
   for (const est of estacoes) {
     const t0 = Date.now();

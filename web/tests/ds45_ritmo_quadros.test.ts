@@ -10,7 +10,6 @@ import { FrenteDaCorrida } from '../src/sim/camera3d';
 import { Corpo, type Defs } from '../src/sim/corpo';
 import { Mundo, type Terrenos } from '../src/sim/mundo';
 import { Perdidos, engasgosDaCorrida, seguraORitmo } from '../src/sim/mapa_testes';
-import { deAcordoComATela } from '../src/sim/potencial';
 import { ORCAMENTO, RITMOS, RitmoDeQuadros, vezesDoOrcamento } from '../src/sim/ritmo_quadros';
 import { Rng } from '../src/sim/rng';
 import { CenarioVivo } from '../src/sim/cenario_vivo';
@@ -336,12 +335,12 @@ describe('DS45: as voltas do quadro numa conta só', () => {
       '  if (!ritmoDeQuadros.libera(now, limite)) return;\n  ORCAMENTO.abrir(limite === 30, now - last);\n  quadroDoLoop(now);',
       'quadrosDaTroca > 1 ? ORCAMENTO.volta(agoraMs, voltaDescarte)', 'ORCAMENTO.volta(agoraMs, voltaRefeitos)', '  atualizarPrefetch();',
       'ORCAMENTO.outra(agoraMs, voltaRefeitos, custouRefeitos)', 'ORCAMENTO.outra(agoraMs, voltaDescarte, custouDescarte)',
-      'ORCAMENTO.fechar(performance.now() - inicioTrabalho - espera)',
+      'ORCAMENTO.fechar(performance.now() - inicioTrabalho)',
     ].map((t) => laco.indexOf(t));
     expect(ordem[0]).toBeGreaterThan(0);
     expect(ordem).toEqual([...ordem].sort((a, b) => a - b));
     // As medições julgam pelo ritmo da tela em que se joga.
-    for (const t of ['medidorStreaming.ritmo = desempenho.ritmoDoLimite = ritmoEmUso();', '\n    ritmo: ritmoEmUso,', '\n    telaHz: () => ritmoDeQuadros.telaHz,', 'limiteQuadros.ritmo.fps === 30 ? ritmoDeQuadros.ritmo30 : ritmoDeQuadros.ritmo60']) expect(main).toContain(t);
+    for (const t of ['medidorStreaming.ritmo = ritmoEmUso();', '\n    ritmo: ritmoEmUso,', '\n    telaHz: () => ritmoDeQuadros.telaHz,', 'limiteQuadros.ritmo.fps === 30 ? ritmoDeQuadros.ritmo30 : ritmoDeQuadros.ritmo60']) expect(main).toContain(t);
   });
 
   it('os orçamentos em ms, leituras e bytes que valem o dobro em 30', () => {
@@ -427,20 +426,13 @@ describe('DS45: as medições no ritmo escolhido', () => {
     expect(engasgosDaCorrida(qs, []).engasgos).toBe(0);
   });
 
-  it('segurou e caiu: contra 30', () => {
-    const firme = { media_ms: 33.4, p95_ms: 34.2 };
-    expect([100, 25].map((fps) => deAcordoComATela(fps, firme, RITMOS[30]))).toEqual([100, 30]);
-    expect(deAcordoComATela(100, { media_ms: 42, p95_ms: 50 }, RITMOS[30])).toBe(30);
-  });
-
   it('o quadro firme em qualquer tela é tela segura, com o tremor dos carimbos, e um quadro da tela a mais não é', () => {
     for (const hz of [60, 75, 90, 100, 120, 144]) {
       const r = new RitmoDeQuadros(), v = vaos(rodados(r, tela(hz, 30, 1))).slice(20).sort((a, b) => a - b);
       const na = { media_ms: v.reduce((a, b) => a + b) / v.length, p95_ms: v[Math.floor(v.length * 0.95)] };
-      expect([seguraORitmo(na, r.ritmo30), deAcordoComATela(100, na, r.ritmo30)], `${hz} Hz`).toEqual(['sim', 100]);
+      expect(seguraORitmo(na, r.ritmo30), `${hz} Hz`).toBe('sim');
       const cai = na.media_ms + 1000 / hz, caiu = { media_ms: cai, p95_ms: cai };
-      expect([seguraORitmo(caiu, r.ritmo30), deAcordoComATela(50, caiu, r.ritmo30)], `${hz} Hz`).toEqual(['não', 30]);
-      expect(deAcordoComATela(1000 / 36, caiu, r.ritmo30), `${hz} Hz`).toBeLessThan(30);
+      expect(seguraORitmo(caiu, r.ritmo30), `${hz} Hz`).toBe('não');
     }
   });
 
@@ -469,7 +461,6 @@ describe('DS45: as medições no ritmo escolhido', () => {
       }
       const ms = vaos(foram).at(-1)!;
       expect(seguraORitmo({ media_ms: ms, p95_ms: ms }, r.ritmo30), `${hz} Hz, ${trabalho} ms`).toBe('não');
-      expect(deAcordoComATela(1000 / trabalho, { media_ms: ms, p95_ms: ms }, r.ritmo30), `${hz} Hz, ${trabalho} ms`).toBeCloseTo(1000 / trabalho, 0);
     }
   });
 

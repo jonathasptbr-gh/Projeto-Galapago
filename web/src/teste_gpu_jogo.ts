@@ -16,7 +16,7 @@
  * Quadro do teste: o jogo fica parado (sem passo do corpo, streaming, relógio,
  * clima nem câmera); só o estilo do quadro é refeito (`prepararQuadro`, com o
  * mesmo relógio) e a cena é desenhada. O tempo medido vai do início do
- * `pipeline.render` até a leitura de 1 pixel voltar — o caminho do ESPERAR GPU.
+ * `pipeline.render` até a leitura de 1 pixel voltar.
  * A leitura do fim deixa a GPU vazia para o quadro seguinte.
  */
 import * as THREE from 'three';

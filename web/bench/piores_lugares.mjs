@@ -178,7 +178,7 @@ async function medir() {
     const p = await b.newPage({ viewport: telas[tela], hasTouch: true, isMobile: true });
     p.on('pageerror', (e) => console.error('pageerror', e.message));
     await semDesenho(p);
-    await p.goto(`${base}?ensaio=1&debug=1`, { waitUntil: 'domcontentloaded' });
+    await p.goto(`${base}?ensaio=1`, { waitUntil: 'domcontentloaded' });
     await p.waitForFunction(() => window.__GALAPAGO__?.mapaTestes?.(), null, { timeout: 300_000 });
     for (const l of lugares) {
       const r = await p.evaluate(async ([l, inst]) => {

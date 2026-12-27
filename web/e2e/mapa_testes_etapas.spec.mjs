@@ -15,7 +15,7 @@ for (const [estacao, etapas] of Object.entries(DO_TESTE)) test(`TESTE DE LIMITES
   page.on('pageerror', (e) => erros.push(e.stack ?? e.message));
   await semDesenho(page);
   await page.setViewportSize({ width: 180, height: 400 });
-  await page.goto('/?ensaio=1&debug=1', { waitUntil: 'domcontentloaded' });
+  await page.goto('/?ensaio=1', { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => window.__GALAPAGO__?.mapaTestes?.(), null, { timeout: 300_000 });
   const chegou = await page.evaluate((l) => window.__GALAPAGO__.mapaTestes().visitar(l), lugarDe(estacao));
   expect(chegou.pronto).toBe(true);
@@ -76,7 +76,7 @@ for (const [estacao, etapas] of Object.entries(DO_TESTE).filter(([id]) => ['e-so
   test.setTimeout(600_000);
   await semDesenho(page);
   await page.setViewportSize({ width: 180, height: 400 });
-  await page.goto('/?ensaio=1&debug=1', { waitUntil: 'domcontentloaded' });
+  await page.goto('/?ensaio=1', { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => window.__GALAPAGO__?.mapaTestes?.(), null, { timeout: 300_000 });
   expect((await page.evaluate((l) => window.__GALAPAGO__.mapaTestes().visitar(l), lugarDe(estacao))).pronto).toBe(true);
   await page.evaluate((ids) => {

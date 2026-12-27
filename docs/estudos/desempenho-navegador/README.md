@@ -82,8 +82,8 @@ Tudo do [guia da Qualcomm][qcom], salvo indicação.
 ### Celular
 
 - **60 numa tela de 120.** No Chrome 159, o limite de 60 da thread principal vem ligado no Android quando a tela passa de ~108 Hz. O limite equivalente para o `OffscreenCanvas` num Worker existe e vem **desligado** ([código do Chromium][cc60]).
-  Que o S24 entregue 120 por esse caminho é *suposição*, até o [TETO DA TELA](../../guias/medicao.md#teto-da-tela) rodar nele.
-- **Calor:** o aviso térmico e a dica de desempenho do Android são só para aplicativo nativo ([Android, ADPF][adpf]). Na web o Compute Pressure não existe no Chrome do Android ([lista de recursos do 159][feat]). Resta medir como o jogo mede: o aparelho já quente e o relógio da GPU no TESTE DE GPU.
+  Que o S24 entregue 120 por esse caminho é *suposição*: nada no jogo mede isso.
+- **Calor:** o aviso térmico e a dica de desempenho do Android são só para aplicativo nativo ([Android, ADPF][adpf]). Na web o Compute Pressure não existe no Chrome do Android ([lista de recursos do 159][feat]). Resta medir como o TESTE DE LIMITES: o aparelho já quente e o relógio da GPU.
 - **PWA ou aba:** nenhuma fonte achada diz que o PWA rode mais depressa; o motor é o mesmo (*suposição*).
 
 ### Medir
@@ -169,7 +169,7 @@ O número que falta é de proposta já feita, que está nos guias. Nenhuma muda 
 
 - **WebGPU.** O desenhista novo do three gasta cerca do dobro de CPU com muitas malhas e abre mais devagar (relato com números no [fórum do three][forum]), e aqui o desenho já é a maior parte da CPU do quadro. Pede reescrever todo material remendado.
   - **Reabrir** quando o three igualar o WebGL nesse caso, ou quando um lugar do jogo ficar preso à GPU com a CPU folgada.
-- **Desenhar num Worker.** Tira o desenho da thread do toque e pode fugir do teto de 60. Pede cena, toque, HUD e som por mensagem. **Reabrir** se o [TETO DA TELA](../../guias/medicao.md#teto-da-tela) mostrar bem mais de 60 no Worker *e* o jogo já tiver 100 de folga; ou se, feitas a 1, a 2 e a 4, o engasgo continuar na thread principal.
+- **Desenhar num Worker.** Tira o desenho da thread do toque e pode fugir do teto de 60. Pede cena, toque, HUD e som por mensagem. **Reabrir** se um aparelho provar bem mais de 60 no Worker *e* o jogo já tiver 100 de folga; ou se, feitas a 1, a 2 e a 4, o engasgo continuar na thread principal.
 - **WASM com memória partilhada.** **Reabrir** se a geração no Worker virar o gargalo da troca de janela.
 
 ## O que não vale a pena

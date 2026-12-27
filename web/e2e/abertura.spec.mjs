@@ -13,7 +13,7 @@ test('abertura: recusa fora da faixa, entra pela semente digitada, lembra e volt
   const campo = page.locator('#sementeCampo');
 
   await test.step('sem semente no link, a tela abre com a padrão e teclado numérico', async () => {
-    await page.goto('/?debug=1', { waitUntil: 'domcontentloaded' });
+    await page.goto('/?outro=1', { waitUntil: 'domcontentloaded' });
     await expect(page.locator('#abertura')).toBeVisible();
     await expect(campo).toHaveAttribute('inputmode', 'numeric');
     await expect(campo).toHaveValue('20261130');
@@ -56,7 +56,7 @@ test('abertura: recusa fora da faixa, entra pela semente digitada, lembra e volt
     await expect(campo).toHaveValue('7');
     const url = new URL(page.url());
     expect(url.searchParams.get('semente')).toBeNull();
-    expect(url.searchParams.get('debug')).toBe('1');
+    expect(url.searchParams.get('outro')).toBe('1');
   });
 
   expect(errors).toEqual([]);
@@ -73,7 +73,7 @@ test('abertura: a volta ao mesmo mundo lê a janela guardada, com a mesma cena',
     console.log = (...a) => { if (a[0] === 'GALAPAGO_BOOT') Object.assign(window.__boot, a[1]); log(...a); };
   });
   for (let visita = 0; visita < 2; visita++) {
-    await page.goto('/?semente=7&debug=1', { waitUntil: 'domcontentloaded' });
+    await page.goto('/?semente=7', { waitUntil: 'domcontentloaded' });
     await page.waitForFunction(() => 'bootMs' in window.__boot || document.querySelector('#loading.err'), null, { timeout: 180_000 });
     await expect(page.locator('#loading')).not.toHaveClass(/err/);
     boots.push(await page.evaluate(() => {

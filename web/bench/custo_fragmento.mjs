@@ -360,7 +360,7 @@ if (process.argv[1].endsWith('custo_fragmento.mjs')) {
   p.on('pageerror', (e) => console.error('pageerror', e.message));
   p.on('console', (m) => { if (['error', 'warning'].includes(m.type())) console.error(m.text().slice(0, 600)); });
   await p.addInitScript(instalar, { pesos: arg('pesos', null) ? JSON.parse(readFileSync(arg('pesos', null), 'utf8')) : null, chave: String(resumo) });
-  await p.goto(`${base}?ensaio=1&debug=1${arg('busca', '') && `&${arg('busca', '')}`}`, { waitUntil: 'domcontentloaded' });
+  await p.goto(`${base}?ensaio=1${arg('busca', '') && `&${arg('busca', '')}`}`, { waitUntil: 'domcontentloaded' });
   await p.waitForFunction(() => window.__GALAPAGO__?.mapaTestes?.(), null, { timeout: 300_000 });
   const todas = await p.evaluate(() => window.__GALAPAGO__.mapaTestes().cfg.estacoes.map((e) => e.id));
   for (const id of arg('estacoes', todas.join(',')).split(',')) {

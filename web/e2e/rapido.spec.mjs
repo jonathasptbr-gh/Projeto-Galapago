@@ -26,7 +26,7 @@ test('RÁPIDO: a versão é a do build, o toque faz andar e a janela troca, sem 
   expect(servida).toEqual(dist);
   if (process.env.GITHUB_SHA) expect(servida.sha).toBe(process.env.GITHUB_SHA);
 
-  await page.goto('/?semente=42&debug=1', { waitUntil: 'domcontentloaded' });
+  await page.goto('/?semente=42', { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => window.__GALAPAGO__ || document.querySelector('#loading.err'), null, { timeout: 180_000 });
   await expect(page.locator('#loading')).toHaveClass(/off/);
   await expect(page.locator('#version')).toHaveText(`v${servida.versao}`);
@@ -57,7 +57,7 @@ test('RÁPIDO: a versão é a do build, o toque faz andar e a janela troca, sem 
     g.corpo.cancelarRota();
     return g.janela.origem;
   });
-  await expect(page.locator('#debug')).toContainText('pref pronto', { timeout: 180_000 });
+  await expect.poll(() => page.evaluate(() => window.__GALAPAGO__.streaming().pref?.fase), { timeout: 180_000 }).toBe('pronto');
   await page.evaluate(() => {
     const g = window.__GALAPAGO__;
     for (let x = 53; x < 60; x++) for (let y = 30; y < 50; y++) {
