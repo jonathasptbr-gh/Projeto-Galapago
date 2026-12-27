@@ -2660,7 +2660,7 @@ export class Corpo {
       : this._quinaS >= 0 ? this._irAQuina(base, passo, mundo)
       : this._passoComDesvio(base, this._dirSuave, passo, destino, mundo, contorno || alvo.aoLado);
     // o leque desistiu, mas há reta livre até o traço logo à frente: vai a ele
-    if (novo === base && this._lequeEsgotado() && this._acharQuina(base, mundo)) novo = this._irAQuina(base, passo, mundo);
+    if (novo === base && this._rodeiaS < 0 && this._lequeEsgotado() && this._acharQuina(base, mundo)) novo = this._irAQuina(base, passo, mundo);
     const esbarrou = this._checarEsbarrao(base);
     // B48: o esbarrão na árvore interrompe o movimento e desfaz o caminho
     // (o jogador traça de novo); fica o tranco (`_esbarraoT`), parada.
@@ -3357,7 +3357,7 @@ export class Corpo {
     const px = mundo.celulaPx, livre = (a: Vec2, b: Vec2): boolean => mundo.caminhoLivre(a, b, SUPERFICIE);
     for (let s = this.rotaT + px / 4; s <= Math.min(this.rotaT + 2 * px, this.totalRota); s += PASSO_TERRENO) {
       const p = this._pontoEmRota(s), q = this._pontoEmRota(s + px), r = this._pontoEmRota(s + 2 * px);
-      if (distance(p, base) < px / 6 || this._ocupado(p, mundo) || !livre(base, p) || !livre(p, q) || !livre(q, r)) continue;
+      if (distance(p, base) < px / 6 || !livre(base, p) || !livre(p, q) || !livre(q, r) || this._ocupado(p, mundo)) continue;
       this._quinaS = s;
       return true;
     }
