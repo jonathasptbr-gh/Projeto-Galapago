@@ -48,6 +48,9 @@ Cada linha já tem o seu item no [roadmap](../ROADMAP.md) (coluna *item*), que d
 | R62 | — | **moitas de esconderijo em 3D, no lugar dos painéis** (operador): os painéis se destacam demais; imagem antes | flora |
 | R63 | — | **vento do pulo em anel que se expande** (operador): a névoa meio transparente hoje sai em raios, como estrela; deve ser uma forma circular, um anel que cresce em volta do pulo. Folhas e grama soltas ficam; imagem antes | clima, vento |
 | R38 | — | cavernas, tocas e túneis simples no relevo novo, importantes para a narrativa e para vários elementos de interação; pedem conceito próprio | relevo, mundo, conceito |
+| SB1 | 11 | **defeitos conhecidos da SOBREVIVÊNCIA, comida**: recusa o traço por fruta de que já desistiu (2C-01); o toque marca a fruta errada (02) ou alta demais para a boca (03); a marca fica acesa no fruto já comido (11) | sobrevivência, toque |
+| SB2 | 11 | **idem, caçador**: o salto dele passa pela parede da montanha (2C-06); atrás do alvo marcado, neve, vau e encosta não a freiam (14); a bola de fogo pode acertá-lo sem queimar (15) | caça, criatura |
+| SB3 | 11 | **idem, sede**: com ela zerada, não pula obstáculo, mas pula degrau (2C-13); bebe do alto do paredão (16). Causa, prova e conserto dos nove: `caca/ACHADOS.md`, no ramo `claude/caca-bugs-2` | sobrevivência |
 | DS3 | 22 | tronco simplificado no zoom afastado: tronco e galho são 40–55 % dos triângulos da árvore; a etapa `troncos` mede o teto | desempenho, item 22 |
 | DS4 | 22 | um desenho por espécie na janela, juntando os trechos; prioridade baixa: no aparelho, lugar com o dobro de chamadas gasta quase a mesma CPU | desempenho, item 22 |
 | DS6 | 22 | grama mais larga e com menos lâminas no zoom afastado, no mesmo volume; esbarra na regra da densidade, então só com o sim do operador | grama |

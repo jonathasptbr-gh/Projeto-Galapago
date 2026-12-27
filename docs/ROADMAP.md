@@ -5,10 +5,10 @@ Lista única do que fazer, só com o vivo; é a tela do operador. O método est�
 ## Agora
 
 - **Prioridade (operador, 24/12):** **só desempenho**, com exclusividade: a fila OT. Os biomas e a ambientação já satisfazem: ali, só ajuste pontual. O topo da lista, com os números: [o que pesa hoje](estudos/desempenho-navegador/README.md#o-que-pesa-hoje).
-- **Em curso (operador, 27/12), sem mudar o jogo:** caça a bugs (B119; falta desenho, água e som) e estudo de reaproveitamento do código. Ele escolhe o que vira lote.
-- **Meta atual:** a de folga, 90 e 75 de FPS potencial **em economia de energia** (os 60 em todo lugar, cumpridos). **Objetivo final:** 60 reais o tempo todo, sem travada, e uns 100 de potencial em todos os lugares. O S20 FE não é objetivo ativo, só teste eventual (operador, 27/12).
-- **S24 com a água em 1/3 (DS47), fora do carregador:** 60 reais nos 13 lugares, 2 quadros perdidos. **Corrida:** 6 engasgos de 33 ms (eram 2), 1 com coleta. Fica em 1/3 (operador).
-- **S24 em economia de energia, quente e sem limite:** em 27/12, sombra 63, grama e copas 74, montanha 76, lago 83, tudo junto 84, noite 87, incêndio 98. TESTE GERAL a 60, com 12 engasgos de 33 ms na corrida. **Falta** repetir com dois mapas de sombra e olhar o PÔR DO SOL.
+- **Em curso (operador, 27/12), sem mudar o jogo:** caça a bugs (falta desenho, água e som) e estudo de reaproveitamento. Os da SOBREVIVÊNCIA (SB1 a SB3) só se registram até ela ser refinada.
+- **Meta atual:** a de folga, 90 e 75 de FPS potencial **em economia de energia** (os 60 em todo lugar, cumpridos). **Objetivo final:** 60 reais o tempo todo, sem travada, e uns 100 de potencial em todos os lugares. S20 FE: só teste eventual (operador, 27/12).
+- **S24 com a água em 1/3 (DS47), fora do carregador:** 60 reais nos 13 lugares; corrida com 6 engasgos de 33 ms. Fica em 1/3 (operador).
+- **S24 em economia de energia, quente e sem limite:** em 27/12, sombra 63, grama e copas 74, montanha 76, lago 83, tudo junto 84, noite 87, incêndio 98. Na corrida, 12 engasgos de 33 ms. **Falta** repetir com dois mapas de sombra e olhar o PÔR DO SOL.
 - **Depois do desempenho:** nascentes da montanha (R47, por imagens, em etapas), escalada (ES1), B99 com LC5b, R46 e FC1. **E então, nesta ordem (operador):** barrancos com volume (RT8b), LC6, LC9 e LC12, LC17, LC13 a LC16, AC11b e AC9b.
 - **Varredura de prova**, uma vez, por volta de 2027-01-22, até US$ 50: as áreas que mais mudaram, revisadas por inteiro, com quem tente derrubar cada achado. Limpo: bem menos que 3 achados por mil linhas e nenhum tipo que o gate barra. Erro repetido: trocar a regra que falhou, não somar outra.
 - A gerência mantém **2 ou 3 sessões de trabalho** ao mesmo tempo, **até 6 na fase de desempenho**, em áreas separadas, com modelo e esforço pela tarefa ([protocolo](PROTOCOLO-AGENTES.md#executar-ou-delegar)), e fecha as decisões antes de abrir (operador). Publicação em conjunto, uma ou duas por dia; conserto urgente sai na hora.
@@ -38,7 +38,8 @@ Os relatados pelo operador e os defeitos que as sessões acham; cada um sai da t
 | B114 | a sombra da planta baixa fica parada enquanto ela dobra no esbarrão ou no sopro (até ~0,5 u): amora, framboesa, rosa-mosqueta, samambaia e folha larga; antes de mexer, medir o custo de redesenhar a sombra guardada | sombra, flora | aberto, sem pressa |
 | B116 | degrau reto de tom na água, como um quadrado da grade: na encosta (acima da soleira), nos vagalumes e, fraco, no lago; causa desconhecida | água | aberto, sem pressa |
 | B118 | sombra com o sol a 8° ou menos: num ensaio a troca de mapa ainda aparecia um pouco (1,26×), sem causa achada; de 8° a 5,7°, a lua e o lobo correndo e pulando não foram vistos em movimento. Se aparecer, encurtar antes o intervalo da mistura | sombra | a olhar no aparelho |
-| B119 | **caça de 27/12:** 19 defeitos provados, em 5 lotes (comida e toque; pulo e bote; caçador; peixe e pássaro; plantio): `caca/ACHADOS.md`, no ramo `claude/caca-bugs-2` | vários | espera o operador |
+| B119 | pulo e bote na montanha (2C-05, 07, 08 e 12) | criatura | em curso |
+| B120 | peixe que atravessa a queda, pássaro na cheia, árvore na pedra, cogumelo na parede, toque duplo longe, traço no TELEPORTE (2C-04, 09, 10, 17 a 19) | fauna, flora, toque | em curso |
 | B117 | o guia da água e o `main.ts` contam com o TELEPORTE › CORREDEIRA, mas o botão não existe no `index.html` | menu | aberto |
 
 ## Esqueleto — o jogo em versão crua (Agora)
