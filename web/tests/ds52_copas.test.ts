@@ -10,6 +10,7 @@ import { espelho } from '../src/agua_espelho';
 import { opcoesDaGpu } from '../src/mapa_testes_view';
 import { PERFIS } from '../src/qualidade';
 import { oQuePesa, type EtapaMedida, type Peso } from '../src/sim/mapa_testes';
+import { sorteio } from '../src/sim/rng';
 import { GUARDAR_BLOCOS } from '../src/sombra_juntas';
 import { TesteGpuJogo, type ContextoTesteGpu } from '../src/teste_gpu_jogo';
 
@@ -71,7 +72,8 @@ describe('DS52 — o peso das copas', () => {
   it('o peso posto na tela sai na tela, o posto na sombra sai na sombra, descontado; e a cena volta', () => {
     const { pesa, copas, passeVolta } = medir({ tela: 3, sombra: 4, grama: 0 }, 0.125);
     expect(pesa).toEqual([expect.objectContaining({ id: 'copas', tela_ms: 3, sombra_ms: 0.5, ms: 3.5, por_redesenho_ms: 4 })]);
-    expect(pesa[0].pct).toBeCloseTo((100 * 3.5) / 17, 0);
+    // O quadro do jogo: o resto (10), a tela e a sombra na fração em que ela se refaz.
+    expect(pesa[0].pct).toBeCloseTo((100 * 3.5) / 13.5, 0);
     expect(copas.every((o) => o.visible && o.castShadow)).toBe(true);
     expect(passeVolta).toBe(true);
   });
@@ -87,13 +89,46 @@ describe('DS52 — o peso das copas', () => {
   });
 
   it('sem uma das partes, só a outra conta; e sem saber a fração, o redesenho inteiro', () => {
-    expect(medir({ tela: 3, sombra: 0, grama: 0 }, 0.5).pesa[0]).toMatchObject({ ms: 3, tela_ms: 3, sombra_ms: null });
-    expect(medir({ tela: 0, sombra: 4, grama: 0 }, 0.5).pesa[0]).toMatchObject({ ms: 2, tela_ms: null, sombra_ms: 2 });
+    expect(medir({ tela: 3, sombra: 0, grama: 0 }, 0.5).pesa[0]).toMatchObject({ ms: 3, tela_ms: 3, sombra_ms: 0 });
+    expect(medir({ tela: 0, sombra: 4, grama: 0 }, 0.5).pesa[0]).toMatchObject({ ms: 2, tela_ms: 0, sombra_ms: 2 });
     expect(medir({ tela: 3, sombra: 4, grama: 0 }, null).pesa[0]).toMatchObject({ ms: 7, tela_ms: 3, sombra_ms: 4 });
     expect(medir({ tela: 3, sombra: 4, grama: 0 }, 0).pesa[0]).toMatchObject({ ms: 3, tela_ms: 3, sombra_ms: 0 });
     // Só os ms arredondam, no fim: duas partes pequenas não somem.
     const e = (id: string, dif_ms: number): EtapaMedida => ({ id, rotulo: id, dif_ms, pct: dif_ms, faixa_ms: [0.01, 9] });
     expect(oQuePesa([e('copas-tela', 0.04), e('sombra-copas', 0.08)], 0.5)[0]).toMatchObject({ ms: 0.1, tela_ms: 0, sombra_ms: 0 });
+  });
+
+  it('em qualquer mistura de pesos, os ms e a porcentagem são os do quadro do jogo, com as copas sempre na lista', () => {
+    const rng = sorteio(52), um = (max: number): number => Math.round(rng() * max * 10) / 10;
+    let depois = 0;
+    for (let k = 0; k < 500; k++) {
+      // O quadro do teste refaz a sombra inteira; o do jogo, na fração `f`.
+      const p = { tela: um(8), copas: um(6), resto: um(6), grama: um(8), plantas: um(6), troncos: um(4), final: um(3), base: 4 + um(10) }, f = k % 5 ? rng() : null;
+      const sombra = p.copas + p.resto, fora = p.base + p.tela + p.grama + p.plantas + p.troncos + p.final, teste = fora + sombra, jogo = fora + sombra * (f ?? 1);
+      const e = (id: string, dif: number): EtapaMedida => ({ id, rotulo: id, dif_ms: dif, pct: Math.round((1000 * dif) / teste) / 10, faixa_ms: dif > 0 ? [dif * 0.9, dif * 1.1] : [0, 0] });
+      const pesa = oQuePesa([e('sombra', sombra), e('copas-tela', p.tela), e('sombra-copas', p.copas), e('grama', p.grama), e('plantas', p.plantas), e('troncos', p.troncos), e('passe-final', p.final)], f);
+      const certo: Record<string, number> = { sombra: sombra * (f ?? 1), copas: p.tela + p.copas * (f ?? 1), grama: p.grama, plantas: p.plantas, troncos: p.troncos, 'passe-final': p.final };
+      for (const x of pesa) {
+        expect(Math.abs(x.ms - certo[x.id]), `${k} ${x.id}`).toBeLessThan(0.06);
+        expect(Math.abs(x.pct - (100 * certo[x.id]) / jogo), `${k} ${x.id} %`).toBeLessThan(1);
+      }
+      expect(pesa.filter((x) => x.id === 'copas')).toHaveLength(1);
+      expect(pesa.length).toBeLessThanOrEqual(5);
+      if (pesa.length === 5) { depois++; expect(pesa[4].id).toBe('copas'); }
+    }
+    expect(depois).toBeGreaterThan(20);
+  });
+
+  it('a parte medida que não custa é 0; a que não se mediu ou não se concluiu, sem número', () => {
+    const e = (id: string, dif_ms: number, faixa_ms: [number, number]): EtapaMedida => ({ id, rotulo: id, dif_ms, pct: 5 * dif_ms, faixa_ms });
+    const sombra = e('sombra-copas', 4, [3, 5]);
+    // A grama que aparece custa mais que a folha.
+    expect(oQuePesa([e('copas-tela', -1.2, [-1.6, -0.9]), sombra], 0.5)[0]).toMatchObject({ ms: 2, tela_ms: 0, sombra_ms: 2 });
+    expect(oQuePesa([e('copas-tela', 0.02, [-0.2, 0.3]), sombra], 0.5)[0]).toMatchObject({ tela_ms: 0 });
+    expect(oQuePesa([e('copas-tela', 2, [-3, 7]), sombra], 0.5)[0]).toMatchObject({ ms: 2, tela_ms: null });
+    expect(oQuePesa([sombra], 0.5)[0]).toMatchObject({ tela_ms: null });
+    expect(oQuePesa([e('copas-tela', -1, [-2, -0.5]), e('sombra-copas', 0, [0, 0])], 0.5)).toEqual([expect.objectContaining({ id: 'copas', ms: 0, pct: 0, tela_ms: 0, sombra_ms: 0 })]);
+    expect(oQuePesa([e('grama', 2, [1, 3])], 0.5).map((x) => x.id)).toEqual(['grama']);
   });
 
   it('no roteiro, onde a copa pesa as duas partes vão juntas e antes do resto, e a que mistura as duas não vai', () => {

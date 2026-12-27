@@ -79,14 +79,14 @@ function paraCompararCelulares({ carga_gpu_ms: g, carga_cpu_ms: c }: Aparelho): 
 
 /** O peso de uma parte: por quadro, cada vez que a sombra se refaz e, nas copas, quanto é da tela e quanto é da sombra. */
 const pesoEscrito = (p: Peso): string => {
-  const parte = (v: number | null | undefined, onde: string): string => (v == null ? `${onde}, sem medida` : `${n(v)} ${onde}`);
+  const parte = (v: number | null | undefined, onde: string): string => (v == null ? `${onde}, sem medida certa` : `${n(v)} ${onde}`);
   return [
     `   ${p.rotulo}: ${n(p.pct, 0)}% (${n(p.ms)} ms`, ...(p.tela_ms === undefined ? [] : [`: ${parte(p.tela_ms, 'na tela')} e ${parte(p.sombra_ms, 'na sombra')}`]),
     ...(p.por_redesenho_ms === undefined ? [] : [`; ${n(p.por_redesenho_ms)} cada vez que ${p.tela_ms === undefined ? 'se refaz' : 'a sombra se refaz'}`]), ')',
   ].join('');
 };
-/** Tirar a folha deixa a grama e o chão de baixo à vista, e eles passam a custar. */
-const LEITURA_DAS_COPAS = '   (sem a folha aparecem a grama e o chão de baixo, que passam a custar:\n   na tela, a copa pesa isso ou mais; a sombra dela também está na do sol)';
+/** Dois erros opostos que a medida da tela leva: o que a folha cobria passa a custar, e o espelho da água se refaz em todo desenho do teste. */
+const LEITURA_DAS_COPAS = '   (na tela, a copa pesa um pouco mais: sem ela aparecem a grama e o chão.\n   Com água à vista pode pesar menos: o teste refaz o reflexo toda vez.\n   A sombra dela também está na do sol)';
 
 /** O que pesa num dos piores casos. */
 const linhasDoPeso = (g: Dissecada): string[] => {

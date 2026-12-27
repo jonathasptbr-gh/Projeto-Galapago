@@ -88,7 +88,8 @@ O jogo inteiro, no tempo real, roda quadro atrás de quadro por `MessageChannel`
 - **Resultado** (`resumirEstresse`): a média das rodadas, com a faixa de 95%, o trabalho da CPU e a espera pela GPU. Entre dois testes, diferença menor que 5% não quer dizer nada.
 - **O que pesa** (`oQuePesa`): as [etapas da GPU](#etapas-da-gpu) nos piores que a rodada achou (`trocarPiores`), até `teto_s` cada; as que sobram vão em `nao_medidas`. A sombra, refeita em todo desenho do teste, vale pela fração em que o jogo a refez nas visitas (`sombra_refeita`).
 - **As copas** se medem em duas etapas: `copas-tela` (a folha some da tela, e a sombra continua) e `sombra-copas`. O resultado as soma numa linha, com a sombra já nessa fração, e diz quanto é de cada lado (`tela_ms`, `sombra_ms`). A etapa `copas`, fora do roteiro, mistura as duas com a sombra cheia.
-  - Escondida a folha, aparecem a grama e o chão de baixo, que passam a custar: `tela_ms` é o mínimo que ela pesa. A parte da sombra também está em `sombra`: as duas linhas não se somam.
+  - `tela_ms` erra para menos (sem a folha, a grama e o chão de baixo passam a custar) e, com água à vista, para mais (o teste refaz o reflexo em todo desenho).
+  - A parte da sombra também está em `sombra`: as duas linhas não se somam. `pct` é do quadro do jogo, sem os redesenhos que só o teste faz.
 - **Cores,** só com a economia de energia ligada: verde na [meta](../../AGENTS.md) de 75 dos piores lugares, vermelho abaixo de 66, amarelo no meio. A meta de 90, do jogo comum, nenhum teste mede.
 - `aparelho` traz as cargas fixas no melhor momento, para comparar celulares. O navegador ainda mostra na tela o que couber, e a espera pela GPU ocupa a CPU: os dois custos estão dentro.
 
@@ -98,7 +99,7 @@ O jogo inteiro, no tempo real, roda quadro atrás de quadro por `MessageChannel`
 - `varrer` prepara as janelas em Node e soma o custo por célula; `ordenar` dá os piores pontos de cada motivo. O `peso` só ordena: não é tempo. `medir`, de onde sai o `esperado`, conta no navegador as chamadas, os triângulos e, com `--partes tela`, os fragmentos por pixel.
 - `caminho` liga dois pontos sem barreira. A rota da corrida é um trecho de `caminhosDaMontanha`; se `mapa_testes.test.ts` não chega ao fim dela, escolha outro.
 - `comparar` põe o lote contra o `origin/main` nas estações: chamadas, triângulos, preparo e, com `--tela`, a sobreposição. Rode antes de publicar o que muda a imagem ou o mundo.
-- Etapa nova no TESTE DE LIMITES (`gpu.etapas` no JSON) passa por `mapa_testes_etapas.spec.mjs`: o quadro muda com ela (ou faz menos chamadas) e volta idêntico. Que ela tira só o que o rótulo diz, o teste não prova.
+- Etapa nova no TESTE DE LIMITES (`gpu.etapas` no JSON) passa por `mapa_testes_etapas.spec.mjs`: o quadro muda com ela (ou faz menos chamadas) e volta idêntico. Que ela tira só o que o rótulo diz, ele só prova nas duas das copas.
 - Preferência nova que mude o quadro precisa cair no padrão dentro do ensaio: o teste `testes_versao` acusa leitura fora da lista. Exceção: o [LIMITE DE QUADROS](web.md#limite-de-quadros) e a [ÁGUA](agua.md#em-menos-pixels) valem e vão em `configuracao`: compare só rodadas iguais nos dois.
 
 ## Testes da versão

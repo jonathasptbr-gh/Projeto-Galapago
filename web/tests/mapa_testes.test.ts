@@ -114,7 +114,7 @@ describe('TESTE GERAL: as contas', () => {
   it('o que pesa: do mais caro ao mais barato, sem o que é ruído, e a sombra pela fração em que o jogo a refaz', () => {
     const e = (id: string, dif_ms: number, faixa_ms: [number, number] = [1, 9]) => ({ id, rotulo: id, dif_ms, pct: 2 * dif_ms, faixa_ms });
     expect(oQuePesa([e('grama', 3), e('ceu', 5, [-1, 6]), e('agua', 9), e('lobo', -2)]).map((x) => [x.id, x.ms, x.pct])).toEqual([['agua', 9, 18], ['grama', 3, 6]]);
-    expect(oQuePesa([e('sombra', 8), e('grama', 5)], 0.5)).toEqual([{ id: 'grama', rotulo: 'grama', ms: 5, pct: 10 }, { id: 'sombra', rotulo: 'sombra', ms: 4, pct: 8, por_redesenho_ms: 8 }]);
+    expect(oQuePesa([e('sombra', 8), e('grama', 5)], 0.5)).toEqual([{ id: 'grama', rotulo: 'grama', ms: 5, pct: 10.9 }, { id: 'sombra', rotulo: 'sombra', ms: 4, pct: 8.7, por_redesenho_ms: 8 }]);
     // O remendo do lobo é de todo quadro; sem saber a fração, o redesenho inteiro.
     expect(oQuePesa([e('sombra-objetos', 8), e('sombra-lobo', 1)], 0.25).map((x) => [x.id, x.ms])).toEqual([['sombra-objetos', 2], ['sombra-lobo', 1]]);
     expect(oQuePesa([e('sombra', 8)], null)[0]).toEqual({ id: 'sombra', rotulo: 'sombra', ms: 8, pct: 16 });

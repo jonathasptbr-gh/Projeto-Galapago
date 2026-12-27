@@ -280,10 +280,10 @@ describe('TESTE DE LIMITES: o FPS de cada estação e a margem', () => {
     const pesa = [{ id: 'sombra', rotulo: 'sombra do sol', ms: 4.2, pct: 21.4, por_redesenho_ms: 7 }, { id: 'copas', rotulo: 'copas', ms: 3, pct: 15, tela_ms: 2.5, sombra_ms: 0.5, por_redesenho_ms: 4 }];
     const gpu = [{ estacao: 'b', aviso: 'ela ficou a 5 m do lugar', estado: 'interrompido', motivo: 'a tela girou', nao_medidas: ['plantas'], pesa, resultado: { etapas: [{ id: 'chao', rotulo: 'chão', dif_ms: 1, pct: 2, faixa_ms: [-15, 9] }] } }];
     const [b, a] = tela(SEIS, { gpu });
-    expect(b.linhas).toContain('o que mais pesa na GPU:\n   sombra do sol: 21% (4,2 ms; 7,0 cada vez que se refaz)\n   copas: 15% (3,0 ms: 2,5 na tela e 0,5 na sombra; 4,0 cada vez que a sombra se refaz)\n   (sem a folha aparecem a grama e o chão de baixo, que passam a custar:\n   na tela, a copa pesa isso ou mais; a sombra dela também está na do sol)');
+    expect(b.linhas).toContain('o que mais pesa na GPU:\n   sombra do sol: 21% (4,2 ms; 7,0 cada vez que se refaz)\n   copas: 15% (3,0 ms: 2,5 na tela e 0,5 na sombra; 4,0 cada vez que a sombra se refaz)\n   (na tela, a copa pesa um pouco mais: sem ela aparecem a grama e o chão.\n   Com água à vista pode pesar menos: o teste refaz o reflexo toda vez.\n   A sombra dela também está na do sol)');
     // Sem a medida da tela não há o que ler nela.
-    expect(tela(SEIS, { gpu: [{ ...gpu[0], pesa: [{ ...pesa[1], tela_ms: null }] }] })[0].linhas).toContain('o que mais pesa na GPU:\n   copas: 15% (3,0 ms: na tela, sem medida e 0,5 na sombra; 4,0 cada vez que a sombra se refaz)');
-    expect(tela(SEIS, { gpu: [{ ...gpu[0], pesa: [{ ...pesa[1], sombra_ms: null, por_redesenho_ms: undefined }] }] })[0].linhas.join('\n')).toContain('copas: 15% (3,0 ms: 2,5 na tela e na sombra, sem medida)\n');
+    expect(tela(SEIS, { gpu: [{ ...gpu[0], pesa: [{ ...pesa[1], tela_ms: null }] }] })[0].linhas).toContain('o que mais pesa na GPU:\n   copas: 15% (3,0 ms: na tela, sem medida certa e 0,5 na sombra; 4,0 cada vez que a sombra se refaz)');
+    expect(tela(SEIS, { gpu: [{ ...gpu[0], pesa: [{ ...pesa[1], sombra_ms: null, por_redesenho_ms: undefined }] }] })[0].linhas.join('\n')).toContain('copas: 15% (3,0 ms: 2,5 na tela e na sombra, sem medida certa)\n');
     for (const l of ['sem conclusão: chão', 'não deu tempo: plantas', '⚠ parou no meio do que pesa: a tela girou', '⚠ cena errada no que pesa: ela ficou a 5 m do lugar']) expect(b.linhas).toContain(l);
     expect(a.linhas.join('\n')).not.toContain('pesa');
     expect(tela(SEIS, { gpu: [{ ...gpu[0], pesa: [] }] })[0].linhas).toContain('o que pesa: nenhuma parte foi medida');
