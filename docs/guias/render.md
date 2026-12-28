@@ -98,7 +98,7 @@ O mesmo quadro do NATURAL, na mesma resolução e com a mesma cor em cada estado
 - **Sombra simples:** o mapa tem a densidade de 2048, um quarto da área do Natural, com filtro mais largo no mundo e sem chegar ao preto. É menor sem tremer: em 1024 com o filtro largo do ensaio, a sombra dela andando tremia cinco vezes mais que a do Natural; em 2048 com filtro 3, 1,2 vez.
 - **[Água plana](agua.md#água-plana):** três faixas de cor, espuma branca nítida e riscos no rumo da corrente, sem fundo refratado nem reflexo.
 - **Pedra, chão da montanha, neve e lobo planos** (chave `ARTE_PLANA`): cor lisa por face e por camada, sem ler a textura do grão, e luz em dois tons (`comLuzPlana`).
-  - A sombra na pedra tem a borda cortada, com uma leitura no lugar de cinco. A neve tem borda nítida e metade dos flocos, maiores. Na neve o lobo é cinza-escuro (`lobo_neve`).
+  - O cascalho tem 60% menos cartões, com pedras maiores, de uma cor só. A sombra na pedra tem a borda cortada, com uma leitura no lugar de cinco. A neve tem borda nítida e metade dos flocos, maiores. Na neve o lobo é cinza-escuro (`lobo_neve`).
   - A face de costas para o sol já está no tom escuro: a sombra do mapa não a escurece de novo, senão a borda serrilha.
 - **Trocar o MODO** (`cicloModo`): os programas compilam no toque, num desenho a mais que leva todas as espécies e as pedras (`porFloraDeAquecer`), e ficam guardados; o seguinte, limpo, é o que a tela mostra.
   - O mapa de sombra troca de tamanho, e o velho e as gêmeas das copas saem da memória. Na volta, o Natural é o de antes, sem compilar nada.

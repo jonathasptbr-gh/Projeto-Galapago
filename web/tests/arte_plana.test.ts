@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import estiloJson from '../../dados/estilo.json';
 import { LUZ_DA_PEDRA, LUZ_DA_ROCHA, LUZ_DO_LOBO, artePlana, comLuzPlana, criarChaveDeMaterial } from '../src/arte_plana';
+import { criarSistemaPedras } from '../src/chao_pedras_view';
 import { criarEstiloCriatura } from '../src/criatura_estilo';
 import { lerEstilo } from '../src/estilo';
 import { criarRochaDaMontanha } from '../src/flora_detalhada';
@@ -49,6 +50,21 @@ describe('a chave', () => {
     expect(plana).not.toContain('texture2D(tRocha');
     expect(plana).not.toContain('texture2D(tDetalhe');
   });
+});
+
+it('o cascalho: menos cartões, maiores, e cada pedra de uma cor só; no NATURAL, nada disso', () => {
+  const s = criarSistemaPedras(chao() as never), mats = new Set<THREE.Material>();
+  s.aquecer().grupo.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.Material | undefined; if (m?.name === 'chao-pedra-cartao') mats.add(m); });
+  const sh = compilar([...mats][0]), marca = 'pdPonto *= fract(vPedra.y * 17.3)';
+  expect([ramo(sh.vertexShader, false).includes(marca), ramo(sh.fragmentShader, false).includes('pdTexel.b =')]).toEqual([false, false]);
+  const linha = (t: string, de: string): string => trecho(t, de, ';') + ';';
+  const escala = new Glsl(`float escala(vec3 vPedra) { vec3 pdPonto = vec3(1.0); ${linha(ramo(sh.vertexShader, true), marca)} return pdPonto.x; }`).funcao('escala') as unknown as (p: number[]) => number;
+  const e = Array.from({ length: 2000 }, (_, i) => escala([0, (i * 0.618034) % 1, 0])), ficam = e.filter((x) => x > 0);
+  expect(ficam.length / e.length).toBeGreaterThan(0.3);
+  expect(ficam.length / e.length).toBeLessThan(0.5);
+  expect(Math.min(...ficam)).toBeGreaterThan(1.2);
+  const tom = new Glsl(`float tom(float b) { vec4 pdTexel = vec4(b); ${linha(ramo(sh.fragmentShader, true), 'pdTexel.b =')} return pdTexel.b; }`).funcao('tom') as unknown as (b: number) => number;
+  expect(new Set(Array.from({ length: 101 }, (_, i) => tom(i / 100))).size).toBe(2);
 });
 
 describe('a luz em dois tons', () => {

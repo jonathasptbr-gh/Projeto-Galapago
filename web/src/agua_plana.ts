@@ -32,7 +32,7 @@ export function comAguaPlana(m: THREE.Material): void {
   chave.com(m);
 }
 
-export const aguaPlanaLigada = (): boolean => ligada;
+export const aguaPlanaLigada = (): boolean => chave.ligada;
 
 export function definirAguaPlana(sim: boolean): void {
   if (sim) uniformsAguaPlana.tPlanaRisco.value ??= texturaDoRisco();

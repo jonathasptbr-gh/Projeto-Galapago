@@ -47,6 +47,10 @@ const ESCURO_PE = 0.45;
 const TOMBA = 0.45;
 /** Recorte do cartão. */
 const ALFA = 0.45;
+/** No Artístico: a parte dos cartões que some, quanto crescem os que ficam, e o tom único da pedra. */
+const SOMEM = 0.6;
+const MAIOR = 1.45;
+const TOM_LISO = 0.62;
 /** Quanto (u) a caixa do trecho passa das posições: a meia largura do maior cartão e da maior pedra. */
 const FOLGA = 0.8;
 
@@ -100,6 +104,10 @@ const CARTAO_VERTICE = `#include <begin_vertex>
         // O rastro: este cartão ainda está ali ou já foi espalhado.
         float pdLimiar = mix(${LIMIAR[0].toFixed(2)}, ${LIMIAR[1].toFixed(2)}, fract(vPedra.y * 51.3));
         pdPonto *= mix(1.0, ${FICA.toFixed(2)}, smoothstep(pdLimiar, pdLimiar + 0.04, vPedraSolo.a));
+        #ifdef ARTE_PLANA
+        // Menos cartões, com pedras maiores: menos miudeza, o mesmo chão coberto.
+        pdPonto *= fract(vPedra.y * 17.3) < ${SOMEM.toFixed(2)} ? 0.0 : ${MAIOR.toFixed(2)};
+        #endif
         transformed = (pdPonto * pdRot) / pdLargo;
       }
       #endif`;
@@ -126,6 +134,10 @@ varying vec3 vPedraLado;
 ${FRAGMENTO_DECL}`;
 const CARTAO_FRAGMENTO = `vec4 pdTexel = texture2D(tPedras, vPedraUv, -0.4);
       if (pdTexel.a < ${ALFA.toFixed(2)}) discard;
+      #ifdef ARTE_PLANA
+      // Cada pedra de uma cor só; a luz em dois tons dá o volume.
+      pdTexel.b = pdTexel.b < ${TOM_MINIMO.toFixed(2)} ? 0.0 : ${TOM_LISO.toFixed(2)};
+      #endif
       vec3 pdVista = vec3((pdTexel.r * 2.0 - 1.0) * vPedraLado.x, pdTexel.g * 2.0 - 1.0, 0.0);
       pdVista.xy = vec2(pdVista.x * vPedraLado.y - pdVista.y * vPedraLado.z, pdVista.x * vPedraLado.z + pdVista.y * vPedraLado.y);
       pdVista.z = sqrt(max(0.0, 1.0 - dot(pdVista.xy, pdVista.xy)));
