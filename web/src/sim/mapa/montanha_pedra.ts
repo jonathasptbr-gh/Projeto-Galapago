@@ -295,7 +295,7 @@ const escadaAli = (x: number, z: number, sobe: number, semente: number): number 
 
 function noDoMiolo(w: Mundo, x: number, z: number, semente: number, longe: LongeDaAgua): number {
   // Fora da montanha o chão é o de sempre, ponto a ponto.
-  const c = noCaminho(w, x, z), [h, agua] = somaDaMontanha(x, z, semente) > ROCHA_DE - ROCHA_RUIDO ? chaoEAgua(w, x, z, semente, longe) : [longe.chao(x, z, semente), daAgua(w, x, z, LONGE_MESMO, semente, longe)], vivo = chaoVivo(c, h, agua, c.beira < 7 ? foraDoCorredor(x, z, semente, agua, longe) : 1);
+  const c = noCaminho(w, x, z), [h, agua] = somaDaMontanha(x, z, semente) > ROCHA_DE - ROCHA_RUIDO ? chaoEAgua(w, x, z, semente, longe) : [longe.chao(x, z, semente), daAgua(w, x, z, LONGE_MESMO, semente, longe)], vivo = chaoVivo(c, h, c.beira < 7 && agua < OMBRO_SECO[1] ? Math.min(agua, longe.beira(x, z, semente)) : agua, c.beira < 7 ? foraDoCorredor(x, z, semente, agua, longe) : 1);
   if (somaDaMontanha(x, z, semente) <= 0) return vivo;
   const q = encostaAli(w, x, z, semente, c, agua, longe);
   if (q <= 0) return vivo;

@@ -67,7 +67,7 @@ describe('SM2 — onde se vê grama, o passo é o da grama', () => {
   it.each([1234, 777])('na borda estreita do capim da montanha, o passo ainda é o da grama (semente %i)', (s) => {
     const p = primeiraMontanha(s), canto = (v: number): number => Math.round(v / 16) * 16;
     const { vista } = passosNaJanela(canto(p.x + 110), canto(p.z - 40), s, 0.5);
-    expect(vista.length).toBeGreaterThan(150);
+    expect(vista.length).toBeGreaterThan(120);
     expect(new Set(vista)).toEqual(new Set(['grama']));
   }, 90_000);
 

@@ -88,7 +88,8 @@ describe.each([33, 75, 92, 104, 112, 122, 42, 7])('semente %i', (s) => {
     expect(Math.max(...noCume) - Math.min(...noCume)).toBeLessThan(0.1);
   });
 
-  it('junto da água a trilha não cava nem aterra a margem', () => {
+  // A que cava pouco escapa daqui; a água sem margem quem acusa é o `m0_montanha_agua`.
+  it('junto da água a trilha não aterra a margem', () => {
     const vistos = new Set<string>();
     let margem = 0, mexida = 0;
     for (const c of caminhosDaMontanha(s, LONGE_DO_RELEVO)) for (let i = 0; i < c.x.length; i++) if (LONGE_DO_RELEVO(c.x[i], c.z[i], 10, s) < 10) for (let a = -8; a <= 8; a++) for (let b = -8; b <= 8; b++) {

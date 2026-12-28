@@ -10,7 +10,7 @@ import { gerarJanela } from '../src/sim/mapa/janela';
 import { RAIO_MACICO, primeiraMontanha } from '../src/sim/mapa/montanha';
 import { blocosPerto, caminhosDaMontanha, chaoDoMiolo, pedraEm, pedrasNaArea, type PedrasProntas } from '../src/sim/mapa/montanha_pedra';
 
-/** O alcance de um bloco: a até isto da borda da área, a pedra que toca o ponto pode ser de fora dela. */
+/** Até onde se procuram os blocos de um ponto: a até isto da borda da área, a pedra que toca o ponto pode ser de fora dela. */
 const ALCANCE = 10;
 const PROIBIDA = new Proxy((() => { throw new Error('rocha a frio'); }) as unknown as typeof LONGE_DO_RELEVO, { get: () => { throw new Error('rocha a frio'); } });
 
