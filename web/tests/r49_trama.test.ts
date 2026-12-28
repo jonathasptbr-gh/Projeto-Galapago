@@ -117,10 +117,10 @@ describe.each([33, 75, 92, 104, 112, 122, 42, 7])('semente %i', (s) => {
   });
 });
 
-/** Os nós da treliça a até `raio` (u) de um trecho de trilha perto da água, uma vez cada. */
-function* juntoDaAgua(s: number, raio: number): Generator<readonly [number, number]> {
+/** Os nós da treliça a até `raio` (u) de um trecho de trilha a menos de `agua` (u) dela, uma vez cada. */
+function* juntoDaAgua(s: number, raio: number, agua = 14): Generator<readonly [number, number]> {
   const vistos = new Set<string>();
-  for (const c of caminhosDaMontanha(s, LONGE_DO_RELEVO)) for (let i = 0; i < c.x.length; i++) if (LONGE_DO_RELEVO(c.x[i], c.z[i], 14, s) < 14) for (let a = -2 * raio; a <= 2 * raio; a++) for (let b = -2 * raio; b <= 2 * raio; b++) {
+  for (const c of caminhosDaMontanha(s, LONGE_DO_RELEVO)) for (let i = 0; i < c.x.length; i++) if (LONGE_DO_RELEVO(c.x[i], c.z[i], agua, s) < agua) for (let a = -2 * raio; a <= 2 * raio; a++) for (let b = -2 * raio; b <= 2 * raio; b++) {
     const x = Math.round(2 * c.x[i] + a) / 2, z = Math.round(2 * c.z[i] + b) / 2, k = `${x},${z}`;
     if (vistos.has(k)) continue;
     vistos.add(k);
@@ -157,6 +157,26 @@ it.each([44, 42, 6, 65])('semente %i: a trilha não ergue muro na beira da água
   }
   expect(beiras).toBeGreaterThan(200);
   expect(pior, onde).toBeLessThan(0.8);
+});
+
+// A rampa do aterro acabava de uma vez onde a procura da lâmina acaba: na 22, 3 u no meio da trilha.
+it.each([22, 5, 6, 42])('semente %i: perto da água o leito da trilha não tem degrau', (s) => {
+  let pares = 0, pior = 0, onde = '';
+  for (const [x, z] of juntoDaAgua(s, 8, 20)) {
+    const c = caminhoEm(x, z, s, LONGE_DO_RELEVO);
+    // Longe da água não há rampa, e entre duas trilhas de níveis diferentes há rocha.
+    if (c.beira >= -0.3 || LONGE_DO_RELEVO(x, z, 16, s) >= 16) continue;
+    for (const [u, v] of [[0.5, 0], [0, 0.5]]) {
+      const d = caminhoEm(x + u, z + v, s, LONGE_DO_RELEVO);
+      if (d.beira >= -0.3) continue;
+      pares++;
+      const sobe = (f: typeof chaoDoMiolo): number => Math.abs(f(x + u, z + v, s, LONGE_DO_RELEVO) - f(x, z, s, LONGE_DO_RELEVO));
+      const degrau = sobe(chaoDoMiolo) - sobe(LONGE_DO_RELEVO.chao) - Math.abs(d.h - c.h);
+      if (degrau > pior) { pior = degrau; onde = `${x},${z}`; }
+    }
+  }
+  expect(pares).toBeGreaterThan(10_000);
+  expect(pior, onde).toBeLessThan(1.3);
 });
 
 // Medida pelo contorno da lâmina, que acaba na caixa do rio, a trilha saltava com ele: de 4 a 8 saltos nestas.

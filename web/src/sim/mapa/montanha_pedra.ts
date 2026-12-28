@@ -267,8 +267,9 @@ function chaoVivo(c: NoCaminho, h: number, agua: number, fora: number): number {
 
 /** Quanto (u) o aterro da trilha sobe por unidade de distância da lâmina. */
 const ATERRO = 0.8;
-/** Os nós da treliça em volta, do mais perto ao mais longe (u), até onde se procura a lâmina. */
+/** Os nós da treliça em volta, do mais perto ao mais longe (u), até onde se procura a lâmina; de `RAMPA_ATE` em diante o aterro alto volta aos poucos ao inteiro, ou acabaria num degrau. */
 const PROCURA = 8;
+const RAMPA_ATE = 3;
 const EM_VOLTA: ReadonlyArray<readonly [number, number, number]> = (() => {
   const n = Math.round(PROCURA / NO), l: Array<readonly [number, number, number]> = [];
   for (let a = -n; a <= n; a++) for (let b = -n; b <= n; b++) if (hipot(a, b) <= n) l.push([a, b, hipot(a, b) * NO]);
@@ -295,7 +296,7 @@ function aterroNaBeira(w: Mundo, x: number, z: number, h: number, y: number, agu
   const i = Math.round(x / NO), j = Math.round(z / NO), ate = (y - h) / ATERRO;
   for (const [a, b, d] of EM_VOLTA) {
     if (d >= ate) break;
-    if (naLamina(w, i + a, j + b, semente, longe)) return h + ATERRO * d;
+    if (naLamina(w, i + a, j + b, semente, longe)) return h + ATERRO * d + (y - h - ATERRO * d) * smoothstep(RAMPA_ATE, PROCURA, d);
   }
   return y;
 }
