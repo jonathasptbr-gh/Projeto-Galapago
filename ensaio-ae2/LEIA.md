@@ -42,8 +42,8 @@ mais clara e a mais escura e escolhe um lado. Entra no lugar do FXAA, com o mesm
 
 | lugar | hoje: chamadas / mil triângulos | sem pré-passes | + planta baixa e tronco sem sombra | + metade da grama |
 |---|---|---|---|---|
-| mata 577,-835 | 252 / 415 | 214 / 322 | 208 / 304 | 204 / 210 |
-| mata 513,-627 (verão) | 195 / 331 | 163 / 261 | 125 / 204 | 145 / 168 |
+| mata fechada 513,-627 (verão) | 252 / 415 | 214 / 322 | 208 / 304 | 204 / 210 |
+| mata 577,-835 | 195 / 331 | 163 / 261 | 125 / 204 | 145 / 168 |
 | cachoeira | 212 / 356 | 205 / 316 | 159 / 283 | 202 / 197 |
 
 - O estilo sozinho não muda triângulo nem chamada: as diferenças vistas são do quadro em que o mapa de sombra se refaz.
