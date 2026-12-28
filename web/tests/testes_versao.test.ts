@@ -98,8 +98,6 @@ describe('testes da versão (⚙ MEDIÇÃO E TESTES)', () => {
       'tela_gira.ts: lerPreferencia(CHAVE)',
       // O LIMITE DE QUADROS vale também no ensaio: o mapa mede no ritmo em que se joga, e o diz em `configuracao`.
       'main.ts: lerPreferencia(CHAVE_LIMITE_QUADROS)',
-      // A ÁGUA também: o mapa mede a que se joga, e o diz em `configuracao`.
-      'main.ts: lerPreferencia(CHAVE_AGUA)',
       // Leitor passado adiante: o som (não muda o quadro).
       'audio/som_jogo.ts: = lerPreferencia,',
     ]);

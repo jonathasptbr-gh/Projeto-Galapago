@@ -137,14 +137,11 @@ test('SOBREVIVÊNCIA desligada: abre no lugar do link às 9 h, a vida espera int
   expect(em30.rodou.slice(32)).toMatch(/^1?(01)+0?$/);
   expect(em30.fps).toBe('30 FPS');
   expect((await quadrosDaTela(page, 120)).rodou.slice(48)).toMatch(/^0{0,3}(1000)+1?0{0,2}$/);
-  await expect(page.locator('#tamanhoAgua')).toHaveText('ÁGUA: 1/3');
-  await botao(page, 'tamanhoAgua');
   const pulo = await page.evaluate(() => window.__GALAPAGO__.corpo.puloAuto);
   await page.reload({ waitUntil: 'domcontentloaded' });
   await pronto(page);
   expect(await page.evaluate(() => window.__GALAPAGO__.corpo.puloAuto)).toBe(pulo);
   await expect(page.locator('#limiteQuadros')).toHaveText('LIMITE DE QUADROS: 30');
-  await expect(page.locator('#tamanhoAgua')).toHaveText('ÁGUA: 1/4');
   await expect(page.locator('#fpsTela')).toHaveText(/^\d+ FPS$/, { timeout: 60_000 });
   expect(await page.evaluate(() => localStorage.getItem('galapago-vida-v1'))).toBe(VIDA);
   const recarregou = page.waitForEvent('load');
