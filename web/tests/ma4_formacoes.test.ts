@@ -109,8 +109,8 @@ describe('MA4: pináculos e arcos', () => {
 describe('MA4: a laje rente ao chão', () => {
   it('há lajes nos patamares, uma aqui, outra ali, e nenhuma barra', () => {
     MONTANHA.ligada = true;
-    const lajes = [42, 3].flatMap((s) => { const q = gigantesDoRelevo(s)[1]; return em(q.x, q.z, s, 80); }).filter((p) => p.forma === 'laje');
-    expect(lajes.length).toBeGreaterThan(3);
+    const lajes = [42, 3].flatMap((s) => { const m = primeiraMontanha(s); return em(m.x, m.z, s, 80); }).filter((p) => p.forma === 'laje');
+    expect(lajes.length).toBeGreaterThan(8);
     for (const p of lajes) expect(p.barra).toBe(false);
   });
 
