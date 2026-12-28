@@ -48,8 +48,6 @@ export interface LongeDaAgua {
   /** O nível (u) da água no ponto, ou `null` no seco; as cachoeiras da área; e a distância (u, até 6) à travessia de pedras. */
   nivel(x: number, z: number, semente: number): number | null;
   quedas(x0: number, z0: number, x1: number, z1: number, semente: number): readonly Queda[];
-  /** A distância (u) à beira de verdade da lâmina, 0 dentro dela: a medida principal alisa o contorno e chega a errar 4 u. Longe de toda água, infinita. */
-  beira(x: number, z: number, semente: number): number;
   passo(x: number, z: number, semente: number): number;
   /** A distância (u, até 6) ao corredor por onde se chega à travessia. */
   chegada(x: number, z: number, semente: number): number;

@@ -189,7 +189,6 @@ const longeDaAgua: LongeDaAgua = Object.assign(
   (x: number, z: number, alcance: number, semente: number) => distanciaDaAguaEm(x, z, alcance, semente, baseJogo), {
     chao: chaoComAgua,
     nivel: (x: number, z: number, semente: number) => aguaFixaEm(x, z, semente)?.nivel ?? null,
-    beira: (x: number, z: number, semente: number) => Math.max(0, -aguaComBordaEm(x, z, semente).borda),
     quedas: (x0: number, z0: number, x1: number, z1: number, semente: number) => cachoeirasNaArea(x0, z0, x1, z1, semente),
     passo: (x: number, z: number, semente: number) => pertoDeTravessia(x, z, 6, semente),
     chegada: (x: number, z: number, semente: number) => chegadaDaTravessia(x, z, 6, semente),

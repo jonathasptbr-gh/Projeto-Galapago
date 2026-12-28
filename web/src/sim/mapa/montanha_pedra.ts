@@ -263,6 +263,14 @@ function chaoVivo(c: NoCaminho, h: number, agua: number, fora: number): number {
   return h + (c.h - h) * (1 - smoothstep(2.4 * ombro, ate, c.beira)) * smoothstep(1.4, 4, agua);
 }
 
+/** Quanto (u) abaixo do nível a trilha deixa o fundo que ela aterraria. */
+const FUNDO = 0.2;
+/** O chão vivo `y`, sem secar a lâmina: a distância `agua` alisa o contorno dela e erra até uns 4 u, e o aterro da trilha entrava no lago. */
+function noFundo(x: number, z: number, h: number, y: number, agua: number, semente: number, longe: LongeDaAgua): number {
+  const nivel = y > h && agua < OMBRO_SECO[1] ? longe.nivel(x, z, semente) : null;
+  return nivel === null ? y : Math.min(y, Math.max(h, nivel - FUNDO));
+}
+
 /** Quanto (0..1) o ponto é encosta de pedra: fora do caminho, da beira d'água e do campo do pé. */
 function encostaAli(w: Mundo, x: number, z: number, semente: number, c: NoCaminho, agua: number, longe: LongeDaAgua): number {
   const s0 = sal(S + 1, semente), pe = ROCHA_DE + ROCHA_RUIDO * (ruidoValor(x / 26, z / 26, s0) - 0.5) + 3 * (ruidoValor(x / 7, z / 7, s0 + 1) - 0.5);
@@ -295,7 +303,7 @@ const escadaAli = (x: number, z: number, sobe: number, semente: number): number 
 
 function noDoMiolo(w: Mundo, x: number, z: number, semente: number, longe: LongeDaAgua): number {
   // Fora da montanha o chão é o de sempre, ponto a ponto.
-  const c = noCaminho(w, x, z), [h, agua] = somaDaMontanha(x, z, semente) > ROCHA_DE - ROCHA_RUIDO ? chaoEAgua(w, x, z, semente, longe) : [longe.chao(x, z, semente), daAgua(w, x, z, LONGE_MESMO, semente, longe)], vivo = chaoVivo(c, h, c.beira < 7 && agua < OMBRO_SECO[1] ? Math.min(agua, longe.beira(x, z, semente)) : agua, c.beira < 7 ? foraDoCorredor(x, z, semente, agua, longe) : 1);
+  const c = noCaminho(w, x, z), [h, agua] = somaDaMontanha(x, z, semente) > ROCHA_DE - ROCHA_RUIDO ? chaoEAgua(w, x, z, semente, longe) : [longe.chao(x, z, semente), daAgua(w, x, z, LONGE_MESMO, semente, longe)], vivo = noFundo(x, z, h, chaoVivo(c, h, agua, c.beira < 7 ? foraDoCorredor(x, z, semente, agua, longe) : 1), agua, semente, longe);
   if (somaDaMontanha(x, z, semente) <= 0) return vivo;
   const q = encostaAli(w, x, z, semente, c, agua, longe);
   if (q <= 0) return vivo;
