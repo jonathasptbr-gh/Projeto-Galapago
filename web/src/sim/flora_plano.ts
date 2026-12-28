@@ -36,7 +36,7 @@ import { biomaDaMoita, folhaLargaNoAlto, moitaNoAlto, tortaPeloVento } from './m
 import { MALHA_GIESTA, PREFIXO_URZAL, PREFIXO_URZE, urzeDaCelula } from './urze';
 import { pedrasDaMontanha } from './mapa/pedras_montanha';
 import { CASTELO, peTirado, vaosDosCastelos } from './mapa/pedras_serra';
-import { TRONCO_DO_MARCO, chaoDaZona, marcosNaArea } from './mapa/mata_zonas';
+import { TRONCO_DO_MARCO, biomaDaMata, chaoDaZona, marcosNaArea } from './mapa/mata_zonas';
 import { serraPorCima } from './mapa/serra';
 import { moitaDoAbrigo } from './mapa/zonas_serra';
 import { ZIMBRO } from './zimbro';
@@ -1023,7 +1023,7 @@ export function planejarFlora(
         if (hash2(wx, wz, spec.sal) >= spec.prob * densidadeSub * (spec.tipo === 'rocha' ? 1 : folhaLarga) * naZona(spec.tipo)) continue;
         const lista = malhasSub.get(spec.tipo) ?? [];
         if (!lista.length) continue;
-        if (spec.tipo === 'galho' && !BIOMAS_GALHO.has(bioma)) continue;
+        if (spec.tipo === 'galho' && !BIOMAS_GALHO.has(biomaDaMata(bioma, wx + 0.5, wz + 0.5, mapa.semente))) continue;
         let malha = varianteNoBloco(lista, wx, wz, VARIANTES_POR_BLOCO[spec.tipo]);
         // R6: 1 recente para 3 antigas, pela regra do mapa (`sim/caidas`); um
         // asset sem as malhas da recente (sem `malhasDeCaidos`) faz todas antigas.

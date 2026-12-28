@@ -78,7 +78,7 @@ import { abrigoDeCaidas, ponteDeCaidas, troncoAntigoEm, type FormaCaida } from '
 import { cascaDaArvore, galhoDaArvore } from './sim/flora_plano';
 import { encostaSemPlanta } from './sim/mapa/montanha';
 
-import { naClareira, pisoDaMata, sombraNaZona } from './sim/mapa/mata_zonas';
+import { biomaDaMata, naClareira, pisoDaMata, sombraNaZona } from './sim/mapa/mata_zonas';
 import { serraEm } from './sim/mapa/serra';
 import { pedraSoltaEm } from './sim/mapa/chao_pedras';
 import { chunksDasLajes } from './sim/mapa/chao_pedras';
@@ -1706,7 +1706,7 @@ const mundoMicro: MundoMicroView = {
     }
     return melhor;
   },
-  bioma: (x, z) => (mapaJanela ? biomaNaJanela(mapaJanela, x, z) : 'planicie'),
+  bioma: (x, z) => (mapaJanela ? biomaDaMata(biomaNaJanela(mapaJanela, x, z), x, z, mapaJanela.semente) : 'planicie'),
   lago: (x, z) => !!mapaJanela && aguaComBordaEm(x, z, mapaJanela.semente).agua?.tipo === 'lago',
   // As pedras grandes na água: o peixe se esconde no vão entre duas.
   pedras: (x, z, raio) => {

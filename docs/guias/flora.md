@@ -81,7 +81,7 @@ Dados: `flora_especies.json`
   - **Na [floresta longa](mundo.md#campo-bacias-e-biomas)** (`NA_LONGA`) a clareira é rara e menor, e a trilha ainda liga os nós. As árvores se repartem num quadro de 8×8 células (`sorteioDaArvore`), sem vazio nem monte.
   - **As matas dela** (`MATAS`): cada trecho tem árvore dona, porte, luz e chão. No alto do morro, pinheiro com bétula; no fundo do vale, mais salgueiro, com samambaia; no resto, bétula (clara e florida), carvalho ou castanheiro. Pinheiral e salgueiral levam macieira (`fruteiras`), para a comida.
 - **Raízes do barranco:** pendem da borda na parede da beira ([`raiz_malha.ts`](../../web/src/sim/raiz_malha.ts)). `ancoraDaRaiz` as prende no chão desenhado; em parede menos inclinada esticam para fora, não deitam.
-- **Variantes por chunk:** `VARIANTES_POR_BLOCO` limita quantas malhas diferentes de caído e de galho cada bloco usa. O mundo usa todas; cada malha a mais num chunk é uma chamada a mais. Galho só em floresta e margem, sem sombra; cratera ganha escombros de rocha.
+- **Variantes por chunk:** `VARIANTES_POR_BLOCO` limita quantas malhas diferentes de caído e de galho cada bloco usa. O mundo usa todas; cada malha a mais num chunk é uma chamada a mais. Galho só na mata e na margem, sem sombra; cratera ganha escombros de rocha.
 
 **Conferir:** `vegetacao_mapa.test.ts` e `flora_detalhada.test.ts` provam a regra em várias sementes; `flora_worker.test.ts`, que o Worker e a thread principal dão o mesmo plano; `mata_zonas`, `fv1_floresta_longa` e `fv1_matas`, as zonas (⚙ › TELEPORTE › **MATA**, no meio da longa).
 

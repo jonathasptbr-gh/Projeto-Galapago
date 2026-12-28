@@ -487,6 +487,7 @@ Arquivos: `sim/mapa/beira_plantas.ts`, `sim/mapa/plantas_beira.ts`, `sim/mapa/be
 - Cada instância leva dois planos: `codificaPar` põe o segundo na cor, e o shader da grama repete a conta de `quadrosDoJunco`.
 - **Mata até a água:** quanto mais perto dela (até `INCLINA_ALCANCE`), maior a chance de a árvore se curvar para a água (`inclinacaoDaArvore`). Um tronco caído pode deitar da curva de fora para dentro do rio (`troncosNaCurva`).
 - **Mata ciliar:** `chanceCiliar`, em [`vegetacao.ts`](../../web/src/sim/mapa/vegetacao.ts), dá uma segunda chance de árvore junto da água: salgueiro até `SALGUEIRO_ATE`, arvoreta atrás.
+- **Dentro da [floresta longa](mundo.md#campo-bacias-e-biomas)** o chão molhado atrás da margem é mata, nas árvores e nos bichos (`biomaDaMata`): rio, córrego e lago ficam cercados de árvore. Abertos, só a trilha, a clareira e o pântano de água turva.
 - Só essas duas: cada espécie nova é mais um grupo de chamadas. O sorteio é próprio e não muda as outras árvores.
 - **Moita de esconder na mata e no campo** (`moitasDaMata`) usa os mesmos cartões, longe da água.
 - O desenho dos cartões e das espécies está na [flora](flora.md).

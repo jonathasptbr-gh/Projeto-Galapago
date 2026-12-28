@@ -38,7 +38,7 @@ import { aguaComBordaEm, aguaFixaEm, alturaProcedural } from './relevo';
 import { pesosHabitat } from './habitat';
 import { LINHA_ARVORE_MONTANHA, pesoDaMontanha } from './montanha';
 import { biomaDaArvore, chanceDeArvore, porteNoAlto } from './flora_montanha';
-import { FORA_DA_MATA, MAIOR_A_VELHA, MAIS_ARVORE, MATA_ZONAS, VELHA, arvoreDaZona, arvoresNaZona, velhasNaArea, zonaEm } from './mata_zonas';
+import { FORA_DA_MATA, MAIOR_A_VELHA, MAIS_ARVORE, MATA_ZONAS, VELHA, arvoreDaZona, arvoresNaZona, biomaDaMata, velhasNaArea, zonaEm } from './mata_zonas';
 import { porteDaArvore } from './porte';
 import { BASE_DA_F1, escolherArvoreF1, type EspecieF1 } from './flora_f1';
 
@@ -111,7 +111,7 @@ const SAL_POI_TIPO = 26003;
  * Probabilidade de árvore por célula do bioma dominante. G2 (2026-12-04): a
  * margem é mata ciliar rala (entre o campo e a floresta; calibrada para a
  * janela inicial da semente 42 manter as árvores e o orçamento de triângulos
- * de antes) e o pântano quase não tem árvore (banhado aberto). As espécies
+ * de antes) e o pântano quase não tem árvore (banhado aberto; na floresta longa, só o de água turva: `biomaDaMata`). As espécies
  * novas e a pereira são da F1.
  */
 const DENSIDADE_ARVORE: Readonly<Record<string, number>> = {
@@ -459,9 +459,10 @@ function* vegetacaoNaArea(mapa: MapaGerado, semente: number, opcoes: OpcoesVeget
       // como o hash é o mesmo, a mata reduzida é um SUBCONJUNTO da padrão (a
       // mesma célula que perdeu a árvore não ganha outra).
       let temArvore = false;
-      // A margem, o pântano e o campo ficam com as árvores deles.
-      const zona = celula.bioma === 'floresta' ? zonaEm(wx + 0.5, wz + 0.5, semente) : FORA_DA_MATA;
-      const densidade = chanceDeArvore(DENSIDADE_ARVORE[celula.bioma] ?? 0, wx + 0.5, wz + 0.5, semente) * arvoresNaZona(zona);
+      // A margem, o pântano e o campo ficam com as árvores deles; na floresta longa, o chão molhado de água limpa é mata.
+      const doBioma = biomaDaMata(celula.bioma, wx + 0.5, wz + 0.5, semente);
+      const zona = doBioma === 'floresta' ? zonaEm(wx + 0.5, wz + 0.5, semente) : FORA_DA_MATA;
+      const densidade = chanceDeArvore(DENSIDADE_ARVORE[doBioma] ?? 0, wx + 0.5, wz + 0.5, semente) * arvoresNaZona(zona);
       const probabilidade = densidade * fatorArvore;
       const acimaDaLinha =
         pesoDaMontanha(wx + 0.5, wz + 0.5, semente) >= 0.5
@@ -479,7 +480,9 @@ function* vegetacaoNaArea(mapa: MapaGerado, semente: number, opcoes: OpcoesVeget
         const especie = daZona && !ehDaF1(daZona.especie) ? daZona.especie : escolherEspecie(celula.bioma, hash2(wx, wz, SAL_ESPECIE));
         const ax = wx + jitter(wx, wz, SAL_ARVORE_X);
         const az = wz + jitter(wx, wz, SAL_ARVORE_Z);
-        if (especie && inclinacaoJogoEm(ax, az, semente) <= ENCOSTA_MAX_ARVORE) {
+        // No chão molhado, ela guarda da água o mesmo recuo da mata ciliar.
+        const recuada = doBioma === celula.bioma || -aguaComBordaEm(ax, az, semente).borda >= CILIAR_DE;
+        if (especie && recuada && inclinacaoJogoEm(ax, az, semente) <= ENCOSTA_MAX_ARVORE) {
           temArvore = true;
           // MA3: na encosta da montanha as árvores são as da serra (a conífera e a arvoreta).
           const especieF1 = pinheiro ? 'conifera' : daZona ? (ehDaF1(daZona.especie) ? daZona.especie : null) : escolherArvoreF1(biomaDaArvore(celula.bioma, ax, az, semente), wx, wz);
