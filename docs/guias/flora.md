@@ -369,7 +369,7 @@ A cor é **pintada** na arte, ao contrário da grama, para a planta se separar d
 - `BOIA_VIES` puxa o vértice para a câmera: a lâmina ondula e cortava a folha. Na tela ele quase não anda (centésimos de unidade na borda).
 - `ALFA_BOIA` marca o cartão para a água não o refletir: não há espaço entre a folha e a lâmina. As folhas de um cartão não se tocam (`BOIA_VAO`, `BOIA_RAIO_PX`).
 
-**Moita:** um domo de tufos de folhas (`MOITA_ANEIS`), dois por cartão, feito como as copas: por fora presos no mundo, um para cada lado; no miolo, dois escuros de frente para a câmera. O tufo anda inteiro com vento, passagem e fogo; `comTufos` o abre. A da mata é a mesma, marcada no tom (`TOM_MOITA_MATA`).
+**Moita:** um domo de tufos de folhas (`MOITA_ANEIS`), dois por cartão, como as copas: por fora presos no mundo, um para cada lado; no miolo, dois escuros de frente para a câmera. O tufo anda inteiro com vento, passagem e fogo. A da mata é a mesma, marcada no tom (`TOM_MOITA_MATA`).
 
 **Conferir:** `juncos_r4r5.test.ts`, `beira_viva.test.ts`, `r62_moita_tufos.test.ts`.
 
