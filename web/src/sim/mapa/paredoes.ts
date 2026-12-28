@@ -12,9 +12,10 @@ import { naFaixa } from '../rng';
 import { TAU } from '../vec';
 
 import type { Queda } from './blocos_queda';
-import { type Caminho, caminhoEm, caminhosDaMontanha, pedraEm, receberCaminhos } from './montanha_pedra';
+import { caminhoEm, caminhosDaMontanha, pedraEm, receberCaminhos } from './montanha_pedra';
 import type { DivisaDasRochas } from './rochas_montanha';
 import { hash2, smoothstep } from './ruido';
+import type { AguasDaTrama, Caminho } from './trilhas_montanha';
 
 /** Os gigantes: quantos no máximo e o desnível (u) do primeiro. */
 const GIGANTES = 3;
@@ -65,6 +66,8 @@ export interface LongeDaAgua {
   passo(x: number, z: number, semente: number): number;
   /** A distância (u, até 6) ao corredor por onde se chega à travessia. */
   chegada(x: number, z: number, semente: number): number;
+  /** Os vaus e os lagos do alto, para as trilhas. */
+  aguas(semente: number): AguasDaTrama;
 }
 
 /**
