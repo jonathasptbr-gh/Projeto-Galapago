@@ -40,9 +40,10 @@ describe('folhagem (regra pura)', () => {
     // Outono puxa para amarelo/vermelho: o vermelho da cor A domina o verde.
     expect(p[2].cor_a[0]).toBeGreaterThan(p[2].cor_a[1]);
     expect(p[2].cor_a).not.toEqual(p[1].cor_a);
-    // Inverno: muita folha cai e a paleta fica marrom-acinzentada.
+    // Primavera e verão são verdes de fato; no inverno muita folha cai e a paleta fica marrom-acinzentada.
+    for (const e of [0, 1]) for (const c of [p[e].cor_a, p[e].cor_b]) expect(c[1]).toBeGreaterThan(1.5 * Math.max(c[0], c[2]));
     expect(p[3].queda).toBeGreaterThan(0.5);
-    expect(p[3].cor_a[2]).toBeLessThan(p[0].cor_a[2]);
+    for (const [r, g, b] of [p[3].cor_a, p[3].cor_b]) { expect(r).toBeGreaterThan(g); expect(g).toBeGreaterThan(b); expect(b / r).toBeGreaterThan(0.6); }
     // Verão não derruba folha nenhuma.
     expect(p[1].queda).toBe(0);
     // Estação fora da faixa cai na última; NaN cai na primavera.

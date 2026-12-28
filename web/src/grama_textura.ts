@@ -72,8 +72,8 @@ export interface TexturaCartao {
  * em `grama_view.ts`).
  */
 export const CARTAO_PINTADO_LAMINAS = 7;
-export const CARTAO_PINTADO_TOM_BASE = 0.78;
-export const CARTAO_PINTADO_TOM_BORDA = 0.82;
+export const CARTAO_PINTADO_TOM_BASE = 0.88;
+export const CARTAO_PINTADO_TOM_BORDA = 0.9;
 export const SEMENTE_CARTAO_PINTADO = 20261210;
 
 export function laminasDoCartaoPintado(semente = SEMENTE_CARTAO_PINTADO): LaminaCartao[] {
@@ -85,7 +85,7 @@ export function laminasDoCartaoPintado(semente = SEMENTE_CARTAO_PINTADO): Lamina
     const x = 20 + faixa * (i + 0.15 + r() * 0.7);
     const largura = 16 + r() * 14;
     const altura = 58 + r() * (CARTAO_LADO - 6 - 58);
-    const tom = 0.86 + r() * 0.14;
+    const tom = 0.93 + r() * 0.07;
     const limite = Math.max(4, Math.min(x - 10, CARTAO_LADO - 10 - x));
     const verga = (r() - 0.5) * 2 * limite * 0.8;
     out.push({ x, largura, altura, verga, tom });
@@ -341,7 +341,7 @@ export function texturaBeira(semente = SEMENTE_BEIRA): TexturaBeira {
   };
 
   // --- junco (coluna 0) -----------------------------------------------------
-  const juncoBase = hex('#22381f'), juncoPonta = hex('#557a38'), palha = hex('#9a9456');
+  const juncoBase = hex('#29492b'), juncoPonta = hex('#5c8a3e'), palha = hex('#8c9c4c');
   const tufo = hex('#6e4f2c');
   // B4 (lote L2): hastes INDIVIDUAIS espaçadas na largura do cartão, cada uma
   // na sua faixa e quase ereta — antes saíam de um molho estreito e abriam em

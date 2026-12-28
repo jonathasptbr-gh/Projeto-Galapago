@@ -21,23 +21,33 @@ Dados: `estilo.json`
 |---|---|---|
 | `luz` | luz do céu e sol **de dia**, luz envolvente, maciez da sombra | `ceu_view.ts` |
 | `ceu` | zênite, horizonte, bruma e a cor da sombra das nuvens | `ceu_view.ts`, `mundo_chunks.ts` |
-| `pos` | bruma, brilho do lado do sol, exposição, contraste, saturação, tintas | `render.ts` |
+| `pos` | bruma, brilho do lado do sol e, por estado do mundo, exposição, contraste, saturação, tintas | `render.ts` |
 | `atmosfera` | [feixes, névoa baixa e tilt-shift](#atmosfera) | `render.ts` |
 | `chao` | manchas, grão, clareiras e tom da lâmina de grama | `estilo_chao.ts`, `grama_view.ts` |
 | `agua` | raso e fundo, margem, reflexo | `agua_relevo_view.ts` |
 | `criatura` | [pelo](#aparência-da-criatura) | `criatura_estilo.ts` |
 
 - **Luz:** de dia, céu verde-claro e sol quente. Uma parte da luz do luminar vira **luz envolvente**, alinhada a ele: suaviza a passagem para o lado escuro e o tinge de verde-azulado. Noite e crepúsculo seguem o calendário e, em `pos`, a saturação e a tinta `*_lua_*` e `*_noite`.
-- **Cor da tela:** o tone mapping age na luminância. Depois, em sRGB: saturação, contraste, sombras verde-azuladas, luzes quentes e preto levantado. A bruma clareia o que está longe do foco, no alto da tela.
+- **Cor da tela:** o tone mapping age na luminância. Depois, em sRGB: saturação, contraste, sombras azul-esverdeadas, luzes quentes e preto levantado. A bruma clareia o que está longe do foco, no alto da tela.
 - **Céu:** horizonte creme-esverdeado e zênite azul suave. Na câmera do jogo a abóbada não aparece; o horizonte vale porque dá a cor da névoa, do fundo e do céu refletido na água.
-- **Céu fechado** (chuva, neve, nublado): a luz do céu, a saturação e a tinta das sombras vão aos valores `*_nublado`. Sem isso o verde pinta neve, chuva e pelo.
-- **Chão e grama** ([`estilo_chao.ts`](../../web/src/estilo_chao.ts)): manchas largas, quentes e frias, saem do mesmo ruído do mundo nos dois, então piso e lâmina concordam. A lâmina vai da base escura e fria à ponta clara.
+- **Cada estado tem a sua cor** (`corDaTela`), e a passagem é contínua. Quando dois se juntam, vence o de baixo:
+
+| estado | valores em `pos` | por quê |
+|---|---|---|
+| sol limpo | sem sufixo | o tom vivo |
+| hora dourada (`feixesDoHorario`) | `*_dourado` | mais exposição e sombra quente; com a fria, o chão fica pardo |
+| neve no chão (`neveNaVista`) | `*_neve` | sombra azul e sem tinta quente; o sol e o céu também esfriam (`luz.*_neve`), senão o branco sai creme |
+| céu fechado (chuva, neve, nublado) | `*_nublado` | mais exposição e pouca tinta; com ela, o verde pinta neve, chuva e pelo |
+| noite, com e sem lua | `*_noite`, `*_lua_*` | o olho perde a cor, mais ainda sem lua; a exposição é a do sol limpo, para não clarear a noite |
+
+- **Chão e grama** ([`estilo_chao.ts`](../../web/src/estilo_chao.ts)): manchas largas, quentes e frias, saem do mesmo ruído do mundo nos dois, então piso e lâmina concordam.
+- **O tom é vivo:** a cor vem das massas (chão, copa, água, flor), não do ruído entre lâminas. A lâmina quase não muda da base à ponta, nem de um tufo ao outro (`grama_base`, `grama_variacao`), e o cartão do carpete tem pouco tom gravado (`CARTAO_PINTADO_TOM_BASE`).
 - **Clareiras de terra** são raras. A grama entra nelas cada vez mais rala e baixa (`estiloRala`, faixa mais larga que a do chão pintado), e a terra esfarela na borda, mais escura e úmida.
   - **Restos** ([`chao_restos.ts`](../../web/src/sim/chao_restos.ts)): um ladrilho pintado em código, com torrão, rachadura, pedrinha, graveto, raiz e folha seca. É lido no shader do chão só onde há clareira: nenhum triângulo nem chamada a mais.
   - A folha aumenta com a serapilheira do outono; a pata a varre e bate a terra. Na montanha a clareira segue a da [rocha](render.md).
 - **Outono e inverno:** a lâmina recebe só parte do matiz pintado (`grama_matiz_estacao`), para a cor da estação aparecer.
 
-**Conferir:** `?estacao=`, `?hora=` e `?clima=` ([guia web](web.md#captura-de-tela)); testes `estilo.test.ts`, `chao_estilo.test.ts` e `agua_ceu_estilo.test.ts`.
+**Conferir:** `?estacao=`, `?hora=` e `?clima=` ([guia web](web.md#captura-de-tela)); testes `estilo.test.ts`, `noite_lua.test.ts`, `chao_estilo.test.ts` e `agua_ceu_estilo.test.ts`.
 
 **Armadilhas:**
 
@@ -105,20 +115,20 @@ Arquivos: `criatura_estilo.ts`
 
 O dorso é marfim; pernas, focinho e ponta da cauda, castanho escuro (`criatura` em `estilo.json`). As manchas ficam presas à posição de repouso da pele e acompanham os ossos. É fosco e recebe a luz e a sombra da cena.
 
+- **Realce:** o pelo recebe a luz do céu do quadro (`uElCeu`) mais uma vez (`realce`). Como é a mesma luz da cena, ele escurece com a chuva e com a noite, quando cai a `realce_noite`, e nunca brilha sozinho.
+- **Na neve** (`neveNaVista`) o dorso vai a `claro_neve` e o realce some: ela se lê mais escura que o chão.
 - Só os materiais `Main` e `Main_Light` do modelo mudam. Olhos e nariz ficam com o brilho do GLB.
-- Não há textura, contorno, luz em faixas nem passe extra. Modelo, escala, clipes e regras não mudam.
-- O contraste é só imagem: quem a caça não vê diferença.
+- Não há textura, contorno, luz em faixas nem passe extra. Modelo, escala, clipes e regras não mudam: quem a caça não vê diferença.
 
-Diferença de claridade (L de 0 a 100) entre ela e o chão em volta:
+Diferença de claridade (L de 0 a 100) entre o dorso e o que está em volta:
 
-| campo | mata | margem | chuva na mata | cume | neve | lua cheia | lua nova | incêndio |
-|---|---|---|---|---|---|---|---|---|
-| +7 | +10 | +9 | +15 | +19 | −17 | +5 | +10 | +5 |
+| campo e mata | na água | chuva na mata | neve ao sol | lua cheia, na água | lua nova | incêndio |
+|---|---|---|---|---|---|---|
+| +21 | +7 | +9 | −9 | +4 | +16 | +11 |
 
 - **Armadilha:** a distância de cor média não serve de prova: um cinza escuro fica mais longe da grama que o marfim, e mesmo assim se confunde com a sombra dela. Castanho por inteiro tem a claridade da grama.
-- **Medida:** repetida, ela varia menos de 1, e até 5 no incêndio, onde a chama se move.
-- **Recusada:** a luz de recorte na borda do corpo. Rendia 1 a 4 de claridade e fazia o marfim devolver mais luz do que recebia.
-- **Limite:** ela se destaca mais na mata, na margem, na chuva e no cume. Na neve é mais escura que o chão. À noite ela se acha melhor quanto menos lua há: o chão escurece mais que o marfim.
+- **Recusada:** a luz de recorte na borda do corpo. Rendia 1 a 4 de claridade, menos que o realce.
+- **Limite:** nadando ela se destaca menos. À noite se acha melhor quanto menos lua há: o chão escurece mais que o marfim.
 
 **Conferir:** teste `criatura_estilo.test.ts`.
 

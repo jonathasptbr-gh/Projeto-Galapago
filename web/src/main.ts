@@ -246,7 +246,7 @@ import particulasJson from '../../dados/particulas.json';
 import terrenosJson from '../../dados/terrenos.json';
 import estiloJson from '../../dados/estilo.json';
 import { crescerDaGramaNaArea, gramaDesenhada, type CrescerDaGrama } from './sim/mapa/grama_chunk';
-import { feixesDoHorario, lerEstilo } from './estilo';
+import { feixesDoHorario, lerEstilo, neveNaVista } from './estilo';
 import { definirFolhagemT3, falhasDaCopa, floraIncompleta, instalarQuedaSeguraT3 } from './flora_detalhada';
 import { ESMAECER, ESTADO_ESMAECER } from './sombra_esmaecer';
 import {
@@ -3505,6 +3505,8 @@ const quadroEstilo: QuadroEstilo = {
   nuvens: { tNuvem: { value: new THREE.Texture() }, uNuvemOff: { value: new THREE.Vector2() }, uNuvemForca: { value: 0 }, uNuvemEscala: { value: 0 }, uNuvemTinta: { value: new THREE.Color() } },
   nublado: 0,
   nevoa: 1,
+  dourado: 0,
+  neve: 0,
   fechado: 0,
   noite: 0,
   semLua: 0,
@@ -3514,6 +3516,8 @@ const quadroEstilo: QuadroEstilo = {
   serras: 0,
 };
 const corFeixeLua = new THREE.Color();
+/** Em quanto tempo (s) a luz e a tela acompanham a neve em volta dela. */
+const NEVE_NA_COR_S = 1.5;
 
 function atualizarEstiloDoQuadro(): void {
   if (!ceu || !world) return;
@@ -3538,6 +3542,9 @@ function atualizarEstiloDoQuadro(): void {
   q.semLua = ceu.semLuaAgora;
   const contraste = atm.feixesCeuLimpo + (1 - atm.feixesCeuLimpo) * q.nublado;
   const hora = feixesDoHorario(ceu.elevacaoSolAgora, atm);
+  world.wolf.pelo?.(ceu.neve, ceu.noiteAgora);
+  q.dourado = hora.dourado;
+  q.neve = ceu.neve;
   q.feixes
     .copy(CORES_FEIXES.dia)
     .lerp(ceu.tardeAgora ? CORES_FEIXES.tarde : CORES_FEIXES.manha, hora.dourado)
@@ -4396,6 +4403,10 @@ function quadroDoLoop(now: number): void {
     climaAgora = clima.atualizar(et);
     ceu.aproximacao = aproximacao(rig.height);
     ceu.distanciaFoco = rig.distance;
+    if (superficie && corpo) {
+      const s = superficie, l = localDe(corpo.pos), alvo = neveNaVista((x, z) => s.neveEm(x, z), l.x, l.y);
+      ceu.neve += (alvo - ceu.neve) * (1 - Math.exp(-dtReal / NEVE_NA_COR_S));
+    }
     ceu.atualizar(et, climaAgora, rig.focus, dt, pipeline.scale / 100);
     // R14: a mancha de contato puxada para o lado oposto ao sol (sem sol volta ao pé).
     atualizarSolDaMancha(ceu.forcaSolVisivel, ceu.luminaresAgua.sol);

@@ -77,6 +77,9 @@ interface Paleta {
   /** E8: a hemisférica de dia com céu fechado. */
   hemiCeuNublado: THREE.Color;
   hemiChaoNublado: THREE.Color;
+  corSolNeve: THREE.Color;
+  hemiCeuNeve: THREE.Color;
+  hemiChaoNeve: THREE.Color;
 }
 
 function cor(v: unknown, padrao: string): THREE.Color {
@@ -129,6 +132,9 @@ function paleta(cfg: CeuConfig, e: EstiloLuz, ce: EstiloCeu): Paleta {
     sombraIntensidade: e.sombraIntensidade,
     hemiCeuNublado: new THREE.Color(e.hemiCeuNublado),
     hemiChaoNublado: new THREE.Color(e.hemiChaoNublado),
+    corSolNeve: new THREE.Color(e.corSolNeve),
+    hemiCeuNeve: new THREE.Color(e.hemiCeuNeve),
+    hemiChaoNeve: new THREE.Color(e.hemiChaoNeve),
   };
 }
 
@@ -275,6 +281,8 @@ export class Ceu {
   tardeAgora = false;
   /** Quanto a pinça aproximou (0 na partida, 1 na mínima): empurra a névoa da cena (`nevoa_perto.ts`). */
   aproximacao = 0;
+  /** Quanto a vista está nevada (0–1, `neveNaVista`): o sol e o céu de dia perdem o quente, senão a neve sai creme. */
+  neve = 0;
   /** Da câmera ao foco: a névoa da cena é medida para `DISTANCIA_LONGE` e anda com ela. */
   distanciaFoco = DISTANCIA_LONGE;
 
@@ -531,7 +539,7 @@ export class Ceu {
     }
     this.forcaSombraTroca = sombraNaTrocaDeLuminar((this.dirLuminar.angleTo(this.dirDominante) * 180) / Math.PI);
 
-    this.corSol.copy(pal.corSolNascer).lerp(pal.corSol, smoothstep(2, 18, estado.elevacaoSol));
+    this.corSol.copy(pal.corSolNascer).lerp(this.corAux.copy(pal.corSol).lerp(pal.corSolNeve, this.neve), smoothstep(2, 18, estado.elevacaoSol));
     this.corLuz.copy(this.corSol).lerp(pal.corLua, pesoLua);
     const intensidade = Math.max(intensidadeSol, intensidadeLua);
     // Sem luminar no céu, a cor da luz é a da noite (senão o quente de
@@ -596,8 +604,8 @@ export class Ceu {
     // crepúsculo no chão (sem ela, só a direcional colorida não muda o tom).
     // E8: com céu fechado a hemisférica de dia sai do verde.
     const fechado = smoothstep(0.45, 0.9, nuvens);
-    const ceuDia = this.hemiCeuDiaAgora.copy(pal.hemiCeuDia).lerp(pal.hemiCeuNublado, fechado);
-    const chaoDia = this.hemiChaoDiaAgora.copy(pal.hemiChaoDia).lerp(pal.hemiChaoNublado, fechado);
+    const ceuDia = this.hemiCeuDiaAgora.copy(pal.hemiCeuDia).lerp(pal.hemiCeuNeve, this.neve).lerp(pal.hemiCeuNublado, fechado);
+    const chaoDia = this.hemiChaoDiaAgora.copy(pal.hemiChaoDia).lerp(pal.hemiChaoNeve, this.neve).lerp(pal.hemiChaoNublado, fechado);
     this.hemi.color
       .copy(pal.hemiCeuNoite)
       .lerp(ceuDia, claro)

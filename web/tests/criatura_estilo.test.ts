@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { criarEstiloCriatura } from '../src/criatura_estilo';
 import { ESTILO_PADRAO, lerEstilo } from '../src/estilo';
+import { LUZ_DOS_ELEMENTOS } from '../src/luz_dos_elementos';
 import fonte from '../../dados/estilo.json';
 import { compilar } from './apoio/shader';
 
@@ -65,13 +66,40 @@ describe('E7 — material pintado da criatura', () => {
       expect(s.vertexShader).toContain('#include <skinning_vertex>');
       expect(s.fragmentShader).toContain('diffuseColor.rgb = mix(uCriaturaEscuro, uCriaturaClaro, massa)');
       expect(s.fragmentShader).toContain('massa = manto * (0.92 + 0.08 * massa)'); // LC3: o claro só no dorso
-      expect(s.fragmentShader).not.toMatch(/totalEmissiveRadiance \+?= .*[Cc]riatura/);
+      // O realce é a luz do céu do quadro, a mesma de todos: sem ela, não há brilho nenhum (o `emissive` do modelo é preto).
+      for (const f of corpo) expect(f.mat.emissive.getHex()).toBe(0);
+      expect(s.fragmentShader.match(/totalEmissiveRadiance [+*]?= .*/g)).toEqual(['totalEmissiveRadiance = emissive;', 'totalEmissiveRadiance += diffuseColor.rgb * uElCeu * uCriaturaRealce;']);
+      expect(s.uniforms.uElCeu).toBe(LUZ_DOS_ELEMENTOS.uElCeu);
       expect(s.fragmentShader).toContain('roughnessFactor = uCriaturaRugosidade');
       expect(s.fragmentShader).not.toContain('uCriaturaEstilo');
       expect(s.fragmentShader).toContain('#include <lights_fragment_begin>');
       expect(s.fragmentShader).toContain('#include <fog_fragment>');
       expect(s.fragmentShader).not.toContain('floor('); // cor contínua, não toon em faixas
     }
+  });
+
+  it('o pelo segue o mundo: na neve o dorso escurece e perde o realce; de noite o realce quase some', () => {
+    const mat = new THREE.MeshStandardMaterial();
+    mat.name = 'Main';
+    const e = ESTILO_PADRAO.criatura, geo = new THREE.BoxGeometry(), root = new THREE.Group();
+    root.add(new THREE.Mesh(geo, mat));
+    const pelo = criarEstiloCriatura(root, e);
+    const u = compilar(mat, THREE.ShaderLib.standard).uniforms;
+    const em = (neve: number, noite: number): [string, number] => { pelo(neve, noite); return [u.uCriaturaClaro.value.getHexString(), u.uCriaturaRealce.value]; };
+    expect(em(0, 0)).toEqual([e.claro.slice(1), e.realce]);
+    expect(em(0, 1)).toEqual([e.claro.slice(1), e.realceNoite]);
+    for (const noite of [0, 0.5, 1]) expect(em(1, noite)).toEqual([e.claroNeve.slice(1), 0]);
+    expect(e.realceNoite).toBeLessThan(e.realce / 2);
+    const lum = (hex: string): number => { const c = new THREE.Color(hex); return 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b; };
+    expect(lum(e.claroNeve)).toBeLessThan(lum(e.claro) * 0.6);
+    // Sem salto: em passos de 1/20, cada degrau é uma fração pequena do caminho.
+    for (let i = 1; i <= 20; i++) {
+      expect(Math.abs(em(i / 20, 0)[1] - em((i - 1) / 20, 0)[1])).toBeLessThan(0.06 * e.realce);
+      expect(Math.abs(em(0, i / 20)[1] - em(0, (i - 1) / 20)[1])).toBeLessThan(0.06 * e.realce);
+    }
+    // E volta: sair da neve e da noite devolve o pelo do dia.
+    expect(em(0, 0)).toEqual([e.claro.slice(1), e.realce]);
+    geo.dispose(); mat.dispose();
   });
 
   it('encadeia hook anterior e não repete patch em material compartilhado', () => {

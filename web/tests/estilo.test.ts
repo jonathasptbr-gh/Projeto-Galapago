@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import fonte from '../../dados/estilo.json';
-import { ESTILO_PADRAO, feixesDoHorario, lerEstilo } from '../src/estilo';
+import { ESTILO_PADRAO, corDaTela, feixesDoHorario, lerEstilo, neveNaVista, type CorDaTela, type EstadoDaCor } from '../src/estilo';
 
 describe('estilo visual (E1–E2)', () => {
   it('dados/estilo.json lê sem cair no padrão', () => {
@@ -73,6 +73,68 @@ describe('estilo visual (E1–E2)', () => {
     expect(alto.nevoa).toBeCloseTo(a.nevoaMeioDia);
     expect(baixo.nevoa).toBe(1);
     expect(feixesDoHorario(-20, a).nevoa).toBeCloseTo(a.nevoaMeioDia);
+  });
+
+  describe('a cor da tela em cada estado do mundo', () => {
+    const P = ESTILO_PADRAO.pos;
+    const cor = (q: Partial<EstadoDaCor>, p = P): CorDaTela => corDaTela(p, { dourado: 0, neve: 0, fechado: 0, noite: 0, semLua: 0, ...q }, { exposicao: 0, contraste: 0, saturacao: 0, forcaSombra: 0, forcaLuz: 0 });
+
+    it('cada estado puro chega ao seu valor nos dados', () => {
+      const v = (exposicao: number, contraste: number, saturacao: number, forcaSombra: number, forcaLuz: number): CorDaTela => ({ exposicao, contraste, saturacao, forcaSombra, forcaLuz });
+      const casos: [Partial<EstadoDaCor>, CorDaTela][] = [
+        [{}, v(P.exposicao, P.contraste, P.saturacao, P.forcaSombra, P.forcaLuz)],
+        [{ dourado: 1 }, v(P.exposicaoDourado, P.contraste, P.saturacao, P.forcaSombraDourado, P.forcaLuz)],
+        [{ neve: 1 }, v(P.exposicaoNeve, P.contrasteNeve, P.saturacaoNeve, P.forcaSombraNeve, P.forcaLuzNeve)],
+        [{ fechado: 1 }, v(P.exposicaoNublado, P.contrasteNublado, P.saturacaoNublado, P.forcaSombraNublado, P.forcaLuz)],
+        [{ noite: 1 }, v(P.exposicao, P.contrasteNoite, P.saturacaoLuaCheia, P.forcaSombraNoite, P.forcaLuz)],
+        [{ noite: 1, semLua: 1 }, v(P.exposicao, P.contrasteNoite, P.saturacaoLuaNova, P.forcaSombraNoite, P.forcaLuz)],
+      ];
+      for (const [q, esperado] of casos) for (const k of Object.keys(esperado) as (keyof CorDaTela)[]) expect(cor(q)[k], `${JSON.stringify(q)} ${k}`).toBeCloseTo(esperado[k], 9);
+    });
+
+    it('dois estados juntos: a noite vence o céu fechado, que vence a neve, que vence a hora dourada', () => {
+      const semLuz = ({ forcaLuz: _, ...o }: CorDaTela): Omit<CorDaTela, 'forcaLuz'> => o;
+      const perto = (a: Partial<EstadoDaCor>, b: Partial<EstadoDaCor>): void => {
+        const x = semLuz(cor(a)), y = semLuz(cor(b));
+        for (const k of Object.keys(x) as (keyof typeof x)[]) expect(x[k], `${JSON.stringify(a)} ${k}`).toBeCloseTo(y[k], 9);
+      };
+      perto({ dourado: 1, neve: 1 }, { neve: 1 });
+      perto({ dourado: 1, neve: 1, fechado: 1 }, { fechado: 1 });
+      perto({ dourado: 1, neve: 1, fechado: 1, noite: 1 }, { noite: 1 });
+      // A tinta quente da luz some com a neve em qualquer hora e céu: ela é que deixaria o branco creme.
+      for (const q of [{}, { dourado: 1 }, { fechado: 1 }, { noite: 1 }]) expect(cor({ ...q, neve: 1 }).forcaLuz).toBe(P.forcaLuzNeve);
+    });
+
+    it('a passagem entre dois estados quaisquer não salta', () => {
+      const eixos = ['dourado', 'neve', 'fechado', 'noite', 'semLua'] as const;
+      const n = 50;
+      for (const eixo of eixos) for (let base = 0; base < 32; base++) {
+        const fixo = Object.fromEntries(eixos.map((e, i) => [e, (base >> i) & 1]));
+        let antes = cor({ ...fixo, [eixo]: 0 });
+        for (let i = 1; i <= n; i++) {
+          const agora = cor({ ...fixo, [eixo]: i / n });
+          for (const k of Object.keys(agora) as (keyof CorDaTela)[]) expect(Math.abs(agora[k] - antes[k])).toBeLessThanOrEqual(1 / n + 1e-9);
+          antes = agora;
+        }
+      }
+    });
+
+    it('escreve no objeto do quadro, sem criar outro', () => {
+      const saida = { exposicao: 0, contraste: 0, saturacao: 0, forcaSombra: 0, forcaLuz: 0 };
+      expect(corDaTela(P, { dourado: 0, neve: 0, fechado: 0, noite: 0, semLua: 0 }, saida)).toBe(saida);
+    });
+  });
+
+  it('a neve na vista: nada sem neve, cheia com ela em volta ou com meia vista de água, e sem salto na borda', () => {
+    expect(neveNaVista(() => 0, 10, -7)).toBe(0);
+    expect(neveNaVista(() => 1, 10, -7)).toBe(1);
+    const margem = (x: number): number => (x > 0 ? 0 : 1);
+    expect(neveNaVista(margem, 0, 0)).toBe(1);
+    expect(neveNaVista(margem, 40, 0)).toBe(0);
+    // Uma mancha só, do tamanho dela, não muda a luz do mundo.
+    expect(neveNaVista((x, z) => (Math.hypot(x, z) < 2 ? 1 : 0), 0, 0)).toBe(0);
+    let antes = 0;
+    for (let k = 0; k <= 1; k += 0.02) { const v = neveNaVista(() => k, 0, 0); expect(v).toBeGreaterThanOrEqual(antes); expect(v - antes).toBeLessThan(0.12); antes = v; }
   });
 
   it('o visual não tem mais chave: só os números dos dados', () => {

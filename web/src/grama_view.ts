@@ -1067,7 +1067,7 @@ const LAMINA_MINIMA_VERTICE = `#include <project_vertex>
  * sem a chave fica igual (a grama não clareia nem escurece).
  */
 const LAMINA_FUNDO_ALTURA = 0.3;
-const LAMINA_FUNDO_TOM = 0.75;
+const LAMINA_FUNDO_TOM = 0.85;
 const LAMINA_MINIMA_FRAGMENTO = `#ifdef ${DEFINE_LAMINA_MINIMA}
       vec3 laminaFundo = corMediaDaGrama(vQuente, 0.5, ${LAMINA_FUNDO_ALTURA.toFixed(3)});
       corPintada = mix(laminaFundo, corPintada, clamp(vLaminaLarg.x / max(vLaminaLarg.y, 1e-4), 0.0, 1.0));
