@@ -33,6 +33,7 @@ import { RELEVO_NOVO } from './mapa/relevo_opcao';
 import { coberturaDaMontanha } from './mapa/cobertura_montanha';
 import { lugarEm, trocaDoLugar } from './mapa/lugar_planta';
 import { biomaDaMoita, folhaLargaNoAlto, moitaNoAlto, tortaPeloVento } from './mapa/flora_montanha';
+import { moitasNoPlato } from './mapa/platos_montanha';
 import { MALHA_GIESTA, PREFIXO_URZAL, PREFIXO_URZE, urzeDaCelula } from './urze';
 import { pedrasDaMontanha } from './mapa/pedras_montanha';
 import { CASTELO, peTirado, vaosDosCastelos } from './mapa/pedras_serra';
@@ -1134,7 +1135,7 @@ export function planejarFlora(
         const bioma = biomaDaMoita(doMapa, wx, wz, mapa.semente);
         // Na serra a moita só nasce no abrigo da pedra.
         if (serraPorCima(wx + 0.5, wz + 0.5, mapa.semente) > 0.5) continue;
-        const quantas = densidadeSub * chaoDaZona('moita', wx + 0.5, wz + 0.5, mapa.semente);
+        const quantas = densidadeSub * chaoDaZona('moita', wx + 0.5, wz + 0.5, mapa.semente) * moitasNoPlato(wx + 0.5, wz + 0.5, mapa.semente);
         const daColonia = especieF2DaCelula(wx, wz, bioma, mapa.semente, quantas);
         const sorteada = daColonia ?? arbustoMiudoDaCelula(wx, wz, bioma, mapa.semente, quantas);
         if (!sorteada) continue;

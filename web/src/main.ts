@@ -136,7 +136,8 @@ import URL_WORKER_PREPARO from './prefetch_worker?worker&url';
 import { MARGEM_BACIAS, alturaVisivelPeloTeto, copasDeBuffer, relvaEm, type CopaParticula, type EstaticoJanela } from './sim/mapa/estatico_janela';
 import { instalarBacias, type Bacia } from './sim/mapa/hidrografia';
 import { instalarRavinas, type RavinaPronta } from './sim/mapa/relevo_formas';
-import { instalarPedras, type PedrasProntas } from './sim/mapa/montanha_pedra';
+import { instalarPedras, temCaminhos, type PedrasProntas } from './sim/mapa/montanha_pedra';
+import { jardimEm } from './sim/mapa/platos_montanha';
 import { dentroDoCampo } from './sim/mapa/altura_jogo';
 import { temperaturaSobre } from './sim/mapa/temperatura';
 import { resumoDaFlora } from './flora_detalhada';
@@ -1689,6 +1690,8 @@ const aguaMicro = consultasComSelos({
 const esperaBacias = new EsperaBacias(() => planoNoWorker !== null);
 /** LC5: o ponto é relva de uma clareira da mata? */
 const relvaDaMata = (x: number, z: number): boolean => !!mapaJanela && naClareira(x, z, mapaJanela.semente);
+/** R49: o andar do platô da trilha ali; antes de a trama chegar do Worker, nenhum. */
+const andarDoPlato = (x: number, z: number): string | null => (mapaJanela && temCaminhos(mapaJanela.semente) ? jardimEm(x, z, mapaJanela.semente)?.andar ?? null : null);
 const mundoMicro: MundoMicroView = {
   ...aguaMicro,
   entorno: (x, z, raio) => !coordenador?.workerAtivo || coordenador.workerFalhou || esperaBacias.pronto(x, z, raio, mapaJanela?.semente ?? 42),
@@ -1696,7 +1699,8 @@ const mundoMicro: MundoMicroView = {
   // R6: larvas e insetos na casca do tronco caído antigo.
   troncoAntigo: (x, z) => troncoAntigoEm(caidasDaJanela(), x, z),
   // Serra: abelha, borboleta, cigarra, rato e ave de chão no urzal; o canto deles vem junto.
-  coberta: (x, z) => serraEm(x, z, mapaJanela?.semente ?? 42) > 0.5,
+  coberta: (x, z) => serraEm(x, z, mapaJanela?.semente ?? 42) > 0.5 || andarDoPlato(x, z) !== null,
+  andar: (x, z) => andarDoPlato(x, z),
   // LC5: borboleta, abelha e grilo na clareira; esquilo, cigarra e rato no bosque; o canto vem junto.
   relva: relvaDaMata,
   // R18: fugindo de um abalo, o bicho do chão procura a consulta única de esconder-se.
@@ -1845,6 +1849,7 @@ const mundoCena: MundoCenaView = {
   // LC8: a sombra da mata e a grama da montanha escolhem a flor.
   sombra: (x, z) => (mapaJanela ? sombraNaZona(mataEm(x, z, mapaJanela.semente), x, z, mapaJanela.semente) : 0),
   clareira: relvaDaMata,
+  neve: (x, z) => superficie?.neveEm(x, z) ?? 0,
   relogio: () => performance.now(),
   gramado: (x, z) => {
     // A do Worker primeiro: a conta aqui lê a rocha a frio.
@@ -2454,7 +2459,7 @@ function janelaPronta(): boolean {
 /** TL1 (TELEPORTE › LUGARES): um botão por bioma; cada toque, outro lugar dele, num ponto de onde ela anda livre. */
 const NOME_DO_BIOMA: Readonly<Record<BiomaDoTeleporte, string>> = { campo: 'CAMPO', mata: 'MATA', serra: 'SERRA', montanha: 'MONTANHA', cachoeira: 'CACHOEIRA',
   pantano: 'PÂNTANO', rio: 'RIO', corredeira: 'CORREDEIRA', lago: 'LAGO', colina: 'COLINAS', ravina: 'RAVINAS' };
-const NOME_DA_PARTE: Readonly<Record<ParteDaMontanha, string>> = { pe: 'NO PÉ', encosta: 'NA ENCOSTA', trilha: 'NA TRILHA', cume: 'NO CUME' };
+const NOME_DA_PARTE: Readonly<Record<ParteDaMontanha, string>> = { pe: 'NO PÉ', encosta: 'NA ENCOSTA', trilha: 'NA TRILHA', plato: 'NO PLATÔ', cume: 'NO CUME' };
 const procuraLugar = new ProcuraLugar<BiomaDoTeleporte, LugarDoBioma>({
   onde: () => (corpo ? paraCena(corpo.pos) : { x: 0, z: 0 }),
   por: (p) => porNoPonto(p.x, p.z),

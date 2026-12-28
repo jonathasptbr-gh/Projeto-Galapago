@@ -71,6 +71,24 @@
         { "flores": ["urze"], "densidade": 0.2 },
         { "flores": ["urze"], "densidade": 0.12 },
         { "flores": ["campainha"], "densidade": 0.04 }
+      ],
+      "campina": [
+        { "flores": ["papoula", "margarida"], "densidade": 1 },
+        { "flores": ["margarida", "botao_ouro"], "densidade": 0.9 },
+        { "flores": ["calendula"], "densidade": 0.6 },
+        { "flores": ["margarida"], "densidade": 0.2 }
+      ],
+      "urzal": [
+        { "flores": ["campainha", "urze"], "densidade": 0.7 },
+        { "flores": ["urze", "campainha"], "densidade": 0.7 },
+        { "flores": ["urze"], "densidade": 0.5 },
+        { "flores": ["campainha"], "densidade": 0.12 }
+      ],
+      "almofada": [
+        { "flores": ["violeta", "cravo"], "densidade": 0.9 },
+        { "flores": ["cravo", "violeta"], "densidade": 0.7 },
+        { "flores": ["violeta"], "densidade": 0.4 },
+        { "flores": ["violeta"], "densidade": 0.12 }
       ]
     }
   },

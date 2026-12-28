@@ -65,12 +65,12 @@ describe('TL1 — cada toque, outro lugar do bioma, de onde ela anda', () => {
   }, 60_000);
 
   // Os cumes são poucos: acabados, volta o mais antigo, e a parte nunca some da rotação.
-  it.each([11, 99, 42])('montanha, semente %i: em 20 toques as quatro partes seguem em ordem, sempre longe de onde ela está', (semente) => {
+  it.each([11, 99, 42])('montanha, semente %i: em 20 toques as partes seguem em ordem, sempre longe de onde ela está', (semente) => {
     const vistos: PontoXZ[] = [];
     let de: PontoXZ = { x: 0, z: 0 };
     for (let t = 0; t < 20; t++) {
       const l = candidatoDoBioma('montanha', semente, de, vistos, t)!;
-      expect(l.parte).toBe(PARTES_DA_MONTANHA[t % 4]);
+      expect(l.parte).toBe(PARTES_DA_MONTANHA[t % PARTES_DA_MONTANHA.length]);
       expect(Math.hypot(l.x - de.x, l.z - de.z)).toBeGreaterThanOrEqual(OUTRO_LUGAR);
       vistos.push((de = l));
     }

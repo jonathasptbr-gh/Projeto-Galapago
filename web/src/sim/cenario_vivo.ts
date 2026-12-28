@@ -147,6 +147,8 @@ export interface MundoCena extends MundoMicro {
   clareira?(x: number, z: number): boolean;
   /** LC8: quanto do chão é grama (0–1; 1 fora da montanha e sem esta consulta). */
   gramado?(x: number, z: number): number;
+  /** R49: a neve no chão (0–1): a flor enterrada não chama borboleta. */
+  neve?(x: number, z: number): number;
   /** O relógio (ms) de quem joga; sem ele, as células novas se leem todas no mesmo quadro. */
   relogio?(): number;
 }
@@ -250,6 +252,9 @@ export function sorteioSer(h: number, hab: Habitat, estacao: number, noite: bool
   }
   return null;
 }
+
+/** Com mais neve (0–1) que isto no chão, a flor está debaixo dela. */
+const FLOR_ENTERRADA = 0.4;
 
 /** O tipo de mancha de um bioma na estação (o planalto e o resto caem na planície). */
 export function tipoDeMancha(bioma: string, estacao: number, defs: DefsCena = DEFS_CENA): TipoMancha | null {
@@ -358,7 +363,7 @@ export class CenarioVivo {
     const pronta = this.manchas.get(chave);
     if (pronta) return pronta.plantas.length ? pronta : null;
     const florida = m.clareira?.(c.x, c.z) ?? false;
-    const tipo = tipoDeMancha(florida ? 'planicie' : c.bioma, est, this.defs);
+    const tipo = tipoDeMancha(florida ? 'planicie' : m.andar?.(c.x, c.z) ?? c.bioma, est, this.defs);
     const fase = M.estacao[est] ?? M.estacao[0];
     const vazia = { flor: false, x: c.x, z: c.z, plantas: [] as Planta[] };
     if (this.manchas.size > 3000) this.manchas.clear();
@@ -463,7 +468,7 @@ export class CenarioVivo {
       const mc = this.manchaDaCelula(i, k, m, posicao);
       if (!mc) continue;
       achadas.push({ d, plantas: mc.plantas });
-      if (!mc.flor) continue;
+      if (!mc.flor || (m.neve?.(mc.x, mc.z) ?? 0) > FLOR_ENTERRADA) continue;
       let flores = this.floresDaMancha.get(mc.plantas);
       if (!flores) this.floresDaMancha.set(mc.plantas, flores = mc.plantas.filter((p) => p.flor));
       floridos.push({ x: mc.x, z: mc.z, flores });
