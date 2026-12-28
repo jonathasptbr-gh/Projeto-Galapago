@@ -4,8 +4,8 @@ Lista única do que fazer, só com o vivo; é a tela do operador. O método est�
 
 ## Agora
 
-- **Prioridade (operador, 24/12):** **só desempenho**, com exclusividade: a fila OT. Os biomas e a ambientação já satisfazem: ali, só ajuste pontual. O topo da lista, com os números: [o que pesa hoje](estudos/desempenho-navegador/README.md#o-que-pesa-hoje).
-- **Em curso (operador, 28/12), pontual:** moitas em 3D (R62) e imagens do Artístico (AE2). Depois de 30/12: DS54, caça a bugs (desenho, água e som), DS50 e DS51. Os da SOBREVIVÊNCIA (SB1 a SB3) só se registram até ela ser refinada.
+- **Prioridade (operador, 24/12):** **só desempenho**, com exclusividade: a fila OT. À parte, a floresta e as trilhas da montanha (28/12). O topo da lista, com os números: [o que pesa hoje](estudos/desempenho-navegador/README.md#o-que-pesa-hoje).
+- **Em curso (operador, 28/12), pontual:** R62, AE2, FV1 e R49. Depois de 30/12: DS54, caça a bugs (desenho, água e som), DS50 e DS51. Os da SOBREVIVÊNCIA (SB1 a SB3) só se registram até ela ser refinada.
 - **Meta atual:** a de folga, 90 e 75 de FPS potencial **em economia de energia** (os 60 em todo lugar, cumpridos). **Objetivo final:** 60 reais o tempo todo, sem travada, e uns 100 de potencial em todos os lugares. S20 FE: só teste eventual (operador, 27/12).
 - **S24 com a água em 1/3 (DS47), fora do carregador:** 60 reais nos 13 lugares; corrida com 6 engasgos de 33 ms. Fica em 1/3 (operador).
 - **S24 em economia de energia, quente e sem limite:** com a ordem nova das copas, na pior volta, sombra 66, lago 79, montanha 83, mata 84, tudo junto 94. Na corrida, 12 engasgos de 33 ms. **Falta** repetir com dois mapas de sombra e olhar o PÔR DO SOL.
@@ -61,11 +61,11 @@ Na ordem, com o "sim" do operador; em paralelo, só lotes sem arquivos em comum.
 | FC1 | **Modo foco** | parar o dedo no desenho acinzenta a tela e marca comida, água, abrigo, perigo e rastro nas cores das barras ([núcleo](conceito/nucleo.md#modo-foco-decidido-pelo-operador)) |
 | OT | **Fila de otimização** | um lote por linha do [Estacionamento](conceito/README.md#estacionamento), nesta ordem, com a montanha fixa no ar: água (DS7), abertura (DS21) |
 | R62 | **Moitas de esconderijo em 3D** | no lugar dos painéis; jeito livre, coerente com as copas; imagem antes |
-| AE2, AC11b | **Artístico: arte plana e cortes** | AE2: imagens de formas nítidas com pouco desenho em tudo, e o que isso poupa, até com a cena em resolução menor; o operador escolhe. Depois, os cortes do [estilo](conceito/estilo.md#cortes-do-modo-artístico) |
+| FV1, R49 | **Floresta longa; trilhas tramadas** | [pedidos](conceito/README.md#estacionamento); imagem antes |
+| AE2, AC11b | **Artístico: arte plana e cortes** | AE2: imagens de formas nítidas com pouco desenho em tudo, e o que poupa, até em resolução menor; o operador escolhe. Depois, os cortes do [estilo](conceito/estilo.md#cortes-do-modo-artístico) |
 | AC9b | **Instância em 2 `vec4`** | no lugar da matriz de instância; mexe em todo patch que lê a matriz |
 | LC6 | **Pântano como brejo de amieiros** | chão encharcado, poça escura, árvore de pé na água |
-| LC9, LC12 | **Bolsões frios; vida no cume** | peças frias na serra e na montanha; líquen, neve na fenda e ninho no alto |
-| LC17 | **Cor da água por lugar** | rio, lago e pântano distintos |
+| LC9, LC12, LC17 | **Bolsões frios; vida no cume; cor da água** | peças frias na serra e na montanha; líquen, neve na fenda e ninho no alto; rio, lago e pântano distintos |
 | LC13–LC16 | **Biomas novos** | nesta ordem: mata fria, taiga, turfeira e vale cárstico, este só com conceito antes |
 
 ## Músculo — depois do teste do esqueleto
