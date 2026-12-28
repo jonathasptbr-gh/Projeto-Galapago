@@ -1,8 +1,10 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { alturaJogoEm } from '../src/sim/mapa/altura_jogo';
 import { MONTANHA, primeiraMontanha, somaDaMontanha } from '../src/sim/mapa/montanha';
 import { caminhosDaMontanha } from '../src/sim/mapa/montanha_pedra';
 import { LONGE_DO_RELEVO, aguaFixaEm } from '../src/sim/mapa/relevo';
 import { acessosAoCume, pesDasTrilhas, pontasSoltas } from '../src/sim/mapa/trilhas_montanha';
+import { quedasDaMontanha } from './apoio/quedas';
 import { pelaRede, redeDasTrilhas } from './apoio/rede_trilhas';
 
 /**
@@ -59,6 +61,21 @@ describe.each(SEMENTES)('semente %i', (s) => {
     }
     expect(travessias).toBeGreaterThanOrEqual(1);
     expect(vao).toBeLessThan(0.6);
+  });
+
+  it('das oito maiores quedas da montanha, duas ou mais se veem de uma trilha, de frente e de perto', () => {
+    const vistas = quedasDaMontanha(s, 260).slice(0, 8).filter(({ linha, topo, alto }) => {
+      const [x, z] = linha[0], [fx, fz] = linha[linha.length - 1];
+      return caminhosDaMontanha(s, LONGE_DO_RELEVO).some((c) => c.x.some((cx, i) => {
+        const dx = cx - x, dz = c.z[i] - z, longe = Math.hypot(dx, dz);
+        if (longe > 24 || dx * (fx - x) + dz * (fz - z) < 0) return false;
+        // Da câmera, uns 4 u acima dela, até o meio da queda: nenhuma rocha na frente.
+        const olho = c.h[i] + 4, sobe = (topo - alto / 2 - olho) / longe;
+        for (let d = 2; d < longe - 3.5; d++) if (alturaJogoEm(cx - (dx * d) / longe, c.z[i] - (dz * d) / longe, s) > olho + sobe * d + 0.3) return false;
+        return true;
+      }));
+    });
+    expect(vistas.length).toBeGreaterThanOrEqual(2);
   });
 
   it('as saídas ficam em volta da montanha, e não de um lado', () => {
