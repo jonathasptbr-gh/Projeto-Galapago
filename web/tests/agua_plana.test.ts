@@ -238,6 +238,29 @@ vec4 compoe(vec4 vColor, vec2 uv, float opacity) {
     }
   });
 
+  it('a espuma da margem não tem linha mais fina que o pixel do alvo, que viraria pontilhado', () => {
+    const f = ramo(compilar(materialAguaRasa()).fragmentShader, true);
+    const linha = new Glsl(`float linha(float dMargem, float nBeira, float uAguaTempo) {
+  ${trecho(f, 'float linha = ', '// A8b')}
+  return linha + marolaBeira;
+}`).funcao('linha') as unknown as (...x: number[]) => number;
+    for (const n of [0, 0.5, 1]) for (const t of [0, 1.3, 2.9]) {
+      const branco = Array.from({ length: 600 }, (_, i) => linha(i / 1000, n, t) > 0.23);
+      // Uma faixa só, a partir da linha d'água.
+      expect(branco.filter((x, i) => x !== branco[i - 1])).toEqual([true, false]);
+    }
+  });
+
+  it('a borda das faixas anda menos de 0,002 u por passo do alvo: no fundo quase plano, mais que isso a deixa em degraus', () => {
+    const pinta = (x: number): number => compoe([x, -0.1, -1], 0.5, 0, 0, [1, 1, 1], 1)[0], passos = new Set<number>();
+    // Em sRGB um passo de 8 bits perto do meio vale 0,006 da escala.
+    const escala = Number(/planaCampos \* vec3\((\d+\.\d+)/.exec(GRAVA_AGUA_PLANA)![1]);
+    expect(0.006 / escala).toBeLessThan(0.002);
+    // E a escala ainda guarda a distância que a borda macia lê de longe.
+    for (const x of [-0.08, -0.04, 0.04, 0.08]) passos.add(pinta(x));
+    expect(passos.size).toBe(2);
+  });
+
   it('fora da margem a lâmina que compõe não pinta', () => {
     expect(compoe([0.1, -0.1, -0.1], -0.05, 0, 0, [1, 1, 1], 1)[3]).toBe(0);
   });

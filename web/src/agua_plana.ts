@@ -180,8 +180,8 @@ export const COR_DA_AGUA_PLANA = `{
   }
 `;
 
-/** Os campos em 8 bits: a escala deles e a da luz. */
-const CAMPOS_NO_ALVO = 'vec3(2.0, 2.0, 3.0)';
+/** Os campos em 8 bits: a escala deles e a da luz. Onde o fundo desce devagar, 2 nas faixas já deixava a borda em degraus. */
+const CAMPOS_NO_ALVO = 'vec3(5.0, 5.0, 3.0)';
 const LUZ_NO_ALVO = '4.0';
 /** O fim do fragmento da gêmea do alvo menor (`agua_menor`), no lugar de A, K e desvio. */
 export const GRAVA_AGUA_PLANA = `gl_FragColor.rgb = planaIrr / ${LUZ_NO_ALVO};

@@ -932,6 +932,10 @@ ${GLSL_ESPELHO}
       // B5: q*q, não pow(q, 2.0): pow de base negativa é indefinido no GLSL ES.
       float marolaQ = (dMargem - vaivem) / 0.035;
       float marolaBeira = exp(-marolaQ * marolaQ) * 0.3;
+#ifdef AGUA_PLANA
+      // Mais fina que o pixel do alvo menor: viraria pontilhado.
+      marolaBeira = 0.0;
+#endif
       // A8b: o friso claro da beira só onde a correnteza bate (rio rápido, em
       // trechos) ou a água vira branca; no remanso, no lago e na poça sobra
       // um brilho fraco — o friso uniforme é o que dava cara de canal.
