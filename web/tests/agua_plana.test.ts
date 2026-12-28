@@ -193,7 +193,7 @@ float pinta(vec2 vAguaXZ, vec3 vFluxoAgua, float uAguaTempo, float ponto) {
     const campo = new Glsl(`${BEIRA_VIVA_GLSL}\nfloat aguaHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }\n${DECLARA_AGUA_PLANA}
 float campo(vec2 vAguaXZ, float vProfAgua, vec3 vFluxoAgua, float uAguaTempo) {
   float ponto = 0.03;
-  ${trecho(COR_DA_AGUA_PLANA, 'float prof =', 'planaMargem +=')}
+  ${trecho(COR_DA_AGUA_PLANA, 'float prof =', 'planaIrr =')}
   return planaCampos.z;
 }`, ['AGUA_PLANA']).funcao('campo') as unknown as (p: number[], prof: number, fluxo: number[], t: number) => number;
     const riscados = (prof: number, corrente: number): number => { let n = 0; for (let i = 0; i < 1600; i++) if (campo([600 + (i % 40) * 0.23, 360 + Math.floor(i / 40) * 0.11], prof, [0, 0, corrente], 3.1) > 0) n++; return n / 1600; };
@@ -251,14 +251,22 @@ vec4 compoe(vec4 vColor, vec2 uv, float opacity) {
     }
   });
 
-  it('a borda das faixas anda menos de 0,002 u por passo do alvo: no fundo quase plano, mais que isso a deixa em degraus', () => {
-    const pinta = (x: number): number => compoe([x, -0.1, -1], 0.5, 0, 0, [1, 1, 1], 1)[0], passos = new Set<number>();
-    // Em sRGB um passo de 8 bits perto do meio vale 0,006 da escala.
-    const escala = Number(/planaCampos \* vec3\((\d+\.\d+)/.exec(GRAVA_AGUA_PLANA)![1]);
-    expect(0.006 / escala).toBeLessThan(0.002);
-    // E a escala ainda guarda a distância que a borda macia lê de longe.
-    for (const x of [-0.08, -0.04, 0.04, 0.08]) passos.add(pinta(x));
-    expect(passos.size).toBe(2);
+  it('o anel da chuva tem a mesma grossura do começo ao fim: afinando, se quebraria em traços', () => {
+    const f = ramo(compilar(materialAguaRasa()).fragmentShader, true);
+    const anel = new Glsl(`float anel(float d, float vida) {
+  ${trecho(f, 'return clamp(0.42', ';')};
+}`).funcao('anel') as unknown as (d: number, vida: number) => number;
+    const grosso = (vida: number): number => Array.from({ length: 500 }, (_, i) => anel(i / 1000, vida)).filter((a) => a * 0.55 > 0.23).length;
+    for (const vida of [0.1, 0.2, 0.3, 0.4, 0.5]) expect(grosso(vida), String(vida)).toBeGreaterThan(80);
+    expect(grosso(0.56)).toBe(0);
+  });
+
+  it('um passo do alvo vale menos de 0,002 u de profundidade nas duas faixas: mais que isso deixa a borda em degraus no fundo quase plano', () => {
+    // Em sRGB um passo de 8 bits perto do meio vale 0,006.
+    for (const c of [0, 1]) {
+      const em = (x: number): number => grava(1, [0, 1, 2].map((i) => (i === c ? x : 0)), 0.5, 0, 0, [1, 1, 1], 1)[c];
+      expect(0.006 / ((em(0.01) - em(0)) / 0.01)).toBeLessThan(0.002);
+    }
   });
 
   it('fora da margem a lâmina que compõe não pinta', () => {

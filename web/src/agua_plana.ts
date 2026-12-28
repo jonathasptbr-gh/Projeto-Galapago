@@ -132,7 +132,7 @@ function texturaDoRisco(): THREE.DataTexture {
 
 export const DECLARA_AGUA_PLANA = `#ifdef AGUA_PLANA
 ${CORES}uniform sampler2D tPlanaRisco;
-// A distância à linha d'água desenhada, com o que ela anda e ondula; 1: longe.
+// A distância à linha d'água desenhada, já com o que ela anda e ondula; 1: longe.
 float planaMargem = 1.0;
 vec3 planaCampos = vec3(-1.0), planaIrr = vec3(0.0);
 ${PINTA}// O risco num rumo fixo: q é o ponto da água e anda, o quanto ela já levou o risco. O rumo não pode ser o do ponto: um grau
@@ -182,7 +182,6 @@ export const COR_DA_AGUA_PLANA = `{
     if (corre > 0.0 && rumo > 1e-3)
       risco = max(risco, planaRisco(vAguaXZ, vFluxoAgua.xy / rumo, corrente, uAguaTempo, ponto) - 0.63 + 0.03 * clamp(corrente, 0.0, 1.2) - 0.3 * (1.0 - corre));
     planaCampos.z = min(risco, 2.0 * (prof - 0.15));
-    planaMargem += 0.03 * sin(vAguaXZ.x * 3.1 + vAguaXZ.y * 2.3 + uAguaTempo * 0.7);
     planaIrr = irr;
 #ifndef AGUA_MENOR
     vec4 cor = planaPinta(planaCampos, planaMargem, aguaEspumaLinha, vTurvoAgua, irr);

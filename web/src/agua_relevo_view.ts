@@ -789,15 +789,24 @@ float aguaAnelChuva(vec2 p, float t, float dens, float sal) {
   vec2 centro = vec2(0.35) + 0.3 * vec2(aguaHash(c + sal + 17.1), aguaHash(c + sal + 41.7));
   float vida = fract(t * 1.1 + h * 7.0);
   float d = length(fract(p) - centro);
+#ifdef AGUA_PLANA
+  // A mesma grossura até sumir de uma vez: afinando, ele se quebrava em traços no alvo menor. 0,42 é a borda do corte.
+  return clamp(0.42 + 6.0 * (0.05 - 0.2 * smoothstep(0.5, 0.56, vida) - abs(d - 0.03 - 0.3 * vida)), 0.0, 1.0);
+#else
   float x = (d - 0.03 - 0.3 * vida) / 0.045;
   return exp(-x * x) * (1.0 - vida) * (1.0 - vida);
+#endif
 }
 // Anéis que saem de um contato (criatura, rocha, tronco): cristas finas
 // andando para fora, que se apagam com a distância \`d\` à borda do corpo.
 float aguaAneisContato(float d, float t, float ritmo, float alcance) {
   if (d < 0.0 || d > alcance) return 0.0;
   float c = 0.5 + 0.5 * cos(d * 10.0 - t * ritmo);
+#ifdef AGUA_PLANA
+  c *= c; c *= c;
+#else
   c *= c; c *= c; c *= c; c *= c;
+#endif
   return c * (1.0 - d / alcance) * (1.0 - d / alcance);
 }
 ${GLSL_CORRENTEZA}${DECLARA_AGUA_PLANA}uniform vec3 uAguaBracosCaixa;
@@ -919,6 +928,8 @@ ${GLSL_ESPELHO}
       if (vMargemAgua < 0.6) dMargem -= 0.06 * (1.0 + beiraForma(vAguaXZ, 0.5));
 #endif
 #ifdef AGUA_PLANA
+      // A ondulação entra antes do recorte: a linha branca e a borda da água andam juntas, com a mesma largura.
+      dMargem += 0.03 * sin(vAguaXZ.x * 3.1 + vAguaXZ.y * 2.3 + uAguaTempo * 0.7);
       planaMargem = dMargem;
 #endif
 #ifdef AGUA_MENOR
@@ -933,7 +944,7 @@ ${GLSL_ESPELHO}
       float marolaQ = (dMargem - vaivem) / 0.035;
       float marolaBeira = exp(-marolaQ * marolaQ) * 0.3;
 #ifdef AGUA_PLANA
-      // Mais fina que o pixel do alvo menor: viraria pontilhado.
+      // Com a câmera longe, mais fina que o pixel do alvo menor: viraria pontilhado.
       marolaBeira = 0.0;
 #endif
       // A8b: o friso claro da beira só onde a correnteza bate (rio rápido, em
