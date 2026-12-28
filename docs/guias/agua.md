@@ -226,7 +226,7 @@ No [modo ARTÍSTICO](render.md#modo-artístico), a lâmina e as cachoeiras têm 
   - A água barrenta tem cor própria. De noite escurece com o lugar.
 - **O que sai:** fundo refratado, cáustica, espelho, brilho do sol e a mancha macia dos juncos (`perfilDoModo`, `OTIM.sombraJunco`). Sem a cópia da cena, a névoa da cachoeira não se apaga perto da pedra.
 - **Nítida em 1/3:** cada desenho (faixas, risco, margem, espuma) é um campo, a distância até a borda dele. O alvo menor guarda os campos e a luz; a lâmina os lê com filtro, e `planaPinta` corta a borda e pinta no pixel cheio.
-  - A cor pronta em 1/3 borrava as bordas (ensaio recusado). Desenho novo entra como campo, nunca como cor já cortada, e mais largo que um pixel do alvo: a marola fina da margem virava pontilhado e saiu daqui.
+  - A cor pronta em 1/3 borrava as bordas (ensaio recusado). Desenho novo entra como campo, nunca como cor já cortada, e mais largo que um pixel do alvo com a câmera longe: a marola fina da margem fica de fora, porque vira pontilhado, e os anéis da chuva e das pedras são grossos.
 - **Riscos:** no rio, claros e compridos no rumo da corrente, andando com ela; na água parada, poucas meias-luas que nascem e somem no lugar.
   - O risco vem pronto numa textura (`pixelsDoRisco`), deitada nos dois rumos fixos (`RUMOS`) mais perto da corrente do ponto, em duas fases: quatro leituras. Cada trecho do rio está numa hora do ciclo.
 - **Cachoeira** (`corDaQuedaPlana`): branca, com os fios num tom claro só. A luz é a da lâmina (`planaLuz`), sem sombra nem relevo, para as duas se emendarem na borda.
