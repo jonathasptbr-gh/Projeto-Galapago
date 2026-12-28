@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { apontarEspelho, aquecerEspelho, desenharEspelho, desligarEspelho, espelho, grupoDoEspelho, informarAnimal, JanelaDaAgua, recomecarEspelho, soltarEspelho, uniformsDoEspelho } from '../src/agua_espelho';
+import { aguaMenor } from '../src/agua_menor';
 import { CameraVista } from '../src/camera_vista';
 import { configurarQualidadeAgua, copiarFundoAgua, ligarFundoAgua, ligarReflexoDaAgua, luzAgua, materialAguaRasa, NOME_NEVOA_DA_QUEDA } from '../src/agua_relevo_view';
 import { registrarSombraSimples } from '../src/copa_sombra_simples';
@@ -15,6 +16,9 @@ import { OPCOES_PADRAO } from '../src/teste_gpu';
 import { TesteGpuJogo, type ContextoTesteGpu } from '../src/teste_gpu_jogo';
 import { Glsl, trecho } from './apoio/glsl';
 import { compilar } from './apoio/shader';
+
+// O passe do alvo menor tem os testes dele (`agua_menor.test.ts`).
+aguaMenor.escolha = 0;
 
 /** O que o passe do animal recebeu por último. */
 const doAnimal = vi.hoisted(() => ({ corpo: null as { nivel: number } | null }));

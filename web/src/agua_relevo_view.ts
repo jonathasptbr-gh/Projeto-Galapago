@@ -23,7 +23,7 @@ import type { MapaGerado } from './sim/mapa/janela';
 import { RESOLUCAO_RELEVO, aguaComBordaEm, aguaFixaEm, turbidezDoRelevo, type AguaFixa } from './sim/mapa/relevo';
 import { pesoAguaEditavel, type CampoEditavel } from './sim/mapa/edicao_relevo';
 import { raioDoCanto } from './camera_vista';
-import { COR_DA_AGUA_PLANA, comAguaPlana, DECLARA_AGUA_PLANA, uniformsAguaPlana } from './agua_plana';
+import { aguaPlanaLigada, COR_DA_AGUA_PLANA, comAguaPlana, DECLARA_AGUA_PLANA, FRAGMENTO_COMPOR_PLANA, uniformsAguaPlana } from './agua_plana';
 import { ESTILO_PADRAO, type EstiloAgua } from './estilo';
 import type { FluidezAgua, ModoReflexo } from './qualidade';
 import { MARGEM_MAX } from './sim/agua_margem';
@@ -38,7 +38,7 @@ import { texturaDaCaustica } from './agua_caustica';
 import type { Pipeline } from './render';
 import { ESPUMA_DA_CORREDEIRA, GLSL_CORREDEIRA, LUZ_DA_CORREDEIRA, PEDRA_NA_CORREDEIRA, VERTICE_CORREDEIRA } from './agua_corredeira';
 import { aquecerEspelho, desenharEspelho, desligarEspelho, GLSL_ESPELHO, uniformsDoEspelho } from './agua_espelho';
-import { aquecerAguaMenor, comAguaMenor, DECLARA_AGUA_MENOR, desenharAguaMenor, FRAGMENTO_COMPOR, GRAVA_AGUA_MENOR, prepararAguaMenor, uniformsAguaMenor } from './agua_menor';
+import { aguaMenor, aquecerAguaMenor, comAguaMenor, DECLARA_AGUA_MENOR, desenharAguaMenor, FRAGMENTO_COMPOR, GRAVA_AGUA_MENOR, prepararAguaMenor, uniformsAguaMenor } from './agua_menor';
 import { corpoRefletido, desenharCorpoNaAgua, GLSL_CORPO_REFLETIDO } from './agua_reflexo_corpo';
 import { NO_QUADRADO } from './relevo_view';
 import { GLSL_CORRENTEZA, LACO_OBSTACULOS, LACO_RASTRO, MAX_OBSTACULOS_AGUA, PEDRAS_DO_VERTICE } from './agua_correnteza';
@@ -345,11 +345,13 @@ export function algumRioOuLago(cena: THREE.Object3D): boolean {
   return tem;
 }
 
+/** A de sempre precisa da cópia da cena, que só a ALTA faz; a plana não lê o fundo. */
+const cabeEmMenosPixels = (): boolean => refracaoLigada || aguaPlanaLigada();
+
 /** Antes da cena, em todo quadro do jogo: o tamanho da água e o espelho de plantas que os rios e lagos leem (`agua_espelho`). */
 export function ligarReflexoDaAgua(pipeline: Pick<Pipeline, 'renderer' | 'antesDaCena' | 'fundoAgua'>): void {
   pipeline.antesDaCena = (cena, camera, w, h) => {
-    // A água em menos pixels só cabe na ALTA: ela precisa da cópia da cena.
-    prepararAguaMenor(w, h, refracaoLigada);
+    prepararAguaMenor(w, h, cabeEmMenosPixels());
     // Só vale a cópia deste quadro (a névoa pode estar à vista sem água na tela).
     if (!pipeline.fundoAgua.copiado) luzAgua.tAguaProf.value = null;
     if (reflexoModo !== 'ceu') desenharEspelho(pipeline.renderer, cena, camera, w, h, luzAgua.uAguaZenite.value);
@@ -360,7 +362,7 @@ export function ligarReflexoDaAgua(pipeline: Pick<Pipeline, 'renderer' | 'antesD
 export function aquecerReflexoDaAgua(pipeline: Pick<Pipeline, 'renderer' | 'target'>, raiz: THREE.Object3D, cena: THREE.Scene, camera: THREE.Camera): void {
   if (reflexoModo !== 'ceu') aquecerEspelho(pipeline.renderer, raiz);
   const { width: w, height: h } = pipeline.target;
-  prepararAguaMenor(w, h, refracaoLigada);
+  prepararAguaMenor(w, h, cabeEmMenosPixels());
   aquecerAguaMenor(pipeline.renderer, raiz, cena, camera, w, h);
 }
 
@@ -390,16 +392,19 @@ export function copiarFundoAgua(
   const alvo = renderer.getRenderTarget();
   const img = f?.textura.image as { width: number; height: number } | undefined;
   const querReflexo = reflexoModo !== 'ceu';
-  if (!f || !img || !(refracaoLigada || querReflexo) || !alvo || alvo.width !== img.width || alvo.height !== img.height) {
+  const leCena = refracaoLigada || querReflexo;
+  if (!f || !img || !(leCena || aguaMenor.fator) || !alvo || alvo.width !== img.width || alvo.height !== img.height) {
     luzAgua.uAguaRefracao.value = 0;
     corpoRefletido.uAguaCorpoCaixa.value.set(0, 0, 0, 0);
     return;
   }
   luzAgua.uAguaRefracao.value = refracaoLigada ? 1 : 0;
   let soltou = false;
-  if (!f.copiado) {
+  luzAgua.uAguaTela.value.set(img.width, img.height);
+  if (!leCena) corpoRefletido.uAguaCorpoCaixa.value.set(0, 0, 0, 0);
+  else if (!f.copiado) {
     f.copiado = true;
-    soltou = copiarCena(renderer, f, alvo, img, cena, camera, querReflexo);
+    soltou = copiarCena(renderer, f, alvo, cena, camera, querReflexo);
   }
   if (cena && camera) soltou = desenharAguaMenor(renderer, cena as THREE.Scene, camera, alvo) || soltou;
   // A cópia da profundidade, o passe do animal e a água em menos pixels soltam o alvo da cena.
@@ -407,13 +412,12 @@ export function copiarFundoAgua(
 }
 
 /** A cópia do quadro e o animal refletido. `true`: soltou o alvo da cena. */
-function copiarCena(renderer: THREE.WebGLRenderer, f: FundoAgua, alvo: THREE.WebGLRenderTarget, img: { width: number; height: number },
+function copiarCena(renderer: THREE.WebGLRenderer, f: FundoAgua, alvo: THREE.WebGLRenderTarget,
   cena: THREE.Object3D | undefined, camera: THREE.Camera | undefined, querReflexo: boolean): boolean {
   let soltou = false;
   if (refracaoLigada) {
     renderer.copyFramebufferToTexture(f.textura);
     luzAgua.tAguaFundo.value = f.textura;
-    luzAgua.uAguaTela.value.set(img.width, img.height);
     // Só sem MSAA (o alvo multiamostrado só resolve ao fim do quadro).
     if (cena && temNevoaDeQueda(renderer, cena as THREE.Scene) && f.alvoProf && f.profundidade && alvo.depthTexture && alvo.samples === 0 &&
         f.profundidade !== alvo.depthTexture && f.alvoProf.depthTexture === f.profundidade &&
@@ -424,7 +428,7 @@ function copiarCena(renderer: THREE.WebGLRenderer, f: FundoAgua, alvo: THREE.Web
     }
   }
   corpoRefletido.uAguaCorpoCaixa.value.set(0, 0, 0, 0);
-  if (querReflexo && cena && camera) soltou = desenharCorpoNaAgua(renderer, cena as THREE.Scene, camera, CAMERA_DA_AGUA, img.width, img.height) || soltou;
+  if (querReflexo && cena && camera) soltou = desenharCorpoNaAgua(renderer, cena as THREE.Scene, camera, CAMERA_DA_AGUA, alvo.width, alvo.height) || soltou;
   return soltou;
 }
 
@@ -674,7 +678,7 @@ ${VERTICE_CORREDEIRA}#endif
 #endif`,
       );
     if (shader.defines && 'AGUA_COMPOR' in shader.defines) {
-      shader.fragmentShader = FRAGMENTO_COMPOR;
+      shader.fragmentShader = 'AGUA_PLANA' in shader.defines ? FRAGMENTO_COMPOR_PLANA : FRAGMENTO_COMPOR;
       return;
     }
     shader.fragmentShader = shader.fragmentShader
@@ -1173,8 +1177,7 @@ ${LUZ_DA_CORREDEIRA}#endif
       .replace('#include <dithering_fragment>', `#include <dithering_fragment>\n${GRAVA_AGUA_MENOR}`);
     luzAgua.tAguaCaustica.value ??= texturaDaCaustica();
   };
-  comAguaMenor(material);
-  // Depois da gêmea, que copia as chaves: ela é só do Natural.
+  comAguaPlana(comAguaMenor(material));
   comAguaPlana(material);
   return material;
 }

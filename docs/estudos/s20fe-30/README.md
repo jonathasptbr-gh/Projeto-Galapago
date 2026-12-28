@@ -133,7 +133,7 @@ O quanto rendem, no máximo, o corte 2 na água e o corte 1 nas copas. As medida
 
 - **Corte 1 (copas): morre.** Rende menos de 3 ms, contra os até 14 previstos: a conta erra nas copas. No S24, 2,1 ms (0,8 a 3,4).
 - **Corte 2 (água enxuta): rende,** e o lastro não deixou clara a causa. No S24 ficou sem resposta: 1,6 ms no lago, com a faixa passando pelo zero.
-- **Mas a água menor (DS47) vem antes e come o ganho dele:** em 1/3 roda um nono dos pixels, e sobraria ~1 ms; em 1/4, um dezesseis avos, e sobraria ~0,5. *Conta.*
+- **Mas a água menor (DS47) vem antes e come o ganho dele:** em 1/3 roda um nono dos pixels, e sobraria ~1 ms. *Conta.*
 
 **Recomendação:** com a água em 1/3 já no jogo, o corte 2 não paga o risco. O 3 segue possível, com ganho pequeno e só pela *conta*, que errou nas copas.
 

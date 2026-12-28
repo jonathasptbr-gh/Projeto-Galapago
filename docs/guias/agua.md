@@ -188,9 +188,9 @@ A lâmina fixa tem uma malha por chunk (`laminaDoCampo`, no Worker); a da grade,
 
 ### Em menos pixels
 
-Na ALTA, no modo NATURAL, a cor da água sai num alvo menor que a tela: ⚙ › IMAGEM E DESEMPENHO › **ÁGUA**, com **1/3** do lado (o padrão) ou **1/4**, mais leve e com o miolo mais pixelado (escolhas do operador). O resto da cena segue em 720p.
+A cor da água sai num alvo com **1/3** do lado da tela, no NATURAL e no ARTÍSTICO, sem opção em ⚙ (operador). O resto da cena segue em 720p.
 
-Vale para rio, lago, poça e cheia. Fica de fora a água das quedas, que tem outro material. Na MÉDIA, na BAIXA e no ARTÍSTICO ([água plana](#água-plana)) a água se desenha direto na cena, inteira.
+Vale para rio, lago, poça e cheia. Fica de fora a água das quedas, que tem outro material. Na MÉDIA e na BAIXA do NATURAL a água se desenha direto na cena, inteira.
 
 A cor da água é `A + K × fundo`, e só essa conta, no fim, precisa do fundo. Por isso são três passos ([`agua_menor.ts`](../../web/src/agua_menor.ts)), na primeira lâmina do quadro, depois da cópia da cena:
 
@@ -199,12 +199,13 @@ A cor da água é `A + K × fundo`, e só essa conta, no fim, precisa do fundo. 
 3. **A lâmina de sempre**, no pixel cheio e com a profundidade da cena: lê os três com filtro, lê o fundo desviado e recorta a margem pela distância.
 
 - **A borda fica no pixel cheio:** pedra, planta, animal e queda cortam a água pela profundidade da cena. A linha da margem sai da distância filtrada e pode andar menos de um pixel.
-- **Junto da linha** mudam de cor uns poucos pontos (até ~60 na tela em 1/3 e ~200 em 1/4), a até 3 pixels dela em 1/3 e 4 em 1/4: é o alcance do filtro, um pixel do alvo menor.
-- **Um material, uma gêmea:** `materialAguaRasa` cria as duas, e todos os chunks dividem o material. A malha que chega andando já vem certa, e o botão ÁGUA não percorre malha nenhuma.
-- **Trocar 1/3 por 1/4 não compila nada:** só muda o tamanho do alvo. Os programas saem no boot (`aquecerAguaMenor`) ou, na volta do ARTÍSTICO, no toque.
+- **Junto da linha** mudam de cor uns poucos pontos (até ~60 na tela), a até 3 pixels dela: é o alcance do filtro, um pixel do alvo menor.
+- **Um material, uma gêmea:** `materialAguaRasa` cria as duas, e todos os chunks dividem o material. A malha que chega andando já vem certa.
+- **Os programas** saem no boot (`aquecerAguaMenor`); os do outro modo, no toque do MODO.
+- **No ARTÍSTICO** o alvo leva outra coisa: os campos dos desenhos da [água plana](#água-plana), que a lâmina corta no pixel cheio.
 - O alvo se refaz com o tamanho da cena a cada giro, e o velho se solta no começo do quadro (`prepararAguaMenor`).
 
-**Conferir:** `node bench/agua_menor.mjs`, em `web/`: pixels pintados, o que muda na imagem e fora da água (tem de ser 0), com fotos; teste `agua_menor.spec.mjs`.
+**Conferir:** `node bench/agua_menor.mjs` (`--modo artistico`), em `web/`: pixels pintados, o que muda na imagem e fora da água (tem de ser 0), com fotos; teste `agua_menor.spec.mjs`.
 
 **Armadilhas:**
 
@@ -223,7 +224,9 @@ No [modo ARTÍSTICO](render.md#modo-artístico), a lâmina e as cachoeiras têm 
 - **Lâmina** (`COR_DA_AGUA_PLANA`): três faixas de borda nítida pela profundidade, quase da mesma cor (operador).
   - Linha branca na margem (na linha d'água que se vê, `planaMargem`, não na da malha) e espuma de borda nítida em volta da pedra, na corredeira e atrás de quem nada.
   - A água barrenta tem cor própria. De noite escurece com o lugar.
-- **O que sai:** fundo refratado, cáustica, espelho, brilho do sol e a mancha macia dos juncos (`perfilDoModo`, `OTIM.sombraJunco`). Sem a cópia da cena, a água é no pixel cheio, o botão ÁGUA some e a névoa da cachoeira não se apaga perto da pedra.
+- **O que sai:** fundo refratado, cáustica, espelho, brilho do sol e a mancha macia dos juncos (`perfilDoModo`, `OTIM.sombraJunco`). Sem a cópia da cena, a névoa da cachoeira não se apaga perto da pedra.
+- **Nítida em 1/3:** cada desenho (faixas, risco, margem, espuma) é um campo, a distância até a borda dele. O alvo menor guarda os campos e a luz; a lâmina os lê com filtro, e `planaPinta` corta a borda e pinta no pixel cheio.
+  - A cor pronta em 1/3 borrava as bordas (ensaio recusado). Desenho novo entra como campo, nunca como cor já cortada.
 - **Riscos:** no rio, claros e compridos no rumo da corrente, andando com ela; na água parada, poucas meias-luas que nascem e somem no lugar.
   - O risco vem pronto numa textura (`pixelsDoRisco`), deitada nos dois rumos fixos (`RUMOS`) mais perto da corrente do ponto, em duas fases: quatro leituras. Cada trecho do rio está numa hora do ciclo.
 - **Cachoeira** (`corDaQuedaPlana`): branca, com os fios num tom claro só. A luz é a da lâmina (`planaLuz`), sem sombra nem relevo, para as duas se emendarem na borda.
