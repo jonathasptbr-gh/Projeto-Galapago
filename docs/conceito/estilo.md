@@ -44,7 +44,7 @@ Valem para tudo o que nasce, do agente ou do operador. Se um falha, a peça não
 ## O estilo dos dois modos (decidido pelo operador)
 
 Pouca cor por cena, em manchas grandes, com silhueta limpa e a criatura saltando do fundo. Tom **vivo** por enquanto.
-No Natural, só a cor e o contraste mudaram ([guia](../guias/arte.md#o-visual-do-jogo)); o Artístico tem ainda a copa em massa e a sombra simples ([guia](../guias/render.md#modo-artístico)).
+No Natural, só a cor e o contraste mudaram ([guia](../guias/arte.md#o-visual-do-jogo)); o Artístico tem ainda a copa em massa, a sombra simples e a água plana ([guia](../guias/render.md#modo-artístico)).
 
 ## Cortes do modo Artístico
 
@@ -78,5 +78,13 @@ Ele ainda custa quase o mesmo que o Natural. Campo e margem já cabem na meta; a
 
 - Na mata, C1 a C4 juntos deixam ~256 mil triângulos e ~174 chamadas: os triângulos ficam na linha, e faltam ~25 chamadas, do C8, do C12 ou de juntar desenhos (troncos, blocos da sombra).
 - **Pedem decisão do operador:** C7 (a densidade da grama não se reduz sem ele) e C10 (muda a forma da sombra; recusado para o Natural).
+
+**Etapas (operador, sobre o ensaio: ramo `claude/ae2-arte-plana`, `ensaio-ae2/LEIA.md`),** todas só no Artístico:
+
+1. grama, chão, plantas, copas e troncos planos, com sombra de borda nítida;
+2. rocha, montanha, fogo, chuva, neve e animais planos, e o contraste do lobo na neve;
+3. C3 e C4, menos arbusto de fruto e animal, e C7: metade dos tufos. C1 e C2 só com ganho no aparelho;
+4. imagem em 540 com contorno e a câmera presa à grade dela;
+5. juntar desenhos até menos de 150 chamadas.
 
 **Tem de continuar visível:** frutos comestíveis em destaque, água de beber, predador e presa, fogo, a criatura com contraste no chão, e chuva e neve, que mudam a sobrevivência. **Arbusto de fruto, criatura, predador e presa ficam inteiros e com sombra** (vale sobre o C3).

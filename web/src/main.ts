@@ -8,6 +8,7 @@ import { alivioNevoa, neblinaClimaDePerto } from './nevoa_perto';
 import { FAIXAS_SOMBRA, aplicarCaixaSombra, aposAssentar, faixaDaSombra, faltaMapaDaFaixa, ultimaCaixa, type FaixaSombra } from './caixa_sombra';
 import { Hud } from './hud';
 import { ORCAMENTO, RitmoDeQuadros, type Ritmo } from './sim/ritmo_quadros';
+import { configurarAguaPlana, definirAguaPlana } from './agua_plana';
 import { aguaMenor, alvoDaAgua, CHAVE_AGUA, OpcaoDaAgua } from './agua_menor';
 import { CHAVE_LIMITE_QUADROS, LimiteDeQuadros } from './limite_quadros';
 import { Overlays } from './overlays';
@@ -263,7 +264,7 @@ import { consultasComSelos } from './sim/agua_editada';
 import { EsperaBacias } from './sim/espera_bacias';
 import type { Abalo, TipoAbalo, VentoMicro } from './sim/abalo';
 import { criarQuedaDeFrutos, ligarBotoesFrutos } from './frutos_queda';
-import { CHAVE_MODO, PERFIS, ROTULO_MODO, dprTravado, ladoDoMapaDeSombra, modoInicial, proximoModo, qualidadeInicial, type NomeModo, type NomeQualidade } from './qualidade';
+import { CHAVE_MODO, PERFIS, ROTULO_MODO, dprTravado, ladoDoMapaDeSombra, perfilDoModo, modoInicial, proximoModo, qualidadeInicial, type NomeModo, type NomeQualidade } from './qualidade';
 import { OTIM } from './otim';
 import { EMULACAO_MEDIUMP, ULTIMO_MEDIUMP } from './fragmento_mediump';
 import { conferirMatrizes, congelarFixo } from './matrizes_fixas';
@@ -504,16 +505,26 @@ pipeline.dpr = dprDoPerfil();
 pipeline.setQualidade(PERFIS[qualidade].feixes, PERFIS[qualidade].tiltShift, PERFIS[qualidade].fxaa);
 ligarFundoAgua(pipeline.fundoAgua);
 ligarReflexoDaAgua(pipeline);
-configurarQualidadeAgua(PERFIS[qualidade].refracaoAgua, PERFIS[qualidade].causticas, PERFIS[qualidade].reflexoAgua, PERFIS[qualidade].fluidezAgua);
 // Um programa extra só no boot, em qualquer perfil: voltar para ALTA não compila nada.
 pipeline.aquecer();
 // AC21: no ensaio o modo é o padrão (nem a URL nem o guardado do jogador).
 let modo: NomeModo = ENSAIO ? modoInicial('', null) : modoInicial(location.search, lerPreferencia(CHAVE_MODO));
-/** O MODO (docs/guias/render.md#modo-artístico): a copa em massa e a sombra; o resto do quadro é o mesmo nos dois. */
+function aplicarAgua(): void {
+  const p = perfilDoModo(PERFIS[qualidade], modo), plana = modo === 'artistico';
+  configurarQualidadeAgua(p.refracaoAgua, p.causticas, p.reflexoAgua, p.fluidezAgua);
+  definirAguaPlana(plana);
+  // A mancha macia dos juncos borraria a cor lisa.
+  OTIM.sombraJunco = !plana;
+}
+/** O MODO (docs/guias/render.md#modo-artístico): a copa em massa, a sombra e a água plana; o resto do quadro é o mesmo nos dois. */
 function aplicarModo(): void {
   const a = ESTILO.artistico;
   uMassaT3.value.set(a.copaBase, a.copaMeio, a.copaTopo, a.copaLisa);
   definirCopaEmMassa(modo === 'artistico');
+  configurarAguaPlana(a);
+  aplicarAgua();
+  // A água plana é sempre no pixel cheio: o tamanho dela não se escolhe.
+  document.getElementById('tamanhoAgua')!.hidden = modo === 'artistico';
   // A vista próxima em perspectiva segue só no NATURAL até o operador decidir a do ARTÍSTICO.
   CAMERA_PROXIMA.cabe = modo !== 'artistico';
   ceu?.definirSombra(modo === 'artistico' ? a : ESTILO.luz);
@@ -998,7 +1009,7 @@ const testeGpu = new TesteGpuJogo({
   camera: () => rig.camera,
   sol: () => world?.sun ?? null,
   lobo: () => world?.wolf.root ?? null,
-  perfil: () => ({ ...PERFIS[qualidade], sombraMapa: ladoDaSombra() }),
+  perfil: () => ({ ...perfilDoModo(PERFIS[qualidade], modo), sombraMapa: ladoDaSombra() }),
   chegarPerto: (perspectiva) => {
     const altura = rig.height, ligada = CAMERA_PROXIMA.ligada;
     const por = (h: number, proxima: boolean): void => {
@@ -3470,7 +3481,7 @@ function atualizarJanela(): void {
 function aplicarQualidade(): void {
   const p = PERFIS[qualidade];
   pipeline.setQualidade(p.feixes, p.tiltShift, p.fxaa);
-  configurarQualidadeAgua(p.refracaoAgua, p.causticas, p.reflexoAgua, p.fluidezAgua);
+  aplicarAgua();
   const dpr = dprDoPerfil();
   if (pipeline.dpr !== dpr) pipeline.setDpr(dpr);
   modoParticulas = p.particulas;
@@ -3488,6 +3499,8 @@ function cicloModo(): void {
   modo = proximoModo(modo);
   aplicarModo();
   if (ajustarCaixaSombra()) invalidarSombra('caixa');
+  // O espelho e a água em menos pixels, que o ARTÍSTICO não usa: na volta ao NATURAL eles compilam aqui.
+  aquecerReflexoDaAgua(pipeline, scene, scene, rig.camera);
   // Os programas da copa compilam aqui, no toque, também os das espécies que a janela não tem.
   const tirar = cenaJanela?.porFloraDeAquecer();
   const desfazer = aquecerJanelaInteira(scene);

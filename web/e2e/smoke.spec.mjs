@@ -188,7 +188,7 @@ test('opções abrem pela HUD real', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'TROCAR SEMENTE', exact: true })).toBeVisible();
   // MEDIÇÃO E TESTES tem só os dois testes e o registro (o último resultado aparece depois de um teste).
   await expect(page.locator('#debugBox button:visible')).toHaveText([/^TESTE GERAL/, /^TESTE DE LIMITES/, 'BAIXAR REGISTRO']);
-  // MODO: NATURAL ↔ ARTÍSTICO (a copa em massa e a sombra dela compilam no toque e desenham); a escolha fica gravada, e na volta não sobra nada.
+  // MODO: NATURAL ↔ ARTÍSTICO (a copa em massa, a sombra dela e a água plana compilam no toque e desenham); a escolha fica gravada, e na volta não sobra nada.
   // Uma avaliação só (o quadro do SwiftShader é lento): erro de shader vira console.error.
   await expect(page.locator('#modo')).toHaveText('MODO: NATURAL');
   await expect(page.locator('#imagem')).toHaveCount(0);

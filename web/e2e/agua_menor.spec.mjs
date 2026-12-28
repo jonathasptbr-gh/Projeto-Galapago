@@ -28,7 +28,7 @@ const agua = (page) => page.evaluate(async () => {
   cena.traverse((o) => { if (o.name === 'lago_rio' || o.name === 'pocas_relevo') laminas.push(o); });
   return {
     alvo: alvo ? [alvo.width, alvo.height] : null, cena: [t.width, t.height], botao: document.getElementById('tamanhoAgua').textContent,
-    compor: [...new Set(laminas.map((o) => 'AGUA_COMPOR' in o.material.defines))], malhas: laminas.filter((o) => o.name === 'lago_rio').map((o) => o.uuid),
+    compor: [...new Set(laminas.map((o) => 'AGUA_COMPOR' in o.material.defines))], plana: [...new Set(laminas.map((o) => 'AGUA_PLANA' in o.material.defines))], malhas: laminas.filter((o) => o.name === 'lago_rio').map((o) => o.uuid),
     programas: r.info.programs.length, quebrados: r.info.programs.filter((p) => p.diagnostics?.runnable === false).length, erro: r.getContext().getError(),
   };
 });
@@ -73,17 +73,19 @@ test('ÁGUA: trocar a opção, girar a tela, andar e perder o contexto não deix
   // De volta ao lago: onde o passeio parou depende do Worker.
   await ir();
 
-  // O MODO não mexe na água: a mesma em menos pixels, sem programa novo.
+  // No ARTÍSTICO a água é a plana, no pixel cheio e com os programas prontos no toque; na volta, a de antes, sem programa novo.
   const lamina = () => page.evaluate(() => window.__GALAPAGO__.pipeline.renderer.info.programs.filter((p) => p.name === 'agua_contorno').length);
   expect(await lamina()).toBe(2);
   await page.evaluate(() => { document.getElementById('modo').click(); window.__noToque = window.__GALAPAGO__.pipeline.renderer.info.programs.filter((p) => p.name === 'agua_contorno').length; });
-  expect(await page.evaluate(() => window.__noToque)).toBe(2);
+  expect(await page.evaluate(() => window.__noToque)).toBe(4);
   const f = await agua(page);
-  certo(f, 4);
+  expect(f).toMatchObject({ alvo: null, compor: [false], plana: [true], quebrados: 0, erro: 0 });
+  await expect(page.locator('#tamanhoAgua')).toHaveJSProperty('hidden', true);
   await tocar(page, 'modo');
   const h = await agua(page);
   certo(h, 4);
-  expect([h.programas, await lamina()]).toEqual([f.programas, 2]);
+  expect([h.programas, h.plana, await lamina()]).toEqual([f.programas, [false], 4]);
+  await expect(page.locator('#tamanhoAgua')).toHaveJSProperty('hidden', false);
 
   await page.evaluate(() => { window.__perda = window.__GALAPAGO__.pipeline.renderer.getContext().getExtension('WEBGL_lose_context'); window.__perda.loseContext(); });
   await page.waitForTimeout(500);

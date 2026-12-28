@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { ESTILO_PADRAO } from '../src/estilo';
-import { PERFIS, ROTULO_MODO, ladoDoMapaDeSombra, modoInicial, proximoModo, qualidadeInicial } from '../src/qualidade';
+import { PERFIS, perfilDoModo, ROTULO_MODO, ladoDoMapaDeSombra, modoInicial, proximoModo, qualidadeInicial } from '../src/qualidade';
 
 describe('perfis de qualidade', () => {
   it('ALTA é o visual cheio; MÉDIA e BAIXA só cortam', () => {
@@ -29,6 +29,11 @@ describe('perfis de qualidade', () => {
     expect(ladoDoMapaDeSombra(PERFIS.alta, 'artistico', a)).toBe(a.sombraMapa);
     expect(a.sombraMapa).toBeLessThan(4096);
     expect(ladoDoMapaDeSombra({ sombraMapa: 1024 }, 'artistico', a)).toBe(1024);
+  });
+
+  it('no ARTÍSTICO a água não lê o fundo nem reflete nada; o resto do perfil é o mesmo, e o NATURAL é o perfil inteiro', () => {
+    expect(perfilDoModo(PERFIS.alta, 'natural')).toBe(PERFIS.alta);
+    expect(perfilDoModo(PERFIS.alta, 'artistico')).toEqual({ ...PERFIS.alta, refracaoAgua: false, causticas: false, reflexoAgua: 'ceu' });
   });
 
   it('a URL escolhe o perfil; sem ela ou com valor estranho, ALTA', () => {
