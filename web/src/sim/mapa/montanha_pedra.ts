@@ -250,12 +250,16 @@ function chaoEAgua(w: Mundo, x: number, z: number, semente: number, longe: Longe
 const foraDoCorredor = (x: number, z: number, semente: number, agua: number, longe: LongeDaAgua): number =>
   agua < CORREDOR_ATE ? smoothstep(CORREDOR[0], CORREDOR[1], longe.chegada(x, z, semente)) : 1;
 
+/** A que distância (u) da água o ombro da trilha que corta a margem começa a se abrir e é inteiro. */
+const OMBRO_SECO: readonly [number, number] = [3, 8];
+
 /** O chão vivo no ponto: o da montanha, `h`, com o caminho aplainado nele; `agua`, a distância (u) a ela, e `fora`, a do corredor da travessia (`foraDoCorredor`). */
 function chaoVivo(c: NoCaminho, h: number, agua: number, fora: number): number {
   if (c.beira > 7) return h;
-  const seco = smoothstep(0.4, 2.4, agua);
   // No campo do pé o caminho se desfaz no chão em volta; junto da rocha segue plano até ela. Onde se chega a uma travessia ele se desfaz já da beira: aplainada, a margem viraria um degrau.
-  return h + (c.h - h) * (1 - smoothstep(2.4 * fora, 4 + 3 * fora, c.beira)) * seco;
+  // Mais baixa que a margem, a trilha também não cava o lábio que segura a água: o ombro dela encolhe.
+  const ombro = c.h < h ? Math.min(fora, smoothstep(OMBRO_SECO[0], OMBRO_SECO[1], agua)) : fora, ate = c.h < h ? 1.5 + 5.5 * ombro : 4 + 3 * fora;
+  return h + (c.h - h) * (1 - smoothstep(2.4 * ombro, ate, c.beira)) * (c.h < h ? smoothstep(1.4, 4, agua) : smoothstep(0.4, 2.4, agua));
 }
 
 /** Quanto (0..1) o ponto é encosta de pedra: fora do caminho, da beira d'água e do campo do pé. */
@@ -564,8 +568,10 @@ function fazer(w: Mundo, porte: number, i: number, j: number, semente: number, l
     const { planos, alcance } = assentar(FORMAS.coluna[Math.floor(h(q + 8) * FORMAS.coluna.length)], p, y0);
     if ((longeDaTrilha || !tapaTrilha(w, planos, ex, ez, alcance, semente, longe)) && !(junto && tapaAgua(planos, ex, ez, alcance, nivel))) encostados.push({ ...base, porte: Math.max(0, porte - 1), x: ex, z: ez, raio: e, familia: 'coluna', pose: p, planos, alcance, verde: h(q + 9) < 0.6 * capim ? 0.5 + 0.2 * h(q + 5) : 0, tom: 0.84 + 0.3 * h(q + 6), j: j + 0.1 * (t + 1), encostados: [] });
   }
+  // Passando do alcance, o pedaço de lá sumiria da casa vizinha.
+  if (alcance > ALCANCE_DO_BLOCO) return semLugar();
   // Na chegada à travessia não fica nem a encostada.
-  const livres = encostados.filter((e) => foraDaChegada(e.x, e.z, e.raio, semente, longe));
+  const livres = encostados.filter((e) => e.alcance <= ALCANCE_DO_BLOCO && foraDaChegada(e.x, e.z, e.raio, semente, longe));
   return { ...base, x, z, raio: r, familia, pose, planos, alcance, verde, tom: 0.84 + 0.3 * h(16), encostados: livres };
 }
 

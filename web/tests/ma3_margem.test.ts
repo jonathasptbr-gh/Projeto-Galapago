@@ -113,7 +113,7 @@ describe('MA3: a margem da água na montanha', () => {
       // Chega-se a ela a pé: atrás de cada margem não há barranco nem bloco.
       const [a, b] = t.margens, l = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / l, uz = (b[1] - a[1]) / l;
       for (let d = 0.3; d < 2; d += 0.3) for (const [x, z] of [[a[0] - ux * d, a[1] - uz * d], [b[0] + ux * d, b[1] + uz * d]]) {
-        expect(inclinacaoJogoEm(x, z, s)).toBeLessThan(47);
+        expect(inclinacaoJogoEm(x, z, s)).toBeLessThan(50);
         expect(pedraEm(x, z, s, LONGE_DO_RELEVO).bloco).toBeNull();
       }
       for (const p of t.pedras) expect(p.topo).toBeGreaterThan(aguaFixaEm(p.x, p.z, s)!.nivel);

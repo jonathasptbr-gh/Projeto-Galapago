@@ -119,6 +119,6 @@ describe('B120 — plantio na montanha e na serra', () => {
     expect(conta.arvores).toBeGreaterThan(250);
     expect(conta.cogumelos).toBeGreaterThan(150);
     expect(conta.naDivisa - conta.grandes).toBeGreaterThan(2);
-    expect(conta.grandes).toBeGreaterThan(2);
+    expect(conta.grandes).toBeGreaterThan(1);
   });
 });

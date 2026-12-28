@@ -312,6 +312,10 @@ function alisar(alto: Float64Array): void {
 const VAU_FUNDO = 0.3;
 /** A menos disto (u) da água a trilha corre na altura do chão: ali ela é larga o bastante para cortar a margem. */
 const NA_BEIRA = 6;
+/** Quanto (u) de margem um terreiro deixa até a água: mais perto, ele a cortaria ou aterraria. */
+const SECO = 6;
+/** A menos disto (u) dela, a altura já não se mexe no encontro com outra trilha. */
+const RENTE = 2.5;
 /** A até quanto (u) de outra trilha esta já corre no nível dela, e a de uma parada, no nível da parada. */
 const ENCONTRO = 4.5;
 const NA_PARADA = 8;
@@ -495,13 +499,13 @@ export function tracarTrilhas(semente: number, longe: LongeDaAgua, { vaus, lagos
     }
     caminhos = caminhos.filter((c) => c.x.length >= 4);
   }
-  // Não se mexem o cume nem o vau: ali a altura é a da água.
-  acertarCruzamentos(caminhos, (x, z) => hipot(x - m.x, z - m.z) < 0.1 || longe(x, z, 1, semente) < 1);
+  // Não se mexem o cume, o vau nem a beira d'água: ali a altura é a da água.
+  acertarCruzamentos(caminhos, (x, z) => hipot(x - m.x, z - m.z) < 0.1 || longe(x, z, RENTE, semente) < RENTE);
   // O terreiro de cada parada, redondo; e um alargamento onde uma trilha sai de outra.
   const abrir = (x: number, z: number, r: number, h: number): void => {
     for (const c of caminhos) for (let i = 0; i < c.x.length; i++) {
       const d = hipot(c.x[i] - x, c.z[i] - z);
-      if (d < r && Math.abs(c.h[i] - h) < OUTRO_NIVEL) c.meia[i] = Math.max(c.meia[i], Math.sqrt(r * r - d * d));
+      if (d < r && Math.abs(c.h[i] - h) < OUTRO_NIVEL) c.meia[i] = Math.max(c.meia[i], Math.min(Math.sqrt(r * r - d * d), longe(c.x[i], c.z[i], r + SECO, semente) - SECO));
     }
   };
   const alturaEm = (p: { x: number; z: number }): number => {

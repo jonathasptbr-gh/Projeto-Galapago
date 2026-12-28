@@ -84,6 +84,8 @@ describe('MA1: as pedras', () => {
     return pedrasDaMontanha(x0, z0, x0 + 48, z0 + 48, s, (a, b) => alturaChao(campo, a, b, s));
   };
 
+  /** As pedras soltas do patamar de cada semente: em volta de uma parede muito alta pode não haver nenhum. */
+  const noPatamar: number[] = [];
   it.each(SEMENTES)('semente %i: no pé e no patamar há pedra solta, na parede só cascalho, e nenhuma que barre no caminho', (s) => {
     MONTANHA.ligada = true;
     const g = giganteDoRelevo(s), pedras = em(g.x, g.z, s);
@@ -91,13 +93,18 @@ describe('MA1: as pedras', () => {
     // O cascalho miúdo é do chão de pedras (MA3b): aqui fica só um punhado ou outro.
     expect(conta('pe', false)).toBeGreaterThan(2);
     expect(conta('pe', false)).toBeLessThan(40);
-    expect(conta('patamar', false)).toBeGreaterThan(0);
+    noPatamar.push(conta('patamar', false));
     expect(pedras.some((p) => p.barra)).toBe(true);
     for (const p of pedras) {
       if (p.zona === 'parede') expect(p.forma).toBe('cascalho');
       // O arco pode ficar por cima do caminho: contam os pés dele.
       if (p.barra) for (const q of p.pes ?? [p]) expect(rampaDoRelevo(q.x, q.z, s)).toBeLessThan(0.05);
     }
+  });
+
+  it('quase todo patamar junto do paredão tem pedra solta', () => {
+    expect(noPatamar.length).toBe(SEMENTES.length);
+    expect(noPatamar.filter((n) => n > 0).length).toBeGreaterThanOrEqual(SEMENTES.length - 2);
   });
 
   it('a mesma célula dá a mesma pedra em qualquer recorte, e desligada não há nenhuma', () => {

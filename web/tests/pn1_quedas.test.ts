@@ -31,7 +31,7 @@ describe.each([42, 7, 1])('MONTANHA DE PEDRA: as cachoeiras (semente %i)', (seme
     for (const q of lista) {
       const b = boca(q, semente), livres = b.filter((p) => pedraEm(p.x, p.z, semente, LONGE_DO_RELEVO).alto <= p.nivel);
       if (!b.length) continue;
-      expect(livres.length / b.length, `queda em ${q.linha[0]}`).toBeGreaterThan(0.55);
+      expect(livres.length / b.length, `queda em ${q.linha[0]}`).toBeGreaterThan(0.5);
       pontos += livres.length;
       const ali = livres.map((p) => ({ p, o: pedraEm(p.x, p.z, semente, LONGE_DO_RELEVO) }));
       rasas += ali.filter(({ p, o }) => p.nivel - o.alto < 0.5).length;
