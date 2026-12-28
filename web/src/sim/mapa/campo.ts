@@ -11,7 +11,7 @@
 
 import { clamp } from '../vec';
 import { baciaEm } from './bacia';
-import { clamp01, fbm, hash2, ridged, smoothstep } from './ruido';
+import { clamp01, fbm, hash2, ridged, ruidoValor, smoothstep } from './ruido';
 
 export const SEMENTE_MUNDO = 20261130;
 export const TAMANHO_CHUNK = 16;
@@ -36,6 +36,7 @@ const S_BORDA_H = 7001;
 const S_BORDA_U = 7019;
 const S_CRISTA = 8011;
 const S_FUNDO = 8039;
+const S_FLORESTA = 9029;
 
 const AMP_CONT = 1.6;
 /** Leva o terreno acima do piso: sem ele o fundo das bacias vira um platô. */
@@ -146,18 +147,48 @@ export function elevacao(x: number, z: number, semente: number = SEMENTE_MUNDO):
   return piso(saturar(base + serra));
 }
 
-/** Umidade 0..1: ruído de baixa frequência + altitude (baixo é mais úmido). */
+/**
+ * A floresta longa: manchas de várias bacias de tamanho (`LADO_FLORESTA`, u), onde o clima é de mata
+ * seja qual for a água, e a mata sobe o morro (`SOBE_FLORESTA`). A torção (u) entorta a beira.
+ */
+const LADO_FLORESTA: readonly [number, number] = [560, 170];
+const TORCE_FLORESTA = 90;
+/** O giro (cosseno e seno) da grade do ruído: a beira não segue os eixos do mundo. */
+const GIRO_FLORESTA: readonly [number, number] = [0.8, 0.6];
+/** Do ruído em que a floresta longa começa ao em que ela é inteira. */
+const CORTE_FLORESTA: readonly [number, number] = [0.5, 0.55];
+/** Quanto a floresta longa soma à umidade e tira da altitude de borda. */
+const UMIDO_FLORESTA = 0.17;
+/** Quanto o clima é mais seco fora dela: ali a mata é a do pé do lago e das baixadas. */
+const SECO_FORA = 0.025;
+const SOBE_FLORESTA = 0.1;
+
+/** 0..1: quanto o ponto é de uma floresta longa. Contínuo e só do lugar: não lê água nem relevo. */
+export function florestaLonga(x: number, z: number, semente: number = SEMENTE_MUNDO): number {
+  const s = sal(S_FLORESTA, semente), [largo, fino] = LADO_FLORESTA;
+  const [c, d] = GIRO_FLORESTA, a = x * c - z * d, b = x * d + z * c;
+  const px = a + TORCE_FLORESTA * (ruidoValor(a / 110 + 11, b / 110, s + 1) - 0.5), pz = b + TORCE_FLORESTA * (ruidoValor(a / 110, b / 110 + 11, s + 2) - 0.5);
+  const n = 0.74 * ruidoValor(px / largo + 17, pz / largo + 17, s) + 0.2 * ruidoValor(px / fino + 17, pz / fino + 17, s + 3) + 0.06 * ruidoValor(px / 45, pz / 45, s + 4);
+  return smoothstep(CORTE_FLORESTA[0], CORTE_FLORESTA[1], n);
+}
+
+/** Umidade 0..1: ruído de baixa frequência + altitude (baixo é mais úmido) + a floresta longa. */
 export function umidade(x: number, z: number, h: number, semente: number = SEMENTE_MUNDO): number {
   const u = 0.28 + 0.3 * fbm(x / 300 + 71, z / 300 + 71, sal(S_UMID, semente), 4) + 0.2 * (1 - clamp01(h));
-  return clamp01(u);
+  return clamp01(u - SECO_FORA + (UMIDO_FLORESTA + SECO_FORA) * florestaLonga(x, z, semente));
 }
 
 /** Perturbação da fronteira de altura (2–4 células) para a borda não ficar reta. */
-export function ruidoBordaH(x: number, z: number, semente: number = SEMENTE_MUNDO): number {
+function ruidoBordaH(x: number, z: number, semente: number = SEMENTE_MUNDO): number {
   return (
     0.0105 * fbm(x / 3, z / 3, sal(S_BORDA_H, semente), 2) +
     0.006 * fbm(x / 1.7, z / 1.7, sal(S_BORDA_H + 5, semente), 1)
   );
+}
+
+/** A altitude que decide serra e mata: a do lugar com o ruído de borda, mais baixa na floresta longa, que sobe o morro. */
+export function altitudeDeBorda(x: number, z: number, h: number, semente: number = SEMENTE_MUNDO): number {
+  return h + ruidoBordaH(x, z, semente) - SOBE_FLORESTA * florestaLonga(x, z, semente);
 }
 
 /** Perturbação da fronteira de umidade (2–4 células). */
@@ -224,7 +255,7 @@ export function pesosBioma(
   const pesos = new Float32Array(NUM_BIOMAS);
 
   const umi = u ?? umidade(x, z, alt, semente);
-  const bordaH = hb ?? alt + ruidoBordaH(x, z, semente);
+  const bordaH = hb ?? altitudeDeBorda(x, z, alt, semente);
   const bordaU = ub ?? umi + ruidoBordaU(x, z, semente);
   // O ruído de borda da umidade também recorta a margem (±1 célula).
   const recorte = (bordaU - umi - 0.025) * 40;

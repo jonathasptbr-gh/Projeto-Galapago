@@ -20,6 +20,7 @@ import {
   ALTURA_JANELA,
   LARGURA_JANELA,
   elevacao,
+  florestaLonga,
   nivelDeJogo,
   rotuloBioma,
   umidade,
@@ -95,6 +96,7 @@ const POI_DISTANCIA_INICIO = 8;
 // Sais fixos; cada atributo tem o seu para não correlacionar posição, espécie e
 // escala. A semente entra nas coordenadas de mundo, não nos sais.
 const SAL_ARVORE = 11003;
+const SAL_QUADRO = 11027;
 const SAL_ESPECIE = 12007;
 const SAL_ALTURA = 13001;
 const SAL_RAIO = 14009;
@@ -118,6 +120,9 @@ const DENSIDADE_ARVORE: Readonly<Record<string, number>> = {
   pantano: 0.015,
   montanha: 0.012,
 };
+
+/** Na floresta longa, quantas vezes a chance da mata vale na margem: o rio e o lago ficam cercados de árvore. */
+const BEIRA_DE_MATA = 1.4;
 
 /** Espécies por bioma, em ordem de sorteio acumulado. */
 const ESPECIES_POR_BIOMA: Readonly<Record<string, ReadonlyArray<readonly [Especie, number]>>> = {
@@ -374,6 +379,26 @@ export interface OpcoesVegetacao {
   densidade?: number;
 }
 
+/** Lado (células) do quadro em que as árvores da floresta longa se repartem. */
+const QUADRO = 8;
+
+/**
+ * O sorteio (0..1) da árvore da célula. Na floresta longa ele se reparte: num quadro de 8×8 as primeiras quatro
+ * chances caem uma em cada quarto, então a copa fecha por igual, sem monte nem vazio. Só da célula, como o outro.
+ */
+function sorteioDaArvore(wx: number, wz: number, semente: number, longas: Map<number, boolean>): number {
+  const solto = hash2(wx, wz, SAL_ARVORE), i = Math.floor(wx / QUADRO), k = Math.floor(wz / QUADRO), chave = chaveInteira(i, k);
+  let longa = longas.get(chave);
+  if (longa === undefined) longas.set(chave, longa = MATA_ZONAS.ligada && florestaLonga((i + 0.5) * QUADRO, (k + 0.5) * QUADRO, semente) > 0.5);
+  if (!longa) return solto;
+  const x = wx - i * QUADRO, z = wz - k * QUADRO, qx = x >> 2, qz = z >> 2, quarto = qx + 2 * qz;
+  // Duas trocas de ordem sorteadas: a dos quartos no quadro e a das 16 células no quarto.
+  const ordemQuarto = quarto ^ Math.floor(4 * hash2(i, k, SAL_QUADRO));
+  const a = 2 * Math.floor(8 * hash2(2 * i + qx, 2 * k + qz, SAL_QUADRO + 1)) + 1, b = Math.floor(16 * hash2(2 * i + qx, 2 * k + qz, SAL_QUADRO + 2));
+  const ordem = (a * ((x & 3) + 4 * (z & 3)) + b) & 15;
+  return (4 * ordem + ordemQuarto + solto) / (QUADRO * QUADRO);
+}
+
 function comPorte(p: { faixa: number; porte: number; largura: number }, alto: number): Pick<ArvoreMapa, 'porte' | 'largura' | 'faixaPorte'> {
   return { porte: p.porte * alto, largura: p.largura * alto, faixaPorte: p.faixa };
 }
@@ -414,18 +439,19 @@ function* vegetacaoNaArea(mapa: MapaGerado, semente: number, opcoes: OpcoesVeget
   const densidadePedida = opcoes.densidade ?? 1;
   const fatorArvore = Number.isFinite(densidadePedida) && densidadePedida >= 0 ? densidadePedida : 1;
   const arvores: ArvoreMapa[] = [];
-  const memo: MemoCelulas = new Map();
+  const memo: MemoCelulas = new Map(), longas = new Map<number, boolean>();
   const pinheiros = pinheirosNaArea(area.x0 - folga, area.z0 - folga, area.x0 + area.largura + folga, area.z0 + area.altura + folga, semente);
   // LC5: com a mata em zonas, a chance e a espécie são as do lugar, e a clareira pode ter a árvore velha.
   const velhas = velhasNaArea(area.x0 - folga, area.z0 - folga, area.x0 + area.largura + folga, area.z0 + area.altura + folga, semente);
-  const chanceMaxima = DENSIDADE_MAXIMA * fatorArvore * (MATA_ZONAS.ligada ? MAIS_ARVORE : 1);
+  const chanceMaxima = DENSIDADE_MAXIMA * fatorArvore * (MATA_ZONAS.ligada ? MAIS_ARVORE * BEIRA_DE_MATA : 1);
 
   for (let wz = area.z0 - folga; wz < area.z0 + area.altura + folga; wz++) {
     yield;
     for (let wx = area.x0 - folga; wx < area.x0 + area.largura + folga; wx++) {
       const pinheiro = pinheiros.size > 0 && fatorArvore > 0 && pinheiros.has(`${wx},${wz}`);
       const velha = velhas.size > 0 && fatorArvore > 0 && velhas.has(`${wx},${wz}`), solitario = pinheiro || velha;
-      if (!solitario && hash2(wx, wz, SAL_ARVORE) >= chanceMaxima && hash2(wx, wz, SAL_CILIAR) >= CILIAR_DENSIDADE * fatorArvore) continue;
+      const sorteio = sorteioDaArvore(wx, wz, semente, longas);
+      if (!solitario && sorteio >= chanceMaxima && hash2(wx, wz, SAL_CILIAR) >= CILIAR_DENSIDADE * fatorArvore) continue;
       const celula = celulaDeMundo(mapa, wx, wz, semente, memo);
       if (celula.nivel <= 0) continue;
 
@@ -435,9 +461,10 @@ function* vegetacaoNaArea(mapa: MapaGerado, semente: number, opcoes: OpcoesVeget
       // como o hash é o mesmo, a mata reduzida é um SUBCONJUNTO da padrão (a
       // mesma célula que perdeu a árvore não ganha outra).
       let temArvore = false;
-      // A margem, o pântano e o campo ficam com as árvores deles.
-      const zona = celula.bioma === 'floresta' ? zonaEm(wx + 0.5, wz + 0.5, semente) : FORA_DA_MATA;
-      const densidade = chanceDeArvore(DENSIDADE_ARVORE[celula.bioma] ?? 0, wx + 0.5, wz + 0.5, semente) * arvoresNaZona(zona);
+      // A margem, o pântano e o campo ficam com as árvores deles; na floresta longa, a margem é mata até a água.
+      const beiraDeMata = celula.bioma === 'margem' ? zonaEm(wx + 0.5, wz + 0.5, semente) : FORA_DA_MATA, naLonga = beiraDeMata.longa * beiraDeMata.peso > 0.5;
+      const zona = naLonga ? beiraDeMata : celula.bioma === 'floresta' ? zonaEm(wx + 0.5, wz + 0.5, semente) : FORA_DA_MATA;
+      const densidade = chanceDeArvore(naLonga ? BEIRA_DE_MATA * DENSIDADE_ARVORE.floresta : DENSIDADE_ARVORE[celula.bioma] ?? 0, wx + 0.5, wz + 0.5, semente) * arvoresNaZona(zona);
       const probabilidade = densidade * fatorArvore;
       const acimaDaLinha =
         pesoDaMontanha(wx + 0.5, wz + 0.5, semente) >= 0.5
@@ -447,7 +474,7 @@ function* vegetacaoNaArea(mapa: MapaGerado, semente: number, opcoes: OpcoesVeget
       if (
         // O pinheiro solitário da serra vai até o topo dela.
         declive <= DECLIVE_ARVORE &&
-        (solitario || (!acimaDaLinha && probabilidade > 0 && hash2(wx, wz, SAL_ARVORE) < probabilidade))
+        (solitario || (!acimaDaLinha && probabilidade > 0 && sorteio < probabilidade))
       ) {
         const daZona = velha ? VELHA : pinheiro ? null : arvoreDaZona(zona, wx, wz, semente);
         const especie = daZona && !ehDaF1(daZona.especie) ? daZona.especie : escolherEspecie(celula.bioma, hash2(wx, wz, SAL_ESPECIE));
@@ -476,7 +503,7 @@ function* vegetacaoNaArea(mapa: MapaGerado, semente: number, opcoes: OpcoesVeget
       // Só onde a árvore do bioma não sairia nem com a densidade cheia: a mata
       // reduzida do jogo continua um subconjunto da padrão.
       const principalCheia = temArvore || (
-        hash2(wx, wz, SAL_ARVORE) < densidade && !acimaDaLinha && declive <= DECLIVE_ARVORE &&
+        sorteio < densidade && !acimaDaLinha && declive <= DECLIVE_ARVORE &&
         inclinacaoJogoEm(wx + jitter(wx, wz, SAL_ARVORE_X), wz + jitter(wx, wz, SAL_ARVORE_Z), semente) <= ENCOSTA_MAX_ARVORE);
       if (!principalCheia && !acimaDaLinha && declive <= DECLIVE_ARVORE && fatorArvore > 0 && CILIAR_BIOMA[celula.bioma]) {
         const sorte = hash2(wx, wz, SAL_CILIAR);
