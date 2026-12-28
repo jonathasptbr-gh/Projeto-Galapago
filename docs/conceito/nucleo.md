@@ -26,6 +26,15 @@ O que já se joga (barra, toque e marca, comer, dormir, caçadores, fases, relat
 - **Ponto de interesse:** monumento ou elemento físico do mundo.
 - **Evento:** situação que pede ação, ou emergência.
 - **Todos têm um quebra-cabeça ou uma lógica a resolver,** em geral com dois ou mais elementos.
+- **Pontos que agradaram:** nascente entupida (fogo nos troncos, terra aberta), árvore gigante sufocada por cipó (água nela, fogo nele), pedras que cantam (terra e vento) e círculo de pedras (uma por elemento, na ordem que a natureza em volta sugere).
+- **Eventos que agradaram:** incêndio rumo aos ninhos, enchente que ilha a manada, praga e animal descontrolado.
+- Proposta, a confirmar: o monumento não é ruína de gente, é natureza certinha demais, indício da simulação.
+
+## Movimento curto e interação (decidido pelo operador)
+
+- **O começo do traço é um joystick:** enquanto é curto, não desenha caminho e move o animal direto. A velocidade cresce com o tamanho do movimento, e o mínimo é bem lento. Passando do limite, vira o caminho desenhado.
+- **Interagir:** parado e perto de algo, um ícone mostra a ação (pegar, copiar, mexer), só o do item mais próximo; dois toques em qualquer lugar da tela interagem, sem tocar no item.
+- **Andando, correndo ou em perigo** não há ícone, e dois toques são o pulo.
 
 ## Perigo e combate (decidido pelo operador)
 
@@ -146,5 +155,4 @@ A vida como corpo que aperta as necessidades vale, mas a leitura pesa: a faixa p
 4. **Relatório noturno e evolução por traços** (o que se joga hoje): ficam, mudam ou saem?
 5. **Salvamento de emergência:** quais condições ativam uma carga, e quantas existem?
 6. **Vaga e elemento:** ao aprender um animal novo, o elemento da vaga fica ou se perde?
-7. **Interação** (operador, em conversa): o toque direto no item é estranho; a ideia é um ícone aparecer e o gesto do pulo, dois toques em qualquer lugar da tela, interagir. Falta separar interagir de pular.
-8. **Sem a sobrevivência:** o que limita a corrida, o pulo e os poderes, e o que o jogador sente como pressão?
+7. **Sem a sobrevivência:** o que limita a corrida, o pulo e os poderes, e o que o jogador sente como pressão?
