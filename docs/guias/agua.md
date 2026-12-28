@@ -281,7 +281,7 @@ No [modo ARTÍSTICO](render.md#modo-artístico), a lâmina e as cachoeiras têm 
 As [etapas da GPU](medicao.md#etapas-da-gpu) que mexem na água, medida como a opção a deixa:
 
 - `agua` esconde tudo; `agua-luz`, `agua-reflexo-ceu`, `agua-sem-refracao` e `agua-sem-pocas` tiram uma parte.
-- `agua-reflexo-ceu` tira o espelho de plantas, a leitura dele e o animal; `agua-sem-refracao` leva junto a cópia da cena, que só ela lê, e só existe com a água cheia; em menos pixels, `agua-luz` deixa a refração.
+- `agua-reflexo-ceu` tira o espelho de plantas, a leitura dele e o animal; `agua-sem-refracao` leva junto a cópia da cena, que só ela lê, e só existe com a água cheia; em menos pixels, `agua-luz` deixa a refração, e sem nada a tirar (BAIXA, ARTÍSTICO) ela não entra.
 - **Com a mesma imagem:** `agua-copia` tira a cópia da cena e o passe do animal; `agua-espelho`, o desenho do espelho de plantas.
 - Durante o teste o espelho se refaz em todo desenho, como a sombra, e com a conta de quem gira (`espelho.comoGirando`). A diferença de `agua-espelho` é um redesenho inteiro; andando, ele sai quadro sim, quadro não.
 - `agua-reflexo-ceu` e `agua-espelho` só entram com rio ou lago (`algumRioOuLago`): na cheia, nenhum.
@@ -502,7 +502,7 @@ A água ao longo do junco escurece numa faixa (`FAIXA_JUNCO`), que liga a toucei
 
 - `faixaDoJunco` monta uma malha por chunk, só com os triângulos que a cor alcança (`largura`), desenhada depois da água e multiplicando a cor. Lê o junco do chunk vizinho: a divisa não corta a faixa.
 - A `largura` é a da sombra na água aberta, fora das hastes; o esconderijo tem raio próprio e não depende dela.
-- Só existe sobre a água, e na cheia sobe com o nível e cobre a terra alagada. `sombraJunco` a desliga na etapa `grama-sem-sombra-junco`.
+- Só existe sobre a água, e na cheia sobe com o nível e cobre a terra alagada. `sombraJunco` a desliga no ARTÍSTICO e na etapa `grama-sem-sombra-junco`, que só entra com ela ligada.
 
 ## Beira viva
 

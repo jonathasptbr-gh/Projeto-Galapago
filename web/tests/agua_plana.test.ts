@@ -1,13 +1,13 @@
 /** AE2 — a água plana do ARTÍSTICO: a chave nos materiais, o risco no rumo da corrente e o NATURAL intocado. */
 import { afterEach, describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { configurarAguaPlana, DECLARA_AGUA_PLANA, definirAguaPlana, pixelsDoRisco, RISCO_LADO, uniformsAguaPlana } from '../src/agua_plana';
+import { configurarAguaPlana, COR_DA_AGUA_PLANA, DECLARA_AGUA_PLANA, definirAguaPlana, pixelsDoRisco, RISCO_LADO, uniformsAguaPlana } from '../src/agua_plana';
 import { aguaMenor, prepararAguaMenor } from '../src/agua_menor';
 import { materialAguaRasa } from '../src/agua_relevo_view';
 import { BEIRA_VIVA_GLSL } from '../src/beira_viva_view';
 import { ESTILO_PADRAO, lerEstilo } from '../src/estilo';
 import { QuedasView } from '../src/quedas_view';
-import { Glsl } from './apoio/glsl';
+import { Glsl, trecho } from './apoio/glsl';
 import { compilar } from './apoio/shader';
 
 afterEach(() => {
@@ -16,15 +16,16 @@ afterEach(() => {
   definirAguaPlana(false);
 });
 
-/** O texto como o compilador o vê: só os ramos da chave que valem (o resto das chaves fica). */
-function ramo(fonte: string, plana: boolean): string {
+/** O texto como o compilador o vê: só os ramos que valem da chave da água plana e das `outras` (o resto fica). */
+function ramo(fonte: string, plana: boolean, outras: Record<string, boolean> = {}): string {
+  const chaves: Record<string, boolean> = { ...outras, AGUA_PLANA: plana };
   const pilha: (boolean | null)[] = [];
   return fonte.split('\n').filter((l) => {
     const t = l.trim();
     if (/^#if/.test(t)) {
-      const nossa = t === '#ifdef AGUA_PLANA';
-      pilha.push(nossa ? plana : null);
-      if (nossa) return false;
+      const nossa = /^#ifdef (\w+)$/.exec(t)?.[1] ?? '';
+      pilha.push(chaves[nossa] ?? null);
+      if (nossa in chaves) return false;
     } else if (/^#else/.test(t) && pilha.at(-1) !== null) {
       pilha[pilha.length - 1] = !pilha.at(-1);
       return false;
@@ -73,11 +74,16 @@ describe('os programas', () => {
     expect(cor).not.toMatch(/tAguaFundo|tAguaCaustica|tEspelho|aguaReflexoAstro/);
     const risco = f.slice(f.indexOf('float planaRisco('), f.indexOf('vec3 outgoingLight ='));
     expect(risco.match(/planaLe\(p/g)).toHaveLength(4);
+    // Os riscos do NATURAL não se somam aos dela.
+    expect(f).toContain('const float riscos = 0.0;');
+    expect(f).not.toContain('float riscos = smoothstep');
   });
 
   it('a linha branca segue a borda que se vê: a margem depois de tudo o que a move', () => {
     for (const fixa of [true, false]) {
-      const f = ramo(compilar(materialAguaRasa(undefined, { fixa })).fragmentShader, true), guarda = f.indexOf('planaMargem = dMargem;');
+      const m = materialAguaRasa(undefined, { fixa }), tem = (c: string): boolean => c in m.defines!;
+      const f = ramo(compilar(m).fragmentShader, true, { BEIRA_VIVA: tem('BEIRA_VIVA'), BEIRA_POCA: tem('BEIRA_POCA'), AGUA_MENOR: false }), guarda = f.indexOf('planaMargem = dMargem;');
+      expect(guarda).toBeGreaterThan(0);
       expect(guarda).toBeGreaterThan(Math.max(f.lastIndexOf('dMargem +='), f.lastIndexOf('dMargem -=')));
       expect(guarda).toBeLessThan(f.indexOf('recorte = smoothstep(-0.02, 0.05, dMargem)'));
       expect(f).toMatch(/float margem = planaMargem [^;]*;\s*float beira = [^;]*margem\)/);
@@ -125,13 +131,19 @@ describe('o risco', () => {
 
   // O texto do jogo rodando em Node, com a textura filtrada como na GPU.
   const mistura = (a: number, b: number, k: number): number => a + (b - a) * k;
-  const risco = new Glsl(`${BEIRA_VIVA_GLSL}\n${DECLARA_AGUA_PLANA}`, ['AGUA_PLANA']).por({
+  // `pinta` é o trecho da lâmina que chama o risco e o corta.
+  const programa = new Glsl(`${BEIRA_VIVA_GLSL}\n${DECLARA_AGUA_PLANA}
+float pinta(vec2 vAguaXZ, vec3 vFluxoAgua, float uAguaTempo, float ponto) {
+  float corrente = vFluxoAgua.z, rumo = length(vFluxoAgua.xy), risco = 0.0;
+  ${trecho(COR_DA_AGUA_PLANA, 'float corre =', 'cor = mix(cor, cor * 1.3')}
+  return risco;
+}`, ['AGUA_PLANA']).por({
     tPlanaRisco: { em: (u: number, v: number) => {
       const x = u * RISCO_LADO - 0.5, y = v * RISCO_LADO - 0.5, i = Math.floor(x), k = Math.floor(y), m = RISCO_LADO - 1;
       const le = (a: number, b: number): number => px[(b & m) * RISCO_LADO + (a & m)] / 255;
       return [mistura(mistura(le(i, k), le(i + 1, k), x - i), mistura(le(i, k + 1), le(i + 1, k + 1), x - i), y - k), 0, 0, 1];
     } },
-  }).funcao('planaRisco');
+  }), risco = programa.funcao('planaRisco'), pinta = programa.funcao('pinta');
   const PONTOS = Array.from({ length: 160 }, (_, i): [number, number] => [-987 + (i % 16) * 1.37, 605 + Math.floor(i / 16) * 1.91]), VEL = 0.8;
   /** Quanto o desenho muda, em média, de cada ponto (no tempo `t`) para o deslocado (`dt` depois). */
   const muda = (d: [number, number], ao: [number, number], t = 3.1, dt = 0): number =>
@@ -148,6 +160,22 @@ describe('o risco', () => {
     const passo = (k: number): number => muda(d, [d[0] * k * anda / 4, d[1] * k * anda / 4], 3.1, dt);
     expect(passo(1)).toBeLessThan(0.75 * passo(-1));
     expect(passo(1)).toBeLessThan(0.75 * passo(0));
+  });
+
+  it.each([20, 100, 260])('na lâmina, com a corrente a %i°, o que se pinta é pouco, comprido no rumo dela, fino de lado, e desce o rio', (graus) => {
+    const d = rumo(graus), n = 60, passo = 0.06;
+    const pintado = (t: number, desce: number): boolean[] => Array.from({ length: n * n }, (_, i) => {
+      const ao = (i % n) * passo + desce, de = Math.floor(i / n) * passo;
+      return pinta([-987 + d[0] * ao - d[1] * de, 605 + d[1] * ao + d[0] * de], [...d, VEL], t, 0.03) > 0.5;
+    });
+    const aceso = pintado(3.1, 0);
+    const quantos = aceso.filter(Boolean).length, comecos = (pula: number): number => aceso.filter((x, i) => x && !aceso[i - pula]).length;
+    expect(quantos / aceso.length).toBeGreaterThan(0.01);
+    expect(quantos / aceso.length).toBeLessThan(0.25);
+    expect(comecos(1)).toBeLessThan(0.6 * comecos(n));
+    const dt = 0.1, mudou = (desce: number): number => pintado(3.1 + dt, desce).filter((x, i) => x !== aceso[i]).length;
+    expect(mudou(VEL * dt)).toBeLessThan(0.75 * Math.min(mudou(-VEL * dt), mudou(0)));
+    expect(pinta([-987, 605], [...d, 0], 3.1, 0.03)).toBe(0);
   });
 
   it('onde o ângulo da corrente dá a volta (±180°) o desenho não se corta', () => {
