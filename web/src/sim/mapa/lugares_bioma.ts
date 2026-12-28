@@ -10,6 +10,7 @@ import { RAIO_MACICO, pesoDaMontanha, primeiraMontanha, somaDaMontanha } from '.
 import { alturaJogoEm } from './altura_jogo';
 import { cachoeirasNaArea, type Cachoeira } from './cachoeiras';
 import { fluxoDaCorredeira } from '../agua_fluidez';
+import { florestaLonga } from './campo';
 import { serraEm } from './serra';
 import { biomaDaCelula } from './habitat';
 import { lugarDoRelevo } from './lugares_relevo';
@@ -41,6 +42,8 @@ const PASSO = 10;
 const ALCANCE = 1800;
 /** Meio (u) do bioma: a esta distância do candidato ainda é ele, dos quatro lados. */
 const DENTRO = 6;
+/** Na mata, a esta distância (u) dos quatro lados ainda é floresta longa: o lugar é o meio dela, não um bosque de beira de lago. */
+const FUNDO_DA_MATA = 40;
 /** Da água (u): longe dela, no campo, na mata e na serra; e até onde é a beira, no rio, no lago e no pântano. */
 const LONGE_DA_AGUA = 4;
 const DA_BEIRA = 5;
@@ -49,6 +52,8 @@ const CORREDEIRA_FORTE = 0.6;
 const CORREDEIRA_LARGA = 0.75;
 /** Turbidez da água do pântano. */
 const TURVA = 0.9;
+
+const LADOS: ReadonlyArray<readonly [number, number]> = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 
 const longe = (p: PontoXZ, vistos: readonly PontoXZ[]): boolean => vistos.every((v) => Math.hypot(v.x - p.x, v.z - p.z) >= OUTRO_LUGAR);
 
@@ -203,8 +208,9 @@ export function candidatoDoBioma(
   }
   // Na beira o candidato é um ponto só; nos outros, o meio do bioma.
   const beira = bioma === 'rio' || bioma === 'corredeira' || bioma === 'lago' || bioma === 'pantano';
-  const serve = (x: number, z: number): boolean => ehDoBioma({ bioma }, x, z, semente)
-    && (beira || ([[DENTRO, 0], [-DENTRO, 0], [0, DENTRO], [0, -DENTRO]] as const).every(([a, b]) => ehDoBioma({ bioma }, x + a, z + b, semente)));
+  const noFundo = (x: number, z: number): boolean => florestaLonga(x, z, semente) === 1 && LADOS.every(([a, b]) => florestaLonga(x + a * FUNDO_DA_MATA, z + b * FUNDO_DA_MATA, semente) === 1);
+  const serve = (x: number, z: number): boolean => (bioma !== 'mata' || noFundo(x, z)) && ehDoBioma({ bioma }, x, z, semente)
+    && (beira || LADOS.every(([a, b]) => ehDoBioma({ bioma }, x + a * DENTRO, z + b * DENTRO, semente)));
   const ci = Math.round(de.x / PASSO), ck = Math.round(de.z / PASSO);
   for (let anel = Math.floor(OUTRO_LUGAR / PASSO); anel * PASSO <= ALCANCE; anel++) {
     let melhor: PontoXZ | null = null, dm = Infinity;

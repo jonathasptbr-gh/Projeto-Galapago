@@ -36,9 +36,10 @@ export const VERSAO_SAVE = 2;
  * 11 (2026-12-25): na corredeira da montanha há mais pedra no meio da água.
  * 12 (2026-12-25): a queda alta em rio estreito passa apertada entre rochas.
  * 13 (2026-12-27): sai a pedra que cobria um tronco, e o cogumelo da parede e da laje.
+ * 14 (2026-12-28): a floresta longa; o bioma e as árvores mudam de lugar.
  * Edições de outro gerador não batem com o chão: quem carrega as descarta.
  */
-export const VERSAO_GERADOR = 13;
+export const VERSAO_GERADOR = 14;
 
 export type TipoEdicao = 'escavado' | 'arvore_removida';
 

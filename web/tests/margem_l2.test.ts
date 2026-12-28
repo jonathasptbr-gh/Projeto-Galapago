@@ -23,12 +23,12 @@ import { plantasPerto } from './apoio/margem';
 
 /**
  * Lote L2 (B2, B3, B4 e a parte flutuante da R6b). Semente 42: a mata do
- * `--lobo 131,190` (lago, remanso, folhas), o campo do `--lobo 184,122`
+ * `--lobo 131,190` (lago, remanso, folhas), o campo do `--lobo 360,120`
  * (riacho com agrião) e o rio do `--lobo 160,146`.
  */
 const S = 42;
 const RAIO = 40;
-const AREAS: [number, number][] = [[131, 190], [184, 122], [160, 146]];
+const AREAS: [number, number][] = [[131, 190], [360, 120], [160, 146]];
 const raioDoMolho = (p: PlantaBeira): number => (p.naAgua ? MOLHO_RAIO_JUNCO : MOLHO_RAIO_JUNCO_TERRA) * p.escala;
 const plantas = (area: [number, number]): PlantaBeira[] => plantasPerto(S, area, RAIO);
 const BOIAM = new Set(['nenufar', 'agriao', 'folhas']);

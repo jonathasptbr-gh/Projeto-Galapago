@@ -5,7 +5,7 @@
  * Puro em `(semente, de onde)`.
  */
 import { alturaJogoEm, inclinacaoJogoEm } from './altura_jogo';
-import { SERRA_DO_CLIMA, elevacao } from './campo';
+import { SERRA_DO_CLIMA, altitudeDoClima, elevacao } from './campo';
 import { pesoDaMontanha } from './montanha';
 import { BASE_DAS_FORMAS, aguaFixaEm } from './relevo';
 import { COLINA_PASSO, RAVINA_PASSO, colinaDaCelula, ravinaDaCelula } from './relevo_formas';
@@ -36,7 +36,7 @@ const PASSO_DO_PE = 0.5;
 const PERTO = 5;
 
 /** De pé no seco, fora da montanha e da serra (onde a parede é de pedra, não de terra). */
-const serve = (x: number, z: number, semente: number): boolean => elevacao(x, z, semente) < SERRA_DO_CLIMA[0] - 0.03
+const serve = (x: number, z: number, semente: number): boolean => altitudeDoClima(x, z, elevacao(x, z, semente), semente) < SERRA_DO_CLIMA[0] - 0.03
   && inclinacaoJogoEm(x, z, semente) < MANSO && pesoDaMontanha(x, z, semente) <= 0 && !aguaFixaEm(x, z, semente);
 
 /** O pé da colina no rumo mais baixo que serve, olhando o topo. */

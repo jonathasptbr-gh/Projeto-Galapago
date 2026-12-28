@@ -51,7 +51,7 @@ function medir(semente: number, cx: number, cz: number): { graus: number; nu: nu
 
 describe('BG2: o gramado fecha o chão também na encosta', () => {
   const tudo: ReturnType<typeof medir> = [];
-  it.each([[42, -9, 5], [7, -9, 5], [9, 7, -4], [2024, 12, 12], [31337, 12, 12]])('semente %i, chunk %i,%i', (s, cx, cz) => {
+  it.each([[42, 21, 5], [7, 21, 5], [9, 7, -4], [2024, -10, 20], [31337, 12, 12]])('semente %i, chunk %i,%i', (s, cx, cz) => {
     const m = medir(s, cx, cz);
     tudo.push(...m);
     expect(m.length).toBeGreaterThanOrEqual(5);
