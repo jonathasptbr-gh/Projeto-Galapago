@@ -153,6 +153,24 @@ describe('R62: o shader desenha os tufos da simulação', () => {
     g.por({ tSplat: { em: () => [0, 0, 0, 0] } });
   });
 
+  it('queimada com o capim do lugar, a moita desce e fecha os tufos; na rebrota, volta', () => {
+    const c = cartoes[0], m = new THREE.Matrix4().makeRotationY(c.giro).scale(new THREE.Vector3(c.largura, c.altura, c.largura)).setPosition(c.x, 0, c.z);
+    for (const k of [0, 4]) {
+      const em = (queima: number): { alto: number; abre: number } => {
+        g.por({ position: cartao.slice(k * 3, k * 3 + 3), uv: [0, 0], instanceColor: [c.tipo, 0.5, c.par!], instanceMatrix: m.elements, viewMatrix: VISTAS[0].elements,
+          uQueimaCaixa: [0, 0, 1 / 16, 1 / 16], tQueima: { em: () => [queima, 0, 0, 0] } });
+        return { alto: g.funcao<number[]>('alvo')(0)[1], abre: Math.hypot(...g.funcao<number[]>('alvo')(1).slice(0, 3)) };
+      };
+      const viva = em(0), meia = em(0.5), toco = em(1);
+      for (const q of ['alto', 'abre'] as const) {
+        expect(toco[q]).toBeLessThan(0.2 * viva[q]);
+        expect(meia[q]).toBeGreaterThan(toco[q]);
+        expect(meia[q]).toBeLessThan(viva[q]);
+      }
+    }
+    g.por({ uQueimaCaixa: [0, 0, 0, 0] });
+  });
+
   it('a etapa da medição tira só a moita da mata, com os dois tufos fechados', () => {
     const { x, z, giro, largura, altura, tipo, par } = cartoes[0];
     const m = new THREE.Matrix4().makeRotationY(giro).scale(new THREE.Vector3(largura, altura, largura)).setPosition(x, 0, z);
