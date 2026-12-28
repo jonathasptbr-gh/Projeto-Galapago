@@ -1,5 +1,6 @@
 import { A_MAIS_MAX, VISTA_LARGA, tetoNaVista } from './sim/vista_larga';
 import * as THREE from 'three';
+import { comAguaPlana } from './agua_plana';
 import {
   DEFS_MICRO, Microfauna, alturaNoVoo, defsPeixeRio, type Bicho, type Comido, type ContextoMicro, type CorrenteMicro, type EspecieMicro, type ExtraMicro,
   type JogadorMicro, type MundoMicro,
@@ -832,6 +833,9 @@ export function geometriaDaAgua(): THREE.BufferGeometry {
 /** De noite o peixe é uma silhueta mais escura que a água em qualquer lua (fração da luz do lugar), e o inseto, um ponto claro sobre o capim. */
 const PEIXE_DE_NOITE = 0.35, INSETO_DE_NOITE = new THREE.Color(0.8, 0.8, 0.72);
 
+/** Quanto o peixe da água plana (Artístico) a escurece, de dia e de noite, e a altura da cauda deitada: ela começa embaixo do corpo, que a tapa (à vista, pintaria duas vezes). */
+const PEIXE_PLANO = { dia: 0.36, noite: 0.55, cauda: -0.05 };
+
 function criarMalhaAgua(): {
   malha: THREE.InstancedMesh; dados: THREE.InstancedBufferAttribute; nado: THREE.InstancedBufferAttribute; tempo: { value: number };
 } {
@@ -871,6 +875,11 @@ function criarMalhaAgua(): {
         vec3 n = normal;
         bool peixe = aDado.x < 0.5;
         if (peixe != (aParte > 0.5)) p = vec3(0.0);
+        #ifdef AGUA_PLANA
+        // Só o corpo e a cauda, que se deita para ser vista de cima: sem sombra, dorsal nem peitorais.
+        if (!peixe || (aTom > 2.5 && position.x > -0.2)) p = vec3(0.0);
+        else if (aTom > 2.5) p = vec3(p.x > -0.3 ? -0.12 : p.x, ${PEIXE_PLANO.cauda}, p.y);
+        #endif
         if (peixe) {
           // O gingado: uma onda que corre do focinho à cauda, mais larga atrás; a virada curva o corpo.
           float s = clamp(0.5 - position.x, 0.0, 1.0);
@@ -905,6 +914,11 @@ function criarMalhaAgua(): {
         float alfa;
         vec3 cor;
         float luz = clamp(max(max(uLuz.r, uLuz.g), uLuz.b), 0.0, 1.0);
+        #ifdef AGUA_PLANA
+        // Só escurece a água que está embaixo: fica no tom dela em qualquer hora, também na barrenta.
+        cor = vec3(0.0);
+        alfa = vDado.y * mix(${PEIXE_PLANO.dia}, ${PEIXE_PLANO.noite}, uElNoite);
+        #else
         if (vDado.x < 0.5) {
           // B51c: o peixe 3D — dorso escuro, flanco oliva, ventre mais claro; luz da face (chapada).
           // B51d: tudo bem mais escuro (contraste com a água clara: o dorso quase preto-oliva).
@@ -924,13 +938,19 @@ function criarMalhaAgua(): {
           alfa = (1.0 - smoothstep(0.35, 1.0, d)) * vDado.y;
           cor = vec3(0.02, 0.04, 0.04) * vLuzNoite;
         }
+        #endif
         if (alfa < 0.01) discard;
         gl_FragColor = vec4(cor, alfa);
+        #ifdef AGUA_PLANA
+        // A água embaixo já tem a névoa.
+        #else
         #include <fog_fragment>
         // B51b: só metade da névoa (na câmera ortográfica ela é um véu igual em tudo e apagava o dorso escuro).
         gl_FragColor.rgb = mix(gl_FragColor.rgb, cor, 0.5);
+        #endif
       }`,
   });
+  comAguaPlana(mat);
   const malha = new THREE.InstancedMesh(geo, mat, MAX_AGUA);
   malha.name = 'microfauna-agua';
   malha.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
