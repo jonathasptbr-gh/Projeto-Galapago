@@ -29,9 +29,11 @@ import {
  * (a indexada ou a original) e leva cópias compactas dos atributos de
  * instância (matriz, cor, `aCurva`), e o objeto recebe `count` = escolhidas. O
  * objeto continua com a matriz, a cor e a esfera originais (o programa, a
- * ordem dos opacos e o corte do three não mudam). O passe de sombra devolve a
- * geometria e o `count` na entrada e reaplica só o `count` na saída (a lista
- * da tela já guardou a geometria); o `onAfterRender` da cena devolve tudo.
+ * ordem dos opacos e o corte do three não mudam). Com 0 escolhidas, ele fica
+ * invisível e nem entra na lista da tela (`trocarNoQuadro`). O passe de sombra
+ * devolve a geometria, o `count` e o `visible` na entrada e reaplica só o
+ * `count` na saída (a lista da tela já se fez, com a geometria cortada); o
+ * `onAfterRender` da cena devolve tudo.
  *
  * CPU: as instâncias de cada malha ficam em baldes de 4 u (sem reordenar o
  * buffer); por quadro, só os baldes são testados, e as instâncias só nos
@@ -233,7 +235,7 @@ export function cortarFloraNaTela(cena: THREE.Object3D, camera: THREE.Camera): v
   percorrerTipo(cena, _registro.tipo, cortarMalha);
   e.registradas = _registro.quantas;
   e.ms = performance.now() - t0;
-  cortarGramaNaTela(cena, _vista.planos);
+  cortarGramaNaTela(cena, _vista.planos, _vista.geracao);
 }
 
 /**

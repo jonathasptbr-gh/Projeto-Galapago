@@ -230,11 +230,11 @@
           "teto_s": 20,
           "aquecer_s": 2.5,
           "etapas": {
-            "e-sombra": [ "sombra", "copas", "grama", "plantas", "troncos", "passe-final" ],
-            "e-copas": [ "copas", "grama", "sombra", "plantas", "troncos", "passe-final" ],
-            "e-fogo": [ "copas", "grama", "sombra", "particulas", "plantas", "passe-final" ],
+            "e-sombra": [ "sombra", "copas-tela", "sombra-copas", "grama", "plantas", "troncos", "passe-final" ],
+            "e-copas": [ "copas-tela", "sombra-copas", "grama", "sombra", "plantas", "troncos", "passe-final" ],
+            "e-fogo": [ "copas-tela", "sombra-copas", "grama", "sombra", "particulas", "plantas", "passe-final" ],
             "e-agua": [ "agua", "chao", "grama", "sombra", "moitas", "passe-final" ],
-            "e-tudo": [ "copas", "sombra", "grama", "particulas", "plantas", "passe-final" ],
+            "e-tudo": [ "copas-tela", "sombra-copas", "sombra", "grama", "particulas", "plantas", "passe-final" ],
             "e-montanha": [ "agua", "chao", "sombra", "grama", "lajes", "passe-final" ],
             "e-noite": [ "agua", "chao", "grama", "sombra", "moitas", "passe-final" ]
           }

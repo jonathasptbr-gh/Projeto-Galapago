@@ -680,19 +680,32 @@ const tipoProjetor = novoTipo((o): Projetor | null => {
   return r;
 });
 
+/** DS52: só as raízes dinâmicas, que o remendo de todo quadro procura sem passar pelos outros. */
+const tipoDinamico = novoTipo((o): Projetor | null => (ehDinamico(o) ? tipoProjetor.de(o) : null));
+
 /**
  * DO1: quem projeta sombra neste passe. Conferir, cortar, enfileirar e assinar
  * usam esta lista: a cena não muda dentro do passe (só o `castShadow`, que o
  * corte liga e desliga).
  */
 const lista: Projetor[] = [];
+/** A cena do passe cuja `lista` ainda não se fez (`null`: feita, ou fora de um passe). */
+let cenaPorListar: THREE.Object3D | null = null;
 /** A visibilidade e o `castShadow` se leem a cada passe: mudam sem nada entrar nem sair da cena. */
 function porNaLista(r: Projetor): void {
   if (r.o.visible && (r.dinamico || r.o.castShadow)) lista.push(r);
 }
+/** DS52: a `lista` se faz na primeira volta por ela no passe. O quadro que só remenda não a pede, e nenhuma fica de um passe para outro. */
+function encherLista(): void {
+  if (cenaPorListar === null) return;
+  const cena = cenaPorListar;
+  cenaPorListar = null;
+  percorrerTipo(cena, tipoProjetor, porNaLista);
+}
 
 /** A volta do corte pela `lista` deste passe. Sem `corte.dinamicos`, os ramos dinâmicos vão com os outros. */
 function marcarLista(corte: Corte, comprimento: number, cortar: boolean): void {
+  encherLista();
   for (const { o, dinamico, bloco } of lista) {
     if (dinamico) marcarForaDaTela(o, corte, comprimento, cortar, bloco);
     else marcarUm(o, corte, comprimento, cortar, bloco);
@@ -1280,6 +1293,7 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
    * ao mapa; junta os dinâmicos e os topos. Com `soAssinar`, sem topos nem alturas.
    */
   const conferirCena = (soAssinar = false): void => {
+    encherLista();
     for (const { o: no, dinamico } of lista) {
       if (dinamico) {
         _dinamicos.push(no);
@@ -1941,14 +1955,15 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
   /** Com o sol pedindo mapa atrás de mapa, um em cada tantos confere a cena e mede de novo a altura da sombra. */
   const MAPAS_POR_MEDIDA = 4;
 
-  /** Os dinâmicos da lista, vestidos, sem conferir o resto da cena. */
+  /** Os dinâmicos da cena, vestidos, sem passar pelo resto dela. */
   const juntarDinamicos = (): void => {
     _dinamicos.length = 0;
-    for (const { o, dinamico } of lista) {
-      if (!dinamico) continue;
-      _dinamicos.push(o);
-      separarDinamico(o, null);
-    }
+    percorrerTipo(cenaAtual!, tipoDinamico, porNosDinamicos);
+  };
+  const porNosDinamicos = ({ o }: Projetor): void => {
+    if (!o.visible) return;
+    _dinamicos.push(o);
+    separarDinamico(o, null);
   };
 
   /** A conferência de um mapa só, com a cena inteira e a altura da sombra. */
@@ -2177,7 +2192,7 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
     }
     // Lote 12: o mapa em 16 bits (chave `sombraD16`), feito antes do three.
     prepararMapa(sol);
-    percorrerTipo(cena, tipoProjetor, porNaLista);
+    cenaPorListar = cena;
     // L3.4: a câmera da sombra presa à grade de texels (chave `encaixeTexel`).
     encaixarSombraNoTexel(sol.shadow);
     // DS42: a caixa no foco, até a tesoura deste passe dizer para onde ela anda.
@@ -2282,6 +2297,7 @@ export function ligarSombraSoDaTela(renderer: THREE.WebGLRenderer, opcoes: Opcoe
         passe(luzes, cena, camera);
       } finally {
         lista.length = 0;
+        cenaPorListar = null;
       }
     };
   });

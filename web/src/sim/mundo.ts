@@ -380,15 +380,16 @@ export class Mundo {
   }
 
   /**
-   * MA1: onde o bote mirado em `alvo` cai. Na borda alta demais o pouso é
-   * escolhido antes do voo: recuar só no fim mostraria a queda pela parede e
-   * a volta. Encosta acima (mais que `puloSobe`), o `alcance` (px) se conta ao longo do chão.
+   * MA1: onde o bote mirado em `alvo` cai. Na borda alta demais e diante do
+   * paredão o pouso é escolhido antes do voo: recuar só no fim a mostraria
+   * dentro da parede, e a volta. Encosta acima (mais que `puloSobe`), o `alcance` (px) se conta ao longo do chão.
    */
   alvoDoBote(origem: Vec2, mira: Vec2, alcance: number): Vec2 {
     const alvo = this.aoLongoDaSubida(origem, mira, alcance);
     if (!MONTANHA.ligada || !this.relevo) return alvo;
-    if (!this.falesiaEm(alvo) && !this.desceDemais(origem, alvo)) return alvo;
-    const poco = this.pocoAdiante(origem, alvo);
+    const sobe = this.sobeDemais(origem, alvo);
+    if (!sobe && !this.falesiaEm(alvo) && !this.desceDemais(origem, alvo)) return alvo;
+    const poco = sobe ? null : this.pocoAdiante(origem, alvo);
     if (poco) return poco;
     return this.pouso(origem, alvo, distance(origem, alvo), SUPERFICIE);
   }

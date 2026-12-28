@@ -231,3 +231,30 @@ test('CÂMERA AUTO: vira para o fim do caminho; o giro do segundo dedo fica; o t
   await expect.poll(() => virou(daMao), { timeout: 240_000, message: 'o traço novo religa a câmera' }).toBe(true);
   await toque('touchEnd', []);
 });
+
+// B120: o traço começado enquanto o TELEPORTE procura o lugar acaba na chegada: mexer o dedo não a manda de volta.
+test('o dedo desenhando na chegada do TELEPORTE não faz rota nenhuma', async ({ page }) => {
+  const ela = () => page.evaluate(() => {
+    const { corpo: c, janela: { origem } } = window.__GALAPAGO__;
+    return { x: c.pos.x / 32 + origem[0], z: c.pos.y / 32 + origem[1], emRota: c.emRota(), rota: c.totalRota };
+  });
+  const de = await ela();
+  await page.evaluate(() => document.getElementById('ir_campo').click());
+  await toque('touchStart', [[120, 560, 1]]);
+  for (let k = 1; k <= 5; k++) await toque('touchMove', [[120 + k * 10, 560, 1]]);
+  await expect(page.locator('#ir_campo'), 'o traço começou antes de ela chegar').toContainText('PROCURANDO');
+  await expect(page.locator('#ir_campo')).toHaveText('CAMPO: TOQUE DE NOVO PARA OUTRO', { timeout: 180_000 });
+  const la = await ela();
+  expect(Math.hypot(la.x - de.x, la.z - de.z)).toBeGreaterThan(10);
+  for (let k = 1; k <= 5; k++) await toque('touchMove', [[170, 560 - k * 12, 1]]);
+  await quadro();
+  expect((await ela()).emRota).toBe(false);
+  await toque('touchEnd', []);
+  await quadro();
+  expect((await ela()).emRota).toBe(false);
+  // O traço novo vale.
+  await toque('touchStart', [[120, 560, 1]]);
+  for (let k = 1; k <= 5; k++) await toque('touchMove', [[120 + k * 10, 560 - k * 10, 1]]);
+  await expect.poll(async () => (await ela()).emRota).toBe(true);
+  await toque('touchEnd', []);
+});

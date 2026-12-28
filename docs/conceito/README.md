@@ -4,7 +4,7 @@ O que o jogo quer ser e ainda não é. O que já existe está nos [guias](../gui
 
 ## Premissa (regra do operador)
 
-Um jogo sobre **uma criatura e o desenvolvimento dela num ecossistema, para sobreviver e explorar**. O ambiente define a criatura. O jogador é uma IA dentro de um corpo biológico artificial, e uma vida é uma partida (ver o [mapa](#mapa)).
+Um jogo sobre **manter o equilíbrio de um mundo vivo, explorando-o e interagindo com ele**. O jogador é uma IA num corpo biológico artificial que toma a forma dos animais e absorve elementos das plantas (ver o [mapa](#mapa)).
 
 ## Princípios do mundo
 
@@ -16,7 +16,7 @@ Um jogo sobre **uma criatura e o desenvolvimento dela num ecossistema, para sobr
 
 | documento | o que guarda | itens |
 |---|---|---|
-| [núcleo](nucleo.md) | premissa, sintonia, saúde, desenvolvimento, filhote, metamorfose, elementos, cenário destrutível | 11 a 15 e 20 |
+| [núcleo](nucleo.md) | premissa, desequilíbrios, formas, elementos, tempo e idade, morte, saúde, cenário destrutível | 11 a 15 e 20 |
 | [narrativa](narrativa.md) | pesquisador, simulação, filhote órfão, final | 18 e 19 |
 | [ecossistema](ecossistema.md) | teia de fauna, microfauna, mundo que se lembra | 6 a 10 |
 | [biomas](biomas.md) | mapa global, faixas de clima, gelo | GL2 a GL7 |
@@ -73,7 +73,6 @@ Cada linha já tem o seu item no [roadmap](../ROADMAP.md) (coluna *item*), que d
 | DS43 | OT | **desempenho no navegador**: boas práticas cruzadas com o jogo; o [estudo](../estudos/desempenho-navegador/README.md) guarda as propostas que esperam a escolha do operador, e as feitas estão nos guias | desempenho |
 | DS50 | OT | **reaproveitamento, lote R2** (aprovado, depois de 30/12): uma memória de grade só na geração, no lugar de quatro, e a conta do chão sem refazer ([estudo](../estudos/reaproveitamento/README.md#ordem-sugerida)); o mundo sai idêntico, por hash | mundo, desempenho |
 | DS51 | OT | **reaproveitamento, lote R3** (aprovado, depois de 30/12): o fogo para de revistar a cena quando tudo rebrotou, e o pacote miúdo, um commit por troca (mesmo estudo). O vento só depois do B120 | fogo, desempenho |
-| DS52 | OT | **medida das copas e dois cortes do processador** (em curso): `sombra-copas` no TESTE DE LIMITES, descontada; a lista da sombra só quando o mapa se refaz (P1); atributos sem reconferir (P2) ([estudo](../estudos/cena-e-copas/README.md#3-ordem-sugerida)) | medição, sombra |
-| DS53 | OT | **bloco comum de valores, prova pequena** (P3 do [estudo](../estudos/cena-e-copas/README.md#1-o-processador)): só luz, névoa e sombra. Antes dela, o resultado no S24 das copas do topo para a base, que só publicam depois de uma rodada dele com o DS52 | flora, sombra |
+| DS53 | OT | **bloco comum de valores, prova pequena** (P3 do [estudo](../estudos/cena-e-copas/README.md#1-o-processador)): só luz, névoa e sombra. Antes dela, a segunda rodada do S24, com as copas do topo para a base ([a primeira](../estudos/cena-e-copas/README.md#a-rodada-de-antes-da-ordem-nova)) | flora, sombra |
 | DS14 | 22 | ritmo do quadro: medido no S24, o Chrome dá 60 Hz e sobe a 120 só com o dedo na tela; o limite de 60 já segura. Resta `depth: false` no canvas, que pouparia só memória | desempenho, item 22 |
 | DS39 | — | **traçado da cachoeira, prova que falta**: a `quebra.mjs` faz 18 quebras em `traco_queda.ts`, e 5 passam sem teste vermelho: quando nasce uma coluna e quando se abre o rasgo (`ATRASO`, `entra`, `doCaminho`), e uma fronteira `>`/`>=` | testes, água |

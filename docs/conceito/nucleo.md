@@ -6,29 +6,74 @@ O que já se joga (barra, toque e marca, comer, dormir, caçadores, fases, relat
 
 ## Premissa (regra do operador)
 
-- **O jogador é uma IA dentro de um corpo biológico artificial**, um clone feito para ela explorar a natureza de forma natural. **Não há drone.** A partida já começa dentro do corpo, com bioma e motivo sorteados ou escolhidos.
-- O motivo da troca: quase toda a gameplay é controlar o animal, então o jogador se identifica com ele, e não com quem cuida dele de fora. Prender o controle atrás de afinidade frustra.
-- **Três relações, cada uma com uma função:** com o corpo, dominar ([sintonia](#sintonia)); com o filhote, cuidar ([filhote](#filhote)); com o pesquisador, conversar ([narrativa](narrativa.md#pesquisador)).
-- **Uma criatura por vez.** O jogador não tem matilha nem recruta ninguém; com os outros animais há convivência e ajuda ocasional. Bando e matilha são só da fauna.
+- **O jogador é uma IA dentro de um corpo biológico artificial**, responsável pelo equilíbrio de um mundo vivo. **Não há drone.**
+- **Aprende a forma dos animais** convivendo com eles e **absorve elementos** das plantas que come.
+- **Com o que tem no momento, resolve os desequilíbrios** do ecossistema. Explorar e interagir são o jogo; a sobrevivência é simples e só tempera.
+- **Ele envelhece, morre e volta** como slime a um mundo que seguiu em frente.
 
-## O que o esqueleto ainda responde (E6)
+## Desequilíbrios
 
-Sobreviver nesse corpo é interessante, e o mundo de hoje dá motivo para explorar? A resposta decide a ordem do músculo. Até lá o esqueleto não muda: controle direto, com uma afinidade mínima e oculta que é o começo da sintonia.
+- Catástrofe, praga, área degradada. **Ignorado, piora; a natureza acaba se ajeitando, com perdas.**
+- Nascem do ecossistema e têm mais de uma solução: a praga se resolve com fogo ou trazendo o predador dela.
+- O desafio não é conseguir o elemento: é entender o que o lugar precisa e resolver com o que se tem. Para isso o problema se vê a tempo e o jogador sabe onde cada planta nasce.
+- Proposta, a confirmar: sempre há um jeito sem elemento, mais lento ou com mais perdas.
+- Os elementos também podem ser usados contra outros animais.
 
-## Sintonia
+## Formas
 
-O antigo vínculo com a criatura vira a sintonia da IA com o corpo que ela habita.
+- **Duas vagas:** a forma atual e a anterior, com troca entre as duas. Experimentar um animal novo não traz arrependimento.
+- **A forma se merece** pela convivência (acompanhar, beber onde ele bebe, defender), não por um toque.
+- **O começo é a bola de pelo,** um slime peludo ([desenho](../estudos/bola-de-pelo/conceito-1-slime.jpg)): low poly, sem pernas, anda quicando (parada, carga, salto, pouso).
+- **Cada animal usa o elemento do seu jeito:** um bisão e uma águia com fogo têm habilidades e estilos diferentes.
 
-- **O corpo tem instintos próprios** que competem com a vontade da IA: o instinto de fome, a recusa do tóxico, o desmaio de sono, a hesitação no traço. "Meu corpo ainda não me obedece" frustra menos que "meu bicho não me obedece".
-- **Com a sintonia, o controle fica mais pronto e direto**, até largar o caminho desenhado e controlar o corpo direto. Nunca trava o jogo por completo.
-- **Cresce com** a necessidade atendida a tempo, sinais coerentes (o que leva a algo bom reforça; o que leva a nada ou a perigo enfraquece) e tempo de convivência e exploração. Escapar do perigo não conta (decisão do operador).
-- **Mandar contra a vontade do corpo cansa mais:** o comando já gasta sono; o que contraria o instinto gasta mais.
-- **Treino pelo uso**, como exercício: correr dá velocidade, nadar dá força na água, esforço dá fôlego. Hoje só o adulto treina, e só velocidade, pulo e dano.
+## Elementos
+
+- **Independentes da forma:** qualquer animal com qualquer elemento.
+- **Um por vez,** vindo de planta que em geral não se come. Tem carga, que se reabastece na fonte; comer outra planta troca.
+- O jogo de hoje tem quatro habilidades de teste (fogo, água, vento e cratera).
+
+| elemento | planta | onde leva |
+|---|---|---|
+| vento | dente-de-leão | campo aberto |
+| fogo | girassol | campo aberto |
+| água | copo-de-leite: raro, disputa a margem com o junco sem mudar o visual | margem e brejo |
+| terra | rosa-de-pedra | rocha e montanha |
+
+A energia é o quinto; proposta, a confirmar: o estado neutro, sem planta.
+
+## Tempo e idade
+
+- **Sem calendário nem hora na tela** (regra do operador): estação, lua e tempo passado se percebem pelo mundo.
+- **Semana de 7 dias = uma estação;** o ano tem 28 dias (~3 h reais sem dormir, ~1,5 h dormindo), com o dia de ~6,4 min de hoje.
+- **A lua gira em 9 dias,** fora do compasso da estação: cada verão tem noites diferentes.
+- **A idade é do ser, não da forma,** e passa com os dias. Dormindo, a noite corre acelerada; acordado, há mais tempo de jogo por ano. Proposta: ficar sem dormir cobra caro (visão, corpo, carga).
+- **Vida de 8 anos:** slime na primeira estação, jovem até 1 ano, adulto do 2º ao 6º, velho no 7º e 8º. Proposta: o jovem aprende formas depressa; o velho corre pior e percebe o problema de mais longe.
+
+## Morte
+
+- Por dano ou velhice, **volta como slime** depois de um tempo: as estações passaram, o que foi salvo cresceu e o resto mudou.
+- **As formas ficam na memória** e são reaprendidas mais depressa.
+
+## Em espera
+
+Ficaram para depois (operador); o que se segue é ideia, não decisão.
+
+### Sintonia
+
+A IA domina o corpo: os instintos dele competem com a vontade dela e cedem com a necessidade atendida e a convivência, até o controle direto. Cresce também o treino pelo uso (correr, nadar, esforço).
+
+### Filhote
+
+Órfão encontrado no mundo ([cena](narrativa.md#o-filhote-órfão)) ou broto de vínculo com um parceiro da fauna, nunca de cruzamento; poucos genes legíveis, o corpo não se herda.
+
+### A planta da metamorfose
+
+Planta rara que devolve ao slime. Com a troca de formas, talvez fique sem função.
 
 ## Saúde completa
 
 - **Linguagem corporal** para o que não está na barra: medo, vontades e personalidade (postura, orelhas, andar, som). O medo não entra na barra.
-- **Salvamento de emergência:** poucas cargas, invisíveis e raras, que só se ativam em condições específicas. Gastas, a morte não tem volta.
+- **Salvamento de emergência:** poucas cargas, invisíveis e raras, que só se ativam em condições específicas.
 
 ### Modo foco (decidido pelo operador)
 
@@ -65,86 +110,22 @@ Quem joga sabe, antes de ir, se dá para passar. Vale em toda pedra e degrau, e 
 
 ### Barra em arcos (ideia em estudo, nada decidido)
 
-O conceito da barra (a vida como corpo que aperta as necessidades) vale, mas a leitura pesa: a vida parece moldura, o vazio parece dano e a faixa ocupa a tela toda.
+A vida como corpo que aperta as necessidades vale, mas a leitura pesa: a faixa parece moldura e ocupa a tela toda.
 
-- **Barras em arcos no chão**, em volta do animal, um nível para cada: vida por fora, depois fome, sede e sono, sempre nessa ordem e com espaço entre os níveis. Cada arco estica e encolhe com o valor.
-- **A vida que cai consome as necessidades**, mas o máximo delas não muda: a ideia é reabastecer a vida, e não um limite menor. Isso troca a regra de hoje, em que o ferimento baixa o teto dos três trechos.
-- **A capacidade é o ângulo** (de 180° a ~300°), para comparar níveis de raios diferentes. Cresce por espécie e treino, e cada arquétipo ganha uma silhueta de barra.
+- **Arcos no chão** em volta do animal: vida por fora, depois fome, sede e sono. O ângulo é a capacidade.
+- **A vida que cai consome as necessidades** sem baixar o máximo delas, ao contrário de hoje.
 - **Quando aparece:** escondida no jogo normal, inteira no foco e, no alerta, só o arco do alerta.
-- **Risco:** quatro anéis finos podem embolar na câmera distante do celular; no foco podem ser mais grossos.
-
-## Corpo e desenvolvimento
-
-- **A espécie não é fixa:** o lobo de hoje é um dos arquétipos possíveis, não a criatura. Bola de pelo → filhote com arquétipo → adulto.
-- **A bola de pelo é um slime peludo** ([desenho](../estudos/bola-de-pelo/conceito-1-slime.jpg)): low poly, sem pernas, anda quicando. Quatro estados: parada, carga (achata), salto (estica) e pouso (espalha); a carga e o salto são o bote. O espalhar do pouso mostra, sem dizer, que o corpo é artificial.
-- **Filtro do ambiente:** o que ela viveu (terreno, bioma e faixa, clima, comida, perigos) limita as opções do relatório. Muito terreno aberto aponta para pernas. Hoje pesam as ações, o frio e a comida, não o terreno nem o bioma.
-- **Relatório completo:** as categorias (locomoção, cobertura, dieta, sentidos, órgão) já existem. Falta que as três opções sejam formas de corpo, limitadas pelo filtro e escritas como análise ao pesquisador.
-  Exemplo: "qual forma é mais provável: quadrúpede, bípede, seis ou mais pernas?". A escolha favorece, não garante.
-- **A evolução muda o corpo de verdade.** No esqueleto ela é nome e efeito; o modelo não muda.
-- **Dieta com corpo:** o herbívoro de grande porte pasta em qualquer lugar e, em troca, gasta muita fome e sede em tudo.
-- **Ritmo real:** bola de pelo ~1 semana de jogo (~45 min), filhote ~1 estação (~3 h), o resto adulto. No esqueleto o filhote dura só uma semana.
-- **A vida total é proporcional à de animais reais:** um canídeo de 10 a 13 anos vive de 120 a 150 h reais.
-
-## Uma vida é uma partida (regra do operador)
-
-- **A morte encerra a partida**, sem passar para outro corpo nem para o descendente.
-- **O mundo lembra:** a próxima partida pode ser no mesmo mundo, com o filhote da vida anterior adulto, como fauna, e o pesquisador lembrando de você.
-- **Modo infinito, separado da história:** nele dá para continuar evoluindo, rejuvenescer ou trocar de arquétipo.
-
-## Filhote
-
-Ele segue, imita e se distrai: aqui o descontrole é aceito, divertido e tem motivo. Vem por dois caminhos:
-
-- **Órfão encontrado no mundo**, que adota você: um filhote natural da espécie dele ([cena](narrativa.md#o-filhote-órfão)).
-- **Filho seu**, só no adulto, com um parceiro da fauna. **Nasce de vínculo e broto, nunca de cruzamento:** um ritual de convivência (brincar, dividir comida, dormir junto) deixa o corpo adaptável colher o DNA do parceiro e gerar um broto, uma bola de pelo nova. Nenhuma espécie é incompatível.
-- **Nascer slime é só da linhagem do jogador.** A fauna se reproduz dentro da espécie (o lobo tem lobinho).
-
-**Genoma:** poucos genes legíveis. O corpo não é herdado. Personalidade e tendências vêm do jogador; os traços do parceiro puxam o filho para o arquétipo dele; o ambiente onde o filho vive decide o resto, pelo filtro.
-
-## A planta da metamorfose
-
-Planta rara que permite trocar de espécie. É coisa natural daquele mundo, não magia; os animais também a usam, raramente.
-
-- **O que faz:** devolve quem a come, jogador ou animal, ao estágio de slime. O corpo se refaz pelos sistemas de sempre: filtro do ambiente, treino pelo uso e relatório.
-- **Como acontece:** num casulo ou no sono, numa toca ou abrigo. Quem está mudando fica exposto, então o lugar importa.
-- **O que se guarda:** a mente (memória, personalidade, filhote e vínculos). A sintonia e os atributos do corpo velho caem, e o corpo novo precisa ser dominado de novo.
-- **Onde:** só em lugares raros, específicos e escondidos, poucas por região. Um animal em metamorfose é uma cena rara e uma pista sutil.
-
-## Elementos
-
-- **É a build de habilidades**, feita e refeita com mais liberdade que o corpo.
-- **A fonte é comida rara num lugar certo:** fruto da serra queimada, peixe do lago congelado, cogumelo do pântano. Para o carnívoro, caçar também é fonte: a presa traz o elemento do lugar onde viveu. Trocar de comida troca a build, e isso puxa a exploração.
-- **Primário e secundário:** o primeiro dá a substância e a defesa; o segundo, o ataque, a mobilidade e o comportamento. O jogo de hoje tem quatro habilidades de teste (fogo, água, vento e cratera), que não são poderes definitivos.
-
-Tabela para rever antes do item 13 (foi escrita para um jogo de combate):
-
-| 1º ↓ · 2º → | Terra | Água | Ar | Fogo | Energia |
-|---|---|---|---|---|---|
-| **Terra:** denso, defensivo | Terremoto | Vegetal | Carapaça alada | Metal | Cristal |
-| **Água:** fluido, adaptável | Lodo | Maremoto | Nuvem | Gêiser | Gelo |
-| **Ar:** leve, veloz | Poeira | Tempestade | Furacão | Fumaça | Som |
-| **Fogo:** agressivo, radiante | Lava | Brasas | Plasma | Explosão | Eletricidade |
-| **Energia:** neutro, suporte | Fósseis | Ácido | Vazio | Luz | Mitológico |
-
-- **Elemento repetido é catástrofe:** pico de poder, curto e caro (terremoto, maremoto, furacão, explosão).
-- **Mitológico é a exceção:** forma única, inspirada em animais primitivos (*Tiktaalik*, *Anomalocaris*, *Hallucigenia*, *Opabinia*), sem partes intercambiáveis.
-- **Energia sozinha é o animal real**, sem marca de elemento: o estado inicial e o de recomeço entre especializações.
+- **Risco:** quatro anéis finos podem embolar na câmera distante do celular.
 
 ## Cenário destrutível
 
-- Hoje a cratera altera o solo, remove a flora e deixa escombro. Falta a resistência da árvore, a queda na direção do impacto, o tronco que vira obstáculo, a rebrota do que a cratera e a derrubada tiraram e o lugar transformado pelo conflito. Simulação determinística antes da animação.
+- Hoje a cratera altera o solo, remove a flora e deixa escombro. Falta a resistência da árvore, a queda na direção do impacto, o tronco que vira obstáculo, a rebrota do que a cratera e a derrubada tiraram. Simulação determinística antes da animação.
 - O fogo já queima, rebrota em dias e afeta a microfauna e os caçadores. Faltam fumaça, queimada que dure fora da janela, reação da fauna grande e combustível próprio de cada espécie de árvore.
 
 ## Perguntas abertas
 
-1. **Elemento em que fase?** Uma decisão diz só no adulto, vindo da comida rara; outra, mais nova e já no esqueleto, dá o elemento inicial ao filhote pelo relatório e o segundo, raro, ao adulto.
-   A premissa nova reforça a segunda: o relatório consolida arquétipo e elemento. Como isso combina com a build refeita pela comida?
-2. **Velhice:** o clímax da história vem nela, mas a vida inteira leva 120–150 h e a velhice foi pensada como rara. A vida encurta, ou o clímax tem outro gatilho?
-3. **Metamorfose e idade:** voltar ao slime reinicia a idade (rejuvenesce) também na história, ou só no modo infinito?
-4. **Começo da partida:** bioma e motivo sorteados ou escolhidos? No mesmo mundo ou num novo?
-5. **Controle direto na sintonia alta:** qual é o gesto no celular?
-6. **Salvamento de emergência:** quais condições ativam uma carga, e quantas existem?
-7. **Filho:** em que estação, com que saúde e com quanto vínculo o broto acontece?
-8. **Elementos:** dois ou mais por criatura? A troca tem custo ou espera? A catástrofe é equipável ou só em certos momentos? Como se chega ao Mitológico?
-   Há vantagem de um sobre outro (proposta antiga: terra > água > fogo > ar > terra, energia neutra), só no dano ou também no comportamento? O elemento se liga a marcos da história?
-9. **Elementos no corpo e no mundo:** o elemento muda a aparência (partes, paleta, efeito)? O fogo dela acende o do mundo e a água dela enche a do mundo, como hoje?
+1. **Desequilíbrios:** quais entram primeiro, como o jogador os percebe e o que se perde em cada um?
+2. **Formas:** quais animais primeiro, quanta convivência cada um pede e o que o slime faz com um elemento?
+3. **Carga:** quanto dura e se perde com o tempo?
+4. **Relatório noturno e evolução por traços** (o que se joga hoje): ficam, mudam ou saem?
+5. **Salvamento de emergência:** quais condições ativam uma carga, e quantas existem?

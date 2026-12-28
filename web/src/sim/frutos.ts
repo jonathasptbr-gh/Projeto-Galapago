@@ -532,7 +532,7 @@ export function pontosDoFruto(
 /**
  * F2: um tufo de `n` cogumelos (espécie `especie`) em volta de `(cx, cz)`,
  * até `raio` u, no chão. Nascem e murcham no lugar: o ponto "no galho" é o
- * próprio chão, sem vento (escala do vento 0) e sem queda. Devolve quantos.
+ * próprio chão, sem vento (escala do vento 0) e sem queda. Onde `pega` diz não, o pé falta. Devolve quantos.
  */
 export function pontosDoCogumelo(
   especie: string,
@@ -542,19 +542,23 @@ export function pontosDoCogumelo(
   raio: number,
   chao: (x: number, z: number) => number,
   saida: number[],
+  pega?: (x: number, z: number) => boolean,
 ): number {
   const ie = indiceDaEspecie(especie);
   if (ie < 0) return 0;
+  let postos = 0;
   const qx = Math.floor(cx * 16), qz = Math.floor(cz * 16);
   for (let k = 0; k < n; k++) {
     const sal = SAL_FRUTO + 7001 + k * 17;
     const ang = hash2(qx, qz, sal) * Math.PI * 2;
     const r = raio * Math.sqrt(hash2(qx, qz, sal + 1));
     const x = cx + Math.cos(ang) * r, z = cz + Math.sin(ang) * r;
+    if (pega && !pega(x, z)) continue;
+    postos++;
     const y = chao(x, z) - 0.01;
     saida.push(x, y, z, x, y, z, x, y, z, 0, ie, Math.floor(hash2(qx, qz, sal + 5) * 0x7fffff), 0, 0, 0);
   }
-  return n;
+  return postos;
 }
 
 /** Os três sorteios de um fruto a partir da semente guardada no buffer. */

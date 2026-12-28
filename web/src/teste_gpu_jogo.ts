@@ -550,6 +550,33 @@ export function etapasDoJogo(ctx: ContextoTesteGpu): EtapaGpu[] {
       aplicar: semBlocos(() => esconderCategoria(cena, 'copas')),
     },
     {
+      // A folha some só da tela e do espelho da água: o mapa de sombra sai igual ao da referência. Com `sombra-copas`,
+      // reparte o peso da copa: cada parte tem a sua medida, e só a da sombra se desconta (`oQuePesa`).
+      id: 'copas-tela',
+      rotulo: 'copas: só na tela (a sombra delas continua)',
+      aplicar: () => {
+        const mapa = pipeline.renderer.shadowMap, passe = mapa.render;
+        // A lista se faz uma vez: procurá-las a cada desenho entraria na medida.
+        const copas: THREE.Object3D[] = [];
+        cena.traverse((o) => { if (o.visible && categoriaDe(o) === 'copas') copas.push(o); });
+        const mostrar = (v: boolean): void => { for (const o of copas) o.visible = v; };
+        mostrar(false);
+        // O passe de sombra vem depois da lista da tela: as copas voltam para ele e somem de novo.
+        mapa.render = (...args) => {
+          mostrar(true);
+          try {
+            passe.apply(mapa, args);
+          } finally {
+            mostrar(false);
+          }
+        };
+        return () => {
+          mapa.render = passe;
+          mostrar(true);
+        };
+      },
+    },
+    {
       // AC1: o bloco DESLIGA o pré-passe das copas T3 (a gêmea some, a copa volta a
       // LessEqual sem invariant; o programa de antes compila no 1º bloco, descartado).
       // Negativo = quanto o pré-passe poupa.

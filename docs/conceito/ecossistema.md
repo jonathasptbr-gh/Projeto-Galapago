@@ -21,7 +21,7 @@ Itens 6 a 10 do [roadmap](../ROADMAP.md). O que existe (frutos, comida mínima, 
 
 - O gerador por semente é a base estável. Por cima dele, **marcas locais que envelhecem** (colheita, derrubada, queimada) e um **registro pequeno** de população e zonas por estação.
 - O objetivo é a escassez local empurrar a exploração sem o save crescer sem fim. Hoje o fruto comido volta pela regra da janela, e o save guarda só o relevo editado e a vida.
-- O filhote de uma partida, adulto na seguinte, também mora nessa memória ([núcleo](nucleo.md#uma-vida-é-uma-partida-regra-do-operador)).
+- O que o jogador salvou ou deixou mudar numa vida também mora nessa memória ([núcleo](nucleo.md#morte)).
 
 ## Perguntas abertas
 

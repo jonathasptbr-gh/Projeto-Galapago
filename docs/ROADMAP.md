@@ -17,7 +17,7 @@ Lista única do que fazer, só com o vivo; é a tela do operador. O método est�
 
 1. **Cortes sem mudar a imagem: liberados todos** (operador, 24/12), sem perguntar um a um, com antes e depois que o prove. Segue com ele o que muda a imagem.
 2. **Bocas do relevo no Worker:** mandar as bocas junto com os pesos, como as bacias. Pico de 57 ms a frio ao entrar na água em célula nova, 1 quadro em 161 s. Em espera.
-3. **Núcleo e narrativa:** onde a premissa nova bate com decisões antigas, sem pressa (só trava o músculo): em que fase entra o elemento, velhice como clímax e corpo robô no final ([núcleo](conceito/nucleo.md#perguntas-abertas), [narrativa](conceito/narrativa.md#perguntas-abertas)).
+3. **Núcleo e narrativa:** o que falta fechar, sem pressa (só trava o músculo): desequilíbrios, formas, carga, relatório e o final ([núcleo](conceito/nucleo.md#perguntas-abertas), [narrativa](conceito/narrativa.md#perguntas-abertas)).
 
 ## Bugs
 
@@ -38,8 +38,8 @@ Os relatados pelo operador e os defeitos que as sessões acham; cada um sai da t
 | B114 | a sombra da planta baixa fica parada enquanto ela dobra no esbarrão ou no sopro (até ~0,5 u): amora, framboesa, rosa-mosqueta, samambaia e folha larga; antes de mexer, medir o custo de redesenhar a sombra guardada | sombra, flora | aberto, sem pressa |
 | B116 | degrau reto de tom na água, como um quadrado da grade: na encosta (acima da soleira), nos vagalumes e, fraco, no lago; causa desconhecida | água | aberto, sem pressa |
 | B118 | sombra com o sol a 8° ou menos: num ensaio a troca de mapa ainda aparecia um pouco (1,26×), sem causa achada; de 8° a 5,7°, a lua e o lobo correndo e pulando não foram vistos em movimento. Se aparecer, encurtar antes o intervalo da mistura | sombra | a olhar no aparelho |
-| B119 | pulo e bote na montanha (2C-05, 07, 08 e 12) | criatura | em curso |
-| B120 | peixe que atravessa a queda, pássaro na cheia, árvore na pedra, cogumelo na parede, toque duplo longe, traço no TELEPORTE (2C-04, 09, 10, 17 a 19) | fauna, flora, toque | em curso |
+| B122 | raro: o bote que cai em pedra alta volta num quadro (0,9 %); rodear em campo denso pode não ter fim | criatura | aberto |
+| B121 | casos raros dos bichos na água: ao sair do seco, o peixe não confere o desnível (`aguaVizinha`, `sairDoSeco`; lido, sem teste) nem a queda que corta a célula do junco rente à margem; o pássaro do chão sem terra seca ao alcance ainda pousa na água | fauna | aberto, sem pressa |
 | B117 | o guia da água e o `main.ts` contam com o TELEPORTE › CORREDEIRA, mas o botão não existe no `index.html` | menu | aberto |
 
 ## Esqueleto — o jogo em versão crua (Agora)
@@ -69,7 +69,7 @@ Na ordem, com o "sim" do operador; em paralelo, só lotes sem arquivos em comum.
 
 ## Músculo — depois do teste do esqueleto
 
-A ordem sai do E6; a lista é o estoque por sistema, não uma sequência. Cada grupo já tem [conceito](conceito/README.md), pela premissa do [núcleo](conceito/nucleo.md): IA num corpo, sintonia, uma vida é uma partida.
+A ordem sai do E6; a lista é o estoque por sistema, não uma sequência. Cada grupo já tem [conceito](conceito/README.md), pela premissa do [núcleo](conceito/nucleo.md): IA num corpo que mantém o equilíbrio do mundo, forma dos animais, elementos.
 
 **Fauna** ([ecossistema](conceito/ecossistema.md)):
 
@@ -86,10 +86,10 @@ A ordem sai do E6; a lista é o estoque por sistema, não uma sequência. Cada g
 | # | item | o que entrega |
 |---|------|---------------|
 | 11 | **Saúde completa** | a barra no desenho final, linguagem corporal (medo, vontades, personalidade), cargas de salvamento ocultas e raras; o resumo da vida na morte (R16) |
-| 12 | **Adaptação completa** | arquétipo pelo filtro do ambiente vivido, relatório que escolhe a forma do corpo, espécie variável, ritmo real das fases |
-| 13 | **Elementos** | build refazível vinda de comida rara num lugar certo (e caça); antes, decidir a fase em que entra e rever a [tabela](conceito/nucleo.md#elementos) |
-| 14 | **Sintonia** | a IA domina o corpo: os instintos dele cedem conforme a sintonia (necessidade atendida, sinal coerente, tempo de convivência), até o controle direto; treino pelo uso |
-| 15 | **Filhote, genoma e metamorfose** | órfão ou filho por broto; poucos genes legíveis, herdam-se personalidade e tendências, não o corpo; a planta que devolve ao slime |
+| 12 | **Formas** | slime, forma do animal aprendida por convivência, duas vagas, reaprender depois da morte |
+| 13 | **Elementos e desequilíbrios** | um elemento por vez, da planta, com carga; cada animal usa do seu jeito; problemas do ecossistema que pioram ([núcleo](conceito/nucleo.md#elementos)) |
+| CA1 | **Tempo e idade** | estação de 7 dias, lua de 9, sem hora nem data na tela, noite dormida acelerada, vida de 8 anos, morte que volta como slime |
+| 15 | **Em espera:** sintonia, filhote e metamorfose | ideias guardadas no [núcleo](conceito/nucleo.md#em-espera) |
 | 20 | **Cenário destrutível** | vegetação removida por elementos, árvore que cai pelo impacto, tronco vira obstáculo, rebrota |
 
 **Narrativa** ([conceito](conceito/narrativa.md)): **18** mensagens com o pesquisador (relatório noturno como canal, ambíguo até o fim); **19** eventos narrativos procedurais (anomalia, falha; a simulação revelada só no fim).
