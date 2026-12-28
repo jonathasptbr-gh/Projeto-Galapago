@@ -7,12 +7,13 @@
 import type { ColisorMundo } from '../contato';
 import { inclinacaoJogoEm } from './altura_jogo';
 import { sal } from './campo';
-import { MENOR_CACHOEIRA, baciasDescritasNaArea, type Rio } from './hidrografia';
+import { AGUA_NO_RAIO, MENOR_CACHOEIRA, baciasDescritasNaArea, type Rio } from './hidrografia';
 import { MONTANHA, RAIO_MACICO, chaveDoMundo, primeiraMontanha, somaDaMontanha } from './montanha';
 import { LONGE_DO_RELEVO, aguaFixaEm, baseJogo } from './relevo';
 import { distAoSegmento } from '../rng';
 import { hipot } from '../vec';
 import { hash2 } from './ruido';
+import type { AguasDaTrama, Vau } from './trilhas_montanha';
 
 export interface PedraDaTravessia {
   x: number;
@@ -170,6 +171,36 @@ function riosDaMontanha(semente: number): Rio[] {
   if (!MONTANHA.ligada) return [];
   const m = primeiraMontanha(semente), R = RAIO_MACICO;
   return baciasDescritasNaArea(m.x - R, m.z - R, m.x + R, m.z + R, semente, baseJogo).flatMap((b) => b.rios.filter((r) => r.lago));
+}
+
+/** Quantos pontos (2 u) de rio em volta do vau não têm queda, o quanto (u) dele a margem fica e o maior degrau (u) dela até a água. */
+const SEM_QUEDA = 4;
+const DA_MARGEM = 4.4;
+const MARGEM_BAIXA = 1.7;
+/** R49: por onde as trilhas passam os rios, nos trechos mansos e longe das quedas, e um lugar à beira de cada lago do alto. */
+export function aguasDaTrama(semente: number): AguasDaTrama {
+  const vaus: Vau[] = [], lagos: Array<readonly [number, number]> = [], chao = (x: number, z: number): number => LONGE_DO_RELEVO.chao(x, z, semente);
+  for (const r of riosDaMontanha(semente)) {
+    /** As duas margens do rio no ponto `i`, a `d` u da água. */
+    const lados = (i: number, d: number): Vau => {
+      const x = r.pontos[i * 2], z = r.pontos[i * 2 + 1], tx = r.pontos[i * 2 + 2] - r.pontos[i * 2 - 2], tz = r.pontos[i * 2 + 3] - r.pontos[i * 2 - 1], q = (r.raios[i] * AGUA_NO_RAIO + d) / (hipot(tx, tz) || 1);
+      return [x - tz * q, z + tx * q, x + tz * q, z - tx * q];
+    };
+    let entra = -1;
+    for (let i = 3; i < r.niveis.length - 3; i++) {
+      if (r.lago![i] === 1) { if (entra < 0) entra = i; continue; }
+      if (entra >= 0) {
+        // Do lado em que a margem é mais baixa.
+        const [ax, az, bx, bz] = lados((entra + i - 1) >> 1, DA_MARGEM);
+        lagos.push(chao(ax, az) <= chao(bx, bz) ? [ax, az] : [bx, bz]);
+        entra = -1;
+      }
+      if (r.lago![i] > 0.3 || r.niveis[i - 2] - r.niveis[i + 2] > CALMO || noPocoDaQueda(r, i) || r.queda.slice(Math.max(0, i - SEM_QUEDA), i + SEM_QUEDA).some((h) => h > MENOR_CACHOEIRA)) continue;
+      const v = lados(i, DA_MARGEM);
+      if (Math.max(Math.abs(chao(v[0], v[1]) - r.niveis[i]), Math.abs(chao(v[2], v[3]) - r.niveis[i])) < MARGEM_BAIXA) vaus.push(v);
+    }
+  }
+  return { vaus, lagos };
 }
 
 /** As travessias de cada rio da montanha: segundos na primeira vez, porque cada chegada levanta as pedras em volta dela. */
