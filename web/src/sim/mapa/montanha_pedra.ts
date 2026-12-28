@@ -246,12 +246,16 @@ function chaoEAgua(w: Mundo, x: number, z: number, semente: number, longe: Longe
   return [mistura(0), mistura(1)];
 }
 
-/** O chão vivo no ponto: o da montanha, `h`, com o caminho aplainado nele; `agua`, a distância (u) a ela. */
-function chaoVivo(c: NoCaminho, h: number, agua: number): number {
+/** Quanto (0..1) o ponto está fora do corredor de uma travessia; `agua`, a distância (u) a ela. */
+const foraDoCorredor = (x: number, z: number, semente: number, agua: number, longe: LongeDaAgua): number =>
+  agua < CORREDOR_ATE ? smoothstep(CORREDOR[0], CORREDOR[1], longe.chegada(x, z, semente)) : 1;
+
+/** O chão vivo no ponto: o da montanha, `h`, com o caminho aplainado nele; `agua`, a distância (u) a ela, e `fora`, a do corredor da travessia (`foraDoCorredor`). */
+function chaoVivo(c: NoCaminho, h: number, agua: number, fora: number): number {
   if (c.beira > 7) return h;
   const seco = smoothstep(0.4, 2.4, agua);
-  // No campo do pé o caminho se desfaz no chão em volta; junto da rocha segue plano até ela.
-  return h + (c.h - h) * (1 - smoothstep(2.4, 7, c.beira)) * seco;
+  // No campo do pé o caminho se desfaz no chão em volta; junto da rocha segue plano até ela. Onde se chega a uma travessia ele se desfaz já da beira: aplainada, a margem viraria um degrau.
+  return h + (c.h - h) * (1 - smoothstep(2.4 * fora, 4 + 3 * fora, c.beira)) * seco;
 }
 
 /** Quanto (0..1) o ponto é encosta de pedra: fora do caminho, da beira d'água e do campo do pé. */
@@ -264,7 +268,7 @@ function encostaAli(w: Mundo, x: number, z: number, semente: number, c: NoCaminh
   if (q <= 0) return 0;
   const beira = BEIRA[0] + (BEIRA[1] - BEIRA[0]) * smoothstep(0.35, 0.75, ruidoValor(x / 19, z / 19, s0 + 2));
   q *= smoothstep(beira, beira + 3, agua);
-  return q > 0 && agua < CORREDOR_ATE ? q * smoothstep(CORREDOR[0], CORREDOR[1], longe.chegada(x, z, semente)) : q;
+  return q > 0 ? q * foraDoCorredor(x, z, semente, agua, longe) : q;
 }
 
 /** A altura da encosta em andares: o patamar quase plano e a parede. */
@@ -286,7 +290,7 @@ const escadaAli = (x: number, z: number, sobe: number, semente: number): number 
 
 function noDoMiolo(w: Mundo, x: number, z: number, semente: number, longe: LongeDaAgua): number {
   // Fora da montanha o chão é o de sempre, ponto a ponto.
-  const c = noCaminho(w, x, z), [h, agua] = somaDaMontanha(x, z, semente) > ROCHA_DE - ROCHA_RUIDO ? chaoEAgua(w, x, z, semente, longe) : [longe.chao(x, z, semente), daAgua(w, x, z, LONGE_MESMO, semente, longe)], vivo = chaoVivo(c, h, agua);
+  const c = noCaminho(w, x, z), [h, agua] = somaDaMontanha(x, z, semente) > ROCHA_DE - ROCHA_RUIDO ? chaoEAgua(w, x, z, semente, longe) : [longe.chao(x, z, semente), daAgua(w, x, z, LONGE_MESMO, semente, longe)], vivo = chaoVivo(c, h, agua, c.beira < 7 ? foraDoCorredor(x, z, semente, agua, longe) : 1);
   if (somaDaMontanha(x, z, semente) <= 0) return vivo;
   const q = encostaAli(w, x, z, semente, c, agua, longe);
   if (q <= 0) return vivo;
