@@ -41,9 +41,19 @@ Valem para tudo o que nasce, do agente ou do operador. Se um falha, a peça não
 - Precisa funcionar de noite, na chuva, na neve, no outono, no fogo e no pântano, não só no dia de primavera, e entrar nos perfis ALTA, MÉDIA e BAIXA.
 - Sem gasto externo (imagem ou 3D) sem autorização do operador.
 
+## Estilo novo (decidido pelo operador)
+
+Pouca cor por cena, em manchas grandes, com silhueta limpa e a criatura saltando do fundo. Tom **vivo** por enquanto. A receita do ensaio (valores e imagens) vai no pedido de cada sessão; é ponto de partida, não código do jogo.
+
+- **Natural (CR1): só a cor e o contraste.** Copas e sombra ficam como estão, com o mapa em 4096.
+- **Artístico (AE1): o pacote inteiro, no lugar da pintura de hoje:** a cor, as copas em massa (topo claro, base escura, folha quase lisa) e a sombra simples, com mapa menor.
+- **Vale em todo estado:** quatro estações, chuva, neve, noite, fogo e pântano, com ajuste próprio onde o tom não serve. No ensaio, a chuva de outono achatou tudo, água e junco destoaram e a grama tinha um tom fixo, que no jogo segue a estação.
+
 ## Cortes do modo Artístico
 
-A [pintura](../guias/render.md#estilo-artístico) já existe atrás do MODO; faltam os cortes. O Artístico é o modo econômico: ~250 mil triângulos e menos de 150 chamadas por quadro. Vem depois da fila do Natural, e nada aqui muda o Natural.
+Vêm depois do estilo novo (AE1), que troca a [pintura](../guias/render.md#estilo-artístico).
+Ela desenha 1/9 dos pixels; sem ela, a conta e a coluna "por que a pintura esconde" se refazem ao abrir o item.
+O Artístico é o modo econômico: ~250 mil triângulos e menos de 150 chamadas por quadro. Vem depois da fila do Natural, e nada aqui muda o Natural.
 
 **Meta** ([contrato](../../AGENTS.md#regras-do-produto)): 60 quadros no S20 FE; além da placa de vídeo, a CPU dele, hoje de 12 a 17 ms por quadro, precisa de folga.
 
@@ -67,11 +77,11 @@ Ganho em mil triângulos e em chamadas (ch), no campo / mata / rio, contado ante
 | C12 | recorte mais justo de flora e grama fora da vista | longe, a câmera é ortográfica: não há LOD por distância | não estimado |
 
 - **C1 a C5** não mudam forma e bastam no campo. Na mata faltam o C7 (triângulos) e o C8 (chamadas). No rio, os triângulos só chegam à meta com o C10, e ainda sobram ~25 chamadas: juntar desenhos (troncos, blocos da sombra) ou o C12.
-- **Pedem decisão do operador:** C7 (a densidade da grama não se reduz sem ele), C10 (muda a forma da sombra; recusado para o Natural) e C11 (o mapa menor também foi recusado no Natural).
+- **Pedem decisão do operador:** C7 (a densidade da grama não se reduz sem ele), C10 (muda a forma da sombra; recusado para o Natural). O C11 já foi aprovado, só no Artístico, com o estilo novo.
 
 **Tem de continuar visível:** frutos comestíveis em destaque, água de beber, predador e presa, fogo, a criatura com contraste no chão, e chuva e neve, que mudam a sobrevivência. **Arbusto de fruto, criatura, predador e presa ficam inteiros e com sombra** (vale sobre o C3).
 
-**Fraco na pintura de hoje, a corrigir junto:**
+**Fraco na pintura de hoje, a não repetir no estilo novo:**
 
 - a grama do campo é um mosaico de dois verdes;
 - as flores laranja do rio ficam castanhas;
