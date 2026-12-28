@@ -3,8 +3,8 @@
  *
  * O menu só tem o MODO (operador, 2026-12-16): `MODO: NATURAL` ↔
  * `MODO: ARTÍSTICO (EM CONSTRUÇÃO)`, salvo em `galapago-modo` (`?modo=` vence).
- * NATURAL é o perfil ALTA (padrão). ARTÍSTICO é, por enquanto, só um marcador:
- * o perfil ALTA com o passe de pintura (AC11a, encerrado).
+ * NATURAL é o perfil ALTA (padrão). ARTÍSTICO é o mesmo perfil com a copa em
+ * massa e a sombra simples (`estilo.json` › `artistico`); faltam os cortes (AC11b).
  *
  * Os perfis ALTA, MÉDIA e BAIXA continuam no código para os testes e o TESTE
  * DE GPU, fora do menu: `?qualidade=alta|media|baixa` na URL. MÉDIA e BAIXA
@@ -69,6 +69,11 @@ export const PERFIS: Readonly<Record<NomeQualidade, PerfilQualidade>> = {
   baixa: { dpr: 1, feixes: false, tiltShift: false, sombraMapa: 2048, fxaa: false, particulas: 'reduzido', refracaoAgua: false, causticas: false, reflexoAgua: 'ceu', fluidezAgua: { aneisChuva: 1, obstaculos: 0, epicentros: 6, marolas: false }, respingosAgua: { max: 24, gotas: 2 }, folhagemT3: false },
 };
 
+/** O lado que dá a densidade do mapa de sombra: o do perfil ou, no ARTÍSTICO, o dele (`estilo.json`), se for menor. */
+export function ladoDoMapaDeSombra(p: Pick<PerfilQualidade, 'sombraMapa'>, modo: NomeModo, artistico: { sombraMapa: number }): number {
+  return modo === 'artistico' ? Math.min(p.sombraMapa, artistico.sombraMapa) : p.sombraMapa;
+}
+
 function valida(v: string | null): v is NomeQualidade {
   return v === 'alta' || v === 'media' || v === 'baixa';
 }
@@ -79,7 +84,7 @@ export function qualidadeInicial(busca: string): NomeQualidade {
   return valida(daUrl) ? daUrl : 'alta';
 }
 
-/** O modo do menu: Natural (o perfil ALTA) ou Artístico (marcador, em construção). */
+/** O modo do menu: Natural (o perfil ALTA) ou Artístico (copa em massa e sombra simples). */
 export type NomeModo = 'natural' | 'artistico';
 
 export const CHAVE_MODO = 'galapago-modo';

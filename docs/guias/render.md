@@ -59,7 +59,7 @@ Arquivos: `qualidade.ts`
 O menu tem um botão só, **MODO** (`galapago-modo`; `?modo=natural|artistico` vence):
 
 - **NATURAL** (padrão): o perfil ALTA.
-- **ARTÍSTICO (EM CONSTRUÇÃO)**: o perfil ALTA com a [pintura](#estilo-artístico). Os cortes que faltam estão no [conceito](../conceito/estilo.md#cortes-do-modo-artístico).
+- **ARTÍSTICO (EM CONSTRUÇÃO)**: o perfil ALTA com a copa em massa e a sombra simples ([abaixo](#modo-artístico)). Os cortes que faltam estão no [conceito](../conceito/estilo.md#cortes-do-modo-artístico).
 
 Os perfis ALTA, MÉDIA e BAIXA (`PERFIS` em [`qualidade.ts`](../../web/src/qualidade.ts)) só se escolhem por `?qualidade=alta|media|baixa`, para teste e captura; nada guardado os escolhe. Mudam resolução, feixes, tilt-shift, tamanho do mapa de sombra, FXAA, partículas, luz da água e a copa.
 O perfil vale do boot em diante, e o passe em meia resolução compila no boot em todos (`Pipeline.aquecer`). Não há queda automática de resolução pelo FPS.
@@ -76,7 +76,7 @@ A tela amplia os 720p e a imagem amolece. O passe final corrige sem passe novo, 
 - **RCAS** do FSR 1 (AMD, MIT): afasta o pixel da média da cruz em volta, limitado pelo mínimo e pelo máximo dos vizinhos (sem halo) e menor onde parece ruído. Conta na cor comprimida `c/(1+c)`, porque a cena é HDR.
 - Força fixa em 1, o RCAS cheio (`FORCA_NITIDEZ`, escolha do operador).
 - **FXAA** entra abaixo de `dpr` 2, junto com a nitidez: a ALTA em 720p usa os dois (escolha do operador).
-- Só no modo NATURAL: a pintura recebe o passe final sem a linha.
+- Vale nos dois MODOS.
 
 ## Precisão no fragmento
 
@@ -88,27 +88,21 @@ Arquivos: `fragmento_mediump.ts`
 - **`highp`:** posição, UV, coordenada e profundidade da sombra, profundidade da névoa, entrada de hash e ruído, distâncias da beira, peso de borda de bioma, a `normal` (o brilho da copa a eleva a potência alta) e tudo o que decide `discard`, porque o pré-passe recorta com o mesmo texto.
 - **Para ver a precisão no SwiftShader,** que calcula tudo em 32 bits: `__GALAPAGO__.mediump.emulacao.bits` arredonda a mantissa (10 = fp16, 8 = pessimista). Só captura.
 
-## Estilo artístico
+## Modo Artístico
 
-Arquivos: `estilo_imagem.ts`, `estilo2.ts`, `estilo_pintura.ts`, `sim/imagem.ts`, `sim/estilo2.ts`
+O mesmo quadro do NATURAL, na mesma resolução e com a mesma cor em cada estado do mundo (estação, chuva, neve, noite), a água e o passe final; só a copa e a sombra são dele. Os números estão em `estilo.json` › `artistico`.
 
-O MODO escolhe: NATURAL é o `Pipeline` sem gancho; ARTÍSTICO, a pintura. Ela junta três coisas:
-
-- **Alvo de 1/3:** a cena sai num alvo de 1/3 da resolução, com folga em volta; sem FXAA nem tilt-shift. O HUD é HTML e continua nítido.
-  - Contra a cintilação, a câmera que desenha o alvo anda **em degraus** (`DEGRAUS_PIXEL`), com histerese; o passe final leva o alvo à câmera de verdade por uma afim, exata no plano do foco. O movimento na tela continua liso.
-  - Névoa, bruma e feixes reconstroem o mundo com a câmera que desenhou o alvo.
-- **Ampliação:** xBR nível 2, no passe final.
-- **Pintura:** um passe a mais no alvo de 1/3, entre a cena e a ampliação.
-  - O contorno vem primeiro: no salto de profundidade e de valor o texel fica o original e ganha uma linha no tom mais fundo do material.
-  - Dentro, Kuwahara de 4 quadrantes só com texels da mesma superfície. A criatura fica sem mancha nem paleta, com silhueta.
-  - Cada texel cai num material e o valor em degraus escolhe o tom da rampa dele (`PALETA`; sem rosa, conferido em teste). O longe vai em 3 faixas verde-azuladas, no lugar da bruma lisa.
-  - Os números (`PINTURA_PADRAO`) trocam na hora por `__GALAPAGO__.estilo2.pintura.ajustar({...})`; o raio está no programa e só muda no código.
+- **Copa em massa** ([copa](flora.md#copa-de-ramos-e-billboards)): os mesmos cartões, com a luz e a cor da copa inteira no lugar das de cada folha. A neve também: pega de cima para baixo, e não folha a folha.
+- **Sombra simples:** o mapa tem a densidade de 2048, um quarto da área do Natural, com filtro mais largo no mundo e sem chegar ao preto. É menor sem tremer: em 1024 com o filtro largo do ensaio, a sombra dela andando tremia cinco vezes mais que a do Natural; em 2048 com filtro 3, 1,2 vez.
+- **Trocar o MODO** (`cicloModo`): os programas da copa compilam no toque, num desenho a mais que leva todas as espécies (`porFloraDeAquecer`), e ficam guardados; o seguinte, limpo, é o que a tela mostra.
+  - O mapa de sombra troca de tamanho, e o velho e as gêmeas das copas saem da memória. Na volta, o Natural é o de antes, sem compilar nada.
+- A vista próxima segue ortográfica (`CAMERA_PROXIMA.cabe`), até o operador decidir.
 
 ## Sombra do sol
 
 Arquivos: `sombra_tela.ts`, `sombra_cache.ts`, `sombra_blocos.ts`, `sombra_juntas.ts`, `sombra_e*.ts`, `sombra_indexada.ts`, `sombra_a*.ts`, `sombra_chao.ts`, `sombra_contorno.ts`, `sombra_faixa.ts`, `sombra_mistura.ts`, `caixa_sombra.ts`, `copa_sombra_simples.ts`
 
-O mapa da ALTA tem a densidade de 4096 (regra do operador). **A caixa** ([`caixa_sombra.ts`](../../web/src/caixa_sombra.ts), `caixaSombraPelaTela`) sai da pegada da vista no aspecto real da tela, com giro e sol livres, em volta do centro da tela.
+O mapa da ALTA tem a densidade de 4096 no NATURAL (regra do operador) e a de 2048 no [ARTÍSTICO](#modo-artístico) (`ladoDoMapaDeSombra`). **A caixa** ([`caixa_sombra.ts`](../../web/src/caixa_sombra.ts), `caixaSombraPelaTela`) sai da pegada da vista no aspecto real da tela, com giro e sol livres, em volta do centro da tela.
 
 - O texel no mundo é fixo, e o mapa cresce com a caixa: quem a dimensiona é a vista íntima. São duas faixas de zoom (`FAIXAS_SOMBRA`), com sobreposição contra o vaivém da pinça: a caixa única redesenharia o mapa maior em todo zoom.
 - **A caixa anda** (`passoDaCaixa`): com topo ou chão além de `ALTURA_ACIMA` e `ALTURA_ABAIXO`, a vista passa do mapa de um lado e sobra mapa do outro. Ela vai, em texels inteiros, até caber o lido e mais `FOLGA_BORDA_U`. Vista maior que o mapa: só até a borda dela, e andando redesenha.
@@ -236,8 +230,8 @@ O que foi medido ou estudado e recusado; o que depende do navegador ou do three 
 - **Trocar o mapa de sombra soltando o antigo** aloca muita memória no meio da pinça e trava a GPU: os dois ficam vivos. **Mapa com a pose do foco:** a cada passo reamostra a borda da sombra das copas; preso ao mundo, ela para quieta.
 - **Copa no contorno:** poupa área recortada, mas não mediu ganho no aparelho e quase dobra os triângulos das copas na tela e no pré-passe (a sombra usa a copa simples e não muda). Retirada.
 - **Cartão com mais vértices** (octógono, ramo de 5, tufo de 7): a área a mais poupada não paga o vértice. **Pré-passe sem `invariant`** abre furos pontilhados; vale só para folhagem recortada com fragmento caro.
-- **Pixel e filtros:** o alvo de 1/4 custa quase o mesmo que o de 1/3 (sombra, vértices e chamadas não caem) e perde o salgueiro. Kuwahara generalizado custou um quadro inteiro e apaga a chuva; alpha-to-coverage estraga o fundo da água.
-- **Aquarela e chão pintado** (descartados pelo operador): o papel fica parado na tela enquanto o mundo anda; o chão pintado quase não poupa e deixa uma ilha de cartões em volta do lobo. MMPX e ScaleFX pedem escala inteira.
+- **Pixel e pintura por filtro** (esteve no Artístico e saiu): cena em 1/3 ampliada em pixels e pintada num passe. Sombra, vértices e chamadas não caem com o alvo menor, e o Kuwahara apaga a chuva; alpha-to-coverage estraga o fundo da água.
+- **Aquarela e chão pintado** (descartados pelo operador): o papel fica parado na tela enquanto o mundo anda; o chão pintado quase não poupa e deixa uma ilha de cartões em volta do lobo.
 - **Ampliar com EASU:** exigiria o passe final na resolução da tela e não ganhou do RCAS.
 - **Nada de "longe":** no zoom largo a câmera é ortográfica e, de perto, o véu corta o fundo; LOD por distância e cascata de sombra não poupam nada; o tamanho só muda com o zoom. Impostor de árvore perde vento, estação, queda, frutos e fogo.
 - **O que a copa cobre fica:** câmera inclinada e copa rendada mostram a grama, o sub-bosque e o tronco de baixo ([oficina](../../tools/flora/README.md#armadilhas-apagar-o-que-a-copa-esconde)).

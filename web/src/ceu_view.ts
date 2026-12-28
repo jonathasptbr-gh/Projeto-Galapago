@@ -291,6 +291,14 @@ export class Ceu {
     this.domo.visible = !coberto;
   }
 
+  /** O filtro (texels) e a força da sombra mudam com o MODO, já no desenho do toque; os dois só mexem em uniforms. */
+  definirSombra(s: Pick<EstiloLuz, 'sombraRaio' | 'sombraIntensidade'>): void {
+    this.pal.sombraRaio = this.sol.shadow.radius = s.sombraRaio;
+    // A força em uso traz a nuvem e a troca de astro: muda na proporção.
+    if (this.pal.sombraIntensidade > 0) this.sol.shadow.intensity *= s.sombraIntensidade / this.pal.sombraIntensidade;
+    this.pal.sombraIntensidade = s.sombraIntensidade;
+  }
+
   constructor(
     scene: THREE.Scene,
     world: World,
@@ -445,9 +453,8 @@ export class Ceu {
     scene.background = new THREE.Color(this.pal.horizonteDia);
   }
 
-  /** Aplica um estado do relógio e do clima no mundo e na câmera. B74: `escala` é a do alvo da cena (1 = tela), que a estrela, em px, acompanha. */
-  atualizar(estado: EstadoTempo, clima: EstadoClima, focus: THREE.Vector3, dt = 0, escala = 1): void {
-    this.estrelaMat.size = ESTRELA_PX * escala;
+  /** Aplica um estado do relógio e do clima no mundo e na câmera. */
+  atualizar(estado: EstadoTempo, clima: EstadoClima, focus: THREE.Vector3, dt = 0): void {
     const pal = this.pal;
     const claro = estado.luzSolar;
     const elev = estado.elevacaoSol;

@@ -51,21 +51,6 @@ export interface QuadroEstilo extends EstadoDaCor {
 }
 
 /**
- * Gancho do estilo ARTÍSTICO (`estilo_pintura.ts`): sem ele (`null`, o
- * NATURAL) o quadro é o de sempre.
- */
-export interface GanchoEstiloImagem {
-  /** O passe final do estilo. */
-  readonly material: THREE.ShaderMaterial;
-  /** Depois de recriar o alvo da cena (`resize`). */
-  aoRedimensionar(alvo: THREE.WebGLRenderTarget): void;
-  /** Antes do desenho da cena. */
-  antesDaCena(cena: THREE.Object3D, camera: THREE.Camera, alvo: THREE.WebGLRenderTarget): void;
-  /** Depois da cena, antes do passe em meia resolução. */
-  depoisDaCena(camera: THREE.Camera): void;
-}
-
-/**
  * A cor nos alvos: 8 bits guardados em sRGB (`SRGB8_ALPHA8`), que a GPU converte ao gravar, misturar e ler.
  * As contas seguem lineares e o tamanho é o mesmo do RGBA8, mas os tons escuros ganham degraus: em linear, a
  * noite inteira cabia em uns dez valores e virava manchas. O alfa segue linear.
@@ -221,8 +206,6 @@ export class Pipeline {
   private readonly quad: THREE.Mesh;
   private readonly material: THREE.ShaderMaterial;
   private materialCru: THREE.ShaderMaterial | null = null;
-  /** O gancho do modo ARTÍSTICO (`estilo_pintura.ts`); `null` no NATURAL. */
-  estiloImagem: GanchoEstiloImagem | null = null;
   /** Tempo de GPU por passe (com a extensão); `null` não mede nada. */
   cronometro: CronometroGpu | null = null;
   /** Sombra do luminar que os feixes leem (L1.11: matriz e mapa lidos depois do passe). */
@@ -231,7 +214,6 @@ export class Pipeline {
   medida: { abrir(): void; fechar(): void } | null = null;
   private cssW = 1;
   private cssH = 1;
-  scale = 100;
   dpr = 2;
   private estiloPos: EstiloPos | null = null;
   /** Perfil de qualidade (`qualidade.ts`): o que MÉDIA e BAIXA cortam. */
@@ -658,9 +640,8 @@ ${GLSL_NITIDEZ}
 
     const buf = new THREE.Vector2();
     this.renderer.getDrawingBufferSize(buf);
-    const s = this.scale / 100;
-    const w = Math.max(1, Math.round(buf.x * s));
-    const h = Math.max(1, Math.round(buf.y * s));
+    const w = Math.max(1, Math.round(buf.x));
+    const h = Math.max(1, Math.round(buf.y));
 
     const old = this.target;
     this.target = this.makeTarget(w, h);
@@ -677,27 +658,11 @@ ${GLSL_NITIDEZ}
     this.uniforms.tScene.value = this.target.texture;
     this.uniforms.tDepth.value = this.target.depthTexture;
     (this.uniforms.uResolution.value as THREE.Vector2).set(w, h);
-    this.estiloImagem?.aoRedimensionar(this.target);
     this.atualizarFxaa();
   }
 
   private atualizarFxaa(): void {
-    this.uniforms.uFxaa.value = (this.estiloPos?.fxaa ?? true) && this.fxaaLigado && pedeFxaa(this.dpr * (this.scale / 100)) ? 1 : 0;
-  }
-
-  /** O código do passe final, para o ARTÍSTICO montar o seu (sem a nitidez do AC4). */
-  get fragmentoFinal(): string {
-    return this.material.fragmentShader.replace(LINHA_NITIDEZ, '');
-  }
-
-  /**
-   * Põe um estilo no quadro: o gancho, o passe final dele (mesmos uniforms) e a
-   * escala do alvo em %. Sem gancho, o passe de sempre.
-   */
-  instalarEstilo(g: GanchoEstiloImagem | null, escala: number): void {
-    this.estiloImagem = g;
-    this.quad.material = g?.material ?? this.material;
-    this.setScale(escala);
+    this.uniforms.uFxaa.value = (this.estiloPos?.fxaa ?? true) && this.fxaaLigado && pedeFxaa(this.dpr) ? 1 : 0;
   }
 
   /** Só na medição (etapa `passe-final`): a tela recebe a cena sem filtro nem cor. Devolve o desfazer. */
@@ -893,11 +858,6 @@ ${GLSL_NITIDEZ}
     if (!tiltShift) this.uniforms.uTilt.value = 0;
   }
 
-  setScale(scale: number): void {
-    this.scale = scale;
-    this.resize(this.cssW, this.cssH);
-  }
-
   setDpr(dpr: number): void {
     this.dpr = dpr;
     this.resize(this.cssW, this.cssH);
@@ -924,12 +884,10 @@ ${GLSL_NITIDEZ}
     this.renderer.setRenderTarget(this.target);
     // L1.8: o fundo da cena (`Color`) e o `autoClear` limpam o alvo, depois
     // do passe de sombra e com as máscaras religadas (sem `clear()` a mais).
-    this.estiloImagem?.antesDaCena(scene, camera, this.target);
     // O passe da sombra acontece dentro deste `render` e parte o trecho da cena.
     c?.trocar('cena');
     // GL1: vista partida (origem flutuante) — sem tremor a ~10⁵ células.
     desenharComOrigemFlutuante(this.renderer, scene, camera);
-    this.estiloImagem?.depoisDaCena(camera);
     const u = this.uniforms;
     const sombra = this.sombraFeixes;
     if (sombra) {
@@ -948,9 +906,8 @@ ${GLSL_NITIDEZ}
       this.renderer.render(this.meioScene, this.quadCamera);
     }
     c?.trocar('final');
-    // AC4: a nitidez só no passe final do NATURAL (a pintura troca o material).
     this.atualizarFxaa();
-    u.uNitidez.value = OTIM.nitidezFinal && this.quad.material === this.material ? FORCA_NITIDEZ : 0;
+    u.uNitidez.value = OTIM.nitidezFinal ? FORCA_NITIDEZ : 0;
     this.renderer.setRenderTarget(null);
     // O `quadScene` não tem fundo e o `autoClear` limpa a tela (L1.8).
     this.renderer.render(this.quadScene, this.quadCamera);

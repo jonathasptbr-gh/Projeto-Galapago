@@ -41,50 +41,42 @@ Valem para tudo o que nasce, do agente ou do operador. Se um falha, a peça não
 - Precisa funcionar de noite, na chuva, na neve, no outono, no fogo e no pântano, não só no dia de primavera, e entrar nos perfis ALTA, MÉDIA e BAIXA.
 - Sem gasto externo (imagem ou 3D) sem autorização do operador.
 
-## Estilo novo (decidido pelo operador)
+## O estilo dos dois modos (decidido pelo operador)
 
-Pouca cor por cena, em manchas grandes, com silhueta limpa e a criatura saltando do fundo. Tom **vivo** por enquanto. A receita do ensaio (valores e imagens) vai no pedido de cada sessão; é ponto de partida, não código do jogo.
-
-- **No Natural** só a cor e o contraste mudaram ([guia](../guias/arte.md#o-visual-do-jogo)): copas e sombra ficam como estão, com o mapa em 4096.
-- **Artístico (AE1): o pacote inteiro, no lugar da pintura de hoje:** a cor, as copas em massa (topo claro, base escura, folha quase lisa) e a sombra simples, com mapa menor.
-- **Vale em todo estado:** quatro estações, chuva, neve, noite, fogo e pântano, com ajuste próprio onde o tom não serve. O Artístico já lê a cor do Natural em cada estado.
+Pouca cor por cena, em manchas grandes, com silhueta limpa e a criatura saltando do fundo. Tom **vivo** por enquanto.
+No Natural, só a cor e o contraste mudaram ([guia](../guias/arte.md#o-visual-do-jogo)); o Artístico tem ainda a copa em massa e a sombra simples ([guia](../guias/render.md#modo-artístico)).
 
 ## Cortes do modo Artístico
 
-Vêm depois do estilo novo (AE1), que troca a [pintura](../guias/render.md#estilo-artístico).
-Ela desenha 1/9 dos pixels; sem ela, a conta e a coluna "por que a pintura esconde" se refazem ao abrir o item.
 O Artístico é o modo econômico: ~250 mil triângulos e menos de 150 chamadas por quadro. Vem depois da fila do Natural, e nada aqui muda o Natural.
 
 **Meta** ([contrato](../../AGENTS.md#regras-do-produto)): 60 quadros no S20 FE; além da placa de vídeo, a CPU dele, hoje de 12 a 17 ms por quadro, precisa de folga.
 
-Referências do operador: [a pintura que ele quer](../estudos/artistico/referencia/pintura-referencia.jpg) e [a primeira versão no aparelho](../estudos/artistico/referencia/pintura-0.1.61-aparelho.jpg), que ele achou verde demais e sem contorno.
+**Hoje**, nas estações do ensaio, em 720p:
 
-Ganho em mil triângulos e em chamadas (ch), no campo / mata / rio, contado antes das últimas otimizações (recontar ao abrir o item). Total da conta: 385 / 438 / 610 mil e 192 / 235 / 276 ch; com C1 a C5: 244 / 283 / 404 mil e 129 / 150 / 186 ch.
-
-| # | corte | por que a pintura esconde | ganho |
+| lugar | chamadas | triângulos | contra o Natural |
 |---|---|---|---|
-| C1 | pré-passe da grama desligado (`prepasseCartoes`) | ele poupa pixel, e o alvo tem 1/9 dos pixels | −45 / −36 / −80 mil; −14 / −12 / −21 ch |
-| C2 | pré-passe das copas desligado (`prepasseCopasT3`) | idem | −23 / −23 / −34 mil; −9 / −16 / −20 ch |
-| C3 | sub-bosque e samambaia sem sombra | a sombra da copa cobre a deles | −18 / −23 / −17 mil; −14 / −19 / −14 ch |
-| C4 | troncos sem sombra, ou só os de árvore isolada | some na mancha da copa | −34 / −50 / −55 mil; −16 / −27 / −25 ch |
-| C5 | o chão não lança sombra | o relevo se lê pelos tons | −20 / −23 / −20 mil; −10 / −11 / −10 ch |
-| C6 | vento só no balanço do tufo, sem a onda por lâmina | a mancha chapa as lâminas | custo de vértice, não medido |
-| C7 | metade dos cartões e tufos longe da criatura | a grama vira 2–3 manchas | ~−50 / −43 / −88 mil |
-| C8 | flores miúdas num desenho só | viram pontos | −7 / −10 / −12 ch |
-| C9 | folhas no vento e respingos em poucas pinceladas grandes, ou fora | somem na mancha | não contado |
-| C10 | copa da sombra com metade dos cartões | a sombra é uma mancha só | ~−30 / −56 / −65 mil |
-| C11 | mapa de sombra menor | a borda da sombra fica no texel de 1/3 | só pixel |
-| C12 | recorte mais justo de flora e grama fora da vista | longe, a câmera é ortográfica: não há LOD por distância | não estimado |
+| campo | 131 | 194 mil | igual; mapa de sombra com 1/4 dos pixels |
+| mata | 248 | 388 mil | +1 chamada, +3 mil; mapa com 1/4 dos pixels; a copa pinta 7 % mais, pelo recorte |
+| margem do rio, na tempestade | 124 | 229 mil | igual (sem sol, o mapa não se desenha) |
 
-- **C1 a C5** não mudam forma e bastam no campo. Na mata faltam o C7 (triângulos) e o C8 (chamadas). No rio, os triângulos só chegam à meta com o C10, e ainda sobram ~25 chamadas: juntar desenhos (troncos, blocos da sombra) ou o C12.
-- **Pedem decisão do operador:** C7 (a densidade da grama não se reduz sem ele), C10 (muda a forma da sombra; recusado para o Natural). O C11 já foi aprovado, só no Artístico, com o estilo novo.
+Ele ainda custa quase o mesmo que o Natural. Campo e margem já cabem na meta; a mata passa ~140 mil triângulos e ~100 chamadas.
+
+| # | corte | por que o estilo novo aceita | ganho no campo / mata / margem |
+|---|---|---|---|
+| C1 | pré-passe da grama desligado (`prepasseCartoes`) | não muda a imagem, mas em 720p ele poupa pixel: só medindo no aparelho | −37 / −43 / −24 mil; −20 / −21 / −14 ch |
+| C2 | pré-passe das copas desligado (`prepasseCopasT3`) | idem | −1 / −44 / −23 mil; −1 / −18 / −4 ch |
+| C3 | sub-bosque e samambaia sem sombra | a sombra macia da copa cobre a deles | −6 / −6 / 0 mil; −4 / −12 / 0 ch |
+| C4 | troncos sem sombra, ou só os de árvore isolada | some na mancha da copa | −4 / −38 / 0 mil; −5 / −23 / 0 ch |
+| C5 | o chão não lança sombra | já quase não pesa | −2 / 0 / 0 mil; −1 / 0 / 0 ch |
+| C6 | vento só no balanço do tufo, sem a onda por lâmina | a grama se lê em manchas | custo de vértice, não medido |
+| C7 | metade dos cartões e tufos longe da criatura | nada esconde: a grama continua à vista | até −63 / −76 / −49 mil |
+| C8 | flores miúdas num desenho só | mesma imagem | só chamadas, a contar |
+| C9 | folhas no vento e respingos em poucas peças grandes, ou fora | manchas grandes no lugar de pontos | não contado |
+| C10 | copa da sombra com metade dos cartões | a sombra é uma mancha macia | −1 / −12 / 0 mil |
+| C12 | recorte mais justo de flora e grama fora da vista | não muda a imagem | não estimado |
+
+- Na mata, C1 a C4 juntos deixam ~256 mil triângulos e ~174 chamadas: os triângulos ficam na linha, e faltam ~25 chamadas, do C8, do C12 ou de juntar desenhos (troncos, blocos da sombra).
+- **Pedem decisão do operador:** C7 (a densidade da grama não se reduz sem ele) e C10 (muda a forma da sombra; recusado para o Natural).
 
 **Tem de continuar visível:** frutos comestíveis em destaque, água de beber, predador e presa, fogo, a criatura com contraste no chão, e chuva e neve, que mudam a sobrevivência. **Arbusto de fruto, criatura, predador e presa ficam inteiros e com sombra** (vale sobre o C3).
-
-**Fraco na pintura de hoje, a não repetir no estilo novo:**
-
-- a grama do campo é um mosaico de dois verdes;
-- as flores laranja do rio ficam castanhas;
-- a chuva some na mancha;
-- a margem rasa do rio sai verde-amarelada;
-- predador e presa não têm a proteção de contorno que a criatura tem.

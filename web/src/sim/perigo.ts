@@ -7,7 +7,7 @@
  * janela não mexe aqui. Números em `dados/perigo.json`.
  */
 
-import { difAngulo } from './imagem';
+import { difAngulo } from './angulos';
 import { Rng } from './rng';
 
 export interface DefsPerigo {

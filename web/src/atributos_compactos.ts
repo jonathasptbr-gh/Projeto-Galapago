@@ -16,6 +16,7 @@ import { clamp } from './sim/rng';
  * | `color`             | 3 × f32    | 3 × uint8 normalizado (linear) |
  * | `uv`, `aUvT3`       | 2 × f32    | 2 × uint16 normalizado         |
  * | `aT3`               | 4 × f32    | 4 × f16                        |
+ * | `aMassaT3`          | 4 × f32    | 4 × int8 normalizado           |
  * | `aPendulo`, `aFronde`, `aLado`, `aUrze` | f32 | f16         |
  *
  * Erro: a posição local da flora vai até 14,6 u; o f16 guarda 11 bits de
@@ -41,6 +42,7 @@ export const REGRAS_COMPACTAS: Readonly<Record<string, Regra>> = {
   uv: 'unorm16',
   aUvT3: 'unorm16',
   aT3: 'f16',
+  aMassaT3: 'snorm8',
   aPendulo: 'f16',
   aFronde: 'f16',
   aLado: 'f16',

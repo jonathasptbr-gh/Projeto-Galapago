@@ -70,20 +70,20 @@ test('ÁGUA: trocar a opção, girar a tela, andar e perder o contexto não deix
   await expect.poll(async () => (await agua(page)).malhas.filter((m) => !d.malhas.includes(m)).length, { timeout: 60_000 }).toBeGreaterThan(0);
   const e = await agua(page);
   certo(e, 4);
-  // De volta ao lago: a troca do MODO solta o alvo, e ele só renasce com água na tela. Onde o passeio parou depende do Worker.
+  // De volta ao lago: onde o passeio parou depende do Worker.
   await ir();
 
-  // Na pintura do ARTÍSTICO a água é a cheia; de volta ao NATURAL, a escolhida. A do rio e a da poça compilam no toque, e só na primeira vez.
+  // O MODO não mexe na água: a mesma em menos pixels, sem programa novo.
   const lamina = () => page.evaluate(() => window.__GALAPAGO__.pipeline.renderer.info.programs.filter((p) => p.name === 'agua_contorno').length);
   expect(await lamina()).toBe(2);
   await page.evaluate(() => { document.getElementById('modo').click(); window.__noToque = window.__GALAPAGO__.pipeline.renderer.info.programs.filter((p) => p.name === 'agua_contorno').length; });
-  expect(await page.evaluate(() => window.__noToque)).toBe(4);
+  expect(await page.evaluate(() => window.__noToque)).toBe(2);
   const f = await agua(page);
-  expect(f).toMatchObject({ alvo: null, compor: [false], quebrados: 0 });
+  certo(f, 4);
   await tocar(page, 'modo');
   const h = await agua(page);
   certo(h, 4);
-  expect([h.programas, await lamina()]).toEqual([f.programas, 4]);
+  expect([h.programas, await lamina()]).toEqual([f.programas, 2]);
 
   await page.evaluate(() => { window.__perda = window.__GALAPAGO__.pipeline.renderer.getContext().getExtension('WEBGL_lose_context'); window.__perda.loseContext(); });
   await page.waitForTimeout(500);

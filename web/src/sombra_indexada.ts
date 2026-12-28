@@ -230,6 +230,18 @@ function lembrar(geo: THREE.BufferGeometry, ativos: readonly string[], gemea: TH
   lista.push({ ativos, attrs, versoes, gemea });
   _rapido.set(geo, lista.slice(-4));
 }
+/**
+ * Solta as gêmeas de `geo`, que passou a ter outros atributos (o MODO veste e despe a copa em massa): sem isto a do
+ * modo de antes fica na memória. `compactacoes`: também os vértices compactados, que as envoltas da espécie dividem.
+ */
+export function soltarGemeas(geo: THREE.BufferGeometry, compactacoes = false): void {
+  const porNomes = gemeas.get(geo);
+  for (const g of porNomes?.values() ?? []) soltarGeometria(g.geo);
+  porNomes?.clear();
+  _rapido.delete(geo);
+  if (compactacoes) feitas.delete(geo.attributes.position as THREE.BufferAttribute);
+}
+
 /** O que o three lê da geometria no desenho: a esfera e a caixa (corte), o trecho e os grupos. */
 export function copiarDaOriginal(ng: THREE.BufferGeometry, geo: THREE.BufferGeometry): void {
   ng.boundingSphere = geo.boundingSphere;
@@ -353,6 +365,8 @@ export function ligarIndexadaNaTela(
 ): void {
   const trocar = (m: THREE.Mesh): void => {
     if (!m.visible || Array.isArray(m.material)) return;
+    // Material que mudou e ainda vai compilar: a lista é a do programa de antes, e a gêmea dela não teria o atributo novo.
+    if (((renderer.properties.get(m.material) as { __version?: number }).__version ?? m.material.version) !== m.material.version) return;
     const ativos = ativosDoMaterial(renderer, m.material);
     if (ativos === null) return;
     const g = gemeaDeSombra(m.geometry, ativos);

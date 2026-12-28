@@ -313,7 +313,7 @@ describe('quem fica fora da sombra', () => {
     expect([piso(0), piso(1)]).toEqual([Math.fround(0.3), 0]);
     const cena = new THREE.Scene(), p = new Particulas(cena, particulasJson as never), tempo = new Tempo(calendario as never);
     const forca = (n: number): number[] => {
-      p.atualizar(0.1, tempo.estado(), { ...limpo, tipo: 'chuva', chuva: 1, precipitacao: 1 }, new THREE.Vector3(), { x: 0, y: 0, forca: 0 }, new THREE.Color(0.1, 0.1, 0.1), 1, n);
+      p.atualizar(0.1, tempo.estado(), { ...limpo, tipo: 'chuva', chuva: 1, precipitacao: 1 }, new THREE.Vector3(), { x: 0, y: 0, forca: 0 }, new THREE.Color(0.1, 0.1, 0.1), n);
       const f: number[] = [];
       cena.traverse((o) => { const u = ((o as THREE.Mesh).material as THREE.ShaderMaterial)?.uniforms?.uLuzForca; if (u && o.visible) f.push(u.value as number); });
       return f;

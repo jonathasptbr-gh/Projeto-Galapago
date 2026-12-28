@@ -1083,6 +1083,8 @@ export interface CenaJanela extends World {
   processarDescarte(orcamentoMs?: number): number;
   /** Marca a janela que a cena está desenhando (o `main` já moveu a `Mundo`). */
   readonly grupoConteudo: THREE.Group;
+  /** Uma instância degenerada de cada material da flora na cena, até a função devolvida rodar: a troca do MODO compila com ela o que a janela não tem. */
+  porFloraDeAquecer(): () => void;
   /** L3.2: o grupo cujos filhos são os chunks na cena (`recorte_chunks`). */
   readonly grupoChunks: THREE.Group;
   /**
@@ -2842,6 +2844,15 @@ export async function construirCenaJanela(
     },
     chaoDaSombra,
     marcarChaoDaSombra: marcarChao,
+    porFloraDeAquecer: () => {
+      const flora = sistemaFlora?.montarAquecimento() ?? null;
+      if (!flora) return () => {};
+      conteudo.add(flora.grupo);
+      return () => {
+        flora.grupo.removeFromParent();
+        flora.descartar();
+      };
+    },
     blocosSombra,
     garantirChunk(cx: number, cz: number, fonte: FonteChunk, dados?: DadosDoChunk): boolean {
       const chave = chaveDe(cx, cz);

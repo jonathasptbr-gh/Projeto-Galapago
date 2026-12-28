@@ -3,7 +3,7 @@ import aguaJson from '../../dados/agua.json';
 import perigoJson from '../../dados/perigo.json';
 import { campoAguaDaJanela } from '../src/mundo_chunks';
 import { Cacadores, type Cacador, type ConsultasCacador, type DefsCacadores, type Especie, type JogadorCacador } from '../src/sim/cacadores';
-import { difAngulo, virarPara } from '../src/sim/imagem';
+import { difAngulo, virarPara } from '../src/sim/angulos';
 import { DEFS_MICRO } from '../src/sim/microfauna';
 import { Rng } from '../src/sim/rng';
 import { janelaDeTeste } from './apoio/cena_node';

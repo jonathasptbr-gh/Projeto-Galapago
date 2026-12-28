@@ -6,7 +6,7 @@ import {
   type GolpeDela, type Membro, type Motivo, type Oferta, type Zona,
 } from './sim/cacadores';
 import { comSombraDaNoite } from './luz_dos_elementos';
-import { virarPara } from './sim/imagem';
+import { virarPara } from './sim/angulos';
 import { AlturaDoCorpo, type Apoio } from './sim/altura_corpo';
 import type { Sobrevivencia } from './sobrevivencia';
 

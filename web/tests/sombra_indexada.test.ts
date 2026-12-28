@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { compactarVertices, gemeaDeSombra } from '../src/sombra_indexada';
+import { compactarVertices, gemeaDeSombra, soltarGemeas } from '../src/sombra_indexada';
 
 describe('geometria de sombra indexada (lote 6)', () => {
   it('compactarVertices: índice na ordem de entrada, iguais bit a bit viram um', () => {
@@ -88,6 +88,43 @@ describe('flora indexada na tela (lote 6)', () => {
     ligada = false;
     cena.onBeforeRender(renderer, cena, cam, null as never, null as never, null as never);
     expect(flora.geometry).toBe(geo);
+  });
+});
+
+describe('a gêmea na troca do MODO', () => {
+  const quad = new Float32Array([0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 0, 0, 1, 1, 0, 0, 1, 0]);
+  const comPosicao = (p = new THREE.BufferAttribute(quad.slice(), 3)) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', p); return g; };
+
+  it('soltar larga a gêmea de antes; as compactações, que outras geometrias dividem, só quando se pede', () => {
+    const geo = comPosicao(), irma = comPosicao(geo.getAttribute('position') as THREE.BufferAttribute), ativos = ['position'];
+    const a = gemeaDeSombra(geo, ativos)!, buffer = a.attributes.position;
+    let soltas = 0;
+    a.addEventListener('dispose', () => soltas++);
+    soltarGemeas(irma);
+    expect(gemeaDeSombra(geo, ativos)).toBe(a);
+    soltarGemeas(geo);
+    expect([soltas, Object.keys(a.attributes)]).toEqual([1, []]);
+    const b = gemeaDeSombra(geo, ativos)!;
+    expect(b).not.toBe(a);
+    expect(b.attributes.position).toBe(buffer);
+    soltarGemeas(geo, true);
+    expect(gemeaDeSombra(geo, ativos)!.attributes.position).not.toBe(buffer);
+  });
+
+  it('material que mudou e ainda não compilou desenha a original, que tem o atributo novo', async () => {
+    const { ligarIndexadaNaTela } = await import('../src/sombra_indexada');
+    const mat = new THREE.MeshLambertMaterial(), props = { programs: new Map([[1, { getAttributes: () => ({ position: 0 }) }]]), __version: mat.version };
+    const renderer = { properties: { get: () => props } } as unknown as THREE.WebGLRenderer;
+    const cena = new THREE.Scene(), geo = comPosicao(), flora = new THREE.Mesh(geo, mat), cam = new THREE.OrthographicCamera();
+    flora.name = 'flora:Teste_1';
+    cena.add(flora);
+    ligarIndexadaNaTela(renderer, cena, () => cam, () => true);
+    const desenhada = () => { cena.onBeforeRender(renderer, cena, cam, null as never, null as never, null as never); const g = flora.geometry; cena.onAfterRender(renderer, cena, cam, null as never, null as never, null as never); return g; };
+    expect(desenhada()).not.toBe(geo);
+    mat.needsUpdate = true;
+    expect(desenhada()).toBe(geo);
+    props.__version = mat.version;
+    expect(desenhada()).not.toBe(geo);
   });
 });
 

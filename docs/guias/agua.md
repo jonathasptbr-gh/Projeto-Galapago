@@ -188,9 +188,9 @@ A lâmina fixa tem uma malha por chunk (`laminaDoCampo`, no Worker); a da grade,
 
 ### Em menos pixels
 
-Na ALTA do MODO NATURAL, a cor da água sai num alvo menor que a tela: ⚙ › IMAGEM E DESEMPENHO › **ÁGUA**, com **1/3** do lado (o padrão) ou **1/4**, mais leve e com o miolo mais pixelado (escolhas do operador). O resto da cena segue em 720p.
+Na ALTA, nos dois MODOS, a cor da água sai num alvo menor que a tela: ⚙ › IMAGEM E DESEMPENHO › **ÁGUA**, com **1/3** do lado (o padrão) ou **1/4**, mais leve e com o miolo mais pixelado (escolhas do operador). O resto da cena segue em 720p.
 
-Vale para rio, lago, poça e cheia. Fica de fora a água das quedas, que tem outro material. No ARTÍSTICO, na MÉDIA e na BAIXA a água se desenha direto na cena, inteira.
+Vale para rio, lago, poça e cheia. Fica de fora a água das quedas, que tem outro material. Na MÉDIA e na BAIXA a água se desenha direto na cena, inteira.
 
 A cor da água é `A + K × fundo`, e só essa conta, no fim, precisa do fundo. Por isso são três passos ([`agua_menor.ts`](../../web/src/agua_menor.ts)), na primeira lâmina do quadro, depois da cópia da cena:
 
@@ -201,7 +201,7 @@ A cor da água é `A + K × fundo`, e só essa conta, no fim, precisa do fundo. 
 - **A borda fica no pixel cheio:** pedra, planta, animal e queda cortam a água pela profundidade da cena. A linha da margem sai da distância filtrada e pode andar menos de um pixel.
 - **Junto da linha** mudam de cor uns poucos pontos (até ~60 na tela em 1/3 e ~200 em 1/4), a até 3 pixels dela em 1/3 e 4 em 1/4: é o alcance do filtro, um pixel do alvo menor.
 - **Um material, uma gêmea:** `materialAguaRasa` cria as duas, e todos os chunks dividem o material. A malha que chega andando já vem certa, e o botão ÁGUA não percorre malha nenhuma.
-- **Trocar 1/3 por 1/4 não compila nada:** só muda o tamanho do alvo. Os programas saem no boot (`aquecerAguaMenor`). Trocar o MODO compila os do outro no toque, com o menu aberto, também os da poça que ainda não há (`trocarAguaDoModo`).
+- **Trocar 1/3 por 1/4 não compila nada:** só muda o tamanho do alvo. Os programas saem no boot (`aquecerAguaMenor`). Trocar o MODO não mexe na água.
 - O alvo se refaz com o tamanho da cena a cada giro, e o velho se solta no começo do quadro (`prepararAguaMenor`).
 
 **Conferir:** `node bench/agua_menor.mjs`, em `web/`: pixels pintados, o que muda na imagem e fora da água (tem de ser 0), com fotos; teste `agua_menor.spec.mjs`.

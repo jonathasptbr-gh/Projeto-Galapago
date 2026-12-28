@@ -152,6 +152,7 @@ function corMedia(g: THREE.BufferGeometry): number[] {
 function materialNoEspelho(m: THREE.Material, grupo: GrupoDoEspelho): THREE.Material {
   const e = m.clone(), beira = grupo === 'beira';
   e.name = `${m.name}-espelho`;
+  // O `clone` do three não leva os `defines`: a copa refletida é a mesma nos dois MODOS, e o programa dela não troca.
   e.depthFunc = THREE.LessEqualDepth;
   e.depthWrite = e.depthTest = true;
   e.transparent = false;

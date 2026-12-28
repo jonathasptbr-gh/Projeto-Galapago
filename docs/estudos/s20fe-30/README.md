@@ -110,7 +110,7 @@ Nada daqui se faz sem foto e sem o sim do operador. Ganho em rajada.
 
 ### E o Artístico, a 60?
 
-- **Os cortes:** 1, 2, 4 e 5 servem, mas rendem perto de 1/9, porque ali a cena tem 1/9 dos pixels. O 3 e o 6 não: os [cortes do Artístico](../../conceito/estilo.md#cortes-do-modo-artístico) tiram os pré-passes.
+- **Os cortes:** ele desenha em 720p, como o Natural: servem todos, e por cima vêm os [do Artístico](../../conceito/estilo.md#cortes-do-modo-artístico). O 3 e o 6 só se os pré-passes ficarem.
 - **Falta processador:** ele gasta 12 a 17 ms por quadro no Natural (*aparelho*), e 60 quadros pedem 16,7. Sobram 5 no melhor lugar e falta ~0,5 no pior; no outono, com 21 a 30, faltam de 4 a 13. O Artístico não foi medido neste aparelho.
 
 ## 4. O que o aparelho respondeu
