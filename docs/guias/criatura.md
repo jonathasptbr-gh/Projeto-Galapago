@@ -168,7 +168,7 @@ Arquivos: `sim/marca.ts`, `sim/alvos.ts`
 | correr | nada | rastro de água no seco; sobre a água, corre na lâmina |
 
 - **Mira do tiro:** o inimigo marcado; sem ele, o destino que o traço do jogador tem na hora do toque (`Corpo.destinoDoTraco`); indo sozinha, nenhum. Mais longe que o alcance, o tiro cai no meio, na direção dele. Depois do disparo ela segue o caminho.
-- **Tiro:** força e carga fixas (`tiro_carga_s`); ela para enquanto carrega. Sem fome ou sem FOGO, o inimigo marcado leva o rosnado. A fome é gasta no **disparo**: carga desfeita ou toque repetido não custa.
+- **Tiro:** força e carga fixas (`tiro_carga_s`); ela para enquanto carrega, e no ar a carga espera o pouso. Sem fome ou sem FOGO, o inimigo marcado leva o rosnado. A fome é gasta no **disparo**: carga desfeita (também por traço novo) ou toque repetido não custa.
 - **Cratera recusada** (chão mexido demais, fora da janela) não gasta fome.
 - **Fogo** só pega em célula com combustível e seca.
 - **Bote:** para cima e para a frente, também parada; vai mais longe correndo e muda com a fase.
@@ -206,6 +206,7 @@ Números no bloco `contato` de [`acoes.json`](../../dados/acoes.json). A régua 
 
 - **Tronco caído:** ela só o pula se o traço o cruza (`_cruzaTronco`), no ponto baixo para o porte; senão, vai pela ponta ou pela frente das raízes, na volta mais curta (`_voltaDoTronco`). Ao longo dele, segue ao lado; no canto com as raízes, rodeia por elas.
 - **Pulo automático** (PULO AUTO, ligado; a escolha fica em `galapago-pulo-auto`): é um arco, não o bote, e gasta menos sede. Também sobe e desce degrau do relevo (`pulo_auto_sobe_m`, `pulo_auto_desce_m`) quando o caminho continua. Degrau maior pede o bote.
+  - O pouso se escolhe na decolagem (`_mirarPouso`), e ela voa reto até ele, na velocidade que tinha: ao lugar mais longe que alcança e em que cabe, virando para o traço (`PULO_VIRA`). Se só cabe perto, o arco encurta. Traço e tiro pedidos no ar esperam o chão.
 - **Pulo da encosta** (`_tentarPuloEncosta`, `pular.encosta`): correndo barranco acima, ela sobe em saltos curtos, só onde são mais rápidos que a corrida que a [encosta](mundo.md#andar-no-relevo) freia (~40°). Gasta a sede do pulo automático; vale no teclado. A quina ao lado de um traço livre se contorna (`aoLado`).
 - **Contorno:** barrada, ela escorrega pela tangente do colisor e mantém o sentido do giro até se afastar dele (`esquece_lado_m`). No canto entre dois obstáculos, vira. Andando, passa um pouco longe da árvore; em vão estreito, rente. Água, rocha e desnível usam o leque (`desvio_angulos`).
 - **Rodear** (`_rodear`): se contorna `rodeia_m` sem avançar no traço (tronco com pedra na ponta, duas pedras juntas), segue a parede sempre do mesmo lado, passando ao vizinho no canto, até ver o traço depois do obstáculo. Numa cunha onde nenhum passo cabe, começa na hora.
@@ -220,13 +221,14 @@ Números no bloco `contato` de [`acoes.json`](../../dados/acoes.json). A régua 
 - **Troca de janela:** os colisores são refeitos, e o corpo acha na lista nova, pelo lugar, o tronco em que anda, a pedra que contorna e a árvore já batida (`_religarColisores`).
 
 **Conferir:** ⚙ › TELEPORTE › LUGARES › **MATA**, correndo contra uma árvore; a travessia de pedras, no e2e `montanha.spec.mjs`.
-Testes `r7_contato.test.ts`, `b44b_ponte.test.ts`, `b48_esbarrao.test.ts`, `b70_esbarrao_certo.test.ts`, `b75_b76_contato.test.ts`, `cb6_rota.test.ts`, `saida_rota.test.ts`, `cb7_raizes.test.ts`, `pt1_travessia.test.ts` e `bg2_subida.test.ts`.
+Testes `r7_contato.test.ts`, `b44b_ponte.test.ts`, `b48_esbarrao.test.ts`, `b70_esbarrao_certo.test.ts`, `b75_b76_contato.test.ts`, `cb6_rota.test.ts`, `saida_rota.test.ts`, `cb7_raizes.test.ts`, `pt1_travessia.test.ts`, `bg2_subida.test.ts` e `b119_pulo.test.ts`.
 
 **Armadilhas:**
 
 - A célula inteira da árvore como parede foi trocada pelo círculo: ela travava rotas que hoje chegam.
 - O leque de desvios sozinho seguia em paralelo ao caminho, sem sair do contorno: por isso o colisor usa a tangente. E um passo reto livre não encerra o contorno: esquecer o lado nele a prendia num vaivém diante da pedra.
 - No canto, seguir pelo vizinho sem largar o passo reto a deixa tremendo, e só virar de lado a faz ir e voltar. Por isso `_rodear` ignora o passo reto e mira o traço depois do obstáculo: o alvo comum, logo à frente, a puxa de volta ao canto.
+- Virar com o traço no ar fazia a criatura passar do pouso conferido e ser puxada de volta.
 - O esbarrão já soltou vento e balançou a mata em volta: recusado. A batida só chega à copa, ao tronco e aos frutos daquela árvore.
 
 ## Sobrevivência (E1)
