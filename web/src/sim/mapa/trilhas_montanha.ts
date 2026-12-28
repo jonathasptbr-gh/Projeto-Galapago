@@ -1,6 +1,6 @@
 /**
  * R49: a trama de trilhas da montanha. As paradas (o cume, os cumes menores,
- * os lagos do alto, os platôs e as saídas do pé) ligam-se às vizinhas pelo
+ * a vista das maiores quedas, os lagos do alto, os platôs e as saídas do pé) ligam-se às vizinhas pelo
  * caminho mais fácil da encosta: ele sobe aos poucos, cruza o rio só a vau e
  * aproveita a trilha que já passa ali, e por isso as trilhas se bifurcam, se
  * cruzam e se reencontram. Quem assenta a pedra em volta é `montanha_pedra`.
@@ -8,6 +8,7 @@
  */
 import { sal } from './campo';
 import { primeiraMontanha, somaDaMontanha } from './montanha';
+import type { Queda } from './blocos_queda';
 import type { LongeDaAgua } from './paredoes';
 import { hash2, ruidoValor } from './ruido';
 import { hipot } from '../vec';
@@ -33,6 +34,13 @@ const CUME_LARGO = 5.5;
 const ENTRE_PARADAS = 62;
 const PARADAS_ATE = 250;
 const PLATO_SOMA = 14;
+/** A parada de onde se vê uma cachoeira: quantas há, a menor queda (u) que a pede, a que distâncias (u) dela e a quantos u da água. */
+const VISTAS = 4;
+const VISTA_ALTO = 2.4;
+const VISTA_LONGE = [11, 13, 15, 17, 19] as const;
+const VISTA_SECA = 4;
+/** A encosta (u/u) em que o terreiro dela ainda se corta. */
+const VISTA_INGREME = 1.25;
 /** Até quantos nós da malha ela sai do lugar, se a ele não se chega. */
 const PARADA_ANDA = 4;
 /** Por quantas trilhas se chega ao cume: por uma sempre, por duas quase sempre e por três de vez em quando (o sorteio a partir do qual há a segunda e a terceira); e a até quantos u dele nenhuma outra passa. */
@@ -81,16 +89,42 @@ const VAU_ALTO = 2;
 
 const S = 91127;
 
-interface Parada { x: number; z: number; tipo: 'cume' | 'menor' | 'lago' | 'plato' | 'pe' }
+interface Parada { x: number; z: number; tipo: 'cume' | 'menor' | 'queda' | 'lago' | 'plato' | 'pe' }
 
 /** A malha da busca: o chão, a distância à água e a trilha mais perto de cada nó. */
 interface Malha { n: number; x0: number; z0: number; chao: Float32Array; agua: Float32Array; trilha: Float32Array; nivel: Float32Array; ponto: Int32Array }
 
-/** As paradas da montanha, da mais importante à mais comum; nenhuma a menos de `ENTRE_PARADAS` de outra que veio antes, fora a folga das primeiras. */
-function paradas(semente: number, longe: LongeDaAgua, lagos: AguasDaTrama['lagos']): Parada[] {
+/** O chão seco e mais plano rio abaixo da queda `q`, de onde ela se vê inteira; `null` sem nenhum. */
+function vistaDaQueda({ linha, topo, alto }: Queda, semente: number, longe: LongeDaAgua, chega: (x: number, z: number) => boolean): { x: number; z: number } | null {
+  const [x, z] = linha[0], [fx, fz] = linha[linha.length - 1], rumo = Math.atan2(fz - z, fx - x), chao = (a: number, b: number): number => longe.chao(a, b, semente);
+  let melhor: { x: number; z: number } | null = null, nota = VISTA_INGREME;
+  for (const d of VISTA_LONGE) for (let k = -5; k <= 5; k++) {
+    const c = Math.cos(rumo + k * 0.3), s = Math.sin(rumo + k * 0.3), px = x + d * c, pz = z + d * s, y = chao(px, pz);
+    // Do alto da borda para cima, a beira do andar taparia a água.
+    if (y > topo || somaDaMontanha(px, pz, semente) < NO_PE || longe(px, pz, VISTA_SECA, semente) < VISTA_SECA) continue;
+    // Dali ao meio da queda, sem morro na frente.
+    const meio = topo - alto / 2;
+    let livre = true;
+    for (let t = 0.2; livre && t < 0.95; t += 0.15) livre = chao(px - d * c * t, pz - d * s * t) < y + 1 + (meio - y - 1) * t;
+    const g = hipot(chao(px + 3, pz) - chao(px - 3, pz), chao(px, pz + 3) - chao(px, pz - 3)) / 6;
+    if (livre && g < nota && chega(px, pz)) { nota = g; melhor = { x: px, z: pz }; }
+  }
+  return melhor;
+}
+
+/** As paradas da montanha, da mais importante à mais comum; nenhuma a menos de `ENTRE_PARADAS` de outra que veio antes, fora a folga das primeiras. `chega`: a trilha alcança o ponto? */
+function paradas(semente: number, longe: LongeDaAgua, lagos: AguasDaTrama['lagos'], chega: (x: number, z: number) => boolean): Parada[] {
   const m = primeiraMontanha(semente), s0 = sal(S, semente), out: Parada[] = [{ x: m.x, z: m.z, tipo: 'cume' }];
   const cabe = (x: number, z: number, folga: number): boolean => out.every((p) => hipot(p.x - x, p.z - z) >= folga);
   for (const c of m.cumes.slice(1)) if (cabe(c.x, c.z, 0.7 * ENTRE_PARADAS)) out.push({ x: c.x, z: c.z, tipo: 'menor' });
+  let vistas = 0;
+  for (const q of [...longe.quedas(m.x - PARADAS_ATE, m.z - PARADAS_ATE, m.x + PARADAS_ATE, m.z + PARADAS_ATE, semente)].sort((a, b) => b.alto - a.alto)) {
+    if (vistas === VISTAS || q.alto < VISTA_ALTO) break;
+    const v = vistaDaQueda(q, semente, longe, chega);
+    if (!v || hipot(v.x - m.x, v.z - m.z) > PARADAS_ATE || out.some((p) => hipot(p.x - v.x, p.z - v.z) < ENTRE_PARADAS * (p.tipo === 'queda' ? 1 : 0.35))) continue;
+    out.push({ ...v, tipo: 'queda' });
+    vistas++;
+  }
   for (const [x, z] of lagos) if (hipot(x - m.x, z - m.z) < PARADAS_ATE && cabe(x, z, 0.6 * ENTRE_PARADAS)) out.push({ x, z, tipo: 'lago' });
   // Os platôs: em cada casa, o lugar mais plano; dos planos, os que cabem.
   const casa = ENTRE_PARADAS / 2, k = Math.ceil(PARADAS_ATE / casa), planos: Array<[number, number, number]> = [];
@@ -426,7 +460,7 @@ export function tracarTrilhas(semente: number, longe: LongeDaAgua, { vaus, lagos
   const busca = new Busca(g, vaus);
   let caminhos: Caminho[] = [];
   // A parada a que não se chega (a beira de um lago cercado) vai para o lugar mais perto a que se chega; se não há, sai.
-  const lista = paradas(semente, longe, lagos).flatMap((p) => {
+  const lista = paradas(semente, longe, lagos, (x, z) => busca.perto(Math.round((x - x0) / MALHA), Math.round((z - z0) / MALHA), 0) >= 0).flatMap((p) => {
     const i = (p.x - x0) / MALHA, j = (p.z - z0) / MALHA, q = busca.perto(i, j, PARADA_ANDA);
     if (q < 0) return [];
     return q === Math.round(j) * n + Math.round(i) ? [p] : [{ ...p, x: x0 + (q % n) * MALHA, z: z0 + Math.floor(q / n) * MALHA }];
