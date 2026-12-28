@@ -12,7 +12,7 @@ import { naFaixa } from '../rng';
 import { TAU, hipot } from '../vec';
 
 import type { Queda } from './blocos_queda';
-import { caminhoEm, caminhosDaMontanha, pedraEm, receberCaminhos } from './montanha_pedra';
+import { caminhoEm, caminhosDaMontanha, chaoDoMiolo, pedraEm, receberCaminhos } from './montanha_pedra';
 import type { DivisaDasRochas } from './rochas_montanha';
 import { hash2, smoothstep } from './ruido';
 import type { AguasDaTrama, Caminho } from './trilhas_montanha';
@@ -29,6 +29,8 @@ const OUTRO_LARGO: readonly [number, number] = [0.6, 0.95];
 const OUTRO_LIVRE = 0.75;
 const OUTRO_QUEDA = 0.5;
 const COS_ENTRE_GIGANTES = 0.35;
+/** Em quantos lugares se mede a parede de verdade, para ficar com a mais alta. */
+const FINALISTAS = 24;
 
 /** A até quantos u de uma trilha a parede do gigante já não é inteira, e a quantos é: a trilha a corta. */
 const TRILHA_LARGA: readonly [number, number] = [2, 10];
@@ -142,7 +144,9 @@ function lugaresDoGigante(semente: number, longe: LongeDaAgua, caminhos: readonl
     if (outros.length && (livre < OUTRO_LIVRE || queda < OUTRO_QUEDA * 16)) continue;
     achados.push({ nota: v, g: { x, z, c, s, ...f } });
   }
-  return achados.sort((a, b) => b.nota - a.nota).map((a) => a.g);
+  // No plano liso não se vê o que os degraus e as trilhas comem da parede: conta o que ela de fato sobe em 24 u.
+  const sobe = ({ x, z, c, s }: Gigante): number => Math.max(...[0, 8, 16].map((u) => chaoDoMiolo(x + (u - 24) * c, z + (u - 24) * s, semente, longe) - chaoDoMiolo(x + u * c, z + u * s, semente, longe)));
+  return achados.sort((a, b) => b.nota - a.nota).slice(0, FINALISTAS).map(({ g, nota }) => ({ g, nota: nota + sobe(g) / 8 })).sort((a, b) => b.nota - a.nota).map((a) => a.g);
 }
 
 /** Os paredões gigantes da montanha da semente; o primeiro é o mais alto. */
