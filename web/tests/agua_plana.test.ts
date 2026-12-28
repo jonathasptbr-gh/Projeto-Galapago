@@ -189,6 +189,20 @@ float pinta(vec2 vAguaXZ, vec3 vFluxoAgua, float uAguaTempo, float ponto) {
     expect(pinta([-987, 605], [...d, 0], 3.1, 0.03)).toBe(0);
   });
 
+  it('na água parada há poucos riscos, que somem no raso e onde ela começa a andar', () => {
+    const campo = new Glsl(`${BEIRA_VIVA_GLSL}\nfloat aguaHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }\n${DECLARA_AGUA_PLANA}
+float campo(vec2 vAguaXZ, float vProfAgua, vec3 vFluxoAgua, float uAguaTempo) {
+  float ponto = 0.03;
+  ${trecho(COR_DA_AGUA_PLANA, 'float prof =', 'planaMargem +=')}
+  return planaCampos.z;
+}`, ['AGUA_PLANA']).funcao('campo') as unknown as (p: number[], prof: number, fluxo: number[], t: number) => number;
+    const riscados = (prof: number, corrente: number): number => { let n = 0; for (let i = 0; i < 1600; i++) if (campo([600 + (i % 40) * 0.23, 360 + Math.floor(i / 40) * 0.11], prof, [0, 0, corrente], 3.1) > 0) n++; return n / 1600; };
+    expect(riscados(0.6, 0)).toBeGreaterThan(0.003);
+    expect(riscados(0.6, 0)).toBeLessThan(0.1);
+    expect(riscados(0.09, 0)).toBe(0);
+    expect(riscados(0.6, 0.12)).toBe(0);
+  });
+
   it('onde o ângulo da corrente dá a volta (±180°) o desenho não se corta', () => {
     for (const p of PONTOS) expect(risco(p, [-1, 1e-6], VEL, 3.1, 0.03)).toBeCloseTo(risco(p, [-1, -1e-6], VEL, 3.1, 0.03), 2);
   });
@@ -216,7 +230,7 @@ vec4 compoe(vec4 vColor, vec2 uv, float opacity) {
 
   it.each([
     ['rasa', [-0.05, -0.2, -0.1], 0.5, 0, 0], ['média', [0.1, -0.1, -0.1], 0.5, 0, 0], ['funda', [0.3, 0.15, -0.1], 0.5, 0, 0], ['risco', [0.2, -0.05, 0.05], 0.5, 0, 0],
-    ['barrenta', [0.1, 0.1, -0.1], 0.5, 0, 1], ['linha da margem', [-0.05, -0.2, -1], 0.07, 0, 0], ['espuma da pedra', [0.1, -0.1, -0.1], 0.5, 0.6, 0],
+    ['rente às bordas, por dentro', [0.015, 0.015, 0.01], 0.5, 0, 0], ['rente às bordas, por fora', [-0.015, -0.015, -0.01], 0.5, 0, 0], ['barrenta', [0.1, 0.1, -0.1], 0.5, 0, 1], ['linha da margem', [-0.05, -0.2, -1], 0.07, 0, 0], ['espuma da pedra', [0.1, -0.1, -0.1], 0.5, 0.6, 0],
   ] as [string, number[], number, number, number][])('%s: a cor que compõe é a que a água cheia pinta, também no pixel meio coberto', (_, campos, margem, linha, turvo) => {
     for (const irr of [[1, 0.8, 0.5], [0.06, 0.08, 0.14]]) for (const alfa of [1, 0.4]) {
       const certo = direto(campos, margem, linha, turvo, irr), veio = compoe(campos, margem, linha, turvo, irr, alfa);
