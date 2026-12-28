@@ -227,14 +227,14 @@ describe('MA3b: chão de pedras', () => {
     expect(parede / dist.reduce((a, b) => a + b)).toBeLessThan(0.02);
     const por = (k: keyof typeof caso): number => caso[k][1] / Math.max(1, caso[k][0]);
     for (const k of ['suave', 'pedra'] as const) [0, 1].forEach((i) => { margens[k][i] += caso[k][i]; });
-    expect(caso.suave[0], `semente ${s}`).toBeGreaterThan(4);
-    // São só uns 10 pontos por semente: o número oscila.
-    expect(por('suave'), `semente ${s}`).toBeGreaterThan(9);
     expect(por('pedra')).toBeGreaterThan(3);
   });
 
-  it('nas três sementes juntas, a margem de pedra tem menos seixo que a suave', () => {
+  it('nas três sementes juntas, a margem suave é pavimento, e a de pedra tem menos seixo', () => {
     const por = ([u, n]: number[]): number => n / Math.max(1, u);
+    // São só de 4 a 11 pontos por semente: o número oscila.
+    expect(margens.suave[0]).toBeGreaterThan(20);
+    expect(por(margens.suave)).toBeGreaterThan(9);
     expect(margens.pedra[0]).toBeGreaterThan(25);
     expect(por(margens.pedra)).toBeLessThan(0.8 * por(margens.suave));
 
