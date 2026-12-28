@@ -63,7 +63,9 @@ vec3 planaLuz(vec3 cor, vec3 irr, float branco) {
 
 /** Onde acabam as faixas rasa e média (u de profundidade). */
 const FAIXA_RASA = 0.13;
-const FAIXA_MEIA = 0.24;
+const FAIXA_MEIA = 0.3;
+/** Quanto a faixa rasa cobre o fundo: a terra por baixo a afastava da cor das outras. */
+const ALFA_RASA = 0.94;
 /** O ciclo (s) em que as duas fases do risco se revezam. */
 const CICLO_RISCO = 2.2;
 /** A textura do risco: o lado, em texels e em células de ruído (múltiplo de 5, ver `pixelsDoRisco`), e as células por unidade. */
@@ -147,7 +149,9 @@ export const COR_DA_AGUA_PLANA = `{
     float ponto = max(max(px.x, px.y), 1e-4);
     float prof = max(vProfAgua, 0.0) + 0.05 * sin(vAguaXZ.x * 1.9 + 0.7 * sin(vAguaXZ.y * 1.3)) * smoothstep(0.02, 0.12, vProfAgua);
     float suave = max(fwidth(prof), 1e-4), raso = smoothstep(-suave, suave, prof - ${FAIXA_RASA});
-    vec3 cor = mix(mix(uPlanaRasa, uPlanaMeio, raso), uPlanaFunda, smoothstep(${FAIXA_MEIA}, ${FAIXA_MEIA} + 0.22, prof));
+    // A fundura muda em linha reta dentro de cada triângulo: o ruído largo arredonda os cantos da faixa funda.
+    float funda = prof + 0.16 * (aguaRuido(vAguaXZ * 1.1) - 0.5) - ${FAIXA_MEIA}, suaveFunda = max(fwidth(funda), 1e-4);
+    vec3 cor = mix(mix(uPlanaRasa, uPlanaMeio, raso), uPlanaFunda, smoothstep(-suaveFunda, suaveFunda, funda));
     cor = mix(cor, uPlanaTurva, clamp(vTurvoAgua, 0.0, 1.0));
     // Água parada: uns poucos riscos em meia-lua, que nascem e somem no lugar.
     float corrente = vFluxoAgua.z, rumo = length(vFluxoAgua.xy), risco = 0.0;
@@ -170,7 +174,7 @@ export const COR_DA_AGUA_PLANA = `{
     float espuma = max(beira, smoothstep(0.20, 0.26, aguaEspumaLinha - 0.25 * beira));
     cor = mix(cor, uPlanaEspuma, espuma);
     outgoingLight = planaLuz(cor, irr, espuma);
-    diffuseColor.a = aguaCobertura * mix(0.82, 1.0, max(espuma, raso));
+    diffuseColor.a = aguaCobertura * mix(${ALFA_RASA}, 1.0, max(espuma, raso));
   }
 `;
 

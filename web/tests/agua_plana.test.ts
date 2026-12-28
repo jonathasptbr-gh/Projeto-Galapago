@@ -1,6 +1,8 @@
 /** AE2 — a água plana do ARTÍSTICO: a chave nos materiais, o risco no rumo da corrente e o NATURAL intocado. */
 import { afterEach, describe, expect, it } from 'vitest';
 import * as THREE from 'three';
+import estiloJson from '../../dados/estilo.json';
+import { criarMicrofaunaView, geometriaDaAgua } from '../src/microfauna_view';
 import { configurarAguaPlana, COR_DA_AGUA_PLANA, DECLARA_AGUA_PLANA, definirAguaPlana, pixelsDoRisco, RISCO_LADO, uniformsAguaPlana } from '../src/agua_plana';
 import { aguaMenor, prepararAguaMenor } from '../src/agua_menor';
 import { materialAguaRasa } from '../src/agua_relevo_view';
@@ -34,9 +36,14 @@ function ramo(fonte: string, plana: boolean, outras: Record<string, boolean> = {
   }).join('\n');
 }
 const quedas = (): THREE.Material => new QuedasView(new THREE.Scene()).agua.material;
+const peixes = (): THREE.ShaderMaterial => {
+  const cena = new THREE.Scene();
+  criarMicrofaunaView(cena, 1);
+  return (cena.getObjectByName('microfauna-agua') as THREE.InstancedMesh).material as THREE.ShaderMaterial;
+};
 
 describe('a chave', () => {
-  it.each([['lâmina', () => materialAguaRasa()], ['queda', quedas]])('%s: troca com o modo, pede programa só quando muda, e quem nasce depois já vem certo', (_, criar) => {
+  it.each([['lâmina', () => materialAguaRasa()], ['queda', quedas], ['peixe', peixes]])('%s: troca com o modo, pede programa só quando muda, e quem nasce depois já vem certo', (_, criar) => {
     const m = criar(), v = m.version;
     definirAguaPlana(false);
     expect(['AGUA_PLANA' in (m.defines ?? {}), m.version]).toEqual([false, v]);
@@ -181,6 +188,46 @@ float pinta(vec2 vAguaXZ, vec3 vFluxoAgua, float uAguaTempo, float ponto) {
   it('onde o ângulo da corrente dá a volta (±180°) o desenho não se corta', () => {
     for (const p of PONTOS) expect(risco(p, [-1, 1e-6], VEL, 3.1, 0.03)).toBeCloseTo(risco(p, [-1, -1e-6], VEL, 3.1, 0.03), 2);
   });
+});
+
+describe('o peixe', () => {
+  it('não tem sombra, dorsal nem peitorais, e a cauda se deita', () => {
+    const g = geometriaDaAgua(), v = ramo(peixes().vertexShader, true), forma = (sombra: boolean): number[][] => {
+      const roda = new Glsl(`vec3 forma(vec3 position, float aParte, float aTom, vec4 aDado) {
+  ${trecho(v, 'vec3 p = position;', 'if (peixe) {').replace('vec3 n = normal;', '')}
+  return p;
+}`);
+      return Array.from({ length: g.attributes.position.count }, (_, i) => roda.funcao('forma')([0, 1, 2].map((c) => g.attributes.position.getComponent(i, c)), g.attributes.aParte.getX(i), g.attributes.aTom.getX(i), [sombra ? 1 : 0, 1, 0, 0]) as unknown as number[]);
+    };
+    expect(forma(true).flat().every((x) => x === 0)).toBe(true);
+    const p = forma(false), nadadeira = p.filter((_, i) => g.attributes.aTom.getX(i) > 2.5 && Math.hypot(...p[i]) > 0);
+    expect(p.filter((q) => q[0] > 0.4).length).toBeGreaterThan(0);
+    expect(nadadeira.length).toBeGreaterThan(0);
+    expect(nadadeira.every((q) => q[0] < -0.2 && q[1] === 0)).toBe(true);
+    expect(Math.max(...nadadeira.map((q) => q[2]))).toBeGreaterThan(0.1);
+  });
+
+  it('tem uma cor só, que deixa ver a água por baixo; no NATURAL nada muda', () => {
+    const plano = ramo(peixes().fragmentShader, true), natural = ramo(peixes().fragmentShader, false);
+    expect(plano).not.toMatch(/if \(vTom|vLuzFace\)/);
+    expect(Number(/alfa = vDado\.y \* ([\d.]+);/.exec(plano)![1])).toBeLessThan(0.75);
+    expect(natural).toContain('if (vTom < 0.5)');
+    expect(natural).not.toContain('Uma cor só');
+  });
+});
+
+it('as três faixas são quase a mesma cor (operador): distância de 3 a 8 no Lab', () => {
+  const lab = (hex: string): number[] => {
+    const { r, g, b } = new THREE.Color(hex), f = (t: number): number => (t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116);
+    const x = f((0.4124 * r + 0.3576 * g + 0.1805 * b) / 0.95047), y = f(0.2126 * r + 0.7152 * g + 0.0722 * b), z = f((0.0193 * r + 0.1192 * g + 0.9505 * b) / 1.08883);
+    return [116 * y - 16, 500 * (x - y), 200 * (y - z)];
+  };
+  const { aguaRasa, aguaMeio, aguaFunda } = lerEstilo(estiloJson).artistico, [r, m, f] = [aguaRasa, aguaMeio, aguaFunda].map(lab);
+  for (const [a, b] of [[r, m], [m, f]]) {
+    const d = Math.hypot(...a.map((x, i) => x - b[i]));
+    expect(d).toBeGreaterThan(3);
+    expect(d).toBeLessThan(8);
+  }
 });
 
 it('as cores vêm do estilo, e a inválida cai no padrão', () => {
