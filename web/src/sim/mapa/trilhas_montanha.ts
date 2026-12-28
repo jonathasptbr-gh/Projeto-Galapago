@@ -67,7 +67,8 @@ const NELA = 2.9;
 const AO_LADO = 12;
 const PRECO_NELA = 0.42;
 const PRECO_AO_LADO: readonly [number, number] = [1.5, 5];
-const OUTRO_NIVEL = 1.2;
+/** O desnível (u) a partir do qual duas trilhas estão em níveis diferentes. */
+export const OUTRO_NIVEL = 1.2;
 /** O preço de a trilha do cume correr em outra ou ao lado dela: cada uma desce pela sua encosta. */
 const PRECO_SOZINHA = 6;
 /** Quanto a busca se apressa para o fim (o preço, por u, do que falta): mais, ela é rápida e aproveita menos o que já existe. */

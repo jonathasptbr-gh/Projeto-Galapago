@@ -14,7 +14,7 @@ import { chaveDoMundo, somaDaMontanha } from './montanha';
 import type { LongeDaAgua } from './paredoes';
 import { hipot } from '../vec';
 import { clamp01, hash2, ruidoValor, smoothstep } from './ruido';
-import { type Caminho, MESMA_PERNA, PASSO_DO_TRACO, tracarTrilhas } from './trilhas_montanha';
+import { type Caminho, MESMA_PERNA, OUTRO_NIVEL, PASSO_DO_TRACO, tracarTrilhas } from './trilhas_montanha';
 
 /** Até onde (u) se procura o caminho em volta de um ponto, no mínimo e além da beira dele, e a malha da busca. */
 const ALCANCE = 16;
@@ -163,11 +163,10 @@ const MISTURA = 3;
 /** A meia largura (u) de que uma perna não passa para baixo quando outra corre ao lado, noutro nível, e a rocha que fica entre as duas. */
 const APERTADO = 1.5;
 const MURO = 1.6;
-/** Duas pernas do caminho a mais que isto (u) de altura uma da outra pedem rocha entre elas, até esta distância (u) de onde se encontram. */
-const OUTRO_NIVEL = 1.2;
+/** Duas pernas do caminho em níveis diferentes pedem rocha entre elas, até esta distância (u) de onde se encontram. */
 const ENTRE_PERNAS = 2.6;
 /** Em quantos u, de altura e de distância, essa rocha começa aos poucos. */
-const AOS_POUCOS: readonly [number, number] = [0.4, 1.2];
+const AOS_POUCOS: readonly [number, number] = [0.6, 2.4];
 
 /** 0..1: quanto o ponto está onde duas pernas do caminho, em níveis diferentes, se encostam. */
 function entrePernas(w: Mundo, x: number, z: number, c: NoCaminho): number {
