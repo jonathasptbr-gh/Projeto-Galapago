@@ -23,6 +23,7 @@ import type { MapaGerado } from './sim/mapa/janela';
 import { RESOLUCAO_RELEVO, aguaComBordaEm, aguaFixaEm, turbidezDoRelevo, type AguaFixa } from './sim/mapa/relevo';
 import { pesoAguaEditavel, type CampoEditavel } from './sim/mapa/edicao_relevo';
 import { raioDoCanto } from './camera_vista';
+import { COR_DA_AGUA_PLANA, comAguaPlana, DECLARA_AGUA_PLANA, uniformsAguaPlana } from './agua_plana';
 import { ESTILO_PADRAO, type EstiloAgua } from './estilo';
 import type { FluidezAgua, ModoReflexo } from './qualidade';
 import { MARGEM_MAX } from './sim/agua_margem';
@@ -598,7 +599,7 @@ export function materialAguaRasa(
     // DS30: a lâmina não recebe a sombra do sol (`receiveShadow` falso): sem a conta, sai também o varying dela.
     shader.vertexShader = `#undef USE_SHADOWMAP\n${shader.vertexShader}`;
     shader.fragmentShader = `#undef USE_SHADOWMAP\n${shader.fragmentShader}`;
-    Object.assign(shader.uniforms, luzAgua, uniformsBeira, uniformsAguaMenor, {
+    Object.assign(shader.uniforms, luzAgua, uniformsBeira, uniformsAguaMenor, uniformsAguaPlana, {
       uAguaRasaAntiga: { value: paletaAntiga[0] },
       uAguaFundaAntiga: { value: paletaAntiga[1] },
     });
@@ -795,7 +796,7 @@ float aguaAneisContato(float d, float t, float ritmo, float alcance) {
   c *= c; c *= c; c *= c; c *= c;
   return c * (1.0 - d / alcance) * (1.0 - d / alcance);
 }
-${GLSL_CORRENTEZA}uniform vec3 uAguaBracosCaixa;
+${GLSL_CORRENTEZA}${DECLARA_AGUA_PLANA}uniform vec3 uAguaBracosCaixa;
 // B2 (revisão da A4): reflexo FÍSICO do disco do sol/lua. As ondulações
 // capilares moram em coordenadas de mundo e só servem ao brilho: refração,
 // cáusticas e o reflexo continuam na normalAgua. Devolve ∇h (inclinação).
@@ -964,11 +965,17 @@ ${GLSL_ESPELHO}
       if (rio > 0.001 && brava < 0.999) {
         // Correnteza: linhas finas de espuma (as cristas do ruído) correndo
         // com a água, mais vivas quanto mais rápida.
+        float corr = vFluxoAgua.w;
+#ifdef AGUA_PLANA
+        // Os riscos dela são outros (COR_DA_AGUA_PLANA); daqui, só a água branca.
+        float r1 = corr > 0.01 ? aguaRiscos(vAguaXZ, dirF, vel, uAguaTempo, 1.3, 0.0) : 0.5;
+        const float riscos = 0.0;
+#else
         float r1 = aguaRiscos(vAguaXZ, dirF, vel, uAguaTempo, 1.3, 0.0);
         float riscos = smoothstep(0.93, 0.99, 1.0 - abs(2.0 * r1 - 1.0)) *
                        (0.22 + 0.3 * clamp((vel - 0.3) / 1.3, 0.0, 1.0));
+#endif
         // Corredeira: água branca onde o nível cai rápido (declive na malha).
-        float corr = vFluxoAgua.w;
         float branca = 0.0;
         if (corr > 0.01) {
           float r2 = aguaRiscos(vAguaXZ, dirF, vel * 1.15, uAguaTempo, 3.7, 11.0);
@@ -1015,6 +1022,8 @@ ${ESPUMA_DA_CORREDEIRA}#endif
       .replace(
         'vec3 outgoingLight = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse + totalEmissiveRadiance;',
         `vec3 outgoingLight = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse + totalEmissiveRadiance;
+#ifdef AGUA_PLANA
+  ${COR_DA_AGUA_PLANA}#else
   // Vista: na ortográfica a direção de visão é uma só (a do quadro).
   vec3 vistaAgua = uAguaOlho > 0.0 ? normalize(uAguaCamPos - vAguaMundo) : -uAguaCamDir;
   vec3 normalAgua = vec3(
@@ -1155,12 +1164,15 @@ ${LUZ_DA_CORREDEIRA}#endif
     if (dot(uAguaBrilhoLua, vec3(1.0)) > 0.0)
       brilho += uAguaBrilhoLua * min(60.0 * aguaReflexoAstro(uAguaAstroLua, uAguaRaioLua, gAgua, vistaAgua), 2.0);
   }
-  outgoingLight += brilho * uAguaBrilho * semEspuma * aguaCobertura / max(diffuseColor.a, 0.2);`,
+  outgoingLight += brilho * uAguaBrilho * semEspuma * aguaCobertura / max(diffuseColor.a, 0.2);
+#endif`,
       )
       .replace('#include <dithering_fragment>', `#include <dithering_fragment>\n${GRAVA_AGUA_MENOR}`);
     luzAgua.tAguaCaustica.value ??= texturaDaCaustica();
   };
   comAguaMenor(material);
+  // Depois da gêmea, que copia as chaves: ela é só do Natural.
+  comAguaPlana(material);
   return material;
 }
 

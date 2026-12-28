@@ -3,7 +3,7 @@
  *
  * Cada chave escolhe entre dois caminhos do desenho e é lida no ponto de uso;
  * o valor daqui é o padrão do jogo. Podem escrevê-las as etapas do TESTE DE
- * GPU (`teste_gpu_jogo`), o censo de visibilidade (`visibilidade.ts`) e a captura
+ * GPU (`teste_gpu_jogo`), o MODO (`aplicarAgua`, só `sombraJunco`), o censo de visibilidade (`visibilidade.ts`) e a captura
  * (`__GALAPAGO__.otim`). Marcas: [reserva] caminho alternativo pronto que
  * nasce desligado; [escolha] opção visual que um botão liga; [medição] só
  * uma etapa da GPU a desliga, para medir o custo; [decisão: …] espera
@@ -227,8 +227,8 @@ export const OTIM = {
   /**
    * B40 [medição]: a faixa escura da água ao longo da touceira de junco
    * (`grama_view`, malha `sombra-junco`, uma chamada por chunk com junco na
-   * água). Só a etapa `grama-sem-sombra-junco` da GPU a desliga,
-   * para medir o custo dela.
+   * água). Desligada com a água plana do ARTÍSTICO e na
+   * etapa `grama-sem-sombra-junco` da GPU, que mede o custo dela.
    */
   sombraJunco: true,
 };

@@ -134,6 +134,11 @@
     "copa_lisa": 0.88,
     "sombra_mapa": 2048,
     "sombra_raio": 3,
-    "sombra_intensidade": 0.72
+    "sombra_intensidade": 0.72,
+    "agua_rasa": "#7fd0d2",
+    "agua_meio": "#4ea9c6",
+    "agua_funda": "#3585b0",
+    "agua_espuma": "#f4fbf2",
+    "agua_turva": "#6f7a4e"
   }
 }

@@ -4,7 +4,7 @@
  * O menu só tem o MODO (operador, 2026-12-16): `MODO: NATURAL` ↔
  * `MODO: ARTÍSTICO (EM CONSTRUÇÃO)`, salvo em `galapago-modo` (`?modo=` vence).
  * NATURAL é o perfil ALTA (padrão). ARTÍSTICO é o mesmo perfil com a copa em
- * massa e a sombra simples (`estilo.json` › `artistico`); faltam os cortes (AC11b).
+ * massa, a sombra simples e a água plana (`estilo.json` › `artistico`); faltam os cortes (AC11b).
  *
  * Os perfis ALTA, MÉDIA e BAIXA continuam no código para os testes e o TESTE
  * DE GPU, fora do menu: `?qualidade=alta|media|baixa` na URL. MÉDIA e BAIXA
@@ -74,6 +74,11 @@ export function ladoDoMapaDeSombra(p: Pick<PerfilQualidade, 'sombraMapa'>, modo:
   return modo === 'artistico' ? Math.min(p.sombraMapa, artistico.sombraMapa) : p.sombraMapa;
 }
 
+/** O perfil no modo: a água plana do ARTÍSTICO não lê o fundo, não tem cáustica nem reflete nada. */
+export function perfilDoModo(p: PerfilQualidade, modo: NomeModo): PerfilQualidade {
+  return modo === 'artistico' ? { ...p, refracaoAgua: false, causticas: false, reflexoAgua: 'ceu' } : p;
+}
+
 function valida(v: string | null): v is NomeQualidade {
   return v === 'alta' || v === 'media' || v === 'baixa';
 }
@@ -84,7 +89,7 @@ export function qualidadeInicial(busca: string): NomeQualidade {
   return valida(daUrl) ? daUrl : 'alta';
 }
 
-/** O modo do menu: Natural (o perfil ALTA) ou Artístico (copa em massa e sombra simples). */
+/** O modo do menu: Natural (o perfil ALTA) ou Artístico (copa em massa, sombra simples e água plana). */
 export type NomeModo = 'natural' | 'artistico';
 
 export const CHAVE_MODO = 'galapago-modo';

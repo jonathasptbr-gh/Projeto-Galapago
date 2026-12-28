@@ -242,7 +242,7 @@ export interface EstiloCriatura {
 }
 
 /**
- * O modo ARTÍSTICO: só o que ele tem de diferente do NATURAL. O resto do estilo (luz, cor da tela, céu, água) é o
+ * O modo ARTÍSTICO: só o que ele tem de diferente do NATURAL. O resto do estilo (luz, cor da tela, céu) é o
  * mesmo dos dois. Os números da copa multiplicam a cor linear da folhagem (`copa_t3_view`, COPA EM MASSA).
  */
 export interface EstiloArtistico {
@@ -255,6 +255,12 @@ export interface EstiloArtistico {
   sombraMapa: number;
   sombraRaio: number;
   sombraIntensidade: number;
+  /** A água plana (`agua_plana`): as três faixas, do raso ao fundo, a espuma e a água barrenta. */
+  aguaRasa: string;
+  aguaMeio: string;
+  aguaFunda: string;
+  aguaEspuma: string;
+  aguaTurva: string;
 }
 
 export interface ConfigEstilo {
@@ -404,6 +410,11 @@ export const ESTILO_PADRAO: ConfigEstilo = {
     sombraMapa: 2048,
     sombraRaio: 3,
     sombraIntensidade: 0.72,
+    aguaRasa: '#7fd0d2',
+    aguaMeio: '#4ea9c6',
+    aguaFunda: '#3585b0',
+    aguaEspuma: '#f4fbf2',
+    aguaTurva: '#6f7a4e',
   },
 };
 
@@ -579,6 +590,11 @@ export function lerEstilo(json: unknown): ConfigEstilo {
       sombraMapa: num(ar.sombra_mapa, AR.sombraMapa, 512, 4096),
       sombraRaio: num(ar.sombra_raio, AR.sombraRaio, 0, 12),
       sombraIntensidade: num(ar.sombra_intensidade, AR.sombraIntensidade, 0, 1),
+      aguaRasa: hex(ar.agua_rasa, AR.aguaRasa),
+      aguaMeio: hex(ar.agua_meio, AR.aguaMeio),
+      aguaFunda: hex(ar.agua_funda, AR.aguaFunda),
+      aguaEspuma: hex(ar.agua_espuma, AR.aguaEspuma),
+      aguaTurva: hex(ar.agua_turva, AR.aguaTurva),
     },
   };
 }

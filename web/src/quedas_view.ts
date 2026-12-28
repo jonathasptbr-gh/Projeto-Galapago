@@ -5,6 +5,7 @@
  * que a câmera vê. Sem queda à vista nada é desenhado nem enviado à GPU.
  */
 import * as THREE from 'three';
+import { comAguaPlana, corDaQuedaPlana, DECLARA_QUEDA_PLANA, LUZ_DA_QUEDA_PLANA, NORMAL_DA_QUEDA_PLANA, SEM_SOMBRA_NA_PLANA, uniformsAguaPlana } from './agua_plana';
 import { luzAgua, NOME_NEVOA_DA_QUEDA } from './agua_relevo_view';
 import { BEIRA_VIVA_GLSL, uniformsBeira } from './beira_viva_view';
 import { CANAIS_GRAO, ESPUMA, LENCOL, SOLEIRA, type QuedaPronta, type VozDaQueda } from './sim/mapa/traco_queda';
@@ -85,20 +86,28 @@ const COR = `#include <color_fragment>
     }
     if (a < 0.02) discard;
     diffuseColor.a = a;
-  }`;
+  }${corDaQuedaPlana(`vTipo.x > ${(SOLEIRA - 0.5).toFixed(1)} && vTipo.x < ${(ESPUMA - 0.5).toFixed(1)}`)}`;
 
 /** O relevo dos fios na luz, pela derivada de tela da altura já calculada (o mesmo do bumpmap do three). */
 const RELEVO = `#include <normal_fragment_begin>
+#ifdef AGUA_PLANA
+  ${NORMAL_DA_QUEDA_PLANA}
+#else
   {
     vec3 sx = dFdx(vQuedaPos), sy = dFdy(vQuedaPos), r1 = cross(sy, normal), r2 = cross(normal, sx);
     float det = dot(sx, r1) * (gl_FrontFacing ? 1.0 : -1.0);
     vec3 g = sign(det) * (dFdx(quedaH) * r1 + dFdy(quedaH) * r2);
     normal = normalize(abs(det) * normal - g + 1e-9 * normal);
-  }`;
+  }
+#endif`;
 
 /** A luz da espuma é mais neutra que a do sol, como a da lâmina. */
 const LUZ_NEUTRA = `
+#ifdef AGUA_PLANA
+  ${LUZ_DA_QUEDA_PLANA}
+#else
   outgoingLight = mix(outgoingLight, vec3(dot(outgoingLight, vec3(0.2126, 0.7152, 0.0722))) * vec3(0.97, 1.0, 1.02), 0.5);
+#endif
 #include <opaque_fragment>`;
 
 function materialDaAgua(tempo: { value: number }): THREE.MeshLambertMaterial {
@@ -107,17 +116,18 @@ function materialDaAgua(tempo: { value: number }): THREE.MeshLambertMaterial {
   m.name = 'quedas-agua';
   m.customProgramCacheKey = () => 'quedas-agua';
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, { uQuedaT: tempo, uQuedaRasa: luzAgua.uAguaRasa, uQuedaFunda: luzAgua.uAguaFunda, uBeiraTempo: uniformsBeira.uBeiraTempo, uBeiraOnda: uniformsBeira.uBeiraOnda });
-    s.vertexShader = s.vertexShader
+    Object.assign(s.uniforms, uniformsAguaPlana, { uAguaLuz: luzAgua.uAguaLuz, uQuedaT: tempo, uQuedaRasa: luzAgua.uAguaRasa, uQuedaFunda: luzAgua.uAguaFunda, uBeiraTempo: uniformsBeira.uBeiraTempo, uBeiraOnda: uniformsBeira.uBeiraOnda });
+    s.vertexShader = SEM_SOMBRA_NA_PLANA + s.vertexShader
       .replace('#include <common>', `#include <common>\n${BEIRA_VIVA_GLSL}\n${RUIDOS}\nattribute vec4 dado;\nattribute vec3 tipo;\nvarying vec2 vQuedaDobra;\nvarying vec3 vQuedaPos;`)
       .replace('#include <begin_vertex>', VERTICE)
       .replace('#include <project_vertex>', '#include <project_vertex>\n  vQuedaPos = mvPosition.xyz;');
-    s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', `#include <common>\n${BEIRA_VIVA_GLSL}\n${RUIDOS}\nvarying vec2 vQuedaDobra;\nvarying vec3 vQuedaPos;\nuniform vec3 uQuedaRasa;\nuniform vec3 uQuedaFunda;`)
+    s.fragmentShader = SEM_SOMBRA_NA_PLANA + s.fragmentShader
+      .replace('#include <common>', `#include <common>\n${BEIRA_VIVA_GLSL}\n${RUIDOS}\nvarying vec2 vQuedaDobra;\nvarying vec3 vQuedaPos;\nuniform vec3 uQuedaRasa;\nuniform vec3 uQuedaFunda;\n${DECLARA_QUEDA_PLANA}`)
       .replace('#include <color_fragment>', COR)
       .replace('#include <normal_fragment_begin>', RELEVO)
       .replace('#include <opaque_fragment>', LUZ_NEUTRA);
   };
+  comAguaPlana(m);
   return m;
 }
 
