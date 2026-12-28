@@ -11,7 +11,8 @@
 
 import { clamp } from '../vec';
 import { baciaEm } from './bacia';
-import { clamp01, fbm, hash2, ridged, smoothstep } from './ruido';
+import { RAIO_MACICO, pesoDaMontanha, primeiraMontanha } from './montanha';
+import { clamp01, fbm, hash2, ridged, ruidoValor, smoothstep } from './ruido';
 
 export const SEMENTE_MUNDO = 20261130;
 export const TAMANHO_CHUNK = 16;
@@ -36,6 +37,7 @@ const S_BORDA_H = 7001;
 const S_BORDA_U = 7019;
 const S_CRISTA = 8011;
 const S_FUNDO = 8039;
+const S_FLORESTA = 9029;
 
 const AMP_CONT = 1.6;
 /** Leva o terreno acima do piso: sem ele o fundo das bacias vira um platô. */
@@ -146,18 +148,84 @@ export function elevacao(x: number, z: number, semente: number = SEMENTE_MUNDO):
   return piso(saturar(base + serra));
 }
 
-/** Umidade 0..1: ruído de baixa frequência + altitude (baixo é mais úmido). */
+/**
+ * A floresta longa: manchas de várias bacias de tamanho (`LADO_FLORESTA`, u), onde o clima é de mata
+ * seja qual for a água, e a mata sobe o morro (`SOBE_FLORESTA`). A torção (u) entorta a beira.
+ */
+const LADO_FLORESTA: readonly [number, number] = [600, 210];
+const TORCE_FLORESTA = 90;
+/** O giro (cosseno e seno) da grade do ruído: a beira não segue os eixos do mundo. */
+const GIRO_FLORESTA: readonly [number, number] = [0.8, 0.6];
+/** O ruído em que a floresta longa começa, e quanto (dele) ela leva para ser inteira. */
+const CORTE_FLORESTA = 0.52;
+const ORLA_FLORESTA = 0.04;
+/** O piso: a semente em que ela tomaria menos que esta fração da volta da origem (a até `VOLTA` u, fora da montanha) começa mais embaixo ali, e volta ao comum em `LONGE_DA_VOLTA` u. */
+const PISO_FLORESTA = 0.33;
+const VOLTA = 1050;
+const LONGE_DA_VOLTA: readonly [number, number] = [1.45 * VOLTA, 2.5 * VOLTA];
+const PASSO_VOLTA = 70;
+/** Quanto a floresta longa soma à umidade e tira da altitude de borda. */
+const UMIDO_FLORESTA = 0.17;
+/** Quanto o clima é mais seco fora dela: ali a mata é a do pé do lago e das baixadas. */
+const SECO_FORA = 0.045;
+/** De onde a onde (u, da origem) esse seco entra: o começo da partida não fica mais pelado. Na montanha ele não entra. */
+const SECO_LONGE: readonly [number, number] = [200, 400];
+const SOBE_FLORESTA = 0.13;
+
+/** O ruído (0..1) de onde sai a floresta longa. */
+function ruidoDaFloresta(x: number, z: number, semente: number): number {
+  const s = sal(S_FLORESTA, semente), [largo, fino] = LADO_FLORESTA;
+  const [c, d] = GIRO_FLORESTA, a = x * c - z * d, b = x * d + z * c;
+  const px = a + TORCE_FLORESTA * (ruidoValor(a / 110 + 11, b / 110, s + 1) - 0.5), pz = b + TORCE_FLORESTA * (ruidoValor(a / 110, b / 110 + 11, s + 2) - 0.5);
+  return 0.74 * ruidoValor(px / largo + 17, pz / largo + 17, s) + 0.2 * ruidoValor(px / fino + 17, pz / fino + 17, s + 3) + 0.06 * ruidoValor(px / 45, pz / 45, s + 4);
+}
+
+let corteDe = Number.NaN, corteFeito = 0;
+/** O corte da semente: o comum, ou o que dá o piso em volta da origem. */
+function corteDaFloresta(semente: number): number {
+  if (semente === corteDe) return corteFeito;
+  // Pelo lugar da montanha, não pelo peso dela: ligada ou não, o corte é o mesmo.
+  const m = primeiraMontanha(semente), ruidos: number[] = [];
+  for (let z = -VOLTA; z <= VOLTA; z += PASSO_VOLTA) for (let x = -VOLTA; x <= VOLTA; x += PASSO_VOLTA) {
+    if (Math.hypot(x - m.x, z - m.z) > RAIO_MACICO) ruidos.push(ruidoDaFloresta(x, z, semente));
+  }
+  ruidos.sort((a, b) => b - a);
+  corteDe = semente;
+  return corteFeito = Math.min(CORTE_FLORESTA, ruidos[Math.floor(PISO_FLORESTA * ruidos.length)] - ORLA_FLORESTA / 2);
+}
+
+/** 0..1: quanto o ponto é de uma floresta longa, 0 na montanha. Contínuo e só do lugar: não lê água nem relevo. */
+export function florestaLonga(x: number, z: number, semente: number = SEMENTE_MUNDO): number {
+  const fora = 1 - pesoDaMontanha(x, z, semente);
+  if (fora <= 0) return 0;
+  const piso = corteDaFloresta(semente);
+  const corte = piso < CORTE_FLORESTA ? piso + (CORTE_FLORESTA - piso) * smoothstep(LONGE_DA_VOLTA[0], LONGE_DA_VOLTA[1], Math.hypot(x, z)) : piso;
+  return fora * smoothstep(corte, corte + ORLA_FLORESTA, ruidoDaFloresta(x, z, semente));
+}
+
+/** Umidade 0..1: ruído de baixa frequência + altitude (baixo é mais úmido) + a floresta longa. */
 export function umidade(x: number, z: number, h: number, semente: number = SEMENTE_MUNDO): number {
   const u = 0.28 + 0.3 * fbm(x / 300 + 71, z / 300 + 71, sal(S_UMID, semente), 4) + 0.2 * (1 - clamp01(h));
-  return clamp01(u);
+  const seco = SECO_FORA * smoothstep(SECO_LONGE[0], SECO_LONGE[1], Math.hypot(x, z)) * (1 - pesoDaMontanha(x, z, semente));
+  return clamp01(u - seco + (UMIDO_FLORESTA + seco) * florestaLonga(x, z, semente));
 }
 
 /** Perturbação da fronteira de altura (2–4 células) para a borda não ficar reta. */
-export function ruidoBordaH(x: number, z: number, semente: number = SEMENTE_MUNDO): number {
+function ruidoBordaH(x: number, z: number, semente: number = SEMENTE_MUNDO): number {
   return (
     0.0105 * fbm(x / 3, z / 3, sal(S_BORDA_H, semente), 2) +
     0.006 * fbm(x / 1.7, z / 1.7, sal(S_BORDA_H + 5, semente), 1)
   );
+}
+
+/** A altitude que vale para o clima: mais baixa na floresta longa, que sobe o morro. Quem pergunta "é serra?" lê esta, não a crua. */
+export function altitudeDoClima(x: number, z: number, h: number, semente: number = SEMENTE_MUNDO): number {
+  return h - SOBE_FLORESTA * florestaLonga(x, z, semente);
+}
+
+/** A altitude que decide serra e mata: a do clima com o ruído de borda. */
+export function altitudeDeBorda(x: number, z: number, h: number, semente: number = SEMENTE_MUNDO): number {
+  return altitudeDoClima(x, z, h, semente) + ruidoBordaH(x, z, semente);
 }
 
 /** Perturbação da fronteira de umidade (2–4 células). */
@@ -171,7 +239,7 @@ export function ruidoBordaU(x: number, z: number, semente: number = SEMENTE_MUND
 /** Altitude (com o ruído de borda) em que a serra começa e em que ela toma tudo. */
 export const SERRA_DO_CLIMA: readonly [number, number] = [0.48, 0.64];
 
-/** Serra (0..1) pela altitude com o ruído de borda (`h + ruidoBordaH`). */
+/** Serra (0..1) pela altitude com o ruído de borda (`altitudeDeBorda`). */
 export function serraDoClima(bordaH: number): number {
   return smoothstep(SERRA_DO_CLIMA[0], SERRA_DO_CLIMA[1], bordaH);
 }
@@ -224,7 +292,7 @@ export function pesosBioma(
   const pesos = new Float32Array(NUM_BIOMAS);
 
   const umi = u ?? umidade(x, z, alt, semente);
-  const bordaH = hb ?? alt + ruidoBordaH(x, z, semente);
+  const bordaH = hb ?? altitudeDeBorda(x, z, alt, semente);
   const bordaU = ub ?? umi + ruidoBordaU(x, z, semente);
   // O ruído de borda da umidade também recorta a margem (±1 célula).
   const recorte = (bordaU - umi - 0.025) * 40;

@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { florestaLonga } from '../src/sim/mapa/campo';
+import { biomaDaCelula } from '../src/sim/mapa/habitat';
 import { inicioDoMundo } from '../src/sim/mapa/inicio';
 import { BIOMAS_DO_TELEPORTE, OUTRO_LUGAR, PARTES_DA_MONTANHA, candidatoDoBioma, ehDoBioma, type BiomaDoTeleporte, type LugarDoBioma } from '../src/sim/mapa/lugares_bioma';
 import { cachoeirasNaArea } from '../src/sim/mapa/cachoeiras';
@@ -40,6 +42,12 @@ function confere(foi: { l: LugarDoBioma; p: PontoXZ }[], semente: number, quanto
 describe('TL1 — cada toque, outro lugar do bioma, de onde ela anda', () => {
   const casos = [42, 7, 2024].flatMap((s) => BIOMAS_DO_TELEPORTE.filter((b) => b !== 'montanha' && b !== 'cachoeira' && b !== 'corredeira').map((b) => [b, s] as const));
   it.each(casos)('%s, semente %i', (bioma, semente) => confere(toques(bioma, semente, 2), semente, 2));
+
+  it.each([42, 7, 1, 99, 2026, 20261130])('mata, semente %i: leva ao meio de uma floresta longa, cercada de mata a 40 u para os quatro lados', (semente) => {
+    const [x, z] = inicioDoMundo(semente), l = candidatoDoBioma('mata', semente, { x, z })!;
+    for (const [a, b] of [[0, 0], [40, 0], [-40, 0], [0, 40], [0, -40]]) expect(florestaLonga(l.x + a, l.z + b, semente)).toBe(1);
+    expect(biomaDaCelula(l.x, l.z, semente)).toBe('floresta');
+  });
 
   // A rocha é cara: uma parte da montanha por caso.
   const daMontanha = [42, 7].flatMap((s) => PARTES_DA_MONTANHA.map((p, i) => [p, s, i] as const));

@@ -40,8 +40,8 @@ function assinatura(g: THREE.Object3D): unknown[] {
 
 describe('aquecer as geometrias da flora (lote 8)', () => {
   const dados = prepararJanela(ORIGEM[0], ORIGEM[1], SEMENTE, chunksDaJanela(ORIGEM[0], ORIGEM[1]), [], resumoDaFlora(ASSET), { semGrama: true });
-  // Os chunks de mata mais densa da janela do selo.
-  const floras = [...dados.floras!]
+  // Os chunks de mata mais densa da janela do selo, sem os de árvore caída: a malha dela não é do arquivo (DO1, abaixo).
+  const floras = dados.floras!.filter((f) => f.flora.grupos.every((g) => ASSET.meshes[g.malha]))
     .sort((a, b) => entradaFloraDoChunk(b.cx, b.cz, TAMANHO_CHUNK, dados.vegetacao).vegetacao.arvores.length
       - entradaFloraDoChunk(a.cx, a.cz, TAMANHO_CHUNK, dados.vegetacao).vegetacao.arvores.length)
     .slice(0, 4);

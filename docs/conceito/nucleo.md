@@ -8,8 +8,10 @@ O que já se joga (barra, toque e marca, comer, dormir, caçadores, fases, relat
 
 - **O jogador é uma IA dentro de um corpo biológico artificial**, responsável pelo equilíbrio de um mundo vivo. **Não há drone.**
 - **Aprende a forma dos animais** convivendo com eles e **absorve elementos** das plantas que come.
-- **Com o que tem no momento, resolve os desequilíbrios** do ecossistema. Explorar e interagir são o jogo; a sobrevivência é simples e só tempera.
-- **Ele envelhece, morre e volta** como slime a um mundo que seguiu em frente.
+- **Com o que tem no momento, resolve os desequilíbrios** do ecossistema. Explorar e interagir são o jogo.
+- **O corpo não tem necessidades nem idade:** não precisa comer, beber nem dormir e não envelhece, enquanto tudo em volta come, envelhece e morre. É indício da [simulação](narrativa.md#simulação).
+- **Morre só por dano e volta** como slime a um mundo que seguiu em frente.
+- Proposta, a confirmar: comer (pegar o elemento) e dormir (passar a noite) ficam como escolha; frio e calor não ferem aos poucos, e o lugar difícil pede a forma certa.
 
 ## Desequilíbrios
 
@@ -19,17 +21,30 @@ O que já se joga (barra, toque e marca, comer, dormir, caçadores, fases, relat
 - Proposta, a confirmar: sempre há um jeito sem elemento, mais lento ou com mais perdas.
 - Os elementos também podem ser usados contra outros animais.
 
+## Pontos de interesse e eventos (decidido pelo operador)
+
+- **Ponto de interesse:** monumento ou elemento físico do mundo.
+- **Evento:** situação que pede ação, ou emergência.
+- **Todos têm um quebra-cabeça ou uma lógica a resolver,** em geral com dois ou mais elementos.
+
+## Perigo e combate (decidido pelo operador)
+
+- **A vida fica escondida** e aparece no perigo.
+- **O combate tem motivo:** proteger uma espécie de predadores, controlar um animal agressivo ou descontrolado.
+- Proposta, a confirmar: afastar ou acalmar basta, sem matar, e o descontrolado tem uma causa a achar.
+
 ## Formas
 
-- **Duas vagas:** a forma atual e a anterior, com troca entre as duas. Experimentar um animal novo não traz arrependimento.
-- **A forma se merece** pela convivência (acompanhar, beber onde ele bebe, defender), não por um toque.
+- **Duas vagas:** a forma atual e a anterior, com troca entre as duas. **Cada vaga tem o seu elemento, isolado** do da outra (decidido pelo operador). Experimentar um animal novo não traz arrependimento.
+- **A forma se merece** pela convivência (acompanhar, beber onde ele bebe, defender), não por um toque. O animal agressivo não deixa chegar perto para copiar (decidido pelo operador).
 - **O começo é a bola de pelo,** um slime peludo ([desenho](../estudos/bola-de-pelo/conceito-1-slime.jpg)): low poly, sem pernas, anda quicando (parada, carga, salto, pouso).
 - **Cada animal usa o elemento do seu jeito:** um bisão e uma águia com fogo têm habilidades e estilos diferentes.
 
 ## Elementos
 
 - **Independentes da forma:** qualquer animal com qualquer elemento.
-- **Um por vez,** vindo de planta que em geral não se come. Tem carga, que se reabastece na fonte; comer outra planta troca.
+- **Um em cada forma,** vindo de planta que em geral não se come. Tem carga, que se reabastece na fonte; comer outra planta troca.
+- **A fonte nunca é uma planta só:** onde há uma, há várias juntas, para se abastecer (decidido pelo operador).
 - O jogo de hoje tem quatro habilidades de teste (fogo, água, vento e cratera).
 
 | elemento | planta | onde leva |
@@ -41,17 +56,16 @@ O que já se joga (barra, toque e marca, comer, dormir, caçadores, fases, relat
 
 A energia é o quinto; proposta, a confirmar: o estado neutro, sem planta.
 
-## Tempo e idade
+## Tempo
 
 - **Sem calendário nem hora na tela** (regra do operador): estação, lua e tempo passado se percebem pelo mundo.
 - **Semana de 7 dias = uma estação;** o ano tem 28 dias (~3 h reais sem dormir, ~1,5 h dormindo), com o dia de ~6,4 min de hoje.
 - **A lua gira em 9 dias,** fora do compasso da estação: cada verão tem noites diferentes.
-- **A idade é do ser, não da forma,** e passa com os dias. Dormindo, a noite corre acelerada; acordado, há mais tempo de jogo por ano. Proposta: ficar sem dormir cobra caro (visão, corpo, carga).
-- **Vida de 8 anos:** slime na primeira estação, jovem até 1 ano, adulto do 2º ao 6º, velho no 7º e 8º. Proposta: o jovem aprende formas depressa; o velho corre pior e percebe o problema de mais longe.
+- Dormindo, a noite corre acelerada; acordado, há mais tempo de jogo por ano.
 
 ## Morte
 
-- Por dano ou velhice, **volta como slime** depois de um tempo: as estações passaram, o que foi salvo cresceu e o resto mudou.
+- Por dano, **volta como slime** depois de um tempo: as estações passaram, o que foi salvo cresceu e o resto mudou.
 - **As formas ficam na memória** e são reaprendidas mais depressa.
 
 ## Em espera
@@ -71,6 +85,8 @@ A IA domina o corpo: os instintos dele competem com a vontade dela e cedem com a
 Planta rara que devolve ao slime. Com a troca de formas, talvez fique sem função.
 
 ## Saúde completa
+
+As barras de fome, sede e sono saem com as necessidades. **A rever com o operador** o que foi escrito com elas: as cores do modo foco, a barra em arcos, o gasto do pulo e o porte por fase.
 
 - **Linguagem corporal** para o que não está na barra: medo, vontades e personalidade (postura, orelhas, andar, som). O medo não entra na barra.
 - **Salvamento de emergência:** poucas cargas, invisíveis e raras, que só se ativam em condições específicas.
@@ -129,3 +145,6 @@ A vida como corpo que aperta as necessidades vale, mas a leitura pesa: a faixa p
 3. **Carga:** quanto dura e se perde com o tempo?
 4. **Relatório noturno e evolução por traços** (o que se joga hoje): ficam, mudam ou saem?
 5. **Salvamento de emergência:** quais condições ativam uma carga, e quantas existem?
+6. **Vaga e elemento:** ao aprender um animal novo, o elemento da vaga fica ou se perde?
+7. **Interação** (operador, em conversa): o toque direto no item é estranho; a ideia é um ícone aparecer e o gesto do pulo, dois toques em qualquer lugar da tela, interagir. Falta separar interagir de pular.
+8. **Sem a sobrevivência:** o que limita a corrida, o pulo e os poderes, e o que o jogador sente como pressão?

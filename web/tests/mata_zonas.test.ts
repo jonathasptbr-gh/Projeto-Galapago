@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { resumoDaFlora } from '../src/flora_detalhada';
 import { climaEm } from '../src/sim/mapa/beira_plantas';
+import { florestaLonga } from '../src/sim/mapa/campo';
 import { gerarJanela } from '../src/sim/mapa/janela';
 import { MATA_ZONAS, gramaNaTrilha, motivosNaArea, terraDaTrilha, tomboNaTrilha, zonaEm } from '../src/sim/mapa/mata_zonas';
 import { pesoDaMontanha } from '../src/sim/mapa/montanha';
@@ -9,14 +10,25 @@ import { gerarVegetacao } from '../src/sim/mapa/vegetacao';
 import { floraDoJogo } from './apoio/flora';
 
 const SEMENTES = [42, 7, 3, 20261130];
-/** Uma janela de 80 u quase toda de mata, perto da origem e longe da montanha. */
-function janelaDeMata(s: number): [number, number] {
+/** Uma janela de 80 u quase toda de mata, perto da origem e longe da montanha: fora da floresta longa, ou toda nela. */
+function janelaDeMata(s: number, longa = 0): [number, number] {
   for (let r = 1; r < 24; r++) for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) {
     if (Math.max(Math.abs(i), Math.abs(j)) !== r) continue;
     const x = i * 80, z = j * 80;
-    if ([5, 25, 55, 75].every((a) => [5, 25, 55, 75].every((b) => climaEm(x + a, z + b, s).mata > 0.75 && pesoDaMontanha(x + a, z + b, s) === 0))) return [x, z];
+    if ([5, 25, 55, 75].every((a) => [5, 25, 55, 75].every((b) => climaEm(x + a, z + b, s).mata > 0.75 && florestaLonga(x + a, z + b, s) === longa && pesoDaMontanha(x + a, z + b, s) === 0))) return [x, z];
   }
   throw new Error(`sem mata na semente ${s}`);
+}
+
+/** O que há na janela de mata sem as zonas e com elas. */
+function semZonasECom(s: number, longa: number): { arvores: number; frutos: number; grupos: number; abrigos: number }[] {
+  const [x, z] = janelaDeMata(s, longa), res = resumoDaFlora(floraDoJogo());
+  return [false, true].map((on) => {
+    MATA_ZONAS.ligada = on;
+    const d = prepararJanela(x, z, s, undefined, [], res, { semGrama: true }), floras = d.floras!;
+    const soma = (f: (q: (typeof floras)[number]) => number): number => floras.reduce((t, q) => t + f(q), 0);
+    return { arvores: d.vegetacao.arvores.length, frutos: soma((q) => q.flora.frutos.length), grupos: soma((q) => q.flora.grupos.length), abrigos: soma((q) => q.abrigos!.length) };
+  });
 }
 
 describe('LC5: a mata em zonas', () => {
@@ -69,15 +81,18 @@ describe('LC5: a mata em zonas', () => {
   });
 
   it.each(SEMENTES)('a mesma quantidade de árvore, sem perder fruto nem abrigo, em menos desenhos (semente %i)', (s) => {
-    const [x, z] = janelaDeMata(s), res = resumoDaFlora(floraDoJogo());
-    const [hoje, zonas] = [false, true].map((on) => {
-      MATA_ZONAS.ligada = on;
-      const d = prepararJanela(x, z, s, undefined, [], res, { semGrama: true }), floras = d.floras!;
-      const soma = (f: (q: (typeof floras)[number]) => number): number => floras.reduce((t, q) => t + f(q), 0);
-      return { arvores: d.vegetacao.arvores.length, frutos: soma((q) => q.flora.frutos.length), grupos: soma((q) => q.flora.grupos.length), abrigos: soma((q) => q.abrigos!.length) };
-    });
+    const [hoje, zonas] = semZonasECom(s, 0);
     expect(zonas.arvores / hoje.arvores).toBeGreaterThan(0.88);
     expect(zonas.arvores / hoje.arvores).toBeLessThan(1.15);
+    expect(zonas.frutos).toBeGreaterThan(0.95 * hoje.frutos);
+    expect(zonas.abrigos).toBeGreaterThan(0.95 * hoje.abrigos);
+    expect(zonas.grupos).toBeLessThan(1.03 * hoje.grupos);
+  });
+
+  it.each(SEMENTES)('na floresta longa não falta árvore, com fruto e abrigo ao alcance e sem mais desenhos (semente %i)', (s) => {
+    const [hoje, zonas] = semZonasECom(s, 1);
+    expect(zonas.arvores / hoje.arvores).toBeGreaterThan(0.95);
+    expect(zonas.arvores / hoje.arvores).toBeLessThan(1.4);
     expect(zonas.frutos).toBeGreaterThan(0.95 * hoje.frutos);
     expect(zonas.abrigos).toBeGreaterThan(0.95 * hoje.abrigos);
     expect(zonas.grupos).toBeLessThan(1.03 * hoje.grupos);

@@ -162,9 +162,9 @@ describe('a serra', () => {
   });
 
   it('o chunk que só tem blocos na beira da serra também os desenha', () => {
-    const lajes = lajesDoChunk(-7, 36, 5);
+    const lajes = lajesDoChunk(5, -1, 5);
     expect(lajes.length).toBeGreaterThan(0);
-    expect(pedrasDoChunk(-7, 36, 5, null, [], undefined, lajes)?.lajes?.lajes.length).toBe(lajes.length);
+    expect(pedrasDoChunk(5, -1, 5, null, [], undefined, lajes)?.lajes?.lajes.length).toBe(lajes.length);
   });
 
   it('nenhum bloco em clareira', () => {

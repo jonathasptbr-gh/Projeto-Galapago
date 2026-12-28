@@ -16,12 +16,12 @@
     {
       "id": "mata",
       "rotulo": "MATA FECHADA",
-      "x": 577,
-      "z": -835,
-      "yaw": 0,
+      "x": 513,
+      "z": -287,
+      "yaw": 1.571,
       "cena": { "clima": "limpo", "mes": 1, "hora": 10 },
       "por_que": "mata sem água à vista: copas, moitas, sub-bosque e sombra densas",
-      "esperado": { "chamadas": 145, "triangulos": 250000 }
+      "esperado": { "chamadas": 140, "triangulos": 280000 }
     },
     {
       "id": "margem",
@@ -158,7 +158,7 @@
       "rotulo": "GRAMA E COPAS: MATA FECHADA",
       "cena": { "clima": "limpo", "mes": 1, "hora": 10 },
       "por_que": "onde a tela se pinta mais vezes: quase 6 camadas por pixel, de grama e de copas",
-      "esperado": { "chamadas": 145, "triangulos": 255000 }
+      "esperado": { "chamadas": 140, "triangulos": 280000 }
     },
     {
       "id": "e-agua",
@@ -174,7 +174,7 @@
       "rotulo": "TUDO JUNTO: MATA, SOL BAIXO, VENTO E FOGO",
       "cena": { "clima": "ventania", "mes": 1, "hora": 17.3, "fogo": true },
       "por_que": "a cena que mais pinta a tela, com a sombra comprida, a ventania e o fogo: o pior que o jogo empilha num lugar só",
-      "esperado": { "chamadas": 155, "triangulos": 265000 }
+      "esperado": { "chamadas": 150, "triangulos": 305000 }
     },
     {
       "id": "e-montanha",
@@ -208,7 +208,7 @@
   },
   "versoes": {
     "geral": {
-      "estacoes": [ "outono", "alto", "pedras", "urze", "encosta", "vagalumes", "margem", "mata", "neve", "ravina", "campo", "lago", "incendio" ],
+      "estacoes": [ "outono", "alto", "pedras", "urze", "encosta", "vagalumes", "margem", "campo", "neve", "ravina", "mata", "lago", "incendio" ],
       "corrida": true,
       "descanso_s": 6,
       "tempos": { "aquecer_s": 2, "aquecer_quadros": 30, "aquecer_max_s": 40, "medir_s": 5, "medir_quadros": 60 }

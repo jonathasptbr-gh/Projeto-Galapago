@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { aguaEm, margemVivaEm } from '../src/sim/mapa/hidrografia';
 import { aguaComBordaEm, baseJogo } from '../src/sim/mapa/relevo';
 import { gramaDoChunk } from '../src/sim/mapa/grama_chunk';
-import { TAMANHO_CHUNK } from '../src/sim/mapa/campo';
 import { ladosDeRio } from './apoio/margem';
 
 /**
@@ -67,10 +66,10 @@ describe('R1 — receita de margem e gramado até a água', () => {
   });
 
   it('a grama vai até a beira, com os fios rentes deitados para a água, e não entra nela', () => {
-    // Um trecho de gramado medido na semente 42 (rio da bacia 0,0). Chão da
+    // Um rio de campo aberto da semente 42 (na mata há menos fio rente à água). Chão da
     // beira (2026-12-13): os fios deitados DENTRO d'água saíram (cobriam ~3/4
     // do fio d'água); os rentes à linha, em terra, continuam deitando.
-    const cx = Math.floor(145 / TAMANHO_CHUNK), cz = Math.floor(206 / TAMANHO_CHUNK);
+    const cx = 24, cz = 8;
     let naAgua = 0, deitados = 0, beira = 0;
     for (const [dx, dz] of [[0, 0], [1, 0], [0, 1], [-1, 0], [0, -1]]) {
       const lote = gramaDoChunk(cx + dx, cz + dz, S);
@@ -84,8 +83,8 @@ describe('R1 — receita de margem e gramado até a água', () => {
         if (Math.abs(m[i * 16 + 9]) > 0.02) deitados++;
       }
     }
-    // Medido: 882 fios a menos de 0,3 u da linha d'água (toda a beira dos
-    // cinco chunks), 119 deitados (só os do gramado deitam).
+    // Medido: 545 fios a menos de 0,3 u da linha d'água (toda a beira dos
+    // cinco chunks), 510 deitados (só os do gramado deitam).
     expect(beira).toBeGreaterThan(400);
     expect(naAgua).toBe(0);
     expect(deitados).toBeGreaterThan(60);

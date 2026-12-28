@@ -26,7 +26,7 @@ const ASSET = floraDoJogo();
 const RESUMO = resumoDaFlora(ASSET);
 const RECENTE_0 = `${PREFIXO_RECENTE}_0`;
 
-const JANELAS: ReadonlyArray<[number, number, number]> = [[42, 96, 144], [7, 48, 48], [1234, -64, 32]];
+const JANELAS: ReadonlyArray<[number, number, number]> = [[42, 96, 144], [7, 48, 48], [1234, -64, 32], [3, -160, -160], [99, 160, 96]];
 const memo = new Map<string, FloraChunk[]>();
 function floras(s: number, x: number, z: number): FloraChunk[] {
   const k = `${s}:${x}:${z}`;
@@ -56,7 +56,7 @@ describe('R6 — a regra: 1 recente para 3 antigas, e não envelhece', () => {
         for (const g of f.flora.grupos) if (g.tipo === 'copa_caida') copas += g.quantidade;
       }
     }
-    // B49: a densidade baixou (0,006 → `dados/caidas.json`); ainda há caídas nas três janelas.
+    // B49: a densidade baixou (0,006 → `dados/caidas.json`); ainda há caídas nas janelas.
     expect(recentes + antigas).toBeGreaterThan(8);
     expect(copas).toBe(recentes);
     const p = recentes / (recentes + antigas);

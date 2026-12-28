@@ -16,7 +16,7 @@ Um jogo sobre **manter o equilíbrio de um mundo vivo, explorando-o e interagind
 
 | documento | o que guarda | itens |
 |---|---|---|
-| [núcleo](nucleo.md) | premissa, desequilíbrios, formas, elementos, tempo e idade, morte, saúde, cenário destrutível | 11 a 15 e 20 |
+| [núcleo](nucleo.md) | premissa, desequilíbrios, pontos de interesse e eventos, combate, formas, elementos, tempo, morte, saúde, cenário destrutível | 11 a 15 e 20 |
 | [narrativa](narrativa.md) | pesquisador, simulação, filhote órfão, final | 18 e 19 |
 | [ecossistema](ecossistema.md) | teia de fauna, microfauna, mundo que se lembra | 6 a 10 |
 | [biomas](biomas.md) | mapa global, faixas de clima, gelo | GL2 a GL7 |
