@@ -37,7 +37,7 @@ import { texturaDaCaustica } from './agua_caustica';
 import type { Pipeline } from './render';
 import { ESPUMA_DA_CORREDEIRA, GLSL_CORREDEIRA, LUZ_DA_CORREDEIRA, PEDRA_NA_CORREDEIRA, VERTICE_CORREDEIRA } from './agua_corredeira';
 import { aquecerEspelho, desenharEspelho, desligarEspelho, GLSL_ESPELHO, uniformsDoEspelho } from './agua_espelho';
-import { aquecerAguaMenor, aquecerLaminas, comAguaMenor, DECLARA_AGUA_MENOR, desenharAguaMenor, FRAGMENTO_COMPOR, GRAVA_AGUA_MENOR, prepararAguaMenor, uniformsAguaMenor } from './agua_menor';
+import { aquecerAguaMenor, comAguaMenor, DECLARA_AGUA_MENOR, desenharAguaMenor, FRAGMENTO_COMPOR, GRAVA_AGUA_MENOR, prepararAguaMenor, uniformsAguaMenor } from './agua_menor';
 import { corpoRefletido, desenharCorpoNaAgua, GLSL_CORPO_REFLETIDO } from './agua_reflexo_corpo';
 import { NO_QUADRADO } from './relevo_view';
 import { GLSL_CORRENTEZA, LACO_OBSTACULOS, LACO_RASTRO, MAX_OBSTACULOS_AGUA, PEDRAS_DO_VERTICE } from './agua_correnteza';
@@ -344,13 +344,11 @@ export function algumRioOuLago(cena: THREE.Object3D): boolean {
   return tem;
 }
 
-/** A água em menos pixels (`agua_menor`) só cabe na ALTA do MODO NATURAL: ela precisa da cópia da cena, e a pintura tem alvo próprio. */
-const menorCabe = (p: Pick<Pipeline, 'estiloImagem'>): boolean => refracaoLigada && p.estiloImagem === null;
-
 /** Antes da cena, em todo quadro do jogo: o tamanho da água e o espelho de plantas que os rios e lagos leem (`agua_espelho`). */
-export function ligarReflexoDaAgua(pipeline: Pick<Pipeline, 'renderer' | 'antesDaCena' | 'fundoAgua' | 'estiloImagem'>): void {
+export function ligarReflexoDaAgua(pipeline: Pick<Pipeline, 'renderer' | 'antesDaCena' | 'fundoAgua'>): void {
   pipeline.antesDaCena = (cena, camera, w, h) => {
-    prepararAguaMenor(w, h, menorCabe(pipeline));
+    // A água em menos pixels só cabe na ALTA: ela precisa da cópia da cena.
+    prepararAguaMenor(w, h, refracaoLigada);
     // Só vale a cópia deste quadro (a névoa pode estar à vista sem água na tela).
     if (!pipeline.fundoAgua.copiado) luzAgua.tAguaProf.value = null;
     if (reflexoModo !== 'ceu') desenharEspelho(pipeline.renderer, cena, camera, w, h, luzAgua.uAguaZenite.value);
@@ -358,17 +356,11 @@ export function ligarReflexoDaAgua(pipeline: Pick<Pipeline, 'renderer' | 'antesD
 }
 
 /** Compila o que o espelho de plantas e a água em menos pixels usariam para `raiz` (a cena no boot, um chunk novo), se o perfil os usa. */
-export function aquecerReflexoDaAgua(pipeline: Pick<Pipeline, 'renderer' | 'target' | 'estiloImagem'>, raiz: THREE.Object3D, cena: THREE.Scene, camera: THREE.Camera): void {
+export function aquecerReflexoDaAgua(pipeline: Pick<Pipeline, 'renderer' | 'target'>, raiz: THREE.Object3D, cena: THREE.Scene, camera: THREE.Camera): void {
   if (reflexoModo !== 'ceu') aquecerEspelho(pipeline.renderer, raiz);
   const { width: w, height: h } = pipeline.target;
-  prepararAguaMenor(w, h, menorCabe(pipeline));
+  prepararAguaMenor(w, h, refracaoLigada);
   aquecerAguaMenor(pipeline.renderer, raiz, cena, camera, w, h);
-}
-
-/** Depois de trocar o MODO: a água muda de programa inteira, e nada dela fica para compilar andando. */
-export function trocarAguaDoModo(pipeline: Pick<Pipeline, 'renderer' | 'target' | 'estiloImagem'>, cena: THREE.Scene, camera: THREE.Camera): void {
-  aquecerReflexoDaAgua(pipeline, cena, cena, camera);
-  aquecerLaminas(pipeline.renderer, cena, camera, pipeline.target);
 }
 
 const CAMERA_DA_AGUA = {

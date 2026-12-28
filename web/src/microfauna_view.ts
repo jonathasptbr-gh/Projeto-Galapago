@@ -10,7 +10,7 @@ import { subirAte } from './subir_atributo';
 import { VIDA_EPICENTRO, type EpicentroAgua } from './sim/agua_fluidez';
 import { GLSL_BICHO_ANIMA, anel, desenharRato, facesDoIcosaedro, novaMalhaBicho, poseDoBicho, viradoParaFora, COMPRIMENTO_BICHO, type Estacao } from './bichos_forma';
 import { clamp01, smoothstep } from './sim/rng';
-import { virarPara } from './sim/imagem';
+import { virarPara } from './sim/angulos';
 import type { V3 } from './sim/v3';
 
 /**

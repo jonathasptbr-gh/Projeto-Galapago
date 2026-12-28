@@ -203,20 +203,6 @@ export function desenharAguaMenor(r: THREE.WebGLRenderer, cena: THREE.Scene, cam
   return true;
 }
 
-/** O MODO mudou: a lâmina de todas as águas, também a da poça que ainda não há, troca de programa já, com o menu aberto, e não andando. */
-export function aquecerLaminas(r: THREE.WebGLRenderer, cena: THREE.Scene, camera: THREE.Camera, alvoCena: THREE.WebGLRenderTarget): void {
-  const uma = new Map<THREE.Material, THREE.Mesh>();
-  cena.traverse((o) => {
-    const { material, geometry } = o as THREE.Mesh;
-    if (gemeas.has(material as THREE.Material) && !uma.has(material as THREE.Material)) uma.set(material as THREE.Material, new THREE.Mesh(geometry, material));
-  });
-  if (!uma.size) return;
-  const antes = r.getRenderTarget();
-  r.setRenderTarget(alvoCena);
-  r.compile(new THREE.Group().add(...uma.values()), camera, cena);
-  r.setRenderTarget(antes);
-}
-
 /** Compila a gêmea das lâminas de `raiz` (a cena no boot, um chunk novo) que ainda não tem programa, e o passe da profundidade. */
 export function aquecerAguaMenor(r: THREE.WebGLRenderer, raiz: THREE.Object3D, cena: THREE.Scene, camera: THREE.Camera, w: number, h: number): void {
   const fator = aguaMenor.fator;

@@ -9,9 +9,7 @@
  * estouro) e reduzido onde a vizinhança parece ruído.
  *
  * Vai DENTRO do passe final, logo depois da leitura da cena (e do FXAA): 4
- * leituras a mais por pixel, nenhum passe novo. Só no modo NATURAL: a pintura
- * do ARTÍSTICO monta o passe dela sem esta linha (`Pipeline.fragmentoFinal`) e
- * o `Pipeline` zera a força quando o material do passe não é o dele.
+ * leituras a mais por pixel, nenhum passe novo.
  *
  * FXAA: abaixo de 2 pixels por pixel CSS ele liga (D-L9), e a ALTA em 720p
  * desenha 1,75 no S24: tem FXAA e RCAS juntos (escolha do operador).

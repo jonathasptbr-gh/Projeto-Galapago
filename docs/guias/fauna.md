@@ -189,7 +189,7 @@ Vida só visual: nada disto alimenta. Usa o habitat e a grade da microfauna, com
 
 ## Caçadores (E4b-1)
 
-Arquivos: `sim/cacadores.ts`, `sim/perigo.ts`, `perigo_view.ts`
+Arquivos: `sim/cacadores.ts`, `sim/perigo.ts`, `sim/angulos.ts`, `perigo_view.ts`
 
 Dados: `perigo.json`
 

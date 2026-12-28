@@ -53,7 +53,7 @@ export class VentoVisivelView {
 
   /**
    * Sobe os buffers do quadro. `altura`: a do alvo em que a cena é desenhada
-   * (px; menor que a tela com a escala de render abaixo de 100%); `dpr`: px do
+   * (px); `dpr`: px do
    * alvo por px de CSS; `luz`: a luz da cena (à noite o branco não acende).
    */
   atualizar(altura: number, dpr: number, luz: THREE.Color): void {

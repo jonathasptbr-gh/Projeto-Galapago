@@ -1891,7 +1891,7 @@ function quadroDoCenario(dt: number, etapa?: (e: number) => void): void {
   if (microfauna) for (const b of microfauna.sim.bichos.values()) if (b.estado === 'fugindo' && !b.saindo) fugindoMicro.push(b);
   const e = tempo?.estado();
   cenarioVivo.quadro(dt, microJogador, { posicao: e?.posicaoEstacao ?? e?.estacao ?? 0, noite: microCtx.noite, clima: microCtx.clima }, mundoCena, fugindoMicro,
-    { abalos: abalosMicro, vento: ventoMicro, adiar: quadrosDaTroca === 0 }, pipeline.scale / 100);
+    { abalos: abalosMicro, vento: ventoMicro, adiar: quadrosDaTroca === 0 });
   // R18: os abalos foram lidos pelos dois.
   abalosMicro.length = 0;
   etapa?.(E.vida_cenario);
@@ -4416,7 +4416,7 @@ function quadroDoLoop(now: number): void {
       const s = superficie, l = localDe(corpo.pos);
       ceu.neve = neveDaVista.passo((x, z) => s.neveEm(x, z), l.x, l.y, dtReal);
     }
-    ceu.atualizar(et, climaAgora, rig.focus, dt, pipeline.scale / 100);
+    ceu.atualizar(et, climaAgora, rig.focus, dt);
     // R14: a mancha de contato puxada para o lado oposto ao sol (sem sol volta ao pé).
     atualizarSolDaMancha(ceu.forcaSolVisivel, ceu.luminaresAgua.sol);
     // R4: no banhado a névoa baixa engrossa de madrugada e de manhã cedo, mais
@@ -4575,14 +4575,13 @@ function quadroDoLoop(now: number): void {
       rig.focus,
       { x: world.wind.dir.value.x, y: world.wind.dir.value.y, forca: world.wind.force.value },
       ceu.luzCena,
-      pipeline.scale / 100,
       ceu.noiteAgora,
     );
   }
   // AC12: os buffers do vento visível (escondido quando nada vive: custo zero na calmaria).
   const alvo = pipeline.getSize();
-  ventoVisivel.atualizar(alvo.h, alvo.dpr * (pipeline.scale / 100), ceu?.luzCena ?? world!.hemi.color);
-  arVento.atualizar(rig.focus, alvo.w, alvo.h, alvo.dpr * (pipeline.scale / 100), ceu?.luzCena ?? world!.hemi.color,
+  ventoVisivel.atualizar(alvo.h, alvo.dpr, ceu?.luzCena ?? world!.hemi.color);
+  arVento.atualizar(rig.focus, alvo.w, alvo.h, alvo.dpr, ceu?.luzCena ?? world!.hemi.color,
     ceu && world!.grama ? { grama: world!.grama.uniforms, luz: ceu.luzNoChao } : undefined);
   desempenho.marca(F.particulas);
   // Nuvens: a máscara anda com o vento e fica mais densa com o céu fechado.

@@ -451,9 +451,8 @@ export class Ceu {
     scene.background = new THREE.Color(this.pal.horizonteDia);
   }
 
-  /** Aplica um estado do relógio e do clima no mundo e na câmera. B74: `escala` é a do alvo da cena (1 = tela), que a estrela, em px, acompanha. */
-  atualizar(estado: EstadoTempo, clima: EstadoClima, focus: THREE.Vector3, dt = 0, escala = 1): void {
-    this.estrelaMat.size = ESTRELA_PX * escala;
+  /** Aplica um estado do relógio e do clima no mundo e na câmera. */
+  atualizar(estado: EstadoTempo, clima: EstadoClima, focus: THREE.Vector3, dt = 0): void {
     const pal = this.pal;
     const claro = estado.luzSolar;
     const elev = estado.elevacaoSol;

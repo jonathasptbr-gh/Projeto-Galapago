@@ -97,12 +97,6 @@ O mesmo quadro do NATURAL, na mesma resolução e com a mesma cor em cada estado
 - **Trocar o MODO** (`cicloModo`): os programas da copa compilam no toque, com um desenho a mais que leva todas as espécies (`porFloraDeAquecer`), e ficam guardados. O mapa de sombra troca de tamanho e o velho sai da memória. Na volta, o Natural tem os programas, a geometria e o mapa de antes.
 - A vista próxima segue ortográfica (`CAMERA_PROXIMA.cabe`), até o operador decidir.
 
-## Estilo artístico
-
-Arquivos: `estilo_imagem.ts`, `estilo2.ts`, `estilo_pintura.ts`, `sim/imagem.ts`, `sim/estilo2.ts`
-
-A pintura de antes do modo Artístico: fora do jogo, a tirar do código.
-
 ## Sombra do sol
 
 Arquivos: `sombra_tela.ts`, `sombra_cache.ts`, `sombra_blocos.ts`, `sombra_juntas.ts`, `sombra_e*.ts`, `sombra_indexada.ts`, `sombra_a*.ts`, `sombra_chao.ts`, `sombra_contorno.ts`, `sombra_faixa.ts`, `sombra_mistura.ts`, `caixa_sombra.ts`, `copa_sombra_simples.ts`

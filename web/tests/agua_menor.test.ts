@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { alvoDaAgua, aguaMenor, FRAGMENTO_COMPOR, OpcaoDaAgua, prepararAguaMenor } from '../src/agua_menor';
-import { configurarQualidadeAgua, copiarFundoAgua, definirPesoCheia, ligarFundoAgua, ligarReflexoDaAgua, luzAgua, materialAguaRasa, trocarAguaDoModo } from '../src/agua_relevo_view';
+import { configurarQualidadeAgua, copiarFundoAgua, definirPesoCheia, ligarFundoAgua, ligarReflexoDaAgua, luzAgua, materialAguaRasa } from '../src/agua_relevo_view';
 import type { Pipeline } from '../src/render';
 import { PERFIS } from '../src/qualidade';
 import { etapasDoJogo, type ContextoTesteGpu } from '../src/teste_gpu_jogo';
@@ -37,7 +37,7 @@ function jogo(laminas: THREE.Mesh[]) {
     renderBufferDirect: (_c: unknown, _s: unknown, _g: unknown, m: THREE.Material) => { feito.push([m.name, atual === alvo ? 'cena' : `${atual!.width}x${atual!.height}`, m.opacity]); },
   } as unknown as THREE.WebGLRenderer;
   const fundoAgua = { textura: new THREE.FramebufferTexture(W, H), profundidade: null, alvoProf: null, copiado: false };
-  const pipeline = { renderer: r, antesDaCena: null as Pipeline['antesDaCena'], fundoAgua, estiloImagem: null as Pipeline['estiloImagem'] };
+  const pipeline = { renderer: r, antesDaCena: null as Pipeline['antesDaCena'], fundoAgua };
   ligarFundoAgua(fundoAgua);
   configurarQualidadeAgua(true, true, 'ceu');
   ligarReflexoDaAgua(pipeline);
@@ -158,38 +158,16 @@ describe('o quadro', () => {
     expect(j.atual()).toBe(j.alvo);
   });
 
-  it('fora da ALTA e do NATURAL a água é a cheia', () => {
+  it('fora da ALTA a água é a cheia', () => {
     const m = rio(), j = jogo([m]);
     aguaMenor.escolha = 3;
     j.quadro();
     expect(alvoDaAgua()).toBeDefined();
-    j.pipeline.estiloImagem = {} as never;
-    expect(j.quadro()).toEqual([]);
-    expect([alvoDaAgua(), m.material]).toEqual([undefined, expect.objectContaining({ defines: { BEIRA_VIVA: '' } })]);
-    j.pipeline.estiloImagem = null;
-    expect(j.quadro()).toHaveLength(2);
     configurarQualidadeAgua(false, true, 'ceu');
     expect(j.quadro()).toEqual([]);
-    expect(alvoDaAgua()).toBeUndefined();
-  });
-
-  it('trocar o MODO compila já a lâmina de todas as águas, no alvo da cena', () => {
-    const rios = rio(), poca = pocas(), j = jogo([rios, poca]), pedidos: unknown[] = [], cena = new THREE.Scene();
-    // A poça sem água está escondida, e o desenho parou noutro alvo.
-    poca.visible = false;
-    j.pipeline.renderer.setRenderTarget(null);
-    cena.add(rios, new THREE.Mesh(rios.geometry, rios.material), poca);
-    Object.assign(j.pipeline.renderer, {
-      properties: { get: () => ({ programs: new Map() }) },
-      compile: (g: THREE.Object3D, _: unknown, luzes: unknown) => { pedidos.push([g.children.map((o) => ((o as THREE.Mesh).material as THREE.Material).name), j.atual() === j.alvo, luzes === cena]); },
-    });
-    aguaMenor.escolha = 3;
-    trocarAguaDoModo({ ...j.pipeline, target: j.alvo }, cena, new THREE.OrthographicCamera());
-    expect(rios.material).toHaveProperty('defines.AGUA_COMPOR');
-    trocarAguaDoModo({ ...j.pipeline, estiloImagem: {} as never, target: j.alvo }, cena, new THREE.OrthographicCamera());
-    expect(rios.material).not.toHaveProperty('defines.AGUA_COMPOR');
-    expect(pedidos).toEqual(Array(2).fill([['agua_contorno', 'agua_contorno'], true, true]));
-    expect(j.atual()).toBeNull();
+    expect([alvoDaAgua(), m.material]).toEqual([undefined, expect.objectContaining({ defines: { BEIRA_VIVA: '' } })]);
+    configurarQualidadeAgua(true, true, 'ceu');
+    expect(j.quadro()).toHaveLength(2);
   });
 
   it('o alvo velho se solta na troca da opção e da tela; no teste os dois ficam', () => {

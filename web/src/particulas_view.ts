@@ -348,9 +348,7 @@ export class Particulas {
 
   /**
    * Atualiza os uniforms. `dt` é tempo REAL (as partículas não aceleram junto
-   * com o relógio do jogo), `vento` é o campo já uniformizado e `escala`, a
-   * escala de render (1 = 100%): o floco é px do alvo da cena, e num alvo
-   * menor ficaria maior na tela. `noite` (0–1): a `luz` já é a do chão, e a
+   * com o relógio do jogo), `vento` é o campo já uniformizado. `noite` (0–1): a `luz` já é a do chão, e a
    * partícula a recebe inteira; pesada outra vez pela força, sumia no escuro.
    */
   atualizar(
@@ -360,7 +358,6 @@ export class Particulas {
     foco: THREE.Vector3,
     vento: { x: number; y: number; forca: number },
     luz: THREE.Color,
-    escala = 1,
     noite = 0,
   ): void {
     const ano = fracaoDoAno(estado);
@@ -403,7 +400,6 @@ export class Particulas {
       (u.uVento.value as THREE.Vector2).set(vx, vz);
       (u.uLuz.value as THREE.Color).copy(this.luz);
       u.uLuzForca.value = luzForca;
-      if (u.uEscala) u.uEscala.value = escala;
       (u.uCentro.value as THREE.Vector3).copy(this.centro);
       (u.uCaixa.value as THREE.Vector3).set(caixa.largura, caixa.altura, caixa.profundidade);
       (u.uDesloc.value as THREE.Vector2).copy(this.desloc);
@@ -582,7 +578,6 @@ export class Particulas {
       uniforms: {
         ...uniformsDaCaixa(this.cfg.neve, caixa),
         uTamanho: { value: tamanho },
-        uEscala: { value: 1 },
       },
       vertexShader: `
         attribute float aSemente;
@@ -592,7 +587,6 @@ export class Particulas {
         uniform vec2 uDesloc;
         uniform float uDeriva;
         uniform float uTamanho;
-        uniform float uEscala;
         uniform float uOpacidade;
         uniform vec3 uCentro;
         uniform vec3 uCaixa;
@@ -607,7 +601,7 @@ export class Particulas {
           ${GLSL_CAIXA}
           vAlpha = uOpacidade * smoothstep(0.0, 1.6, borda);
           gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
-          gl_PointSize = max(1.0, uTamanho * uEscala);
+          gl_PointSize = max(1.0, uTamanho);
         }
       `,
       fragmentShader: `

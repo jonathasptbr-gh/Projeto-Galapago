@@ -15,7 +15,7 @@ import {
   BOCA_LADO, COMPRIMENTO_BICHO, GLSL_BICHO_ANIMA, GLSL_ESQUILO, TOM_BICHO, desenharEsquilo, disco, facesDoIcosaedro, geometriaDaMalha, moverEsquilo,
   novaMalhaBicho, triBicho, type CorpoEsquilo,
 } from './bichos_forma';
-import { virarPara } from './sim/imagem';
+import { virarPara } from './sim/angulos';
 import { GRAMA_SOME } from './sim/grama_lote';
 import { ORCAMENTO } from './sim/ritmo_quadros';
 import { smoothstep } from './sim/rng';
@@ -248,8 +248,8 @@ export function geometriaRasteira(cartao: number): THREE.BufferGeometry {
 }
 
 export interface CenarioVivoView {
-  /** R18: `extra` traz os abalos e o vento que leva os voadores. B74: `escala` é a do alvo da cena (1 = tela), que o vagalume, em px, acompanha. */
-  quadro(dt: number, j: JogadorMicro, ctx: ContextoCena, m: MundoCenaView, fugindo: readonly { x: number; z: number }[], extra?: ExtraCena, escala?: number): void;
+  /** R18: `extra` traz os abalos e o vento que leva os voadores. */
+  quadro(dt: number, j: JogadorMicro, ctx: ContextoCena, m: MundoCenaView, fugindo: readonly { x: number; z: number }[], extra?: ExtraCena): void;
   chamar(x: number, z: number, m: MundoCenaView, noite: boolean): number;
   /**
    * R17 (d): o chão mudou (cratera, aterro): relê a altura das plantas e dos
@@ -839,9 +839,8 @@ export function criarCenarioVivoView(scene: THREE.Scene, semente: number, vento?
 
   return {
     sim,
-    quadro(dt, j, ctx, m, fugindo, extra, escala = 1) {
+    quadro(dt, j, ctx, m, fugindo, extra) {
       tempo += dt;
-      matLuzes.size = VN.px * escala;
       // R10: borboleta e libélula no tamanho novo (fixo desde o R19).
       const kb = BN.x;
       sim.passo(dt, j, ctx, m, fugindo, extra);

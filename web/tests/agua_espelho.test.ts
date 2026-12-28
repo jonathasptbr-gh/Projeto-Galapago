@@ -628,7 +628,7 @@ describe('o espelho de plantas', () => {
       getRenderTarget: () => alvo, setRenderTarget: (t: unknown) => feito.push(t === alvo ? 'cena' : 'outro'), copyFramebufferToTexture: () => feito.push('cor'), copyTextureToTexture: () => feito.push('prof'),
       renderLists: { get: () => ({ opaque: [], transparent: naLista.map((object) => ({ object, geometry: object.geometry, material: object.material, group: null })) }) },
     });
-    const pipeline = { renderer: r, antesDaCena: null as Pipeline['antesDaCena'], fundoAgua: fundo, estiloImagem: null };
+    const pipeline = { renderer: r, antesDaCena: null as Pipeline['antesDaCena'], fundoAgua: fundo };
     ligarReflexoDaAgua(pipeline);
     const quadro = (): string[] => { fundo.copiado = false; pipeline.antesDaCena!(cena, camera(), 720, 1280); feito.length = 0; copiarFundoAgua(r, cena, camera()); return [...feito]; };
     expect([quadro(), luzAgua.tAguaProf.value, espelhos.length]).toEqual([['cor'], null, 1]);
@@ -687,7 +687,7 @@ describe('o espelho de plantas', () => {
     Object.assign(cru, { info: { render: cru.info.render, programs: [] }, domElement: ouvinte, getContext: () => ({ readPixels() {} }) });
     let desenhos = 0;
     const pipeline = {
-      renderer: r, dpr: 1, uniforms: { uBrumaForca: { value: 0 } }, antesDaCena: null as Pipeline['antesDaCena'], fundoAgua: { copiado: false } as never, estiloImagem: null,
+      renderer: r, dpr: 1, uniforms: { uBrumaForca: { value: 0 } }, antesDaCena: null as Pipeline['antesDaCena'], fundoAgua: { copiado: false } as never,
       render(c: THREE.Scene, k: THREE.Camera) { desenhos++; this.antesDaCena?.(c, k, 720, 1280); },
     };
     const cam = camera(), teste = new TesteGpuJogo({

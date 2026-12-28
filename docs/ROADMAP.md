@@ -60,8 +60,7 @@ Na ordem, com o "sim" do operador; em paralelo, só lotes sem arquivos em comum.
 | ES1 | **Escalada** | três alturas fixas (anda, pula, agarra e puxa), traço que mostra o arco do pulo e o ponto em que não passa, fiel ao caminho, apoio igual ao topo desenhado ([núcleo](conceito/nucleo.md#escalada-decidido-pelo-operador)); antes do foco |
 | FC1 | **Modo foco** | parar o dedo no desenho acinzenta a tela e marca comida, água, abrigo, perigo e rastro nas cores das barras ([núcleo](conceito/nucleo.md#modo-foco-decidido-pelo-operador)) |
 | OT | **Fila de otimização** | um lote por linha do [Estacionamento](conceito/README.md#estacionamento), nesta ordem, com a montanha fixa no ar: água (DS7), abertura (DS21) |
-| AE1 | **[Estilo novo no Artístico](conceito/estilo.md#estilo-novo-decidido-pelo-operador)** | à frente da fila (operador): o pacote inteiro, no lugar da pintura |
-| AC11b | **Artístico: cortes** | o modo econômico: os cortes C1–C12 do [estilo](conceito/estilo.md#cortes-do-modo-artístico), com a mecânica visível; depois do AE1 e da fila do Natural |
+| AC11b | **Artístico: cortes** | o modo econômico: os cortes C1–C12 do [estilo](conceito/estilo.md#cortes-do-modo-artístico), com a mecânica visível; depois da fila do Natural |
 | AC9b | **Instância em 2 `vec4`** | no lugar da matriz de instância; mexe em todo patch que lê a matriz |
 | LC6 | **Pântano como brejo de amieiros** | chão encharcado, poça escura, árvore de pé na água |
 | LC9, LC12 | **Bolsões frios; vida no cume** | peças frias na serra e na montanha; líquen, neve na fenda e ninho no alto |
@@ -111,7 +110,7 @@ A ordem sai do E6; a lista é o estoque por sistema, não uma sequência. Cada g
 | # | item | o que entrega |
 |---|------|---------------|
 | 5b | **Revisão visual da neve** | levantar com capturas (chão, copas, flora, água, criatura, céu, partículas, transições, a faixa nova da janela que nasce sem neve) e corrigir; a chuva é a referência |
-| 21 | **Calibragem visual** | passada única sobre luz, paleta, neblina, partículas, UI, feedback e som (caçador, interface e música, que faltam); com o R3 e o que sobrar dos RT |
+| 21 | **Calibragem visual** | passada única sobre luz, paleta, neblina, partículas, UI, feedback e som (caçador, interface e música, que faltam); com o que sobrar dos RT |
 | 22 | **Otimização final** | o que sobrar do acabamento, com a fauna e a criatura na conta: 60 fps no celular alvo; propostas DS3, DS4, DS6, DS7 e DS14 do Estacionamento |
 
 ## Estacionamento

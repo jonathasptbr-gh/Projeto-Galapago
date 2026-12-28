@@ -34,7 +34,6 @@ import { TAMANHO_CHUNK } from './sim/mapa/campo';
 import type { EdicaoRelevo } from './sim/mapa/edicao_relevo';
 import { craterasDoChunk } from './sim/flora_plano';
 import { quadrosDaMataNoChunk } from './sim/mapa/mancha_contato';
-import { etapasPintura } from './estilo_pintura';
 import { categoriaDe, CATEGORIAS, type Categoria } from './visibilidade';
 import { foraDaSombra } from './visibilidade_etapas';
 import type { PerfilQualidade } from './qualidade';
@@ -852,7 +851,6 @@ export function etapasDoJogo(ctx: ContextoTesteGpu): EtapaGpu[] {
     { id: 'zoom-perto', rotulo: 'zoom mais perto (ortográfica)', aplicar: () => ctx.chegarPerto(false) },
     { id: 'camera-proxima', rotulo: 'CÂMERA PRÓXIMA (zoom mais perto, perspectiva)', aplicar: () => ctx.chegarPerto(true) },
   );
-  etapas.push(...etapasPintura(pipeline));
   for (const dpr of [1.5, 1]) {
     if (pipeline.dpr <= dpr) continue;
     etapas.push({
