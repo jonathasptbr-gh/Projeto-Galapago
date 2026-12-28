@@ -199,7 +199,12 @@ test('opções abrem pela HUD real', async ({ page }) => {
     const botao = document.getElementById('modo');
     const cena = g.world.group.parent;
     const medir = () => {
-      g.pipeline.render(cena, g.rig.camera);
+      // Os blocos da sombra também são copas, e se montam aos poucos, pelo relógio: a conta espera por eles.
+      for (let i = 0; i < 240; i++) {
+        g.invalidarSombra('e2e');
+        g.pipeline.render(cena, g.rig.camera);
+        if (i && g.blocosSombra.pendentes + g.blocosSombra.juntas.faltam === 0) break;
+      }
       const s = g.world.sun.shadow, copas = [];
       cena.traverse((o) => { if (o.geometry?.attributes.aT3) copas.push('aMassaT3' in o.geometry.attributes); });
       return { texto: botao.textContent, w: g.pipeline.getSize().w, calls: g.pipeline.getStats().calls, salvo: localStorage.getItem('galapago-modo'),
