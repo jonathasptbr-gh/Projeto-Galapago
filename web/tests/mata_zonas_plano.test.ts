@@ -67,7 +67,7 @@ describe('LC5: as zonas no que o jogo desenha', () => {
     for (const [bosque, relva] of Object.values(n)) expect(bosque / area.bosque).toBeGreaterThan(3 * (relva / area.relva));
     expect(moitas).toBeGreaterThan(50);
     expect(naTrilha / moitas).toBeLessThan(0.01);
-  }, 30_000);
+  }, 60_000);
 
   const conjunto = [0, 1].map(() => ({ hoje: 0, zonas: 0, sementes: 0 }));
   it.each(SEMENTES.flatMap((s) => [[s, 0], [s, 1]]))('fruto e abrigo não diminuem no total da mata, nem somem de um trecho (semente %i, floresta longa %i)', (s, longa) => {

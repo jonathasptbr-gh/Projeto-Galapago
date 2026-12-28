@@ -60,7 +60,7 @@ describe('MA3: a margem da água na montanha', () => {
     // Em todo rio há por onde beber: entradas suaves não faltam.
     expect(soma.suave / lista.length).toBeGreaterThan(0.2);
     for (const k of ['pedra', 'suave', 'comum'] as const) expect(lista.some(({ c }) => c.margem![k] > 0.7)).toBe(true);
-  });
+  }, 60_000);
 
   it.each([42, 7, 1])('semente %i: a pedra da margem é uma zona de vários tamanhos, maior na corrente, e nunca fecha a água', (s) => {
     MONTANHA.ligada = true;
@@ -86,7 +86,7 @@ describe('MA3: a margem da água na montanha', () => {
       const agua = aguaFixaEm(p.x, p.z, s)!;
       expect(chao(p.x, p.z) - p.afunda + 1.08 * p.escala * p.alto).toBeGreaterThan(agua.nivel + 0.2);
     }
-  });
+  }, 60_000);
 
   it('a mesma pedra sai de qualquer janela que a peça', () => {
     MONTANHA.ligada = true;

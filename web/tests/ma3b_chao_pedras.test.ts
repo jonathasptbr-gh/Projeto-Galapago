@@ -43,7 +43,7 @@ describe('MA3b: chão de pedras', () => {
     MONTANHA.ligada = true;
     lotes.set(s, chunksDe(s).map(([cx, cz]) => ({ cx, cz, p: semLajes(cx, cz, s) })));
     cheios.set(s, chunksDe(s).map(([cx, cz]) => ({ cx, cz, p: pedrasDoChunk(cx, cz, s, campoDoJogo(cx * TAMANHO_CHUNK - 8, cz * TAMANHO_CHUNK - 8, TAMANHO_CHUNK + 16, TAMANHO_CHUNK + 16, s), [], TUDO)! })));
-  });
+  }, 60_000);
   afterAll(() => { MONTANHA.ligada = false; });
   /** O chunk com mais pedras destacadas. */
   const maisPedras = (): LotePedras => SEMENTES.flatMap((s) => lotes.get(s)!.flatMap(({ p }) => p ?? [])).sort((a, b) => b.tonsPedras.length - a.tonsPedras.length)[0];

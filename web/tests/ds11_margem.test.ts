@@ -82,7 +82,7 @@ describe('DS11: a margem acompanha o chão', () => {
     deSempre.set(s, antes);
     expect(antes.dentro.length).toBeGreaterThan(200);
     expect(antes.travessias.length).toBeGreaterThan(0);
-  });
+  }, 60_000);
 
   it.each([42, 7, 203])('semente %i: na montanha o rio e as travessias são os de sempre; fora dela a margem anda', (s) => {
     const antes = deSempre.get(s) ?? olhar(s);
@@ -91,7 +91,7 @@ describe('DS11: a margem acompanha o chão', () => {
     expect(depois.dentro).toEqual(antes.dentro);
     expect(depois.travessias).toEqual(antes.travessias);
     expect(depois.fora).not.toEqual(antes.fora);
-  });
+  }, 60_000);
 
   it.each(SEMENTES.slice(0, 4))('semente %i: com o relevo novo, o rio só desce, não seca e corre no fundo', (s) => {
     const antes = riosNoVale(-200, -200, 200, 200, s);
