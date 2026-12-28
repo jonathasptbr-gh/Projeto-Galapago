@@ -27,7 +27,11 @@ O que já se joga (barra, toque e marca, comer, dormir, caçadores, fases, relat
 - **O começo do traço é um joystick:** enquanto é curto, não desenha caminho e move o animal direto, de bem lento até o passo normal, conforme a distância do dedo ao ponto em que tocou. Dedo parado ali mantém a velocidade; soltar para na hora, sem deslizar. O tempo corre normal.
 - **Passando do limite, vira o caminho desenhado,** que começa limpo no animal, e com o mesmo dedo não volta a ser joystick. Traço rápido vai direto ao caminho, sem tranco. O caminho trota; segurar com caminho corre. O limite (cerca de um dedo de largura) se acerta no aparelho.
 - **Interagir:** parado e perto de algo, um ícone mostra a ação (pegar, copiar, mexer), só o do item mais próximo; dois toques em qualquer lugar da tela interagem, sem tocar no item.
-- **Andando, correndo ou em perigo** não há ícone, e dois toques são o pulo.
+- **Andando, correndo ou em perigo** não há ícone, e dois toques são o pulo ou a técnica que o substitui.
+- **Segurar parado** alterna entre as duas formas.
+- **Segurar correndo** ativa a habilidade de movimento; a corrida é a básica.
+- **Um toque, andando ou correndo,** ativa a habilidade de alvo ou de percurso, como um tiro. Um toque depois dele pode reagir ao primeiro disparo.
+- **Dois toques** são pulo, esquiva ou ataque (bote). O pulo automático basta em quase todo o jogo, então o gesto fica livre para técnicas especiais de movimento.
 
 ## Perigo e combate (decidido pelo operador)
 
@@ -41,6 +45,10 @@ O que já se joga (barra, toque e marca, comer, dormir, caçadores, fases, relat
 - **A forma se merece** pela convivência (acompanhar, beber onde ele bebe, defender), não por um toque. O animal agressivo não deixa chegar perto para copiar (decidido pelo operador).
 - **O começo é a bola de pelo,** um slime peludo ([desenho](../estudos/bola-de-pelo/conceito-1-slime.jpg)): low poly, sem pernas, anda quicando (parada, carga, salto, pouso).
 - **Cada animal usa o elemento do seu jeito:** um bisão e uma águia com fogo têm habilidades e estilos diferentes.
+- **Cada arquétipo tem uma de três categorias** (decidido pelo operador), que diz como o elemento entra nas habilidades. Os exemplos são dele, com terra, ao segurar correndo:
+  - **agressivo**, destrói e fere: junta uma onda de terra atrás de si, que desliza para a frente quando ele esbarra ou chega ao fim do caminho;
+  - **defensivo**, protege e constrói, em geral somando ao mundo: armadura de pedra, sem dano nem atordoamento durante a corrida;
+  - **evasivo**, move-se e escapa: corre por baixo da terra, mais devagar, imune a obstáculo e ataque da superfície.
 
 ## Elementos
 
@@ -91,7 +99,7 @@ As barras de fome, sede e sono saem com as necessidades. **A rever com o operado
 
 ### Modo foco (decidido pelo operador)
 
-- **Entrar:** desenhando a rota, o dedo para na tela por cerca de 1 segundo (o tremor não conta). Segurar parado sem ter desenhado continua sendo da habilidade, e segurar com rota, da corrida.
+- **Entrar:** desenhando a rota, o dedo para na tela por cerca de 1 segundo (o tremor não conta). Segurar parado sem ter desenhado troca de forma, e segurar com rota é a habilidade de movimento.
 - **Sair:** voltar a desenhar, e a rota segue de onde estava, ou soltar o dedo, e ela anda a rota desenhada. A cor volta na hora.
 - **No foco:** a tela acinzenta aos poucos e o tempo quase para (~0,2×). Não custa nada à criatura.
 - **A marca tem a cor da barra que ela enche**, lida da mesma fonte (`CORES_BARRA`, com o tom do bioma), nunca copiada:
