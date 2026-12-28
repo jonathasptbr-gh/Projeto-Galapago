@@ -18,6 +18,7 @@ import { GLSL_POCA_GRAMA, UNIFORMES_POCA_GRAMA } from './poca_grama';
 import { BOIA_AFUNDA, BOIA_DESLIZA, BOIA_ERGUE, BOIA_GIRA, BOIA_LEVA, BOIA_TOMBA, GLSL_BOIA, criarOndasBoia } from './sim/boia_rastro';
 import { GLSL_VENTO_PORTE, PORTES } from './sim/vento_porte';
 import { FLOR_ACENO, GLSL_FLOR_VENTO } from './sim/flor_vento';
+import { lerVolume } from './sim/relevo';
 import { SOPRO_PONTA_TETO, alturaDoSopro } from './sim/sopro';
 import { UNIFORMES_FORTE, UNIFORME_SOPRO_BAIXO, criarUniformesPassagem } from './flora_vento';
 import { ALTURA, LARGURA } from './sim/natureza';
@@ -500,6 +501,9 @@ const BEIRA_VERTICE_DECL = `uniform float uVentoTime;
 uniform vec2 uVentoDir;
 uniform float uBeiraCheia;
 uniform float uSemMoitaMata;
+uniform sampler2D tSplat;
+uniform vec2 uChaoOrigem;
+uniform vec2 uChaoTam;
 varying float vBeiraTom;
 varying float vBeiraY;
 varying float vBeiraLado;
@@ -509,17 +513,19 @@ varying vec3 vNormalCima;
 ${GLSL_COMUM}${GLSL_BOIA}`;
 
 /** R62: a altura da moita, em lados do tufo: a do centro do tufo da ponta. */
-const MOITA_ALTURA = 1.15;
+export const MOITA_ALTURA = 1.15;
 /** R62: até quanto (rad) o desenho do tufo gira na tela. */
 const TUFO_GIRO = 0.7;
 /** R62: quanto a luz do tufo vem do lado da moita em que ele está. */
 const TUFO_FORA = 0.75;
-/** R62: quanto o tufo se afasta de quem passa ou se esconde, contra o painel que dobrava só no alto: a moita não descobre quem está dentro. */
+/** R62: quanto da `ABRE_PASSAGEM` o tufo anda: ele vai inteiro, e a moita não pode descobrir quem está dentro. */
 const TUFO_ABRE = 0.55;
 /** R62: quanto a luz do tufo é a de uma bola, dentro dele (a `BOLA` da copa). */
 const TUFO_BOLA = 0.15;
 /** R62: a cor no pé da moita e na ponta dela (× a da arte). */
 const TUFO_TOM = [0.7, 1.25] as const;
+/** R62: quanto acima da neve (u) sai o canto do tufo: o chão desce um pouco do centro ao canto. */
+const NEVE_FOLGA = 0.05;
 
 /**
  * O `instanceColor` (que o three liga sozinho com `USE_INSTANCING_COLOR`)
@@ -598,7 +604,7 @@ const BEIRA_VERTICE_CODIGO = `#include <begin_vertex>
       float tufoAlto = beiraAltura * parAlt / max(tufoLado, 1e-3);
       if (beiraArbusto > 0.5) {
         beiraAltura = ${f3(MOITA_ALTURA)} * tufoLado;
-        beiraPeso = pow(min(tufoAlto / ${f3(MOITA_ALTURA)}, 1.0), 1.5);
+        beiraPeso = pow(clamp(tufoAlto / ${f3(MOITA_ALTURA)}, 0.0, 1.0), 1.5);
       }
       float beiraVento = clamp(beiraFlex * beiraAltura * ventoPorte(beiraBaseMundo.xz, beiraFase, beiraRitmo / sqrt(beiraAltura), beiraAltura), -beiraTeto, beiraTeto);
       // B38: o sopro do bote (sim/sopro), radial a partir da linha do bote.
@@ -663,9 +669,11 @@ const BEIRA_VERTICE_CODIGO = `#include <begin_vertex>
 /**
  * R62: abre os tufos da moita no plano da tela, como o miolo da copa, depois do
  * `project_vertex`: o vento, a passagem e o fogo já andaram o centro. A sombra é
- * lida em cada canto, não só no centro.
+ * lida em cada canto, não só no centro. Na neve (alta `neve` u onde o splat é
+ * cheio), o canto que ficaria enterrado vem pelo raio da câmera até sair dela:
+ * não muda de lugar na tela, e a neve lisa não corta o tufo numa linha reta.
  */
-function comTufos(mat: THREE.Material): void {
+function comTufos(mat: THREE.Material, neve: number): void {
   encadearRemendo(mat, 'tufos', (shader) => remendar(shader, {
     vertice: [
       ['#include <project_vertex>', `#include <project_vertex>
@@ -673,6 +681,12 @@ function comTufos(mat: THREE.Material): void {
       if (vBeiraTufo.z > 0.5) {
         tufoAbre = vBeiraTufo.xy * tufoLado * (${f3(TUFO_AFINA[0])} - ${f3(TUFO_AFINA[1])} * tufoAlto) * beiraSobra * (1.0 - beiraMata * uSemMoitaMata);
         mvPosition.xy += tufoAbre;
+        float tufoNeve = texture2D(tSplat, (beiraBaseMundo.xz - uChaoOrigem) / max(uChaoTam, vec2(0.001))).r;
+        if (tufoNeve > 0.0) {
+          vec3 tufoVista = isPerspectiveMatrix(projectionMatrix) ? -normalize(mvPosition.xyz) : vec3(0.0, 0.0, 1.0);
+          float tufoFunda = ${f3(neve + NEVE_FOLGA)} * tufoNeve - tufoAlto * tufoLado * beiraSobra - dot(tufoAbre, viewMatrix[1].xy);
+          mvPosition.xyz += tufoVista * max(0.0, tufoFunda) * smoothstep(0.0, 0.2, tufoNeve) / max(dot(tufoVista, viewMatrix[1].xyz), 0.3);
+        }
         gl_Position = projectionMatrix * mvPosition;
       }`],
       ['#include <worldpos_vertex>', `#include <worldpos_vertex>
@@ -727,10 +741,10 @@ export function comBoiaSobreALamina(mat: THREE.Material): void {
 }
 
 /**
- * R23: a sombra do sol do arbusto sai dos próprios cartões, e um painel em pé
- * lido de raspão vira listras verticais de sombra das suas folhas. O arbusto lê
+ * R23: a sombra do sol da moita sai dos próprios tufos, deitados, e o tufo da
+ * tela cruza o deitado: sem folga, metade dele escurece num corte reto. A moita lê
  * o mapa esta distância (u) mais perto do sol: a sombra do vizinho, da copa e do
- * lado de trás da moita fica; a da folha rente, não.
+ * lado de trás da moita fica; a do tufo nele mesmo, não.
  */
 export const FOLGA_SOMBRA_ARBUSTO = 0.4;
 
@@ -1516,8 +1530,8 @@ const TOPO_SOBRE_ALTURA: Record<(typeof CAMADAS_GRAMA)[number], number> = {
 /**
  * B38/B50f: o teto do sopro do pulo na ponta (`soproPonta`: `SOPRO_PONTA_TETO` ×
  * a altura efetiva) da planta mais alta do balde. A altura sai da parte y da
- * extensão, sem passar por baixo: a planta pendida soma os três eixos. A
- * beira tem no mínimo a copa deitada do arbusto (altura 1, peso 0,6). Só com
+ * extensão, sem passar por baixo: a planta pendida soma os três eixos. O tufo
+ * da moita leva a altura da moita com o peso da dele, e nunca anda mais que a própria. Só com
  * um sopro vivo (`soprando`): sem ele a caixa não carrega essa folga, que
  * poria 6 a 9 % a mais de grama fora da tela no desenho de todo quadro.
  */
@@ -1525,7 +1539,7 @@ function folgaDoSopro(ext: ArrayLike<number>, camada: (typeof CAMADAS_GRAMA)[num
   let h2 = 0;
   for (let a = 0; a < 3; a++) h2 += Math.max(-ext[a * 6 + 4], ext[a * 6 + 5]) ** 2;
   const h = Math.max((alto * Math.sqrt(h2)) / TOPO_SOBRE_ALTURA[camada], 0.05);
-  return SOPRO_PONTA_TETO * Math.max(alturaDoSopro(h), camada === 'beira' ? 0.6 : 0);
+  return SOPRO_PONTA_TETO * alturaDoSopro(h);
 }
 
 /** Há sopro vivo nas plantas baixas? (`uSoproBaixo`: os vivos vêm primeiro, a força é o 6º número.) */
@@ -1879,7 +1893,7 @@ export function criarSistemaGrama(
   if (nuvens) comSombraDeNuvens(matBeira, nuvens);
   patch(matBeira, BEIRA_VERTICE_DECL, BEIRA_VERTICE_CODIGO, BEIRA_FRAGMENTO_DECL, BEIRA_FRAGMENTO_CODIGO, 'grama-beira');
   comBoiaSobreALamina(matBeira);
-  comTufos(matBeira);
+  comTufos(matBeira, lerVolume((cfg as { visual?: { volume?: unknown } } | null)?.visual?.volume).neve_altura);
   comFolgaNaSombraDoArbusto(matBeira);
   // AC9: atributos de vértice compactos (f16, int8, uint16), mesmo shader.
   const geoBeira = compactarGeometria(geometriaBeira());

@@ -5,7 +5,7 @@ import { criarSistemaGrama, FOLGA_DINAMICA, SOBE_BEIRA, type CamadasGrama } from
 import { cortarFloraNaTela } from '../src/recorte_flora';
 import { cortarGramaNaTela, estadoRecorteGrama, MARGEM_RECORTE_GRAMA, registrarRecorteGrama } from '../src/recorte_grama';
 import { esquecerTrocas, restaurarTrocas } from '../src/recorte_instancias';
-import { pontosCartao, pontosCerdas, pontosDaBeira, pontosFlor } from '../src/sim/grama_caixas';
+import { esbeltezDaBeira, pontosCartao, pontosCerdas, pontosDaBeira, pontosFlor } from '../src/sim/grama_caixas';
 import { gramaDosChunks } from '../src/sim/mapa/grama_chunk';
 import { SOPRO_PONTA_TETO, alturaDoSopro } from '../src/sim/sopro';
 import { lerGrama } from '../src/sim/vegetacao';
@@ -55,7 +55,7 @@ const FORMAS = { cartoes: pontosCartao(), tufos: pontosCerdas(larg), flores: pon
 function vertices(nome: (typeof CAMADAS)[number], m: THREE.InstancedMesh, i: number, alto: number, largo: number): THREE.Vector3[] {
   const out = new Float64Array(64 * 3);
   let p: ArrayLike<number> = out, n: number;
-  if (nome === 'beira') n = pontosDaBeira(m.instanceColor!.getX(i), m.instanceColor!.getZ(i), out);
+  if (nome === 'beira') n = pontosDaBeira(m.instanceColor!.getX(i), m.instanceColor!.getZ(i), esbeltezDaBeira(m.instanceMatrix.array, i), out);
   else { p = FORMAS[nome]; n = p.length / 3; }
   const sx = nome === 'tufos' ? largo : 1, sy = nome === 'cartoes' || nome === 'tufos' ? alto : 1;
   const mat = new THREE.Matrix4().fromArray(m.instanceMatrix.array, i * 16).premultiply(m.matrixWorld);

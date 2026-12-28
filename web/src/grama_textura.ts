@@ -234,6 +234,8 @@ export function arbustoFica(rho: number): number {
 }
 /** R62: as folhas do tufo, em camadas do fundo escuro à frente clara: quantas, a faixa do raio em que nascem e o tom (0 base, 1 topo da paleta). */
 const TUFO_CAMADAS: readonly { n: number; de: number; ate: number; tom: readonly [number, number] }[] = [
+  // As folhas apontam para fora: sem esta, o centro do tufo fica furado e mostra quem se esconde.
+  { n: 24, de: 0, ate: 0.25, tom: [0.1, 0.4] },
   { n: 150, de: 0, ate: 0.84, tom: [0.1, 0.4] },
   { n: 80, de: 0.4, ate: 0.9, tom: [0.25, 0.65] },
   { n: 70, de: 0, ate: 0.8, tom: [0.35, 0.8] },

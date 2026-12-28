@@ -4,11 +4,9 @@ import superficieJson from '../../dados/superficie.json';
 import type { ItemFlora } from '../src/sim/flora_plano';
 import {
   ABRIGA, MANCHA_CONTATO, MANCHA_PADRAO, PASSO_SOMBRA_MOITA, RAIO_PLANTA,
-  abrigoDePlantasEm, manchaComSol, moitasDaBeira, plantasDeAbrigo, sombraDasMoitas,
+  TUFOS_NA_SOMBRA, abrigoDePlantasEm, manchaComSol, moitasDaBeira, plantasDeAbrigo, sombraDasMoitas,
 } from '../src/sim/mapa/mancha_contato';
-import { BEIRA_COLUNAS, CARTAO_ARBUSTO, CARTAO_ARBUSTO_FLOR, cartoesDaBeira, COPA_DEITADA_V, type PlantaBeira } from '../src/sim/mapa/beira_plantas';
-import { instanciarGrama, prepararCamposGrama } from './apoio/de_uma_vez';
-import { pontosDaBeira } from '../src/sim/grama_caixas';
+import { BEIRA_COLUNAS, CARTAO_ARBUSTO, CARTAO_ARBUSTO_FLOR, cartoesDaBeira, ladoDoTufo, tufosDoCartao, type PlantaBeira } from '../src/sim/mapa/beira_plantas';
 import { raioCopaArbusto, texturaBeira } from '../src/grama_textura';
 import { ALFA_BEIRA, FOLGA_SOMBRA_ARBUSTO, atlasDaBeira, criarSistemaGrama } from '../src/grama_view';
 import { criarNuvens } from '../src/nuvens';
@@ -18,7 +16,7 @@ import { CAMADA_SO_SOMBRA, LARGURA_SOMBRA_ARBUSTO, malhaSombraMoitas } from '../
 
 /**
  * R14 / R14b / R14c: a mancha de contato (só a dos cogumelos, no padrão A
- * fixo), o abrigo das plantas e a sombra do sol da moita da beira (R23: os cartões dela).
+ * fixo), o abrigo das plantas e a sombra do sol da moita da beira (os tufos dela).
  */
 
 const item = (malha: string, x: number, z: number, sombra: boolean, tipo: ItemFlora['tipo'] = 'arbusto'): ItemFlora => ({
@@ -75,32 +73,47 @@ describe('R14b: a moita da beira — abrigo e só a sombra do sol', () => {
   });
 });
 
-describe('R23: a sombra da moita são os cartões dela', () => {
+describe('R23, R62: a sombra da moita são os tufos dela', () => {
   const chao = (x: number, z: number): number => 0.1 * x - 0.05 * z;
-  // Muitas posições: o molho (5 a 7 cartões, giro, flor) sai do hash delas.
+  // Muitas posições: o domo (rumos, alturas, flor) sai do hash delas.
   const arbustos = Array.from({ length: 24 }, (_, i) => ({ ...beira(2 + (i % 6) * 2.3, 2 + Math.floor(i / 6) * 3.1, 1), giro: i * 0.7, escala: 0.5 + 0.03 * i }));
   const s = sombraDasMoitas(arbustos, chao)!;
 
-  // A grama finca 2 cm abaixo do chão (`plantarEm`); a sombra, nele.
-  it('cada vértice está onde a grama desenha o cartão (matriz do lote × forma do shader)', () => {
-    const celulas = Array.from({ length: 16 }, () => 'g'.repeat(16));
-    const lote = instanciarGrama(prepararCamposGrama(celulas), superficieJson, { beira: cartoesDaBeira(arbustos), alturaChao: (x, z) => chao(x, z) + 0.02 });
-    const pts = new Float64Array(64 * 3);
-    const daTela: string[] = [], daSombra: string[] = [];
-    const chave = (x: number, y: number, z: number): string => [x, y, z].map((v) => (Math.round(v * 500) / 500 + 0).toFixed(3)).join(' ');
-    for (let i = 0; i < lote.beira; i++) {
-      const m = lote.matrizesBeira.subarray(i * 16, i * 16 + 16);
-      const n = pontosDaBeira(lote.tonsBeira[i * 3], lote.tonsBeira[i * 3 + 2], pts);
-      for (let k = 0; k < n; k++) {
-        const [x, y, z] = pts.subarray(k * 3, k * 3 + 3);
-        daTela.push(chave(m[0] * x + m[4] * y + m[8] * z + m[12], m[1] * x + m[5] * y + m[9] * z + m[13], m[2] * x + m[6] * y + m[10] * z + m[14]));
-      }
+  /** Os quadros da sombra, por moita: o centro, o lado e a altura de cada um. */
+  const quadros = Array.from({ length: s.length / (4 * PASSO_SOMBRA_MOITA) }, (_, q) => {
+    const v = [0, 1, 2, 3].map((k) => [...s.slice((q * 4 + k) * PASSO_SOMBRA_MOITA, (q * 4 + k) * PASSO_SOMBRA_MOITA + 3)]);
+    return { x: (v[0][0] + v[2][0]) / 2, z: (v[0][2] + v[2][2]) / 2, ys: v.map((p) => p[1]), lado: Math.hypot(v[1][0] - v[0][0], v[1][2] - v[0][2]) };
+  });
+
+  it('cada quadro está deitado no centro de um tufo da tela, do tamanho dele: os do pé e o mais alto', () => {
+    expect(quadros.length).toBe(arbustos.length * TUFOS_NA_SOMBRA);
+    arbustos.forEach((p, i) => {
+      const daTela = cartoesDaBeira([p]).flatMap((c) => tufosDoCartao(c).map((t) => ({ ...t, lado: ladoDoTufo(c.largura, t.altura) })));
+      const dela = quadros.slice(i * TUFOS_NA_SOMBRA, (i + 1) * TUFOS_NA_SOMBRA).map((q) => {
+        const t = daTela.find((d) => Math.hypot(d.x - q.x, d.z - q.z) < 1e-4)!;
+        expect(t).toBeDefined();
+        expect(q.lado).toBeCloseTo(t.lado, 4);
+        for (const y of q.ys) expect(y).toBeCloseTo(chao(t.x, t.z) + t.altura, 4);
+        return t;
+      });
+      expect(new Set(dela).size).toBe(TUFOS_NA_SOMBRA);
+      expect(Math.max(...dela.map((t) => t.altura))).toBe(Math.max(...daTela.map((t) => t.altura)));
+    });
+  });
+
+  it('os tufos que ficam de fora não fazem falta: a mancha cobre a de todos, do sol alto ao da tarde', () => {
+    for (const [elevacao, piso] of [[70, 0.97], [45, 0.92], [25, 0.8]]) {
+      const anda = 1 / Math.tan((elevacao * Math.PI) / 180);
+      let cheia = 0, coberta = 0;
+      arbustos.forEach((p, i) => {
+        const mancha = (t: { x: number; z: number }, altura: number, lado: number) => ({ x: t.x - p.x + Math.cos(i) * anda * altura, z: t.z - p.z + Math.sin(i) * anda * altura, r: lado / 2 });
+        const todos = cartoesDaBeira([p]).flatMap((c) => tufosDoCartao(c).map((t) => mancha(t, t.altura, ladoDoTufo(c.largura, t.altura))));
+        const dela = quadros.slice(i * TUFOS_NA_SOMBRA, (i + 1) * TUFOS_NA_SOMBRA).map((q) => mancha(q, q.ys[0] - chao(q.x, q.z), q.lado));
+        const cai = (l: typeof todos, x: number, z: number): boolean => l.some((m) => Math.hypot(m.x - x, m.z - z) < m.r);
+        for (let x = -3; x < 3; x += 0.06) for (let z = -3; z < 3; z += 0.06) if (cai(todos, x, z)) { cheia++; if (cai(dela, x, z)) coberta++; }
+      });
+      expect(coberta / cheia, `sol a ${elevacao}°`).toBeGreaterThan(piso);
     }
-    for (let o = 0; o < s.length; o += PASSO_SOMBRA_MOITA) daSombra.push(chave(s[o], s[o + 1], s[o + 2]));
-    expect(daSombra.length).toBe(daTela.length);
-    // Arredondar na divisa separa um ou outro ponto: a folga é de 2 %.
-    const tela = new Set(daTela);
-    expect(daSombra.filter((c) => !tela.has(c)).length).toBeLessThan(daSombra.length * 0.02);
   });
 
   it('o recorte é o do arbusto no atlas: a coluna dele, vazada na margem e cheia no miolo', () => {
@@ -110,11 +123,7 @@ describe('R23: a sombra da moita são os cartões dela', () => {
       const us = [0, 1, 2, 3].map((k) => s[q + k * PASSO_SOMBRA_MOITA + 3] * BEIRA_COLUNAS);
       colunas.add(Math.min(...us));
       expect(Math.max(...us) - Math.min(...us)).toBeCloseTo(1, 4);
-      // De pé, o desenho vai do pé (0) ao topo (1); deitado, pula o pé.
-      const ps = [0, 1, 2, 3].map((k) => [s[q + k * PASSO_SOMBRA_MOITA + 1], s[q + k * PASSO_SOMBRA_MOITA + 4]]);
-      const deitado = ps.every(([y]) => Math.abs(y - ps[0][0]) < 0.3);
-      expect(ps.map(([, v]) => v)).toEqual(deitado ? [expect.closeTo(COPA_DEITADA_V, 5), expect.closeTo(COPA_DEITADA_V, 5), 1, 1] : [0, 0, 1, 1]);
-      if (!deitado) expect(Math.min(ps[2][0], ps[3][0])).toBeGreaterThan(Math.max(ps[0][0], ps[1][0]));
+      expect([0, 1, 2, 3].map((k) => s[q + k * PASSO_SOMBRA_MOITA + 4])).toEqual([0, 0, 1, 1]);
     }
     expect([...colunas].map(Math.round).sort()).toEqual([CARTAO_ARBUSTO, CARTAO_ARBUSTO_FLOR]);
     const L = t.altura;
@@ -129,7 +138,7 @@ describe('R23: a sombra da moita são os cartões dela', () => {
     };
     for (const col of [CARTAO_ARBUSTO, CARTAO_ARBUSTO_FLOR]) {
       expect(cheio(col, (r) => r < 0.4)).toBeGreaterThan(0.85);
-      expect(cheio(col, (r) => r > 0.85 && r < 1.1)).toBeLessThan(0.6);
+      expect(cheio(col, (r) => r > 0.85 && r < 1.1)).toBeLessThan(0.4);
     }
   });
 
@@ -142,13 +151,13 @@ describe('R23: a sombra da moita são os cartões dela', () => {
     expect(m.layers.mask).toBe(1 << CAMADA_SO_SOMBRA);
     const indice = [...m.geometry.index!.array];
     expect(indice.length).toBe((s.length / PASSO_SOMBRA_MOITA / 4) * 6);
-    // Dois triângulos por cartão, com a mesma diagonal e só os vértices dele.
+    // Dois triângulos por tufo, com a mesma diagonal e só os vértices dele.
     expect(indice.every((v, i) => v === Math.floor(i / 6) * 4 + [0, 1, 2, 0, 2, 3][i % 6])).toBe(true);
     expect(sombraDasMoitas([], () => 0)).toBeUndefined();
     expect(malhaSombraMoitas(undefined)).toBeNull();
   });
 
-  it('só o arbusto lê o mapa mais perto do sol (o painel não se lista com a própria folha)', () => {
+  it('só o arbusto lê o mapa mais perto do sol (o tufo não se corta na própria sombra)', () => {
     const { beira: mat, tufos } = materiaisDaGrama(criarSistemaGrama({}, superficieJson, criarNuvens()));
     const v = compilar(mat).vertexShader;
     const folga = v.indexOf(`vDirectionalShadowCoord[0].z -= beiraArbusto * ${FOLGA_SOMBRA_ARBUSTO.toFixed(2)}`);

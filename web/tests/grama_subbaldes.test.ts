@@ -5,6 +5,7 @@ import { repartir } from './apoio/de_uma_vez';
 import { LADO_BALDE_GRAMA, type LoteGrama } from '../src/sim/grama_lote';
 import {
   EXTENSAO_POR_BALDE,
+  esbeltezDaBeira,
   pontosBeira,
   pontosCartao,
   pontosCerdas,
@@ -19,11 +20,13 @@ import {
   geometriaCartao,
   geometriaCerdas,
   geometriaFlor,
+  MOITA_ALTURA,
   SOBE_BEIRA,
 } from '../src/grama_view';
 import { volumeDeRecorte } from '../src/recorte_chunks';
 import { soproBaixoNaPonta } from '../src/sim/sopro_baixo';
 import { lerGrama } from '../src/sim/vegetacao';
+import { planoDoPar } from '../src/sim/mapa/beira_plantas';
 import superficieJson from '../../dados/superficie.json';
 
 /** O uniforme dos sopros das plantas baixas (o MESMO de todos os sistemas) com um sopro vivo ou nenhum. */
@@ -184,9 +187,12 @@ describe('L2.1/C7 — formas e caixa real', () => {
     };
     if (nome === 'flores') return ponta(1.5 * h);
     if (nome !== 'beira') return ponta(h * alto);
-    // Junco (coluna 0), par cruzado, copa deitada do arbusto (altura 1, peso 0,6) e o plano da água (parado).
-    const col = tons[i * 3], tampa = col >= 0.5 && tons[i * 3 + 2] > 0.5;
-    if (tampa) return 0.6 * ponta(1);
+    // Junco (coluna 0), par cruzado, a moita (a altura é a dela, com o peso do tufo mais alto dos dois) e o plano da água (parado).
+    const col = tons[i * 3];
+    if (col > 5.5) {
+      const moita = MOITA_ALTURA * Math.hypot(m[i * 16], m[i * 16 + 2]), tufo = h * Math.max(1, planoDoPar(tons[i * 3 + 2]).alt);
+      return ponta(moita) * Math.min(tufo / moita, 1) ** 1.5;
+    }
     return col >= 1.5 && col <= 5.5 ? 0 : ponta(Math.max(h, 0.05));
   };
 
@@ -229,7 +235,7 @@ describe('L2.1/C7 — formas e caixa real', () => {
               let p: ArrayLike<number>;
               let np: number;
               if (nome === 'beira') {
-                np = pontosDaBeira(lote.tonsBeira[i * 3], lote.tonsBeira[i * 3 + 2], pts);
+                np = pontosDaBeira(lote.tonsBeira[i * 3], lote.tonsBeira[i * 3 + 2], esbeltezDaBeira(m, i), pts);
                 p = pts;
               } else {
                 p = formas[nome];

@@ -61,7 +61,7 @@ export const CAMADA_SO_SOMBRA = 1;
 
 /**
  * A sombra do sol das moitas da beira de um chunk (`null` sem moita): os
- * cartões de `sim/mapa/mancha_contato.sombraDasMoitas`, recortados pelo atlas
+ * tufos de `sim/mapa/mancha_contato.sombraDasMoitas`, recortados pelo atlas
  * da beira, só no passe de sombra. Estática (vai ao mapa guardado).
  */
 export function malhaSombraMoitas(dados: Float32Array | undefined): THREE.Mesh | null {
