@@ -914,6 +914,9 @@ ${GLSL_ESPELHO}
       // dentro (até ~12 cm), sem passar da malha.
       if (vMargemAgua < 0.6) dMargem -= 0.06 * (1.0 + beiraForma(vAguaXZ, 0.5));
 #endif
+#ifdef AGUA_PLANA
+      planaMargem = dMargem;
+#endif
 #ifdef AGUA_MENOR
       margemMenor = dMargem;
 #else

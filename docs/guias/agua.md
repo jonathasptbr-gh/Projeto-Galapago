@@ -220,8 +220,8 @@ Arquivos: `agua_plana.ts`
 
 No [modo ARTÍSTICO](render.md#modo-artístico), a lâmina e as cachoeiras têm outra cor, com a mesma malha, a mesma margem e o mesmo movimento. As cores estão em `estilo.json` › `artistico`.
 
-- **Lâmina** (`COR_DA_AGUA_PLANA`): três faixas pela profundidade, linha branca na margem e espuma de borda nítida em volta da pedra, na corredeira e atrás de quem nada. A água barrenta tem cor própria. De noite escurece com o lugar.
-- **O que sai:** fundo refratado, cáustica, espelho, brilho do sol e a mancha macia dos juncos (`perfilDoModo`, `OTIM.sombraJunco`). Sem a cópia da cena, a água é no pixel cheio e o botão ÁGUA some.
+- **Lâmina** (`COR_DA_AGUA_PLANA`): três faixas pela profundidade, linha branca na margem (na linha d'água que se vê, `planaMargem`, não na da malha) e espuma de borda nítida em volta da pedra, na corredeira e atrás de quem nada. A água barrenta tem cor própria. De noite escurece com o lugar.
+- **O que sai:** fundo refratado, cáustica, espelho, brilho do sol e a mancha macia dos juncos (`perfilDoModo`, `OTIM.sombraJunco`). Sem a cópia da cena, a água é no pixel cheio, o botão ÁGUA some e a névoa da cachoeira não se apaga perto da pedra.
 - **Riscos:** no rio, claros e compridos no rumo da corrente, andando com ela; na água parada, poucas meias-luas que nascem e somem no lugar.
   - O risco vem pronto numa textura (`pixelsDoRisco`), deitada nos dois rumos fixos (`RUMOS`) mais perto da corrente do ponto, em duas fases: quatro leituras. Cada trecho do rio está numa hora do ciclo.
 - **Cachoeira** (`corDaQuedaPlana`): branca, com os fios num tom claro só. A luz é a da lâmina (`planaLuz`), sem sombra nem relevo, para as duas se emendarem na borda.

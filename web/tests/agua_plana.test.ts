@@ -1,11 +1,13 @@
 /** AE2 — a água plana do ARTÍSTICO: a chave nos materiais, o risco no rumo da corrente e o NATURAL intocado. */
 import { afterEach, describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { configurarAguaPlana, definirAguaPlana, pixelsDoRisco, RISCO_LADO, uniformsAguaPlana } from '../src/agua_plana';
+import { configurarAguaPlana, DECLARA_AGUA_PLANA, definirAguaPlana, pixelsDoRisco, RISCO_LADO, uniformsAguaPlana } from '../src/agua_plana';
 import { aguaMenor, prepararAguaMenor } from '../src/agua_menor';
 import { materialAguaRasa } from '../src/agua_relevo_view';
+import { BEIRA_VIVA_GLSL } from '../src/beira_viva_view';
 import { ESTILO_PADRAO, lerEstilo } from '../src/estilo';
 import { QuedasView } from '../src/quedas_view';
+import { Glsl } from './apoio/glsl';
 import { compilar } from './apoio/shader';
 
 afterEach(() => {
@@ -73,6 +75,15 @@ describe('os programas', () => {
     expect(risco.match(/planaLe\(p/g)).toHaveLength(4);
   });
 
+  it('a linha branca segue a borda que se vê: a margem depois de tudo o que a move', () => {
+    for (const fixa of [true, false]) {
+      const f = ramo(compilar(materialAguaRasa(undefined, { fixa })).fragmentShader, true), guarda = f.indexOf('planaMargem = dMargem;');
+      expect(guarda).toBeGreaterThan(Math.max(f.lastIndexOf('dMargem +='), f.lastIndexOf('dMargem -=')));
+      expect(guarda).toBeLessThan(f.indexOf('recorte = smoothstep(-0.02, 0.05, dMargem)'));
+      expect(f).toMatch(/float margem = planaMargem [^;]*;\s*float beira = [^;]*margem\)/);
+    }
+  });
+
   it('a queda e a lâmina têm a mesma luz, e nenhuma lê a sombra do sol', () => {
     const l = ramo(compilar(materialAguaRasa()).fragmentShader, true), q = ramo(compilar(quedas()).fragmentShader, true);
     const luz = (t: string): string => t.slice(t.indexOf('vec3 planaLuz('), t.indexOf('}', t.indexOf('vec3 planaLuz(')));
@@ -112,12 +123,35 @@ describe('o risco', () => {
     }
   });
 
-  it('o eixo comprido da textura é a corrente do ponto, e ele anda rio abaixo', () => {
-    const f = compilar(materialAguaRasa()).fragmentShader;
-    // x da textura = ao longo do rumo, menos o que a água já andou; o rumo é o ângulo da corrente.
-    expect(f).toContain('vec2(dot(q, d) - anda, dot(q, vec2(-d.y, d.x)))');
-    expect(f).toContain('atan(d.y, d.x)');
-    expect(f).toContain('planaRisco(vAguaXZ, vFluxoAgua.xy / rumo, corrente');
+  // O texto do jogo rodando em Node, com a textura filtrada como na GPU.
+  const mistura = (a: number, b: number, k: number): number => a + (b - a) * k;
+  const risco = new Glsl(`${BEIRA_VIVA_GLSL}\n${DECLARA_AGUA_PLANA}`, ['AGUA_PLANA']).por({
+    tPlanaRisco: { em: (u: number, v: number) => {
+      const x = u * RISCO_LADO - 0.5, y = v * RISCO_LADO - 0.5, i = Math.floor(x), k = Math.floor(y), m = RISCO_LADO - 1;
+      const le = (a: number, b: number): number => px[(b & m) * RISCO_LADO + (a & m)] / 255;
+      return [mistura(mistura(le(i, k), le(i + 1, k), x - i), mistura(le(i, k + 1), le(i + 1, k + 1), x - i), y - k), 0, 0, 1];
+    } },
+  }).funcao('planaRisco');
+  const PONTOS = Array.from({ length: 160 }, (_, i): [number, number] => [-987 + (i % 16) * 1.37, 605 + Math.floor(i / 16) * 1.91]), VEL = 0.8;
+  /** Quanto o desenho muda, em média, de cada ponto (no tempo `t`) para o deslocado (`dt` depois). */
+  const muda = (d: [number, number], ao: [number, number], t = 3.1, dt = 0): number =>
+    PONTOS.reduce((s, p) => s + Math.abs(risco(p, d, VEL, t, 0.03) - risco([p[0] + ao[0], p[1] + ao[1]], d, VEL, t + dt, 0.03)), 0) / PONTOS.length;
+  const rumo = (graus: number): [number, number] => [Math.cos((graus * Math.PI) / 180), Math.sin((graus * Math.PI) / 180)];
+
+  it.each([0, 7.5, 40, 90, 171, 180, 222, 300])('a corrente a %i°: o risco se estica no rumo dela, e não atravessado', (graus) => {
+    const d = rumo(graus);
+    expect(muda(d, [d[0] * 0.25, d[1] * 0.25])).toBeLessThan(0.75 * muda(d, [-d[1] * 0.25, d[0] * 0.25]));
+  });
+
+  it.each([0, 60, 135, 255])('a corrente a %i°: o risco anda rio abaixo, com a velocidade da água', (graus) => {
+    const d = rumo(graus), dt = 0.1, anda = 4 * VEL * dt;
+    const passo = (k: number): number => muda(d, [d[0] * k * anda / 4, d[1] * k * anda / 4], 3.1, dt);
+    expect(passo(1)).toBeLessThan(0.75 * passo(-1));
+    expect(passo(1)).toBeLessThan(0.75 * passo(0));
+  });
+
+  it('onde o ângulo da corrente dá a volta (±180°) o desenho não se corta', () => {
+    for (const p of PONTOS) expect(risco(p, [-1, 1e-6], VEL, 3.1, 0.03)).toBeCloseTo(risco(p, [-1, -1e-6], VEL, 3.1, 0.03), 2);
   });
 });
 

@@ -52,7 +52,7 @@ const potencia = (x: number, y: number): number => (x < 0 || (x === 0 && y <= 0)
 
 /** As funções de um número por componente (o resultado tem o tipo do primeiro vetor). */
 const POR_COMPONENTE: Record<string, (...x: number[]) => number> = {
-  sin: Math.sin, cos: Math.cos, tan: Math.tan, asin: Math.asin, acos: Math.acos, exp: Math.exp, log: Math.log, sqrt: Math.sqrt,
+  sin: Math.sin, cos: Math.cos, tan: Math.tan, asin: Math.asin, acos: Math.acos, exp: Math.exp, log: Math.log, log2: Math.log2, sqrt: Math.sqrt,
   inversesqrt: (x) => 1 / Math.sqrt(x), abs: Math.abs, sign: Math.sign, floor: Math.floor, ceil: Math.ceil,
   atan: (y, x) => (x === undefined ? Math.atan(y) : Math.atan2(y, x)), fract: (x) => x - Math.floor(x), pow: potencia,
   mod: (x, y) => x - f(y * Math.floor(f(x / y))), min: Math.min, max: Math.max, clamp: (x, a, b) => Math.min(Math.max(x, a), b),

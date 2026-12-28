@@ -536,13 +536,14 @@ export function etapasDoJogo(ctx: ContextoTesteGpu): EtapaGpu[] {
       rotulo: 'grama com o cartão quadrado (sem o contorno, AC7)',
       aplicar: () => trocarOtim({ cartaoAjustado: false }),
     },
-    {
+    // A água plana do ARTÍSTICO já não tem a mancha.
+    ...(OTIM.sombraJunco ? [{
       // R5: o bloco DESLIGA a mancha de sombra sob o facho de junco (uma
       // chamada por chunk com junco, depois da água). Negativo = quanto ela custa.
       id: 'grama-sem-sombra-junco',
       rotulo: 'grama sem a faixa do junco na água (B40)',
       aplicar: () => trocarOtim({ sombraJunco: false }),
-    },
+    }] : []),
     {
       id: 'copas',
       rotulo: 'copas (folhas das árvores)',
@@ -734,7 +735,8 @@ export function etapasDoJogo(ctx: ContextoTesteGpu): EtapaGpu[] {
       rotulo: 'água (lagos, rios e poças)',
       aplicar: () => esconderCategoria(cena, 'agua'),
     },
-    {
+    // Sem nada disso (BAIXA, ARTÍSTICO) a etapa só mediria ruído.
+    ...(perfil.refracaoAgua || perfil.causticas || perfil.reflexoAgua !== 'ceu' ? [{
       id: 'agua-luz',
       rotulo: `luz da água (${aguaMenor.fator ? '' : 'refração, '}reflexo, cáusticas)`,
       aplicar: () => {
@@ -742,7 +744,7 @@ export function etapasDoJogo(ctx: ContextoTesteGpu): EtapaGpu[] {
         configurarQualidadeAgua(aguaMenor.fator > 0, false, 'ceu', p.fluidezAgua);
         return () => configurarQualidadeAgua(p.refracaoAgua, p.causticas, p.reflexoAgua, p.fluidezAgua);
       },
-    },
+    }] : []),
     ...etapasDaAgua(ctx),
     {
       id: 'chao',

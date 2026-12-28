@@ -115,6 +115,8 @@ function texturaDoRisco(): THREE.DataTexture {
 
 export const DECLARA_AGUA_PLANA = `#ifdef AGUA_PLANA
 ${CORES}uniform sampler2D tPlanaRisco;
+// A distância à linha d'água desenhada, com o que ela anda e ondula; 1: longe.
+float planaMargem = 1.0;
 // O risco num rumo fixo: q é o ponto da água e anda, o quanto ela já levou o risco. O rumo não pode ser o do ponto: um grau
 // de diferença entre vizinhos, longe da origem do mundo, o esticaria em manchas.
 float planaLe(vec2 q, float rumo, float anda, float lod) {
@@ -125,7 +127,7 @@ float planaLe(vec2 q, float rumo, float anda, float lod) {
 // Duas fases que se revezam levam o risco com a água; cada trecho do rio está numa hora do ciclo, ou os riscos nasceriam e
 // sumiriam todos juntos. Os dois rumos vizinhos se revezam do mesmo jeito onde a corrente vira.
 float planaRisco(vec2 p, vec2 d, float v, float t, float ponto) {
-  float lod = max(0.0, log2(ponto * ${(CELULAS_POR_U / RISCO_CELULAS * RISCO_LADO).toFixed(4)}));
+  float lod = log2(max(1.0, ponto * ${(CELULAS_POR_U / RISCO_CELULAS * RISCO_LADO).toFixed(4)}));
   float f0 = fract(t / ${CICLO_RISCO.toFixed(1)} + 2.0 * aguaRuido(p * 0.17)), f1 = fract(f0 + 0.5), w = 1.0 - abs(2.0 * f0 - 1.0);
   float rumo = atan(d.y, d.x) * ${(RUMOS / (2 * Math.PI)).toFixed(7)}, r0 = floor(rumo), g = rumo - r0;
   float a0 = v * ${CICLO_RISCO.toFixed(1)} * (f0 - 0.5), a1 = v * ${CICLO_RISCO.toFixed(1)} * (f1 - 0.5) + 31.7;
@@ -163,7 +165,7 @@ export const COR_DA_AGUA_PLANA = `{
     }
     cor = mix(cor, cor * 1.3 + 0.10, risco * smoothstep(0.1, 0.2, prof));
     // A linha branca da margem e a espuma do que bate na água, de borda nítida.
-    float margem = vMargemAgua + 0.03 * sin(vAguaXZ.x * 3.1 + vAguaXZ.y * 2.3 + uAguaTempo * 0.7);
+    float margem = planaMargem + 0.03 * sin(vAguaXZ.x * 3.1 + vAguaXZ.y * 2.3 + uAguaTempo * 0.7);
     float beira = 1.0 - smoothstep(0.10 - ponto, 0.10 + ponto, margem);
     float espuma = max(beira, smoothstep(0.20, 0.26, aguaEspumaLinha - 0.25 * beira));
     cor = mix(cor, uPlanaEspuma, espuma);
