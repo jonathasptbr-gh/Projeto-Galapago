@@ -23,6 +23,7 @@ Fechada por enquanto: sete propriedades que valem para tudo, e que elementos, cl
 5. **Altura.**
 6. **Temperatura:** evapora, resfria, congela, derrete.
 7. **Atratividade:** alta, atrai (alimento, carisma) e também chama o caçador ou a atenção dele; baixa, espanta, faz fugir e mostra medo. Vento, fogo e certas habilidades ou ações mais dinâmicas podem assustar os animais.
+   - Proposta, a confirmar: o susto é forte e passa logo; o carisma é lento de ganhar e dura, e assustar muito a mesma espécie o gasta.
 
 ## Pontos de interesse
 
@@ -35,3 +36,27 @@ Fechada por enquanto: sete propriedades que valem para tudo, e que elementos, cl
 
 - **O que são:** situação que pede ação, ou emergência.
 - **Os que agradaram:** incêndio rumo aos ninhos, enchente que ilha a manada, praga e animal descontrolado.
+
+## A nascente entupida (primeira prova do jogo)
+
+Fechada pelo operador, que a quer junto da revisão das nascentes (R47, no [Estacionamento](README.md#estacionamento)): ali já se pedem o lago represado e os diques de tronco e pedra.
+
+- **O problema é um estado:** a água não chega à lagoa. Chegou, está resolvido.
+- **Pistas:** faixa de capim amarelo no verde, leito de pedras seco e lagoa de lama rachada; subindo o leito, chão encharcado e água presa atrás de troncos secos em cima e molhados embaixo.
+- **O tamanho da prova:** um riacho curto, da nascente até uma lagoa.
+- **Nunca duas iguais:** muda o que entope (tronco, pedra ou lama), se está seco ou molhado e a forma do lugar.
+
+Caminhos já imaginados; são exemplos, não lista fechada:
+
+| com | como |
+|---|---|
+| terra | abre a passagem, ou cava um desvio, que muda o caminho da água |
+| fogo | queima os troncos secos; molhados, não pegam, então abrir a terra antes atrapalha. No vale seco o fogo se espalha |
+| vento | seca o tronco para o raio, ou derruba uma árvore inclinada sobre a barragem |
+| água, a oposta | enche aos poucos, por dias, até transbordar e levar tudo |
+| nenhum | tira tronco por tronco, atrai um animal pesado ou espera a cheia da tempestade |
+| dois juntos | vento e fogo queimam mais depressa; terra e fogo salvam a mata em volta |
+
+**A volta:** a água desce na hora pelo leito; nos dias seguintes vêm o verde, os sapos e os insetos; ficam os copos-de-leite, fonte nova de água, e um animal novo para copiar.
+
+**O que o jogo ainda não tem:** riacho que seca e volta (hoje rio não seca nem tapado), tronco que queima e abre passagem, árvore que cai, raio que busca o ponto mais alto (hoje é sorteado) e memória do que rebrotou.
