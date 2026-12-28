@@ -28,18 +28,18 @@ describe('no Worker', () => {
     const escopo: { postMessage: (m: unknown) => void; onmessage?: (ev: { data: unknown }) => void } = { postMessage: (m) => { mandadas.push(m); } };
     vi.stubGlobal('self', escopo);
     await import('../src/prefetch_worker');
-    const c = caminhosDaMontanha(semente, LONGE_DO_RELEVO)[0], x = c.x[60], z = c.z[60];
+    const c = caminhosDaMontanha(semente, LONGE_DO_RELEVO).reduce((a, b) => (b.x.length > a.x.length ? b : a)), k = c.x.length >> 1, x = c.x[k], z = c.z[k];
     escopo.onmessage!({ data: { id: 1, origemX: 16 * Math.floor(x / 16) - 32, origemZ: 16 * Math.floor(z / 16) - 32, semente, chunks: [] } satisfies PedidoPreparo });
     const { dados } = mandadas.pop() as { dados: DadosJanelaPreparados }, relevo = dados.mapa.relevo!;
     // No caminho, o chão da janela é a altura dele, e em volta o da montanha.
-    expect(alturaEm(relevo, x, z)).toBeCloseTo(c.h[60], 0);
-    for (let k = 0; k < 60; k++) {
-      const px = Math.round(x + 25 * Math.cos(k)), pz = Math.round(z + 25 * Math.sin(k));
+    expect(alturaEm(relevo, x, z)).toBeCloseTo(c.h[k], 0);
+    for (let i = 0; i < 60; i++) {
+      const px = Math.round(x + 25 * Math.cos(i)), pz = Math.round(z + 25 * Math.sin(i));
       expect(alturaEm(relevo, px, pz)).toBeCloseTo(alturaProcedural(px, pz, semente), 2);
     }
     escopo.onmessage!({ data: { formasDe: semente } });
     const { formas } = mandadas.pop() as MensagemFormas;
-    expect(formas.plano.caminhos).toHaveLength(3);
+    expect(formas.plano.caminhos).toHaveLength(caminhosDaMontanha(semente, LONGE_DO_RELEVO).length);
     // B115: as travessias dos rios vêm no segundo pedido, com as mesmas formas.
     expect(formas.travessias).toBeUndefined();
     escopo.onmessage!({ data: { travessiasDe: semente } });

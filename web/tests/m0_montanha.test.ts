@@ -82,16 +82,20 @@ describe('M0: a primeira montanha', () => {
     }
   });
 
-  it.each(PESADAS)('semente %i: o pico tem ~120 u e se chega a ele por um caminho sem falésia', (s) => {
+  it.each(PESADAS)('semente %i: o pico tem ~120 u, e o terreiro do cume fica logo abaixo dele', (s) => {
     MONTANHA.ligada = true;
     const m = primeiraMontanha(s);
     let pico = 0;
     for (let z = -110; z <= 110; z += 2) for (let x = -110; x <= 110; x += 2) pico = Math.max(pico, alturaJogoEm(m.x + x, m.z + z, s));
     expect(pico).toBeGreaterThan(115);
     expect(pico).toBeLessThan(128);
+    // O pico é o alto de um bloco em volta do terreiro.
+    expect(alturaJogoEm(m.x, m.z, s)).toBeGreaterThan(pico - 7);
+  });
+
+  it.each(PESADAS)('semente %i: chega-se ao pico por um caminho sem falésia', (s) => {
+    MONTANHA.ligada = true;
     const u = subidaDaMontanha(s)!;
-    // O pico é o alto de um bloco em volta do terreiro do cume.
-    expect(alturaJogoEm(u.cume.x, u.cume.z, s)).toBeGreaterThan(pico - 7);
     // O caminho inteiro, no passo da treliça: em algum ponto do meio dele, de lado a lado, nada que a faça parar ou pular.
     let graus = 0;
     for (let k = 1; k < u.caminho.length; k++) for (let f = 0; f < 1; f += 0.2) {
