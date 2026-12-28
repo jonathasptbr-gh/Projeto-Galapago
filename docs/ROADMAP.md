@@ -49,7 +49,7 @@ O esqueleto existe: necessidades, barra, comer, beber, dormir, frio, perigo e ca
 
 | # | item | o que entrega |
 |---|------|---------------|
-| E6 | **Jogar o esqueleto** — em jogo livre, sem segurar publicações | o operador joga vidas inteiras, ouvindo o som; a direção leva um roteiro curto de perguntas (do que sentiu falta, o que foi chato, onde o mundo ajudou ou atrapalhou); as respostas decidem a ordem do músculo; os números provisórios de perigo e fases se ajustam num lote depois |
+| E6 | **Jogar o esqueleto** — em jogo livre, sem segurar publicações | o operador joga vidas inteiras, com som; a direção leva um roteiro curto de perguntas; as respostas decidem a ordem do músculo; depois se ajustam perigo e fases |
 
 ## Acabamento — fila única, ao lado do esqueleto
 
@@ -58,6 +58,7 @@ Na ordem, com o "sim" do operador; em paralelo, só lotes sem arquivos em comum.
 | # | item | o que entrega |
 |---|------|---------------|
 | LC5b | **Trilha de terra real** | cor da terra do lugar, menos lama, e só escura na chuva; pedrinha em 3D e as folhas de verdade do chão, verdes ou marrons pela estação, no lugar das desenhadas; a raiz segue desenho (operador); imagem antes |
+| MC1 | **Movimento curto** | o começo do traço vira joystick; o animal nunca anda sozinho ([núcleo](conceito/nucleo.md#movimento-curto-e-interação-decidido-pelo-operador)) |
 | ES1 | **Escalada** | três alturas fixas (anda, pula, agarra e puxa), traço que mostra o arco do pulo e o ponto em que não passa, fiel ao caminho, apoio igual ao topo desenhado ([núcleo](conceito/nucleo.md#escalada-decidido-pelo-operador)); antes do foco |
 | FC1 | **Modo foco** | parar o dedo no desenho acinzenta a tela e marca comida, água, abrigo, perigo e rastro nas cores das barras ([núcleo](conceito/nucleo.md#modo-foco-decidido-pelo-operador)) |
 | OT | **Fila de otimização** | um lote por linha do [Estacionamento](conceito/README.md#estacionamento), nesta ordem, com a montanha fixa no ar: água (DS7), abertura (DS21) |
@@ -76,8 +77,7 @@ A ordem sai do E6; a lista é o estoque por sistema, não uma sequência. Cada g
 
 | # | item | o que entrega |
 |---|------|---------------|
-| 6 | **Microfauna** | espécies a mais (já reage a clima e fogo) |
-| 7 | **Arquétipos da fauna** | presa (coelho, cervo), manada (bisão), predador (lobo, víbora, águia), oportunista (javali) |
+| 6, 7 | **Microfauna; arquétipos da fauna** | espécies a mais (já reage a clima e fogo); presa (coelho, cervo), manada (bisão), predador (lobo, víbora, águia), oportunista (javali) |
 | 8 | **Fauna grande** | os animais do item 7, com movimento sazonal vale/serra; substituem os caçadores do esqueleto |
 | 9 | **IA dos animais** | buscar água e comida, fugir de fogo e predador, migrar, caçar, disputar território |
 | 10 | **Memória do mapa e zonas por estação** | marcas locais que envelhecem (colheita, derrubada, queimada) e registro pequeno de população; escassez local empurra a exploração |
