@@ -15,9 +15,9 @@ Os dois maiores gastos do jogo, vistos pelo código: o desenho da cena no proces
 
 1. **Processador:** há motivo, mas parte é repetição evitável. O three reenvia a cada material os mesmos valores de luz, névoa, vento e sombra.
 2. **O gasto não é fixo:** há um piso que todo lugar paga e uma parte que cresce com a cena.
-3. **Copas:** recortar folha em cartão é caro por natureza, e o método escolhido é o certo. A ordem em que os cartões são desenhados não é.
+3. **Copas:** recortar folha em cartão é caro por natureza, e o método escolhido é o certo. A ordem em que os cartões eram desenhados não era.
 4. **Desenhar cada copa do topo para a base** corta de 44 a 60% dos pixels trabalhados à toa, com a imagem igual. Só o S24 diz se isso vira tempo.
-5. **Os 24% e 31% estavam inflados:** o teste refazia a sombra das copas em todo quadro, e o jogo a refaz em ~1 de cada 8. O TESTE DE LIMITES agora dá a copa em tela e sombra, já descontada; falta a rodada.
+5. **Os 24% e 31% estavam inflados:** o teste refazia a sombra das copas em todo quadro, e o jogo a refaz em ~1 de cada 8. O TESTE DE LIMITES agora dá a copa em tela e sombra, já descontada: 29,5% na mata e 19,5% na sombra, antes da ordem nova.
 
 ## 1. O processador
 
@@ -59,9 +59,9 @@ Porcentagem do desenho inteiro no processador (*contêiner*). São tetos e não 
 
 ### O desperdício achado: a ordem dos cartões
 
-Os cartões de cada copa são desenhados na ordem em que a [oficina](../../../tools/flora/README.md) os gravou. A câmera olha de cima, então a folha de baixo costuma ser trabalhada antes da que a cobre. Do topo para a base, pixels de copa trabalhados por pixel de tela:
+Os cartões de cada copa eram desenhados na ordem em que a [oficina](../../../tools/flora/README.md) os gravou. A câmera olha de cima, então a folha de baixo costumava ser trabalhada antes da que a cobre. Do topo para a base, pixels de copa trabalhados por pixel de tela:
 
-| cena | hoje | do topo para a base | corte |
+| cena | na ordem do arquivo | do topo para a base | corte |
 |---|---|---|---|
 | mata | 8,1 | 4,0 | 51% |
 | tudo junto | 8,2 | 4,0 | 51% |
@@ -69,7 +69,8 @@ Os cartões de cada copa são desenhados na ordem em que a [oficina](../../../to
 | sombra (outono, sol baixo) | 3,2 | 1,7 | 47% |
 
 - **Imagem:** de 0 a 6 pixels diferentes em ~1 milhão. Três contagens separadas deram de 40 a 60%.
-- **No mapa de sombra,** a mesma ordem corta de 25 a 60%. A imagem do mapa não foi conferida.
+- **No mapa de sombra,** a mesma ordem corta de 25 a 60%, e o mapa sai igual, texel a texel.
+- **No espelho da água,** que olha de baixo, ela quase dobraria o trabalho; do avesso, corta um terço.
 - **Custo:** nenhum por quadro. Ordena-se uma vez, ao montar o modelo, por cartão inteiro: por triângulo, separa os painéis da cortina do salgueiro.
 - **A dúvida que decide:** só rende se a placa rejeitar o pixel escondido *antes* de trabalhá-lo, num desenho que recorta e grava profundidade. O driver aberto da Adreno faz isso; o guia da Qualcomm diz que o recorte desliga essa rejeição. **Se desligar, o ganho é zero.**
 - **Dois avisos:** a grama de frente para trás prometia 20 a 27% e deu 0,55 ms, dentro do ruído; o furo prometia até 14 ms e deu 2. Na câmera próxima e baixa, o corte cai a 21 a 32%.
@@ -78,7 +79,7 @@ Os cartões de cada copa são desenhados na ordem em que a [oficina](../../../to
 
 | nº | corte | o que se sabe | imagem |
 |---|---|---|---|
-| C1 | **Ordem do topo para a base**, na tela e na sombra | acima | igual |
+| C1 | **Ordem do topo para a base**, na tela e na sombra: feita ([guia](../../guias/flora.md#copa-de-ramos-e-billboards)); falta o resultado no S24 | acima | igual |
 | C2 | **Tirar da cor o recorte repetido**, que o primeiro passe já resolveu | pequeno: a cor roda só 0,45 por pixel | dezenas a ~350 pixels em 1 milhão |
 | C3 | **Podar os cartões que quase não aparecem**, em carvalho, castanheiro, frutíferas e salgueiro | 13 a 22% menos triângulos; em pixels, 8 a 16%, ou só 2 a 4% se o C1 funcionar | muda ~2% da copa: pede foto e o seu sim |
 | C4 | **Cartão no contorno, só na tela** | a recusa antiga mediu tela e sombra juntas; esperança baixa | a comparar por foto |
@@ -88,13 +89,26 @@ Os cartões de cada copa são desenhados na ordem em que a [oficina](../../../to
 ### Como ler o peso das copas
 
 - O TESTE DE LIMITES separa a copa na tela da copa na sombra e desconta a sombra pelos quadros em que o jogo a refaz ([medição](../../guias/medicao.md)).
-- Os 24% e os 31% são de antes disso, sem arquivo de origem: a referência é a próxima rodada.
+- Os 24% e os 31% são de antes disso, sem arquivo de origem: a referência é a [rodada de antes](#a-rodada-de-antes-da-ordem-nova).
 - Escondida a copa, aparecem grama e chão, que passam a custar: o peso medido é um piso.
+
+### A rodada de antes da ordem nova
+
+TESTE DE LIMITES na ordem do arquivo, S24 Ultra quente, com a economia de energia ligada. *Aparelho.*
+
+| cena | FPS, 1ª e 2ª volta | peso das copas | na tela | por redesenho da sombra |
+|---|---|---|---|---|
+| sombra | 75,6 e 64,3 | 19,5% | 7,2 ms | 4,0 ms |
+| mata | 85,4 e 74,6 | 29,5% | 5,9 ms | 4,9 ms |
+| tudo junto | 86,8 e 88,2 | — | — | — |
+
+- O relógio da GPU mudou durante as etapas: os ms são aproximados.
+- A 2ª volta da sombra e da mata correu num degrau mais baixo do relógio (~0,52 contra ~0,59): comparar degrau com degrau.
 
 ## 3. Ordem sugerida
 
-1. **Uma rodada que decide as copas** (pequena): no TESTE DE LIMITES, a ordem de hoje contra a do topo para a base; se preciso, encolher as copas a zero no vértice, para separar vértice de pixel.
-2. **Se a ordem render,** adotá-la na tela e na sombra, com o C2 de carona. **Se não render,** levar ao operador as fotos da poda (C3).
+1. **Uma rodada que decide as copas** (pequena): no TESTE DE LIMITES, com a ordem nova, contra [a de antes](#a-rodada-de-antes-da-ordem-nova); se preciso, encolher as copas a zero no vértice, para separar vértice de pixel.
+2. **Se a ordem render,** o C2 de carona. **Se não render,** revertê-la e levar ao operador as fotos da poda (C3).
 3. **Prova pequena do P3.** Só vira lote se o S24 mostrar o ganho.
 4. **P4** só como ensaio, se o processador ainda limitar.
 

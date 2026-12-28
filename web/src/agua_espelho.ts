@@ -8,6 +8,7 @@ import { raioDeRecorte } from './recorte_flora';
 import { SelecaoInstancias } from './recorte_instancias';
 import { esferaDaArvore } from './esfera_curvada';
 import { indiceInteiro } from './folha_caida';
+import { doAvesso } from './malha_t3';
 import { ativosDoMaterial, ehInstancia, gemeaDeSombra } from './sombra_indexada';
 import { categoriaDe } from './visibilidade';
 
@@ -583,6 +584,20 @@ class Lote {
     return (ativos && gemeaDeSombra(forma, ativos)) ?? forma;
   }
 
+  /**
+   * O índice com que a forma `base` se desenha aqui. A copa vem do topo para a base (`doTopoParaABase`), e o
+   * espelho a olha de baixo: vai do avesso, senão trabalharia quase todo pixel escondido.
+   */
+  private indiceDe(base: THREE.BufferGeometry): THREE.BufferAttribute | null {
+    const indice = indiceInteiro(base);
+    // `aT3`: a copa de cartões, em pé ou deitada.
+    if (!base.attributes.aT3) return indice;
+    const posicao = base.attributes.position as THREE.BufferAttribute, chave = indice ?? posicao;
+    let r = avessos.get(chave);
+    if (!r) avessos.set(chave, (r = new THREE.BufferAttribute(doAvesso(indice ? (indice.array as Uint16Array) : null, posicao.count), 1)));
+    return r;
+  }
+
   /** A malha em dia com as fontes, ou `null` sem nenhuma instância. */
   preparar(janela: JanelaDaAgua, r: THREE.WebGLRenderer): THREE.InstancedMesh | null {
     const f = this.fontes.map((x) => x.o as THREE.InstancedMesh), a = this.assinatura;
@@ -626,7 +641,7 @@ class Lote {
     const base = this.formaDe(f[0].geometry, r);
     let cabem = 0;
     for (const m of f) cabem += m.count;
-    if (!this.malha || !mesmaForma(base, this.malha.geometry) || this.malha.instanceMatrix.count < cabem) this.criar(f[0], base, cabem);
+    if (!this.malha || !mesmaForma(base, this.indiceDe(base), this.malha.geometry) || this.malha.instanceMatrix.count < cabem) this.criar(f[0], base, cabem);
     const alvo = this.malha!, nomes = Object.keys(base.attributes).filter((n) => ehInstancia(base.attributes[n]));
     alvo.matrixWorld.copy(f[0].matrixWorld);
     _inversa.copy(alvo.matrixWorld).invert();
@@ -658,7 +673,7 @@ class Lote {
     for (const nome in base.attributes) geo.setAttribute(nome, ehInstancia(base.attributes[nome]) ? vazio(base.attributes[nome] as THREE.BufferAttribute) : base.attributes[nome]);
     // Sem cor própria, uma só para todas as instâncias. O `defaultAttributeValues` do three não serve: vale para o contexto, e a última malha montada pintaria as outras.
     if (!base.attributes.color) geo.setAttribute('color', new THREE.InstancedBufferAttribute(new Float32Array(this.material.userData.cor as number[]), 3, false, 1e6));
-    geo.setIndex(indiceInteiro(base));
+    geo.setIndex(this.indiceDe(base));
     geo.setDrawRange(base.drawRange.start, base.drawRange.count);
     const malha = (this.malha = new THREE.InstancedMesh(geo, this.material, 0));
     malha.instanceMatrix = vazio(de.instanceMatrix);
@@ -678,8 +693,10 @@ class Lote {
     this.malha = null;
   }
 }
+/** O índice do avesso de cada copa, pelo dela (ou pela posição, na sem índice): um para todos os lotes. */
+const avessos = new WeakMap<THREE.BufferAttribute, THREE.BufferAttribute>();
 /** A malha do lote já tem a forma `a`? A geometria é de cada chunk; os vértices e o índice, de todos. */
-const mesmaForma = (a: THREE.BufferGeometry, b: THREE.BufferGeometry): boolean => indiceInteiro(a) === b.index && a.attributes.position === b.attributes.position
+const mesmaForma = (a: THREE.BufferGeometry, indice: THREE.BufferAttribute | null, b: THREE.BufferGeometry): boolean => indice === b.index && a.attributes.position === b.attributes.position
   && a.drawRange.start === b.drawRange.start && a.drawRange.count === b.drawRange.count;
 function copiar(de: THREE.BufferAttribute, i: number, para: THREE.BufferAttribute, k: number): void {
   const t = de.itemSize, a = de.array, b = para.array;
