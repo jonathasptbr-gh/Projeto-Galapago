@@ -18,15 +18,16 @@ O que já se joga (barra, toque e marca, comer, dormir, caçadores, fases, relat
 - Catástrofe, praga, área degradada. **Ignorado, piora; a natureza acaba se ajeitando, com perdas.**
 - Nascem do ecossistema e têm mais de uma solução: a praga se resolve com fogo ou trazendo o predador dela.
 - O desafio não é conseguir o elemento: é entender o que o lugar precisa e resolver com o que se tem. Para isso o problema se vê a tempo e o jogador sabe onde cada planta nasce.
-- Proposta, a confirmar: sempre há um jeito sem elemento, mais lento ou com mais perdas.
 - Os elementos também podem ser usados contra outros animais.
 
 ## Pontos de interesse e eventos (decidido pelo operador)
 
 - **Ponto de interesse:** monumento ou elemento físico do mundo.
 - **Evento:** situação que pede ação, ou emergência.
-- **Todos têm um quebra-cabeça ou uma lógica a resolver,** em geral com dois ou mais elementos.
-- **Pontos que agradaram:** nascente entupida (fogo nos troncos, terra aberta), árvore gigante sufocada por cipó (água nela, fogo nele), pedras que cantam (terra e vento) e círculo de pedras (uma por elemento, na ordem que a natureza em volta sugere).
+- **O problema é físico, nunca roteiro:** ele é um estado do mundo, e o que o mudar pelas mecânicas do jogo resolve, mesmo por um jeito que ninguém previu. A chuva pode apagar o incêndio; sem as árvores em volta, o raio cai na que sobrou.
+- **Sempre dá para resolver** com qualquer elemento ou com nenhum; com o oposto à tarefa, é muito mais complexo.
+- **Combinar elementos é bônus,** nunca exigência: resultado melhor ou caminho mais simples.
+- **Pontos que agradaram:** nascente entupida, árvore gigante sufocada por cipó, pedras que cantam e círculo de pedras; este, com ordem certa, é roteiro e precisa ser refeito.
 - **Eventos que agradaram:** incêndio rumo aos ninhos, enchente que ilha a manada, praga e animal descontrolado.
 - Proposta, a confirmar: o monumento não é ruína de gente, é natureza certinha demais, indício da simulação.
 
