@@ -165,12 +165,12 @@ describe('MA2: os rios da montanha', () => {
     expect(pior).toBeLessThan(3);
   });
 
-  // A beira do rio, que a trilha não molda, já cortou uma nestas sementes. As que ficam no seco, `apoio/volta_montanha` as anda.
-  it.each([1, 215, 304])('semente %i: as trilhas que cruzam um rio se andam de ponta a ponta', (s) => {
+  // A beira do rio, que a trilha não molda, já cortou uma nestas sementes.
+  it.each([1, 215, 304].flatMap((s) => PARTES.map((p) => [s, p])))('semente %i, parte %i: as trilhas, também as que cruzam um rio, se andam de ponta a ponta', (s, parte) => {
     MONTANHA.ligada = true;
     const cruzam = rampasDoRelevo(s).filter((eixo) => eixo.some(([x, z]) => aguaFixaEm(x, z, s)));
     expect(cruzam.length).toBeGreaterThan(0);
-    for (const pontos of cruzam) {
+    for (const pontos of rampasDoRelevo(s).filter((_, i) => i % PARTES.length === parte)) {
       const alturas = new Map<string, number>(), faixa = new Set<string>(), visto = new Set<string>();
       const h = (i: number, j: number): number => {
         const k = `${i},${j}`;

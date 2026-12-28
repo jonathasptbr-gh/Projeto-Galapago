@@ -129,7 +129,7 @@ function* juntoDaAgua(s: number, raio: number): Generator<readonly [number, numb
 }
 
 // A distância à água erra até uns 4 u nos lagos: nestas o aterro da trilha entrava neles.
-it.each([1234, 5, 7, 99, 42])('semente %i: a trilha não seca o fundo do rio nem do lago', (s) => {
+it.each([1234, 5, 7, 99, 42, 44])('semente %i: a trilha não seca o fundo do rio nem do lago', (s) => {
   let molhados = 0;
   const secos: string[] = [];
   for (const [x, z] of juntoDaAgua(s, 5)) {
@@ -140,6 +140,23 @@ it.each([1234, 5, 7, 99, 42])('semente %i: a trilha não seca o fundo do rio nem
   }
   expect(molhados).toBeGreaterThan(300);
   expect(secos).toEqual([]);
+});
+
+// A distância à água erra e salta: por ela o aterro da trilha acabava a prumo na beira, de 1,4 a 5,3 u nestas.
+it.each([44, 42, 6, 65])('semente %i: a trilha não ergue muro na beira da água', (s) => {
+  let beiras = 0, pior = 0, onde = '';
+  for (const [x, z] of juntoDaAgua(s, 5)) {
+    if (LONGE_DO_RELEVO.nivel(x, z, s) !== null) continue;
+    for (const [u, v] of [[0.5, 0], [-0.5, 0], [0, 0.5], [0, -0.5]]) {
+      const nivel = LONGE_DO_RELEVO.nivel(x + u, z + v, s);
+      if (nivel === null) continue;
+      beiras++;
+      const muro = chaoDoMiolo(x, z, s, LONGE_DO_RELEVO) - Math.max(nivel, LONGE_DO_RELEVO.chao(x, z, s));
+      if (muro > pior) { pior = muro; onde = `${x},${z}`; }
+    }
+  }
+  expect(beiras).toBeGreaterThan(200);
+  expect(pior, onde).toBeLessThan(0.8);
 });
 
 // Medida pelo contorno da lâmina, que acaba na caixa do rio, a trilha saltava com ele: de 4 a 8 saltos nestas.

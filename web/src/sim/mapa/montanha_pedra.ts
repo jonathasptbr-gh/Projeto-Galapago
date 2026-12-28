@@ -90,6 +90,8 @@ interface Mundo {
   larga: Map<number, readonly [number, number]>;
   /** O nível da água na grade de `PASSO_NA_AGUA`. */
   agua: Map<number, number | null>;
+  /** Que nós da treliça têm lâmina de água. */
+  lamina: Map<number, boolean>;
   /** As pedras de cada cachoeira, pela borda dela. */
   quedas: Map<string, readonly Bloco[]>;
 
@@ -141,7 +143,7 @@ function mundoDe(semente: number, longe: LongeDaAgua): Mundo {
     }
   });
   if (mundos.size > 6) mundos.clear();
-  mundos.set(c, w = { caminhos, grade, casas: PORTES.map(() => new Map<number, Bloco | null>()), telhas: new Map(), prontas: new Map(), donos: new Map(), miolo: new Map(), quedas: new Map(), agua: new Map(), distantes: new Map(), larga: new Map() });
+  mundos.set(c, w = { caminhos, grade, casas: PORTES.map(() => new Map<number, Bloco | null>()), telhas: new Map(), prontas: new Map(), donos: new Map(), miolo: new Map(), quedas: new Map(), agua: new Map(), lamina: new Map(), distantes: new Map(), larga: new Map() });
   return w;
 }
 
@@ -263,12 +265,39 @@ function chaoVivo(c: NoCaminho, h: number, agua: number, fora: number): number {
   return h + (c.h - h) * (1 - smoothstep(2.4 * ombro, ate, c.beira)) * smoothstep(1.4, 4, agua);
 }
 
-/** Quanto (u) abaixo do nível a trilha deixa o fundo que ela aterraria. */
-const FUNDO = 0.2;
-/** O chão vivo `y`, sem secar a lâmina: a distância `agua` alisa o contorno dela e erra até uns 4 u, e o aterro da trilha entrava no lago. */
-function noFundo(x: number, z: number, h: number, y: number, agua: number, semente: number, longe: LongeDaAgua): number {
-  const nivel = y > h && agua < OMBRO_SECO[1] ? longe.nivel(x, z, semente) : null;
-  return nivel === null ? y : Math.min(y, Math.max(h, nivel - FUNDO));
+/** Quanto (u) o aterro da trilha sobe por unidade de distância da lâmina. */
+const ATERRO = 0.8;
+/** Os nós da treliça em volta, do mais perto ao mais longe (u), até onde se procura a lâmina. */
+const PROCURA = 8;
+const EM_VOLTA: ReadonlyArray<readonly [number, number, number]> = (() => {
+  const n = Math.round(PROCURA / NO), l: Array<readonly [number, number, number]> = [];
+  for (let a = -n; a <= n; a++) for (let b = -n; b <= n; b++) if (hipot(a, b) <= n) l.push([a, b, hipot(a, b) * NO]);
+  return l.sort((p, q) => p[2] - q[2]);
+})();
+
+/** Há lâmina de água no nó `(i, j)` da treliça? */
+function naLamina(w: Mundo, i: number, j: number, semente: number, longe: LongeDaAgua): boolean {
+  const e = chave(i, j);
+  let v = w.lamina.get(e);
+  if (v === undefined) {
+    if (w.lamina.size > 200_000) w.lamina.clear();
+    w.lamina.set(e, v = longe.nivel(i * NO, j * NO, semente) !== null);
+  }
+  return v;
+}
+
+/**
+ * O chão vivo `y` do nó, com o aterro da trilha subindo em rampa desde a lâmina: a distância `agua` erra uns 4 u e salta,
+ * e por ela o aterro entrava no lago ou acabava a prumo na beira.
+ */
+function aterroNaBeira(w: Mundo, x: number, z: number, h: number, y: number, agua: number, semente: number, longe: LongeDaAgua): number {
+  if (y <= h || agua >= LONGE_MESMO) return y;
+  const i = Math.round(x / NO), j = Math.round(z / NO), ate = (y - h) / ATERRO;
+  for (const [a, b, d] of EM_VOLTA) {
+    if (d >= ate) break;
+    if (naLamina(w, i + a, j + b, semente, longe)) return h + ATERRO * d;
+  }
+  return y;
 }
 
 /** Quanto (0..1) o ponto é encosta de pedra: fora do caminho, da beira d'água e do campo do pé. */
@@ -303,7 +332,7 @@ const escadaAli = (x: number, z: number, sobe: number, semente: number): number 
 
 function noDoMiolo(w: Mundo, x: number, z: number, semente: number, longe: LongeDaAgua): number {
   // Fora da montanha o chão é o de sempre, ponto a ponto.
-  const c = noCaminho(w, x, z), [h, agua] = somaDaMontanha(x, z, semente) > ROCHA_DE - ROCHA_RUIDO ? chaoEAgua(w, x, z, semente, longe) : [longe.chao(x, z, semente), daAgua(w, x, z, LONGE_MESMO, semente, longe)], vivo = noFundo(x, z, h, chaoVivo(c, h, agua, c.beira < 7 ? foraDoCorredor(x, z, semente, agua, longe) : 1), agua, semente, longe);
+  const c = noCaminho(w, x, z), [h, agua] = somaDaMontanha(x, z, semente) > ROCHA_DE - ROCHA_RUIDO ? chaoEAgua(w, x, z, semente, longe) : [longe.chao(x, z, semente), daAgua(w, x, z, LONGE_MESMO, semente, longe)], vivo = aterroNaBeira(w, x, z, h, chaoVivo(c, h, agua, c.beira < 7 ? foraDoCorredor(x, z, semente, agua, longe) : 1), agua, semente, longe);
   if (somaDaMontanha(x, z, semente) <= 0) return vivo;
   const q = encostaAli(w, x, z, semente, c, agua, longe);
   if (q <= 0) return vivo;
