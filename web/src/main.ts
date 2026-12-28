@@ -5201,7 +5201,7 @@ async function bootJanela(semente: number, origemUrl: [number, number] | null): 
   mundo = mundoDaJanela(mapaJanela, TERRENOS, vegetacao);
   superficie = superficieDaJanela(mapaJanela, vegetacao, feito?.estatico);
   // O save não guarda o chão: a neve, a umidade e as folhas voltam pelo clima dos dias que passaram.
-  if (vidaGuardada) superficieNaVolta(superficie, vidaGuardada.relogioS, calendarioJson as never, climaJson as never);
+  superficieNaVolta(superficie, vidaGuardada?.relogioS ?? segundosDoJogoNovo(calendarioJson as never), calendarioJson as never, climaJson as never);
   corpo = new Corpo(acoesJson as unknown as Defs);
   const puloGuardado = lerEscolhaDoJogador(CHAVE_PULO_AUTO);
   if (puloGuardado !== null) corpo.puloAuto = puloGuardado === '1';
