@@ -291,9 +291,11 @@ export class Ceu {
     this.domo.visible = !coberto;
   }
 
-  /** O filtro (texels) e a força da sombra mudam com o MODO; as duas só mexem em uniforms. */
+  /** O filtro (texels) e a força da sombra mudam com o MODO, já no desenho do toque; os dois só mexem em uniforms. */
   definirSombra(s: Pick<EstiloLuz, 'sombraRaio' | 'sombraIntensidade'>): void {
     this.pal.sombraRaio = this.sol.shadow.radius = s.sombraRaio;
+    // A força em uso traz a nuvem e a troca de astro: muda na proporção.
+    if (this.pal.sombraIntensidade > 0) this.sol.shadow.intensity *= s.sombraIntensidade / this.pal.sombraIntensidade;
     this.pal.sombraIntensidade = s.sombraIntensidade;
   }
 

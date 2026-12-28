@@ -3492,11 +3492,9 @@ function cicloModo(): void {
   const tirar = cenaJanela?.porFloraDeAquecer();
   const desfazer = aquecerJanelaInteira(scene);
   pipeline.render(scene, rig.camera);
-  // O segundo monta as gêmeas da janela inteira; o terceiro, já sem o aquecimento, é o que a tela mostra se o laço pular o quadro.
-  invalidarSombra('aquecer');
-  pipeline.render(scene, rig.camera);
   desfazer();
   tirar?.();
+  // Já sem o aquecimento: é este que a tela mostra se o laço pular o quadro seguinte.
   pipeline.render(scene, rig.camera);
   refazerOutraFaixa();
   gravarPreferencia(CHAVE_MODO, modo);

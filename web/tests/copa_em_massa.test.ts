@@ -126,7 +126,7 @@ describe('a copa do jogo na troca do MODO', () => {
     const total = copas().length, ativos = ['position', 'normal', 'aT3', 'aUvT3', 'aMassaT3'];
     expect(total).toBeGreaterThan(5);
     expect(massa()).toBe(0);
-    const gemea = () => gemeaDeSombra(copas()[0], ativos)!, natural = gemea();
+    const gemea = () => gemeaDeSombra(copas()[0], ativos)!, natural = gemea(), vertices = natural.getAttribute('position');
     let soltas = 0;
     natural.addEventListener('dispose', () => soltas++);
     expect(natural.hasAttribute('aMassaT3')).toBe(false);
@@ -141,5 +141,7 @@ describe('a copa do jogo na troca do MODO', () => {
     definirCopaEmMassa(false);
     expect([massa(), copas().length, soltas]).toEqual([0, total, 2]);
     expect(gemea().hasAttribute('aMassaT3')).toBe(false);
+    // Os vértices compactados de antes também saíram: a de agora é outra.
+    expect(gemea().getAttribute('position')).not.toBe(vertices);
   });
 });

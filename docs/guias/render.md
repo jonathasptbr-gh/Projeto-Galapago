@@ -94,7 +94,7 @@ O mesmo quadro do NATURAL, na mesma resolução e com a mesma cor em cada estado
 
 - **Copa em massa** ([copa](flora.md#copa-de-ramos-e-billboards)): os mesmos cartões, com a luz e a cor da copa inteira no lugar das de cada folha. A neve também: pega de cima para baixo, e não folha a folha.
 - **Sombra simples:** o mapa tem a densidade de 2048, um quarto da área do Natural, com filtro mais largo no mundo e sem chegar ao preto. É menor sem tremer: em 1024 com o filtro largo do ensaio, a sombra dela andando tremia cinco vezes mais que a do Natural; em 2048 com filtro 3, 1,2 vez.
-- **Trocar o MODO** (`cicloModo`): os programas da copa compilam no toque, com dois desenhos a mais que levam todas as espécies (`porFloraDeAquecer`), e ficam guardados; um terceiro, limpo, é o que a tela mostra.
+- **Trocar o MODO** (`cicloModo`): os programas da copa compilam no toque, num desenho a mais que leva todas as espécies (`porFloraDeAquecer`), e ficam guardados; o seguinte, limpo, é o que a tela mostra.
   - O mapa de sombra troca de tamanho, e o velho e as gêmeas das copas saem da memória. Na volta, o Natural é o de antes, sem compilar nada.
 - A vista próxima segue ortográfica (`CAMERA_PROXIMA.cabe`), até o operador decidir.
 
