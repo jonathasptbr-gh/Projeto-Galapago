@@ -95,6 +95,7 @@ describe('os programas', () => {
       const m = materialAguaRasa(undefined, { fixa }), tem = (c: string): boolean => c in m.defines!;
       const f = ramo(compilar(m).fragmentShader, true, { BEIRA_VIVA: tem('BEIRA_VIVA'), BEIRA_POCA: tem('BEIRA_POCA'), AGUA_MENOR: false }), guarda = f.indexOf('planaMargem = dMargem;');
       expect(guarda).toBeGreaterThan(0);
+      expect(f).not.toContain('planaMargem +=');
       expect(guarda).toBeGreaterThan(Math.max(f.lastIndexOf('dMargem +='), f.lastIndexOf('dMargem -=')));
       expect(guarda).toBeLessThan(f.indexOf('recorte = smoothstep(-0.02, 0.05, dMargem)'));
       expect(f).toMatch(/float beira = [^;]*margem - /);
@@ -256,9 +257,11 @@ vec4 compoe(vec4 vColor, vec2 uv, float opacity) {
     const anel = new Glsl(`float anel(float d, float vida) {
   ${trecho(f, 'return clamp(0.42', ';')};
 }`).funcao('anel') as unknown as (d: number, vida: number) => number;
-    const grosso = (vida: number): number => Array.from({ length: 500 }, (_, i) => anel(i / 1000, vida)).filter((a) => a * 0.55 > 0.23).length;
-    for (const vida of [0.1, 0.2, 0.3, 0.4, 0.5]) expect(grosso(vida), String(vida)).toBeGreaterThan(80);
+    const grosso = (vida: number): number => Array.from({ length: 500 }, (_, i) => anel(i / 1000, vida)).filter((a) => a * 0.55 * 0.9 > 0.23).length;
+    for (const vida of [0.1, 0.2, 0.3, 0.4, 0.5]) expect(grosso(vida), String(vida)).toBeGreaterThan(95);
     expect(grosso(0.56)).toBe(0);
+    // Só a grade larga: na outra os anéis são menores que o pixel do alvo com a câmera longe.
+    expect(f.split('aguaAnelChuva(vAguaXZ').length).toBe(2);
   });
 
   it('um passo do alvo vale menos de 0,002 u de profundidade nas duas faixas: mais que isso deixa a borda em degraus no fundo quase plano', () => {

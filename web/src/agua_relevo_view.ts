@@ -790,8 +790,8 @@ float aguaAnelChuva(vec2 p, float t, float dens, float sal) {
   float vida = fract(t * 1.1 + h * 7.0);
   float d = length(fract(p) - centro);
 #ifdef AGUA_PLANA
-  // A mesma grossura até sumir de uma vez: afinando, ele se quebrava em traços no alvo menor. 0,42 é a borda do corte.
-  return clamp(0.42 + 6.0 * (0.05 - 0.2 * smoothstep(0.5, 0.56, vida) - abs(d - 0.03 - 0.3 * vida)), 0.0, 1.0);
+  // A mesma grossura até sumir de uma vez: afinando, ele se quebrava em traços no alvo menor. 0,42 é perto da borda do corte.
+  return clamp(0.42 + 6.0 * (0.065 - 0.2 * smoothstep(0.5, 0.56, vida) - abs(d - 0.03 - 0.3 * vida)), 0.0, 1.0);
 #else
   float x = (d - 0.03 - 0.3 * vida) / 0.045;
   return exp(-x * x) * (1.0 - vida) * (1.0 - vida);
@@ -1010,8 +1010,12 @@ ${GLSL_ESPELHO}
       if (uAguaChuva > 0.0 && uAguaChuvaCamadas > 0.5) {
         // Células de ~1,1 u (anel até ~0,35 u) e uma segunda grade deslocada no ALTA.
         float anel = aguaAnelChuva(vAguaXZ * 0.9, uAguaTempo, uAguaChuva * 0.6, 0.0);
+#ifdef AGUA_PLANA
+        // Só a grade larga: os anéis da outra são menores que o pixel do alvo com a câmera longe.
+#else
         if (uAguaChuvaCamadas > 1.5)
           anel = max(anel, aguaAnelChuva(vAguaXZ * 1.25 + 0.37, uAguaTempo * 1.07, uAguaChuva * 0.6, 23.0));
+#endif
         espumaFluxo = max(espumaFluxo, anel * 0.55);
       }
 ${LACO_RASTRO}      if (uAguaCriatura.z > 0.0) {
