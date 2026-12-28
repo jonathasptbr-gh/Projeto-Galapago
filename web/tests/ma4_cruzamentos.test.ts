@@ -9,7 +9,7 @@ beforeAll(() => { MONTANHA.ligada = true; });
 afterAll(() => { MONTANHA.ligada = false; });
 
 // Em 5, 29, 31, 41, 44, 49, 50 e 99 uma trilha cortava a outra (a 31, a si mesma) com um degrau de até 5 u.
-describe.each([5, 29, 31, 41, 44, 49, 50, 99, 42, 7])('semente %i', (s) => {
+describe.each([5, 29, 31, 41, 44, 49, 50, 75, 99, 42, 7])('semente %i', (s) => {
   it('duas trilhas que se cruzam têm ali a mesma altura, sem rampa mais íngreme por isso', () => {
     const trilhas = caminhosDaMontanha(s, LONGE_DO_RELEVO);
     let degrau = 0, rampa = 0;

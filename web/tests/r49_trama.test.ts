@@ -1,8 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { MONTANHA, primeiraMontanha } from '../src/sim/mapa/montanha';
+import { MONTANHA, primeiraMontanha, somaDaMontanha } from '../src/sim/mapa/montanha';
 import { caminhosDaMontanha } from '../src/sim/mapa/montanha_pedra';
 import { LONGE_DO_RELEVO, aguaFixaEm } from '../src/sim/mapa/relevo';
-import { pesDasTrilhas, pontasSoltas } from '../src/sim/mapa/trilhas_montanha';
+import { acessosAoCume, pesDasTrilhas, pontasSoltas } from '../src/sim/mapa/trilhas_montanha';
 import { pelaRede, redeDasTrilhas } from './apoio/rede_trilhas';
 
 /**
@@ -41,7 +41,7 @@ describe.each(SEMENTES)('semente %i', (s) => {
   it('ao cume se chega por uma a três trilhas, e há no máximo uma sem saída', () => {
     const m = primeiraMontanha(s), trilhas = caminhosDaMontanha(s, LONGE_DO_RELEVO);
     let cruza = 0;
-    for (const { x, z } of trilhas) for (let i = 1; i < x.length; i++) if ((Math.hypot(x[i] - m.x, z[i] - m.z) < 10) !== (Math.hypot(x[i - 1] - m.x, z[i - 1] - m.z) < 10)) cruza++;
+    for (const { x, z } of trilhas) for (let i = 1; i < x.length; i++) if ((Math.hypot(x[i] - m.x, z[i] - m.z) < 7) !== (Math.hypot(x[i - 1] - m.x, z[i - 1] - m.z) < 7)) cruza++;
     expect(cruza).toBeGreaterThanOrEqual(1);
     expect(cruza).toBeLessThanOrEqual(3);
     acessos.set(s, cruza);
@@ -65,6 +65,50 @@ describe.each(SEMENTES)('semente %i', (s) => {
     const m = primeiraMontanha(s), rumos = pesDasTrilhas(caminhosDaMontanha(s, LONGE_DO_RELEVO), s).map((p) => Math.atan2(p.z - m.z, p.x - m.x)).sort((a, b) => a - b);
     expect(Math.max(...rumos.map((a, i) => (i ? a - rumos[i - 1] : a - rumos[rumos.length - 1] + 2 * Math.PI)))).toBeLessThan(Math.PI);
   });
+});
+
+// Nestas, a trilha cruzava a ponta de um lago fundo, passava por vau colado numa queda, tinha o cume em dois níveis ou acabava rente à ponta de outra.
+describe.each([33, 75, 92, 104, 112, 122, 42, 7])('semente %i', (s) => {
+  it('o vau é raso e longe das quedas, ao lado delas a trilha não vira aterro, e o cume tem um nível só', () => {
+    const m = primeiraMontanha(s), noCume: number[] = [];
+    let fundo = 0, foge = 0, queda = Infinity;
+    for (const { x, z, h } of caminhosDaMontanha(s, LONGE_DO_RELEVO)) for (let i = 0; i < x.length; i++) {
+      if (Math.hypot(x[i] - m.x, z[i] - m.z) < 1) noCume.push(h[i]);
+      const nivel = LONGE_DO_RELEVO.nivel(x[i], z[i], s);
+      if (nivel !== null) fundo = Math.max(fundo, nivel - LONGE_DO_RELEVO.chao(x[i], z[i], s));
+      for (const { linha: [[a, b]], topo } of LONGE_DO_RELEVO.quedas(x[i] - 9, z[i] - 9, x[i] + 9, z[i] + 9, s)) {
+        const d = Math.hypot(a - x[i], b - z[i]);
+        if (d < 9) foge = Math.max(foge, Math.abs(h[i] - topo));
+        if (nivel !== null) queda = Math.min(queda, d);
+      }
+    }
+    expect(fundo).toBeLessThan(0.9);
+    expect(queda).toBeGreaterThan(5);
+    expect(foge).toBeLessThan(3.5);
+    expect(Math.max(...noCume) - Math.min(...noCume)).toBeLessThan(0.1);
+  });
+
+  it('a trilha que acaba no meio da encosta é no máximo uma', () => {
+    const m = primeiraMontanha(s), trilhas = caminhosDaMontanha(s, LONGE_DO_RELEVO);
+    let becos = 0;
+    trilhas.forEach((c, k) => { for (const de of [0, c.x.length - 1]) {
+      if (Math.hypot(c.x[de] - m.x, c.z[de] - m.z) < 1 || somaDaMontanha(c.x[de], c.z[de], s) < 7) continue;
+      // Da ponta até outra trilha ao lado, por esta: a menos de 10 u é só o terreiro dela.
+      let anda = 0;
+      for (let i = de; c.x[i] !== undefined && !trilhas.some((o, q) => q !== k && o.x.some((x, j) => Math.hypot(x - c.x[i], o.z[j] - c.z[i]) < 3)); i += de ? -1 : 1) anda += 2;
+      if (anda >= 10) becos++;
+    } });
+    expect(becos).toBeLessThanOrEqual(1);
+  });
+});
+
+it('ao cume: uma trilha sempre, duas quase sempre, três de vez em quando', () => {
+  const vezes = [0, 0, 0, 0];
+  for (let s = 0; s < 2000; s++) vezes[acessosAoCume(s)]++;
+  expect(vezes[0]).toBe(0);
+  expect(vezes[2]).toBeGreaterThan(1.5 * vezes[1]);
+  expect(vezes[1]).toBeGreaterThan(vezes[3]);
+  expect(vezes[3]).toBeGreaterThan(200);
 });
 
 it('de montanha para montanha mudam os acessos ao cume, e a trilha sem saída é rara', () => {

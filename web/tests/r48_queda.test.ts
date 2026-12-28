@@ -180,7 +180,7 @@ describe.each(SEMENTES)('R48: a cachoeira a prumo (semente %i)', (s) => {
     expect(fundas / quedas).toBeLessThan(0.03);
     expect(salto).toBeLessThan(0.55);
     expect(semCorpo / tiras).toBeLessThan(0.03);
-    // Desviando da pedra mais alta, quase nenhuma acaba nela.
+    // Desviando da pedra mais alta, quase nenhuma acaba nela (a 7, a pior, tem 17 de 846, quase todas numa queda só).
     expect(noPoco / colunas).toBeGreaterThan(0.975);
     if (quedasDaMontanha(s).some((c) => c.alto >= COM_DEGRAUS && !c.aperta)) expect(degraus).toBeGreaterThan(0);
   }, 60_000);
