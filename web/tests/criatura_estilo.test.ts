@@ -78,7 +78,7 @@ describe('E7 — material pintado da criatura', () => {
     }
   });
 
-  it('o pelo segue o mundo: na neve o dorso escurece e perde o realce; de noite o realce quase some', () => {
+  it('o pelo segue o mundo: na neve o dorso escurece e perde o realce; de noite o realce some', () => {
     const mat = new THREE.MeshStandardMaterial();
     mat.name = 'Main';
     const e = ESTILO_PADRAO.criatura, geo = new THREE.BoxGeometry(), root = new THREE.Group();
@@ -87,9 +87,9 @@ describe('E7 — material pintado da criatura', () => {
     const u = compilar(mat, THREE.ShaderLib.standard).uniforms;
     const em = (neve: number, noite: number): [string, number] => { pelo(neve, noite); return [u.uCriaturaClaro.value.getHexString(), u.uCriaturaRealce.value]; };
     expect(em(0, 0)).toEqual([e.claro.slice(1), e.realce]);
-    expect(em(0, 1)).toEqual([e.claro.slice(1), e.realceNoite]);
+    expect(em(0, 1)).toEqual([e.claro.slice(1), 0]); // de noite, só a luz que a cena dá
     for (const noite of [0, 0.5, 1]) expect(em(1, noite)).toEqual([e.claroNeve.slice(1), 0]);
-    expect(e.realceNoite).toBeLessThan(e.realce / 2);
+    expect(e.realce).toBeGreaterThan(0);
     const lum = (hex: string): number => { const c = new THREE.Color(hex); return 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b; };
     expect(lum(e.claroNeve)).toBeLessThan(lum(e.claro) * 0.6);
     // Sem salto: em passos de 1/20, cada degrau é uma fração pequena do caminho.

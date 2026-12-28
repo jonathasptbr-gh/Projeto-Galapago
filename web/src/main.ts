@@ -246,7 +246,7 @@ import particulasJson from '../../dados/particulas.json';
 import terrenosJson from '../../dados/terrenos.json';
 import estiloJson from '../../dados/estilo.json';
 import { crescerDaGramaNaArea, gramaDesenhada, type CrescerDaGrama } from './sim/mapa/grama_chunk';
-import { feixesDoHorario, lerEstilo, neveNaVista } from './estilo';
+import { NeveDaVista, feixesDoHorario, lerEstilo } from './estilo';
 import { definirFolhagemT3, falhasDaCopa, floraIncompleta, instalarQuedaSeguraT3 } from './flora_detalhada';
 import { ESMAECER, ESTADO_ESMAECER } from './sombra_esmaecer';
 import {
@@ -3516,8 +3516,7 @@ const quadroEstilo: QuadroEstilo = {
   serras: 0,
 };
 const corFeixeLua = new THREE.Color();
-/** Em quanto tempo (s) a luz e a tela acompanham a neve em volta dela. */
-const NEVE_NA_COR_S = 1.5;
+const neveDaVista = new NeveDaVista();
 
 function atualizarEstiloDoQuadro(): void {
   if (!ceu || !world) return;
@@ -4404,8 +4403,8 @@ function quadroDoLoop(now: number): void {
     ceu.aproximacao = aproximacao(rig.height);
     ceu.distanciaFoco = rig.distance;
     if (superficie && corpo) {
-      const s = superficie, l = localDe(corpo.pos), alvo = neveNaVista((x, z) => s.neveEm(x, z), l.x, l.y);
-      ceu.neve += (alvo - ceu.neve) * (1 - Math.exp(-dtReal / NEVE_NA_COR_S));
+      const s = superficie, l = localDe(corpo.pos);
+      ceu.neve = neveDaVista.passo((x, z) => s.neveEm(x, z), l.x, l.y, dtReal);
     }
     ceu.atualizar(et, climaAgora, rig.focus, dt, pipeline.scale / 100);
     // R14: a mancha de contato puxada para o lado oposto ao sol (sem sol volta ao pé).

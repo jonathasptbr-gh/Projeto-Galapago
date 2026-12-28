@@ -9,6 +9,7 @@ import {
 } from '../src/sim/folhagem';
 import { aplicarFolhagem, atualizarFolhagem, criarFolhagem } from '../src/folhagem_view';
 import folhagemJson from '../../dados/folhagem.json';
+import superficieJson from '../../dados/superficie.json';
 import { compilar, contar } from './apoio/shader';
 
 /**
@@ -49,6 +50,15 @@ describe('folhagem (regra pura)', () => {
     // Estação fora da faixa cai na última; NaN cai na primavera.
     expect(paletaDaEstacao(BASE, 99)).toEqual(p[3]);
     expect(paletaDaEstacao(BASE, Number.NaN)).toEqual(p[0]);
+  });
+
+  it('na primavera e no verão a copa é mais verde e mais escura que a grama: duas massas, não uma', () => {
+    const verdeSobreVermelho = (c: number[]): number => c[1] / c[0];
+    for (const e of [0, 1]) {
+      const p = paletaDaEstacao(BASE, e), grama = superficieJson.visual.grama.cores[e];
+      for (const folha of [p.cor_a, p.cor_b]) for (const g of grama) expect(verdeSobreVermelho(folha)).toBeGreaterThan(1.3 * verdeSobreVermelho(g));
+      expect((p.cor_a[1] + p.cor_b[1]) / 2).toBeLessThan((grama[0][1] + grama[1][1]) / 2);
+    }
   });
 
   it('a reserva do código repete o JSON (sem o `_leia`)', () => {

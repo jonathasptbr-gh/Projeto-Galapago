@@ -9,7 +9,7 @@ import { encadearRemendo } from './remendo';
  * da neve (LC3), com manchas contínuas.
  * Posição BIND (antes do skinning) prende a tinta à pele durante a animação.
  * Entra ANTES da luz PBR, sem contorno, toon, textura ou passe extra. O realce é a
- * luz do céu do quadro recebida de novo: escurece com a noite e a chuva, nunca brilha.
+ * luz do céu do quadro recebida de novo: escurece com a chuva e some de noite, quando ela não pode brilhar.
  * Devolve quem leva o pelo ao estado do mundo: a neve em volta e a noite, de 0 a 1.
  */
 export function criarEstiloCriatura(root: THREE.Object3D, e: EstiloCriatura): (neve: number, noite: number) => void {
@@ -96,6 +96,6 @@ export function criarEstiloCriatura(root: THREE.Object3D, e: EstiloCriatura): (n
   const semNeve = new THREE.Color(e.claro), comNeve = new THREE.Color(e.claroNeve);
   return (neve, noite) => {
     uniforms.uCriaturaClaro.value.copy(semNeve).lerp(comNeve, neve);
-    uniforms.uCriaturaRealce.value = (e.realce + (e.realceNoite - e.realce) * noite) * (1 - neve);
+    uniforms.uCriaturaRealce.value = e.realce * (1 - noite) * (1 - neve);
   };
 }

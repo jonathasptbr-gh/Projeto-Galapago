@@ -107,7 +107,7 @@ describe('estilo E5 — chão e grama pintados', () => {
   });
 
   it('matiz não escurece nem clareia (luminância 1)', () => {
-    for (const hex of ['#ffd27a', '#86c9b4', '#2f6b5c']) {
+    for (const hex of ['#ffd27a', '#86c9b4', '#4a7a4c']) {
       const v = matiz(hex);
       expect(0.2126 * v.x + 0.7152 * v.y + 0.0722 * v.z).toBeCloseTo(1, 5);
     }

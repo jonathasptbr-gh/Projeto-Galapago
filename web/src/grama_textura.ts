@@ -23,8 +23,8 @@
  * - **Sombreamento gravado fraco**: cada pincelada vai de
  *   `CARTAO_PINTADO_TOM_BASE` na base a `CARTAO_TOM_PONTA` na ponta, e a
  *   **borda da silhueta** escurece até `CARTAO_PINTADO_TOM_BORDA` — o vão
- *   entre uma pincelada e a de trás. Quem pinta a base escura e fria e a
- *   ponta clara é o shader (`COR_PINTADA` em `grama_view.ts`).
+ *   entre uma pincelada e a de trás. Quem pinta a base mais
+ *   escura que a ponta é o shader (`COR_PINTADA` em `grama_view.ts`).
  * - **Cor quase neutra**: a lâmina é um cinza-esverdeado claro. O MATIZ vem da
  *   estação (`uGramaA`/`uGramaB` multiplicam esta textura no fragmento); pintar
  *   verde aqui escureceria tudo (verde × verde).
@@ -68,7 +68,7 @@ export interface TexturaCartao {
  * ARTE PINTADA (E5): poucas lâminas e LARGAS — pinceladas de 16–30 px —, com
  * cobertura suficiente (o cartão não pode sumir no mipmap: alfa médio acima
  * do `alphaTest`). O gradiente gravado é fraco (`CARTAO_PINTADO_TOM_BASE`):
- * quem pinta a base escura e fria e a ponta clara é o shader (`COR_PINTADA`
+ * quem pinta a base mais escura que a ponta é o shader (`COR_PINTADA`
  * em `grama_view.ts`).
  */
 export const CARTAO_PINTADO_LAMINAS = 7;

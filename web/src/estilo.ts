@@ -73,7 +73,6 @@ export interface EstiloPos {
   contrasteNoite: number;
   exposicaoNublado: number;
   exposicaoDourado: number;
-  exposicaoNeve: number;
   /** Na hora dourada: a sombra puxa para o quente, senão o chão raso ao sol fica pardo. */
   tintaSombraDourado: string;
   forcaSombraDourado: number;
@@ -196,7 +195,7 @@ export interface EstiloAgua {
 
 /**
  * Chão e grama pintados (E5, `estilo_chao.ts`): manchas largas quente/fria,
- * lâmina com base escura e fria e ponta clara, clareiras de terra e menos grão.
+ * lâmina com a base um pouco mais escura que a ponta, clareiras de terra e menos grão.
  */
 export interface EstiloChao {
   /** Tinta das manchas quentes e frias (só o matiz: a cor é normalizada). */
@@ -236,9 +235,8 @@ export interface EstiloCriatura {
   claro: string;
   /** O dorso com neve em volta: mais escuro que ela. */
   claroNeve: string;
-  /** Quanto a mais da luz do céu do quadro ela recebe, de dia e de noite (0 = como tudo; 1 = o dobro), sem neve em volta. */
+  /** Quanto a mais da luz do céu do quadro ela recebe de dia, sem neve em volta (0 = como tudo; 1 = o dobro). De noite, nada. */
   realce: number;
-  realceNoite: number;
   mancha: number;
   rugosidade: number;
 }
@@ -298,7 +296,6 @@ export const ESTILO_PADRAO: ConfigEstilo = {
     contrasteNoite: 1.15,
     exposicaoNublado: 1.5,
     exposicaoDourado: 1.75,
-    exposicaoNeve: 1.2,
     tintaSombraDourado: '#6e5a3c',
     forcaSombraDourado: 0.3,
     saturacaoNeve: 1.15,
@@ -377,9 +374,8 @@ export const ESTILO_PADRAO: ConfigEstilo = {
   criatura: {
     escuro: '#22100a',
     claro: '#fffaf2',
-    claroNeve: '#d8b48a',
+    claroNeve: '#b3a38f',
     realce: 1,
-    realceNoite: 0.25,
     mancha: 0.16,
     rugosidade: 1,
   },
@@ -462,7 +458,6 @@ export function lerEstilo(json: unknown): ConfigEstilo {
       contrasteNoite: num(p.contraste_noite, P.contrasteNoite, 0.5, 2),
       exposicaoNublado: num(p.exposicao_nublado, P.exposicaoNublado, 0.2, 4),
       exposicaoDourado: num(p.exposicao_dourado, P.exposicaoDourado, 0.2, 4),
-      exposicaoNeve: num(p.exposicao_neve, P.exposicaoNeve, 0.2, 4),
       tintaSombraDourado: hex(p.tinta_sombra_dourado, P.tintaSombraDourado),
       forcaSombraDourado: num(p.forca_sombra_dourado, P.forcaSombraDourado, 0, 1),
       saturacaoNeve: num(p.saturacao_neve, P.saturacaoNeve, 0, 2),
@@ -545,7 +540,6 @@ export function lerEstilo(json: unknown): ConfigEstilo {
       claro: hex(cr.claro, CR.claro),
       claroNeve: hex(cr.claro_neve, CR.claroNeve),
       realce: num(cr.realce, CR.realce, 0, 2),
-      realceNoite: num(cr.realce_noite, CR.realceNoite, 0, 2),
       mancha: num(cr.mancha, CR.mancha, 0, 0.5),
       rugosidade: num(cr.rugosidade, CR.rugosidade, 0.6, 1),
     },
@@ -596,13 +590,15 @@ export interface CorDaTela {
 /**
  * A cor da tela no estado `q`, em `saida` (sem alocar por quadro): parte do sol limpo
  * e vai, em ordem, à hora dourada, à neve no chão, ao céu fechado e à noite. O de
- * baixo da lista vence, e entre dois estados tudo anda em reta. De noite o olho
- * perde a cor, e mais sem lua, quando o azul das flores e da água acenderia.
+ * baixo da lista vence, e entre dois estados tudo anda em reta. A neve não mexe na
+ * exposição: a tela clarearia e escureceria conforme ela anda na beira do nevado. A
+ * tinta da luz só muda com a neve. De noite o olho perde a cor, e mais sem lua,
+ * quando o azul das flores e da água acenderia.
  */
 export function corDaTela(p: EstiloPos, q: EstadoDaCor, saida: CorDaTela): CorDaTela {
   const mix = (a: number, b: number, k: number): number => a + (b - a) * k;
   const { dourado, neve, fechado, noite, semLua } = q;
-  saida.exposicao = mix(mix(mix(mix(p.exposicao, p.exposicaoDourado, dourado), p.exposicaoNeve, neve), p.exposicaoNublado, fechado), p.exposicao, noite);
+  saida.exposicao = mix(mix(mix(p.exposicao, p.exposicaoDourado, dourado), p.exposicaoNublado, fechado), p.exposicao, noite);
   saida.contraste = mix(mix(mix(p.contraste, p.contrasteNeve, neve), p.contrasteNublado, fechado), p.contrasteNoite, noite);
   saida.saturacao = mix(mix(mix(p.saturacao, p.saturacaoNeve, neve), p.saturacaoNublado, fechado), p.saturacaoLuaCheia, noite)
     + (p.saturacaoLuaNova - p.saturacaoLuaCheia) * semLua;
@@ -611,11 +607,41 @@ export function corDaTela(p: EstiloPos, q: EstadoDaCor, saida: CorDaTela): CorDa
   return saida;
 }
 
-/** A média da neve em volta (u) em que a cor da neve começa e em que é cheia: metade da vista pode ser água. */
-const NEVE_NA_VISTA = [0.06, 0.35] as const;
-/** Quanto a vista está nevada (0–1): a média da neve do chão em 25 pontos até 8 u de `(x, z)`. */
+/** A média da neve em volta em que a cor da neve começa e em que é cheia: metade da vista pode ser água. */
+const NEVE_NA_VISTA = [0.06, 0.45] as const;
+/** Até onde se olha a neve (u), um pouco além do chão que a tela mostra, e a distância entre as amostras. */
+const NEVE_RAIO = 18, NEVE_PASSO = 4;
+/**
+ * Quanto a vista está nevada (0–1): a média da neve do chão em volta de `(x, z)`, que
+ * pesa menos quanto mais longe. As amostras são presas ao mundo: andando, só o peso
+ * delas muda, e a borda do nevado passa sem degrau.
+ */
 export function neveNaVista(neveEm: (x: number, z: number) => number, x: number, z: number): number {
-  let soma = 0;
-  for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) soma += neveEm(x + 4 * i, z + 4 * j);
-  return smoothstep(NEVE_NA_VISTA[0], NEVE_NA_VISTA[1], soma / 25);
+  let soma = 0, pesos = 0;
+  for (let i = Math.ceil((x - NEVE_RAIO) / NEVE_PASSO); i * NEVE_PASSO < x + NEVE_RAIO; i++) {
+    for (let j = Math.ceil((z - NEVE_RAIO) / NEVE_PASSO); j * NEVE_PASSO < z + NEVE_RAIO; j++) {
+      const px = i * NEVE_PASSO, pz = j * NEVE_PASSO, peso = NEVE_RAIO - Math.hypot(px - x, pz - z);
+      if (peso <= 0) continue;
+      soma += peso * neveEm(px, pz);
+      pesos += peso;
+    }
+  }
+  return smoothstep(NEVE_NA_VISTA[0], NEVE_NA_VISTA[1], soma / pesos);
+}
+
+/** Em quanto tempo (s) a cor acompanha a neve em volta, e o passo (u) num quadro só que já é um salto. */
+const NEVE_NA_COR_S = 1.5, NEVE_SALTO = 6;
+/** A neve na vista de quadro em quadro: anda macia, e no primeiro quadro ou depois de um salto já chega certa. */
+export class NeveDaVista {
+  private valor = 0;
+  private x = Infinity;
+  private z = Infinity;
+
+  passo(neveEm: (x: number, z: number) => number, x: number, z: number, dt: number): number {
+    const alvo = neveNaVista(neveEm, x, z), salto = !(Math.hypot(x - this.x, z - this.z) < NEVE_SALTO);
+    this.x = x;
+    this.z = z;
+    this.valor = salto ? alvo : this.valor + (alvo - this.valor) * (1 - Math.exp(-dt / NEVE_NA_COR_S));
+    return this.valor;
+  }
 }

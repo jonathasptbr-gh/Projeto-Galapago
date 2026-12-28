@@ -969,7 +969,7 @@ const tingirGrama = (cor: string): string => `      ${cor} *= mix(vec3(1.0), est
 
 /**
  * Cor PINTADA da lâmina (E5): a cor da estação com menos
- * variação por tufo, tingida pela mancha quente/fria, da base escura e fria
+ * variação por tufo, tingida pela mancha quente/fria, da base pouco mais escura
  * (\`uGramaBaseTom\` × \`uGramaBaseCor\`) à ponta clara (\`uGramaPontaTom\`).
  * Sem o grão fino: o gramado lê como pincelada, não granulado.
  */

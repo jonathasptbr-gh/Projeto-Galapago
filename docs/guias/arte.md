@@ -27,17 +27,17 @@ Dados: `estilo.json`
 | `agua` | raso e fundo, margem, reflexo | `agua_relevo_view.ts` |
 | `criatura` | [pelo](#aparência-da-criatura) | `criatura_estilo.ts` |
 
-- **Luz:** de dia, céu verde-claro e sol quente. Uma parte da luz do luminar vira **luz envolvente**, alinhada a ele: suaviza a passagem para o lado escuro e o tinge de verde-azulado. Noite e crepúsculo seguem o calendário e, em `pos`, a saturação e a tinta `*_lua_*` e `*_noite`.
+- **Luz:** de dia, céu verde-claro e sol quente. Uma parte da luz do luminar vira **luz envolvente**, alinhada a ele: suaviza a passagem para o lado escuro e o tinge de verde-azulado. Noite e crepúsculo seguem o calendário e os valores `*_lua_*` e `*_noite` de `pos`.
 - **Cor da tela:** o tone mapping age na luminância. Depois, em sRGB: saturação, contraste, sombras azul-esverdeadas, luzes quentes e preto levantado. A bruma clareia o que está longe do foco, no alto da tela.
 - **Céu:** horizonte creme-esverdeado e zênite azul suave. Na câmera do jogo a abóbada não aparece; o horizonte vale porque dá a cor da névoa, do fundo e do céu refletido na água.
-- **Cada estado tem a sua cor** (`corDaTela`), e a passagem é contínua. Quando dois se juntam, vence o de baixo:
+- **Cada estado tem a sua cor** (`corDaTela`), e a passagem é contínua. Quando dois se juntam, vence o de baixo; mas a neve não mexe na exposição, senão a tela clarearia ao andar na beira do nevado, e a tinta quente da luz só some com ela:
 
 | estado | valores em `pos` | por quê |
 |---|---|---|
 | sol limpo | sem sufixo | o tom vivo |
 | hora dourada (`feixesDoHorario`) | `*_dourado` | mais exposição e sombra quente; com a fria, o chão fica pardo |
 | neve no chão (`neveNaVista`) | `*_neve` | sombra azul e sem tinta quente; o sol e o céu também esfriam (`luz.*_neve`), senão o branco sai creme |
-| céu fechado (chuva, neve, nublado) | `*_nublado` | mais exposição e pouca tinta; com ela, o verde pinta neve, chuva e pelo |
+| céu fechado (chuva, neve, nublado) | `*_nublado` | mais exposição e pouca tinta da sombra; com ela, neve, chuva e pelo saem azulados |
 | noite, com e sem lua | `*_noite`, `*_lua_*` | o olho perde a cor, mais ainda sem lua; a exposição é a do sol limpo, para não clarear a noite |
 
 - **Chão e grama** ([`estilo_chao.ts`](../../web/src/estilo_chao.ts)): manchas largas, quentes e frias, saem do mesmo ruído do mundo nos dois, então piso e lâmina concordam.
@@ -115,20 +115,20 @@ Arquivos: `criatura_estilo.ts`
 
 O dorso é marfim; pernas, focinho e ponta da cauda, castanho escuro (`criatura` em `estilo.json`). As manchas ficam presas à posição de repouso da pele e acompanham os ossos. É fosco e recebe a luz e a sombra da cena.
 
-- **Realce:** o pelo recebe a luz do céu do quadro (`uElCeu`) mais uma vez (`realce`). Como é a mesma luz da cena, ele escurece com a chuva e com a noite, quando cai a `realce_noite`, e nunca brilha sozinho.
-- **Na neve** (`neveNaVista`) o dorso vai a `claro_neve` e o realce some: ela se lê mais escura que o chão.
+- **Realce:** o pelo recebe a luz do céu do quadro (`uElCeu`) mais uma vez (`realce`). Como é a mesma luz da cena, ele escurece com a chuva; de noite o realce some, para ela não brilhar. De dia o pelo devolve mais luz do que recebe, de propósito: é o que a faz ser achada na mata.
+- **Na neve** (`neveNaVista`) o dorso vai a `claro_neve`, um pardo sem laranja, e o realce some: ela se lê mais escura que o chão.
 - Só os materiais `Main` e `Main_Light` do modelo mudam. Olhos e nariz ficam com o brilho do GLB.
 - Não há textura, contorno, luz em faixas nem passe extra. Modelo, escala, clipes e regras não mudam: quem a caça não vê diferença.
 
 Diferença de claridade (L de 0 a 100) entre o dorso e o que está em volta:
 
-| campo e mata | na água | chuva na mata | neve ao sol | lua cheia, na água | lua nova | incêndio |
+| campo e mata | na água | chuva na mata | neve ao sol | lua cheia | lua nova | incêndio |
 |---|---|---|---|---|---|---|
-| +21 | +7 | +9 | −9 | +4 | +16 | +11 |
+| +21 | +7 | +9 | −16 | +14 | +15 | +11 |
 
 - **Armadilha:** a distância de cor média não serve de prova: um cinza escuro fica mais longe da grama que o marfim, e mesmo assim se confunde com a sombra dela. Castanho por inteiro tem a claridade da grama.
-- **Recusada:** a luz de recorte na borda do corpo. Rendia 1 a 4 de claridade, menos que o realce.
-- **Limite:** nadando ela se destaca menos. À noite se acha melhor quanto menos lua há: o chão escurece mais que o marfim.
+- **Recusada:** a luz de recorte na borda do corpo. Rendia 1 a 4 de claridade, valia também de noite e fazia o marfim devolver mais luz do que recebia.
+- **Limite:** nadando ela se destaca menos. Com neve caindo, o dorso fica perto do chão: quem a separa são as pernas, o focinho e a cauda escuros.
 
 **Conferir:** teste `criatura_estilo.test.ts`.
 
