@@ -515,10 +515,12 @@ ${GLSL_COMUM}${GLSL_BOIA}`;
 
 /** R62: a altura da moita, em lados do tufo: a do centro do tufo da ponta. */
 export const MOITA_ALTURA = 1.4;
-/** R62: até quanto (rad) o desenho do tufo gira na tela. */
+/** R62: até quanto (rad) o desenho do tufo gira no plano dele. */
 const TUFO_GIRO = 3;
 /** R62: quanto a luz do tufo vem do lado da moita em que ele está. */
 const TUFO_FORA = 0.75;
+/** R62: quanto ela muda de um canto ao outro do cartão; mais que isto, o canto de baixo olharia para o chão. */
+const TUFO_REDONDA = 0.45;
 /** R62: quanto da `ABRE_PASSAGEM` o tufo anda: ele vai inteiro, e a moita não pode descobrir quem está dentro. */
 const TUFO_ABRE = 0.55;
 /** R62: quanto (rad) cada passo da pose vira o cartão para o lado: com 7 poses, de −1,14 a 1,14 do rumo que sai da moita. */
@@ -542,7 +544,8 @@ const NEVE_FOLGA = 0.05;
  *
  * TUFOS da moita (tipos 6 e 7, R62): cada quadrado se recolhe ao centro do tufo
  * dele (o segundo, no canal b, como no junco), que anda com o vento e a passagem;
- * `comTufos` o abre de frente para a câmera depois do `project_vertex`.
+ * `comTufos` o abre depois do `project_vertex`: o miolo de frente para a câmera,
+ * os de fora presos no mundo, pela pose do canal b.
  *
  * PLANOS (tipos 2 a 5: nenúfar, agrião e folhas da R6): o mesmo cartão cruzado, deitado — o quadrado em x vira
  * o plano xz (o `uv.y` vai para o z) e o quadrado em z colapsa num ponto
@@ -588,7 +591,8 @@ const BEIRA_VERTICE_CODIGO = `#include <begin_vertex>
       vec2 parRumo = vec2(1.0, 0.0);
       float parAlt = 1.0;
       if (beiraSegundo) {
-        float parK = floor(beiraPar + 0.5) - 1.0;
+        // Inteiro exato: somar 0,5 acima de 2²³ cai no par vizinho.
+        float parK = beiraPar - 1.0;
         float parX = mod(parK, 32.0); parK = floor(parK / 32.0 + 0.001);
         float parZ = mod(parK, 32.0); parK = floor(parK / 32.0 + 0.001);
         float parA = mod(parK, 64.0) * ${((2 * Math.PI) / 64).toFixed(7)};
@@ -672,7 +676,7 @@ const BEIRA_VERTICE_CODIGO = `#include <begin_vertex>
         tufoCanto = mat2(cos(tufoGiro), sin(tufoGiro), -sin(tufoGiro), cos(tufoGiro)) * tufoCanto;
         vBeiraTufo = 1.0;
         vec2 tufoFora = normalize((mat3(modelMatrix) * (beiraRot * vec3(parRumo.x, 0.0, parRumo.y))).xz + vec2(1e-5, 0.0));
-        float tufoPose = floor((beiraPar - 0.5) / 2097152.0);
+        float tufoPose = floor((beiraPar - 1.0) / 2097152.0);
         if (tufoPose < 0.5) {
           tufoAbre = (vec4(tufoCanto, 0.0, 0.0) * viewMatrix).xyz;
           vBeiraTom = ${f3(MIOLO_TOM)};
@@ -690,12 +694,12 @@ const BEIRA_VERTICE_CODIGO = `#include <begin_vertex>
         }
         vBeiraY = clamp((tufoAlto + 0.6 * tufoAbre.y) / ${f3(MOITA_ALTURA)}, 0.0, 1.0);
         // A luz é a da moita inteira, redonda, e não a de cada cartão.
-        vNormalCima = normalize((viewMatrix * vec4(vec3(tufoFora.x, 0.0, tufoFora.y) * ${f3(TUFO_FORA)} + tufoAbre + vec3(0.0, 0.35 + vBeiraY, 0.0), 0.0)).xyz);
+        vNormalCima = normalize((viewMatrix * vec4(vec3(tufoFora.x, 0.0, tufoFora.y) * ${f3(TUFO_FORA)} + ${f3(TUFO_REDONDA)} * tufoAbre + vec3(0.0, 0.35 + vBeiraY, 0.0), 0.0)).xyz);
         tufoAbre *= tufoLado * (${f3(TUFO_AFINA[0])} - ${f3(TUFO_AFINA[1])} * tufoAlto) * beiraSobra * (1.0 - beiraMata * uSemMoitaMata);
       }`;
 
 /**
- * R62: abre os tufos da moita no plano da tela, como o miolo da copa, depois do
+ * R62: abre os tufos da moita (`tufoAbre`, no mundo) depois do
  * `project_vertex`: o vento, a passagem e o fogo já andaram o centro. A sombra é
  * lida em cada canto, não só no centro. Na neve (alta `neve` u onde o splat é
  * cheio), o canto que ficaria enterrado vem pelo raio da câmera até sair dela:

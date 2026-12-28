@@ -213,7 +213,7 @@ export function sombraDasMoitas(
 /** Quantos tufos de cada moita fazem a sombra dela. */
 export const TUFOS_NA_SOMBRA = MOITA_ANEIS.baixo.tufos + 1;
 
-/** O anel do pé e o tufo mais alto: os outros de cima deitariam a mancha sobre a dos primeiros, só custo. */
+/** O anel do pé e o tufo mais alto: os outros deitariam a mancha quase toda sobre a dos primeiros, só custo. */
 function tufosDaSombra(p: PlantaBeira): (TufoDaMoita & { tipo: number; lado: number })[] {
   const tufos = cartoesDaBeira([p]).flatMap((c) =>
     tufosDoCartao(c).map((t) => ({ ...t, tipo: c.tipo, lado: ladoDoTufo(c.largura, t.altura) })));

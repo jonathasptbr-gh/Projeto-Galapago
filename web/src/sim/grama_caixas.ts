@@ -128,7 +128,7 @@ export function pontosBeira(): number[] {
  * (`BEIRA_VERTICE_CODIGO`): junco com o 2º plano do canal b (deslocado até
  * `PAR_DESLOCA` e até `PAR_ALTURA[1]` de altura), plano deitado (nenúfar,
  * agrião, folhas), o par cruzado da ciperácea ou os dois tufos da moita (R62).
- * O tufo gira com a câmera: entram os cantos da caixa de tudo o que ele pode
+ * O tufo pode estar virado para qualquer lado: entram os cantos da caixa de tudo o que ele pode
  * ocupar, e `esbelto` (largura ÷ altura da instância, `esbeltezDaBeira`) dá o
  * tamanho dele na vertical. Escreve em `out` e devolve quantos pontos.
  */

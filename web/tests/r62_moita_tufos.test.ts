@@ -20,15 +20,17 @@ import { materiaisDaGrama } from './apoio/grama';
 import { compilar } from './apoio/shader';
 
 /**
- * R62: a moita de esconder é um domo de tufos de folhas que olham para a
- * câmera. A regra do domo em muitas posições, e o shader contra a conta da
+ * R62: a moita de esconder é um domo de tufos de folhas: por fora, cartões
+ * presos no mundo; no miolo, dois que olham para a câmera. A regra do domo em muitas posições, e o shader contra a conta da
  * simulação (a sombra, a caixa do recorte e o abrigo saem dela).
  */
 const moita = (i: number, mais: Partial<PlantaBeira> = {}): PlantaBeira => ({
   tipo: 'arbusto', x: 3 + (i % 12) * 0.83, z: 2 + i * 0.071, escala: 0.7 + (i % 7) * 0.1, giro: i, naAgua: false, nivel: Number.NaN, longe: 1, ...mais,
 });
 const MOITAS = Array.from({ length: 160 }, (_, i) => moita(i));
-const { cima, baixo } = MOITA_ANEIS, TUFOS = cima.tufos + baixo.tufos;
+const { cima, meio, baixo, miolo } = MOITA_ANEIS, ANEIS = [cima, meio, baixo, miolo], TUFOS = ANEIS.reduce((n, a) => n + a.tufos, 0);
+/** O anel do tufo `i` da moita. */
+const anelDe = ANEIS.flatMap((a) => Array.from({ length: a.tufos }, () => a));
 /** O passo do canal b em `x` (o deslocamento do segundo tufo é quantizado). */
 const PASSO = 0.06;
 
@@ -37,22 +39,25 @@ describe('R62: a moita em tufos', () => {
     for (const p of MOITAS) {
       const cs = cartoesDaBeira([p]);
       expect(cs.length).toBe(TUFOS / 2);
+      // Só o miolo olha para a câmera; por fora, cada cartão numa posição, e nenhuma se repete na moita.
+      const poses = cs.map((c) => planoDoPar(c.par!).pose!);
+      expect(poses.filter((q) => q === 0).length).toBe(miolo.tufos / 2);
+      expect(new Set(poses).size).toBe(poses.length);
       const tufos = cs.flatMap(tufosDoCartao).map((t) => ({ ...t, r: Math.hypot(t.x - p.x, t.z - p.z) / p.escala, h: t.altura / p.escala }));
       tufos.forEach((t, i) => {
-        const anel = i < cima.tufos ? cima : baixo;
+        const anel = anelDe[i];
         expect(t.r).toBeGreaterThan(anel.raio[0] - PASSO);
         expect(t.r).toBeLessThan(anel.raio[1] + PASSO);
         expect(t.h).toBeGreaterThan(anel.altura[0] - PASSO);
-        // O par misto (um de cima e um do pé) para em `PAR_ALTURA[0]` da altura do primeiro.
-        expect(t.h).toBeLessThan(Math.max(anel.altura[1], 0.5 * cima.altura[1]) + PASSO);
+        expect(t.h).toBeLessThan(anel.altura[1] + PASSO);
         // O rumo sai do pé da moita: é o lado de onde vem a luz do tufo.
-        expect(Math.cos(t.rumo - Math.atan2(t.z - p.z, t.x - p.x))).toBeGreaterThan(0.9);
+        if (anel !== miolo) expect(Math.cos(t.rumo - Math.atan2(t.z - p.z, t.x - p.x))).toBeGreaterThan(0.9);
       });
       // O volume: um andar acima do outro, e a moita passa do capim alto e do lombo do lobo.
-      const alto = tufos.slice(0, cima.tufos).map((t) => t.h), pe = tufos.slice(cima.tufos).map((t) => t.h);
+      const [alto, pe] = [cima, baixo].map((a) => tufos.filter((_, i) => anelDe[i] === a).map((t) => t.h));
       expect(Math.min(...alto)).toBeGreaterThan(Math.max(...pe) + 0.1);
       expect(Math.max(...alto) + ladoDoTufo(cs[0].largura, Math.max(...alto) * p.escala) / p.escala / 2).toBeGreaterThan(0.85);
-      const rumos = tufos.slice(cima.tufos).map((t) => Math.atan2(t.z - p.z, t.x - p.x)).sort((a, b) => a - b);
+      const rumos = tufos.filter((_, i) => anelDe[i] === baixo).map((t) => Math.atan2(t.z - p.z, t.x - p.x)).sort((a, b) => a - b);
       rumos.forEach((a, i) => expect((rumos[i + 1] ?? rumos[0] + 2 * Math.PI) - a).toBeLessThan(Math.PI / 1.5));
     }
   });
@@ -117,10 +122,11 @@ describe('R62: o shader desenha os tufos da simulação', () => {
     ${vs.slice(0, vs.indexOf('#include <batching_pars_vertex>'))}
     vec4 alvo(float qual) { vec3 transformed = position; ${trecho(vs, 'float beiraCol = 0.0;', '#include')}
       vec4 mvPosition = viewMatrix * instanceMatrix * vec4(transformed, 1.0);
-      ${trecho(vs, 'vec2 tufoAbre = vec2(0.0);', 'gl_Position')} }
+      ${trecho(vs, 'mvPosition.xyz += mat3(viewMatrix) * tufoAbre;', 'gl_Position')}
+      if (qual > 3.5) return vec4(vBeiraLado, vBeiraTom, 0.0, 0.0);
       if (qual > 2.5) return vec4((vec4(vNormalCima, 0.0) * viewMatrix).xyz, 0.0);
       if (qual > 1.5) return mvPosition;
-      if (qual > 0.5) return vec4((vec4(tufoAbre, 0.0, 0.0) * viewMatrix).xyz, vBeiraY);
+      if (qual > 0.5) return vec4(tufoAbre, vBeiraY);
       return vec4((instanceMatrix * vec4(transformed, 1.0)).xyz, beiraSobra); }`,
   ['USE_INSTANCING', 'USE_INSTANCING_COLOR']);
   g.por({
@@ -156,8 +162,8 @@ describe('R62: o shader desenha os tufos da simulação', () => {
           centro = new THREE.Vector3(...g.funcao<number[]>('alvo')(0).slice(0, 3) as [number, number, number]);
           lado = abre.length() * Math.SQRT2;
           expect(caixa.containsPoint(centro.clone().add(abre)), `instância ${i}, tufo ${q}, vista ${v}`).toBe(true);
-          // Aberto no plano da tela: sem profundidade na vista.
-          expect(Math.abs(abre.clone().applyMatrix4(vista).z)).toBeLessThan(1e-4);
+          // O miolo abre no plano da tela: sem profundidade na vista.
+          if (!planoDoPar(cor[2]).pose) expect(Math.abs(abre.clone().applyMatrix4(vista).z)).toBeLessThan(1e-4);
         }
         // O lote reordena por balde: acha o tufo pelo pé. O lote finca 2 cm abaixo do chão.
         const t = esperados.find((e) => Math.hypot(e.x - centro.x, e.z - centro.z) < 2e-3 && Math.abs(e.lado - lado) < 2e-3)!;
@@ -237,12 +243,12 @@ describe('R62: o shader desenha os tufos da simulação', () => {
       g.por({ position: cartao.slice(k * 3, k * 3 + 3), uv: [0, 0], instanceColor: [c.tipo, 0.5, c.par!], instanceMatrix: m.elements, viewMatrix: VISTAS[2].elements });
       const luz = g.funcao<number[]>('alvo')(3), t = tufosDoCartao(c)[k / 4], abre = new THREE.Vector3(...g.funcao<number[]>('alvo')(1).slice(0, 3) as [number, number, number]).applyMatrix4(VISTAS[2]);
       // No pé o tufo está fora do eixo: a luz horizontal aponta para fora; e sempre para cima.
-      if (t.altura / p.escala < 0.4) expect(luz[0] * (t.x - p.x) + luz[2] * (t.z - p.z), `${c.x}, ${k}`).toBeGreaterThan(0.5 * Math.hypot(t.x - p.x, t.z - p.z) * Math.hypot(luz[0], luz[2]));
-      expect(luz[1]).toBeGreaterThan(0.2);
+      if (planoDoPar(c.par!).pose && t.altura / p.escala < 0.4) expect(luz[0] * (t.x - p.x) + luz[2] * (t.z - p.z), `${c.x}, ${k}`).toBeGreaterThan(0.5 * Math.hypot(t.x - p.x, t.z - p.z) * Math.hypot(luz[0], luz[2]));
+      expect(luz[1]).toBeGreaterThan(0);
       rumos.push(Math.atan2(abre.y, abre.x));
     }
     expect(Math.max(...rumos) - Math.min(...rumos)).toBeGreaterThan(0.8);
-    expect(vs).toContain('worldPosition.xyz += (vec4(tufoAbre, 0.0, 0.0) * viewMatrix).xyz;');
+    expect(vs).toContain('worldPosition.xyz += tufoAbre;');
   });
 
   it('andando pela moita os tufos abrem, sem pular de lado quando ela cruza um, e cabem na folga do recorte', () => {
@@ -298,6 +304,65 @@ describe('R62: o shader desenha os tufos da simulação', () => {
       expect(s).toBeLessThanOrEqual(SOPRO_PONTA_TETO * alturaDoSopro(tufosDoCartao(c)[k / 4].altura) + 1e-6);
       if (k === 0 && c === uma[0]) expect(s).toBeGreaterThan(0.1);
     }
+  });
+
+  /** Os quadros da moita `p` vistos por `vista`: o centro e os dois eixos na tela, e se o cartão aparece (de perfil, se apaga). */
+  const quadros = (p: PlantaBeira, vista: THREE.Matrix4) => cartoesDaBeira([p]).flatMap((c) => [0, 1].map((q) => {
+    const m = new THREE.Matrix4().makeRotationY(c.giro).scale(new THREE.Vector3(c.largura, c.altura, c.largura)).setPosition(c.x, 0, c.z);
+    const olho = new THREE.Vector3(0, 0, 1).transformDirection(vista.clone().invert()).multiplyScalar(30).add(new THREE.Vector3(p.x, 0, p.z));
+    const [a, b, , d] = [0, 1, 2, 3].map((k) => {
+      const position = cartao.slice((q * 4 + k) * 3, (q * 4 + k) * 3 + 3);
+      g.por({ position, uv: [k === 1 || k === 2 ? 1 : 0, position[1]], instanceColor: [c.tipo, 0.5, c.par!], instanceMatrix: m.elements, viewMatrix: vista.elements, cameraPosition: olho.toArray() });
+      return new THREE.Vector3(...g.funcao<number[]>('alvo')(1).slice(0, 3) as [number, number, number]);
+    });
+    const centro = new THREE.Vector3(...g.funcao<number[]>('alvo')(0).slice(0, 3) as [number, number, number]), lado = g.funcao<number[]>('alvo')(4)[0];
+    return { tipo: c.tipo, miolo: !planoDoPar(c.par!).pose, abre: a, lado, canto: centro.add(a).applyMatrix4(vista), u: b.clone().sub(a).transformDirection(vista).multiplyScalar(b.distanceTo(a)), v: d.clone().sub(a).transformDirection(vista).multiplyScalar(d.distanceTo(a)) };
+  }));
+  const gira = (a: number, alto = 0.8): THREE.Matrix4 => new THREE.Matrix4().lookAt(new THREE.Vector3(Math.cos(a), alto, Math.sin(a)), new THREE.Vector3(), new THREE.Vector3(0, 1, 0)).invert();
+
+  it('girando a câmera, a folhagem de fora fica parada no mundo, virada para todo lado; só o miolo, escuro, acompanha', () => {
+    for (const p of MOITAS.slice(0, 12)) {
+      const [antes, depois] = [gira(0), gira(1.2)].map((v) => quadros(p, v));
+      antes.forEach((q, i) => {
+        const andou = q.abre.distanceTo(depois[i].abre);
+        if (q.miolo) expect(andou).toBeGreaterThan(0.1 * p.escala);
+        else expect(andou).toBeLessThan(1e-6);
+      });
+      // De qualquer lado há cartões de frente e de perfil: é o que muda quando se dá a volta.
+      for (let k = 0; k < 8; k++) {
+        const fora = quadros(p, gira(k * 0.785)).filter((q) => !q.miolo).map((q) => q.lado);
+        expect(Math.max(...fora)).toBeGreaterThan(0.6);
+        expect(Math.min(...fora)).toBeLessThan(0.5);
+      }
+    }
+    const tom = (c: CartaoBeira): number => {
+      g.por({ position: [0, 0, 0], uv: [0, 0], instanceColor: [c.tipo, 0.5, c.par!], instanceMatrix: new THREE.Matrix4().elements });
+      return g.funcao<number[]>('alvo')(4)[1];
+    };
+    const cs = cartoesDaBeira([moita(3)]);
+    expect(tom(cs[TUFOS / 2 - 1])).toBeLessThan(Math.min(...cs.slice(0, -1).map(tom)) - 0.5);
+  });
+
+  it('de qualquer rumo, as folhas tapam o meio da moita e rareiam na borda: nem se vê quem está dentro, nem vira bola', () => {
+    const { dados, largura } = texturaBeira();
+    const cheio = (tipo: number, s: number, t: number): boolean => dados[(Math.floor(t * BEIRA_LADO) * largura + tipo * BEIRA_LADO + Math.floor(s * BEIRA_LADO)) * 4 + 3] > 127;
+    let meio = 0, noMeio = 0, borda = 0, naBorda = 0;
+    for (const p of MOITAS.slice(0, 14)) for (let k = 0; k < 8; k++) {
+      const vista = gira(k * 0.785), qs = quadros(p, vista).filter((q) => q.lado > 0.15), pe = new THREE.Vector3(p.x, 0.42 * p.escala, p.z).applyMatrix4(vista);
+      const tapa = (x: number, y: number): boolean => qs.some(({ tipo, canto, u, v }) => {
+        const det = u.x * v.y - u.y * v.x, dx = x - canto.x, dy = y - canto.y;
+        const s = (dx * v.y - dy * v.x) / det, t = (u.x * dy - u.y * dx) / det;
+        return s >= 0 && s < 1 && t >= 0 && t < 1 && cheio(tipo, s, t);
+      });
+      for (let a = 0; a < 24; a++) for (const r of [0.05, 0.15, 0.25, 0.5, 0.56, 0.62]) {
+        const sim = tapa(pe.x + Math.cos(a * 0.262) * r * p.escala, pe.y + Math.sin(a * 0.262) * r * p.escala);
+        if (r < 0.3) { meio++; if (sim) noMeio++; } else { borda++; if (sim) naBorda++; }
+      }
+    }
+    process.stdout.write(`R62: meio ${(100 * noMeio / meio).toFixed(1)}% tapado, borda ${(100 * naBorda / borda).toFixed(1)}%\n`);
+    expect(noMeio / meio).toBeGreaterThan(0.95);
+    expect(naBorda / borda).toBeGreaterThan(0.15);
+    expect(naBorda / borda).toBeLessThan(0.7);
   });
 
   it('a etapa da medição tira só a moita da mata, com os dois tufos fechados', () => {

@@ -212,25 +212,10 @@ interface HasteJunco {
 }
 /**
  * R62: o tufo da moita no atlas (px de 128): um círculo de folhas pontudas que
- * saem do miolo. `raioCopaArbusto` dá 0 no centro e 1 no contorno.
+ * saem do miolo e raminhos que rasgam a borda. `raioCopaArbusto` dá 0 no centro e 1 no contorno.
  */
 export function raioCopaArbusto(x: number, y: number): number {
   return Math.hypot(x - 64, y - 64) / 62;
-}
-/** RT2: até este raio a folha sempre fica; daí até o segundo ela rareia até `ARBUSTO_BORDA_FICA`. */
-export const ARBUSTO_BORDA: readonly [number, number] = [0.5, 1.0];
-/** RT2: a chance de a folha ficar na ponta de fora (e além dela). */
-export const ARBUSTO_BORDA_FICA = 0.14;
-/** RT2: chance de a folha do arbusto ficar, pelo raio da copa (cheio no miolo, esparso na margem). */
-export function arbustoFica(rho: number): number {
-  const [a, b] = ARBUSTO_BORDA;
-  if (rho <= a) return 1;
-  const t = Math.min(1, (rho - a) / (b - a));
-  /**
-   * Suave nas duas pontas: o miolo emenda na borda e as pontas soltas não cortam seco.
-   * @copia smoothstep: a multiplicação em outra ordem muda o último bit, e a folha que sai do sorteio.
-   */
-  return 1 - (1 - ARBUSTO_BORDA_FICA) * t * t * (3 - 2 * t);
 }
 /** R62: os raminhos que saem do miolo do tufo, de comprimentos diferentes: é a borda rasgada dele. */
 const TUFO_RAMOS = 13;
@@ -539,8 +524,8 @@ export function texturaBeira(semente = SEMENTE_BEIRA): TexturaBeira {
   }
 
   // --- R62: o tufo da moita (colunas 6 e 7) ----------------------------------
-  // Folhas pontudas em camadas, do fundo escuro à frente clara: cheio no miolo e
-  // solto na margem (`arbustoFica`, RT2). A coluna 7 é mais oliva e tem flores miúdas.
+  // Folhas pontudas: cheio no miolo, que tapa, e daí para fora raminhos cada vez
+  // mais vazados, de comprimentos diferentes (RT2: a borda não fecha). A coluna 7 é mais oliva e tem flores miúdas.
   const folhasArb: ReadonlyArray<readonly [Cor, Cor]> = [
     [hex('#24451f'), hex('#5a8a36')],
     [hex('#3a5a26'), hex('#86a04a')],

@@ -181,7 +181,7 @@ describe('R6 — beira de mata e resto da F3', () => {
       }
     }
     // R62: dois tufos por cartão.
-    expect(daMoita).toBe((arbustos * (MOITA_ANEIS.cima.tufos + MOITA_ANEIS.baixo.tufos)) / 2);
+    expect(daMoita).toBe((arbustos * Object.values(MOITA_ANEIS).reduce((n, a) => n + a.tufos, 0)) / 2);
     expect(cartoesDaBeira(lista)).toEqual(cartoes);
   });
 

@@ -102,7 +102,7 @@ describe('R23, R62: a sombra da moita são os tufos dela', () => {
   });
 
   it('os tufos que ficam de fora não fazem falta: a mancha cobre a de todos, do sol alto ao da tarde', () => {
-    for (const [elevacao, piso] of [[70, 0.97], [45, 0.92], [25, 0.8]]) {
+    for (const [elevacao, piso] of [[70, 0.9], [45, 0.85], [25, 0.7]]) {
       const anda = 1 / Math.tan((elevacao * Math.PI) / 180);
       let cheia = 0, coberta = 0;
       arbustos.forEach((p, i) => {

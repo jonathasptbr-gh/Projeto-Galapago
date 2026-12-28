@@ -585,7 +585,7 @@ export function moitasDaMata(
 /**
  * Colunas do atlas da beira (`grama_textura.texturaBeira`): junco, ciperácea,
  * nenúfar, nenúfar com flor, agrião, folhas caídas (planos, vistos de cima),
- * tufo da moita e tufo com flores (de frente para a câmera).
+ * tufo da moita e tufo com flores.
  */
 export const BEIRA_COLUNAS = 8;
 /** Tipo do cartão da beira (a coluna do atlas: `grama_textura.texturaBeira`). */
@@ -621,10 +621,10 @@ export function cartaoPlano(tipo: number): boolean {
 export const AGRIAO_LADO: readonly [number, number] = [0.6, 0.9];
 export const FOLHAS_LADO: readonly [number, number] = [0.5, 0.8];
 /**
- * R62: a moita é um domo de TUFOS de folhas que olham para a câmera, como o
- * miolo das copas: um anel no pé e outro por cima. Cada anel: quantos tufos, a
- * distância ao pé e a altura do centro do tufo (u, × escala). O tufo do pé que
- * divide o cartão com um de cima fica no mínimo a `PAR_ALTURA[0]` da altura dele.
+ * R62: a moita é um domo de TUFOS de folhas, como as copas: três anéis de
+ * cartões presos no mundo, cada um virado para um lado, em volta de um miolo
+ * escuro que olha para a câmera e tapa os vãos. Cada anel: quantos tufos, a
+ * distância ao pé e a altura do centro do tufo (u, × escala).
  */
 export const MOITA_ANEIS = {
   cima: { tufos: 3, raio: [0.1, 0.22], altura: [0.72, 0.86] },
