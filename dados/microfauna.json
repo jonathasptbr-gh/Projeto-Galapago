@@ -28,6 +28,12 @@
     "sapo": { "captura": "caca", "habitat": ["beira"], "densidade": 0.27, "estacao": [1.2, 1, 0.9, 0.25], "noite": 1.3, "susto_m": 3, "fuga_ms": 2.4, "refugio_m": 2.5 },
     "peixe": { "captura": "agua", "habitat": ["raso"], "densidade": 0.5, "estacao": [1, 1, 1, 0.7], "noite": 1, "susto_m": 3, "fuga_ms": 3, "refugio_m": 2, "cardume": [1, 4] }
   },
+  "_leia_andares": "R49: nos platôs da trilha da montanha (sim/mapa/platos_montanha.ts), quantas vezes a densidade de cada bicho, conforme a altura: campina embaixo, urzal no meio, almofada no alto. Nenhum é zero.",
+  "andares": {
+    "campina": { "insetos": 1.8, "cigarra": 2, "rato": 1, "passaro": 0.8 },
+    "urzal": { "insetos": 1.1, "cigarra": 0.4, "rato": 3.5, "passaro": 1 },
+    "almofada": { "insetos": 0.3, "cigarra": 0.1, "rato": 0.8, "passaro": 2.4 }
+  },
   "populacao": {
     "celula_m": 5,
     "raio_m": 28,

@@ -59,6 +59,8 @@ export interface DefEspecie {
 
 export interface DefsMicro {
   especies: Record<EspecieMicro, DefEspecie>;
+  /** R49: por andar dos platôs da montanha, quantas vezes a densidade de cada bicho. */
+  andares: Readonly<Record<string, Partial<Record<EspecieMicro, number>>>>;
   populacao: {
     celula_m: number; raio_m: number; max: number; volta_dias: number; raso_max: number; raso_borda_m: number; beira_m: number; refaz_s: number;
     /** B51c: o teto de células novas lidas do mundo por quadro (a abertura reparte o anel). */
@@ -154,6 +156,8 @@ export interface MundoMicro {
   abrigo?(x: number, z: number): boolean;
   /** Na montanha do mapa, o ponto é chão coberto (a serra), com a vida do campo, e não pedra nua? */
   coberta?(x: number, z: number): boolean;
+  /** R49: no platô da trilha da montanha, o andar dele (`platos_montanha`): muda a parte de cada bicho e a flor. */
+  andar?(x: number, z: number): string | null;
   /** LC5: na mata, o ponto é relva de clareira, com a vida do campo? */
   relva?(x: number, z: number): boolean;
   /** R18: a célula do ponto está em chamas? */
@@ -333,12 +337,12 @@ export function densidade(e: EspecieMicro, estacao: number, noite: boolean, defs
   return d.densidade * est * (noite ? d.noite : 1);
 }
 
-/** O sorteio da célula: a espécie (ou `null`) para o habitat, a hora e a estação. */
-export function sorteioDaCelula(h: number, hab: Habitat, estacao: number, noite: boolean, defs: DefsMicro = DEFS_MICRO): EspecieMicro | null {
+/** O sorteio da célula: a espécie (ou `null`) para o habitat, a hora, a estação e, no platô da montanha, o `andar`. */
+export function sorteioDaCelula(h: number, hab: Habitat, estacao: number, noite: boolean, defs: DefsMicro = DEFS_MICRO, andar: string | null = null): EspecieMicro | null {
   let acc = 0;
   for (const e of ESPECIES_MICRO) {
     if (!defs.especies[e].habitat.includes(hab)) continue;
-    acc += densidade(e, estacao, noite, defs);
+    acc += densidade(e, estacao, noite, defs) * ((andar && defs.andares[andar]?.[e]) || 1);
     if (h < acc) return e;
   }
   return null;
@@ -426,7 +430,7 @@ export class HoraDasCelulas {
 
 /** A memória de uma célula. */
 interface CelulaMicro {
-  hab: Habitat | null; x: number; z: number; sapo?: { x: number; z: number };
+  hab: Habitat | null; x: number; z: number; andar: string | null; sapo?: { x: number; z: number };
   /** O habitat para os bichos da terra (`habitatDaTerra`). */
   terra: Habitat | null;
   /** O lugar seco do pássaro do chão (a célula da beira pode cair na água). */
@@ -760,7 +764,7 @@ export class Microfauna {
       const pz = (k + 0.15 + 0.7 * hash2(i, k, this.semente ^ (SAL + 2))) * cel;
       const hab = habitatEm(m, px, pz, this.defs);
       c = {
-        hab, x: px, z: pz, terra: habitatDaTerra(this.terras.get(chave), hab), agua: desenhoDaAgua(m, i, k, cel, this.defs.populacao.raso_max, px, pz),
+        hab, x: px, z: pz, andar: m.andar?.(px, pz) ?? null, terra: habitatDaTerra(this.terras.get(chave), hab), agua: desenhoDaAgua(m, i, k, cel, this.defs.populacao.raso_max, px, pz),
       };
       if (this.celulas.size > 4000) this.celulas.clear();
       this.celulas.set(chave, c);
@@ -768,7 +772,7 @@ export class Microfauna {
     }
     if (!c.hab) return [];
     const h0 = hash2(i, k, this.semente ^ SAL);
-    let esp = sorteioDaCelula(h0, c.hab, ctx.estacao, ctx.noite, this.defs);
+    let esp = sorteioDaCelula(h0, c.hab, ctx.estacao, ctx.noite, this.defs, c.andar);
     // B51d: o peixe também no rio. O rio é estreito (a lâmina mal passa de 1 m da beira) e a célula
     // dele quase sempre cai na beira: a que ficou sem sorteio (o sapo, o pássaro e a nuvem não mudam)
     // procura o rio dentro dela, uma vez, e tem peixe com a mesma densidade do raso. O peixe do raso
@@ -783,7 +787,7 @@ export class Microfauna {
     if (c.terra === c.hab) return esp ? yield* this.bichosDaEspecie(esp, chave, c, i, k, m) : [];
     // A água chegou perto de um lugar que era seco: o sapo e o peixe seguem a água, e quem é da terra fica.
     const daAgua = DA_AGUA.has(esp) ? esp : null;
-    esp = sorteioDaCelula(h0, c.terra!, ctx.estacao, ctx.noite, this.defs);
+    esp = sorteioDaCelula(h0, c.terra!, ctx.estacao, ctx.noite, this.defs, c.andar);
     return [
       ...(daAgua ? yield* this.bichosDaEspecie(daAgua, chave, c, i, k, m) : []),
       ...(esp ? yield* this.bichosDaEspecie(esp, chave, c, i, k, m) : []),

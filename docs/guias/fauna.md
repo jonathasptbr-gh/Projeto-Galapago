@@ -13,7 +13,7 @@ As regras são puras e testadas em Node; posições em metros de mundo. Na micro
 
 ## Comida mínima e microfauna (E3d)
 
-Arquivos: `sim/microfauna.ts`
+Arquivos: `sim/microfauna.ts`, `sim/mapa/platos_montanha.ts`
 
 Dados: `microfauna.json`
 
@@ -33,8 +33,10 @@ Dados: `microfauna.json`
 - **Mira do bote:** sem marca, ele mira o bicho mais perto num cone à frente, onde ele vai estar no pouso (`mira_cone_graus`).
 - **Quem come:** inseto e cigarra, só com fome; o que foge é comido mesmo com ela saciada. Os dois só se a [dieta](criatura.md#comer-beber-dormir-e-afinidade-e3b) come bicho.
 
-**Quantos são** (bloco `populacao`): células em volta dela, cada uma com no máximo uma espécie, sorteada pelo habitat (na serra e na clareira da mata, o do campo), a estação e a noite. Nenhuma densidade é zero. O comido volta depois de um dia de jogo.
+**Quantos são** (bloco `populacao`): células em volta dela, cada uma com no máximo uma espécie, sorteada pelo habitat (na serra, na clareira da mata e nos platôs da montanha, o do campo), a estação e a noite. Nenhuma densidade é zero. O comido volta depois de um dia de jogo.
 
+- **Platô da trilha da montanha** (`jardimEm`): a altura diz as flores, a moita, a urze e a parte de cada bicho (`andares`). Embaixo, campina com cigarra e inseto; no meio, urzal com rato; no alto, almofadas com pássaro. No eixo da trilha, quase nenhuma (`moitasNoPlato`).
+  **Conferir:** ⚙ › TELEPORTE › **MONTANHA**, NO PLATÔ; teste `r49_platos`.
 - **À vista ninguém troca de estalo** (`vista_m`, o alcance da tela), nem no cenário vivo. Na virada do dia cada célula muda no seu tempo (`virada_s`). Quem sai vai ao refúgio, à copa ou para fora da vista; a nuvem se apaga. Quem chega sai do refúgio ou vem voando.
 - **Leitura aos poucos:** até `celulas_por_quadro` células novas e `leituras_por_quadro` leituras por quadro, as mais perto primeiro; a busca do lugar do sapo e do peixe segue no quadro seguinte. Sem os rios dali, que vêm do Worker (`entorno`), o anel novo espera, aqui e no cenário vivo.
 
@@ -168,7 +170,7 @@ Vida só visual: nada disto alimenta. Usa o habitat e a grade da microfauna, com
 - **Corpo** (`moverEsquilo`): corre aos saltos, com os pares de patas juntos, a espinha que estica e arqueia e a cauda esticada atrás, ondulando. Parado, a cauda volta ao S e treme de vez em quando, e ele às vezes se senta e olha.
 
 **Manchas de flor e folhagem rasteira** (bloco `manchas`): cada bioma tem uma ou duas flores por estação. Na virada, cada célula muda no seu próprio ponto. Nada na água, que elas acompanham (`REVER_MANCHAS_S`), nem no fundo da cratera.
-- **O lugar escolhe a flor** (bloco `lugar`): na sombra da mata, a de sol vira violeta ou campainha. Na montanha, onde falta grama, vira a almofada baixa da fenda, cor de musgo seco.
+- **O lugar escolhe a flor** (bloco `lugar`): na sombra da mata, a de sol vira violeta ou campainha. Na montanha, onde falta grama, vira a almofada baixa da fenda, cor de musgo seco; nos platôs, as flores são as do andar (`campina`, `urzal`, `almofada`).
 - **Preparo aos poucos:** células novas por até `ms_por_quadro` em cada quadro. O chão de cada planta (`PREPARO_PLANTAS`) vale até a cratera (`chaoMudou`), a troca de janela ou a laje (`janelaMudou`) que a alcança. A lista só aparece inteira. Na montanha, a grama vem do Worker (`relvaDaJanela`).
 - **Dentro da grama:** o topo da flor fica numa fração da altura do capim, e algumas ficam meio escondidas. O caule vai até o chão, e a folhagem é uma roseta de folhas que sai dele, com capim em volta ou no chão nu. Balança com o [capim ao lado](clima.md#plantas-baixas-no-vento).
 

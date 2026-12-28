@@ -6,6 +6,7 @@
  * `(semente, de onde, visitados)`.
  */
 import { caminhoEm, caminhosDaMontanha } from './montanha_pedra';
+import { ANDARES, jardimEm, jardinsDaMontanha, type Andar } from './platos_montanha';
 import { RAIO_MACICO, pesoDaMontanha, primeiraMontanha, somaDaMontanha } from './montanha';
 import { alturaJogoEm } from './altura_jogo';
 import { cachoeirasNaArea, type Cachoeira } from './cachoeiras';
@@ -23,7 +24,7 @@ import type { PontoXZ } from '../saida_a_pe';
 export const BIOMAS_DO_TELEPORTE = ['campo', 'mata', 'serra', 'montanha', 'cachoeira', 'pantano', 'rio', 'corredeira', 'lago', 'colina', 'ravina'] as const;
 export type BiomaDoTeleporte = (typeof BIOMAS_DO_TELEPORTE)[number];
 /** As partes da montanha, uma por toque. */
-export const PARTES_DA_MONTANHA = ['pe', 'encosta', 'trilha', 'cume'] as const;
+export const PARTES_DA_MONTANHA = ['pe', 'encosta', 'trilha', 'plato', 'cume'] as const;
 export type ParteDaMontanha = (typeof PARTES_DA_MONTANHA)[number];
 
 export interface LugarDoBioma extends PontoXZ {
@@ -119,6 +120,7 @@ function daCachoeira(semente: number, de: PontoXZ, vistos: readonly PontoXZ[], v
 export function ehDoBioma(l: Pick<LugarDoBioma, 'bioma' | 'parte'>, x: number, z: number, semente: number): boolean {
   if (l.bioma === 'montanha') {
     if (somaDaMontanha(x, z, semente) <= 0 || aguaFixaEm(x, z, semente)) return false;
+    if (l.parte === 'plato') return jardimEm(x, z, semente) !== null;
     return l.parte !== 'trilha' || caminhoEm(x, z, semente, LONGE_DO_RELEVO).beira <= 0;
   }
   if (l.bioma === 'cachoeira') return noPeDaCachoeira(x, z, semente);
@@ -158,6 +160,12 @@ function* naMontanha(parte: ParteDaMontanha, semente: number): Generator<Omit<Lu
       if (paredes[i]) yield paredes[i];
       if (comecos[i]) yield comecos[i];
     }
+    return;
+  }
+  if (parte === 'plato') {
+    // Um jardim de cada andar por vez.
+    const jardins = jardinsDaMontanha(semente), n = (a: Andar): number => jardins.filter((j) => j.andar === a).length;
+    for (let i = 0; i < Math.max(...ANDARES.map(n)); i++) for (const a of ANDARES) { const j = jardins.filter((q) => q.andar === a)[i]; if (j) yield { x: j.x, z: j.z, mira: { x: m.x, z: m.z }, raio: j.raio }; }
     return;
   }
   for (let k = 0; k < SORTEIOS; k++) {
