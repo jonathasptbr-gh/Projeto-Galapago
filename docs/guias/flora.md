@@ -68,7 +68,7 @@ Dados: `flora_especies.json`
 | conífera | na serra e na encosta da montanha | cone largo |
 
 - **Densidade:** `DENSIDADE_ARVORE` por bioma e, para as cinco da base, `ESPECIES_POR_BIOMA`. O jogo ainda multiplica por `DENSIDADE_ARVORES_JOGO` e `DENSIDADE_SUB_BOSQUE_JOGO` ([`preparo.ts`](../../web/src/sim/mapa/preparo.ts)). A mata reduzida é um subconjunto da cheia: mudar o fator tira ou põe planta, não move.
-- **Onde não nasce árvore**, em corte seco: encosta acima de `ENCOSTA_MAX_ARVORE`, degrau acima de `DECLIVE_ARVORE` e, na serra, acima de `LINHA_ARVORE` (na floresta longa ela sobe com a mata: `altitudeDoClima`).
+- **Onde não nasce árvore**, em corte seco: a trilha da montanha, na largura toda; encosta acima de `ENCOSTA_MAX_ARVORE`, degrau acima de `DECLIVE_ARVORE` e, na serra, acima de `LINHA_ARVORE` (na floresta longa ela sobe com a mata: `altitudeDoClima`).
 - **Na MONTANHA** ([`flora_montanha.ts`](../../web/src/sim/mapa/flora_montanha.ts)) as plantas rareiam com a altura, sem corte seco: mata do pé, bosquetes de árvore cada vez menor e torta para o mesmo lado (`tortaPeloVento`), depois só moita da serra, urze e capim. A folha larga acaba antes da árvore.
 - **As seis de fruto não somam árvore:** `escolherArvoreF1` troca a espécie de uma que já ia nascer, em manchas, pelo `nicho` de `flora_especies.json`.
 - **POIs** (clareira e ninho) vêm de uma grade grande de mundo; a clareira do início é fixa. Neles não nasce árvore nem sub-bosque, e nada os marca no chão. No início as plantas baixas nascem, menos em cima dela (`RAIO_NASCER`).

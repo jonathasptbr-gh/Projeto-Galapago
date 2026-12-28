@@ -34,9 +34,9 @@ import { inicioDoMundo } from './inicio';
 import type { MapaGerado } from './janela';
 import { hash2, smoothstep } from './ruido';
 import { inclinacaoJogoEm } from './altura_jogo';
-import { aguaComBordaEm, aguaFixaEm, alturaProcedural } from './relevo';
+import { aguaComBordaEm, aguaFixaEm, alturaProcedural, rampaDoRelevo } from './relevo';
 import { pesosHabitat } from './habitat';
-import { LINHA_ARVORE_MONTANHA, pesoDaMontanha } from './montanha';
+import { LINHA_ARVORE_MONTANHA, MONTANHA, pesoDaMontanha, somaDaMontanha } from './montanha';
 import { biomaDaArvore, chanceDeArvore, porteNoAlto } from './flora_montanha';
 import { FORA_DA_MATA, MAIOR_A_VELHA, MAIS_ARVORE, MATA_ZONAS, VELHA, arvoreDaZona, arvoresNaZona, biomaDaMata, velhasNaArea, zonaEm } from './mata_zonas';
 import { porteDaArvore } from './porte';
@@ -433,6 +433,10 @@ export function* arvoresNaAreaAosPoucos(mapa: MapaGerado, semente: number, densi
   return (yield* vegetacaoNaArea(mapa, semente, { densidade }, area, folga)).arvores;
 }
 
+/** A trilha da montanha fica livre de árvore, na largura toda. */
+const naTrilhaDaMontanha = (x: number, z: number, semente: number): boolean =>
+  MONTANHA.ligada && somaDaMontanha(x, z, semente) > 0 && rampaDoRelevo(x, z, semente) > 0;
+
 function* vegetacaoNaArea(mapa: MapaGerado, semente: number, opcoes: OpcoesVegetacao, area: AreaDeMundo, folga: number): AosPoucos<VegetacaoMapa> {
   const densidadePedida = opcoes.densidade ?? 1;
   const fatorArvore = Number.isFinite(densidadePedida) && densidadePedida >= 0 ? densidadePedida : 1;
@@ -542,7 +546,7 @@ function* vegetacaoNaArea(mapa: MapaGerado, semente: number, opcoes: OpcoesVeget
     largura: area.largura + 2 * (folga - MARGEM), altura: area.altura + 2 * (folga - MARGEM),
   });
   return {
-    arvores: removerDentroDePoi(arvores, pois.remocao),
+    arvores: removerDentroDePoi(arvores.filter((a) => !naTrilhaDaMontanha(a.x, a.z, semente)), pois.remocao),
     pois: pois.saida,
   };
 }

@@ -1,8 +1,10 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { gerarJanela } from '../src/sim/mapa/janela';
 import { MONTANHA, primeiraMontanha, somaDaMontanha } from '../src/sim/mapa/montanha';
-import { caminhosDaMontanha, chaoDoMiolo, encostaDePedra } from '../src/sim/mapa/montanha_pedra';
+import { caminhoEm, caminhosDaMontanha, chaoDoMiolo, encostaDePedra } from '../src/sim/mapa/montanha_pedra';
 import { LONGE_DO_RELEVO, aguaFixaEm } from '../src/sim/mapa/relevo';
 import { acessosAoCume, pesDasTrilhas, pontasSoltas } from '../src/sim/mapa/trilhas_montanha';
+import { gerarVegetacao } from '../src/sim/mapa/vegetacao';
 import { pelaRede, redeDasTrilhas } from './apoio/rede_trilhas';
 
 /**
@@ -176,6 +178,21 @@ describe.each([33, 120, 27, 112, 40, 172])('semente %i', (s) => {
     expect(fora / perto).toBeLessThan(0.05);
     expect(ingreme).toBeLessThan(1.5);
   });
+});
+
+it.each([42, 7, 20261130, 4001])('semente %i: a mata do pé vai até a trilha, e nenhuma árvore nasce nela', (s) => {
+  const { x: cx, z: cz } = primeiraMontanha(s);
+  let nela = 0, aoLado = 0;
+  // As trilhas perto das saídas, onde há mata; com a densidade cheia, cinco vezes a do jogo.
+  for (const pe of pesDasTrilhas(caminhosDaMontanha(s, LONGE_DO_RELEVO), s).slice(0, 2)) {
+    const x0 = 16 * Math.round((pe.x + 0.12 * (cx - pe.x) - 40) / 16), z0 = 16 * Math.round((pe.z + 0.12 * (cz - pe.z) - 40) / 16);
+    for (const a of gerarVegetacao(gerarJanela(x0, z0, s), s).arvores) {
+      const { beira } = caminhoEm(a.x, a.z, s, LONGE_DO_RELEVO);
+      if (beira < 0) nela++; else if (beira < 4) aoLado++;
+    }
+  }
+  expect(nela).toBe(0);
+  expect(aoLado).toBeGreaterThan(20);
 });
 
 it('ao cume: uma trilha sempre, duas quase sempre, três de vez em quando', () => {
