@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { PEDRA_NA_CORREDEIRA, VERTICE_CORREDEIRA } from '../src/agua_corredeira';
 import { atualizarFluidezAgua, luzAgua, materialAguaRasa } from '../src/agua_relevo_view';
 import { FORMA_PEDRA } from '../src/sim/agua_corte';
@@ -134,9 +134,10 @@ describe('R48: a corredeira na lâmina', () => {
     expect(geometriaDaLamina(nu, null)?.getAttribute('corredeiraAgua')).toBeUndefined();
   });
 
-  it('nos rios bravos da montanha há pedra dentro da água, quase sempre com ela passando dos dois lados', () => {
+  describe('nos rios bravos da montanha', () => {
     let pedras = 0, livres = 0;
-    for (const s of SEMENTES) {
+    // Uma preparação por semente, cada uma com o seu limite de tempo.
+    for (const s of SEMENTES) beforeAll(() => {
       const vistas = new Set<string>();
       for (const p of corredeirasDe(s)) {
         for (const q of pedrasDaMontanha(Math.floor(p.x) - 2, Math.floor(p.z) - 2, Math.floor(p.x) + 2, Math.floor(p.z) + 2, s, (x, z) => alturaJogoEm(x, z, s))) {
@@ -148,9 +149,12 @@ describe('R48: a corredeira na lâmina', () => {
         }
       }
       pedras += vistas.size;
-    }
-    expect(pedras).toBeGreaterThanOrEqual(8);
-    expect(livres / pedras).toBeGreaterThan(0.8);
+    });
+
+    it('há pedra dentro da água, quase sempre com ela passando dos dois lados', () => {
+      expect(pedras).toBeGreaterThanOrEqual(8);
+      expect(livres / pedras).toBeGreaterThan(0.8);
+    });
   });
 });
 
