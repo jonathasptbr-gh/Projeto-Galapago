@@ -119,6 +119,7 @@ describe('B120 — plantio na montanha e na serra', () => {
     expect(conta.arvores).toBeGreaterThan(250);
     expect(conta.cogumelos).toBeGreaterThan(150);
     expect(conta.naDivisa - conta.grandes).toBeGreaterThan(2);
+    // Os lugares são fixos, e a trama de trilhas passa por um deles: ali há menos pedra grande.
     expect(conta.grandes).toBeGreaterThan(1);
   });
 });
