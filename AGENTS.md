@@ -32,7 +32,7 @@ Cada uma só muda com o operador (regra do operador).
 - **Conceito antes da fila:** nenhum item entra sem o conceito polido com o operador; versão crua é execução barata de um conceito sólido, não conceito raso.
 - **Imagem antes de construir:** cenário novo ou redesenhado começa por uma imagem do resultado num lugar só, tirada do jogo ou de ensaio; o operador aprova, e só então o lote se espalha.
 - **Camadas** esqueleto → músculo → pele: detalhe que aparece no meio vai para o Estacionamento do roadmap com uma linha, e o trabalho segue.
-- **Uma sessão = um lote:** entrega o ramo verde e revisado, relata e para. Com sessão de publicação aberta, quem publica é ela; sem ela, a própria sessão.
+- **Uma sessão = um lote:** entrega o ramo verde e revisado, relata e para. Com sessão de publicação aberta, quem publica é ela; sem ela, a própria sessão. **Erro que se repete:** a sessão para, estabiliza o trabalho e passa a uma nova, que investiga do zero ([como](docs/PROTOCOLO-AGENTES.md#reparar)).
 - **Sessão avulsa:** a que o operador abre sem papel nem prompt preenchido. O pedido dele é a aprovação, e ela resolve sem gerência nem outra sessão.
 - **Papéis** ([detalhe](docs/PROTOCOLO-AGENTES.md#papéis)):
 

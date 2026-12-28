@@ -55,7 +55,12 @@ O guardião (`tools/docs.mjs`) diz a regra, o arquivo e a linha do que falta. A 
 ## Reparar
 
 - Cada tentativa parte de uma hipótese e termina com evidência nova. Falha externa (rede, runner) não pede mudança especulativa de código.
-- **Teto: 3 tentativas ou 20 minutos no mesmo erro.** Trocar de agente não zera o teto. No limite, parar e devolver comando, erro, hipóteses e a decisão necessária.
+- **Teto: 3 tentativas ou 20 minutos no mesmo erro.** Trocar de agente não zera o teto. Conta como o mesmo erro o que volta depois de consertado ou muda de lugar a cada conserto.
+- **No teto, olhar novo** (operador): a sessão para de consertar e passa o trabalho a outra, sem o preconceito dela.
+  1. **Estabilizar:** ramo empurrado no último ponto bom, tentativa que falhou fora dele; o que ela já publicou quebrado se reverte.
+  2. **Relatar** à gerência (avulsa: ao operador, no chat) em duas partes: **fatos** (como reproduzir, comando, erro, medidas, sha bom) e, separadas, as hipóteses e o que já tentou.
+  3. **Sessão nova** (quem abre é a gerência): o prompt leva só os fatos e diz onde estão as hipóteses. Ela reproduz o erro, acha a causa por conta própria, só então lê as hipóteses, e conclui o lote.
+  4. Se a nova também bater no teto, para e a decisão vai ao operador.
 - **Engasgo ou lentidão sem causa provada** ganha uma sessão só; depois dela, espera uma rodada nova do teste no aparelho (operador).
 
 ## Git
