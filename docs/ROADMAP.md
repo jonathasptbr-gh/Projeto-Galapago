@@ -61,7 +61,7 @@ Na ordem, com o "sim" do operador; em paralelo, só lotes sem arquivos em comum.
 | FC1 | **Modo foco** | parar o dedo no desenho acinzenta a tela e marca comida, água, abrigo, perigo e rastro nas cores das barras ([núcleo](conceito/nucleo.md#modo-foco-decidido-pelo-operador)) |
 | OT | **Fila de otimização** | um lote por linha do [Estacionamento](conceito/README.md#estacionamento), nesta ordem, com a montanha fixa no ar: água (DS7), abertura (DS21) |
 | FV1, R49 | **Floresta longa; trilhas tramadas** | [pedidos](conceito/README.md#estacionamento); imagem antes |
-| AE2, AC11b | **Artístico: arte plana e cortes** | AE2: imagens de formas nítidas com pouco desenho em tudo, e o que poupa, até em resolução menor; o operador escolhe. Depois, os cortes do [estilo](conceito/estilo.md#cortes-do-modo-artístico) |
+| AE2, AC11b | **Artístico: arte plana e cortes** | aprovado sobre o ensaio (operador); a água está pronta. Faltam as outras [etapas](conceito/estilo.md#cortes-do-modo-artístico), uma publicação cada |
 | AC9b | **Instância em 2 `vec4`** | no lugar da matriz de instância; mexe em todo patch que lê a matriz |
 | LC6 | **Pântano como brejo de amieiros** | chão encharcado, poça escura, árvore de pé na água |
 | LC9, LC12, LC17 | **Bolsões frios; vida no cume; cor da água** | peças frias na serra e na montanha; líquen, neve na fenda e ninho no alto; rio, lago e pântano distintos |

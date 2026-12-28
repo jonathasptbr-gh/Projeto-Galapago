@@ -15,7 +15,7 @@ Arquivos: `estilo.ts`, `estilo_chao.ts`, `sim/chao_restos.ts`
 
 Dados: `estilo.json`
 
-[`estilo.json`](../../dados/estilo.json) guarda os números; o `_leia` e as interfaces de `estilo.ts` dizem o que cada um faz. `lerEstilo` ([`estilo.ts`](../../web/src/estilo.ts)) os valida; campo ausente ou inválido cai em `ESTILO_PADRAO`. O bloco `artistico` (copa em massa e sombra) só vale no [modo Artístico](render.md#modo-artístico).
+[`estilo.json`](../../dados/estilo.json) guarda os números; o `_leia` e as interfaces de `estilo.ts` dizem o que cada um faz. `lerEstilo` ([`estilo.ts`](../../web/src/estilo.ts)) os valida; campo ausente ou inválido cai em `ESTILO_PADRAO`. O bloco `artistico` (copa em massa, sombra e água plana) só vale no [modo Artístico](render.md#modo-artístico).
 
 | bloco | o que pinta | quem lê |
 |---|---|---|

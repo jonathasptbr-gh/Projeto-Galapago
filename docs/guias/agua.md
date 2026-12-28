@@ -188,9 +188,9 @@ A lâmina fixa tem uma malha por chunk (`laminaDoCampo`, no Worker); a da grade,
 
 ### Em menos pixels
 
-Na ALTA, nos dois MODOS, a cor da água sai num alvo menor que a tela: ⚙ › IMAGEM E DESEMPENHO › **ÁGUA**, com **1/3** do lado (o padrão) ou **1/4**, mais leve e com o miolo mais pixelado (escolhas do operador). O resto da cena segue em 720p.
+Na ALTA, no modo NATURAL, a cor da água sai num alvo menor que a tela: ⚙ › IMAGEM E DESEMPENHO › **ÁGUA**, com **1/3** do lado (o padrão) ou **1/4**, mais leve e com o miolo mais pixelado (escolhas do operador). O resto da cena segue em 720p.
 
-Vale para rio, lago, poça e cheia. Fica de fora a água das quedas, que tem outro material. Na MÉDIA e na BAIXA a água se desenha direto na cena, inteira.
+Vale para rio, lago, poça e cheia. Fica de fora a água das quedas, que tem outro material. Na MÉDIA, na BAIXA e no ARTÍSTICO ([água plana](#água-plana)) a água se desenha direto na cena, inteira.
 
 A cor da água é `A + K × fundo`, e só essa conta, no fim, precisa do fundo. Por isso são três passos ([`agua_menor.ts`](../../web/src/agua_menor.ts)), na primeira lâmina do quadro, depois da cópia da cena:
 
@@ -201,7 +201,7 @@ A cor da água é `A + K × fundo`, e só essa conta, no fim, precisa do fundo. 
 - **A borda fica no pixel cheio:** pedra, planta, animal e queda cortam a água pela profundidade da cena. A linha da margem sai da distância filtrada e pode andar menos de um pixel.
 - **Junto da linha** mudam de cor uns poucos pontos (até ~60 na tela em 1/3 e ~200 em 1/4), a até 3 pixels dela em 1/3 e 4 em 1/4: é o alcance do filtro, um pixel do alvo menor.
 - **Um material, uma gêmea:** `materialAguaRasa` cria as duas, e todos os chunks dividem o material. A malha que chega andando já vem certa, e o botão ÁGUA não percorre malha nenhuma.
-- **Trocar 1/3 por 1/4 não compila nada:** só muda o tamanho do alvo. Os programas saem no boot (`aquecerAguaMenor`). Trocar o MODO não mexe na água.
+- **Trocar 1/3 por 1/4 não compila nada:** só muda o tamanho do alvo. Os programas saem no boot (`aquecerAguaMenor`) ou, na volta do ARTÍSTICO, no toque.
 - O alvo se refaz com o tamanho da cena a cada giro, e o velho se solta no começo do quadro (`prepararAguaMenor`).
 
 **Conferir:** `node bench/agua_menor.mjs`, em `web/`: pixels pintados, o que muda na imagem e fora da água (tem de ser 0), com fotos; teste `agua_menor.spec.mjs`.
@@ -213,6 +213,23 @@ A cor da água é `A + K × fundo`, e só essa conta, no fim, precisa do fundo. 
 - O passe da profundidade é um triângulo sem atributo: `renderBufferDirect` não sobe geometria. Com um quadrado comum ele não desenha nada e, sem erro nem mudança na imagem, a água roda atrás de tudo.
 - O desvio cabe até 0,8 de inclinação da onda (`DESVIO_MAX`), que a corredeira usa; K, até 1,7 (`K_MAX`), na cáustica.
 - O quadro se conhece pelo contador do three, não por `copiado`: a etapa `agua-copia` segura `copiado`, e a água não pode parar junto.
+
+### Água plana
+
+Arquivos: `agua_plana.ts`
+
+No [modo ARTÍSTICO](render.md#modo-artístico), a lâmina e as cachoeiras têm outra cor, com a mesma malha, a mesma margem e o mesmo movimento. As cores estão em `estilo.json` › `artistico`.
+
+- **Lâmina** (`COR_DA_AGUA_PLANA`): três faixas pela profundidade, linha branca na margem (na linha d'água que se vê, `planaMargem`, não na da malha) e espuma de borda nítida em volta da pedra, na corredeira e atrás de quem nada. A água barrenta tem cor própria. De noite escurece com o lugar.
+- **O que sai:** fundo refratado, cáustica, espelho, brilho do sol e a mancha macia dos juncos (`perfilDoModo`, `OTIM.sombraJunco`). Sem a cópia da cena, a água é no pixel cheio, o botão ÁGUA some e a névoa da cachoeira não se apaga perto da pedra.
+- **Riscos:** no rio, claros e compridos no rumo da corrente, andando com ela; na água parada, poucas meias-luas que nascem e somem no lugar.
+  - O risco vem pronto numa textura (`pixelsDoRisco`), deitada nos dois rumos fixos (`RUMOS`) mais perto da corrente do ponto, em duas fases: quatro leituras. Cada trecho do rio está numa hora do ciclo.
+- **Cachoeira** (`corDaQuedaPlana`): branca, com os fios num tom claro só. A luz é a da lâmina (`planaLuz`), sem sombra nem relevo, para as duas se emendarem na borda.
+- **A chave** (`AGUA_PLANA`, `definirAguaPlana`) é do material: no NATURAL nada disto entra no programa. Os programas compilam no toque do MODO.
+
+**Armadilha:** o risco num rumo fixo do mundo fica atravessado no rio (recusado pelo operador); no rumo exato de cada ponto, estica em manchas.
+
+**Conferir:** ⚙ › MODO, em TELEPORTE › **LAGO**, **CORREDEIRA** e **CACHOEIRA**; teste `agua_plana.test.ts`.
 
 ### Corpo e fundo
 
@@ -264,7 +281,7 @@ A cor da água é `A + K × fundo`, e só essa conta, no fim, precisa do fundo. 
 As [etapas da GPU](medicao.md#etapas-da-gpu) que mexem na água, medida como a opção a deixa:
 
 - `agua` esconde tudo; `agua-luz`, `agua-reflexo-ceu`, `agua-sem-refracao` e `agua-sem-pocas` tiram uma parte.
-- `agua-reflexo-ceu` tira o espelho de plantas, a leitura dele e o animal; `agua-sem-refracao` leva junto a cópia da cena, que só ela lê, e só existe com a água cheia; em menos pixels, `agua-luz` deixa a refração.
+- `agua-reflexo-ceu` tira o espelho de plantas, a leitura dele e o animal; `agua-sem-refracao` leva junto a cópia da cena, que só ela lê, e só existe com a água cheia; em menos pixels, `agua-luz` deixa a refração, e sem nada a tirar (BAIXA, ARTÍSTICO) ela não entra.
 - **Com a mesma imagem:** `agua-copia` tira a cópia da cena e o passe do animal; `agua-espelho`, o desenho do espelho de plantas.
 - Durante o teste o espelho se refaz em todo desenho, como a sombra, e com a conta de quem gira (`espelho.comoGirando`). A diferença de `agua-espelho` é um redesenho inteiro; andando, ele sai quadro sim, quadro não.
 - `agua-reflexo-ceu` e `agua-espelho` só entram com rio ou lago (`algumRioOuLago`): na cheia, nenhum.
@@ -485,7 +502,7 @@ A água ao longo do junco escurece numa faixa (`FAIXA_JUNCO`), que liga a toucei
 
 - `faixaDoJunco` monta uma malha por chunk, só com os triângulos que a cor alcança (`largura`), desenhada depois da água e multiplicando a cor. Lê o junco do chunk vizinho: a divisa não corta a faixa.
 - A `largura` é a da sombra na água aberta, fora das hastes; o esconderijo tem raio próprio e não depende dela.
-- Só existe sobre a água, e na cheia sobe com o nível e cobre a terra alagada. `sombraJunco` a desliga na etapa `grama-sem-sombra-junco`.
+- Só existe sobre a água, e na cheia sobe com o nível e cobre a terra alagada. `sombraJunco` a desliga no ARTÍSTICO e na etapa `grama-sem-sombra-junco`, que só entra com ela ligada.
 
 ## Beira viva
 
