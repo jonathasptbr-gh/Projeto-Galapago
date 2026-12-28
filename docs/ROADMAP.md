@@ -41,6 +41,7 @@ Os relatados pelo operador e os defeitos que as sessões acham; cada um sai da t
 | B122 | raro: o bote que cai em pedra alta volta num quadro (0,9 %); rodear em campo denso pode não ter fim | criatura | aberto |
 | B121 | casos raros dos bichos na água: ao sair do seco, o peixe não confere o desnível (`aguaVizinha`, `sairDoSeco`; lido, sem teste) nem a queda que corta a célula do junco rente à margem; o pássaro do chão sem terra seca ao alcance ainda pousa na água | fauna | aberto, sem pressa |
 | B117 | o guia da água e o `main.ts` contam com o TELEPORTE › CORREDEIRA, mas o botão não existe no `index.html` | menu | aberto |
+| B123 | junco na divisa da janela lê o chão da borda e pode errar a altura (lido, sem teste) | flora | aberto |
 
 ## Esqueleto — o jogo em versão crua (Agora)
 
