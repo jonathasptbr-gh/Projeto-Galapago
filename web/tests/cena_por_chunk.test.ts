@@ -184,7 +184,8 @@ describe('cena — dados do Worker e selos (revisão do L4)', () => {
       expect(cena.chunkTemDados(6, 1)).toBe(false);
       expect(cena.chunkTemDados(6, 0)).toBe(true);
       // (6, 0) monta com a margem do Worker (antes: qualquer selo refazia aqui).
-      for (let i = 0; i < 20 && !cena.chunkMontado(6, 0); i++) cena.passoChunks(0, [[6, 0]]);
+      // Sem prazo: com ele, a conta de passos muda com a máquina, e o servidor lento não montava em 20.
+      for (let i = 0; i < 20 && !cena.chunkMontado(6, 0); i++) cena.passoChunks(Infinity, [[6, 0]]);
       expect(cena.chunkMontado(6, 0)).toBe(true);
       expect(semear).toHaveBeenCalledTimes(1);
       // (6, 2), que o selo também não alcança, monta pelo último recurso com a margem do Worker.
