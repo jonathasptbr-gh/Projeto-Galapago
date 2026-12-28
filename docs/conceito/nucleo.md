@@ -44,7 +44,8 @@ O que já se joga (barra, toque e marca, comer, dormir, caçadores, fases, relat
 - **Duas vagas:** a forma atual e a anterior, com troca entre as duas. **Cada vaga tem o seu elemento, isolado** do da outra (decidido pelo operador). Experimentar um animal novo não traz arrependimento.
 - **A forma se merece** pela convivência (acompanhar, beber onde ele bebe, defender), não por um toque. O animal agressivo não deixa chegar perto para copiar (decidido pelo operador).
 - **O começo é a bola de pelo,** um slime peludo ([desenho](../estudos/bola-de-pelo/conceito-1-slime.jpg)): low poly, sem pernas, anda quicando (parada, carga, salto, pouso).
-- **Cada animal usa o elemento do seu jeito:** um bisão e uma águia com fogo têm habilidades e estilos diferentes.
+- **A habilidade é da categoria** (decidido pelo operador), e o animal só a adapta ao arquétipo ou ao tamanho: a ave voa, o urso é bem maior que o lobo.
+- **As três habilidades de um elemento na mesma categoria se ligam** (decidido pelo operador): corrida, toque e pulo fazem combo entre si.
 - **Cada arquétipo tem uma de três categorias** (decidido pelo operador), que diz como o elemento entra nas habilidades. Os exemplos são dele, com terra, ao segurar correndo:
   - **agressivo**, destrói e fere: junta uma onda de terra atrás de si, que desliza para a frente quando ele esbarra ou chega ao fim do caminho;
   - **defensivo**, protege e constrói, em geral somando ao mundo: armadura de pedra, sem dano nem atordoamento durante a corrida;
