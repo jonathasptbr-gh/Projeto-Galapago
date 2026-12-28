@@ -307,17 +307,17 @@ describe('R62: o shader desenha os tufos da simulação', () => {
   });
 
   /** Os quadros da moita `p` vistos por `vista`: o centro e os dois eixos na tela, e se o cartão aparece (de perfil, se apaga). */
-  const quadros = (p: PlantaBeira, vista: THREE.Matrix4, longe = 30) => cartoesDaBeira([p]).flatMap((c) => [0, 1].map((q) => {
+  const quadros = (p: PlantaBeira, vista: THREE.Matrix4, longe = 30, projecao = new THREE.Matrix4()) => cartoesDaBeira([p]).flatMap((c) => [0, 1].map((q) => {
     const m = new THREE.Matrix4().makeRotationY(c.giro).scale(new THREE.Vector3(c.largura, c.altura, c.largura)).setPosition(c.x, 0, c.z);
     const olho = new THREE.Vector3(0, 0, 1).transformDirection(vista.clone().invert()).multiplyScalar(longe).add(new THREE.Vector3(p.x, 0, p.z));
     const [a, b, , d] = [0, 1, 2, 3].map((k) => {
       const position = cartao.slice((q * 4 + k) * 3, (q * 4 + k) * 3 + 3);
-      g.por({ position, uv: [k === 1 || k === 2 ? 1 : 0, position[1]], instanceColor: [c.tipo, 0.5, c.par!], instanceMatrix: m.elements, viewMatrix: vista.elements, projectionMatrix: new THREE.Matrix4().elements, cameraPosition: olho.toArray() });
+      g.por({ position, uv: [k === 1 || k === 2 ? 1 : 0, position[1]], instanceColor: [c.tipo, 0.5, c.par!], instanceMatrix: m.elements, viewMatrix: vista.elements, projectionMatrix: projecao.elements, cameraPosition: olho.toArray() });
       return new THREE.Vector3(...g.funcao<number[]>('alvo')(1).slice(0, 3) as [number, number, number]);
     });
     const centro = new THREE.Vector3(...g.funcao<number[]>('alvo')(0).slice(0, 3) as [number, number, number]), lado = g.funcao<number[]>('alvo')(4)[0];
     const normal = b.clone().sub(a).cross(d.clone().sub(a)).normalize(), { rumo } = tufosDoCartao(c)[q];
-    return { tipo: c.tipo, pose: planoDoPar(c.par!).pose!, vira: Math.atan(Math.tan(Math.atan2(normal.z, normal.x) - rumo)), normal, miolo: !planoDoPar(c.par!).pose, abre: a, lado, canto: centro.add(a).applyMatrix4(vista), u: b.clone().sub(a).transformDirection(vista).multiplyScalar(b.distanceTo(a)), v: d.clone().sub(a).transformDirection(vista).multiplyScalar(d.distanceTo(a)) };
+    return { tipo: c.tipo, pose: planoDoPar(c.par!).pose!, vira: Math.atan(Math.tan(Math.atan2(normal.z, normal.x) - rumo)), normal, miolo: !planoDoPar(c.par!).pose, abre: a, lado, centro: centro.clone(), olho, canto: centro.add(a).applyMatrix4(vista), u: b.clone().sub(a).transformDirection(vista).multiplyScalar(b.distanceTo(a)), v: d.clone().sub(a).transformDirection(vista).multiplyScalar(d.distanceTo(a)) };
   }));
   const gira = (a: number, alto = 0.8): THREE.Matrix4 => new THREE.Matrix4().lookAt(new THREE.Vector3(Math.cos(a), alto, Math.sin(a)), new THREE.Vector3(), new THREE.Vector3(0, 1, 0)).invert();
 
@@ -341,8 +341,13 @@ describe('R62: o shader desenha os tufos da simulação', () => {
     for (let i = 0; i < 40; i++) { const v = todos.slice(i * 14, (i + 1) * 14).map((q) => q.vira); expect(Math.max(...v) - Math.min(...v)).toBeGreaterThan(1.5); }
     const giros = todos.filter((q) => q.pose === 4).map((q) => Math.atan2(q.abre.y, q.abre.clone().cross(q.normal).y));
     for (const [de, ate] of [[-Math.PI, -1], [-1, 1], [1, Math.PI]]) expect(giros.filter((a) => a >= de && a < ate).length).toBeGreaterThan(giros.length / 10);
-    // Na câmera ortográfica o perfil não depende de onde ela está, só do rumo dela.
-    expect(quadros(MOITAS[0], gira(0.4), 3).map((q) => q.lado)).toEqual(quadros(MOITAS[0], gira(0.4), 90).map((q) => q.lado));
+    // O perfil se mede contra o raio da vista: na ortográfica, só o rumo da câmera; na perspectiva, de onde ela está a cada tufo.
+    const perto = new THREE.Matrix4().makePerspective(-1, 1, 1, -1, 1, 100);
+    for (const p of MOITAS.slice(0, 6)) {
+      const rumo = new THREE.Vector3(0, 0, 1).transformDirection(gira(0.4).invert());
+      for (const q of quadros(p, gira(0.4), 3)) if (!q.miolo) expect(q.lado).toBeCloseTo(Math.abs(q.normal.dot(rumo)), 3);
+      for (const q of quadros(p, gira(0.4), 3, perto)) if (!q.miolo) expect(q.lado).toBeCloseTo(Math.abs(q.normal.dot(q.olho.clone().sub(q.centro).normalize())), 3);
+    }
     const tom = (c: CartaoBeira): number => {
       g.por({ position: [0, 0, 0], uv: [0, 0], instanceColor: [c.tipo, 0.5, c.par!], instanceMatrix: new THREE.Matrix4().elements });
       return g.funcao<number[]>('alvo')(4)[1];
@@ -371,7 +376,7 @@ describe('R62: o shader desenha os tufos da simulação', () => {
       }
     }
     process.stdout.write(`R62: meio ${(100 * noMeio / meio).toFixed(1)}% tapado, borda ${(100 * naBorda / borda).toFixed(1)}%\n`);
-    expect(noMeio / meio).toBeGreaterThan(0.95);
+    expect(noMeio / meio).toBeGreaterThan(0.98);
     expect(naBorda / borda).toBeGreaterThan(0.15);
     expect(naBorda / borda).toBeLessThan(0.45);
   });
