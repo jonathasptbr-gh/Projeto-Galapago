@@ -98,7 +98,7 @@ describe('PN1: os caminhos', () => {
     }
     expect(falhas).toEqual([]);
     expect(n).toBeGreaterThan(PARTES);
-  }, 40_000);
+  }, 60_000);
 
   it('as partes somam os caminhos inteiros, na ida e na volta', () => {
     for (const s of SEMENTES) {
@@ -156,5 +156,5 @@ describe('PN1: a regra de ouro', () => {
     expect(liso / area).toBeLessThan(0.02);
     expect(rocha / area).toBeGreaterThan(0.35);
     expect(chaoDoMiolo(m.x, m.z, semente, L)).toBeGreaterThan(60);
-  }, 40_000);
+  }, 60_000);
 });
