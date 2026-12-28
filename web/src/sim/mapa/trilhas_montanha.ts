@@ -38,11 +38,13 @@ const PARADA_ANDA = 4;
 /** Por quantas trilhas se chega ao cume: por uma sempre, por duas quase sempre e por três de vez em quando (o sorteio a partir do qual há a segunda e a terceira); e a até quantos u dele nenhuma outra passa. */
 const MAIS_AO_CUME: readonly [number, number] = [0.25, 0.85];
 const DO_CUME = 20;
+/** Do terreiro do cume até ali, a quantos u uma da outra elas correm. */
+const SEPARADAS = 6;
 /** As saídas do pé: quantas, e a soma (u) do maciço em que a trilha acaba no campo. */
 const SAIDAS = 7;
 /** A trilha sem saída: a chance de a montanha ficar com uma; a partir de quantos u ela conta; a quantos u da entrada a outra ponta se liga e quanto (preço, u) isso pode custar. */
 const SEM_SAIDA = 0.5;
-const RAMAL = 16;
+const RAMAL = 10;
 const LIGA_A = 45;
 const LIGA_ATE = 320;
 const FIM_DA_TRILHA = 5;
@@ -50,7 +52,7 @@ const NO_PE = FIM_DA_TRILHA + 2;
 
 /** A malha (u) da busca, até onde (u, do cume) ela vai, e os 16 rumos de um passo. */
 const MALHA = 4;
-const ATE = 348;
+export const ATE = 348;
 const RUMOS = [[1, 0], [2, 1], [1, 1], [1, 2], [0, 1], [-1, 2], [-1, 1], [-2, 1], [-1, 0], [-2, -1], [-1, -1], [-1, -2], [0, -1], [1, -2], [1, -1], [2, -1]] as const;
 const PASSOS = RUMOS.map(([dx, dz]) => MALHA * hipot(dx, dz));
 /** A inclinação (u/u) que a trilha procura; a que ela já corta na encosta; e o preço dela, por u/u. */
@@ -188,7 +190,9 @@ class Busca {
     this.veio = new Int32Array(t);
     this.vez = new Uint16Array(t);
     const no = (x: number, z: number): number => Math.round((z - g.z0) / MALHA) * g.n + Math.round((x - g.x0) / MALHA);
+    const cabe = (x: number, z: number): boolean => Math.min(x - g.x0, z - g.z0) >= 0 && Math.max(x - g.x0, z - g.z0) <= MALHA * (g.n - 1);
     for (const [ax, az, bx, bz] of vaus) {
+      if (!cabe(ax, az) || !cabe(bx, bz)) continue;
       const a = no(ax, az), b = no(bx, bz), r = Math.round((Math.atan2(bz - az, bx - ax) / Math.PI) * 8);
       if (a === b || !(g.agua[a] >= DA_AGUA && g.agua[b] >= DA_AGUA)) continue;
       for (const [p, q, rumo] of [[a, b, r & 15], [b, a, (r + 8) & 15]]) this.vaus.set(p, [...this.vaus.get(p) ?? [], [q, rumo]]);
@@ -255,7 +259,8 @@ class Busca {
         const r = (rumo + v) & 15, q = this.passo(no, r), d = PASSOS[r];
         if (q < 0) continue;
         const nela = trilha[q] < NELA && trilha[no] < NELA;
-        if (modo === 'liga' ? nela : modo === 'comum' && !nela && MALHA * hipot((q % n) - meio, Math.floor(q / n) - meio) < DO_CUME) continue;
+        const doCume = modo === 'liga' ? Infinity : MALHA * hipot((q % n) - meio, Math.floor(q / n) - meio);
+        if (modo === 'liga' ? nela : doCume < DO_CUME && (modo === 'comum' ? !nela : doCume > CUME_LARGO && trilha[q] < SEPARADAS)) continue;
         const g = Math.abs(chao[q] - chao[no]) / d;
         let p = d * (1 + (g / PROCURA) ** 2 + (g > PARTE ? PRECO_DO_CORTE * (g - PARTE) : 0));
         if (modo === 'cume') p *= trilha[q] < AO_LADO ? PRECO_SOZINHA : 1;
@@ -314,11 +319,17 @@ function nivelar(semente: number, longe: LongeDaAgua, k: number, xs: readonly nu
   const s0 = sal(S, semente), chao = (x: number, z: number): number => longe.chao(x, z, semente);
   const n = xs.length, alto = Float64Array.from(xs, (_, i) => chao(xs[i], zs[i])), meia = new Float64Array(n);
   for (const p of lista) if (p.tipo !== 'pe' && p.tipo !== 'lago') for (let i = 0; i < n; i++) if (hipot(p.x - xs[i], p.z - zs[i]) < NA_PARADA) alto[i] = chao(p.x, p.z);
-  // No encontro com outra trilha a altura é a dela e, junto da água, a da água, que manda: esta desce ou sobe até lá.
-  for (const naAgua of [false, true]) for (let i = 0; i < n; i++) {
+  // No encontro com outra trilha a altura é a dela e, junto da água, a da água; ao lado de uma queda, perto da borda dela; e no cume, a dele, que manda: esta desce ou sobe até lá.
+  const m = primeiraMontanha(semente);
+  for (const quem of ['trilha', 'queda', 'agua', 'cume'] as const) for (let i = 0; i < n; i++) {
     let y = NaN, perto = ENCONTRO;
-    if (naAgua) { if (longe(xs[i], zs[i], 3, semente) < 3) y = Math.max(chao(xs[i], zs[i]), (longe.nivel(xs[i], zs[i], semente) ?? -Infinity) - VAU_FUNDO); }
-    else for (const o of outras) for (let j = 0; j < o.x.length; j++) { const d = hipot(o.x[j] - xs[i], o.z[j] - zs[i]); if (d < perto) { perto = d; y = o.h[j]; } }
+    if (quem === 'agua') { if (longe(xs[i], zs[i], 3, semente) < 3) y = Math.max(chao(xs[i], zs[i]), (longe.nivel(xs[i], zs[i], semente) ?? -Infinity) - VAU_FUNDO); }
+    else if (quem === 'cume') { if (hipot(xs[i] - m.x, zs[i] - m.z) < 0.1) y = chao(m.x, m.z); }
+    else if (quem === 'queda') {
+      for (const { linha: [[a, b]], topo } of longe.quedas(xs[i] - DA_QUEDA, zs[i] - DA_QUEDA, xs[i] + DA_QUEDA, zs[i] + DA_QUEDA, semente)) {
+        if (hipot(a - xs[i], b - zs[i]) < DA_QUEDA && Math.abs(alto[i] - topo) > VAU_ALTO) y = topo + Math.sign(alto[i] - topo) * VAU_ALTO;
+      }
+    } else for (const o of outras) for (let j = 0; j < o.x.length; j++) { const d = hipot(o.x[j] - xs[i], o.z[j] - zs[i]); if (d < perto) { perto = d; y = o.h[j]; } }
     if (y === y) for (let j = Math.max(0, i - 40); j < Math.min(n, i + 41); j++) {
       const d = Math.abs(i - j) * PASSO_DO_TRACO * DESCE_MAX * 0.9;
       alto[j] = Math.max(y - d, Math.min(y + d, alto[j]));
@@ -381,12 +392,17 @@ export function pontasSoltas(caminhos: readonly Caminho[], semente: number): Arr
   return caminhos.flatMap((c, k) => [false, true].flatMap((ultima) => {
     const i = ultima ? c.x.length - 1 : 0;
     if (hipot(c.x[i] - m.x, c.z[i] - m.z) < 1 || somaDaMontanha(c.x[i], c.z[i], semente) < NO_PE) return [];
+    // A ponta rente a outra trilha já dá nela.
+    if (caminhos.some((o, q) => q !== k && o.x.some((x, j) => hipot(x - c.x[i], o.z[j] - c.z[i]) < TOCAM && Math.abs(o.h[j] - c.h[i]) < OUTRO_NIVEL))) return [];
     const ramal = semSaida(caminhos, k, ultima);
     return ramal * PASSO_DO_TRACO < RAMAL ? [] : [{ k, ultima, ramal }];
   }));
 }
 
 const parteDe = ({ x, z, h, meia }: Caminho, de: number, ate: number): Caminho => ({ x: x.slice(de, ate), z: z.slice(de, ate), h: h.slice(de, ate), meia: meia.slice(de, ate) });
+
+/** Por quantas trilhas a montanha da semente quer que se chegue ao cume: 1 a 3. */
+export const acessosAoCume = (semente: number): number => { const h = hash2(1, 11, sal(S, semente)); return 1 + Number(h >= MAIS_AO_CUME[0]) + Number(h >= MAIS_AO_CUME[1]); };
 
 /** A trama de trilhas da montanha da semente. */
 export function tracarTrilhas(semente: number, longe: LongeDaAgua, { vaus, lagos }: AguasDaTrama): Caminho[] {
@@ -448,7 +464,7 @@ export function tracarTrilhas(semente: number, longe: LongeDaAgua, { vaus, lagos
       caminhos.push(c);
     }
   };
-  const sorteio = hash2(1, 11, s0), doCume = 1 + Number(sorteio >= MAIS_AO_CUME[0]) + Number(sorteio >= MAIS_AO_CUME[1]);
+  const doCume = acessosAoCume(semente);
   for (const [a, b] of pares(lista, doCume, (x, z) => longe.chao(x, z, semente))) {
     const nos = busca.achar(no(a), no(b), a.tipo === 'cume' ? 'cume' : 'comum');
     if (nos) porTrilha(nos, a, b);

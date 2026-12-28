@@ -165,7 +165,7 @@ describe('MA2: os rios da montanha', () => {
     expect(pior).toBeLessThan(3);
   });
 
-  // A beira do rio, que a rampa não molda, cortava uma das duas nestas sementes.
+  // A beira do rio, que a trilha não molda, já cortou uma nestas sementes. As que ficam no seco, `apoio/volta_montanha` as anda.
   it.each([1, 215, 304])('semente %i: as trilhas que cruzam um rio se andam de ponta a ponta', (s) => {
     MONTANHA.ligada = true;
     const cruzam = rampasDoRelevo(s).filter((eixo) => eixo.some(([x, z]) => aguaFixaEm(x, z, s)));

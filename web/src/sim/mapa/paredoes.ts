@@ -53,7 +53,7 @@ export interface LongeDaAgua {
   aguas(semente: number): AguasDaTrama;
 }
 
-/** O plano de uma montanha: os gigantes, a divisa das duas rochas e os caminhos do pé ao cume. */
+/** O plano de uma montanha: os gigantes, a divisa das duas rochas e a trama de trilhas. */
 export interface Plano { gigantes: readonly Gigante[]; divisa: DivisaDasRochas; caminhos: readonly Caminho[] }
 
 const memoPlano = new Map<number, Plano>();
@@ -155,7 +155,7 @@ export function divisaDaMontanha(semente: number, longe: LongeDaAgua): DivisaDas
   return planoDosParedoes(semente, longe).divisa;
 }
 
-/** O eixo de cada caminho, do cume ao pé: por ele se sobe andando. */
+/** O eixo de cada trilha da trama: por ele se anda. */
 export const eixosDasRampas = (semente: number, longe: LongeDaAgua): Array<Array<readonly [number, number]>> =>
   caminhosDaMontanha(semente, longe).map((c) => Array.from(c.x, (x, i) => [x, c.z[i]] as const));
 

@@ -13,7 +13,7 @@ import { LONGE_DO_RELEVO, aguaFixaEm, baseJogo } from './relevo';
 import { distAoSegmento } from '../rng';
 import { hipot } from '../vec';
 import { hash2 } from './ruido';
-import type { AguasDaTrama, Vau } from './trilhas_montanha';
+import { ATE as TRAMA_ATE, type AguasDaTrama, type Vau } from './trilhas_montanha';
 
 export interface PedraDaTravessia {
   x: number;
@@ -166,10 +166,10 @@ const prontas = new Map<number, Map<string, TravessiasDoRio>>();
 const nomeDoRio = (r: Rio): string => `${r.pontos[0]},${r.pontos[1]}`;
 const prontasDo = (r: Rio, semente: number): TravessiasDoRio | undefined => prontas.get(chaveDoMundo(semente))?.get(nomeDoRio(r));
 
-/** Os rios com lago no maciço da semente. */
-function riosDaMontanha(semente: number): Rio[] {
+/** Os rios com lago no maciço da semente, até `R` u do cume. */
+function riosDaMontanha(semente: number, R = RAIO_MACICO): Rio[] {
   if (!MONTANHA.ligada) return [];
-  const m = primeiraMontanha(semente), R = RAIO_MACICO;
+  const m = primeiraMontanha(semente);
   return baciasDescritasNaArea(m.x - R, m.z - R, m.x + R, m.z + R, semente, baseJogo).flatMap((b) => b.rios.filter((r) => r.lago));
 }
 
@@ -177,10 +177,12 @@ function riosDaMontanha(semente: number): Rio[] {
 const SEM_QUEDA = 4;
 const DA_MARGEM = 4.4;
 const MARGEM_BAIXA = 1.7;
+const DE_OUTRA = 8;
 /** R49: por onde as trilhas passam os rios, nos trechos mansos e longe das quedas, e um lugar à beira de cada lago do alto. */
 export function aguasDaTrama(semente: number): AguasDaTrama {
   const vaus: Vau[] = [], lagos: Array<readonly [number, number]> = [], chao = (x: number, z: number): number => LONGE_DO_RELEVO.chao(x, z, semente);
-  for (const r of riosDaMontanha(semente)) {
+  const m = primeiraMontanha(semente);
+  for (const r of riosDaMontanha(semente, TRAMA_ATE)) {
     /** As duas margens do rio no ponto `i`, a `d` u da água. */
     const lados = (i: number, d: number): Vau => {
       const x = r.pontos[i * 2], z = r.pontos[i * 2 + 1], tx = r.pontos[i * 2 + 2] - r.pontos[i * 2 - 2], tz = r.pontos[i * 2 + 3] - r.pontos[i * 2 - 1], q = (r.raios[i] * AGUA_NO_RAIO + d) / (hipot(tx, tz) || 1);
@@ -196,7 +198,9 @@ export function aguasDaTrama(semente: number): AguasDaTrama {
         entra = -1;
       }
       if (r.lago![i] > 0.3 || r.niveis[i - 2] - r.niveis[i + 2] > CALMO || noPocoDaQueda(r, i) || r.queda.slice(Math.max(0, i - SEM_QUEDA), i + SEM_QUEDA).some((h) => h > MENOR_CACHOEIRA)) continue;
-      const v = lados(i, DA_MARGEM);
+      const v = lados(i, DA_MARGEM), [x, z] = [r.pontos[i * 2], r.pontos[i * 2 + 1]];
+      // O rio desce muito além da montanha; e a queda pode ser de outro rio, que se junta a este.
+      if (hipot(x - m.x, z - m.z) > TRAMA_ATE || LONGE_DO_RELEVO.quedas(x - DE_OUTRA, z - DE_OUTRA, x + DE_OUTRA, z + DE_OUTRA, semente).some((q) => hipot(q.linha[0][0] - x, q.linha[0][1] - z) < DE_OUTRA)) continue;
       if (Math.max(Math.abs(chao(v[0], v[1]) - r.niveis[i]), Math.abs(chao(v[2], v[3]) - r.niveis[i])) < MARGEM_BAIXA) vaus.push(v);
     }
   }

@@ -60,14 +60,18 @@ function caminhosCortados(semente: number, chao: Uint8Array, N: number, x0: numb
       if (!cabe(de)) continue;
       while (cabe(fim + 1)) fim++;
       /** O ponto do eixo mais adiante perto de cada triângulo da faixa da trilha. */
-      const faixa = new Map<number, number>();
+      const faixa = new Map<number, number>(), comeco = new Set<number>();
       for (let k = de; k <= fim; k++) {
         const u = (c.x[k] - x0) * 2, v = (c.z[k] - z0) * 2, r = 2 * c.meia[k];
         for (let j = Math.floor(v - r); j <= v + r; j++) for (let i = Math.floor(u - r); i <= u + r; i++) for (const t of [0, 1]) {
-          if (Math.hypot(i + (t ? 0.33 : 0.67) - u, j + (t ? 0.67 : 0.33) - v) <= r && chao[(j * N + i) * 2 + t] === 1) faixa.set((j * N + i) * 2 + t, k);
+          const d = Math.hypot(i + (t ? 0.33 : 0.67) - u, j + (t ? 0.67 : 0.33) - v), w = (j * N + i) * 2 + t;
+          if (d > r || chao[w] !== 1) continue;
+          faixa.set(w, k);
+          // Começa rente ao eixo: no terreiro largo, o começo é também dos pontos adiante.
+          if (k < de + 3 && d <= 3) comeco.add(w);
         }
       }
-      const fila = [...faixa].filter(([, k]) => k < de + 3).map(([t]) => t), vistos = new Set(fila);
+      const fila = [...comeco], vistos = new Set(fila);
       let longe = de;
       while (fila.length) {
         const w = fila.pop()!, i = (w >> 1) % N;
