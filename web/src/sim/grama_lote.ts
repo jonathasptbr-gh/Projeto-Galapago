@@ -38,7 +38,7 @@ import {
 import relevoJson from '../../../dados/relevo.json';
 import type { AosPoucos } from './aos_poucos';
 import { clamp01, ruidoValor, smoothstep } from './mapa/ruido';
-import { CARTAO_JUNCO, JUNCO_ENTERRA, quadrosDoJunco, type CartaoBeira } from './mapa/beira_plantas';
+import { CARTAO_JUNCO, JUNCO_ENTERRA, quadrosDoJunco, tufosDoCartao, type CartaoBeira } from './mapa/beira_plantas';
 import type { ParamsEstiloGrama } from './grama_estilo';
 import type { LoteFolhas } from './mapa/folhas_chao';
 import type { CartaoSolto, TufoSolto } from './arvore_deitada';
@@ -623,8 +623,12 @@ export function* instanciarGramaAosPoucos(campos: CamposGrama, cfg: unknown, opc
     // B2/R6b: o que boia deita na superfície — cisalha os eixos x e z locais
     // pela inclinação do nível (o rio desce na correnteza): y += gx·dx + gz·dz.
     if (b.inclina) cisalhar(matrizesBeira, i, ...b.inclina);
-    // R62: o segundo tufo da moita acompanha a encosta.
-    else if (b.par !== undefined) seguirEncosta(matrizesBeira, i, subidaDoChao(plantarEm, b.x, b.z, sub));
+    // R62: o segundo tufo da moita finca no chão dele, também do outro lado de um degrau.
+    else if (b.par !== undefined) {
+      const { x, z } = tufosDoCartao(b)[1], dx = x - b.x, dz = z - b.z;
+      const sobe = (plantarEm(x, z) - y) / Math.max(dx * dx + dz * dz, 1e-6);
+      cisalhar(matrizesBeira, i, sobe * dx, sobe * dz);
+    }
     tonsBeira[i * 3] = b.tipo;
     tonsBeira[i * 3 + 1] = b.tom;
     // O segundo tufo da moita (R62); o junco (L7) leva o segundo plano, acima.

@@ -91,7 +91,7 @@ export const RAIO_PLANTA: Readonly<Record<string, number>> = {
   sub_bosque: 0.66,
   // A samambaia abre as frondes finas até ~1,1 u; o miolo que esconde é menor.
   samambaia: 0.75,
-  // R14b: a moita da beira (cartões de 0,8–1,1 u num anel de até 0,48 u): o miolo fechado.
+  // R14b: a moita da beira (tufos de ~0,7 u num anel de até 0,46 u): o miolo fechado.
   moita_beira: 0.75,
 };
 
@@ -103,7 +103,7 @@ export const RAIO_PLANTA: Readonly<Record<string, number>> = {
 export const ABRIGA: Readonly<Record<string, boolean>> = {
   amora: true, framboesa: true, rosa_mosqueta: true, azevinho: true, sub_bosque: true, samambaia: true, zimbro: true,
   mirtilo: true, betula_ana: true,
-  // R14b: a moita da beira (1–1,7 u de altura) esconde como o arbusto.
+  // R14b: a moita da beira (~1 u de altura) esconde como o arbusto.
   moita_beira: true,
   morango: false, cenoura: false, salgueiro_anao: false,
 };

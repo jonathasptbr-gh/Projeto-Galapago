@@ -11,7 +11,8 @@ import { lerFlor, lerGrama } from './sim/vegetacao';
 import { misturaDeEstacao } from './sim/tempo';
 import { BEIRA_COLUNAS, PAR_ALTURA, PAR_DESLOCA, TOM_MOITA_MATA, TUFO_AFINA } from './sim/mapa/beira_plantas';
 import { FAIXA_JUNCO, FLOATS_FAIXA, verticesSemCheia } from './sim/mapa/abrigo_junco';
-import { GLSL_PASSAGEM } from './sim/passagem';
+import { GLSL_PASSAGEM, PASSAGEM_RAIO } from './sim/passagem';
+import { HASTE_MACIO } from './sim/fronde';
 import { ABRE_TRILHA, DESLOCA_TRILHA, GLSL_TRILHA_BAIXA, PASSO_FORA } from './sim/trilha_baixa';
 import { GLSL_QUEIMA, UNIFORMES_QUEIMA } from './queima_grama';
 import { GLSL_POCA_GRAMA, UNIFORMES_POCA_GRAMA } from './poca_grama';
@@ -632,7 +633,8 @@ const BEIRA_VERTICE_CODIGO = `#include <begin_vertex>
         // A passagem: cada vértice no próprio ponto (dobra por contato). O
         // junco pende e tem o pé cisalhado: a volta ao local é pela inversa.
         vec3 beiraRepouso = (modelMatrix * vec4(beiraBase + beiraRot * transformed, 1.0)).xyz;
-        beiraEmpurra += passagemEm(beiraRepouso.xz) * beiraAbre;
+        // O tufo inteiro lê um ponto só: macia, ou ele troca de lado num quadro quando o animal cruza o centro dele.
+        beiraEmpurra += (beiraArbusto > 0.5 ? passagemRaio(beiraRepouso.xz, vec2(${f3(PASSAGEM_RAIO[0])}, ${f3(PASSAGEM_RAIO[1])}), ${f3(HASTE_MACIO)}) : passagemEm(beiraRepouso.xz)) * beiraAbre;
         transformed += inverse(beiraRot) * vec3(beiraEmpurra.x, 0.0, beiraEmpurra.y) * beiraPeso;
         // Visto de lado o cartão vira uma risca: o fragmento o apaga aos
         // poucos (vBeiraLado, o cosseno entre a normal e a vista).
