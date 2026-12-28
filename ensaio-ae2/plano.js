@@ -141,7 +141,7 @@ vec3 planoGrama(float quente) {
         float k = floor(log2(L) * 0.75 + 0.5) / 0.75;
         diffuseColor.rgb *= exp2(k) / L;
       }`, n);
-      s.fragmentShader = s.fragmentShader.replace(/float neveGrao = texture2D\([^;]*;/, 'float neveGrao = 0.5;').replace(/uNeveLimiar \+ 0\.22 \+ neveRuido/, 'uNeveLimiar + 0.05');
+      s.fragmentShader = s.fragmentShader;
     },
     planta(s, n) {
       if (s.fragmentShader.includes('vec3 nCor'))
@@ -167,7 +167,7 @@ vec3 planoGrama(float quente) {
         .replace(/float mtSulco = [^;]*;/, 'float mtSulco = (1.0 - smoothstep(0.14, 0.18, mtF)) * mtForte * (1.0 - topo) * 0.7;')
         .replace(/float mtQuina = [^;]*;/, 'float mtQuina = 0.0;')
         .replace(/float ktVeio = [^;]*;/, 'float ktVeio = 0.0;').replace(/ktRacha = \(1\.0[^;]*;/, 'ktRacha = 0.0;')
-        .replace(/float neveGrao = texture2D\([^;]*;/, 'float neveGrao = 0.5;').replace(/uNeveLimiar \+ 0\.22 \+ neveRuido/, 'uNeveLimiar + 0.05');
+        ;
       troca(s, 'fragmentShader', '#include <normal_fragment_maps>', FACETA, n);
     },
     relevo(s, n) {
@@ -279,7 +279,7 @@ vec3 uAguaRasaTurva(float t) { return ${V('#6f7a4e')}; }\n`;
     const chaveFixa = () => chave.call(m);
     m.onBeforeCompile = (s, r) => {
       compila.call(m, s, r);
-      if (!ligado[g] && !ligado.sombra) return;
+      if (!ligado[g] && (!ligado.sombra || /rocha|pedra|lobo|relevo/.test(g))) return;
       s.antes = ''; s.primeiro = '';
       const fisica = m.type === 'MeshStandardMaterial';
       if (ligado[g]) REMENDOS[g](s, m.name || o.name);

@@ -68,3 +68,14 @@ Tremor ao andar de lado (`tremor.js`; % de pixels que piscam): 720 em meio pixel
 - Bichos pequenos, cogumelos e luz do amanhecer não têm prancha: os bichos só recebem a luz lisa.
 - `sombra` da moita é a do cartão de hoje: o modelo em 3D é do R62.
 - Se `h.plano` devolver âncoras faltando em `grama-cartao`, é a chamada de ensaio que só colhe uniforms.
+
+## Formas simples (terceira leva, pedido do operador de 28/12)
+
+`imagens/l3-formas-simples.jpg`. `formas.js` troca, por cima do `plano.js`, a textura da grama e da beira (lâminas largas de ponta redonda,
+junco de três hastes, moita em nuvem de três tons) e a malha das plantas baixas, do pássaro e do rato por bolas, folhas largas e espigas; alisa a
+malha do lobo. `regras.js` diz que desenho e que cores cada planta leva. `node ensaio-ae2/forma_foto.mjs PORTA nome '{cena}' ALTURA 1` tira
+hoje e proposta (os caminhos no alto do arquivo são os da máquina do ensaio).
+
+- As plantas trocadas não têm vento, passagem nem estação; o fruto fica no lugar da planta de hoje, e parte dele sai solta no ar.
+- A rocha da imagem é a do ramo `claude/ae2-rocha-plana`, não a do `plano.js`.
+- Tirada antes das moitas em 3D do R62.
