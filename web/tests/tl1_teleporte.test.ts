@@ -2,8 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { florestaLonga } from '../src/sim/mapa/campo';
 import { biomaDaCelula } from '../src/sim/mapa/habitat';
 import { inicioDoMundo } from '../src/sim/mapa/inicio';
-import { BIOMAS_DO_TELEPORTE, OUTRO_LUGAR, PARTES_DA_MONTANHA, candidatoDoBioma, ehDoBioma, type BiomaDoTeleporte, type LugarDoBioma } from '../src/sim/mapa/lugares_bioma';
+import { BIOMAS_DO_TELEPORTE, OUTRO_LUGAR, PARTES_DA_MATA, PARTES_DA_MONTANHA, candidatoDoBioma, ehDoBioma, type BiomaDoTeleporte, type LugarDoBioma, type ParteDaMata } from '../src/sim/mapa/lugares_bioma';
 import { cachoeirasNaArea } from '../src/sim/mapa/cachoeiras';
+import { gerarJanela } from '../src/sim/mapa/janela';
+import { mataEm } from '../src/sim/mapa/mata_zonas';
+import { DENSIDADE_ARVORES_JOGO } from '../src/sim/mapa/preparo';
+import { gerarVegetacao } from '../src/sim/mapa/vegetacao';
 import { primeiraMontanha } from '../src/sim/mapa/montanha';
 import { aguaFixaEm } from '../src/sim/mapa/relevo';
 import { colisoresDe, type Colisor } from '../src/sim/contato';
@@ -47,6 +51,26 @@ describe('TL1 — cada toque, outro lugar do bioma, de onde ela anda', () => {
     const [x, z] = inicioDoMundo(semente), l = candidatoDoBioma('mata', semente, { x, z })!;
     for (const [a, b] of [[0, 0], [40, 0], [-40, 0], [0, 40], [0, -40]]) expect(florestaLonga(l.x + a, l.z + b, semente)).toBe(1);
     expect(biomaDaCelula(l.x, l.z, semente)).toBe('floresta');
+  });
+
+  it.each([42, 7, 20261130])('mata, semente %i: cada toque é uma das cinco, e as árvores em volta são as dela', (semente) => {
+    const [x, z] = inicioDoMundo(semente);
+    let de: PontoXZ = { x, z };
+    const vistos: PontoXZ[] = [];
+    for (let vez = 0; vez < 7; vez++) {
+      const l = candidatoDoBioma('mata', semente, de, vistos, vez)!;
+      expect(l.parte).toBe(PARTES_DA_MATA[vez % 5]);
+      const [x0, z0] = [l.x, l.z].map((v) => 16 * Math.floor((v - 32) / 16)), conta = new Map<string, number>();
+      for (const t of gerarVegetacao(gerarJanela(x0, z0, semente), semente, { densidade: DENSIDADE_ARVORES_JOGO }).arvores) {
+        if (Math.hypot(t.x - l.x, t.z - l.z) < 18) conta.set(t.especieF1 ?? t.especie, (conta.get(t.especieF1 ?? t.especie) ?? 0) + 1);
+      }
+      const dona = { betulal: 'betula', salgueiral: 'salgueiro', encosta: 'conifera', castanhal: 'castanheiro', carvalhal: 'carvalho' }[l.parte as ParteDaMata];
+      expect(conta.get(dona), JSON.stringify([l, ...conta])).toBe(Math.max(...conta.values()));
+      // O ponto exato também é dela: a procura do chão livre não sai para a mata do lado.
+      for (let a = -20; a <= 20; a += 5) for (let b = -20; b <= 20; b += 5) if (ehDoBioma(l, l.x + a, l.z + b, semente)) expect(mataEm(l.x + a, l.z + b, semente)).toBe(l.parte);
+      expect(vistos.every((v) => Math.hypot(v.x - l.x, v.z - l.z) >= OUTRO_LUGAR)).toBe(true);
+      vistos.push(de = l);
+    }
   });
 
   // A rocha é cara: uma parte da montanha por caso.

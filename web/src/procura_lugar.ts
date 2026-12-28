@@ -79,7 +79,7 @@ export class ProcuraLugar<B, L extends PontoXZ> {
     if (busca.tentou >= TENTATIVAS) return this.desistir(busca);
     const v = this.visitas.get(busca.bioma) ?? { vistos: [], vez: 0 };
     this.visitas.set(busca.bioma, v);
-    // Dois lugares ruins seguidos da mesma parte da montanha: tenta a seguinte.
+    // Dois lugares ruins seguidos da mesma parte da montanha ou da mata: tenta a seguinte.
     const vez = v.vez + Math.floor(busca.tentou / 2);
     const pedir = (): Promise<L | null> => this.m.candidato(busca.bioma, busca.de, v.vistos, vez).catch(() => null);
     // O Worker pode morrer calado: sem resposta no prazo, ela volta.
