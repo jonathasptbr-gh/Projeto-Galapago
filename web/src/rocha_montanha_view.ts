@@ -33,15 +33,6 @@ export function pintarRochas(d: DivisaDasRochas): void {
   UNIFORMS_ROCHAS.uDivisaFase.value = d.fase;
 }
 
-/**
- * `rochaDaMontanha`: projetada DE LADO (triplanar), que de cima a textura
- * esticaria; na face deitada da rocha solta (`topo`), de cima. Estratos de ~1 u
- * que seguem a curva de nível, cada um com o seu tom, sulco escuro embaixo e
- * quina clara em cima, cortados por fendas a prumo. Do lado do granito, sem
- * estratos: claro, manchado, com placas compridas entre fendas a prumo.
- * `rb1` é o ruído largo do chão no ponto. `tomDoAltoDaMontanha`: com a
- * altura, tudo fica mais claro e frio.
- */
 /** A do Artístico: os mesmos estratos e o mesmo granito, cada um de uma cor, sem grão, fenda nem leitura de textura. */
 const ROCHA_PLANA = (solta: boolean, laje: boolean): string => `vec3 rochaDaMontanha(sampler2D tex, highp vec3 p, vec3 n, float topo, float rb1, vec3 escura, vec3 clara, out float granito) {
   float mtParede = 1.0 - smoothstep(${cosGraus(62)}, ${cosGraus(44)}, n.y);
@@ -54,6 +45,15 @@ ${laje ? '  mtTom = mix(mtTom, 0.5, topo);\n' : ''}  float mtSulco = (1.0 - smoo
   return mix(mtEst, uGranito * 0.86 * mix(1.0, 1.08, mtParede), granito);
 }`;
 
+/**
+ * `rochaDaMontanha`: projetada DE LADO (triplanar), que de cima a textura
+ * esticaria; na face deitada da rocha solta (`topo`), de cima. Estratos de ~1 u
+ * que seguem a curva de nível, cada um com o seu tom, sulco escuro embaixo e
+ * quina clara em cima, cortados por fendas a prumo. Do lado do granito, sem
+ * estratos: claro, manchado, com placas compridas entre fendas a prumo.
+ * `rb1` é o ruído largo do chão no ponto. `tomDoAltoDaMontanha`: com a
+ * altura, tudo fica mais claro e frio.
+ */
 const glslDaRocha = (solta: boolean, laje = false): string => `uniform highp vec4 uDivisa;
 uniform highp float uDivisaFase;
 uniform vec3 uGranito;

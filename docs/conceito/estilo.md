@@ -82,7 +82,7 @@ Ele ainda custa quase o mesmo que o Natural. Campo e margem já cabem na meta; a
 **Etapas (operador, sobre o ensaio: ramo `claude/ae2-arte-plana`, `ensaio-ae2/LEIA.md`),** todas só no Artístico:
 
 1. grama, chão, plantas, copas e troncos planos, com sombra de borda nítida;
-2. rocha, montanha, fogo, chuva, neve e animais planos, e o contraste do lobo na neve;
+2. fogo, chuva e animais planos;
 3. C3 e C4, menos arbusto de fruto e animal, e C7: metade dos tufos. C1 e C2 só com ganho no aparelho;
 4. imagem em 540 com contorno e a câmera presa à grade dela;
 5. juntar desenhos até menos de 150 chamadas.

@@ -59,7 +59,7 @@ Arquivos: `qualidade.ts`
 O menu tem um botão só, **MODO** (`galapago-modo`; `?modo=natural|artistico` vence):
 
 - **NATURAL** (padrão): o perfil ALTA.
-- **ARTÍSTICO (EM CONSTRUÇÃO)**: o perfil ALTA com a copa em massa, a sombra simples e a água plana ([abaixo](#modo-artístico)). Os cortes que faltam estão no [conceito](../conceito/estilo.md#cortes-do-modo-artístico).
+- **ARTÍSTICO (EM CONSTRUÇÃO)**: o perfil ALTA com a copa em massa, a sombra simples, a água, a pedra e a neve planas ([abaixo](#modo-artístico)). Os cortes que faltam estão no [conceito](../conceito/estilo.md#cortes-do-modo-artístico).
 
 Os perfis ALTA, MÉDIA e BAIXA (`PERFIS` em [`qualidade.ts`](../../web/src/qualidade.ts)) só se escolhem por `?qualidade=alta|media|baixa`, para teste e captura; nada guardado os escolhe. Mudam resolução, feixes, tilt-shift, tamanho do mapa de sombra, FXAA, partículas, luz da água e a copa.
 O perfil vale do boot em diante, e o passe em meia resolução compila no boot em todos (`Pipeline.aquecer`). Não há queda automática de resolução pelo FPS.
@@ -90,12 +90,17 @@ Arquivos: `fragmento_mediump.ts`
 
 ## Modo Artístico
 
-O mesmo quadro do NATURAL, na mesma resolução e com a mesma cor em cada estado do mundo (estação, chuva, neve, noite) e o passe final; só a copa, a sombra e a água são dele. Os números estão em `estilo.json` › `artistico`.
+Arquivos: `arte_plana.ts`
+
+O mesmo quadro do NATURAL, na mesma resolução e com a mesma cor em cada estado do mundo (estação, chuva, neve, noite) e o passe final; só a copa, a sombra, a água, a pedra, a neve e o pelo do lobo são dele. Os números estão em `estilo.json` › `artistico`.
 
 - **Copa em massa** ([copa](flora.md#copa-de-ramos-e-billboards)): os mesmos cartões, com a luz e a cor da copa inteira no lugar das de cada folha. A neve também: pega de cima para baixo, e não folha a folha.
 - **Sombra simples:** o mapa tem a densidade de 2048, um quarto da área do Natural, com filtro mais largo no mundo e sem chegar ao preto. É menor sem tremer: em 1024 com o filtro largo do ensaio, a sombra dela andando tremia cinco vezes mais que a do Natural; em 2048 com filtro 3, 1,2 vez.
 - **[Água plana](agua.md#água-plana):** três faixas de cor, espuma branca nítida e riscos no rumo da corrente, sem fundo refratado nem reflexo.
-- **Trocar o MODO** (`cicloModo`): os programas da copa e da água compilam no toque, num desenho a mais que leva todas as espécies (`porFloraDeAquecer`), e ficam guardados; o seguinte, limpo, é o que a tela mostra.
+- **Pedra, chão da montanha, neve e lobo planos** (chave `ARTE_PLANA`): cor lisa por face e por camada, sem ler a textura do grão, e luz em dois tons (`comLuzPlana`).
+  - A sombra na pedra tem a borda cortada, com uma leitura no lugar de cinco. A neve tem borda nítida e metade dos flocos, maiores. Na neve o lobo é cinza-escuro (`lobo_neve`).
+  - A face de costas para o sol já está no tom escuro: a sombra do mapa não a escurece de novo, senão a borda serrilha.
+- **Trocar o MODO** (`cicloModo`): os programas compilam no toque, num desenho a mais que leva todas as espécies e as pedras (`porFloraDeAquecer`), e ficam guardados; o seguinte, limpo, é o que a tela mostra.
   - O mapa de sombra troca de tamanho, e o velho e as gêmeas das copas saem da memória. Na volta, o Natural é o de antes, sem compilar nada.
 - A vista próxima segue ortográfica (`CAMERA_PROXIMA.cabe`), até o operador decidir.
 
