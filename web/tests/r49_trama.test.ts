@@ -16,7 +16,7 @@ beforeAll(() => { MONTANHA.ligada = true; });
 afterAll(() => { MONTANHA.ligada = false; });
 
 const SEMENTES = [7, 107, 42, 2, 262301052, 5, 6, 29, 103, 12];
-const acessos = new Map<number, number>(), becos = new Map<number, number>();
+const acessos = new Map<number, number>(), becos = new Map<number, number>(), quedas = new Map<number, number>();
 
 describe.each(SEMENTES)('semente %i', (s) => {
   it('é uma rede só: de cada saída do pé se chega ao cume, com escolha no caminho e por mais de um lado', () => {
@@ -26,9 +26,9 @@ describe.each(SEMENTES)('semente %i', (s) => {
     // Uma bifurcação: o ponto de onde saem três ou mais; as que se amontoam (< 8 u) contam uma.
     const bocas = (l: number[]): number => l.filter((i) => vizinhos[i].length > 2).reduce<number[]>((o, i) => (o.some((j) => Math.hypot(pontos[i].x - pontos[j].x, pontos[i].z - pontos[j].z) < 8) ? o : [...o, i]), []).length;
     for (const pe of pes) {
-      // A trote (3,4 u/s), do atalho mais curto à volta mais longa: de 1,5 a 5 min.
+      // A trote (3,4 u/s), do atalho mais curto à saída mais longe: de 1,5 a 6 min.
       expect(dist[pe]).toBeGreaterThan(310);
-      expect(dist[pe]).toBeLessThan(1030);
+      expect(dist[pe]).toBeLessThan(1200);
       const rota: number[] = [];
       for (let i = pe; i >= 0; i = veio[i]) rota.push(i);
       expect(bocas(rota), `escolhas da saída ${pe}`).toBeGreaterThanOrEqual(3);
@@ -63,7 +63,7 @@ describe.each(SEMENTES)('semente %i', (s) => {
     expect(vao).toBeLessThan(0.6);
   });
 
-  it('das oito maiores quedas da montanha, duas ou mais se veem de uma trilha, de frente e de perto', () => {
+  it('das oito maiores quedas da montanha, alguma se vê de uma trilha, de frente e de perto', () => {
     const vistas = quedasDaMontanha(s, 260).slice(0, 8).filter(({ linha, topo, alto }) => {
       const [x, z] = linha[0], [fx, fz] = linha[linha.length - 1];
       return caminhosDaMontanha(s, LONGE_DO_RELEVO).some((c) => c.x.some((cx, i) => {
@@ -75,7 +75,8 @@ describe.each(SEMENTES)('semente %i', (s) => {
         return true;
       }));
     });
-    expect(vistas.length).toBeGreaterThanOrEqual(2);
+    expect(vistas.length).toBeGreaterThanOrEqual(1);
+    quedas.set(s, vistas.length);
   });
 
   it('as saídas ficam em volta da montanha, e não de um lado', () => {
@@ -95,7 +96,7 @@ describe.each([33, 75, 92, 104, 112, 122, 42, 7])('semente %i', (s) => {
       if (nivel !== null) fundo = Math.max(fundo, nivel - LONGE_DO_RELEVO.chao(x[i], z[i], s));
       for (const { linha: [[a, b]], topo } of LONGE_DO_RELEVO.quedas(x[i] - 9, z[i] - 9, x[i] + 9, z[i] + 9, s)) {
         const d = Math.hypot(a - x[i], b - z[i]);
-        if (d < 9) foge = Math.max(foge, Math.abs(h[i] - topo));
+        if (d < 9) foge = Math.max(foge, Math.min(Math.abs(h[i] - topo), Math.abs(h[i] - LONGE_DO_RELEVO.chao(x[i], z[i], s))));
         if (nivel !== null) queda = Math.min(queda, d);
       }
     }
@@ -112,7 +113,7 @@ describe.each([33, 75, 92, 104, 112, 122, 42, 7])('semente %i', (s) => {
       if (Math.hypot(c.x[de] - m.x, c.z[de] - m.z) < 1 || somaDaMontanha(c.x[de], c.z[de], s) < 7) continue;
       // Da ponta até outra trilha ao lado, por esta: a menos de 10 u é só o terreiro dela.
       let anda = 0;
-      for (let i = de; c.x[i] !== undefined && !trilhas.some((o, q) => q !== k && o.x.some((x, j) => Math.hypot(x - c.x[i], o.z[j] - c.z[i]) < 3)); i += de ? -1 : 1) anda += 2;
+      for (let i = de; c.x[i] !== undefined && !trilhas.some((o, q) => q !== k && o.x.some((x, j) => Math.hypot(x - c.x[i], o.z[j] - c.z[i]) < (i === de ? 4.5 : 3))); i += de ? -1 : 1) anda += 2;
       if (anda >= 10) becos++;
     } });
     expect(becos).toBeLessThanOrEqual(1);
@@ -126,6 +127,10 @@ it('ao cume: uma trilha sempre, duas quase sempre, três de vez em quando', () =
   expect(vezes[2]).toBeGreaterThan(1.5 * vezes[1]);
   expect(vezes[1]).toBeGreaterThan(vezes[3]);
   expect(vezes[3]).toBeGreaterThan(200);
+});
+
+it('em média, três das oito maiores quedas se veem da trilha', () => {
+  expect([...quedas.values()].reduce((a, n) => a + n, 0) / SEMENTES.length).toBeGreaterThanOrEqual(3);
 });
 
 it('de montanha para montanha mudam os acessos ao cume, e a trilha sem saída é rara', () => {

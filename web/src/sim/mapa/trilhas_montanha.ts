@@ -117,14 +117,6 @@ function paradas(semente: number, longe: LongeDaAgua, lagos: AguasDaTrama['lagos
   const m = primeiraMontanha(semente), s0 = sal(S, semente), out: Parada[] = [{ x: m.x, z: m.z, tipo: 'cume' }];
   const cabe = (x: number, z: number, folga: number): boolean => out.every((p) => hipot(p.x - x, p.z - z) >= folga);
   for (const c of m.cumes.slice(1)) if (cabe(c.x, c.z, 0.7 * ENTRE_PARADAS)) out.push({ x: c.x, z: c.z, tipo: 'menor' });
-  let vistas = 0;
-  for (const q of [...longe.quedas(m.x - PARADAS_ATE, m.z - PARADAS_ATE, m.x + PARADAS_ATE, m.z + PARADAS_ATE, semente)].sort((a, b) => b.alto - a.alto)) {
-    if (vistas === VISTAS || q.alto < VISTA_ALTO) break;
-    const v = vistaDaQueda(q, semente, longe, chega);
-    if (!v || hipot(v.x - m.x, v.z - m.z) > PARADAS_ATE || out.some((p) => hipot(p.x - v.x, p.z - v.z) < ENTRE_PARADAS * (p.tipo === 'queda' ? 1 : 0.35))) continue;
-    out.push({ ...v, tipo: 'queda' });
-    vistas++;
-  }
   for (const [x, z] of lagos) if (hipot(x - m.x, z - m.z) < PARADAS_ATE && cabe(x, z, 0.6 * ENTRE_PARADAS)) out.push({ x, z, tipo: 'lago' });
   // Os platôs: em cada casa, o lugar mais plano; dos planos, os que cabem.
   const casa = ENTRE_PARADAS / 2, k = Math.ceil(PARADAS_ATE / casa), planos: Array<[number, number, number]> = [];
@@ -139,6 +131,15 @@ function paradas(semente: number, longe: LongeDaAgua, lagos: AguasDaTrama['lagos
     if (melhor) planos.push(melhor);
   }
   for (const [, x, z] of planos.sort((a, b) => a[0] - b[0])) if (cabe(x, z, ENTRE_PARADAS)) out.push({ x, z, tipo: 'plato' });
+  // A vista das maiores quedas, depois dos platôs: soma paradas, sem tirar nenhuma.
+  let vistas = 0;
+  for (const q of [...longe.quedas(m.x - PARADAS_ATE, m.z - PARADAS_ATE, m.x + PARADAS_ATE, m.z + PARADAS_ATE, semente)].sort((a, b) => b.alto - a.alto)) {
+    if (vistas === VISTAS || q.alto < VISTA_ALTO) break;
+    const v = vistaDaQueda(q, semente, longe, chega);
+    if (!v || hipot(v.x - m.x, v.z - m.z) > PARADAS_ATE || out.some((p) => hipot(p.x - v.x, p.z - v.z) < ENTRE_PARADAS * (p.tipo === 'queda' ? 1 : 0.35))) continue;
+    out.push({ ...v, tipo: 'queda' });
+    vistas++;
+  }
   for (let i = 0; i < SAIDAS; i++) {
     const a = ((i + 0.6 * hash2(i, 3, s0)) / SAIDAS) * Math.PI * 2, c = Math.cos(a), s = Math.sin(a);
     let r = ATE - 12;
