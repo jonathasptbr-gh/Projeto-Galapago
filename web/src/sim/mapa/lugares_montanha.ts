@@ -9,8 +9,10 @@ import { subidaDaVegetacao } from './cobertura_montanha';
 import { margemDaMontanha, type MargemMontanha } from './margem_montanha';
 import { travessiasDaMontanha, type Travessia } from './travessias_montanha';
 import { RAIO_MACICO, chaveDoMundo, primeiraMontanha, somaDaMontanha } from './montanha';
+import { caminhosDaMontanha } from './montanha_pedra';
 import { pedrasDaMontanha } from './pedras_montanha';
 import { baciasDescritasNaArea } from './hidrografia';
+import { pesDasTrilhas } from './trilhas_montanha';
 import { LONGE_DO_RELEVO, aguaFixaEm, baseJogo, giganteDoRelevo, rampasDoRelevo } from './relevo';
 
 
@@ -139,9 +141,9 @@ export function lugarDaMontanha(semente: number, nome: LugarDaMontanha['nome']):
     const p = aguaDaMontanha(semente, nome), achado = p && pertoDe(p, p.olho, 1.5, semente);
     return achado ? { nome, ...achado } : null;
   }
-  // O começo da rampa: de fora para dentro, o primeiro ponto dela na altura da rocha.
-  const eixo = rampasDoRelevo(semente)[0];
-  const subida = [...eixo].reverse().find(([x, z]) => somaDaMontanha(x, z, semente) >= SOMA_DA_SUBIDA && serve(x, z, semente)) ?? eixo[eixo.length - 1];
+  // O começo da subida: da primeira saída do pé, o ponto de trilha mais perto já na altura da rocha.
+  const trilhas = caminhosDaMontanha(semente, LONGE_DO_RELEVO), pe = pesDasTrilhas(trilhas, semente)[0] ?? m, daSaida = (p: readonly [number, number]): number => Math.hypot(p[0] - pe.x, p[1] - pe.z);
+  const subida = rampasDoRelevo(semente).flat().filter(([x, z]) => somaDaMontanha(x, z, semente) >= SOMA_DA_SUBIDA).sort((a, b) => daSaida(a) - daSaida(b)).find(([x, z]) => serve(x, z, semente)) ?? [pe.x, pe.z];
   const rs = Math.min(RAIO_MACICO, Math.hypot(m.x - subida[0], m.z - subida[1])) || 1;
   return { nome, x: subida[0], z: subida[1], olhar: [(m.x - subida[0]) / rs, (m.z - subida[1]) / rs] };
 }

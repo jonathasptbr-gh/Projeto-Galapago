@@ -4883,8 +4883,8 @@ const LARGURA_FORA = 12;
 
 /**
  * MA1: distância (u) ao eixo do rio, à beira do lago ou à baixada cheia mais perto, até
- * `alcance`. Contínua em todo o plano (ao contrário da `borda` de `aguaEm`,
- * que acaba na caixa do rio): os degraus da montanha somem por ela.
+ * `alcance`. Não acaba na caixa do rio, como a `borda` de `aguaEm`: os degraus da
+ * montanha somem por ela. Mas erra uns 4 u, e em alguns lugares salta até 8 u.
  */
 export function distanciaDaAguaEm(x: number, z: number, alcance: number, semente: number, base: BaseRelevo): number {
   let dist = alcance;

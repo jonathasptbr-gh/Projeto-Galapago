@@ -15,6 +15,7 @@ import { mataEm, type Mata } from './mata_zonas';
 import { serraEm } from './serra';
 import { biomaDaCelula } from './habitat';
 import { lugarDoRelevo } from './lugares_relevo';
+import { pesDasTrilhas } from './trilhas_montanha';
 import { hash2 } from './ruido';
 import { LONGE_DO_RELEVO, aguaFixaEm, distanciaDaAguaDoRelevo, gigantesDoRelevo } from './relevo';
 import type { PontoXZ } from '../saida_a_pe';
@@ -143,8 +144,9 @@ const NA_ENCOSTA: readonly [number, number] = [0.15, 0.8];
 const MANSA = 0.55;
 /** Quantos sorteios da encosta e da trilha antes de desistir da parte. */
 const SORTEIOS = 240;
-/** O trecho (fração, do cume ao pé) do caminho que é trilha: as pontas são o cume e o pé. */
-const NA_TRILHA: readonly [number, number] = [0.12, 0.88];
+/** A soma (u) do maciço em que a trilha já está na encosta, e a quantos u do cume ela ainda não é ele. */
+const NA_TRILHA = 14;
+const FORA_DO_CUME = 25;
 
 /** Os candidatos de uma parte da montanha, na ordem; só o plano dela e o maciço liso, sem ler a rocha. */
 function* naMontanha(parte: ParteDaMontanha, semente: number): Generator<Omit<LugarDoBioma, 'bioma' | 'parte'>> {
@@ -155,9 +157,9 @@ function* naMontanha(parte: ParteDaMontanha, semente: number): Generator<Omit<Lu
   }
   const caminhos = caminhosDaMontanha(semente, LONGE_DO_RELEVO);
   if (parte === 'pe') {
-    // O pé de cada paredão gigante, olhando a parede, e o começo de cada caminho.
+    // O pé de cada paredão gigante, olhando a parede, e cada saída das trilhas.
     const paredes = gigantesDoRelevo(semente).map((g) => ({ x: g.x + 14 * g.c, z: g.z + 14 * g.s, mira: { x: g.x, z: g.z }, raio: 24 }));
-    const comecos = caminhos.map((c) => ({ x: c.x[c.x.length - 1], z: c.z[c.z.length - 1], mira: { x: m.x, z: m.z }, raio: 16 }));
+    const comecos = pesDasTrilhas(caminhos, semente).map((p) => ({ ...p, mira: { x: m.x, z: m.z }, raio: 16 }));
     for (let i = 0; i < Math.max(paredes.length, comecos.length); i++) {
       if (paredes[i]) yield paredes[i];
       if (comecos[i]) yield comecos[i];
@@ -166,8 +168,10 @@ function* naMontanha(parte: ParteDaMontanha, semente: number): Generator<Omit<Lu
   }
   for (let k = 0; k < SORTEIOS; k++) {
     if (parte === 'trilha') {
-      const c = caminhos[k % caminhos.length], n = c.x.length - 1, i = Math.round(n * (NA_TRILHA[0] + (NA_TRILHA[1] - NA_TRILHA[0]) * sorte(k, 1)));
-      const acima = Math.max(0, i - 6);
+      const c = caminhos[k % caminhos.length], n = c.x.length - 1, i = Math.round(n * sorte(k, 1));
+      if (somaDaMontanha(c.x[i], c.z[i], semente) < NA_TRILHA || Math.hypot(c.x[i] - m.x, c.z[i] - m.z) < FORA_DO_CUME) continue;
+      // Olha para o lado que sobe.
+      const a = Math.max(0, i - 6), b = Math.min(n, i + 6), acima = c.h[a] >= c.h[b] ? a : b;
       yield { x: c.x[i], z: c.z[i], mira: { x: c.x[acima], z: c.z[acima] }, raio: 12 };
       continue;
     }

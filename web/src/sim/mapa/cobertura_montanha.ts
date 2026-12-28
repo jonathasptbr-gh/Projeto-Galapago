@@ -112,7 +112,7 @@ const GRAMA_NA_QUEDA: readonly [number, number] = [0.55, INGREME];
 const VERDE_ATE: readonly [number, number] = [64, 92];
 
 /** De quanto (0..1) de encosta de pedra em diante a cobertura é a do patamar, em vez da do chão liso. */
-const NA_ENCOSTA: readonly [number, number] = [0.05, 0.3];
+const NA_ENCOSTA: readonly [number, number] = [0.01, 0.56];
 
 /** Na montanha de pedra: quanto (0..1) do ponto é grama, fora do caminho (o resto é rocha), e quanto isso vale ali. */
 function gramaNoPatamar(x: number, z: number, semente: number): { verde: number; vale: number } {

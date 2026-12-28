@@ -80,9 +80,9 @@ function andar(m: Mundo, pts: Vec2[], semente: number): { parada: number; pulos:
 }
 
 describe('PN1: os caminhos', () => {
-  const SEMENTES = [42, 7, 2024], PARTES = 4, trechos = new Map<number, number>();
-  // Um trecho a cada quatro em cada caso: a caminhada inteira já passou de 40 s no CI.
-  it.each(SEMENTES.flatMap((s) => Array.from({ length: PARTES }, (_, k) => [s, k])))('semente %i: o lobo vai do pé ao cume e volta pelo meio deles, sem parar e com no máximo um pulo por trecho (parte %i)', (semente, parte) => {
+  const SEMENTES = [42, 7, 2024], PARTES = 20, trechos = new Map<number, number>();
+  // Um trecho a cada vinte em cada caso: a caminhada inteira já passou de 40 s no CI.
+  it.each(SEMENTES.flatMap((s) => Array.from({ length: PARTES }, (_, k) => [s, k])))('semente %i: o lobo vai e volta pelo meio de cada trilha, sem parar e com no máximo um pulo por trecho (parte %i)', (semente, parte) => {
     const falhas: string[] = [];
     let n = 0;
     for (const [q, c] of caminhosDaMontanha(semente, LONGE_DO_RELEVO).entries()) for (let i = 0; i + 1 < c.x.length; i += TRECHO) {
@@ -104,7 +104,7 @@ describe('PN1: os caminhos', () => {
     for (const s of SEMENTES) {
       const inteiros = caminhosDaMontanha(s, LONGE_DO_RELEVO).reduce((n, c) => n + Math.ceil((c.x.length - 1) / TRECHO), 0);
       expect(trechos.get(s)).toBe(2 * inteiros);
-      expect(trechos.get(s)).toBeGreaterThan(60);
+      expect(trechos.get(s)).toBeGreaterThan(240);
     }
   });
 });

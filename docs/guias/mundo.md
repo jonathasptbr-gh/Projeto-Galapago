@@ -66,14 +66,16 @@ Arquivos: `sim/mapa/serra.ts`, `sim/mapa/zonas_serra.ts`, `sim/mapa/grade_memo.t
 
 ## Montanha
 
-Arquivos: `sim/mapa/montanha.ts`, `sim/mapa/blocos_pedra.ts`, `sim/mapa/blocos_queda.ts`, `sim/mapa/cobertura_montanha.ts`, `sim/mapa/paredoes.ts`, `sim/mapa/pedras_montanha.ts`, `sim/mapa/formacoes_montanha.ts`, `sim/mapa/lugares_montanha.ts`
+Arquivos: `sim/mapa/montanha.ts`, `sim/mapa/blocos_pedra.ts`, `sim/mapa/blocos_queda.ts`, `sim/mapa/cobertura_montanha.ts`, `sim/mapa/paredoes.ts`, `sim/mapa/pedras_montanha.ts`, `sim/mapa/formacoes_montanha.ts`, `sim/mapa/lugares_montanha.ts`, `sim/mapa/trilhas_montanha.ts`
 Arquivos: `sim/mapa/rochas_montanha.ts`, `sim/mapa/mato_da_pedra.ts`, `sim/mapa/cachoeiras.ts`, `sim/pedra_malha.ts`, `sim/rocha_gasta.ts`, `rocha_montanha_view.ts`
 
 Uma montanha por semente, de ~120 u, longe do começo do jogo. O plano do bioma inteiro está no [conceito](../conceito/montanha.md).
 - **Lugar** (`primeiraMontanha`): o encontro de três divisores mais perto da origem cujo disco de `RAIO_MACICO` não toca as 3×3 bacias do início. Os rios nascem nela e descem aos lagos do pé.
 - **Maciço liso** (`comMontanha`): sopé largo, um cume principal e dois ou três menores, com sulcos e cristas. Entra em `baseJogo`, antes da hidrografia: os rios são traçados sobre ele.
 - **Blocos** (`montanha_pedra`, `blocos_pedra`): pedras convexas enterradas umas nas outras: as grandes tomam o paredão, as menores fazem o contorno. Debaixo há um miolo (`chaoDoMiolo`); o chão é o mais alto dos dois (`paredaoEm`), somado **depois** da água.
-- **Caminhos** (`caminhosDaMontanha`): três trilhas gramadas vão do cume ao pé entre patamares, degraus e paredes. Por elas se sobe a pé, sem pular, nenhuma pedra as fecha, a água se cruza a vau, longe das quedas (`VAU_ALTO`) e, onde duas se cruzam, na mesma altura. Capim nas juntas: `matoDoBloco`.
+- **Trilhas** (`tracarTrilhas`): uma trama gramada liga os cumes, os lagos do alto, platôs e as saídas do pé, com ramos e cruzamentos na mesma altura. De cada saída se vai ao cume a pé, sem pular, com escolhas; pedra não as fecha, e a água se cruza a vau, longe das quedas (`DA_QUEDA`).
+  - Ao cume chega uma trilha sempre, a segunda quase sempre e a terceira às vezes (`MAIS_AO_CUME`). Sem saída, no máximo uma por montanha (`SEM_SAIDA`). Cada ligação é a busca do caminho mais fácil; andar por trilha que já existe custa menos, e é isso que as junta. Testes `r49_trama` e `r49_beira`.
+  - **O chão em volta** (`chaoVivo`) vai sem degrau da altura da trilha à do terreno, ou à da trilha ao lado; no desnível maior, o talude se alarga. O quanto ela ergue ou cava cresce com a distância à lâmina (`mexeAte`): a margem segue a do rio. A rocha ao lado dela também se apaga junto da água.
 - **Rios na encosta** (`pesoDaMontanha`): a água só desce e corre no fundo de um vale, sem baixada cheia, garganta nem barranco; nas bacias dos rios dela, a baixada é [encaixada](agua.md).
   - **Caminho:** andar por cima de espigão e atravessar pedra dura custa caro (`espinhaDoVale`): o rio procura a dobra da encosta e dá voltas.
   - **Nascente:** se o caminho passa por chão mais baixo que o destino ou volta a subir mais de `LOMBADA`, o rio nasce depois dali. Dois rios não correm lado a lado (`encontroDosRios`): o que encosta no principal deságua nele, e o que encosta em outro não nasce.
@@ -82,22 +84,20 @@ Uma montanha por semente, de ~120 u, longe do começo do jogo. O plano do bioma 
   - **Rocha da queda** (`blocosDaQueda`): blocos da família da encosta fazem a soleira, as laterais e, na média, os degraus (`degrausDaQueda`), dentro da parede. Em volta, laje rachada. A travessia e a pedra solta ficam longe dela.
   - **Lagos do alto** (`lagosDoAlto`): onde o rio é manso, na parte alta, ele alarga num lago plano de 4 a 9,5 u de raio e 1 a 2 u de fundo, de 3 a 12 por montanha. A água para nele e sai pela outra ponta.
 - **Pedras** (`pedrasDaMontanha`, em `pedra_malha.ts`), por zona, só no chão entre os blocos: pé, borda, patamar e sopé, nunca sobre um tronco; na parede, cascalho. As soltas têm [forma única](arte.md#pedras-soltas), e a partir de `GRANDE` só com apoio. As da água têm [desenho próprio](agua.md#margem-na-montanha).
-- **Volta:** de todo lugar a que se chega se sai a pé, pulando ou caindo; o que fecharia um canto, o pulo recusa. Teste `apoio/volta_montanha.ts`: nada prende, cume a pé, os três caminhos livres de ponta a ponta e 98% do chão andável ao alcance.
+- **Volta:** de todo lugar a que se chega se sai a pé, pulando ou caindo; o que fecharia um canto, o pulo recusa. Teste `apoio/volta_montanha.ts`: nada prende, cume a pé, todas as trilhas livres de ponta a ponta e 98% do chão andável ao alcance.
 - **Plano** (`planoDaMontanha`, 1,5 a 3 s): sai de um Worker próprio após o boot e vai às outras threads (`receberFormas`); as travessias dos rios, 1 a 3 s depois. Traz os caminhos e os rumos dos dois ou três **gigantes**, que só escolhem a divisa das rochas e as paradas do TELEPORTE.
 - **Duas rochas** (`granitoDoRelevo`): uma linha que ondula entre os gigantes separa o granito (contrafortes, matacões, fendas a prumo) da rocha em camadas (ressaltos deitados, blocos). Forma, pedra e cor leem a mesma conta.
 - **Formações** (`formacoesDaMontanha`): um a três pináculos de 5 a 10 u por cume, fincados entre os blocos, e um ou dois arcos, portões da trilha. São uma lista só; a laje rente sai por célula.
 - **O que barra:** a pedra solta, o pináculo e os dois pés do arco; cascalho e laje, não. O bloco da montanha é chão: barra pela inclinação. Nada que barre cai no caminho nem onde fecharia uma passagem (`fechaPassagem`) ou deixaria um canto de chão preso entre a pedra e a queda (`fechaCanto`).
-- **Cobertura do chão** (`coberturaDaMontanha`): cada ponto é parte grama, parte terra, parte pedra solta e parte rocha, sem fronteira, pela altura, inclinação, água perto, abrigo da dobra e ruído. Bioma, cor do chão, grama e flora leem daqui.
+- **Cobertura do chão** (`coberturaDaMontanha`): cada ponto é parte grama, parte terra, parte pedra solta e parte rocha, sem fronteira, pela altura, inclinação, água perto, abrigo da dobra e ruído. Capim nas juntas da pedra: `matoDoBloco`. Bioma, cor do chão, grama e flora leem daqui.
 - **Plantas:** o capim do alto é curto (`porteDaGrama`), menos no bolsão abrigado, e amarelo (`tomDoAlto`); as outras rareiam por andares ([flora](flora.md#onde-cada-planta-nasce)). Nenhuma árvore nasce acima de `LINHA_ARVORE_MONTANHA`, e nenhuma planta de chão acima de 30° (`encostaSemPlanta`).
 - **Rocha da parede** (`rochaDaMontanha`, em `rocha_montanha_view.ts`), a mesma no chão e na rocha grande, sem costura: projetada de lado, em estratos ou, no granito, em placas claras. Com a altura, clareiam e esfriam. A soma dos pesos do vértice diz quanto é montanha (`SOMA_NA_MONTANHA`).
-  - A pedra solta por cima do chão é o [chão de pedras](render.md#chão-de-pedras).
-- **TELEPORTE › MONTANHA** alterna as `PARTES_DA_MONTANHA`: pé, encosta, trilha e cume ([teleporte](medicao.md#teleporte)).
+- A pedra solta por cima do chão é o [chão de pedras](render.md#chão-de-pedras). **TELEPORTE › MONTANHA** alterna as `PARTES_DA_MONTANHA`: pé, encosta, trilha e cume ([teleporte](medicao.md#teleporte)).
 
 **Armadilhas:**
-
 - Memória por semente usa `chaveDoMundo`, não a semente: os testes desligam a montanha, o relevo ou as margens (`relevo_opcao.ts`) para comparar, e com a mesma chave os dois mundos se misturam.
-- O nível de jogo não conhece a montanha, e `baseJogo` não tem os paredões: regra que precise da altura lê `altura_jogo.ts`.
-- A `borda` de `aguaComBordaEm` acaba na caixa do rio, em linha reta; o que some perto da água usa `distanciaDaAguaEm` ou `foraDaAguaEm`, que são contínuas.
+- O nível de jogo não conhece a montanha, e `baseJogo` não tem os paredões: quem precisa da altura lê `altura_jogo.ts`.
+- A `borda` de `aguaComBordaEm` acaba na caixa do rio, em linha reta: para sumir perto da água, `distanciaDaAguaEm` ou `foraDaAguaEm`. A primeira erra uns 4 u e salta até 8: quem ergue ou cava o chão confere com `daLamina`, contada nó a nó.
 
 ## Andar no relevo
 

@@ -26,7 +26,8 @@ describe('MA4c: rochas naturais', () => {
     const g = giganteDoRelevo(s), chao = (x: number, z: number): number => alturaJogoEm(x, z, s);
     const x0 = Math.floor(g.x) - 20, z0 = Math.floor(g.z) - 20, janela = (dx: number): PedraDaMontanha[] => pedrasDaMontanha(x0 + dx, z0, x0 + dx + 40, z0 + 40, s, chao);
     const pedras = janela(0);
-    expect(pedras.length).toBeGreaterThan(10);
+    // Há o que conferir: na 6 a trilha passa junto do paredão, e sobra menos chão para pedra solta.
+    expect(pedras.length).toBeGreaterThan(5);
     for (const p of pedras) {
       if (p.zona === 'parede') expect(p.forma).toBe('cascalho');
       if (p.forma !== 'solta' || !p.barra || p.escala < GRANDE) continue;

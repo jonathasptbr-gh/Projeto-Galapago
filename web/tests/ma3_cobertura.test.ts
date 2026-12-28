@@ -121,7 +121,7 @@ describe('MA3: a cobertura do chão da montanha', () => {
 
   it.each([42, 7, 1])('semente %i: um chunk do caminho sai com os mesmos fios sozinho e com o vizinho', (s) => {
     MONTANHA.ligada = true;
-    const [c] = caminhosDaMontanha(s, LONGE_DO_RELEVO), k = c.x.length >> 1, cx = Math.floor(c.x[k] / 16), cz = Math.floor(c.z[k] / 16);
+    const c = caminhosDaMontanha(s, LONGE_DO_RELEVO).reduce((a, b) => (b.x.length > a.x.length ? b : a)), k = c.x.length >> 1, cx = Math.floor(c.x[k] / 16), cz = Math.floor(c.z[k] / 16);
     const fios = (lista: Array<[number, number]>): number[] => {
       const { lote } = gramaDosChunks(lista, s).find((g) => g.cx === cx && g.cz === cz)!, out: number[] = [];
       // A meio u da divisa o chunk sozinho lê o chão repetido da beira do campo dele; no jogo o campo é o da janela.

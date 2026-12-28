@@ -175,19 +175,14 @@ Ela **vira cachoeira** se a altura cabe no limite da decisão 6; se não cabe, a
 
 ## Rotas e trilhas
 
-**Regra:** cada maciço guarda em cache uma **rede de rotas** por caminho de menor custo numa grade de 4 u (a técnica do fundo do vale), do anel do sopé a cada pico e de cada pico aos vizinhos pelos colos. O custo cresce com a inclinação e proíbe água funda e falésia.
-
-Depois, cada rota **esculpe** o chão num corredor de 2–4 u: onde passa de 30° vira **serpentina** (volta a cada 6–12 u); onde cruza uma escarpa, abre **rampa**; onde cruza rio, só em vau raso ou laje.
-
-Três tipos, e **todo pico tem pelo menos dois** (decisão 4), saindo de lados diferentes:
+A rota fácil está no jogo: a [trama de trilhas](../guias/mundo.md#montanha). Faltam as duas difíceis (decisão 4), que saem de outros lados do pico:
 
 | rota | como é | inclinação | tempo (pico de 120 u) |
 |---|---|---|---|
-| **fácil** | vale em U, serpentina, colo | ≤ 30° (marcha cheia) | ~3 min de trote |
 | **crista** | sobe pela aresta, exposta ao vento | 35–45° (marcha reduzida) | ~5 min |
 | **degraus** | escada de ressaltos ≤ 0,8 u numa parede | pulo a pulo | curta e lenta |
 
-- **Trilhas de animal:** a rota fácil e alguns ramos (a lagos, colos e bebedouros) viram **chão gasto**, terra batida sem grama de 0,6–1 u: um dado por célula que o shader pinta e que a fauna usa como caminho preferido.
+- **Trilhas de animal:** alguns ramos (a lagos, colos e bebedouros) viram **chão gasto**, terra batida sem grama de 0,6–1 u: um dado por célula que o shader pinta e que a fauna usa como caminho preferido.
 - **Colos:** ligação garantida entre picos vizinhos e entre os vales dos dois lados da cadeia; atravessar a cadeia nunca exige o pico.
 - **Regra anti-poço:** pular de cima é livre, então um chão cercado de paredões **prende** a criatura.
   - O teste, em 10 sementes, inunda o chão andável a partir do fundo de cada bacia (passos ≤ 45°, subidas de pulo ≤ 0,8 u) e exige que todo chão aonde se chega caindo tenha volta.
@@ -278,7 +273,7 @@ Bloco "Montanha — bioma completo": espera o teste do esqueleto (E6), por escol
 | M2 | **Forma alpina e anti-poço** | cristas, colos, circos, vales em U, terraços e escarpas em três escalas (B), duas rochas; queda limitada a ~6 u; teste de alcance e volta em 10 sementes | M1 |
 | M3 | **Rocha e leitura** | material pela inclinação, terra seca, grama cortada > 35°, parede escura com topo marcado (C e E); sombra cobrindo o pico | M2 |
 | M4 | **Água de montanha e transições** | nascentes e lagos de circo, lago de altitude, vale em U com lagos em rosário, leque de cascalho no pé, cânion com saídas, entalhe na escarpa alta; recalibrar a foz (no protótipo, só a altura já mudou a forma dela) | M2 |
-| M5 | **Rotas e trilhas** | rede por maciço (≥ 2 por pico: serpentina, crista, degraus), colos garantidos, rampas nas escarpas, chão gasto das trilhas de animal | M4 (lê os rios) |
+| M5 | **Rotas e trilhas** | as difíceis (crista e degraus), colos garantidos, chão gasto das trilhas de animal | M4 (lê os rios) |
 | M6 | **Cachoeiras** | a grande, a parede molhada e a trilha lateral | M4 |
 | M7 | **Pedras e lapas** | tálus, matacões, campo de blocos, lapa no pé do paredão (D), nunca numa rota | M5 |
 | M8 | **Flora alpina** | andares pela temperatura, pinheiro torto e flor alpina novos | GL3, M3 |

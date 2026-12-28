@@ -23,7 +23,7 @@ export interface GradeMontanha {
   /** Fração do núcleo acima de 45°. */
   penhasco: number;
   cumeAPe: boolean;
-  /** Os caminhos que não se andam do cume à beira da grade sem sair da largura deles: o último ponto a que se chega. */
+  /** As trilhas que não se andam de ponta a ponta, na parte que cabe na grade, sem sair da largura delas: o último ponto a que se chega. */
   cortados: Array<{ caminho: number; x: number; z: number }>;
   /** Fração do chão andável do núcleo a que a criatura chega, a pé, pulando ou caindo. */
   alcance: number;
@@ -50,28 +50,36 @@ export function medirFaixa(semente: number, m: { x: number; z: number }, f: numb
   return a.H;
 }
 
-/** Anda cada caminho do cume para baixo, de triângulo em triângulo e só por dentro da largura dele: os que param antes da beira da grade. */
+/** Anda cada trilha, cada parte dela dentro da grade, de triângulo em triângulo e só por dentro da largura dela: as que param antes do fim. */
 function caminhosCortados(semente: number, chao: Uint8Array, N: number, x0: number, z0: number): GradeMontanha['cortados'] {
   const cortados: GradeMontanha['cortados'] = [], dentro = (v: number): boolean => v > 2 && v < N / 2 - 2;
   caminhosDaMontanha(semente, LONGE_DO_RELEVO).forEach((c, caminho) => {
-    /** O ponto do eixo mais adiante perto de cada triângulo da faixa do caminho. */
-    const faixa = new Map<number, number>();
-    let fim = 0;
-    for (let k = 0; k < c.x.length && dentro(c.x[k] - x0) && dentro(c.z[k] - z0); k++) {
-      fim = k;
-      const u = (c.x[k] - x0) * 2, v = (c.z[k] - z0) * 2, r = 2 * c.meia[k];
-      for (let j = Math.floor(v - r); j <= v + r; j++) for (let i = Math.floor(u - r); i <= u + r; i++) for (const t of [0, 1]) {
-        if (Math.hypot(i + (t ? 0.33 : 0.67) - u, j + (t ? 0.67 : 0.33) - v) <= r && chao[(j * N + i) * 2 + t] === 1) faixa.set((j * N + i) * 2 + t, k);
+    const cabe = (k: number): boolean => k < c.x.length && dentro(c.x[k] - x0) && dentro(c.z[k] - z0);
+    for (let de = 0, fim = 0; de < c.x.length; de = fim + 1) {
+      fim = de;
+      if (!cabe(de)) continue;
+      while (cabe(fim + 1)) fim++;
+      /** O ponto do eixo mais adiante perto de cada triângulo da faixa da trilha. */
+      const faixa = new Map<number, number>(), comeco = new Set<number>();
+      for (let k = de; k <= fim; k++) {
+        const u = (c.x[k] - x0) * 2, v = (c.z[k] - z0) * 2, r = 2 * c.meia[k];
+        for (let j = Math.floor(v - r); j <= v + r; j++) for (let i = Math.floor(u - r); i <= u + r; i++) for (const t of [0, 1]) {
+          const d = Math.hypot(i + (t ? 0.33 : 0.67) - u, j + (t ? 0.67 : 0.33) - v), w = (j * N + i) * 2 + t;
+          if (d > r || chao[w] !== 1) continue;
+          faixa.set(w, k);
+          // Começa rente ao eixo: no terreiro largo, o começo é também dos pontos adiante.
+          if (k < de + 3 && d <= 3) comeco.add(w);
+        }
       }
+      const fila = [...comeco], vistos = new Set(fila);
+      let longe = de;
+      while (fila.length) {
+        const w = fila.pop()!, i = (w >> 1) % N;
+        longe = Math.max(longe, faixa.get(w)!);
+        for (const v of w & 1 ? [w ^ 1, i > 0 ? w - 3 : -1, w + 2 * N - 1] : [w ^ 1, i < N - 1 ? w + 3 : -1, w - 2 * N + 1]) if (faixa.has(v) && !vistos.has(v)) { vistos.add(v); fila.push(v); }
+      }
+      if (longe < fim) cortados.push({ caminho, x: c.x[longe], z: c.z[longe] });
     }
-    const fila = [...faixa].filter(([, k]) => k < 3).map(([t]) => t), vistos = new Set(fila);
-    let longe = 0;
-    while (fila.length) {
-      const w = fila.pop()!, i = (w >> 1) % N;
-      longe = Math.max(longe, faixa.get(w)!);
-      for (const v of w & 1 ? [w ^ 1, i > 0 ? w - 3 : -1, w + 2 * N - 1] : [w ^ 1, i < N - 1 ? w + 3 : -1, w - 2 * N + 1]) if (faixa.has(v) && !vistos.has(v)) { vistos.add(v); fila.push(v); }
-    }
-    if (longe < fim) cortados.push({ caminho, x: c.x[longe], z: c.z[longe] });
   });
   return cortados;
 }

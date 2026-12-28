@@ -39,9 +39,10 @@ export const VERSAO_SAVE = 2;
  * 14 (2026-12-28): a floresta longa; o bioma e as árvores mudam de lugar.
  * 15 (2026-12-28): cada trecho da floresta longa tem a sua árvore dona.
  * 16 (2026-12-28): nela, a mata vai até a beira do rio, do córrego e do lago.
+ * 17 (2026-12-28): as trilhas da montanha são uma trama; a pedra e as formações em volta mudam com elas.
  * Edições de outro gerador não batem com o chão: quem carrega as descarta.
  */
-export const VERSAO_GERADOR = 16;
+export const VERSAO_GERADOR = 17;
 
 export type TipoEdicao = 'escavado' | 'arvore_removida';
 

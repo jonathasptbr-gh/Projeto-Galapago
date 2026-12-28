@@ -130,6 +130,8 @@ describe('B59 — a beira no começo da cheia', () => {
 });
 
 describe('B59 — a faixa do junco na cheia', () => {
+  /** Nos rios da montanha: pontos de terra alagada junto do junco, e quantos a faixa cobre. */
+  const noMacico = [0, 0];
   it.each([...SEMENTES.map((s) => [s, false] as const), ...[42, 12].map((s) => [s, true] as const)])('semente %i (num rio da MONTANHA: %s): cobre a terra alagada junto do junco; sem cheia, a de sempre', (semente, montanha) => {
     MONTANHA.ligada = montanha;
     const sobe = 0.11;
@@ -155,8 +157,15 @@ describe('B59 — a faixa do junco na cheia', () => {
       const { agua: a } = aguaComBordaEm(x, z, semente);
       return !a && pes.some((p) => Math.hypot(p.x - x, p.z - z) < FAIXA_JUNCO.largura);
     });
+    const sob = terra.filter((chave) => cobertos.has(chave)).length;
+    if (montanha) { noMacico[0] += terra.length; noMacico[1] += sob; return; }
     expect(terra.length).toBeGreaterThan(100);
-    expect(terra.filter((chave) => cobertos.has(chave)).length / terra.length).toBeGreaterThan(0.9);
+    expect(sob / terra.length).toBeGreaterThan(0.9);
+  });
+
+  it('nos rios da montanha, as sementes juntas (com a trilha ao lado há pouca terra alagada em cada uma)', () => {
+    expect(noMacico[0]).toBeGreaterThan(300);
+    expect(noMacico[1] / noMacico[0]).toBeGreaterThan(0.9);
   });
 
   it.each(SEMENTES)('semente %i: sem cheia, desenha só os triângulos da malha sem os da cheia', (semente) => {

@@ -48,7 +48,7 @@ import { divisaDaMontanha, gigantesDaMontanha, eixosDasRampas, naRampaDaMontanha
 import { granitoEm, type DivisaDasRochas } from './rochas_montanha';
 import { formasDoRelevo, type ChaoDeBase } from './relevo_formas';
 import { cachoeirasNaArea } from './cachoeiras';
-import { chegadaDaTravessia, pertoDeTravessia } from './travessias_montanha';
+import { aguasDaTrama, chegadaDaTravessia, pertoDeTravessia } from './travessias_montanha';
 export type { PlantaBeira } from './beira_plantas';
 
 /** Margem viva (A8b) no ponto: lado da curva do rio e perto da nascente. */
@@ -192,6 +192,7 @@ const longeDaAgua: LongeDaAgua = Object.assign(
     quedas: (x0: number, z0: number, x1: number, z1: number, semente: number) => cachoeirasNaArea(x0, z0, x1, z1, semente),
     passo: (x: number, z: number, semente: number) => pertoDeTravessia(x, z, 6, semente),
     chegada: (x: number, z: number, semente: number) => chegadaDaTravessia(x, z, 6, semente),
+    aguas: aguasDaTrama,
   });
 
 /** O que a montanha de pedra lê do mundo. */
@@ -221,7 +222,7 @@ export function naPedraDaMontanha(x: number, z: number, raio: number, semente: n
   for (let k = 0; k < 8; k++) if (tem(x + raio * Math.cos((k * Math.PI) / 4), z + raio * Math.sin((k * Math.PI) / 4))) return true;
   return tem(x, z);
 }
-/** Distância (u, até `alcance`) à água no ponto, contínua (a `borda` de `aguaComBordaEm` acaba na caixa do rio). */
+/** Distância (u, até `alcance`) à água no ponto, aproximada: erra uns 4 u e salta até 8 (a `borda` de `aguaComBordaEm` acaba na caixa do rio). */
 export const distanciaDaAguaDoRelevo = (x: number, z: number, alcance: number, semente: number): number => longeDaAgua(x, z, alcance, semente);
 
 /** MA3: a água mais perto do ponto, até `alcance` (u): distância à linha dela, força da corrente e quanto é lago. */
@@ -233,7 +234,7 @@ export const rampaDoRelevo = (x: number, z: number, semente: number): number => 
 /** Os eixos das rampas da montanha (`paredoes.eixosDasRampas`). */
 export const rampasDoRelevo = (semente: number): Array<Array<readonly [number, number]>> => eixosDasRampas(semente, longeDaAgua);
 
-/** Os paredões gigantes da montanha da semente, e o primeiro (o mais alto) deles. */
+/** Os paredões gigantes da montanha da semente, e o primeiro (o de melhor lugar) deles. */
 export const gigantesDoRelevo = (semente: number): readonly Gigante[] => gigantesDaMontanha(semente, longeDaAgua);
 export const giganteDoRelevo = (semente: number): Gigante => gigantesDoRelevo(semente)[0];
 
