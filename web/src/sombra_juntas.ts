@@ -146,7 +146,7 @@ interface Registro { vistos: THREE.Mesh[]; passe: number; junta: Junta | null; r
 const NOVA_TENTATIVA = 120;
 
 /** Contadores (`__GALAPAGO__.blocosSombra.juntas`). */
-export interface EstadoJuntas { juntas: number; ligadas: number; trocadas: number; trisAMais: number; refeitas: number; bytes: number }
+export interface EstadoJuntas { juntas: number; ligadas: number; trocadas: number; trisAMais: number; refeitas: number; bytes: number; /** No último passe: as que ainda se montam. */ faltam: number }
 
 export interface GerenteJuntas {
   readonly estado: EstadoJuntas;
@@ -163,7 +163,7 @@ export interface GerenteJuntas {
 export function criarJuntas(grupo: THREE.Group, vale: (vivos: number, trisAMais: number) => boolean): GerenteJuntas {
   const porChave = new Map<string, Registro>();
   const ligadas: THREE.Mesh[] = [];
-  const estado: EstadoJuntas = { juntas: 0, ligadas: 0, trocadas: 0, trisAMais: 0, refeitas: 0, bytes: 0 };
+  const estado: EstadoJuntas = { juntas: 0, ligadas: 0, trocadas: 0, trisAMais: 0, refeitas: 0, bytes: 0, faltam: 0 };
   let passe = 0;
   const largar = (r: Registro): void => {
     if (!r.junta) return;
@@ -219,7 +219,7 @@ export function criarJuntas(grupo: THREE.Group, vale: (vivos: number, trisAMais:
     },
     terminar(cabe: () => boolean): void {
       for (const m of ligadas) m.castShadow = false;
-      ligadas.length = 0;
+      ligadas.length = estado.faltam = 0;
       for (const [chave, r] of porChave) {
         if (r.passe !== passe) {
           if (GUARDAR_BLOCOS.value) continue;
@@ -231,12 +231,16 @@ export function criarJuntas(grupo: THREE.Group, vale: (vivos: number, trisAMais:
         if (r.recusada && passe - r.recusadaEm < NOVA_TENTATIVA && mesmas(r.recusada, r.vistos)) continue;
         // Meio montada e o conjunto mudou: recomeça.
         if (r.junta && !r.junta.conferir(r.vistos)) largar(r);
+        estado.faltam++;
         if (!cabe()) continue;
         if (!r.junta) {
           r.junta = Junta.de(r.vistos, chave);
           r.recusada = r.junta ? null : r.vistos.slice();
           r.recusadaEm = passe;
-          if (!r.junta) continue;
+          if (!r.junta) {
+            estado.faltam--;
+            continue;
+          }
           estado.juntas++;
           estado.bytes += r.junta.bytes;
         }
@@ -245,6 +249,7 @@ export function criarJuntas(grupo: THREE.Group, vale: (vivos: number, trisAMais:
         grupo.add(r.junta.malha);
         r.junta.malha.updateMatrixWorld(true);
         estado.refeitas++;
+        estado.faltam--;
       }
     },
     descartar(): void {

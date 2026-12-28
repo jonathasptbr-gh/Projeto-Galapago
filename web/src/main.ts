@@ -1072,6 +1072,10 @@ function iniciarEnsaio(): void {
     pronto: () => !!corpo && !!mundo && !!tempo && !!clima && !!coordenador,
     janelaPronta,
     programasProntos: () => programasProntos(pipeline.renderer),
+    sombraMontada: () => {
+      const b = cenaJanela?.blocosSombra.estado;
+      return !b || b.pendentes + b.juntas.faltam === 0;
+    },
     posicao: () => (corpo ? paraCena(corpo.pos) : { x: Number.NaN, z: Number.NaN }),
     porEm: (x, z, yaw) => {
       if (!corpo || !mundo) return;

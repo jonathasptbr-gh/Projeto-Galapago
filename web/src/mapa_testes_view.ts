@@ -170,6 +170,8 @@ export interface ContextoMapa {
   janelaPronta(): boolean;
   /** Todos os programas compilados (AC17). */
   programasProntos(): boolean;
+  /** Os blocos que juntam a sombra das plantas, todos montados: na chegada eles se montam aos poucos, e cada um que falta são chamadas a mais. */
+  sombraMontada(): boolean;
   posicao(): { x: number; z: number };
   /** Põe o animal no ponto, parado, com a câmera em `yaw` e o zoom de partida. */
   porEm(x: number, z: number, yaw: number): void;
@@ -255,6 +257,8 @@ export type ResultadoMapa = Record<string, unknown> & {
   duracao_s: number;
 };
 
+/** Quantos quadros, no mínimo e no máximo, a visita espera os blocos da sombra: o primeiro passe é que os põe na fila. */
+const SOMBRA_QUADROS: readonly [number, number] = [2, 240];
 const METODO_GERAL = 'o jogo normal, na tela, em cada lugar e na corrida; quadro = intervalo entre quadros, sem a chegada nem o aquecimento, e trabalho = a CPU do jogo nele; segurou = 95% dos quadros no ritmo (sim), só a média (quase) ou nem ela (não); perdidos = intervalos que passam do ritmo, com t_ms desde o começo da medida e as fases do trabalho em ms (gc_grande é quantas coletas de memória, não ms); travada = três quadros do ritmo ou mais; culpado = a fase que mais trabalhou ou, se quase tudo passou fora do jogo, a mensagem do Worker, a coleta de memória ou a GPU e o navegador; custo = o pior quadro, com a sombra; carga_jogo_ms e carga_cpu_jogo_ms = uma conta fixa na GPU e na CPU, antes e depois do jogo: o relógio em que se jogou, e os ms de duas rodadas só se comparam divididos por ela; cpu_desenho = as etapas da CPU de um desenho, que somam render_ms; corrida.quadros = os 60 primeiros engasgos: gl_ms em todas as chamadas GL e as 12 piores acima de 0,5 ms (longas), vao = o trecho mais longo sem chamada GL e entre que duas, depois_gl_ms = da última chamada GL ao quadro seguinte, coletas = as avisadas até o quadro seguinte (o aviso pode atrasar: coletas_depois), antes = entre o quadro anterior e este; a corrida cronometra cada chamada GL, o que encarece a CPU dela';
 const METODO_LIMITES = 'o jogo inteiro (simulação e desenho, no tempo real) quadro atrás de quadro, sem esperar a tela, com até 2 quadros na fila da GPU; fps = quadros que a GPU terminou (fenceSync) por segundo, nos trechos que valem: os últimos, quando o FPS e a carga fixa param (firmou) no relógio em que o aquecimento deixou a GPU (no_degrau); rodada nula = o aquecimento, fora da conta; resumo = a média geométrica das rodadas, com 95% de confiança; provados = os que a própria GPU contou, igual a enviados_na_prova; espera_gpu_ms = com a fila cheia, esperando a GPU; carga_gpu_ms e carga_cpu_ms = as contas fixas entre um trecho e outro, e relogio = a da GPU no melhor momento da rodada sobre a do momento; aparelho = as duas no melhor momento, para comparar celulares; gpu = nos piores casos, a mesma cena parada com e sem cada parte, em blocos alternados: dif_ms = referência − etapa, com a sombra refeita em todo quadro; pesa = o que conta num quadro do jogo, com a sombra na fração sombra_refeita, contada nas visitas (por_redesenho_ms é o redesenho inteiro); as copas somam copas-tela, inteira, e sombra-copas, nessa fração (tela_ms e sombra_ms; nula = sem medida ou sem conclusão, 0 = medida, sem custo além do que apareceu no lugar), e a parte da sombra também está em sombra; tela_ms erra para menos porque, sem a folha, a grama e o chão de baixo passam a custar, e para mais onde há água à vista, porque o reflexo dela se refaz em todo desenho; pct = a parte do quadro do jogo, sem os redesenhos da sombra que só o teste faz; sem a etapa sombra medida, é um mínimo; com água à vista, o reflexo refeito em todo desenho a faz errar para menos no que não se reflete e para mais na água, nas copas e nas plantas';
 
@@ -287,6 +291,8 @@ export class MapaTestes {
   private readonly aquecedor: AquecedorGpu;
   /** A cena das etapas da GPU já esperou o que devia neste passo. */
   private esquentou = false;
+  /** Quadros esperando os blocos da sombra nesta visita (`sombraPronta`). */
+  private quadrosDaSombra = 0;
   private perdidos = new Perdidos();
   private cargaJogo: [number | null, number | null] = [null, null];
   private cargaCpuJogo: [number | null, number | null] = [null, null];
@@ -442,6 +448,7 @@ export class MapaTestes {
     this.ctx.momento(l.cena, false);
     this.fase = null;
     this.esquentou = this.vazaoIniciada = false;
+    this.quadrosDaSombra = 0;
     this.aquecedor.parar();
     this.ctx.cpu.zerar();
     this.entrou = agora;
@@ -653,6 +660,14 @@ export class MapaTestes {
     this.etapas.push({ estacao: p.estacao.id, rotulo: p.estacao.rotulo, aviso: this.avisoGpu, cena: this.ctx.cenaAgora(), ...(this.ctx.testeGpu.paraRegistro() ?? {}) });
   }
 
+  /** Refaz a sombra a cada quadro até os blocos dela acabarem de se montar, com teto: um conjunto que não assenta não prende o teste. */
+  private sombraPronta(): boolean {
+    const n = this.quadrosDaSombra++;
+    if (n >= SOMBRA_QUADROS[1] || (n >= SOMBRA_QUADROS[0] && this.ctx.sombraMontada())) return true;
+    this.ctx.sombraInteira();
+    return false;
+  }
+
   /** Solta o jogo da tela e espera o motor acabar. Os quadros dele também passam por aqui. */
   private quadroVazao(agora: number, f: FaseParada, p: Extract<PassoMapa, { tipo: 'vazao' }>): void {
     this.ctx.manter(p.estacao.cena, true);
@@ -661,7 +676,7 @@ export class MapaTestes {
       this.contarSombra();
       return;
     }
-    if (f.quadro(agora, this.pronto()) === 'aquecer') return;
+    if (f.quadro(agora, this.pronto()) === 'aquecer' || !this.sombraPronta()) return;
     this.semPronto ||= f.semPronto;
     this.vazaoIniciada = true;
     this.ctx.sombraInteira();

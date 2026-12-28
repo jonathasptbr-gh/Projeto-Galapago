@@ -214,7 +214,7 @@ describe('DS34: soltar o jogo da tela', () => {
     vi.stubGlobal('navigator', {});
     const nada = (): void => {};
     const ctx = {
-      pronto: () => true, janelaPronta: () => true, programasProntos: () => true, porEm: nada, momento: nada, manter: nada, sombraInteira: nada, posicao: () => ({ x: 0, z: 0 }), cenaAgora: () => ({}),
+      pronto: () => true, janelaPronta: () => true, programasProntos: () => true, sombraMontada: () => true, porEm: nada, momento: nada, manter: nada, sombraInteira: nada, posicao: () => ({ x: 0, z: 0 }), cenaAgora: () => ({}),
       custo: () => ({ chamadas: 1, triangulos: 1 }), cpu: { zerar: nada, parar: nada }, testeGpu: {}, vazao: { comecar: nada }, ritmo: () => RITMOS[60], sombra: () => ({ passes: 0, refeitas: 0 }), dadosRegistro: () => ({}), registro: () => ({}), ...com,
     } as unknown as ContextoMapa;
     const mapa = new MapaTestes(ctx, 'limites', cfg);
@@ -233,6 +233,32 @@ describe('DS34: soltar o jogo da tela', () => {
     expect(soltou).toBeLessThan(1100);
     expect(comecar).toHaveBeenCalledTimes(1);
     expect(comecar.mock.calls[0][0]).toEqual((passos[1] as { plano: PlanoVazao }).plano);
+  });
+
+  it('solta só com os blocos da sombra montados, refazendo a sombra até lá, e com teto para o que nunca assenta', () => {
+    const visitar = (montadaEm: number): { soltou: number; refeitas: number } => {
+      let n = 0, soltou = -1, refeitas = 0;
+      const { mapa } = preparar({ vazao: { comecar: () => { soltou = n; } }, sombraMontada: () => n >= montadaEm, sombraInteira: () => { if (soltou < 0) refeitas++; } });
+      (mapa as unknown as { entrar(i: number, t: number): void }).entrar(1, 0);
+      for (; n < 600; n++) mapa.quadro(n * 16, 16);
+      return { soltou, refeitas };
+    };
+    const logo = visitar(0), tarde = visitar(150), nunca = visitar(Infinity);
+    // Mesmo que diga montada: o primeiro passe é que põe os blocos na fila.
+    expect(logo.refeitas).toBeGreaterThanOrEqual(2);
+    expect(tarde.soltou).toBe(150);
+    expect(tarde.refeitas).toBeGreaterThan(50);
+    expect(nunca.soltou).toBeGreaterThan(logo.soltou + 200);
+    expect(nunca.soltou).toBeLessThan(400);
+    // Cada visita espera de novo: a montada do lugar de antes não vale no seguinte.
+    let refeitas = 0;
+    const { mapa } = preparar({ sombraInteira: () => { refeitas++; } }), porVisita = [1, 2].map((i) => {
+      refeitas = 0;
+      (mapa as unknown as { entrar(i: number, t: number): void }).entrar(i, 0);
+      for (let t = 0; t < 4000; t += 16) mapa.quadro(t, 16);
+      return refeitas;
+    });
+    expect(porVisita).toEqual([logo.refeitas, logo.refeitas]);
   });
 
   it('a hora da cena fica presa em toda visita', () => {

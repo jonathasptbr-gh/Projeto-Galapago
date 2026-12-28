@@ -19,7 +19,7 @@ const lugar = (page) => page.evaluate(() => {
 });
 /** Vai ao ensaio, espera a volta e devolve o resultado; `noQuadro`: o que fazer no 2º quadro da vazão; `soGpu`: só o último passo, as etapas da GPU. */
 const rodar = async (page, { noQuadro = '', soGpu = false } = {}) => {
-  await page.evaluate(() => { document.getElementById('mapaTestesTela')?.remove(); for (const k of ['prova', 'janelas', 'presa']) sessionStorage.removeItem(k); window.__GALAPAGO__.irAoMapaTestes('limitesCurto'); });
+  await page.evaluate(() => { document.getElementById('mapaTestesTela')?.remove(); for (const k of ['prova', 'janelas', 'presa', 'faltam']) sessionStorage.removeItem(k); window.__GALAPAGO__.irAoMapaTestes('limitesCurto'); });
   await page.waitForURL(/ensaio=1/, { timeout: 120_000 });
   await page.waitForFunction(() => window.__GALAPAGO__?.mapaTestes?.(), null, { timeout: 300_000 });
   const chegada = await page.evaluate(({ f, soGpu }) => {
@@ -34,7 +34,7 @@ const rodar = async (page, { noQuadro = '', soGpu = false } = {}) => {
   }, { f: noQuadro && `if (n === 2) { ${noQuadro} }`, soGpu });
   await page.waitForURL((u) => !u.searchParams.has('ensaio'), { timeout: 900_000 });
   await abriu(page);
-  const volta = await page.evaluate(() => ({ ls: window.__ls0, r: window.__GALAPAGO__.mapaTestesResultado().mapa_testes, ...Object.fromEntries(['prova', 'janelas', 'presa'].map((k) => [k, JSON.parse(sessionStorage.getItem(k))])) }));
+  const volta = await page.evaluate(() => ({ ls: window.__ls0, r: window.__GALAPAGO__.mapaTestesResultado().mapa_testes, ...Object.fromEntries(['prova', 'janelas', 'presa', 'faltam'].map((k) => [k, JSON.parse(sessionStorage.getItem(k))])) }));
   // Nada se gravou no ensaio, e o jogador está onde estava.
   expect(volta.ls).toBe(chegada);
   expect(await lugar(page)).toEqual(antes);
@@ -52,10 +52,14 @@ test.beforeEach(async ({ page }) => {
     window.__ls0 = JSON.stringify(Object.entries(localStorage).sort());
     window.__olharVazao = (aoQuadro) => {
       const m = window.__GALAPAGO__.mapaTestes(), { vazao } = m.ctx, P = WebGL2RenderingContext.prototype, gl = window.__GALAPAGO__.pipeline.renderer.getContext();
-      const comecar = vazao.comecar.bind(vazao), nada = Object.fromEntries(Object.keys(window.__glReal).map((f) => [f, P[f]])), lugares = [], janelas = [];
+      const comecar = vazao.comecar.bind(vazao), nada = Object.fromEntries(Object.keys(window.__glReal).map((f) => [f, P[f]])), lugares = [], janelas = [], faltam = [];
       vazao.comecar = (plano, aoFim) => {
         janelas.push(m.ctx.janela());
         sessionStorage.setItem('janelas', JSON.stringify(janelas));
+        // Bloco de sombra por montar são chamadas a mais, que mudam de uma visita para a outra.
+        const b = window.__GALAPAGO__.blocosSombra;
+        faltam.push(b.pendentes + b.juntas.faltam);
+        sessionStorage.setItem('faltam', JSON.stringify(faltam));
         // A hora da cena fica presa na medida: adiantada 1 h, o jogo normal a deixa, e a medida a traz de volta.
         if (janelas.length === 1) {
           const { cena } = m.roteiro[m.passoAtual].estacao, t = window.__GALAPAGO__.tempo, e = t.estado(), hora = () => Number(t.estado().hora.toFixed(2));
@@ -100,7 +104,8 @@ test('TESTE DE LIMITES: o aquecimento, duas rodadas em ordens opostas com a mesm
   await expect(page.locator('#grupoMedicao #testeLimites')).toHaveText('TESTE DE LIMITES (≈6 MIN)');
   // No jogo normal o teste nem existe.
   expect(await page.evaluate(() => window.__GALAPAGO__.mapaTestes())).toBeNull();
-  const { r, prova, janelas, presa } = await rodar(page);
+  const { r, prova, janelas, presa, faltam } = await rodar(page);
+  expect(faltam, 'blocos de sombra por montar no começo de cada medida').toEqual([0, 0, 0, 0, 0]);
   // O aquecimento é a primeira medida: na mata, às 10 h.
   expect(presa).toEqual([10, 11, 10]);
   expect([r.estado, r.roteiro]).toEqual(['fim', 'limitesCurto']);
