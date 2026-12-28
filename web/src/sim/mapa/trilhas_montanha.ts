@@ -33,16 +33,26 @@ const CUME_LARGO = 5.5;
 const ENTRE_PARADAS = 62;
 const PARADAS_ATE = 250;
 const PLATO_SOMA = 14;
-/** Por quantos lados se sai do cume. */
-const DO_CUME = 3;
+/** Até quantos nós da malha ela sai do lugar, se a ele não se chega. */
+const PARADA_ANDA = 4;
+/** Por quantas trilhas se chega ao cume: por uma sempre, por duas quase sempre e por três de vez em quando (o sorteio a partir do qual há a segunda e a terceira); e a até quantos u dele nenhuma outra passa. */
+const MAIS_AO_CUME: readonly [number, number] = [0.25, 0.85];
+const DO_CUME = 20;
 /** As saídas do pé: quantas, e a soma (u) do maciço em que a trilha acaba no campo. */
 const SAIDAS = 7;
-export const FIM_DA_TRILHA = 5;
+/** A trilha sem saída: a chance de a montanha ficar com uma; a partir de quantos u ela conta; a quantos u da entrada a outra ponta se liga e quanto (preço, u) isso pode custar. */
+const SEM_SAIDA = 0.5;
+const RAMAL = 16;
+const LIGA_A = 45;
+const LIGA_ATE = 320;
+const FIM_DA_TRILHA = 5;
+const NO_PE = FIM_DA_TRILHA + 2;
 
 /** A malha (u) da busca, até onde (u, do cume) ela vai, e os 16 rumos de um passo. */
 const MALHA = 4;
 const ATE = 348;
 const RUMOS = [[1, 0], [2, 1], [1, 1], [1, 2], [0, 1], [-1, 2], [-1, 1], [-2, 1], [-1, 0], [-2, -1], [-1, -1], [-1, -2], [0, -1], [1, -2], [1, -1], [2, -1]] as const;
+const PASSOS = RUMOS.map(([dx, dz]) => MALHA * hipot(dx, dz));
 /** A inclinação (u/u) que a trilha procura; a que ela já corta na encosta; e o preço dela, por u/u. */
 const PROCURA = 0.3;
 const PARTE = 0.4;
@@ -103,32 +113,32 @@ function paradas(semente: number, longe: LongeDaAgua, lagos: AguasDaTrama['lagos
   return out;
 }
 
-/** Os pares de paradas vizinhas: nenhuma terceira está mais perto das duas do que elas entre si. A saída do pé liga-se só à parada mais perto. */
-function pares(lista: readonly Parada[], chao: (x: number, z: number) => number): Array<readonly [Parada, Parada]> {
+/** Os pares de paradas vizinhas: nenhuma terceira está mais perto das duas do que elas entre si. A saída do pé liga-se só à parada mais perto, e o cume às `doCume` mais perto, cada uma para um lado. */
+function pares(lista: readonly Parada[], doCume: number, chao: (x: number, z: number) => number): Array<readonly [Parada, Parada]> {
   const alto = lista.map((p) => chao(p.x, p.z)), out: Array<{ d: number; par: readonly [Parada, Parada] }> = [];
   // Subir custa: a vizinha é a que se alcança andando de lado.
   const d = (i: number, j: number): number => hipot(hipot(lista[i].x - lista[j].x, lista[i].z - lista[j].z), 2.2 * (alto[i] - alto[j]));
   lista.forEach((p, i) => {
     if (p.tipo === 'pe') {
       let perto = -1;
-      lista.forEach((o, j) => { if (o.tipo !== 'pe' && (perto < 0 || d(i, j) < d(i, perto))) perto = j; });
+      lista.forEach((o, j) => { if (j && o.tipo !== 'pe' && (perto < 0 || d(i, j) < d(i, perto))) perto = j; });
       if (perto >= 0) out.push({ d: 1e4 + d(i, perto), par: [lista[perto], p] });
       return;
     }
-    for (let j = 0; j < i; j++) {
+    for (let j = 1; j < i; j++) {
       const o = lista[j], q = d(i, j);
-      if (o.tipo === 'pe' || lista.some((t, k) => k !== i && k !== j && t.tipo !== 'pe' && Math.max(d(i, k), d(j, k)) < 0.94 * q)) continue;
+      if (o.tipo === 'pe' || lista.some((t, k) => k && k !== i && k !== j && t.tipo !== 'pe' && Math.max(d(i, k), d(j, k)) < 0.94 * q)) continue;
       out.push({ d: q, par: alto[j] >= alto[i] ? [o, p] : [p, o] });
     }
   });
-  // De cada parada se sai por mais de um lado, e do cume por `DO_CUME`: as vizinhas que faltam, cada uma para um rumo.
+  // De cada parada se sai por mais de um lado: as vizinhas que faltam, cada uma para um rumo.
   lista.forEach((p, i) => {
     if (p.tipo === 'pe') return;
     const rumo = (o: Parada): readonly [number, number] => { const l = hipot(o.x - p.x, o.z - p.z); return [(o.x - p.x) / l, (o.z - p.z) / l]; };
     const saem = out.filter(({ par }) => par.includes(p)).map(({ par: [a, b] }) => rumo(a === p ? b : a));
-    const outras = lista.map((_, j) => j).filter((j) => j !== i && lista[j].tipo !== 'pe').sort((a, b) => d(i, a) - d(i, b));
+    const outras = lista.map((_, j) => j).filter((j) => j && j !== i && lista[j].tipo !== 'pe').sort((a, b) => d(i, a) - d(i, b));
     for (const j of outras) {
-      if (saem.length >= (p.tipo === 'cume' ? DO_CUME : 2)) break;
+      if (saem.length >= (i ? 2 : doCume)) break;
       const v = rumo(lista[j]);
       if (saem.some(([a, b]) => a * v[0] + b * v[1] > 0.5)) continue;
       saem.push(v);
@@ -139,36 +149,24 @@ function pares(lista: readonly Parada[], chao: (x: number, z: number) => number)
   return out.sort((a, b) => Number(b.par.includes(lista[0])) - Number(a.par.includes(lista[0])) || a.d - b.d).map((o) => o.par);
 }
 
-/** Fila de prioridade: o estado de menor custo sai primeiro. */
+/** Fila de prioridade em baldes de 1 u de custo: sai primeiro um dos de menor custo. */
 class Fila {
-  private readonly c: number[] = [];
-  private readonly v: number[] = [];
-  get vazia(): boolean { return !this.v.length; }
+  private readonly baldes: number[][] = [];
+  private menor = 0;
   por(custo: number, valor: number): void {
-    const { c, v } = this;
-    let i = v.length;
-    c.push(custo); v.push(valor);
-    while (i) {
-      const p = (i - 1) >> 1;
-      if (c[p] <= custo) break;
-      c[i] = c[p]; v[i] = v[p]; i = p;
-    }
-    c[i] = custo; v[i] = valor;
+    const b = Math.floor(custo);
+    while (this.baldes.length <= b) this.baldes.push([]);
+    this.baldes[b].push(valor);
+    this.menor = Math.min(this.menor, b);
   }
+  /** O próximo, ou -1 se acabou. */
   tirar(): number {
-    const { c, v } = this, topo = v[0], custo = c.pop()!, valor = v.pop()!, n = v.length;
-    if (n) {
-      let i = 0;
-      for (;;) {
-        let f = 2 * i + 1;
-        if (f >= n) break;
-        if (f + 1 < n && c[f + 1] < c[f]) f++;
-        if (c[f] >= custo) break;
-        c[i] = c[f]; v[i] = v[f]; i = f;
-      }
-      c[i] = custo; v[i] = valor;
+    while (this.menor < this.baldes.length) {
+      const v = this.baldes[this.menor].pop();
+      if (v !== undefined) return v;
+      this.menor++;
     }
-    return topo;
+    return -1;
   }
 }
 
@@ -180,6 +178,8 @@ class Busca {
   private rodada = 0;
   /** Por nó, os vaus que começam nele: o nó do outro lado e o rumo da passagem. */
   private readonly vaus = new Map<number, Array<readonly [number, number]>>();
+  /** Os nós a que se chega do cume, por terra e pelos vaus: 1. */
+  private readonly alcanca: Uint8Array;
 
   constructor(private readonly g: Malha, vaus: readonly Vau[]) {
     const t = g.n * g.n * 16;
@@ -192,21 +192,56 @@ class Busca {
       if (a === b || !(g.agua[a] >= DA_AGUA && g.agua[b] >= DA_AGUA)) continue;
       for (const [p, q, rumo] of [[a, b, r & 15], [b, a, (r + 8) & 15]]) this.vaus.set(p, [...this.vaus.get(p) ?? [], [q, rumo]]);
     }
+    const cume = ((g.n * g.n - 1) / 2) | 0, fila = [cume];
+    this.alcanca = new Uint8Array(g.n * g.n);
+    this.alcanca[cume] = 1;
+    const vai = (q: number): void => { if (!this.alcanca[q]) { this.alcanca[q] = 1; fila.push(q); } };
+    for (let no = fila.pop(); no !== undefined; no = fila.pop()) {
+      for (const [q] of this.vaus.get(no) ?? []) vai(q);
+      for (let r = 0; r < 16; r++) { const q = this.passo(no, r); if (q >= 0) vai(q); }
+    }
   }
 
-  /** Os nós do caminho de `de` a `ate`, ou `null` se não há; `sozinha`, a trilha se afasta das outras em vez de as aproveitar. */
-  achar(de: number, ate: number, sozinha: boolean): number[] | null {
-    const { n, chao, agua, trilha, nivel } = this.g, { custo, veio, vez } = this, fila = new Fila(), agora = ++this.rodada;
-    const ax = ate % n, az = Math.floor(ate / n), falta = (no: number): number => PRESSA * MALHA * hipot((no % n) - ax, Math.floor(no / n) - az);
+  /** O nó a um passo de `no` no rumo `r`, ou -1 se ali acaba a malha ou há água no meio. */
+  private passo(no: number, r: number): number {
+    const { n, agua } = this.g, a = (no % n) + RUMOS[r][0], b = Math.floor(no / n) + RUMOS[r][1], q = b * n + a;
+    // Entre os dois nós pode haver um fio d'água: só se as duas distâncias a ele não cabem no passo é certo que não.
+    return a < 0 || b < 0 || a >= n || b >= n || agua[q] < DA_AGUA || agua[no] + agua[q] <= PASSOS[r] + 1.5 ? -1 : q;
+  }
+
+  /** O nó mais perto do ponto (em nós) a que se chega do cume, a até `raio` nós dele, ou -1. */
+  perto(i: number, j: number, raio: number): number {
+    const { n } = this.g;
+    let melhor = -1, d = raio + 0.01;
+    for (let b = Math.max(0, Math.round(j) - raio); b <= Math.min(n - 1, Math.round(j) + raio); b++) for (let a = Math.max(0, Math.round(i) - raio); a <= Math.min(n - 1, Math.round(i) + raio); a++) {
+      const q = b * n + a, l = hipot(a - i, b - j);
+      if (this.alcanca[q] && l < d) { d = l; melhor = q; }
+    }
+    return melhor;
+  }
+
+  /**
+   * Os nós do caminho de `de` ao nó `ate` (ou ao primeiro que serve), ou `null` se não há ou se custa mais que `limite`.
+   * `modo`: a `comum` aproveita as trilhas; a do `cume` se afasta delas; a que `liga` uma ponta solta não anda por elas. Só a do cume chega perto dele.
+   */
+  achar(de: number, ate: number | ((no: number) => boolean), modo: 'comum' | 'cume' | 'liga', limite = Infinity): number[] | null {
+    const { n, chao, trilha, nivel } = this.g, { custo, veio, vez } = this, fila = new Fila(), meio = (n - 1) / 2;
+    const ax = typeof ate === 'number' ? ate % n : 0, az = typeof ate === 'number' ? Math.floor(ate / n) : 0;
+    const falta = typeof ate === 'number' ? (no: number): number => PRESSA * MALHA * hipot((no % n) - ax, Math.floor(no / n) - az) : (): number => 0;
+    const chegou = typeof ate === 'number' ? (no: number): boolean => no === ate : ate;
+    // Por estado: `aberto` nesta busca, à espera na fila, ou já `aberto + 1`, resolvido com o custo que tem.
+    const aberto = (this.rodada += 2);
     const chega = (e: number, c: number, pai: number): void => {
-      if (vez[e] === agora && custo[e] <= c) return;
-      vez[e] = agora; custo[e] = c; veio[e] = pai;
+      if (c > limite || (vez[e] >= aberto && custo[e] <= c)) return;
+      vez[e] = aberto; custo[e] = c; veio[e] = pai;
       fila.por(c + falta(e >> 4), e);
     };
     for (let r = 0; r < 16; r++) chega(de * 16 + r, 0, -1);
-    while (!fila.vazia) {
-      const e = fila.tirar(), no = e >> 4, rumo = e & 15, c = custo[e];
-      if (no === ate) {
+    for (let e = fila.tirar(); e >= 0; e = fila.tirar()) {
+      if (vez[e] > aberto) continue;
+      vez[e]++;
+      const no = e >> 4, rumo = e & 15, c = custo[e];
+      if (chegou(no)) {
         const out: number[] = [];
         for (let p = e; p >= 0; p = veio[p]) if (out[out.length - 1] !== p >> 4) out.push(p >> 4);
         return out.reverse();
@@ -215,19 +250,16 @@ class Busca {
         const v = Math.min((r - rumo) & 15, (rumo - r) & 15);
         if (v <= 3) chega(q * 16 + r, c + PRECO_DO_VAU + MALHA * hipot((no % n) - (q % n), Math.floor(no / n) - Math.floor(q / n)) + 2 * v, e);
       }
-      const i = no % n, j = Math.floor(no / n);
       for (let v = -2; v <= 2; v++) {
-        const r = (rumo + v) & 15, [dx, dz] = RUMOS[r], a = i + dx, b = j + dz;
-        if (a < 0 || b < 0 || a >= n || b >= n) continue;
-        const q = b * n + a, d = MALHA * hipot(dx, dz);
-        // Entre os dois nós pode haver um fio d'água: só se as duas distâncias a ele não cabem no passo é certo que não.
-        if (agua[q] < DA_AGUA || agua[no] + agua[q] <= d + 1.5) continue;
+        const r = (rumo + v) & 15, q = this.passo(no, r), d = PASSOS[r];
+        if (q < 0) continue;
+        const nela = trilha[q] < NELA && trilha[no] < NELA;
+        if (modo === 'liga' ? nela : modo === 'comum' && !nela && MALHA * hipot((q % n) - meio, Math.floor(q / n) - meio) < DO_CUME) continue;
         const g = Math.abs(chao[q] - chao[no]) / d;
         let p = d * (1 + (g / PROCURA) ** 2 + (g > PARTE ? PRECO_DO_CORTE * (g - PARTE) : 0));
-        if (sozinha) p *= trilha[q] < AO_LADO ? PRECO_SOZINHA : 1;
-        else if (trilha[q] < NELA && trilha[no] < NELA) p = d * PRECO_NELA * (1 + (g / PROCURA) ** 2);
+        if (modo === 'cume') p *= trilha[q] < AO_LADO ? PRECO_SOZINHA : 1;
+        else if (nela) p = d * PRECO_NELA * (1 + (g / PROCURA) ** 2);
         else if (trilha[q] < AO_LADO) p *= PRECO_AO_LADO[Math.abs(nivel[q] - chao[q]) > OUTRO_NIVEL ? 1 : 0];
-
         chega(q * 16 + r, c + p + VIRA[Math.abs(v)], e);
       }
     }
@@ -312,7 +344,7 @@ function acertarCruzamentos(caminhos: readonly Caminho[], parado: (x: number, z:
       if (d < TOCAM) pares.push({ p: p.h, i, o: o.h, k, cabe: DESNIVEL[0] + DESNIVEL[1] * d });
     }
   }));
-  for (const { h } of caminhos) for (let i = 1; i < h.length; i++) pares.push({ p: h, i: i - 1, o: h, k: i, cabe: DESCE_MAX * PASSO_DO_TRACO });
+  for (const { x, z, h } of caminhos) for (let i = 1; i < h.length; i++) pares.push({ p: h, i: i - 1, o: h, k: i, cabe: DESCE_MAX * hipot(x[i] - x[i - 1], z[i] - z[i - 1]) });
   // Aproxima as duas alturas, meio a meio, até caberem; as paradas não saem do lugar.
   for (let v = 0, corta = true; corta && v < 2000; v++) {
     corta = false;
@@ -327,6 +359,33 @@ function acertarCruzamentos(caminhos: readonly Caminho[], parado: (x: number, z:
     }
   }
 }
+
+/** Quantos passos, desde a ponta (a última ou a primeira) da trilha `k`, até ela tocar outra; 0 se a ponta já toca. */
+function semSaida(caminhos: readonly Caminho[], k: number, ultima: boolean): number {
+  const { x, z } = caminhos[k], n = x.length;
+  for (let d = 0; d < n; d++) {
+    const i = ultima ? n - 1 - d : d;
+    if (caminhos.some((o, q) => q !== k && o.x.some((ox, j) => hipot(ox - x[i], o.z[j] - z[i]) < TOCAM / 2))) return d;
+  }
+  return n - 1;
+}
+
+/** As saídas do pé: o fim de cada trilha que chega ao campo. */
+export const pesDasTrilhas = (caminhos: readonly Caminho[], semente: number): Array<{ x: number; z: number }> =>
+  caminhos.map((c) => ({ x: c.x[c.x.length - 1], z: c.z[c.z.length - 1] })).filter((p) => somaDaMontanha(p.x, p.z, semente) < NO_PE);
+
+/** As pontas de trilhas sem saída: a trilha, qual das pontas e quantos passos dela até onde se junta a outra. */
+export function pontasSoltas(caminhos: readonly Caminho[], semente: number): Array<{ k: number; ultima: boolean; ramal: number }> {
+  const m = primeiraMontanha(semente);
+  return caminhos.flatMap((c, k) => [false, true].flatMap((ultima) => {
+    const i = ultima ? c.x.length - 1 : 0;
+    if (hipot(c.x[i] - m.x, c.z[i] - m.z) < 1 || somaDaMontanha(c.x[i], c.z[i], semente) < NO_PE) return [];
+    const ramal = semSaida(caminhos, k, ultima);
+    return ramal * PASSO_DO_TRACO < RAMAL ? [] : [{ k, ultima, ramal }];
+  }));
+}
+
+const parteDe = ({ x, z, h, meia }: Caminho, de: number, ate: number): Caminho => ({ x: x.slice(de, ate), z: z.slice(de, ate), h: h.slice(de, ate), meia: meia.slice(de, ate) });
 
 /** A trama de trilhas da montanha da semente. */
 export function tracarTrilhas(semente: number, longe: LongeDaAgua, { vaus, lagos }: AguasDaTrama): Caminho[] {
@@ -345,7 +404,14 @@ export function tracarTrilhas(semente: number, longe: LongeDaAgua, { vaus, lagos
       if (hipot(x0 + a * MALHA - x, z0 + b * MALHA - z) < DA_QUEDA && Math.abs(g.chao[b * n + a] - topo) > VAU_ALTO) g.agua[b * n + a] = 0;
     }
   }
-  const lista = paradas(semente, longe, lagos), busca = new Busca(g, vaus), caminhos: Caminho[] = [];
+  const busca = new Busca(g, vaus);
+  let caminhos: Caminho[] = [];
+  // A parada a que não se chega (a beira de um lago cercado) vai para o lugar mais perto a que se chega; se não há, sai.
+  const lista = paradas(semente, longe, lagos).flatMap((p) => {
+    const i = (p.x - x0) / MALHA, j = (p.z - z0) / MALHA, q = busca.perto(i, j, PARADA_ANDA);
+    if (q < 0) return [];
+    return q === Math.round(j) * n + Math.round(i) ? [p] : [{ ...p, x: x0 + (q % n) * MALHA, z: z0 + Math.floor(q / n) * MALHA }];
+  });
   const no = (p: { x: number; z: number }): number => Math.round((p.z - z0) / MALHA) * n + Math.round((p.x - x0) / MALHA);
   /** Põe a trilha na malha: quem vier depois a aproveita ou se afasta. */
   const marcar = (c: Caminho, k: number): void => {
@@ -364,17 +430,15 @@ export function tracarTrilhas(semente: number, longe: LongeDaAgua, { vaus, lagos
     const c = caminhos[g.ponto[q] >> 16], i = g.ponto[q] & 65535;
     return [c.x[i], c.z[i]];
   };
-  for (const [a, b] of pares(lista, (x, z) => longe.chao(x, z, semente))) {
-    const nos = busca.achar(no(a), no(b), a.tipo === 'cume' || b.tipo === 'cume');
-    if (!nos) continue;
-    // Só o que ainda não é trilha vira trilha nova, presa às pontas na que já existe.
+  /** Só o que ainda não é trilha vira trilha nova, presa às pontas na que já existe. */
+  const porTrilha = (nos: readonly number[], a: { x: number; z: number } | null, b: { x: number; z: number } | null): void => {
     for (let i = 0; i + 1 < nos.length;) {
       if (naTrilha(nos[i]) && naTrilha(nos[i + 1])) { i++; continue; }
       let j = i + 1;
       while (j + 1 < nos.length && !naTrilha(nos[j])) j++;
       const pts = nos.slice(i, j + 1).map(lugar);
-      if (!i && !naTrilha(nos[0])) pts[0] = [a.x, a.z];
-      if (j === nos.length - 1 && !naTrilha(nos[j])) pts[pts.length - 1] = [b.x, b.z];
+      if (a && !i && !naTrilha(nos[0])) pts[0] = [a.x, a.z];
+      if (b && j === nos.length - 1 && !naTrilha(nos[j])) pts[pts.length - 1] = [b.x, b.z];
       i = j;
       const { x, z } = curva(pts.map((p) => p[0]), pts.map((p) => p[1]));
       if (x.length < 4) continue;
@@ -382,7 +446,29 @@ export function tracarTrilhas(semente: number, longe: LongeDaAgua, { vaus, lagos
       marcar(c, caminhos.length);
       caminhos.push(c);
     }
+  };
+  const sorteio = hash2(1, 11, s0), doCume = 1 + Number(sorteio >= MAIS_AO_CUME[0]) + Number(sorteio >= MAIS_AO_CUME[1]);
+  for (const [a, b] of pares(lista, doCume, (x, z) => longe.chao(x, z, semente))) {
+    const nos = busca.achar(no(a), no(b), a.tipo === 'cume' ? 'cume' : 'comum');
+    if (nos) porTrilha(nos, a, b);
   }
+  // A trilha sem saída é rara: fica uma, ou nenhuma; as outras seguem até outra trilha ou, se não dá, acabam onde saíram da última.
+  const soltas = pontasSoltas(caminhos, semente), fica = hash2(2, 11, s0) < SEM_SAIDA ? soltas.shift() : undefined;
+  for (const { k, ultima, ramal } of soltas) {
+    const c = caminhos[k], i = ultima ? c.x.length - 1 : 0, b = ultima ? i - ramal : ramal, bx = c.x[b], bz = c.z[b];
+    // Outra trilha, ou esta antes do ramal, longe de onde ele saiu.
+    const serve = (q: number): boolean => {
+      const j = g.ponto[q] & 65535, doRamal = g.ponto[q] >> 16 === k && (ultima ? j >= b : j <= b);
+      return naTrilha(q) && !doRamal && hipot(x0 + (q % n) * MALHA - bx, z0 + Math.floor(q / n) * MALHA - bz) > LIGA_A;
+    };
+    const nos = busca.achar(no({ x: c.x[i], z: c.z[i] }), serve, 'liga', LIGA_ATE);
+    if (nos) porTrilha(nos, null, null);
+  }
+  for (let v = 0; v < 2; v++) for (const { k, ultima, ramal } of pontasSoltas(caminhos, semente)) {
+    const c = caminhos[k], n = c.x.length;
+    if (k !== fica?.k || ultima !== fica.ultima) caminhos[k] = ultima ? parteDe(c, 0, n - ramal) : parteDe(c, ramal, n);
+  }
+  caminhos = caminhos.filter((c) => c.x.length >= 4);
   // Não se mexem o cume nem o vau: ali a altura é a da água.
   acertarCruzamentos(caminhos, (x, z) => hipot(x - m.x, z - m.z) < 0.1 || longe(x, z, 1, semente) < 1);
   // O terreiro de cada parada, redondo; e um alargamento onde uma trilha sai de outra.
@@ -392,11 +478,15 @@ export function tracarTrilhas(semente: number, longe: LongeDaAgua, { vaus, lagos
       if (d < r && Math.abs(c.h[i] - h) < OUTRO_NIVEL) c.meia[i] = Math.max(c.meia[i], Math.sqrt(r * r - d * d));
     }
   };
-  const alturaEm = (p: { x: number; z: number }): number => { const q = no(p); return naTrilha(q) ? caminhos[g.ponto[q] >> 16].h[g.ponto[q] & 65535] : Number.NaN; };
+  const alturaEm = (p: { x: number; z: number }): number => {
+    let y = NaN, perto = NELA;
+    for (const c of caminhos) for (let i = 0; i < c.x.length; i++) { const d = hipot(c.x[i] - p.x, c.z[i] - p.z); if (d < perto) { perto = d; y = c.h[i]; } }
+    return y;
+  };
   lista.forEach((p, i) => {
     const s = hash2(i, 9, s0);
     if (p.tipo !== 'pe') abrir(p.x, p.z, p.tipo === 'plato' ? PLATO[0] + (PLATO[1] - PLATO[0]) * s : CUME_LARGO, alturaEm(p));
   });
-  caminhos.forEach((c, k) => { for (const i of [0, c.x.length - 1]) if (somaDaMontanha(c.x[i], c.z[i], semente) > FIM_DA_TRILHA + 2) abrir(c.x[i], c.z[i], ENCONTRO_LARGO[0] + (ENCONTRO_LARGO[1] - ENCONTRO_LARGO[0]) * hash2(k, i ? 1 : 0, s0 + 2), c.h[i]); });
+  caminhos.forEach((c, k) => { for (const i of [0, c.x.length - 1]) if (somaDaMontanha(c.x[i], c.z[i], semente) >= NO_PE) abrir(c.x[i], c.z[i], ENCONTRO_LARGO[0] + (ENCONTRO_LARGO[1] - ENCONTRO_LARGO[0]) * hash2(k, i ? 1 : 0, s0 + 2), c.h[i]); });
   return caminhos;
 }

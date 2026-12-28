@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { aguaEm, baciasDescritasNaArea, esquecerBacias, type Rio } from '../src/sim/mapa/hidrografia';
-import { MONTANHA, RAIO_MACICO, pesoDaMontanha, primeiraMontanha, somaDaMontanha } from '../src/sim/mapa/montanha';
+import { MONTANHA, RAIO_MACICO, pesoDaMontanha, primeiraMontanha } from '../src/sim/mapa/montanha';
 import { aguaFixaEm, alturaProcedural, baseJogo, rampasDoRelevo } from '../src/sim/mapa/relevo';
 import { REGRA_RELEVO } from '../src/sim/mundo';
 import { naParedeDaQueda } from './apoio/quedas';
@@ -166,10 +166,11 @@ describe('MA2: os rios da montanha', () => {
   });
 
   // A beira do rio, que a rampa não molda, cortava uma das duas nestas sementes.
-  it.each([1, 215, 304])('semente %i: os caminhos se andam da base ao cume, também onde cruzam um rio', (s) => {
+  it.each([1, 215, 304])('semente %i: as trilhas que cruzam um rio se andam de ponta a ponta', (s) => {
     MONTANHA.ligada = true;
-    for (const eixo of rampasDoRelevo(s)) {
-      const fim = eixo.findIndex(([x, z]) => somaDaMontanha(x, z, s) < 6), pontos = eixo.slice(1, fim < 0 ? undefined : fim);
+    const cruzam = rampasDoRelevo(s).filter((eixo) => eixo.some(([x, z]) => aguaFixaEm(x, z, s)));
+    expect(cruzam.length).toBeGreaterThan(0);
+    for (const pontos of cruzam) {
       const alturas = new Map<string, number>(), faixa = new Set<string>(), visto = new Set<string>();
       const h = (i: number, j: number): number => {
         const k = `${i},${j}`;

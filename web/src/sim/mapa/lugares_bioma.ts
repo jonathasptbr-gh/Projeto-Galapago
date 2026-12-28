@@ -14,6 +14,7 @@ import { florestaLonga } from './campo';
 import { serraEm } from './serra';
 import { biomaDaCelula } from './habitat';
 import { lugarDoRelevo } from './lugares_relevo';
+import { pesDasTrilhas } from './trilhas_montanha';
 import { hash2 } from './ruido';
 import { LONGE_DO_RELEVO, aguaFixaEm, distanciaDaAguaDoRelevo, gigantesDoRelevo } from './relevo';
 import type { PontoXZ } from '../saida_a_pe';
@@ -149,9 +150,9 @@ function* naMontanha(parte: ParteDaMontanha, semente: number): Generator<Omit<Lu
   }
   const caminhos = caminhosDaMontanha(semente, LONGE_DO_RELEVO);
   if (parte === 'pe') {
-    // O pé de cada paredão gigante, olhando a parede, e o começo de cada caminho.
+    // O pé de cada paredão gigante, olhando a parede, e cada saída das trilhas.
     const paredes = gigantesDoRelevo(semente).map((g) => ({ x: g.x + 14 * g.c, z: g.z + 14 * g.s, mira: { x: g.x, z: g.z }, raio: 24 }));
-    const comecos = caminhos.map((c) => ({ x: c.x[c.x.length - 1], z: c.z[c.z.length - 1], mira: { x: m.x, z: m.z }, raio: 16 }));
+    const comecos = pesDasTrilhas(caminhos, semente).map((p) => ({ ...p, mira: { x: m.x, z: m.z }, raio: 16 }));
     for (let i = 0; i < Math.max(paredes.length, comecos.length); i++) {
       if (paredes[i]) yield paredes[i];
       if (comecos[i]) yield comecos[i];
