@@ -7,6 +7,7 @@ import { SOPRO_PONTA_TETO, alturaDoSopro } from '../src/sim/sopro';
 import { fasesNoTempo } from '../src/sim/vento_forte';
 import { PORTES } from '../src/sim/vento_porte';
 import { BEIRA_LADO, texturaBeira } from '../src/grama_textura';
+import { gramaDosChunks } from '../src/sim/mapa/grama_chunk';
 import { TOQUES_BOIA } from '../src/sim/boia_rastro';
 import { esbeltezDaBeira, pontosBeira, pontosDaBeira } from '../src/sim/grama_caixas';
 import {
@@ -90,6 +91,24 @@ it('R62: só o tufo com flor tem flor, amarela e branca', () => {
   };
   expect(flores(CARTAO_ARBUSTO_FLOR)).toBeGreaterThan(60);
   expect(flores(CARTAO_ARBUSTO_FLOR - 1)).toBe(0);
+});
+
+describe('R62: a moita não depende da janela', () => {
+  // O segundo tufo pode cair no chunk vizinho: o chão dele é o do mundo, não o da borda do campo.
+  it.each([[42, -4, -13], [42, -6, -13], [7, 2, 3]])('semente %i, chunk %i,%i: na borda da janela sai a mesma do meio dela', (s, cx, cz) => {
+    const moitas = (chunks: [number, number][]): Map<string, number[]> => {
+      const { lote } = gramaDosChunks(chunks, s).find((g) => g.cx === cx && g.cz === cz)!, por = new Map<string, number[]>();
+      for (let i = 0; i < lote.beira; i++) if (lote.tonsBeira[i * 3] >= CARTAO_ARBUSTO_FLOR - 1) {
+        const m = [...lote.matrizesBeira.slice(i * 16, i * 16 + 16)];
+        por.set(`${m[12]},${m[14]},${m[0]}`, m);
+      }
+      return por;
+    };
+    const so = moitas([[cx, cz]]), meio = moitas([-1, 0, 1].flatMap((a) => [-1, 0, 1].map((b): [number, number] => [cx + a, cz + b])));
+    expect(so.size).toBeGreaterThan(20);
+    expect([...so.keys()].sort()).toEqual([...meio.keys()].sort());
+    for (const [k, m] of so) m.forEach((v, e) => expect(v, `${k} [${e}]`).toBeCloseTo(meio.get(k)![e], 3));
+  });
 });
 
 describe('R62: o shader desenha os tufos da simulação', () => {
@@ -228,9 +247,12 @@ describe('R62: o shader desenha os tufos da simulação', () => {
 
   it('andando pela moita os tufos abrem, sem pular de lado quando ela cruza um, e cabem na folga do recorte', () => {
     const perto = MOITAS.filter((p) => p.escala > 0.95 && p.escala < 1.05).slice(0, 5);
-    let maior = 0, salto = 0;
+    let maior = 0, salto = 0, sobe = 0;
     for (const p of perto) for (const c of cartoesDaBeira([p])) {
       const m = new THREE.Matrix4().makeRotationY(c.giro).scale(new THREE.Vector3(c.largura, c.altura, c.largura)).setPosition(c.x, 0, c.z);
+      // Numa encosta de 0,6: o tufo abre de lado, sem subir nem descer.
+      m.elements[1] = 0.6 * m.elements[0];
+      m.elements[9] = 0.6 * m.elements[8];
       for (const k of [0, 4]) {
         g.por({ position: cartao.slice(k * 3, k * 3 + 3), uv: [0, 0], instanceColor: [c.tipo, 0.5, c.par!], instanceMatrix: m.elements, uPassagemCaixa: [0, 0, -1] });
         const parado = g.funcao<number[]>('alvo')(0), tufo = tufosDoCartao(c)[k / 4];
@@ -243,13 +265,16 @@ describe('R62: o shader desenha os tufos da simulação', () => {
           const v = g.funcao<number[]>('alvo')(0), d = [v[0] - parado[0], v[2] - parado[2]];
           salto = Math.max(salto, Math.hypot(d[0] - antes[0], d[1] - antes[1]));
           maior = Math.max(maior, Math.hypot(d[0], d[1]));
+          sobe = Math.max(sobe, Math.abs(v[1] - parado[1]));
           antes = d;
         }
       }
     }
     g.por({ uPassagemCaixa: [0, 0, -1] });
     expect(maior).toBeGreaterThan(0.03);
-    expect(maior).toBeLessThanOrEqual(ABRE_PASSAGEM.arbusto);
+    // Menos que a folga do recorte e que o que descobriria quem está dentro.
+    expect(maior).toBeLessThan(0.7 * ABRE_PASSAGEM.arbusto);
+    expect(sobe).toBeLessThan(1e-3);
     expect(salto).toBeLessThan(0.03);
   });
 

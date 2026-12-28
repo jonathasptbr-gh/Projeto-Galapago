@@ -192,6 +192,8 @@ export interface OpcoesInstanciar {
    * afunda na encosta.
    */
   alturaChao?: (x: number, z: number) => number;
+  /** R62: o chão que vale também fora do campo, para o segundo tufo da moita na divisa. Sem ele, `alturaChao`. */
+  chaoExato?: (x: number, z: number) => number;
   /**
    * Margem viva (A8b): fator 0..1 da grama pela distância REAL à linha d'água
    * (0 na água, 1 longe dela). Dado, ele substitui o corte pela célula `~`: a
@@ -626,7 +628,7 @@ export function* instanciarGramaAosPoucos(campos: CamposGrama, cfg: unknown, opc
     // R62: o segundo tufo da moita finca no chão dele, também do outro lado de um degrau.
     else if (b.par !== undefined) {
       const { x, z } = tufosDoCartao(b)[1], dx = x - b.x, dz = z - b.z;
-      const sobe = (plantarEm(x, z) - y) / Math.max(dx * dx + dz * dz, 1e-6);
+      const sobe = ((opcoes.chaoExato ? opcoes.chaoExato(x, z) - 0.02 : plantarEm(x, z)) - y) / Math.max(dx * dx + dz * dz, 1e-6);
       cisalhar(matrizesBeira, i, sobe * dx, sobe * dz);
     }
     tonsBeira[i * 3] = b.tipo;
