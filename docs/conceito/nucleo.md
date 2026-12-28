@@ -83,10 +83,6 @@ A energia é o quinto; proposta, a confirmar: o estado neutro, sem planta.
 
 Ficaram para depois (operador); o que se segue é ideia, não decisão.
 
-### Sintonia
-
-A IA domina o corpo: os instintos dele competem com a vontade dela e cedem com a necessidade atendida e a convivência, até o controle direto. **Contraria o controle total: a rever.** Cresce também o treino pelo uso (correr, nadar, esforço).
-
 ### Filhote
 
 Órfão encontrado no mundo ([cena](narrativa.md#o-filhote-órfão)) ou broto de vínculo com um parceiro da fauna, nunca de cruzamento; poucos genes legíveis, o corpo não se herda.
