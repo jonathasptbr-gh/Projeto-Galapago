@@ -585,7 +585,7 @@ export function moitasDaMata(
 /**
  * Colunas do atlas da beira (`grama_textura.texturaBeira`): junco, ciperácea,
  * nenúfar, nenúfar com flor, agrião, folhas caídas (planos, vistos de cima),
- * tufo da moita e tufo com flores (de frente para a câmera).
+ * tufo da moita e tufo com flores.
  */
 export const BEIRA_COLUNAS = 8;
 /** Tipo do cartão da beira (a coluna do atlas: `grama_textura.texturaBeira`). */
@@ -601,7 +601,7 @@ export const NENUFAR_COM_FLOR = 0.3;
 export const NENUFAR_BOIA = 0.04;
 /**
  * R6: agrião (tapete plano que boia), folhas caídas (planas, boiando) e os
- * arbustos da beira do campo (dois tufos por cartão, voltados para a câmera; um com flores miúdas).
+ * arbustos da beira do campo (dois tufos por cartão; um com flores miúdas).
  * Planos: tipos 2 a 5 (`cartaoPlano`); em pé: 0 e 1; tufos: 6 e 7.
  */
 export const CARTAO_AGRIAO = 4;
@@ -621,17 +621,21 @@ export function cartaoPlano(tipo: number): boolean {
 export const AGRIAO_LADO: readonly [number, number] = [0.6, 0.9];
 export const FOLHAS_LADO: readonly [number, number] = [0.5, 0.8];
 /**
- * R62: a moita é um domo de TUFOS de folhas que olham para a câmera, como o
- * miolo das copas: um anel no pé e outro por cima. Cada anel: quantos tufos, a
- * distância ao pé e a altura do centro do tufo (u, × escala). O tufo do pé que
- * divide o cartão com um de cima fica no mínimo a `PAR_ALTURA[0]` da altura dele.
+ * R62: a moita é um domo de TUFOS de folhas, como as copas: três anéis de
+ * cartões presos no mundo, cada um virado para um lado, em volta de um miolo
+ * escuro que olha para a câmera e tapa os vãos. Cada anel: quantos tufos, a
+ * distância ao pé e a altura do centro do tufo (u, × escala).
  */
 export const MOITA_ANEIS = {
-  baixo: { tufos: 5, raio: [0.36, 0.46], altura: [0.24, 0.36] },
-  cima: { tufos: 3, raio: [0.14, 0.26], altura: [0.58, 0.8] },
+  cima: { tufos: 3, raio: [0.1, 0.22], altura: [0.72, 0.86] },
+  meio: { tufos: 5, raio: [0.3, 0.42], altura: [0.46, 0.6] },
+  baixo: { tufos: 6, raio: [0.4, 0.54], altura: [0.2, 0.32] },
+  miolo: { tufos: 2, raio: [0, 0.12], altura: [0.34, 0.5] },
 } as const;
 /** O lado do tufo (u, × escala), um por moita. */
-export const TUFO_LADO: readonly [number, number] = [0.62, 0.7];
+export const TUFO_LADO: readonly [number, number] = [0.54, 0.62];
+/** O tufo do miolo é maior que os de fora tanto: é ele que tapa os vãos e quem se esconde. */
+export const MIOLO_LADO = 1.3;
 /** Quanto o tufo do chão é maior que o lado da moita, e quanto ele perde por altura (em lados). */
 export const TUFO_AFINA: readonly [number, number] = [1.1, 0.15];
 /** O lado do tufo cujo centro está a `altura` do chão, na moita de lado `largura` (a conta do shader da beira). */
@@ -688,6 +692,8 @@ export interface PlanoPar {
   ang: number;
   /** Altura relativa à do primeiro (0: não há segundo plano). */
   alt: number;
+  /** R62: na moita, 0 é o miolo, que olha para a câmera; de 1 a 7, a posição dos dois cartões, presos no mundo. */
+  pose?: number;
 }
 
 const quant = (v: number, de: number, ate: number, passos: number): number =>
@@ -695,7 +701,7 @@ const quant = (v: number, de: number, ate: number, passos: number): number =>
 
 /**
  * L7: codifica o segundo plano num número inteiro exato em float32
- * (1 + lx + 32·lz + 1024·ângulo + 65536·altura; 5, 5, 6 e 5 bits). `null`:
+ * (1 + lx + 32·lz + 1024·ângulo + 65536·altura + 2²¹·pose; 5, 5, 6, 5 e 3 bits). `null`:
  * a instância tem um plano só.
  */
 export function codificaPar(p: PlanoPar | null): number {
@@ -704,7 +710,7 @@ export function codificaPar(p: PlanoPar | null): number {
   const qz = quant(p.lz, -PAR_DESLOCA, PAR_DESLOCA, 31);
   const qa = Math.round((((p.ang % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI)) / (2 * Math.PI) * 64) % 64;
   const qh = 1 + quant(p.alt, PAR_ALTURA[0], PAR_ALTURA[1], 30);
-  return 1 + qx + 32 * qz + 1024 * qa + 65536 * qh;
+  return 1 + qx + 32 * qz + 1024 * qa + 65536 * qh + 2097152 * (p.pose ?? 0);
 }
 
 /** L7: decodifica o canal b do junco (a mesma conta do shader da beira). */
@@ -713,12 +719,13 @@ export function planoDoPar(codigo: number): PlanoPar {
   const qx = k % 32; k = Math.floor(k / 32);
   const qz = k % 32; k = Math.floor(k / 32);
   const qa = k % 64; k = Math.floor(k / 64);
-  const qh = k;
+  const qh = k % 32, pose = Math.floor(k / 32);
   return {
     lx: -PAR_DESLOCA + (2 * PAR_DESLOCA * qx) / 31,
     lz: -PAR_DESLOCA + (2 * PAR_DESLOCA * qz) / 31,
     ang: (qa / 64) * 2 * Math.PI,
     alt: qh === 0 ? 0 : PAR_ALTURA[0] + ((PAR_ALTURA[1] - PAR_ALTURA[0]) * (qh - 1)) / 30,
+    pose,
   };
 }
 
@@ -897,18 +904,20 @@ function moitaEmTufos(p: PlantaBeira, qx: number, qz: number, out: CartaoBeira[]
       return { x: p.x + Math.cos(rumo) * r, z: p.z + Math.sin(rumo) * r, altura: entre(altura, sorte(4, j)) * p.escala, rumo };
     });
   };
-  const tufos = [...anel(MOITA_ANEIS.cima), ...anel(MOITA_ANEIS.baixo)];
-  const largura = entre(TUFO_LADO, sorte(5)) * p.escala;
+  const { cima, meio, baixo, miolo } = MOITA_ANEIS;
+  const tufos = [...anel(cima), ...anel(meio), ...anel(baixo), ...anel(miolo)], fora = tufos.length - miolo.tufos;
+  const lado = entre(TUFO_LADO, sorte(5)) * p.escala;
   const tipo = hash2(qx, qz, S_MOLHO + 10) < ARBUSTO_COM_FLOR ? CARTAO_ARBUSTO_FLOR : CARTAO_ARBUSTO;
   for (let i = 0; i < tufos.length; i += 2) {
     const a = tufos[i], b = tufos[i + 1], giro = -a.rumo;
     const cs = Math.cos(giro), sn = Math.sin(giro), dx = b.x - a.x, dz = b.z - a.z;
+    const largura = i < fora ? lado : lado * MIOLO_LADO;
     out.push({
       x: a.x, z: a.z, giro, largura, altura: a.altura, tipo,
       // FL1c: a moita da mata leva o tom + `TOM_MOITA_MATA` (o shader tira; a etapa da GPU a acha por ele).
       tom: sorte(7, i) + (p.mata ? TOM_MOITA_MATA : 0),
       nivel: Number.NaN,
-      par: codificaPar({ lx: (dx * cs - dz * sn) / largura, lz: (dx * sn + dz * cs) / largura, ang: b.rumo - a.rumo, alt: b.altura / a.altura }),
+      par: codificaPar({ lx: (dx * cs - dz * sn) / largura, lz: (dx * sn + dz * cs) / largura, ang: b.rumo - a.rumo, alt: b.altura / a.altura, pose: i < fora ? 1 + ((i / 2) * 3) % 7 : 0 }),
     });
   }
 }
