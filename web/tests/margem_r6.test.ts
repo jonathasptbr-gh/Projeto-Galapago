@@ -14,9 +14,12 @@ import {
   FOLHAS_DA_BEIRA,
   MATA_CAMPO,
   MATA_FOLHAS,
+  MOITA_ANEIS,
   cartaoPlano,
   cartoesDaBeira,
+  ladoDoTufo,
   mataEm,
+  tufosDoCartao,
   type PlantaBeira,
 } from '../src/sim/mapa/beira_plantas';
 import {
@@ -154,11 +157,11 @@ describe('R6 — beira de mata e resto da F3', () => {
     expect(nc).toBeGreaterThan(4 * nm);
   });
 
-  it('os cartões: agrião e folhas planos no nível, arbusto em pé com a copa deitada', () => {
+  it('os cartões: agrião e folhas planos no nível, arbusto em tufos fincados no chão', () => {
     const lista = [...plantas(MATA), ...plantas(CAMPO)].filter((p) => ['agriao', 'folhas', 'arbusto'].includes(p.tipo));
     const cartoes = cartoesDaBeira(lista);
     const arbustos = lista.filter((p) => p.tipo === 'arbusto').length;
-    let copas = 0;
+    let daMoita = 0;
     for (const c of cartoes) {
       if (c.tipo === CARTAO_AGRIAO || c.tipo === CARTAO_FOLHAS) {
         expect(cartaoPlano(c.tipo)).toBe(true);
@@ -172,19 +175,13 @@ describe('R6 — beira de mata e resto da F3', () => {
         expect([CARTAO_ARBUSTO, CARTAO_ARBUSTO_FLOR]).toContain(c.tipo);
         expect(cartaoPlano(c.tipo)).toBe(false);
         expect(Number.isNaN(c.nivel)).toBe(true);
-        if (c.tampa) {
-          copas++;
-          expect(c.tampa + 0.01).toBeLessThan(1.8);
-        } else {
-          // R6b: os painéis de fora são 70–90% do miolo.
-          expect(c.altura).toBeGreaterThan(0.5);
-          // Cabe na esfera do balde da grama (`ALTURA_MAX_INSTANCIA` 1,8).
-          expect(c.altura).toBeLessThanOrEqual(1.8);
-        }
+        daMoita++;
+        // O tufo inteiro cabe na esfera do balde da grama (`ALTURA_MAX_INSTANCIA` 1,8).
+        for (const t of tufosDoCartao(c)) expect(t.altura + ladoDoTufo(c.largura, t.altura) * Math.SQRT1_2).toBeLessThanOrEqual(1.8);
       }
     }
-    // R6b: duas copas deitadas por moita (o miolo e uma deslocada).
-    expect(copas).toBe(2 * arbustos);
+    // R62: dois tufos por cartão.
+    expect(daMoita).toBe((arbustos * (MOITA_ANEIS.cima.tufos + MOITA_ANEIS.baixo.tufos)) / 2);
     expect(cartoesDaBeira(lista)).toEqual(cartoes);
   });
 

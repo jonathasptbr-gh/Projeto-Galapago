@@ -237,7 +237,7 @@ A planta abre quando o animal passa e volta em cerca de 1 s, sem trilho. A memó
 - **Samambaia:** frondes em grupos rígidos que giram inteiros pela base. Vértice a vértice, a planta parecia vista por uma lupa.
 - **Sub-bosque, taboa e moita de vara** (amora, framboesa, rosa-mosqueta): cada haste, com as folhas, a espiga ou os frutos dela, tomba inteira no rumo do empurrão. A regra está em [`fronde.ts`](../../web/src/sim/fronde.ts); a malha traz o grupo de cada vértice.
 
-**Armadilhas:** o empurrão na taboa e na moita de vara cai a 0 perto do pé (`HASTE_MACIO`); sem isso a haste troca de lado num quadro quando o animal o cruza. A pisada mora numa grade de 0,5 u: o caminho que fica não afina abaixo disso.
+**Armadilhas:** o empurrão na taboa, na moita de vara e no tufo da de cartões cai a 0 perto do pé (`HASTE_MACIO`); sem isso a haste troca de lado num quadro quando o animal o cruza. A pisada mora numa grade de 0,5 u: o caminho que fica não afina abaixo disso.
 
 ## Sopro do bote e do pulo
 

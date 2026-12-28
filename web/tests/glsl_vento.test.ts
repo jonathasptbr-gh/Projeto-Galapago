@@ -113,6 +113,7 @@ describe('o vento por porte', () => {
     const g = doMaterial(declaracoes(beira), `float alvo(vec3 beiraBase, float beiraAltura) {
       vec3 beiraBaseMundo = beiraBase;
       float beiraCol = ${coluna}.0;
+      ${trecho(beira, 'float beiraArbusto =', '// L7')}
       ${trecho(beira, 'float beiraFase =', 'float beiraAbre =')}
       ${trecho(beira, 'float beiraVento =', '// B38')} return beiraVento; }`);
     conferirPorte(g, PORTES[nome], [0.5, 0.37], [0.05, 0.7, 1.65]);

@@ -335,7 +335,7 @@ describe('FL1c: custo por chunk', () => {
         }
         definirFatorChaoMata(FATOR_CHAO_MATA_PADRAO);
       }
-      // O cartão em pé tem 4 triângulos; na sombra a copa deitada vai com 2.
+      // O cartão (dois tufos) tem 4 triângulos; na sombra, cada tufo vai com 2.
       linhas.push(`${f}×: ${(m / chunks).toFixed(1)} moitas/chunk · ${(cartoes / chunks).toFixed(0)} cartões (${Math.round((4 * cartoes) / chunks)} tri na tela) · ${Math.round(sombra / chunks)} tri na sombra · 0 chamadas novas`);
       // Mais leve que o domo de antes (35 por moita).
       expect(sombra / m).toBeLessThan(35);

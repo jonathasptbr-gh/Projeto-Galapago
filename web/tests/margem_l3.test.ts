@@ -1,7 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-  ARBUSTO_ANEL,
-  ARBUSTO_CARTOES,
   CARTAO_JUNCO,
   JUNCO_TERRA,
   JUNCO_TERRA_ALTURA,
@@ -65,37 +63,7 @@ describe('L3 — plantas da beira', () => {
 });
 
 describe('R6b — arbustos, plantas finas e mata ciliar', () => {
-  it('arbusto: muitos painéis com o centro deslocado e duas copas deitadas', () => {
-    // Procedural (N6): a janela de campo 184,122 caiu a 68 arbustos com o
-    // rio novo; soma as janelas em volta dela até juntar a amostra.
-    const arbustos: PlantaBeira[] = [];
-    const janelas = [[0, 0]];
-    for (let r = 80; r <= 240; r += 80) for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) janelas.push([a * r, b * r]);
-    for (const [dx, dz] of janelas) {
-      if (arbustos.length > 80) break;
-      arbustos.push(...plantas([184 + dx, 122 + dz]).filter((p) => p.tipo === 'arbusto'));
-    }
-    expect(arbustos.length).toBeGreaterThan(80);
-    for (const p of arbustos) {
-      const cs = cartoesDaBeira([p]);
-      const emPe = cs.filter((c) => c.tampa === undefined);
-      const copas = cs.filter((c) => c.tampa !== undefined);
-      expect(emPe.length).toBeGreaterThanOrEqual(ARBUSTO_CARTOES[0]);
-      expect(emPe.length).toBeLessThanOrEqual(ARBUSTO_CARTOES[1]);
-      expect(copas.length).toBe(2);
-      // Fora o miolo, cada painel tem o seu centro no anel.
-      const fora = emPe.slice(1).map((c) => Math.hypot(c.x - p.x, c.z - p.z) / p.escala);
-      for (const d of fora) {
-        expect(d).toBeGreaterThanOrEqual(ARBUSTO_ANEL[0] - 1e-9);
-        expect(d).toBeLessThanOrEqual(ARBUSTO_ANEL[1] + 1e-9);
-      }
-      // Os giros variam (não um X repetido).
-      const giros = new Set(emPe.map((c) => (((c.giro % Math.PI) + Math.PI) % Math.PI).toFixed(2)));
-      expect(giros.size).toBeGreaterThanOrEqual(emPe.length - 1);
-    }
-  });
-
-  it('atlas: a copa do arbusto é vazada e as hastes do junco são mais grossas', () => {
+  it('atlas: o tufo da moita é cheio no miolo e solto na margem, e as hastes do junco são mais grossas', () => {
     const t = texturaBeira();
     const L = BEIRA_LADO;
     const opaco = (col: number, x: number, y: number): boolean => t.dados[(y * t.largura + col * L + x) * 4 + 3] > 0;
@@ -116,21 +84,20 @@ describe('R6b — arbustos, plantas finas e mata ciliar', () => {
     process.stdout.write(`R6b atlas: traço médio do junco ${largura.toFixed(2)} px\n`);
     expect(largura).toBeGreaterThan(4.5);
     expect(JUNCO_HASTE[0]).toBeGreaterThan(5);
-    // Arbusto: dentro da copa, a luz passa (era 95–99% cheia).
+    // Moita: o tufo nem fecha num disco, nem some.
     for (const col of [6, 7]) {
       let dentro = 0, cheio = 0;
-      for (let y = 20; y < L; y++) {
+      for (let y = 0; y < L; y++) {
         for (let x = 0; x < L; x++) {
-          const dx = (x - 64) / 52, dy = (y - 62) / 48;
-          if (dx * dx + dy * dy >= 1) continue;
+          if (raioCopaArbusto(x, y) >= 1) continue;
           dentro++;
           if (opaco(col, x, y)) cheio++;
         }
       }
       const f = cheio / dentro;
-      process.stdout.write(`R6b atlas: copa do arbusto (coluna ${col}) ${(100 * f).toFixed(0)}% cheia\n`);
-      expect(f).toBeGreaterThan(0.35);
-      expect(f).toBeLessThan(0.75);
+      process.stdout.write(`R6b atlas: tufo da moita (coluna ${col}) ${(100 * f).toFixed(0)}% cheia\n`);
+      expect(f).toBeGreaterThan(0.6);
+      expect(f).toBeLessThan(0.85);
       // RT2 (TG2): o miolo cheio e as margens de fora esparsas (era o
       // contrário: o anel 0,6–0,8 a ~87 % e o miolo a ~25–40 %).
       const anel = (r0: number, r1: number): number => {
@@ -147,10 +114,11 @@ describe('R6b — arbustos, plantas finas e mata ciliar', () => {
       };
       const miolo = anel(0, 0.5), meio = anel(0.6, 0.8), borda = anel(0.8, 1);
       process.stdout.write(`RT2 atlas: arbusto (coluna ${col}) miolo ${(100 * miolo).toFixed(0)}%, 0,6–0,8 ${(100 * meio).toFixed(0)}%, borda ${(100 * borda).toFixed(0)}%\n`);
-      expect(miolo).toBeGreaterThan(0.85);
-      expect(meio).toBeLessThan(0.8);
-      expect(borda).toBeLessThan(0.3);
-      expect(borda).toBeLessThan(0.35 * miolo);
+      // R62: o miolo e o meio tapam quem se esconde; só a margem é solta.
+      expect(miolo).toBeGreaterThan(0.93);
+      expect(meio).toBeGreaterThan(0.85);
+      expect(borda).toBeLessThan(0.55);
+      expect(borda).toBeGreaterThan(0.25);
     }
     expect(arbustoFica(0)).toBe(1);
     expect(arbustoFica(ARBUSTO_BORDA[0])).toBe(1);

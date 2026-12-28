@@ -9,15 +9,17 @@ import { GLSL_ESTILO_CHAO, NOMES_ESTILO_CHAO, matiz, uniformsEstiloChao } from '
 import { CARTAO_CONTORNO, mipsDaBeira, texturaBeira, texturaCartaoPintada } from './grama_textura';
 import { lerFlor, lerGrama } from './sim/vegetacao';
 import { misturaDeEstacao } from './sim/tempo';
-import { BEIRA_COLUNAS, COPA_DEITADA_V, PAR_ALTURA, PAR_DESLOCA, TOM_MOITA_MATA } from './sim/mapa/beira_plantas';
+import { BEIRA_COLUNAS, PAR_ALTURA, PAR_DESLOCA, TOM_MOITA_MATA, TUFO_AFINA } from './sim/mapa/beira_plantas';
 import { FAIXA_JUNCO, FLOATS_FAIXA, verticesSemCheia } from './sim/mapa/abrigo_junco';
-import { GLSL_PASSAGEM } from './sim/passagem';
+import { GLSL_PASSAGEM, PASSAGEM_RAIO } from './sim/passagem';
+import { HASTE_MACIO } from './sim/fronde';
 import { ABRE_TRILHA, DESLOCA_TRILHA, GLSL_TRILHA_BAIXA, PASSO_FORA } from './sim/trilha_baixa';
 import { GLSL_QUEIMA, UNIFORMES_QUEIMA } from './queima_grama';
 import { GLSL_POCA_GRAMA, UNIFORMES_POCA_GRAMA } from './poca_grama';
 import { BOIA_AFUNDA, BOIA_DESLIZA, BOIA_ERGUE, BOIA_GIRA, BOIA_LEVA, BOIA_TOMBA, GLSL_BOIA, criarOndasBoia } from './sim/boia_rastro';
 import { GLSL_VENTO_PORTE, PORTES } from './sim/vento_porte';
 import { FLOR_ACENO, GLSL_FLOR_VENTO } from './sim/flor_vento';
+import { lerVolume } from './sim/relevo';
 import { SOPRO_PONTA_TETO, alturaDoSopro } from './sim/sopro';
 import { UNIFORMES_FORTE, UNIFORME_SOPRO_BAIXO, criarUniformesPassagem } from './flora_vento';
 import { ALTURA, LARGURA } from './sim/natureza';
@@ -37,6 +39,7 @@ import {
   pontosBeira,
   pontosCartao,
   pontosCerdas,
+  esbeltezDaBeira,
   pontosDaBeira,
   pontosFlor,
 } from './sim/grama_caixas';
@@ -499,12 +502,31 @@ const BEIRA_VERTICE_DECL = `uniform float uVentoTime;
 uniform vec2 uVentoDir;
 uniform float uBeiraCheia;
 uniform float uSemMoitaMata;
+uniform sampler2D tSplat;
+uniform vec2 uChaoOrigem;
+uniform vec2 uChaoTam;
 varying float vBeiraTom;
 varying float vBeiraY;
 varying float vBeiraLado;
 varying float vBeiraJunco;
+varying vec3 vBeiraTufo;
 varying vec3 vNormalCima;
 ${GLSL_COMUM}${GLSL_BOIA}`;
+
+/** R62: a altura da moita, em lados do tufo: a do centro do tufo da ponta. */
+export const MOITA_ALTURA = 1.15;
+/** R62: até quanto (rad) o desenho do tufo gira na tela. */
+const TUFO_GIRO = 0.7;
+/** R62: quanto a luz do tufo vem do lado da moita em que ele está. */
+const TUFO_FORA = 0.75;
+/** R62: quanto da `ABRE_PASSAGEM` o tufo anda: ele vai inteiro, e a moita não pode descobrir quem está dentro. */
+const TUFO_ABRE = 0.55;
+/** R62: quanto a luz do tufo é a de uma bola, dentro dele (a `BOLA` da copa). */
+const TUFO_BOLA = 0.15;
+/** R62: a cor no pé da moita e na ponta dela (× a da arte). */
+const TUFO_TOM = [0.7, 1.25] as const;
+/** R62: quanto acima da neve (u) sai o canto do tufo: o chão desce um pouco do centro ao canto. */
+const NEVE_FOLGA = 0.05;
 
 /**
  * O `instanceColor` (que o three liga sozinho com `USE_INSTANCING_COLOR`)
@@ -512,8 +534,11 @@ ${GLSL_COMUM}${GLSL_BOIA}`;
  * `vMapUv` (o `uv_vertex` já rodou). O vento verga o topo (`uv.y²`) na
  * direção do vento, com um vaivém por instância.
  *
- * PLANOS (tipos 2 a 5: nenúfar, agrião e folhas da R6; e a copa do arbusto,
- * `instanceColor.b` = 1, que não sobe com a cheia): o mesmo cartão cruzado, deitado — o quadrado em x vira
+ * TUFOS da moita (tipos 6 e 7, R62): cada quadrado se recolhe ao centro do tufo
+ * dele (o segundo, no canal b, como no junco), que anda com o vento e a passagem;
+ * `comTufos` o abre de frente para a câmera depois do `project_vertex`.
+ *
+ * PLANOS (tipos 2 a 5: nenúfar, agrião e folhas da R6): o mesmo cartão cruzado, deitado — o quadrado em x vira
  * o plano xz (o `uv.y` vai para o z) e o quadrado em z colapsa num ponto
  * (2 triângulos degenerados, que a GPU descarta). Sem vento; sobe com a cheia
  * (`uBeiraCheia` = `Agua.sobeCheia`, a mesma subida de todo rio e lago fixo:
@@ -522,30 +547,22 @@ ${GLSL_COMUM}${GLSL_BOIA}`;
  */
 const BEIRA_VERTICE_CODIGO = `#include <begin_vertex>
       float beiraCol = 0.0;
-      float beiraTampa = 0.0;
+      float beiraPar = 0.0;
       vBeiraTom = 0.5;
       #ifdef USE_INSTANCING_COLOR
         beiraCol = instanceColor.r;
         vBeiraTom = instanceColor.g;
-        beiraTampa = instanceColor.b;
+        beiraPar = instanceColor.b;
       #endif
       // FL1c: a moita da mata leva o tom + ${TOM_MOITA_MATA} (beira_plantas.TOM_MOITA_MATA).
       float beiraMata = step(${(TOM_MOITA_MATA - 0.5).toFixed(1)}, vBeiraTom);
       vBeiraTom -= ${TOM_MOITA_MATA.toFixed(1)} * beiraMata;
-      // L7: no junco (coluna 0) o canal b é o segundo plano do molho (codificado).
-      float beiraPar = 0.0;
-      if (beiraCol < 0.5) {
-        beiraPar = beiraTampa;
-        beiraTampa = 0.0;
-      }
       vBeiraLado = 1.0;
       vBeiraJunco = beiraCol < 0.5 ? 1.0 : 0.0;
       #ifdef USE_MAP
         vMapUv.x = (vMapUv.x + beiraCol) * ${(1 / BEIRA_COLUNAS).toFixed(6)};
-        // A copa do arbusto: o desenho sem o pé (os galhos da base).
-        vMapUv.y = mix(vMapUv.y, ${COPA_DEITADA_V} + ${1 - COPA_DEITADA_V} * vMapUv.y, step(0.5, beiraTampa));
       #endif
-      float beiraPlano = max(step(1.5, beiraCol) * step(beiraCol, 5.5), step(0.5, beiraTampa));
+      float beiraPlano = step(1.5, beiraCol) * step(beiraCol, 5.5);
       vBeiraY = uv.y;
       vec3 beiraBase = vec3(0.0);
       mat3 beiraRot = mat3(1.0);
@@ -555,59 +572,69 @@ const BEIRA_VERTICE_CODIGO = `#include <begin_vertex>
       #endif
       // V1: o vento e a passagem do animal, em unidade de MUNDO, por porte
       // (junco, ciperácea, arbusto: sim/vento_porte e sim/passagem).
-      vec3 beiraBaseMundo = (modelMatrix * vec4(beiraBase, 1.0)).xyz;
-      float beiraFase = beiraBase.x * 0.5 + beiraBase.z * 0.37;
       float beiraArbusto = step(5.5, beiraCol);
+      // L7 (B15) e R62: o segundo quadrado do junco é outro plano do molho, e o da
+      // moita, outro tufo, com o deslocamento, o rumo e a altura decodificados do
+      // canal b (beira_plantas.planoDoPar; altura 0: a instância tem um só e o
+      // quadrado colapsa num ponto).
+      bool beiraSegundo = (beiraCol < 0.5 || beiraArbusto > 0.5) && abs(position.x) < 0.01;
+      vec2 parL = vec2(0.0);
+      vec2 parRumo = vec2(1.0, 0.0);
+      float parAlt = 1.0;
+      if (beiraSegundo) {
+        float parK = floor(beiraPar + 0.5) - 1.0;
+        float parX = mod(parK, 32.0); parK = floor(parK / 32.0 + 0.001);
+        float parZ = mod(parK, 32.0); parK = floor(parK / 32.0 + 0.001);
+        float parA = mod(parK, 64.0) * ${((2 * Math.PI) / 64).toFixed(7)};
+        float parH = floor(parK / 64.0 + 0.001);
+        parL = vec2(parX, parZ) * ${((2 * PAR_DESLOCA) / 31).toFixed(7)} - ${PAR_DESLOCA.toFixed(4)};
+        parAlt = parH < 0.5 ? 0.0 : ${PAR_ALTURA[0].toFixed(4)} + (parH - 1.0) * ${((PAR_ALTURA[1] - PAR_ALTURA[0]) / 30).toFixed(7)};
+        parRumo = vec2(cos(parA), sin(parA));
+      }
+      // O pé: o da instância; na moita, o de cada tufo.
+      vec3 beiraBaseMundo = (modelMatrix * vec4(beiraBase + beiraRot * vec3(parL.x, 0.0, parL.y) * beiraArbusto, 1.0)).xyz;
+      float beiraFase = beiraBase.x * 0.5 + beiraBase.z * 0.37;
       float beiraFlex = beiraCol < 0.5 ? ${f3(PORTES.junco.flexivel)} : mix(${f3(PORTES.ciperacea.flexivel)}, ${f3(PORTES.arbusto.flexivel)}, beiraArbusto);
       float beiraTeto = beiraCol < 0.5 ? ${f3(PORTES.junco.teto)} : mix(${f3(PORTES.ciperacea.teto)}, ${f3(PORTES.arbusto.teto)}, beiraArbusto);
       float beiraRitmo = beiraCol < 0.5 ? ${f3(PORTES.junco.ritmo)} : mix(${f3(PORTES.ciperacea.ritmo)}, ${f3(PORTES.arbusto.ritmo)}, beiraArbusto);
-      float beiraAbre = beiraCol < 0.5 ? ${f3(ABRE_PASSAGEM.junco)} : mix(${f3(ABRE_PASSAGEM.ciperacea)}, ${f3(ABRE_PASSAGEM.arbusto)}, beiraArbusto);
-      // A copa deitada do arbusto anda com o topo dos painéis (~1 u, a 60%).
-      float beiraAltura = beiraTampa > 0.5 ? 1.0 : max(length(beiraRot[1]), 0.05);
-      float beiraPeso = beiraTampa > 0.5 ? 0.6 : pow(uv.y, 1.5);
+      float beiraAbre = beiraCol < 0.5 ? ${f3(ABRE_PASSAGEM.junco)} : mix(${f3(ABRE_PASSAGEM.ciperacea)}, ${f3(ABRE_PASSAGEM.arbusto * TUFO_ABRE)}, beiraArbusto);
+      float beiraAltura = max(length(beiraRot[1]), 0.05);
+      float beiraPeso = pow(uv.y, 1.5);
+      // O tufo anda inteiro: a moita toda balança no ritmo da altura dela, e o tufo, pela altura do centro dele.
+      float tufoLado = length(beiraRot[0].xz);
+      float tufoAlto = beiraAltura * parAlt / max(tufoLado, 1e-3);
+      if (beiraArbusto > 0.5) {
+        beiraAltura = ${f3(MOITA_ALTURA)} * tufoLado;
+        beiraPeso = pow(clamp(tufoAlto / ${f3(MOITA_ALTURA)}, 0.0, 1.0), 1.5);
+      }
       float beiraVento = clamp(beiraFlex * beiraAltura * ventoPorte(beiraBaseMundo.xz, beiraFase, beiraRitmo / sqrt(beiraAltura), beiraAltura), -beiraTeto, beiraTeto);
       // B38: o sopro do bote (sim/sopro), radial a partir da linha do bote.
       vec2 beiraEmpurra = uVentoDir * beiraVento + soproPonta(beiraBaseMundo.xz, beiraAltura);
       if (beiraPlano > 0.5) {
         transformed = abs(position.x) < 0.01 ? vec3(0.0) : vec3(position.x, 0.0, 0.5 - position.y);
-        transformed.y += (1.0 - step(0.5, beiraTampa)) * (uBeiraCheia + 0.004 * sin(uVentoTime * 0.8 + beiraBase.x * 0.9 + beiraBase.z * 0.6));
-        if (beiraTampa > 0.5) {
-          vec3 beiraRepousoCopa = (modelMatrix * vec4(beiraBase + beiraRot * transformed, 1.0)).xyz;
-          beiraEmpurra += passagemEm(beiraRepousoCopa.xz) * beiraAbre;
-          transformed += inverse(beiraRot) * vec3(beiraEmpurra.x, 0.0, beiraEmpurra.y) * beiraPeso;
-        } else {
-          // R33: presa pelo talo, a folha tomba para o lado do toque, gira e quase não anda; cada ponta sobe com a onda sob ela.
-          vec3 boiaPesa = boiaToque(beiraBaseMundo.xz);
-          vec3 boiaPonta = (modelMatrix * vec4(beiraBase + beiraRot * transformed, 1.0)).xyz;
-          vec2 boiaBraco = boiaPonta.xz - beiraBaseMundo.xz;
-          float boiaGiro = ${f3(BOIA_GIRA)} * dot(boiaPesa.xy, vec2(cos(beiraFase * 9.0), sin(beiraFase * 9.0)));
-          vec2 boiaVai = boiaPesa.xy * ${f3(BOIA_DESLIZA)} + boiaOnda(beiraBaseMundo.xz).xy * ${f3(BOIA_LEVA)} + boiaGiro * vec2(-boiaBraco.y, boiaBraco.x);
-          float boiaSobe = dot(boiaBraco, boiaPesa.xy) * ${f3(BOIA_TOMBA)} - boiaPesa.z * ${f3(BOIA_AFUNDA)} + boiaOnda(boiaPonta.xz).z * ${f3(BOIA_ERGUE)};
-          transformed += inverse(beiraRot) * vec3(boiaVai.x, boiaSobe, boiaVai.y);
-        }
+        transformed.y += uBeiraCheia + 0.004 * sin(uVentoTime * 0.8 + beiraBase.x * 0.9 + beiraBase.z * 0.6);
+        // R33: presa pelo talo, a folha tomba para o lado do toque, gira e quase não anda; cada ponta sobe com a onda sob ela.
+        vec3 boiaPesa = boiaToque(beiraBaseMundo.xz);
+        vec3 boiaPonta = (modelMatrix * vec4(beiraBase + beiraRot * transformed, 1.0)).xyz;
+        vec2 boiaBraco = boiaPonta.xz - beiraBaseMundo.xz;
+        float boiaGiro = ${f3(BOIA_GIRA)} * dot(boiaPesa.xy, vec2(cos(beiraFase * 9.0), sin(beiraFase * 9.0)));
+        vec2 boiaVai = boiaPesa.xy * ${f3(BOIA_DESLIZA)} + boiaOnda(beiraBaseMundo.xz).xy * ${f3(BOIA_LEVA)} + boiaGiro * vec2(-boiaBraco.y, boiaBraco.x);
+        float boiaSobe = dot(boiaBraco, boiaPesa.xy) * ${f3(BOIA_TOMBA)} - boiaPesa.z * ${f3(BOIA_AFUNDA)} + boiaOnda(boiaPonta.xz).z * ${f3(BOIA_ERGUE)};
+        transformed += inverse(beiraRot) * vec3(boiaVai.x, boiaSobe, boiaVai.y);
       } else {
-        // L7 (B15): o junco não é um par em X — o segundo quadrado é outro
-        // plano do molho, com o deslocamento, o eixo e a altura decodificados
-        // do canal b (beira_plantas.planoDoPar; altura 0: a instância tem um
-        // plano só e o quadrado colapsa num ponto).
         vec3 beiraNormal = vec3(0.0, 0.0, 1.0);
-        if (beiraCol < 0.5 && abs(position.x) < 0.01) {
-          float parK = floor(beiraPar + 0.5) - 1.0;
-          float parX = mod(parK, 32.0); parK = floor(parK / 32.0 + 0.001);
-          float parZ = mod(parK, 32.0); parK = floor(parK / 32.0 + 0.001);
-          float parA = mod(parK, 64.0) * ${((2 * Math.PI) / 64).toFixed(7)};
-          float parH = floor(parK / 64.0 + 0.001);
-          vec2 parL = vec2(parX, parZ) * ${((2 * PAR_DESLOCA) / 31).toFixed(7)} - ${PAR_DESLOCA.toFixed(4)};
-          float parAlt = parH < 0.5 ? 0.0 : ${PAR_ALTURA[0].toFixed(4)} + (parH - 1.0) * ${((PAR_ALTURA[1] - PAR_ALTURA[0]) / 30).toFixed(7)};
+        if (beiraArbusto > 0.5) transformed = vec3(parL.x, parAlt, parL.y);
+        else if (beiraSegundo) {
           transformed = parAlt > 0.0
-            ? vec3(parL.x + position.z * cos(parA), position.y * parAlt, parL.y + position.z * sin(parA))
+            ? vec3(parL.x + position.z * parRumo.x, position.y * parAlt, parL.y + position.z * parRumo.y)
             : vec3(0.0);
-          beiraNormal = vec3(-sin(parA), 0.0, cos(parA));
+          beiraNormal = vec3(-parRumo.y, 0.0, parRumo.x);
         }
         // A passagem: cada vértice no próprio ponto (dobra por contato). O
         // junco pende e tem o pé cisalhado: a volta ao local é pela inversa.
         vec3 beiraRepouso = (modelMatrix * vec4(beiraBase + beiraRot * transformed, 1.0)).xyz;
-        beiraEmpurra += passagemEm(beiraRepouso.xz) * beiraAbre;
+        // O tufo inteiro lê um ponto só: macia, ou ele troca de lado num quadro quando o animal cruza o centro dele.
+        beiraEmpurra += (beiraArbusto > 0.5 ? passagemRaio(beiraRepouso.xz, vec2(${f3(PASSAGEM_RAIO[0])}, ${f3(PASSAGEM_RAIO[1])}), ${f3(HASTE_MACIO)}) : passagemEm(beiraRepouso.xz)) * beiraAbre;
         transformed += inverse(beiraRot) * vec3(beiraEmpurra.x, 0.0, beiraEmpurra.y) * beiraPeso;
         // Visto de lado o cartão vira uma risca: o fragmento o apaga aos
         // poucos (vBeiraLado, o cosseno entre a normal e a vista).
@@ -622,14 +649,60 @@ const BEIRA_VERTICE_CODIGO = `#include <begin_vertex>
           vBeiraLado = abs(dot(beiraN, normalize(cameraPosition - beiraMundo.xyz)));
         }
       }
-      // A moita da mata queima com o capim do lugar (a tampa dela, no ar, some inteira); a folha que boia, não.
-      if (beiraPlano < 0.5 || beiraTampa > 0.5) {
-        float beiraSobra = sobraDaQueima(beiraBaseMundo.xz);
-        transformed *= beiraTampa > 0.5 ? step(0.5, beiraSobra) : beiraSobra;
-      }
+      // A moita da mata queima com o capim do lugar (o tufo desce ao chão e se fecha); a folha que boia, não.
+      float beiraSobra = beiraPlano < 0.5 ? sobraDaQueima(beiraBaseMundo.xz) : 1.0;
+      if (beiraArbusto > 0.5) transformed.y *= beiraSobra;
+      else transformed *= beiraSobra;
       // FL1c: a etapa da GPU tira a moita da mata (triângulos degenerados: a GPU descarta).
       if (beiraMata * uSemMoitaMata > 0.5) transformed = vec3(0.0);
-      ${NORMAL_CIMA_VERTICE}`;
+      ${NORMAL_CIMA_VERTICE}
+      // R62: o canto do tufo no plano da tela (comTufos o abre), girado por tufo para o desenho não se repetir;
+      // em z, 1 no tufo. A luz dele é a do lado da moita em que ele está.
+      vBeiraTufo = vec3(0.0);
+      if (beiraArbusto > 0.5) {
+        vec2 tufoCanto = uv - 0.5;
+        float tufoGiro = ${f3(TUFO_GIRO)} * sin(beiraBase.x * 37.0 + beiraBase.z * 53.0 + parAlt * 19.0);
+        vBeiraTufo = vec3(mat2(cos(tufoGiro), sin(tufoGiro), -sin(tufoGiro), cos(tufoGiro)) * tufoCanto, 1.0);
+        vBeiraY = clamp(tufoAlto / ${f3(MOITA_ALTURA)} + 0.25 * tufoCanto.y, 0.0, 1.0);
+        vec2 tufoFora = normalize((mat3(modelMatrix) * (beiraRot * vec3(parRumo.x, 0.0, parRumo.y))).xz + vec2(1e-5, 0.0));
+        vNormalCima = normalize((viewMatrix * vec4(tufoFora.x * ${f3(TUFO_FORA)}, 0.35 + vBeiraY, tufoFora.y * ${f3(TUFO_FORA)}, 0.0)).xyz);
+      }`;
+
+/**
+ * R62: abre os tufos da moita no plano da tela, como o miolo da copa, depois do
+ * `project_vertex`: o vento, a passagem e o fogo já andaram o centro. A sombra é
+ * lida em cada canto, não só no centro. Na neve (alta `neve` u onde o splat é
+ * cheio), o canto que ficaria enterrado vem pelo raio da câmera até sair dela:
+ * não muda de lugar na tela, e a neve lisa não corta o tufo numa linha reta.
+ */
+function comTufos(mat: THREE.Material, neve: number): void {
+  encadearRemendo(mat, 'tufos', (shader) => remendar(shader, {
+    vertice: [
+      ['#include <project_vertex>', `#include <project_vertex>
+      vec2 tufoAbre = vec2(0.0);
+      if (vBeiraTufo.z > 0.5) {
+        tufoAbre = vBeiraTufo.xy * tufoLado * (${f3(TUFO_AFINA[0])} - ${f3(TUFO_AFINA[1])} * tufoAlto) * beiraSobra * (1.0 - beiraMata * uSemMoitaMata);
+        mvPosition.xy += tufoAbre;
+        float tufoNeve = texture2D(tSplat, (beiraBaseMundo.xz - uChaoOrigem) / max(uChaoTam, vec2(0.001))).r;
+        if (tufoNeve > 0.0) {
+          vec3 tufoVista = isPerspectiveMatrix(projectionMatrix) ? -normalize(mvPosition.xyz) : vec3(0.0, 0.0, 1.0);
+          float tufoFunda = ${f3(neve + NEVE_FOLGA)} * tufoNeve - tufoAlto * tufoLado * beiraSobra - dot(tufoAbre, viewMatrix[1].xy);
+          mvPosition.xyz += tufoVista * max(0.0, tufoFunda) * smoothstep(0.0, 0.2, tufoNeve) / max(dot(tufoVista, viewMatrix[1].xyz), 0.3);
+        }
+        gl_Position = projectionMatrix * mvPosition;
+      }`],
+      ['#include <worldpos_vertex>', `#include <worldpos_vertex>
+      #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
+        worldPosition.xyz += (vec4(tufoAbre, 0.0, 0.0) * viewMatrix).xyz;
+      #endif`],
+    ],
+    fragmento: [['#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+      if (vBeiraTufo.z > 0.5) {
+        vec2 tufoC = vBeiraTufo.xy * 2.0;
+        normal = normalize(mix(normal, vec3(tufoC, sqrt(max(0.0, 1.0 - dot(tufoC, tufoC)))), ${f3(TUFO_BOLA)}));
+      }`]],
+  }));
+}
 
 /**
  * B2 (lote L2): quanto o cartão que boia vem para a frente da lâmina, em
@@ -650,13 +723,13 @@ export const BOIA_VIES = 0.15;
  */
 export const ALFA_BOIA = 0.25;
 
-/** B2: liga o `BOIA_VIES` nos cartões planos que boiam (não na copa do arbusto); B6: marca-os como leito. */
+/** B2: liga o `BOIA_VIES` nos cartões planos que boiam; B6: marca-os como leito. */
 export function comBoiaSobreALamina(mat: THREE.Material): void {
   encadearRemendo(mat, 'boia', (shader) => remendar(shader, {
     verticeDecl: 'varying float vBeiraBoia;\n',
     vertice: [['#include <project_vertex>', `#include <project_vertex>
-      vBeiraBoia = beiraPlano > 0.5 && beiraTampa < 0.5 ? 1.0 : 0.0;
-      if (beiraPlano > 0.5 && beiraTampa < 0.5) {
+      vBeiraBoia = beiraPlano;
+      if (beiraPlano > 0.5) {
         float boiaDist = length(mvPosition.xyz);
         mvPosition.xyz *= max(0.0, 1.0 - ${BOIA_VIES.toFixed(3)} / max(boiaDist, 0.001));
         gl_Position = projectionMatrix * mvPosition;
@@ -670,10 +743,10 @@ export function comBoiaSobreALamina(mat: THREE.Material): void {
 }
 
 /**
- * R23: a sombra do sol do arbusto sai dos próprios cartões, e um painel em pé
- * lido de raspão vira listras verticais de sombra das suas folhas. O arbusto lê
+ * R23: a sombra do sol da moita sai dos próprios tufos, deitados, e o tufo da
+ * tela cruza o deitado: sem folga, metade dele escurece num corte reto. A moita lê
  * o mapa esta distância (u) mais perto do sol: a sombra do vizinho, da copa e do
- * lado de trás da moita fica; a da folha rente, não.
+ * lado de trás da moita fica; a do tufo nele mesmo, não.
  */
 export const FOLGA_SOMBRA_ARBUSTO = 0.4;
 
@@ -693,6 +766,7 @@ varying float vBeiraTom;
 varying float vBeiraY;
 varying float vBeiraLado;
 varying float vBeiraJunco;
+varying vec3 vBeiraTufo;
 varying vec3 vNormalCima;
 `;
 
@@ -726,6 +800,8 @@ const BEIRA_FRAGMENTO_CODIGO = `if (vBeiraLado < ${LADO_ATE.toFixed(3)}) {
       // Com 14 hastes por plano a parte de baixo fecha quase toda; clara, a
       // parte dela sob a água lia como uma mancha pálida sobre o leito escuro.
       beiraCor *= mix(1.0, ${JUNCO_PE_ESCURO.toFixed(3)} + (1.0 - ${JUNCO_PE_ESCURO.toFixed(3)}) * smoothstep(0.0, ${JUNCO_PE_ATE.toFixed(3)}, vBeiraY), vBeiraJunco);
+      // R62: a moita clareia do pé à ponta, como as copas.
+      beiraCor *= mix(1.0, mix(${f3(TUFO_TOM[0])}, ${f3(TUFO_TOM[1])}, vBeiraY), vBeiraTufo.z);
       float beiraLuz = dot(beiraCor, vec3(0.3, 0.55, 0.15));
       vec3 beiraPalha = vec3(0.95, 0.72, 0.32) * (beiraLuz * 2.1 + 0.04);
       beiraCor = mix(beiraCor, beiraPalha, uBeiraSecura * (0.55 + 0.45 * vBeiraY));
@@ -1456,8 +1532,8 @@ const TOPO_SOBRE_ALTURA: Record<(typeof CAMADAS_GRAMA)[number], number> = {
 /**
  * B38/B50f: o teto do sopro do pulo na ponta (`soproPonta`: `SOPRO_PONTA_TETO` ×
  * a altura efetiva) da planta mais alta do balde. A altura sai da parte y da
- * extensão, sem passar por baixo: a planta pendida soma os três eixos. A
- * beira tem no mínimo a copa deitada do arbusto (altura 1, peso 0,6). Só com
+ * extensão, sem passar por baixo: a planta pendida soma os três eixos. O tufo
+ * da moita leva a altura da moita com o peso da dele, e nunca anda mais que a própria. Só com
  * um sopro vivo (`soprando`): sem ele a caixa não carrega essa folga, que
  * poria 6 a 9 % a mais de grama fora da tela no desenho de todo quadro.
  */
@@ -1465,7 +1541,7 @@ function folgaDoSopro(ext: ArrayLike<number>, camada: (typeof CAMADAS_GRAMA)[num
   let h2 = 0;
   for (let a = 0; a < 3; a++) h2 += Math.max(-ext[a * 6 + 4], ext[a * 6 + 5]) ** 2;
   const h = Math.max((alto * Math.sqrt(h2)) / TOPO_SOBRE_ALTURA[camada], 0.05);
-  return SOPRO_PONTA_TETO * Math.max(alturaDoSopro(h), camada === 'beira' ? 0.6 : 0);
+  return SOPRO_PONTA_TETO * alturaDoSopro(h);
 }
 
 /** Há sopro vivo nas plantas baixas? (`uSoproBaixo`: os vivos vêm primeiro, a força é o 6º número.) */
@@ -1819,6 +1895,7 @@ export function criarSistemaGrama(
   if (nuvens) comSombraDeNuvens(matBeira, nuvens);
   patch(matBeira, BEIRA_VERTICE_DECL, BEIRA_VERTICE_CODIGO, BEIRA_FRAGMENTO_DECL, BEIRA_FRAGMENTO_CODIGO, 'grama-beira');
   comBoiaSobreALamina(matBeira);
+  comTufos(matBeira, lerVolume((cfg as { visual?: { volume?: unknown } } | null)?.visual?.volume).neve_altura);
   comFolgaNaSombraDoArbusto(matBeira);
   // AC9: atributos de vértice compactos (f16, int8, uint16), mesmo shader.
   const geoBeira = compactarGeometria(geometriaBeira());
@@ -2037,7 +2114,7 @@ export function criarSistemaGrama(
             largo: () => largoDaCamada(nome, uniforms),
             pontos: (i, out) => {
               // O tom vem da malha, não do lote: uma etapa de medição pode reordenar as instâncias.
-              if (nome === 'beira') return pontosDaBeira(malha.instanceColor!.getX(i), malha.instanceColor!.getZ(i), out);
+              if (nome === 'beira') return pontosDaBeira(malha.instanceColor!.getX(i), malha.instanceColor!.getZ(i), esbeltezDaBeira(malha.instanceMatrix.array, i), out);
               const p = pontosFixos[nome];
               out.set(p);
               return p.length / 3;
