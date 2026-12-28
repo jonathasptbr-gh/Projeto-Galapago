@@ -4987,6 +4987,9 @@ function iniciarSistemas(copas?: CopaParticula[]): void {
     conferirMatrizes: () => conferirMatrizes(scene),
     corpo,
     world,
+    // Só no ensaio AE2: a cena por clima, data e hora, e o fogo em volta dela.
+    porMomento,
+    atearEmVolta,
     // R14: a cena (capturas: ligar e desligar malhas).
     scene,
     rig,
