@@ -37,9 +37,10 @@ export const VERSAO_SAVE = 2;
  * 12 (2026-12-25): a queda alta em rio estreito passa apertada entre rochas.
  * 13 (2026-12-27): sai a pedra que cobria um tronco, e o cogumelo da parede e da laje.
  * 14 (2026-12-28): a floresta longa; o bioma e as árvores mudam de lugar.
+ * 15 (2026-12-28): cada trecho da floresta longa tem a sua árvore dona.
  * Edições de outro gerador não batem com o chão: quem carrega as descarta.
  */
-export const VERSAO_GERADOR = 14;
+export const VERSAO_GERADOR = 15;
 
 export type TipoEdicao = 'escavado' | 'arvore_removida';
 

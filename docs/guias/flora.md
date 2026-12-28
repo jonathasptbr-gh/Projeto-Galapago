@@ -78,12 +78,13 @@ Dados: `flora_especies.json`
   - O monte aparece de cima pelo porte e pelo grupo; o tom segue o verde em volta, só um pouco mais quente (`TOM_DO_MONTE`). Quando a criatura passa, **abre para os lados e volta** com a mesma passagem do capim da beira.
 - **A mata em zonas** ([`mata_zonas.ts`](../../web/src/sim/mapa/mata_zonas.ts)): `zonaEm` dá a luz que chega ao chão, e ela manda em planta, grama, passo e bicho. **Bosque** fechado com espécie dona, **borda** de fruteira, moita e capim alto, **clareira** de relva com flor e um marco (árvore velha, tronco ou pedra).
   - **Trilha de bicho:** liga as clareiras, some no capim e reaparece. É terra à mostra (`terraDaTrilha`, no atributo `trilhaChao` do chão, com o desenho da clareira de terra); o miolo não tem fio e o capim baixo da beira tomba sobre ela.
-  - A densidade da grama só cai nesse miolo (operador). No bosque o capim é verde de sombra: marrom, só a folha caída (operador).
-  - **Na [floresta longa](mundo.md#campo-bacias-e-biomas)** (`NA_LONGA`) a clareira é rara e menor, e a trilha ainda liga os nós. As árvores se repartem num quadro de 8×8 células (`sorteioDaArvore`), sem vazio nem monte. Fora dela, árvore, fruto e abrigo somam o mesmo da mata sem zonas (`MATA_ZONAS.ligada = false`, só em teste).
+  - A densidade da grama só cai nesse miolo (operador). No bosque o capim é verde de sombra: marrom, só a folha caída (operador). Fruto e abrigo somam ao menos o mesmo da mata sem zonas (`MATA_ZONAS.ligada = false`, só em teste).
+  - **Na [floresta longa](mundo.md#campo-bacias-e-biomas)** (`NA_LONGA`) a clareira é rara e menor, e a trilha ainda liga os nós. As árvores se repartem num quadro de 8×8 células (`sorteioDaArvore`), sem vazio nem monte.
+  - **As matas dela** (`MATAS`): cada trecho tem árvore dona, porte, luz e chão. No alto do morro, pinheiro com bétula; no fundo do vale, quase sempre salgueiro, com samambaia; no resto, bétula (clara e florida), carvalho ou castanheiro. Onde a dona não dá fruto, há mais moita.
 - **Raízes do barranco:** pendem da borda na parede da beira ([`raiz_malha.ts`](../../web/src/sim/raiz_malha.ts)). `ancoraDaRaiz` as prende no chão desenhado; em parede menos inclinada esticam para fora, não deitam.
 - **Variantes por chunk:** `VARIANTES_POR_BLOCO` limita quantas malhas diferentes de caído e de galho cada bloco usa. O mundo usa todas; cada malha a mais num chunk é uma chamada a mais. Galho só em floresta e margem, sem sombra; cratera ganha escombros de rocha.
 
-**Conferir:** `vegetacao_mapa.test.ts` e `flora_detalhada.test.ts` provam a regra em várias sementes; `flora_worker.test.ts`, que o Worker e a thread principal dão o mesmo plano; `mata_zonas` e `fv1_floresta_longa`, as zonas (⚙ › TELEPORTE › **MATA**, no meio da longa).
+**Conferir:** `vegetacao_mapa.test.ts` e `flora_detalhada.test.ts` provam a regra em várias sementes; `flora_worker.test.ts`, que o Worker e a thread principal dão o mesmo plano; `mata_zonas`, `fv1_floresta_longa` e `fv1_matas`, as zonas (⚙ › TELEPORTE › **MATA**, no meio da longa).
 
 **Armadilhas:**
 
@@ -221,8 +222,7 @@ Por cima do sub-bosque comum entra uma **camada a mais**, só com plantas que j�
   - **Onde:** mata, borda da mata, campo e pântano; fora da serra. Na mata, touceiras de 3 a 6; no resto, de 2 a 5 e mais esparsas. Por tela (160 u²): ~8 no campo, ~11 na mata.
   - **Onde não:** nas [clareiras](#onde-cada-planta-nasce), no miolo do monte de grama alta e no fundo de cratera.
 - **Plantas pequenas** (`MISTURA_EXTRA`): samambaia, folha larga, moitas que o chunk já tem, mirtilo e morango, espalhados por igual. Vão a tamanhos menores que os comuns, com a altura variando à parte (`ALTURA_EXTRA`).
-- **Beira do rio** (`BEIRA_EXTRA`): moitas a mais, menores, no campo e na mata.
-- **Flores e folhagem rasteira** (`RASTEIRA_EXTRA`): no desenho do cenário vivo, em volta do animal.
+- **Beira do rio** (`BEIRA_EXTRA`): moitas a mais, menores, no campo e na mata. **Flores e folhagem rasteira** (`RASTEIRA_EXTRA`): no desenho do cenário vivo, em volta do animal.
 - **O que conta como mata:** para as plantas pequenas, floresta, mais margem e pântano com clima de mata (`MATA_MINIMA`); para a moita de esconder, só o clima (`mataMin`), sem olhar o bioma.
 
 **Custo do 2× sobre o 1×**, por chunk (o teste o imprime): na flora, ~8 plantas, +4 % de triângulos e ~2 chamadas, contando a da sombra. À parte, ~20 moitas de oito cartões da grama. Beira e rasteira não entram na conta. Etapa `sub-bosque-fl1` das [etapas da GPU](medicao.md#etapas-da-gpu).

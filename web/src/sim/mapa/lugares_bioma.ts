@@ -11,6 +11,7 @@ import { alturaJogoEm } from './altura_jogo';
 import { cachoeirasNaArea, type Cachoeira } from './cachoeiras';
 import { fluxoDaCorredeira } from '../agua_fluidez';
 import { florestaLonga } from './campo';
+import { mataDaFloresta, type Mata } from './mata_zonas';
 import { serraEm } from './serra';
 import { biomaDaCelula } from './habitat';
 import { lugarDoRelevo } from './lugares_relevo';
@@ -24,11 +25,14 @@ export type BiomaDoTeleporte = (typeof BIOMAS_DO_TELEPORTE)[number];
 /** As partes da montanha, uma por toque. */
 export const PARTES_DA_MONTANHA = ['pe', 'encosta', 'trilha', 'cume'] as const;
 export type ParteDaMontanha = (typeof PARTES_DA_MONTANHA)[number];
+/** As matas da floresta longa, uma por toque. */
+export const PARTES_DA_MATA = ['betulal', 'salgueiral', 'encosta', 'castanhal', 'carvalhal'] as const satisfies readonly Mata['nome'][];
+export type ParteDaMata = (typeof PARTES_DA_MATA)[number];
 
 export interface LugarDoBioma extends PontoXZ {
   bioma: BiomaDoTeleporte;
-  /** Da montanha, qual parte dela. */
-  parte?: ParteDaMontanha;
+  /** Da montanha, qual parte dela; da mata, qual delas. */
+  parte?: ParteDaMontanha | ParteDaMata;
   /** O que ela e a câmera olham dali. */
   mira?: PontoXZ;
   /** Até onde (u) do ponto o lugar ainda é ele: é onde se procura o chão livre. */
@@ -44,6 +48,8 @@ const ALCANCE = 1800;
 const DENTRO = 6;
 /** Na mata, a esta distância (u) dos quatro lados ainda é floresta longa: o lugar é o meio dela, não um bosque de beira de lago. */
 const FUNDO_DA_MATA = 40;
+/** E a esta (u) as árvores ainda são as da mesma mata. */
+const MESMA_MATA = 16;
 /** Da água (u): longe dela, no campo, na mata e na serra; e até onde é a beira, no rio, no lago e no pântano. */
 const LONGE_DA_AGUA = 4;
 const DA_BEIRA = 5;
@@ -191,25 +197,43 @@ function daMontanha(semente: number, de: PontoXZ, vistos: readonly PontoXZ[], ve
   return null;
 }
 
+/** O próximo candidato da mata, da vez da `vez`; a seguinte só entra se não há dessa por perto. */
+function daMata(semente: number, de: PontoXZ, vistos: readonly PontoXZ[], vez: number): LugarDoBioma | null {
+  const noFundo = (x: number, z: number): boolean => florestaLonga(x, z, semente) === 1 && LADOS.every(([a, b]) => florestaLonga(x + a * FUNDO_DA_MATA, z + b * FUNDO_DA_MATA, semente) === 1);
+  for (let i = 0; i < PARTES_DA_MATA.length; i++) {
+    const parte = PARTES_DA_MATA[(vez + i) % PARTES_DA_MATA.length], dela = (x: number, z: number): boolean => mataDaFloresta(x, z, semente).nome === parte;
+    const l = maisPerto('mata', semente, de, vistos, (x, z) => noFundo(x, z) && dela(x, z) && LADOS.every(([a, b]) => dela(x + a * MESMA_MATA, z + b * MESMA_MATA)));
+    if (l) return { ...l, parte };
+  }
+  return null;
+}
+
 /**
  * O próximo lugar do bioma a experimentar: o mais perto de `de` que fica a `OUTRO_LUGAR` u ou
  * mais dela e dos `vistos`; `null` se não sobrou nenhum (a montanha repete o mais antigo). `vez`: quantas vezes ela já foi ao
- * bioma, que na montanha escolhe a parte e na cachoeira, a coluna ou a de degraus.
+ * bioma, que na montanha e na mata escolhe a parte e na cachoeira, a coluna ou a de degraus.
  */
 export function candidatoDoBioma(
   bioma: BiomaDoTeleporte, semente: number, de: PontoXZ, vistos: readonly PontoXZ[] = [], vez = 0,
 ): LugarDoBioma | null {
-  const fora = [de, ...vistos];
   if (bioma === 'montanha') return daMontanha(semente, de, vistos, vez);
+  if (bioma === 'mata') return daMata(semente, de, vistos, vez);
   if (bioma === 'cachoeira') return daCachoeira(semente, de, vistos, vez);
   if (bioma === 'colina' || bioma === 'ravina') {
-    const p = lugarDoRelevo(bioma, semente, de, fora, OUTRO_LUGAR);
+    const p = lugarDoRelevo(bioma, semente, de, [de, ...vistos], OUTRO_LUGAR);
     return p && { bioma, x: p.x, z: p.z, mira: { x: p.x + 10 * p.olhar[0], z: p.z + 10 * p.olhar[1] }, raio: bioma === 'ravina' ? 5 : 8 };
   }
+  return maisPerto(bioma, semente, de, vistos);
+}
+
+/** O ponto do bioma mais perto de `de`, longe dela e dos `vistos`, em que `filtro` vale. */
+function maisPerto(
+  bioma: Exclude<BiomaDoTeleporte, 'montanha' | 'cachoeira' | 'colina' | 'ravina'>, semente: number, de: PontoXZ, vistos: readonly PontoXZ[], filtro: (x: number, z: number) => boolean = () => true,
+): LugarDoBioma | null {
+  const fora = [de, ...vistos];
   // Na beira o candidato é um ponto só; nos outros, o meio do bioma.
   const beira = bioma === 'rio' || bioma === 'corredeira' || bioma === 'lago' || bioma === 'pantano';
-  const noFundo = (x: number, z: number): boolean => florestaLonga(x, z, semente) === 1 && LADOS.every(([a, b]) => florestaLonga(x + a * FUNDO_DA_MATA, z + b * FUNDO_DA_MATA, semente) === 1);
-  const serve = (x: number, z: number): boolean => (bioma !== 'mata' || noFundo(x, z)) && ehDoBioma({ bioma }, x, z, semente)
+  const serve = (x: number, z: number): boolean => filtro(x, z) && ehDoBioma({ bioma }, x, z, semente)
     && (beira || LADOS.every(([a, b]) => ehDoBioma({ bioma }, x + a * DENTRO, z + b * DENTRO, semente)));
   const ci = Math.round(de.x / PASSO), ck = Math.round(de.z / PASSO);
   for (let anel = Math.floor(OUTRO_LUGAR / PASSO); anel * PASSO <= ALCANCE; anel++) {

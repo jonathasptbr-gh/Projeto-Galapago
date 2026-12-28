@@ -2,8 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { florestaLonga } from '../src/sim/mapa/campo';
 import { biomaDaCelula } from '../src/sim/mapa/habitat';
 import { inicioDoMundo } from '../src/sim/mapa/inicio';
-import { BIOMAS_DO_TELEPORTE, OUTRO_LUGAR, PARTES_DA_MONTANHA, candidatoDoBioma, ehDoBioma, type BiomaDoTeleporte, type LugarDoBioma } from '../src/sim/mapa/lugares_bioma';
+import { BIOMAS_DO_TELEPORTE, OUTRO_LUGAR, PARTES_DA_MATA, PARTES_DA_MONTANHA, candidatoDoBioma, ehDoBioma, type BiomaDoTeleporte, type LugarDoBioma } from '../src/sim/mapa/lugares_bioma';
 import { cachoeirasNaArea } from '../src/sim/mapa/cachoeiras';
+import { mataDaFloresta } from '../src/sim/mapa/mata_zonas';
 import { primeiraMontanha } from '../src/sim/mapa/montanha';
 import { aguaFixaEm } from '../src/sim/mapa/relevo';
 import { colisoresDe, type Colisor } from '../src/sim/contato';
@@ -47,6 +48,19 @@ describe('TL1 — cada toque, outro lugar do bioma, de onde ela anda', () => {
     const [x, z] = inicioDoMundo(semente), l = candidatoDoBioma('mata', semente, { x, z })!;
     for (const [a, b] of [[0, 0], [40, 0], [-40, 0], [0, 40], [0, -40]]) expect(florestaLonga(l.x + a, l.z + b, semente)).toBe(1);
     expect(biomaDaCelula(l.x, l.z, semente)).toBe('floresta');
+  });
+
+  it.each([42, 7, 20261130])('mata, semente %i: cada toque é uma das cinco, e as árvores em volta são as dela', (semente) => {
+    const [x, z] = inicioDoMundo(semente);
+    let de: PontoXZ = { x, z };
+    const vistos: PontoXZ[] = [];
+    for (let vez = 0; vez < 7; vez++) {
+      const l = candidatoDoBioma('mata', semente, de, vistos, vez)!;
+      expect(l.parte).toBe(PARTES_DA_MATA[vez % 5]);
+      for (const [a, b] of [[0, 0], [16, 0], [-16, 0], [0, 16], [0, -16]]) expect(mataDaFloresta(l.x + a, l.z + b, semente).nome).toBe(l.parte);
+      expect(vistos.every((v) => Math.hypot(v.x - l.x, v.z - l.z) >= OUTRO_LUGAR)).toBe(true);
+      vistos.push(de = l);
+    }
   });
 
   // A rocha é cara: uma parte da montanha por caso.
