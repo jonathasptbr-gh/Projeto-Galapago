@@ -232,17 +232,10 @@ export function arbustoFica(rho: number): number {
    */
   return 1 - (1 - ARBUSTO_BORDA_FICA) * t * t * (3 - 2 * t);
 }
-/** R62: as folhas do tufo, em camadas do fundo escuro à frente clara: quantas, a faixa do raio em que nascem e o tom (0 base, 1 topo da paleta). */
-const TUFO_CAMADAS: readonly { n: number; de: number; ate: number; tom: readonly [number, number] }[] = [
-  // As folhas apontam para fora: sem esta, o centro do tufo fica furado e mostra quem se esconde.
-  { n: 24, de: 0, ate: 0.25, tom: [0.1, 0.4] },
-  { n: 150, de: 0, ate: 0.84, tom: [0.1, 0.4] },
-  { n: 80, de: 0.4, ate: 0.9, tom: [0.25, 0.65] },
-  { n: 70, de: 0, ate: 0.8, tom: [0.35, 0.8] },
-  { n: 34, de: 0, ate: 0.72, tom: [0.55, 1] },
-];
+/** R62: os raminhos que saem do miolo do tufo, de comprimentos diferentes: é a borda rasgada dele. */
+const TUFO_RAMOS = 13;
 /** R62: comprimento e largura da folha do tufo (px de 128). */
-const TUFO_FOLHA: readonly [number, number] = [17, 9];
+const TUFO_FOLHA: readonly [number, number] = [19, 10.5];
 /**
  * B7 (lote L3): vão mínimo (px de 128) entre duas folhas do cartão que boia
  * (nenúfar, agrião, folhas caídas) — nenhuma encosta na outra.
@@ -568,14 +561,23 @@ export function texturaBeira(semente = SEMENTE_BEIRA): TexturaBeira {
   };
   for (const col of [6, 7]) {
     const [fBase, fTopo] = folhasArb[col - 6];
-    for (const { n, de, ate, tom } of TUFO_CAMADAS) for (let i = 0; i < n; i++) {
-      const a = r() * Math.PI * 2, rho = Math.sqrt(de * de + (ate * ate - de * de) * r()), porte = 0.8 + 0.4 * r();
-      const rumo = a + (r() - 0.5) * 3, comp = TUFO_FOLHA[0] * porte;
-      const cor = misturarRgb(fBase, fTopo, tom[0] + (tom[1] - tom[0]) * r());
-      const px = 64 + Math.cos(a) * rho * 62, py = 64 + Math.sin(a) * rho * 62;
-      const ponta = raioCopaArbusto(px + Math.cos(rumo) * comp, py + Math.sin(rumo) * comp);
-      if (ponta > 1 || r() > arbustoFica(rho)) continue;
-      folha(col, px, py, rumo, comp, TUFO_FOLHA[1] * porte, cor);
+    const poe = (rho: number, a: number, rumo: number, porte: number, tom: number): void => {
+      const px = 64 + Math.cos(a) * rho * 62, py = 64 + Math.sin(a) * rho * 62, comp = TUFO_FOLHA[0] * porte;
+      if (raioCopaArbusto(px + Math.cos(rumo) * comp, py + Math.sin(rumo) * comp) > 1) return;
+      folha(col, px, py, rumo, comp, TUFO_FOLHA[1] * porte, misturarRgb(fBase, fTopo, tom));
+    };
+    for (let i = 0; i < 110; i++) { const a = r() * Math.PI * 2; poe(Math.sqrt(r()) * 0.4, a, a + (r() - 0.5) * 3, 0.8 + 0.4 * r(), 0.1 + 0.5 * r()); }
+    for (let g = 0; g < TUFO_RAMOS; g++) {
+      // Cada raminho nasce fora do centro e vira para um lado: todos retos a partir dele formariam uma estrela.
+      const a = ((g + 0.9 * (r() - 0.5)) / TUFO_RAMOS) * Math.PI * 2, longe = 0.6 + 0.38 * r(), claro = 0.25 + 0.45 * r(), curva = (r() - 0.5) * 2.4;
+      const passo = 0.075;
+      for (let rho = 0.24, lado = 1; rho < longe; rho += passo, lado = -lado) {
+        // Mais vazado para a ponta.
+        if (r() < 0.05 + 0.3 * rho) continue;
+        const b = a + curva * (rho - longe);
+        poe(rho, b, b + curva * 0.5 + lado * (0.5 + 0.7 * r()), 1.05 - 0.4 * rho, claro + 0.35 * rho + 0.25 * (r() - 0.5));
+      }
+      poe(longe - 0.14, a, a + curva * 0.5, 0.65, claro + 0.4);
     }
   }
   for (let f = 0; f < 9; f++) {

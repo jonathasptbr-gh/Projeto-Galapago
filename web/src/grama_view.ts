@@ -509,22 +509,28 @@ varying float vBeiraTom;
 varying float vBeiraY;
 varying float vBeiraLado;
 varying float vBeiraJunco;
-varying vec3 vBeiraTufo;
+varying float vBeiraTufo;
 varying vec3 vNormalCima;
 ${GLSL_COMUM}${GLSL_BOIA}`;
 
 /** R62: a altura da moita, em lados do tufo: a do centro do tufo da ponta. */
-export const MOITA_ALTURA = 1.15;
+export const MOITA_ALTURA = 1.4;
 /** R62: até quanto (rad) o desenho do tufo gira na tela. */
-const TUFO_GIRO = 0.7;
+const TUFO_GIRO = 3;
 /** R62: quanto a luz do tufo vem do lado da moita em que ele está. */
 const TUFO_FORA = 0.75;
 /** R62: quanto da `ABRE_PASSAGEM` o tufo anda: ele vai inteiro, e a moita não pode descobrir quem está dentro. */
 const TUFO_ABRE = 0.55;
-/** R62: quanto a luz do tufo é a de uma bola, dentro dele (a `BOLA` da copa). */
-const TUFO_BOLA = 0.15;
+/** R62: quanto (rad) cada passo da pose vira o cartão para o lado: com 7 poses, de −1,14 a 1,14 do rumo que sai da moita. */
+const TUFO_VIRA = 0.38;
+/** R62: quanto (rad) o cartão olha para cima, no pé da moita e no alto. */
+const TUFO_DEITA = [0.1, 1.0] as const;
+/** R62: quanto o tom varia de um cartão para o outro. */
+const TUFO_VARIA = 0.5;
+/** R62: o tom do miolo: escuro, é o fundo da folhagem. */
+const MIOLO_TOM = -0.9;
 /** R62: a cor no pé da moita e na ponta dela (× a da arte). */
-const TUFO_TOM = [0.7, 1.25] as const;
+const TUFO_TOM = [0.65, 1.5] as const;
 /** R62: quanto acima da neve (u) sai o canto do tufo: o chão desce um pouco do centro ao canto. */
 const NEVE_FOLGA = 0.05;
 
@@ -586,7 +592,7 @@ const BEIRA_VERTICE_CODIGO = `#include <begin_vertex>
         float parX = mod(parK, 32.0); parK = floor(parK / 32.0 + 0.001);
         float parZ = mod(parK, 32.0); parK = floor(parK / 32.0 + 0.001);
         float parA = mod(parK, 64.0) * ${((2 * Math.PI) / 64).toFixed(7)};
-        float parH = floor(parK / 64.0 + 0.001);
+        float parH = mod(floor(parK / 64.0 + 0.001), 32.0);
         parL = vec2(parX, parZ) * ${((2 * PAR_DESLOCA) / 31).toFixed(7)} - ${PAR_DESLOCA.toFixed(4)};
         parAlt = parH < 0.5 ? 0.0 : ${PAR_ALTURA[0].toFixed(4)} + (parH - 1.0) * ${((PAR_ALTURA[1] - PAR_ALTURA[0]) / 30).toFixed(7)};
         parRumo = vec2(cos(parA), sin(parA));
@@ -656,16 +662,36 @@ const BEIRA_VERTICE_CODIGO = `#include <begin_vertex>
       // FL1c: a etapa da GPU tira a moita da mata (triângulos degenerados: a GPU descarta).
       if (beiraMata * uSemMoitaMata > 0.5) transformed = vec3(0.0);
       ${NORMAL_CIMA_VERTICE}
-      // R62: o canto do tufo no plano da tela (comTufos o abre), girado por tufo para o desenho não se repetir;
-      // em z, 1 no tufo. A luz dele é a do lado da moita em que ele está.
-      vBeiraTufo = vec3(0.0);
+      // R62: o canto do tufo a partir do centro dele, no mundo (comTufos o abre), girado para o desenho não se repetir.
+      // O miolo olha para a câmera; os cartões de fora ficam presos no mundo, cada um virado para um lado.
+      vBeiraTufo = 0.0;
+      vec3 tufoAbre = vec3(0.0);
       if (beiraArbusto > 0.5) {
         vec2 tufoCanto = uv - 0.5;
         float tufoGiro = ${f3(TUFO_GIRO)} * sin(beiraBase.x * 37.0 + beiraBase.z * 53.0 + parAlt * 19.0);
-        vBeiraTufo = vec3(mat2(cos(tufoGiro), sin(tufoGiro), -sin(tufoGiro), cos(tufoGiro)) * tufoCanto, 1.0);
-        vBeiraY = clamp(tufoAlto / ${f3(MOITA_ALTURA)} + 0.25 * tufoCanto.y, 0.0, 1.0);
+        tufoCanto = mat2(cos(tufoGiro), sin(tufoGiro), -sin(tufoGiro), cos(tufoGiro)) * tufoCanto;
+        vBeiraTufo = 1.0;
         vec2 tufoFora = normalize((mat3(modelMatrix) * (beiraRot * vec3(parRumo.x, 0.0, parRumo.y))).xz + vec2(1e-5, 0.0));
-        vNormalCima = normalize((viewMatrix * vec4(tufoFora.x * ${f3(TUFO_FORA)}, 0.35 + vBeiraY, tufoFora.y * ${f3(TUFO_FORA)}, 0.0)).xyz);
+        float tufoPose = floor((beiraPar - 0.5) / 2097152.0);
+        if (tufoPose < 0.5) {
+          tufoAbre = (vec4(tufoCanto, 0.0, 0.0) * viewMatrix).xyz;
+          vBeiraTom = ${f3(MIOLO_TOM)};
+        } else {
+          float tufoVira = (tufoPose - 4.0) * (beiraSegundo ? -${f3(TUFO_VIRA)} : ${f3(TUFO_VIRA)});
+          vec2 tufoRumo = mat2(cos(tufoVira), sin(tufoVira), -sin(tufoVira), cos(tufoVira)) * tufoFora;
+          float tufoDeita = mix(${f3(TUFO_DEITA[0])}, ${f3(TUFO_DEITA[1])}, clamp(tufoAlto / ${f3(MOITA_ALTURA)}, 0.0, 1.0)) + 0.25 * sin(tufoPose * 2.4);
+          vec3 tufoNormal = vec3(tufoRumo.x * cos(tufoDeita), sin(tufoDeita), tufoRumo.y * cos(tufoDeita));
+          vec3 tufoLargo = vec3(-tufoRumo.y, 0.0, tufoRumo.x);
+          tufoAbre = tufoLargo * tufoCanto.x + cross(tufoLargo, tufoNormal) * tufoCanto.y;
+          // Um pouco mais claro ou escuro que o vizinho: os planos se separam.
+          vBeiraTom += ${f3(TUFO_VARIA)} * sin(tufoPose * 1.9 + (beiraSegundo ? 2.0 : 0.0));
+          // De perfil o cartão se apaga, como o do junco.
+          vBeiraLado = abs(dot(tufoNormal, normalize(cameraPosition - beiraBaseMundo - vec3(0.0, tufoAlto * tufoLado, 0.0))));
+        }
+        vBeiraY = clamp((tufoAlto + 0.6 * tufoAbre.y) / ${f3(MOITA_ALTURA)}, 0.0, 1.0);
+        // A luz é a da moita inteira, redonda, e não a de cada cartão.
+        vNormalCima = normalize((viewMatrix * vec4(vec3(tufoFora.x, 0.0, tufoFora.y) * ${f3(TUFO_FORA)} + tufoAbre + vec3(0.0, 0.35 + vBeiraY, 0.0), 0.0)).xyz);
+        tufoAbre *= tufoLado * (${f3(TUFO_AFINA[0])} - ${f3(TUFO_AFINA[1])} * tufoAlto) * beiraSobra * (1.0 - beiraMata * uSemMoitaMata);
       }`;
 
 /**
@@ -679,28 +705,21 @@ function comTufos(mat: THREE.Material, neve: number): void {
   encadearRemendo(mat, 'tufos', (shader) => remendar(shader, {
     vertice: [
       ['#include <project_vertex>', `#include <project_vertex>
-      vec2 tufoAbre = vec2(0.0);
-      if (vBeiraTufo.z > 0.5) {
-        tufoAbre = vBeiraTufo.xy * tufoLado * (${f3(TUFO_AFINA[0])} - ${f3(TUFO_AFINA[1])} * tufoAlto) * beiraSobra * (1.0 - beiraMata * uSemMoitaMata);
-        mvPosition.xy += tufoAbre;
+      if (beiraArbusto > 0.5) {
+        mvPosition.xyz += mat3(viewMatrix) * tufoAbre;
         float tufoNeve = texture2D(tSplat, (beiraBaseMundo.xz - uChaoOrigem) / max(uChaoTam, vec2(0.001))).r;
         if (tufoNeve > 0.0) {
           vec3 tufoVista = isPerspectiveMatrix(projectionMatrix) ? -normalize(mvPosition.xyz) : vec3(0.0, 0.0, 1.0);
-          float tufoFunda = ${f3(neve + NEVE_FOLGA)} * tufoNeve - tufoAlto * tufoLado * beiraSobra - dot(tufoAbre, viewMatrix[1].xy);
+          float tufoFunda = ${f3(neve + NEVE_FOLGA)} * tufoNeve - tufoAlto * tufoLado * beiraSobra - tufoAbre.y;
           mvPosition.xyz += tufoVista * max(0.0, tufoFunda) * smoothstep(0.0, 0.2, tufoNeve) / max(dot(tufoVista, viewMatrix[1].xyz), 0.3);
         }
         gl_Position = projectionMatrix * mvPosition;
       }`],
       ['#include <worldpos_vertex>', `#include <worldpos_vertex>
       #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
-        worldPosition.xyz += (vec4(tufoAbre, 0.0, 0.0) * viewMatrix).xyz;
+        worldPosition.xyz += tufoAbre;
       #endif`],
     ],
-    fragmento: [['#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-      if (vBeiraTufo.z > 0.5) {
-        vec2 tufoC = vBeiraTufo.xy * 2.0;
-        normal = normalize(mix(normal, vec3(tufoC, sqrt(max(0.0, 1.0 - dot(tufoC, tufoC)))), ${f3(TUFO_BOLA)}));
-      }`]],
   }));
 }
 
@@ -766,7 +785,7 @@ varying float vBeiraTom;
 varying float vBeiraY;
 varying float vBeiraLado;
 varying float vBeiraJunco;
-varying vec3 vBeiraTufo;
+varying float vBeiraTufo;
 varying vec3 vNormalCima;
 `;
 
@@ -801,7 +820,7 @@ const BEIRA_FRAGMENTO_CODIGO = `if (vBeiraLado < ${LADO_ATE.toFixed(3)}) {
       // parte dela sob a água lia como uma mancha pálida sobre o leito escuro.
       beiraCor *= mix(1.0, ${JUNCO_PE_ESCURO.toFixed(3)} + (1.0 - ${JUNCO_PE_ESCURO.toFixed(3)}) * smoothstep(0.0, ${JUNCO_PE_ATE.toFixed(3)}, vBeiraY), vBeiraJunco);
       // R62: a moita clareia do pé à ponta, como as copas.
-      beiraCor *= mix(1.0, mix(${f3(TUFO_TOM[0])}, ${f3(TUFO_TOM[1])}, vBeiraY), vBeiraTufo.z);
+      beiraCor *= mix(1.0, mix(${f3(TUFO_TOM[0])}, ${f3(TUFO_TOM[1])}, vBeiraY), vBeiraTufo);
       float beiraLuz = dot(beiraCor, vec3(0.3, 0.55, 0.15));
       vec3 beiraPalha = vec3(0.95, 0.72, 0.32) * (beiraLuz * 2.1 + 0.04);
       beiraCor = mix(beiraCor, beiraPalha, uBeiraSecura * (0.55 + 0.45 * vBeiraY));

@@ -159,7 +159,7 @@ export function pontosDaBeira(col: number, b: number, esbelto: number, out: Floa
     const parZ = k - 32 * Math.floor(k / 32);
     k = Math.floor(k / 32 + 0.001);
     const parA = (k - 64 * Math.floor(k / 64)) * ((2 * Math.PI) / 64);
-    const parH = Math.floor(k / 64 + 0.001);
+    const parH = Math.floor(k / 64 + 0.001) % 32;
     if (parH >= 0.5) {
       const lx = parX * ((2 * PAR_DESLOCA) / 31) - PAR_DESLOCA;
       const lz = parZ * ((2 * PAR_DESLOCA) / 31) - PAR_DESLOCA;

@@ -218,7 +218,8 @@ function tufosDaSombra(p: PlantaBeira): (TufoDaMoita & { tipo: number; lado: num
   const tufos = cartoesDaBeira([p]).flatMap((c) =>
     tufosDoCartao(c).map((t) => ({ ...t, tipo: c.tipo, lado: ladoDoTufo(c.largura, t.altura) })));
   const alto = tufos.reduce((a, t) => (t.altura > a.altura ? t : a));
-  return tufos.filter((t, i) => t === alto || i >= MOITA_ANEIS.cima.tufos);
+  const pe = MOITA_ANEIS.cima.tufos + MOITA_ANEIS.meio.tufos;
+  return tufos.filter((t, i) => t === alto || (i >= pe && i < pe + MOITA_ANEIS.baixo.tufos));
 }
 
 /**
