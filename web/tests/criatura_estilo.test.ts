@@ -118,7 +118,7 @@ describe('E7 — material pintado da criatura', () => {
     expect(antes).toHaveBeenCalledTimes(1);
     expect(s.uniforms.uAntes.value).toBe(7);
     expect(s.uniforms.uCriaturaEscuro.value.getHexString()).toBe(ESTILO_PADRAO.criatura.escuro.slice(1));
-    expect(mat.customProgramCacheKey()).toBe('patch-anterior|criatura-pintada-e7');
+    expect(mat.customProgramCacheKey()).toBe('patch-anterior|criatura-pintada-e7|luz-plana-0.05-0.45');
     geo.dispose(); mat.dispose();
   });
 });
