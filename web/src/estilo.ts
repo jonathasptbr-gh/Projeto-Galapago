@@ -32,6 +32,10 @@ export interface EstiloLuz {
    */
   hemiCeuNublado: string;
   hemiChaoNublado: string;
+  /** Com neve no chão: o sol e a hemisférica de dia, menos quentes, para o branco não sair creme. */
+  corSolNeve: string;
+  hemiCeuNeve: string;
+  hemiChaoNeve: string;
 }
 
 /** Passe de tela cheia (`render.ts`). */
@@ -63,6 +67,20 @@ export interface EstiloPos {
   saturacaoLuaNova: number;
   tintaSombraNoite: string;
   forcaSombraNoite: number;
+  /** O contraste e a exposição de cada estado; os de sol limpo são `contraste` e `exposicao`. */
+  contrasteNublado: number;
+  contrasteNeve: number;
+  contrasteNoite: number;
+  exposicaoNublado: number;
+  exposicaoDourado: number;
+  /** Na hora dourada: a sombra puxa para o quente, senão o chão raso ao sol fica pardo. */
+  tintaSombraDourado: string;
+  forcaSombraDourado: number;
+  /** Com neve no chão: a saturação e as tintas de sombra e de luz. */
+  saturacaoNeve: number;
+  tintaSombraNeve: string;
+  forcaSombraNeve: number;
+  forcaLuzNeve: number;
 }
 
 /**
@@ -177,7 +195,7 @@ export interface EstiloAgua {
 
 /**
  * Chão e grama pintados (E5, `estilo_chao.ts`): manchas largas quente/fria,
- * lâmina com base escura e fria e ponta clara, clareiras de terra e menos grão.
+ * lâmina com a base um pouco mais escura que a ponta, clareiras de terra e menos grão.
  */
 export interface EstiloChao {
   /** Tinta das manchas quentes e frias (só o matiz: a cor é normalizada). */
@@ -215,6 +233,10 @@ export interface EstiloChao {
 export interface EstiloCriatura {
   escuro: string;
   claro: string;
+  /** O dorso com neve em volta: mais escuro que ela. */
+  claroNeve: string;
+  /** Quanto a mais da luz do céu do quadro ela recebe de dia, sem neve em volta (0 = como tudo; 1 = o dobro). De noite, nada. */
+  realce: number;
   mancha: number;
   rugosidade: number;
 }
@@ -242,15 +264,18 @@ export const ESTILO_PADRAO: ConfigEstilo = {
     sombraIntensidade: 1,
     hemiCeuNublado: '#c4ced4',
     hemiChaoNublado: '#5d6660',
+    corSolNeve: '#fff0dc',
+    hemiCeuNeve: '#b4cbe6',
+    hemiChaoNeve: '#8a97a8',
   },
   pos: {
     exposicao: 1.2,
     branco: 3,
-    contraste: 1.15,
-    saturacao: 1.25,
+    contraste: 1.12,
+    saturacao: 1.18,
     levantarPreto: 0.04,
-    tintaSombra: '#2a6650',
-    forcaSombra: 0.45,
+    tintaSombra: '#1f4f62',
+    forcaSombra: 0.5,
     tintaLuz: '#ffe0a0',
     forcaLuz: 0.12,
     brumaCor: '#e6ebc4',
@@ -260,12 +285,23 @@ export const ESTILO_PADRAO: ConfigEstilo = {
     luzLadoCor: '#ffcf8a',
     luzLadoForca: 0.12,
     fxaa: true,
-    saturacaoNublado: 1.05,
-    forcaSombraNublado: 0.2,
-    saturacaoLuaCheia: 1.05,
+    saturacaoNublado: 1.15,
+    forcaSombraNublado: 0.25,
+    saturacaoLuaCheia: 0.98,
     saturacaoLuaNova: 0.7,
     tintaSombraNoite: '#2d5b77',
-    forcaSombraNoite: 0.54,
+    forcaSombraNoite: 0.62,
+    contrasteNublado: 1.12,
+    contrasteNeve: 1.1,
+    contrasteNoite: 1.15,
+    exposicaoNublado: 1.5,
+    exposicaoDourado: 1.75,
+    tintaSombraDourado: '#6e5a3c',
+    forcaSombraDourado: 0.3,
+    saturacaoNeve: 1.15,
+    tintaSombraNeve: '#4a6f8f',
+    forcaSombraNeve: 0.36,
+    forcaLuzNeve: 0,
   },
   atmosfera: {
     feixesForca: 0.15,
@@ -298,20 +334,20 @@ export const ESTILO_PADRAO: ConfigEstilo = {
   chao: {
     quente: '#ffd27a',
     frio: '#86c9b4',
-    mancha: 0.5,
+    mancha: 0.7,
     manchaEscala: 0.08,
-    grao: 0.35,
+    grao: 0.1,
     terra: '#6b4e33',
     terraForca: 0.85,
     terraEscala: 0.3,
     terraLimiar: 0.7,
-    gramaBase: 0.28,
-    gramaPonta: 0.8,
-    gramaBaseCor: '#2f6b5c',
-    gramaVariacao: 0.4,
+    gramaBase: 0.56,
+    gramaPonta: 0.68,
+    gramaBaseCor: '#4a7a4c',
+    gramaVariacao: 0.14,
     gramaAltura: 0.8,
     gramaLargura: 1.5,
-    gramaMatizEstacao: [1, 1, 0.25, 0.5],
+    gramaMatizEstacao: [1, 1, 0.25, 0.15],
   },
   ceu: {
     zeniteDia: '#78b4cf',
@@ -336,8 +372,10 @@ export const ESTILO_PADRAO: ConfigEstilo = {
     absorcaoTurva: [7, 8, 11],
   },
   criatura: {
-    escuro: '#3a2418',
-    claro: '#fff3df',
+    escuro: '#22100a',
+    claro: '#fffaf2',
+    claroNeve: '#b3a38f',
+    realce: 1,
     mancha: 0.16,
     rugosidade: 1,
   },
@@ -388,6 +426,9 @@ export function lerEstilo(json: unknown): ConfigEstilo {
       sombraIntensidade: num(l.sombra_intensidade, L.sombraIntensidade, 0, 1),
       hemiCeuNublado: hex(l.hemi_ceu_nublado, L.hemiCeuNublado),
       hemiChaoNublado: hex(l.hemi_chao_nublado, L.hemiChaoNublado),
+      corSolNeve: hex(l.cor_sol_neve, L.corSolNeve),
+      hemiCeuNeve: hex(l.hemi_ceu_neve, L.hemiCeuNeve),
+      hemiChaoNeve: hex(l.hemi_chao_neve, L.hemiChaoNeve),
     },
     pos: {
       exposicao: num(p.exposicao, P.exposicao, 0.2, 4),
@@ -412,6 +453,17 @@ export function lerEstilo(json: unknown): ConfigEstilo {
       saturacaoLuaNova: num(p.saturacao_lua_nova, P.saturacaoLuaNova, 0, 2),
       tintaSombraNoite: hex(p.tinta_sombra_noite, P.tintaSombraNoite),
       forcaSombraNoite: num(p.forca_sombra_noite, P.forcaSombraNoite, 0, 1),
+      contrasteNublado: num(p.contraste_nublado, P.contrasteNublado, 0.5, 2),
+      contrasteNeve: num(p.contraste_neve, P.contrasteNeve, 0.5, 2),
+      contrasteNoite: num(p.contraste_noite, P.contrasteNoite, 0.5, 2),
+      exposicaoNublado: num(p.exposicao_nublado, P.exposicaoNublado, 0.2, 4),
+      exposicaoDourado: num(p.exposicao_dourado, P.exposicaoDourado, 0.2, 4),
+      tintaSombraDourado: hex(p.tinta_sombra_dourado, P.tintaSombraDourado),
+      forcaSombraDourado: num(p.forca_sombra_dourado, P.forcaSombraDourado, 0, 1),
+      saturacaoNeve: num(p.saturacao_neve, P.saturacaoNeve, 0, 2),
+      tintaSombraNeve: hex(p.tinta_sombra_neve, P.tintaSombraNeve),
+      forcaSombraNeve: num(p.forca_sombra_neve, P.forcaSombraNeve, 0, 1),
+      forcaLuzNeve: num(p.forca_luz_neve, P.forcaLuzNeve, 0, 1),
     },
     atmosfera: {
       feixesForca: num(a.feixes_forca, A.feixesForca, 0, 2),
@@ -486,6 +538,8 @@ export function lerEstilo(json: unknown): ConfigEstilo {
     criatura: {
       escuro: hex(cr.escuro, CR.escuro),
       claro: hex(cr.claro, CR.claro),
+      claroNeve: hex(cr.claro_neve, CR.claroNeve),
+      realce: num(cr.realce, CR.realce, 0, 2),
       mancha: num(cr.mancha, CR.mancha, 0, 0.5),
       rugosidade: num(cr.rugosidade, CR.rugosidade, 0.6, 1),
     },
@@ -509,4 +563,85 @@ export function feixesDoHorario(
   const fator = a.feixesMeioDia + (a.feixesDourado - a.feixesMeioDia) * dourado;
   const nevoa = a.nevoaMeioDia + (1 - a.nevoaMeioDia) * dourado;
   return { fator: fator * smoothstep(-3, 0, elevacaoSol), dourado, nevoa };
+}
+
+/** O estado do mundo que muda a cor da tela, cada peso de 0 a 1 e contínuo. */
+export interface EstadoDaCor {
+  /** Hora dourada (`feixesDoHorario`). */
+  dourado: number;
+  /** Neve no chão em volta dela (`neveNaVista`). */
+  neve: number;
+  /** Céu fechado: chuva, neve caindo, nublado. */
+  fechado: number;
+  /** Quanto é noite e quanto dela está sem lua. */
+  noite: number;
+  semLua: number;
+}
+
+/** A cor da tela de um quadro, já misturada. */
+export interface CorDaTela {
+  exposicao: number;
+  contraste: number;
+  saturacao: number;
+  forcaSombra: number;
+  forcaLuz: number;
+}
+
+/**
+ * A cor da tela no estado `q`, em `saida` (sem alocar por quadro): parte do sol limpo
+ * e vai, em ordem, à hora dourada, à neve no chão, ao céu fechado e à noite. O de
+ * baixo da lista vence, e entre dois estados tudo anda em reta. A neve não mexe na
+ * exposição: a tela clarearia e escureceria conforme ela anda na beira do nevado. A
+ * tinta da luz só muda com a neve. De noite o olho perde a cor, e mais sem lua,
+ * quando o azul das flores e da água acenderia.
+ */
+export function corDaTela(p: EstiloPos, q: EstadoDaCor, saida: CorDaTela): CorDaTela {
+  const mix = (a: number, b: number, k: number): number => a + (b - a) * k;
+  const { dourado, neve, fechado, noite, semLua } = q;
+  saida.exposicao = mix(mix(mix(p.exposicao, p.exposicaoDourado, dourado), p.exposicaoNublado, fechado), p.exposicao, noite);
+  saida.contraste = mix(mix(mix(p.contraste, p.contrasteNeve, neve), p.contrasteNublado, fechado), p.contrasteNoite, noite);
+  saida.saturacao = mix(mix(mix(p.saturacao, p.saturacaoNeve, neve), p.saturacaoNublado, fechado), p.saturacaoLuaCheia, noite)
+    + (p.saturacaoLuaNova - p.saturacaoLuaCheia) * semLua;
+  saida.forcaSombra = mix(mix(mix(mix(p.forcaSombra, p.forcaSombraDourado, dourado), p.forcaSombraNeve, neve), p.forcaSombraNublado, fechado), p.forcaSombraNoite, noite);
+  saida.forcaLuz = mix(p.forcaLuz, p.forcaLuzNeve, neve);
+  return saida;
+}
+
+/** A média da neve em volta em que a cor da neve começa e em que é cheia: metade da vista pode ser água. */
+const NEVE_NA_VISTA = [0.06, 0.45] as const;
+/** Até onde se olha a neve (u), um pouco além do chão que a tela mostra, e a distância entre as amostras. */
+const NEVE_RAIO = 18, NEVE_PASSO = 4;
+/**
+ * Quanto a vista está nevada (0–1): a média da neve do chão em volta de `(x, z)`, que
+ * pesa menos quanto mais longe. As amostras são presas ao mundo: andando, só o peso
+ * delas muda, e a borda do nevado passa sem degrau.
+ */
+export function neveNaVista(neveEm: (x: number, z: number) => number, x: number, z: number): number {
+  let soma = 0, pesos = 0;
+  for (let i = Math.ceil((x - NEVE_RAIO) / NEVE_PASSO); i * NEVE_PASSO < x + NEVE_RAIO; i++) {
+    for (let j = Math.ceil((z - NEVE_RAIO) / NEVE_PASSO); j * NEVE_PASSO < z + NEVE_RAIO; j++) {
+      const px = i * NEVE_PASSO, pz = j * NEVE_PASSO, peso = NEVE_RAIO - Math.hypot(px - x, pz - z);
+      if (peso <= 0) continue;
+      soma += peso * neveEm(px, pz);
+      pesos += peso;
+    }
+  }
+  return smoothstep(NEVE_NA_VISTA[0], NEVE_NA_VISTA[1], soma / pesos);
+}
+
+/** Em quanto tempo (s) a cor acompanha a neve em volta, e o passo (u) num quadro só que já é um salto. */
+const NEVE_NA_COR_S = 1.5, NEVE_SALTO = 6;
+/** A neve na vista de quadro em quadro: anda macia, e no primeiro quadro ou depois de um salto já chega certa. */
+export class NeveDaVista {
+  private valor = 0;
+  private x = Infinity;
+  private z = Infinity;
+
+  passo(neveEm: (x: number, z: number) => number, x: number, z: number, dt: number): number {
+    const alvo = neveNaVista(neveEm, x, z), salto = !(Math.hypot(x - this.x, z - this.z) < NEVE_SALTO);
+    this.x = x;
+    this.z = z;
+    this.valor = salto ? alvo : this.valor + (alvo - this.valor) * (1 - Math.exp(-dt / NEVE_NA_COR_S));
+    return this.valor;
+  }
 }

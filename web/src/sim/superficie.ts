@@ -543,6 +543,11 @@ export class Superficie {
     this.adiantada = true;
   }
 
+  /** A neve perene do dia `posicao` do ano já no chão, antes do primeiro passo: quem abre o jogo no alto não a vê chegar. */
+  nascerNeve(posicao: number): void {
+    this.porLinhaDaNeve(this.linhaDoAno = linhaDaNeve(posicao));
+  }
+
   /** O chão sem neve de quando a janela nasceu, e a linha por pôr. */
   private esquecerNeve(): void {
     this.linha = Number.NaN;

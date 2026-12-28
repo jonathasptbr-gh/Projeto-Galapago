@@ -60,7 +60,7 @@ Na ordem, com o "sim" do operador; em paralelo, só lotes sem arquivos em comum.
 | ES1 | **Escalada** | três alturas fixas (anda, pula, agarra e puxa), traço que mostra o arco do pulo e o ponto em que não passa, fiel ao caminho, apoio igual ao topo desenhado ([núcleo](conceito/nucleo.md#escalada-decidido-pelo-operador)); antes do foco |
 | FC1 | **Modo foco** | parar o dedo no desenho acinzenta a tela e marca comida, água, abrigo, perigo e rastro nas cores das barras ([núcleo](conceito/nucleo.md#modo-foco-decidido-pelo-operador)) |
 | OT | **Fila de otimização** | um lote por linha do [Estacionamento](conceito/README.md#estacionamento), nesta ordem, com a montanha fixa no ar: água (DS7), abertura (DS21) |
-| CR1, AE1 | **[Estilo novo](conceito/estilo.md#estilo-novo-decidido-pelo-operador)** | à frente da fila (operador): a cor viva no Natural; depois, o pacote inteiro no Artístico, no lugar da pintura |
+| AE1 | **[Estilo novo no Artístico](conceito/estilo.md#estilo-novo-decidido-pelo-operador)** | à frente da fila (operador): o pacote inteiro, no lugar da pintura |
 | AC11b | **Artístico: cortes** | o modo econômico: os cortes C1–C12 do [estilo](conceito/estilo.md#cortes-do-modo-artístico), com a mecânica visível; depois do AE1 e da fila do Natural |
 | AC9b | **Instância em 2 `vec4`** | no lugar da matriz de instância; mexe em todo patch que lê a matriz |
 | LC6 | **Pântano como brejo de amieiros** | chão encharcado, poça escura, árvore de pé na água |

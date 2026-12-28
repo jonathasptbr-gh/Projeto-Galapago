@@ -45,9 +45,9 @@ Valem para tudo o que nasce, do agente ou do operador. Se um falha, a peça não
 
 Pouca cor por cena, em manchas grandes, com silhueta limpa e a criatura saltando do fundo. Tom **vivo** por enquanto. A receita do ensaio (valores e imagens) vai no pedido de cada sessão; é ponto de partida, não código do jogo.
 
-- **Natural (CR1): só a cor e o contraste.** Copas e sombra ficam como estão, com o mapa em 4096.
+- **No Natural** só a cor e o contraste mudaram ([guia](../guias/arte.md#o-visual-do-jogo)): copas e sombra ficam como estão, com o mapa em 4096.
 - **Artístico (AE1): o pacote inteiro, no lugar da pintura de hoje:** a cor, as copas em massa (topo claro, base escura, folha quase lisa) e a sombra simples, com mapa menor.
-- **Vale em todo estado:** quatro estações, chuva, neve, noite, fogo e pântano, com ajuste próprio onde o tom não serve. No ensaio, a chuva de outono achatou tudo, água e junco destoaram e a grama tinha um tom fixo, que no jogo segue a estação.
+- **Vale em todo estado:** quatro estações, chuva, neve, noite, fogo e pântano, com ajuste próprio onde o tom não serve. O Artístico já lê a cor do Natural em cada estado.
 
 ## Cortes do modo Artístico
 

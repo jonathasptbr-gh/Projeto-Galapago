@@ -2688,7 +2688,7 @@ export async function construirCenaJanela(
   const worldZ = origem[1] + opcoes.inicio.y / 32;
   const chaoInicio = alturaDoPonto(mapa, worldX, worldZ);
   const { wolf } = await carregarLobo(scene, worldX, worldZ, chaoInicio);
-  criarEstiloCriatura(wolf.root, estiloCena.criatura);
+  wolf.pelo = criarEstiloCriatura(wolf.root, estiloCena.criatura);
 
   const sunDir = new THREE.Vector3(-34, 58, 26).normalize();
   const target = new THREE.Vector3(worldX, 0, worldZ);

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { EstiloCriatura } from './estilo';
+import { LUZ_DOS_ELEMENTOS } from './luz_dos_elementos';
 import { encadearRemendo } from './remendo';
 
 /**
@@ -7,9 +8,11 @@ import { encadearRemendo } from './remendo';
  * o dorso claro se separa do chão, e pernas, focinho e ponta da cauda escuros,
  * da neve (LC3), com manchas contínuas.
  * Posição BIND (antes do skinning) prende a tinta à pele durante a animação.
- * Entra ANTES da luz PBR, sem emissão, contorno, toon, textura ou passe extra.
+ * Entra ANTES da luz PBR, sem contorno, toon, textura ou passe extra. O realce é a
+ * luz do céu do quadro recebida de novo: escurece com a chuva e some de noite, quando ela não pode brilhar.
+ * Devolve quem leva o pelo ao estado do mundo: a neve em volta e a noite, de 0 a 1.
  */
-export function criarEstiloCriatura(root: THREE.Object3D, e: EstiloCriatura): void {
+export function criarEstiloCriatura(root: THREE.Object3D, e: EstiloCriatura): (neve: number, noite: number) => void {
   const materiais = new Set<THREE.MeshStandardMaterial>();
   const bounds = new THREE.Box3();
   root.traverse((o) => {
@@ -31,6 +34,8 @@ export function criarEstiloCriatura(root: THREE.Object3D, e: EstiloCriatura): vo
     uCriaturaEscuro: { value: new THREE.Color(e.escuro) },
     uCriaturaClaro: { value: new THREE.Color(e.claro) },
     uCriaturaMancha: { value: e.mancha },
+    uCriaturaRealce: { value: e.realce },
+    uElCeu: LUZ_DOS_ELEMENTOS.uElCeu,
     uCriaturaRugosidade: { value: e.rugosidade },
     uCriaturaMin: { value: minimo },
     uCriaturaInvTam: { value: new THREE.Vector3(
@@ -57,6 +62,8 @@ export function criarEstiloCriatura(root: THREE.Object3D, e: EstiloCriatura): vo
         uniform vec3 uCriaturaEscuro;
         uniform vec3 uCriaturaClaro;
         uniform float uCriaturaMancha;
+        uniform float uCriaturaRealce;
+        uniform vec3 uElCeu;
         uniform float uCriaturaRugosidade;
         varying vec3 vCriaturaPonto;`
       ).replace(
@@ -71,7 +78,8 @@ export function criarEstiloCriatura(root: THREE.Object3D, e: EstiloCriatura): vo
         // Dorso claro, que a luz do céu acende; pernas, focinho e ponta da cauda escuros (Y vai do focinho à cauda).
         float manto = smoothstep(0.42, 0.60, p.z) * smoothstep(0.06, 0.16, p.y) * (1.0 - smoothstep(0.86, 0.95, p.y));
         massa = manto * (0.92 + 0.08 * massa);
-        diffuseColor.rgb = mix(uCriaturaEscuro, uCriaturaClaro, massa);`
+        diffuseColor.rgb = mix(uCriaturaEscuro, uCriaturaClaro, massa);
+        totalEmissiveRadiance += diffuseColor.rgb * uElCeu * uCriaturaRealce;`
       ).replace(
         '#include <roughnessmap_fragment>',
         `#include <roughnessmap_fragment>
@@ -85,4 +93,9 @@ export function criarEstiloCriatura(root: THREE.Object3D, e: EstiloCriatura): vo
     // Uma compilação inicial; o patch é compartilhado por todas as janelas.
     mat.needsUpdate = true;
   }
+  const semNeve = new THREE.Color(e.claro), comNeve = new THREE.Color(e.claroNeve);
+  return (neve, noite) => {
+    uniforms.uCriaturaClaro.value.copy(semNeve).lerp(comNeve, neve);
+    uniforms.uCriaturaRealce.value = e.realce * (1 - noite) * (1 - neve);
+  };
 }

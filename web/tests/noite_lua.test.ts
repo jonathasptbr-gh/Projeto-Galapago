@@ -6,7 +6,7 @@ import estiloJson from '../../dados/estilo.json';
 import folhagemJson from '../../dados/folhagem.json';
 import { atualizarLuzDaAgua, configurarEstiloAgua, materialAguaRasa } from '../src/agua_relevo_view';
 import { Ceu } from '../src/ceu_view';
-import { lerEstilo } from '../src/estilo';
+import { corDaTela, lerEstilo } from '../src/estilo';
 import { atualizarFolhagem, criarFolhagem } from '../src/folhagem_view';
 import { criarNuvens } from '../src/nuvens';
 import type { EstadoClima } from '../src/sim/clima';
@@ -17,7 +17,7 @@ import { criarCenarioVivoView } from '../src/cenario_vivo_view';
 import { criarMaterialFruto } from '../src/frutos_view';
 import { Particulas } from '../src/particulas_view';
 import { criarPerigoView } from '../src/perigo_view';
-import { Pipeline, saturacaoDoQuadro } from '../src/render';
+import { Pipeline } from '../src/render';
 import { HORAS_ANTES_DO_OCASO, NOITES_DE_LUA, Tempo } from '../src/sim/tempo';
 import type { World } from '../src/world';
 import particulasJson from '../../dados/particulas.json';
@@ -100,8 +100,9 @@ describe('a luz da noite', () => {
   });
 
   it('a cor da tela: de dia a do tempo; de noite cai, e mais sem lua, com qualquer céu', () => {
-    const p = { saturacao: 1.1, saturacaoNublado: 0.8, saturacaoLuaCheia: 0.6, saturacaoLuaNova: 0.4 };
-    const s = (fechado: number, noite: number, semLua: number): number => saturacaoDoQuadro(p, { fechado, noite, semLua });
+    const p = { ...E.pos, saturacao: 1.1, saturacaoNublado: 0.8, saturacaoLuaCheia: 0.6, saturacaoLuaNova: 0.4 };
+    const s = (fechado: number, noite: number, semLua: number): number =>
+      corDaTela(p, { dourado: 0, neve: 0, fechado, noite, semLua }, { exposicao: 0, contraste: 0, saturacao: 0, forcaSombra: 0, forcaLuz: 0 }).saturacao;
     expect([s(0, 0, 0), s(1, 0, 0)]).toEqual([1.1, 0.8]);
     for (const fechado of [0, 1]) {
       expect(s(fechado, 1, 0)).toBeCloseTo(0.6, 9);
@@ -109,6 +110,28 @@ describe('a luz da noite', () => {
       expect(s(fechado, 1, 0.5)).toBeCloseTo(0.5, 9);
     }
     expect(E.pos.saturacaoLuaNova).toBeLessThan(E.pos.saturacaoLuaCheia);
+  });
+
+  it('com neve na vista, o sol e o céu de dia perdem o quente, sem salto; a noite é a mesma', () => {
+    const frio = (c: THREE.Color): number => c.b / c.r;
+    const { em, world, tempo } = noite();
+    const com = (neve: number, hora: number, nuvens = 0): number[] => {
+      const ceu = em(14, 12);
+      ceu.neve = neve;
+      tempo.pularPara({ estacao: 0, diaDaEstacao: 14, hora });
+      ceu.atualizar(tempo.estado(), { ...limpo, nuvens }, new THREE.Vector3());
+      return [frio(world.sun.color), frio(world.hemi.color), frio(world.hemi.groundColor)];
+    };
+    const passos = [0, 0.25, 0.5, 0.75, 1].map((k) => com(k, 12));
+    for (let i = 1; i < passos.length; i++) for (let j = 0; j < 3; j++) {
+      expect(passos[i][j]).toBeGreaterThan(passos[i - 1][j]);
+      // Um quarto de neve leva perto de um quarto do caminho: nada pula.
+      expect((passos[i][j] - passos[i - 1][j]) / (passos[4][j] - passos[0][j])).toBeLessThan(0.6);
+    }
+    // Céu fechado e noite têm a luz deles, com ou sem neve.
+    const igual = (a: number[], b: number[]): void => a.forEach((v, j) => expect(v).toBeCloseTo(b[j], 9));
+    igual(com(1, 12, 1).slice(1), com(0, 12, 1).slice(1));
+    igual(com(1, 23), com(0, 23));
   });
 
   it('de dia nada disto entra: outra lua, outras estrelas e outro piso dão a mesma luz', () => {

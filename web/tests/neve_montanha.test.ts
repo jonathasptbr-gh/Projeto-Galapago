@@ -11,7 +11,8 @@ import { aguaComBordaEm } from '../src/sim/mapa/relevo';
 import { deltaDaMontanha, temperaturaMedia, temperaturaSobre } from '../src/sim/mapa/temperatura';
 import { inclinacaoEm } from '../src/sim/niveis';
 import { Superficie } from '../src/sim/superficie';
-import { direcaoDoLuminar } from '../src/sim/tempo';
+import { direcaoDoLuminar, segundosDoJogoNovo } from '../src/sim/tempo';
+import { NeveDaVista } from '../src/estilo';
 import { superficieNaVolta } from '../src/sim/superficie_volta';
 import calendarioJson from '../../dados/calendario.json';
 import climaJson from '../../dados/clima.json';
@@ -183,6 +184,15 @@ describe('a neve no cume', () => {
     expect(nova).toBeGreaterThan(50);
     superficieNaVolta(inteira, 200 * 24 * 3600, calendarioJson as never, climaJson as never);
     expect(inteira.neveEm(m.x, m.z)).toBeGreaterThan(0.6);
+  });
+
+  it('abrir o jogo no cume, novo ou guardado na primavera, já mede a neve cheia no primeiro quadro', () => {
+    const novo = segundosDoJogoNovo(calendarioJson as never);
+    for (const segundos of [novo, novo + 3 * 24 * 3600]) {
+      const m = primeiraMontanha(42), { sup } = janela(m.x, m.z, 42);
+      superficieNaVolta(sup, segundos, calendarioJson as never, climaJson as never);
+      expect(new NeveDaVista().passo((x, z) => sup.neveEm(x, z), m.x, m.z, 1 / 60)).toBe(1);
+    }
   });
 
   it('longe do alto não há conta nem neve, e o estático do Worker leva a frieza', () => {

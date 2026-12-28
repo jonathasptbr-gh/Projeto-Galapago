@@ -56,9 +56,9 @@ export interface FolhagemCfg {
 /** A reserva: os mesmos valores de `dados/folhagem.json` (sem o `_leia`). */
 export const PADRAO = {
   estacoes: [
-    { cor_a: [0.52, 0.82, 0.34], cor_b: [0.66, 0.88, 0.4], mistura: 0.3, queda: 0.04, brilho: 0.45 },
-    { cor_a: [0.42, 0.72, 0.32], cor_b: [0.5, 0.78, 0.36], mistura: 0.1, queda: 0, brilho: 0.35 },
-    { cor_a: [0.94, 0.7, 0.24], cor_b: [0.82, 0.34, 0.2], mistura: 0.62, queda: 0.45, brilho: 0.42 },
+    { cor_a: [0.22, 0.58, 0.24], cor_b: [0.4, 0.7, 0.24], mistura: 0.4, queda: 0.04, brilho: 0.45 },
+    { cor_a: [0.17, 0.48, 0.2], cor_b: [0.29, 0.58, 0.2], mistura: 0.3, queda: 0, brilho: 0.35 },
+    { cor_a: [0.96, 0.66, 0.16], cor_b: [0.8, 0.28, 0.14], mistura: 0.68, queda: 0.45, brilho: 0.42 },
     { cor_a: [0.46, 0.4, 0.32], cor_b: [0.38, 0.33, 0.28], mistura: 0.72, queda: 0.7, brilho: 0.3 },
   ] as PaletaFolhagem[],
   neve_copa: { neve_por_s: 0.0003, degelo_c: 3, degelo_por_s: 0.0000875, limiar_c: 4.5 },

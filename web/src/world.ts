@@ -60,6 +60,8 @@ export interface WolfActor {
   foot: number;
   /** L14: os ossos dos pés, para a pegada nascer no toque da pata (`null` sem esqueleto). */
   patas?: LeitorPatas | null;
+  /** O pelo no estado do mundo: a neve em volta e a noite, de 0 a 1 (`criarEstiloCriatura`). */
+  pelo?: (neve: number, noite: number) => void;
   /** Comprimento do corpo (u) na escala `escalaNascenca`; o atual segue `root.scale` (fases do E5). */
   comprimento?: number;
   escalaNascenca?: number;

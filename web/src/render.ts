@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { EstiloAtmosfera, EstiloPos } from './estilo';
+import { corDaTela, type CorDaTela, type EstadoDaCor, type EstiloAtmosfera, type EstiloPos } from './estilo';
 import { glslRuido } from './glsl_comum';
 import type { NuvensUniforms } from './nuvens';
 import type { FundoAgua } from './agua_relevo_view';
@@ -16,7 +16,7 @@ import { criarOrdemOpacos } from './ordem_opacos';
 import { FORCA_NITIDEZ, GLSL_NITIDEZ, LINHA_NITIDEZ, pedeFxaa } from './nitidez';
 
 /** O que o passe do estilo lê a cada quadro (`main.ts` reutiliza o objeto). */
-export interface QuadroEstilo {
+export interface QuadroEstilo extends EstadoDaCor {
   /** Distância da câmera ao foco, na profundidade da câmera. */
   distanciaFoco: number;
   /** Altura do foco no mundo (a névoa baixa conta a partir dela). */
@@ -41,11 +41,6 @@ export interface QuadroEstilo {
   nublado: number;
   /** Fração da névoa baixa pela hora do sol (0–1): cheia só na hora dourada. */
   nevoa: number;
-  /** E8: céu fechado (0–1; chuva, neve, nublado): a saturação vai à do nublado. */
-  fechado: number;
-  /** Quanto é noite e quanto dela está sem lua (0–1): a saturação e a tinta das sombras vão às da noite. */
-  noite: number;
-  semLua: number;
   /** Quanto a pinça aproximou (0 na partida, 1 na mínima): alivia a bruma e firma o piso da névoa baixa (`nevoa_perto.ts`). */
   aproximacao: number;
   /** CÂMERA PRÓXIMA: a profundidade em que o véu fecha o mundo (infinita: sem véu) e a cor dele, a do horizonte. */
@@ -53,12 +48,6 @@ export interface QuadroEstilo {
   veu: THREE.Color;
   /** A força das serras pintadas além do véu (`alemDoVeu`), 0–1. */
   serras: number;
-}
-
-/** A saturação da tela: de dia a do tempo. De noite o olho perde a cor, e mais sem lua, quando o azul das flores e da água acenderia. */
-export function saturacaoDoQuadro(p: Pick<EstiloPos, 'saturacao' | 'saturacaoNublado' | 'saturacaoLuaCheia' | 'saturacaoLuaNova'>, q: Pick<QuadroEstilo, 'fechado' | 'noite' | 'semLua'>): number {
-  const dia = p.saturacao + (p.saturacaoNublado - p.saturacao) * q.fechado;
-  return dia + (p.saturacaoLuaCheia - dia) * q.noite + (p.saturacaoLuaNova - p.saturacaoLuaCheia) * q.semLua;
 }
 
 /**
@@ -202,6 +191,25 @@ const FRAG_MEIO = `
   }
 `;
 
+/** A tinta das sombras da tela: a do sol limpo, que vai à da hora dourada, à da neve no chão e à da noite. Com céu fechado não há hora dourada. */
+export class TintasDaSombra {
+  private readonly sol = new THREE.Color();
+  private readonly dourada = new THREE.Color();
+  private readonly neve = new THREE.Color();
+  private readonly noite = new THREE.Color();
+
+  definir(p: EstiloPos): THREE.Color {
+    this.dourada.set(p.tintaSombraDourado);
+    this.neve.set(p.tintaSombraNeve);
+    this.noite.set(p.tintaSombraNoite);
+    return this.sol.set(p.tintaSombra);
+  }
+
+  em(q: EstadoDaCor, saida: THREE.Color): THREE.Color {
+    return saida.copy(this.sol).lerp(this.dourada, q.dourado * (1 - q.fechado)).lerp(this.neve, q.neve).lerp(this.noite, q.noite);
+  }
+}
+
 export class Pipeline {
   readonly renderer: THREE.WebGLRenderer;
   /** AC8: prepara a lista da cena para a ordem dos opacos (`ordem_opacos.ts`; lê a chave a cada quadro). */
@@ -237,8 +245,8 @@ export class Pipeline {
   private readonly corBruma = new THREE.Color();
   private readonly corLuzLado = new THREE.Color();
   private readonly corNevoa = new THREE.Color();
-  private readonly corTintaSombra = new THREE.Color();
-  private readonly corTintaNoite = new THREE.Color();
+  private readonly tintas = new TintasDaSombra();
+  private readonly corTela: CorDaTela = { exposicao: 1, contraste: 1, saturacao: 1, forcaSombra: 0, forcaLuz: 0 };
   /** Passe em meia resolução do estilo (tilt-shift + feixes). */
   private readonly meioScene = new THREE.Scene();
   private meioTarget: THREE.WebGLRenderTarget;
@@ -537,7 +545,7 @@ ${GLSL_NITIDEZ}
           srgb = (srgb - 0.45) * kc + 0.45;
           srgb = clamp(srgb, 0.0, 1.0);
           l = dot(srgb, LUMA);
-          // Sombra colorida (verde-azulada) e luz quente, preservando o brilho.
+          // Sombra colorida (a tinta do estado do mundo) e luz quente, preservando o brilho.
           float ws = 1.0 - smoothstep(0.05, 0.5, l);
           float wl = smoothstep(0.5, 0.95, l);
           vec3 ts = uTintaSombra / max(dot(uTintaSombra, LUMA), 1e-3);
@@ -711,8 +719,7 @@ ${GLSL_NITIDEZ}
     u.uContraste.value = p.contraste;
     u.uSaturacao.value = p.saturacao;
     u.uLevantar.value = p.levantarPreto;
-    (u.uTintaSombra.value as THREE.Color).copy(this.corTintaSombra.set(p.tintaSombra));
-    this.corTintaNoite.set(p.tintaSombraNoite);
+    (u.uTintaSombra.value as THREE.Color).copy(this.tintas.definir(p));
     u.uForcaSombra.value = p.forcaSombra;
     (u.uTintaLuz.value as THREE.Color).set(p.tintaLuz);
     u.uForcaLuz.value = p.forcaLuz;
@@ -755,10 +762,13 @@ ${GLSL_NITIDEZ}
     (u.uLadoDir.value as THREE.Vector2).set(q.ladoX, q.ladoY);
     const aspecto = this.cssW / Math.max(1, this.cssH);
     u.uAspecto.value = aspecto;
-    u.uSaturacao.value = saturacaoDoQuadro(p, q);
-    u.uForcaSombra.value = p.forcaSombra + (p.forcaSombraNublado - p.forcaSombra) * q.fechado;
-    u.uForcaSombra.value += (p.forcaSombraNoite - u.uForcaSombra.value) * q.noite;
-    (u.uTintaSombra.value as THREE.Color).copy(this.corTintaSombra).lerp(this.corTintaNoite, q.noite);
+    const cor = corDaTela(p, q, this.corTela);
+    u.uExposicao.value = cor.exposicao;
+    u.uContraste.value = cor.contraste;
+    u.uSaturacao.value = cor.saturacao;
+    u.uForcaSombra.value = cor.forcaSombra;
+    u.uForcaLuz.value = cor.forcaLuz;
+    this.tintas.em(q, u.uTintaSombra.value as THREE.Color);
 
     const a = this.atmosfera;
     if (!a) return;

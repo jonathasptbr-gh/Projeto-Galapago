@@ -26,8 +26,9 @@ function* horasAte(segundos: number, calendario: CalendarioConfig, clima: ClimaC
   }
 }
 
-/** Põe em `superficie` o chão da hora `segundos`. */
+/** Põe em `superficie` o chão da hora `segundos`; no jogo novo, só a neve perene do alto. */
 export function superficieNaVolta(superficie: Superficie, segundos: number, calendario: CalendarioConfig, clima: ClimaConfig): void {
+  superficie.nascerNeve(new Tempo(calendario, { segundos }).estado().posicaoEstacao);
   if (segundos !== segundosDoJogoNovo(calendario)) superficie.reconstituir(horasAte(segundos, calendario, clima));
 }
 

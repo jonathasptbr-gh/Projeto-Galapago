@@ -166,9 +166,10 @@ describe('grama — sombreamento artificial', () => {
     };
     const baixo = media(0, lado / 2);
     const alto = media(lado / 2, lado);
-    // O gradiente gravado (fraco na arte pintada: 0,78 → 1,0; a base escura e
-    // fria é do shader) aparece na média: a metade de baixo é mais escura.
-    expect(baixo).toBeLessThan(alto * 0.95);
+    // O gradiente gravado aparece na média: a metade de baixo é mais escura. Mas é
+    // fraco (0,88 → 1,0), para o gramado se ler como massa.
+    expect(baixo).toBeLessThan(alto * 0.97);
+    expect(baixo).toBeGreaterThan(alto * 0.93);
     expect(alto).toBeGreaterThan(150);
 
     // Alfa continua BINÁRIO (0 ou 255) e os cantos continuam vazios.
