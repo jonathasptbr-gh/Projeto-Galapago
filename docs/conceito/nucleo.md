@@ -19,20 +19,7 @@ O que já se joga (barra, toque e marca, comer, dormir, caçadores, fases, relat
 - Nascem do ecossistema e têm mais de uma solução: a praga se resolve com fogo ou trazendo o predador dela.
 - O desafio não é conseguir o elemento: é entender o que o lugar precisa e resolver com o que se tem. Para isso o problema se vê a tempo e o jogador sabe onde cada planta nasce.
 - Os elementos também podem ser usados contra outros animais.
-
-## Pontos de interesse e eventos (decidido pelo operador)
-
-- **Ponto de interesse:** monumento ou elemento físico do mundo.
-- **Evento:** situação que pede ação, ou emergência.
-- **O problema é físico, nunca roteiro:** ele é um estado do mundo, e o que o mudar pelas mecânicas do jogo resolve, mesmo por um jeito que ninguém previu. A chuva pode apagar o incêndio; sem as árvores em volta, o raio cai na que sobrou.
-- **Sempre dá para resolver** com qualquer elemento ou com nenhum; com o oposto à tarefa, é muito mais complexo.
-- **Base das mecânicas** (fechada por enquanto): sete propriedades que valem para tudo, e que elementos, clima e animais mudam: molhado ou seco; queima ou não; peso; firmeza; altura; temperatura (evapora, resfria, congela, derrete); e atratividade.
-- **Atratividade:** alta, atrai (alimento, carisma) e também chama o caçador ou a atenção dele; baixa, espanta, faz fugir e mostra medo.
-- **Nenhum jeito vence tudo com facilidade:** cada método tem a sua dificuldade em cada tarefa, como dias enchendo a nascente até transbordar, ou a terra que rende pouco em água funda. Vencer pelo jeito mais difícil também é o jogo.
-- **Combinar elementos é bônus,** nunca exigência: resultado melhor ou caminho mais simples.
-- **Pontos que agradaram:** nascente entupida, árvore gigante sufocada por cipó, pedras que cantam e círculo de pedras. No círculo, a sequência existe porque a física pede (encher, aquecer, tapar, resfriar), não por senha.
-- **Eventos que agradaram:** incêndio rumo aos ninhos, enchente que ilha a manada, praga e animal descontrolado.
-- Proposta, a confirmar: o monumento não é ruína de gente, é natureza certinha demais, indício da simulação.
+- Os pontos de interesse, os eventos e a física que os resolve estão nos [desafios](desafios.md).
 
 ## Movimento curto e interação (decidido pelo operador)
 
