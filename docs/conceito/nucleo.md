@@ -30,7 +30,7 @@ O que já se joga (barra, toque e marca, comer, dormir, caçadores, fases, relat
 - **Andando, correndo ou em perigo** não há ícone, e dois toques são o pulo ou a técnica que o substitui.
 - **Segurar parado** alterna entre as duas formas.
 - **Segurar correndo** ativa a habilidade de movimento; a corrida é a básica.
-- **Um toque, andando ou correndo,** ativa a habilidade de alvo ou de percurso, como um tiro. O alvo é sempre o fim do caminho: não há mais trava em inimigo (decidido pelo operador). Um toque depois dele pode reagir ao primeiro disparo.
+- **Um toque, andando ou correndo,** ativa a habilidade de alvo ou de percurso, como um tiro. O alvo é sempre o fim do caminho: não há mais trava em inimigo. Um toque depois dele pode reagir ao primeiro disparo.
 - **Dois toques** são pulo, esquiva ou ataque (bote). O pulo automático basta em quase todo o jogo, então o gesto fica livre para técnicas especiais de movimento.
 
 ## Perigo e combate (decidido pelo operador)
@@ -44,12 +44,7 @@ O que já se joga (barra, toque e marca, comer, dormir, caçadores, fases, relat
 - **Duas vagas:** a forma atual e a anterior, com troca entre as duas. **Cada vaga tem o seu elemento, isolado** do da outra (decidido pelo operador). Experimentar um animal novo não traz arrependimento.
 - **A forma se merece** pela convivência (acompanhar, beber onde ele bebe, defender), não por um toque. O animal agressivo não deixa chegar perto para copiar (decidido pelo operador).
 - **O começo é a bola de pelo,** um slime peludo ([desenho](../estudos/bola-de-pelo/conceito-1-slime.jpg)): low poly, sem pernas, anda quicando (parada, carga, salto, pouso).
-- **A habilidade é da categoria** (decidido pelo operador), e o animal só a adapta ao arquétipo ou ao tamanho: o urso é bem maior que o lobo; a ave voa só na corrida, e com dois toques mergulha ou, no chão, sobe.
-- **As três habilidades de um elemento na mesma categoria se ligam** (decidido pelo operador): corrida, toque e pulo fazem combo entre si.
-- **Cada arquétipo tem uma de três categorias** (decidido pelo operador), que diz como o elemento entra nas habilidades. Os exemplos são dele, com terra, ao segurar correndo:
-  - **agressivo**, destrói e fere: junta uma onda de terra atrás de si, que desliza para a frente quando ele esbarra ou chega ao fim do caminho;
-  - **defensivo**, protege e constrói, em geral somando ao mundo: armadura de pedra, sem dano nem atordoamento durante a corrida;
-  - **evasivo**, move-se e escapa: corre por baixo da terra, mais devagar, imune a obstáculo e ataque da superfície.
+- **Cada arquétipo é agressivo, defensivo ou evasivo** (decidido pelo operador). A habilidade de cada elemento é da categoria, e o animal só a adapta; estão todas nas [habilidades](habilidades.md).
 
 ## Elementos
 
