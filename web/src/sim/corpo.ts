@@ -367,6 +367,8 @@ export class Corpo {
   _desvioRef = 0; // arco do último desvio (só encerra depois de folga)
   _desvioInicioS = 0; // arco onde o contorno começou (teto de teimosia)
   _desvioAngulo = 0; // ângulo do contorno em curso (anti-tremor)
+  /** O ponto do traço (px de arco) a que ela vai em reta depois de barrada; −1, nenhum. */
+  _quinaS = -1;
   // DIREÇÃO SUAVE (v0.11.3): o alvo pode mudar 2 px por quadro; a criatura não.
   _dirSuave: Vec2 = v2(0, 0);
   _olharSuave: Vec2 = v2(0, 0);
@@ -1077,14 +1079,10 @@ export class Corpo {
     this.autonomia = '';
     this._autoDestino = ZERO();
     // o traço mudou: o ponto depois do obstáculo é procurado de novo
-    this._rodeiaS = -1;
+    this._rodeiaS = this._quinaS = -1;
     if (reiniciar) {
       this.rotaT = 0;
-      this._desvios = 0;
-      this._desvioLado = 0;
-      this._desvioRef = 0;
-      this._desvioInicioS = 0;
-      this._desvioAngulo = 0;
+      this._largarDesvio();
       this._deslizeC = null;
       this._largarSaida();
       this._contornoS = 0;
@@ -1310,11 +1308,7 @@ export class Corpo {
     this.traco = [];
     this.tracoT = 0;
     this._barrado = false;
-    this._desvios = 0;
-    this._desvioLado = 0;
-    this._desvioRef = 0;
-    this._desvioInicioS = 0;
-    this._desvioAngulo = 0;
+    this._largarDesvio();
     this._inerciaT = 0;
     this.marcas = [];
     this._disparadas = {};
@@ -1473,6 +1467,8 @@ export class Corpo {
     this._mergulha = false;
     this._puloEncosta = false;
     this._puloAte = this._saltoPedra = null;
+    // o pulo passa do ponto a que ela ia: voltar a ele seria um vaivém
+    this._quinaS = -1;
     this.eventos.push('pulo:on');
     if (bote && d.bote) this._armarBote(d, alvos);
   }
@@ -2666,12 +2662,14 @@ export class Corpo {
     if (distance(base, this._contornoPos) > mundo.celulaPx * 0.5) {
       this._deslizeC = null;
       this._contornoPx = 0;
-      this._rodeiaS = -1;
+      this._rodeiaS = this._quinaS = -1;
       this._largarSaida();
     }
     this._contornoPos = base;
     if (this._rodeiaS < 0 && this._deslizeC && this._contornoPx > this._contato.rodeia_m * mundo.celulaPx) this._rodeiaS = this._depoisDoObstaculo(mundo);
-    let novo = this._rodeiaS >= 0 && !this.noAr() ? this._rodear(base, passo, mundo) : this._passoComDesvio(base, this._dirSuave, passo, destino, mundo, contorno || alvo.aoLado);
+    let novo = this._rodeiaS >= 0 && !this.noAr() ? this._rodear(base, passo, mundo)
+      : this._quinaS >= 0 ? this._irAQuina(base, passo, mundo)
+      : this._passoComDesvio(base, this._dirSuave, passo, destino, mundo, contorno || alvo.aoLado);
     const esbarrou = this._checarEsbarrao(base);
     // B48: o esbarrão na árvore interrompe o movimento e desfaz o caminho
     // (o jogador traça de novo); fica o tranco (`_esbarraoT`), parada.
@@ -2684,7 +2682,8 @@ export class Corpo {
       // B75: numa cunha entre pedras nem a tangente nem o leque passam: rodeia já
       if (this._deslizeC && this._rodeiaS < 0) this._contornoPx = this._contato.rodeia_m * mundo.celulaPx + 1;
       this._atualizarTracoT(dt, base);
-      this._tentarPuloAuto(mundo, base, this._dirSuave, passo, dt);
+      // nem contorno nem pulo, mas há reta livre até o traço logo à frente: vai a ele
+      if (!this._tentarPuloAuto(mundo, base, this._dirSuave, passo, dt) && !this.noAr() && this._rodeiaS < 0 && !this._deslizeC && this._acharQuina(base, mundo)) this._barrado = false;
       return base;
     }
     this._barrado = false;
@@ -3107,13 +3106,7 @@ export class Corpo {
         // (só no contorno de colisor fino; água, rocha e desnível seguem como eram)
         const contorno = this._desvioLeque(base, dir, passo, alvo, mundo, !this._desvioFino);
         if (contorno !== base) return contorno;
-      } else {
-        this._desvios = 0;
-        this._desvioLado = 0;
-        this._desvioRef = 0;
-        this._desvioInicioS = 0;
-        this._desvioAngulo = 0;
-      }
+      } else this._largarDesvio();
       return fim;
     }
     const bloq = this._primeiroBloqueio(base, ideal, mundo);
@@ -3355,6 +3348,47 @@ export class Corpo {
     return null;
   }
 
+  _largarDesvio(): void {
+    this._desvios = 0;
+    this._desvioLado = 0;
+    this._desvioRef = 0;
+    this._desvioInicioS = 0;
+    this._desvioAngulo = 0;
+  }
+
+  /** O primeiro ponto do traço em reta livre até 2 u adiante, com o traço livre por mais 2 u (ou até o fim) depois dele. */
+  _acharQuina(base: Vec2, mundo: Mundo): boolean {
+    const px = mundo.celulaPx, livre = (a: Vec2, b: Vec2): boolean => mundo.caminhoLivre(a, b, SUPERFICIE);
+    for (let s = this.rotaT + px / 4; s <= Math.min(this.rotaT + 2 * px, this.totalRota); s += PASSO_TERRENO) {
+      const p = this._pontoEmRota(s), q = this._pontoEmRota(s + px), r = this._pontoEmRota(s + 2 * px);
+      if (distance(p, base) < px / 6 || !livre(base, p) || !livre(p, q) || !livre(q, r) || this._ocupado(p, mundo)) continue;
+      this._quinaS = s;
+      return true;
+    }
+    return false;
+  }
+
+  /**
+   * Um passo na reta até o ponto da quina. A reta se confere de 4 em 4 px e passa
+   * por cima da lasca de falésia mais fina que isso, em que o passo miúdo pararia:
+   * aí ele cresce o bastante para passá-la. Chegando, o avanço no traço passa para lá.
+   */
+  _irAQuina(base: Vec2, passo: number, mundo: Mundo): Vec2 {
+    const alvo = this._pontoEmRota(this._quinaS), l = distance(alvo, base), rumo = normalized(sub(alvo, base));
+    for (let d = passo; d <= Math.max(passo, 2 * PASSO_TERRENO); d++) {
+      const p = d >= l ? alvo : add(base, mul(rumo, d));
+      if (!mundo.caminhoLivre(base, p, SUPERFICIE)) continue;
+      if (p === alvo) {
+        this.rotaT = Math.max(this.rotaT, this._quinaS);
+        this._quinaS = -1;
+        this._largarDesvio();
+      }
+      return p;
+    }
+    this._quinaS = -1;
+    return base;
+  }
+
   /**
    * O LEQUE de desvios (v0.6/v0.11.1): mantém o LADO escolhido (histerese) e
    * troca de lado se aquele não passar. Devolve `base` se nada passar.
@@ -3468,11 +3502,7 @@ export class Corpo {
     this.rotaT = 0;
     this.totalRota = 0;
     this._barrado = false;
-    this._desvios = 0;
-    this._desvioLado = 0;
-    this._desvioRef = 0;
-    this._desvioInicioS = 0;
-    this._desvioAngulo = 0;
+    this._largarDesvio();
     this._sprint = false;
     this.marcas = [];
     this._encerrarTraco();
