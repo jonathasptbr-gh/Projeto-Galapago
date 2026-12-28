@@ -4,7 +4,7 @@ import { altitudeDeBorda, elevacao, florestaLonga, sal, serraDoClima, umidade } 
 import { alturaJogoEm } from '../src/sim/mapa/altura_jogo';
 import { biomaDaCelula } from '../src/sim/mapa/habitat';
 import { gerarJanela } from '../src/sim/mapa/janela';
-import { motivosNaArea, zonaEm } from '../src/sim/mapa/mata_zonas';
+import { mataDaFloresta, motivosNaArea, zonaEm } from '../src/sim/mapa/mata_zonas';
 import { pesoDaMontanha, primeiraMontanha } from '../src/sim/mapa/montanha';
 import { raizesDosBarrancos } from '../src/sim/mapa/raizes_barranco';
 import { fbm } from '../src/sim/mapa/ruido';
@@ -192,7 +192,8 @@ describe('FV1: a floresta longa', () => {
       if (mata / n >= 0.95) telas.push(arvores.filter((t) => Math.abs(t.x - x) < 6 && Math.abs(t.z - z) < 10).length);
     }
     expect(telas.length).toBeGreaterThan(3);
-    expect(Math.min(...telas)).toBeGreaterThanOrEqual(5);
+    // Quatro só no salgueiral, de poucas copas e largas.
+    expect(Math.min(...telas)).toBeGreaterThanOrEqual(mataDaFloresta(x0 + 40, z0 + 40, s).nome === 'salgueiral' ? 4 : 5);
     expect(Math.max(...telas)).toBeLessThanOrEqual(20);
   });
 

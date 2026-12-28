@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { lerComCopas } from './copas_classicas';
 import { JANELAS_3_SEMENTES as JANELAS, janelaComVegetacao } from './apoio/janelas_flora';
 import { SALGUEIRO_ATE, type ArvoreMapa } from '../src/sim/mapa/vegetacao';
+import { mataEm } from '../src/sim/mapa/mata_zonas';
 import { aguaComBordaEm } from '../src/sim/mapa/relevo';
 import { FAIXA_MAX } from '../src/sim/mapa/porte';
 import { ESPECIES_F1 } from '../src/sim/mapa/flora_f1';
@@ -44,14 +45,15 @@ describe('T2 — espécies do ecossistema temperado', () => {
     expect(Object.keys(frutos.especies)).not.toContain('butia');
   });
 
-  it.each(JANELAS)('salgueiro só na frente da beira e pereira no lugar do butiá: semente %i, janela %i,%i', (s, x, z) => {
+  it.each(JANELAS)('salgueiro só na frente da beira ou no salgueiral, e pereira no lugar do butiá: semente %i, janela %i,%i', (s, x, z) => {
     for (const a of arvoresDe(s, x, z)) {
       expect(a.especie).not.toBe('palmeira');
       expect(a.especieF1).not.toBe('butia');
       if (a.especie === 'salgueiro') {
         const { agua, borda } = aguaComBordaEm(a.x, a.z, s);
         expect(agua).toBeNull();
-        expect(-borda).toBeLessThanOrEqual(SALGUEIRO_ATE + 1e-9);
+        // Longe da água, só no salgueiral da floresta longa, onde ele é a dona.
+        if (mataEm(Math.floor(a.x) + 0.5, Math.floor(a.z) + 0.5, s) !== 'salgueiral') expect(-borda).toBeLessThanOrEqual(SALGUEIRO_ATE + 1e-9);
         expect(a.faixaPorte!).toBeLessThanOrEqual(FAIXA_MAX.salgueiro);
       }
       if (a.especieF1 === 'pereira') expect(a.faixaPorte!).toBeLessThanOrEqual(FAIXA_MAX.pereira);
