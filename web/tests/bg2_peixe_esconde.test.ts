@@ -103,7 +103,7 @@ describe('BG2 — o peixe só some onde se esconde', () => {
       }
       // (o raso do lago fundo é uma faixa estreita: os peixes vão a ela)
       if (tipo === 'lago fundo') for (let x = x0 + 14.5; x < x1 - 14; x += 3) for (let z = z0 + 14.5; z < z1 - 14 && peixes.length < 5; z += 3) {
-        if (m.lago!(x, z) && m.prof(x, z) < 0.45 && m.borda!(x, z) > 0.6 && [[8, 0], [-8, 0], [0, 8], [0, -8]].some(([a, b]) => m.prof(x + a, z + b) > 1)) peixes.push(novoBicho('lago', 'peixe', x, z, x, z, hash2(x, z, 5), true));
+        if (m.lago!(x, z) && m.prof(x, z) > 0.03 && m.prof(x, z) < 0.45 && m.borda!(x, z) > 0.6 && [[8, 0], [-8, 0], [0, 8], [0, -8]].some(([a, b]) => m.prof(x + a, z + b) > 1)) peixes.push(novoBicho('lago', 'peixe', x, z, x, z, hash2(x, z, 5), true));
       }
       for (const p of peixes) {
         for (const veloz of [2.5, 7]) {
