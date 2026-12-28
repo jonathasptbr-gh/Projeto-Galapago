@@ -22,7 +22,7 @@ export interface AguasDaTrama { vaus: readonly Vau[]; lagos: ReadonlyArray<reado
 
 /** O passo (u) do traço e a maior inclinação (u/u) da trilha. */
 export const PASSO_DO_TRACO = 2;
-export const DESCE_MAX = 0.4;
+const DESCE_MAX = 0.4;
 /** Meia largura (u) da trilha, a do encontro de duas, a do platô e a do terreiro do cume. */
 const LARGO: readonly [number, number] = [1.8, 3.2];
 const ENCONTRO_LARGO: readonly [number, number] = [3.4, 5];

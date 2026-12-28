@@ -41,7 +41,7 @@ const S_ROCHA = 14197;
 /** Um paredão gigante, a face mais alta de um lado da montanha: o meio dela, o rumo (do cume para fora), a soma lisa ali, o desnível e a largura (× a do primeiro). */
 export interface Gigante { x: number; z: number; c: number; s: number; soma: number; alto: number; largo: number }
 
-/** Distância (u) à água em `(x, z)`, contínua, até `alcance`; `chao` é o chão ali, com a água e sem a rocha. */
+/** Distância (u) à água em `(x, z)`, aproximada (`distanciaDaAguaEm`), até `alcance`; `chao` é o chão ali, com a água e sem a rocha. */
 export interface LongeDaAgua {
   (x: number, z: number, alcance: number, semente: number): number;
   chao(x: number, z: number, semente: number): number;

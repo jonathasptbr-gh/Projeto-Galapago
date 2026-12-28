@@ -109,6 +109,7 @@ describe('MA4: pináculos e arcos', () => {
 describe('MA4: a laje rente ao chão', () => {
   it('há lajes nos patamares, uma aqui, outra ali, e nenhuma barra', () => {
     MONTANHA.ligada = true;
+    // Contadas em volta do cume, onde há mais: a trama de trilhas tomou o lugar de parte delas (nas sementes 42, 3, 7 e 99, de 60 para 37), e perto de um gigante só sobram umas poucas.
     const lajes = [42, 3].flatMap((s) => { const m = primeiraMontanha(s); return em(m.x, m.z, s, 80); }).filter((p) => p.forma === 'laje');
     expect(lajes.length).toBeGreaterThan(8);
     for (const p of lajes) expect(p.barra).toBe(false);

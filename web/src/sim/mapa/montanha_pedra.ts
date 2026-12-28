@@ -176,37 +176,54 @@ const ENTRE_PERNAS = 2.6;
 /** Em quantos u, de altura e de distância, essa rocha começa aos poucos. */
 const AOS_POUCOS: readonly [number, number] = [0.6, 2.4];
 
-/** 0..1: quanto o ponto está onde duas pernas do caminho, em níveis diferentes, se encostam. */
+/**
+ * 0..1: quanto o ponto está onde duas pernas do caminho, em níveis diferentes, se encostam. A conta é por pares de trechos, os dois lados iguais:
+ * comparar só o mais perto com os outros faria a rocha entrar e sair de uma vez onde o mais perto troca, no encontro de duas trilhas.
+ */
 function entrePernas(w: Mundo, x: number, z: number, c: NoCaminho): number {
+  if (c.meio <= APERTADO) return 0;
+  const n = 3 * medirTrechos(w, x, z), ate = c.beira + ENTRE_PERNAS + AOS_POUCOS[1];
   let quanto = 0;
-  if (c.meio > APERTADO) for (const id of w.grade.get(chave(Math.floor(x / GRADE), Math.floor(z / GRADE))) ?? []) {
-    const p = w.caminhos[id >> 16], i = id & 65535, sobe = Math.abs(p.h[i] - c.h) - OUTRO_NIVEL + AOS_POUCOS[0];
-    if (Math.abs(id - c.id) <= MESMA_PERNA || sobe <= 0) continue;
-    const falta = c.beira + ENTRE_PERNAS + AOS_POUCOS[1] - hipot(x - p.x[i], z - p.z[i]) + p.meia[i];
-    if (falta > 0) quanto = Math.max(quanto, smoothstep(0, AOS_POUCOS[0], sobe) * smoothstep(0, AOS_POUCOS[1], falta));
-    if (quanto === 1) break;
+  for (let a = 0; a < n && quanto < 1; a += 3) {
+    const junto = 1 - smoothstep(0, AOS_POUCOS[1], perto[a] - c.beira);
+    if (junto > quanto) for (let b = 0; b < n; b += 3) {
+      const sobe = Math.abs(perto[a + 1] - perto[b + 1]) - OUTRO_NIVEL + AOS_POUCOS[0];
+      if (sobe <= 0 || perto[b] >= ate || Math.abs(perto[a + 2] - perto[b + 2]) <= MESMA_PERNA) continue;
+      quanto = Math.max(quanto, junto * smoothstep(0, AOS_POUCOS[0], sobe) * smoothstep(0, AOS_POUCOS[1], ate - perto[b]));
+    }
   }
   return quanto;
 }
 
-/** Rascunho de `noCaminho`: a distância à beira, a altura e o número de cada trecho perto. */
+/** Rascunho de `medirTrechos`: a distância à beira, a altura e o número de cada trecho perto. */
 let perto = new Float64Array(1536);
+/** A distância (u) do ponto à linha do meio do trecho mais perto dela, na última medida. */
+let doMeio = Infinity;
 
-function noCaminho(w: Mundo, x: number, z: number): NoCaminho {
-  const o: NoCaminho = { beira: Infinity, meio: Infinity, h: 0, chao: 0, id: -1 }, ids = w.grade.get(chave(Math.floor(x / GRADE), Math.floor(z / GRADE)));
-  if (!ids) return o;
+/** Põe em `perto` os trechos da casa do ponto; devolve quantos. */
+function medirTrechos(w: Mundo, x: number, z: number): number {
+  const ids = w.grade.get(chave(Math.floor(x / GRADE), Math.floor(z / GRADE)));
+  doMeio = Infinity;
+  if (!ids) return 0;
   if (perto.length < 3 * ids.length) perto = new Float64Array(6 * ids.length);
-  let n = 0, ali = 0;
+  let n = 0;
   for (const id of ids) {
     const p = w.caminhos[id >> 16], i = id & 65535, dx = p.x[i + 1] - p.x[i], dz = p.z[i + 1] - p.z[i];
-    const t = clamp01(((x - p.x[i]) * dx + (z - p.z[i]) * dz) / (dx * dx + dz * dz)), d = hipot(x - p.x[i] - t * dx, z - p.z[i] - t * dz), b = d - p.meia[i] - t * (p.meia[i + 1] - p.meia[i]);
-    if (d < o.meio) o.meio = d;
-    const h = p.h[i] + t * (p.h[i + 1] - p.h[i]);
-    if (b < o.beira) { o.beira = b; o.id = id; ali = h; }
-    perto[n++] = b;
-    perto[n++] = h;
+    const t = clamp01(((x - p.x[i]) * dx + (z - p.z[i]) * dz) / (dx * dx + dz * dz)), d = hipot(x - p.x[i] - t * dx, z - p.z[i] - t * dz);
+    if (d < doMeio) doMeio = d;
+    perto[n++] = d - p.meia[i] - t * (p.meia[i + 1] - p.meia[i]);
+    perto[n++] = p.h[i] + t * (p.h[i + 1] - p.h[i]);
     perto[n++] = id;
   }
+  return ids.length;
+}
+
+function noCaminho(w: Mundo, x: number, z: number): NoCaminho {
+  const o: NoCaminho = { beira: Infinity, meio: Infinity, h: 0, chao: 0, id: -1 }, n = 3 * medirTrechos(w, x, z);
+  if (!n) return o;
+  let ali = 0;
+  o.meio = doMeio;
+  for (let k = 0; k < n; k += 3) if (perto[k] < o.beira) { o.beira = perto[k]; ali = perto[k + 1]; o.id = perto[k + 2]; }
   // A altura é a média dos trechos quase tão perto quanto o primeiro, da mesma perna ou de outra no mesmo nível: sem degrau na passagem de um ao outro.
   // Fora dele, para o chão vivo, o que pesa se alarga, e entram os outros caminhos, em qualquer nível.
   const larga = Math.min(ATE_ONDE, o.beira + MISTURA * (1 + clamp01(o.beira / MISTURA)));
@@ -332,12 +349,12 @@ function medirQuadro(w: Mundo, a: number, b: number, semente: number, longe: Lon
 /** Quanto (u) o caminho pode erguer ou cavar o chão a `d` u da lâmina: nada nela, pouco na margem e mais depressa dali em diante. */
 const NA_MARGEM_MEXE = 0.4;
 const MARGEM_ATE = 3;
-const FORA_MEXE = 1;
+const FORA_MEXE = 0.7;
 const mexeAte = (d: number): number => NA_MARGEM_MEXE * d + (FORA_MEXE - NA_MARGEM_MEXE) * Math.max(0, d - MARGEM_ATE);
 /** O corte começa a esta distância (u) da lâmina: mais perto, baixaria a margem, e a água ficaria acima do chão ao lado. */
 const CORTA_DE = 1.5;
 /** Quanto (u) mexe por unidade de distância de uma travessia, a partir de `CORREDOR[0]`: mais inclinada, a chegada não serviria de passagem. */
-const CHEGADA_MEXE = 2;
+const CHEGADA_MEXE = 1.2;
 /** Da beira do caminho, onde (u) o aplainado começa a se desfazer e onde acaba; e, com o caminho `DESNIVEL_ALTO` u acima ou abaixo do chão, onde: o talude fica mais largo, em vez de mais íngreme. */
 const OMBRO: readonly [number, number] = [2.4, 7];
 const OMBRO_ALTO: readonly [number, number] = [0, 9];
@@ -364,7 +381,8 @@ function rochaAli(w: Mundo, x: number, z: number, semente: number, c: NoCaminho,
   const s0 = sal(S + 1, semente), pe = ROCHA_DE + ROCHA_RUIDO * (ruidoValor(x / 26, z / 26, s0) - 0.5) + 3 * (ruidoValor(x / 7, z / 7, s0 + 1) - 0.5);
   let q = smoothstep(pe - 1, pe + 5, somaDaMontanha(x, z, semente));
   if (q <= 0) return SEM_ROCHA;
-  const entre = entrePernas(w, x, z, c), foge = entre * smoothstep(APERTADO, APERTADO + 1, c.meio) + (1 - entre) * smoothstep(0.3, 2.6, c.beira);
+  // Longe da beira e do meio, o ponto é rocha com outra perna ao lado ou sem ela.
+  const entre = c.beira >= 2.6 && c.meio >= APERTADO + 1 ? 0 : entrePernas(w, x, z, c), foge = entre * smoothstep(APERTADO, APERTADO + 1, c.meio) + (1 - entre) * smoothstep(0.3, 2.6, c.beira);
   if (foge <= 0) return SEM_ROCHA;
   const beira = BEIRA[0] + (BEIRA[1] - BEIRA[0]) * smoothstep(0.35, 0.75, ruidoValor(x / 19, z / 19, s0 + 2));
   q *= smoothstep(beira, beira + 3, agua);
@@ -396,24 +414,26 @@ function noDoMiolo(w: Mundo, x: number, z: number, semente: number, longe: Longe
   const c = noCaminho(w, x, z), [h, agua] = somaDaMontanha(x, z, semente) > ROCHA_DE - ROCHA_RUIDO ? chaoEAgua(w, x, z, semente, longe) : [longe.chao(x, z, semente), daAgua(w, x, z, LONGE_MESMO, semente, longe)], vivo = chaoVivo(w, x, z, c, h, semente, longe);
   if (somaDaMontanha(x, z, semente) <= 0) return vivo;
   const [q, inteira] = rochaAli(w, x, z, semente, c, agua, longe);
-  if (q <= 0) return vivo;
-  const seco = smoothstep(JUNTO_DA_AGUA[0], JUNTO_DA_AGUA[1], agua);
-  let y = h + (andar(x, z, h, sal(S + 2, semente)) - h) * seco;
+  // Junto da água não há andar nem parede de caminho: ali o chão é o vivo. Na margem confere a lâmina de fato, que `agua` erra.
+  let seco = q > 0 ? smoothstep(JUNTO_DA_AGUA[0], JUNTO_DA_AGUA[1], agua) : 0;
+  if (seco > 0 && seco < 1) seco *= smoothstep(1, 9, daLamina(w, x, z, semente, longe));
+  if (seco <= 0) return vivo;
+  let y = andar(x, z, h, sal(S + 2, semente));
   if (c.beira < 9) {
     // O caminho é um banco na encosta: morro acima há parede, abaixo nada o tapa.
     const junto = 1 - smoothstep(2.5, 9, c.beira), cima = smoothstep(-0.7, 0.7, h - c.h);
     y = Math.min(y, c.h + 0.15 + 8 * (1 - junto)) * (1 - cima) + Math.max(y, c.h + 2.6 * junto) * cima;
     // Aqui e ali, morro acima, a parede recua e deixa degraus de grama, que acompanham o caminho.
-    const escada = escadaAli(x, z, h - c.h, semente) * seco;
+    const escada = escadaAli(x, z, h - c.h, semente);
     if (escada > 0) {
       let degraus = c.h;
       for (let k = 0; k < ESCADA.quantos; k++) degraus += ESCADA.alto * smoothstep(-0.3, 0.3, c.beira - 0.9 - k * ESCADA.largo);
       const fim = 0.9 + ESCADA.quantos * ESCADA.largo;
       y += (degraus + Math.max(0, y - degraus) * smoothstep(fim - 0.3, fim + 1.6, c.beira) - y) * escada;
-      return vivo + (y - vivo) * (q + (inteira * smoothstep(0.3, 0.9, c.beira) - q) * escada);
+      return vivo + (y - vivo) * seco * (q + (inteira * smoothstep(0.3, 0.9, c.beira) - q) * escada);
     }
   }
-  return vivo + (y - vivo) * q;
+  return vivo + (y - vivo) * seco * q;
 }
 
 /** O miolo no ponto: a encosta em andares e o caminho, sem os blocos. Lido da mesma treliça que se desenha. */

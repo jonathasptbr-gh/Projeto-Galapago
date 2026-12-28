@@ -104,7 +104,9 @@ describe.each([33, 75, 92, 104, 112, 122, 42, 7])('semente %i', (s) => {
 
 const NO = 0.5;
 const LADOS = [[1, 0], [0, 1], [-1, 0], [0, -1]] as const;
-/** Os nós da treliça a até `raio` (u) da trilha e a menos de `agua` (u) da água: a altura com a trilha e sem ela, e se ali a rocha já pesa. */
+/** A menos disto (u) da água a trilha não faz parede de rocha; mais longe, a parede ao lado dela é desenho. */
+const SEM_PAREDE = 8;
+/** Os nós da treliça a até `raio` (u) da trilha e a menos de `agua` (u) da água: a altura com a trilha e sem ela, e se ali cabe parede de rocha. */
 function juntoDaAgua(s: number, raio = 11, agua = 16) {
   const nos = new Map<string, { i: number; j: number; com: number; sem: number; rocha: boolean; nivel: number | null }>(), vistos = new Set<number>(), n = raio / NO, em = (i: number, j: number) => nos.get(`${i},${j}`);
   for (const c of caminhosDaMontanha(s, LONGE_DO_RELEVO)) for (let k = 0; k < c.x.length; k++) if (LONGE_DO_RELEVO(c.x[k], c.z[k], 20, s) < 20) for (let a = -n; a <= n; a++) for (let b = -n; b <= n; b++) {
@@ -112,7 +114,7 @@ function juntoDaAgua(s: number, raio = 11, agua = 16) {
     if (a * a + b * b > n * n || vistos.has(i * 1e6 + j)) continue;
     vistos.add(i * 1e6 + j);
     if (LONGE_DO_RELEVO(x, z, agua, s) >= agua) continue;
-    nos.set(`${i},${j}`, { i, j, com: chaoDoMiolo(x, z, s, LONGE_DO_RELEVO), sem: LONGE_DO_RELEVO.chao(x, z, s), rocha: encostaDePedra(x, z, s, LONGE_DO_RELEVO) > 0.05, nivel: LONGE_DO_RELEVO.nivel(x, z, s) });
+    nos.set(`${i},${j}`, { i, j, com: chaoDoMiolo(x, z, s, LONGE_DO_RELEVO), sem: LONGE_DO_RELEVO.chao(x, z, s), rocha: LONGE_DO_RELEVO(x, z, SEM_PAREDE, s) >= SEM_PAREDE && encostaDePedra(x, z, s, LONGE_DO_RELEVO) > 0.05, nivel: LONGE_DO_RELEVO.nivel(x, z, s) });
   }
   return { nos: [...nos.values()], em };
 }
@@ -140,6 +142,9 @@ describe.each([33, 120, 27, 112, 40, 172])('semente %i', (s) => {
       }
       if (rocha) continue;
       for (const [a, b] of LADOS.slice(0, 2)) {
+        // Em 2 u, onde o terreno desce menos de 45°, talude de mais de 66° já é muro (a falésia do jogo começa em 70°).
+        const l = em(i + 4 * a, j + 4 * b);
+        if (l && !l.rocha && Math.abs(l.com - com) > 4.5 && Math.abs(l.sem - sem) < 2) erro('talude', i, j, l.com - com);
         const o = em(i + a, j + b);
         if (!o || o.rocha) continue;
         pares++;

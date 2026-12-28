@@ -222,7 +222,7 @@ export function naPedraDaMontanha(x: number, z: number, raio: number, semente: n
   for (let k = 0; k < 8; k++) if (tem(x + raio * Math.cos((k * Math.PI) / 4), z + raio * Math.sin((k * Math.PI) / 4))) return true;
   return tem(x, z);
 }
-/** Distância (u, até `alcance`) à água no ponto, contínua (a `borda` de `aguaComBordaEm` acaba na caixa do rio). */
+/** Distância (u, até `alcance`) à água no ponto, aproximada: erra uns 4 u e salta até 8 (a `borda` de `aguaComBordaEm` acaba na caixa do rio). */
 export const distanciaDaAguaDoRelevo = (x: number, z: number, alcance: number, semente: number): number => longeDaAgua(x, z, alcance, semente);
 
 /** MA3: a água mais perto do ponto, até `alcance` (u): distância à linha dela, força da corrente e quanto é lago. */
