@@ -5,9 +5,9 @@
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { atualizarFluidezAgua, configurarQualidadeAgua, copiarFundoAgua, definirPesoCheia, materialAguaRasa } from '../src/agua_relevo_view';
+import { atualizarFluidezAgua, definirPesoCheia, materialAguaRasa } from '../src/agua_relevo_view';
 import { CAUSTICA_LADO, pixelsCaustica, texturaDaCaustica } from '../src/agua_caustica';
-import { PERFIS } from '../src/qualidade';
+import { PERFIL, perfilDoModo, type Perfil } from '../src/qualidade';
 import { etapasDoJogo, type ContextoTesteGpu } from '../src/teste_gpu_jogo';
 import { compilar } from './apoio/shader';
 
@@ -56,7 +56,7 @@ describe('AC16 — a cáustica e as etapas da água', () => {
 
   it('AC17: as etapas da água seguem o perfil, as escolhas e a chuva (as que não mediam nada saíram)', () => {
     let cena = new THREE.Scene();
-    const ctx = (perfil: (typeof PERFIS)[keyof typeof PERFIS]): ContextoTesteGpu => ({
+    const ctx = (perfil: Perfil): ContextoTesteGpu => ({
       pipeline: { dpr: 1 } as never,
       cena,
       camera: () => new THREE.OrthographicCamera(),
@@ -72,7 +72,7 @@ describe('AC16 — a cáustica e as etapas da água', () => {
     });
     const sempre = ['agua-luz', 'agua-contato', 'agua-movimento'];
     const daAgua = (ids: string[]): string[] => ids.filter((id) => id.startsWith('agua-') && !sempre.includes(id));
-    const ids = (p: (typeof PERFIS)[keyof typeof PERFIS]): string[] => {
+    const ids = (p: Perfil): string[] => {
       try {
         return daAgua(etapasDoJogo(ctx(p)).map((e) => e.id));
       } catch {
@@ -80,41 +80,28 @@ describe('AC16 — a cáustica e as etapas da água', () => {
       }
     };
     // Sem rio nem lago na cena, ninguém lê o espelho: ficam a refração e a cópia da cena.
-    expect(ids(PERFIS.alta)).toEqual(['agua-sem-refracao', 'agua-copia']);
+    expect(ids(PERFIL)).toEqual(['agua-sem-refracao', 'agua-copia']);
     // Céu limpo, com um lago: entram também o reflexo e o espelho.
     const lago = new THREE.Mesh(new THREE.BufferGeometry(), materialAguaRasa(undefined, { fixa: true }));
     lago.name = 'lago_rio';
     cena.add(lago);
-    expect(ids(PERFIS.alta)).toEqual(['agua-reflexo-ceu', 'agua-sem-refracao', 'agua-copia', 'agua-espelho']);
-    expect(ids(PERFIS.media)).toEqual([]);
-    expect(ids(PERFIS.baixa)).toEqual([]);
+    expect(ids(PERFIL)).toEqual(['agua-reflexo-ceu', 'agua-sem-refracao', 'agua-copia', 'agua-espelho']);
+    expect(ids(perfilDoModo('artistico'))).toEqual([]);
     // Chovendo, com a lâmina das poças na tela: as das poças entram.
     const pocas = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial());
     pocas.name = 'pocas_relevo';
     cena = new THREE.Scene();
     cena.add(pocas, lago);
     atualizarFluidezAgua({ chuva: 1, criatura: null, obstaculos: [] });
-    expect(ids(PERFIS.alta)).toEqual(['agua-sem-pocas', 'agua-reflexo-ceu', 'agua-sem-refracao', 'agua-copia', 'agua-espelho']);
+    expect(ids(PERFIL)).toEqual(['agua-sem-pocas', 'agua-reflexo-ceu', 'agua-sem-refracao', 'agua-copia', 'agua-espelho']);
     // Na cheia a lâmina da grade cobre o lago, que some: as duas do espelho mediriam zero.
     definirPesoCheia(1);
-    expect(ids(PERFIS.alta)).toEqual(['agua-sem-pocas', 'agua-sem-refracao', 'agua-copia']);
+    expect(ids(PERFIL)).toEqual(['agua-sem-pocas', 'agua-sem-refracao', 'agua-copia']);
     definirPesoCheia(0);
-    expect(ids(PERFIS.alta)).toContain('agua-espelho');
-    expect(ids(PERFIS.media)).toEqual(['agua-sem-pocas']);
+    expect(ids(PERFIL)).toContain('agua-espelho');
+    expect(ids(perfilDoModo('artistico'))).toEqual(['agua-sem-pocas']);
     atualizarFluidezAgua({ chuva: 0, criatura: null, obstaculos: [] });
     for (const fora of ['agua-sem-causticas', 'agua-reflexo-sem-desfoque', 'agua-reflexo-16-passos', 'agua-sem-r8-b45', 'agua-chuva-1-camada', 'agua-caustica-nova', 'agua-poca-na-grama', 'agua-raio', 'agua-riscos-textura', 'agua-sem-riscos'])
-      expect(etapasDoJogo(ctx(PERFIS.alta)).map((e) => e.id)).not.toContain(fora);
-  });
-
-  it('ANÉIS DE CHUVA: as grades do perfil vão direto ao uniform (2 no ALTA, 1 no MÉDIA), também a cada lâmina desenhada', () => {
-    const sh = compilar(materialAguaRasa());
-    configurarQualidadeAgua(true, true, 'cena', PERFIS.alta.fluidezAgua);
-    copiarFundoAgua({ getRenderTarget: () => null } as never);
-    expect(sh.uniforms.uAguaChuvaCamadas.value).toBe(2);
-    configurarQualidadeAgua(false, true, 'ceu', PERFIS.media.fluidezAgua);
-    copiarFundoAgua({ getRenderTarget: () => null } as never);
-    expect(sh.uniforms.uAguaChuvaCamadas.value).toBe(1);
-    configurarQualidadeAgua(true, true, 'cena');
-    expect(sh.uniforms.uAguaChuvaCamadas.value).toBe(2);
+      expect(etapasDoJogo(ctx(PERFIL)).map((e) => e.id)).not.toContain(fora);
   });
 });

@@ -1,8 +1,7 @@
 /**
  * Fim das copas de reserva: a copa clássica `Folhas_*` não vai mais ao jogo
- * (`flora.json`/`flora_f1.json` levam só o resumo; as copas em cartões estão em
- * `flora_estilo_copas.json`). Os testes de FORMA da copa medem a copa clássica
- * na própria oficina, que é de onde a T3 e o estilo saem.
+ * (`flora.json`/`flora_f1.json` levam só o resumo). Os testes de FORMA da copa medem a copa clássica
+ * na própria oficina, que é de onde a T3 sai.
  */
 import { readFileSync } from 'node:fs';
 import especiesJson from '../../dados/flora_especies.json';
@@ -27,16 +26,11 @@ export const COPAS_CLASSICAS: Readonly<Record<string, Malha>> = Object.fromEntri
 /**
  * Um arquivo de `public/data` como era antes do fim das reservas, para os
  * testes de forma: `flora.json`/`flora_f1.json` com a copa clássica completa
- * e as âncoras cruas (o jogo as levava à casca); `flora_estilo.json` com as
- * copas em cartões.
+ * e as âncoras cruas (o jogo as levava à casca).
  */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export function lerComCopas(arquivo: string): any {
   const json = JSON.parse(readFileSync(`public/data/${arquivo}`, 'utf8'));
-  if (arquivo === 'flora_estilo.json') {
-    const copas = JSON.parse(readFileSync('public/data/flora_estilo_copas.json', 'utf8')).meshes;
-    return { ...json, meshes: { ...json.meshes, ...copas } };
-  }
   const meshes = { ...json.meshes };
   for (const nome of Object.keys(meshes)) if (COPAS_CLASSICAS[nome]) meshes[nome] = COPAS_CLASSICAS[nome];
   const ancoras = ANCORAS_CRUAS[arquivo];

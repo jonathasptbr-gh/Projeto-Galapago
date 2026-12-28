@@ -47,11 +47,12 @@ import { fluxoVisualGrade } from './sim/agua_poca';
 import { espelho, informarAnimal } from './agua_espelho';
 import {
   aquecerReflexoDaAgua, atualizarFluidezAgua, atualizarLuzDaAgua, configurarQualidadeAgua, criarPocas, ligarFundoAgua, ligarReflexoDaAgua,
-  definirPesoCheia, obstaculosDoPerfilAgua, regiaoDaCamera, type FluidezQuadro,
+  definirPesoCheia, regiaoDaCamera, type FluidezQuadro,
 } from './agua_relevo_view';
 import { fixarTempoDaBeira } from './beira_viva_view';
 import { adiarEpicentros, avancarRastroAgua, criarRastroAgua, tempoDoPasso, densidadeAneisChuva, fluxoVisual, obstaculosNoCorte, obstaculosMaisPerto,
   velocidadeCorrenteza, type BocaPluma, type ObstaculoAgua, type ObstaculoNoCorte } from './sim/agua_fluidez';
+import { MAX_OBSTACULOS_AGUA } from './agua_correnteza';
 import { LONGE_DO_RELEVO, aguaComBordaEm, aguaFixaEm, baciasDoRelevo, naPedraDaMontanha, tetoAguaFixaEm } from './sim/mapa/relevo';
 import { corpoNaBoia, ondasDaBoia } from './sim/boia_rastro';
 import { pintarPocaNaGrama } from './poca_grama';
@@ -77,7 +78,7 @@ import { abrigoDeCaidas, ponteDeCaidas, troncoAntigoEm, type FormaCaida } from '
 import { cascaDaArvore, galhoDaArvore } from './sim/flora_plano';
 import { encostaSemPlanta } from './sim/mapa/montanha';
 
-import { naClareira, pisoDaMata, sombraNaZona } from './sim/mapa/mata_zonas';
+import { biomaDaMata, naClareira, pisoDaMata, sombraNaZona } from './sim/mapa/mata_zonas';
 import { serraEm } from './sim/mapa/serra';
 import { pedraSoltaEm } from './sim/mapa/chao_pedras';
 import { chunksDasLajes } from './sim/mapa/chao_pedras';
@@ -248,7 +249,7 @@ import terrenosJson from '../../dados/terrenos.json';
 import estiloJson from '../../dados/estilo.json';
 import { crescerDaGramaNaArea, gramaDesenhada, type CrescerDaGrama } from './sim/mapa/grama_chunk';
 import { NeveDaVista, feixesDoHorario, lerEstilo } from './estilo';
-import { definirCopaEmMassa, definirFolhagemT3, falhasDaCopa, floraIncompleta, instalarQuedaSeguraT3 } from './flora_detalhada';
+import { definirCopaEmMassa, falhasDaCopa, floraIncompleta, instalarQuedaSeguraT3 } from './flora_detalhada';
 import { ESMAECER, ESTADO_ESMAECER } from './sombra_esmaecer';
 import {
   RAJADA_TESTE, SOPRO_PULO_TESTE, alvoDaVirada, apagarChavesAposentadas, rotuloRajadaTeste, rotuloSoproPulo, rotuloVirada,
@@ -264,7 +265,7 @@ import { consultasComSelos } from './sim/agua_editada';
 import { EsperaBacias } from './sim/espera_bacias';
 import type { Abalo, TipoAbalo, VentoMicro } from './sim/abalo';
 import { criarQuedaDeFrutos, ligarBotoesFrutos } from './frutos_queda';
-import { CHAVE_MODO, PERFIS, ROTULO_MODO, dprTravado, ladoDoMapaDeSombra, perfilDoModo, modoInicial, proximoModo, qualidadeInicial, type NomeModo, type NomeQualidade } from './qualidade';
+import { CHAVE_MODO, PERFIL, ROTULO_MODO, dprTravado, ladoDoMapaDeSombra, perfilDoModo, modoInicial, proximoModo, type NomeModo } from './qualidade';
 import { OTIM } from './otim';
 import { EMULACAO_MEDIUMP, ULTIMO_MEDIUMP } from './fragmento_mediump';
 import { conferirMatrizes, congelarFixo } from './matrizes_fixas';
@@ -490,28 +491,19 @@ const CORES_FEIXES = {
   tarde: new THREE.Color(ESTILO.atmosfera.feixesCorTarde),
 };
 
-/**
- * PERFIL DE QUALIDADE (`qualidade.ts`): ALTA, fora do menu (o menu só tem o
- * MODO); `?qualidade=media|baixa` na URL para os testes; nada guardado o
- * escolhe. Aplicado na partida;
- * o mapa de sombra e as partículas entram quando a cena existe.
- */
-const qualidade: NomeQualidade = qualidadeInicial(location.search);
-/** O `dpr` do perfil atual, com o lado menor do desenho travado em 720 px (2026-12-16). */
+/** O `dpr` do jogo, com o lado menor do desenho travado em 720 px (2026-12-16). */
 function dprDoPerfil(): number {
-  return dprTravado(PERFIS[qualidade].dpr, window.innerWidth, window.innerHeight);
+  return dprTravado(PERFIL.dpr, window.innerWidth, window.innerHeight);
 }
 pipeline.dpr = dprDoPerfil();
-pipeline.setQualidade(PERFIS[qualidade].feixes, PERFIS[qualidade].tiltShift, PERFIS[qualidade].fxaa);
 ligarFundoAgua(pipeline.fundoAgua);
 ligarReflexoDaAgua(pipeline);
-// Um programa extra só no boot, em qualquer perfil: voltar para ALTA não compila nada.
 pipeline.aquecer();
 // AC21: no ensaio o modo é o padrão (nem a URL nem o guardado do jogador).
 let modo: NomeModo = ENSAIO ? modoInicial('', null) : modoInicial(location.search, lerPreferencia(CHAVE_MODO));
 function aplicarAgua(): void {
-  const p = perfilDoModo(PERFIS[qualidade], modo), plana = modo === 'artistico';
-  configurarQualidadeAgua(p.refracaoAgua, p.causticas, p.reflexoAgua, p.fluidezAgua);
+  const p = perfilDoModo(modo), plana = modo === 'artistico';
+  configurarQualidadeAgua(p.refracaoAgua, p.causticas, p.reflexoAgua);
   definirAguaPlana(plana);
   // A mancha macia dos juncos borraria a cor lisa.
   OTIM.sombraJunco = !plana;
@@ -528,10 +520,8 @@ function aplicarModo(): void {
   ceu?.definirSombra(modo === 'artistico' ? a : ESTILO.luz);
   hud.setModo(ROTULO_MODO[modo]);
 }
-const ladoDaSombra = (): number => ladoDoMapaDeSombra(PERFIS[qualidade], modo, ESTILO.artistico);
+const ladoDaSombra = (): number => ladoDoMapaDeSombra(modo, ESTILO.artistico);
 aplicarModo();
-// T3: a copa de ramos só nas qualidades alta e média (antes da flora nascer).
-definirFolhagemT3(PERFIS[qualidade].folhagemT3);
 
 let world: World | null = null;
 let cenaJanela: CenaJanela | null = null;
@@ -979,7 +969,6 @@ function registrarShift(dados: Record<string, unknown>): void {
 /** AC21: a configuração de teste em uso, para o resultado dos testes (duas medidas só se comparam com a mesma). */
 function configuracaoDeTeste(): Record<string, unknown> {
   return {
-    qualidade,
     modo,
     limite_quadros: limiteQuadros.ritmo.fps,
     hud: { caminho_so_destino: ESTILO_CAMINHO.soDestino, fps_na_tela: hud.fpsNaTela.ligada },
@@ -1004,7 +993,7 @@ const testeGpu = new TesteGpuJogo({
   camera: () => rig.camera,
   sol: () => world?.sun ?? null,
   lobo: () => world?.wolf.root ?? null,
-  perfil: () => ({ ...perfilDoModo(PERFIS[qualidade], modo), sombraMapa: ladoDaSombra() }),
+  perfil: () => ({ ...perfilDoModo(modo), sombraMapa: ladoDaSombra() }),
   chegarPerto: (perspectiva) => {
     const altura = rig.height, ligada = CAMERA_PROXIMA.ligada;
     const por = (h: number, proxima: boolean): void => {
@@ -1022,7 +1011,7 @@ const testeGpu = new TesteGpuJogo({
   estavel: () =>
     (ENSAIO ? janelaPronta() : !coordenador?.pendente && (coordenador?.prefetch?.fase ?? 'pronto') === 'pronto') && !corpo?.emRota() && !corpo?.emInercia(),
   aoTerminar: recomecarMetricas,
-  dadosRegistro: () => ({ versao: VERSAO, build: BUILD, qualidade, modo, buffer: pipeline.getSize(), dispositivo: dispositivo() }),
+  dadosRegistro: () => ({ versao: VERSAO, build: BUILD, modo, buffer: pipeline.getSize(), dispositivo: dispositivo() }),
   semente: () => mapaJanela?.semente ?? gerente?.semente ?? 42,
   edicoes: () => edicoesRelevo,
 });
@@ -1136,7 +1125,7 @@ function iniciarEnsaio(): void {
       renderer: () => pipeline.renderer, quadro: quadroDoLoop, cargaGpu: () => testeGpu.carga.relance(), cargaCpu,
     })),
     dadosRegistro: () => ({
-      versao: VERSAO, build: BUILD, qualidade, dpr: pipeline.dpr, buffer: pipeline.getSize(), modo,
+      versao: VERSAO, build: BUILD, dpr: pipeline.dpr, buffer: pipeline.getSize(), modo,
       configuracao: configuracaoDeTeste(), dispositivo: dispositivo(),
     }),
     // O último resultado da aba é de outra rodada: aqui, só o resto do registro.
@@ -1217,7 +1206,7 @@ let opcoesClima: OpcaoForcar[] = [];
 let ceu: Ceu | null = null;
 let particulas: Particulas | null = null;
 /** Partículas sempre ligadas (decisão do operador, 2026-12-04). */
-let modoParticulas: ModoParticulas = PERFIS[qualidade].particulas;
+const MODO_PARTICULAS: ModoParticulas = 'ligado';
 let velocidade = velocidadeValida(Number(lerPreferencia('galapago-velocidade') ?? '1'));
 /** Sensibilidade do traço do dedo (slider em CONTROLE E CÂMERA, 2026-12-15). */
 let sensTraco = sensibilidadeTraco(lerPreferencia('galapago-sens-traco'));
@@ -1469,13 +1458,12 @@ function passoVentoVisivel(dt: number, aqui: Vec2, posicaoEstacao: number): void
   const g = world.grama.uniforms;
   const ventoAqui = { bandas: g.uRajadas.value as Float32Array, base: g.uVentoBase.value as number,
     dirX: world.wind.dir.value.x, dirZ: world.wind.dir.value.y, sopro: g.uSopro.value as Float32Array };
-  const orcamento = qualidade === 'baixa' ? 0.5 : 1;
-  ventoVisivel.simulacao.atualizar({ dt, focoX: aqui.x, focoZ: aqui.y, vento: ventoAqui, orcamento }, amostraChaoVento);
+  ventoVisivel.simulacao.atualizar({ dt, focoX: aqui.x, focoZ: aqui.y, vento: ventoAqui }, amostraChaoVento);
   const foco = rig.focus;
-  arVento.veus.atualizar(dt, foco, ventoAqui, alturaDoAr, orcamento);
+  arVento.veus.atualizar(dt, foco, ventoAqui, alturaDoAr);
   const lugar = (x: number, z: number): LugarDaPeca => lugarDaPeca(x, z, ESTILO.chao, amostraChaoVento(x, z)?.umidade ?? 0, folhasDoChaoAgora().ate, world!.grama?.quenteEm(x, z));
-  arVento.anel.atualizar({ dt, sopro: ventoAqui.sopro, orcamento, peca: (x, z, s) => arVento.soltas.pecaDoRolo(x, z, s, lugar(x, z)) }, amostraChaoVento, alturaDoAr);
-  if (particulas) arVento.soltas.atualizar({ dt, foco, vento: ventoAqui, posicaoEstacao, orcamento, lugar, ...particulas.folhasAgora }, amostraChaoVento, alturaDoAr);
+  arVento.anel.atualizar({ dt, sopro: ventoAqui.sopro, peca: (x, z, s) => arVento.soltas.pecaDoRolo(x, z, s, lugar(x, z)) }, amostraChaoVento, alturaDoAr);
+  if (particulas) arVento.soltas.atualizar({ dt, foco, vento: ventoAqui, posicaoEstacao, lugar, ...particulas.folhasAgora }, amostraChaoVento, alturaDoAr);
 }
 
 /**
@@ -1502,13 +1490,13 @@ function patasDoLobo(): number[] | undefined {
   }
   return patasXZ;
 }
-/** N1: os obstáculos mais perto, refeitos só quando a lista, o ponto ou o perfil mudam. */
-const memoPerto = { lista: null as readonly ObstaculoNoCorte[] | null, x: Number.NaN, z: Number.NaN, n: -1, r: [] as ObstaculoNoCorte[] };
-function obstaculosDoQuadro(lista: ObstaculoNoCorte[], x: number, z: number, n: number): ObstaculoNoCorte[] {
+/** N1: os obstáculos mais perto, refeitos só quando a lista ou o ponto mudam. */
+const memoPerto = { lista: null as readonly ObstaculoNoCorte[] | null, x: Number.NaN, z: Number.NaN, r: [] as ObstaculoNoCorte[] };
+function obstaculosDoQuadro(lista: ObstaculoNoCorte[], x: number, z: number): ObstaculoNoCorte[] {
   const m = memoPerto;
-  if (m.lista !== lista || m.x !== x || m.z !== z || m.n !== n) {
-    m.r = obstaculosMaisPerto(lista, x, z, n);
-    m.lista = lista; m.x = x; m.z = z; m.n = n;
+  if (m.lista !== lista || m.x !== x || m.z !== z) {
+    m.r = obstaculosMaisPerto(lista, x, z, MAX_OBSTACULOS_AGUA);
+    m.lista = lista; m.x = x; m.z = z;
   }
   return m.r;
 }
@@ -1565,9 +1553,8 @@ function atualizarFluidez(dt: number, pausa: boolean): void {
     if (!pausa) respingosAgua.simulacao.atualizar({ tempo: tempoRastro, x, z,
       andando: corpo.emDeslocamento() && !corpo.ataque,
       noAr: corpo.noAr(), dirX: corpo.olhar.x, dirZ: corpo.olhar.y,
-      contatos: pes ? contatosPatas : [], corpo: peitoLobo ? contatoCorpo : undefined }, PERFIS[qualidade].respingosAgua);
-    const n = obstaculosDoPerfilAgua();
-    if (n > 0 && cenaJanela) obstaculos = obstaculosDoQuadro(obstaculosDoRastro(cenaJanela.obstaculosAgua()), x, z, n);
+      contatos: pes ? contatosPatas : [], corpo: peitoLobo ? contatoCorpo : undefined });
+    if (cenaJanela) obstaculos = obstaculosDoQuadro(obstaculosDoRastro(cenaJanela.obstaculosAgua()), x, z);
   }
   const lobo = world?.wolf.root;
   informarAnimal(lobo && criatura
@@ -1575,7 +1562,7 @@ function atualizarFluidez(dt: number, pausa: boolean): void {
   if (!pausa) pulsoAgua = false;
   ultimosObstaculosAgua = obstaculos;
   // B51b: as ondas dos bichos (fuga e arranque do peixe, mergulho do sapo) entram no fim da
-  // lista; o corte pelo perfil é de `rastroNaTela`, aos poucos.
+  // lista; o corte no teto é de `rastroNaTela`, aos poucos.
   const ondasMicro = microfauna?.ondas(time) ?? [];
   const epicentros = adiarEpicentros(historicoAgua.epicentros, atrasoRastro).concat(ondasMicro);
   if (world?.grama) {
@@ -1719,7 +1706,7 @@ const mundoMicro: MundoMicroView = {
     }
     return melhor;
   },
-  bioma: (x, z) => (mapaJanela ? biomaNaJanela(mapaJanela, x, z) : 'planicie'),
+  bioma: (x, z) => (mapaJanela ? biomaDaMata(biomaNaJanela(mapaJanela, x, z), x, z, mapaJanela.semente) : 'planicie'),
   lago: (x, z) => !!mapaJanela && aguaComBordaEm(x, z, mapaJanela.semente).agua?.tipo === 'lago',
   // As pedras grandes na água: o peixe se esconde no vão entre duas.
   pedras: (x, z, raio) => {
@@ -2292,8 +2279,7 @@ function snapshot(): string {
       alvos: alvos.length,
       camera,
       cameraAuto: cameraAuto.ligada,
-      particulas: modoParticulas,
-      qualidade,
+      particulas: MODO_PARTICULAS,
       clima_forcado: clima?.forcado ?? null,
       tempo: relogio,
       clima: climaAgora
@@ -3479,19 +3465,13 @@ function atualizarJanela(): void {
 }
 
 
-function aplicarQualidade(): void {
-  const p = PERFIS[qualidade];
-  pipeline.setQualidade(p.feixes, p.tiltShift, p.fxaa);
-  aplicarAgua();
+/** Na partida, com a cena pronta: a resolução e o mapa de sombra. */
+function aplicarResolucaoESombra(): void {
   const dpr = dprDoPerfil();
   if (pipeline.dpr !== dpr) pipeline.setDpr(dpr);
-  modoParticulas = p.particulas;
-  particulas?.definirModo(modoParticulas);
-  definirFolhagemT3(p.folhagemT3);
   // Sem programa novo: o mapa é refeito no tamanho novo no próximo quadro.
   ajustarCaixaSombra();
-  // L3.5: perfil novo (copa, mapa, materiais): o mapa de sombra guardado é refeito.
-  invalidarSombra('qualidade');
+  invalidarSombra('partida');
   refazerOutraFaixa();
 }
 
@@ -3819,7 +3799,7 @@ function alocarOutraFaixa(): void {
 
 /** Quanto a tela fica quieta antes de refazer o mapa da outra faixa. */
 const ESPERA_OUTRA_FAIXA_MS = 400;
-/** O giro do aparelho, a janela e a troca de perfil soltam o mapa da outra faixa: ele nasce de novo aqui, não na pinça. */
+/** O giro do aparelho, a janela e a troca de modo soltam o mapa da outra faixa: ele nasce de novo aqui, não na pinça. */
 const refazerOutraFaixa = aposAssentar(alocarOutraFaixa, ESPERA_OUTRA_FAIXA_MS);
 
 /** A pinça saiu da faixa da caixa: troca a caixa (e o mapa) para a outra. */
@@ -4395,7 +4375,7 @@ function quadroDoLoop(now: number): void {
       chuva: climaAgora?.chuva ?? 0, tempo: time, camera: rig.camera, foco: rig.focus, chunks: cenaJanela.grupoChunks,
       janela: { origem: mapaJanela.origem, largura: agua.largura, altura: agua.altura },
       grade: malhaDasPocas ??= scene.getObjectByName('pocas_relevo') as THREE.Mesh,
-      escala: PERFIS[qualidade].fluidezAgua.aneisChuva / 2, alturaPixels: pipeline.getSize().h, luz: ceu?.luzGotas ?? world!.hemi.color,
+      alturaPixels: pipeline.getSize().h, luz: ceu?.luzGotas ?? world!.hemi.color,
     });
   }
   // DS10: a poça desenhada chega à textura que a grama lê.
@@ -4890,8 +4870,8 @@ function iniciarSistemas(copas?: CopaParticula[]): void {
   aplicarModo();
   particulas = new Particulas(scene, particulasJson as never);
   if (copas) definirCopasJunto(copas);
-  particulas.definirModo(modoParticulas);
-  aplicarQualidade();
+  particulas.definirModo(MODO_PARTICULAS);
+  aplicarResolucaoESombra();
   vento = new Vento(ventoJson as never);
 
   hud.setPuloAuto(corpo.puloAuto);

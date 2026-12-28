@@ -7,7 +7,7 @@ describe('AC4: nitidez no passe final', () => {
     expect(FORCA_NITIDEZ).toBe(1);
   });
 
-  it('a ALTA em 720p (1,75) tem FXAA; com 2 pixels por pixel CSS, não', () => {
+  it('o desenho em 720p (1,75) tem FXAA; com 2 pixels por pixel CSS, não', () => {
     expect([1, 1.75, 2, 3].map(pedeFxaa)).toEqual([true, true, false, false]);
   });
 

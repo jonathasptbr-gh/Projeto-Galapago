@@ -12,7 +12,7 @@ const espera = Number(arg('--espera', '3000'));
 const saida = arg('--saida', '/tmp/galapago-captura.png');
 const largura = Number(arg('--largura', '390'));
 const altura = Number(arg('--altura', '844'));
-const qualidade = arg('--qualidade', '');
+const modo = arg('--modo', '');
 // --na-agua: o lobo entra no lago mais próximo (vau de ~0,3 u) antes do print; --zoom F
 // aproxima a câmera (F < 1 = mais perto). Serve para ver a água com a criatura dentro.
 const naAgua = process.argv.includes('--na-agua');
@@ -43,7 +43,7 @@ const publicada = 'https://jonathasptbr-gh.github.io/Projeto-Galapago/';
 
 const url = new URL(local ? await abrirPreview() : arg('--url', publicada));
 if (!url.searchParams.has('semente')) url.searchParams.set('semente', semente);
-if (qualidade) url.searchParams.set('qualidade', qualidade);
+if (modo) url.searchParams.set('modo', modo);
 // A origem da janela (múltipla de 16) deixa o ponto do --lobo perto do meio dela.
 const origemLobo = lobo?.length === 2 ? lobo.map((v) => Math.round((v - 40) / 16) * 16) : null;
 if (origemLobo) {

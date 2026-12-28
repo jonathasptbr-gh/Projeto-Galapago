@@ -52,7 +52,7 @@ describe('R21 — a copa da bétula no outono', () => {
 
   it('amarela no outono; nas outras estações é a de todas', () => {
     const betula = folhagemDaMalha('Folhas_Betula_0');
-    const em = (e: number): PaletaFolhagem => paletaDaEspecie(folhagemJson, betula, (e + 0.5) / 4, (c) => paletaDaEstacao(c, e));
+    const em = (e: number): PaletaFolhagem => paletaDaEspecie(folhagemJson, betula, (c) => paletaDaEstacao(c, e));
     const outono = em(2);
     expect(amarela(outono.cor_a) && amarela(outono.cor_b)).toBe(true);
     expect(amarela(paletaDaEstacao(folhagemJson, 2).cor_b)).toBe(false);
@@ -67,7 +67,7 @@ describe('R21 — a copa da bétula no outono', () => {
     });
     atualizarFolhagem(folhagem, 2, null, 0, 0, new THREE.Vector3(0, 1, 0), new THREE.Color(1, 1, 1));
     const b = copaDaMalha(m, 'Folhas_Betula_0'), c = copaDaMalha(m, 'Folhas_Cerejeira_0');
-    for (const [betula, comum] of [[b.estilo, c.estilo], [b.t3, c.t3], [b.deitadaT3, c.deitadaT3], [b.deitadaEstilo, c.deitadaEstilo]]) {
+    for (const [betula, comum] of [[b.t3, c.t3], [b.deitadaT3, c.deitadaT3]]) {
       expect(betula.customProgramCacheKey()).toBe(comum.customProgramCacheKey());
       const cor = (mat: THREE.Material): number[] => (compilar(mat).uniforms.uCopaB.value as THREE.Vector3).toArray();
       expect(amarela(cor(betula))).toBe(true);

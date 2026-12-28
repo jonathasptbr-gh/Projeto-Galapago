@@ -92,7 +92,8 @@ describe('LC5: a mata em zonas', () => {
   it.each(SEMENTES)('na floresta longa não falta árvore, com fruto e abrigo ao alcance e sem mais desenhos (semente %i)', (s) => {
     const [hoje, zonas] = semZonasECom(s, 1);
     expect(zonas.arvores / hoje.arvores).toBeGreaterThan(0.95);
-    expect(zonas.arvores / hoje.arvores).toBeLessThan(1.4);
+    // Sem as zonas, o chão molhado da beira também fica sem mata.
+    expect(zonas.arvores / hoje.arvores).toBeLessThan(1.5);
     expect(zonas.frutos).toBeGreaterThan(0.95 * hoje.frutos);
     expect(zonas.abrigos).toBeGreaterThan(0.95 * hoje.abrigos);
     expect(zonas.grupos).toBeLessThan(1.03 * hoje.grupos);

@@ -1,23 +1,14 @@
-import { readFileSync } from 'node:fs';
-import * as THREE from 'three';
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import {
-  carregarFloraT3, carregarCopasDaQualidade,
-  definirFolhagemT3,
-  falhasDaCopa,
-  reiniciarFolhagemT3ParaTeste,
-  type FloraAsset,
-} from '../src/flora_detalhada';
+import { describe, expect, it } from 'vitest';
 import { gerarVegetacaoDaJanela, origemDoSelo } from '../src/mundo_chunks';
 import { gerarJanela } from '../src/sim/mapa/janela';
 import { planejarFlora, resumoDaFlora } from '../src/sim/flora_plano';
 import { ancoraNaCasca } from '../src/sim/frutos';
-import { ARQUIVO_T3, criarFloraDeTeste, floraDoJogo, lerDado, lerT3 } from './apoio/flora';
+import { floraDoJogo, lerDado, lerT3 } from './apoio/flora';
 import { COPAS_CLASSICAS, lerComCopas } from './copas_classicas';
 
 /**
- * Fim das copas de reserva (operador, 2026-12-14): a alta e a média baixam só
- * a copa T3; a baixa, só a do estilo; a copa clássica vai como resumo. Nada
+ * Fim das copas de reserva (operador, 2026-12-14): o jogo baixa só a
+ * copa T3; a copa clássica vai como resumo. Nada
  * visível muda: o plano da flora (posição, escala, curva da beira, pé do
  * tronco, frutos e flores) é o MESMO de antes, bit a bit.
  */
@@ -58,82 +49,13 @@ describe('fim das copas de reserva — nada visível muda', () => {
     expect(a).toEqual(b);
   });
 
-  it('os arquivos do jogo: copa clássica só como resumo, copas em cartões à parte', () => {
+  it('os arquivos do jogo: copa clássica só como resumo, uma copa T3 para cada', () => {
     for (const f of ['flora.json', 'flora_f1.json']) {
       for (const [nome, m] of Object.entries(lerDado(f).meshes as Record<string, { v: number[] }>)) {
         if (nome.startsWith('Folhas_')) expect(m.v, `${f} ${nome}`).toEqual([]);
       }
     }
     expect(Object.keys(lerDado('flora_estilo.json').meshes).some((n) => n.startsWith('Folhas_'))).toBe(false);
-    expect(Object.keys(lerDado('flora_estilo_copas.json').meshes).sort()).toEqual(Object.keys(lerT3().meshes).sort());
-  });
-});
-
-const COPAS = readFileSync('public/data/flora_estilo_copas.json', 'utf8');
-let pedidos: string[] = [];
-let liberarCopas: () => void = () => {};
-function servir(opcoes: { segurarCopas?: boolean } = {}) {
-  pedidos = [];
-  const segura = new Promise<void>((r) => { liberarCopas = r; });
-  vi.stubGlobal('fetch', vi.fn(async (url: string) => {
-    const u = String(url);
-    pedidos.push(u.replace(/^.*data\//, ''));
-    if (u.includes('flora_t3')) return new Response(ARQUIVO_T3);
-    if (u.includes('flora_estilo_copas')) {
-      if (opcoes.segurarCopas) await segura;
-      return new Response(COPAS);
-    }
-    return new Response('', { status: 404 });
-  }));
-}
-/** A copa T3 pedida já chegou (ou falhou) e as malhas a vestiram. */
-const esperar = async () => { await carregarFloraT3(); await new Promise((r) => setTimeout(r, 20)); };
-
-describe('fim das copas de reserva — cada qualidade baixa só a sua copa', () => {
-  afterEach(() => {
-    vi.unstubAllGlobals();
-    vi.restoreAllMocks();
-    reiniciarFolhagemT3ParaTeste();
-    definirFolhagemT3(true);
-  });
-
-  it('alta e média: só a T3', async () => {
-    servir();
-    definirFolhagemT3(true);
-    await carregarCopasDaQualidade();
-    expect(pedidos.sort()).toEqual(['flora_t3.bin']);
-  });
-
-  it('baixa: só as copas em cartões', async () => {
-    servir();
-    definirFolhagemT3(false);
-    await carregarCopasDaQualidade();
-    expect(pedidos).toEqual(['flora_estilo_copas.json']);
-  });
-
-  it('a troca de qualidade não deixa árvore sem copa: a T3 fica até a do estilo chegar, e volta', async () => {
-    servir({ segurarCopas: true });
-    vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const sistema = criarFloraDeTeste(lerDado('flora.json') as FloraAsset);
-    const origem = origemDoSelo(42);
-    const mapa = gerarJanela(origem[0], origem[1], 42);
-    const cena = sistema.montar(mapa, gerarVegetacaoDaJanela(mapa));
-    const copas = cena.grupo.children.filter((c) => c.name.startsWith('flora:Folhas_')) as THREE.InstancedMesh[];
-    const fonte = () => [...new Set(copas.map((c) => ((c.material as THREE.Material).name === 'copa-t3' ? 't3' : 'estilo')
-      + (c.geometry.getAttribute('position').count > 0 ? '' : ':vazia')))];
-    await esperar();
-    expect(fonte()).toEqual(['t3']);
-    definirFolhagemT3(false);
-    await esperar();
-    expect(fonte()).toEqual(['t3']); // as copas do estilo ainda estão chegando
-    liberarCopas();
-    await esperar();
-    expect(fonte()).toEqual(['estilo']);
-    definirFolhagemT3(true);
-    expect(fonte()).toEqual(['t3']);
-    expect(falhasDaCopa()).toEqual([]);
-    // A esfera de corte das instâncias acompanha a copa que chegou.
-    for (const c of copas) expect(c.boundingSphere!.radius).toBeGreaterThan(0);
-    sistema.descartar();
+    expect(Object.keys(lerT3().meshes).sort()).toEqual(Object.keys(COPAS_CLASSICAS).sort());
   });
 });

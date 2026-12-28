@@ -5,10 +5,8 @@
  * inteiro da água (exato em qualquer GPU) e os números vêm das constantes da
  * regra pura.
  *
- * Perfis só por uniforms: `uBeiraOnda` liga a ondulação (ALTA e MÉDIA; no
- * BAIXA ela fica parada e sobra o micro-contorno) e some com a cheia
- * (A7e/A7f: na cheia a borda é a da lâmina da grade, não pode haver duas
- * linhas).
+ * `uBeiraOnda`: a ondulação some com a cheia (A7e/A7f: na cheia a borda é a
+ * da lâmina da grade, não pode haver duas linhas).
  */
 
 import { fracao } from './sim/cfg';
@@ -21,14 +19,8 @@ import {
 export const uniformsBeira = {
   /** Relógio (s): o mesmo da água (`uAguaTempo`). */
   uBeiraTempo: { value: 0 },
-  /** 0..1: ondulação ligada pelo perfil × (1 − peso da cheia). */
+  /** 0..1: a ondulação, 1 − peso da cheia. */
   uBeiraOnda: { value: 1 },
-};
-
-let ondaDoPerfil = 1;
-let pesoDaCheia = 0;
-const aplicarOnda = (): void => {
-  uniformsBeira.uBeiraOnda.value = ondaDoPerfil * (1 - pesoDaCheia);
 };
 
 let tempoFixo: number | null = null;
@@ -44,16 +36,9 @@ export function fixarTempoDaBeira(t: number | null): void {
   if (t !== null) uniformsBeira.uBeiraTempo.value = t;
 }
 
-/** Perfil de qualidade: ondulação ligada (ALTA e MÉDIA) ou parada (BAIXA). */
-export function definirOndaDoPerfil(ligada: boolean): void {
-  ondaDoPerfil = ligada ? 1 : 0;
-  aplicarOnda();
-}
-
 /** A7e: a ondulação some com a cheia (0 sem cheia, 1 cheia inteira). */
 export function definirCheiaDaBeira(peso: number): void {
-  pesoDaCheia = fracao(peso, 0);
-  aplicarOnda();
+  uniformsBeira.uBeiraOnda.value = 1 - fracao(peso, 0);
 }
 
 const f = (n: number): string => {

@@ -34,8 +34,7 @@ const FOLHAS_POR_ESTACAO = [0.35, 0.08, 1, 0];
 /** Com menos do que esta fração das folhas na copa, a queda rareia até a copa nua. */
 const COPA_RALA = 0.35;
 
-/** 'reduzido' fixa a contagem em `escala_baixa` (perfil de qualidade BAIXA). */
-export type ModoParticulas = 'auto' | 'ligado' | 'reduzido' | 'desligado';
+export type ModoParticulas = 'auto' | 'ligado' | 'desligado';
 
 export interface Intensidades {
   chuva: number;
@@ -179,7 +178,7 @@ interface Sistema {
 /**
  * A7e: quantos pingos desenhar. A quantidade cresce mais que a intensidade
  * (`intensidade^expoente`): a garoa fica rala e a tempestade cheia, com o
- * teto `max` do perfil × `escala` (BAIXA 0,4).
+ * teto `max` × `escala`.
  */
 export function pingosDeChuva(max: number, intensidade: number, escala: number, expoente = 1.3): number {
   const i = fracao(intensidade, 0);
@@ -221,7 +220,6 @@ export class AutoqualidadeParticulas {
   definirModo(modo: ModoParticulas): void {
     this.modo = modo;
     if (modo === 'ligado') this._escala = 1;
-    else if (modo === 'reduzido') this._escala = this.cfg.escalaBaixa;
   }
 
   /** Recebe FPS e segundos REAIS da mesma janela fechada. `alvo`: o LIMITE DE QUADROS; os limiares são de 60, e quem segura os 30 pedidos não está pesado. */
@@ -276,7 +274,7 @@ export class Particulas {
     scene.add(this.grupo);
   }
 
-  /** 'auto' ajusta a contagem pelo fps; 'ligado' e 'reduzido' fixam; 'desligado' some. */
+  /** 'auto' ajusta a contagem pelo fps; 'ligado' a fixa cheia; 'desligado' some. */
   definirModo(modo: ModoParticulas): void {
     this.qualidade.definirModo(modo);
     this.grupo.visible = modo !== 'desligado';
@@ -545,7 +543,7 @@ export class Particulas {
     });
     const mesh = new THREE.Mesh(geo, mat);
     // `uTela` em px do buffer e `uPixel` = densidade de pixels: a largura é a
-    // mesma em px de CSS em qualquer perfil (DPR 1, 1,5 ou 2).
+    // mesma em px de CSS em qualquer resolução.
     const tela = new THREE.Vector2();
     mesh.onBeforeRender = (renderer) => {
       renderer.getDrawingBufferSize(tela);

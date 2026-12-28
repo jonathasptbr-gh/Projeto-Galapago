@@ -16,7 +16,7 @@ import { criarUniformesPassagem } from '../src/flora_vento';
 import { estadoChavesDaCopa } from '../src/flora_sombra_medicao';
 import { SOMBRA_UMA_AMOSTRA } from '../src/sombra_amostras';
 import { OTIM } from '../src/otim';
-import { PERFIS } from '../src/qualidade';
+import { PERFIL } from '../src/qualidade';
 import { etapasDoJogo, type ContextoTesteGpu } from '../src/teste_gpu_jogo';
 import { compilar, quadro } from './apoio/shader';
 
@@ -71,7 +71,7 @@ describe('AC14 — chave de medição da copa T3', () => {
 
   it('a etapa da GPU desliga a chave e a devolve', () => {
     const etapas = etapasDoJogo({
-      pipeline: { dpr: 1 }, cena: new THREE.Scene(), perfil: () => PERFIS.alta, sol: () => null, lobo: () => null, camera: () => new THREE.OrthographicCamera(),
+      pipeline: { dpr: 1 }, cena: new THREE.Scene(), perfil: () => PERFIL, sol: () => null, lobo: () => null, camera: () => new THREE.OrthographicCamera(),
     } as unknown as ContextoTesteGpu);
     for (const [id, chave] of [['copas-sem-vento', '|ac14:sem-vento']]) {
       const desfazer = etapas.find((e) => e.id === id)!.aplicar();

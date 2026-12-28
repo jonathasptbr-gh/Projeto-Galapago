@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { lerContornosT3 } from '../src/copa_t3_view';
 import { geometriaDaSombraSimples, simplificarCopaDaSombra } from '../src/copa_sombra_simples';
-import { carregarFloraF1, definirFolhagemT3, reiniciarFolhagemT3ParaTeste } from '../src/flora_detalhada';
+import { carregarFloraF1, reiniciarFolhagemT3ParaTeste } from '../src/flora_detalhada';
 import { gerarVegetacaoDaJanela, origemDoSelo } from '../src/mundo_chunks';
 import { gerarJanela } from '../src/sim/mapa/janela';
 import { criarFloraDeTeste, floraDoJogo, lerT3 } from './apoio/flora';
@@ -33,7 +33,6 @@ describe('D-L3 revertido: a copa T3 sombreia rendada', () => {
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
     reiniciarFolhagemT3ParaTeste();
-    definirFolhagemT3(true);
   });
 
   it('passe de sombra: a malha de cartões da T3 com o recorte do atlas, sem forma opaca', async () => {

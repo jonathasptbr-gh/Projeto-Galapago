@@ -1,5 +1,5 @@
 // Lote 9 (item 0): quantos triângulos e instâncias da flora ganham ao menos um
-// pixel, na tela e no mapa de sombra, num quadro do jogo (SwiftShader, ALTA,
+// pixel, na tela e no mapa de sombra, num quadro do jogo (SwiftShader,
 // buffer 822 × 1678). Cada malha `flora:*` desenha com o mesmo vértice e o
 // mesmo recorte de antes e escreve (desenho, instância × triângulos + triângulo)
 // na cor; o resto da cena só escreve profundidade. Desliga as gêmeas indexadas,
@@ -29,7 +29,7 @@ await p.addInitScript(() => {
     v.pipeline.render = (s, c) => { window.__capQuadros++; window.__capScene = s; window.__capCam = c; return o(s, c); };
   } });
 });
-const url = `${base}?semente=42&qualidade=alta&x=${X}&z=${Z}`;
+const url = `${base}?semente=42&x=${X}&z=${Z}`;
 await p.goto(url, { waitUntil: 'domcontentloaded', timeout: 60000 });
 await p.waitForFunction(() => window.__capQuadros >= 3, null, { timeout: 240000 });
 await p.waitForTimeout(15000);

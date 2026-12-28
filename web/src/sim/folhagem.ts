@@ -37,8 +37,6 @@ export interface PaletaFolhagem {
   cor_b: [number, number, number];
   /** Quanto a cor do vértice é puxada para a paleta. */
   mistura: number;
-  /** Fração de tufos de folha que some (0 no verão, alta no inverno). */
-  queda: number;
   /** Força do especular quando a folha está molhada. */
   brilho: number;
 }
@@ -56,10 +54,10 @@ export interface FolhagemCfg {
 /** A reserva: os mesmos valores de `dados/folhagem.json` (sem o `_leia`). */
 export const PADRAO = {
   estacoes: [
-    { cor_a: [0.22, 0.58, 0.24], cor_b: [0.4, 0.7, 0.24], mistura: 0.4, queda: 0.04, brilho: 0.45 },
-    { cor_a: [0.17, 0.48, 0.2], cor_b: [0.29, 0.58, 0.2], mistura: 0.3, queda: 0, brilho: 0.35 },
-    { cor_a: [0.96, 0.66, 0.16], cor_b: [0.8, 0.28, 0.14], mistura: 0.68, queda: 0.45, brilho: 0.42 },
-    { cor_a: [0.46, 0.4, 0.32], cor_b: [0.38, 0.33, 0.28], mistura: 0.72, queda: 0.7, brilho: 0.3 },
+    { cor_a: [0.22, 0.58, 0.24], cor_b: [0.4, 0.7, 0.24], mistura: 0.4, brilho: 0.45 },
+    { cor_a: [0.17, 0.48, 0.2], cor_b: [0.29, 0.58, 0.2], mistura: 0.3, brilho: 0.35 },
+    { cor_a: [0.96, 0.66, 0.16], cor_b: [0.8, 0.28, 0.14], mistura: 0.68, brilho: 0.42 },
+    { cor_a: [0.46, 0.4, 0.32], cor_b: [0.38, 0.33, 0.28], mistura: 0.72, brilho: 0.3 },
   ] as PaletaFolhagem[],
   neve_copa: { neve_por_s: 0.0003, degelo_c: 3, degelo_por_s: 0.0000875, limiar_c: 4.5 },
   molhado: { tempo_s: 1.5, escurece: 0.12 },
@@ -116,7 +114,6 @@ export function paletaDaEstacao(cfg: FolhagemCfg, estacao: number): PaletaFolhag
     cor_a: triploAparado(vindo.cor_a, padrao.cor_a),
     cor_b: triploAparado(vindo.cor_b, padrao.cor_b),
     mistura: fracao(vindo.mistura, padrao.mistura),
-    queda: fracao(vindo.queda, padrao.queda),
     brilho: fracao(vindo.brilho, padrao.brilho),
   };
 }
@@ -128,7 +125,7 @@ export const VIRADA_FRACAO_ANO = DIAS_DE_VIRADA_PADRAO / 112;
  * B8 (virada suave; operador, 2026-12-14): a paleta na fração do ano `f`
  * (0 = começo da primavera). Nos primeiros `virada` do ano de cada estação
  * (uma semana, como a temperatura do `sim/tempo`) ela sai da paleta da
- * estação anterior e chega à da atual em smoothstep — cores, mistura, queda
+ * estação anterior e chega à da atual em smoothstep — cores, mistura
  * e brilho. Assim a copa amarela no começo do outono e brota no começo da
  * primavera, sem degrau à meia-noite da virada. Depois da semana, é a paleta
  * da estação, igual a `paletaDaEstacao`.
@@ -150,7 +147,6 @@ export function paletaDoAno(cfg: FolhagemCfg, f: number, virada = VIRADA_FRACAO_
     cor_a: mixCor(ant.cor_a, atual.cor_a),
     cor_b: mixCor(ant.cor_b, atual.cor_b),
     mistura: mix(ant.mistura, atual.mistura),
-    queda: mix(ant.queda, atual.queda),
     brilho: mix(ant.brilho, atual.brilho),
   };
 }

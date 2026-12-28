@@ -227,7 +227,7 @@ for (let parte = 0; parte < PARTES; parte++) test(`ETAPAS DA GPU: o sexto ${part
   expect(fim.estadoFim).toEqual(antes.estado);
   expect(fim.dif).toBe(0);
   const reg = fim.registro;
-  expect(reg).toMatchObject({ estado: 'fim', estavel: expect.any(Boolean), erros: [], qualidade: 'alta' });
+  expect(reg).toMatchObject({ estado: 'fim', estavel: expect.any(Boolean), erros: [], modo: 'natural' });
   expect(reg.versao).toMatch(/^0\.\d+\.(\d+|dev)$/);
   expect(reg.dispositivo).toBeTruthy();
   expect(reg.resultado.referencias).toHaveLength(3);

@@ -336,7 +336,7 @@ describe('flora detalhada — cena three sem WebGL', () => {
       expect(inst.count).toBe(
         (inst.userData as { quantidade: number }).quantidade,
       );
-      // A copa da cena é a da qualidade (T3 ou estilo, aqui sem rede: vazia); o
+      // A copa da cena é a T3 (aqui sem rede: vazia); o
       // plano conta os triângulos do resumo da copa clássica.
       const malha = (inst.userData as { malha: string }).malha;
       // RT5b: a caída antiga da espécie conta pela malha própria da forma (o Worker não tem os vértices do tronco).
@@ -421,7 +421,7 @@ describe('flora detalhada — cena three sem WebGL', () => {
         if (tipo === 'fruto' || tipo === 'cogumelo') continue; // a camada do item 2/F2
         tipos.add(tipo);
         // Rochas e troncos caídos compartilham a CASCA, sem o cone (B68).
-        const esperado = tipo === 'copa' ? copaDaMalha(sistema.materiais, inst.name).estilo
+        const esperado = tipo === 'copa' ? sistema.materiais.semCopa // a T3 ainda não chegou
           : tipo === 'samambaia' ? sistema.materiais.samambaia
           : tipo === 'sub_bosque' ? sistema.materiais.subBosque
           : tipo === 'beira' ? sistema.materiais.taboa
@@ -429,8 +429,8 @@ describe('flora detalhada — cena three sem WebGL', () => {
           : inst.userData.pedras ? sistema.materiais.rochaMontanha
           : sistema.materiais.casca;
         expect(inst.material, inst.name).toBe(esperado);
-        // B9: a copa caduca sem T3 faz sombra com a queda; o tronco, só com a curva.
-        if (tipo === 'copa') expect(inst.customDepthMaterial, inst.name).toBe(copaDaMalha(sistema.materiais, inst.name).sombraEstilo);
+        // B9: a copa faz sombra com a queda; o tronco, só com a curva.
+        if (tipo === 'copa') expect(inst.customDepthMaterial, inst.name).toBe(copaDaMalha(sistema.materiais, inst.name).sombraT3);
         if (tipo === 'tronco') expect(inst.customDepthMaterial, inst.name).toBe(sistema.materiais.sombraArvore);
       }
       expect([...tipos].sort()).toEqual([
@@ -440,8 +440,8 @@ describe('flora detalhada — cena three sem WebGL', () => {
       // Executa os hooks dos materiais de produção sobre o Lambert do three:
       // não simula aplicarOclusao.
       const casca = compilar(sistema.materiais.casca);
-      const { estilo: matCopa, sombraEstilo } = copaDaMalha(sistema.materiais, 'Folhas_Mata_0');
-      const matSalgueiro = copaDaMalha(sistema.materiais, 'Folhas_Salgueiro_0').estilo;
+      const { t3: matCopa, sombraT3 } = copaDaMalha(sistema.materiais, 'Folhas_Mata_0');
+      const matSalgueiro = copaDaMalha(sistema.materiais, 'Folhas_Salgueiro_0').t3;
       const tronco = compilar(sistema.materiais.cascaArvore);
       const copa = compilar(matCopa);
       const sub = compilar(sistema.materiais.subBosque);
@@ -481,7 +481,7 @@ describe('flora detalhada — cena three sem WebGL', () => {
         copa.vertexShader.indexOf('transformed += dobraCopa'),
       );
       expect(sistema.materiais.casca.customProgramCacheKey()).toBe('casca-vento|neve-obj');
-      expect(matCopa.customProgramCacheKey()).toBe('leaf-brisa|folhagem-r|copa-esferica|oclusao-folha|curva-arvore');
+      expect(matCopa.customProgramCacheKey()).toBe('leaf-brisa|folhagem-r-t3|copa-esferica|oclusao-folha|curva-arvore|copa-t3|mp0');
       // L5: o tronco da árvore é a casca com a curva; a curva entra antes da
       // oclusão e do vento (eles leem o ponto já curvado), e a sombra também curva.
       expect(sistema.materiais.cascaArvore.customProgramCacheKey()).toBe('casca-vento-copa|neve-obj|casca-betula|oclusao-casca|curva-arvore');
@@ -496,7 +496,7 @@ describe('flora detalhada — cena three sem WebGL', () => {
       expect(casca.vertexShader).not.toContain('aCurva');
       // T2b: a copa do salgueiro é a copa comum mais o pêndulo, que entra
       // depois do balanço rígido e usa os mesmos uniformes do vento.
-      expect(matSalgueiro.customProgramCacheKey()).toBe('leaf-brisa|folhagem-r|copa-esferica|oclusao-folha|curva-arvore|pendulo');
+      expect(matSalgueiro.customProgramCacheKey()).toBe('leaf-brisa|folhagem-r-t3|copa-esferica|oclusao-folha|curva-arvore|pendulo|copa-t3|mp0');
       const salgueiro = compilar(matSalgueiro);
       expect(salgueiro.vertexShader).toContain('attribute vec3 aPendulo;');
       expect(salgueiro.vertexShader).toContain('transformed = curvarPonto(transformed, aCurva);');
@@ -514,14 +514,14 @@ describe('flora detalhada — cena three sem WebGL', () => {
       const sombra = compilar(sistema.materiais.sombraArvore, THREE.ShaderLib.depth);
       expect(sombra.vertexShader).toContain('transformed = curvarPonto(transformed, aCurva);');
       expect(sombra.vertexShader).not.toContain('uQueda');
-      // B9: a sombra da copa sem T3 some com a mesma queda (`uQueda`, hash da instância) do desenho.
-      const sombraCopa = compilar(sombraEstilo, THREE.ShaderLib.depth);
+      // B9: a sombra da copa some com a mesma queda (`uQuedaT3`, cartão a cartão) do desenho.
+      const sombraCopa = compilar(sombraT3, THREE.ShaderLib.depth);
       expect(sombraCopa.vertexShader).toContain('transformed = curvarPonto(transformed, aCurva);');
-      expect(sombraCopa.vertexShader).toContain('uniform float uQueda;');
-      expect(sombraCopa.vertexShader).toContain('if (hashFolha(instanceMatrix[3].xz) < quedaDaArvore(uQueda, instanceMatrix)) transformed = vec3(0.0);');
+      expect(sombraCopa.vertexShader).toContain('uniform float uQuedaT3;');
+      expect(sombraCopa.vertexShader).toContain('if (t3Sorteio < quedaDaArvore(uQuedaT3, instanceMatrix)) { transformed = vec3(0.0); t3Escala = 0.0; }');
       expect(sombraCopa.vertexShader.indexOf('< quedaDaArvore(')).toBeLessThan(sombraCopa.vertexShader.indexOf('#include <project_vertex>'));
-      expect(sombraCopa.uniforms.uQueda).toBe(compilar(matCopa).uniforms.uQueda);
-      expect(sombraEstilo.customProgramCacheKey()).not.toBe(sistema.materiais.sombraArvore.customProgramCacheKey());
+      expect(sombraCopa.uniforms.uQuedaT3).toBe(compilar(matCopa).uniforms.uQuedaT3);
+      expect(sombraT3.customProgramCacheKey()).not.toBe(sistema.materiais.sombraArvore.customProgramCacheKey());
       expect(sistema.materiais.subBosque.customProgramCacheKey()).toBe('planta-sub_bosque|folhagem-f|nervura');
     } finally {
       cena.descartar();

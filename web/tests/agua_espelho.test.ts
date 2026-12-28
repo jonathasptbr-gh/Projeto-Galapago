@@ -10,7 +10,7 @@ import { gemeaDeSombra } from '../src/sombra_indexada';
 import { comBoiaSobreALamina } from '../src/grama_view';
 import { estadoPercurso } from '../src/percurso_cena';
 import { sorteio } from '../src/sim/rng';
-import { PERFIS } from '../src/qualidade';
+import { PERFIL } from '../src/qualidade';
 import { Pipeline } from '../src/render';
 import { OPCOES_PADRAO } from '../src/teste_gpu';
 import { TesteGpuJogo, type ContextoTesteGpu } from '../src/teste_gpu_jogo';
@@ -695,7 +695,7 @@ describe('o espelho de plantas', () => {
       render(c: THREE.Scene, k: THREE.Camera) { desenhos++; this.antesDaCena?.(c, k, 720, 1280); },
     };
     const cam = camera(), teste = new TesteGpuJogo({
-      pipeline, cena, perfil: () => PERFIS.alta, sol: () => null, lobo: () => null, camera: () => cam, prepararQuadro() {}, invalidarSombra() {},
+      pipeline, cena, perfil: () => PERFIL, sol: () => null, lobo: () => null, camera: () => cam, prepararQuadro() {}, invalidarSombra() {},
       estavel: () => true, aoTerminar() {}, dadosRegistro: () => ({}),
     } as unknown as ContextoTesteGpu, { ...OPCOES_PADRAO });
     ligarReflexoDaAgua(pipeline);

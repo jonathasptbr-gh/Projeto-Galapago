@@ -118,11 +118,12 @@ describe('AC1 — pré-passe de profundidade das copas T3', () => {
       expect(mat.depthFunc).toBe(THREE.EqualDepth);
       expect(mat.depthWrite).toBe(false);
     }
-    // A copa do estilo (BAIXA) e as sombras não mudam.
-    expect(copaDaMalha(m, 'Folhas_Mata_0').estilo.depthFunc).toBe(THREE.LessEqualDepth);
-    expect(copaDaMalha(m, 'Folhas_Mata_0').estilo.depthWrite).toBe(true);
+    // A copa deitada e as sombras não mudam.
+    expect(copaDaMalha(m, 'Folhas_Mata_0').deitadaT3.depthFunc).toBe(THREE.LessEqualDepth);
+    expect(copaDaMalha(m, 'Folhas_Mata_0').deitadaT3.depthWrite).toBe(true);
     expect(copaDaMalha(m, 'Folhas_Mata_0').sombraT3.depthFunc).toBe(THREE.LessEqualDepth);
-    expect(m.t3.pre.has(copaDaMalha(m, 'Folhas_Mata_0').estilo)).toBe(false);
+    expect(m.t3.pre.has(m.semCopa)).toBe(false);
+    expect(m.semCopa.visible, 'a copa que não chegou não se desenha').toBe(false);
   });
 
   it('a gêmea lê da copa na hora: geometria, count, buffers, esfera; visível só com a copa T3 e a chave', () => {
@@ -173,7 +174,7 @@ describe('AC1 — pré-passe de profundidade das copas T3', () => {
     OTIM.prepasseCopasT3 = false;
     expect(g.visible).toBe(false);
     OTIM.prepasseCopasT3 = true;
-    malha.material = copaDaMalha(m, 'Folhas_Mata_0').estilo;
+    malha.material = m.semCopa;
     expect(g.visible).toBe(false);
     malha.material = copaDaMalha(m, 'Folhas_Salgueiro_0').t3;
     expect(g.visible).toBe(true);

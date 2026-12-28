@@ -17,7 +17,7 @@ import { climaEm } from './beira_plantas';
 import { elevacao, florestaLonga, sal } from './campo';
 import type { EspecieF1 } from './flora_f1';
 import { chaveDoMundo, pesoDaMontanha } from './montanha';
-import { aguaComBordaEm } from './relevo';
+import { aguaComBordaEm, turbidezDoRelevo } from './relevo';
 import { clamp, distAoSegmento } from '../rng';
 import { hash2, ruidoValor, smoothstep } from './ruido';
 import type { Especie } from './vegetacao';
@@ -269,6 +269,18 @@ export function arvoreDaZona(q: Zona, wx: number, wz: number, semente: number): 
   }
   return { especie: quadra < fatia && (daLonga ? (parte + u) / 4 : u) < junto ? companheira : q.no.dona, portes: daLonga ? q.no.mata.portes : PORTE_BOSQUE };
 }
+
+/** O chão molhado em volta do rio, do córrego ou do lago (`pantano`, mas sem a água turva dele) é mata: a floresta longa chega à margem, que tem as árvores dela. */
+export function molhadoDeMata(x: number, z: number, semente: number): boolean {
+  const q = zonaEm(x, z, semente);
+  return q.longa * q.peso > 0.5 && turbidezDoRelevo(x, z, semente) < PANTANO_DE_VERDADE;
+}
+/** O bioma para o que nasce e vive no ponto: `floresta` no chão molhado que é mata, ou o próprio. */
+export function biomaDaMata<B extends string>(bioma: B, x: number, z: number, semente: number): B | 'floresta' {
+  return bioma === 'pantano' && molhadoDeMata(x, z, semente) ? 'floresta' : bioma;
+}
+/** A turbidez a partir da qual o chão é do pântano, que continua aberto. */
+const PANTANO_DE_VERDADE = 0.05;
 
 /** A sombra que as plantas do chão leem, no lugar da do clima. */
 export const sombraNaZona = (sombra: number, x: number, z: number, semente: number): number => {

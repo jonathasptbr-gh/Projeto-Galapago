@@ -11,7 +11,7 @@
  * Vai DENTRO do passe final, logo depois da leitura da cena (e do FXAA): 4
  * leituras a mais por pixel, nenhum passe novo.
  *
- * FXAA: abaixo de 2 pixels por pixel CSS ele liga (D-L9), e a ALTA em 720p
+ * FXAA: abaixo de 2 pixels por pixel CSS ele liga (D-L9), e o jogo em 720p
  * desenha 1,75 no S24: tem FXAA e RCAS juntos (escolha do operador).
  *
  * Força fixa em 1, o RCAS cheio (0 stop do FSR). `OTIM.nitidezFinal` desligada
@@ -23,7 +23,7 @@ export const FORCA_NITIDEZ = 1;
 
 /**
  * D-L9: o FXAA (9 amostras por pixel) sai quando a cena já tem 2 pixels ou
- * mais por pixel CSS: o serrilhado nessa densidade some no celular. A ALTA em
+ * mais por pixel CSS: o serrilhado nessa densidade some no celular. O jogo em
  * 720p (1,75 no S24) tem FXAA e nitidez.
  */
 export function pedeFxaa(densidade: number): boolean {

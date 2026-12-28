@@ -296,7 +296,8 @@ describe('R6 — beira de mata e resto da F3', () => {
     // novas): 816 830 → ~819 mil tri, 415 → 420 grupos (a recente e a copa
     // deitada são 2 grupos nos poucos chunks que têm uma).
     // FV1: a janela inteira é floresta longa, com o dobro de árvores: ~1 145 mil tri, 315 grupos.
-    expect(tri).toBeLessThan(1_200_000);
+    // Etapa 3: o chão molhado do rio também é mata (~1 280 mil); o miolo da floresta longa já chega a 1 440 mil.
+    expect(tri).toBeLessThan(1_340_000);
     expect(grupos).toBeLessThanOrEqual(423);
     expect(beira).toBeLessThan(3600);
     expect(chunksBeira).toBeLessThanOrEqual(25);

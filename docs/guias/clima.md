@@ -142,7 +142,6 @@ Dados: `folhagem.json`
 - **Por espécie** (`folhagens` de [`flora_especies.json`](../../dados/flora_especies.json), uma linha por variante da malha): a **perene** (conífera, azinheira) fica verde e escurece no inverno; a **semiperene** (alfeneiro, carvalho-cerquinho) perde metade.
 - **A caduca** fica nua, mas a faia e o carvalho-roble novos seguram parte da folha, seca.
 - **Quem lê a mesma linha:** a copa em pé, a caída (sempre adulta), a sombra, a folha no ar e o abrigo (`coberturaDaFolha`: a copa nua tapa metade); a neve do chão ainda conta a copa cheia.
-- **Na BAIXA**, cuja copa cai inteira ou não cai, a semiperene fica cheia.
 - **Fontes:** folha seca retida em faia e carvalho novos ([Clemson](https://hgic.clemson.edu/winter-leaf-marcescence/)), alfeneiro semiperene ([Virginia Tech](https://dendro.cnre.vt.edu/dendrology/syllabus/factsheet.cfm?ID=1053)), azinheira perene ([PMC](https://pmc.ncbi.nlm.nih.gov/articles/PMC4885944)), salgueiro por último ([NC State](https://plants.ces.ncsu.edu/plants/salix-babylonica/common-name/weeping-willow)). As cores da macieira e da pereira e a metade do cerquinho são escolha de desenho.
 - **Neve na copa** acumula e derrete em tempo de jogo; a chuva não a lava.
 - **Folha molhada** escurece e brilha em segundos reais, e o brilho segue a [luz do céu](#céu-e-luz).
@@ -177,7 +176,7 @@ Andam em tempo real: não aceleram com o relógio.
 - **Copa** (`GradeCopas`): com o foco da câmera sob uma copa, a chuva e a neve da tela inteira rareiam, menos sob a copa que perdeu a folha (`coberturaEm`; `mataEm` ignora a folha). Não há abrigo por árvore.
 - **Folhas** (`intensidadesDe`; o voo é do [vento visível](#vento-visível)): muitas no outono, pétalas na primavera, poucas no verão, nenhuma no inverno. A copa rala solta menos e a nua, nada; a cor vira com a da copa e, no outono, é a da espécie. O vento engrossa a queda.
 - **Quem solta folha** (`soltaFolha`): da perene não cai folha e da semiperene cai menos.
-- **Modo:** vem do [perfil](render.md#qualidade-e-modo), sem botão. ALTA e MÉDIA desenham tudo (`ligado`); BAIXA, a fração `escala_baixa` (`reduzido`). O ajuste automático por FPS existe na classe e nenhum perfil o usa.
+- **Modo:** o jogo desenha todas (`ligado`), sem botão. O ajuste automático por FPS (`auto`, que cai a `escala_baixa`) existe na classe e nada o usa.
 
 **Armadilhas:**
 
@@ -311,7 +310,7 @@ O vento só aparece desenhado no sopro do bote e nas rajadas fortes. A brisa fic
   - **Folhas** (sob copa que solta folha; fora dela, lâminas de grama: `pecaDoRolo`): cada uma com peso, arranque e arrasto sorteados, em punhados e falhas. Umas ficam baixas pelo caminho; as outras o rolo levanta, cada uma na sua borda, e larga num ponto diferente.
   - **Cor do lugar** (`lugarDaPeca`): lâmina e folha verde pela conta da grama (`GLSL_COR_MEDIA_GRAMA`), com a mancha do fio carregado ali (`quenteEm`); com a folha da espécie já no chão, a seca dela (`GLSL_COR_FOLHA_CHAO`). Luz do chão (`luzNoChao`), sem sombra de planta ou nuvem.
   - Caem dos dois lados do anel, num círculo solto e não numa borda (decisão do operador), e encostam devagar. O anel vai um pouco mais longe no rumo do pulo. Seguem o relevo e param no paredão. No pulo seguinte, as fitas velhas somem logo.
-- **Custo fixo:** até três chamadas de desenho, com teto de véus e de peças (metade na BAIXA, menos as fitas do pulo), escondidas quando nada vive.
+- **Custo fixo:** até três chamadas de desenho, com teto de véus e de peças, escondidas quando nada vive.
 
 **Conferir:** **RAJADA FORTE AGORA**, **SOPRO DO PULO AGORA** e `__GALAPAGO__.arVento()` (quantos véus, folhas e grama).
 

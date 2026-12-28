@@ -54,7 +54,7 @@ export const OTIM = {
    */
   sombraMisturada: true,
   /**
-   * L5 (lote 6 da ALTA): o passe de sombra desenha só no retângulo do mapa
+   * L5 (lote 6): o passe de sombra desenha só no retângulo do mapa
    * que a vista pode ler (a caixa da vista entre o chão visto e o topo de quem
    * projeta + 3 u, com a folga do filtro), em vez dos 68 × 92 u do mapa
    * 4096² inteiro. O clear continua no mapa inteiro; fora do retângulo fica

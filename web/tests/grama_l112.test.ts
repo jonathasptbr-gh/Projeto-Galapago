@@ -22,7 +22,7 @@ import { criarSistemaGrama } from '../src/grama_view';
 import { criarUniformesPassagem } from '../src/flora_vento';
 
 /**
- * L1.12 (estudo de otimização da ALTA, lote 1): três cortes EXATOS no vértice
+ * L1.12 (estudo de otimização, lote 1): três cortes EXATOS no vértice
  * da grama e da flora. (a) o gradiente da pegada só onde há pegada, (b) as
  * vagas do vento juntas no começo e o laço parando na primeira vazia e (c) a
  * passagem testando um círculo por grupo de amostras. A prova é emular o
