@@ -16,7 +16,7 @@ Os dois maiores gastos do jogo, vistos pelo código: o desenho da cena no proces
 1. **Processador:** há motivo, mas parte é repetição evitável. O three reenvia a cada material os mesmos valores de luz, névoa, vento e sombra.
 2. **O gasto não é fixo:** há um piso que todo lugar paga e uma parte que cresce com a cena.
 3. **Copas:** recortar folha em cartão é caro por natureza, e o método escolhido é o certo. A ordem em que os cartões eram desenhados não era.
-4. **Desenhar cada copa do topo para a base** corta de 44 a 60% dos pixels trabalhados à toa, com a imagem igual. Só o S24 diz se isso vira tempo.
+4. **Desenhar cada copa do topo para a base** corta de 44 a 60% dos pixels trabalhados à toa, com a imagem igual. No S24 deu ~12% a mais de FPS na mata.
 5. **Os 24% e 31% estavam inflados:** o teste refazia a sombra das copas em todo quadro, e o jogo a refaz em ~1 de cada 8. O TESTE DE LIMITES agora dá a copa em tela e sombra, já descontada: 29,5% na mata e 19,5% na sombra, antes da ordem nova.
 
 ## 1. O processador
@@ -79,7 +79,7 @@ Os cartões de cada copa eram desenhados na ordem em que a [oficina](../../../to
 
 | nº | corte | o que se sabe | imagem |
 |---|---|---|---|
-| C1 | **Ordem do topo para a base**, na tela e na sombra: feita ([guia](../../guias/flora.md#copa-de-ramos-e-billboards)); falta o resultado no S24 | acima | igual |
+| C1 | **Ordem do topo para a base**, na tela e na sombra: feita ([guia](../../guias/flora.md#copa-de-ramos-e-billboards)); [rendeu no S24](#o-resultado-no-s24) | acima | igual |
 | C2 | **Tirar da cor o recorte repetido**, que o primeiro passe já resolveu | pequeno: a cor roda só 0,45 por pixel | dezenas a ~350 pixels em 1 milhão |
 | C3 | **Podar os cartões que quase não aparecem**, em carvalho, castanheiro, frutíferas e salgueiro | 13 a 22% menos triângulos; em pixels, 8 a 16%, ou só 2 a 4% se o C1 funcionar | muda ~2% da copa: pede foto e o seu sim |
 | C4 | **Cartão no contorno, só na tela** | a recusa antiga mediu tela e sombra juntas; esperança baixa | a comparar por foto |
@@ -91,6 +91,22 @@ Os cartões de cada copa eram desenhados na ordem em que a [oficina](../../../to
 - O TESTE DE LIMITES separa a copa na tela da copa na sombra e desconta a sombra pelos quadros em que o jogo a refaz ([medição](../../guias/medicao.md)).
 - Os 24% e os 31% são de antes disso, sem arquivo de origem: a referência é a [rodada de antes](#a-rodada-de-antes-da-ordem-nova).
 - Escondida a copa, aparecem grama e chão, que passam a custar: o peso medido é um piso.
+
+### O resultado no S24
+
+As duas rodadas de 27/12, só com a ordem de diferença, no mesmo degrau do relógio da GPU. *Aparelho.*
+
+| cena | antes | depois | ganho |
+|---|---|---|---|
+| mata, relógio mais alto | 85,4 | 96,7 | 13% |
+| mata, relógio mais baixo | 74,6 | 83,8 | 12% |
+| tudo junto | 87,5 | 93,9 | 7% |
+| sombra (alto e baixo) | 75,6 e 64,3 | 77,1 e 66,4 | 2 a 3%, dentro do ruído |
+| noite, de controle | 95,5 | 95,6 | nenhum |
+
+- **A placa rejeita o pixel escondido antes de trabalhá-lo:** a dúvida acima está respondida, e a ordem fica.
+- **A sombra é o único caso abaixo de 75.** As copas são 19% dela, e a maior parte do quadro segue sem dono: plantas, troncos e passe final não couberam no tempo, e o chão não está na lista.
+- **P1 e P2 não mudaram o FPS** (sombra 63 e mata 74 antes deles, 64 e 75 depois).
 
 ### A rodada de antes da ordem nova
 
@@ -107,12 +123,12 @@ TESTE DE LIMITES na ordem do arquivo, S24 Ultra quente, com a economia de energi
 
 ## 3. Ordem sugerida
 
-1. **Uma rodada que decide as copas** (pequena): no TESTE DE LIMITES, com a ordem nova, contra [a de antes](#a-rodada-de-antes-da-ordem-nova); se preciso, encolher as copas a zero no vértice, para separar vértice de pixel.
-2. **Se a ordem render,** o C2 de carona. **Se não render,** revertê-la e levar ao operador as fotos da poda (C3).
+1. **Dar dono ao quadro da sombra,** o pior caso: medir ali chão, plantas, troncos e passe final.
+2. **C2,** pequeno. A poda (C3) perde o sentido: com a ordem nova, só 2 a 4%.
 3. **Prova pequena do P3.** Só vira lote se o S24 mostrar o ganho.
 4. **P4** só como ensaio, se o processador ainda limitar.
 
-**O que esperar:** o P3 dá de 6 a 13% do desenho no processador, pelo teto do contêiner: alívio, não solução. Nas copas, a ordem pode ser o maior ganho sem mexer na imagem, ou nada.
+**O que esperar:** o P3 dá de 6 a 13% do desenho no processador, pelo teto do contêiner: alívio, não solução.
 
 ## O que não se sabe
 
