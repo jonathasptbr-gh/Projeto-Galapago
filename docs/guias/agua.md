@@ -227,7 +227,7 @@ No [modo ARTÍSTICO](render.md#modo-artístico), a lâmina e as cachoeiras têm 
 - **Riscos:** no rio, claros e compridos no rumo da corrente, andando com ela; na água parada, poucas meias-luas que nascem e somem no lugar.
   - O risco vem pronto numa textura (`pixelsDoRisco`), deitada nos dois rumos fixos (`RUMOS`) mais perto da corrente do ponto, em duas fases: quatro leituras. Cada trecho do rio está numa hora do ciclo.
 - **Cachoeira** (`corDaQuedaPlana`): branca, com os fios num tom claro só. A luz é a da lâmina (`planaLuz`), sem sombra nem relevo, para as duas se emendarem na borda.
-- **Peixe** (`PEIXE_PLANO`): uma cor só, que tinge a água embaixo e segue o tom dela; corpo e cauda, sem sombra, dorsal nem peitorais.
+- **Peixe** (`PEIXE_PLANO`): só escurece a água embaixo, mais de noite, e assim segue o tom dela também na barrenta; corpo e cauda, sem sombra, dorsal nem peitorais.
 - **A chave** (`AGUA_PLANA`, `definirAguaPlana`) é do material: no NATURAL nada disto entra no programa. Os programas compilam no toque do MODO.
 
 **Armadilha:** o risco num rumo fixo do mundo fica atravessado no rio (recusado pelo operador); no rumo exato de cada ponto, estica em manchas.

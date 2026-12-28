@@ -1,8 +1,8 @@
 /**
  * A ÁGUA PLANA do modo Artístico (docs/guias/agua.md#água-plana): três faixas de cor pela profundidade, espuma branca de
  * borda nítida e uns poucos riscos claros. Sem fundo refratado, reflexo, cáustica nem brilho: ela se desenha direto na
- * cena, no pixel cheio. A lâmina e as cachoeiras dividem as cores e a chave (`AGUA_PLANA`), que é do material: no Natural
- * nada disto entra no programa.
+ * cena, no pixel cheio. A lâmina e as cachoeiras dividem as cores e a chave (`AGUA_PLANA`), que é do material (o peixe também
+ * a usa): no Natural nada disto entra no programa.
  */
 import * as THREE from 'three';
 import type { EstiloArtistico } from './estilo';
@@ -149,7 +149,7 @@ export const COR_DA_AGUA_PLANA = `{
     float ponto = max(max(px.x, px.y), 1e-4);
     float prof = max(vProfAgua, 0.0) + 0.05 * sin(vAguaXZ.x * 1.9 + 0.7 * sin(vAguaXZ.y * 1.3)) * smoothstep(0.02, 0.12, vProfAgua);
     float suave = max(fwidth(prof), 1e-4), raso = smoothstep(-suave, suave, prof - ${FAIXA_RASA});
-    // A fundura muda em linha reta dentro de cada triângulo: o ruído largo arredonda os cantos da faixa funda.
+    // A fundura muda em linha reta dentro de cada triângulo: o ruído largo quebra as retas da faixa funda onde o fundo desce devagar.
     float funda = prof + 0.16 * (aguaRuido(vAguaXZ * 1.1) - 0.5) - ${FAIXA_MEIA}, suaveFunda = max(fwidth(funda), 1e-4);
     vec3 cor = mix(mix(uPlanaRasa, uPlanaMeio, raso), uPlanaFunda, smoothstep(-suaveFunda, suaveFunda, funda));
     cor = mix(cor, uPlanaTurva, clamp(vTurvoAgua, 0.0, 1.0));
