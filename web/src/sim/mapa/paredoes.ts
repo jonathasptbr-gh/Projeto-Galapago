@@ -144,8 +144,8 @@ function lugaresDoGigante(semente: number, longe: LongeDaAgua, caminhos: readonl
     if (outros.length && (livre < OUTRO_LIVRE || queda < OUTRO_QUEDA * 16)) continue;
     achados.push({ nota: v, g: { x, z, c, s, ...f } });
   }
-  // No plano liso não se vê o que os degraus e as trilhas comem da parede: conta o que ela de fato sobe em 24 u.
-  const sobe = ({ x, z, c, s }: Gigante): number => Math.max(...[0, 6, 12, 18].map((u) => chaoDoMiolo(x + (u - 24) * c, z + (u - 24) * s, semente, longe) - chaoDoMiolo(x + u * c, z + u * s, semente, longe)));
+  // No plano liso não se vê o que os degraus e as trilhas comem da parede: conta o que ela de fato sobe em 24 u, de um pé abaixo do meio dela.
+  const sobe = ({ x, z, c, s }: Gigante): number => Math.max(...[6, 12, 18].map((u) => chaoDoMiolo(x + (u - 24) * c, z + (u - 24) * s, semente, longe) - chaoDoMiolo(x + u * c, z + u * s, semente, longe)));
   return achados.map(({ g, nota }) => ({ g, nota: nota + Math.min(sobe(g), PAREDE_ALTA) / 5 })).sort((a, b) => b.nota - a.nota).map((a) => a.g);
 }
 

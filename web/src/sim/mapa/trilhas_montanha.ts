@@ -39,8 +39,9 @@ const VISTAS = 4;
 const VISTA_ALTO = 2.4;
 const VISTA_LONGE = [11, 13, 15, 17, 19] as const;
 const VISTA_SECA = 4;
-/** A menos disto (u) da borda de outra queda, a vista não fica mais alta que ela: o terreiro a aterraria. */
-const VISTA_SOLTA = 17;
+/** A menos disto (u) da borda de outra queda, a vista não fica mais que isto (u) acima dela: o terreiro a aterraria. */
+const VISTA_SOLTA = 14;
+const VISTA_ACIMA = 1.5;
 /** A encosta (u/u) em que o terreiro dela ainda se corta. */
 const VISTA_INGREME = 1.25;
 /** Até quantos nós da malha ela sai do lugar, se a ele não se chega. */
@@ -110,7 +111,7 @@ function vistaDaQueda({ linha, topo, alto }: Queda, semente: number, longe: Long
     for (let t = 0.2; livre && t < 0.95; t += 0.15) livre = chao(px - d * c * t, pz - d * s * t) < y + 1 + (meio - y - 1) * t;
     const g = hipot(chao(px + 3, pz) - chao(px - 3, pz), chao(px, pz + 3) - chao(px, pz - 3)) / 6;
     // O terreiro da vista não pode aterrar a borda de outra queda, mais baixa.
-    const aterra = (): boolean => longe.quedas(px - VISTA_SOLTA, pz - VISTA_SOLTA, px + VISTA_SOLTA, pz + VISTA_SOLTA, semente).some((q) => y > q.topo && hipot(q.linha[0][0] - px, q.linha[0][1] - pz) < VISTA_SOLTA);
+    const aterra = (): boolean => longe.quedas(px - VISTA_SOLTA, pz - VISTA_SOLTA, px + VISTA_SOLTA, pz + VISTA_SOLTA, semente).some((q) => y > q.topo + VISTA_ACIMA && hipot(q.linha[0][0] - px, q.linha[0][1] - pz) < VISTA_SOLTA);
     if (livre && g < nota && !aterra() && chega(px, pz)) { nota = g; melhor = { x: px, z: pz }; }
   }
   return melhor;
