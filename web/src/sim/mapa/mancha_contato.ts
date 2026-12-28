@@ -11,7 +11,7 @@
  *
  * R14b (teste guiado do R14, operador, 2026-12-17): as moitas que ele quer são
  * as da BEIRA de rio e lago — os arbustos do R6 (`beira_plantas`, tipo
- * `arbusto`: cartões cruzados da camada `beira` da grama, sem sombra nenhuma),
+ * `arbusto`: cartões da camada `beira` da grama, sem sombra nenhuma),
  * não a bétula-anã e o salgueiro-anão (ainda fora do mapa). Elas ganham uma
  * sombra do sol feita pelos próprios cartões, só no passe de sombra
  * (`sombraDasMoitas`), e o abrigo (`moitasDaBeira`, espécie `moita_beira`).
@@ -27,7 +27,7 @@
  */
 import type { ItemFlora } from '../flora_plano';
 import { especieDaMalhaF2 } from '../flora_f2';
-import { BEIRA_COLUNAS, COPA_DEITADA_V, cartoesDaBeira, type CartaoBeira, type PlantaBeira } from './beira_plantas';
+import { BEIRA_COLUNAS, cartoesDaBeira, ladoDoTufo, tufosDoCartao, type PlantaBeira } from './beira_plantas';
 import { clamp01, smoothstep } from './ruido';
 import { TAMANHO_CHUNK } from './campo';
 import { fundoDeCratera, type EdicaoRelevo } from './edicao_relevo';
@@ -184,45 +184,35 @@ export function manchaComSol(preset: { forca: number; alcance: number }, sol: nu
 export const PASSO_SOMBRA_MOITA = 5;
 
 /**
- * R23: a sombra do sol das moitas da beira e da mata são os PRÓPRIOS cartões
- * delas (`cartoesDaBeira`: o par cruzado em pé e as copas deitadas), com o
- * recorte de folha do atlas: vazada na margem e virada para o lado oposto ao
- * sol. Quadriláteros soltos, 4 vértices cada (`PASSO_SOMBRA_MOITA` números), na
- * mesma conta da matriz do cartão (`grama_lote.compor`) e do shader da beira.
- * Vai só ao passe de sombra (a vista a põe fora da câmera). `undefined` sem moita.
+ * R62: a sombra do sol das moitas da beira e da mata são os PRÓPRIOS tufos
+ * delas (`tufosDoCartao`), deitados na altura de cada um, com o recorte de
+ * folha do atlas: cada um deita no chão uma mancha do tamanho dele, para o lado
+ * oposto ao sol, com o sol em qualquer altura. Quadriláteros soltos, 4 vértices
+ * cada (`PASSO_SOMBRA_MOITA` números). Vai só ao passe de sombra (a vista a põe
+ * fora da câmera). `undefined` sem moita.
  */
 export function sombraDasMoitas(
   arbustos: readonly PlantaBeira[], alturaChao: (x: number, z: number) => number,
 ): Float32Array | undefined {
   const cartoes = cartoesDaBeira(arbustos);
-  const out = new Float32Array(quadrosDosCartoes(cartoes) * 4 * PASSO_SOMBRA_MOITA);
+  const out = new Float32Array(cartoes.length * TUFOS_POR_CARTAO * 4 * PASSO_SOMBRA_MOITA);
   let o = 0;
-  for (const c of cartoes) {
-    const co = Math.cos(c.giro) * c.largura, si = Math.sin(c.giro) * c.largura;
-    const y0 = alturaChao(c.x, c.z) + (c.tampa ?? 0);
-    /** O vértice (lx, ly, lz) da malha unitária do cartão, com o (u, v) dele. */
-    const v = (lx: number, ly: number, lz: number, u: number, w: number): void => {
-      out[o++] = c.x + lx * co + lz * si;
-      out[o++] = y0 + ly;
-      out[o++] = c.z - lx * si + lz * co;
+  for (const c of cartoes) for (const t of tufosDoCartao(c)) {
+    const lado = ladoDoTufo(c.largura, t.altura), co = Math.cos(t.rumo) * lado, si = Math.sin(t.rumo) * lado;
+    const y = alturaChao(t.x, t.z) + t.altura;
+    for (const [u, v] of [[0, 0], [1, 0], [1, 1], [0, 1]]) {
+      out[o++] = t.x + (u - 0.5) * co - (v - 0.5) * si;
+      out[o++] = y;
+      out[o++] = t.z + (u - 0.5) * si + (v - 0.5) * co;
       out[o++] = (u + c.tipo) / BEIRA_COLUNAS;
-      out[o++] = c.tampa ? COPA_DEITADA_V + (1 - COPA_DEITADA_V) * w : w;
-    };
-    if (c.tampa) {
-      v(-0.5, 0, 0.5, 0, 0); v(0.5, 0, 0.5, 1, 0); v(0.5, 0, -0.5, 1, 1); v(-0.5, 0, -0.5, 0, 1);
-    } else {
-      const h = c.altura;
-      v(-0.5, 0, 0, 0, 0); v(0.5, 0, 0, 1, 0); v(0.5, h, 0, 1, 1); v(-0.5, h, 0, 0, 1);
-      v(0, 0, -0.5, 0, 0); v(0, 0, 0.5, 1, 0); v(0, h, 0.5, 1, 1); v(0, h, -0.5, 0, 1);
+      out[o++] = v;
     }
   }
   return cartoes.length ? out : undefined;
 }
 
-/** Quadriláteros de sombra dos cartões: o par cruzado são dois; a copa deitada, um. */
-function quadrosDosCartoes(cartoes: readonly CartaoBeira[]): number {
-  return cartoes.reduce((n, c) => n + (c.tampa ? 1 : 2), 0);
-}
+/** Cada cartão da moita são dois tufos: dois quadriláteros de sombra. */
+const TUFOS_POR_CARTAO = 2;
 
 /**
  * 0–1: o quanto (x, z) é abrigo de planta — 1 debaixo da planta (até 0,8 do
@@ -265,5 +255,5 @@ export function quadrosDaMataNoChunk(
   ficaram?: readonly { x: number; z: number }[],
 ): number {
   const fica = (p: PlantaBeira): boolean => !ficaram || ficaram.some((q) => q.x === p.x && q.z === p.z);
-  return quadrosDosCartoes(cartoesDaBeira(arbustosDoChunk(cx, cz, semente, crateras).filter((p) => p.mata && fica(p))));
+  return TUFOS_POR_CARTAO * cartoesDaBeira(arbustosDoChunk(cx, cz, semente, crateras).filter((p) => p.mata && fica(p))).length;
 }

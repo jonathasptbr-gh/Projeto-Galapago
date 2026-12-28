@@ -125,7 +125,7 @@ export interface LoteGrama {
    * N3b: a camada da beira — cartões cruzados dos molhos de junco e
    * ciperácea (`sim/mapa/beira_plantas.cartoesDaBeira`). `tonsBeira` tem 3
    * números por cartão (vira o `instanceColor`): o tipo (coluna do atlas), a
-   * variação de tom e 0.
+   * variação de tom e o par (`CartaoBeira.par`; 0 nos outros).
    */
   matrizesBeira: Float32Array;
   tonsBeira: Float32Array;
@@ -618,18 +618,17 @@ export function* instanciarGramaAosPoucos(campos: CamposGrama, cfg: unknown, opc
       continue;
     }
     // O nenúfar boia no nível dele (o cartão plano: altura 1, o shader deita).
-    // R6: a copa do arbusto deita na altura `tampa` acima do chão.
-    const y = Number.isFinite(b.nivel) ? b.nivel : plantarEm(b.x, b.z) + (b.tampa ?? 0);
+    const y = Number.isFinite(b.nivel) ? b.nivel : plantarEm(b.x, b.z);
     compor(matrizesBeira, i, b.x, y, b.z, b.giro, b.largura, b.altura, b.largura);
     // B2/R6b: o que boia deita na superfície — cisalha os eixos x e z locais
     // pela inclinação do nível (o rio desce na correnteza): y += gx·dx + gz·dz.
-    if (b.inclina && !b.tampa) {
-      cisalhar(matrizesBeira, i, ...b.inclina);
-    }
+    if (b.inclina) cisalhar(matrizesBeira, i, ...b.inclina);
+    // R62: o segundo tufo da moita acompanha a encosta.
+    else if (b.par !== undefined) seguirEncosta(matrizesBeira, i, subidaDoChao(plantarEm, b.x, b.z, sub));
     tonsBeira[i * 3] = b.tipo;
     tonsBeira[i * 3 + 1] = b.tom;
-    // A copa do arbusto (1); o junco (L7) leva o segundo plano em `par`, acima.
-    tonsBeira[i * 3 + 2] = b.tampa ? 1 : 0;
+    // O segundo tufo da moita (R62); o junco (L7) leva o segundo plano, acima.
+    tonsBeira[i * 3 + 2] = b.par ?? 0;
   }
 
   yield;
