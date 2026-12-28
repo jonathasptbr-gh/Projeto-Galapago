@@ -261,6 +261,8 @@ export interface EstiloArtistico {
   aguaFunda: string;
   aguaEspuma: string;
   aguaTurva: string;
+  /** O dorso do lobo com neve em volta: mais escuro que o do Natural, que a cor lisa deixava perto da neve. */
+  loboNeve: string;
 }
 
 export interface ConfigEstilo {
@@ -415,6 +417,7 @@ export const ESTILO_PADRAO: ConfigEstilo = {
     aguaFunda: '#3585b0',
     aguaEspuma: '#f4fbf2',
     aguaTurva: '#6f7a4e',
+    loboNeve: '#7a5a42',
   },
 };
 
@@ -595,6 +598,7 @@ export function lerEstilo(json: unknown): ConfigEstilo {
       aguaFunda: hex(ar.agua_funda, AR.aguaFunda),
       aguaEspuma: hex(ar.agua_espuma, AR.aguaEspuma),
       aguaTurva: hex(ar.agua_turva, AR.aguaTurva),
+      loboNeve: hex(ar.lobo_neve, AR.loboNeve),
     },
   };
 }

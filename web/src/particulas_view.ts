@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { artePlana } from './arte_plana';
 import type { EstadoClima } from './sim/clima';
 import { misturaDeEstacao, type EstadoTempo } from './sim/tempo';
 import { desfolhaGradual } from './sim/folhagem';
@@ -601,7 +602,13 @@ export class Particulas {
           ${GLSL_CAIXA}
           vAlpha = uOpacidade * smoothstep(0.0, 1.6, borda);
           gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+          #ifdef ARTE_PLANA
+          // Metade dos flocos, maiores.
+          gl_PointSize = max(1.0, 1.5 * uTamanho);
+          if (aSemente < 0.5) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+          #else
           gl_PointSize = max(1.0, uTamanho);
+          #endif
         }
       `,
       fragmentShader: `
@@ -611,7 +618,11 @@ export class Particulas {
         varying float vAlpha;
         void main() {
           vec2 d = gl_PointCoord - 0.5;
+          #ifdef ARTE_PLANA
+          float a = 1.0 - smoothstep(0.42, 0.5, length(d));
+          #else
           float a = 1.0 - smoothstep(0.12, 0.5, length(d));
+          #endif
           if (a < 0.02) discard;
           gl_FragColor = vec4(uCor * uLuz * (0.3 + 0.7 * uLuzForca), a * vAlpha);
         }
@@ -622,6 +633,7 @@ export class Particulas {
     });
     const mesh = new THREE.Points(geo, mat);
     mesh.name = 'particulas_neve';
+    artePlana.com(mat);
     mesh.frustumCulled = false;
     mesh.renderOrder = 6;
     return { mesh, mat, max };

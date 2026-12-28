@@ -598,7 +598,11 @@ const ROCHA_MONTANHA = `corBioma *= luzBioma;
           // ressaltos que seguem a curva de nível, com fendas; na parede, o desenho de sempre.
           vec2 mqG = vec2(0.8 * vChaoXZ.x - 0.6 * vChaoXZ.y, 0.6 * vChaoXZ.x + 0.8 * vChaoXZ.y);
           if (NO_QUADRADO(mtQueda) > 0.0) {
+#ifdef ARTE_PLANA
+            float mqA = 0.0, mqB = 0.0;
+#else
             float mqA = texture2D(tDetalhe, mqG * 0.37 + vec2(0.41, 0.07)).r - 0.5, mqB = texture2D(tDetalhe, mqG * 0.9).r - 0.5;
+#endif
             // Placas: as células de pontos sorteados, tortas pelo ruído; a rocha em camadas as tem compridas e com degraus pela altura.
             vec2 mqP = mqG * mix(vec2(0.42, 0.95), vec2(0.72), mtGranito) + vec2(mqA, mqB) * vec2(0.5, 0.12), mqI = floor(mqP), mqF = mqP - mqI;
             float mqD1 = 9.0, mqD2 = 9.0, mqTom = 0.0;
@@ -621,16 +625,24 @@ const ROCHA_MONTANHA = `corBioma *= luzBioma;
           mtQuedaCor /= mtTinta;
           // O chão manso sem grama: terra parda, que clareia e seca com a altura, e pedra miúda.
           // Duas leituras giradas uma da outra: a repetição da textura não se vê.
+#ifdef ARTE_PLANA
+          // Duas cores de terra em manchas largas de borda cortada, sem grão.
+          float mtP1 = mix(0.3, 0.7, smoothstep(0.49, 0.51, rb1)), mtP2 = 0.5;
+#else
           vec2 mtGira = vec2(0.8 * vChaoXZ.x - 0.6 * vChaoXZ.y, 0.6 * vChaoXZ.x + 0.8 * vChaoXZ.y);
           float mtP1 = 0.5 * (texture2D(tDetalhe, vChaoXZ * 0.31 + vec2(0.17, 0.83)).r + texture2D(tDetalhe, mtGira * 0.83).r);
           float mtP2 = 0.5 * (texture2D(tDetalhe, vChaoXZ * 1.37 + vec2(0.61, 0.29)).r + texture2D(tDetalhe, mtGira * 2.3 + vec2(0.23, 0.47)).r);
           mtP1 = clamp((mtP1 - 0.5) * 1.7 + 0.5, 0.0, 1.0);
           mtP2 = clamp((mtP2 - 0.5) * 1.7 + 0.5, 0.0, 1.0);
+#endif
           float mtNoAlto = smoothstep(30.0, 90.0, vChaoY + (rb1 - 0.5) * 30.0);
           vec3 mtTerra = mix(uTerraMolhada, uCamada, 0.35 + 0.7 * mtP1) * mix(1.1, 1.3, mtNoAlto);
           mtTerra = mix(vec3(dot(mtTerra, vec3(0.3, 0.59, 0.11))) * vec3(1.06, 1.0, 0.9), mtTerra, mix(0.5, 0.25, mtNoAlto));
           // A pedra é um chão firme de placas rentes (sim/pedra_laje), com terra nas fendas; o cascalho solto vem por cima.
           vec4 mtPlaca = texture2D(tLaje, vChaoXZ / ${COBRE_LAJE.toFixed(1)});
+#ifdef ARTE_PLANA
+          mtPlaca = vec4(0.5, 0.5, mix(0.35, 0.65, smoothstep(0.48, 0.52, mtPlaca.b)), smoothstep(0.4, 0.6, mtPlaca.a));
+#endif
           vec3 mtPedra = mix(uLajeEscura, uLaje, 0.1 + 0.55 * mtPlaca.b + 0.35 * mtP2);
           mtPedra = mix(mtPedra, mtPedra * vec3(1.08, 0.98, 0.86), mtP1) * mix(vec3(1.04, 0.98, 0.88), vec3(1.07, 1.05, 1.04), mtGranito);
           mtPedra = mix(mix(mtPedra, mtTerra, 0.5) * 0.62, mtPedra, mtPlaca.a);

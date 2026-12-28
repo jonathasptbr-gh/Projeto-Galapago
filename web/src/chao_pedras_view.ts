@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { LUZ_DA_PEDRA, comLuzPlana } from './arte_plana';
 import { compactarGeometria } from './atributos_compactos';
 import { malhaDeCartoes } from './cartoes_chao_view';
 import { comSombraDeNuvens, type NuvensUniforms } from './nuvens';
@@ -197,6 +198,7 @@ function pedraDeMalha(uniforms: Record<string, THREE.IUniform>, nuvens?: NuvensU
     fragmentoDecl: MALHA_FRAGMENTO_DECL,
     fragmento: [['#include <color_fragment>', MALHA_FRAGMENTO]],
   }));
+  comLuzPlana(mat, LUZ_DA_PEDRA);
   geo.setAttribute('position', new THREE.Float32BufferAttribute(m.v, 3));
   geo.setAttribute('normal', new THREE.Float32BufferAttribute(m.n, 3));
   geo.setAttribute('aTomPedra', new THREE.Float32BufferAttribute(m.tom, 1));
@@ -247,6 +249,7 @@ export function criarSistemaPedras(daGrama: Record<string, THREE.IUniform>, nuve
       ['#include <shadowmap_pars_fragment>', SOMBRA_UMA_AMOSTRA],
     ],
   }));
+  comLuzPlana(matCartao, LUZ_DA_PEDRA);
   const geoCartao = geometriaCartaoPedra(), { mat: matPedra, geo: geoPedra } = pedraDeMalha(uniforms, nuvens);
 
   const malhas: SistemaPedras['malhas'] = (lote, [x0, z0]) => {

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { LUZ_DO_LOBO, artePlana, comLuzPlana } from './arte_plana';
 import type { EstiloCriatura } from './estilo';
 import { LUZ_DOS_ELEMENTOS } from './luz_dos_elementos';
 import { encadearRemendo } from './remendo';
@@ -12,7 +13,7 @@ import { encadearRemendo } from './remendo';
  * luz do céu do quadro recebida de novo: escurece com a chuva e some de noite, quando ela não pode brilhar.
  * Devolve quem leva o pelo ao estado do mundo: a neve em volta e a noite, de 0 a 1.
  */
-export function criarEstiloCriatura(root: THREE.Object3D, e: EstiloCriatura): (neve: number, noite: number) => void {
+export function criarEstiloCriatura(root: THREE.Object3D, e: EstiloCriatura, naNevePlana = e.claroNeve): (neve: number, noite: number) => void {
   const materiais = new Set<THREE.MeshStandardMaterial>();
   const bounds = new THREE.Box3();
   root.traverse((o) => {
@@ -77,7 +78,11 @@ export function criarEstiloCriatura(root: THREE.Object3D, e: EstiloCriatura): (n
         massa = clamp(massa + uCriaturaMancha * (0.65 * mancha + 0.35 * (p.z - 0.5)), 0.0, 1.0);
         // Dorso claro, que a luz do céu acende; pernas, focinho e ponta da cauda escuros (Y vai do focinho à cauda).
         float manto = smoothstep(0.42, 0.60, p.z) * smoothstep(0.06, 0.16, p.y) * (1.0 - smoothstep(0.86, 0.95, p.y));
+        #ifdef ARTE_PLANA
+        massa = smoothstep(0.22, 0.34, manto);
+        #else
         massa = manto * (0.92 + 0.08 * massa);
+        #endif
         diffuseColor.rgb = mix(uCriaturaEscuro, uCriaturaClaro, massa);
         totalEmissiveRadiance += diffuseColor.rgb * uElCeu * uCriaturaRealce;`
       ).replace(
@@ -90,12 +95,13 @@ export function criarEstiloCriatura(root: THREE.Object3D, e: EstiloCriatura): (n
         metalnessFactor = 0.0;`
       );
     });
+    comLuzPlana(mat, LUZ_DO_LOBO, false);
     // Uma compilação inicial; o patch é compartilhado por todas as janelas.
     mat.needsUpdate = true;
   }
-  const semNeve = new THREE.Color(e.claro), comNeve = new THREE.Color(e.claroNeve);
+  const semNeve = new THREE.Color(e.claro), comNeve = new THREE.Color(e.claroNeve), comNevePlana = new THREE.Color(naNevePlana);
   return (neve, noite) => {
-    uniforms.uCriaturaClaro.value.copy(semNeve).lerp(comNeve, neve);
+    uniforms.uCriaturaClaro.value.copy(semNeve).lerp(artePlana.ligada ? comNevePlana : comNeve, neve);
     uniforms.uCriaturaRealce.value = e.realce * (1 - noite) * (1 - neve);
   };
 }

@@ -26,6 +26,7 @@
  */
 
 import * as THREE from 'three';
+import { artePlana } from './arte_plana';
 import type { World } from './world';
 import {
   carregarLobo,
@@ -1354,6 +1355,7 @@ export async function construirCenaJanela(
   comBiomasRelevo(chaoMat);
   // AC5: mediump no fragmento do chão, por último na cadeia.
   comMediumpNoFragmento(chaoMat, MEDIUMP_CHAO);
+  artePlana.com(chaoMat);
   // Um sistema de grama para a cena inteira: materiais/geometrias/textura
   // compartilhados entre a janela atual e a preparada (o shift seguinte não
   // recompila programa nem reenvia textura).
@@ -2690,7 +2692,7 @@ export async function construirCenaJanela(
   const worldZ = origem[1] + opcoes.inicio.y / 32;
   const chaoInicio = alturaDoPonto(mapa, worldX, worldZ);
   const { wolf } = await carregarLobo(scene, worldX, worldZ, chaoInicio);
-  wolf.pelo = criarEstiloCriatura(wolf.root, estiloCena.criatura);
+  wolf.pelo = criarEstiloCriatura(wolf.root, estiloCena.criatura, estiloCena.artistico.loboNeve);
 
   const sunDir = new THREE.Vector3(-34, 58, 26).normalize();
   const target = new THREE.Vector3(worldX, 0, worldZ);
@@ -2847,10 +2849,14 @@ export async function construirCenaJanela(
     porFloraDeAquecer: () => {
       const flora = sistemaFlora?.montarAquecimento() ?? null;
       if (!flora) return () => {};
+      // As lajes e as pedras da montanha também, que a janela pode não ter.
+      const pedras = MONTANHA.ligada ? sistemaGrama.pedrasDeAquecer() : null;
+      if (pedras) conteudo.add(pedras.grupo);
       conteudo.add(flora.grupo);
       return () => {
         flora.grupo.removeFromParent();
         flora.descartar();
+        pedras?.soltar();
       };
     },
     blocosSombra,

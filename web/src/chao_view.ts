@@ -334,6 +334,13 @@ uniform vec3 uTinta;
 uniform float uTintaForca;
 varying vec2 vChaoXZ;
 varying vec3 vChaoNormal;
+#ifdef ARTE_PLANA
+#define NEVE_NO_CHAO smoothstep(0.10, 0.16, sp.r)
+#define GRAO_DA_NEVE 1.0
+#else
+#define NEVE_NO_CHAO smoothstep(0.0, 0.35, sp.r * (0.85 + 0.30 * grao))
+#define GRAO_DA_NEVE (1.0 + (grao - 0.5) * uNeveForca)
+#endif
 ${GLSL_QUEIMA_CHAO}${GLSL_ESTILO_CHAO}`;
 
 /**
@@ -414,8 +421,8 @@ const FRAGMENTO_CODIGO = `#include <map_fragment>
       // 4) Neve: cobre o chão; parede vertical (normal.y baixo) não recebe.
       //    O grão empurra a borda, então o contorno é orgânico, nunca degrau
       //    de texel; sem neve (sp.r = 0) a máscara é exatamente 0.
-      float neveChao = smoothstep(0.0, 0.35, sp.r * (0.85 + 0.30 * grao)) * faceUp;
-      vec3 corNeve = uNeveCor * (1.0 + (grao - 0.5) * uNeveForca);
+      float neveChao = NEVE_NO_CHAO * faceUp;
+      vec3 corNeve = uNeveCor * GRAO_DA_NEVE;
       corNeve *= 1.0 - 0.18 * umidChao;
       cor = mix(cor, corNeve, neveChao);
 

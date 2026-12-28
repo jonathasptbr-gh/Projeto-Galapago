@@ -161,10 +161,14 @@ varying float vNeveUp;
 const FRAGMENTO_CODIGO = `#include <color_fragment>
       vec2 neveUv = (vNeveXZ - uChaoOrigem) / max(uChaoTam, vec2(0.001));
       vec4 neveSp = texture2D(tSplat, neveUv);
-      float neveGrao = texture2D(tDetalhe, vNeveXZ * uNeveGrao).r;
+      #ifdef ARTE_PLANA
+      float neveGrao = 0.5, neveRampa = 0.05;
+      #else
+      float neveGrao = texture2D(tDetalhe, vNeveXZ * uNeveGrao).r, neveRampa = ${RAMPA.toFixed(2)};
+      #endif
       float neveRuido = (neveGrao - 0.5) * 2.0 * uNeveBorda;
       float neveAcima = smoothstep(uNeveNormal - 0.15, uNeveNormal + 0.25, vNeveUp);
-      float neveCobre = smoothstep(uNeveLimiar + neveRuido, uNeveLimiar + ${RAMPA.toFixed(2)} + neveRuido, neveSp.r) * neveAcima;
+      float neveCobre = smoothstep(uNeveLimiar + neveRuido, uNeveLimiar + neveRampa + neveRuido, neveSp.r) * neveAcima;
       vec3 neveCor = uNeveCor * (0.92 + 0.16 * neveGrao);
       // A trilha pisada, na cor da neve compacta.
       neveCor = mix(neveCor, uNeveTrilha * (0.85 + 0.3 * neveGrao), smoothstep(0.03, 0.26, neveSp.a));
@@ -206,7 +210,7 @@ export function aplicarNeveNoObjeto(
     verticeDecl: VERTICE_DECL,
     vertice: [['#include <begin_vertex>', VERTICE_CODIGO]],
     fragmentoDecl: FRAGMENTO_DECL,
-    fragmento: [['#include <color_fragment>', laje ? FRAGMENTO_CODIGO.replace('vec3 neveCor =', `${MOLHADA}${POCA}vec3 neveCor =`).replace('float neveGrao =', `${NEVE_NA_PAREDE}${VARRIDA}\n      float neveGrao =`) : FRAGMENTO_CODIGO]],
+    fragmento: [['#include <color_fragment>', laje ? FRAGMENTO_CODIGO.replace('vec3 neveCor =', `${MOLHADA}${POCA}vec3 neveCor =`).replace('#ifdef ARTE_PLANA', `${NEVE_NA_PAREDE}${VARRIDA}\n      #ifdef ARTE_PLANA`) : FRAGMENTO_CODIGO]],
   }));
 
   return uniforms;

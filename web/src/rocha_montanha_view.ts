@@ -5,6 +5,7 @@
  * estrato, fenda e placa passam de um ao outro sem costura.
  */
 import * as THREE from 'three';
+import { FACE_LISA } from './arte_plana';
 import { encadearRemendo, remendar } from './remendo';
 import { ALFA_DO_KIT } from './sim/mapa/kit_rocha';
 import { TOM_MEDIO } from './sim/pedra_peca';
@@ -41,10 +42,25 @@ export function pintarRochas(d: DivisaDasRochas): void {
  * `rb1` é o ruído largo do chão no ponto. `tomDoAltoDaMontanha`: com a
  * altura, tudo fica mais claro e frio.
  */
+/** A do Artístico: os mesmos estratos e o mesmo granito, cada um de uma cor, sem grão, fenda nem leitura de textura. */
+const ROCHA_PLANA = (solta: boolean, laje: boolean): string => `vec3 rochaDaMontanha(sampler2D tex, highp vec3 p, vec3 n, float topo, float rb1, vec3 escura, vec3 clara, out float granito) {
+  float mtParede = 1.0 - smoothstep(${cosGraus(62)}, ${cosGraus(44)}, n.y);
+  highp float mtY = (p.y + (rb1 - 0.5) * 1.6) / 1.15;
+  float mtK = floor(mtY), mtTom = fract(sin(mtK * 12.9898) * 43758.5453);
+${laje ? '  mtTom = mix(mtTom, 0.5, topo);\n' : ''}  float mtSulco = (1.0 - smoothstep(0.14, 0.18, mtY - mtK)) * (0.35 + 0.65 * fract(mtTom * 7.31)) * (1.0 - topo) * 0.7;
+  vec3 mtEst = mix(escura, clara, clamp(0.32 + 0.5 * mtTom, 0.0, 1.0));
+  mtEst = mix(mtEst, mtEst * vec3(1.1, 0.98, 0.84), fract(mtTom * 3.7)) * (1.0 - 0.5 * mtSulco) * mix(1.0, 1.12, mtParede);
+  granito = granitoEm(p.xz + (rb1 - 0.5) * 12.0, uDivisa, uDivisaFase);${solta ? '\n  if (vRochaAgua.z > 1.5) granito = 1.0 - step(2.5, vRochaAgua.z);' : ''}
+  return mix(mtEst, uGranito * 0.86 * mix(1.0, 1.08, mtParede), granito);
+}`;
+
 const glslDaRocha = (solta: boolean, laje = false): string => `uniform highp vec4 uDivisa;
 uniform highp float uDivisaFase;
 uniform vec3 uGranito;
 ${GRANITO_GLSL}
+#ifdef ARTE_PLANA
+${ROCHA_PLANA(solta, laje)}
+#else
 vec3 rochaDaMontanha(sampler2D tex, highp vec3 p, vec3 n, float topo, float rb1, vec3 escura, vec3 clara, out float granito) {
   vec2 mtP = n.xz * n.xz;
   mtP /= max(mtP.x + mtP.y, 1e-4);
@@ -78,6 +94,7 @@ ${laje ? '  // Vista de cima: a leitura de lado esticaria o tom em listras de t�
   mtGra *= (1.0 - 0.55 * mtRacha) * (1.0 - 0.35 * mtFenda * (1.0 - mtSulco)) * mix(1.0, 1.08, mtParede);
   return mix(mtEst, mtGra, granito);
 }
+#endif
 vec3 tomDoAltoDaMontanha(vec3 mtC, float quanto) {
   return mix(mtC, dot(mtC, vec3(0.3, 0.59, 0.11)) * vec3(0.95, 1.0, 1.09), 0.45 * quanto) * (1.0 + 0.16 * quanto);
 }
@@ -91,6 +108,14 @@ export const ROCHA_MONTANHA_GLSL = glslDaRocha(false);
  * se afastam. O capim do topo entra pelo alfa do vértice, de borda recortada.
  */
 const ROCHA_DO_KIT = `
+#ifdef ARTE_PLANA
+// Uma cor por face, e o capim do topo de borda cortada.
+vec3 rochaDoKit(sampler2D tex, highp vec3 p, vec3 n, float alfa) {
+  float ktFace = fract(sin(dot(floor(n * 6.0 + 0.5), vec3(12.9, 78.2, 37.7))) * 4375.5);
+  vec3 ktCor = vec3(KIT_COR) * (0.9 + 0.12 * ktFace) * mix(vec3(1.55, 1.46, 1.36), vec3(1.0), step(0.75, n.y));
+  return mix(ktCor, vec3(0.1, 0.165, 0.035), smoothstep(0.42, 0.46, clamp((KIT_CHEIO - alfa) / (KIT_CHEIO - KIT_VERDE), 0.0, 1.0)));
+}
+#else
 vec3 rochaDoKit(sampler2D tex, highp vec3 p, vec3 n, float alfa) {
   float ktTopo = step(0.75, n.y);
   vec2 ktLado = normalize(vec2(-n.z, n.x) + 1e-4);
@@ -114,7 +139,8 @@ vec3 rochaDoKit(sampler2D tex, highp vec3 p, vec3 n, float alfa) {
   float ktTufo = texture2D(tex, p.xz * 0.9).r;
   return mix(ktCor, vec3(0.1, 0.165, 0.035) * (0.4 + 1.15 * ktTufo), smoothstep(0.36, 0.5, ktVerde + 0.5 * (ktTufo - 0.5)));
 }
-`.replace(/KIT_CHEIO/g, (ALFA_DO_KIT.cheio / 255).toFixed(4)).replace('KIT_VERDE', (ALFA_DO_KIT.verde / 255).toFixed(4)).replace('KIT_COR', '0.41, 0.365, 0.3');
+#endif
+`.replace(/KIT_CHEIO/g, (ALFA_DO_KIT.cheio / 255).toFixed(4)).replace(/KIT_VERDE/g, (ALFA_DO_KIT.verde / 255).toFixed(4)).replace(/KIT_COR/g, '0.41, 0.365, 0.3');
 
 /** Faixa de altura (u) em que o tom do alto entra. */
 export const ALTO_DA_MONTANHA = 'smoothstep(30.0, 110.0, ';
@@ -169,17 +195,27 @@ ${glslDaRocha(true, !!daLaje)}${kit ? ROCHA_DO_KIT : ''}`,
     fragmento: [['#include <color_fragment>', `#include <color_fragment>
       {
         vec3 rochaN = normalize(vRochaNormal);
+        #ifdef ARTE_PLANA
+        float rochaRb = 0.5, rochaGranito, rochaLuz = 0.99;
+        #else
         float rochaRb = texture2D(tRocha, vRochaPos.xz * ${borda.toFixed(4)}).r, rochaGranito;
         float rochaLuz = 0.9 + 0.18 * texture2D(tRocha, vRochaPos.xz * 0.013 + vec2(0.11, 0.83)).r;
+        #endif
         ${kit ? 'vec3 rochaCor; if (vColor.a < 0.95) rochaCor = rochaDoKit(tRocha, vRochaPos, rochaN, vColor.a) * rochaLuz; else' : 'vec3'} rochaCor = rochaDaMontanha(tRocha, vRochaPos, rochaN, smoothstep(${deitada[0].toFixed(2)}, ${deitada[1].toFixed(2)}, rochaN.y), rochaRb, uRochaEscura, uRochaClara, rochaGranito) * rochaLuz;
         // A cor do vértice é o tom da face, da camada e da aresta gasta.
         diffuseColor.rgb = tomDoAltoDaMontanha(rochaCor, ${ALTO_DA_MONTANHA}vRochaPos.y)) * diffuseColor.rgb / ${TOM_MEDIO.toFixed(2)};
         if (vRochaAgua.y > 0.1) {
-          float rochaBorda = texture2D(tRocha, vRochaPos.xz * 0.45 + vRochaPos.y * 0.2).r - 0.5, rochaAlto = vRochaPos.y - vRochaAgua.x + 0.22 * rochaBorda;
+          #ifdef ARTE_PLANA
+          float rochaBorda = 0.0;
+          #else
+          float rochaBorda = texture2D(tRocha, vRochaPos.xz * 0.45 + vRochaPos.y * 0.2).r - 0.5;
+          #endif
+          float rochaAlto = vRochaPos.y - vRochaAgua.x + 0.22 * rochaBorda;
           float rochaLimo = smoothstep(-0.55, -0.1, rochaAlto) * (1.0 - smoothstep(0.03, 0.13, rochaAlto)) * smoothstep(-0.18, 0.12, rochaBorda) * (vRochaAgua.y - 0.25) / 0.75;
           diffuseColor.rgb *= mix(1.0, 0.5, 1.0 - smoothstep(0.08, 0.2, rochaAlto));
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.075, 0.1, 0.028), 0.75 * rochaLimo);
         }
-      }`]],
+      }`], ['#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+      ${FACE_LISA}`]],
   }));
 }

@@ -8,6 +8,7 @@ import { alivioNevoa, neblinaClimaDePerto } from './nevoa_perto';
 import { FAIXAS_SOMBRA, aplicarCaixaSombra, aposAssentar, faixaDaSombra, faltaMapaDaFaixa, ultimaCaixa, type FaixaSombra } from './caixa_sombra';
 import { Hud } from './hud';
 import { ORCAMENTO, RitmoDeQuadros, type Ritmo } from './sim/ritmo_quadros';
+import { artePlana } from './arte_plana';
 import { configurarAguaPlana, definirAguaPlana } from './agua_plana';
 import { aguaMenor, alvoDaAgua, CHAVE_AGUA, OpcaoDaAgua } from './agua_menor';
 import { CHAVE_LIMITE_QUADROS, LimiteDeQuadros } from './limite_quadros';
@@ -516,11 +517,12 @@ function aplicarAgua(): void {
   // A mancha macia dos juncos borraria a cor lisa.
   OTIM.sombraJunco = !plana;
 }
-/** O MODO (docs/guias/render.md#modo-artístico): a copa em massa, a sombra e a água plana; o resto do quadro é o mesmo nos dois. */
+/** O MODO (docs/guias/render.md#modo-artístico): a copa em massa, a sombra, a água e a arte planas; o resto do quadro é o mesmo nos dois. */
 function aplicarModo(): void {
   const a = ESTILO.artistico;
   uMassaT3.value.set(a.copaBase, a.copaMeio, a.copaTopo, a.copaLisa);
   definirCopaEmMassa(modo === 'artistico');
+  artePlana.definir(modo === 'artistico');
   configurarAguaPlana(a);
   aplicarAgua();
   // A água plana é sempre no pixel cheio: o tamanho dela não se escolhe.

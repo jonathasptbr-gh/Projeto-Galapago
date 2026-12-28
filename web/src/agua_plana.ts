@@ -5,11 +5,10 @@
  * nada disto entra no programa.
  */
 import * as THREE from 'three';
+import { criarChaveDeMaterial } from './arte_plana';
 import type { EstiloArtistico } from './estilo';
 
-const CHAVE = 'AGUA_PLANA';
-const materiais = new Set<THREE.Material>();
-let ligada = false;
+const chave = criarChaveDeMaterial('AGUA_PLANA');
 
 export const uniformsAguaPlana = {
   uPlanaRasa: { value: new THREE.Color() },
@@ -28,25 +27,14 @@ export function configurarAguaPlana(e: Pick<EstiloArtistico, 'aguaRasa' | 'aguaM
   uniformsAguaPlana.uPlanaTurva.value.set(e.aguaTurva);
 }
 
-function chavear(m: THREE.Material): void {
-  const d = (m.defines ??= {});
-  if (CHAVE in d === ligada) return;
-  if (ligada) d[CHAVE] = '';
-  else delete d[CHAVE];
-  m.needsUpdate = true;
-}
-
 /** O material segue a chave, agora e nas trocas de modo. */
 export function comAguaPlana(m: THREE.Material): void {
-  materiais.add(m);
-  m.addEventListener('dispose', () => materiais.delete(m));
-  chavear(m);
+  chave.com(m);
 }
 
 export function definirAguaPlana(sim: boolean): void {
-  ligada = sim;
   if (sim) uniformsAguaPlana.tPlanaRisco.value ??= texturaDoRisco();
-  for (const m of materiais) chavear(m);
+  chave.definir(sim);
 }
 
 const CORES = `uniform vec3 uPlanaRasa;

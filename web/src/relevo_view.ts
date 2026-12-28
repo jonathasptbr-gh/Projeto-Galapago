@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { artePlana } from './arte_plana';
 import { comSombraDeNuvens, type NuvensUniforms } from './nuvens';
 import { PEGADAS_GLSL, UNIFORMS_PEGADAS } from './pegadas_view';
 import { BEIRA_VIVA_GLSL } from './beira_viva_view';
@@ -395,7 +396,12 @@ const VERTICE_CODIGO = `#include <begin_vertex>
         transformed.y += max(relevoAltura - relevoVala + relevoTorrao, 0.0) / relevoEscalaY;
       }`;
 
-const FRAGMENTO_DECL = `${NO_QUADRADO}uniform sampler2D tSplat;
+const FRAGMENTO_DECL = `${NO_QUADRADO}#ifdef ARTE_PLANA
+#define GRAO_DO_RELEVO(q) 0.5
+#else
+#define GRAO_DO_RELEVO(q) texture2D(tDetalhe, q).r
+#endif
+uniform sampler2D tSplat;
 uniform sampler2D tDetalhe;
 uniform vec2 uChaoOrigem;
 uniform vec2 uChaoTam;
@@ -440,9 +446,9 @@ const FRAGMENTO_DESCARTE = `#include <clipping_planes_fragment>
       if (NO_QUADRADO(vRelevoBeira) >= 0.001 && relevoBA.x - abs(dFdx(relevoBA.x)) - abs(dFdy(relevoBA.x)) <= 1.2)
         relevoBeiraL = relevoLamaBeira(relevoBA.x, relevoBA.y, vRelevoCausa,
           texture2D(tDetalhe, vRelevoXZ * 0.033 + vec2(0.71, 0.13)).r, lamaBordaRuido(tDetalhe, vRelevoXZ));
-      if (NO_QUADRADO(relevoBeiraL) > 0.0) relevoBaixo = texture2D(tDetalhe, vRelevoXZ * 0.45 + vec2(0.61, 0.07)).r;
+      if (NO_QUADRADO(relevoBeiraL) > 0.0) relevoBaixo = GRAO_DO_RELEVO(vRelevoXZ * 0.45 + vec2(0.61, 0.07));
       relevoSp.g = max(relevoSp.g, relevoBeiraL);
-      float relevoGrao = texture2D(tDetalhe, vRelevoXZ * uRelevoGrao).r;
+      float relevoGrao = GRAO_DO_RELEVO(vRelevoXZ * uRelevoGrao);
       float relevoRuido = (relevoGrao - 0.5) * 2.0 * uRelevoBordaRuido;
       float relevoCobreN = smoothstep(uRelevoBordaN.x + relevoRuido, uRelevoBordaN.y + relevoRuido, relevoSp.r);
       float relevoCobreL = smoothstep(uRelevoBordaL.x + relevoRuido, uRelevoBordaL.y + relevoRuido, relevoSp.g) * (1.0 - relevoCobreN);
@@ -579,9 +585,11 @@ export function criarMaterialRelevo(
   // neve ficaria mais clara que o terreno ao redor. O patch de nuvens entra
   // ANTES (na `color_fragment`) e o da casca encadeia por cima.
   if (nuvens) comSombraDeNuvens(mat, nuvens);
-  let compilado = false;
+  // Já compilado em cada modo.
+  const compilado = { false: false, true: false };
+  const jaCompilou = (): boolean => compilado[`${artePlana.ligada}`];
   encadearRemendo(mat, 'relevo', (shader) => {
-    compilado = true;
+    compilado[`${artePlana.ligada}`] = true;
     remendar(shader, {
       uniforms,
       verticeDecl: VERTICE_DECL,
@@ -607,9 +615,10 @@ export function criarMaterialRelevo(
     e.cabe = (r, g) => cascaCabe(r, g, bordaN, bordaL, BORDA_RUIDO);
     if (pode && img?.data === textura) resumirSplat(e, textura, img.width, img.height);
     else e.resumo = null;
-    mat.visible = !compilado || pode;
+    mat.visible = !jaCompilou() || pode;
   };
   mat.userData.atualizarCasca = atualizarCasca;
+  artePlana.com(mat, () => { if (!jaCompilou()) mat.visible = true; });
   return mat;
 }
 

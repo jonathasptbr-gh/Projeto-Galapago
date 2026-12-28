@@ -101,6 +101,7 @@ import { registrarRecorteFlora } from './recorte_flora';
 import { MEDIUMP_COPA, comMediumpNoFragmento } from './fragmento_mediump';
 import { comChavesDaCopa, vigiarChavesDaCopa } from './flora_sombra_medicao';
 import { malhasDePedra } from './sim/pedra_malha';
+import { LUZ_DA_ROCHA, comLuzPlana } from './arte_plana';
 import { TINTA_NO_VERTICE, aplicarRochaDaMontanha, ehRochaPintada, pintarSoCamadas } from './rocha_montanha_view';
 import { BORDA_PADRAO } from './terreno_relevo_view';
 import { MONTANHA } from './sim/mapa/montanha';
@@ -628,6 +629,7 @@ export function criarRochaDaMontanha(chao: OpcoesSistemaFlora['chao'], laje = fa
   mat.name = 'rocha-montanha';
   aplicarNeveNoObjeto(mat, chao, superficieJson, laje);
   aplicarRochaDaMontanha(mat, chao.tDetalhe ?? { value: null }, BORDA_PADRAO.escala[0], laje ? [0.4, 0.62] : undefined);
+  comLuzPlana(mat, LUZ_DA_ROCHA);
   return mat;
 }
 
