@@ -107,7 +107,7 @@ describe('L3 — B7: o que boia sem folha colada', () => {
     for (const s of SEMENTES) {
       for (const j of JANELAS) {
         const boia = cartoesDaBeira(plantas(s, j).filter((p) => p.tipo === 'nenufar' || p.tipo === 'agriao' || p.tipo === 'folhas'));
-        const planos = boia.filter((c) => cartaoPlano(c.tipo) && !c.tampa);
+        const planos = boia.filter((c) => cartaoPlano(c.tipo));
         const pontos = plantas(s, j).filter((p) => p.tipo === 'nenufar' || p.tipo === 'agriao' || p.tipo === 'folhas');
         expect(planos.length).toBe(pontos.length);
         n += planos.length;

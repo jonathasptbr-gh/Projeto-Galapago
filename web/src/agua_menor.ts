@@ -1,43 +1,21 @@
 /**
- * O miolo da água em menos pixels (⚙ › IMAGEM E DESEMPENHO › ÁGUA), na ALTA. A cor da água é
+ * O miolo da água em 1/3 do lado da tela, na ALTA e no ARTÍSTICO. A cor da água é
  * `A + K × fundo`, e só essa conta, no fim, precisa do fundo. Então:
  *   1. `agua_prof`: a profundidade da cena vai a um alvo menor, a mais longe de cada bloco;
  *   2. a gêmea da lâmina (`AGUA_MENOR`) roda o programa inteiro ali e grava A, K e (desvio da refração, distância à margem);
  *   3. a lâmina (`AGUA_COMPOR`) lê os três com filtro e o fundo no alvo da cena, e recorta a margem pela distância.
  * Pedra, planta e animal cortam a água no pixel cheio, pela profundidade da cena. O texto dos programas é de `agua_relevo_view`.
+ * A água plana grava outra coisa nos três, os campos dos desenhos dela, e não lê o fundo (`agua_plana`).
  */
 import * as THREE from 'three';
+import { GRAVA_AGUA_PLANA } from './agua_plana';
 
 /** Pixels da tela por pixel da água, em cada lado. */
-const FATORES_DA_AGUA = { '1/3': 3, '1/4': 4 } as const;
-export type TamanhoDaAgua = keyof typeof FATORES_DA_AGUA;
-export const CHAVE_AGUA = 'galapago-agua';
+export const FATOR_DA_AGUA = 3;
 
-type Botao = Pick<HTMLElement, 'textContent' | 'addEventListener'>;
-
-/** O botão ÁGUA: 1/3, o padrão, ou 1/4. Trocar só muda o tamanho do alvo: nenhum programa compila. */
-export class OpcaoDaAgua {
-  tamanho: TamanhoDaAgua;
-
-  constructor(private readonly botao: Botao, guardado: string | null, gravar: (valor: string) => void) {
-    this.tamanho = guardado === '1/4' ? '1/4' : '1/3';
-    botao.addEventListener('click', () => {
-      this.tamanho = this.tamanho === '1/3' ? '1/4' : '1/3';
-      gravar(this.tamanho);
-      this.usar();
-    });
-    this.usar();
-  }
-
-  private usar(): void {
-    aguaMenor.escolha = FATORES_DA_AGUA[this.tamanho];
-    this.botao.textContent = `ÁGUA: ${this.tamanho}`;
-  }
-}
-
-/** `fator` é o do quadro; 0: a água cheia, desenhada direto na cena. */
+/** `fator` é o do quadro; 0: a água cheia, desenhada direto na cena. `escolha` só muda na comparação dos testes. */
 export const aguaMenor = {
-  escolha: 0,
+  escolha: FATOR_DA_AGUA,
   /** O perfil e o modo do quadro a aceitam. */
   cabe: false,
   fator: 0,
@@ -60,11 +38,15 @@ float margemMenor = 1.0;
 `;
 /** O fim do fragmento da gêmea. O alfa é a cobertura: o pixel vazio não pesa no filtro. */
 export const GRAVA_AGUA_MENOR = `#ifdef AGUA_MENOR
+#ifdef AGUA_PLANA
+  ${GRAVA_AGUA_PLANA}
+#else
 #ifdef USE_FOG
   kFundo *= 1.0 - fogFactor;
 #endif
   saiK = vec4(kFundo / ${K_MAX}, gl_FragColor.a);
   saiD = vec4(desvioMenor / ${2 * DESVIO_MAX} + 0.5, (margemMenor + 0.1) * 2.0, gl_FragColor.a);
+#endif
 #endif`;
 
 /** O fragmento da lâmina que compõe. Sem `discard`: a placa rejeita pela profundidade antes de rodar. */
@@ -102,8 +84,8 @@ function compor(m: THREE.Material, sim: boolean): void {
   m.needsUpdate = true;
 }
 
-/** Dá à lâmina a gêmea do alvo menor. A malha que chega depois já nasce certa: o material é o mesmo. */
-export function comAguaMenor(material: THREE.MeshLambertMaterial): void {
+/** Dá à lâmina a gêmea do alvo menor, que devolve. A malha que chega depois já nasce certa: o material é o mesmo. */
+export function comAguaMenor(material: THREE.MeshLambertMaterial): THREE.Material {
   const gemea = new THREE.MeshLambertMaterial().copy(material);
   gemea.name = 'agua_menor';
   gemea.defines = { ...material.defines, AGUA_MENOR: '' }; // O `copy` do three não os leva.
@@ -114,6 +96,7 @@ export function comAguaMenor(material: THREE.MeshLambertMaterial): void {
     gemea.dispose();
     gemeas.delete(material);
   });
+  return gemea;
 }
 
 /** O alvo do último quadro; nenhum com a água cheia. */
@@ -203,11 +186,11 @@ export function desenharAguaMenor(r: THREE.WebGLRenderer, cena: THREE.Scene, cam
   return true;
 }
 
-/** Compila a gêmea das lâminas de `raiz` (a cena no boot, um chunk novo) que ainda não tem programa, e o passe da profundidade. */
+/** Compila a gêmea das lâminas de `raiz` (a cena no boot, um chunk novo, a troca de MODO) que ainda não tem o programa de agora, e o passe da profundidade. */
 export function aquecerAguaMenor(r: THREE.WebGLRenderer, raiz: THREE.Object3D, cena: THREE.Scene, camera: THREE.Camera, w: number, h: number): void {
   const fator = aguaMenor.fator;
   if (!fator) return;
-  const grupo = new THREE.Group(), falta = (m: THREE.Material): boolean => (r.properties.get(m) as { programs?: unknown }).programs === undefined;
+  const grupo = new THREE.Group(), falta = (m: THREE.Material): boolean => (r.properties.get(m) as { __version?: number }).__version !== m.version;
   raiz.traverse((o) => {
     const { material, geometry } = o as THREE.Mesh, gemea = gemeas.get(material as THREE.Material);
     if (gemea && falta(gemea)) grupo.add(new THREE.Mesh(geometry, gemea));

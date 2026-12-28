@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { apontarEspelho, aquecerEspelho, desenharEspelho, desligarEspelho, espelho, grupoDoEspelho, informarAnimal, JanelaDaAgua, recomecarEspelho, soltarEspelho, uniformsDoEspelho } from '../src/agua_espelho';
+import { aguaMenor } from '../src/agua_menor';
 import { CameraVista } from '../src/camera_vista';
 import { configurarQualidadeAgua, copiarFundoAgua, ligarFundoAgua, ligarReflexoDaAgua, luzAgua, materialAguaRasa, NOME_NEVOA_DA_QUEDA } from '../src/agua_relevo_view';
 import { registrarSombraSimples } from '../src/copa_sombra_simples';
@@ -15,6 +16,9 @@ import { OPCOES_PADRAO } from '../src/teste_gpu';
 import { TesteGpuJogo, type ContextoTesteGpu } from '../src/teste_gpu_jogo';
 import { Glsl, trecho } from './apoio/glsl';
 import { compilar } from './apoio/shader';
+
+// O passe do alvo menor tem os testes dele (`agua_menor.test.ts`).
+aguaMenor.escolha = 0;
 
 /** O que o passe do animal recebeu por último. */
 const doAnimal = vi.hoisted(() => ({ corpo: null as { nivel: number } | null }));
@@ -92,14 +96,14 @@ describe('o espelho de plantas', () => {
     expect(fora.map(grupoDoEspelho)).toEqual(fora.map(() => null));
   });
 
-  it('o que boia (nenúfar, vitória-régia) sai do espelho; o junco e a copa do arbusto ficam', () => {
+  it('o que boia (nenúfar, vitória-régia) sai do espelho; o junco e a moita ficam', () => {
     const feitos: THREE.Material[] = [], { r, cru } = renderer(), cena = new THREE.Scene(), beiraMat = new THREE.MeshLambertMaterial();
     comBoiaSobreALamina(beiraMat);
     cru.render = (c: THREE.Scene) => { feitos.push(...c.children.map((o) => (o as THREE.Mesh).material as THREE.Material)); };
     cena.add(agua(), planta('beira:0', beiraMat), planta('flora:Samambaia', new THREE.MeshBasicMaterial(), 'samambaia'));
     desenharEspelho(r, cena, camera(), 720, 1280, new THREE.Color());
     const [beira, baixa] = feitos.map((m) => compilar(m).vertexShader);
-    expect(beira).toContain('vBeiraBoia = beiraPlano > 0.5 && beiraTampa < 0.5 ? 1.0 : 0.0;');
+    expect(beira).toContain('vBeiraBoia = beiraPlano;');
     expect(beira).toMatch(/if \(vBeiraBoia > 0\.5\) gl_Position = vec4\(2\.0, 2\.0, 2\.0, 1\.0\);\s*}$/);
     expect(baixa).not.toContain('vBeiraBoia');
   });
@@ -313,8 +317,8 @@ describe('o espelho de plantas', () => {
 
   it('a instância que boia não vai no lote, e a luz soma as do céu e uma parte do sol', () => {
     const { r, cru } = renderer(), cena = new THREE.Scene(), beira = planta('beira:0', new THREE.MeshBasicMaterial(), undefined, [[3, 2, -4], [3.5, 2, -4], [2.5, 2, -4]]), feitas: THREE.InstancedMesh[] = [];
-    // Coluna do atlas e copa: o junco, o que boia, e uma planta em pé da mesma coluna.
-    [[0, 0, 0], [3, 0, 0], [3, 0, 1]].forEach(([coluna, g, copa], i) => beira.setColorAt(i, new THREE.Color(coluna, g, copa)));
+    // Coluna do atlas: o junco, o que boia e a moita (com o segundo tufo no canal livre).
+    [[0, 0, 0], [3, 0, 0], [6, 0, 900]].forEach((tons, i) => beira.setColorAt(i, new THREE.Color(...tons)));
     cena.add(agua(), beira, new THREE.AmbientLight(0xffffff, Math.PI), new THREE.DirectionalLight(0xffffff, Math.PI));
     cru.render = (c: THREE.Scene) => { feitas.push(...(c.children as THREE.InstancedMesh[])); };
     desenharEspelho(r, cena, camera(), 720, 1280, new THREE.Color());

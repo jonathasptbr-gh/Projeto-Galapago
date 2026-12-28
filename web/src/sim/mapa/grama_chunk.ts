@@ -726,7 +726,7 @@ export function* gramaDaRegiaoAosPoucos(
   return yield* instanciarGramaAosPoucos(campos, superficieJson, {
     beira: naMata ? beira?.filter((b) => b.tipo === CARTAO_ARBUSTO || b.tipo === CARTAO_ARBUSTO_FLOR || !trilhaLimpa(b.x, b.z, semente)) : beira,
     recentes,
-    alturaChao,
+    alturaChao, chaoExato,
     // RT8: com o relevo novo a regra da parede de terra (`instanciarGramaAosPoucos`) vale também longe da água.
     // LC5: e na trilha de bicho da mata não nasce fio; o da beira dela tomba sobre a terra.
     pertoDaAgua: naMata ? (x, z) => (perto ? perto(x, z) : 1) * gramaNaTrilha(x, z, semente) : perto,
@@ -863,7 +863,8 @@ export function* gramaDosChunksAosPoucos(
   );
   // Altura do plantio (T2): a do relevo contínuo. O campo da janela cobre todos
   // os chunks pedidos; o que cai na MARGEM fora dele é descartado por
-  // `repartirAosPoucos`, então grampear ali não muda nada que fica. Sem campo dado
+  // `repartirAosPoucos`, então grampear ali não muda nada que fica (o segundo tufo
+  // da moita, que pode cair além da borda, lê o chão exato: R62). Sem campo dado
   // (testes, ferramenta), um campo do retângulo dos chunks.
   const campoRelevo =
     relevo ??

@@ -505,7 +505,7 @@ export class JanelaDaAgua {
 const _esfera = new THREE.Sphere(), _instancia = new THREE.Matrix4(), _inversa = new THREE.Matrix4();
 
 /** Na faixa da beira (`grama_view`): a instância que boia (nenúfar, vitória-régia, agrião, folha), que não reflete. */
-const boia = (coluna: number, copa: number): boolean => coluna >= 1.5 && coluna <= 5.5 && copa < 0.5;
+const boia = (coluna: number): boolean => coluna >= 1.5 && coluna <= 5.5;
 
 /** A esfera de mundo da instância `i` de `m`, com o que o vértice desloca. */
 function esferaDaInstancia(m: THREE.InstancedMesh, i: number, grupo: GrupoDoEspelho): THREE.Sphere {
@@ -533,7 +533,7 @@ function esferasDe(a: Achado): Esferas {
   if (sel.esferas.length < m.count * 4) sel.esferas = new Float32Array(m.count * 4);
   for (let i = 0; i < m.count; i++) {
     const { center: c, radius } = esferaDaInstancia(m, i, a.grupo!);
-    sel.esferas.set([c.x, c.y, c.z, a.grupo === 'beira' && tons && boia(tons.getX(i), tons.getZ(i)) ? -1 : radius], i * 4);
+    sel.esferas.set([c.x, c.y, c.z, a.grupo === 'beira' && tons && boia(tons.getX(i)) ? -1 : radius], i * 4);
   }
   sel.agrupar(m.count);
   const s = sel.esferas, todas = new THREE.Sphere(), caixa = new THREE.Box3();

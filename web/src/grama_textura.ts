@@ -210,15 +210,12 @@ interface HasteJunco {
   /** Os discos do tufo de flor (x, y, raio), se a haste tem. */
   tufo: [number, number, number][];
 }
-/** R6b: cachos de folhas por arbusto no atlas (a copa vazada). */
-export const ARBUSTO_CACHOS: readonly [number, number] = [11, 14];
 /**
- * RT2: a copa do arbusto no atlas (px de 128, y para cima): a elipse de
- * centro (64, 62) e semieixos 52 × 48. `raioCopaArbusto` dá 0 no centro e 1
- * no contorno.
+ * R62: o tufo da moita no atlas (px de 128): um círculo de folhas pontudas que
+ * saem do miolo. `raioCopaArbusto` dá 0 no centro e 1 no contorno.
  */
 export function raioCopaArbusto(x: number, y: number): number {
-  return Math.hypot((x - 64) / 52, (y - 62) / 48);
+  return Math.hypot(x - 64, y - 64) / 62;
 }
 /** RT2: até este raio a folha sempre fica; daí até o segundo ela rareia até `ARBUSTO_BORDA_FICA`. */
 export const ARBUSTO_BORDA: readonly [number, number] = [0.5, 1.0];
@@ -235,9 +232,17 @@ export function arbustoFica(rho: number): number {
    */
   return 1 - (1 - ARBUSTO_BORDA_FICA) * t * t * (3 - 2 * t);
 }
-/** RT2: o miolo cheio — semieixos x, y e o centro y (px) da elipse e as folhas soltas nela. */
-export const ARBUSTO_MIOLO: readonly [number, number, number] = [34, 28, 64];
-export const ARBUSTO_MIOLO_FOLHAS = 220;
+/** R62: as folhas do tufo, em camadas do fundo escuro à frente clara: quantas, a faixa do raio em que nascem e o tom (0 base, 1 topo da paleta). */
+const TUFO_CAMADAS: readonly { n: number; de: number; ate: number; tom: readonly [number, number] }[] = [
+  // As folhas apontam para fora: sem esta, o centro do tufo fica furado e mostra quem se esconde.
+  { n: 24, de: 0, ate: 0.25, tom: [0.1, 0.4] },
+  { n: 150, de: 0, ate: 0.84, tom: [0.1, 0.4] },
+  { n: 80, de: 0.4, ate: 0.9, tom: [0.25, 0.65] },
+  { n: 70, de: 0, ate: 0.8, tom: [0.35, 0.8] },
+  { n: 34, de: 0, ate: 0.72, tom: [0.55, 1] },
+];
+/** R62: comprimento e largura da folha do tufo (px de 128). */
+const TUFO_FOLHA: readonly [number, number] = [17, 9];
 /**
  * B7 (lote L3): vão mínimo (px de 128) entre duas folhas do cartão que boia
  * (nenúfar, agrião, folhas caídas) — nenhuma encosta na outra.
@@ -319,7 +324,7 @@ export function texturaBeira(semente = SEMENTE_BEIRA): TexturaBeira {
         const dx = x + 0.5 - cx, dy = y + 0.5 - cy;
         if (dx * dx + dy * dy > raio * raio) continue;
         // A base escurece (o molho fechado faz sombra em si mesmo).
-        const sombra = col >= 2 && col <= 5 ? 1 : 0.55 + 0.45 * Math.min(1, y / (L * 0.55));
+        const sombra = col >= 2 ? 1 : 0.55 + 0.45 * Math.min(1, y / (L * 0.55));
         const k = (y * telaLargura + col * L + x) * 4;
         tela[k] = Math.round(Math.min(255, cor[0] * sombra));
         tela[k + 1] = Math.round(Math.min(255, cor[1] * sombra));
@@ -540,73 +545,44 @@ export function texturaBeira(semente = SEMENTE_BEIRA): TexturaBeira {
     }
   }
 
-  // --- R6: arbusto (colunas 6 e 7), de lado ----------------------------------
-  // Moita arredondada: galhos que abrem da base e muitas folhas em disco
-  // dentro de uma copa larga, mais escura embaixo (a sombra do `disco`) e
-  // mais clara no topo; a coluna 7 é mais oliva e tem flores miúdas.
-  const galho = hex('#4a3522');
+  // --- R62: o tufo da moita (colunas 6 e 7) ----------------------------------
+  // Folhas pontudas em camadas, do fundo escuro à frente clara: cheio no miolo e
+  // solto na margem (`arbustoFica`, RT2). A coluna 7 é mais oliva e tem flores miúdas.
   const folhasArb: ReadonlyArray<readonly [Cor, Cor]> = [
     [hex('#24451f'), hex('#5a8a36')],
     [hex('#3a5a26'), hex('#86a04a')],
   ];
   const florArb = [hex('#efd24a'), hex('#f4efe0')];
+  /** Uma folha de lente do ponto (px, py) para o rumo `a`, com uma metade mais clara. */
+  const folha = (col: number, px: number, py: number, a: number, comp: number, larg: number, cor: Cor): void => {
+    const ca = Math.cos(a), sa = Math.sin(a);
+    for (let y = Math.max(1, Math.floor(py - comp)); y <= Math.min(L - 2, Math.ceil(py + comp)); y++) {
+      for (let x = Math.max(1, Math.floor(px - comp)); x <= Math.min(L - 2, Math.ceil(px + comp)); x++) {
+        const dx = x + 0.5 - px, dy = y + 0.5 - py, t = (dx * ca + dy * sa) / comp, s = dy * ca - dx * sa;
+        if (t < 0 || t > 1 || Math.abs(s) > (larg / 2) * Math.sin(Math.PI * Math.pow(t, 0.75))) continue;
+        const luz = s > 0 ? 1.1 : 0.9, k = (y * largura + col * L + x) * 4;
+        for (let e = 0; e < 3; e++) dados[k + e] = Math.round(Math.min(255, cor[e] * luz));
+        dados[k + 3] = 255;
+      }
+    }
+  };
   for (const col of [6, 7]) {
     const [fBase, fTopo] = folhasArb[col - 6];
-    const nG = 5 + Math.floor(r() * 3);
-    for (let g = 0; g < nG; g++) {
-      const bx = 64 + (r() - 0.5) * 14;
-      const tx = 64 + (g - (nG - 1) / 2) * 16 + (r() - 0.5) * 10;
-      traco(col, [bx, 0], [bx, 30], [tx, 70 + r() * 30], 4.5, 1.5, galho, galho);
+    for (const { n, de, ate, tom } of TUFO_CAMADAS) for (let i = 0; i < n; i++) {
+      const a = r() * Math.PI * 2, rho = Math.sqrt(de * de + (ate * ate - de * de) * r()), porte = 0.8 + 0.4 * r();
+      const rumo = a + (r() - 0.5) * 3, comp = TUFO_FOLHA[0] * porte;
+      const cor = misturarRgb(fBase, fTopo, tom[0] + (tom[1] - tom[0]) * r());
+      const px = 64 + Math.cos(a) * rho * 62, py = 64 + Math.sin(a) * rho * 62;
+      const ponta = raioCopaArbusto(px + Math.cos(rumo) * comp, py + Math.sin(rumo) * comp);
+      if (ponta > 1 || r() > arbustoFica(rho)) continue;
+      folha(col, px, py, rumo, comp, TUFO_FOLHA[1] * porte, cor);
     }
-    // R6b: a copa VAZADA — cachos de folhas miúdas na ponta dos galhos, com
-    // vãos entre eles (a luz passa e o cartão de trás aparece). Antes era uma
-    // elipse cheia de discos (95–99% de cobertura): de qualquer ângulo o
-    // cartão lia como uma placa.
-    // RT2 (TG2): o contorno denunciava o cartão — a borda era a parte MAIS
-    // cheia (anel 0,6–0,8 da copa a ~87 %) e o miolo a mais rala. Agora o
-    // miolo fica cheio (é onde o bicho se esconde) e as margens de fora
-    // rareiam: a folha some com a chance de `arbustoFica` pelo raio da copa
-    // e fica menor, em pontas soltas.
-    const nC = ARBUSTO_CACHOS[0] + Math.floor(r() * (ARBUSTO_CACHOS[1] - ARBUSTO_CACHOS[0] + 1));
-    const folha = (fx: number, fy: number, ccy: number, raio: number): void => {
-      const rho = raioCopaArbusto(fx, fy);
-      if (r() > arbustoFica(rho)) return;
-      const alto = Math.min(1, fy / (L - 8));
-      // O lado de cima do cacho mais claro (a luz vem de cima).
-      const luz = Math.min(1, alto * 0.7 + 0.35 * (fy > ccy ? 1 : 0) * r() + r() * 0.2);
-      const menor = rho > ARBUSTO_BORDA[0] ? 1 - 0.35 * Math.min(1, (rho - ARBUSTO_BORDA[0]) / (ARBUSTO_BORDA[1] - ARBUSTO_BORDA[0])) : 1;
-      disco(col, fx, Math.min(L - 4, fy), raio * menor, misturarRgb(fBase, fTopo, luz));
-    };
-    for (let c = 0; c < nC; c++) {
-      const a = (c / nC) * Math.PI * 2 + r() * 0.5, d = 0.25 + 0.75 * Math.sqrt(r());
-      const ccx = 64 + Math.cos(a) * d * 44;
-      const ccy = 64 + Math.sin(a) * d * 44;
-      if (ccy < 22) continue;
-      const rc = 9 + r() * 7;
-      const nf = 16 + Math.floor(r() * 10);
-      for (let i = 0; i < nf; i++) {
-        const fa = r() * Math.PI * 2, fd = Math.sqrt(r()) * rc;
-        folha(ccx + Math.cos(fa) * fd, ccy + Math.sin(fa) * fd * 0.85, ccy, 2.4 + r() * 2);
-      }
-    }
-    // O miolo cheio: folhas soltas na elipse de dentro, por cima dos galhos.
-    for (let i = 0; i < ARBUSTO_MIOLO_FOLHAS; i++) {
-      const fa = r() * Math.PI * 2, fd = Math.sqrt(r());
-      const fx = 64 + Math.cos(fa) * fd * ARBUSTO_MIOLO[0];
-      const fy = ARBUSTO_MIOLO[2] + Math.sin(fa) * fd * ARBUSTO_MIOLO[1];
-      folha(fx, fy, ARBUSTO_MIOLO[2], 2.6 + r() * 1.8);
-    }
-    if (col === 7) {
-      for (let f = 0; f < 34; f++) {
-        const a = r() * Math.PI * 2, d = Math.sqrt(r());
-        const fx = 64 + Math.cos(a) * d * 50, fy = 70 + Math.sin(a) * d * 46;
-        const raioFlor = 1.8 + r() * 0.8;
-        // Só sobre folha: com a copa vazada, a flor no vão ficaria solta no ar.
-        const yf = Math.min(L - 4, Math.floor(fy)), xf = Math.floor(fx);
-        if (fy < 30 || xf < 0 || xf >= L || dados[(yf * largura + 7 * L + xf) * 4 + 3] === 0) continue;
-        disco(7, fx, Math.min(L - 4, fy), raioFlor, florArb[f % 2]);
-      }
-    }
+  }
+  for (let f = 0; f < 9; f++) {
+    const a = r() * Math.PI * 2, d = Math.sqrt(r()) * 46;
+    const fx = 64 + Math.cos(a) * d, fy = 64 + Math.sin(a) * d, raioFlor = 2 + r();
+    // Só sobre folha: no vão, a flor ficaria solta no ar.
+    if (dados[(Math.floor(fy) * largura + 7 * L + Math.floor(fx)) * 4 + 3]) disco(7, fx, fy, raioFlor, florArb[f % 2]);
   }
   // R4: o junco dos níveis de longe, cada um num quadrado L × L à parte.
   const juncoLonge = JUNCO_LONGE.map(({ hastes, grossura }) => {

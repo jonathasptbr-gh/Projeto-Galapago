@@ -1,8 +1,8 @@
 /**
  * A ÁGUA PLANA do modo Artístico (docs/guias/agua.md#água-plana): três faixas de cor pela profundidade, espuma branca de
- * borda nítida e uns poucos riscos claros. Sem fundo refratado, reflexo, cáustica nem brilho: ela se desenha direto na
- * cena, no pixel cheio. A lâmina e as cachoeiras dividem as cores e a chave (`AGUA_PLANA`), que é do material: no Natural
- * nada disto entra no programa.
+ * borda nítida e uns poucos riscos claros. Sem fundo refratado, reflexo, cáustica nem brilho. Ela se calcula em 1/3 do
+ * lado (`agua_menor`) e se corta no pixel cheio. A lâmina e as cachoeiras dividem as cores e a chave (`AGUA_PLANA`), que é do material (o peixe também
+ * a usa): no Natural nada disto entra no programa.
  */
 import * as THREE from 'three';
 import { criarChaveDeMaterial } from './arte_plana';
@@ -32,6 +32,8 @@ export function comAguaPlana(m: THREE.Material): void {
   chave.com(m);
 }
 
+export const aguaPlanaLigada = (): boolean => ligada;
+
 export function definirAguaPlana(sim: boolean): void {
   if (sim) uniformsAguaPlana.tPlanaRisco.value ??= texturaDoRisco();
   chave.definir(sim);
@@ -49,9 +51,24 @@ vec3 planaLuz(vec3 cor, vec3 irr, float branco) {
 }
 `;
 
+/** Quanto a faixa rasa cobre o fundo: a terra por baixo a afastava da cor das outras. */
+const ALFA_RASA = 0.94;
+/** Corta os campos e pinta, na água cheia e na que compõe: rgb, e quanto a água cobre o fundo. */
+const PINTA = `float planaCorta(float campo) { float s = max(fwidth(campo), 1e-4); return smoothstep(-s, s, campo); }
+vec4 planaPinta(vec3 campos, float margem, float linha, float turvo, vec3 irr) {
+  float raso = planaCorta(campos.x);
+  vec3 cor = mix(mix(uPlanaRasa, uPlanaMeio, raso), uPlanaFunda, planaCorta(campos.y));
+  cor = mix(cor, uPlanaTurva, clamp(turvo, 0.0, 1.0));
+  cor = mix(cor, cor * 1.3 + 0.10, planaCorta(campos.z));
+  // A linha branca da margem e a espuma do que bate na água.
+  float beira = 1.0 - planaCorta(margem - 0.10), espuma = max(beira, planaCorta(linha - 0.25 * beira - 0.23));
+  return vec4(planaLuz(mix(cor, uPlanaEspuma, espuma), irr, espuma), mix(${ALFA_RASA}, 1.0, max(espuma, raso)));
+}
+`;
+
 /** Onde acabam as faixas rasa e média (u de profundidade). */
 const FAIXA_RASA = 0.13;
-const FAIXA_MEIA = 0.24;
+const FAIXA_MEIA = 0.3;
 /** O ciclo (s) em que as duas fases do risco se revezam. */
 const CICLO_RISCO = 2.2;
 /** A textura do risco: o lado, em texels e em células de ruído (múltiplo de 5, ver `pixelsDoRisco`), e as células por unidade. */
@@ -105,7 +122,8 @@ export const DECLARA_AGUA_PLANA = `#ifdef AGUA_PLANA
 ${CORES}uniform sampler2D tPlanaRisco;
 // A distância à linha d'água desenhada, com o que ela anda e ondula; 1: longe.
 float planaMargem = 1.0;
-// O risco num rumo fixo: q é o ponto da água e anda, o quanto ela já levou o risco. O rumo não pode ser o do ponto: um grau
+vec3 planaCampos = vec3(-1.0), planaIrr = vec3(0.0);
+${PINTA}// O risco num rumo fixo: q é o ponto da água e anda, o quanto ela já levou o risco. O rumo não pode ser o do ponto: um grau
 // de diferença entre vizinhos, longe da origem do mundo, o esticaria em manchas.
 float planaLe(vec2 q, float rumo, float anda, float lod) {
   float a = rumo * ${(2 * Math.PI / RUMOS).toFixed(7)};
@@ -128,39 +146,66 @@ float planaRisco(vec2 p, vec2 d, float v, float t, float ponto) {
 #endif
 `;
 
-/** A cor da lâmina, no lugar de toda a óptica dela: escreve `outgoingLight` e o alfa. */
+/**
+ * A cor da lâmina, no lugar de toda a óptica dela. Cada desenho é um campo (a distância até a borda dele, positiva dentro), e só
+ * `planaPinta` o corta: na água cheia, aqui mesmo; no alvo menor, os campos vão gravados e a lâmina que compõe corta no pixel cheio.
+ */
 export const COR_DA_AGUA_PLANA = `{
     vec3 irr = outgoingLight / max(diffuseColor.rgb, vec3(1e-3));
     vec2 px = fwidth(vAguaXZ);
     float ponto = max(max(px.x, px.y), 1e-4);
     float prof = max(vProfAgua, 0.0) + 0.05 * sin(vAguaXZ.x * 1.9 + 0.7 * sin(vAguaXZ.y * 1.3)) * smoothstep(0.02, 0.12, vProfAgua);
-    float suave = max(fwidth(prof), 1e-4), raso = smoothstep(-suave, suave, prof - ${FAIXA_RASA});
-    vec3 cor = mix(mix(uPlanaRasa, uPlanaMeio, raso), uPlanaFunda, smoothstep(${FAIXA_MEIA}, ${FAIXA_MEIA} + 0.22, prof));
-    cor = mix(cor, uPlanaTurva, clamp(vTurvoAgua, 0.0, 1.0));
+    // A fundura muda em linha reta dentro de cada triângulo: o ruído largo quebra as retas da faixa funda onde o fundo desce devagar.
+    planaCampos.xy = vec2(prof - ${FAIXA_RASA}, prof + 0.16 * (aguaRuido(vAguaXZ * 1.1) - 0.5) - ${FAIXA_MEIA});
     // Água parada: uns poucos riscos em meia-lua, que nascem e somem no lugar.
-    float corrente = vFluxoAgua.z, rumo = length(vFluxoAgua.xy), risco = 0.0;
+    float corrente = vFluxoAgua.z, rumo = length(vFluxoAgua.xy), risco = -1.0;
     vec2 q = vec2(dot(vAguaXZ, vec2(0.83, 0.558)) * 0.42, dot(vAguaXZ, vec2(-0.558, 0.83)) * 0.95), e = fract(q) - 0.5;
     float sorte = aguaHash(floor(q)), vida = sin(uAguaTempo * 0.5 + sorte * 40.0);
     e.x += (sorte - 0.5) * 0.3;
     e.y += 0.88 * e.x * e.x - 0.05;
     float grosso = 0.055 * (1.0 - 9.0 * e.x * e.x) * smoothstep(0.0, 0.5, vida);
-    risco = step(0.45, sorte) * (1.0 - smoothstep(-ponto, ponto, abs(e.y) - grosso)) * step(0.004, grosso) * (1.0 - smoothstep(0.04, 0.10, corrente));
+    if (sorte > 0.45) risco = min(grosso - abs(e.y), 9.0 * (grosso - 0.004)) - 0.3 * smoothstep(0.04, 0.10, corrente);
     // Água que corre: o risco vai no rumo da corrente e anda com ela.
     float corre = smoothstep(0.08, 0.2, corrente);
-    if (corre > 0.0 && rumo > 1e-3) {
-      float corte = 0.63 - 0.03 * clamp(corrente, 0.0, 1.2);
-      risco = max(risco, corre * smoothstep(corte - ponto, corte + ponto, planaRisco(vAguaXZ, vFluxoAgua.xy / rumo, corrente, uAguaTempo, ponto)));
-    }
-    cor = mix(cor, cor * 1.3 + 0.10, risco * smoothstep(0.1, 0.2, prof));
-    // A linha branca da margem e a espuma do que bate na água, de borda nítida.
-    float margem = planaMargem + 0.03 * sin(vAguaXZ.x * 3.1 + vAguaXZ.y * 2.3 + uAguaTempo * 0.7);
-    float beira = 1.0 - smoothstep(0.10 - ponto, 0.10 + ponto, margem);
-    float espuma = max(beira, smoothstep(0.20, 0.26, aguaEspumaLinha - 0.25 * beira));
-    cor = mix(cor, uPlanaEspuma, espuma);
-    outgoingLight = planaLuz(cor, irr, espuma);
-    diffuseColor.a = aguaCobertura * mix(0.82, 1.0, max(espuma, raso));
+    if (corre > 0.0 && rumo > 1e-3)
+      risco = max(risco, planaRisco(vAguaXZ, vFluxoAgua.xy / rumo, corrente, uAguaTempo, ponto) - 0.63 + 0.03 * clamp(corrente, 0.0, 1.2) - 0.3 * (1.0 - corre));
+    planaCampos.z = min(risco, 2.0 * (prof - 0.15));
+    planaMargem += 0.03 * sin(vAguaXZ.x * 3.1 + vAguaXZ.y * 2.3 + uAguaTempo * 0.7);
+    planaIrr = irr;
+#ifndef AGUA_MENOR
+    vec4 cor = planaPinta(planaCampos, planaMargem, aguaEspumaLinha, vTurvoAgua, irr);
+    outgoingLight = cor.rgb;
+    diffuseColor.a = aguaCobertura * cor.a;
+#endif
   }
 `;
+
+/** Os campos em 8 bits: a escala deles e a da luz. */
+const CAMPOS_NO_ALVO = 'vec3(2.0, 2.0, 3.0)';
+const LUZ_NO_ALVO = '4.0';
+/** O fim do fragmento da gêmea do alvo menor (`agua_menor`), no lugar de A, K e desvio. */
+export const GRAVA_AGUA_PLANA = `gl_FragColor.rgb = planaIrr / ${LUZ_NO_ALVO};
+  saiK = vec4(clamp(planaCampos * ${CAMPOS_NO_ALVO} + 0.5, 0.0, 1.0), gl_FragColor.a);
+  saiD = vec4(vTurvoAgua, aguaEspumaLinha, (planaMargem + 0.1) * 2.0, gl_FragColor.a);`;
+
+/** O fragmento da lâmina que compõe, no Artístico: os campos chegam filtrados, e a borda sai nítida no pixel cheio. */
+export const FRAGMENTO_COMPOR_PLANA = `#include <common>
+#include <color_pars_fragment>
+#include <fog_pars_fragment>
+uniform float opacity;
+uniform vec2 uAguaTela;
+uniform vec3 uAguaLuz;
+uniform sampler2D tAguaA;
+uniform sampler2D tAguaK;
+uniform sampler2D tAguaD;
+${CORES}${PINTA}void main() {
+  vec2 uv = gl_FragCoord.xy / uAguaTela;
+  vec4 d = texture2D(tAguaD, uv);
+  float inv = 1.0 / max(d.a, 0.004), margem = d.b * inv * 0.5 - 0.1;
+  vec4 cor = planaPinta((texture2D(tAguaK, uv).rgb * inv - 0.5) / ${CAMPOS_NO_ALVO}, margem, d.g * inv, d.r * inv, texture2D(tAguaA, uv).rgb * inv * ${LUZ_NO_ALVO});
+  gl_FragColor = vec4(cor.rgb, vColor.a * opacity * cor.a * smoothstep(-0.02, 0.05, margem) * step(0.004, d.a));
+  #include <fog_fragment>
+}`;
 
 /** A cachoeira: branca, com os fios que descem num tom claro só. Entra no fim da cor; `naSoleira` é a condição da água que chega à borda. */
 export const DECLARA_QUEDA_PLANA = `#ifdef AGUA_PLANA\nuniform vec3 uAguaLuz;\n${CORES}float planaBranco = 0.0;\n#endif`;

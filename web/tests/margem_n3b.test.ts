@@ -75,8 +75,8 @@ describe('N3b — beira de junco', () => {
     const nenufares = lista.filter((p) => p.tipo === 'nenufar');
     expect((conta[CARTAO_NENUFAR] ?? 0) + (conta[CARTAO_NENUFAR_FLOR] ?? 0)).toBe(nenufares.length);
     for (const c of cartoes) {
-      // R6: agrião, folhas e a copa do arbusto também deitam (`margem_r6`).
-      if (c.tipo > CARTAO_NENUFAR_FLOR || c.tampa) continue;
+      // Agrião e folhas (`margem_r6`) e a moita (`r62_moita_tufos`) têm a prova deles.
+      if (c.tipo > CARTAO_NENUFAR_FLOR) continue;
       if (c.tipo >= CARTAO_NENUFAR) {
         const p = nenufares.find((q) => q.x === c.x && q.z === c.z)!;
         // Boia acima do nível fixo; na cheia o shader soma `sobeCheia`.

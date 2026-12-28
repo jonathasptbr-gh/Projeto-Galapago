@@ -286,7 +286,7 @@ describe('a grama queimada', () => {
     for (const mat of [m.tufos, m.cartoes, m.flores, m.beira]) {
       const vs = compilar(mat).vertexShader;
       expect(vs.split('float sobraDaQueima(').length - 1).toBe(1);
-      expect(vs).toMatch(/sobraDaQueima\((grama|cartao|flor|beiraBase)Mundo(\.xz)?\);/);
+      expect(vs).toMatch(/sobraDaQueima\((grama|cartao|flor|beiraBase)Mundo(\.xz)?\)( : 1\.0)?;/);
     }
   });
 });

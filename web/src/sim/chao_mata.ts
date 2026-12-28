@@ -142,7 +142,7 @@ export const MOITA_MATA = {
   porTouceiraAberto: [2, 5] as const,
   /** Distância das moitas ao centro da touceira [mín, máx] (u, × o tamanho). */
   anel: [0.75, 1.55] as const,
-  /** Tamanho (escala da moita da beira: raio 0,75 × escala; cartões 1,0–1,4 u × escala). */
+  /** Tamanho (escala da moita da beira: raio 0,75 × escala; ~1 u de altura × escala). */
   escala: [0.45, 1.25] as const,
   /** A do meio da touceira: no terço de cima. */
   escalaMeio: [0.85, 1.25] as const,

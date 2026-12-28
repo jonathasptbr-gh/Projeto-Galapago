@@ -264,8 +264,8 @@ describe('a forma do cartão da beira', () => {
   const emOrdem = (ps: P3[]): number[] => ps.map((p) => p.map((x) => Math.round(x * 1e4) / 1e4 + 0)).sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2]).flat();
 
   it('os pontos medidos no alcance são os que o shader desenha', () => {
-    for (const [col, b] of [...PARES.map((p) => [0, p]), [1, 0], [2, 0], [5, 0], [6, 0], [6, 1]]) {
-      const out = new Float64Array(24), n = pontosDaBeira(col, b, out);
+    for (const [col, b] of [...PARES.map((p) => [0, p]), [1, 0], [2, 0], [5, 0]]) {
+      const out = new Float64Array(24), n = pontosDaBeira(col, b, 1, out);
       const ts = Array.from({ length: n }, (_, i) => [...out.slice(i * 3, i * 3 + 3)] as P3);
       const [a, c] = [emOrdem(montado(col, b)), emOrdem(ts)];
       expect(a.length, `coluna ${col}, b ${b}`).toBe(c.length);

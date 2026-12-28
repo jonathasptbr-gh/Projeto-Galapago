@@ -38,7 +38,7 @@ import {
 import relevoJson from '../../../dados/relevo.json';
 import type { AosPoucos } from './aos_poucos';
 import { clamp01, ruidoValor, smoothstep } from './mapa/ruido';
-import { CARTAO_JUNCO, JUNCO_ENTERRA, quadrosDoJunco, type CartaoBeira } from './mapa/beira_plantas';
+import { CARTAO_JUNCO, JUNCO_ENTERRA, quadrosDoJunco, tufosDoCartao, type CartaoBeira } from './mapa/beira_plantas';
 import type { ParamsEstiloGrama } from './grama_estilo';
 import type { LoteFolhas } from './mapa/folhas_chao';
 import type { CartaoSolto, TufoSolto } from './arvore_deitada';
@@ -125,7 +125,7 @@ export interface LoteGrama {
    * N3b: a camada da beira — cartões cruzados dos molhos de junco e
    * ciperácea (`sim/mapa/beira_plantas.cartoesDaBeira`). `tonsBeira` tem 3
    * números por cartão (vira o `instanceColor`): o tipo (coluna do atlas), a
-   * variação de tom e 0.
+   * variação de tom e o par (`CartaoBeira.par`; 0 nos outros).
    */
   matrizesBeira: Float32Array;
   tonsBeira: Float32Array;
@@ -192,6 +192,8 @@ export interface OpcoesInstanciar {
    * afunda na encosta.
    */
   alturaChao?: (x: number, z: number) => number;
+  /** R62: o chão que vale também fora do campo, para o segundo tufo da moita na divisa. Sem ele, `alturaChao`. */
+  chaoExato?: (x: number, z: number) => number;
   /**
    * Margem viva (A8b): fator 0..1 da grama pela distância REAL à linha d'água
    * (0 na água, 1 longe dela). Dado, ele substitui o corte pela célula `~`: a
@@ -618,18 +620,21 @@ export function* instanciarGramaAosPoucos(campos: CamposGrama, cfg: unknown, opc
       continue;
     }
     // O nenúfar boia no nível dele (o cartão plano: altura 1, o shader deita).
-    // R6: a copa do arbusto deita na altura `tampa` acima do chão.
-    const y = Number.isFinite(b.nivel) ? b.nivel : plantarEm(b.x, b.z) + (b.tampa ?? 0);
+    const y = Number.isFinite(b.nivel) ? b.nivel : plantarEm(b.x, b.z);
     compor(matrizesBeira, i, b.x, y, b.z, b.giro, b.largura, b.altura, b.largura);
     // B2/R6b: o que boia deita na superfície — cisalha os eixos x e z locais
     // pela inclinação do nível (o rio desce na correnteza): y += gx·dx + gz·dz.
-    if (b.inclina && !b.tampa) {
-      cisalhar(matrizesBeira, i, ...b.inclina);
+    if (b.inclina) cisalhar(matrizesBeira, i, ...b.inclina);
+    // R62: o segundo tufo da moita finca no chão dele, também do outro lado de um degrau.
+    else if (b.par !== undefined) {
+      const { x, z } = tufosDoCartao(b)[1], dx = x - b.x, dz = z - b.z;
+      const sobe = ((opcoes.chaoExato ? opcoes.chaoExato(x, z) - 0.02 : plantarEm(x, z)) - y) / Math.max(dx * dx + dz * dz, 1e-6);
+      cisalhar(matrizesBeira, i, sobe * dx, sobe * dz);
     }
     tonsBeira[i * 3] = b.tipo;
     tonsBeira[i * 3 + 1] = b.tom;
-    // A copa do arbusto (1); o junco (L7) leva o segundo plano em `par`, acima.
-    tonsBeira[i * 3 + 2] = b.tampa ? 1 : 0;
+    // O segundo tufo da moita (R62); o junco (L7) leva o segundo plano, acima.
+    tonsBeira[i * 3 + 2] = b.par ?? 0;
   }
 
   yield;

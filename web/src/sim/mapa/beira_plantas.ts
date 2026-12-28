@@ -46,6 +46,7 @@ import { bordaDaMontanha, pesoDaMontanha } from './montanha';
 import { baseJogo } from './relevo';
 import { naAguaBrava } from './cachoeiras';
 import { BEIRA_EXTRA, MOITA_MATA, camadasExtras } from '../chao_mata';
+import { entre } from '../microfauna';
 
 /**
  * R6 (resto da F3 e beira de mata, 2026-12-13): três tipos novos, todos
@@ -584,11 +585,9 @@ export function moitasDaMata(
 /**
  * Colunas do atlas da beira (`grama_textura.texturaBeira`): junco, ciperácea,
  * nenúfar, nenúfar com flor, agrião, folhas caídas (planos, vistos de cima),
- * arbusto e arbusto com flores (em pé).
+ * tufo da moita e tufo com flores (de frente para a câmera).
  */
 export const BEIRA_COLUNAS = 8;
-/** A copa deitada do arbusto usa o desenho acima desta altura da coluna: sem o pé (os galhos da base). */
-export const COPA_DEITADA_V = 0.22;
 /** Tipo do cartão da beira (a coluna do atlas: `grama_textura.texturaBeira`). */
 export const CARTAO_JUNCO = 0;
 export const CARTAO_CIPERACEA = 1;
@@ -602,8 +601,8 @@ export const NENUFAR_COM_FLOR = 0.3;
 export const NENUFAR_BOIA = 0.04;
 /**
  * R6: agrião (tapete plano que boia), folhas caídas (planas, boiando) e os
- * arbustos da beira do campo (cartão cruzado em pé; um com flores miúdas).
- * Planos: tipos 2 a 5 (`cartaoPlano`); em pé: 0, 1, 6 e 7.
+ * arbustos da beira do campo (dois tufos por cartão, voltados para a câmera; um com flores miúdas).
+ * Planos: tipos 2 a 5 (`cartaoPlano`); em pé: 0 e 1; tufos: 6 e 7.
  */
 export const CARTAO_AGRIAO = 4;
 export const CARTAO_FOLHAS = 5;
@@ -621,17 +620,23 @@ export function cartaoPlano(tipo: number): boolean {
 /** Lado do tapete de agrião e da mancha de folhas (u, × escala). */
 export const AGRIAO_LADO: readonly [number, number] = [0.6, 0.9];
 export const FOLHAS_LADO: readonly [number, number] = [0.5, 0.8];
-/** Arbusto: cartões por moita, largura e altura (u, × escala); a fração com flor. */
-export const ARBUSTO_CARTOES: readonly [number, number] = [5, 7];
-/** R6b: painéis menores (eram 1,15–1,55 com 1–2 por moita), juntos fecham a mesma moita. */
-export const ARBUSTO_LARGURA: readonly [number, number] = [0.8, 1.1];
-/** R6b: o centro de cada painel fora do miolo, a esta distância (u, × escala). */
-export const ARBUSTO_ANEL: readonly [number, number] = [0.22, 0.48];
-/** Passa do capim alto da beira (×2,2 rente à água, CB2) e cabe na esfera do balde (1,8 u). */
-export const ARBUSTO_ALTURA_CARTAO: readonly [number, number] = [1.0, 1.4];
+/**
+ * R62: a moita é um domo de TUFOS de folhas que olham para a câmera, como o
+ * miolo das copas: um anel no pé e outro por cima. Cada anel: quantos tufos, a
+ * distância ao pé e a altura do centro do tufo (u, × escala). O tufo do pé que
+ * divide o cartão com um de cima fica no mínimo a `PAR_ALTURA[0]` da altura dele.
+ */
+export const MOITA_ANEIS = {
+  baixo: { tufos: 5, raio: [0.36, 0.46], altura: [0.24, 0.36] },
+  cima: { tufos: 3, raio: [0.14, 0.26], altura: [0.58, 0.8] },
+} as const;
+/** O lado do tufo (u, × escala), um por moita. */
+export const TUFO_LADO: readonly [number, number] = [0.62, 0.7];
+/** Quanto o tufo do chão é maior que o lado da moita, e quanto ele perde por altura (em lados). */
+export const TUFO_AFINA: readonly [number, number] = [1.1, 0.15];
+/** O lado do tufo cujo centro está a `altura` do chão, na moita de lado `largura` (a conta do shader da beira). */
+export const ladoDoTufo = (largura: number, altura: number): number => largura * (TUFO_AFINA[0] - TUFO_AFINA[1] * (altura / largura));
 export const ARBUSTO_COM_FLOR = 0.3;
-/** Lado da copa deitada do arbusto (× a largura do cartão do miolo). */
-export const ARBUSTO_COPA = 0.85;
 /**
  * B3: até onde o desenho de cada cartão plano vai do centro, em frações do
  * lado (`grama_textura.texturaBeira`): as folhas do nenúfar e o tapete do
@@ -655,12 +660,6 @@ export interface CartaoBeira {
   tom: number;
   /** Nenúfar: o nível da água onde ele boia (`NaN` nos que fincam no chão). */
   nivel: number;
-  /**
-   * R6: copa do arbusto — o cartão deita a esta altura (u) acima do chão,
-   * com o desenho do arbusto visto de cima (a câmera alta vê a moita pelo
-   * topo; os cartões em pé sozinhos liam como um X fino).
-   */
-  tampa?: number;
   /** B2/R6b: o cartão que boia deita na superfície (dy/dx, dy/dz do nível; `grama_lote` inclina a matriz). */
   inclina?: readonly [number, number];
   /**
@@ -673,7 +672,8 @@ export interface CartaoBeira {
    * L7: junco — a instância são DOIS planos do mesmo molho: o segundo vai
    * codificado aqui (`codificaPar`, relativo ao primeiro; `planoDoPar`
    * decodifica). O shader (`grama_view`, coluna 0) faz a mesma conta de
-   * `quadrosDoJunco`.
+   * `quadrosDoJunco`. R62: no arbusto, é o segundo tufo da moita (`tufosDoCartao`),
+   * com `ang` no rumo que sai do pé dela.
    */
   par?: number;
   /** R5b: junco — o nível da água em volta do molho (`PlantaBeira.agua`); ausente sem água perto. */
@@ -833,37 +833,7 @@ export function cartoesDaBeira(plantas: readonly PlantaBeira[]): CartaoBeira[] {
       continue;
     }
     if (p.tipo === 'arbusto') {
-      const n = ARBUSTO_CARTOES[0] + Math.floor(hash2(qx, qz, S_MOLHO + 9) * (ARBUSTO_CARTOES[1] - ARBUSTO_CARTOES[0] + 1));
-      const flor = hash2(qx, qz, S_MOLHO + 10) < ARBUSTO_COM_FLOR;
-      const primeiro = out.length;
-      // R6b: muitos painéis vazados, cada um com o seu CENTRO deslocado num
-      // anel (um por setor, como o molho do junco) e o seu giro: a moita tem
-      // volume de qualquer ângulo, não um X. O miolo é o mais alto.
-      const a0 = hash2(qx, qz, S_MOLHO + 11) * Math.PI * 2;
-      for (let j = 0; j < n; j++) {
-        const a = a0 + (j / n) * Math.PI * 2 + (hash2(qx + j * 23, qz, S_MOLHO + 11) - 0.5) * (Math.PI / n);
-        const r = (j === 0 ? 0.06 : ARBUSTO_ANEL[0] + (ARBUSTO_ANEL[1] - ARBUSTO_ANEL[0]) * hash2(qx, qz + j * 19, S_MOLHO + 14)) * p.escala;
-        out.push({
-          x: p.x + Math.cos(a) * r,
-          z: p.z + Math.sin(a) * r,
-          giro: p.giro + hash2(qx + j * 5, qz - j, S_MOLHO + 15) * Math.PI,
-          largura: (ARBUSTO_LARGURA[0] + (ARBUSTO_LARGURA[1] - ARBUSTO_LARGURA[0]) * hash2(qx + j, qz, S_MOLHO + 12)) * p.escala,
-          altura: (ARBUSTO_ALTURA_CARTAO[0] + (ARBUSTO_ALTURA_CARTAO[1] - ARBUSTO_ALTURA_CARTAO[0]) *
-            hash2(qx, qz + j, S_MOLHO + 13)) * p.escala * (j === 0 ? 1 : 0.7 + 0.2 * hash2(qx - j, qz, S_MOLHO + 16)),
-          tipo: flor ? CARTAO_ARBUSTO_FLOR : CARTAO_ARBUSTO,
-          tom: hash2(qx - j, qz + j, S_MOLHO + 5),
-          nivel: Number.NaN,
-        });
-      }
-      // As copas deitadas (a câmera alta vê a moita pelo topo): a do miolo a
-      // ~70% da altura e uma segunda, deslocada e mais baixa, a ~50%.
-      const m = out[primeiro];
-      out.push({ ...m, giro: m.giro + 0.7, largura: m.largura * ARBUSTO_COPA, altura: 1, tampa: m.altura * 0.7 });
-      const b = out[primeiro + 1 + Math.floor(hash2(qx, qz, S_MOLHO + 17) * (n - 1))];
-      out.push({ ...b, giro: b.giro + 1.9, largura: b.largura * ARBUSTO_COPA, altura: 1, tampa: m.altura * 0.5 });
-      // FL1c: a moita da mata leva o tom + `TOM_MOITA_MATA` (o shader tira; a
-      // etapa da GPU a acha por ele). O desenho é o mesmo.
-      if (p.mata) for (let q = primeiro; q < out.length; q++) out[q].tom += TOM_MOITA_MATA;
+      moitaEmTufos(p, qx, qz, out);
       continue;
     }
     if (p.tipo === 'junco') {
@@ -899,6 +869,60 @@ export function cartoesDaBeira(plantas: readonly PlantaBeira[]): CartaoBeira[] {
     }
   }
   return out;
+}
+
+/** R62: um tufo da moita: o centro (xz de mundo e altura sobre o chão) e o rumo (rad) que sai do pé dela. */
+export interface TufoDaMoita {
+  x: number;
+  z: number;
+  altura: number;
+  rumo: number;
+}
+
+/**
+ * R62: a moita em tufos (`MOITA_ANEIS`), dois por instância, do alto para o
+ * chão: o de cima tapa e poupa o de baixo. O x local da instância aponta para
+ * fora da moita (é a luz do tufo); a altura da matriz é a do centro dele.
+ */
+function moitaEmTufos(p: PlantaBeira, qx: number, qz: number, out: CartaoBeira[]): void {
+  const sorte = (k: number, j = 0): number => hash2(qx + j * 23, qz - j * 19, S_MOLHO + 40 + k);
+  const a0 = sorte(0) * Math.PI * 2;
+  let j = 0;
+  const anel = ({ tufos: n, raio, altura }: (typeof MOITA_ANEIS)[keyof typeof MOITA_ANEIS]): TufoDaMoita[] => {
+    const vira = a0 + j;
+    return Array.from({ length: n }, (_, i) => {
+      j++;
+      const rumo = vira + ((i + 0.5 * (sorte(2, j) - 0.5)) / n) * Math.PI * 2;
+      const r = entre(raio, sorte(3, j)) * p.escala;
+      return { x: p.x + Math.cos(rumo) * r, z: p.z + Math.sin(rumo) * r, altura: entre(altura, sorte(4, j)) * p.escala, rumo };
+    });
+  };
+  const tufos = [...anel(MOITA_ANEIS.cima), ...anel(MOITA_ANEIS.baixo)];
+  const largura = entre(TUFO_LADO, sorte(5)) * p.escala;
+  const tipo = hash2(qx, qz, S_MOLHO + 10) < ARBUSTO_COM_FLOR ? CARTAO_ARBUSTO_FLOR : CARTAO_ARBUSTO;
+  for (let i = 0; i < tufos.length; i += 2) {
+    const a = tufos[i], b = tufos[i + 1], giro = -a.rumo;
+    const cs = Math.cos(giro), sn = Math.sin(giro), dx = b.x - a.x, dz = b.z - a.z;
+    out.push({
+      x: a.x, z: a.z, giro, largura, altura: a.altura, tipo,
+      // FL1c: a moita da mata leva o tom + `TOM_MOITA_MATA` (o shader tira; a etapa da GPU a acha por ele).
+      tom: sorte(7, i) + (p.mata ? TOM_MOITA_MATA : 0),
+      nivel: Number.NaN,
+      par: codificaPar({ lx: (dx * cs - dz * sn) / largura, lz: (dx * sn + dz * cs) / largura, ang: b.rumo - a.rumo, alt: b.altura / a.altura }),
+    });
+  }
+}
+
+/** R62: os dois tufos de um cartão da moita, no mundo: a conta do shader da beira. */
+export function tufosDoCartao(c: CartaoBeira): TufoDaMoita[] {
+  const q = planoDoPar(c.par ?? 0), cs = Math.cos(c.giro), sn = Math.sin(c.giro);
+  return [
+    { x: c.x, z: c.z, altura: c.altura, rumo: -c.giro },
+    {
+      x: c.x + c.largura * (q.lx * cs + q.lz * sn), z: c.z + c.largura * (-q.lx * sn + q.lz * cs),
+      altura: c.altura * q.alt, rumo: q.ang - c.giro,
+    },
+  ];
 }
 
 /** L7: um plano de junco antes de ir para a instância (centro, giro e altura à vista). */
@@ -989,8 +1013,8 @@ function penderDoJunco(x: number, z: number, h1: number, h2: number): readonly [
 
 /**
  * A base de cada quadrado de um cartão em pé, em xz de mundo: `[a0, a1]` o
- * quadrado em x local e o outro — o z local no par em X (ciperácea,
- * arbusto) ou, no junco (L7), o segundo plano do molho decodificado de
+ * quadrado em x local e o outro — o z local no par em X (ciperácea)
+ * ou, no junco (L7), o segundo plano do molho decodificado de
  * `par` (nenhum, se a instância tem um plano só). É a conta do shader da beira.
  */
 export function quadrosDoJunco(c: CartaoBeira): [number, number][][] {

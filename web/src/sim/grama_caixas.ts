@@ -17,7 +17,7 @@
  * altura). `h` e `y` incluem 0 (a forma que encolhe — clareira, neve, flor
  * fora da estação — fica dentro). Puro: roda no Worker e no caminho síncrono.
  */
-import { PAR_ALTURA, PAR_DESLOCA } from './mapa/beira_plantas';
+import { PAR_ALTURA, PAR_DESLOCA, TUFO_AFINA } from './mapa/beira_plantas';
 
 /** Números por balde e camada em `BaldesGrama.extensao`. */
 export const EXTENSAO_POR_BALDE = 18;
@@ -127,10 +127,12 @@ export function pontosBeira(): number[] {
  * A forma em repouso de UM cartão da beira, como o shader a monta
  * (`BEIRA_VERTICE_CODIGO`): junco com o 2º plano do canal b (deslocado até
  * `PAR_DESLOCA` e até `PAR_ALTURA[1]` de altura), plano deitado (nenúfar,
- * agrião, folhas, copa do arbusto) ou o par cruzado. Escreve em `out` e
- * devolve quantos pontos.
+ * agrião, folhas), o par cruzado da ciperácea ou os dois tufos da moita (R62).
+ * O tufo gira com a câmera: entram os cantos da caixa de tudo o que ele pode
+ * ocupar, e `esbelto` (largura ÷ altura da instância, `esbeltezDaBeira`) dá o
+ * tamanho dele na vertical. Escreve em `out` e devolve quantos pontos.
  */
-export function pontosDaBeira(col: number, b: number, out: Float64Array): number {
+export function pontosDaBeira(col: number, b: number, esbelto: number, out: Float64Array): number {
   const m = 0.5;
   let n = 0;
   const pt = (x: number, y: number, z: number): void => {
@@ -139,8 +141,18 @@ export function pontosDaBeira(col: number, b: number, out: Float64Array): number
     out[n * 3 + 2] = z;
     n++;
   };
-  if (col < 0.5) {
-    pt(-m, 0, 0); pt(m, 0, 0); pt(m, 1, 0); pt(-m, 1, 0);
+  const tufo = col > 5.5;
+  /** O tufo de centro (x, z) à altura `alt` da instância, em qualquer giro da câmera. */
+  const caixaDoTufo = (x: number, alt: number, z: number): void => {
+    const r = Math.SQRT1_2 * (TUFO_AFINA[0] - (TUFO_AFINA[1] * alt) / esbelto);
+    for (const s of [-1, 1]) {
+      pt(x - r, alt + s * r * esbelto, z + s * r);
+      pt(x + r, alt - s * r * esbelto, z + s * r);
+    }
+  };
+  if (col < 0.5 || tufo) {
+    if (tufo) caixaDoTufo(0, 1, 0);
+    else { pt(-m, 0, 0); pt(m, 0, 0); pt(m, 1, 0); pt(-m, 1, 0); }
     let k = Math.floor(b + 0.5) - 1;
     const parX = k - 32 * Math.floor(k / 32);
     k = Math.floor(k / 32 + 0.001);
@@ -153,11 +165,12 @@ export function pontosDaBeira(col: number, b: number, out: Float64Array): number
       const lz = parZ * ((2 * PAR_DESLOCA) / 31) - PAR_DESLOCA;
       const alt = PAR_ALTURA[0] + (parH - 1) * ((PAR_ALTURA[1] - PAR_ALTURA[0]) / 30);
       const c = Math.cos(parA), s = Math.sin(parA);
-      for (const pz of [-m, m]) for (const py of [0, 1]) pt(lx + pz * c, py * alt, lz + pz * s);
+      if (tufo) caixaDoTufo(lx, alt, lz);
+      else for (const pz of [-m, m]) for (const py of [0, 1]) pt(lx + pz * c, py * alt, lz + pz * s);
     }
     return n;
   }
-  if ((col >= 1.5 && col <= 5.5) || b >= 0.5) {
+  if (col >= 1.5) {
     // Deitado: o quadrado em x vira o plano xz; o de z colapsa na base.
     pt(-m, 0, m); pt(m, 0, m); pt(m, 0, -m); pt(-m, 0, -m);
     return n;
@@ -166,6 +179,9 @@ export function pontosDaBeira(col: number, b: number, out: Float64Array): number
   for (let i = 0; i < 8; i++) pt(p[i * 3], p[i * 3 + 1], p[i * 3 + 2]);
   return n;
 }
+
+/** A largura sobre a altura da instância `i` da beira (`pontosDaBeira`). */
+export const esbeltezDaBeira = (m: ArrayLike<number>, i: number): number => Math.hypot(m[i * 16], m[i * 16 + 2]) / m[i * 16 + 5];
 
 // --- alcance ------------------------------------------------------------------
 
@@ -246,7 +262,7 @@ export function extensaoDaBeira(
   for (let b = 0; b < nb; b++) {
     const o = base + b * EXTENSAO_POR_BALDE;
     for (let i = cortes[b]; i < cortes[b + 1]; i++) {
-      const np = pontosDaBeira(tons[i * 3], tons[i * 3 + 2], pts);
+      const np = pontosDaBeira(tons[i * 3], tons[i * 3 + 2], esbeltezDaBeira(matrizes, i), pts);
       acumular(out, o, matrizes, i, pts, np);
     }
   }

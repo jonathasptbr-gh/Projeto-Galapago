@@ -101,7 +101,7 @@ O jogo inteiro, no tempo real, roda quadro atrás de quadro por `MessageChannel`
 - `caminho` liga dois pontos sem barreira. A rota da corrida é um trecho de `caminhosDaMontanha`; se `mapa_testes.test.ts` não chega ao fim dela, escolha outro.
 - `comparar` põe o lote contra o `origin/main` nas estações: chamadas, triângulos, preparo e, com `--tela`, a sobreposição. Rode antes de publicar o que muda a imagem ou o mundo.
 - Etapa nova no TESTE DE LIMITES (`gpu.etapas` no JSON) passa por `mapa_testes_etapas.spec.mjs`: o quadro muda com ela (ou faz menos chamadas) e volta idêntico. Que ela tira só o que o rótulo diz, ele só prova nas duas das copas.
-- Preferência nova que mude o quadro precisa cair no padrão dentro do ensaio: o teste `testes_versao` acusa leitura fora da lista. Exceção: o [LIMITE DE QUADROS](web.md#limite-de-quadros) e a [ÁGUA](agua.md#em-menos-pixels) valem e vão em `configuracao`: compare só rodadas iguais nos dois.
+- Preferência nova que mude o quadro precisa cair no padrão dentro do ensaio: o teste `testes_versao` acusa leitura fora da lista. Exceção: o [LIMITE DE QUADROS](web.md#limite-de-quadros) vale e vai em `configuracao`: compare só rodadas iguais nele.
 
 ## Testes da versão
 Arquivos: `testes_versao.ts`
