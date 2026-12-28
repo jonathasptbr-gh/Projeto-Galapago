@@ -44,7 +44,7 @@ Cada linha já tem o seu item no [roadmap](../ROADMAP.md) (coluna *item*), que d
 | R54 | — | **câmera automática na diagonal** (operador): diante de barranco ou descendo, virar um pouco de lado em relação ao caminho, para mostrar a inclinação e o que vem depois. O giro à mão não muda | câmera |
 | R55 | — | **tirar a barra do topo que gira a câmera** (operador): ficam os dois dedos, juntos ou o segundo durante o traço | controles |
 | R61 | — | **peixe nada sempre alinhado com o corpo** (operador): hoje desliza de lado nas manobras; deve fazer curva com raio, e pode dobrar um pouco mais o corpo para a curva fechada e rápida | fauna |
-| R62 | — | **moitas de esconderijo em 3D, no lugar dos painéis** (operador): os painéis se destacam demais; imagem antes | flora |
+| R62 | R62 | **moitas de esconderijo em 3D, no lugar dos painéis** (operador): os painéis se destacam demais; imagem antes | flora |
 | R63 | — | **vento do pulo em anel que se expande** (operador): a névoa meio transparente hoje sai em raios, como estrela; deve ser uma forma circular, um anel que cresce em volta do pulo. Folhas e grama soltas ficam; imagem antes | clima, vento |
 | R38 | — | cavernas, tocas e túneis simples no relevo novo, importantes para a narrativa e para vários elementos de interação; pedem conceito próprio | relevo, mundo, conceito |
 | SB1 | 11 | **defeitos conhecidos da SOBREVIVÊNCIA, comida**: recusa o traço por fruta de que já desistiu (2C-01); o toque marca a fruta errada (02) ou alta demais para a boca (03); a marca fica acesa no fruto já comido (11) | sobrevivência, toque |
