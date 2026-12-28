@@ -32,7 +32,9 @@ O que já se joga (barra, toque e marca, comer, dormir, caçadores, fases, relat
 
 ## Movimento curto e interação (decidido pelo operador)
 
-- **O começo do traço é um joystick:** enquanto é curto, não desenha caminho e move o animal direto. A velocidade cresce com o tamanho do movimento, e o mínimo é bem lento. Passando do limite, vira o caminho desenhado.
+- **Controle total:** o animal nunca anda sozinho, nem parado há muito tempo. Sem comando, fica onde está.
+- **O começo do traço é um joystick:** enquanto é curto, não desenha caminho e move o animal direto, de bem lento até o passo normal, conforme a distância do dedo ao ponto em que tocou. Dedo parado ali mantém a velocidade; soltar para na hora, sem deslizar. O tempo corre normal.
+- **Passando do limite, vira o caminho desenhado,** que começa limpo no animal, e com o mesmo dedo não volta a ser joystick. Traço rápido vai direto ao caminho, sem tranco. O caminho trota; segurar com caminho corre. O limite (cerca de um dedo de largura) se acerta no aparelho.
 - **Interagir:** parado e perto de algo, um ícone mostra a ação (pegar, copiar, mexer), só o do item mais próximo; dois toques em qualquer lugar da tela interagem, sem tocar no item.
 - **Andando, correndo ou em perigo** não há ícone, e dois toques são o pulo.
 
@@ -83,7 +85,7 @@ Ficaram para depois (operador); o que se segue é ideia, não decisão.
 
 ### Sintonia
 
-A IA domina o corpo: os instintos dele competem com a vontade dela e cedem com a necessidade atendida e a convivência, até o controle direto. Cresce também o treino pelo uso (correr, nadar, esforço).
+A IA domina o corpo: os instintos dele competem com a vontade dela e cedem com a necessidade atendida e a convivência, até o controle direto. **Contraria o controle total: a rever.** Cresce também o treino pelo uso (correr, nadar, esforço).
 
 ### Filhote
 
@@ -95,7 +97,7 @@ Planta rara que devolve ao slime. Com a troca de formas, talvez fique sem funç�
 
 ## Saúde completa
 
-As barras de fome, sede e sono saem com as necessidades. **A rever com o operador** o que foi escrito com elas: as cores do modo foco, a barra em arcos, o gasto do pulo e o porte por fase.
+As barras de fome, sede e sono saem com as necessidades. **A rever com o operador** o que foi escrito com elas: as cores do modo foco, a barra em arcos, o gasto do pulo e o porte por fase. A afinidade e o instinto de hoje, que desobedecem ou andam sozinhos, saem com o controle total.
 
 - **Linguagem corporal** para o que não está na barra: medo, vontades e personalidade (postura, orelhas, andar, som). O medo não entra na barra.
 - **Salvamento de emergência:** poucas cargas, invisíveis e raras, que só se ativam em condições específicas.
