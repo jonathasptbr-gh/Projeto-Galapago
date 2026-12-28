@@ -203,6 +203,9 @@ describe('o peixe', () => {
     const p = forma(false), nadadeira = p.filter((_, i) => g.attributes.aTom.getX(i) > 2.5 && Math.hypot(...p[i]) > 0);
     expect(p.filter((q) => q[0] > 0.4).length).toBeGreaterThan(0);
     expect(nadadeira.length).toBeGreaterThan(0);
+    // A cauda começa embaixo do corpo: rente ao fim dele, abria um vão.
+    const fimDoCorpo = Math.min(...p.filter((_, i) => g.attributes.aTom.getX(i) < 2.5).map((q) => q[0]));
+    expect(Math.max(...nadadeira.map((q) => q[0]))).toBeGreaterThan(fimDoCorpo + 0.1);
     expect(nadadeira.every((q) => q[0] < -0.1 && q[1] < -0.04 && q[1] > -0.1)).toBe(true);
     expect(Math.max(...nadadeira.map((q) => q[2]))).toBeGreaterThan(0.1);
   });
@@ -244,6 +247,9 @@ vec3 faixa(vec2 vAguaXZ, float vProfAgua) {
     const fundos = (d: number): number => pontos.filter((p) => faixa(p, d)[2] > 0.5).length / pontos.length;
     expect(pontos.every((p) => faixa(p, 0.03)[0] > 0.99)).toBe(true);
     expect(fundos(0.15)).toBe(0);
+    // A ondinha sozinha só leva a borda 0,05 para cada lado: além disso, é o ruído largo.
+    expect(fundos(0.22)).toBeGreaterThan(0);
+    expect(fundos(0.38)).toBeLessThan(1);
     expect(fundos(0.3)).toBeGreaterThan(0.2);
     expect(fundos(0.3)).toBeLessThan(0.8);
     expect(fundos(0.45)).toBe(1);
