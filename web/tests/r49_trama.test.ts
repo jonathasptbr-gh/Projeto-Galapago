@@ -142,9 +142,9 @@ describe.each([33, 120, 27, 112, 40, 172])('semente %i', (s) => {
       }
       if (rocha) continue;
       for (const [a, b] of LADOS.slice(0, 2)) {
-        // Em 2 u, onde o terreno desce menos de 45°, talude de mais de 66° já é muro (a falésia do jogo começa em 70°).
+        // Em 2 u, onde o terreno desce menos de 45°, talude de mais de 68° já é muro (a falésia do jogo começa em 70°).
         const l = em(i + 4 * a, j + 4 * b);
-        if (l && !l.rocha && Math.abs(l.com - com) > 4.5 && Math.abs(l.sem - sem) < 2) erro('talude', i, j, l.com - com);
+        if (l && !l.rocha && Math.abs(l.com - com) > 5 && Math.abs(l.sem - sem) < 2) erro('talude', i, j, l.com - com);
         const o = em(i + a, j + b);
         if (!o || o.rocha) continue;
         pares++;

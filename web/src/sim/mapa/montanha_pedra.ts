@@ -346,15 +346,17 @@ function medirQuadro(w: Mundo, a: number, b: number, semente: number, longe: Lon
   return out;
 }
 
-/** Quanto (u) o caminho pode erguer ou cavar o chão a `d` u da lâmina: nada nela, pouco na margem e mais depressa dali em diante. */
+/** Quanto (u) o caminho pode erguer ou cavar o chão a `d` u da lâmina: nada nela, pouco na margem e mais depressa dali em diante; de `DA_LAMINA` para fora, uns 9 u, tudo o que as trilhas pedem. */
 const NA_MARGEM_MEXE = 0.4;
 const MARGEM_ATE = 3;
-const FORA_MEXE = 0.7;
+const FORA_MEXE = 1;
 const mexeAte = (d: number): number => NA_MARGEM_MEXE * d + (FORA_MEXE - NA_MARGEM_MEXE) * Math.max(0, d - MARGEM_ATE);
 /** O corte começa a esta distância (u) da lâmina: mais perto, baixaria a margem, e a água ficaria acima do chão ao lado. */
 const CORTA_DE = 1.5;
-/** Quanto (u) mexe por unidade de distância de uma travessia, a partir de `CORREDOR[0]`: mais inclinada, a chegada não serviria de passagem. */
+/** Quanto (u) mexe por unidade de distância de uma travessia, a partir de `CORREDOR[0]`: mais inclinada, a chegada não serviria de passagem. O limite se abre até sumir em `CHEGADA_ATE`, onde a distância a ela para de crescer. */
 const CHEGADA_MEXE = 1.2;
+const CHEGADA_ATE = 6;
+const chegadaMexe = (d: number): number => (d >= CHEGADA_ATE ? Infinity : (CHEGADA_MEXE * Math.max(0, d - CORREDOR[0]) * (CHEGADA_ATE - CORREDOR[0])) / (CHEGADA_ATE - d));
 /** Da beira do caminho, onde (u) o aplainado começa a se desfazer e onde acaba; e, com o caminho `DESNIVEL_ALTO` u acima ou abaixo do chão, onde: o talude fica mais largo, em vez de mais íngreme. */
 const OMBRO: readonly [number, number] = [2.4, 7];
 const OMBRO_ALTO: readonly [number, number] = [0, 9];
@@ -370,7 +372,7 @@ function chaoVivo(w: Mundo, x: number, z: number, c: NoCaminho, h: number, semen
   const mexe = falta * (1 - smoothstep(OMBRO[0] + (OMBRO_ALTO[0] - OMBRO[0]) * alto, OMBRO[1] + (OMBRO_ALTO[1] - OMBRO[1]) * alto, c.beira));
   if (mexe === 0) return h;
   const d = daLamina(w, x, z, semente, longe), ate = mexeAte(mexe < 0 ? Math.max(0, d - CORTA_DE) : d);
-  const passo = d < CORREDOR_ATE && ate > 0 ? CHEGADA_MEXE * Math.max(0, longe.chegada(x, z, semente) - CORREDOR[0]) : Infinity;
+  const passo = d < CORREDOR_ATE && ate > 0 ? chegadaMexe(longe.chegada(x, z, semente)) : Infinity;
   return h + Math.sign(mexe) * Math.min(Math.abs(mexe), ate, passo);
 }
 
