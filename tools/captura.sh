@@ -2,7 +2,7 @@
 # Print REAL do jogo (render por software), para quando uma imagem poupar etapa
 # manual. Opcional: nada no gate depende disto. Uso:
 #   tools/captura.sh [--local] [--semente N] [--saida arq.png] [--espera ms]
-#                    [--largura px] [--altura px] [--url URL] [--qualidade alta|media|baixa]
+#                    [--largura px] [--altura px] [--url URL] [--modo natural|artistico]
 #                    [--lobo X,Z]             (o lobo vai a esse ponto do mundo)
 #                    [--na-agua] [--zoom F]   (lobo no lago mais próximo; F<1 aproxima a câmera)
 #                    [--cheia F]              (cheia A7e em F, 0..1: rios e lagos F × 15 cm acima)

@@ -38,7 +38,7 @@ Valem para tudo o que nasce, do agente ou do operador. Se um falha, a peça não
 ## Regras para o que vier
 
 - Planta e objeto nascem dos geradores da [oficina](../../tools/flora/README.md); o material novo entra na cadeia de vento, neve, estação, oclusão e sombra de nuvem.
-- Precisa funcionar de noite, na chuva, na neve, no outono, no fogo e no pântano, não só no dia de primavera, e entrar nos perfis ALTA, MÉDIA e BAIXA.
+- Precisa funcionar de noite, na chuva, na neve, no outono, no fogo e no pântano, não só no dia de primavera, e nos dois modos, NATURAL e ARTÍSTICO.
 - Sem gasto externo (imagem ou 3D) sem autorização do operador.
 
 ## O estilo dos dois modos (decidido pelo operador)

@@ -216,7 +216,7 @@ export class Pipeline {
   private cssH = 1;
   dpr = 2;
   private estiloPos: EstiloPos | null = null;
-  /** Perfil de qualidade (`qualidade.ts`): o que MÉDIA e BAIXA cortam. */
+  /** O que as etapas de medição desligam (`setQualidade`). */
   private feixesLigados = true;
   private tiltLigado = true;
   /** No celular deitado o desfoque de distância é o de em pé. */
@@ -794,9 +794,8 @@ ${GLSL_NITIDEZ}
 
   /**
    * Pré-compila o passe em meia resolução (feixes + tilt-shift) uma vez no
-   * boot. Sem isso, um perfil que comece em MÉDIA/BAIXA só compila esse
-   * programa ao voltar para ALTA no meio do jogo — um programa novo e um
-   * tranco justamente na troca de perfil, quando a promessa é só uniform.
+   * boot: sem isso o primeiro quadro com ele compilaria um programa novo no
+   * meio do jogo, um tranco.
    */
   aquecer(): void {
     this.renderer.compile(this.meioScene, this.quadCamera);
@@ -842,7 +841,7 @@ ${GLSL_NITIDEZ}
   }
 
   /**
-   * Perfil de qualidade: feixes (ar e superfície), tilt-shift e FXAA. Só
+   * Para as etapas de medição: feixes (ar e superfície), tilt-shift e FXAA. Só
    * uniforms; a resolução vai por `setDpr` e o mapa de sombra fica com o sol.
    */
   setQualidade(feixes: boolean, tiltShift: boolean, fxaa: boolean): void {

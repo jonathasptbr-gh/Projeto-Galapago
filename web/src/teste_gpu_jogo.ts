@@ -1,5 +1,5 @@
 /**
- * As etapas da GPU no jogo (2026-12-15), do TESTE DE LIMITES: as partes da ALTA que dá para
+ * As etapas da GPU no jogo (2026-12-15), do TESTE DE LIMITES: as partes do quadro que dá para
  * desligar por alguns segundos e o quadro parado que as mede.
  * A lógica (sequência, fases, restauração, cálculo) é `teste_gpu.ts`.
  *
@@ -9,7 +9,7 @@
  * As etapas escondem objetos (`visible`), trocam programa (`comOutroPrograma` e algumas chaves),
  * mexem em uniforms, no tamanho do mapa de sombra, no `shadowMap.autoUpdate`,
  * em chaves `OTIM` e na resolução (`pipeline.setDpr`) — o que a troca de
- * QUALIDADE e os botões de teste já fazem. Cada `aplicar` guarda o valor de
+ * MODO e os botões de teste já fazem. Cada `aplicar` guarda o valor de
  * antes e o seu desfazer o devolve; a base (OTIM, dpr, mapa, autoUpdate) também
  * é guardada no início e conferida no fim.
  *
@@ -36,7 +36,7 @@ import { craterasDoChunk } from './sim/flora_plano';
 import { quadrosDaMataNoChunk } from './sim/mapa/mancha_contato';
 import { categoriaDe, CATEGORIAS, type Categoria } from './visibilidade';
 import { foraDaSombra } from './visibilidade_etapas';
-import type { PerfilQualidade } from './qualidade';
+import type { Perfil } from './qualidade';
 import type { Pipeline } from './render';
 import { INTERCALADO_PADRAO, OPCOES_PADRAO, RAJADA_PADRAO, TesteGpu, type EtapaGpu, type ItemTeste, type OpcoesTesteGpu } from './teste_gpu';
 
@@ -46,7 +46,7 @@ export interface ContextoTesteGpu {
   camera(): THREE.Camera;
   sol(): THREE.DirectionalLight | null;
   lobo(): THREE.Object3D | null;
-  perfil(): PerfilQualidade;
+  perfil(): Perfil;
   /** O zoom mais perto, na ortográfica ou com a CÂMERA PRÓXIMA; o desfazer devolve a vista de agora. */
   chegarPerto(perspectiva: boolean): () => void;
   /** O estilo do quadro refeito com o estado parado (`atualizarEstiloDoQuadro`). */
@@ -56,7 +56,7 @@ export interface ContextoTesteGpu {
   estavel(): boolean;
   /** O jogo volta: métricas recomeçam (o tempo parado não vira quadro lento). */
   aoTerminar(): void;
-  /** Para o registro: dispositivo, versão, qualidade. */
+  /** Para o registro: dispositivo, versão, modo. */
   dadosRegistro(): Record<string, unknown>;
   /** FL1c: a semente do mundo (a etapa `sub-bosque-fl1` acha as moitas de esconder de cada chunk). */
   semente?(): number;
@@ -295,17 +295,17 @@ function soltarMapasGuardados(): void {
  */
 function etapasDaAgua(ctx: ContextoTesteGpu): EtapaGpu[] {
   /** O perfil com uma troca; o desfazer devolve o perfil inteiro. */
-  const perfilCom = (troca: (p: PerfilQualidade) => Parameters<typeof configurarQualidadeAgua>): (() => () => void) => () => {
+  const perfilCom = (troca: (p: Perfil) => Parameters<typeof configurarQualidadeAgua>): (() => () => void) => () => {
     const p = ctx.perfil();
     configurarQualidadeAgua(...troca(p));
-    return () => configurarQualidadeAgua(p.refracaoAgua, p.causticas, p.reflexoAgua, p.fluidezAgua);
+    return () => configurarQualidadeAgua(p.refracaoAgua, p.causticas, p.reflexoAgua);
   };
   const p = ctx.perfil();
   let pocas = false;
   ctx.cena.traverse((o) => {
     if (o.name === 'pocas_relevo' && o.visible) pocas = true;
   });
-  // Só o que o perfil desenha (no MÉDIA e no BAIXA o reflexo já é o céu).
+  // Só o que o perfil desenha (no ARTÍSTICO o reflexo já é o céu).
   const reflexo = p.reflexoAgua !== 'ceu', espelha = reflexo && algumRioOuLago(ctx.cena);
   const vale: Record<string, boolean> = {
     'agua-sem-pocas': pocas,
@@ -327,13 +327,13 @@ function etapasDaAgua(ctx: ContextoTesteGpu): EtapaGpu[] {
       // pintado, a refração e a cáustica.
       id: 'agua-reflexo-ceu',
       rotulo: 'água: reflexo só do céu (sem o espelho de plantas nem o animal)',
-      aplicar: perfilCom((p) => [p.refracaoAgua, p.causticas, 'ceu', p.fluidezAgua]),
+      aplicar: perfilCom((p) => [p.refracaoAgua, p.causticas, 'ceu']),
     },
     {
       // O leito deixa de se ver através da onda, e a cópia da cena sai junto: só a refração a lê.
       id: 'agua-sem-refracao',
       rotulo: 'água: sem a refração nem a cópia da cena',
-      aplicar: perfilCom((p) => [false, p.causticas, p.reflexoAgua, p.fluidezAgua]),
+      aplicar: perfilCom((p) => [false, p.causticas, p.reflexoAgua]),
     },
     {
       // A lâmina lê a cópia do quadro anterior, igual com o jogo parado: a imagem é a mesma, sem a parada
@@ -364,7 +364,7 @@ function etapasDaAgua(ctx: ContextoTesteGpu): EtapaGpu[] {
 }
 
 /**
- * As etapas da qualidade atual, na ordem do teste. A primeira metade é a
+ * As etapas do modo atual, na ordem do teste. A primeira metade é a
  * sombra e o que está no chão; a segunda, céu, pós e resolução.
  */
 export function etapasDoJogo(ctx: ContextoTesteGpu): EtapaGpu[] {
@@ -735,14 +735,14 @@ export function etapasDoJogo(ctx: ContextoTesteGpu): EtapaGpu[] {
       rotulo: 'água (lagos, rios e poças)',
       aplicar: () => esconderCategoria(cena, 'agua'),
     },
-    // Sem nada disso (BAIXA, ARTÍSTICO) a etapa só mediria ruído.
+    // Sem nada disso (ARTÍSTICO) a etapa só mediria ruído.
     ...(perfil.refracaoAgua || perfil.causticas || perfil.reflexoAgua !== 'ceu' ? [{
       id: 'agua-luz',
       rotulo: `luz da água (${aguaMenor.fator ? '' : 'refração, '}reflexo, cáusticas)`,
       aplicar: () => {
         const p = ctx.perfil();
-        configurarQualidadeAgua(aguaMenor.fator > 0, false, 'ceu', p.fluidezAgua);
-        return () => configurarQualidadeAgua(p.refracaoAgua, p.causticas, p.reflexoAgua, p.fluidezAgua);
+        configurarQualidadeAgua(aguaMenor.fator > 0, false, 'ceu');
+        return () => configurarQualidadeAgua(p.refracaoAgua, p.causticas, p.reflexoAgua);
       },
     }] : []),
     ...etapasDaAgua(ctx),
@@ -767,9 +767,8 @@ export function etapasDoJogo(ctx: ContextoTesteGpu): EtapaGpu[] {
       id: 'feixes',
       rotulo: 'feixes e tilt-shift (passe em meia resolução)',
       aplicar: () => {
-        const p = ctx.perfil();
-        pipeline.setQualidade(false, false, p.fxaa);
-        return () => pipeline.setQualidade(p.feixes, p.tiltShift, p.fxaa);
+        pipeline.setQualidade(false, false, true);
+        return () => pipeline.setQualidade(true, true, true);
       },
     },
     {
@@ -799,9 +798,8 @@ export function etapasDoJogo(ctx: ContextoTesteGpu): EtapaGpu[] {
       id: 'fxaa',
       rotulo: 'antisserrilhado do passe final (FXAA)',
       aplicar: () => {
-        const p = ctx.perfil();
-        pipeline.setQualidade(p.feixes, p.tiltShift, false);
-        return () => pipeline.setQualidade(p.feixes, p.tiltShift, p.fxaa);
+        pipeline.setQualidade(true, true, false);
+        return () => pipeline.setQualidade(true, true, true);
       },
     },
     {

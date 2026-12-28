@@ -41,9 +41,7 @@ describe('respingos da chuva: quantos', () => {
       antes = n;
     }
     expect(gotasNoLadrilho(0.95)).toBeGreaterThan(5 * gotasNoLadrilho(0.2));
-    expect(gotasNoLadrilho(0.95, 0.5)).toBeLessThan(0.6 * gotasNoLadrilho(0.95));
-    expect(gotasNoLadrilho(0.95, 0)).toBe(0);
-    expect(gotasNoLadrilho(CHUVA_SEM_PINGO + 1e-4, 0.01), 'o primeiro pingo no ar já respinga').toBe(GOTAS_POR_PINGO);
+    expect(gotasNoLadrilho(CHUVA_SEM_PINGO + 1e-4), 'o primeiro pingo no ar já respinga').toBeGreaterThanOrEqual(GOTAS_POR_PINGO);
     expect(gotasNoLadrilho(9)).toBe(MAX_GOTAS_LADRILHO);
   });
 });
@@ -185,7 +183,7 @@ function quadro(j: Janela, muda: Partial<QuadroRespingosChuva> = {}): QuadroResp
   const foco = muda.foco ?? new THREE.Vector3(j.origem[0] + 40, 0, j.origem[1] + 40);
   return {
     chuva: 0.95, tempo: 1, janela: { origem: j.origem, largura: 80, altura: 80 }, camera: cameraEm(foco), foco,
-    chunks: j.chunks, grade: null, escala: 1, alturaPixels: 1560, luz: new THREE.Color(1, 1, 1), ...muda,
+    chunks: j.chunks, grade: null, alturaPixels: 1560, luz: new THREE.Color(1, 1, 1), ...muda,
   };
 }
 
@@ -296,8 +294,6 @@ describe('respingos da chuva: na cena', () => {
     expect(p.visible).toBe(true);
     view.atualizar(null);
     expect(p.visible).toBe(false);
-    view.atualizar(quadro(j, { escala: 0 }));
-    expect(p.visible).toBe(false);
     expect(novaView(janelaDe([0, 0], laminaRedonda(10, 10, 4, 0))).p.visible, 'a água está fora da tela').toBe(false);
   });
 
@@ -347,11 +343,11 @@ describe('respingos da chuva: na cena', () => {
     expect(versaoDaTextura(p) - v).toBeLessThanOrEqual(8);
   });
 
-  it('a chuva e o perfil mudam a quantidade; parado, nada sobe à placa', () => {
+  it('a chuva muda a quantidade; parado, nada sobe à placa', () => {
     const j = lagoCheio(0), { view, p } = novaView(j), v0 = versaoDaTextura(p), l0 = buffer(p).version;
-    for (const [chuva, escala] of [[0.95, 1], [0.2, 1], [0.95, 0.5]]) {
-      view.atualizar(quadro(j, { tempo: 3, chuva, escala }));
-      expect(p.geometry.drawRange).toEqual({ start: 0, count: gotasNoLadrilho(chuva, escala) });
+    for (const chuva of [0.95, 0.2]) {
+      view.atualizar(quadro(j, { tempo: 3, chuva }));
+      expect(p.geometry.drawRange).toEqual({ start: 0, count: gotasNoLadrilho(chuva) });
     }
     assentar(view, quadro(j, { tempo: 3, alturaPixels: 900, luz: new THREE.Color(0.2, 0.3, 0.4) }));
     expect(versaoDaTextura(p), 'nada trocou').toBe(v0);

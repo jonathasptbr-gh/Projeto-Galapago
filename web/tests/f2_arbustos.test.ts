@@ -240,7 +240,7 @@ describe('item 3 — material das moitas', () => {
       expect(sh.vertexShader).toContain('passagemEm(plantaRepouso.xz)');
       expect(sh.vertexShader).toContain(`* ${forma.abre.toFixed(3)};`);
       expect(sh.uniforms.uPassagem).toBe(passagem.uPassagem);
-      if (nome === 'perene') expect((sh.uniforms.uQueda as { value: number }).value).toBe(0);
+      if (nome === 'perene') expect((sh.uniforms.uQuedaT3 as { value: number }).value).toBe(0);
     }
   });
 });

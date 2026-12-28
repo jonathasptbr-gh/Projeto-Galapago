@@ -1,15 +1,13 @@
 #!/usr/bin/env node
-// Estilo novo, gravado em web/public/data/flora_estilo.json: as copas de todas
-// as árvores (F0 e F1) em cartões de folha com normais esféricas (E3) e as
-// samambaias, rochas e o tronco caído refeitos com cor e normal por vértice
-// (E4). Troncos de árvore e sub-bosque continuam os de flora.json e
-// flora_f1.json, que este comando não toca (o estilo antigo fica idêntico).
+// Estilo novo, gravado em web/public/data/flora_estilo.json: as samambaias,
+// rochas e o tronco caído refeitos com cor e normal por vértice (E4) e os
+// arbustos da F2; e a copa T3 de todas as árvores (F0 e F1), em flora_t3.bin.
+// Troncos de árvore e sub-bosque continuam os de flora.json e flora_f1.json, que este comando não toca (o estilo antigo fica idêntico).
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { CARTAO, GERADORES_F2, SUAVE, emCartoes, rochaEstilo, samambaiaEstilo, troncoCaidoEstilo } from './geometry.mjs';
-import { ARVORES, DEFAULT_SEED, generate } from './cli.mjs';
-import { generateF1 } from './cli-f1.mjs';
+import { GERADORES_F2, emCartoes, rochaEstilo, samambaiaEstilo, troncoCaidoEstilo } from './geometry.mjs';
+import { DEFAULT_SEED } from './cli.mjs';
 import { atlasPng, binarioT3, comprimirT3, copasT3, empacotarT3 } from './t3_pack.mjs';
 import { SEMENTE_FRIAS, generateFrias } from './frias.mjs';
 import { ATLAS_FRIAS, gerarAtlas, noAtlasFrio } from './t3.mjs';
@@ -18,9 +16,7 @@ const DIR = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(DIR, '../..');
 const REGISTRO = path.join(ROOT, 'dados/flora_especies.json');
 export const PACK_ESTILO = path.join(ROOT, 'web/public/data/flora_estilo.json');
-/** As copas em cartões (E3): a copa da qualidade baixa. */
-export const PACK_COPAS_ESTILO = path.join(ROOT, 'web/public/data/flora_estilo_copas.json');
-/** T3: a folhagem E (qualidades alta e média) e o atlas dela. */
+/** T3: a folhagem E e o atlas dela. */
 export const PACK_T3 = path.join(ROOT, 'web/public/data/flora_t3.bin');
 /**
  * GL3a: as espécies frias. Fica fora de `web/public` (o service worker
@@ -82,59 +78,24 @@ export function f2Estilo(seed = DEFAULT_SEED) {
   return { meshes, ancoras };
 }
 
-/** Puro: todas as malhas do estilo — copas em cartões (E3), chão (E4) e F2. */
-export function malhasDoEstilo(registro) {
-  const todas = emCartoes(() => {
-    const meshes = {};
-    for (const especie of ARVORES) Object.assign(meshes, generate(especie));
-    Object.assign(meshes, generateF1(registro).meshes);
-    return meshes;
-  });
+/** Puro: as malhas do estilo, chão (E4) e F2; as copas são as da T3 (`flora_t3.bin`). */
+export function empacotarEstilo() {
   const f2 = f2Estilo();
-  return Object.fromEntries(Object.entries({ ...todas, ...chaoEstilo(), ...f2.meshes })
-    .filter(([nome]) => !nome.startsWith('Troncos_') || nome === 'Troncos_caidos')
-    .sort(([a], [b]) => a.localeCompare(b, 'en')));
-}
-
-/**
- * Fim das copas de reserva (2026-12-14): as copas em cartões vão num arquivo
- * à parte (`flora_estilo_copas.json`), que só a qualidade baixa baixa; a alta
- * e a média usam a copa T3. Aqui fica o resto do estilo (chão E4 e F2).
- */
-export function empacotarEstilo(registro, todas = malhasDoEstilo(registro)) {
-  const f2 = f2Estilo();
-  const malhas = Object.fromEntries(Object.entries(todas).filter(([nome]) => !nome.startsWith('Folhas_')));
+  const malhas = Object.fromEntries(Object.entries({ ...chaoEstilo(), ...f2.meshes }).sort(([a], [b]) => a.localeCompare(b, 'en')));
   let triangulos = 0;
   for (const m of Object.values(malhas)) triangulos += m.tri;
   return {
     _leia: 'Malhas do estilo novo geradas por `node tools/flora/cli-estilo.mjs`: samambaias, rochas e tronco caído com cor e normal por vértice (E4); arbustos e plantas de chão F2_* (item 3), com as âncoras de fruto em meta.ancoras. Substituem as malhas de mesmo nome só no estilo novo. Não editar à mão.',
-    meta: { origem: 'oficina: samambaia, rocha e tronco caído (E4); arbustos e chão F2 (item 3); as copas em cartões estão em flora_estilo_copas.json', malhas: Object.keys(malhas).length, triangulos, ancoras: f2.ancoras },
-    meshes: malhas,
-  };
-}
-
-/** As copas em cartões (E3) das árvores F0 e F1: só a qualidade baixa as usa. */
-export function empacotarCopasEstilo(registro, todas = malhasDoEstilo(registro)) {
-  const malhas = Object.fromEntries(Object.entries(todas).filter(([nome]) => nome.startsWith('Folhas_')));
-  let triangulos = 0;
-  for (const m of Object.values(malhas)) triangulos += m.tri;
-  return {
-    _leia: 'Copas em cartões de folha com normais esféricas (E3) das árvores F0 e F1, geradas por `node tools/flora/cli-estilo.mjs`: a copa da qualidade baixa (a alta e a média usam flora_t3.bin). Não editar à mão.',
-    meta: { origem: 'oficina F0 + F1 em cartões', cartao: CARTAO, suave: SUAVE, malhas: Object.keys(malhas).length, triangulos },
+    meta: { origem: 'oficina: samambaia, rocha e tronco caído (E4); arbustos e chão F2 (item 3)', malhas: Object.keys(malhas).length, triangulos, ancoras: f2.ancoras },
     meshes: malhas,
   };
 }
 
 export function main() {
   const registro = JSON.parse(fs.readFileSync(REGISTRO, 'utf8'));
-  const todas = malhasDoEstilo(registro);
-  const asset = empacotarEstilo(registro, todas);
+  const asset = empacotarEstilo();
   const texto = `${JSON.stringify(asset)}\n`;
   fs.writeFileSync(PACK_ESTILO, texto);
-  const copas = empacotarCopasEstilo(registro, todas);
-  const textoCopas = `${JSON.stringify(copas)}\n`;
-  fs.writeFileSync(PACK_COPAS_ESTILO, textoCopas);
-  console.log(`flora_estilo_copas.json: ${copas.meta.malhas} copas, ${copas.meta.triangulos} triângulos, ${(textoCopas.length / 1e6).toFixed(2)} MB`);
   console.log(`flora_estilo.json: ${asset.meta.malhas} malhas, ${asset.meta.triangulos} triângulos, ${(texto.length / 1e6).toFixed(2)} MB`);
   const atlasT3 = gerarAtlas();
   const t3 = empacotarT3(registro, atlasT3);

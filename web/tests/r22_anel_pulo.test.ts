@@ -185,15 +185,15 @@ describe('R22 — as fitas do pulo saem num anel', () => {
     expect(antes).toBeGreaterThan(PECAS_ANEL);
   });
 
-  it('no meio de um sopro velho não nasce anel; o orçamento corta as peças', () => {
-    const a = new AnelDoPulo(), quadro = (idade: number, orcamento: number): QuadroAnel => ({ dt: 1 / 60, sopro: [0, 0, 1, 0, idade, 2, 5, 0], orcamento, peca: () => PECA });
-    a.atualizar(quadro(1, 1), () => CAMPO, () => 0);
+  it('no meio de um sopro velho não nasce anel; no novo, nasce com todas as peças', () => {
+    const a = new AnelDoPulo(), quadro = (idade: number): QuadroAnel => ({ dt: 1 / 60, sopro: [0, 0, 1, 0, idade, 2, 5, 0], peca: () => PECA });
+    a.atualizar(quadro(1), () => CAMPO, () => 0);
     expect(a.vivos).toBe(0);
     a.limpar();
-    a.atualizar(quadro(0, 0.5), () => CAMPO, () => 0);
-    for (let i = 1; i < 80; i++) a.atualizar(quadro(i / 60, 0.5), () => CAMPO, () => 0);
+    a.atualizar(quadro(0), () => CAMPO, () => 0);
+    for (let i = 1; i < 80; i++) a.atualizar(quadro(i / 60), () => CAMPO, () => 0);
     expect(a.vivos).toBe(1);
-    expect(a.pecas).toBe(PECAS_ANEL / 2);
+    expect(a.pecas).toBe(PECAS_ANEL);
   });
 
   it('na ladeira segue o chão; o paredão a para; no barranco ela não mergulha', () => {

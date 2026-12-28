@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { lerT3 } from './apoio/flora';
 import { lerComCopas } from './copas_classicas';
 import { JANELAS_3_SEMENTES as JANELAS, janelaComVegetacao } from './apoio/janelas_flora';
 import { planejarFlora, faixaYDaMalha } from '../src/sim/flora_plano';
@@ -15,7 +16,7 @@ import { floraDoJogo } from './apoio/flora';
 type Malha = { v: number[]; c: string[]; tri: number; p?: number[] };
 // Fim das copas de reserva: a forma da copa clássica se mede na oficina.
 const ler = lerComCopas;
-const F0 = ler('flora.json'), F1 = ler('flora_f1.json'), ESTILO = ler('flora_estilo.json');
+const F0 = ler('flora.json'), F1 = ler('flora_f1.json'), T3 = lerT3().meshes;
 const ASSET = floraDoJogo({ estilo: false, ler });
 
 const tupla = (c: readonly number[]): CurvaArvore => ({ dx: c[0], dz: c[1], angulo: c[2], comprimento: c[3] });
@@ -91,7 +92,7 @@ describe('T2b — a árvore em duas metades', () => {
 
 describe('T2b — salgueiro cheio e cortinas em pêndulo', () => {
   it('o salgueiro tem mais folhas e o pêndulo por vértice nos dois assets', () => {
-    for (const [nome, malha, minimo] of [['flora.json', F0.meshes.Folhas_Salgueiro_0, 3240 * 1.5], ['flora_estilo.json', ESTILO.meshes.Folhas_Salgueiro_0, 810 * 1.5]] as const) {
+    for (const [nome, malha, minimo] of [['flora.json', F0.meshes.Folhas_Salgueiro_0, 3240 * 1.5], ['flora_t3.bin', T3.Folhas_Salgueiro_0, 810 * 1.5]] as const) {
       const m = malha as Malha;
       expect(m.tri, nome).toBeGreaterThan(minimo);
       expect(m.p!.length, nome).toBe(m.v.length);
@@ -107,7 +108,7 @@ describe('T2b — salgueiro cheio e cortinas em pêndulo', () => {
       expect(pendentes / (m.p!.length / 3), nome).toBeGreaterThan(0.6);
     }
     // Só o salgueiro pende.
-    for (const [n, m] of Object.entries({ ...F0.meshes, ...F1.meshes, ...ESTILO.meshes })) {
+    for (const [n, m] of Object.entries({ ...F0.meshes, ...F1.meshes, ...T3 })) {
       if (!n.startsWith('Folhas_Salgueiro_')) expect((m as Malha).p, n).toBeUndefined();
     }
   });

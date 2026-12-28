@@ -19,7 +19,6 @@ import { gerarChunkRelevo } from '../src/sim/mapa/relevo_chunk';
 import { geometriaAguaInterior } from '../src/terreno_relevo_view';
 import { MAX_OBSTACULOS_AGUA } from '../src/agua_correnteza';
 import { atualizarFluidezAgua, materialAguaRasa } from '../src/agua_relevo_view';
-import { PERFIS } from '../src/qualidade';
 import { FONTE_MINIMO_AGUA, compilar } from './apoio/shader';
 
 describe('água A5 — fluidez: regras puras', () => {
@@ -147,16 +146,7 @@ describe('água A5 — fluidez no mundo (semente 42)', () => {
   });
 });
 
-describe('água A5 — fluidez no desenho e nos perfis', () => {
-  it('perfis: correnteza/rastro em todos; chuva, obstáculos e marolas com corte', () => {
-    expect(PERFIS.alta.fluidezAgua).toEqual({ aneisChuva: 2, obstaculos: MAX_OBSTACULOS_AGUA, epicentros: MAX_EPICENTROS_AGUA, marolas: true });
-    expect(PERFIS.media.fluidezAgua.epicentros).toBe(12);
-    expect(PERFIS.baixa.fluidezAgua.epicentros).toBe(6);
-    expect(PERFIS.media.fluidezAgua.aneisChuva).toBe(1);
-    expect(PERFIS.media.fluidezAgua.obstaculos).toBeLessThan(MAX_OBSTACULOS_AGUA);
-    expect(PERFIS.baixa.fluidezAgua).toMatchObject({ aneisChuva: 1, obstaculos: 0, marolas: false });
-  });
-
+describe('água A5 — fluidez no desenho', () => {
   it('A5c r3: o ruído da água usa hash INTEIRO no canto da grade (sem seno nem fract amplificado)', () => {
     // O hash de seno amplificava 1 ulp da reassociação do compilador do celular:
     // o mesmo canto valia diferente nas duas células — cortes retos na linha

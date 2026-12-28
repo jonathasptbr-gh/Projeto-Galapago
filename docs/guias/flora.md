@@ -11,24 +11,23 @@ As malhas nascem na [oficina](../../tools/flora/README.md) ou, as que são regra
 | pré-passe, recorte de instâncias, sombra e custo do quadro | [desenho](render.md#folhagem-recortada) |
 | comer, derrubar fruto, esconder-se | [criatura](criatura.md) |
 
-## Assets e copa por qualidade
+## Assets e copa
 
 Arquivos: `flora_detalhada.ts`, `casca_betula.ts`, `flora_t3_bin.ts`, `world.ts`, `world_gen.ts`, `sim/natureza.ts`
 
 [`flora_detalhada.ts`](../../web/src/flora_detalhada.ts) carrega os pacotes, monta geometrias e materiais e desenha cada chunk com uma malha instanciada por tipo.
 
-| pacote | o que tem | baixado (gzip) | quem usa |
-|---|---|---|---|
-| [`flora.json`](../../web/public/data/flora.json) | mata, tília, bétula, arvoreta, salgueiro; sub-bosque; samambaia, rocha e tronco caído de reserva | 0,87 MB (100 KB) | todas |
-| [`flora_f1.json`](../../web/public/data/flora_f1.json) | carvalho, macieira, cerejeira, castanheiro, pereira, conífera | 0,98 MB (106 KB) | todas |
-| [`flora_estilo.json`](../../web/public/data/flora_estilo.json) | samambaia, rocha e tronco caído em uso; arbustos e plantas de chão | 0,35 MB (79 KB) | todas |
-| [`flora_t3.bin`](../../web/public/data/flora_t3.bin) | copas de ramos e billboards, e o atlas | 4,4 MB (802 KB) | ALTA e MÉDIA |
-| [`flora_estilo_copas.json`](../../web/public/data/flora_estilo_copas.json) | copas em cartões de folha | 2,0 MB (554 KB) | BAIXA |
+| pacote | o que tem | baixado (gzip) |
+|---|---|---|
+| [`flora.json`](../../web/public/data/flora.json) | mata, tília, bétula, arvoreta, salgueiro; sub-bosque; samambaia, rocha e tronco caído de reserva | 0,87 MB (100 KB) |
+| [`flora_f1.json`](../../web/public/data/flora_f1.json) | carvalho, macieira, cerejeira, castanheiro, pereira, conífera | 0,98 MB (106 KB) |
+| [`flora_estilo.json`](../../web/public/data/flora_estilo.json) | samambaia, rocha e tronco caído em uso; arbustos e plantas de chão | 0,35 MB (79 KB) |
+| [`flora_t3.bin`](../../web/public/data/flora_t3.bin) | copas de ramos e billboards, e o atlas | 4,4 MB (802 KB) |
 
 - **A copa T3 é binária** ([`flora_t3_bin.ts`](../../web/src/flora_t3_bin.ts)): números em milésimos de 16 bits e os 2 canais do atlas que o shader lê (brilho e alfa), com o gzip dentro do arquivo. O navegador o abre fora da thread principal; cada malha vira números só quando é pedida.
-- **Uma copa por qualidade.** O boot espera a copa do perfil junto da flora (`carregarCopasDaQualidade`). O perfil vale do boot em diante ([qualidade](render.md#qualidade-e-modo)): não há troca de copa durante o jogo.
-- As copas `Folhas_*` de `flora.json` e `flora_f1.json` são só um **resumo** (triângulos e faixa de altura, sem vértices). É o que o plano lê para achar o encaixe da árvore; por isso o plano é igual em toda qualidade.
-- **Geradas no jogo**, somadas ao asset em `comRaizes`: raízes do barranco, taboa, troncos e galhos caídos. A copa deitada sai da copa da qualidade, quando é pedida.
+- **Uma copa só, a T3.** O boot a espera junto da flora (`carregarFloraT3`).
+- As copas `Folhas_*` de `flora.json` e `flora_f1.json` são só um **resumo** (triângulos e faixa de altura, sem vértices). É o que o plano lê para achar o encaixe da árvore; por isso o plano não depende dela.
+- **Geradas no jogo**, somadas ao asset em `comRaizes`: raízes do barranco, taboa, troncos e galhos caídos. A copa deitada sai da copa T3, quando é pedida.
 - **Normal da copa é de esfera**, não do cartão (`aplicarCopaEsferica`): no verso ela não se inverte. Senão, metade das folhas ficaria preta.
 - **Perenes** são a conífera e o azevinho: não perdem folha nem mudam de cor.
 - Material novo de flora entra em `montarAquecimento`, para não compilar no meio do jogo.
@@ -40,7 +39,7 @@ Arquivos: `flora_detalhada.ts`, `casca_betula.ts`, `flora_t3_bin.ts`, `world.ts`
 | `flora.json` | a mata simples de [`world_gen.ts`](../../web/src/world_gen.ts), sem apagar a vegetação da simulação |
 | `flora_f1.json` | cada espécie dele vira a sua espécie-base (`BASE_DA_F1`); sem arbustos, plantas de chão nem cogumelo-ostra, que entram no mesmo passo |
 | `flora_estilo.json` | samambaia, rocha e tronco caído de reserva; sem arbustos nem plantas de chão |
-| copa da qualidade ou o shader dela | árvore **sem copa** até recarregar; o erro sai no console e no registro (`falhas_copa`) |
+| copa T3 ou o shader dela | árvore **sem copa** até recarregar; o erro sai no console e no registro (`falhas_copa`) |
 
 Não há copa de reserva por decisão do operador: a T3 tem de funcionar. Shader que não compila no aparelho cai em `instalarQuedaSeguraT3`.
 
@@ -121,7 +120,7 @@ Arquivos: `sim/mapa/porte.ts`, `sim/tronco_grosso.ts`, `sim/curva_arvore.ts`
 
 Arquivos: `copa_t3_view.ts`, `malha_t3.ts`
 
-É a copa da ALTA e da MÉDIA. As folhas de fora são **cartões de ramo** recortados do atlas; as de dentro, **billboards** com um tufo solto. O salgueiro ganha cortinas em camadas.
+As folhas de fora são **cartões de ramo** recortados do atlas; as de dentro, **billboards** com um tufo solto. O salgueiro ganha cortinas em camadas.
 
 - **Uma malha só:** o billboard é marcado em `aT3` (lado e sorteio da queda), então não há chamada de desenho a mais.
 - **Ordem no vértice:** o billboard abre **depois** do `project_vertex`, quando curva, vento e pêndulo já andaram o centro. O patch da copa entra depois de vento, folhagem, oclusão, curva e pêndulo; só medição, `mediump` e pré-passe vêm depois dele.
@@ -136,16 +135,16 @@ Arquivos: `copa_t3_view.ts`, `malha_t3.ts`
 
 **Custo hoje**, em triângulos por árvore:
 
-| espécie | tronco | copa T3 | copa da BAIXA |
-|---|---|---|---|
-| arvoreta | 246 | 388 | 196 |
-| bétula | 684 | 976 | 396 |
-| macieira, cerejeira, pereira | 750–816 | 1 065–1 246 | 576–648 |
-| carvalho, castanheiro | 882 | 1 414–1 434 | 720 |
-| tília | 843 | 1 571–1 579 | 744 |
-| conífera | 1 533 | 1 223–1 243 | 672 |
-| mata | 1 758 | 1 685 | 816 |
-| salgueiro | 819 | 4 958 | 1 672 |
+| espécie | tronco | copa T3 |
+|---|---|---|
+| arvoreta | 246 | 388 |
+| bétula | 684 | 976 |
+| macieira, cerejeira, pereira | 750–816 | 1 065–1 246 |
+| carvalho, castanheiro | 882 | 1 414–1 434 |
+| tília | 843 | 1 571–1 579 |
+| conífera | 1 533 | 1 223–1 243 |
+| mata | 1 758 | 1 685 |
+| salgueiro | 819 | 4 958 |
 
 **Conferir:** `t3_folhagem.test.ts` (o jogo), `b31_copa_com_folhas.test.ts` (copa cheia no jogo novo e as falhas de carga).
 
@@ -187,7 +186,7 @@ Há dois tipos, sorteados pela célula (`caidaRecente`, `proporcao_recente`). A 
 - **Antiga** ([`arvore_antiga.ts`](../../web/src/sim/arvore_antiga.ts)): o tronco da espécie mais perto, seco, com musgo e galhos partidos, em três formas: rolada, arrancada com raízes nuas, partida e oca. A longa, do corte de serra (`Troncos_caidos_1`), tem desenho próprio.
 - **Galho caído:** haste seca com ramos, enfeite sem sombra nem contato.
 
-**Copa deitada** ([`copa_deitada.ts`](../../web/src/sim/copa_deitada.ts)): é a copa em pé da árvore mais perto (até 8 u; sem nenhuma, a da forma do lugar), na qualidade do jogo, virada ao longo do tronco: guarda a abertura e achata só a altura.
+**Copa deitada** ([`copa_deitada.ts`](../../web/src/sim/copa_deitada.ts)): é a copa em pé da árvore mais perto (até 8 u; sem nenhuma, a da forma do lugar), a T3 mesma, virada ao longo do tronco: guarda a abertura e achata só a altura.
 
 - Leva metade das folhas (`COPA_DEITADA.folhas`), porque inteira lia densa.
 - No salgueiro cada cordão escorre do galho, cai e pousa em curva em volta da copa, com a ponta no capim ou na água (`CORTINA_DEITADA`).

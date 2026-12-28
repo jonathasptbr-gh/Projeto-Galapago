@@ -5,7 +5,7 @@ import { alvoDaAgua, aguaMenor, FATOR_DA_AGUA, FRAGMENTO_COMPOR, prepararAguaMen
 import { definirAguaPlana, FRAGMENTO_COMPOR_PLANA } from '../src/agua_plana';
 import { configurarQualidadeAgua, copiarFundoAgua, definirPesoCheia, ligarFundoAgua, ligarReflexoDaAgua, luzAgua, materialAguaRasa } from '../src/agua_relevo_view';
 import type { Pipeline } from '../src/render';
-import { PERFIS } from '../src/qualidade';
+import { PERFIL } from '../src/qualidade';
 import { etapasDoJogo, type ContextoTesteGpu } from '../src/teste_gpu_jogo';
 import { contar } from './apoio/shader';
 
@@ -100,7 +100,7 @@ describe('as etapas da GPU', () => {
 
   it('em menos pixels nenhuma etapa desliga a refração: a água voltaria inteira', () => {
     const m = materialAguaRasa(undefined, { fixa: true }), j = jogo([lamina('lago_rio', m)]);
-    const etapas = () => etapasDoJogo({ pipeline: { dpr: 1 }, cena: new THREE.Scene(), perfil: () => PERFIS.alta, sol: () => null, lobo: () => null, camera: () => new THREE.OrthographicCamera() } as unknown as ContextoTesteGpu);
+    const etapas = () => etapasDoJogo({ pipeline: { dpr: 1 }, cena: new THREE.Scene(), perfil: () => PERFIL, sol: () => null, lobo: () => null, camera: () => new THREE.OrthographicCamera() } as unknown as ContextoTesteGpu);
     const naLuz = (): number => { const volta = etapas().find((e) => e.id === 'agua-luz')!.aplicar(), n = j.quadro().length; volta(); return n; };
     expect(etapas().map((e) => e.id)).toContain('agua-sem-refracao');
     expect(etapas().find((e) => e.id === 'agua-luz')!.rotulo).toContain('refração');
@@ -162,7 +162,7 @@ describe('o quadro', () => {
     expect(j.atual()).toBe(j.alvo);
   });
 
-  it('fora da ALTA a água é a cheia', () => {
+  it('sem a refração a água é a cheia', () => {
     const m = rio(), j = jogo([m]);
     aguaMenor.escolha = 3;
     j.quadro();

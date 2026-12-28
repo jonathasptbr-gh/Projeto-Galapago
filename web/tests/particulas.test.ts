@@ -174,17 +174,6 @@ describe('autoqualidade das partículas — FPS real (B3)', () => {
     expect(q.escala).toBe(1);
   });
 
-  it('REDUZIDO fixa a escala baixa e não sobe com FPS alto', () => {
-    const m = new MetricaQuadros();
-    const q = novo();
-    q.definirModo('reduzido');
-    expect(q.escala).toBe(lim.escalaBaixa);
-    rodar(m, q, quadros(16, lim.espera * 3));
-    expect(q.escala).toBe(lim.escalaBaixa);
-    q.definirModo('ligado');
-    expect(q.escala).toBe(1);
-  });
-
   it('no LIMITE DE QUADROS de 30, segurar 30 mostra todas; abaixo dele, corta', () => {
     const q = novo();
     for (let i = 0; i < 20; i++) q.ajustarAuto(30, lim.espera, 30);
@@ -234,7 +223,7 @@ describe('A7e — chuva mais densa e visível', () => {
     expect(tempestade).toBeGreaterThan(chuva * 1.8);
     expect(tempestade).toBeGreaterThan(1800);
     expect(garoa).toBeLessThan(chuva / 3);
-    // BAIXA (0,4) ainda passa a tempestade de antes em ALTA.
+    // Com a escala do ajuste automático (0,4) ainda passa a tempestade de antes.
     expect(pingosDeChuva(cfg.max, i(0.95), 0.4, cfg.expoente)).toBeGreaterThan(700);
     expect(pingosDeChuva(cfg.max, Number.NaN, 1)).toBe(0);
   });

@@ -90,7 +90,7 @@ describe('estilo E6 — água e céu', () => {
     alvo = { width: 16, height: 4 };
     copiarFundoAgua(renderer);
     expect(u.uAguaRefracao.value).toBe(0);
-    // Sem refração (BAIXA): nada é copiado.
+    // Sem refração: nada é copiado.
     configurarQualidadeAgua(false, true, 'ceu');
     alvo = { width: 8, height: 4 };
     fundo.copiado = false;
@@ -169,7 +169,7 @@ describe('estilo E6 — água e céu', () => {
     expect(chamadas).toEqual(['cor']);
     fundo.profundidade = profundidade;
 
-    // BAIXA: só o céu pintado — nada é copiado.
+    // Só o céu pintado — nada é copiado.
     // A câmera ainda acompanha yaw/zoom no MESMO quadro, sem trocar material.
     const versao = lago.version;
     configurarQualidadeAgua(false, false, 'ceu');

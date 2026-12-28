@@ -4,7 +4,8 @@ import { clamp01 } from './rng';
 
 export const MAX_RESPINGOS = 96;
 export const GRAVIDADE_RESPINGO = 7;
-export interface PerfilRespingos { max: number; gotas: number }
+/** Gotas que cada contato solta. */
+export const GOTAS_POR_CONTATO = 6;
 export interface ContatoRespingo {
   x: number; y: number; z: number;
   /** Nível da lâmina local; null em seco/fora da janela. */
@@ -79,7 +80,7 @@ export class RespingosAgua {
     }
   }
 
-  atualizar(q: QuadroRespingos, perfil: PerfilRespingos): void {
+  atualizar(q: QuadroRespingos): void {
     if (!Number.isFinite(q.tempo + q.x + q.z)) return;
     const tem = !Number.isNaN(this.antT);
     const dt = tem ? q.tempo - this.antT : 0;
@@ -87,8 +88,6 @@ export class RespingosAgua {
     const salto = tem && (dt < 0 || dt > 0.25 || d > Math.max(0.8, dt * 6));
     if (tem && dt < 0) this.vidas.fill(0);
     this.expirar(q.tempo);
-    const teto = Math.max(0, Math.min(MAX_RESPINGOS, Math.floor(perfil.max)));
-    this.vidas.fill(0, teto); // Trocar para BAIXA corta também o pool já vivo.
     const continua = tem && !salto && q.andando && !q.noAr;
     // A sim anda a 60 Hz, mas o desenho pode ter quadros sem passo. Só medir
     // entre deslocamentos reais: dividir pelo dt de um render duplicaria U.
@@ -127,7 +126,7 @@ export class RespingosAgua {
         const cruzou = c.nivel !== null && this.ys[i] > c.nivel && c.y <= c.nivel;
         const pisou = elevacao <= 0.10;
         if (pode && this.armadas[i] && descendo && molhado(c) && c.y <= c.nivel! + 0.015 && (cruzou || pisou)) {
-          this.rajada(c, vx, vz, velocidade, perfil, teto, q.tempo);
+          this.rajada(c, vx, vz, velocidade, q.tempo);
           this.armadas[i] = 0;
           this.baixos[i] = elevacao;
         }
@@ -144,20 +143,17 @@ export class RespingosAgua {
     else if (pode) {
       this.distanciaCorpo += d;
       if (this.distanciaCorpo >= 0.45) {
-        this.rajada(c, vx, vz, velocidade * 0.7, perfil, teto, q.tempo);
+        this.rajada(c, vx, vz, velocidade * 0.7, q.tempo);
         this.distanciaCorpo %= 0.45;
       }
     }
     this.antT = q.tempo; this.antX = q.x; this.antZ = q.z;
   }
 
-  private rajada(c: ContatoRespingo, vx: number, vz: number, velocidade: number,
-    perfil: PerfilRespingos, teto: number, tempo: number): void {
-    if (!teto) return;
-    const n = Math.min(8, Math.max(0, Math.floor(perfil.gotas)));
-    for (let j = 0; j < n; j++) {
-      const i = this.cursor++ % teto, k = i * 3;
-      // Leque irregular fixo: cada perfil mantém gotas altas e baixas.
+  private rajada(c: ContatoRespingo, vx: number, vz: number, velocidade: number, tempo: number): void {
+    for (let j = 0; j < GOTAS_POR_CONTATO; j++) {
+      const i = this.cursor++ % MAX_RESPINGOS, k = i * 3;
+      // Leque irregular fixo, com gotas altas e baixas.
       const fase = this.emitidos * 2.399963229728653;
       const forca = 0.65 + 0.35 * ((this.emitidos * 37 % 17) / 16);
       const vy = (1.05 + velocidade * 0.48) * forca;

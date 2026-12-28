@@ -19,7 +19,7 @@
  * dia limpo a rajada automática chega a ~0,63: nunca passa. Na chuva as mais
  * fortes (~0,8) mal passam; na tempestade e na ventania toda rajada passa.
  */
-import { Rng, clamp, clamp01, smoothstep } from './rng';
+import { Rng, clamp, smoothstep } from './rng';
 import { SOPRO_VIDA, frenteDoSopro, soproEm, velocidadeDoSopro } from './sopro';
 import { partesDoVento, rajadaEm } from './vento_porte';
 
@@ -153,8 +153,6 @@ export interface QuadroVentoVisivel {
   focoX: number;
   focoZ: number;
   vento: VentoDoQuadro;
-  /** Fração do orçamento (BAIXA usa metade); 1 por padrão. */
-  orcamento?: number;
 }
 
 /** Campos de cada partícula no pool. */
@@ -192,8 +190,8 @@ export class VentoVisivel {
     return this.parts[k + P.vida] > 0 && this.tempo - this.parts[k + P.nasc] < this.parts[k + P.vida];
   }
 
-  private vagaParticula(teto: number): number {
-    for (let i = 0; i < teto; i++) if (!this.vivaParticula(i)) return i;
+  private vagaParticula(): number {
+    for (let i = 0; i < MAX_PARTICULAS; i++) if (!this.vivaParticula(i)) return i;
     return -1;
   }
 
@@ -205,7 +203,6 @@ export class VentoVisivel {
     const dt = Number.isFinite(q.dt) ? clamp(q.dt, 0, 0.25) : 0;
     this.tempo += dt;
     if (!Number.isFinite(q.focoX + q.focoZ)) return;
-    const teto = Math.floor(MAX_PARTICULAS * clamp01(q.orcamento ?? 1));
     // Mais candidatos enquanto o sopro vive: a crista é curta.
     const s = q.vento.sopro;
     const soproVivo = s[5] > 0 && s[4] < SOPRO_VIDA;
@@ -213,11 +210,11 @@ export class VentoVisivel {
     this.acc = Math.min(this.acc + dt * CANDIDATOS_PARTICULA_S * (soproVivo ? SOPRO_MAIS_CANDIDATOS : 1), 12);
     while (this.acc >= 1) {
       this.acc -= 1;
-      this.candidato(q, chao, teto);
+      this.candidato(q, chao);
     }
   }
 
-  private candidato(q: QuadroVentoVisivel, chao: (x: number, z: number) => AmostraChao | null, teto: number): void {
+  private candidato(q: QuadroVentoVisivel, chao: (x: number, z: number) => AmostraChao | null): void {
     const p = pontoDoVento(this.rng, q.vento.sopro, q.focoX, q.focoZ, RAIO_NASCER);
     const v = ventoVisivelEm(q.vento, p.x, p.z);
     if (!(v.i > 0) || this.rng.next() >= v.i) return;
@@ -228,7 +225,7 @@ export class VentoVisivel {
     // A gota sai em punhados (2 a 4): microgotículas respingando.
     const n = tipoChao === 'agua' ? 2 + Math.floor(this.rng.next() * 3) : 1;
     for (let j = 0; j < n; j++) {
-      const i = this.vagaParticula(teto);
+      const i = this.vagaParticula();
       if (i < 0) return;
       this.nascer(i, tipoChao, p.x, p.z, c.y, v, q.vento.sopro);
     }

@@ -80,11 +80,11 @@ Nada daqui se faz sem foto e sem o sim do operador. Ganho em rajada.
 | letra | mudança | ganho | quanto se nota |
 |---|---|---|---|
 | A | **Espelho das plantas desligado** (a água reflete o céu) | 5,5 a 7,4 no quadro que o refaz (*aparelho*); com ela parada, um quadro em quatro | bastante, no lago calmo |
-| B | **Água sem refração** | até 5 na margem, 4 nos vagalumes, 3 no lago (*conta*, com o resto do que o `media` tira da água) | o fundo raso deixa de ondular |
+| B | **Água sem refração** | até 5 na margem, 4 nos vagalumes, 3 no lago (*conta*, com os anéis de chuva, os respingos e o contato das pedras) | o fundo raso deixa de ondular |
 | C | **Sombra em 2048** | incerto: até 4 na mata pela *conta*, que erra na sombra | a borda da sombra fica mais grossa; já recusado para o S24 |
 | D | **Sem feixes nem fundo desfocado** | até 1 (*conta*) | some o raio de sol na mata |
 
-- **O perfil `media`, em 720p,** junta os quatro e tira anéis de chuva, respingos e contato de pedras na água. Rende 1 a 6 ms pela *conta*, e até ~6 a mais no quadro que refaria o espelho. Não leva a 30 nenhum dos lugares pesados com água.
+- **Os quatro juntos, em 720p,** e sem anéis de chuva, respingos e contato de pedras na água, rendem 1 a 6 ms pela *conta*, e até ~6 a mais no quadro que refaria o espelho. Não levam a 30 nenhum dos lugares pesados com água.
 - **Recusado pelo operador:** baixar a resolução, em qualquer aparelho. O lado curto fica em 720p.
 
 ## 3. Dá 30 firmes com a mesma imagem?

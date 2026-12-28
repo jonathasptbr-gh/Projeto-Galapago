@@ -4,7 +4,7 @@ import calendarioJson from '../../dados/calendario.json';
 import folhagemJson from '../../dados/folhagem.json';
 import floraJson from '../public/data/flora.json';
 import {
-  carregarFloraT3, floraIncompleta, definirFolhagemT3,
+  carregarFloraT3, definirCopaEmMassa, floraIncompleta,
   falhasDaCopa,
   instalarQuedaSeguraT3,
   reiniciarFolhagemT3ParaTeste,
@@ -13,7 +13,6 @@ import {
 import { atualizarFolhagem, criarFolhagem } from '../src/folhagem_view';
 import { gerarJanela } from '../src/sim/mapa/janela';
 import { gerarVegetacaoDaJanela, origemDoSelo } from '../src/mundo_chunks';
-import { PERFIS, type NomeQualidade } from '../src/qualidade';
 import { fracaoDoAno } from '../src/sim/frutos';
 import { Tempo, segundosDoJogoNovo } from '../src/sim/tempo';
 import { ARQUIVO_T3, criarFloraDeTeste } from './apoio/flora';
@@ -23,69 +22,63 @@ import { ARQUIVO_T3, criarFloraDeTeste } from './apoio/flora';
  * O jogo novo começava no dia 0 da primavera, ainda na brotação. Decisão do
  * operador (2026-12-14): a brotação fica no começo da primavera (0–0,08 do
  * ano) e o jogo novo começa depois dela (dia 9, 9 h). Estes testes garantem
- * copa cheia no jogo novo e depois da brotação em toda qualidade, a brotação
+ * copa cheia no jogo novo e depois da brotação, a brotação
  * no começo da primavera e, quando a T3 não carrega ou não compila, o erro
  * visível sem copa de reserva (fim das reservas, operador, 2026-12-14).
  */
 
-const QUALIDADES = Object.keys(PERFIS) as NomeQualidade[];
-
-/** Folhas caídas (0 = copa cheia) que a copa da qualidade mostra nesse instante. */
-function caidas(q: NomeQualidade, tempo: Tempo): number {
+/** Folhas caídas (0 = copa cheia) que a copa mostra nesse instante. */
+function caidas(tempo: Tempo): number {
   const u = criarFolhagem(folhagemJson);
   const et = tempo.estado();
   atualizarFolhagem(u, et.estacao, null, 0, 0, new THREE.Vector3(0, 1, 0), new THREE.Color(1, 1, 1), fracaoDoAno(et));
-  // Alta e média: cartão a cartão (`uQuedaT3`); baixa: árvore inteira pela paleta (`uQueda`).
-  return PERFIS[q].folhagemT3 ? u.uQuedaT3.value : u.uQueda.value;
+  return u.uQuedaT3.value;
 }
 
-describe('B31 — copa com folhas em cada estação de folha e qualidade', () => {
-  it.each(QUALIDADES)('jogo novo (dia 9 da primavera, 9 h): copa cheia — %s', (q) => {
+describe('B31 — copa com folhas em cada estação de folha', () => {
+  it('jogo novo (dia 9 da primavera, 9 h): copa cheia', () => {
     const tempo = new Tempo(calendarioJson as never, { segundos: segundosDoJogoNovo(calendarioJson as never) });
     const e = tempo.estado();
     expect(e.estacao).toBe(0);
     expect(e.diaDaEstacao).toBe(9);
     expect(e.hora).toBeCloseTo(9, 6);
-    // Alta e média: nenhum cartão da T3 caído; baixa: a paleta da primavera (queda 0,04).
-    if (PERFIS[q].folhagemT3) expect(caidas(q, tempo)).toBe(0);
-    else expect(caidas(q, tempo)).toBeLessThan(0.1);
+    expect(caidas(tempo)).toBe(0);
   });
 
   it('o dia 9 é o primeiro da primavera com a copa T3 cheia o dia inteiro', () => {
     const tempo = new Tempo(calendarioJson as never);
     tempo.pularPara({ estacao: 0, diaDaEstacao: 9, hora: 0 });
-    expect(caidas('alta', tempo)).toBe(0);
+    expect(caidas(tempo)).toBe(0);
     tempo.pularPara({ estacao: 0, diaDaEstacao: 8, hora: 9 });
-    expect(caidas('alta', tempo)).toBeGreaterThan(0);
+    expect(caidas(tempo)).toBeGreaterThan(0);
   });
 
   it('a brotação é no começo da primavera: nua no dia 0, meio caminho no dia ~4', () => {
     const tempo = new Tempo(calendarioJson as never);
     tempo.pularPara({ estacao: 0, diaDaEstacao: 0, hora: 0 });
-    expect(caidas('alta', tempo)).toBeGreaterThan(0.95);
+    expect(caidas(tempo)).toBeGreaterThan(0.95);
     tempo.pularPara({ estacao: 0, diaDaEstacao: 4, hora: 12 });
-    expect(caidas('alta', tempo)).toBeGreaterThan(0.3);
-    expect(caidas('alta', tempo)).toBeLessThan(0.7);
+    expect(caidas(tempo)).toBeGreaterThan(0.3);
+    expect(caidas(tempo)).toBeLessThan(0.7);
     // E o fim do inverno segue nu (a brotação não está mais lá).
     tempo.pularPara({ estacao: 3, diaDaEstacao: 27, hora: 12 });
-    expect(caidas('alta', tempo)).toBe(1);
+    expect(caidas(tempo)).toBe(1);
   });
 
-  it.each(QUALIDADES)('primavera depois da brotação, verão e começo do outono, hora a hora — %s', (q) => {
+  it('primavera depois da brotação, verão e começo do outono, hora a hora', () => {
     const tempo = new Tempo(calendarioJson as never, { segundos: 0 });
     const diasMes = tempo.diasPorAno / 4;
     let pior = 0;
-    // Da brotação feita (dia 9) até o fim do verão: copa cheia (o outono de
-    // baixa ainda tira árvores inteiras, mas não antes dele).
+    // Da brotação feita (dia 9) até o fim do verão: copa cheia.
     for (let h = 9 * 24; h < 2 * diasMes * 24; h++) {
       tempo.pularPara({ estacao: 0, diaDaEstacao: 0, hora: h });
-      pior = Math.max(pior, caidas(q, tempo));
+      pior = Math.max(pior, caidas(tempo));
     }
     expect(pior).toBeLessThan(0.1);
     // Começo do outono (a primeira semana): a maior parte da copa ainda está lá.
     for (let d = 0; d < 7; d++) {
       tempo.pularPara({ estacao: 2, diaDaEstacao: d, hora: 12 });
-      expect(caidas(q, tempo)).toBeLessThan(0.5);
+      expect(caidas(tempo)).toBeLessThan(0.5);
     }
   });
 });
@@ -136,7 +129,6 @@ describe('B31 — falha da T3: erro visível e nenhuma copa de reserva (decisão
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
     reiniciarFolhagemT3ParaTeste();
-    definirFolhagemT3(true);
   });
 
   it('com o asset, a copa vira T3', async () => {
@@ -202,9 +194,9 @@ describe('B31 — falha da T3: erro visível e nenhuma copa de reserva (decisão
     renderer.debug.onShaderError!(gl, {} as never, vs as WebGLShader, fsT3 as WebGLShader);
     expect(estado(copas)).toBe('vazia');
     expect(falhasDaCopa().join('\n')).toContain('shader não compilou');
-    // A qualidade voltando para alta/média não religa a T3 quebrada.
-    definirFolhagemT3(false);
-    definirFolhagemT3(true);
+    // A troca de modo não religa a T3 quebrada.
+    definirCopaEmMassa(true);
+    definirCopaEmMassa(false);
     await esperarCarga();
     expect(estado(copas)).toBe('vazia');
     sistema.descartar();

@@ -213,7 +213,7 @@ describe('V3b (3) — copas na lei da altura, rígidas', () => {
       chao: {} as ChaoUniforms,
       passagem: criarUniformesPassagem(),
     });
-    for (const mat of [copaDaMalha(m, 'Folhas_Mata_0').estilo, copaDaMalha(m, 'Folhas_Salgueiro_0').estilo, copaDaMalha(m, 'Folhas_Conifera_0').estilo]) {
+    for (const mat of [copaDaMalha(m, 'Folhas_Mata_0').t3, copaDaMalha(m, 'Folhas_Salgueiro_0').t3, copaDaMalha(m, 'Folhas_Conifera_0').t3]) {
       const sh = compilar(mat);
       const v = sh.vertexShader;
       // B50: o termo por árvore só lê a base e a escala da instância, nunca o vértice.
@@ -226,7 +226,7 @@ describe('V3b (3) — copas na lei da altura, rígidas', () => {
       expect(v.split('float ventoPorte(vec2 p, float fase, float ritmo, float altura)').length).toBe(2);
       expect((sh.uniforms as Record<string, unknown>).uBrisas).toBeDefined();
     }
-    expect(compilar(copaDaMalha(m, 'Folhas_Salgueiro_0').estilo).vertexShader).toContain('attribute vec3 aPendulo;');
+    expect(compilar(copaDaMalha(m, 'Folhas_Salgueiro_0').t3).vertexShader).toContain('attribute vec3 aPendulo;');
     const tronco = compilar(m.cascaArvore).vertexShader;
     expect(tronco).toContain('vec4 dobraArv = dobraDaArvore(baseArvoreMundo, rotBase);');
     expect(tronco).toContain('transformed += dobraNoVertice(position, position.y, dobraArv, rotBase);');

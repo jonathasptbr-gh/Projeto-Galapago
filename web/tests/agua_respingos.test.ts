@@ -1,18 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { GRAVIDADE_RESPINGO, nivelContatoRespingo, RespingosAgua, type QuadroRespingos } from '../src/sim/agua_respingos';
+import { GOTAS_POR_CONTATO, GRAVIDADE_RESPINGO, MAX_RESPINGOS, nivelContatoRespingo, RespingosAgua, type QuadroRespingos } from '../src/sim/agua_respingos';
 import { aguaFixaEm, alturaProcedural } from '../src/sim/mapa/relevo';
 import { RAIO_SOLTURA, pesoAguaEditavel } from '../src/sim/mapa/edicao_relevo';
-import { PERFIS } from '../src/qualidade';
 
-const perfil = { max: 96, gotas: 6 };
 function quadro(t: number, x: number, y: number, agua = true): QuadroRespingos {
   return { tempo: t, x, z: 0, andando: true, noAr: false,
     contatos: [{ x: x + 0.3, y, z: 0.2, nivel: agua ? 0.15 : null, leito: 0 }] };
 }
 function passo(p: RespingosAgua, t = 0, x = 0) {
-  p.atualizar(quadro(t, x, 0.23), perfil);
-  p.atualizar(quadro(t + 0.1, x + 0.08, 0.21), perfil);
-  p.atualizar(quadro(t + 0.2, x + 0.16, 0.04), perfil);
+  p.atualizar(quadro(t, x, 0.23));
+  p.atualizar(quadro(t + 0.1, x + 0.08, 0.21));
+  p.atualizar(quadro(t + 0.2, x + 0.16, 0.04));
 }
 
 describe('A5d — nível no contato e máscara da lâmina desenhada', () => {
@@ -73,7 +71,7 @@ describe('A5d — gotas de caminhada, não ondas de superfície', () => {
     expect(p.origens[0]).toBeCloseTo(0.46);
     expect(p.origens[1]).toBeCloseTo(0.162);
     expect(p.origens[2]).toBeCloseTo(0.2);
-    for (let i = 3; i < 8; i++) p.atualizar(quadro(i / 10, i * 0.08, 0.04), perfil);
+    for (let i = 3; i < 8; i++) p.atualizar(quadro(i / 10, i * 0.08, 0.04));
     expect(p.emitidos).toBe(6);
   });
 
@@ -81,7 +79,7 @@ describe('A5d — gotas de caminhada, não ondas de superfície', () => {
     const p = new RespingosAgua();
     const q = (t: number, y: number) => { const a = quadro(t, t, y); a.contatos[0].nivel = 0.3; return a; };
     for (const [t, y] of [[0, 0.05], [0.1, 0.12], [0.2, 0.11], [0.3, 0.04],
-      [0.4, 0.04], [0.5, 0.12], [0.6, 0.11], [0.7, 0.04]]) p.atualizar(q(t, y), perfil);
+      [0.4, 0.04], [0.5, 0.12], [0.6, 0.11], [0.7, 0.04]]) p.atualizar(q(t, y));
     expect(p.emitidos).toBe(12);
   });
 
@@ -92,7 +90,7 @@ describe('A5d — gotas de caminhada, não ondas de superfície', () => {
       const a = quadro(t, t, leito + (i % 4 < 2 ? 0.08 : 0.02));
       a.contatos[0].leito = leito;
       a.contatos[0].nivel = leito + 0.3;
-      p.atualizar(a, perfil);
+      p.atualizar(a);
     }
     expect(p.emitidos).toBeGreaterThanOrEqual(12);
   });
@@ -104,30 +102,30 @@ describe('A5d — gotas de caminhada, não ondas de superfície', () => {
       if (caso === 'parado') a.andando = false;
       if (caso === 'voo') a.noAr = true;
       if (caso === 'sem contato') a.contatos = [];
-      p.atualizar(a, perfil);
+      p.atualizar(a);
     }
     expect(p.emitidos).toBe(0);
   });
 
   it('teleporte e relógio descontinuado não fabricam passo nem ponte', () => {
     const p = new RespingosAgua();
-    p.atualizar(quadro(0, 0, 0.23), perfil);
-    p.atualizar(quadro(0.1, 50, 0.04), perfil);
+    p.atualizar(quadro(0, 0, 0.23));
+    p.atualizar(quadro(0.1, 50, 0.04));
     expect(p.emitidos).toBe(0);
-    p.atualizar(quadro(-1, 50.1, 0.04), perfil);
+    p.atualizar(quadro(-1, 50.1, 0.04));
     expect(p.ativos).toBe(0);
-    p.atualizar(quadro(5, 51, 0.04), perfil);
+    p.atualizar(quadro(5, 51, 0.04));
     expect(p.emitidos).toBe(0);
   });
 
   it('entrada/saída usam a água de cada contato, não a célula do centro', () => {
     const p = new RespingosAgua();
-    p.atualizar(quadro(0, 0, 0.23, false), perfil);
-    p.atualizar(quadro(0.1, 0.1, 0.21, false), perfil);
-    p.atualizar(quadro(0.2, 0.2, 0.04), perfil);
+    p.atualizar(quadro(0, 0, 0.23, false));
+    p.atualizar(quadro(0.1, 0.1, 0.21, false));
+    p.atualizar(quadro(0.2, 0.2, 0.04));
     expect(p.emitidos).toBe(6);
-    p.atualizar(quadro(0.3, 0.3, 0.23, false), perfil);
-    p.atualizar(quadro(0.4, 0.4, 0.04, false), perfil);
+    p.atualizar(quadro(0.3, 0.3, 0.23, false));
+    p.atualizar(quadro(0.4, 0.4, 0.04, false));
     expect(p.emitidos).toBe(6);
   });
 
@@ -138,7 +136,7 @@ describe('A5d — gotas de caminhada, não ondas de superfície', () => {
     p.preencher(0.3, pos, formas);
     expect(pos[1]).toBeGreaterThan(p.origens[1]);
     // Só coordenadas de mundo entram: mudar a origem local não muda os dados.
-    p.atualizar({ ...quadro(0.3, 0.24, 0.04), andando: false }, perfil);
+    p.atualizar({ ...quadro(0.3, 0.24, 0.04), andando: false });
     expect(p.origens).toEqual(origens);
     p.preencher(3, pos, formas);
     expect(p.ativos).toBe(0);
@@ -151,7 +149,7 @@ describe('A5d — gotas de caminhada, não ondas de superfície', () => {
       const a = quadro(i * 0.1, i * 0.08, 0.04, false);
       a.corpo = { x: a.x + 0.4, y: 0.22, z: 0, nivel: 0.3, leito: 0 };
       a.dirX = 1; a.dirZ = 0;
-      p.atualizar(a, perfil);
+      p.atualizar(a);
     }
     expect(p.emitidos).toBeGreaterThan(0);
     expect(p.emitidos).toBeLessThanOrEqual(24);
@@ -159,7 +157,7 @@ describe('A5d — gotas de caminhada, não ondas de superfície', () => {
     for (let i = 0; i < 12; i++) {
       const a = quadro(i * 0.1, i * 0.08, 0.04, false);
       a.corpo = { x: a.x, y: 0.32, z: 0, nivel: 0.15, leito: 0 };
-      seco.atualizar(a, perfil);
+      seco.atualizar(a);
     }
     expect(seco.emitidos).toBe(0);
   });
@@ -169,7 +167,7 @@ describe('A5d — gotas de caminhada, não ondas de superfície', () => {
     let nascimento = -1;
     for (let i = 0; i < fps; i++) {
       const t = i / fps, x = Math.floor((t + 1e-9) * 60) / 60 * 0.875;
-      p.atualizar(quadro(t, x, 0.23 - Math.min(1, t / 0.2) * 0.2), perfil);
+      p.atualizar(quadro(t, x, 0.23 - Math.min(1, t / 0.2) * 0.2));
       if (p.emitidos) { nascimento = t; break; }
     }
     expect(p.emitidos).toBe(6);
@@ -195,21 +193,21 @@ describe('A5d — gotas de caminhada, não ondas de superfície', () => {
       const a = quadro(t, x, 0.04, false);
       a.contatos = [];
       a.corpo = { x: x + 0.4, y: 0.22, z: 0, nivel: 0.3, leito: 0 };
-      p.atualizar(a, perfil);
+      p.atualizar(a);
     }
-    expect(p.emitidos).toBe(11 * perfil.gotas);
+    expect(p.emitidos).toBe(11 * GOTAS_POR_CONTATO);
   });
 
   it.each(['parado', 'voo', 'teleporte'] as const)('reinicia a velocidade após %s', (caso) => {
     const p = new RespingosAgua();
-    for (let i = 0; i < 3; i++) p.atualizar(quadro(i * 0.1, i * 0.2, 0.23), perfil);
+    for (let i = 0; i < 3; i++) p.atualizar(quadro(i * 0.1, i * 0.2, 0.23));
     const x = caso === 'teleporte' ? 50 : 0.4;
     const pausa = quadro(0.3, x, 0.23);
     if (caso === 'parado') pausa.andando = false;
     if (caso === 'voo') pausa.noAr = true;
-    p.atualizar(pausa, perfil);
-    p.atualizar(quadro(0.4, x + 0.08, 0.23), perfil);
-    p.atualizar(quadro(0.5, x + 0.16, 0.04), perfil);
+    p.atualizar(pausa);
+    p.atualizar(quadro(0.4, x + 0.08, 0.23));
+    p.atualizar(quadro(0.5, x + 0.16, 0.04));
     expect(p.emitidos).toBe(6);
     const pos = new Float32Array(96 * 3), formas = new Float32Array(96 * 2);
     p.preencher(0.6, pos, formas);
@@ -217,23 +215,18 @@ describe('A5d — gotas de caminhada, não ondas de superfície', () => {
     expect(pos[1] - p.origens[1]).toBeCloseTo(vy * 0.1 - GRAVIDADE_RESPINGO * 0.1 ** 2 / 2, 5);
   });
 
-  it('mesmas amostras dão mesmas gotas; buffers fixos e cortes nos três perfis', () => {
-    for (const nome of ['alta', 'media', 'baixa'] as const) {
-      const cfg = PERFIS[nome].respingosAgua;
-      const a = new RespingosAgua(), b = new RespingosAgua();
-      const buffer = a.origens;
-      for (let i = 0; i < 60; i++) {
-        const q = quadro(i * 0.05, i * 0.05, i % 4 < 2 ? 0.23 : 0.04);
-        // Muitos contatos simultâneos estressam o teto sem criar buffers novos.
-        q.contatos = Array.from({ length: 4 }, () => ({ ...q.contatos[0] }));
-        a.atualizar(q, cfg); b.atualizar(q, cfg);
-        expect(a.ativos).toBeLessThanOrEqual(cfg.max);
-      }
-      expect(a.origens).toBe(buffer);
-      expect(a.origens).toEqual(b.origens);
-      expect(a.emitidos).toBeGreaterThan(0);
-      a.atualizar(quadro(3.05, 3.05, 0.04), PERFIS.baixa.respingosAgua);
-      expect(a.ativos).toBeLessThanOrEqual(PERFIS.baixa.respingosAgua.max);
+  it('mesmas amostras dão mesmas gotas; buffers fixos, dentro do teto', () => {
+    const a = new RespingosAgua(), b = new RespingosAgua();
+    const buffer = a.origens;
+    for (let i = 0; i < 60; i++) {
+      const q = quadro(i * 0.05, i * 0.05, i % 4 < 2 ? 0.23 : 0.04);
+      // Muitos contatos simultâneos estressam o teto sem criar buffers novos.
+      q.contatos = Array.from({ length: 4 }, () => ({ ...q.contatos[0] }));
+      a.atualizar(q); b.atualizar(q);
     }
+    expect(a.origens).toBe(buffer);
+    expect(a.origens).toEqual(b.origens);
+    // Mais gotas que vagas: a nova toma a vaga da mais velha, sem buffer novo.
+    expect(a.emitidos).toBeGreaterThan(MAX_RESPINGOS);
   });
 });

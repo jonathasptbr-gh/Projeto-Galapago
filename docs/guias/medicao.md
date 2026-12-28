@@ -52,7 +52,7 @@ Dados: `mapa_testes.json`
 São dois (operador): o **TESTE GERAL (~4 min)** mede a qualidade da jogatina, e o **TESTE DE LIMITES (~6 min)**, o peso do jogo no aparelho. Com o [registro](#registro-detalhado) do jogo comum, fecham os três arquivos da medição.
 
 - **Mundo de ensaio** (vida protegida, relógio a 1×, câmera automática desligada): o botão grava o save, guarda na aba o endereço de volta e recarrega com `?ensaio=1`: semente do JSON, sem tela de abertura, sem ler vida nem edições, e o [armazenamento](web.md#preferências-e-save) não grava nada.
-- **O mesmo jogo:** o mundo e o desenho são os do código, sem ajuste próprio do ensaio, e escolha visual do jogador não entra. A qualidade é a do jogador. Tudo vai em `configuracao`.
+- **O mesmo jogo:** o mundo e o desenho são os do código, sem ajuste próprio do ensaio, e escolha visual do jogador não entra. O modo é o do jogador. Tudo vai em `configuracao`.
 - **Economia de energia:** a meta vale com ela ligada, e nenhum navegador diz se está. O botão pergunta antes de começar (`perguntarEconomia`), e a resposta vai na tela e em `energia.economia`. Só se comparam testes do mesmo modo.
 - **Estação** é um lugar com um momento: clima, mês, hora, zoom, cheia, poça, fogo ou vagalumes. Uma é leve de propósito. As de `estresse` no JSON são outro momento, o pior, num lugar que já é estação (`todasAsEstacoes`).
 - **Cena conferida:** a medida espera, com teto, a janela em volta dela, os programas e, nos LIMITES, os blocos da sombra (`sombraMontada`), que se montam aos poucos.

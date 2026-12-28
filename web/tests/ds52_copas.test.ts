@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import cfgJson from '../../dados/mapa_testes.json';
 import { espelho } from '../src/agua_espelho';
 import { opcoesDaGpu } from '../src/mapa_testes_view';
-import { PERFIS } from '../src/qualidade';
+import { PERFIL } from '../src/qualidade';
 import { oQuePesa, type EtapaMedida, type Peso } from '../src/sim/mapa_testes';
 import { sorteio } from '../src/sim/rng';
 import { GUARDAR_BLOCOS } from '../src/sombra_juntas';
@@ -52,7 +52,7 @@ function medir({ tela, sombra, grama }: Custo, refeita: number | null, ids: read
     },
   };
   const teste = new TesteGpuJogo({
-    pipeline, cena, camera: () => camera, perfil: () => PERFIS.alta, sol: () => null, lobo: () => null,
+    pipeline, cena, camera: () => camera, perfil: () => PERFIL, sol: () => null, lobo: () => null,
     prepararQuadro: () => {}, invalidarSombra: () => {}, estavel: () => true, aoTerminar: () => {}, dadosRegistro: () => ({}),
   } as unknown as ContextoTesteGpu);
   const { cada, comoGirando } = espelho, guardar = GUARDAR_BLOCOS.value;

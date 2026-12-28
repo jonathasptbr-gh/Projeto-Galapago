@@ -73,7 +73,7 @@ import { FOLGA_MISTURA_U, INTERVALO_MISTURA_MS, SALTO_MAX_PX, TOLERANCIA_ANTES_U
 
 /**
  * Folga em volta de cada objeto (u): o filtro da sombra (PCF) lê texels vizinhos
- * e o `normalBias` desloca o ponto lido, e os feixes (ALTA, meia resolução)
+ * e o `normalBias` desloca o ponto lido, e os feixes (meia resolução)
  * leem o ar um pouco além da borda: uma sombra que cai rente à tela ainda pinta
  * pixels de dentro. Medido: 2 u já dão o quadro idêntico byte a byte; 3 u
  * deixam folga.
@@ -107,7 +107,7 @@ export function sombraPodeAparecer(
   dir: THREE.Vector3,
   comprimento: number
 ): boolean {
-  // O plano 5 (o de perto) fica de fora: os feixes (ALTA) marcham do ponto
+  // O plano 5 (o de perto) fica de fora: os feixes marcham do ponto
   // desenhado em direção à câmera e leem a sombra no ar antes dele. Com a
   // câmera ortográfica, a marcha fica dentro dos quatro planos laterais.
   const planos = frustum.planes;
@@ -755,7 +755,7 @@ function marcarUm(no: THREE.Object3D, corte: Corte, comprimento: number, cortar:
 /** O que o envoltório precisa saber de fora (o `Pipeline`). */
 export interface OpcoesSombraTela {
   /**
-   * Algum passe lê o mapa por fora da luz neste quadro (os feixes da ALTA)?
+   * Algum passe lê o mapa por fora da luz neste quadro (os feixes)?
    * Sem leitor, sol ou sombra em intensidade 0 dispensam o passe (L1.9).
    */
   leitorDoMapa?: () => boolean;

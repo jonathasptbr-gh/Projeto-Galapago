@@ -25,10 +25,10 @@ import { pesoAguaEditavel, type CampoEditavel } from './sim/mapa/edicao_relevo';
 import { raioDoCanto } from './camera_vista';
 import { aguaPlanaLigada, COR_DA_AGUA_PLANA, comAguaPlana, DECLARA_AGUA_PLANA, FRAGMENTO_COMPOR_PLANA, uniformsAguaPlana } from './agua_plana';
 import { ESTILO_PADRAO, type EstiloAgua } from './estilo';
-import type { FluidezAgua, ModoReflexo } from './qualidade';
+import type { ModoReflexo } from './qualidade';
 import { MARGEM_MAX } from './sim/agua_margem';
 import {
-  AVANCO_MAX_GLSL, BEIRA_VIVA_GLSL, atualizarBeiraViva, definirCheiaDaBeira, definirOndaDoPerfil, uniformsBeira,
+  AVANCO_MAX_GLSL, BEIRA_VIVA_GLSL, atualizarBeiraViva, definirCheiaDaBeira, uniformsBeira,
 } from './beira_viva_view';
 import { pesoCheia } from './sim/chuva_agua';
 import { FOLGA_LAMA_AGUA, FOLGA_LAMINA } from './sim/relevo';
@@ -163,8 +163,8 @@ export const luzAgua = {
   uAguaBrilho: { value: ESTILO_PADRAO.agua.brilho },
   uAguaRaioSol: { value: 0.0133 },
   uAguaRaioLua: { value: 0.0107 },
-  // Fluidez (A5): densidade dos anéis de chuva (0 = sem chuva) e camadas pelo
-  // perfil; marolas do lago (0/1); criatura (x, z, anéis; w sem uso) e a direção
+  // Fluidez (A5): densidade dos anéis de chuva (0 = sem chuva) e camadas
+  // (2; a medição zera); marolas do lago (0/1); criatura (x, z, anéis; w sem uso) e a direção
   // do movimento; rochas/troncos da margem (x, z, raio), os N mais perto.
   uAguaChuva: { value: 0 },
   // A7c: a casca de lama do chão (relevo_view) levanta `(1 − smoothstep(N))·G·lama`
@@ -216,13 +216,6 @@ let refracaoLigada = true;
 let reflexoModo: ModoReflexo = 'cena';
 let causticasEstilo = ESTILO_PADRAO.agua.causticas;
 let causticasLigadas = true;
-let obstaculosPerfil = MAX_OBSTACULOS_AGUA;
-let epicentrosPerfil = MAX_EPICENTROS_AGUA;
-
-/** Quantos obstáculos o perfil atual desenha (main escolhe os mais perto). */
-export function obstaculosDoPerfilAgua(): number {
-  return obstaculosPerfil;
-}
 
 /**
  * Fluidez por quadro (A5), só uniforms: a densidade da chuva (`densidadeAneisChuva`),
@@ -244,7 +237,7 @@ export interface FluidezQuadro {
 const rastroV = criarRastroNaTela();
 /** Os anéis das ações e os braços do V do animal, nos uniforms dos epicentros. */
 function escreverRastro(f: FluidezQuadro): void {
-  const { n, pontos: p, info, caixa } = rastroNaTela(f.epicentros ?? [], f.ponta ?? null, f.tempo ?? luzAgua.uAguaTempo.value, epicentrosPerfil, rastroV);
+  const { n, pontos: p, info, caixa } = rastroNaTela(f.epicentros ?? [], f.ponta ?? null, f.tempo ?? luzAgua.uAguaTempo.value, MAX_EPICENTROS_AGUA, rastroV);
   luzAgua.uAguaEpicentrosN.value = n;
   for (let i = 0; i < n; i++) {
     luzAgua.uAguaEpicentros.value[i].fromArray(p, i * 4);
@@ -279,7 +272,7 @@ export function atualizarFluidezAgua(f: FluidezQuadro): void {
     luzAgua.uAguaCriatura.value.z = 0;
   }
   escreverRastro(f);
-  const n = Math.min(obstaculosPerfil, f.obstaculos.length);
+  const n = Math.min(MAX_OBSTACULOS_AGUA, f.obstaculos.length);
   for (let i = 0; i < n; i++) {
     // A cápsula da seção na linha d'água, e a força pela parte de fora no
     // tamanho da direção (sem correnteza, (0, 1) × força).
@@ -299,19 +292,10 @@ export function ligarFundoAgua(f: FundoAgua | null): void {
 }
 
 /**
- * Perfil de qualidade: a refração só no ALTA; as cáusticas cortam no BAIXA; o
- * espelho de plantas e o animal só no ALTA (no MÉDIA e no BAIXA, só o céu). Só uniforms.
+ * A luz da água do modo (`perfilDoModo`) ou da etapa de medição: a refração, as
+ * cáusticas e o espelho de plantas com o animal (`ceu`: só o céu). Só uniforms.
  */
-export function configurarQualidadeAgua(
-  refracao: boolean, causticas: boolean, reflexo: ModoReflexo = 'cena',
-  fluidez: FluidezAgua = { aneisChuva: 2, obstaculos: MAX_OBSTACULOS_AGUA, epicentros: MAX_EPICENTROS_AGUA, marolas: true },
-): void {
-  luzAgua.uAguaChuvaCamadas.value = Math.max(0, Math.min(2, fluidez.aneisChuva));
-  luzAgua.uAguaMarolas.value = fluidez.marolas ? 1 : 0;
-  // R7: a ondulação da margem anda com as marolas (ALTA e MÉDIA); no BAIXA, parada.
-  definirOndaDoPerfil(fluidez.marolas);
-  epicentrosPerfil = Math.max(0, Math.min(MAX_EPICENTROS_AGUA, fluidez.epicentros));
-  obstaculosPerfil = Math.max(0, Math.min(MAX_OBSTACULOS_AGUA, fluidez.obstaculos));
+export function configurarQualidadeAgua(refracao: boolean, causticas: boolean, reflexo: ModoReflexo = 'cena'): void {
   refracaoLigada = refracao;
   causticasLigadas = causticas;
   reflexoModo = reflexo;
@@ -345,7 +329,7 @@ export function algumRioOuLago(cena: THREE.Object3D): boolean {
   return tem;
 }
 
-/** A de sempre precisa da cópia da cena, que só a ALTA faz; a plana não lê o fundo. */
+/** A de sempre precisa da cópia da cena, que só a refração pede; a plana não lê o fundo. */
 const cabeEmMenosPixels = (): boolean => refracaoLigada || aguaPlanaLigada();
 
 /** Antes da cena, em todo quadro do jogo: o tamanho da água e o espelho de plantas que os rios e lagos leem (`agua_espelho`). */
@@ -385,7 +369,7 @@ export function copiarFundoAgua(
   cena?: THREE.Object3D,
   camera?: THREE.Camera,
 ): void {
-  // Também no BAIXA: a direção ortográfica do céu não pode ficar presa ao
+  // Também sem refração nem espelho: a direção ortográfica do céu não pode ficar presa ao
   // quadro anterior quando a câmera gira (o renderer já atualizou a matriz).
   if (camera) atualizarCameraAgua(camera);
   const f = fundoAgua;
@@ -1008,13 +992,12 @@ ${GLSL_ESPELHO}
       }
       aguaLago = 1.0 - smoothstep(0.05, 0.3, vel);
       if (uAguaChuva > 0.0 && uAguaChuvaCamadas > 0.5) {
-        // Células de ~1,1 u (anel até ~0,35 u) e uma segunda grade deslocada no ALTA.
+        // Células de ~1,1 u (anel até ~0,35 u) e uma segunda grade deslocada.
         float anel = aguaAnelChuva(vAguaXZ * 0.9, uAguaTempo, uAguaChuva * 0.6, 0.0);
 #ifdef AGUA_PLANA
         // Só a grade larga: os anéis da outra são menores que o pixel do alvo com a câmera longe.
 #else
-        if (uAguaChuvaCamadas > 1.5)
-          anel = max(anel, aguaAnelChuva(vAguaXZ * 1.25 + 0.37, uAguaTempo * 1.07, uAguaChuva * 0.6, 23.0));
+        anel = max(anel, aguaAnelChuva(vAguaXZ * 1.25 + 0.37, uAguaTempo * 1.07, uAguaChuva * 0.6, 23.0));
 #endif
         espumaFluxo = max(espumaFluxo, anel * 0.55);
       }
@@ -1113,7 +1096,7 @@ ${LUZ_DA_CORREDEIRA}#endif
       fundo *= 1.0 + caustica * 0.65;
       outgoingLight = fundo * transm + corpoAgua * (1.0 - transm);
     } else {
-      // MÉDIA/BAIXA: sem refração; a mistura por alfa faz a absorção
+      // Sem refração (etapa de medição, desenho fora do alvo da cena): a mistura por alfa faz a absorção
       // média e a cáustica entra como luz somada sobre o leito.
       alfaAgua = clamp(1.0 - dot(transm, vec3(0.3333)), 0.2, 1.0);
       outgoingLight = corpoAgua + irradAgua * caustica * 0.18 * (1.0 - alfaAgua) / alfaAgua;
@@ -1177,8 +1160,8 @@ ${LUZ_DA_CORREDEIRA}#endif
     kFundo *= (1.0 - forcaRef) * alfaCorpo / max(alfaTotal, 1e-4);
 #endif
   }
-  // B2 cobre a camada da água também sem refração (MÉDIA/BAIXA).
-  // Compensa o alfa: o brilho não some nos perfis de composição por alfa.
+  // B2 cobre a camada da água também sem refração.
+  // Compensa o alfa: o brilho não some na composição por alfa.
   // A inclinação do brilho é a das ondas (normalAgua) mais a capilar de mundo.
   // 60 = radiância do disco relativa à tela; o teto 2 por pixel impede um ponto
   // estourado. As condições são uniformes, e o discard da margem poupa os vizinhos: fwidth vale.
@@ -1673,7 +1656,7 @@ export function criarPocas(grupo: THREE.Object3D, opcoes: { orcamentoMs?: number
   const relogio = opcoes.relogio ?? ((): number => performance.now());
   const estado = { pedacos: 0, quadros: 0, maiorPorQuadro: 0, recomecos: 0 };
   // A7: o mesmo material com contorno dos lagos e rios (linha d'água, A2, R2,
-  // B2, fluidez), o mesmo programa: os perfis só trocam uniforms.
+  // B2, fluidez), o mesmo programa: os modos só trocam uniforms.
   const material = materialAguaRasa([RASA, FUNDA]);
   const mesh = new THREE.Mesh(geometriaPocasVazia(), material);
   mesh.name = 'pocas_relevo';

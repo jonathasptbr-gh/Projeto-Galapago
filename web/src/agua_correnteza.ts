@@ -14,7 +14,7 @@ import { MAX_EPICENTROS_AGUA, RASTRO_ARRASTO, RASTRO_ONDA_MAX, RASTRO_RAZAO_ONDA
 const SEN_V = RASTRO_RAZAO_ONDA.toFixed(4);
 const COS_V = Math.sqrt(1 - RASTRO_RAZAO_ONDA ** 2).toFixed(4);
 
-/** Teto do vetor de obstáculos (rocha/tronco) do shader; o perfil usa até isto. */
+/** Teto do vetor de obstáculos (rocha/tronco) do shader. */
 export const MAX_OBSTACULOS_AGUA = 12;
 /** O lado mais comprido (u) de um triângulo da lâmina, com folga (a malha é de 1 u ou mais fina). */
 export const LADO_MAX_AGUA = 1.5;

@@ -49,7 +49,7 @@ test.beforeEach(async ({ page }, { title }) => {
   });
   await page.setViewportSize({ width: 240, height: 420 });
   await page.clock.install();
-  await page.goto(`/?semente=${/semente (\d+)/.exec(title)?.[1] ?? 42}&qualidade=${title.includes('na ALTA') ? 'alta' : 'media'}`, { waitUntil: 'domcontentloaded' });
+  await page.goto(`/?semente=${/semente (\d+)/.exec(title)?.[1] ?? 42}&modo=${title.includes('no ARTÍSTICO') ? 'artistico' : 'natural'}`, { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => window.__GALAPAGO__ || document.querySelector('#loading.err'), null, { timeout: 180_000 });
   await expect(page.locator('#loading')).toHaveClass(/off/);
   await page.evaluate(() => {
@@ -401,12 +401,12 @@ for (const [semente, estacao, hora] of [[42, 2, 10], [7, 0, 8.5], [1234, 1, 15.5
 
 /*
  * A leitura repartida, na tela: grama, folhas e pedras (uma amostra), o resto
- * (5) e, na ALTA, os feixes. O mapa de antes é o par de verdade, vazio: peso 0
+ * (5) e os feixes. O mapa de antes é o par de verdade, vazio: peso 0
  * dá a foto do novo, peso 1 a do mundo sem sombra, pixel a pixel, e o meio, o
  * meio. Com o mesmo mapa nos dois lugares o peso não muda nada; deslocado, muda.
  */
-for (const qualidade of ['média', 'ALTA']) {
-  test(`mistura da sombra na ${qualidade}: grama, material e feixes acham o mapa que pesa`, async ({ page }) => {
+for (const modo of ['NATURAL', 'ARTÍSTICO']) {
+  test(`mistura da sombra no ${modo}: grama, material e feixes acham o mapa que pesa`, async ({ page }) => {
     await relogio(false);
     await page.evaluate(() => {
       const g = window.__GALAPAGO__;
@@ -466,7 +466,7 @@ for (const qualidade of ['média', 'ALTA']) {
         sol.shadow.map = cheio;
       }
     });
-    console.log('mistura', qualidade, JSON.stringify(r));
+    console.log('mistura', modo, JSON.stringify(r));
     expect(r).toMatchObject({ temSombra: true, mesmoMapa: [0, 0], peso0: 0, peso1: 0, trocados: 0, deslocado: true });
     expect(r.meio).toBeGreaterThan(0.35);
     expect(r.meio).toBeLessThan(0.65);

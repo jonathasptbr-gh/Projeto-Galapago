@@ -94,7 +94,7 @@ Senão correm lado a lado o `gate` (tudo menos a suíte, e o bench), `testes` (o
 
 `tools/captura.sh` (opcional) imprime uma linha JSON e grava um PNG do jogo publicado ou, com `--local`, de `web/dist`. Sai com código 1 se a imagem não é confiável. O render é **por software**: serve para imagem, não para FPS.
 
-- As opções estão no cabeçalho do script: semente, tamanho, qualidade, lugar do lobo (`--lobo X,Z`, `--na-agua`), zoom, estação ou dia, cheia, pegadas, ondulação da margem.
+- As opções estão no cabeçalho do script: semente, tamanho, modo, lugar do lobo (`--lobo X,Z`, `--na-agua`), zoom, estação ou dia, cheia, pegadas, ondulação da margem.
 - `node tools/captura/id_triangulos.mjs` conta, por tipo de malha da flora, os triângulos enviados, os que ganham pixel (tela e sombra) e as instâncias na vista.
 - As ferramentas que abrem o jogo usam `tools/navegador.mjs`: `vite preview` e Chromium por software, fechados no fim.
 - No proot do Android o processo de GPU morre sem um shim ([ambiente](../AMBIENTE.md#apêndice-proot-no-android)); `GALAPAGO_SEM_SHIM=1` o desliga.
@@ -150,7 +150,7 @@ O ⚙, sozinho no topo, abre o painel dentro das áreas seguras e da altura vis�
 
 | categoria | o que tem | guia |
 |---|---|---|
-| IMAGEM E DESEMPENHO | o MODO, o **LIMITE DE QUADROS** (60, o padrão, ou 30) e **FPS NA TELA** (desligado por padrão): o FPS real no canto superior esquerdo, embaixo da barra da vida quando ela aparece; o ensaio dos testes não o mostra | [render](render.md#qualidade-e-modo) |
+| IMAGEM E DESEMPENHO | o MODO, o **LIMITE DE QUADROS** (60, o padrão, ou 30) e **FPS NA TELA** (desligado por padrão): o FPS real no canto superior esquerdo, embaixo da barra da vida quando ela aparece; o ensaio dos testes não o mostra | [render](render.md#modo-e-resolução) |
 | SOM | liga/desliga e volume | [arte](arte.md#som) |
 | CONTROLE E CÂMERA | [TELA](#pwa-e-publicação), câmera e pulo automáticos, caminho, sensibilidade, habilidades | [criatura](criatura.md) |
 | SOBREVIVÊNCIA | o esqueleto e os testes dele | [criatura](criatura.md), [fauna](fauna.md) |

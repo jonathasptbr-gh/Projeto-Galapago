@@ -2,7 +2,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
 import {
   aplicarCopaEsferica,
-  definirFolhagemT3,
   reiniciarFolhagemT3ParaTeste,
   validarFloraEstilo,
   type FloraAsset,
@@ -11,8 +10,7 @@ import { gerarVegetacaoDaJanela, origemDoSelo } from '../src/mundo_chunks';
 import { gerarJanela } from '../src/sim/mapa/janela';
 import floraJson from '../public/data/flora.json';
 import estiloJson from '../public/data/flora_estilo.json';
-import copasJson from '../public/data/flora_estilo_copas.json';
-import { criarFloraDeTeste } from './apoio/flora';
+import { ARQUIVO_T3, criarFloraDeTeste } from './apoio/flora';
 import { compilar } from './apoio/shader';
 
 const ASSET = floraJson as unknown as FloraAsset;
@@ -23,17 +21,13 @@ const VEGETACAO = gerarVegetacaoDaJanela(MAPA);
 afterEach(() => {
   vi.unstubAllGlobals();
   reiniciarFolhagemT3ParaTeste();
-  definirFolhagemT3(true);
 });
 
-describe('E3/E4 — copas em cartões e chão da mata no estilo novo', () => {
-  it('o asset traz samambaias, rochas e o tronco caído; as copas em cartões vêm à parte; todos com normais', () => {
+describe('E4 — chão da mata no estilo novo', () => {
+  it('o asset traz samambaias, rochas e o tronco caído, com normais, e nenhuma copa', () => {
     const malhas = validarFloraEstilo(estiloJson);
-    // Fim das copas de reserva: as copas em cartões (só da baixa) têm arquivo próprio.
+    // Fim das copas de reserva: a copa é a T3, noutro arquivo.
     expect(Object.keys(malhas).filter((n) => n.startsWith('Folhas_'))).toEqual([]);
-    const copas = validarFloraEstilo(copasJson);
-    expect(Object.keys(copas).every((n) => n.startsWith('Folhas_'))).toBe(true);
-    expect(Object.keys(copas).length).toBe(19);
     for (const n of ['Samambaias_0', 'Samambaias_1', 'Samambaias_2', 'Rochas_0', 'Rochas_1', 'Rochas_2', 'Troncos_caidos']) {
       expect(malhas[n], n).toBeDefined();
     }
@@ -50,30 +44,17 @@ describe('E3/E4 — copas em cartões e chão da mata no estilo novo', () => {
     expect(mat.customProgramCacheKey()).toBe('copa-teste|copa-esferica');
   });
 
-  it('na baixa, aplica as copas em cartões e, quando a arte pintada chega, samambaias', async () => {
-    definirFolhagemT3(false);
-    const pedidos: string[] = [];
-    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
-      pedidos.push(String(url));
-      return new Response(JSON.stringify(String(url).includes('flora_estilo_copas') ? copasJson : estiloJson));
-    }));
+  it('quando a arte pintada chega, as samambaias a vestem e o tronco da árvore não muda', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (url: string) =>
+      (String(url).includes('flora_t3') ? new Response(ARQUIVO_T3) : new Response(JSON.stringify(estiloJson)))));
     const s = criarFloraDeTeste(ASSET);
     const cena = s.montar(MAPA, VEGETACAO);
-    const copa = cena.grupo.children.find((c) => c.name.startsWith('flora:Folhas_')) as THREE.InstancedMesh;
-    const nome = copa.userData.malha as string;
-    const base = copa.geometry.getAttribute('position');
     const tronco = cena.grupo.children.find((c) => /^flora:Troncos_(?!caidos)/.test(c.name)) as THREE.InstancedMesh;
     const posTronco = tronco.geometry.getAttribute('position');
     const chao = ['Samambaias_'].map((p) => cena.grupo.children.find((c) => c.name.startsWith(`flora:${p}`)) as THREE.InstancedMesh);
     const chaoBase = chao.map((m) => m.geometry.getAttribute('normal'));
 
-    await vi.waitFor(() => expect(copa.geometry.getAttribute('position').count).toBeGreaterThan(0));
     await vi.waitFor(() => expect(chao[0].geometry.getAttribute('normal')).not.toBe(chaoBase[0]));
-    const pintada = copa.geometry.getAttribute('position');
-    expect(pintada).not.toBe(base);
-    expect(pintada.count).toBe((copasJson.meshes as Record<string, { c: string[] }>)[nome].c.length);
-    // Na baixa a copa T3 nunca é pedida.
-    expect(pedidos.some((u) => u.includes('flora_t3'))).toBe(false);
     // O tronco da árvore não muda; a samambaia (E4) troca junto.
     expect(tronco.geometry.getAttribute('position')).toBe(posTronco);
     chao.forEach((m, i) => {

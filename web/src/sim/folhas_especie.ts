@@ -126,13 +126,9 @@ export function coberturaDaFolha(folhagem: FolhagemDaEspecie, porte: number, f: 
   return ABRIGO_DOS_GALHOS + (1 - ABRIGO_DOS_GALHOS) * folhaNaCopa(folhagem, porte, f);
 }
 
-/**
- * A paleta da copa desta espécie: `paletaDe` a lê da folhagem dela na data. A
- * `queda` (a copa rígida, sem cartões) é a árvore inteira ou nada: a semiperene
- * fica com a copa, senão metade das árvores ficaria nua e a outra, cheia.
- */
-export function paletaDaEspecie(cfg: FolhagemCfg, f: FolhagemDaEspecie, ano: number, paletaDe: (c: FolhagemCfg) => PaletaFolhagem): PaletaFolhagem {
-  return { ...paletaDe(cfgDaEspecie(cfg, f)), queda: f.folha === 'semiperene' ? 0 : folhaCaida(f, ano) };
+/** A paleta da copa desta espécie: `paletaDe` a lê da folhagem dela na data. */
+export function paletaDaEspecie(cfg: FolhagemCfg, f: FolhagemDaEspecie, paletaDe: (c: FolhagemCfg) => PaletaFolhagem): PaletaFolhagem {
+  return paletaDe(cfgDaEspecie(cfg, f));
 }
 
 const CFGS = new WeakMap<FolhagemCfg, FolhagemCfg[]>();

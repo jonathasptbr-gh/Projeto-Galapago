@@ -178,12 +178,12 @@ export function comPrepasseT3(mat: THREE.MeshLambertMaterial): THREE.MeshLambert
 /**
  * AC1: a gêmea de pré-passe de uma malha de copa (filha dela, matriz
  * identidade: a mesma matriz de mundo). Tudo o que o desenho lê vem da malha
- * NA HORA: a geometria (a da copa que a qualidade pede, a indexada da tela e a
+ * NA HORA: a geometria (a da copa, a indexada da tela e a
  * compacta do recorte por instância, trocadas no `onBeforeRender` da cena
  * antes do percurso), o `count` cortado, o buffer de instância, a cor por
  * instância (o mesmo programa), a esfera e as camadas. O material é o
- * pré-passe do material da malha (`preDe`); copa sem pré-passe (a do estilo,
- * na BAIXA) ou chave desligada: invisível. Sem sombra projetada; nome fora de
+ * pré-passe do material da malha (`preDe`); copa sem pré-passe (ainda
+ * sem malha) ou chave desligada: invisível. Sem sombra projetada; nome fora de
  * `flora:` (quem varre a flora não a vê).
  */
 export function gemeaDePrepasseT3(

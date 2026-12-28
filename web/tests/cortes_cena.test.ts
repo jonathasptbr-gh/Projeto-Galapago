@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
-import { definirFolhagemT3 } from '../src/flora_detalhada';
+import { marcarFolhagemT3Quebrada, reiniciarFolhagemT3ParaTeste } from '../src/flora_detalhada';
 import { apodrecerFrutosDoChao, arvoresDeFrutoPerto, atualizarFrutos, balancarArvores, ligarRecorteDeFrutos, queimarFrutos } from '../src/frutos_view';
 import { origemDoSelo, type CenaJanela } from '../src/mundo_chunks';
 import { estadoPercurso } from '../src/percurso_cena';
@@ -130,7 +130,7 @@ beforeAll(async () => {
 
 afterAll(() => {
   estadoPercurso.conferir = estadoRecorte.conferir = false;
-  definirFolhagemT3(true);
+  reiniciarFolhagemT3ParaTeste();
   definirSombraSoDaTela(true);
   definirBlocosDaSombra(null);
   vi.restoreAllMocks();
@@ -172,7 +172,7 @@ describe('os cortes da tela na cena de verdade', () => {
     confere();
   });
 
-  it('chunk refeito (cratera), qualidade trocada e janela trocada, com o descarte', async () => {
+  it('chunk refeito (cratera), copa que falha e janela trocada, com o descarte', async () => {
     const chunk: [number, number] = [Math.floor(foco.x / 16), Math.floor(foco.z / 16)], refeitas = estadoPercurso.refeitas;
     cena.refazerChunks([chunk]);
     for (let i = 0; i < 50 && cena.refeitosPendentes; i++) cena.processarRefeitos(Infinity);
@@ -183,7 +183,8 @@ describe('os cortes da tela na cena de verdade', () => {
     expect(estadoPercurso.refeitas - refeitas).toBeLessThan(10);
     cena.processarDescarte(Infinity);
     confere();
-    definirFolhagemT3(false);
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    marcarFolhagemT3Quebrada('teste');
     confere();
     for (const dx of [16, 0]) {
       const j = janelaDeTeste(ox + dx, oz, SEMENTE);

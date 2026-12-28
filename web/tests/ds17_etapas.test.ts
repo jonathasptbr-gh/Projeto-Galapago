@@ -8,7 +8,7 @@ import superficieJson from '../../dados/superficie.json';
 import { luzAgua } from '../src/agua_relevo_view';
 import { criarChao } from '../src/chao_view';
 import { comMediumpNoFragmento, MEDIUMP_CHAO } from '../src/fragmento_mediump';
-import { PERFIS } from '../src/qualidade';
+import { PERFIL } from '../src/qualidade';
 import { espelho } from '../src/agua_espelho';
 import { GUARDAR_BLOCOS } from '../src/sombra_juntas';
 import { comBiomasRelevo } from '../src/terreno_relevo_view';
@@ -16,7 +16,7 @@ import { PARTES_DO_CHAO, TesteGpuJogo, comOutroPrograma, etapasDoJogo, recusados
 import { compilar, contar } from './apoio/shader';
 
 const etapa = (id: string, cena: THREE.Scene, pipeline: object = {}) => etapasDoJogo({
-  pipeline: { dpr: 1, ...pipeline }, cena, perfil: () => PERFIS.alta, sol: () => null, lobo: () => null, camera: () => new THREE.OrthographicCamera(),
+  pipeline: { dpr: 1, ...pipeline }, cena, perfil: () => PERFIL, sol: () => null, lobo: () => null, camera: () => new THREE.OrthographicCamera(),
 } as unknown as ContextoTesteGpu).find((e) => e.id === id)!;
 
 function chao(): { mat: THREE.Material; cena: THREE.Scene } {
@@ -113,7 +113,7 @@ describe('o programa que o aparelho recusou', () => {
     vi.stubGlobal('window', ouvinte);
     vi.stubGlobal('document', { getElementById: () => null, addEventListener: () => {} });
     const teste = new TesteGpuJogo({
-      pipeline: { renderer: { domElement: ouvinte, shadowMap: {}, info: {} }, dpr: 1, uniforms: { uBrumaForca: { value: 0 } } }, cena: new THREE.Scene(), perfil: () => PERFIS.alta,
+      pipeline: { renderer: { domElement: ouvinte, shadowMap: {}, info: {} }, dpr: 1, uniforms: { uBrumaForca: { value: 0 } } }, cena: new THREE.Scene(), perfil: () => PERFIL,
       sol: () => null, lobo: () => null, camera: () => new THREE.OrthographicCamera(),
     } as unknown as ContextoTesteGpu);
     const pedidas: string[][] = [], { cada, comoGirando } = espelho, guardar = GUARDAR_BLOCOS.value;
