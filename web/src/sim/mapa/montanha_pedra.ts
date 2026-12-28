@@ -107,10 +107,11 @@ const mundos = new Map<number, Mundo>();
 /** Os caminhos que outra thread fez. */
 const prontos = new Map<number, readonly Caminho[]>();
 const chave = (i: number, j: number): number => (i + 32768) * 65536 + j + 32768;
-/** O lado (u) da telha e o do azulejo, e o maior alcance (u) de um bloco. */
+/** O lado (u) da telha e o do azulejo; até onde (u) do meio do azulejo se procuram os blocos dele, e o maior alcance (u) de um bloco para nenhum escapar dessa busca. */
 const TELHA = 8;
 const AZULEJO = 2;
-const ALCANCE_DO_BLOCO = 10;
+const BUSCA_DO_AZULEJO = 10;
+const ALCANCE_DO_BLOCO = BUSCA_DO_AZULEJO - 0.71 * AZULEJO;
 /** O passo (u) da treliça do miolo e o lado (nós) de um quadro dela. */
 const NO = 0.5;
 const QUADRO = 16;
@@ -642,7 +643,7 @@ export function pedraEm(x: number, z: number, semente: number, longe: LongeDaAgu
   if (!l) {
     if (w.donos.size > 60_000) w.donos.clear();
     const cx = (i + 0.5) * AZULEJO, cz = (j + 0.5) * AZULEJO;
-    w.donos.set(e, l = blocosPerto(cx, cz, ALCANCE_DO_BLOCO + 0.71 * AZULEJO, semente, longe).filter((c) => hipot(c.x - cx, c.z - cz) < c.alcance + 0.71 * AZULEJO));
+    w.donos.set(e, l = blocosPerto(cx, cz, BUSCA_DO_AZULEJO, semente, longe).filter((c) => hipot(c.x - cx, c.z - cz) < c.alcance + 0.71 * AZULEJO));
   }
   let bloco: Bloco | null = null, alto = miolo;
   for (const c of l) {
