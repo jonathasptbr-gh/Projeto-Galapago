@@ -46,6 +46,7 @@ import { bordaDaMontanha, pesoDaMontanha } from './montanha';
 import { baseJogo } from './relevo';
 import { naAguaBrava } from './cachoeiras';
 import { BEIRA_EXTRA, MOITA_MATA, camadasExtras } from '../chao_mata';
+import { entre } from '../microfauna';
 
 /**
  * R6 (resto da F3 e beira de mata, 2026-12-13): três tipos novos, todos
@@ -884,7 +885,6 @@ export interface TufoDaMoita {
  */
 function moitaEmTufos(p: PlantaBeira, qx: number, qz: number, out: CartaoBeira[]): void {
   const sorte = (k: number, j = 0): number => hash2(qx + j * 23, qz - j * 19, S_MOLHO + 40 + k);
-  const entre = ([a, b]: readonly [number, number], t: number): number => a + (b - a) * t;
   const a0 = sorte(0) * Math.PI * 2;
   let j = 0;
   const anel = ({ tufos: n, raio, altura }: (typeof MOITA_ANEIS)[keyof typeof MOITA_ANEIS]): TufoDaMoita[] => {

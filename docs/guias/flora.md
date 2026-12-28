@@ -225,7 +225,7 @@ Por cima do sub-bosque comum entra uma **camada a mais**, só com plantas que j�
 - **Flores e folhagem rasteira** (`RASTEIRA_EXTRA`): no desenho do cenário vivo, em volta do animal.
 - **O que conta como mata:** para as plantas pequenas, floresta, mais margem e pântano com clima de mata (`MATA_MINIMA`); para a moita de esconder, só o clima (`mataMin`), sem olhar o bioma.
 
-**Custo do 2× sobre o 1×**, por chunk (o teste o imprime): na flora, ~8 plantas, +4 % de triângulos e ~2 chamadas, contando a da sombra. À parte, ~14 moitas, que são ~56 cartões da grama e, na sombra, `TUFOS_NA_SOMBRA` quadros cada. Beira e rasteira não entram na conta. Etapa `sub-bosque-fl1` das [etapas da GPU](medicao.md#etapas-da-gpu).
+**Custo do 2× sobre o 1×**, por chunk (o teste o imprime): na flora, ~8 plantas, +4 % de triângulos e ~2 chamadas, contando a da sombra. À parte, ~14 moitas de quatro cartões da grama. Beira e rasteira não entram na conta. Etapa `sub-bosque-fl1` das [etapas da GPU](medicao.md#etapas-da-gpu).
 
 **Conferir:** TELEPORTE › LUGARES › **MATA**. `fl1_chao_mata.test.ts` prova que o 1× é idêntico ao chão sem a camada; `fl1c_moita_mata.test.ts`, as touceiras.
 
@@ -369,7 +369,7 @@ A cor é **pintada** na arte, ao contrário da grama, para a planta se separar d
 - `BOIA_VIES` puxa o vértice para a câmera: a lâmina ondula e cortava a folha. Na tela ele quase não anda (centésimos de unidade na borda).
 - `ALFA_BOIA` marca o cartão para a água não o refletir: não há espaço entre a folha e a lâmina. As folhas de um cartão não se tocam (`BOIA_VAO`, `BOIA_RAIO_PX`).
 
-**Moita:** um domo de tufos de folhas que olham para a câmera, como o miolo das copas: um anel no pé e outro por cima (`MOITA_ANEIS`), dois tufos por cartão. O tufo anda inteiro com o vento, a passagem e o fogo, e `comTufos` o abre na tela. A luz vem do lado da moita em que ele está. A folha é cheia no miolo e solta na margem (`arbustoFica`). Na neve, o canto enterrado vem para a frente pelo raio da câmera: a neve lisa cortava o tufo numa linha reta. A moita da mata é a mesma, marcada no tom (`TOM_MOITA_MATA`).
+**Moita:** um domo de tufos de folhas que olham para a câmera, como o miolo das copas (`MOITA_ANEIS`), dois por cartão. O tufo anda inteiro com o vento, a passagem e o fogo, e `comTufos` o abre na tela. A da mata é a mesma, marcada no tom (`TOM_MOITA_MATA`).
 
 **Conferir:** `juncos_r4r5.test.ts`, `beira_viva.test.ts`, `r62_moita_tufos.test.ts`.
 
@@ -377,4 +377,4 @@ A cor é **pintada** na arte, ao contrário da grama, para a planta se separar d
 
 - Escalar o alfa do junco no shader, em vez de pintar o mip, foi recusado.
 - O canal livre da cor tem três usos: no junco é o segundo plano (`codificaPar`), na moita o segundo tufo, no resto é zero. O cartão deitado reaproveita a malha em pé: um quadro vira o plano e o outro colapsa num ponto.
-- Moita de painéis em pé foi recusada: de qualquer ângulo se liam as folhas chapadas.
+- Moita de painéis em pé foi recusada: eles se destacavam. Na neve, o canto enterrado do tufo vem para a frente pelo raio da câmera (`comTufos`): a neve lisa o cortava numa linha reta.
