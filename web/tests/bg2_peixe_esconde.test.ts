@@ -101,8 +101,8 @@ describe('BG2 — o peixe só some onde se esconde', () => {
         const p = anel.daCelula(i, k, m, ctx).find((q) => q.esp === 'peixe');
         if (p) peixes.push(p);
       }
-      // (o raso do lago fundo é uma faixa estreita: os peixes vão a ela, em célula com água, e não em cima de pedra)
-      if (tipo === 'lago fundo') for (let x = x0 + 14.5; x < x1 - 14; x += 3) for (let z = z0 + 14.5; z < z1 - 14 && peixes.length < 5; z += 3) {
+      // (o raso do lago fundo é uma faixa estreita, às vezes de 5 células: os peixes vão a ela, em célula com água, e não em cima de pedra)
+      if (tipo === 'lago fundo') for (let x = x0 + 14.5; x < x1 - 14; x++) for (let z = z0 + 14.5; z < z1 - 14 && peixes.length < 5; z++) {
         if (m.lago!(x, z) && m.prof(x, z) > 0.03 && m.prof(x, z) < 0.45 && m.borda!(x, z) > 0.6 && [[8, 0], [-8, 0], [0, 8], [0, -8]].some(([a, b]) => m.prof(x + a, z + b) > 1)) peixes.push(novoBicho('lago', 'peixe', x, z, x, z, hash2(x, z, 5), true));
       }
       for (const p of peixes) {

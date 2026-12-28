@@ -80,8 +80,8 @@ function andar(m: Mundo, pts: Vec2[], semente: number): { parada: number; pulos:
 }
 
 describe('PN1: os caminhos', () => {
-  const SEMENTES = [42, 7, 2024], PARTES = 10, trechos = new Map<number, number>();
-  // Um trecho a cada dez em cada caso: a caminhada inteira já passou de 40 s no CI.
+  const SEMENTES = [42, 7, 2024], PARTES = 20, trechos = new Map<number, number>();
+  // Um trecho a cada vinte em cada caso: a caminhada inteira já passou de 40 s no CI.
   it.each(SEMENTES.flatMap((s) => Array.from({ length: PARTES }, (_, k) => [s, k])))('semente %i: o lobo vai e volta pelo meio de cada trilha, sem parar e com no máximo um pulo por trecho (parte %i)', (semente, parte) => {
     const falhas: string[] = [];
     let n = 0;
