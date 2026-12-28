@@ -183,13 +183,21 @@ vec3 planoGrama(float quente) {
         float aa = max(fwidth(pr), 1e-4), t = uAguaTempo;
         vec3 cor = mix(mix(${V(a.raso)}, ${V(a.meio)}, smoothstep(-aa, aa, pr - ${F(a.l1)})), ${V(a.fundo)}, smoothstep(${F(a.l2)}, ${F(a.l2)} + 0.22, pr));
         cor = mix(cor, uAguaRasaTurva(vTurvoAgua), clamp(vTurvoAgua, 0.0, 1.0));
-        // Uns poucos riscos claros, em meia-lua, que nascem e somem no lugar.
+        // Água parada: uns poucos riscos claros, em meia-lua, que nascem e somem no lugar.
         const vec2 rumo = vec2(0.83, 0.558);
         vec2 q = vec2(dot(vAguaXZ, rumo) * 0.42, dot(vAguaXZ, vec2(-rumo.y, rumo.x)) * 0.95), id = floor(q), e = fract(q) - 0.5;
         float sorte = fract(sin(dot(id, vec2(12.9898, 78.233))) * 43758.5), vida = sin(t * 0.5 + sorte * 40.0);
         e.x += (sorte - 0.5) * 0.3; e.y += 0.22 * e.x * e.x * 4.0 - 0.05;
         float grosso = 0.055 * (1.0 - 9.0 * e.x * e.x) * smoothstep(0.0, 0.5, vida), larg = max(fwidth(q.y), 1e-4);
         float risco = step(0.45, sorte) * (1.0 - smoothstep(-larg, larg, abs(e.y) - grosso)) * step(0.004, grosso);
+        risco *= 1.0 - smoothstep(0.04, 0.10, vFluxoAgua.z);
+        // Água que corre: o risco se estica ao longo da corrente do ponto e anda com ela.
+        float corre = smoothstep(0.08, 0.2, vFluxoAgua.z), lf = length(vFluxoAgua.xy);
+        if (corre > 0.0 && lf > 1e-3) {
+          float fio = planoFio(vAguaXZ, vFluxoAgua.xy / lf, vFluxoAgua.z, t), af = max(fwidth(fio), 1e-3);
+          float corte = 0.63 - 0.03 * clamp(vFluxoAgua.z, 0.0, 1.2);
+          risco = max(risco, corre * smoothstep(corte - af, corte + af, fio));
+        }
         cor = mix(cor, cor * 1.3 + 0.10, risco * smoothstep(0.1, 0.2, pr));
         float m = vMargemAgua + 0.03 * sin(vAguaXZ.x * 3.1 + vAguaXZ.y * 2.3 + t * 0.7), am = max(fwidth(m), 1e-4);
         float beira = 1.0 - smoothstep(0.10 - am, 0.10 + am, m);
@@ -199,7 +207,18 @@ vec3 planoGrama(float quente) {
         diffuseColor.a = aguaCobertura * mix(0.82, 1.0, max(espuma, smoothstep(-aa, aa, pr - ${F(a.l1)})));
       }
       #include <opaque_fragment>`, n);
-      s.antes += `vec3 uAguaRasaTurva(float t) { return ${V('#6f7a4e')}; }\n`;
+      s.antes += `// Ruído somado ao longo da corrente: fica comprido no rumo dela e fino de lado, sem girar o desenho (girar o estica em manchas
+// onde a corrente vira). Duas fases que se revezam levam o risco com a água.
+float planoFioFase(vec2 p, vec2 d) {
+  float s = 0.0;
+  for (int i = -4; i <= 4; i++) s += aguaRuido((p + d * (0.16 * float(i))) * 5.8);
+  return s / 9.0;
+}
+float planoFio(vec2 p, vec2 d, float v, float t) {
+  float f0 = fract(t / 2.2), f1 = fract(f0 + 0.5), w = 1.0 - abs(2.0 * f0 - 1.0);
+  return max(planoFioFase(p - d * (v * 2.2 * (f0 - 0.5)), d) - 0.25 * (1.0 - w), planoFioFase(p - d * (v * 2.2 * (f1 - 0.5)) + 31.7, d) - 0.25 * w);
+}
+vec3 uAguaRasaTurva(float t) { return ${V('#6f7a4e')}; }\n`;
     },
     queda(s, n) {
       troca(s, 'fragmentShader', '#include <alphamap_fragment>', `{
