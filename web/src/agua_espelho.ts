@@ -13,7 +13,7 @@ import { ativosDoMaterial, ehInstancia, gemeaDeSombra } from './sombra_indexada'
 import { categoriaDe } from './visibilidade';
 
 /**
- * O ESPELHO DE PLANTAS: o que os rios e lagos refletem no ALTA (guia em `docs/guias/agua.md#reflexo`).
+ * O ESPELHO DE PLANTAS: o que os rios e lagos refletem no NATURAL (guia em `docs/guias/agua.md#reflexo`).
  *
  * Antes da cena, como a sombra, o que reflete se desenha de cabeça para baixo num alvo de um terço do lado da tela, e
  * toda lâmina de rio e lago lê o mesmo alvo. Na câmera ortográfica, subir a água só desloca a imagem refletida na
@@ -221,7 +221,7 @@ export function informarAnimal(a: AnimalNaAgua | null): void {
   refletirCorpo(a?.naPoca ? corpoDe(a, a.nivel ?? a.raiz.position.y) : null);
 }
 
-/** Os perfis que só refletem o céu: a lâmina deixa de ler o alvo, e ligado de novo ele se refaz já. */
+/** Sem plantas a refletir (ARTÍSTICO e a medição): a lâmina deixa de ler o alvo, e ligado de novo ele se refaz já. */
 export function desligarEspelho(): void {
   uniformsDoEspelho.uAguaEspelhoLigado.value = 0;
   recomecarEspelho();

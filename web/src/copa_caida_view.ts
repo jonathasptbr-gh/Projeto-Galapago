@@ -1,7 +1,7 @@
 /**
  * B49b — o material da copa deitada da caída recente: o MESMO das copas em pé
  * (`world.makeLeafMaterial` rígido, a folhagem da estação, a normal esférica
- * e, na alta e na média, o atlas da T3 com o recorte, o tom e o billboard),
+ * e o atlas da T3 com o recorte, o tom e o billboard),
  * com uma troca só no vértice: a dobra do vento do B50 (`dobraCopa`) sai — a
  * árvore caída não balança — e entra a passagem do animal (`sim/passagem`):
  * as folhas da beira e rentes ao chão abrem quando ele passa e voltam (a

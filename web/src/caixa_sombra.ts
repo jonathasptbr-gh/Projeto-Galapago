@@ -26,7 +26,7 @@ import { ALTURA_CAMERA_MAX, ALTURA_CAMERA_MIN, pitchDaAltura } from './controls'
  * - no plano da luz, `ly = −sen(elev)·h_rumo + cos(elev)·y`; no pior sol,
  *   `|ly| ≤ √(r(y)² + y²)`: `meiaY = max √(r(y)² + y²)`.
  *
- * O mapa mantém a densidade de texel do perfil (ALTA: 68/4096 u em x e 92/4096
+ * O mapa mantém a densidade de texel do NATURAL (68/4096 u em x e 92/4096
  * u em y, a de antes): o tamanho é arredondado para cima em múltiplos de
  * `PASSO_MAPA` e a caixa cresce até caber exatamente nele. Assim o desfoque
  * (`shadow.radius`, em texels) e o encaixe na grade de texel ficam iguais em
@@ -164,7 +164,7 @@ export function mapasGuardados(sombra: THREE.LightShadow): readonly THREE.Render
  * mudou, o mapa em uso fica guardado quando é o de uma das `outras` faixas
  * (alturas) neste aspecto, e um guardado do tamanho novo volta a ser o mapa;
  * sem guardado, o passe seguinte faz o novo. Guardado de outro tamanho (giro
- * do aparelho, outro perfil) é solto. Com `ligada` falso: a caixa e o mapa
+ * do aparelho, outro modo) é solto. Com `ligada` falso: a caixa e o mapa
  * quadrado de antes, sem guardar. Devolve se algo mudou.
  */
 export function aplicarCaixaSombra(

@@ -77,15 +77,15 @@ describe('L13 — materiais da taboa, samambaia e sub-bosque', () => {
 
   it('as árvores não abrem na passagem (o fruto, só o da moita de vara: `r53_varas`); desde o V3b leem a brisa da copa (a casca comum não)', () => {
     const { wind, m } = materiais();
-    for (const mat of [copaDaMalha(m, 'Folhas_Mata_0').estilo, copaDaMalha(m, 'Folhas_Conifera_0').estilo, m.cascaArvore, m.casca]) {
+    for (const mat of [copaDaMalha(m, 'Folhas_Mata_0').t3, copaDaMalha(m, 'Folhas_Conifera_0').t3, m.cascaArvore, m.casca]) {
       expect(compilar(mat).vertexShader).not.toContain('passagemEm');
     }
-    for (const mat of [copaDaMalha(m, 'Folhas_Mata_0').estilo, copaDaMalha(m, 'Folhas_Conifera_0').estilo, m.cascaArvore, criarMaterialFruto(wind, criarUniformesPassagem())]) {
+    for (const mat of [copaDaMalha(m, 'Folhas_Mata_0').t3, copaDaMalha(m, 'Folhas_Conifera_0').t3, m.cascaArvore, criarMaterialFruto(wind, criarUniformesPassagem())]) {
       expect(compilar(mat).vertexShader).toContain('dobraDaArvore(');
     }
     expect(compilar(m.casca).vertexShader).not.toContain('ventoPorte');
-    expect(copaDaMalha(m, 'Folhas_Mata_0').estilo.customProgramCacheKey()).toBe('leaf-brisa|folhagem-r|copa-esferica|oclusao-folha|curva-arvore');
-    expect(compilar(copaDaMalha(m, 'Folhas_Mata_0').estilo).vertexShader).not.toContain('uWindForce');
+    expect(copaDaMalha(m, 'Folhas_Mata_0').t3.customProgramCacheKey()).toBe('leaf-brisa|folhagem-r-t3|copa-esferica|oclusao-folha|curva-arvore|copa-t3|mp0');
+    expect(compilar(copaDaMalha(m, 'Folhas_Mata_0').t3).vertexShader).not.toContain('uWindForce');
   });
 });
 

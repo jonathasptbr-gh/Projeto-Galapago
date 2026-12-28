@@ -4,14 +4,12 @@ import { join, resolve } from 'node:path';
 import type { Plugin } from 'vite';
 
 /**
- * C-L4 — o que só uma qualidade usa fica FORA do precache obrigatório: a
- * página pede quando precisa (com `?v=<hash>`) e o service worker guarda a
- * cópia conferida. Na qualidade baixa a copa T3 nunca é baixada.
+ * C-L4 — o que é grande e não precisa vir antes da página fica FORA do precache
+ * obrigatório: a página pede quando precisa (com `?v=<hash>`) e o service worker
+ * guarda a cópia conferida.
  */
 export const SOB_DEMANDA: readonly string[] = [
   'data/flora_t3.bin',
-  // Fim das copas de reserva: a copa em cartões é só da baixa.
-  'data/flora_estilo_copas.json',
   // AU1: os sons baixam depois da abertura, um por vez (`audio/som_jogo.ts`).
   ...['passo_grama', 'passo_pedra', 'passo_folhas', 'passo_neve', 'passo_agua', 'comer', 'gole', 'respiracao', 'ganido',
     'vento', 'passaros', 'insetos', 'cigarra', 'rio', 'chuva', 'fogo', 'passo_terra', 'ofego', 'sapo', 'mergulho', 'vento_pulo', 'trovao'].map((n) => `audio/${n}.ogg`),

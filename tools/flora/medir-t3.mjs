@@ -5,7 +5,7 @@
 // (~97,6 px/u do zoom padrão × a escala ~0,5 das árvores). Conta os pixels da
 // silhueta e os FRAGMENTOS que passam no teste de profundidade na ordem de
 // envio — o que um GPU móvel pinta quando o recorte (`discard`) desliga o
-// descarte antecipado. Com o cartão opaco de hoje o GPU pinta ~1 por pixel.
+// descarte antecipado. Com o cartão opaco o GPU pinta ~1 por pixel.
 // Conta também os fragmentos SOMBREADOS (com os recortados pelo alfa).
 // Mede imagem e contagem, não FPS. Uso: node tools/flora/medir-t3.mjs
 // [--antes <flora_t3.bin de outra versão>]
@@ -13,7 +13,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { lerFloraT3 } from '../../web/src/flora_t3_bin.ts';
-import { PACK_COPAS_ESTILO, PACK_T3 } from './cli-estilo.mjs';
+import { ARVORES, generate } from './cli.mjs';
+import { generateF1 } from './cli-f1.mjs';
+import { PACK_T3 } from './cli-estilo.mjs';
+import { emCartoes } from './geometry.mjs';
 import { ATLAS, gerarAtlas } from './t3.mjs';
 
 const PX = 48, N = 420;
@@ -76,6 +79,10 @@ const alfaDe = img => (u, v) => {
   return img.dados[(y * img.largura + x) * 2 + 1] >= 128;
 };
 
+/** As copas em cartões (E3), a régua da medida: o jogo não as tem, saem do gerador. */
+const REGISTRO = new URL('../../dados/flora_especies.json', import.meta.url);
+const copasE3 = () => emCartoes(() => Object.assign({}, ...ARVORES.map(a => generate(a)), generateF1(JSON.parse(fs.readFileSync(REGISTRO, 'utf8'))).meshes));
+
 /**
  * Por copa `_0`: triângulos, silhueta, pintura (fragmentos que passam) e
  * fragmentos SOMBREADOS (todo pixel coberto por um triângulo, recortado ou
@@ -84,7 +91,7 @@ const alfaDe = img => (u, v) => {
  * mede também aquela versão (T3 × T3b).
  */
 export function medir(antes) {
-  const e3 = JSON.parse(fs.readFileSync(PACK_COPAS_ESTILO, 'utf8')).meshes;
+  const e3 = copasE3();
   const t3 = lerPacote(PACK_T3).meshes;
   const velho = antes && lerPacote(antes);
   const vistas = { jogo: camera(Math.PI / 4, -Math.PI / 4), lado: camera(Math.PI / 4, 0) };

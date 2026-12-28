@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { lerT3 } from './apoio/flora';
 import { lerComCopas } from './copas_classicas';
 import { JANELAS_3_SEMENTES as JANELAS, janelaComVegetacao } from './apoio/janelas_flora';
 import { SALGUEIRO_ATE, type ArvoreMapa } from '../src/sim/mapa/vegetacao';
@@ -19,7 +20,7 @@ import { PROPORCAO } from '../src/sim/frutos';
 type Malha = { v: number[]; tri: number };
 // Fim das copas de reserva: a forma da copa clássica se mede na oficina.
 const ler = (f: string) => lerComCopas(f) as { meshes: Record<string, Malha> };
-const F0 = ler('flora.json').meshes, F1 = ler('flora_f1.json').meshes, ESTILO = ler('flora_estilo.json').meshes;
+const F0 = ler('flora.json').meshes, F1 = ler('flora_f1.json').meshes, T3 = lerT3().meshes;
 
 const arvoresDe = (s: number, x: number, z: number): ArvoreMapa[] => janelaComVegetacao(s, x, z).veg.arvores;
 
@@ -37,7 +38,7 @@ function perfilDaCopa(v: number[]): { miolo: number; baixo: number } {
 
 describe('T2 — espécies do ecossistema temperado', () => {
   it('a palmeira e o butiá saíram de todos os assets e do registro', () => {
-    for (const malhas of [F0, F1, ESTILO]) {
+    for (const malhas of [F0, F1, T3]) {
       expect(Object.keys(malhas).filter((n) => /Palmeira|Butia/.test(n))).toEqual([]);
     }
     expect(ESPECIES_F1).not.toContain('butia');
@@ -94,12 +95,9 @@ describe('T2 — espécies do ecossistema temperado', () => {
     for (const n of nomes) expect(perfilDaCopa(F1[n].v).miolo, n).toBeGreaterThan(0.35);
   });
 
-  it('o salgueiro pende em cortina até perto do chão e cabe no orçamento', () => {
+  it('o salgueiro pende em cortina até perto do chão', () => {
     const { baixo } = perfilDaCopa(F0.Folhas_Salgueiro_0.v);
     // A palmeira não tinha folha abaixo de 45% da altura; a cortina do salgueiro tem ~37%.
     expect(baixo).toBeGreaterThan(0.25);
-    // No jogo a copa é de cartões (estilo): tronco + copa abaixo de uma mata.
-    const salgueiro = F0.Troncos_Salgueiro_0.tri + ESTILO.Folhas_Salgueiro_0.tri;
-    expect(salgueiro).toBeLessThan(F0.Troncos_Mata_0.tri + ESTILO.Folhas_Mata_0.tri);
   });
 });

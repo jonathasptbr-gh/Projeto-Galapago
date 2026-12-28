@@ -114,7 +114,7 @@ export class VeusDoVento {
     this.acc = 0;
   }
 
-  atualizar(dt: number, foco: { x: number; z: number }, vento: VentoDoQuadro, altura: LeAltura, orcamento = 1): void {
+  atualizar(dt: number, foco: { x: number; z: number }, vento: VentoDoQuadro, altura: LeAltura): void {
     const passo = Number.isFinite(dt) ? clamp(dt, 0, 0.25) : 0;
     this.tempo += passo;
     for (let i = this.veus.length - 1; i >= 0; i--) {
@@ -124,17 +124,16 @@ export class VeusDoVento {
     if (Math.hypot(foco.x - this.antes.x, foco.z - this.antes.z) > S.teleporte) this.limpar();
     this.antes = { x: foco.x, z: foco.z };
     this.acc = Math.min(3, this.acc + passo * V.candidatos_s);
-    const teto = Math.floor(MAX_VEUS * clamp01(orcamento));
-    for (; this.acc >= 1; this.acc--) this.candidato(foco, vento, altura, teto);
+    for (; this.acc >= 1; this.acc--) this.candidato(foco, vento, altura);
   }
 
-  private candidato(foco: { x: number; z: number }, vento: VentoDoQuadro, altura: LeAltura, teto: number): void {
+  private candidato(foco: { x: number; z: number }, vento: VentoDoQuadro, altura: LeAltura): void {
     const r = this.rng;
     const a = r.next() * Math.PI * 2, d = V.raio * Math.sqrt(r.next());
     const x = foco.x + Math.cos(a) * d, z = foco.z + Math.sin(a) * d;
     const v = ventoVisivelEm(vento, x, z);
     // O sopro do pulo tem o desenho dele (`anel_pulo`).
-    if (v.sopro || !(v.i > 0) || r.next() >= v.i || this.veus.length >= teto) return;
+    if (v.sopro || !(v.i > 0) || r.next() >= v.i || this.veus.length >= MAX_VEUS) return;
     const solo = altura(x, z);
     if (solo === null || !Number.isFinite(solo)) return;
     const vida = r.range(V.vida[0], V.vida[1]);
@@ -222,7 +221,6 @@ export interface QuadroSoltas {
   copas: readonly CopaDaFolha[];
   /** O chão de onde a lâmina sai, para a cor dela (`lugarDaPeca`). */
   lugar: (x: number, z: number) => LugarDaPeca;
-  orcamento?: number;
 }
 
 interface Solta {
@@ -328,7 +326,6 @@ export class SoltasNoVento {
   atualizar(q: QuadroSoltas, chao: LeChao, altura: LeAltura): void {
     const dt = Number.isFinite(q.dt) ? clamp(q.dt, 0, 0.1) : 0;
     if (!Number.isFinite(q.foco.x + q.foco.y + q.foco.z)) return;
-    const orc = clamp01(q.orcamento ?? 1);
     // Teleporte (ou o primeiro quadro): o ar já se enche com as folhas a meio caminho.
     this.enchendo = Math.max(0, this.enchendo - dt);
     if (!(Math.hypot(q.foco.x - this.focoX, q.foco.z - this.focoZ) < S.teleporte)) {
@@ -339,8 +336,8 @@ export class SoltasNoVento {
     this.focoZ = q.foco.z;
     this.relerCopas(q);
     this.andar(q, dt, altura);
-    this.soltarFolhas(q, dt, orc, altura);
-    this.soltarGrama(q, dt, orc, chao);
+    this.soltarFolhas(q, dt, altura);
+    this.soltarGrama(q, dt, chao);
   }
 
   /** As copas em volta do foco, com o peso acumulado para o sorteio. */
@@ -412,10 +409,10 @@ export class SoltasNoVento {
     }
   }
 
-  private soltarFolhas(q: QuadroSoltas, dt: number, orc: number, altura: LeAltura): void {
+  private soltarFolhas(q: QuadroSoltas, dt: number, altura: LeAltura): void {
     const F = S.folha;
-    const teto = Math.floor((MAX_SOLTAS - MAX_GRAMA) * orc);
-    const alvo = folhasNoAr(this.pesos * orc, q.intensidade, teto);
+    const teto = MAX_SOLTAS - MAX_GRAMA;
+    const alvo = folhasNoAr(this.pesos, q.intensidade, teto);
     if (!(alvo > 0)) {
       this.accFolha = 0;
       return;
@@ -452,11 +449,10 @@ export class SoltasNoVento {
     return true;
   }
 
-  private soltarGrama(q: QuadroSoltas, dt: number, orc: number, chao: LeChao): void {
+  private soltarGrama(q: QuadroSoltas, dt: number, chao: LeChao): void {
     const G = S.grama;
     const r = this.rng;
-    const teto = Math.floor(MAX_GRAMA * orc);
-    this.accGrama = Math.min(6, this.accGrama + dt * G.candidatos_s * orc);
+    this.accGrama = Math.min(6, this.accGrama + dt * G.candidatos_s);
     let vivas = -1;
     for (; this.accGrama >= 1; this.accGrama--) {
       const a = r.next() * Math.PI * 2;
@@ -469,7 +465,7 @@ export class SoltasNoVento {
       const c = chao(x, z);
       if (!c || c.agua || !Number.isFinite(c.y) || c.campo < G.campo_min || c.neve > 0.3) continue;
       if (vivas < 0) vivas = this.quantas(GRAMA);
-      if (vivas >= teto) return;
+      if (vivas >= MAX_GRAMA) return;
       const y = c.y, lugar = q.lugar(x, z);
       this.por({ tipo: GRAMA, x, y: y + r.range(G.altura[0], G.altura[1]), z, chao: y, sobe: G.sobe, teto: Infinity, desloca, umido: lugar.umidade }, G, [lugar.quente, r.next(), 0]);
       vivas++;

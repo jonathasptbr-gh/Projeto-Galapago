@@ -88,8 +88,6 @@ export interface QuadroRespingosChuva {
   /** O grupo dos chunks (as malhas `lago_rio`) e a malha das poças e da cheia. */
   chunks: THREE.Object3D;
   grade: THREE.Mesh | null;
-  /** Fração da quantidade cheia (perfil de qualidade). */
-  escala: number;
   /** Altura, em pixels, do alvo em que a cena é desenhada. */
   alturaPixels: number;
   luz: THREE.Color;
@@ -156,7 +154,7 @@ export class RespingosChuvaView {
       return;
     }
     this.copiarAgua(q);
-    const n = gotasNoLadrilho(q.chuva, q.escala), geo = this.pontos.geometry;
+    const n = gotasNoLadrilho(q.chuva), geo = this.pontos.geometry;
     if (n === 0) return;
     this.listar(q);
     this.pontos.visible = geo.instanceCount > 0;

@@ -11,7 +11,7 @@ Arquivos: `render.ts`, `otim.ts`, `ordem_opacos.ts`, `glsl_comum.ts`, `remendo.t
 `Pipeline.render` ([`render.ts`](../../web/src/render.ts)) desenha nesta ordem:
 
 1. **Sombra e cena** num alvo próprio (8 bits em sRGB, que a GPU converte: em linear a noite vira manchas; sem `samples`), com a [origem flutuante](mundo.md#precisão-longe-da-origem).
-2. **Passe em meia resolução:** feixes de luz e tilt-shift, só se o perfil os usa. Os feixes leem a matriz e o mapa de sombra depois do passe dela; com os do quadro anterior, o feixe desalinha da copa quando a câmera anda.
+2. **Passe em meia resolução:** feixes de luz e tilt-shift. Os feixes leem a matriz e o mapa de sombra depois do passe dela; com os do quadro anterior, o feixe desalinha da copa quando a câmera anda.
 3. **Passe final** na tela, nesta ordem: FXAA, nitidez, mistura do tilt-shift, bruma, névoa baixa, feixes, cor.
 4. **Cena por cima** (`cenaPorCima`): o pontilhado do caminho e o marcador do destino.
 
@@ -52,19 +52,18 @@ Arquivos: `nevoa_perto.ts`
 - O caminho na névoa baixa tem piso no pitch de partida (`NEVOA_PISO_SENO`): deitar a câmera não a engrossa. A névoa da hora e a bruma caem até `FORCA_PERTO`, e a névoa da cena começa `EMPURRA_CENA_PERTO` mais longe.
 - A neblina de verdade (chuva, tempestade, neblina, pântano) vale inteira de perto. Só o véu fraco de todo dia (`NEBLINA_FRACA_ATE`) alivia.
 
-## Qualidade e modo
+## Modo e resolução
 
 Arquivos: `qualidade.ts`
 
 O menu tem um botão só, **MODO** (`galapago-modo`; `?modo=natural|artistico` vence):
 
-- **NATURAL** (padrão): o perfil ALTA.
-- **ARTÍSTICO (EM CONSTRUÇÃO)**: o perfil ALTA com a copa em massa, a sombra simples e a água plana ([abaixo](#modo-artístico)). Os cortes que faltam estão no [conceito](../conceito/estilo.md#cortes-do-modo-artístico).
+- **NATURAL** (padrão): o desenho inteiro.
+- **ARTÍSTICO (EM CONSTRUÇÃO)**: o mesmo desenho com a copa em massa, a sombra simples e a água plana ([abaixo](#modo-artístico)). Os cortes que faltam estão no [conceito](../conceito/estilo.md#cortes-do-modo-artístico).
 
-Os perfis ALTA, MÉDIA e BAIXA (`PERFIS` em [`qualidade.ts`](../../web/src/qualidade.ts)) só se escolhem por `?qualidade=alta|media|baixa`, para teste e captura; nada guardado os escolhe. Mudam resolução, feixes, tilt-shift, tamanho do mapa de sombra, FXAA, partículas, luz da água e a copa.
-O perfil vale do boot em diante, e o passe em meia resolução compila no boot em todos (`Pipeline.aquecer`). Não há queda automática de resolução pelo FPS.
+O perfil é um só (`PERFIL` em [`qualidade.ts`](../../web/src/qualidade.ts)); `perfilDoModo` e `ladoDoMapaDeSombra` dizem o que o ARTÍSTICO troca nele. O passe em meia resolução compila no boot (`Pipeline.aquecer`). Não há queda automática de resolução pelo FPS.
 
-**Resolução travada em 720p** (regra do operador: não descer abaixo): o lado **menor** do desenho tem no máximo `LADO_MENOR_MAX` pixels, na proporção da tela (`dprTravado`). O perfil que já desenha menos fica com o dele. O `resize` refaz a conta a cada giro ou mudança de janela.
+**Resolução travada em 720p** (regra do operador: não descer abaixo): o lado **menor** do desenho tem no máximo `LADO_MENOR_MAX` pixels, na proporção da tela (`dprTravado`). A tela pequena, que já desenha menos, fica com o dela. O `resize` refaz a conta a cada giro ou mudança de janela.
 A meia unidade no cálculo faz o `Math.floor` do three dar 720, não 719. Só a [cor da água](agua.md#em-menos-pixels) sai num alvo menor (operador).
 
 ## Nitidez e FXAA
@@ -75,7 +74,7 @@ A tela amplia os 720p e a imagem amolece. O passe final corrige sem passe novo, 
 
 - **RCAS** do FSR 1 (AMD, MIT): afasta o pixel da média da cruz em volta, limitado pelo mínimo e pelo máximo dos vizinhos (sem halo) e menor onde parece ruído. Conta na cor comprimida `c/(1+c)`, porque a cena é HDR.
 - Força fixa em 1, o RCAS cheio (`FORCA_NITIDEZ`, escolha do operador).
-- **FXAA** entra abaixo de `dpr` 2, junto com a nitidez: a ALTA em 720p usa os dois (escolha do operador).
+- **FXAA** entra abaixo de `dpr` 2, junto com a nitidez: o jogo em 720p usa os dois (escolha do operador).
 - Vale nos dois MODOS.
 
 ## Precisão no fragmento
@@ -103,7 +102,7 @@ O mesmo quadro do NATURAL, na mesma resolução e com a mesma cor em cada estado
 
 Arquivos: `sombra_tela.ts`, `sombra_cache.ts`, `sombra_blocos.ts`, `sombra_juntas.ts`, `sombra_e*.ts`, `sombra_indexada.ts`, `sombra_a*.ts`, `sombra_chao.ts`, `sombra_contorno.ts`, `sombra_faixa.ts`, `sombra_mistura.ts`, `caixa_sombra.ts`, `copa_sombra_simples.ts`
 
-O mapa da ALTA tem a densidade de 4096 no NATURAL (regra do operador) e a de 2048 no [ARTÍSTICO](#modo-artístico) (`ladoDoMapaDeSombra`). **A caixa** ([`caixa_sombra.ts`](../../web/src/caixa_sombra.ts), `caixaSombraPelaTela`) sai da pegada da vista no aspecto real da tela, com giro e sol livres, em volta do centro da tela.
+O mapa tem a densidade de 4096 no NATURAL (regra do operador) e a de 2048 no [ARTÍSTICO](#modo-artístico) (`ladoDoMapaDeSombra`). **A caixa** ([`caixa_sombra.ts`](../../web/src/caixa_sombra.ts), `caixaSombraPelaTela`) sai da pegada da vista no aspecto real da tela, com giro e sol livres, em volta do centro da tela.
 
 - O texel no mundo é fixo, e o mapa cresce com a caixa: quem a dimensiona é a vista íntima. São duas faixas de zoom (`FAIXAS_SOMBRA`), com sobreposição contra o vaivém da pinça: a caixa única redesenharia o mapa maior em todo zoom.
 - **A caixa anda** (`passoDaCaixa`): com topo ou chão além de `ALTURA_ACIMA` e `ALTURA_ABAIXO`, a vista passa do mapa de um lado e sobra mapa do outro. Ela vai, em texels inteiros, até caber o lido e mais `FOLGA_BORDA_U`. Vista maior que o mapa: só até a borda dela, e andando redesenha.
@@ -165,7 +164,7 @@ Na pinça a perspectiva abre do zero, na partida, a `ABERTURA_GRAUS` na mínima:
 A grama tem muitas camadas por pixel e a copa T3 é toda recortada por alfa: o fragmento é o custo, também no celular. As malhas são da [flora](flora.md); aqui, só como são desenhadas.
 
 - **Pré-passe de profundidade**, ligado no carpete (`prepasseCartoes`) e nas copas T3 (`prepasseCopasT3`): uma gêmea de cada malha grava só a profundidade, com o **mesmo vértice**, `invariant gl_Position` e os mesmos `discard`. A cor pinta depois em `EqualDepth`, sem gravar.
-  - A gêmea da copa lê na hora a geometria, o `count` cortado e os buffers da copa. Na BAIXA, sem T3, fica invisível.
+  - A gêmea da copa lê na hora a geometria, o `count` cortado e os buffers da copa. Com a copa ainda sem malha, fica invisível.
   - Mudou o vértice ou o `discard` da cor, muda o da gêmea.
 - **Lâmina mínima** (`laminaMinima`, `comLaminaMinima` em [`grama_view.ts`](../../web/src/grama_view.ts)): a cerda com menos de 1 px serrilha e pisca. O vértice empurra os lados até 1 px e a cor puxa para a média do gramado na fração que a lâmina de verdade não cobre.
 - **Cartão no contorno** (`cartaoAjustado`): o cartão do carpete é um quadrilátero em volta do desenho (`CARTAO_CONTORNO`), não o quadrado da textura, com os mesmos 4 vértices.

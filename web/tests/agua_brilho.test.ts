@@ -105,7 +105,7 @@ describe('água A4 — B2 (ligação sem GPU, não prova imagem/FPS)', () => {
     }
   });
 
-  it('liga cor, intensidade e vista ortográfica por uniforms em todos os perfis', () => {
+  it('liga cor, intensidade e vista ortográfica por uniforms nos dois modos', () => {
     const { ceu, atualizar } = preparar();
     const mat = materialAguaRasa();
     const shader = compilar(mat);

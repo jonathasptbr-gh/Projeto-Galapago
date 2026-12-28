@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { geometriaDaSombraSimples, simplificarCopaDaSombra } from '../src/copa_sombra_simples';
 import { lerContornosT3 } from '../src/copa_t3_view';
-import { carregarFloraT3, definirFolhagemT3, reiniciarFolhagemT3ParaTeste } from '../src/flora_detalhada';
+import { carregarFloraT3, reiniciarFolhagemT3ParaTeste } from '../src/flora_detalhada';
 import { chunksDaJanela, prepararJanela } from '../src/sim/mapa/preparo';
 import { resumoDaFlora } from '../src/sim/flora_plano';
 import { ARQUIVO_T3, criarFloraDeTeste, floraDoJogo, lerT3 } from './apoio/flora';
@@ -76,7 +76,6 @@ describe('a copa T3 nos atributos compactos', () => {
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
     reiniciarFolhagemT3ParaTeste();
-    definirFolhagemT3(true);
     COMPACTO.ligado = true;
   });
 

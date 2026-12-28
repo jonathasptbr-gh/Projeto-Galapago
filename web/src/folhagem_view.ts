@@ -27,9 +27,9 @@ import { ESCALA_ARVORE } from './sim/flora_plano';
  *   menos `vFolhaBaseY`), calculadas ANTES do vento. A neve precisa do grão
  *   preso à folha; se a posição acompanhasse o balanço, o grão escorregaria a
  *   cada rajada.
- * - `project_vertex` (vértice, só copa rígida): `hash(instância) < uQueda`
- *   compacta `transformed` em `vec3(0.0)` DEPOIS do vento — o triângulo vira
- *   degenerado e o tufo de folha some (o inverno derruba a copa). Fica em
+ * - `project_vertex` (vértice, só copa rígida): cada cartão cujo sorteio
+ *   fica abaixo de `uQuedaT3` se compacta em `vec3(0.0)` DEPOIS do vento — o
+ *   triângulo vira degenerado e a folha some (o inverno derruba a copa). Fica em
  *   `project_vertex` porque o patch de vento também ancora em `begin_vertex` e
  *   reescreve `transformed` ali; zerar antes dele não esconderia nada.
  * - `color_fragment` (fragmento): paleta da estação (A/B pelo hash da posição,
@@ -54,7 +54,6 @@ export interface UniformesFolhagem {
   uCopaA: { value: THREE.Vector3 };
   uCopaB: { value: THREE.Vector3 };
   uMistura: { value: number };
-  uQueda: { value: number };
   /** T3: fração de folhas caídas da copa (`desfolhaGradual` × o que a espécie perde); 0 nas perenes. */
   uQuedaT3: { value: number };
   /** R35: a parte que a árvore nova segura no inverno e 1 ÷ a escala da espécie (`folhasDaEspecie`). */
@@ -94,7 +93,6 @@ export function folhasDaEspecie(u: UniformesFolhagem, f: FolhagemDaEspecie): Uni
       uCopaA: { value: u.uCopaA.value.clone() },
       uCopaB: { value: u.uCopaB.value.clone() },
       uMistura: { value: e.folha === 'perene' ? 0 : u.uMistura.value },
-      uQueda: { value: e.cai * u.uQueda.value },
       uQuedaT3: { value: e.cai * u.uQuedaT3.value },
       uRetem: { value: new THREE.Vector2(e.retemNova, 1 / (ESCALA_ARVORE[e.especie as keyof typeof ESCALA_ARVORE] ?? 1)) },
     }));
@@ -103,12 +101,12 @@ export function folhasDaEspecie(u: UniformesFolhagem, f: FolhagemDaEspecie): Uni
   return todas[f.indice];
 }
 
-/** O sorteio por folha e por árvore; a queda na sombra (`criarSombraT3`, `criarSombraCopa`) usa o mesmo. */
+/** O sorteio por folha e por árvore; a queda na sombra (`criarSombraT3`) usa o mesmo. */
 export const HASH_FOLHA = glslHash('hashFolha');
 
 /**
  * R35: o que já caiu desta árvore — a nova (a escala dela sobre a da espécie,
- * `PORTE_NOVA`) segura parte da folha seca. Entra com `QUEDA_CODIGO` e `QUEDA_T3_CODIGO`.
+ * `PORTE_NOVA`) segura parte da folha seca. Entra com `QUEDA_T3_CODIGO`.
  */
 export const QUEDA_DECL = `uniform vec2 uRetem;
 ${HASH_FOLHA}
@@ -119,7 +117,6 @@ float quedaDaArvore(float queda, mat4 inst) {
 
 /** Declarações do vértice (antes do shader do Lambert). */
 const VERTICE_DECL = `uniform float uSemLua;
-uniform float uQueda;
 uniform float uQuedaT3;
 varying vec3 vFolhaNormal;
 varying vec2 vFolhaXZ;
@@ -154,21 +151,9 @@ const verticeCodigo = (rigido: boolean): string => `#include <begin_vertex>
       #endif`;
 
 /**
- * Antes do `project_vertex`, DEPOIS do vento: a copa rígida perde o tufo de
- * folha quando o hash da posição da instância cai abaixo de `uQueda`.
+ * Antes do `project_vertex`, DEPOIS do vento: a copa desfolha AOS POUCOS.
  * `transformed = vec3(0.0)` leva os três vértices ao mesmo ponto — triângulo
- * degenerado, sem fragmento (e sem custo de fragmento). A sombra da copa sem
- * T3 entra com este mesmo trecho (precisa de `uQueda` e `QUEDA_DECL`).
- */
-export const QUEDA_CODIGO = `#ifdef USE_INSTANCING
-        // Queda de folha: mesmo hash da cor, para o tufo que some ser sempre o
-        // mesmo dentro da estação (nada de folha piscando a cada quadro).
-        if (hashFolha(instanceMatrix[3].xz) < quedaDaArvore(uQueda, instanceMatrix)) transformed = vec3(0.0);
-      #endif
-      #include <project_vertex>`;
-
-/**
- * T3 (copa de ramos e billboards): a copa desfolha AOS POUCOS. Cada cartão
+ * degenerado, sem fragmento. Cada cartão
  * tem o seu sorteio (`aT3.w`; o billboard do miolo sorteia baixo e cai
  * primeiro), misturado a 25% com o hash da árvore para as copas vizinhas não
  * desfolharem iguais. `t3Escala` zera também o quad do billboard, que abre
@@ -186,7 +171,6 @@ export const QUEDA_T3_CODIGO = `float t3Escala = 1.0;
 const FRAGMENTO_DECL = `uniform vec3 uCopaA;
 uniform vec3 uCopaB;
 uniform float uMistura;
-uniform float uQueda;
 uniform float uBrilho;
 uniform float uNeveCopa;
 uniform float uMolhado;
@@ -246,7 +230,6 @@ export function criarFolhagem(cfg: unknown): UniformesFolhagem {
     uCopaA: { value: new THREE.Vector3(p.cor_a[0], p.cor_a[1], p.cor_a[2]) },
     uCopaB: { value: new THREE.Vector3(p.cor_b[0], p.cor_b[1], p.cor_b[2]) },
     uMistura: { value: p.mistura },
-    uQueda: { value: p.queda },
     uQuedaT3: { value: desfolhaGradual(0.3) },
     uRetem: { value: new THREE.Vector2(0, 1) },
     uBrilho: { value: p.brilho },
@@ -300,11 +283,10 @@ export function atualizarFolhagem(
     ESCRITAS.set(u, data);
     especies.forEach((e, i) => {
       const f = FOLHAGENS[i];
-      const pe = paletaDaEspecie(cfg, f, ano, paletaDe);
+      const pe = paletaDaEspecie(cfg, f, paletaDe);
       e.uCopaA.value.fromArray(pe.cor_a).multiplyScalar(tom);
       e.uCopaB.value.fromArray(pe.cor_b).multiplyScalar(tom);
       e.uMistura.value = pe.mistura;
-      e.uQueda.value = pe.queda;
       e.uQuedaT3.value = folhaCaida(f, ano);
       e.uRetem.value.x = f.retemNova;
     });
@@ -312,7 +294,6 @@ export function atualizarFolhagem(
   u.uCopaA.value.set(p.cor_a[0], p.cor_a[1], p.cor_a[2]).multiplyScalar(tom);
   u.uCopaB.value.set(p.cor_b[0], p.cor_b[1], p.cor_b[2]).multiplyScalar(tom);
   u.uMistura.value = p.mistura;
-  u.uQueda.value = p.queda;
   u.uQuedaT3.value = desfolhaGradual(ano);
   u.uBrilho.value = p.brilho;
 
@@ -332,22 +313,20 @@ export function atualizarFolhagem(
  * Aplica o patch de folhagem num `MeshLambertMaterial` que já pode ter o patch
  * de VENTO (é o caso das copas): este só acrescenta âncoras próprias.
  *
- * `rigido` distingue a copa de árvore (perde folha inteira e recebe a paleta
+ * `rigido` distingue a copa de árvore (perde folha a folha e recebe a paleta
  * cheia) do sub-bosque/capim (só ondula, 65% de paleta e nunca some).
  */
 export function aplicarFolhagem(
   mat: THREE.MeshLambertMaterial,
   u: UniformesFolhagem,
-  rigido: boolean,
-  /** T3: a copa de ramos — queda por cartão (`aT3.w`) em vez da árvore inteira. */
-  cartoes = false
+  rigido: boolean
 ): void {
-  encadearRemendo(mat, `folhagem-${rigido ? 'r' : 'f'}${cartoes ? '-t3' : ''}`, (shader) => remendar(shader, {
+  encadearRemendo(mat, `folhagem-${rigido ? 'r-t3' : 'f'}`, (shader) => remendar(shader, {
     uniforms: { ...u },
     verticeDecl: VERTICE_DECL,
     vertice: [
       ['#include <begin_vertex>', verticeCodigo(rigido)],
-      ...(rigido ? [['#include <project_vertex>', cartoes ? QUEDA_T3_CODIGO : QUEDA_CODIGO] as const] : []),
+      ...(rigido ? [['#include <project_vertex>', QUEDA_T3_CODIGO] as const] : []),
     ],
     fragmentoDecl: FRAGMENTO_DECL,
     fragmento: [

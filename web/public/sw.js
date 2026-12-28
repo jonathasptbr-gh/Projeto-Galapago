@@ -2,7 +2,7 @@
 //
 // O build preenche os marcadores: a revisão (muda quando qualquer byte muda e
 // faz o navegador instalar esta versão), o mapa `caminho → hash` de cada
-// arquivo e a lista do que é sob demanda (só uma qualidade usa).
+// arquivo e a lista do que é sob demanda (grande, e não precisa vir antes da página).
 //
 // - Um cache só e persistente (`galapago-web-arquivos`). A chave de cada
 //   arquivo é a URL com `?v=<hash>` (os `assets/` já têm hash no nome). A
@@ -94,7 +94,7 @@ self.addEventListener('install', (event) => {
     const cache = await caches.open(CACHE);
     const obrigatorios = Object.entries(ARQUIVOS).filter(([nome]) => !sobDemanda.has(nome));
     await emParalelo(obrigatorios, 4, ([nome, hash]) => garantir(cache, nome, hash));
-    // Sob demanda que este aparelho já usava (a copa T3 na alta): a versão
+    // Sob demanda que este aparelho já usava (a copa T3, os sons): a versão
     // nova dele vem junto, para o offline continuar igual. Falha não impede.
     const usados = new Set((await cache.keys()).map((r) => new URL(r.url).pathname));
     for (const nome of SOB_DEMANDA) {

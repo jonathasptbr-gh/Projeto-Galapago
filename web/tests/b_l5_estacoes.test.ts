@@ -41,7 +41,7 @@ function base(dia: number): number {
 }
 
 function vetor(p: PaletaFolhagem): number[] {
-  return [...p.cor_a, ...p.cor_b, p.mistura, p.queda, p.brilho];
+  return [...p.cor_a, ...p.cor_b, p.mistura, p.brilho];
 }
 
 describe('B7 — temperatura sem degrau na virada', () => {
@@ -120,7 +120,7 @@ describe('B8 — paleta das copas sem degrau na virada', () => {
       const u = criarFolhagem(FOLHA);
       const et = tempo(dias).estado();
       atualizarFolhagem(u, et.estacao, null, 0, 0, new THREE.Vector3(0, 1, 0), new THREE.Color(1, 1, 1), fracaoDoAno(et));
-      return { a: u.uCopaA.value.toArray(), queda: u.uQueda.value };
+      return { a: u.uCopaA.value.toArray(), queda: u.uQuedaT3.value };
     };
     const antes = copa(55.99);
     const depois = copa(56);
@@ -129,7 +129,6 @@ describe('B8 — paleta das copas sem degrau na virada', () => {
     // Uma semana depois, o outono cheio.
     const outono = copa(63);
     expect(outono.a).toEqual(paletaDaEstacao(FOLHA, 2).cor_a);
-    expect(outono.queda).toBe(paletaDaEstacao(FOLHA, 2).queda);
   });
 
   it('fora da primeira semana, é a paleta da estação (calendário preservado)', () => {
@@ -140,17 +139,12 @@ describe('B8 — paleta das copas sem degrau na virada', () => {
     }
   });
 
-  it('brotação no começo da primavera; jogo novo (dia 9) com a primavera inteira', () => {
-    // A copa sem T3 sai da queda do inverno (0,7) e chega à da primavera na semana 1.
-    expect(paletaDoAno(FOLHA, 0).queda).toBeCloseTo(paletaDaEstacao(FOLHA, 3).queda, 9);
-    expect(paletaDoAno(FOLHA, 3.5 / 112).queda).toBeLessThan(paletaDaEstacao(FOLHA, 3).queda);
-    expect(paletaDoAno(FOLHA, 3.5 / 112).queda).toBeGreaterThan(paletaDaEstacao(FOLHA, 0).queda);
+  it('jogo novo (dia 9) com a primavera inteira', () => {
     const u = criarFolhagem(FOLHA);
     const et = new Tempo(CAL, { segundos: segundosDoJogoNovo(CAL) }).estado();
     atualizarFolhagem(u, et.estacao, null, 0, 0, new THREE.Vector3(0, 1, 0), new THREE.Color(1, 1, 1), fracaoDoAno(et));
     const primavera = paletaDaEstacao(FOLHA, 0);
     expect(u.uCopaA.value.toArray()).toEqual(primavera.cor_a);
-    expect(u.uQueda.value).toBe(primavera.queda);
     expect(u.uQuedaT3.value).toBe(0);
   });
 

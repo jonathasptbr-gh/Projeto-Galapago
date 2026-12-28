@@ -213,7 +213,6 @@ interface Anel {
 export interface QuadroAnel {
   dt: number;
   sopro: ArrayLike<number>;
-  orcamento?: number;
   /** A peça que há no chão neste ponto: folha sob copa que solta folha, lâmina fora dela. */
   peca: (x: number, z: number, sorteio: number) => PecaDoLugar;
 }
@@ -248,7 +247,7 @@ export class AnelDoPulo {
     for (const a of this.aneis) a.idade += dt;
     while (this.aneis.length && this.aneis[0].idade > VIDA) this.aneis.shift();
     const s = q.sopro;
-    if (s[5] > 0 && s[4] < SOPRO_NOVO_S && !(this.antes[5] > 0 && mesmoSopro(this.antes, 0, s, 0))) this.nascer(s, clamp01(q.orcamento ?? 1));
+    if (s[5] > 0 && s[4] < SOPRO_NOVO_S && !(this.antes[5] > 0 && mesmoSopro(this.antes, 0, s, 0))) this.nascer(s);
     for (let i = 0; i < 8; i++) this.antes[i] = s[5] > 0 ? s[i] : 0;
     for (const a of this.aneis) {
       // O chão é lido uma coluna por quadro, sempre adiante da frente.
@@ -297,7 +296,7 @@ export class AnelDoPulo {
     if (falta - p.desceu > 0.01 && n.idade < VIDA - F.repouso_s[1]) p.chega = Math.max(p.chega, n.idade);
   }
 
-  private nascer(s: ArrayLike<number>, orc: number): void {
+  private nascer(s: ArrayLike<number>): void {
     const r = this.rng;
     const dx = s[2] - s[0], dz = s[3] - s[1];
     if (![s[0], s[1], dx, dz].every(Number.isFinite)) return;
@@ -308,13 +307,12 @@ export class AnelDoPulo {
     const angulos = Array.from({ length: n }, (_v, i) => ((i + vira + r.range(-A.desvio, A.desvio)) / n) * 2 * Math.PI);
     // Um jeito por direção, com fita ou sem.
     const jeitos = angulos.map(() => ({ larga: r.range(0.7, 1.3), alfa: r.range(0.65, 1), atraso: r.range(0, A.atraso_s), fase: r.range(0, 100) }));
-    const m = Math.floor(PECAS_ANEL * orc);
     this.aneis.push({
       sopro: Float32Array.from(s), x: s[0] + dx / 2, z: s[1] + dz / 2, meia: Math.hypot(dx, dz) / 2, rumo: Math.atan2(dz, dx),
       idade: Math.max(0, s[4]), sucedido: -1,
       angulos,
       chao: new Float64Array(n * COLUNAS), ar: new Float64Array(n * COLUNAS), lidas: 0, ate: new Float64Array(n).fill(Infinity),
-      pecas: this.sortear(m),
+      pecas: this.sortear(),
       fitas: [],
     });
     // Vãos desiguais em volta: repartidas por igual, liam como raios desenhados.
@@ -330,12 +328,12 @@ export class AnelDoPulo {
   }
 
   /** As peças de um anel: a maior parte em punhados desiguais, o resto solto em volta. */
-  private sortear(m: number): Peca[] {
+  private sortear(): Peca[] {
     const r = this.rng, faixa = (f: readonly number[]): number => r.range(f[0], f[1]);
     /** Sorteio que cai mais perto do zero (−1 a 1). */
     const perto = (): number => r.next() + r.next() - 1;
     const punhados = Array.from({ length: F.punhados }, (_v, k) => ({ a: ((k + r.next()) / F.punhados) * 2 * Math.PI, m: r.range(-F.punhado_m, F.punhado_m) }));
-    return Array.from({ length: m }, () => {
+    return Array.from({ length: PECAS_ANEL }, () => {
       // O quadrado enche uns punhados e quase esvazia outros: ficam falhas.
       const g = r.next() < F.no_punhado ? punhados[Math.floor(F.punhados * r.next() ** 2)] : null;
       const a = g ? g.a + F.punhado_rad * perto() : r.range(0, 2 * Math.PI);

@@ -187,8 +187,8 @@ describe('R22 — folhas pelas árvores em volta', () => {
     expect(pesoDaCopa({ ...c, raio: 3 })).toBeGreaterThan(pesoDaCopa(c));
     expect(pesoDaCopa({ ...c, raio: 30 })).toBe(pesoDaCopa({ ...c, raio: 60 }));
     expect(folhasNoAr(1e6, 1)).toBe(MAX_SOLTAS - MAX_GRAMA);
-    const s = rodar(novas(), 10, { copas: mata(80), intensidade: 1, orcamento: 0.5 });
-    expect(s.quantas()).toBeLessThanOrEqual(MAX_SOLTAS / 2);
+    const s = rodar(novas(), 10, { copas: mata(80), intensidade: 1 });
+    expect(s.quantas()).toBeLessThanOrEqual(MAX_SOLTAS);
   });
 });
 

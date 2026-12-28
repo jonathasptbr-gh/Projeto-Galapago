@@ -97,7 +97,7 @@ describe('caixa da sombra pela tela (lote 12)', () => {
       const longe = caixaDaSombra(aspecto, 4096, 16384, FAIXAS_SOMBRA.longe);
       expect(longe.mapaX * longe.mapaY).toBeLessThan(perto.mapaX * perto.mapaY);
     }
-    // Celular em pé (ALTA): no zoom de partida, menos texels que a caixa única de 0.1.45 (4608 × 3904).
+    // Celular em pé: no zoom de partida, menos texels que a caixa única de 0.1.45 (4608 × 3904).
     const longe = caixaDaSombra(411 / 839, 4096, 16384, FAIXAS_SOMBRA.longe);
     expect(longe.mapaX * longe.mapaY).toBeLessThan(4608 * 3904);
     // As faixas se sobrepõem e juntas cobrem a pinça toda.
@@ -211,7 +211,7 @@ describe('caixa da sombra pela tela (lote 12)', () => {
   });
 });
 
-describe('RECO-01 — o mapa da outra faixa volta depois do giro, da janela e da qualidade', () => {
+describe('RECO-01 — o mapa da outra faixa volta depois do giro, da janela e da partida', () => {
   type Faixa = 'perto' | 'longe';
   const outra = (f: Faixa): Faixa => (f === 'perto' ? 'longe' : 'perto');
   const RETRATO = 720 / 1470;
@@ -297,10 +297,10 @@ describe('RECO-01 — o mapa da outra faixa volta depois do giro, da janela e da
     expect(n).toBe(2);
   });
 
-  it('o `main` pede o mapa da outra faixa no `resize` e na troca de qualidade', () => {
+  it('o `main` pede o mapa da outra faixa no `resize` e na partida', () => {
     const main = readFileSync(new URL('../src/main.ts', import.meta.url), 'utf8');
     expect(main).toMatch(/const refazerOutraFaixa = aposAssentar\(alocarOutraFaixa, \w+\);/);
-    for (const f of ['aplicarQualidade', 'resize']) {
+    for (const f of ['aplicarResolucaoESombra', 'resize']) {
       const corpo = main.split(`function ${f}(): void {`)[1].split('\n}\n')[0];
       expect(corpo.indexOf('refazerOutraFaixa();'), f).toBeGreaterThan(corpo.indexOf('ajustarCaixaSombra()'));
     }

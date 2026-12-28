@@ -95,12 +95,9 @@ describe('o desenho lê a tabela', () => {
     for (const f of FOLHAGENS) {
       const c = m.copas[f.indice];
       for (const mat of [c.t3, c.deitadaT3]) expect(compilar(mat).uniforms.uQuedaT3.value, f.nome).toBe(f.cai);
-      // Sem cartões a copa cai inteira ou não cai: a semiperene fica.
-      for (const mat of [c.estilo, c.deitadaEstilo]) expect(compilar(mat).uniforms.uQueda.value, f.nome).toBe(f.folha === 'caduca' ? 1 : 0);
-      const st3 = compilar(c.sombraT3, THREE.ShaderLib.depth), se = compilar(c.sombraEstilo, THREE.ShaderLib.depth), t3 = compilar(c.t3), estilo = compilar(c.estilo);
+      const st3 = compilar(c.sombraT3, THREE.ShaderLib.depth), t3 = compilar(c.t3);
       expect(st3.uniforms.uQuedaT3).toBe(t3.uniforms.uQuedaT3);
-      expect(se.uniforms.uQueda).toBe(estilo.uniforms.uQueda);
-      for (const s of [st3, se]) expect(s.uniforms.uRetem).toBe(t3.uniforms.uRetem);
+      expect(st3.uniforms.uRetem).toBe(t3.uniforms.uRetem);
       if (f.especie !== 'salgueiro') expect(c.t3.customProgramCacheKey()).toBe(m.copas[0].t3.customProgramCacheKey());
     }
   });
@@ -120,7 +117,7 @@ describe('o desenho lê a tabela', () => {
     const { m } = montar();
     for (const f of FOLHAGENS) {
       const c = m.copas[f.indice];
-      for (const s of [compilar(c.t3), compilar(c.estilo), compilar(c.sombraT3, THREE.ShaderLib.depth), compilar(c.sombraEstilo, THREE.ShaderLib.depth)]) {
+      for (const s of [compilar(c.t3), compilar(c.sombraT3, THREE.ShaderLib.depth)]) {
         expect(s.vertexShader).toContain('queda * (1.0 - uRetem.x * (1.0 - smoothstep(0.70, 1.05, length(inst[1].xyz) * uRetem.y)))');
         expect((s.uniforms.uRetem.value as THREE.Vector2).toArray()).toEqual([f.retemNova, 1 / ESCALA_ARVORE[f.especie as keyof typeof ESCALA_ARVORE]]);
       }
@@ -142,8 +139,7 @@ describe('o desenho lê a tabela', () => {
     const { m, em } = montar();
     for (const f of FOLHAGENS) {
       const malha = `Folhas_${f.especie[0].toUpperCase()}${f.especie.slice(1)}_${f.variante}`;
-      expect(copaDaCaida(m, nomeDaCopaCaida('folhosa', malha), true), malha).toBe(m.copas[f.indice].deitadaT3);
-      expect(copaDaCaida(m, nomeDaCopaCaida('folhosa', malha), false), malha).toBe(m.copas[f.indice].deitadaEstilo);
+      expect(copaDaCaida(m, nomeDaCopaCaida('folhosa', malha)), malha).toBe(m.copas[f.indice].deitadaT3);
     }
     em(VERAO);
     for (const c of m.copas) {

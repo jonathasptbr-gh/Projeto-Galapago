@@ -5,8 +5,8 @@
  *
  * A copa da caída recente deixou de ser um desenho à parte (cartões de cor
  * por vértice, que saíram): agora é a MESMA copa em pé da
- * espécie da árvore que caiu (`Folhas_<Espécie>_<n>`, a T3 do atlas na alta e
- * na média, a do estilo na baixa), só deitada e assentada acima do capim. O
+ * espécie da árvore que caiu (`Folhas_<Espécie>_<n>`, a T3 do
+ * atlas), só deitada e assentada acima do capim. O
  * jogo a desenha com o programa das copas (cor, atlas, luz, estação), sem a
  * dobra do vento do B50 (`copa_caida_view`).
  *
@@ -83,34 +83,26 @@ export function lerNomeDaCopaCaida(nome: string): { base: string; copa: string |
   return i < 0 ? { base: nome, copa: null } : { base: nome.slice(0, i), copa: nome.slice(i + 1) };
 }
 
-/** Uma copa (T3 ou do estilo): posição, normal, cor e, se houver, atlas, billboard e pêndulo. */
+/** Uma copa T3: posição, normal, cor, billboard (`b`, com o sorteio do cartão) e, se houver, atlas e pêndulo. */
 export interface MalhaCopaDeitavel {
   v: number[];
   n: number[];
   c: string[];
   uv?: number[];
-  b?: number[];
+  b: number[];
   p?: number[];
-}
-
-/** 0–1 por triângulo (estável): o sorteio da folha da copa do estilo, sem `b`. */
-function sorteioDoTriangulo(t: number): number {
-  const s = Math.sin(t * 12.9898 + 78.233) * 43758.5453;
-  return s - Math.floor(s);
 }
 
 /**
  * B49c: só os cartões que ficam (fração `folhas`): o sorteio do cartão (`b.w`
- * do 1º vértice) ou, sem `b`, o do triângulo. Todos os atributos por vértice
- * vão juntos.
+ * do 1º vértice). Todos os atributos por vértice vão juntos.
  */
 export function rarearCopa<M extends MalhaCopaDeitavel>(m: M, folhas: number = COPA_DEITADA.folhas): M {
   if (folhas >= 1) return m;
   const nt = m.c.length / 3;
   const fica: number[] = [];
   for (let t = 0; t < nt; t++) {
-    const w = m.b ? m.b[t * 12 + 3] : sorteioDoTriangulo(t);
-    if (w < folhas) fica.push(t);
+    if (m.b[t * 12 + 3] < folhas) fica.push(t);
   }
   const por = <T>(a: readonly T[] | undefined, k: number): T[] | undefined => {
     if (!a) return undefined;
@@ -118,11 +110,11 @@ export function rarearCopa<M extends MalhaCopaDeitavel>(m: M, folhas: number = C
     for (const t of fica) for (let j = t * 3 * k; j < (t + 1) * 3 * k; j++) out.push(a[j]);
     return out;
   };
-  const out = { ...m, v: por(m.v, 3)!, n: por(m.n, 3)!, c: por(m.c, 1)! };
+  const out = { ...m, v: por(m.v, 3)!, n: por(m.n, 3)!, c: por(m.c, 1)!, b: por(m.b, 4)! };
   if (m.uv) out.uv = por(m.uv, 2);
   // B53: os que ficam são os de sorteio baixo, que o outono derruba primeiro; espalhado de
   // novo em 0–1, a caída perde as folhas no ritmo da árvore de pé, e não toda na metade dele.
-  if (m.b) out.b = por(m.b, 4)!.map((x, i) => (i % 4 === 3 ? x / folhas : x));
+  out.b = out.b.map((x, i) => (i % 4 === 3 ? x / folhas : x));
   if (m.p) out.p = por(m.p, 3);
   return out;
 }

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import {
+  desfolhaGradual,
   PADRAO,
   paletaDaEstacao,
   passoMolhado,
@@ -33,7 +34,7 @@ function clima(p: Partial<Tempo> = {}): Tempo {
 }
 
 describe('folhagem (regra pura)', () => {
-  it('a paleta das quatro estações muda a mata (outono ≠ verão, inverno perde folha)', () => {
+  it('a paleta das quatro estações muda a mata (outono ≠ verão, inverno marrom)', () => {
     const p = [0, 1, 2, 3].map((e) => paletaDaEstacao(BASE, e));
 
     // Primavera mais viva: mistura maior que a do verão (o verão já é verde).
@@ -41,12 +42,9 @@ describe('folhagem (regra pura)', () => {
     // Outono puxa para amarelo/vermelho: o vermelho da cor A domina o verde.
     expect(p[2].cor_a[0]).toBeGreaterThan(p[2].cor_a[1]);
     expect(p[2].cor_a).not.toEqual(p[1].cor_a);
-    // Primavera e verão são verdes de fato; no inverno muita folha cai e a paleta fica marrom-acinzentada.
+    // Primavera e verão são verdes de fato; no inverno a paleta fica marrom-acinzentada.
     for (const e of [0, 1]) for (const c of [p[e].cor_a, p[e].cor_b]) expect(c[1]).toBeGreaterThan(1.5 * Math.max(c[0], c[2]));
-    expect(p[3].queda).toBeGreaterThan(0.5);
     for (const [r, g, b] of [p[3].cor_a, p[3].cor_b]) { expect(r).toBeGreaterThan(g); expect(g).toBeGreaterThan(b); expect(b / r).toBeGreaterThan(0.6); }
-    // Verão não derruba folha nenhuma.
-    expect(p[1].queda).toBe(0);
     // Estação fora da faixa cai na última; NaN cai na primavera.
     expect(paletaDaEstacao(BASE, 99)).toEqual(p[3]);
     expect(paletaDaEstacao(BASE, Number.NaN)).toEqual(p[0]);
@@ -149,8 +147,6 @@ describe('folhagem (regra pura)', () => {
       const p = paletaDaEstacao(vazio, e);
       expect(p.mistura).toBeGreaterThanOrEqual(0);
       expect(p.mistura).toBeLessThanOrEqual(1);
-      expect(p.queda).toBeGreaterThanOrEqual(0);
-      expect(p.queda).toBeLessThanOrEqual(1);
       expect(p.brilho).toBeGreaterThanOrEqual(0);
       expect(p.brilho).toBeLessThanOrEqual(1);
     }
@@ -222,7 +218,7 @@ describe('folhagem (patch de shader)', () => {
       'uCopaA',
       'uCopaB',
       'uMistura',
-      'uQueda',
+      'uQuedaT3',
       'uBrilho',
       'uNeveCopa',
       'uMolhado',
@@ -233,7 +229,7 @@ describe('folhagem (patch de shader)', () => {
     }
 
     // Programa próprio, mas com a chave do vento preservada.
-    expect(mat.customProgramCacheKey()).toBe('leaf-teste|folhagem-r');
+    expect(mat.customProgramCacheKey()).toBe('leaf-teste|folhagem-r-t3');
   });
 
   it('a copa flexível não esconde instância e usa 65% da paleta', () => {
@@ -268,7 +264,7 @@ describe('folhagem (patch de shader)', () => {
     expect(u.uCopaA.value.toArray()).toEqual(outono.cor_a);
     expect(u.uCopaB.value.toArray()).toEqual(outono.cor_b);
     expect(u.uMistura.value).toBe(outono.mistura);
-    expect(u.uQueda.value).toBe(outono.queda);
+    expect(u.uQuedaT3.value).toBe(desfolhaGradual(2.5 / 4));
     expect(u.uBrilho.value).toBe(outono.brilho);
     expect(u.uNeveCopa.value).toBeCloseTo(0.075, 6); // 0,0003 × 1 × 250 s de jogo
     expect(u.uMolhado.value).toBeCloseTo(0.5, 6); // meia-vida de 1,5 s
@@ -279,7 +275,7 @@ describe('folhagem (patch de shader)', () => {
 
     // Sem clima, o que estava na folha não muda (dt zero) e a Estação muda.
     atualizarFolhagem(u, 3, null, 0, 0, new THREE.Vector3(0, 1, 0), new THREE.Color(1, 1, 1));
-    expect(u.uQueda.value).toBe(PADRAO.estacoes[3].queda);
+    expect(u.uQuedaT3.value).toBe(1);
     expect(u.uNeveCopa.value).toBeCloseTo(0.075, 6);
   });
 });

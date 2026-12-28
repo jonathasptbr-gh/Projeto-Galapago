@@ -64,7 +64,7 @@ describe('AC12 — vento visível', () => {
     expect(s.particulasVivas).toBe(0);
   });
 
-  it('o pool tem teto: o vento forte sem parar nunca passa do orçamento', () => {
+  it('o pool tem teto: o vento forte sem parar nunca passa dele', () => {
     const s = new VentoVisivel(2);
     let maxP = 0;
     for (let i = 0; i < 1200; i++) {
@@ -73,12 +73,6 @@ describe('AC12 — vento visível', () => {
     }
     expect(maxP).toBeGreaterThan(0);
     expect(maxP).toBeLessThanOrEqual(MAX_PARTICULAS);
-    // A metade do orçamento (BAIXA) segura a metade.
-    const b = new VentoVisivel(3);
-    for (let i = 0; i < 1200; i++) {
-      b.atualizar(quadro(vento(1.5, 2), { dt: 0.05, orcamento: 0.5 }), () => chao({ terra: 1 }));
-      expect(b.particulasVivas).toBeLessThanOrEqual(MAX_PARTICULAS / 2);
-    }
     // Passado o vento, o ar limpa.
     for (let i = 0; i < 120; i++) s.atualizar(quadro(vento(0)), () => chao({ terra: 1 }));
     expect(s.particulasVivas).toBe(0);

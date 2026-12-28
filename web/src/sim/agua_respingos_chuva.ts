@@ -40,11 +40,11 @@ export const VERTICES_POR_PEDACO = 4000;
 const FILEIRAS_POR_PEDACO = 4;
 
 /** Gotas no ar em cada ladrilho para esta chuva (múltiplo de `GOTAS_POR_PINGO`); sem pingo no ar, zero. */
-export function gotasNoLadrilho(chuva: number, escala = 1): number {
+export function gotasNoLadrilho(chuva: number): number {
   const c = Math.min(1, chuvaQueCai(chuva));
-  if (!(c > 0 && escala > 0)) return 0;
-  const gotas = CFG_RESPINGOS_CHUVA.por_area * escala * c ** CFG_RESPINGOS_CHUVA.expoente * LADO_LADRILHO ** 2;
-  return Math.max(1, Math.round(gotas / GOTAS_POR_PINGO)) * GOTAS_POR_PINGO;
+  if (!(c > 0)) return 0;
+  const gotas = CFG_RESPINGOS_CHUVA.por_area * c ** CFG_RESPINGOS_CHUVA.expoente * LADO_LADRILHO ** 2;
+  return Math.round(gotas / GOTAS_POR_PINGO) * GOTAS_POR_PINGO;
 }
 
 /** O sorteio (0..1) do ladrilho de canto `x`, `z` (mundo): cada um tem os pingos noutros lugares e instantes. */

@@ -695,8 +695,8 @@ describe('cache do mapa de sombra no passe (L3.5)', () => {
     quadro(f, m);
     quadro(f, m);
     // Produtores: sem objeto redesenha; com objeto, só se cair na região (C4).
-    invalidarSombra('qualidade');
-    expect(quadro(f, m)).toMatchObject({ ultimo: 'redesenho', motivo: 'qualidade' });
+    invalidarSombra('partida');
+    expect(quadro(f, m)).toMatchObject({ ultimo: 'redesenho', motivo: 'partida' });
     invalidarSombra('chunks', m.longe);
     expect(quadro(f, m).ultimo).toBe('remendo');
     invalidarSombra('chunks', m.arvore);

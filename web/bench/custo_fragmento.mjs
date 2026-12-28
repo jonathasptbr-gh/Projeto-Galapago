@@ -1,7 +1,7 @@
 // DS44 — quanto cada material custa no fragmento, contado no quadro de verdade das estações do ensaio.
 //
 //   node bench/custo_fragmento.mjs [--estacoes lago,campo] [--saida arq.json] [--programas pasta]
-//        [--pesos pesos.json] [--largura 412 --altura 826] [--busca qualidade=media] [--antes "código da página"]
+//        [--pesos pesos.json] [--largura 412 --altura 826] [--busca modo=artistico] [--antes "código da página"]
 //     em `web/`, depois de `pnpm build`. O tamanho padrão é o do segundo aparelho: alvo de 720 × 1444.
 //
 // Cada fragmento compilado leva um contador próprio: ele soma as leituras de textura que FEZ (laço e desvio contam pelo
