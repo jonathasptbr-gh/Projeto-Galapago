@@ -136,7 +136,7 @@ vec3 planoGrama(float quente) {
         // Três tons pela face e pela altura: base escura, meio, topo claro.
         float cima = normalize(vFolhaNormal).y, alto = (vFolhaY - vFolhaBaseY) / ${F(P.plantaAlta)};
         float k = 0.55 * cima + 0.6 * alto;
-        diffuseColor.rgb *= ${/f2/.test(n) ? 'vec3(0.40, 0.52, 0.46)' : 'vec3(0.86, 1.06, 0.90)'} * mix(mix(0.50, 0.86, smoothstep(0.34, 0.42, k)), 1.30, smoothstep(0.74, 0.82, k));
+        diffuseColor.rgb *= ${/f2/.test(n) ? 'vec3(0.26, 0.38, 0.34)' : 'vec3(0.86, 1.06, 0.90)'} * mix(mix(0.50, 0.86, smoothstep(0.34, 0.42, k)), 1.30, smoothstep(0.74, 0.82, k));
         normal = (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz;
       }`, n);
     },
@@ -176,7 +176,7 @@ vec3 planoGrama(float quente) {
         float beira = 1.0 - smoothstep(0.10 - am, 0.10 + am, m);
         float espuma = max(beira, smoothstep(0.20, 0.26, aguaEspumaLinha - aguaRiscosLinha - 0.25 * beira));
         cor = mix(cor, ${V(a.espuma)}, espuma);
-        outgoingLight = cor * mix(irr, vec3(dot(irr, vec3(0.2126, 0.7152, 0.0722))), mix(0.45, 0.85, espuma));
+        outgoingLight = cor * mix(irr, vec3(dot(irr, vec3(0.2126, 0.7152, 0.0722))), mix(0.45, 0.85, espuma)) * mix(0.42, 1.0, smoothstep(0.05, 0.45, max(uAguaLuz.r, max(uAguaLuz.g, uAguaLuz.b))));
         diffuseColor.a = aguaCobertura * mix(0.82, 1.0, max(espuma, smoothstep(-aa, aa, pr - ${F(a.l1)})));
       }
       #include <opaque_fragment>`, n);
@@ -220,6 +220,7 @@ vec3 planoGrama(float quente) {
     chuva(s, n) {
       troca(s, 'fragmentShader', '1.0 - smoothstep(0.35, 1.0, abs(vLado))', '1.0 - smoothstep(0.75, 1.0, abs(vLado))', n);
       troca(s, 'fragmentShader', 'mix(1.0, 0.45, vCauda)', '1.0', n);
+      troca(s, 'fragmentShader', 'vec4(vCor,', 'vec4(dot(vCor, vec3(0.2126, 0.7152, 0.0722)) * vec3(1.05, 1.22, 1.32),', n);
       troca(s, 'vertexShader', 'aLado * uLargura', 'aLado * (aFase > 0.45 ? 1.5 * uLargura : 0.0)', n);
       troca(s, 'vertexShader', '(0.75 + 0.5 * aFase)', '1.5', n);
     },
@@ -252,7 +253,103 @@ vec3 planoGrama(float quente) {
     m.customProgramCacheKey = () => `${chaveFixa()}|plano:${ligado[g] || ligado.sombra ? JSON.stringify([CARGA, !!ligado[g], !!ligado.sombra, P]) : ''}`;
   }
 
+  // Uma gota de três tons, virada para a câmera, no lugar dos triângulos cruzados que somam luz.
+  let geoAntes = null, geoChama = null;
+  function chama(liga) {
+    const o = window.__cena.getObjectByName('fogo:chamas');
+    if (!o) return;
+    geoAntes ??= o.geometry;
+    if (!geoChama) {
+      const B = Object.getPrototypeOf(geoAntes.constructor.prototype).constructor === Object ? geoAntes.constructor : geoAntes.constructor;
+      const A = geoAntes.attributes.position.constructor, pos = [], cor = [];
+      const gota = (l, h, y0, dx, c) => {
+        const perfil = [[0, 0], [0.62, 0.05], [1, 0.26], [0.86, 0.48], [0.45, 0.72], [0.16, 0.88]], borda = [];
+        for (const [x, y] of perfil) borda.push([x * l + dx * y * y, y0 + y * h]);
+        borda.push([dx * 1.2, y0 + h]);
+        for (const [x, y] of perfil.slice().reverse()) borda.push([-x * l + dx * y * y, y0 + y * h]);
+        for (let i = 1; i < borda.length - 1; i++) for (const q of [borda[0], borda[i], borda[i + 1]]) { pos.push(q[0], q[1], 0); cor.push(...c); }
+      };
+      gota(0.36, 1.05, 0, 0.12, [1.0, 0.16, 0.02]); gota(0.24, 0.72, 0.02, 0.06, [1.0, 0.45, 0.03]); gota(0.12, 0.40, 0.04, 0, [1.0, 0.86, 0.32]);
+      geoChama = new B();
+      geoChama.setAttribute('position', new A(new Float32Array(pos), 3));
+      geoChama.setAttribute('color', new A(new Float32Array(cor), 3));
+      o.material.__c = [o.material.onBeforeCompile, o.material.customProgramCacheKey];
+    }
+    const m = o.material;
+    o.geometry = liga ? geoChama : geoAntes;
+    m.vertexColors = liga;
+    if (liga) {
+      m.onBeforeCompile = (s) => { s.vertexShader = s.vertexShader.replace('#include <project_vertex>', `vec4 mvPosition = modelViewMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+      mvPosition.xy += transformed.xy * vec2(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz));
+      gl_Position = projectionMatrix * mvPosition;`).replace('#include <color_vertex>', 'vColor = vec3(1.0);\n vColor.rgb *= color.rgb;'); };
+      m.customProgramCacheKey = () => `chama${CARGA}`;
+    } else [m.onBeforeCompile, m.customProgramCacheKey] = m.__c;
+  }
+
+  /*
+   * Resolução interna menor com o contorno refeito. A cena desenha num alvo de `lado` px no lado curto; o passe final segue
+   * em 720. Numa arte de cores chapadas, a borda ampliada é só a transição entre duas cores: o passe acha as duas (a mais
+   * escura e a mais clara em volta), mede de que lado o pixel está por um peso macio (B-spline 3×3) e corta no meio.
+   */
+  const CONTORNO = `
+        uniform float uPlanoEscala;
+        uniform float uPlanoTraco;
+        vec3 planoContorno(vec2 uv) {
+          vec2 p = uv * uResolution, c = floor(p) + 0.5, f = p - c;
+          vec3 wx = vec3(0.5 * (0.5 - f.x) * (0.5 - f.x), 0.75 - f.x * f.x, 0.5 * (0.5 + f.x) * (0.5 + f.x));
+          vec3 wy = vec3(0.5 * (0.5 - f.y) * (0.5 - f.y), 0.75 - f.y * f.y, 0.5 * (0.5 + f.y) * (0.5 + f.y));
+          vec3 cor[9]; float w[9];
+          vec3 media = vec3(0.0), a = vec3(0.0), b = vec3(0.0); float la = 1e9, lb = -1e9;
+          for (int j = 0; j < 3; j++) for (int i = 0; i < 3; i++) {
+            int k = j * 3 + i;
+            cor[k] = texelFetch(tScene, clamp(ivec2(c) + ivec2(i - 1, j - 1), ivec2(0), ivec2(uResolution) - 1), 0).rgb;
+            w[k] = wx[i] * wy[j];
+            media += cor[k] * w[k];
+            float l = lumaP(cor[k]) + 0.35 * sqrt(cor[k].r) - 0.25 * sqrt(cor[k].b);
+            if (l < la) { la = l; a = cor[k]; }
+            if (l > lb) { lb = l; b = cor[k]; }
+          }
+          vec3 d = b - a; float dd = dot(d, d);
+          if (dd < 1e-6) return media;
+          float t = 0.0;
+          for (int k = 0; k < 9; k++) t += w[k] * smoothstep(0.25, 0.75, dot(cor[k] - a, d) / dd);
+          float m = 0.55 * uPlanoEscala;
+          vec3 nitido = mix(a, b, smoothstep(0.5 - m, 0.5 + m, t));
+          // Diferença pequena é mancha, não contorno: fica macia.
+          vec3 s = mix(media, nitido, smoothstep(0.06, 0.16, lb - la));
+          if (uPlanoTraco > 0.0) {
+            vec2 px = 1.0 / uResolution; float z = lin(depthAt(uv)), zz = 0.0;
+            for (int k = 0; k < 4; k++) { vec2 o = k == 0 ? vec2(1, 0) : k == 1 ? vec2(-1, 0) : k == 2 ? vec2(0, 1) : vec2(0, -1); zz = max(zz, lin(depthAt(uv + o * px * 0.9)) - z); }
+            s *= 1.0 - uPlanoTraco * smoothstep(0.25, 0.6, zz);
+          }
+          return s;
+        }
+        void main() {`;
+  function resolucao(lado, contorno = false, traco = 0) {
+    const pi = __GALAPAGO__.pipeline, mat = pi.material;
+    pi.__resize ??= pi.resize.bind(pi);
+    mat.__f ??= mat.fragmentShader;
+    pi.resize = (w, h) => {
+      pi.__resize(w, h);
+      const cheio = Math.min(pi.target.width, pi.target.height), k = lado / cheio;
+      if (k >= 1) return;
+      const W = Math.round(pi.target.width * k), H = Math.round(pi.target.height * k);
+      pi.target.depthTexture?.dispose(); pi.target.dispose();
+      pi.target = pi.makeTarget(W, H);
+      pi.fundoAgua.textura.dispose(); pi.fundoAgua.textura = pi.makeFundo(W, H); pi.recriarFundoProf(W, H);
+      pi.uniforms.tScene.value = pi.target.texture; pi.uniforms.tDepth.value = pi.target.depthTexture;
+      pi.uniforms.uResolution.value.set(W, H);
+    };
+    pi.uniforms.uPlanoEscala = { value: lado / 720 }; pi.uniforms.uPlanoTraco = { value: traco };
+    mat.fragmentShader = contorno ? mat.__f.replace(/void main\(\) \{/, () => CONTORNO)
+      .replace('vec3 col = uFxaa > 0.5 ? fxaa(vUv) : texture2D(tScene, vUv).rgb;', 'vec3 col = vazio ? uVeuCor : planoContorno(vUv);')
+      .replace('if (uNitidez > 0.0 && !vazio) col = nitidez(col, vUv);', '') : mat.__f;
+    mat.needsUpdate = true;
+    pi.resize(pi.cssW, pi.cssH);
+  }
+
   window.PLANO = {
+    resolucao,
     P, TODOS, faltou, usados,
     /** Devolve a cada material o que ele tinha: o próximo plano.js começa do zero. */
     sair() {
@@ -281,6 +378,10 @@ vec3 planoGrama(float quente) {
       pi.__atm ??= pi.atmosfera;
       pi.atmosfera = ligado.ceu ? { ...pi.__atm, tiltForca: 0, feixesForca: 0 } : pi.__atm;
       window.__cena.traverse((o) => { if (o.name === 'sombra-junco') o.layers.mask = ligado.agua ? 0 : 1; });
+      // A chama: forma cheia e opaca, sem somar luz.
+      chama(!!ligado.fogo);
+      const ch = window.__cena.getObjectByName('fogo:chamas')?.material;
+      if (ch) { ch.blending = ligado.fogo ? 1 : 2; ch.opacity = ligado.fogo ? 1 : 0.85; }
       for (const m of mats) m.needsUpdate = true;
       __GALAPAGO__.aguaMenor.escolha = ligado.agua ? 0 : 3;
       return [...faltou];
