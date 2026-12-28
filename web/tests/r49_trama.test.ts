@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { MONTANHA, primeiraMontanha, somaDaMontanha } from '../src/sim/mapa/montanha';
-import { caminhoEm, caminhosDaMontanha, chaoDoMiolo } from '../src/sim/mapa/montanha_pedra';
+import { caminhosDaMontanha, chaoDoMiolo, encostaDePedra } from '../src/sim/mapa/montanha_pedra';
 import { LONGE_DO_RELEVO, aguaFixaEm } from '../src/sim/mapa/relevo';
 import { acessosAoCume, pesDasTrilhas, pontasSoltas } from '../src/sim/mapa/trilhas_montanha';
 import { pelaRede, redeDasTrilhas } from './apoio/rede_trilhas';
@@ -88,21 +88,6 @@ describe.each([33, 75, 92, 104, 112, 122, 42, 7])('semente %i', (s) => {
     expect(Math.max(...noCume) - Math.min(...noCume)).toBeLessThan(0.1);
   });
 
-  // A que cava pouco escapa daqui; a água sem margem quem acusa é o `m0_montanha_agua`.
-  it('junto da água a trilha não aterra a margem', () => {
-    const vistos = new Set<string>();
-    let margem = 0, mexida = 0;
-    for (const c of caminhosDaMontanha(s, LONGE_DO_RELEVO)) for (let i = 0; i < c.x.length; i++) if (LONGE_DO_RELEVO(c.x[i], c.z[i], 10, s) < 10) for (let a = -8; a <= 8; a++) for (let b = -8; b <= 8; b++) {
-      const x = Math.round(c.x[i]) + a, z = Math.round(c.z[i]) + b, d = vistos.has(`${x},${z}`) ? 0 : LONGE_DO_RELEVO(x, z, 3, s);
-      vistos.add(`${x},${z}`);
-      if (d <= 0.1 || d > 2.5) continue;
-      margem++;
-      if (Math.abs(chaoDoMiolo(x, z, s, LONGE_DO_RELEVO) - LONGE_DO_RELEVO.chao(x, z, s)) > 1) mexida++;
-    }
-    expect(margem).toBeGreaterThan(200);
-    expect(mexida / margem).toBeLessThan(0.02);
-  });
-
   it('a trilha que acaba no meio da encosta é no máximo uma', () => {
     const m = primeiraMontanha(s), trilhas = caminhosDaMontanha(s, LONGE_DO_RELEVO);
     let becos = 0;
@@ -117,89 +102,75 @@ describe.each([33, 75, 92, 104, 112, 122, 42, 7])('semente %i', (s) => {
   });
 });
 
-/** Os nós da treliça a até `raio` (u) de um trecho de trilha a menos de `agua` (u) dela, uma vez cada. */
-function* juntoDaAgua(s: number, raio: number, agua = 14): Generator<readonly [number, number]> {
-  const vistos = new Set<string>();
-  for (const c of caminhosDaMontanha(s, LONGE_DO_RELEVO)) for (let i = 0; i < c.x.length; i++) if (LONGE_DO_RELEVO(c.x[i], c.z[i], agua, s) < agua) for (let a = -2 * raio; a <= 2 * raio; a++) for (let b = -2 * raio; b <= 2 * raio; b++) {
-    const x = Math.round(2 * c.x[i] + a) / 2, z = Math.round(2 * c.z[i] + b) / 2, k = `${x},${z}`;
-    if (vistos.has(k)) continue;
-    vistos.add(k);
-    yield [x, z];
+const NO = 0.5;
+const LADOS = [[1, 0], [0, 1], [-1, 0], [0, -1]] as const;
+/** Os nós da treliça a até `raio` (u) da trilha e a menos de `agua` (u) da água: a altura com a trilha e sem ela, e se ali a rocha já pesa. */
+function juntoDaAgua(s: number, raio = 11, agua = 16) {
+  const nos = new Map<string, { i: number; j: number; com: number; sem: number; rocha: boolean; nivel: number | null }>(), vistos = new Set<number>(), n = raio / NO, em = (i: number, j: number) => nos.get(`${i},${j}`);
+  for (const c of caminhosDaMontanha(s, LONGE_DO_RELEVO)) for (let k = 0; k < c.x.length; k++) if (LONGE_DO_RELEVO(c.x[k], c.z[k], 20, s) < 20) for (let a = -n; a <= n; a++) for (let b = -n; b <= n; b++) {
+    const i = Math.round(c.x[k] / NO) + a, j = Math.round(c.z[k] / NO) + b, x = i * NO, z = j * NO;
+    if (a * a + b * b > n * n || vistos.has(i * 1e6 + j)) continue;
+    vistos.add(i * 1e6 + j);
+    if (LONGE_DO_RELEVO(x, z, agua, s) >= agua) continue;
+    nos.set(`${i},${j}`, { i, j, com: chaoDoMiolo(x, z, s, LONGE_DO_RELEVO), sem: LONGE_DO_RELEVO.chao(x, z, s), rocha: encostaDePedra(x, z, s, LONGE_DO_RELEVO) > 0.05, nivel: LONGE_DO_RELEVO.nivel(x, z, s) });
   }
+  return { nos: [...nos.values()], em };
 }
 
-// A distância à água erra até uns 4 u nos lagos: nestas o aterro da trilha entrava neles.
-it.each([1234, 5, 7, 99, 42, 44])('semente %i: a trilha não seca o fundo do rio nem do lago', (s) => {
-  let molhados = 0;
-  const secos: string[] = [];
-  for (const [x, z] of juntoDaAgua(s, 5)) {
-    const nivel = LONGE_DO_RELEVO.nivel(x, z, s);
-    if (nivel === null || LONGE_DO_RELEVO.chao(x, z, s) > nivel - 0.05) continue;
-    molhados++;
-    if (chaoDoMiolo(x, z, s, LONGE_DO_RELEVO) > nivel) secos.push(`${x},${z}`);
-  }
-  expect(molhados).toBeGreaterThan(300);
-  expect(secos).toEqual([]);
-});
-
-// A distância à água erra e salta: por ela o aterro da trilha acabava a prumo na beira, de 1,4 a 5,3 u nestas.
-it.each([44, 42, 6, 65])('semente %i: a trilha não ergue muro na beira da água', (s) => {
-  let beiras = 0, pior = 0, onde = '';
-  for (const [x, z] of juntoDaAgua(s, 5)) {
-    if (LONGE_DO_RELEVO.nivel(x, z, s) !== null) continue;
-    for (const [u, v] of [[0.5, 0], [-0.5, 0], [0, 0.5], [0, -0.5]]) {
-      const nivel = LONGE_DO_RELEVO.nivel(x + u, z + v, s);
-      if (nivel === null) continue;
-      beiras++;
-      const muro = chaoDoMiolo(x, z, s, LONGE_DO_RELEVO) - Math.max(nivel, LONGE_DO_RELEVO.chao(x, z, s));
-      if (muro > pior) { pior = muro; onde = `${x},${z}`; }
+/*
+ * O chão junto da água, contra o mesmo terreno sem trilha. Os defeitos que já houve ali, cada um nas sementes dele: o desnível da trilha
+ * ligado e desligado numa faixa de poucos u perto da água (33, 120), a altura que trocava no meio de duas trilhas (27, 112)
+ * e a escada de pedra que nascia inteira (40, 172).
+ */
+describe.each([33, 120, 27, 112, 40, 172])('semente %i', (s) => {
+  it('a trilha não seca, não cava nem aterra a margem, e não faz muro nem degrau', () => {
+    const { nos, em } = juntoDaAgua(s), ruins: string[] = [];
+    let molhados = 0, margem = 0, pares = 0;
+    const erro = (o: string, i: number, j: number, quanto: number): void => { ruins.push(`${o} ${i * NO},${j * NO}: ${quanto.toFixed(2)}`); };
+    for (const { i, j, com, sem, rocha, nivel } of nos) {
+      if (nivel !== null) {
+        molhados++;
+        if (Math.abs(com - sem) > 1e-4) erro('leito', i, j, com - sem);
+        for (const [a, b] of LADOS) {
+          const o = em(i + a, j + b);
+          if (!o || o.nivel !== null || o.rocha) continue;
+          margem++;
+          if (o.com - o.sem > 0.25 || o.com < Math.min(o.sem, nivel) - 0.05) erro('margem', o.i, o.j, o.com - o.sem);
+        }
+      }
+      if (rocha) continue;
+      for (const [a, b] of LADOS.slice(0, 2)) {
+        const o = em(i + a, j + b);
+        if (!o || o.rocha) continue;
+        pares++;
+        const passo = Math.abs(o.com - com);
+        if (passo < 1) continue;
+        // O maior degrau do terreno a até 1 u dali.
+        let dele = 0;
+        for (let u = -2; u <= 2; u++) for (let v = -2; v <= 2; v++) for (const [c, d] of LADOS) dele = Math.max(dele, Math.abs((em(i + u, j + v)?.sem ?? NaN) - (em(i + u + c, j + v + d)?.sem ?? NaN)) || 0);
+        if (passo - dele > 1.25) erro('degrau', i, j, passo - dele);
+      }
     }
-  }
-  expect(beiras).toBeGreaterThan(200);
-  expect(pior, onde).toBeLessThan(0.8);
-});
+    expect(molhados).toBeGreaterThan(1000);
+    expect(margem).toBeGreaterThan(300);
+    expect(pares).toBeGreaterThan(20_000);
+    expect(ruins).toEqual([]);
+  });
 
-// A rampa do aterro acabava de uma vez onde a procura da lâmina acaba: na 22, 3 u no meio da trilha.
-it.each([22, 5, 6, 42])('semente %i: perto da água o leito da trilha não tem degrau', (s) => {
-  let pares = 0, pior = 0, onde = '';
-  for (const [x, z] of juntoDaAgua(s, 8, 20)) {
-    const c = caminhoEm(x, z, s, LONGE_DO_RELEVO);
-    // Longe da água não há rampa, e entre duas trilhas de níveis diferentes há rocha.
-    if (c.beira >= -0.3 || LONGE_DO_RELEVO(x, z, 16, s) >= 16) continue;
-    for (const [u, v] of [[0.5, 0], [0, 0.5]]) {
-      const d = caminhoEm(x + u, z + v, s, LONGE_DO_RELEVO);
-      if (d.beira >= -0.3) continue;
-      pares++;
-      const sobe = (f: typeof chaoDoMiolo): number => Math.abs(f(x + u, z + v, s, LONGE_DO_RELEVO) - f(x, z, s, LONGE_DO_RELEVO));
-      const degrau = sobe(chaoDoMiolo) - sobe(LONGE_DO_RELEVO.chao) - Math.abs(d.h - c.h);
-      if (degrau > pior) { pior = degrau; onde = `${x},${z}`; }
+  it('perto da água o leito da trilha segue na altura dela e se sobe a pé', () => {
+    let perto = 0, fora = 0, ingreme = 0;
+    for (const { x, z, h } of caminhosDaMontanha(s, LONGE_DO_RELEVO)) for (let i = 0; i < x.length; i++) {
+      if (LONGE_DO_RELEVO(x[i], z[i], 16, s) >= 16) continue;
+      const y = (a: number, b: number): number => chaoDoMiolo(x[i] + a, z[i] + b, s, LONGE_DO_RELEVO);
+      perto++;
+      if (Math.abs(y(0, 0) - h[i]) > 0.5) fora++;
+      ingreme = Math.max(ingreme, Math.hypot(y(NO, 0) - y(-NO, 0), y(0, NO) - y(0, -NO)));
     }
-  }
-  expect(pares).toBeGreaterThan(10_000);
-  expect(pior, onde).toBeLessThan(1.3);
-});
-
-// Medida pelo contorno da lâmina, que acaba na caixa do rio, a trilha saltava com ele: de 4 a 8 saltos nestas.
-it.each([42, 11, 12])('semente %i: junto da água o chão em volta da trilha não salta', (s) => {
-  const chao = LONGE_DO_RELEVO.chao, saltos: string[] = [];
-  let nos = 0;
-  for (const [x, z] of juntoDaAgua(s, 8)) {
-    const c = caminhoEm(x, z, s, LONGE_DO_RELEVO);
-    if (c.beira > 7 || LONGE_DO_RELEVO(x, z, 10, s) >= 10 || LONGE_DO_RELEVO.nivel(x, z, s) !== null) continue;
-    nos++;
-    for (const [u, v] of [[0.5, 0], [0, 0.5]]) {
-      // Entre duas trilhas de níveis diferentes há parede; no leito e na queda o próprio terreno desce.
-      if (LONGE_DO_RELEVO.nivel(x + u, z + v, s) !== null || Math.abs(caminhoEm(x + u, z + v, s, LONGE_DO_RELEVO).h - c.h) > 0.5) continue;
-      const sobe = (f: typeof chao): number[] => [-1, 0, 1].map((k) => Math.abs(f(x + (k + 1) * u, z + (k + 1) * v, s) - f(x + k * u, z + k * v, s)));
-      const base = sobe(chao);
-      if (Math.max(...base) > 0.5) continue;
-      // O salto é um degrau só, com chão manso dos dois lados; a parede sobe por vários nós.
-      const [antes, ali, depois] = sobe((a, b) => chaoDoMiolo(a, b, s, LONGE_DO_RELEVO));
-      if (ali - antes - depois - base[1] > 1.3) saltos.push(`${x},${z}`);
-    }
-  }
-  expect(nos).toBeGreaterThan(10_000);
-  expect(saltos.length, saltos.join(' ')).toBeLessThanOrEqual(2);
+    // Só não chega à altura dela onde passaria em vala ou aterro fundo ao lado da água.
+    expect(perto).toBeGreaterThan(200);
+    expect(fora / perto).toBeLessThan(0.05);
+    expect(ingreme).toBeLessThan(1.5);
+  });
 });
 
 it('ao cume: uma trilha sempre, duas quase sempre, três de vez em quando', () => {

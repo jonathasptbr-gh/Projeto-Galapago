@@ -75,6 +75,7 @@ Uma montanha por semente, de ~120 u, longe do começo do jogo. O plano do bioma 
 - **Blocos** (`montanha_pedra`, `blocos_pedra`): pedras convexas enterradas umas nas outras: as grandes tomam o paredão, as menores fazem o contorno. Debaixo há um miolo (`chaoDoMiolo`); o chão é o mais alto dos dois (`paredaoEm`), somado **depois** da água.
 - **Trilhas** (`tracarTrilhas`): uma trama gramada liga os cumes, os lagos do alto, platôs e as saídas do pé, com ramos e cruzamentos na mesma altura. De cada saída se vai ao cume a pé, sem pular, com escolhas; pedra não as fecha, e a água se cruza a vau, longe das quedas (`DA_QUEDA`).
   - Ao cume chega uma trilha sempre, a segunda quase sempre e a terceira às vezes (`MAIS_AO_CUME`). Sem saída, no máximo uma por montanha (`SEM_SAIDA`). Cada ligação é a busca do caminho mais fácil; andar por trilha que já existe custa menos, e é isso que as junta. Teste `r49_trama`.
+  - **O chão em volta** (`chaoVivo`) vai sem degrau da altura da trilha à do terreno, ou à da trilha ao lado; no desnível maior, o talude se alarga. O quanto ela ergue ou cava cresce com a distância à lâmina (`mexeAte`): a margem segue a do rio.
 - **Rios na encosta** (`pesoDaMontanha`): a água só desce e corre no fundo de um vale, sem baixada cheia, garganta nem barranco; nas bacias dos rios dela, a baixada é [encaixada](agua.md).
   - **Caminho:** andar por cima de espigão e atravessar pedra dura custa caro (`espinhaDoVale`): o rio procura a dobra da encosta e dá voltas.
   - **Nascente:** se o caminho passa por chão mais baixo que o destino ou volta a subir mais de `LOMBADA`, o rio nasce depois dali. Dois rios não correm lado a lado (`encontroDosRios`): o que encosta no principal deságua nele, e o que encosta em outro não nasce.
@@ -94,10 +95,9 @@ Uma montanha por semente, de ~120 u, longe do começo do jogo. O plano do bioma 
 - A pedra solta por cima do chão é o [chão de pedras](render.md#chão-de-pedras). **TELEPORTE › MONTANHA** alterna as `PARTES_DA_MONTANHA`: pé, encosta, trilha e cume ([teleporte](medicao.md#teleporte)).
 
 **Armadilhas:**
-
 - Memória por semente usa `chaveDoMundo`, não a semente: os testes desligam a montanha, o relevo ou as margens (`relevo_opcao.ts`) para comparar, e com a mesma chave os dois mundos se misturam.
-- O nível de jogo não conhece a montanha, e `baseJogo` não tem os paredões: regra que precise da altura lê `altura_jogo.ts`.
-- A `borda` de `aguaComBordaEm` acaba na caixa do rio, em linha reta; o que some perto da água usa `distanciaDaAguaEm` ou `foraDaAguaEm`. A primeira erra uns 4 u e salta até 8 em alguns lugares: o aterro da trilha sobe em rampa desde a lâmina mesma (`ATERRO`).
+- O nível de jogo não conhece a montanha, e `baseJogo` não tem os paredões: quem precisa da altura lê `altura_jogo.ts`.
+- A `borda` de `aguaComBordaEm` acaba na caixa do rio, em linha reta: para sumir perto da água, `distanciaDaAguaEm` ou `foraDaAguaEm`. A primeira erra uns 4 u e salta até 8: quem ergue ou cava o chão usa `daLamina`, contada nó a nó.
 
 ## Andar no relevo
 
