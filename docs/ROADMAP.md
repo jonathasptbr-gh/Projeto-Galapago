@@ -90,7 +90,7 @@ A ordem sai do E6; a lista é o estoque por sistema, não uma sequência. Cada g
 | 12 | **Formas** | slime, forma do animal aprendida por convivência, duas vagas, reaprender depois da morte |
 | 13 | **Elementos e desequilíbrios** | um elemento por vez, da planta, com carga; cada animal usa do seu jeito; problemas do ecossistema que pioram ([núcleo](conceito/nucleo.md#elementos)) |
 | CA1 | **Tempo e idade** | estação de 7 dias, lua de 9, sem hora nem data na tela, noite dormida acelerada, vida de 8 anos, morte que volta como slime |
-| 15 | **Em espera:** sintonia, filhote e metamorfose | ideias guardadas no [núcleo](conceito/nucleo.md#em-espera) |
+| 15 | **Em espera:** filhote e metamorfose | ideias guardadas no [núcleo](conceito/nucleo.md#em-espera) |
 | 20 | **Cenário destrutível** | vegetação removida por elementos, árvore que cai pelo impacto, tronco vira obstáculo, rebrota |
 
 **Narrativa** ([conceito](conceito/narrativa.md)): **18** mensagens com o pesquisador (relatório noturno como canal, ambíguo até o fim); **19** eventos narrativos procedurais (anomalia, falha; a simulação revelada só no fim).
