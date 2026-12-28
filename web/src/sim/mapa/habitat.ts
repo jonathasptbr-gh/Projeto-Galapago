@@ -9,7 +9,7 @@
  * então a mesma célula tem o mesmo bioma em qualquer caminho.
  */
 
-import { SEMENTE_MUNDO, elevacao, pesosBioma, rotuloBioma, ruidoBordaH, ruidoBordaU, umidade } from './campo';
+import { SEMENTE_MUNDO, altitudeDeBorda, elevacao, pesosBioma, rotuloBioma, ruidoBordaU, umidade } from './campo';
 import type { AguaHabitat, Bioma } from './campo';
 import { coberturaDaMontanha, secaDaMontanha, serraDaCobertura } from './cobertura_montanha';
 import { bordaDaMontanha, chaveDoMundo, pesoDaMontanha } from './montanha';
@@ -57,7 +57,7 @@ export function pesosHabitat(
   if (peso > 0) {
     // MA3: na montanha a serra é o que a cobertura do chão não deixa verde, e a mata do pé abre com a altura.
     const chao = (a: number, b: number): number => chaoNoCentro(a, b, semente);
-    borda = bordaDaMontanha(hb ?? alt + ruidoBordaH(x, z, semente), peso, serraDaCobertura(coberturaDaMontanha(x + 0.5, z + 0.5, semente, chao)));
+    borda = bordaDaMontanha(hb ?? altitudeDeBorda(x, z, alt, semente), peso, serraDaCobertura(coberturaDaMontanha(x + 0.5, z + 0.5, semente, chao)));
     const seca = secaDaMontanha(chao(x + 0.5, z + 0.5), peso);
     bordaU = (ub ?? umi + ruidoBordaU(x, z, semente)) - seca;
     umi -= seca;

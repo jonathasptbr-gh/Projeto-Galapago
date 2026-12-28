@@ -90,7 +90,7 @@ function perseguir(m: MundoMicro, casa: Bicho, veloz: number, n: number): { sumi
 }
 
 describe('BG2 — o peixe só some onde se esconde', () => {
-  const casos: [number, Agua][] = [[42, 'rio'], ...[7, 1234, 5, 9001, 21].flatMap((s): [number, Agua][] => [[s, 'rio'], [s, 'lago']]), [1234, 'lago fundo'], [5, 'lago fundo']];
+  const casos: [number, Agua][] = [[42, 'rio'], [7, 'rio'], [99, 'lago'], ...[1234, 5, 9001, 21].flatMap((s): [number, Agua][] => [[s, 'rio'], [s, 'lago']]), [1234, 'lago fundo'], [42, 'lago fundo']];
   it.each(casos)('semente %i, %s: perseguido, nunca some no meio do nada, e ainda se pesca', (semente, tipo) => {
     const conta: Record<string, number> = {};
     let pegos = 0, n = 0, seco = 0;

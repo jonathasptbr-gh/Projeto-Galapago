@@ -70,7 +70,7 @@ describe('o Worker do preparo', () => {
   });
 
   it('LC5: na mata em zonas o Worker faz as mesmas árvores, plantas e marcos, a mesma grama e a mesma trilha no chão da thread principal', () => {
-    const chunks = [[36, -52]] as const, [ox, oz] = [544, -864];
+    const chunks = [[35, -35]] as const, [ox, oz] = [528, -592];
     let dados: DadosJanelaPreparados | undefined;
     const escopo: { onmessage?: (ev: { data: unknown }) => void; postMessage: (m: { dados: DadosJanelaPreparados }) => void } = { postMessage: (m) => { dados = m.dados; } };
     new Function('self', codigo)(escopo);

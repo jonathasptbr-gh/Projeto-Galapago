@@ -40,13 +40,13 @@ import { plantasPerto } from './apoio/margem';
 
 /**
  * R6 — resto da F3 e beira de mata. Semente 42: a mata das capturas
- * (`--lobo 131,190`, rio que corta a floresta) e o campo do `--lobo 184,122`
+ * (`--lobo 131,190`, rio que corta a floresta) e o campo do `--lobo 360,120`
  * (riacho em campo aberto).
  */
 const S = 42;
 const RAIO = 40;
 const MATA: [number, number] = [131, 190];
-const CAMPO: [number, number] = [184, 122];
+const CAMPO: [number, number] = [360, 120];
 /** FL1: a regra da R6 é a beira do 1×; a moita a mais tem o teste dela (`fl1_chao_mata`). */
 const plantas = (area: [number, number]): PlantaBeira[] => plantasPerto(S, area, RAIO).filter((p) => !p.fl1);
 const bordaEm: BordaEm = (x, z) => aguaComBordaEm(x, z, S);
@@ -181,7 +181,7 @@ describe('R6 — beira de mata e resto da F3', () => {
       }
     }
     // R62: dois tufos por cartão.
-    expect(daMoita).toBe((arbustos * (MOITA_ANEIS.cima.tufos + MOITA_ANEIS.baixo.tufos)) / 2);
+    expect(daMoita).toBe((arbustos * Object.values(MOITA_ANEIS).reduce((n, a) => n + a.tufos, 0)) / 2);
     expect(cartoesDaBeira(lista)).toEqual(cartoes);
   });
 
@@ -295,7 +295,8 @@ describe('R6 — beira de mata e resto da F3', () => {
     // R6 das caídas (2026-12-17: a recente com a copa deitada, as raízes
     // novas): 816 830 → ~819 mil tri, 415 → 420 grupos (a recente e a copa
     // deitada são 2 grupos nos poucos chunks que têm uma).
-    expect(tri).toBeLessThan(870000);
+    // FV1: a janela inteira é floresta longa, com o dobro de árvores: ~1 145 mil tri, 315 grupos.
+    expect(tri).toBeLessThan(1_200_000);
     expect(grupos).toBeLessThanOrEqual(423);
     expect(beira).toBeLessThan(3600);
     expect(chunksBeira).toBeLessThanOrEqual(25);

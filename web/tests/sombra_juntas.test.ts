@@ -104,11 +104,18 @@ describe('sombra do chão e das moitas junta por bloco (DO1)', () => {
     let t = 0;
     const g = criarBlocosDaSombra({ agora: () => (t += 10) });
     const quatro = [0, 4, 8, 12].map((x) => malha('terreno_gerado', x));
-    for (let i = 0; i < 2; i++) expect(volta(g, quatro)).toEqual(quatro);
+    for (let i = 0; i < 2; i++) {
+      expect(volta(g, quatro)).toEqual(quatro);
+      expect(g.estado.juntas.faltam).toBe(1);
+    }
     // Outra malha com duas já copiadas: do zero, quatro passes.
     quatro[0] = malha('terreno_gerado', 16);
-    for (let i = 0; i < 4; i++) expect(volta(g, quatro)).toEqual(quatro);
+    for (let i = 0; i < 4; i++) {
+      expect(volta(g, quatro)).toEqual(quatro);
+      expect(g.estado.juntas.faltam).toBe(i < 3 ? 1 : 0);
+    }
     expect(volta(g, quatro)).toHaveLength(1);
+    expect(g.estado.juntas.faltam).toBe(0);
     expect(retratos[0]).toEqual(quatro.flatMap((m) => triangulos(m)));
     expect([g.estado.juntas.juntas, g.estado.juntas.refeitas]).toEqual([1, 1]);
   });
@@ -145,6 +152,8 @@ describe('sombra do chão e das moitas junta por bloco (DO1)', () => {
     const g = criarBlocosDaSombra({ agora: () => 0 });
     const duas = [malha('terreno_gerado', 0), malha('terreno_gerado', 4, new THREE.MeshLambertMaterial())];
     volta(g, duas);
+    // Recusada não falta: ninguém espera por ela.
+    expect(g.estado.juntas.faltam).toBe(0);
     duas[1].material = chaoMat;
     let n = 0;
     while (volta(g, duas).length !== 1 && n < 200) n++;

@@ -85,7 +85,7 @@ describe('R23, R62: a sombra da moita são os tufos dela', () => {
     return { x: (v[0][0] + v[2][0]) / 2, z: (v[0][2] + v[2][2]) / 2, ys: v.map((p) => p[1]), lado: Math.hypot(v[1][0] - v[0][0], v[1][2] - v[0][2]) };
   });
 
-  it('cada quadro está deitado no centro de um tufo da tela, do tamanho dele: os do pé e o mais alto', () => {
+  it('cada quadro está deitado no centro de um tufo da tela, do tamanho dele: os do pé, os do meio e o mais alto', () => {
     expect(quadros.length).toBe(arbustos.length * TUFOS_NA_SOMBRA);
     arbustos.forEach((p, i) => {
       const daTela = cartoesDaBeira([p]).flatMap((c) => tufosDoCartao(c).map((t) => ({ ...t, lado: ladoDoTufo(c.largura, t.altura) })));

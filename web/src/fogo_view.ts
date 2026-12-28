@@ -179,7 +179,7 @@ export function criarFogoView(raiz: THREE.Object3D): FogoView {
 
   /**
    * A moita que o fogo levou não faz sombra: os cartões dela (4 vértices cada,
-   * o meio em cima do pé) se recolhem a um ponto e voltam com a rebrota.
+   * o meio no centro do tufo) se recolhem a um ponto e voltam com a rebrota.
    */
   const aplicarSombraMoitas = (malha: THREE.Mesh, fogo: Fogo, haQueima: boolean): void => {
     let m = sombrasMexidas.get(malha);

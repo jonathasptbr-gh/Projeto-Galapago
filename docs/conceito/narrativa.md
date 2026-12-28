@@ -2,12 +2,12 @@
 
 Estado: decidido-não-implementado
 
-Itens 18 e 19 do [roadmap](../ROADMAP.md). Quem é o jogador, as formas, a idade e a morte estão no [núcleo](nucleo.md); aqui fica só o que é história.
+Itens 18 e 19 do [roadmap](../ROADMAP.md). Quem é o jogador, as formas, o tempo e a morte estão no [núcleo](nucleo.md); aqui fica só o que é história.
 
 ## A história é a vida inteira
 
-- Uma IA vive num corpo biológico artificial e o adapta para sobreviver num ecossistema sem civilização. O jogo não anuncia o que ela é: o corpo que se espalha ao cair, o relatório e o pesquisador dão as pistas.
-- **O clímax vem na velhice:** a revelação da simulação, do pesquisador e do registro de DNA. A cada morte o pesquisador envia um corpo novo (decisão do operador).
+- Uma IA vive num corpo biológico artificial num ecossistema sem civilização. O jogo não anuncia o que ela é: o corpo que se espalha ao cair, o relatório e o pesquisador dão as pistas.
+- **O clímax** é a revelação da simulação, do pesquisador e do registro de DNA. Vinha na velhice, que saiu; o novo momento está em aberto. Proposta, a confirmar: quando a região estiver recuperada. A cada morte o pesquisador envia um corpo novo (decisão do operador).
 - O nome do jogo aponta para isso: adaptação e apego. Proposta, a confirmar com o operador: a pesquisa procura a empatia do jogador, pelo corpo e pelo filhote.
 
 ## Pesquisador
@@ -19,6 +19,7 @@ Itens 18 e 19 do [roadmap](../ROADMAP.md). Quem é o jogador, as formas, a idade
 ## Simulação
 
 - O mundo é uma simulação que roda sozinha. Os indícios são **extremamente sutis** ao longo do jogo; a revelação vem só no final ou no pré-final (decisão do operador).
+- **O corpo sem fome nem idade é um indício** (decisão do operador): durante o jogo passa por coisa de jogo ou do corpo artificial, e no fim se entende como prova.
 - Fontes de indício: o pesquisador que lembra, o que uma vida anterior salvou ou deixou mudar. Propostas, a confirmar: repetições genéticas, registros antigos e pequenas falhas na natureza.
 - **Eventos procedurais** (item 19): anomalia e falha nascem de regra com variação, nunca de lugar fixo.
 

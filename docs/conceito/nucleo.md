@@ -8,28 +8,58 @@ O que já se joga (barra, toque e marca, comer, dormir, caçadores, fases, relat
 
 - **O jogador é uma IA dentro de um corpo biológico artificial**, responsável pelo equilíbrio de um mundo vivo. **Não há drone.**
 - **Aprende a forma dos animais** convivendo com eles e **absorve elementos** das plantas que come.
-- **Com o que tem no momento, resolve os desequilíbrios** do ecossistema. Explorar e interagir são o jogo; a sobrevivência é simples e só tempera.
-- **Ele envelhece, morre e volta** como slime a um mundo que seguiu em frente.
+- **Com o que tem no momento, resolve os desequilíbrios** do ecossistema. Explorar e interagir são o jogo.
+- **O corpo não tem necessidades nem idade:** não precisa comer, beber nem dormir e não envelhece, enquanto tudo em volta come, envelhece e morre. É indício da [simulação](narrativa.md#simulação).
+- **Morre só por dano e volta** como slime a um mundo que seguiu em frente.
+- Proposta, a confirmar: comer (pegar o elemento) e dormir (passar a noite) ficam como escolha; frio e calor não ferem aos poucos, e o lugar difícil pede a forma certa.
 
 ## Desequilíbrios
 
 - Catástrofe, praga, área degradada. **Ignorado, piora; a natureza acaba se ajeitando, com perdas.**
 - Nascem do ecossistema e têm mais de uma solução: a praga se resolve com fogo ou trazendo o predador dela.
 - O desafio não é conseguir o elemento: é entender o que o lugar precisa e resolver com o que se tem. Para isso o problema se vê a tempo e o jogador sabe onde cada planta nasce.
-- Proposta, a confirmar: sempre há um jeito sem elemento, mais lento ou com mais perdas.
 - Os elementos também podem ser usados contra outros animais.
+
+## Pontos de interesse e eventos (decidido pelo operador)
+
+- **Ponto de interesse:** monumento ou elemento físico do mundo.
+- **Evento:** situação que pede ação, ou emergência.
+- **O problema é físico, nunca roteiro:** ele é um estado do mundo, e o que o mudar pelas mecânicas do jogo resolve, mesmo por um jeito que ninguém previu. A chuva pode apagar o incêndio; sem as árvores em volta, o raio cai na que sobrou.
+- **Sempre dá para resolver** com qualquer elemento ou com nenhum; com o oposto à tarefa, é muito mais complexo.
+- **Base das mecânicas** (fechada por enquanto): sete propriedades que valem para tudo, e que elementos, clima e animais mudam: molhado ou seco; queima ou não; peso; firmeza; altura; temperatura (evapora, resfria, congela, derrete); e atratividade.
+- **Atratividade:** alta, atrai (alimento, carisma) e também chama o caçador ou a atenção dele; baixa, espanta, faz fugir e mostra medo.
+- **Nenhum jeito vence tudo com facilidade:** cada método tem a sua dificuldade em cada tarefa, como dias enchendo a nascente até transbordar, ou a terra que rende pouco em água funda. Vencer pelo jeito mais difícil também é o jogo.
+- **Combinar elementos é bônus,** nunca exigência: resultado melhor ou caminho mais simples.
+- **Pontos que agradaram:** nascente entupida, árvore gigante sufocada por cipó, pedras que cantam e círculo de pedras. No círculo, a sequência existe porque a física pede (encher, aquecer, tapar, resfriar), não por senha.
+- **Eventos que agradaram:** incêndio rumo aos ninhos, enchente que ilha a manada, praga e animal descontrolado.
+- Proposta, a confirmar: o monumento não é ruína de gente, é natureza certinha demais, indício da simulação.
+
+## Movimento curto e interação (decidido pelo operador)
+
+- **Controle total:** o animal nunca anda sozinho, nem parado há muito tempo. Sem comando, fica onde está.
+- **O começo do traço é um joystick:** enquanto é curto, não desenha caminho e move o animal direto, de bem lento até o passo normal, conforme a distância do dedo ao ponto em que tocou. Dedo parado ali mantém a velocidade; soltar para na hora, sem deslizar. O tempo corre normal.
+- **Passando do limite, vira o caminho desenhado,** que começa limpo no animal, e com o mesmo dedo não volta a ser joystick. Traço rápido vai direto ao caminho, sem tranco. O caminho trota; segurar com caminho corre. O limite (cerca de um dedo de largura) se acerta no aparelho.
+- **Interagir:** parado e perto de algo, um ícone mostra a ação (pegar, copiar, mexer), só o do item mais próximo; dois toques em qualquer lugar da tela interagem, sem tocar no item.
+- **Andando, correndo ou em perigo** não há ícone, e dois toques são o pulo.
+
+## Perigo e combate (decidido pelo operador)
+
+- **A vida fica escondida** e aparece no perigo.
+- **O combate tem motivo:** proteger uma espécie de predadores, controlar um animal agressivo ou descontrolado.
+- Proposta, a confirmar: afastar ou acalmar basta, sem matar, e o descontrolado tem uma causa a achar.
 
 ## Formas
 
-- **Duas vagas:** a forma atual e a anterior, com troca entre as duas. Experimentar um animal novo não traz arrependimento.
-- **A forma se merece** pela convivência (acompanhar, beber onde ele bebe, defender), não por um toque.
+- **Duas vagas:** a forma atual e a anterior, com troca entre as duas. **Cada vaga tem o seu elemento, isolado** do da outra (decidido pelo operador). Experimentar um animal novo não traz arrependimento.
+- **A forma se merece** pela convivência (acompanhar, beber onde ele bebe, defender), não por um toque. O animal agressivo não deixa chegar perto para copiar (decidido pelo operador).
 - **O começo é a bola de pelo,** um slime peludo ([desenho](../estudos/bola-de-pelo/conceito-1-slime.jpg)): low poly, sem pernas, anda quicando (parada, carga, salto, pouso).
 - **Cada animal usa o elemento do seu jeito:** um bisão e uma águia com fogo têm habilidades e estilos diferentes.
 
 ## Elementos
 
 - **Independentes da forma:** qualquer animal com qualquer elemento.
-- **Um por vez,** vindo de planta que em geral não se come. Tem carga, que se reabastece na fonte; comer outra planta troca.
+- **Um em cada forma,** vindo de planta que em geral não se come. Tem carga, que se reabastece na fonte; comer outra planta troca.
+- **A fonte nunca é uma planta só:** onde há uma, há várias juntas, para se abastecer (decidido pelo operador).
 - O jogo de hoje tem quatro habilidades de teste (fogo, água, vento e cratera).
 
 | elemento | planta | onde leva |
@@ -41,26 +71,21 @@ O que já se joga (barra, toque e marca, comer, dormir, caçadores, fases, relat
 
 A energia é o quinto; proposta, a confirmar: o estado neutro, sem planta.
 
-## Tempo e idade
+## Tempo
 
 - **Sem calendário nem hora na tela** (regra do operador): estação, lua e tempo passado se percebem pelo mundo.
 - **Semana de 7 dias = uma estação;** o ano tem 28 dias (~3 h reais sem dormir, ~1,5 h dormindo), com o dia de ~6,4 min de hoje.
 - **A lua gira em 9 dias,** fora do compasso da estação: cada verão tem noites diferentes.
-- **A idade é do ser, não da forma,** e passa com os dias. Dormindo, a noite corre acelerada; acordado, há mais tempo de jogo por ano. Proposta: ficar sem dormir cobra caro (visão, corpo, carga).
-- **Vida de 8 anos:** slime na primeira estação, jovem até 1 ano, adulto do 2º ao 6º, velho no 7º e 8º. Proposta: o jovem aprende formas depressa; o velho corre pior e percebe o problema de mais longe.
+- Dormindo, a noite corre acelerada; acordado, há mais tempo de jogo por ano.
 
 ## Morte
 
-- Por dano ou velhice, **volta como slime** depois de um tempo: as estações passaram, o que foi salvo cresceu e o resto mudou.
+- Por dano, **volta como slime** depois de um tempo: as estações passaram, o que foi salvo cresceu e o resto mudou.
 - **As formas ficam na memória** e são reaprendidas mais depressa.
 
 ## Em espera
 
 Ficaram para depois (operador); o que se segue é ideia, não decisão.
-
-### Sintonia
-
-A IA domina o corpo: os instintos dele competem com a vontade dela e cedem com a necessidade atendida e a convivência, até o controle direto. Cresce também o treino pelo uso (correr, nadar, esforço).
 
 ### Filhote
 
@@ -71,6 +96,8 @@ A IA domina o corpo: os instintos dele competem com a vontade dela e cedem com a
 Planta rara que devolve ao slime. Com a troca de formas, talvez fique sem função.
 
 ## Saúde completa
+
+As barras de fome, sede e sono saem com as necessidades. **A rever com o operador** o que foi escrito com elas: as cores do modo foco, a barra em arcos, o gasto do pulo e o porte por fase. A afinidade e o instinto de hoje, que desobedecem ou andam sozinhos, saem com o controle total.
 
 - **Linguagem corporal** para o que não está na barra: medo, vontades e personalidade (postura, orelhas, andar, som). O medo não entra na barra.
 - **Salvamento de emergência:** poucas cargas, invisíveis e raras, que só se ativam em condições específicas.
@@ -129,3 +156,5 @@ A vida como corpo que aperta as necessidades vale, mas a leitura pesa: a faixa p
 3. **Carga:** quanto dura e se perde com o tempo?
 4. **Relatório noturno e evolução por traços** (o que se joga hoje): ficam, mudam ou saem?
 5. **Salvamento de emergência:** quais condições ativam uma carga, e quantas existem?
+6. **Vaga e elemento:** ao aprender um animal novo, o elemento da vaga fica ou se perde?
+7. **Sem a sobrevivência:** o que limita a corrida, o pulo e os poderes, e o que o jogador sente como pressão?

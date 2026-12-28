@@ -69,7 +69,7 @@ Dados: `flora_especies.json`
 | conífera | na serra e na encosta da montanha | cone largo |
 
 - **Densidade:** `DENSIDADE_ARVORE` por bioma e, para as cinco da base, `ESPECIES_POR_BIOMA`. O jogo ainda multiplica por `DENSIDADE_ARVORES_JOGO` e `DENSIDADE_SUB_BOSQUE_JOGO` ([`preparo.ts`](../../web/src/sim/mapa/preparo.ts)). A mata reduzida é um subconjunto da cheia: mudar o fator tira ou põe planta, não move.
-- **Onde não nasce árvore**, em corte seco: encosta acima de `ENCOSTA_MAX_ARVORE`, degrau acima de `DECLIVE_ARVORE` e, na serra, acima de `LINHA_ARVORE`.
+- **Onde não nasce árvore**, em corte seco: encosta acima de `ENCOSTA_MAX_ARVORE`, degrau acima de `DECLIVE_ARVORE` e, na serra, acima de `LINHA_ARVORE` (na floresta longa ela sobe com a mata: `altitudeDoClima`).
 - **Na MONTANHA** ([`flora_montanha.ts`](../../web/src/sim/mapa/flora_montanha.ts)) as plantas rareiam com a altura, sem corte seco: mata do pé, bosquetes de árvore cada vez menor e torta para o mesmo lado (`tortaPeloVento`), depois só moita da serra, urze e capim. A folha larga acaba antes da árvore.
 - **As seis de fruto não somam árvore:** `escolherArvoreF1` troca a espécie de uma que já ia nascer, em manchas, pelo `nicho` de `flora_especies.json`.
 - **POIs** (clareira e ninho) vêm de uma grade grande de mundo; a clareira do início é fixa. Neles não nasce árvore nem sub-bosque, e nada os marca no chão. No início as plantas baixas nascem, menos em cima dela (`RAIO_NASCER`).
@@ -79,11 +79,11 @@ Dados: `flora_especies.json`
 - **A mata em zonas** ([`mata_zonas.ts`](../../web/src/sim/mapa/mata_zonas.ts)): `zonaEm` dá a luz que chega ao chão, e ela manda em planta, grama, passo e bicho. **Bosque** fechado com espécie dona, **borda** de fruteira, moita e capim alto, **clareira** de relva com flor e um marco (árvore velha, tronco ou pedra).
   - **Trilha de bicho:** liga as clareiras, some no capim e reaparece. É terra à mostra (`terraDaTrilha`, no atributo `trilhaChao` do chão, com o desenho da clareira de terra); o miolo não tem fio e o capim baixo da beira tomba sobre ela.
   - A densidade da grama só cai nesse miolo (operador). No bosque o capim é verde de sombra: marrom, só a folha caída (operador).
-  - A quantidade de árvore, fruto e abrigo é a do sorteio por igual; `MATA_ZONAS.ligada = false`, só em teste, traz a mata de comparação.
+  - **Na [floresta longa](mundo.md#campo-bacias-e-biomas)** (`NA_LONGA`) a clareira é rara e menor, e a trilha ainda liga os nós. As árvores se repartem num quadro de 8×8 células (`sorteioDaArvore`), sem vazio nem monte. Fora dela, árvore, fruto e abrigo somam o mesmo da mata sem zonas (`MATA_ZONAS.ligada = false`, só em teste).
 - **Raízes do barranco:** pendem da borda na parede da beira ([`raiz_malha.ts`](../../web/src/sim/raiz_malha.ts)). `ancoraDaRaiz` as prende no chão desenhado; em parede menos inclinada esticam para fora, não deitam.
 - **Variantes por chunk:** `VARIANTES_POR_BLOCO` limita quantas malhas diferentes de caído e de galho cada bloco usa. O mundo usa todas; cada malha a mais num chunk é uma chamada a mais. Galho só em floresta e margem, sem sombra; cratera ganha escombros de rocha.
 
-**Conferir:** `vegetacao_mapa.test.ts` e `flora_detalhada.test.ts` provam a regra em várias sementes; `flora_worker.test.ts`, que o Worker e a thread principal dão o mesmo plano; `mata_zonas.test.ts`, as zonas (⚙ › TELEPORTE › **MATA**).
+**Conferir:** `vegetacao_mapa.test.ts` e `flora_detalhada.test.ts` provam a regra em várias sementes; `flora_worker.test.ts`, que o Worker e a thread principal dão o mesmo plano; `mata_zonas` e `fv1_floresta_longa`, as zonas (⚙ › TELEPORTE › **MATA**, no meio da longa).
 
 **Armadilhas:**
 
@@ -225,7 +225,7 @@ Por cima do sub-bosque comum entra uma **camada a mais**, só com plantas que j�
 - **Flores e folhagem rasteira** (`RASTEIRA_EXTRA`): no desenho do cenário vivo, em volta do animal.
 - **O que conta como mata:** para as plantas pequenas, floresta, mais margem e pântano com clima de mata (`MATA_MINIMA`); para a moita de esconder, só o clima (`mataMin`), sem olhar o bioma.
 
-**Custo do 2× sobre o 1×**, por chunk (o teste o imprime): na flora, ~8 plantas, +4 % de triângulos e ~2 chamadas, contando a da sombra. À parte, ~18 moitas de quatro cartões da grama. Beira e rasteira não entram na conta. Etapa `sub-bosque-fl1` das [etapas da GPU](medicao.md#etapas-da-gpu).
+**Custo do 2× sobre o 1×**, por chunk (o teste o imprime): na flora, ~8 plantas, +4 % de triângulos e ~2 chamadas, contando a da sombra. À parte, ~20 moitas de oito cartões da grama. Beira e rasteira não entram na conta. Etapa `sub-bosque-fl1` das [etapas da GPU](medicao.md#etapas-da-gpu).
 
 **Conferir:** TELEPORTE › LUGARES › **MATA**. `fl1_chao_mata.test.ts` prova que o 1× é idêntico ao chão sem a camada; `fl1c_moita_mata.test.ts`, as touceiras.
 
@@ -351,7 +351,7 @@ O que é pequeno e numeroso na beira é uma camada da grama, com atlas próprio.
 | 0 e 1 | junco e ciperácea, em pé |
 | 2 e 3 | nenúfar sem e com flor, deitado |
 | 4 e 5 | agrião e folhas caídas, deitados |
-| 6 e 7 | tufo da moita sem e com flor, de frente para a câmera |
+| 6 e 7 | tufo da moita sem e com flor: miolo cheio e raminhos soltos na borda |
 
 A cor é **pintada** na arte, ao contrário da grama, para a planta se separar do capim. No outono e no inverno puxa para a palha (`BEIRA_SECURA`), mais no alto.
 
@@ -369,12 +369,12 @@ A cor é **pintada** na arte, ao contrário da grama, para a planta se separar d
 - `BOIA_VIES` puxa o vértice para a câmera: a lâmina ondula e cortava a folha. Na tela ele quase não anda (centésimos de unidade na borda).
 - `ALFA_BOIA` marca o cartão para a água não o refletir: não há espaço entre a folha e a lâmina. As folhas de um cartão não se tocam (`BOIA_VAO`, `BOIA_RAIO_PX`).
 
-**Moita:** um domo de tufos de folhas que olham para a câmera, como o miolo das copas (`MOITA_ANEIS`), dois por cartão. O tufo anda inteiro com o vento, a passagem e o fogo, e `comTufos` o abre na tela. A da mata é a mesma, marcada no tom (`TOM_MOITA_MATA`).
+**Moita:** um domo de tufos de folhas (`MOITA_ANEIS`), dois por cartão, como as copas: por fora presos no mundo, um para cada lado; no miolo, dois escuros de frente para a câmera. O tufo anda inteiro com vento, passagem e fogo. A da mata é a mesma, marcada no tom (`TOM_MOITA_MATA`).
 
 **Conferir:** `juncos_r4r5.test.ts`, `beira_viva.test.ts`, `r62_moita_tufos.test.ts`.
 
 **Armadilhas:**
 
 - Escalar o alfa do junco no shader, em vez de pintar o mip, foi recusado.
-- O canal livre da cor tem três usos: no junco é o segundo plano (`codificaPar`), na moita o segundo tufo, no resto é zero. O cartão deitado reaproveita a malha em pé: um quadro vira o plano e o outro colapsa num ponto.
-- Moita de painéis em pé foi recusada: eles se destacavam. Na neve, o canto enterrado do tufo vem para a frente pelo raio da câmera (`comTufos`): a neve lisa o cortava numa linha reta.
+- O canal livre da cor tem três usos: no junco é o segundo plano (`codificaPar`), na moita o segundo tufo e a pose dos dois, no resto é zero. O código passa de 2²³: no shader, somar 0,5 a ele erra. O cartão deitado reaproveita a malha em pé: um quadro vira o plano e o outro colapsa num ponto.
+- Recusadas: moita de painéis em pé, que se destacavam, e só de tufos de frente para a câmera, que liam como bolas e pareciam girar com ela. Na neve, o canto enterrado do tufo vem para a frente pelo raio da câmera (`comTufos`): a neve lisa o cortava numa linha reta.

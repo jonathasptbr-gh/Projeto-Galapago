@@ -41,7 +41,8 @@ describe('LC5: as paradas, os marcos, o passo e os bichos da mata em zonas', () 
     for (let z = -40; z < 40; z++) for (let x = -40; x < 40; x++) {
       const q = zonaEm(p.x + x, p.z + z, s), piso = pisoDaMata(p.x + x, p.z + z, s), tom = tomNaMata(p.x + x, p.z + z, s);
       conta[piso ?? 'outro']++;
-      if (q.clareira > 0.5) expect(piso).toBeNull();
+      // Na beirinha da relva a trilha ainda chega com a terra dela.
+      if (q.clareira > 0.55) expect(piso).toBeNull();
       if (piso === 'terra') expect(q.trilha).toBeGreaterThan(0.1);
       if (q.peso > 0.95 && q.trilha > 0.6) trilha++;
       if (piso === 'folhas') { escuro += tom; seca++; }

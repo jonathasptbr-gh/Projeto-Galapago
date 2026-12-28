@@ -10,13 +10,13 @@ import {
   BIOMA_OCEANO,
   SEMENTE_MUNDO,
   TAMANHO_CHUNK,
+  altitudeDeBorda,
   elevacao,
   indiceBioma,
   materiaisDoBioma,
   nivelDeJogo,
   rotuloBioma,
   rotuloDoIndice,
-  ruidoBordaH,
   ruidoBordaU,
   umidade,
 } from './campo';
@@ -99,7 +99,7 @@ export function* gerarChunkAosPoucos(cx: number, cz: number, semente: number): A
     const h = Math.fround(elevacao(x, z, semente));
     nivel[i] = nivelDeJogo(h);
     const u = umidade(x, z, h, semente);
-    const hb = h + ruidoBordaH(x, z, semente);
+    const hb = altitudeDeBorda(x, z, h, semente);
     const ub = u + ruidoBordaU(x, z, semente);
     const habitat = pesosHabitat(x, z, h, u, hb, ub, semente);
     bioma[i] = indiceBioma(rotuloBioma(habitat));

@@ -16,14 +16,14 @@ Arquivos: `sim/mapa/campo.ts`, `sim/mapa/bacia.ts`, `sim/mapa/ruido.ts`, `sim/ma
 - **Bacias** ([`bacia.ts`](../../web/src/sim/mapa/bacia.ts)): o plano se parte em regiões de cerca de `PASSO_BACIA` células, cada uma com um fundo e um divisor. O fundo guarda o lago; o divisor sobe para a serra.
 - **Elevação** (0 a 1) vem da posição na bacia mais ruído, nunca abaixo de `PISO`: não existe fundo de mar. O nível de jogo vai de 1 a 8 (`nivelContinuo`).
 - **Bioma**, nesta precedência: serra pela altitude, pântano onde há banhado, margem pela distância à água, e floresta ou campo pela umidade. O banhado fica junto da água: o anel inteiro do lago nas bacias de pântano, trechos baixos da beira nos outros lagos, deltas e brejos de baixada.
+- **Floresta longa** (`florestaLonga`): manchas de várias bacias com clima de mata mesmo sem água, e mata no alto do morro (`altitudeDeBorda`). Fora delas é mais seco: mata no pé do lago e nas baixadas. Metade do verde é mata; a semente pobre tem um piso (`PISO_FLORESTA`). Não entra na montanha.
 - **Rótulos antigos no código:** `montanha` é a serra, `planicie` é o campo e `oceano` é a água fixa (lago e rio), não um mar.
 - **`habitat.ts` é a única porta** dos pesos de bioma: flora, fauna e chão leem dali, e por isso concordam na fronteira. A exceção é a mata só pelo clima, sem a água (`mataEm`, na beira, e a escolha do início).
 - [`chunk.ts`](../../web/src/sim/mapa/chunk.ts) gera um chunk; [`regiao.ts`](../../web/src/sim/mapa/regiao.ts) dá o mesmo conteúdo para qualquer retângulo.
 
 **Armadilhas:**
 
-- O ruído é hash inteiro (`ruido.ts`), sem `Math.sin`: seno muda entre aparelhos e a semente deixaria de ser a mesma.
-- Há três hashes: `hash2` (mapa), `sementeDaCelula` (grama e fogo) e o das brisas. Parecem repetidos; trocar um pelo outro muda o que cada semente mostra.
+- O ruído é hash inteiro (`ruido.ts`), sem `Math.sin`: seno muda entre aparelhos. Os três hashes, `hash2` (mapa), `sementeDaCelula` (grama e fogo) e o das brisas, não se trocam: muda o que cada semente mostra.
 - Mudar o gerador muda o chão sob as edições guardadas: sobe `VERSAO_GERADOR` ([save](#edições-do-relevo-e-save)).
 
 ## Início da partida

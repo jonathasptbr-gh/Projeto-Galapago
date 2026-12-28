@@ -13,7 +13,7 @@
  * O rótulo do bioma, a temperatura e o mapa são os do clima. Puro em
  * `(x, z, semente)`.
  */
-import { elevacao, mataDaUmidade, ruidoBordaH, ruidoBordaU, sal, serraDoClima, umidade } from './campo';
+import { altitudeDeBorda, elevacao, mataDaUmidade, ruidoBordaU, sal, serraDoClima, umidade } from './campo';
 import { GradeMemo, NO_DA_SERRA } from './grade_memo';
 import { pesoDaMontanha } from './montanha';
 import { zonasDaSerra } from './zonas_serra';
@@ -71,7 +71,7 @@ export function serraEm(x: number, z: number, semente: number): number {
 }
 
 function serraNoPonto(x: number, z: number, semente: number): number {
-  const serra = serraDoClima(elevacao(x, z, semente) + ruidoBordaH(x, z, semente));
+  const serra = serraDoClima(altitudeDeBorda(x, z, elevacao(x, z, semente), semente));
   return serra > 0 ? serra * (1 - pesoDaMontanha(x, z, semente)) : 0;
 }
 

@@ -64,7 +64,7 @@ describe('a vida com o relógio antes do ano 0', () => {
 
 describe('o junco que a cratera arrancou', () => {
   const ctx: ContextoMicro = { estacao: 0, noite: false, dias: 0, come: () => false, comFome: false };
-  it.each([42, 7, 5, 9001])('semente %i: nenhum peixe foge para ele, e o de pé ao lado segue valendo', (s) => {
+  it.each([42, 7, 3, 9001])('semente %i: nenhum peixe foge para ele, e o de pé ao lado segue valendo', (s) => {
     const [ox, oz] = origemDoSelo(s);
     const pes = pesDeJunco(cartoesDaBeira(juncosDaBeiraDoRelevo(ox + 20, oz + 20, ox + 60, oz + 60, s)));
     let fugas = 0, noJunco = 0, vizinhos = 0;

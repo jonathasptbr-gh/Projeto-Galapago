@@ -8,10 +8,12 @@
  * baixa, moita, arvoreta e fruteira) e bosque (copa fechada e planta de sombra).
  * Cada nó tem as suas espécies donas, então cada bosque tem a sua cara.
  *
+ * Na floresta longa (`florestaLonga`, em `campo`) as clareiras são raras e pequenas, e a copa fecha.
+ *
  * Puro em `(x, z, semente)`. Fora da mata e na montanha o peso é 0 e nada muda.
  */
 import { climaEm } from './beira_plantas';
-import { sal } from './campo';
+import { florestaLonga, sal } from './campo';
 import type { EspecieF1 } from './flora_f1';
 import { chaveDoMundo, pesoDaMontanha } from './montanha';
 import { aguaComBordaEm } from './relevo';
@@ -35,6 +37,8 @@ const CHANCE_CLAREIRA = 0.7;
 const RAIO: readonly [number, number] = [3.8, 6];
 /** Largura (u) da borda, da relva ao bosque. */
 const BORDA = 4.6;
+/** Na floresta longa: a chance de clareira, o tamanho dela, a largura da borda e a chance de árvore, × os de fora. */
+const NA_LONGA = { clareira: 0.24, raio: 0.72, borda: 0.5, arvores: 1.2 };
 /** Chance de a trilha ligar dois nós vizinhos, e a meia largura dela (u). */
 const CHANCE_TRILHA = 0.75;
 const TRILHA: readonly [number, number] = [0.55, 1.35];
@@ -52,7 +56,7 @@ const S_PISADA = 67061;
 
 export type Motivo = 'velha' | 'tronco' | 'pedra';
 type EspecieDaMata = Especie | EspecieF1;
-export interface No { x: number; z: number; /** 0: só o cruzamento das trilhas. */ raio: number; motivo: Motivo; dona: EspecieDaMata; companheira: EspecieDaMata; fruteira: EspecieDaMata; giro: number; /** A trilha até o nó seguinte da linha e o da coluna existe? */ trilhas: readonly [boolean, boolean] }
+export interface No { x: number; z: number; /** 0: só o cruzamento das trilhas. */ raio: number; motivo: Motivo; dona: EspecieDaMata; companheira: EspecieDaMata; fruteira: EspecieDaMata; giro: number; /** A trilha até o nó seguinte da linha e o da coluna existe? */ trilhas: readonly [boolean, boolean]; /** 0..1: quanto o nó é da floresta longa. */ longa: number }
 
 /** As donas do bosque e quanto cada uma sai; a companheira é a da mesma linha. As que dão fruto saem mais: a mata não perde comida. */
 const DONAS: ReadonlyArray<readonly [EspecieDaMata, EspecieDaMata, number]> = [
@@ -74,15 +78,18 @@ export function noDaCelula(i: number, k: number, semente: number): No {
   let u = doGrupo(5);
   const [dona, companheira] = DONAS.find(([, , p]) => (u -= p) < 0) ?? DONAS[0];
   const a = (i + 0.5 + (h(0) - 0.5) * SOLTO) * ENTRE_NOS, b = (k + 0.5 + (h(1) - 0.5) * SOLTO) * ENTRE_NOS;
+  const x = a * COS - b * SEN, z = a * SEN + b * COS, longa = florestaLonga(x, z, semente);
   const no: No = {
-    x: a * COS - b * SEN, z: a * SEN + b * COS,
-    raio: h(2) < CHANCE_CLAREIRA ? RAIO[0] + (RAIO[1] - RAIO[0]) * h(3) : 0,
+    x, z, longa,
+    raio: h(2) < CHANCE_CLAREIRA * mistura(longa, NA_LONGA.clareira) ? (RAIO[0] + (RAIO[1] - RAIO[0]) * h(3)) * mistura(longa, NA_LONGA.raio) : 0,
     motivo: m < 0.4 ? 'velha' : m < 0.7 ? 'tronco' : 'pedra', dona, companheira, fruteira: doGrupo(6) < 0.55 ? 'macieira' : 'cerejeira', giro: h(7) * Math.PI * 2,
     trilhas: [h(10) < CHANCE_TRILHA, h(11) < CHANCE_TRILHA],
   };
   nos.set(chave, no);
   return no;
 }
+
+function mistura(peso: number, f: number): number { return 1 + peso * (f - 1); }
 
 /** A célula da grade girada em que o ponto cai. */
 const celulaDoNo = (x: number, z: number): [number, number] => [Math.floor((x * COS + z * SEN) / ENTRE_NOS), Math.floor((z * COS - x * SEN) / ENTRE_NOS)];
@@ -94,6 +101,8 @@ export interface Zona {
   luz: number;
   /** A luz sem a da trilha: a que dá a cor do chão. */
   ceu: number;
+  /** 0..1: quanto é da floresta longa. */
+  longa: number;
   /** 0..1: quanto é do miolo de uma clareira. */
   clareira: number;
   /** 0..1: quanto é trilha de bicho. */
@@ -103,7 +112,7 @@ export interface Zona {
   /** O nó mais perto, que dá as espécies do bosque. */
   no: No | null;
 }
-export const FORA_DA_MATA: Zona = { peso: 0, luz: 1, ceu: 1, clareira: 0, trilha: 0, pisada: 0, no: null };
+export const FORA_DA_MATA: Zona = { peso: 0, luz: 1, ceu: 1, longa: 0, clareira: 0, trilha: 0, pisada: 0, no: null };
 
 /** O último ponto lido: cada célula pergunta por ele uma vez para cada planta. */
 const ultimo = { x: Number.NaN, z: Number.NaN, mundo: Number.NaN, zona: FORA_DA_MATA };
@@ -138,7 +147,7 @@ function lerZona(x: number, z: number, semente: number): Zona {
     if (d < perto) { perto = d; no = n; }
     if (n.raio > 0) {
       clareira = Math.max(clareira, 1 - smoothstep(n.raio - 1.2, n.raio + 0.4, d));
-      aberto = Math.max(aberto, 1 - smoothstep(n.raio - 1, n.raio + BORDA, d));
+      aberto = Math.max(aberto, 1 - smoothstep(n.raio - 1, n.raio + BORDA * mistura(n.longa, NA_LONGA.borda), d));
     }
     if (a <= i && n.trilhas[0]) ligar(n, noDaCelula(a + 1, b, semente));
     if (b <= k && n.trilhas[1]) ligar(n, noDaCelula(a, b + 1, semente));
@@ -152,16 +161,16 @@ function lerZona(x: number, z: number, semente: number): Zona {
     pisada = (1 - smoothstep(TRILHA[0], TRILHA[1], trilha / clamp(muda, 0.05, 1))) * (1 - clareira);
   }
   const ceu = Math.max(aberto, 0.55 * (1 - smoothstep(ORLA[0], ORLA[1], mata)));
-  return { peso, clareira, trilha: caminho, pisada, no, ceu, luz: Math.max(ceu, 0.25 * caminho) };
+  return { peso, longa: florestaLonga(x, z, semente), clareira, trilha: caminho, pisada, no, ceu, luz: Math.max(ceu, 0.25 * caminho) };
 }
 
-const mistura = (peso: number, f: number): number => 1 + peso * (f - 1);
-
-/** Quantas vezes a chance de árvore do bioma vale na zona: nenhuma na relva e na trilha, mais no resto. A média da mata fica em 1. */
-export const MAIS_ARVORE = 1.18;
+/** Quantas vezes a chance de árvore do bioma vale na zona: nenhuma na relva e na trilha, mais no resto. Fora da floresta longa, a média da mata fica em 1. */
+const NO_BOSQUE = 1.18;
+/** O maior que `arvoresNaZona` devolve. */
+export const MAIS_ARVORE = NO_BOSQUE * NA_LONGA.arvores;
 export function arvoresNaZona(q: Zona): number {
   if (q.peso <= 0) return 1;
-  return mistura(q.peso, q.clareira > 0.1 || q.trilha > 0.4 ? 0 : MAIS_ARVORE);
+  return mistura(q.peso, q.clareira > 0.1 || q.trilha > 0.4 ? 0 : NO_BOSQUE * mistura(q.longa, NA_LONGA.arvores));
 }
 
 /** A luz (0..1) a partir da qual a árvore é das que gostam de sol: as pequenas. */

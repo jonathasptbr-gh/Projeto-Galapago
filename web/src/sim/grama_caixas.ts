@@ -128,7 +128,7 @@ export function pontosBeira(): number[] {
  * (`BEIRA_VERTICE_CODIGO`): junco com o 2º plano do canal b (deslocado até
  * `PAR_DESLOCA` e até `PAR_ALTURA[1]` de altura), plano deitado (nenúfar,
  * agrião, folhas), o par cruzado da ciperácea ou os dois tufos da moita (R62).
- * O tufo gira com a câmera: entram os cantos da caixa de tudo o que ele pode
+ * O tufo pode estar virado para qualquer lado: entram os cantos da caixa de tudo o que ele pode
  * ocupar, e `esbelto` (largura ÷ altura da instância, `esbeltezDaBeira`) dá o
  * tamanho dele na vertical. Escreve em `out` e devolve quantos pontos.
  */
@@ -142,7 +142,7 @@ export function pontosDaBeira(col: number, b: number, esbelto: number, out: Floa
     n++;
   };
   const tufo = col > 5.5;
-  /** O tufo de centro (x, z) à altura `alt` da instância, em qualquer giro da câmera. */
+  /** O tufo de centro (x, z) à altura `alt` da instância, virado para qualquer lado. */
   const caixaDoTufo = (x: number, alt: number, z: number): void => {
     const r = Math.SQRT1_2 * (TUFO_AFINA[0] - (TUFO_AFINA[1] * alt) / esbelto);
     for (const s of [-1, 1]) {
@@ -159,7 +159,7 @@ export function pontosDaBeira(col: number, b: number, esbelto: number, out: Floa
     const parZ = k - 32 * Math.floor(k / 32);
     k = Math.floor(k / 32 + 0.001);
     const parA = (k - 64 * Math.floor(k / 64)) * ((2 * Math.PI) / 64);
-    const parH = Math.floor(k / 64 + 0.001);
+    const parH = Math.floor(k / 64 + 0.001) % 32;
     if (parH >= 0.5) {
       const lx = parX * ((2 * PAR_DESLOCA) / 31) - PAR_DESLOCA;
       const lz = parZ * ((2 * PAR_DESLOCA) / 31) - PAR_DESLOCA;

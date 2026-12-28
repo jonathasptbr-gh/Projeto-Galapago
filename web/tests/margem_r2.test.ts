@@ -6,7 +6,7 @@ import { CANAIS_VIVA, margemDoCampo, relevoDoChunkNaJanela, vivaDoCampo } from '
 import { TAMANHO_CHUNK } from '../src/sim/mapa/campo';
 import fs from 'node:fs';
 import { VARIANTES_RAIZ, malhaRaiz, malhasDeRaiz } from '../src/sim/raiz_malha';
-import { ancoraDaRaiz, entradaFloraDoChunk, planejarFlora, resumoDaFlora } from '../src/sim/flora_plano';
+import { ancoraDaRaiz, comporInclinado, entradaFloraDoChunk, planejarFlora, resumoDaFlora } from '../src/sim/flora_plano';
 import { prepararJanela } from '../src/sim/mapa/preparo';
 import { alturaChao } from '../src/sim/mapa/altura_jogo';
 import { ladosDeRio, type LadoDeRio } from './apoio/margem';
@@ -246,11 +246,13 @@ describe('R2 — raízes no chão desenhado', () => {
       for (const it of plano.itens.filter((i) => i.tipo === 'raiz')) {
         n++;
         const m = raizes[it.malha];
-        const s = Math.sin(it.giro), c = Math.cos(it.giro);
+        // A do barranco (`raizes_barranco`) tomba para fora da parede; a do rio só gira.
+        const o = new Float32Array(16), [angulo, dx, dz] = it.inclina ?? [0, 1, 0];
+        comporInclinado(o, 0, it.x, it.y, it.z, it.giro, angulo, dx, dz, ...it.escala);
         let abaixo = 0;
         for (let k = 0; k < m.v.length; k += 3) {
-          const lx = m.v[k] * it.escala[0], ly = m.v[k + 1] * it.escala[1], lz = m.v[k + 2] * it.escala[2];
-          if (it.y + ly < h(it.x + c * lx + s * lz, it.z - s * lx + c * lz) - 0.01) abaixo++;
+          const [x, y, z] = [0, 1, 2].map((e) => o[e] * m.v[k] + o[4 + e] * m.v[k + 1] + o[8 + e] * m.v[k + 2] + o[12 + e]);
+          if (y < h(x, z) - 0.01) abaixo++;
         }
         // Medido: ~7–37%, e uma em 55% (o anel da base, encostado na terra, e a ponta de
         // algumas, que entra no chão onde a parede desenhada amacia no pé).

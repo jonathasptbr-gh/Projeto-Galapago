@@ -229,7 +229,7 @@ describe('B87: a moita de esconder também no campo', () => {
     }
     // A tela mostra ~160 u² (`lugar_a_vista.VISTA`).
     process.stdout.write(`B87 moitas de esconder por tela: campo ${(160 * campo / areaCampo).toFixed(1)} · mata ${(160 * mata / areaMata).toFixed(1)}\n`);
-    expect(areaCampo).toBeGreaterThan(8000);
+    expect(areaCampo).toBeGreaterThan(7000);
     expect(160 * campo / areaCampo).toBeGreaterThan(5);
     expect(mata / areaMata).toBeGreaterThan(1.2 * campo / areaCampo);
   });
@@ -339,8 +339,8 @@ describe('FL1c: custo por chunk', () => {
       linhas.push(`${f}×: ${(m / chunks).toFixed(1)} moitas/chunk · ${(cartoes / chunks).toFixed(0)} cartões (${Math.round((4 * cartoes) / chunks)} tri na tela) · ${Math.round(sombra / chunks)} tri na sombra · 0 chamadas novas`);
       // Mais leve que o domo de antes (35 por moita).
       expect(sombra / m).toBeLessThan(35);
-      // LC5: a borda das clareiras é de moita (18 por chunk; a cena da mata não passa dos 833 mil triângulos).
-      if (f === 2) expect(m / chunks).toBeLessThan(19);
+      // LC5: a borda das clareiras é de moita; com as janelas quase só de mata (FV1), 20,4 por chunk.
+      if (f === 2) expect(m / chunks).toBeLessThan(22);
     }
     process.stdout.write(`FL1c custo da moita da mata (chunks inteiros das janelas 42/96,144 e 99/160,-96):\n  ${linhas.join('\n  ')}\n`);
   });

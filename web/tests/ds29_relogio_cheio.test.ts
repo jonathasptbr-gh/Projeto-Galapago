@@ -66,7 +66,7 @@ async function rodar(a: Aparelho, travas: number[] = [], aCadaQuadro: (m: MapaTe
   const inicioDasEtapas: number[] = [], preparos: number[] = [];
   const trecho = { acalmando: false, inteiro: true, t_s: 3, quadros: 200, ms: 3000, intervalos: [15], cpu: [4], espera_ms: 0, carga_gpu_ms: CARGA, carga_cpu_ms: 2 };
   const ctx = {
-    pronto: () => true, janelaPronta: () => true, programasProntos: () => true, posicao: () => onde,
+    pronto: () => true, janelaPronta: () => true, programasProntos: () => true, sombraMontada: () => true, posicao: () => onde,
     porEm: (x: number, z: number) => { onde = { x, z }; }, momento: () => {}, manter: () => {}, cenaAgora: () => ({}), montagem: () => ({ faltam_chunks: 2, preparo: 'dados' }),
     custo: () => ({ chamadas: 999, triangulos: 1e6 }), trabalho: () => ({ trabalho_ms: trabalho, maior: 'vida', maior_ms: trabalho }), fases: () => ({ vida: trabalho }), renderMs: () => 1,
     cpu: { zerar: () => { marcas.push('zerar'); marcando = false; }, parar: () => { marcas.push('parar'); marcando = false; }, ligarEtapas: () => { marcas.push(`ligar:${mapa!.roteiro[mapa!.passoAtual].tipo}`); marcando = true; }, guardarQuadro: () => {}, etapasDoDesenho: (): Record<string, number> => (marcando ? { cena: 1 } : {}), resultado: () => null },
