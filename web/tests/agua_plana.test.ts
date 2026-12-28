@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import estiloJson from '../../dados/estilo.json';
 import { AGUA_MICRO, criarMicrofaunaView, geometriaDaAgua } from '../src/microfauna_view';
-import { configurarAguaPlana, COR_DA_AGUA_PLANA, DECLARA_AGUA_PLANA, definirAguaPlana, pixelsDoRisco, RISCO_LADO, uniformsAguaPlana } from '../src/agua_plana';
+import { configurarAguaPlana, COR_DA_AGUA_PLANA, DECLARA_AGUA_PLANA, definirAguaPlana, FRAGMENTO_COMPOR_PLANA, GRAVA_AGUA_PLANA, pixelsDoRisco, RISCO_LADO, uniformsAguaPlana } from '../src/agua_plana';
 import { aguaMenor, prepararAguaMenor } from '../src/agua_menor';
 import { materialAguaRasa } from '../src/agua_relevo_view';
 import { BEIRA_VIVA_GLSL } from '../src/beira_viva_view';
@@ -12,6 +12,8 @@ import { QuedasView } from '../src/quedas_view';
 import { Glsl, trecho } from './apoio/glsl';
 import { compilar } from './apoio/shader';
 
+// Aqui a lâmina é a cheia, que corta os campos ela mesma; os de cada passo do alvo menor pedem a gêmea.
+aguaMenor.escolha = 0;
 afterEach(() => {
   aguaMenor.escolha = 0;
   prepararAguaMenor(720, 1280, false);
@@ -55,13 +57,15 @@ describe('a chave', () => {
     expect('AGUA_PLANA' in m.defines!).toBe(false);
   });
 
-  it('a gêmea do alvo menor, que é só do NATURAL, nunca a leva', () => {
+  it('a gêmea do alvo menor segue o modo com a lâmina', () => {
     const copiar = THREE.MeshLambertMaterial.prototype.copy, gemeas: THREE.Material[] = [];
     THREE.MeshLambertMaterial.prototype.copy = function (m) { gemeas.push(this); return copiar.call(this, m); };
     try {
       definirAguaPlana(true);
       materialAguaRasa(undefined, { fixa: true });
     } finally { THREE.MeshLambertMaterial.prototype.copy = copiar; }
+    expect(gemeas.map((m) => Object.keys(m.defines!).sort())).toEqual([['AGUA_MENOR', 'AGUA_PLANA', 'BEIRA_VIVA']]);
+    definirAguaPlana(false);
     expect(gemeas.map((m) => Object.keys(m.defines!).sort())).toEqual([['AGUA_MENOR', 'BEIRA_VIVA']]);
   });
 });
@@ -77,7 +81,7 @@ describe('os programas', () => {
 
   it('a lâmina plana não lê o fundo, o espelho nem a cáustica, e o risco custa quatro leituras', () => {
     const f = ramo(compilar(materialAguaRasa()).fragmentShader, true), cor = f.slice(f.indexOf('vec3 outgoingLight ='));
-    expect(cor).toContain('planaLuz(cor, irr, espuma)');
+    expect(cor).toContain('planaPinta(planaCampos, planaMargem, aguaEspumaLinha, vTurvoAgua, irr)');
     expect(cor).not.toMatch(/tAguaFundo|tAguaCaustica|tEspelho|aguaReflexoAstro/);
     const risco = f.slice(f.indexOf('float planaRisco('), f.indexOf('vec3 outgoingLight ='));
     expect(risco.match(/planaLe\(p/g)).toHaveLength(4);
@@ -91,9 +95,10 @@ describe('os programas', () => {
       const m = materialAguaRasa(undefined, { fixa }), tem = (c: string): boolean => c in m.defines!;
       const f = ramo(compilar(m).fragmentShader, true, { BEIRA_VIVA: tem('BEIRA_VIVA'), BEIRA_POCA: tem('BEIRA_POCA'), AGUA_MENOR: false }), guarda = f.indexOf('planaMargem = dMargem;');
       expect(guarda).toBeGreaterThan(0);
+      expect(f).not.toContain('planaMargem +=');
       expect(guarda).toBeGreaterThan(Math.max(f.lastIndexOf('dMargem +='), f.lastIndexOf('dMargem -=')));
       expect(guarda).toBeLessThan(f.indexOf('recorte = smoothstep(-0.02, 0.05, dMargem)'));
-      expect(f).toMatch(/float margem = planaMargem [^;]*;\s*float beira = [^;]*margem\)/);
+      expect(f).toMatch(/float beira = [^;]*margem - /);
     }
   });
 
@@ -138,12 +143,12 @@ describe('o risco', () => {
 
   // O texto do jogo rodando em Node, com a textura filtrada como na GPU.
   const mistura = (a: number, b: number, k: number): number => a + (b - a) * k;
-  // `pinta` é o trecho da lâmina que chama o risco e o corta.
+  // `pinta` é o trecho da lâmina que chama o risco: positivo, dentro dele.
   const programa = new Glsl(`${BEIRA_VIVA_GLSL}\n${DECLARA_AGUA_PLANA}
 float pinta(vec2 vAguaXZ, vec3 vFluxoAgua, float uAguaTempo, float ponto) {
-  float corrente = vFluxoAgua.z, rumo = length(vFluxoAgua.xy), risco = 0.0;
-  ${trecho(COR_DA_AGUA_PLANA, 'float corre =', 'cor = mix(cor, cor * 1.3')}
-  return risco;
+  float corrente = vFluxoAgua.z, rumo = length(vFluxoAgua.xy), risco = -1.0;
+  ${trecho(COR_DA_AGUA_PLANA, 'float corre =', 'planaCampos.z =')}
+  return step(0.0, risco);
 }`, ['AGUA_PLANA']).por({
     tPlanaRisco: { em: (u: number, v: number) => {
       const x = u * RISCO_LADO - 0.5, y = v * RISCO_LADO - 0.5, i = Math.floor(x), k = Math.floor(y), m = RISCO_LADO - 1;
@@ -185,8 +190,90 @@ float pinta(vec2 vAguaXZ, vec3 vFluxoAgua, float uAguaTempo, float ponto) {
     expect(pinta([-987, 605], [...d, 0], 3.1, 0.03)).toBe(0);
   });
 
+  it('na água parada há poucos riscos, que somem no raso e onde ela começa a andar', () => {
+    const campo = new Glsl(`${BEIRA_VIVA_GLSL}\nfloat aguaHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }\n${DECLARA_AGUA_PLANA}
+float campo(vec2 vAguaXZ, float vProfAgua, vec3 vFluxoAgua, float uAguaTempo) {
+  float ponto = 0.03;
+  ${trecho(COR_DA_AGUA_PLANA, 'float prof =', 'planaIrr =')}
+  return planaCampos.z;
+}`, ['AGUA_PLANA']).funcao('campo') as unknown as (p: number[], prof: number, fluxo: number[], t: number) => number;
+    const riscados = (prof: number, corrente: number): number => { let n = 0; for (let i = 0; i < 1600; i++) if (campo([600 + (i % 40) * 0.23, 360 + Math.floor(i / 40) * 0.11], prof, [0, 0, corrente], 3.1) > 0) n++; return n / 1600; };
+    expect(riscados(0.6, 0)).toBeGreaterThan(0.003);
+    expect(riscados(0.6, 0)).toBeLessThan(0.1);
+    expect(riscados(0.09, 0)).toBe(0);
+    expect(riscados(0.6, 0.12)).toBe(0);
+  });
+
   it('onde o ângulo da corrente dá a volta (±180°) o desenho não se corta', () => {
     for (const p of PONTOS) expect(risco(p, [-1, 1e-6], VEL, 3.1, 0.03)).toBeCloseTo(risco(p, [-1, -1e-6], VEL, 3.1, 0.03), 2);
+  });
+});
+
+describe('no alvo menor', () => {
+  const CORES = { uPlanaRasa: [0.1, 0.4, 0.6], uPlanaMeio: [0.08, 0.35, 0.55], uPlanaFunda: [0.05, 0.3, 0.5], uPlanaEspuma: [0.9, 0.95, 0.9], uPlanaTurva: [0.16, 0.2, 0.07], uAguaLuz: [1, 1, 1] };
+  const semTela = (t: string): string => t.replace(/fwidth\(\w+\)/g, '0.004');
+  const grava = new Glsl(`vec4 grava(int qual, vec3 planaCampos, float planaMargem, float aguaEspumaLinha, float vTurvoAgua, vec3 planaIrr, float alfa) {
+  vec4 gl_FragColor = vec4(0.0, 0.0, 0.0, alfa), saiK, saiD;
+  ${GRAVA_AGUA_PLANA}
+  return qual == 0 ? gl_FragColor : qual == 1 ? saiK : saiD;
+}`).funcao('grava') as unknown as (...x: (number | number[])[]) => number[];
+  const direto = new Glsl(semTela(`uniform vec3 uAguaLuz;\n${DECLARA_AGUA_PLANA}`), ['AGUA_PLANA']).por(CORES).funcao('planaPinta') as unknown as (...x: (number | number[])[]) => number[];
+  /** A lâmina que compõe, lendo os três alvos em 8 bits e com a cobertura do pixel da beira. */
+  const compoe = (...x: (number | number[])[]): number[] => {
+    const alvos = [0, 1, 2].map((q) => grava(q, ...x)), a = alvos[0][3], oito = (v: number): number => Math.round(Math.min(1, Math.max(0, v)) * 255) / 255;
+    const le = (q: number) => ({ em: () => [...alvos[q].slice(0, 3).map((v) => oito(v) * a), a] });
+    const texto = `${semTela(trecho(FRAGMENTO_COMPOR_PLANA, 'uniform vec3 uAguaLuz;', 'void main()'))}
+vec4 compoe(vec4 vColor, vec2 uv, float opacity) {
+  ${trecho(FRAGMENTO_COMPOR_PLANA, 'vec4 d =', '#include <fog_fragment>').replace('gl_FragColor = vec4(', 'return vec4(')}
+}`;
+    return (new Glsl(texto).por({ ...CORES, tAguaA: le(0), tAguaK: le(1), tAguaD: le(2) }).funcao('compoe') as unknown as (...y: (number | number[])[]) => number[])([1, 1, 1, 1], [0.5, 0.5], 1);
+  };
+
+  it.each([
+    ['rasa', [-0.05, -0.2, -0.1], 0.5, 0, 0], ['média', [0.1, -0.1, -0.1], 0.5, 0, 0], ['funda', [0.3, 0.15, -0.1], 0.5, 0, 0], ['risco', [0.2, -0.05, 0.05], 0.5, 0, 0],
+    ['rente às bordas, por dentro', [0.015, 0.015, 0.01], 0.5, 0, 0], ['rente às bordas, por fora', [-0.015, -0.015, -0.01], 0.5, 0, 0], ['barrenta', [0.1, 0.1, -0.1], 0.5, 0, 1], ['linha da margem', [-0.05, -0.2, -1], 0.07, 0, 0], ['espuma da pedra', [0.1, -0.1, -0.1], 0.5, 0.6, 0],
+  ] as [string, number[], number, number, number][])('%s: a cor que compõe é a que a água cheia pinta, também no pixel meio coberto', (_, campos, margem, linha, turvo) => {
+    for (const irr of [[1, 0.8, 0.5], [0.06, 0.08, 0.14]]) for (const alfa of [1, 0.4]) {
+      const certo = direto(campos, margem, linha, turvo, irr), veio = compoe(campos, margem, linha, turvo, irr, alfa);
+      certo.forEach((c, i) => expect(Math.abs(veio[i] - c)).toBeLessThan(0.012 + 0.03 * c));
+    }
+  });
+
+  it('a espuma da margem não tem linha mais fina que o pixel do alvo, que viraria pontilhado', () => {
+    const f = ramo(compilar(materialAguaRasa()).fragmentShader, true);
+    const linha = new Glsl(`float linha(float dMargem, float nBeira, float uAguaTempo) {
+  ${trecho(f, 'float linha = ', '// A8b')}
+  return linha + marolaBeira;
+}`).funcao('linha') as unknown as (...x: number[]) => number;
+    for (const n of [0, 0.5, 1]) for (const t of [0, 1.3, 2.9]) {
+      const branco = Array.from({ length: 600 }, (_, i) => linha(i / 1000, n, t) > 0.23);
+      // Uma faixa só, a partir da linha d'água.
+      expect(branco.filter((x, i) => x !== branco[i - 1])).toEqual([true, false]);
+    }
+  });
+
+  it('o anel da chuva tem a mesma grossura do começo ao fim: afinando, se quebraria em traços', () => {
+    const f = ramo(compilar(materialAguaRasa()).fragmentShader, true);
+    const anel = new Glsl(`float anel(float d, float vida) {
+  ${trecho(f, 'return clamp(0.42', ';')};
+}`).funcao('anel') as unknown as (d: number, vida: number) => number;
+    const grosso = (vida: number): number => Array.from({ length: 500 }, (_, i) => anel(i / 1000, vida)).filter((a) => a * 0.55 * 0.9 > 0.23).length;
+    for (const vida of [0.1, 0.2, 0.3, 0.4, 0.5]) expect(grosso(vida), String(vida)).toBeGreaterThan(95);
+    expect(grosso(0.56)).toBe(0);
+    // Só a grade larga: na outra os anéis são menores que o pixel do alvo com a câmera longe.
+    expect(f.split('aguaAnelChuva(vAguaXZ').length).toBe(2);
+  });
+
+  it('um passo do alvo vale menos de 0,002 u de profundidade nas duas faixas: mais que isso deixa a borda em degraus no fundo quase plano', () => {
+    // Em sRGB um passo de 8 bits perto do meio vale 0,006.
+    for (const c of [0, 1]) {
+      const em = (x: number): number => grava(1, [0, 1, 2].map((i) => (i === c ? x : 0)), 0.5, 0, 0, [1, 1, 1], 1)[c];
+      expect(0.006 / ((em(0.01) - em(0)) / 0.01)).toBeLessThan(0.002);
+    }
+  });
+
+  it('fora da margem a lâmina que compõe não pinta', () => {
+    expect(compoe([0.1, -0.1, -0.1], -0.05, 0, 0, [1, 1, 1], 1)[3]).toBe(0);
   });
 });
 
@@ -232,9 +319,10 @@ describe('o peixe', () => {
 describe('as faixas', () => {
   const faixa = new Glsl(`${BEIRA_VIVA_GLSL}\n${DECLARA_AGUA_PLANA}
 vec3 faixa(vec2 vAguaXZ, float vProfAgua) {
-  ${trecho(COR_DA_AGUA_PLANA, 'float prof =', 'cor = mix(cor, uPlanaTurva').replace(/fwidth\(\w+\)/g, '0.004')}
+  ${trecho(COR_DA_AGUA_PLANA, 'float prof =', '// Água parada')}
+  ${trecho(DECLARA_AGUA_PLANA, 'float raso =', 'cor = mix(cor, uPlanaTurva').replaceAll('campos.', 'planaCampos.')}
   return cor;
-}`, ['AGUA_PLANA']).por({ uPlanaRasa: [1, 0, 0], uPlanaMeio: [0, 1, 0], uPlanaFunda: [0, 0, 1] }).funcao('faixa') as unknown as (p: number[], prof: number) => number[];
+}`.replace(/fwidth\(\w+\)/g, '0.004'), ['AGUA_PLANA']).por({ uPlanaRasa: [1, 0, 0], uPlanaMeio: [0, 1, 0], uPlanaFunda: [0, 0, 1] }).funcao('faixa') as unknown as (p: number[], prof: number) => number[];
   const pontos = Array.from({ length: 200 }, (_, i) => [600 + (i % 20) * 0.83, 360 + Math.floor(i / 20) * 1.27]);
 
   it('a borda entre elas é nítida: quase nenhum ponto fica no meio do caminho', () => {

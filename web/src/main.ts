@@ -9,7 +9,7 @@ import { FAIXAS_SOMBRA, aplicarCaixaSombra, aposAssentar, faixaDaSombra, faltaMa
 import { Hud } from './hud';
 import { ORCAMENTO, RitmoDeQuadros, type Ritmo } from './sim/ritmo_quadros';
 import { configurarAguaPlana, definirAguaPlana } from './agua_plana';
-import { aguaMenor, alvoDaAgua, CHAVE_AGUA, OpcaoDaAgua } from './agua_menor';
+import { aguaMenor, alvoDaAgua } from './agua_menor';
 import { CHAVE_LIMITE_QUADROS, LimiteDeQuadros } from './limite_quadros';
 import { Overlays } from './overlays';
 import { PathView } from './path_view';
@@ -523,8 +523,6 @@ function aplicarModo(): void {
   definirCopaEmMassa(modo === 'artistico');
   configurarAguaPlana(a);
   aplicarAgua();
-  // A água plana é sempre no pixel cheio: o tamanho dela não se escolhe.
-  document.getElementById('tamanhoAgua')!.hidden = modo === 'artistico';
   // A vista próxima em perspectiva segue só no NATURAL até o operador decidir a do ARTÍSTICO.
   CAMERA_PROXIMA.cabe = modo !== 'artistico';
   ceu?.definirSombra(modo === 'artistico' ? a : ESTILO.luz);
@@ -758,8 +756,6 @@ const limiteQuadros = new LimiteDeQuadros(document.getElementById('limiteQuadros
     usarRitmo();
     recomecarMetricas();
   });
-/** ÁGUA (⚙ › IMAGEM E DESEMPENHO). Vale também no ensaio, como o limite. */
-const opcaoDaAgua = new OpcaoDaAgua(document.getElementById('tamanhoAgua')!, lerPreferencia(CHAVE_AGUA), (v) => gravarPreferencia(CHAVE_AGUA, v));
 const ritmoDeQuadros = new RitmoDeQuadros();
 /** O ritmo com que as medições julgam o quadro. */
 const ritmoEmUso = (): Ritmo => (limiteQuadros.ritmo.fps === 30 ? ritmoDeQuadros.ritmo30 : ritmoDeQuadros.ritmo60);
@@ -986,7 +982,6 @@ function configuracaoDeTeste(): Record<string, unknown> {
     qualidade,
     modo,
     limite_quadros: limiteQuadros.ritmo.fps,
-    agua: opcaoDaAgua.tamanho,
     hud: { caminho_so_destino: ESTILO_CAMINHO.soDestino, fps_na_tela: hud.fpsNaTela.ligada },
     // As escolhas visuais do jogador (HUD, caminho) que o ensaio deixou no padrão: chave → a dele.
     escolhas_ignoradas: { ...ESCOLHAS_IGNORADAS },
@@ -3503,7 +3498,7 @@ function cicloModo(): void {
   modo = proximoModo(modo);
   aplicarModo();
   if (ajustarCaixaSombra()) invalidarSombra('caixa');
-  // O espelho e a água em menos pixels, que o ARTÍSTICO não usa: na volta ao NATURAL eles compilam aqui.
+  // A água do modo novo e, na volta ao NATURAL, o espelho, que o ARTÍSTICO não usa, compilam aqui.
   aquecerReflexoDaAgua(pipeline, scene, scene, rig.camera);
   // Os programas da copa compilam aqui, no toque, também os das espécies que a janela não tem.
   const tirar = cenaJanela?.porFloraDeAquecer();

@@ -1,0 +1,62 @@
+# Desafios — pontos de interesse, eventos e a base das mecânicas
+
+Estado: decidido-não-implementado
+
+O que o jogador resolve no mundo, e com que física. Decidido pelo operador, salvo o marcado como proposta. A premissa, os desequilíbrios, as formas e os elementos estão no [núcleo](nucleo.md).
+
+## Regras de todo desafio
+
+- **Todos têm um quebra-cabeça ou uma lógica a resolver.**
+- **O problema é físico, nunca roteiro:** ele é um estado do mundo, e o que o mudar pelas mecânicas do jogo resolve, mesmo por um jeito que ninguém previu. A chuva pode apagar o incêndio; sem as árvores em volta, o raio cai na que sobrou.
+- **Sempre dá para resolver** com qualquer elemento ou com nenhum; com o oposto à tarefa, é muito mais complexo.
+- **Combinar elementos é bônus,** nunca exigência: resultado melhor ou caminho mais simples.
+- **Nenhum jeito vence tudo com facilidade:** cada método tem a sua dificuldade em cada tarefa, como dias enchendo a nascente até transbordar, ou a terra que rende pouco em água funda. Vencer pelo jeito mais difícil também é o jogo.
+
+## Base das mecânicas
+
+Fechada por enquanto: sete propriedades que valem para tudo, e que elementos, clima e animais mudam.
+
+1. **Molhado ou seco.**
+2. **Queima ou não.**
+3. **Peso.**
+4. **Firmeza.**
+5. **Altura.**
+6. **Temperatura:** evapora, resfria, congela, derrete.
+7. **Atratividade:** alta, atrai (alimento, carisma) e também chama o caçador ou a atenção dele; baixa, espanta, faz fugir e mostra medo. Vento, fogo e certas habilidades ou ações mais dinâmicas podem assustar os animais.
+   - Proposta, a confirmar: o susto é forte e passa logo; o carisma é lento de ganhar e dura, e assustar muito a mesma espécie o gasta.
+
+## Pontos de interesse
+
+- **O que são:** monumento ou elemento físico do mundo.
+- **Os que agradaram:** nascente entupida, árvore gigante sufocada por cipó, pedras que cantam e círculo de pedras.
+- **No círculo de pedras,** a sequência existe porque a física pede (encher, aquecer, tapar, resfriar), não por senha.
+- Proposta, a confirmar: o monumento não é ruína de gente, é natureza certinha demais, indício da simulação.
+
+## Eventos
+
+- **O que são:** situação que pede ação, ou emergência.
+- **Os que agradaram:** incêndio rumo aos ninhos, enchente que ilha a manada, praga e animal descontrolado.
+
+## A nascente entupida (primeira prova do jogo)
+
+Fechada pelo operador, que a quer junto da revisão das nascentes (R47, no [Estacionamento](README.md#estacionamento)): ali já se pedem o lago represado e os diques de tronco e pedra.
+
+- **O problema é um estado:** a água não chega à lagoa. Chegou, está resolvido.
+- **Pistas:** faixa de capim amarelo no verde, leito de pedras seco e lagoa de lama rachada; subindo o leito, chão encharcado e água presa atrás de troncos secos em cima e molhados embaixo.
+- **O tamanho da prova:** um riacho curto, da nascente até uma lagoa.
+- **Nunca duas iguais:** muda o que entope (tronco, pedra ou lama), se está seco ou molhado e a forma do lugar.
+
+Caminhos já imaginados; são exemplos, não lista fechada:
+
+| com | como |
+|---|---|
+| terra | abre a passagem, ou cava um desvio, que muda o caminho da água |
+| fogo | queima os troncos secos; molhados, não pegam, então abrir a terra antes atrapalha. No vale seco o fogo se espalha |
+| vento | seca o tronco para o raio, ou derruba uma árvore inclinada sobre a barragem |
+| água, a oposta | enche aos poucos, por dias, até transbordar e levar tudo |
+| nenhum | tira tronco por tronco, atrai um animal pesado ou espera a cheia da tempestade |
+| dois juntos | vento e fogo queimam mais depressa; terra e fogo salvam a mata em volta |
+
+**A volta:** a água desce na hora pelo leito; nos dias seguintes vêm o verde, os sapos e os insetos; ficam os copos-de-leite, fonte nova de água, e um animal novo para copiar.
+
+**O que o jogo ainda não tem:** riacho que seca e volta (hoje rio não seca nem tapado), tronco que queima e abre passagem, árvore que cai, raio que busca o ponto mais alto (hoje é sorteado) e memória do que rebrotou.
