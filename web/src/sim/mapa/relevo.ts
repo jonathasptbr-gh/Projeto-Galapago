@@ -234,7 +234,7 @@ export const rampaDoRelevo = (x: number, z: number, semente: number): number => 
 /** Os eixos das rampas da montanha (`paredoes.eixosDasRampas`). */
 export const rampasDoRelevo = (semente: number): Array<Array<readonly [number, number]>> => eixosDasRampas(semente, longeDaAgua);
 
-/** Os paredões gigantes da montanha da semente, e o primeiro (o mais alto) deles. */
+/** Os paredões gigantes da montanha da semente, e o primeiro (o de melhor lugar) deles. */
 export const gigantesDoRelevo = (semente: number): readonly Gigante[] => gigantesDaMontanha(semente, longeDaAgua);
 export const giganteDoRelevo = (semente: number): Gigante => gigantesDoRelevo(semente)[0];
 

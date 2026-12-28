@@ -29,8 +29,6 @@ const OUTRO_LARGO: readonly [number, number] = [0.6, 0.95];
 const OUTRO_LIVRE = 0.75;
 const OUTRO_QUEDA = 0.5;
 const COS_ENTRE_GIGANTES = 0.35;
-/** Em quantos lugares se mede a parede de verdade, para ficar com a mais alta. */
-const FINALISTAS = 48;
 /** Daqui (u) para cima, a parede já é gigante: mais alta não vale mais. */
 const PAREDE_ALTA = 26;
 
@@ -99,7 +97,7 @@ function daTrilha(caminhos: readonly Caminho[], x: number, z: number): number {
   return d;
 }
 
-/** Os gigantes da montanha: o primeiro, na encosta mais livre; MA4: até mais dois, noutras faces, cada um com a sua altura e largura. */
+/** Os gigantes da montanha: o primeiro, no melhor lugar; MA4: até mais dois, noutras faces, cada um com a sua altura e largura. */
 function criarGigantes(semente: number, longe: LongeDaAgua, caminhos: readonly Caminho[]): Gigante[] {
   const s0 = sal(S_GIGANTE, semente), h = (q: number): number => hash2(q, 7, s0);
 
@@ -123,7 +121,7 @@ function criarDivisa(semente: number, gigantes: readonly Gigante[]): DivisaDasRo
   return { x, z, nx: (lado * (a.x - x)) / l, nz: (lado * (a.z - z)) / l, fase: TAU * hash2(1, 0, s0) };
 }
 
-/** Os lugares de um gigante de feitio `f`, do melhor ao pior: na encosta mais longe da água e das trilhas, onde a soma lisa é `f.soma`; vazio se nenhum longe dos `outros` serve (o primeiro sempre tem lugar). */
+/** Os lugares de um gigante de feitio `f`, do melhor ao pior: a parede que mais sobe, longe da água e das trilhas, onde a soma lisa é `f.soma`; vazio se nenhum longe dos `outros` serve (o primeiro sempre tem lugar). */
 function lugaresDoGigante(semente: number, longe: LongeDaAgua, caminhos: readonly Caminho[], f: Pick<Gigante, 'soma' | 'alto' | 'largo'>, outros: readonly Gigante[]): Gigante[] {
   const m = primeiraMontanha(semente), s0 = sal(S_GIGANTE, semente);
   const achados: Array<{ nota: number; g: Gigante }> = [];
@@ -148,10 +146,10 @@ function lugaresDoGigante(semente: number, longe: LongeDaAgua, caminhos: readonl
   }
   // No plano liso não se vê o que os degraus e as trilhas comem da parede: conta o que ela de fato sobe em 24 u.
   const sobe = ({ x, z, c, s }: Gigante): number => Math.max(...[0, 6, 12, 18].map((u) => chaoDoMiolo(x + (u - 24) * c, z + (u - 24) * s, semente, longe) - chaoDoMiolo(x + u * c, z + u * s, semente, longe)));
-  return achados.sort((a, b) => b.nota - a.nota).slice(0, FINALISTAS).map(({ g, nota }) => ({ g, nota: nota + Math.min(sobe(g), PAREDE_ALTA) / 5 })).sort((a, b) => b.nota - a.nota).map((a) => a.g);
+  return achados.map(({ g, nota }) => ({ g, nota: nota + Math.min(sobe(g), PAREDE_ALTA) / 5 })).sort((a, b) => b.nota - a.nota).map((a) => a.g);
 }
 
-/** Os paredões gigantes da montanha da semente; o primeiro é o mais alto. */
+/** Os paredões gigantes da montanha da semente; o primeiro é o de melhor lugar. */
 export function gigantesDaMontanha(semente: number, longe: LongeDaAgua): readonly Gigante[] {
   return planoDosParedoes(semente, longe).gigantes;
 }

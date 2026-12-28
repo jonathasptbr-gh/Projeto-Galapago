@@ -250,16 +250,16 @@ function chaoEAgua(w: Mundo, x: number, z: number, semente: number, longe: Longe
 const foraDoCorredor = (x: number, z: number, semente: number, agua: number, longe: LongeDaAgua): number =>
   agua < CORREDOR_ATE ? smoothstep(CORREDOR[0], CORREDOR[1], longe.chegada(x, z, semente)) : 1;
 
-/** A que distância (u) da água o ombro da trilha que corta a margem começa a se abrir e é inteiro. */
+/** A que distância (u) da água o ombro da trilha começa a se abrir e é inteiro. */
 const OMBRO_SECO: readonly [number, number] = [3, 8];
 
 /** O chão vivo no ponto: o da montanha, `h`, com o caminho aplainado nele; `agua`, a distância (u) a ela, e `fora`, a do corredor da travessia (`foraDoCorredor`). */
 function chaoVivo(c: NoCaminho, h: number, agua: number, fora: number): number {
   if (c.beira > 7) return h;
   // No campo do pé o caminho se desfaz no chão em volta; junto da rocha segue plano até ela. Onde se chega a uma travessia ele se desfaz já da beira: aplainada, a margem viraria um degrau.
-  // Mais baixa que a margem, a trilha também não cava o lábio que segura a água: o ombro dela encolhe.
-  const ombro = c.h < h ? Math.min(fora, smoothstep(OMBRO_SECO[0], OMBRO_SECO[1], agua)) : fora, ate = c.h < h ? 1.5 + 5.5 * ombro : 4 + 3 * fora;
-  return h + (c.h - h) * (1 - smoothstep(2.4 * ombro, ate, c.beira)) * (c.h < h ? smoothstep(1.4, 4, agua) : smoothstep(0.4, 2.4, agua));
+  // Junto da água a trilha também não cava nem aterra a margem: o ombro dela encolhe.
+  const ombro = Math.min(fora, smoothstep(OMBRO_SECO[0], OMBRO_SECO[1], agua)), ate = 1.5 + 5.5 * ombro;
+  return h + (c.h - h) * (1 - smoothstep(2.4 * ombro, ate, c.beira)) * smoothstep(1.4, 4, agua);
 }
 
 /** Quanto (0..1) o ponto é encosta de pedra: fora do caminho, da beira d'água e do campo do pé. */
@@ -642,7 +642,7 @@ export function pedraEm(x: number, z: number, semente: number, longe: LongeDaAgu
   if (!l) {
     if (w.donos.size > 60_000) w.donos.clear();
     const cx = (i + 0.5) * AZULEJO, cz = (j + 0.5) * AZULEJO;
-    w.donos.set(e, l = blocosPerto(cx, cz, ALCANCE_DO_BLOCO, semente, longe).filter((c) => hipot(c.x - cx, c.z - cz) < c.alcance + 0.71 * AZULEJO));
+    w.donos.set(e, l = blocosPerto(cx, cz, ALCANCE_DO_BLOCO + 0.71 * AZULEJO, semente, longe).filter((c) => hipot(c.x - cx, c.z - cz) < c.alcance + 0.71 * AZULEJO));
   }
   let bloco: Bloco | null = null, alto = miolo;
   for (const c of l) {

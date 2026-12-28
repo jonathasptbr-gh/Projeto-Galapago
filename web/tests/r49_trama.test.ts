@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { MONTANHA, primeiraMontanha, somaDaMontanha } from '../src/sim/mapa/montanha';
-import { caminhosDaMontanha } from '../src/sim/mapa/montanha_pedra';
+import { caminhosDaMontanha, chaoDoMiolo } from '../src/sim/mapa/montanha_pedra';
 import { LONGE_DO_RELEVO, aguaFixaEm } from '../src/sim/mapa/relevo';
 import { acessosAoCume, pesDasTrilhas, pontasSoltas } from '../src/sim/mapa/trilhas_montanha';
 import { pelaRede, redeDasTrilhas } from './apoio/rede_trilhas';
@@ -86,6 +86,20 @@ describe.each([33, 75, 92, 104, 112, 122, 42, 7])('semente %i', (s) => {
     expect(queda).toBeGreaterThan(5);
     expect(foge).toBeLessThan(3.5);
     expect(Math.max(...noCume) - Math.min(...noCume)).toBeLessThan(0.1);
+  });
+
+  it('junto da água a trilha não cava nem aterra a margem', () => {
+    const vistos = new Set<string>();
+    let margem = 0, mexida = 0;
+    for (const c of caminhosDaMontanha(s, LONGE_DO_RELEVO)) for (let i = 0; i < c.x.length; i++) if (LONGE_DO_RELEVO(c.x[i], c.z[i], 10, s) < 10) for (let a = -8; a <= 8; a++) for (let b = -8; b <= 8; b++) {
+      const x = Math.round(c.x[i]) + a, z = Math.round(c.z[i]) + b, d = vistos.has(`${x},${z}`) ? 0 : LONGE_DO_RELEVO(x, z, 3, s);
+      vistos.add(`${x},${z}`);
+      if (d <= 0.1 || d > 2.5) continue;
+      margem++;
+      if (Math.abs(chaoDoMiolo(x, z, s, LONGE_DO_RELEVO) - LONGE_DO_RELEVO.chao(x, z, s)) > 1) mexida++;
+    }
+    expect(margem).toBeGreaterThan(200);
+    expect(mexida / margem).toBeLessThan(0.02);
   });
 
   it('a trilha que acaba no meio da encosta é no máximo uma', () => {
