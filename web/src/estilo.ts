@@ -417,7 +417,7 @@ export const ESTILO_PADRAO: ConfigEstilo = {
     aguaFunda: '#3585b0',
     aguaEspuma: '#f4fbf2',
     aguaTurva: '#6f7a4e',
-    loboNeve: '#7a5a42',
+    loboNeve: '#5b4a40',
   },
 };
 
