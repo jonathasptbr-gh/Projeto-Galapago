@@ -188,9 +188,9 @@ A lâmina fixa tem uma malha por chunk (`laminaDoCampo`, no Worker); a da grade,
 
 ### Em menos pixels
 
-Na ALTA do MODO NATURAL, a cor da água sai num alvo menor que a tela: ⚙ › IMAGEM E DESEMPENHO › **ÁGUA**, com **1/3** do lado (o padrão) ou **1/4**, mais leve e com o miolo mais pixelado (escolhas do operador). O resto da cena segue em 720p.
+Na ALTA, nos dois MODOS, a cor da água sai num alvo menor que a tela: ⚙ › IMAGEM E DESEMPENHO › **ÁGUA**, com **1/3** do lado (o padrão) ou **1/4**, mais leve e com o miolo mais pixelado (escolhas do operador). O resto da cena segue em 720p.
 
-Vale para rio, lago, poça e cheia. Fica de fora a água das quedas, que tem outro material. No ARTÍSTICO, na MÉDIA e na BAIXA a água se desenha direto na cena, inteira.
+Vale para rio, lago, poça e cheia. Fica de fora a água das quedas, que tem outro material. Na MÉDIA e na BAIXA a água se desenha direto na cena, inteira.
 
 A cor da água é `A + K × fundo`, e só essa conta, no fim, precisa do fundo. Por isso são três passos ([`agua_menor.ts`](../../web/src/agua_menor.ts)), na primeira lâmina do quadro, depois da cópia da cena:
 

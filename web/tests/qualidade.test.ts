@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { PERFIS, ROTULO_MODO, modoInicial, proximoModo, qualidadeInicial } from '../src/qualidade';
+import { ESTILO_PADRAO } from '../src/estilo';
+import { PERFIS, ROTULO_MODO, ladoDoMapaDeSombra, modoInicial, proximoModo, qualidadeInicial } from '../src/qualidade';
 
 describe('perfis de qualidade', () => {
   it('ALTA é o visual cheio; MÉDIA e BAIXA só cortam', () => {
@@ -20,6 +21,14 @@ describe('perfis de qualidade', () => {
     // D-L7: a MÉDIA também sem cópia da tela (só o céu pintado).
     expect(PERFIS.media.reflexoAgua).toBe('ceu');
     expect(PERFIS.baixa.reflexoAgua).toBe('ceu');
+  });
+
+  it('o mapa de sombra menor é só do ARTÍSTICO, e nunca maior que o do perfil', () => {
+    const a = ESTILO_PADRAO.artistico;
+    expect(ladoDoMapaDeSombra(PERFIS.alta, 'natural', a)).toBe(4096);
+    expect(ladoDoMapaDeSombra(PERFIS.alta, 'artistico', a)).toBe(a.sombraMapa);
+    expect(a.sombraMapa).toBeLessThan(4096);
+    expect(ladoDoMapaDeSombra({ sombraMapa: 1024 }, 'artistico', a)).toBe(1024);
   });
 
   it('a URL escolhe o perfil; sem ela ou com valor estranho, ALTA', () => {

@@ -128,9 +128,11 @@ Arquivos: `copa_t3_view.ts`, `malha_t3.ts`
 - **Ordem dos cartões** (`doTopoParaABase`, ao montar o modelo): do mais alto para o mais baixo, na tela, na sombra e na deitada. A placa que rejeita cedo o pixel escondido poupa o de baixo. Vai o cartão inteiro, não o triângulo. O [espelho](agua.md#reflexo), que olha de baixo, usa o avesso.
 - **Cor:** a do vértice e da estação. O atlas é cinza (brilho e alfa) e multiplica depois da paleta e da neve; por isso o desenho da folha não some no outono. `uTomT3` acerta o tom na cena.
 - **Recorte:** o alfa cresce com o mip, para a folha não afinar de longe.
+- **Em massa, no modo Artístico** (`COPA_EM_MASSA`, `definirCopaEmMassa`): a luz e a cor são da copa inteira, não de cada folha. Topo claro, base escura, folha quase lisa, e o recorte pega mais folha para a silhueta fechar.
+  - A normal é a de uma bola do tamanho da copa, pendendo para cima (`massaDaCopa`), ou o topo escurecia com o sol às costas. A rampa de cor é contínua: em degraus, a emenda aparecia nos cartões altos.
+  - Normal e altura vão num atributo de 4 bytes (`aMassaT3`), criado quando o modo o pede; o Natural não o tem, e o programa dele é o de sempre. A sombra e o reflexo são os mesmos nos dois.
 - **Queda:** cada cartão some pelo próprio sorteio misturado ao da árvore. O miolo cai primeiro e os galhos aparecem. Quando cai é do [clima](clima.md#folhagem-na-estação-e-no-tempo).
-- **Sombra:** rendada, com menos ramos e maiores que na tela, no mesmo recorte ([copa simples](render.md#sombra-do-sol)). O operador recusou a forma opaca.
-- **Cortinas do salgueiro:** têm material próprio e balançam como [pêndulo](clima.md#cortinas-do-salgueiro). O miolo não tem pêndulo: só acompanha a árvore.
+- **Sombra:** rendada, com menos ramos e maiores que na tela, no mesmo recorte ([copa simples](render.md#sombra-do-sol)). O operador recusou a forma opaca. **Cortinas do salgueiro:** têm material próprio e balançam como [pêndulo](clima.md#cortinas-do-salgueiro). O miolo não tem pêndulo: só acompanha a árvore.
 
 **Custo hoje**, em triângulos por árvore:
 

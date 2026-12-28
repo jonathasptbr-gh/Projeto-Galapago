@@ -45,7 +45,7 @@ import { nivelContatoRespingo, type ContatoRespingo } from './sim/agua_respingos
 import { fluxoVisualGrade } from './sim/agua_poca';
 import { espelho, informarAnimal } from './agua_espelho';
 import {
-  aquecerReflexoDaAgua, trocarAguaDoModo, atualizarFluidezAgua, atualizarLuzDaAgua, configurarQualidadeAgua, criarPocas, ligarFundoAgua, ligarReflexoDaAgua,
+  aquecerReflexoDaAgua, atualizarFluidezAgua, atualizarLuzDaAgua, configurarQualidadeAgua, criarPocas, ligarFundoAgua, ligarReflexoDaAgua,
   definirPesoCheia, obstaculosDoPerfilAgua, regiaoDaCamera, type FluidezQuadro,
 } from './agua_relevo_view';
 import { fixarTempoDaBeira } from './beira_viva_view';
@@ -247,7 +247,7 @@ import terrenosJson from '../../dados/terrenos.json';
 import estiloJson from '../../dados/estilo.json';
 import { crescerDaGramaNaArea, gramaDesenhada, type CrescerDaGrama } from './sim/mapa/grama_chunk';
 import { NeveDaVista, feixesDoHorario, lerEstilo } from './estilo';
-import { definirFolhagemT3, falhasDaCopa, floraIncompleta, instalarQuedaSeguraT3 } from './flora_detalhada';
+import { definirCopaEmMassa, definirFolhagemT3, falhasDaCopa, floraIncompleta, instalarQuedaSeguraT3 } from './flora_detalhada';
 import { ESMAECER, ESTADO_ESMAECER } from './sombra_esmaecer';
 import {
   RAJADA_TESTE, SOPRO_PULO_TESTE, alvoDaVirada, apagarChavesAposentadas, rotuloRajadaTeste, rotuloSoproPulo, rotuloVirada,
@@ -263,11 +263,11 @@ import { consultasComSelos } from './sim/agua_editada';
 import { EsperaBacias } from './sim/espera_bacias';
 import type { Abalo, TipoAbalo, VentoMicro } from './sim/abalo';
 import { criarQuedaDeFrutos, ligarBotoesFrutos } from './frutos_queda';
-import { CHAVE_MODO, PERFIS, ROTULO_MODO, dprTravado, modoInicial, proximoModo, qualidadeInicial, type NomeModo, type NomeQualidade } from './qualidade';
+import { CHAVE_MODO, PERFIS, ROTULO_MODO, dprTravado, ladoDoMapaDeSombra, modoInicial, proximoModo, qualidadeInicial, type NomeModo, type NomeQualidade } from './qualidade';
 import { OTIM } from './otim';
 import { EMULACAO_MEDIUMP, ULTIMO_MEDIUMP } from './fragmento_mediump';
 import { conferirMatrizes, congelarFixo } from './matrizes_fixas';
-import { Estilo2 } from './estilo2';
+import { uMassaT3 } from './copa_t3_view';
 import { criarSobrevivencia } from './sobrevivencia';
 import { apagarVidaGuardada, haVidaGuardada, lerVidaGuardada, ligarSalvarVida } from './salvar_vida_view';
 import type { PosicaoSalva } from './sim/salvar_vida';
@@ -507,16 +507,19 @@ ligarReflexoDaAgua(pipeline);
 configurarQualidadeAgua(PERFIS[qualidade].refracaoAgua, PERFIS[qualidade].causticas, PERFIS[qualidade].reflexoAgua, PERFIS[qualidade].fluidezAgua);
 // Um programa extra só no boot, em qualquer perfil: voltar para ALTA não compila nada.
 pipeline.aquecer();
-// ESTILO2 (docs/guias/render.md#estilo-artístico): o MODO ARTÍSTICO usa a pintura; o NATURAL, o quadro de sempre.
-const estilo2 = new Estilo2(pipeline, rig.focus);
 // AC21: no ensaio o modo é o padrão (nem a URL nem o guardado do jogador).
 let modo: NomeModo = ENSAIO ? modoInicial('', null) : modoInicial(location.search, lerPreferencia(CHAVE_MODO));
+/** O MODO (docs/guias/render.md#modo-artístico): a copa em massa e a sombra; o resto do quadro é o mesmo nos dois. */
 function aplicarModo(): void {
-  estilo2.usar(modo === 'artistico' ? 'pintura' : 'normal');
-  // A pintura é presa à grade da câmera ortográfica.
+  const a = ESTILO.artistico;
+  uMassaT3.value.set(a.copaBase, a.copaMeio, a.copaTopo, a.copaLisa);
+  definirCopaEmMassa(modo === 'artistico');
+  // A vista próxima em perspectiva segue só no NATURAL até o operador decidir a do ARTÍSTICO.
   CAMERA_PROXIMA.cabe = modo !== 'artistico';
+  ceu?.definirSombra(modo === 'artistico' ? a : ESTILO.luz);
   hud.setModo(ROTULO_MODO[modo]);
 }
+const ladoDaSombra = (): number => ladoDoMapaDeSombra(PERFIS[qualidade], modo, ESTILO.artistico);
 aplicarModo();
 // T3: a copa de ramos só nas qualidades alta e média (antes da flora nascer).
 definirFolhagemT3(PERFIS[qualidade].folhagemT3);
@@ -3484,7 +3487,14 @@ function aplicarQualidade(): void {
 function cicloModo(): void {
   modo = proximoModo(modo);
   aplicarModo();
-  trocarAguaDoModo(pipeline, scene, rig.camera);
+  if (ajustarCaixaSombra()) invalidarSombra('caixa');
+  // Os programas da copa compilam aqui, no toque, também os das espécies que a janela não tem.
+  const tirar = cenaJanela?.porFloraDeAquecer();
+  const desfazer = aquecerJanelaInteira(scene);
+  pipeline.render(scene, rig.camera);
+  desfazer();
+  tirar?.();
+  refazerOutraFaixa();
   gravarPreferencia(CHAVE_MODO, modo);
 }
 
@@ -3765,7 +3775,7 @@ function telaMudou(): void {
 function ajustarCaixaSombra(): boolean {
   const sombra = world?.sun.shadow;
   if (!sombra) return false;
-  return aplicarCaixaSombra(sombra, rig.aspect, PERFIS[qualidade].sombraMapa, OTIM.caixaSombraPelaTela,
+  return aplicarCaixaSombra(sombra, rig.aspect, ladoDaSombra(), OTIM.caixaSombraPelaTela,
     pipeline.renderer.capabilities.maxTextureSize, FAIXAS_SOMBRA[faixaSombra], [FAIXAS_SOMBRA[outraFaixa(faixaSombra)]], rig.escala);
 }
 
@@ -3782,7 +3792,7 @@ function outraFaixa(f: FaixaSombra): FaixaSombra {
 function alocarOutraFaixa(): void {
   const sol = world?.sun;
   if (!sol || !OTIM.caixaSombraPelaTela) return;
-  if (!faltaMapaDaFaixa(sol.shadow, rig.aspect, PERFIS[qualidade].sombraMapa,
+  if (!faltaMapaDaFaixa(sol.shadow, rig.aspect, ladoDaSombra(),
     pipeline.renderer.capabilities.maxTextureSize, FAIXAS_SOMBRA[outraFaixa(faixaSombra)], rig.escala)) return;
   const atual = faixaSombra;
   faixaSombra = outraFaixa(atual);
@@ -4862,6 +4872,7 @@ function iniciarSistemas(copas?: CopaParticula[]): void {
   opcoesClima = opcoesDeForcar(climaJson as never);
   if (ENSAIO) iniciarEnsaio();
   ceu = new Ceu(scene, world, calendarioJson as never, world.nuvens, ESTILO.luz, ESTILO.ceu);
+  aplicarModo();
   particulas = new Particulas(scene, particulasJson as never);
   if (copas) definirCopasJunto(copas);
   particulas.definirModo(modoParticulas);
@@ -4893,8 +4904,12 @@ function iniciarSistemas(copas?: CopaParticula[]): void {
     pedrasSoltas: () => ({ vivas: pedrasSoltas?.sim.vivas ?? 0, rolando: pedrasSoltas?.sim.rolando ?? 0, deslizes: pedrasSoltas?.sim.deslizes ?? 0, passo: pedrasSoltas?.sim.fatorPasso() ?? 1 }),
     // R32: quantas folhas do chão estão no ar.
     folhasNoAr: () => folhasSoltas.voando,
-    // ESTILO2: `usar(nome)` troca na hora (o MODO ARTÍSTICO usa a pintura).
-    estilo2,
+    // O estilo em uso; `aplicarModo()` reaplica depois de mexer em `estilo.artistico` (captura).
+    estilo: ESTILO,
+    aplicarModo: () => {
+      aplicarModo();
+      if (ajustarCaixaSombra()) invalidarSombra('caixa');
+    },
     // L3.1: o y do chão do último passe de sombra (NaN = rastro inteiro) e quantos saíram.
     corteSombra: ultimoCorteSombra,
     // L3.2: chunks e objetos fora do percurso da câmera; `conferir` liga o teste objeto a objeto.

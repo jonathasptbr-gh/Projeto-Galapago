@@ -60,31 +60,78 @@ const abre = (escala: 't3Escala' | '1.0'): string => `#include <project_vertex>
         gl_Position = projectionMatrix * mvPosition;
       }`;
 
+/**
+ * A COPA EM MASSA do modo ARTÍSTICO: os mesmos cartões, com a luz e a cor da copa inteira no lugar das de cada
+ * folha. A normal sai do centro da copa, a cor clareia da base ao topo (rampa contínua: em degraus, a emenda aparece
+ * nos cartões altos), a folha fica quase lisa e o recorte pega mais folha, para a silhueta fechar.
+ * É um `define` do material, e o texto do NATURAL não muda: só quem tem o `define` compila a variante.
+ */
+export const DEFINE_MASSA = 'COPA_EM_MASSA';
+const emMassa = (shader: { defines?: Record<string, unknown> | null }): boolean => DEFINE_MASSA in (shader.defines ?? {});
+
+/** Os números da massa (`estilo.json` › `artistico`): multiplicador da cor na base, no meio e no topo, e quanto a folha é lisa. */
+export const uMassaT3 = { value: new THREE.Vector4(1, 1, 1, 0) };
+
+const MASSA_VERTICE_DECL = `attribute vec4 aMassaT3;
+varying float vMassaT3;
+`;
+const MASSA_NORMAL = `#include <beginnormal_vertex>
+      objectNormal = aMassaT3.xyz;
+      vMassaT3 = aMassaT3.w;`;
+const MASSA_COR = `float t3Massa = mix(mix(uMassaT3.x, uMassaT3.y, smoothstep(0.08, 0.5, vMassaT3)), uMassaT3.z, smoothstep(0.45, 0.95, vMassaT3));
+      diffuseColor.rgb *= mix(t3Tex.r * ${GANHO}, 0.95, uMassaT3.w) * uTomT3 * t3Massa;`;
+
+/** Quanto a normal da copa pende para cima: o topo fica claro e a base escura com o sol em qualquer rumo, e o lado dela só tempera. */
+const PARA_CIMA = 0.5;
+/** Quanto cada tufo é uma bola na luz: na massa quase nada, ou ele acende sozinho como um pompom. */
+const BOLA = '0.55', BOLA_MASSA = '0.18';
+
+/** Por vértice da copa pronta: a normal da copa inteira (a de uma bola do tamanho dela) e a altura nela (0–1). */
+export function massaDaCopa(p: Pick<THREE.BufferAttribute, 'count' | 'getComponent'>): THREE.BufferAttribute {
+  const min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity], out = new Float32Array(p.count * 4);
+  for (let i = 0; i < p.count; i++) for (let e = 0; e < 3; e++) {
+    min[e] = Math.min(min[e], p.getComponent(i, e));
+    max[e] = Math.max(max[e], p.getComponent(i, e));
+  }
+  for (let i = 0; i < p.count; i++) {
+    const [x, y, z] = min.map((m, e) => ((p.getComponent(i, e) - m) / Math.max(max[e] - m, 1e-6)) * 2 - 1);
+    const cima = y + PARA_CIMA, l = Math.hypot(x, cima, z) || 1;
+    out.set([x / l, cima / l, z / l, (y + 1) / 2], i * 4);
+  }
+  return new THREE.BufferAttribute(out, 4);
+}
+
+/** O alfa em que a folha do atlas se recorta: na massa, a copa fecha mais. */
+const CORTE_FOLHA = '0.5', CORTE_MASSA = '0.22';
+
 const RECORTE_DECL = `uniform sampler2D uAtlasT3;
 varying vec2 vUvT3;
 varying vec3 vBillT3;
 `;
 
-const RECORTE = `vec4 t3Tex = texture2D(uAtlasT3, vUvT3);
+const recorte = (corte: string): string => `vec4 t3Tex = texture2D(uAtlasT3, vUvT3);
       vec2 t3Px = vUvT3 * vec2(textureSize(uAtlasT3, 0));
       float t3Lod = 0.5 * log2(max(max(dot(dFdx(t3Px), dFdx(t3Px)), dot(dFdy(t3Px), dFdy(t3Px))), 1.0));
-      if (t3Tex.g * (1.0 + t3Lod * 0.35) < 0.5) discard;`;
+      if (t3Tex.g * (1.0 + t3Lod * 0.35) < ${corte}) discard;`;
 
 /** Patch da copa T3 num material de copa (depois da folhagem: ela já pôs `t3Escala`). */
 export function aplicarCopaT3(mat: THREE.MeshLambertMaterial, u: UniformesT3): void {
   encadearRemendo(mat, 'copa-t3', (shader) => remendar(shader, {
-    uniforms: { uAtlasT3: u.uAtlasT3, uTomT3: u.uTomT3 },
-    verticeDecl: VERTICE_DECL,
-    vertice: [['#include <project_vertex>', abre(shader.vertexShader.includes('t3Escala') ? 't3Escala' : '1.0')]],
-    fragmentoDecl: `uniform float uTomT3;\n${RECORTE_DECL}`,
+    uniforms: { uAtlasT3: u.uAtlasT3, uTomT3: u.uTomT3, ...(emMassa(shader) ? { uMassaT3 } : {}) },
+    verticeDecl: `${VERTICE_DECL}${emMassa(shader) ? MASSA_VERTICE_DECL : ''}`,
+    vertice: [
+      ['#include <project_vertex>', abre(shader.vertexShader.includes('t3Escala') ? 't3Escala' : '1.0')],
+      ...(emMassa(shader) ? [['#include <beginnormal_vertex>', MASSA_NORMAL] as const] : []),
+    ],
+    fragmentoDecl: `uniform float uTomT3;\n${emMassa(shader) ? 'uniform vec4 uMassaT3;\nvarying float vMassaT3;\n' : ''}${RECORTE_DECL}`,
     fragmento: [
-      ['#include <alphamap_fragment>', `${RECORTE}
-      diffuseColor.rgb *= t3Tex.r * ${GANHO} * uTomT3;
+      ['#include <alphamap_fragment>', `${recorte(emMassa(shader) ? CORTE_MASSA : CORTE_FOLHA)}
+      ${emMassa(shader) ? MASSA_COR : `diffuseColor.rgb *= t3Tex.r * ${GANHO} * uTomT3;`}
       #include <alphamap_fragment>`],
       ['#include <normal_fragment_maps>', `#include <normal_fragment_maps>
       if (vBillT3.z > 0.5) {
         vec2 t3C = vBillT3.xy * 2.0;
-        normal = normalize(mix(normal, vec3(t3C, sqrt(max(0.0, 1.0 - dot(t3C, t3C)))), 0.55));
+        normal = normalize(mix(normal, vec3(t3C, sqrt(max(0.0, 1.0 - dot(t3C, t3C)))), ${emMassa(shader) ? BOLA_MASSA : BOLA}));
       }`],
     ],
   }));
@@ -213,7 +260,7 @@ export function criarSombraT3(u: UniformesT3, { uQuedaT3, uRetem }: Pick<Uniform
       ['#include <logdepthbuf_vertex>', 'if (t3Fora) gl_Position.z = 2.0 * gl_Position.w;\n      #include <logdepthbuf_vertex>'],
     ],
     fragmentoDecl: RECORTE_DECL,
-    fragmento: [['void main() {', `void main() {\n      ${RECORTE}`]],
+    fragmento: [['void main() {', `void main() {\n      ${recorte(CORTE_FOLHA)}`]],
   });
   mat.customProgramCacheKey = () => 'sombra-copa-t3';
   return mat;

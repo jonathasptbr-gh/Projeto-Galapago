@@ -59,7 +59,7 @@ import { encadearRemendo, remendar } from './remendo';
 import { GLSL_CURVA } from './sim/curva_arvore';
 import { aplicarPendulo, atributoPendulo } from './pendulo_view';
 import { compactarGeometria, compactarSolto } from './atributos_compactos';
-import { aplicarCopaT3, atributoT3, lerContornosT3, type ContornosT3, comPrepasseT3, criarSombraT3, gemeaDePrepasseT3, criarUniformesT3, maiorBillboard, texturaDoAtlasT3, type MalhaT3, type UniformesT3 } from './copa_t3_view';
+import { DEFINE_MASSA, aplicarCopaT3, atributoT3, lerContornosT3, type ContornosT3, comPrepasseT3, criarSombraT3, gemeaDePrepasseT3, criarUniformesT3, maiorBillboard, massaDaCopa, texturaDoAtlasT3, type MalhaT3, type UniformesT3 } from './copa_t3_view';
 import { engrossarTroncosF1 } from './sim/tronco_grosso';
 import { criarCamadasFruto, criarMaterialCogumelo, criarMaterialFruto } from './frutos_view';
 import { ancorasDoAsset } from './sim/frutos';
@@ -331,6 +331,13 @@ export function carregarFloraEstilo(): Promise<Record<string, MalhaFloraEstilo> 
 // atributos da geometria compartilhada e o material das instâncias de copa.
 
 let folhagemT3Ligada = true;
+let copaEmMassa = false;
+/** O modo ARTÍSTICO veste a copa T3 em massa (`copa_t3_view`): um atributo a mais nas copas e outro programa, só enquanto ligada. */
+export function definirCopaEmMassa(ligada: boolean): void {
+  if (copaEmMassa === ligada) return;
+  copaEmMassa = ligada;
+  for (const f of sistemasT3) f();
+}
 const sistemasT3 = new Set<() => void>();
 /** Perfil de qualidade: liga (alta, média) ou desliga (baixa) a copa T3 em todos os sistemas vivos. */
 export function definirFolhagemT3(ligada: boolean): void {
@@ -931,6 +938,8 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
     /** T3: o lugar no atlas e o billboard (canto, lado, sorteio da queda). */
     uvT3?: THREE.BufferAttribute;
     bT3?: THREE.BufferAttribute;
+    /** A normal e a altura na copa inteira, só lidas no ARTÍSTICO (`massaDaCopa`): nascem na primeira vez que ele as pede. */
+    massa?: THREE.BufferAttribute;
     esfera: THREE.Sphere;
   }
   const antigos = new Map<string, AtributosMalha>();
@@ -1032,7 +1041,7 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
       aplicarAtributos(geo, alvo);
       geo.boundingSphere = alvo.esfera.clone();
       geo.userData.copa = desejada!.fonte;
-    }
+    } else vestirMassa(geo, alvo);
   }
   function vestirDeitada(inst: THREE.InstancedMesh): void {
     const nome = inst.userData.malha as string;
@@ -1070,7 +1079,7 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
   }
   function esvaziar(geo: THREE.BufferGeometry): void {
     for (const a of ['position', 'color', 'normal'] as const) geo.setAttribute(a, new THREE.BufferAttribute(new Float32Array(0), 3));
-    for (const a of ['aPendulo', 'aUvT3', 'aT3'] as const) geo.deleteAttribute(a);
+    for (const a of ['aPendulo', 'aUvT3', 'aT3', 'aMassaT3'] as const) geo.deleteAttribute(a);
     geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 0);
     geo.userData.copa = null;
   }
@@ -1084,7 +1093,7 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
       aplicarAtributos(geo, alvo);
       geo.boundingSphere = alvo.esfera.clone();
       geo.userData.copa = fonte;
-    }
+    } else vestirMassa(geo, alvo);
     for (const e of envoltas.get(nome) ?? []) vestirEnvolta(geo, e);
   }
   function vestirCopa(inst: THREE.InstancedMesh): void {
@@ -1114,6 +1123,7 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
         aplicarCopas();
       });
     }
+    vestirMateriaisDaMassa();
     for (const [nome, geo] of geometrias) if (nome.startsWith('Folhas_')) vestirCopaGeo(nome, geo);
     // A esfera da geometria muda quando a copa chega: a da instância acompanha
     // (na montagem do chunk, quem a calcula é o `montarTipada`, com as matrizes prontas).
@@ -1172,6 +1182,20 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
     geo.boundingSphere = esfera;
     for (const e of envoltas.get(nome) ?? []) vestirEnvolta(geo, e);
   }
+  function vestirMassa(geo: THREE.BufferGeometry, alvo: AtributosMalha): void {
+    if (copaEmMassa && alvo.bT3) geo.setAttribute('aMassaT3', (alvo.massa ??= compactarSolto('aMassaT3', massaDaCopa(alvo.position))));
+    else geo.deleteAttribute('aMassaT3');
+  }
+  /** O programa segue o modo: o `define` na cor, na deitada e no pré-passe (a sombra é a mesma nos dois). */
+  function vestirMateriaisDaMassa(): void {
+    for (const c of materiais.copas) for (const m of [c.t3, c.deitadaT3, materiais.t3.pre.get(c.t3)!]) {
+      const defines = (m.defines ??= {}) as Record<string, string>;
+      if ((DEFINE_MASSA in defines) === copaEmMassa) continue;
+      if (copaEmMassa) defines[DEFINE_MASSA] = '';
+      else delete defines[DEFINE_MASSA];
+      m.needsUpdate = true;
+    }
+  }
   function aplicarAtributos(geo: THREE.BufferGeometry, alvo: AtributosMalha): void {
     if (alvo.uvT3 && alvo.bT3) {
       geo.setAttribute('aUvT3', alvo.uvT3);
@@ -1180,6 +1204,7 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
       geo.deleteAttribute('aUvT3');
       geo.deleteAttribute('aT3');
     }
+    vestirMassa(geo, alvo);
     geo.boundingBox = null;
     geo.setAttribute('position', alvo.position);
     geo.setAttribute('color', alvo.color);
@@ -1196,7 +1221,7 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
    * buffer novo de vértice: só o vec4 por árvore.
    */
   const envoltas = new Map<string, Set<THREE.BufferGeometry>>();
-  const ATRIBUTOS_ENVOLTA = ['position', 'color', 'normal', 'aPendulo', 'aUvT3', 'aT3'] as const;
+  const ATRIBUTOS_ENVOLTA = ['position', 'color', 'normal', 'aPendulo', 'aUvT3', 'aT3', 'aMassaT3'] as const;
   function vestirEnvolta(geo: THREE.BufferGeometry, e: THREE.BufferGeometry): void {
     e.boundingBox = null;
     for (const nome of ATRIBUTOS_ENVOLTA) {

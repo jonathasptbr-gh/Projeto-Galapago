@@ -69,6 +69,11 @@ export const PERFIS: Readonly<Record<NomeQualidade, PerfilQualidade>> = {
   baixa: { dpr: 1, feixes: false, tiltShift: false, sombraMapa: 2048, fxaa: false, particulas: 'reduzido', refracaoAgua: false, causticas: false, reflexoAgua: 'ceu', fluidezAgua: { aneisChuva: 1, obstaculos: 0, epicentros: 6, marolas: false }, respingosAgua: { max: 24, gotas: 2 }, folhagemT3: false },
 };
 
+/** O lado que dá a densidade do mapa de sombra: o do perfil ou, no ARTÍSTICO, o dele (`estilo.json`), se for menor. */
+export function ladoDoMapaDeSombra(p: Pick<PerfilQualidade, 'sombraMapa'>, modo: NomeModo, artistico: { sombraMapa: number }): number {
+  return modo === 'artistico' ? Math.min(p.sombraMapa, artistico.sombraMapa) : p.sombraMapa;
+}
+
 function valida(v: string | null): v is NomeQualidade {
   return v === 'alta' || v === 'media' || v === 'baixa';
 }

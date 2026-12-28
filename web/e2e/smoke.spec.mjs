@@ -188,7 +188,7 @@ test('opções abrem pela HUD real', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'TROCAR SEMENTE', exact: true })).toBeVisible();
   // MEDIÇÃO E TESTES tem só os dois testes e o registro (o último resultado aparece depois de um teste).
   await expect(page.locator('#debugBox button:visible')).toHaveText([/^TESTE GERAL/, /^TESTE DE LIMITES/, 'BAIXAR REGISTRO']);
-  // MODO: NATURAL ↔ ARTÍSTICO (o passe da pintura compila e desenha); a escolha fica gravada.
+  // MODO: NATURAL ↔ ARTÍSTICO (a copa em massa e a sombra dela compilam no toque e desenham); a escolha fica gravada, e na volta não sobra nada.
   // Uma avaliação só (o quadro do SwiftShader é lento): erro de shader vira console.error.
   await expect(page.locator('#modo')).toHaveText('MODO: NATURAL');
   await expect(page.locator('#imagem')).toHaveCount(0);
@@ -200,16 +200,28 @@ test('opções abrem pela HUD real', async ({ page }) => {
     const cena = g.world.group.parent;
     const medir = () => {
       g.pipeline.render(cena, g.rig.camera);
-      return { texto: botao.textContent, w: g.pipeline.getSize().w, calls: g.pipeline.getStats().calls, salvo: localStorage.getItem('galapago-modo') };
+      const s = g.world.sun.shadow, copas = [];
+      cena.traverse((o) => { if (o.geometry?.attributes.aT3) copas.push('aMassaT3' in o.geometry.attributes); });
+      return { texto: botao.textContent, w: g.pipeline.getSize().w, calls: g.pipeline.getStats().calls, salvo: localStorage.getItem('galapago-modo'),
+        copas: copas.length, massa: copas.filter(Boolean).length, sombra: [...s.mapSize.toArray(), s.radius], programas: g.pipeline.renderer.info.programs.length };
     };
     const passo = () => { botao.click(); return medir(); };
     const cheio = g.pipeline.getSize().w;
-    const r = { cheio, artistico: passo(), natural: passo() };
+    const antes = medir();
+    const r = { cheio, antes, artistico: passo(), natural: passo() };
+    r.denovo = passo();
+    passo();
     r.perdido = g.pipeline.renderer.getContext().isContextLost();
     return r;
   });
   expect(imagem.artistico).toMatchObject({ texto: 'MODO: ARTÍSTICO (EM CONSTRUÇÃO)', salvo: 'artistico' });
-  expect(imagem.artistico.w).toBeLessThan(imagem.cheio * 0.4);
+  expect(imagem.artistico.w).toBe(imagem.cheio);
+  expect(imagem.artistico.copas).toBeGreaterThan(0);
+  expect(imagem.artistico.massa).toBe(imagem.artistico.copas);
+  expect(imagem.artistico.sombra[0]).toBeLessThan(imagem.antes.sombra[0] * 0.6);
+  expect(imagem.natural).toMatchObject({ copas: imagem.antes.copas, massa: 0, sombra: imagem.antes.sombra });
+  expect(imagem.artistico.programas).toBeGreaterThan(imagem.antes.programas);
+  expect(imagem.denovo.programas).toBe(imagem.artistico.programas);
   expect(imagem.natural).toMatchObject({ texto: 'MODO: NATURAL', w: imagem.cheio, salvo: 'natural' });
   await desenhar(page, false);
   for (const k of ['artistico', 'natural']) expect(imagem[k].calls).toBeGreaterThan(0);

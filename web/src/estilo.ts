@@ -241,6 +241,22 @@ export interface EstiloCriatura {
   rugosidade: number;
 }
 
+/**
+ * O modo ARTÍSTICO: só o que ele tem de diferente do NATURAL. O resto do estilo (luz, cor da tela, céu, água) é o
+ * mesmo dos dois. Os números da copa multiplicam a cor linear da folhagem (`copa_t3_view`, COPA EM MASSA).
+ */
+export interface EstiloArtistico {
+  copaBase: number;
+  copaMeio: number;
+  copaTopo: number;
+  /** Quanto a folha é lisa: 0 = o desenho do atlas; 1 = uma cor só. */
+  copaLisa: number;
+  /** Lado do mapa de sombra que dá a densidade (o do perfil vence se for menor), filtro em texels e força máxima. */
+  sombraMapa: number;
+  sombraRaio: number;
+  sombraIntensidade: number;
+}
+
 export interface ConfigEstilo {
   luz: EstiloLuz;
   pos: EstiloPos;
@@ -249,6 +265,7 @@ export interface ConfigEstilo {
   ceu: EstiloCeu;
   agua: EstiloAgua;
   criatura: EstiloCriatura;
+  artistico: EstiloArtistico;
 }
 
 export const ESTILO_PADRAO: ConfigEstilo = {
@@ -379,6 +396,15 @@ export const ESTILO_PADRAO: ConfigEstilo = {
     mancha: 0.16,
     rugosidade: 1,
   },
+  artistico: {
+    copaBase: 0.15,
+    copaMeio: 0.5,
+    copaTopo: 1.05,
+    copaLisa: 0.88,
+    sombraMapa: 2048,
+    sombraRaio: 3,
+    sombraIntensidade: 0.72,
+  },
 };
 
 const HEX = /^#[0-9a-fA-F]{6}$/;
@@ -413,6 +439,8 @@ export function lerEstilo(json: unknown): ConfigEstilo {
   const AG = ESTILO_PADRAO.agua;
   const cr = secao(json, 'criatura');
   const CR = ESTILO_PADRAO.criatura;
+  const ar = secao(json, 'artistico');
+  const AR = ESTILO_PADRAO.artistico;
   return {
     luz: {
       hemiCeuDia: hex(l.hemi_ceu_dia, L.hemiCeuDia),
@@ -542,6 +570,15 @@ export function lerEstilo(json: unknown): ConfigEstilo {
       realce: num(cr.realce, CR.realce, 0, 2),
       mancha: num(cr.mancha, CR.mancha, 0, 0.5),
       rugosidade: num(cr.rugosidade, CR.rugosidade, 0.6, 1),
+    },
+    artistico: {
+      copaBase: num(ar.copa_base, AR.copaBase, 0, 2),
+      copaMeio: num(ar.copa_meio, AR.copaMeio, 0, 2),
+      copaTopo: num(ar.copa_topo, AR.copaTopo, 0, 2),
+      copaLisa: num(ar.copa_lisa, AR.copaLisa, 0, 1),
+      sombraMapa: num(ar.sombra_mapa, AR.sombraMapa, 512, 4096),
+      sombraRaio: num(ar.sombra_raio, AR.sombraRaio, 0, 12),
+      sombraIntensidade: num(ar.sombra_intensidade, AR.sombraIntensidade, 0, 1),
     },
   };
 }

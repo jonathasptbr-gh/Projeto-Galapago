@@ -16,6 +16,7 @@ describe('estilo visual (E1–E2)', () => {
     expect(Object.keys(raiz.chao).length).toBe(Object.keys(ESTILO_PADRAO.chao).length);
     expect(Object.keys(raiz.ceu).length).toBe(Object.keys(ESTILO_PADRAO.ceu).length);
     expect(Object.keys(raiz.agua).length).toBe(Object.keys(ESTILO_PADRAO.agua).length);
+    expect(Object.keys(raiz.artistico).length).toBe(Object.keys(ESTILO_PADRAO.artistico).length);
   });
 
   it('céu e água (E6): cor inválida cai no padrão e número é grampeado', () => {
@@ -212,6 +213,15 @@ describe('estilo visual (E1–E2)', () => {
     expect(readFileSync(new URL('../src/mundo_chunks.ts', import.meta.url), 'utf8')).toContain('wolf.pelo = criarEstiloCriatura(');
     expect(main).toContain('world.wolf.pelo?.(ceu.neve, ceu.noiteAgora);');
     expect(main).toMatch(/q\.dourado = hora\.dourado;\s*q\.neve = ceu\.neve;/);
+  });
+
+  it('a copa do ARTÍSTICO clareia da base ao topo, e a sombra dele é mais macia e menos preta que a do NATURAL', () => {
+    const { artistico: a, luz } = ESTILO_PADRAO;
+    expect(a.copaBase).toBeLessThan(a.copaMeio);
+    expect(a.copaMeio).toBeLessThan(a.copaTopo);
+    expect(a.sombraIntensidade).toBeLessThan(luz.sombraIntensidade);
+    // O filtro é em texels: em unidades de mundo ele cresce com o texel do mapa menor.
+    expect(a.sombraRaio / a.sombraMapa).toBeGreaterThan(luz.sombraRaio / 4096);
   });
 
   it('o visual não tem mais chave: só os números dos dados', () => {

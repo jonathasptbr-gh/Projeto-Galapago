@@ -4,7 +4,7 @@ O jogo é 3D estilizado, low poly pintado, sem contorno. A direção para o que 
 
 | assunto | guia |
 |---|---|
-| ordem dos passes, qualidade e modo, nitidez, mapa de sombra, pintura | [desenho](render.md) |
+| ordem dos passes, qualidade e modo, nitidez, mapa de sombra, modo Artístico | [desenho](render.md) |
 | sol, lua, noite, nuvens, neblina, neve no chão | [clima](clima.md#céu-e-luz) |
 | copas, samambaia, pedra, tronco e a malha da grama | [flora](flora.md) |
 | cor, reflexo e margem da água | [água](agua.md#lâmina) |
@@ -15,7 +15,7 @@ Arquivos: `estilo.ts`, `estilo_chao.ts`, `sim/chao_restos.ts`
 
 Dados: `estilo.json`
 
-[`estilo.json`](../../dados/estilo.json) guarda os números; o `_leia` e as interfaces de `estilo.ts` dizem o que cada um faz. `lerEstilo` ([`estilo.ts`](../../web/src/estilo.ts)) os valida; campo ausente ou inválido cai em `ESTILO_PADRAO`.
+[`estilo.json`](../../dados/estilo.json) guarda os números; o `_leia` e as interfaces de `estilo.ts` dizem o que cada um faz. `lerEstilo` ([`estilo.ts`](../../web/src/estilo.ts)) os valida; campo ausente ou inválido cai em `ESTILO_PADRAO`. O bloco `artistico` (copa em massa e sombra) só vale no [modo Artístico](render.md#modo-artístico).
 
 | bloco | o que pinta | quem lê |
 |---|---|---|

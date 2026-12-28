@@ -291,6 +291,12 @@ export class Ceu {
     this.domo.visible = !coberto;
   }
 
+  /** O filtro (texels) e a força da sombra mudam com o MODO; as duas só mexem em uniforms. */
+  definirSombra(s: Pick<EstiloLuz, 'sombraRaio' | 'sombraIntensidade'>): void {
+    this.pal.sombraRaio = this.sol.shadow.radius = s.sombraRaio;
+    this.pal.sombraIntensidade = s.sombraIntensidade;
+  }
+
   constructor(
     scene: THREE.Scene,
     world: World,
