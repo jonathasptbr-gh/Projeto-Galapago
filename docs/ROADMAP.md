@@ -125,5 +125,5 @@ O detalhe de cada pedido fica no [Estacionamento](conceito/README.md#estacioname
 ## Fora do roadmap (confirmados)
 
 - Descartados: evolução por vivência (P5), fatia vertical (P7), loop diário (P8), troca do modelo do lobo (P29), plano de otimização do Godot (P25).
-- Não escolhidos: F4 (colmeia e mel); copas de reserva; sombra de copa opaca (D-L3, rejeitada no aparelho; a simplificada e rendada do AC15 está no jogo); aquarela e chão pintado do ESTILO2; menos grama por qualidade (D-L1); drone (a premissa do núcleo o tirou).
+- Não escolhidos: F4 (colmeia e mel); copas de reserva; sombra de copa opaca (D-L3, rejeitada no aparelho; a simplificada e rendada do AC15 está no jogo); aquarela e chão pintado; menos grama por qualidade (D-L1); drone (a premissa do núcleo o tirou).
 - Endereço de teste separado do jogo (DS15): não. O corte de serra do tronco caído com galhos (`Troncos_caidos_1`) fica; trocá-lo por raiz partida mudaria a imagem. Próximo jogo (civilizado, Pokémon utópico): gancho no item 19. Criatura coletiva (enxame que é um indivíduo só): ideia de DLC.

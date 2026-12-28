@@ -56,6 +56,15 @@ describe('sombra na troca lua↔sol', () => {
     expect(world.sun.shadow.intensity).toBe(1);
   });
 
+  it('a força e o filtro da sombra seguem o MODO, e voltam', () => {
+    const { ceu, world, em } = preparar(), sombra = () => { em(5, 12); return [world.sun.shadow.intensity, world.sun.shadow.radius]; };
+    const { luz, artistico } = ESTILO_PADRAO;
+    ceu.definirSombra(artistico);
+    expect(sombra()).toEqual([artistico.sombraIntensidade, artistico.sombraRaio]);
+    ceu.definirSombra(luz);
+    expect(sombra()).toEqual([luz.sombraIntensidade, luz.sombraRaio]);
+  });
+
   it('em nenhum crepúsculo do mês a sombra visível gira mais de 6° por minuto de jogo', () => {
     const { world, tempo, em } = preparar();
     const ant = new THREE.Vector2();

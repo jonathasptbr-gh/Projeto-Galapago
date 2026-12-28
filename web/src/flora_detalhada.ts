@@ -42,6 +42,7 @@ import { aplicarNeveNoObjeto } from './neve_objetos';
 import { aplicarOclusao, type UniformesOclusao } from './oclusao_view';
 import { comFragmentoVazio, profundidadeSemCor } from './sombra_tela';
 import { invalidarSombra, vigiarNaSombra } from './sombra_cache';
+import { soltarGemeas } from './sombra_indexada';
 import { LARGURA_SOMBRA_ARBUSTO } from './mancha_contato_view';
 import type { ChaoUniforms } from './chao_view';
 import type { MapaGerado } from './sim/mapa/janela';
@@ -1183,8 +1184,10 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
     for (const e of envoltas.get(nome) ?? []) vestirEnvolta(geo, e);
   }
   function vestirMassa(geo: THREE.BufferGeometry, alvo: AtributosMalha): void {
+    const tinha = geo.hasAttribute('aMassaT3');
     if (copaEmMassa && alvo.bT3) geo.setAttribute('aMassaT3', (alvo.massa ??= compactarSolto('aMassaT3', massaDaCopa(alvo.position))));
     else geo.deleteAttribute('aMassaT3');
+    if (geo.hasAttribute('aMassaT3') !== tinha) soltarGemeas(geo, true);
   }
   /** O programa segue o modo: o `define` na cor, na deitada e no pré-passe (a sombra é a mesma nos dois). */
   function vestirMateriaisDaMassa(): void {
@@ -1224,6 +1227,7 @@ export function criarSistemaFlora(opcoes: OpcoesSistemaFlora): SistemaFlora {
   const ATRIBUTOS_ENVOLTA = ['position', 'color', 'normal', 'aPendulo', 'aUvT3', 'aT3', 'aMassaT3'] as const;
   function vestirEnvolta(geo: THREE.BufferGeometry, e: THREE.BufferGeometry): void {
     e.boundingBox = null;
+    if (e.hasAttribute('aMassaT3') !== geo.hasAttribute('aMassaT3')) soltarGemeas(e);
     for (const nome of ATRIBUTOS_ENVOLTA) {
       const a = geo.getAttribute(nome);
       if (a) e.setAttribute(nome, a);

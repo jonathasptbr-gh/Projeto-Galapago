@@ -998,7 +998,7 @@ const testeGpu = new TesteGpuJogo({
   camera: () => rig.camera,
   sol: () => world?.sun ?? null,
   lobo: () => world?.wolf.root ?? null,
-  perfil: () => PERFIS[qualidade],
+  perfil: () => ({ ...PERFIS[qualidade], sombraMapa: ladoDaSombra() }),
   chegarPerto: (perspectiva) => {
     const altura = rig.height, ligada = CAMERA_PROXIMA.ligada;
     const por = (h: number, proxima: boolean): void => {
@@ -3492,8 +3492,12 @@ function cicloModo(): void {
   const tirar = cenaJanela?.porFloraDeAquecer();
   const desfazer = aquecerJanelaInteira(scene);
   pipeline.render(scene, rig.camera);
+  // O segundo monta as gêmeas da janela inteira; o terceiro, já sem o aquecimento, é o que a tela mostra se o laço pular o quadro.
+  invalidarSombra('aquecer');
+  pipeline.render(scene, rig.camera);
   desfazer();
   tirar?.();
+  pipeline.render(scene, rig.camera);
   refazerOutraFaixa();
   gravarPreferencia(CHAVE_MODO, modo);
 }
@@ -4903,12 +4907,6 @@ function iniciarSistemas(copas?: CopaParticula[]): void {
     pedrasSoltas: () => ({ vivas: pedrasSoltas?.sim.vivas ?? 0, rolando: pedrasSoltas?.sim.rolando ?? 0, deslizes: pedrasSoltas?.sim.deslizes ?? 0, passo: pedrasSoltas?.sim.fatorPasso() ?? 1 }),
     // R32: quantas folhas do chão estão no ar.
     folhasNoAr: () => folhasSoltas.voando,
-    // O estilo em uso; `aplicarModo()` reaplica depois de mexer em `estilo.artistico` (captura).
-    estilo: ESTILO,
-    aplicarModo: () => {
-      aplicarModo();
-      if (ajustarCaixaSombra()) invalidarSombra('caixa');
-    },
     // L3.1: o y do chão do último passe de sombra (NaN = rastro inteiro) e quantos saíram.
     corteSombra: ultimoCorteSombra,
     // L3.2: chunks e objetos fora do percurso da câmera; `conferir` liga o teste objeto a objeto.

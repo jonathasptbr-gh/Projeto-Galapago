@@ -1,5 +1,5 @@
 /**
- * O miolo da água em menos pixels (⚙ › IMAGEM E DESEMPENHO › ÁGUA), na ALTA do MODO NATURAL. A cor da água é
+ * O miolo da água em menos pixels (⚙ › IMAGEM E DESEMPENHO › ÁGUA), na ALTA. A cor da água é
  * `A + K × fundo`, e só essa conta, no fim, precisa do fundo. Então:
  *   1. `agua_prof`: a profundidade da cena vai a um alvo menor, a mais longe de cada bloco;
  *   2. a gêmea da lâmina (`AGUA_MENOR`) roda o programa inteiro ali e grava A, K e (desvio da refração, distância à margem);

@@ -205,12 +205,19 @@ test('opções abrem pela HUD real', async ({ page }) => {
       return { texto: botao.textContent, w: g.pipeline.getSize().w, calls: g.pipeline.getStats().calls, salvo: localStorage.getItem('galapago-modo'),
         copas: copas.length, massa: copas.filter(Boolean).length, sombra: [...s.mapSize.toArray(), s.radius], programas: g.pipeline.renderer.info.programs.length };
     };
-    const passo = () => { botao.click(); return medir(); };
+    // A tela fica com o último desenho do toque, e o laço pode pular o quadro seguinte: ele é o limpo, sem o aquecimento.
+    const render = g.pipeline.render;
+    let limpo = null;
+    g.pipeline.render = function (...a) { limpo = true; cena.traverse((o) => { if (o.name.startsWith('flora:') && !o.frustumCulled) limpo = false; }); return render.apply(this, a); };
+    const gl = g.pipeline.renderer.getContext();
+    const emMassa = () => g.pipeline.renderer.info.programs.flatMap((p) => gl.getAttachedShaders(p.program).map((s) => gl.getShaderSource(s)))
+      .filter((t) => t.includes('#define COPA_EM_MASSA') && t.includes('gl_FragColor')).map((t) => /#define SHADER_NAME (.*)/.exec(t)?.[1]);
+    const passo = () => { botao.click(); const noToque = limpo; return { ...medir(), limpo: noToque, emMassa: [...new Set(emMassa())].sort() }; };
     const cheio = g.pipeline.getSize().w;
     const antes = medir();
     const r = { cheio, antes, artistico: passo(), natural: passo() };
     r.denovo = passo();
-    passo();
+    g.pipeline.render = render;
     r.perdido = g.pipeline.renderer.getContext().isContextLost();
     return r;
   });
@@ -222,6 +229,13 @@ test('opções abrem pela HUD real', async ({ page }) => {
   expect(imagem.natural).toMatchObject({ copas: imagem.antes.copas, massa: 0, sombra: imagem.antes.sombra });
   expect(imagem.artistico.programas).toBeGreaterThan(imagem.antes.programas);
   expect(imagem.denovo.programas).toBe(imagem.artistico.programas);
+  expect([imagem.artistico.limpo, imagem.natural.limpo]).toEqual([true, true]);
+  // Também a copa deitada, que a janela não tem: nada fica para compilar andando.
+  expect(imagem.artistico.emMassa).toEqual(['copa-deitada-t3', 'copa-t3', 'copa-t3-pre']);
+  const quadro = await page.evaluate(() => window.__GALAPAGO__.pipeline.renderer.info.render.frame);
+  await page.waitForFunction((n) => window.__GALAPAGO__.pipeline.renderer.info.render.frame > n + 12, quadro, { timeout: 120_000 });
+  expect(await page.evaluate(() => window.__GALAPAGO__.pipeline.renderer.info.programs.length)).toBe(imagem.artistico.programas);
+  await page.evaluate(() => document.getElementById('modo').click());
   expect(imagem.natural).toMatchObject({ texto: 'MODO: NATURAL', w: imagem.cheio, salvo: 'natural' });
   await desenhar(page, false);
   for (const k of ['artistico', 'natural']) expect(imagem[k].calls).toBeGreaterThan(0);

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { refletirCorpo, type CorpoNaAgua } from './agua_reflexo_corpo';
 import { geometriaDaSombraSimples } from './copa_sombra_simples';
-import { DEFINE_MASSA, FIM_DO_ALFA } from './copa_t3_view';
+import { FIM_DO_ALFA } from './copa_t3_view';
 import { separarTranslacaoDaVista, somarRestoNaProjecao } from './origem_render';
 import { novoTipo, percorrerTipo, tirarTipo, type TipoDeMalha } from './percurso_cena';
 import { raioDeRecorte } from './recorte_flora';
@@ -152,8 +152,7 @@ function corMedia(g: THREE.BufferGeometry): number[] {
 function materialNoEspelho(m: THREE.Material, grupo: GrupoDoEspelho): THREE.Material {
   const e = m.clone(), beira = grupo === 'beira';
   e.name = `${m.name}-espelho`;
-  // A copa refletida é a mesma nos dois modos: o reflexo é ondulado, e o programa dele não troca com o MODO.
-  if (e.defines) delete e.defines[DEFINE_MASSA];
+  // O `clone` do three não leva os `defines`: a copa refletida é a mesma nos dois MODOS, e o programa dela não troca.
   e.depthFunc = THREE.LessEqualDepth;
   e.depthWrite = e.depthTest = true;
   e.transparent = false;

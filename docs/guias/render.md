@@ -92,9 +92,10 @@ Arquivos: `fragmento_mediump.ts`
 
 O mesmo quadro do NATURAL, na mesma resolução e com a mesma cor em cada estado do mundo (estação, chuva, neve, noite), a água e o passe final; só a copa e a sombra são dele. Os números estão em `estilo.json` › `artistico`.
 
-- **Copa em massa** ([copa](flora.md#copa-de-ramos-e-billboards)): os mesmos cartões, com a luz e a cor da copa inteira no lugar das de cada folha.
+- **Copa em massa** ([copa](flora.md#copa-de-ramos-e-billboards)): os mesmos cartões, com a luz e a cor da copa inteira no lugar das de cada folha. A neve também: pega de cima para baixo, e não folha a folha.
 - **Sombra simples:** o mapa tem a densidade de 2048, um quarto da área do Natural, com filtro mais largo no mundo e sem chegar ao preto. É menor sem tremer: em 1024 com o filtro largo do ensaio, a sombra dela andando tremia cinco vezes mais que a do Natural; em 2048 com filtro 3, 1,2 vez.
-- **Trocar o MODO** (`cicloModo`): os programas da copa compilam no toque, com um desenho a mais que leva todas as espécies (`porFloraDeAquecer`), e ficam guardados. O mapa de sombra troca de tamanho e o velho sai da memória. Na volta, o Natural tem os programas, a geometria e o mapa de antes.
+- **Trocar o MODO** (`cicloModo`): os programas da copa compilam no toque, com dois desenhos a mais que levam todas as espécies (`porFloraDeAquecer`), e ficam guardados; um terceiro, limpo, é o que a tela mostra.
+  - O mapa de sombra troca de tamanho, e o velho e as gêmeas das copas saem da memória. Na volta, o Natural é o de antes, sem compilar nada.
 - A vista próxima segue ortográfica (`CAMERA_PROXIMA.cabe`), até o operador decidir.
 
 ## Sombra do sol
@@ -229,8 +230,8 @@ O que foi medido ou estudado e recusado; o que depende do navegador ou do three 
 - **Trocar o mapa de sombra soltando o antigo** aloca muita memória no meio da pinça e trava a GPU: os dois ficam vivos. **Mapa com a pose do foco:** a cada passo reamostra a borda da sombra das copas; preso ao mundo, ela para quieta.
 - **Copa no contorno:** poupa área recortada, mas não mediu ganho no aparelho e quase dobra os triângulos das copas na tela e no pré-passe (a sombra usa a copa simples e não muda). Retirada.
 - **Cartão com mais vértices** (octógono, ramo de 5, tufo de 7): a área a mais poupada não paga o vértice. **Pré-passe sem `invariant`** abre furos pontilhados; vale só para folhagem recortada com fragmento caro.
-- **Pixel e filtros:** o alvo de 1/4 custa quase o mesmo que o de 1/3 (sombra, vértices e chamadas não caem) e perde o salgueiro. Kuwahara generalizado custou um quadro inteiro e apaga a chuva; alpha-to-coverage estraga o fundo da água.
-- **Aquarela e chão pintado** (descartados pelo operador): o papel fica parado na tela enquanto o mundo anda; o chão pintado quase não poupa e deixa uma ilha de cartões em volta do lobo. MMPX e ScaleFX pedem escala inteira.
+- **Pixel e pintura por filtro** (esteve no Artístico e saiu): cena em 1/3 ampliada em pixels e pintada num passe. Sombra, vértices e chamadas não caem com o alvo menor, e o Kuwahara apaga a chuva; alpha-to-coverage estraga o fundo da água.
+- **Aquarela e chão pintado** (descartados pelo operador): o papel fica parado na tela enquanto o mundo anda; o chão pintado quase não poupa e deixa uma ilha de cartões em volta do lobo.
 - **Ampliar com EASU:** exigiria o passe final na resolução da tela e não ganhou do RCAS.
 - **Nada de "longe":** no zoom largo a câmera é ortográfica e, de perto, o véu corta o fundo; LOD por distância e cascata de sombra não poupam nada; o tamanho só muda com o zoom. Impostor de árvore perde vento, estação, queda, frutos e fogo.
 - **O que a copa cobre fica:** câmera inclinada e copa rendada mostram a grama, o sub-bosque e o tronco de baixo ([oficina](../../tools/flora/README.md#armadilhas-apagar-o-que-a-copa-esconde)).

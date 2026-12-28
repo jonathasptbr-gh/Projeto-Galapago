@@ -2,13 +2,15 @@
  * A COPA EM MASSA do modo ARTÍSTICO: a normal e a altura da copa inteira, o programa que só ela muda (o do NATURAL
  * fica letra por letra) e a ida e volta do MODO nos materiais. A imagem é a captura à parte.
  */
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
 import camera3dJson from '../../dados/camera3d.json';
 import folhagemJson from '../../dados/folhagem.json';
 import type { ChaoUniforms } from '../src/chao_view';
 import { DEFINE_MASSA, massaDaCopa, uMassaT3 } from '../src/copa_t3_view';
-import { criarSistemaFlora, definirCopaEmMassa, type FloraAsset } from '../src/flora_detalhada';
+import { carregarFloraT3, criarSistemaFlora, definirCopaEmMassa, reiniciarFolhagemT3ParaTeste, type FloraAsset } from '../src/flora_detalhada';
+import { gemeaDeSombra } from '../src/sombra_indexada';
+import { ARQUIVO_T3, criarFloraDeTeste, floraDoJogo } from './apoio/flora';
 import { criarFolhagem } from '../src/folhagem_view';
 import { criarOclusao } from '../src/oclusao_view';
 import { compilar } from './apoio/shader';
@@ -104,5 +106,40 @@ describe('o programa da copa em cada MODO', () => {
   it('o sistema criado já no ARTÍSTICO nasce em massa', () => {
     definirCopaEmMassa(true);
     for (const { t3 } of sistema().materiais.copas) expect(DEFINE_MASSA in (t3.defines ?? {})).toBe(true);
+  });
+});
+
+describe('a copa do jogo na troca do MODO', () => {
+  afterEach(() => {
+    reiniciarFolhagemT3ParaTeste();
+    vi.unstubAllGlobals();
+  });
+
+  it('veste a massa nas copas de ramos que estão na cena, sem deixar a gêmea de antes; na volta, nada sobra', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => (String(url).includes('flora_t3') ? new Response(ARQUIVO_T3, { status: 200 }) : new Response('', { status: 404 }))));
+    reiniciarFolhagemT3ParaTeste();
+    const cena = criarFloraDeTeste(floraDoJogo()).montarAquecimento();
+    await carregarFloraT3();
+    await new Promise((r) => setTimeout(r, 20));
+    const copas = () => (cena.grupo.children as THREE.InstancedMesh[]).map((m) => m.geometry).filter((g) => g.hasAttribute('aT3'));
+    const massa = () => copas().filter((g) => g.hasAttribute('aMassaT3')).length;
+    const total = copas().length, ativos = ['position', 'normal', 'aT3', 'aUvT3', 'aMassaT3'];
+    expect(total).toBeGreaterThan(5);
+    expect(massa()).toBe(0);
+    const gemea = () => gemeaDeSombra(copas()[0], ativos)!, natural = gemea();
+    let soltas = 0;
+    natural.addEventListener('dispose', () => soltas++);
+    expect(natural.hasAttribute('aMassaT3')).toBe(false);
+
+    definirCopaEmMassa(true);
+    expect([massa(), soltas]).toEqual([total, 1]);
+    for (const g of copas()) expect(g.getAttribute('aMassaT3').count).toBe(g.getAttribute('position').count);
+    const arte = gemea();
+    arte.addEventListener('dispose', () => soltas++);
+    expect(arte.hasAttribute('aMassaT3')).toBe(true);
+
+    definirCopaEmMassa(false);
+    expect([massa(), copas().length, soltas]).toEqual([0, total, 2]);
+    expect(gemea().hasAttribute('aMassaT3')).toBe(false);
   });
 });
