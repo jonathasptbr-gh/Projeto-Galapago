@@ -35,7 +35,7 @@ const h = {
     await p.waitForFunction(() => window.__q >= window.__alvo, null, { timeout: 240000 });
   },
   foto: async (saida, clip) => { await p.screenshot({ path: saida, timeout: 240000, ...(clip ? { clip } : {}) }); return saida; },
-  /** Segura lobo, câmera, data e clima: { x, z, yaw, zoom, clima, mes, dia, hora, foco: [dx, dz], fogo, cheia, poca }. */
+  /** Segura lobo, câmera, data e clima: { x, z, yaw, alt, clima, mes, dia, hora, foco: [dx, dz], fogo, cheia, poca }. */
   cena: async (c) => {
     await p.addStyleTag({ content: 'body > :not(canvas):not(:has(canvas)) { visibility: hidden !important }' });
     await p.evaluate((c) => {
@@ -45,6 +45,7 @@ const h = {
       if (c.x !== undefined) { const [ox, oz] = G.janela.origem; G.corpo.pos.x = (c.x - ox) * 32; G.corpo.pos.y = (c.z - oz) * 32; }
       G.porMomento({ clima: c.clima ?? 'limpo', mes: c.mes ?? 1, dia: c.dia, hora: c.hora ?? 10, cheia: c.cheia, poca: c.poca }, true);
       const t = G.tempo.segundos;
+      if (c.alt) G.rig.setHeight(c.alt); // altura da vista em metros; grande demais, o jogo corta na maior
       if (c.zoom && c.zoom !== window.__zoom) { G.rig.zoomBy(c.zoom / (window.__zoom ?? 1)); window.__zoom = c.zoom; }
       window.__posar = () => {
         G.tempo.segundos = t; G.corpo.rota = [];

@@ -1,0 +1,14 @@
+const SD='/tmp/ae2';
+const custo = async () => { const l=[]; for(let i=0;i<7;i++){ await h.quadros(1); const d=await h.dados(); l.push([d.calls,Math.round(d.triangles/1000)]); } l.sort((a,b)=>a[0]-b[0]); return l[l.length-1]; };
+const area = () => p.evaluate(async()=>{ const r=await __GALAPAGO__.visibilidade.tela(); return Object.entries(r.categorias).filter(([k,v])=>v.pintados>4600).map(([k,v])=>k+':'+Math.round(v.pintados/9216)).join(' '); });
+const o={};
+await h.cena({clima:'limpo',fogo:false,mes:1,hora:10,foco:[0,0]}); await p.evaluate(()=>__GALAPAGO__.rig.reset?.() ?? 0); await p.evaluate(()=>__GALAPAGO__.rig.setHeight(ALT)); await h.quadros(2);
+o.area=await area(); o.base=await custo();
+await p.evaluate(()=>{const o=__GALAPAGO__.otim;o.prepasseCartoes=false;o.prepasseCopasT3=false;}); o.semPre=await custo();
+const tira = (re) => p.evaluate((re)=>{ let n=0; re=new RegExp(re); window.__cena.traverse(o=>{ if(/^sombra-bloco/.test(o.name)&&re.test(o.name)){ o.layers.mask=0; o.castShadow=false; n++; } }); return n; }, re);
+o.n3=await tira('Samambaias|Sub_bosque'); o.c3=await custo(); o.n4=await tira('Troncos'); o.c4=await custo();
+await p.evaluate(()=>{const o=__GALAPAGO__.otim;o.prepasseCartoes=true;o.prepasseCopasT3=true;}); await h.quadros(1); await h.foto(SD+'/dens-NOME-100.png');
+o.meia = await p.evaluate(()=>{ const v=[]; window.__cena.traverse(o=>{ if(/^(cartoes|tufos):/.test(o.name)&&o.isInstancedMesh) v.push(o); }); let a=0; for(const o of v){ const n=o.count; a+=n; Object.defineProperty(o,'count',{configurable:true,get(){return Math.floor((this.__n??n)/2);},set(x){this.__n=x;}}); } return a; });
+await h.quadros(1); await h.foto(SD+'/dens-NOME-50.png'); await p.evaluate(()=>{const o=__GALAPAGO__.otim;o.prepasseCartoes=false;o.prepasseCopasT3=false;}); o.c7=await custo();
+await p.evaluate(()=>{const o=__GALAPAGO__.otim;o.prepasseCartoes=true;o.prepasseCopasT3=true; window.__cena.traverse(o=>{ if(Object.getOwnPropertyDescriptor(o,'count')?.get){ const n=o.__n??o.count*2; delete o.count; o.count=n; } if(/^sombra-bloco/.test(o.name)){o.layers.mask=1;} }); });
+return JSON.stringify([o]);

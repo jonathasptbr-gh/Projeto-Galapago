@@ -53,17 +53,27 @@
   };
 
   // Luz em dois tons e sombra de borda nítida: entra antes do main, depois dos pedaços do three.
+  // A borda já é cortada no meio: uma leitura (2×2 com filtro) basta no lugar das 5 do disco. O ruído escolhe entre os dois mapas, como na grama.
+  const SOMBRA_UMA = `#ifdef USE_SHADOWMAP
+float planoUma(sampler2DShadow m, float forca, float bias, vec4 c) {
+  c.xyz /= c.w; c.z += bias;
+  if (c.x < 0.0 || c.x > 1.0 || c.y < 0.0 || c.y > 1.0 || c.z > 1.0) return 1.0;
+  float s = interleavedGradientNoise(gl_FragCoord.yx + 17.0) < uPesoAntes[0] ? texture(tSombraAntes[0], (uSombraAntes[0] * vec4(c.xyz, 1.0)).xyz) : texture(m, c.xyz);
+  return mix(1.0, s, forca);
+}
+#define getShadow(a, b, c, d, e, f) planoUma(a, c, d, f)
+#endif`;
   const luzPlana = (g, fisica) => {
     const L = P.luz[g];
     const material = fisica ? 'PhysicalMaterial' : 'LambertMaterial';
     return `
-${g === 'copa' ? '#define getShadow(a, b, c, d, e, f) 1.0' : g === 'planta' ? '#define getShadow(a, b, c, d, e, f) mix(1.0, getShadow(a, b, c, d, e, f), 0.45)' : ligado.sombra && g !== 'lobo' ? `float planoSombra(float s) {
+${g === 'copa' ? '#define getShadow(a, b, c, d, e, f) 1.0' : g === 'planta' ? `${SOMBRA_UMA.replace('return mix(1.0, s, forca);', 'return mix(1.0, s, 0.45 * forca);')}` : ligado.sombra && g !== 'lobo' ? `float planoSombra(float s) {
   // s vai de (1 - força) a 1: a borda se aperta em volta do meio, sem mudar a força.
   float k = 1.0 - ${F(P.sombraForca ?? 0.72)};
   float t = clamp((s - k) / max(1.0 - k, 1e-3), 0.0, 1.0);
   return mix(k, 1.0, smoothstep(${F(0.5 - P.sombraFaixa)}, ${F(0.5 + P.sombraFaixa)}, t));
 }
-#define getShadow(a, b, c, d, e, f) planoSombra(getShadow(a, b, c, d, e, f))` : ''}
+${SOMBRA_UMA.replace('return mix(1.0, s, forca);', 'return planoSombra(mix(1.0, s, forca));')}` : ''}
 ${L ? `
 vec3 planoNormalCeu(vec3 n) { return normalize(mix(n, (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz, ${F(P.ceuParaCima)})); }
 #define getHemisphereLightIrradiance(a, b) getHemisphereLightIrradiance(a, planoNormalCeu(b))
@@ -91,6 +101,8 @@ vec3 planoGrama(float quente) {
 
   const REMENDOS = {
     grama(s, n) {
+      // Só para a imagem de metade da grama: tira um tufo em cada dois, por sorteio fixo do lugar dele.
+      if (window.__metade) s.vertexShader = s.vertexShader.replace(/\}\s*$/, 'if (fract(sin(dot(instanceMatrix[3].xz, vec2(12.9898, 78.233))) * 43758.5453) < 0.5) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);\n}');
       troca(s, 'fragmentShader', '#include <map_fragment>', `#include <map_fragment>
         diffuseColor.rgb = vec3(0.92);`, n);
       s.antes += GRAMA_COR;
@@ -112,6 +124,10 @@ vec3 planoGrama(float quente) {
       troca(s, 'fragmentShader', 'cor *= mix(vec3(1.0), uTinta, uTintaForca);', 'cor *= mix(vec3(1.0), uTinta, uTintaForca * (1.0 - grama * faceUp * (1.0 - terraRota)));', n);
       troca(s, 'fragmentShader', 'smoothstep(0.0, 0.35, sp.r * (0.85 + 0.30 * grao))', 'smoothstep(0.10, 0.16, sp.r)', n);
       troca(s, 'fragmentShader', 'smoothstep(0.25, 0.75, gramaBruta', 'smoothstep(0.44, 0.56, gramaBruta', n);
+      // Sem grão fino: só o contorno da mancha (rb1) e as manchas largas leem textura.
+      s.fragmentShader = s.fragmentShader.replace(/texture2D\(\s*tDetalhe,\s*(vChaoXZ|mqG|mtGira) \* (?:vec2\()?([\d.]+|uBordaEscala\.y)[^;]*?\)\.r/g, (x, v, k) => (+k < 0.3 ? x : '0.5'));
+      s.antes += '#define PLANO_TEX(a, b) vec4(0.5)\n'; s.primeiro += '#define PLANO_TEX(a, b) vec4(0.5)\n';
+      s.fragmentShader = s.fragmentShader.replaceAll('texture2D(tex,', 'PLANO_TEX(tex,');
     },
     copa(s, n) {
       troca(s, 'fragmentShader', /mix\(t3Tex\.r \* 1\.6, 0\.95, uMassaT3\.w\)/, '0.95', n);
@@ -136,7 +152,10 @@ vec3 planoGrama(float quente) {
         // Três tons pela face e pela altura: base escura, meio, topo claro.
         float cima = normalize(vFolhaNormal).y, alto = (vFolhaY - vFolhaBaseY) / ${F(P.plantaAlta)};
         float k = 0.55 * cima + 0.6 * alto;
-        diffuseColor.rgb *= ${/f2/.test(n) ? 'vec3(0.26, 0.38, 0.34)' : 'vec3(0.86, 1.06, 0.90)'} * mix(mix(0.50, 0.86, smoothstep(0.34, 0.42, k)), 1.30, smoothstep(0.74, 0.82, k));
+        // Folha com geada quase não tem cor: ali o tom verde não entra.
+        float mx = max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)), mn = min(diffuseColor.r, min(diffuseColor.g, diffuseColor.b));
+        float viva = smoothstep(0.25, 0.55, (mx - mn) / max(mx, 0.001));
+        diffuseColor.rgb *= mix(vec3(0.92), ${/f2/.test(n) ? 'vec3(0.26, 0.38, 0.34)' : 'vec3(0.86, 1.06, 0.90)'}, viva) * mix(mix(0.50, 0.86, smoothstep(0.34, 0.42, k)), 1.30, smoothstep(0.74, 0.82, k));
         normal = (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz;
       }`, n);
     },
@@ -281,7 +300,7 @@ vec3 planoGrama(float quente) {
     if (liga) {
       m.onBeforeCompile = (s) => { s.vertexShader = s.vertexShader.replace('#include <project_vertex>', `vec4 mvPosition = modelViewMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
       mvPosition.xy += transformed.xy * vec2(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz));
-      gl_Position = projectionMatrix * mvPosition;`).replace('#include <color_vertex>', 'vColor = vec3(1.0);\n vColor.rgb *= color.rgb;'); };
+      gl_Position = projectionMatrix * mvPosition;`).replace('#include <color_vertex>', 'vColor = vec4(color.rgb, 1.0);'); };
       m.customProgramCacheKey = () => `chama${CARGA}`;
     } else [m.onBeforeCompile, m.customProgramCacheKey] = m.__c;
   }
@@ -294,8 +313,9 @@ vec3 planoGrama(float quente) {
   const CONTORNO = `
         uniform float uPlanoEscala;
         uniform float uPlanoTraco;
+        uniform vec2 uPlanoResto; // sobra (em texels) da câmera presa à grade: o passe final a devolve
         vec3 planoContorno(vec2 uv) {
-          vec2 p = uv * uResolution, c = floor(p) + 0.5, f = p - c;
+          vec2 p = uv * uResolution + uPlanoResto, c = floor(p) + 0.5, f = p - c;
           vec3 wx = vec3(0.5 * (0.5 - f.x) * (0.5 - f.x), 0.75 - f.x * f.x, 0.5 * (0.5 + f.x) * (0.5 + f.x));
           vec3 wy = vec3(0.5 * (0.5 - f.y) * (0.5 - f.y), 0.75 - f.y * f.y, 0.5 * (0.5 + f.y) * (0.5 + f.y));
           vec3 cor[9]; float w[9];
@@ -340,7 +360,7 @@ vec3 planoGrama(float quente) {
       pi.uniforms.tScene.value = pi.target.texture; pi.uniforms.tDepth.value = pi.target.depthTexture;
       pi.uniforms.uResolution.value.set(W, H);
     };
-    pi.uniforms.uPlanoEscala = { value: lado / 720 }; pi.uniforms.uPlanoTraco = { value: traco };
+    pi.uniforms.uPlanoEscala = { value: lado / 720 }; pi.uniforms.uPlanoTraco = { value: traco }; pi.uniforms.uPlanoResto = { value: { x: 0, y: 0 } };
     mat.fragmentShader = contorno ? mat.__f.replace(/void main\(\) \{/, () => CONTORNO)
       .replace('vec3 col = uFxaa > 0.5 ? fxaa(vUv) : texture2D(tScene, vUv).rgb;', 'vec3 col = vazio ? uVeuCor : planoContorno(vUv);')
       .replace('if (uNitidez > 0.0 && !vazio) col = nitidez(col, vUv);', '') : mat.__f;
