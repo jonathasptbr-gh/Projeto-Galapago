@@ -142,7 +142,7 @@ export function pontosDaBeira(col: number, b: number, esbelto: number, out: Floa
     n++;
   };
   const tufo = col > 5.5;
-  /** O tufo de centro (x, z) à altura `alt` da instância, em qualquer giro da câmera. */
+  /** O tufo de centro (x, z) à altura `alt` da instância, virado para qualquer lado. */
   const caixaDoTufo = (x: number, alt: number, z: number): void => {
     const r = Math.SQRT1_2 * (TUFO_AFINA[0] - (TUFO_AFINA[1] * alt) / esbelto);
     for (const s of [-1, 1]) {

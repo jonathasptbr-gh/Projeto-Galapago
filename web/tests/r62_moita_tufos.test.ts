@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import superficieJson from '../../dados/superficie.json';
-import { ABRE_PASSAGEM, criarSistemaGrama } from '../src/grama_view';
+import { ABRE_PASSAGEM, LADO_ATE, LADO_DE, criarSistemaGrama } from '../src/grama_view';
 import { Passagem } from '../src/sim/passagem';
 import { SOPRO_PONTA_TETO, alturaDoSopro } from '../src/sim/sopro';
 import { fasesNoTempo } from '../src/sim/vento_forte';
@@ -11,7 +11,7 @@ import { gramaDosChunks } from '../src/sim/mapa/grama_chunk';
 import { TOQUES_BOIA } from '../src/sim/boia_rastro';
 import { esbeltezDaBeira, pontosBeira, pontosDaBeira } from '../src/sim/grama_caixas';
 import {
-  ARBUSTO_COM_FLOR, CARTAO_ARBUSTO_FLOR, MOITA_ANEIS, TOM_MOITA_MATA, TUFO_LADO,
+  ARBUSTO_COM_FLOR, CARTAO_ARBUSTO_FLOR, MIOLO_LADO, MOITA_ANEIS, TOM_MOITA_MATA, TUFO_LADO,
   cartoesDaBeira, ladoDoTufo, planoDoPar, tufosDoCartao, type CartaoBeira, type PlantaBeira,
 } from '../src/sim/mapa/beira_plantas';
 import { instanciarGrama, prepararCamposGrama } from './apoio/de_uma_vez';
@@ -82,7 +82,7 @@ describe('R62: a moita em tufos', () => {
     expect(cartoesDaBeira(MOITAS)).toEqual(fora);
     const flor = fora.filter((c) => c.tipo === CARTAO_ARBUSTO_FLOR).length / fora.length;
     expect(Math.abs(flor - ARBUSTO_COM_FLOR)).toBeLessThan(0.12);
-    for (const c of fora) expect(c.largura).toBeLessThanOrEqual(TUFO_LADO[1] * 1.3 + 1e-9);
+    for (const c of fora) expect(c.largura).toBeLessThanOrEqual(TUFO_LADO[1] * MIOLO_LADO * 1.3 + 1e-9);
   });
 });
 
@@ -294,7 +294,7 @@ describe('R62: o shader desenha os tufos da simulação', () => {
     };
     const nada = Array(40).fill(0), uma = cartoesDaBeira([moita(3)]);
     const pior = (c: CartaoBeira, k: number): number => Math.max(...[0, 0.4, 0.9, 1.7, 2.6].map((t) => anda(c, k, 2.2, nada, t)));
-    const alto = pior(uma[0], 0), pe = pior(uma[3], 0);
+    const alto = pior(uma[0], 0), pe = pior(uma[4], 0);
     expect(alto).toBeGreaterThan(0.02);
     expect(alto).toBeGreaterThan(1.5 * pe);
     for (const c of uma) for (const k of [0, 4]) {
@@ -307,16 +307,17 @@ describe('R62: o shader desenha os tufos da simulação', () => {
   });
 
   /** Os quadros da moita `p` vistos por `vista`: o centro e os dois eixos na tela, e se o cartão aparece (de perfil, se apaga). */
-  const quadros = (p: PlantaBeira, vista: THREE.Matrix4) => cartoesDaBeira([p]).flatMap((c) => [0, 1].map((q) => {
+  const quadros = (p: PlantaBeira, vista: THREE.Matrix4, longe = 30) => cartoesDaBeira([p]).flatMap((c) => [0, 1].map((q) => {
     const m = new THREE.Matrix4().makeRotationY(c.giro).scale(new THREE.Vector3(c.largura, c.altura, c.largura)).setPosition(c.x, 0, c.z);
-    const olho = new THREE.Vector3(0, 0, 1).transformDirection(vista.clone().invert()).multiplyScalar(30).add(new THREE.Vector3(p.x, 0, p.z));
+    const olho = new THREE.Vector3(0, 0, 1).transformDirection(vista.clone().invert()).multiplyScalar(longe).add(new THREE.Vector3(p.x, 0, p.z));
     const [a, b, , d] = [0, 1, 2, 3].map((k) => {
       const position = cartao.slice((q * 4 + k) * 3, (q * 4 + k) * 3 + 3);
-      g.por({ position, uv: [k === 1 || k === 2 ? 1 : 0, position[1]], instanceColor: [c.tipo, 0.5, c.par!], instanceMatrix: m.elements, viewMatrix: vista.elements, cameraPosition: olho.toArray() });
+      g.por({ position, uv: [k === 1 || k === 2 ? 1 : 0, position[1]], instanceColor: [c.tipo, 0.5, c.par!], instanceMatrix: m.elements, viewMatrix: vista.elements, projectionMatrix: new THREE.Matrix4().elements, cameraPosition: olho.toArray() });
       return new THREE.Vector3(...g.funcao<number[]>('alvo')(1).slice(0, 3) as [number, number, number]);
     });
     const centro = new THREE.Vector3(...g.funcao<number[]>('alvo')(0).slice(0, 3) as [number, number, number]), lado = g.funcao<number[]>('alvo')(4)[0];
-    return { tipo: c.tipo, miolo: !planoDoPar(c.par!).pose, abre: a, lado, canto: centro.add(a).applyMatrix4(vista), u: b.clone().sub(a).transformDirection(vista).multiplyScalar(b.distanceTo(a)), v: d.clone().sub(a).transformDirection(vista).multiplyScalar(d.distanceTo(a)) };
+    const normal = b.clone().sub(a).cross(d.clone().sub(a)).normalize(), { rumo } = tufosDoCartao(c)[q];
+    return { tipo: c.tipo, pose: planoDoPar(c.par!).pose!, vira: Math.atan(Math.tan(Math.atan2(normal.z, normal.x) - rumo)), normal, miolo: !planoDoPar(c.par!).pose, abre: a, lado, canto: centro.add(a).applyMatrix4(vista), u: b.clone().sub(a).transformDirection(vista).multiplyScalar(b.distanceTo(a)), v: d.clone().sub(a).transformDirection(vista).multiplyScalar(d.distanceTo(a)) };
   }));
   const gira = (a: number, alto = 0.8): THREE.Matrix4 => new THREE.Matrix4().lookAt(new THREE.Vector3(Math.cos(a), alto, Math.sin(a)), new THREE.Vector3(), new THREE.Vector3(0, 1, 0)).invert();
 
@@ -335,20 +336,30 @@ describe('R62: o shader desenha os tufos da simulação', () => {
         expect(Math.min(...fora)).toBeLessThan(0.5);
       }
     }
+    // Cada um virado para um lado do rumo dele, e o desenho girado no plano do cartão: na mesma pose não sai carimbado.
+    const todos = MOITAS.slice(0, 40).flatMap((p) => quadros(p, gira(0)).filter((q) => !q.miolo));
+    for (let i = 0; i < 40; i++) { const v = todos.slice(i * 14, (i + 1) * 14).map((q) => q.vira); expect(Math.max(...v) - Math.min(...v)).toBeGreaterThan(1.5); }
+    const giros = todos.filter((q) => q.pose === 4).map((q) => Math.atan2(q.abre.y, q.abre.clone().cross(q.normal).y));
+    for (const [de, ate] of [[-Math.PI, -1], [-1, 1], [1, Math.PI]]) expect(giros.filter((a) => a >= de && a < ate).length).toBeGreaterThan(giros.length / 10);
+    // Na câmera ortográfica o perfil não depende de onde ela está, só do rumo dela.
+    expect(quadros(MOITAS[0], gira(0.4), 3).map((q) => q.lado)).toEqual(quadros(MOITAS[0], gira(0.4), 90).map((q) => q.lado));
     const tom = (c: CartaoBeira): number => {
       g.por({ position: [0, 0, 0], uv: [0, 0], instanceColor: [c.tipo, 0.5, c.par!], instanceMatrix: new THREE.Matrix4().elements });
       return g.funcao<number[]>('alvo')(4)[1];
     };
     const cs = cartoesDaBeira([moita(3)]);
-    expect(tom(cs[TUFOS / 2 - 1])).toBeLessThan(Math.min(...cs.slice(0, -1).map(tom)) - 0.5);
+    const fora = cs.slice(0, -1).map(tom);
+    expect(tom(cs[TUFOS / 2 - 1])).toBeLessThan(Math.min(...fora) - 0.3);
+    expect(Math.max(...fora) - Math.min(...fora)).toBeGreaterThan(0.4);
   });
 
-  it('de qualquer rumo, as folhas tapam o meio da moita e rareiam na borda: nem se vê quem está dentro, nem vira bola', () => {
+  it('de qualquer rumo e altura da câmera, as folhas tapam o meio da moita e rareiam na borda: quase não se vê quem está dentro, nem vira bola', () => {
     const { dados, largura } = texturaBeira();
     const cheio = (tipo: number, s: number, t: number): boolean => dados[(Math.floor(t * BEIRA_LADO) * largura + tipo * BEIRA_LADO + Math.floor(s * BEIRA_LADO)) * 4 + 3] > 127;
     let meio = 0, noMeio = 0, borda = 0, naBorda = 0;
-    for (const p of MOITAS.slice(0, 14)) for (let k = 0; k < 8; k++) {
-      const vista = gira(k * 0.785), qs = quadros(p, vista).filter((q) => q.lado > 0.15), pe = new THREE.Vector3(p.x, 0.42 * p.escala, p.z).applyMatrix4(vista);
+    for (const p of MOITAS.slice(0, 28)) for (let k = 0; k < 8; k++) {
+      // O pontilhado apaga o cartão de perfil: até a metade da faixa ele não conta.
+      const vista = gira(k * 0.785, [0.4, 0.8, 1.8][k % 3]), qs = quadros(p, vista).filter((q) => q.lado > (LADO_DE + LADO_ATE) / 2), pe = new THREE.Vector3(p.x, 0.42 * p.escala, p.z).applyMatrix4(vista);
       const tapa = (x: number, y: number): boolean => qs.some(({ tipo, canto, u, v }) => {
         const det = u.x * v.y - u.y * v.x, dx = x - canto.x, dy = y - canto.y;
         const s = (dx * v.y - dy * v.x) / det, t = (u.x * dy - u.y * dx) / det;
@@ -362,7 +373,7 @@ describe('R62: o shader desenha os tufos da simulação', () => {
     process.stdout.write(`R62: meio ${(100 * noMeio / meio).toFixed(1)}% tapado, borda ${(100 * naBorda / borda).toFixed(1)}%\n`);
     expect(noMeio / meio).toBeGreaterThan(0.95);
     expect(naBorda / borda).toBeGreaterThan(0.15);
-    expect(naBorda / borda).toBeLessThan(0.7);
+    expect(naBorda / borda).toBeLessThan(0.45);
   });
 
   it('a etapa da medição tira só a moita da mata, com os dois tufos fechados', () => {

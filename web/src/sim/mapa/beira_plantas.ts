@@ -601,7 +601,7 @@ export const NENUFAR_COM_FLOR = 0.3;
 export const NENUFAR_BOIA = 0.04;
 /**
  * R6: agrião (tapete plano que boia), folhas caídas (planas, boiando) e os
- * arbustos da beira do campo (dois tufos por cartão, voltados para a câmera; um com flores miúdas).
+ * arbustos da beira do campo (dois tufos por cartão; um com flores miúdas).
  * Planos: tipos 2 a 5 (`cartaoPlano`); em pé: 0 e 1; tufos: 6 e 7.
  */
 export const CARTAO_AGRIAO = 4;
@@ -634,6 +634,8 @@ export const MOITA_ANEIS = {
 } as const;
 /** O lado do tufo (u, × escala), um por moita. */
 export const TUFO_LADO: readonly [number, number] = [0.54, 0.62];
+/** O tufo do miolo é maior que os de fora tanto: é ele que tapa os vãos e quem se esconde. */
+export const MIOLO_LADO = 1.3;
 /** Quanto o tufo do chão é maior que o lado da moita, e quanto ele perde por altura (em lados). */
 export const TUFO_AFINA: readonly [number, number] = [1.1, 0.15];
 /** O lado do tufo cujo centro está a `altura` do chão, na moita de lado `largura` (a conta do shader da beira). */
@@ -904,11 +906,12 @@ function moitaEmTufos(p: PlantaBeira, qx: number, qz: number, out: CartaoBeira[]
   };
   const { cima, meio, baixo, miolo } = MOITA_ANEIS;
   const tufos = [...anel(cima), ...anel(meio), ...anel(baixo), ...anel(miolo)], fora = tufos.length - miolo.tufos;
-  const largura = entre(TUFO_LADO, sorte(5)) * p.escala;
+  const lado = entre(TUFO_LADO, sorte(5)) * p.escala;
   const tipo = hash2(qx, qz, S_MOLHO + 10) < ARBUSTO_COM_FLOR ? CARTAO_ARBUSTO_FLOR : CARTAO_ARBUSTO;
   for (let i = 0; i < tufos.length; i += 2) {
     const a = tufos[i], b = tufos[i + 1], giro = -a.rumo;
     const cs = Math.cos(giro), sn = Math.sin(giro), dx = b.x - a.x, dz = b.z - a.z;
+    const largura = i < fora ? lado : lado * MIOLO_LADO;
     out.push({
       x: a.x, z: a.z, giro, largura, altura: a.altura, tipo,
       // FL1c: a moita da mata leva o tom + `TOM_MOITA_MATA` (o shader tira; a etapa da GPU a acha por ele).

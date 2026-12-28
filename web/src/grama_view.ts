@@ -690,7 +690,8 @@ const BEIRA_VERTICE_CODIGO = `#include <begin_vertex>
           // Um pouco mais claro ou escuro que o vizinho: os planos se separam.
           vBeiraTom += ${f3(TUFO_VARIA)} * sin(tufoPose * 1.9 + (beiraSegundo ? 2.0 : 0.0));
           // De perfil o cartão se apaga, como o do junco.
-          vBeiraLado = abs(dot(tufoNormal, normalize(cameraPosition - beiraBaseMundo - vec3(0.0, tufoAlto * tufoLado, 0.0))));
+          vec3 tufoOlho = isPerspectiveMatrix(projectionMatrix) ? normalize(cameraPosition - beiraBaseMundo - vec3(0.0, tufoAlto * tufoLado, 0.0)) : vec3(viewMatrix[0].z, viewMatrix[1].z, viewMatrix[2].z);
+          vBeiraLado = abs(dot(tufoNormal, tufoOlho));
         }
         vBeiraY = clamp((tufoAlto + 0.6 * tufoAbre.y) / ${f3(MOITA_ALTURA)}, 0.0, 1.0);
         // A luz é a da moita inteira, redonda, e não a de cada cartão.
@@ -797,7 +798,7 @@ varying vec3 vNormalCima;
  * B8 (lote L3): o cartão de junco visto de lado (cosseno entre a normal e a
  * vista abaixo de `LADO_ATE`) se apaga num pontilhado de tela até sumir em
  * `LADO_DE`: a risca fina e nítida do cartão de perfil era o que desenhava
- * o X. Sem MSAA não há alpha-to-coverage; o pontilhado faz o papel dele.
+ * o X. O cartão de fora da moita (R62) se apaga igual. Sem MSAA não há alpha-to-coverage; o pontilhado faz o papel dele.
  */
 export const LADO_DE = 0.06;
 /**
