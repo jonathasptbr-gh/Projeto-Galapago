@@ -310,6 +310,8 @@ function alisar(alto: Float64Array): void {
 
 /** Quanto (u) abaixo da água a trilha chega ao vau: mais fundo, ela cortaria a margem. */
 const VAU_FUNDO = 0.3;
+/** A menos disto (u) da água a trilha corre na altura do chão: ali ela é larga o bastante para cortar a margem. */
+const NA_BEIRA = 6;
 /** A até quanto (u) de outra trilha esta já corre no nível dela, e a de uma parada, no nível da parada. */
 const ENCONTRO = 4.5;
 const NA_PARADA = 8;
@@ -323,7 +325,7 @@ function nivelar(semente: number, longe: LongeDaAgua, k: number, xs: readonly nu
   const m = primeiraMontanha(semente);
   for (const quem of ['trilha', 'queda', 'agua', 'cume'] as const) for (let i = 0; i < n; i++) {
     let y = NaN, perto = ENCONTRO;
-    if (quem === 'agua') { if (longe(xs[i], zs[i], 3, semente) < 3) y = Math.max(chao(xs[i], zs[i]), (longe.nivel(xs[i], zs[i], semente) ?? -Infinity) - VAU_FUNDO); }
+    if (quem === 'agua') { if (longe(xs[i], zs[i], NA_BEIRA, semente) < NA_BEIRA) y = Math.max(chao(xs[i], zs[i]), (longe.nivel(xs[i], zs[i], semente) ?? -Infinity) - VAU_FUNDO); }
     else if (quem === 'cume') { if (hipot(xs[i] - m.x, zs[i] - m.z) < 0.1) y = chao(m.x, m.z); }
     else if (quem === 'queda') {
       for (const { linha: [[a, b]], topo } of longe.quedas(xs[i] - DA_QUEDA, zs[i] - DA_QUEDA, xs[i] + DA_QUEDA, zs[i] + DA_QUEDA, semente)) {
@@ -392,8 +394,8 @@ export function pontasSoltas(caminhos: readonly Caminho[], semente: number): Arr
   return caminhos.flatMap((c, k) => [false, true].flatMap((ultima) => {
     const i = ultima ? c.x.length - 1 : 0;
     if (hipot(c.x[i] - m.x, c.z[i] - m.z) < 1 || somaDaMontanha(c.x[i], c.z[i], semente) < NO_PE) return [];
-    // A ponta rente a outra trilha já dá nela.
-    if (caminhos.some((o, q) => q !== k && o.x.some((x, j) => hipot(x - c.x[i], o.z[j] - c.z[i]) < TOCAM && Math.abs(o.h[j] - c.h[i]) < OUTRO_NIVEL))) return [];
+    // A ponta rente a outra trilha já dá nela, pelo terreiro que se abre ali (`ENCONTRO_LARGO`).
+    if (caminhos.some((o, q) => q !== k && o.x.some((x, j) => hipot(x - c.x[i], o.z[j] - c.z[i]) < ENCONTRO && Math.abs(o.h[j] - c.h[i]) < OUTRO_NIVEL))) return [];
     const ramal = semSaida(caminhos, k, ultima);
     return ramal * PASSO_DO_TRACO < RAMAL ? [] : [{ k, ultima, ramal }];
   }));
@@ -481,11 +483,18 @@ export function tracarTrilhas(semente: number, longe: LongeDaAgua, { vaus, lagos
     const nos = busca.achar(no({ x: c.x[i], z: c.z[i] }), serve, 'liga', LIGA_ATE);
     if (nos) porTrilha(nos, null, null);
   }
-  for (let v = 0; v < 2; v++) for (const { k, ultima, ramal } of pontasSoltas(caminhos, semente)) {
-    const c = caminhos[k], n = c.x.length;
-    if (k !== fica?.k || ultima !== fica.ultima) caminhos[k] = ultima ? parteDe(c, 0, n - ramal) : parteDe(c, ramal, n);
+  // Aparar uma pode soltar a que dava nela: até não sobrar outra.
+  const dela = fica && caminhos[fica.k];
+  for (let v = 0, apara = true; apara && v < 6; v++) {
+    apara = false;
+    for (const { k, ultima, ramal } of pontasSoltas(caminhos, semente)) {
+      const c = caminhos[k], n = c.x.length;
+      if (c === dela && ultima === fica!.ultima) continue;
+      caminhos[k] = ultima ? parteDe(c, 0, n - ramal) : parteDe(c, ramal, n);
+      apara = true;
+    }
+    caminhos = caminhos.filter((c) => c.x.length >= 4);
   }
-  caminhos = caminhos.filter((c) => c.x.length >= 4);
   // Não se mexem o cume nem o vau: ali a altura é a da água.
   acertarCruzamentos(caminhos, (x, z) => hipot(x - m.x, z - m.z) < 0.1 || longe(x, z, 1, semente) < 1);
   // O terreiro de cada parada, redondo; e um alargamento onde uma trilha sai de outra.
