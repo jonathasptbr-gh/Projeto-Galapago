@@ -57,7 +57,7 @@ O que já se joga (barra, toque e marca, comer, dormir, caçadores, fases, relat
 ## Elementos
 
 - **Independentes da forma:** qualquer animal com qualquer elemento.
-- **Um em cada forma,** vindo de planta que em geral não se come. Tem carga, que se reabastece na fonte; comer outra planta troca.
+- **Um em cada forma,** vindo de planta que em geral não se come. Tem carga, que se reabastece na fonte; comer outra planta troca. A carga só se gasta com o uso, nunca com o tempo, e dura bastante (decidido pelo operador).
 - **A fonte nunca é uma planta só:** onde há uma, há várias juntas, para se abastecer (decidido pelo operador).
 - O jogo de hoje tem quatro habilidades de teste (fogo, água, vento e cratera).
 
@@ -151,7 +151,6 @@ A vida como corpo que aperta as necessidades vale, mas a leitura pesa: a faixa p
 ## Perguntas abertas
 
 1. **Desequilíbrios:** quais entram primeiro, como o jogador os percebe e o que se perde em cada um?
-2. **Carga:** quanto dura e se perde com o tempo?
-3. **Relatório noturno e evolução por traços** (o que se joga hoje): ficam, mudam ou saem?
-4. **Salvamento de emergência:** quais condições ativam uma carga, e quantas existem?
-5. **Sem a sobrevivência:** o que limita a corrida, o pulo e os poderes, e o que o jogador sente como pressão?
+2. **Relatório noturno e evolução por traços** (o que se joga hoje): ficam, mudam ou saem?
+3. **Salvamento de emergência:** quais condições ativam uma carga, e quantas existem?
+4. **Sem a sobrevivência:** o que limita a corrida, o pulo e os poderes, e o que o jogador sente como pressão?
