@@ -48,7 +48,7 @@ O que já se joga (barra, toque e marca, comer, dormir, caçadores, fases, relat
   - **Garça:** ficar imóvel na margem onde ela pesca, até ela chegar perto; quem se mexe a faz voar.
   - **Lobo:** seguir a caçada de longe; perto demais ele ataca, longe demais se perde.
   - **Cobra:** chegar aos poucos à pedra onde ela toma sol e parar quando ela levanta a cabeça, senão vem o bote.
-- **Outro jeito, em todos: derrotar o animal e ficar perto dele debilitado** (decidido pelo operador). É simples de entender e extremamente difícil, como um chefe de nível acima do seu: ou ele é forte demais, ou não cai, ou escapa sempre.
+- **Outro jeito, em todos: derrotar o animal e ficar perto dele debilitado** (decidido pelo operador). É simples de entender e extremamente difícil, como um chefe de nível acima do seu: ou ele é forte demais, ou não cai, ou escapa sempre. Aprendida a forma, ele se recupera.
 - **O começo é a bola de pelo,** um slime peludo ([desenho](../estudos/bola-de-pelo/conceito-1-slime.jpg)): low poly, sem pernas. Com um elemento, muda de cor e o guarda, mas só o usa depois que vira um animal (decidido pelo operador).
 - **Movimentos do slime** (decidido pelo operador): caminha pulando (parada, carga, salto, pouso) e corre rolando, com esbarrão em quem estiver na frente. Parado, um toque dá o esbarrão; dois toques o camuflam onde está, até ele se mexer.
   - Proposta, a confirmar: com o ícone de interagir na tela, dois toques interagem; sem ele, camuflam.
@@ -151,9 +151,8 @@ A vida como corpo que aperta as necessidades vale, mas a leitura pesa: a faixa p
 ## Perguntas abertas
 
 1. **Desequilíbrios:** quais entram primeiro, como o jogador os percebe e o que se perde em cada um?
-2. **Formas:** o animal debilitado se recupera depois que o jogador aprende a forma, ou morre?
-3. **Carga:** quanto dura e se perde com o tempo?
-4. **Relatório noturno e evolução por traços** (o que se joga hoje): ficam, mudam ou saem?
-5. **Salvamento de emergência:** quais condições ativam uma carga, e quantas existem?
-6. **Vaga e elemento:** ao aprender um animal novo, o elemento da vaga fica ou se perde?
-7. **Sem a sobrevivência:** o que limita a corrida, o pulo e os poderes, e o que o jogador sente como pressão?
+2. **Carga:** quanto dura e se perde com o tempo?
+3. **Relatório noturno e evolução por traços** (o que se joga hoje): ficam, mudam ou saem?
+4. **Salvamento de emergência:** quais condições ativam uma carga, e quantas existem?
+5. **Vaga e elemento:** ao aprender um animal novo, o elemento da vaga fica ou se perde?
+6. **Sem a sobrevivência:** o que limita a corrida, o pulo e os poderes, e o que o jogador sente como pressão?
