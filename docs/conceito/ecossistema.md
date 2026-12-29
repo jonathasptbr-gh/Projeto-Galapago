@@ -8,7 +8,7 @@ Itens 6 a 10 do [roadmap](../ROADMAP.md). O que existe (frutos, comida mínima, 
 
 - **Arquétipos:** presa (coelho, cervo), manada (bisão), predador (lobo, víbora, águia) e oportunista (javali, opcional). Movimento sazonal entre vale e serra.
 - **A fauna reage** a água, comida, clima, fogo e predador: bebe, migra, caça, foge, disputa território.
-- **O predador é parte do ecossistema**, não inimigo de jogo: vive num lugar e ataca por um motivo que se lê na postura e no ritmo, sem ícone. Essa regra já vale nos caçadores do esqueleto e passa à fauna que os substitui.
+- **O predador é parte do ecossistema**: vive num lugar e ataca por um motivo que se lê na postura e no ritmo, **bem evidentes** no celular; ícone ("?", "!") não é obrigatório (decidido pelo operador). Essa regra já vale nos caçadores do esqueleto e passa à fauna que os substitui.
 - **O que os caçadores ganham no músculo:** matilha só em espécie social (um empurra, outros cortam a fuga), tiro e habilidade parada nos que têm elemento, garra que aumenta o esbarrão e ninho. O ponto fraco de terreno, que os dois de hoje já têm, passa a cada espécie nova.
 - **Animais que o jogador vira primeiro** (decidido pelo operador): lobo, cobra, bisão e garça ([habilidades](habilidades.md#primeiros-animais)). Outras aves e aquáticos maiores podem vir depois. Os menores são, por enquanto, cenário ou alimento; a microfauna nunca será jogável.
 
