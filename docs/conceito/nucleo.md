@@ -45,7 +45,7 @@ O que já se joga (barra, toque e marca, comer, dormir, caçadores, fases, relat
 ## Formas
 
 - **Um animal por vez, com um elemento** (decidido pelo operador). Ao aprender outro, o elemento continua: leva-se o fogo do bisão até a cobra para ver o que muda.
-- **A fauna é abundante** e compensa a forma única (decidido pelo operador). Proposta: o animal já conhecido se copia depressa, sem repetir a convivência.
+- **A fauna é abundante** e compensa a forma única; o animal já conhecido se copia depressa, sem repetir a convivência (decidido pelo operador).
 - **A forma se merece** pela convivência (acompanhar, beber onde ele bebe, defender), não por um toque. O animal agressivo não deixa chegar perto para copiar (decidido pelo operador).
 - **Cada animal pede um gesto próprio,** que combina com ele, em cerca de um dia do jogo (decidido pelo operador).
   - **Bisão:** andar no meio da manada, no passo dela; correr assusta e atrasa.
@@ -61,7 +61,9 @@ O que já se joga (barra, toque e marca, comer, dormir, caçadores, fases, relat
 ## Elementos
 
 - **Independentes da forma:** qualquer animal com qualquer elemento.
-- **Um por vez,** vindo de planta que em geral não se come. Tem carga, que se reabastece na fonte; comer outra planta troca. A carga só se gasta com o uso, nunca com o tempo, e dura bastante (decidido pelo operador).
+- **Um ativo por vez,** vindo de planta que em geral não se come. Tem carga, que se reabastece na fonte. A carga só se gasta com o uso, nunca com o tempo, e dura bastante (decidido pelo operador).
+- **Barra em camadas** (ideia do operador): cada bocada põe uma fatia do elemento por cima, e o uso gasta de cima para baixo. Provar um novo custa pouco: a fatia acaba e volta o de baixo; comer até encher troca tudo.
+  - Proposta: com a barra cheia, a fatia nova toma o lugar da que está logo abaixo; uma bocada dá para usar os três comandos uma vez; o elemento nunca muda no meio de uma habilidade; dois elementos se combinam no mundo, sem poder misto.
 - **A fonte nunca é uma planta só:** onde há uma, há várias juntas, para se abastecer, e as fontes têm certa abundância no mundo (decidido pelo operador).
 - O jogo de hoje tem quatro habilidades de teste (fogo, água, vento e cratera).
 
