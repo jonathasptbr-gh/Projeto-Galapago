@@ -43,7 +43,12 @@ O que já se joga (barra, toque e marca, comer, dormir, caçadores, fases, relat
 
 - **Duas vagas:** a forma atual e a anterior, com troca entre as duas. **Cada vaga tem o seu elemento, isolado** do da outra (decidido pelo operador). Experimentar um animal novo não traz arrependimento.
 - **A forma se merece** pela convivência (acompanhar, beber onde ele bebe, defender), não por um toque. O animal agressivo não deixa chegar perto para copiar (decidido pelo operador).
-- **Cada animal pede um gesto próprio,** que combina com ele, em cerca de um dia do jogo (decidido pelo operador). Exemplos: andar no meio da manada do bisão, ficar imóvel perto da garça.
+- **Cada animal pede um gesto próprio,** que combina com ele, em cerca de um dia do jogo (decidido pelo operador).
+  - **Bisão:** andar no meio da manada, no passo dela; correr assusta e atrasa.
+  - **Garça:** ficar imóvel na margem onde ela pesca, até ela chegar perto; quem se mexe a faz voar.
+  - **Lobo:** seguir a caçada de longe; perto demais ele ataca, longe demais se perde.
+  - **Cobra:** chegar aos poucos à pedra onde ela toma sol e parar quando ela levanta a cabeça, senão vem o bote.
+- **Outro jeito, em todos: derrotar o animal e ficar perto dele debilitado** (decidido pelo operador). É simples de entender e extremamente difícil, como um chefe de nível acima do seu: ou ele é forte demais, ou não cai, ou escapa sempre.
 - **O começo é a bola de pelo,** um slime peludo ([desenho](../estudos/bola-de-pelo/conceito-1-slime.jpg)): low poly, sem pernas, anda quicando (parada, carga, salto, pouso). Com um elemento, muda de cor e o guarda, mas só o usa depois que vira um animal (decidido pelo operador).
 - **Cada animal é agressivo, defensivo ou evasivo,** e os primeiros são lobo, cobra, bisão e garça (decidido pelo operador). A habilidade de cada elemento é da categoria, e o animal só a adapta; estão todas nas [habilidades](habilidades.md).
 
@@ -144,7 +149,7 @@ A vida como corpo que aperta as necessidades vale, mas a leitura pesa: a faixa p
 ## Perguntas abertas
 
 1. **Desequilíbrios:** quais entram primeiro, como o jogador os percebe e o que se perde em cada um?
-2. **Formas:** qual é o gesto de convivência de cada um dos quatro primeiros? Lobo e cobra, agressivos, não deixam chegar perto.
+2. **Formas:** com que o slime luta para derrotar um animal, se só guarda o elemento, e o animal debilitado se recupera?
 3. **Carga:** quanto dura e se perde com o tempo?
 4. **Relatório noturno e evolução por traços** (o que se joga hoje): ficam, mudam ou saem?
 5. **Salvamento de emergência:** quais condições ativam uma carga, e quantas existem?
