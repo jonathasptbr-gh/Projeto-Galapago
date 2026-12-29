@@ -237,7 +237,7 @@ Os andares saem da **temperatura** (GL3), então sobem e descem com a faixa do g
 - **Subir:** pelas rotas, com a regra de inclinação de sempre. A rota riscada não busca caminho: numa escarpa longa, o jogador risca a volta.
 - **Pular:** de degrau em degrau (≤ 0,8 u) nas rotas de degraus.
 - **Cair:** até ~6 u (decisão 5); acima de 3 u, um pouso pesado de ~0,5 s (só animação e pausa, sem dano).
-- **Frio:** ela já sente a temperatura do lugar, com dano lento abaixo de 6 °C. Pela tabela, acima de ~63 u isso valeria até no verão: subir passa a ter preço, a calibrar junto com o M1.
+- **Frio:** não fere aos poucos ([núcleo](nucleo.md#premissa-regra-do-operador)); no alto, neve funda e vento atrasam. O dano lento de hoje sai com a sobrevivência.
 - **Abrigo:** a lapa corta vento e neve. A regra do frio já aceita uma toca ([`frio_sono.ts`](../../web/src/sim/frio_sono.ts)), que hoje não existe no mapa.
 - **Escalar:** de apoio em apoio, pela [escalada](nucleo.md#escalada-decidido-pelo-operador). Parede lisa sem apoio, não.
 

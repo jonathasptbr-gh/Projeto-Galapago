@@ -87,4 +87,4 @@ Ele ainda custa quase o mesmo que o Natural. Campo e margem já cabem na meta; a
 4. imagem em 540 com contorno e a câmera presa à grade dela;
 5. juntar desenhos até menos de 150 chamadas.
 
-**Tem de continuar visível:** frutos comestíveis em destaque, água de beber, predador e presa, fogo, a criatura com contraste no chão, e chuva e neve, que mudam a sobrevivência. **Arbusto de fruto, criatura, predador e presa ficam inteiros e com sombra** (vale sobre o C3).
+**Tem de continuar visível:** frutos comestíveis em destaque, água de beber, predador e presa, fogo, a criatura com contraste no chão, plantas de elemento, e chuva e neve, que mudam o mundo. **Arbusto de fruto, criatura, predador e presa ficam inteiros e com sombra** (vale sobre o C3).

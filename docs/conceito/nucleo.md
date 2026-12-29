@@ -7,10 +7,10 @@ O que já se joga (barra, toque e marca, comer, dormir, caçadores, fases, relat
 ## Premissa (regra do operador)
 
 - **O jogador é uma IA dentro de um corpo biológico artificial**, responsável pelo equilíbrio de um mundo vivo. **Não há drone.**
-- **Aprende a forma dos animais** convivendo com eles e **absorve elementos** das plantas que come.
+- **Aprende a forma dos animais** observando-os e **absorve elementos** das plantas que come.
 - **Com o que tem no momento, resolve os desequilíbrios** do ecossistema. Explorar e interagir são o jogo.
 - **O corpo não tem necessidades nem idade:** não precisa comer, beber nem dormir e não envelhece, enquanto tudo em volta come, envelhece e morre. É indício da [simulação](narrativa.md#simulação).
-- **Sem relatório da noite, fases nem evolução do corpo** (decidido pelo operador; o jogo de hoje ainda os tem): o progresso é conhecer animais, dominar os elementos e ver o mundo mudar.
+- **Sem relatório da noite, fases nem evolução do corpo** (decidido pelo operador; o jogo de hoje ainda os tem): o progresso é conhecer animais, descobrir o que cada um faz com cada elemento e ver o mundo mudar.
 - **Morre só por dano e volta** como slime a um mundo que seguiu em frente.
 - **Comer (pegar o elemento ou curar a vida) e dormir (passar a noite) ficam como escolha;** frio e calor não ferem aos poucos, e o lugar difícil pede a forma certa.
 
@@ -28,7 +28,7 @@ O que já se joga (barra, toque e marca, comer, dormir, caçadores, fases, relat
 - **Controle total:** o animal nunca anda sozinho, nem parado há muito tempo. Sem comando, fica onde está.
 - **O começo do traço é um joystick:** enquanto é curto, não desenha caminho e move o animal direto, de bem lento até o passo normal, conforme a distância do dedo ao ponto em que tocou. Dedo parado ali mantém a velocidade; soltar para na hora, sem deslizar. O tempo corre normal.
 - **Passando do limite, vira o caminho desenhado,** que começa limpo no animal, e com o mesmo dedo não volta a ser joystick. Traço rápido vai direto ao caminho, sem tranco. O caminho trota; segurar com caminho corre. O limite (cerca de um dedo de largura) se acerta no aparelho.
-- **Interagir:** parado e perto de algo, um ícone mostra a ação (pegar, copiar, mexer), só o do item mais próximo; dois toques em qualquer lugar da tela interagem, sem tocar no item.
+- **Interagir:** parado e perto de algo, um ícone mostra a ação (pegar, mexer, deitar), só o do item mais próximo; copiar vale a distância, com o animal à vista; dois toques em qualquer lugar da tela interagem, sem tocar no item.
 - **Andando, correndo ou em perigo** não há ícone, e dois toques são o pulo ou a técnica que o substitui.
 - **Segurar parado** fica livre: com um animal só, não há forma a trocar. No jogo de hoje, abre a cratera.
 - **Correr e pular são livres, sem cansaço.** O que limita é a carga do elemento, o terreno (lama, água funda, subida) e os animais, que se assustam com a corrida.
@@ -45,13 +45,12 @@ O que já se joga (barra, toque e marca, comer, dormir, caçadores, fases, relat
 ## Formas
 
 - **Um animal por vez, com um elemento** (decidido pelo operador). Ao aprender outro, o elemento continua: leva-se o fogo do bisão até a cobra para ver o que muda.
-- **A fauna é abundante** e compensa a forma única; o animal já conhecido se copia depressa, sem repetir a convivência (decidido pelo operador).
-- **A forma se merece** pela convivência (acompanhar, beber onde ele bebe, defender), não por um toque. O animal agressivo não deixa chegar perto para copiar (decidido pelo operador).
-- **Cada animal pede um gesto próprio,** que combina com ele, em cerca de um dia do jogo (decidido pelo operador).
-  - **Bisão:** andar no meio da manada, no passo dela; correr assusta e atrasa.
-  - **Garça:** ficar imóvel na margem onde ela pesca, até ela chegar perto; quem se mexe a faz voar.
-  - **Lobo:** seguir a caçada de longe; perto demais ele ataca, longe demais se perde.
-  - **Cobra:** chegar aos poucos à pedra onde ela toma sol e parar quando ela levanta a cabeça, senão vem o bote.
+- **A fauna é abundante** e compensa a forma única. **Animal já conhecido: basta vê-lo** para virar ele (decidido pelo operador).
+- **A primeira vez se merece observando o animal no lugar onde ele vive,** sem precisar chegar perto, e cada um de um jeito diferente (decidido pelo operador):
+  - **Bisão:** ficar algum tempo com a manada.
+  - **Garça:** observá-la um pouco de cada vez. Ela voa de um lugar a outro e pode sumir; o que já foi visto conta.
+  - **Lobo:** seguir os rastros e achá-lo caçando, de longe.
+  - **Cobra:** sobreviver a uma emboscada dela: levar a picada e fugir.
 - **Outro jeito, em todos: derrotar o animal e ficar perto dele debilitado** (decidido pelo operador). É simples de entender e extremamente difícil, como um chefe de nível acima do seu: ou ele é forte demais, ou não cai, ou escapa sempre. Aprendida a forma, ele se recupera.
 - **O começo é a bola de pelo,** um slime peludo ([desenho](../estudos/bola-de-pelo/conceito-1-slime.jpg)): low poly, sem pernas. Com um elemento, muda de cor e o guarda, mas só o usa depois que vira um animal (decidido pelo operador).
 - **Movimentos do slime** (decidido pelo operador): caminha pulando (parada, carga, salto, pouso) e corre rolando, com esbarrão em quem estiver na frente. Parado, um toque dá o esbarrão; dois toques o camuflam onde está, até ele se mexer.
@@ -87,7 +86,7 @@ São só quatro: a energia saiu (decidido pelo operador), e sem elemento valem o
 ## Morte
 
 - Por dano, **volta como slime no [marco](desafios.md#marcos-mapa-e-rumo) mais próximo** (decidido pelo operador), depois de um tempo: as estações passaram, o que foi salvo cresceu e o resto mudou.
-- **As formas ficam na memória** e são reaprendidas mais depressa.
+- **As formas ficam na memória:** basta ver o animal de novo para virar ele.
 
 ## Em espera
 
@@ -103,24 +102,24 @@ Planta rara que devolve ao slime. Talvez fique sem função.
 
 ## Saúde completa
 
-As barras de fome, sede e sono saem com as necessidades. **A rever com o operador** o que foi escrito com elas: as cores do modo foco e a barra em arcos. A afinidade e o instinto de hoje, que desobedecem ou andam sozinhos, saem com o controle total.
+As barras de fome, sede e sono saem com as necessidades, e o desenho da vida fica por fazer. A afinidade e o instinto de hoje, que desobedecem ou andam sozinhos, saem com o controle total.
 
-- **Linguagem corporal** para o que não está na barra: medo, vontades e personalidade (postura, orelhas, andar, som). O medo não entra na barra.
+- **Linguagem corporal** para medo, vontades e personalidade: postura, orelhas, andar, som.
 
 ### Modo foco (decidido pelo operador)
 
 - **Entrar:** desenhando a rota, o dedo para na tela por cerca de 1 segundo (o tremor não conta). Segurar parado sem ter desenhado não entra no foco, e segurar com rota é a habilidade de movimento.
 - **Sair:** voltar a desenhar, e a rota segue de onde estava, ou soltar o dedo, e ela anda a rota desenhada. A cor volta na hora.
 - **No foco:** a tela acinzenta aos poucos e o tempo quase para (~0,2×). Não custa nada à criatura.
-- **A marca tem a cor da barra que ela enche**, lida da mesma fonte (`CORES_BARRA`, com o tom do bioma), nunca copiada:
+- **O que se marca** (proposta, no lugar das cores das barras):
 
 | marca | cor | o que é |
 |---|---|---|
-| comida | amarelo da fome | fruto, pasto que ela come, presa e carcaça |
-| água | azul da sede | água que se bebe |
-| descanso | roxo do sono | abrigo que faz dormir melhor: hoje copa cheia e árvore caída; no futuro a toca, que recupera mais e se marca mais forte |
-| perigo | vermelho da vida | o que a fere: caçador, fogo |
-| rastro e ponto de interesse | branco | o que não enche barra nenhuma |
+| alimento | verde | o que devolve vida |
+| elemento | a cor de cada um | planta de elemento |
+| animal | amarelo | o que se pode observar ou copiar |
+| perigo | vermelho | o que fere: caçador, fogo |
+| rastro, recanto e ponto de interesse | branco | o que se segue ou se visita |
 
 - **Alcance:** só o que está por perto; o escondido atrás de algo aparece mais fraco. Não revela o mapa.
 - Forma ou símbolo acompanha a cor, para ler sem depender só dela.
@@ -139,15 +138,6 @@ Quem joga sabe, antes de ir, se dá para passar. Vale em toda pedra e degrau, e 
 - **Pulo com cara de pulo:** mira, agacha, salta e pousa com as patas na pedra e o corpo inclinado; nunca se joga contra o bloco.
 - **Descida:** as mesmas regras, com limite de queda.
 - **Pedra é o que se vê:** o apoio é o topo desenhado, sem parede invisível.
-
-### Barra em arcos (ideia em estudo, nada decidido)
-
-A vida como corpo que aperta as necessidades vale, mas a leitura pesa: a faixa parece moldura e ocupa a tela toda.
-
-- **Arcos no chão** em volta do animal: vida por fora, depois fome, sede e sono. O ângulo é a capacidade.
-- **A vida que cai consome as necessidades** sem baixar o máximo delas, ao contrário de hoje.
-- **Quando aparece:** escondida no jogo normal, inteira no foco e, no alerta, só o arco do alerta.
-- **Risco:** quatro anéis finos podem embolar na câmera distante do celular.
 
 ## Cenário destrutível
 

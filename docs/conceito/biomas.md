@@ -41,7 +41,7 @@ Regra de ouro: na faixa amena a latitude não esfria nada; só a altitude pesa, 
   - Tundra sem árvore, com chão e cor de grama próprios.
   - A mata boreal densa de abeto pesa mais que a conífera de hoje: medir antes de fixar a densidade.
 - **GL4 — Água fria e gelo.** Hoje a água segue líquida em qualquer frio.
-  - Lago congelado no inverno da boreal e o ano todo na calota: a placa, o andar por cima e o gelo fino que quebra. A queda usa o molhado e o frio que a criatura já tem.
+  - Lago congelado no inverno da boreal e o ano todo na calota: a placa, o andar por cima e o gelo fino que quebra. A queda usa o molhado que a criatura já tem; o frio não fere.
   - Turfeira mais comum no frio; rio menor ou ausente na calota.
 - **GL5 — Calota infinita.** A decisão 4. Ideia para a ilusão: além da borda, o relevo repete uma faixa estreita, e a distância de volta nunca cresce.
 - **GL6 — Sol pela latitude** (opcional). Dia longo no verão do frio, sol baixo no inverno: o sol vira bússola. Hoje a latitude do céu é fixa (`latitude_graus`, −30) e o norte é `−z`.
@@ -56,7 +56,7 @@ Pântano refeito, mata fria, taiga, turfeira e vale cárstico: a ficha de cada u
 
 ## Perguntas abertas
 
-1. O rio que corre também congela, ou só o lago (GL4)? E como a criatura bebe onde tudo é gelo?
-2. O caminho de ~8,2 h de trote até o polo deve caber numa vida só, ou é para poucas (GL5)?
+1. O rio que corre também congela, ou só o lago (GL4)? 
+2. O caminho de ~8,2 h de trote até o polo cansa quem viaja, ou é parte da graça (GL5)?
 3. Como repetir o relevo além do polo sem quebrar "a mesma semente, o mesmo mundo" e o save (GL5)?
 4. O frio cresce para o norte e para o sul: para que lado fica o sol de cada um (GL6)?

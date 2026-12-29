@@ -60,7 +60,7 @@ Na ordem, com o "sim" do operador; em paralelo, só lotes sem arquivos em comum.
 | LC5b | **Trilha de terra real** | cor da terra do lugar, menos lama, e só escura na chuva; pedrinha em 3D e as folhas de verdade do chão, verdes ou marrons pela estação, no lugar das desenhadas; a raiz segue desenho (operador); imagem antes |
 | MC1 | **Movimento curto** | o começo do traço vira joystick; o animal nunca anda sozinho ([núcleo](conceito/nucleo.md#movimento-curto-e-interação-decidido-pelo-operador)) |
 | ES1 | **Escalada** | três alturas fixas (anda, pula, agarra e puxa), traço que mostra o arco do pulo e o ponto em que não passa, fiel ao caminho, apoio igual ao topo desenhado ([núcleo](conceito/nucleo.md#escalada-decidido-pelo-operador)); antes do foco |
-| FC1 | **Modo foco** | parar o dedo no desenho acinzenta a tela e marca comida, água, abrigo, perigo e rastro nas cores das barras ([núcleo](conceito/nucleo.md#modo-foco-decidido-pelo-operador)) |
+| FC1 | **Modo foco** | parar o dedo no desenho acinzenta a tela e marca alimento, elemento, animal, perigo e rastro ([núcleo](conceito/nucleo.md#modo-foco-decidido-pelo-operador)) |
 | OT | **Fila de otimização** | um lote por linha do [Estacionamento](conceito/README.md#estacionamento), nesta ordem, com a montanha fixa no ar: água (DS7), abertura (DS21) |
 | R49 | **Montanha como mapa** | [quedas e platôs](conceito/README.md#estacionamento). Raro: barranco de 69° (semente 300) |
 | AE2, AC11b | **Artístico: arte plana e cortes** | aprovado sobre o ensaio (operador); a água está pronta. Faltam as outras [etapas](conceito/estilo.md#cortes-do-modo-artístico), uma publicação cada |
@@ -80,16 +80,16 @@ A ordem sai do E6; a lista é o estoque por sistema, não uma sequência. Cada g
 | 6, 7 | **Microfauna; arquétipos da fauna** | espécies a mais (já reage a clima e fogo); os que se vira primeiro (lobo, cobra, bisão, garça); coelho, cervo, águia e javali |
 | 8 | **Fauna grande** | os animais do item 7, com movimento sazonal vale/serra; substituem os caçadores do esqueleto |
 | 9 | **IA dos animais** | buscar água e comida, fugir de fogo e predador, migrar, caçar, disputar território |
-| 10 | **Memória do mapa e zonas por estação** | marcas locais que envelhecem (colheita, derrubada, queimada) e registro pequeno de população; escassez local empurra a exploração |
+| 10 | **Memória do mapa e zonas por estação** | marcas locais que envelhecem (colheita, derrubada, queimada) e registro pequeno de população |
 
 **Criatura** ([núcleo](conceito/nucleo.md)):
 
 | # | item | o que entrega |
 |---|------|---------------|
-| 11 | **Saúde completa** | a barra no desenho final, linguagem corporal (medo, vontades, personalidade); o resumo da vida na morte (R16) |
-| 12 | **Formas** | slime, forma do animal aprendida por convivência, um animal por vez, reaprender depois da morte |
-| 13 | **Elementos e desequilíbrios** | um elemento por vez, da planta, com carga; cada animal usa do seu jeito; problemas do ecossistema que pioram ([núcleo](conceito/nucleo.md#elementos)) |
-| CA1 | **Tempo e idade** | estação de 7 dias, lua de 9, sem hora nem data na tela, noite dormida acelerada, vida de 8 anos, morte que volta como slime |
+| 11 | **Saúde completa** | a vida escondida, que volta comendo ou com o tempo; postura bem evidente dos animais |
+| 12 | **Formas** | slime, forma aprendida ao observar, um animal por vez; o já conhecido, só de ver |
+| 13 | **Elementos e desequilíbrios** | barra em camadas, da planta; um conjunto de [habilidades](conceito/habilidades.md) por animal e elemento; problemas do ecossistema que pioram ([núcleo](conceito/nucleo.md#elementos)) |
+| CA1 | **Tempo e morte** | estação de 7 dias, lua de 9, sem hora nem data na tela, noite dormida acelerada; volta como slime no recanto |
 | 15 | **Em espera:** filhote e metamorfose | ideias guardadas no [núcleo](conceito/nucleo.md#em-espera) |
 | 20 | **Cenário destrutível** | vegetação removida por elementos, árvore que cai pelo impacto, tronco vira obstáculo, rebrota |
 
