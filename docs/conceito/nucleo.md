@@ -28,10 +28,10 @@ O que já se joga (barra, toque e marca, comer, dormir, caçadores, fases, relat
 - **Controle total:** o animal nunca anda sozinho, nem parado há muito tempo. Sem comando, fica onde está.
 - **O começo do traço é um joystick:** enquanto é curto, não desenha caminho e move o animal direto, de bem lento até o passo normal, conforme a distância do dedo ao ponto em que tocou. Dedo parado ali mantém a velocidade; soltar para na hora, sem deslizar. O tempo corre normal.
 - **Passando do limite, vira o caminho desenhado,** que começa limpo no animal, e com o mesmo dedo não volta a ser joystick. Traço rápido vai direto ao caminho, sem tranco. O caminho trota; segurar com caminho corre. O limite (cerca de um dedo de largura) se acerta no aparelho.
-- **Segurar é o mundo, tocar é o poder** (ideia do operador): comer, mexer, deitar e virar o animal liberado que está à vista são todos segurar. Um toque e dois toques são sempre habilidade, até perto das coisas.
-- **O ícone manda** (proposta): com ele na tela, segurar faz o que ele mostra; sem ele e com caminho, corre. Fica no item mais próximo, e só sem nada ao alcance vai ao animal à vista. Segurar em cima de um item escolhe aquele.
+- **Segurar é o mundo, tocar é o poder** (decidido pelo operador): comer, mexer, deitar e virar o animal liberado que está à vista são todos segurar. Um toque e dois toques são sempre habilidade, até perto das coisas.
+- **O ícone manda** (decidido pelo operador): com ele na tela, segurar faz o que ele mostra; sem ele e com caminho, corre. Fica no item mais próximo, e só sem nada ao alcance vai ao animal à vista. Segurar em cima de um item escolhe aquele.
 - **Quase parado também vale** (decidido pelo operador): o ícone aparece parado, no andar lento do traço curto e logo no começo ou no fim de um caminho, e o animal para sozinho para agir. No traço curto, trazer o dedo de volta ao ponto em que tocou conta como segurar.
-- **Tempo de segurar** (proposta): curto para comer, e continuar segurando dá outra bocada; cerca de 1 segundo para transformar. Soltar antes desiste.
+- **Tempo de segurar** (decidido pelo operador; o ponto certo se acerta no aparelho): curto para comer, e continuar segurando dá outra bocada; cerca de 1 segundo para transformar. Soltar antes desiste.
 - **No trote, na corrida ou em perigo** não há ícone. No jogo de hoje, segurar parado abre a cratera.
 - **Correr e pular são livres, sem cansaço.** O que limita é a carga do elemento, o terreno (lama, água funda, subida) e os animais, que se assustam com a corrida.
 - **Segurar correndo** ativa a habilidade de movimento; a corrida é a básica.
