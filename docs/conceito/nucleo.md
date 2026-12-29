@@ -39,6 +39,7 @@ O que já se joga (barra, toque e marca, comer, dormir, caçadores, fases, relat
 ## Perigo e combate (decidido pelo operador)
 
 - **A vida fica escondida** e aparece no perigo. Volta na hora ao comer, ou devagar, sozinha, fora de combate (decidido pelo operador).
+- **Cada animal se cura com a comida dele** (decidido pelo operador): o bisão pasta, a garça pesca, o lobo caça, a cobra engole a presa.
 - **O combate tem motivo:** proteger uma espécie de predadores, controlar um animal agressivo ou descontrolado.
 - **Afastar ou acalmar basta, sem matar,** e o descontrolado tem sempre uma causa a achar: resolvida, ele se acalma.
 
@@ -51,8 +52,11 @@ O que já se joga (barra, toque e marca, comer, dormir, caçadores, fases, relat
   - **Garça:** observá-la um pouco de cada vez. Ela voa de um lugar a outro e pode sumir; o que já foi visto conta.
   - **Lobo:** seguir os rastros e achá-lo caçando, de longe.
   - **Cobra:** sobreviver a uma emboscada dela: levar a picada e fugir.
+- **Observar vale em qualquer forma, e liberar não transforma** (decidido pelo operador): dá para só preparar e virar o animal quando quiser. O progresso não muda o corpo de quem observa.
+  - Proposta: a silhueta do animal aparece acima dele, enche conforme observa e some, como a barra de elementos; no mapa, fica guardada até onde encheu.
 - **Outro jeito, em todos: derrotar o animal e ficar perto dele debilitado** (decidido pelo operador). O jogo é sobre liberdade, e o errado também é da natureza. É extremamente difícil: ou ele é forte demais, ou não cai, ou escapa sempre. Aprendida a forma, ele se recupera.
   - **Sem motivo para atacar, o primeiro instinto do animal é fugir** (decidido pelo operador), e a perseguição não é fácil.
+  - **A espécie lembra de quem a caçou** (decidido pelo operador): por um tempo, foge de mais longe.
 - **O começo é a bola de pelo,** um slime peludo ([desenho](../estudos/bola-de-pelo/conceito-1-slime.jpg)): low poly, sem pernas. Com um elemento, muda de cor e o guarda, mas só o usa depois que vira um animal (decidido pelo operador).
 - **Movimentos do slime** (decidido pelo operador): caminha pulando (parada, carga, salto, pouso) e corre rolando, com esbarrão em quem estiver na frente. Parado, um toque dá o esbarrão; dois toques o camuflam onde está, até ele se mexer.
   - Com o ícone de interagir na tela, dois toques interagem; sem ele, camuflam.
