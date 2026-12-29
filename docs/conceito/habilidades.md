@@ -6,18 +6,27 @@ O que cada elemento faz em cada categoria de animal, nos três comandos. Fechado
 
 ## Regras
 
-- **A habilidade é da categoria,** não do animal, que só a adapta ao arquétipo ou ao tamanho. O urso é bem maior que o lobo.
-- **Agressivo** destrói e fere; **defensivo** protege e constrói, em geral somando ao mundo; **evasivo** move-se e escapa. Cada arquétipo tem uma das três.
+- **A habilidade é da categoria,** não do animal, que só a adapta ao corpo e ao tamanho: o grande tem área maior, efeito mais forte e mais lento; o pequeno, área menor e resposta mais rápida.
+- **Agressivo** destrói e fere; **defensivo** protege e constrói, em geral somando ao mundo; **evasivo** move-se e escapa. Cada animal tem a sua, escolhida caso a caso, e não pelo papel na natureza. O javali é agressivo.
 - **As três habilidades do mesmo elemento na mesma categoria se ligam:** há combo para cada par de comandos. Habilidade nova só entra se ligar com as outras duas.
 - **O toque mira sempre o fim do caminho.** Não há trava em inimigo. O segundo toque reage ao primeiro.
 - **A ave voa só na corrida.** Dois toques em voo são rasante ou mergulho; no chão, fazem subir.
 - **O pulo automático basta em quase todo o jogo,** e os dois toques ficam para a técnica especial.
 - Proposta, a confirmar: o segundo toque só vale depois que o disparo sai; dois toques rápidos seguem sendo o pulo.
-- Proposta, a confirmar: predador é agressivo, manada é defensiva e presa é evasiva; os primeiros seriam lobo, bisão e cervo.
-- Proposta, a confirmar: animal grande tem área maior, efeito mais forte e mais lento; o pequeno, área menor e resposta mais rápida.
 - Proposta, a confirmar: o ponto fraco de cada conjunto, escrito abaixo, para nenhum vencer tudo com facilidade.
 
 O jogo já tem versão de teste do tiro de fogo, da cratera, do rastro de água, da corrida sobre a água e do sopro no pulo.
+
+### Primeiros animais
+
+| animal | categoria | elemento | conjunto |
+|---|---|---|---|
+| lobo | agressivo | fogo | Incêndio |
+| cobra | agressivo | água | Enchente |
+| bisão | defensivo | terra | Muralha |
+| garça | evasivo | vento | Pluma |
+
+Cobrem três tipos de corpo (leitura a confirmar: quatro patas, cobra e ave). Os animais menores são, por enquanto, cenário ou alimento.
 
 ## Terra
 
