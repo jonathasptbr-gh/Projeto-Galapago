@@ -41,7 +41,7 @@ O que já se joga (barra, toque e marca, comer, dormir, caçadores, fases, relat
 
 ## Formas
 
-- **Duas vagas:** a forma atual e a anterior, com troca entre as duas. **Cada vaga tem o seu elemento, isolado** do da outra (decidido pelo operador). Experimentar um animal novo não traz arrependimento.
+- **Duas vagas:** a forma atual e a anterior, com troca entre as duas. **Cada vaga tem o seu elemento, isolado** do da outra (decidido pelo operador). Ao aprender um animal novo, o elemento da vaga continua (decidido pelo operador): experimentar não traz arrependimento.
 - **A forma se merece** pela convivência (acompanhar, beber onde ele bebe, defender), não por um toque. O animal agressivo não deixa chegar perto para copiar (decidido pelo operador).
 - **Cada animal pede um gesto próprio,** que combina com ele, em cerca de um dia do jogo (decidido pelo operador).
   - **Bisão:** andar no meio da manada, no passo dela; correr assusta e atrasa.
@@ -154,5 +154,4 @@ A vida como corpo que aperta as necessidades vale, mas a leitura pesa: a faixa p
 2. **Carga:** quanto dura e se perde com o tempo?
 3. **Relatório noturno e evolução por traços** (o que se joga hoje): ficam, mudam ou saem?
 4. **Salvamento de emergência:** quais condições ativam uma carga, e quantas existem?
-5. **Vaga e elemento:** ao aprender um animal novo, o elemento da vaga fica ou se perde?
-6. **Sem a sobrevivência:** o que limita a corrida, o pulo e os poderes, e o que o jogador sente como pressão?
+5. **Sem a sobrevivência:** o que limita a corrida, o pulo e os poderes, e o que o jogador sente como pressão?
