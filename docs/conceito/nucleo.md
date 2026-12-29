@@ -30,7 +30,7 @@ O que já se joga (barra, toque e marca, comer, dormir, caçadores, fases, relat
 - **Andando, correndo ou em perigo** não há ícone, e dois toques são o pulo ou a técnica que o substitui.
 - **Segurar parado** alterna entre as duas formas.
 - **Segurar correndo** ativa a habilidade de movimento; a corrida é a básica.
-- **Um toque, andando ou correndo,** ativa a habilidade de alvo ou de percurso, como um tiro. O alvo é sempre o fim do caminho: não há mais trava em inimigo. Um toque depois dele pode reagir ao primeiro disparo.
+- **Um toque** ativa a habilidade de alvo ou de percurso, como um tiro. O alvo é sempre o fim do caminho, sem trava em inimigo; parado, o tiro vai para a frente, sem alvo. Um toque depois dele pode reagir ao primeiro disparo.
 - **Dois toques** são pulo, esquiva ou ataque (bote). O pulo automático basta em quase todo o jogo, então o gesto fica livre para técnicas especiais de movimento.
 
 ## Perigo e combate (decidido pelo operador)

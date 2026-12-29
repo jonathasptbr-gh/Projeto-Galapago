@@ -12,21 +12,24 @@ O que cada elemento faz em cada categoria de animal, nos três comandos. Fechado
 - **O toque mira sempre o fim do caminho.** Não há trava em inimigo. O segundo toque reage ao primeiro.
 - **A ave voa só na corrida.** Dois toques em voo são rasante ou mergulho; no chão, fazem subir.
 - **O pulo automático basta em quase todo o jogo,** e os dois toques ficam para a técnica especial.
-- Proposta, a confirmar: o segundo toque só vale depois que o disparo sai; dois toques rápidos seguem sendo o pulo.
-- Proposta, a confirmar: o ponto fraco de cada conjunto, escrito abaixo, para nenhum vencer tudo com facilidade.
+- **O segundo toque só vale depois que o disparo sai;** dois toques rápidos seguem sendo o pulo.
+- **Parado, um toque também dispara:** sem alvo, o tiro vai para a frente do animal.
+- **Cada conjunto tem um ponto fraco,** escrito abaixo, para nenhum vencer tudo com facilidade.
 
 O jogo já tem versão de teste do tiro de fogo, da cratera, do rastro de água, da corrida sobre a água e do sopro no pulo.
 
 ### Primeiros animais
 
-| animal | categoria | elemento | conjunto |
+São quatro para que cada elemento tenha um animal que combina com ele no visual. É simetria, não restrição: qualquer animal usa qualquer elemento.
+
+| animal | categoria | combina com | conjunto |
 |---|---|---|---|
 | lobo | agressivo | fogo | Incêndio |
 | cobra | agressivo | água | Enchente |
 | bisão | defensivo | terra | Muralha |
 | garça | evasivo | vento | Pluma |
 
-Cobrem três tipos de corpo (leitura a confirmar: quatro patas, cobra e ave). Os animais menores são, por enquanto, cenário ou alimento.
+Cobrem os três tipos básicos de corpo: quatro patas, cobra e ave. Os animais menores são, por enquanto, cenário ou alimento.
 
 ## Terra
 
@@ -195,4 +198,3 @@ O elemento leva, seca, espalha e sustenta no ar.
 1. **Slime:** o que ele faz com um elemento, se não tem categoria?
 2. **Custo:** cada habilidade gasta quanto da carga, e o combo gasta mais?
 3. **Sem elemento:** o que os três comandos fazem em cada categoria?
-4. **Sem caminho:** um toque com o animal parado faz alguma coisa?
