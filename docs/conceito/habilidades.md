@@ -15,14 +15,11 @@ O que cada elemento faz em cada categoria de animal, nos três comandos. Fechado
 - **O segundo toque só vale depois que o disparo sai;** dois toques rápidos seguem sendo o pulo.
 - **Parado, um toque também dispara:** sem alvo, o tiro vai para a frente do animal.
 - **Gasto da carga por uso:** um toque gasta pouco, dois toques gastam mais, e segurar correndo gasta enquanto durar. O combo custa só a soma das duas habilidades: o efeito extra é o prêmio.
-- **Sem elemento, golpes do corpo:** cada animal usa o que tem (o bote do lobo, o golpe rápido da cobra, a cabeçada do bisão, a subida da garça).
 - **Cada conjunto tem um ponto fraco,** escrito abaixo, para nenhum vencer tudo com facilidade.
-
-O jogo já tem versão de teste do tiro de fogo, da cratera, do rastro de água, da corrida sobre a água e do sopro no pulo.
 
 ### Primeiros animais
 
-São quatro para que cada elemento tenha um animal que combina com ele no visual. É simetria, não restrição: qualquer animal usa qualquer elemento.
+São quatro para que cada elemento tenha um animal que combina com ele no visual. É simetria, não restrição: qualquer animal usa qualquer elemento. Cobrem os três tipos básicos de corpo: quatro patas, cobra e ave. Os animais menores são, por enquanto, cenário ou alimento.
 
 | animal | categoria | combina com | conjunto |
 |---|---|---|---|
@@ -31,7 +28,14 @@ São quatro para que cada elemento tenha um animal que combina com ele no visual
 | bisão | defensivo | terra | Muralha |
 | garça | evasivo | vento | Pluma |
 
-Cobrem os três tipos básicos de corpo: quatro patas, cobra e ave. Os animais menores são, por enquanto, cenário ou alimento.
+**Sem elemento, golpes do corpo,** que também resolvem problemas do mundo, e não só lutam:
+
+| animal | segurar correndo | um toque | dois toques |
+|---|---|---|---|
+| lobo | dispara e derruba quem esbarrar | mordida que segura um bicho ou arrasta tronco; outro toque solta | bote que derruba o alvo |
+| cobra | desliza rente ao chão, por fresta e por baixo de tronco | bote curto, que deixa o alvo lento por um tempo | enrola-se: prende um bicho ou sobe por tronco e pedra |
+| bisão | cabeça baixa, empurra tronco e pedra | cabeçada, joga para a frente o que está diante dele | firma as patas: por um instante nada o move, e quem está atrás fica protegido |
+| garça | levanta voo e voa enquanto segurar | pega com o bico algo pequeno e leva no voo; outro toque solta | no chão, sobe de uma vez; no ar, mergulha |
 
 ## Terra
 
@@ -194,7 +198,3 @@ O elemento leva, seca, espalha e sustenta no ar.
 | dois toques | **Arrancada:** dá um impulso instantâneo na direção do caminho, no chão ou no ar. Deixa folhas onde estava. | **pulo e corrida:** com o passo leve, até três arrancadas seguidas sem tocar o chão. |
 
 **Segundo toque:** a coluna tomba para a frente: suga o ar dos lados e empurra para a frente quem estiver na área.
-
-## Perguntas abertas
-
-1. **Golpes do corpo:** o que cada um dos três comandos faz em cada um dos quatro primeiros animais?
