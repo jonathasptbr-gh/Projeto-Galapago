@@ -11,7 +11,7 @@ O que cada elemento faz em cada animal. Aceito em linhas gerais; a redação dos
 - **As três habilidades do mesmo elemento no mesmo animal se ligam:** há combo para cada par de comandos. Habilidade nova só entra se ligar com as outras duas.
 - **O toque mira sempre o fim do caminho.** Não há trava em inimigo. O segundo toque reage ao primeiro.
 - **Andar não ativa habilidade nem gasta carga** (operador), com ou sem elemento: é o corpo puro do animal. O poder começa ao segurar.
-- **A garça voa como quem anda** (ideia do operador; limites propostos): o traço curto anda no chão, e o caminho voa baixo, sem passar de copa, paredão ou vento forte. No ar não empurra nem interage; no fim do caminho pousa, ou paira sobre água funda.
+- **A garça voa como quem anda** (decidido pelo operador): o traço curto anda no chão, e o caminho voa baixo, sem passar de copa, paredão ou vento forte. No ar não empurra nem interage; no fim do caminho pousa, ou paira sobre água funda.
 - **O pulo automático basta em quase todo o jogo,** e os dois toques ficam para a técnica especial.
 - **O segundo toque só vale depois que o disparo sai;** dois toques rápidos seguem sendo o pulo.
 - **Parado, um toque também dispara:** sem alvo, o tiro vai para a frente do animal.
@@ -22,14 +22,14 @@ O que cada elemento faz em cada animal. Aceito em linhas gerais; a redação dos
 
 ### Primeiros animais
 
-São quatro para que cada elemento tenha um animal que combina com ele no visual. É simetria, não restrição: qualquer animal usa qualquer elemento. Cobrem os três tipos básicos de corpo: quatro patas, cobra e ave. Os animais menores são, por enquanto, cenário ou alimento.
+**Cada animal tem um elemento que mais combina com o seu estilo** (decidido pelo operador), e qualquer um usa os outros. Proposta: esse elemento vence o limite do corpo, sem ser mais forte, e cada outro faz algo que ele não faz. Os menores são, por enquanto, cenário ou alimento.
 
-| animal | temperamento | combina com |
-|---|---|---|
-| lobo | agressivo | fogo |
-| cobra | agressivo | água |
-| bisão | defensivo | terra |
-| garça | evasivo | vento |
+| animal | temperamento | combina com | limite do corpo que ele vence (proposta) |
+|---|---|---|---|
+| lobo | agressivo | fogo | só alcança o que está à frente: a chama se espalha por ele |
+| cobra | agressivo | água | exposta no terreno aberto: some em qualquer poça |
+| bisão | defensivo | terra | pesado, não sobe: a terra o ergue |
+| garça | evasivo | vento | voa baixo: o vento a leva acima de tudo |
 
 **Sem elemento, golpes do corpo,** que também resolvem problemas do mundo, e não só lutam:
 
@@ -38,7 +38,7 @@ São quatro para que cada elemento tenha um animal que combina com ele no visual
 | lobo | trote longo, o mais rápido no campo aberto | dispara e derruba quem esbarrar | mordida que segura um bicho ou arrasta tronco; outro toque solta | bote que derruba o alvo |
 | cobra | desliza por fresta e por baixo de tronco; no capim alto, some | dispara rente ao chão e surpreende quem não a viu | bote curto, que deixa o alvo lento por um tempo | enrola-se: prende um bicho ou sobe por tronco e pedra |
 | bisão | passo pesado: abre o mato e firma-se na correnteza | cabeça baixa, empurra tronco e pedra | cabeçada, joga para a frente o que está diante dele | firma as patas: por um instante nada o move, e quem está atrás fica protegido |
-| garça | voa baixo, sobre água, vala e capim; no traço curto, anda | sobe e voa acima das copas enquanto segurar | pega com o bico algo pequeno e leva no voo; outro toque solta | no chão, sobe de uma vez; no ar, mergulha |
+| garça | voa baixo, sobre água, vala e capim; no traço curto, anda | voa depressa, ainda baixo | pega com o bico algo pequeno e leva no voo; outro toque solta | no chão, sobe de uma vez até a altura das copas e desce; no ar, mergulha |
 
 ## Lobo
 
