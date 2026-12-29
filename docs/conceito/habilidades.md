@@ -2,7 +2,7 @@
 
 Estado: decidido-não-implementado
 
-O que cada elemento faz em cada animal, nos três comandos. **Em adaptação:** os 12 conjuntos abaixo foram escritos por categoria, que ainda está nos títulos, e passam a ter dono. Os gestos, as formas e as plantas estão no [núcleo](nucleo.md); a matéria que as habilidades mudam, nos [desafios](desafios.md#base-das-mecânicas).
+O que cada elemento faz em cada animal. Proposta aceita em linhas gerais: Alcateia, Brasa, Chocalho, Ilhas e a divisão por animal. Gestos, formas e plantas no [núcleo](nucleo.md); a matéria, nos [desafios](desafios.md#base-das-mecânicas).
 
 ## Regras
 
@@ -15,18 +15,20 @@ O que cada elemento faz em cada animal, nos três comandos. **Em adaptação:** 
 - **O segundo toque só vale depois que o disparo sai;** dois toques rápidos seguem sendo o pulo.
 - **Parado, um toque também dispara:** sem alvo, o tiro vai para a frente do animal.
 - **Gasto da carga por uso:** um toque gasta pouco, dois toques gastam mais, e segurar correndo gasta enquanto durar. O combo custa só a soma das duas habilidades: o efeito extra é o prêmio.
+- **Cada animal é bem diferente dos outros** (decidido pelo operador): tem uma ideia própria, que os seus quatro conjuntos seguem.
+- **O elemento, em qualquer animal:** terra muda firmeza, altura e peso; fogo queima, seca, derrete e assusta; água molha, empurra, enche e faz brotar; vento leva, seca, espalha e sustenta no ar.
 - **Cada conjunto tem um ponto fraco,** escrito abaixo, para nenhum vencer tudo com facilidade.
 
 ### Primeiros animais
 
 São quatro para que cada elemento tenha um animal que combina com ele no visual. É simetria, não restrição: qualquer animal usa qualquer elemento. Cobrem os três tipos básicos de corpo: quatro patas, cobra e ave. Os animais menores são, por enquanto, cenário ou alimento.
 
-| animal | temperamento | combina com | conjuntos (proposta) |
-|---|---|---|---|
-| lobo | agressivo | fogo | Incêndio, Avalanche, Vácuo; falta água |
-| cobra | agressivo | água | Enchente, Toca; faltam fogo e vento |
-| bisão | defensivo | terra | Muralha, Fornalha, Jardim, Calmaria |
-| garça | evasivo | vento | Pluma, Fumaça, Correnteza; falta terra |
+| animal | temperamento | combina com |
+|---|---|---|
+| lobo | agressivo | fogo |
+| cobra | agressivo | água |
+| bisão | defensivo | terra |
+| garça | evasivo | vento |
 
 **Sem elemento, golpes do corpo,** que também resolvem problemas do mundo, e não só lutam:
 
@@ -37,11 +39,23 @@ São quatro para que cada elemento tenha um animal que combina com ele no visual
 | bisão | cabeça baixa, empurra tronco e pedra | cabeçada, joga para a frente o que está diante dele | firma as patas: por um instante nada o move, e quem está atrás fica protegido |
 | garça | levanta voo e voa enquanto segurar | pega com o bico algo pequeno e leva no voo; outro toque solta | no chão, sobe de uma vez; no ar, mergulha |
 
-## Terra
+## Lobo
 
-O elemento muda a firmeza, a altura e o peso das coisas.
+**A ideia dele:** o elemento corre junto. Tudo o que ele solta o acompanha e cai de frente sobre o alvo.
 
-### Terra, agressivo: Avalanche
+### Incêndio (fogo)
+
+**O que liga as três:** chamas no chão. **Ponto fraco:** no molhado quase não pega. No seco foge do controle e queima o que ele queria salvar.
+
+| comando | habilidade | combo |
+|---|---|---|
+| segurar correndo | **Rastro de chamas:** deixa fogo por onde corre, que se espalha no capim seco. | **corrida e toque:** a bola de fogo que passa por cima do rastro cresce a cada chama que cruza. |
+| um toque | **Bola de fogo:** lança fogo no fim do caminho. Acende o que é seco e derrete gelo. | **toque e pulo:** atirar no anel do Cometa o empurra para fora, como uma onda de fogo. |
+| dois toques | **Cometa:** salta em chamas e cai à frente. Deixa um anel de fogo onde bate. | **pulo e corrida:** saltar de cima do próprio rastro puxa as chamas para o corpo: ele cai mais forte e apaga o rastro. |
+
+**Segundo toque:** explode na hora, no ar, e acerta tudo em volta.
+
+### Avalanche (terra)
 
 **O que liga as três:** terra e pedra soltas. **Ponto fraco:** fica pesado: a onda não sobe encosta e não passa por água funda.
 
@@ -53,19 +67,47 @@ O elemento muda a firmeza, a altura e o peso das coisas.
 
 **Segundo toque:** a pedra se parte no ar em lascas que se espalham.
 
-### Terra, defensivo: Muralha
+### Vácuo (vento)
 
-**O que liga as três:** pedra erguida. **Ponto fraco:** pedra é lenta: erguer leva um instante, e o que foi erguido também barra os animais que ele protege.
+**O que liga as três:** o que foi sugado. **Ponto fraco:** não escolhe o que leva: vão junto semente, ninho e brasa. O que é pesado fica.
 
 | comando | habilidade | combo |
 |---|---|---|
-| segurar correndo | **Armadura de pedra:** cobre o corpo de pedra. Durante a corrida, nenhum dano nem atordoamento o para. | **corrida e toque:** atravessar o próprio muro absorve a pedra dele: a armadura fica mais grossa e aguenta mais. |
-| um toque | **Muro:** ergue uma parede de pedra no fim do caminho. Segura água, fogo e investida. | **toque e pulo:** pilar e muro encostados se soldam. Vários juntos viram represa ou abrigo coberto. |
-| dois toques | **Pilar:** ergue uma coluna debaixo de si e fica no alto. Ela permanece no mundo: serve de degrau, mirante e para-raios. | **pulo e corrida:** saltar de armadura solta as placas: elas se cravam em círculo e formam um abrigo para quem está perto. |
+| segurar correndo | **Vácuo:** suga o que está em volta e leva de arrasto, na direção do caminho. | **corrida e toque:** um toque no meio da corrida joga à frente tudo o que foi sugado e lança várias lâminas, que acertam sozinhas o lugar onde aquilo caiu. |
+| um toque | **Lâmina de ar:** lança até o fim do caminho um corte que atravessa tudo o que encontra. Corta cipó, galho e capim alto. | **toque e pulo:** bater o ar na hora em que a lâmina volta a parte em várias, para todos os lados. |
+| dois toques | **Pancada de ar:** salta e bate o ar para baixo. A rajada achata tudo em volta e derruba árvore já inclinada. | **pulo e corrida:** saltar durante a corrida joga para cima tudo o que foi sugado; depois o ar bate para baixo e achata tudo contra o chão. |
 
-**Segundo toque:** o muro tomba para a frente e vira ponte.
+**Segundo toque:** a lâmina volta para ele e corta de novo no caminho.
 
-### Terra, evasivo: Toca
+### Alcateia (água)
+
+**O que liga as três:** lobos feitos de água. **Ponto fraco:** longe de rio ou poça, cada lobo é pequeno e dura pouco. O calor os evapora.
+
+| comando | habilidade | combo |
+|---|---|---|
+| segurar correndo | **Alcateia:** lobos de água brotam e correm ao lado dele. Apagam o fogo por onde passam, e cada poça ou rio cruzado junta mais um. | **corrida e toque:** durante a corrida, o toque manda a alcateia inteira: ela se divide e chega ao fim do caminho por todos os lados. |
+| um toque | **Batedor:** manda um lobo de água ao fim do caminho. Derruba bicho, empurra o que é leve e se desfaz em poça. | **toque e pulo:** saltar sobre a poça de um batedor o levanta de novo, com mais um ao lado. |
+| dois toques | **Estouro:** salta, cai à frente e se abre numa onda em anel, que empurra tudo para longe. | **pulo e corrida:** a alcateia salta junto e cai com ele: os anéis viram uma onda só, que passa por cima de barragem. |
+
+**Segundo toque:** o batedor para onde está e segura pela boca o bicho ou o tronco que estiver ali.
+
+## Cobra
+
+**A ideia dela:** armar e esperar. Ela age por baixo, escondida, e o efeito vem depois, onde ela escolheu.
+
+### Enchente (água)
+
+**O que liga as três:** água solta e pressão. **Ponto fraco:** longe de rio ou poça a água é pouca. Morro acima, ela volta.
+
+| comando | habilidade | combo |
+|---|---|---|
+| segurar correndo | **Onda:** empurra uma onda à frente, que derruba e arrasta. Cresce ao passar por água. | **corrida e toque:** o jato nas costas da onda a afunila: ela fica estreita, rápida e fura barragem. |
+| um toque | **Jato:** dispara água com pressão até o fim do caminho. Empurra bicho, cava terra mole e apaga fogo. | **toque e pulo:** o jato suga a poça que o gêiser deixou e sai mais grosso e mais longe. Dentro da água, o efeito é o mesmo. |
+| dois toques | **Gêiser:** cai no chão e faz a água jorrar de baixo, lançando para o alto o que está em volta. Deixa uma poça. | **pulo e corrida:** saltar com a onda à frente a levanta: ela quebra do alto e alcança mais longe. |
+
+**Segundo toque:** o jato se abre em leque e varre para os lados.
+
+### Toca (terra)
 
 **O que liga as três:** buracos e túneis. **Ponto fraco:** não atravessa rocha nem chão encharcado, e debaixo da terra ele anda mais devagar.
 
@@ -79,23 +121,47 @@ O elemento muda a firmeza, a altura e o peso das coisas.
 
 **Com vários buracos,** ele sai pelo mais perto do fim do caminho: o jogador escolhe a saída desenhando até ela.
 
-## Fogo
+### Brasa (fogo)
 
-O elemento queima, seca, derrete e assusta.
-
-### Fogo, agressivo: Incêndio
-
-**O que liga as três:** chamas no chão. **Ponto fraco:** no molhado quase não pega. No seco foge do controle e queima o que ele queria salvar.
+**O que liga as três:** fogo que espera. **Ponto fraco:** demora para fazer efeito, e a chuva apaga a brasa antes da hora. A esquecida acende sem ela por perto.
 
 | comando | habilidade | combo |
 |---|---|---|
-| segurar correndo | **Rastro de chamas:** deixa fogo por onde corre, que se espalha no capim seco. | **corrida e toque:** a bola de fogo que passa por cima do rastro cresce a cada chama que cruza. |
-| um toque | **Bola de fogo:** lança fogo no fim do caminho. Acende o que é seco e derrete gelo. | **toque e pulo:** atirar no anel do Cometa o empurra para fora, como uma onda de fogo. |
-| dois toques | **Cometa:** salta em chamas e cai à frente. Deixa um anel de fogo onde bate. | **pulo e corrida:** saltar de cima do próprio rastro puxa as chamas para o corpo: ele cai mais forte e apaga o rastro. |
+| segurar correndo | **Rastro de brasa:** desliza e enterra brasas, sem chama à vista. Cada uma acende quando algo pesado pisa nela. | **corrida e toque:** a brasa cuspida no rastro acende todas em fila, de uma ponta à outra, como pavio. |
+| um toque | **Cuspe de brasa:** gruda uma brasa no fim do caminho. Ela esquenta devagar, seca o que está molhado e só então pega fogo. | **toque e pulo:** enrolar-se numa brasa grudada a alimenta: quanto mais tempo fica, mais longe ela alcança ao acender. |
+| dois toques | **Forno:** enrola-se e aquece o que está no meio. Derrete gelo, endurece lama e mantém vivos ovos e filhotes no frio. | **pulo e corrida:** sair do forno correndo leva o calor junto: as brasas enterradas ficam mais fortes e duram dias. |
 
-**Segundo toque:** explode na hora, no ar, e acerta tudo em volta.
+**Segundo toque:** a brasa estoura na hora.
 
-### Fogo, defensivo: Fornalha
+### Chocalho (vento)
+
+**O que liga as três:** som. **Ponto fraco:** não move nem quebra o que é pesado. O animal que ouve sempre o mesmo som deixa de ligar, e na tempestade ninguém ouve.
+
+| comando | habilidade | combo |
+|---|---|---|
+| segurar correndo | **Silêncio:** desliza sem som nem cheiro. Só a percebe quem olhar para ela. | **corrida e toque:** o assobio lançado em silêncio imita o último animal por que ela passou, e os da mesma espécie vêm ver. |
+| um toque | **Assobio:** deixa no fim do caminho um som que toca por um tempo e atrai os animais, tanto a presa como o caçador. | **toque e pulo:** chacoalhar com o assobio no ar passa o medo para ele: aquele lugar deixa de atrair e espanta. |
+| dois toques | **Chocalho:** ergue-se e chacoalha. Os animais em volta recuam, e cai o que estava por um fio: pedra, neve, galho. | **pulo e corrida:** o som guardado durante o silêncio sai de uma vez no chocalho e atordoa quem está perto. |
+
+**Segundo toque:** o assobio volta para ela e traz junto quem o seguia.
+
+## Bisão
+
+**A ideia dele:** erguer e abrigar. O que faz fica no mundo e protege quem está perto.
+
+### Muralha (terra)
+
+**O que liga as três:** pedra erguida. **Ponto fraco:** pedra é lenta: erguer leva um instante, e o que foi erguido também barra os animais que ele protege.
+
+| comando | habilidade | combo |
+|---|---|---|
+| segurar correndo | **Armadura de pedra:** cobre o corpo de pedra. Durante a corrida, nenhum dano nem atordoamento o para. | **corrida e toque:** atravessar o próprio muro absorve a pedra dele: a armadura fica mais grossa e aguenta mais. |
+| um toque | **Muro:** ergue uma parede de pedra no fim do caminho. Segura água, fogo e investida. | **toque e pulo:** pilar e muro encostados se soldam. Vários juntos viram represa ou abrigo coberto. |
+| dois toques | **Pilar:** ergue uma coluna debaixo de si e fica no alto. Ela permanece no mundo: serve de degrau, mirante e para-raios. | **pulo e corrida:** saltar de armadura solta as placas: elas se cravam em círculo e formam um abrigo para quem está perto. |
+
+**Segundo toque:** o muro tomba para a frente e vira ponte.
+
+### Fornalha (fogo)
 
 **O que liga as três:** o calor guardado no corpo. **Ponto fraco:** sem nada quente por perto, ele guarda pouco. E, com o corpo cheio de calor, não consegue chegar perto dos animais que protege.
 
@@ -107,35 +173,7 @@ O elemento queima, seca, derrete e assusta.
 
 **Segundo toque:** puxa o calor de volta: a coisa esfria de repente, e a água congela.
 
-### Fogo, evasivo: Fumaça
-
-**O que liga as três:** fumaça e ar quente. **Ponto fraco:** o vento leva a fumaça embora, e a luz também chama quem estava longe.
-
-| comando | habilidade | combo |
-|---|---|---|
-| segurar correndo | **Cortina de fumaça:** solta fumaça enquanto corre. Quem o persegue perde a pista. | **corrida e toque:** a centelha dentro da fumaça forma um vulto dele correndo, e o perseguidor vai atrás do vulto. |
-| um toque | **Centelha:** lança ao fim do caminho uma luz que flutua e chama a atenção dos animais. Serve para atrair, desviar ou guiar. | **toque e pulo:** a centelha no ar serve de degrau: dois toques ao passar por ela dão um segundo salto, e a centelha estoura embaixo dele. |
-| dois toques | **Salto térmico:** uma explosão sob as patas o joga para cima, e pequenas chamas o fazem planar na descida. | **pulo e corrida:** saltar na própria fumaça a espalha com a explosão: a cortina fica bem maior. |
-
-**Segundo toque:** estoura num clarão que cega e assusta.
-
-## Água
-
-O elemento molha, empurra, enche e faz brotar.
-
-### Água, agressivo: Enchente
-
-**O que liga as três:** água solta e pressão. **Ponto fraco:** longe de rio ou poça a água é pouca. Morro acima, ela volta.
-
-| comando | habilidade | combo |
-|---|---|---|
-| segurar correndo | **Onda:** empurra uma onda à frente, que derruba e arrasta. Cresce ao passar por água. | **corrida e toque:** o jato nas costas da onda a afunila: ela fica estreita, rápida e fura barragem. |
-| um toque | **Jato:** dispara água com pressão até o fim do caminho. Empurra bicho, cava terra mole e apaga fogo. | **toque e pulo:** o jato suga a poça que o gêiser deixou e sai mais grosso e mais longe. Dentro da água, o efeito é o mesmo. |
-| dois toques | **Gêiser:** cai no chão e faz a água jorrar de baixo, lançando para o alto o que está em volta. Deixa uma poça. | **pulo e corrida:** saltar com a onda à frente a levanta: ela quebra do alto e alcança mais longe. |
-
-**Segundo toque:** o jato se abre em leque e varre para os lados.
-
-### Água, defensivo: Jardim
+### Jardim (água)
 
 **O que liga as três:** chão molhado e broto. **Ponto fraco:** quase tudo leva tempo para crescer, e água demais vira brejo.
 
@@ -147,35 +185,7 @@ O elemento molha, empurra, enche e faz brotar.
 
 **Segundo toque:** a nuvem despeja tudo de uma vez.
 
-### Água, evasivo: Correnteza
-
-**O que liga as três:** lâmina de água lisa. **Ponto fraco:** escorregar tira o controle nas curvas, e no calor a pista seca depressa.
-
-| comando | habilidade | combo |
-|---|---|---|
-| segurar correndo | **Correr sobre a água:** corre na superfície de rio e lago sem afundar. | **corrida e toque:** a pista vale como água: com ela, a corrida sobre a água continua em terra seca. |
-| um toque | **Pista:** lança até o fim do caminho uma faixa de água lisa. Ele desliza nela depressa; os outros escorregam. | **toque e pulo:** virar água em cima da pista o leva de uma ponta à outra num instante. |
-| dois toques | **Virar água:** desfaz-se em água por um instante. O golpe passa, e ele se refaz adiante. | **pulo e corrida:** durante a corrida sobre a água, ele quica como pedra chata, em saltos longos e seguidos. |
-
-**Segundo toque:** a pista vira correnteza e leva devagar o que puder ser arrastado. Ele mesmo ignora a corrente.
-
-## Vento
-
-O elemento leva, seca, espalha e sustenta no ar.
-
-### Vento, agressivo: Vácuo
-
-**O que liga as três:** o que foi sugado. **Ponto fraco:** não escolhe o que leva: vão junto semente, ninho e brasa. O que é pesado fica.
-
-| comando | habilidade | combo |
-|---|---|---|
-| segurar correndo | **Vácuo:** suga o que está em volta e leva de arrasto, na direção do caminho. | **corrida e toque:** um toque no meio da corrida joga à frente tudo o que foi sugado e lança várias lâminas, que acertam sozinhas o lugar onde aquilo caiu. |
-| um toque | **Lâmina de ar:** lança até o fim do caminho um corte que atravessa tudo o que encontra. Corta cipó, galho e capim alto. | **toque e pulo:** bater o ar na hora em que a lâmina volta a parte em várias, para todos os lados. |
-| dois toques | **Pancada de ar:** salta e bate o ar para baixo. A rajada achata tudo em volta e derruba árvore já inclinada. | **pulo e corrida:** saltar durante a corrida joga para cima tudo o que foi sugado; depois o ar bate para baixo e achata tudo contra o chão. |
-
-**Segundo toque:** a lâmina volta para ele e corta de novo no caminho.
-
-### Vento, defensivo: Calmaria
+### Calmaria (vento)
 
 **O que liga as três:** ar que empurra e abre espaço. **Ponto fraco:** o que é muito pesado passa. E o vento afasta também quem ele queria perto.
 
@@ -187,7 +197,11 @@ O elemento leva, seca, espalha e sustenta no ar.
 
 **Segundo toque:** o vento inverte o sentido.
 
-### Vento, evasivo: Pluma
+## Garça
+
+**A ideia dela:** agir do alto. Ela leva, solta e escapa pelo ar, e o que cai dela muda o chão. A adaptar: Correnteza, Fumaça e Pluma foram escritas para quem corre no chão, e ela corre voando.
+
+### Pluma (vento)
 
 **O que liga as três:** ar que sustenta. **Ponto fraco:** leve demais: um golpe o joga longe, e o vento contra o segura.
 
@@ -198,3 +212,39 @@ O elemento leva, seca, espalha e sustenta no ar.
 | dois toques | **Arrancada:** dá um impulso instantâneo na direção do caminho, no chão ou no ar. Deixa folhas onde estava. | **pulo e corrida:** com o passo leve, até três arrancadas seguidas sem tocar o chão. |
 
 **Segundo toque:** a coluna tomba para a frente: suga o ar dos lados e empurra para a frente quem estiver na área.
+
+### Fumaça (fogo)
+
+**O que liga as três:** fumaça e ar quente. **Ponto fraco:** o vento leva a fumaça embora, e a luz também chama quem estava longe.
+
+| comando | habilidade | combo |
+|---|---|---|
+| segurar correndo | **Cortina de fumaça:** solta fumaça enquanto corre. Quem o persegue perde a pista. | **corrida e toque:** a centelha dentro da fumaça forma um vulto dele correndo, e o perseguidor vai atrás do vulto. |
+| um toque | **Centelha:** lança ao fim do caminho uma luz que flutua e chama a atenção dos animais. Serve para atrair, desviar ou guiar. | **toque e pulo:** a centelha no ar serve de degrau: dois toques ao passar por ela dão um segundo salto, e a centelha estoura embaixo dele. |
+| dois toques | **Salto térmico:** uma explosão sob as patas o joga para cima, e pequenas chamas o fazem planar na descida. | **pulo e corrida:** saltar na própria fumaça a espalha com a explosão: a cortina fica bem maior. |
+
+**Segundo toque:** estoura num clarão que cega e assusta.
+
+### Correnteza (água)
+
+**O que liga as três:** lâmina de água lisa. **Ponto fraco:** escorregar tira o controle nas curvas, e no calor a pista seca depressa.
+
+| comando | habilidade | combo |
+|---|---|---|
+| segurar correndo | **Correr sobre a água:** corre na superfície de rio e lago sem afundar. | **corrida e toque:** a pista vale como água: com ela, a corrida sobre a água continua em terra seca. |
+| um toque | **Pista:** lança até o fim do caminho uma faixa de água lisa. Ele desliza nela depressa; os outros escorregam. | **toque e pulo:** virar água em cima da pista o leva de uma ponta à outra num instante. |
+| dois toques | **Virar água:** desfaz-se em água por um instante. O golpe passa, e ele se refaz adiante. | **pulo e corrida:** durante a corrida sobre a água, ele quica como pedra chata, em saltos longos e seguidos. |
+
+**Segundo toque:** a pista vira correnteza e leva devagar o que puder ser arrastado. Ele mesmo ignora a corrente.
+
+### Ilhas (terra)
+
+**O que liga as três:** terra que cai do alto. **Ponto fraco:** carregada, ela voa baixo e devagar. Em água funda a terra rende pouco, e a corrente a leva.
+
+| comando | habilidade | combo |
+|---|---|---|
+| segurar correndo | **Voo de barro:** voa soltando terra. Na água nascem ilhotas em fila, e no chão a terra abafa brasa e fogo baixo. | **corrida e toque:** a estaca cravada numa ilhota a firma, e a corrente não a leva mais: firmando a fila, ela vira ponte. |
+| um toque | **Estaca:** lança uma lasca de pedra que se crava no fim do caminho. Racha gelo, prende o que está solto e serve de poleiro. | **toque e pulo:** mergulhar sobre uma estaca a enfia até o fundo: fura barragem ou abre um poço. |
+| dois toques | **Mergulho de pedra:** no ar, endurece e cai como pedra. No chão, sobe de uma vez e leva um torrão junto. | **pulo e corrida:** mergulhar no meio do voo solta toda a terra num ponto só: nasce uma ilha grande, que fica. |
+
+**Segundo toque:** a estaca se desfaz em terra fofa, onde semente pega.
