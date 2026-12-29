@@ -29,6 +29,7 @@ O que já se joga (barra, toque e marca, comer, dormir, caçadores, fases, relat
 - **Interagir:** parado e perto de algo, um ícone mostra a ação (pegar, copiar, mexer), só o do item mais próximo; dois toques em qualquer lugar da tela interagem, sem tocar no item.
 - **Andando, correndo ou em perigo** não há ícone, e dois toques são o pulo ou a técnica que o substitui.
 - **Segurar parado** alterna entre as duas formas.
+- **Correr e pular são livres, sem cansaço.** O que limita é a carga do elemento, o terreno (lama, água funda, subida) e os animais, que se assustam com a corrida.
 - **Segurar correndo** ativa a habilidade de movimento; a corrida é a básica.
 - **Um toque** ativa a habilidade de alvo ou de percurso, como um tiro. O alvo é sempre o fim do caminho, sem trava em inimigo; parado, o tiro vai para a frente, sem alvo. Um toque depois dele pode reagir ao primeiro disparo.
 - **Dois toques** são pulo, esquiva ou ataque (bote). O pulo automático basta em quase todo o jogo, então o gesto fica livre para técnicas especiais de movimento.
@@ -96,7 +97,7 @@ Planta rara que devolve ao slime. Com a troca de formas, talvez fique sem funç�
 
 ## Saúde completa
 
-As barras de fome, sede e sono saem com as necessidades. **A rever com o operador** o que foi escrito com elas: as cores do modo foco, a barra em arcos, o gasto do pulo e o porte por fase. A afinidade e o instinto de hoje, que desobedecem ou andam sozinhos, saem com o controle total.
+As barras de fome, sede e sono saem com as necessidades. **A rever com o operador** o que foi escrito com elas: as cores do modo foco, a barra em arcos e o porte por fase. A afinidade e o instinto de hoje, que desobedecem ou andam sozinhos, saem com o controle total.
 
 - **Linguagem corporal** para o que não está na barra: medo, vontades e personalidade (postura, orelhas, andar, som). O medo não entra na barra.
 - **Salvamento de emergência:** poucas cargas, invisíveis e raras, que só se ativam em condições específicas.
@@ -132,7 +133,7 @@ Quem joga sabe, antes de ir, se dá para passar. Vale em toda pedra e degrau, e 
 - **Fiel ao caminho:** ela usa os apoios mais próximos do traço, em qualquer direção; não dá a volta nem escolhe outra rota. É menos preso que a [ponte](../guias/criatura.md): a automação só cuida do gesto.
 - **Pulo com cara de pulo:** mira, agacha, salta e pousa com as patas na pedra e o corpo inclinado; nunca se joga contra o bloco.
 - **Descida:** as mesmas regras, com limite de queda.
-- **Pedra é o que se vê:** o apoio é o topo desenhado, sem parede invisível. O pulo gasta sede, como hoje.
+- **Pedra é o que se vê:** o apoio é o topo desenhado, sem parede invisível.
 
 ### Barra em arcos (ideia em estudo, nada decidido)
 
@@ -153,4 +154,4 @@ A vida como corpo que aperta as necessidades vale, mas a leitura pesa: a faixa p
 1. **Desequilíbrios:** quais entram primeiro, como o jogador os percebe e o que se perde em cada um?
 2. **Relatório noturno e evolução por traços** (o que se joga hoje): ficam, mudam ou saem?
 3. **Salvamento de emergência:** quais condições ativam uma carga, e quantas existem?
-4. **Sem a sobrevivência:** o que limita a corrida, o pulo e os poderes, e o que o jogador sente como pressão?
+4. **Sem a sobrevivência:** o que o jogador sente como pressão, além dos desequilíbrios e das [pequenas interações](desafios.md#pequenas-interações-não-motivadas-decidido-pelo-operador)?
