@@ -6,13 +6,14 @@ Itens 18 e 19 do [roadmap](../ROADMAP.md). Quem é o jogador, as formas, o tempo
 
 ## A história é a vida inteira
 
-- Uma IA vive num corpo biológico artificial num ecossistema sem civilização. O jogo não anuncia o que ela é: o corpo que se espalha ao cair, o relatório e o pesquisador dão as pistas.
+- Uma IA vive num corpo biológico artificial num ecossistema sem civilização. O jogo não anuncia o que ela é: o corpo que se espalha ao cair e o pesquisador dão as pistas.
 - **O clímax** é a revelação da simulação, do pesquisador e do registro de DNA. Vinha na velhice, que saiu; o novo momento está em aberto. Proposta, a confirmar: quando a região estiver recuperada. A cada morte o pesquisador envia um corpo novo (decisão do operador).
 - O nome do jogo aponta para isso: adaptação e apego. Proposta, a confirmar com o operador: a pesquisa procura a empatia do jogador, pelo corpo e pelo filhote.
 
 ## Pesquisador
 
-- É a comunicação mais completa do jogo: mensagens e o **relatório noturno**, que já existe como ritual e ganha a voz dele.
+- **Só fala em certos lugares e momentos** (decisão do operador): topo de montanha, posição específica ou gatilho de tempo. Nascem de regra, nunca de roteiro ou ponto fixo.
+- **Fala pouco:** em geral para se atualizar e dar dicas. No início é um pouco mais frequente, como tutorial básico e pequenos guias, e fica mais raro com o tempo (decisão do operador).
 - Tom profissional e frio. **Fica ambíguo até o fim** se é humano ou IA, e a revelação vem só no final (decisão do operador).
 - **Lembra das vidas anteriores** no mesmo mundo, o que é um indício sutil da simulação.
 
