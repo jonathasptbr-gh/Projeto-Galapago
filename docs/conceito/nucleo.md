@@ -28,9 +28,11 @@ O que já se joga (barra, toque e marca, comer, dormir, caçadores, fases, relat
 - **Controle total:** o animal nunca anda sozinho, nem parado há muito tempo. Sem comando, fica onde está.
 - **O começo do traço é um joystick:** enquanto é curto, não desenha caminho e move o animal direto, de bem lento até o passo normal, conforme a distância do dedo ao ponto em que tocou. Dedo parado ali mantém a velocidade; soltar para na hora, sem deslizar. O tempo corre normal.
 - **Passando do limite, vira o caminho desenhado,** que começa limpo no animal, e com o mesmo dedo não volta a ser joystick. Traço rápido vai direto ao caminho, sem tranco. O caminho trota; segurar com caminho corre. O limite (cerca de um dedo de largura) se acerta no aparelho.
-- **Interagir:** parado e perto de algo, um ícone mostra a ação (pegar, mexer, deitar), só o do item mais próximo; dois toques em qualquer lugar da tela interagem, sem tocar no item.
-- **Andando, correndo ou em perigo** não há ícone, e dois toques são o pulo ou a técnica que o substitui.
-- **Segurar parado** transforma no animal já liberado que está à vista, mesmo de longe (decidido pelo operador): evita virar outro por engano. O ícone fica sobre o mais próximo; sem nenhum à vista, nada acontece. Leva cerca de 1 segundo, e soltar antes desiste. Hoje, abre a cratera.
+- **Segurar é o mundo, tocar é o poder** (ideia do operador): comer, mexer, deitar e virar o animal liberado que está à vista são todos segurar. Um toque e dois toques são sempre habilidade, até perto das coisas.
+- **O ícone manda** (proposta): com ele na tela, segurar faz o que ele mostra; sem ele e com caminho, corre. Fica no item mais próximo, e só sem nada ao alcance vai ao animal à vista. Segurar em cima de um item escolhe aquele.
+- **Quase parado também vale** (decidido pelo operador): o ícone aparece parado, no andar lento do traço curto e logo no começo ou no fim de um caminho, e o animal para sozinho para agir. No traço curto, trazer o dedo de volta ao ponto em que tocou conta como segurar.
+- **Tempo de segurar** (proposta): curto para comer, e continuar segurando dá outra bocada; cerca de 1 segundo para transformar. Soltar antes desiste.
+- **No trote, na corrida ou em perigo** não há ícone. No jogo de hoje, segurar parado abre a cratera.
 - **Correr e pular são livres, sem cansaço.** O que limita é a carga do elemento, o terreno (lama, água funda, subida) e os animais, que se assustam com a corrida.
 - **Segurar correndo** ativa a habilidade de movimento; a corrida é a básica.
 - **Um toque** ativa a habilidade de alvo ou de percurso, como um tiro. O alvo é sempre o fim do caminho, sem trava em inimigo; parado, o tiro vai para a frente, sem alvo. Um toque depois dele pode reagir ao primeiro disparo.
@@ -59,7 +61,6 @@ O que já se joga (barra, toque e marca, comer, dormir, caçadores, fases, relat
   - **A espécie lembra de quem a caçou** (decidido pelo operador): por um tempo, foge de mais longe.
 - **O começo é a bola de pelo,** um slime peludo ([desenho](../estudos/bola-de-pelo/conceito-1-slime.jpg)): low poly, sem pernas. Com um elemento, muda de cor e o guarda, mas só o usa depois que vira um animal (decidido pelo operador).
 - **Movimentos do slime** (decidido pelo operador): caminha pulando (parada, carga, salto, pouso) e corre rolando, com esbarrão em quem estiver na frente. Parado, um toque dá o esbarrão; dois toques o camuflam onde está, até ele se mexer.
-  - Com o ícone de interagir na tela, dois toques interagem; sem ele, camuflam.
 - **Cada animal é agressivo, defensivo ou evasivo,** e os primeiros são lobo, cobra, bisão e garça (decidido pelo operador). A habilidade de cada elemento é própria do animal (decidido pelo operador); estão nas [habilidades](habilidades.md).
 
 ## Elementos
