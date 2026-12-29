@@ -77,7 +77,7 @@ A ordem sai do E6; a lista é o estoque por sistema, não uma sequência. Cada g
 
 | # | item | o que entrega |
 |---|------|---------------|
-| 6, 7 | **Microfauna; arquétipos da fauna** | espécies a mais (já reage a clima e fogo); presa (coelho, cervo), manada (bisão), predador (lobo, víbora, águia), oportunista (javali) |
+| 6, 7 | **Microfauna; arquétipos da fauna** | espécies a mais (já reage a clima e fogo); os que se vira primeiro (lobo, cobra, bisão, garça); coelho, cervo, águia e javali |
 | 8 | **Fauna grande** | os animais do item 7, com movimento sazonal vale/serra; substituem os caçadores do esqueleto |
 | 9 | **IA dos animais** | buscar água e comida, fugir de fogo e predador, migrar, caçar, disputar território |
 | 10 | **Memória do mapa e zonas por estação** | marcas locais que envelhecem (colheita, derrubada, queimada) e registro pequeno de população; escassez local empurra a exploração |
