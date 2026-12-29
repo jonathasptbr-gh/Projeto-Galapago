@@ -23,14 +23,14 @@ Fechada por enquanto: sete propriedades que valem para tudo, e que elementos, cl
 5. **Altura.**
 6. **Temperatura:** evapora, resfria, congela, derrete.
 7. **Atratividade:** alta, atrai (alimento, carisma) e também chama o caçador ou a atenção dele; baixa, espanta, faz fugir e mostra medo. Vento, fogo e certas habilidades ou ações mais dinâmicas podem assustar os animais.
-   - Proposta, a confirmar: o susto é forte e passa logo; o carisma é lento de ganhar e dura, e assustar muito a mesma espécie o gasta.
+   - O susto é forte e passa logo; o carisma é lento de ganhar e dura, e assustar muito a mesma espécie o gasta.
 
 ## Pontos de interesse
 
 - **O que são:** monumento ou elemento físico do mundo.
 - **Os que agradaram:** nascente entupida, árvore gigante sufocada por cipó, pedras que cantam e círculo de pedras.
 - **No círculo de pedras,** a sequência existe porque a física pede (encher, aquecer, tapar, resfriar), não por senha.
-- Proposta, a confirmar: o monumento não é ruína de gente, é natureza certinha demais, indício da simulação.
+- **O monumento** não é ruína de gente, é natureza certinha demais, indício da simulação.
 
 ## Eventos
 

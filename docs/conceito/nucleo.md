@@ -11,7 +11,7 @@ O que já se joga (barra, toque e marca, comer, dormir, caçadores, fases, relat
 - **Com o que tem no momento, resolve os desequilíbrios** do ecossistema. Explorar e interagir são o jogo.
 - **O corpo não tem necessidades nem idade:** não precisa comer, beber nem dormir e não envelhece, enquanto tudo em volta come, envelhece e morre. É indício da [simulação](narrativa.md#simulação).
 - **Morre só por dano e volta** como slime a um mundo que seguiu em frente.
-- Proposta, a confirmar: comer (pegar o elemento) e dormir (passar a noite) ficam como escolha; frio e calor não ferem aos poucos, e o lugar difícil pede a forma certa.
+- **Comer (pegar o elemento) e dormir (passar a noite) ficam como escolha;** frio e calor não ferem aos poucos, e o lugar difícil pede a forma certa.
 
 ## Desequilíbrios
 
@@ -37,7 +37,7 @@ O que já se joga (barra, toque e marca, comer, dormir, caçadores, fases, relat
 
 - **A vida fica escondida** e aparece no perigo.
 - **O combate tem motivo:** proteger uma espécie de predadores, controlar um animal agressivo ou descontrolado.
-- Proposta, a confirmar: afastar ou acalmar basta, sem matar, e o descontrolado tem uma causa a achar.
+- **Afastar ou acalmar basta, sem matar,** e o descontrolado tem sempre uma causa a achar: resolvida, ele se acalma.
 
 ## Formas
 
@@ -51,7 +51,7 @@ O que já se joga (barra, toque e marca, comer, dormir, caçadores, fases, relat
 - **Outro jeito, em todos: derrotar o animal e ficar perto dele debilitado** (decidido pelo operador). É simples de entender e extremamente difícil, como um chefe de nível acima do seu: ou ele é forte demais, ou não cai, ou escapa sempre. Aprendida a forma, ele se recupera.
 - **O começo é a bola de pelo,** um slime peludo ([desenho](../estudos/bola-de-pelo/conceito-1-slime.jpg)): low poly, sem pernas. Com um elemento, muda de cor e o guarda, mas só o usa depois que vira um animal (decidido pelo operador).
 - **Movimentos do slime** (decidido pelo operador): caminha pulando (parada, carga, salto, pouso) e corre rolando, com esbarrão em quem estiver na frente. Parado, um toque dá o esbarrão; dois toques o camuflam onde está, até ele se mexer.
-  - Proposta, a confirmar: com o ícone de interagir na tela, dois toques interagem; sem ele, camuflam.
+  - Com o ícone de interagir na tela, dois toques interagem; sem ele, camuflam.
 - **Cada animal é agressivo, defensivo ou evasivo,** e os primeiros são lobo, cobra, bisão e garça (decidido pelo operador). A habilidade de cada elemento é da categoria, e o animal só a adapta; estão todas nas [habilidades](habilidades.md).
 
 ## Elementos
@@ -68,7 +68,7 @@ O que já se joga (barra, toque e marca, comer, dormir, caçadores, fases, relat
 | água | copo-de-leite: raro, disputa a margem com o junco sem mudar o visual | margem e brejo |
 | terra | rosa-de-pedra | rocha e montanha |
 
-A energia é o quinto; proposta, a confirmar: o estado neutro, sem planta.
+São só quatro: a energia saiu (decidido pelo operador), e sem elemento valem os [golpes do corpo](habilidades.md#primeiros-animais).
 
 ## Tempo
 
