@@ -43,6 +43,7 @@ O que já se joga (barra, toque e marca, comer, dormir, caçadores, fases, relat
 
 - **Duas vagas:** a forma atual e a anterior, com troca entre as duas. **Cada vaga tem o seu elemento, isolado** do da outra (decidido pelo operador). Experimentar um animal novo não traz arrependimento.
 - **A forma se merece** pela convivência (acompanhar, beber onde ele bebe, defender), não por um toque. O animal agressivo não deixa chegar perto para copiar (decidido pelo operador).
+- **Cada animal pede um gesto próprio,** que combina com ele, em cerca de um dia do jogo (decidido pelo operador). Exemplos: andar no meio da manada do bisão, ficar imóvel perto da garça.
 - **O começo é a bola de pelo,** um slime peludo ([desenho](../estudos/bola-de-pelo/conceito-1-slime.jpg)): low poly, sem pernas, anda quicando (parada, carga, salto, pouso). Com um elemento, muda de cor e o guarda, mas só o usa depois que vira um animal (decidido pelo operador).
 - **Cada animal é agressivo, defensivo ou evasivo,** e os primeiros são lobo, cobra, bisão e garça (decidido pelo operador). A habilidade de cada elemento é da categoria, e o animal só a adapta; estão todas nas [habilidades](habilidades.md).
 
@@ -143,7 +144,7 @@ A vida como corpo que aperta as necessidades vale, mas a leitura pesa: a faixa p
 ## Perguntas abertas
 
 1. **Desequilíbrios:** quais entram primeiro, como o jogador os percebe e o que se perde em cada um?
-2. **Formas:** quanta convivência cada animal pede?
+2. **Formas:** qual é o gesto de convivência de cada um dos quatro primeiros? Lobo e cobra, agressivos, não deixam chegar perto.
 3. **Carga:** quanto dura e se perde com o tempo?
 4. **Relatório noturno e evolução por traços** (o que se joga hoje): ficam, mudam ou saem?
 5. **Salvamento de emergência:** quais condições ativam uma carga, e quantas existem?

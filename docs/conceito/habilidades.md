@@ -73,7 +73,7 @@ O elemento muda a firmeza, a altura e o peso das coisas.
 
 **Segundo toque:** ele entra no chão onde está e sai por esse buraco.
 
-Proposta, a confirmar: com vários buracos, ele sai pelo mais perto do fim do caminho.
+**Com vários buracos,** ele sai pelo mais perto do fim do caminho: o jogador escolhe a saída desenhando até ela.
 
 ## Fogo
 
