@@ -22,9 +22,9 @@ O que cada elemento faz em cada animal. Aceito em linhas gerais; a redação dos
 
 ### Primeiros animais
 
-**Cada animal tem um elemento que mais combina com o seu estilo** (decidido pelo operador), e qualquer um usa os outros. Proposta: esse elemento vence o limite do corpo, sem ser mais forte, e cada outro faz algo que ele não faz. Os menores são, por enquanto, cenário ou alimento.
+**Cada animal tem um elemento que mais combina com o seu estilo** (decidido pelo operador), e qualquer um usa os outros. Ele não é mais forte, só mais sintonizado: vence o limite do corpo, e cada outro faz algo que ele não faz. Os menores são, por enquanto, cenário ou alimento.
 
-| animal | temperamento | combina com | limite do corpo que ele vence (proposta) |
+| animal | temperamento | combina com | limite do corpo que ele vence |
 |---|---|---|---|
 | lobo | agressivo | fogo | só alcança o que está à frente: a chama se espalha por ele |
 | cobra | agressivo | água | exposta no terreno aberto: some em qualquer poça |
