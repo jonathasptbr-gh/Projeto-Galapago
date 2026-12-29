@@ -34,16 +34,19 @@ Fechada por enquanto: sete propriedades que valem para tudo, e que elementos, cl
 
 ## Marcos, mapa e rumo
 
-**Decidido pelo operador:** os marcos servem para renascer e se localizar, e um mapa permite se localizar e marcar pontos. O mundo é grande, e a câmera de cima mostra pouco horizonte. O detalhe abaixo é proposta.
+**Decidido pelo operador:** os marcos servem para renascer e se localizar, e um mapa permite se localizar e marcar pontos. O mundo é grande, e a câmera de cima mostra pouco horizonte. O que não está marcado é proposta.
 
-- **O marco é um monumento** de silhueta própria, que se reconhece de cima e no mapa. Nasce de regra, para haver sempre um a poucos minutos de trote. O jogo começa ao lado do primeiro.
-- **Desperta quando ele chega perto,** e vira lugar seguro: caçador não entra.
-- **Renascer:** no marco desperto mais próximo da morte cresce um casulo, e dele sai a bola de pelo. O tempo de crescer explica as estações que passaram.
+- **O marco é um recanto** (decidido pelo operador): um lugar pequeno, bonito e seguro, planejado como um mini jardim. Tem água, alimento e uma toca ou um ponto bem definido para deitar. Às vezes é isolado, às vezes mais aberto.
+  - Exemplos dele: pequeno vale com riacho e toca; clareira fechada por árvores e arbustos densos, com pequenos lagos e uma entrada só.
+  - Nasce de regra e varia com o bioma, para haver sempre um a poucos minutos de trote. O jogo começa no primeiro.
+- **Entra no mapa quando ele o acha,** e caçador não entra nele. Deitar é interagir com a toca, e ali se dorme.
+- **Renascer** (decidido pelo operador, sem casulo): no recanto conhecido mais próximo de onde caiu. A tela escurece, e a bola de pelo acorda na toca, estações depois.
+- **Menu do jogo** (decidido pelo operador, para o futuro): o fundo é o próprio animal dormindo no lugar onde está. Iniciar não troca de tela: as opções se fecham, e ele acorda.
 - **O mapa é a memória dele** e continua depois da morte. Começa vazio e desenha só o que foi visto: rios, montanhas, marcos, onde vive cada animal e onde nasce cada planta de elemento. Do alto se vê mais longe.
-- **Abrir:** afastar a câmera com dois dedos além do limite; o mundo vira mapa, no mesmo rumo da tela, e o jogo espera.
+- **Abrir** (decidido pelo operador): afastar a câmera com dois dedos além do limite; o mundo vira mapa, no mesmo rumo da tela, e o jogo espera.
 - **Rumo:** um toque no mapa marca o ponto, um por vez. Uma marca na borda da tela mostra a direção ao parar ou virar, e some. Sem número de distância.
-- **O mundo também orienta:** pássaros em círculo sobre um marco, trilhas de animais que levam à água.
-- **Fora, por enquanto:** viajar na hora de um marco a outro.
+- **O mundo também orienta:** pássaros em círculo sobre um recanto, trilhas de animais que levam à água.
+- **Fora, por enquanto:** viajar na hora de um recanto a outro.
 
 ## Eventos
 
