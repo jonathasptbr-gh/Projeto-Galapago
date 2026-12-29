@@ -18,6 +18,7 @@ O que cada elemento faz em cada animal. Aceito em linhas gerais; a redação dos
 - **Gasto da carga por uso:** um toque gasta pouco, dois toques gastam mais, e segurar correndo gasta enquanto durar. O combo custa só a soma das duas habilidades: o efeito extra é o prêmio.
 - **Cada animal é bem diferente dos outros** (decidido pelo operador): tem uma ideia própria, que os seus quatro conjuntos seguem.
 - **O elemento, em qualquer animal:** terra muda firmeza, altura e peso; fogo queima, seca, derrete e assusta; água molha, empurra, enche e faz brotar; vento leva, seca, espalha e sustenta no ar.
+- **O visual do elemento é de adereços** (decidido pelo operador): peças e efeitos (barbatana, pena, pedra, chama) presos a pontos definidos de cada corpo e reaproveitados entre os animais, com ajustes. A forma do animal não muda.
 - **Cada conjunto tem um ponto fraco,** escrito abaixo, para nenhum vencer tudo com facilidade.
 
 ### Primeiros animais
