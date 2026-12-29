@@ -45,11 +45,11 @@ Os relatados pelo operador e os defeitos que as sessões acham; cada um sai da t
 
 ## Esqueleto — o jogo em versão crua (Agora)
 
-O esqueleto existe: necessidades, barra, comer, beber, dormir, frio, perigo e caça, fases, relatório e o save da vida (guias da [criatura](guias/criatura.md) e da [fauna](guias/fauna.md)). Aceite: dá para morrer disso e dá para evitar, jogando no celular.
+O que se joga hoje é o da sobrevivência (guias da [criatura](guias/criatura.md) e da [fauna](guias/fauna.md)), que o conceito deixou para trás. Aceite do novo: jogado no celular, ele dá vontade de tentar de outro jeito.
 
 | # | item | o que entrega |
 |---|------|---------------|
-| E6 | **Jogar o esqueleto** — em jogo livre, sem segurar publicações | o operador joga vidas inteiras, com som; a direção leva um roteiro curto de perguntas; as respostas decidem a ordem do músculo; depois se ajustam perigo e fases |
+| E6 | **Esqueleto de testes do núcleo novo** (operador, 29/12), em versão crua | bola de pelo, bisão e garça, terra e vento, e uma nascente entupida ([núcleo](conceito/nucleo.md), [habilidades](conceito/habilidades.md)); responde se trocar de combinação diverte, e daí sai a ordem do músculo |
 
 ## Acabamento — fila única, ao lado do esqueleto
 
