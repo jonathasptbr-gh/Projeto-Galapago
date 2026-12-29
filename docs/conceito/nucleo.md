@@ -30,7 +30,7 @@ O que já se joga (barra, toque e marca, comer, dormir, caçadores, fases, relat
 - **Passando do limite, vira o caminho desenhado,** que começa limpo no animal, e com o mesmo dedo não volta a ser joystick. Traço rápido vai direto ao caminho, sem tranco. O caminho trota; segurar com caminho corre. O limite (cerca de um dedo de largura) se acerta no aparelho.
 - **Interagir:** parado e perto de algo, um ícone mostra a ação (pegar, copiar, mexer), só o do item mais próximo; dois toques em qualquer lugar da tela interagem, sem tocar no item.
 - **Andando, correndo ou em perigo** não há ícone, e dois toques são o pulo ou a técnica que o substitui.
-- **Segurar parado** alterna entre as duas formas.
+- **Segurar parado** fica livre: com um animal só, não há forma a trocar. No jogo de hoje, abre a cratera.
 - **Correr e pular são livres, sem cansaço.** O que limita é a carga do elemento, o terreno (lama, água funda, subida) e os animais, que se assustam com a corrida.
 - **Segurar correndo** ativa a habilidade de movimento; a corrida é a básica.
 - **Um toque** ativa a habilidade de alvo ou de percurso, como um tiro. O alvo é sempre o fim do caminho, sem trava em inimigo; parado, o tiro vai para a frente, sem alvo. Um toque depois dele pode reagir ao primeiro disparo.
@@ -44,7 +44,8 @@ O que já se joga (barra, toque e marca, comer, dormir, caçadores, fases, relat
 
 ## Formas
 
-- **Duas vagas:** a forma atual e a anterior, com troca entre as duas. **Cada vaga tem o seu elemento, isolado** do da outra (decidido pelo operador). Ao aprender um animal novo, o elemento da vaga continua (decidido pelo operador): experimentar não traz arrependimento.
+- **Um animal por vez, com um elemento** (decidido pelo operador). Ao aprender outro, o elemento continua: leva-se o fogo do bisão até a cobra para ver o que muda.
+- **A fauna é abundante** e compensa a forma única (decidido pelo operador). Proposta: o animal já conhecido se copia depressa, sem repetir a convivência.
 - **A forma se merece** pela convivência (acompanhar, beber onde ele bebe, defender), não por um toque. O animal agressivo não deixa chegar perto para copiar (decidido pelo operador).
 - **Cada animal pede um gesto próprio,** que combina com ele, em cerca de um dia do jogo (decidido pelo operador).
   - **Bisão:** andar no meio da manada, no passo dela; correr assusta e atrasa.
@@ -60,15 +61,15 @@ O que já se joga (barra, toque e marca, comer, dormir, caçadores, fases, relat
 ## Elementos
 
 - **Independentes da forma:** qualquer animal com qualquer elemento.
-- **Um em cada forma,** vindo de planta que em geral não se come. Tem carga, que se reabastece na fonte; comer outra planta troca. A carga só se gasta com o uso, nunca com o tempo, e dura bastante (decidido pelo operador).
-- **A fonte nunca é uma planta só:** onde há uma, há várias juntas, para se abastecer (decidido pelo operador).
+- **Um por vez,** vindo de planta que em geral não se come. Tem carga, que se reabastece na fonte; comer outra planta troca. A carga só se gasta com o uso, nunca com o tempo, e dura bastante (decidido pelo operador).
+- **A fonte nunca é uma planta só:** onde há uma, há várias juntas, para se abastecer, e as fontes têm certa abundância no mundo (decidido pelo operador).
 - O jogo de hoje tem quatro habilidades de teste (fogo, água, vento e cratera).
 
 | elemento | planta | onde leva |
 |---|---|---|
 | vento | dente-de-leão | campo aberto |
 | fogo | girassol | campo aberto |
-| água | copo-de-leite: raro, disputa a margem com o junco sem mudar o visual | margem e brejo |
+| água | copo-de-leite: disputa a margem com o junco sem mudar o visual | margem e brejo |
 | terra | rosa-de-pedra | rocha e montanha |
 
 São só quatro: a energia saiu (decidido pelo operador), e sem elemento valem os [golpes do corpo](habilidades.md#primeiros-animais).
@@ -95,7 +96,7 @@ Ficaram para depois (operador); o que se segue é ideia, não decisão.
 
 ### A planta da metamorfose
 
-Planta rara que devolve ao slime. Com a troca de formas, talvez fique sem função.
+Planta rara que devolve ao slime. Talvez fique sem função.
 
 ## Saúde completa
 
@@ -105,7 +106,7 @@ As barras de fome, sede e sono saem com as necessidades. **A rever com o operado
 
 ### Modo foco (decidido pelo operador)
 
-- **Entrar:** desenhando a rota, o dedo para na tela por cerca de 1 segundo (o tremor não conta). Segurar parado sem ter desenhado troca de forma, e segurar com rota é a habilidade de movimento.
+- **Entrar:** desenhando a rota, o dedo para na tela por cerca de 1 segundo (o tremor não conta). Segurar parado sem ter desenhado não entra no foco, e segurar com rota é a habilidade de movimento.
 - **Sair:** voltar a desenhar, e a rota segue de onde estava, ou soltar o dedo, e ela anda a rota desenhada. A cor volta na hora.
 - **No foco:** a tela acinzenta aos poucos e o tempo quase para (~0,2×). Não custa nada à criatura.
 - **A marca tem a cor da barra que ela enche**, lida da mesma fonte (`CORES_BARRA`, com o tom do bioma), nunca copiada:

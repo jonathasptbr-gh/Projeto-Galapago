@@ -87,7 +87,7 @@ A ordem sai do E6; a lista é o estoque por sistema, não uma sequência. Cada g
 | # | item | o que entrega |
 |---|------|---------------|
 | 11 | **Saúde completa** | a barra no desenho final, linguagem corporal (medo, vontades, personalidade); o resumo da vida na morte (R16) |
-| 12 | **Formas** | slime, forma do animal aprendida por convivência, duas vagas, reaprender depois da morte |
+| 12 | **Formas** | slime, forma do animal aprendida por convivência, um animal por vez, reaprender depois da morte |
 | 13 | **Elementos e desequilíbrios** | um elemento por vez, da planta, com carga; cada animal usa do seu jeito; problemas do ecossistema que pioram ([núcleo](conceito/nucleo.md#elementos)) |
 | CA1 | **Tempo e idade** | estação de 7 dias, lua de 9, sem hora nem data na tela, noite dormida acelerada, vida de 8 anos, morte que volta como slime |
 | 15 | **Em espera:** filhote e metamorfose | ideias guardadas no [núcleo](conceito/nucleo.md#em-espera) |
