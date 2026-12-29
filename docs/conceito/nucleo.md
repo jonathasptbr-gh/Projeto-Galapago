@@ -16,7 +16,8 @@ O que já se joga (barra, toque e marca, comer, dormir, caçadores, fases, relat
 
 ## Desequilíbrios
 
-- Catástrofe, praga, área degradada. **Ignorado, piora; a natureza acaba se ajeitando, com perdas.**
+- **O mundo é normal, com desafios normais** (decidido pelo operador): não há região ruim ou feia à espera de ser recuperada.
+- Catástrofe e praga. **Ignorado, piora; a natureza acaba se ajeitando, com perdas.**
 - Nascem do ecossistema e têm mais de uma solução: a praga se resolve com fogo ou trazendo o predador dela.
 - O desafio não é conseguir o elemento: é entender o que o lugar precisa e resolver com o que se tem. Para isso o problema se vê a tempo e o jogador sabe onde cada planta nasce.
 - Os elementos também podem ser usados contra outros animais.

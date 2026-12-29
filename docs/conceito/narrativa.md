@@ -7,7 +7,9 @@ Itens 18 e 19 do [roadmap](../ROADMAP.md). Quem é o jogador, as formas, o tempo
 ## A história é a vida inteira
 
 - Uma IA vive num corpo biológico artificial num ecossistema sem civilização. O jogo não anuncia o que ela é: o corpo que se espalha ao cair e o pesquisador dão as pistas.
-- **O clímax** é a revelação da simulação, do pesquisador e do registro de DNA. Vinha na velhice, que saiu; o novo momento está em aberto. Proposta, a confirmar: quando a região estiver recuperada. A cada morte o pesquisador envia um corpo novo (decisão do operador).
+- **A história é subproduto do jogo, não o foco** (decisão do operador): corre em paralelo e se desenrola conforme o jogador experimenta as coisas.
+- **Qualquer coisa a move para a frente** (decisão do operador): uma mistura de animais conhecidos e experimentados, eventos vividos e o resto que se faz. Nenhum caminho é obrigatório, e o clímax vem quando a mistura chega a um tanto.
+- **O clímax** é a revelação da simulação, do pesquisador e do registro de DNA. A cada morte o pesquisador envia um corpo novo (decisão do operador).
 - O nome do jogo aponta para isso: adaptação e apego. Proposta, a confirmar com o operador: a pesquisa procura a empatia do jogador, pelo corpo e pelo filhote.
 
 ## Pesquisador
