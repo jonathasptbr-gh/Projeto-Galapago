@@ -14,6 +14,8 @@ O que cada elemento faz em cada categoria de animal, nos três comandos. Fechado
 - **O pulo automático basta em quase todo o jogo,** e os dois toques ficam para a técnica especial.
 - **O segundo toque só vale depois que o disparo sai;** dois toques rápidos seguem sendo o pulo.
 - **Parado, um toque também dispara:** sem alvo, o tiro vai para a frente do animal.
+- **Gasto da carga por uso:** um toque gasta pouco, dois toques gastam mais, e segurar correndo gasta enquanto durar. O combo custa só a soma das duas habilidades: o efeito extra é o prêmio.
+- **Sem elemento, golpes do corpo:** cada animal usa o que tem (o bote do lobo, o golpe rápido da cobra, a cabeçada do bisão, a subida da garça).
 - **Cada conjunto tem um ponto fraco,** escrito abaixo, para nenhum vencer tudo com facilidade.
 
 O jogo já tem versão de teste do tiro de fogo, da cratera, do rastro de água, da corrida sobre a água e do sopro no pulo.
@@ -195,6 +197,4 @@ O elemento leva, seca, espalha e sustenta no ar.
 
 ## Perguntas abertas
 
-1. **Slime:** o que ele faz com um elemento, se não tem categoria?
-2. **Custo:** cada habilidade gasta quanto da carga, e o combo gasta mais?
-3. **Sem elemento:** o que os três comandos fazem em cada categoria?
+1. **Golpes do corpo:** o que cada um dos três comandos faz em cada um dos quatro primeiros animais?
