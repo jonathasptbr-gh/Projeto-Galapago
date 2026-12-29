@@ -41,6 +41,14 @@ Fechada por enquanto: sete propriedades que valem para tudo, e que elementos, cl
 
 O que se faz onde se está, sem a sobrevivência e sem evento. **Constantes e reativas:** ninguém pede nada; o jogador mexe e o mundo responde. O mundo precisa ser detalhadamente interativo, e a criatividade do jogador faz o resto.
 
+Três regras que se combinam, em vez de cenas prontas:
+
+1. **Tudo o que se mexe muda algo de verdade** no mundo, pela [base das mecânicas](#base-das-mecânicas).
+2. **Cada animal tem o que quer, o que teme e com o que brinca,** e por isso reage a qualquer coisa, até ao que ninguém previu.
+3. **Quem é afetado vem até o jogador,** sem aviso na tela.
+
+Exemplos:
+
 - **Consequência do que ele fez, querendo ou não:**
   - barrar o rio forma uma represa e seca o rio à frente, e os animais vêm confrontá-lo para que resolva;
   - derrubar uma árvore o deixa protegendo os filhotes até a mãe vir buscá-los;
