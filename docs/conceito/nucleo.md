@@ -101,7 +101,6 @@ Planta rara que devolve ao slime. Com a troca de formas, talvez fique sem funç�
 As barras de fome, sede e sono saem com as necessidades. **A rever com o operador** o que foi escrito com elas: as cores do modo foco e a barra em arcos. A afinidade e o instinto de hoje, que desobedecem ou andam sozinhos, saem com o controle total.
 
 - **Linguagem corporal** para o que não está na barra: medo, vontades e personalidade (postura, orelhas, andar, som). O medo não entra na barra.
-- **Salvamento de emergência:** poucas cargas, invisíveis e raras, que só se ativam em condições específicas.
 
 ### Modo foco (decidido pelo operador)
 
@@ -153,5 +152,4 @@ A vida como corpo que aperta as necessidades vale, mas a leitura pesa: a faixa p
 ## Perguntas abertas
 
 1. **Desequilíbrios:** quais entram primeiro, como o jogador os percebe e o que se perde em cada um?
-2. **Salvamento de emergência:** quais condições ativam uma carga, e quantas existem?
-3. **Sem a sobrevivência:** o que o jogador sente como pressão, além dos desequilíbrios e das [pequenas interações](desafios.md#pequenas-interações-não-motivadas-decidido-pelo-operador)?
+2. **Sem a sobrevivência:** o que o jogador sente como pressão, além dos desequilíbrios e das [pequenas interações](desafios.md#pequenas-interações-não-motivadas-decidido-pelo-operador)?
