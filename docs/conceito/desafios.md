@@ -32,6 +32,19 @@ Fechada por enquanto: sete propriedades que valem para tudo, e que elementos, cl
 - **No círculo de pedras,** a sequência existe porque a física pede (encher, aquecer, tapar, resfriar), não por senha.
 - **O monumento** não é ruína de gente, é natureza certinha demais, indício da simulação.
 
+## Marcos, mapa e rumo
+
+**Decidido pelo operador:** os marcos servem para renascer e se localizar, e um mapa permite se localizar e marcar pontos. O mundo é grande, e a câmera de cima mostra pouco horizonte. O detalhe abaixo é proposta.
+
+- **O marco é um monumento** de silhueta própria, que se reconhece de cima e no mapa. Nasce de regra, para haver sempre um a poucos minutos de trote. O jogo começa ao lado do primeiro.
+- **Desperta quando ele chega perto,** e vira lugar seguro: caçador não entra.
+- **Renascer:** no marco desperto mais próximo da morte cresce um casulo, e dele sai a bola de pelo. O tempo de crescer explica as estações que passaram.
+- **O mapa é a memória dele** e continua depois da morte. Começa vazio e desenha só o que foi visto: rios, montanhas, marcos, onde vive cada animal e onde nasce cada planta de elemento. Do alto se vê mais longe.
+- **Abrir:** afastar a câmera com dois dedos além do limite; o mundo vira mapa, no mesmo rumo da tela, e o jogo espera.
+- **Rumo:** um toque no mapa marca o ponto, um por vez. Uma marca na borda da tela mostra a direção ao parar ou virar, e some. Sem número de distância.
+- **O mundo também orienta:** pássaros em círculo sobre um marco, trilhas de animais que levam à água.
+- **Fora, por enquanto:** viajar na hora de um marco a outro.
+
 ## Eventos
 
 - **O que são:** situação que pede ação, ou emergência.

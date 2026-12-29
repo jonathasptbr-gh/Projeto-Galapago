@@ -86,7 +86,7 @@ São só quatro: a energia saiu (decidido pelo operador), e sem elemento valem o
 
 ## Morte
 
-- Por dano, **volta como slime** depois de um tempo: as estações passaram, o que foi salvo cresceu e o resto mudou.
+- Por dano, **volta como slime no [marco](desafios.md#marcos-mapa-e-rumo) mais próximo** (decidido pelo operador), depois de um tempo: as estações passaram, o que foi salvo cresceu e o resto mudou.
 - **As formas ficam na memória** e são reaprendidas mais depressa.
 
 ## Em espera
