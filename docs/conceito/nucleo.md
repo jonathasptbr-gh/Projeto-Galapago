@@ -137,7 +137,7 @@ Quem joga sabe, antes de ir, se dá para passar. Vale em toda pedra e degrau, e 
 - **O traço responde:** enquanto se desenha, o pontilhado vira arco onde ela pula e muda de cor no ponto exato em que não passa.
 - **Fiel ao caminho:** ela usa os apoios mais próximos do traço, em qualquer direção; não dá a volta nem escolhe outra rota. É menos preso que a [ponte](../guias/criatura.md): a automação só cuida do gesto.
 - **Pulo com cara de pulo:** mira, agacha, salta e pousa com as patas na pedra e o corpo inclinado; nunca se joga contra o bloco.
-- **Descida:** as mesmas regras, com limite de queda.
+- **Descida:** o caminho desenhado além da beira pula para baixo, de qualquer altura, em qualquer animal (decidido pelo operador). Proposta: o traço muda de cor na queda grande, para ninguém pular sem querer.
 - **Pedra é o que se vê:** o apoio é o topo desenhado, sem parede invisível.
 
 ## Cenário destrutível

@@ -13,7 +13,7 @@ Só mudam com ele (decisão do operador):
 1. **Modelo D:** a temperatura vem da latitude e da altitude; a umidade de hoje escolhe mata, campo ou pântano dentro da faixa.
 2. **Escala pela proporção real:** do início ao polo, a fração do ano que um humano levaria a pé do Equador ao Polo Norte: ~68% do ano, ~8,2 h de trote, ~100 mil células. O frio mais perto é a serra e o inverno.
 3. **Altitude esfria na proporção do clima:** na faixa amena só o muito alto chega ao frio de verdade; a linha de neve sobe com a temperatura da faixa.
-4. **Depois do polo, calota infinita:** deserto de neve, nevascas, sem alimento, para desestimular a exploração. Com uma **ilusão**: avançar parece não ter fim, mas voltar tira o jogador dali rápido.
+4. **Depois do polo, calota infinita:** deserto de neve, sem animais, plantas de elemento nem recantos; a nevasca esconde o caminho. Talvez um segredo para quem insistir. Com uma **ilusão**: avançar parece não ter fim, mas voltar tira o jogador dali rápido.
 5. **Gelo do lago:** anda-se por cima; **gelo fino quebra** (borda, degelo, frio fraco) e a criatura cai na água fria.
 6. **Flora fria completa:** várias espécies por faixa (bétula, abeto, líquen, salgueiro-anão…) e chão próprio de tundra.
 

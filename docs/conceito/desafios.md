@@ -28,8 +28,8 @@ Fechada por enquanto: sete propriedades que valem para tudo, e que elementos, cl
 ## Pontos de interesse
 
 - **O que são:** monumento ou elemento físico do mundo.
-- **Os que agradaram:** nascente entupida, árvore gigante sufocada por cipó, pedras que cantam e círculo de pedras.
-- **No círculo de pedras,** a sequência existe porque a física pede (encher, aquecer, tapar, resfriar), não por senha.
+- **Os que agradaram:** nascente entupida, árvore gigante sufocada por cipó e pedras que cantam.
+- **São puzzles físicos naturais** (decidido pelo operador): nada de círculo de pedras nem de exigir muitos elementos. O que se explora são os combos.
 - **O monumento** não é ruína de gente, é natureza certinha demais, indício da simulação.
 
 ## Marcos, mapa e rumo

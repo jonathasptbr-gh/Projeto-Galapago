@@ -187,7 +187,7 @@ A rota fácil está no jogo: a [trama de trilhas](../guias/mundo.md#montanha). F
 - **Regra anti-poço:** pular de cima é livre, então um chão cercado de paredões **prende** a criatura.
   - O teste, em 10 sementes, inunda o chão andável a partir do fundo de cada bacia (passos ≤ 45°, subidas de pulo ≤ 0,8 u) e exige que todo chão aonde se chega caindo tenha volta.
   - O gerador garante por construção: a escarpa termina em trechos, e todo circo, terraço e cânion tem saída. Onde o teste falhar, o gerador abre rampa.
-- **Queda limitada** (decisão 5): o pulo desce até **~6 u**; a borda mais alta barra a descida como a falésia barra a subida, até existir dano de queda (ainda sem item no roadmap). Evita o jogador se perder num pulo de 20 u e reduz os poços.
+- **Queda livre pelo caminho** (decisão 5, revista): o caminho desenhado além da beira pula de qualquer altura, então a regra anti-poço acima vale em todo paredão.
 
 ## Penhascos e desfiladeiros na câmera
 
@@ -236,7 +236,7 @@ Os andares saem da **temperatura** (GL3), então sobem e descem com a faixa do g
 - **Fauna** (ganchos dos itens 7–8, nada proposto agora): cabra-montesa nas escarpas, marmota no prado, pika no tálus, águia planando (a sombra no chão é mais uma pista de altura). Seguem as trilhas de animal e o andar de temperatura.
 - **Subir:** pelas rotas, com a regra de inclinação de sempre. A rota riscada não busca caminho: numa escarpa longa, o jogador risca a volta.
 - **Pular:** de degrau em degrau (≤ 0,8 u) nas rotas de degraus.
-- **Cair:** até ~6 u (decisão 5); acima de 3 u, um pouso pesado de ~0,5 s (só animação e pausa, sem dano).
+- **Cair:** de qualquer altura, pelo caminho desenhado (decisão 5); acima de 3 u, um pouso pesado de ~0,5 s (só animação e pausa, sem dano).
 - **Frio:** não fere aos poucos ([núcleo](nucleo.md#premissa-regra-do-operador)); no alto, neve funda e vento atrasam. O dano lento de hoje sai com a sobrevivência.
 - **Abrigo:** a lapa corta vento e neve. A regra do frio já aceita uma toca ([`frio_sono.ts`](../../web/src/sim/frio_sono.ts)), que hoje não existe no mapa.
 - **Escalar:** de apoio em apoio, pela [escalada](nucleo.md#escalada-decidido-pelo-operador). Parede lisa sem apoio, não.
@@ -270,7 +270,7 @@ Bloco "Montanha — bioma completo": espera o teste do esqueleto (E6), por escol
 | # | item | entrega | depende de |
 |---|------|---------|------------|
 | M1 | **Maciço e soerguimento** | campo do maciço (cadeias e isolados), soerguimento até ~100 u com sopé de ~290 u, picos, ruído girado; início intacto, também na crista de fora (hoje o vale de um rio vizinho pode cortá-la); testes de emenda, sementes, área e rio que não sobe | E6 |
-| M2 | **Forma alpina e anti-poço** | cristas, colos, circos, vales em U, terraços e escarpas em três escalas (B), duas rochas; queda limitada a ~6 u; teste de alcance e volta em 10 sementes | M1 |
+| M2 | **Forma alpina e anti-poço** | cristas, colos, circos, vales em U, terraços e escarpas em três escalas (B), duas rochas; teste de alcance e volta em 10 sementes | M1 |
 | M3 | **Rocha e leitura** | material pela inclinação, terra seca, grama cortada > 35°, parede escura com topo marcado (C e E); sombra cobrindo o pico | M2 |
 | M4 | **Água de montanha e transições** | nascentes e lagos de circo, lago de altitude, vale em U com lagos em rosário, leque de cascalho no pé, cânion com saídas, entalhe na escarpa alta; recalibrar a foz (no protótipo, só a altura já mudou a forma dela) | M2 |
 | M5 | **Rotas e trilhas** | as difíceis (crista e degraus), colos garantidos, chão gasto das trilhas de animal | M4 (lê os rios) |
@@ -291,7 +291,7 @@ Fechadas (decisão do operador); só mudam com ele:
 2. **Quanta montanha:** média, com cadeias e maciços isolados: ~20% do mundo sob influência, ~7% de núcleo.
 3. **Primeira montanha:** garantida a 2–4 bacias do início; a região do início não muda.
 4. **Subir:** todo pico com pelo menos duas rotas, uma fácil (serpentina ≤ 30°) e uma difícil (crista ou degraus).
-5. **Pulo do alto:** desce até ~6 u; borda maior barra. Revê-se quando existir dano de queda.
+5. **Pulo do alto:** o caminho desenhado além da beira pula, de qualquer altura. Era até ~6 u.
 6. **Cachoeiras:** variadas: muitas de 1–4 u, 1–3 por maciço de 6–15 u, rara de 15–25 u.
 7. **Penhascos:** ~20% do núcleo acima de 45°, em paredões de 8–16 u, e 1–3 gigantes de ~30 u por maciço. Era ~10–15%.
 8. **Neve na faixa amena:** perene só no topo; do outono à primavera da metade para cima. Com o pico de 120 u, o alvo passa a ~90 u e ~43 u. Só aparece com o GL2.

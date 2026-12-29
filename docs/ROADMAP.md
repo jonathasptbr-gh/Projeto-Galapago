@@ -102,7 +102,7 @@ A ordem sai do E6; a lista é o estoque por sistema, não uma sequência. Cada g
 | GL2 | **Clima pelo lugar** | temperatura, chuva e neve pela posição; neve permanente na calota |
 | GL3 | **Flora por faixa** | espécies frias já modeladas postas por faixa; linha de árvore; tundra |
 | GL4 | **Água fria e gelo** | gelo sazonal e permanente; gelo fino quebra; rio menor no frio |
-| GL5 | **Calota infinita** | deserto de neve sem alimento; avançar parece infinito, voltar tira rápido; antes, a precisão longe da origem (DS8) |
+| GL5 | **Calota infinita** | deserto de neve vazio, com nevasca; avançar parece infinito, voltar tira rápido; antes, a precisão longe da origem (DS8) |
 | GL6, GL7 | **Sol pela latitude** (opcional) **e faixas quentes** (futuro) | dia longo no verão do frio, sol como bússola; estepe, deserto, savana, que pede rever o modelo de globo |
 | M1–M11 | **Bioma de montanha** | maciço, forma alpina, rocha, água de altitude, rotas, cachoeiras, lapas, flora alpina, neve e gelo, clima ([plano](conceito/montanha.md#proposta-de-roadmap)); espera o E6 |
 
