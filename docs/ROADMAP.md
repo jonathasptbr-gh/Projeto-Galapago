@@ -4,10 +4,9 @@ Lista única do que fazer, só com o vivo; é a tela do operador. O método est�
 
 ## Agora
 
-- **Prioridade (operador, 24/12):** **só desempenho**, com exclusividade: a fila OT. À parte, a floresta e as trilhas da montanha (28/12). O topo da lista, com os números: [o que pesa hoje](estudos/desempenho-navegador/README.md#o-que-pesa-hoje).
-- **Em curso (operador, 28/12), pontual:** AE2 e R49. Depois de 30/12: DS54, caça a bugs (desenho, água e som), DS50 e DS51. Os da SOBREVIVÊNCIA (SB1 a SB3) só se registram até ela ser refinada.
+- **Prioridade (operador, 29/12):** o **esqueleto do jogo novo, de ponta a ponta** e cru; o refino vem depois. Em paralelo, o desempenho já aprovado (OT; [o que pesa](estudos/desempenho-navegador/README.md#o-que-pesa-hoje)) e as trilhas da montanha.
+- **Em curso (operador, 28/12), pontual:** AE2 e R49. Depois de 30/12: E6a, DS54, caça a bugs (desenho, água e som), DS50 e DS51.
 - **Meta atual:** a de folga, 90 e 75 de FPS potencial **em economia de energia** (os 60 em todo lugar, cumpridos). **Objetivo final:** 60 reais o tempo todo, sem travada, e uns 100 de potencial em todos os lugares. S20 FE: só teste eventual (operador, 27/12).
-- **S24 com a água em 1/3 (DS47), fora do carregador:** 60 reais nos 13 lugares; corrida com 6 engasgos de 33 ms. Fica em 1/3 (operador).
 - **S24 em economia de energia, quente e sem limite:** com a ordem nova das copas, na pior volta, sombra 66, lago 79, montanha 83, mata 84, tudo junto 94. Na corrida, 12 engasgos de 33 ms. **Falta** repetir com dois mapas de sombra e olhar o PÔR DO SOL.
 - **Depois do desempenho:** nascentes da montanha (R47, por imagens, em etapas), escalada (ES1), B99 com LC5b, R46 e FC1. **E então, nesta ordem (operador):** barrancos com volume (RT8b), LC6, LC9 e LC12, LC17, LC13 a LC16, AC11b e AC9b.
 - **Varredura de prova**, uma vez, por volta de 2027-01-22, até US$ 50: as áreas que mais mudaram, revisadas por inteiro, com quem tente derrubar cada achado. Limpo: bem menos que 3 achados por mil linhas e nenhum tipo que o gate barra. Erro repetido: trocar a regra que falhou, não somar outra.
@@ -17,7 +16,7 @@ Lista única do que fazer, só com o vivo; é a tela do operador. O método est�
 
 1. **Cortes sem mudar a imagem: liberados todos** (operador, 24/12), sem perguntar um a um, com antes e depois que o prove. Segue com ele o que muda a imagem.
 2. **Bocas do relevo no Worker:** mandar as bocas junto com os pesos, como as bacias. Pico de 57 ms a frio ao entrar na água em célula nova, 1 quadro em 161 s. Em espera.
-3. **Núcleo e narrativa:** o que falta fechar, sem pressa (só trava o músculo): desequilíbrios, pressão e o final ([núcleo](conceito/nucleo.md#perguntas-abertas), [narrativa](conceito/narrativa.md#perguntas-abertas)).
+3. **Núcleo e narrativa:** o que falta fechar, sem pressa (trava só E6j e E6k): desequilíbrios, pressão e o final ([núcleo](conceito/nucleo.md#perguntas-abertas), [narrativa](conceito/narrativa.md#perguntas-abertas)).
 
 ## Bugs
 
@@ -45,11 +44,22 @@ Os relatados pelo operador e os defeitos que as sessões acham; cada um sai da t
 
 ## Esqueleto — o jogo em versão crua (Agora)
 
-O que se joga hoje é o da sobrevivência (guias da [criatura](guias/criatura.md) e da [fauna](guias/fauna.md)), que o conceito deixou para trás. Aceite do novo: jogado no celular, ele dá vontade de tentar de outro jeito.
+O de hoje é o da sobrevivência (guias da [criatura](guias/criatura.md) e da [fauna](guias/fauna.md)). O novo o substitui, atrás da mesma opção de ⚙, em corpos de formas simples.
+
+Aceite: joga-se do começo ao fim no celular, e dá vontade de tentar de outro jeito. Uma sessão por etapa, na ordem; E6c, E6h e E6i, em paralelo.
 
 | # | item | o que entrega |
 |---|------|---------------|
-| E6 | **Esqueleto de testes do núcleo novo** (operador, 29/12), em versão crua | bola de pelo, bisão e garça, terra e vento, e uma nascente entupida ([núcleo](conceito/nucleo.md), [habilidades](conceito/habilidades.md)); responde se trocar de combinação diverte, e daí sai a ordem do músculo |
+| E6a | **Comandos e corpo** | [movimento curto](conceito/nucleo.md#movimento-curto-e-interação-decidido-pelo-operador); segurar segue o ícone, tocar é habilidade; saem fome, sede, sono, idade, fases e relatório (e SB1, SB3) |
+| E6b | **Formas** | bola de pelo, lobo, cobra, bisão e garça, com os golpes do corpo; segurar transforma e a cratera sai do gesto |
+| E6c | **Os quatro no mundo** | fauna abundante, cada espécie com o seu jeito de viver e de ser observada; silhueta; a espécie lembra quem a caçou; saem os caçadores de hoje (e SB2) |
+| E6d | **Elementos** | as quatro plantas, barra em camadas, adereços |
+| E6e, E6f | **[Habilidades](conceito/habilidades.md)** | terra e vento; depois fogo e água, nos quatro animais |
+| E6g | **Perigo e morte** | vida escondida, comida de cada um, animal debilitado, queda que machuca, volta como bola de pelo |
+| E6h | **[Recanto e mapa](conceito/desafios.md#marcos-mapa-e-rumo)** | recanto (imagem antes) para dormir e renascer; mapa com ponto marcado; estação de 7 dias, lua de 9, noite acelerada |
+| E6i | **[Nascente entupida](conceito/desafios.md#a-nascente-entupida-primeira-prova-do-jogo)** | riacho que seca e volta, tronco que queima, os vários jeitos de resolver |
+| E6j | **Desequilíbrios** | os primeiros que pioram se ignorados; quais, a fechar com o operador |
+| E6k | **Começo e fim** | menu com o animal dormindo, falas do pesquisador e final, em texto cru; o final, a fechar com o operador |
 
 ## Acabamento — fila única, ao lado do esqueleto
 
@@ -58,7 +68,6 @@ Na ordem, com o "sim" do operador; em paralelo, só lotes sem arquivos em comum.
 | # | item | o que entrega |
 |---|------|---------------|
 | LC5b | **Trilha de terra real** | cor da terra do lugar, menos lama, e só escura na chuva; pedrinha em 3D e as folhas de verdade do chão, verdes ou marrons pela estação, no lugar das desenhadas; a raiz segue desenho (operador); imagem antes |
-| MC1 | **Movimento curto** | o começo do traço vira joystick; o animal nunca anda sozinho ([núcleo](conceito/nucleo.md#movimento-curto-e-interação-decidido-pelo-operador)) |
 | ES1 | **Escalada** | três alturas fixas (anda, pula, agarra e puxa), traço que mostra o arco do pulo e o ponto em que não passa, fiel ao caminho, apoio igual ao topo desenhado ([núcleo](conceito/nucleo.md#escalada-decidido-pelo-operador)); antes do foco |
 | FC1 | **Modo foco** | parar o dedo no desenho acinzenta a tela e marca alimento, elemento, animal, perigo e rastro ([núcleo](conceito/nucleo.md#modo-foco-decidido-pelo-operador)) |
 | OT | **Fila de otimização** | um lote por linha do [Estacionamento](conceito/README.md#estacionamento), nesta ordem, com a montanha fixa no ar: água (DS7), abertura (DS21) |
@@ -77,21 +86,12 @@ A ordem sai do E6; a lista é o estoque por sistema, não uma sequência. Cada g
 
 | # | item | o que entrega |
 |---|------|---------------|
-| 6, 7 | **Microfauna; arquétipos da fauna** | espécies a mais (já reage a clima e fogo); os que se vira primeiro (lobo, cobra, bisão, garça); coelho, cervo, águia e javali |
-| 8 | **Fauna grande** | os animais do item 7, com movimento sazonal vale/serra; substituem os caçadores do esqueleto |
+| 6, 7 | **Microfauna; arquétipos da fauna** | espécies a mais (já reage a clima e fogo); depois dos quatro do E6: coelho, cervo, águia e javali |
+| 8 | **Fauna grande** | os animais do item 7, com movimento sazonal vale/serra |
 | 9 | **IA dos animais** | buscar água e comida, fugir de fogo e predador, migrar, caçar, disputar território |
 | 10 | **Memória do mapa e zonas por estação** | marcas locais que envelhecem (colheita, derrubada, queimada) e registro pequeno de população |
 
-**Criatura** ([núcleo](conceito/nucleo.md)):
-
-| # | item | o que entrega |
-|---|------|---------------|
-| 11 | **Saúde completa** | a vida escondida, que volta comendo ou com o tempo; postura bem evidente dos animais |
-| 12 | **Formas** | slime, forma aprendida ao observar, um animal por vez; o já conhecido, só de ver |
-| 13 | **Elementos e desequilíbrios** | barra em camadas, da planta; um conjunto de [habilidades](conceito/habilidades.md) por animal e elemento; problemas do ecossistema que pioram ([núcleo](conceito/nucleo.md#elementos)) |
-| CA1 | **Tempo e morte** | estação de 7 dias, lua de 9, sem hora nem data na tela, noite dormida acelerada; volta como slime no recanto |
-| 15 | **Em espera:** filhote e metamorfose | ideias guardadas no [núcleo](conceito/nucleo.md#em-espera) |
-| 20 | **Cenário destrutível** | vegetação removida por elementos, árvore que cai pelo impacto, tronco vira obstáculo, rebrota |
+**Criatura** ([núcleo](conceito/nucleo.md)): **15** (em espera) [filhote e metamorfose](conceito/nucleo.md#em-espera); **20** cenário destrutível: árvore que cai pelo impacto, tronco que vira obstáculo, rebrota.
 
 **Narrativa** ([conceito](conceito/narrativa.md)): **18** falas do pesquisador, em certos lugares e momentos, cada vez mais raras; **19** eventos narrativos procedurais (anomalia, falha; a simulação revelada só no fim).
 

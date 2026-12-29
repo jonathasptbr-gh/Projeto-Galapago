@@ -16,9 +16,9 @@ Um jogo sobre **manter o equilíbrio de um mundo vivo, explorando-o e interagind
 
 | documento | o que guarda | itens |
 |---|---|---|
-| [núcleo](nucleo.md) | premissa, desequilíbrios, controle, combate, formas, elementos, tempo, morte, saúde, cenário destrutível | 11 a 15 e 20 |
-| [habilidades](habilidades.md) | o que cada elemento faz em cada animal, com os combos | 12 e 13 |
-| [desafios](desafios.md) | regras dos desafios, sete propriedades da matéria, pontos de interesse e eventos | 13 |
+| [núcleo](nucleo.md) | premissa, desequilíbrios, controle, combate, formas, elementos, tempo, morte, saúde, cenário destrutível | E6, 15 e 20 |
+| [habilidades](habilidades.md) | o que cada elemento faz em cada animal, com os combos | E6 |
+| [desafios](desafios.md) | regras dos desafios, sete propriedades da matéria, pontos de interesse e eventos | E6 e 19 |
 | [narrativa](narrativa.md) | pesquisador, simulação, filhote órfão, final | 18 e 19 |
 | [ecossistema](ecossistema.md) | teia de fauna, microfauna, mundo que se lembra | 6 a 10 |
 | [biomas](biomas.md) | mapa global, faixas de clima, gelo | GL2 a GL7 |
@@ -47,9 +47,9 @@ Cada linha já tem o seu item no [roadmap](../ROADMAP.md) (coluna *item*), que d
 | R61 | — | **peixe nada sempre alinhado com o corpo** (operador): hoje desliza de lado nas manobras; deve fazer curva com raio, e pode dobrar um pouco mais o corpo para a curva fechada e rápida | fauna |
 | R63 | — | **vento do pulo em anel que se expande** (operador): a névoa meio transparente hoje sai em raios, como estrela; deve ser uma forma circular, um anel que cresce em volta do pulo. Folhas e grama soltas ficam; imagem antes | clima, vento |
 | R38 | — | cavernas, tocas e túneis simples no relevo novo, importantes para a narrativa e para vários elementos de interação; pedem conceito próprio | relevo, mundo, conceito |
-| SB1 | 11 | **defeitos conhecidos da SOBREVIVÊNCIA, comida**: recusa o traço por fruta de que já desistiu (2C-01); o toque marca a fruta errada (02) ou alta demais para a boca (03); a marca fica acesa no fruto já comido (11) | sobrevivência, toque |
-| SB2 | 11 | **idem, caçador**: o salto dele passa pela parede da montanha (2C-06); atrás do alvo marcado, neve, vau e encosta não a freiam (14); a bola de fogo pode acertá-lo sem queimar (15) | caça, criatura |
-| SB3 | 11 | **idem, sede**: com ela zerada, não pula obstáculo, mas pula degrau (2C-13); bebe do alto do paredão (16). Causa, prova e conserto dos nove: `caca/ACHADOS.md`, no ramo `claude/caca-bugs-2` | sobrevivência |
+| SB1 | E6a | **defeitos conhecidos da SOBREVIVÊNCIA, comida**: recusa o traço por fruta de que já desistiu (2C-01); o toque marca a fruta errada (02) ou alta demais para a boca (03); a marca fica acesa no fruto já comido (11) | sobrevivência, toque |
+| SB2 | E6c | **idem, caçador**: o salto dele passa pela parede da montanha (2C-06); atrás do alvo marcado, neve, vau e encosta não a freiam (14); a bola de fogo pode acertá-lo sem queimar (15) | caça, criatura |
+| SB3 | E6a | **idem, sede**: com ela zerada, não pula obstáculo, mas pula degrau (2C-13); bebe do alto do paredão (16). Causa, prova e conserto dos nove: `caca/ACHADOS.md`, no ramo `claude/caca-bugs-2` | sobrevivência |
 | DS3 | 22 | tronco simplificado no zoom afastado: tronco e galho são 40–55 % dos triângulos da árvore; a etapa `troncos` mede o teto | desempenho, item 22 |
 | DS4 | 22 | um desenho por espécie na janela, juntando os trechos; prioridade baixa: no aparelho, lugar com o dobro de chamadas gasta quase a mesma CPU | desempenho, item 22 |
 | DS6 | 22 | grama mais larga e com menos lâminas no zoom afastado, no mesmo volume; esbarra na regra da densidade, então só com o sim do operador | grama |
