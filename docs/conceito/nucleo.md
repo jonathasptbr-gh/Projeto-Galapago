@@ -30,7 +30,7 @@ O que já se joga (barra, toque e marca, comer, dormir, caçadores, fases, relat
 - **Passando do limite, vira o caminho desenhado,** que começa limpo no animal, e com o mesmo dedo não volta a ser joystick. Traço rápido vai direto ao caminho, sem tranco. O caminho trota; segurar com caminho corre. O limite (cerca de um dedo de largura) se acerta no aparelho.
 - **Interagir:** parado e perto de algo, um ícone mostra a ação (pegar, mexer, deitar), só o do item mais próximo; dois toques em qualquer lugar da tela interagem, sem tocar no item.
 - **Andando, correndo ou em perigo** não há ícone, e dois toques são o pulo ou a técnica que o substitui.
-- **Segurar parado** transforma no animal já liberado que está à vista, mesmo de longe (decidido pelo operador): evita virar outro por engano. O ícone fica sobre o mais próximo; sem nenhum à vista, nada acontece. Hoje, abre a cratera.
+- **Segurar parado** transforma no animal já liberado que está à vista, mesmo de longe (decidido pelo operador): evita virar outro por engano. O ícone fica sobre o mais próximo; sem nenhum à vista, nada acontece. Leva cerca de 1 segundo, e soltar antes desiste. Hoje, abre a cratera.
 - **Correr e pular são livres, sem cansaço.** O que limita é a carga do elemento, o terreno (lama, água funda, subida) e os animais, que se assustam com a corrida.
 - **Segurar correndo** ativa a habilidade de movimento; a corrida é a básica.
 - **Um toque** ativa a habilidade de alvo ou de percurso, como um tiro. O alvo é sempre o fim do caminho, sem trava em inimigo; parado, o tiro vai para a frente, sem alvo. Um toque depois dele pode reagir ao primeiro disparo.
@@ -53,7 +53,7 @@ O que já se joga (barra, toque e marca, comer, dormir, caçadores, fases, relat
   - **Lobo:** seguir os rastros e achá-lo caçando, de longe.
   - **Cobra:** sobreviver a uma emboscada dela: levar a picada e fugir.
 - **Observar vale em qualquer forma, e liberar não transforma** (decidido pelo operador): dá para só preparar e virar o animal quando quiser. O progresso não muda o corpo de quem observa.
-  - Proposta: a silhueta do animal aparece acima dele, enche conforme observa e some, como a barra de elementos; no mapa, fica guardada até onde encheu.
+  - **A silhueta do animal observado** (decidido pelo operador) aparece acima do jogador, enche conforme observa e some, como a barra de elementos; no mapa, fica guardada até onde encheu.
 - **Outro jeito, em todos: derrotar o animal e ficar perto dele debilitado** (decidido pelo operador). O jogo é sobre liberdade, e o errado também é da natureza. É extremamente difícil: ou ele é forte demais, ou não cai, ou escapa sempre. Aprendida a forma, ele se recupera.
   - **Sem motivo para atacar, o primeiro instinto do animal é fugir** (decidido pelo operador), e a perseguição não é fácil.
   - **A espécie lembra de quem a caçou** (decidido pelo operador): por um tempo, foge de mais longe.
@@ -141,7 +141,7 @@ Quem joga sabe, antes de ir, se dá para passar. Vale em toda pedra e degrau, e 
 - **O traço responde:** enquanto se desenha, o pontilhado vira arco onde ela pula e muda de cor no ponto exato em que não passa.
 - **Fiel ao caminho:** ela usa os apoios mais próximos do traço, em qualquer direção; não dá a volta nem escolhe outra rota. É menos preso que a [ponte](../guias/criatura.md): a automação só cuida do gesto.
 - **Pulo com cara de pulo:** mira, agacha, salta e pousa com as patas na pedra e o corpo inclinado; nunca se joga contra o bloco.
-- **Descida:** o caminho desenhado além da beira pula para baixo, de qualquer altura, em qualquer animal (decidido pelo operador). Proposta: o traço muda de cor na queda grande, para ninguém pular sem querer.
+- **Descida:** o caminho desenhado além da beira pula para baixo, de qualquer altura, em qualquer animal. Machuca conforme a altura, nunca mata, e a água funda amortece (decidido pelo operador). Proposta: o traço muda de cor na queda grande, para ninguém pular sem querer.
 - **Pedra é o que se vê:** o apoio é o topo desenhado, sem parede invisível.
 
 ## Cenário destrutível
