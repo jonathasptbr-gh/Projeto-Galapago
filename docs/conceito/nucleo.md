@@ -12,7 +12,7 @@ O que já se joga (barra, toque e marca, comer, dormir, caçadores, fases, relat
 - **O corpo não tem necessidades nem idade:** não precisa comer, beber nem dormir e não envelhece, enquanto tudo em volta come, envelhece e morre. É indício da [simulação](narrativa.md#simulação).
 - **Sem relatório da noite, fases nem evolução do corpo** (decidido pelo operador; o jogo de hoje ainda os tem): o progresso é conhecer animais, dominar os elementos e ver o mundo mudar.
 - **Morre só por dano e volta** como slime a um mundo que seguiu em frente.
-- **Comer (pegar o elemento) e dormir (passar a noite) ficam como escolha;** frio e calor não ferem aos poucos, e o lugar difícil pede a forma certa.
+- **Comer (pegar o elemento ou curar a vida) e dormir (passar a noite) ficam como escolha;** frio e calor não ferem aos poucos, e o lugar difícil pede a forma certa.
 
 ## Desequilíbrios
 
@@ -38,7 +38,7 @@ O que já se joga (barra, toque e marca, comer, dormir, caçadores, fases, relat
 
 ## Perigo e combate (decidido pelo operador)
 
-- **A vida fica escondida** e aparece no perigo.
+- **A vida fica escondida** e aparece no perigo. Volta na hora ao comer, ou devagar, sozinha, fora de combate (decidido pelo operador).
 - **O combate tem motivo:** proteger uma espécie de predadores, controlar um animal agressivo ou descontrolado.
 - **Afastar ou acalmar basta, sem matar,** e o descontrolado tem sempre uma causa a achar: resolvida, ele se acalma.
 
