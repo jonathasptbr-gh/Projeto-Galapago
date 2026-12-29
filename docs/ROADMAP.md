@@ -17,7 +17,7 @@ Lista única do que fazer, só com o vivo; é a tela do operador. O método est�
 
 1. **Cortes sem mudar a imagem: liberados todos** (operador, 24/12), sem perguntar um a um, com antes e depois que o prove. Segue com ele o que muda a imagem.
 2. **Bocas do relevo no Worker:** mandar as bocas junto com os pesos, como as bacias. Pico de 57 ms a frio ao entrar na água em célula nova, 1 quadro em 161 s. Em espera.
-3. **Núcleo e narrativa:** o que falta fechar, sem pressa (só trava o músculo): desequilíbrios, formas, carga, relatório e o final ([núcleo](conceito/nucleo.md#perguntas-abertas), [narrativa](conceito/narrativa.md#perguntas-abertas)).
+3. **Núcleo e narrativa:** o que falta fechar, sem pressa (só trava o músculo): desequilíbrios, salvamento, pressão e o final ([núcleo](conceito/nucleo.md#perguntas-abertas), [narrativa](conceito/narrativa.md#perguntas-abertas)).
 
 ## Bugs
 
