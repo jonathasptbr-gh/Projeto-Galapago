@@ -1,14 +1,14 @@
-# Habilidades — elementos, categorias e combos
+# Habilidades — animais, elementos e combos
 
 Estado: decidido-não-implementado
 
-O que cada elemento faz em cada categoria de animal, nos três comandos. Fechado com o operador por enquanto, salvo o marcado como proposta. Os gestos, as formas e as plantas estão no [núcleo](nucleo.md); a matéria que as habilidades mudam, nos [desafios](desafios.md#base-das-mecânicas).
+O que cada elemento faz em cada animal, nos três comandos. **Em adaptação:** os 12 conjuntos abaixo foram escritos por categoria, que ainda está nos títulos, e passam a ter dono. Os gestos, as formas e as plantas estão no [núcleo](nucleo.md); a matéria que as habilidades mudam, nos [desafios](desafios.md#base-das-mecânicas).
 
 ## Regras
 
-- **A habilidade é da categoria,** não do animal, que só a adapta ao corpo e ao tamanho: o grande tem área maior, efeito mais forte e mais lento; o pequeno, área menor e resposta mais rápida.
-- **Agressivo** destrói e fere; **defensivo** protege e constrói, em geral somando ao mundo; **evasivo** move-se e escapa. Cada animal tem a sua, escolhida caso a caso, e não pelo papel na natureza. O javali é agressivo.
-- **As três habilidades do mesmo elemento na mesma categoria se ligam:** há combo para cada par de comandos. Habilidade nova só entra se ligar com as outras duas.
+- **A habilidade é do animal,** não da categoria (decidido pelo operador): cada um tem um conjunto para cada elemento, e explorar as combinações é o que o jogador faz, não só em luta. O grande tem área e efeito maiores e é mais lento; o pequeno, área menor e resposta mais rápida.
+- **Agressivo** destrói e fere; **defensivo** protege e constrói, em geral somando ao mundo; **evasivo** move-se e escapa. É o temperamento do animal, escolhido caso a caso, e não decide mais a habilidade. O javali é agressivo.
+- **As três habilidades do mesmo elemento no mesmo animal se ligam:** há combo para cada par de comandos. Habilidade nova só entra se ligar com as outras duas.
 - **O toque mira sempre o fim do caminho.** Não há trava em inimigo. O segundo toque reage ao primeiro.
 - **A ave voa só na corrida.** Dois toques em voo são rasante ou mergulho; no chão, fazem subir.
 - **O pulo automático basta em quase todo o jogo,** e os dois toques ficam para a técnica especial.
@@ -21,12 +21,12 @@ O que cada elemento faz em cada categoria de animal, nos três comandos. Fechado
 
 São quatro para que cada elemento tenha um animal que combina com ele no visual. É simetria, não restrição: qualquer animal usa qualquer elemento. Cobrem os três tipos básicos de corpo: quatro patas, cobra e ave. Os animais menores são, por enquanto, cenário ou alimento.
 
-| animal | categoria | combina com | conjunto |
+| animal | temperamento | combina com | conjuntos (proposta) |
 |---|---|---|---|
-| lobo | agressivo | fogo | Incêndio |
-| cobra | agressivo | água | Enchente |
-| bisão | defensivo | terra | Muralha |
-| garça | evasivo | vento | Pluma |
+| lobo | agressivo | fogo | Incêndio, Avalanche, Vácuo; falta água |
+| cobra | agressivo | água | Enchente, Toca; faltam fogo e vento |
+| bisão | defensivo | terra | Muralha, Fornalha, Jardim, Calmaria |
+| garça | evasivo | vento | Pluma, Fumaça, Correnteza; falta terra |
 
 **Sem elemento, golpes do corpo,** que também resolvem problemas do mundo, e não só lutam:
 
