@@ -51,7 +51,8 @@ O que já se joga (barra, toque e marca, comer, dormir, caçadores, fases, relat
   - **Garça:** observá-la um pouco de cada vez. Ela voa de um lugar a outro e pode sumir; o que já foi visto conta.
   - **Lobo:** seguir os rastros e achá-lo caçando, de longe.
   - **Cobra:** sobreviver a uma emboscada dela: levar a picada e fugir.
-- **Outro jeito, em todos: derrotar o animal e ficar perto dele debilitado** (decidido pelo operador). É simples de entender e extremamente difícil, como um chefe de nível acima do seu: ou ele é forte demais, ou não cai, ou escapa sempre. Aprendida a forma, ele se recupera.
+- **Outro jeito, em todos: derrotar o animal e ficar perto dele debilitado** (decidido pelo operador). O jogo é sobre liberdade, e o que parece errado também é da natureza. É simples de entender e extremamente difícil: ou ele é forte demais, ou não cai, ou escapa sempre. Aprendida a forma, ele se recupera.
+  - **Sem motivo para atacar, o primeiro instinto do animal é fugir** (decidido pelo operador), e a perseguição não é fácil.
 - **O começo é a bola de pelo,** um slime peludo ([desenho](../estudos/bola-de-pelo/conceito-1-slime.jpg)): low poly, sem pernas. Com um elemento, muda de cor e o guarda, mas só o usa depois que vira um animal (decidido pelo operador).
 - **Movimentos do slime** (decidido pelo operador): caminha pulando (parada, carga, salto, pouso) e corre rolando, com esbarrão em quem estiver na frente. Parado, um toque dá o esbarrão; dois toques o camuflam onde está, até ele se mexer.
   - Com o ícone de interagir na tela, dois toques interagem; sem ele, camuflam.
