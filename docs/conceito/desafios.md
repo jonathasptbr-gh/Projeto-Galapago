@@ -37,6 +37,18 @@ Fechada por enquanto: sete propriedades que valem para tudo, e que elementos, cl
 - **O que são:** situação que pede ação, ou emergência.
 - **Os que agradaram:** incêndio rumo aos ninhos, enchente que ilha a manada, praga e animal descontrolado.
 
+## Pequenas interações não motivadas (decidido pelo operador)
+
+O que se faz onde se está, sem a sobrevivência e sem evento. **Constantes e reativas:** ninguém pede nada; o jogador mexe e o mundo responde. O mundo precisa ser detalhadamente interativo, e a criatividade do jogador faz o resto.
+
+- **Consequência do que ele fez, querendo ou não:**
+  - barrar o rio forma uma represa e seca o rio à frente, e os animais vêm confrontá-lo para que resolva;
+  - derrubar uma árvore o deixa protegendo os filhotes até a mãe vir buscá-los;
+  - o incêndio que ele criou é dele para lidar.
+- **Descoberta:** tocas e cantos com objetos brilhantes ou com animais escondidos, que brigam ou brincam com ele.
+- **Brincadeira:** animais que passam correndo e deixam um rastro para ir atrás.
+- **Objetos estranhos ou diversos** para pegar e levar para perto dos animais, para ver a reação de cada um.
+
 ## A nascente entupida (primeira prova do jogo)
 
 Fechada pelo operador, que a quer junto da revisão das nascentes (R47, no [Estacionamento](README.md#estacionamento)): ali já se pedem o lago represado e os diques de tronco e pedra.
