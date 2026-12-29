@@ -10,6 +10,7 @@ O que já se joga (barra, toque e marca, comer, dormir, caçadores, fases, relat
 - **Aprende a forma dos animais** convivendo com eles e **absorve elementos** das plantas que come.
 - **Com o que tem no momento, resolve os desequilíbrios** do ecossistema. Explorar e interagir são o jogo.
 - **O corpo não tem necessidades nem idade:** não precisa comer, beber nem dormir e não envelhece, enquanto tudo em volta come, envelhece e morre. É indício da [simulação](narrativa.md#simulação).
+- **Sem relatório da noite, fases nem evolução do corpo** (decidido pelo operador; o jogo de hoje ainda os tem): o progresso é conhecer animais, dominar os elementos e ver o mundo mudar.
 - **Morre só por dano e volta** como slime a um mundo que seguiu em frente.
 - **Comer (pegar o elemento) e dormir (passar a noite) ficam como escolha;** frio e calor não ferem aos poucos, e o lugar difícil pede a forma certa.
 
@@ -97,7 +98,7 @@ Planta rara que devolve ao slime. Com a troca de formas, talvez fique sem funç�
 
 ## Saúde completa
 
-As barras de fome, sede e sono saem com as necessidades. **A rever com o operador** o que foi escrito com elas: as cores do modo foco, a barra em arcos e o porte por fase. A afinidade e o instinto de hoje, que desobedecem ou andam sozinhos, saem com o controle total.
+As barras de fome, sede e sono saem com as necessidades. **A rever com o operador** o que foi escrito com elas: as cores do modo foco e a barra em arcos. A afinidade e o instinto de hoje, que desobedecem ou andam sozinhos, saem com o controle total.
 
 - **Linguagem corporal** para o que não está na barra: medo, vontades e personalidade (postura, orelhas, andar, som). O medo não entra na barra.
 - **Salvamento de emergência:** poucas cargas, invisíveis e raras, que só se ativam em condições específicas.
@@ -124,7 +125,7 @@ As barras de fome, sede e sono saem com as necessidades. **A rever com o operado
 
 Quem joga sabe, antes de ir, se dá para passar. Vale em toda pedra e degrau, e não só na montanha.
 
-- **Três alturas fixas**, medidas do pé ao topo do apoio e multiplicadas pelo porte da fase:
+- **Três alturas fixas**, medidas do pé ao topo do apoio e multiplicadas pelo porte do animal:
   - **degrau baixo:** sobe andando;
   - **altura média:** pula de apoio em apoio;
   - **altura maior, até um limite:** agarra a borda com as patas da frente e se puxa.
@@ -152,6 +153,5 @@ A vida como corpo que aperta as necessidades vale, mas a leitura pesa: a faixa p
 ## Perguntas abertas
 
 1. **Desequilíbrios:** quais entram primeiro, como o jogador os percebe e o que se perde em cada um?
-2. **Relatório noturno e evolução por traços** (o que se joga hoje): ficam, mudam ou saem?
-3. **Salvamento de emergência:** quais condições ativam uma carga, e quantas existem?
-4. **Sem a sobrevivência:** o que o jogador sente como pressão, além dos desequilíbrios e das [pequenas interações](desafios.md#pequenas-interações-não-motivadas-decidido-pelo-operador)?
+2. **Salvamento de emergência:** quais condições ativam uma carga, e quantas existem?
+3. **Sem a sobrevivência:** o que o jogador sente como pressão, além dos desequilíbrios e das [pequenas interações](desafios.md#pequenas-interações-não-motivadas-decidido-pelo-operador)?
