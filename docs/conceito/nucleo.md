@@ -62,10 +62,11 @@ O que já se joga (barra, toque e marca, comer, dormir, caçadores, fases, relat
 
 - **Independentes da forma:** qualquer animal com qualquer elemento.
 - **Um ativo por vez,** vindo de planta que em geral não se come. Tem carga, que se reabastece na fonte. A carga só se gasta com o uso, nunca com o tempo, e dura bastante (decidido pelo operador).
-- **Barra em camadas** (ideia do operador): cada bocada põe uma fatia do elemento por cima, e o uso gasta de cima para baixo. Provar um novo custa pouco: a fatia acaba e volta o de baixo; comer até encher troca tudo.
-  - Proposta: com a barra cheia, a fatia nova toma o lugar da que está logo abaixo; uma bocada dá para usar os três comandos uma vez; o elemento nunca muda no meio de uma habilidade; dois elementos se combinam no mundo, sem poder misto.
+- **Barra em camadas** (decidido pelo operador): cada bocada põe uma fatia do elemento por cima, e o uso gasta de cima para baixo. Provar um novo custa pouco: a fatia acaba e volta o de baixo; comer até encher troca tudo.
+  - Com a barra cheia, a fatia nova toma o lugar da que está logo abaixo; uma bocada dá para usar os três comandos uma vez; o elemento nunca muda no meio de uma habilidade; dois elementos se combinam no mundo, sem poder misto.
+  - **Aparece só quando uma divisão se gasta ou se enche,** e some (decidido pelo operador). Proposta: vertical, logo acima do animal, para se ler o topo que sai primeiro; o círculo em volta dele é a outra opção.
+- **O corpo mostra o elemento ativo** (decidido pelo operador): o lobo de fogo tem chamas; acabou o fogo e resta água, cria escamas azuis. Sem carga, é o animal comum.
 - **A fonte nunca é uma planta só:** onde há uma, há várias juntas, para se abastecer, e as fontes têm certa abundância no mundo (decidido pelo operador).
-- O jogo de hoje tem quatro habilidades de teste (fogo, água, vento e cratera).
 
 | elemento | planta | onde leva |
 |---|---|---|
