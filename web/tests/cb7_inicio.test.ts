@@ -1,6 +1,4 @@
-import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { NOMES_JOBS } from '../src/registro_desempenho';
 import { alturaJogoEm } from '../src/sim/mapa/altura_jogo';
 import { TAMANHO_CHUNK } from '../src/sim/mapa/campo';
 import { gerarJanela } from '../src/sim/mapa/janela';
@@ -16,6 +14,7 @@ import { DENSIDADE_ARVORES_JOGO, DENSIDADE_SUB_BOSQUE_JOGO } from '../src/sim/ma
 import { entradaFloraDoChunk, planejarFlora, resumoDaFlora } from '../src/sim/flora_plano';
 import { floraDoJogo } from './apoio/flora';
 import { janelaComVegetacao } from './apoio/janelas_flora';
+import { montagemDeTeste } from './apoio/montagem_node';
 
 const RESUMO = resumoDaFlora(floraDoJogo());
 const BAIXAS = new Set(['samambaia', 'sub_bosque', 'arbusto', 'urze']);
@@ -51,12 +50,13 @@ describe('CB7 — onde ela nasce não há marca', () => {
     }
   });
 
-  it('nenhuma clareira é desenhada no chão: o chunk só monta o que está em `NOMES_JOBS`', () => {
-    expect(NOMES_JOBS).not.toContain('pois');
-    const fonte = readFileSync(new URL('../src/mundo_chunks.ts', import.meta.url), 'utf8');
-    expect(Number(/JOBS_POR_CHUNK = (\d+)/.exec(fonte)![1])).toBe(NOMES_JOBS.length);
-    expect(fonte).not.toMatch(/CircleGeometry/);
-  });
+  it('nenhuma clareira é desenhada no chão: o chunk do início só tem o que os outros têm', () => {
+    const { semente, x, z, veg } = casos[0], chunk = montagemDeTeste()(Math.floor(x / TAMANHO_CHUNK), Math.floor(z / TAMANHO_CHUNK), { mapa: gerarJanela(origem(x), origem(z), semente), vegetacao: veg }, new Map());
+    while (!chunk.passoJob());
+    const conhecidos = ['terreno_gerado', 'relevo', 'lago_rio', 'flora_detalhada', 'sombra-moita-beira', 'grama'];
+    expect(chunk.grupo.children.map((c) => c.name).filter((n) => !conhecidos.includes(n))).toEqual([]);
+    expect(chunk.grupo.children.length).toBeGreaterThan(3);
+  }, 60_000);
 
   it('as plantas baixas nascem ali como em volta, menos em cima dela', () => {
     let dentro = 0, volta = 0;

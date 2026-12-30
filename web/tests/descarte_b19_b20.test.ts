@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { criarCamadasFruto, type CamadaFruto } from '../src/frutos_view';
-import { descartarObjetos } from '../src/mundo_chunks';
+import { descartarObjetos } from '../src/fila_descarte';
 import { PASSO_FRUTO } from '../src/sim/frutos';
 
 /**

@@ -16,6 +16,8 @@ import { clamp01, fbm, hash2, ridged, ruidoValor, smoothstep } from './ruido';
 
 export const SEMENTE_MUNDO = 20261130;
 export const TAMANHO_CHUNK = 16;
+/** A chave de um chunk nas memórias, no cache da cena e na fila do coordenador. */
+export const chaveChunk = (cx: number, cz: number): string => `${cx},${cz}`;
 export const CHUNKS_JANELA = 5;
 export const LARGURA_JANELA = 80;
 export const ALTURA_JANELA = 80;

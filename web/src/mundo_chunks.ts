@@ -15,6 +15,12 @@
  * - lobo (`world_gen.carregarLobo`), luz/sol, vento e nuvens — os sistemas que
  *   o `main` já atualiza por quadro.
  *
+ * O dono aqui é a JANELA: o que está na cena, a troca (`aplicar`), o preparo da
+ * seguinte e o boot. O chunk tem dono próprio: monta e se solta no
+ * `montagem_chunk`, é guardado, trocado e despejado pelo `cache_chunks`, refeito
+ * pela cratera no `chunks_refeitos`, andado pelo `passo_chunks` e solto aos
+ * poucos pela `fila_descarte`.
+ *
  * O que esta camada NÃO faz: clima, HUD, gestos, partículas e superfície são
  * do `main`/`sim`. Ela só entrega um `World` compatível e sabe se reconstruir
  * quando a janela anda, sem recriar o lobo, a luz, o vento ou as nuvens.
@@ -32,26 +38,16 @@ import {
   construirMata,
   type MataGerada,
 } from './world_gen';
-import { receberFormas } from './sim/mapa/formacoes_montanha';
-import { pintarRochas } from './rocha_montanha_view';
-import {
-  comBiomasRelevo,
-  geometriaAguaInterior,
-  geometriaDaLamina,
-  vivaDoChunk,
-  malhaTerrenoRelevo,
-  terrenoAosPoucos,
-  margemDoChunk,
-  semearMargemDoChunk,
-  tetoDoChunk,
-  PALETA_AGUA_INTERIOR,
-} from './terreno_relevo_view';
+import { criarCacheDeChunks, CHUNKS_JANELA_CENA } from './cache_chunks';
+import { criarChunksRefeitos, type PreparoDeChunks } from './chunks_refeitos';
+import { criarFilaDescarte, descartarObjetos } from './fila_descarte';
+import { criarMontagemDeChunk, JOBS_POR_CHUNK, type ChunkCena } from './montagem_chunk';
+import { criarPassoDosChunks, type PassoDosChunks } from './passo_chunks';
+import { comBiomasRelevo, PALETA_AGUA_INTERIOR } from './terreno_relevo_view';
 import { ceder } from './ceder';
 import { criarChao, type Chao } from './chao_view';
-import { configurarEstiloAgua, copiarFundoAgua, ligarSplatAgua, materialAguaRasa } from './agua_relevo_view';
-import { andar, type AosPoucos } from './sim/aos_poucos';
+import { configurarEstiloAgua, ligarSplatAgua, materialAguaRasa } from './agua_relevo_view';
 import { lerVolume } from './sim/relevo';
-import { velocidadeCorrenteza } from './sim/agua_fluidez';
 import {
   criarSistemaGrama,
   type CamadasGrama,
@@ -59,7 +55,7 @@ import {
   type MalhasGrama,
   type SistemaGrama,
 } from './grama_view';
-import { criarMaterialRelevo, criarRelevo, type Relevo } from './relevo_view';
+import { criarMaterialRelevo, type Relevo } from './relevo_view';
 import { criarFolhagem, type UniformesFolhagem } from './folhagem_view';
 import { criarOclusao, type UniformesOclusao } from './oclusao_view';
 import { criarNuvens, comSombraDeNuvens, type NuvensUniforms } from './nuvens';
@@ -67,8 +63,6 @@ import {
   carregarFloraDetalhada,
   carregarFloraF1,
   criarSistemaFlora,
-  entradaFloraDoChunk,
-  vegetacaoEmVolta,
   resumoDaFlora,
   type CenaFlora,
   type FloraAsset,
@@ -77,7 +71,8 @@ import {
 } from './flora_detalhada';
 import type { FloraTipada, TipoFlora } from './sim/flora_plano';
 import { Agua } from './sim/agua';
-import { refazerBolsoes } from './sim/chuva_agua';
+import { aguaSobreSelo, soltarTrechos } from './sim/mapa/agua_solta';
+import type { DadosDoChunk, FonteChunk } from './sim/mapa/dados_chunk';
 import {
   aguaEstaticaDaJanela,
   alturaVisivel,
@@ -102,6 +97,7 @@ import {
   ALTURA_JANELA,
   LARGURA_JANELA,
   TAMANHO_CHUNK,
+  chaveChunk,
 } from './sim/mapa/campo';
 import { inicioDoMundo } from './sim/mapa/inicio';
 import type { MapaGerado } from './sim/mapa/janela';
@@ -110,36 +106,23 @@ import {
   DENSIDADE_ARVORES_JOGO,
   DENSIDADE_SUB_BOSQUE_JOGO,
   chunksDaJanela,
-  floraDoChunkAosPoucos,
   type DadosJanelaPreparados,
   type FloraChunk,
   type MargemChunk,
 } from './sim/mapa/preparo';
-import { quedasDoChunk } from './sim/mapa/traco_queda';
-import { gramaDosChunks, gramaDosChunksAosPoucos } from './sim/mapa/grama_chunk';
+import { gramaDosChunks } from './sim/mapa/grama_chunk';
 import type { GramaChunk } from './sim/mapa/repartir_grama';
-import { type MemoChunks } from './sim/mapa/regiao';
+import type { MemoChunks } from './sim/mapa/regiao';
 import type { ChunkMapa } from './sim/mapa/chunk';
-import type { DadosChunks } from './prefetch_worker';
-import { pesoSoltoDoChunk, regiaoDoChunk, relevoDoChunkComRegiao } from './sim/mapa/margem_chunk';
-import type { ChunkRelevo } from './sim/mapa/relevo_chunk';
 import {
-  celulasDoSelo,
   crateras,
-  edicoesTocamChunk,
-  selosAlcancamChunk,
-  trechoSolto,
   fundoDeCratera,
   removerArvoresDasCrateras,
   type CampoEditavel,
   type EdicaoRelevo,
   contribuicao,
 } from './sim/mapa/edicao_relevo';
-import { aguaFixaEm } from './sim/mapa/relevo';
-import {
-  alturaChao,
-  chaoMedioDaCelula,
-} from './sim/mapa/altura_jogo';
+import { alturaChao } from './sim/mapa/altura_jogo';
 import { mascaraGrama } from './sim/vegetacao';
 import type { LoteGrama } from './sim/grama_lote';
 import { Mundo, SUPERFICIE, type ObjetoMapa, type Terrenos } from './sim/mundo';
@@ -153,16 +136,11 @@ import estiloJson from '../../dados/estilo.json';
 import { lerEstilo } from './estilo';
 import { configurarEstiloChao } from './estilo_chao';
 import { congelarFixo, fecharRamo } from './matrizes_fixas';
-import { GradeDoChao, adiantarMedida } from './sombra_altura';
-import { subidaCheia, subirDaFila } from './subida_adiantada';
-import { adiantarCaixa } from './recorte_chunks';
-import { adiantarRecorteFlora } from './recorte_flora';
-import { adiantarRecorteGrama } from './recorte_grama';
-import { podeFazerSombra } from './sombra_chao';
+import { GradeDoChao } from './sombra_altura';
 import type { ChaoDaSombra } from './sombra_tela';
-import { chaveDoBloco, criarBlocosDaSombra, type GerenteBlocosSombra } from './sombra_blocos';
+import { criarBlocosDaSombra, type GerenteBlocosSombra } from './sombra_blocos';
 import { invalidarSombra } from './sombra_cache';
-import { adiantarRamo, dividirEmRamos } from './percurso_cena';
+import { dividirEmRamos } from './percurso_cena';
 import { criarEsmaecer, marcarEsmaecivel } from './sombra_esmaecer';
 import { compilarFaltantes, registrarAquecimento } from './aquecer_programas';
 import { MONTANHA } from './sim/mapa/montanha';
@@ -198,68 +176,6 @@ export function assetFloraAtual(): FloraAsset | null {
   return assetFloraCena;
 }
 
-/** Chunks por lado da janela da cena (a mesma 5×5 da simulação). */
-const CHUNKS_JANELA_CENA = LARGURA_JANELA / TAMANHO_CHUNK;
-/**
- * Chunks além da janela que continuam guardados depois de sair dela (fora da
- * tela): voltar até 1 chunk atrás não remonta nada (2026-12-03).
- */
-export const RETENCAO_CHUNKS = 1;
-
-/**
- * Etapas da montagem de um chunk (`criarChunk`): região e relevo do chunk,
- * margem da água, malha do terreno e casca do relevo (L7: cada par em dois
- * jobs), lâmina d'água, flora, plantio, malhas da grama, medidas da sombra e, DS23, cortes e subida à GPU. O progresso da janela conta por elas.
- */
-const JOBS_POR_CHUNK = 12;
-/** DS23: o job que manda os buffers à GPU (`subida_adiantada`). */
-const JOB_SUBIDA = 11;
-/** B115: o job do plantio, que a cena adianta quando o Worker atrasa (`plantarAntes`). */
-const JOB_PLANTIO = 7;
-/** B115: até onde (u) do chunk o plantio lê o chão, com folga. */
-const LE_EM_VOLTA = 32;
-/** DS23: quanto dura (ms) cada passo do job que adianta os cortes. */
-const PASSO_CORTES_MS = 1;
-/** DS23: e de cada passo da malha do terreno, do plantio e das malhas da grama. */
-const PASSO_MALHAS_MS = 1.5;
-const agoraDoPasso = (): number => performance.now();
-/** A luz a pino: o declive do chão se mede uma vez e vale para qualquer sol. */
-const A_PRUMO = new THREE.Vector3(0, -1, 0);
-
-/**
- * L7: estimativa (ms) de cada job da montagem, média móvel do que ele levou
- * nos últimos chunks (`passoChunks`).
- */
-const ESTIMATIVA_JOB: number[] = [];
-const PESO_ESTIMATIVA = 0.3;
-
-/**
- * Lote 8: o job mais lento de uma chamada de montagem (índice em
- * `registro_desempenho.NOMES_JOBS`, a ordem dos jobs do chunk; −1 = nenhum).
- */
-export interface PicoPasso {
-  job: number;
-  ms: number;
-  cx: number;
-  cz: number;
-  /** O chunk tinha os dados do Worker. */
-  dados: boolean;
-  /** Jobs rodados na chamada. */
-  jobs: number;
-}
-
-/**
- * Medidor opcional de cada job da montagem de chunk (índice em `NOMES_JOBS`, ms, chunk,
- * se tinha os dados do Worker): a simulação de corrida (`bench/corrida_cpu`)
- * o liga para achar o job que estoura o orçamento. `null` no jogo.
- */
-export type MedidorJobs = (job: number, ms: number, cx: number, cz: number, comDados: boolean) => void;
-let medidorJobs: MedidorJobs | null = null;
-/** @soTeste o bench da corrida (`bench/corrida_cpu`) mede com ele cada job da montagem. */
-export function definirMedidorJobs(m: MedidorJobs | null): void {
-  medidorJobs = m;
-}
-
 // --- conversões puras -------------------------------------------------------
 
 /** Canto de mundo da janela que abriga o selo de início, em múltiplos de 16. */
@@ -288,6 +204,9 @@ export function alturaDoLeito(mapa: MapaGerado, x: number, z: number): number {
 
 /** Copas para as partículas: a regra mora na simulação (M-L8). */
 export { copasDoChao, copasParaParticulas };
+
+/** A água que o selo solta: a conta mora na simulação (`sim/mapa/agua_solta`). */
+export { aguaSobreSelo };
 
 /**
  * Árvores da janela no formato do construtor de cena (`natureza.Arvore`).
@@ -574,138 +493,6 @@ export function campoAguaDaJanela(mapa: MapaGerado, cfg: unknown = {}, estatico?
   return agua;
 }
 
-/** Fundura (u) que uma célula fixa precisa ter para ser fonte do trecho solto. */
-const FONTE_MIN = 0.03;
-
-/** O rio do MAPA numa célula `~`: nível, rumo e velocidade (não mudam com os selos) e a fundura sobre o chão de agora. */
-interface RioDaCelula { nivel: number; dir: { x: number; y: number }; vel: number; prof: number }
-
-/**
- * RIO INTERATIVO (2026-12-04): as células fixas (`~`) a até `raioSoltura` de
- * um selo viram água comum da grade, com a profundidade que tinham; as fixas
- * vizinhas delas viram fronteira que alimenta e sorve (o rio de fora continua
- * entrando e saindo).
- *
- * O trecho que ficaria sem nenhuma fixa de montante com água é o começo do rio:
- * solto inteiro, ele seca. A célula mais alta dele segue fixa, no nível do rio,
- * e alimenta o resto. Só em água que corre: a lagoa solta não tem de onde encher.
- *
- * Função de TODOS os selos do campo e do rio do mapa: a cratera ao vivo, a
- * janela nova e o save chegam ao mesmo trecho e às mesmas fontes, em qualquer
- * ordem de crateras. Devolve quantas células soltou.
- */
-export function soltarTrechos(agua: Agua, mapa: MapaGerado, selos: readonly EdicaoRelevo[]): number {
-  if (!selos.length) return 0;
-  const L = mapa.largura, [ox, oz] = mapa.origem;
-  const ehAgua = (x: number, z: number): boolean => mapa.celulas[z]?.[x] === '~';
-  const cavadas = new Set(selos.flatMap((e) => celulasDoSelo(e))
-    .filter(([x, z]) => x >= ox && x < ox + L && z >= oz && z < oz + mapa.altura).map(([x, z]) => (z - oz) * L + x - ox));
-  const chaoDe = (i: number): number =>
-    cavadas.has(i) && mapa.relevo ? chaoMedioDaCelula(mapa.relevo, ox + (i % L), oz + Math.floor(i / L)) : agua.chao[i];
-  const rios = new Map<number, RioDaCelula>();
-  const rio = (i: number): RioDaCelula => {
-    let r = rios.get(i);
-    if (!r) {
-      const a = aguaFixaEm(ox + (i % L) + 0.5, oz + Math.floor(i / L) + 0.5, mapa.semente);
-      r = a
-        ? { nivel: a.nivel, dir: a.direcao, vel: velocidadeCorrenteza(a.declive, a.tipo), prof: a.nivel - chaoDe(i) }
-        : { nivel: -Infinity, dir: { x: 0, y: 1 }, vel: 0, prof: 0 };
-      rios.set(i, r);
-    }
-    return r;
-  };
-  const solto = new Set<number>();
-  for (let z = 0; z < mapa.altura; z++) for (let x = 0; x < L; x++) {
-    if (ehAgua(x, z) && trechoSolto(selos, ox + x + 0.5, oz + z + 0.5)) solto.add(z * L + x);
-  }
-  // A fixa sem água não dá nem passa água.
-  const molhada = (x: number, z: number): boolean => ehAgua(x, z) && (solto.has(z * L + x) || rio(z * L + x).prof >= FONTE_MIN);
-  // As vizinhas de onde a água passa: pelos lados e, no riacho estreito em
-  // diagonal, pela quina (a célula seguinte dele só encosta por ela).
-  const vizinhas = (i: number): Array<{ j: number; quina: boolean }> => {
-    const x = i % L, z = (i - x) / L, v: Array<{ j: number; quina: boolean }> = [];
-    for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
-      if ((!dx && !dz) || !molhada(x + dx, z + dz)) continue;
-      const quina = dx !== 0 && dz !== 0;
-      if (!quina || (!molhada(x + dx, z) && !molhada(x, z + dz))) v.push({ j: (z + dz) * L + x + dx, quina });
-    }
-    return v;
-  };
-  // As nascentes, trecho a trecho.
-  const nascentes: number[] = [], visto = new Set<number>();
-  for (const i0 of solto) {
-    if (visto.has(i0)) continue;
-    visto.add(i0);
-    const fila = [i0];
-    let fonteAlta = -Infinity, alta = -1;
-    for (let k = 0; k < fila.length; k++) {
-      const i = fila[k], r = rio(i);
-      if (r.vel > 0 && r.prof >= FONTE_MIN && (alta < 0 || r.nivel > rio(alta).nivel)) alta = i;
-      for (const { j } of vizinhas(i)) {
-        if (!solto.has(j)) {
-          if (rio(j).nivel >= r.nivel - 1e-4) fonteAlta = Math.max(fonteAlta, rio(j).nivel);
-        } else if (!visto.has(j)) {
-          visto.add(j);
-          fila.push(j);
-        }
-      }
-    }
-    // A fixa mais baixa que o topo do trecho está rio abaixo: não o enche.
-    if (alta >= 0 && fonteAlta < rio(alta).nivel - FONTE_MIN) nascentes.push(alta);
-  }
-  let n = 0;
-  const cel = (i: number): Vec2i => ({ x: i % L, y: Math.floor(i / L) });
-  for (const i of solto) if (!nascentes.includes(i) && agua.soltar(cel(i))) n++;
-  for (const i of nascentes) {
-    // Um selo anterior pode tê-la soltado, ou este ter cavado o chão dela.
-    const r = rio(i);
-    if (!agua.rios.has(i) || agua.chao[i] !== Math.fround(chaoDe(i))) {
-      agua.soltar(cel(i));
-      agua.alterarChao(cel(i), chaoDe(i));
-    }
-    // No trecho solto o rastro e o desenho leem VAZÃO (velocidade × fundura), como na grade.
-    agua.rio(cel(i), r.prof, r.dir, r.vel * r.prof, true);
-  }
-  // Fronteira: só a fixa de MONTANTE (ou do mesmo nível, como o lago) alimenta;
-  // a de jusante só sorve. Assim um aterro no leito corta a água abaixo dele.
-  for (const i of solto) {
-    if (agua.rios.has(i)) continue;
-    for (const { j, quina } of vizinhas(i)) {
-      if (agua.rios.has(j) && rio(j).nivel >= rio(i).nivel - 1e-4) agua.alimentar(cel(j));
-      if (quina) agua.ligarQuina(cel(i), cel(j));
-    }
-  }
-  return n;
-}
-
-/**
- * T6: depois que um selo entrou no campo da janela, o chão da água de grade nas
- * células que ele alcança passa a ser o novo chão médio, e a água dali volta a
- * escorrer (a cratera junta, o aterro represa). O rio/lago fixo a até
- * `raioSoltura` do selo vira água comum antes (rio interativo), então a
- * cratera ao lado do rio enche e o aterro no leito represa. Devolve quantas
- * células de chão mudaram.
- */
-export function aguaSobreSelo(agua: Agua, mapa: MapaGerado, selo: EdicaoRelevo): number {
-  const relevo = mapa.relevo;
-  if (!relevo) return 0;
-  // Rio interativo: o trecho em volta do selo solta antes, para o chão novo
-  // valer também sob a água que era fixa.
-  soltarTrechos(agua, mapa, (relevo as CampoEditavel).selos ?? [selo]);
-  let n = 0;
-  const mudadas: Vec2i[] = [];
-  for (const [wx, wz] of celulasDoSelo(selo)) {
-    const c: Vec2i = { x: wx - mapa.origem[0], y: wz - mapa.origem[1] };
-    if (!agua.dentro(c) || agua.rios.has(agua.indice(c))) continue;
-    const antes = agua.chao[agua.indice(c)];
-    agua.alterarChao(c, chaoMedioDaCelula(relevo, wx, wz));
-    if (agua.chao[agua.indice(c)] !== antes) n++;
-    mudadas.push(c);
-  }
-  refazerBolsoes(agua, { x: mapa.origem[0], y: mapa.origem[1] }, mapa.semente, mudadas, (x, z) => mapa.celulas[z]?.[x] === '~');
-  return n;
-}
-
 // --- cena -------------------------------------------------------------------
 
 /**
@@ -746,98 +533,6 @@ export interface DadosConteudo {
   margens?: readonly MargemChunk[];
   /** Flora dos chunks pedidos, planejada pelo Worker (mesma regra de validade da água). */
   floras?: readonly FloraChunk[];
-}
-
-/**
- * UM CHUNK DA CENA (etapa 2, 2026-12-03): terreno + casca, flora e grama
- * de 16×16 células, montado UMA vez e guardado enquanto estiver perto.
- */
-export interface ChunkCena {
-  readonly chave: string;
-  readonly cx: number;
-  readonly cz: number;
-  /** Grupo do chunk: só entra na cena (`chunks`) quando a janela dele vale. */
-  readonly grupo: THREE.Group;
-  /** Quantas janelas (a atual e as em preparo) usam este chunk. */
-  usos: number;
-  readonly pronto: boolean;
-  /**
-   * L4: o chunk tem os dados do Worker (nasceu com o lote da grama ou os
-   * recebeu em `receberDados`). Sem eles, a fila por chunk não o monta: só o
-   * último recurso (`montarChunkJa`), que calcula tudo no quadro.
-   */
-  readonly temDados: boolean;
-  /** L4: algum job já rodou (os dados não mudam mais). */
-  readonly iniciado: boolean;
-  /** B115: o lote da grama está feito (do Worker ou daqui). */
-  readonly plantado: boolean;
-  /** B115: planta a grama antes dos outros jobs, até o relógio passar de `fim`; o que o Worker mandar no meio ainda vale. Devolve `plantado`. */
-  plantar(fim: number): boolean;
-  /** L7: o índice do próximo job (0 até `JOBS_POR_CHUNK`). */
-  readonly proximoJob: number;
-  readonly medicao: {
-    terrenoMs: number;
-    relevoMs: number;
-    floraMs: number;
-    gramaMs: number;
-    /** Mar do chunk (T2: o mar é por chunk, só onde há chão submerso). */
-    marMs: number;
-    triangulosTerreno: number;
-    triangulosGrama: number;
-  };
-  readonly grama: MalhasGrama | null;
-  readonly relevo: Relevo | null;
-  readonly flora: CenaFlora | null;
-  /** A5: rochas e troncos caídos da flora deste chunk que tocam a água fixa. */
-  readonly obstaculosAgua: readonly ObstaculoAgua[];
-  /** R7: pedras e troncos caídos deste chunk como colisores do corpo (m). */
-  readonly colisoresCorpo: readonly ColisorMundo[];
-  /** R6: as árvores caídas deste chunk (`sim/caidas`). */
-  readonly caidas: readonly FormaCaida[];
-  /** R14: os arbustos e as moitas deste chunk (abrigo). */
-  readonly abrigos: readonly PlantaChao[];
-  /** Um job da montagem (terreno, flora, grama). `true` = pronto. */
-  passoJob(): boolean;
-  /** DS23: o próximo job é a subida, e a GPU já levou o que cabe neste quadro. */
-  esperaQuadro(): boolean;
-  /** Etapas do descarte, independentes e idempotentes (como as da janela). */
-  passosDescarte(): Array<() => void>;
-  /**
-   * M-L6: dados do Worker que chegaram depois da criação (chunk refeito por
-   * uma cratera). Só valem antes do primeiro job; `baseSelos` é quantos selos
-   * o Worker viu.
-   */
-  receberDados(d: DadosDoChunk): boolean;
-  /**
-   * L4: um selo depois dos dados do Worker alcança o chunk e nenhum job rodou:
-   * solta os dados (o chunk volta a "sem dados" e a fila pede de novo ao
-   * Worker, em vez de calcular margem, lâmina e flora no quadro). Devolve se
-   * soltou.
-   */
-  soltarDadosVelhos(): boolean;
-}
-
-/**
- * M-L6: pede ao Worker os dados de chunks (grama, relevo, margem, lâmina,
- * flora) da janela de canto `origem`, com os selos dados; `false` se não há
- * Worker. `responder(null)`: ele falhou.
- */
-export type PreparoDeChunks = (
-  origem: [number, number],
-  chunks: Array<[number, number]>,
-  edicoes: readonly EdicaoRelevo[],
-  responder: (dados: DadosChunks | null) => void
-) => boolean;
-
-/** M-L6: quanto o chunk refeito espera o Worker antes de montar na thread principal. */
-export const ESPERA_REFEITO_MS = 8000;
-
-/** M-L6: o que o Worker prepara de um chunk refeito. */
-export interface DadosDoChunk {
-  lote: LoteGrama | null;
-  agua?: MargemChunk;
-  flora?: FloraChunk;
-  baseSelos: number;
 }
 
 /**
@@ -890,157 +585,7 @@ export interface ConteudoJanela {
   dispose(): void;
 }
 
-/**
- * Uma janela na fila de descarte: as etapas que faltam e onde elas pararam.
- */
-export interface JanelaEmDescarte {
-  passos: Array<() => void>;
-  /** Índice da PRÓXIMA etapa a executar. */
-  proximo: number;
-}
-
-/** O que uma passada da fila de descarte fez. */
-export interface DescarteFeito {
-  /** Janelas que terminaram de ser soltas nesta passada. */
-  janelas: number;
-  /** Etapas executadas nesta passada. */
-  etapas: number;
-}
-
-/**
- * DESCARTA FATIADO (2026-11-30): solta as janelas antigas em ETAPAS.
- *
- * Antes a fila era uma janela por vez e `processarDescarte` executava no mínimo
- * uma janela inteira por quadro, mesmo estourando o orçamento — então logo
- * depois de cada shift havia outro engasgo, com terreno, flora, grama e mar
- * (GPU e textura) caindo todos no mesmo quadro.
- *
- * Executa etapas enquanto houver fila e o orçamento permitir; se o orçamento já
- * estourou, executa UMA etapa e para: progresso garantido, mas pequeno. Com
- * orçamento 0 cada chamada solta exatamente uma etapa — é o caso do teste.
- * `agora` é injetável para o teste medir o orçamento sem relógio real.
- */
-export function executarDescarte(
-  fila: JanelaEmDescarte[],
-  orcamentoMs: number,
-  agora: () => number = () => performance.now()
-): DescarteFeito {
-  const t0 = agora();
-  let janelas = 0;
-  let etapas = 0;
-  while (fila.length) {
-    if (etapas > 0 && agora() - t0 >= orcamentoMs) break;
-    const janela = fila[0];
-    if (janela.proximo >= janela.passos.length) {
-      // Janela sem etapas (ou já terminada): sai da fila sem gastar orçamento.
-      fila.shift();
-      janelas++;
-      continue;
-    }
-    const passo = janela.passos[janela.proximo];
-    janela.proximo++;
-    etapas++;
-    passo();
-    if (janela.proximo >= janela.passos.length) {
-      fila.shift();
-      janelas++;
-    }
-  }
-  return { janelas, etapas };
-}
-
-/** M-L9: um chunk refeito por um selo, montando escondido até trocar o velho. */
-export interface ChunkRefeito<C = ChunkCena> {
-  readonly chave: string;
-  /** O chunk que estava no cache quando o selo chegou (e continua na tela). */
-  readonly velho: C;
-  readonly novo: C & { passoJob(): boolean; esperaQuadro?(): boolean };
-  /** Os chunks do mesmo tiro trocam juntos (sem meia cratera com a borda do chunk). */
-  lote: number;
-  /** O novo terminou de montar (espera os outros do lote). */
-  pronto?: boolean;
-  /** M-L6: os dados do Worker ainda não chegaram: o novo não monta. */
-  espera?: () => boolean;
-}
-
-/**
- * B32: um selo novo pega o chunk `chave` que ainda montava: ele sai da fila (é
- * devolvido, para o descarte) e os outros do tiro dele passam a esperar o tiro
- * novo, `lote`. Trocando antes, mostrariam a 1ª cratera cortada na divisa.
- */
-export function tirarDaFila<C>(fila: Array<ChunkRefeito<C>>, chave: string, lote: number): ChunkRefeito<C> | null {
-  const i = fila.findIndex((r) => r.chave === chave);
-  if (i < 0) return null;
-  const [antigo] = fila.splice(i, 1);
-  for (const r of fila) if (r.lote === antigo.lote) r.lote = lote;
-  return antigo;
-}
-
-/** O que uma passada da fila de chunks refeitos fez. */
-export interface RefeitosFeitos {
-  /** Chunks trocados na cena nesta passada. */
-  trocados: number;
-  /** Chunks prontos cujo velho já tinha saído do cache (o novo foi solto). */
-  perdidos: number;
-  /** Jobs de montagem executados. */
-  jobs: number;
-}
-
-/**
- * M-L9 (2026-12-14): MONTA OS CHUNKS REFEITOS FORA DO QUADRO DO TIRO. Antes a
- * cratera remontava os chunks alcançados inteiros no mesmo quadro (100–550 ms
- * medidos no node, o pior com água). Agora `refazerChunks` só enfileira e esta
- * passada, uma por quadro, executa jobs (relevo, margem, malha, lâmina, flora,
- * grama) até o orçamento — sempre pelo menos um, para andar. Os chunks
- * de um mesmo tiro (`lote`) trocam juntos, quando o último fica pronto; cada
- * um troca o velho só se o velho AINDA está no cache (`vale`) — senão ele foi
- * despejado ou trocado, e o novo vai para o descarte (`soltar`), sem segurar
- * o resto do lote. `agora` é injetável para o teste medir o orçamento sem
- * relógio real.
- */
-export function executarRefeitos<C>(
-  fila: Array<ChunkRefeito<C>>,
-  orcamentoMs: number,
-  vale: (r: ChunkRefeito<C>) => boolean,
-  trocar: (r: ChunkRefeito<C>) => void,
-  soltar: (r: ChunkRefeito<C>) => void,
-  agora: () => number = () => performance.now()
-): RefeitosFeitos {
-  const t0 = agora();
-  const feito: RefeitosFeitos = { trocados: 0, perdidos: 0, jobs: 0 };
-  while (fila.length) {
-    // O velho saiu antes da troca: não monta (nem espera) mais nada dele.
-    for (let i = fila.length - 1; i >= 0; i--) {
-      if (vale(fila[i])) continue;
-      soltar(fila[i]);
-      fila.splice(i, 1);
-      feito.perdidos++;
-    }
-    // Lotes inteiros prontos trocam juntos.
-    for (let i = 0; i < fila.length; i++) {
-      const lote = fila[i].lote;
-      if (!fila.every((r) => r.lote !== lote || r.pronto)) continue;
-      for (let j = 0; j < fila.length; ) {
-        if (fila[j].lote !== lote) {
-          j++;
-          continue;
-        }
-        trocar(fila[j]);
-        fila.splice(j, 1);
-        feito.trocados++;
-      }
-      i = -1;
-    }
-    const r = fila.find((x) => !x.pronto && !x.espera?.() && !x.novo.esperaQuadro?.());
-    if (!r) break;
-    if (feito.jobs > 0 && agora() - t0 >= orcamentoMs) break;
-    feito.jobs++;
-    if (r.novo.passoJob()) r.pronto = true;
-  }
-  return feito;
-}
-
-export interface CenaJanela extends World {
+export interface CenaJanela extends World, PassoDosChunks {
   readonly origem: [number, number];
   /**
    * Altura VISÍVEL do chão num ponto de MUNDO (T2): o relevo contínuo da janela
@@ -1096,7 +641,7 @@ export interface CenaJanela extends World {
   refazerChunks(
     chunks: ReadonlyArray<readonly [number, number]>,
     /** B13: janelas em preparo (campo já com o selo) para os chunks fora da atual. */
-    outras?: ReadonlyArray<{ mapa: MapaGerado; vegetacao: VegetacaoMapa }>
+    outras?: readonly FonteChunk[]
   ): number;
   /**
    * M-L9: monta os chunks refeitos até o orçamento (pelo menos um job) e troca
@@ -1132,30 +677,8 @@ export interface CenaJanela extends World {
   chunkMontado(cx: number, cz: number): boolean;
   /** O chunk está no cache com os dados do Worker (ou já montando/montado). */
   chunkTemDados(cx: number, cz: number): boolean;
-  /**
-   * Roda jobs dos chunks da lista, na ordem, que tenham dados, até o orçamento
-   * (pelo menos um, se houver). Devolve quantos jobs rodou.
-   *
-   * L7: com `obrigatorio` falso (o quadro já fez outro trabalho), nem o
-   * primeiro job roda se a estimativa dele (média móvel do mesmo job) passa
-   * do orçamento; e entre jobs, o próximo só roda se a estimativa cabe no que
-   * resta.
-   */
-  passoChunks(orcamentoMs: number, ordem: ReadonlyArray<readonly [number, number]>, obrigatorio?: boolean): number;
-  /**
-   * B115: planta aqui, até o orçamento, a grama do chunk que o Worker ainda não mandou (o trabalho mais longo sem os dados
-   * dele); `true` com ela feita, e daí `passoChunks` o monta. O que o Worker mandar antes do primeiro job ainda vale.
-   */
-  plantarAntes(cx: number, cz: number, fonte: FonteChunk, orcamentoMs: number): boolean;
   /** B115: o plantio do chunk lê algo que um Worker ainda faz (`esperaPlantio`)? */
   plantioEspera(cx: number, cz: number): boolean;
-  /** Último recurso: monta o chunk inteiro agora (calcula o que faltar no quadro). */
-  montarChunkJa(cx: number, cz: number, fonte: FonteChunk): void;
-  /**
-   * Lote 8: o job mais lento do último `passoChunks`/`montarChunkJa` (o
-   * mesmo objeto, reescrito a cada chamada: nada alocado).
-   */
-  readonly picoPasso?: PicoPasso;
   /** Chunks do mapa que o Worker gerou: entram na memória da cena (com teto). */
   guardarMapa(chunks: readonly ChunkMapa[]): void;
   /** Chunks que `despejar` não solta (janelas em preparo, dados pedidos). */
@@ -1167,14 +690,8 @@ export interface CenaJanela extends World {
   soltarDadosVelhos(cx: number, cz: number): boolean;
 }
 
-/** L4: a janela cujo campo e vegetação um chunk usa para nascer. */
-export interface FonteChunk {
-  mapa: MapaGerado;
-  vegetacao: VegetacaoMapa;
-}
-
 /** L4: teto da memória dos chunks do mapa da cena (entre `preparar`s). */
-export const TETO_MEMO_CENA = 160;
+const TETO_MEMO_CENA = 160;
 
 /** L4: memória de chunks do mapa com teto (sai o mais antigo). */
 class MemoComTeto extends Map<string, ChunkMapa> {
@@ -1188,42 +705,6 @@ class MemoComTeto extends Map<string, ChunkMapa> {
     }
     return this;
   }
-}
-
-export function descartarObjetos(raiz: THREE.Object3D): void {
-  raiz.traverse((o) => {
-    const malha = o as THREE.Mesh;
-    if (!malha.isMesh) return;
-    // B20: a `InstancedMesh` (mata simples) solta `instanceMatrix` e
-    // `instanceColor` só no `dispose` dela; sem isto sobravam para o GC.
-    if ((malha as THREE.InstancedMesh).isInstancedMesh) (malha as THREE.InstancedMesh).dispose();
-    malha.geometry?.dispose();
-    const materiais = Array.isArray(malha.material) ? malha.material : [malha.material];
-    for (const mat of materiais) {
-      if (!mat) continue;
-      // Texturas próprias de material (o carpete da grama tem a dele) não
-      // morrem com `material.dispose`; sem isto cada shift deixaria uma na GPU.
-      const comMapas = mat as unknown as Record<string, THREE.Texture | null | undefined>;
-      for (const chave of ['map', 'alphaMap', 'normalMap', 'emissiveMap', 'roughnessMap', 'metalnessMap']) {
-        const tex = comMapas[chave];
-        if (tex && typeof tex.dispose === 'function') tex.dispose();
-      }
-      mat.dispose();
-    }
-  });
-}
-
-/** Quantos triângulos as malhas instanciadas de um grupo desenham. */
-function triangulosDoGrupo(grupo: THREE.Object3D): number {
-  let total = 0;
-  grupo.traverse((o) => {
-    const m = o as THREE.Mesh;
-    if (!m.isMesh || !m.geometry?.index) return;
-    // A gêmea do pré-passe (L2.2, `…:pre`) repete os triângulos do cartão.
-    if (m.name.endsWith(':pre')) return;
-    total += (m.geometry.index.count / 3) * ((m as THREE.InstancedMesh).count ?? 1);
-  });
-  return total;
 }
 
 export interface OpcoesCenaJanela {
@@ -1293,6 +774,9 @@ export function aquecerGeometriasFlora(sistema: SistemaFlora, asset: FloraAsset)
   cena.descartar();
   return nomes.length;
 }
+
+/** B115: até onde (u) do chunk o plantio lê o chão, com folga. */
+const LE_EM_VOLTA = 32;
 
 /** Fatia da montagem do boot com os dados do Worker, por tarefa (ms). */
 const FATIA_BOOT_MS = 24;
@@ -1432,25 +916,11 @@ export async function construirCenaJanela(
   const memoCaidas = { chunks: null as readonly ChunkCena[] | null, listas: [] as (readonly FormaCaida[])[], lista: [] as FormaCaida[] };
   let ultimaMedicao: MedicaoJanela | null = null;
   let floraLogada = false;
-  const filaDescarte: JanelaEmDescarte[] = [];
-  /** M-L9: chunks refeitos por selos, montando nos quadros seguintes ao tiro. */
-  const filaRefeitos: ChunkRefeito[] = [];
-  /** Cada chamada de `refazerChunks` (um tiro) é um lote: os chunks dele trocam juntos. */
-  let loteRefeitos = 0;
-  /** M-L6: quem pede ao Worker os dados dos chunks refeitos. */
-  let preparoDeChunks: PreparoDeChunks | null = null;
 
-  // --- CACHE DE CHUNKS (etapa 2, 2026-12-03) --------------------------------
-  //
-  // Antes cada troca de janela remontava os 25 chunks — terreno, flora,
-  // grama — para andar 16 células. Agora cada chunk é montado UMA vez e
-  // guardado: a janela seguinte reaproveita os 20 que continuam e só monta os
-  // 5 novos. Cada chunk é um grupo com as suas malhas (e as suas caixas): a
-  // câmera descarta o que está fora da tela, e a GPU só recebe o que aparece.
-  //
-  // Os grupos dos chunks vivem em `chunksGrupo`; `aplicar` põe nele os da
-  // janela atual e tira os outros (que ficam guardados se estiverem a até
-  // `RETENCAO_CHUNKS` da janela — voltar atrás não remonta nada).
+  // Cada chunk é um grupo com as suas malhas (e as suas caixas): a câmera
+  // descarta o que está fora da tela, e a GPU só recebe o que aparece.
+  // `aplicar` põe em `chunksGrupo` os da janela atual e tira os outros, que
+  // continuam guardados se estiverem por perto (`cache_chunks`).
   const chunksGrupo = new THREE.Group();
   chunksGrupo.name = 'chunks';
   congelarFixo(chunksGrupo);
@@ -1522,16 +992,7 @@ export async function construirCenaJanela(
   // Um bloco montado ou solto não refaz a lista do resto da cena.
   dividirEmRamos(blocosSombra.grupo);
   conteudo.add(blocosSombra.grupo);
-  const cache = new Map<string, ChunkCena>();
   const edicoesRelevo = opcoes.edicoes ?? ((): readonly EdicaoRelevo[] => []);
-  /**
-   * T6: as janelas vivas (a atual e as em preparo) e como trocar um chunk
-   * nelas. Um chunk refeito por uma edição do relevo substitui o velho em
-   * todas, para nenhuma pôr de volta na tela a malha de antes da cratera.
-   */
-  const trocasVivas = new Set<(velho: ChunkCena, novo: ChunkCena) => void>();
-  /** L4: chunks que `despejar` não solta (o coordenador da fila diz quais). */
-  let protegidos: ReadonlySet<string> = new Set();
   /**
    * L4: a memória dos chunks do mapa da cena, entre `preparar`s (os do
    * Worker e os gerados aqui), com teto. Usada pelos chunks da fila por chunk.
@@ -1539,565 +1000,31 @@ export async function construirCenaJanela(
   const memoCena = new MemoComTeto();
   memoCena.teto = TETO_MEMO_CENA;
 
-  const chaveDe = (cx: number, cz: number): string => `${cx},${cz}`;
-  const congelarMatrizes = (raiz: THREE.Object3D): void => {
-    raiz.traverse((o) => {
-      if (!o.matrixAutoUpdate) return;
-      o.updateMatrix();
-      o.matrixAutoUpdate = false;
-    });
-  };
-
-  /** As malhas do chunk que projetam sombra. */
-  const malhasComSombra = (raiz: THREE.Object3D): THREE.Mesh[] => {
-    const saida: THREE.Mesh[] = [];
-    raiz.traverse((o) => {
-      if ((o as THREE.Mesh).isMesh && o.castShadow) saida.push(o as THREE.Mesh);
-    });
-    return saida;
-  };
-
-  /** As malhas que o desenho do chunk visita (o que está escondido sobe quando aparecer). */
-  const malhasVisiveis = (raiz: THREE.Object3D): THREE.Mesh[] => {
-    const saida: THREE.Mesh[] = [];
-    raiz.traverseVisible((o) => {
-      if ((o as THREE.Mesh).isMesh) saida.push(o as THREE.Mesh);
-    });
-    return saida;
-  };
-
-  /** Um chunk: terreno + casca, flora e grama, montados em etapas. */
-  const criarChunk = (
-    cx: number,
-    cz: number,
-    mapaJanela: MapaGerado,
-    vegetacaoJanela: VegetacaoMapa,
-    loteDado: LoteGrama | null,
-    memo: MemoChunks,
-    /** Água (margem + lâmina) calculada pelo Worker (`undefined`: não veio, calcula aqui). */
-    aguaDada?: MargemChunk,
-    /** Flora (plano em buffers + anéis na água) feita pelo Worker. */
-    floraDada?: FloraChunk,
-    /**
-     * Quantos selos os dados do Worker viram. Ausente: os do mapa da janela
-     * (`edicoesGrama`, o pedido da janela inteira).
-     */
-    baseSelos?: number,
-    /** L4: nasce com os dados do Worker (padrão: veio o lote da grama). */
-    comDados: boolean = loteDado !== null
-  ): ChunkCena => {
-    /** LC5: a trilha que o Worker já calculou, para o chunk refeito por um selo. */
-    let trilhaDada: MargemChunk['trilha'];
-    /** R48: e as cachoeiras dele. */
-    let quedasDadas: MargemChunk['quedas'];
-    if (mapaJanela.montanha) {
-      receberFormas(mapaJanela.semente, mapaJanela.montanha);
-      pintarRochas(mapaJanela.montanha.plano.divisa);
-    }
-    let temDados = comDados;
-    const x0 = cx * TAMANHO_CHUNK;
-    const z0 = cz * TAMANHO_CHUNK;
-    const grupoChunk = new THREE.Group();
-    grupoChunk.name = `chunk:${cx},${cz}`;
-    fecharRamo(grupoChunk);
-    // L3.3: o bloco de sombra da flora deste chunk (`sombra_blocos`).
-    grupoChunk.userData.blocoSombra = chaveDoBloco(cx, cz);
-    let terreno: THREE.Mesh | null = null;
-    let relevo: Relevo | null = null;
-    let flora: CenaFlora | null = null;
-    let obstaculos: ObstaculoAgua[] = [];
-    let colisoresCorpo: ColisorMundo[] = [];
-    let caidas: FormaCaida[] = [];
-    let abrigos: PlantaChao[] = [];
-    // R14b: a sombra do sol das moitas da beira (só no passe de sombra).
-    let sombraMoitas: THREE.Mesh | null = null;
-    let grama: MalhasGrama | null = null;
-    let aguaInterior: THREE.Mesh | null = null;
-    let lote = loteDado;
-    let regiao: MapaGerado | null = null;
-    let relevoChunk: ChunkRelevo | null = null;
-    let selosDoRelevo: readonly EdicaoRelevo[] = [];
-    /** A água que o Worker mandou vale para este relevo (ver etapa 1b)? */
-    let aguaDoWorker = false;
-    /** B115: a flora planejada aqui, sem a do Worker (a obra e o resultado), e quantos selos ela viu. */
-    let obraFlora: AosPoucos<FloraChunk> | null = null;
-    let floraDaqui: FloraChunk | null = null;
-    let selosDaFlora = 0;
-    const medicao = {
-      terrenoMs: 0,
-      relevoMs: 0,
-      floraMs: 0,
-      gramaMs: 0,
-      marMs: 0,
-      triangulosTerreno: 0,
-      triangulosGrama: 0,
-    };
-    // Os dados da janela que o chunk precisa (árvores e POIs DELE) são
-    // copiados agora. O mapa e a memória de chunks da janela de origem, não: os
-    // jobs leem `mapaJanela` e `memo`, e o chunk os retém enquanto está no cache.
-    // O recorte é o mesmo do Worker (`entradaFloraDoChunk`): árvores com
-    // tronco no chunk e os POIs cuja clareira alcança a beira dele.
-    const entradaFlora = entradaFloraDoChunk(cx, cz, TAMANHO_CHUNK, vegetacaoJanela);
-    const vegetacaoFlora = entradaFlora.vegetacao;
-    const floraDaGrama = { vegetacao: vegetacaoEmVolta(cx, cz, TAMANHO_CHUNK, vegetacaoJanela), densidadeSub: DENSIDADE_SUB_BOSQUE_JOGO, densidadeArvores: DENSIDADE_ARVORES_JOGO };
-    /**
-     * L4: a partir de qual selo os dados do Worker podem estar velhos: os que
-     * ele viu (`baseSelos`) e os que o campo da janela já tem (o relevo do
-     * chunk sai dele), o menor dos dois.
-     */
-    const desdeDoWorker = (): number => {
-      const n = baseSelos ?? mapaJanela.edicoesGrama ?? 0;
-      const campoEdicoes = (mapaJanela.relevo as CampoEditavel | undefined)?.edicoes ?? 0;
-      return Math.min(n, campoEdicoes);
-    };
-
-    /**
-     * L11: os pesos do relevo que o Worker mandou com a margem, se valem pela
-     * regra dela (etapa 1b: nenhum selo que ele não viu alcança o chunk);
-     * senão `undefined` e o relevo os calcula aqui.
-     */
-    const pesosDoWorker = (): Uint8Array | undefined =>
-      aguaDada?.pesos && !selosAlcancamChunk(selosDoRelevo, desdeDoWorker(), cx, cz)
-        ? aguaDada.pesos
-        : undefined;
-    /** B115: o plantio desta thread, a meio, e quantos selos havia quando começou. */
-    let obraPlantio: AosPoucos<GramaChunk[]> | null = null;
-    let selosDoPlantio = 0;
-    let plantioFalhou = false;
-    const largarPlantio = (): void => {
-      obraPlantio?.return([]);
-      obraPlantio = null;
-    };
-    /** Anda com o plantio até o relógio passar de `fim`; `true` com o lote feito. Um selo que alcança o chunk no meio recomeça a conta: o chão mudou. */
-    const plantarAte = (fim: number): boolean => {
-      if (lote) return true;
-      if (obraPlantio && selosAlcancamChunk(edicoesRelevo(), selosDoPlantio, cx, cz)) largarPlantio();
-      if (!obraPlantio) {
-        selosDoPlantio = edicoesRelevo().length;
-        obraPlantio = gramaDosChunksAosPoucos([[cx, cz]], mapaJanela.semente, memo, mapaJanela.relevo, estiloChao, floraDaGrama);
-      }
-      // Guardada só depois de andar: a conta que falha não fica para o quadro seguinte.
-      const obra = obraPlantio;
-      obraPlantio = null;
-      const r = andar(obra, agoraDoPasso, fim);
-      if (!r.done) {
-        obraPlantio = obra;
-        return false;
-      }
-      lote = r.value[0].lote;
-      baseSelos = selosDoPlantio;
-      return true;
-    };
-    /** A casca do relevo sobre a malha do terreno (neve, lama). */
-    const cascaDoChunk = (): void => {
-      if (!terreno) return;
-      const tr = performance.now();
-      const beira = terreno.geometry.getAttribute('beiraAgua')?.array as ArrayLike<number> | undefined;
-      let temBeira = false;
-      if (beira) for (let i = 0; i < beira.length && !temBeira; i++) temBeira = beira[i] > 0 && beira[i] <= 1;
-      relevo = criarRelevo(terreno, chao.uniforms, superficieJson, nuvens, temBeira ? materialRelevoBeira : materialRelevo);
-      grupoChunk.add(relevo.mesh);
-      medicao.relevoMs += performance.now() - tr;
-    };
-    // Um job que devolve `true` continua na chamada seguinte (DO1).
-    const jobs: Array<() => boolean | void> = [
-      // 1. Terreno do chunk (T2): a malha de altura do relevo contínuo, com
-      //    as alturas copiadas do campo da janela (a mesma treliça global, então
-      //    a divisa com o vizinho é idêntica) e os pesos das células da regra,
-      //    lidos de UMA célula de vizinhança (os vizinhos são puros). A água
-      //    do chunk entra depois, só onde há lago/rio.
-      //    Em QUATRO etapas (2026-12-12): dados do relevo, margem da água,
-      //    malha do terreno e lâmina d'água — cada uma num quadro, em vez de
-      //    um bloco só que estourava o orçamento do passo. Mesmas funções, na
-      //    mesma ordem e com os mesmos selos (lidos uma vez, na 1ª etapa): a
-      //    geometria sai idêntica.
-      () => {
-        const t = performance.now();
-        selosDoRelevo = edicoesRelevo();
-        // A mesma chamada do Worker (`sim/mapa/margem_chunk`); a memória já
-        // traz os chunks do mapa que ele gerou. L7: a região aqui e o relevo
-        // sobre ela no job seguinte (as mesmas contas).
-        regiao = regiaoDoChunk(cx, cz, mapaJanela, memo);
-        medicao.terrenoMs += performance.now() - t;
-      },
-      () => {
-        if (!regiao) return;
-        const t = performance.now();
-        relevoChunk = relevoDoChunkComRegiao(cx, cz, mapaJanela, regiao, selosDoRelevo, pesosDoWorker(), aguaDada ? aguaDada.trilha : trilhaDada);
-        if (aguaDada?.blocos !== undefined) relevoChunk.blocos = aguaDada.blocos;
-        medicao.terrenoMs += performance.now() - t;
-      },
-      // 1b. Distância à margem da água (um `aguaComBordaEm` por vértice do
-      //     halo + o campo de distância): memorizada por chunk, a malha do
-      //     terreno e a lâmina leem esta mesma.
-      () => {
-        if (!relevoChunk) return;
-        const t = performance.now();
-        // A margem do Worker vale se o relevo DESTE chunk é o mesmo que ele
-        // viu: nenhum selo além dos que ele e o campo da janela já têm alcança
-        // o chunk (L4: antes, qualquer selo em qualquer lugar fazia todo chunk
-        // pré-buscado refazer margem, lâmina e flora aqui).
-        aguaDoWorker = aguaDada !== undefined && !selosAlcancamChunk(selosDoRelevo, desdeDoWorker(), cx, cz);
-        if (aguaDada && aguaDoWorker) {
-          semearMargemDoChunk(relevoChunk, aguaDada.margem, aguaDada.viva, aguaDada.teto);
-        } else {
-          margemDoChunk(relevoChunk);
-        }
-        medicao.terrenoMs += performance.now() - t;
-      },
-      // 1c. Malha do terreno e casca do relevo.
-      () => {
-        if (!relevoChunk) return;
-        const t = performance.now(), r = andar((obraTerreno ??= terrenoAosPoucos(relevoChunk)), agoraDoPasso, t + PASSO_MALHAS_MS);
-        if (!r.done) {
-          medicao.terrenoMs += performance.now() - t;
-          return true;
-        }
-        obraTerreno = null;
-        terreno = malhaTerrenoRelevo(relevoChunk, chaoMat, r.value);
-        grupoChunk.add(terreno);
-        medicao.triangulosTerreno = (terreno.geometry.index?.count ?? 0) / 3;
-        medicao.terrenoMs += performance.now() - t;
-      },
-      // 1c'. L7: a casca do relevo no job seguinte.
-      cascaDoChunk,
-
-      // 1d. Lâmina de lago/rio do chunk (`aguaFixaEm` e fluxo por vértice).
-      () => {
-        if (!relevoChunk) return;
-        const t = performance.now();
-        // A lâmina do Worker (mesmo relevo e mesmos selos: etapa 1b) só vira
-        // malha aqui; sem ela, a conta inteira. Rio interativo: o trecho em
-        // volta dos selos é desenhado pela lâmina da água de grade.
-        const geoAgua = aguaDada && aguaDoWorker
-          ? aguaDada.lamina && geometriaDaLamina(aguaDada.lamina, margemDoChunk(relevoChunk), vivaDoChunk(relevoChunk), tetoDoChunk(relevoChunk))
-          : geometriaAguaInterior(relevoChunk, pesoSoltoDoChunk(selosDoRelevo, cx, cz));
-        if (geoAgua) {
-          aguaInterior = new THREE.Mesh(geoAgua, matAguaInterior);
-          aguaInterior.name = 'lago_rio';
-          // Ordem fixa da lâmina: depois do opaco, antes das poças (3).
-          aguaInterior.renderOrder = 2;
-          // A2: a primeira lâmina do quadro copia a cena opaca (refração).
-          aguaInterior.onBeforeRender = copiarFundoAgua;
-          grupoChunk.add(aguaInterior);
-        }
-        // R48: as cachoeiras do chunk; quem as desenha é `quedas_view`, todas juntas.
-        grupoChunk.userData.quedas = aguaDada?.quedas ?? quedasDadas ?? quedasDoChunk(x0, z0, TAMANHO_CHUNK, mapaJanela.semente);
-        medicao.marMs += performance.now() - t;
-      },
-      // 2. Flora detalhada: as árvores do chunk e o sub-bosque das células
-      //    dele (a região tem 1 célula de margem, que o plano pula).
-      () => {
-        if (!sistemaFlora || !resumoFloraCena || !regiao || !relevoChunk) return;
-        const t = performance.now();
-        const selos = edicoesRelevo();
-        // O plano do Worker vale com a regra da água (etapa 1b) e se nenhum
-        // selo que chegou desde então alcança o chunk; senão planeja aqui
-        // (caminho de reserva; B115: uma parte do plano por passo, e as malhas depois).
-        const doWorker = floraDada && aguaDoWorker && !selosAlcancamChunk(selos, desdeDoWorker(), cx, cz) ? floraDada : null;
-        const dados = doWorker ?? (floraDaqui && !selosAlcancamChunk(selos, selosDaFlora, cx, cz) ? floraDaqui : null);
-        if (!dados) {
-          if (!obraFlora || selosAlcancamChunk(selos, selosDaFlora, cx, cz)) {
-            selosDaFlora = selos.length;
-            obraFlora = floraDoChunkAosPoucos(cx, cz, mapaJanela, regiao, relevoChunk, vegetacaoFlora, floraDaGrama, resumoFloraCena, [...selos], memo);
-          }
-          const r = andar(obraFlora, agoraDoPasso, t + PASSO_MALHAS_MS);
-          if (r.done) {
-            floraDaqui = r.value;
-            obraFlora = null;
-          }
-          medicao.floraMs += performance.now() - t;
-          return true;
-        }
-        // DO1: a árvore caída de espécie nova é feita antes, uma malha por vez.
-        if (sistemaFlora.prepararMalha(dados.flora)) {
-          medicao.floraMs += performance.now() - t;
-          return true;
-        }
-        flora = sistemaFlora.montarPreparada(dados.flora);
-        floraDaqui = null;
-        obstaculos = dados.obstaculos;
-        colisoresCorpo = dados.colisores ?? [];
-        caidas = dados.caidas ?? [];
-        abrigos = dados.abrigos ?? [];
-        sombraMoitas = malhaSombraMoitas(dados.sombraMoitas);
-        // AC13: a sombra da flora e das moitas da beira entra e sai aos poucos (`sombra_esmaecer`).
-        marcarEsmaecivel(flora.grupo);
-        grupoChunk.add(flora.grupo);
-        if (sombraMoitas) {
-          // As da mata que ficaram, para as etapas da GPU saberem quanto da malha é delas.
-          sombraMoitas.userData.moitasMata = abrigos.filter((a) => a.mata);
-          marcarEsmaecivel(sombraMoitas);
-          grupoChunk.add(sombraMoitas);
-        }
-        medicao.floraMs += performance.now() - t;
-      },
-      // 3. Grama: o lote veio do Worker; sem ele (corrida rara, ou chunk
-      //    refeito por um selo), calcula aqui — num job só dele (M-L9: o
-      //    plantio e as malhas juntos chegavam a ~100 ms num quadro).
-      () => {
-        const t = performance.now();
-        // T6: lote semeado antes de um selo que alcança este chunk plantaria a
-        // grama no chão velho (flutuando sobre a cratera, enterrada no aterro).
-        if (lote && edicoesTocamChunk(edicoesRelevo(), baseSelos ?? mapaJanela.edicoesGrama ?? 0, cx, cz)) lote = null;
-        const feito = plantarAte(t + PASSO_MALHAS_MS);
-        medicao.gramaMs += performance.now() - t;
-        return !feito;
-      },
-      () => {
-        const t = performance.now();
-        if (!lote) return;
-        const r = andar((obraGrama ??= sistemaGrama.malhasAosPoucos(lote, [x0, z0])), agoraDoPasso, t + PASSO_MALHAS_MS);
-        if (!r.done) {
-          medicao.gramaMs += performance.now() - t;
-          return true;
-        }
-        obraGrama = null;
-        grama = r.value;
-        grupoChunk.add(grama.grupo);
-        if (grama.pedras) {
-          marcarEsmaecivel(grama.pedras);
-          grupoChunk.add(grama.pedras);
-        }
-        medicao.gramaMs += performance.now() - t;
-        medicao.triangulosGrama = triangulosDoGrupo(grama.grupo);
-        lote = null;
-      },
-      // 4. DS37: as alturas que a sombra mede de cada malha, uma malha por vez: no quadro da troca, vinham todas juntas.
-      () => {
-        aMedir ??= malhasComSombra(grupoChunk);
-        const m = aMedir.pop();
-        if (m) {
-          adiantarMedida(m);
-          podeFazerSombra(m, A_PRUMO);
-        }
-        return aMedir.length > 0;
-      },
-      // 5. DS23: o que o primeiro desenho faria de cada malha (caixas, listas e esferas dos cortes), aos poucos: na
-      //    troca, os chunks que caem na vista juntos o faziam num quadro só.
-      () => {
-        if (!aCortar) {
-          grupoChunk.updateMatrixWorld(true);
-          // Na ordem da cena: a dona antes da gêmea dela.
-          aCortar = malhasVisiveis(grupoChunk).reverse();
-          return true;
-        }
-        for (const t = performance.now(); aCortar.length && performance.now() - t < PASSO_CORTES_MS;) {
-          const m = aCortar.pop()!;
-          const inst = m as THREE.InstancedMesh;
-          if (inst.isInstancedMesh ? inst.boundingSphere === null : m.geometry.boundingSphere === null) (inst.isInstancedMesh ? inst : m.geometry).computeBoundingSphere();
-          // A gêmea do pré-passe não sobe: divide tudo com a dona (e o material dela não se troca).
-          if (adiantarRecorteFlora(m) || adiantarRecorteGrama(m)) comCorte.add(inst.instanceMatrix);
-          else if (inst.isInstancedMesh && comCorte.has(inst.instanceMatrix)) continue;
-          aSubir.push(m);
-        }
-        if (aCortar.length) return true;
-        if (!comRamo) {
-          comRamo = true;
-          adiantarRamo(grupoChunk);
-          return true;
-        }
-        adiantarCaixa(grupoChunk);
-        return false;
-      },
-      // 6. DS23: os buffers das malhas à GPU, o que cabe em cada quadro.
-      () => {
-        subirDaFila(aSubir);
-        return aSubir.length > 0;
-      },
-    ];
-    let feitos = 0;
-    let obraTerreno: AosPoucos<THREE.BufferGeometry> | null = null;
-    let obraGrama: AosPoucos<MalhasGrama> | null = null;
-    let aCortar: THREE.Mesh[] | null = null;
-    let comRamo = false;
-    const aSubir: THREE.Mesh[] = [];
-    const comCorte = new Set<THREE.InstancedBufferAttribute>();
-    let aMedir: THREE.Mesh[] | null = null;
-
-    const chunk: ChunkCena = {
-      chave: chaveDe(cx, cz),
-      cx,
-      cz,
-      grupo: grupoChunk,
-      usos: 0,
-      medicao,
-      get pronto(): boolean {
-        return feitos >= jobs.length;
-      },
-      get temDados(): boolean {
-        return temDados;
-      },
-      get iniciado(): boolean {
-        return feitos > 0;
-      },
-      get plantado(): boolean {
-        return feitos > JOB_PLANTIO || lote !== null || plantioFalhou;
-      },
-      plantar(fim: number): boolean {
-        if (feitos > JOB_PLANTIO) return true;
-        const t = performance.now();
-        let feito = true;
-        try {
-          feito = plantarAte(fim);
-          plantioFalhou = false;
-        } catch (e) {
-          // Uma vez só: o chunk segue, e o job do plantio tenta de novo e passa adiante (`passoJob`).
-          plantioFalhou = true;
-          throw e;
-        } finally {
-          medicao.gramaMs += performance.now() - t;
-        }
-        return feito;
-      },
-      get proximoJob(): number {
-        return feitos;
-      },
-      get grama(): MalhasGrama | null {
-        return grama;
-      },
-      get relevo(): Relevo | null {
-        return relevo;
-      },
-      get flora(): CenaFlora | null {
-        return flora;
-      },
-      get colisoresCorpo(): readonly ColisorMundo[] {
-        return colisoresCorpo;
-      },
-      get obstaculosAgua(): readonly ObstaculoAgua[] {
-        return obstaculos;
-      },
-      get abrigos(): readonly PlantaChao[] {
-        return abrigos;
-      },
-      get caidas(): readonly FormaCaida[] {
-        return caidas;
-      },
-      esperaQuadro: () => feitos === JOB_SUBIDA && subidaCheia(),
-      passoJob(): boolean {
-        if (feitos >= jobs.length) return true;
-        const k = feitos;
-        const tj = medidorJobs ? performance.now() : 0;
-        let continua: boolean | void = false;
-        try {
-          continua = jobs[k]();
-        } finally {
-          // Também no erro: o job que falha não se repete todo quadro.
-          if (!continua) feitos++;
-        }
-        medidorJobs?.(k, performance.now() - tj, cx, cz, temDados);
-        // Nada dentro de um chunk se move depois de montado (vento, neve, fogo
-        // e oclusão mexem em shader/instâncias, não no objeto): a matriz é
-        // feita uma vez e o three deixa de recompor centenas delas por quadro.
-        congelarMatrizes(grupoChunk);
-        return feitos >= jobs.length;
-      },
-      receberDados(d: DadosDoChunk): boolean {
-        if (feitos > 0) return false;
-        largarPlantio();
-        lote = d.lote;
-        aguaDada = d.agua;
-        floraDada = d.flora;
-        baseSelos = d.baseSelos;
-        temDados = true;
-        return true;
-      },
-      soltarDadosVelhos(): boolean {
-        if (feitos > 0 || !temDados) return false;
-        if (!selosAlcancamChunk(edicoesRelevo(), desdeDoWorker(), cx, cz)) return false;
-        lote = null;
-        // LC5: a trilha não depende dos selos.
-        if (aguaDada) trilhaDada = aguaDada.trilha;
-        if (aguaDada) quedasDadas = aguaDada.quedas;
-        aguaDada = undefined;
-        floraDada = undefined;
-        baseSelos = undefined;
-        temDados = false;
-        return true;
-      },
-      passosDescarte(): Array<() => void> {
-        return [
-          () => {
-            grupoChunk.removeFromParent();
-            terreno?.geometry.dispose();
-            terreno = null;
-            relevo = null;
-            relevoChunk = null;
-            aguaInterior?.geometry.dispose();
-            aguaInterior = null;
-          },
-          () => {
-            obraFlora = floraDaqui = null;
-            if (!flora) return;
-            flora.descartar();
-            flora = null;
-            obstaculos = [];
-            colisoresCorpo = [];
-            caidas = [];
-            abrigos = [];
-            if (sombraMoitas) {
-              sombraMoitas.removeFromParent();
-              sombraMoitas.geometry.dispose();
-              sombraMoitas = null;
-            }
-          },
-          () => {
-            largarPlantio();
-            obraGrama?.return(undefined as never);
-            obraGrama = null;
-            if (!grama) return;
-            grama.dispose();
-            grama = null;
-          },
-        ];
-      },
-    };
-    return chunk;
-  };
-
-  /**
-   * Solta os chunks sem uso que ficaram longe da janela atual (mais de
-   * `RETENCAO_CHUNKS` chunks fora dela): saem do cache e vão para a fila de
-   * descarte em etapas, como as janelas.
-   */
-  const despejar = (): void => {
-    const cx0 = Math.floor(origem[0] / TAMANHO_CHUNK) - RETENCAO_CHUNKS;
-    const cz0 = Math.floor(origem[1] / TAMANHO_CHUNK) - RETENCAO_CHUNKS;
-    const lado = CHUNKS_JANELA_CENA + 2 * RETENCAO_CHUNKS;
-    for (const [chave, c] of cache) {
-      if (c.usos > 0 || protegidos.has(chave)) continue;
-      const perto = c.cx >= cx0 && c.cx < cx0 + lado && c.cz >= cz0 && c.cz < cz0 + lado;
-      if (perto) continue;
-      cache.delete(chave);
-      c.grupo.removeFromParent();
-      filaDescarte.push({ passos: c.passosDescarte(), proximo: 0 });
-    }
-  };
-
-  /** Lote 8: o job mais lento da última chamada de montagem (reescrito, nunca recriado). */
-  const picoPasso: PicoPasso = { job: -1, ms: 0, cx: 0, cz: 0, dados: false, jobs: 0 };
-  /** O chunk do cache; sem ele, um novo, sem dados. */
-  const noCache = (cx: number, cz: number, fonte: FonteChunk): ChunkCena => {
-    const chave = chaveDe(cx, cz);
-    let c = cache.get(chave);
-    if (!c) cache.set(chave, (c = criarChunk(cx, cz, fonte.mapa, fonte.vegetacao, null, memoCena)));
-    return c;
-  };
-  const zerarPico = (): void => {
-    picoPasso.job = -1;
-    picoPasso.ms = 0;
-    picoPasso.jobs = 0;
-  };
-  const notarPico = (job: number, ms: number, c: ChunkCena): void => {
-    picoPasso.jobs++;
-    if (ms <= picoPasso.ms) return;
-    picoPasso.job = job;
-    picoPasso.ms = ms;
-    picoPasso.cx = c.cx;
-    picoPasso.cz = c.cz;
-    picoPasso.dados = c.temDados;
-  };
+  // Os chunks: quem monta, quem solta, quem guarda e quem refaz (um arquivo cada).
+  const descarte = criarFilaDescarte();
+  const cache = criarCacheDeChunks(chunksGrupo, descarte);
+  const criarChunk = criarMontagemDeChunk({
+    chao,
+    chaoMat,
+    nuvens,
+    materialRelevo,
+    materialRelevoBeira,
+    matAguaInterior,
+    sistemaGrama,
+    sistemaFlora,
+    estiloChao,
+    edicoes: edicoesRelevo,
+    resumoFlora: resumoFloraAtual,
+  });
+  const refeitos = criarChunksRefeitos({
+    cache,
+    criar: criarChunk,
+    descarte,
+    edicoes: edicoesRelevo,
+    atual: () => conteudoAtual,
+    naJanela: (c) => conteudoAtual?.chunks.includes(c) ?? false,
+    chaoMudou: marcarChao,
+  });
 
   /**
    * L4: um chunk da janela ATUAL que terminou depois da troca entra na cena
@@ -2113,6 +1040,11 @@ export async function construirCenaJanela(
     // AC13: o chunk da faixa nova que terminou depois da troca também esmaece.
     if (esmaecerLigado) esmaecer.entrar([c.grupo], performance.now());
   };
+  const passo = criarPassoDosChunks({
+    cache,
+    noCache: (cx, cz, fonte) => cache.pegar(cx, cz) ?? cache.por(criarChunk(cx, cz, fonte, memoCena)),
+    terminou: aoTerminarChunk,
+  });
 
   /**
    * A FÁBRICA: uma janela montada em etapas. Ela não toca em nada da cena
@@ -2144,7 +1076,7 @@ export async function construirCenaJanela(
     // Os 25 chunks da janela: os guardados entram como estão; os outros são
     // criados agora (com o lote do Worker quando veio) e montados em etapas.
     const lotes = new Map<string, LoteGrama>();
-    for (const g of dados.gramaChunks) lotes.set(chaveDe(g.cx, g.cz), g.lote);
+    for (const g of dados.gramaChunks) lotes.set(chaveChunk(g.cx, g.cz), g.lote);
     const chunks: ChunkCena[] = [];
     const aMontar: ChunkCena[] = [];
     // Chunks do mapa gerados para as regiões dos chunks novos desta janela
@@ -2152,20 +1084,19 @@ export async function construirCenaJanela(
     // chunks que ela criou (cada um a retém enquanto está no cache).
     const memo: MemoChunks = new Map();
     // Os que o Worker já gerou entram prontos (a geração é pura: dá o mesmo).
-    for (const ch of dados.chunksMapa ?? []) memo.set(chaveDe(ch.cx, ch.cz), ch);
+    for (const ch of dados.chunksMapa ?? []) memo.set(chaveChunk(ch.cx, ch.cz), ch);
     const margens = new Map<string, MargemChunk>();
-    for (const m of dados.margens ?? []) margens.set(chaveDe(m.cx, m.cz), m);
+    for (const m of dados.margens ?? []) margens.set(chaveChunk(m.cx, m.cz), m);
     const floras = new Map<string, FloraChunk>();
-    for (const f of dados.floras ?? []) floras.set(chaveDe(f.cx, f.cz), f);
+    for (const f of dados.floras ?? []) floras.set(chaveChunk(f.cx, f.cz), f);
+    const fonte: FonteChunk = { mapa: novoMapa, vegetacao: dados.vegetacao };
     for (const [cx, cz] of chunksDaJanela(novoOrigem[0], novoOrigem[1])) {
-      const chave = chaveDe(cx, cz);
-      let c = cache.get(chave);
+      let c = cache.pegar(cx, cz);
       if (!c) {
-        c = criarChunk(cx, cz, novoMapa, dados.vegetacao, lotes.get(chave) ?? null, memo, margens.get(chave), floras.get(chave));
-        cache.set(chave, c);
+        const chave = chaveChunk(cx, cz), lote = lotes.get(chave) ?? null;
+        c = cache.por(criarChunk(cx, cz, fonte, memo, { temDados: lote !== null, lote, agua: margens.get(chave), flora: floras.get(chave) }));
       }
       if (!c.pronto) aMontar.push(c);
-      c.usos++;
       chunks.push(c);
     }
     medicao.chunksNovos = aMontar.length;
@@ -2177,20 +1108,7 @@ export async function construirCenaJanela(
         Math.hypot(a.cx + 0.5 - centroX, a.cz + 0.5 - centroZ) -
         Math.hypot(b.cx + 0.5 - centroX, b.cz + 0.5 - centroZ)
     );
-    const trocar = (velho: ChunkCena, novo: ChunkCena): void => {
-      const i = chunks.indexOf(velho);
-      if (i >= 0) chunks[i] = novo;
-      const j = aMontar.indexOf(velho);
-      if (j >= 0) aMontar[j] = novo;
-    };
-    trocasVivas.add(trocar);
-    let liberado = false;
-    const liberar = (): void => {
-      if (liberado) return;
-      liberado = true;
-      trocasVivas.delete(trocar);
-      for (const c of chunks) c.usos = Math.max(0, c.usos - 1);
-    };
+    const liberar = cache.usar(chunks, aMontar);
 
     // Da janela (não do chunk): a máscara de grama do chão e, sem o asset da
     // flora, a mata simples. O mar é dos chunks desde a T2 do relevo.
@@ -2413,7 +1331,7 @@ export async function construirCenaJanela(
     if (anterior && anterior !== prep) {
       anterior.grupo.removeFromParent();
       anterior.liberar();
-      filaDescarte.push({ passos: anterior.passosDescarte(), proximo: 0 });
+      descarte.soltar(anterior);
     }
     janelasGrupo.add(prep.grupo);
     // Os chunks da janela nova entram; os que saíram ficam guardados (fora da
@@ -2438,7 +1356,7 @@ export async function construirCenaJanela(
     conteudoAtual = prep;
     origem = [prep.mapa.origem[0], prep.mapa.origem[1]];
     vegetacao = prep.vegetacao;
-    despejar();
+    cache.despejar(origem);
     (chao.uniforms.uChaoOrigem.value as THREE.Vector2).set(origem[0], origem[1]);
     (chao.uniforms.uChaoTam.value as THREE.Vector2).set(prep.mapa.largura, prep.mapa.altura);
     chao.uniforms.tMascaraGrama.value = prep.grama.mascara;
@@ -2453,118 +1371,9 @@ export async function construirCenaJanela(
         malhas: f?.plano.malhas.length ?? 0,
         drawCalls: f?.drawCalls ?? 0,
         triangulos: f?.triangulos ?? 0,
-        chunks: cache.size,
+        chunks: cache.tamanho,
       });
     }
-  };
-
-  /**
-   * T6 — REFAZ SÓ OS CHUNKS SUJOS. Depois que um selo de cratera/aterro entrou
-   * no campo da janela atual, cada chunk guardado que ele alcança é montado de
-   * novo (terreno, casca, mar, lago, flora e grama) sobre o campo editado
-   * e troca o velho no cache, na tela e nas janelas em preparo. O velho vai
-   * para a fila de descarte. Chunk fora da janela atual (não acontece com o
-   * selo junto da criatura) só sai do cache se ninguém o usa: quando voltar,
-   * nasce do zero com os selos.
-   *
-   * M-L9 (2026-12-14): aqui o chunk novo só ENTRA NA FILA; `processarRefeitos`
-   * monta e troca nos quadros seguintes (a cena mostra o velho até lá; o `main`
-   * cobre com a nuvem da cratera). Selo novo num chunk que ainda monta
-   * recomeça o novo: os jobs leem os selos ao rodar, mas o primeiro já pode
-   * ter rodado. Devolve quantos chunks entraram na fila.
-   */
-  const refazerChunks = (
-    lista: ReadonlyArray<readonly [number, number]>,
-    outras: ReadonlyArray<{ mapa: MapaGerado; vegetacao: VegetacaoMapa }> = []
-  ): number => {
-    const atual = conteudoAtual;
-    if (!atual) return 0;
-    let refeitos = 0;
-    const lote = ++loteRefeitos;
-    const memoPorMapa = new Map<MapaGerado, MemoChunks>();
-    const porMapa = new Map<MapaGerado, Array<{ cx: number; cz: number; entrada: ChunkRefeito; memo: MemoChunks }>>();
-    const cobre = (m: MapaGerado, x0: number, z0: number): boolean => {
-      const f = m.relevo;
-      return !!f &&
-        x0 >= f.origem[0] &&
-        z0 >= f.origem[1] &&
-        x0 + TAMANHO_CHUNK <= f.origem[0] + f.largura &&
-        z0 + TAMANHO_CHUNK <= f.origem[1] + f.altura;
-    };
-    for (const [cx, cz] of lista) {
-      const chave = chaveDe(cx, cz);
-      const velho = cache.get(chave);
-      if (!velho) continue;
-      const x0 = cx * TAMANHO_CHUNK, z0 = cz * TAMANHO_CHUNK;
-      // Um novo deste chunk ainda montando fica velho também: sai da fila.
-      const antigo = tirarDaFila(filaRefeitos, chave, lote);
-      if (antigo) filaDescarte.push({ passos: antigo.novo.passosDescarte(), proximo: 0 });
-      // B13 (2026-12-14): fora do campo da janela atual, o chunk que a janela
-      // em preparo usa é refeito com o campo dela (já com o selo); antes ficava
-      // com a normal da divisa velha até ser despejado.
-      const fonte = cobre(atual.mapa, x0, z0)
-        ? { mapa: atual.mapa, vegetacao: atual.vegetacao }
-        : outras.find((o) => cobre(o.mapa, x0, z0));
-      if (!fonte) {
-        if (velho.usos > 0) continue;
-        cache.delete(chave);
-        velho.grupo.removeFromParent();
-        marcarChao();
-        filaDescarte.push({ passos: velho.passosDescarte(), proximo: 0 });
-        continue;
-      }
-      let memo = memoPorMapa.get(fonte.mapa);
-      if (!memo) memoPorMapa.set(fonte.mapa, (memo = new Map()));
-      const novo = criarChunk(cx, cz, fonte.mapa, fonte.vegetacao, null, memo);
-      const entrada: ChunkRefeito = { chave, velho, novo, lote };
-      filaRefeitos.push(entrada);
-      refeitos++;
-      if (preparoDeChunks) {
-        let grupo = porMapa.get(fonte.mapa);
-        if (!grupo) porMapa.set(fonte.mapa, (grupo = []));
-        grupo.push({ cx, cz, entrada, memo });
-      }
-    }
-    // M-L6: grama, relevo, margem, lâmina e flora dos chunks refeitos vêm do
-    // Worker; enquanto não chegam, o chunk espera na fila (a nuvem cobre).
-    // Sem Worker, ou se ele falhar ou demorar, monta aqui, como antes.
-    const pedir = preparoDeChunks;
-    if (pedir) {
-      const selos = edicoesRelevo().map((e) => ({ ...e }));
-      for (const [mapaFonte, grupo] of porMapa) {
-        const desde = performance.now();
-        const aguardando = new Set(grupo.map((g) => g.entrada));
-        for (const g of grupo) g.entrada.espera = () => aguardando.has(g.entrada) && performance.now() - desde < ESPERA_REFEITO_MS;
-        const ok = pedir([mapaFonte.origem[0], mapaFonte.origem[1]], grupo.map((g) => [g.cx, g.cz]), selos, (dados) => {
-          for (const g of grupo) {
-            aguardando.delete(g.entrada);
-            if (!dados || !filaRefeitos.includes(g.entrada)) continue;
-            for (const ch of dados.chunksMapa ?? []) if (!g.memo.has(chaveDe(ch.cx, ch.cz))) g.memo.set(chaveDe(ch.cx, ch.cz), ch);
-            const naLista = <T extends { cx: number; cz: number }>(l?: readonly T[]): T | undefined => l?.find((x) => x.cx === g.cx && x.cz === g.cz);
-            g.entrada.novo.receberDados({
-              lote: naLista(dados.gramaChunks)?.lote ?? null,
-              agua: naLista(dados.margens),
-              flora: naLista(dados.floras),
-              baseSelos: selos.length,
-            });
-          }
-        });
-        if (!ok) aguardando.clear();
-      }
-    }
-    return refeitos;
-  };
-
-  /** M-L9: o chunk refeito pronto troca o velho no cache, na tela e nas janelas vivas. */
-  const trocarRefeito = ({ chave, velho, novo }: ChunkRefeito): void => {
-    novo.usos = velho.usos;
-    cache.set(chave, novo);
-    for (const trocar of trocasVivas) trocar(velho, novo);
-    // L4: o velho podia ainda não estar na cena (chunk da janela atual montando).
-    if (velho.grupo.parent === chunksGrupo || conteudoAtual?.chunks.includes(novo)) chunksGrupo.add(novo.grupo);
-    velho.grupo.removeFromParent();
-    marcarChao();
-    filaDescarte.push({ passos: velho.passosDescarte(), proximo: 0 });
   };
 
   /** Caminho síncrono (boot e fallback): monta tudo e troca. */
@@ -2576,7 +1385,7 @@ export async function construirCenaJanela(
     const dadosVegetacao = vegetacaoDados ?? gerarVegetacaoDaJanela(novoMapa);
     // A grama dos chunks que faltam, numa região só (o boot paga uma vez).
     const faltando = chunksDaJanela(novoMapa.origem[0], novoMapa.origem[1]).filter(
-      ([cx, cz]) => !cache.has(chaveDe(cx, cz))
+      ([cx, cz]) => !cache.pegar(cx, cz)
     );
     // Com o campo da janela (T6: já editado), a grama planta no chão de verdade.
     const gramaChunks = gramaDosChunks(faltando, novoMapa.semente, undefined, novoMapa.relevo, estiloChao, { vegetacao: dadosVegetacao, densidadeSub: DENSIDADE_SUB_BOSQUE_JOGO, densidadeArvores: DENSIDADE_ARVORES_JOGO });
@@ -2788,10 +1597,10 @@ export async function construirCenaJanela(
       return memoAbrigos.lista;
     },
     get chunksGuardados(): number {
-      return cache.size;
+      return cache.tamanho;
     },
     chunksFaltando(origemX: number, origemZ: number): Array<[number, number]> {
-      return chunksDaJanela(origemX, origemZ).filter(([cx, cz]) => !cache.has(chaveDe(cx, cz)));
+      return chunksDaJanela(origemX, origemZ).filter(([cx, cz]) => !cache.pegar(cx, cz));
     },
     get ultimaMedicao(): MedicaoJanela | null {
       return ultimaMedicao;
@@ -2814,35 +1623,13 @@ export async function construirCenaJanela(
     aplicar(prep: ConteudoJanela): void {
       aplicar(prep);
     },
-    refazerChunks(
-      lista: ReadonlyArray<readonly [number, number]>,
-      outras?: ReadonlyArray<{ mapa: MapaGerado; vegetacao: VegetacaoMapa }>
-    ): number {
-      return refazerChunks(lista, outras);
-    },
-    ligarPreparoDeChunks(pedir: PreparoDeChunks | null): void {
-      preparoDeChunks = pedir;
-    },
-    processarRefeitos(orcamentoMs = 4): number {
-      if (!filaRefeitos.length) return 0;
-      const t0 = performance.now();
-      const feito = executarRefeitos(
-        filaRefeitos,
-        orcamentoMs,
-        (r) => cache.get(r.chave) === r.velho,
-        trocarRefeito,
-        (r) => filaDescarte.push({ passos: r.novo.passosDescarte(), proximo: 0 })
-      );
-      const ms = performance.now() - t0;
-      // Um job sozinho passando do orçamento (a margem perto da água) aparece aqui.
-      if (ms > 16) {
-        console.log('GALAPAGO_REFEITOS', { ...feito, restantes: filaRefeitos.length, ms: Number(ms.toFixed(1)) });
-      }
-      return feito.trocados;
-    },
+    refazerChunks: refeitos.refazer,
+    ligarPreparoDeChunks: refeitos.ligar,
+    processarRefeitos: (orcamentoMs = 4) => refeitos.processar(orcamentoMs),
     get refeitosPendentes(): number {
-      return filaRefeitos.length;
+      return refeitos.pendentes;
     },
+    refeitoPendente: refeitos.pendente,
     chaoDaSombra,
     marcarChaoDaSombra: marcarChao,
     porFloraDeAquecer: () => {
@@ -2856,91 +1643,35 @@ export async function construirCenaJanela(
     },
     blocosSombra,
     garantirChunk(cx: number, cz: number, fonte: FonteChunk, dados?: DadosDoChunk): boolean {
-      const chave = chaveDe(cx, cz);
-      const c = cache.get(chave);
-      if (!c) {
-        cache.set(
-          chave,
-          criarChunk(cx, cz, fonte.mapa, fonte.vegetacao, dados?.lote ?? null, memoCena, dados?.agua, dados?.flora, dados?.baseSelos, !!dados)
-        );
-        return !!dados;
-      }
-      return dados ? c.receberDados(dados) : false;
+      const c = cache.pegar(cx, cz);
+      if (c) return dados ? c.receberDados(dados) : false;
+      cache.por(criarChunk(cx, cz, fonte, memoCena, { ...dados, temDados: !!dados }));
+      return !!dados;
     },
     chunkMontado(cx: number, cz: number): boolean {
-      return cache.get(chaveDe(cx, cz))?.pronto ?? false;
+      return cache.pegar(cx, cz)?.pronto ?? false;
     },
     chunkTemDados(cx: number, cz: number): boolean {
-      const c = cache.get(chaveDe(cx, cz));
+      const c = cache.pegar(cx, cz);
       return !!c && (c.pronto || c.iniciado || c.temDados);
     },
-    passoChunks(orcamentoMs: number, ordem: ReadonlyArray<readonly [number, number]>, obrigatorio = true): number {
-      const t0 = performance.now();
-      let jobs = 0;
-      zerarPico();
-      proximo: for (const [cx, cz] of ordem) {
-        const c = cache.get(chaveDe(cx, cz));
-        // Sem dados do Worker nem a grama plantada aqui (`plantarAntes`) o chunk espera: o plantio custa 200–400 ms no celular.
-        if (!c || c.pronto || !(c.temDados || c.iniciado || c.plantado)) continue;
-        while (!c.pronto) {
-          const gasto = performance.now() - t0;
-          const k = c.proximoJob;
-          if ((jobs > 0 || !obrigatorio) && gasto + (ESTIMATIVA_JOB[k] ?? 0) > orcamentoMs) return jobs;
-          // Este espera, e o seguinte da lista anda.
-          if (c.esperaQuadro()) continue proximo;
-          const tj = performance.now();
-          c.passoJob();
-          const ms = performance.now() - tj;
-          ESTIMATIVA_JOB[k] = ESTIMATIVA_JOB[k] === undefined ? ms : ESTIMATIVA_JOB[k] + (ms - ESTIMATIVA_JOB[k]) * PESO_ESTIMATIVA;
-          notarPico(k, ms, c);
-          jobs++;
-        }
-        aoTerminarChunk(c);
-      }
-      return jobs;
-    },
+    passoChunks: passo.passoChunks,
+    plantarAntes: passo.plantarAntes,
+    montarChunkJa: passo.montarChunkJa,
+    picoPasso: passo.picoPasso,
     plantioEspera(cx: number, cz: number): boolean {
       const x0 = cx * TAMANHO_CHUNK - LE_EM_VOLTA, z0 = cz * TAMANHO_CHUNK - LE_EM_VOLTA, lado = TAMANHO_CHUNK + 2 * LE_EM_VOLTA;
       return opcoes.esperaPlantio?.(x0, z0, x0 + lado, z0 + lado) ?? false;
     },
-    plantarAntes(cx: number, cz: number, fonte: FonteChunk, orcamentoMs: number): boolean {
-      zerarPico();
-      const c = noCache(cx, cz, fonte), t = performance.now();
-      if (c.plantado) return true;
-      const feito = c.plantar(t + orcamentoMs);
-      notarPico(JOB_PLANTIO, performance.now() - t, c);
-      return feito;
-    },
-    montarChunkJa(cx: number, cz: number, fonte: FonteChunk): void {
-      const c = noCache(cx, cz, fonte);
-      zerarPico();
-      for (;;) {
-        const k = c.proximoJob;
-        const tj = performance.now();
-        const pronto = c.passoJob();
-        notarPico(k, performance.now() - tj, c);
-        if (pronto) break;
-      }
-      aoTerminarChunk(c);
-    },
-    picoPasso,
     guardarMapa(chunks: readonly ChunkMapa[]): void {
       for (const ch of chunks) {
-        const chave = chaveDe(ch.cx, ch.cz);
+        const chave = chaveChunk(ch.cx, ch.cz);
         if (!memoCena.has(chave)) memoCena.set(chave, ch);
       }
     },
-    protegerChunks(chaves: ReadonlySet<string>): void {
-      protegidos = chaves;
-    },
+    protegerChunks: cache.proteger,
     soltarDadosVelhos(cx: number, cz: number): boolean {
-      return cache.get(chaveDe(cx, cz))?.soltarDadosVelhos() ?? false;
-    },
-    refeitoPendente(cx: number, cz: number): boolean {
-      // L4: chamado por chunk e por quadro pela fila: sem fila, sem conta.
-      if (!filaRefeitos.length) return false;
-      const chave = chaveDe(cx, cz);
-      return filaRefeitos.some((r) => r.chave === chave);
+      return cache.pegar(cx, cz)?.soltarDadosVelhos() ?? false;
     },
     descartarConteudo(prep: ConteudoJanela): void {
       // DECISÃO: a janela descartada (previsão furada) entra na fila de ETAPAS,
@@ -2949,28 +1680,13 @@ export async function construirCenaJanela(
       // soltar tudo de uma vez era justamente o engasgo que a fila evita.
       prep.grupo.removeFromParent();
       prep.liberar();
-      filaDescarte.push({ passos: prep.passosDescarte(), proximo: 0 });
-      despejar();
+      descarte.soltar(prep);
+      cache.despejar(origem);
     },
     processarDescarte(orcamentoMs = 2): number {
       // AC13: o esmaecer anda a cada quadro (o `main` chama o descarte todo quadro).
       esmaecer.quadro(performance.now());
-      if (!filaDescarte.length) return 0;
-      const t0 = performance.now();
-      const { janelas, etapas } = executarDescarte(filaDescarte, orcamentoMs);
-      const ms = performance.now() - t0;
-      // O descarte é o único trabalho que fica para os quadros seguintes ao
-      // shift; se um dia pesar, este log mostra (fora do quadro da troca). Antes
-      // ele soltava no mínimo UMA janela por quadro; agora conta etapas.
-      if (ms > 10) {
-        console.log('GALAPAGO_DESCARTE', {
-          janelas,
-          etapas,
-          restantes: filaDescarte.length,
-          ms: Number(ms.toFixed(1)),
-        });
-      }
-      return janelas;
+      return descarte.processar(orcamentoMs);
     },
   };
   return cena;

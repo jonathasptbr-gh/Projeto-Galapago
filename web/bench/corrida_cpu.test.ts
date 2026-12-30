@@ -31,7 +31,6 @@ import { lerEstilo } from '../src/estilo';
 import {
   campoAguaDaJanela,
   construirCenaJanela,
-  definirMedidorJobs,
   gerarVegetacaoDaJanela,
   mundoDaJanela,
   resumoFloraAtual,
@@ -39,6 +38,7 @@ import {
   alturaDoPonto,
   type ConteudoJanela,
 } from '../src/mundo_chunks';
+import { definirMedidorJobs } from '../src/montagem_chunk';
 import { copasDeBuffer, copasParaParticulas } from '../src/sim/mapa/estatico_janela';
 import { fogoDaJanela } from '../src/sim/fogo_janela';
 import fogoJson from '../../dados/fogo.json';

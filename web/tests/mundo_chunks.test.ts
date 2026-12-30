@@ -16,13 +16,12 @@ import {
   arvoresDaCena,
   campoAguaDaJanela,
   celulaInicial,
-  executarDescarte,
   mundoDaJanela,
   objetosDaVegetacao,
   origemDoSelo,
   superficieDaJanela,
-  type JanelaEmDescarte,
 } from '../src/mundo_chunks';
+import { executarDescarte, type JanelaEmDescarte } from '../src/fila_descarte';
 
 const TERRENOS = terrenosJson as unknown as Terrenos;
 const SEMENTE = 42;

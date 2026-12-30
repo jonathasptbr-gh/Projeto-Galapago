@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { executarRefeitos, tirarDaFila, type ChunkRefeito } from '../src/mundo_chunks';
+import { executarRefeitos, tirarDaFila, type ChunkRefeito } from '../src/chunks_refeitos';
 import {
   COMPOSICAO_NUVEM,
   MAX_NUVEM,

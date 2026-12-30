@@ -11,7 +11,7 @@
  * deixa o conteúdo de um chunk igual, venha de que janela vier.
  */
 
-import { TAMANHO_CHUNK, materialDeBioma, rotuloDoIndice } from './campo';
+import { TAMANHO_CHUNK, chaveChunk, materialDeBioma, rotuloDoIndice } from './campo';
 import type { AosPoucos } from '../aos_poucos';
 import { gerarChunk, gerarChunkAosPoucos, type ChunkMapa } from './chunk';
 import type { MapaGerado } from './janela';
@@ -20,7 +20,7 @@ import type { MapaGerado } from './janela';
 export type MemoChunks = Map<string, ChunkMapa>;
 
 function chunkDe(cx: number, cz: number, semente: number, memo: MemoChunks): ChunkMapa {
-  const chave = `${cx},${cz}`;
+  const chave = chaveChunk(cx, cz);
   const salvo = memo.get(chave);
   if (salvo) return salvo;
   const novo = gerarChunk(cx, cz, semente);
@@ -33,7 +33,8 @@ export const MARGEM_GRAMA_CHUNK = 4;
 
 /** B115: gera o chunk em pedaços e o põe na memória, se ainda não está. */
 export function* adiantarChunk(cx: number, cz: number, semente: number, memo: MemoChunks): AosPoucos<void> {
-  if (!memo.get(`${cx},${cz}`)) memo.set(`${cx},${cz}`, yield* gerarChunkAosPoucos(cx, cz, semente));
+  const chave = chaveChunk(cx, cz);
+  if (!memo.get(chave)) memo.set(chave, yield* gerarChunkAosPoucos(cx, cz, semente));
 }
 
 /**

@@ -1,5 +1,6 @@
 import { afterAll, describe, expect, it, vi } from 'vitest';
-import { definirMedidorJobs, origemDoSelo } from '../src/mundo_chunks';
+import { definirMedidorJobs } from '../src/montagem_chunk';
+import { origemDoSelo } from '../src/mundo_chunks';
 import type { EdicaoRelevo } from '../src/sim/mapa/edicao_relevo';
 import * as gramaChunk from '../src/sim/mapa/grama_chunk';
 import * as preparo from '../src/sim/mapa/preparo';

@@ -1,7 +1,8 @@
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 import type * as THREE from 'three';
 import { Mesh } from 'three';
-import { RETENCAO_CHUNKS, origemDoSelo, type CenaJanela } from '../src/mundo_chunks';
+import { RETENCAO_CHUNKS } from '../src/cache_chunks';
+import { origemDoSelo, type CenaJanela } from '../src/mundo_chunks';
 import { conferirMatrizes, congelarFixo } from '../src/matrizes_fixas';
 import { janelaDeTeste, montarCenaNode, type CenaNode } from './apoio/cena_node';
 

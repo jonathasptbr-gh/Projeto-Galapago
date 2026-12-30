@@ -1,13 +1,16 @@
-import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { NOMES_JOBS } from '../src/registro_desempenho';
+import type { FormaCaida } from '../src/sim/caidas';
 import { planejarFlora, recentesDaRegiao, resumoDaFlora } from '../src/sim/flora_plano';
 import { alturaJogoEm, campoDoJogo } from '../src/sim/mapa/altura_jogo';
 import { TAMANHO_CHUNK } from '../src/sim/mapa/campo';
 import { SELO_RELEVO, aplicarEdicoes, deltaEm, type EdicaoRelevo } from '../src/sim/mapa/edicao_relevo';
 import { gramaDosChunks } from '../src/sim/mapa/grama_chunk';
 import { DENSIDADE_SUB_BOSQUE_JOGO, chunksDaJanela, prepararJanela } from '../src/sim/mapa/preparo';
+import { janelaDeTeste } from './apoio/cena_node';
 import { floraDoJogo } from './apoio/flora';
 import { JANELAS_4_SEMENTES, janelaComVegetacao } from './apoio/janelas_flora';
+import { montagemDeTeste } from './apoio/montagem_node';
 
 /** B83 — o aterro no pé, no meio ou na ponta de uma árvore caída não a tira do lugar nem traz outra. */
 const RESUMO = resumoDaFlora(floraDoJogo({ estilo: false }));
@@ -61,11 +64,20 @@ describe('B83: o aterro perto de um tronco caído', () => {
     }
   });
 
-  it('a cena sem o Worker lê os selos do chão', () => {
-    const fonte = (nome: string): string => readFileSync(new URL(`../src/${nome}.ts`, import.meta.url), 'utf8');
-    // A cena chama a conta do Worker com o relevo do chunk, e é ela que lê os selos dele.
-    expect(fonte('mundo_chunks')).toContain('floraDoChunkAosPoucos(cx, cz, mapaJanela, regiao, relevoChunk, ');
-    expect(fonte('mundo_chunks')).not.toContain('planejarFlora(');
-    expect(fonte('sim/mapa/preparo')).toContain('selosEmVolta: (relevo.campo as CampoEditavel).selos,');
+  it('a cena sem o Worker lê os selos do chão: os mesmos troncos que ele entrega, com e sem os aterros', () => {
+    const [s, x, z] = JANELAS_4_SEMENTES[0], selos: EdicaoRelevo[] = [];
+    for (let j = 0; j < 80; j += 6) for (let i = 0; i < 80; i += 6) selos.push({ x: x + i, z: z + j, ...SELO_RELEVO.aterro });
+    const doWorker = (edicoes: readonly EdicaoRelevo[]) =>
+      prepararJanela(x, z, s, chunksDaJanela(x, z), edicoes, RESUMO, { semGrama: true }).floras!.filter((f) => f.caidas?.length).slice(0, 3);
+    const comAterros = doWorker(selos), { mapa, vegetacao } = janelaDeTeste(x, z, s, selos), criar = montagemDeTeste(selos);
+    expect(comAterros.length).toBe(3);
+    const daCena = comAterros.map((f) => {
+      const chunk = criar(f.cx, f.cz, { mapa, vegetacao }, new Map());
+      while (NOMES_JOBS[chunk.proximoJob] !== 'plantio') chunk.passoJob();
+      return chunk.caidas;
+    });
+    expect(daCena).toEqual(comAterros.map((f) => f.caidas));
+    const troncos = (l: readonly (readonly FormaCaida[])[]) => l.flat().map((c) => lugar({ x: c.x0, z: c.z0 }));
+    expect(troncos(daCena)).toEqual(troncos(doWorker([]).map((f) => f.caidas!)));
   });
 });

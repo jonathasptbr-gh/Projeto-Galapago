@@ -1767,7 +1767,7 @@ export function floraTipada(plano: PlanoFlora): FloraTipada {
 /**
  * O que o plano de um chunk recebe da janela: as árvores com tronco nele (e, à
  * parte, as dos vizinhos rente à beira), os POIs cuja clareira alcança a beira dele e as crateras que o tocam. A cena
- * (`mundo_chunks.criarChunk`) e o Worker chamam ESTA função, então o recorte é
+ * (`montagem_chunk`) e o Worker chamam ESTA função, então o recorte é
  * o mesmo.
  */
 export function entradaFloraDoChunk(

@@ -16,6 +16,7 @@ import {
   LARGURA_JANELA,
   SEMENTE_MUNDO,
   TAMANHO_CHUNK,
+  chaveChunk,
   declive,
   materialDeBioma,
   rotuloDoIndice,
@@ -147,7 +148,7 @@ export function novaMemoriaJanela(semente: number): MemoriaJanela {
 
 /** O chunk do mapa pela memória (ou gerado e guardado, saindo o mais antigo). */
 export function chunkDaMemoria(memoria: MemoriaJanela, cx: number, cz: number): ChunkMapa {
-  const chave = `${cx},${cz}`;
+  const chave = chaveChunk(cx, cz);
   const achado = memoria.chunks.get(chave);
   if (achado) {
     // Usado agora: vai para o fim (o mais novo).

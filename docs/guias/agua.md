@@ -123,7 +123,7 @@ Testes do traçado: `agua_a5c.test.ts` (quinas da margem), `agua_a8c.test.ts` (t
 
 ## Água simulada
 
-Arquivos: `sim/agua.ts`
+Arquivos: `sim/agua.ts`, `sim/mapa/agua_solta.ts`
 
 Dados: `agua.json`
 

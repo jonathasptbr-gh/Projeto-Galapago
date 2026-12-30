@@ -245,7 +245,7 @@ export function* terrenoAosPoucos(c: ChunkRelevo): AosPoucos<THREE.BufferGeometr
 
 /**
  * DS25: o chão pinta por último entre os opacos da cena, antes da água (2): é o fragmento mais caro, e lajes, moitas,
- * pedras e troncos (e a casca dele, que fica em 0) o cobrem em boa parte. Com `LessDepth` (`mundo_chunks`), no
+ * pedras e troncos (e a casca dele, que fica em 0) o cobrem em boa parte. Com `LessDepth`, no
  * empate de profundidade ganha quem já está no pixel.
  */
 export const ORDEM_CHAO = 0.5;

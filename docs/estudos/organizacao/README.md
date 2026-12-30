@@ -27,9 +27,9 @@ O operador quer um padrão que reduza defeitos e deixe o jogo crescer, antes dos
 
 ## As sessões
 
-Uma por lote, cada uma publica sozinha e prova que o jogo ficou igual. As que mexem no `main.ts` são em série. Todas antes do esqueleto, nesta ordem: **8**; **4 e 9**; **7 e 10**; **6 e 5**.
+Uma por lote, cada uma publica sozinha e prova que o jogo ficou igual. As que mexem no `main.ts` são em série. Todas antes do esqueleto, nesta ordem: **4 e 9**; **7 e 10**; **6 e 5**.
 
-- **Como abrem** (operador): Opus, esforço alto; com ultracode só nas mais arriscadas (**4, 7, 8 e 9**). Ele só liga quando o operador digita a palavra na própria sessão; por isso essas abrem paradas, com o pedido pronto, e esperam o aval dele. As outras começam sozinhas.
+- **Como abrem** (operador): Opus, esforço alto; com ultracode só nas mais arriscadas (**4, 7 e 9**). Ele só liga quando o operador digita a palavra na própria sessão; por isso essas abrem paradas, com o pedido pronto, e esperam o aval dele. As outras começam sozinhas.
 
 | nº | sessão | o que entrega | pronto quando |
 |---|---|---|---|
@@ -37,7 +37,6 @@ Uma por lote, cada uma publica sozinha e prova que o jogo ficou igual. As que me
 | 5 | **Guias** | cada guia conferido contra o código, no mesmo esqueleto; água e criatura divididas por assunto; tetos revistos | cada afirmação errada achada foi corrigida e contada |
 | 6 | **Testes** | nome pelo comportamento, índice de regra para teste, repetidos fora | a mesma cobertura, provada por `quebra.mjs` |
 | 7 | **Central, parte 2** | água, clima, flora, fauna e medição no formato novo | o central só monta e percorre a lista |
-| 8 | **Mundo e grama** | `mundo_chunks.ts`, `grama_chunk.ts` e `cenario_vivo_view.ts` divididos onde os defeitos nascem | mundo e desenho idênticos por hash |
 | 9 | **Água** | primeiro a causa comum dos bugs abertos da água, depois a simplificação só onde ela estiver | bugs fechados, sem regressão nas sementes de prova |
 | 10 | **Sobras aprovadas** | DS50 e DS51 | o que o [estudo deles](../reaproveitamento/README.md) pede |
 
@@ -55,6 +54,8 @@ Uma por lote, cada uma publica sozinha e prova que o jogo ficou igual. As que me
 - **4, 7 — atrasos de um quadro que ficam:** o fogo lê água, tiros e janela deste quadro, e clima, vento, neve e câmera do anterior; o abalo de cratera, fogo e água chega aos bichos no quadro seguinte.
 - **4, 7 — prova de jogo igual:** dois builds no mesmo navegador, relógio e sorteio fixos, comparando quadro a quadro o que vai à placa de vídeo e o estado. O laço cortado em 18 linhas deu 0 de 150 quadros diferentes.
   Ela é cega a quase toda troca de linhas vizinhas (acusou 3 de 17): pede roteiros mais ricos e um teste que trave a ordem.
+  Depois de uma cratera ela varia sozinha se a fita não esperar o Worker: 400 ms de silêncio (`sossegar`), não 80.
+- **7 — chão:** o que é de cada chunk já saiu da cena (`montagem_chunk`, `cache_chunks`, `chunks_refeitos`, `passo_chunks`, `fila_descarte`). Fica em `mundo_chunks.ts` só a janela: luz, materiais, troca e boot.
 - **Ordem da 4:** o laço em linhas; `jogo` e `jogo.chao`; `syncViews` partido; câmera; entrada; criatura. Ela acrescenta ao guardião TELA e MUNDO: só o dono do chão importa conta que o jogo pode desmentir (altura, leito, lâmina, borda da água); a que só depende da semente, qualquer um.
 - **Ordem da 7:** som; clima e vento; chão; flora; fogo; fauna; água; tela e sombra; save; medição; por último, o coordenador e o boot.
 - **Rascunhos que servem**, no ramo `claude/organizacao-1-papel`, que não vai ao `main`, na pasta `prototipo/`: os scripts da prova e da régua e, em `papel_v2/`, os tipos, a lista com o laço inteiro e fogo, água e fauna no formato, compilados juntos. `AJUSTES.md` diz o que o papel ensinou.

@@ -195,8 +195,8 @@ export const X = (() => {
 /** Colunas por quadro no anel. */
 export const COLUNAS = N_FASES + N_ETAPAS + 15;
 /**
- * Nomes dos jobs da montagem de um chunk, na ordem de `mundo_chunks`
- * (`criarChunk`; a lista única: o registro é puro e não importa a cena).
+ * Os jobs da montagem de um chunk, na ordem em que rodam: a lista única, de
+ * que o `montagem_chunk` tira a ordem (o registro é puro e não importa a cena).
  */
 export const NOMES_JOBS = ['regiao', 'relevo', 'margem', 'malha', 'casca', 'lamina', 'flora', 'plantio', 'grama', 'medidas', 'cortes', 'subida'] as const;
 /** Piores quadros guardados por critério (intervalo, trabalho, preparo). */

@@ -85,7 +85,7 @@ Quatro trocas sem relação entre si, cada uma num commit:
 Vale pela simplicidade; o cético mediu o tempo do primeiro ponto, sozinho, e ficou no ruído.
 
 - **Chão:** `relevo_formas.ts` calcula a altura inteira, guarda só uma parte e `relevo.ts` refaz o resto. A memória `lisas` nunca acertou nas janelas medidas e sai, com ~1 MB por lado. O mundo sai idêntico (a prova do nº 3).
-- **Recorte por chunk:** `mundo_chunks.ts` (`regiaoDoChunk`) o monta sempre, e só a reserva sem Worker o lê. Fazer sob demanda; as duas guardas que dependem dele mudam junto, senão o chunk não nasce.
+- **Recorte por chunk:** `montagem_chunk.ts` (`regiaoDoChunk`) o monta sempre, e só a reserva sem Worker o lê. Fazer sob demanda; as duas guardas que dependem dele mudam junto, senão o chunk não nasce.
 - **Normais do chão:** o Worker as calcula (`relevo_chunk.ts`) e não as manda. No chunk sem blocos a página usa as dela, então ali o trabalho só muda de lugar. Cinco testes as leem.
 
 

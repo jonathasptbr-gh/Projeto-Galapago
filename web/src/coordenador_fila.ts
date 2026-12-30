@@ -29,7 +29,7 @@
  */
 
 import type { Agua } from './sim/agua';
-import { ALTURA_JANELA, CHUNKS_JANELA, LARGURA_JANELA, TAMANHO_CHUNK } from './sim/mapa/campo';
+import { ALTURA_JANELA, CHUNKS_JANELA, LARGURA_JANELA, TAMANHO_CHUNK, chaveChunk } from './sim/mapa/campo';
 import { direcaoMaisProxima, preverSequencia } from './sim/mapa/gerenciador';
 import type { MapaGerado } from './sim/mapa/janela';
 import type { DadosJanelaPreparados } from './sim/mapa/preparo';
@@ -40,7 +40,8 @@ import { chunksAlcancados, selosAlcancamChunk, type EdicaoRelevo } from './sim/m
 import type { EstaticoJanela } from './sim/mapa/estatico_janela';
 import type { ChunkMapa } from './sim/mapa/chunk';
 import { ORCAMENTO } from './sim/ritmo_quadros';
-import type { DadosDoChunk, FonteChunk, PicoPasso } from './mundo_chunks';
+import type { DadosDoChunk, FonteChunk } from './sim/mapa/dados_chunk';
+import type { PicoPasso } from './passo_chunks';
 import type { DadosChunks } from './prefetch_worker';
 import {
   LIMIAR_TAREFA_MS,
@@ -192,8 +193,6 @@ export interface DepsFila<C extends ConteudoFila> extends DepsCoordenador<C> {
   tela?(): Caixa | null;
 }
 
-/** Chave `cx,cz` (a mesma da cena). */
-export const chaveChunk = (cx: number, cz: number): string => `${cx},${cz}`;
 const chaveOrigem = (o: readonly [number, number]): string => `${o[0]},${o[1]}`;
 
 /** Os 25 chunks da janela de canto `(ox, oz)`, em ordem z, x. */

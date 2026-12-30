@@ -7,7 +7,7 @@
  * cima (`alturaDaLajeEm`). O contorno viaja com o lote das pedras do chunk.
  */
 import { bancadasNaArea } from './bancadas_serra';
-import { TAMANHO_CHUNK } from './campo';
+import { TAMANHO_CHUNK, chaveChunk } from './campo';
 import { clamp01 } from './ruido';
 
 export interface Laje {
@@ -98,7 +98,6 @@ const naCena = new Map<string, (readonly Laje[])[]>();
 let trocas = 0;
 /** Sobe a cada chunk de lajes que entra ou sai: quem guarda altura confere por ele. */
 export const versaoDasLajes = (): number => trocas;
-const daCena = (cx: number, cz: number): string => `${cx},${cz}`;
 /** Um círculo do mundo (u). */
 export interface Circulo { x: number; z: number; raio: number }
 let mudadas: Circulo[] = [];
@@ -127,7 +126,7 @@ export function lajesMudadas(): Circulo[] {
 
 /** Põe as lajes do chunk na cena; a função devolvida as tira. Vale a última que entrou e ainda está: a do chunk refeito, e de novo a velha se ele for descartado antes da troca. */
 export function entregarLajes(cx: number, cz: number, lajes: readonly Laje[]): () => void {
-  const chave = daCena(cx, cz);
+  const chave = chaveChunk(cx, cz);
   const pilha = naCena.get(chave) ?? [], minha = [...lajes];
   // Muda onde estava a que valia e onde está a que passa a valer.
   const mudou = (outra: readonly Laje[] | undefined): void => {
@@ -160,7 +159,7 @@ function lajesEmVolta(cx: number, cz: number): readonly Laje[] {
   emVolta.versao = trocas;
   emVolta.lajes.length = 0;
   for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
-    const lista = naCena.get(daCena(cx + i, cz + j))?.at(-1);
+    const lista = naCena.get(chaveChunk(cx + i, cz + j))?.at(-1);
     if (lista) for (const l of lista) if (!l.barra) emVolta.lajes.push(l);
   }
   return emVolta.lajes;

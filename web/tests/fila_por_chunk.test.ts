@@ -30,7 +30,8 @@ import {
   type OuvintePreparo,
   type PortaPreparo,
 } from '../src/streaming_comum';
-import type { DadosDoChunk, FonteChunk, MedicaoJanela } from '../src/mundo_chunks';
+import type { MedicaoJanela } from '../src/mundo_chunks';
+import type { DadosDoChunk, FonteChunk } from '../src/sim/mapa/dados_chunk';
 import type { DadosChunks, PedidoPreparo } from '../src/prefetch_worker';
 import type { Agua } from '../src/sim/agua';
 import { ALTURA_JANELA, LARGURA_JANELA, TAMANHO_CHUNK } from '../src/sim/mapa/campo';
