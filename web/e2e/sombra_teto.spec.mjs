@@ -404,7 +404,10 @@ for (const [semente, estacao, hora] of [[42, 2, 10], [7, 0, 8.5], [1234, 1, 15.5
  * (5) e os feixes. O mapa de antes é o par de verdade, vazio: peso 0
  * dá a foto do novo, peso 1 a do mundo sem sombra, pixel a pixel, e o meio, o
  * meio. Com o mesmo mapa nos dois lugares o peso não muda nada; deslocado, muda.
+ * Com peso, as amostras se somam noutra ordem (`sombra_amostras`), e um canal
+ * ou outro pode arredondar para o lado (visto 1 em 403.200): `ARREDONDA`.
  */
+const ARREDONDA = 1e-4;
 for (const modo of ['NATURAL', 'ARTÍSTICO']) {
   test(`mistura da sombra no ${modo}: grama, material e feixes acham o mapa que pesa`, async ({ page }) => {
     await relogio(false);
@@ -459,7 +462,7 @@ for (const modo of ['NATURAL', 'ARTÍSTICO']) {
           peso1: difere(foto(cheio, vazio, 1), luz),
           trocados: difere(foto(vazio, cheio, 1), sombra),
           meio: (soma(meio) - soma(sombra)) / (soma(luz) - soma(sombra)),
-          deslocado: difere(foto(cheio, cheio, 1, 0.05), sombra) > 0,
+          deslocado: difere(foto(cheio, cheio, 1, 0.05), sombra),
         };
       } finally {
         sh.render = passe;
@@ -467,7 +470,9 @@ for (const modo of ['NATURAL', 'ARTÍSTICO']) {
       }
     });
     console.log('mistura', modo, JSON.stringify(r));
-    expect(r).toMatchObject({ temSombra: true, mesmoMapa: [0, 0], peso0: 0, peso1: 0, trocados: 0, deslocado: true });
+    expect(r).toMatchObject({ temSombra: true, peso0: 0, peso1: 0 });
+    expect(Math.max(...r.mesmoMapa, r.trocados), 'o mesmo mapa, no outro lugar').toBeLessThan(ARREDONDA);
+    expect(r.deslocado, 'o mapa fora do lugar').toBeGreaterThan(100 * ARREDONDA);
     expect(r.meio).toBeGreaterThan(0.35);
     expect(r.meio).toBeLessThan(0.65);
     expect(errors).toEqual([]);
