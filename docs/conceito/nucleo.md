@@ -25,6 +25,7 @@ O que já se joga (barra, toque e marca, comer, dormir, caçadores, fases, relat
 
 ## Movimento curto e interação (decidido pelo operador)
 
+- **Vale no jogo todo** (decidido pelo operador): o traço curto e o fim do passeio sozinho entram também com a SOBREVIVÊNCIA desligada; os outros comandos novos, só com ela ligada.
 - **Controle total:** o animal nunca anda sozinho, nem parado há muito tempo. Sem comando, fica onde está.
 - **O começo do traço é um joystick:** enquanto é curto, não desenha caminho e move o animal direto, de bem lento até o passo normal, conforme a distância do dedo ao ponto em que tocou. Dedo parado ali mantém a velocidade; soltar para na hora, sem deslizar. O tempo corre normal.
 - **Passando do limite, vira o caminho desenhado,** que começa limpo no animal, e com o mesmo dedo não volta a ser joystick. Traço rápido vai direto ao caminho, sem tranco. O caminho trota; segurar com caminho corre. O limite (cerca de um dedo de largura) se acerta no aparelho.

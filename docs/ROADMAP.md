@@ -5,7 +5,7 @@ Lista única do que fazer, só com o vivo; é a tela do operador. O método est�
 ## Agora
 
 - **Prioridade (operador, 29/12):** o **esqueleto do jogo novo, de ponta a ponta** e cru; o refino vem depois. Em paralelo, o desempenho já aprovado (OT; [o que pesa](estudos/desempenho-navegador/README.md#o-que-pesa-hoje)) e as trilhas da montanha.
-- **Em curso (operador, 28/12), pontual:** AE2 e R49. Depois de 30/12: E6a, DS54, caça a bugs (desenho, água e som), DS50 e DS51.
+- **Em curso (operador):** AE2 e R49. Após 30/12: E6a, DS54, caça a bugs (desenho, água e som), DS50 e DS51.
 - **Meta atual:** a de folga, 90 e 75 de FPS potencial **em economia de energia** (os 60 em todo lugar, cumpridos). **Objetivo final:** 60 reais o tempo todo, sem travada, e uns 100 de potencial em todos os lugares. S20 FE: só teste eventual (operador, 27/12).
 - **S24 em economia de energia, quente e sem limite:** com a ordem nova das copas, na pior volta, sombra 66, lago 79, montanha 83, mata 84, tudo junto 94. Na corrida, 12 engasgos de 33 ms. **Falta** repetir com dois mapas de sombra e olhar o PÔR DO SOL.
 - **Depois do desempenho:** nascentes da montanha (R47, por imagens, em etapas), escalada (ES1), B99 com LC5b, R46 e FC1. **E então, nesta ordem (operador):** barrancos com volume (RT8b), LC6, LC9 e LC12, LC17, LC13 a LC16, AC11b e AC9b.
@@ -50,7 +50,7 @@ Aceite: joga-se do começo ao fim no celular, e dá vontade de tentar de outro j
 
 | # | item | o que entrega |
 |---|------|---------------|
-| E6a | **Comandos e corpo** | [movimento curto](conceito/nucleo.md#movimento-curto-e-interação-decidido-pelo-operador); segurar segue o ícone, tocar é habilidade; saem fome, sede, sono, idade, fases e relatório (e SB1, SB3) |
+| E6a | **Comandos e corpo** | [movimento curto](conceito/nucleo.md#movimento-curto-e-interação-decidido-pelo-operador), no jogo todo; no novo: segurar segue o ícone, tocar é habilidade; saem fome, sede, sono, idade, fases e relatório (e SB1, SB3) |
 | E6b | **Formas** | bola de pelo, lobo, cobra, bisão e garça, com os golpes do corpo; segurar transforma e a cratera sai do gesto |
 | E6c | **Os quatro no mundo** | fauna abundante, cada espécie com o seu jeito de viver e de ser observada; silhueta; a espécie lembra quem a caçou; saem os caçadores de hoje (e SB2) |
 | E6d | **Elementos** | as quatro plantas, barra em camadas, adereços |
