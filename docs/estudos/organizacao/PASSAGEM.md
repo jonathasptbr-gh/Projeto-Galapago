@@ -2,6 +2,13 @@
 
 Papel: trabalho. Continua a sessão 1 de `docs/estudos/organizacao/README.md` depois do sim do operador (o que ele aprovou vem no pedido). Opus, esforço alto, com ultracode; nunca o Fable, nem em agente de dentro do workflow.
 
+**Aprovado pelo operador em 30/12** ("Aprovo tudo, pode aplicar o padrão"), nos quatro pontos do resumo:
+
+1. as três trocas do contrato (`proposta.md` §7) e o guia novo de até 80 linhas;
+2. o guardião comparando com a última versão estável, no lugar do número escrito à mão; aumentar a dívida é decisão dele, menos em conserto de defeito, que vai no relatório;
+3. o alarme por proporção: amarelo em 25%, vermelho em 33%;
+4. a meta de 41% para menos de 15% sai; entram metade dos defeitos de esquecimento e dois donos, e no máximo 1 em 20 consertos repetindo a mesma pergunta (§8). A terceira medida do §8, arquivos por conserto, não foi mostrada a ele: só informa.
+
 **Onde está:** o material vive no ramo `claude/organizacao-1-material`, que não vai ao `main`. Trabalhar num ramo novo a partir de `origin/main`. Ler primeiro `proposta.md`.
 
 **Passos**
