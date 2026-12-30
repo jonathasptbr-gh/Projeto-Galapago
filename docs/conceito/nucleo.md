@@ -49,7 +49,7 @@ O que já se joga (barra, toque e marca, comer, dormir, caçadores, fases, relat
 
 ## Formas
 
-- **Um animal por vez, com um elemento** (decidido pelo operador). Ao aprender outro, o elemento continua: leva-se o fogo do bisão até a cobra para ver o que muda.
+- **Um animal por vez, com um elemento** (decidido pelo operador). Ao aprender outro, o elemento continua: leva-se o fogo do bisão até a cobra para ver o que muda. Por dentro, **um corpo só** serve ao jogador e à fauna (operador): nasce na E6b, e cada animal é dado e peças.
 - **A fauna é abundante** e compensa a forma única. **Animal já conhecido: basta vê-lo** para virar ele (decidido pelo operador).
 - **A primeira vez se merece observando o animal no lugar onde ele vive,** sem precisar chegar perto, e cada um de um jeito diferente (decidido pelo operador):
   - **Bisão:** ficar algum tempo com a manada.
