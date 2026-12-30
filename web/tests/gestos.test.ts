@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { fatorSensibilidade, Gestos, type EventoGesto } from '../src/sim/gestos';
-import { traduzir } from '../src/sim/comandos';
+import { acaoDoGesto } from '../src/sim/caminho';
 import gestosJson from '../../dados/gestos.json';
 import { type Vec2, v2 } from '../src/sim/vec';
 
@@ -96,7 +96,7 @@ describe('reconhecedor de gestos', () => {
     expect(nomes(g.tick(379))).toEqual([]);
     const evs = g.tick(380);
     expect(nomes(evs)).toEqual(['segurar_inicio']);
-    expect(traduzir(evs[0], cfg.mapa)?.acao).toBe('segurar');
+    expect(acaoDoGesto(evs[0].gesto, cfg.mapa)).toBe('segurar');
     expect(nomes(g.soltar(0, p, 500))).toEqual(['segurar_fim']);
     expect(g.planejando()).toBe(false);
   });
@@ -143,11 +143,11 @@ describe('reconhecedor de gestos', () => {
 
   it('traduz os gestos da tabela', () => {
     const m = cfg.mapa;
-    expect(traduzir({ gesto: 'toque_duplo' }, m)?.acao).toBe('pular');
-    expect(traduzir({ gesto: 'segurar_inicio' }, m)?.acao).toBe('segurar');
-    expect(traduzir({ gesto: 'segurar_fim' }, m)?.acao).toBe('soltar_segurar');
-    expect(traduzir({ gesto: 'nada' }, m)).toBeNull();
-    expect(traduzir({ gesto: 'deslize' }, m)).toBeNull();
+    expect(acaoDoGesto('toque_duplo', m)).toBe('pular');
+    expect(acaoDoGesto('segurar_inicio', m)).toBe('segurar');
+    expect(acaoDoGesto('segurar_fim', m)).toBe('soltar_segurar');
+    expect(acaoDoGesto('nada', m)).toBeNull();
+    expect(acaoDoGesto('deslize', m)).toBeNull();
   });
 });
 

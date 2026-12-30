@@ -11,6 +11,9 @@ import { type Vec2, distance } from './vec';
  * - O toque no próprio animal não atira.
  */
 
+/** Folga do dedo para acertar um tocável (px da sim; 32 px = 1 m). */
+export const FOLGA_TOQUE_PX = 26;
+
 /** O que o dedo pode acertar: um corpo no mundo. */
 export interface Tocavel {
   /** Posição na sim (px). */

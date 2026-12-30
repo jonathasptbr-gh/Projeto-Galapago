@@ -5,8 +5,9 @@
  * num ensaio à parte: ele sai do ponto e vai a pé até longe. Puro.
  */
 import acoesJson from '../../../dados/acoes.json';
+import { criarComandos } from './comandos';
 import { colisoresDe, distanciaAoEixo } from './contato';
-import { Corpo, type Comando, type Defs } from './corpo';
+import { Corpo, type Defs } from './corpo';
 import { SUPERFICIE, type Mundo } from './mundo';
 import type { Vec2 } from './vec';
 
@@ -69,7 +70,7 @@ function perna(c: ChaoDaJanela, de: PontoXZ, dx: number, dz: number): PontoXZ | 
   const { mundo } = c, corpo = corpoDoEnsaio(c.porte), ate = local(mundo, { x: de.x + dx * PERNA, z: de.z + dz * PERNA });
   corpo.porEm(local(mundo, de));
   corpo.olhar = { x: dx, y: dz };
-  if (corpo.comandar({ acao: 'mover', alvo: ate, pontos: [ate] } as Comando, mundo, []).startsWith('recusado')) return null;
+  if (criarComandos(() => ({ corpo, mundo, alvos: [] })).seguir([ate]).startsWith('recusado')) return null;
   for (let t = 0; t < TEMPO_DA_PERNA && corpo.emRota(); t += DT) corpo.passo(DT, mundo, []);
   const p = { x: mundo.origem.x + corpo.pos.x / mundo.celulaPx, z: mundo.origem.y + corpo.pos.y / mundo.celulaPx };
   return Math.hypot(p.x - de.x, p.z - de.z) >= RENDE && c.agua(p.x, p.z) <= 0.3 ? p : null;

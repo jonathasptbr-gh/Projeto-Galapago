@@ -214,7 +214,7 @@ describe('B70 — só a árvore batida balança e solta fruto, em várias sement
 describe('B71 — a ligação no main (o toque de verdade está em e2e/dois_dedos)', () => {
   it('a batida com o dedo desenhando encerra o gesto antes de o quadro refazer a rota', () => {
     const main = readFileSync(new URL('../src/main.ts', import.meta.url), 'utf8');
-    const encerra = main.indexOf('if (gestos?.desenhando()) anularGesto(gestos.cancelarTudo(nowMs()));');
+    const encerra = main.indexOf('if (caminho?.desenhando()) caminho.cancelar();');
     expect(encerra).toBeGreaterThan(main.indexOf('const batidaArvore = '));
     expect(main.indexOf('\n  livePath();')).toBeGreaterThan(encerra);
   });

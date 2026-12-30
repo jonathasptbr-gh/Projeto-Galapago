@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import acoesJson from '../../dados/acoes.json';
@@ -162,10 +161,6 @@ it('a árvore na beira da cratera fica de pé e guarda a copa queimada', () => {
     beira++;
   }
   expect(beira).toBeGreaterThan(0);
-});
-
-it('soltar o dedo parado não corta a ida sozinha', () => {
-  expect(readFileSync(new URL('../src/main.ts', import.meta.url), 'utf8')).toMatch(/=== TRACO_JA_ANDADO;[^}]*if \(feito\) continue;\s*corpo\.finalizarRota/);
 });
 
 describe('o corpo', () => {

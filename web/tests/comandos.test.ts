@@ -1,22 +1,148 @@
+import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { traduzir } from '../src/sim/comandos';
+import gestosJson from '../../dados/gestos.json';
+import { criarComandos } from '../src/sim/comandos';
+import { length, sub, v2 } from '../src/sim/vec';
+import { DT, Mesa } from './apoio/mesa';
 
-const mapa = { toque_duplo: 'pulo', segurar: 'correr' };
+/** O caminho (dedo), o teclado e o pedido direto (o que um controle novo faria) pedem as mesmas ações, com o mesmo resultado. */
 
-describe('gesto → comando', () => {
-  it('traduz o toque duplo', () => {
-    expect(traduzir({ gesto: 'toque_duplo' }, mapa)?.acao).toBe('pulo');
+type Jeito = 'dedo' | 'tecla' | 'direto';
+const JEITOS: Jeito[] = ['dedo', 'tecla', 'direto'];
+const ACOES = ['correr', 'pararDeCorrer', 'cavar', 'pular', 'atirar', 'interromper'];
+
+/** Quantos quadros o dedo parado leva até o segurar valer. */
+const SEGURA = Math.ceil(gestosJson.limiares.segurar_min_ms / 1000 / DT);
+
+/** O que se vê do corpo, quadro a quadro, e as ações pedidas (sem o andar). */
+function filmar(m: Mesa, quadros: number, no: (k: number) => void): { filme: unknown[]; acoes: string[] } {
+  const filme: unknown[] = [];
+  m.pedidos.length = m.eventos.length = 0;
+  for (let k = 0; k < quadros; k++) {
+    no(k);
+    m.quadro();
+    const { pos, z, olhar } = m.corpo;
+    filme.push([pos.x, pos.y, z, olhar.x, olhar.y, m.corpo.correndo(), m.corpo.emRota(), m.eventos.splice(0).join()]);
+  }
+  return { filme, acoes: m.pedidos.filter((p) => ACOES.includes(p)) };
+}
+
+describe('a mesma ação, do dedo, da tecla e do pedido direto', () => {
+  /** O bote sai no mesmo quadro nos três: dois toques, Espaço ou `pular`. */
+  const bote = (m: Mesa, j: Jeito, quando: number) => filmar(m, quando + 150, (k) => {
+    if (j === 'dedo') {
+      if (k === quando - 12 || k === quando - 4) m.descer();
+      if (k === quando - 9 || k === quando) m.soltar();
+    } else if (k === quando) {
+      if (j === 'tecla') m.teclado.pressionar('Space'); else m.comandos.pular();
+    }
+  });
+  it.each([12, 13, 20, 31])('bote parada, no quadro %i', (quando) => {
+    const [dedo, tecla, direto] = JEITOS.map((j) => bote(new Mesa(), j, quando));
+    expect(dedo.acoes).toEqual(['pular']);
+    expect(tecla).toEqual(dedo);
+    expect(direto).toEqual(dedo);
+    expect(JSON.stringify(dedo.filme)).toContain('bote:on');
+  });
+  it.each([[12, 60], [25, 200], [40, -150]])('bote no meio do caminho, no quadro %i: ela volta à rota (%i para o lado)', (quando, dy) => {
+    const [dedo, tecla, direto] = JEITOS.map((j) => {
+      const m = new Mesa();
+      m.tracoComum(300, dy);
+      return bote(m, j, quando);
+    });
+    expect(dedo.acoes).toEqual(['pular']);
+    expect(tecla).toEqual(dedo);
+    expect(direto).toEqual(dedo);
+    expect(JSON.stringify(dedo.filme)).toContain('bote:pouso');
   });
 
-  it('segurar e soltar', () => {
-    expect(traduzir({ gesto: 'segurar_inicio' }, mapa)?.acao).toBe('correr');
-    expect(traduzir({ gesto: 'segurar_fim' }, mapa)?.acao).toBe('soltar_segurar');
+  /** A corrida liga e desliga no mesmo quadro, com ela andando pelas teclas. */
+  it.each([24, 30, 47])('correr e parar de correr, do quadro %i em diante', (liga) => {
+    const filmes = JEITOS.map((j) => {
+      const m = new Mesa();
+      m.teclado.pressionar('KeyD');
+      m.quadro(5);
+      return filmar(m, liga + 90, (k) => {
+        if (j === 'dedo') {
+          if (k === liga + 1 - SEGURA) m.descer();
+          if (k === liga + 40) m.soltar();
+        } else if (j === 'tecla') {
+          if (k === liga) m.teclado.pressionar('ShiftLeft');
+          if (k === liga + 40) m.teclado.soltar('ShiftLeft');
+        } else {
+          if (k === liga) m.comandos.correr();
+          if (k === liga + 40) m.comandos.pararDeCorrer();
+        }
+      });
+    });
+    expect(filmes[0].acoes).toEqual(['correr', 'pararDeCorrer']);
+    expect(filmes[1]).toEqual(filmes[0]);
+    expect(filmes[2]).toEqual(filmes[0]);
+    expect(JSON.stringify(filmes[0].filme)).toMatch(/sprint:on.*sprint:off/);
   });
 
-  it('ignora gesto desconhecido e os que o main trata antes (toque, trajetória)', () => {
-    expect(traduzir({ gesto: 'pinça' }, mapa)).toBeNull();
-    expect(traduzir({ gesto: 'toque' }, mapa)).toBeNull();
-    expect(traduzir({ gesto: 'trajetoria' }, mapa)).toBeNull();
-    expect(traduzir({}, mapa)).toBeNull();
+  it('o caminho e a direção direta andam e correm na mesma velocidade', () => {
+    const velocidade = (dedo: boolean, corre: boolean): number => {
+      const m = new Mesa();
+      if (dedo) m.tracoComum(700); else m.teclado.pressionar('KeyD');
+      m.rodar(0.5);
+      if (corre) m.comandos.correr();
+      m.rodar(0.5);
+      const de = m.corpo.pos;
+      m.quadro();
+      return length(sub(m.corpo.pos, de)) / DT;
+    };
+    for (const corre of [false, true]) expect(velocidade(true, corre)).toBeCloseTo(velocidade(false, corre), 3);
+    expect(velocidade(true, true)).toBeGreaterThan(1.5 * velocidade(true, false));
   });
+});
+
+describe('o que cada pedido recusa', () => {
+  it('correr parada não cava, e cavar andando não corre', () => {
+    const m = new Mesa();
+    expect(m.comandos.correr()).toBe('recusado: parada');
+    m.quadro();
+    expect(m.eventos).toEqual([]);
+    expect(m.comandos.cavar()).toBe('ok: cratera');
+    m.quadro();
+    expect(m.eventos).toEqual(['cratera:pedido']);
+    m.tracoComum(300);
+    expect(m.comandos.cavar()).toBe('recusado: andando');
+    expect(m.corpo.correndo()).toBe(false);
+    expect(m.comandos.correr()).toBe('ok: sprint');
+  });
+  it('no embalo do fim do caminho, nem corre nem cava', () => {
+    const m = new Mesa();
+    m.tracoComum(200);
+    for (let k = 0; k < 600 && !m.corpo.emInercia(); k++) m.quadro();
+    expect(m.corpo.emInercia()).toBe(true);
+    m.eventos.length = 0;
+    expect([m.comandos.correr(), m.comandos.cavar()]).toEqual(['recusado: parada', 'recusado: andando']);
+    m.quadro();
+    expect(m.eventos).not.toContain('cratera:pedido');
+  });
+  it('antes de o corpo nascer, todo pedido é recusado e nada quebra', () => {
+    const c = criarComandos(() => null);
+    expect(c.corpo()).toBeNull();
+    expect(c.dirigir(v2(1, 0))).toBe(false);
+    for (const r of [c.seguir([v2(1, 1)]), c.tracar([v2(0, 0), v2(9, 9)], true), c.correr(), c.pararDeCorrer(), c.cavar(), c.pular(), c.atirar(v2(1, 1))]) expect(r).toBe('recusado: sem corpo');
+    c.concluirTraco([v2(0, 0), v2(9, 9)], true);
+    c.largarTraco();
+    c.desfazerCaminho();
+    c.interromper();
+  });
+  it('o pedido vale no mundo de agora, não no de quando os comandos nasceram', () => {
+    const a = new Mesa(), b = new Mesa();
+    let quem = a;
+    const c = criarComandos(() => ({ corpo: quem.corpo, mundo: quem.mundo, alvos: [] }));
+    quem = b;
+    c.pular();
+    expect([a.corpo.noAr(), b.corpo.noAr()]).toEqual([false, true]);
+  });
+});
+
+it('só `sim/comandos` manda no corpo: dedo, tecla, ensaio e controle novo pedem por ele', () => {
+  const raiz = new URL('../src/', import.meta.url), manda = /(?<!\bcomandos)\??\.(?:comandar|dirigir|tracar|finalizarRota|cancelarRota|cancelarSegurar)\(|\.dedoNoTraco\s*=[^=]/;
+  const quem = (readdirSync(raiz, { recursive: true }) as string[]).filter((f) => f.endsWith('.ts') && manda.test(readFileSync(new URL(f, raiz), 'utf8')));
+  expect(quem.map((f) => f.replaceAll('\\', '/')).sort()).toEqual(['sim/comandos.ts', 'sim/corpo.ts']);
 });

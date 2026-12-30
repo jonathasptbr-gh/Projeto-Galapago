@@ -1,112 +1,21 @@
 import { describe, expect, it } from 'vitest';
-import acoesJson from '../../dados/acoes.json';
-import gestosJson from '../../dados/gestos.json';
-import terrenosJson from '../../dados/terrenos.json';
-import { traduzir } from '../src/sim/comandos';
-import { Corpo, type Defs } from '../src/sim/corpo';
-import { Gestos, type EventoGesto } from '../src/sim/gestos';
-import { type ObjetoMapa, type Terrenos, Mundo } from '../src/sim/mundo';
-import { Rng } from '../src/sim/rng';
-import { type Vec2, v2 } from '../src/sim/vec';
+import type { ObjetoMapa } from '../src/sim/mundo';
+import { v2 } from '../src/sim/vec';
+import { Mesa } from './apoio/mesa';
 
 /**
  * LR2 — a CORRIDA TRAVADA (docs/guias/criatura.md#gestos-e-traço), função aprovada pelo operador: correndo pelo
  * segurar, arrastar o mesmo dedo desenha a rota nova e, ao soltar, ela segue correndo. Do toque até parar, com o
- * reconhecedor de gestos e o corpo do jogo; o que o `main` faz entre os dois é repetido aqui em `Jogo`, e o e2e
- * `dois_dedos` confere o caminho inteiro com o dedo na tela.
+ * caminho, os comandos e o corpo do jogo; o e2e `dois_dedos` confere com o dedo na tela.
  */
 
 const DT = 1 / 30;
-const LARGURA = 60;
 
-class Jogo {
-  readonly corpo = new Corpo(acoesJson as unknown as Defs);
-  readonly eventos: string[] = [];
-  private readonly gestos = new Gestos(gestosJson.limiares);
-  private readonly mundo: Mundo;
-  private ms = 0;
-  private origem: Vec2 = v2(0, 0);
-  private dedo: Vec2 = v2(0, 0);
-  private tracando = false;
-
+class Jogo extends Mesa {
   constructor(objetos: ObjetoMapa[] = []) {
-    this.mundo = Mundo.criar({ celula_px: 32, celulas: Array.from({ length: 15 }, () => ','.repeat(LARGURA)), objetos }, terrenosJson as unknown as Terrenos);
-    this.corpo.rng = new Rng(5);
+    // Para os lados o traço rende o dobro: com metade da sensibilidade, 1 px do dedo é 1 px do chão.
+    super({ objetos, dt: DT, le: { sensibilidade: () => 0.5 } });
     this.corpo.pos = v2(100, 240);
-    this.corpo.olhar = v2(1, 0);
-  }
-
-  descer(): void {
-    this.dedo = v2(200, 400);
-    this.origem = { ...this.corpo.pos };
-    this.gestos.iniciar(1, this.dedo, this.ms);
-  }
-
-  /** Arrasta o dedo em passos, com um quadro do jogo por passo. */
-  arrastar(dx: number, dy = 0, passos = 8): void {
-    for (let k = 0; k < passos; k++) {
-      this.dedo = v2(this.dedo.x + dx / passos, this.dedo.y + dy / passos);
-      if (this.gestos.segurando() && !this.gestos.desenhando()
-        && Math.hypot(this.dedo.x - this.gestos.inicio().x, this.dedo.y - this.gestos.inicio().y) > gestosJson.limiares.desenho_min_px) {
-        this.origem = { ...this.corpo.pos };
-        this.gestos.recomecar(this.dedo, this.ms);
-        this.tracando = false;
-      }
-      this.gestos.mover(1, this.dedo, this.ms);
-      this.rodar(DT);
-    }
-  }
-
-  soltar(): void {
-    this.processar(this.gestos.soltar(1, this.dedo, this.ms));
-  }
-
-  rodar(s: number): void {
-    for (let t = 0; t < s - 1e-9; t += DT) {
-      this.ms += DT * 1000;
-      this.processar(this.gestos.tick(this.ms));
-      this.corpo.passo(DT, this.mundo, []);
-      this.eventos.push(...this.corpo.drenarEventos());
-      if (this.gestos.desenhando()) this.tracar();
-    }
-  }
-
-  private tracar(): void {
-    const pts = this.gestos.pontos().map((p) => this.noMundo(p));
-    if (pts.length < 2) return;
-    this.corpo.tracar(pts, this.mundo, !this.tracando);
-    this.tracando = true;
-  }
-
-  private noMundo(p: Vec2): Vec2 {
-    return v2(this.origem.x + p.x - this.gestos.inicio().x, this.origem.y + p.y - this.gestos.inicio().y);
-  }
-
-  private processar(evs: EventoGesto[]): void {
-    for (const ev of evs) {
-      if (ev.gesto === 'trajetoria') {
-        const i = ev.pontos[0];
-        this.corpo.tracar(ev.pontos.map((p) => v2(this.origem.x + p.x - i.x, this.origem.y + p.y - i.y)), this.mundo, !this.tracando);
-        this.corpo.finalizarRota();
-        this.tracando = false;
-        continue;
-      }
-      const cmd = traduzir(ev, gestosJson.mapa);
-      if (cmd) this.corpo.comandar(cmd, this.mundo);
-    }
-  }
-
-  /** Um traço comum: desce, arrasta e solta. */
-  tracoComum(dx: number, dy = 0): void {
-    this.descer();
-    this.arrastar(dx, dy);
-    this.soltar();
-  }
-
-  /** Um segurar, sem soltar: passa do limiar com o dedo parado. */
-  segurar(): void {
-    this.descer();
-    this.rodar(gestosJson.limiares.segurar_min_ms / 1000 + 2 * DT);
   }
 
   /** Com rota e correndo, arrasta o mesmo dedo e solta: a corrida fica travada. */

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { criarComandos, type Comandos } from '../src/sim/comandos';
 import { Corpo, type Defs } from '../src/sim/corpo';
 import { type Terrenos, Mundo, SUPERFICIE } from '../src/sim/mundo';
 import { Rng } from '../src/sim/rng';
@@ -23,9 +24,11 @@ function setup(celulas = LIVRE): [Mundo, Corpo] {
   return [m, c];
 }
 
+const pedir = (corpo: Corpo, mundo: Mundo): Comandos => criarComandos(() => ({ corpo, mundo, alvos: [] }));
+
 function rodar(c: Corpo, m: Mundo, k: ControleTeclado, s: number, yaw = 0): void {
   for (let i = 0; i < Math.round(s / DT); i++) {
-    k.aplicar(c, m, [], yaw);
+    k.aplicar(pedir(c, m), yaw);
     c.passo(DT, m, []);
   }
 }
@@ -85,7 +88,7 @@ describe('teclado: corpo', () => {
     expect(Math.abs(c.pos.y - 128)).toBeLessThan(1);
     expect(c.olhar.x).toBeGreaterThan(0.9);
     k.soltar('KeyD');
-    k.aplicar(c, m, [], 0);
+    k.aplicar(pedir(c, m), 0);
     expect(c.dirigindo()).toBe(false);
     expect(c.emInercia()).toBe(true);
     const x0 = c.pos.x;
@@ -118,7 +121,7 @@ describe('teclado: corpo', () => {
     expect(c.emRota()).toBe(true);
     const k = new ControleTeclado();
     k.pressionar('KeyD');
-    k.aplicar(c, m, [], 0);
+    k.aplicar(pedir(c, m), 0);
     expect(c.emRota()).toBe(false);
     expect(c.traco.length).toBe(0);
     expect(c.dirigindo()).toBe(true);
@@ -136,11 +139,11 @@ describe('teclado: corpo', () => {
     const [m, c] = setup();
     const k = new ControleTeclado();
     expect(k.pressionar('Space')).toBe(true);
-    const r = k.aplicar(c, m, [], 0);
+    const r = k.aplicar(pedir(c, m), 0);
     expect(r).toEqual(['ok: bote']); // E2b: o pulo manual é um bote
     expect(c.noAr()).toBe(true);
     k.pressionar('Space', true);
-    expect(k.aplicar(c, m, [], 0)).toEqual([]);
+    expect(k.aplicar(pedir(c, m), 0)).toEqual([]);
   });
 
   it('Shift corre só andando e solta com a cauda', () => {
@@ -155,7 +158,7 @@ describe('teclado: corpo', () => {
     expect(c.correndo()).toBe(true);
     expect(c._fatorSprint()).toBeCloseTo(acoes.sprint?.fator ?? 1.7, 6);
     k.soltar('ShiftLeft');
-    k.aplicar(c, m, [], 0);
+    k.aplicar(pedir(c, m), 0);
     expect(c.correndo()).toBe(false);
     expect(c._sprintCaudaT).toBeGreaterThan(0);
   });
@@ -201,7 +204,7 @@ describe('teclado: corpo', () => {
     k.pressionar('ShiftLeft');
     rodar(c, m, k, 0.3);
     k.soltarTudo();
-    k.aplicar(c, m, [], 0);
+    k.aplicar(pedir(c, m), 0);
     expect(c.dirigindo()).toBe(false);
     expect(c.correndo()).toBe(false);
   });

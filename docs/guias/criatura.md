@@ -11,13 +11,28 @@ A criatura é o corpo que o jogador guia. O [corpo](../../web/src/sim/corpo.ts) 
 | subir e descer o relevo | [mundo](mundo.md#andar-no-relevo) |
 | painel ⚙ e preferências | [web](web.md#painel-de-opções) |
 
+## Comandos
+
+Arquivos: `sim/comandos.ts`, `sim/corpo.ts`
+
+O que se pede a ela, sem dizer com que dedo ou tecla (`Comandos`). O caminho, o teclado e o ensaio pedem por aqui, e só por aqui: a mesma ação dá o mesmo resultado, e um controle novo pede as mesmas.
+
+- **Andar:** `dirigir` (na direção, sem rota), `seguir` (um caminho dado de uma vez) e o traço ao vivo (`tracar`, `concluirTraco`, `largarTraco`, `desfazerCaminho`).
+- **Agir:** `correr`, `pararDeCorrer`, `cavar` (a cratera), `pular` (o bote), `atirar` e `interromper` (corta a corrida, sem embalo).
+- **Correr é de quem anda, cavar é de quem está parada:** fora disso, o pedido é recusado. Quem escolhe entre os dois é o gesto (`temRumo`).
+- **Cada corpo tem os seus comandos** (`criarComandos`), que leem o mundo e os alvos a cada pedido: a janela os troca.
+
+**Conferir:** `comandos.test.ts` põe o dedo, a tecla e o pedido direto lado a lado, quadro a quadro, e recusa quem mande no corpo por fora.
+
 ## Gestos e traço
 
-Arquivos: `sim/gestos.ts`, `sim/dois_dedos.ts`, `sim/trajetoria.ts`, `sim/comandos.ts`, `sim/corpo.ts`
+Arquivos: `sim/caminho.ts`, `sim/gestos.ts`, `sim/dois_dedos.ts`, `sim/trajetoria.ts`
 
 Dados: `gestos.json`, `acoes.json`
 
-[`gestos.json`](../../dados/gestos.json) tem os limiares do toque; [`acoes.json`](../../dados/acoes.json), velocidades, cargas, sprint, rota e contato.
+O [caminho](../../web/src/sim/caminho.ts) guarda o gesto em curso e o traço no chão, e transforma o que o dedo faz em pedido aos [comandos](#comandos). Qual dedo é o do gesto e o giro da câmera ficam no `main.ts`.
+
+[`gestos.json`](../../dados/gestos.json) tem os limiares do toque e a ação do toque duplo e do segurar; [`acoes.json`](../../dados/acoes.json), velocidades, cargas, sprint, rota e contato.
 
 | gesto | o que faz |
 |---|---|
@@ -54,7 +69,7 @@ Dados: `gestos.json`, `acoes.json`
 - **Um já desenhando:** o segundo só gira a câmera e o caminho continua. O papel é do dedo: se o que desenha sai e o da câmera fica, o próximo dedo desenha outro caminho. Um terceiro dedo não faz nada; se os outros dois saem, ele espera sair ou fazer par com um dedo novo.
 - **Na barra do topo** (`BarraGiro`) o giro é o do ponto do meio dos dedos que estão nela: entrar ou sair um não faz a vista saltar. O dedo na barra é da câmera; outro no jogo desenha.
 
-**Conferir:** `cam1_dois_dedos.test.ts`, `e2b_controle.test.ts`, `corrida_travada.test.ts` (do toque até cada parada), `cb1_rota.test.ts`, `cb1_toque.test.ts` e o e2e `dois_dedos`.
+**Conferir:** `caminho.test.ts`, `cam1_dois_dedos.test.ts`, `e2b_controle.test.ts`, `corrida_travada.test.ts` (do toque até cada parada), `cb1_rota.test.ts`, `cb1_toque.test.ts` e o e2e `dois_dedos`.
 
 **Armadilhas:**
 
@@ -101,7 +116,7 @@ Arquivos: `teclado.ts`, `sim/teclado.ts`, `mouse.ts`
 
 Feito para o computador, mas as teclas valem sempre que chegam. Dedo e caneta não mudam.
 
-- **W A S D** andam direto, relativos à câmera, sem rota, pelo mesmo corpo (`Corpo.dirigir`): mesma velocidade, rampa, terreno e colisão. Contra a parede, escorrega. Começar a andar cancela a rota de toque.
+- **W A S D** andam direto, relativos à câmera, sem rota, pelos mesmos [comandos](#comandos) (`dirigir`): mesma velocidade, rampa, terreno e colisão. Contra a parede, escorrega. Começar a andar cancela a rota de toque.
 - **Espaço** dá o bote. **Shift** andando corre; parado, não cava. Se a corrida para com ele apertado, volta assim que puder.
 - **Não há contorno, pulo automático nem ponte** no teclado. Os colisores valem. Correr contra a árvore a balança e solta fruto, mas não a para.
 - **Botão direito** arrastando gira a câmera. **Roda** é a pinça: para a frente aproxima, com teto por evento, para mouse e touchpad renderem parecido.

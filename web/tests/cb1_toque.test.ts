@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import acoesJson from '../../dados/acoes.json';
 import gestosJson from '../../dados/gestos.json';
 import terrenosJson from '../../dados/terrenos.json';
+import { criarComandos } from '../src/sim/comandos';
 import { Corpo, type Defs } from '../src/sim/corpo';
 import { BarraGiro } from '../src/sim/dois_dedos';
 import { Gestos } from '../src/sim/gestos';
@@ -83,7 +84,7 @@ describe('o duplo toque e o engasgo', () => {
 
 describe('teclado: Shift segurado', () => {
   it('corre um minuto sem parar', () => {
-    const c = new Corpo(acoesJson as unknown as Defs), t = new ControleTeclado();
+    const c = new Corpo(acoesJson as unknown as Defs), t = new ControleTeclado(), comandos = criarComandos(() => ({ corpo: c, mundo, alvos: [] }));
     c.pos = v2(640, 640);
     c.rng = new Rng(3);
     t.pressionar('KeyD');
@@ -92,7 +93,7 @@ describe('teclado: Shift segurado', () => {
       const correu = new Set<boolean>();
       for (let k = 0; k < s * 60; k++) {
         c.pos = v2(640, 640); // esteira: o mapa é pequeno
-        t.aplicar(c, mundo, [], 0);
+        t.aplicar(comandos, 0);
         c.passo(DT, mundo, []);
         correu.add(c.correndo());
       }

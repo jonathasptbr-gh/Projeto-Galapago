@@ -22,17 +22,17 @@ O operador quer um padrão que reduza defeitos e deixe o jogo crescer, antes dos
 - **O arquivo central é o ponto fraco:** 218 imports e 116 variáveis soltas. Nem todo conserto nasce ali, mas quase todo sistema novo obriga a mexer nele. É o que não escala.
 - **Tamanho sozinho não é defeito:** os rios e o corpo erram menos por linha que a média destes. Dividi-los só pelo tamanho seria risco sem ganho.
 - **Documentos:** quatro guias estão no teto de linhas, e o guardião confere forma, não verdade.
-- **A dívida que só desce** ([regras](../../guias/sistema.md#guardião)), na abertura: CENTRAL 697, ESTADO 110, DONO 84, CICLO 56, LEQUE 6, ESPECIE 148, TESTE 1.024; o `main.ts` com 4.100 linhas de código. Sem a sobrevivência: CENTRAL 650, DONO 83, ESPECIE 113, TESTE 965; o `main.ts` com 3.741.
+- **A dívida que só desce** ([regras](../../guias/sistema.md#guardião)), na abertura: CENTRAL 697, ESTADO 110, DONO 84, CICLO 56, LEQUE 6, ESPECIE 148, TESTE 1.024; o `main.ts` com 4.100 linhas de código.
+  Sem a sobrevivência: CENTRAL 650, DONO 83, ESPECIE 113, TESTE 965; o `main.ts` com 3.741. Sem os comandos: CENTRAL 637; o `main.ts` com 3.597.
 
 ## As sessões
 
-Uma por lote, cada uma publica sozinha e prova que o jogo ficou igual. As que mexem no `main.ts` são em série. Todas antes do esqueleto, nesta ordem: **3 e 8**; **4 e 9**; **7 e 10**; **6 e 5**.
+Uma por lote, cada uma publica sozinha e prova que o jogo ficou igual. As que mexem no `main.ts` são em série. Todas antes do esqueleto, nesta ordem: **8**; **4 e 9**; **7 e 10**; **6 e 5**.
 
 - **Como abrem** (operador): Opus, esforço alto; com ultracode só nas mais arriscadas (**4, 7, 8 e 9**). Ele só liga quando o operador digita a palavra na própria sessão; por isso essas abrem paradas, com o pedido pronto, e esperam o aval dele. As outras começam sozinhas.
 
 | nº | sessão | o que entrega | pronto quando |
 |---|---|---|---|
-| 3 | **Comandos** | ações separadas do gesto, fora do arquivo central | caminho e teclado pedem as mesmas ações, com o mesmo resultado |
 | 4 | **Central, parte 1** | laço, criatura, entrada e câmera no formato novo | sistema novo entra sem editar o laço |
 | 5 | **Guias** | cada guia conferido contra o código, no mesmo esqueleto; água e criatura divididas por assunto; tetos revistos | cada afirmação errada achada foi corrigida e contada |
 | 6 | **Testes** | nome pelo comportamento, índice de regra para teste, repetidos fora | a mesma cobertura, provada por `quebra.mjs` |

@@ -1,33 +1,108 @@
+import type { Alvo } from './alvos';
+import { TRACO_JA_ANDADO, type Corpo } from './corpo';
+import type { Mundo } from './mundo';
 import type { Vec2 } from './vec';
 
-export interface EventoGesto {
-  gesto?: string;
-  alvo?: Vec2;
-  pontos_mundo?: Vec2[];
-}
-
-export interface Comando {
-  acao: string;
-  alvo: Vec2;
-  pontos: Vec2[];
-}
-
 /**
- * Gesto → comando do corpo, pela tabela `mapa` de `gestos.json`. O toque e a
- * trajetória o `main` trata antes (marca e traço ao vivo); aqui chegam o toque
- * duplo e o segurar.
+ * COMANDOS — o que o jogador pede ao corpo, sem dizer com que dedo ou tecla
+ * (docs/guias/criatura.md#comandos). O caminho (`sim/caminho`), o teclado
+ * (`sim/teclado`) e quem mais mandar nela pedem por aqui, e só por aqui: a
+ * mesma ação dá o mesmo resultado, venha de onde vier.
+ *
+ * As respostas são as do corpo: "ok", "ok: <detalhe>" ou "recusado: <motivo>".
  */
-export function traduzir(ev: EventoGesto, mapa: Record<string, string>): Comando | null {
-  const g = ev.gesto ?? '';
-  let acao = '';
-  if (g === 'toque_duplo') acao = mapa[g] ?? '';
-  else if (g === 'segurar_inicio') acao = mapa.segurar ?? 'segurar';
-  else if (g === 'segurar_fim') acao = 'soltar_segurar';
-  else return null;
-  if (!acao) return null;
+
+/** Quem obedece, e onde. A janela troca o mundo e os alvos: lê-se a cada pedido. */
+export interface Comandado {
+  corpo: Corpo;
+  mundo: Mundo;
+  alvos: Alvo[];
+}
+
+/** O que quem pede pode perguntar ao corpo. */
+export type FatosDoCorpo = Readonly<Pick<Corpo, 'pos' | 'emRota' | 'dirigindo' | 'correndo' | 'destinoDoTraco'>>;
+
+export interface Comandos {
+  corpo(): FatosDoCorpo | null;
+
+  /** Anda na direção (plano do mundo), sem rota; ~0 solta. Devolve se ela está sendo dirigida. */
+  dirigir(dir: Vec2): boolean;
+  /** Segue um caminho dado de uma vez. */
+  seguir(pontos: Vec2[]): string;
+  /** O caminho ao vivo: a lista só cresce até o próximo `inicio`. */
+  tracar(pontos: Vec2[], inicio: boolean): string;
+  /** O caminho ao vivo acabou de ser desenhado; com menos de 2 pontos, só larga. */
+  concluirTraco(pontos: Vec2[], inicio: boolean): void;
+  /** Ninguém mais desenha; o caminho que ela já tem fica. */
+  largarTraco(): void;
+  /** O caminho deixa de valer, e ela para onde está. */
+  desfazerCaminho(): void;
+
+  /** Corre, andando; parada, recusa. */
+  correr(): string;
+  /** Para de correr, com o embalo do fim. */
+  pararDeCorrer(): string;
+  /** A corrida e a habilidade em curso acabam na hora, sem embalo nem efeito. */
+  interromper(): void;
+  /** A habilidade de quem está parada (a cratera); andando, recusa. */
+  cavar(): string;
+  /** O bote. */
+  pular(): string;
+  /** O tiro, no ponto. */
+  atirar(destino: Vec2): string;
+}
+
+const SEM_CORPO = 'recusado: sem corpo';
+
+/** Ela tem para onde correr: um caminho ou uma direção. */
+export function temRumo(corpo: Pick<FatosDoCorpo, 'emRota' | 'dirigindo'>): boolean {
+  return corpo.emRota() || corpo.dirigindo();
+}
+
+/** Os comandos de um corpo. `quem` devolve `null` enquanto ele não nasceu, e aí todo pedido é recusado. */
+export function criarComandos(quem: () => Comandado | null): Comandos {
+  const pedir = (acao: string, mais: { pontos?: Vec2[]; destino?: Vec2 } = {}): string => {
+    const q = quem();
+    return q ? q.corpo.comandar({ acao, ...mais }, q.mundo, q.alvos) : SEM_CORPO;
+  };
+  /** No corpo, correr e cavar são um comando só (`segurar`), que ele resolve pelo rumo. */
+  const segurar = (comRumo: boolean, recusa: string): string => {
+    const q = quem();
+    if (!q) return SEM_CORPO;
+    return temRumo(q.corpo) === comRumo ? pedir('segurar') : recusa;
+  };
   return {
-    alvo: ev.alvo ?? { x: 0, y: 0 },
-    pontos: ev.pontos_mundo ?? [],
-    acao,
+    corpo: () => quem()?.corpo ?? null,
+
+    dirigir(dir) {
+      const q = quem();
+      q?.corpo.dirigir(dir);
+      return q?.corpo.dirigindo() ?? false;
+    },
+    seguir: (pontos) => pedir('mover', { pontos }),
+    tracar(pontos, inicio) {
+      const q = quem();
+      return q ? q.corpo.tracar(pontos, q.mundo, inicio, q.alvos) : SEM_CORPO;
+    },
+    concluirTraco(pontos, inicio) {
+      const q = quem();
+      if (!q) return;
+      const feito = pontos.length < 2 || q.corpo.tracar(pontos, q.mundo, inicio, q.alvos) === TRACO_JA_ANDADO;
+      q.corpo.dedoNoTraco = false;
+      // O dedo parado que sai do fim do traço que ela já andou não manda nada: a ida sozinha segue.
+      if (!feito) q.corpo.finalizarRota(q.alvos);
+    },
+    largarTraco() {
+      const q = quem();
+      if (q) q.corpo.dedoNoTraco = false;
+    },
+    desfazerCaminho: () => void quem()?.corpo.cancelarRota(),
+
+    correr: () => segurar(true, 'recusado: parada'),
+    pararDeCorrer: () => pedir('soltar_segurar'),
+    interromper: () => void quem()?.corpo.cancelarSegurar(),
+    cavar: () => segurar(false, 'recusado: andando'),
+    pular: () => pedir('pular'),
+    atirar: (destino) => pedir('tiro', { destino }),
   };
 }

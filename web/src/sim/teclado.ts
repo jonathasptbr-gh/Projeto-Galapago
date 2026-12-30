@@ -3,14 +3,11 @@
  *
  * W A S D andam a criatura DIRETO, sem rota, na direção relativa à câmera
  * (W = para o fundo da tela); Espaço pula; Shift segurado é a corrida
- * acelerada (o sprint do segurar). Tudo vira chamadas do MESMO `Corpo`
- * (`dirigir`, `comandar('pular' | 'segurar' | 'soltar_segurar')`): não há
- * física paralela. A escuta do DOM mora em `src/teclado.ts`.
+ * acelerada (o sprint do segurar). Tudo vira pedido aos mesmos comandos do
+ * caminho (`sim/comandos`): não há física paralela. A escuta do DOM mora em
+ * `src/teclado.ts`.
  */
-import type { Alvo } from './alvos';
-import type { Comando } from './comandos';
-import type { Corpo } from './corpo';
-import type { Mundo } from './mundo';
+import type { Comandos } from './comandos';
 import { type Vec2, v2 } from './vec';
 
 export type Tecla = 'frente' | 'tras' | 'esquerda' | 'direita' | 'pulo' | 'corrida';
@@ -57,13 +54,8 @@ export function direcaoTeclado(
 }
 
 
-
-function cmd(acao: string): Comando {
-  return { acao, alvo: v2(0, 0), pontos: [] };
-}
-
 /**
- * Estado das teclas e tradução para o corpo, uma vez por quadro (`aplicar`).
+ * Estado das teclas e tradução para os comandos, uma vez por quadro (`aplicar`).
  * O pulo é por BORDA (uma tecla, um pulo; a repetição do SO é ignorada).
  */
 export class ControleTeclado {
@@ -107,35 +99,32 @@ export class ControleTeclado {
   }
 
   /**
-   * Aplica ao corpo, uma vez por quadro, antes dos passos da simulação. A
-   * direção do mundo (x, z) é a mesma do corpo (x, y): só muda a escala.
-   * Devolve as respostas dos comandos emitidos (para a HUD/registro).
+   * Pede o que as teclas dizem, uma vez por quadro, antes dos passos da
+   * simulação. A direção do mundo (x, z) é a mesma do corpo (x, y): só muda a
+   * escala. Devolve as respostas dos comandos emitidos.
    */
-  aplicar(corpo: Corpo, mundo: Mundo, alvos: Alvo[], yaw: number): string[] {
+  aplicar(comandos: Comandos, yaw: number): string[] {
     const saida: string[] = [];
-    const comandar = (acao: string): void => {
-      saida.push(corpo.comandar(cmd(acao), mundo, alvos));
-    };
+    const correndo = (): boolean => comandos.corpo()?.correndo() ?? false;
     const dir = this.direcao(yaw);
     const anda = dir.x !== 0 || dir.y !== 0;
     // Só larga o corpo se FOI o teclado que o pôs a andar: não corta rota de toque.
-    if (anda) corpo.dirigir(dir);
-    else if (this.dirigia) corpo.dirigir(v2(0, 0));
-    this.dirigia = anda && corpo.dirigindo();
-    // SHIFT = corrida acelerada, só andando (parado não vira a habilidade do segurar)
+    if (anda) this.dirigia = comandos.dirigir(dir);
+    else if (this.dirigia) this.dirigia = comandos.dirigir(v2(0, 0));
+    // SHIFT = corrida acelerada, só andando
     const querCorrer = this.baixas.has('corrida') && this.dirigia;
     // a corrida parou sozinha (golpe) e a tecla segue apertada: volta quando puder
-    const volta = this.sprintPedido && !corpo.correndo();
+    const volta = this.sprintPedido && !correndo();
     if (querCorrer && (!this.sprintPedido || volta)) {
-      comandar('segurar');
+      saida.push(comandos.correr());
       this.sprintPedido = true;
     } else if (!querCorrer && this.sprintPedido) {
-      if (corpo.correndo()) comandar('soltar_segurar');
+      if (correndo()) saida.push(comandos.pararDeCorrer());
       this.sprintPedido = false;
     }
     if (this.puloPedido) {
       this.puloPedido = false;
-      comandar('pular');
+      saida.push(comandos.pular());
     }
     return saida;
   }

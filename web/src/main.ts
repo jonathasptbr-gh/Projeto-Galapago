@@ -59,14 +59,15 @@ import { bocasDaChave, bocasDaTabela, chaveBocas, type BocasJanela } from './sim
 import { chover, pesoCheia } from './sim/chuva_agua';
 import { type Alvo, montar as montarAlvos } from './sim/alvos';
 import {
-  type Habilidade, type Seletor, type Tocavel, chaveHabilidade, imuneAoFogo, pontoVisto, seletorInicial, toqueAtira,
+  FOLGA_TOQUE_PX, type Habilidade, type Seletor, type Tocavel, chaveHabilidade, imuneAoFogo, pontoVisto, seletorInicial,
 } from './sim/toque';
-import { type Comando as ComandoCorpo, Corpo, TRACO_JA_ANDADO, type Defs } from './sim/corpo';
+import { Corpo, type Defs } from './sim/corpo';
 import { colisoresDe, colisoresLocais, marcarPontes, pontesMudaram, raioDoTroncoEmPe, type ColisorMundo } from './sim/contato';
 import { condicoesDoClima } from './sim/clima_fauna';
-import { traduzir } from './sim/comandos';
+import { type Caminho, criarCaminho } from './sim/caminho';
+import { criarComandos } from './sim/comandos';
 import { BarraGiro, DedosNoGiro, DoisDedos } from './sim/dois_dedos';
-import { fatorSensibilidade, Gestos, sensibilidadeTraco, type EventoGesto, type GestoCancelado } from './sim/gestos';
+import { sensibilidadeTraco } from './sim/gestos';
 import type { AguaDoCorpo, Mundo, Terrenos } from './sim/mundo';
 import { X0, Z0 } from './sim/natureza';
 import { PROF_NADO, VAU_RASO, alturaNaAgua, fatorVau, fundoDoFio, type Agua } from './sim/agua';
@@ -89,7 +90,7 @@ import { coberturaDaMontanha } from './sim/mapa/cobertura_montanha';
 import { ProcuraLugar } from './procura_lugar';
 import { pontoLivre } from './sim/saida_a_pe';
 import { BIOMAS_DO_TELEPORTE, ehDoBioma, lugarPedido, type BiomaDoTeleporte, type LugarDoBioma, type MensagemLugar, type ParteDaMata, type ParteDaMontanha, type PedidoLugar } from './sim/mapa/lugares_bioma';
-import { passoTraco, pontoEm } from './sim/trajetoria';
+import { pontoEm } from './sim/trajetoria';
 import { v2, type Vec2 } from './sim/vec';
 import { ADIANTO_CAMINHO, CameraAuto, FRENTE_MAX, FRENTE_TRECHO, FrenteDaCorrida, PitchSemOclusaoMemo, SEM_OCLUSAO_MONTANHA, type CaminhoAFrente, type OpcoesSemOclusao } from './sim/camera3d';
 import { Clima, opcoesDeForcar, type EstadoClima, type OpcaoForcar } from './sim/clima';
@@ -450,7 +451,10 @@ let coordenador: CoordenadorStreaming | null = null;
 let origemMundo: Vec2 = { x: X0, y: Z0 };
 let corpo: Corpo | null = null;
 let alvos: Alvo[] = [];
-let gestos: Gestos | null = null;
+/** O que se pede a ela, venha do dedo, da tecla ou do ensaio (`sim/comandos`). */
+const comandos = criarComandos(() => (corpo && mundo ? { corpo, mundo, alvos } : null));
+/** O dedo que desenha, toca e segura (`sim/caminho`). */
+let caminho: Caminho | null = null;
 /** WASD/Espaço/Shift no computador (`sim/teclado.ts`). */
 let teclado: ControleTeclado | null = null;
 let overlays: Overlays | null = null;
@@ -519,8 +523,6 @@ let habilidades: Seletor = seletorInicial(lerEscolhaDoJogador, false);
  * sopra a 2,2 (antes 1,1, "fraco demais").
  */
 const PULO_VENTO = { fontes: 6, anel: 1.2, forca: 2.2, raio: 2.6, duracao: 1.6 };
-/** E2b: folga do dedo para acertar um tocável (px da sim; 32 px = 1 m). */
-const FOLGA_TOQUE_PX = 26;
 let ultimoCarimbo: Vec2 | null = null;
 /** Posição da criatura no quadro anterior: o rumo que o streaming prevê. */
 const posAnterior: Vec2 = { x: 0, y: 0 };
@@ -532,18 +534,14 @@ let pathView: PathView | null = null;
 let last = performance.now();
 let acc = 0;
 let time = 0;
-let tracoStarted = false;
 /** Quadro (ms) depois do qual o gesto não é decidido na hora: o dedo que subiu ou desceu pode estar na fila. */
 const ENGASGO_MS = 100;
 /** O gesto de um quadro lento, decidido depois da fila: os eventos do dedo que esperavam chegam antes. */
 function decidirDepoisDaFila(): void {
   window.setTimeout(() => {
-    if (gestos) processar(gestos.tick(nowMs()));
+    caminho?.decidir(nowMs());
   }, 0);
 }
-let gestoPontosMundo: Vec2[] = [];
-let gestoIndice = 0;
-let gestoCorpoInicio: Vec2 = v2(0, 0);
 /**
  * FPS REAL (2026-12-02) do HUD e do relatório: vem da
  * `metrica` (intervalo bruto do quadro, ANTES do grampo de 0,1 s do `dt`).
@@ -557,8 +555,6 @@ let lastFps = 60;
 const metrica = new MetricaQuadros();
 metrica.ignorarProximo();
 
-/** Quantos pontos o teto do traço rejeitou: o número para calibrar o limite no aparelho. */
-let pontosPerdidos = 0;
 /** O que a última troca de janela herdou da anterior (B1), para o relatório. */
 let ultimaHeranca: Herdado | null = null;
 
@@ -912,7 +908,7 @@ function iniciarEnsaio(): void {
     porEm: (x, z, yaw) => {
       if (!corpo || !mundo) return;
       corpo.porEm(simDeMundo(x, z));
-      corpo.comandar({ acao: 'soltar_segurar' } as ComandoCorpo, mundo, alvos);
+      comandos.pararDeCorrer();
       corpo._autoEspera = 1e9;
       corpo.autonomia = 'parado';
       corpo.olhar = v2(0, -1);
@@ -958,13 +954,11 @@ function iniciarEnsaio(): void {
     cpu: new MedidaCpu({ pipeline, cena: scene }),
     correr: (pontos) => {
       const pts = pontosSim(pontos);
-      if (!corpo || !mundo || !pts.length) return;
-      moverPara(pts);
-      corpo.comandar({ acao: 'segurar' } as ComandoCorpo, mundo, alvos);
+      if (!pts.length) return;
+      comandos.seguir(pts);
+      comandos.correr();
     },
-    pular: () => {
-      if (corpo && mundo) corpo.comandar({ acao: 'pular' } as ComandoCorpo, mundo, alvos);
-    },
+    pular: () => void comandos.pular(),
     janela: () => (mapaJanela ? mapaJanela.origem.join(',') : ''),
     ritmo: ritmoEmUso,
     telaHz: () => ritmoDeQuadros.telaHz,
@@ -1876,7 +1870,7 @@ function alturaCorpoSemPonte(l: { x: number; z: number }, profNado: number): num
  * horizonte). Antes a função devolvia a posição do CORPO nesse caso, e era isso
  * que fabricava o salto do traço na troca de janela (2026-11-30): um evento sem
  * projeção virava um delta de tela inteira. Quem chama decide o que fazer com o
- * buraco — `pontosMundo` filtra, o traço do gesto PULA o ponto.
+ * buraco — o traço do gesto (`sim/caminho`) PULA o ponto.
  */
 function mundoDeTela(p: Vec2): Vec2 | null {
   // O canvas enche a tela; no giro, a que vale é a da câmera, e não a nova.
@@ -1886,64 +1880,6 @@ function mundoDeTela(p: Vec2): Vec2 | null {
   const local = rig.screenToGround(p.x, p.y, rect, altura);
   if (!local) return null;
   return { x: (local.x - origemMundo.x) * PX, y: (local.z - origemMundo.y) * PX };
-}
-
-function pontosMundo(screen: Vec2[]): Vec2[] {
-  const out: Vec2[] = [];
-  for (const p of screen) {
-    const mundo = mundoDeTela(p);
-    if (mundo) out.push(mundo);
-  }
-  return out;
-}
-
-/**
- * Traço FIXO no chão: cada novo ponto de tela entra como DELTA de mundo a partir
- * do ponto anterior. O primeiro ponto nasce no corpo, não no dedo. Como a
- * câmera acompanha o animal, converter a tela absoluta a cada quadro moveria o
- * traço; acumular os deltas mantém o desenho parado no chão.
- *
- * Ponto de tela sem projeção no chão é PULADO (o índice avança mesmo assim, para
- * o ponto não ser reprocessado a cada quadro).
- */
-function pontosMundoGest(): Vec2[] {
-  if (!gestos) return [];
-  const screen = gestos.pontos();
-  while (gestoIndice < screen.length) {
-    const i = gestoIndice;
-    let world: Vec2;
-    if (i === 0) {
-      world = { ...gestoCorpoInicio };
-    } else {
-      const a = mundoDeTela(screen[i - 1]);
-      const b = mundoDeTela(screen[i]);
-      if (!a || !b) {
-        gestoIndice = i + 1;
-        pontosPerdidos++;
-        continue;
-      }
-      const last = gestoPontosMundo[gestoPontosMundo.length - 1] ?? gestoCorpoInicio;
-      // SENSIBILIDADE POR DIREÇÃO (2026-11-30): o delta de TELA decide o ganho
-      // (2× para os lados e para baixo, 1× para cima) e ele multiplica o delta
-      // de mundo. No retrato, o traço lateral e o para baixo param de morrer na
-      // borda antes de a câmera girar.
-      // Sensibilidade do traço (slider, 2026-12-15) multiplica o ganho.
-      const ganho = fatorSensibilidade(
-        screen[i].x - screen[i - 1].x,
-        screen[i].y - screen[i - 1].y
-      ) * sensTraco;
-      const passo = passoTraco(last, a, b, ganho);
-      if (!passo) {
-        gestoIndice = i + 1;
-        pontosPerdidos++;
-        continue;
-      }
-      world = passo;
-    }
-    gestoPontosMundo.push(world);
-    gestoIndice = i + 1;
-  }
-  return gestoPontosMundo;
 }
 
 function snapshot(): string {
@@ -1998,7 +1934,7 @@ function snapshot(): string {
         ...relatorioStreaming(coordenador),
         // Chunks guardados pela cena (na tela + retidos por perto).
         chunks: cenaJanela?.chunksGuardados ?? 0,
-        traco_perdidos: pontosPerdidos,
+        traco_perdidos: caminho?.perdidos() ?? 0,
         heranca: ultimaHeranca,
       },
       // Registro detalhado: cada troca ganha `fases_preparo` e `fases_pos`.
@@ -2067,32 +2003,6 @@ function baixarRegistro(): void {
   baixarTexto(nomeDoArquivo('registro', VERSAO, new Date()), snapshot(), 'application/json');
 }
 
-function processar(evs: EventoGesto[]): void {
-  if (!corpo || !mundo) return;
-  for (const ev of evs) {
-    if (ev.gesto === 'trajetoria') {
-      const pts = pontosMundoGest();
-      if (pts.length >= 2) {
-        const feito = corpo.tracar(pts, mundo, !tracoStarted, alvos) === TRACO_JA_ANDADO;
-        corpo.dedoNoTraco = tracoStarted = false;
-        // Soltar o dedo parado no fim do traço que ela já andou não manda nada: a ida sozinha segue.
-        if (feito) continue;
-        corpo.finalizarRota(alvos);
-      }
-      corpo.dedoNoTraco = tracoStarted = false;
-      continue;
-    }
-    const pm = pontosMundo(ev.pontos);
-    if (ev.gesto === 'toque') {
-      tratarToque(pm[pm.length - 1] ?? null);
-      continue;
-    }
-    const cmd = traduzir({ ...ev, pontos_mundo: pm, alvo: pm[pm.length - 1] ?? corpo.pos }, gestosJson.mapa);
-    if (!cmd) continue;
-    corpo.comandar(cmd as ComandoCorpo, mundo, alvos);
-  }
-}
-
 /**
  * E2b — o próprio animal, na px da sim e onde ele aparece: o toque nele não
  * atira, mesmo com FOGO e caminho.
@@ -2123,16 +2033,10 @@ function simDeMundo(x: number, z: number): Vec2 {
   return { x: (x - origemMundo.x) * PX, y: (z - origemMundo.y) * PX };
 }
 
-/** Manda ela andar pelo traço `pontos` (px da sim) até o último; devolve a resposta do corpo. */
-function moverPara(pontos: Vec2[]): string {
-  if (!corpo || !mundo) return 'recusado:sem_corpo';
-  return corpo.comandar({ acao: 'mover', alvo: pontos[pontos.length - 1], pontos } as ComandoCorpo, mundo, alvos);
-}
-
 /** Põe ela no ponto de mundo (m), sem rota (os botões de TELEPORTE). O dedo que desenhava não a manda de volta: o traço dele acabou. */
 function porNoPonto(x: number, z: number): void {
   if (!corpo) return;
-  if (gestos) anularGesto(gestos.cancelarTudo(nowMs()));
+  caminho?.cancelar();
   corpo.porEm(simDeMundo(x, z));
 }
 
@@ -2215,31 +2119,7 @@ for (const bioma of BIOMAS_DO_TELEPORTE) {
   });
 }
 
-/**
- * E2b — o TOQUE: no meio de um traço e com FOGO, atira para o destino dele
- * (R42); no próprio animal e no vazio, não faz nada.
- */
-function tratarToque(pontoEvento: Vec2 | null): void {
-  if (!corpo || !mundo) return;
-  // o retrato do instante em que o dedo saiu (até 1 s antes), senão o de agora
-  const solto = toqueSolto && nowMs() - toqueSolto.t < 1000 ? toqueSolto : null;
-  toqueSolto = null;
-  const ponto = solto ? solto.ponto : pontoEvento;
-  const animal = solto ? solto.animal : animalTocavel();
-  const destino = solto ? solto.destino : corpo.destinoDoTraco(); // R42
-  if (!toqueAtira(ponto, animal, FOLGA_TOQUE_PX, destino, habilidades.fogo)) return;
-  corpo.comandar({ acao: 'tiro', alvo: corpo.pos, pontos: [], destino } as ComandoCorpo, mundo, alvos);
-}
-
 const _vTela = new THREE.Vector3();
-/** E2b: o ponto e o animal do instante em que o dedo do toque saiu. */
-let toqueSolto: { ponto: Vec2 | null; animal: Tocavel | null; destino: Vec2 | null; t: number } | null = null;
-/** Um traço começou: a câmera volta a seguir o caminho, e o toque de antes dele já não atira para o caminho velho. */
-function comecouTraco(): void {
-  cameraAuto.tracoNovo();
-  if (toqueSolto) toqueSolto.destino = null;
-}
-
 /** O giro que põe a câmera atrás de quem olha para `olhar`. */
 const yawAtrasDe = (olhar: readonly [number, number]): number => Math.atan2(-olhar[0], -olhar[1]);
 /** E2b: liga ou desliga uma habilidade do seletor (e grava). */
@@ -2287,18 +2167,12 @@ function comprimentoLoboPx(): number {
 /** O caminho está valendo: ela anda por ele, ou o dedo o desenha. Já andado até o fim, não. */
 function caminhoVale(): boolean {
   if (!corpo) return false;
-  return corpo.emRota() || (!!gestos?.desenhando() && !corpo.tracoFeito());
+  return corpo.emRota() || (!!caminho?.desenhando() && !corpo.tracoFeito());
 }
 
 function livePath(): void {
-  if (!corpo || !mundo || !gestos || !world) return;
-  if (gestos.desenhando()) {
-    const pts = pontosMundoGest();
-    if (pts.length >= 2) {
-      corpo.tracar(pts, mundo, !tracoStarted, alvos);
-      tracoStarted = true;
-    }
-  }
+  if (!corpo || !mundo || !caminho || !world) return;
+  caminho.desenhar();
   if (caminhoVale()) {
     pathView?.update(
       corpo.traco,
@@ -2342,18 +2216,7 @@ function rebasearJanela(dx: number, dz: number): void {
     p.x -= dx * PX;
     p.y -= dz * PX;
   }
-  for (const p of gestoPontosMundo) {
-    p.x -= dx * PX;
-    p.y -= dz * PX;
-  }
-  gestoCorpoInicio.x -= dx * PX;
-  gestoCorpoInicio.y -= dz * PX;
-  // o toque que ainda espera virar evento também é local
-  for (const p of toqueSolto ? [toqueSolto.ponto, toqueSolto.destino, toqueSolto.animal?.pos, toqueSolto.animal?.visto] : []) {
-    if (!p) continue;
-    p.x -= dx * PX;
-    p.y -= dz * PX;
-  }
+  caminho?.rebasear(dx * PX, dz * PX);
   ultimoCarimbo = null;
 }
 
@@ -3319,13 +3182,12 @@ function girarNaMao(px: number): void {
 
 /** Câmera automática (`CameraAuto`): vira a vista para o fim do caminho. */
 function atualizarCameraAuto(dt: number): void {
-  if (!cameraAuto.ligada || !corpo || !gestos) return;
+  if (!cameraAuto.ligada || !corpo || !caminho) return;
   const perto = vistaDePerto(rig.height);
   const calma = perto > 0 ? calmaDoGiro(rig.height) : 1;
   let alvo: Vec2 | null = null;
   if (caminhoVale()) {
-    if (corpo.traco.length) alvo = corpo.traco[corpo.traco.length - 1];
-    else if (gestoPontosMundo.length) alvo = gestoPontosMundo[gestoPontosMundo.length - 1];
+    alvo = corpo.traco.length ? corpo.traco[corpo.traco.length - 1] : caminho.fim();
   }
   if (!alvo) {
     virarVista(cameraAuto.assentar(dt, perto, calma));
@@ -3340,7 +3202,7 @@ function atualizarCameraAuto(dt: number): void {
     dx: alvo.x - corpo.pos.x,
     dz: alvo.y - corpo.pos.y,
     ndcX: ndcAlvo.x,
-    desenhando: gestos.desenhando(),
+    desenhando: caminho.desenhando(),
     altura: rig.height,
     yaw: rig.yaw,
     perto,
@@ -3381,7 +3243,7 @@ function telaMudou(): void {
   if (angulo !== telaAngulo || (mudou && (window.innerWidth > window.innerHeight) !== (telaLarga > telaAlta))) {
     telaAngulo = angulo;
     // O que o dedo já desenhou vira chão com a tela em que foi desenhado (a câmera ainda é a dela).
-    if (gestos?.desenhando()) pontosMundoGest();
+    caminho?.fixar();
     dedos.soltarPar();
     dedosNoGiro.girou();
   }
@@ -3839,7 +3701,7 @@ function quadroDoLoop(now: number): void {
   const fasePreparo = coordenador?.prefetch?.fase;
   // Quadro lento, com as fases do quadro anterior (o trabalho antes do intervalo).
   if (intervalo > limiteQuadros.ritmo.lentoMs && intervaloValido && !ignorarQuadroLento) {
-    desempenho.quadroLento(inicioTrabalho, intervalo, fasePreparo ?? null, coordenador?.pendente ?? null, !!gestos?.desenhando(), heapMb());
+    desempenho.quadroLento(inicioTrabalho, intervalo, fasePreparo ?? null, coordenador?.pendente ?? null, !!caminho?.desenhando(), heapMb());
   } else if (desempenho.heapDevido(inicioTrabalho)) desempenho.leituraHeap(inicioTrabalho, heapMb());
   ignorarQuadroLento = false;
   const preparando = fasePreparo !== undefined && fasePreparo !== 'pronto';
@@ -3857,14 +3719,12 @@ function quadroDoLoop(now: number): void {
     return;
   }
 
-  if (gestos) {
-    if (intervalo > ENGASGO_MS) decidirDepoisDaFila();
-    else processar(gestos.tick(now));
-  }
-  teclado?.aplicar(corpo, mundo, alvos, rig.yaw);
+  if (intervalo > ENGASGO_MS) decidirDepoisDaFila();
+  else caminho?.decidir(now);
+  teclado?.aplicar(comandos, rig.yaw);
   // CÂMERA LENTA (decisão do operador, 2026-12-22): enquanto o traço é desenhado, o MUNDO TODO
   // anda devagar (ela, bichos, relógio, água, vento). Só a câmera e o som seguem no tempo real.
-  const dt = dtReal * (gestos?.planejando() ? gestosJson.planejamento.escala_tempo : 1);
+  const dt = dtReal * (caminho?.planejando() ? gestosJson.planejamento.escala_tempo : 1);
   time += dt;
   // O passo de quem anda em segundos de JOGO (superfície, pegadas, neve da
   // copa): para com o relógio.
@@ -3915,7 +3775,7 @@ function quadroDoLoop(now: number): void {
     rig.chacoalhar();
     // B71: o traço em curso acaba na batida; senão o `livePath` deste mesmo
     // quadro refaria a rota. O dedo só volta a valer num toque novo.
-    if (gestos?.desenhando()) anularGesto(gestos.cancelarTudo(nowMs()));
+    if (caminho?.desenhando()) caminho.cancelar();
   }
   // E3c: a rajada e o esbarrão da corrida derrubam frutos (só os da árvore batida).
   quedaFrutos.quadro(dt, batidaArvore && paraCena(batidaArvore.arvore));
@@ -4270,9 +4130,9 @@ function onBarUp(e: PointerEvent): void {
 }
 
 function onDown(e: PointerEvent): void {
-  if (!gestos || !botaoDeGesto(e)) return; // mouse não faz gesto; o direito gira a câmera (mouse.ts)
+  if (!caminho || !botaoDeGesto(e)) return; // mouse não faz gesto; o direito gira a câmera (mouse.ts)
   canvas.setPointerCapture(e.pointerId);
-  if (!gestos.desenhando()) {
+  if (!caminho.desenhando()) {
     // Sem salto na barra: o dedo dela muda de lugar sem girar a vista.
     for (const [id, p] of dedosNoGiro.naTela()) {
       dedos.mover(id, p);
@@ -4280,7 +4140,7 @@ function onDown(e: PointerEvent): void {
     }
   }
   dedosNoGiro.baixar(e.pointerId, { x: e.clientX, y: e.clientY });
-  const descida = dedos.baixar(e.pointerId, { x: e.clientX, y: e.clientY }, gestos.desenhando(), rig.height);
+  const descida = dedos.baixar(e.pointerId, { x: e.clientX, y: e.clientY }, caminho.desenhando(), rig.height);
   // CAM1: o 2º dedo com o 1º desenhando só gira a câmera (o caminho segue);
   // um 3º dedo não faz nada.
   // CAM1b: o 2º dedo na tela para a CÂMERA AUTO até o próximo traço.
@@ -4289,83 +4149,34 @@ function onDown(e: PointerEvent): void {
   if (descida === 'dois_dedos') {
     // Cancela o que o 1º dedo começou: segurando, o sprint para aqui (o soltar
     // dele já não é do gesto e não o pararia).
-    anularGesto(gestos.cancelarTudo(nowMs()));
+    caminho.cancelar();
     return;
   }
-  gestoCorpoInicio = corpo ? { ...corpo.pos } : v2(0, 0);
-  gestoPontosMundo = [];
-  gestoIndice = 0;
   cameraAuto.esperar();
-  gestos.iniciar(e.pointerId, { x: e.clientX, y: e.clientY }, quandoFoi(e));
+  caminho.baixar(e.pointerId, { x: e.clientX, y: e.clientY }, quandoFoi(e));
 }
 
 function onMove(e: PointerEvent): void {
-  if (!gestos) return;
+  if (!caminho) return;
   const p = pontoDoDedo(e);
   const mov = dedos.mover(e.pointerId, p);
   if (mov.altura !== null) rig.setHeight(mov.altura);
   girarNaMao(mov.girarPx);
-  if (!mov.doGesto) return;
-  if (gestos.ativo() && !gestos.desenhando() && gestos.segurando()) {
-    const min = gestosJson.limiares.desenho_min_px;
-    if (Math.hypot(p.x - gestos.inicio().x, p.y - gestos.inicio().y) > min) {
-      gestoCorpoInicio = corpo ? { ...corpo.pos } : v2(0, 0);
-      gestoPontosMundo = [];
-      gestoIndice = 0;
-      comecouTraco();
-      gestos.recomecar(p, quandoFoi(e));
-      tracoStarted = false;
-    }
-  }
-  const desenhava = gestos.desenhando();
-  gestos.mover(e.pointerId, p, quandoFoi(e));
-  if (!desenhava && gestos.desenhando()) comecouTraco();
-  // Aqui NÃO se refaz a rota: o laço chama `livePath()` uma vez por quadro. Um
-  // `livePath` por evento de ponteiro repetia Douglas-Peucker + limpeza +
-  // marcas dezenas de vezes no mesmo quadro e deixava o arrasto pesado.
+  if (mov.doGesto) caminho.mover(e.pointerId, p, quandoFoi(e));
 }
 
 function onUp(e: PointerEvent): void {
   const p = pontoDoDedo(e);
   dedosNoGiro.soltar(e.pointerId);
   const doGesto = dedos.soltar(e.pointerId);
-  if (!gestos || !doGesto) return;
-  const t = quandoFoi(e);
-  // o toque anterior, vencido, sai com o retrato dele (o de baixo o trocaria); o segurar não nasce na subida
-  processar(gestos.tick(t, true));
-  // E2b: o que estava sob o dedo AO SOLTAR (o toque só vira evento depois da
-  // janela do duplo, e o bicho anda nesse meio tempo).
-  if (gestos.ativo() && !gestos.desenhando() && !gestos.segurando()) {
-    const ponto = mundoDeTela({ x: e.clientX, y: e.clientY });
-    toqueSolto = { ponto, animal: animalTocavel(), destino: corpo?.destinoDoTraco() ?? null, t: nowMs() };
-  }
-  processar(gestos.soltar(e.pointerId, p, t));
-  // Idem: o laço desenha a rota no próximo quadro; o gesto apenas termina aqui.
+  if (doGesto) caminho?.soltar(e.pointerId, p, { x: e.clientX, y: e.clientY }, quandoFoi(e));
 }
 
-/**
- * TOQUE INTERROMPIDO (B2, decisão do operador 2026-12-02): `pointercancel` NÃO
- * é soltar. O que o toque começou é anulado — o traço ao vivo deixa de ser
- * caminho, o segurar não deixa cauda nem termina a habilidade — e nada do que
- * a soltura faria (tiro, pulo, fechar a rota) acontece.
- */
-function anularGesto(estado: GestoCancelado | null): void {
-  if (!estado) return;
-  if (corpo) {
-    corpo.dedoNoTraco = false;
-    if (estado.desenhando && tracoStarted) corpo.cancelarRota();
-    if (estado.segurando) corpo.cancelarSegurar();
-  }
-  tracoStarted = false;
-  gestoPontosMundo = [];
-  gestoIndice = 0;
-}
-
+/** `pointercancel` NÃO é soltar: o que o toque começou é anulado. */
 function onCancel(e: PointerEvent): void {
   dedosNoGiro.soltar(e.pointerId);
   const doGesto = dedos.soltar(e.pointerId);
-  if (!gestos || !doGesto) return;
-  anularGesto(gestos.cancelar(e.pointerId, nowMs()));
+  if (doGesto) caminho?.perder(e.pointerId);
 }
 
 /** App/aba em segundo plano com o dedo na tela: o toque foi interrompido. */
@@ -4373,7 +4184,7 @@ function cancelarToquesAtivos(): void {
   dedos.limpar();
   dedosNoGiro.limpar();
   giroDaBarra.limpar();
-  if (gestos) anularGesto(gestos.cancelarTudo(nowMs()));
+  caminho?.cancelar();
 }
 
 function ligarEntradas(): void {
@@ -4413,7 +4224,9 @@ function ligarEntradas(): void {
  */
 function iniciarSistemas(copas?: CopaParticula[]): void {
   if (!world || !mundo || !corpo) return;
-  gestos = new Gestos(gestosJson.limiares as never);
+  caminho = criarCaminho(comandos, gestosJson, {
+    chao: mundoDeTela, animal: animalTocavel, comFogo: () => habilidades.fogo, sensibilidade: () => sensTraco, agora: nowMs, tracoNovo: () => cameraAuto.tracoNovo(),
+  });
   overlays = new Overlays(scene);
   // B33: o pontilhado vai à cena desenhada depois do passe final (por cima de tudo).
   pathView = new PathView(pipeline.cenaPorCima);
