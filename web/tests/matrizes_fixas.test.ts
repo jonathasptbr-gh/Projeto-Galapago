@@ -26,7 +26,7 @@ function montar(congelar: boolean) {
   // O sol e o alvo dele, direto na cena.
   const sol = new THREE.DirectionalLight(); cena.add(sol); cena.add(sol.target);
   const chunk = (cx: number, cz: number): THREE.Group => {
-    // Como `criarChunk`: malhas posicionadas, depois `congelarMatrizes`.
+    // Como `montagem_chunk`: malhas posicionadas, depois `congelarMatrizes`.
     const g = new THREE.Group();
     const m = new THREE.Mesh(); m.position.set(cx * 16 + 3.25, 0.5, cz * 16 - 1.5); m.rotation.y = cx * 0.3;
     g.add(m);

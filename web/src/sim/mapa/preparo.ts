@@ -241,7 +241,7 @@ export function chunksDaJanela(origemX: number, origemZ: number): Array<[number,
   return out;
 }
 
-/** A flora do chunk: a mesma conta no Worker e, sem os dados dele, na cena (etapa "flora" de `criarChunk`, uma parte por passo). */
+/** A flora do chunk: a mesma conta no Worker e, sem os dados dele, na cena (job `flora` de `montagem_chunk`, uma parte por passo). */
 export function* floraDoChunkAosPoucos(
   cx: number, cz: number, mapa: MapaGerado, regiao: MapaGerado, relevo: ChunkRelevo, vegetacaoDoChunk: VegetacaoMapa,
   floraDaGrama: FloraDaGrama, resumoFlora: ResumoFlora, edicoes: readonly EdicaoRelevo[], memo: MemoChunks,
@@ -325,7 +325,7 @@ export function prepararJanela(
   const margens: MargemChunk[] = chunks.map(([cx, cz]) => {
     const { regiao, relevo } = relevoDoChunkNaJanela(cx, cz, mapa, memo, edicoes);
     if (resumoFlora) {
-      // A flora do chunk: a mesma chamada da etapa "flora" de `criarChunk`.
+      // A flora do chunk: a mesma chamada do job `flora` de `montagem_chunk`.
       const tf = performance.now();
       floras.push(deUmaVez(floraDoChunkAosPoucos(cx, cz, mapa, regiao, relevo, entradaFloraDoChunk(cx, cz, TAMANHO_CHUNK, vegetacao).vegetacao, floraDaGrama, resumoFlora, edicoes, memo)));
       floraMs += performance.now() - tf;

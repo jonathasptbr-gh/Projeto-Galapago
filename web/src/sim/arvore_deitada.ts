@@ -8,7 +8,7 @@
  * - **Copa:** a da espécie, pela mesma conta (`sim/copa_deitada`), com a
  *   abertura da árvore em pé: só a altura encolhe.
  * - **Touceira:** o prato de raízes de pé na ponta do tronco; a grama dele é a
- *   grama do jogo (`TUFOS_TOUCEIRA`, plantada por `sim/mapa/tiradas_grama`).
+ *   grama do jogo (`TUFOS_TOUCEIRA`, plantada por `sim/grama_lote`).
  * - **Cova:** o buraco de onde ela saiu, uma malha rasa junto da touceira,
  *   assentada no chão dali (`covaDaCaida`). É desenho: o relevo, a água, o
  *   contato e o save não a conhecem.

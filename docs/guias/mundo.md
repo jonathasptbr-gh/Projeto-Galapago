@@ -129,7 +129,7 @@ A janela de 5×5 chunks anda quando o corpo chega a `MARGEM_JANELA` células da 
 - **Troca fatiada:** URL, copas das partículas e log vão nos quadros seguintes, e a outra troca espera `QUADROS_ENTRE_TROCAS` se a tela cabe na janela. O fogo troca junto com a água e a `Mundo`, porque o quadro lê a grade dele pelo índice local.
 - **Herança** ([`sim/continuidade.ts`](../../web/src/sim/continuidade.ts); o fogo em `sim/fogo.ts`): superfície, água e fogo da área comum passam por cópia de linha; o que sai da janela se perde (decisão do operador, por enquanto). Sopro em coordenada de mundo não se rebaseia.
 - **Faixa nova** não nasce seca: recebe a película de chuva e a umidade típicas da janela anterior, e a neve perene, feita no preparo (`adiantarNeve`) e refeita se a linha dela andou; a cheia e o encharque valem para a janela inteira.
-- **Selo novo** (cratera, aterro) depois do pedido: só `dados_chunk` responde se o que o Worker mandou ainda vale para o chunk; o alcançado pede de novo, e o que é da janela se refaz no quadro. O já montado se refaz escondido (`chunks_refeitos`), e os do mesmo tiro trocam juntos.
+- **Selo novo** (cratera, aterro) depois do pedido: `selosAlcancamChunk` diz se os dados do Worker valem (`dados_chunk` na cena, `coordenador_fila` nos guardados); o alcançado pede de novo, e o da janela se refaz no quadro. O já montado se refaz escondido, e os do mesmo tiro trocam juntos.
 - **Memória do Worker:** `MemoriaJanela` guarda os chunks do mapa e o campo de relevo da última janela, e o Worker guarda os últimos pares de mapa e vegetação. O que sai para a thread principal é cópia.
 
 **Quando o Worker atrasa**, nesta ordem:

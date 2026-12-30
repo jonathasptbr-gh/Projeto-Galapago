@@ -1,7 +1,7 @@
 /**
  * NASCE GRAMA AQUI, E COM QUE ALTURA? A regra do lugar numa casa só, para o semeio (a região inteira, `regraDaRegiao`)
- * e para quem pergunta por ponto (o som do passo, a microfauna e o cenário vivo). Parte nova entra em `celulasDaGramaAosPoucos`,
- * `fatorDaGrama` ou `alturaDaGrama`, e vale para todos.
+ * e para quem pergunta por ponto. Parte nova em `alturaDaGrama` vale para todos; em `celulasDaGramaAosPoucos` ou `fatorDaGrama`,
+ * para o semeio e o som do passo: a microfauna e o cenário vivo (`crescerDaGramaNaArea`) só leem a altura e a margem da água.
  *
  * O que os dois lados respondem diferente, de propósito: na urze o semeio tira só a cerda sob a copa que a flora plantou, e o passo
  * conta a urze como grama; o fio nasce até `PASSA_DA_CELULA` fora da célula, e o passo olha em volta dela. A parede de terra

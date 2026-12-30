@@ -3,7 +3,7 @@
  *
  * | tira | fio, cartão e flor | cartão da beira | pedra solta | folha caída | moita (abrigo e sombra) |
  * |---|---|---|---|---|---|
- * | cova | no semeio (`recentes`) | a planta sai antes de virar cartão (`naCova`) | — | `tiraDaFolha` | `naCova` |
+ * | cova | no semeio (`recentes`) | só a moita, antes de virar cartão (`naCova`); junco e ciperácea ficam | — | `tiraDaFolha` | `naCova` |
  * | cratera | `tiraDoLote` | `tiraDoLote` | `chao_pedras` | `folhas_chao` | `mancha_contato` |
  * | laje | `tiraDoLote` | `tiraDoLote` | `chao_pedras` | `tiraDaFolha` | — |
  *

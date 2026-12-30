@@ -1,5 +1,5 @@
 /**
- * O PACOTE DO WORKER DE UM CHUNK — e a única resposta a "ainda vale?".
+ * O PACOTE DO WORKER DE UM CHUNK — e a resposta a "ainda vale?" para o chunk que já está na cena.
  *
  * O Worker faz a grama, o relevo, a margem, a lâmina e a flora de um chunk com
  * os selos de cratera e aterro que existiam no pedido. Quando a cena vai usar
@@ -11,7 +11,11 @@
  * |---|---|---|
  * | pesos do relevo, margem, lâmina, flora | ALCANÇA o chunk (`selosAlcancamChunk`) | o menor entre os selos do Worker e os do campo da janela |
  * | grama (o lote) | TOCA o chunk com o disco dele (`edicoesTocamChunk`) | os selos que o plantio viu |
- * | trilha, blocos, cachoeiras | sempre: não dependem dos selos | — |
+ * | trilha, cachoeiras | sempre: não dependem dos selos, e sobrevivem a `soltarVelhos` | — |
+ * | blocos | sempre, mas `soltarVelhos` os solta e a malha os refaz | — |
+ *
+ * Antes de o chunk existir, quem filtra os dados em voo e os guardados é o `coordenador_fila`, com a mesma `selosAlcancamChunk`:
+ * mudar a régua é nela, não aqui.
  *
  * `edicoes()` é a lista viva: cada pergunta a lê na hora.
  */

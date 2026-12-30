@@ -111,7 +111,7 @@ describe('R27: a grama alta', () => {
 
   it('B87: a parte alta do monte tem a largura da faixa alta da beira', () => {
     const ALTA = 1.5; // vezes a grama do campo
-    // A faixa da beira: até onde o crescimento dela (`grama_chunk`, sem o ruído) passa de ALTA.
+    // A faixa da beira: até onde o crescimento dela (`margem_grama`, sem o ruído) passa de ALTA.
     let beira = 0;
     while (CRESCE_MAX + (1 - CRESCE_MAX) * smoothstep(CRESCE_PERTO, CRESCE_LONGE, beira) > ALTA) beira += 0.01;
     for (const s of SEMENTES) {

@@ -18,7 +18,7 @@ import { criarFloraDeTeste, floraDoJogo } from './apoio/flora';
  * FLORA NO WORKER (2026-12-12) — o plano e as instâncias que o Worker manda
  * são os mesmos que a thread principal faria com o asset inteiro.
  *
- * Referência: a etapa "flora" de `criarChunk` (mesmo recorte, mesmo chão do
+ * Referência: o job `flora` de `montagem_chunk` (mesmo recorte, mesmo chão do
  * relevo do chunk, mesmas crateras) com o `FloraAsset` completo e
  * `sistema.montar`; as matrizes também são conferidas contra
  * `Matrix4.compose` do three, item a item.
@@ -87,7 +87,7 @@ function conferir(asset: FloraAsset, edicoes: EdicaoRelevo[], chunks: Array<[num
   for (const f of dados.floras!) {
     expect(transferidos.has(f.flora.matrizes.buffer as ArrayBuffer)).toBe(true);
     expect(transferidos.has(f.flora.cores.buffer as ArrayBuffer)).toBe(true);
-    // A thread principal, como na etapa "flora" de `criarChunk`.
+    // A thread principal, como no job `flora` de `montagem_chunk`.
     const { regiao, relevo } = relevoDoChunkNaJanela(f.cx, f.cz, dados.mapa, new Map(), edicoes);
     const opcoes = {
       densidadeSubBosque: DENSIDADE_SUB_BOSQUE_JOGO,
