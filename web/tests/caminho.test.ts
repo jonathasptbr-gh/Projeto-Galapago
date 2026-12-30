@@ -38,6 +38,14 @@ describe('o segurar', () => {
     m.soltar();
     expect(m.pedidos).toEqual(['correr', 'pararDeCorrer']);
   });
+  it('não nasce na subida do dedo, por mais tarde que ela chegue', () => {
+    const m = new Mesa();
+    m.descer();
+    m.ms += LIM.segurar_min_ms + 200; // o jogo engasgou com o dedo na tela
+    m.soltar();
+    m.rodar(DUPLO);
+    expect(m.pedidos).toEqual([]);
+  });
 });
 
 describe('o toque', () => {
@@ -77,6 +85,27 @@ describe('o toque', () => {
       m.caminho.decidir(m.ms);
       expect(m.pedidos.includes('atirar')).toBe(atira);
     }
+  });
+  it('decidido tarde e ela ainda sob o dedo, não atira', () => {
+    const m = comFogo({ animal: () => ({ pos: v2(300, 300), raio: 12 }) });
+    m.tracoComum(500);
+    m.tocar(v2(300, 300));
+    m.ms += 1100;
+    m.caminho.decidir(m.ms);
+    expect(m.pedidos).not.toContain('atirar');
+  });
+  it('vencido só na soltura do toque seguinte, vale o que estava sob ele, não o que está sob o novo', () => {
+    let nela = false;
+    const m = comFogo({ animal: () => ({ pos: nela ? v2(600, 300) : v2(9e3, 9e3), raio: 12 }) });
+    m.tracoComum(500);
+    m.tocar(v2(20, 20));
+    nela = true;
+    m.descer(v2(600, 300));
+    m.ms += DUPLO * 1000; // o jogo engasgou: o primeiro toque ainda não se decidiu
+    m.soltar();
+    expect(m.pedidos.filter((p) => p === 'atirar')).toHaveLength(1);
+    m.rodar(DUPLO);
+    expect(m.pedidos.filter((p) => p === 'atirar')).toHaveLength(1);
   });
   it('um traço novo antes de o toque se decidir: ele já não atira para o caminho velho', () => {
     const m = comFogo();
@@ -118,6 +147,12 @@ describe('o traço no chão', () => {
       const fim = m.caminho.fim()!;
       expect([fim.x - de.x, fim.y - de.y].map((n) => n.toFixed(6))).toEqual([dx * ganho * s, dy * ganho * s].map((n) => (n + 0).toFixed(6)));
     }
+  });
+  it('já com o primeiro ponto do dedo há caminho, e o começo dele é ela', () => {
+    const m = new Mesa(), tracar = vi.spyOn(m.corpo, 'tracar'), de = { ...m.corpo.pos };
+    m.descer(v2(37, 91));
+    m.arrastar(60, 0, 1);
+    expect(tracar.mock.calls.map((c) => c[0])).toEqual([[de, v2(de.x + 120, de.y)]]);
   });
   it('o ponto que não projeta no chão é pulado e contado, e o traço segue sem salto', () => {
     const m = new Mesa({ le: { chao: (p) => (p.x > 240 && p.x < 270 ? null : { ...p }) } }), de = m.corpo.pos.x;
@@ -227,6 +262,16 @@ describe('o gesto interrompido não é soltar', () => {
     expect(m.corpo.correndo()).toBe(true);
     fim(m);
     expect([m.corpo._correndo(), m.corpo.emRota()]).toEqual([false, true]);
+  });
+  it.each(fins)('%s sem segurar: a corrida pedida pela tecla segue', (_, fim) => {
+    const m = new Mesa();
+    m.teclado.pressionar('KeyD');
+    m.teclado.pressionar('ShiftLeft');
+    m.quadro(5);
+    expect(m.corpo.correndo()).toBe(true);
+    m.descer();
+    fim(m);
+    expect(m.corpo.correndo()).toBe(true);
   });
   it('o toque que esperava o segundo não atira mais', () => {
     const m = comFogo();

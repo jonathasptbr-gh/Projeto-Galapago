@@ -131,6 +131,13 @@ describe('o que cada pedido recusa', () => {
     c.desfazerCaminho();
     c.interromper();
   });
+  it('o traço que se conclui vale com dois pontos; com um só, não vira caminho', () => {
+    for (const [pontos, vale] of [[[v2(200, 640)], false], [[v2(200, 640), v2(500, 640)], true]] as const) {
+      const m = new Mesa();
+      m.comandos.concluirTraco([...pontos], true);
+      expect([m.corpo.emRota(), m.corpo.dedoNoTraco]).toEqual([vale, false]);
+    }
+  });
   it('o pedido vale no mundo de agora, não no de quando os comandos nasceram', () => {
     const a = new Mesa(), b = new Mesa();
     let quem = a;
