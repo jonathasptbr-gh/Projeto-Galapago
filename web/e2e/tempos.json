@@ -50,6 +50,5 @@
   "[chromium] › vida_e_volta.spec.mjs › aba aberta em segundo plano não toma o save de quem joga": 50,
   "[chromium] › vida_e_volta.spec.mjs › contexto WebGL perdido e devolvido: nenhum quadro quebra e o passe de sombra do jogo continua": 21,
   "[chromium] › vida_e_volta.spec.mjs › duas abas: a última em que se jogou grava, e a outra recarrega ao voltar": 73,
-  "[chromium] › vida_e_volta.spec.mjs › o código que não baixou é pedido de novo sozinho, e o jogo abre": 8,
-  "[chromium] › vida_e_volta.spec.mjs › recarregar na tela de morte recomeça na origem da semente, numa vida nova": 50
+  "[chromium] › vida_e_volta.spec.mjs › o código que não baixou é pedido de novo sozinho, e o jogo abre": 8
 }

@@ -109,7 +109,7 @@ Arquivos: `testes_versao.ts`
 
 O subgrupo **TESTES DA VERSÃO** (`testesBox` em [`index.html`](../../web/index.html)) recebe o botão do que o operador ainda não viu; sem botão nenhum, não aparece. Os que disparam um momento ficam no [TELEPORTE](#teleporte).
 
-- Botão que sai e guardava escolha entra em `CHAVES_APOSENTADAS` ([`testes_versao.ts`](../../web/src/testes_versao.ts)): a abertura apaga a escolha, sem tocar no save nem na vida.
+- Botão que sai e guardava escolha entra em `CHAVES_APOSENTADAS` ([`testes_versao.ts`](../../web/src/testes_versao.ts)): a abertura apaga a escolha, sem tocar no save do mundo.
 
 ## Teleporte
 Arquivos: `procura_lugar.ts`, `sim/saida_a_pe.ts`, `sim/mapa/lugares_bioma.ts`
@@ -120,7 +120,7 @@ Seção própria do ⚙, que não guarda nada. Os botões são os de `lugaresBox
   - A **MONTANHA** alterna pé, encosta, trilha e cume, e repete o mais antigo da parte que acabou; a **MATA**, bétulas, salgueiros, pinheiros, castanheiros e carvalhos.
 - **O candidato** (`candidatoDoBioma`) sai só da regra do mapa, num Worker, sem ler a rocha: o ponto do bioma mais perto dela. O rótulo diz PROCURANDO.
 - **O ponto exato** (`pontoLivre`) sai do chão pronto: ela vai para lá atrás da tela de espera e, com a janela montada, um `Corpo` à parte ensaia sair dali a pé (`andaLivre`): rumos abertos em volta e `TRECHO_LIVRE` u de caminho, no seco e fora de pedra, tronco e planta.
-- Lugar sem ponto bom é descartado, até `TENTATIVAS`; sem nenhum, ela volta para onde estava e o botão avisa. Durante a ida, o save guarda o ponto de partida. A morte encerra a busca. Teste `tl1_teleporte.test.ts`, em várias sementes.
+- Lugar sem ponto bom é descartado, até `TENTATIVAS`; sem nenhum, ela volta para onde estava e o botão avisa. Durante a ida, o save guarda o ponto de partida. Teste `tl1_teleporte.test.ts`, em várias sementes.
 - Bioma novo ganha um botão e uma regra em `ehDoBioma`, nunca uma coordenada nem o ponto de um teste.
 - **MOMENTOS** dispara um instante: pôr do sol (`HORAS_ANTES_DO_OCASO`, com céu limpo e o ACELERADOR em 1×), noite com vagalumes, as três luas, primavera florida, meio da virada da estação, rajada forte, sopro do pulo, todos os sons em sequência.
 

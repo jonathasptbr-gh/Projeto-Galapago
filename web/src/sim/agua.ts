@@ -139,7 +139,7 @@ export const FATOR_NADO = 0.45;
 
 /**
  * Fator de marcha (0..1) pela profundidade da água no ponto. O `porte` é a
- * escala do corpo: a bola de pelo perde o pé na metade da fundura da adulta.
+ * escala do corpo: com metade do tamanho, perde o pé na metade da fundura.
  */
 export function fatorVau(profundidade: number, porte = 1): number {
   const raso = VAU_RASO * porte, nado = PROF_NADO * porte;

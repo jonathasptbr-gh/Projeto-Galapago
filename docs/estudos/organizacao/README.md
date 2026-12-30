@@ -72,7 +72,8 @@ O guardião não deixa no jogo código que só o teste lê; por isso as peças s
 | E6g | golpe com preparo e brecha (`Zona`, `zonaAcerta`); afastar sem matar: intimidar, ceder a comida, obstáculo no meio (`chanceIntimidar`, `barreira`) | `web/src/sim/cacadores.ts` |
 | E6g | comida de cada um (`dieta.ts`), pegar o bicho miúdo no bote ou na corrida (`capturaDe`, `alvoDoBote`), fogo que fere | `web/src/sim/dieta.ts`, `microfauna.ts` e `necessidades.ts` |
 | E6h | chão da volta refeito pelo clima dos dias que passaram, com a neve da copa (`superficieNaVolta`, `neveDaCopaNaVolta`), e o chão firme mais perto se o mundo mudou (`chaoFirmePerto`) | `web/src/sim/superficie_volta.ts`, `web/src/sim/chao_firme.ts` |
-| E6h | dormir e acordar; guardar lugar, rumo e hora com faixa em cada campo (`salvar_vida.ts`) | `web/src/sim/necessidades.ts`, `web/src/sim/salvar_vida.ts` |
+| E6h | dormir e acordar: quando pode, o ritmo do sono, o abrigo (`podeDormirPorToque`, `decidirDormir`, `ritmoDoSono`) | `web/src/sim/frio_sono.ts` |
+| E6h | guardar lugar, rumo e hora com faixa em cada campo (`salvar_vida.ts`) | `web/src/sim/salvar_vida.ts` |
 
 **Já no jogo, sem uso ainda:** no corpo, perseguir e acertar um alvo, empurrar, levar golpe e o porte por fase (`sim/alvos.ts`, `sim/corpo.ts`), para E6b e E6g; os sons de comer, beber, ofegar e dormir, que só o TESTAR SONS toca. A temperatura por lugar está no [GL2](../../conceito/biomas.md#a-conta-da-temperatura-gl2).
 

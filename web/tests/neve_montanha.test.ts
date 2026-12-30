@@ -12,8 +12,9 @@ import { inclinacaoEm } from '../src/sim/niveis';
 import { Superficie } from '../src/sim/superficie';
 import { direcaoDoLuminar } from '../src/sim/tempo';
 import { NeveDaVista } from '../src/estilo';
-import { superficieDoJogoNovo } from '../src/sim/superficie_volta';
+import { superficieDepoisDe, superficieDoJogoNovo } from '../src/sim/superficie_volta';
 import calendarioJson from '../../dados/calendario.json';
+import folhagemJson from '../../dados/folhagem.json';
 
 const SEMENTES = [42, 7, 2024, 99];
 const VERAO = 1, INVERNO = 3;
@@ -166,7 +167,7 @@ describe('a neve no cume', () => {
     expect(sup.neveEm(m.x, m.z)).toBeCloseTo(antes, 2);
   });
 
-  it('a janela seguinte herda a trilha e a faixa nova já vem nevada; na volta ao jogo a neve está lá', () => {
+  it('a janela seguinte herda a trilha e a faixa nova já vem nevada', () => {
     const m = primeiraMontanha(42), a = janela(m.x - 24, m.z, 42).sup, b = janela(m.x + 8, m.z, 42).sup;
     a.passo(60, LIMPO, VERAO);
     for (let i = 0; i < 4; i++) a.pisar(m.x, m.z);
@@ -180,6 +181,13 @@ describe('a neve no cume', () => {
       expect(b.neveEm(x, z)).toBeCloseTo(inteira.neveEm(x, z), 5);
     }
     expect(nova).toBeGreaterThan(50);
+  });
+
+  it('a cena de estação do teste, com um dia de calor, guarda a neve do cume', () => {
+    const m = primeiraMontanha(42), { sup } = janela(m.x, m.z, 42);
+    superficieDoJogoNovo(sup, calendarioJson as never);
+    superficieDepoisDe(sup, LIMPO, VERAO, 24, folhagemJson as never);
+    expect(sup.neveEm(m.x, m.z)).toBeGreaterThan(0.6);
   });
 
   it('abrir o jogo no cume já mede a neve cheia no primeiro quadro', () => {

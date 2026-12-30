@@ -204,7 +204,7 @@ test('sombra guardada sem teto: o mapa é o do redesenho depois de fogo, cratera
   // Cratera e aterro ao lado do lobo (chunks refeitos no Worker).
   await passo('cratera', ACOES.relevo, 16, 'cratera');
   await passo('aterro', ACOES.relevo, 16, 'aterro');
-  // O lobo cresce de fase (E5: `aplicarPorte` muda a escala da raiz).
+  // O corpo cresce (a escala da raiz muda).
   await passo('porte', ACOES.porte, 10);
   // Outono: a queda das folhas (T3, `uQuedaT3`) andando com o relógio rápido.
   await passo('outono', ACOES.outono, 12);

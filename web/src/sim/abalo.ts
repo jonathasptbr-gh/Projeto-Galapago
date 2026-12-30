@@ -9,8 +9,7 @@
  *   (a habilidade). No raio, o bicho do chão foge ou se esconde (a consulta
  *   de abrigo), o voador levanta voo e se dispersa, a nuvem de insetos se
  *   desfaz. O fogo também QUEIMA quem fica perto; o vento empurra como uma
- *   rajada forte; a água e a cratera só espantam. O pulo ou o bote em cheio
- *   no bicho do chão o pegam (comida, como no E3d).
+ *   rajada forte; a água e a cratera só espantam.
  * - **Deriva:** o voador (nuvem de insetos, cigarra, borboleta, libélula,
  *   vagalume) é levado pelo vento acima de um limiar (a rajada e o sopro do
  *   pulo) e, sem vento, volta para casa em ~`junta_s` s; a nuvem se desfaz

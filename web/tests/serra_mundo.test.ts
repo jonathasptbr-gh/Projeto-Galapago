@@ -187,7 +187,7 @@ describe('LC2: a flora do plano', () => {
     expect(tri).toBeLessThan(260);
     expect(Math.max(...v.filter((_, i) => i % 3 === 1))).toBeLessThan(0.95);
     expect(ESPECIES_F2.some((e) => e.chave === ZIMBRO.chave)).toBe(false);
-    expect(COMIDAS.zimbro).toEqual({ item: 'zimbro', scanner: 'comestivel' });
+    expect(COMIDAS.zimbro).toEqual({ scanner: 'comestivel' });
     expect(seCome('zimbro') && ESPECIES_FRUTO.includes('zimbro')).toBe(true);
     // O índice das espécies vai no buffer: a nova entra no fim.
     expect(ESPECIES_FRUTO.at(-1)).toBe('zimbro');

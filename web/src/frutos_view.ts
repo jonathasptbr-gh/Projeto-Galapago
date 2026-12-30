@@ -179,7 +179,7 @@ const camadaDaMalha = new WeakMap<THREE.Object3D, Camada>();
 const _camadas = novoTipo((o) => camadaDaMalha.get(o) ?? null);
 /** A fração do ano do último passo do calendário (quando todas as camadas foram refeitas). */
 let ultimaFracao: number | null = null;
-/** A do último quadro: a de quem refaz uma camada só, fora do passo (queda, comida, chunk novo). */
+/** A do último quadro: a de quem refaz uma camada só, fora do passo (queda, chunk novo). */
 let fracaoAgora: number | null = null;
 
 /**

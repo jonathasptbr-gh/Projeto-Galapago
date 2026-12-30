@@ -87,10 +87,8 @@ interface FrutoJson {
   arvore?: boolean;
 }
 
-/** O que a mordida faz, por espécie da camada de fruto (`dados/frutos.json`). */
+/** O que a espécie da camada de fruto é para quem a come. */
 export interface Comida {
-  /** Nome do item no registro (`maca`, `amora`, `boleto`…). */
-  item: string;
   /** `comestivel`, `toxico` ou `nao_comestivel` (o scanner do registro). */
   scanner: string;
 }
@@ -103,7 +101,7 @@ export const COMIDAS: Readonly<Record<string, Comida>> = (() => {
     const g = reg[grupo] as Record<string, { comida?: Comida }> | undefined;
     if (!g || typeof g !== 'object') continue;
     for (const [chave, e] of Object.entries(g)) {
-      if (e && typeof e === 'object' && e.comida) out[chave] = { item: e.comida.item, scanner: e.comida.scanner };
+      if (e && typeof e === 'object' && e.comida) out[chave] = { scanner: e.comida.scanner };
     }
   }
   return out;

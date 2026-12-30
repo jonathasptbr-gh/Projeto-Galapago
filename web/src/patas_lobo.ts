@@ -54,7 +54,7 @@ export interface LeitorPatas {
   /**
    * Devolve os ossos à pose de antes do `fixar`. Chamar antes do
    * `mixer.update`: ele só reescreve o osso cujo valor mudou no clipe, e no
-   * parado ou na pausa o `fixar` somaria de novo.
+   * parado o `fixar` somaria de novo.
    */
   soltar(): void;
 }

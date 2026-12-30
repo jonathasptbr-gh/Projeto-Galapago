@@ -1723,7 +1723,7 @@ function correSobreAgua(): boolean {
   return !!corpo && habilidades.agua && corpo.correndo();
 }
 
-/** A fundura (u) em que ela perde o pé, pelo porte da fase. */
+/** A fundura (u) em que ela perde o pé, pelo porte do corpo. */
 const profNadoDela = (): number => PROF_NADO * (corpo?.porte ?? 1);
 
 /** Fundura (u) da célula abaixo da qual a água nem entra na conta de quem sustenta o corpo. */

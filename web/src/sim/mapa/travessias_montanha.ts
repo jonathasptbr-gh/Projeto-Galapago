@@ -31,7 +31,7 @@ export interface Travessia {
   pedras: PedraDaTravessia[];
 }
 
-/** Raio (u) do topo de cada pedra e o maior vão (u) de água entre dois apoios: o pulo parado da bola de pelo, com folga. */
+/** Raio (u) do topo de cada pedra e o maior vão (u) de água entre dois apoios: o pulo parado de um corpo pequeno, com folga. */
 export const RAIO_PASSO = 0.48;
 export const VAO_PASSO = 0.95;
 /** A distância (u) à travessia em que não nasce outra pedra que barre. */

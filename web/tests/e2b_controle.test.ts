@@ -56,6 +56,13 @@ describe('E2b — o toque não anda', () => {
     for (const fogo of [true, false]) expect(imuneAoFogo({ fogo })).toBe(fogo);
   });
 
+  it('de lado para a câmera, vale do pé ao meio do corpo como se vê', () => {
+    const vista = { ...ELA, visto: v2(60, 80) };
+    for (const [x, y, atira] of [[30, 40, false], [60, 80, false], [90, 120, true], [30 + 40, 40 - 30, true]] as const) {
+      expect(toqueAtira(v2(x, y), vista, 26, v2(260, 192), true), `${x}, ${y}`).toBe(atira);
+    }
+  });
+
   it('o seletor do jogo começa com as quatro DESLIGADAS e lê o que foi salvo', () => {
     expect(seletorInicial(() => null, false)).toEqual({ fogo: false, cratera: false, agua: false, vento: false });
     const salvo: Record<string, string> = { [chaveHabilidade('vento')]: '1', [chaveHabilidade('fogo')]: 'x' };
@@ -188,6 +195,7 @@ describe('E2b — o pulo é um bote', () => {
 
   it('destinoDoBote: reto no comprimento; com caminho, no ponto dele', () => {
     expect(destinoDoBote(v2(0, 0), v2(2, 0), 100)).toEqual(v2(100, 0));
+    expect(destinoDoBote(v2(0, 0), v2(3, 4), 100)).toEqual(v2(60, 80));
     expect(destinoDoBote(v2(0, 0), v2(1, 0), 100, v2(30, 40))).toEqual(v2(30, 40));
   });
 

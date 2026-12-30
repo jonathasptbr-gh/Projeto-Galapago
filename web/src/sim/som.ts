@@ -141,7 +141,7 @@ export function mixAmbiente(e: Readonly<EntradaAmbiente>, d: Readonly<DefsAmbien
 
 /**
  * A passada: acumula a distância andada e diz quando sai um passo. O
- * `metros` cresce com o porte da criatura (a filhote dá passos curtos).
+ * `metros` cresce com o porte da criatura (o corpo pequeno dá passos curtos).
  */
 export class Passada {
   private resto = 0;
@@ -233,8 +233,7 @@ export function fogoMaisPerto(
 
 /**
  * SM1 — o vento do pulo: um som por sopro (`sim/sopro`, `SoproDoBote`), 0..1
- * pela força do ar e pelo comprimento do pulo (a filhote pula menos que a
- * adulta correndo, e o ar a empurra igual). O sopro é o mesmo objeto do começo ao fim; o que já vinha de
+ * pela força do ar e pelo comprimento do pulo. O sopro é o mesmo objeto do começo ao fim; o que já vinha de
  * antes de o som ligar não toca.
  */
 export class VentoDoPulo {

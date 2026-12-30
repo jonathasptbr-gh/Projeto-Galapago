@@ -3,6 +3,11 @@ import { describe, expect, it } from 'vitest';
 import { NOMES_JOBS } from '../src/registro_desempenho';
 import { alturaJogoEm } from '../src/sim/mapa/altura_jogo';
 import { TAMANHO_CHUNK } from '../src/sim/mapa/campo';
+import { gerarJanela } from '../src/sim/mapa/janela';
+import { RAIO_MACICO, primeiraMontanha } from '../src/sim/mapa/montanha';
+import { aguaFixaEm } from '../src/sim/mapa/relevo';
+import { celulaInicial, mundoDaJanela, origemDoSelo } from '../src/mundo_chunks';
+import terrenosJson from '../../dados/terrenos.json';
 import { POI_INICIO_RAIO } from '../src/sim/mapa/clareiras';
 import { inicioDoMundo } from '../src/sim/mapa/inicio';
 import { abrigoDePlantasEm, plantasDeAbrigo } from '../src/sim/mapa/mancha_contato';
@@ -27,6 +32,16 @@ describe('CB7 — onde ela nasce não há marca', () => {
     const plano = planejarFlora(mapa, veg, RESUMO, { densidadeSubBosque: DENSIDADE_SUB_BOSQUE_JOGO, alturaChao: (a, b) => alturaJogoEm(a, b, semente) });
     return { semente, x, z, veg, itens: plano.itens.map((i) => ({ ...i, d: Math.hypot(i.x - x, i.z - z) })) };
   });
+
+  it('ela nasce fora da montanha, em chão firme, seco e aberto', () => {
+    for (const semente of [1, 7, 42, 99, 1234, 2024, 20261130, 555]) {
+      const [x, z] = inicioDoMundo(semente), m = primeiraMontanha(semente), mapa = gerarJanela(...origemDoSelo(semente), semente);
+      expect(Math.hypot(x - m.x, z - m.z), `semente ${semente}`).toBeGreaterThan(RAIO_MACICO);
+      const mundo = mundoDaJanela(mapa, terrenosJson as never, { arvores: [], pois: [] } as never), p = mundo.centro(celulaInicial(mapa, mundo, semente));
+      expect([mundo.falesiaEm(p), mundo.noRecanto(p), !!aguaFixaEm(mapa.origem[0] + p.x / 32, mapa.origem[1] + p.y / 32, semente)], `semente ${semente}`).toEqual([false, false, false]);
+      expect(mundo.inclinacaoNo(p), `semente ${semente}`).toBeLessThan(20);
+    }
+  }, 60_000);
 
   it('a clareira do início continua valendo para a flora do chunk dela', () => {
     for (const { semente, x, z, veg } of casos) {

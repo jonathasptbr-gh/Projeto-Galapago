@@ -2122,7 +2122,7 @@ export class Corpo {
 
   /**
    * Um passo em cima da travessia: vai para o apoio que o traço pede e salta
-   * assim que o alcança (o adulto, do meio da pedra; a bola de pelo, da
+   * assim que o alcança (o corpo grande, do meio da pedra; o pequeno, da
    * beira). O traço que acaba no rio a deixa de pé na pedra mais perto; o que
    * sai para o lado a leva para a água.
    */
@@ -3443,7 +3443,7 @@ export class Corpo {
   /** O traço acaba em cima do obstáculo em que ela escorrega, e deste passo em diante ela só se afasta do fim. */
   _passouDoFimCoberto(base: Vec2, novo: Vec2, mundo: Mundo): boolean {
     const c = this._deslizeC;
-    // na ida que ela faz sozinha, o desvio curto que afasta para depois chegar vale: ela quer alcançar a comida
+    // só na rota do traço do jogador
     if (!c || !this._rotaDoTraco || this.noAr() || this.totalRota - this.rotaT > mundo.celulaPx) return false;
     const fim = this.rota[this.rota.length - 1];
     return distanciaAoEixo(fim, c) < this._raioContato(mundo, c, this.limitesContato()) && distance(novo, fim) > distance(base, fim);

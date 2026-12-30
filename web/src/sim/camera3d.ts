@@ -224,7 +224,7 @@ export class FrenteDaCorrida {
   private rx = 0;
   private rz = 0;
 
-  /** Quanto ela andou (unidades) em `dt` segundos de jogo. Na pausa não se mede: a vista fica. */
+  /** Quanto ela andou (unidades) em `dt` segundos de jogo. Sem tempo passado não se mede: a vista fica. */
   medir(dx: number, dz: number, dt: number): void {
     if (!(dt > 0) || !Number.isFinite(dx + dz)) return;
     const k = 1 - Math.exp(-dt / FRENTE_TAU);

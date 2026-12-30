@@ -34,6 +34,10 @@ web/src/sim/necessidades.ts
 necessidades.ts
 capturaDe
 alvoDoBote
+web/src/sim/frio_sono.ts
+podeDormirPorToque
+decidirDormir
+ritmoDoSono
 web/src/sim/salvar_vida.ts
 salvar_vida.ts
 web/src/sim/chao_firme.ts
