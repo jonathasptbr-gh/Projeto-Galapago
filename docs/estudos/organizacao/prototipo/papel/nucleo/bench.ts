@@ -1,0 +1,15 @@
+import { montar } from './central.js'; import { percorrer } from './laco.js'; import type { Linha, Quadro } from './tipos.js';
+declare const process: { memoryUsage(): { heapUsed: number } }; declare const global: { gc(): void }; declare const performance: { now(): number }; declare const console: { log(...a: unknown[]): void };
+const nada = { marca() {}, etapa() {} };
+const j = montar(nada, () => 0); for (let i = 0; i < 2e5; i++) j.quadro(i, 1 / 60);
+const medir = (nome: string, n: number, f: (i: number) => void): void => { for (let i = 0; i < 2e5; i++) f(i); global.gc(); const h = process.memoryUsage().heapUsed, t = performance.now(); for (let i = 0; i < n; i++) f(i); const ms = performance.now() - t; console.log(nome, ((process.memoryUsage().heapUsed - h) / n).toFixed(2), 'bytes/quadro', ((ms / n) * 1000).toFixed(3), 'us/quadro'); };
+const acum = new Float64Array(64);
+const l60: Linha[] = Array.from({ length: 60 }, (_, i) => [i < 30 ? 'vida' : 'agua', eval(`(q)=>{acum[${i}]+=q.dt}`) as (q: Quadro) => void]);
+(globalThis as Record<string, unknown>).acum = acum;
+const q = { real: 1, dt: 1, agora: 0, tempo: 0, jogo: 0, n: 0 };
+const c = percorrer(l60, nada, () => 0);
+medir('60 linhas, compilada ', 2e5, () => c(q));
+medir('60 linhas, for-of com desestruturação', 2e5, () => { for (const [f, p] of l60) { p(q); if (f === 'x' as string) nada.marca(); } });
+medir('60 linhas, objeto q novo por quadro', 2e5, (i) => c({ real: i, dt: 1, agora: i, tempo: i, jogo: i, n: i }));
+medir('3 sistemas de mentira (com sustos {tipo,x,z} a cada 10 quadros)', 2e5, (i) => j.quadro(i, 1 / 60));
+const antes = j.jogo.janela; j.trocar(16, 0); console.log('troca:', antes.origem.x, '->', j.jogo.janela.origem.x, 'corpo.x', j.jogo.corpo.pos.x.toFixed(2), 'nivel herdado', j.jogo.janela.agua.nivel.toFixed(1), 'fugindo', j.jogo.fauna.fugindo);
