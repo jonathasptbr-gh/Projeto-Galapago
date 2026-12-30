@@ -1,0 +1,26 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "useDefineForClassFields": true,
+    "module": "ESNext",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "skipLibCheck": true,
+    "moduleResolution": "bundler",
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "noEmit": true,
+    "strict": true,
+    "allowImportingTsExtensions": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noFallthroughCasesInSwitch": true,
+    "types": ["/home/user/Projeto-Galapago/web/node_modules/vite/client"],
+    "paths": {
+      "@web/*": ["/home/user/Projeto-Galapago/web/src/*"],
+      "@dados/*": ["/home/user/Projeto-Galapago/dados/*"],
+      "three": ["/home/user/Projeto-Galapago/web/node_modules/@types/three"],
+      "three/*": ["/home/user/Projeto-Galapago/web/node_modules/@types/three/*"]
+    }
+  },
+  "include": ["./**/*.ts"]
+}
