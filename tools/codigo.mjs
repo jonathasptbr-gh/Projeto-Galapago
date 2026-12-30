@@ -467,20 +467,20 @@ export function carregar(raiz) {
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
-    const [alvo, qual] = process.argv.slice(2);
+    const [alvo, qual] = process.argv.slice(2), estranha = process.argv.slice(2).find((x, i) => x.startsWith('-') && (i > 0 || !['--utilitarios', '--divida'].includes(x)));
+    if (estranha) throw new Error(`não conheço \`${estranha}\` aí: use --utilitarios ou --divida REGRA, sozinhos`);
+    // Num pipe, sair antes de escrever tudo corta a lista.
+    const dizer = linhas => new Promise(pronto => { process.stdout.write(`${linhas.join('\n')}\n`, pronto); });
     const raiz = path.resolve(alvo && !alvo.startsWith('--') ? alvo : RAIZ);
     if (alvo === '--utilitarios') {
       const fontes = [...carregar(raiz)].filter(([f]) => /^web\/src\/.*\.ts$/.test(f)).map(([f, t]) => abrir(f, t));
-      console.log(oferta(fontes).join('\n'));
-      console.log('\nnúmeros compridos em mais de um arquivo (só aviso):');
-      for (const { valor, onde } of numerosRepetidos(fontes)) console.log(`  ${valor}: ${onde.join(', ')}`);
+      await dizer([...oferta(fontes), '', 'números compridos em mais de um arquivo (só aviso):', ...numerosRepetidos(fontes).map(({ valor, onde }) => `  ${valor}: ${onde.join(', ')}`)]);
       process.exit(0);
     }
-    else if (alvo?.startsWith('--') && alvo !== '--divida') throw new Error(`não conheço \`${alvo}\`: use --utilitarios ou --divida REGRA`);
     if (alvo === '--divida') {
-      if (!(qual in REGRAS)) throw new Error(`\`--divida\` pede uma regra: ${Object.keys(REGRAS).join(', ')}`);
+      if (!Object.hasOwn(REGRAS, qual ?? '')) throw new Error(`\`--divida\` pede uma regra: ${Object.keys(REGRAS).join(', ')}`);
       const { achados } = medir(carregar(raiz), abrir);
-      console.log(achados.filter(x => x.regra === qual).map(x => `${x.arquivo}:${x.linha} ${x.chave}`).join('\n'));
+      await dizer(achados.filter(x => x.regra === qual).map(x => `${x.arquivo}:${x.linha} ${x.chave}`));
       process.exit(0);
     }
     const voltas = Promise.all([knip(raiz, false), knip(raiz, true)]);

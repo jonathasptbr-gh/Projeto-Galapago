@@ -70,6 +70,7 @@ const CASOS = {
       '`let` dentro da fábrica': arquivo('x.ts', 'export function criarX() { let v = 0; return () => ++v; }\n'),
       'memo em WeakMap': arquivo('x.ts', 'const memo = new WeakMap<object, number>();\nexport const f = (o: object) => memo.get(o);\n'),
       'local com o nome de uma tabela do topo': arquivo('x.ts', 'const cfg = { v: 0 };\nexport const f = (cfg: any) => { cfg.v = 1; };\nexport const g = () => cfg.v;\n'),
+      'tabela enchida uma vez, na carga': arquivo('x.ts', 'const LUT: number[] = [];\nfor (let i = 0; i < 8; i++) LUT.push(i);\nexport const f = (i: number) => LUT[i];\n'),
       'lista fixa e rascunho de conta': arquivo('x.ts', 'const L = [1, 2];\nconst _r = { v: 0 };\nexport const f = () => { _r.v = L[0]; return L.map(x => x + _r.v); };\n'),
       'uniforme de shader': arquivo('x.ts', 'const U = { uVento: { value: 0 } };\nexport const f = () => { U.uVento.value = 1; };\n'),
       'o que é do navegador, ler e um local de mesmo nome': arquivo('x.ts', "export const f = (top: any) => { window.onresize = null; window.history.scrollRestoration = 'manual'; top.v = window.innerWidth; };\n"),
@@ -87,6 +88,10 @@ const CASOS = {
       '`++` no apelido de um escopo de dentro': arquivo('x.ts', "import { OTIM } from './otim';\nexport const f = (o: any) => { o.v++; { const o = OTIM; o.v++; } };\n"),
       'por `forEach`': arquivo('x.ts', "import { LISTA } from './otim';\nexport const f = () => { LISTA.forEach(c => { c.v = 1; }); };\n"),
       'na peça achada': arquivo('x.ts', "import { LISTA } from './otim';\nexport const f = () => { const c = LISTA.find(x => x.v); c.v = 1; };\n"),
+      'por `values` e `entries`': arquivo('x.ts', "import { MAPA } from './otim';\nexport const f = () => { for (const c of MAPA.values()) c.v = 1; };\n"),
+      'pela lista filtrada': arquivo('x.ts', "import { LISTA } from './otim';\nexport const f = () => { LISTA.filter(c => c.v).forEach(c => { c.v = 1; }); };\n"),
+      'por `some` e `at`': arquivo('x.ts', "import { LISTA } from './otim';\nexport const f = () => { LISTA.some(c => { c.v = 1; return true; }); LISTA.at(-1).v = 2; };\n"),
+      'por `||` e o lado do sim': arquivo('x.ts', "import { OTIM } from './otim';\nexport const f = (o: any) => { const x = o ? o || OTIM : null; x.v = 1; };\n"),
       'por `??` e ternário': arquivo('x.ts', "import { OTIM } from './otim';\nexport const f = (o: any) => { const x = o ? o.y : o ?? OTIM; x.v = 1; };\n"),
       'arquivo inteiro importado': arquivo('x.ts', "import * as o from './otim';\nexport const f = () => { o.OTIM.grama = false; };\n"),
     },
@@ -94,6 +99,9 @@ const CASOS = {
       'pede ao dono': arquivo('x.ts', "import { trocar } from './otim';\nexport const f = () => trocar();\n"),
       'local com o mesmo nome': arquivo('x.ts', "import { OTIM } from './otim';\nexport const f = (OTIM: any) => { OTIM.grama = false; };\nexport const g = OTIM;\n"),
       'pacote de fora': arquivo('x.ts', "import * as THREE from 'three';\nexport const f = () => { THREE.Cache.enabled = true; };\n"),
+      'peça nova depois do `&&`': arquivo('x.ts', "import { OTIM } from './otim';\nexport const f = () => { const c = OTIM.grama && { v: 0 }; if (c) c.v = 2; };\n"),
+      'o índice do `forEach`, não a peça': arquivo('x.ts', "import { LISTA } from './otim';\nexport const f = (o: any[]) => { LISTA.forEach((c, i: any) => { i.v = c; }); };\n"),
+      'cópia ordenada': arquivo('x.ts', "import { LISTA } from './otim';\nexport const f = () => { const l = LISTA.slice(); l[0] = 1; return l; };\n"),
       'peça nova feita pelo `map`': arquivo('x.ts', "import { LISTA } from './otim';\nexport const f = () => { const l = LISTA.map(c => ({ v: c.v })); l[0].v = 1; return l; };\n"),
       'cópia de um valor': arquivo('x.ts', "import { OTIM } from './otim';\nexport const f = () => { let g = OTIM.grama; g = false; return g; };\n"),
     },
@@ -122,6 +130,8 @@ const CASOS = {
       '`includes`': arquivo('x.ts', "export const f = (e: string) => ['peixe'].includes(e);\n"),
       'lista guardada em constante': arquivo('x.ts', "const VOAM = ['peixe', 'esquilo'] as const;\nexport const f = (e: any) => VOAM.includes(e);\n"),
       '`Set` com tipo e `as const`': arquivo('x.ts', "export const f = (e: string) => new Set(['peixe'] as string[]).has(e) || e === ('sapo' as const);\n"),
+      'lista em nome minúsculo e congelada': arquivo('x.ts', "const voam = Object.freeze(['peixe']);\nexport const f = (e: string) => voam.includes(e);\n"),
+      '`some`': arquivo('x.ts', "export const f = (e: string) => ['peixe'].some(x => x === e);\n"),
       '`indexOf`': arquivo('x.ts', "export const f = (e: string) => ['peixe'].indexOf(e);\n"),
       'caçador': arquivo('x.ts', "export const f = (e: string) => e !== 'lobao';\n"),
       '`case`': arquivo('sim/x.ts', "export const f = (e: string) => { switch (e) { case 'esquilo': return 1; } };\n"),
@@ -139,7 +149,7 @@ const CASOS = {
       'código com hífen': teste("it('E6a - o sapo pula', () => {});\n"), 'lote no nome do arquivo': teste("it('o sapo pula', () => {});\n", 'sapo_lote48.test.ts'), 'código e hífen no arquivo': teste("it('o sapo pula', () => {});\n", 'b48-sapo.test.ts'),
       'código no `describe`': teste("describe('DS32/L4 — sombra', () => {});\n"), 'código no arquivo': teste("it('o sapo pula', () => {});\n", 'b48_sapo.test.ts'),
     },
-    certo: { 'comportamento': teste("it('o peixe foge', () => {});\n"), 'aparelho e percentil': teste("it('S24: 60 quadros', () => {});\nit('P95: o tempo', () => {});\n", 's24_quadros.test.ts'), 'nome de coisa do jogo': teste("it('T3 — a copa dobra', () => {});\n", 'copa_t3.test.ts') },
+    certo: { 'comportamento': teste("it('o peixe foge', () => {});\n"), 'item e lote que são do jogo': teste("it('item colhido: some do chão', () => {});\nit('lote vazio: não desenha', () => {});\nit('RGBA8: a cor', () => {});\n", 'vec3.test.ts'), 'aparelho e percentil': teste("it('S24: 60 quadros', () => {});\nit('P95: o tempo', () => {});\n", 's24_quadros.test.ts'), 'nome de coisa do jogo': teste("it('T3 — a copa dobra', () => {});\n", 'copa_t3.test.ts') },
   },
   SISTEMA: {
     errado: {
@@ -156,6 +166,8 @@ const CASOS = {
       'ajudante que recebe o jogo e escreve': fogo(DEVOLVE, 'function molha(n: number, jogo: Pick<Jogo, "agua">) { jogo.agua.nivel = n; }\n'),
       'fábrica em seta que escreve': { ...fogo(DEVOLVE), ...arquivo('sistemas/fogo.ts', "import type { Sistema } from './tipos';\nexport const criarFogo = (jogo: any) => ({ mudou: {}, passo() { jogo.agua.nivel = 1; } }) satisfies Sistema & Record<string, unknown>;\n") },
       'arquivo sem fábrica': { ...fogo(DEVOLVE), ...arquivo('sistemas/lago.ts', 'export function nascerLago(jogo: any) { return { passo() { jogo.agua.nivel = 1; } }; }\n') },
+      'classe ao lado da fábrica, usada no main.ts': { ...fogo(DEVOLVE), ...arquivo('main.ts', MAIN.replace('{ criarFogo }', '{ criarFogo, Lago }')) },
+      'ajudante que recebe a parte de outro': fogo(DEVOLVE, "function molha(agua: Jogo['agua']) { agua.nivel = 1; }\n"),
       'classe no lugar da fábrica': { ...fogo(DEVOLVE), ...arquivo('sistemas/lista.ts', "import { criarFogo, Lago } from './fogo';\nexport const m = (j: any) => { const fogo = criarFogo(j); fogo.passo(); };\n") },
       'aviso com nome errado': fogo(DEVOLVE.replace('passo()', 'preprar() {}, passo()')),
       'momento que ninguém chama': fogo(DEVOLVE.replace('passo()', 'desenho() {}, passo()')),
@@ -165,13 +177,15 @@ const CASOS = {
       'não devolve nada': fogo('n++;'),
       'arquivo que serve de ponte': { ...fogo(DEVOLVE), ...arquivo('x.ts', "import { criarFogo } from './sistemas/fogo';\nexport const f = criarFogo;\n") },
       'condição na lista': lista('if (chove) fogo.passo();'), 'escolha na lista': lista('chove ? fogo.passo() : 0;'), 'conta na lista': lista('fogo.passo(1 + 1);'), 'contador na lista': lista('jogo.n++;'),
-      'condição escondida na lista': lista('fogo?.passo();'), 'função na lista': lista('jogo.fila.forEach((x: any) => fogo.passo(x));'), 'objeto novo na lista': lista('new Fogo(jogo);'),
+      'condição escondida na lista': lista('fogo?.passo();'), 'função na lista': lista('jogo.fila.forEach((x: any) => fogo.passo(x));'), 'objeto novo na lista': lista('new Fogo(jogo);'), 'negação na lista': lista('fogo.passo(!jogo.pausa);'),
       'estado na lista': lista('let n;'), 'laço na lista': lista('for (const f of [fogo]) f.passo();'),
       'lista que importa o que não é sistema': { ...fogo(DEVOLVE), ...arquivo('sistemas/lista.ts', "import { criarFogo } from './fogo';\nimport { b } from '../b';\nexport const m = (j: any) => { const fogo = criarFogo(j); fogo.passo(); b(); };\n") },
     },
     certo: {
       'estado na fábrica, tabela fixa e conta no topo': fogo(DEVOLVE, "const FASES = ['brasa', 'cinza'] as const;\nconst LADO = 3 * 2;\nconst dobro = (x: number) => x * 2;\n"),
       'ajudante `criarX` que não se exporta': fogo(DEVOLVE, 'function criarMalha(n: number) { return new Array(n); }\n'),
+      'ajudante do dono, com a parte dele no tipo': fogo(DEVOLVE, "function esfria(janela: Jogo['janela'], f: Jogo['janela']['fogo'], v: Map<Jogo, number>) { janela.fogo.calor = 0; f.calor = 0; v.clear(); }\n"),
+      'tipos.ts com uma tabela': { ...fogo(DEVOLVE), ...arquivo('sistemas/tipos.ts', "export interface Sistema { mudou: object }\nexport const AVISOS = ['janela'] as const;\n") },
       'arquivo só de tipos': { ...fogo(DEVOLVE), ...arquivo('sistemas/tipos_fogo.ts', 'export interface Brasa { v: number }\n') },
       '`import type` de outro sistema': fogo(DEVOLVE, "import type { Agua } from './agua';\n"),
       'pergunta e pede a outro sistema': fogo(`jogo.agua.chover(2); const x = jogo.agua.nivel; ${DEVOLVE.replace('n++', 'n += x')}`),
@@ -294,6 +308,12 @@ test('conferir: a pior das duas réguas vale, com o teto do main.ts e a licença
   assert.deepEqual(mede(), ['estável', [], 1]);
   lote(DONO('web/src/y.ts'), 'cinco');
   assert.deepEqual(mede(), ['main', ['DONO web/src/x.ts', 'DONO web/src/y.ts', 'DONO dívida'], 1]);
+  // Revertido o revert, a folga dele some. E a licença que não valeu é mostrada.
+  git(casa, 'update-ref', 'refs/remotes/origin/main', 'HEAD~2'); git(casa, 'tag', '-f', 'estavel-0.1.1', 'HEAD~2');
+  git(casa, 'revert', '--no-edit', 'HEAD~1'); agora['web/src/x.ts'] = 'export const f = 2;\n';
+  assert.deepEqual(mede(), ['estável', ['DONO web/src/y.ts', 'DONO dívida'], 0]);
+  git(casa, 'commit', '--allow-empty', '-qm', 'torta\n\n- Divida-sobe: DONO 1 ok');
+  assert.deepEqual(mede()[1], ['DONO web/src/y.ts', 'DONO dívida', 'LICENCA commit']);
   // O teto do main.ts não sobe sem licença.
   git(casa, 'update-ref', 'refs/remotes/origin/main', 'HEAD'); git(casa, 'tag', '-f', 'estavel-0.1.1');
   grava({ 'tools/padrao.mjs': `export const CENTRAL_LINHAS = ${CENTRAL_LINHAS - 10};\n` }, 'seis');

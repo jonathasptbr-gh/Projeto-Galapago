@@ -23,7 +23,7 @@ O operador quer um padrão que reduza defeitos e deixe o jogo crescer, antes dos
 - **Tamanho sozinho não é defeito:** os rios e o corpo erram menos por linha que a média destes. Dividi-los só pelo tamanho seria risco sem ganho.
 - **A sobrevivência antiga** soma ~5.600 linhas nos arquivos próprios, fora o que está no central, nos testes e nos guias.
 - **Documentos:** quatro guias estão no teto de linhas, e o guardião confere forma, não verdade.
-- **A dívida que só desce** ([regras](../../guias/sistema.md#guardião)), na abertura: CENTRAL 697, ESTADO 110, DONO 84, CICLO 56, LEQUE 6, ESPECIE 144, TESTE 1.024; o `main.ts` com 4.100 linhas de código.
+- **A dívida que só desce** ([regras](../../guias/sistema.md#guardião)), na abertura: CENTRAL 697, ESTADO 110, DONO 84, CICLO 56, LEQUE 6, ESPECIE 148, TESTE 1.024; o `main.ts` com 4.100 linhas de código.
 
 ## As sessões
 

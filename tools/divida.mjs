@@ -45,21 +45,27 @@ export function arvore(raiz, commit, pastas, quero) {
 }
 
 export const mensagens = (raiz, desde) => git(raiz, ['log', '--format=%B%x00', `${desde}..HEAD`]).toString().split('\0');
-/** Os `git revert` depois da régua que desfazem algo de antes dela (o que nasceu e saiu depois dela já dá zero). */
+/** Os `git revert` que valem: desfazem algo de antes da régua (o que nasceu e saiu depois dela já dá zero) e não foram revertidos. */
 export function reverts(raiz, desde) {
   const commits = git(raiz, ['log', '--format=%H %B%x00', `${desde}..HEAD`]).toString().split('\0').map(t => t.trim()).filter(Boolean);
   const alvo = t => /^This reverts commit ([0-9a-f]{7,})/m.exec(t)?.[1];
-  return commits.filter(t => alvo(t) && !commits.some(c => c.startsWith(alvo(t)))).map(t => t.slice(0, t.indexOf(' ')));
+  const deAntes = sha => { try { git(raiz, ['merge-base', '--is-ancestor', sha, desde]); return true; } catch { return false; } };
+  return commits.filter(t => alvo(t) && !commits.some(c => alvo(c) && t.startsWith(alvo(c))) && deAntes(alvo(t))).map(t => t.slice(0, t.indexOf(' ')));
 }
 
+const VALE = /^Divida-sobe: ([A-Z]+) (\d+) \S+(?: \S+){2,}$/;
 /** O que os commits depois da régua autorizam: `Divida-sobe: DONO 2 motivo`, com o motivo em três palavras ou mais. */
 export function licencas(textos) {
   const folga = {};
-  for (const t of textos) {
-    for (const [, regra, n] of t.matchAll(/^Divida-sobe: ([A-Z]+) (\d+) \S+(?: \S+){2,}$/gm)) folga[regra] = (folga[regra] ?? 0) + Number(n);
+  for (const l of textos.flatMap(t => t.split('\n'))) {
+    const [, regra, n] = VALE.exec(l) ?? [];
+    if (regra) folga[regra] = (folga[regra] ?? 0) + Number(n);
   }
   return folga;
 }
+
+/** As linhas `Divida-sobe` que não valeram: quem as escreveu precisa saber. */
+export const tortas = textos => textos.flatMap(t => t.split('\n')).filter(l => /^\W*divida-sobe\b/i.test(l) && !VALE.test(l));
 
 const agrupa = (xs, chave) => {
   const m = new Map();
