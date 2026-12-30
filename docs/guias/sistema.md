@@ -65,7 +65,8 @@ Roda em `node tools/codigo.mjs`. **A dívida herdada só desce:** ele conta cada
 | SISTEMA | na pasta dos sistemas, sem dívida: cada arquivo exporta a sua fábrica `criar<Nome>` (ou só tipos), nada de estado no topo, outro sistema só por `import type`, nenhuma escrita na parte alheia de `jogo` (`DONO_DA_PARTE`), momento que ninguém chama, lista que decide |
 
 - **Subir** é decisão do operador: `Divida-sobe: REGRA n motivo` numa linha do commit, com o motivo em três palavras ou mais. Para consertar defeito a sessão pode, e diz no relatório. O que um `git revert` devolve só avisa.
-- **Não vê** (é da [revisão](../PROTOCOLO-AGENTES.md#revisar), pergunta 8): estado num `Map`, num `new` ou num objeto `_x` do topo, método que muda chamado por quem não é dono, objeto passado a uma função que escreve ou guardado depois num `let`, tabela `{ peixe: true }`, recado por evento ou `localStorage`, ordem errada dentro do quadro.
+- **Não vê** (é da [revisão](../PROTOCOLO-AGENTES.md#revisar), pergunta 8): estado num `Map`, num `new` ou num objeto `_x` do topo, método que muda chamado por quem não é dono, objeto passado a uma função que escreve ou guardado depois num `let`, tabela `{ peixe: true }`,
+  recado por evento ou `localStorage`, ordem errada dentro do quadro.
 
 ## Conferir
 
