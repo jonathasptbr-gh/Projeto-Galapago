@@ -30,6 +30,7 @@ O que já se joga (barra, toque e marca, comer, dormir, caçadores, fases, relat
 - **Passando do limite, vira o caminho desenhado,** que começa limpo no animal, e com o mesmo dedo não volta a ser joystick. Traço rápido vai direto ao caminho, sem tranco. O caminho trota; segurar com caminho corre. O limite (cerca de um dedo de largura) se acerta no aparelho.
 - **Segurar é o mundo, tocar é o poder** (decidido pelo operador): comer, mexer, deitar e virar o animal liberado que está à vista são todos segurar. Um toque e dois toques são sempre habilidade, até perto das coisas.
 - **O ícone manda** (decidido pelo operador): com ele na tela, segurar faz o que ele mostra; sem ele e com caminho, corre. Fica no item mais próximo, e só sem nada ao alcance vai ao animal à vista. Segurar em cima de um item escolhe aquele.
+- **Destaque do que se usa** (proposta): nada brilha o tempo todo; de longe, a cor e o lugar já o mostram, e o modo foco ajuda a procurar. Perto, acende só o alvo do ícone, um por vez.
 - **Quase parado também vale** (decidido pelo operador): o ícone aparece parado, no andar lento do traço curto e logo no começo ou no fim de um caminho, e o animal para sozinho para agir. No traço curto, trazer o dedo de volta ao ponto em que tocou conta como segurar.
 - **Tempo de segurar** (decidido pelo operador; o ponto certo se acerta no aparelho): curto para comer, e continuar segurando dá outra bocada; cerca de 1 segundo para transformar. Soltar antes desiste.
 - **No trote, na corrida ou em perigo** não há ícone. No jogo de hoje, segurar parado abre a cratera.
@@ -56,6 +57,8 @@ O que já se joga (barra, toque e marca, comer, dormir, caçadores, fases, relat
   - **Cobra:** sobreviver a uma emboscada dela: levar a picada e fugir.
 - **Observar vale em qualquer forma, e liberar não transforma** (decidido pelo operador): dá para só preparar e virar o animal quando quiser. O progresso não muda o corpo de quem observa.
   - **A silhueta do animal observado** (decidido pelo operador) aparece acima do jogador, enche conforme observa e some, como a barra de elementos; no mapa, fica guardada até onde encheu.
+- **O corpo do jogador é sempre albino** (decidido pelo operador), na bola de pelo e em todos os animais: só o elemento lhe dá cor. O selvagem da mesma espécie tem a cor natural, então ninguém se confunde.
+- **Quem não se copia aparece menos** (decidido pelo operador): peixe, ave pequena e microfauna em cores próximas às do lugar; os que se copiam contrastam com ele.
 - **Outro jeito, em todos: derrotar o animal e ficar perto dele debilitado** (decidido pelo operador). O jogo é sobre liberdade, e o errado também é da natureza. É extremamente difícil: ou ele é forte demais, ou não cai, ou escapa sempre. Aprendida a forma, ele se recupera.
   - **Sem motivo para atacar, o primeiro instinto do animal é fugir** (decidido pelo operador), e a perseguição não é fácil.
   - **A espécie lembra de quem a caçou** (decidido pelo operador): por um tempo, foge de mais longe.
