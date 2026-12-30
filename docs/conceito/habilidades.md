@@ -9,7 +9,7 @@ O que cada elemento faz em cada animal. Aceito em linhas gerais; a redação dos
 - **A habilidade é do animal,** não da categoria (decidido pelo operador): cada um tem um conjunto para cada elemento, e explorar as combinações é o que o jogador faz, não só em luta. O grande tem área e efeito maiores e é mais lento; o pequeno, área menor e resposta mais rápida.
 - **Agressivo** destrói e fere; **defensivo** protege e constrói, em geral somando ao mundo; **evasivo** move-se e escapa. É o temperamento do animal, escolhido caso a caso, e não decide mais a habilidade. O javali é agressivo.
 - **As três habilidades do mesmo elemento no mesmo animal se ligam:** há combo para cada par de comandos. Habilidade nova só entra se ligar com as outras duas.
-- **O toque mira sempre o fim do caminho.** Não há trava em inimigo. O segundo toque reage ao primeiro.
+- **O toque mira sempre o fim do caminho;** sem caminho, vale a [mira do joystick e do mouse](controles.md#mira). Não há trava em inimigo. O segundo toque reage ao primeiro.
 - **Andar não ativa habilidade nem gasta carga** (operador), com ou sem elemento: é o corpo puro do animal. O poder começa ao segurar.
 - **A garça voa como quem anda** (decidido pelo operador): o traço curto anda no chão, e o caminho voa baixo, sem passar de copa, paredão ou vento forte. No ar não empurra nem interage; no fim do caminho pousa, ou paira sobre água funda.
 - **O pulo automático basta em quase todo o jogo,** e os dois toques ficam para a técnica especial.

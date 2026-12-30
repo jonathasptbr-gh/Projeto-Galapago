@@ -18,6 +18,7 @@ Um jogo sobre **manter o equilíbrio de um mundo vivo, explorando-o e interagind
 |---|---|---|
 | [núcleo](nucleo.md) | premissa, desequilíbrios, controle, combate, formas, elementos, tempo, morte, saúde, cenário destrutível | E6, 15 e 20 |
 | [habilidades](habilidades.md) | o que cada elemento faz em cada animal, com os combos | E6 |
+| [controles](controles.md) | caminho, joystick na tela, teclado e mouse; câmera baixa | E6a2 e R46 |
 | [desafios](desafios.md) | regras dos desafios, sete propriedades da matéria, pontos de interesse e eventos | E6 e 19 |
 | [narrativa](narrativa.md) | pesquisador, simulação, filhote órfão, final | 18 e 19 |
 | [ecossistema](ecossistema.md) | teia de fauna, microfauna, mundo que se lembra | 6 a 10 |
@@ -36,7 +37,7 @@ Cada linha já tem o seu item no [roadmap](../ROADMAP.md) (coluna *item*), que d
 |---|------|------------------|------|
 | R44 | — | fio de água no fundo da ravina na chuva (pedido do RT8 que não entrou; conferir antes quanto a chuva simulada já junta ali) | água, relevo |
 | R45 | — | bichos e presa deitarem o corpo na encosta, como ela: hoje seguem nivelados, e no barranco em pé metade do corpo entra na terra | fauna |
-| R46 | — | **visão a distância** (operador): na câmera baixa e no zoom largo do alto da montanha, ver o relevo real além da janela: perto o jogo; no meio malha simples com a cor do lugar e árvore em cartão; longe só relevo e massa de copas, na bruma. Sem grama, bicho nem sombra; imagem antes | desenho, mundo |
+| R46 | — | **visão a distância** (operador): na câmera baixa (em controles) e no zoom largo do alto da montanha, ver o relevo real além da janela: perto o jogo; no meio malha simples com a cor do lugar e árvore em cartão; longe só relevo e massa de copas, na bruma. Sem grama, bicho nem sombra; imagem antes | desenho, mundo |
 | R47 | — | **nascente do tamanho do rio** (operador): a água que sai é a que chega. Lago do alto com paredão que chora por muitas frestas; fonte que jorra da fresta; lago de mata represado, borbulhando; brejo de fios só para riacho fino. Diques de tronco e pedra nos rios de mata. Com a nascente entupida | água, relevo, flora, desafios |
 | R49 | R49 | **montanha como mapa** (operador): a [trama de trilhas](../guias/mundo.md#montanha) está no jogo. Falta: quedas à vista da trilha, e nos platôs plantas e bichos diferentes conforme a altura; gerar o maciço mais rápido (`laminaDoQuadro`). Raro: degrau (4023, 4033, 3025, 315). Com R47 | mundo, água, flora |
 | R50 | ES1 | **queda grande pelo caminho desenhado** (operador): se o caminho passa da beira, o animal pula, de qualquer altura; o pulo automático fora do caminho não | criatura |

@@ -24,7 +24,7 @@ Cada uma só muda com o operador (regra do operador).
 - **Sem retrocompatibilidade até a primeira versão oficial:** save, mundo, edição e cratera podem se perder a cada atualização. Nada de migração nem código para save antigo; o velho é descartado e não trava o jogo. Quem muda o mundo sobe a `VERSAO_GERADOR` no próprio lote, sem esperar outro.
 - **Versão nova sempre fixa:** toda mudança, na água também, entra já valendo, sem opção de voltar nem comparação de duas versões no jogo. O que ele não gostar se reverte; por isso cada mudança visível sai num merge que se reverte sozinho.
 - **Testes do operador:** o que ele precisa testar ganha um botão em ⚙ (MEDIÇÃO E TESTES; momento no TELEPORTE) no mesmo commit, que nunca liga e desliga a mudança. O TELEPORTE leva por bioma ou região, não a ponto fixo de um teste. As seções de ⚙ abrem recolhidas.
-- **PC** só testa desempenho e movimento, sem teclas novas para ações. **Esqueleto:** sem arte nova; o jogo é um só, sem opção que ligue ou desligue a SOBREVIVÊNCIA, e cada etapa entra já valendo. **Na gameplay, sem calendário nem hora:** o tempo se percebe pelo mundo.
+- **PC** joga com teclado e mouse, com as mesmas ações do celular ([controles](docs/conceito/controles.md)). **Esqueleto:** sem arte nova; o jogo é um só, sem opção que ligue ou desligue a SOBREVIVÊNCIA, e cada etapa entra já valendo. **Na gameplay, sem calendário nem hora:** o tempo se percebe pelo mundo.
 
 ## Como trabalhamos
 
@@ -83,7 +83,7 @@ Não há histórico, diário, relatório nem fila de resíduos: o git guarda. Bu
 
 #### Conceito
 
-- [Índice e Estacionamento](docs/conceito/README.md) (≤80), [núcleo do jogo](docs/conceito/nucleo.md) (≤160), [habilidades](docs/conceito/habilidades.md) (≤250), [desafios](docs/conceito/desafios.md) (≤120), [narrativa](docs/conceito/narrativa.md) (≤80), [ecossistema](docs/conceito/ecossistema.md) (≤40), [biomas](docs/conceito/biomas.md) (≤80), [montanha](docs/conceito/montanha.md) (≤420), [estilo visual](docs/conceito/estilo.md) (≤90), [ideias](docs/conceito/ideias.md) (≤80).
+- [Índice e Estacionamento](docs/conceito/README.md) (≤80), [núcleo do jogo](docs/conceito/nucleo.md) (≤160), [habilidades](docs/conceito/habilidades.md) (≤250), [controles e câmera baixa](docs/conceito/controles.md) (≤60), [desafios](docs/conceito/desafios.md) (≤120), [narrativa](docs/conceito/narrativa.md) (≤80), [ecossistema](docs/conceito/ecossistema.md) (≤40), [biomas](docs/conceito/biomas.md) (≤80), [montanha](docs/conceito/montanha.md) (≤420), [estilo visual](docs/conceito/estilo.md) (≤90), [ideias](docs/conceito/ideias.md) (≤80).
 
 #### Estudos abertos
 
