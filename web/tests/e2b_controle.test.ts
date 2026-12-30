@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Boneco } from './boneco';
 import { montar } from '../src/sim/alvos';
+import { criarComandos } from '../src/sim/comandos';
 import { Corpo, type Defs } from '../src/sim/corpo';
 import { type Terrenos, Mundo } from '../src/sim/mundo';
 import { Rng } from '../src/sim/rng';
@@ -36,20 +37,24 @@ function rodar(c: Corpo, m: Mundo, s: number, alvos = montar([], [], m)): string
 const ELA: Tocavel = { pos: v2(0, 0), raio: 12 };
 
 describe('E2b — o toque não anda', () => {
-  it('R42: com FOGO e no meio de um caminho, o toque atira para o destino, também fora do chão', () => {
-    for (const ponto of [v2(600, 600), null]) for (const ela of [ELA, null]) expect(toqueAtira(ponto, ela, 26, v2(260, 192), true)).toBe(true);
+  it('R42: no meio de um caminho, o toque atira para o destino, também fora do chão', () => {
+    for (const ponto of [v2(600, 600), null]) for (const ela of [ELA, null]) expect(toqueAtira(ponto, ela, 26, v2(260, 192))).toBe(true);
   });
 
-  it('PED-2: no caminho sem fogo, ou com fogo sem caminho, não faz nada', () => {
-    for (const [destino, fogo] of [[v2(260, 192), false], [null, true], [null, false]] as const) {
-      for (const ponto of [v2(600, 600), null]) expect(toqueAtira(ponto, ELA, 26, destino, fogo)).toBe(false);
+  it('PED-2: sem caminho, ou no caminho sem fogo, não faz nada', () => {
+    for (const ponto of [v2(600, 600), null]) expect(toqueAtira(ponto, ELA, 26, null)).toBe(false);
+    for (const comFogo of [false, true]) {
+      const [mundo, corpo] = setup();
+      const r = criarComandos(() => ({ corpo, mundo, alvos: [], comFogo })).atirar(v2(260, 192));
+      expect(r).toBe(comFogo ? 'ok: carregando' : 'recusado: sem fogo');
+      expect(corpo.carregando()).toBe(comFogo);
     }
   });
 
   it('o toque nela não atira; a folga do dedo conta', () => {
-    expect(toqueAtira(v2(3, 2), ELA, 26, v2(260, 192), true)).toBe(false);
-    expect(toqueAtira(v2(37, 0), ELA, 26, v2(260, 192), true)).toBe(false);
-    expect(toqueAtira(v2(39, 0), ELA, 26, v2(260, 192), true)).toBe(true);
+    expect(toqueAtira(v2(3, 2), ELA, 26, v2(260, 192))).toBe(false);
+    expect(toqueAtira(v2(37, 0), ELA, 26, v2(260, 192))).toBe(false);
+    expect(toqueAtira(v2(39, 0), ELA, 26, v2(260, 192))).toBe(true);
   });
 
   it('R42: só com a habilidade FOGO ela entra nas chamas', () => {
@@ -59,7 +64,7 @@ describe('E2b — o toque não anda', () => {
   it('de lado para a câmera, vale do pé ao meio do corpo como se vê', () => {
     const vista = { ...ELA, visto: v2(60, 80) };
     for (const [x, y, atira] of [[30, 40, false], [60, 80, false], [90, 120, true], [30 + 40, 40 - 30, true]] as const) {
-      expect(toqueAtira(v2(x, y), vista, 26, v2(260, 192), true), `${x}, ${y}`).toBe(atira);
+      expect(toqueAtira(v2(x, y), vista, 26, v2(260, 192)), `${x}, ${y}`).toBe(atira);
     }
   });
 

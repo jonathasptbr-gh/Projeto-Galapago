@@ -7,7 +7,7 @@ import { DT, Mesa } from './apoio/mesa';
 /** O jeito de jogar com um dedo: o que ele faz na tela vira pedido aos comandos. */
 
 const LIM = gestosJson.limiares;
-const comFogo = (le: object = {}): Mesa => new Mesa({ le: { comFogo: () => true, ...le } });
+const comFogo = (le: object = {}): Mesa => new Mesa({ comFogo: true, le });
 /** O toque só se decide depois da janela do duplo. */
 const DUPLO = LIM.toque_duplo_janela_ms / 1000 + 2 * DT;
 /** Guarda para onde foi cada tiro pedido. */
@@ -56,11 +56,12 @@ describe('o toque', () => {
     m.rodar(DUPLO);
     const fim = m.corpo.rota.at(-1)!;
     expect(para).toEqual([{ x: fim.x, y: fim.y }]);
+    expect(m.corpo.carregando()).toBe(true);
     for (const [q, traco] of [[new Mesa(), true], [comFogo(), false]] as const) {
       if (traco) q.tracoComum(500);
       q.tocar(v2(20, 20));
       q.rodar(DUPLO);
-      expect(q.pedidos).not.toContain('atirar');
+      expect(q.corpo.carregando()).toBe(false);
     }
   });
   it('vale o que estava sob o dedo ao soltar, não quando o toque se decide', () => {
@@ -70,6 +71,17 @@ describe('o toque', () => {
       m.tracoComum(500);
       m.tocar(v2(300, 300));
       nela = depois;
+      m.rodar(DUPLO);
+      expect(m.pedidos.includes('atirar')).toBe(atira);
+    }
+  });
+  it('com a tela girada no meio do toque, vale o ponto da tela de agora', () => {
+    for (const [sob, atira] of [[v2(20, 20), true], [v2(300, 300), false]] as const) {
+      const m = comFogo({ animal: () => ({ pos: v2(300, 300), raio: 12 }) });
+      m.tracoComum(500);
+      m.descer(v2(atira ? 300 : 20, atira ? 300 : 20));
+      m.quadro(3);
+      m.soltar(sob);
       m.rodar(DUPLO);
       expect(m.pedidos.includes('atirar')).toBe(atira);
     }
@@ -115,6 +127,17 @@ describe('o toque', () => {
     m.arrastar(90, 0, 2);
     m.rodar(DUPLO);
     expect(m.pedidos).not.toContain('atirar');
+  });
+  it('um toque e, no mesmo lugar, um traço rápido: o traço que se solta não é o segundo toque nem atira', () => {
+    const m = comFogo();
+    m.tracoComum(500);
+    m.tocar(v2(300, 300));
+    m.quadro(2);
+    m.descer(v2(300, 300));
+    m.arrastar(90, 0, 4);
+    m.soltar();
+    m.rodar(DUPLO);
+    expect(m.pedidos.filter((p) => p === 'atirar' || p === 'pular')).toEqual([]);
   });
   it('o que espera anda com a janela: o tiro vai ao mesmo lugar do mundo', () => {
     const m = comFogo({ animal: () => ({ pos: v2(900, 900), visto: v2(900, 890), raio: 12 }) }), para = tiros(m);

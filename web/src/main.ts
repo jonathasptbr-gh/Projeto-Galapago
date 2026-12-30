@@ -452,7 +452,7 @@ let origemMundo: Vec2 = { x: X0, y: Z0 };
 let corpo: Corpo | null = null;
 let alvos: Alvo[] = [];
 /** O que se pede a ela, venha do dedo, da tecla ou do ensaio (`sim/comandos`). */
-const comandos = criarComandos(() => (corpo && mundo ? { corpo, mundo, alvos } : null));
+const comandos = criarComandos(() => (corpo && mundo ? { corpo, mundo, alvos, comFogo: habilidades.fogo } : null));
 /** O dedo que desenha, toca e segura (`sim/caminho`). */
 let caminho: Caminho | null = null;
 /** WASD/Espaço/Shift no computador (`sim/teclado.ts`). */
@@ -4225,7 +4225,7 @@ function ligarEntradas(): void {
 function iniciarSistemas(copas?: CopaParticula[]): void {
   if (!world || !mundo || !corpo) return;
   caminho = criarCaminho(comandos, gestosJson, {
-    chao: mundoDeTela, animal: animalTocavel, comFogo: () => habilidades.fogo, sensibilidade: () => sensTraco, agora: nowMs, tracoNovo: () => cameraAuto.tracoNovo(),
+    chao: mundoDeTela, animal: animalTocavel, sensibilidade: () => sensTraco, agora: nowMs, tracoNovo: () => cameraAuto.tracoNovo(),
   });
   overlays = new Overlays(scene);
   // B33: o pontilhado vai à cena desenhada depois do passe final (por cima de tudo).

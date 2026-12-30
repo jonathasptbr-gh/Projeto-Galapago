@@ -28,7 +28,7 @@ export class Mesa {
 
   readonly dt: number;
 
-  constructor(opcoes: { objetos?: ObjetoMapa[]; le?: Partial<LeituraDoCaminho>; dt?: number } = {}) {
+  constructor(opcoes: { objetos?: ObjetoMapa[]; le?: Partial<LeituraDoCaminho>; dt?: number; comFogo?: boolean } = {}) {
     this.dt = opcoes.dt ?? DT;
     this.mundo = Mundo.criar({ celula_px: 32, celulas: Array.from({ length: 40 }, () => ','.repeat(60)), objetos: opcoes.objetos ?? [] }, terrenosJson as unknown as Terrenos);
     this.corpo.rng = new Rng(5);
@@ -36,7 +36,7 @@ export class Mesa {
     this.corpo.olhar = v2(1, 0);
     this.corpo.autonomia = 'parado';
     this.corpo._autoEspera = 1e9;
-    const reais = criarComandos(() => ({ corpo: this.corpo, mundo: this.mundo, alvos: [] }));
+    const reais = criarComandos(() => ({ corpo: this.corpo, mundo: this.mundo, alvos: [], comFogo: opcoes.comFogo }));
     this.comandos = new Proxy(reais, {
       get: (alvo, nome: keyof Comandos) => (...a: never[]) => {
         if (nome !== 'corpo') this.pedidos.push(nome);
@@ -44,7 +44,7 @@ export class Mesa {
       },
     });
     this.le = {
-      chao: (p) => ({ ...p }), animal: () => null, comFogo: () => false, sensibilidade: () => 1, agora: () => this.ms,
+      chao: (p) => ({ ...p }), animal: () => null, sensibilidade: () => 1, agora: () => this.ms,
       tracoNovo: () => void this.tracosNovos++, ...opcoes.le,
     };
     this.caminho = criarCaminho(this.comandos, gestosJson, this.le);
@@ -77,8 +77,9 @@ export class Mesa {
       this.quadro();
     }
   }
-  soltar(id = 1): void {
-    this.caminho.soltar(id, this.dedo, this.dedo, this.ms);
+  /** `sob`: o ponto da tela de agora, quando ela girou com o dedo nela. */
+  soltar(sob = this.dedo): void {
+    this.caminho.soltar(1, this.dedo, sob, this.ms);
   }
   tocar(p?: Vec2): void {
     this.descer(p);

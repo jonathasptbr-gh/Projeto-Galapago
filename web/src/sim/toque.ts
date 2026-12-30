@@ -49,11 +49,12 @@ function distanciaVista(p: Vec2, t: Tocavel): number {
  * O toque atira? `ponto` é o chão sob o dedo (px da sim) ou `null` quando o
  * dedo não projeta no chão; `animal`, o corpo dela, que o dedo acerta a até o
  * raio e a `folgaPx` (ela anda e o dedo é grosso); `destino`, o fim do caminho
- * que o jogador fez (`Corpo.destinoDoTraco`); `comFogo`, a habilidade FOGO ligada.
+ * que o jogador fez (`Corpo.destinoDoTraco`). Sem a habilidade FOGO, quem
+ * recusa o tiro é o comando (`sim/comandos`).
  */
-export function toqueAtira(ponto: Vec2 | null, animal: Tocavel | null, folgaPx: number, destino: Vec2 | null, comFogo: boolean): boolean {
+export function toqueAtira(ponto: Vec2 | null, animal: Tocavel | null, folgaPx: number, destino: Vec2 | null): boolean {
   if (ponto && animal && distanciaVista(ponto, animal) - animal.raio <= folgaPx) return false;
-  return destino !== null && comFogo;
+  return destino !== null;
 }
 
 // ------------------------------------------------------------- seletor

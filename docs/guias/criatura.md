@@ -17,12 +17,12 @@ Arquivos: `sim/comandos.ts`, `sim/corpo.ts`
 
 O que se pede a ela, sem dizer com que dedo ou tecla (`Comandos`). O caminho, o teclado e o ensaio pedem por aqui, e só por aqui: a mesma ação dá o mesmo resultado, e um controle novo pede as mesmas.
 
-- **Andar:** `dirigir` (na direção, sem rota), `seguir` (um caminho dado de uma vez) e o traço ao vivo (`tracar`, `concluirTraco`, `largarTraco`, `desfazerCaminho`).
-- **Agir:** `correr`, `pararDeCorrer`, `cavar` (a cratera), `pular` (o bote), `atirar` e `interromper` (corta a corrida, sem embalo).
+- **Andar:** `dirigir` (na direção, sem rota), `seguir` (um caminho dado de uma vez) e o traço ao vivo (`tracar`, `concluirTraco`, `desfazerCaminho`).
+- **Agir:** `correr`, `pararDeCorrer`, `cavar` (a cratera), `pular` (o bote), `atirar` (só com a habilidade FOGO) e `interromper` (corta a corrida, sem embalo).
 - **Correr é de quem anda, cavar é de quem está parada:** fora disso, o pedido é recusado. Quem escolhe entre os dois é o gesto (`temRumo`).
 - **Cada corpo tem os seus comandos** (`criarComandos`), que leem o mundo e os alvos a cada pedido: a janela os troca.
 
-**Conferir:** `comandos.test.ts` põe o dedo, a tecla e o pedido direto lado a lado, quadro a quadro, e recusa quem mande no corpo por fora.
+**Conferir:** `comandos.test.ts` põe o dedo, a tecla e o pedido direto lado a lado, quadro a quadro, e procura no código quem chame os métodos de mando do corpo por fora.
 
 ## Gestos e traço
 
@@ -32,7 +32,7 @@ Dados: `gestos.json`, `acoes.json`
 
 O [caminho](../../web/src/sim/caminho.ts) guarda o gesto em curso e o traço no chão, e transforma o que o dedo faz em pedido aos [comandos](#comandos). Qual dedo é o do gesto e o giro da câmera ficam no `main.ts`.
 
-[`gestos.json`](../../dados/gestos.json) tem os limiares do toque e a ação do toque duplo e do segurar; [`acoes.json`](../../dados/acoes.json), velocidades, cargas, sprint, rota e contato.
+[`gestos.json`](../../dados/gestos.json) tem os limiares do toque e a ação do toque duplo e do segurar (`pular`, `segurar`, `soltar_segurar`; outra não faz nada); [`acoes.json`](../../dados/acoes.json), velocidades, cargas, sprint, rota e contato.
 
 | gesto | o que faz |
 |---|---|
@@ -166,7 +166,7 @@ A velocidade de jogo não muda. O ponto do pouso é também o da [pegada na lama
 
 Arquivos: `sim/toque.ts`, `sim/alvos.ts`
 
-**O toque não anda.** Andar é só pelo traço ou pelo teclado. Um toque só faz algo no meio de um traço, com FOGO, e fora dela (`toqueAtira`).
+**O toque não anda.** Andar é só pelo traço ou pelo teclado. Um toque só faz algo no meio de um traço, com FOGO (o comando recusa sem ele), e fora dela (`toqueAtira`).
 
 - **Vale o que estava sob o dedo ao soltar:** o toque só vira evento depois da janela do duplo.
 - **O toque nela é no desenho dela:** a folga vale do pé ao meio do corpo como aparecem na tela (`pontoVisto`), também de perto.

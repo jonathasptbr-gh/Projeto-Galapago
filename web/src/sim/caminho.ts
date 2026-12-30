@@ -18,7 +18,6 @@ export interface LeituraDoCaminho {
   chao(tela: Vec2): Vec2 | null;
   /** Ela, como o dedo a acerta agora. */
   animal(): Tocavel | null;
-  comFogo(): boolean;
   /** O multiplicador do jogador sobre o ganho do traço. */
   sensibilidade(): number;
   /** ms, o mesmo relógio dos gestos. */
@@ -103,13 +102,13 @@ export function criarCaminho(comandos: Comandos, cfg: { limiares: Limiares; mapa
     return pontos;
   }
 
-  /** O TOQUE: no meio de um traço e com FOGO, atira para o destino dele; nela e no vazio, nada. */
+  /** O TOQUE: no meio de um traço, atira para o destino dele (sem FOGO, o comando recusa); nela e no vazio, nada. */
   function tocar(noChao: Vec2 | null): void {
     // o retrato do instante em que o dedo saiu, senão o de agora
     const solto = toqueSolto && le.agora() - toqueSolto.t < RETRATO_MS ? toqueSolto : null;
     toqueSolto = null;
     const { ponto, animal, destino } = solto ?? { ponto: noChao, animal: le.animal(), destino: comandos.corpo()?.destinoDoTraco() ?? null };
-    if (destino && toqueAtira(ponto, animal, FOLGA_TOQUE_PX, destino, le.comFogo())) comandos.atirar(destino);
+    if (destino && toqueAtira(ponto, animal, FOLGA_TOQUE_PX, destino)) comandos.atirar(destino);
   }
 
   function tratar(eventos: EventoGesto[]): void {
@@ -139,7 +138,6 @@ export function criarCaminho(comandos: Comandos, cfg: { limiares: Limiares; mapa
    */
   function anular(estado: GestoCancelado | null): void {
     if (!estado) return;
-    comandos.largarTraco();
     if (estado.desenhando && pedido) comandos.desfazerCaminho();
     if (estado.segurando) comandos.interromper();
     pedido = false;

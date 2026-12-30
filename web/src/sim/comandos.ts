@@ -17,6 +17,8 @@ export interface Comandado {
   corpo: Corpo;
   mundo: Mundo;
   alvos: Alvo[];
+  /** A habilidade FOGO ligada: sem ela, não há tiro. */
+  comFogo?: boolean;
 }
 
 /** O que quem pede pode perguntar ao corpo. */
@@ -33,9 +35,7 @@ export interface Comandos {
   tracar(pontos: Vec2[], inicio: boolean): string;
   /** O caminho ao vivo acabou de ser desenhado; com menos de 2 pontos, só larga. */
   concluirTraco(pontos: Vec2[], inicio: boolean): void;
-  /** Ninguém mais desenha; o caminho que ela já tem fica. */
-  largarTraco(): void;
-  /** O caminho deixa de valer, e ela para onde está. */
+  /** O caminho deixa de valer, também o que se desenha, e ela para onde está. */
   desfazerCaminho(): void;
 
   /** Corre, andando; parada, recusa. */
@@ -48,7 +48,7 @@ export interface Comandos {
   cavar(): string;
   /** O bote. */
   pular(): string;
-  /** O tiro, no ponto. */
+  /** O tiro, no ponto; sem a habilidade FOGO, recusa. */
   atirar(destino: Vec2): string;
 }
 
@@ -92,10 +92,6 @@ export function criarComandos(quem: () => Comandado | null): Comandos {
       // O dedo parado que sai do fim do traço que ela já andou não manda nada: a ida sozinha segue.
       if (!feito) q.corpo.finalizarRota(q.alvos);
     },
-    largarTraco() {
-      const q = quem();
-      if (q) q.corpo.dedoNoTraco = false;
-    },
     desfazerCaminho: () => void quem()?.corpo.cancelarRota(),
 
     correr: () => segurar(true, 'recusado: parada'),
@@ -103,6 +99,9 @@ export function criarComandos(quem: () => Comandado | null): Comandos {
     interromper: () => void quem()?.corpo.cancelarSegurar(),
     cavar: () => segurar(false, 'recusado: andando'),
     pular: () => pedir('pular'),
-    atirar: (destino) => pedir('tiro', { destino }),
+    atirar(destino) {
+      const q = quem();
+      return q && !q.comFogo ? 'recusado: sem fogo' : pedir('tiro', { destino });
+    },
   };
 }

@@ -112,10 +112,10 @@ describe('o toque no desenho dela', () => {
       const destino = v2(0, 0), ela = { pos, raio: 14, visto: pontoVisto(pos, meio, olhar, 32) };
       // o dedo sobre um ponto do corpo a `h` m do plano dela é lido onde o raio corta o plano
       const dedo = pontoVisto(pos, chao + r.range(0, 0.6), olhar, 32);
-      expect(toqueAtira(dedo, ela, 26, destino, true)).toBe(false);
+      expect(toqueAtira(dedo, ela, 26, destino)).toBe(false);
       // para o lado, longe do corpo, atira
       const lado = v2(dedo.x - Math.sin(yaw) * 60, dedo.y + Math.cos(yaw) * 60);
-      expect(toqueAtira(lado, ela, 26, destino, true)).toBe(true);
+      expect(toqueAtira(lado, ela, 26, destino)).toBe(true);
     }
   });
   it('sem inclinação ou com número inválido, vale o pé', () => {
