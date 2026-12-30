@@ -2,7 +2,7 @@
 
 Estado: decidido-não-implementado
 
-O que já se joga (barra, toque e marca, comer, dormir, caçadores, fases, relatório, save da vida) está nos guias da [criatura](../guias/criatura.md) e da [fauna](../guias/fauna.md). Aqui fica o que falta, com as [perguntas abertas](#perguntas-abertas) no fim. A ordem é do [roadmap](../ROADMAP.md); a história está na [narrativa](narrativa.md).
+O que já se joga (barra, toque e marca, comer, dormir, fases, relatório, save da vida) está nos guias da [criatura](../guias/criatura.md) e da [fauna](../guias/fauna.md). Aqui fica o que falta, com as [perguntas abertas](#perguntas-abertas) no fim. A ordem é do [roadmap](../ROADMAP.md); a história está na [narrativa](narrativa.md).
 
 ## Premissa (regra do operador)
 
@@ -25,7 +25,7 @@ O que já se joga (barra, toque e marca, comer, dormir, caçadores, fases, relat
 
 ## Movimento curto e interação (decidido pelo operador)
 
-- **O jogo é um só** (decidido pelo operador): sem necessidades básicas, a opção SOBREVIVÊNCIA sai de ⚙ e estes comandos valem para todos. Os caçadores de hoje, que só existem com ela ligada, não passam a atacar: o perigo entra com a etapa dele.
+- **O jogo é um só** (decidido pelo operador): sem necessidades básicas, a opção SOBREVIVÊNCIA sai de ⚙ e estes comandos valem para todos. Nenhum bicho ataca até o perigo entrar, na etapa dele.
 - **Controle total:** o animal nunca anda sozinho, nem parado há muito tempo. Sem comando, fica onde está.
 - **O começo do traço é um joystick:** enquanto é curto, não desenha caminho e move o animal direto, de bem lento até o passo normal, conforme a distância do dedo ao ponto em que tocou. Dedo parado ali mantém a velocidade; soltar para na hora, sem deslizar. O tempo corre normal.
 - **Passando do limite, vira o caminho desenhado,** que começa limpo no animal, e com o mesmo dedo não volta a ser joystick. Traço rápido vai direto ao caminho, sem tranco. O caminho trota; segurar com caminho corre. O limite (cerca de um dedo de largura) se acerta no aparelho.
@@ -152,7 +152,7 @@ Quem joga sabe, antes de ir, se dá para passar. Vale em toda pedra e degrau, e 
 ## Cenário destrutível
 
 - Hoje a cratera altera o solo, remove a flora e deixa escombro. Falta a resistência da árvore, a queda na direção do impacto, o tronco que vira obstáculo, a rebrota do que a cratera e a derrubada tiraram. Simulação determinística antes da animação.
-- O fogo já queima, rebrota em dias e afeta a microfauna e os caçadores. Faltam fumaça, queimada que dure fora da janela, reação da fauna grande e combustível próprio de cada espécie de árvore.
+- O fogo já queima, rebrota em dias e afeta a microfauna. Faltam fumaça, queimada que dure fora da janela, reação da fauna grande e combustível próprio de cada espécie de árvore.
 
 ## Perguntas abertas
 

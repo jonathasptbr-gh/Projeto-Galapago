@@ -58,7 +58,7 @@ import { corpoNaBoia, ondasDaBoia } from './sim/boia_rastro';
 import { pintarPocaNaGrama } from './poca_grama';
 import { bocasDaChave, bocasDaTabela, chaveBocas, type BocasJanela } from './sim/mapa/bocas_janela';
 import { chover, pesoCheia } from './sim/chuva_agua';
-import { type Alvo, type AlvoReativo, montar as montarAlvos, sincronizar as sincronizarAlvos } from './sim/alvos';
+import { type Alvo, montar as montarAlvos } from './sim/alvos';
 import {
   type Habilidade, type Seletor, type Tocavel, chaveHabilidade, imuneAoFogo, marcaValida, pontoVisto, resolverToque, seletorInicial,
 } from './sim/marca';
@@ -281,10 +281,6 @@ import { dentroDeRochedo } from './sim/mapa/pedras_montanha';
 import { naCoroaDaSerra } from './sim/mapa/pedras_serra';
 import { criarTomDaBarra } from './barra_tom';
 import { acaoDoCorpo, urlDoRecomeco } from './sim/necessidades';
-import { QUEM, criarPerigoView, proximoMotivo, rotuloMotivo, type MundoDoPerigo, type PerigoView, type Quem, type TesteSaida } from './perigo_view';
-import { corridaMaxima } from './sim/perigo';
-import { CACADORES_TESTE, golpesDela } from './sim/cacadores';
-import perigoDadosJson from '../../dados/perigo.json';
 import { criarMicrofaunaView, type MicrofaunaView, type MundoMicroView } from './microfauna_view';
 import {
   DEFS_MICRO, type ContextoMicro, type JogadorMicro,
@@ -649,22 +645,6 @@ function procurarPerto(raio: number, ok: (x: number, z: number) => boolean): { x
   }
   return null;
 }
-/** E4b-1: o raio de toque e de alvo de cada bicho (px da sim). */
-const RAIO_BICHO: Record<Quem, number> = { presa: 8, carnivoro: 14, herbivoro: 18 };
-/**
- * E2b: a presa e os caçadores como ALVOS do corpo (o tiro e o bote miram e
- * esbarram neles). A posição é a do quadro (px da sim); o esbarrão do tiro e
- * do bote empurra o caçador; a presa só é pega pelo bote (evento).
- */
-const bichosAlvo: AlvoReativo[] = QUEM.map((quem) => ({
-  pos: { x: 0, y: 0 },
-  raio: RAIO_BICHO[quem],
-  alvoVisivel: () => !!perigoView?.bicho(quem),
-  empurrar: (dir: Vec2, forca: number) => {
-    if (quem !== 'presa') perigoView?.esbarrao(quem, dir.x, dir.y, forca / PX);
-  },
-}));
-const ID_BICHO = Object.fromEntries(QUEM.map((q, i) => [q, `reativo:${i}`])) as Record<Quem, string>;
 let ultimoCarimbo: Vec2 | null = null;
 /** Posição da criatura no quadro anterior: o rumo que o streaming prevê. */
 const posAnterior: Vec2 = { x: 0, y: 0 };
@@ -1581,66 +1561,11 @@ function atualizarFluidez(dt: number, pausa: boolean): void {
   nuvemCratera.atualizar(time, refeitoPendente, alturaAlvo, ceu?.luzCena ?? world!.hemi.color);
 }
 
-let perigoView: PerigoView | null = null;
 /** O chão está em chamas no ponto de mundo? */
 const queimandoEm = (x: number, z: number): boolean =>
   !!fogo && fogo.estado({ x: Math.floor(x - fogo.origem[0]), y: Math.floor(z - fogo.origem[1]) }) === 'queimando';
-/** As chamas dali a ferem? A pergunta única do dano, do sono e do passeio: com a habilidade FOGO, não. */
+/** As chamas dali a ferem? Com a habilidade FOGO, não. */
 const chamasAFerem = (x: number, z: number): boolean => !imuneAoFogo(habilidades) && queimandoEm(x, z);
-/** MA4: a parede que os bichos também não sobem nem descem: a do paredão e a do barranco, só nas opções que os põem. */
-const paredeParaBicho = (x: number, z: number): boolean =>
-  !!mundo && mundo.falesiaEm({ x: (x - origemMundo.x) * PX, y: (z - origemMundo.y) * PX });
-/** E4: as consultas do perigo, em ponto de mundo (células). */
-const mundoDoPerigo: MundoDoPerigo = {
-  livre: (x, z) =>
-    !!mundo && mundo.andavel({ x: Math.floor(x - origemMundo.x), y: Math.floor(z - origemMundo.y) }, 'superficie') &&
-    profundidadeAguaEm(x, z) < PROF_NADO && !paredeParaBicho(x, z),
-  parede: paredeParaBicho,
-  queimando: queimandoEm,
-  chamasAFerem,
-  altura: (x, z) => alturaCorpoEm({ x, z }),
-  encosta: (x, z) => mundo?.fatorInclinacao({ x: (x - origemMundo.x) * PX, y: (z - origemMundo.y) * PX }) ?? 1,
-  apoio: (x, z) => lajeSob(x, z) ?? 'chao',
-  // E4b-1: o lugar de afinidade — mata (copa) do carnívoro, água do herbívoro.
-  mata: (x, z) => particulas?.mataEm(x, z) ?? 0,
-  agua: (x, z) => profundidadeAguaEm(x, z) > 0.05,
-  // E4b-2: a água (o carnívoro não entra na funda) e o fruto cedido que ele come.
-  prof: (x, z) => profundidadeAguaEm(x, z),
-  comerFruto: (x, z) => {
-    if (tempo) procurarComida(x, alturaChaoEm({ x, z }), z, fracaoDoAno(tempo.estado()), 0.3, 2.2)?.comer();
-  },
-};
-/** E4b-1: a mordida dela num caçador marcado, parada e perto (intervalo em s). */
-let mordidaDelaS = 0;
-const DEFS_CRIATURA_CACADOR = perigoDadosJson.cacadores.criatura;
-/** E4: um quadro do perigo (caçadores, presa, fogo que queima); E4b-1: o golpe que acerta a empurra. */
-function quadroDoPerigo(dt: number): void {
-  if (!corpo || !mapaJanela) return;
-  perigoView ??= criarPerigoView(scene, sobrevivencia, mapaJanela.semente);
-  const l = localDe(corpo.pos);
-  const golpe = perigoView.quadro(dt, {
-    x: l.x, z: l.y, correndo: corpo.correndo(), noAr: corpo.noAr() && !corpo.naEncostaPulando(), invencivel: corpo.invencivel(),
-    // Sem dar pé para ELA (o filhote nada antes), e fundo demais para o carnívoro entrar.
-    escondido: profundidadeAguaDela(l.x, l.y) >= Math.max(profNadoDela(), perigoDadosJson.cacadores.saidas.terreno.agua_m),
-    // B43 (c): a corrida máxima dela (fase × traço do E5): o carnívoro corre um pouco menos.
-    corridaMax: corridaMaxima(corpo.velocidade, sobrevivencia.fatorCorrida(), (acoesJson as { sprint?: { fator?: number } }).sprint?.fator ?? 1.7, PX),
-    // E4b-2: as saídas — o abrigo, a água e a ponte, o porte da fase e o fruto marcado (o que ela cede).
-    abrigada: escondidaAgora, profAgua: profundidadeAguaEm(l.x, l.y), naPonte: ponteEm(l.x, l.y) !== null, porte: corpo.porte,
-    fruto: comidaMarcada && corpo.marcaId === comidaMarcada.id ? comidaMarcada : null,
-  }, mundoDoPerigo);
-  if (golpe) corpo.levarGolpe({ x: golpe.dx, y: golpe.dz }, golpe.metros * PX, 0.25);
-  // A mordida dela: com o caçador marcado e perto, parada no chão, ela morde (gasta fome).
-  mordidaDelaS = Math.max(0, mordidaDelaS - dt);
-  for (const esp of ['carnivoro', 'herbivoro'] as const) {
-    if (corpo.marcaId !== ID_BICHO[esp] || mordidaDelaS > 0 || corpo.emDeslocamento() || corpo.noAr() || corpo.atordoado() || sobrevivencia.dormindo()) continue;
-    const b = perigoView.bicho(esp);
-    if (!b || Math.hypot(b.x - l.x, b.z - l.y) > DEFS_CRIATURA_CACADOR.mordida_m) continue;
-    mordidaDelaS = DEFS_CRIATURA_CACADOR.mordida_s;
-    const comFome = sobrevivencia.mordida();
-    perigoView.ferir(esp, 'mordida', (comFome ? 1 : 0.5) * sobrevivencia.fatorDano());
-  }
-}
-
 /** E3d: a microfauna em volta dela (cenário que se come; `microfauna_view.ts`). */
 let microfauna: MicrofaunaView | null = null;
 /** E3d: dias de jogo contínuos (o comido volta em ~1 dia) e o contexto do último quadro. */
@@ -2052,8 +1977,8 @@ function profundidadeAguaDela(x: number, z: number): number {
 }
 
 /**
- * A consulta única de abrigo para esconder-se (E4b-2: o caçador só a vê de
- * perto; E3d: a microfauna não se assusta): a copa ou a caída (`abrigoEm`),
+ * A consulta única de abrigo para esconder-se (E3d: a microfauna não se
+ * assusta): a copa ou a caída (`abrigoEm`),
  * o arbusto e a moita (R14: o abrigo vem da planta, não do desenho da
  * sombra; `sim/mapa/mancha_contato`) e o junco da água (B40), menos os que o
  * fogo levou.
@@ -2273,7 +2198,6 @@ function snapshot(): string {
         : null,
       corpo: body,
       sobrevivencia: sobrevivencia.estado(),
-      perigo: perigoView?.estado() ?? null,
       microfauna: microfauna?.estado() ?? null,
       cenarioVivo: cenarioVivo?.estado() ?? null,
       alvos: alvos.length,
@@ -2338,17 +2262,13 @@ function processar(evs: EventoGesto[]): void {
 }
 
 /**
- * E2b — os TOCÁVEIS de agora (px da sim): a presa e os caçadores (inimigos, com
- * SOBREVIVÊNCIA), a comida marcada (ou a que estiver sob o dedo) e o próprio
- * animal. `ponto` acha a comida sob o dedo (o comível mais perto, ao alcance).
+ * E2b — os TOCÁVEIS de agora (px da sim): a comida marcada (ou a que estiver sob
+ * o dedo) e o próprio animal. `ponto` acha a comida sob o dedo (o comível mais
+ * perto, ao alcance).
  */
 function tocaveisAgora(ponto: Vec2 | null): Tocavel[] {
   const out: Tocavel[] = [];
   if (!corpo) return out;
-  for (const quem of QUEM) {
-    const b = perigoView?.bicho(quem);
-    if (b) out.push({ id: ID_BICHO[quem], tipo: 'inimigo', ...vistoEm(simDeMundo(b.x, b.z), RAIO_BICHO[quem]) });
-  }
   if (comidaMarcada) out.push({ id: comidaMarcada.id, tipo: 'comida', pos: simDeMundo(comidaMarcada.x, comidaMarcada.z), raio: raioDaComida(comidaMarcada) });
   if (ponto && sobrevivencia.ligada() && tempo) {
     const l = localDe(ponto);
@@ -2491,10 +2411,9 @@ for (const bioma of BIOMAS_DO_TELEPORTE) {
 }
 
 /**
- * E2b — o TOQUE só vale num alvo válido: marca (trava de mira), desmarca
- * (de novo no marcado) ou, com um inimigo marcado, ATIRA (fogo, se ligado no
- * seletor); sem inimigo marcado, no meio de um traço e com fogo, atira para o
- * destino dele (R42). Senão, o toque no vazio não faz nada. Cada ação custa sono.
+ * E2b — o TOQUE só vale num alvo válido: marca ou desmarca (de novo no
+ * marcado); no meio de um traço e com FOGO, atira para o destino dele (R42).
+ * Senão, o toque no vazio não faz nada. Cada ação custa sono.
  */
 function tratarToque(pontoEvento: Vec2 | null): void {
   if (!corpo || !mundo) return;
@@ -2526,25 +2445,16 @@ function tratarToque(pontoEvento: Vec2 | null): void {
     comidaMarcada = null;
     return;
   }
-  // tiro = fogo; FOGO desligado no seletor (ou fome zerada): a mesma carga
-  // solta no inimigo marcado só um ROSNADO, sem projétil e sem gastar fome.
-  corpo.tiroComElemento = comFogo;
   // a fome é gasta no disparo (`tiro:disparo`, no laço): a carga desfeita não custa nada
-  corpo.comandar({ acao: 'tiro', alvo: corpo.pos, pontos: [], destino: r.id === '' ? destino : undefined } as ComandoCorpo, mundo, alvos);
+  corpo.comandar({ acao: 'tiro', alvo: corpo.pos, pontos: [], destino } as ComandoCorpo, mundo, alvos);
 }
 
 /**
- * E2b — um quadro da marca: os bichos andam (os alvos seguem) e a marca sai
- * sozinha quando o alvo some (o bicho foi embora, morreu, a comida foi comida).
+ * E2b — um quadro da marca: ela sai sozinha quando a comida some (foi comida,
+ * passou da época) ou sai da tela.
  */
 function quadroDaMarca(): void {
   if (!corpo) return;
-  for (const [i, quem] of QUEM.entries()) {
-    const b = perigoView?.bicho(quem);
-    const a = bichosAlvo[i];
-    if (b) a.pos = simDeMundo(b.x, b.z);
-  }
-  sincronizarAlvos(alvos, bichosAlvo);
   if (corpo.marcaId === '') return;
   if (comidaMarcada && corpo.marcaId === comidaMarcada.id) {
     // a comida comida (ou fora da época) deixa de existir sob a marca
@@ -2575,37 +2485,9 @@ function comecouTraco(): void {
   if (toqueSolto) toqueSolto.destino = null;
 }
 
-/** E2b: liga ou desliga uma habilidade do seletor (e grava). */
-document.getElementById('chamarBichos')?.addEventListener('click', () => perigoView?.chamar());
-// B43 (c): o carnívoro perto dela (com SOBREVIVÊNCIA), para testar a corrida.
-document.getElementById('predadorPerto')?.addEventListener('click', () => perigoView?.predadorPerto());
-// E4b-1 (teste): o caçador com o lugar perto dela; o motivo forçado (NATURAL → FOME → TERRITÓRIO → DISPUTA → CRIA).
-for (const [botao, esp] of [['chamarCarnivoro', 'carnivoro'], ['chamarHerbivoro', 'herbivoro']] as const) {
-  document.getElementById(botao)?.addEventListener('click', (ev) => {
-    const ok = !!perigoView?.trazer(esp);
-    const nome = esp === 'carnivoro' ? 'CARNÍVORO' : 'HERBÍVORO';
-    (ev.currentTarget as HTMLElement).textContent = ok ? `${nome} PERTO (TESTE)` : `${nome} PERTO: LIGUE SOBREVIVÊNCIA`;
-  });
-}
-// E4b-2 (teste): as saídas; esconder e terreno também a levam ao abrigo ou à água funda (ou ponte) mais perto.
-for (const [botao, t] of [['testeCeder', 'ceder'], ['testeEsconder', 'esconder'], ['testeTerreno', 'terreno'],
-  ['testeIntimidar', 'intimidar'], ['testeTrato', 'trato']] as const) {
-  document.getElementById(botao)?.addEventListener('click', (ev) => {
-    const alvo = t === 'esconder' ? procurarPerto(18, abrigoParaEsconder)
-      : t === 'terreno' ? procurarPerto(24, (x, z) => ponteEm(x, z) !== null || profundidadeAguaEm(x, z) > 0.4) : null;
-    if (alvo) moverPara([simDeMundo(alvo.x, alvo.z)]);
-    (ev.currentTarget as HTMLElement).textContent = perigoView?.testeSaida(t as TesteSaida) ?? 'LIGUE SOBREVIVÊNCIA';
-  });
-}
 /** O giro que põe a câmera atrás de quem olha para `olhar`. */
 const yawAtrasDe = (olhar: readonly [number, number]): number => Math.atan2(-olhar[0], -olhar[1]);
-document.getElementById('motivoTeste')?.addEventListener('click', (ev) => {
-  CACADORES_TESTE.motivo = proximoMotivo(CACADORES_TESTE.motivo);
-  (ev.currentTarget as HTMLElement).textContent = `MOTIVO (TESTE): ${rotuloMotivo(CACADORES_TESTE.motivo)}`;
-  // A disputa precisa de comida: chama a presa.
-  if (CACADORES_TESTE.motivo === 'disputa') perigoView?.chamar();
-});
-
+/** E2b: liga ou desliga uma habilidade do seletor (e grava). */
 function trocarHabilidade(h: Habilidade): void {
   habilidades = { ...habilidades, [h]: !habilidades[h] };
   gravarPreferencia(chaveHabilidade(h), habilidades[h] ? '1' : '0');
@@ -2714,11 +2596,8 @@ function rebasearJanela(dx: number, dz: number): void {
   }
   gestoCorpoInicio.x -= dx * PX;
   gestoCorpoInicio.y -= dz * PX;
-  // o toque que ainda espera virar evento e os bichos mirados também são locais
-  for (const p of [
-    ...bichosAlvo.map((b) => b.pos),
-    ...(toqueSolto ? [toqueSolto.ponto, toqueSolto.destino, ...toqueSolto.tocaveis.flatMap((t) => [t.pos, t.visto])] : []),
-  ]) {
+  // o toque que ainda espera virar evento também é local
+  for (const p of toqueSolto ? [toqueSolto.ponto, toqueSolto.destino, ...toqueSolto.tocaveis.flatMap((t) => [t.pos, t.visto])] : []) {
     if (!p) continue;
     p.x -= dx * PX;
     p.y -= dz * PX;
@@ -2906,7 +2785,7 @@ function refazerAlvos(nova: MapaGerado, vegetacao: VegetacaoMapa): void {
   if (!corpo || !mundo) return;
   alvos = montarAlvos(
     alvosDaJanela(nova.origem, vegetacao, nova.largura, nova.altura),
-    bichosAlvo,
+    [],
     mundo
   );
   const mirado = corpo.miraFinalId;
@@ -4244,7 +4123,7 @@ function quadroDoLoop(now: number): void {
   if (sobrevivencia.obedece()) teclado?.aplicar(corpo, mundo, alvos, rig.yaw);
   else teclado?.ignorar(corpo);
   // CÂMERA LENTA (decisão do operador, 2026-12-22): enquanto o traço é desenhado, o MUNDO TODO
-  // anda devagar (ela, caçadores, fome, relógio, água, vento). Só a câmera, a barra e o som seguem no tempo real.
+  // anda devagar (ela, bichos, fome, relógio, água, vento). Só a câmera, a barra e o som seguem no tempo real.
   const dt = dtReal * (gestos?.planejando() && sobrevivencia.obedece() ? gestosJson.planejamento.escala_tempo : 1);
   time += dt;
   const dtSim = pausa ? 0 : dt;
@@ -4267,8 +4146,6 @@ function quadroDoLoop(now: number): void {
   tomDaBarra.quadro(dtReal);
   // E5 + E1b: fase e bloqueios do trecho zerado no corpo.
   sobrevivencia.aplicarCorpo(corpo);
-  // E4: caçadores, presa e o fogo que queima (`perigo_view.ts`); desligada, nada.
-  if (!pausa) quadroDoPerigo(dt);
   quadroDaMarca();
   desempenho.marca(F.corpo);
   // O streaming vem DEPOIS do passo (o corpo já se moveu) e ANTES dos efeitos
@@ -4324,31 +4201,16 @@ function quadroDoLoop(now: number): void {
   // E3e: o cenário vivo (só visual).
   if (!pausa) quadroDoCenario(dt, etapaAgua);
   desempenho.marca(F.vida);
-  // E2b: o bote que cai sobre a presa a pega (e come).
-  if (eventosCorpo.includes('bote:acerto:' + ID_BICHO.presa)) perigoView?.esbarrao('presa', 0, 0, 0);
-  // E4b-1: o bote, o esbarrão (batida da rota), o golpe do fim do traço e o tiro de fogo ferem o caçador.
-  for (const esp of ['carnivoro', 'herbivoro'] as const) {
-    const id = ID_BICHO[esp];
-    const kd = sobrevivencia.fatorDano(); // E5b: fase, adaptação e aperfeiçoamento
-    for (const golpe of golpesDela(eventosCorpo, id, corpo.tiroComElemento)) perigoView?.ferir(esp, golpe, kd);
-  }
-  // E2b: o rosnado (tiro sem elemento) faz o caçador perto hesitar.
-  if (eventosCorpo.some((e) => e.startsWith('rosnado:'))) {
-    const l = localDe(corpo.pos);
-    perigoView?.rosnado(l.x, l.y);
-  }
   // E2b: segurar parado = cratera, à frente da criatura.
   if (eventosCorpo.includes('cratera:pedido') && habilidades.cratera) editarRelevo('cratera', undefined, () => sobrevivencia.habilidade('cratera'));
   // E2b: tiro = fogo — a fome sai no disparo, e o impacto acende fogo. A
   // posição vem rebaseada após o shift acima.
-  if (eventosCorpo.includes('tiro:disparo') && corpo.tiroComElemento) sobrevivencia.habilidade('fogo');
+  if (eventosCorpo.includes('tiro:disparo')) sobrevivencia.habilidade('fogo');
   for (const p of corpo.drenarImpactos()) {
     if (fogo) fogo.acender(mundo.celulaDe(p), ambienteDoFogo(0), agua ?? undefined);
     // R18: o fogo espanta e queima a microfauna perto do impacto.
-    if (corpo.tiroComElemento) {
-      const li = localDe(p);
-      abalar('fogo', li.x, li.y);
-    }
+    const li = localDe(p);
+    abalar('fogo', li.x, li.y);
   }
   desempenho.marca(F.acoes);
   tEtapaAgua = performance.now();
@@ -5091,8 +4953,6 @@ function iniciarSistemas(copas?: CopaParticula[]): void {
   // a pintura das pegadas) e o que os módulos registraram (a flora de todos os
   // materiais, as variantes do esmaecer) entra neste desenho.
   if (mapaJanela) microfauna ??= criarMicrofaunaView(scene, mapaJanela.semente);
-  // Os caçadores, a presa e a zona vermelha: escondidos até o primeiro bicho.
-  if (mapaJanela) perigoView ??= criarPerigoView(scene, sobrevivencia, mapaJanela.semente);
   silhueta ??= criarSilhueta(world.wolf.root);
   garantirCenarioVivo();
   // AC19: as manchas e a rasteira em volta dela já aqui (eram ~95 ms no 1º quadro do jogo).
@@ -5225,7 +5085,7 @@ async function bootJanela(semente: number, origemUrl: [number, number] | null): 
 
   alvos = montarAlvos(
     alvosDaJanela(mapaJanela.origem, vegetacao, mapaJanela.largura, mapaJanela.altura),
-    bichosAlvo,
+    [],
     mundo
   );
   // Puros do mapa: calculados enquanto os Workers preparam a cena (M-L3).

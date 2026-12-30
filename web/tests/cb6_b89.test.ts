@@ -4,13 +4,11 @@ import { describe, expect, it } from 'vitest';
 import acoesJson from '../../dados/acoes.json';
 import aguaJson from '../../dados/agua.json';
 import fogoJson from '../../dados/fogo.json';
-import perigoJson from '../../dados/perigo.json';
 import terrenosJson from '../../dados/terrenos.json';
 import { criarFogoView } from '../src/fogo_view';
 import { UNIFORMES_QUEIMA_CHAO } from '../src/queima_chao';
 import { aguaSobreSelo, alturaDoLeito, campoAguaDaJanela, gerarVegetacaoDaJanela, origemDoSelo } from '../src/mundo_chunks';
 import { consultasComSelos } from '../src/sim/agua_editada';
-import { Cacadores, type Cacador, type ConsultasCacador, type DefsCacadores, type JogadorCacador } from '../src/sim/cacadores';
 import { colisoresDe } from '../src/sim/contato';
 import { Corpo, type Defs } from '../src/sim/corpo';
 import { AMBIENTE_NEUTRO, Fogo, fichaDaCelula, type AmbienteFogo } from '../src/sim/fogo';
@@ -26,7 +24,6 @@ import { juncosDaBeiraDoRelevo } from '../src/sim/mapa/plantas_beira';
 import { aguaComBordaEm } from '../src/sim/mapa/relevo';
 import { DEFS_MICRO, Microfauna, defsPeixeRio, type ContextoMicro, type MundoMicro } from '../src/sim/microfauna';
 import { Mundo, type Terrenos } from '../src/sim/mundo';
-import type { DefsPerigo } from '../src/sim/perigo';
 import { Rng } from '../src/sim/rng';
 import { lerVida, serializarVida, type VidaSalva } from '../src/sim/salvar_vida';
 import { Tempo } from '../src/sim/tempo';
@@ -105,35 +102,6 @@ describe('o junco que a cratera arrancou', () => {
     expect(fugas).toBeGreaterThan(8);
     expect(noJunco).toBe(0);
     expect(vizinhos).toBeGreaterThan(0);
-  });
-});
-
-describe('dois caçadores juntos', () => {
-  const D = perigoJson.cacadores as unknown as DefsCacadores, P = (perigoJson as unknown as DefsPerigo).predador;
-  const Q: ConsultasCacador = { livre: () => true, queimando: () => false, mata: () => 1, agua: () => true };
-  const jog = (o: Partial<JogadorCacador> = {}): JogadorCacador => ({ x: 0, z: 0, noAr: false, escondido: false, dieta: 'onivora', comida: null, ...o });
-  /** Os dois com a zona em cima dela; o segundo golpe cai `depois` s do primeiro. */
-  function danos(semente: number, depois: number): number[] {
-    const cs = new Cacadores(D, P, semente), c = novoCorpo(semente), m = campo(), out: number[] = [];
-    cs.prox.carnivoro = cs.prox.herbivoro = 1e9;
-    for (const [k, esp] of (['carnivoro', 'herbivoro'] as const).entries()) {
-      cs.trazer(esp, jog(), Q, 7);
-      const ataque = { tipo: 'mordida', linha: false, x0: 0, z0: 0, x1: 0, z1: 0, raio: 1.5, t: 0, prep: 0.1 + k * depois, emboscada: false, dano: 0.2, empurra: 1 };
-      Object.assign(cs.bichos[esp]!, { x: 1 - 2 * k, z: 0, ataque } as unknown as Partial<Cacador>);
-    }
-    for (let t = 0; t < 0.2 + depois; t += DT) {
-      const r = cs.passo(DT, 1, jog({ invencivel: c.invencivel() }), Q);
-      if (r.dano) out.push(r.dano);
-      if (r.golpe) c.levarGolpe({ x: 1, y: 0 }, 10, 0.1);
-      c.passo(DT, m, []);
-    }
-    return out;
-  }
-  it.each([1, 2, 3, 4])('semente %i: o segundo golpe só tira vida depois do instante em que ela não pode ser atingida', (s) => {
-    const espera = acoesJson.reacao.invencivel_s;
-    expect(danos(s, 0)).toEqual([0.2]);
-    expect(danos(s, espera * 0.4)).toEqual([0.2]);
-    expect(danos(s, espera + 0.1)).toEqual([0.2, 0.2]);
   });
 });
 
@@ -222,11 +190,8 @@ it('a árvore na beira da cratera fica de pé e guarda a copa queimada', () => {
   expect(beira).toBeGreaterThan(0);
 });
 
-it('o jogo diz aos caçadores quando ela está invencível, e soltar o dedo parado não corta a ida sozinha', () => {
-  const fonte = (f: string): string => readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8');
-  expect(fonte('main.ts')).toContain('invencivel: corpo.invencivel()');
-  expect(fonte('perigo_view.ts')).toMatch(/const jc = \{[^}]*invencivel: j\.invencivel/);
-  expect(fonte('main.ts')).toMatch(/=== TRACO_JA_ANDADO;[^}]*if \(feito\) continue;\s*corpo\.finalizarRota/);
+it('soltar o dedo parado não corta a ida sozinha', () => {
+  expect(readFileSync(new URL('../src/main.ts', import.meta.url), 'utf8')).toMatch(/=== TRACO_JA_ANDADO;[^}]*if \(feito\) continue;\s*corpo\.finalizarRota/);
 });
 
 describe('o corpo', () => {

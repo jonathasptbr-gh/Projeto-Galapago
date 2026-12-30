@@ -52,19 +52,6 @@ export function montar(objetos: ObjetoMapa[], reativos: AlvoReativo[], mundo: Mu
   return out;
 }
 
-export function sincronizar(out: Alvo[], reativos: AlvoReativo[]): void {
-  let n = 0;
-  for (const a of out) {
-    if (a.tipo === 'reativo') {
-      if (n < reativos.length) {
-        a.pos = { ...reativos[n].pos };
-        a.travavel = visivel(reativos[n]);
-        n++;
-      }
-    }
-  }
-}
-
 function visivel(dados: unknown): boolean {
   if (!dados || typeof dados !== 'object') return false;
   const d = dados as AlvoReativo;
@@ -74,8 +61,7 @@ function visivel(dados: unknown): boolean {
 
 /**
  * O índice por id de cada lista de alvos, montado na primeira busca. A lista é
- * trocada inteira por `montar` (o `sincronizar` só mexe nos campos dos alvos);
- * o tamanho confere quem acrescente ou tire no lugar.
+ * trocada inteira por `montar`; o tamanho confere quem acrescente ou tire no lugar.
  */
 const INDICES = new WeakMap<readonly Alvo[], { n: number; ids: Map<string, Alvo> }>();
 

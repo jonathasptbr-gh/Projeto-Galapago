@@ -8,15 +8,13 @@ import { type Vec2, distance } from './vec';
  *
  * - O toque só vale num ALVO VÁLIDO ("tocável"): marca. Toque em lugar
  *   nenhum não anda (andar é só pelo traço).
- * - A marca é uma TRAVA DE MIRA: com um INIMIGO marcado, cada toque fora de
- *   um tocável ATIRA nele. Sem inimigo marcado e com FOGO, atira para o
- *   destino do traço em curso (R42); sem fogo ou sem traço, nada acontece.
+ * - Fora de um tocável, com FOGO, atira para o destino do traço em curso
+ *   (R42); sem fogo ou sem traço, nada acontece.
  * - Tocar de novo no alvo marcado desmarca; tocar noutro troca.
  * - O próprio animal é tocável: o toque nele é dele (E3b: dormir/acordar).
  */
 
-/** Tipo do tocável: inimigo (predador, presa) leva tiro; comida só marca. */
-export type TipoTocavel = 'inimigo' | 'comida' | 'animal';
+export type TipoTocavel = 'comida' | 'animal';
 
 export interface Tocavel {
   id: string;
@@ -53,8 +51,8 @@ function distanciaVista(p: Vec2, t: Tocavel): number {
 export type ResultadoToque =
   | { acao: 'marcar'; id: string; tipo: TipoTocavel }
   | { acao: 'desmarcar'; id: string }
-  /** `id` vazio: sem inimigo marcado, no destino do caminho. */
-  | { acao: 'tiro'; id: string }
+  /** No destino do caminho. */
+  | { acao: 'tiro' }
   | { acao: 'animal' }
   | { acao: 'nada'; motivo: string };
 
@@ -79,8 +77,8 @@ export function tocavelEm(ponto: Vec2, tocaveis: readonly Tocavel[], folgaPx: nu
  * Decide o toque. `ponto` é o chão sob o dedo (px da sim) ou `null` quando o
  * dedo não projeta no chão; `marcaId` é o alvo marcado ('' = nenhum);
  * `destino`, o fim do caminho que o jogador fez (`Corpo.destinoDoTraco`);
- * `comFogo`, se há FOGO e fome para ele: sem um dos dois e sem inimigo marcado,
- * o toque no vazio não a para nem gasta nada.
+ * `comFogo`, se há FOGO e fome para ele: sem um dos dois, o toque no vazio não a
+ * para nem gasta nada.
  */
 export function resolverToque(
   ponto: Vec2 | null,
@@ -97,8 +95,7 @@ export function resolverToque(
     if (marcado && sob.id === marcado.id) return { acao: 'desmarcar', id: sob.id };
     return { acao: 'marcar', id: sob.id, tipo: sob.tipo };
   }
-  if (marcado && marcado.tipo === 'inimigo') return { acao: 'tiro', id: marcado.id };
-  if (destino && comFogo) return { acao: 'tiro', id: '' };
+  if (destino && comFogo) return { acao: 'tiro' };
   return { acao: 'nada', motivo: marcado ? 'marca sem tiro' : 'sem marca' };
 }
 

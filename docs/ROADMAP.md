@@ -53,7 +53,7 @@ Aceite: joga-se do começo ao fim no celular, e dá vontade de tentar de outro j
 | E6a | **Comandos e corpo** | [movimento curto](conceito/nucleo.md#movimento-curto-e-interação-decidido-pelo-operador); segurar segue o ícone, tocar é habilidade; saem a opção, fome, sede, sono, idade, fases e relatório (e SB1, SB3) |
 | E6a2 | **[Controles](conceito/controles.md)** | joystick na tela, em pé e deitado; teclado e mouse; mira sem caminho |
 | E6b | **Formas** | bola de pelo, lobo, cobra, bisão e garça, com os golpes do corpo; a cratera sai do gesto |
-| E6c | **Os quatro no mundo** | fauna abundante, cada espécie com o seu jeito de viver e de ser observada; silhueta; a espécie lembra quem a caçou; saem os caçadores de hoje (e SB2) |
+| E6c | **Os quatro no mundo** | fauna abundante, cada espécie com o seu jeito de viver e de ser observada; silhueta; a espécie lembra quem a caçou |
 | E6d | **Elementos** | as quatro plantas, barra em camadas, adereços |
 | E6e, E6f | **[Habilidades](conceito/habilidades.md)** | terra e vento; depois fogo e água, nos quatro animais |
 | E6g | **Perigo e morte** | vida escondida, comida de cada um, animal debilitado, queda que machuca, volta como bola de pelo |

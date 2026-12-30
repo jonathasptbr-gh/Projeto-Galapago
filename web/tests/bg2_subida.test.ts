@@ -8,7 +8,6 @@ import { aplicarEdicoes } from '../src/sim/mapa/edicao_relevo';
 import { aguaFixaEm } from '../src/sim/mapa/relevo';
 import { REGRA_RELEVO } from '../src/sim/mundo';
 import { criarCampoNiveis } from '../src/sim/niveis';
-import { moverContornando } from '../src/sim/perigo';
 import { v2 } from '../src/sim/vec';
 import { andar, chaoDoLugar, lugares, pedaco, PX, travessias, type Travessia } from './apoio/subida_barranco';
 
@@ -125,11 +124,4 @@ describe('BG2: subir e descer o que parece dar', () => {
     expect(degrau(TETO + 4, 6).pousoValido(de, ate, 'superficie')).toBe(false);
   });
 
-  it('a encosta freia o bicho como a freia, menos no golpe', () => {
-    const q = { livre: () => true, encosta: () => 0.4 }, a = { x: 0, z: 0, rumo: 0 }, b = { ...a };
-    moverContornando(a, 1, 0, 0.1, q);
-    moverContornando(b, 1, 0, 0.1, q, true);
-    expect(a.x).toBeCloseTo(0.04, 6);
-    expect(b.x).toBeCloseTo(0.1, 6);
-  });
 });

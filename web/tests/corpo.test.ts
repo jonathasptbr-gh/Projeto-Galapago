@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Boneco } from './boneco';
-import { type Alvo, montar, sincronizar } from '../src/sim/alvos';
+import { type Alvo, montar } from '../src/sim/alvos';
 import { Corpo, type Defs, type EfeitoTiro, type RegraTerreno } from '../src/sim/corpo';
 import { type ObjetoMapa, type Terrenos, Mundo, SUPERFICIE } from '../src/sim/mundo';
 import { Rng } from '../src/sim/rng';
@@ -167,7 +167,7 @@ function rodarCom(
   let t = 0;
   while (t < segundos) {
     a.passo(DT, m);
-    if (alvos.length) sincronizar(alvos, [a]);
+    for (const alvo of alvos) if (alvo.tipo === 'reativo') alvo.pos = { ...a.pos };
     c.passo(DT, m, alvos);
     evs.push(...c.drenarEventos());
     t += DT;

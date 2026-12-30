@@ -8,12 +8,10 @@ import {
   type Tocavel, chaveHabilidade, destinoDoBote, marcaValida, resolverToque, seletorInicial,
 } from '../src/sim/marca';
 import { Necessidades, type DefsNecessidades } from '../src/sim/necessidades';
-import { Perigo, type DefsPerigo } from '../src/sim/perigo';
 import { distance, v2 } from '../src/sim/vec';
 import acoesJson from '../../dados/acoes.json';
 import terrenosJson from '../../dados/terrenos.json';
 import necessidadesJson from '../../dados/necessidades.json';
-import perigoJson from '../../dados/perigo.json';
 
 // E2b — toque, marca e habilidades por gesto (docs/guias/criatura.md#toque-marca-e-habilidades-e2b).
 const acoes = acoesJson as unknown as Defs;
@@ -40,30 +38,28 @@ function rodar(c: Corpo, m: Mundo, s: number, alvos = montar([], [], m)): string
 }
 
 const T: Tocavel[] = [
-  { id: 'reativo:0', tipo: 'inimigo', pos: v2(200, 100), raio: 14 },
+  { id: 'comida:0', tipo: 'comida', pos: v2(200, 100), raio: 14 },
   { id: 'comida:1', tipo: 'comida', pos: v2(50, 300), raio: 6 },
   { id: 'animal', tipo: 'animal', pos: v2(0, 0), raio: 12 },
 ];
 
 describe('E2b — o toque marca, não anda', () => {
   it('toque num tocável marca; no marcado desmarca; noutro troca', () => {
-    expect(resolverToque(v2(205, 104), T, '', 26)).toEqual({ acao: 'marcar', id: 'reativo:0', tipo: 'inimigo' });
-    expect(resolverToque(v2(205, 104), T, 'reativo:0', 26)).toEqual({ acao: 'desmarcar', id: 'reativo:0' });
-    expect(resolverToque(v2(52, 300), T, 'reativo:0', 26)).toEqual({ acao: 'marcar', id: 'comida:1', tipo: 'comida' });
+    expect(resolverToque(v2(205, 104), T, '', 26)).toEqual({ acao: 'marcar', id: 'comida:0', tipo: 'comida' });
+    expect(resolverToque(v2(205, 104), T, 'comida:0', 26)).toEqual({ acao: 'desmarcar', id: 'comida:0' });
+    expect(resolverToque(v2(52, 300), T, 'comida:0', 26)).toEqual({ acao: 'marcar', id: 'comida:1', tipo: 'comida' });
   });
 
-  it('R42: no meio de um caminho, o toque no vazio atira para o destino; o inimigo marcado e o tocável sob o dedo valem mais', () => {
+  it('R42: no meio de um caminho, o toque no vazio atira para o destino; o tocável sob o dedo vale mais', () => {
     for (const [ponto, marca, quer] of [
-      [v2(600, 600), '', { acao: 'tiro', id: '' }], [null, '', { acao: 'tiro', id: '' }],
-      [v2(600, 600), 'comida:1', { acao: 'tiro', id: '' }], [v2(600, 600), 'reativo:0', { acao: 'tiro', id: 'reativo:0' }],
-      [v2(205, 104), '', { acao: 'marcar', id: 'reativo:0', tipo: 'inimigo' }], [v2(3, 2), '', { acao: 'animal' }],
+      [v2(600, 600), '', { acao: 'tiro' }], [null, '', { acao: 'tiro' }], [v2(600, 600), 'comida:1', { acao: 'tiro' }],
+      [v2(205, 104), '', { acao: 'marcar', id: 'comida:0', tipo: 'comida' }], [v2(3, 2), '', { acao: 'animal' }],
     ] as const) expect(resolverToque(ponto, T, marca, 26, v2(260, 192), true)).toEqual(quer);
   });
 
-  it('PED-2: no caminho sem fogo, ou com fogo sem caminho, o toque no vazio não faz nada; com inimigo marcado, o rosnado continua', () => {
+  it('PED-2: no caminho sem fogo, ou com fogo sem caminho, o toque no vazio não faz nada', () => {
     for (const [destino, fogo] of [[v2(260, 192), false], [null, true]] as const) {
       for (const marca of ['', 'comida:1']) expect(resolverToque(v2(600, 600), T, marca, 26, destino, fogo).acao).toBe('nada');
-      expect(resolverToque(v2(600, 600), T, 'reativo:0', 26, destino, fogo)).toEqual({ acao: 'tiro', id: 'reativo:0' });
     }
   });
 
@@ -72,18 +68,13 @@ describe('E2b — o toque marca, não anda', () => {
     expect(resolverToque(null, T, '', 26).acao).toBe('nada');
   });
 
-  it('com inimigo marcado, toque fora de tocável ATIRA nele; com comida marcada, não', () => {
-    expect(resolverToque(v2(600, 600), T, 'reativo:0', 26)).toEqual({ acao: 'tiro', id: 'reativo:0' });
-    expect(resolverToque(v2(600, 600), T, 'comida:1', 26).acao).toBe('nada');
-  });
-
   it('o próprio animal é tocável: não marca nem atira, o toque é dele (E3b: dormir)', () => {
-    expect(resolverToque(v2(3, 2), T, 'reativo:0', 26)).toEqual({ acao: 'animal' });
+    expect(resolverToque(v2(3, 2), T, 'comida:0', 26)).toEqual({ acao: 'animal' });
   });
 
   it('a marca sai sozinha quando o alvo some', () => {
-    expect(marcaValida('reativo:0', T)).toBe(true);
-    expect(marcaValida('reativo:0', T.filter((t) => t.id !== 'reativo:0'))).toBe(false);
+    expect(marcaValida('comida:0', T)).toBe(true);
+    expect(marcaValida('comida:0', T.filter((t) => t.id !== 'comida:0'))).toBe(false);
     expect(marcaValida('', T)).toBe(false);
   });
 
@@ -213,23 +204,6 @@ describe('R42 — sem inimigo marcado, o tiro vai para o destino do caminho', ()
   });
 });
 
-describe('E2b — sem elemento, o tiro é um rosnado', () => {
-  it('FOGO desligado: a mesma carga fixa solta só o rosnado, sem projétil', () => {
-    const [m, c] = setup();
-    const b = new Boneco();
-    b.pos = v2(80, 320);
-    const alvos = montar([], [b], m);
-    c.marcar(alvos[0].id);
-    c.tiroComElemento = false;
-    expect(c.cargaTiroS).toBeCloseTo((acoes.combate!.tiro_carga_s as number), 6);
-    expect(c.comandar({ acao: 'tiro' } as never, m, alvos)).toBe('ok: carregando');
-    const evs = rodar(c, m, 0.6, alvos);
-    expect(evs).toContain('rosnado:' + alvos[0].id);
-    expect(c.efeitos.length).toBe(0);
-    expect(c.drenarImpactos().length).toBe(0);
-  });
-});
-
 describe('E2b — o pulo é um bote', () => {
   it('parada, o bote vai para frente, mais longe que o pulo de hoje (que não andava)', () => {
     const [m, c] = setup();
@@ -332,11 +306,3 @@ describe('E2b — gastos e bloqueio por trecho zerado', () => {
   });
 });
 
-describe('E2b — esbarrão nos bichos', () => {
-  it('a presa é pega pelo bote', () => {
-    const p = new Perigo(perigoJson as unknown as DefsPerigo, 3);
-    p.presa = { x: 8, z: 8, rumo: 0, t: 0, estado: 'vagando', idade: 0, vagarT: 0 };
-    expect(p.pegarPresa()).toBe('presa:pega');
-    expect(p.presa).toBeNull();
-  });
-});

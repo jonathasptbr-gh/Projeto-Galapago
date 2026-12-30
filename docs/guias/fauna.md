@@ -1,15 +1,13 @@
-# Fauna — bichos, cenário vivo, caçadores e presa
+# Fauna — bichos e cenário vivo
 
 Tudo o que se mexe sozinho além da criatura. O que falta está no [ecossistema](../conceito/ecossistema.md). O que ela faz com os bichos (marcar, atirar, morder, digerir) está na [criatura](criatura.md).
 
-| grupo | alimenta? | ataca? | sem a sobrevivência |
-|---|---|---|---|
-| [microfauna](#comida-mínima-e-microfauna-e3d) | sim | não | existe, foge, não é comida |
-| [cenário vivo](#cenário-vivo-e3e) | não | não | igual |
-| [caçadores](#caçadores-e4b-1) | não | sim | não existem |
-| [presa](#presa-e-fogo-e4) | sim | não | não existe |
+| grupo | alimenta? | sem a sobrevivência |
+|---|---|---|
+| [microfauna](#comida-mínima-e-microfauna-e3d) | sim | existe, foge, não é comida |
+| [cenário vivo](#cenário-vivo-e3e) | não | igual |
 
-As regras são puras e testadas em Node; posições em metros de mundo. Na microfauna e no cenário vivo, lugar e sorteio saem do hash da célula: voltar acha os mesmos bichos. Caçador e presa são sorteados em volta dela e não ficam guardados.
+**Nenhum bicho ataca.** As regras são puras e testadas em Node; posições em metros de mundo. Lugar e sorteio saem do hash da célula: voltar acha os mesmos bichos.
 
 ## Comida mínima e microfauna (E3d)
 
@@ -129,7 +127,7 @@ Arranque, fuga e mergulho abrem **ondas na lâmina**, na mesma ondulação do [r
 
 ## Desenho da microfauna
 
-Arquivos: `microfauna_view.ts`, `bichos_forma.ts`
+Arquivos: `microfauna_view.ts`, `bichos_forma.ts`, `sim/angulos.ts`
 
 Quatro chamadas no máximo: pontos, formas, buracos e água.
 
@@ -187,90 +185,3 @@ Vida só visual: nada disto alimenta. Usa o habitat e a grade da microfauna, com
 - O raio do contato (`raioDoTroncoEmPe`) é bem maior que o tronco desenhado: por ele, o esquilo subia no ar.
 - Quem muda a lista de árvores avisa (`troncosMudaram`): sem isso o esquilo sobe na que a cratera tirou.
 
-## Caçadores (E4b-1)
-
-Arquivos: `sim/cacadores.ts`, `sim/perigo.ts`, `sim/angulos.ts`, `perigo_view.ts`
-
-Dados: `perigo.json`
-
-Cada caçador vive num lugar e ataca por um **motivo que se lê na postura e no ritmo**, sem ícone (regra do operador). Há no máximo um de cada, e só com a sobrevivência ligada.
-
-- **Carnívoro solitário:** escuro, na mata.
-- **Herbívoro de manada:** maior, pardo, com chifres e a manada em volta, junto da água.
-- Aparecem a uma distância que a deixa fora da área deles (`lugar_m`), e somem quando ela se afasta do lugar. Às vezes têm cria ali.
-- **Filhotes e manada** (`Cacadores.grupos`) andam em volta do lugar. Se ele foge ou morre, correm dela. Ele e o grupo só surgem e somem fora da vista: seguido ou encurralado, segue fugindo; na volta vêm andando de lá.
-- **Contornar** (`moverContornando`, também da presa): olha à frente e segue por um lado até a reta abrir de verdade. A parede íngreme (`parede`) também não é chão para eles; quem ficou em cima sai descendo. A `encosta` os freia como a ela, menos no golpe, que a acerta nos saltos dali.
-- **Área:** em volta do lugar ele age; fora dela, recua e a ignora. O carnívoro faminto caça um pouco além.
-
-| motivo | o que se vê |
-|---|---|
-| fome (só o carnívoro) | agachado e parado; rasteja; dá o bote com a carga na metade do tempo; depois persegue, acerte ou não |
-| território | trota rodeando entre ela e o lugar; se ela fica, esbarra; se ela sai, vigia da borda |
-| disputa | corre direto à presa e come; só esbarra se ela está em cima da comida |
-| cria | alto e parado entre ela e o lugar; se ela insiste, investe |
-| herbívoro | avisa (cabeça baixa, pata cavando); se ela recua, acalma; senão investe reto, descansa e avisa de novo |
-
-- **Prioridade:** cria, disputa, fome, território. O herbívoro não usa fome nem disputa; ferido, investe na hora.
-- **Corrida do carnívoro:** uma fração da corrida máxima dela (`fracao_da_corrida_dela`), em qualquer fase. Só a alcança desprevenida. O fôlego acaba e ele desiste.
-- **Fome:** sobe com o tempo e cai quando ele come ou morde na caça.
-
-**Zona vermelha:** todo ataque mostra no chão onde vai cair, e a carga enche até o golpe. O dano, o raio e o preparo de cada um estão em `ataques` e `investida`.
-
-| ataque | como escapa |
-|---|---|
-| mordida: círculo onde ela está, com ela devagar | andar |
-| salto: círculo onde ela estava no começo da carga; na perseguição, só com ela em movimento | sair antes de encher |
-| esbarrão: linha que passa dela | sair da linha |
-| investida do herbívoro: linha longa | pulo de lado |
-
-- No ar ninguém a acerta. O golpe que acerta empurra e atordoa um instante. O golpe dela o faz deslizar, freando.
-- **A defesa dela** (`criatura.dano`): fogo, bote, esbarrão, mordida no marcado e o [golpe do fim do traço](criatura.md#toque-marca-e-habilidades-e2b). O fogo o afugenta; com pouca vida ele foge; sem vida, morre e outro demora a aparecer.
-
-**Conferir** (⚙ › SOBREVIVÊNCIA): **CARNÍVORO PERTO**, **HERBÍVORO PERTO** e **MOTIVO**, que força o motivo do carnívoro (CRIA vale também para o herbívoro; DISPUTA chama a presa). O registro traz `perigo.cacadores`. Testes `e4b_cacadores.test.ts` e `cb3_cacadores.test.ts`.
-
-**Armadilhas:**
-
-- O predador genérico deu lugar aos dois. Do bloco `predador` de `perigo.json` valem só a corrida e o rosnado.
-
-## Saídas além de fugir e lutar (E4b-2)
-
-Regra em `Cacadores.saidas`, números em `cacadores.saidas` e `cacadores.dieta`. Valem quando ele está agressivo; indo à comida, não.
-
-- **Ceder a comida:** o carnívoro com fome larga ela pela comida que ela deixou para trás: a presa, o fruto marcado ou a carne do teste. Segurar a comida não vale.
-- **Esconder-se:** parada no abrigo, só é percebida de muito perto. Ele perde a pista e recua.
-- **Usar o terreno.** Sem alcançá-la, ele encara da borda e desiste. O golpe que já carregava não chega.
-
-| obstáculo | barra |
-|---|---|
-| água onde ela nada | os dois, que recuam na hora |
-| água acima de `terreno.agua_m`, ainda de pé | carnívoro |
-| degrau alto, com ela em cima (rampa suave não) | herbívoro |
-| tronco-ponte sob ela | os dois |
-| fogo entre os dois; parede íngreme entre os dois, ao alcance do golpe mais longo (salto, investida) | os dois |
-
-- **Intimidar:** ficar firme perto dele, sem recuar. Ele sorteia ceder a cada segundo. A chance sobe com o porte e a vida dela e com o rosnado; cai com a fome dele e perto do lugar, e quase some perto da cria. O carnívoro cede menos à herbívora e mais à carnívora. Se quase cede, hesita um instante.
-- **Trato pela dieta**, só do carnívoro:
-
-| dieta dela | trato | caça por fome | poupa |
-|---|---|---|---|
-| herbívora | presa | com fome média | nunca |
-| onívora | meio | com muita fome | quase morta, se ele não está faminto |
-| carnívora | concorrente | nunca | ferida: briga e expulsa, não mata |
-
-Poupar vale na caça e no território, não na defesa da cria.
-
-**Conferir** (⚙ › SOBREVIVÊNCIA): **OFERECER COMIDA**, **ESCONDER PERTO DO CARNÍVORO**, **TERRENO: ÁGUA OU PONTE**, **INTIMIDAR: FICAR FIRME** e **TRATO PELA DIETA**. Teste `e4b2_saidas.test.ts`.
-
-## Presa e fogo (E4)
-
-Números no bloco `presa` de [`perigo.json`](../../dados/perigo.json); regra em [`perigo.ts`](../../web/src/sim/perigo.ts).
-
-- **Presa** (bolinha clara): aparece de tempos em tempos perto dela e vaga devagar. Com ela perto, foge depressa e cansa: o trote não a alcança na fuga, a corrida sim. A bola de pelo só a alcança cansada. Encostar nela é comê-la.
-- Contorna obstáculo com desvios curtos, não entra em água funda e some longe, com o tempo ou no fogo.
-- **Fogo:** [célula em chamas](clima.md#fogo) queima a presa e acende a queimadura [dela](criatura.md#sobrevivência-e1).
-
-**Conferir:** ⚙ › SOBREVIVÊNCIA › **CHAMAR PREDADOR E PRESA** e **PREDADOR PERTO**. O registro traz `perigo`.
-
-**Armadilhas:**
-
-- `fogo.dano_por_s` só liga a queimadura: mudar o valor não muda o dano, que é `queimadura_vida_s` em `necessidades.json`.

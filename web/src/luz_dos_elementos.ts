@@ -1,6 +1,6 @@
 /**
  * A LUZ DA NOITE EM QUEM FICA FORA DA SOMBRA — bicho pequeno, inseto, buraco,
- * flor e caçador não recebem a sombra do luminar (`receiveShadow` falso), e
+ * flor não recebem a sombra do luminar (`receiveShadow` falso), e
  * alguns nem luz recebem. De dia não se nota; de noite acendiam sobre o chão
  * escuro. Aqui cada vértice lê o mapa da sombra uma vez, ou duas na mistura (o `sampler2DShadow` já
  * compara 2×2 texels) e tira a luz do luminar. Nenhuma chamada nem passe a mais.

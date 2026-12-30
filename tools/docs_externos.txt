@@ -12,5 +12,13 @@ extraHeader
 briefing.md
 dados.json
 resetsAt
+# Peças da sobrevivência antiga que o plano da organização lista para o jogo novo, no git: saem com a pasta dele.
+web/src/perigo_view.ts
+web/src/sim/cacadores.ts
+web/src/sim/perigo.ts
+escolherMotivo
+moverContornando
+zonaAcerta
+chanceIntimidar
 # Nasce na sessão 4 da organização.
 web/src/sistemas/lista.ts

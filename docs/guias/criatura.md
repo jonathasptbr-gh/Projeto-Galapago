@@ -4,7 +4,7 @@ A criatura é o corpo que o jogador guia. O [corpo](../../web/src/sim/corpo.ts) 
 
 | assunto | guia |
 |---|---|
-| bichos, caçadores e presa | [fauna](fauna.md) |
+| bichos | [fauna](fauna.md) |
 | modelo do lobo, pelo e som | [arte](arte.md) |
 | neve, lama e temperatura do lugar | [clima](clima.md#superfície-do-chão) |
 | vau, nado e rastro na água | [água](agua.md#rastro-e-obstáculos) |
@@ -23,8 +23,7 @@ Dados: `gestos.json`, `acoes.json`
 |---|---|
 | arrastar um dedo | desenha a rota no chão, ao vivo |
 | toque num alvo | [marca](#toque-marca-e-habilidades-e2b); nela mesma, deita ou acorda |
-| toque fora, com inimigo marcado | tiro nele |
-| toque fora, sem inimigo marcado, no meio de um traço | com FOGO e fome para ele, tiro no destino; senão, nada |
+| toque fora, no meio de um traço | com FOGO, tiro no destino; senão, nada |
 | dois toques | bote |
 | segurar com rota | corrida (sprint), até soltar |
 | segurar com rota e arrastar o mesmo dedo | corrida travada, com rota nova |
@@ -38,7 +37,7 @@ Dados: `gestos.json`, `acoes.json`
 - **O chão freia:** neve funda, lama e vau tiram velocidade.
 - **Sensibilidade do traço** (⚙ › CONTROLE E CÂMERA, `galapago-sens-traco`): multiplica o ganho por direção (`fatorSensibilidade`), que já é dobrado para os lados e para baixo. O traço sai igual em qualquer velocidade do dedo: não há teto por passo.
 - **O tempo do toque** é o do dedo (`timeStamp` do evento), não o do quadro que o tratou: com o jogo engasgado, um toque curto segue sendo toque. Depois de um quadro lento (`ENGASGO_MS`), o gesto só é decidido com a fila de toques vazia.
-- **Câmera lenta:** enquanto o traço é desenhado, o mundo todo anda a `planejamento.escala_tempo`: ela, caçadores, fome, relógio, água, vento. Com o dedo parado (`desenho_parado_ms`, sem contar o tremor, `TREMOR_PX`) ou fora da tela, volta ao normal. A câmera e o som não mudam.
+- **Câmera lenta:** enquanto o traço é desenhado, o mundo todo anda a `planejamento.escala_tempo`: ela, bichos, fome, relógio, água, vento. Com o dedo parado (`desenho_parado_ms`, sem contar o tremor, `TREMOR_PX`) ou fora da tela, volta ao normal. A câmera e o som não mudam.
 - **Dois toques:** conta a hora em que o segundo dedo **desce** (`toque_duplo_janela_ms` depois do primeiro sair). Se desce longe (`toque_duplo_dist_px`), são dois toques, e o primeiro vale na hora.
 - **Quem não obedece não desenha** (`Sobrevivencia.obedece`): morta, apagada (também a caminho da copa) ou com o relatório aberto, traço, toque e tecla não valem nem custam. Na pausa o gesto em curso acaba e o caminho já desenhado fica. Só o toque nela passa quando apagada.
 - **Cancelar:** `pointercancel`, aba escondida e a chegada do TELEPORTE anulam o gesto inacabado, sem virar tiro nem rota.
@@ -153,35 +152,34 @@ A velocidade de jogo não muda. O ponto do pouso é também o da [pegada na lama
 
 Arquivos: `sim/marca.ts`, `sim/alvos.ts`
 
-**O toque marca, não anda.** Andar é só pelo traço ou pelo teclado. O toque vale em alvo, com folga de dedo: caçador, presa, comida (com a sobrevivência ligada) e ela mesma. No vazio, sem inimigo marcado, só faz algo no meio de um traço e com FOGO.
+**O toque marca, não anda.** Andar é só pelo traço ou pelo teclado. O toque vale em alvo, com folga de dedo: comida (com a sobrevivência ligada) e ela mesma. No vazio, só faz algo no meio de um traço e com FOGO.
 
-- **A marca é uma trava de mira** (anel vermelho por cima de tudo). Tocar de novo desmarca; tocar noutro troca. Sai sozinha quando o alvo some e, se é comida, também quando sai da tela.
-- **Vale o que estava sob o dedo ao soltar:** o toque só vira evento depois da janela do duplo, e o bicho anda nesse meio-tempo.
-- **O alvo é o desenho do bicho:** a folga vale do pé ao meio do corpo como aparecem na tela (`pontoVisto`), também de perto e com ele mais alto que ela.
+- **A marca** é um anel vermelho por cima de tudo. Tocar de novo desmarca; tocar noutro troca. Sai sozinha quando o alvo some ou sai da tela.
+- **Vale o que estava sob o dedo ao soltar:** o toque só vira evento depois da janela do duplo.
+- **O alvo é o desenho:** a folga vale do pé ao meio do corpo como aparecem na tela (`pontoVisto`), também de perto.
 - **Seletor de habilidades** (⚙ › CONTROLE E CÂMERA, `galapago-hab-<nome>`): FOGO, CRATERA, ÁGUA e VENTO, **todas desligadas por padrão**. Não desliga clima, raio nem os sistemas do mundo.
 
 | ação | sem a habilidade | com ela |
 |---|---|---|
-| tiro | rosnado: o caçador perto hesita | projétil que acende fogo onde cai |
+| tiro | nada | projétil que acende fogo onde cai |
 | bote | impulso, gasta sede | solta também o [sopro](clima.md#sopro-do-bote-e-do-pulo) |
 | segurar parada | nada | cratera à frente |
 | correr | nada | rastro de água no seco; sobre a água, corre na lâmina |
 
-- **Mira do tiro:** o inimigo marcado; sem ele, o destino que o traço do jogador tem na hora do toque (`Corpo.destinoDoTraco`); indo sozinha, nenhum. Mais longe que o alcance, o tiro cai no meio, na direção dele. Depois do disparo ela segue o caminho.
-- **Tiro:** força e carga fixas (`tiro_carga_s`); ela para enquanto carrega, e no ar a carga espera o pouso. Sem fome ou sem FOGO, o inimigo marcado leva o rosnado. A fome é gasta no **disparo**: carga desfeita (também por traço novo) ou toque repetido não custa.
+- **Mira do tiro:** o destino que o traço do jogador tem na hora do toque (`Corpo.destinoDoTraco`); indo sozinha, nenhum. Mais longe que o alcance, o tiro cai no meio, na direção dele. Depois do disparo ela segue o caminho.
+- **Tiro:** força e carga fixas (`tiro_carga_s`); ela para enquanto carrega, e no ar a carga espera o pouso. A fome é gasta no **disparo**: carga desfeita (também por traço novo) ou toque repetido não custa.
 - **Cratera recusada** (chão mexido demais, fora da janela) não gasta fome.
 - **Fogo** só pega em célula com combustível e seca.
 - **Bote:** para cima e para a frente, também parada; vai mais longe correndo e muda com a fase.
-  - Com alvo marcado a até `mira_x` do alcance, cai nele; morro acima, o alcance se conta ao longo do chão. Sem marca, mira sozinho o [bicho miúdo](fauna.md#comida-mínima-e-microfauna-e3d) à frente.
+  - Com a sobrevivência ligada, mira sozinho o [bicho miúdo](fauna.md#comida-mínima-e-microfauna-e3d) à frente, a até `mira_x` do alcance; morro acima, o alcance se conta ao longo do chão.
   - Tronco de árvore em pé no meio do voo: ela para antes dele. Pedra e tronco caído, passa por cima.
   - Na rota, mira o ponto do caminho no fim do alcance e corta a curva; no pouso a rota segue.
   - O pouso empurra o que está perto. Em célula não andável, dentro de tronco em pé ou pedra alta, na falésia ou alto demais ([regra do pulo](mundo.md#andar-no-relevo)), recua pela linha do salto. A falésia e a altura se conferem na decolagem (`Mundo.alvoDoBote`): contra o paredão, o voo já vai ao pé dele.
   - Pedido no ar, o bote espera o pouso (`buffer_s`).
 - **Trecho zerado barra a ação:** sem fome não há habilidade; sem sede não há bote nem corrida ([sobrevivência](#sobrevivência-e1)).
-- **Golpe do fim do traço** (no inimigo marcado): tem dano próprio (`criatura.dano.golpe`), sem fogo e sem gastar fome, com FOGO ligada ou não.
-- **Levou um golpe:** fica um instante sem poder ser atingida de novo (`invencivel_s`): o golpe de outro caçador erra.
+- **Alvo que reage** (`sim/alvos.ts`): o corpo já sabe perseguir, acertar no bote ou no fim do traço, empurrar e levar golpe (`invencivel_s`), mas hoje nada no mundo é esse alvo. Espera as formas e o perigo do [esqueleto](../ROADMAP.md).
 
-**Conferir:** ⚙ › SOBREVIVÊNCIA › **CHAMAR PREDADOR E PRESA** traz alvos na hora, com a sobrevivência ligada. Testes `e2b_controle.test.ts` e `b36_b37_bote.test.ts`, `b119_bote.test.ts` e `cb1_decisoes.test.ts`.
+**Conferir:** testes `e2b_controle.test.ts` e `b36_b37_bote.test.ts`, `b119_bote.test.ts` e `cb1_decisoes.test.ts`.
 
 **Armadilhas:**
 
@@ -218,7 +216,7 @@ Números no bloco `contato` de [`acoes.json`](../../dados/acoes.json). A régua 
 - **Ponte** (`aderePonte`): o [tronco caído sobre água ou vala](flora.md#árvores-caídas), não em terra firme. Se o traço corre junto dele, ela sobe (por cima das raízes também), anda no topo sem contar a água e desce na ponta ou onde o traço sai; o que só cruza segue a tabela. O puxão para o meio é de até meio passo.
 - **Travessia de pedras** ([o dado](agua.md#margem-na-montanha)): ponte de apoios soltos, com a mesma regra de aderir. Entra-se pelas margens, com PULO AUTO e sede (gasta um pulo só; só a sede zerada a deixa a nado), e ela salta de apoio em apoio.
 - **Atração** (`atrair`), dela e do tronco-ponte: o traço que cruza a água perto (`ATRAI_MEDIA_M`, `ATRAI_PONTA_M`) passa pela linha; não o longe, ao longo do rio, de volta à mesma margem ou que acaba na água. Com o dedo na água, espera em terra (`dedoNoTraco`). Barrada, volta ao traço.
-- **Na pedra:** o traço que acaba no rio a deixa de pé na mais perto, sem passear; o que sai para o lado a leva à água; o bote pousa nela. O golpe a derruba para o lado em que bateu (`ponte:cai`), e às pedras ela só volta depois de sair em terra. O caçador a alcança ali, ao contrário do tronco.
+- **Na pedra:** o traço que acaba no rio a deixa de pé na mais perto, sem passear; o que sai para o lado a leva à água; o bote pousa nela. O golpe a derruba para o lado em que bateu (`ponte:cai`), e às pedras ela só volta depois de sair em terra.
 - **Troca de janela:** os colisores são refeitos, e o corpo acha na lista nova, pelo lugar, o tronco em que anda, a pedra que contorna e a árvore já batida (`_religarColisores`).
 
 **Conferir:** ⚙ › TELEPORTE › LUGARES › **MATA**, correndo contra uma árvore; a travessia de pedras, no e2e `montanha.spec.mjs`.
@@ -238,7 +236,7 @@ Arquivos: `sobrevivencia.ts`, `sim/necessidades.ts`, `sim/barra.ts`, `barra_tom.
 
 Dados: `necessidades.json`
 
-**Começa desligada** (⚙ › SOBREVIVÊNCIA, `galapago-sobrevivencia`). Desligada, não há barra, bicho que ataque nem morte, a corrida não gasta nem cansa e o lobo tem o tamanho normal. Os números, todos provisórios, estão em [`necessidades.json`](../../dados/necessidades.json).
+**Começa desligada** (⚙ › SOBREVIVÊNCIA, `galapago-sobrevivencia`). Desligada, não há barra nem morte, a corrida não gasta nem cansa e o lobo tem o tamanho normal. Os números, todos provisórios, estão em [`necessidades.json`](../../dados/necessidades.json).
 
 **A barra** fica no topo, sem texto nem número. A faixa vermelha é a **vida**; por dentro corre a linha **fome, sede e sono**, em três terços da vida. Os três trechos são a energia: não há estamina à parte.
 
@@ -259,8 +257,7 @@ Dados: `necessidades.json`
 | sede | não corre nem dá bote, e anda devagar (`fraco_velocidade`) |
 | sono | procura copa perto por uns segundos, sem ouvir o jogador; sem copa, apaga onde está e ignora traço e toques. Acorda com o sono cheio, no toque nela a partir de `sono_acorda_toque`, ou com um golpe |
 
-- **Fogo:** passar por uma célula queimando, no chão ou no bote por cima das chamas, acende a queimadura, que segue uns segundos depois de sair.
-- **Imune ao fogo:** com a habilidade FOGO ligada, mesmo com fome, chama nenhuma a queima, acorda ou desvia (`imuneAoFogo`); os bichos seguem queimando.
+- **Fogo:** célula em chamas não a fere; no passeio ela só não entra nela, a não ser com a habilidade FOGO ligada (`imuneAoFogo`).
 - **Morte:** a tela escurece com a causa e o jogo recomeça na mesma semente, na origem e na data inicial do calendário, como bola de pelo. As edições do relevo ficam; a [vida salva](#salvar-a-vida-e5c) é apagada.
 - **Relógio:** as necessidades andam no tempo real, não no ACELERADOR do calendário.
 
@@ -284,7 +281,7 @@ Não há botão de comer. Parada um instante (`parado_para_agir`), ela age sozin
 - **Beber:** na beira de qualquer água, ou nadando parada, até encher. Nadando ela não come nem se deita. Começa com a sede um pouco abaixo do cheio, para não prendê-la na margem.
 - **Comer pela marca:** a comida marcada é mordida quando está ao alcance. Com afinidade (`seguir_marca`), ela vai sozinha até lá. Sem marca e sem instinto, parar perto não come. Saciada, não morde.
 - **O que se come pela marca:** fruto maduro na moita e na planta de chão, fruto caído (o podre também) e cogumelo. O fruto no alto da copa precisa [cair](#frutos-em-destaque-e-derrubar-e3c). A pinha não se come.
-- **Presa e bicho miúdo** não se mordem pela marca: ela os [pega](fauna.md#comida-mínima-e-microfauna-e3d).
+- **Bicho miúdo** não se morde pela marca: ela o [pega](fauna.md#comida-mínima-e-microfauna-e3d).
 - **Nutrição:** por espécie em `fome_por_mordida`; fruta suculenta também mata sede. Carne alimenta mais.
 - **O comido some da planta** e volta no ciclo seguinte do calendário. O registro é só da sessão, e desligar a sobrevivência o limpa.
 
@@ -299,11 +296,10 @@ Não há botão de comer. Parada um instante (`parado_para_agir`), ela age sozin
 | dieta | come | rende mais |
 |---|---|---|
 | herbívora | grama, fruta e verdura | tudo o que come |
-| carnívora | bichos miúdos e presa | tudo o que come |
-| onívora | bichos miúdos, fruta e presa; grama não | nada |
+| carnívora | bichos miúdos | tudo o que come |
+| onívora | bichos miúdos e fruta; grama não | nada |
 
 - A herbívora com fome **pasta** parada no chão seco, se não há nada melhor ao alcance.
-- A dieta também muda o [trato dos caçadores](fauna.md#saídas-além-de-fugir-e-lutar-e4b-2).
 
 **Afinidade** (oculta, 0 a 1): quanto ela segue o jogador.
 
@@ -377,7 +373,6 @@ Números no bloco `fases` de [`necessidades.json`](../../dados/necessidades.json
 **Armadilhas:**
 
 - Com o relatório aberto a vivência não conta.
-- `corridaMaxima` usa a velocidade da fase: mudar a dela muda também a do [carnívoro](fauna.md#caçadores-e4b-1).
 
 ## Salvar a vida (E5c)
 
@@ -386,7 +381,7 @@ Arquivos: `sim/salvar_vida.ts`, `sim/chao_firme.ts`, `salvar_vida_view.ts`
 Recarregar a página continua a mesma vida, com a SOBREVIVÊNCIA ligada. A chave é `galapago-vida-v1` no `localStorage`, com a versão dentro (`VERSAO_VIDA`).
 
 - **Entra:** a barra e os estados, idade e fase, vivência, escolhas, pesos e mudanças, o relatório ou o painel da lua aberto, afinidade e recusas, o relógio, a posição e o rumo. Em outra semente, o lugar é o início; com outra `VERSAO_GERADOR`, o chão firme mais perto (`chaoFirmePerto`).
-- **Não entra:** caçadores e bichos, o comido no mundo e as opções do ⚙, que têm chave própria.
+- **Não entra:** bichos, o comido no mundo e as opções do ⚙, que têm chave própria.
 - **Quando grava:** a cada `INTERVALO_SALVAR_S`, ao esconder a aba e ao sair da página, só com a sobrevivência ligada e se outra aba não entrou no mundo depois ([duas abas](web.md#preferências-e-save)). A morte apaga na hora, e recarregar na tela dela recomeça na origem.
 - **Desligada:** o jogo abre no lugar do link, às 9 h, e a vida guardada fica intacta. Ligar a opção recarrega nela. Desligar na tela de morte cancela o recomeço: ela segue onde está, e religar dá uma vida nova.
 - **Save de outra versão ou corrompido:** vida nova, aviso `E5c:` no console e chave apagada. Campo estranho num save válido é preso à faixa.

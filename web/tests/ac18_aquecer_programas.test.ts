@@ -168,7 +168,7 @@ describe('B57 — o que nascia no meio do jogo', () => {
     // Quem nasce por uma função própria.
     const porFuncao: Record<string, string> = { cenarioVivo: 'garantirCenarioVivo();' };
     const vistas = new Set([...main.matchAll(/(\w+) \?\?= criar\w+View\(scene/g)].map((m) => m[1]));
-    expect(vistas).toContain('perigoView');
+    expect(vistas).toContain('microfauna');
     for (const v of vistas) expect(antes, v).toContain(porFuncao[v] ?? `${v} ??= criar`);
   });
 });

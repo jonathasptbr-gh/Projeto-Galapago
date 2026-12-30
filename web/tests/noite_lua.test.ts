@@ -16,7 +16,6 @@ import { ArVentoView } from '../src/ar_vento_view';
 import { criarCenarioVivoView } from '../src/cenario_vivo_view';
 import { criarMaterialFruto } from '../src/frutos_view';
 import { Particulas } from '../src/particulas_view';
-import { criarPerigoView } from '../src/perigo_view';
 import { Pipeline } from '../src/render';
 import { HORAS_ANTES_DO_OCASO, NOITES_DE_LUA, Tempo } from '../src/sim/tempo';
 import type { World } from '../src/world';
@@ -280,23 +279,13 @@ describe('quem fica fora da sombra', () => {
     expect(cor(1) / cor(0)).toBeLessThan(0.5);
   });
 
-  it('flor, borboleta, esquilo, corpos e caçadores também; o vagalume segue aceso', () => {
+  it('flor, borboleta, esquilo e corpos também; o vagalume segue aceso', () => {
     const cena = new THREE.Scene();
     criarCenarioVivoView(cena, 7);
     const chave = (nome: string): string => ((cena.getObjectByName(nome) as THREE.Mesh).material as THREE.Material).customProgramCacheKey();
     for (const n of ['cenario-formas', 'cenario-asas', 'cenario-rasteira']) expect(chave(n), n).toMatch(/\|sombra-noite$/);
     expect(chave('cenario-pontos')).toMatch(/\|luz-noite$/);
     expect(chave('cenario-vagalumes')).not.toMatch(/noite/);
-    const perigo = new THREE.Scene();
-    criarPerigoView(perigo, {} as never, 1);
-    let corpos = 0;
-    perigo.traverse((o) => {
-      const m = (o as THREE.Mesh).material;
-      if (!(m instanceof THREE.MeshLambertMaterial)) return;
-      corpos++;
-      expect(m.customProgramCacheKey()).toMatch(/\|sombra-noite$/);
-    });
-    expect(corpos).toBeGreaterThan(10);
   });
 
   it('o destaque do fruto, o véu do vento, a chuva e a neve perdem de noite o piso do dia', () => {

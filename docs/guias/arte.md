@@ -78,7 +78,7 @@ Arquivos: `mancha_contato_view.ts`, `sim/mapa/mancha_contato.ts`
 - **Moita da beira e da mata:** projeta os próprios tufos, deitados na altura de cada um, com o recorte de folha do atlas: os do pé, os do meio e o mais alto, que já cobrem a mancha de todos. `sombraDasMoitas` os monta no Worker, numa malha que só a câmera da sombra vê (`CAMADA_SO_SOMBRA`).
   - A moita lê o mapa `FOLGA_SOMBRA_ARBUSTO` mais perto do sol, para o tufo não se cortar na própria sombra.
 - **Mancha de contato:** resta só nos cogumelos, um disco por pé (`materialPonto`, `MANCHA_PADRAO`). Ela multiplica a cor da tela em três alturas, então escurece o chão e a base da grama em volta. Com sol, anda para o lado oposto; sem sol, volta ao pé, mais fraca e larga.
-- **Abrigo:** as plantas de `ABRIGA` escondem quem para dentro delas, dos [caçadores](fauna.md#saídas-além-de-fugir-e-lutar-e4b-2) e da [microfauna](fauna.md#comida-mínima-e-microfauna-e3d), como a copa, a árvore caída e o [junco](agua.md#faixa-de-abrigo-do-junco). Do [sono e do frio](criatura.md#noite-sono-e-frio-e3), moita não abriga. A que o [fogo](clima.md#fogo) levou não esconde até rebrotar (`abrigoDePlantasDePe`).
+- **Abrigo:** as plantas de `ABRIGA` escondem quem para dentro delas da [microfauna](fauna.md#comida-mínima-e-microfauna-e3d), como a copa, a árvore caída e o [junco](agua.md#faixa-de-abrigo-do-junco). Do [sono e do frio](criatura.md#noite-sono-e-frio-e3), moita não abriga. A que o [fogo](clima.md#fogo) levou não esconde até rebrotar (`abrigoDePlantasDePe`).
 
 **Conferir:** ⚙ › TELEPORTE › LUGARES › **MATA** e **RIO**, ao lado das moitas; etapa `sombra-moitas-beira` das [etapas da GPU](medicao.md#etapas-da-gpu); teste `r14c_mancha_contato.test.ts`.
 
@@ -154,7 +154,7 @@ Arquivos: `sim/som.ts`, `sim/som_ambiente.ts`, `sim/som_bichos.ts`, `audio/*.ts`
 
 Dados: `audio.json`
 
-Gravações reais de natureza, macias e próximas, como num documentário: posicionais (menos vento, chuva e trovão), sem música, e por enquanto sem os sons do caçador e da interface. Som novo só de biblioteca CC0, porque o repositório é público.
+Gravações reais de natureza, macias e próximas, como num documentário: posicionais (menos vento, chuva e trovão), sem música, e por enquanto sem os sons da interface. Som novo só de biblioteca CC0, porque o repositório é público.
 
 - **Partes:** [`sim/som.ts`](../../web/src/sim/som.ts) decide (puro, testado); [`audio/motor_som.ts`](../../web/src/audio/motor_som.ts) toca no Web Audio (camadas em laço, golpes curtos e a voz que segue o bicho); [`audio/som_jogo.ts`](../../web/src/audio/som_jogo.ts) lê o retrato do quadro; [`audio/som_ui.ts`](../../web/src/audio/som_ui.ts) cuida do ⚙ e da pausa.
 - **Volumes, distâncias, cortes e limiares** moram em [`dados/audio.json`](../../dados/audio.json); origem e licença, em [`CREDITOS.md`](../../web/public/audio/CREDITOS.md). Os arquivos se refazem por [`tools/audio/preparar.py`](../../tools/audio/preparar.py).

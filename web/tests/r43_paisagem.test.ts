@@ -1,12 +1,10 @@
 import { afterEach, describe, expect, it, onTestFinished } from 'vitest';
-import perigoJson from '../../dados/perigo.json';
 import {
   ALTURA_CAMERA_MAX, ALTURA_CAMERA_MIN, CameraRig, escalaDaTela, limitesDaVista, margemDaVista, vistaAMais,
 } from '../src/controls';
 import { ALTURA_ABAIXO, ALTURA_ACIMA, FAIXAS_SOMBRA, caixaDaSombra } from '../src/caixa_sombra';
 import { CAMERA_PROXIMA, MARGEM_PROXIMA } from '../src/sim/camera_proxima';
 import { FrenteDaCorrida } from '../src/sim/camera3d';
-import { Cacadores, type ConsultasCacador, type DefsCacadores, type JogadorCacador } from '../src/sim/cacadores';
 import { BarraGiro, DedosNoGiro, DoisDedos } from '../src/sim/dois_dedos';
 import { CenarioVivo, DEFS_CENA } from '../src/sim/cenario_vivo';
 import { DEFS_MICRO } from '../src/sim/microfauna';
@@ -210,19 +208,6 @@ describe('R43: pinça e giro da tela', () => {
 
 describe('R43: quem nasce e some por distância segue a tela larga', () => {
   afterEach(() => { VISTA_LARGA.aMais = 0; });
-  const Q: ConsultasCacador = { livre: () => true, queimando: () => false, mata: () => 1, agua: () => true };
-  const DC = perigoJson.cacadores as unknown as DefsCacadores;
-  it.each([0, 8, 12.5, A_MAIS_MAX])('com %f a mais, o caçador nasce em toda semente, e sempre fora da vista', (aMais) => {
-    VISTA_LARGA.aMais = aMais;
-    for (let s = 1; s <= 20; s++) {
-      const cs = new Cacadores(DC, perigoJson.predador, s);
-      const j: JogadorCacador = { x: 0, z: 0, noAr: false, escondido: false, dieta: 'onivora', comida: null, corridaMax: 5.8 };
-      for (let t = 0; t < 600 && !cs.bichos.carnivoro; t += 0.5) cs.passo(0.5, 1, j, Q);
-      const c = cs.bichos.carnivoro;
-      expect(c, `semente ${s}`).toBeTruthy();
-      expect(Math.hypot(c!.lugar.x, c!.lugar.z)).toBeGreaterThan(DEFS_MICRO.populacao.vista_m + aMais);
-    }
-  });
   it.each([8, 12.5, A_MAIS_MAX])('com %f a mais, os vagalumes da margem comprida vão até a borda da tela', (aMais) => {
     VISTA_LARGA.aMais = aMais;
     const margem = { prof: (_x: number, z: number) => (Math.abs(z) < 4 ? 0.2 : 0), bioma: () => 'planicie', junco: () => null, tronco: () => null };

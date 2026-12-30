@@ -36,7 +36,7 @@ Cada linha já tem o seu item no [roadmap](../ROADMAP.md) (coluna *item*), que d
 | # | item | ideia ou retoque | onde |
 |---|------|------------------|------|
 | R44 | — | fio de água no fundo da ravina na chuva (pedido do RT8 que não entrou; conferir antes quanto a chuva simulada já junta ali) | água, relevo |
-| R45 | — | bichos e presa deitarem o corpo na encosta, como ela: hoje seguem nivelados, e no barranco em pé metade do corpo entra na terra | fauna |
+| R45 | — | bichos deitarem o corpo na encosta, como ela: hoje seguem nivelados, e no barranco em pé metade do corpo entra na terra | fauna |
 | R46 | — | **visão a distância** (operador): na câmera baixa (em controles) e no zoom largo do alto da montanha, ver o relevo real além da janela: perto o jogo; no meio malha simples com a cor do lugar e árvore em cartão; longe só relevo e massa de copas, na bruma. Sem grama, bicho nem sombra; imagem antes | desenho, mundo |
 | R47 | — | **nascente do tamanho do rio** (operador): a água que sai é a que chega. Lago do alto com paredão que chora por muitas frestas; fonte que jorra da fresta; lago de mata represado, borbulhando; brejo de fios só para riacho fino. Diques de tronco e pedra nos rios de mata. Com a nascente entupida | água, relevo, flora, desafios |
 | R49 | R49 | **montanha como mapa** (operador): a [trama de trilhas](../guias/mundo.md#montanha) está no jogo. Falta: quedas à vista da trilha, e nos platôs plantas e bichos diferentes conforme a altura; gerar o maciço mais rápido (`laminaDoQuadro`). Raro: degrau (4023, 4033, 3025, 315). Com R47 | mundo, água, flora |
@@ -49,7 +49,6 @@ Cada linha já tem o seu item no [roadmap](../ROADMAP.md) (coluna *item*), que d
 | R63 | — | **vento do pulo em anel que se expande** (operador): a névoa meio transparente hoje sai em raios, como estrela; deve ser uma forma circular, um anel que cresce em volta do pulo. Folhas e grama soltas ficam; imagem antes | clima, vento |
 | R38 | — | cavernas, tocas e túneis simples no relevo novo, importantes para a narrativa e para vários elementos de interação; pedem conceito próprio | relevo, mundo, conceito |
 | SB1 | E6a | **defeitos conhecidos da SOBREVIVÊNCIA, comida**: recusa o traço por fruta de que já desistiu (2C-01); o toque marca a fruta errada (02) ou alta demais para a boca (03); a marca fica acesa no fruto já comido (11) | sobrevivência, toque |
-| SB2 | E6c | **idem, caçador**: o salto dele passa pela parede da montanha (2C-06); atrás do alvo marcado, neve, vau e encosta não a freiam (14); a bola de fogo pode acertá-lo sem queimar (15) | caça, criatura |
 | SB3 | E6a | **idem, sede**: com ela zerada, não pula obstáculo, mas pula degrau (2C-13); bebe do alto do paredão (16). Causa, prova e conserto dos nove: `caca/ACHADOS.md`, no ramo `claude/caca-bugs-2` | sobrevivência |
 | DS3 | 22 | tronco simplificado no zoom afastado: tronco e galho são 40–55 % dos triângulos da árvore; a etapa `troncos` mede o teto | desempenho, item 22 |
 | DS4 | 22 | um desenho por espécie na janela, juntando os trechos; prioridade baixa: no aparelho, lugar com o dobro de chamadas gasta quase a mesma CPU | desempenho, item 22 |

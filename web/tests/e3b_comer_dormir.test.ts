@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import defsJson from '../../dados/necessidades.json';
-import perigoJson from '../../dados/perigo.json';
 import calendario from '../../dados/calendario.json';
 import { Necessidades, fraseDaMorte, type DefsNecessidades } from '../src/sim/necessidades';
 import { decidirComer, fomeDaMordida, sedeDaMordida } from '../src/sim/comer';
@@ -76,12 +75,7 @@ describe('E3b: comer pela marca e o instinto', () => {
   });
 });
 
-describe('E3b: nutrição — carne > fruta e verdura; fruta dá sede', () => {
-  it('a presa repõe mais fome que qualquer fruta, verdura ou cogumelo', () => {
-    const maior = Math.max(...Object.values(C.fome_por_mordida));
-    expect(perigoJson.presa.fome).toBeGreaterThan(maior);
-  });
-
+describe('E3b: nutrição — fruta dá sede', () => {
   it('a fruta suculenta repõe também um pouco de sede; verdura, cogumelo e tóxico não', () => {
     for (const fruta of ['macieira', 'pereira', 'amora', 'morango']) expect(sedeDaMordida(C, fruta)).toBeGreaterThan(0);
     for (const outra of ['cenoura', 'boleto', 'castanheiro', 'azevinho', 'mata_moscas']) expect(sedeDaMordida(C, outra)).toBe(0);

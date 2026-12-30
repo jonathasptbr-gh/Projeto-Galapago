@@ -137,10 +137,10 @@ describe('o toque no desenho do bicho', () => {
       const r = new Rng(s), yaw = r.range(0, 6.283), incl = (r.range(23, 60) * Math.PI) / 180;
       const olhar = { x: Math.cos(yaw) * Math.cos(incl), y: -Math.sin(incl), z: Math.sin(yaw) * Math.cos(incl) };
       const pos = v2(r.range(300, 900), r.range(300, 900)), chao = r.range(-1, 1.5), meio = chao + 0.45;
-      const t = { id: 'b', tipo: 'inimigo' as const, pos, raio: 14, visto: pontoVisto(pos, meio, olhar, 32) };
+      const t = { id: 'b', tipo: 'comida' as const, pos, raio: 14, visto: pontoVisto(pos, meio, olhar, 32) };
       // o dedo sobre um ponto do corpo a `h` m do plano dela é lido onde o raio corta o plano
       const dedo = pontoVisto(pos, chao + r.range(0, 0.6), olhar, 32);
-      expect(resolverToque(dedo, [t], '', 26)).toEqual({ acao: 'marcar', id: 'b', tipo: 'inimigo' });
+      expect(resolverToque(dedo, [t], '', 26)).toEqual({ acao: 'marcar', id: 'b', tipo: 'comida' });
       // para o lado, longe do corpo, não
       const lado = v2(dedo.x - Math.sin(yaw) * 60, dedo.y + Math.cos(yaw) * 60);
       expect(resolverToque(lado, [t], '', 26).acao).toBe('nada');

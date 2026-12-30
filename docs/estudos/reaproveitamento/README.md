@@ -27,11 +27,10 @@ Nada foi mudado no jogo. Seis leitores varreram o código por família, e um cé
 | 8 | **Moradores por célula** guardados, em vez de recriados a cada segundo | some um pico periódico, se ele existir: medir antes | médio | M |
 | 9 | **Peças do desenho** (cortes, remendo, texturas, espelho) | ~100 linhas; nada de FPS | baixo a médio | só de carona |
 | 1 | *Só SOBREVIVÊNCIA.* **Uma regra só** para "posso pular?", "que freio o chão põe?" e "alcanço a fruta?" | três defeitos provados somem; regra nova vale em todo lugar | baixo | M, junto dos consertos |
-| 7 | *Só SOBREVIVÊNCIA.* **"Em que está apoiado?"** com um dono, para ela e os bichos | o bicho para de saltar de altura no tronco-ponte | médio: muda o jogo | P |
 
 P: até meia sessão. M: uma sessão. O número é só o nome da proposta; a ordem é a da tabela.
 
-**SOBREVIVÊNCIA no fim (operador, 27/12):** ela ainda não foi refinada, e mexer nela agora não tem valor. O ganho das propostas 1 e 7 está todo nela: sede, fruta marcada, perseguir o alvo marcado, caçador e presa não existem com a opção desligada.
+**SOBREVIVÊNCIA no fim (operador, 27/12):** ela ainda não foi refinada, e mexer nela agora não tem valor. O ganho da proposta 1 está todo nela: sede, fruta marcada e perseguir o alvo marcado não existem com a opção desligada.
 
 ## Detalhe
 
@@ -118,14 +117,7 @@ Vale pela simplicidade; o cético mediu o tempo do primeiro ponto, sozinho, e fi
 - **Como ficaria:** `_podePularSozinha()`, com o que é comum aos quatro; `_freioDoChao()`, chamado uma vez por quadro, porque guarda estado; e uma pergunta de fruta com os raios num lugar só.
 - **Ganho:** os defeitos 2C-11, 2C-13 e 2C-14 da caça a bugs (ramo `claude/caca-bugs-2`) nascem daqui. *Provado lá por teste; as cópias foram conferidas aqui.*
 - **Risco e prova:** só pode mudar onde há defeito. Trajetória igual, por hash, nos outros casos; teste vermelho sem o conserto. O cético não viu esta proposta.
-- **Quando:** com os defeitos da SOBREVIVÊNCIA, que estão só registrados no roadmap (SB1 a SB3), e depois do B119, que mexe em `sim/corpo.ts`.
-
-### 7. Em que está apoiado, e a que altura (só SOBREVIVÊNCIA)
-
-- **Onde:** `main.ts`, `alturaDoApoio` (ela) e `mundoDoPerigo` (caçador e presa).
-- **Diferente:** o bicho nunca responde "ponte", e responde "laje" mesmo com o chão mais alto. As duas parecem acidente. *Lido, sem reproduzir.*
-- **Como ficaria:** `apoioEm(x, z, prof, saida)`, sem criar objeto; o salto entre pedras e o mergulho seguem só dela.
-- **Atenção:** para ela nada muda; para os bichos muda, e por isso vai num commit à parte, como correção.
+- **Quando:** com os defeitos da SOBREVIVÊNCIA, que estão só registrados no roadmap (SB1 e SB3), e depois do B119, que mexe em `sim/corpo.ts`.
 
 ## Poderiam sair, e ficam
 
@@ -148,7 +140,7 @@ Decidido pelo operador: os três ficam como estão.
 - **Hashes, luminâncias e ruídos parecidos:** constantes diferentes de propósito; juntar muda o mundo ou a imagem.
 - **As cinco perguntas de água da geração:** larguras e saídas diferentes; juntar põe chamada a mais em laço quente ou muda o último bit.
 - **Malhas de raiz, tronco, junco e pedra:** o traço é parecido, a saída não.
-- **Fuga do peixe, saída da rota e travessia; caçador que contorna e ela que desvia:** ponto livre num caso, corpo com largura e memória do traço no outro.
+- **Fuga do peixe, saída da rota e travessia:** ponto livre num caso, corpo com largura e memória do traço no outro.
 - **Memória do chão e da elevação no Worker:** pedidas ~2 vezes por ponto; o ensaio deu de 85 a 114% do tempo de hoje.
 - **Botões de ⚙:** cada opção tem 3 a 6 linhas iguais; uma classe comum trocaria linhas por parâmetros.
 
@@ -160,7 +152,7 @@ Decidido pelo operador: os três ficam como estão.
 | **R3** | nº 4 e nº 5, um commit por troca | R2, R4 | B120, só para o vento do nº 5 (`main.ts`) |
 | **R4** | nº 2 | R2, R3 | a contagem no aparelho |
 | **R5** | resto do nº 6 | R2, R4 | R3 (`mundo_chunks.ts`) |
-| **R1** | nº 1 e nº 7 | — | a SOBREVIVÊNCIA ser refinada; B119 (`sim/corpo.ts`) e B120 (`main.ts`) |
+| **R1** | nº 1 | — | a SOBREVIVÊNCIA ser refinada; B119 (`sim/corpo.ts`) e B120 (`main.ts`) |
 
 - **Recomendado:** R2 e R3; R4 depois da contagem; R1 fica guardado. O nº 8 depende de medida, e o nº 9 não vira lote.
 - **Não subir** a `VERSAO_GERADOR` em R2: o mundo tem de sair igual, e o hash antes e depois é o aceite. O B120 muda as plantas: comparar os dois lados sobre a mesma base.

@@ -2,10 +2,8 @@ import { describe, expect, it } from 'vitest';
 import acoesJson from '../../dados/acoes.json';
 import gestosJson from '../../dados/gestos.json';
 import necessidadesJson from '../../dados/necessidades.json';
-import perigoJson from '../../dados/perigo.json';
 import terrenosJson from '../../dados/terrenos.json';
 import { montar } from '../src/sim/alvos';
-import { golpesDela } from '../src/sim/cacadores';
 import { type Colisor, colisoresDe, distanciaAoEixo } from '../src/sim/contato';
 import { Corpo, type Defs } from '../src/sim/corpo';
 import { CicloDeVida, TRACOS, type DefsFases, type Opcao } from '../src/sim/fases';
@@ -167,22 +165,6 @@ describe('bebendo com fome', () => {
 });
 
 describe('o golpe do fim do traço', () => {
-  const id = 'inimigo:1';
-
-  it('tem número próprio, com FOGO ligada ou não; o tiro segue sendo fogo', () => {
-    for (const fogo of [true, false]) {
-      expect(golpesDela(['golpe:ataque', 'acerto:' + id, 'golpe_final:' + id], id, fogo)).toEqual(['golpe']);
-      expect(golpesDela(['batida:' + id, 'acerto:' + id], id, fogo)).toEqual(['esbarrao']);
-      expect(golpesDela(['bote:acerto:' + id], id, fogo)).toEqual(['bote']);
-      expect(golpesDela(['acerto:' + id], id, fogo)).toEqual(fogo ? ['fogo'] : []);
-      expect(golpesDela(['acerto:' + id, 'acerto:' + id, 'golpe_final:' + id], id, fogo)).toEqual(fogo ? ['golpe', 'fogo'] : ['golpe']);
-      expect(golpesDela(['acerto:outro', 'golpe_final:outro'], id, fogo)).toEqual([]);
-    }
-    const d = perigoJson.cacadores.criatura.dano;
-    expect(d.golpe).toBeGreaterThan(d.esbarrao);
-    expect(d.golpe).toBeLessThan(d.fogo);
-  });
-
   it.each(SEMENTES)('semente %i: o corpo que fecha o traço no marcado dá esse golpe, e não um tiro', (s) => {
     const rng = new Rng(s);
     const m = Mundo.criar({ celula_px: PX, celulas: Array.from({ length: 40 }, () => ','.repeat(40)), objetos: [] } as never, terrenosJson as unknown as Terrenos);
@@ -197,12 +179,12 @@ describe('o golpe do fim do traço', () => {
     c.tracar(Array.from({ length: 20 }, (_, k) => v2(c.pos.x + (Math.cos(a) * d * k) / 19, c.pos.y + (Math.sin(a) * d * k) / 19)), m, false, alvos);
     c.finalizarRota(alvos);
     expect(c.miraFinalId).toBe(alvo.id);
-    const golpes: string[] = [];
+    const eventos: string[] = [];
     for (let k = 0; k < 900; k++) {
       c.passo(DT, m, alvos);
-      golpes.push(...golpesDela(c.drenarEventos(), alvo.id, true));
+      eventos.push(...c.drenarEventos());
     }
-    expect(golpes).toContain('golpe');
-    expect(golpes).not.toContain('fogo');
+    expect(eventos).toContain('golpe_final:' + alvo.id);
+    expect(eventos).not.toContain('tiro:disparo');
   });
 });

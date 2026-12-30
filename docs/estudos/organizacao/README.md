@@ -56,12 +56,27 @@ Uma por lote, cada uma publica sozinha e prova que o jogo ficou igual. As que me
 - **4 — avisador, preparador e marcas de fase** ficam fora da pasta dos sistemas, que o guardião cobra inteira. Cada parte de `jogo` que ganha dono ganha linha em `DONO_DA_PARTE`; `janela.mundo` é do chão, e a água de hoje escreve em peças da grama.
 - **4, 7 — mover:** o bloco vira função no lugar onde está, e só depois muda de arquivo. O teste que lê o texto do trecho vira antes teste de comportamento, verde no código velho. Nome e ordem mudam em outro lote.
 - **4, 7 — atrasos de um quadro que ficam:** o fogo lê água, tiros e janela deste quadro, e clima, vento, neve e câmera do anterior; o abalo de cratera, fogo e água chega aos bichos no quadro seguinte.
-  O caçador ainda põe evento no corpo depois do passo dele: ler os eventos só depois da troca de janela.
 - **4, 7 — prova de jogo igual:** dois builds no mesmo navegador, relógio e sorteio fixos, comparando quadro a quadro o que vai à placa de vídeo e o estado. O laço cortado em 18 linhas deu 0 de 150 quadros diferentes.
   Ela é cega a quase toda troca de linhas vizinhas (acusou 3 de 17): pede roteiros mais ricos e um teste que trave a ordem.
 - **Ordem da 4:** o laço em linhas; `jogo` e `jogo.chao`; `syncViews` partido; câmera; entrada; criatura. Ela acrescenta ao guardião TELA e MUNDO: só o dono do chão importa conta que o jogo pode desmentir (altura, leito, lâmina, borda da água); a que só depende da semente, qualquer um.
 - **Ordem da 7:** som; clima e vento; chão; flora; fogo; fauna; água; tela e sombra; save; medição; por último, o coordenador e o boot.
 - **Rascunhos que servem**, no ramo `claude/organizacao-1-papel`, que não vai ao `main`, na pasta `prototipo/`: os scripts da prova e da régua e, em `papel_v2/`, os tipos, a lista com o laço inteiro e fogo, água e fauna no formato, compilados juntos. `AJUSTES.md` diz o que o papel ensinou.
+
+## O que o jogo novo aproveita da sobrevivência
+
+O guardião não deixa no jogo código que só o teste lê; por isso as peças saem, e se leem no git: `git show 63d5c7ef:<caminho>`. A sessão 5 leva esta lista ao roadmap antes de a pasta sair.
+
+| etapa | peça | onde estava |
+|---|---|---|
+| E6a | comida ao alcance da boca (`procurarNoBuffer`) e a planta que fica comida e volta (`COMIDOS`) | `web/src/sim/comer.ts` |
+| E6c | motivo que se lê no corpo: agachado e rastejando, rodeando, alto diante da cria, pata cavando (`postura`, `escolherMotivo`) | `web/src/perigo_view.ts`, `web/src/sim/cacadores.ts` |
+| E6c | bicho grande que contorna obstáculo, some e aparece só fora da vista, com grupo e filhotes (`moverContornando`) | `web/src/sim/perigo.ts`, `web/src/sim/cacadores.ts` |
+| E6d, E6g | barra que aparece aos poucos: rastro do que se perdeu, forma e símbolos (`passoRastro`, `geometriaBarra`, `svgDoSimbolo`) e o tom do lugar | `web/src/sim/barra.ts`, `web/src/barra_tom.ts` |
+| E6g | golpe com preparo e brecha (`Zona`, `zonaAcerta`); afastar sem matar: intimidar, ceder a comida, obstáculo no meio (`chanceIntimidar`, `barreira`) | `web/src/sim/cacadores.ts` |
+| E6g | comida de cada um (`dieta.ts`), pegar o bicho miúdo no bote ou na corrida (`capturaDe`, `alvoDoBote`), fogo que fere | `web/src/sim/dieta.ts`, `microfauna.ts` e `necessidades.ts` |
+| E6h | dormir e acordar; guardar lugar, rumo e hora com faixa em cada campo (`salvar_vida.ts`) | `web/src/sim/necessidades.ts`, `web/src/sim/salvar_vida.ts` |
+
+**Já no jogo, sem uso ainda:** no corpo, perseguir e acertar um alvo, empurrar, levar golpe e o porte por fase (`sim/alvos.ts`, `sim/corpo.ts`), para E6b e E6g.
 
 ## Como saber que deu certo
 

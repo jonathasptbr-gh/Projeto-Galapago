@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { empurrar, montar, porId, posDe, reage, sincronizar } from '../src/sim/alvos';
+import { empurrar, montar, porId, posDe, reage } from '../src/sim/alvos';
 import { type Terrenos, Mundo } from '../src/sim/mundo';
 import terrenosJson from '../../dados/terrenos.json';
 import { Boneco } from './boneco';
@@ -46,16 +46,6 @@ describe('alvos', () => {
     expect(porId(a, 'reativo:1')).toBe(a[3]);
     a.length = 2;
     expect(porId(a, 'reativo:0')).toBeNull();
-  });
-
-  it('sincroniza o alvo reativo que se move', () => {
-    const m = mundo();
-    const b = boneco(100, 100);
-    const out = montar([], [b], m);
-    expect(posDe(out, 'reativo:0').x).toBe(100);
-    b.pos = { x: 150, y: 120 };
-    sincronizar(out, [b]);
-    expect(posDe(out, 'reativo:0').x).toBe(150);
   });
 
   it('árvore não reage; o alvo reativo reage e é empurrado', () => {

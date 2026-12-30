@@ -2,14 +2,14 @@
 
 Estado: aberto
 
-Itens 6 a 10 do [roadmap](../ROADMAP.md). O que existe (frutos, comida mínima, microfauna, cenário vivo e os dois caçadores do esqueleto) está nos guias da [fauna](../guias/fauna.md) e da [flora](../guias/flora.md).
+Itens 6 a 10 do [roadmap](../ROADMAP.md). O que existe (frutos, comida mínima, microfauna e cenário vivo) está nos guias da [fauna](../guias/fauna.md) e da [flora](../guias/flora.md).
 
 ## Teia de fauna (itens 7 a 9, a validar com o operador)
 
 - **Arquétipos:** presa (coelho, cervo), manada (bisão), predador (lobo, víbora, águia) e oportunista (javali, opcional). Movimento sazonal entre vale e serra.
 - **A fauna reage** a água, comida, clima, fogo e predador: bebe, migra, caça, foge, disputa território.
-- **O predador é parte do ecossistema**: vive num lugar e ataca por um motivo que se lê na postura e no ritmo, **bem evidentes** no celular; ícone ("?", "!") não é obrigatório (decidido pelo operador). Essa regra já vale nos caçadores do esqueleto e passa à fauna que os substitui.
-- **O que os caçadores ganham no músculo:** matilha só em espécie social (um empurra, outros cortam a fuga), tiro e habilidade parada nos que têm elemento, garra que aumenta o esbarrão e ninho. O ponto fraco de terreno, que os dois de hoje já têm, passa a cada espécie nova.
+- **O predador é parte do ecossistema**: vive num lugar e ataca por um motivo que se lê na postura e no ritmo, **bem evidentes** no celular; ícone ("?", "!") não é obrigatório (decidido pelo operador).
+- **O que os predadores ganham no músculo:** matilha só em espécie social (um empurra, outros cortam a fuga), tiro e habilidade parada nos que têm elemento, garra que aumenta o esbarrão e ninho. Cada espécie tem o seu ponto fraco de terreno: água funda, degrau alto, tronco-ponte.
 - **O selvagem também tem elemento, e o usa para viver** (decidido pelo operador): o poder é parte da natureza, não só arma. Alguns animais, não todos.
   - **O poder do selvagem se anuncia** (decidido pelo operador): a mesma habilidade do jogador, com mais tempo para ativar, para dar tempo de ler e planejar. Vale também num PvP.
     - **Três partes:** preparo (postura, e o elemento se junta no corpo), golpe e brecha, em que ele fica exposto.
@@ -35,4 +35,4 @@ Itens 6 a 10 do [roadmap](../ROADMAP.md). O que existe (frutos, comida mínima, 
 ## Perguntas abertas
 
 1. O que a caça e a coleta demais causam no lugar, e em quanto tempo ele se recupera?
-2. Quais espécies entram primeiro, e qual delas substitui cada caçador do esqueleto?
+2. Quais espécies entram primeiro?

@@ -422,11 +422,6 @@ export class Corpo {
    */
   marcaId = '';
   /**
-   * E2b: o tiro leva elemento (FOGO ligado no seletor, com fome)? Sem
-   * elemento, a mesma carga solta só um ROSNADO (intimidação), sem projétil.
-   */
-  tiroComElemento = true;
-  /**
    * E3d: a MIRA AUTOMÁTICA do bote sem marca — quem chama devolve o bicho
    * da microfauna a pegar (px da sim) a até `alcance` px de `de`, no rumo
    * `dir`, ou `null`. Ausente, o bote é o de sempre.
@@ -1736,8 +1731,7 @@ export class Corpo {
     if (length(dir) < 0.5) dir = this.olhar;
     if (length(dir) < 0.01) dir = RIGHT();
     dir = normalized(dir);
-    if (this.tiroComElemento) this._atirar(dir, clamp(this.cargaTiroS / this.tiroCargaMaxS(), 0, 1), distancia);
-    else this.eventos.push('rosnado:' + this._cargaAlvoId);
+    this._atirar(dir, clamp(this.cargaTiroS / this.tiroCargaMaxS(), 0, 1), distancia);
     this.olhar = dir;
     this._recargas['tiro'] = this._combate.tiro_recarga_s ?? 1.0;
     this._pausaT = Math.max(this._pausaT, this._combate.tiro_pausa_s ?? 0.25);

@@ -13,7 +13,7 @@ const FASES = 'web/src/registro_desempenho.ts';
 /** Quantos arquivos do jogo um arquivo importa antes de virar um centro. */
 const LEQUE = 30;
 /** O teto do main.ts em linhas de código e a folga abaixo dele. Escrito à mão porque a régua que anda, com folga, o deixaria crescer um pouco por lote. */
-export const CENTRAL_LINHAS = 4150;
+export const CENTRAL_LINHAS = 4040;
 const FOLGA = 150;
 /** O que o avisador chama em todos os sistemas: a lista não os cita pelo nome. */
 const AVISOS = new Set(['mudou', 'preparar', 'rebase', 'aquecer', 'tela', 'save']);
@@ -24,7 +24,6 @@ const JANELA_DO_NAVEGADOR = new Set(['window', 'globalThis', 'self', 'top', 'par
 /** Onde moram os nomes de bicho nos dados (`especies` dos outros arquivos são plantas). */
 const DADOS_DE_BICHO = {
   'dados/microfauna.json': d => Object.keys(d.especies), 'dados/cenario_vivo.json': d => Object.keys(d.especies),
-  'dados/perigo.json': d => Object.keys(d.cacadores).filter(k => d.cacadores[k].porte !== undefined),
 };
 
 /** As regras com dívida herdada e o que fazer em cada uma. */

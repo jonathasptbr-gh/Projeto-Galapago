@@ -10,7 +10,7 @@ import { arvore, comparar, licencas, mensagens, raizDoLote, ultimaEstavel } from
 import { CENTRAL_LINHAS, REGRAS, conferir, linhasDeCodigo, medir as medirCom, tamanho, vocabulario } from './padrao.mjs';
 
 const medir = (arquivos, bichos) => medirCom(arquivos, abrir, bichos);
-const DADOS = { 'dados/microfauna.json': '{"especies":{"_leia":{},"sapo":{},"peixe":{}}}', 'dados/cenario_vivo.json': '{"especies":{"esquilo":{}}}', 'dados/perigo.json': '{"cacadores":{"_leia":"","agua_m":3,"ataques":{},"lobao":{"porte":1}}}' };
+const DADOS = { 'dados/microfauna.json': '{"especies":{"_leia":{},"sapo":{},"peixe":{}}}', 'dados/cenario_vivo.json': '{"especies":{"esquilo":{}}}' };
 const MAIN = "import { criarFogo } from './sistemas/fogo';\nlet agua = 0;\nconst est = { a: 1 };\nfunction laco() { agua++; est.a = 2; criarFogo({}); }\nlaco();\n";
 const BASE = {
   ...DADOS,
@@ -133,7 +133,6 @@ const CASOS = {
       'lista em nome minúsculo e congelada': arquivo('x.ts', "const voam = Object.freeze(['peixe']);\nexport const f = (e: string) => voam.includes(e);\n"),
       '`some`': arquivo('x.ts', "export const f = (e: string) => ['peixe'].some(x => x === e);\n"),
       '`indexOf`': arquivo('x.ts', "export const f = (e: string) => ['peixe'].indexOf(e);\n"),
-      'caçador': arquivo('x.ts', "export const f = (e: string) => e !== 'lobao';\n"),
       '`case`': arquivo('sim/x.ts', "export const f = (e: string) => { switch (e) { case 'esquilo': return 1; } };\n"),
     },
     certo: {
@@ -224,12 +223,12 @@ test('bicho novo nos dados não vira dívida do código que já o citava', () =>
   const antes = mapa({ ...DADOS, ...arquivo('x.ts', "export const f = (e: string) => e === 'lontra';\n") });
   const depois = new Map(antes).set('dados/microfauna.json', '{"especies":{"sapo":{},"peixe":{},"lontra":{}}}');
   const bichos = vocabulario(depois);
-  assert.deepEqual([...bichos], ['sapo', 'peixe', 'lontra', 'esquilo', 'lobao']);
+  assert.deepEqual([...bichos], ['sapo', 'peixe', 'lontra', 'esquilo']);
   assert.deepEqual(comparar(medir(antes, bichos).achados, medir(depois, bichos).achados, REGRAS).erros, []);
 });
 test('arquivo de dados que sumiu não esvazia a regra ESPECIE em silêncio', () => {
-  const sem = mapa(DADOS); sem.delete('dados/perigo.json');
-  assert.throws(() => vocabulario(sem), /perigo\.json sumiu/);
+  const sem = mapa(DADOS); sem.delete('dados/cenario_vivo.json');
+  assert.throws(() => vocabulario(sem), /cenario_vivo\.json sumiu/);
 });
 test('autorizar pede regra, número e motivo', () => {
   assert.deepEqual(licencas(['x\n\nDivida-sobe: DONO 2 operador aceitou por causa da sombra\n', 'Divida-sobe: DONO 1 conserto do salto do lobo']), { DONO: 3 });

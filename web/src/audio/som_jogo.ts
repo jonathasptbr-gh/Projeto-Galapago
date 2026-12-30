@@ -6,7 +6,7 @@
  * dor, o sono, a queda na água e o vento do pulo. Ambiente: vento, chuva,
  * trovão, água de queda rápida (`sim/som_ambiente`), a voz de cada bicho
  * em volta (`sim/som_bichos`) e o fogo.
- * Sem música e sem os sons do caçador e da interface (por enquanto).
+ * Sem música e sem os sons da interface (por enquanto).
  */
 import defsJson from '../../../dados/audio.json';
 import { gravarPreferencia, lerPreferencia } from '../armazenamento';
