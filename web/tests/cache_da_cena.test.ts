@@ -93,13 +93,13 @@ describe('os chunks refeitos pela cratera', () => {
   const janela = (cx: number, cz: number, n: number): FonteChunk =>
     ({ mapa: { origem: [cx * TAMANHO_CHUNK, cz * TAMANHO_CHUNK], relevo: { origem: [cx * TAMANHO_CHUNK, cz * TAMANHO_CHUNK], largura: n * TAMANHO_CHUNK, altura: n * TAMANHO_CHUNK } }, vegetacao: {} }) as unknown as FonteChunk;
   function cena(atual: FonteChunk | null = janela(0, 0, 5)) {
-    const m = montar(), criados: Array<{ c: Falso; fonte: FonteChunk }> = [];
+    const m = montar(), criados: Array<{ c: Falso; fonte: FonteChunk; memo: unknown }> = [];
     let marcas = 0;
     const refeitos = criarChunksRefeitos({
       ...m,
-      criar: (cx, cz, fonte) => {
+      criar: (cx, cz, fonte, memo) => {
         const c = chunkFalso(cx, cz, 2);
-        criados.push({ c, fonte });
+        criados.push({ c, fonte, memo });
         return c;
       },
       edicoes: () => [{ x: 0, z: 0, raio: 3, altura: 1 }],
@@ -121,6 +121,14 @@ describe('os chunks refeitos pela cratera', () => {
     expect((orfao as Falso).solto).toBe(0); // na fila do descarte, não solto na hora
   });
 
+  it('os chunks do mesmo tiro e do mesmo mapa dividem a memória dele; outro mapa, outra', () => {
+    const { cache, refeitos, criados } = cena();
+    for (const x of [0, 1, 6]) cache.por(chunkFalso(x, 0));
+    refeitos.refazer([[0, 0], [1, 0], [6, 0]], [janela(3, 0, 5)]);
+    expect(criados[0].memo).toBeInstanceOf(Map);
+    expect([criados[1].memo === criados[0].memo, criados[2].memo === criados[0].memo]).toEqual([true, false]);
+  });
+
   it('sem janela na cena não há o que refazer', () => {
     const { cache, refeitos } = cena(null);
     cache.por(chunkFalso(0, 0));
@@ -128,10 +136,11 @@ describe('os chunks refeitos pela cratera', () => {
   });
 
   it('espera o Worker, monta com o que ele mandou e troca; o 2º tiro solta o que ainda montava', () => {
-    const { cache, descarte, refeitos, criados, marcas } = cena(), velho = cache.por(chunkFalso(1, 1));
-    let responder: ((d: DadosChunks | null) => void) | null = null;
-    refeitos.ligar((_o, _c, selos, r) => { responder = r; return selos.length === 1; });
+    const { cache, descarte, refeitos, criados, marcas } = cena(janela(-1, 1, 5)), velho = cache.por(chunkFalso(1, 1));
+    let responder: ((d: DadosChunks | null) => void) | null = null, pedido: unknown[] = [];
+    refeitos.ligar((origem, chunks, selos, r) => { responder = r; pedido = [origem, chunks]; return selos.length === 1; });
     refeitos.refazer([[1, 1]]);
+    expect(pedido).toEqual([[-TAMANHO_CHUNK, TAMANHO_CHUNK], [[1, 1]]]);
     expect([refeitos.processar(Infinity), criados[0].c.feitos]).toEqual([0, 0]);
     refeitos.refazer([[1, 1]]);
     descarte.processar(Infinity);

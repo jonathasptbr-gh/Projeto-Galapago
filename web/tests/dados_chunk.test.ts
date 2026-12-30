@@ -65,6 +65,10 @@ describe('dados do chunk', () => {
     expect(velho.lote).toBe(lote);
     velho.gastarLote();
     expect(velho.lote).toBeNull();
+    // Janela que nunca viu selo: conta desde o primeiro.
+    const semConta = criarPacoteDoChunk(CX, CZ, {} as MapaGerado, () => [dentro], { lote, temDados: true });
+    semConta.conferirLote();
+    expect(semConta.lote).toBeNull();
   });
 
   it('soltar os dados velhos guarda a trilha e as cachoeiras, e só elas; os dados novos entram inteiros', () => {
@@ -76,6 +80,9 @@ describe('dados do chunk', () => {
     expect(p.soltarVelhos()).toBe(false);
     p.receber({ lote: null, agua: { ...agua, trilha: null }, baseSelos: 1 });
     expect([p.temDados, p.trilha]).toEqual([true, null]);
+    const vazio = pacote(selos, 1);
+    vazio.receber(doWorker(1));
+    expect([vazio.lote, vazio.decidirAgua(selos), vazio.flora(selos)]).toEqual([lote, agua, flora]);
   });
 
   it('a conta feita aqui envelhece só com selo que alcança o chunk depois dela', () => {
