@@ -20,7 +20,8 @@ import { porteNaMata } from '../src/sim/mapa/mata_zonas';
 import { smoothstep } from '../src/sim/mapa/ruido';
 import { aguaComBordaEm } from '../src/sim/mapa/relevo';
 import { porteDaSerra } from '../src/sim/mapa/zonas_serra';
-import { PREPARO_PLANTAS, criarCenarioVivoView, type MundoCenaView } from '../src/cenario_vivo_view';
+import { criarCenarioVivoView, type MundoCenaView } from '../src/cenario_vivo_view';
+import { PREPARO_PLANTAS } from '../src/rasteira_view';
 import type { JogadorMicro } from '../src/sim/microfauna';
 import type { Agua } from '../src/sim/agua';
 

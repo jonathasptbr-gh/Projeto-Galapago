@@ -20,7 +20,7 @@
  *
  * A conta mora no shader (`GLSL_FLOR_VENTO`, `florEmpurra` e `florAceno`), gerado destas
  * constantes, e é usada pela camada `flores` da grama (`grama_view`) e pela
- * rasteira do cenário vivo (`cenario_vivo_view`), dentro do patch que cada
+ * rasteira do cenário vivo (`rasteira_view`), dentro do patch que cada
  * uma já tinha (nenhuma chamada nem passada a mais). Precisa do
  * `GLSL_VENTO_PORTE` e do `GLSL_PASSAGEM` declarados antes.
  */

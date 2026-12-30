@@ -5,9 +5,9 @@ import {
   paradaNoTronco,
 } from '../src/sim/cenario_vivo';
 import type { JogadorMicro } from '../src/sim/microfauna';
-import {
-  criarCenarioVivoView, pixelsDiscoSuave, topoDaPlanta, type MundoCenaView,
-} from '../src/cenario_vivo_view';
+import { criarCenarioVivoView, type MundoCenaView } from '../src/cenario_vivo_view';
+import { pixelsDiscoSuave } from '../src/malhas_cena';
+import { topoDaPlanta } from '../src/rasteira_view';
 
 /** Planície seca para x < 20, água rasa de 20 a 30, funda além; árvore a cada 8 m na mata (z > 100). */
 const mundo = (bioma = 'planicie'): MundoCenaView => ({

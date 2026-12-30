@@ -22,7 +22,8 @@ import { GLSL_VENTO_PORTE } from '../src/sim/vento_porte';
 import { GLSL_FLOR_VENTO } from '../src/sim/flor_vento';
 import { UNIFORME_SOPRO_BAIXO, criarUniformesPassagem, makePlantaMaterial } from '../src/flora_vento';
 import { criarSistemaGrama } from '../src/grama_view';
-import { GLSL_RASTEIRA_VENTO } from '../src/cenario_vivo_view';
+import { criarCenarioVivoView } from '../src/cenario_vivo_view';
+import { GLSL_RASTEIRA_VENTO } from '../src/rasteira_view';
 import { EMPURRAO_ARVORE } from '../src/sim/sopro';
 import { materiaisDaGrama } from './apoio/grama';
 import { compilar } from './apoio/shader';
@@ -223,8 +224,11 @@ describe('B50f — o shader soma os sopros em todas as plantas baixas', () => {
       const sh = compilar(makePlantaMaterial(wind, criarUniformesPassagem(), forma as never));
       expect(sh.uniforms.uSoproBaixo, forma).toBe(UNIFORME_SOPRO_BAIXO);
     }
-    const rasteira = readFileSync(new URL('../src/cenario_vivo_view.ts', import.meta.url), 'utf8');
-    expect(rasteira).toContain('ligarVentoPorte(sh.uniforms, vento.wind, vento.porte);');
+    const cena = new THREE.Scene();
+    criarCenarioVivoView(cena, 1, { wind, porte: criarUniformesPassagem() });
+    const rasteira = compilar((cena.getObjectByName('cenario-rasteira') as THREE.InstancedMesh).material as THREE.Material);
+    expect(rasteira.uniforms.uSoproBaixo).toBe(UNIFORME_SOPRO_BAIXO);
+    expect(rasteira.vertexShader).toContain('uniform vec4 uSoproBaixo[');
     const main = readFileSync(new URL('../src/main.ts', import.meta.url), 'utf8');
     expect(main).toContain('SOPROS_BAIXOS_JOGO.passo(dSopro, dt);');
   });

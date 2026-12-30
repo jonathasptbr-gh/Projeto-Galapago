@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { GLSL_RASTEIRA_VENTO } from '../src/cenario_vivo_view';
+import { GLSL_RASTEIRA_VENTO } from '../src/rasteira_view';
 import { FOLGA_DINAMICA } from '../src/grama_view';
 import { FLOR_ACENO, FLOR_CONTATO, GLSL_FLOR_VENTO } from '../src/sim/flor_vento';
 import { GLSL_PASSAGEM, PASSAGEM_RAIO, PASSAGEM_VIDA, Passagem, mola } from '../src/sim/passagem';

@@ -4,7 +4,7 @@ import { DEFS_MICRO, ESPECIES_MICRO, Microfauna, type JogadorMicro, type MundoMi
 import { ESCALA_ARVORE, ESCALA_FLORA, galhoDaArvore, type AssetPlanoFlora } from '../src/sim/flora_plano';
 import { ENTERRA_PE } from '../src/sim/tronco_grosso';
 import type { ArvoreMapa } from '../src/sim/mapa/vegetacao';
-import { DESENHO_CENA, geometriaDoCenario, orientacaoDoEsquilo } from '../src/cenario_vivo_view';
+import { DESENHO_CENA, geometriaDoCenario, orientacaoDoEsquilo } from '../src/formas_cena_view';
 import { DESENHO, geometriaDasFormas } from '../src/microfauna_view';
 import { TRIANGULOS_CENA, TRIANGULOS_DESENHO } from './triangulos_bichos';
 import { COMPRIMENTO_BICHO, desenharEsquilo, desenharRato, novaMalhaBicho, poseDoBicho } from '../src/bichos_forma';

@@ -346,7 +346,7 @@ describe('DS45: as voltas do quadro numa conta só', () => {
   it('os orçamentos em ms, leituras e bytes que valem o dobro em 30', () => {
     for (const [arquivo, ...trechos] of [
       ['agua_relevo_view', 'relogio() + orcamentoMs * ORCAMENTO.vezes'],
-      ['cenario_vivo_view', 'relogio() + orcamentoMs * ORCAMENTO.vezes'],
+      ['rasteira_view', 'relogio() + orcamentoMs * ORCAMENTO.vezes'],
       ['subida_adiantada', 'SUBIDA_POR_QUADRO_BYTES * ORCAMENTO.vezes'],
       ['sim/microfauna', '(this.defs.populacao.leituras_por_quadro ?? Infinity) * ORCAMENTO.vezes', 'LEITURAS_DA_FUGA * ORCAMENTO.vezes'],
       ['sim/som_ambiente', 'this.d.escuta.leituras * ORCAMENTO.vezes'],

@@ -136,7 +136,7 @@ Quatro chamadas no máximo: pontos, formas, buracos e água.
 
 ## Cenário vivo (E3e)
 
-Arquivos: `sim/cenario_vivo.ts`, `cenario_vivo_view.ts`
+Arquivos: `sim/cenario_vivo.ts`, `sim/chao_lembrado.ts`, `cenario_vivo_view.ts`, `formas_cena_view.ts`, `rasteira_view.ts`, `malhas_cena.ts`
 
 Dados: `cenario_vivo.json`
 
@@ -158,10 +158,12 @@ Vida só visual: nada disto alimenta. Usa o habitat e a grade da microfauna, com
 
 **Manchas de flor e folhagem rasteira** (bloco `manchas`): cada bioma tem uma ou duas flores por estação. Na virada, cada célula muda no seu próprio ponto. Nada na água, que elas acompanham (`REVER_MANCHAS_S`), nem no fundo da cratera.
 - **O lugar escolhe a flor** (bloco `lugar`): na sombra da mata, a de sol vira violeta ou campainha. Na montanha, onde falta grama, vira a almofada baixa da fenda, cor de musgo seco.
-- **Preparo aos poucos:** células novas por até `ms_por_quadro` em cada quadro. O chão de cada planta (`PREPARO_PLANTAS`) vale até a cratera (`chaoMudou`), a troca de janela ou a laje (`janelaMudou`) que a alcança. A lista só aparece inteira. Na montanha, a grama vem do Worker (`relvaDaJanela`).
+- **Preparo aos poucos:** células novas por até `ms_por_quadro` em cada quadro. A lista só aparece inteira. Na montanha, a grama vem do Worker (`relvaDaJanela`).
 - **Dentro da grama:** o topo da flor fica numa fração da altura do capim, e algumas ficam meio escondidas. O caule vai até o chão, e a folhagem é uma roseta de folhas que sai dele, com capim em volta ou no chão nu. Balança com o [capim ao lado](clima.md#plantas-baixas-no-vento).
 
-**Desenho:** no máximo cinco chamadas, sem sombra: pontos, vagalumes, formas (esquilo, buraco e corpos), asas e rasteira.
+**O chão lido** (`sim/chao_lembrado`): só ele diz se uma leitura ainda vale. A da planta vale até a cratera, a troca de janela ou a laje que a alcança. Quem muda o chão avisa, e a rasteira se refaz `ja` (cratera) ou `aosPoucos` (janela).
+
+**Desenho:** no máximo cinco chamadas, sem sombra: pontos, vagalumes, formas (esquilo, buraco e corpos, em `formas_cena_view`), asas e rasteira (`rasteira_view`, com a conta do pé e do topo e o shader). A vista só dá a vaga de cada ser, na ordem deles.
 
 - **Vagalume** é um disco de borda suave de tamanho fixo na tela: em tamanho de mundo sumia na câmera alta.
 - **Borboleta e libélula** têm quase o tamanho real e se destacam por cor e brilho leve. As asas leem um atlas com borda, mancha e nervura (`pixelsAtlasAsas`).

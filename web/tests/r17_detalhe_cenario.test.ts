@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { DEFS_CENA, type ContextoCena } from '../src/sim/cenario_vivo';
 import type { JogadorMicro } from '../src/sim/microfauna';
-import { criarCenarioVivoView, geometriaRasteira, pixelsAtlasAsas, pixelsCartaoFlor, type MundoCenaView } from '../src/cenario_vivo_view';
+import { criarCenarioVivoView, type MundoCenaView } from '../src/cenario_vivo_view';
+import { pixelsAtlasAsas, pixelsCartaoFlor } from '../src/malhas_cena';
+import { geometriaRasteira } from '../src/rasteira_view';
 import { geometriaFlor } from '../src/grama_view';
 
 /**

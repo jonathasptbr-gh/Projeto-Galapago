@@ -1,4 +1,4 @@
-import { A_MAIS_MAX, VISTA_LARGA, tetoNaVista } from './sim/vista_larga';
+import { A_MAIS_MAX, pertoNaVista, tetoNaVista } from './sim/vista_larga';
 import * as THREE from 'three';
 import { comAguaPlana } from './agua_plana';
 import {
@@ -1229,7 +1229,7 @@ export function criarMicrofaunaView(scene: THREE.Scene, semente: number): Microf
         }
         if (b.estado === 'escondido') continue;
         const chao = alturaDe(b.id, b.x, b.z, m);
-        const longe = dist > D.perto_m + VISTA_LARGA.aMais + VISTA_LARGA.forma;
+        const longe = dist > pertoNaVista(D.perto_m);
         // R18c: no clima ruim a nuvem e a cigarra descem e somem aos poucos (e voltam do mesmo jeito).
         if (b.alfa <= 0.02) continue;
         const baixa = (1 - b.alfa) * f.alto * 0.8;

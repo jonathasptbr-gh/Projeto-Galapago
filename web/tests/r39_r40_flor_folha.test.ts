@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import floraJson from '../public/data/flora.json';
-import { geometriaRasteira, GLSL_RASTEIRA_VENTO } from '../src/cenario_vivo_view';
+import { geometriaRasteira, GLSL_RASTEIRA_VENTO } from '../src/rasteira_view';
 import { TRI_GRUPO, TRI_HASTE, uvDasFolhas } from '../src/nervura_view';
 import { GLSL_FLOR_VENTO } from '../src/sim/flor_vento';
 import { GLSL_PASSAGEM, Passagem } from '../src/sim/passagem';
