@@ -20,6 +20,7 @@ Cada ideia traz o título, o que é, o que já se sabe, o que é difícil e a da
 - **O que é** (operador): a alma do jogo é um mundo de criaturas com poderes, selvagem e todo reativo, de ação e no celular, em que cada um tem o seu animal. Com o jogo estruturado, considerar personalização e skins, coop e PvP.
 - **O que se sabe:**
   - A bola de pelo é o animal do jogador; o corpo albino serve de base para personalizar.
-  - Dois navegadores conversam direto (WebRTC), sem servidor de jogo: um celular hospeda. O mundo sai da semente, então só as mudanças viajam.
+  - Dois navegadores conversam direto (WebRTC), sem servidor de jogo. O mundo sai da semente, então só as mudanças viajam.
+  - Coop lado a lado, **sem um celular que processe tudo** (operador): cada um cuida do seu animal e do que está perto dele, e avisa as diferenças. Bicho e fogo têm um dono por vez, que passa ao outro.
   - Falta o aperto de mão: por QR code na tela, sem servidor, ou por um servidor mínimo, só para apresentar os dois.
-- **Difícil:** o que hospeda trabalha e esquenta mais; dois jogadores longe um do outro pedem duas janelas do mapa; pela internet, parte das redes bloqueia a conversa direta; o PvP pede equilibrar todas as combinações.
+- **Difícil:** os dois mexerem na mesma coisa ao mesmo tempo; a passagem de dono sem salto na tela; o que acontece quando a conexão cai; pela internet, parte das redes bloqueia a conversa direta; o PvP pede equilibrar todas as combinações.
