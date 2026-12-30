@@ -356,11 +356,11 @@ export function medir(arquivos, abrir, bichos = vocabulario(arquivos)) {
 
 /**
  * O padrão inteiro sobre a árvore de agora. Duas réguas, e vale a pior: a última versão estável e o ponto do `main`
- * de onde o lote saiu. `contra` troca as duas por um commit.
+ * de onde o lote saiu.
  */
-export function conferir(raizDoClone, arquivos, abrir, contra = null) {
+export function conferir(raizDoClone, arquivos, abrir) {
   const bichos = vocabulario(arquivos), { achados, erros } = medir(arquivos, abrir, bichos);
-  const reguas = contra ? [contra] : [...new Set([ultimaEstavel(raizDoClone), raizDoLote(raizDoClone)].filter(Boolean))];
+  const reguas = [...new Set([ultimaEstavel(raizDoClone), raizDoLote(raizDoClone)].filter(Boolean))];
   const contas = reguas.map(regua => {
     const antes = medir(arvore(raizDoClone, regua, ['web/src', 'web/tests'], f => f.endsWith('.ts')), abrir, bichos);
     const culpada = x => x.regra !== 'CICLO' || !antes.ligas.has(`${x.arquivo}>${x.chave}`);
@@ -368,5 +368,5 @@ export function conferir(raizDoClone, arquivos, abrir, contra = null) {
   });
   const pior = contas.reduce((a, b) => (b.erros.length > a.erros.length ? b : a));
   const main = arquivos.has(MAIN) ? tamanho(linhasDeCodigo(abrir(MAIN, arquivos.get(MAIN)))) : null;
-  return { achados, erros: [...erros, ...(main ? [main] : []), ...pior.erros], avisos: pior.avisos, placar: pior.placar, regua: pior.regua };
+  return { erros: [...erros, ...(main ? [main] : []), ...pior.erros], avisos: pior.avisos, placar: pior.placar, regua: pior.regua };
 }
