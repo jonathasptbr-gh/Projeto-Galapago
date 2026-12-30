@@ -36,11 +36,12 @@ Fechada por enquanto: sete propriedades que valem para tudo, e que elementos, cl
 
 **Decidido pelo operador:** os marcos servem para renascer e se localizar, e um mapa permite se localizar e marcar pontos. O mundo é grande, e a câmera de cima mostra pouco horizonte. O que não está marcado é proposta.
 
+- **O recanto é a base** (decidido pelo operador): só ali se troca de animal e se monta a [build](combate.md#animal-e-recanto).
 - **O marco é um recanto** (decidido pelo operador): um lugar pequeno, bonito e seguro, planejado como um mini jardim. Tem água, alimento e uma toca ou um ponto bem definido para deitar. Às vezes é isolado, às vezes mais aberto.
   - Exemplos dele: pequeno vale com riacho e toca; clareira fechada por árvores e arbustos densos, com pequenos lagos e uma entrada só.
   - Nasce de regra e varia com o bioma, para haver sempre um a poucos minutos de trote. O jogo começa no primeiro.
 - **Entra no mapa quando ele o acha,** e caçador não entra nele. Deitar é interagir com a toca, e ali se dorme.
-- **Renascer** (decidido pelo operador, sem casulo): no recanto conhecido mais próximo de onde caiu. A tela escurece, e a bola de pelo acorda na toca, estações depois.
+- **Renascer** (decidido pelo operador, sem casulo): no recanto conhecido mais próximo de onde caiu. A tela escurece, e ele acorda na toca, estações depois, no animal que o jogador escolher.
 - **Menu do jogo** (decidido pelo operador, para o futuro): o fundo é o próprio animal dormindo ali mesmo, onde a pessoa saiu, em recanto ou não. Iniciar não troca de tela: as opções se fecham, e ele acorda.
 - **O mapa é a memória dele** e continua depois da morte. Começa vazio e desenha só o que foi visto: rios, montanhas, marcos, onde vive cada animal e onde nasce cada planta de elemento. Do alto se vê mais longe.
 - **Abrir** (decidido pelo operador): afastar a câmera com dois dedos além do limite; o mundo vira mapa, no mesmo rumo da tela, e o jogo espera.

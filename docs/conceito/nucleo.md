@@ -7,10 +7,10 @@ O que já se joga (barra, toque e marca, comer, dormir, caçadores, fases, relat
 ## Premissa (regra do operador)
 
 - **O jogador é uma IA dentro de um corpo biológico artificial**, responsável pelo equilíbrio de um mundo vivo. **Não há drone.**
-- **Aprende a forma dos animais** observando-os e **absorve elementos** das plantas que come.
+- **Aprende a forma dos animais** observando-os e **absorve elementos** das plantas que come. A [luta](combate.md) é o que puxa a voltar.
 - **Com o que tem no momento, resolve os desequilíbrios** do ecossistema. Explorar e interagir são o jogo.
 - **O corpo não tem necessidades nem idade:** não precisa comer, beber nem dormir e não envelhece, enquanto tudo em volta come, envelhece e morre. É indício da [simulação](narrativa.md#simulação).
-- **Sem relatório da noite, fases nem evolução do corpo** (decidido pelo operador; o jogo de hoje ainda os tem): o progresso é conhecer animais, descobrir o que cada um faz com cada elemento e ver o mundo mudar.
+- **Sem relatório da noite, fases nem evolução do corpo** (decidido pelo operador; o jogo de hoje ainda os tem): o progresso é conhecer animais, montar [builds](combate.md#builds), descobrir o que cada um faz com cada elemento e ver o mundo mudar.
 - **Morre só por dano e volta** como slime a um mundo que seguiu em frente.
 - **Comer (pegar o elemento ou curar a vida) e dormir (passar a noite) ficam como escolha;** frio e calor não ferem aos poucos, e o lugar difícil pede a forma certa.
 
@@ -29,11 +29,11 @@ O que já se joga (barra, toque e marca, comer, dormir, caçadores, fases, relat
 - **Controle total:** o animal nunca anda sozinho, nem parado há muito tempo. Sem comando, fica onde está.
 - **O começo do traço é um joystick:** enquanto é curto, não desenha caminho e move o animal direto, de bem lento até o passo normal, conforme a distância do dedo ao ponto em que tocou. Dedo parado ali mantém a velocidade; soltar para na hora, sem deslizar. O tempo corre normal.
 - **Passando do limite, vira o caminho desenhado,** que começa limpo no animal, e com o mesmo dedo não volta a ser joystick. Traço rápido vai direto ao caminho, sem tranco. O caminho trota; segurar com caminho corre. O limite (cerca de um dedo de largura) se acerta no aparelho.
-- **Segurar é o mundo, tocar é o poder** (decidido pelo operador): comer, mexer, deitar e virar o animal liberado que está à vista são todos segurar. Um toque e dois toques são sempre habilidade, até perto das coisas.
-- **O ícone manda** (decidido pelo operador): com ele na tela, segurar faz o que ele mostra; sem ele e com caminho, corre. Fica no item mais próximo, e só sem nada ao alcance vai ao animal à vista. Segurar em cima de um item escolhe aquele.
+- **Segurar é o mundo, tocar é o poder** (decidido pelo operador): comer, mexer e deitar são todos segurar. Um toque e dois toques são sempre habilidade, até perto das coisas.
+- **O ícone manda** (decidido pelo operador): com ele na tela, segurar faz o que ele mostra; sem ele e com caminho, corre. Fica no item mais próximo. Segurar em cima de um item escolhe aquele.
 - **Destaque do que se usa** (decidido pelo operador): nada brilha o tempo todo; de longe, a cor e o lugar já o mostram, e o modo foco ajuda a procurar. Perto, acende só o alvo do ícone, um por vez.
 - **Quase parado também vale** (decidido pelo operador): o ícone aparece parado, no andar lento do traço curto e logo no começo ou no fim de um caminho, e o animal para sozinho para agir. No traço curto, trazer o dedo de volta ao ponto em que tocou conta como segurar.
-- **Tempo de segurar** (decidido pelo operador; o ponto certo se acerta no aparelho): curto para comer, e continuar segurando dá outra bocada; cerca de 1 segundo para transformar. Soltar antes desiste.
+- **Tempo de segurar** (decidido pelo operador; o ponto certo se acerta no aparelho): curto para comer, e continuar segurando dá outra bocada. Soltar antes desiste.
 - **No trote, na corrida ou em perigo** não há ícone. No jogo de hoje, segurar parado abre a cratera.
 - **Correr e pular são livres, sem cansaço.** O que limita é a carga do elemento, o terreno (lama, água funda, subida) e os animais, que se assustam com a corrida.
 - **Segurar correndo** ativa a habilidade de movimento; a corrida é a básica.
@@ -49,21 +49,21 @@ O que já se joga (barra, toque e marca, comer, dormir, caçadores, fases, relat
 
 ## Formas
 
-- **Um animal por vez, com um elemento** (decidido pelo operador). Ao aprender outro, o elemento continua: leva-se o fogo do bisão até a cobra para ver o que muda. Por dentro, **um corpo só** serve ao jogador e à fauna (operador): nasce na E6b, e cada animal é dado e peças.
-- **A fauna é abundante** e compensa a forma única. **Animal já conhecido: basta vê-lo** para virar ele (decidido pelo operador).
+- **Um animal por vez, com um elemento** (decidido pelo operador). O animal só se troca no [recanto](combate.md#animal-e-recanto) (decidido pelo operador). Por dentro, **um corpo só** serve ao jogador e à fauna (operador): nasce na E6b, e cada animal é dado e peças.
+- **A fauna é abundante** e compensa a forma única. **Copiado, ele fica disponível no recanto,** com as suas habilidades (decidido pelo operador).
 - **A primeira vez se merece observando o animal no lugar onde ele vive,** sem precisar chegar perto, e cada um de um jeito diferente (decidido pelo operador):
   - **Bisão:** ficar algum tempo com a manada.
   - **Garça:** observá-la um pouco de cada vez. Ela voa de um lugar a outro e pode sumir; o que já foi visto conta.
   - **Lobo:** seguir os rastros e achá-lo caçando, de longe.
   - **Cobra:** sobreviver a uma emboscada dela: levar a picada e fugir.
-- **Observar vale em qualquer forma, e liberar não transforma** (decidido pelo operador): dá para só preparar e virar o animal quando quiser. O progresso não muda o corpo de quem observa.
+- **Observar vale em qualquer forma, e liberar não transforma** (decidido pelo operador): o animal liberado espera no recanto. O progresso não muda o corpo de quem observa.
   - **A silhueta do animal observado** (decidido pelo operador) aparece acima do jogador, enche conforme observa e some, como a barra de elementos; no mapa, fica guardada até onde encheu.
 - **O corpo do jogador é sempre albino** (decidido pelo operador), na bola de pelo e em todos os animais: só o elemento lhe dá cor. Branco levemente rosado, com olhos e focinho marcados, para se ler na neve. O selvagem da mesma espécie tem a cor natural; a garça selvagem é cinza-azulada.
 - **Quem não se copia aparece menos** (decidido pelo operador): peixe, ave pequena e microfauna em cores próximas às do lugar; os que se copiam contrastam com ele.
 - **Outro jeito, em todos: derrotar o animal e ficar perto dele debilitado** (decidido pelo operador). O jogo é sobre liberdade, e o errado também é da natureza. É extremamente difícil: ou ele é forte demais, ou não cai, ou escapa sempre. Aprendida a forma, ele se recupera.
   - **Sem motivo para atacar, o primeiro instinto do animal é fugir** (decidido pelo operador), e a perseguição não é fácil.
   - **A espécie lembra de quem a caçou** (decidido pelo operador): por um tempo, foge de mais longe.
-- **O começo é a bola de pelo,** um slime peludo ([desenho](../estudos/bola-de-pelo/conceito-1-slime.jpg)): low poly, sem pernas. Com um elemento, muda de cor e o guarda, mas só o usa depois que vira um animal (decidido pelo operador).
+- **O começo é a bola de pelo,** um slime peludo ([desenho](../estudos/bola-de-pelo/conceito-1-slime.jpg)): low poly, sem pernas. Com um elemento, muda de cor e o guarda, mas só o usa como animal (decidido pelo operador).
 - **Movimentos do slime** (decidido pelo operador): caminha pulando (parada, carga, salto, pouso) e corre rolando, com esbarrão em quem estiver na frente. Parado, um toque dá o esbarrão; dois toques o camuflam onde está, até ele se mexer.
 - **Cada animal é agressivo, defensivo ou evasivo,** e os primeiros são lobo, cobra, bisão e garça (decidido pelo operador). A habilidade de cada elemento é própria do animal (decidido pelo operador); estão nas [habilidades](habilidades.md).
 
@@ -95,8 +95,8 @@ São só quatro: a energia saiu (decidido pelo operador), e sem elemento valem o
 
 ## Morte
 
-- Por dano, **volta como slime no [marco](desafios.md#marcos-mapa-e-rumo) mais próximo** (decidido pelo operador), depois de um tempo: as estações passaram, o que foi salvo cresceu e o resto mudou.
-- **As formas ficam na memória:** basta ver o animal de novo para virar ele.
+- Por dano, **volta no [marco](desafios.md#marcos-mapa-e-rumo) mais próximo** (decidido pelo operador), depois de um tempo: as estações passaram, o que foi salvo cresceu e o resto mudou.
+- **As formas ficam na memória:** no recanto se escolhe com qual animal acordar.
 
 ## Em espera
 

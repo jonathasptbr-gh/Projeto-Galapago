@@ -14,6 +14,7 @@ O que vale sempre. O como está no [protocolo](docs/PROTOCOLO-AGENTES.md); o que
 
 Cada uma só muda com o operador (regra do operador).
 
+- **Rumo ao coop e à venda só de cosméticos** ([conceito](docs/conceito/online.md)): aparência separada do corpo, efeito separado da regra, código fixo por animal, habilidade e item; o jogo roda local, sem servidor.
 - **Tudo é procedural:** o mapa nasce por chunks conforme o jogador explora; item de mundo é regra que se repete com variação, e o teste prova a regra em várias sementes, não numa coordenada.
 - **Qualidade:** otimizar busca a mesma qualidade visual, não o mesmo pixel. Não reduzir a densidade da grama. O mapa de sombra fica no 4096 no Natural (3072 e 2048 recusados); ele se refaz ~7,5 vezes por segundo, misturando dois mapas (de uma vez, só se a vista sai dele ou a luz salta).
 - **Desempenho:** resolução travada em 720p no lado curto, em todo aparelho (não baixa nem no S20 FE); pré-passe da grama é padrão. A meta de ~250 mil triângulos e menos de 150 chamadas por quadro é do modo Artístico; o Natural não tem teto de triângulos.
@@ -50,7 +51,6 @@ Cada uma só muda com o operador (regra do operador).
 - O operador fala português, usa o celular e decide o design. O agente faz o código e nunca pede que ele mexa no repositório.
 
 ## Regras do código
-
 - **Editar texto:** `edit` (ferramenta) ou `tools/patch.sh <arquivo> <antigo> <novo>` — `--check` simula, e a troca é recusada se o texto antigo faltar ou aparecer mais de uma vez. Nunca cirurgia de string com `python3 - <<'PY'` ou `sed -i`: corrompe em silêncio e não confere unicidade.
 - Repositório **público**: nenhum segredo, token ou credencial em commit, documento ou chat.
 - **Duas camadas:** `web/src/sim/` é lógica pura e determinística, sem DOM, `three` nem `Math.random`; regra nova de jogo mora ali e ganha teste.
@@ -83,7 +83,7 @@ Não há histórico, diário, relatório nem fila de resíduos: o git guarda. Bu
 
 #### Conceito
 
-- [Índice e Estacionamento](docs/conceito/README.md) (≤80), [núcleo do jogo](docs/conceito/nucleo.md) (≤160), [habilidades](docs/conceito/habilidades.md) (≤250), [controles e câmera baixa](docs/conceito/controles.md) (≤60), [desafios](docs/conceito/desafios.md) (≤120), [narrativa](docs/conceito/narrativa.md) (≤80), [ecossistema](docs/conceito/ecossistema.md) (≤40), [biomas](docs/conceito/biomas.md) (≤80), [montanha](docs/conceito/montanha.md) (≤420), [estilo visual](docs/conceito/estilo.md) (≤90), [ideias](docs/conceito/ideias.md) (≤80).
+- [Índice e Estacionamento](docs/conceito/README.md) (≤80), [núcleo do jogo](docs/conceito/nucleo.md) (≤160), [habilidades](docs/conceito/habilidades.md) (≤250), [combate, builds e raros](docs/conceito/combate.md) (≤80), [coop e live service](docs/conceito/online.md) (≤50), [controles e câmera baixa](docs/conceito/controles.md) (≤60), [desafios](docs/conceito/desafios.md) (≤120), [narrativa](docs/conceito/narrativa.md) (≤80), [ecossistema](docs/conceito/ecossistema.md) (≤40), [biomas](docs/conceito/biomas.md) (≤80), [montanha](docs/conceito/montanha.md) (≤420), [estilo visual](docs/conceito/estilo.md) (≤90), [ideias](docs/conceito/ideias.md) (≤80).
 
 #### Estudos abertos
 

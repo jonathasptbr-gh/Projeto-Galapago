@@ -52,12 +52,12 @@ Aceite: joga-se do começo ao fim no celular, e dá vontade de tentar de outro j
 |---|------|---------------|
 | E6a | **Comandos e corpo** | [movimento curto](conceito/nucleo.md#movimento-curto-e-interação-decidido-pelo-operador); segurar segue o ícone, tocar é habilidade; saem a opção, fome, sede, sono, idade, fases e relatório (e SB1, SB3) |
 | E6a2 | **[Controles](conceito/controles.md)** | joystick na tela, em pé e deitado; teclado e mouse; mira sem caminho |
-| E6b | **Formas** | bola de pelo, lobo, cobra, bisão e garça, com os golpes do corpo; segurar transforma e a cratera sai do gesto |
+| E6b | **Formas** | bola de pelo, lobo, cobra, bisão e garça, com os golpes do corpo; a cratera sai do gesto |
 | E6c | **Os quatro no mundo** | fauna abundante, cada espécie com o seu jeito de viver e de ser observada; silhueta; a espécie lembra quem a caçou; saem os caçadores de hoje (e SB2) |
 | E6d | **Elementos** | as quatro plantas, barra em camadas, adereços |
 | E6e, E6f | **[Habilidades](conceito/habilidades.md)** | terra e vento; depois fogo e água, nos quatro animais |
 | E6g | **Perigo e morte** | vida escondida, comida de cada um, animal debilitado, queda que machuca, volta como bola de pelo |
-| E6h | **[Recanto e mapa](conceito/desafios.md#marcos-mapa-e-rumo)** | recanto (imagem antes) para dormir e renascer; mapa com ponto marcado; estação de 7 dias, lua de 9, noite acelerada |
+| E6h | **[Recanto e mapa](conceito/desafios.md#marcos-mapa-e-rumo)** | recanto (imagem antes) para dormir, renascer e escolher o animal; mapa com ponto marcado; estação de 7 dias, lua de 9, noite acelerada |
 | E6i | **[Nascente entupida](conceito/desafios.md#a-nascente-entupida-primeira-prova-do-jogo)** | riacho que seca e volta, tronco que queima, os vários jeitos de resolver |
 | E6j, E6k | **Desequilíbrios; começo e fim** | os primeiros que pioram se ignorados; menu com o animal dormindo, falas do pesquisador e final, em texto cru; quais e o final, a fechar com o operador |
 

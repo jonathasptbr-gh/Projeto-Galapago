@@ -18,14 +18,14 @@ Um jogo sobre **manter o equilíbrio de um mundo vivo, explorando-o e interagind
 |---|---|---|
 | [núcleo](nucleo.md) | premissa, desequilíbrios, controle, combate, formas, elementos, tempo, morte, saúde, cenário destrutível | E6, 15 e 20 |
 | [habilidades](habilidades.md) | o que cada elemento faz em cada animal, com os combos | E6 |
+| [combate](combate.md) | luta de leitura, motivo do conflito, builds, troca no recanto, raros | — |
+| [online](online.md) | coop, cosméticos, live service e o que já se prepara | — |
 | [controles](controles.md) | caminho, joystick na tela, teclado e mouse; câmera baixa | E6a2 e R46 |
 | [desafios](desafios.md) | regras dos desafios, sete propriedades da matéria, pontos de interesse e eventos | E6 e 19 |
 | [narrativa](narrativa.md) | pesquisador, simulação, filhote órfão, final | 18 e 19 |
 | [ecossistema](ecossistema.md) | teia de fauna, microfauna, mundo que se lembra | 6 a 10 |
-| [biomas](biomas.md) | mapa global, faixas de clima, gelo | GL2 a GL7 |
-| [montanha](montanha.md) | plano do bioma de montanha e as 11 decisões | M1 a M11 |
-| [estilo](estilo.md) | direção visual e cortes do modo Artístico | AC11b, 5b e 21 |
-| [ideias](ideias.md) | assuntos sortidos, fora de qualquer fila | — |
+| [biomas](biomas.md) e [montanha](montanha.md) | faixas de clima e gelo; o bioma de montanha e as 11 decisões | GL2 a GL7, M1 a M11 |
+| [estilo](estilo.md) e [ideias](ideias.md) | direção visual e cortes do modo Artístico; assuntos fora de qualquer fila | AC11b, 5b e 21 |
 
 ## Estacionamento
 
