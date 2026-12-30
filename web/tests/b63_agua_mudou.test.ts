@@ -8,7 +8,7 @@ import { bordaDaGrade, consultasComSelos } from '../src/sim/agua_editada';
 import { Microfauna, beiraDoSapo, habitatEm, type Bicho, type ContextoMicro, type JogadorMicro, type MundoMicro } from '../src/sim/microfauna';
 import { juncoMaisPerto } from '../src/sim/mapa/abrigo_junco';
 import { SELO_RELEVO, aplicarEdicoes, crateras, trechoSolto, type EdicaoRelevo } from '../src/sim/mapa/edicao_relevo';
-import { crescerDaGramaNaArea } from '../src/sim/mapa/grama_chunk';
+import { crescerDaGramaNaArea } from '../src/sim/mapa/regra_grama';
 import { gerarJanela } from '../src/sim/mapa/janela';
 import { aguaComBordaEm } from '../src/sim/mapa/relevo';
 import { CenarioVivo, REVER_MANCHAS_S, type MundoCena } from '../src/sim/cenario_vivo';

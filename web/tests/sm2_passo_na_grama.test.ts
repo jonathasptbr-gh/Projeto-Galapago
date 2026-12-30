@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { DEFS_SOM } from '../src/audio/som_jogo';
 import { alturaChaoGrampeada } from '../src/sim/mapa/altura_jogo';
-import { crescerDaGramaNaArea, gramaDesenhada, gramaDosChunks } from '../src/sim/mapa/grama_chunk';
+import { gramaDosChunks } from '../src/sim/mapa/grama_chunk';
+import { crescerDaGramaNaArea, gramaDesenhada } from '../src/sim/mapa/regra_grama';
 import { gerarJanela, indicePesoJanela } from '../src/sim/mapa/janela';
 import { primeiraMontanha } from '../src/sim/mapa/montanha';
 import { pisoDaMata } from '../src/sim/mapa/mata_zonas';

@@ -297,6 +297,7 @@ O pico é do fim da primavera ao começo do verão: alguns milhares de frutos na
 ## Grama
 
 Arquivos: `grama_view.ts`, `grama_textura.ts`, `sim/vegetacao.ts`, `sim/grama_lote.ts`, `sim/grama_caixas.ts`, `sim/grama_estilo.ts`, `sim/mapa/grama_chunk.ts`
+Arquivos: `sim/mapa/regra_grama.ts`, `sim/mapa/margem_grama.ts`, `sim/mapa/praia.ts`, `sim/mapa/tiradas_grama.ts`, `sim/mapa/repartir_grama.ts`, `sim/mapa/estilo_no_lugar.ts`
 
 O gramado é cheio: o chão não aparece entre as lâminas. A densidade não se reduz (regra do operador).
 
@@ -311,6 +312,7 @@ O gramado é cheio: o chão não aparece entre as lâminas. A densidade não se 
 | beira | junco, ciperácea, moita e o que boia ([abaixo](#cartões-da-beira)) | 4 triângulos |
 
 - **Semeio:** `gramaDosChunks` calcula vários chunks numa região só, com `MARGEM_GRAMA_CHUNK` células de vizinhança, e reparte. O sorteio é por célula de mundo, então o fio nasce no mesmo lugar em qualquer janela.
+- **Uma casa por pergunta:** se nasce e com que altura, `regra_grama` (a mesma conta no semeio e no som do passo); o que a água muda, `margem_grama`; o fim da praia, `praia`; o que cova, cratera e laje tiram de cada camada, `tiradas_grama`; o tom, `estilo_no_lugar`.
 - **Moitas e clareiras** vêm de um ruído largo (`BLOCO_DENSIDADE`). Na borda do gramado os tufos encolhem e se adensam (`fatorOrla`, `ORLA_RAIO`), para a divisa ser irregular e não um degrau.
 - **Altura e encosta:** o fio nasce na altura do chão desenhado, menos no fundo da cratera. A base do cartão e da cerda se deita no triângulo do chão até ~45° (`seguirEncosta`; na quina do barranco volta a ser reta), e a altura segue em pé.
   A célula rala leva pelo menos `CARTOES_FECHAM` cartões. O empurrão do vento e da passagem desconta essa subida (`paraLocalXZ`). `bg2_grama_encosta.test.ts`.
@@ -321,13 +323,11 @@ O gramado é cheio: o chão não aparece entre as lâminas. A densidade não se 
 
 **O que o quadro desenha:** cada chunk em trechos, cada um com a **caixa real** das plantas em repouso (`sim/grama_caixas.ts`) mais o que o shader mexe (`FOLGA_DINAMICA`). Pré-passe, contorno do cartão, lâmina mínima e trechos estão no [desenho](render.md#folhagem-recortada).
 
-**Conferir:** `grama.test.ts` e `grama_baldes.test.ts`; `grama_subbaldes.test.ts` prova que nada sai da caixa.
-
-**Armadilhas:**
+**Conferir:** `grama.test.ts` e `grama_baldes.test.ts`; `grama_subbaldes.test.ts` prova que nada sai da caixa. **Armadilhas:**
 
 - Movimento novo no shader da grama pede somar o teto dele em `FOLGA_DINAMICA`; senão a planta some na borda da tela. Folga fixa não cobria o cartão grande da beira. O que só existe às vezes entra como o sopro do pulo (`folgaDoSopro`), só enquanto vive.
 - O carpete lê o splat uma vez por vértice fora da trilha (com fogo ou com [poça na janela](agua.md#retoques-da-água), mais uma). Leitura a mais multiplica por dezenas de milhares de instâncias.
-- Teto por janela fazia a mesma área ter grama diferente conforme a janela. Hoje não há corte.
+- Sem teto por janela: com ele a mesma área tinha grama diferente conforme a janela.
 - As contas de `sim/grama_estilo.ts` repetem o GLSL do chão em float32: mudar um lado só separa a lâmina da mancha do piso.
 
 ## Trilha na grama baixa

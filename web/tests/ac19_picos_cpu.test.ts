@@ -14,7 +14,8 @@ import {
 import { chover } from '../src/sim/chuva_agua';
 import { SELO_RELEVO, aplicarEdicoes } from '../src/sim/mapa/edicao_relevo';
 import { campoGramaAlta } from '../src/sim/mapa/grama_alta';
-import { crescerDaGramaNaArea, margemDaGramaNaArea } from '../src/sim/mapa/grama_chunk';
+import { margemDaGramaNaArea } from '../src/sim/mapa/margem_grama';
+import { crescerDaGramaNaArea } from '../src/sim/mapa/regra_grama';
 import { porteNaMata } from '../src/sim/mapa/mata_zonas';
 import { smoothstep } from '../src/sim/mapa/ruido';
 import { aguaComBordaEm } from '../src/sim/mapa/relevo';

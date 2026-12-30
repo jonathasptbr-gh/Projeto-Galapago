@@ -1,12 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { gerarJanela } from '../src/sim/mapa/janela';
-import { gerarRegiao } from '../src/sim/mapa/regiao';
-import {
-  gramaDoChunk,
-  gramaDosChunks,
-  MARGEM_GRAMA_CHUNK,
-  TRECHOS_GRAMA,
-} from '../src/sim/mapa/grama_chunk';
+import { gerarRegiao, MARGEM_GRAMA_CHUNK } from '../src/sim/mapa/regiao';
+import { gramaDoChunk, gramaDosChunks } from '../src/sim/mapa/grama_chunk';
+import { TRECHOS_GRAMA } from '../src/sim/mapa/repartir_grama';
 import { gramaDaRegiao } from './apoio/de_uma_vez';
 import { gerarJanela as gerarMapa } from '../src/sim/mapa/janela';
 import { alturaChaoGrampeada } from '../src/sim/mapa/altura_jogo';
@@ -52,7 +48,8 @@ describe('região e grama por chunk (etapa 2, 2026-12-03)', () => {
     // A grama da JANELA inteira, para comparar.
     const mapa = gerarMapa(ox, oz, SEMENTE);
     // T2: a grama nasce no relevo contínuo da janela (o mesmo campo do chunk).
-    const grama = gramaDaRegiao(mapa, SEMENTE, (x, z) => alturaChaoGrampeada(mapa.relevo!, x, z));
+    const chao = (x: number, z: number): number => alturaChaoGrampeada(mapa.relevo!, x, z);
+    const grama = gramaDaRegiao(mapa, SEMENTE, { planta: chao, exato: chao });
     const janela = { grama };
     expect(MARGEM_GRAMA_CHUNK).toBeGreaterThanOrEqual(3);
     // Um chunk do miolo da janela (longe das bordas dela).

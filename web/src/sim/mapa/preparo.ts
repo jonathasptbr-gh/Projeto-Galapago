@@ -22,7 +22,9 @@
 import { deUmaVez, type AosPoucos } from '../aos_poucos';
 import type { ParamsEstiloGrama } from '../grama_estilo';
 import { CHUNKS_JANELA, TAMANHO_CHUNK } from './campo';
-import { arbustosForaDasCovas, buffersDoLote, gramaDosChunks, type FloraDaGrama, type GramaChunk } from './grama_chunk';
+import { buffersDoLote, gramaDosChunks } from './grama_chunk';
+import type { GramaChunk } from './repartir_grama';
+import { arbustosForaDasCovas, type FloraDaGrama } from './tiradas_grama';
 import { chunkDaMemoria, gerarJanela, type MapaGerado, type MemoriaJanela } from './janela';
 import type { MemoChunks } from './regiao';
 import type { ChunkMapa } from './chunk';

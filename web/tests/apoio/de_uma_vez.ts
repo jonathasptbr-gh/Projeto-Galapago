@@ -4,7 +4,8 @@ import { estilizarCamadaAosPoucos, estilizarLoteAosPoucos } from '../../src/sim/
 import { instanciarGramaAosPoucos, prepararCamposGramaAosPoucos } from '../../src/sim/grama_lote';
 import { pedrasDoChunkAosPoucos } from '../../src/sim/mapa/chao_pedras';
 import { folhasDoChunkAosPoucos } from '../../src/sim/mapa/folhas_chao';
-import { gramaDaRegiaoAosPoucos, repartirAosPoucos } from '../../src/sim/mapa/grama_chunk';
+import { gramaDaRegiaoAosPoucos } from '../../src/sim/mapa/grama_chunk';
+import { repartirAosPoucos } from '../../src/sim/mapa/repartir_grama';
 import { pedraDoChunkAosPoucos } from '../../src/sim/mapa/malha_pedra';
 import { arvoresNaAreaAosPoucos } from '../../src/sim/mapa/vegetacao';
 import { semearCartoesAosPoucos, semearTufosAosPoucos } from '../../src/sim/vegetacao';

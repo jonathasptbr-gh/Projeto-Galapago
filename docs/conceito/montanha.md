@@ -207,7 +207,7 @@ Pela inclinação e pela temperatura, contínuo, no shader do chão (C e E):
 | 35–45° | rocha com estratos (ou granito com fendas) |
 | > 45° | paredão escuro com o topo marcado |
 
-- A grama ([`grama_chunk.ts`](../../web/src/sim/mapa/grama_chunk.ts)) não nasce acima de ~35°.
+- A grama ([`regra_grama.ts`](../../web/src/sim/mapa/regra_grama.ts)) não nasce acima de ~35°.
 - **Pedras** (D; as cruas já existem, no [guia](../guias/mundo.md#montanha)): **tálus** no pé dos paredões (miúdo na rocha estratificada, grosso no granito), **matacões** no prado e no platô, **campo de blocos** no alto do granito.
   - O matacão grande bloqueia como tronco, o tálus não; nenhum cai numa rota ou rampa.
 - **Lapa:** a cada ~100 u de paredão, uma reentrância no pé (malha de rocha em arco, instanciada; o plano de alturas não faz caverna): abrigo.

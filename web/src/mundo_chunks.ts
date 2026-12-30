@@ -116,7 +116,8 @@ import {
   type MargemChunk,
 } from './sim/mapa/preparo';
 import { quedasDoChunk } from './sim/mapa/traco_queda';
-import { gramaDosChunks, gramaDosChunksAosPoucos, type GramaChunk } from './sim/mapa/grama_chunk';
+import { gramaDosChunks, gramaDosChunksAosPoucos } from './sim/mapa/grama_chunk';
+import type { GramaChunk } from './sim/mapa/repartir_grama';
 import { type MemoChunks } from './sim/mapa/regiao';
 import type { ChunkMapa } from './sim/mapa/chunk';
 import type { DadosChunks } from './prefetch_worker';

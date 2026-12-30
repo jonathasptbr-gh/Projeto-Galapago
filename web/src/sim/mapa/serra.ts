@@ -1,7 +1,7 @@
 /**
  * A SERRA: o que cobre a serra baixa de fora da montanha (a célula `montanha`
  * do clima). O chão é todo vestido, e as zonas do vento (`zonas_serra`) dizem
- * de quê. Leem daqui a cor do chão (`relevo_chunk`), a grama (`grama_chunk`),
+ * de quê. Leem daqui a cor do chão (`relevo_chunk`), a grama (`regra_grama`),
  * a urze, as árvores tortas e as pedras (`bancadas_serra`), e por isso
  * concordam.
  *

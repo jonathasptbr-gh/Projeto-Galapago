@@ -28,6 +28,9 @@ function chunkDe(cx: number, cz: number, semente: number, memo: MemoChunks): Chu
   return novo;
 }
 
+/** Células de vizinhança dos campos da grama (os campos alcançam ~3). */
+export const MARGEM_GRAMA_CHUNK = 4;
+
 /** B115: gera o chunk em pedaços e o põe na memória, se ainda não está. */
 export function* adiantarChunk(cx: number, cz: number, semente: number, memo: MemoChunks): AosPoucos<void> {
   if (!memo.get(`${cx},${cz}`)) memo.set(`${cx},${cz}`, yield* gerarChunkAosPoucos(cx, cz, semente));
@@ -94,4 +97,10 @@ export function gerarRegiao(
     objetos: [],
     inicio: [Math.floor(largura / 2), Math.floor(altura / 2)],
   };
+}
+
+/** A região de que a grama dos chunks de `(cx0, cz0)` a `(cx1, cz1)` depende: eles e a margem dos campos. */
+export function regiaoDaGrama(cx0: number, cz0: number, cx1: number, cz1: number, semente: number, memo?: MemoChunks): MapaGerado {
+  const m = MARGEM_GRAMA_CHUNK;
+  return gerarRegiao(cx0 * TAMANHO_CHUNK - m, cz0 * TAMANHO_CHUNK - m, (cx1 - cx0 + 1) * TAMANHO_CHUNK + 2 * m, (cz1 - cz0 + 1) * TAMANHO_CHUNK + 2 * m, semente, memo);
 }

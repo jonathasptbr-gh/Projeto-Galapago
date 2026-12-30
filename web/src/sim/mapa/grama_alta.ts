@@ -20,7 +20,7 @@ import { inicioDoMundo } from './inicio';
 import { aguaComBordaEm } from './relevo';
 import { hash2, ruidoValor, smoothstep } from './ruido';
 
-/** Quantas vezes a grama cresce, no máximo: rente à água (`grama_chunk`) e no miolo da mancha alta. */
+/** Quantas vezes a grama cresce, no máximo: rente à água (`margem_grama`) e no miolo da mancha alta. */
 export const CRESCE_MAX = 2.2;
 
 export const FORMAS_ALTAS = {

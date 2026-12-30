@@ -93,7 +93,7 @@ export interface PlantaBeira {
   agua?: number;
   /**
    * R14b: arbusto — a distância (u) da linha d'água. A grama da beira cresce
-   * perto da água (`grama_chunk`, CB2): a mancha de contato da moita sobe com
+   * perto da água (`margem_grama`, CB2): a mancha de contato da moita sobe com
    * ela para não ficar coberta.
    */
   longe?: number;

@@ -2,6 +2,7 @@ import { afterAll, describe, expect, it, vi } from 'vitest';
 import estiloJson from '../../dados/estilo.json';
 import { lerEstilo } from '../src/estilo';
 import * as gramaChunk from '../src/sim/mapa/grama_chunk';
+import type { GramaChunk } from '../src/sim/mapa/repartir_grama';
 import type { AosPoucos } from '../src/sim/aos_poucos';
 import { campoDensidadeAosPoucos } from '../src/sim/vegetacao';
 import type { EdicaoRelevo } from '../src/sim/mapa/edicao_relevo';
@@ -22,8 +23,8 @@ describe('B115 — a conta do plantio em pedaços', () => {
     const mapa = gerarJanela(ox * 16, oz * 16, semente);
     const flora = { vegetacao: gerarVegetacao(mapa, semente, { densidade: 1 }), densidadeSub: 1.6, densidadeArvores: 1 };
     const chunks = [[ox + 1, oz + 1], [ox + 3, oz + 2]] as const;
-    const obras: Array<AosPoucos<gramaChunk.GramaChunk[]>> = chunks.map((c) => gramaDosChunksAosPoucos([c], semente, undefined, mapa.relevo, estilo, flora));
-    const passos = [0, 0], lotes: gramaChunk.GramaChunk[] = [];
+    const obras: Array<AosPoucos<GramaChunk[]>> = chunks.map((c) => gramaDosChunksAosPoucos([c], semente, undefined, mapa.relevo, estilo, flora));
+    const passos = [0, 0], lotes: GramaChunk[] = [];
     // Um pedaço de cada por vez: a que para no meio não pode achar o rascunho da outra.
     while (lotes.filter(Boolean).length < 2) {
       obras.forEach((o, i) => {

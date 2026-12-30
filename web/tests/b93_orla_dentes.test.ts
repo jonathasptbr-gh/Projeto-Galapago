@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { MARGEM_MAX } from '../src/sim/agua_margem';
 import { TAMANHO_CHUNK } from '../src/sim/mapa/campo';
-import { meioDaPraia } from '../src/sim/mapa/grama_chunk';
+import { meioDaPraia } from '../src/sim/mapa/praia';
 import { CANAIS_VIVA, margemETetoDoCampo, vivaDoCampo } from '../src/sim/mapa/margem_chunk';
 import { MONTANHA } from '../src/sim/mapa/montanha';
 import { margemVivaDoRelevo } from '../src/sim/mapa/relevo';

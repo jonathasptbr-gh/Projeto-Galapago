@@ -49,7 +49,7 @@ import { compactarGeometria } from './atributos_compactos';
 import { MEDIUMP_GRAMA, comMediumpNoFragmento } from './fragmento_mediump';
 import { CHEIA_MAX, pesoCheia } from './sim/chuva_agua';
 import { PASSO_ESTILO, gradeDosFios, mesmoEstilo, quenteNaGrade, type ParamsEstiloGrama } from './sim/grama_estilo';
-import { estilizarNoLugar } from './sim/mapa/grama_chunk';
+import { estilizarNoLugar } from './sim/mapa/estilo_no_lugar';
 
 /**
  * GRAMA — a metade de desenho.
@@ -1986,7 +1986,7 @@ export function criarSistemaGrama(
     const { baldes } = lote;
     // L2.1 (2026-12-15, corrigido): o lote do chunk é UM balde de 16 u em
     // trechos contíguos da ordem de antes (`baldes.trechos`, ver
-    // `sim/mapa/grama_chunk`): cada trecho é uma malha com a sua caixa, todas
+    // `sim/mapa/repartir_grama`): cada trecho é uma malha com a sua caixa, todas
     // com a esfera do chunk — a ordem dos opacos e a das instâncias ficam as
     // de antes (empates de profundidade iguais). No lote da janela (baldes
     // de 16 sem trechos) cada balde é o seu próprio "pai".

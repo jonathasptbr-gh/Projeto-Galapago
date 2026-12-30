@@ -3,7 +3,7 @@
  * viva — em qualquer ponto, por uma regra só e contínua: a altura, a
  * inclinação, a água por perto, o abrigo da dobra do morro e o ruído do lugar.
  * O bioma (`habitat`), e por ele a flora, a cor do chão (`relevo_chunk`) e a
- * grama (`grama_chunk`) leem daqui, e por isso concordam.
+ * grama (`regra_grama`) leem daqui, e por isso concordam.
  *
  * Puro em `(x, z, semente)` e no chão dado; com a opção desligada ou fora da
  * montanha, `peso` é 0 e nada muda.

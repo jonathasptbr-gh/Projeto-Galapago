@@ -30,7 +30,7 @@ import type { CampoEditavel } from './edicao_relevo';
 import type { MapaGerado } from './janela';
 import { bocasDaJanela, type BocasJanela } from './bocas_janela';
 import { ladoDaCurva } from './margem_chunk';
-import { larguraDaPraia } from './grama_chunk';
+import { larguraDaPraia } from './praia';
 import { coberturaDaMontanha, coberturaVazia } from './cobertura_montanha';
 import { chaveDoMundo, pesoDaMontanha } from './montanha';
 import { BASE_DAS_FORMAS, LONGE_DO_RELEVO, alturaProcedural, aguaComBordaEm, aguaFixaEm, baciasDoRelevo, hidroDoRelevo, margemVivaDoRelevo, tetoAguaFixaEm } from './relevo';

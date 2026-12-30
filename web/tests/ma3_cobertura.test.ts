@@ -10,7 +10,8 @@ import { caminhoEm, caminhosDaMontanha, encostaDePedra, pedraEm, quedaDoMiolo } 
 import { LONGE_DO_RELEVO, aguaFixaEm, alturaProcedural } from '../src/sim/mapa/relevo';
 import { gerarChunkRelevo, SOMA_NA_MONTANHA } from '../src/sim/mapa/relevo_chunk';
 import { biomaDaCelula } from '../src/sim/mapa/habitat';
-import { crescerDaGramaNaArea, gramaDosChunks } from '../src/sim/mapa/grama_chunk';
+import { gramaDosChunks } from '../src/sim/mapa/grama_chunk';
+import { crescerDaGramaNaArea } from '../src/sim/mapa/regra_grama';
 
 /** As dos casos que leem a montanha inteira: segundos cada um. */
 const PESADAS = [42, 20261130, 99, 7, 1234];

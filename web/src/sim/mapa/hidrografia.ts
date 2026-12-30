@@ -3945,7 +3945,7 @@ export interface MargemViva {
    * curva (de dentro, onde deposita, ou de fora), a água lenta, o banco de
    * cascalho, a várzea, as poças e o banhado. A mancha de lama sem ela
    * (`lama` alta e `causaHidrica` baixa) é um bebedouro, onde os animais
-   * descem para beber: ganha o trilho de grama gasta (`grama_chunk`).
+   * descem para beber: ganha o trilho de grama gasta (`margem_grama`).
    */
   causaHidrica: number;
   /**

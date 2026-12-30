@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { aguaComBordaEm, baseJogo, margemVivaDoRelevo } from '../src/sim/mapa/relevo';
 import { descreverBacia } from '../src/sim/mapa/hidrografia';
-import { gramaDosChunks, margemDaGramaNaArea } from '../src/sim/mapa/grama_chunk';
+import { gramaDosChunks } from '../src/sim/mapa/grama_chunk';
+import { margemDaGramaNaArea } from '../src/sim/mapa/margem_grama';
 import { TAMANHO_CHUNK } from '../src/sim/mapa/campo';
 import { campoGramaAlta, tomDosMontes } from '../src/sim/mapa/grama_alta';
 import { ALTURA_MAX_INSTANCIA } from '../src/grama_view';

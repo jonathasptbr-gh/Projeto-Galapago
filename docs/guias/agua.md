@@ -416,7 +416,7 @@ Chovendo, a água fica viva de pixels que saltam e caem, por cima dos anéis de 
 
 ## Chão da beira
 
-O chão da margem é pintado em [`terreno_relevo_view.ts`](../../web/src/terreno_relevo_view.ts) e a grama recua em [`grama_chunk.ts`](../../web/src/sim/mapa/grama_chunk.ts), os dois a partir da `MargemViva`.
+O chão da margem é pintado em [`terreno_relevo_view.ts`](../../web/src/terreno_relevo_view.ts) e a grama recua em [`margem_grama.ts`](../../web/src/sim/mapa/margem_grama.ts), os dois a partir da `MargemViva`.
 
 - **Pela altura, não pela distância:** a beira comum é vegetada até a água. Só a mancha de lama, o cascalho, a laje e a parede do barranco abrem o chão.
 - **Fim da beira:** a cor some aos poucos antes dos 2 u (`FIM_DA_BEIRA`); a praia vai mais longe (`FIM_DA_PRAIA`), até a grama do banco.

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { aguaComBordaEm, margemVivaDoRelevo } from '../src/sim/mapa/relevo';
-import { margemDaGramaNaArea } from '../src/sim/mapa/grama_chunk';
+import { margemDaGramaNaArea } from '../src/sim/mapa/margem_grama';
 
 /**
  * CB3 — bebedouro (operador, 2026-12-14): a mancha de lama da beira SEM causa

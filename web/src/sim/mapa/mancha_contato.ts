@@ -252,14 +252,14 @@ export function arbustosDoChunk(cx: number, cz: number, semente: number, cratera
     ...arbustosEm(plantasDaBeiraDoRelevo(x0, z0, x1, z1, semente), x0, z0, x1, z1),
     ...arbustosEm(moitasDaMataDoRelevo(x0, z0, x1, z1, semente), x0, z0, x1, z1),
   ];
-  // O fundo da cratera não tem cartão (`grama_chunk.repartirAosPoucos`): nem abrigo, nem sombra.
+  // O fundo da cratera não tem cartão (`tiradas_grama.tiraDoLote`): nem abrigo, nem sombra.
   return crateras.length ? todos.filter((p) => !fundoDeCratera(crateras, p.x, p.z)) : todos;
 }
 
 /** FL1c: quantos quadriláteros da sombra são das moitas da mata (os últimos de `sombraDasMoitas`). */
 export function quadrosDaMataNoChunk(
   cx: number, cz: number, semente: number, crateras: readonly EdicaoRelevo[] = [],
-  /** As que ficaram depois das covas (`grama_chunk.arbustosForaDasCovas`); ausente, todas. */
+  /** As que ficaram depois das covas (`tiradas_grama.arbustosForaDasCovas`); ausente, todas. */
   ficaram?: readonly { x: number; z: number }[],
 ): number {
   const fica = (p: PlantaBeira): boolean => !ficaram || ficaram.some((q) => q.x === p.x && q.z === p.z);

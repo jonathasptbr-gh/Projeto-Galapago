@@ -134,7 +134,7 @@ export const ALFA_LEITO = 0.25;
  */
 export const FIM_DA_BEIRA = [1.15, 1.75] as const;
 export const RUIDO_DO_FIM = 0.4;
-/** B93: a praia acaba mais longe: a grama só nasce no fim do banco de cascalho (`grama_chunk.meioDaPraia`). */
+/** B93: a praia acaba mais longe: a grama só nasce no fim do banco de cascalho (`praia.meioDaPraia`). */
 export const FIM_DA_PRAIA = [1.8, 1.98] as const;
 
 /** Parâmetros da borda orgânica (desenho). */

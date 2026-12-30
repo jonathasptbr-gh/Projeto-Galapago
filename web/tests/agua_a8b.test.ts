@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { LARGURA_BANCO, descreverBacia } from '../src/sim/mapa/hidrografia';
 import { aguaComBordaEm, aguaFixaEm, baseJogo, decorDaMargemDoRelevo, margemVivaDoRelevo } from '../src/sim/mapa/relevo';
-import { pertoDaAguaNaArea } from '../src/sim/mapa/grama_chunk';
+import { pertoDaAguaNaArea } from '../src/sim/mapa/margem_grama';
 
 /** Água A8b — margem viva: olho d'água, praia × barranco, pedras da beira, grama sem degrau. */
 const SEMENTES = [42, 7];

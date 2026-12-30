@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { caidaSeriaPonte, planejarFlora, resumoDaFlora, type ItemFlora } from '../src/sim/flora_plano';
 import { eixoDaCaida } from '../src/sim/caidas';
 import { CenarioVivo, type MundoCena } from '../src/sim/cenario_vivo';
-import { quenteNoLugar } from '../src/sim/mapa/grama_chunk';
+import { quenteNoLugar } from '../src/sim/mapa/estilo_no_lugar';
 import { lugarDaMata } from './apoio/lugares_mata_zonas';
 import { distAoSegmento } from '../src/sim/rng';
 import { alturaJogoEm } from '../src/sim/mapa/altura_jogo';

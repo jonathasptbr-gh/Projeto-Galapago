@@ -105,7 +105,7 @@ export interface BaldesGrama {
    */
   extensao?: Float32Array;
   /**
-   * L2.1: só no lote do chunk (`sim/mapa/grama_chunk`, um balde de 16 u): os
+   * L2.1: só no lote do chunk (`sim/mapa/repartir_grama`, um balde de 16 u): os
    * cortes, os y e a extensão são por TRECHO contíguo da ordem do balde, e
    * aqui vem o retângulo das posições de cada trecho (x0, z0, x1, z1 de
    * mundo, piso das células; 0 no trecho vazio).
@@ -156,7 +156,7 @@ export interface LoteGrama {
   estiloTufos?: Float32Array;
   /** L2.3: os números do estilo com que `estiloCartoes`/`estiloTufos` foram feitos. */
   estiloDe?: ParamsEstiloGrama;
-  /** B87: a semente do mundo do lote do chunk: o tom do lugar (`grama_chunk.estilizarNoLugar`) sai dela. */
+  /** B87: a semente do mundo do lote do chunk: o tom do lugar (`estilo_no_lugar`) sai dela. */
   semente?: number;
   /** R36: os pés (`x,z` em float32) dos tufos e cartões das touceiras: têm terra própria, e a clareira não os tira. */
   touceiras?: ReadonlySet<string>;

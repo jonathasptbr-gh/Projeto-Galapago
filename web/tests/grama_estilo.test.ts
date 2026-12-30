@@ -13,7 +13,8 @@ import {
   type ParamsEstiloGrama,
 } from '../src/sim/grama_estilo';
 import { estilizarCamada } from './apoio/de_uma_vez';
-import { buffersDoLote, gramaDosChunks, quenteNoLugar } from '../src/sim/mapa/grama_chunk';
+import { quenteNoLugar } from '../src/sim/mapa/estilo_no_lugar';
+import { buffersDoLote, gramaDosChunks } from '../src/sim/mapa/grama_chunk';
 import { tomDosMontes } from '../src/sim/mapa/grama_alta';
 import { criarSistemaGrama } from '../src/grama_view';
 import { materiaisDaGrama } from './apoio/grama';

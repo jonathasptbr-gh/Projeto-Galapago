@@ -10,7 +10,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { MARGEM_BACIAS } from '../src/sim/mapa/estatico_janela';
 import { instalarBacias, trocarMemoriaHidro, type Bacia, type MemoriaHidro } from '../src/sim/mapa/hidrografia';
 import { aguaComBordaEm, baciasDoRelevo, hidroDoRelevo } from '../src/sim/mapa/relevo';
-import { margemDaGramaNaArea } from '../src/sim/mapa/grama_chunk';
+import { margemDaGramaNaArea } from '../src/sim/mapa/margem_grama';
 import { LARGURA_JANELA } from '../src/sim/mapa/campo';
 import { chaveDoMundo } from '../src/sim/mapa/montanha';
 

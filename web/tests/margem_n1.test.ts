@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { aguaEm, descreverBacia, margemVivaEm } from '../src/sim/mapa/hidrografia';
 import { aguaComBordaEm, baseJogo } from '../src/sim/mapa/relevo';
-import { pertoDaAguaNaArea } from '../src/sim/mapa/grama_chunk';
+import { pertoDaAguaNaArea } from '../src/sim/mapa/margem_grama';
 import { ALTURA_SECA, CANAIS_VIVA, margemDoCampo, vivaDoCampo } from '../src/sim/mapa/margem_chunk';
 import { gerarChunkRelevo } from '../src/sim/mapa/relevo_chunk';
 import { TAMANHO_CHUNK } from '../src/sim/mapa/campo';
