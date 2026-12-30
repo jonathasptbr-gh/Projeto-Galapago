@@ -11,9 +11,9 @@ Itens 6 a 10 do [roadmap](../ROADMAP.md). O que existe (frutos, comida mínima, 
 - **O predador é parte do ecossistema**: vive num lugar e ataca por um motivo que se lê na postura e no ritmo, **bem evidentes** no celular; ícone ("?", "!") não é obrigatório (decidido pelo operador). Essa regra já vale nos caçadores do esqueleto e passa à fauna que os substitui.
 - **O que os caçadores ganham no músculo:** matilha só em espécie social (um empurra, outros cortam a fuga), tiro e habilidade parada nos que têm elemento, garra que aumenta o esbarrão e ninho. O ponto fraco de terreno, que os dois de hoje já têm, passa a cada espécie nova.
 - **O selvagem também tem elemento, e o usa para viver** (decidido pelo operador): o poder é parte da natureza, não só arma. Alguns animais, não todos.
-  - **O poder do selvagem se anuncia** (decidido pelo operador): a mesma habilidade do jogador, com mais tempo para ativar e marca visível, para dar tempo de ler e planejar. Vale também num PvP.
-    - **Quatro partes:** preparo (postura, e o elemento se junta no corpo), marca, golpe e brecha, em que ele fica exposto.
-    - **Marca natural:** a grama deita antes do vento, o chão treme antes da pedra, o ar ondula antes do fogo. Se não se ler bem no aparelho, ganha uma cor no chão.
+  - **O poder do selvagem se anuncia** (decidido pelo operador): a mesma habilidade do jogador, com mais tempo para ativar, para dar tempo de ler e planejar. Vale também num PvP.
+    - **Três partes:** preparo (postura, e o elemento se junta no corpo), golpe e brecha, em que ele fica exposto.
+    - **Marca do golpe, em aberto** (operador): talvez o preparo já baste para ler o movimento; ver no aparelho. Se faltar, opções: marca natural (a grama deita antes do vento, o chão treme antes da pedra) ou cor no chão.
     - **O preparo se interrompe:** um esbarrão na hora certa cancela o golpe.
     - **Tempo do preparo:** quase nenhum para o jogador contra a natureza; no selvagem, maior quanto mais forte o golpe; no PvP, intermediário e igual para os dois.
   - Exemplos (proposta): o bisão de terra cava a poça da manada; a garça de água puxa o peixe para o raso; a cobra de fogo aquece a pedra onde dorme; o lobo de vento espalha o cheiro para enganar a presa.
