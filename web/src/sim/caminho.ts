@@ -108,7 +108,7 @@ export function criarCaminho(comandos: Comandos, cfg: { limiares: Limiares; mapa
     const solto = toqueSolto && le.agora() - toqueSolto.t < RETRATO_MS ? toqueSolto : null;
     toqueSolto = null;
     const { ponto, animal, destino } = solto ?? { ponto: noChao, animal: le.animal(), destino: comandos.corpo()?.destinoDoTraco() ?? null };
-    if (destino && toqueAtira(ponto, animal, FOLGA_TOQUE_PX, destino)) comandos.atirar(destino);
+    if (toqueAtira(ponto, animal, FOLGA_TOQUE_PX, destino)) comandos.atirar(destino);
   }
 
   function tratar(eventos: EventoGesto[]): void {

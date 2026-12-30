@@ -84,7 +84,7 @@ describe('o duplo toque e o engasgo', () => {
 
 describe('teclado: Shift segurado', () => {
   it('corre um minuto sem parar', () => {
-    const c = new Corpo(acoesJson as unknown as Defs), t = new ControleTeclado(), comandos = criarComandos(() => ({ corpo: c, mundo, alvos: [] }));
+    const c = new Corpo(acoesJson as unknown as Defs), t = new ControleTeclado(), comandos = criarComandos(() => ({ corpo: c, mundo, alvos: [], comFogo: false }));
     c.pos = v2(640, 640);
     c.rng = new Rng(3);
     t.pressionar('KeyD');

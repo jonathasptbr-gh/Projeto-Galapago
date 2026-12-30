@@ -52,7 +52,7 @@ function distanciaVista(p: Vec2, t: Tocavel): number {
  * que o jogador fez (`Corpo.destinoDoTraco`). Sem a habilidade FOGO, quem
  * recusa o tiro é o comando (`sim/comandos`).
  */
-export function toqueAtira(ponto: Vec2 | null, animal: Tocavel | null, folgaPx: number, destino: Vec2 | null): boolean {
+export function toqueAtira(ponto: Vec2 | null, animal: Tocavel | null, folgaPx: number, destino: Vec2 | null): destino is Vec2 {
   if (ponto && animal && distanciaVista(ponto, animal) - animal.raio <= folgaPx) return false;
   return destino !== null;
 }

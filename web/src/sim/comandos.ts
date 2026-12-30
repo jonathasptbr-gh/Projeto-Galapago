@@ -18,7 +18,7 @@ export interface Comandado {
   mundo: Mundo;
   alvos: Alvo[];
   /** A habilidade FOGO ligada: sem ela, não há tiro. */
-  comFogo?: boolean;
+  comFogo: boolean;
 }
 
 /** O que quem pede pode perguntar ao corpo. */

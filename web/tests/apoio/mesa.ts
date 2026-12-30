@@ -36,7 +36,7 @@ export class Mesa {
     this.corpo.olhar = v2(1, 0);
     this.corpo.autonomia = 'parado';
     this.corpo._autoEspera = 1e9;
-    const reais = criarComandos(() => ({ corpo: this.corpo, mundo: this.mundo, alvos: [], comFogo: opcoes.comFogo }));
+    const reais = criarComandos(() => ({ corpo: this.corpo, mundo: this.mundo, alvos: [], comFogo: opcoes.comFogo ?? false }));
     this.comandos = new Proxy(reais, {
       get: (alvo, nome: keyof Comandos) => (...a: never[]) => {
         if (nome !== 'corpo') this.pedidos.push(nome);
@@ -64,9 +64,9 @@ export class Mesa {
     this.quadro(Math.ceil(s / this.dt - 1e-9));
   }
 
-  descer(p: Vec2 = v2(200, 400), id = 1): void {
+  descer(p: Vec2 = v2(200, 400)): void {
     this.dedo = p;
-    this.caminho.baixar(id, p, this.ms);
+    this.caminho.baixar(1, p, this.ms);
   }
   /** Arrasta o dedo em passos, com um quadro do jogo depois de cada um. */
   arrastar(dx: number, dy = 0, passos = 8): void {

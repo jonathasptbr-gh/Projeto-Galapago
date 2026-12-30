@@ -189,7 +189,7 @@ describe('o que cada pedido recusa', () => {
       (corpo as unknown as Record<string, unknown>)[nome] = (...a: unknown[]) => { vistos.push([nome, a.at(-1)]); return real(...a); };
     }
     let alvos: Alvo[] = [];
-    const c = criarComandos(() => ({ corpo, mundo, alvos })), p = [v2(200, 640), v2(500, 640)];
+    const c = criarComandos(() => ({ corpo, mundo, alvos, comFogo: true })), p = [v2(200, 640), v2(500, 640)];
     alvos = [];
     c.pular();
     c.tracar(p, true);
@@ -200,7 +200,7 @@ describe('o que cada pedido recusa', () => {
   it('o pedido vale no mundo de agora, não no de quando os comandos nasceram', () => {
     const a = new Mesa(), b = new Mesa();
     let quem = a;
-    const c = criarComandos(() => ({ corpo: quem.corpo, mundo: quem.mundo, alvos: [] }));
+    const c = criarComandos(() => ({ corpo: quem.corpo, mundo: quem.mundo, alvos: [], comFogo: false }));
     quem = b;
     c.pular();
     expect([a.corpo.noAr(), b.corpo.noAr()]).toEqual([false, true]);
@@ -208,7 +208,7 @@ describe('o que cada pedido recusa', () => {
 });
 
 it('só `sim/comandos` manda no corpo: dedo, tecla, ensaio e controle novo pedem por ele', () => {
-  const raiz = new URL('../src/', import.meta.url), manda = /(?<!\bcomandos)\??\.(?:comandar|dirigir|tracar|finalizarRota|cancelarRota|cancelarSegurar|_cmd\w+|_iniciarPulo)\(|\.(?:dedoNoTraco|_sprint)\s*=[^=]/;
+  const raiz = new URL('../src/', import.meta.url), manda = /(?<!\bcomandos)\??\.(?:comandar|dirigir|tracar|finalizarRota|cancelarRota|cancelarSegurar|_cmd\w+|_iniciarPulo|_atirar|_\w+Carga)\(|\.(?:dedoNoTraco|_sprint)\s*=[^=]/;
   const quem = (readdirSync(raiz, { recursive: true }) as string[]).filter((f) => f.endsWith('.ts') && manda.test(readFileSync(new URL(f, raiz), 'utf8')));
   expect(quem.map((f) => f.replaceAll('\\', '/')).sort()).toEqual(['sim/comandos.ts', 'sim/corpo.ts']);
 });
