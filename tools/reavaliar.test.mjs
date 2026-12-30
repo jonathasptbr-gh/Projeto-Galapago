@@ -64,3 +64,33 @@ test('sem entrega na janela, acha a última no histórico pelos arquivos do comm
   assert.equal(e.data, '2020-01-03');
   assert.equal(e.foraDaJanela, true);
 });
+
+test('retrabalho por proporção: julga a partir de 10 commits do jogo, amarelo em 25% e vermelho em 33%', (t) => {
+  const raiz = fs.mkdtempSync(path.join(os.tmpdir(), 'galapago-retrabalho-'));
+  t.after(() => fs.rmSync(raiz, { recursive: true, force: true }));
+  fs.mkdirSync(path.join(raiz, 'tools'));
+  for (const nome of ['reavaliar.mjs', 'reavaliar_contas.mjs']) fs.copyFileSync(path.join(RAIZ, 'tools', nome), path.join(raiz, 'tools', nome));
+  const git = (...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', ...args], { cwd: raiz, stdio: 'ignore' });
+  let n = 0;
+  const commits = (quantos, assunto) => {
+    for (let i = 0; i < quantos; i++) {
+      // Um arquivo por commit: o sinal do arquivo quente não entra na conta.
+      fs.mkdirSync(path.join(raiz, 'web/src'), { recursive: true });
+      fs.writeFileSync(path.join(raiz, `web/src/a${++n}.ts`), '');
+      git('add', 'web'); git('commit', '-qm', assunto);
+    }
+  };
+  const medir = () => {
+    const j = JSON.parse(execFileSync('node', ['tools/reavaliar.mjs', '--json'], { cwd: raiz, encoding: 'utf8' }));
+    return [j.retrabalho.casos, j.retrabalho.total, j.nivel, j.sinais.map((s) => s.texto).join()];
+  };
+  git('init', '-q');
+  commits(4, 'conserta a sombra'); commits(5, 'lago novo');
+  assert.deepEqual(medir(), [4, 9, 'VERDE', '']);
+  commits(1, 'rio novo');
+  assert.deepEqual(medir().slice(0, 3), [4, 10, 'VERMELHO']);
+  commits(6, 'mata nova');
+  assert.deepEqual(medir(), [4, 16, 'AMARELO', '4 de 16 commits do jogo consertam ou refazem (25%; amarelo a partir de 25%)']);
+  commits(1, 'flor nova');
+  assert.deepEqual(medir().slice(0, 3), [4, 17, 'VERDE']);
+});

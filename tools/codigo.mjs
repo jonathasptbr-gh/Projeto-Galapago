@@ -2,12 +2,14 @@
 // Guardião do código: o que o compilador não acusa. Offline; usa o TypeScript e o knip de web/node_modules.
 //   node tools/codigo.mjs [raiz]
 //   node tools/codigo.mjs --utilitarios   (o que as contas comuns oferecem: olhar antes de escrever)
+//   node tools/codigo.mjs --divida REGRA  (onde está a dívida de uma regra do padrão de sistema)
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFile } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { copias, numerosRepetidos, oferta, semCapa } from './copias.mjs';
+import { REGRAS, conferir, medir } from './padrao.mjs';
 
 const RAIZ = fileURLToPath(new URL('../', import.meta.url));
 const daWeb = createRequire(path.join(RAIZ, 'web/package.json'));
@@ -465,8 +467,8 @@ export function carregar(raiz) {
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
-    const [alvo] = process.argv.slice(2);
-    const raiz = path.resolve(alvo && alvo !== '--utilitarios' ? alvo : RAIZ);
+    const [alvo, qual] = process.argv.slice(2);
+    const raiz = path.resolve(alvo && !alvo.startsWith('--') ? alvo : RAIZ);
     if (alvo === '--utilitarios') {
       const fontes = [...carregar(raiz)].filter(([f]) => /^web\/src\/.*\.ts$/.test(f)).map(([f, t]) => abrir(f, t));
       console.log(oferta(fontes).join('\n'));
@@ -474,13 +476,24 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
       for (const { valor, onde } of numerosRepetidos(fontes)) console.log(`  ${valor}: ${onde.join(', ')}`);
       process.exit(0);
     }
+    if (alvo === '--divida') {
+      if (!(qual in REGRAS)) throw new Error(`\`--divida\` pede uma regra: ${Object.keys(REGRAS).join(', ')}`);
+      const { achados } = medir(carregar(raiz), abrir);
+      console.log(achados.filter(x => x.regra === qual).map(x => `${x.arquivo}:${x.linha} ${x.chave}`).join('\n'));
+      process.exit(0);
+    }
     const voltas = Promise.all([knip(raiz, false), knip(raiz, true)]);
     voltas.catch(() => {}); // Rejeição tratada no `await`, abaixo; aqui só não derruba antes.
-    const { erros, soTeste, total, repetidos } = verificar(carregar(raiz));
+    const arquivos = carregar(raiz);
+    const { erros, soTeste, total, repetidos } = verificar(arquivos);
+    const padrao = conferir(raiz, arquivos, abrir);
+    erros.push(...padrao.erros);
     erros.push(...configDoKnip(fs.readFileSync(path.join(raiz, 'web/knip.json'), 'utf8'), fs.readdirSync(path.join(raiz, 'web'))));
     erros.push(...morto(...await voltas, soTeste));
+    for (const e of padrao.avisos) console.warn(`aviso (revert): ${e.arquivo}:${e.linha}: [${e.regra}] ${e.mensagem}`);
     for (const e of erros) console.error(`${e.arquivo}:${e.linha}: [${e.regra}] ${e.mensagem}`);
     console.log(`código: ${erros.length} erro(s); exceções: ${Object.entries(total).map(([m, n]) => `@${m} ${n}`).join(', ')}; aviso: ${repetidos.length} números de hash repetidos (\`--utilitarios\` os lista)`);
+    console.log(`padrão de sistema, contra ${padrao.regua}: ${padrao.placar.join(', ')} (\`--divida REGRA\` diz onde)`);
     process.exitCode = erros.length ? 1 : 0;
   } catch (e) {
     console.error(`código: não foi possível verificar: ${e.message}`);

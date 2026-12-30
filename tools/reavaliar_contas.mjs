@@ -25,3 +25,18 @@ export function contarCommits(listas) {
   const base = n.total - n.outros;
   return { ...n, docsShare: base ? (n.soDocs + n.misto / 2) / base : 0 };
 }
+
+/** O título diz conserto: bug, conserto, correção, corrige, refaz, desfaz, reverte ou o código de um bug (`B12`). */
+const CONSERTO = /(?<![\p{L}\p{N}])(?:bugs?|consert\p{L}*|corre[cç][aãoõ]\p{L}*|corrig\p{L}*|refaz\p{L}*|desfaz\p{L}*|revert\p{L}*|B\d+\p{L}?)(?![\p{L}\p{N}])/iu;
+/** Achado da revisão, consertado antes de publicar, é o método funcionando: o lote dela sai da conta; a correção dela conta como commit comum. */
+const LOTE_DA_REVISAO = /lote \d+ da revis/i, CORRECAO_DA_REVISAO = /corre\p{L}+ da revis\p{L}+/giu;
+
+/** Que parte dos commits que tocam o código do jogo (`{ assunto, files }`) é conserto. Merge não traz arquivo e fica fora. */
+export function contarRetrabalho(commits) {
+  const doJogo = commits.filter((c) => c.files.some((f) => f.startsWith('web/src/')) && !LOTE_DA_REVISAO.test(c.assunto));
+  const casos = doJogo.filter((c) => CONSERTO.test(c.assunto.replace(CORRECAO_DA_REVISAO, ''))).length;
+  return { total: doJogo.length, casos, share: doJogo.length ? casos / doJogo.length : 0 };
+}
+
+/** `vermelho`, `amarelo` ou `null`, a partir de cada limite. */
+export const nivelDe = (valor, { amarelo, vermelho }) => (valor >= vermelho ? 'vermelho' : valor >= amarelo ? 'amarelo' : null);

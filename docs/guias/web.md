@@ -34,15 +34,15 @@ O Playwright abre o próprio preview. Onde o Chromium da máquina tem outra revi
 `tools/codigo.mjs` barra no gate o que o compilador deixa passar: função sem leitor no jogo (pelo knip, [`knip.json`](../../web/knip.json)), interruptor que ninguém troca, comentário `/** … */` solto,
 botão citado que não existe, simulação que usa tela, relógio ou sorteio e conta que já existe em outro lugar. O erro diz o que fazer.
 
-- **Exceção** é marca com motivo no JSDoc da própria declaração:
-  - `@soTeste motivo`: só teste usa;
+- **Exceção** é marca com motivo no JSDoc da própria declaração; `@soTeste motivo` diz que só teste usa, e há mais duas:
   - `@impuro performance: motivo`: a simulação toca só aquilo de fora, sem mudar o resultado;
   - `@copia smoothstep: motivo`: juntar mudaria número, imagem ou custo por quadro.
 - O número de marcas é exato, em `TETO` no script: pôr ou tirar uma aparece no diff.
+- **Padrão de sistema** (`tools/padrao.mjs`, `tools/divida.mjs`): as regras e a dívida que só desce, no [guia dele](sistema.md#guardião).
 - **Cópia** (`tools/copias.mjs`): conta comum escrita à mão, função de corpo igual (também em GLSL) ou constante com o mesmo nome e valor. Hash repetido é só aviso: os da simulação são parecidos de propósito, e juntar muda o mundo. `--utilitarios` lista as contas que já existem.
 - **Chave de otimização à espera do operador** leva `[decisão: <título>]` ([chaves](medicao.md#chaves-de-desempenho)).
 - **Não vê** (é do revisor): método morto em classe, função morta que outra morta chama ou com nome de variável do arquivo, export sem uso em `main.ts` e `prefetch_worker.ts`, função pendurada em `__GALAPAGO__`, conta igual escrita de outro jeito, cópia em teste ou em `tools/`, motivo inventado.
-- **Já recusados:** ESLint e Biome (2 de 190 achados reais, milhares de alarmes), TypeScript mais rígido, trava de tamanho no `main.ts` e dividir `corpo.ts`, `hidrografia.ts` ou `mundo_chunks.ts` (erram menos por linha que a média).
+- **Já recusados:** ESLint e Biome (2 de 190 achados reais, milhares de alarmes), TypeScript mais rígido e dividir `corpo.ts` ou `hidrografia.ts` (erram menos por linha que a média).
 
 ### Testes que provam
 

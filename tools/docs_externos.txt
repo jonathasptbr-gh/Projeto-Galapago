@@ -12,3 +12,5 @@ extraHeader
 briefing.md
 dados.json
 resetsAt
+# Nasce na sessão 4 da organização.
+web/src/sistemas/lista.ts

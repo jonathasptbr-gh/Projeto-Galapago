@@ -29,7 +29,7 @@ O [contrato](../AGENTS.md) diz o que vale; aqui fica o como.
 | só documentação | `tools/docs.sh` (roda `tools/docs.mjs` e os testes dele) |
 | edição de texto | `tools/patch.sh --check <arquivo> <antigo> <novo>` antes de gravar (`tools/patch.mjs`); o lote (`-`) é atômico |
 | iteração da simulação (em `web/`) | `pnpm exec vitest run tests/<arquivo>.test.ts` |
-| sobras, chaves, comentários, pureza e cópias | `node tools/codigo.mjs` ([guia web](guias/web.md#guardião-do-código)) |
+| sobras, chaves, comentários, pureza, cópias e [padrão de sistema](guias/sistema.md#guardião) | `node tools/codigo.mjs` ([guia web](guias/web.md#guardião-do-código)) |
 | o teste percebe o erro? | `node tools/quebra.mjs`; em correção de bug, `--desfaz` ([guia web](guias/web.md#testes-que-provam)) |
 | tipos (em `web/`) | `pnpm exec tsc --noEmit` |
 | fechamento de código | `tools/testes.sh enxuto`, o que segura a publicação; sem argumento, a suíte inteira |
@@ -89,6 +89,7 @@ A pergunta 3 começa pela saída de `node tools/quebra.mjs` (em correção de bu
 5. **Sobra:** o que perdeu o último uso no jogo? Que opção não pode mais ter outro valor?
 6. **Custo:** o que passou a rodar por quadro, por troca de janela ou na suíte?
 7. **Texto:** comentário e guia dos arquivos tocados ainda são verdade?
+8. **Lugar:** o estado novo tem dono ([sistema](guias/sistema.md)), ou só mudou de arquivo? O que este passo lê já foi escrito neste quadro ou é do anterior? O próximo animal entraria sem tocar neste arquivo?
 
 - O revisor aponta também regressão, pedido que faltou e regra do contrato ferida; sugestão de estilo não vira fila. Defeito que já existia vem à parte e é sobra vista (§Documentar).
 - A sessão corrige cada achado ou o descarta com motivo no relatório. Código mudado depois da revisão pede nova olhada, com o mesmo rigor: revisor parado há mais de 5 minutos não se chama de novo; abre-se outro, só com os achados e o diff da correção.

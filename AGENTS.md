@@ -6,7 +6,7 @@ O que vale sempre. O como está no [protocolo](docs/PROTOCOLO-AGENTES.md); o que
 
 - Jogo web: TypeScript + three.js, mobile-first, PWA. O Godot saiu e não volta.
 - **Visão:** um jogo sobre manter o equilíbrio de um mundo vivo, explorando-o na forma dos animais e descobrindo o que cada um faz com cada elemento. **Foco: o esqueleto jogável** — o núcleo em versão crua sobre o mundo de hoje, antes de mais mundo e de acabamento ([conceito](docs/conceito/README.md)).
-- Código em `web/`: simulação pura em `web/src/sim/`, desenho e entrada em `web/src/`. Dados de design em `dados/`.
+- Código em `web/`: simulação pura em `web/src/sim/`, desenho e entrada em `web/src/`. Dados de design em `dados/`: animal, elemento e habilidade novos entram por ali e por peças próprias, sem mexer nos sistemas.
 - Rodar: `cd web && pnpm install && pnpm dev`. Gate: `tools/testes.sh` (guardiões dos docs e do código, testes e build); só docs: `tools/docs.sh`.
 - Publicação: o push em `main` roda o gate enxuto (`.github/workflows/web.yml`) e publica no GitHub Pages; o completo (`lentos.yml`) roda em seguida e marca a versão estável. O site serve o SHA em `version.json` (`tools/estado.sh --ci`).
 
@@ -53,7 +53,7 @@ Cada uma só muda com o operador (regra do operador).
 ## Regras do código
 - **Editar texto:** `edit` (ferramenta) ou `tools/patch.sh <arquivo> <antigo> <novo>` — `--check` simula, e a troca é recusada se o texto antigo faltar ou aparecer mais de uma vez. Nunca cirurgia de string com `python3 - <<'PY'` ou `sed -i`: corrompe em silêncio e não confere unicidade.
 - Repositório **público**: nenhum segredo, token ou credencial em commit, documento ou chat.
-- **Duas camadas:** `web/src/sim/` é lógica pura e determinística, sem DOM, `three` nem `Math.random`; regra nova de jogo mora ali e ganha teste.
+- **Duas camadas:** `web/src/sim/` é lógica pura e determinística, sem DOM, `three` nem `Math.random`; regra nova de jogo mora ali e ganha teste. A ligação é um arquivo por sistema ([formato](docs/guias/sistema.md)), o único que muda o próprio estado; o `main.ts` não ganha estado nem regra.
 - **Preservação:** limpeza e refatoração não reduzem funções, mecânicas, assets nem qualidade visual sem decisão do operador.
 - **Procurar antes de escrever**, pela constante e pela forma, não só pelo nome. Se já existe e é privado, exportar; quem extrai migra os usos.
 - **Git:** `git add <caminhos>` explícitos, nunca `-A`, `.` ou `commit -a`; commits seriais; não usar `checkout`, `reset`, `stash`, `clean` ou `restore` para apagar ou desfazer trabalho.
@@ -79,7 +79,7 @@ Não há histórico, diário, relatório nem fila de resíduos: o git guarda. Bu
 
 #### Guias
 
-- [web](docs/guias/web.md) (≤200), [desenho](docs/guias/render.md) (≤250), [medição](docs/guias/medicao.md) (≤160), [mundo](docs/guias/mundo.md) (≤200), [água](docs/guias/agua.md) (≤550), [clima, vento e fogo](docs/guias/clima.md) (≤350), [flora](docs/guias/flora.md) (≤380), [criatura e controles](docs/guias/criatura.md) (≤400), [fauna](docs/guias/fauna.md) (≤280), [arte, modelos e som](docs/guias/arte.md) (≤200).
+- [web](docs/guias/web.md) (≤200), [sistema](docs/guias/sistema.md) (≤80), [desenho](docs/guias/render.md) (≤250), [medição](docs/guias/medicao.md) (≤160), [mundo](docs/guias/mundo.md) (≤200), [água](docs/guias/agua.md) (≤550), [clima, vento e fogo](docs/guias/clima.md) (≤350), [flora](docs/guias/flora.md) (≤380), [criatura e controles](docs/guias/criatura.md) (≤400), [fauna](docs/guias/fauna.md) (≤280), [arte, modelos e som](docs/guias/arte.md) (≤200).
 
 #### Conceito
 

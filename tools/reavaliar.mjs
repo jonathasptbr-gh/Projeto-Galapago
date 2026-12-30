@@ -12,14 +12,14 @@ const LIMITES = {
   entregaDias: { amarelo: 6, vermelho: 11 },   // dias desde o último commit no produto
   docsShare:   { amarelo: 0.55, vermelho: 0.7 }, // fração de commits que mexem em docs
   quenteShare: { amarelo: 0.45, vermelho: 0.6 }, // um só arquivo em ≥45% dos commits = vaivém
-  retrabalho:  { amarelo: 3, vermelho: 6 },    // commits que assumem refazer/consertar
+  retrabalho:  { amarelo: 0.25, vermelho: 0.33, minimo: 10 }, // fração dos commits do jogo que conserta ou refaz; com menos que o mínimo, não julga
   arvoreSuja:  { amarelo: 6 },                 // arquivos MODIFICADOS sem commit (novo não conta)
 };
 
 import { execSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { CAMINHOS_PRODUTO, DOC, PRODUTO, contarCommits } from './reavaliar_contas.mjs';
+import { CAMINHOS_PRODUTO, DOC, PRODUTO, contarCommits, contarRetrabalho, nivelDe } from './reavaliar_contas.mjs';
 
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2);
@@ -35,8 +35,6 @@ for (let i = 0; i < args.length; i++) {
 
 const git = (cmd) => execSync(`git -c safe.directory='*' ${cmd}`, { cwd: RAIZ, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 const gitOk = (cmd) => { try { return git(cmd); } catch { return ''; } };
-
-const RETRABALHO = /\b(reverte|desfaz|refaz|conserta|corrige o que|de novo|retrabalho|revert)\b/i;
 
 const hojeIso = new Date().toISOString();
 const desde = new Date(Date.now() - dias * 86400_000).toISOString();
@@ -80,7 +78,7 @@ const { total, soDocs, produto, misto, outros, docsShare } = contarCommits(commi
 const toques = new Map();
 for (const c of commits) for (const f of c.files) toques.set(f, (toques.get(f) || 0) + 1);
 const quentes = [...toques].sort((a, b) => b[1] - a[1]).slice(0, 3);
-const retrabalho = commits.filter((c) => RETRABALHO.test(c.assunto)).length;
+const retrabalho = contarRetrabalho(commits);
 const estadoArvore = (gitOk('status --porcelain') || '').split('\n').filter(Boolean);
 const sujos = estadoArvore.filter((l) => !l.startsWith('??')).length;
 const novos = estadoArvore.length - sujos;
@@ -96,8 +94,9 @@ const pior = quentes[0];
 const quenteShare = total && pior ? pior[1] / total : 0;
 if (pior && quenteShare >= LIMITES.quenteShare.vermelho) marcar('vermelho', `${pior[0]} em ${pior[1]} de ${total} commits (${Math.round(quenteShare * 100)}%) — vaivém concentrado no mesmo ponto`);
 else if (pior && quenteShare >= LIMITES.quenteShare.amarelo) marcar('amarelo', `${pior[0]} em ${pior[1]} de ${total} commits (${Math.round(quenteShare * 100)}%) — olhar se é iteração ou vaivém`);
-if (retrabalho >= LIMITES.retrabalho.vermelho) marcar('vermelho', `${retrabalho} commits declaram refazer/consertar (limite ${LIMITES.retrabalho.vermelho})`);
-else if (retrabalho >= LIMITES.retrabalho.amarelo) marcar('amarelo', `${retrabalho} commits declaram refazer/consertar`);
+const pct = (x) => `${Math.round(x * 100)}%`;
+const nivelRetrabalho = retrabalho.total < LIMITES.retrabalho.minimo ? null : nivelDe(retrabalho.share, LIMITES.retrabalho);
+if (nivelRetrabalho) marcar(nivelRetrabalho, `${retrabalho.casos} de ${retrabalho.total} commits do jogo consertam ou refazem (${pct(retrabalho.share)}; ${nivelRetrabalho} a partir de ${pct(LIMITES.retrabalho[nivelRetrabalho])})`);
 if (sujos >= LIMITES.arvoreSuja.amarelo) marcar('amarelo', `${sujos} arquivo(s) modificado(s) sem commit — fechar antes de abrir frente nova`);
 
 const nivel = sinais.some((s) => s.nivel === 'vermelho') ? 'VERMELHO' : sinais.length ? 'AMARELO' : 'VERDE';
@@ -121,7 +120,7 @@ console.log(ultimaEntrega
   : 'entrega de produto: nenhuma no histórico');
 console.log(`commits: ${total} · produto ${produto} · misto ${misto} · só-docs ${soDocs} · outros ${outros} · docs ${Math.round(docsShare * 100)}%`);
 if (quentes.length) console.log('quentes: ' + quentes.map(([f, n]) => `${f} ${n}×`).join(' · '));
-console.log(`retrabalho declarado: ${retrabalho} · árvore: ${sujos} modificado(s) · ${novos} novo(s)`);
+console.log(`retrabalho: ${retrabalho.casos} de ${retrabalho.total} commits do jogo (${pct(retrabalho.share)})${retrabalho.total < LIMITES.retrabalho.minimo ? ', poucos para julgar' : ''} · árvore: ${sujos} modificado(s) · ${novos} novo(s)`);
 console.log(`VEREDITO: ${nivel} — ${veredito}`);
 for (const s of sinais) console.log(`  • ${s.texto}`);
-if (nivel !== 'VERDE') console.log('gatilho: parar o item atual e decidir — retomar, cortar escopo ou trocar de método (ver protocolo, "Reavaliar").');
+if (nivel !== 'VERDE') console.log('gatilho: parar o item atual e decidir — retomar, cortar escopo ou trocar de método.');

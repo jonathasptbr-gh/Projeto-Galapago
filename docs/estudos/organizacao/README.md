@@ -1,7 +1,7 @@
 # Organização: padrão de código e de documentos para o jogo crescer
 
 Estado: aberto
-Destino: **aprovado pelo operador em 30/12, com exclusividade**: nada novo se cria antes de ele acabar. O padrão que ficar vai ao contrato, ao [protocolo](../../PROTOCOLO-AGENTES.md) e aos guias; a linha da sessão sai daqui quando ela publica, e a pasta, com a última.
+Destino: **aprovado pelo operador em 30/12, com exclusividade**: nada novo se cria antes de ele acabar. O padrão está no [guia de sistema](../../guias/sistema.md), que o guardião cobra; a linha da sessão sai daqui quando ela publica, e a pasta, com a última.
 
 O operador quer um padrão que reduza defeitos e deixe o jogo crescer, antes dos trabalhos criativos novos.
 
@@ -23,24 +23,16 @@ O operador quer um padrão que reduza defeitos e deixe o jogo crescer, antes dos
 - **Tamanho sozinho não é defeito:** os rios e o corpo erram menos por linha que a média destes. Dividi-los só pelo tamanho seria risco sem ganho.
 - **A sobrevivência antiga** soma ~5.600 linhas nos arquivos próprios, fora o que está no central, nos testes e nos guias.
 - **Documentos:** quatro guias estão no teto de linhas, e o guardião confere forma, não verdade.
-
-## O padrão a escrever (sessão 1)
-
-- **Sistema:** todo sistema do jogo tem o mesmo formato (nascer, passo, desenho, troca de janela, gravar, sumir) e se inscreve numa lista ordenada. O arquivo central só percorre a lista.
-- **Dono único:** cada estado tem um dono; os outros pedem a ele. Nenhuma variável solta nova no arquivo central.
-- **Conteúdo é dado:** animal, elemento e habilidade novos entram por dados e peças, sem mexer nos sistemas.
-- **Guardião:** cobra o que for regra (quem pode importar quem, central que não cresce, teste com nome de comportamento). O que não der para cobrar vira pergunta da revisão.
-- **Guia:** o mesmo esqueleto em todos (o que é, regras, arquivos, armadilhas, como conferir), um assunto por guia, com teto que caiba.
+- **A dívida que só desce** ([regras](../../guias/sistema.md#guardião)), na abertura: CENTRAL 697, ESTADO 98, DONO 84, CICLO 56, LEQUE 6, ESPECIE 97, TESTE 1.024; o `main.ts` com 4.100 linhas de código.
 
 ## As sessões
 
-Uma por lote, cada uma publica sozinha e prova que o jogo ficou igual. As que mexem no `main.ts` são em série. Todas antes do esqueleto, nesta ordem: **1**; **2**; **3 e 8**; **4 e 9**; **7 e 10**; **6 e 5**.
+Uma por lote, cada uma publica sozinha e prova que o jogo ficou igual. As que mexem no `main.ts` são em série. Todas antes do esqueleto, nesta ordem: **2**; **3 e 8**; **4 e 9**; **7 e 10**; **6 e 5**.
 
 - **Como abrem** (operador): Opus, esforço alto; com ultracode só nas mais arriscadas (**4, 7, 8 e 9**). Ele só liga quando o operador digita a palavra na própria sessão; por isso essas abrem paradas, com o pedido pronto, e esperam o aval dele. As outras começam sozinhas.
 
 | nº | sessão | o que entrega | pronto quando |
 |---|---|---|---|
-| 1 | **Padrão** | o texto acima fechado com o operador, no contrato e no guardião; o alarme do método por proporção | um caso errado de cada regra é barrado |
 | 2 | **Retirada** | saem a opção SOBREVIVÊNCIA e tudo o que só serve a ela; antes, a lista do que o jogo novo aproveita (barra, comer, postura de ameaça). A pausa sai com o relatório, e nada pausa por enquanto (operador) | o jogo é o de hoje com a opção desligada |
 | 3 | **Comandos** | ações separadas do gesto, fora do arquivo central | caminho e teclado pedem as mesmas ações, com o mesmo resultado |
 | 4 | **Central, parte 1** | laço, criatura, entrada e câmera no formato novo | sistema novo entra sem editar o laço |
@@ -54,14 +46,28 @@ Uma por lote, cada uma publica sozinha e prova que o jogo ficou igual. As que me
 - **Rios e corpo:** `hidrografia.ts` só se a sessão 9 apontar; `corpo.ts` se refaz na etapa das formas (E6b), como corpo comum.
 - **Os guias por último:** cada sessão corrige o que tocou, e a 5 confere tudo com o código já no lugar. **Acabada a última, abre a E6a.**
 
+### O que cada uma precisa saber
+
+- **2:** o que muda a linha de base é ela; logo depois, repetir a régua de escala, abaixo.
+- **4, 7 — jogo meio migrado:** `jogo` é um objeto só, de leitura viva, feito dentro de uma função do `main.ts` (no topo, cada campo contaria no CENTRAL).
+  O que ainda é do central já entra na forma que o dono vai ter (`clima: { get chuva() { … } }`), e o migrado lê o que nasceu; migrar troca essa linha.
+  O que o central ainda guarda também responde a `mudou`: entra na lista como um sistema só, o primeiro, e encolhe a cada migração.
+- **4 — avisador, preparador e marcas de fase** ficam fora da pasta dos sistemas, que o guardião cobra inteira. Cada parte de `jogo` que ganha dono ganha linha em `DONO_DA_PARTE`; `janela.mundo` é do chão, e a água de hoje escreve em peças da grama.
+- **4, 7 — mover:** o bloco vira função no lugar onde está, e só depois muda de arquivo. O teste que lê o texto do trecho vira antes teste de comportamento, verde no código velho. Nome e ordem mudam em outro lote.
+- **4, 7 — atrasos de um quadro que ficam:** o fogo lê água, tiros e janela deste quadro, e clima, vento, neve e câmera do anterior; o abalo de cratera, fogo e água chega aos bichos no quadro seguinte.
+  O caçador ainda põe evento no corpo depois do passo dele: ler os eventos só depois da troca de janela.
+- **4, 7 — prova de jogo igual:** dois builds no mesmo navegador, relógio e sorteio fixos, comparando quadro a quadro o que vai à placa de vídeo e o estado. O laço cortado em 18 linhas deu 0 de 150 quadros diferentes.
+  Ela é cega a quase toda troca de linhas vizinhas (acusou 3 de 17): pede roteiros mais ricos e um teste que trave a ordem.
+- **Ordem da 4:** o laço em linhas; `jogo` e `jogo.chao`; `syncViews` partido; câmera; entrada; criatura. Ela acrescenta ao guardião TELA e MUNDO: só o dono do chão importa conta que o jogo pode desmentir (altura, leito, lâmina, borda da água); a que só depende da semente, qualquer um.
+- **Ordem da 7:** som; clima e vento; chão; flora; fogo; fauna; água; tela e sombra; save; medição; por último, o coordenador e o boot.
+- **Rascunhos que servem**, no ramo `claude/organizacao-1-papel`, que não vai ao `main`, na pasta `prototipo/`: os scripts da prova e da régua e, em `papel_v2/`, os tipos, a lista com o laço inteiro e fogo, água e fauna no formato, compilados juntos. `AJUSTES.md` diz o que o papel ensinou.
+
 ## Como saber que deu certo
 
-- **Escala:** medir hoje e depois quantos arquivos se tocam para pôr um sistema, um animal e uma habilidade. A meta do animal novo é só dados, peças e o instinto dele.
-- **Defeitos:** a mesma contagem de consertos, 14 dias depois. A meta é o central sair de 41% para menos de 15%.
+- **Escala, a linha de base** (arquivos do jogo tocados para pôr um conteúdo): sistema, mediana de 6,5, com o `main.ts` em 12 de 12; caçador, 3 de código e 1 de dado (5 com botão); microfauna, 3 e 1; animal do cenário, 2 e 1 ou 2; habilidade, 8 e 2.
+- **Régua:** pôr um conteúdo fictício, editar até compilar e contar à parte dado, arquivo novo, linha de índice e **arquivo de sistema editado**. A meta é zero no último. A sessão 4 mede sistema, habilidade e um segundo corpo mandado por roteiro; microfauna e cenário só mudam na 7.
+- **Defeitos** (operador), 14 dias depois: dos 77 consertos que eram defeito de verdade, 27 eram esquecimento ou dois donos, e a meta é a metade; 16 repetiam a mesma pergunta, e a meta é no máximo 1 em 20.
+  A parte do central nos consertos não é meta: cai só de mover código. Só informa: arquivos por conserto, mediana de 4 hoje.
 - **Parar:** se a sessão 4 não diminuir os arquivos tocados por mudança, o formato está errado, e a 7 não abre.
 
 Nenhum padrão garante zero defeito. O que ele garante é que o defeito fique num lugar só e que o guardião barre o tipo que já aconteceu.
-
-## Decidido com o plano
-
-Duas recusas antigas do [guia web](../../guias/web.md#guardião-do-código) reabrem: trava de tamanho no `main.ts` e dividir `mundo_chunks.ts`.
