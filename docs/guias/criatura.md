@@ -255,7 +255,7 @@ Dados: `necessidades.json`
 |---|---|
 | fome | as habilidades não saem |
 | sede | não corre nem dá bote, e anda devagar (`fraco_velocidade`) |
-| sono | procura copa perto por uns segundos, sem ouvir o jogador; sem copa, apaga onde está e ignora traço e toques. Acorda com o sono cheio, no toque nela a partir de `sono_acorda_toque`, ou com um golpe |
+| sono | procura copa perto por uns segundos, sem ouvir o jogador; sem copa, apaga onde está e ignora traço e toques. Acorda com o sono cheio, no toque nela a partir de `sono_acorda_toque` |
 
 - **Fogo:** célula em chamas não a fere; no passeio ela só não entra nela, a não ser com a habilidade FOGO ligada (`imuneAoFogo`).
 - **Morte:** a tela escurece com a causa e o jogo recomeça na mesma semente, na origem e na data inicial do calendário, como bola de pelo. As edições do relevo ficam; a [vida salva](#salvar-a-vida-e5c) é apagada.
@@ -320,7 +320,7 @@ Arquivos: `sim/frio_sono.ts`
 Números no bloco `frio_sono` de [`necessidades.json`](../../dados/necessidades.json).
 
 - **Dormir é tocar nela.** De dia só com sono baixo; à noite, com mais folga. Mandar andar ou tocar nela de novo acorda; dormindo, ela não passeia sozinha. Com o sono no que cabe na vida de agora e com luz, acorda sozinha. Dormindo ou atordoada, ela não morde.
-- **Golpe ou fogo a acordam**, com o aviso, sem fuga: ela só não fica dentro das chamas. Vale mesmo apagada de exaustão ou a caminho da copa.
+- **Golpe ou fogo a acordam**, com o aviso, sem fuga: ela só não fica dentro das chamas. Vale mesmo apagada de exaustão ou a caminho da copa. Hoje nada a golpeia nem a queima; as regras de golpe daqui estão sem uso.
 - **Quase sem sono** (abaixo de `golpe_desmaia_abaixo`), o golpe só a acorda por `golpe_desmaia_s`: ela obedece e desmaia de novo no lugar, com o aviso.
 - **O prazo do desmaio** recomeça a cada golpe; queimando ela segue acordada, também se o sono zera ali, e o prazo conta do fim do fogo. Deitar nesse meio-tempo não evita o desmaio.
 - **Abrigo:** dormindo debaixo de copa cheia o sono volta duas vezes mais rápido. Contam a copa e a [árvore caída](flora.md#árvores-caídas), não a moita. A regra aceita toca, mas o jogo não tem nenhuma. Dormindo, fome e sede caem menos.
@@ -350,7 +350,7 @@ Números no bloco `e3c` de [`frutos.json`](../../dados/frutos.json). O ciclo e o
 
 Arquivos: `sim/fases.ts`
 
-Números no bloco `fases` de [`necessidades.json`](../../dados/necessidades.json). Três fases, **bola de pelo**, **filhote** e **adulto**, mudam tamanho, velocidade, pulo, resistência ao frio e dano. As duas primeiras duram uma troca de lua cada, no relógio das necessidades.
+Números no bloco `fases` de [`necessidades.json`](../../dados/necessidades.json). Três fases, **bola de pelo**, **filhote** e **adulto**, mudam tamanho, velocidade, pulo e resistência ao frio. As duas primeiras duram uma troca de lua cada, no relógio das necessidades.
 
 - **Vivência:** o que ela faz conta no dia e na semana: correr, nadar, passar frio, caçar, comer fruta, usar habilidade. O `ref` diz quanto de cada uma vale um ponto.
 - **Relatório:** abre quando ela **dorme à noite** (exausta, só depois de deitar), uma vez por noite, e pausa o jogo: corpo, bichos, relógio, chão, fogo, chuva nas poças, rastro na água e folha molhada seguem de onde estavam ao fechar.

@@ -2461,7 +2461,7 @@ function quadroDaMarca(): void {
     if ((marcaQuadros = (marcaQuadros + 1) % 15) !== 0) return;
     const l = { x: comidaMarcada.x, z: comidaMarcada.z };
     const ainda = tempo ? procurarComida(l.x, alturaChaoEm(l), l.z, fracaoDoAno(tempo.estado()), 0.3, 2.2) : null;
-    // a marca que não é de bicho inimigo sai também quando o alvo sai da tela
+    // a marca sai também quando o alvo sai da tela
     if (!ainda || !sobrevivencia.ligada() || !naTelaMundo(l.x, alturaChaoEm(l), l.z)) {
       corpo.marcar('');
       comidaMarcada = null;
@@ -4112,7 +4112,7 @@ function quadroDoLoop(now: number): void {
     return;
   }
 
-  // E5: o relatório noturno aberto pausa o corpo, o perigo e o relógio.
+  // E5: o relatório noturno aberto pausa o corpo e o relógio.
   const pausa = sobrevivencia.pausado();
   if (gestos) {
     // Na pausa o dedo não desenha nem segura: o gesto acaba, e o caminho já desenhado fica.

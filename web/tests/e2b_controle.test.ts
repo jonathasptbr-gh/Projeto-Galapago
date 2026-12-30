@@ -5,7 +5,7 @@ import { Corpo, type Defs } from '../src/sim/corpo';
 import { type Terrenos, Mundo } from '../src/sim/mundo';
 import { Rng } from '../src/sim/rng';
 import {
-  type Tocavel, chaveHabilidade, destinoDoBote, marcaValida, resolverToque, seletorInicial,
+  type Tocavel, chaveHabilidade, destinoDoBote, imuneAoFogo, marcaValida, resolverToque, seletorInicial,
 } from '../src/sim/marca';
 import { Necessidades, type DefsNecessidades } from '../src/sim/necessidades';
 import { distance, v2 } from '../src/sim/vec';
@@ -76,6 +76,10 @@ describe('E2b — o toque marca, não anda', () => {
     expect(marcaValida('comida:0', T)).toBe(true);
     expect(marcaValida('comida:0', T.filter((t) => t.id !== 'comida:0'))).toBe(false);
     expect(marcaValida('', T)).toBe(false);
+  });
+
+  it('R42: só com a habilidade FOGO ela entra nas chamas', () => {
+    for (const fogo of [true, false]) expect(imuneAoFogo({ fogo })).toBe(fogo);
   });
 
   it('o seletor do jogo começa com as quatro DESLIGADAS e lê o que foi salvo', () => {

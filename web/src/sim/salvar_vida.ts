@@ -7,7 +7,7 @@
  * dormindo, molhada); fase e idade, as escolhas, os pesos, a vivência do dia,
  * da semana e do adulto e as mudanças das luas; afinidade e recusas; o relógio
  * do jogo; e a posição e o rumo dela na semente em que estava.
- * Não entra: caçadores e microfauna (voltam pela regra da janela), o que foi
+ * Não entra: microfauna (volta pela regra da janela), o que foi
  * comido no mundo (memória do mundo é músculo) e as opções de ⚙ (têm as
  * chaves delas). A morte apaga a vida guardada.
  *

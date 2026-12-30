@@ -15,7 +15,7 @@ Arquivos: `sim/microfauna.ts`
 
 Dados: `microfauna.json`
 
-**Comida é abundante e só varia de qualidade:** quanto mais comum, mais fraca (regra do operador). A `escada` diz o quanto cada item repõe, da grama à presa. A microfauna é cenário com o comportamento mínimo: livre no lugar dela, fugindo ou escondida.
+**Comida é abundante e só varia de qualidade:** quanto mais comum, mais fraca (regra do operador). A `escada` diz o quanto cada item repõe, da grama ao bicho miúdo. A microfauna é cenário com o comportamento mínimo: livre no lugar dela, fugindo ou escondida.
 
 | bicho | onde | como se pega | foge para |
 |---|---|---|---|
