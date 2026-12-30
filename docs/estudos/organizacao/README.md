@@ -36,12 +36,12 @@ O operador quer um padrão que reduza defeitos e deixe o jogo crescer, antes dos
 
 Uma por lote, cada uma publica sozinha e prova que o jogo ficou igual. As que mexem no `main.ts` são em série. Todas antes do esqueleto, nesta ordem: **1**; **2**; **3 e 8**; **4 e 9**; **7 e 10**; **6 e 5**.
 
-- **Como abrem** (operador): Opus, esforço alto, com ultracode. Ele só liga quando o operador digita a palavra na própria sessão; por isso a gerência abre a sessão parada, com o pedido pronto, e ela espera o aval dele.
+- **Como abrem** (operador): Opus, esforço alto; com ultracode só nas mais arriscadas (**4, 7, 8 e 9**). Ele só liga quando o operador digita a palavra na própria sessão; por isso essas abrem paradas, com o pedido pronto, e esperam o aval dele. As outras começam sozinhas.
 
 | nº | sessão | o que entrega | pronto quando |
 |---|---|---|---|
 | 1 | **Padrão** | o texto acima fechado com o operador, no contrato e no guardião; o alarme do método por proporção | um caso errado de cada regra é barrado |
-| 2 | **Retirada** | saem a opção SOBREVIVÊNCIA e tudo o que só serve a ela; antes, a lista do que o jogo novo aproveita (barra, comer, postura de ameaça) | o jogo é o de hoje com a opção desligada |
+| 2 | **Retirada** | saem a opção SOBREVIVÊNCIA e tudo o que só serve a ela; antes, a lista do que o jogo novo aproveita (barra, comer, postura de ameaça). A pausa sai com o relatório, e nada pausa por enquanto (operador) | o jogo é o de hoje com a opção desligada |
 | 3 | **Comandos** | ações separadas do gesto, fora do arquivo central | caminho e teclado pedem as mesmas ações, com o mesmo resultado |
 | 4 | **Central, parte 1** | laço, criatura, entrada e câmera no formato novo | sistema novo entra sem editar o laço |
 | 5 | **Guias** | cada guia conferido contra o código, no mesmo esqueleto; água e criatura divididas por assunto; tetos revistos | cada afirmação errada achada foi corrigida e contada |
