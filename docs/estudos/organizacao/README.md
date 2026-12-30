@@ -1,9 +1,9 @@
 # Organização: padrão de código e de documentos para o jogo crescer
 
 Estado: aberto
-Destino: o operador aprova o plano; cada sessão aprovada vira linha do [roadmap](../../ROADMAP.md), e o padrão que ficar vai ao contrato, ao protocolo e aos guias.
+Destino: **aprovado pelo operador em 30/12, com exclusividade**: nada novo se cria antes de ele acabar. O padrão que ficar vai ao contrato, ao [protocolo](../../PROTOCOLO-AGENTES.md) e aos guias; a linha da sessão sai daqui quando ela publica, e a pasta, com a última.
 
-O operador quer (30/12) um padrão que reduza defeitos e deixe o jogo crescer, antes dos trabalhos criativos novos. Nada foi mudado ainda.
+O operador quer um padrão que reduza defeitos e deixe o jogo crescer, antes dos trabalhos criativos novos.
 
 ## O que a medida diz
 
@@ -34,9 +34,9 @@ O operador quer (30/12) um padrão que reduza defeitos e deixe o jogo crescer, a
 
 ## As sessões
 
-Uma por lote, cada uma publica sozinha e prova que o jogo ficou igual. As que mexem no `main.ts` são em série.
+Uma por lote, cada uma publica sozinha e prova que o jogo ficou igual. As que mexem no `main.ts` são em série. Todas antes do esqueleto, nesta ordem: **1**; **2**; **3 e 8**; **4 e 9**; **7 e 10**; **6 e 5**.
 
-**Antes do esqueleto:**
+- **Como abrem** (operador): Opus, esforço alto, com ultracode. Ele só liga quando o operador digita a palavra na própria sessão; por isso a gerência abre a sessão parada, com o pedido pronto, e ela espera o aval dele.
 
 | nº | sessão | o que entrega | pronto quando |
 |---|---|---|---|
@@ -44,11 +44,6 @@ Uma por lote, cada uma publica sozinha e prova que o jogo ficou igual. As que me
 | 2 | **Retirada** | saem a opção SOBREVIVÊNCIA e tudo o que só serve a ela; antes, a lista do que o jogo novo aproveita (barra, comer, postura de ameaça) | o jogo é o de hoje com a opção desligada |
 | 3 | **Comandos** | ações separadas do gesto, fora do arquivo central | caminho e teclado pedem as mesmas ações, com o mesmo resultado |
 | 4 | **Central, parte 1** | laço, criatura, entrada e câmera no formato novo | sistema novo entra sem editar o laço |
-
-**Ao lado, sem travar o esqueleto:**
-
-| nº | sessão | o que entrega | pronto quando |
-|---|---|---|---|
 | 5 | **Guias** | cada guia conferido contra o código, no mesmo esqueleto; água e criatura divididas por assunto; tetos revistos | cada afirmação errada achada foi corrigida e contada |
 | 6 | **Testes** | nome pelo comportamento, índice de regra para teste, repetidos fora | a mesma cobertura, provada por `quebra.mjs` |
 | 7 | **Central, parte 2** | água, clima, flora, fauna e medição no formato novo | o central só monta e percorre a lista |
@@ -57,7 +52,7 @@ Uma por lote, cada uma publica sozinha e prova que o jogo ficou igual. As que me
 | 10 | **Sobras aprovadas** | DS50 e DS51 | o que o [estudo deles](../reaproveitamento/README.md) pede |
 
 - **Rios e corpo:** `hidrografia.ts` só se a sessão 9 apontar; `corpo.ts` se refaz na etapa das formas (E6b), como corpo comum.
-- **Depois da 4 abre a E6a;** o resto corre em paralelo, nunca nos mesmos arquivos que uma etapa do esqueleto.
+- **Os guias por último:** cada sessão corrige o que tocou, e a 5 confere tudo com o código já no lugar. **Acabada a última, abre a E6a.**
 
 ## Como saber que deu certo
 
@@ -67,7 +62,6 @@ Uma por lote, cada uma publica sozinha e prova que o jogo ficou igual. As que me
 
 Nenhum padrão garante zero defeito. O que ele garante é que o defeito fique num lugar só e que o guardião barre o tipo que já aconteceu.
 
-## Decisões do operador
+## Decidido com o plano
 
-1. Aprovar o plano e a ordem, com as quatro primeiras antes do esqueleto.
-2. Reabrir duas recusas antigas do [guia web](../../guias/web.md#guardião-do-código): trava de tamanho no `main.ts` e dividir `mundo_chunks.ts`.
+Duas recusas antigas do [guia web](../../guias/web.md#guardião-do-código) reabrem: trava de tamanho no `main.ts` e dividir `mundo_chunks.ts`.

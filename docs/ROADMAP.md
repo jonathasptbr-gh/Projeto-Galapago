@@ -4,8 +4,8 @@ Lista única do que fazer, só com o vivo; é a tela do operador. O método est�
 
 ## Agora
 
-- **Prioridade (operador):** o **esqueleto do jogo novo, de ponta a ponta** e cru; o refino vem depois. Em paralelo, o desempenho já aprovado (OT) e as trilhas da montanha.
-- **Em curso (operador):** AE2 e R49. Após 30/12: E6a, ensaio da câmera baixa (R46), DS54, caça a bugs (desenho, água e som), DS50 e DS51.
+- **Prioridade (operador):** a [organização](estudos/organizacao/README.md) do código e dos documentos, sozinha. Depois, o **esqueleto do jogo novo, de ponta a ponta** e cru.
+- **Aprovados, à espera dela:** E6a, ensaio da câmera baixa (R46), DS54, AE2, R49 e caça a bugs (desenho, água e som).
 - **Meta atual:** a [de folga](../AGENTS.md#regras-do-produto) (os 60 em todo lugar, cumpridos). **Objetivo final:** 60 reais o tempo todo, sem travada, e uns 100 de potencial em todos os lugares. S20 FE: só teste eventual (operador).
 - **S24 em economia de energia, quente e sem limite:** com a ordem nova das copas, na pior volta, sombra 66, lago 79, montanha 83, mata 84, tudo junto 94. Na corrida, 12 engasgos de 33 ms. **Falta** repetir com dois mapas de sombra e olhar o PÔR DO SOL.
 - **Depois do desempenho:** nascentes da montanha (R47, por imagens, em etapas), escalada (ES1), B99 com LC5b, R46 e FC1. **E então, nesta ordem (operador):** barrancos com volume (RT8b), LC6, LC9 e LC12, LC17, LC13 a LC16, AC11b e AC9b.
