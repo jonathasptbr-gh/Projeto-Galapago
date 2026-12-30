@@ -42,7 +42,7 @@ beforeEach(() => { fora = trocarMemoriaHidro(); });
 afterEach(() => { trocarMemoriaHidro(fora); });
 
 describe('o cenário vivo lê aos poucos', () => {
-  const jog: JogadorMicro = { x: 40, z: 40, movendo: true, correndo: false, noAr: false, nadando: false, escondida: false };
+  const jog: JogadorMicro = { x: 40, z: 40, movendo: true, correndo: false, noAr: false, escondida: false };
 
   it('onde ler uma célula custa caro, as manchas se leem por `ms_por_quadro` em cada quadro, e até a última ficam as plantas de antes; onde é barato, num quadro só', () => {
     const cena = new CenarioVivo(42), M = DEFS_CENA.manchas, porQuadro = Math.ceil(M.ms_por_quadro);
@@ -100,7 +100,7 @@ describe('o cenário vivo lê aos poucos', () => {
 });
 
 describe.each(LUGARES)('DO1 — sem bacia no quadro (semente %i, janela %i, %i)', (semente, ox, oz) => {
-  const jog: JogadorMicro = { x: ox + 40, z: oz + 40, movendo: true, correndo: true, noAr: false, nadando: false, escondida: false };
+  const jog: JogadorMicro = { x: ox + 40, z: oz + 40, movendo: true, correndo: true, noAr: false, escondida: false };
   const espera = new EsperaBacias();
   let leituras = 0;
   const mundo: MundoMicro = {
@@ -115,7 +115,7 @@ describe.each(LUGARES)('DO1 — sem bacia no quadro (semente %i, janela %i, %i)'
     const cena = new CenarioVivo(semente);
     const passo = (): void => {
       espera.quadro(1 / 60);
-      micro.passo(1 / 60, jog, { estacao: 0, noite: false, dias: 0, come: () => false, comFome: false }, mundo, null);
+      micro.passo(1 / 60, jog, { estacao: 0, noite: false, dias: 0 }, mundo);
       cena.passo(1 / 60, jog, { posicao: 0.3, noite: false }, { ...mundo, tronco: () => null, altura: () => 0 });
     };
     for (let i = 0; i < 90; i++) passo();

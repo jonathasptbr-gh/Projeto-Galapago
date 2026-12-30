@@ -190,33 +190,11 @@
               <button id="cameraAuto">CÂMERA AUTO: ON</button>
               <button id="puloAuto">PULO AUTO: ON</button>
               <button id="caminhoModo">CAMINHO: PONTILHADO</button>
-              <div class="rotuloSeletor">HABILIDADES (GASTAM FOME)</div>
+              <div class="rotuloSeletor">HABILIDADES</div>
               <button id="habFogo">FOGO · TIRO: OFF</button>
               <button id="habCratera">CRATERA · SEGURAR PARADO: OFF</button>
               <button id="habAgua">ÁGUA · CORRER: OFF</button>
               <button id="habVento">VENTO · BOTE: OFF</button>
-            </div>
-          </details>
-          <details class="grupo" id="grupoSobrevivencia">
-            <summary>SOBREVIVÊNCIA</summary>
-            <div class="grupoCorpo">
-              <button id="sobrevivencia">SOBREVIVÊNCIA: OFF</button>
-              <button id="dieta">DIETA: ONÍVORA</button>
-              <button id="relogioTeste">RELÓGIO DE TESTE: 1×</button>
-              <button id="reporNecessidades">REPOR FOME, SEDE E SONO (TESTE)</button>
-              <button id="baixarFomeSono">FOME A 20 % E SONO A 40 % (TESTE)</button>
-              <button id="ferirVida">FERIR A VIDA EM 30 % (TESTE)</button>
-              <button id="zerarTrecho">ZERAR TRECHO (TESTE): FOME</button>
-              <button id="estadoTeste">ESTADO (TESTE): OFF</button>
-              <button id="afinidadeTeste">AFINIDADE (TESTE): NORMAL</button>
-              <button id="relatorioAgora">ABRIR RELATÓRIO AGORA</button>
-              <button id="pularLua">PULAR PARA A TROCA DA LUA</button>
-              <button id="faseTeste">FASE (TESTE): BOLA DE PELO</button>
-              <button id="molharTeste">MOLHAR</button>
-              <button id="vidaApagar">APAGAR VIDA SALVA</button>
-              <button id="frutosMaduros">FRUTOS: CALENDÁRIO (TESTE)</button>
-              <button id="frutosApodrecer">APODRECER FRUTOS DO CHÃO (TESTE)</button>
-              <button id="chamarMicro">MICROFAUNA EM VOLTA (TESTE)</button>
             </div>
           </details>
           <details class="grupo" id="grupoTempo">
@@ -289,40 +267,16 @@
               </div>
               <div class="subgrupo" id="testesBox">
                 <div class="subtitulo">TESTES DA VERSÃO</div>
+                <button id="frutosMaduros">FRUTOS: CALENDÁRIO (TESTE)</button>
+                <button id="frutosApodrecer">APODRECER FRUTOS DO CHÃO (TESTE)</button>
+                <button id="chamarMicro">MICROFAUNA EM VOLTA (TESTE)</button>
               </div>
             </div>
           </details>
         </div>
       </div>
 
-      <div id="necessidades" class="nova fisica" hidden>
-        <div id="molduraVida">
-          <div id="rastroVida"></div>
-          <div id="caixaVida">
-            <div class="trecho" data-nec="fome" aria-label="fome"><em>🍖</em><s><i></i></s></div>
-            <div class="trecho" data-nec="sede" aria-label="sede"><em>💧</em><s><i></i></s></div>
-            <div class="trecho" data-nec="sono" aria-label="sono"><em>💤</em><s><i></i></s></div>
-          </div>
-          <div id="iconesNec">
-            <span data-icone="frio" aria-label="frio" hidden>❄️</span>
-            <span data-icone="calor" aria-label="calor" hidden>☀️</span>
-            <span data-icone="queimadura" aria-label="queimadura" hidden>🔥</span>
-            <span data-icone="veneno" aria-label="envenenado" hidden>☠️</span>
-          </div>
-        </div>
-        <div id="faseNec"></div>
-        <div id="avisoNec" hidden></div>
-      </div>
-      <!-- Depois da barra da vida: o estilo o põe embaixo dela quando ela aparece. -->
       <div id="fpsTela" aria-hidden="true" hidden></div>
-      <div id="morte" hidden></div>
-      <div id="relatorio" hidden>
-        <div class="titulo" id="relatorioTitulo">RELATÓRIO DA NOITE</div>
-        <div id="relatorioFase"></div>
-        <div id="relatorioRegra"></div>
-        <div id="relatorioOpcoes"></div>
-        <div id="relatorioEvolucao"></div>
-      </div>
     </div>
 
     <div id="loading">carregando a mata…</div>

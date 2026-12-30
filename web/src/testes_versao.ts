@@ -7,8 +7,8 @@ import { apagarPreferencia } from './armazenamento';
  */
 
 /**
- * O que os botões aposentados guardavam no aparelho: ninguém mais lê, e a
- * abertura apaga. Só escolhas de teste; o save e a vida têm outras chaves.
+ * O que os botões e as opções aposentados guardavam no aparelho: ninguém mais
+ * lê, e a abertura apaga. O save (as crateras) tem outra chave.
  */
 export const CHAVES_APOSENTADAS: readonly string[] = [
   'galapago-teste-nitidez', 'galapago-teste-fxaa-alta', 'galapago-teste-lamina-minima', 'galapago-teste-cartao-ajustado',
@@ -24,6 +24,7 @@ export const CHAVES_APOSENTADAS: readonly string[] = [
   'galapago-teste-furo-copas-r29', 'galapago-teste-contato-corrida-r31', 'galapago-teste-tremor-r31', 'galapago-teste-urze-ma3',
   'galapago-teste-som-ambiente-r30', 'galapago-teste-vento-visivel-r22', 'galapago-teste-mata-zonas-lc5',
   'galapago-teste-pocas-por-mudanca-do1', 'galapago-teste-reflexo-enxuto-do1', 'galapago-debug', 'galapago-debug-gpu', 'galapago-perf', 'galapago-calib',
+  'galapago-sobrevivencia', 'galapago-vida-v1', 'galapago-dieta', 'galapago-relogio-teste',
 ];
 
 export function apagarChavesAposentadas(apagar: (chave: string) => void = apagarPreferencia): void {

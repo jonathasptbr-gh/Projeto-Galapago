@@ -94,17 +94,6 @@ export class ControleTeclado {
     this.puloPedido = false;
   }
 
-  /**
-   * Ela não obedece agora (jogo em pausa, apagada, morta): larga a direção e
-   * esquece o pulo pedido. As teclas seguem apertadas e voltam a valer depois.
-   */
-  ignorar(corpo: Corpo): void {
-    this.puloPedido = false;
-    if (this.dirigia) corpo.dirigir(v2(0, 0));
-    this.dirigia = false;
-    this.sprintPedido = false;
-  }
-
   direcao(yaw: number): Vec2 {
     return direcaoTeclado(
       {
@@ -135,8 +124,8 @@ export class ControleTeclado {
     this.dirigia = anda && corpo.dirigindo();
     // SHIFT = corrida acelerada, só andando (parado não vira a habilidade do segurar)
     const querCorrer = this.baixas.has('corrida') && this.dirigia;
-    // a corrida parou sozinha (sede, golpe) e a tecla segue apertada: volta quando puder
-    const volta = this.sprintPedido && !corpo.correndo() && !corpo.bloqueio.correr;
+    // a corrida parou sozinha (golpe) e a tecla segue apertada: volta quando puder
+    const volta = this.sprintPedido && !corpo.correndo();
     if (querCorrer && (!this.sprintPedido || volta)) {
       comandar('segurar');
       this.sprintPedido = true;

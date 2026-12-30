@@ -2,7 +2,7 @@
 
 O mundo inteiro sai de uma semente, sem borda e sem mar: a mesma semente dá o mesmo lugar em qualquer ordem de visita. A cena mostra uma janela dele, que anda com a criatura.
 
-Rios, lagos e a beira estão na [água](agua.md); árvores, plantas e grama, na [flora](flora.md); a temperatura por lugar, no [clima](clima.md#temperatura).
+Rios, lagos e a beira estão na [água](agua.md); árvores, plantas e grama, na [flora](flora.md).
 
 ## Medidas
 
@@ -14,7 +14,7 @@ Rios, lagos e a beira estão na [água](agua.md); árvores, plantas e grama, na 
 Arquivos: `sim/mapa/campo.ts`, `sim/mapa/bacia.ts`, `sim/mapa/ruido.ts`, `sim/mapa/habitat.ts`, `sim/mapa/chunk.ts`, `sim/mapa/regiao.ts`
 
 - **Bacias** ([`bacia.ts`](../../web/src/sim/mapa/bacia.ts)): o plano se parte em regiões de cerca de `PASSO_BACIA` células, cada uma com um fundo e um divisor. O fundo guarda o lago; o divisor sobe para a serra.
-- **Elevação** (0 a 1) vem da posição na bacia mais ruído, nunca abaixo de `PISO`: não existe fundo de mar. O nível de jogo vai de 1 a 8 (`nivelContinuo`).
+- **Elevação** (0 a 1) vem da posição na bacia mais ruído, nunca abaixo de `PISO`: não existe fundo de mar. O nível de jogo vai de 1 a 8 (`nivelDeJogo`).
 - **Bioma**, nesta precedência: serra pela altitude, pântano onde há banhado, margem pela distância à água, e floresta ou campo pela umidade. O banhado fica junto da água: o anel inteiro do lago nas bacias de pântano, trechos baixos da beira nos outros lagos, deltas e brejos de baixada.
 - **Floresta longa** (`florestaLonga`): manchas de várias bacias com clima de mata mesmo sem água, e mata no alto do morro (`altitudeDeBorda`). Fora delas é mais seco: mata no pé do lago e nas baixadas. Metade do verde é mata; a semente pobre tem um piso (`PISO_FLORESTA`). Não entra na montanha.
 - **Rótulos antigos no código:** `montanha` é a serra, `planicie` é o campo e `oceano` é a água fixa (lago e rio), não um mar.
@@ -167,7 +167,7 @@ A simulação anda em px locais da janela e o campo em float64: longe da origem,
 Arquivos: `abertura.ts`, `sim/mapa/semente.ts`
 
 Antes do boot, a [abertura](../../web/src/abertura.ts) decide a semente:
-- **Link com semente válida** (`?semente=` ou `?seed=`) entra direto, no canto `?x=&z=` se houver (alinhado a 16). Vida salva nessa semente, com a SOBREVIVÊNCIA ligada, tem prioridade: a janela abre onde a criatura estava e o canto é ignorado.
+- **Link com semente válida** (`?semente=` ou `?seed=`) entra direto, no canto `?x=&z=` se houver (alinhado a 16).
 - **Sem semente** (o PWA abre assim), a tela traz a última usada (`galapago-semente-ultima`; na primeira vez, `SEMENTE_MUNDO`) e o botão ALEATÓRIA. O canto da URL é ignorado.
 - **Link com semente inválida** abre a tela com o aviso, em vez de cair calado na padrão.
 Tela e URL usam a mesma regra, `normalizarSemente`: inteiro de 0 a `SEMENTE_MAX`. Depois do boot a URL recebe semente e canto, então recarregar volta ao mesmo mundo. **TROCAR SEMENTE** (⚙ › MUNDO E SAVE) grava as edições e volta à tela. Há um save por semente: trocar não apaga o de outra.
@@ -176,7 +176,7 @@ Tela e URL usam a mesma regra, `normalizarSemente`: inteiro de 0 a `SEMENTE_MAX`
 
 Arquivos: `sim/mapa/edicao_relevo.ts`, `sim/mapa/save.ts`
 
-A **cratera** nasce de segurar parado, com a habilidade CRATERA ligada em ⚙ › CONTROLE E CÂMERA ([habilidades](criatura.md#toque-marca-e-habilidades-e2b)). O aterro é o mesmo selo ao contrário; só o código de teste o usa.
+A **cratera** nasce de segurar parado, com a habilidade CRATERA ligada em ⚙ › CONTROLE E CÂMERA ([habilidades](criatura.md#toque-e-habilidades-e2b)). O aterro é o mesmo selo ao contrário; só o código de teste o usa.
 
 - **O selo** (`SELO_RELEVO`) abre a `DISTANCIA_SELO` células à frente. É recusado inteiro, com aviso em ⚙, se sai da janela, se já há `MAX_EDICOES_RELEVO` ou se a soma no centro passaria de `MAX_DELTA_RELEVO`.
 - **No quadro do pedido** mudam altura, colisão (a árvore do fundo já não bloqueia), fogo (terra exposta é aceiro) e água, e a fauna perto se espanta.
@@ -184,7 +184,7 @@ A **cratera** nasce de segurar parado, com a habilidade CRATERA ligada em ⚙ �
 - **O desenho vem nos quadros seguintes** (`processarRefeitos`): os chunks alcançados se montam de novo com dados do Worker, e os do mesmo selo trocam juntos. O chão velho fica à vista até lá. Se o Worker não responde em `ESPERA_REFEITO_MS`, a thread principal monta.
 - **APAGAR EDIÇÕES** (⚙ › MUNDO E SAVE) pede confirmação e recarrega.
 
-**O save do mundo** ([`save.ts`](../../web/src/sim/mapa/save.ts)) é a lista de selos, em `localStorage`, uma por semente (`galapago-save-<semente>`). O formato ainda exige `posicao` e `edits`, que o jogo não lê. Fogo, plantas comidas e fauna não entram; a vida da criatura tem o [save dela](criatura.md#salvar-a-vida-e5c).
+**O save do mundo** ([`save.ts`](../../web/src/sim/mapa/save.ts)) é a lista de selos, em `localStorage`, uma por semente (`galapago-save-<semente>`). O formato ainda exige `posicao` e `edits`, que o jogo não lê. Fogo, fauna, hora e o lugar dela não entram: cada visita abre no início ou no canto do link, na hora do [jogo novo](clima.md#relógio-e-calendário).
 Sem edição, nada se grava. Falha do armazenamento só avisa no console.
 **Save de versão mais nova** é recusado e fica protegido: esta versão não grava por cima. **Save de gerador antigo** perde as edições, porque o chão sob elas mudou.
 

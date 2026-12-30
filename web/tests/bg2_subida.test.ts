@@ -103,18 +103,16 @@ describe('BG2: subir e descer o que parece dar', () => {
     expect(degrau(60, 12).alvoDoBote(v2(14 * PX, 13 * PX), v2(12 * PX, 13 * PX), 2 * PX).x).toBe(12 * PX);
   });
 
-  it('sem PULO AUTO ou sem fôlego para pular, ela corre encosta acima sem saltar', () => {
-    for (const sem of ['auto', 'pular'] as const) {
-      const m = degrau(60, 4), c = new Corpo(acoesJson as unknown as Defs);
-      c.pos = v2(6 * PX, 13 * PX);
-      if (sem === 'auto') c.puloAuto = false; else c.bloqueio.pular = true;
-      c.comandar({ acao: 'mover', pontos: [v2(16 * PX, 13 * PX)] }, m, []);
-      c.comandar({ acao: 'segurar' }, m, []);
-      const evs: string[] = [];
-      for (let t = 0; t < 8; t += 1 / 30) { c.passo(1 / 30, m, []); evs.push(...c.drenarEventos()); }
-      expect(evs, sem).not.toContain('pulo:encosta');
-      expect(c.pos.x, sem).toBeGreaterThan(14 * PX);
-    }
+  it('sem PULO AUTO ela corre encosta acima sem saltar', () => {
+    const m = degrau(60, 4), c = new Corpo(acoesJson as unknown as Defs);
+    c.pos = v2(6 * PX, 13 * PX);
+    c.puloAuto = false;
+    c.comandar({ acao: 'mover', pontos: [v2(16 * PX, 13 * PX)] }, m, []);
+    c.comandar({ acao: 'segurar' }, m, []);
+    const evs: string[] = [];
+    for (let t = 0; t < 8; t += 1 / 30) { c.passo(1 / 30, m, []); evs.push(...c.drenarEventos()); }
+    expect(evs).not.toContain('pulo:encosta');
+    expect(c.pos.x).toBeGreaterThan(14 * PX);
   });
 
   it('acima do teto segue parede, e o bote só a sobe onde se subiria a pé', () => {

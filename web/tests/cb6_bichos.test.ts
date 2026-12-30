@@ -11,8 +11,8 @@ import { Glsl } from './apoio/glsl';
 const DT = 1 / 30, SEMENTES = [42, 7, 1234, 5, 9001];
 const VISTA = DEFS_MICRO.populacao.vista_m;
 const dia: ContextoCena = { posicao: 0, noite: false };
-const ctx: ContextoMicro = { estacao: 0, noite: false, dias: 0, come: () => false, comFome: true };
-const jog = (o: Partial<JogadorMicro> = {}): JogadorMicro => ({ x: 0, z: 0, movendo: false, correndo: false, noAr: false, nadando: false, escondida: false, ...o });
+const ctx: ContextoMicro = { estacao: 0, noite: false, dias: 0 };
+const jog = (o: Partial<JogadorMicro> = {}): JogadorMicro => ({ x: 0, z: 0, movendo: false, correndo: false, noAr: false, escondida: false, ...o });
 type P = { x: number; z: number };
 
 describe('CB6 — o esquilo que perde a árvore', () => {
@@ -187,7 +187,7 @@ describe('CB6 — o peixe que ela cerca', () => {
         const ax = b.x + (q ? ((q.x - b.x) / l) * 1.5 : 0) - jx, az = b.z + (q ? ((q.z - b.z) / l) * 1.5 : 0) - jz, d = Math.hypot(ax, az) || 1;
         jx += (ax / d) * Math.min(d, v * DT);
         jz += (az / d) * Math.min(d, v * DT);
-        mf.passo(DT, jog({ x: jx, z: jz, movendo: true }), ctx, m, null);
+        mf.passo(DT, jog({ x: jx, z: jz, movendo: true }), ctx, m);
         so();
         expect(b.estado, `caso ${n} a ${v} m/s`).not.toBe('escondido');
         // Meia-volta: o alvo novo fica para trás do que ele seguia.
@@ -214,9 +214,9 @@ describe('CB6 — o peixe em seco', () => {
     for (let n = 0; n < 10; n++) {
       let seca = 0;
       const m = lago(() => seca), mf = new Microfauna(n), { b, so } = sozinho(mf, 3, 0, n / 10), ela = jog({ x: -9 });
-      const passo = (): void => { mf.passo(DT, ela, ctx, m, null); so(); };
+      const passo = (): void => { mf.passo(DT, ela, ctx, m); so(); };
       for (let k = 0; k < 60; k++) passo();
-      mf.abalo({ tipo: 'cratera', x: 2, z: 0 }, ela, ctx, m, []);
+      mf.abalo({ tipo: 'cratera', x: 2, z: 0 }, m);
       for (let k = 0; k < 6; k++) passo();
       seca = b.x + 0.4 + 0.2 * n;
       muda(mf, m);
@@ -240,7 +240,7 @@ describe('CB6 — o peixe em seco', () => {
       const agua = cena.getObjectByName('microfauna-agua') as THREE.InstancedMesh, dado = agua.geometry.getAttribute('aDado'), mat = new THREE.Matrix4(), p = new THREE.Vector3();
       /** Os peixes desenhados: onde, a que altura e quão visíveis. */
       const quadro = (): { x: number; y: number; z: number; alfa: number }[] => {
-        v.quadro(DT, ela, ctx, m, null);
+        v.quadro(DT, ela, ctx, m);
         const out = [];
         for (let i = 0; i < agua.count; i++) {
           if (dado.getX(i) !== 0) continue;
@@ -252,7 +252,7 @@ describe('CB6 — o peixe em seco', () => {
       };
       for (let t = 0; t < 4; t += DT) quadro();
       if (assusta) {
-        for (const b of v.sim.bichos.values()) if (b.esp === 'peixe') v.sim.abalo({ tipo: 'cratera', x: b.x - 1, z: b.z }, ela, ctx, m, []);
+        for (const b of v.sim.bichos.values()) if (b.esp === 'peixe') v.sim.abalo({ tipo: 'cratera', x: b.x - 1, z: b.z }, m);
         for (let k = 0; k < 12; k++) quadro();
       }
       let antes = quadro();

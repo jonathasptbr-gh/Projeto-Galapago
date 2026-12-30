@@ -4,7 +4,7 @@ Estado: decidido-não-implementado
 
 Andar para longe do início leva ao frio: mata mista, conífera, tundra e gelo. **O frio vira um lugar aonde se chega andando**, não só uma estação.
 
-**Já existe:** a temperatura de cada lugar ([clima](../guias/clima.md)), os modelos das espécies frias, fora do mapa ([flora](../guias/flora.md)), e o ritmo de dia, estação e ano ([clima](../guias/clima.md)). Só o frio da criatura lê o lugar; o mundo desenhado é igual em toda latitude.
+**Já existe:** os modelos das espécies frias, fora do mapa ([flora](../guias/flora.md)), e o ritmo de dia, estação e ano ([clima](../guias/clima.md)). A temperatura é uma só, e o mundo é igual em toda latitude.
 
 ## Decisões do operador
 
@@ -30,6 +30,15 @@ As duas direções do eixo `z` esfriam igual. A fronteira é uma língua, e a se
 | **calota** | 100 em diante | −30 °C | neve o ano todo, lago congelado, quase sem rio |
 
 Regra de ouro: na faixa amena a latitude não esfria nada; só a altitude pesa, pouco nas colinas e até −9 °C no topo da serra.
+
+### A conta da temperatura (GL2)
+
+Já foi código, com teste, e saiu do jogo com a sobrevivência, única que a lia: `git show 63d5c7ef:web/src/sim/mapa/temperatura.ts`. O GL2 a traz de volta.
+
+- **Desvio por lugar,** em °C, somado à temperatura do ar: função pura de (x, z, semente).
+- **Latitude:** contínua, zero na faixa amena e −30 °C do polo em diante, para sempre. Dois ruídos largos (±8.000 e ±600 células) a entortam, e a fronteira vira língua. Em toda semente, nada esfria em volta do início.
+- **Altitude:** −1,5 °C por nível acima do fundo da bacia. A taxa cresce com o frio da latitude, até o dobro no fim da tundra (operador: no frio a serra pesa mais, para a linha de neve e a de árvore descerem). A serra de 8 níveis fica 9 °C abaixo do vale na amena e 18 °C na tundra.
+- **Montanha:** acima de 12 u, mais 0,23 °C por u, na mesma taxa, até 30 °C.
 
 ## O que falta
 

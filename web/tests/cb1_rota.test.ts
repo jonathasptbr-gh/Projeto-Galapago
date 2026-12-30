@@ -210,19 +210,18 @@ describe('o corpo não vira nem desliza de estalo', () => {
     expect(maior).toBeLessThan(MAIOR);
   });
 
-  it('o passeio segue a fase, a fraqueza e o chão', () => {
-    const rapida = (fase: number, chao: number): number => {
+  it('o passeio segue o chão', () => {
+    const rapida = (chao: number): number => {
       const m = campo(60, 60), c = criatura(5, metros(30, 30));
       c._autoEspera = 0;
-      c.fatorVelocidade = fase;
       c.terreno = { fatorVelocidade: () => chao };
       let v = 0;
       for (let k = 0; k < 1200; k++) { const p = c.pos; c.passo(DT, m, []); v = Math.max(v, distance(p, c.pos)); }
       return v;
     };
-    const base = rapida(1, 1);
+    const base = rapida(1);
     expect(base).toBeGreaterThan(0);
-    for (const [fase, chao] of [[0.7, 1], [0.42, 1], [1, 0.5], [0.7, 0.5]]) expect(rapida(fase, chao)).toBeCloseTo(base * fase * chao, 3);
+    for (const chao of [0.7, 0.5]) expect(rapida(chao)).toBeCloseTo(base * chao, 3);
   });
 
   it.each([1, 7, 42])('semente %i: trotando, o traço para trás não a faz deslizar de costas', (s) => {
@@ -363,10 +362,8 @@ describe('parada de propósito é parada', () => {
     return [m, c];
   };
   it.each<[string, (c: Corpo) => void]>([
-    ['hesitando', (c) => { c.hesitarS = 1; }],
     ['na pausa do tiro', (c) => { c._pausaT = 1; }],
     ['carregando o tiro', (c) => { c._cargaAtiva = true; }],
-    ['apagada', (c) => { c.bloqueio.quieta = true; }],
     ['atordoada', (c) => { c.levarGolpe(v2(0, 1), 0, 0.6); }],
   ])('com a rota viva, %s não está em deslocamento', (_, segurar) => {
     const [m, c] = comRota(3);
@@ -383,30 +380,6 @@ describe('parada de propósito é parada', () => {
     c._barrado = true;
     expect(c.emRota()).toBe(true);
     expect(c.emDeslocamento()).toBe(false);
-  });
-
-  it('apagar na inércia da chegada a para ali', () => {
-    const m = campo(60, 40), c = criatura(3, metros(20, 20));
-    c.tracar(desenho([c.pos, metros(32, 20)]), m, true, []);
-    expect(ateOFim(c, m)).toBe(true);
-    expect(c.emInercia()).toBe(true);
-    c.bloqueio.quieta = true;
-    c.passo(DT, m, []);
-    c.bloqueio.quieta = false;
-    const p = { ...c.pos };
-    for (let k = 0; k < 30; k++) c.passo(DT, m, []);
-    expect(distance(c.pos, p)).toBeLessThan(0.01);
-  });
-
-  it('apagar no meio do passeio para o passeio', () => {
-    const m = campo(60, 60), c = criatura(3, metros(30, 30));
-    c._autoEspera = 0;
-    for (let k = 0; k < 6000 && !c.emDeslocamento(); k++) c.passo(DT, m, []);
-    expect(c.emDeslocamento()).toBe(true);
-    c.bloqueio.quieta = true;
-    c.passo(DT, m, []);
-    c.bloqueio.quieta = false;
-    expect(c.autonomia).toBe('parado');
   });
 
   it('segurar na inércia do fim do caminho não abre cratera', () => {

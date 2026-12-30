@@ -12,7 +12,7 @@ Nada foi mudado no jogo. Seis leitores varreram o código por família, e um cé
 1. O jogo já divide a maior parte do que podia: vento, água, relevo, sorteio, sombra e recortes têm dono único. Não há uma grande sobra escondida.
 2. No quadro, as contas repetidas no mesmo ponto somam no máximo 1 a 2%: criar um dono que calcula uma vez custaria quase o que poupa.
 3. O processo repetido que pesa está fora do quadro: o jogo joga fora pedaços de mundo já prontos e os pede de novo quando ela vira.
-4. Onde a repetição já causou defeito é na SOBREVIVÊNCIA: regras escritas em vários lugares, em que uma cópia ficou para trás. Isso espera ela ser refinada.
+4. Onde a repetição já causou defeito era na sobrevivência antiga, que saiu do jogo.
 5. Tudo junto tira umas 200 a 300 linhas de 120 mil (*suposto*). O ganho é menos erro e menos trabalho repetido, não um jogo muito menor nem mais FPS.
 
 ## As oportunidades, por valor
@@ -26,11 +26,10 @@ Nada foi mudado no jogo. Seis leitores varreram o código por família, e um cé
 | 6 | **Limpeza da geração:** chão, recorte e normais refeitos à toa | código mais simples; tempo quase igual | baixo | P |
 | 8 | **Moradores por célula** guardados, em vez de recriados a cada segundo | some um pico periódico, se ele existir: medir antes | médio | M |
 | 9 | **Peças do desenho** (cortes, remendo, texturas, espelho) | ~100 linhas; nada de FPS | baixo a médio | só de carona |
-| 1 | *Só SOBREVIVÊNCIA.* **Uma regra só** para "posso pular?", "que freio o chão põe?" e "alcanço a fruta?" | três defeitos provados somem; regra nova vale em todo lugar | baixo | M, junto dos consertos |
 
 P: até meia sessão. M: uma sessão. O número é só o nome da proposta; a ordem é a da tabela.
 
-**SOBREVIVÊNCIA no fim (operador, 27/12):** ela ainda não foi refinada, e mexer nela agora não tem valor. O ganho da proposta 1 está todo nela: sede, fruta marcada e perseguir o alvo marcado não existem com a opção desligada.
+A proposta 1, uma regra só para o que ela pode fazer, saiu com a sobrevivência: a sede, a fruta marcada e a perseguição que davam os defeitos não existem mais no jogo.
 
 ## Detalhe
 
@@ -107,17 +106,6 @@ Vale pela simplicidade; o cético mediu o tempo do primeiro ponto, sozinho, e fi
 - **Juntas da sombra:** `sombra_blocos.ts` e `sombra_juntas.ts` têm o mesmo gerente (~70 linhas), com risco de a sombra piscar.
 - **Cartão e lâmina da grama:** 64 linhas iguais no shader. O molde teria tantas opções para só dois usos que ler ficaria pior; juntar só o gradiente e a passagem.
 
-### 1. Uma regra só para o que ela pode fazer (só SOBREVIVÊNCIA)
-
-- **Onde:** tudo em `sim/corpo.ts` e `main.ts`.
-  - *Posso pular agora?* Escrita à mão em `_tentarPuloAuto`, `_tentarPuloObstaculo`, `_tentarPuloEncosta` e `_pulinhoPonte`. A primeira esqueceu a sede (`bloqueio.pular`).
-  - *Que freio o chão põe?* O traço, o teclado e o passeio aplicam neve, vau e encosta. A perseguição (`_perseguir`) não.
-  - *Alcanço a fruta?* Quatro perguntas no `main.ts`, com raios de 0,08, 0,3 e 0,9 e alturas diferentes.
-- **De propósito:** cada pulo tem condições a mais, só dele; o dedo procura mais longe que a boca. Isso fica.
-- **Como ficaria:** `_podePularSozinha()`, com o que é comum aos quatro; `_freioDoChao()`, chamado uma vez por quadro, porque guarda estado; e uma pergunta de fruta com os raios num lugar só.
-- **Ganho:** os defeitos 2C-11, 2C-13 e 2C-14 da caça a bugs (ramo `claude/caca-bugs-2`) nascem daqui. *Provado lá por teste; as cópias foram conferidas aqui.*
-- **Risco e prova:** só pode mudar onde há defeito. Trajetória igual, por hash, nos outros casos; teste vermelho sem o conserto. O cético não viu esta proposta.
-- **Quando:** com os defeitos da SOBREVIVÊNCIA, que estão só registrados no roadmap (SB1 e SB3), e depois do B119, que mexe em `sim/corpo.ts`.
 
 ## Poderiam sair, e ficam
 
@@ -152,9 +140,8 @@ Decidido pelo operador: os três ficam como estão.
 | **R3** | nº 4 e nº 5, um commit por troca | R2, R4 | B120, só para o vento do nº 5 (`main.ts`) |
 | **R4** | nº 2 | R2, R3 | a contagem no aparelho |
 | **R5** | resto do nº 6 | R2, R4 | R3 (`mundo_chunks.ts`) |
-| **R1** | nº 1 | — | a SOBREVIVÊNCIA ser refinada; B119 (`sim/corpo.ts`) e B120 (`main.ts`) |
 
-- **Recomendado:** R2 e R3; R4 depois da contagem; R1 fica guardado. O nº 8 depende de medida, e o nº 9 não vira lote.
+- **Recomendado:** R2 e R3; R4 depois da contagem. O nº 8 depende de medida, e o nº 9 não vira lote.
 - **Não subir** a `VERSAO_GERADOR` em R2: o mundo tem de sair igual, e o hash antes e depois é o aceite. O B120 muda as plantas: comparar os dois lados sobre a mesma base.
 - **Com o estudo da cena e das copas** (ramo `claude/practical-gauss-yy1awj`, `docs/estudos/cena-e-copas/README.md`): a lista da sombra, os atributos e o teste repetido da grama são de lá e não entram aqui.
   - O bloco comum de valores (P3 dele) mexe em todos os materiais: fazer o material do nº 5 antes, e nenhum remendo do nº 9 ao mesmo tempo.
@@ -163,5 +150,5 @@ Decidido pelo operador: os três ficam como estão.
 ## O que não foi visto
 
 - Aparelho, FPS e imagem. A suíte não rodou com nenhum protótipo.
-- `ceu_view.ts`, `sombra_cache.ts` e `mapa_testes_view.ts`, lidos só em parte; `frio_sono.ts`, `barra.ts` e `dieta.ts`, não lidos.
+- `ceu_view.ts`, `sombra_cache.ts` e `mapa_testes_view.ts`, lidos só em parte.
 - Repetição dentro dos testes: há pouca cópia de forma (18 trechos em 88 mil linhas), e não foi mais longe que isso.

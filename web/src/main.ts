@@ -25,9 +25,8 @@ import type { World } from './world';
 import { Ceu } from './ceu_view';
 import { atualizarFolhagem } from './folhagem_view';
 import { atualizarUrze } from './urze_view';
-import { arvoresDeFrutoPerto, atualizarFrutos, estadoRecorteFrutos, ligarRecorteDeFrutos, procurarComida, refazerFrutos } from './frutos_view';
+import { arvoresDeFrutoPerto, atualizarFrutos, estadoRecorteFrutos, ligarRecorteDeFrutos } from './frutos_view';
 import { atualizarFolhasDoChao, folhasDoChaoAgora, folhasSoltas, moverFolhasDoChao } from './folhas_chao_view';
-import { naBeira } from './sim/comer';
 import { estadoRecorteFlora, ligarRecorteFloraNaTela } from './recorte_flora';
 import { fracaoDoAno } from './sim/frutos';
 import { atualizarOclusao } from './oclusao_view';
@@ -50,7 +49,7 @@ import {
   definirPesoCheia, regiaoDaCamera, type FluidezQuadro,
 } from './agua_relevo_view';
 import { fixarTempoDaBeira } from './beira_viva_view';
-import { adiarEpicentros, avancarRastroAgua, criarRastroAgua, tempoDoPasso, densidadeAneisChuva, fluxoVisual, obstaculosNoCorte, obstaculosMaisPerto,
+import { avancarRastroAgua, criarRastroAgua, tempoDoPasso, densidadeAneisChuva, fluxoVisual, obstaculosNoCorte, obstaculosMaisPerto,
   velocidadeCorrenteza, type BocaPluma, type ObstaculoAgua, type ObstaculoNoCorte } from './sim/agua_fluidez';
 import { MAX_OBSTACULOS_AGUA } from './agua_correnteza';
 import { LONGE_DO_RELEVO, aguaComBordaEm, aguaFixaEm, baciasDoRelevo, naPedraDaMontanha, tetoAguaFixaEm } from './sim/mapa/relevo';
@@ -60,10 +59,9 @@ import { bocasDaChave, bocasDaTabela, chaveBocas, type BocasJanela } from './sim
 import { chover, pesoCheia } from './sim/chuva_agua';
 import { type Alvo, montar as montarAlvos } from './sim/alvos';
 import {
-  type Habilidade, type Seletor, type Tocavel, chaveHabilidade, imuneAoFogo, marcaValida, pontoVisto, resolverToque, seletorInicial,
-} from './sim/marca';
+  type Habilidade, type Seletor, type Tocavel, chaveHabilidade, imuneAoFogo, pontoVisto, seletorInicial, toqueAtira,
+} from './sim/toque';
 import { type Comando as ComandoCorpo, Corpo, TRACO_JA_ANDADO, type Defs } from './sim/corpo';
-import { tracarDoDedo } from './sim/traco_dedo';
 import { colisoresDe, colisoresLocais, marcarPontes, pontesMudaram, raioDoTroncoEmPe, type ColisorMundo } from './sim/contato';
 import { condicoesDoClima } from './sim/clima_fauna';
 import { traduzir } from './sim/comandos';
@@ -114,7 +112,7 @@ import { andarModelo, pousosAVista, ritmoDoLobo, toqueDoLeitor, trajetoReto } fr
 import { VOLUME, lamaNoPonto } from './pegadas_lama';
 import { FOLGA_LAMINA, aguaSobeNaLama, lerVolume } from './sim/relevo';
 import { type AmbienteFogo, type Fogo, AMBIENTE_NEUTRO, crescimentoDaEstacao, securaDoTempo } from './sim/fogo';
-import { neveDaCopaNaVolta, superficieDepoisDe, superficieNaVolta } from './sim/superficie_volta';
+import { superficieDepoisDe, superficieDoJogoNovo } from './sim/superficie_volta';
 import { CopasDoFogo, abrigoDePlantasDePe, aplicarSeloAoFogo, fogoDaJanela, juncoDePe, plantaQueimada, raioDaTempestade } from './sim/fogo_janela';
 import { Rng, smoothstep } from './sim/rng';
 import { criarFogoView, type FogoView } from './fogo_view';
@@ -139,7 +137,6 @@ import { instalarBacias, type Bacia } from './sim/mapa/hidrografia';
 import { instalarRavinas, type RavinaPronta } from './sim/mapa/relevo_formas';
 import { instalarPedras, type PedrasProntas } from './sim/mapa/montanha_pedra';
 import { dentroDoCampo } from './sim/mapa/altura_jogo';
-import { temperaturaSobre } from './sim/mapa/temperatura';
 import { resumoDaFlora } from './flora_detalhada';
 import { escolherSemente, sementePrevista, urlSemMundo } from './abertura';
 import { VERSAO, iniciarVersao } from './versao';
@@ -270,21 +267,9 @@ import { OTIM } from './otim';
 import { EMULACAO_MEDIUMP, ULTIMO_MEDIUMP } from './fragmento_mediump';
 import { conferirMatrizes, congelarFixo } from './matrizes_fixas';
 import { uMassaT3 } from './copa_t3_view';
-import { criarSobrevivencia } from './sobrevivencia';
-import { apagarVidaGuardada, haVidaGuardada, lerVidaGuardada, ligarSalvarVida } from './salvar_vida_view';
-import type { PosicaoSalva } from './sim/salvar_vida';
 import { criarDonoDoSave, esperarAVista, recarregarAoVoltar } from './dono_do_save';
-import { posicaoNaJanela, type VidaSalva } from './sim/salvar_vida';
-import { chaoFirmePerto } from './sim/chao_firme';
-import { noPeDaFormacao } from './sim/mapa/formacoes_montanha';
-import { dentroDeRochedo } from './sim/mapa/pedras_montanha';
-import { naCoroaDaSerra } from './sim/mapa/pedras_serra';
-import { criarTomDaBarra } from './barra_tom';
-import { acaoDoCorpo, urlDoRecomeco } from './sim/necessidades';
 import { criarMicrofaunaView, type MicrofaunaView, type MundoMicroView } from './microfauna_view';
-import {
-  DEFS_MICRO, type ContextoMicro, type JogadorMicro,
-} from './sim/microfauna';
+import type { ContextoMicro, JogadorMicro } from './sim/microfauna';
 import { criarCenarioVivoView, type CenarioVivoView, type MundoCenaView } from './cenario_vivo_view';
 import { troncoDoEsquilo, type TroncoCena } from './sim/cenario_vivo';
 import type { UniformesVentoPorte } from './pendulo_view';
@@ -391,87 +376,6 @@ const hud = new Hud({
   onTrocarSemente: () => trocarSemente(),
   onModo: () => cicloModo(),
 });
-/** R15: o bioma onde ela está dá o tom da barra. */
-const tomDaBarra = criarTomDaBarra({
-  bioma: () => {
-    if (!corpo || !mapaJanela) return null;
-    const l = localDe(corpo.pos);
-    return biomaNaJanela(mapaJanela, l.x, l.y);
-  },
-});
-/** E1: vida e necessidades; a morte guarda as edições e recomeça na origem da semente. */
-const sobrevivencia = criarSobrevivencia({
-  sPorDia: calendarioJson.escala.segundos_reais_por_dia,
-  antesDoRecomeco: () => {
-    if (donoDoSave.perdeu()) return false;
-    salvarEdicoesRelevo();
-    return true;
-  },
-  // E2: comer perto do lobo (cena) e beber na beira (mapa).
-  procurarComida: (alcance, alto, aceita, em) => {
-    const r = world?.wolf.root.position;
-    if (!r || !tempo) return null;
-    const fr = fracaoDoAno(tempo.estado());
-    if (!em) return procurarComida(r.x, r.y + world!.wolf.foot, r.z, fr, alcance, alto, aceita);
-    // E3d: exatamente o fruto marcado (achado no ponto da marca), se estiver ao alcance dela.
-    const a = procurarComida(em.x, r.y + world!.wolf.foot, em.z, fr, 0.08, alto, aceita);
-    return a && Math.hypot(a.x - r.x, a.z - r.z) <= alcance ? a : null;
-  },
-  // E3b: a comida marcada, a posição, a copa mais perto e a ida sozinha.
-  comidaMarcada: () => (comidaMarcada && corpo?.marcaId === comidaMarcada.id ? comidaMarcada : null),
-  posicao: () => (corpo ? paraCena(corpo.pos) : null),
-  procurarAbrigo: (raio, copaMin) => procurarCopa(raio, copaMin),
-  irPara: (x, z) => {
-    if (!corpo || !mundo) return false;
-    const r = moverPara([simDeMundo(x, z)]);
-    return !r.startsWith('recusado') && corpo.emRota();
-  },
-  cancelarRota: () => {
-    corpo?.cancelarRota();
-  },
-  emRota: () => !!corpo && corpo.emRota(),
-  naBeira: (raio) => !!corpo && naBeira(profundidadeAguaEm, origemMundo.x + corpo.pos.x / PX, origemMundo.y + corpo.pos.y / PX, raio),
-  noSeco: () => !!corpo && profundidadeAguaEm(origemMundo.x + corpo.pos.x / PX, origemMundo.y + corpo.pos.y / PX) < 0.05,
-  aoDesligar: () => refazerFrutos(),
-  // E3: ar (estação, hora, clima), lugar (GL1), chuva, copa, água e luz.
-  ambiente: () => {
-    if (!corpo || !world || !tempo || !climaAgora || !mapaJanela) return null;
-    const { x, z } = paraCena(corpo.pos);
-    const r = world.wolf.root.position;
-    return {
-      arC: climaAgora.temperatura, lugarC: temperaturaSobre(x, z, mapaJanela.semente, alturaChaoEm({ x, z })), chuva: climaAgora.chuva,
-      copa: abrigoEm(r.x, r.z), aguaProf: correSobreAgua() || corpo.saltoDePedra() ? 0 : profundidadeAguaDela(x, z),
-      toca: false, luzSolar: tempo.estado().luzSolar,
-      mata: amostraChaoVento(r.x, r.z)?.mata ?? 0, // E5b: a mata abriga da chuva
-    };
-  },
-  aoMorrer: () => {
-    procuraLugar.parar();
-    if (!donoDoSave.perdeu()) apagarVidaGuardada();
-    // Recarregar com a tela de morte à vista já recomeça na origem da semente.
-    history.replaceState(null, '', urlDoRecomeco(location.href));
-  },
-  aoCancelarRecomeco: () => atualizarUrl(),
-  voltarAVidaGuardada: () => {
-    vidaEmEspera &&= haVidaGuardada();
-    if (!vidaEmEspera) return false;
-    location.reload();
-    return true;
-  },
-});
-/** E5c: a vida que voltou neste boot (relógio e posição, em `iniciarSistemas`/`bootJanela`). */
-let vidaGuardada: VidaSalva | null = null;
-/** Entrou com a SOBREVIVÊNCIA desligada: a vida guardada, se há, espera intacta por ela. */
-let vidaEmEspera = false;
-/** Toma a posse do save e lê a vida: ao entrar no mundo, depois da abertura (outra aba pode ter jogado enquanto isso). */
-function abrirVidaGuardada(): void {
-  if (ENSAIO) return;
-  donoDoSave.assumir();
-  vidaEmEspera = !sobrevivencia.ligada();
-  if (vidaEmEspera) return;
-  vidaGuardada = lerVidaGuardada();
-  if (vidaGuardada) sobrevivencia.restaurarVida(vidaGuardada.sobrevivencia);
-}
 
 /**
  * ESTILO VISUAL (adaptação E1–E8, `docs/guias/arte.md#o-visual-do-jogo`): os números de
@@ -604,8 +508,8 @@ const rngRaio = new Rng(0x5eed1234);
 /**
  * E2b — HABILIDADES POR GESTO (conceito "Toque, marca e habilidades",
  * 2026-12-17): tiro = fogo, segurar parado = cratera, correr = água, bote =
- * vento. Cada uma liga e desliga no SELETOR de ⚙ (todas ligadas por padrão);
- * todas gastam fome. O raio da tempestade seca continua: é do ambiente.
+ * vento. Cada uma liga e desliga no SELETOR de ⚙ (todas desligadas por padrão).
+ * O raio da tempestade seca continua: é do ambiente.
  */
 let habilidades: Seletor = seletorInicial(lerEscolhaDoJogador, false);
 /**
@@ -617,34 +521,6 @@ let habilidades: Seletor = seletorInicial(lerEscolhaDoJogador, false);
 const PULO_VENTO = { fontes: 6, anel: 1.2, forca: 2.2, raio: 2.6, duracao: 1.6 };
 /** E2b: folga do dedo para acertar um tocável (px da sim; 32 px = 1 m). */
 const FOLGA_TOQUE_PX = 26;
-/** E2b: a comida marcada (ponto de mundo, m) — não é alvo do corpo, só marca. E3b: com a espécie. */
-let comidaMarcada: { id: string; x: number; z: number; especie: string } | null = null;
-/** E3b: a espécie de cada comida tocável do último retrato (id → espécie). */
-const especieDaComida = new Map<string, string>();
-/**
- * E3b: a copa mais perto (m, mundo) com cobertura a partir de `copaMin`, até
- * `raio` m, em anéis a partir da criatura (o lugar dela primeiro).
- */
-function procurarCopa(raio: number, copaMin: number): { x: number; z: number } | null {
-  if (!corpo || !particulas) return null;
-  const c = paraCena(corpo.pos);
-  const cobre = (x: number, z: number): boolean => abrigoEm(x, z) >= copaMin;
-  return cobre(c.x, c.z) ? c : procurarPerto(raio, cobre);
-}
-/** O ponto mais perto (m, mundo) que passa em `ok`, em anéis até `raio` m. */
-function procurarPerto(raio: number, ok: (x: number, z: number) => boolean): { x: number; z: number } | null {
-  if (!corpo) return null;
-  const c = paraCena(corpo.pos);
-  for (let r = 1.5; r <= raio; r += 1.5) {
-    const n = Math.max(8, Math.round(r * 3));
-    for (let k = 0; k < n; k++) {
-      const a = (k / n) * Math.PI * 2;
-      const x = c.x + Math.cos(a) * r, z = c.z + Math.sin(a) * r;
-      if (ok(x, z)) return { x, z };
-    }
-  }
-  return null;
-}
 let ultimoCarimbo: Vec2 | null = null;
 /** Posição da criatura no quadro anterior: o rumo que o streaming prevê. */
 const posAnterior: Vec2 = { x: 0, y: 0 };
@@ -662,7 +538,7 @@ const ENGASGO_MS = 100;
 /** O gesto de um quadro lento, decidido depois da fila: os eventos do dedo que esperavam chegam antes. */
 function decidirDepoisDaFila(): void {
   window.setTimeout(() => {
-    if (gestos && !sobrevivencia.pausado()) processar(gestos.tick(nowMs()));
+    if (gestos) processar(gestos.tick(nowMs()));
   }, 0);
 }
 let gestoPontosMundo: Vec2[] = [];
@@ -1000,21 +876,13 @@ const testeGpu = new TesteGpuJogo({
 let mapaTestes: MapaTestes | null = null;
 /** DS34: roda o jogo sem esperar a tela, só no TESTE DE LIMITES. */
 let vazao: MotorVazao | null = null;
-/** E5c: a gravação da vida (os testes gravam antes de ir ao ensaio). */
-let salvarVidaAgora: { gravar(): void } | null = null;
-/** AC21: o save do jogador gravado agora (vida e edições), antes de ir ao ensaio. */
-function gravarSaveAgora(): void {
-  salvarEdicoesRelevo();
-  salvarVidaAgora?.gravar();
-}
 /** AC21: o zoom do começo (o ensaio o repõe a cada estação). */
 const ALTURA_ENSAIO = rig.height;
 /**
- * AC21: liga o roteiro no mundo de ensaio — vida protegida, relógio a 1×, sem
+ * AC21: liga o roteiro no mundo de ensaio — relógio a 1×, sem
  * câmera automática; o animal parado, sem autonomia, nas estações.
  */
 function iniciarEnsaio(): void {
-  sobrevivencia.proteger(true);
   tempo?.definirVelocidade(1);
   cameraAuto.ligada = false;
   const pontosSim = (pontos: [number, number][]): Vec2[] => {
@@ -1160,7 +1028,7 @@ function ligarMapaTestes(): void {
   for (const [id, versao] of Object.entries(botoes)) {
     const b = document.getElementById(id);
     if (b) b.hidden = ENSAIO;
-    if (!ENSAIO) b?.addEventListener('click', () => perguntarEconomia(versao, (economia) => irAoEnsaio(gravarSaveAgora, versao, economia)));
+    if (!ENSAIO) b?.addEventListener('click', () => perguntarEconomia(versao, (economia) => irAoEnsaio(salvarEdicoesRelevo, versao, economia)));
   }
   const r = ENSAIO ? undefined : resultadoGuardado()?.mapa_testes, ver = document.getElementById('mapaTestesResultado');
   if (!r || !ver) return;
@@ -1299,12 +1167,9 @@ function indiceAguaEm(x: number, z: number): number {
  * precipitação do clima, rastro da criatura pela água onde ela está e anéis nas
  * rochas/troncos da margem mais perto dela (listas que a janela já tem).
  * A5b: o rastro vira epicentros fixos no mapa (`avancarRastroAgua`), no mesmo
- * relógio da água (`time`), e o contato parado usa os pés do modelo. MAIN-01: na
- * pausa o rastro e os respingos ficam na idade em que estavam (`atrasoRastro`).
+ * relógio da água (`time`), e o contato parado usa os pés do modelo.
  */
 let historicoAgua = criarRastroAgua();
-/** Segundos que o relógio da água andou com o jogo pausado: o rastro não os viveu. */
-let atrasoRastro = 0;
 let ultimosObstaculosAgua: readonly ObstaculoAgua[] = [];
 let mapaDasBocas: MapaGerado | null = null;
 const bocasPorChave = new Map<number, readonly BocaPluma[]>();
@@ -1501,23 +1366,19 @@ function obstaculosDoRastro(lista: readonly ObstaculoAgua[]): ObstaculoNoCorte[]
 const refeitoPendente = (cx: number, cz: number): boolean => cenaJanela?.refeitoPendente(cx, cz) ?? false;
 let pulsoAgua = false;
 let atacavaNaAgua = false;
-function atualizarFluidez(dt: number, pausa: boolean): void {
-  if (pausa) atrasoRastro += dt;
-  const tempoRastro = time - atrasoRastro;
+function atualizarFluidez(dt: number): void {
   let criatura: FluidezQuadro['criatura'] = null;
   let obstaculos: ObstaculoNoCorte[] = [];
   let patas: number[] | undefined;
   if (corpo) {
     const { x, z } = paraCena(corpo.pos);
-    if (!pausa) {
-      const acao = pulsoAgua || (!!corpo.ataque && !atacavaNaAgua);
-      // Decolagem ainda toca a água; durante o voo só o rastro anterior permanece.
-      const profundidade = corpo.noAr() && !pulsoAgua ? 0 : profundidadeAguaDela(x, z);
-      const [correnteX, correnteZ] = correnteVisualEm(x, z);
-      historicoAgua = avancarRastroAgua(historicoAgua, { x, z, tempo: tempoDoPasso(tempoRastro, acc), profundidade, correnteX, correnteZ,
-        dirX: corpo.olhar.x, dirZ: corpo.olhar.y, acao });
-      atacavaNaAgua = !!corpo.ataque;
-    }
+    const acao = pulsoAgua || (!!corpo.ataque && !atacavaNaAgua);
+    // Decolagem ainda toca a água; durante o voo só o rastro anterior permanece.
+    const profundidade = corpo.noAr() && !pulsoAgua ? 0 : profundidadeAguaDela(x, z);
+    const [correnteX, correnteZ] = correnteVisualEm(x, z);
+    historicoAgua = avancarRastroAgua(historicoAgua, { x, z, tempo: tempoDoPasso(time, acc), profundidade, correnteX, correnteZ,
+      dirX: corpo.olhar.x, dirZ: corpo.olhar.y, acao });
+    atacavaNaAgua = !!corpo.ataque;
     const r = historicoAgua.contato;
     criatura = { x, z, ...r, dirX: corpo.olhar.x, dirZ: corpo.olhar.y };
     const pes = patasDoLobo();
@@ -1530,7 +1391,7 @@ function atualizarFluidez(dt: number, pausa: boolean): void {
       contatoCorpo.y = pataMundo.y - 0.14;
       superficieRespingo(contatoCorpo);
     }
-    if (!pausa) respingosAgua.simulacao.atualizar({ tempo: tempoRastro, x, z,
+    respingosAgua.simulacao.atualizar({ tempo: time, x, z,
       andando: corpo.emDeslocamento() && !corpo.ataque,
       noAr: corpo.noAr(), dirX: corpo.olhar.x, dirZ: corpo.olhar.y,
       contatos: pes ? contatosPatas : [], corpo: peitoLobo ? contatoCorpo : undefined });
@@ -1539,24 +1400,23 @@ function atualizarFluidez(dt: number, pausa: boolean): void {
   const lobo = world?.wolf.root;
   informarAnimal(lobo && criatura
     ? { raiz: lobo, comprimento: comprimentoLoboPx() / PX, nivel: contatoCorpo.nivel, naPoca: pocas.aoPeDe(criatura.x, criatura.z) } : null);
-  if (!pausa) pulsoAgua = false;
+  pulsoAgua = false;
   ultimosObstaculosAgua = obstaculos;
   // B51b: as ondas dos bichos (fuga e arranque do peixe, mergulho do sapo) entram no fim da
   // lista; o corte no teto é de `rastroNaTela`, aos poucos.
   const ondasMicro = microfauna?.ondas(time) ?? [];
-  const epicentros = adiarEpicentros(historicoAgua.epicentros, atrasoRastro).concat(ondasMicro);
+  const epicentros = historicoAgua.epicentros.concat(ondasMicro);
   if (world?.grama) {
     const u = world.grama.uniforms, boia = { dados: u.uBoiaOndas.value as Float32Array, caixa: u.uBoiaCaixa.value as Float32Array, toques: u.uBoiaToques.value as Float32Array };
     ondasDaBoia(epicentros, time, boia);
     if (corpo) {
       const { x, z } = paraCena(corpo.pos);
-      corpoNaBoia(boia, x, z, !corpo.noAr(), pausa ? 0 : dt);
+      corpoNaBoia(boia, x, z, !corpo.noAr(), dt);
     }
   }
-  const ponta = historicoAgua.ponta ? adiarEpicentros([historicoAgua.ponta], atrasoRastro)[0] : null;
-  atualizarFluidezAgua({ ponta, tempo: time, chuva: densidadeAneisChuva(climaAgora?.chuva ?? 0), criatura, obstaculos, epicentros, patas });
+  atualizarFluidezAgua({ ponta: historicoAgua.ponta, tempo: time, chuva: densidadeAneisChuva(climaAgora?.chuva ?? 0), criatura, obstaculos, epicentros, patas });
   const alturaAlvo = pipeline.getSize().h;
-  respingosAgua.atualizar(tempoRastro, alturaAlvo, ceu?.luzGotas ?? world!.hemi.color);
+  respingosAgua.atualizar(time, alturaAlvo, ceu?.luzGotas ?? world!.hemi.color);
   quedas.atualizar(cenaJanela?.grupoChunks ?? null, rig.camera, time, ceu?.luzGotas ?? world!.hemi.color);
   nuvemCratera.atualizar(time, refeitoPendente, alturaAlvo, ceu?.luzCena ?? world!.hemi.color);
 }
@@ -1568,7 +1428,7 @@ const queimandoEm = (x: number, z: number): boolean =>
 const chamasAFerem = (x: number, z: number): boolean => !imuneAoFogo(habilidades) && queimandoEm(x, z);
 /** E3d: a microfauna em volta dela (cenário que se come; `microfauna_view.ts`). */
 let microfauna: MicrofaunaView | null = null;
-/** E3d: dias de jogo contínuos (o comido volta em ~1 dia) e o contexto do último quadro. */
+/** E3d: dias de jogo contínuos (o bicho queimado volta em ~1 dia) e o contexto do último quadro. */
 let microDias = 0;
 let microFracao: number | null = null;
 let microCtx: ContextoMicro | null = null;
@@ -1680,7 +1540,7 @@ const ventoMicro: VentoMicro = (x, z) => {
   saidaVentoMicro.z = rumoVentoMicro.y * r + s.z;
   return saidaVentoMicro;
 };
-/** E3d: estação, noite, dias de jogo e a dieta (avança o relógio da microfauna: uma vez por quadro). */
+/** E3d: estação, noite e dias de jogo (avança o relógio da microfauna: uma vez por quadro). */
 function contextoMicro(): ContextoMicro {
   const e = tempo?.estado();
   if (e) {
@@ -1695,22 +1555,14 @@ function contextoMicro(): ContextoMicro {
   }
   return {
     estacao: e?.estacao ?? 0, noite: (e?.luzSolar ?? 1) < 0.15, dias: microDias,
-    come: (esp) => sobrevivencia.comeMicro(esp), comFome: sobrevivencia.comFome(),
     // R18c: o clima muda quem sai e quem aparece (a microfauna e o cenário vivo).
     clima: condicoesDoClima(climaAgora),
   };
 }
-/** E3d: um quadro da microfauna; o pouso do bote pega, a mira automática do bote mira nela. */
+/** E3d: um quadro da microfauna; o pouso do bote e do pulo a espanta. */
 function quadroDaMicrofauna(dt: number, eventos: readonly string[]): void {
   if (!corpo || !mapaJanela) return;
   microfauna ??= criarMicrofaunaView(scene, mapaJanela.semente);
-  // A mira automática do bote sem marca (px da sim ↔ m, mundo).
-  corpo.miraAuto ??= (de, dir, alcance) => {
-    if (!microfauna || !microCtx) return null;
-    const m = localDe(de);
-    const a = microfauna.alvoDoBote({ x: m.x, z: m.y }, { x: dir.x, z: dir.y }, alcance / PX, microCtx);
-    return a ? simDeMundo(a.x, a.z) : null;
-  };
   const l = localDe(corpo.pos);
   microCtx = contextoMicro();
   const parada = !corpo.emDeslocamento();
@@ -1719,21 +1571,17 @@ function quadroDaMicrofauna(dt: number, eventos: readonly string[]): void {
     escondidaS = 0.5;
     escondidaAgora = parada && abrigoParaEsconder(l.x, l.y);
   }
-  const pouso = eventos.includes('bote:pouso') ? { x: l.x, z: l.y } : null;
-  // R18: o pouso do bote (ou de um pulo) espanta no raio; o pulo em cheio pega o bicho do chão.
-  if (pouso) abalar('bote', l.x, l.y);
+  // R18: o pouso do bote (ou de um pulo) espanta no raio.
+  if (eventos.includes('bote:pouso')) abalar('bote', l.x, l.y);
   else if (eventos.includes('pulo:off')) abalar('pouso', l.x, l.y);
   if (soproBote) dadosDoSopro(soproMicro, soproBote.a, soproBote.b, soproBote.idade, soproBote.forca);
   else soproMicro[5] = 0;
   if (vento) rumoVentoMicro = vento.direcao(l);
   microJogador = {
     x: l.x, z: l.y, movendo: !parada, correndo: corpo.correndo(), noAr: corpo.noAr(),
-    nadando: nadando(), escondida: escondidaAgora,
-    // O pássaro da copa só se pega ao alcance do pulo: a altura dele nesta fase mais o corpo dela.
-    alcanceAlto: (acoesJson.pular.altura * corpo.fatorPulo) / PX + DEFS_MICRO.captura.alcance_corpo_m * corpo.porte,
+    escondida: escondidaAgora,
   };
-  const comidos = microfauna.quadro(dt, microJogador, microCtx, mundoMicro, pouso, { abalos: abalosMicro, vento: ventoMicro, adiar: quadrosDaTroca === 0 });
-  for (const c of comidos) sobrevivencia.comerMicro(c.esp);
+  microfauna.quadro(dt, microJogador, microCtx, mundoMicro, { abalos: abalosMicro, vento: ventoMicro, adiar: quadrosDaTroca === 0 });
 }
 document.getElementById('chamarMicro')?.addEventListener('click', (ev) => {
   if (!corpo || !microfauna) return;
@@ -1868,22 +1716,15 @@ function ligarBotoesCenario(): void {
 
 /**
  * E2b — correr = ÁGUA: correndo (sprint ou cauda) na superfície, com a ÁGUA
- * ligada no seletor e fome para a habilidade, ela corre por cima da água
+ * ligada no seletor, ela corre por cima da água
  * (sem vau, sem nado) e, no seco, deixa rastro de água.
  */
 function correSobreAgua(): boolean {
-  return !!corpo && habilidades.agua && corpo.correndo() && sobrevivencia.podeHabilidade();
+  return !!corpo && habilidades.agua && corpo.correndo();
 }
 
 /** A fundura (u) em que ela perde o pé, pelo porte da fase. */
 const profNadoDela = (): number => PROF_NADO * (corpo?.porte ?? 1);
-
-/** Ela não dá pé onde está (correndo por cima da água, dá). */
-function nadando(): boolean {
-  if (!corpo || correSobreAgua() || corpo.saltoDePedra()) return false;
-  const l = localDe(corpo.pos);
-  return profundidadeAguaDela(l.x, l.y) >= profNadoDela();
-}
 
 /** Fundura (u) da célula abaixo da qual a água nem entra na conta de quem sustenta o corpo. */
 const LAMINA_SUSTENTA = 0.1;
@@ -1904,7 +1745,7 @@ function laminaEm(x: number, z: number): number {
   return agua.chao[i] + agua.agua[i];
 }
 
-/** E2b: o rastro de água da corrida (a cada `RASTRO_AGUA.passo_s`, gasta fome por segundo). */
+/** E2b: o rastro de água da corrida (a cada `RASTRO_AGUA.passo_s`). */
 const RASTRO_AGUA = { passo_s: 0.25, volume: 0.12, raio: 0.7 };
 let rastroAguaT = 0;
 function rastroDeAgua(dt: number): void {
@@ -1912,7 +1753,6 @@ function rastroDeAgua(dt: number): void {
     rastroAguaT = 0;
     return;
   }
-  if (!sobrevivencia.habilidadeContinua(dt)) return;
   rastroAguaT += dt;
   if (rastroAguaT < RASTRO_AGUA.passo_s) return;
   rastroAguaT = 0;
@@ -2197,7 +2037,6 @@ function snapshot(): string {
           }
         : null,
       corpo: body,
-      sobrevivencia: sobrevivencia.estado(),
       microfauna: microfauna?.estado() ?? null,
       cenarioVivo: cenarioVivo?.estado() ?? null,
       alvos: alvos.length,
@@ -2232,20 +2071,13 @@ function processar(evs: EventoGesto[]): void {
   if (!corpo || !mundo) return;
   for (const ev of evs) {
     if (ev.gesto === 'trajetoria') {
-      // E1b: cada comando custa sono; apagada, ela ignora.
-      if (!sobrevivencia.comando()) {
-        corpo.dedoNoTraco = tracoStarted = false;
-        continue;
-      }
       const pts = pontosMundoGest();
       if (pts.length >= 2) {
-        const feito = tracarDoDedo(corpo, sobrevivencia, pts, mundo, !tracoStarted, alvos) === TRACO_JA_ANDADO;
+        const feito = corpo.tracar(pts, mundo, !tracoStarted, alvos) === TRACO_JA_ANDADO;
         corpo.dedoNoTraco = tracoStarted = false;
         // Soltar o dedo parado no fim do traço que ela já andou não manda nada: a ida sozinha segue.
         if (feito) continue;
         corpo.finalizarRota(alvos);
-        // E3b: o instinto pode ignorar o traço que a afasta da comida; a afinidade baixa, largá-lo.
-        sobrevivencia.aoTraco('fim', paraCena(pts[pts.length - 1]));
       }
       corpo.dedoNoTraco = tracoStarted = false;
       continue;
@@ -2256,37 +2088,17 @@ function processar(evs: EventoGesto[]): void {
       continue;
     }
     const cmd = traduzir({ ...ev, pontos_mundo: pm, alvo: pm[pm.length - 1] ?? corpo.pos }, gestosJson.mapa);
-    if (!cmd || !sobrevivencia.comando(cmd.acao)) continue;
+    if (!cmd) continue;
     corpo.comandar(cmd as ComandoCorpo, mundo, alvos);
   }
 }
 
 /**
- * E2b — os TOCÁVEIS de agora (px da sim): a comida marcada (ou a que estiver sob
- * o dedo) e o próprio animal. `ponto` acha a comida sob o dedo (o comível mais
- * perto, ao alcance).
+ * E2b — o próprio animal, na px da sim e onde ele aparece: o toque nele não
+ * atira, mesmo com FOGO e caminho.
  */
-function tocaveisAgora(ponto: Vec2 | null): Tocavel[] {
-  const out: Tocavel[] = [];
-  if (!corpo) return out;
-  if (comidaMarcada) out.push({ id: comidaMarcada.id, tipo: 'comida', pos: simDeMundo(comidaMarcada.x, comidaMarcada.z), raio: raioDaComida(comidaMarcada) });
-  if (ponto && sobrevivencia.ligada() && tempo) {
-    const l = localDe(ponto);
-    const chaoDali = alturaChaoEm({ x: l.x, z: l.y });
-    const achado = procurarComida(l.x, chaoDali, l.y, fracaoDoAno(tempo.estado()), 0.9 * rig.folgaDoPonto(l.x, chaoDali, l.y), 2.2);
-    if (achado) {
-      const id = `comida:${achado.x.toFixed(2)},${achado.z.toFixed(2)}`;
-      especieDaComida.clear();
-      especieDaComida.set(id, achado.especie);
-      if (id !== comidaMarcada?.id) out.push({ id, tipo: 'comida', pos: simDeMundo(achado.x, achado.z), raio: raioDaComida(achado) });
-    }
-  }
-  out.push({ id: 'animal', tipo: 'animal', ...vistoEm({ ...corpo.pos }, 12) });
-  return out;
-}
-
-function raioDaComida(l: { x: number; z: number }): number {
-  return raioDoToque(6, rig.folgaDoPonto(l.x, alturaChaoEm(l), l.z));
+function animalTocavel(): Tocavel | null {
+  return corpo && vistoEm({ ...corpo.pos }, 12);
 }
 
 /** O meio do corpo de um animal, em m acima do pé (o toque mira o que se vê, não o pé). */
@@ -2396,24 +2208,16 @@ const procuraLugar = new ProcuraLugar<BiomaDoTeleporte, LugarDoBioma>({
   depois: (f, ms) => void setTimeout(f, ms),
   agora: () => performance.now(),
 });
-/** Onde ela estava ao tocar: é o que o save guarda durante a ida, porque o candidato ainda não foi conferido. */
-let salvaAntesDaIda: PosicaoSalva | null = null;
-const posicaoParaSalvar = (): PosicaoSalva | null => (corpo && gerente ? {
-  semente: gerente.semente, origemX: gerente.origem[0], origemZ: gerente.origem[1],
-  ...paraCena(corpo.pos), olharX: corpo.olhar.x, olharZ: corpo.olhar.y, gerador: VERSAO_GERADOR,
-} : null);
 for (const bioma of BIOMAS_DO_TELEPORTE) {
   document.getElementById(`ir_${bioma}`)?.addEventListener('click', (ev) => {
     if (!corpo || !mapaJanela) return;
-    if (!procuraLugar.emCurso()) salvaAntesDaIda = posicaoParaSalvar();
     procuraLugar.tocar(ev.currentTarget as HTMLElement, NOME_DO_BIOMA[bioma], bioma);
   });
 }
 
 /**
- * E2b — o TOQUE só vale num alvo válido: marca ou desmarca (de novo no
- * marcado); no meio de um traço e com FOGO, atira para o destino dele (R42).
- * Senão, o toque no vazio não faz nada. Cada ação custa sono.
+ * E2b — o TOQUE: no meio de um traço e com FOGO, atira para o destino dele
+ * (R42); no próprio animal e no vazio, não faz nada.
  */
 function tratarToque(pontoEvento: Vec2 | null): void {
   if (!corpo || !mundo) return;
@@ -2421,64 +2225,15 @@ function tratarToque(pontoEvento: Vec2 | null): void {
   const solto = toqueSolto && nowMs() - toqueSolto.t < 1000 ? toqueSolto : null;
   toqueSolto = null;
   const ponto = solto ? solto.ponto : pontoEvento;
-  const tocaveis = solto ? solto.tocaveis : tocaveisAgora(ponto);
+  const animal = solto ? solto.animal : animalTocavel();
   const destino = solto ? solto.destino : corpo.destinoDoTraco(); // R42
-  const comFogo = habilidades.fogo && sobrevivencia.podeHabilidade();
-  const r = resolverToque(ponto, tocaveis, corpo.marcaId, FOLGA_TOQUE_PX, destino, comFogo);
-  if (r.acao === 'nada') return;
-  if (!sobrevivencia.comando(r.acao)) return;
-  // E3b: o toque no próprio animal a faz deitar (com sono) ou acordar.
-  if (r.acao === 'animal') {
-    sobrevivencia.toqueNoAnimal();
-    return;
-  }
-  if (r.acao === 'marcar') {
-    corpo.marcar(r.id);
-    const t = tocaveis.find((x) => x.id === r.id);
-    comidaMarcada = r.tipo === 'comida' && t
-      ? { id: r.id, ...paraCena(t.pos), especie: especieDaComida.get(r.id) ?? '' }
-      : null;
-    return;
-  }
-  if (r.acao === 'desmarcar') {
-    corpo.marcar('');
-    comidaMarcada = null;
-    return;
-  }
-  // a fome é gasta no disparo (`tiro:disparo`, no laço): a carga desfeita não custa nada
+  if (!toqueAtira(ponto, animal, FOLGA_TOQUE_PX, destino, habilidades.fogo)) return;
   corpo.comandar({ acao: 'tiro', alvo: corpo.pos, pontos: [], destino } as ComandoCorpo, mundo, alvos);
 }
 
-/**
- * E2b — um quadro da marca: ela sai sozinha quando a comida some (foi comida,
- * passou da época) ou sai da tela.
- */
-function quadroDaMarca(): void {
-  if (!corpo) return;
-  if (corpo.marcaId === '') return;
-  if (comidaMarcada && corpo.marcaId === comidaMarcada.id) {
-    // a comida comida (ou fora da época) deixa de existir sob a marca
-    if ((marcaQuadros = (marcaQuadros + 1) % 15) !== 0) return;
-    const l = { x: comidaMarcada.x, z: comidaMarcada.z };
-    const ainda = tempo ? procurarComida(l.x, alturaChaoEm(l), l.z, fracaoDoAno(tempo.estado()), 0.3, 2.2) : null;
-    // a marca sai também quando o alvo sai da tela
-    if (!ainda || !sobrevivencia.ligada() || !naTelaMundo(l.x, alturaChaoEm(l), l.z)) {
-      corpo.marcar('');
-      comidaMarcada = null;
-    }
-    return;
-  }
-  if (!marcaValida(corpo.marcaId, tocaveisAgora(null))) corpo.marcar('');
-}
-let marcaQuadros = 0;
 const _vTela = new THREE.Vector3();
-/** E2b: o ponto de mundo (m) cai dentro da tela? */
-function naTelaMundo(x: number, y: number, z: number): boolean {
-  _vTela.set(x, y, z).project(rig.camera);
-  return Math.abs(_vTela.x) <= 1 && Math.abs(_vTela.y) <= 1 && _vTela.z <= 1;
-}
-/** E2b: o ponto e os tocáveis do instante em que o dedo do toque saiu. */
-let toqueSolto: { ponto: Vec2 | null; tocaveis: Tocavel[]; destino: Vec2 | null; t: number } | null = null;
+/** E2b: o ponto e o animal do instante em que o dedo do toque saiu. */
+let toqueSolto: { ponto: Vec2 | null; animal: Tocavel | null; destino: Vec2 | null; t: number } | null = null;
 /** Um traço começou: a câmera volta a seguir o caminho, e o toque de antes dele já não atira para o caminho velho. */
 function comecouTraco(): void {
   cameraAuto.tracoNovo();
@@ -2492,7 +2247,6 @@ function trocarHabilidade(h: Habilidade): void {
   habilidades = { ...habilidades, [h]: !habilidades[h] };
   gravarPreferencia(chaveHabilidade(h), habilidades[h] ? '1' : '0');
   hud.setHabilidades(habilidades);
-  if (imuneAoFogo(habilidades)) sobrevivencia.apagarQueimadura();
 }
 
 /**
@@ -2522,7 +2276,7 @@ function alturaChaoGuardada(l: { x: number; z: number }): number {
 
 /**
  * O comprimento ATUAL do corpo do lobo em px da sim: o da nascença na escala
- * de agora (as fases do E5 mudam `root.scale` com a SOBREVIVÊNCIA ligada).
+ * de agora.
  */
 function comprimentoLoboPx(): number {
   const w = world?.wolf;
@@ -2530,19 +2284,18 @@ function comprimentoLoboPx(): number {
   return w.comprimento * (w.root.scale.x / w.escalaNascenca) * PX;
 }
 
-/** O caminho está valendo: ela anda por ele, ou o dedo o desenha e ela obedece. Já andado até o fim, não. */
+/** O caminho está valendo: ela anda por ele, ou o dedo o desenha. Já andado até o fim, não. */
 function caminhoVale(): boolean {
   if (!corpo) return false;
-  return corpo.emRota() || (!!gestos?.desenhando() && sobrevivencia.obedece() && !corpo.tracoFeito());
+  return corpo.emRota() || (!!gestos?.desenhando() && !corpo.tracoFeito());
 }
 
 function livePath(): void {
   if (!corpo || !mundo || !gestos || !world) return;
-  if (gestos.desenhando() && sobrevivencia.obedece()) {
+  if (gestos.desenhando()) {
     const pts = pontosMundoGest();
     if (pts.length >= 2) {
-      // E3b: com a afinidade baixa ela hesita um pouco antes de seguir.
-      tracarDoDedo(corpo, sobrevivencia, pts, mundo, !tracoStarted, alvos);
+      corpo.tracar(pts, mundo, !tracoStarted, alvos);
       tracoStarted = true;
     }
   }
@@ -2567,8 +2320,7 @@ function livePath(): void {
 
 /** Escreve semente e canto da janela na URL (o link reconstrói o mesmo mundo). */
 function atualizarUrl(): void {
-  // Morta, o endereço é o do recomeço (a origem da semente).
-  if (!gerente || sobrevivencia.morta()) return;
+  if (!gerente) return;
   const url = new URL(location.href);
   url.searchParams.set('semente', String(gerente.semente));
   url.searchParams.set('x', String(gerente.origem[0]));
@@ -2597,7 +2349,7 @@ function rebasearJanela(dx: number, dz: number): void {
   gestoCorpoInicio.x -= dx * PX;
   gestoCorpoInicio.y -= dz * PX;
   // o toque que ainda espera virar evento também é local
-  for (const p of toqueSolto ? [toqueSolto.ponto, toqueSolto.destino, ...toqueSolto.tocaveis.flatMap((t) => [t.pos, t.visto])] : []) {
+  for (const p of toqueSolto ? [toqueSolto.ponto, toqueSolto.destino, toqueSolto.animal?.pos, toqueSolto.animal?.visto] : []) {
     if (!p) continue;
     p.x -= dx * PX;
     p.y -= dz * PX;
@@ -2687,12 +2439,11 @@ const batidas: Batida[] = [];
 
 /**
  * E3c: derrubar frutos (`frutos_queda.ts`): a rajada do bote e o esbarrão da
- * corrida soltam fruto; o esbarrão gasta sede. O balanço da árvore batida
+ * corrida soltam fruto. O balanço da árvore batida
  * (`baterArvore`) é do laço, com ou sem fruto.
  */
 const quedaFrutos = criarQuedaDeFrutos({
   fracao: () => (tempo ? fracaoDoAno(tempo.estado()) : null),
-  esbarrao: () => sobrevivencia.esbarrao(),
 });
 
 /** Bote → vento (habilidade VENTO): o sopro na linha do bote e um anel de rajadas para fora do corpo. */
@@ -2749,31 +2500,29 @@ function ambienteDoFogo(dt: number): AmbienteFogo {
 }
 
 /**
- * Um quadro do fogo: raio da tempestade seca, o passo da grade (com a água) e o desenho. Com o jogo pausado só o
- * desenho anda: as chamas ondulam, nada queima nem rebrota e raio não cai.
+ * Um quadro do fogo: raio da tempestade seca, o passo da grade (com a água) e o desenho.
  */
-function atualizarFogo(dt: number, pausa: boolean): void {
+function atualizarFogo(dt: number): void {
   if (!fogo || !mundo || !corpo) return;
-  const dtSim = pausa ? 0 : dt;
   if (fogo.nAtivos === 0) {
     // L1.6: fogo apagado. O subpasso vazio não lê o ambiente; só a chuva
     // recente anda (a mesma conta) e o raio é sorteado igual (mesmo RNG).
-    const raio = raioDaTempestade(rngRaio, climaAgora?.tipo ?? '', climaAgora?.chuva ?? 0, dtSim, fogo.largura, fogo.altura);
+    const raio = raioDaTempestade(rngRaio, climaAgora?.tipo ?? '', climaAgora?.chuva ?? 0, dt, fogo.largura, fogo.altura);
     if (raio) {
-      const amb = ambienteDoFogo(dtSim);
+      const amb = ambienteDoFogo(dt);
       fogo.acender(raio, amb, agua ?? undefined);
-      fogo.passo(dtSim, amb, agua ?? undefined);
+      fogo.passo(dt, amb, agua ?? undefined);
     } else {
-      avancarChuvaRecente(dtSim);
-      fogo.passo(dtSim, AMBIENTE_NEUTRO, agua ?? undefined);
+      avancarChuvaRecente(dt);
+      fogo.passo(dt, AMBIENTE_NEUTRO, agua ?? undefined);
     }
     fogoView?.atualizar(fogo, time, dt, { x: rig.focus.x, z: rig.focus.z }, alturaChaoDoFogo);
     return;
   }
-  const amb = ambienteDoFogo(dtSim);
-  const raio = raioDaTempestade(rngRaio, climaAgora?.tipo ?? '', climaAgora?.chuva ?? 0, dtSim, fogo.largura, fogo.altura);
+  const amb = ambienteDoFogo(dt);
+  const raio = raioDaTempestade(rngRaio, climaAgora?.tipo ?? '', climaAgora?.chuva ?? 0, dt, fogo.largura, fogo.altura);
   if (raio) fogo.acender(raio, amb, agua ?? undefined);
-  fogo.passo(dtSim, amb, agua ?? undefined);
+  fogo.passo(dt, amb, agua ?? undefined);
   fogoView?.atualizar(fogo, time, dt, { x: rig.focus.x, z: rig.focus.z }, alturaChaoDoFogo);
 }
 const alturaChaoDoFogo = (x: number, z: number): number => alturaChaoEm({ x, z });
@@ -2848,13 +2597,13 @@ function textoRelevo(extra = ''): string {
  * afetados e vai para o save. O tiro não deposita água: somente um rio/lago
  * adjacente pode encher naturalmente a cratera pelo sistema de água interativo.
  */
-function editarRelevo(tipo: TipoEdicaoRelevo, impacto?: { x: number; z: number }, cobrar: () => boolean = () => true): void {
+function editarRelevo(tipo: TipoEdicaoRelevo): void {
   if (!corpo || !mapaJanela || !cenaJanela || !agua) return;
   const l = Math.hypot(corpo.olhar.x, corpo.olhar.y) || 1;
   const arred = (v: number): number => Math.round(v * 100) / 100;
   const selo: EdicaoRelevo = {
-    x: arred(impacto?.x ?? origemMundo.x + corpo.pos.x / PX + (corpo.olhar.x / l) * DISTANCIA_SELO),
-    z: arred(impacto?.z ?? origemMundo.y + corpo.pos.y / PX + (corpo.olhar.y / l) * DISTANCIA_SELO),
+    x: arred(origemMundo.x + corpo.pos.x / PX + (corpo.olhar.x / l) * DISTANCIA_SELO),
+    z: arred(origemMundo.y + corpo.pos.y / PX + (corpo.olhar.y / l) * DISTANCIA_SELO),
     ...SELO_RELEVO[tipo],
   };
   const m = mapaJanela;
@@ -2868,8 +2617,6 @@ function editarRelevo(tipo: TipoEdicaoRelevo, impacto?: { x: number; z: number }
     hud.setRelevo(textoRelevo(`recusado: ${recusa}`));
     return;
   }
-  // a fome só é gasta com o chão aceito
-  if (!cobrar()) return;
   const t0 = performance.now();
   // M-L9: a nuvem nasce no chão de ANTES do tiro (o que a cena ainda mostra)
   // ou na lâmina, se o centro do selo está na água.
@@ -3087,8 +2834,7 @@ function adiantarAbertura(): void {
   // Um instante depois, para a tela da semente aparecer antes da conta do começo do mundo.
   setTimeout(() => {
     if (gerente || preparoBoot) return;
-    const salva = sobrevivencia.ligada() ? lerVidaGuardada()?.posicao : null;
-    pedirMundo.adiantar(semente, salva?.semente === semente ? [salva.origemX, salva.origemZ] : cantoDoInicio(semente), lerSaveDaSemente(lerPreferencia(chaveSave(semente)), semente).relevo);
+    pedirMundo.adiantar(semente, cantoDoInicio(semente), lerSaveDaSemente(lerPreferencia(chaveSave(semente)), semente).relevo);
   }, 50);
 }
 
@@ -3716,7 +3462,7 @@ function patasQueTocaram(dt: number): PataNoChao[] {
   return passadaLobo.avancar(c.x, c.z, rumo, marcha, noChao);
 }
 
-/** `dtJogo`: segundos de jogo do quadro (0 com o jogo pausado). */
+/** `dtJogo`: segundos de jogo do quadro. */
 function atualizarPegadas(dt: number, dtJogo: number): void {
   if (!corpo) return;
   const c = paraCena(corpo.pos);
@@ -3751,7 +3497,7 @@ function alturaDoApoio(dt: number, x: number, z: number): number {
   return alturaDela.quadro(dt, apoio, Math.max(y, lamina), x, z);
 }
 
-function syncViews(dt: number, dtReal: number, pausa: boolean): void {
+function syncViews(dt: number, dtReal: number): void {
   ossosFrescos = false;
   if (!world || !mundo || !corpo) return;
   // O quadro mostra o ponto entre os dois últimos passos: ela anda liso em qualquer taxa de quadros.
@@ -3764,7 +3510,7 @@ function syncViews(dt: number, dtReal: number, pausa: boolean): void {
   // ANDAR NÃO É SÓ ROTA (2026-11-29): a inércia de chegada, a perseguição e o
   // VAGAR da autonomia movem o corpo com `emRota()` falso. Antes o clipe caía
   // em Idle e o lobo "travava duro" escorregando pelo chão.
-  const andando = !pausa && corpo.emDeslocamento();
+  const andando = corpo.emDeslocamento();
   const clipe = corpo.ataque
     ? 'Attack'
     : corpo.noAr()
@@ -3783,7 +3529,7 @@ function syncViews(dt: number, dtReal: number, pausa: boolean): void {
   // Distância andada na sessão (registro; o rebase move `vistaAnterior` junto).
   if (passoPx < 5 * PX) desempenho.distanciaU += passoPx / PX;
   // O teleporte não é velocidade.
-  if (!pausa && passoPx < 5 * PX) frenteDaCorrida.medir((visto.x - vistaAnterior.x) / PX, (visto.y - vistaAnterior.y) / PX, dt);
+  if (passoPx < 5 * PX) frenteDaCorrida.medir((visto.x - vistaAnterior.x) / PX, (visto.y - vistaAnterior.y) / PX, dt);
   posAnterior.x = corpo.pos.x;
   posAnterior.y = corpo.pos.y;
   vistaAnterior.x = visto.x;
@@ -3827,7 +3573,7 @@ function syncViews(dt: number, dtReal: number, pausa: boolean): void {
   const perto = vistaDePerto(rig.height);
   const vista = rig.vistaDaFrente();
   const junto = frenteDaCorrida.junto(dtReal, vista);
-  if (!pausa) frenteDaCorrida.rumo(aFrente, rig.height, dtReal);
+  frenteDaCorrida.rumo(aFrente, rig.height, dtReal);
   if (perto > 0) {
     const f = frenteDaCorrida.foco(vista);
     const falta = frenteDaCorrida.falta;
@@ -3961,7 +3707,7 @@ function aguaSomEm(x: number, z: number): AguaQueSoa | null | undefined {
   // O trecho que a cratera soltou cala: na água da grade, a rasa passa por água branca e oscila.
   return a && trechoSolto(edicoesRelevo, x, z) ? null : a;
 }
-function quadroDoSom(dt: number, eventos: readonly string[], pausa: boolean): void {
+function quadroDoSom(dt: number, eventos: readonly string[]): void {
   if (!world || !corpo) return;
   const cam = rig.camera;
   const e = cam.matrixWorld.elements;
@@ -3971,7 +3717,7 @@ function quadroDoSom(dt: number, eventos: readonly string[], pausa: boolean): vo
   somPos.copy(cam.position).addScaledVector(somFrente, rig.distance - DISTANCIA_LONGE);
   const r = world.wolf.root.position;
   som.quadro({
-    dt, pausa, eventos,
+    dt, eventos,
     camera: { pos: somPos, frente: somFrente, cima: somCima },
     criatura: r,
     escala: 1,
@@ -3992,7 +3738,6 @@ function quadroDoSom(dt: number, eventos: readonly string[], pausa: boolean): vo
       somChao.lama = superficie ? superficie.lamaEm(r.x, r.z) : 0;
       return somChao;
     },
-    sinais: sobrevivencia.sinaisSom(),
     luzSolar: tempo ? tempo.estado().luzSolar : 1,
     vento: climaAgora?.vento ?? 0.5,
     chuva: climaAgora?.chuva ?? 0,
@@ -4112,41 +3857,25 @@ function quadroDoLoop(now: number): void {
     return;
   }
 
-  // E5: o relatório noturno aberto pausa o corpo e o relógio.
-  const pausa = sobrevivencia.pausado();
   if (gestos) {
-    // Na pausa o dedo não desenha nem segura: o gesto acaba, e o caminho já desenhado fica.
-    if (pausa) anularGesto(gestos.cancelarTudo(nowMs()), true);
     if (intervalo > ENGASGO_MS) decidirDepoisDaFila();
     else processar(gestos.tick(now));
   }
-  if (sobrevivencia.obedece()) teclado?.aplicar(corpo, mundo, alvos, rig.yaw);
-  else teclado?.ignorar(corpo);
+  teclado?.aplicar(corpo, mundo, alvos, rig.yaw);
   // CÂMERA LENTA (decisão do operador, 2026-12-22): enquanto o traço é desenhado, o MUNDO TODO
-  // anda devagar (ela, bichos, fome, relógio, água, vento). Só a câmera, a barra e o som seguem no tempo real.
-  const dt = dtReal * (gestos?.planejando() && sobrevivencia.obedece() ? gestosJson.planejamento.escala_tempo : 1);
+  // anda devagar (ela, bichos, relógio, água, vento). Só a câmera e o som seguem no tempo real.
+  const dt = dtReal * (gestos?.planejando() ? gestosJson.planejamento.escala_tempo : 1);
   time += dt;
-  const dtSim = pausa ? 0 : dt;
   // O passo de quem anda em segundos de JOGO (superfície, pegadas, neve da
   // copa): para com o relógio.
-  const dtJogo = tempo && !pausa ? tempo.segundosDeJogo(dt) : 0;
+  const dtJogo = tempo ? tempo.segundosDeJogo(dt) : 0;
   desempenho.marca(F.entrada);
-  acc += dtSim;
+  acc += dt;
   sincronizarContato();
   while (acc >= FIXED) {
     corpo.passo(FIXED, mundo, alvos);
     acc -= FIXED;
   }
-  // E1: fome, sede, sono e vida (`sobrevivencia.ts`); desligada, não faz nada.
-  sobrevivencia.quadro(dt, acaoDoCorpo({
-    nadando: nadando(),
-    correndo: corpo.correndo(), andando: corpo.emDeslocamento(), trotando: corpo.trotando(),
-  }), !corpo.emDeslocamento());
-  // R15: o tom da barra segue o bioma onde ela está (`barra_tom.ts`).
-  tomDaBarra.quadro(dtReal);
-  // E5 + E1b: fase e bloqueios do trecho zerado no corpo.
-  sobrevivencia.aplicarCorpo(corpo);
-  quadroDaMarca();
   desempenho.marca(F.corpo);
   // O streaming vem DEPOIS do passo (o corpo já se moveu) e ANTES dos efeitos
   // desta fatia: depósitos, marcas e tiros nascem na janela nova.
@@ -4174,13 +3903,10 @@ function quadroDoLoop(now: number): void {
   // `agua` (`agua_passo`, `agua_pocas`), para o registro dizer onde pesou.
   tEtapaAgua = performance.now();
   const eventosCorpo = corpo.drenarEventos();
-  // A decolagem e o pouso ainda tocam a água: o rastro bate neste quadro (na pausa, no primeiro depois dela).
+  // A decolagem e o pouso ainda tocam a água: o rastro bate neste quadro.
   pulsoAgua ||= eventosCorpo.includes('pulo:on') || eventosCorpo.includes('pulo:off') || eventosCorpo.includes('pulo:auto');
-  // E1b: o pulo gasta sede; cada habilidade gasta fome e não sai com ela zerada.
-  sobrevivencia.eventosCorpo(eventosCorpo);
-  // E2b: o bote solta o vento (se ligado no seletor; gasta fome).
-  const bote = eventosCorpo.includes('bote:on') || eventosCorpo.includes('bote:mira');
-  if (bote && habilidades.vento && sobrevivencia.habilidade('vento')) ventoDoBote();
+  // E2b: o bote solta o vento (se ligado no seletor).
+  if (eventosCorpo.includes('bote:on') && habilidades.vento) ventoDoBote();
   // B48: o esbarrão do corpo numa árvore (correndo): ela parou e o caminho
   // se desfez (`sim/corpo`); só aquela árvore balança, sem vento.
   const batidaArvore = eventosCorpo.includes('esbarrao:arvore') ? corpo.esbarraoEm : null;
@@ -4194,18 +3920,17 @@ function quadroDoLoop(now: number): void {
   // E3c: a rajada e o esbarrão da corrida derrubam frutos (só os da árvore batida).
   quedaFrutos.quadro(dt, batidaArvore && paraCena(batidaArvore.arvore));
   etapaAgua(E.vida_eventos);
-  // E3d: a microfauna (o pouso do bote e a corrida pegam; insetos ao passar).
-  if (!pausa) esperaBacias.quadro(dt);
-  if (!pausa) quadroDaMicrofauna(dt, eventosCorpo);
+  // E3d: a microfauna (o pouso do bote e a corrida a espantam).
+  esperaBacias.quadro(dt);
+  quadroDaMicrofauna(dt, eventosCorpo);
   etapaAgua(E.vida_micro);
   // E3e: o cenário vivo (só visual).
-  if (!pausa) quadroDoCenario(dt, etapaAgua);
+  quadroDoCenario(dt, etapaAgua);
   desempenho.marca(F.vida);
   // E2b: segurar parado = cratera, à frente da criatura.
-  if (eventosCorpo.includes('cratera:pedido') && habilidades.cratera) editarRelevo('cratera', undefined, () => sobrevivencia.habilidade('cratera'));
-  // E2b: tiro = fogo — a fome sai no disparo, e o impacto acende fogo. A
-  // posição vem rebaseada após o shift acima.
-  if (eventosCorpo.includes('tiro:disparo')) sobrevivencia.habilidade('fogo');
+  if (eventosCorpo.includes('cratera:pedido') && habilidades.cratera) editarRelevo('cratera');
+  // E2b: tiro = fogo — o impacto acende fogo. A posição vem rebaseada após o
+  // shift acima.
   for (const p of corpo.drenarImpactos()) {
     if (fogo) fogo.acender(mundo.celulaDe(p), ambienteDoFogo(0), agua ?? undefined);
     // R18: o fogo espanta e queima a microfauna perto do impacto.
@@ -4214,8 +3939,8 @@ function quadroDoLoop(now: number): void {
   }
   desempenho.marca(F.acoes);
   tEtapaAgua = performance.now();
-  if (!pausa) rastroDeAgua(dt);
-  aguaAcc = Math.min(aguaAcc + (pausa ? 0 : dt), 1 / 10);
+  rastroDeAgua(dt);
+  aguaAcc = Math.min(aguaAcc + dt, 1 / 10);
   let passosAgua = 0;
   while (aguaAcc >= 1 / 30 && passosAgua < 3) {
     if (agua) {
@@ -4231,7 +3956,7 @@ function quadroDoLoop(now: number): void {
   etapaAgua(E.agua_passo);
   // A7c: a chuva molha a janela inteira; a lâmina sai só no recorte da câmera.
   if (agua && mapaJanela) {
-    pocas.atualizar(agua, mapaJanela, pausa ? 0 : dt,
+    pocas.atualizar(agua, mapaJanela, dt,
       regiaoDaCamera(rig.camera, rig.focus.y, mapaJanela.origem, agua.largura, agua.altura, agua.sobeCheia > 0), bocasPerto);
     respingosChuva.atualizar(cenaJanela && {
       chuva: climaAgora?.chuva ?? 0, tempo: time, camera: rig.camera, foco: rig.focus, chunks: cenaJanela.grupoChunks,
@@ -4249,7 +3974,7 @@ function quadroDoLoop(now: number): void {
   if (uCheiaBeira) uCheiaBeira.value = agua ? agua.sobeCheia : 0;
   etapaAgua(E.agua_pocas);
   desempenho.marca(F.agua);
-  atualizarFogo(dt, pausa);
+  atualizarFogo(dt);
   const copasAgora = fogo ? copasDoFogo.conferir(dt, fogo) : null;
   if (copasAgora) {
     particulas?.definirCopas(copasAgora);
@@ -4259,12 +3984,12 @@ function quadroDoLoop(now: number): void {
 
   livePath();
   desempenho.marca(F.caminho);
-  syncViews(dt, dtReal, pausa);
+  syncViews(dt, dtReal);
   desempenho.marca(F.camera);
   // L1.13c: o estado do relógio depois do avanço, uma vez (as partículas o reusam).
   let etQuadro: ReturnType<Tempo['estado']> | null = null;
   if (tempo && clima && ceu) {
-    if (!pausa) tempo.avancar(dt);
+    tempo.avancar(dt);
     const et = tempo.estado();
     etQuadro = et;
     climaAgora = clima.atualizar(et);
@@ -4293,7 +4018,7 @@ function quadroDoLoop(now: number): void {
       et.estacao,
       climaAgora,
       dtJogo,
-      pausa ? 0 : dt,
+      dt,
       world.sunDir,
       ceu.luzBrilho,
       fracaoDoAno(et),
@@ -4342,8 +4067,7 @@ function quadroDoLoop(now: number): void {
     world.grama?.atualizar(et.posicaoEstacao, climaAgora);
   }
   pathView?.rotateMarker(time);
-  overlays?.update(corpo, corpo.vista(acc / FIXED), alvos, time, paraCena, alturaCaminhoDeSim,
-    comidaMarcada && corpo.marcaId === comidaMarcada.id ? simDeMundo(comidaMarcada.x, comidaMarcada.z) : null);
+  overlays?.update(corpo, corpo.vista(acc / FIXED), alvos, time, paraCena, alturaCaminhoDeSim);
   vento?.avancar(dt);
   if (vento && world) {
     // O clima escala a base do campo; as fontes de habilidade somam por cima.
@@ -4464,11 +4188,11 @@ function quadroDoLoop(now: number): void {
   }
   const tFluidez = performance.now();
   desempenho.etapa(E.agua_luz, tFluidez - tLuzAgua);
-  atualizarFluidez(dt, pausa);
+  atualizarFluidez(dt);
   desempenho.etapa(E.agua_fluidez, performance.now() - tFluidez);
   desempenho.marca(F.luz_agua);
   atualizarEstiloDoQuadro();
-  quadroDoSom(dtReal, eventosCorpo, pausa);
+  quadroDoSom(dtReal, eventosCorpo);
   desempenho.marca(F.estilo);
   pipeline.render(scene, rig.camera);
   desempenho.marca(F.render);
@@ -4613,7 +4337,7 @@ function onUp(e: PointerEvent): void {
   // janela do duplo, e o bicho anda nesse meio tempo).
   if (gestos.ativo() && !gestos.desenhando() && !gestos.segurando()) {
     const ponto = mundoDeTela({ x: e.clientX, y: e.clientY });
-    toqueSolto = { ponto, tocaveis: tocaveisAgora(ponto), destino: corpo?.destinoDoTraco() ?? null, t: nowMs() };
+    toqueSolto = { ponto, animal: animalTocavel(), destino: corpo?.destinoDoTraco() ?? null, t: nowMs() };
   }
   processar(gestos.soltar(e.pointerId, p, t));
   // Idem: o laço desenha a rota no próximo quadro; o gesto apenas termina aqui.
@@ -4623,14 +4347,13 @@ function onUp(e: PointerEvent): void {
  * TOQUE INTERROMPIDO (B2, decisão do operador 2026-12-02): `pointercancel` NÃO
  * é soltar. O que o toque começou é anulado — o traço ao vivo deixa de ser
  * caminho, o segurar não deixa cauda nem termina a habilidade — e nada do que
- * a soltura faria (tiro, pulo, fechar a rota) acontece. `ficaRota` (a pausa): o
- * caminho já desenhado continua valendo.
+ * a soltura faria (tiro, pulo, fechar a rota) acontece.
  */
-function anularGesto(estado: GestoCancelado | null, ficaRota = false): void {
+function anularGesto(estado: GestoCancelado | null): void {
   if (!estado) return;
   if (corpo) {
     corpo.dedoNoTraco = false;
-    if (estado.desenhando && tracoStarted && !ficaRota) corpo.cancelarRota();
+    if (estado.desenhando && tracoStarted) corpo.cancelarRota();
     if (estado.segurando) corpo.cancelarSegurar();
   }
   tracoStarted = false;
@@ -4709,22 +4432,8 @@ function iniciarSistemas(copas?: CopaParticula[]): void {
   };
 
   // Jogo novo depois da brotação (dia 9 da primavera, 9 h): copa já cheia.
-  tempo = new Tempo(calendarioJson as never, { segundos: vidaGuardada?.relogioS ?? segundosDoJogoNovo(calendarioJson as never) });
+  tempo = new Tempo(calendarioJson as never, { segundos: segundosDoJogoNovo(calendarioJson as never) });
   tempo.definirVelocidade(velocidade);
-  // E5c: grava a vida a cada poucos segundos e ao esconder/fechar a aba.
-  salvarVidaAgora = ligarSalvarVida({
-    sobrevivencia,
-    relogioS: () => tempo?.segundos ?? null,
-    posicao: () => {
-      const p = posicaoParaSalvar();
-      if (procuraLugar.emCurso()) return salvaAntesDaIda;
-      // Na volta de uma ida sem lugar, a janela ainda é a do candidato, e o ponto não caberia nela ao abrir.
-      return p && mapaJanela && !posicaoNaJanela(p, p.semente, [p.origemX, p.origemZ], mapaJanela.largura, mapaJanela.altura) ? salvaAntesDaIda ?? p : p;
-    },
-    urlNova: () => urlDoRecomeco(location.href),
-
-    perdeuPosse: () => donoDoSave.perdeu(),
-  });
   clima = new Clima(climaJson as never);
   opcoesClima = opcoesDeForcar(climaJson as never);
   if (ENSAIO) iniciarEnsaio();
@@ -4832,7 +4541,7 @@ function iniciarSistemas(copas?: CopaParticula[]): void {
     })(),
     // AC21: o teste do ensaio, a ida (`geralCurto`, `limitesCurto`: os roteiros da prova) e o último resultado.
     mapaTestes: () => mapaTestes,
-    irAoMapaTestes: (versao: Versao) => irAoEnsaio(gravarSaveAgora, versao),
+    irAoMapaTestes: (versao: Versao) => irAoEnsaio(salvarEdicoesRelevo, versao),
     mapaTestesResultado: resultadoGuardado,
     ensaio: ENSAIO,
     // O preparo da próxima janela, para o e2e esperar por ele, e o ritmo com que o registro julga os quadros dela.
@@ -4891,7 +4600,7 @@ function iniciarSistemas(copas?: CopaParticula[]): void {
       return p ? arvoresDeFrutoPerto(p.x, p.z, raio).map((a) => ({ chave: a.chave, x: a.x, z: a.z })) : [];
     },
     // Os obstáculos do último quadro (cápsula e correnteza) e os epicentros do rastro.
-    rastroAgua: () => ({ obstaculos: ultimosObstaculosAgua, epicentros: historicoAgua.epicentros, tempo: time - atrasoRastro }),
+    rastroAgua: () => ({ obstaculos: ultimosObstaculosAgua, epicentros: historicoAgua.epicentros, tempo: time }),
     // B45: a profundidade e a correnteza num ponto de mundo (captura das cenas de rastro).
     profundidadeAgua: (x: number, z: number) => profundidadeAguaEm(x, z),
     correnteAgua: (x: number, z: number) => correnteVisualEm(x, z),
@@ -5025,10 +4734,9 @@ async function bootJanela(semente: number, origemUrl: [number, number] | null): 
   // A aba aberta em segundo plano só entra no mundo ao ser vista: não toma o save de quem está jogando.
   if (!ENSAIO) await esperarAVista();
   window.galapagoCarga?.esperar();
-  abrirVidaGuardada();
-  // E5c: a janela de onde ela estava (mesma semente), mesmo sem `?x=&z=` na URL.
-  const salva = vidaGuardada?.posicao?.semente === semente ? vidaGuardada.posicao : null;
-  const origemPedida: [number, number] = salva ? [salva.origemX, salva.origemZ] : origemUrl ?? cantoDoInicio(semente);
+  // Toma a posse do save ao entrar no mundo, depois da abertura (outra aba pode ter jogado enquanto isso).
+  if (!ENSAIO) donoDoSave.assumir();
+  const origemPedida: [number, number] = origemUrl ?? cantoDoInicio(semente);
   // T6: crateras e aterros guardados desta semente entram antes de tudo.
   edicoesRelevo = carregarEdicoesRelevo(semente);
   // DS21: o Worker faz o mapa e, com ele entregue, os 25 chunks, enquanto a
@@ -5064,24 +4772,13 @@ async function bootJanela(semente: number, origemUrl: [number, number] | null): 
   const vegetacao = feito?.vegetacao ?? gerarVegetacaoDaJanela(mapaJanela);
   mundo = mundoDaJanela(mapaJanela, TERRENOS, vegetacao);
   superficie = superficieDaJanela(mapaJanela, vegetacao, feito?.estatico);
-  // O save não guarda o chão: a neve, a umidade e as folhas voltam pelo clima dos dias que passaram.
-  superficieNaVolta(superficie, vidaGuardada?.relogioS ?? segundosDoJogoNovo(calendarioJson as never), calendarioJson as never, climaJson as never);
+  superficieDoJogoNovo(superficie, calendarioJson as never);
   corpo = new Corpo(acoesJson as unknown as Defs);
   const puloGuardado = lerEscolhaDoJogador(CHAVE_PULO_AUTO);
   if (puloGuardado !== null) corpo.puloAuto = puloGuardado === '1';
   if (import.meta.env.PROD) lembrarInicio(BUILD, semente);
   const celula = celulaInicial(mapaJanela, mundo, semente);
   corpo.pos = { ...mundo.centro(celula) };
-  const voltou = posicaoNaJanela(salva, semente, mapaJanela.origem, mapaJanela.largura, mapaJanela.altura);
-  if (voltou && salva) {
-    const ali = { x: voltou.x * PX, y: voltou.z * PX }, [ox, oz] = mapaJanela.origem;
-    // Guardada em outro chão (gerador antigo), o ponto pode ter virado parede ou bloco da coroa da serra: ela volta no firme mais perto.
-    corpo.pos = salva.gerador === VERSAO_GERADOR ? ali : chaoFirmePerto(mundo, ali, {
-      agua: (p) => !!aguaFixaEm(ox + p.x / PX, oz + p.y / PX, semente),
-      tapado: (p) => naCoroaDaSerra(ox + p.x / PX, oz + p.y / PX, semente, 0.3) || noPeDaFormacao(ox + p.x / PX, oz + p.y / PX, semente) || dentroDeRochedo(ox + p.x / PX, oz + p.y / PX, semente, (x, z) => alturaChaoEm({ x, z })),
-    }, mapaJanela.largura, mapaJanela.altura) ?? corpo.pos;
-    if (Math.hypot(salva.olharX, salva.olharZ) > 0.01) corpo.olhar = v2(salva.olharX, salva.olharZ);
-  }
 
   alvos = montarAlvos(
     alvosDaJanela(mapaJanela.origem, vegetacao, mapaJanela.largura, mapaJanela.altura),
@@ -5127,8 +4824,6 @@ async function bootJanela(semente: number, origemUrl: [number, number] | null): 
   etapasBoot.esperaWorker = Math.round(tEspera);
   console.log('GALAPAGO_BOOT', etapasBoot);
   cenaJanela = world as CenaJanela;
-  if (vidaGuardada) world.folhagem.uNeveCopa.value = neveDaCopaNaVolta(vidaGuardada.relogioS, calendarioJson as never, climaJson as never, folhagemJson);
-  sobrevivencia.aplicarPorte(world.wolf);
   // L3.1: o rastro da sombra para no chão montado que a vista enxerga.
   const cenaChao = cenaJanela;
   definirChaoDaSombra(() => cenaChao.chaoDaSombra());

@@ -7,7 +7,7 @@ import {
 import { hexParaRgb, hexParaRgb01, misturarHex, rgbParaHex } from '../src/sim/cor';
 import { percentilOrdenado } from '../src/sim/estatistica';
 import { RegistroPorLugar } from '../src/sim/registro_lugar';
-import { clamp01Seguro, sorteio } from '../src/sim/rng';
+import { sorteio } from '../src/sim/rng';
 import { compilar } from './apoio/shader';
 
 describe('leitores de cfg', () => {
@@ -61,7 +61,6 @@ describe('contas comuns', () => {
   it('sorteio: a sequência gravada (texturas, grama e malhas nascem dela)', () => {
     const r = sorteio(42);
     expect([r(), r(), r()].map((x) => Math.round(x * 4294967296))).toEqual([1083814273, 378494188, 2479403867]);
-    expect([clamp01Seguro(NaN), clamp01Seguro(-1), clamp01Seguro(2), clamp01Seguro(0.3)]).toEqual([0, 0, 1, 0.3]);
   });
 
   it('registro por lugar: mesma semente em outro lugar é outro; no teto recomeça vazio', () => {

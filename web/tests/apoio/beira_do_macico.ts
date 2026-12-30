@@ -35,7 +35,7 @@ async function principal(semente: number, mapa: MapaGerado, estatico: EstaticoJa
   const bioma = mundo.bioma;
   mundo.bioma = (x, z) => { mundo.altura(x, z); return bioma(x, z); };
   const cena = new C.CenarioVivo(semente), micro = new M.Microfauna(semente);
-  const jog: JogadorMicro = { x: mapa.origem[0] + MARGEM_JANELA, z: primeiraMontanha(semente).z, movendo: true, correndo: true, noAr: false, nadando: false, escondida: false };
+  const jog: JogadorMicro = { x: mapa.origem[0] + MARGEM_JANELA, z: primeiraMontanha(semente).z, movendo: true, correndo: true, noAr: false, escondida: false };
   return {
     lidos, cena,
     temCaminhos: () => P.temCaminhos(semente),
@@ -47,7 +47,7 @@ async function principal(semente: number, mapa: MapaGerado, estatico: EstaticoJa
       for (let t = 0; t < s; t += DT) {
         espera.quadro(DT);
         // Sem `altura` no mundo dos bichos, a do chão dela não conta como leitura do anel.
-        micro.passo(DT, jog, { estacao: 0, noite: false, dias: 0, come: () => false, comFome: false }, { ...mundo, altura: undefined }, null);
+        micro.passo(DT, jog, { estacao: 0, noite: false, dias: 0 }, { ...mundo, altura: undefined });
         cena.passo(DT, jog, { posicao: 0.3, noite: false }, { ...mundo, tronco: () => null });
       }
     },

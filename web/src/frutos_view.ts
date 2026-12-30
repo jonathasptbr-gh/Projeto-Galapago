@@ -32,8 +32,7 @@ import { GLSL_PASSAGEM } from './sim/passagem';
 import { subirAte } from './subir_atributo';
 import { novoTipo, percorrerTipo } from './percurso_cena';
 import { PlanosDaVista, classificar } from './recorte_instancias';
-import { DIAS_POR_ANO, E3C, FORMAS_COGUMELO, diasBons, estadoAgora, fenologiaDe, frutoQueimado, novosBuffersFruto, PASSO_FRUTO, preencherFrutos, ESPECIES_FRUTO, sorteiosDoFruto, type BuffersFruto, type FaseFruto, type GalhoQueimado } from './sim/frutos';
-import { COMIDOS, escondidoPorComido, procurarNoBuffer, type Achado } from './sim/comer';
+import { DIAS_POR_ANO, E3C, FORMAS_COGUMELO, diasBons, estadoAgora, fenologiaDe, frutoQueimado, novosBuffersFruto, PASSO_FRUTO, preencherFrutos, sorteiosDoFruto, type BuffersFruto, type GalhoQueimado } from './sim/frutos';
 import { QUEDAS, escolherQueda, quantosCaem, type ArvoreFruto } from './sim/derrubar';
 
 const f3 = (n: number): string => n.toFixed(3);
@@ -278,9 +277,7 @@ class Camada implements CamadaFruto {
   }
 
   atualizar(fracao: number): void {
-    // E2: o comido some (só com algo comido: o caminho de antes fica igual).
-    const comido = COMIDOS.tamanho > 0 ? esconderComido : null;
-    this.aplicarContagem(preencherFrutos(this.pontos, fracao, this.buf, undefined, this.cogumelos, comido, QUEDAS, CAINDO.size > 0 ? caindoAgora : null, QUEIMA.size > 0 ? galhoQueimado : null));
+    this.aplicarContagem(preencherFrutos(this.pontos, fracao, this.buf, undefined, this.cogumelos, QUEDAS, CAINDO.size > 0 ? caindoAgora : null, QUEIMA.size > 0 ? galhoQueimado : null));
   }
 
   /** E3c: as árvores de fruto do chunk (coordenadas do chunk), pela base guardada em cada fruto. */
@@ -325,7 +322,7 @@ class Camada implements CamadaFruto {
 
   /**
    * E3c: um balanço da árvore: derruba `quantosCaem` dos frutos maduros no
-   * galho (não comidos nem já caídos). Devolve quantos caíram.
+   * galho (os que ainda não caíram). Devolve quantos caíram.
    */
   balancar(a: ArvoreCamada, fracao: number, balanco: number): number {
     const p = this.pontos;
@@ -335,7 +332,7 @@ class Camada implements CamadaFruto {
       if (!fen) continue;
       const s = p[o + 11] | 0;
       const e = estadoAgora(fen, fracao, s, p[o], p[o + 2], QUEDAS);
-      if (e.fase !== 'maduro' || e.tamanho <= 0.02 || COMIDOS.tem(s, p[o], p[o + 2])) continue;
+      if (e.fase !== 'maduro' || e.tamanho <= 0.02) continue;
       if (QUEIMA.size > 0 && galhoQueimado(p[o + 6], p[o + 8], s, fen.naCopa)) continue;
       cand.push(s);
       offs.push(o);
@@ -369,18 +366,6 @@ class Camada implements CamadaFruto {
       n++;
     }
     return n;
-  }
-
-  /** E2: o comível mais perto do ponto (cena), ou `melhor`. */
-  procurar(p: THREE.Vector3, chaoY: number, fracao: number, alcance: number, alto: number, melhor: AchadoCena | null, aceita?: (especie: string) => boolean): AchadoCena | null {
-    if (this.malha.parent === null) return melhor;
-    _inv.copy(this.malha.matrixWorld).invert();
-    _loc.copy(p).applyMatrix4(_inv);
-    const yLoc = chaoY + (_loc.y - p.y);
-    const r = this.malha.geometry.boundingSphere;
-    if (r && Math.hypot(r.center.x - _loc.x, r.center.z - _loc.z) > r.radius + alcance) return melhor;
-    const achado = procurarNoBuffer(this.pontos, fracao, _loc.x, yLoc, _loc.z, alcance, alto, ESPECIES_FRUTO, COMIDOS, melhor ? melhor.achado : null, aceita, QUEDAS, QUEIMA.size > 0 ? galhoQueimado : null);
-    return achado && achado !== melhor?.achado ? { achado, camada: this } : melhor;
   }
 
   private aplicarContagem(n: number): void {
@@ -543,46 +528,10 @@ function animarQuedas(fracao: number): void {
   estadoQuedaFrutos.caindo = CAINDO.size;
 }
 
-const esconderComido = (semente: number, x: number, z: number, fase: FaseFruto): boolean =>
-  escondidoPorComido(COMIDOS, semente, x, z, fase);
 const _inv = new THREE.Matrix4();
-const _loc = new THREE.Vector3();
-const _p = new THREE.Vector3();
-
-interface AchadoCena { achado: Achado; camada: Camada }
 
 /** E3c: uma árvore de fruto de um chunk (coordenadas do chunk) e os offsets dos frutos dela no buffer. */
 interface ArvoreCamada { chave: string; x: number; z: number; frutos: number[] }
-
-/**
- * E2: o comível mais perto da criatura (ponto da cena, chão dela em `chaoY`)
- * nas camadas vivas, ou `null`. Devolve uma função que o come (marca e refaz
- * a camada dele, que o esconde).
- */
-export function procurarComida(
-  x: number, chaoY: number, z: number, fracao: number, alcance: number, alto: number,
-  aceita?: (especie: string) => boolean,
-): { especie: string; x: number; z: number; podre: boolean; comer: () => void } | null {
-  _p.set(x, chaoY, z);
-  let melhor: AchadoCena | null = null;
-  for (const c of vivas) melhor = c.procurar(_p, chaoY, fracao, alcance, alto, melhor, aceita);
-  if (!melhor) return null;
-  const { achado, camada } = melhor;
-  // E3c: o lugar de fato (o do chão, se caiu), no chunk → cena.
-  camada.malha.updateWorldMatrix(true, false);
-  _p.set(achado.px, 0, achado.pz).applyMatrix4(camada.malha.matrixWorld);
-  return {
-    especie: achado.especie,
-    x: _p.x,
-    z: _p.z,
-    podre: achado.podre,
-    comer: () => {
-      COMIDOS.marcar(achado.semente, achado.x, achado.z);
-      // A mesma semente e lugar podem estar na camada dos cogumelos e na outra: refaz as do chunk.
-      for (const c of vivas) if (c.malha.parent === camada.malha.parent) c.atualizar(fracaoAgora ?? fracao);
-    },
-  };
-}
 
 const _vista = new PlanosDaVista();
 
@@ -672,7 +621,7 @@ export function atualizarFrutos(fracao: number): void {
   for (const c of vivas) c.atualizar(fracao);
 }
 
-/** E2: refaz todas as camadas (o registro de comidos mudou por fora: a opção desligou). */
+/** Refaz todas as camadas (o botão de teste FRUTOS mudou a fase por fora). */
 export function refazerFrutos(): void {
   if (fracaoAgora === null) return;
   for (const c of vivas) c.atualizar(fracaoAgora);

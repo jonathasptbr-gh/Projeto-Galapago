@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
 import fogoJson from '../../dados/fogo.json';
 import { criarFogoView } from '../src/fogo_view';
-import { arvoresDeFrutoPerto, atualizarFrutos, balancarArvores, criarCamadasFruto, procurarComida } from '../src/frutos_view';
+import { arvoresDeFrutoPerto, atualizarFrutos, balancarArvores, criarCamadasFruto } from '../src/frutos_view';
 import { criarSistemaGrama } from '../src/grama_view';
 import { gerarVegetacaoDaJanela, limparCrateraDaJanela } from '../src/mundo_chunks';
 import { eixoDaCaida } from '../src/sim/caidas';
@@ -188,11 +188,9 @@ describe('a árvore que queima', () => {
     for (let d = 2; d <= 28; d += 2) {
       atualizarFrutos((fracao + d / 112) % 1);
       expect(frutos.visiveis, `dia +${d}`).toBe(0);
-      expect(procurarComida(4.3, 0, 4.6, (fracao + d / 112) % 1, 3, 9)).toBeNull();
     }
     atualizarFrutos(fracao);
-    // Não se come nem se derruba o que queimou.
-    expect(procurarComida(4.3, 0, 4.6, fracao, 3, 9)).toBeNull();
+    // Não se derruba o que queimou.
     expect(balancarArvores(arvoresDeFrutoPerto(4.3, 4.6, 3), fracao, 'corrida')).toBe(0);
     andar(20);
     andar(20, { ...SECO, crescimento: 1, dias: 0.5 });

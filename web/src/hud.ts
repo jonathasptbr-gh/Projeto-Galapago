@@ -2,7 +2,7 @@ import { gravarPreferencia, lerEscolhaDoJogador } from './armazenamento';
 import { CHAVE_FPS_NA_TELA, FpsNaTela } from './fps_na_tela';
 import { PainelOpcoes } from './painel_opcoes';
 import { rotuloVelocidade, sliderDaVelocidade, velocidadeDoSlider } from './sim/tempo';
-import { GESTO_DA_HABILIDADE, HABILIDADES_GESTO, type Habilidade, type Seletor } from './sim/marca';
+import { GESTO_DA_HABILIDADE, HABILIDADES_GESTO, type Habilidade, type Seletor } from './sim/toque';
 
 /** E2b: botão e nome de cada habilidade do seletor. */
 const BOTAO_HABILIDADE: Record<Habilidade, { id: string; nome: string }> = {

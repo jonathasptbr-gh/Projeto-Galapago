@@ -194,14 +194,14 @@ describe('SM3 — quem cala', () => {
 describe('SM3 — com a microfauna de verdade', () => {
   it.each(SEMENTES)('toda voz é de um bicho que está lá, à mostra, no lugar dele (semente %i)', (semente) => {
     const mundo: MundoMicro = { prof: (x) => (x < 12 ? 0 : 0.2), bioma: () => 'planicie', junco: (x, z) => ({ x: x + 1.5, z }) };
-    const ctx: ContextoMicro = { estacao: 0, noite: false, dias: 0, come: () => false, comFome: false };
+    const ctx: ContextoMicro = { estacao: 0, noite: false, dias: 0 };
     const sim = new Microfauna(semente), a = novo(), r = sorteio(semente);
     let ouvidas = 0, caladas = 0;
     const soavam = new Set<VozDeBicho>();
     for (let i = 0; i < 30 * 90; i++) {
       // Ela corre de um lado para outro e espanta quem está perto.
       const x = Math.sin(i / 150) * 9, correndo = i % 900 > 600;
-      sim.passo(1 / 30, { x, z: 0, movendo: correndo, correndo, noAr: false, nadando: false, escondida: false }, ctx, mundo, null);
+      sim.passo(1 / 30, { x, z: 0, movendo: correndo, correndo, noAr: false, escondida: false }, ctx, mundo);
       a.quadro({ dt: 1 / 30, x, y: 0, z: 0, luzSolar: 1, vento: 0.4, chuva: 0, neve: 0, aguaSom: () => null, quedas: () => [], chaoEm: () => 0, bichos: () => sim.bichos.values(), sorteio: r });
       for (const v of a.cantores.vozes) {
         const b = [...sim.bichos.values()].find((q) => q === v.bicho);
@@ -220,7 +220,7 @@ describe('SM3 — com a microfauna de verdade', () => {
 describe('SM3 — o motor', () => {
   const entrada = (o: Partial<EntradaSom>): EntradaSom => ({
     dt: 1 / 30, camera: { pos: { x: 0, y: 5, z: 5 }, frente: { x: 0, y: 0, z: -1 }, cima: { x: 0, y: 1, z: 0 } }, criatura: { x: 0, y: 0, z: 0 },
-    escala: 1, correndo: false, passada: null, pausa: false, chao: () => null, eventos: [], sinais: null, luzSolar: 1, vento: 0.4, chuva: 0, neve: 0, sopro: null, clarao: 0,
+    escala: 1, correndo: false, passada: null, chao: () => null, eventos: [], luzSolar: 1, vento: 0.4, chuva: 0, neve: 0, sopro: null, clarao: 0,
     aguaEm: () => 0, aguaSom: () => null, quedas: () => [], chaoEm: () => 0, bichos: () => [], fogoPerto: () => null, ...o,
   });
   /** Um SomJogo audível que anota as frases pedidas, os movimentos e os silêncios. */

@@ -20,5 +20,25 @@ escolherMotivo
 moverContornando
 zonaAcerta
 chanceIntimidar
+web/src/sim/comer.ts
+procurarNoBuffer
+COMIDOS
+web/src/sim/barra.ts
+web/src/barra_tom.ts
+passoRastro
+geometriaBarra
+svgDoSimbolo
+web/src/sim/dieta.ts
+dieta.ts
+web/src/sim/necessidades.ts
+necessidades.ts
+capturaDe
+alvoDoBote
+web/src/sim/salvar_vida.ts
+salvar_vida.ts
+web/src/sim/chao_firme.ts
+superficieNaVolta
+neveDaCopaNaVolta
+chaoFirmePerto
 # Nasce na sessão 4 da organização.
 web/src/sistemas/lista.ts

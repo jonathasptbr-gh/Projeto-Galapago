@@ -16,7 +16,7 @@
  * - **raízes da caída:** cápsula atravessada no pé do tronco, com a altura delas.
  *
  * A DECISÃO diante de um colisor no caminho é pelo PORTE (`porte` = a escala
- * da fase do E5: bola de pelo 0,5, filhote 0,75, adulto 1), em metros × porte:
+ * do corpo; 1 = adulta), em metros × porte:
  *
  * 1. mais baixo que `passa_por_cima_m`: ela passa por cima andando;
  * 2. árvore ou obstáculo ESTREITO (meia-largura vista do caminho até

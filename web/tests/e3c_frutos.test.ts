@@ -1,23 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import defsJson from '../../dados/necessidades.json';
-import calendario from '../../dados/calendario.json';
-import { Necessidades, type DefsNecessidades } from '../src/sim/necessidades';
-import { faseComivel, fomeDaMordida, mordidaPodre, procurarNoBuffer, Comidos } from '../src/sim/comer';
 import {
   DIAS_POR_ANO, E3C, ESPECIES_FRUTO, FRUTOS_TESTE, contagemVazia, diasBons, estadoAgora, estadoDoFruto, estadoNoChao,
   fenologiaDe, novosBuffersFruto, PASSO_FRUTO, pontosDoFruto, preencherFrutos, sorteiosDoFruto, type ArvoreComFruto,
 } from '../src/sim/frutos';
-import { Quedas, arvoresNaRajada, escolherQueda, quantosCaem, receitaDoBalanco } from '../src/sim/derrubar';
+import { Quedas, arvoresNaRajada, escolherQueda, quantosCaem } from '../src/sim/derrubar';
 
 /**
  * E3c — frutos em destaque e derrubar (guia em
  * `docs/guias/criatura.md#frutos-em-destaque-e-derrubar-e3c`): metade dos frutos na árvore,
- * destaque só no maduro, 1 a 3 por balanço, o gasto, o podre depois de 2–3
- * dias e o mal leve do podre.
+ * destaque só no maduro, 1 a 3 por balanço e o podre depois de 2–3 dias.
  */
-const DEFS = defsJson as unknown as DefsNecessidades;
-const C = DEFS.comer;
-const S_DIA = calendario.escala.segundos_reais_por_dia;
 
 /** Uma árvore sintética com `n` âncoras (a mesma conta do jogo). */
 function arvore(especie: string, x: number, z: number, n = 12): ArvoreComFruto {
@@ -121,24 +113,6 @@ describe('E3c: derrubar', () => {
     expect(n).toBeGreaterThan(E3C.derruba[1] * 2);
   });
 
-  it('o gasto: a corrida paga o esbarrão (sede); a rajada já pagou o vento (fome)', () => {
-    expect(receitaDoBalanco('corrida')).toBe('esbarrao');
-    expect(receitaDoBalanco('vento')).toBeNull();
-    const r = DEFS.barra.gasto_evento.esbarrao;
-    expect(r.sede ?? 0).toBeGreaterThan(r.fome ?? 0);
-    const nec = new Necessidades(DEFS, S_DIA);
-    const antes = { fome: nec.fome, sede: nec.sede };
-    expect(nec.gastar('esbarrao')).toBe(true);
-    expect(nec.sede).toBeCloseTo(antes.sede - (r.sede ?? 0), 6);
-    expect(nec.fome).toBeCloseTo(antes.fome - (r.fome ?? 0), 6);
-    // o vento: fome
-    const v = DEFS.barra.gasto_evento.vento;
-    expect(v.fome ?? 0).toBeGreaterThan(v.sede ?? 0);
-    // sede zerada: não há esbarrão (corrida bloqueada)
-    nec.sede = 0;
-    expect(nec.gastar('esbarrao')).toBe(false);
-  });
-
   it('a rajada balança cada árvore uma vez, quando a crista chega a ela', () => {
     const arv = [{ chave: 'perto', x: 1, z: 1 }, { chave: 'longe', x: 0, z: E3C.raio_sopro_m + 1 }, { chave: 'meio', x: 2, z: 2.5 }];
     const ja = new Set<string>();
@@ -205,51 +179,6 @@ describe('E3c: no chão, bom e podre', () => {
       expect(dias).toBeLessThanOrEqual(E3C.bom_dias[1] + E3C.podre_dias + 0.2);
     }
     expect(estadoNoChao(fenologiaDe('conifera')!, 0.5, 2)?.fase).toBe('chao');
-  });
-});
-
-describe('E3c: o podre faz mal leve', () => {
-  it('a mordida do podre: pouca fome, nenhuma sede e o envenenado curto (bem menor que o tóxico)', () => {
-    const m = mordidaPodre(C, 'macieira');
-    expect(m.fome).toBeCloseTo(fomeDaMordida(C, 'macieira') * C.podre_fome_x, 6);
-    expect(m.sede).toBe(0);
-    expect(m.venenoS).toBeGreaterThan(0);
-    expect(m.venenoS).toBeLessThan(C.toxico_veneno_s / 2);
-    const nec = new Necessidades(DEFS, S_DIA);
-    nec.envenenar(m.venenoS);
-    expect(nec.venenoS).toBeCloseTo(m.venenoS, 6);
-    // o mal leve: a vida perdida no envenenado inteiro fica abaixo de 5 %
-    expect(m.venenoS * DEFS.barra.veneno_vida_s).toBeLessThan(0.05);
-    expect(faseComivel('podre')).toBe(true);
-  });
-
-  it('a procura acha o podre no chão (pela marca) e diz que é podre', () => {
-    const pts: number[] = [];
-    pontosDoFruto(arvore('macieira', 0, 0, 20), () => 0, null, pts);
-    const fen = fenologiaDe('macieira')!;
-    const t0 = fen.maduro + 0.05;
-    // derruba todos os maduros e anda até o podre
-    const q = new Quedas();
-    for (let o = 0; o < pts.length; o += PASSO_FRUTO) {
-      const s = pts[o + 11] | 0;
-      if (estadoAgora(fen, t0, s, pts[o], pts[o + 2], q).fase === 'maduro') q.marcar(s, pts[o], pts[o + 2], t0);
-    }
-    expect(q.tamanho).toBeGreaterThan(0);
-    const o = 0;
-    const perto = (dias: number) => {
-      let melhor = null;
-      for (let i = 0; i < pts.length; i += PASSO_FRUTO) {
-        melhor = procurarNoBuffer(pts, t0 + dias / DIAS_POR_ANO, pts[i + 3], 0, pts[i + 5], 0.3, 1.4, ESPECIES_FRUTO, new Comidos(), melhor, undefined, q);
-      }
-      return melhor;
-    };
-    void o;
-    const bom = perto(0.5);
-    expect(bom).not.toBeNull();
-    expect(bom!.podre).toBe(false);
-    const podre = perto(E3C.bom_dias[1] + 0.3);
-    expect(podre).not.toBeNull();
-    expect(podre!.podre).toBe(true);
   });
 });
 

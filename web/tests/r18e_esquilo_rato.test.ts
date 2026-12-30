@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CenarioVivo, DEFS_CENA, alturaDoBuraco, paradaNoTronco, type ContextoCena, type MundoCena, type Ser } from '../src/sim/cenario_vivo';
 import { DEFS_MICRO, ESPECIES_MICRO, Microfauna, type JogadorMicro, type MundoMicro } from '../src/sim/microfauna';
-import { ESCADA, NOME_ITEM } from '../src/sim/dieta';
 import { ESCALA_ARVORE, ESCALA_FLORA, galhoDaArvore, type AssetPlanoFlora } from '../src/sim/flora_plano';
 import { ENTERRA_PE } from '../src/sim/tronco_grosso';
 import type { ArvoreMapa } from '../src/sim/mapa/vegetacao';
@@ -19,15 +18,13 @@ import microDados from '../../dados/microfauna.json';
 const DT = 1 / 30;
 const dia: ContextoCena = { posicao: 0, noite: false };
 const jog = (o: Partial<JogadorMicro> = {}): JogadorMicro => ({
-  x: 15, z: 15, movendo: false, correndo: false, noAr: false, nadando: false, escondida: false, ...o,
+  x: 15, z: 15, movendo: false, correndo: false, noAr: false, escondida: false, ...o,
 });
 
 describe('R18e — sem lagostim e sem lagartixa', () => {
-  it('as espécies, a escada, os nomes, o botão de teste e os dados não os têm', () => {
+  it('as espécies, o botão de teste e os dados não os têm', () => {
     for (const nome of ['lagostim', 'lagartixa']) {
       expect(ESPECIES_MICRO as readonly string[]).not.toContain(nome);
-      expect(Object.keys(ESCADA)).not.toContain(nome);
-      expect(Object.keys(NOME_ITEM)).not.toContain(nome);
       expect(Object.keys(DEFS_MICRO.especies)).not.toContain(nome);
       expect(JSON.stringify(microDados).toLowerCase()).not.toContain(nome);
     }

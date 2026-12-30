@@ -1,26 +1,22 @@
 /**
  * MICROFAUNA (E3d do esqueleto, conceito "Comida mínima e microfauna",
  * operador 2026-12-17). Regra pura, sem DOM, `three` nem `Math.random`: a
- * população em volta da criatura, a fuga, a volta quando é seguro e o que ela
- * come. Posições em coordenada de MUNDO (m). Desenho em `microfauna_view.ts`;
+ * população em volta da criatura, a fuga e a volta quando é seguro. Posições em coordenada de MUNDO (m). Desenho em `microfauna_view.ts`;
  * números em `dados/microfauna.json`.
  *
  * - **Cenário, não NPC:** cada bicho tem um lugar (casa), um refúgio e três
  *   estados — livre, fugindo, escondido. Nada de rota, fome ou memória.
- * - **Comidos ao passar:** a nuvem de insetos e a cigarra somem quando ela
- *   passa por cima (andando ou correndo), se a dieta come e ela não está
- *   saciada.
  * - **Fogem:** rato (para o buraco, visível), pássaro (voa alto), sapo (para
  *   o junco da água) e, na água, peixe (até onde manda o temperamento
- *   dele, num feixe de juncos, entre pedras ou no fundo do lago: `fuga_peixe.ts`). Só o **bote** (com mira automática) ou a **corrida**
- *   (sprint) os pegam; a caminhada não. Nadando ela não pega nada.
+ *   dele, num feixe de juncos, entre pedras ou no fundo do lago: `fuga_peixe.ts`). A nuvem de insetos e a
+ *   cigarra não fogem dela.
  * - **Voltam quando é seguro:** escondido, volta depois de `seguro_s` s com
  *   ela a mais de `longe_m` m, ou parada escondida (arbusto, capim alto,
  *   junco), sem movimento brusco (corrida ou bote).
  * - **População que nunca zera:** células de `celula_m` num anel de `raio_m`;
  *   cada célula tem no máximo um sorteio (um bicho, uma nuvem ou um cardume),
- *   pela regra do lugar (bioma, água), da hora e da estação. O comido volta
- *   depois de `volta_dias` dia de jogo.
+ *   pela regra do lugar (bioma, água), da hora e da estação. O que o fogo
+ *   queima volta depois de `volta_dias` dia de jogo.
  */
 
 import { VISTA_LARGA, tetoNaVista } from './vista_larga';
@@ -40,6 +36,7 @@ export type EspecieMicro = 'insetos' | 'cigarra' | 'rato' | 'passaro' | 'sapo' |
 export const ESPECIES_MICRO: readonly EspecieMicro[] = ['insetos', 'cigarra', 'rato', 'passaro', 'sapo', 'peixe'];
 /** R6: `tronco` — a casca do tronco caído antigo (larvas e insetos). */
 export type Habitat = 'campo' | 'mata' | 'pedra' | 'beira' | 'raso' | 'tronco';
+/** O jeito do bicho com ela: `passar` não foge, `caca` foge pelo chão ou pelo ar, `agua` foge pela água. */
 export type Captura = 'passar' | 'caca' | 'agua';
 
 export interface DefEspecie {
@@ -70,7 +67,6 @@ export interface DefsMicro {
     /** Na virada do dia, cada célula troca de bicho no seu tempo, em até isto (s). */
     virada_s: number;
   };
-  captura: { raio_passar_m: number; raio_corrida_m: number; raio_bote_m: number; mira_cone_graus: number; alcance_corpo_m: number };
   volta: {
     longe_m: number; seguro_s: number;
     /** R18c: as espécies que voltam devagar e aos poucos (`dados/microfauna.json`, `_leia_lenta`). */
@@ -194,25 +190,17 @@ export interface JogadorMicro {
   correndo: boolean;
   /** No ar (bote ou pulo). */
   noAr: boolean;
-  /** Na água funda (nadando): não alcança nada. */
-  nadando: boolean;
   /** Parada dentro de arbusto, capim alto ou junco. */
   escondida: boolean;
-  /** Até que altura (m) acima do chão dela o pulo pega (sem ele, sem limite). */
-  alcanceAlto?: number;
 }
 
-/** O que muda com o relógio e a sobrevivência. */
+/** O que muda com o relógio e o clima. */
 export interface ContextoMicro {
   /** 0 primavera, 1 verão, 2 outono, 3 inverno. */
   estacao: number;
   noite: boolean;
   /** Dias de jogo (contínuo, só cresce). */
   dias: number;
-  /** A dieta come essa espécie (e a SOBREVIVÊNCIA está ligada)? */
-  come(e: EspecieMicro): boolean;
-  /** Ela não está saciada (o comido ao passar só com fome). */
-  comFome: boolean;
   /** R18c: as condições do clima agora (`sim/clima_fauna`); sem elas, tempo bom. */
   clima?: Condicoes;
 }
@@ -465,9 +453,6 @@ export function celulasDoAnel(x: number, z: number, raio: number, cel: number): 
 export const celulasLegiveis = (m: MundoMicro, x: number, z: number, raio: number, cel: number): ReturnType<typeof celulasDoAnel> =>
   celulasDoAnel(x, z, raio, cel).filter(({ i, k }) => m.rocha?.((i + 0.5) * cel, (k + 0.5) * cel) ?? true);
 
-/** Um comido: a espécie e onde (m, mundo). */
-export interface Comido { id: string; esp: EspecieMicro; x: number; z: number; como: 'passar' | 'corrida' | 'bote' | 'pulo' }
-
 /** R18: o que mais chega no quadro — os abalos (pulo, bote, habilidades) e o vento que leva os voadores. */
 export interface ExtraMicro {
   abalos?: readonly Abalo[];
@@ -489,10 +474,8 @@ export function entornoPronto(m: MundoMicro, j: { x: number; z: number }, raio: 
  */
 export class Microfauna {
   readonly bichos = new Map<string, Bicho>();
-  /** id → dia de jogo em que foi comido (volta depois de `volta_dias`). */
-  readonly comidos = new Map<string, number>();
-  /** Quantos de cada espécie foram comidos (sessão). */
-  readonly contagem: Record<EspecieMicro, number> = { insetos: 0, cigarra: 0, rato: 0, passaro: 0, sapo: 0, peixe: 0 };
+  /** id → dia de jogo em que o fogo o queimou (volta depois de `volta_dias`). */
+  readonly aVoltar = new Map<string, number>();
   /** Memória das células (habitat e refúgios), para não reconsultar o mundo. */
   private readonly celulas = new Map<string, CelulaMicro>();
   /** B63: as células relidas nesta rodada porque a água mudou: o bicho delas vai para o lugar novo. */
@@ -500,12 +483,10 @@ export class Microfauna {
   /** O habitat da terra das células esquecidas porque a água mudou. */
   private readonly terras = new Map<string, Habitat | null>();
   private readonly horas: HoraDasCelulas;
-  /** Onde ela está (m, mundo) e a altura até onde o pulo pega. */
+  /** Onde ela está (m, mundo). */
   private ela = { x: 0, z: 0 };
   /** Onde ela estava no último anel inteiro. */
   private centro: { x: number; z: number } | null = null;
-  private chaoDela = 0;
-  private alcanceAlto = Infinity;
   private refazS = 0;
   /**
    * B56: a rodada de leitura do anel em curso (acaba com o anel inteiro lido, um ou vários quadros
@@ -514,7 +495,7 @@ export class Microfauna {
   private readonly buscas = new Map<string, Busca<Bicho[]>>();
   private readonly prontas = new Map<string, Bicho[]>();
   private rodadaAcabou = true;
-  /** R18: quantos o fogo queimou (sessão; voltam como o comido). */
+  /** R18: quantos o fogo queimou (sessão). */
   queimados = 0;
   /** R18: os abalos vistos (sessão, por tipo) — medição. */
   readonly abalos: Record<string, number> = {};
@@ -547,8 +528,8 @@ export class Microfauna {
     this.ela.x = x;
     this.ela.z = z;
     const outraHora: ContextoMicro = { ...ctx, noite: !ctx.noite };
-    // Volta o comido depois de `volta_dias`.
-    for (const [id, dia] of this.comidos) if (ctx.dias - dia >= P.volta_dias || ctx.dias < dia) this.comidos.delete(id);
+    // Volta o queimado depois de `volta_dias`.
+    for (const [id, dia] of this.aVoltar) if (ctx.dias - dia >= P.volta_dias || ctx.dias < dia) this.aVoltar.delete(id);
     // Andando, o anel novo é a continuação do último (na abertura e no teleporte, não).
     const seguiu = this.centro !== null && Math.hypot(x - this.centro.x, z - this.centro.z) < r / 2;
     const desejados: Array<{ d: number; b: Bicho }> = [];
@@ -583,8 +564,8 @@ export class Microfauna {
         bs = r.value;
         this.prontas.set(chave, bs);
       }
-      // (o comido no meio da rodada não volta por ela)
-      for (const b of bs) if (!this.comidos.has(b.id)) desejados.push({ d: Math.hypot(b.casaX - x, b.casaZ - z), b });
+      // (o queimado no meio da rodada não volta por ela)
+      for (const b of bs) if (!this.aVoltar.has(b.id)) desejados.push({ d: Math.hypot(b.casaX - x, b.casaZ - z), b });
     }
     this.rodadaAcabou = completo;
     this.leiturasQueSobram = leituras;
@@ -744,7 +725,7 @@ export class Microfauna {
     }
   }
 
-  /** Os bichos que a célula `(i, k)` quer agora (nenhum, um ou um cardume), sem os comidos. */
+  /** Os bichos que a célula `(i, k)` quer agora (nenhum, um ou um cardume), sem os queimados. */
   daCelula(i: number, k: number, m: MundoMicro, ctx: ContextoMicro): Bicho[] {
     this.conferirAgua(`${i},${k}`, i, k, m);
     return deUmaVez(this.lerCelula(i, k, m, ctx));
@@ -790,7 +771,7 @@ export class Microfauna {
     ];
   }
 
-  /** Os bichos da espécie sorteada na célula, sem os comidos nem os da terra com a casa debaixo d'água (a cheia sobe e baixa sem mudar a célula). */
+  /** Os bichos da espécie sorteada na célula, sem os queimados nem os da terra com a casa debaixo d'água (a cheia sobe e baixa sem mudar a célula). */
   private* bichosDaEspecie(esp: EspecieMicro, chave: string, c: CelulaMicro, i: number, k: number, m: MundoMicro): Busca<Bicho[]> {
     const bs = yield* this.bichosNaCasa(esp, chave, c, i, k, m);
     if (esp !== 'rato' && esp !== 'passaro') return bs;
@@ -820,7 +801,7 @@ export class Microfauna {
     const out: Bicho[] = [];
     for (let j = 0; j < n; j++) {
       const id = `${chave}:${esp}:${j}`;
-      if (this.comidos.has(id)) continue;
+      if (this.aVoltar.has(id)) continue;
       const a = ang(hash2(i * 7 + j, k, this.semente ^ (SAL + 5)));
       const off = j === 0 ? 0 : 0.5 + 0.5 * hash2(i, k * 3 + j, this.semente ^ (SAL + 6));
       if (esp === 'sapo' && !c.lama && c.junco) c.sapo ??= yield* beiraEmPartes(m, c.x, c.z, c.junco);
@@ -873,16 +854,11 @@ export class Microfauna {
     return out;
   }
 
-  /**
-   * Um quadro. `pouso` é onde o bote acabou de cair (m, mundo), ou `null`.
-   * Devolve o que ela comeu neste quadro.
-   */
-  passo(dt: number, j: JogadorMicro, ctx: ContextoMicro, m: MundoMicro, pouso: { x: number; z: number } | null, extra: ExtraMicro = {}): Comido[] {
+  /** Um quadro. */
+  passo(dt: number, j: JogadorMicro, ctx: ContextoMicro, m: MundoMicro, extra: ExtraMicro = {}): void {
     this.horas.avancar(dt);
     this.ela.x = j.x;
     this.ela.z = j.z;
-    this.alcanceAlto = j.alcanceAlto ?? Infinity;
-    this.chaoDela = m.altura?.(j.x, j.z) ?? 0;
     this.leiturasQueSobram = (this.defs.populacao.leituras_por_quadro ?? Infinity) * ORCAMENTO.vezes;
     if ((this.refazS -= dt) <= 0 && !extra.adiar && entornoPronto(m, j, this.defs.populacao.raio_m + VISTA_LARGA.aMais)) {
       // B51c, B56: no máximo `celulas_por_quadro` células novas e `leituras_por_quadro` leituras do mundo
@@ -892,24 +868,16 @@ export class Microfauna {
       this.refazS = completo ? this.defs.populacao.refaz_s : 0;
       this.anelLido = completo;
     }
-    const C = this.defs.captura;
     const V = this.defs.volta;
-    const comidos: Comido[] = [];
     // R18c: a presença de cada espécie no clima (uma vez por quadro, suavizada).
     this.presenca.avancar(ESPECIES_MICRO, ctx.clima, dt);
     // R18: os abalos do quadro (pulo, bote, habilidades) antes do susto de sempre; o fogo queima.
-    if (extra.abalos) for (const a of extra.abalos) this.abalo(a, j, ctx, m, comidos);
+    if (extra.abalos) for (const a of extra.abalos) this.abalo(a, m);
     // R25: só com o anel inteiro lido (a abertura já reparte a leitura do mundo).
     if (this.anelLido) this.anteciparFuga(j, m);
     const queimados = this.passoDoFogo(dt, m);
-    // Quem já saiu neste quadro (quase sempre ninguém: sem conjunto).
-    let fora: Set<string> | null = null;
-    if (queimados.length || comidos.length) {
-      fora = new Set<string>(queimados);
-      for (const c of comidos) fora.add(c.id);
-    }
     for (const b of this.bichos.values()) {
-      if (fora !== null && fora.has(b.id)) continue;
+      if (queimados.includes(b.id)) continue;
       const d = this.defs.especies[b.esp];
       // R18: o vento leva o voador (a nuvem se desfaz) e, sem vento, ele volta para casa.
       let forte = 0;
@@ -951,13 +919,6 @@ export class Microfauna {
         continue;
       }
       const dist = Math.hypot(b.x - j.x, b.z - j.z);
-      if (b.estado !== 'escondido' && b.alfa > 0.05 && !this.noAlto(b, 0)) {
-        const como = capturaDe(b, d.captura, dist, j, ctx, pouso, C);
-        if (como) {
-          comidos.push({ id: b.id, esp: b.esp, x: b.x, z: b.z, como });
-          continue;
-        }
-      }
       const lenta = V.lenta.especies.includes(b.esp);
       if (b.estado === 'livre') {
         if (b.saindo && !b.der && b.esp !== 'peixe') {
@@ -1065,30 +1026,22 @@ export class Microfauna {
         }
       }
     }
-    for (const c of comidos) {
-      const b = this.bichos.get(c.id);
-      this.bichos.delete(c.id);
-      if (b && !b.teste) this.comidos.set(c.id, ctx.dias);
-      this.contagem[c.esp]++;
-    }
-    // R18: o queimado sai e volta como o comido (não alimenta).
+    // R18: o queimado sai, e volta depois.
     for (const id of queimados) {
       const b = this.bichos.get(id);
       this.bichos.delete(id);
-      if (b && !b.teste) this.comidos.set(id, ctx.dias);
+      if (b && !b.teste) this.aVoltar.set(id, ctx.dias);
       this.queimados++;
     }
-    return comidos;
   }
 
   /**
-   * R18: um abalo (m, mundo). No raio: o pulo em cheio pega o bicho do chão
-   * (comida, como no E3d); o voador é empurrado para fora (a nuvem se desfaz);
+   * R18: um abalo (m, mundo). No raio: o voador é empurrado para fora (a nuvem se desfaz);
    * o pássaro levanta voo e pousa longe; o bicho do chão foge para o refúgio
    * ou para o primeiro abrigo; o da água mergulha para longe. O fogo marca o
    * ponto que queima por `queima_s` s.
    */
-  abalo(a: Abalo, j: JogadorMicro, ctx: ContextoMicro, m: MundoMicro, comidos: Comido[]): void {
+  abalo(a: Abalo, m: MundoMicro): void {
     const R = DEFS_REACAO;
     this.abalos[a.tipo] = (this.abalos[a.tipo] ?? 0) + 1;
     if (a.tipo === 'fogo') this.fogo.marcar(a.x, a.z);
@@ -1097,11 +1050,6 @@ export class Microfauna {
       const dist = Math.hypot(b.x - a.x, b.z - a.z);
       if (dist > raio) continue;
       const d = this.defs.especies[b.esp];
-      const chao = d.captura === 'caca' && b.esp !== 'passaro';
-      if (a.tipo === 'pouso' && chao && b.estado !== 'escondido' && dist < R.cheio_m && ctx.come(b.esp) && !j.nadando) {
-        comidos.push({ id: b.id, esp: b.esp, x: b.x, z: b.z, como: 'pulo' });
-        continue;
-      }
       if (b.der) {
         const vento = a.tipo === 'vento';
         empurrarDeriva(b.der, a, b.x, b.z, b.fase, vento ? R.vento_forca : R.empurrao, vento ? R.vento_s : R.empurrao_s);
@@ -1126,7 +1074,7 @@ export class Microfauna {
         b.fugaZ = b.z + (az / l) * d.refugio_m;
         continue;
       }
-      if (!chao) continue;
+      if (d.captura !== 'caca') continue;
       const f = fugaDoAbalo(b, a, Math.max(d.refugio_m, 2.5), m.abrigo, R);
       b.estado = 'fugindo';
       b.fugaX = f.x;
@@ -1384,19 +1332,6 @@ export class Microfauna {
       b.onde = null;
       b.pensa = true;
     }
-  }
-
-  /**
-   * O pássaro não está ao alcance do pulo dela (daqui a `t` s)? Conta a altura do poleiro ou a do voo: quem
-   * acabou de sair do chão, ou está pousando nele, ainda se pega.
-   */
-  private noAlto(b: Bicho, t: number): boolean {
-    const c = this.chaoDela, teto = c + this.alcanceAlto;
-    if (b.esp !== 'passaro' || teto === Infinity) return false;
-    const v = b.trajeto;
-    if (!v) return b.poleiroY !== null && b.poleiroY > teto;
-    const e = avancoDoVoo(v.p + t / v.dur), de = v.deY ?? c;
-    return de + ((v.paraY ?? c) - de) * e + v.h * Math.sin(Math.PI * e) > teto;
   }
 
   /**
@@ -1721,30 +1656,6 @@ export class Microfauna {
   }
 
   /**
-   * MIRA AUTOMÁTICA do bote: o bicho que se pega (caça ou água) mais perto,
-   * a até `alcance` m de `de` e dentro do cone de `dir`, na posição em que vai
-   * estar daqui a `voo` s (a fuga anda). `null`: nenhum.
-   */
-  alvoDoBote(de: { x: number; z: number }, dir: { x: number; z: number }, alcance: number, voo: number, ctx: ContextoMicro): { x: number; z: number; esp: EspecieMicro } | null {
-    const l = Math.hypot(dir.x, dir.z);
-    const ux = l > 1e-6 ? dir.x / l : 1, uz = l > 1e-6 ? dir.z / l : 0;
-    const cone = Math.cos((this.defs.captura.mira_cone_graus * Math.PI) / 180);
-    let melhor: { x: number; z: number; esp: EspecieMicro } | null = null;
-    let dMin = alcance;
-    for (const b of this.bichos.values()) {
-      const d = this.defs.especies[b.esp];
-      if (b.estado === 'escondido' || d.captura === 'passar' || !ctx.come(b.esp) || this.noAlto(b, voo)) continue;
-      const p = previsto(b, d, voo, b.esp === 'peixe' ? this.temperamento(b).velocidade : 1);
-      const ax = p.x - de.x, az = p.z - de.z, dist = Math.hypot(ax, az);
-      if (dist > dMin) continue;
-      if (dist > 0.3 && (ax * ux + az * uz) / dist < cone) continue;
-      dMin = dist;
-      melhor = { x: p.x, z: p.z, esp: b.esp };
-    }
-    return melhor;
-  }
-
-  /**
    * Botão de teste: rato, pássaro, sapo e peixe em volta dela (a
    * 2 m), fora da regra do lugar. O peixe só com água rasa a até 12 m.
    * Devolve quantos pôs.
@@ -1755,7 +1666,6 @@ export class Microfauna {
     lista.forEach((esp, i) => {
       const d = this.defs.especies[esp];
       const a = (i / lista.length) * Math.PI * 2 + 0.3;
-      // A 2 m: dentro do bote da bola de pelo (o bote mais curto, fase do E5).
       let px = x + Math.cos(a) * 2, pz = z + Math.sin(a) * 2;
       if (esp === 'peixe') {
         const raso = acharRaso(m, x, z, 12, this.defs);
@@ -1798,7 +1708,7 @@ export class Microfauna {
       if (b.fora) fora++;
     }
     return {
-      total: this.bichos.size, porEsp, porEstado, comidos: { ...this.contagem }, aVoltar: this.comidos.size, queimados: this.queimados, abalos: { ...this.abalos },
+      total: this.bichos.size, porEsp, porEstado, aVoltar: this.aVoltar.size, queimados: this.queimados, abalos: { ...this.abalos },
       clima, abrigados, longeDeCasa: fora, buscasEsconderijo: this.buscasEsconderijo,
     };
   }
@@ -1905,39 +1815,6 @@ function seguirRota(b: Pick<Bicho, 'x' | 'z' | 'rumo' | 'rota' | 'fugaX' | 'fuga
   b.rota = null;
   b.fugaX = b.fugaZ = null;
   return true;
-}
-
-/** Onde o bicho vai estar daqui a `t` s (a fuga anda até o refúgio); `veloz`: vezes a velocidade da espécie. */
-function previsto(b: Bicho, d: DefEspecie, t: number, veloz: number): { x: number; z: number } {
-  if (b.estado !== 'fugindo') return { x: b.x, z: b.z };
-  if (b.rota) {
-    const p = { x: b.x, z: b.z, rumo: 0, rota: null, fugaX: null, fugaZ: null };
-    seguirRota(p, b.rota.slice(), d.fuga_ms * veloz * Math.max(0, t - b.reageS));
-    return { x: p.x, z: p.z };
-  }
-  const ax = (b.fugaX ?? b.refX) - b.x, az = (b.fugaZ ?? b.refZ) - b.z, l = Math.hypot(ax, az);
-  const s = Math.min(l, d.fuga_ms * t);
-  return l < 1e-6 ? { x: b.x, z: b.z } : { x: b.x + (ax / l) * s, z: b.z + (az / l) * s };
-}
-
-/**
- * Pegou? Ao passar (insetos, cigarra): ela se movendo por cima, com fome. Caça
- * e água: a corrida por cima, ou o pouso do bote perto; nadando, nada.
- */
-export function capturaDe(
-  b: { x: number; z: number; esp: EspecieMicro },
-  captura: Captura,
-  dist: number,
-  j: JogadorMicro,
-  ctx: ContextoMicro,
-  pouso: { x: number; z: number } | null,
-  C: DefsMicro['captura'] = DEFS_MICRO.captura,
-): 'passar' | 'corrida' | 'bote' | null {
-  if (!ctx.come(b.esp) || j.nadando) return null;
-  if (captura === 'passar') return j.movendo && ctx.comFome && dist < C.raio_passar_m ? 'passar' : null;
-  if (pouso && Math.hypot(b.x - pouso.x, b.z - pouso.z) < C.raio_bote_m) return 'bote';
-  if (j.correndo && !j.noAr && dist < C.raio_corrida_m) return 'corrida';
-  return null;
 }
 
 /**

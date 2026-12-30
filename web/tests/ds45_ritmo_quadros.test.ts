@@ -396,7 +396,7 @@ describe('DS45: quem lê o mundo aos poucos lê o dobro por quadro em 30', () =>
     const lidas = (vezes: number): number => {
       let n = 0;
       ORCAMENTO.vezes = vezes;
-      new Microfauna(42).passo(1 / 60, { ...jog, x: 0, z: 0 } as never, { posicao: 0.3, noite: false, come: () => false } as never, { prof: () => 0, bioma: () => (n++, 'planicie'), junco: () => null, altura: () => 0 } as never, null);
+      new Microfauna(42).passo(1 / 60, { ...jog, x: 0, z: 0 } as never, { posicao: 0.3, noite: false } as never, { prof: () => 0, bioma: () => (n++, 'planicie'), junco: () => null, altura: () => 0 } as never);
       return n;
     };
     const uma = lidas(1);

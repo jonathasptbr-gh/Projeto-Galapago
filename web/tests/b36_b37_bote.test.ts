@@ -1,11 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { Boneco } from './boneco';
 import { CameraRig, FOCO_SALTO_M } from '../src/controls';
 import { montar } from '../src/sim/alvos';
 import { Corpo, type Defs } from '../src/sim/corpo';
 import { type Terrenos, Mundo, SUPERFICIE } from '../src/sim/mundo';
 import { Rng } from '../src/sim/rng';
-import { destinoDoBote } from '../src/sim/marca';
+import { destinoDoBote } from '../src/sim/toque';
 import { distance, v2, type Vec2 } from '../src/sim/vec';
 import acoesJson from '../../dados/acoes.json';
 import terrenosJson from '../../dados/terrenos.json';
@@ -123,19 +122,6 @@ describe('B37 — o bote não quebra o jogo', () => {
     expect(m.andavel(m.celulaDe(c.pos), SUPERFICIE)).toBe(true);
   });
 
-  it('bote com o alvo marcado EM CIMA dela (distância zero): finito, fica no lugar', () => {
-    const [m, c] = setup();
-    const b = new Boneco();
-    b.pos = { ...c.pos };
-    const alvos = montar([], [b], m);
-    c.marcar(alvos[0].id);
-    const de = { ...c.pos };
-    pular(c, m, alvos);
-    rodar(c, m, 0.8, alvos);
-    expect(distance(c.pos, de)).toBeLessThan(2);
-    expect(destinoDoBote(v2(5, 5), v2(0, 0), 96, 1.5, v2(5, 5))).toEqual({ ate: v2(5, 5), mirou: true });
-  });
-
   it('vários botes seguidos (o pedido no ar emenda o próximo), com trocas de janela no meio', () => {
     const [m, c] = setup(Array.from({ length: 40 }, () => ','.repeat(90)), v2(200, 640));
     const L = c.comprimentoBote();
@@ -178,7 +164,7 @@ describe('B37 — o bote não quebra o jogo', () => {
     expect(finito(c._empurraoExt)).toBe(true);
     c.passo(NaN, m, []);
     expect(finito(c.pos)).toBe(true);
-    expect(destinoDoBote(v2(0, 0), v2(NaN, 0), NaN, 1.5, v2(NaN, NaN))).toEqual({ ate: v2(0, 0), mirou: false });
+    expect(destinoDoBote(v2(0, 0), v2(NaN, 0), NaN, v2(NaN, NaN))).toEqual(v2(0, 0));
   });
 });
 
@@ -220,22 +206,6 @@ describe('B36 — o bote andando segue o caminho (atalho até o ponto no fim do 
     pular(c, m);
     ateOPouso(c, m);
     expect(distance(c.pos, fim)).toBeLessThan(3);
-  });
-
-  it('com alvo marcado ao alcance, a mira no alvo vale primeiro', () => {
-    const [m, c] = setup();
-    c.tracar(ROTA_L, m, true);
-    c.finalizarRota([]);
-    rodar(c, m, 0.2);
-    const b = new Boneco();
-    b.pos = v2(c.pos.x, c.pos.y - 80); // para o norte, fora do caminho
-    const alvos = montar([], [b], m);
-    c.marcar(alvos[0].id);
-    const alvo = { ...b.pos };
-    pular(c, m, alvos);
-    const evs = ateOPouso(c, m, alvos);
-    expect(evs).toContain('bote:mira');
-    expect(distance(c.pos, alvo)).toBeLessThan(6);
   });
 
   it('parada e sem rota, o bote segue reto como antes', () => {

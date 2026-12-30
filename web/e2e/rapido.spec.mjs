@@ -19,7 +19,6 @@ test('RÁPIDO: a versão é a do build, o toque faz andar e a janela troca, sem 
     if (/^GALAPAGO_JANELA\b/.test(t)) Promise.all(m.args().map((a) => a.jsonValue())).then(([, d]) => janelas.push(d)).catch((e) => erros.push(e.message));
   });
   await semDesenho(page);
-  await page.addInitScript(() => localStorage.setItem('galapago-sobrevivencia', '0'));
 
   // O CI carimba o commit no build: o que se testa é o que vai ao ar.
   const servida = await (await page.request.get('/version.json')).json();

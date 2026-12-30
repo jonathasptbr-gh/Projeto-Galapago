@@ -21,9 +21,9 @@ import climaJson from '../../dados/clima.json';
  */
 const A = DEFS_MICRO.ave;
 const vazio: MundoMicro = { prof: () => 0, bioma: () => 'oceano', junco: () => null, abrigo: () => false };
-const ctx = (o: Partial<ContextoMicro> = {}): ContextoMicro => ({ estacao: 0, noite: false, dias: 0, come: () => true, comFome: true, ...o });
+const ctx = (o: Partial<ContextoMicro> = {}): ContextoMicro => ({ estacao: 0, noite: false, dias: 0, ...o });
 const jog = (o: Partial<JogadorMicro> = {}): JogadorMicro => ({
-  x: 15, z: 15, movendo: false, correndo: false, noAr: false, nadando: false, escondida: false, ...o,
+  x: 15, z: 15, movendo: false, correndo: false, noAr: false, escondida: false, ...o,
 });
 function por(mf: Microfauna, esp: EspecieMicro, x: number, z: number, fase = 0.5): Bicho {
   const id = `t:${esp}:${x}:${z}`;
@@ -85,11 +85,11 @@ describe('R18c — o voo aponta para onde vai', () => {
   it('a fuga é um voo em arco pela sim: sobe, segue e pousa a `refugio_m`, sem saltos de posição', () => {
     const mf = new Microfauna(1);
     const b = por(mf, 'passaro', 0, 0);
-    mf.passo(DT, jog({ x: 1, z: 0, movendo: true }), ctx(), vazio, null);
+    mf.passo(DT, jog({ x: 1, z: 0, movendo: true }), ctx(), vazio);
     expect(b.estado).toBe('fugindo');
     let px = b.x, maxPasso = 0, maxVoo = 0;
     for (let k = 0; k < 90; k++) {
-      mf.passo(DT, jog({ x: 1, z: 0 }), ctx(), vazio, null);
+      mf.passo(DT, jog({ x: 1, z: 0 }), ctx(), vazio);
       maxPasso = Math.max(maxPasso, Math.abs(b.x - px));
       maxVoo = Math.max(maxVoo, b.voo);
       px = b.x;
@@ -109,7 +109,7 @@ describe('R18c — o pássaro no chão procura comida', () => {
     let saltos = 0, comAsa = 0, bicando = 0, parado = 0, maxParado = 0, maxLonge = 0;
     let antes: unknown = null;
     for (let k = 0; k < 30 * 60; k++) {
-      mf.passo(DT, jog(), ctx(), vazio, null);
+      mf.passo(DT, jog(), ctx(), vazio);
       if (b.salto && b.salto !== antes) {
         saltos++;
         if (b.salto.asa) comAsa++;
@@ -132,7 +132,7 @@ describe('R18c — o pássaro no chão procura comida', () => {
     const mf = new Microfauna(2);
     const b = por(mf, 'passaro', 0, 0);
     b.poleiroY = b.casaY = 6;
-    for (let k = 0; k < 30 * 20; k++) mf.passo(DT, jog(), ctx(), vazio, null);
+    for (let k = 0; k < 30 * 20; k++) mf.passo(DT, jog(), ctx(), vazio);
     expect(b.salto).toBeNull();
     expect(b.poleiroY).toBe(6);
     expect(Math.hypot(b.x, b.z)).toBe(0);
@@ -143,10 +143,10 @@ describe('R18c — quem foge demora a confiar e volta aos poucos', () => {
   it('o pássaro pousa longe, desconfia `confia_s` e volta para casa em voos curtos com pausa', () => {
     const mf = new Microfauna(3);
     const b = por(mf, 'passaro', 0, 0, 0.61);
-    mf.passo(DT, jog({ x: 1, z: 0, movendo: true }), ctx(), vazio, null);
+    mf.passo(DT, jog({ x: 1, z: 0, movendo: true }), ctx(), vazio);
     let pousos = 0, voando = false, chegou = -1, saiuEm = -1;
     for (let k = 0; k < 30 * 90; k++) {
-      mf.passo(DT, jog({ x: 15, z: 15 }), ctx(), vazio, null);
+      mf.passo(DT, jog({ x: 15, z: 15 }), ctx(), vazio);
       const agora = b.trajeto !== null;
       if (voando && !agora) pousos++;
       if (!voando && agora && pousos >= 1 && saiuEm < 0) saiuEm = k * DT;
@@ -165,11 +165,11 @@ describe('R18c — quem foge demora a confiar e volta aos poucos', () => {
   it('ela por perto andando zera a confiança: o pássaro não volta', () => {
     const mf = new Microfauna(3);
     const b = por(mf, 'passaro', 0, 0, 0.61);
-    mf.passo(DT, jog({ x: 1, z: 0, movendo: true }), ctx(), vazio, null);
-    for (let k = 0; k < 30 * 3; k++) mf.passo(DT, jog({ x: 15, z: 15 }), ctx(), vazio, null);
+    mf.passo(DT, jog({ x: 1, z: 0, movendo: true }), ctx(), vazio);
+    for (let k = 0; k < 30 * 3; k++) mf.passo(DT, jog({ x: 15, z: 15 }), ctx(), vazio);
     expect(b.fora).toBe(true);
     // Ela anda a ~4,5 m dele (fora do susto, dentro do "perto"): ele fica onde está, desconfiado.
-    for (let k = 0; k < 30 * 40; k++) mf.passo(DT, jog({ x: b.x + 4.5, z: b.z, movendo: true }), ctx(), vazio, null);
+    for (let k = 0; k < 30 * 40; k++) mf.passo(DT, jog({ x: b.x + 4.5, z: b.z, movendo: true }), ctx(), vazio);
     expect(b.fora).toBe(true);
     expect(b.confiaS).toBeLessThan(A.confia_s);
   });
@@ -179,17 +179,17 @@ describe('R18c — quem foge demora a confiar e volta aos poucos', () => {
     const b = por(mf, 'rato', 0, 0);
     let pausas = 0, andando = false, vMax = 0, px = 0;
     b.estado = 'fugindo';
-    while (b.estado === 'fugindo') mf.passo(DT, jog(), ctx(), vazio, null);
+    while (b.estado === 'fugindo') mf.passo(DT, jog(), ctx(), vazio);
     expect(b.estado).toBe('escondido');
     // Antes (E3d) saía em 5 s e aparecia já em casa; agora espera 12 s e sai da toca.
-    for (let k = 0; k < 30 * (DEFS_MICRO.volta.lenta.seguro_s - 0.5); k++) mf.passo(DT, jog(), ctx(), vazio, null);
+    for (let k = 0; k < 30 * (DEFS_MICRO.volta.lenta.seguro_s - 0.5); k++) mf.passo(DT, jog(), ctx(), vazio);
     expect(b.estado).toBe('escondido');
-    for (let k = 0; k < 30; k++) mf.passo(DT, jog(), ctx(), vazio, null);
+    for (let k = 0; k < 30; k++) mf.passo(DT, jog(), ctx(), vazio);
     expect(b.estado).toBe('livre');
     expect(Math.hypot(b.x - b.refX, b.z - b.refZ)).toBeLessThan(1e-6);
     px = b.x;
     for (let k = 0; k < 30 * 20; k++) {
-      mf.passo(DT, jog(), ctx(), vazio, null);
+      mf.passo(DT, jog(), ctx(), vazio);
       if (b.estado !== 'livre') continue;
       vMax = Math.max(vMax, Math.abs(b.x - px) / DT);
       px = b.x;
@@ -352,14 +352,14 @@ describe('R18c — a microfauna por clima', () => {
     const mf = new Microfauna(9);
     const m: MundoMicro = { prof: () => 0, bioma: () => 'planicie', junco: () => null, abrigo: () => false };
     const j = jog({ x: 0, z: 0 });
-    for (let k = 0; k < 10; k++) mf.passo(0.1, j, ctx(), m, null);
+    for (let k = 0; k < 10; k++) mf.passo(0.1, j, ctx(), m);
     const visiveis = (): number => [...mf.bichos.values()].filter((b) => b.estado !== 'escondido' && b.alfa > 0.05 && !b.abrigo).length;
     const n0 = visiveis();
     expect(n0).toBeGreaterThan(15);
     // Tempestade: em 1 s ainda há muitos; em 25 s quase ninguém fora.
     const serie: number[] = [];
     for (let k = 0; k < 250; k++) {
-      mf.passo(0.1, j, ctx({ clima: c.tempestade }), m, null);
+      mf.passo(0.1, j, ctx({ clima: c.tempestade }), m);
       if (k % 10 === 9) serie.push(visiveis());
     }
     expect(serie[0]).toBeGreaterThan(n0 * 0.5);
@@ -374,7 +374,7 @@ describe('R18c — a microfauna por clima', () => {
     // O tempo abre: voltam aos poucos (a presença suaviza e quem se escondeu espera e sai devagar).
     const volta: number[] = [];
     for (let k = 0; k < 600; k++) {
-      mf.passo(0.1, j, ctx({ clima: c.limpo }), m, null);
+      mf.passo(0.1, j, ctx({ clima: c.limpo }), m);
       if (k % 50 === 49) volta.push(visiveis());
     }
     expect(volta[0]).toBeLessThan(volta[volta.length - 1]);

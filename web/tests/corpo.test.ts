@@ -127,15 +127,10 @@ function alvoAdv(a: Boneco, m: Mundo): Alvo {
 }
 
 /**
- * E2b: sem alvo MARCADO não há tiro. Os testes da CARGA marcam um boneco
- * (por padrão à frente, em +x, para onde a criatura olha) e passam a lista
- * só no comando; sem a lista no passo, a direção cai no `olhar`.
+ * R42: sem o destino do traço não há tiro. Os testes da CARGA dão um à frente
+ * (em +x, para onde a criatura olha).
  */
-function marcado(c: Corpo, m: Mundo, lugar: Vec2 = v2(240, 48)): Alvo[] {
-  const alvos = [alvoAdv(adv(lugar), m)];
-  c.marcar(alvos[0].id);
-  return alvos;
-}
+const A_FRENTE = v2(240, 48);
 
 /**
  * Uma habilidade de si mesmo COM DURAÇÃO (a do jogo, a cratera, é só o
@@ -829,7 +824,7 @@ describe('corpo', () => {
     perto(c.cargaTiroS, 0.5, 0.001, 'o padrão da carga vem do JSON (0,5 s)');
     c.comandar({ acao: 'mover', pontos: [v2(240, 48)] }, m, []);
     const toque = add(c.pos, v2(0, 100)); // para baixo (o fim do caminho é +x)
-    igual(c.comandar({ acao: 'tiro', alvo: toque }, m, marcado(c, m)), 'ok: carregando', 'toque começa a carga');
+    igual(c.comandar({ acao: 'tiro', alvo: toque, destino: A_FRENTE }, m, []), 'ok: carregando', 'toque começa a carga');
     checar(c.carregando(), 'está carregando');
     perto(c.carga(), 0.0, 0.01, 'a carga começa em zero');
     checar(c.drenarEventos().includes('carga:on'), 'avisou a carga');
@@ -856,7 +851,7 @@ describe('corpo', () => {
     perto(ef.alcance, 336.0, 0.02, '0,5 s de 1,5 s: alcance');
     perto(ef.empurrao, 32.0, 0.01, '0,5 s de 1,5 s: empurrão');
     igual(
-      c.comandar({ acao: 'tiro', alvo: toque }, m, marcado(c, m)),
+      c.comandar({ acao: 'tiro', alvo: toque, destino: A_FRENTE }, m, []),
       'recusado: recarga',
       'recarga segura o 2º toque'
     );
@@ -871,7 +866,7 @@ describe('corpo', () => {
     c.cargaTiroS = 1.5;
     c.comandar({ acao: 'mover', pontos: [v2(240, 48)] }, m, []);
     igual(
-      c.comandar({ acao: 'tiro', alvo: add(c.pos, v2(0, 100)) }, m, marcado(c, m)),
+      c.comandar({ acao: 'tiro', alvo: add(c.pos, v2(0, 100)), destino: A_FRENTE }, m, []),
       'ok: carregando',
       'carrega'
     );
@@ -895,7 +890,7 @@ describe('corpo', () => {
     c.cargaTiroS = 0.75;
     c.comandar({ acao: 'mover', pontos: [v2(240, 48)] }, m, []);
     igual(
-      c.comandar({ acao: 'tiro', alvo: add(c.pos, v2(0, 100)) }, m, marcado(c, m)),
+      c.comandar({ acao: 'tiro', alvo: add(c.pos, v2(0, 100)), destino: A_FRENTE }, m, []),
       'ok: carregando',
       'carrega'
     );
@@ -920,7 +915,7 @@ describe('corpo', () => {
     c.drenarEventos();
     const toque = add(c.pos, v2(0, 100)); // para baixo (o fim do caminho é +x)
     igual(
-      c.comandar({ acao: 'tiro', alvo: toque }, m, marcado(c, m)),
+      c.comandar({ acao: 'tiro', alvo: toque, destino: A_FRENTE }, m, []),
       'ok: tiro',
       'instantâneo dispara no comando'
     );
@@ -942,7 +937,7 @@ describe('corpo', () => {
     perto(c._recargas['tiro'] ?? 0, 1.0, 0.001, 'entrou em recarga');
     checar(c._pausaT > 0, 'pausa do tiro');
     igual(
-      c.comandar({ acao: 'tiro', alvo: toque }, m, marcado(c, m)),
+      c.comandar({ acao: 'tiro', alvo: toque, destino: A_FRENTE }, m, []),
       'recusado: recarga',
       'recarga segura um toque novo'
     );
@@ -966,7 +961,7 @@ describe('corpo', () => {
     const [m, c] = setup(MAPA);
     c.comandar({ acao: 'mover', pontos: [v2(240, 48)] }, m, []);
     igual(
-      c.comandar({ acao: 'tiro', alvo: add(c.pos, v2(0, 100)) }, m, marcado(c, m)),
+      c.comandar({ acao: 'tiro', alvo: add(c.pos, v2(0, 100)), destino: A_FRENTE }, m, []),
       'ok: carregando',
       'carrega com 0,5 s'
     );
@@ -986,7 +981,7 @@ describe('corpo', () => {
     c._recargas['tiro'] = 0.0;
     c.cargaTiroS = 0.75;
     igual(
-      c.comandar({ acao: 'tiro', alvo: add(c.pos, v2(0, 100)) }, m, marcado(c, m)),
+      c.comandar({ acao: 'tiro', alvo: add(c.pos, v2(0, 100)), destino: A_FRENTE }, m, []),
       'ok: carregando',
       'carrega com 0,75 s'
     );
@@ -1011,15 +1006,14 @@ describe('corpo', () => {
     igual(c.drenarImpactos(), [], 'sem impacto');
   });
 
-  it('tiro com alvo marcado acende no acerto (elemento fogo) e preserva o empurrão', () => {
+  it('tiro que acerta o bicho no caminho acende no acerto (elemento fogo) e preserva o empurrão', () => {
     const [m, c] = setup(MAPA);
     c.cargaTiroS = 0;
     const a = adv(v2(160, 48));
     const alvos = [alvoAdv(a, m)];
     c.comandar({ acao: 'mover', pontos: [v2(160, 48)] }, m, alvos);
     c.finalizarRota(alvos);
-    c.marcar(alvos[0].id);
-    igual(c.comandar({ acao: 'tiro' }, m, alvos), 'ok: tiro');
+    igual(c.comandar({ acao: 'tiro', destino: v2(160, 48) }, m, alvos), 'ok: tiro');
     for (let i = 0; i < 30 && c.efeitos.length; i++) c.passo(DT, m, alvos);
     const [impacto] = c.drenarImpactos();
     checar(!!impacto && distance(impacto, v2(160, 48)) < 20, 'impacto no alvo');
@@ -1031,45 +1025,6 @@ describe('corpo', () => {
     c.autonomia = 'vagar';
     igual(c.comandar({ acao: 'tiro' }, m, []), 'recusado: sem alvo');
     igual(c.drenarImpactos(), []);
-  });
-
-  /** COM ALVO MARCADO o disparo sai no ALVO VIVO e a marca NÃO sai no disparo. */
-  it('toque com alvo marcado mira no alvo vivo', () => {
-    const [m, c] = setup(MAPA);
-    const a = adv(v2(200, 200));
-    const alvos = [alvoAdv(a, m)];
-    checar(
-      c.comandar({ acao: 'mover', pontos: [v2(200, 200)] }, m, alvos).startsWith('ok'),
-      'rota até o alvo'
-    );
-    c.finalizarRota(alvos);
-    igual(c.miraFinalId, 'reativo:0', 'marcou');
-    c.marcar('reativo:0'); // E2b: o tiro mira a MARCA do toque
-    const toque = add(c.pos, v2(-150, 0)); // toque do lado OPOSTO ao alvo
-    igual(
-      c.comandar({ acao: 'tiro', alvo: toque }, m, alvos),
-      'ok: carregando',
-      'o toque carrega'
-    );
-    checar(c.carregando(), 'carregando');
-    rodar(c, m, 0.3, alvos);
-    // o alvo ANDA durante a carga: a direção segue a posição ATUAL dele
-    a.pos = v2(120, 230);
-    alvos[0].pos = a.pos;
-    const evs = rodar(c, m, 0.21, alvos);
-    checar(evs.includes('tiro:disparo'), 'disparou ao completar 0,5 s');
-    igual(c.miraFinalId, 'reativo:0', 'a marca FICA após o disparo');
-    const ef = efeitoTiro(c);
-    checar(ef !== null, 'há um projétil');
-    if (ef) {
-      checar(
-        dot(ef.dir, normalized(sub(a.pos, c.pos))) > 0.99,
-        'tiro no alvo VIVO (não no toque)'
-      );
-    }
-    igual(c.comandar({ acao: 'tiro' }, m, alvos), 'recusado: recarga', 'recarga segura o 2º toque');
-    const evs2 = rodarCom(c, m, alvos, a, 1.2);
-    checar(evs2.includes('acerto:reativo:0'), 'acertou o alvo');
   });
 
   /** A MARCA nasce DURANTE o caminho, quando a ponta do traço alcança o alvo. */
@@ -1192,7 +1147,7 @@ describe('corpo', () => {
     const [m, c] = setup(MAPA);
     c.comandar({ acao: 'mover', pontos: [v2(300, 48)] }, m, []);
     igual(
-      c.comandar({ acao: 'tiro', alvo: add(c.pos, v2(0, 100)) }, m, marcado(c, m)),
+      c.comandar({ acao: 'tiro', alvo: add(c.pos, v2(0, 100)), destino: A_FRENTE }, m, []),
       'ok: carregando',
       'carrega'
     );
@@ -1211,7 +1166,7 @@ describe('corpo', () => {
     c.comandar({ acao: 'mover', pontos: [v2(330, 48)] }, m, []);
     rodar(c, m, 0.4); // a rampa já passou
     igual(
-      c.comandar({ acao: 'tiro', alvo: add(c.pos, v2(0, 100)) }, m, marcado(c, m)),
+      c.comandar({ acao: 'tiro', alvo: add(c.pos, v2(0, 100)), destino: A_FRENTE }, m, []),
       'ok: carregando',
       'carrega'
     );
@@ -1817,7 +1772,7 @@ describe('toque interrompido (B2): o corpo anula o que o toque começou', () => 
   it('não anula o que veio de outro toque: carga de tiro em curso continua', () => {
     const [m, c] = setup(MAPA);
     expect(c.comandar({ acao: 'mover', pontos: [v2(300, 48)] }, m)).toMatch(/^ok/);
-    expect(c.comandar({ acao: 'tiro', alvo: v2(300, 48) }, m, marcado(c, m))).toMatch(/^ok/);
+    expect(c.comandar({ acao: 'tiro', alvo: v2(300, 48), destino: A_FRENTE }, m, [])).toMatch(/^ok/);
     expect(c.carregando()).toBe(true);
     expect(c.cancelarSegurar()).toBe(false);
     expect(c.carregando()).toBe(true);

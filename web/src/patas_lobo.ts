@@ -62,9 +62,9 @@ export interface LeitorPatas {
 const toques = new WeakMap<LeitorPatas, ToquePatas>();
 
 /**
- * O `ToquePatas` deste leitor, com o apoio dele. A troca de porte faz um
- * leitor novo (`sobrevivencia.ts`), então o toque recomeça no apoio da escala
- * nova: com o do porte anterior a pata do lobo crescido deixa de pousar.
+ * O `ToquePatas` deste leitor, com o apoio dele. Quem muda a escala do lobo
+ * faz um leitor novo, para o toque recomeçar no apoio da escala nova: com o
+ * de antes a pata do lobo crescido deixa de pousar.
  */
 export function toqueDoLeitor(leitor: LeitorPatas): ToquePatas {
   let t = toques.get(leitor);

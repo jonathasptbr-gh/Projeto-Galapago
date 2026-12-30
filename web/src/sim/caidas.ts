@@ -12,7 +12,7 @@
  *   É o que o R7 (obstáculo: contorna ou pula) lê; aqui não há colisão — o
  *   colisor (`sim/contato.ts`) sai do mesmo `eixoDaCaida` (B44a).
  * - **Abrigo** (`abrigoDeCaidas`): debaixo da copa da recente, ou encostada
- *   no tronco, conta como lugar bom para dormir e se esconder.
+ *   no tronco, conta como lugar bom para se esconder.
  * - **Ponte** (`ponteDeCaidas`): o tronco sobre a água ou sobre uma vala (o
  *   chão some embaixo dele) é chão: ela anda por cima.
  * - **Habitat** (`troncoAntigoEm`): larvas e insetos no tronco antigo (E3d).

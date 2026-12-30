@@ -1,7 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { criarDonoDoSave, esperarAVista, recarregarAoVoltar } from '../src/dono_do_save';
-import { apagarVidaGuardada, ligarSalvarVida } from '../src/salvar_vida_view';
-import { CHAVE_VIDA, INTERVALO_SALVAR_S, lerVida, type VidaSobrevivencia } from '../src/sim/salvar_vida';
 import { armazenamentoFalso } from './apoio/navegador';
 
 let dados: Map<string, string>;
@@ -17,52 +15,16 @@ beforeEach(() => {
 });
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
 
-const vida = (fome: number): VidaSobrevivencia => ({
-  necessidades: { fome, sede: 1, sono: 1, vida: 1, venenoS: 0, queimaduraS: 0, apagada: false },
-  ciclo: { idadeDias: 1 } as never, afinidade: 0.5, recusas: {}, dormindo: false, molhado: 0,
-});
-
-/** Uma aba com a gravação da vida ligada, como no boot. */
-function aba(id: string, fome: number) {
-  const dono = criarDonoDoSave(id);
-  dono.assumir();
-  const estado = { fome, morta: false };
-  const g = ligarSalvarVida({
-    sobrevivencia: { exportarVida: () => (estado.morta ? null : vida(estado.fome)), morta: () => estado.morta },
-    relogioS: () => 100, posicao: () => null, urlNova: () => '',
-    perdeuPosse: () => dono.perdeu(),
-  });
-  return { dono, estado, gravar: g.gravar };
-}
-const fomeGuardada = (): number | undefined => lerVida(dados.get(CHAVE_VIDA) ?? null).vida?.sobrevivencia.necessidades.fome;
 
 describe('D10: o jogo em duas abas', () => {
-  it('a aba esquecida não grava por cima da vida da última em que se jogou', () => {
-    const a = aba('a', 0.9);
-    vi.advanceTimersByTime(INTERVALO_SALVAR_S * 1000);
-    expect(fomeGuardada()).toBe(0.9);
-    const b = aba('b', 0.4);
-    b.gravar();
-    vi.advanceTimersByTime(1);
-    a.gravar();
-    expect(fomeGuardada()).toBe(0.4);
-    // Voltar à aba velha (que recarrega) devolve a posse a ela.
-    a.dono.assumir();
-    expect([a.dono.perdeu(), b.dono.perdeu()]).toEqual([false, true]);
-  });
-
-  it('a vida que morreu numa aba não ressuscita pela outra, nem a morta na velha apaga a da nova', () => {
-    const a = aba('a', 0.9);
-    const b = aba('b', 0.4);
-    b.estado.morta = true;
-    b.gravar();
-    a.gravar();
-    expect(dados.has(CHAVE_VIDA)).toBe(false);
-    b.estado.morta = false;
-    b.gravar();
-    a.estado.morta = true;
-    a.gravar();
-    expect(fomeGuardada()).toBe(0.4);
+  it('a posse é da última aba em que se jogou; voltar à velha (que recarrega) a devolve', () => {
+    const a = criarDonoDoSave('a'), b = criarDonoDoSave('b');
+    a.assumir();
+    expect(a.perdeu()).toBe(false);
+    b.assumir();
+    expect([a.perdeu(), b.perdeu()]).toEqual([true, false]);
+    a.assumir();
+    expect([a.perdeu(), b.perdeu()]).toEqual([false, true]);
   });
 
   it('quem perdeu a posse recarrega uma vez, só quando está à frente', () => {
@@ -116,6 +78,5 @@ describe('D10: o jogo em duas abas', () => {
     a.assumir();
     dados.clear();
     expect(a.perdeu()).toBe(false);
-    apagarVidaGuardada();
   });
 });

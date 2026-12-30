@@ -1,7 +1,7 @@
 /**
  * AU1 — o motor de som (Web Audio). Executa o que `som_jogo.ts` decide:
- * camadas em laço (vento, chuva, água, fogo, respiração, sono), golpes curtos
- * (passos, comer, beber, ganido, trovão) e a voz dos bichos, que anda com eles.
+ * camadas em laço (vento, chuva, água, fogo), golpes curtos
+ * (passos, ganido, trovão) e a voz dos bichos, que anda com eles.
  *
  * - O `AudioContext` só nasce no primeiro toque do jogador (autoplay).
  * - Os arquivos são baixados um por vez, depois do boot (`carregar`), e
@@ -308,7 +308,7 @@ export class MotorSom {
     }
   }
 
-  /** Um golpe curto (passo, mordida, gole, ganido), posicional se `pos`. */
+  /** Um golpe curto (passo, ganido), posicional se `pos`. */
   tocar(g: Golpe): boolean {
     return !!this.lancar(g, false);
   }

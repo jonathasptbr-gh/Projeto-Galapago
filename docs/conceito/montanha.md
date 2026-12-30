@@ -27,9 +27,9 @@ O desenho é anterior à decisão 1: as alturas dele são de um pico de 50 u, e 
 
 - **Relevo:** bacias de 256 u ([`bacia.ts`](../../web/src/sim/mapa/bacia.ts)); `elevacao` de 0 a 1, do fundo ao divisor, com serras de crista numa faixa de ruído ([`campo.ts`](../../web/src/sim/mapa/campo.ts)). O perfil `jogo` de [`relevo.json`](../../dados/relevo.json) leva 0,5 a 5 u e 1,0 a 12 u.
 - **Bioma:** o peso `montanha` do código é a **serra** de hoje, pela elevação (0,48–0,64). Aqui ela se chama **serra baixa**, e o bioma novo, **montanha**; no código, o campo novo seria *macico* e o peso, outro índice.
-- **Andar e pular** (`regra` de `relevo.json`): acima de 70° não se entra; de 35° a 70° a marcha cai até 40% e, correndo, ela sobe aos saltos; o pulo sobe 0,8 u e desce qualquer altura. A queda não machuca: a barra da vida existe, o dano de queda não.
+- **Andar e pular** (`regra` de `relevo.json`): acima de 70° não se entra; de 35° a 70° a marcha cai até 40% e, correndo, ela sobe aos saltos; o pulo sobe 0,8 u e desce qualquer altura. A queda não machuca.
 - **Água:** o rio segue o fundo do vale e **o nível nunca sobe**; a energia vem do declive; na serra há laje, quedinhas de 0,14–0,6 u e garganta com saídas ([água](../guias/agua.md)).
-- **Temperatura:** `deltaAltitude` lê `nivelContinuo` = 1 + 7·h, saturado em 8; o topo da serra amena fica a −9 °C ([clima](../guias/clima.md)). Quem lê é só o frio da criatura; clima, neve e flora ainda não ([GL2 e GL3](biomas.md)).
+- **Temperatura:** o jogo ainda não tem temperatura por lugar. A conta decidida é por nível (1 + 7·h, saturado em 8), com o topo da serra amena a −9 °C ([GL2 e GL3](biomas.md#a-conta-da-temperatura-gl2)).
 - **Flora:** árvore rala na serra, nenhuma acima do nível 5,5 (~7 u) nem em encosta de mais de 30°. A grama só olha a inclinação perto da água. Os modelos frios estão prontos, fora do mapa ([flora](../guias/flora.md)).
 - **Câmera** ([`controls.ts`](../../web/src/controls.ts)): ortográfica de longe e em perspectiva de perto, 6 a 18,75 u na vertical da tela, inclinada −51° na partida (a mais longe) e −23° no zoom mais perto.
   - Na partida, o celular em pé vê ~8,7 u de largura e ~24 u de chão em profundidade. Se o chão tapa a criatura, a câmera fica mais íngreme sozinha, até −82°.
@@ -111,7 +111,7 @@ A textura projetada de cima estica na parede: ali ela se projeta de lado (tripla
 
 ## Altitude, frio e o nível
 
-O frio pela altura já existe ([guia](../guias/clima.md#temperatura)), mas só a criatura o sente, e no cume ele é menor que o da tabela. O nível (1–8) não se estende à montanha: recalibraria os biomas e a linha de árvore. O alvo de cada andar:
+O frio pela altura está decidido e fora do jogo ([a conta](biomas.md#a-conta-da-temperatura-gl2)); no cume ele é menor que o da tabela. O nível (1–8) não se estende à montanha: recalibraria os biomas e a linha de árvore. O alvo de cada andar:
 
 Faixa amena (verão médio 27 °C, inverno médio 1 °C, sem o desvio do clima e sem a oscilação do dia):
 
@@ -237,8 +237,8 @@ Os andares saem da **temperatura** (GL3), então sobem e descem com a faixa do g
 - **Subir:** pelas rotas, com a regra de inclinação de sempre. A rota riscada não busca caminho: numa escarpa longa, o jogador risca a volta.
 - **Pular:** de degrau em degrau (≤ 0,8 u) nas rotas de degraus.
 - **Cair:** de qualquer altura, pelo caminho desenhado (decisão 5); acima de 3 u, um pouso pesado de ~0,5 s (só animação e pausa, sem dano).
-- **Frio:** não fere aos poucos ([núcleo](nucleo.md#premissa-regra-do-operador)); no alto, neve funda e vento atrasam. O dano lento de hoje sai com a sobrevivência.
-- **Abrigo:** a lapa corta vento e neve. A regra do frio já aceita uma toca ([`frio_sono.ts`](../../web/src/sim/frio_sono.ts)), que hoje não existe no mapa.
+- **Frio:** não fere aos poucos ([núcleo](nucleo.md#premissa-regra-do-operador)); no alto, neve funda e vento atrasam.
+- **Abrigo:** a lapa corta vento e neve. Hoje não existe no mapa.
 - **Escalar:** de apoio em apoio, pela [escalada](nucleo.md#escalada-decidido-pelo-operador). Parede lisa sem apoio, não.
 
 ## Clima de montanha

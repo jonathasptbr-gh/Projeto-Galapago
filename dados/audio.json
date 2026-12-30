@@ -27,10 +27,10 @@
   },
   "criatura": {
     "comer": { "arquivo": "comer", "cortes": [0.59, 1.1, 1.81, 2.29], "golpe": 0.45, "volume": 0.3 },
-    "beber": { "arquivo": "gole", "cortes": [0, 0.2, 0.4, 0.6, 0.8, 1], "golpe": 0.19, "taxa": 1, "corte_hz": 4000, "volume": 0.22, "intervalo_s": 0.42 },
-    "respiracao": { "arquivo": "ofego", "volume": 0.2, "taxa": 1, "corrida_para_ofegar_s": 4, "ofego_sobe_s": 6, "ofego_desce_s": 10, "sono_baixo": 0.2 },
+    "beber": { "arquivo": "gole", "cortes": [0, 0.2, 0.4, 0.6, 0.8, 1], "golpe": 0.19, "taxa": 1, "corte_hz": 4000, "volume": 0.22 },
+    "respiracao": { "arquivo": "ofego", "volume": 0.2, "taxa": 1 },
     "dormir": { "arquivo": "respiracao", "volume": 0.12, "taxa": 0.62, "corte_hz": 700 },
-    "ganido": { "arquivo": "ganido", "volume": 0.35, "queda_vida": 0.02, "pausa_s": 1.5 },
+    "ganido": { "arquivo": "ganido", "volume": 0.35, "pausa_s": 1.5 },
     "mergulho": { "arquivo": "mergulho", "cortes": [0, 1.1, 2.2], "golpe": 1.05, "volume": 0.3, "prof": 0.25 },
     "vento_pulo": { "arquivo": "vento_pulo", "cortes": [0, 2, 4], "golpe": 2, "volume": 0.35, "forca_cheia": 2.2, "metros_cheio": 4.5, "piso": 0.35 }
   },

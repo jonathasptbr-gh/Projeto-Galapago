@@ -975,7 +975,7 @@ export function criarCenarioVivoView(scene: THREE.Scene, semente: number, vento?
     troncosMudaram: (troca) => sim.troncosMudaram(troca),
     antecipar(x, z, posicao, m) {
       sim.prepararManchas(x, z, m, posicao);
-      refazerPlantas({ x, z, movendo: false, correndo: false, noAr: false, nadando: false, escondida: false }, m, Infinity);
+      refazerPlantas({ x, z, movendo: false, correndo: false, noAr: false, escondida: false }, m, Infinity);
     },
     plantasMs: () => msPlantas,
     estado() {

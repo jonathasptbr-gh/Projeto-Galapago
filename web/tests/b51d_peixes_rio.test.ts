@@ -4,7 +4,7 @@ import {
 } from '../src/sim/microfauna';
 import { FUSO_PEIXE, NADO, passoDoPeixe, type PeixeDesenhado } from '../src/microfauna_view';
 
-const ctx: ContextoMicro = { estacao: 0, noite: false, dias: 0, come: () => true, comFome: true };
+const ctx: ContextoMicro = { estacao: 0, noite: false, dias: 0 };
 const PR = defsPeixeRio();
 
 /**

@@ -12,7 +12,7 @@ import { hash2 } from '../src/sim/mapa/ruido';
 
 /** BG2 (operador): o peixe não some no meio do nada: só no junco, no vão entre pedras grandes e no fundo do lago. */
 const DT = 1 / 30, VISTA = DEFS_MICRO.populacao.vista_m;
-const ctx: ContextoMicro = { estacao: 0, noite: false, dias: 0, come: () => true, comFome: true };
+const ctx: ContextoMicro = { estacao: 0, noite: false, dias: 0 };
 
 /** O lago ou o rio da semente mais perto da origem, longe da beira do mundo lido. */
 function aguaDaSemente(semente: number, tipo: 'lago' | 'rio'): { x: number; z: number } {
@@ -75,8 +75,8 @@ function perseguir(m: MundoMicro, casa: Bicho, veloz: number, n: number): { sumi
     if (d > 1e-6) { j.x += ((b.x - j.x) / d) * passo; j.z += ((b.z - j.z) / d) * passo; }
     for (const id of mf.bichos.keys()) if (id !== b.id) mf.bichos.delete(id);
     mf.bichos.set(b.id, b);
-    const pegos = mf.passo(DT, { x: j.x, z: j.z, movendo: true, correndo: veloz > 4, noAr: false, nadando: false, escondida: false }, ctx, m, null);
-    if (pegos.some((c) => c.id === b.id)) return { sumiu: null, pego: true, noSeco };
+    mf.passo(DT, { x: j.x, z: j.z, movendo: true, correndo: veloz > 4, noAr: false, escondida: false }, ctx, m);
+    if (veloz > 4 && Math.hypot(b.x - j.x, b.z - j.z) < 0.8) return { sumiu: null, pego: true, noSeco };
     seguidos = m.prof(b.x, b.z) <= 0.03 ? seguidos + 1 : 0;
     noSeco = Math.max(noSeco, seguidos);
     if (b.estado !== 'escondido') continue;
@@ -91,7 +91,7 @@ function perseguir(m: MundoMicro, casa: Bicho, veloz: number, n: number): { sumi
 
 describe('BG2 — o peixe só some onde se esconde', () => {
   const casos: [number, Agua][] = [[42, 'rio'], [7, 'rio'], [99, 'lago'], ...[1234, 5, 9001, 21].flatMap((s): [number, Agua][] => [[s, 'rio'], [s, 'lago']]), [1234, 'lago fundo'], [42, 'lago fundo']];
-  it.each(casos)('semente %i, %s: perseguido, nunca some no meio do nada, e ainda se pesca', (semente, tipo) => {
+  it.each(casos)('semente %i, %s: perseguido, nunca some no meio do nada, e a corrida ainda o alcança', (semente, tipo) => {
     const conta: Record<string, number> = {};
     let pegos = 0, n = 0, seco = 0;
     for (const cena of tipo === 'lago fundo' ? ['nada'] as const : ['junco', 'nada', 'pedras'] as const) {
@@ -135,12 +135,12 @@ describe('BG2 — o peixe só some onde se esconde', () => {
     let foram = 0;
     for (let s = 0; s < 6; s++) {
       const mf = new Microfauna(s), m = raso(), inverno = { ...ctx, estacao: 3 };
-      for (let k = 0; k < 90; k++) mf.passo(DT, parada, ctx, m, null);
+      for (let k = 0; k < 90; k++) mf.passo(DT, parada, ctx, m);
       const eram = [...mf.bichos.values()].filter((b) => b.esp === 'peixe').length;
       expect(eram).toBeGreaterThan(3);
       let antes = new Map<string, number>();
       for (let k = 0; k < 900; k++) {
-        mf.passo(DT, parada, inverno, m, null);
+        mf.passo(DT, parada, inverno, m);
         const agora = new Map([...mf.bichos.values()].filter((b) => b.esp === 'peixe').map((b) => [b.id, Math.hypot(b.x - parada.x, b.z - parada.z)] as const));
         for (const [id, d] of antes) if (!agora.has(id)) { foram++; expect(d).toBeGreaterThan(VISTA - 0.5); }
         antes = agora;
@@ -156,7 +156,7 @@ describe('BG2 — o peixe só some onde se esconde', () => {
       for (let t = 0; t < s; t += DT) {
         for (const id of mf.bichos.keys()) if (id !== b.id) mf.bichos.delete(id);
         mf.bichos.set(b.id, b);
-        mf.passo(DT, j, ctx, m, null);
+        mf.passo(DT, j, ctx, m);
         expect(b.estado, `${b.x} ${b.z} ${b.onde} ${j.x}`).not.toBe('escondido');
       }
     };

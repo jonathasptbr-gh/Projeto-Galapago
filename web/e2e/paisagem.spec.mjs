@@ -37,7 +37,6 @@ const fora = (page, seletores, recorte) => page.evaluate(({ seletores, recorte: 
 const DEITADAS = [[640, 320, {}], [780, 360, { left: 36 }], [844, 340, { right: 44 }], [915, 412, { left: 40, right: 40, bottom: 12 }]];
 
 test('deitada, cada tela cabe na área segura, e o que rola alcança o fim', async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem('galapago-sobrevivencia', '1'));
   await girar(page, 780, 360, { left: 36 });
   await page.goto('/', { waitUntil: 'domcontentloaded' });
   await expect(page.locator('#aberturaForm')).toBeVisible();
@@ -49,15 +48,7 @@ test('deitada, cada tela cabe na área segura, e o que rola alcança o fim', asy
   for (const [w, h, r] of DEITADAS) {
     await girar(page, w, h, r);
     const onde = `${w}x${h}`;
-    // (a barra desliza até o lugar novo)
-    await expect.poll(() => fora(page, ['#molduraVida', '#config'], r), { message: `jogo ${onde}` }).toEqual([]);
-    await page.evaluate(() => {
-      document.getElementById('relatorioAgora').click();
-    });
-    await expect(page.locator('#relatorioOpcoes button').first()).toBeVisible();
-    expect(await fora(page, ['#relatorio'], r), `relatório ${onde}`).toEqual([]);
-    await page.locator('#relatorioOpcoes button').last().click();
-    await expect(page.locator('#relatorio')).toBeHidden();
+    await expect.poll(() => fora(page, ['#config'], r), { message: `jogo ${onde}` }).toEqual([]);
     await page.locator('#config').click();
     await page.evaluate(() => {
       for (const d of document.querySelectorAll('#configLista details')) d.open = true;
@@ -72,7 +63,6 @@ test('deitada, cada tela cabe na área segura, e o que rola alcança o fim', asy
 test('girar com o dedo desenhando: o caminho segue sem salto, o zoom volta e nada recarrega', async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem('galapago-camera-auto', '0');
-    localStorage.setItem('galapago-sobrevivencia', '0');
   });
   await girar(page, 360, 780, {});
   await abrir(page);

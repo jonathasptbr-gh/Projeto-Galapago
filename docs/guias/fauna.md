@@ -1,42 +1,34 @@
 # Fauna — bichos e cenário vivo
 
-Tudo o que se mexe sozinho além da criatura. O que falta está no [ecossistema](../conceito/ecossistema.md). O que ela faz com os bichos (marcar, atirar, morder, digerir) está na [criatura](criatura.md).
+Tudo o que se mexe sozinho além da criatura. O que falta está no [ecossistema](../conceito/ecossistema.md). São dois grupos: a [microfauna](#microfauna-e3d), que foge dela, e o [cenário vivo](#cenário-vivo-e3e).
 
-| grupo | alimenta? | sem a sobrevivência |
-|---|---|---|
-| [microfauna](#comida-mínima-e-microfauna-e3d) | sim | existe, foge, não é comida |
-| [cenário vivo](#cenário-vivo-e3e) | não | igual |
+**Nenhum bicho ataca nem é comido.** As regras são puras e testadas em Node; posições em metros de mundo. Lugar e sorteio saem do hash da célula: voltar acha os mesmos bichos.
 
-**Nenhum bicho ataca.** As regras são puras e testadas em Node; posições em metros de mundo. Lugar e sorteio saem do hash da célula: voltar acha os mesmos bichos.
-
-## Comida mínima e microfauna (E3d)
+## Microfauna (E3d)
 
 Arquivos: `sim/microfauna.ts`
 
 Dados: `microfauna.json`
 
-**Comida é abundante e só varia de qualidade:** quanto mais comum, mais fraca (regra do operador). A `escada` diz o quanto cada item repõe, da grama ao bicho miúdo. A microfauna é cenário com o comportamento mínimo: livre no lugar dela, fugindo ou escondida.
+Cenário com o comportamento mínimo: livre no lugar dela, fugindo ou escondida.
 
-| bicho | onde | como se pega | foge para |
-|---|---|---|---|
-| nuvem de insetos | campo, beira, mata, tronco caído antigo | passando | não foge |
-| cigarra | mata e campo | passando | não foge |
-| rato | campo e mata | bote ou corrida | a toca, um disco escuro |
-| pássaro | campo, beira e mata, no chão ou na copa | bote ou corrida | voa e pousa longe, à vista |
-| sapo | margem aberta | bote ou corrida | a água, onde mergulha |
-| peixe | raso do lago e do rio | bote ou corrida | juncos, quase sempre perto, o vão entre pedras grandes ou o fundo do lago |
+| bicho | onde | foge para |
+|---|---|---|
+| nuvem de insetos | campo, beira, mata, tronco caído antigo | não foge |
+| cigarra | mata e campo | não foge |
+| rato | campo e mata | a toca, um disco escuro |
+| pássaro | campo, beira e mata, no chão ou na copa | voa e pousa longe, à vista |
+| sapo | margem aberta | a água, onde mergulha |
+| peixe | raso do lago e do rio | juncos, quase sempre perto, o vão entre pedras grandes ou o fundo do lago |
 
-- **Susto:** só ela andando perto (`susto_m`) ou quase encostada. Parada, ou no ar, não assusta. A caminhada não pega ninguém que foge; nadando, nada se pega.
-- **Pássaro no alto:** só se pega o que está ao alcance do pulo dela na fase (`alcance_corpo_m` soma o corpo). Na copa ou no alto do voo, nem o bote nem a mira o alcançam; saindo do chão ou pousando, sim.
-- **Mira do bote:** sem marca, ele mira o bicho mais perto num cone à frente, onde ele vai estar no pouso (`mira_cone_graus`).
-- **Quem come:** inseto e cigarra, só com fome; o que foge é comido mesmo com ela saciada. Os dois só se a [dieta](criatura.md#comer-beber-dormir-e-afinidade-e3b) come bicho.
+- **Susto:** só ela andando perto (`susto_m`) ou quase encostada. Parada, ou no ar, não assusta.
 
-**Quantos são** (bloco `populacao`): células em volta dela, cada uma com no máximo uma espécie, sorteada pelo habitat (na serra e na clareira da mata, o do campo), a estação e a noite. Nenhuma densidade é zero. O comido volta depois de um dia de jogo.
+**Quantos são** (bloco `populacao`): células em volta dela, cada uma com no máximo uma espécie, sorteada pelo habitat (na serra e na clareira da mata, o do campo), a estação e a noite. Nenhuma densidade é zero.
 
 - **À vista ninguém troca de estalo** (`vista_m`, o alcance da tela), nem no cenário vivo. Na virada do dia cada célula muda no seu tempo (`virada_s`). Quem sai vai ao refúgio, à copa ou para fora da vista; a nuvem se apaga. Quem chega sai do refúgio ou vem voando.
 - **Leitura aos poucos:** até `celulas_por_quadro` células novas e `leituras_por_quadro` leituras por quadro, as mais perto primeiro; a busca do lugar do sapo e do peixe segue no quadro seguinte. Sem os rios dali, que vêm do Worker (`entorno`), o anel novo espera, aqui e no cenário vivo.
 
-**Conferir:** ⚙ › SOBREVIVÊNCIA › **MICROFAUNA EM VOLTA**; ⚙ › TELEPORTE › LUGARES › **CAMPO** e **MATA**. O registro traz `microfauna`, com o custo da leitura. Testes `e3d_microfauna.test.ts` e `cb3_bichos.test.ts`.
+**Conferir:** ⚙ › MEDIÇÃO E TESTES › **MICROFAUNA EM VOLTA**; ⚙ › TELEPORTE › LUGARES › **CAMPO** e **MATA**. O registro traz `microfauna`, com o custo da leitura. Testes `e3d_microfauna.test.ts` e `cb3_bichos.test.ts`.
 
 **Armadilhas:**
 
@@ -69,8 +61,7 @@ Arquivos: `sim/abalo.ts`
 Um **abalo** é um acontecimento num ponto, com raio por tipo (bloco `reacao`): pouso do pulo, pouso do bote, fogo, água, cratera e vento. O `main` junta os do quadro (`abalar`) e a microfauna e o cenário vivo os leem.
 
 - **No chão:** o bicho corre ao refúgio dele, se fica mais longe do susto que ele; senão, ao primeiro abrigo do lado de fora (`abrigoParaEsconder`); senão, para longe, à vista.
-- **Em cheio vira comida:** o pulo ou o bote em cima do bicho do chão o pega.
-- **Fogo** queima quem fica perto do impacto ou em célula em chamas, menos o escondido, o da água e o do alto. O queimado não alimenta e volta: a microfauna como o comido, o cenário vivo em `volta_queimado_s`. Água e cratera só espantam.
+- **Fogo** queima quem fica perto do impacto ou em célula em chamas, menos o escondido, o da água e o do alto. O queimado volta: a microfauna em `volta_dias`, o cenário vivo em `volta_queimado_s`. Água e cratera só espantam.
 - **Vento** leva os voadores: a nuvem se desfaz e se estica; depois do vento, fica um tempo parada, volta devagar e se junta. O pássaro levanta voo a favor dele uma vez por rajada, e só até `deriva_max_m` de casa.
 
 **Conferir:** teste `r18_microfauna_reage.test.ts`.

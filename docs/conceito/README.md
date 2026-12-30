@@ -48,9 +48,7 @@ Cada linha já tem o seu item no [roadmap](../ROADMAP.md) (coluna *item*), que d
 | R61 | — | **peixe nada sempre alinhado com o corpo** (operador): hoje desliza de lado nas manobras; deve fazer curva com raio, e pode dobrar um pouco mais o corpo para a curva fechada e rápida | fauna |
 | R63 | — | **vento do pulo em anel que se expande** (operador): a névoa meio transparente hoje sai em raios, como estrela; deve ser uma forma circular, um anel que cresce em volta do pulo. Folhas e grama soltas ficam; imagem antes | clima, vento |
 | R38 | — | cavernas, tocas e túneis simples no relevo novo, importantes para a narrativa e para vários elementos de interação; pedem conceito próprio | relevo, mundo, conceito |
-| SB1 | E6a | **defeitos conhecidos da SOBREVIVÊNCIA, comida**: recusa o traço por fruta de que já desistiu (2C-01); o toque marca a fruta errada (02) ou alta demais para a boca (03); a marca fica acesa no fruto já comido (11) | sobrevivência, toque |
-| SB2 | E6b | **perseguir um alvo** (já no corpo, sem uso hoje): neve, vau e encosta não a freiam (2C-14) | criatura |
-| SB3 | E6a | **idem, sede**: com ela zerada, não pula obstáculo, mas pula degrau (2C-13); bebe do alto do paredão (16). Causa, prova e conserto de cada um, o SB2 também: `caca/ACHADOS.md`, no ramo `claude/caca-bugs-2` | sobrevivência |
+| SB2 | E6b | **perseguir um alvo** (já no corpo, sem uso hoje): neve, vau e encosta não a freiam (2C-14; causa e conserto em `caca/ACHADOS.md`, no ramo `claude/caca-bugs-2`) | criatura |
 | DS3 | 22 | tronco simplificado no zoom afastado: tronco e galho são 40–55 % dos triângulos da árvore; a etapa `troncos` mede o teto | desempenho, item 22 |
 | DS4 | 22 | um desenho por espécie na janela, juntando os trechos; prioridade baixa: no aparelho, lugar com o dobro de chamadas gasta quase a mesma CPU | desempenho, item 22 |
 | DS6 | 22 | grama mais larga e com menos lâminas no zoom afastado, no mesmo volume; esbarra na regra da densidade, então só com o sim do operador | grama |

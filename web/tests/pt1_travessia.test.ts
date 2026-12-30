@@ -1,10 +1,9 @@
 /**
  * PT1: a travessia de pedras no corpo — ela pula de pedra em pedra quando o
- * traço passa por ali, em qualquer fase, e um golpe no meio a derruba na água.
+ * traço passa por ali, em qualquer porte, e um golpe no meio a derruba na água.
  */
 import { afterEach, describe, expect, it } from 'vitest';
 import acoesJson from '../../dados/acoes.json';
-import necessidadesJson from '../../dados/necessidades.json';
 import terrenosJson from '../../dados/terrenos.json';
 import { PROF_NADO } from '../src/sim/agua';
 import { ATRAI_PONTA_M, atrair } from '../src/sim/atracao_travessia';
@@ -19,7 +18,6 @@ import { aguaFixaEm } from '../src/sim/mapa/relevo';
 import { colisoresDasTravessias, travessiasDaMontanha, type Travessia } from '../src/sim/mapa/travessias_montanha';
 import { mundoDaJanela } from '../src/mundo_chunks';
 import { Mundo as MundoPlano, type Mundo, type Terrenos } from '../src/sim/mundo';
-import { Necessidades } from '../src/sim/necessidades';
 import { PREFIXO_PEDRA } from '../src/sim/pedra_malha';
 import { Rng } from '../src/sim/rng';
 import { comprimento, pontoEm } from '../src/sim/trajetoria';
@@ -27,7 +25,7 @@ import { distance, dot, normalized, sub, type Vec2, v2 } from '../src/sim/vec';
 
 /** Nas de 3, 11 e 1234, uma pedra comum da montanha tapava uma das margens. */
 const SEMENTES = [42, 99, 3, 11, 1234];
-const FASES = necessidadesJson.fases.fases.map((f) => ({ nome: f.nome, porte: f.escala, pulo: f.pulo, velocidade: f.velocidade }));
+const FASES = [{ nome: 'pequena', porte: 0.5 }, { nome: 'média', porte: 0.75 }, { nome: 'adulta', porte: 1 }];
 const PX = 32;
 const DT = 1 / 60;
 
@@ -72,12 +70,10 @@ function cena(s: number, i: number, porte = 1): Cena {
   return { t, s, m, flora, entre, em: (x, z) => v2((x - ox) * PX, (z - oz) * PX), naAgua: (p) => agua(p) !== null, pedra: topo };
 }
 
-function criatura(fase: { porte: number; pulo: number; velocidade: number }, pos: Vec2): Corpo {
+function criatura(fase: { porte: number }, pos: Vec2): Corpo {
   const c = new Corpo(acoesJson as unknown as Defs);
   c.rng = new Rng(5);
   c.porte = fase.porte;
-  c.fatorPulo = fase.pulo;
-  c.fatorVelocidade = fase.velocidade;
   c.pos = { ...pos };
   return c;
 }
@@ -380,23 +376,25 @@ describe('PT1: a travessia de pedras', () => {
   });
 
   it('o bote do jogador pousa em cima da pedra, e dela ela sai de bote', () => {
-    const k = cena(42, 0), [a] = k.t.margens, c = criatura(FASES[2], k.em(...a)), alvo = k.em(k.t.pedras[0].x, k.t.pedras[0].z);
-    c.miraAuto = () => alvo;
+    const k = cena(42, 0), [a] = k.t.margens, c = criatura(FASES[2], v2(0, 0)), pedra = k.em(k.t.pedras[0].x, k.t.pedras[0].z);
+    const rumo = normalized(sub(pedra, k.em(...a))), L = c.comprimentoBote(), de = v2(pedra.x - rumo.x * L, pedra.y - rumo.y * L);
+    c.porEm(de);
+    c.olhar = { ...rumo };
     expect(c.comandar({ acao: 'pular' }, k.m, [])).toBe('ok: bote');
     while (c.noAr()) c.passo(DT, k.m, []);
     expect(k.pedra(c.pos)).toBe(1);
     for (let t = 0; t < 20; t += DT) c.passo(DT, k.m, []);
     expect(k.pedra(c.pos)).toBe(1);
-    c.miraAuto = () => k.em(...a);
+    c.olhar = v2(-rumo.x, -rumo.y);
     expect(c.comandar({ acao: 'pular' }, k.m, [])).toBe('ok: bote');
     while (c.noAr()) c.passo(DT, k.m, []);
-    expect(distance(c.pos, k.em(...a))).toBeLessThan(1);
+    expect(k.pedra(c.pos)).toBe(0);
+    expect(k.naAgua(c.pos)).toBe(false);
   });
 
-  it('com o PULO AUTO desligado, sem sede para pular ou sem uma das pedras (a cratera a levou), ela não entra na travessia', () => {
+  it('com o PULO AUTO desligado ou sem uma das pedras (a cratera a levou), ela não entra na travessia', () => {
     const casos: ((k: Cena, c: Corpo) => void)[] = [
       (_, c) => { c.puloAuto = false; },
-      (_, c) => { c.bloqueio.pular = true; },
       (k) => {
         const semUma = k.flora.filter((f) => !(f.passo && Math.hypot(f.ax - k.t.pedras[1].x, f.az - k.t.pedras[1].z) < 0.01)).map((f) => ({ ...f, ponte: undefined }));
         colisoresDe(k.m).definir('flora', colisoresLocais(marcarPontes(semUma, () => false), { x: k.m.origem.x, y: k.m.origem.y }, PX));
@@ -408,7 +406,7 @@ describe('PT1: a travessia de pedras', () => {
       c.comandar({ acao: 'mover', pontos: pts }, k.m, []);
       const v = andar(k, c, 20);
       expect(v.eventos, `caso ${i}`).not.toContain('ponte:sobe');
-      expect([...v.pedras].filter((p) => i < 2 || p !== 2), `caso ${i}`).toEqual([]);
+      expect([...v.pedras].filter((p) => i < 1 || p !== 2), `caso ${i}`).toEqual([]);
     }
   });
 
@@ -528,14 +526,14 @@ describe('PT1: a travessia de pedras', () => {
   });
 
   it('o tronco-ponte em diagonal sobre o rio puxa o traço que cruza reto, e ela entra e sai dele em terra', () => {
-    for (const graus of [-50, -40, 0, 40, 50]) for (const fora of [-0.8, 0.8]) for (const dedo of [2, 1000]) {
+    for (const graus of [-50, -40, 0, 40, 50]) for (const fora of [-0.8, 0.8]) for (const dedo of [3, 1000]) {
       const m = MundoPlano.criar({ celula_px: PX, celulas: Array.from({ length: 24 }, () => ','.repeat(24)) }, terrenosJson as unknown as Terrenos);
       const naAgua = (p: Vec2): boolean => p.x > 10 * PX && p.x < 13 * PX, g = (graus * Math.PI) / 180, meio = 1.5 / Math.cos(g) + 0.8;
       const ponta = (e: number): Vec2 => v2((11.5 + e * meio * Math.cos(g)) * PX, (12 + e * meio * Math.sin(g)) * PX);
       const tronco = { tipo: 'tronco' as const, a: ponta(-1), b: ponta(1), raio: 0.15 * PX, altura: 0.3, ponte: true };
       m.agua = { lamina: (p) => (naAgua(p) ? 1 : null), profNado: () => 0.4 };
       colisoresDe(m).definir('flora', [tronco]);
-      const pts = Array.from({ length: 41 }, (_, i) => v2((6.5 + i * 0.25) * PX, (12 + fora) * PX)), c = criatura(FASES[0], pts[0]);
+      const pts = Array.from({ length: 41 }, (_, i) => v2((6.5 + i * 0.25) * PX, (12 + fora) * PX)), c = criatura(FASES[2], pts[0]);
       let nadou = 0, n = 0;
       const eventos: string[] = [];
       for (let t = 0; t < 30 && (n < pts.length || c.emRota() || c.noAr()); t += DT) {
@@ -622,16 +620,6 @@ describe('PT1: a travessia de pedras', () => {
       const v = andar(k, c);
       expect(v.pedras.size).toBe(segue ? k.t.pedras.length : 0);
       expect(v.molhou).toBe(!segue);
-    }
-  });
-
-  it('a sede de um pulo não a tira das pedras: só a sede zerada leva a nado', () => {
-    const nec = new Necessidades(necessidadesJson as unknown as ConstructorParameters<typeof Necessidades>[0], 1);
-    for (const [sede, pelas] of [[0.02, true], [0, false]] as const) {
-      nec.sede = sede;
-      const k = cena(42, 0), q = sorteio(0, 1, 0), pts = deDedo(k, false, 1, 0, 0.1, q.r)!, c = criatura(FASES[2], pts[0]);
-      c.bloqueio.pular = nec.bloqueios().pular;
-      expect(seguirDedo(k, c, pts, 20).pedras.size).toBe(pelas ? k.t.pedras.length : 0);
     }
   });
 

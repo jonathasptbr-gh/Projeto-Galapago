@@ -9,7 +9,8 @@ As malhas nascem na [oficina](../../tools/flora/README.md) ou, as que são regra
 | cor da estação, queda da folha, neve, vento, passagem do animal, pisada | [clima](clima.md#folhagem-na-estação-e-no-tempo) |
 | onde nascem junco, nenúfar, arbusto da beira e a mata ciliar; grama na beira | [água](agua.md#plantas-da-beira) |
 | pré-passe, recorte de instâncias, sombra e custo do quadro | [desenho](render.md#folhagem-recortada) |
-| comer, derrubar fruto, esconder-se | [criatura](criatura.md) |
+| derrubar fruto | [criatura](criatura.md#frutos-em-destaque-e-derrubar-e3c) |
+| esconder-se dos bichos | [fauna](fauna.md#volta-e-abrigo-da-microfauna) |
 
 ## Assets e copa
 
@@ -196,7 +197,7 @@ Há dois tipos, sorteados pela célula (`caidaRecente`, `proporcao_recente`). A 
 
 **Para que serve** (`formasDeCaidas`; na janela, `cena.caidas()`):
 
-- **Abrigo** (`abrigoDeCaidas`): cheio no meio da copa deitada, do tamanho da que se vê (`copaNoChao`), parcial encostado no tronco (`ENCOSTA`). A copa nua tapa metade, como em pé. Soma à copa das árvores para sono, frio e esconder-se.
+- **Abrigo** (`abrigoDeCaidas`): cheio no meio da copa deitada, do tamanho da que se vê (`copaNoChao`), parcial encostado no tronco (`ENCOSTA`). A copa nua tapa metade, como em pé. Soma à copa das árvores para esconder-se.
 - **Ponte** (`ponteDeCaidas`): sobre água ou vala mais funda que `VAO_PONTE`, anda-se no topo do tronco e a água não conta. Como a criatura sobe é do [contato](criatura.md#contato-e-pulo-automático-r7).
 - **Comida:** cogumelo-ostra na casca; o tronco antigo é a casa dos insetos.
 

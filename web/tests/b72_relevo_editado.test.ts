@@ -11,8 +11,8 @@ import { Microfauna, type Bicho, type ContextoMicro, type JogadorMicro, type Mun
 
 /** B72: depois de uma cratera ou de um aterro, o que vivia na árvore e no chão acompanha o relevo. */
 
-const parada: JogadorMicro = { x: 0, z: 0, movendo: false, correndo: false, noAr: false, nadando: false, escondida: false };
-const ctx: ContextoMicro = { estacao: 0, noite: false, dias: 0, come: () => false, comFome: false };
+const parada: JogadorMicro = { x: 0, z: 0, movendo: false, correndo: false, noAr: false, escondida: false };
+const ctx: ContextoMicro = { estacao: 0, noite: false, dias: 0 };
 
 interface Copa { x: number; z: number; raio: number; topo: number }
 /** Uma mata em grade de 4 m; `copas` é a lista viva, como a do jogo. */
@@ -39,7 +39,7 @@ describe('B72 — o pássaro e a árvore que sai ou muda de altura', () => {
     mf.copasMudaram(m);
     for (const b of noAlto) expect(b.estado).toBe('fugindo');
     for (let t = 0; t < 120; t += 0.1) {
-      mf.passo(0.1, parada, ctx, m, null);
+      mf.passo(0.1, parada, ctx, m);
       for (const b of passaros(mf)) expect(b.poleiroY).toBeNull();
     }
     expect(passaros(mf).some((b) => noAlto.some((a) => a.id === b.id) && !b.fora)).toBe(true);
@@ -62,8 +62,8 @@ describe('B72 — o pássaro e a árvore que sai ou muda de altura', () => {
     const mf = new Microfauna(42);
     mf.refazer(0, 0, m, ctx);
     const b = passaros(mf).find((q) => q.casaY !== null)!;
-    mf.abalo({ tipo: 'pouso', x: b.x + 1, z: b.z }, { ...parada, x: 90 }, ctx, m, []);
-    for (let t = 0; t < 200 && !(b.trajeto && b.trajeto.paraY !== null); t += 0.05) mf.passo(0.05, { ...parada, x: b.casaX + 20, z: b.casaZ }, ctx, m, null);
+    mf.abalo({ tipo: 'pouso', x: b.x + 1, z: b.z }, m);
+    for (let t = 0; t < 200 && !(b.trajeto && b.trajeto.paraY !== null); t += 0.05) mf.passo(0.05, { ...parada, x: b.casaX + 20, z: b.casaZ }, ctx, m);
     expect(b.trajeto?.paraY).toBe(3);
     copas.length = 0;
     mf.copasMudaram(m);

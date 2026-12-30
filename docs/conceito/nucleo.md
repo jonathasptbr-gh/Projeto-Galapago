@@ -2,7 +2,7 @@
 
 Estado: decidido-não-implementado
 
-O que já se joga (barra, toque e marca, comer, dormir, fases, relatório, save da vida) está nos guias da [criatura](../guias/criatura.md) e da [fauna](../guias/fauna.md). Aqui fica o que falta, com as [perguntas abertas](#perguntas-abertas) no fim. A ordem é do [roadmap](../ROADMAP.md); a história está na [narrativa](narrativa.md).
+O que já se joga (andar, correr, pular, as habilidades por gesto) está nos guias da [criatura](../guias/criatura.md) e da [fauna](../guias/fauna.md). Aqui fica o que falta, com as [perguntas abertas](#perguntas-abertas) no fim. A ordem é do [roadmap](../ROADMAP.md); a história está na [narrativa](narrativa.md).
 
 ## Premissa (regra do operador)
 
@@ -25,7 +25,7 @@ O que já se joga (barra, toque e marca, comer, dormir, fases, relatório, save 
 
 ## Movimento curto e interação (decidido pelo operador)
 
-- **O jogo é um só** (decidido pelo operador): sem necessidades básicas, a opção SOBREVIVÊNCIA sai de ⚙ e estes comandos valem para todos. Nenhum bicho ataca até o perigo entrar, na etapa dele.
+- **O jogo é um só** (decidido pelo operador): sem necessidades básicas nem opção em ⚙, e estes comandos valem para todos. Nenhum bicho ataca até o perigo entrar, na etapa dele.
 - **Controle total:** o animal nunca anda sozinho, nem parado há muito tempo. Sem comando, fica onde está.
 - **O começo do traço é um joystick:** enquanto é curto, não desenha caminho e move o animal direto, de bem lento até o passo normal, conforme a distância do dedo ao ponto em que tocou. Dedo parado ali mantém a velocidade; soltar para na hora, sem deslizar. O tempo corre normal.
 - **Passando do limite, vira o caminho desenhado,** que começa limpo no animal, e com o mesmo dedo não volta a ser joystick. Traço rápido vai direto ao caminho, sem tranco. O caminho trota; segurar com caminho corre. O limite (cerca de um dedo de largura) se acerta no aparelho.
@@ -112,7 +112,7 @@ Planta rara que devolve ao slime. Talvez fique sem função.
 
 ## Saúde completa
 
-As barras de fome, sede e sono saem com as necessidades, e o desenho da vida fica por fazer. A afinidade e o instinto de hoje, que desobedecem ou andam sozinhos, saem com o controle total.
+O desenho da vida fica por fazer.
 
 - **Linguagem corporal** para medo, vontades e personalidade: postura, orelhas, andar, som.
 

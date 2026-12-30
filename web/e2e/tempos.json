@@ -42,7 +42,7 @@
   "[chromium] › teste_gpu.spec.mjs › ETAPAS DA GPU: o sexto 4 das etapas roda, referência 3×, e restaura o jogo (0 bytes de diferença)": 114,
   "[chromium] › teste_gpu.spec.mjs › ETAPAS DA GPU: o sexto 5 das etapas roda, referência 3×, e restaura o jogo (0 bytes de diferença)": 120,
   "[chromium] › teste_gpu.spec.mjs › ETAPAS DA GPU: o sexto 6 das etapas roda, referência 3×, e restaura o jogo (0 bytes de diferença)": 114,
-  "[chromium] › vida_e_volta.spec.mjs › SOBREVIVÊNCIA desligada: abre no lugar do link às 9 h, a vida espera intacta e volta ao ligar": 36,
+  "[chromium] › vida_e_volta.spec.mjs › abre no lugar do link às 9 h, sem ler a vida de versões antigas; PULO AUTO, FPS NA TELA e LIMITE DE QUADROS voltam na próxima visita": 36,
   "[chromium] › vida_e_volta.spec.mjs › a mata que não baixou › flora.json não baixou: avisa, e tentar de novo traz a mata inteira": 53,
   "[chromium] › vida_e_volta.spec.mjs › a mata que não baixou › flora_estilo.json não baixou: avisa, e tentar de novo traz a mata inteira": 25,
   "[chromium] › vida_e_volta.spec.mjs › a mata que não baixou › flora_f1.json não baixou: avisa, e tentar de novo traz a mata inteira": 29,

@@ -21,19 +21,17 @@ O operador quer um padrão que reduza defeitos e deixe o jogo crescer, antes dos
 
 - **O arquivo central é o ponto fraco:** 218 imports e 116 variáveis soltas. Nem todo conserto nasce ali, mas quase todo sistema novo obriga a mexer nele. É o que não escala.
 - **Tamanho sozinho não é defeito:** os rios e o corpo erram menos por linha que a média destes. Dividi-los só pelo tamanho seria risco sem ganho.
-- **A sobrevivência antiga** soma ~5.600 linhas nos arquivos próprios, fora o que está no central, nos testes e nos guias.
 - **Documentos:** quatro guias estão no teto de linhas, e o guardião confere forma, não verdade.
-- **A dívida que só desce** ([regras](../../guias/sistema.md#guardião)), na abertura: CENTRAL 697, ESTADO 110, DONO 84, CICLO 56, LEQUE 6, ESPECIE 148, TESTE 1.024; o `main.ts` com 4.100 linhas de código.
+- **A dívida que só desce** ([regras](../../guias/sistema.md#guardião)), na abertura: CENTRAL 697, ESTADO 110, DONO 84, CICLO 56, LEQUE 6, ESPECIE 148, TESTE 1.024; o `main.ts` com 4.100 linhas de código. Sem a sobrevivência: CENTRAL 650, DONO 83, ESPECIE 113, TESTE 965; o `main.ts` com 3.741.
 
 ## As sessões
 
-Uma por lote, cada uma publica sozinha e prova que o jogo ficou igual. As que mexem no `main.ts` são em série. Todas antes do esqueleto, nesta ordem: **2**; **3 e 8**; **4 e 9**; **7 e 10**; **6 e 5**.
+Uma por lote, cada uma publica sozinha e prova que o jogo ficou igual. As que mexem no `main.ts` são em série. Todas antes do esqueleto, nesta ordem: **3 e 8**; **4 e 9**; **7 e 10**; **6 e 5**.
 
 - **Como abrem** (operador): Opus, esforço alto; com ultracode só nas mais arriscadas (**4, 7, 8 e 9**). Ele só liga quando o operador digita a palavra na própria sessão; por isso essas abrem paradas, com o pedido pronto, e esperam o aval dele. As outras começam sozinhas.
 
 | nº | sessão | o que entrega | pronto quando |
 |---|---|---|---|
-| 2 | **Retirada** | saem a opção SOBREVIVÊNCIA e tudo o que só serve a ela; antes, a lista do que o jogo novo aproveita (barra, comer, postura de ameaça). A pausa sai com o relatório, e nada pausa por enquanto (operador) | o jogo é o de hoje com a opção desligada |
 | 3 | **Comandos** | ações separadas do gesto, fora do arquivo central | caminho e teclado pedem as mesmas ações, com o mesmo resultado |
 | 4 | **Central, parte 1** | laço, criatura, entrada e câmera no formato novo | sistema novo entra sem editar o laço |
 | 5 | **Guias** | cada guia conferido contra o código, no mesmo esqueleto; água e criatura divididas por assunto; tetos revistos | cada afirmação errada achada foi corrigida e contada |
@@ -48,7 +46,6 @@ Uma por lote, cada uma publica sozinha e prova que o jogo ficou igual. As que me
 
 ### O que cada uma precisa saber
 
-- **2:** o que muda a linha de base é ela; logo depois, repetir a régua de escala, abaixo.
 - **5:** o esqueleto do guia é o que é, regras, arquivos, armadilhas, como conferir; um assunto por guia, com teto que caiba. Ela acrescenta ao guardião a seção de guia sem `Conferir`.
 - **4, 7 — jogo meio migrado:** `jogo` é um objeto só, de leitura viva, feito dentro de uma função do `main.ts` (no topo, cada campo contaria no CENTRAL).
   O que ainda é do central já entra na forma que o dono vai ter (`clima: { get chuva() { … } }`), e o migrado lê o que nasceu; migrar troca essa linha.
@@ -74,13 +71,15 @@ O guardião não deixa no jogo código que só o teste lê; por isso as peças s
 | E6d, E6g | barra que aparece aos poucos: rastro do que se perdeu, forma e símbolos (`passoRastro`, `geometriaBarra`, `svgDoSimbolo`) e o tom do lugar | `web/src/sim/barra.ts`, `web/src/barra_tom.ts` |
 | E6g | golpe com preparo e brecha (`Zona`, `zonaAcerta`); afastar sem matar: intimidar, ceder a comida, obstáculo no meio (`chanceIntimidar`, `barreira`) | `web/src/sim/cacadores.ts` |
 | E6g | comida de cada um (`dieta.ts`), pegar o bicho miúdo no bote ou na corrida (`capturaDe`, `alvoDoBote`), fogo que fere | `web/src/sim/dieta.ts`, `microfauna.ts` e `necessidades.ts` |
+| E6h | chão da volta refeito pelo clima dos dias que passaram, com a neve da copa (`superficieNaVolta`, `neveDaCopaNaVolta`), e o chão firme mais perto se o mundo mudou (`chaoFirmePerto`) | `web/src/sim/superficie_volta.ts`, `web/src/sim/chao_firme.ts` |
 | E6h | dormir e acordar; guardar lugar, rumo e hora com faixa em cada campo (`salvar_vida.ts`) | `web/src/sim/necessidades.ts`, `web/src/sim/salvar_vida.ts` |
 
-**Já no jogo, sem uso ainda:** no corpo, perseguir e acertar um alvo, empurrar, levar golpe e o porte por fase (`sim/alvos.ts`, `sim/corpo.ts`), para E6b e E6g.
+**Já no jogo, sem uso ainda:** no corpo, perseguir e acertar um alvo, empurrar, levar golpe e o porte por fase (`sim/alvos.ts`, `sim/corpo.ts`), para E6b e E6g; os sons de comer, beber, ofegar e dormir, que só o TESTAR SONS toca. A temperatura por lugar está no [GL2](../../conceito/biomas.md#a-conta-da-temperatura-gl2).
 
 ## Como saber que deu certo
 
 - **Escala, a linha de base** (arquivos do jogo tocados para pôr um conteúdo): sistema, mediana de 6,5, com o `main.ts` em 12 de 12; caçador, 3 de código e 1 de dado (5 com botão); microfauna, 3 e 1; animal do cenário, 2 e 1 ou 2; habilidade, 8 e 2.
+  Sem a sobrevivência: sistema e animal do cenário iguais; microfauna, 2 e 1 (medido pelo compilador); habilidade, 6 e 1 (contado, sem refazer).
 - **Régua:** pôr um conteúdo fictício, editar até compilar e contar à parte dado, arquivo novo, linha de índice e **arquivo de sistema editado**. A meta é zero no último. A sessão 4 mede sistema, habilidade e um segundo corpo mandado por roteiro; microfauna e cenário só mudam na 7.
 - **Defeitos** (operador), 14 dias depois: dos 77 consertos que eram defeito de verdade, 27 eram esquecimento ou dois donos, e a meta é a metade; 16 repetiam a mesma pergunta, e a meta é no máximo 1 em 20.
   A parte do central nos consertos não é meta: cai só de mover código. Só informa: arquivos por conserto, mediana de 4 hoje.

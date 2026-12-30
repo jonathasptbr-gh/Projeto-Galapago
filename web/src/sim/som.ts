@@ -190,46 +190,15 @@ export function contatoNosEventos(eventos: readonly string[], prefixos: readonly
   return eventos.some((e) => prefixos.some((p) => e.startsWith(p)));
 }
 
-export interface DefsFolego {
-  corrida_para_ofegar_s: number;
-  ofego_sobe_s: number;
-  ofego_desce_s: number;
-  sono_baixo: number;
-}
-
 /**
- * Fôlego: a corrida longa cansa (sobe o ofego), o descanso devolve; com o
- * sono quase no fim ela também respira pesado. Sem a sobrevivência
- * (`sono` nulo) correr não cansa. Devolve 0..1, o volume da respiração cansada.
- */
-export class Folego {
-  private correndoS = 0;
-  ofego = 0;
-  constructor(private readonly d: Readonly<DefsFolego>) {}
-  quadro(dt: number, correndo: boolean, sono: number | null, dormindo: boolean): number {
-    this.correndoS = correndo && sono !== null ? this.correndoS + dt : Math.max(0, this.correndoS - dt * 2);
-    const cansou = this.correndoS >= this.d.corrida_para_ofegar_s;
-    if (cansou) this.ofego = Math.min(1, this.ofego + dt / this.d.ofego_sobe_s);
-    else this.ofego = Math.max(0, this.ofego - dt / this.d.ofego_desce_s);
-    if (dormindo) return 0;
-    const sonoBaixo = sono !== null && sono < this.d.sono_baixo ? 0.5 * (1 - sono / this.d.sono_baixo) : 0;
-    return Math.max(this.ofego, sonoBaixo);
-  }
-}
-
-/**
- * Dor: um ganido quando a vida cai de uma vez (mordida, queimadura, queda)
- * ou o corpo levou golpe; com pausa para não virar metralhadora.
+ * Dor: um ganido quando o corpo leva golpe; com pausa para não virar metralhadora.
  */
 export class Dor {
-  private vidaAntes: number | null = null;
   private pausa = 0;
-  constructor(private readonly quedaVida: number, private readonly pausaS: number) {}
-  quadro(dt: number, vida: number | null, levouGolpe: boolean): boolean {
+  constructor(private readonly pausaS: number) {}
+  quadro(dt: number, levouGolpe: boolean): boolean {
     this.pausa = Math.max(0, this.pausa - dt);
-    const caiu = vida !== null && this.vidaAntes !== null && this.vidaAntes - vida >= this.quedaVida;
-    this.vidaAntes = vida;
-    if ((caiu || levouGolpe) && this.pausa <= 0) {
+    if (levouGolpe && this.pausa <= 0) {
       this.pausa = this.pausaS;
       return true;
     }
@@ -260,11 +229,6 @@ export function fogoMaisPerto(
   }
   if (melhor) melhor.n = n;
   return melhor;
-}
-
-/** Contador de mordidas: um som de comer a cada mordida nova. */
-export function mordidasNovas(antes: number, agora: number): number {
-  return agora > antes ? agora - antes : 0;
 }
 
 /**

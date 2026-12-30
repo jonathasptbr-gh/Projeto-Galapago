@@ -263,11 +263,6 @@ export function avancarRastroAgua(h: HistoricoRastro, a: AmostraRastro): Histori
   return { epicentros, anterior: { ...a }, percorrido, contato, ponta };
 }
 
-/** Os epicentros no relógio da água, que andou `atraso` s a mais que o do rastro (a pausa). */
-export function adiarEpicentros(epicentros: readonly EpicentroAgua[], atraso: number): readonly EpicentroAgua[] {
-  return atraso === 0 ? epicentros : epicentros.map((e) => ({ ...e, t0: e.t0 + atraso }));
-}
-
 /** O V é estilizado, não dispersão Kelvin física. Cada emissão é um círculo, e o
  * braço passa na tangência dele (`sim/agua_rastro`). O histórico faz a curva. */
 export const RASTRO_FRENTE_CORPO = 0.45;

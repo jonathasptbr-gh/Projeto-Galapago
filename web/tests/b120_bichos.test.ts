@@ -4,8 +4,8 @@ import { escolherFuga, mapaDeFuga, mapearFuga, rotaPelaAgua, trechoMolhado } fro
 import { ALAGADO_M, Microfauna, defsPeixeRio, novoBicho, type Bicho, type ContextoMicro, type JogadorMicro, type MundoMicro } from '../src/sim/microfauna';
 
 const DT = 1 / 30;
-const ctx: ContextoMicro = { estacao: 0, noite: false, dias: 0, come: () => false, comFome: false };
-const ela = (x: number, z: number, movendo: boolean): JogadorMicro => ({ x, z, movendo, correndo: false, noAr: false, nadando: false, escondida: false });
+const ctx: ContextoMicro = { estacao: 0, noite: false, dias: 0 };
+const ela = (x: number, z: number, movendo: boolean): JogadorMicro => ({ x, z, movendo, correndo: false, noAr: false, escondida: false });
 
 describe('B120 — o peixe e a queda', () => {
   /** Um rio de 6 u ao longo de x: `altura` dá o nível, a mesma lâmina dos dois lados. */
@@ -22,7 +22,7 @@ describe('B120 — o peixe e a queda', () => {
       let y = m.altura!(b.x, b.z), foi = 0;
       for (let t = 0; t < 6; t += DT) {
         for (const id of mf.bichos.keys()) if (id !== b.id) mf.bichos.delete(id);
-        mf.passo(DT, ela(j.x, j.z, true), ctx, m, null);
+        mf.passo(DT, ela(j.x, j.z, true), ctx, m);
         const agora = m.altura!(b.x, b.z);
         r.degrau = Math.max(r.degrau, Math.abs(agora - y));
         y = agora;
@@ -138,7 +138,7 @@ describe('B120 — a cheia e os bichos do chão', () => {
   });
   const doChao = (mf: Microfauna): Bicho[] => [...mf.bichos.values()].filter((b) => b.esp === 'rato' || b.esp === 'passaro');
   const correr = (mf: Microfauna, m: MundoMicro, s: number, ver?: () => void): void => {
-    for (let t = 0; t < s; t += DT) { mf.passo(DT, ela(0, 0, false), ctx, m, null); ver?.(); }
+    for (let t = 0; t < s; t += DT) { mf.passo(DT, ela(0, 0, false), ctx, m); ver?.(); }
   };
 
   it.each([42, 7, 1234, 99])('semente %i: quem tem a casa alagada sai, e volta quando a água baixa', (s) => {

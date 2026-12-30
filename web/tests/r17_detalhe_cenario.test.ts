@@ -20,7 +20,7 @@ const mundo = (): MundoCenaView => ({
   altura: () => 0,
 });
 const jog = (o: Partial<JogadorMicro> = {}): JogadorMicro => ({
-  x: 0, z: 0, movendo: false, correndo: false, noAr: false, nadando: false, escondida: false, ...o,
+  x: 0, z: 0, movendo: false, correndo: false, noAr: false, escondida: false, ...o,
 });
 const dia: ContextoCena = { posicao: 0, noite: false };
 const DT = DEFS_CENA.desenho.detalhe;

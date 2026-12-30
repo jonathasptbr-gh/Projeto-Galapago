@@ -25,9 +25,6 @@ import { aguaComBordaEm } from '../src/sim/mapa/relevo';
 import { DEFS_MICRO, Microfauna, defsPeixeRio, type ContextoMicro, type MundoMicro } from '../src/sim/microfauna';
 import { Mundo, type Terrenos } from '../src/sim/mundo';
 import { Rng } from '../src/sim/rng';
-import { lerVida, serializarVida, type VidaSalva } from '../src/sim/salvar_vida';
-import { Tempo } from '../src/sim/tempo';
-import calendarioJson from '../../dados/calendario.json';
 import { JANELAS_4_SEMENTES } from './apoio/janelas_flora';
 
 /** CB6 — os achados da revisão do dia (B89). */
@@ -36,31 +33,8 @@ const PX = 32, DT = 1 / 60;
 const campo = (): Mundo => Mundo.criar({ celula_px: PX, celulas: Array.from({ length: 50 }, () => ','.repeat(50)), objetos: [] } as never, terrenosJson as unknown as Terrenos);
 const novoCorpo = (s: number): Corpo => { const c = new Corpo(acoesJson as unknown as Defs); c.rng = new Rng(s); c.pos = { x: 10 * PX, y: 10 * PX }; c._autoEspera = 1e9; return c; };
 
-describe('a vida com o relógio antes do ano 0', () => {
-  const vida = (relogioS: number): VidaSalva => ({
-    versao: 1, posicao: null, relogioS,
-    sobrevivencia: { necessidades: { fome: 1, sede: 1, sono: 1, vida: 1 }, ciclo: { idadeDias: 60 }, afinidade: 0.5, recusas: {}, dormindo: false, molhado: 0 },
-  } as unknown as VidaSalva);
-
-  it.each([-1, -86400 * 3.5, -86400 * 500])('%d s: a versão antiga guardada no aparelho a aceita, na mesma hora do ano, e a de hoje lê o valor certo', (s) => {
-    const texto = serializarVida(vida(s));
-    const bruto = JSON.parse(texto) as { relogioS: number };
-    // A 0.1.397 e as anteriores apagam a vida com relógio que não seja um número de zero para cima.
-    expect(bruto.relogioS).toBeGreaterThanOrEqual(0);
-    const em = (segundos: number) => { const e = new Tempo(calendarioJson as never, { segundos }).estado(); return [e.estacao, e.diaDaEstacao, Math.round(e.hora * 60)]; };
-    expect(em(bruto.relogioS)).toEqual(em(s));
-    expect(lerVida(texto).vida!.relogioS).toBe(s);
-  });
-
-  it('o relógio de zero para cima, e o negativo gravado sem o campo novo, ficam como estão', () => {
-    expect(JSON.parse(serializarVida(vida(5)))).toEqual(vida(5));
-    expect(lerVida(JSON.stringify(vida(-77))).vida!.relogioS).toBe(-77);
-    for (const lixo of ['x', null, 0, 9]) expect(lerVida(JSON.stringify({ ...vida(5), relogioAntesS: lixo })).vida!.relogioS).toBe(5);
-  });
-});
-
 describe('o junco que a cratera arrancou', () => {
-  const ctx: ContextoMicro = { estacao: 0, noite: false, dias: 0, come: () => false, comFome: false };
+  const ctx: ContextoMicro = { estacao: 0, noite: false, dias: 0 };
   it.each([42, 7, 3, 9001])('semente %i: nenhum peixe foge para ele, e o de pé ao lado segue valendo', (s) => {
     const [ox, oz] = origemDoSelo(s);
     const pes = pesDeJunco(cartoesDaBeira(juncosDaBeiraDoRelevo(ox + 20, oz + 20, ox + 60, oz + 60, s)));
@@ -195,21 +169,6 @@ it('soltar o dedo parado não corta a ida sozinha', () => {
 });
 
 describe('o corpo', () => {
-  it('quem apaga no meio da carga do tiro não atira ao acordar', () => {
-    const m = campo(), c = novoCorpo(1);
-    const alvo = [{ id: 'bicho:x', tipo: 'inimigo', pos: { x: 14 * PX, y: 10 * PX }, raio: 10, travavel: true }] as never;
-    c.marcaId = 'bicho:x';
-    c.comandar({ acao: 'tiro', alvo: c.pos, pontos: [] } as never, m, alvo);
-    for (let t = 0; t < 0.2; t += DT) c.passo(DT, m, alvo);
-    expect(c.carregando()).toBe(true);
-    c.bloqueio.quieta = true;
-    for (let t = 0; t < 1; t += DT) c.passo(DT, m, alvo);
-    expect(c.carregando()).toBe(false);
-    c.bloqueio.quieta = false;
-    for (let t = 0; t < 1; t += DT) c.passo(DT, m, alvo);
-    expect(c.efeitos).toEqual([]);
-  });
-
   it.each([0.3, 0.6])('o traço que acaba em cima de um tronco caído de %d m para junto do fim dele', (altura) => {
     let longe = 0, n = 0;
     for (const lado of [-0.25, -0.1, 0, 0.1]) for (const ang of [-1.2, -0.8, -0.4, -0.1, 0.1, 0.4, 0.8, 1.2]) for (const u of [0.25, 0.5, 0.75]) {

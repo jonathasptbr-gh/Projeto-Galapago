@@ -119,7 +119,7 @@ export function folhaQueCai(folhagem: FolhagemDaEspecie, porte = 1): number {
   return folhagem.cai * (1 - retidaNoPorte(folhagem, porte));
 }
 
-/** O que os galhos nus ainda tapam (a chuva e a neve no ar, o sono e a vista de quem caça). */
+/** O que os galhos nus ainda tapam (a chuva e a neve no ar). */
 export const ABRIGO_DOS_GALHOS = 0.5;
 /** Quanto a copa desta árvore tapa agora, de `ABRIGO_DOS_GALHOS` (nua) a 1 (cheia). */
 export function coberturaDaFolha(folhagem: FolhagemDaEspecie, porte: number, f: number): number {

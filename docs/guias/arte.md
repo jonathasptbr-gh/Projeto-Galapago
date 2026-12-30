@@ -78,7 +78,7 @@ Arquivos: `mancha_contato_view.ts`, `sim/mapa/mancha_contato.ts`
 - **Moita da beira e da mata:** projeta os próprios tufos, deitados na altura de cada um, com o recorte de folha do atlas: os do pé, os do meio e o mais alto, que já cobrem a mancha de todos. `sombraDasMoitas` os monta no Worker, numa malha que só a câmera da sombra vê (`CAMADA_SO_SOMBRA`).
   - A moita lê o mapa `FOLGA_SOMBRA_ARBUSTO` mais perto do sol, para o tufo não se cortar na própria sombra.
 - **Mancha de contato:** resta só nos cogumelos, um disco por pé (`materialPonto`, `MANCHA_PADRAO`). Ela multiplica a cor da tela em três alturas, então escurece o chão e a base da grama em volta. Com sol, anda para o lado oposto; sem sol, volta ao pé, mais fraca e larga.
-- **Abrigo:** as plantas de `ABRIGA` escondem quem para dentro delas da [microfauna](fauna.md#comida-mínima-e-microfauna-e3d), como a copa, a árvore caída e o [junco](agua.md#faixa-de-abrigo-do-junco). Do [sono e do frio](criatura.md#noite-sono-e-frio-e3), moita não abriga. A que o [fogo](clima.md#fogo) levou não esconde até rebrotar (`abrigoDePlantasDePe`).
+- **Abrigo:** as plantas de `ABRIGA` escondem quem para dentro delas da [microfauna](fauna.md#microfauna-e3d), como a copa, a árvore caída e o [junco](agua.md#faixa-de-abrigo-do-junco). A que o [fogo](clima.md#fogo) levou não esconde até rebrotar (`abrigoDePlantasDePe`).
 
 **Conferir:** ⚙ › TELEPORTE › LUGARES › **MATA** e **RIO**, ao lado das moitas; etapa `sombra-moitas-beira` das [etapas da GPU](medicao.md#etapas-da-gpu); teste `r14c_mancha_contato.test.ts`.
 
@@ -156,24 +156,23 @@ Dados: `audio.json`
 
 Gravações reais de natureza, macias e próximas, como num documentário: posicionais (menos vento, chuva e trovão), sem música, e por enquanto sem os sons da interface. Som novo só de biblioteca CC0, porque o repositório é público.
 
-- **Partes:** [`sim/som.ts`](../../web/src/sim/som.ts) decide (puro, testado); [`audio/motor_som.ts`](../../web/src/audio/motor_som.ts) toca no Web Audio (camadas em laço, golpes curtos e a voz que segue o bicho); [`audio/som_jogo.ts`](../../web/src/audio/som_jogo.ts) lê o retrato do quadro; [`audio/som_ui.ts`](../../web/src/audio/som_ui.ts) cuida do ⚙ e da pausa.
+- **Partes:** [`sim/som.ts`](../../web/src/sim/som.ts) decide (puro, testado); [`audio/motor_som.ts`](../../web/src/audio/motor_som.ts) toca no Web Audio (camadas em laço, golpes curtos e a voz que segue o bicho); [`audio/som_jogo.ts`](../../web/src/audio/som_jogo.ts) lê o retrato do quadro; [`audio/som_ui.ts`](../../web/src/audio/som_ui.ts) cuida do ⚙ e cala o jogo com a aba escondida.
 - **Volumes, distâncias, cortes e limiares** moram em [`dados/audio.json`](../../dados/audio.json); origem e licença, em [`CREDITOS.md`](../../web/public/audio/CREDITOS.md). Os arquivos se refazem por [`tools/audio/preparar.py`](../../tools/audio/preparar.py).
 - **Distância:** a câmera é o ouvinte e dá o lado; o volume cai pela distância da fonte até a **criatura**.
 - **Passos:** macios, quase calados, bem abaixo dos outros sons (até do vento calmo), e no compasso da passada: saem quando a fase do clipe que toca (`WolfActor.faseMarcha`) cruza as `batidas`. Parado, no pulo ou no ataque, nada. Animal sem clipe pisa por distância andada.
 - **Chão do passo**, na ordem: água rasa, neve, grama, lama, pedra, folhas ou terra (na trilha da mata, `pisoDaMata` diz terra).
   - **Regra do operador:** onde se vê grama, o passo é o da grama. Quem responde é `gramaDesenhada`, a regra do semeio, não o bioma nem a estação.
 - **Roçar:** ao atravessar um arbusto (as plantas de [abrigo](#sombra-e-abrigo-das-plantas-baixas)) o passo vira um roçar abafado; esbarrão, empurrão e pulo automático também roçam. Ele e a água soam só um pouco acima dos outros passos.
-- **Criatura:** comer a cada mordida, goles, ofego depois de correr, ganido na dor, respiração lenta dormindo. O pulo que acaba em água funda (`mergulho.prof`) respinga.
+- **Criatura:** ganido no golpe. Comer, goles, ofego e a respiração dormindo só se ouvem no TESTAR SONS (⚙ › TELEPORTE), à espera do jogo novo. O pulo que acaba em água funda (`mergulho.prof`) respinga.
 - **Vento do pulo** (`VentoDoPulo`): cada [sopro](clima.md#sopro-do-bote-e-do-pulo) solta uma lufada, uma vez só, só com a habilidade VENTO ligada, como o sopro. O volume segue a força e o comprimento do pulo: a filhote sopra mais baixo que a adulta correndo. A gravação já vem com a curva do sopro: abre num instante e o ar freia.
 - **Trovão** (`Trovao`): vem de 0,8 a 3 s depois do clarão da tempestade; quanto mais tarde, mais baixo.
-- Comer, beber, cansaço, sono e dor só com a SOBREVIVÊNCIA ligada (`Sobrevivencia.sinaisSom`).
 - **Ambiente** ([`sim/som_ambiente.ts`](../../web/src/sim/som_ambiente.ts), bloco `area`): segue o lugar, com volume e posição em rampa. O fundo é o vento, que nunca some, mais a chuva e o fogo mais perto. O vento fraco sai grave (`corte_calmo_hz`): aberto, ele tem o timbre da água.
   - **Água:** o som nasce de queda rápida com corrente (`forcaDoSom`), em rio de qualquer largura: a água branca do declive (`corredeira`) com a velocidade, ou a queda d'água (`AguaFixa.queda`). Rio e riacho calmos, lago, lagoa, poça, pântano e o trecho solto por cratera calam.
     - Ela borbulha: o volume vai e vem (`borbulho`), sem se repetir.
   - **Cachoeira:** cada queda da montanha tem a voz dela (`vozDaQueda`), do lugar onde a água bate no poço: a força sai da batida e da altura, e o som vai mais longe que o do rio (`area.queda.distancia`).
     - É a gravação do rio mais lenta; a da [coluna](agua.md#cachoeira-a-prumo) é a mais grave. A que mais soa dá o volume e o timbre, e ao lado dela o rio baixa. A queda só soa com o chunk dela carregado.
   - **Volume da água:** sai do lugar do trecho (`EscutaDoRio`) e cai com a distância. O teto (`area.agua.volume`) fica na altura das mordidas.
-- **Bichos** ([`sim/som_bichos.ts`](../../web/src/sim/som_bichos.ts), `area.bichos`): cada som sai de um pássaro, sapo, cigarra ou nuvem de insetos da [microfauna](fauna.md#comida-mínima-e-microfauna-e3d), do lugar e da altura dele, e o acompanha enquanto soa. Rato e peixe não têm som.
+- **Bichos** ([`sim/som_bichos.ts`](../../web/src/sim/som_bichos.ts), `area.bichos`): cada som sai de um pássaro, sapo, cigarra ou nuvem de insetos da [microfauna](fauna.md#microfauna-e3d), do lugar e da altura dele, e o acompanha enquanto soa. Rato e peixe não têm som.
   - **Regra do operador:** o número e a distância mandam. Cada um canta uma frase e faz a sua pausa (`pausa_s`), sempre com o mesmo timbre e tom; vários se ouvem como vários, até `vozes_max` ao mesmo tempo, e juntos não passam de `soma_max`. O volume some antes de o bicho sair da lista da microfauna.
   - **Cala no meio da frase**, em rampa curta, quem foge, se esconde, se abriga ou some. Quem volta espera a menor pausa.
   - **Hora e clima:** o canto pede luz e tempo calmo; grilo e sapo, noite (a cigarra também de dia, baixa). Chuva abafa, neve cala os insetos.

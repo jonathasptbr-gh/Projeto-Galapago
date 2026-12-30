@@ -18,7 +18,7 @@ import type { JogadorMicro } from '../src/sim/microfauna';
 const DT = 1 / 30;
 const asset = floraDoJogo();
 const dia: ContextoCena = { posicao: 0, noite: false };
-const jog = (o: Partial<JogadorMicro>): JogadorMicro => ({ x: 0, z: 0, movendo: false, correndo: false, noAr: false, nadando: false, escondida: false, ...o });
+const jog = (o: Partial<JogadorMicro>): JogadorMicro => ({ x: 0, z: 0, movendo: false, correndo: false, noAr: false, escondida: false, ...o });
 
 function cena(semente: number, x: number, z: number) {
   const { mapa, veg } = janelaComVegetacao(semente, x, z);

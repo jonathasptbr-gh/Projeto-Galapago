@@ -15,7 +15,7 @@ import { CenarioVivo, REVER_MANCHAS_S, type MundoCena } from '../src/sim/cenario
 import { criarCenarioVivoView, type MundoCenaView } from '../src/cenario_vivo_view';
 import { criarMicrofaunaView, type MundoMicroView } from '../src/microfauna_view';
 
-const ctx: ContextoMicro = { estacao: 0, noite: true, dias: 0, come: () => false, comFome: false };
+const ctx: ContextoMicro = { estacao: 0, noite: true, dias: 0 };
 const PASSO = 1 / 15;
 
 /** A janela em volta do selo da semente, com as consultas que o jogo dá aos bichos. */
@@ -93,10 +93,10 @@ function lugares(c: Cena, semente: number): Bicho[] {
 
 /** O jogo parado a 9 m do lugar por `s` segundos, com a água escorrendo. */
 function jogar(c: Cena, mf: Microfauna, em: { x: number; z: number }, s: number): void {
-  const j: JogadorMicro = { x: em.x + 9, z: em.z, movendo: false, correndo: false, noAr: false, nadando: false, escondida: true };
+  const j: JogadorMicro = { x: em.x + 9, z: em.z, movendo: false, correndo: false, noAr: false, escondida: true };
   for (let t = 0; t < s; t += PASSO) {
     c.agua.passo(PASSO);
-    mf.passo(PASSO, j, ctx, c.m, null);
+    mf.passo(PASSO, j, ctx, c.m);
   }
 }
 
@@ -155,8 +155,8 @@ describe('B63 — a cratera ou o aterro muda a água, e os bichos dela vão junt
       for (const b of bichosDaAgua(mf)) vistos[b.esp as 'sapo' | 'peixe']++;
       cheia = false;
       // (à vista: o sapo procura a água, não acha e se apaga)
-      const j: JogadorMicro = { x: 0, z: 9, movendo: false, correndo: false, noAr: false, nadando: false, escondida: true };
-      for (let t = 0; t < 12; t += PASSO) mf.passo(PASSO, j, ctx, m, null);
+      const j: JogadorMicro = { x: 0, z: 9, movendo: false, correndo: false, noAr: false, escondida: true };
+      for (let t = 0; t < 12; t += PASSO) mf.passo(PASSO, j, ctx, m);
       expect(bichosDaAgua(mf)).toEqual([]);
     }
     expect(vistos.sapo).toBeGreaterThan(0);
@@ -195,15 +195,15 @@ describe('B63 — a cratera ou o aterro muda a água, e os bichos dela vão junt
         ...SEM_MAPA, prof, junco: (x, z, raio, vale) => (Math.hypot(J.x - x, J.z - z) <= raio && vale!(J) ? J : null),
       }, () => [SOLTO], () => []), bioma: () => 'planicie',
     };
-    const j: JogadorMicro = { x: -6, z: 0, movendo: false, correndo: false, noAr: false, nadando: false, escondida: true };
+    const j: JogadorMicro = { x: -6, z: 0, movendo: false, correndo: false, noAr: false, escondida: true };
     let usavam = 0;
     for (let semente = 1; semente <= 40; semente++) {
       seco = false;
       const mf = new Microfauna(semente);
-      const rodar = (): void => { for (let t = 0; t < 4; t += PASSO) mf.passo(PASSO, j, ctx, m, null); };
+      const rodar = (): void => { for (let t = 0; t < 4; t += PASSO) mf.passo(PASSO, j, ctx, m); };
       /** Quantos peixes assustados agora fogem para o junco. */
       const noJunco = (): number => {
-        for (const b of mf.bichos.values()) if (b.esp === 'peixe') mf.abalo({ tipo: 'pouso', x: b.x - 0.5, z: b.z }, j, ctx, m, []);
+        for (const b of mf.bichos.values()) if (b.esp === 'peixe') mf.abalo({ tipo: 'pouso', x: b.x - 0.5, z: b.z }, m);
         return [...mf.bichos.values()].filter((b) => b.esp === 'peixe' && b.casaX < 0 && b.refX === J.x && b.refZ === J.z).length;
       };
       rodar();
@@ -242,7 +242,7 @@ describe('B63 — a cratera ou o aterro muda a água, e os bichos dela vão junt
       havia += libelulas();
       cheia = false;
       libelulas();
-      for (let t = 0; t < 5; t += PASSO) cv.passo(PASSO, { x: 0, z: 9, movendo: false, correndo: false, noAr: false, nadando: false, escondida: true }, { posicao: 1, noite: false }, m);
+      for (let t = 0; t < 5; t += PASSO) cv.passo(PASSO, { x: 0, z: 9, movendo: false, correndo: false, noAr: false, escondida: true }, { posicao: 1, noite: false }, m);
       expect(libelulas()).toBe(0);
     }
     expect(havia).toBeGreaterThan(0);
@@ -256,9 +256,9 @@ describe('B63 — a cratera ou o aterro muda a água, e os bichos dela vão junt
     const cenaView = new THREE.Scene();
     const v = criarMicrofaunaView(cenaView, 42);
     const malha = cenaView.getObjectByName('microfauna-agua') as THREE.InstancedMesh;
-    const j: JogadorMicro = { x: 0, z: 0, movendo: false, correndo: false, noAr: false, nadando: false, escondida: true };
+    const j: JogadorMicro = { x: 0, z: 0, movendo: false, correndo: false, noAr: false, escondida: true };
     const maisAlto = (): number => {
-      for (let t = 0; t < 4; t += PASSO) v.quadro(PASSO, j, ctx, m, null);
+      for (let t = 0; t < 4; t += PASSO) v.quadro(PASSO, j, ctx, m);
       expect(malha.count).toBeGreaterThan(0);
       return Math.max(...Array.from({ length: malha.count }, (_, i) => malha.instanceMatrix.array[i * 16 + 13]));
     };
@@ -306,7 +306,7 @@ describe('B63 — a cratera ou o aterro muda a água, e os bichos dela vão junt
 });
 
 describe('DS18 — a mancha de flor acompanha a água da cratera com ela parada', () => {
-  const j: JogadorMicro = { x: 0.5, z: 0.5, movendo: false, correndo: false, noAr: false, nadando: false, escondida: false };
+  const j: JogadorMicro = { x: 0.5, z: 0.5, movendo: false, correndo: false, noAr: false, escondida: false };
   const c18 = { posicao: 1.5, noite: false } as never;
   const nadaMolhado = (cv: CenarioVivo, prof: (x: number, z: number) => number): number => cv.plantas.filter((p) => prof(p.x, p.z) > 0.03).length;
   it('a cena leva o relevo editado às manchas', () => {

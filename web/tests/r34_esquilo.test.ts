@@ -106,7 +106,7 @@ describe('R25 — o esquilo entra de cabeça no buraco', () => {
     const malha = cena.getObjectByName('cenario-formas') as THREE.InstancedMesh;
     const poses = malha.geometry.getAttribute('aPoseCena') as THREE.InstancedBufferAttribute, corpos = malha.geometry.getAttribute('aCorpo') as THREE.InstancedBufferAttribute;
     const mat = new THREE.Matrix4(), q = new THREE.Vector3();
-    const j = (o: Partial<JogadorMicro>): JogadorMicro => ({ x: 6, z: 0, movendo: false, correndo: false, noAr: false, nadando: false, escondida: false, ...o });
+    const j = (o: Partial<JogadorMicro>): JogadorMicro => ({ x: 6, z: 0, movendo: false, correndo: false, noAr: false, escondida: false, ...o });
     /** O focinho e a ponta da cauda no mundo, ou `null` se não está desenhado. */
     const quadro = (jog: JogadorMicro): { focinho: V; rabo: V; boca: number } | null => {
       v.quadro(DT, jog, { posicao: 0, noite: false }, mundo, []);

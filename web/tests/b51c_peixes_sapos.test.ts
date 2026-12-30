@@ -18,7 +18,7 @@ const mundo: MundoMicro = {
   junco: () => null,
   lama: (x, z) => (x >= 17 && x < 20 && z >= 0 ? 0.9 : 0),
 };
-const ctx: ContextoMicro = { estacao: 0, noite: false, dias: 0, come: () => true, comFome: true };
+const ctx: ContextoMicro = { estacao: 0, noite: false, dias: 0 };
 const parada = { x: 26, z: 0, movendo: false, correndo: false, noAr: false, nadando: false, escondida: false };
 
 const novoPeixe = (): PeixeDesenhado => ({
@@ -84,18 +84,18 @@ describe('B51c — o nado sem cortes', () => {
       return a;
     };
     v.sim.refazer(26, 0, m, ctx);
-    v.quadro(1 / 60, parada, ctx, m, null);
+    v.quadro(1 / 60, parada, ctx, m);
     expect(alfaDoPeixe()).toBeLessThan(0.05);
-    for (let k = 0; k < 150; k++) v.quadro(1 / 60, parada, ctx, m, null);
+    for (let k = 0; k < 150; k++) v.quadro(1 / 60, parada, ctx, m);
     expect(alfaDoPeixe()).toBeCloseTo(AGUA_MICRO.alfaPeixe, 2);
     // Um abalo em cada peixe: fogem, chegam ao fundo e somem — aos poucos, não de uma vez.
     const peixes = [...v.sim.bichos.values()].filter((b) => b.esp === 'peixe');
     expect(peixes.length).toBeGreaterThan(0);
-    v.quadro(1 / 60, parada, ctx, m, null, { abalos: peixes.map((p) => ({ tipo: 'bote' as const, x: p.x, z: p.z })) });
+    v.quadro(1 / 60, parada, ctx, m, { abalos: peixes.map((p) => ({ tipo: 'bote' as const, x: p.x, z: p.z })) });
     // (ela no ar: ninguém se sente seguro para voltar)
     const alfas: number[] = [];
     for (let k = 0; k < 600; k++) {
-      v.quadro(1 / 60, { ...parada, noAr: true }, ctx, m, null);
+      v.quadro(1 / 60, { ...parada, noAr: true }, ctx, m);
       alfas.push(alfaDoPeixe());
     }
     expect(peixes.every((b) => b.estado === 'escondido')).toBe(true);
@@ -171,7 +171,7 @@ describe('B51c — a abertura e os sapos', () => {
     const mf = new Microfauna(42);
     let leituras = 0;
     const m: MundoMicro = { ...mundo, bioma: (x, z) => (leituras++, mundo.bioma(x, z)) };
-    mf.passo(1 / 60, { ...parada, x: 0, z: 0 }, ctx, m, null);
+    mf.passo(1 / 60, { ...parada, x: 0, z: 0 }, ctx, m);
     // `bioma` é lido uma vez por célula nova no seco (no habitat).
     expect(leituras).toBeLessThanOrEqual(DEFS_MICRO.populacao.celulas_por_quadro!);
     expect(leituras).toBeGreaterThan(0);
@@ -228,7 +228,7 @@ describe('B51c — a abertura e os sapos', () => {
       let sapos = 0;
       for (let q = 0; q < 900; q++) {
         const antes = lidas();
-        mf.passo(1 / 60, { ...parada, x: q * 0.1, z: 0, movendo: true, correndo: true }, ctx, m, null);
+        mf.passo(1 / 60, { ...parada, x: q * 0.1, z: 0, movendo: true, correndo: true }, ctx, m);
         expect(lidas() - antes).toBeLessThanOrEqual(teto + LEITURAS.junco);
         for (const b of mf.bichos.values()) if (b.esp === 'sapo') sapos++;
       }
@@ -252,8 +252,8 @@ describe('B51c — a abertura e os sapos', () => {
         // A rodada seguinte já é toda deste lugar e desta hora.
         while (!aos.refazer(x, z, m, { ...ctx, noite }, 8, 30)) expect(++quadros).toBeLessThan(2000);
         // (a virada do dia chega a cada célula no tempo dela, e quem sai à vista vai embora antes de sumir)
-        const parada: JogadorMicro = { x, z, movendo: false, correndo: false, noAr: false, nadando: false, escondida: true };
-        for (let t = 0; t < 60; t += 0.2) aos.passo(0.2, parada, { ...ctx, noite }, m, null);
+        const parada: JogadorMicro = { x, z, movendo: false, correndo: false, noAr: false, escondida: true };
+        for (let t = 0; t < 60; t += 0.2) aos.passo(0.2, parada, { ...ctx, noite }, m);
         const inteiro = new Microfauna(s);
         expect(inteiro.refazer(x, z, m, { ...ctx, noite })).toBe(true);
         expect(quem(aos)).toEqual(quem(inteiro));

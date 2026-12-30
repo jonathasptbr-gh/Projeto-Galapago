@@ -358,7 +358,7 @@ export function montarLobo(
   const box = new THREE.Box3().setFromObject(root);
   const foot = Number.isFinite(box.min.y) ? box.min.y : 0;
   // L14: o apoio das patas medido aqui, na pose de descanso (antes do mixer).
-  const patas = criarLeitorPatas(root, foot);
+  const descanso = criarLeitorPatas(root, foot);
   root.position.set(x, chao - foot, z);
 
   root.traverse((o) => {
@@ -403,6 +403,10 @@ export function montarLobo(
     if (current) current.setEffectiveTimeScale(marcha);
   };
   trocar('Idle');
+  // As pernas (a ponta da canela) se medem na pose do clipe; o apoio segue o da pose de descanso.
+  mixer.update(0);
+  const naPose = descanso && criarLeitorPatas(root, foot);
+  const patas = naPose && { ...naPose, apoio: descanso.apoio };
   // AU1b: a fase (0..1) do clipe que toca agora; o passo do som segue a passada.
   const faseMarcha = (): { clipe: string; fase: number } | null => {
     const d = current?.getClip().duration ?? 0;

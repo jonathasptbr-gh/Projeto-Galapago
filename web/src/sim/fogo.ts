@@ -35,8 +35,7 @@
  *   o capim pela metade), depois árvore (com o arbusto pela metade) — no ritmo
  *   da estação (`crescimento`: primavera rápida, inverno parado).
  *
- * O que o fogo faz à criatura (queima e acorda) está em `sim/necessidades` e
- * `sobrevivencia`. A grade vive na janela; a continuidade na troca de janela é
+ * A grade vive na janela; a continuidade na troca de janela é
  * `copiarSobreposicaoDe`, como na água. A memória permanente da queimada
  * (fauna, população) é da G4.
  *

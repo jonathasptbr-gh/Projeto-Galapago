@@ -29,7 +29,7 @@ Itens 6 a 10 do [roadmap](../ROADMAP.md). O que existe (frutos, comida mínima, 
 ## Mundo que se lembra (item 10)
 
 - O gerador por semente é a base estável. Por cima dele, **marcas locais que envelhecem** (colheita, derrubada, queimada) e um **registro pequeno** de população e zonas por estação.
-- O objetivo é o mundo lembrar o que ele fez, sem o save crescer sem fim. Hoje o fruto comido volta pela regra da janela, e o save guarda só o relevo editado e a vida.
+- O objetivo é o mundo lembrar o que ele fez, sem o save crescer sem fim. Hoje o save guarda só o relevo editado.
 - O que o jogador salvou ou deixou mudar numa vida também mora nessa memória ([núcleo](nucleo.md#morte)).
 
 ## Perguntas abertas

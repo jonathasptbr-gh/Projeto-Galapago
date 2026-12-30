@@ -2,7 +2,7 @@ import { A_MAIS_MAX, VISTA_LARGA, tetoNaVista } from './sim/vista_larga';
 import * as THREE from 'three';
 import { comAguaPlana } from './agua_plana';
 import {
-  DEFS_MICRO, Microfauna, alturaNoVoo, defsPeixeRio, type Bicho, type Comido, type ContextoMicro, type CorrenteMicro, type EspecieMicro, type ExtraMicro,
+  DEFS_MICRO, Microfauna, alturaNoVoo, defsPeixeRio, type Bicho, type ContextoMicro, type CorrenteMicro, type EspecieMicro, type ExtraMicro,
   type JogadorMicro, type MundoMicro,
 } from './sim/microfauna';
 import { luzDaAgua } from './agua_relevo_view';
@@ -59,10 +59,8 @@ export interface MundoMicroView extends MundoMicro {
 }
 
 export interface MicrofaunaView {
-  /** Um quadro; devolve o que ela comeu. R18: `extra` traz os abalos e o vento que leva os voadores. */
-  quadro(dt: number, j: JogadorMicro, ctx: ContextoMicro, m: MundoMicroView, pouso: { x: number; z: number } | null, extra?: ExtraMicro): Comido[];
-  /** Mira automática do bote (m, mundo), ou `null`. */
-  alvoDoBote(de: { x: number; z: number }, dir: { x: number; z: number }, alcance: number, ctx: ContextoMicro): { x: number; z: number } | null;
+  /** Um quadro. R18: `extra` traz os abalos e o vento que leva os voadores. */
+  quadro(dt: number, j: JogadorMicro, ctx: ContextoMicro, m: MundoMicroView, extra?: ExtraMicro): void;
   /** Botão de teste: rato, pássaro, sapo e peixe em volta dela. */
   chamar(x: number, z: number, m: MundoMicroView): number;
   /** B51b: as ondulações dos bichos na água (no relógio `agora` da água), para o shader da lâmina. */
@@ -1103,20 +1101,16 @@ export function criarMicrofaunaView(scene: THREE.Scene, semente: number): Microf
 
   return {
     sim,
-    quadro(dt, j, ctx, m, pouso, extra) {
+    quadro(dt, j, ctx, m, extra) {
       const t0 = performance.now();
       try {
-        return quadroDentro(dt, j, ctx, m, pouso, extra);
+        quadroDentro(dt, j, ctx, m, extra);
       } finally {
         const ms = performance.now() - t0;
         if (custo.quadros++ === 0) custo.primeiro = ms;
         if (custo.quadros > 1) custo.pior = Math.max(custo.pior, ms);
         if (custo.abertura.length < 12) custo.abertura.push(+ms.toFixed(1));
       }
-    },
-    alvoDoBote(de, dir, alcance, ctx) {
-      // O voo do bote dura ~0,5 s (`acoes.json`, fases do pulo): mira onde o bicho vai estar.
-      return sim.alvoDoBote(de, dir, alcance, 0.5, ctx);
     },
     chamar(x, z, m) {
       return sim.chamar(x, z, m);
@@ -1145,11 +1139,10 @@ export function criarMicrofaunaView(scene: THREE.Scene, semente: number): Microf
     },
   };
 
-  function quadroDentro(dt: number, j: JogadorMicro, ctx: ContextoMicro, m: MundoMicroView, pouso: { x: number; z: number } | null, extra?: ExtraMicro): Comido[] {
+  function quadroDentro(dt: number, j: JogadorMicro, ctx: ContextoMicro, m: MundoMicroView, extra?: ExtraMicro): void {
       tempo += dt;
       tempoAgua.value = tempo;
-      const comidos = sim.passo(dt, j, ctx, m, pouso, extra);
-      for (const c of comidos) alturas.delete(c.id);
+      sim.passo(dt, j, ctx, m, extra);
       if (alturas.size > MAX * 4) alturas.clear();
       nf = 0;
       let np = 0, nb = 0, na = 0, nAves = 0, nSapos = 0;
@@ -1379,10 +1372,10 @@ export function criarMicrofaunaView(scene: THREE.Scene, semente: number): Microf
         formas.setColorAt(i, corEsp);
         instPose.setXYZW(i, DESENHO.ico, 0, 0, 0);
       }
-      // B51c: o peixe que saiu do anel (longe, ou o teto) some aos poucos onde estava; o comido sai na hora.
+      // B51c: o peixe que saiu do anel (longe, ou o teto) some aos poucos onde estava.
       for (const [id, v] of peixes) {
         if (sim.bichos.has(id)) continue;
-        if (v.alfa <= 0 || comidos.some((c) => c.id === id)) {
+        if (v.alfa <= 0) {
           peixes.delete(id);
           continue;
         }
@@ -1433,6 +1426,5 @@ export function criarMicrofaunaView(scene: THREE.Scene, semente: number): Microf
       ultimos.buracos = nb;
       ultimos.agua = na;
       ultimos.ondas = ondasAgua.length;
-      return comidos;
   }
 }

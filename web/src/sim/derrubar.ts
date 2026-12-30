@@ -6,12 +6,9 @@
  *   (VENTO, B38) passando por ela, balança a árvore e derruba de
  *   `derruba[0]` a `derruba[1]` frutos maduros dela (`quantosCaem`,
  *   `escolherQueda`); esvaziar uma árvore pede vários balanços.
- * - **Gasto:** cada balanço gasta pela receita da ação (`receitaDoBalanco`):
- *   o da corrida é o evento `esbarrao` (sede); o da rajada já é o `vento`
- *   (fome) que o bote pagou ao sair.
  * - **Quedas:** o fruto derrubado fica no registro `Quedas` (semente e lugar
  *   do galho → fração do ano da queda); o estado do chão (bom, podre, some)
- *   é o de `sim/frutos.estadoAgora`. Só memória da sessão, como os comidos.
+ *   é o de `sim/frutos.estadoAgora`. Só memória da sessão.
  */
 
 import { hash2 } from './mapa/ruido';
@@ -25,18 +22,6 @@ export interface ArvoreFruto {
   chave: string;
   x: number;
   z: number;
-}
-
-/** De onde veio o balanço. */
-export type OrigemBalanco = 'corrida' | 'vento';
-
-/**
- * O evento de gasto (`necessidades.json`, `gasto_evento`) de um balanço: a
- * corrida paga o `esbarrao` (sede) a cada árvore; a rajada já pagou o
- * `vento` (fome) ao sair do bote — `null`: nada a mais.
- */
-export function receitaDoBalanco(origem: OrigemBalanco): 'esbarrao' | null {
-  return origem === 'corrida' ? 'esbarrao' : null;
 }
 
 /** Quantos frutos maduros um balanço derruba (de `derruba[0]` a `derruba[1]`), pelo sorteio da árvore e do balanço. */

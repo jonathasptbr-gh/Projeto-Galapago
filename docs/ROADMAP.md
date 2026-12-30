@@ -37,20 +37,20 @@ Os relatados pelo operador e os defeitos que as sessões acham; cada um sai da t
 | B114 | a sombra da planta baixa fica parada enquanto ela dobra no esbarrão ou no sopro (até ~0,5 u): amora, framboesa, rosa-mosqueta, samambaia e folha larga; antes de mexer, medir o custo de redesenhar a sombra guardada | sombra, flora | aberto, sem pressa |
 | B116 | degrau reto de tom na água, como um quadrado da grade: na encosta (acima da soleira), nos vagalumes e, fraco, no lago; causa desconhecida | água | aberto, sem pressa |
 | B118 | sombra com o sol a 8° ou menos: num ensaio a troca de mapa ainda aparecia um pouco (1,26×), sem causa achada; de 8° a 5,7°, a lua e o lobo correndo e pulando não foram vistos em movimento. Se aparecer, encurtar antes o intervalo da mistura | sombra | a olhar no aparelho |
-| B122 | raro: o bote que cai em pedra alta volta num quadro (0,9 %); rodear em campo denso pode não ter fim | criatura | aberto |
+| B122 | raro: o bote que cai em pedra alta volta num quadro (0,9 %); rodear em campo denso pode não ter fim; com o dedo lento (2 u/s), ela chega antes do tronco-ponte e entra no rio (ensaio de `pt1_travessia.test.ts`) | criatura | aberto |
 | B121 | casos raros dos bichos na água: ao sair do seco, o peixe não confere o desnível (`aguaVizinha`, `sairDoSeco`; lido, sem teste) nem a queda que corta a célula do junco rente à margem; o pássaro do chão sem terra seca ao alcance ainda pousa na água | fauna | aberto, sem pressa |
-| B117 | o guia da água e o `main.ts` contam com o TELEPORTE › CORREDEIRA, mas o botão não existe no `index.html` | menu | aberto |
+| B117 | o TELEPORTE › CORREDEIRA, citado no guia da água e no `main.ts`, não existe | menu | aberto |
 | B123 | junco na divisa da janela lê o chão da borda e pode errar a altura (lido, sem teste) | flora | aberto |
 
 ## Esqueleto — o jogo em versão crua (Agora)
 
-O de hoje é o da sobrevivência (guias da [criatura](guias/criatura.md) e da [fauna](guias/fauna.md)). O novo o substitui, sem opção em ⚙ (operador), em corpos de formas simples.
+Entra por cima do de hoje (guias da [criatura](guias/criatura.md) e da [fauna](guias/fauna.md)), sem opção em ⚙ (operador), em corpos de formas simples.
 
 Aceite: joga-se do começo ao fim no celular, e dá vontade de tentar de outro jeito. Uma sessão por etapa, na ordem; E6c, E6h e E6i, em paralelo.
 
 | # | item | o que entrega |
 |---|------|---------------|
-| E6a | **Comandos e corpo** | [movimento curto](conceito/nucleo.md#movimento-curto-e-interação-decidido-pelo-operador); segurar segue o ícone, tocar é habilidade; saem a opção, fome, sede, sono, idade, fases e relatório (e SB1, SB3) |
+| E6a | **Comandos e corpo** | [movimento curto](conceito/nucleo.md#movimento-curto-e-interação-decidido-pelo-operador); segurar segue o ícone, tocar é habilidade |
 | E6a2 | **[Controles](conceito/controles.md)** | joystick na tela, em pé e deitado; teclado e mouse; mira sem caminho |
 | E6b | **Formas** | bola de pelo, lobo, cobra, bisão e garça, com os golpes do corpo; a cratera sai do gesto |
 | E6c | **Os quatro no mundo** | fauna abundante, cada espécie com o seu jeito de viver e de ser observada; silhueta; a espécie lembra quem a caçou |

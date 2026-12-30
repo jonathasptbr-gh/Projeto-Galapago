@@ -1,25 +1,5 @@
 {
-  "_leia": "E3d (conceito 'Comida mínima e microfauna', operador 2026-12-17). Lido por web/src/sim/dieta.ts e web/src/sim/microfauna.ts. ESCADA: fome reposta por item (fração da barra), do mais fraco ao mais forte — quanto mais comum, mais fraca; `fruta` é a referência do degrau (a fruta e a verdura usam o `comer.fome_por_mordida` de necessidades.json, por espécie) e `presa` a do perigo.json. DIETA: o que cada uma come e o bônus no que é dela (`proprio_x`). ESPECIES: a microfauna (cenário, não NPC): `captura` passar (comida ao passar), caca (foge; só o bote ou a corrida pegam) ou agua (no raso; bote ou corrida na beira); `habitat` onde nasce; `densidade` a chance por célula; `estacao` [primavera, verão, outono, inverno] e `noite` multiplicam a densidade; `susto_m` a distância do susto, `fuga_ms` a velocidade da fuga, `refugio_m` até o refúgio. POPULACAO: células de `celula_m` num anel de `raio_m` em volta dela, no máximo `max` bichos; o raso (peixe) é água até `raso_max` e a pelo menos `raso_borda_m` para dentro da lâmina visível (B51); o comido volta em `volta_dias` dia de jogo; no máximo `celulas_por_quadro` células novas (B51c) e `leituras_por_quadro` leituras do mundo (B56: a busca do lugar do sapo para no meio) por quadro; a até `vista_m` dela o bicho pode estar na tela (a câmera mais alta, deitada), e ali ninguém surge nem some de uma vez; na virada do dia cada célula troca de bicho no seu tempo, em até `virada_s` s. CAPTURA: o pássaro numa copa só se pega ao alcance do pulo dela (a altura do pulo da fase mais `alcance_corpo_m` × o porte). VOLTA: escondido, volta depois de `seguro_s` s seguros (ela a mais de `longe_m` ou parada escondida, sem movimento brusco). Números provisórios.",
-  "escada": {
-    "grama": 0.01,
-    "insetos": 0.01,
-    "rato": 0.025,
-    "passaro": 0.025,
-    "sapo": 0.025,
-    "cigarra": 0.025,
-    "peixe": 0.04,
-    "fruta": 0.05,
-    "presa": 0.35
-  },
-  "_leia_dieta": "herbivora: pasta a grama sozinha (parada, em qualquer chão seco, como bebe), come fruta e verdura; carnivora: microfauna e presa, a fruta não alimenta; onivora: microfauna, fruta, verdura e presa, grama não. `padrao` é a dieta do jogo novo (guardada em galapago-dieta).",
-  "dieta": {
-    "padrao": "onivora",
-    "proprio_x": 1.3,
-    "pasto_s": 0.8,
-    "herbivora": { "come": ["grama", "fruta"], "propria": ["grama", "fruta"] },
-    "carnivora": { "come": ["micro", "presa"], "propria": ["micro", "presa"] },
-    "onivora": { "come": ["micro", "fruta", "presa"], "propria": [] }
-  },
+  "_leia": "E3d (operador 2026-12-17). Lido por web/src/sim/microfauna.ts. ESPECIES: a microfauna (cenário, não NPC): `captura` é o jeito do bicho com ela: passar (não foge), caca (foge pelo chão ou voando) ou agua (foge pela água); `habitat` onde nasce; `densidade` a chance por célula; `estacao` [primavera, verão, outono, inverno] e `noite` multiplicam a densidade; `susto_m` a distância do susto, `fuga_ms` a velocidade da fuga, `refugio_m` até o refúgio. POPULACAO: células de `celula_m` num anel de `raio_m` em volta dela, no máximo `max` bichos; o raso (peixe) é água até `raso_max` e a pelo menos `raso_borda_m` para dentro da lâmina visível (B51); o que o fogo queimou volta em `volta_dias` dia de jogo; no máximo `celulas_por_quadro` células novas (B51c) e `leituras_por_quadro` leituras do mundo (B56: a busca do lugar do sapo para no meio) por quadro; a até `vista_m` dela o bicho pode estar na tela (a câmera mais alta, deitada), e ali ninguém surge nem some de uma vez; na virada do dia cada célula troca de bicho no seu tempo, em até `virada_s` s. VOLTA: escondido, volta depois de `seguro_s` s seguros (ela a mais de `longe_m` ou parada escondida, sem movimento brusco). Números provisórios.",
   "especies": {
     "insetos": { "captura": "passar", "habitat": ["campo", "beira", "mata", "tronco"], "densidade": 0.16, "estacao": [1, 1.3, 0.8, 0.25], "noite": 0.6, "susto_m": 0, "fuga_ms": 0, "refugio_m": 0 },
     "cigarra": { "captura": "passar", "habitat": ["mata", "campo"], "densidade": 0.06, "estacao": [0.6, 1.6, 0.6, 0.05], "noite": 0.3, "susto_m": 0, "fuga_ms": 0, "refugio_m": 0 },
@@ -41,13 +21,6 @@
     "leituras_por_quadro": 120,
     "vista_m": 23,
     "virada_s": 20
-  },
-  "captura": {
-    "raio_passar_m": 0.9,
-    "raio_corrida_m": 0.8,
-    "raio_bote_m": 1.1,
-    "mira_cone_graus": 50,
-    "alcance_corpo_m": 0.5
   },
   "volta": {
     "longe_m": 8,
@@ -90,10 +63,9 @@
       "esquilo": { "chuva": 0.4, "tempestade": 0.05, "vento": 0.6, "neve": 0.6, "neblina": 0.9, "calor": 0.6 }
     }
   },
-  "_leia_reacao": "R18 (operador, 2026-12-17; lido por web/src/sim/abalo.ts): a microfauna e o cenário vivo reagem a ABALOS — `raio` do susto por tipo (pouso de um pulo, pouso do bote, fogo, água, cratera, vento da habilidade): no raio, o bicho do chão foge para o refúgio dele ou para o primeiro abrigo (consulta de esconder-se) até `abrigo_busca_m`, o pássaro levanta voo e pousa longe, o voador é empurrado (`empurrao` por `empurrao_s` s; o vento da habilidade `vento_forca` por `vento_s`, como rajada forte) e a nuvem se desfaz; `cheio_m`: o pulo em cheio pega o bicho do chão (o bote usa `captura.raio_bote_m`). FOGO: queima a até `queima_m` do impacto por `queima_s` s e em toda célula em chamas (o ser do cenário volta em `volta_queimado_s` s; a microfauna, como o comido). DERIVA dos voadores: vento (rajada × rumo + sopro) acima de `limiar` leva a `empurra_ms` m/s por unidade (resposta `reage_s`), a nuvem se desfaz em `dispersa_s` s por unidade e, sem vento (R18c: 'demoram a confiar'), o voador fica parado onde o vento o deixou por `espera_s` s, depois volta para casa devagar — a velocidade cresce em `confia_s` s até no máximo `volta_ms` m/s — e a nuvem se junta de novo em ~`junta_s` s (teto `deriva_max_m`). PÁSSARO: `copa` é a fração dos pássaros que pousam no alto de uma copa a até 4 m da célula.",
+  "_leia_reacao": "R18 (operador, 2026-12-17; lido por web/src/sim/abalo.ts): a microfauna e o cenário vivo reagem a ABALOS — `raio` do susto por tipo (pouso de um pulo, pouso do bote, fogo, água, cratera, vento da habilidade): no raio, o bicho do chão foge para o refúgio dele ou para o primeiro abrigo (consulta de esconder-se) até `abrigo_busca_m`, o pássaro levanta voo e pousa longe, o voador é empurrado (`empurrao` por `empurrao_s` s; o vento da habilidade `vento_forca` por `vento_s`, como rajada forte) e a nuvem se desfaz. FOGO: queima a até `queima_m` do impacto por `queima_s` s e em toda célula em chamas (o ser do cenário volta em `volta_queimado_s` s; a microfauna, em `populacao.volta_dias`). DERIVA dos voadores: vento (rajada × rumo + sopro) acima de `limiar` leva a `empurra_ms` m/s por unidade (resposta `reage_s`), a nuvem se desfaz em `dispersa_s` s por unidade e, sem vento (R18c: 'demoram a confiar'), o voador fica parado onde o vento o deixou por `espera_s` s, depois volta para casa devagar — a velocidade cresce em `confia_s` s até no máximo `volta_ms` m/s — e a nuvem se junta de novo em ~`junta_s` s (teto `deriva_max_m`). PÁSSARO: `copa` é a fração dos pássaros que pousam no alto de uma copa a até 4 m da célula.",
   "reacao": {
     "raio": { "pouso": 3, "bote": 4.5, "fogo": 6, "agua": 3.5, "cratera": 6, "vento": 6 },
-    "cheio_m": 0.7,
     "abrigo_busca_m": 5,
     "queima_m": 2,
     "queima_s": 4,

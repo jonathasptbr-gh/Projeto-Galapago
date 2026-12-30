@@ -19,8 +19,8 @@ Dados: `calendario.json`
 
 - **Lua:** cada estação começa na lua nova e tem a cheia no dia 14.
 - **Noite:** a duração sai da declinação do sol (10 a 14 h de luz), sem degrau na virada do mês. São ~2,7 min reais no verão e ~3,8 no inverno.
-- **Jogo novo** começa no dia e na hora de `inicio`, depois da brotação, para a copa já estar cheia. Depois, o relógio volta do [save da vida](criatura.md#salvar-a-vida-e5c).
-- **Temperatura do ar:** a base da estação mais a onda do dia (mais quente às 15 h) mais o que o clima soma. Frio do lobo, neve e degelo leem essa conta.
+- **Jogo novo** começa no dia e na hora de `inicio`, depois da brotação, para a copa já estar cheia. Cada visita abre ali: a hora não se grava.
+- **Temperatura do ar:** a base da estação mais a onda do dia (mais quente às 15 h) mais o que o clima soma. É uma só para o mundo inteiro; neve e degelo a leem, e a [temperatura por lugar](../conceito/biomas.md#o-que-falta) falta.
 - **Virada suave:** nos primeiros `dias_de_virada` dias da estação, temperatura, grama e chão saem juntos da estação anterior (`pesoDaVirada`, `posicaoEstacao`). Com 0 seria um degrau. As copas viram na mesma semana por uma constante (`VIRADA_FRACAO_ANO`): mudar o calendário pede mudar as duas.
 - A flor da grama é exceção: abre no primeiro dia da primavera.
 - **ACELERADOR** (⚙ › TEMPO E CLIMA) muda só a passagem do tempo. No meio o dia fica PARADO, à esquerda ele volta, à direita avança, até 1000× em cada sentido.
@@ -31,22 +31,6 @@ Dados: `calendario.json`
 
 **Armadilha:** mudar a duração do dia muda o ritmo real de tudo o que se mede em hora de jogo. Taxa de neve, secagem, pisada, pegada e rampa do clima precisam da mesma razão.
 
-## Temperatura
-
-Arquivos: `sim/mapa/temperatura.ts`
-
-A temperatura do ar é uma só para o mundo inteiro. [`temperatura.ts`](../../web/src/sim/mapa/temperatura.ts) é a porta única do **desvio por lugar**, em °C, função pura de (x, z, semente).
-
-Só a sobrevivência o lê, no frio do lobo e do sono. Clima, flora e gelo ainda não: o mundo desenhado é o mesmo em toda latitude. O que falta está nos [biomas](../conceito/biomas.md).
-
-- **Latitude:** o equador ameno é `z = 0` e as duas direções esfriam até a calota, a `DIST_POLO` células. A curva é `PERFIL_LATITUDE`: contínua, zero na faixa amena e −30 °C do polo em diante, para sempre.
-- **Fronteira em língua:** dois ruídos largos entortam a latitude, então a faixa nunca é uma régua. `faixaDaLatitude` dá o rótulo.
-- **Altitude:** esfria `ESFRIA_POR_NIVEL` °C por nível acima do fundo da bacia. A taxa cresce com o frio da latitude, até `FATOR_ALTITUDE_MAX` vezes. Na montanha, acima de 12 u, o chão esfria mais (`deltaDaMontanha`, até −30 °C), e a criatura sente (`temperaturaSobre`).
-- O topo de uma serra de 8 níveis fica 9 °C abaixo do vale na faixa amena e 18 °C do fim da tundra em diante. É decisão do operador: no frio a serra pesa mais, para as linhas de neve e de árvore descerem quando clima e flora lerem isto.
-
-- **Garantia:** em toda semente a latitude não esfria nada em volta do início (`temperatura.test.ts`).
-
-A altura entra por função ou pronta, para o relevo poder mudar sem constante espalhada.
 
 ## Clima
 

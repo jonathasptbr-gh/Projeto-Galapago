@@ -29,7 +29,7 @@ const mundo: MundoMicro = {
     return melhor;
   },
 };
-const ctx: ContextoMicro = { estacao: 0, noite: false, dias: 0, come: () => true, comFome: true };
+const ctx: ContextoMicro = { estacao: 0, noite: false, dias: 0 };
 
 describe('B51 — o raso é dentro da lâmina visível', () => {
   it('a faixa molhada sob o capim da margem é beira, não raso; sem `borda` vale a grade', () => {

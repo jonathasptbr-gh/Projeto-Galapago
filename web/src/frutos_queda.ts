@@ -2,14 +2,14 @@
  * E3c — a ligação do DERRUBAR com o jogo (regra em `sim/derrubar.ts`, desenho
  * em `frutos_view.ts`). O `main` chama `bote` quando a rajada sai (VENTO) e
  * `quadro` a cada quadro; aqui moram o fruto do esbarrão, a crista da
- * rajada passando pelas árvores e os botões de teste de ⚙ › SOBREVIVÊNCIA:
+ * rajada passando pelas árvores e os botões de teste de ⚙ › MEDIÇÃO E TESTES:
  * FRUTOS: TODOS MADUROS (TESTE) e APODRECER FRUTOS DO CHÃO (TESTE).
  */
 
 import {
   apodrecerFrutosDoChao, arvoresDeFrutoPerto, balancarArvores, estadoQuedaFrutos, refazerFrutos,
 } from './frutos_view';
-import { arvoreBatida, arvoresNaRajada, receitaDoBalanco } from './sim/derrubar';
+import { arvoreBatida, arvoresNaRajada } from './sim/derrubar';
 import { E3C, FRUTOS_TESTE } from './sim/frutos';
 import { MESMA_ARVORE_M, SOPRO_VIDA, frenteDoSopro } from './sim/sopro';
 
@@ -27,8 +27,6 @@ export interface QuedaDeFrutos {
 export function criarQuedaDeFrutos(o: {
   /** A fração do ano de agora, ou `null` sem relógio. */
   fracao: () => number | null;
-  /** O gasto do balanço da corrida (`sobrevivencia.esbarrao`): false = não sai. */
-  esbarrao: () => boolean;
 }): QuedaDeFrutos {
   let rajada: { a: Ponto; b: Ponto; idade: number; ja: Set<string> } | null = null;
   return {
@@ -44,14 +42,13 @@ export function criarQuedaDeFrutos(o: {
         const meio = { x: (rajada.a.x + rajada.b.x) / 2, z: (rajada.a.z + rajada.b.z) / 2 };
         const meiaLinha = Math.hypot(rajada.b.x - rajada.a.x, rajada.b.z - rajada.a.z) / 2;
         const perto = arvoresDeFrutoPerto(meio.x, meio.z, meiaLinha + E3C.raio_sopro_m);
-        // O vento já foi pago ao sair do bote (`receitaDoBalanco('vento')` = nada a mais).
         const novas = arvoresNaRajada(rajada.a, rajada.b, alcance, perto, rajada.ja);
         if (novas.length) balancarArvores(novas, fracao, 'vento');
         if (rajada.idade >= SOPRO_VIDA || alcance > E3C.raio_sopro_m) rajada = null;
       }
       if (!batida) return;
       const a = arvoreBatida(batida, arvoresDeFrutoPerto(batida.x, batida.z, MESMA_ARVORE_M));
-      if (!a || (receitaDoBalanco('corrida') && !o.esbarrao())) return;
+      if (!a) return;
       balancarArvores([a], fracao, 'corrida');
     },
     estado() {
@@ -60,7 +57,7 @@ export function criarQuedaDeFrutos(o: {
   };
 }
 
-/** Liga os botões de teste dos frutos (⚙ › SOBREVIVÊNCIA). */
+/** Liga os botões de teste dos frutos (⚙ › MEDIÇÃO E TESTES). */
 export function ligarBotoesFrutos(fracao: () => number | null): void {
   const maduros = document.getElementById('frutosMaduros');
   const podres = document.getElementById('frutosApodrecer');

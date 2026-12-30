@@ -146,14 +146,13 @@ Arquivos: `armazenamento.ts`, `arquivos.ts`, `dono_do_save.ts`
 Arquivos: `painel_opcoes.ts`, `hud.ts`, `fps_na_tela.ts`, `tela_gira.ts`, `limite_quadros.ts`, `sim/ritmo_quadros.ts`
 
 O ⚙, sozinho no topo, abre o painel dentro das áreas seguras e da altura visível; a lista rola por dentro. O cabeçalho traz versão, relógio, data, lua, clima, fps e potencial. As categorias são os `<details class="grupo">` de [`index.html`](../../web/index.html), e a lista de botões é a de lá.
-**Celular deitado:** um bloco só do `style.css` (deitada e até 540 px de altura) troca altura por largura no ⚙, no relatório, na abertura, na barra da vida e na faixa de girar. O computador fica com o de sempre.
+**Celular deitado:** um bloco só do `style.css` (deitada e até 540 px de altura) troca altura por largura no ⚙, na abertura e na faixa de girar. O computador fica com o de sempre.
 
 | categoria | o que tem | guia |
 |---|---|---|
-| IMAGEM E DESEMPENHO | o MODO, o **LIMITE DE QUADROS** (60, o padrão, ou 30) e **FPS NA TELA** (desligado por padrão): o FPS real no canto superior esquerdo, embaixo da barra da vida quando ela aparece; o ensaio dos testes não o mostra | [render](render.md#modo-e-resolução) |
+| IMAGEM E DESEMPENHO | o MODO, o **LIMITE DE QUADROS** (60, o padrão, ou 30) e **FPS NA TELA** (desligado por padrão): o FPS real no canto superior esquerdo; o ensaio dos testes não o mostra | [render](render.md#modo-e-resolução) |
 | SOM | liga/desliga e volume | [arte](arte.md#som) |
 | CONTROLE E CÂMERA | [TELA](#pwa-e-publicação), câmera e pulo automáticos, caminho, sensibilidade, habilidades | [criatura](criatura.md) |
-| SOBREVIVÊNCIA | o esqueleto e os testes dele | [criatura](criatura.md), [fauna](fauna.md) |
 | TEMPO E CLIMA | acelerador e clima | [clima](clima.md) |
 | MUNDO E SAVE | trocar semente, apagar edições | [mundo](mundo.md#semente-e-abertura) |
 | TELEPORTE | levar a um lugar ou disparar um momento | [medição](medicao.md#teleporte) |

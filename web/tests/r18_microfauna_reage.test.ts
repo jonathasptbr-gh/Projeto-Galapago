@@ -20,10 +20,10 @@ const vazio: MundoMicro = {
   queimando: (x) => x >= 15,
 };
 const ctx = (o: Partial<ContextoMicro> = {}): ContextoMicro => ({
-  estacao: 0, noite: false, dias: 0, come: () => true, comFome: true, ...o,
+  estacao: 0, noite: false, dias: 0, ...o,
 });
 const jog = (o: Partial<JogadorMicro> = {}): JogadorMicro => ({
-  x: 10, z: 15, movendo: false, correndo: false, noAr: false, nadando: false, escondida: false, ...o,
+  x: 10, z: 15, movendo: false, correndo: false, noAr: false, escondida: false, ...o,
 });
 
 /** Põe um bicho de teste (fora da regra do lugar) em `(x, z)` com o refúgio em `(rx, rz)`. */
@@ -34,13 +34,9 @@ function por(mf: Microfauna, esp: EspecieMicro, x: number, z: number, rx = x + 1
 }
 
 /** Roda `s` segundos em quadros de 1/30 s; os abalos só no primeiro. */
-function rodar(mf: Microfauna, s: number, abalos: Abalo[] = [], vento?: VentoMicro, c: ContextoMicro = ctx(), j: JogadorMicro = jog()): string[] {
-  const comidos: string[] = [];
+function rodar(mf: Microfauna, s: number, abalos: Abalo[] = [], vento?: VentoMicro, c: ContextoMicro = ctx(), j: JogadorMicro = jog()): void {
   const dt = 1 / 30;
-  for (let t = 0; t < s - 1e-9; t += dt) {
-    for (const x of mf.passo(dt, j, c, vazio, null, { abalos: t === 0 ? abalos : [], vento })) comidos.push(`${x.id}:${x.como}`);
-  }
-  return comidos;
+  for (let t = 0; t < s - 1e-9; t += dt) mf.passo(dt, j, c, vazio, { abalos: t === 0 ? abalos : [], vento });
 }
 
 describe('R18 — fuga no raio do pouso e do bote', () => {
@@ -68,17 +64,17 @@ describe('R18 — fuga no raio do pouso e do bote', () => {
     expect(aberta.x).toBeCloseTo(-3, 5);
     const mf = new Microfauna(1);
     const id = por(mf, 'rato', 0, 3, 0, 4.5);
-    mf.passo(1 / 30, jog(), ctx(), { ...vazio, abrigo: () => false }, null, { abalos: [{ tipo: 'pouso', x: 0, z: 4 }] });
-    for (let k = 0; k < 90; k++) mf.passo(1 / 30, jog(), ctx(), { ...vazio, abrigo: () => false }, null);
+    mf.passo(1 / 30, jog(), ctx(), { ...vazio, abrigo: () => false }, { abalos: [{ tipo: 'pouso', x: 0, z: 4 }] });
+    for (let k = 0; k < 90; k++) mf.passo(1 / 30, jog(), ctx(), { ...vazio, abrigo: () => false });
     const b = mf.bichos.get(id)!;
     expect(b.estado).toBe('livre');
     expect(b.z).toBeLessThan(1);
     // R18c: à vista, longe de casa; a casa continua a dela e ela volta aos poucos (não na hora).
     expect(b.fora).toBe(true);
     expect(b.casaZ).toBe(3);
-    for (let k = 0; k < 30 * 4; k++) mf.passo(1 / 30, jog(), ctx(), { ...vazio, abrigo: () => false }, null);
+    for (let k = 0; k < 30 * 4; k++) mf.passo(1 / 30, jog(), ctx(), { ...vazio, abrigo: () => false });
     expect(b.z).toBeLessThan(1);
-    for (let k = 0; k < 30 * 40; k++) mf.passo(1 / 30, jog(), ctx(), { ...vazio, abrigo: () => false }, null);
+    for (let k = 0; k < 30 * 40; k++) mf.passo(1 / 30, jog(), ctx(), { ...vazio, abrigo: () => false });
     expect(Math.hypot(b.x, b.z - 3)).toBeLessThan(0.06);
     expect(b.fora).toBe(false);
   });
@@ -109,32 +105,12 @@ describe('R18 — fuga no raio do pouso e do bote', () => {
   });
 });
 
-describe('R18 — bote ou pulo em cheio vira comida', () => {
-  it('o pulo em cheio pega o bicho do chão; perto, mas não em cheio, ele só foge', () => {
+describe('R18 — o pouso em cheio', () => {
+  it.each(['pouso', 'bote'] as const)('%s em cima do bicho: ele foge e continua no mundo, como o que está perto', (tipo) => {
     const mf = new Microfauna(1);
-    const cheio = por(mf, 'rato', 0.5, 0);
-    const perto = por(mf, 'passaro', 0, 2);
-    const comidos = rodar(mf, 1 / 30, [{ tipo: 'pouso', x: 0, z: 0 }]);
-    expect(comidos).toEqual([`${cheio}:pulo`]);
-    expect(mf.bichos.has(cheio)).toBe(false);
-    expect(mf.bichos.get(perto)!.estado).toBe('fugindo');
-    expect(mf.contagem.rato).toBe(1);
-  });
-
-  it('o bote em cheio pega (o pouso do E3d) e o abalo do bote espanta os outros', () => {
-    const mf = new Microfauna(1);
-    const cheio = por(mf, 'sapo', 0.8, 0);
-    const perto = por(mf, 'rato', -3, 0);
-    const out = mf.passo(1 / 30, jog({ x: 0, z: 0 }), ctx(), vazio, { x: 0, z: 0 }, { abalos: [{ tipo: 'bote', x: 0, z: 0 }] });
-    expect(out.map((c) => `${c.id}:${c.como}`)).toEqual([`${cheio}:bote`]);
-    expect(mf.bichos.get(perto)!.estado).toBe('fugindo');
-  });
-
-  it('quem não come microfauna (herbívora) não pega: o bicho só foge', () => {
-    const mf = new Microfauna(1);
-    const id = por(mf, 'rato', 0.3, 0);
-    expect(rodar(mf, 1 / 30, [{ tipo: 'pouso', x: 0, z: 0 }], undefined, ctx({ come: () => false }))).toEqual([]);
-    expect(mf.bichos.get(id)!.estado).toBe('fugindo');
+    const ids = [por(mf, 'rato', 0.3, 0), por(mf, 'passaro', 0, 2)];
+    rodar(mf, 1 / 30, [{ tipo, x: 0, z: 0 }]);
+    for (const id of ids) expect(mf.bichos.get(id)!.estado).toBe('fugindo');
   });
 });
 
@@ -157,7 +133,7 @@ describe('R18 — a nuvem de insetos se desfaz no vento e se junta de novo', () 
     // …e volta devagar (nunca mais rápido que `volta_ms`), juntando aos poucos.
     let antes = b.x, vMax = 0;
     for (let k = 0; k < 30 * 30; k++) {
-      mf.passo(1 / 30, jog(), ctx(), vazio, null, { vento: () => ({ x: 0, z: 0 }) });
+      mf.passo(1 / 30, jog(), ctx(), vazio, { vento: () => ({ x: 0, z: 0 }) });
       vMax = Math.max(vMax, Math.abs(b.x - antes) * 30);
       antes = b.x;
     }
@@ -179,7 +155,7 @@ describe('R18 — a nuvem de insetos se desfaz no vento e se junta de novo', () 
     let max = 0;
     for (let k = 0; k < 60; k++) {
       dadosDoSopro(d, { x: -1, y: 3 }, { x: 0, y: 3 }, idade, 2.2);
-      mf.passo(1 / 30, jog(), ctx(), vazio, null, { vento: sopro });
+      mf.passo(1 / 30, jog(), ctx(), vazio, { vento: sopro });
       idade += 1 / 30;
       max = Math.max(max, n.x - 1.5);
     }
@@ -208,15 +184,13 @@ describe('R18 — a nuvem de insetos se desfaz no vento e se junta de novo', () 
 });
 
 describe('R18 — cada habilidade do seu jeito', () => {
-  it('o fogo queima quem fica perto do impacto e espanta quem está no raio; o queimado não alimenta e volta como o comido', () => {
+  it('o fogo queima quem fica perto do impacto e espanta quem está no raio', () => {
     const mf = new Microfauna(1);
     const queima = por(mf, 'rato', 1, 0);
     const foge = por(mf, 'sapo', 4, 0);
-    const comidos = rodar(mf, 1 / 30, [{ tipo: 'fogo', x: 0, z: 0 }]);
-    expect(comidos).toEqual([]);
+    rodar(mf, 1 / 30, [{ tipo: 'fogo', x: 0, z: 0 }]);
     expect(mf.bichos.has(queima)).toBe(false);
     expect(mf.queimados).toBe(1);
-    expect(mf.contagem.rato).toBe(0);
     expect(mf.bichos.get(foge)!.estado).toBe('fugindo');
     // Quem chega perto do impacto enquanto ainda queima, queima.
     const tarde = por(mf, 'sapo', 0.5, 0.5);
@@ -239,12 +213,12 @@ describe('R18 — cada habilidade do seu jeito', () => {
     expect(mf.bichos.has(toca)).toBe(true);
   });
 
-  it('a água e a cratera só espantam (ninguém queima nem é comido)', () => {
+  it('a água e a cratera só espantam (ninguém queima)', () => {
     for (const tipo of ['agua', 'cratera'] as const) {
       const mf = new Microfauna(1);
       const r = por(mf, 'rato', 0.3, 0);
       const p = por(mf, 'passaro', 1, 1);
-      expect(rodar(mf, 1 / 30, [{ tipo, x: 0, z: 0 }])).toEqual([]);
+      rodar(mf, 1 / 30, [{ tipo, x: 0, z: 0 }]);
       expect(mf.bichos.get(r)!.estado).toBe('fugindo');
       expect(mf.bichos.get(p)!.estado).toBe('fugindo');
       expect(mf.queimados).toBe(0);

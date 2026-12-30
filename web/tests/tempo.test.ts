@@ -72,6 +72,17 @@ describe('calendário', () => {
     expect(ano.estado().ano).toBe(1);
   });
 
+  it('o passo de jogo é o do relógio, em qualquer velocidade', () => {
+    for (const v of [1, 60, 1000]) {
+      const t = noInstante(diaEHora(2, 6)), s0 = t.segundos;
+      t.definirVelocidade(v);
+      const passo = t.segundosDeJogo(1 / 60);
+      t.avancar(1 / 60);
+      expect(t.segundos - s0).toBeCloseTo(passo, 6);
+      for (const ruim of [0, -1, Number.NaN, Infinity]) expect(t.segundosDeJogo(ruim)).toBe(0);
+    }
+  });
+
   it('R26: parado, o instante não anda; para trás, volta por onde veio, também antes do primeiro ano', () => {
     const t = noInstante(diaEHora(2, 6));
     const antes = t.estado();

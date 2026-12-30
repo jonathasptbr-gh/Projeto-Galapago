@@ -225,7 +225,7 @@ describe('AC19 — a grama da beira por ponto', () => {
 });
 
 describe('AC19 — cenário vivo sem o pico', () => {
-  const jog = (x: number, z = 0): JogadorMicro => ({ x, z, movendo: true, correndo: true, noAr: false, nadando: false, escondida: false });
+  const jog = (x: number, z = 0): JogadorMicro => ({ x, z, movendo: true, correndo: true, noAr: false, escondida: false });
   const ctx = { posicao: 0.3, noite: false };
   /** Um mundo de campo com chão ondulado e grama variando; conta as leituras do chão. */
   const mundo = () => {

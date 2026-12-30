@@ -1,12 +1,10 @@
 import { expect, test } from '@playwright/test';
 import { semDesenho } from './sem_desenho.mjs';
 
-// A vida salva entre abas, opção e morte; a rede que cai na abertura; e a
-// volta do contexto WebGL. Jogo real; só os `gl.draw*` viram nada (o que se
+// O save entre abas e as preferências na volta; a rede que cai na abertura; e
+// a volta do contexto WebGL. Jogo real; só os `gl.draw*` viram nada (o que se
 // confere aqui é estado, e o desenho por software levaria minutos).
 
-/** Uma vida e uma cratera como as gravou a versão 0.1.374, no lugar em que a semente 42 nasce, 200 m a leste. */
-const VIDA = '{"versao":1,"sobrevivencia":{"necessidades":{"fome":0.2,"sede":0.9987994559585579,"sono":0.4,"vida":1,"venenoS":0,"queimaduraS":0,"apagada":false},"ciclo":{"idadeDias":7,"luas":1,"dia":{},"semana":{},"adulto":{},"pesos":{},"escolhas":[],"mudancas":[],"lembrar":[],"viuDia":true,"viuNoite":false,"relatorioAberto":false,"opcoes":[]},"afinidade":0.5,"recusas":{},"dormindo":false,"molhado":0},"relogioS":810691.5133678654,"posicao":{"semente":42,"origemX":112,"origemZ":-128,"x":167.5,"z":-76.5,"olharX":1,"olharZ":0}}';
 
 async function preparar(context, guardado = {}) {
   await semDesenho(context);
@@ -21,10 +19,9 @@ async function abrir(page, query = '?semente=42') {
   await page.goto(`/${query}`, { waitUntil: 'domcontentloaded' });
   await pronto(page);
 }
-const vida = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('galapago-vida-v1')));
 const estado = (page) => page.evaluate(() => {
-  const g = window.__GALAPAGO__, v = JSON.parse(g.registro()).sobrevivencia;
-  return { x: g.origem.x + g.corpo.pos.x / 32, z: g.origem.y + g.corpo.pos.y / 32, hora: g.tempo.estado().hora, relogio: g.tempo.segundos, sobrevivencia: v };
+  const g = window.__GALAPAGO__;
+  return { x: g.origem.x + g.corpo.pos.x / 32, hora: g.tempo.estado().hora };
 });
 const visibilidade = (page, v) => page.evaluate((v) => {
   Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => v });
@@ -50,74 +47,67 @@ const quadrosDaTela = (page, hz) => page.evaluate(async (hz) => {
 /** Clica num botão do ⚙ sem abrir o painel. */
 const botao = (page, id) => page.evaluate((id) => document.getElementById(id).click(), id);
 
+/** Anda `m` para leste, abre uma cratera e deixa a página: grava. (No mesmo ponto só cabem duas.) */
+const cavar = (page, m = 8) => page.evaluate((m) => {
+  const g = window.__GALAPAGO__;
+  g.corpo.pos = { x: g.corpo.pos.x + m * 32, y: g.corpo.pos.y };
+  g.editarRelevo('cratera');
+  window.dispatchEvent(new Event('pagehide'));
+}, m);
+/** Quantas crateras o save da semente guarda. */
+const crateras = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('galapago-save-42'))?.relevo.length ?? 0);
+
 test('duas abas: a última em que se jogou grava, e a outra recarrega ao voltar', async ({ context }) => {
-  await preparar(context, { 'galapago-sobrevivencia': '1', 'galapago-vida-v1': VIDA });
+  await preparar(context);
   const a = await context.newPage();
   await abrir(a);
-  expect((await estado(a)).x).toBeCloseTo(167.5, 0);
-  await a.evaluate(() => window.__GALAPAGO__.editarRelevo('cratera'));
+  await cavar(a);
   await visibilidade(a, 'hidden');
   const b = await context.newPage();
   await abrir(b);
-  await b.evaluate(() => {
-    const g = window.__GALAPAGO__;
-    g.tempo.segundos += 3 * 86400;
-    g.corpo.pos = { x: g.corpo.pos.x + 8 * 32, y: g.corpo.pos.y };
-    g.editarRelevo('cratera');
-    window.dispatchEvent(new Event('pagehide'));
-  });
-  const relevo = () => a.evaluate(() => JSON.parse(localStorage.getItem('galapago-save-42')).relevo.length);
+  await cavar(b);
   // O que B gravou ao sair chega à outra aba um instante depois.
-  await expect.poll(async () => (await vida(a)).posicao.x).toBeCloseTo(175.5, 0);
+  await expect.poll(() => crateras(a)).toBe(2);
   await b.close();
-  const deB = await vida(a);
-  expect(await relevo()).toBe(2);
-  // A aba esquecida passa pela hora de gravar e pela edição do relevo sem mexer em nada.
-  await a.evaluate(() => { window.__GALAPAGO__.editarRelevo('cratera'); window.dispatchEvent(new Event('pagehide')); });
-  expect(await vida(a)).toEqual(deB);
-  expect(await relevo()).toBe(2);
-  // Se ela morre esquecida, não apaga a vida da outra nem recomeça sozinha.
-  await a.evaluate(() => {
-    window.__velha = true;
-    for (let i = 0; i < 10; i++) document.getElementById('ferirVida').click();
-    for (let i = 0; i < 4; i++) document.getElementById('estadoTeste').click();
-  });
-  await expect(a.locator('#morte')).toBeVisible({ timeout: 120_000 });
-  await a.waitForTimeout(6000);
-  expect(await a.evaluate(() => window.__velha)).toBe(true);
-  expect(await vida(a)).toEqual(deB);
+  // A aba esquecida edita o relevo e sai sem mexer no save.
+  await cavar(a);
+  expect(await crateras(a)).toBe(2);
   const recarregou = a.waitForEvent('load');
   await visibilidade(a, 'visible').catch(() => undefined);
   await recarregou;
   await pronto(a);
-  expect((await estado(a)).relogio).toBeGreaterThanOrEqual(deB.relogioS);
-  expect((await estado(a)).x).toBeCloseTo(deB.posicao.x, 0);
+  // De volta, ela traz as duas e volta a gravar.
+  await cavar(a, 16);
+  expect(await crateras(a)).toBe(3);
 });
 
 test('aba aberta em segundo plano não toma o save de quem joga', async ({ context }) => {
-  await preparar(context, { 'galapago-sobrevivencia': '1', 'galapago-vida-v1': VIDA });
+  await preparar(context);
   const a = await context.newPage();
   await abrir(a);
   const b = await context.newPage();
   await b.addInitScript(() => Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' }));
   await b.goto('/?semente=42', { waitUntil: 'load' });
   await b.waitForTimeout(4000);
-  await a.evaluate(() => { window.__GALAPAGO__.tempo.segundos += 86400; window.dispatchEvent(new Event('pagehide')); });
-  expect((await vida(a)).relogioS).toBeGreaterThan(810691 + 86400);
+  await cavar(a);
+  expect(await crateras(a)).toBe(1);
   // Vista, ela entra com o que a outra gravou.
   await visibilidade(b, 'visible');
   await pronto(b);
-  expect((await estado(b)).relogio).toBeGreaterThan(810691 + 86400);
+  await cavar(b);
+  expect(await crateras(b)).toBe(2);
 });
 
-test('SOBREVIVÊNCIA desligada: abre no lugar do link às 9 h, a vida espera intacta e volta ao ligar', async ({ context }) => {
-  await preparar(context, { 'galapago-sobrevivencia': '0', 'galapago-vida-v1': VIDA });
+test('abre no lugar do link às 9 h, sem ler a vida de versões antigas; PULO AUTO, FPS NA TELA e LIMITE DE QUADROS voltam na próxima visita', async ({ context }) => {
+  const antigas = { 'galapago-sobrevivencia': '1', 'galapago-vida-v1': '{"versao":1}', 'galapago-dieta': 'carnivora' };
+  await preparar(context, antigas);
   const page = await context.newPage();
   await abrir(page, '?semente=42&x=512&z=256');
   const e = await estado(page);
   expect(e.x).toBeGreaterThan(400);
   expect(e.hora).toBeGreaterThan(8.9);
   expect(e.hora).toBeLessThan(9.5);
+  expect(await page.evaluate((c) => c.filter((k) => localStorage.getItem(k) !== null), Object.keys(antigas))).toEqual([]);
   // O PULO AUTO escolhido fica para a próxima visita.
   await botao(page, 'puloAuto');
   // O FPS NA TELA nasce desligado; ligado, aparece, não pega toque e volta ligado.
@@ -143,31 +133,6 @@ test('SOBREVIVÊNCIA desligada: abre no lugar do link às 9 h, a vida espera int
   expect(await page.evaluate(() => window.__GALAPAGO__.corpo.puloAuto)).toBe(pulo);
   await expect(page.locator('#limiteQuadros')).toHaveText('LIMITE DE QUADROS: 30');
   await expect(page.locator('#fpsTela')).toHaveText(/^\d+ FPS$/, { timeout: 60_000 });
-  expect(await page.evaluate(() => localStorage.getItem('galapago-vida-v1'))).toBe(VIDA);
-  const recarregou = page.waitForEvent('load');
-  await botao(page, 'sobrevivencia').catch(() => undefined);
-  await recarregou;
-  await pronto(page);
-  const volta = await estado(page);
-  expect(volta.x).toBeCloseTo(167.5, 0);
-  expect(volta.z).toBeCloseTo(-76.5, 0);
-  expect(volta.relogio).toBeGreaterThanOrEqual(810691);
-});
-
-test('recarregar na tela de morte recomeça na origem da semente, numa vida nova', async ({ context }) => {
-  const longe = JSON.parse(VIDA);
-  Object.assign(longe.posicao, { origemX: 512, origemZ: 256, x: 567.5, z: 307.5 });
-  longe.sobrevivencia.necessidades = { ...longe.sobrevivencia.necessidades, vida: 0.03, fome: 0, sede: 0, sono: 0, venenoS: 60 };
-  await preparar(context, { 'galapago-sobrevivencia': '1', 'galapago-vida-v1': JSON.stringify(longe) });
-  const page = await context.newPage();
-  await abrir(page);
-  expect((await estado(page)).x).toBeGreaterThan(400);
-  await page.waitForFunction(() => !document.getElementById('morte').hidden && localStorage.getItem('galapago-vida-v1') === null, null, { timeout: 120_000 });
-  await page.reload({ waitUntil: 'domcontentloaded' });
-  await pronto(page);
-  const e = await estado(page);
-  expect(Math.abs(e.x - 151) + Math.abs(e.z + 53)).toBeLessThan(20);
-  expect((await page.evaluate(() => document.getElementById('morte').hidden))).toBe(true);
 });
 
 test('o código que não baixou é pedido de novo sozinho, e o jogo abre', async ({ context }) => {

@@ -74,8 +74,8 @@ describe('R28 — a asa do pássaro', () => {
     const asas: number[] = [];
     const quadro = (abala: boolean): void => {
       const b = v.sim.bichos.get(id)!;
-      v.quadro(1 / 60, { x: 9, z: 9, movendo: false, correndo: false, noAr: false, nadando: false, escondida: false }, { estacao: 0, noite: false, dias: 0, come: () => false, comFome: true },
-        mundo, null, { abalos: abala ? [{ tipo: 'agua', x: b.x - 1, z: b.z }] : [] });
+      v.quadro(1 / 60, { x: 9, z: 9, movendo: false, correndo: false, noAr: false, escondida: false }, { estacao: 0, noite: false, dias: 0 },
+        mundo, { abalos: abala ? [{ tipo: 'agua', x: b.x - 1, z: b.z }] : [] });
       for (const k of v.sim.bichos.keys()) if (k !== id) v.sim.bichos.delete(k);
       // (no quadro em que o anel se refaz há outros pássaros: o de teste é o mais perto de onde a sim o tem)
       const mat = new THREE.Matrix4();

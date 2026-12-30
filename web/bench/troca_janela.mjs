@@ -51,7 +51,6 @@ async function correr(navegador, base, nome) {
   const erros = [];
   pagina.on('pageerror', (e) => erros.push(e.message));
   await semDesenho(pagina);
-  await pagina.addInitScript(() => localStorage.setItem('galapago-sobrevivencia', '0'));
   await pagina.goto(`${base}?semente=${c.semente}`, { waitUntil: 'domcontentloaded' });
   await pagina.waitForFunction(() => document.querySelector('#loading.off:not(.segura)') || document.querySelector('#loading.err'), null, { timeout: 180_000 });
   const cdp = process.env.GALAPAGO_TROCA_PERFIL ? await pagina.context().newCDPSession(pagina) : null;

@@ -152,130 +152,12 @@ body.teclado #tecladoDica { display: block; }
   width: 17px; height: 17px; border: none; border-radius: 50%; background: var(--gold);
 }
 
-/*
- * R9 (classe `nova`, a base da FÍSICA): barra minimalista (no topo desde o R15) — cores sólidas, sem margem,
- * sem texto. A sombra (#molduraVida) é sempre o máximo; a VIDA é a faixa
- * vermelha grossa (#caixaVida); o rastro claro (#rastroVida) é o golpe que
- * acabou de entrar. A linha fome | sede | sono corre por dentro da vida, só
- * em cor; o ícone do trecho só aparece no alerta (baixo ou zerado), piscando.
- * Estados (frio, calor, queimadura, envenenado) na ponta esquerda, pulsando.
- */
-/*
- * R15: a barra no TOPO, dentro da área segura (câmera furada do S24); o
- * texto da fase e o aviso embaixo dela. R15b: sem o cartão — da borda
- * esquerda (com os estados) até o ⚙, que fica sozinho à direita. As medidas vêm de `barra.topo` (variáveis postas por `barra_tom.ts`).
- */
-#necessidades {
-  position: absolute;
-  top: calc(env(safe-area-inset-top) + var(--topo-topo, 8px));
-  /* RT2: até a borda; cada estado aceso (`--estados-n`) abre o lugar dele à esquerda. */
-  left: calc(env(safe-area-inset-left) + var(--topo-esquerda, 8px) + var(--estados-n, 0) * var(--topo-estado, 14px));
-  transition: left 0.25s ease-out;
-  right: calc(env(safe-area-inset-right) + var(--topo-direita, 10px));
-  display: flex; flex-direction: column; gap: 3px; pointer-events: none;
-  font-size: 8px; letter-spacing: 0.1em; color: var(--dim);
-}
-#molduraVida { position: relative; }
-#iconesNec [hidden], #rastroVida[hidden] { display: none; }
-#necessidades.nova #molduraVida { height: 16px; background: rgba(0, 0, 0, 0.5); }
-#necessidades.nova #rastroVida { position: absolute; left: 0; top: 0; bottom: 0; width: 100%; background: var(--c-rastro, #ffb4a8); }
-#necessidades.nova #caixaVida {
-  position: absolute; left: 0; top: 0; bottom: 0; width: 100%;
-  display: flex; align-items: center; background: var(--c-vida, #d62828);
-}
-#necessidades.nova .trecho { position: relative; flex: 1 1 0; min-width: 0; height: 8px; background: #3a0a0a; }
-#necessidades.nova .trecho s { display: block; height: 100%; text-decoration: none; }
-#necessidades.nova .trecho i { display: block; height: 100%; width: 100%; }
-#necessidades.nova .trecho em {
-  display: none; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
-  font-style: normal; font-size: 16px; line-height: 1; filter: drop-shadow(0 0 1.5px #000);
-}
-#necessidades.nova .trecho.baixo em { display: block; animation: alertaPisca 0.8s steps(2) infinite; }
-#necessidades.nova .trecho.zerado em { display: block; animation: alertaPisca 0.4s steps(2) infinite; }
-@keyframes alertaPisca { 50% { opacity: 0.3; } }
-#necessidades.nova [data-nec="fome"] i { background: var(--c-fome, #ffc61a); }
-#necessidades.nova [data-nec="sede"] i { background: var(--c-sede, #1e9bff); }
-#necessidades.nova [data-nec="sono"] i { background: var(--c-sono, #c38cff); }
-#necessidades.nova #iconesNec {
-  position: absolute; right: calc(100% + 3px); top: 50%; transform: translateY(-50%);
-  display: flex; flex-direction: row-reverse; gap: 2px; font-size: 12px; line-height: 1;
-}
-#necessidades.nova #iconesNec span { animation: estadoPulsa 1.6s ease-in-out infinite; }
-@keyframes estadoPulsa { 50% { opacity: 0.45; transform: scale(0.8); } }
-/*
- * R12 (classe `fisica`, a barra de hoje): a R9 com corpo. A faixa vermelha é uma
- * cápsula e a linha fome | sede | sono corre DENTRO dela, com margem nos
- * quatro lados (medidas em `barra.fisica`, postas como variáveis por
- * `sobrevivencia.ts`; a margem das pontas encolhe com a vida curta).
- * R15b: um card físico mas PLANO — retangular, cantos só suavizados
- * (`raio_corpo_px`/`raio_linha_px`), cor chapada com um fio de luz em cima e
- * de sombra embaixo, a pista da linha levemente rebaixada e uma sombra externa
- * de 1 px. Símbolos de formas básicas no lugar dos emojis.
- * R15c (TG1): mais plana — o fio de luz, o de sombra, a sombra externa e o
- * rebaixo da pista ficam em ~⅓ do R15b; o tom (menos saturado e mais puxado
- * para o bioma) é o de `barra.tom`.
- */
-#necessidades .simbolo { display: none; }
-#necessidades.fisica .simbolo { display: block; overflow: visible; filter: drop-shadow(0 0 1px rgba(0, 0, 0, 0.9)); }
-#necessidades.fisica .emoji { display: none; }
-#necessidades.fisica #molduraVida {
-  height: var(--fis-altura); border-radius: var(--fis-raio);
-  background: rgba(0, 0, 0, 0.42);
-  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08);
-}
-#necessidades.fisica #rastroVida { border-radius: var(--fis-raio); background: var(--c-rastro, #ffb4a8); }
-#necessidades.fisica #caixaVida {
-  box-sizing: border-box; border-radius: var(--fis-raio); gap: var(--fis-vao);
-  padding: var(--fis-margem-topo) min(var(--fis-margem-lado), calc(var(--vida, 1) * var(--fis-margem-max) * 100%));
-  background: var(--c-vida, #d62828);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), inset 0 -1px 0 rgba(0, 0, 0, 0.05), 0 1px 1px rgba(0, 0, 0, 0.1);
-}
-#necessidades.fisica .trecho {
-  height: 100%; border-radius: var(--fis-raio-linha);
-  background: #300808;
-  box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.14);
-}
-#necessidades.fisica .trecho s { height: 100%; border-radius: var(--fis-raio-linha); overflow: hidden; }
-#necessidades.fisica .trecho i { border-radius: var(--fis-raio-linha); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07); }
-#necessidades.fisica [data-nec="fome"] i { background: var(--c-fome, #ffc61a); }
-#necessidades.fisica [data-nec="sede"] i { background: var(--c-sede, #1e9bff); }
-#necessidades.fisica [data-nec="sono"] i { background: var(--c-sono, #c38cff); }
-/* O símbolo do alerta fica por cima da pista (a pista corta só o cheio). */
-#necessidades.fisica .trecho em { z-index: 1; }
-/* RT2: cada estado aceso cabe no `barra.topo.estado_px` (12 px e o vão) que a barra abre à esquerda. */
-#necessidades.fisica #iconesNec { gap: 2px; }
-#necessidades.fisica #iconesNec .simbolo { width: 12px; height: 12px; }
-#morte {
-  position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none;
-  background: rgba(10, 4, 4, 0.55); color: #ffd9cf; font-size: 14px; letter-spacing: 0.14em;
-  text-align: center; white-space: pre-wrap;
-}
-#necessidades > #avisoNec { display: block; color: #e8d27a; letter-spacing: 0.08em; max-width: 124px; }
-#necessidades > #faseNec { display: block; color: var(--dim); letter-spacing: 0.08em; }
-/* FPS NA TELA: no canto; com a barra da vida (`barra.topo.topo_px` + `barra.fisica.altura_px`), logo embaixo dela, e a fase e o aviso descem. */
+/* FPS NA TELA: no canto. */
 #fpsTela {
   position: absolute; top: calc(8px + env(safe-area-inset-top)); left: calc(8px + env(safe-area-inset-left));
   padding: 2px 5px; border-radius: 4px; background: rgba(0, 0, 0, 0.5); color: var(--ink);
   font-size: 11px; line-height: 14px; pointer-events: none;
 }
-#necessidades:not([hidden]) ~ #fpsTela { top: calc(38px + env(safe-area-inset-top)); }
-#necessidades:has(~ #fpsTela:not([hidden])) > #faseNec { margin-top: 21px; }
-/* E5: relatório noturno — painel de texto simples, o jogo pausa até a escolha. */
-#relatorio {
-  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 5;
-  display: grid; gap: 8px; width: min(320px, calc(100% - 32px)); padding: 14px;
-  background: rgba(4, 12, 8, 0.88); border: 1px solid rgba(184,240,196,0.3); border-radius: 8px;
-  font-size: 10px; letter-spacing: 0.08em; color: var(--dim); text-align: center; pointer-events: auto;
-}
-#relatorio .titulo { color: #e8d27a; font-size: 12px; letter-spacing: 0.14em; }
-#relatorio button { padding: 10px; font: inherit; color: var(--green); background: rgba(184,240,196,0.08); border: 1px solid rgba(184,240,196,0.3); border-radius: 6px; }
-/* E5b: opções com o efeito embaixo; evoluções e números em linhas. */
-#relatorio { max-height: calc(100% - 32px); overflow-y: auto; }
-#relatorioFase, #relatorioRegra, #relatorioEvolucao { white-space: pre-line; }
-#relatorioOpcoes { display: grid; gap: 8px; }
-#relatorio button small { display: block; margin-top: 4px; font-size: 9px; color: var(--dim); }
-#relatorioEvolucao:empty { display: none; }
-#relatorio[hidden], #necessidades[hidden], #morte[hidden], #necessidades > #avisoNec[hidden] { display: none; }
 
 #loading {
   position: fixed; inset: 0; display: grid; place-items: center; align-content: center; z-index: 10;
@@ -319,15 +201,13 @@ body.teclado #tecladoDica { display: block; }
 .aberturaDica { font-size: 9px; color: var(--dim); overflow-wrap: anywhere; }
 
 /*
- * R43: o CELULAR DEITADO — largura de sobra e pouca altura. A faixa de girar fica mais baixa, a barra da vida não
- * atravessa a tela, e os painéis trocam altura por largura. A tela larga do computador (alta) não entra aqui.
+ * R43: o CELULAR DEITADO — largura de sobra e pouca altura. A faixa de girar fica mais baixa,
+ * e os painéis trocam altura por largura. A tela larga do computador (alta) não entra aqui.
  */
 @media (orientation: landscape) and (max-height: 540px) {
   #bar { height: calc(56px + env(safe-area-inset-top)); }
   /* O dedo acerta o ⚙ com folga até a quina. */
   #config::before { content: ''; position: absolute; inset: -9px; }
-  #necessidades { right: auto; width: min(380px, calc(50vw - env(safe-area-inset-left))); }
-  #necessidades > #avisoNec { max-width: none; }
 
   #configPanel {
     --margem-painel: 6px;
@@ -341,14 +221,6 @@ body.teclado #tecladoDica { display: block; }
   #configLista { grid-column: 1; grid-row: 1 / -1; }
   .grupoCorpo, .subgrupo { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .grupoCorpo > :not(button), .subgrupo > :not(button) { grid-column: 1 / -1; }
-
-  #relatorio {
-    left: calc(50% + (env(safe-area-inset-left) - env(safe-area-inset-right)) / 2);
-    width: min(620px, calc(100% - 32px - env(safe-area-inset-left) - env(safe-area-inset-right)));
-    max-height: calc(100% - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
-    gap: 6px; padding: 10px 12px;
-  }
-  #relatorioOpcoes { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
 
   /* Com o teclado aberto sobra uma tira: a tela de abertura rola, e o campo fica no alto. */
   #abertura {

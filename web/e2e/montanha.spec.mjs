@@ -68,7 +68,6 @@ for (const [camera, perto] of [['', false], [', com a câmera no fim da pinça',
   await page.setViewportSize({ width: 360, height: 780 });
   await page.addInitScript(() => {
     localStorage.setItem('galapago-camera-auto', '0');
-    localStorage.setItem('galapago-sobrevivencia', '0');
   });
   await page.goto('/?semente=42&montanha=1', { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => window.__GALAPAGO__ || document.querySelector('#loading.err'), null, { timeout: 180_000 });

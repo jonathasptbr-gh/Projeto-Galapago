@@ -18,7 +18,7 @@ export const FOLGA_CORPO = 1;
 
 /**
  * O arco (px da sim) onde o pontilhado começa: `tracoT` mais
- * `FOLGA_CORPO` × o comprimento atual do corpo (px; muda com as fases do E5).
+ * `FOLGA_CORPO` × o comprimento atual do corpo (px).
  * Comprimento não finito ou negativo conta 0 (o começo de antes).
  */
 export function inicioDoPontilhado(tracoT: number, comprimentoCorpoPx: number): number {

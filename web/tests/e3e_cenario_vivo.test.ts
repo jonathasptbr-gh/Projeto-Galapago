@@ -18,7 +18,7 @@ const mundo = (bioma = 'planicie'): MundoCenaView => ({
   altura: () => 0,
 });
 const jog = (o: Partial<JogadorMicro> = {}): JogadorMicro => ({
-  x: 0, z: 0, movendo: false, correndo: false, noAr: false, nadando: false, escondida: false, ...o,
+  x: 0, z: 0, movendo: false, correndo: false, noAr: false, escondida: false, ...o,
 });
 const dia = (posicao = 0): ContextoCena => ({ posicao, noite: false });
 const noite = (posicao = 1): ContextoCena => ({ posicao, noite: true });

@@ -150,7 +150,7 @@ describe('as vistas sobem só o que desenham', () => {
       const noite = k >= 120;
       if (k === 0) { micro.chamar(j.x, j.z, m); vivo.chamar(j.x, j.z, m, false); }
       if (k === 120) vivo.chamar(j.x, j.z, m, true);
-      micro.quadro(1 / 30, j, { estacao: 0, noite, dias: 0, come: () => false, comFome: false }, m, null);
+      micro.quadro(1 / 30, j, { estacao: 0, noite, dias: 0 }, m);
       vivo.quadro(1 / 30, j, { posicao: 0, noite }, m, []);
       if (k % 7 === 3) continue; // um quadro sem desenho
       const r = desenhar(cena, gpu);

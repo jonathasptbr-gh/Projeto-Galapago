@@ -20,7 +20,7 @@ import { lugarDeSerra } from './apoio/lugar_de_serra';
 const SEMENTES = [42, 7, 1234];
 const LADO = 80;
 const troca = (ax: number, az: number, bx: number, bz: number): TrocaDeJanela => ({ antes: [ax, az], agora: [bx, bz], largura: LADO, altura: LADO });
-const jog = (o: Partial<JogadorMicro> = {}): JogadorMicro => ({ x: 0, z: 0, movendo: false, correndo: false, noAr: false, nadando: false, escondida: false, ...o });
+const jog = (o: Partial<JogadorMicro> = {}): JogadorMicro => ({ x: 0, z: 0, movendo: false, correndo: false, noAr: false, escondida: false, ...o });
 const dia: ContextoCena = { posicao: 0, noite: false };
 /** Outra semente esvazia a memória das ravinas, como a da thread principal que não as leu. */
 const esquecer = (semente: number): void => { ravinaDaCelula(0, 0, semente + 1, BASE_DAS_FORMAS); };
@@ -301,11 +301,11 @@ describe('DS20 — o quadro da troca adia, e o seguinte faz igual', () => {
   it('microfauna: o anel fica para o quadro seguinte, com os mesmos bichos', () => {
     const { m } = mundoComJanela(), ctx = { estacao: 0, noite: false, dias: 0, come: () => false, comFome: false }, j = jog({ x: 40, z: 40 });
     const [a, b] = [new Microfauna(42), new Microfauna(42)];
-    a.passo(0.016, j, ctx, m, null, { adiar: true });
+    a.passo(0.016, j, ctx, m, { adiar: true });
     expect(a.bichos.size).toBe(0);
     for (let n = 0; n < 200; n++) {
-      a.passo(0.016, j, ctx, m, null);
-      b.passo(0.016, j, ctx, m, null);
+      a.passo(0.016, j, ctx, m);
+      b.passo(0.016, j, ctx, m);
     }
     expect(b.bichos.size).toBeGreaterThan(0);
     expect([...a.bichos.keys()]).toEqual([...b.bichos.keys()]);

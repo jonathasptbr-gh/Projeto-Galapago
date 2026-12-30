@@ -181,7 +181,7 @@ describe('por cima da pedra baixa e larga', () => {
       const livre = cena(s, correr), sem = pulos(livre.c, livre.m, 3)[0];
       const { m, c, pedras } = cena(s, correr);
       const saidas: string[] = [], atira = c._dispararCarga.bind(c);
-      c._dispararCarga = (alvos) => { saidas.push(c.noAr() ? 'no ar' : 'no chão'); atira(alvos); };
+      c._dispararCarga = () => { saidas.push(c.noAr() ? 'no ar' : 'no chão'); atira(); };
       let pediu = false;
       const com = pulos(c, m, 5, (u) => {
         if (!pediu && u >= quando) { pediu = true; expect(c.comandar({ acao: 'tiro', destino: c.destinoDoTraco()! }, m, [])).toMatch(/^ok/); }

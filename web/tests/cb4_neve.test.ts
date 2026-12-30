@@ -1,78 +1,23 @@
 import { describe, expect, it } from 'vitest';
 import calendario from '../../dados/calendario.json';
-import climaJson from '../../dados/clima.json';
-import folhagemJson from '../../dados/folhagem.json';
 import superficieJson from '../../dados/superficie.json';
-import { Clima } from '../src/sim/clima';
-import { passoNeveCopa } from '../src/sim/folhagem';
 import { CopasDoFogo } from '../src/sim/fogo_janela';
 import { Fogo } from '../src/sim/fogo';
 import { Superficie, type MapaSuperficie } from '../src/sim/superficie';
-import { Tempo, segundosDoJogoNovo } from '../src/sim/tempo';
+import { superficieDoJogoNovo } from '../src/sim/superficie_volta';
 
-/** CB4 — a neve no chão: ao recarregar, sob a copa que queima, na cratera e na marcha de quem anda nela. */
+/** CB4 — a neve no chão: no começo, sob a copa que queima, na cratera e na marcha de quem anda nela. */
 
-const DIA = 86400;
 const HORA = 3600;
 const CFG = { ...superficieJson, origem: { x0: 0, z0: 0 } } as never;
 const COPA = { x: 6, z: 6, raio: 3 };
 const mapa = (o: Partial<MapaSuperficie> = {}): MapaSuperficie => ({ largura: 12, altura: 12, celulas: Array(12).fill(',,,,,,,,,,,,').map((l: string, z) => (z === 0 ? '~~~~~~~~~~~~' : l)), copas: [COPA], ...o });
 const NEVASCA = { neve: 1, chuva: 0, temperatura: -8 } as never;
 
-describe('o chão ao recarregar', () => {
-  // Fim do outono, meio e fim do inverno, e a primavera que derrete, em quatro climas.
-  it.each([[42, 83], [7, 97], [1234, 110], [99, 116]])('é o de quem ficou jogando (semente %i do clima, dia %i)', async (semente, dia) => {
-    const { superficieNaVolta } = await import('../src/sim/superficie_volta');
-    const clima = { ...climaJson, semente } as never;
-    const fim = dia * DIA + 5 * HORA + 700;
-    const jogando = new Superficie(CFG, mapa()), voltou = new Superficie(CFG, mapa());
-    const c = new Clima(clima);
-    const passo = HORA / 4;
-    for (let s = segundosDoJogoNovo(calendario as never); s < fim; s += passo) {
-      const e = new Tempo(calendario as never, { segundos: s }).estado();
-      jogando.passo(Math.min(passo, fim - s), c.atualizar(e), e.estacao);
-    }
-    superficieNaVolta(voltou, fim, calendario as never, clima);
-    for (const [x, z] of [[1.2, 10.4], [6.1, 6.1], [8.4, 6.2], [3, 0.5]]) {
-      const a = jogando.amostrar(x, z), b = voltou.amostrar(x, z);
-      for (const k of ['neve', 'umidade', 'serapilheira'] as const) expect(Math.abs(a[k] - b[k]), `${k} em ${x},${z}`).toBeLessThan(0.05);
-    }
-    if (dia === 97) expect(voltou.amostrar(1.2, 10.4).neve).toBeGreaterThan(0.1);
-    // A textura leva os mesmos valores.
-    const k = (20 * voltou.larguraTex + 2) * 4;
-    expect(voltou.textura[k]).toBe(Math.round(voltou.amostrar(1.2, 10.2).neve * 255));
-    expect(voltou.consumirSujo()).toBe(true);
-  });
-
-  it.each([42, 7, 1234])('as copas voltam com a neve de quem ficou jogando (semente %i do clima)', async (semente) => {
-    const { neveDaCopaNaVolta } = await import('../src/sim/superficie_volta');
-    const clima = { ...climaJson, semente } as never, c = new Clima(clima);
-    let n = 0, vistas = 0;
-    for (let s = 84 * DIA; s < 108 * DIA; s += 120) {
-      n = passoNeveCopa(n, 120, c.atualizar(new Tempo(calendario as never, { segundos: s }).estado()), folhagemJson);
-      if ((s + 120) % (3 * DIA) === 0) {
-        expect(Math.abs(neveDaCopaNaVolta(s + 120, calendario as never, clima, folhagemJson) - n)).toBeLessThan(0.15);
-        if (n > 0.3) vistas++;
-      }
-    }
-    expect(vistas).toBeGreaterThan(0);
-  });
-
-  it('R26: com o tempo voltado para antes do começo, o inverno de lá também tem neve', async () => {
-    const { neveDaCopaNaVolta, superficieNaVolta } = await import('../src/sim/superficie_volta');
-    const dias = [-20, -15, -10, -5], neve = dias.map((dia) => {
-      const s = new Superficie(CFG, mapa());
-      superficieNaVolta(s, dia * DIA, calendario as never, climaJson as never);
-      return s.neveEm(1.2, 10.4);
-    });
-    expect(Math.max(...neve)).toBeGreaterThan(0.1);
-    expect(Math.max(...dias.map((dia) => neveDaCopaNaVolta(dia * DIA, calendario as never, climaJson as never, folhagemJson)))).toBeGreaterThan(0.1);
-  });
-
-  it('o jogo novo começa com o chão limpo', async () => {
-    const { superficieNaVolta } = await import('../src/sim/superficie_volta');
+describe('o chão do começo', () => {
+  it('o jogo novo começa com o chão limpo', () => {
     const s = new Superficie(CFG, mapa());
-    superficieNaVolta(s, segundosDoJogoNovo(calendario as never), calendario as never, climaJson as never);
+    superficieDoJogoNovo(s, calendario as never);
     expect(s.consumirSujo()).toBe(false);
   });
 });

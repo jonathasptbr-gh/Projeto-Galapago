@@ -9,7 +9,7 @@ import { LINHA_NITIDEZ } from '../src/nitidez';
 import { pxPorUnidade } from '../src/sombra_cache';
 import { SEM_OCLUSAO_PADRAO, pitchSemOclusao } from '../src/sim/camera3d';
 import { MARGEM_JANELA } from '../src/sim/mapa/gerenciador';
-import { pontoVisto } from '../src/sim/marca';
+import { pontoVisto } from '../src/sim/toque';
 import { Rng } from '../src/sim/rng';
 
 const TELAS = [[390, 844], [844, 390]] as const;

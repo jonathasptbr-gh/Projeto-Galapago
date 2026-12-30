@@ -56,7 +56,7 @@ Fechada por enquanto: sete propriedades que valem para tudo, e que elementos, cl
 
 ## Pequenas interações não motivadas (decidido pelo operador)
 
-O que se faz onde se está, sem a sobrevivência e sem evento. **Constantes e reativas:** ninguém pede nada; o jogador mexe e o mundo responde. O mundo precisa ser detalhadamente interativo, e a criatividade do jogador faz o resto.
+O que se faz onde se está, sem evento. **Constantes e reativas:** ninguém pede nada; o jogador mexe e o mundo responde. O mundo precisa ser detalhadamente interativo, e a criatividade do jogador faz o resto.
 
 Três regras que se combinam, em vez de cenas prontas:
 

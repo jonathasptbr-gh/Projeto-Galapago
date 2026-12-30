@@ -12,7 +12,6 @@ import { clone as clonarEsqueleto } from 'three/examples/jsm/utils/SkeletonUtils
 import { describe, expect, it } from 'vitest';
 import { andarModelo, criarLeitorPatas, pousosAVista, ritmoDoLobo, toqueDoLeitor, trajetoReto, type QuadroTrajeto } from '../src/patas_lobo';
 import { InclinacaoDoCorpo } from '../src/sim/inclina_corpo';
-import { porteDoLobo } from '../src/sim/necessidades';
 import {
   CLIPE_LOBO_GALOPE,
   CLIPE_LOBO_PASSO,
@@ -193,13 +192,11 @@ describe('BG2 — na encosta as patas seguem o plano do corpo', () => {
 
 describe('CRIA-02 — o lobo cresce: as patas seguem pousando', () => {
   type Lobo = Awaited<ReturnType<typeof lobo>>;
-  /** A troca de porte do jogo (`sobrevivencia.ts`): escala, pé e um leitor novo com o apoio na escala. */
-  function crescer(w: Lobo, fase: number, base: { escala: number; foot: number; apoio: number[] }): void {
-    const p = porteDoLobo(true, fase, base);
-    w.root.scale.setScalar(p.escala);
-    w.foot = p.foot;
+  /** A troca de porte: escala, pé e um leitor novo com o apoio na escala. */
+  function crescer(w: Lobo, k: number, base: { escala: number; foot: number; apoio: number[] }): void {
+    w.root.scale.setScalar(base.escala * k);
+    w.foot = base.foot * k;
     w.mixer.update(0);
-    const k = p.escala / base.escala;
     w.patas = { ...criarLeitorPatas(w.root, w.foot)!, apoio: base.apoio.map((h) => h * k) as [number, number, number, number] };
   }
   /** Anda como o `main` (`syncViews`), com o toque dado por `toqueDe`; quantas vezes cada pata pousou. */

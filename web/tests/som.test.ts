@@ -4,7 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   BatidaPassada, caiuNaAgua, CHAVE_SOM_LIGADO, CHAVE_SOM_VOLUME, contatoNosEventos, Dor,
-  EstadoSom, escolherPasso, Folego, fogoMaisPerto, ganhoPorDistancia, gravarPrefsSom, lerPrefsSom,
+  EstadoSom, escolherPasso, fogoMaisPerto, ganhoPorDistancia, gravarPrefsSom, lerPrefsSom,
   mixAmbiente, Passada, rotuloSom, rotuloVolume, SEQUENCIA_TESTE, Trovao, VentoDoPulo,
   type ChaoSom,
 } from '../src/sim/som';
@@ -120,29 +120,12 @@ describe('AU1 — dia e noite', () => {
 });
 
 describe('AU1 — criatura', () => {
-  it('corrida longa ofega; descanso devolve; dormindo não ofega', () => {
-    const f = new Folego(DEFS_SOM.criatura.respiracao);
-    let v = 0;
-    for (let i = 0; i < 600; i++) v = f.quadro(1 / 60, true, 1, false);
-    expect(v).toBeGreaterThan(0.5);
-    for (let i = 0; i < 60 * 30; i++) v = f.quadro(1 / 60, false, 1, false);
-    expect(v).toBe(0);
-    expect(f.quadro(1 / 60, false, 0.05, false)).toBeGreaterThan(0);
-    expect(f.quadro(1 / 60, false, 0.05, true)).toBe(0);
-  });
-
-  it('sem a sobrevivência (sono nulo) a corrida longa não ofega', () => {
-    const f = new Folego(DEFS_SOM.criatura.respiracao);
-    for (let i = 0; i < 60 * 60; i++) expect(f.quadro(1 / 60, true, null, false)).toBe(0);
-  });
-
-  it('ganido quando a vida cai de uma vez ou leva golpe, com pausa', () => {
-    const d = new Dor(0.02, 1.5);
-    expect(d.quadro(0.016, 1, false)).toBe(false);
-    expect(d.quadro(0.016, 0.7, false)).toBe(true);
-    expect(d.quadro(0.016, 0.5, false)).toBe(false); // na pausa
-    expect(d.quadro(2, 0.5, true)).toBe(true);
-    expect(d.quadro(2, 0.499, false)).toBe(false); // gasto lento da fome não gane
+  it('ganido quando leva golpe, com pausa', () => {
+    const d = new Dor(1.5);
+    expect(d.quadro(0.016, false)).toBe(false);
+    expect(d.quadro(0.016, true)).toBe(true);
+    expect(d.quadro(0.016, true)).toBe(false); // na pausa
+    expect(d.quadro(2, true)).toBe(true);
   });
 });
 
@@ -268,8 +251,8 @@ describe('AU1b — sons mais sutis', () => {
   };
   const entrada = (over: Partial<EntradaSom>): EntradaSom => ({
     dt: 1 / 60, camera: { pos: { x: 0, y: 5, z: 5 }, frente: { x: 0, y: 0, z: -1 }, cima: { x: 0, y: 1, z: 0 } },
-    criatura: { x: 0, y: 0, z: 0 }, escala: 1, correndo: true, pausa: false, chao: () => chao({ campo: 0.8 }),
-    eventos: [], sinais: null, luzSolar: 1, vento: 0.5, chuva: 0, neve: 0, sopro: null, clarao: 0, aguaEm: () => 0, aguaSom: () => null, quedas: () => [], chaoEm: () => 0, bichos: () => [], fogoPerto: () => null,
+    criatura: { x: 0, y: 0, z: 0 }, escala: 1, correndo: true, chao: () => chao({ campo: 0.8 }),
+    eventos: [], luzSolar: 1, vento: 0.5, chuva: 0, neve: 0, sopro: null, clarao: 0, aguaEm: () => 0, aguaSom: () => null, quedas: () => [], chaoEm: () => 0, bichos: () => [], fogoPerto: () => null,
     ...over,
   });
 

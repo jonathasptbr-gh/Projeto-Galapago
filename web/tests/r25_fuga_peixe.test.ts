@@ -15,9 +15,9 @@ const D = defsPeixeRio();
 const DT = 1 / 30;
 /** Todo peixe vai até onde o mapa da fuga alcança: só o caminho está em prova. */
 const LONGE = { ...DEFS_MICRO, peixe_rio: { ...D, temperamento: { grupos: [{ parte: 1, m: [12, 12] as [number, number] }], susto_varia: 0, susto_x: [1, 1] as [number, number], velocidade_x: [1, 1] as [number, number], reacao_s: [0, 0] as [number, number] } } };
-const ctx: ContextoMicro = { estacao: 0, noite: false, dias: 0, come: () => false, comFome: true };
+const ctx: ContextoMicro = { estacao: 0, noite: false, dias: 0 };
 const ela = (x: number, z: number, o: Partial<JogadorMicro> = {}): JogadorMicro => ({
-  x, z, movendo: true, correndo: false, noAr: false, nadando: false, escondida: false, ...o,
+  x, z, movendo: true, correndo: false, noAr: false, escondida: false, ...o,
 });
 type P = { x: number; z: number };
 const lido = (m: AguaDaFuga, x: number, z: number): MapaDeFuga => {
@@ -123,7 +123,7 @@ describe('R25 — a ida e a volta', () => {
     const { mf, b, so } = sozinho(2, 0);
     let x = b.x, z = b.z, visto = '', andouVoltando = 0;
     const passo = (j: JogadorMicro): void => {
-      mf.passo(DT, j, ctx, m, null);
+      mf.passo(DT, j, ctx, m);
       so();
       const d = Math.hypot(b.x - x, b.z - z);
       expect(d).toBeLessThanOrEqual(DEFS_MICRO.especies.peixe.fuga_ms * DT + 1e-6);
@@ -152,7 +152,7 @@ describe('R25 — a ida e a volta', () => {
 
   it('assustado antes de a água estar lida, já foge para algum lado', () => {
     const { mf, b } = sozinho(2, 0);
-    mf.abalo({ tipo: 'pouso', x: 1, z: 0 }, ela(1, 0), ctx, m, []);
+    mf.abalo({ tipo: 'pouso', x: 1, z: 0 }, m);
     expect(b.estado).toBe('fugindo');
     expect(b.rota!.length).toBeGreaterThan(0);
   });
@@ -166,7 +166,7 @@ describe('R25 — a ida e a volta', () => {
     b.z = b.casaZ = 0;
     const agua = cena.getObjectByName('microfauna-agua') as THREE.InstancedMesh, dados = agua.geometry.getAttribute('aDado') as THREE.InstancedBufferAttribute, mat = new THREE.Matrix4(), p = new THREE.Vector3();
     const quadro = (j: JogadorMicro): { x: number; y: number; alfa: number } | null => {
-      v.quadro(DT, j, ctx, mundo, null);
+      v.quadro(DT, j, ctx, mundo);
       for (const id of v.sim.bichos.keys()) if (id !== b.id) v.sim.bichos.delete(id);
       // O corpo (tipo 0) mais perto de onde ele está (os outros do anel somem onde estavam).
       let q: { x: number; y: number; alfa: number } | null = null, dMin = 1.5;
@@ -206,9 +206,9 @@ describe('R25 — os casos vizinhos da fuga', () => {
     mf.bichos.clear();
     const peixes = casas.map(([x, z], k) => ({ ...modelo, id: `teste:peixe${k}`, x, z, casaX: x, casaZ: z }) as Bicho);
     for (const p of peixes) mf.bichos.set(p.id, p);
-    for (const p of peixes) mf.abalo({ tipo: 'cratera', x: p.x - 1, z: p.z }, calmo(-6, 0), ctx, m, []);
+    for (const p of peixes) mf.abalo({ tipo: 'cratera', x: p.x - 1, z: p.z }, m);
     for (let t = 0; t < 8; t += DT) {
-      mf.passo(DT, calmo(-6, 0), ctx, m, null);
+      mf.passo(DT, calmo(-6, 0), ctx, m);
       for (const id of mf.bichos.keys()) if (!id.startsWith('teste:peixe')) mf.bichos.delete(id);
       for (const p of peixes) if (p.estado === 'escondido') expect(Math.min(...[1, 14, -14].map((z) => Math.hypot(p.x - 10, p.z - z))), p.id).toBeLessThan(0.5);
     }
@@ -217,12 +217,12 @@ describe('R25 — os casos vizinhos da fuga', () => {
 
   it('ela entra no caminho: ele escolhe outro, sem passar por ela', () => {
     const { mf, b, so } = sozinho(1, 0), m = comJuncos((x) => (x < 0 ? 0 : 0.4), [...feixe(12, 0), ...feixe(5, 10)]);
-    for (let t = 0; t < 2; t += DT) { mf.passo(DT, calmo(-8, 0), ctx, m, null); so(); }
-    mf.abalo({ tipo: 'pouso', x: 0, z: -1 }, calmo(-8, 0), ctx, m, []);
+    for (let t = 0; t < 2; t += DT) { mf.passo(DT, calmo(-8, 0), ctx, m); so(); }
+    mf.abalo({ tipo: 'pouso', x: 0, z: -1 }, m);
     const alvo = { x: b.refX, z: b.refZ }, meio = { x: (1 + alvo.x) / 2, z: alvo.z / 2 };
     let perto = Infinity;
     for (let t = 0; t < 8 && b.estado !== 'escondido'; t += DT) {
-      mf.passo(DT, calmo(meio.x, meio.z), ctx, m, null);
+      mf.passo(DT, calmo(meio.x, meio.z), ctx, m);
       so();
       perto = Math.min(perto, Math.hypot(b.x - meio.x, b.z - meio.z));
     }
@@ -235,9 +235,9 @@ describe('R25 — os casos vizinhos da fuga', () => {
     let seco = false;
     const m = comJuncos((x) => (x < 0 || (seco && x > 5.5 && x < 7.5) ? 0 : 0.4), [...feixe(10, 0), ...feixe(3, 7)]);
     const { mf, b, so } = sozinho(2, 0), muda = mf as unknown as { aguaDaFugaMudou(x: number, z: number, m: MundoMicro): void };
-    const rodar = (s: number, j: JogadorMicro, ate = ''): void => { for (let t = 0; t < s && b.estado !== ate; t += DT) { mf.passo(DT, j, ctx, m, null); so(); } };
+    const rodar = (s: number, j: JogadorMicro, ate = ''): void => { for (let t = 0; t < s && b.estado !== ate; t += DT) { mf.passo(DT, j, ctx, m); so(); } };
     rodar(2, calmo(-8, 0));
-    mf.abalo({ tipo: 'pouso', x: 1, z: -1 }, calmo(-8, 0), ctx, m, []);
+    mf.abalo({ tipo: 'pouso', x: 1, z: -1 }, m);
     expect(b.refX).toBeGreaterThan(9);
     rodar(0.3, calmo(-8, 0));
     seco = true;
@@ -324,13 +324,13 @@ describe('CB7 — o temperamento de cada peixe', () => {
     const dois = [0.13, 0.71].map((fase, k) => ({ ...modelo, id: `teste:peixe${k}`, fase, x: 3, z: 0, casaX: 3, casaZ: 0 }) as Bicho);
     for (const p of dois) mf.bichos.set(p.id, p);
     const parada = ela(0.5, 0, { movendo: false });
-    mf.abalo({ tipo: 'pouso', x: 1, z: 0 }, parada, ctx, m, []);
-    for (let t = 0; t < 0.5; t += DT) mf.passo(DT, parada, ctx, m, null);
+    mf.abalo({ tipo: 'pouso', x: 1, z: 0 }, m);
+    for (let t = 0; t < 0.5; t += DT) mf.passo(DT, parada, ctx, m);
     expect(dois.map((p) => p.sustos)).toEqual([1, 1]);
     const andou = dois.map((p) => Math.hypot(p.x - 3, p.z));
     expect(Math.abs(andou[0] - andou[1])).toBeGreaterThan(0.05);
     // O segundo abalo no meio da fuga não é outro susto.
-    mf.abalo({ tipo: 'pouso', x: 1, z: 0 }, parada, ctx, m, []);
+    mf.abalo({ tipo: 'pouso', x: 1, z: 0 }, m);
     expect(dois.map((p) => p.sustos)).toEqual([1, 1]);
   });
 });
@@ -344,12 +344,12 @@ describe('CB7 — o temperamento no jogo (`passo`, `abalo`, a mira do bote)', ()
     mf.chamar(3, 0, { prof: () => 0.3, bioma: () => 'planicie', junco: () => null });
     const b = mf.bichos.get('teste:peixe')!;
     Object.assign(b, { x: 3, casaX: 3, z: 0, casaZ: 0, fase });
-    const passo = (j = longe): void => { mf.passo(DT, j, ctx, m, null); for (const id of mf.bichos.keys()) if (id !== b.id) mf.bichos.delete(id); };
+    const passo = (j = longe): void => { mf.passo(DT, j, ctx, m); for (const id of mf.bichos.keys()) if (id !== b.id) mf.bichos.delete(id); };
     for (let t = 0; t < 2; t += DT) passo();
     Object.assign(b, { x: 3, z: 0 });
     return { mf, b, passo };
   };
-  const susto = (mf: Microfauna, m: MundoMicro): void => mf.abalo({ tipo: 'pouso', x: 1, z: 0 }, longe, ctx, m, []);
+  const susto = (mf: Microfauna, m: MundoMicro): void => mf.abalo({ tipo: 'pouso', x: 1, z: 0 }, m);
 
   it('com juncos a 2, 5 e 9 m, cada um vai até onde o temperamento manda', () => {
     const m = comJuncos(lago, [...feixe(5, 0), ...feixe(8, 0), ...feixe(12, 0)]);
@@ -367,13 +367,12 @@ describe('CB7 — o temperamento no jogo (`passo`, `abalo`, a mira do bote)', ()
     expect(f(feixe(5.2, 0)).x).toBeGreaterThan(4.6);
   });
 
-  it('a demora e a velocidade são as dele, e a mira do bote acerta onde ele vai estar', () => {
+  it('a demora e a velocidade são as dele', () => {
     const m = comJuncos(lago, feixe(12, 0));
     for (const f of fases.filter((q) => tem(q).alcance > 9.5).slice(0, 5)) {
       const { mf, b, passo } = peixe(f, m), t = tem(f), de = { x: 3, z: 0 };
       susto(mf, m);
       let espera = 0, x = b.x, z = b.z, veloz = 0;
-      const mira = mf.alvoDoBote({ x: 1, z: 0 }, { x: 1, z: 0 }, 9, 0.6, { ...ctx, come: () => true })!;
       for (let k = 0; k < Math.round(0.6 / DT); k++) {
         passo();
         const d = Math.hypot(b.x - x, b.z - z);
@@ -383,7 +382,6 @@ describe('CB7 — o temperamento no jogo (`passo`, `abalo`, a mira do bote)', ()
       }
       expect(Math.abs(espera - t.reacao)).toBeLessThan(DT + 1e-6);
       expect(veloz).toBeCloseTo(PE.fuga_ms * t.velocidade, 2);
-      expect(Math.hypot(mira.x - b.x, mira.z - b.z)).toBeLessThan(0.2);
     }
   });
 

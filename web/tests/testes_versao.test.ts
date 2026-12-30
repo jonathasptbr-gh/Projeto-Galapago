@@ -1,6 +1,5 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { CHAVE_VIDA } from '../src/sim/salvar_vida';
 import {
   CHAVES_APOSENTADAS,
   apagarChavesAposentadas,
@@ -30,7 +29,7 @@ describe('testes da versão (⚙ MEDIÇÃO E TESTES)', () => {
       'testePorDoSol', 'testeNoiteVagalumes', 'testeLuaCheia', 'testeMeiaLua', 'testeLuaNova', 'testePrimavera', 'testeVirada', 'testeRajada', 'testeSoproPulo', 'testeSons',
     ]);
     // TESTES DA VERSÃO: só escolhas abertas e entregas ainda não vistas.
-    expect(ids(corte('id="testesBox"', 'id="necessidades"'))).toEqual([]);
+    expect(ids(corte('id="testesBox"', 'id="fpsTela"'))).toEqual(['frutosMaduros', 'frutosApodrecer', 'chamarMicro']);
     // Sem botão, o subgrupo inteiro some, com o título.
     expect(readFileSync(new URL('../src/style.css', import.meta.url), 'utf8')).toContain('#testesBox:not(:has(button)) { display: none; }');
     // T1b: o aprovado no teste guiado sai com o liga/desliga (RT1: AC13, B45c, R14b, R14c; RT2: AC15).
@@ -52,7 +51,7 @@ describe('testes da versão (⚙ MEDIÇÃO E TESTES)', () => {
 
   it('os aposentados: a escolha guardada some, ninguém mais a lê, e o save e as escolhas vivas ficam', () => {
     const guardado = new Map<string, string>(CHAVES_APOSENTADAS.map((c) => [c, '0']));
-    const vivas = [CHAVE_VIDA, 'galapago-save-42', 'galapago-camera-auto'];
+    const vivas = ['galapago-save-42', 'galapago-camera-auto'];
     for (const c of vivas) guardado.set(c, 'x');
     const url = '?nitidez=0&fxaaAlta=0&laminaMinima=0&cartaoAjustado=0&cartaoAjustadoCopas=1&ordemOpacos=0&mediump=0&subBosque=1&tetoSombra=8&contornoLinha=1&espumaCorrenteza=0&rastroV=0&contrasteCriatura=0&aguaAcertos=0&pocaNaGrama=0&boiaReage=0&cameraProxima=0'
       + '&arvoreCaida=0&folhaEspecie=0&folhasChao=0&cameraFrente=0&furoCopas=0&contatoCorrida=0&tremor=0&urze=0&somAmbiente=0&ventoVisivel=0&pocasPorMudanca=0&reflexoEnxuto=0';
@@ -82,12 +81,11 @@ describe('testes da versão (⚙ MEDIÇÃO E TESTES)', () => {
   it('AC21: nenhum módulo lê preferência nova sem passar pelo ensaio', () => {
     // Toda leitura direta de preferência em web/src foi pensada para o ensaio: as escolhas
     // visuais e de jogo por `lerEscolhaDoJogador`; as daqui são desligadas, fixas ou
-    // puladas no ensaio (save, vida), ou não mudam o quadro (som).
+    // puladas no ensaio (save), ou não mudam o quadro (som).
     const permitidas = new Set([
       'main.ts: lerPreferencia(CHAVE_MODO)', "main.ts: lerPreferencia('galapago-camera-auto')",
       "main.ts: lerPreferencia('galapago-velocidade')", "main.ts: lerPreferencia('galapago-sens-traco')",
       'main.ts: lerPreferencia(chaveSave(semente)', 'main.ts: lerPreferencia(chave)',
-      'salvar_vida_view.ts: lerPreferencia(CHAVE_VIDA)',
       // A posse do save entre abas: o ensaio nem a toma.
       'dono_do_save.ts: lerPreferencia(CHAVE_DONO)',
       // A última semente só aparece na tela de abertura, que o ensaio pula.

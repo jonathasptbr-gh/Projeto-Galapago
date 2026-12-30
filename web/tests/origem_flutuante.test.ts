@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { separarTranslacaoDaVista, somarRestoNaProjecao } from '../src/origem_render';
 import { ALTURA_CAMERA_MIN, CameraRig } from '../src/controls';
-import { DIST_POLO } from '../src/sim/mapa/temperatura';
 import { alturaJogoEm } from '../src/sim/mapa/altura_jogo';
 import { gerarJanela } from '../src/sim/mapa/janela';
 import { alturaEm } from '../src/sim/niveis';
@@ -14,6 +13,9 @@ import { LIMITE_COORDENADA } from '../src/sim/mapa/campo';
  * e por último w. O "tremor" é quanto o erro de um vértice FIXO na tela muda
  * de um quadro para outro enquanto a câmera anda.
  */
+
+/** A distância (células) da origem ao polo (GL0). */
+const POLO = 100_000;
 
 type V4 = [number, number, number, number];
 const f = Math.fround;
@@ -120,7 +122,7 @@ describe('GL1 — origem flutuante do desenho', () => {
 
   for (const fma of [false, true]) {
     it(`a ~100 mil células o mundo não treme com a vista partida (${fma ? 'com' : 'sem'} fma)`, () => {
-      const longe = new THREE.Vector3(DIST_POLO + 0.31, 4.2, DIST_POLO - 0.77);
+      const longe = new THREE.Vector3(POLO + 0.31, 4.2, POLO - 0.77);
       const sem = medirTremor(longe, false, fma);
       const com = medirTremor(longe, true, fma);
       // Sem a partição: tremor de ~1/100 de célula (1–3 px na pinça mais próxima).
@@ -138,8 +140,8 @@ describe('GL1 — origem flutuante do desenho', () => {
   }
 
   it('a simulação a ~100 mil células: janela, relevo e altura batem como na origem', () => {
-    expect(DIST_POLO * 3).toBeLessThan(LIMITE_COORDENADA);
-    for (const [ox, oz] of [[0, 0], [0, DIST_POLO], [-DIST_POLO, -DIST_POLO], [99_984, 100_000]] as const) {
+    expect(POLO * 3).toBeLessThan(LIMITE_COORDENADA);
+    for (const [ox, oz] of [[0, 0], [0, POLO], [-POLO, -POLO], [99_984, 100_000]] as const) {
       const mapa = gerarJanela(ox, oz);
       expect(mapa.origem).toEqual([ox, oz]);
       const relevo = mapa.relevo!;

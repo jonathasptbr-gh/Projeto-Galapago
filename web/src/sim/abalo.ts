@@ -31,8 +31,6 @@ export interface Abalo {
 export interface DefsReacao {
   /** O raio do susto de cada tipo (m). */
   raio: Record<TipoAbalo, number>;
-  /** O pulo em cheio: o bicho do chão a até isto do pouso vira comida (o bote usa `captura.raio_bote_m`). */
-  cheio_m: number;
   /** Até onde o bicho do chão procura abrigo, para o lado de fora do susto (m). */
   abrigo_busca_m: number;
   /** O fogo: queima a até `queima_m` do impacto durante `queima_s` s, e em toda célula em chamas. */

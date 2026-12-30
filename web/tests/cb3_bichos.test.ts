@@ -20,9 +20,9 @@ import { DEFS_REACAO } from '../src/sim/abalo';
 const SEMENTES = [42, 7, 1234, 5, 9001];
 const DT = 1 / 15;
 const VISTA = DEFS_MICRO.populacao.vista_m;
-const ctx = (o: Partial<ContextoMicro> = {}): ContextoMicro => ({ estacao: 0, noite: false, dias: 0, come: () => true, comFome: true, ...o });
+const ctx = (o: Partial<ContextoMicro> = {}): ContextoMicro => ({ estacao: 0, noite: false, dias: 0, ...o });
 const parada = (o: Partial<JogadorMicro> = {}): JogadorMicro => ({
-  x: 0, z: 0, movendo: false, correndo: false, noAr: false, nadando: false, escondida: true, ...o,
+  x: 0, z: 0, movendo: false, correndo: false, noAr: false, escondida: true, ...o,
 });
 /** Uma mata rala: uma copa a cada 9 m, com o poleiro a 2,5 m do chão. */
 const copa = (x: number, z: number, raio: number): { x: number; z: number; raio: number; topo: number } | null => {
@@ -52,20 +52,20 @@ describe('r2_fauna-1 — o vento não esvazia a mata', () => {
     const mf = new Microfauna(semente);
     const passaros = (): Bicho[] => [...mf.bichos.values()].filter((b) => b.esp === 'passaro');
     const deCasa = (): number => Math.max(...passaros().map((b) => Math.hypot(b.x - b.casaX, b.z - b.casaZ)));
-    for (let t = 0; t < 3; t += DT) mf.passo(DT, parada(), ctx(), mata, null);
+    for (let t = 0; t < 3; t += DT) mf.passo(DT, parada(), ctx(), mata);
     const antes = passaros().length;
     expect(antes).toBeGreaterThan(5);
     let voou = false;
     for (let t = 0; t < 100; t += DT) {
       // (rajadas de 8 s sobre um vento que nunca para)
       const f = DEFS_REACAO.limiar * (t % 16 < 8 ? 2.2 : 1.1);
-      mf.passo(DT, parada(), ctx(), mata, null, { vento: () => ({ x: f, z: f * 0.3 }) });
+      mf.passo(DT, parada(), ctx(), mata, { vento: () => ({ x: f, z: f * 0.3 }) });
       voou ||= passaros().some((b) => b.trajeto);
       expect(deCasa()).toBeLessThanOrEqual(DEFS_REACAO.deriva_max_m + 2);
     }
     expect(voou).toBe(true);
     expect(passaros().length).toBe(antes);
-    for (let t = 0; t < 90; t += DT) mf.passo(DT, parada(), ctx(), mata, null);
+    for (let t = 0; t < 90; t += DT) mf.passo(DT, parada(), ctx(), mata);
     expect(passaros().filter((b) => Math.hypot(b.x - b.casaX, b.z - b.casaZ) < 3).length).toBeGreaterThan(antes * 0.6);
   });
 });
@@ -78,7 +78,7 @@ describe('r2_fauna-2 — a virada do dia não troca os bichos à vista', () => {
       let antes: Map<string, Visto> | null = null;
       const passo = (n: boolean): string[] => {
         const c: ContextoCena = { posicao: 1, noite: n };
-        mf.passo(DT, parada(), ctx({ noite: n, estacao: 1 }), m, null);
+        mf.passo(DT, parada(), ctx({ noite: n, estacao: 1 }), m);
         cv.passo(DT, parada(), c, m);
         const agora = vistos([...mf.bichos.values(), ...cv.seres.values()]);
         const out = antes ? estalos(antes, agora, 0, 0, VISTA - 1) : [];
@@ -110,7 +110,7 @@ describe('vento, chuva, sustos e a virada do dia juntos', () => {
         const clima = { ...SEM_CLIMA, ...(temporal ? { chuva: 1, tempestade: 1, vento: 0.9 } : {}) };
         if (anda) x += 3 * DT;
         const abalos = Math.abs(t % 11) < DT ? [{ tipo: 'agua' as const, x: x + 3, z: 1 }] : [];
-        mf.passo(DT, parada({ x, movendo: anda, escondida: !anda }), ctx({ noite: t % 80 > 45, clima, come: () => false }), m, null, {
+        mf.passo(DT, parada({ x, movendo: anda, escondida: !anda }), ctx({ noite: t % 80 > 45, clima }), m, {
           abalos, vento: () => ({ x: temporal && t % 16 < 8 ? DEFS_REACAO.limiar * 2.2 : 0, z: 0 }),
         });
         const agora = vistos(mf.bichos.values());
@@ -171,7 +171,7 @@ describe('r3_codigo_novo-1 — a poça da chuva perto de cratera', () => {
       for (let t = 0; t < s; t += DT) {
         chover(agua, chuva, DT, Math.round(t / DT));
         agua.passo(DT);
-        mf.passo(DT, j, ctx(), m, null);
+        mf.passo(DT, j, ctx(), m);
         cv.passo(DT, j, { posicao: 0, noite: false }, m);
         // (o sapo e a libélula são da água: vão com ela)
         const terra = [...mf.bichos.values(), ...cv.seres.values()].filter((b) => b.esp !== 'sapo' && b.esp !== 'libelula');
@@ -211,61 +211,16 @@ describe('r2_fauna-7 — o pássaro não pousa na água', () => {
         if (b.esp !== 'passaro' || Math.abs(b.x) > 11) continue;
         const a = (k / 8) * Math.PI * 2;
         const j = parada({ x: b.x + Math.cos(a) * 1.5, z: b.z + Math.sin(a) * 1.5, movendo: true, escondida: false });
-        mf.passo(DT, j, ctx(), m, null);
+        mf.passo(DT, j, ctx(), m);
         if (b.estado !== 'fugindo') continue;
         voos++;
         for (let t = 0; t < 12 && mf.bichos.has(b.id); t += DT) {
-          mf.passo(DT, parada({ x: j.x, z: j.z }), ctx(), m, null);
+          mf.passo(DT, parada({ x: j.x, z: j.z }), ctx(), m);
           if (!b.trajeto && b.poleiroY === null) expect(m.prof(b.x, b.z)).toBe(0);
         }
       }
     }
     expect(voos).toBeGreaterThan(2);
-  });
-});
-
-describe('r2_fauna-6 — o pássaro no alto da copa', () => {
-  it.each(SEMENTES)('semente %i: o bote do chão só pega o que está ao alcance do pulo', (semente) => {
-    let noAlto = 0, noChao = 0, noGalho = 0;
-    for (const poleiro of ['casa', 'galho', 'chao'] as const) {
-      const mf = new Microfauna(semente);
-      mf.refazer(0, 0, mata, ctx());
-      mf.passo(DT, parada({ alcanceAlto: 1.3 }), ctx(), mata, null);
-      for (const b of [...mf.bichos.values()]) {
-        if (b.esp !== 'passaro' || b.poleiroY === null || b.trajeto || b.estado !== 'livre') continue;
-        if (poleiro === 'chao') b.poleiroY = null;
-        if (poleiro === 'galho') b.poleiroY = 0.6;
-        const j = parada({ x: b.x, z: b.z, noAr: true, escondida: false, alcanceAlto: 1.3 });
-        const mira = mf.alvoDoBote({ x: b.x - 1, z: b.z }, { x: 1, z: 0 }, 1.05, 0, ctx());
-        const pegou = mf.passo(0.001, j, ctx(), mata, { x: b.x, z: b.z }).some((c) => c.id === b.id);
-        expect(pegou).toBe(poleiro !== 'casa');
-        if (poleiro === 'casa') {
-          noAlto++;
-          expect(mira?.x === b.x && mira.z === b.z).toBe(false);
-        } else if (poleiro === 'chao') noChao++;
-        else noGalho++;
-      }
-    }
-    expect(Math.min(noAlto, noChao, noGalho)).toBeGreaterThan(0);
-  });
-
-  it.each(SEMENTES)('semente %i: em voo, pega-se quem está baixo; no alto do arco, não', (semente) => {
-    let alto = 0, baixo = 0;
-    for (const quando of [0.02, 0.5]) {
-      const mf = new Microfauna(semente), m = { ...mata, copa: undefined };
-      mf.refazer(0, 0, m, ctx());
-      for (const b of [...mf.bichos.values()].filter((q) => q.esp === 'passaro')) {
-        const j = parada({ x: b.x + 1.5, z: b.z, movendo: true, escondida: false, alcanceAlto: 1.3 });
-        mf.passo(0.001, j, ctx(), m, null);
-        if (!b.trajeto) continue;
-        mf.passo(b.trajeto.dur * quando, parada({ ...j, noAr: true }), ctx(), m, null);
-        const pegou = mf.passo(0.0001, parada({ x: b.x, z: b.z, noAr: true, alcanceAlto: 1.3 }), ctx(), m, { x: b.x, z: b.z }).some((c) => c.id === b.id);
-        expect(pegou).toBe(b.voo <= 1.3);
-        if (pegou) baixo++;
-        else alto++;
-      }
-    }
-    expect(Math.min(alto, baixo)).toBeGreaterThan(0);
   });
 });
 
@@ -289,7 +244,7 @@ describe('r2_fauna-8 — o rato que volta para casa', () => {
     let ant: number | null = null, pior = 0, andou = 0;
     for (let t = 0; t < 40; t += 1 / 60) {
       const x = rato.x, z = rato.z;
-      v.quadro(1 / 60, parada({ x: -8 }), ctx(), m, null);
+      v.quadro(1 / 60, parada({ x: -8 }), ctx(), m);
       andou += Math.hypot(rato.x - x, rato.z - z);
       expect(malha.count).toBe(1);
       const g = giros(malha)[0];
@@ -341,10 +296,10 @@ describe('r3_enchente-2 — o sapo na cheia', () => {
     for (const id of [...v.sim.bichos.keys()]) if (!sapos.some((b) => b.id === id)) v.sim.bichos.delete(id);
     // (o anel não se relê nestes dois quadros: só os sapos)
     (v.sim as unknown as { refazS: number }).refazS = 9;
-    v.quadro(0.001, parada({ x: -6, z }), ctx({ noite: true }), m, null);
+    v.quadro(0.001, parada({ x: -6, z }), ctx({ noite: true }), m);
     const antes = Math.min(...formas());
     cheia = 0.15;
-    v.quadro(0.001, parada({ x: -6, z }), ctx({ noite: true }), m, null);
+    v.quadro(0.001, parada({ x: -6, z }), ctx({ noite: true }), m);
     expect(Math.min(...formas()) - antes).toBeCloseTo(0.15, 3);
   });
 });

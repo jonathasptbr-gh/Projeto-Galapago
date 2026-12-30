@@ -1,20 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import acoesJson from '../../dados/acoes.json';
 import gestosJson from '../../dados/gestos.json';
-import necessidadesJson from '../../dados/necessidades.json';
 import terrenosJson from '../../dados/terrenos.json';
 import { montar } from '../src/sim/alvos';
 import { type Colisor, colisoresDe, distanciaAoEixo } from '../src/sim/contato';
 import { Corpo, type Defs } from '../src/sim/corpo';
-import { CicloDeVida, TRACOS, type DefsFases, type Opcao } from '../src/sim/fases';
 import { Gestos } from '../src/sim/gestos';
-import { Recusas, decidirIda } from '../src/sim/instinto';
 import { Mundo, type Terrenos } from '../src/sim/mundo';
 import { Rng } from '../src/sim/rng';
 import { type Vec2, distance, v2 } from '../src/sim/vec';
 import { Boneco } from './boneco';
 
-/** As decisões do operador na caça a bugs: câmera lenta do traço, bote e tronco, teto das luas, beber com fome, golpe do traço. */
+/** As decisões do operador na caça a bugs: câmera lenta do traço, bote e tronco, golpe do traço. */
 
 const PX = 32, DT = 1 / 60;
 const SEMENTES = Array.from({ length: 24 }, (_, i) => i + 1);
@@ -115,52 +112,6 @@ describe('o bote e o tronco de árvore em pé', () => {
     a.c.comandar({ acao: 'pular', alvo: a.c.pos, pontos: [] } as never, a.m, []);
     for (let k = 0; k < 60 && a.c.noAr(); k++) a.c.passo(DT, a.m, []);
     expect(distance(de2, a.c.pos)).toBeCloseTo(a.alcance, 0);
-  });
-});
-
-describe('as melhoras das luas têm teto', () => {
-  const F = necessidadesJson.fases as unknown as DefsFases;
-  const adulta = F.fases[F.fases.length - 1];
-
-  it.each(SEMENTES)('semente %i: muitas luas de adulta não passam do teto, e o começo não muda', (s) => {
-    const rng = new Rng(s);
-    const c = new CicloDeVida(F, 100, () => rng.range(0, 1));
-    c.idadeDias = F.lua_dias * 2;
-    const somas = Object.fromEntries(TRACOS.map((t) => [t, 0])) as Record<(typeof TRACOS)[number], number>;
-    const gasto: Record<string, number> = {};
-    for (let lua = 0; lua < 80; lua++) {
-      for (const v of Object.keys(F.vivencias)) if (rng.range(0, 1) < 0.5) c.semana[v as never] = rng.range(1, 30) as never;
-      const m = c.trocarLua('desempenho').mudanca as Opcao | null;
-      if (!m) continue; // semana sem vivência
-      for (const t of TRACOS) somas[t] += m.numeros[t] ?? 0;
-      for (const [k, x] of Object.entries(m.receita)) gasto[k] = (gasto[k] ?? 1) * x;
-      for (const t of TRACOS) {
-        const teto = F.teto_melhoras[t];
-        expect(c.fator(t)).toBeCloseTo(adulta[t] * (1 + Math.min(teto, somas[t])), 9);
-        expect(c.noTeto(t)).toBe(somas[t] > teto - 1e-6); // a soma de decimais chega a 0,4999…
-      }
-      const r = c.receita();
-      for (const [k, x] of Object.entries(gasto)) expect(r[k]).toBeCloseTo(Math.max(F.receita_min, x), 9);
-    }
-    expect(TRACOS.some((t) => c.noTeto(t))).toBe(true);
-  });
-
-  it('o arquétipo e o elemento cabem inteiros, com folga para a adulta', () => {
-    for (const t of TRACOS) {
-      const maior = (tema: 'arquetipo' | 'elemento' | 'desempenho'): number => Math.max(...Object.values(F.temas[tema].opcoes).map((o) => o.numeros[t] ?? 0));
-      expect(maior('arquetipo') + maior('elemento') + maior('desempenho')).toBeLessThanOrEqual(F.teto_melhoras[t]);
-    }
-  });
-});
-
-describe('bebendo com fome', () => {
-  const I = necessidadesJson.instinto as never, A = necessidadesJson.afinidade as never;
-  const base = { ocupada: false, saciada: false, marcada: null, instinto: { especie: 'amora' }, forca: 1, efetiva: 1, recusas: new Recusas() };
-
-  it('o instinto espera; a marca do jogador vale', () => {
-    expect(decidirIda({ ...base, bebe: false }, I, A)).toEqual({ ir: true, por: 'instinto' });
-    expect(decidirIda({ ...base, bebe: true }, I, A)).toEqual({ ir: false });
-    expect(decidirIda({ ...base, bebe: true, marcada: { especie: 'amora' } }, I, A)).toEqual({ ir: true, por: 'marca' });
   });
 });
 

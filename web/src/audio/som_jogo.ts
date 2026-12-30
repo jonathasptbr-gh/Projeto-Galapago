@@ -2,8 +2,8 @@
  * AU1 — o som do jogo: lê o estado (o `main` entrega um retrato curto por
  * quadro), decide com `sim/som.ts` e manda o `MotorSom` tocar.
  *
- * Criatura: passos por terreno, comer, beber, respiração cansada, ganido de
- * dor, o sono, a queda na água e o vento do pulo. Ambiente: vento, chuva,
+ * Criatura: passos por terreno, ganido de dor, a queda na água e o vento do
+ * pulo (comer, beber, ofego e dormir só tocam no TESTAR SONS). Ambiente: vento, chuva,
  * trovão, água de queda rápida (`sim/som_ambiente`), a voz de cada bicho
  * em volta (`sim/som_bichos`) e o fogo.
  * Sem música e sem os sons da interface (por enquanto).
@@ -11,8 +11,8 @@
 import defsJson from '../../../dados/audio.json';
 import { gravarPreferencia, lerPreferencia } from '../armazenamento';
 import {
-  BatidaPassada, caiuNaAgua, ANDANDO_NO_TESTE, compassoDoTeste, contatoNosEventos, Dor, EstadoSom, escolherPasso, Folego,
-  ganhoPorDistancia, gravarPrefsSom, lerPrefsSom, mordidasNovas, Passada,
+  BatidaPassada, caiuNaAgua, ANDANDO_NO_TESTE, compassoDoTeste, contatoNosEventos, Dor, EstadoSom, escolherPasso,
+  ganhoPorDistancia, gravarPrefsSom, lerPrefsSom, Passada,
   SEQUENCIA_TESTE, Trovao, VentoDoPulo,
   type ChaoSom, type Distancia, type ItemTeste, type PontoPerto, type PrefsSom, type TipoPasso,
 } from '../sim/som';
@@ -23,16 +23,6 @@ import type { SoproDoBote } from '../sim/sopro';
 import { MotorSom, type GolpeVivo, type Ponto3 } from './motor_som';
 
 export const DEFS_SOM = defsJson;
-
-/** O que a sobrevivência conta ao som (`Sobrevivencia.sinaisSom`). */
-export interface SinaisSom {
-  bebendo: boolean;
-  dormindo: boolean;
-  /** Mordidas desde o começo (frutos, grama, presa, microfauna). */
-  mordidas: number;
-  vida: number;
-  sono: number;
-}
 
 export interface EntradaSom {
   dt: number;
@@ -46,13 +36,9 @@ export interface EntradaSom {
    * o passo sai nas `batidas` da passada. Ausente: o passo pela distância andada.
    */
   passada?: { clipe: string; fase: number } | null;
-  /** Relatório aberto: o corpo parou. */
-  pausa: boolean;
   /** O chão sob a criatura (só lido quando sai um passo). */
   chao: () => ChaoSom | null;
   eventos: readonly string[];
-  /** `null` com a sobrevivência desligada. */
-  sinais: SinaisSom | null;
   luzSolar: number;
   vento: number;
   chuva: number;
@@ -94,8 +80,7 @@ export class SomJogo {
   /** Contadores (o registro e os testes leem). */
   passos = 0;
   rocares = 0;
-  private readonly folego = new Folego(DEFS_SOM.criatura.respiracao);
-  private readonly dor = new Dor(DEFS_SOM.criatura.ganido.queda_vida, DEFS_SOM.criatura.ganido.pausa_s);
+  private readonly dor = new Dor(DEFS_SOM.criatura.ganido.pausa_s);
   private readonly dist: Distancia = DEFS_SOM.distancia;
   private ultimo: Ponto3 | null = null;
   /** Onde soam a água e o fogo: um objeto fixo por camada (o motor guarda a referência). */
@@ -108,8 +93,6 @@ export class SomJogo {
   private readonly pedidas = new WeakSet<VozDeBicho>();
   /** R30: o ambiente que segue o lugar. */
   readonly area = new AmbienteDaArea(DEFS_SOM.area, DEFS_SOM.ambiente, DEFS_SOM.distancia);
-  private mordidas: number | null = null;
-  private goleS = 0;
   private buscaS = 0;
   private fogo: (PontoPerto & { n: number }) | null = null;
   private sementeGolpe = 1;
@@ -134,6 +117,7 @@ export class SomJogo {
     // Só o TESTAR SONS a toca: no jogo a coluna sai da camada 'queda', com a taxa dela.
     this.motor.camada('coluna', a.agua.arquivo, true, DEFS_SOM.area.queda.taxa_coluna, 16000);
     this.motor.camada('fogo', a.fogo.arquivo, true);
+    // Estas duas também: no jogo ela ainda não cansa nem dorme.
     this.motor.camada('respiracao', c.respiracao.arquivo, true, c.respiracao.taxa);
     this.motor.camada('dormir', c.dormir.arquivo, true, c.dormir.taxa, c.dormir.corte_hz);
   }
@@ -204,14 +188,6 @@ export class SomJogo {
   private rocar(pos: Ponto3, volume: number): void {
     this.golpe(DEFS_SOM.passos.rocar, pos, volume, 0.08);
     this.rocares++;
-  }
-
-  private comer(pos: Ponto3, volume: number): void {
-    this.golpe(DEFS_SOM.criatura.comer, pos, DEFS_SOM.criatura.comer.volume * volume, 0.05);
-  }
-
-  private gole(pos: Ponto3, volume: number): void {
-    this.golpe(DEFS_SOM.criatura.beber, pos, DEFS_SOM.criatura.beber.volume * volume, 0.08);
   }
 
   private ganido(pos: Ponto3): void {
@@ -298,7 +274,7 @@ export class SomJogo {
       this.ultimo.z = cri.z;
     } else this.ultimo = { x: cri.x, y: cri.y, z: cri.z };
     let bate = false;
-    if (d > 3 || e.pausa) {
+    if (d > 3) {
       this.passada.zerar();
       this.batida.zerar();
     } else if (e.passada !== undefined) {
@@ -316,26 +292,7 @@ export class SomJogo {
       this.rocar(cri, R.volume_contato);
       this.contatoS = R.pausa_contato_s;
     }
-    // --- comer, beber, sono, fôlego e dor (só com a sobrevivência ligada; do golpe, sempre).
-    const s = e.sinais;
-    if (s) {
-      if (this.mordidas === null) this.mordidas = s.mordidas;
-      if (mordidasNovas(this.mordidas, s.mordidas) > 0) this.comer(cri, 1);
-      this.mordidas = s.mordidas;
-      if (s.bebendo) {
-        this.goleS -= e.dt;
-        if (this.goleS <= 0) {
-          this.goleS = C.beber.intervalo_s * (0.85 + 0.3 * this.rnd());
-          this.gole(cri, 1);
-        }
-      } else this.goleS = 0;
-    } else this.mordidas = null;
-    const ofego = this.folego.quadro(e.dt, e.correndo && !e.pausa, s ? s.sono : null, !!s?.dormindo);
-    this.motor.ajustar('respiracao', C.respiracao.volume * ofego);
-    this.motor.posicionar('respiracao', cri);
-    this.motor.ajustar('dormir', s?.dormindo ? C.dormir.volume : 0);
-    this.motor.posicionar('dormir', cri);
-    if (this.dor.quadro(e.dt, s ? s.vida : null, e.eventos.includes('levou:golpe'))) this.ganido(cri);
+    if (this.dor.quadro(e.dt, e.eventos.includes('levou:golpe'))) this.ganido(cri);
     // --- o vento do pulo (um por sopro), a queda na água e o trovão.
     const sopro = this.ventoDoPulo.quadro(e.sopro);
     if (sopro > 0) this.soprar(cri, sopro);
@@ -391,8 +348,8 @@ export class SomJogo {
       ({ arquivo: d.arquivo, camada, volume, taxa: d.taxa ?? 1, corte });
     switch (item) {
       case 'rocar': return golpe(P.rocar, () => this.rocar(lado, P.rocar.volume));
-      case 'comer': return golpe(C.comer, () => this.comer(lado, 1));
-      case 'beber': return golpe(C.beber, () => this.gole(lado, 1));
+      case 'comer': return golpe(C.comer, () => this.golpe(C.comer, lado, C.comer.volume, 0.05));
+      case 'beber': return golpe(C.beber, () => this.golpe(C.beber, lado, C.beber.volume, 0.08));
       case 'ganido': return golpe(C.ganido, () => this.ganido(lado));
       case 'mergulho': return golpe(C.mergulho, () => this.mergulho(lado));
       case 'vento_pulo': return golpe(C.vento_pulo, () => this.soprar(lado, 1));

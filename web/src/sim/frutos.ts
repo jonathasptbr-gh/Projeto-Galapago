@@ -185,7 +185,7 @@ export const DIAS_POR_ANO: number = (() => {
 })();
 
 /**
- * E3c: os testes do operador (⚙ › SOBREVIVÊNCIA). `maduros`: todo fruto que
+ * E3c: os testes do operador (⚙ › MEDIÇÃO E TESTES). `maduros`: todo fruto que
  * vinga fica maduro na planta, fora do calendário (as quedas valem).
  */
 export const FRUTOS_TESTE = { maduros: false };
@@ -653,11 +653,6 @@ export function preencherFrutos(
   contagem?: ContagemFases,
   /** F2: só os cogumelos (`true`), só o resto (`false`) ou tudo (ausente). */
   cogumelos?: boolean,
-  /**
-   * E2: o fruto comido (`sim/comer.escondidoPorComido`): pela semente, o
-   * lugar do galho e a fase, true esconde. Ausente, nada se esconde.
-   */
-  comido?: ((semente: number, x: number, z: number, fase: FaseFruto) => boolean) | null,
   /** E3c: os derrubados (o estado do chão desde a queda). */
   quedas?: RegistroQuedas | null,
   /** E3d: o progresso (0–1) da queda animada do fruto derrubado agora, ou `null` (já no chão). */
@@ -674,8 +669,6 @@ export function preencherFrutos(
     if (cogumelos !== undefined && FORMAS_COGUMELO.has(fen.forma) !== cogumelos) continue;
     const e = estadoAgora(fen, fracao, pontos[o + 11] | 0, pontos[o], pontos[o + 2], quedas);
     if (contagem) contagem[e.fase]++;
-    // E2: antes do "nada", para o registro esquecer o comido cuja janela passou.
-    if (comido && comido(pontos[o + 11] | 0, pontos[o], pontos[o + 2], e.fase)) continue;
     if (e.fase === 'nada' || e.tamanho <= 0.02) continue;
     const noChao = e.fase === 'chao' || e.fase === 'podre';
     if (noChao && !Number.isFinite(pontos[o + 4])) continue; // caiu na água

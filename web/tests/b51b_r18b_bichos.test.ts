@@ -23,7 +23,7 @@ const mundo: MundoMicro = {
   junco: () => null,
   lama: (x, z) => (x >= 17 && x < 20 && z >= 0 ? 0.9 : 0),
 };
-const ctx: ContextoMicro = { estacao: 0, noite: false, dias: 0, come: () => true, comFome: true };
+const ctx: ContextoMicro = { estacao: 0, noite: false, dias: 0 };
 
 describe('o corpo mínimo do bicho miúdo', () => {
   it('fecha uma casca de raio 1: 20 faces viradas para fora, e cada aresta é de duas', () => {
@@ -166,10 +166,10 @@ describe('o relevo que muda (cratera, aterro)', () => {
         const cena = new THREE.Scene();
         const v = criarMicrofaunaView(cena, s);
         v.sim.refazer(0, 0, m, ctx);
-        for (let q = 0; q < 30; q++) v.quadro(1 / 60, longe, ctx, m, null);
+        for (let q = 0; q < 30; q++) v.quadro(1 / 60, longe, ctx, m);
         chao = depois;
         v.chaoMudou();
-        for (let q = 0; q < 30; q++) v.quadro(1 / 60, longe, ctx, m, null);
+        for (let q = 0; q < 30; q++) v.quadro(1 / 60, longe, ctx, m);
         const alturas = (nome: string): number[] => {
           const malha = cena.getObjectByName(nome) as THREE.InstancedMesh;
           return Array.from({ length: malha.count }, (_, i) => malha.instanceMatrix.array[i * 16 + 13]);
@@ -203,12 +203,12 @@ describe('B51b — o anel vira onda da água (ondulação ANTIGA)', () => {
     const ctxV = { ...ctx };
     const parada = { x: 26, z: 0, movendo: false, correndo: false, noAr: false, nadando: false, escondida: false };
     v.sim.refazer(26, 0, m, ctxV);
-    v.quadro(0.016, parada, ctxV, m, null);
+    v.quadro(0.016, parada, ctxV, m);
     const peixe = [...v.sim.bichos.values()].find((b) => b.esp === 'peixe');
     expect(peixe).toBeDefined();
     // Ela anda até o peixe: ele foge e abre uma onda.
     const perto = { ...parada, x: peixe!.x + 1, z: peixe!.z, movendo: true };
-    v.quadro(0.016, perto, ctxV, m, null);
+    v.quadro(0.016, perto, ctxV, m);
     const ondas = v.ondas(100);
     expect(ondas.length).toBeGreaterThan(0);
     expect(ondas.length).toBeLessThanOrEqual(ONDA_MICRO.max);
@@ -218,7 +218,7 @@ describe('B51b — o anel vira onda da água (ondulação ANTIGA)', () => {
       expect(o.t0).toBeLessThanOrEqual(100);
     }
     expect(ondas.some((o) => o.forca === ONDA_MICRO.fuga)).toBe(true);
-    for (let k = 0; k < 300; k++) v.quadro(0.016, { ...parada, x: 0, z: 0 }, ctxV, m, null);
+    for (let k = 0; k < 300; k++) v.quadro(0.016, { ...parada, x: 0, z: 0 }, ctxV, m);
     expect(v.ondas(200).some((o) => o.forca === ONDA_MICRO.fuga)).toBe(false);
     expect(DEFS_MICRO.populacao.max).toBeGreaterThan(0);
   });

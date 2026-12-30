@@ -20,7 +20,6 @@ test('AC18: nenhum programa novo depois do aquecimento e a troca sem o síncrono
   });
   await semDesenho(page);
   await page.addInitScript(() => {
-    localStorage.setItem('galapago-sobrevivencia', '0');
     // As chaves de programa no instante em que o boot termina o desenho de
     // aquecimento (o log `primeiroDesenhoMs` sai logo depois dele).
     const log = console.log;

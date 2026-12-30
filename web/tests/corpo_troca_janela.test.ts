@@ -41,7 +41,7 @@ const DIRECAO = ['olhar', '_dirSuave', '_olharSuave', 'ataqueDir', '_inerciaDir'
 
 /** Os outros campos que não são número, texto nem liga/desliga, com o motivo de não andarem. */
 const SEM_LUGAR: Record<string, string> = {
-  ...Object.fromEntries(['defs', 'rotaCfg', 'terreno', '_combate', '_embalo', '_sprintCfg', '_reacaoCfg', '_contato', 'bloqueio'].map((k) => [k, 'ajuste'])),
+  ...Object.fromEntries(['defs', 'rotaCfg', 'terreno', '_combate', '_embalo', '_sprintCfg', '_reacaoCfg', '_contato'].map((k) => [k, 'ajuste'])),
   ...Object.fromEntries(['_recargas', '_disparadas', 'eventos'].map((k) => [k, 'por nome'])),
   ...Object.fromEntries(['_arcosRota', '_arcosTraco'].map((k) => [k, 'comprimento ao longo do caminho'])),
   ...Object.fromEntries(['_mc', '_mundoReal'].map((k) => [k, 'a `Mundo` da janela: a nova entra no passo seguinte'])),
@@ -50,7 +50,6 @@ const SEM_LUGAR: Record<string, string> = {
     .map((k) => [k, 'colisor: a troca põe no lugar uma cópia que andou, e o corpo acha o da janela nova (b75_b76_contato)'])),
   _arcosTracoDe: 'de que traço saíram os arcos: a troca o zera, e eles são refeitos',
   _boteRota: 'a própria `rota` de quando o bote saiu',
-  miraAuto: 'função de quem chama',
   rng: 'sorteio',
   _atraiCortes: 'comprimento ao longo do caminho',
   _atraiEspera: 'comprimento ao longo do caminho',

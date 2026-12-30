@@ -214,14 +214,6 @@ describe('corrida travada — o que a para', () => {
     expect(j.corpo.emRota()).toBe(true);
   });
 
-  it('a sede zerada', () => {
-    const j = travada();
-    j.corpo.bloqueio.correr = true;
-    j.rodar(DT);
-    expect(correndo(j)).toBe(false);
-    expect(j.corpo.emRota()).toBe(true);
-  });
-
   it('o cansaço, nunca: corre até o fim do caminho', () => {
     const j = travada([], 1300);
     let s = 0;

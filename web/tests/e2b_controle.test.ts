@@ -4,16 +4,12 @@ import { montar } from '../src/sim/alvos';
 import { Corpo, type Defs } from '../src/sim/corpo';
 import { type Terrenos, Mundo } from '../src/sim/mundo';
 import { Rng } from '../src/sim/rng';
-import {
-  type Tocavel, chaveHabilidade, destinoDoBote, imuneAoFogo, marcaValida, resolverToque, seletorInicial,
-} from '../src/sim/marca';
-import { Necessidades, type DefsNecessidades } from '../src/sim/necessidades';
+import { type Tocavel, chaveHabilidade, destinoDoBote, imuneAoFogo, seletorInicial, toqueAtira } from '../src/sim/toque';
 import { distance, v2 } from '../src/sim/vec';
 import acoesJson from '../../dados/acoes.json';
 import terrenosJson from '../../dados/terrenos.json';
-import necessidadesJson from '../../dados/necessidades.json';
 
-// E2b — toque, marca e habilidades por gesto (docs/guias/criatura.md#toque-marca-e-habilidades-e2b).
+// E2b — toque e habilidades por gesto (docs/guias/criatura.md#toque-e-habilidades-e2b).
 const acoes = acoesJson as unknown as Defs;
 const terrenos = terrenosJson as unknown as Terrenos;
 const DT = 1 / 30;
@@ -37,45 +33,23 @@ function rodar(c: Corpo, m: Mundo, s: number, alvos = montar([], [], m)): string
   return evs;
 }
 
-const T: Tocavel[] = [
-  { id: 'comida:0', tipo: 'comida', pos: v2(200, 100), raio: 14 },
-  { id: 'comida:1', tipo: 'comida', pos: v2(50, 300), raio: 6 },
-  { id: 'animal', tipo: 'animal', pos: v2(0, 0), raio: 12 },
-];
+const ELA: Tocavel = { pos: v2(0, 0), raio: 12 };
 
-describe('E2b — o toque marca, não anda', () => {
-  it('toque num tocável marca; no marcado desmarca; noutro troca', () => {
-    expect(resolverToque(v2(205, 104), T, '', 26)).toEqual({ acao: 'marcar', id: 'comida:0', tipo: 'comida' });
-    expect(resolverToque(v2(205, 104), T, 'comida:0', 26)).toEqual({ acao: 'desmarcar', id: 'comida:0' });
-    expect(resolverToque(v2(52, 300), T, 'comida:0', 26)).toEqual({ acao: 'marcar', id: 'comida:1', tipo: 'comida' });
+describe('E2b — o toque não anda', () => {
+  it('R42: com FOGO e no meio de um caminho, o toque atira para o destino, também fora do chão', () => {
+    for (const ponto of [v2(600, 600), null]) for (const ela of [ELA, null]) expect(toqueAtira(ponto, ela, 26, v2(260, 192), true)).toBe(true);
   });
 
-  it('R42: no meio de um caminho, o toque no vazio atira para o destino; o tocável sob o dedo vale mais', () => {
-    for (const [ponto, marca, quer] of [
-      [v2(600, 600), '', { acao: 'tiro' }], [null, '', { acao: 'tiro' }], [v2(600, 600), 'comida:1', { acao: 'tiro' }],
-      [v2(205, 104), '', { acao: 'marcar', id: 'comida:0', tipo: 'comida' }], [v2(3, 2), '', { acao: 'animal' }],
-    ] as const) expect(resolverToque(ponto, T, marca, 26, v2(260, 192), true)).toEqual(quer);
-  });
-
-  it('PED-2: no caminho sem fogo, ou com fogo sem caminho, o toque no vazio não faz nada', () => {
-    for (const [destino, fogo] of [[v2(260, 192), false], [null, true]] as const) {
-      for (const marca of ['', 'comida:1']) expect(resolverToque(v2(600, 600), T, marca, 26, destino, fogo).acao).toBe('nada');
+  it('PED-2: no caminho sem fogo, ou com fogo sem caminho, não faz nada', () => {
+    for (const [destino, fogo] of [[v2(260, 192), false], [null, true], [null, false]] as const) {
+      for (const ponto of [v2(600, 600), null]) expect(toqueAtira(ponto, ELA, 26, destino, fogo)).toBe(false);
     }
   });
 
-  it('toque no vazio sem marca não faz nada (não cria caminho)', () => {
-    expect(resolverToque(v2(600, 600), T, '', 26).acao).toBe('nada');
-    expect(resolverToque(null, T, '', 26).acao).toBe('nada');
-  });
-
-  it('o próprio animal é tocável: não marca nem atira, o toque é dele (E3b: dormir)', () => {
-    expect(resolverToque(v2(3, 2), T, 'comida:0', 26)).toEqual({ acao: 'animal' });
-  });
-
-  it('a marca sai sozinha quando o alvo some', () => {
-    expect(marcaValida('comida:0', T)).toBe(true);
-    expect(marcaValida('comida:0', T.filter((t) => t.id !== 'comida:0'))).toBe(false);
-    expect(marcaValida('', T)).toBe(false);
+  it('o toque nela não atira; a folga do dedo conta', () => {
+    expect(toqueAtira(v2(3, 2), ELA, 26, v2(260, 192), true)).toBe(false);
+    expect(toqueAtira(v2(37, 0), ELA, 26, v2(260, 192), true)).toBe(false);
+    expect(toqueAtira(v2(39, 0), ELA, 26, v2(260, 192), true)).toBe(true);
   });
 
   it('R42: só com a habilidade FOGO ela entra nas chamas', () => {
@@ -90,21 +64,20 @@ describe('E2b — o toque marca, não anda', () => {
 });
 
 describe('E2b — tiro = fogo', () => {
-  it('sem marca nem destino o tiro é recusado', () => {
+  it('sem destino o tiro é recusado', () => {
     const [m, c] = setup();
     c.cargaTiroS = 0;
     expect(c.comandar({ acao: 'tiro' } as never, m, [])).toBe('recusado: sem alvo');
     expect(c.efeitos.length).toBe(0);
   });
 
-  it('com marca, o tiro sai na direção do alvo marcado, com elemento fogo, e acende no impacto', () => {
+  it('sai na direção do destino, com elemento fogo, acerta quem está ali e acende no impacto', () => {
     const [m, c] = setup();
     const b = new Boneco();
     b.pos = v2(80, 320);
     const alvos = montar([], [b], m);
-    c.marcar(alvos[0].id);
     c.cargaTiroS = 0;
-    expect(c.comandar({ acao: 'tiro' } as never, m, alvos)).toBe('ok: tiro');
+    expect(c.comandar({ acao: 'tiro', destino: v2(80, 320) } as never, m, alvos)).toBe('ok: tiro');
     const ef = c.efeitos[0];
     expect(ef.elemento).toBe('fogo');
     expect(ef.dir.y).toBeGreaterThan(0.99);
@@ -141,15 +114,14 @@ describe('A1 — o destino do tiro é o do caminho que o jogador fez', () => {
   });
 });
 
-describe('R42 — sem inimigo marcado, o tiro vai para o destino do caminho', () => {
+describe('R42 — o tiro vai para o destino do caminho', () => {
   const ALCANCE = (acoes.combate as Record<string, number>).tiro_alcance;
   /** No caminho até `fim`, com `s` segundos já andados, toca: devolve onde o tiro caiu e onde ela acabou. */
-  const atirar = (fim: { x: number; y: number }, o: { s?: number; marca?: { x: number; y: number }; shift?: number } = {}) => {
+  const atirar = (fim: { x: number; y: number }, s = 0.3) => {
     const [m, c] = setup();
-    const alvos = o.marca ? montar([], [Object.assign(new Boneco(), { pos: v2(o.marca.x, o.marca.y) })], m) : montar([], [], m);
-    if (o.marca) c.marcar(alvos[0].id);
+    const alvos = montar([], [], m);
     c.comandar({ acao: 'mover', pontos: [{ ...c.pos }, v2(fim.x, fim.y)] } as never, m, alvos);
-    rodar(c, m, o.s ?? 0.3, alvos);
+    rodar(c, m, s, alvos);
     expect(c.emRota()).toBe(true);
     const destino = c.rota[c.rota.length - 1];
     expect(c.comandar({ acao: 'tiro', destino } as never, m, alvos)).toBe('ok: carregando');
@@ -179,11 +151,6 @@ describe('R42 — sem inimigo marcado, o tiro vai para o destino do caminho', ()
     expect(andou).toBeGreaterThanOrEqual(ALCANCE);
     expect(andou).toBeLessThan(distance(fim, r.de) - 20);
     expect(Math.abs((r.queda.y - r.de.y) / andou - (fim.y - r.de.y) / distance(fim, r.de))).toBeLessThan(0.01);
-  });
-
-  it('com inimigo marcado, mira nele e não no destino', () => {
-    const r = atirar(v2(260, 192), { marca: { x: 90, y: 330 } });
-    expect(r.queda.y).toBeGreaterThan(280);
   });
 
   it('a troca de janela no meio da carga não muda onde ele cai', () => {
@@ -219,35 +186,18 @@ describe('E2b — o pulo é um bote', () => {
     expect(Math.abs(c.pos.y - de.y)).toBeLessThan(1);
   });
 
-  it('com alvo marcado a até 1,5× o bote, mira e cai nele; mais longe, pula reto', () => {
-    const [m, c] = setup();
-    const b = new Boneco();
-    const L = c.comprimentoBote();
-    b.pos = v2(c.pos.x + L * 0.9, c.pos.y + L * 0.9); // ≈ 1,27× o bote, na diagonal
-    const alvos = montar([], [b], m);
-    c.marcar(alvos[0].id);
-    const alvoAntes = { ...b.pos };
-    expect(c.comandar({ acao: 'pular' } as never, m, alvos)).toBe('ok: bote');
-    const evs = rodar(c, m, 0.8, alvos);
-    expect(evs).toContain('bote:mira');
-    expect(distance(c.pos, alvoAntes)).toBeLessThan(2);
-    expect(evs).toContain('bote:acerto:' + alvos[0].id);
-
-    const [m2, c2] = setup();
-    const longe = new Boneco();
-    longe.pos = v2(c2.pos.x, c2.pos.y + L * 2);
-    const alvos2 = montar([], [longe], m2);
-    c2.marcar(alvos2[0].id);
-    const de = { ...c2.pos };
-    c2.comandar({ acao: 'pular' } as never, m2, alvos2);
-    const evs2 = rodar(c2, m2, 0.8, alvos2);
-    expect(evs2).toContain('bote:on');
-    expect(c2.pos.x - de.x).toBeCloseTo(L, 0); // reto, na direção em que olha
+  it('destinoDoBote: reto no comprimento; com caminho, no ponto dele', () => {
+    expect(destinoDoBote(v2(0, 0), v2(2, 0), 100)).toEqual(v2(100, 0));
+    expect(destinoDoBote(v2(0, 0), v2(1, 0), 100, v2(30, 40))).toEqual(v2(30, 40));
   });
 
-  it('destinoDoBote: o teto da mira é 1,5× o comprimento', () => {
-    expect(destinoDoBote(v2(0, 0), v2(1, 0), 100, 1.5, v2(0, 149)).mirou).toBe(true);
-    expect(destinoDoBote(v2(0, 0), v2(1, 0), 100, 1.5, v2(0, 151))).toEqual({ ate: v2(100, 0), mirou: false });
+  it('o bote que cai em cima de um bicho o empurra', () => {
+    const [m, c] = setup();
+    const b = new Boneco();
+    b.pos = v2(c.pos.x + c.comprimentoBote(), c.pos.y);
+    const alvos = montar([], [b], m);
+    c.comandar({ acao: 'pular' } as never, m, alvos);
+    expect(rodar(c, m, 0.8, alvos)).toContain('bote:acerto:' + alvos[0].id);
   });
 
   it('o esbarrão do bote empurra mais que a batida', () => {
@@ -263,11 +213,6 @@ describe('E2b — o pulo é um bote', () => {
     expect(distance(c.pos, de)).toBeLessThan(1);
   });
 
-  it('sede zerada bloqueia o bote', () => {
-    const [m, c] = setup();
-    c.bloqueio.pular = true;
-    expect(c.comandar({ acao: 'pular' } as never, m, [])).toBe('recusado: sem sede');
-  });
 });
 
 describe('E2b — segurar parado = cratera', () => {
@@ -279,34 +224,4 @@ describe('E2b — segurar parado = cratera', () => {
   });
 });
 
-describe('E2b — gastos e bloqueio por trecho zerado', () => {
-  const DEFS = necessidadesJson as unknown as DefsNecessidades;
-  const S_DIA = 386;
-  const ev = DEFS.barra.gasto_evento;
-
-  it('o bote gasta bem mais sede que o pulo e que ~5 s de corrida', () => {
-    const sprintS = (DEFS.barra.gasto_dia.sprint.sede ?? 0) / S_DIA;
-    expect(ev.bote.sede!).toBeGreaterThan(ev.pulo.sede! * 2);
-    expect(ev.bote.sede!).toBeGreaterThan(sprintS * 5);
-  });
-
-  it('tiro (fogo), cratera e vento gastam fome; correr com água gasta fome por segundo', () => {
-    for (const h of ['fogo', 'cratera', 'vento'] as const) {
-      expect(ev[h].fome!).toBeGreaterThan(ev[h].sede ?? 0);
-    }
-    expect(DEFS.barra.gasto_s.agua.fome!).toBeGreaterThan(0);
-  });
-
-  it('fome zerada não deixa sair habilidade; sede zerada, o bote', () => {
-    const n = new Necessidades(DEFS, S_DIA);
-    n.fome = 0;
-    for (const h of ['fogo', 'cratera', 'vento'] as const) expect(n.gastar(h)).toBe(false);
-    expect(n.gastarContinuo('agua', 1)).toBe(false);
-    expect(n.gastar('bote')).toBe(true);
-    const s = new Necessidades(DEFS, S_DIA);
-    s.sede = 0;
-    expect(s.gastar('bote')).toBe(false);
-    expect(s.gastar('fogo')).toBe(true);
-  });
-});
 
