@@ -10,6 +10,10 @@ Itens 6 a 10 do [roadmap](../ROADMAP.md). O que existe (frutos, comida mínima, 
 - **A fauna reage** a água, comida, clima, fogo e predador: bebe, migra, caça, foge, disputa território.
 - **O predador é parte do ecossistema**: vive num lugar e ataca por um motivo que se lê na postura e no ritmo, **bem evidentes** no celular; ícone ("?", "!") não é obrigatório (decidido pelo operador). Essa regra já vale nos caçadores do esqueleto e passa à fauna que os substitui.
 - **O que os caçadores ganham no músculo:** matilha só em espécie social (um empurra, outros cortam a fuga), tiro e habilidade parada nos que têm elemento, garra que aumenta o esbarrão e ninho. O ponto fraco de terreno, que os dois de hoje já têm, passa a cada espécie nova.
+- **O selvagem também tem elemento, e o usa para viver** (decidido pelo operador): o poder é parte da natureza, não só arma. Alguns animais, não todos.
+  - Exemplos (proposta): o bisão de terra cava a poça da manada; a garça de água puxa o peixe para o raso; a cobra de fogo aquece a pedra onde dorme; o lobo de vento espalha o cheiro para enganar a presa.
+  - Ensina sem tutorial: quem observa vê para que o poder serve. Animal de elemento no lugar errado pode ser um desequilíbrio.
+  - Proposta: no esqueleto, uma espécie com um elemento, depois das habilidades.
 - **Animais que o jogador vira primeiro** (decidido pelo operador): lobo, cobra, bisão e garça ([habilidades](habilidades.md#primeiros-animais)). Outras aves e aquáticos maiores podem vir depois. Os menores são, por enquanto, cenário ou alimento; a microfauna nunca será jogável.
 
 ## Microfauna (item 6)
