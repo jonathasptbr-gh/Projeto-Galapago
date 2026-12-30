@@ -1,6 +1,7 @@
 // "Só desce" sem número escrito à mão: mede a árvore de agora e a de antes com as MESMAS regras (`tools/padrao.mjs`).
 // Usado pelo guardião do código (`tools/codigo.mjs`). Só lê o git; não mexe na árvore de trabalho.
 import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 
 const git = (raiz, args, input) => execFileSync('git', ['-c', 'safe.directory=*', '-c', 'core.quotePath=false', ...args],
   { cwd: raiz, input, maxBuffer: 1 << 29, stdio: ['pipe', 'pipe', 'pipe'] });
@@ -14,9 +15,16 @@ export function ultimaEstavel(raiz) {
   throw new Error(`a dívida se compara com a última versão estável (etiqueta \`estavel-…\`), e este clone não a alcança: rode \`git fetch ${raso ? '--unshallow ' : ''}--tags origin\` e repita`);
 }
 
-/** O ponto do `main` de onde este lote saiu: pega a dívida que voltou entre duas estáveis. Sem `origin/main`, não há. */
-export function raizDoLote(raiz) {
-  try { return linhaDe(raiz, 'merge-base', 'HEAD', 'origin/main'); } catch { return null; }
+/**
+ * O ponto do `main` de onde este lote saiu: pega a dívida que voltou entre duas estáveis. No push o `origin/main` do CI
+ * já é o HEAD, e o ponto é o que estava lá antes (`before` do evento). Sem nenhum dos dois, não há.
+ */
+export function raizDoLote(raiz, evento = process.env.GITHUB_EVENT_PATH) {
+  const base = ref => { try { return linhaDe(raiz, 'merge-base', 'HEAD', ref); } catch { return null; } };
+  const ponto = base('origin/main');
+  if (!evento || ponto !== linhaDe(raiz, 'rev-parse', 'HEAD')) return ponto;
+  const { before } = JSON.parse(readFileSync(evento, 'utf8'));
+  return (before && base(before)) ?? ponto;
 }
 
 /** Os arquivos de um commit: Map caminho → texto. */
@@ -37,19 +45,20 @@ export function arvore(raiz, commit, pastas, quero) {
 }
 
 export const mensagens = (raiz, desde) => git(raiz, ['log', '--format=%B%x00', `${desde}..HEAD`]).toString().split('\0');
+/** Os `git revert` depois da régua que desfazem algo de antes dela (o que nasceu e saiu depois dela já dá zero). */
+export function reverts(raiz, desde) {
+  const commits = git(raiz, ['log', '--format=%H %B%x00', `${desde}..HEAD`]).toString().split('\0').map(t => t.trim()).filter(Boolean);
+  const alvo = t => /^This reverts commit ([0-9a-f]{7,})/m.exec(t)?.[1];
+  return commits.filter(t => alvo(t) && !commits.some(c => c.startsWith(alvo(t)))).map(t => t.slice(0, t.indexOf(' ')));
+}
 
-/**
- * O que os commits depois da régua autorizam: `Divida-sobe: DONO 2 motivo` no rodapé dá a folga;
- * um `git revert` devolve o que havia, então ali a dívida só avisa.
- */
+/** O que os commits depois da régua autorizam: `Divida-sobe: DONO 2 motivo`, com o motivo em três palavras ou mais. */
 export function licencas(textos) {
   const folga = {};
-  let reverte = false;
   for (const t of textos) {
-    if (/^This reverts commit [0-9a-f]{7,}/m.test(t)) reverte = true;
     for (const [, regra, n] of t.matchAll(/^Divida-sobe: ([A-Z]+) (\d+) \S+(?: \S+){2,}$/gm)) folga[regra] = (folga[regra] ?? 0) + Number(n);
   }
-  return { folga, reverte };
+  return folga;
 }
 
 const agrupa = (xs, chave) => {
@@ -74,17 +83,16 @@ const MOSTRA = 12;
  * Compara pelo TOTAL de cada regra (mudar de arquivo não é dívida nova). `regras`: nome → o que fazer;
  * `culpada(x)`: num círculo, diz se a importação já existia (as outras do círculo só foram apanhadas por ela).
  */
-export function comparar(antes, agora, regras, { folga = {}, reverte = false, culpada = () => true } = {}) {
-  const erros = [], avisos = [], placar = [];
-  const saida = reverte ? avisos : erros;
+export function comparar(antes, agora, regras, { folga = {}, culpada = () => true } = {}) {
+  const erros = [], placar = [];
   for (const [regra, oQueFazer] of Object.entries(regras)) {
     const a = antes.filter(x => x.regra === regra), b = agora.filter(x => x.regra === regra), sobra = b.length - a.length - (folga[regra] ?? 0);
     placar.push(`${regra} ${b.length}${b.length === a.length ? '' : ` (${b.length > a.length ? '+' : '−'}${Math.abs(b.length - a.length)})`}`);
     if (sobra <= 0) continue;
     const todos = novos(a, b), certos = todos.filter(culpada), mostrar = certos.length ? certos : todos;
-    for (const x of mostrar.slice(0, MOSTRA)) saida.push({ ...x, mensagem: `${x.chave}: ${oQueFazer}` });
+    for (const x of mostrar.slice(0, MOSTRA)) erros.push({ ...x, mensagem: `${x.chave}: ${oQueFazer}` });
     const conserte = mostrar.length < todos.length ? 'desfaça o que está apontado acima, que trouxe o resto' : `conserte ${sobra} da mesma regra (${mostrar.length > MOSTRA ? `${MOSTRA} dos ${mostrar.length} novos estão` : 'os novos estão'} acima)`;
-    saida.push({ regra, arquivo: 'dívida', linha: 0, mensagem: `subiu de ${a.length} para ${b.length}, e ela só desce: ${conserte}. Subir é decisão do operador, ou conserto de defeito dito no relatório: \`Divida-sobe: ${regra} ${sobra} motivo\` no rodapé do commit` });
+    erros.push({ regra, arquivo: 'dívida', linha: 0, mensagem: `subiu de ${a.length} para ${b.length}, e ela só desce: ${conserte}. Subir é decisão do operador, ou conserto de defeito dito no relatório: \`Divida-sobe: ${regra} ${sobra} motivo\` numa linha do commit, com o motivo em três palavras ou mais` });
   }
-  return { erros, avisos, placar };
+  return { erros, placar };
 }

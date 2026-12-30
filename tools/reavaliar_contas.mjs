@@ -26,10 +26,10 @@ export function contarCommits(listas) {
   return { ...n, docsShare: base ? (n.soDocs + n.misto / 2) / base : 0 };
 }
 
-/** O título diz conserto: bug, conserto, correção, corrige, refaz, desfaz, reverte ou o código de um bug (`B12`). */
-const CONSERTO = /(?<![\p{L}\p{N}])(?:bugs?|consert\p{L}*|corre[cç][aãoõ]\p{L}*|corrig\p{L}*|refaz\p{L}*|desfaz\p{L}*|revert\p{L}*|B\d+\p{L}?)(?![\p{L}\p{N}])/iu;
+/** O título diz conserto: bug, fix, conserto, correção, corrige, retrabalho, reverte, o código de um bug (`B12`) ou começa por refaz ou desfaz (no meio, é o jogo que refaz a sombra). */
+const CONSERTO = /(?<![\p{L}\p{N}])(?:bugs?|(?:hot)?fix(?:es|ed)?|consert\p{L}*|corre[cç][aãoõ]\p{L}*|corrig\p{L}*|retrabalh\p{L}*|(?<=(?:^|:)\s*)(?:refaz|desfaz)\p{L}*|revert\p{L}*|B\d+\p{L}?)(?![\p{L}\p{N}])/iu;
 /** Achado da revisão, consertado antes de publicar, é o método funcionando: o lote dela sai da conta; a correção dela conta como commit comum. */
-const LOTE_DA_REVISAO = /lote \d+ da revis/i, CORRECAO_DA_REVISAO = /corre\p{L}+ da revis\p{L}+/giu;
+const LOTE_DA_REVISAO = /lote \d+ da revis/i, CORRECAO_DA_REVISAO = /(?:corre|consert)\p{L}+ da revis\p{L}+|^[\p{L}\d-]+, (?:da )?revis\p{L}+/giu;
 
 /** Que parte dos commits que tocam o código do jogo (`{ assunto, files }`) é conserto. Merge não traz arquivo e fica fora. */
 export function contarRetrabalho(commits) {

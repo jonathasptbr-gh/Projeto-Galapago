@@ -2,7 +2,7 @@
 // Duas partes: a dívida herdada, que só desce (`tools/divida.mjs`), e a pasta `web/src/sistemas/`, que vale inteira.
 import path from 'node:path';
 import { createRequire } from 'node:module';
-import { arvore, comparar, licencas, mensagens, raizDoLote, ultimaEstavel } from './divida.mjs';
+import { arvore, comparar, licencas, mensagens, raizDoLote, reverts, ultimaEstavel } from './divida.mjs';
 
 const ts = createRequire(new URL('../web/package.json', import.meta.url))('typescript');
 const K = ts.SyntaxKind;
@@ -21,12 +21,15 @@ const AVISOS = new Set(['mudou', 'preparar', 'rebase', 'aquecer', 'tela', 'save'
 const DONO_DA_PARTE = { 'janela.agua': 'agua.ts', 'janela.fogo': 'fogo.ts' };
 const MUTAM = new Set(['set', 'add', 'delete', 'clear', 'push', 'pop', 'shift', 'unshift', 'splice', 'sort', 'reverse', 'fill', 'copy']);
 const JANELA_DO_NAVEGADOR = new Set(['window', 'globalThis', 'self', 'top', 'parent']);
-/** Os dados cujas chaves de `especies` são nomes de bicho (as dos outros são plantas). */
-const DADOS_DE_BICHO = ['dados/microfauna.json', 'dados/cenario_vivo.json'];
+/** Onde moram os nomes de bicho nos dados (`especies` dos outros arquivos são plantas). */
+const DADOS_DE_BICHO = {
+  'dados/microfauna.json': d => Object.keys(d.especies), 'dados/cenario_vivo.json': d => Object.keys(d.especies),
+  'dados/perigo.json': d => Object.keys(d.cacadores).filter(k => d.cacadores[k].porte !== undefined),
+};
 
 /** As regras com dívida herdada e o que fazer em cada uma. */
 export const REGRAS = {
-  CENTRAL: 'o main.ts só monta e percorre a lista: ponha o estado, a função ou o campo no arquivo de ligação do sistema dono (web/src/sistemas/<nome>.ts)',
+  CENTRAL: 'o main.ts só monta e percorre a lista: leve o estado, a função ou o campo ao arquivo de ligação do sistema dono (enquanto a pasta web/src/sistemas/ não existe, a um arquivo próprio em web/src/, fechado numa fábrica)',
   ESTADO: 'estado não mora solto no topo de um arquivo nem na janela do navegador: feche-o na fábrica do sistema dono; se é só memória de conta, guarde-a num `const` com `Map` ou `WeakMap`',
   DONO: 'só o arquivo dono muda o seu estado: exporte dele uma função que faça a mudança e chame-a daqui',
   CICLO: 'esta importação fecha um círculo entre arquivos: leve o que os dois usam para um terceiro arquivo, ou receba a função por parâmetro',
@@ -39,11 +42,31 @@ const capa = e => {
   while (ts.isAsExpression(e) || ts.isParenthesizedExpression(e) || ts.isNonNullExpression(e) || ts.isSatisfiesExpression(e) || ts.isTypeAssertionExpression(e)) e = e.expression;
   return e;
 };
+/** `lista.find(…)` devolve uma peça da lista; `lista.forEach(c => …)` entrega cada uma. */
+const PEGAM = new Set(['find', 'findLast', 'at', 'get']), ENTREGAM = new Set(['forEach', 'map', 'flatMap', 'filter', 'some', 'every', 'find', 'findLast', 'findIndex']);
+const metodoDe = n => (ts.isCallExpression(n) && ts.isPropertyAccessExpression(n.expression) ? n.expression.name.text : null);
 /** `a.b[c].d` → o nome `a`, os campos (`b`, `[]`, `d`) e o primeiro deles. */
 function raiz(e) {
   const campos = [];
-  for (e = capa(e); ts.isPropertyAccessExpression(e) || ts.isElementAccessExpression(e); e = capa(e.expression)) campos.unshift(ts.isPropertyAccessExpression(e) ? e.name.text : '[]');
+  for (e = capa(e); ; e = capa(e.expression)) {
+    if (ts.isPropertyAccessExpression(e)) campos.unshift(e.name.text);
+    else if (ts.isElementAccessExpression(e)) campos.unshift('[]');
+    else if (PEGAM.has(metodoDe(e))) { campos.unshift('[]'); e = e.expression; }
+    else break;
+  }
   return ts.isIdentifier(e) ? { nome: e, campos, campo: campos[0] ?? null } : null;
+}
+/** Os valores possíveis: os dois lados de `a ?? b` e do ternário. */
+function fontes(e) {
+  e = capa(e);
+  if (ts.isConditionalExpression(e)) return [...fontes(e.whenTrue), ...fontes(e.whenFalse)];
+  if (ts.isBinaryExpression(e) && [K.QuestionQuestionToken, K.BarBarToken, K.AmpersandAmpersandToken].includes(e.operatorToken.kind)) return [...fontes(e.left), ...fontes(e.right)];
+  return [e];
+}
+/** A lista que o `forEach` percorre, visto do parâmetro que recebe cada peça. */
+function percorrida(n) {
+  const c = n.parent.parent;
+  return n.parent.parameters[0] === n && c && ENTREGAM.has(metodoDe(c)) && c.arguments[0] === n.parent ? c.expression.expression : null;
 }
 /** Onde o código muda um campo de algo: `=`, `+=`, `++`, `delete`, `Object.assign` e, com `metodos`, `.set()`, `.push()`… */
 function* escritas(nos, metodos) {
@@ -71,10 +94,10 @@ const caminhosDe = (b, caminho) => ts.isIdentifier(b) ? [{ nome: b.text, caminho
   : b.elements.flatMap(e => e.name ? caminhosDe(e.name, ts.isObjectBindingPattern(b) && !e.dotDotDotToken ? [...caminho, (e.propertyName ?? e.name).getText()] : caminho) : []);
 /**
  * De onde veio um nome, também por apelido (`const o = OTIM`, `const { agua } = jogo`, `for (const c of jogo.corpos)`).
- * `semente`: nome solto → origem; `parametros`: nó do parâmetro → origem. Nome local que não veio de lá dá `null`.
+ * `semente`: nome solto → origem; `marcados`: nó da declaração ou do parâmetro → origem. Nome local que não veio de lá dá `null`.
  * A origem traz em `caminho` os campos percorridos até ali (`const { agua } = jogo.janela` → `janela`, `agua`).
  */
-function origens(nos, semente, parametros = new Map()) {
+function origens(nos, semente, marcados = new Map()) {
   const locais = new Map(); // nome → [{ escopo, origem }]
   const ver = id => {
     const cabem = (locais.get(id.text) ?? []).filter(({ escopo: e }) => id.pos >= e.pos && id.end <= e.end);
@@ -83,23 +106,23 @@ function origens(nos, semente, parametros = new Map()) {
   };
   for (const n of nos) {
     if (!(ts.isParameter(n) || ts.isVariableDeclaration(n))) continue;
-    const laco = ts.isVariableDeclaration(n) && (ts.isForOfStatement(n.parent.parent) ? n.parent.parent.expression : null), valor = ts.isVariableDeclaration(n) && (n.initializer ?? laco);
-    const r = valor && raiz(valor), origem = parametros.get(n) ?? (r ? ver(r.nome) : null), ate = [...(origem?.caminho ?? []), ...(r ? r.campos : [])];
+    const valor = ts.isParameter(n) ? percorrida(n) : n.initializer ?? (ts.isForOfStatement(n.parent.parent) ? n.parent.parent.expression : null);
+    const r = valor && fontes(valor).map(raiz).find(x => x && ver(x.nome)), origem = marcados.get(n) ?? (r ? ver(r.nome) : null), ate = [...(origem?.caminho ?? []), ...(r ? r.campos : [])];
     let escopo = n.parent;
     while (!abreEscopo(escopo)) escopo = escopo.parent;
     for (const { nome, caminho } of caminhosDe(n.name, ate)) locais.set(nome, [...(locais.get(nome) ?? []), { escopo, origem: origem && { ...origem, caminho } }]);
   }
   return ver;
 }
-/** Os nomes importados de arquivos do jogo: nome daqui → nome de lá (`*` é o arquivo inteiro). */
-function importados(sf) {
+/** Os nomes de valor importados de arquivos do jogo: nome daqui → nome de lá (`*` é o arquivo inteiro). */
+function importados(sf, serve = m => m.startsWith('.')) {
   const nomes = new Map();
   for (const st of sf.statements) {
-    if (!ts.isImportDeclaration(st) || !st.importClause || !st.moduleSpecifier.text.startsWith('.')) continue;
+    if (!ts.isImportDeclaration(st) || !st.importClause || st.importClause.isTypeOnly || !serve(st.moduleSpecifier.text)) continue;
     const { name, namedBindings: b } = st.importClause;
     if (name) nomes.set(name.text, name.text);
     if (b && ts.isNamespaceImport(b)) nomes.set(b.name.text, '*');
-    else for (const e of b?.elements ?? []) nomes.set(e.name.text, (e.propertyName ?? e.name).text);
+    else for (const e of b?.elements ?? []) if (!e.isTypeOnly) nomes.set(e.name.text, (e.propertyName ?? e.name).text);
   }
   return nomes;
 }
@@ -123,13 +146,16 @@ function importacoes({ arquivo, sf, nos }) {
 const linhaDe = (sf, n) => sf.getLineAndCharacterOfPosition(n.getStart(sf)).line + 1;
 
 const CODIGO = String.raw`(?:[A-Z]{1,4}\d+[a-z]?\d?(?:\.[A-Z]?\d+[a-z]?)?|[A-Z]{2,4}-[A-Z]?\d+)`;
-const ROTULO = new RegExp(String.raw`^\s*(?:(?:[Ll]ote|[Ii]tem)\s+\w+|${CODIGO})(?:(?:\s*[/+,e]\s*|–|-)${CODIGO})*(?:\s+\([^)]*\)|\s+(?:etapa|passo|parte|item|§)\s*[\w.]+)?\s*(?::|—|–)`, 'u');
-/** T3 é a copa e F1 e F2 são modelos: nome de coisa do jogo, não de lote. */
-const NAO_E_LOTE = /^\s*(?:T3|F[12])\b/, ARQUIVO_DE_LOTE = /(?:^|_)(?!t3(?=[_.])|f[12](?=[_.]))[a-z]{1,3}\d+[a-z]?\d*(?=[_.])/;
+const ROTULO = new RegExp(String.raw`^\s*[[(]?(?:[Bb]ug\s+)?(?:B\d+[a-z]?\s|(?:(?:[Ll]ote|[Ii]tem)\s+\w+|${CODIGO})(?:(?:\s*[/+,e]\s*|–|-)${CODIGO})*(?:\s+\([^)]*\)|\s+(?:etapa|passo|parte|item|§)\s*[\w.]+)?\s*(?:[:—–\])]|[.-]\s))`, 'u');
+/** T3 é a copa, F1 e F2 são modelos, S20 e S24 os aparelhos, P95 um percentil: nome de coisa, não de lote. */
+const NAO_E_LOTE = /^\s*[[(]?(?:T3|F[12]|F16|F32|S2[04]|P[59]\d|LOD\d)\b/, ARQUIVO_DE_LOTE = /(?:^|[_-])(?!(?:t3|f[12]|f16|f32|s2[04]|p[59]\d|lod\d)[_.-])(?:lote_?\d+|[a-z]{1,3}\d+[a-z]?\d*)(?=[_.-])/;
 
 /** Os nomes de bicho, dos dados: a lista cresce sozinha com o bicho novo. */
 export function vocabulario(arquivos) {
-  return new Set(DADOS_DE_BICHO.flatMap(f => Object.keys(JSON.parse(arquivos.get(f) ?? '{}').especies ?? {})).filter(k => k[0] !== '_'));
+  return new Set(Object.entries(DADOS_DE_BICHO).flatMap(([f, nomes]) => {
+    if (!arquivos.has(f)) throw new Error(`${f} sumiu, e é dele que saem os nomes de bicho da regra ESPECIE: ajuste DADOS_DE_BICHO em tools/padrao.mjs`);
+    return nomes(JSON.parse(arquivos.get(f)));
+  }).filter(k => k[0] !== '_'));
 }
 
 /** CENTRAL: cada nome, campo de objeto e instrução solta do topo do main.ts. */
@@ -148,16 +174,14 @@ function central({ sf }, achar) {
 /** `{ value: 0 }`, ou um punhado deles, é a entrada de um shader, que nasce solta em todo o projeto. */
 const temValue = o => ts.isObjectLiteralExpression(o) && o.properties.some(p => p.name?.getText() === 'value');
 const uniformes = o => o.properties.length > 0 && o.properties.every(p => p.name?.getText() === 'value' || (ts.isPropertyAssignment(p) && temValue(capa(p.initializer))));
-/** ESTADO: `let` no topo, ou `const` de objeto com um campo que o próprio arquivo troca (`_x` é rascunho de conta). */
+/** ESTADO: `let` no topo, ou `const` de objeto ou lista que o próprio arquivo muda (`_x` é rascunho de conta). */
 function estadoSolto({ sf, nos }, achar) {
-  const trocados = new Set([...escritas(nos, false)].map(e => e.nome.text));
-  for (const st of sf.statements) {
-    if (!ts.isVariableStatement(st)) continue;
-    for (const d of st.declarationList.declarations) {
-      const nome = d.name.getText(), o = d.initializer && capa(d.initializer);
-      if (st.declarationList.flags & ts.NodeFlags.Let) for (const n of nomesDe(d.name)) achar('ESTADO', n, n.text);
-      else if (o && ts.isObjectLiteralExpression(o) && trocados.has(nome) && !nome.startsWith('_') && !uniformes(o)) achar('ESTADO', d, nome);
-    }
+  const doTopo = sf.statements.filter(ts.isVariableStatement).flatMap(st => st.declarationList.declarations.map(d => ({ d, solto: !(st.declarationList.flags & ts.NodeFlags.Const) })));
+  const ver = origens(nos, () => null, new Map(doTopo.map(({ d }) => [d, { topo: d }]))), trocados = new Set([...escritas(nos, true)].map(e => ver(e.nome)?.topo));
+  for (const { d, solto } of doTopo) {
+    const o = d.initializer && capa(d.initializer);
+    if (solto) for (const n of nomesDe(d.name)) achar('ESTADO', n, n.text);
+    else if (o && trocados.has(d) && !d.name.getText().startsWith('_') && (ts.isArrayLiteralExpression(o) || (ts.isObjectLiteralExpression(o) && !uniformes(o)))) achar('ESTADO', d, d.name.getText());
   }
 }
 
@@ -168,21 +192,24 @@ function escritaAlheia({ sf, nos }, achar) {
   for (const { n, nome, campo } of escritas(nos, false)) {
     const de = ver(nome);
     if (!de) continue;
-    // `window.onresize = …` e trocar de página são do navegador, não recado entre arquivos.
+    // `window.onresize = …`, a página e o histórico são do navegador, não recado entre arquivos.
     if (!de.solta) achar('DONO', n, `${de.nome === '*' ? nome.text : de.nome}${campo ? `.${campo}` : ''}`);
-    else if (!/^on[a-z]+$|^location$/.test(campo ?? '')) achar('ESTADO', n, `window.${campo ?? '…'}`);
+    else if (!/^(?:on[a-z]+|location|document|history|screen|navigator)$/.test(campo ?? '')) achar('ESTADO', n, `window.${campo ?? '…'}`);
   }
 }
 
 const COMPARA = [K.EqualsEqualsEqualsToken, K.ExclamationEqualsEqualsToken, K.EqualsEqualsToken, K.ExclamationEqualsToken];
+const PROCURAM = new Set(['includes', 'indexOf', 'some', 'every', 'find', 'findIndex']);
+/** Quem usa o valor, por fora de `as`, `satisfies` e parênteses. */
+const paiDe = n => { let p = n.parent; while (ts.isExpression(p) && capa(p) !== p) p = p.parent; return p; };
 /** ESPECIE: o nome do bicho comparado, ou guardado numa constante, lista ou `Set` para comparar depois. */
 function especies({ nos }, bichos, achar) {
+  const constante = p => ts.isVariableDeclaration(p) && /^[A-Z][A-Z0-9_]*$/.test(p.name.getText());
   for (const n of nos) {
     if (!ts.isStringLiteralLike(n) || !bichos.has(n.text)) continue;
-    const p = n.parent, lista = ts.isArrayLiteralExpression(p) && p.parent;
-    if ((ts.isBinaryExpression(p) && COMPARA.includes(p.operatorToken.kind)) || ts.isCaseClause(p)
-      || (lista && ((ts.isPropertyAccessExpression(lista) && lista.name.text === 'includes') || ts.isNewExpression(lista)))
-      || (ts.isVariableDeclaration(p) && /^[A-Z][A-Z0-9_]*$/.test(p.name.getText()))) achar('ESPECIE', n, n.text);
+    const p = paiDe(n), lista = ts.isArrayLiteralExpression(p) && paiDe(p);
+    if ((ts.isBinaryExpression(p) && COMPARA.includes(p.operatorToken.kind)) || ts.isCaseClause(p) || constante(p)
+      || (lista && ((ts.isPropertyAccessExpression(lista) && PROCURAM.has(lista.name.text)) || ts.isNewExpression(lista) || constante(lista)))) achar('ESPECIE', n, n.text);
   }
 }
 
@@ -244,10 +271,11 @@ function ciclos(jogo) {
 // ---------------------------------------------------------------------------
 // SISTEMA: vale inteira desde o primeiro arquivo da pasta; não tem dívida.
 
-/** As fábricas do topo do arquivo: `export function criarX(jogo)` ou `const criarX = (jogo) => …`. */
+/** As fábricas que o arquivo exporta: `export function criarX(jogo)` ou `export const criarX = (jogo) => …`. */
 function fabricas(sf) {
   const saida = [];
   for (const st of sf.statements) {
+    if (!st.modifiers?.some(m => m.kind === K.ExportKeyword)) continue;
     if (ts.isFunctionDeclaration(st)) saida.push({ nome: st.name?.text ?? '', fn: st });
     else if (ts.isVariableStatement(st)) for (const d of st.declarationList.declarations) {
       const v = d.initializer && capa(d.initializer);
@@ -270,10 +298,12 @@ function fixo(d) {
 
 /** A lista só cria e chama: sem isto ela vira o main.ts novo. */
 function lista({ arquivo, sf, nos }, liga, erro) {
+  for (const [daqui, deLa] of importados(sf, m => m.startsWith('./'))) if (!/^criar[A-Z]/.test(deLa)) erro(arquivo, 1, `${daqui} não é uma fábrica: da pasta dos sistemas a lista só importa \`criar<Nome>\``);
   for (const x of liga) if (!x.tipo && !x.alvo.startsWith(SISTEMAS) && x.alvo !== FASES) erro(arquivo, x.linha, `a lista só importa sistemas, e este é ${x.alvo.replace('web/src/', '')}: a ligação dele fica no arquivo do sistema`);
   for (const n of nos) {
     const decide = ts.isIfStatement(n) || ts.isSwitchStatement(n) || ts.isConditionalExpression(n) || ts.isBinaryExpression(n) || ts.isIterationStatement(n, false)
-      || ts.isPostfixUnaryExpression(n) || (ts.isPrefixUnaryExpression(n) && !ts.isNumericLiteral(n.operand));
+      || ts.isPostfixUnaryExpression(n) || (ts.isPrefixUnaryExpression(n) && !ts.isNumericLiteral(n.operand)) || !!n.questionDotToken || ts.isNewExpression(n)
+      || (ts.isCallExpression(n) && n.arguments.some(a => ts.isArrowFunction(a) || ts.isFunctionExpression(a)));
     if (decide || (ts.isVariableDeclarationList(n) && !(n.flags & ts.NodeFlags.Const))) erro(arquivo, linhaDe(sf, n), 'a lista só cria e chama: a condição, a conta e o estado ficam no sistema, que decide o que fazer no próprio passo');
   }
 }
@@ -291,13 +321,17 @@ function sistemas(lidos, erro) {
     for (const st of f.sf.statements) if (ts.isVariableStatement(st)) for (const d of st.declarationList.declarations) {
       if (st.declarationList.flags & ts.NodeFlags.Let || !fixo(d)) erro(arquivo, linhaDe(f.sf, d), `${d.name.getText()} é estado no topo do arquivo: mova-o para dentro da fábrica, para cada partida ter o seu; se é tabela fixa, escreva \`as const\` ou o tipo \`Readonly<…>\``);
     }
-    for (const { nome, fn } of fabricas(f.sf)) {
-      const jogo = fn.parameters[0], ver = origens(f.nos, () => null, new Map(jogo ? [[jogo, { jogo: true }]] : []));
-      for (const e of escritas(f.nos, true)) {
-        const de = ver(e.nome);
-        if (!de?.jogo || DONO_DA_PARTE[[...(de.caminho ?? []), ...e.campos].slice(0, 2).join('.')] === path.posix.basename(arquivo)) continue;
-        erro(arquivo, linhaDe(f.sf, e.n), `escreve em ${e.nome.text}${e.campo ? `.${e.campo}` : ''}, que veio do jogo e é de outro sistema: peça a mudança por um método do dono`);
-      }
+    const feitas = fabricas(f.sf), soTipos = f.sf.statements.every(st => ts.isInterfaceDeclaration(st) || ts.isTypeAliasDeclaration(st) || ts.isImportDeclaration(st) || ts.isExportDeclaration(st));
+    if (!feitas.length && !soTipos) erro(arquivo, 1, 'arquivo da pasta sem fábrica: exporte `criar<Nome>(jogo)`, que é o que a lista chama; o que não é sistema nem só tipos fica fora da pasta');
+    // `jogo` chega à fábrica e a qualquer ajudante que o declare no tipo.
+    const jogos = f.nos.filter(n => ts.isParameter(n) && (/\bJogo\b/.test(n.type?.getText() ?? '') || feitas.some(x => x.fn.parameters[0] === n)));
+    const ver = origens(f.nos, () => null, new Map(jogos.map(n => [n, { jogo: true }])));
+    for (const e of escritas(f.nos, true)) {
+      const de = ver(e.nome);
+      if (!de?.jogo || DONO_DA_PARTE[[...(de.caminho ?? []), ...e.campos].slice(0, 2).join('.')] === path.posix.basename(arquivo)) continue;
+      erro(arquivo, linhaDe(f.sf, e.n), `escreve em ${e.nome.text}${e.campo ? `.${e.campo}` : ''}, que veio do jogo e é de outro sistema: peça a mudança por um método do dono`);
+    }
+    for (const { nome, fn } of feitas) {
       const sistema = nome[5].toLowerCase() + nome.slice(6), devolve = devolvidos(fn);
       for (const r of devolve) {
         const o = capa(r);
@@ -349,24 +383,40 @@ export function medir(arquivos, abrir, bichos = vocabulario(arquivos)) {
   for (const [a, l] of jogo) {
     const alvos = new Map(l.liga.filter(x => !x.tipo).map(x => [x.alvo, x.linha]));
     for (const alvo of alvos.keys()) ligas.add(`${a}>${alvo.replace('web/src/', '')}`);
-    if (alvos.size > LEQUE) achados.push({ regra: 'LEQUE', arquivo: a, linha: [...alvos.values()][LEQUE], chave: a.replace('web/src/', '') });
+    // A lista importa todos os sistemas, e SISTEMA já diz o que mais ela pode importar.
+    if (alvos.size > LEQUE && a !== LISTA) achados.push({ regra: 'LEQUE', arquivo: a, linha: [...alvos.values()][LEQUE], chave: a.replace('web/src/', '') });
   }
   return { achados, erros, ligas };
 }
 
 /**
  * O padrão inteiro sobre a árvore de agora. Duas réguas, e vale a pior: a última versão estável e o ponto do `main`
- * de onde o lote saiu.
+ * de onde o lote saiu. O `git revert` só avisa: a folga dele é o que ele mesmo devolveu, e o resto do lote continua cobrado.
  */
 export function conferir(raizDoClone, arquivos, abrir) {
-  const bichos = vocabulario(arquivos), { achados, erros } = medir(arquivos, abrir, bichos);
+  const bichos = vocabulario(arquivos), { achados, erros } = medir(arquivos, abrir, bichos), EU = 'tools/padrao.mjs';
+  const em = commit => {
+    const a = arvore(raizDoClone, commit, ['web/src', 'web/tests', EU], f => f.endsWith('.ts') || f === EU), m = medir(a, abrir, bichos);
+    const teto = /\bCENTRAL_LINHAS = (\d+)/.exec(a.get(EU) ?? '');
+    return { ...m, teto: teto ? Number(teto[1]) : CENTRAL_LINHAS, conta: regra => m.achados.filter(x => x.regra === regra).length };
+  };
   const reguas = [...new Set([ultimaEstavel(raizDoClone), raizDoLote(raizDoClone)].filter(Boolean))];
   const contas = reguas.map(regua => {
-    const antes = medir(arvore(raizDoClone, regua, ['web/src', 'web/tests'], f => f.endsWith('.ts')), abrir, bichos);
-    const culpada = x => x.regra !== 'CICLO' || !antes.ligas.has(`${x.arquivo}>${x.chave}`);
-    return { regua, ...comparar(antes.achados, achados, REGRAS, { ...licencas(mensagens(raizDoClone, regua)), culpada }) };
+    const antes = em(regua), folga = licencas(mensagens(raizDoClone, regua)), avisos = [];
+    for (const sha of reverts(raizDoClone, regua)) {
+      const depois = em(sha), pai = em(`${sha}^`);
+      for (const [regra, n] of [...Object.keys(REGRAS).map(r => [r, depois.conta(r) - pai.conta(r)]), ['TETO', depois.teto - pai.teto]]) {
+        if (n <= 0) continue;
+        folga[regra] = (folga[regra] ?? 0) + n;
+        avisos.push(`${sha.slice(0, 9)} devolveu ${regra} ${n}`);
+      }
+    }
+    const culpada = x => x.regra !== 'CICLO' || !antes.ligas.has(`${x.arquivo}>${x.chave}`), r = comparar(antes.achados, achados, REGRAS, { folga, culpada });
+    const subiu = CENTRAL_LINHAS - antes.teto;
+    if (subiu > (folga.TETO ?? 0)) r.erros.push({ regra: 'TETO', arquivo: EU, linha: 1, mensagem: `CENTRAL_LINHAS subiu de ${antes.teto} para ${CENTRAL_LINHAS}, e ele só desce: é decisão do operador, com \`Divida-sobe: TETO ${subiu} motivo\` numa linha do commit (motivo em três palavras ou mais)` });
+    return { regua, avisos, ...r };
   });
   const pior = contas.reduce((a, b) => (b.erros.length > a.erros.length ? b : a));
   const main = arquivos.has(MAIN) ? tamanho(linhasDeCodigo(abrir(MAIN, arquivos.get(MAIN)))) : null;
-  return { erros: [...erros, ...(main ? [main] : []), ...pior.erros], avisos: pior.avisos, placar: pior.placar, regua: pior.regua };
+  return { erros: [...erros, ...(main ? [main] : []), ...pior.erros], avisos: [...new Set(contas.flatMap(c => c.avisos))], placar: pior.placar, regua: pior.regua };
 }

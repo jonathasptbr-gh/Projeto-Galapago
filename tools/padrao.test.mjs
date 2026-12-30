@@ -10,7 +10,7 @@ import { arvore, comparar, licencas, mensagens, raizDoLote, ultimaEstavel } from
 import { CENTRAL_LINHAS, REGRAS, conferir, linhasDeCodigo, medir as medirCom, tamanho, vocabulario } from './padrao.mjs';
 
 const medir = (arquivos, bichos) => medirCom(arquivos, abrir, bichos);
-const DADOS = { 'dados/microfauna.json': '{"especies":{"_leia":{},"sapo":{},"peixe":{}}}', 'dados/cenario_vivo.json': '{"especies":{"esquilo":{}}}' };
+const DADOS = { 'dados/microfauna.json': '{"especies":{"_leia":{},"sapo":{},"peixe":{}}}', 'dados/cenario_vivo.json': '{"especies":{"esquilo":{}}}', 'dados/perigo.json': '{"cacadores":{"_leia":"","agua_m":3,"ataques":{},"lobao":{"porte":1}}}' };
 const MAIN = "import { criarFogo } from './sistemas/fogo';\nlet agua = 0;\nconst est = { a: 1 };\nfunction laco() { agua++; est.a = 2; criarFogo({}); }\nlaco();\n";
 const BASE = {
   ...DADOS,
@@ -56,6 +56,9 @@ const CASOS = {
     errado: {
       '`let` do main que só mudou de arquivo': arquivo('cola.ts', 'export let vento = 0;\nexport function sopra() { vento++; }\n'),
       '`const estado` com campo trocado': arquivo('cola.ts', 'const estado = { v: 0 };\nexport function sopra() { estado.v++; }\n'),
+      '`var`': arquivo('x.ts', 'export var ultimo = 0;\n'),
+      'lista solta que o arquivo enche': arquivo('x.ts', 'const fila: number[] = [];\nexport const f = () => { fila.push(1); };\n'),
+      'a mesma, pelo apelido': arquivo('x.ts', 'const fila = [{ v: 0 }];\nexport const f = () => { const a = fila; a[0].v = 1; };\n'),
       '`let` numa view': arquivo('x_view.ts', 'let ultimo = 0;\nexport const f = () => ++ultimo;\n'),
       'escrita na janela do navegador': arquivo('x.ts', 'export const f = () => { (window as any).vento = 1; };\n'),
       'a mesma, pelo apelido': arquivo('x.ts', 'export const f = () => { const w = window as any; w.vento = 1; };\n'),
@@ -66,8 +69,10 @@ const CASOS = {
       'memória de conta na simulação': arquivo('sim/x.ts', 'let ultimo = 0;\nexport const f = () => ++ultimo;\n'),
       '`let` dentro da fábrica': arquivo('x.ts', 'export function criarX() { let v = 0; return () => ++v; }\n'),
       'memo em WeakMap': arquivo('x.ts', 'const memo = new WeakMap<object, number>();\nexport const f = (o: object) => memo.get(o);\n'),
+      'local com o nome de uma tabela do topo': arquivo('x.ts', 'const cfg = { v: 0 };\nexport const f = (cfg: any) => { cfg.v = 1; };\nexport const g = () => cfg.v;\n'),
+      'lista fixa e rascunho de conta': arquivo('x.ts', 'const L = [1, 2];\nconst _r = { v: 0 };\nexport const f = () => { _r.v = L[0]; return L.map(x => x + _r.v); };\n'),
       'uniforme de shader': arquivo('x.ts', 'const U = { uVento: { value: 0 } };\nexport const f = () => { U.uVento.value = 1; };\n'),
-      '`window.onresize`, ler e um local de mesmo nome': arquivo('x.ts', 'export const f = (top: any) => { window.onresize = null; top.v = window.innerWidth; };\n'),
+      'o que é do navegador, ler e um local de mesmo nome': arquivo('x.ts', "export const f = (top: any) => { window.onresize = null; window.history.scrollRestoration = 'manual'; top.v = window.innerWidth; };\n"),
     },
   },
   DONO: {
@@ -77,29 +82,37 @@ const CASOS = {
       'pelo pedaço': arquivo('x.ts', "import { OTIM } from './otim';\nexport const f = () => { const { sub } = OTIM; sub.v = 2; };\n"),
       'pelo laço': arquivo('x.ts', "import { LISTA } from './otim';\nexport const f = () => { for (const c of LISTA) c.v = 2; };\n"),
       'importação padrão': arquivo('x.ts', "import OTIM from './otim';\nexport const f = () => { OTIM.grama = false; };\n"),
-      '`delete`, `++` e o apelido dentro de outro escopo': arquivo('x.ts', "import { OTIM } from './otim';\nexport const f = (o: any) => { delete o.v; o.v++; { const o = OTIM; o.v++; } };\n"),
+      'com `delete`': arquivo('x.ts', "import { OTIM } from './otim';\nexport const f = () => { delete OTIM.grama; };\n"),
+      'com `Object.assign`': arquivo('x.ts', "import { OTIM } from './otim';\nexport const f = () => { Object.assign(OTIM, { grama: false }); };\n"),
+      '`++` no apelido de um escopo de dentro': arquivo('x.ts', "import { OTIM } from './otim';\nexport const f = (o: any) => { o.v++; { const o = OTIM; o.v++; } };\n"),
+      'por `forEach`': arquivo('x.ts', "import { LISTA } from './otim';\nexport const f = () => { LISTA.forEach(c => { c.v = 1; }); };\n"),
+      'na peça achada': arquivo('x.ts', "import { LISTA } from './otim';\nexport const f = () => { const c = LISTA.find(x => x.v); c.v = 1; };\n"),
+      'por `??` e ternário': arquivo('x.ts', "import { OTIM } from './otim';\nexport const f = (o: any) => { const x = o ? o.y : o ?? OTIM; x.v = 1; };\n"),
       'arquivo inteiro importado': arquivo('x.ts', "import * as o from './otim';\nexport const f = () => { o.OTIM.grama = false; };\n"),
     },
     certo: {
       'pede ao dono': arquivo('x.ts', "import { trocar } from './otim';\nexport const f = () => trocar();\n"),
       'local com o mesmo nome': arquivo('x.ts', "import { OTIM } from './otim';\nexport const f = (OTIM: any) => { OTIM.grama = false; };\nexport const g = OTIM;\n"),
       'pacote de fora': arquivo('x.ts', "import * as THREE from 'three';\nexport const f = () => { THREE.Cache.enabled = true; };\n"),
+      'peça nova feita pelo `map`': arquivo('x.ts', "import { LISTA } from './otim';\nexport const f = () => { const l = LISTA.map(c => ({ v: c.v })); l[0].v = 1; return l; };\n"),
       'cópia de um valor': arquivo('x.ts', "import { OTIM } from './otim';\nexport const f = () => { let g = OTIM.grama; g = false; return g; };\n"),
     },
   },
   CICLO: {
     errado: {
       'o outro passa a importar este': arquivo('b.ts', "import { a } from './a';\nexport const b = () => a();\n"),
+      'por `import()`': arquivo('b.ts', "export const b = () => import('./a');\n"),
       'pelo caminho de três': { ...arquivo('b.ts', "import { c } from './c';\nexport const b = () => c();\n"), ...arquivo('c.ts', "import { a } from './a.js';\nexport const c = () => a();\n") },
     },
     certo: {
       '`import type`': arquivo('b.ts', "import type { a } from './a';\nexport const b = (f?: typeof a) => f;\n"),
+      'cadeia que chega a um já visto': { ...arquivo('c.ts', "import { d } from './d';\nexport const c = () => d();\n"), ...arquivo('d.ts', "import { b } from './b';\nexport const d = () => b();\n") },
       'terceiro arquivo': { ...arquivo('b.ts', "import { z } from './z';\nexport const b = () => z;\n"), ...arquivo('z.ts', 'export const z = 1;\n') },
     },
   },
   LEQUE: {
     errado: { 'um segundo main.ts': arquivo('main2.ts', importa(31)), 'por reexportação': arquivo('tudo.ts', importa(31, i => `export * from './p${i}';`)) },
-    certo: { 'trinta': arquivo('m.ts', importa(30)), 'só tipos': arquivo('m.ts', importa(40, i => `import type { x${i} } from './p${i}';`)) },
+    certo: { 'a lista dos sistemas': arquivo('sistemas/lista.ts', importa(31, i => `import { criarP${i} } from './p${i}';`)), 'trinta': arquivo('m.ts', importa(30)), 'só tipos': arquivo('m.ts', importa(40, i => `import type { x${i} } from './p${i}';`)) },
   },
   ESPECIE: {
     errado: {
@@ -107,6 +120,10 @@ const CASOS = {
       'nome guardado em constante': arquivo('x.ts', "const SAPO = 'sapo';\nexport const f = (e: string) => e === SAPO;\n"),
       '`Set`': arquivo('x.ts', "const A = new Set(['sapo']);\nexport const f = (e: string) => A.has(e);\n"),
       '`includes`': arquivo('x.ts', "export const f = (e: string) => ['peixe'].includes(e);\n"),
+      'lista guardada em constante': arquivo('x.ts', "const VOAM = ['peixe', 'esquilo'] as const;\nexport const f = (e: any) => VOAM.includes(e);\n"),
+      '`Set` com tipo e `as const`': arquivo('x.ts', "export const f = (e: string) => new Set(['peixe'] as string[]).has(e) || e === ('sapo' as const);\n"),
+      '`indexOf`': arquivo('x.ts', "export const f = (e: string) => ['peixe'].indexOf(e);\n"),
+      'caçador': arquivo('x.ts', "export const f = (e: string) => e !== 'lobao';\n"),
       '`case`': arquivo('sim/x.ts', "export const f = (e: string) => { switch (e) { case 'esquilo': return 1; } };\n"),
     },
     certo: {
@@ -118,9 +135,11 @@ const CASOS = {
   TESTE: {
     errado: {
       'lote por extenso': teste("it('lote 48: o sapo pula', () => {});\n"), 'código no título': teste("it('B48: o sapo pula', () => {});\n"),
+      'código entre colchetes': teste("it('[E6a] o sapo pula', () => {});\n"), 'código sem dois-pontos': teste("it('bug B48 o sapo pula', () => {});\n"),
+      'código com hífen': teste("it('E6a - o sapo pula', () => {});\n"), 'lote no nome do arquivo': teste("it('o sapo pula', () => {});\n", 'sapo_lote48.test.ts'), 'código e hífen no arquivo': teste("it('o sapo pula', () => {});\n", 'b48-sapo.test.ts'),
       'código no `describe`': teste("describe('DS32/L4 — sombra', () => {});\n"), 'código no arquivo': teste("it('o sapo pula', () => {});\n", 'b48_sapo.test.ts'),
     },
-    certo: { 'comportamento': teste("it('o peixe foge', () => {});\n"), 'nome de coisa do jogo': teste("it('T3 — a copa dobra', () => {});\n", 'copa_t3.test.ts') },
+    certo: { 'comportamento': teste("it('o peixe foge', () => {});\n"), 'aparelho e percentil': teste("it('S24: 60 quadros', () => {});\nit('P95: o tempo', () => {});\n", 's24_quadros.test.ts'), 'nome de coisa do jogo': teste("it('T3 — a copa dobra', () => {});\n", 'copa_t3.test.ts') },
   },
   SISTEMA: {
     errado: {
@@ -132,6 +151,12 @@ const CASOS = {
       'muda a lista de outro pelo apelido': fogo(`const f = jogo.agua.fila; f.push(1); ${DEVOLVE}`),
       'escreve em cada um de outro sistema': fogo(`for (const c of jogo.corpos) c.x = 1; ${DEVOLVE}`),
       'escreve na parte de outro dono': fogo(`const { janela: j } = jogo; j.agua.nivel = 2; ${DEVOLVE}`),
+      'escreve em cada um pelo `forEach`': fogo(`jogo.corpos.forEach((c: any) => { c.x = 1; }); ${DEVOLVE}`),
+      'escreve na peça que achou': fogo(`const c = jogo.corpos.find((x: any) => x.v) ?? null; c.x = 1; ${DEVOLVE}`),
+      'ajudante que recebe o jogo e escreve': fogo(DEVOLVE, 'function molha(n: number, jogo: Pick<Jogo, "agua">) { jogo.agua.nivel = n; }\n'),
+      'fábrica em seta que escreve': { ...fogo(DEVOLVE), ...arquivo('sistemas/fogo.ts', "import type { Sistema } from './tipos';\nexport const criarFogo = (jogo: any) => ({ mudou: {}, passo() { jogo.agua.nivel = 1; } }) satisfies Sistema & Record<string, unknown>;\n") },
+      'arquivo sem fábrica': { ...fogo(DEVOLVE), ...arquivo('sistemas/lago.ts', 'export function nascerLago(jogo: any) { return { passo() { jogo.agua.nivel = 1; } }; }\n') },
+      'classe no lugar da fábrica': { ...fogo(DEVOLVE), ...arquivo('sistemas/lista.ts', "import { criarFogo, Lago } from './fogo';\nexport const m = (j: any) => { const fogo = criarFogo(j); fogo.passo(); };\n") },
       'aviso com nome errado': fogo(DEVOLVE.replace('passo()', 'preprar() {}, passo()')),
       'momento que ninguém chama': fogo(DEVOLVE.replace('passo()', 'desenho() {}, passo()')),
       'momento só citado em comentário': { ...fogo(DEVOLVE.replace('passo()', 'desenho() {}, passo()')), ...arquivo('c.ts', '// fogo.desenho()\nexport const c = 1;\n') },
@@ -140,11 +165,14 @@ const CASOS = {
       'não devolve nada': fogo('n++;'),
       'arquivo que serve de ponte': { ...fogo(DEVOLVE), ...arquivo('x.ts', "import { criarFogo } from './sistemas/fogo';\nexport const f = criarFogo;\n") },
       'condição na lista': lista('if (chove) fogo.passo();'), 'escolha na lista': lista('chove ? fogo.passo() : 0;'), 'conta na lista': lista('fogo.passo(1 + 1);'), 'contador na lista': lista('jogo.n++;'),
+      'condição escondida na lista': lista('fogo?.passo();'), 'função na lista': lista('jogo.fila.forEach((x: any) => fogo.passo(x));'), 'objeto novo na lista': lista('new Fogo(jogo);'),
       'estado na lista': lista('let n;'), 'laço na lista': lista('for (const f of [fogo]) f.passo();'),
       'lista que importa o que não é sistema': { ...fogo(DEVOLVE), ...arquivo('sistemas/lista.ts', "import { criarFogo } from './fogo';\nimport { b } from '../b';\nexport const m = (j: any) => { const fogo = criarFogo(j); fogo.passo(); b(); };\n") },
     },
     certo: {
       'estado na fábrica, tabela fixa e conta no topo': fogo(DEVOLVE, "const FASES = ['brasa', 'cinza'] as const;\nconst LADO = 3 * 2;\nconst dobro = (x: number) => x * 2;\n"),
+      'ajudante `criarX` que não se exporta': fogo(DEVOLVE, 'function criarMalha(n: number) { return new Array(n); }\n'),
+      'arquivo só de tipos': { ...fogo(DEVOLVE), ...arquivo('sistemas/tipos_fogo.ts', 'export interface Brasa { v: number }\n') },
       '`import type` de outro sistema': fogo(DEVOLVE, "import type { Agua } from './agua';\n"),
       'pergunta e pede a outro sistema': fogo(`jogo.agua.chover(2); const x = jogo.agua.nivel; ${DEVOLVE.replace('n++', 'n += x')}`),
       'põe a malha na cena': fogo(`jogo.palco.add(n); ${DEVOLVE}`),
@@ -182,18 +210,19 @@ test('bicho novo nos dados não vira dívida do código que já o citava', () =>
   const antes = mapa({ ...DADOS, ...arquivo('x.ts', "export const f = (e: string) => e === 'lontra';\n") });
   const depois = new Map(antes).set('dados/microfauna.json', '{"especies":{"sapo":{},"peixe":{},"lontra":{}}}');
   const bichos = vocabulario(depois);
-  assert.deepEqual([...bichos], ['sapo', 'peixe', 'lontra', 'esquilo']);
+  assert.deepEqual([...bichos], ['sapo', 'peixe', 'lontra', 'esquilo', 'lobao']);
   assert.deepEqual(comparar(medir(antes, bichos).achados, medir(depois, bichos).achados, REGRAS).erros, []);
 });
-test('autorizar pede regra, número e motivo; o revert vira aviso', () => {
-  assert.deepEqual(licencas(['x\n\nDivida-sobe: DONO 2 operador aceitou por causa da sombra\n', 'Divida-sobe: DONO 1 conserto do salto do lobo']).folga, { DONO: 3 });
-  assert.deepEqual(licencas(['Divida-sobe: DONO 2 ok', 'fala de Divida-sobe: DONO 2 no meio da frase']).folga, {});
-  assert.equal(licencas(['conserto comum']).reverte, false);
-  assert.equal(licencas(['Revert "x"\n\nThis reverts commit 0f2d3803a.']).reverte, true);
+test('arquivo de dados que sumiu não esvazia a regra ESPECIE em silêncio', () => {
+  const sem = mapa(DADOS); sem.delete('dados/perigo.json');
+  assert.throws(() => vocabulario(sem), /perigo\.json sumiu/);
+});
+test('autorizar pede regra, número e motivo', () => {
+  assert.deepEqual(licencas(['x\n\nDivida-sobe: DONO 2 operador aceitou por causa da sombra\n', 'Divida-sobe: DONO 1 conserto do salto do lobo']), { DONO: 3 });
+  assert.deepEqual(licencas(['Divida-sobe: DONO 2 ok', 'fala de Divida-sobe: DONO 2 no meio da frase']), {});
   const m = arquivo('x.ts', "import { OTIM } from './otim';\nexport const f = () => { OTIM.grama = false; };\n");
   assert.equal(acusa(m, { folga: { DONO: 1 } }), '');
   assert.equal(acusa(m, { folga: { ESTADO: 1 } }), 'DONO');
-  assert.equal(acusa(m, { reverte: true }), '');
 });
 test('teto do main.ts: conta só código, recusa acima e pede para baixar quando encolhe', () => {
   assert.equal(linhasDeCodigo(abrir('a.ts', '// nota\nconst a = 1; // fim\n\n/* duas\n   linhas */\nconst b = `x\n// texto`;\n')), 3);
@@ -223,8 +252,14 @@ test('as réguas: a última estável atrás de HEAD e o ponto do main de onde o 
   assert.equal(ultimaEstavel(casa), 'estavel-0.1.1');
   assert.equal(raizDoLote(casa), dois);
   assert.deepEqual([...arvore(casa, 'estavel-0.1.1', ['web/src'], () => true)], [['web/src/b.ts', 'export const b = 2;\n'], ['web/src/água.ts', 'export const a = 1; // ção\n']]);
-  assert.deepEqual(licencas(mensagens(casa, 'estavel-0.1.1')).folga, { DONO: 1 });
-  assert.deepEqual(licencas(mensagens(casa, dois)).folga, {});
+  assert.deepEqual(licencas(mensagens(casa, 'estavel-0.1.1')), { DONO: 1 });
+  assert.deepEqual(licencas(mensagens(casa, dois)), {});
+  // No push do CI o origin/main já é o HEAD: vale o que o evento diz que estava lá.
+  git(casa, 'update-ref', 'refs/remotes/origin/main', 'HEAD');
+  const evento = path.join(pasta, 'evento.json'), ponto = before => { fs.writeFileSync(evento, JSON.stringify({ before })); return raizDoLote(casa, evento); };
+  assert.equal(ponto(dois), dois);
+  assert.equal(ponto('0'.repeat(40)), git(casa, 'rev-parse', 'HEAD'));
+  assert.equal(raizDoLote(casa, ''), git(casa, 'rev-parse', 'HEAD'));
   // Clone raso: a etiqueta fica fora do alcance, e o erro ensina o comando inteiro.
   git(pasta, 'clone', '-q', '--depth', '1', `file://${casa}`, 'raso');
   assert.throws(() => ultimaEstavel(path.join(pasta, 'raso')), /rode `git fetch --unshallow --tags origin`/);
@@ -251,10 +286,23 @@ test('conferir: a pior das duas réguas vale, com o teto do main.ts e a licença
   assert.deepEqual(mede(), ['main', ['DONO web/src/x.ts', 'DONO dívida'], 0]);
   lote(DONO('web/src/x.ts'), 'três\n\nDivida-sobe: DONO 1 conserto do salto do lobo');
   assert.deepEqual(mede(), ['estável', [], 0]);
-  lote(DONO('web/src/y.ts'), 'Revert "x"\n\nThis reverts commit 0f2d3803a.');
+  // O revert devolve o que havia, e só isso: o que entrou junto continua cobrado.
+  git(casa, 'tag', '-f', 'estavel-0.1.1');
+  lote({ 'web/src/x.ts': 'export const f = 2;\n' }, 'quatro');
+  git(casa, 'update-ref', 'refs/remotes/origin/main', 'HEAD');
+  git(casa, 'revert', '--no-edit', 'HEAD'); Object.assign(agora, DONO('web/src/x.ts'));
+  assert.deepEqual(mede(), ['estável', [], 1]);
+  lote(DONO('web/src/y.ts'), 'cinco');
+  assert.deepEqual(mede(), ['main', ['DONO web/src/x.ts', 'DONO web/src/y.ts', 'DONO dívida'], 1]);
+  // O teto do main.ts não sobe sem licença.
+  git(casa, 'update-ref', 'refs/remotes/origin/main', 'HEAD'); git(casa, 'tag', '-f', 'estavel-0.1.1');
+  grava({ 'tools/padrao.mjs': `export const CENTRAL_LINHAS = ${CENTRAL_LINHAS - 10};\n` }, 'seis');
+  git(casa, 'update-ref', 'refs/remotes/origin/main', 'HEAD');
+  assert.deepEqual(mede()[1], ['TETO tools/padrao.mjs']);
+  grava({ 'tools/padrao.mjs': `export const CENTRAL_LINHAS = ${CENTRAL_LINHAS};\n` }, 'sete\n\nDivida-sobe: TETO 10 pedido do operador hoje');
   assert.deepEqual(mede()[1], []);
   // O círculo aponta só a importação nova, e o main.ts que passou do teto reprova sozinho.
   git(casa, 'update-ref', 'refs/remotes/origin/main', 'HEAD'); git(casa, 'tag', '-f', 'estavel-0.1.1');
-  lote({ 'web/src/b.ts': "import { a } from './a';\nexport const b = () => a();\n", 'web/src/main.ts': grande['web/src/main.ts'].replace('  agua++;', '  agua++;\n  agua++;') }, 'quatro');
+  lote({ 'web/src/b.ts': "import { a } from './a';\nexport const b = () => a();\n", 'web/src/main.ts': grande['web/src/main.ts'].replace('  agua++;', '  agua++;\n  agua++;') }, 'oito');
   assert.deepEqual(mede()[1], ['CENTRAL web/src/main.ts', 'CICLO web/src/b.ts', 'CICLO dívida']);
 });

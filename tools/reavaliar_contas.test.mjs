@@ -24,10 +24,10 @@ test('produto, só-docs e misto continuam como antes', () => {
 test('retrabalho é a parte dos commits do jogo cujo título diz conserto', () => {
   const c = (assunto, ...files) => ({ assunto, files: files.length ? files : ['web/src/a.ts'] });
   const conta = (...commits) => { const { casos, total } = contarRetrabalho(commits); return [casos, total]; };
-  for (const t of ['Conserto da sombra', 'Água: correção da borda', 'correções no lago', 'Corrige o salto', 'refaz a trilha', 'Desfaz o corte', 'Revert "x"', 'Reverte o B', 'bug do lobo', 'B12: a perna estica', 'Lote B107b — margem']) {
+  for (const t of ['Conserto da sombra', 'Água: correção da borda', 'correções no lago', 'Corrige o salto', 'refaz a trilha', 'Desfaz o corte', 'Revert "x"', 'Reverte o B', 'bug do lobo', 'B12: a perna estica', 'Lote B107b — margem', 'fix(R49): nenhuma árvore na trilha', 'fix: a janela anda', 'retrabalho da água', 'Água: refaz a borda']) {
     assert.deepEqual(conta(c(t)), [1, 1], t);
   }
-  for (const t of ['Lago novo', 'DS32: correções da revisão do espelho', 'revisão do guia', 'debugar o quadro', 'AB12: trilha', 'correnteza do rio', 'corredeira nova', 'Bico do pássaro']) {
+  for (const t of ['Lago novo', 'DS32: correções da revisão do espelho', 'Sombra: consertos da revisão da mistura', 'B102, da revisão: as pedras', 'a sombra parada não se refaz em todo quadro', 'Fixa a câmera próxima', 'revisão do guia', 'debugar o quadro', 'AB12: trilha', 'correnteza do rio', 'corredeira nova', 'Bico do pássaro']) {
     assert.deepEqual(conta(c(t)), [0, 1], t);
   }
   // Fora da conta: o que não toca o jogo, o merge (sem arquivo) e o lote da revisão.

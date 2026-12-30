@@ -249,6 +249,11 @@ test('a lista dos utilitários e dos números repetidos sai no terminal', () => 
   assert.equal(r.status, 0, r.stderr);
   assert.match(r.stdout, /^sim\/rng:$[^]*^  clamp01\(v\)[^]*^números compridos em mais de um arquivo/m);
 });
+test('opção que não existe é recusada, em vez de rodar o guardião inteiro', () => {
+  const r = spawnSync(process.execPath, [new URL('./codigo.mjs', import.meta.url).pathname, '--divid', 'DONO'], { encoding: 'utf8' });
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /não conheço `--divid`/);
+});
 
 // EXCECAO e TETO
 const marcada = '/** @soTeste mede o que o desenho não mostra */\nexport function f() {}\n';

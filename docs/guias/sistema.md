@@ -1,6 +1,8 @@
 # Sistema — o formato do código do jogo
 
-Como um sistema novo entra sem mexer nos outros. Vale para todo sistema novo; os de hoje ainda moram no `main.ts` e migram nas sessões 4 e 7 da [organização](../estudos/organizacao/README.md), que criam a pasta dos sistemas e os tipos citados aqui.
+Como um sistema novo entra sem mexer nos outros. Vale para todo sistema novo; os de hoje ainda moram no `main.ts` e migram nas sessões 4 e 7 da [organização](../estudos/organizacao/README.md).
+
+A sessão 4 cria a pasta dos sistemas e os tipos citados aqui; até lá, o que sai do central vai para um arquivo próprio em `web/src/`, com o estado fechado numa fábrica.
 
 ## Formato
 
@@ -55,15 +57,15 @@ Roda em `node tools/codigo.mjs`. **A dívida herdada só desce:** ele conta cada
 
 | regra | o que conta |
 |---|---|
-| CENTRAL | no topo do `main.ts`: nome, campo de objeto e instrução solta; e o teto de linhas de código (`CENTRAL_LINHAS`) |
-| ESTADO | estado solto no topo de outro arquivo fora da simulação, e escrita em `window` |
+| CENTRAL | no topo do `main.ts`: nome, campo de objeto e instrução solta; e o teto de linhas de código (`CENTRAL_LINHAS`, que também só desce: regra TETO) |
+| ESTADO | no topo de outro arquivo fora da simulação, `let` e objeto ou lista que ele muda; e escrita em `window` |
 | DONO | escrita em campo de objeto importado, também por apelido |
 | CICLO, LEQUE | importação de valor que fecha círculo; arquivo que importa mais de 30 do jogo |
-| ESPECIE, TESTE | comparação com nome de bicho; título ou arquivo de teste com código de lote |
-| SISTEMA | na pasta dos sistemas, sem dívida: nada de estado no topo, outro sistema só por `import type`, nenhuma escrita na parte alheia de `jogo` (`DONO_DA_PARTE`), momento que ninguém chama, lista que decide |
+| ESPECIE, TESTE | comparação com nome de bicho, ou lista deles para comparar; título ou arquivo de `web/tests` com código de lote |
+| SISTEMA | na pasta dos sistemas, sem dívida: cada arquivo exporta a sua fábrica `criar<Nome>` (ou só tipos), nada de estado no topo, outro sistema só por `import type`, nenhuma escrita na parte alheia de `jogo` (`DONO_DA_PARTE`), momento que ninguém chama, lista que decide |
 
-- **Subir** é decisão do operador: `Divida-sobe: REGRA n motivo` numa linha do commit. Para consertar defeito a sessão pode, e diz no relatório. `git revert` só avisa.
-- **Não vê** (é da [revisão](../PROTOCOLO-AGENTES.md#revisar), pergunta 8): estado num `Map` do topo, método que muda chamado por quem não é dono, objeto passado a uma função que escreve, recado por evento ou `localStorage`, ordem errada dentro do quadro.
+- **Subir** é decisão do operador: `Divida-sobe: REGRA n motivo` numa linha do commit, com o motivo em três palavras ou mais. Para consertar defeito a sessão pode, e diz no relatório. O que um `git revert` devolve só avisa.
+- **Não vê** (é da [revisão](../PROTOCOLO-AGENTES.md#revisar), pergunta 8): estado num `Map`, num `new` ou num objeto `_x` do topo, método que muda chamado por quem não é dono, objeto passado a uma função que escreve ou guardado depois num `let`, recado por evento ou `localStorage`, ordem errada dentro do quadro.
 
 ## Conferir
 

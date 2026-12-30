@@ -476,6 +476,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
       for (const { valor, onde } of numerosRepetidos(fontes)) console.log(`  ${valor}: ${onde.join(', ')}`);
       process.exit(0);
     }
+    else if (alvo?.startsWith('--') && alvo !== '--divida') throw new Error(`não conheço \`${alvo}\`: use --utilitarios ou --divida REGRA`);
     if (alvo === '--divida') {
       if (!(qual in REGRAS)) throw new Error(`\`--divida\` pede uma regra: ${Object.keys(REGRAS).join(', ')}`);
       const { achados } = medir(carregar(raiz), abrir);
@@ -490,7 +491,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     erros.push(...padrao.erros);
     erros.push(...configDoKnip(fs.readFileSync(path.join(raiz, 'web/knip.json'), 'utf8'), fs.readdirSync(path.join(raiz, 'web'))));
     erros.push(...morto(...await voltas, soTeste));
-    for (const e of padrao.avisos) console.warn(`aviso (revert): ${e.arquivo}:${e.linha}: [${e.regra}] ${e.mensagem}`);
+    for (const e of padrao.avisos) console.warn(`aviso (revert): ${e}`);
     for (const e of erros) console.error(`${e.arquivo}:${e.linha}: [${e.regra}] ${e.mensagem}`);
     console.log(`código: ${erros.length} erro(s); exceções: ${Object.entries(total).map(([m, n]) => `@${m} ${n}`).join(', ')}; aviso: ${repetidos.length} números de hash repetidos (\`--utilitarios\` os lista)`);
     console.log(`padrão de sistema, contra ${padrao.regua}: ${padrao.placar.join(', ')} (\`--divida REGRA\` diz onde)`);

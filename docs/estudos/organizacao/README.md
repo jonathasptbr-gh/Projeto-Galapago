@@ -23,7 +23,7 @@ O operador quer um padrão que reduza defeitos e deixe o jogo crescer, antes dos
 - **Tamanho sozinho não é defeito:** os rios e o corpo erram menos por linha que a média destes. Dividi-los só pelo tamanho seria risco sem ganho.
 - **A sobrevivência antiga** soma ~5.600 linhas nos arquivos próprios, fora o que está no central, nos testes e nos guias.
 - **Documentos:** quatro guias estão no teto de linhas, e o guardião confere forma, não verdade.
-- **A dívida que só desce** ([regras](../../guias/sistema.md#guardião)), na abertura: CENTRAL 697, ESTADO 98, DONO 84, CICLO 56, LEQUE 6, ESPECIE 97, TESTE 1.024; o `main.ts` com 4.100 linhas de código.
+- **A dívida que só desce** ([regras](../../guias/sistema.md#guardião)), na abertura: CENTRAL 697, ESTADO 110, DONO 84, CICLO 56, LEQUE 6, ESPECIE 144, TESTE 1.024; o `main.ts` com 4.100 linhas de código.
 
 ## As sessões
 
@@ -49,6 +49,7 @@ Uma por lote, cada uma publica sozinha e prova que o jogo ficou igual. As que me
 ### O que cada uma precisa saber
 
 - **2:** o que muda a linha de base é ela; logo depois, repetir a régua de escala, abaixo.
+- **5:** o esqueleto do guia é o que é, regras, arquivos, armadilhas, como conferir; um assunto por guia, com teto que caiba. Ela acrescenta ao guardião a seção de guia sem `Conferir`.
 - **4, 7 — jogo meio migrado:** `jogo` é um objeto só, de leitura viva, feito dentro de uma função do `main.ts` (no topo, cada campo contaria no CENTRAL).
   O que ainda é do central já entra na forma que o dono vai ter (`clima: { get chuva() { … } }`), e o migrado lê o que nasceu; migrar troca essa linha.
   O que o central ainda guarda também responde a `mudou`: entra na lista como um sistema só, o primeiro, e encolhe a cada migração.
