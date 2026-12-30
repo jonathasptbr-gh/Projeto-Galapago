@@ -44,13 +44,13 @@ Os relatados pelo operador e os defeitos que as sessões acham; cada um sai da t
 
 ## Esqueleto — o jogo em versão crua (Agora)
 
-O de hoje é o da sobrevivência (guias da [criatura](guias/criatura.md) e da [fauna](guias/fauna.md)). O novo o substitui, atrás da mesma opção de ⚙, em corpos de formas simples.
+O de hoje é o da sobrevivência (guias da [criatura](guias/criatura.md) e da [fauna](guias/fauna.md)). O novo o substitui, sem opção em ⚙ (operador), em corpos de formas simples.
 
 Aceite: joga-se do começo ao fim no celular, e dá vontade de tentar de outro jeito. Uma sessão por etapa, na ordem; E6c, E6h e E6i, em paralelo.
 
 | # | item | o que entrega |
 |---|------|---------------|
-| E6a | **Comandos e corpo** | [movimento curto](conceito/nucleo.md#movimento-curto-e-interação-decidido-pelo-operador), no jogo todo; no novo: segurar segue o ícone, tocar é habilidade; saem fome, sede, sono, idade, fases e relatório (e SB1, SB3) |
+| E6a | **Comandos e corpo** | [movimento curto](conceito/nucleo.md#movimento-curto-e-interação-decidido-pelo-operador); segurar segue o ícone, tocar é habilidade; saem a opção, fome, sede, sono, idade, fases e relatório (e SB1, SB3) |
 | E6b | **Formas** | bola de pelo, lobo, cobra, bisão e garça, com os golpes do corpo; segurar transforma e a cratera sai do gesto |
 | E6c | **Os quatro no mundo** | fauna abundante, cada espécie com o seu jeito de viver e de ser observada; silhueta; a espécie lembra quem a caçou; saem os caçadores de hoje (e SB2) |
 | E6d | **Elementos** | as quatro plantas, barra em camadas, adereços |
