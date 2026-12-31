@@ -86,6 +86,27 @@ No [modo ARTÍSTICO](render.md#modo-artístico), a lâmina e as cachoeiras têm 
 - **Cáustica:** uma rede de luz no raso, mais fraca no fundo e junto da crista do rastro; some na água turva. Lê uma textura de células que se repete sem emenda (`agua_caustica.ts`).
 - **Conferir:** ⚙ › TELEPORTE › LUGARES › **LAGO**, no raso; testes `agua_menor` (a refração e a cor que o fundo atravessa) e `agua_medicao` (a cáustica).
 
+### Fundo vivo
+
+Arquivos: `sim/mapa/fundo_lago.ts`, `sim/mapa/fundo_vivo.ts`, `sim/fundo_malha.ts`, `fundo_vivo_view.ts`
+
+- **Um fundo por lago** (`fundoDoLago`), pelo voto da volta a 4 u da beira: serra dá pedra, mata folhas, campo plantas. Banhado só ganha com 70% (`LODO_DE`): quase todo lago tem um setor dele. Pântano é lodo; o lago do alto da montanha, que não é bacia, é pedra.
+- **Qual fundo há em cada ponto** (`fundosEm`): o peso de cada um, que some rio acima. A areia toma a foz, a praia da curva de dentro e o banco de cascalho, só na água mansa.
+- O leito e a lâmina o recebem por vértice (`CANAIS_VIVA`: folhas, plantas, pedra e areia; o lodo vem na várzea), ainda sem cor própria.
+- **O que nasce em cada um** (`CHANCE`), em manchas, numa malha por chunk feita no Worker:
+  - **lodo:** lama escura, troncos, galhos, alga, e lentilha na beira;
+  - **folhas:** folhas caídas em montes, galhos e um tronco ou outro;
+  - **plantas:** fitas e folhas largas que balançam devagar, com fundo limpo entre elas;
+  - **pedra:** grupos de uma pedra maior e até três menores, sempre debaixo d'água, seixos, e laje rachada no leito, em manchas; planta e seixo não nascem por dentro delas; no lago fundo as pedras crescem;
+  - **areia:** poucos seixos, um galho ou uma planta.
+- **Folha e seixo são cartões** que seguem o chão canto a canto; planta e pedra, formas simples. Só tronco, galho e pedra fazem sombra.
+- **O que está na água se pinta compensado** pela água de cima (`fundo_vivo_view`), só pela altura sobre o leito: vale também na cheia. O alvo da cena tem 8 bits, então com muito reflexo a madeira escura clareia.
+- **Troncos por lago** (`troncosDoLago`): no lodo, nenhum a quatro, e na mata, até dois, pelo sorteio e pelo tamanho do lago, a `ENTRE_TRONCOS` uns dos outros e de tipos diferentes: encostado, à flor d'água, toco ou afundado (este não na água turva).
+- **O que sai da água sustenta** (`troncoQueSustenta`): é [ponte](criatura.md#contato-e-pulo-automático-r7) para quem segue o tronco ou cai do pulo nele; quem o cruza nadando passa reto, na altura da água. A cheia que o cobre desfaz a ponte; toco e afundado não são. Não abriga nem cria larva.
+- **Bicho que nada** trata o tronco e a pedra como beira a pique (`bordaComBarreiras`): o peixe em fuga dá a volta e o sapo se esconde neles. O que nasceu onde depois se montou uma pedra passa para a água ao lado (`tirarDasPedras`), e dali quase sempre vai embora: o lugar dele acabou.
+- **No Artístico** só se monta o que sai da água, a casca dos troncos e dos tocos, sem galho (`FundoVivo.fora`). O que sustenta e o que barra é igual nos dois modos.
+- Testes `fundo_vivo`, `fundo_vivo_fundos`, `fundo_vivo_sementes` (trinta sementes; com `CONTAGEM=1` diz o que há em cada lago), `fundo_vivo_view` e `tronco_do_lago`.
+
 ### Reflexo
 
 - **Rios e lagos refletem árvore, planta baixa, junco, bicho e o animal do jogador; poças e cheia, só o céu e o animal** (operador). O resto é o céu pintado.

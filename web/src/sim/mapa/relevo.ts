@@ -27,6 +27,7 @@ import {
   foraDaAguaEm,
   distanciaDaAguaEm,
   hidroEm,
+  lagoNoPonto,
   margemVivaEm,
   tetoNivelAguaEm,
   type AguaFixa,
@@ -137,6 +138,11 @@ export function aguaPodeTocarArea(x0: number, z0: number, largura: number, altur
 /** Distância à água, tipo e umidade da hidrografia no ponto (habitat, G1). */
 export function hidroDoRelevo(x: number, z: number, semente = SEMENTE_MUNDO): HidroCelula {
   return hidroEm(x, z, semente, baseJogo);
+}
+
+/** O lago mais perto do ponto e a distância à beira dele (`lagoNoPonto`), no relevo do jogo. */
+export function lagoDoRelevo(x: number, z: number, semente = SEMENTE_MUNDO): ReturnType<typeof lagoNoPonto> {
+  return lagoNoPonto(x, z, semente, baseJogo);
 }
 
 /** Bocas dos rios nos lagos que tocam o retângulo (só desenho da pluma, A5b). */

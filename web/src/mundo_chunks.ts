@@ -55,6 +55,7 @@ import {
   type MalhasGrama,
   type SistemaGrama,
 } from './grama_view';
+import { criarFundoVivo, type FundoVivoNaCena } from './fundo_vivo_view';
 import { criarMaterialRelevo, type Relevo } from './relevo_view';
 import { criarFolhagem, type UniformesFolhagem } from './folhagem_view';
 import { criarOclusao, type UniformesOclusao } from './oclusao_view';
@@ -605,6 +606,8 @@ export interface CenaJanela extends World, PassoDosChunks {
   colisoresCorpo(): readonly ColisorMundo[];
   /** R6: as árvores caídas nos chunks da janela atual (abrigo, ponte, obstáculo do R7). */
   caidas(): FormaCaida[];
+  /** Os troncos em que se anda sobre a água: as caídas e os do fundo dos lagos (estes não abrigam nem criam larva). */
+  pontes(): readonly FormaCaida[];
   /** R14: os arbustos e as moitas nos chunks da janela atual (abrigo para esconder-se e para a microfauna). */
   abrigosPlantas(): readonly PlantaChao[];
   /** Breakdown da última reconstrução (null antes da primeira). */
@@ -631,6 +634,8 @@ export interface CenaJanela extends World, PassoDosChunks {
   readonly grupoConteudo: THREE.Group;
   /** Uma instância degenerada de cada material da flora na cena, até a função devolvida rodar: a troca do MODO compila com ela o que a janela não tem. */
   porFloraDeAquecer(): () => void;
+  /** O fundo vivo dos lagos nasce sem malha: o MODO diz se ele se monta inteiro ou só o que sai da água. */
+  readonly fundoVivo: Pick<FundoVivoNaCena, 'ligar' | 'barreiras'>;
   /** L3.2: o grupo cujos filhos são os chunks na cena (`recorte_chunks`). */
   readonly grupoChunks: THREE.Group;
   /**
@@ -752,6 +757,18 @@ export function listaDosChunks<T>(campo: (c: ChunkCena) => readonly T[]): (chunk
       lista = listas.flat() as T[];
     }
     return lista;
+  };
+}
+
+/** Junta duas listas numa, a mesma enquanto nenhuma das duas mudar. */
+export function duasListas<T>(): (a: readonly T[], b: readonly T[]) => readonly T[] {
+  let de: readonly [readonly T[], readonly T[]] | null = null, junta: readonly T[] = [];
+  return (a, b) => {
+    if (!de || de[0] !== a || de[1] !== b) {
+      de = [a, b];
+      junta = b.length ? [...a, ...b] : a;
+    }
+    return junta;
   };
 }
 
@@ -930,6 +947,7 @@ export async function construirCenaJanela(
   const caidasDaJanela = listaDosChunks((c) => c.caidas);
   const obstaculosDaJanela = listaDosChunks((c) => c.obstaculosAgua);
   const colisoresDaJanela = listaDosChunks((c) => c.colisoresCorpo);
+  const pontesDaJanela = duasListas<FormaCaida>(), colisoresComApoios = duasListas<ColisorMundo>();
   const abrigosDaJanela = listaDosChunks((c) => c.abrigos);
   let ultimaMedicao: MedicaoJanela | null = null;
   let floraLogada = false;
@@ -1020,6 +1038,7 @@ export async function construirCenaJanela(
   // Os chunks: quem monta, quem solta, quem guarda e quem refaz (um arquivo cada).
   const descarte = criarFilaDescarte();
   const cache = criarCacheDeChunks(chunksGrupo, descarte);
+  const fundoVivo = criarFundoVivo(chao.uniforms, nuvens, sistemaGrama.uniforms);
   const criarChunk = criarMontagemDeChunk({
     chao,
     chaoMat,
@@ -1027,6 +1046,7 @@ export async function construirCenaJanela(
     materialRelevo,
     materialRelevoBeira,
     matAguaInterior,
+    fundoVivo,
     sistemaGrama,
     sistemaFlora,
     estiloChao,
@@ -1454,6 +1474,12 @@ export async function construirCenaJanela(
     const folhas = sistemaGrama.folhasDeAquecer();
     grupo.add(folhas.grupo);
     soltar.push(folhas.soltar);
+    for (const alvo of [grupo, vestido]) {
+      const fundo = fundoVivo.aquecer();
+      if (alvo === vestido) marcarEsmaecivel(fundo.malha);
+      alvo.add(fundo.malha);
+      soltar.push(fundo.soltar);
+    }
     conteudo.add(grupo);
     esmaecer.entrar([vestido, chunksGrupo], performance.now(), true);
     return {
@@ -1557,8 +1583,9 @@ export async function construirCenaJanela(
       return conteudoAtual?.flora ?? null;
     },
     caidas: () => caidasDaJanela(conteudoAtual?.chunks),
+    pontes: () => pontesDaJanela(caidasDaJanela(conteudoAtual?.chunks), fundoVivo.apoios().formas),
     obstaculosAgua: () => obstaculosDaJanela(conteudoAtual?.chunks),
-    colisoresCorpo: () => colisoresDaJanela(conteudoAtual?.chunks),
+    colisoresCorpo: () => colisoresComApoios(colisoresDaJanela(conteudoAtual?.chunks), fundoVivo.apoios().colisores),
     abrigosPlantas: () => abrigosDaJanela(conteudoAtual?.chunks),
     get chunksGuardados(): number {
       return cache.tamanho;
@@ -1587,6 +1614,7 @@ export async function construirCenaJanela(
     aplicar(prep: ConteudoJanela): void {
       aplicar(prep);
     },
+    fundoVivo,
     refazerChunks: refeitos.refazer,
     ligarPreparoDeChunks: refeitos.ligar,
     processarRefeitos: (orcamentoMs = 4) => refeitos.processar(orcamentoMs),

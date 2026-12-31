@@ -138,6 +138,8 @@ export interface MundoMicro {
    * também a faixa da margem coberta pelo capim; sem esta consulta vale `prof`.
    */
   borda?(x: number, z: number): number;
+  /** Há aqui um tronco ou uma pedra do fundo do lago, que barra quem nada? */
+  barraNaAgua?(x: number, z: number): boolean;
   /** Rótulo do bioma (margem, montanha, floresta, planicie, pantano, oceano). */
   bioma(x: number, z: number): string;
   /** O pé de junco com água mais perto até `raio` m (a faixa do B40), ou `null`. */
@@ -866,6 +868,8 @@ export class Microfauna {
       // B51c, B56: no máximo `celulas_por_quadro` células novas e `leituras_por_quadro` leituras do mundo
       // por quadro; faltando, o resto no quadro seguinte.
       const P = this.defs.populacao;
+      // (antes da rodada: quem ela manda embora já parte da água)
+      this.tirarDasPedras(m);
       const completo = this.refazer(j.x, j.z, m, ctx, (P.celulas_por_quadro ?? Infinity) * ORCAMENTO.vezes, this.leiturasQueSobram);
       this.refazS = completo ? this.defs.populacao.refaz_s : 0;
       this.anelLido = completo;
@@ -964,10 +968,11 @@ export class Microfauna {
           this.fugaEmCurso(b, dt, j, m);
           continue;
         }
-        const tx = b.fugaX ?? b.refX, tz = b.fugaZ ?? b.refZ;
-        const ax = tx - b.x, az = tz - b.z, l = Math.hypot(ax, az);
         // R18c: indo ao abrigo pelo clima, sem pressa.
         const passo = d.fuga_ms * dt * (b.abrigo || b.saindo ? 0.5 : 1);
+        if (!b.fugaAberta) pararNaBarreira(b, passo, m);
+        const tx = b.fugaX ?? b.refX, tz = b.fugaZ ?? b.refZ;
+        const ax = tx - b.x, az = tz - b.z, l = Math.hypot(ax, az);
         if (l <= passo || l < 0.05) {
           b.x = tx;
           b.z = tz;
@@ -1136,6 +1141,24 @@ export class Microfauna {
     b.fugaX = rota[0].x;
     b.fugaZ = rota[0].z;
     b.fugaAberta = false;
+  }
+
+  /** O fundo do chunk longe da vista se monta depois de o peixe nascer: o que ficou por dentro de um tronco ou de uma pedra passa para a água ao lado, também se já fugia. */
+  private tirarDasPedras(m: MundoMicro): void {
+    if (!m.barraNaAgua) return;
+    for (const b of this.bichos.values()) {
+      const agua = this.defs.especies[b.esp].habitat.includes('raso') && m.barraNaAgua(b.casaX, b.casaZ) ? aguaVizinha(m, b.casaX, b.casaZ) : null;
+      if (!agua) continue;
+      b.casaX = agua.x;
+      b.casaZ = agua.z;
+      const sai = b.estado !== 'escondido' && m.barraNaAgua(b.x, b.z) ? aguaVizinha(m, b.x, b.z) : null;
+      if (!sai) continue;
+      b.x = sai.x;
+      b.z = sai.z;
+      b.rota = null;
+      // (preso, ele escolheu fugir para o próprio lugar)
+      if (b.estado === 'fugindo') b.pensa = true;
+    }
   }
 
   /** O peixe de onde a água saiu corre para a vizinha e dali escolhe o esconderijo; sem nenhuma ao alcance, apaga-se ali. O já escondido surge em casa. */
@@ -1789,6 +1812,18 @@ export function alturaNoVoo(v: VooAve, chao: number): number {
 
 /** A chave do mapa da fuga em volta do próprio peixe, longe do cardume. */
 const chaveAdiante = (b: Pick<Bicho, 'id'>): string => `adiante:${b.id}`;
+
+/** Quem foge em linha reta por dentro da água (o sapo que mergulha) esbarra no tronco ou na pedra do fundo e se esconde ali mesmo. */
+function pararNaBarreira(b: Pick<Bicho, 'x' | 'z' | 'refX' | 'refZ' | 'fugaX' | 'fugaZ'>, passo: number, m: MundoMicro): void {
+  if (!m.barraNaAgua) return;
+  const ax = (b.fugaX ?? b.refX) - b.x, az = (b.fugaZ ?? b.refZ) - b.z, l = Math.hypot(ax, az);
+  if (l < 0.05 || m.barraNaAgua(b.x, b.z)) return;
+  const k = Math.min(1, passo / l);
+  if (!m.barraNaAgua(b.x + ax * k, b.z + az * k)) return;
+  b.refX = b.x;
+  b.refZ = b.z;
+  b.fugaX = b.fugaZ = null;
+}
 
 /** R25: anda `passo` m pelos pontos de `rota` (gasta os que passa); `true` no fim dela. */
 function seguirRota(b: Pick<Bicho, 'x' | 'z' | 'rumo' | 'rota' | 'fugaX' | 'fugaZ'>, rota: { x: number; z: number }[], passo: number): boolean {

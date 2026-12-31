@@ -112,7 +112,7 @@ interface Tubo {
 }
 
 /** Casca de um tubo; devolve os anéis (para tampar as pontas). */
-function tubo(o: Oficina, t: Tubo): V3[][] {
+export function tubo(o: Oficina, t: Tubo): V3[][] {
   const aneis: V3[][] = [];
   const normais: V3[][] = [];
   const m = t.centros.length;
@@ -218,7 +218,7 @@ const corCasca = (lados: number, escura = 0.34) => (s: number, k: number): strin
 };
 
 /** Galho saindo de `de` na direção `dir`: tubo afinando, ponta fechada. */
-function galho(o: Oficina, de: V3, dir: V3, comprimento: number, r0: number, r1: number, lados: number, cor: string, corPonta: string, segs = 2): void {
+export function galho(o: Oficina, de: V3, dir: V3, comprimento: number, r0: number, r1: number, lados: number, cor: string, corPonta: string, segs = 2): void {
   const d = unit(dir);
   const centros: V3[] = [];
   const raios: number[] = [];
