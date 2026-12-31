@@ -11,8 +11,10 @@ Atrás de quem nada, duas dobras de água de borda clara e uma trilha de espuma 
 
 ## Decidido pelo operador
 
-- **Entra logo depois do CM1**, nas três etapas: cores; traço branco no lugar do espelho de plantas; fundo vivo.
+- **Entra logo depois do CM1**, em quatro etapas: cores; traço branco no lugar do espelho de plantas; rastro novo; fundo vivo.
 - **O lago comum não precisa afundar.** O fundo dele é que varia: no banhado, lama com troncos, galhos e algas; nos outros, outros fundos. Afundar os lagos saiu da lista.
+- **O rastro novo entra**, como na [folha 9](9_rastro.jpg).
+- **Os cinco fundos servem**, como na [folha 8](8_fundos.jpg): lodo, folhas, plantas, pedra e areia.
 
 ## Imagens
 
@@ -98,13 +100,8 @@ Cada uma num merge que se reverte sozinho, depois do CM1, que muda as cores da b
 
 1. **Cores e transparência.**
 2. **Traço branco no lugar do espelho de plantas.** O que sai paga o resto.
-3. **Rastro novo**, que usa o alvo da etapa 2, se o operador aprovar.
+3. **Rastro novo**, que usa o alvo da etapa 2.
 4. **Fundo vivo:** a regra e o lodo do banhado primeiro, com imagem; depois os outros fundos e os lagos da montanha.
-
-## O operador decide
-
-1. O rastro novo entra?
-2. Os cinco fundos servem, ou algum sai ou muda?
 
 ## O ensaio
 
