@@ -110,8 +110,10 @@ const DEITADA = 0.016;
 const PEDRA = { raio: [0.26, 1.15], daFundura: 0.62, menores: 3.4 } as const;
 /** A fundura (u) a partir da qual a pedra cresce, e quanto: no lago do alto há lugar. */
 const PEDRA_FUNDA = { de: 0.6, ate: 1.3, cresce: 0.35 } as const;
-/** A parte das pedras grandes que é laje partida em duas. */
-const LAJE_PARTIDA = 0.14;
+/** A parte das pedras que é laje partida em duas, a partir de que meia medida (u): pequena, cada metade viraria um cubo. */
+const LAJE_PARTIDA = { parte: 0.14, de: 0.6, alto: 0.6 } as const;
+/** Até onde (u) uma pedra fica do lugar do grupo dela, com folga. */
+const GRUPO = 3;
 /** A pedra menor que isto (u) não barra quem nada. */
 const PEDRA_QUE_BARRA = 0.3;
 /** Água turva a partir da qual só aparece o que chega perto da superfície. */
@@ -308,7 +310,7 @@ const girado = (a: number, largo: number, alto: number, fundo = largo): [V3, V3,
   return [[c * largo, 0, s * largo], [0, alto, 0], [-s * fundo, 0, c * fundo]];
 };
 
-/** As pedras do chunk, em grupos soltos: uma maior e até três menores encostadas nela, sempre debaixo d'água. */
+/** As pedras dos grupos com o lugar no retângulo, em grupos soltos: uma maior e até três menores encostadas nela, sempre debaixo d'água. */
 function pedras(x0: number, z0: number, x1: number, z1: number, semente: number): Peca[] {
   const out: Peca[] = [];
   const por = (x: number, z: number, raio: number, chance: number, q: (n: number) => number): number => {
@@ -316,7 +318,8 @@ function pedras(x0: number, z0: number, x1: number, z1: number, semente: number)
     if (!no) return 0;
     const prof = no.agua.nivel - no.chao, s = Math.min(raio * (1 + PEDRA_FUNDA.cresce * smoothstep(PEDRA_FUNDA.de, PEDRA_FUNDA.ate, prof)), 0.7 * no.borda);
     if (s < 0.12) return 0;
-    const variante = LAJE_PARTIDA > q(1) && s > PEDRA_QUE_BARRA ? LARGURA_DA_PEDRA.length - 1 : Math.floor(q(5) * (LARGURA_DA_PEDRA.length - 1)), giro = q(2) * TAU, alto = Math.min(s * (0.42 + 0.3 * q(3)), PEDRA.daFundura * prof);
+    const partida = LAJE_PARTIDA.parte > q(1) && s > LAJE_PARTIDA.de, variante = partida ? LARGURA_DA_PEDRA.length - 1 : Math.floor(q(5) * (LARGURA_DA_PEDRA.length - 1));
+    const giro = q(2) * TAU, alto = Math.min(s * (0.42 + 0.3 * q(3)) * (partida ? LAJE_PARTIDA.alto : 1), PEDRA.daFundura * prof);
     const sobe = [[s, 0], [0, s]].map(([a, b]) => (alturaProcedural(x + a, z + b, semente) - alturaProcedural(x - a, z - b, semente)) / (2 * s)) as [number, number];
     // A cápsula que barra cobre a pedra: o meio comprimento menos a meia largura, para cada lado.
     const largo = s * LARGURA_DA_PEDRA[variante], dx = Math.cos(giro) * (s - largo), dz = Math.sin(giro) * (s - largo);
@@ -358,7 +361,10 @@ function pecasDoFundo(x0: number, z0: number, x1: number, z1: number, semente: n
     const eixos = aoLongo([0, 0, 0], [Math.cos(giro) * c, sobe, Math.sin(giro) * c], escala);
     out.push({ forma: 'galho', variante: Math.floor(r(8) * MOLDES_DO_FUNDO.galho.length), x, y: no.chao + 0.02 + 0.6 * escala * sobe, z, eixos, cor: entre(MADEIRA, r(9)), agua: no.agua, chao: no.chao });
   }
-  out.push(...pedras(x0, z0, x1, z1, semente));
+  // As do vizinho também contam: nada nasce por dentro de uma pedra.
+  const perto = pedras(x0 - GRUPO, z0 - GRUPO, x1 + GRUPO, z1 + GRUPO, semente);
+  const naPedra = (x: number, z: number): boolean => perto.some(({ barra: b }) => b && distAoSegmento(x, z, b[0], b[1], b[2], b[3]) < b[4]);
+  out.push(...perto.filter((p) => p.x >= x0 && p.x < x1 && p.z >= z0 && p.z < z1));
   for (const { x, z, r } of lugares('alga', x0, z0, x1, z1, semente)) {
     // Em manchas de poucos metros, com água aberta entre elas.
     const mancha = ruidoValor(x / 2.6, z / 2.6, (SAL.alga + semente) | 0);
@@ -395,7 +401,7 @@ function pecasDoFundo(x0: number, z0: number, x1: number, z1: number, semente: n
     // Em manchas, com o fundo limpo entre elas; a de folha larga tem manchas só dela.
     const mancha = ruidoValor(x / 3.4, z / 3.4, (SAL.planta + semente) | 0), cheia = 0.04 + 0.86 * smoothstep(0.44, 0.58, mancha);
     const no = noFundo('planta', x, z, semente, r(3) / cheia, 0.2);
-    if (!no) continue;
+    if (!no || naPedra(x, z)) continue;
     const larga = ruidoValor(x / 4.2, z / 4.2, (SAL.planta + 7 + semente) | 0) + 0.3 * (r(4) - 0.5) > 0.6, prof = no.agua.nivel - no.chao;
     const largo = (larga ? 0.24 : 0.32) + 0.3 * r(5) ** 1.5, alto = Math.min((0.6 + 0.35 * r(6)) * prof, largo * (larga ? 0.8 : 1.5));
     out.push({ forma: 'planta', variante: larga ? PLANTA_LARGA : r(7) < 0.7 ? 0 : 2, x, y: no.chao, z, eixos: girado(r(8) * TAU, largo, alto), cor: entre(larga ? LARGA : FITA, r(9)), agua: no.agua, chao: no.chao });
@@ -403,7 +409,7 @@ function pecasDoFundo(x0: number, z0: number, x1: number, z1: number, semente: n
   for (const { x, z, r } of lugares('seixo', x0, z0, x1, z1, semente)) {
     const mancha = smoothstep(0.42, 0.62, ruidoValor(x / 2.6, z / 2.6, (SAL.seixo + semente) | 0));
     const no = noFundo('seixo', x, z, semente, r(3) / (0.04 + 0.96 * mancha), 0.2);
-    if (no) out.push(deitada('seixo', 0, x, z, 0.26 + 0.26 * r(5), r(6) * TAU, r(7), entre(PEDRA_COR, r(8)), no));
+    if (no && !naPedra(x, z)) out.push(deitada('seixo', 0, x, z, 0.26 + 0.26 * r(5), r(6) * TAU, r(7), entre(PEDRA_COR, r(8)), no));
   }
   return out;
 }

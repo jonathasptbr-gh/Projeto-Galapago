@@ -103,7 +103,7 @@ Cada uma num merge que se reverte sozinho, depois do CM1, que muda as cores da b
 3. **Rastro novo**, que usa o alvo da etapa 2.
 4. **Fundo vivo:** os cinco fundos e os lagos da montanha prontos no ramo `claude/cm2-fundos` (o lodo, aprovado pelo operador, dentro dele); sai junto com a etapa 1.
    - Folhas [de cima](10_lodo.jpg), [de perto](11_lodo_perto.jpg) e [de noite](12_lodo_noite.jpg): o lodo. Dos troncos vale a folha [dos três lagos](13_lodo_tres_lagos.jpg): menos e mais variados.
-   - [Folhas](14_folhas.jpg), [plantas](15_plantas.jpg), [pedra](16_pedra.jpg) e [areia](17_areia.jpg): dois lagos de cada.
+   - [Folhas](14_folhas.jpg), [plantas](15_plantas.jpg), [pedra](16_pedra.jpg) e [areia](17_areia.jpg): dois lagos de cada; e [o tronco no Artístico](18_tronco_artistico.jpg).
    - A terceira coluna das folhas de fotos, menos na da noite e na dos três lagos, usa as cores do ensaio, só no navegador da foto: elas são da etapa 1.
 
 ## O ensaio
