@@ -2,21 +2,27 @@ import * as THREE from 'three';
 import { afterEach, describe, expect, it } from 'vitest';
 import aguaJson from '../../dados/agua.json';
 import { atualizarLuzDaAgua, configurarEstiloAgua, geometriaPocas, GLSL_CORES_DA_AGUA, luzAgua, materialAguaRasa } from '../src/agua_relevo_view';
-import { ESTILO_PADRAO, type CoresDaAgua } from '../src/estilo';
-import { campoAguaDaJanela } from '../src/mundo_chunks';
-import { fundosEm, tintaNaTerra } from '../src/sim/mapa/fundo_lago';
+import { ESTILO_PADRAO, lerEstilo, type CoresDaAgua } from '../src/estilo';
+import { aguaSobreSelo, campoAguaDaJanela } from '../src/mundo_chunks';
+import { fundosEm } from '../src/sim/mapa/fundo_lago';
 import { fundoVivoDoChunk } from '../src/sim/mapa/fundo_vivo';
 import { gerarJanela } from '../src/sim/mapa/janela';
 import { CANAIS_VIVA, CANAL_DO_FUNDO, laminaDoCampo, margemETetoDoCampo, vivaDoCampo } from '../src/sim/mapa/margem_chunk';
 import { aguaComBordaEm, aguaFixaEm } from '../src/sim/mapa/relevo';
 import { gerarChunkRelevo } from '../src/sim/mapa/relevo_chunk';
-import { geometriaDaLamina } from '../src/terreno_relevo_view';
-import { Glsl } from './apoio/glsl';
+import { aplicarEdicoes, SELO_RELEVO } from '../src/sim/mapa/edicao_relevo';
+import { COR_DO_RIO_NA_TERRA, corDoRioNaTerra } from '../src/sim/agua_poca';
+import { criarFundoVivo } from '../src/fundo_vivo_view';
+import { criarNuvens } from '../src/nuvens';
+import { geometriaDaLamina, geometriaTerrenoRelevo } from '../src/terreno_relevo_view';
+import { Glsl, trecho } from './apoio/glsl';
 import { compilar } from './apoio/shader';
 
 /** A cor da água de cada fundo: só no lago dele, até a linha d'água, na cheia também; o rio é claro, e a poça, a dela. */
 
 const L = 16, A = ESTILO_PADRAO.agua;
+/** A luz com que a lâmina acende o corpo da água (`corpoAgua`). */
+const LUZ_DO_CORPO = 0.8;
 const linear = (h: string): number[] => new THREE.Color(h).toArray();
 const colunas = (c: CoresDaAgua): number[][] => [linear(c.rasa), linear(c.funda), c.absorcao];
 const luzDoDia = (semLua = 0): void => atualizarLuzDaAgua(0, new THREE.Color(1, 1, 1), new THREE.Color(), new THREE.PerspectiveCamera(), undefined, undefined, undefined, semLua);
@@ -27,6 +33,11 @@ const FOLHAS = [-312, -689] as const, LODO = [384, 130] as const;
 const chunk = ([x, z]: readonly [number, number]) => gerarChunkRelevo(Math.floor(x / L), Math.floor(z / L), 42);
 
 describe('a cor da água', () => {
+  it('a poça lê as cores dela dos dados, com teto, e o que falta cai no padrão', () => {
+    const { poca } = lerEstilo({ agua: { poca: { rasa: '#010203', reflexo: 9, brilho: 9, absorcao: [99, 'x'] } } }).agua;
+    expect(poca).toEqual({ rasa: '#010203', funda: A.poca.funda, absorcao: [40, A.poca.absorcao[1], A.poca.absorcao[2]], reflexo: 2, brilho: 3 });
+  });
+
   it('sem tinta é a clara; toda de lodo ou de folhas, a deles; no meio, a mistura', () => {
     configurarEstiloAgua(A);
     const u = luzAgua, g = new Glsl(GLSL_CORES_DA_AGUA).por({
@@ -59,6 +70,49 @@ describe('a cor da água', () => {
     const [antes, depois] = fixa.split('aguaAqui = aguaCores(vTintaAgua.xy);');
     expect(antes).toContain('#ifdef BEIRA_POCA\nuniform mat3 uAguaPoca;');
     expect(depois.split('#endif')[0]).toContain('#ifdef BEIRA_POCA\n    aguaAqui = aguaAqui * (1.0 - vTintaAgua.z) + uAguaPoca * vTintaAgua.z;');
+  });
+
+  it('a lâmina da poça troca a cor, o reflexo e o brilho pelos dela; a fixa, nunca', () => {
+    configurarEstiloAgua(A);
+    const u = luzAgua, texto = compilar(materialAguaRasa()).fragmentShader, conta = 'aguaAqui = aguaCores' + trecho(texto, 'aguaAqui = aguaCores', 'diffuseColor.rgb = mix(aguaAqui[0]').slice('aguaAqui = aguaCores'.length);
+    const roda = (defines: string[], poca: number): unknown => {
+      const g = new Glsl(`${GLSL_CORES_DA_AGUA}varying vec3 vTintaAgua; mat3 aguaAqui; vec2 aguaEspelha; uniform float uAguaReflexo; uniform float uAguaBrilho; uniform mat3 uAguaPoca; uniform vec2 uAguaPocaEspelha;\nvoid roda() { ${conta} }`, defines).por({
+        uAguaRasa: u.uAguaRasa.value.toArray(), uAguaFunda: u.uAguaFunda.value.toArray(), uAguaAbsorcao: u.uAguaAbsorcao.value.toArray(), uAguaLodo: u.uAguaLodo.value.elements, uAguaFolhas: u.uAguaFolhas.value.elements,
+        uAguaPoca: u.uAguaPoca.value.elements, uAguaPocaEspelha: u.uAguaPocaEspelha.value.toArray(), uAguaReflexo: u.uAguaReflexo.value, uAguaBrilho: u.uAguaBrilho.value, vTintaAgua: [0, 0, poca],
+      });
+      g.funcao('roda')();
+      return [g.ler('aguaAqui'), g.ler('aguaEspelha')].flat(2);
+    };
+    const confere = (v: unknown, c: CoresDaAgua, espelha: number[]): void => [...colunas(c).flat(), ...espelha].forEach((n, i) => expect((v as number[])[i]).toBeCloseTo(n, 5));
+    confere(roda(['BEIRA_POCA'], 1), A.poca, [A.poca.reflexo, A.poca.brilho]);
+    confere(roda(['BEIRA_POCA'], 0), A, [A.reflexo, A.brilho]);
+    confere(roda([], 1), A, [A.reflexo, A.brilho]);
+    expect(texto).toContain('clamp(fresnelRef * aguaEspelha.x * ');
+    expect(texto).toContain('brilho * aguaEspelha.y * semEspuma');
+  });
+
+  it('a peça do fundo, vista pela água do lago dela, tem só a água que há por cima', () => {
+    configurarEstiloAgua(A);
+    const u = luzAgua, dono = new THREE.Group(), f = criarFundoVivo({}, criarNuvens(), { uBeiraCheia: { value: 0 }, uBeiraSecura: { value: 0 } }), [cx, cz] = LODO.map((v) => Math.floor(v / L));
+    f.ligar(true);
+    f.por(dono, fundoVivoDoChunk(cx, cz, 42)!, cx, cz);
+    const { tinta: lida } = (dono.children[0] as THREE.Mesh).geometry.attributes, dela = fundoVivoDoChunk(cx, cz, 42)!.tinta;
+    expect(lida.count).toBe(dela.length / 4);
+    for (let i = 0; i < lida.count; i++) expect([lida.getX(i), lida.getY(i)]).toEqual([dela[4 * i] / 255, dela[4 * i + 1] / 255]);
+    const texto = compilar((dono.children[0] as THREE.Mesh).material as THREE.Material).fragmentShader, conta = trecho(texto, 'if (fundoNaAgua && !fundoBoia) {', '// A marca do leito');
+    for (const [tinta, c] of [[[0, 0], A], [[1, 0], A.lodo], [[0, 1], A.folhas]] as const) {
+      const g = new Glsl(`${GLSL_CORES_DA_AGUA}uniform float uAguaOlho; uniform vec3 uAguaCamPos; uniform vec3 uAguaCamDir; uniform vec3 uAguaAbsorcaoTurva; uniform vec3 uAguaTurva; uniform vec3 uAguaLuz; varying vec3 vFundo; varying vec3 vFundoMundo; varying vec2 vFundoTinta; uniform vec4 peca; vec4 gl_FragColor;\nvoid roda() { gl_FragColor = peca; bool fundoNaAgua = true; bool fundoBoia = false; ${conta} }`).por({
+        uAguaRasa: u.uAguaRasa.value.toArray(), uAguaFunda: u.uAguaFunda.value.toArray(), uAguaAbsorcao: u.uAguaAbsorcao.value.toArray(), uAguaLodo: u.uAguaLodo.value.elements, uAguaFolhas: u.uAguaFolhas.value.elements,
+        uAguaOlho: 0, uAguaCamPos: [0, 0, 0], uAguaCamDir: [0, -1, 0], uAguaAbsorcaoTurva: A.absorcaoTurva, uAguaTurva: [0, 0, 0], uAguaLuz: [1, 1, 1], vFundo: [0.1, 0.5, 0], vFundoMundo: [0, 0, 0], vFundoTinta: tinta, peca: [0.5, 0.45, 0.4, 1],
+      });
+      g.funcao('roda')();
+      const cor = g.ler('gl_FragColor') as number[], funda = colunas(c)[1];
+      // A lâmina, na mesma conta dela: o corpo da água (a cor funda a 0,6 u) e a absorção até o leito, 0,1 u abaixo da peça.
+      [0.5, 0.45, 0.4].forEach((n, e) => {
+        const corpo = funda[e] * LUZ_DO_CORPO, passa = (y: number): number => Math.exp(-c.absorcao[e] * y);
+        expect(cor[e] * passa(0.6) + corpo * (1 - passa(0.6))).toBeCloseTo(n * passa(0.5) + corpo * (1 - passa(0.5)), 4);
+      });
+    }
   });
 });
 
@@ -107,15 +161,36 @@ describe('onde cada cor vale', () => {
     }
   });
 
-  it('sobre a terra alagada a cor do lago se perde com a distância, e longe não há nenhuma', () => {
-    const pontos = Array.from({ length: 120 }, (_, k) => tintaNaTerra(FOLHAS[0], FOLHAS[1] + 0.5 * k, 42)[1]);
-    expect(pontos[0]).toBe(1);
-    expect(pontos.at(-1)).toBe(0);
-    for (let k = 1; k < pontos.length; k++) expect(Math.abs(pontos[k] - pontos[k - 1])).toBeLessThan(0.3);
+  it('o leito do chão lê folhas, plantas, pedra e areia, nesta ordem, e o lodo vem na várzea', () => {
+    for (const [lugar, de] of [[FOLHAS, 'folhas'], [[936, -559], 'plantas'], [[-685, 183], 'pedra']] as const) {
+      const c = chunk(lugar), geo = geometriaTerrenoRelevo(c), a = geo.getAttribute('fundoLago'), p = geo.getAttribute('position');
+      let vistos = 0;
+      for (let i = 0; i < p.count; i++) {
+        const x = p.getX(i), z = p.getZ(i), { agua, borda } = aguaComBordaEm(x, z, 42);
+        if (!agua || borda < 0.6) continue;
+        const f = fundosEm(x, z, agua, 42);
+        [a.getX(i), a.getY(i), a.getZ(i), a.getW(i)].forEach((n, e) => expect(n).toBeCloseTo([f.folhas, f.plantas, f.pedra, f.areia][e], 1));
+        if (f[de] > 0.9) vistos++;
+      }
+      expect(vistos, de).toBeGreaterThan(20);
+    }
   });
 });
 
 describe('a água da grade', () => {
+  it('a água solta leva a cor da célula de rio mais perto, que se perde com a distância', () => {
+    const cor = (i: number): [number, number] => (i === 2 ? [1, 0] : [0, 1]), rios = new Set([0 * 20 + 2, 5 * 20 + 2]), em = (x: number, z: number) => corDoRioNaTerra(rios, 20, 20, x, z, cor);
+    expect(em(2.5, 1.5)).toEqual({ tinta: [1, 0], peso: 1 });
+    expect(em(2.5, 4.5)).toEqual({ tinta: [0, 1], peso: 1 });
+    // No meio do caminho, metade de cada; e nenhum salto entre as duas.
+    expect(em(2.5, 3)!.tinta.map((n) => n.toFixed(6))).toEqual(['0.500000', '0.500000']);
+    for (let z = 0.5; z < 5.5; z += 0.1) expect(Math.abs(em(2.5, z)!.tinta[0] - em(2.5, z + 0.1)!.tinta[0])).toBeLessThan(0.2);
+    expect(em(2.5 + 0.5 + COR_DO_RIO_NA_TERRA[1] + 0.1, 5.5)).toBeNull();
+    expect(em(5.5, 5.5)!.peso).toBeCloseTo(0.5, 6);
+    // A célula do lado de lá da borda da grade não conta.
+    expect(corDoRioNaTerra(new Set([39]), 20, 20, 0.5, 2.5, cor)).toBeNull();
+  });
+
   const [ox, oz] = FOLHAS.map((v) => (Math.floor(v / L) - 2) * L), mapa = gerarJanela(ox, oz, 42);
   /** A tinta (lodo, folhas, poça) dos vértices molhados, com a distância à margem do rio ou do lago. */
   const molhados = (agua: ReturnType<typeof campoAguaDaJanela>) => {
@@ -134,6 +209,15 @@ describe('a água da grade', () => {
     for (const v of vs) expect([v.lodo, v.folhas, v.poca]).toEqual([0, 0, 1]);
   });
 
+  it('sem cheia, a poça encostada no lago toma a cor dele em cima da água dele', () => {
+    const agua = campoAguaDaJanela(mapa, aguaJson), centro = (i: number): [number, number] => [ox + (i % agua.largura) + 0.5, oz + Math.floor(i / agua.largura) + 0.5];
+    const i = Array.from(agua.rios.keys()).map((r) => r + 1).find((n) => { const [x, z] = centro(n), b = aguaComBordaEm(x, z, 42).borda; return !agua.rios.has(n) && Math.hypot(x - FOLHAS[0], z - FOLHAS[1]) < 24 && b > -1 && b < -0.1; })!;
+    agua.agua[i] = 0.2;
+    const [x, z] = centro(i), vs = molhados(agua).filter((v) => Math.hypot(v.x - x, v.z - z) < 1.5 && v.borda > 0);
+    expect(vs.length).toBeGreaterThan(0);
+    for (const v of vs) expect(v.poca).toBe(0);
+  });
+
   it('a cheia tem a cor do lago de onde transborda, sem nada da poça', () => {
     const agua = campoAguaDaJanela(mapa, aguaJson);
     agua.aplicarCheia(0.11);
@@ -143,5 +227,51 @@ describe('a água da grade', () => {
     expect(perto.filter((v) => v.borda > 0).every((v) => v.poca === 0)).toBe(true);
     // A maior parte da faixa alagada é do lago; o resto é a foz, de água clara.
     expect(naTerra.filter((v) => v.folhas > 0.8 && v.poca < 0.05).length).toBeGreaterThan(0.5 * naTerra.length);
+  });
+
+  it('a chuva na cratera longe da água tem a cor da poça; na que está ao lado do lago, a dele', () => {
+    const craterar = (x: number, z: number) => {
+      const m = gerarJanela(ox, oz, 42), agua = campoAguaDaJanela(m, aguaJson), selo = { x, z, ...SELO_RELEVO.cratera };
+      aplicarEdicoes(m.relevo!, [selo]);
+      aguaSobreSelo(agua, m, selo);
+      agua.agua.forEach((_, i) => { if (!agua.rios.has(i) && Math.hypot(ox + (i % agua.largura) + 0.5 - x, oz + Math.floor(i / agua.largura) + 0.5 - z) < 2) agua.agua[i] = 0.15; });
+      const g = geometriaPocas(agua, m), p = g.getAttribute('position'), t = g.getAttribute('tintaAgua'), prof = g.getAttribute('profAgua');
+      return Array.from({ length: p.count }, (_, i) => ({ d: Math.hypot(p.getX(i) - x, p.getZ(i) - z), prof: prof.getX(i), folhas: t.getY(i), poca: t.getZ(i) })).filter((v) => v.d < 1.5 && v.prof > 0.02);
+    };
+    const onde = (de: number, ate: number): [number, number] => {
+      for (let r = 6; r < 40; r += 0.5) for (let a = 0; a < 40; a++) {
+        const x = FOLHAS[0] + r * Math.cos(a * 0.157), z = FOLHAS[1] + r * Math.sin(a * 0.157), { borda } = aguaComBordaEm(x, z, 42), [lx, lz] = [x - ox, z - oz];
+        // Perto, só do lago (a foz tem água clara).
+        const vizinho = borda > -Infinity && [0, 1, 2, 3, 4, 5, 6, 7].map((k) => [x + (ate + 0.5) * Math.cos(k * 0.785), z + (ate + 0.5) * Math.sin(k * 0.785)] as const).some(([vx, vz]) => { const w = aguaFixaEm(vx, vz, 42); return !!w && fundosEm(vx, vz, w, 42).folhas > 0.95; });
+        if (-borda >= de && -borda <= ate && Math.min(lx, lz) > 8 && Math.max(lx, lz) < 72 && (de > 5 || vizinho)) return [x, z];
+      }
+      throw new Error('sem lugar');
+    };
+    const longe = craterar(...onde(9, 1e9)), perto = craterar(...onde(0.8, 1.6));
+    expect(longe.length).toBeGreaterThan(8);
+    for (const v of longe) expect([v.folhas, v.poca]).toEqual([0, 1]);
+    expect(perto.length).toBeGreaterThan(8);
+    expect(Math.min(...perto.map((v) => v.poca))).toBeLessThan(0.1);
+    expect(Math.max(...perto.map((v) => v.folhas))).toBeGreaterThan(0.9);
+  });
+
+  it.each([[42, 384, 130], [7, -706, -713], [2024, -590, -722]])('semente %i, em (%i, %i): na cheia a cor passa do lago à terra e à poça sem emenda', (s, x, z) => {
+    const [jx, jz] = [x, z].map((v) => (Math.floor(v / L) - 2) * L), m = gerarJanela(jx, jz, s), agua = campoAguaDaJanela(m, aguaJson);
+    agua.aplicarCheia(0.11);
+    for (let k = 0; k < 120; k++) agua.passo(1 / 30);
+    const g = geometriaPocas(agua, m), t = g.getAttribute('tintaAgua'), prof = g.getAttribute('profAgua'), turvo = g.getAttribute('turvoAgua'), pos = g.getAttribute('position'), idx = g.index!;
+    const cor = (i: number): number[] => { const p = t.getZ(i), claro = 1 - turvo.getX(i); return [t.getX(i) * (1 - p) * claro, t.getY(i) * (1 - p) * claro, p * claro]; };
+    let arestas = 0, saltos = 0;
+    for (let q = 0; q < idx.count; q += 3) for (let e = 0; e < 3; e++) {
+      const a = idx.getX(q + e), b = idx.getX(q + (e + 1) % 3);
+      // Entre dois pontos da água fixa a cor é a do próprio lago.
+      if (!(prof.getX(a) > 0.03 && prof.getX(b) > 0.03) || [a, b].every((i) => aguaFixaEm(pos.getX(i), pos.getZ(i), s))) continue;
+      arestas++;
+      const [ca, cb] = [cor(a), cor(b)];
+      if (Math.max(...ca.map((n, k) => Math.abs(n - cb[k]))) > 0.5) saltos++;
+    }
+    if (process.env.CONTAGEM) console.log('EMENDAS', s, arestas, saltos);
+    expect(arestas).toBeGreaterThan(1000);
+    expect(saltos).toBeLessThan(0.004 * arestas);
   });
 });

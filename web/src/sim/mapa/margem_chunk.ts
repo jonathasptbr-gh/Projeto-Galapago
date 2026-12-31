@@ -90,7 +90,7 @@ export function relevoDoChunkComRegiao(
 
 /** A fundura (u) em que o corpo da água chega à cor funda da paleta. */
 export const PROF_DA_COR_FUNDA = 0.6;
-/** Quanto (u) da linha d'água para dentro o fundo do lago leva para tomar o leito: de uma vez, a beira saía em dentes de triângulo. */
+/** Quanto (u) da linha d'água para dentro a lama do lodo e a laje da pedra levam para tomar o leito: de uma vez, a beira saía em dentes de triângulo. As cores dos fundos entram inteiras. */
 const FUNDO_ENTRA = 0.5;
 /** Até onde (u) da água o vértice seco pode dividir um triângulo da lâmina com um molhado: a diagonal da treliça. */
 const HERDA_O_FUNDO = 0.75;

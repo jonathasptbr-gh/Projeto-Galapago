@@ -174,6 +174,43 @@ export function zonaDaCheia(
   return zona;
 }
 
+/** Até onde (u) da beira a água que saiu do rio ou do lago ainda tem a cor deles; dali em diante, a da poça. */
+export const COR_DO_RIO_NA_TERRA: readonly [number, number] = [1, 4];
+
+/** Quanto (u) além da célula de rio mais perto as outras ainda entram na cor da terra: só com a mais perto, a cor pulava de uma à outra. */
+const JUNTA_CORES = 1.5;
+
+/**
+ * A cor (lodo, folhas) da água solta no ponto `(x, z)` da grade, a das células de `rios` mais perto (`corDe`), e quanto
+ * (0..1) ela vale contra a da poça; `null` longe de todas.
+ */
+export function corDoRioNaTerra(
+  rios: { has(i: number): boolean }, largura: number, altura: number, x: number, z: number, corDe: (celula: number) => readonly [number, number],
+): { tinta: readonly [number, number]; peso: number } | null {
+  const [cheia, fim] = COR_DO_RIO_NA_TERRA, raio = fim + 0.5, n = Math.ceil(raio + JUNTA_CORES), cx = Math.floor(x), cz = Math.floor(z);
+  const achadas: [celula: number, d: number][] = [];
+  let perto = raio;
+  for (let nz = Math.max(0, cz - n); nz <= Math.min(altura - 1, cz + n); nz++) for (let nx = Math.max(0, cx - n); nx <= Math.min(largura - 1, cx + n); nx++) {
+    const d = Math.hypot(nx + 0.5 - x, nz + 0.5 - z), i = nz * largura + nx;
+    if (d >= perto + JUNTA_CORES || !rios.has(i)) continue;
+    achadas.push([i, d]);
+    perto = Math.min(perto, d);
+  }
+  // Do centro da célula à beira dela vai meia unidade.
+  const peso = 1 - smoothstep(cheia, fim, perto - 0.5);
+  if (!(peso > 0)) return null;
+  let lodo = 0, folhas = 0, soma = 0;
+  for (const [i, d] of achadas) {
+    const w = Math.max(0, perto + JUNTA_CORES - d) ** 2;
+    if (!(w > 0)) continue;
+    const cor = corDe(i);
+    lodo += w * cor[0];
+    folhas += w * cor[1];
+    soma += w;
+  }
+  return { tinta: [lodo / soma, folhas / soma], peso };
+}
+
 /** A7f: a célula com nível `nivel` é água da cheia na zona de nível máximo `nivelZona`? */
 export function celulaDaCheia(nivel: number, nivelZona: number): boolean {
   return Number.isFinite(nivelZona) && nivel <= nivelZona + TOLERANCIA_NIVEL_CHEIA;

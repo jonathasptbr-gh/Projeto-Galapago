@@ -25,7 +25,7 @@ import { pesoAguaEditavel, type CampoEditavel } from './sim/mapa/edicao_relevo';
 import { raioDoCanto } from './camera_vista';
 import { aguaPlanaLigada, COR_DA_AGUA_PLANA, comAguaPlana, DECLARA_AGUA_PLANA, FRAGMENTO_COMPOR_PLANA, uniformsAguaPlana } from './agua_plana';
 import { ESTILO_PADRAO, type CoresDaAgua, type EstiloAgua } from './estilo';
-import { fundosEm, tintaNaTerra } from './sim/mapa/fundo_lago';
+import { fundosEm } from './sim/mapa/fundo_lago';
 import type { ModoReflexo } from './qualidade';
 import { MARGEM_MAX } from './sim/agua_margem';
 import {
@@ -44,7 +44,7 @@ import { corpoRefletido, desenharCorpoNaAgua, GLSL_CORPO_REFLETIDO } from './agu
 import { NO_QUADRADO } from './relevo_view';
 import { GLSL_CORRENTEZA, LACO_OBSTACULOS, LACO_RASTRO, MAX_OBSTACULOS_AGUA, PEDRAS_DO_VERTICE } from './agua_correnteza';
 import { criarRastroNaTela, rastroNaTela } from './sim/agua_rastro';
-import { BEIRA_CHEIA, LIMIAR_MARGEM_POCA, celulaDaCheia, fluxoVisualGrade, profundidadeCheia, zonaDaCheia, coberturaNaCheia, obraMargemDaGrade, misturarFluxos, pesoEmpocada, profundidadePlana,
+import { BEIRA_CHEIA, LIMIAR_MARGEM_POCA, celulaDaCheia, corDoRioNaTerra, fluxoVisualGrade, profundidadeCheia, zonaDaCheia, coberturaNaCheia, obraMargemDaGrade, misturarFluxos, pesoEmpocada, profundidadePlana,
   relaxarProfundidade,
   suavizarProfundidade } from './sim/agua_poca';
 import { ORCAMENTO } from './sim/ritmo_quadros';
@@ -1254,17 +1254,21 @@ interface VerticeFixo {
   fluxoFixo?: readonly [number, number, number, number];
   /** A turbidez do lugar (`turbidezDoRelevo`): a do pântano, também fora da água fixa. */
   turvo?: number;
-  /** Quanto de lodo e de folhas a água dali tem: sobre a água fixa e, na cheia, sobre a terra. */
-  tinta?: readonly [lodo: number, folhas: number];
-  tintaNaTerra?: readonly [lodo: number, folhas: number];
+  /** Quanto de lodo e de folhas a água dali tem: sobre a água fixa e, na cheia, sobre a terra, com o peso dela contra a cor da poça. */
+  tinta?: Tinta;
+  tintaNaTerra?: { tinta: Tinta; peso: number };
 }
 /** As bocas de rio que um ponto pode pedir (`bocasDaChave`, com a tabela do Worker). */
 export type BocasEm = (x: number, z: number) => readonly BocaPluma[];
-const SEM_TINTA = [0, 0] as const;
-function tintaNaAgua(x: number, z: number, agua: AguaFixa, semente: number): readonly [number, number] {
+type Tinta = readonly [lodo: number, folhas: number];
+const SEM_TINTA: Tinta = [0, 0], SEM_RIO_PERTO = { tinta: SEM_TINTA, peso: 0 };
+function tintaNaAgua(x: number, z: number, agua: AguaFixa | null, semente: number): Tinta {
+  if (!agua) return SEM_TINTA;
   const { lodo, folhas } = fundosEm(x, z, agua, semente);
   return [lodo, folhas];
 }
+/** Quantas tintas novas cabem num pedaço da obra: cada uma lê o fundo do lago. */
+const TINTAS_POR_PEDACO = 64;
 const verticesFixos = new WeakMap<MapaGerado, { selos: number; relevo: unknown; tabela: Map<number, VerticeFixo> }>();
 
 function tabelaVertices(mapa: MapaGerado, selos: number): Map<number, VerticeFixo> {
@@ -1462,6 +1466,17 @@ export function* obraGeometriaPocas(
   const vertices = new Map<number, number>();
   const ladoTrelica = largura * r + 1;
   const cor = new THREE.Color();
+  const tintaDaCelula = new Map<number, Tinta>();
+  let tintasNovas = 0;
+  const corDaCelula = (i: number): Tinta => {
+    let tinta = tintaDaCelula.get(i);
+    if (!tinta) {
+      const x = ox + (i % largura) + 0.5, z = oz + Math.floor(i / largura) + 0.5;
+      tintasNovas++;
+      tintaDaCelula.set(i, tinta = tintaNaAgua(x, z, aguaFixaEm(x, z, mapa.semente), mapa.semente));
+    }
+    return tinta;
+  };
 
   /** Índice do vértice da treliça local `(u, v)` (em passos de 1/r), criado na 1ª vez. */
   const vertice = (u: number, v: number): number => {
@@ -1596,10 +1611,12 @@ export function* obraGeometriaPocas(
     profs.push(profVisual);
     fluxos.push(f[0], f[1], f[2], f[3]);
     turvos.push(est.turvo ??= turbidezDoRelevo(wx, wz, mapa.semente));
-    // A cor é a do rio ou do lago onde a água é a deles, também a que transborda na cheia; no resto, a da poça.
-    const doLago = Math.max(fixaPerto || amostraRio ? 1 : 0, naZona ? pesoCh : 0, influencia);
-    const [lodo, folhas] = !(doLago > 0) ? SEM_TINTA : fixa ? est.tinta ??= tintaNaAgua(wx, wz, fixa, mapa.semente) : est.tintaNaTerra ??= tintaNaTerra(wx, wz, mapa.semente);
-    tintas.push(lodo, folhas, 1 - doLago);
+    // A cor é a do rio ou do lago onde a água é a deles, também a que transborda na cheia ou entra na cratera ao lado; no resto, a da poça.
+    const aguaDoRio = fixaPerto || amostraRio, solta = Math.max(pesoCh, influencia);
+    if (fixa && !est.tinta) tintasNovas++;
+    const naTerra = !fixa && (aguaDoRio || solta > 0) ? est.tintaNaTerra ??= corDoRioNaTerra(agua.rios, largura, altura, lx, lz, corDaCelula) ?? SEM_RIO_PERTO : SEM_RIO_PERTO;
+    const [lodo, folhas] = fixa ? est.tinta ??= tintaNaAgua(wx, wz, fixa, mapa.semente) : naTerra.tinta;
+    tintas.push(lodo, folhas, aguaDoRio ? 0 : 1 - solta * naTerra.peso);
     // Sobre a água fixa o vértice conta como molhado: sem linha d'água ali.
     profMargem.push(Math.max(profGrade, profFixa * (1 - mistura)));
     // A7f: na zona da cheia a margem também é desfocada (a treliça de 0,5 u
@@ -1614,7 +1631,7 @@ export function* obraGeometriaPocas(
   yield;
   let feitas = 0;
   for (const i of celulas) {
-    if (feitas > 0 && feitas % CELULAS_POR_PEDACO_POCAS === 0) yield;
+    if (feitas > 0 && (feitas % CELULAS_POR_PEDACO_POCAS === 0 || tintasNovas >= TINTAS_POR_PEDACO)) { tintasNovas = 0; yield; }
     feitas++;
     const x = i % largura, z = Math.floor(i / largura);
     for (let sv = 0; sv < r; sv++) {

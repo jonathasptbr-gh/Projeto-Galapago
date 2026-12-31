@@ -56,7 +56,7 @@ Semente 42, primavera, 11 h, em 720p, o mesmo lugar em cada folha: [lago](1_lago
 
 - **O traço e o rastro contam hoje em todo pixel de água.** Limitá-los à beira e à volta do animal baixa os dois.
 - **Já medido no S24:** o espelho custa 3,4 ms no lago (14%), 6 em `pedras` e 2,8 nos vagalumes, refeito em todo quadro; andando ele se refaz em metade deles, parado em um de quatro ([tabela](../desempenho-navegador/README.md)).
-- **Só o S24 responde:** quanto pesa o alvo a mais na memória da placa.
+- **Só o S24 responde:** quanto pesa o alvo a mais na memória da placa, e a sombra dos troncos e das pedras do fundo.
 - **O menor teste que decide:** no commit do traço, uma peça `agua-traco` no teste de desempenho, rodada em `lago` e `pedras`, já quente, ao lado de `agua-espelho`, que já existe.
 
 ## Onde conflita

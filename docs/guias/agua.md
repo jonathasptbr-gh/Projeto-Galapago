@@ -80,7 +80,7 @@ No [modo ARTÍSTICO](render.md#modo-artístico), a lâmina e as cachoeiras têm 
 - **Cores** (`agua` em [`estilo.json`](../../dados/estilo.json), operador): cada água tem a rasa, a funda e a absorção, com que o fundo se perde canal a canal na profundidade. Pouco reflexo, para o fundo aparecer.
   - **A clara** vale no rio, na cachoeira e nos lagos de plantas, pedra e areia; **a de lodo**, esverdeada, e **a de folhas**, cor de chá, só no lago delas. `tintaAgua` diz por vértice quanto há de cada uma, e `aguaCores` mistura.
   - **A poça** tem a dela, mais azul e com mais reflexo: rasa demais, a clara não se veria. A água turva usa outra curva.
-  - **A cheia** leva a cor do lago de onde transborda, que se perde de 1 a 4 u da beira (`tintaNaTerra`); a do rio é a clara.
+  - **A cheia**, e a cratera ao lado da água, levam a cor do rio ou do lago mais perto, que passa à da poça de 1 a 4 u da beira (`corDoRioNaTerra`).
 - **Refração:** antes da primeira lâmina do quadro, `copiarFundoAgua` copia a cor da cena para um alvo auxiliar. Só o que o chão marcou como leito (`ALFA_LEITO`) se desloca; animal, tronco e margem ficam no lugar.
 - A profundidade só se copia com a névoa de uma cachoeira à vista (`temNevoaDeQueda`): é ela que a lê.
 - **O fundo é o leito:** a lama do banhado e a da chuva, como a da beira, param até ~0,35 u água adentro (`relevoLamaEntra`). Mais fundo, apareciam em manchas de borda reta e escureciam o lago.
