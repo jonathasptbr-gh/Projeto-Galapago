@@ -464,18 +464,27 @@ export function laminaDoCampo(
       queda![i] = cortes.indexOf(corte.q) + 1;
     }
     if (Number.isNaN(nivel)) {
-      // Margem: o maior nível entre os 8 vizinhos (ou seco de vez); o fluxo
-      // vem do mesmo vizinho (lido do halo: os chunks da divisa concordam).
+      // Margem: a média dos vizinhos molhados, os da diagonal com meio peso (ou seco de vez): o maior deles, onde o rio
+      // desce depressa, deixava a beira no nível de montante, acima do chão. O fluxo vem do vizinho mais alto. Lidos do
+      // halo: os chunks da divisa concordam.
+      let soma = 0, pesos = 0, menor = Infinity;
       for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
         const kv = (z + 1 + dz) * ladoH + x + 1 + dx;
         const v = nivelH[kv];
         // R48: junto à borda de uma queda, só dos vizinhos do mesmo lado dela.
         if (corte && v > (corte.q.topo + corte.q.baixo) / 2 !== corte.ao < 0) continue;
-        if (!Number.isNaN(v) && !(v <= nivel)) {
+        if (Number.isNaN(v)) continue;
+        const peso = dx && dz ? 0.5 : 1;
+        soma += peso * v;
+        pesos += peso;
+        menor = Math.min(menor, v);
+        if (!(v <= nivel)) {
           nivel = v;
           fonte = kv;
         }
       }
+      // Na água parada a conta não mexe nem no último bit.
+      if (menor < nivel) nivel = soma / pesos;
     } else {
       molhado[i] = 1;
     }

@@ -21,6 +21,13 @@ describe('B107: a beira da lâmina não fica no ar', () => {
     expect(parteAcima(b, 0.2)).toBeLessThan(0.002);
   });
 
+  // Com a beira no nível do vizinho mais alto, 2,4% e 0,8% dela passavam de 0,12 u, e nenhuma ficava enterrada.
+  it.each([28, 1234])('semente %i: onde o rio desce depressa a beira desce com ele', (s) => {
+    const [x, z] = inicioDoMundo(s), b = beirasEmVolta(x, z, 56, s);
+    expect(parteAcima(b, 0.12)).toBeLessThan(0.001);
+    expect(Math.min(...b.map((p) => p.alto))).toBeGreaterThan(-0.05);
+  });
+
   it('entre duas lagoas que se encostam, o fundo é o da que dá a água, sem furo rente à margem', () => {
     // O fundo da vizinha de baixo punha a beira da de cima 1 u no ar.
     const b = beirasEmVolta(-226, -13, 8, 6);
