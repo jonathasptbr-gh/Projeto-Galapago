@@ -1,0 +1,48 @@
+name: B124 ensaio
+
+# Temporário, só neste ramo: repete o teste que falha de vez em quando e guarda o estado na falha.
+on:
+  push:
+    branches: [claude/b124-ensaio]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: b124-ensaio
+  cancel-in-progress: true
+
+jobs:
+  laco:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        modo: [lc5-a, lc5-b, lc5-c, cheio-a, cheio-b, cheio-c]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+      - working-directory: web
+        run: pnpm install --frozen-lockfile
+      - name: Laço
+        working-directory: web
+        env:
+          MODO: ${{ matrix.modo }}
+        run: |
+          lscpu | grep -E 'Model name|L2|L3'
+          node -v
+          case $MODO in lc5*) filtro="-t LC5" ;; *) filtro="" ;; esac
+          fim=$(( $(date +%s) + 480 ))
+          for k in 1 2 3 4; do
+            ( while [ "$(date +%s)" -lt $fim ]; do B124=/tmp/r_$k.txt npx vitest run tests/b124_tmp.test.ts --maxWorkers=1 $filtro > /tmp/v_$k.log 2>&1 || true; done ) &
+          done
+          wait
+          cat /tmp/r_*.txt | cut -c1-1800 | sort | uniq -c
