@@ -91,7 +91,8 @@ No [modo ARTÍSTICO](render.md#modo-artístico), a lâmina e as cachoeiras têm 
 Arquivos: `sim/mapa/fundo_lago.ts`, `sim/mapa/fundo_vivo.ts`, `sim/fundo_malha.ts`, `fundo_vivo_view.ts`
 
 - **Um fundo por lago** (`fundoDoLago`), pelo voto da volta a 4 u da beira: serra dá pedra, mata folhas, campo plantas. Banhado só ganha com 70% (`LODO_DE`): quase todo lago tem um setor dele. Pântano é lodo; o lago do alto da montanha, que não é bacia, é pedra.
-- **Qual fundo há em cada ponto** (`fundosEm`): o peso de cada um, que some rio acima. A areia toma a foz, a praia da curva de dentro e o banco de cascalho, só na água mansa. O leito e a lâmina o recebem por vértice (`CANAIS_VIVA`: folhas, plantas, pedra e areia; o lodo vem na várzea), ainda sem cor própria.
+- **Qual fundo há em cada ponto** (`fundosEm`): o peso de cada um, que some rio acima. A areia toma a foz, a praia da curva de dentro e o banco de cascalho, só na água mansa.
+- O leito e a lâmina o recebem por vértice (`CANAIS_VIVA`: folhas, plantas, pedra e areia; o lodo vem na várzea), ainda sem cor própria.
 - **O que nasce em cada um** (`CHANCE`), em manchas, numa malha por chunk feita no Worker:
   - **lodo:** lama escura, troncos, galhos, alga, e lentilha na beira;
   - **folhas:** folhas caídas em montes, galhos e um tronco ou outro;
