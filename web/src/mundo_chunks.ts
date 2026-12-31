@@ -738,6 +738,24 @@ export async function carregarFloraDaCena(): Promise<FloraAsset | null> {
 }
 
 /**
+ * A lista de `campo` de todos os chunks da janela, achatada. Só se refaz quando
+ * muda a janela ou a lista de algum chunk (cada uma é trocada inteira, nunca
+ * mexida): parada, é o mesmo objeto, e quem a usa compara só a identidade.
+ */
+export function listaDosChunks<T>(campo: (c: ChunkCena) => readonly T[]): (chunks: readonly ChunkCena[] | undefined) => T[] {
+  let de: readonly ChunkCena[] | null = null, listas: (readonly T[])[] = [], lista: T[] = [];
+  return (chunks) => {
+    if (!chunks) return [];
+    if (de !== chunks || listas.length !== chunks.length || listas.some((l, i) => l !== campo(chunks[i]))) {
+      de = chunks;
+      listas = chunks.map(campo);
+      lista = listas.flat() as T[];
+    }
+    return lista;
+  };
+}
+
+/**
  * Lote 8: a geometria compartilhada de cada malha da
  * flora (o tronco do asset, a versão do estilo e a copa T3, ~15 mil vértices
  * com a cor em texto) nasce na PRIMEIRA vez que a malha aparece num chunk —
@@ -909,11 +927,10 @@ export async function construirCenaJanela(
   let origem: [number, number] = [mapa.origem[0], mapa.origem[1]];
   let vegetacao: VegetacaoMapa = opcoes.vegetacao ?? gerarVegetacaoDaJanela(mapa);
   let conteudoAtual: ConteudoJanela | null = null;
-  /** N1: os obstáculos achatados da janela e as listas dos chunks de onde vieram. */
-  const memoObstaculos = { chunks: null as readonly ChunkCena[] | null, listas: [] as (readonly ObstaculoAgua[])[], lista: [] as ObstaculoAgua[] };
-  const memoColisores = { chunks: null as readonly ChunkCena[] | null, listas: [] as (readonly ColisorMundo[])[], lista: [] as ColisorMundo[] };
-  const memoAbrigos = { chunks: null as readonly ChunkCena[] | null, listas: [] as (readonly PlantaChao[])[], lista: [] as PlantaChao[] };
-  const memoCaidas = { chunks: null as readonly ChunkCena[] | null, listas: [] as (readonly FormaCaida[])[], lista: [] as FormaCaida[] };
+  const caidasDaJanela = listaDosChunks((c) => c.caidas);
+  const obstaculosDaJanela = listaDosChunks((c) => c.obstaculosAgua);
+  const colisoresDaJanela = listaDosChunks((c) => c.colisoresCorpo);
+  const abrigosDaJanela = listaDosChunks((c) => c.abrigos);
   let ultimaMedicao: MedicaoJanela | null = null;
   let floraLogada = false;
 
@@ -1538,59 +1555,10 @@ export async function construirCenaJanela(
     get flora(): CenaFlora | null {
       return conteudoAtual?.flora ?? null;
     },
-    caidas(): FormaCaida[] {
-      if (!conteudoAtual) return [];
-      // A lista achatada muda só com a janela ou com a de algum chunk (trocada inteira).
-      const chunks = conteudoAtual.chunks;
-      let igual = memoCaidas.chunks === chunks && memoCaidas.listas.length === chunks.length;
-      for (let i = 0; igual && i < chunks.length; i++) igual = memoCaidas.listas[i] === chunks[i].caidas;
-      if (!igual) {
-        memoCaidas.chunks = chunks;
-        memoCaidas.listas = chunks.map((c) => c.caidas);
-        memoCaidas.lista = chunks.flatMap((c) => c.caidas);
-      }
-      return memoCaidas.lista;
-    },
-    obstaculosAgua(): ObstaculoAgua[] {
-      if (!conteudoAtual) return [];
-      // N1: a lista achatada muda só com a janela ou com a lista de algum
-      // chunk (cada uma é trocada inteira, nunca mexida): parada, é a mesma.
-      const chunks = conteudoAtual.chunks;
-      let igual = memoObstaculos.chunks === chunks && memoObstaculos.listas.length === chunks.length;
-      for (let i = 0; igual && i < chunks.length; i++) igual = memoObstaculos.listas[i] === chunks[i].obstaculosAgua;
-      if (!igual) {
-        memoObstaculos.chunks = chunks;
-        memoObstaculos.listas = chunks.map((c) => c.obstaculosAgua);
-        memoObstaculos.lista = chunks.flatMap((c) => c.obstaculosAgua);
-      }
-      return memoObstaculos.lista;
-    },
-    colisoresCorpo(): readonly ColisorMundo[] {
-      if (!conteudoAtual) return [];
-      // a lista nova só quando a janela ou a lista de algum chunk muda
-      const chunks = conteudoAtual.chunks;
-      let igual = memoColisores.chunks === chunks && memoColisores.listas.length === chunks.length;
-      for (let i = 0; igual && i < chunks.length; i++) igual = memoColisores.listas[i] === chunks[i].colisoresCorpo;
-      if (!igual) {
-        memoColisores.chunks = chunks;
-        memoColisores.listas = chunks.map((c) => c.colisoresCorpo);
-        memoColisores.lista = chunks.flatMap((c) => c.colisoresCorpo);
-      }
-      return memoColisores.lista;
-    },
-    abrigosPlantas(): readonly PlantaChao[] {
-      if (!conteudoAtual) return [];
-      // a lista nova só quando a janela ou a lista de algum chunk muda
-      const chunks = conteudoAtual.chunks;
-      let igual = memoAbrigos.chunks === chunks && memoAbrigos.listas.length === chunks.length;
-      for (let i = 0; igual && i < chunks.length; i++) igual = memoAbrigos.listas[i] === chunks[i].abrigos;
-      if (!igual) {
-        memoAbrigos.chunks = chunks;
-        memoAbrigos.listas = chunks.map((c) => c.abrigos);
-        memoAbrigos.lista = chunks.flatMap((c) => c.abrigos);
-      }
-      return memoAbrigos.lista;
-    },
+    caidas: () => caidasDaJanela(conteudoAtual?.chunks),
+    obstaculosAgua: () => obstaculosDaJanela(conteudoAtual?.chunks),
+    colisoresCorpo: () => colisoresDaJanela(conteudoAtual?.chunks),
+    abrigosPlantas: () => abrigosDaJanela(conteudoAtual?.chunks),
     get chunksGuardados(): number {
       return cache.tamanho;
     },
