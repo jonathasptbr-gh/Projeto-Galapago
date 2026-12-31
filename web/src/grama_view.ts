@@ -1045,7 +1045,8 @@ const CARTAO_VERTICE_CODIGO = `#include <begin_vertex>
       ${NORMAL_CIMA_VERTICE}
       ${NORMAL_PENTEADA('cartaoForaW', 'cartaoPonta')}`;
 
-const CARTAO_FRAGMENTO_DECL = `uniform vec3 uGramaA;
+const CARTAO_FRAGMENTO_DECL = `uniform vec4 uVfAnel;
+uniform vec3 uGramaA;
 uniform vec3 uGramaB;
 uniform float uGramaMolhado;
 uniform float uGramaBaseTom;
@@ -1097,7 +1098,8 @@ const CARTAO_FRAGMENTO_CODIGO = `#include <color_fragment>
         vec3(0.93, 0.96, 1.0),
         smoothstep(0.35, 0.9, vUvY) * smoothstep(0.15, 0.5, vNeve) * 0.9
       );
-      diffuseColor.rgb *= corCartao;`;
+      diffuseColor.rgb *= corCartao;
+      if (uVfAnel.w > 0.0) { float vfR = length(vBase - uVfAnel.xy), vfQ = (vfR - uVfAnel.z) / (vfR < uVfAnel.z ? 0.6 : 0.25); diffuseColor.rgb *= 1.0 + uVfAnel.w * exp(-vfQ * vfQ) * smoothstep(0.1, 0.8, vUvY); }`;
 
 // --- shader da cerda --------------------------------------------------------
 
@@ -1302,6 +1304,7 @@ const GRAMA_VERTICE_CODIGO = `#include <begin_vertex>
 const GRAMA_FRAGMENTO_DECL = `#ifdef ${DEFINE_LAMINA_MINIMA}
 varying vec2 vLaminaLarg;
 #endif
+uniform vec4 uVfAnel;
 uniform vec3 uGramaA;
 uniform vec3 uGramaB;
 uniform float uGramaMolhado;
@@ -1339,7 +1342,8 @@ const GRAMA_FRAGMENTO_CODIGO = `#include <color_fragment>
         vec3(0.93, 0.96, 1.0),
         smoothstep(0.45, 0.95, vUvY) * smoothstep(0.15, 0.5, vNeve) * 0.9
       );
-      diffuseColor.rgb *= corGrama;`;
+      diffuseColor.rgb *= corGrama;
+      if (uVfAnel.w > 0.0) { float vfR = length(vBase - uVfAnel.xy), vfQ = (vfR - uVfAnel.z) / (vfR < uVfAnel.z ? 0.6 : 0.25); diffuseColor.rgb *= 1.0 + uVfAnel.w * exp(-vfQ * vfQ) * smoothstep(0.1, 0.8, vUvY); }`;
 
 // --- shader da flor ---------------------------------------------------------
 

@@ -168,7 +168,8 @@ export function herdarBaixo(antes: ArrayLike<number>, agora: ArrayLike<number>, 
  * apaga em `BAIXA_SAIDA` s na vaga de reserva — continua em posição.
  */
 export class SoprosBaixos {
-  readonly dados = new Float32Array(8 * SOPROS_BAIXOS);
+  // VF1 (só no ramo do ensaio): o vec4 a mais é o anel do pulo (x, z, raio, força).
+  readonly dados = new Float32Array(8 * SOPROS_BAIXOS + 4);
   private readonly herdados: Float32Array[] = [];
   private readonly ultimo = new Float32Array(8);
 
@@ -232,7 +233,7 @@ const f6 = (n: number): string => n.toFixed(6);
  * que a grama, a beira, a flora e as flores já chamavam. Vai dentro do
  * `GLSL_VENTO_PORTE`, depois do `GLSL_SOPRO`.
  */
-export const GLSL_SOPRO_BAIXO = `uniform vec4 uSoproBaixo[${2 * SOPROS_BAIXOS}];
+export const GLSL_SOPRO_BAIXO = `uniform vec4 uSoproBaixo[${2 * SOPROS_BAIXOS + 1}];
 float curvaBaixa(float t) {
   if (t <= 0.0 || t >= ${f4(BAIXA_APAGA[1])}) return 0.0;
   if (t < ${f4(BAIXA_PICO)}) return 0.5 - 0.5 * cos(${f4(Math.PI / BAIXA_PICO)} * t);
@@ -254,6 +255,12 @@ vec2 soproBaixoDe(vec4 a, vec4 b, vec2 p) {
 }
 vec2 soproBaixo(vec2 p) {
   vec2 s = vec2(0.0);
+  vec4 vf = uSoproBaixo[${2 * SOPROS_BAIXOS}];
+  if (vf.w > 0.0) {
+    vec2 vd = p - vf.xy;
+    float vr = length(vd), vq = (vr - vf.z) / (vr < vf.z ? 0.75 : 0.3);
+    s += vd * (vf.w * exp(-vq * vq) / max(vr, 0.05));
+  }
   for (int i = 0; i < ${SOPROS_BAIXOS}; i++) {
     vec4 b = uSoproBaixo[2 * i + 1];
     // Os vivos vêm primeiro: o 1º vazio encerra (sem sopro, um teste só).

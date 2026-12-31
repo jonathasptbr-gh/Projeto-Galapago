@@ -96,6 +96,9 @@ import { superficieDepoisDe, superficieDoJogoNovo } from './sim/superficie_volta
 import { CopasDoFogo, abrigoDePlantasDePe, aplicarSeloAoFogo, fogoDaJanela, juncoDePe, plantaQueimada, raioDaTempestade } from './sim/fogo_janela';
 import { Rng, smoothstep } from './sim/rng';
 import { criarFogoView, type FogoView } from './fogo_view';
+import { encadearRemendo } from './remendo';
+import { UNIFORMES_QUEIMA } from './queima_grama';
+import { UNIFORMES_QUEIMA_CHAO } from './queima_chao';
 import { SomJogo } from './audio/som_jogo';
 import { aguaQueSoa, type AguaQueSoa } from './sim/som_ambiente';
 import { ligarSomNaTela } from './audio/som_ui';
@@ -230,7 +233,7 @@ import {
   UNIFORME_BATIDA, baterArvore, dadosDaBatida, dadosDoSopro, passoDasBatidas, passoDoSoproDoBote, soproDoBote, soproEm,
   type Batida, type SoproDoBote,
 } from './sim/sopro';
-import { ONDAS_FORTE_JOGO, SOPROS_BAIXOS_JOGO } from './flora_vento';
+import { ONDAS_FORTE_JOGO, SOPROS_BAIXOS_JOGO, UNIFORME_SOPRO_BAIXO } from './flora_vento';
 import { consultasComSelos } from './sim/agua_editada';
 import { EsperaBacias } from './sim/espera_bacias';
 import type { Abalo, TipoAbalo, VentoMicro } from './sim/abalo';
@@ -3630,6 +3633,15 @@ function iniciarSistemas(copas?: CopaParticula[]): void {
     editarRelevo: (tipo: TipoEdicaoRelevo) => editarRelevo(tipo),
     // A7d: capturas adiantam a chuva na água da janela (o headless roda a ~1 fps).
     simularChuva: choverAgora,
+    // VF1 (só no ramo do ensaio): o que as imagens do vento e do fogo mexem de fora.
+    vf1: {
+      THREE, vento, arVento, ventoVisivel, particulas, UNIFORMES_QUEIMA, UNIFORMES_QUEIMA_CHAO, porMomento, atearEmVolta, ambienteDoFogo, amostraChaoVento, alturaDoAr,
+      soproDados: UNIFORME_SOPRO_BAIXO.value as Float32Array,
+      soprar: (a: { x: number; y: number }, b: { x: number; y: number }, forca: number) => { soproBote = { a, b, idade: 0, forca }; },
+      get ceu() { return ceu; },
+      get fogoView() { return fogoView; }, jogo, encadearRemendo, CORES_FOLHA: particulasJson.folhas.cores,
+      altura: jogo.chao.visivel,
+    },
   };
   // M-L3: o primeiro desenho (programas compilados e a janela inteira subindo
   // à GPU, ~0,7 s no S24 Ultra) acontece ainda atrás da tela de carregamento,
