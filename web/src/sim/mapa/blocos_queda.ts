@@ -30,6 +30,8 @@ const POR_LAJE = 1.25;
 const SOB_A_LAMINA: readonly [number, number] = [0.08, 0.3];
 /** Quanto (u) a soleira avança da borda da água, no ar: é dela que a água larga. */
 const AVANCA: readonly [number, number] = [0.4, 0.68];
+/** Até onde (u da borda) a laje vai rio acima: dali em diante a folha é clara demais para esconder a aresta dela, e o fundo é leito. Corta-se o fundo da laje; encolher a forma faria a pedra furar a água na quina. */
+export const LAJE_ATE = 0.6;
 /** Quantas vezes a meia largura dele, e mais um pouco, o bloco baixo alcança em planta. */
 const ESTICADO = 1.6;
 /** A altura (u) a partir da qual a queda bate em degraus, a altura de cada um, e o menor e o maior número deles. */
@@ -114,9 +116,11 @@ export function blocosDaQueda(q: Queda, onde: LugarDaQueda, semente: number): Bl
   };
   let comprida = 0;
   for (let i = 0; i < n; i++) comprida += Math.hypot(q.linha[i + 1][0] - q.linha[i][0], q.linha[i + 1][1] - q.linha[i][1]);
-  const ponha = (familia: Familia, porte: number, pose: Pose, tom: number): void => {
+  /** `atras`: a quanto (u) do meio o bloco acaba rio acima, cortado a prumo; o resto da forma não muda. */
+  const ponha = (familia: Familia, porte: number, pose: Pose, tom: number, atras = Infinity): void => {
     if (onde.passo(pose.x, pose.z) < Math.max(pose.largo, pose.fundo) + 0.9) return;
-    const formas = FORMAS[familia], { planos, alcance } = assentar(formas[Math.floor(h() * formas.length)], pose, onde.chao, false);
+    const formas = FORMAS[familia], forma = formas[Math.floor(h() * formas.length)];
+    const { planos, alcance } = assentar(atras < pose.fundo ? { planos: [...forma.planos, { n: [0, 0, -1], d: atras / pose.fundo }] } : forma, pose, onde.chao, false);
     // O que se estica até o chão, deitado, viraria uma viga.
     if (pose.desce < 2.5 && alcance > ESTICADO * Math.max(pose.largo, pose.fundo) + 0.9) return;
     out.push({
@@ -133,8 +137,8 @@ export function blocosDaQueda(q: Queda, onde: LugarDaQueda, semente: number): Bl
   for (let k = 0; k < lajes; k++) cortes.push(cortes[k] + 0.5 + h());
   for (let k = 0; k < lajes; k++) {
     const de = (cortes[k] / cortes[lajes] - 0.5) * (largura + 0.5), ate = (cortes[k + 1] / cortes[lajes] - 0.5) * (largura + 0.5), meia = 0.56 * (ate - de), funda = 0.6 + 0.3 * h();
-    const p = em(AVANCA[0] + (AVANCA[1] - AVANCA[0]) * h() - 0.9 * funda, (de + ate) / 2), y = Math.min(deCima(de), deCima((de + ate) / 2), deCima(ate)) - (h() < 0.35 ? SOB_A_LAMINA[1] : SOB_A_LAMINA[0]), pe = em(0.9, (de + ate) / 2);
-    ponha('bloco', 1, { x: p.x, y, z: p.z, dx: p.c, dz: p.s, deita: 0, tomba: 0.04 * (h() - 0.5), largo: meia, fundo: funda, alto: 0.6, desce: Math.max(0.6, y - Math.min(baixo - 0.3, fundo(pe.x, pe.z, 0.5)) + 0.3) }, 0.8 * MOLHADA);
+    const ao = AVANCA[0] + (AVANCA[1] - AVANCA[0]) * h() - 0.9 * funda, p = em(ao, (de + ate) / 2), y = Math.min(deCima(de), deCima((de + ate) / 2), deCima(ate)) - (h() < 0.35 ? SOB_A_LAMINA[1] : SOB_A_LAMINA[0]), pe = em(0.9, (de + ate) / 2);
+    ponha('bloco', 1, { x: p.x, y, z: p.z, dx: p.c, dz: p.s, deita: 0, tomba: 0.04 * (h() - 0.5), largo: meia, fundo: funda, alto: 0.6, desce: Math.max(0.6, y - Math.min(baixo - 0.3, fundo(pe.x, pe.z, 0.5)) + 0.3) }, 0.8 * MOLHADA, ao + LAJE_ATE);
   }
 
   const soleira = out.length;
