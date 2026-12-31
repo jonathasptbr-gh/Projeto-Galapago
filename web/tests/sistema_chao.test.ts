@@ -150,6 +150,14 @@ describe('o corpo no chão', () => {
     expect(agua!.profNado()).toBe(PROF_NADO);
     j.criatura.sobre = true;
     expect(agua!.profNado()).toBe(0);
+    // Correndo, a do rio leva em qualquer fundura; fora dele, a poça do rastro (até 0,17) não.
+    const poca = j.janela.agua, meio = poca.indice({ x: 40, y: 40 });
+    for (const [f, rio, leva] of [[0.17, false, false], [0.25, false, true], [0.12, true, true]] as const) {
+      if (rio) poca.rio({ x: 40, y: 40 }, f);
+      else poca.agua[meio] = f;
+      expect(agua!.lamina(chao.px(x, z)) !== null, `${f} ${rio}`).toBe(leva);
+      expect(chao.lamina(x, z, true) > -Infinity, `${f} ${rio}`).toBe(leva);
+    }
     // A película da poça não leva o peso dela.
     const grade = j.janela.agua;
     grade.agua[grade.indice({ x: 40, y: 40 })] = 0.05;

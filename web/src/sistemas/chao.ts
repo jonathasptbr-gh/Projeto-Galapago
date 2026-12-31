@@ -21,6 +21,8 @@ import type { FaceDoChao, Jogo, Quadro, Sistema } from './tipos';
 
 /** Fundura (u) da célula abaixo da qual a água nem entra na conta de quem sustenta o corpo. */
 const LAMINA_SUSTENTA = 0.1;
+/** Fora do rio e do lago, a fundura (u) que leva quem corre por cima: a poça do rastro dela é mais rasa, e não a ergue do chão nem a leva parede acima. */
+const LAMINA_CORRENDO = 0.2;
 /** De quanto em quanto (s) a água é relida: a cheia faz ponte do tronco seco, e a vazante a desfaz. */
 const RELE_PONTES_S = 1;
 /** MA4: na montanha o raio da câmera passa da beira da janela, e lá não há relevo desenhado que tape (nem altura barata). */
@@ -99,9 +101,9 @@ export function criarChao(jogo: Pick<Jogo, 'janela' | 'cena' | 'criatura' | 'mud
     const c = { x: Math.floor(x - mapa.origem[0]), y: Math.floor(z - mapa.origem[1]) };
     return agua.dentro(c) ? agua.indice(c) : -1;
   }
-  function lamina(x: number, z: number): number {
+  function lamina(x: number, z: number, correndo = false): number {
     const { agua } = jogo.janela, i = celulaDaAgua(x, z);
-    if (i < 0 || agua.agua[i] <= 0.01) return -Infinity;
+    if (i < 0 || agua.agua[i] <= (correndo && !agua.rios.has(i) ? LAMINA_CORRENDO : 0.01)) return -Infinity;
     return agua.chao[i] + agua.agua[i];
   }
   /** A da grade, mesmo debaixo da ponte. */
@@ -163,7 +165,9 @@ export function criarChao(jogo: Pick<Jogo, 'janela' | 'cena' | 'criatura' | 'mud
     // O fio que escorre pela parede da cratera não leva o peso dela.
     lamina: (p) => {
       const { x, y: z } = local(p);
-      return fundura(x, z) >= LAMINA_SUSTENTA ? lamina(x, z) : null;
+      if (fundura(x, z) < LAMINA_SUSTENTA) return null;
+      const y = lamina(x, z, jogo.criatura.correSobreAgua());
+      return y > -Infinity ? y : null;
     },
     profNado: () => (jogo.criatura.correSobreAgua() ? 0 : jogo.criatura.nado()),
   };

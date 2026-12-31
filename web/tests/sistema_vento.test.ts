@@ -17,11 +17,11 @@ const PX = 32, DT = 1 / 60;
 /** O vento com ela parada no meio da janela, em (200, -280) m. */
 function montar(semente = 7) {
   const corpo = { pos: v2(40 * PX, 40 * PX), olhar: v2(1, 0), _boteDe: v2(40 * PX, 40 * PX), _boteAte: v2(43 * PX, 40 * PX) };
-  const abalos: unknown[][] = [], poderes = { vento: true }, clima = { agora: { vento: 1 } as { vento: number } | null };
+  const abalos: unknown[][] = [], clima = { agora: { vento: 1 } as { vento: number } | null };
   const origem = { x: 160, y: -320 }, uniforms = criarUniformesPassagem(), wind = { time: { value: 0 }, dir: { value: new THREE.Vector2(0, 1) }, force: { value: 0 } };
   const local = (p: Vec2): Vec2 => ({ x: origem.x + p.x / PX, y: origem.y + p.y / PX });
   const vento = criarVento({
-    janela: { origem, mapa: { semente } }, cena: { wind, grama: { uniforms } }, clima, poderes, criatura: { corpo },
+    janela: { origem, mapa: { semente } }, cena: { wind, grama: { uniforms } }, clima, criatura: { corpo },
     chao: { local, cena: (p: Vec2) => ({ x: local(p).x, z: local(p).y }) },
     fauna: { abalar: (...a: unknown[]) => void abalos.push(a) },
   } as unknown as Jogo);
@@ -31,19 +31,21 @@ function montar(semente = 7) {
     return ar;
   };
   const fatos = (...eventos: string[]): FatosDoCorpo => ({ corpo: corpo as never, eventos, impactos: [], crateras: [] });
-  return { vento, origem, corpo, abalos, poderes, clima, uniforms, wind, passo, fatos };
+  return { vento, origem, corpo, abalos, clima, uniforms, wind, passo, fatos };
 }
 const AQUI = { x: 200, y: -280 };
 const em = (v: VentoMicro, x: number, z: number) => ({ ...v(x, z) });
 
 describe('o sopro do bote', () => {
-  it('só sai do bote e com o poder dele', () => {
-    const { vento, poderes, abalos, fatos } = montar();
+  it('sai de todo bote, e só do bote', () => {
+    const { vento, abalos, fatos } = montar();
     expect(vento.bote(fatos('bote:pouso', 'pulo:on'))).toBeNull();
-    poderes.vento = false;
-    expect(vento.bote(fatos('bote:on'))).toBeNull();
     expect(vento.sopro()).toBeNull();
     expect(abalos).toEqual([]);
+    for (let n = 1; n <= 3; n++) {
+      expect(vento.bote(fatos('bote:on'))).not.toBeNull();
+      expect(abalos).toHaveLength(n);
+    }
   });
 
   it('nasce na linha do bote, em metros de mundo, e assusta os bichos de onde ela está', () => {

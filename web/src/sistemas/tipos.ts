@@ -36,7 +36,6 @@ import type { SoproDoBote } from '../sim/sopro';
 import type { Superficie } from '../sim/superficie';
 import type { QuadroSoltas } from '../sim/ar_vento';
 import type { EstadoTempo, Tempo } from '../sim/tempo';
-import type { Poderes } from '../sim/toque';
 import type { Vec2 } from '../sim/vec';
 import type { MateriaDoChao } from '../sim/vento_visivel';
 
@@ -180,8 +179,8 @@ export interface FaceDoChao {
   ponte(x: number, z: number): number | null;
   /** O que sustenta acima da água: a ponte ou a pedra de travessia, ou `null`. */
   apoioAlto(x: number, z: number): number | null;
-  /** O topo da água da grade; `-Infinity` no seco. */
-  lamina(x: number, z: number): number;
+  /** O topo da água da grade; `-Infinity` no seco. Com `correndo`, só o da que leva quem corre por cima. */
+  lamina(x: number, z: number, correndo?: boolean): number;
   /** A fundura da água da grade: 0 em cima do que sustenta. */
   fundura(x: number, z: number): number;
   /** A mesma, com o fio d'água mais estreito que a célula. */
@@ -275,7 +274,7 @@ export interface FaceDaCriatura {
   osso(o: THREE.Object3D, alvo: THREE.Vector3): THREE.Vector3;
   /** A fundura (m) em que ela perde o pé. */
   nado(): number;
-  /** Com a habilidade ÁGUA, correndo, ela pisa na lâmina. */
+  /** Correndo, ela pisa na lâmina. */
   correSobreAgua(): boolean;
   /** O comprimento dela agora, em px da simulação. */
   comprimento(): number;
@@ -372,7 +371,6 @@ export interface DoCentral {
   /** O que o jogo fez ao mundo: vai ao save. */
   readonly mudancas: { readonly edicoes: readonly EdicaoRelevo[]; /** A que `fogo.guardar` deu ao save, lida uma vez, no começo. */ queimadaDoSave(semente: number): string | undefined };
   readonly alvos: readonly Alvo[];
-  readonly poderes: Poderes;
   readonly tempo: Tempo;
   readonly clima: FaceDoClima;
   readonly ceu: Ceu;

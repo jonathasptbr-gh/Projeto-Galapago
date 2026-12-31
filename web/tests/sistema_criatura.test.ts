@@ -61,7 +61,7 @@ function montar() {
   let metros = 0;
   const jogo = {
     pipeline: { renderer }, medicao: { andou: (m: number) => { metros += m; } }, janela, cena: { wolf, conteudoAtual: null }, alvos: [],
-    poderes: { agua: false, vento: false }, montanha: { fatorPasso: () => lugar.passo },
+    montanha: { fatorPasso: () => lugar.passo },
     fogo: { queimando: () => lugar.queima }, clima: { get chuva() { return lugar.chuva; } },
     chao: {
       doCorpo: (x: number, z: number) => lugar.chao(x, z), doCorpoSemApoio: (x: number, z: number) => (lugar.semApoio ?? lugar.chao)(x, z),
@@ -200,13 +200,12 @@ describe('o que atrasa o passo dela', () => {
     expect(fator(m)).toBeCloseTo(0.4 * fatorVau(0.3, 0.5), 10);
   });
 
-  it('correndo com a ÁGUA a água não a atrasa, e ela pisa na lâmina; andando, ou sem a habilidade, atrasa', () => {
+  it('correndo, a água não a atrasa, e ela pisa na lâmina; andando, ou ao soltar a corrida, atrasa', () => {
     const m = montar();
     m.nascer();
     Object.assign(m.lugar, { fundura: 0.3, lamina: 0.7 });
     m.criatura.comandos.seguir(rota(20));
     m.quadros(10);
-    m.jogo.poderes.agua = true;
     expect(m.criatura.correSobreAgua()).toBe(false);
     expect(fator(m)).toBeLessThan(1);
     expect(m.quadro().chao).toBe(0);
@@ -225,7 +224,7 @@ describe('o que atrasa o passo dela', () => {
     m.lugar.semApoio = (_x, z) => -0.4 * z;
     m.quadros(40);
     expect(Math.abs(m.wolf.root.rotation.x)).toBeLessThan(1e-3);
-    m.jogo.poderes.agua = false;
+    m.criatura.comandos.pararDeCorrer();
     expect(m.criatura.correSobreAgua()).toBe(false);
     expect(fator(m)).toBeLessThan(1);
   });
@@ -416,13 +415,13 @@ describe('o que ela pergunta ao chão', () => {
     const m = montar(), corpo = m.nascer();
     corpo.pos = v2(30 * PX, 50 * PX);
     corpo.porte = 0.5;
-    m.jogo.poderes.agua = true;
     vi.spyOn(corpo, 'correndo').mockReturnValue(true);
     Object.assign(m.lugar, { laje: {} as Laje, topo: 0 });
     m.quadros(2);
     const feitas = ouvir(m), { x, z } = m.quadro();
     expect([x, z]).toEqual([190, -270]);
     for (const nome of ['doCorpo', 'funduraSentida', 'lamina', 'apoioAlto', 'sob']) expect(feitas[nome][0].slice(0, 2), nome).toEqual([x, z]);
+    expect(feitas.lamina[0][2]).toBe(true);
     // O plano das patas: em volta dela, menos o meio.
     for (const nome of ['topo', 'doCorpoSemApoio']) {
       const perto = feitas[nome].map(([a, b]) => Math.hypot(a - x, b - z));

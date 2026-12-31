@@ -14,7 +14,7 @@ import type { FaceDaCriatura, FatosDoCorpo, Jogo, Quadro, Sistema, VistaDela } f
 const PASSO_S = 1 / 60;
 const CHAVE_PULO_AUTO = 'galapago-pulo-auto';
 
-export function criarCriatura(jogo: Pick<Jogo, 'medicao' | 'janela' | 'cena' | 'chao' | 'alvos' | 'poderes' | 'montanha'>) {
+export function criarCriatura(jogo: Pick<Jogo, 'medicao' | 'janela' | 'cena' | 'chao' | 'alvos' | 'montanha'>) {
   let corpo: Corpo | null = null;
   const desenho = new CorpoView();
   /** Os segundos de quadro que o passo fixo ainda não andou. */
@@ -23,7 +23,7 @@ export function criarCriatura(jogo: Pick<Jogo, 'medicao' | 'janela' | 'cena' | '
   const antes: Vec2 = { x: 0, y: 0 };
   const comandos = criarComandos(() => (corpo ? { corpo, mundo: jogo.janela.mundo, alvos: jogo.alvos } : null));
 
-  const correSobreAgua = (): boolean => !!corpo && jogo.poderes.agua && corpo.correndo();
+  const correSobreAgua = (): boolean => !!corpo && corpo.correndo();
   function marcarAntes(): void {
     const { pos } = pronto(corpo, 'criatura');
     antes.x = pos.x;

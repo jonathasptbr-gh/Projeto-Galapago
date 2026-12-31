@@ -17,7 +17,7 @@ import { passoCampoArvores } from '../vento_arvores_view';
 import { mandarCampo, mandarRumo, uniformesDoVento } from '../vento_view';
 import type { FaceDoVento, FatosDoCorpo, Jogo, Ponto, Quadro, Sistema } from './tipos';
 
-export function criarVento(jogo: Pick<Jogo, 'janela' | 'cena' | 'chao' | 'criatura' | 'clima' | 'poderes' | 'fauna'>) {
+export function criarVento(jogo: Pick<Jogo, 'janela' | 'cena' | 'chao' | 'criatura' | 'clima' | 'fauna'>) {
   const campo = new Vento(ventoJson);
   /** As árvores em que ela esbarrou: só elas balançam, sem sopro. */
   const batidas: Batida[] = [];
@@ -29,9 +29,9 @@ export function criarVento(jogo: Pick<Jogo, 'janela' | 'cena' | 'chao' | 'criatu
     // Tudo em metros de mundo, e cada `passo` lê onde ela está.
     mudou: { janela: 'relê a cada uso', salto: 'relê a cada uso', relevo: 'não o afeta', queimada: 'não o afeta', copas: 'não o afeta', lajes: 'não o afeta' },
 
-    /** O bote solta o vento, com o poder dele: a linha dele (m), que derruba frutos, ou `null`. */
+    /** O bote solta o vento: a linha dele (m), que derruba frutos, ou `null`. */
     bote({ corpo, eventos }: FatosDoCorpo): { readonly de: Ponto; readonly ate: Ponto } | null {
-      if (!eventos.includes('bote:on') || !jogo.poderes.vento) return null;
+      if (!eventos.includes('bote:on')) return null;
       soltarAnel(corpo._boteDe, corpo._boteAte);
       const c = aqui();
       jogo.fauna.abalar('vento', c.x, c.y);

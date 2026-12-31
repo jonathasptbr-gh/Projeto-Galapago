@@ -104,7 +104,7 @@ export class CorpoView {
     // Caindo na cachoeira ele acelera da borda ao poço, por fora da pedra.
     const cai = corpo.mergulho(), ali = chao.doCorpo(x, z, prof);
     const y = salto ? em(salto.de) + (em(salto.ate) - em(salto.de)) * salto.u : cai ? Math.max(ali, em(cai.de) + (em(cai.ate) - em(cai.de)) * cai.u ** 2) : ali;
-    const lamina = naLamina ? chao.lamina(x, z) : -Infinity;
+    const lamina = naLamina ? chao.lamina(x, z, true) : -Infinity;
     const laje = chao.lajes.sob(x, z);
     const apoio: Apoio = lamina > y ? 'lamina' : salto || cai || chao.apoioAlto(x, z) !== null ? 'ponte' : laje && y === chao.lajes.topo(x, z) ? laje : 'chao';
     // Na encosta o corpo se deita no chão; em cima do tronco, da pedra da travessia e da lâmina, não.

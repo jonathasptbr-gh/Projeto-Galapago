@@ -51,7 +51,6 @@ import { pintarPocaNaGrama } from './poca_grama';
 import { bocasDaChave, bocasDaTabela, chaveBocas, type BocasJanela } from './sim/mapa/bocas_janela';
 import { chover, pesoCheia } from './sim/chuva_agua';
 import { type Alvo, montar as montarAlvos } from './sim/alvos';
-import { PODERES } from './sim/toque';
 import type { Corpo } from './sim/corpo';
 import { colisoresDe, raioDoTroncoEmPe } from './sim/contato';
 import { condicoesDoClima } from './sim/clima_fauna';
@@ -2645,7 +2644,6 @@ function partesDoCentral(): Omit<DoCentral, 'avisar'> {
     get cena() { return pronto(cenaJanela, 'cena'); },
     mudancas: { get edicoes() { return edicoesRelevo; }, queimadaDoSave: (semente) => (ENSAIO ? undefined : lerSaveDaSemente(lerPreferencia(chaveSave(semente)), semente).queimada) },
     get alvos() { return alvos; },
-    poderes: PODERES,
     get tempo() { return pronto(tempo, 'tempo'); },
     clima: { get agora() { return climaAgora; }, get chuva() { return climaAgora?.chuva ?? 0; } },
     get ceu() { return pronto(ceu, 'ceu'); },

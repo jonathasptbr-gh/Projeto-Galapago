@@ -3,7 +3,7 @@
  * `three` nem `Math.random`. Guia em `docs/guias/criatura.md#frutos-em-destaque-e-derrubar-e3c`.
  *
  * - **Balanço:** correr esbarrando numa árvore de fruto, ou a rajada do bote
- *   (VENTO, B38) passando por ela, balança a árvore e derruba de
+ *   (B38) passando por ela, balança a árvore e derruba de
  *   `derruba[0]` a `derruba[1]` frutos maduros dela (`quantosCaem`,
  *   `escolherQueda`); esvaziar uma árvore pede vários balanços.
  * - **Quedas:** o fruto derrubado fica no registro `Quedas` (semente e lugar

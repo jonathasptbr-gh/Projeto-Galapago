@@ -1,6 +1,6 @@
 /**
  * E3c — a ligação do DERRUBAR com o jogo (regra em `sim/derrubar.ts`, desenho
- * em `frutos_view.ts`). O `main` chama `bote` quando a rajada sai (VENTO) e
+ * em `frutos_view.ts`). O `main` chama `bote` quando a rajada sai e
  * `quadro` a cada quadro; aqui moram o fruto do esbarrão, a crista da
  * rajada passando pelas árvores e os botões de teste de ⚙ › MEDIÇÃO E TESTES:
  * FRUTOS: TODOS MADUROS (TESTE), APODRECER FRUTOS DO CHÃO (TESTE) e DEVOLVER O QUE ELA COMEU (TESTE).
@@ -16,7 +16,7 @@ import { MESMA_ARVORE_M, SOPRO_VIDA, frenteDoSopro } from './sim/sopro';
 type Ponto = { x: number; z: number };
 
 export interface QuedaDeFrutos {
-  /** A rajada do bote saiu (VENTO): a linha do bote (m, cena). */
+  /** A rajada do bote saiu: a linha do bote (m, cena). */
   bote(a: Ponto, b: Ponto): void;
   /** Um quadro: a base da árvore em que ela esbarrou agora (m, cena), ou `null`. */
   quadro(dt: number, batida: Ponto | null): void;
