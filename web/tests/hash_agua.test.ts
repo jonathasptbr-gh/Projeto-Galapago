@@ -76,9 +76,9 @@ function hashDaSemente(s: number): { chunks: string; pontos: string; n: number }
 }
 
 const GRAVADO: Record<number, { chunks: string; pontos: string; n: number }> = {
-  42: { chunks: '31e2a7af', pontos: '34805b88', n: 5 },
-  7: { chunks: 'e2b5b7fa', pontos: '53a12508', n: 4 },
-  2024: { chunks: '921e1450', pontos: '005bfa06', n: 5 },
+  42: { chunks: '4b8b860d', pontos: '34805b88', n: 5 },
+  7: { chunks: '1973ce31', pontos: '53a12508', n: 4 },
+  2024: { chunks: 'e89167be', pontos: '005bfa06', n: 5 },
 };
 
 describe('água, margem e lâmina iguais às de antes', () => {

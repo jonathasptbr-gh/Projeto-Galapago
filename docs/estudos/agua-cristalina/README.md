@@ -91,8 +91,9 @@ No pântano de água turva, só o que chega perto da superfície aparece: tronco
 | cachoeira e corredeira | mantêm a espuma própria; o traço não entra no branco |
 | noite | funciona; as pedras do fundo ficam bem à vista, talvez claras demais |
 | Artístico | a água dele fica como é, de cor sólida (operador): o fundo vivo, que é enfeite, nem se monta ali, e o rastro de quem nada segue o de hoje, que combina com ela; o rastro novo é só do Natural |
-| bicho que se esconde no fundo | conferir que o peixe não atravessa tronco nem pedra |
-| tronco meio de fora | sem barrar nem servir de ponte no ensaio: decidir no lote, e o rastro o contorna |
+| bicho que se esconde no fundo | o peixe já trata o tronco como beira; falta a pedra dos outros fundos |
+| banhado sem a etapa 1 | o reflexo de hoje esconde boa parte do lodo: publicar as duas juntas, ou a etapa 1 antes |
+| tronco meio de fora | hoje só enfeite, no ramo. Recomendado: servir de apoio a quem sobe nele, como o tronco caído sobre a água, sem barrar quem nada; o operador decide |
 
 ## Etapas
 
@@ -101,7 +102,7 @@ Cada uma num merge que se reverte sozinho, depois do CM1, que muda as cores da b
 1. **Cores e transparência.**
 2. **Traço branco no lugar do espelho de plantas.** O que sai paga o resto.
 3. **Rastro novo**, que usa o alvo da etapa 2.
-4. **Fundo vivo:** a regra e o lodo do banhado primeiro, com imagem; depois os outros fundos e os lagos da montanha.
+4. **Fundo vivo:** a regra e o lodo do banhado prontos no ramo `claude/cm2-fundo-lodo`, à espera do sim do operador na [folha 10](10_lodo.jpg) e na [de noite](11_lodo_noite.jpg); depois os outros fundos e os lagos da montanha. Na folha 10, a terceira coluna usa as cores do lodo do ensaio, só no navegador da foto: elas são da etapa 1.
 
 ## O ensaio
 

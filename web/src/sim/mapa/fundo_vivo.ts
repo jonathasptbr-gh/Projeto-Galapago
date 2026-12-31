@@ -82,8 +82,9 @@ function lugar(forma: FormaDoFundo, i: number, k: number, semente: number): { x:
 
 /** A água do ponto, se ali cabe a `forma` e o fundo é de lodo o bastante para o sorteio `chance`. */
 function noLodo(forma: FormaDoFundo, x: number, z: number, semente: number, chance: number, dentro: number): { agua: AguaFixa; borda: number; chao: number } | null {
+  if (chance >= 1) return null;
   const { agua, borda } = aguaComBordaEm(x, z, semente);
-  if (!agua || borda < dentro || chance >= 1) return null;
+  if (!agua || borda < dentro) return null;
   const chao = alturaProcedural(x, z, semente);
   return agua.nivel - chao >= RASO[forma] && lodoEm(x, z, agua, semente) > chance ? { agua, borda, chao } : null;
 }
@@ -187,10 +188,11 @@ function pecasDoFundo(x0: number, z0: number, x1: number, z1: number, semente: n
   }
   for (const { x, z, r } of lugares('lentilha', x0, z0, x1, z1, semente)) {
     const mancha = ruidoValor(x / 2.2, z / 2.2, (SAL.lentilha + semente) | 0);
-    if (mancha < 0.4) continue;
+    const cheio = Math.min(1, (mancha - 0.4) * 6), falta = r(4);
+    if (falta > cheio) continue;
     const no = noLodo('lentilha', x, z, semente, r(3), 0.05);
     // O tapete é cheio na beira e se desfaz para o meio do lago.
-    if (!no || r(4) > Math.min(1, (mancha - 0.4) * 6) * (1 - no.borda / LENTILHA_ATE)) continue;
+    if (!no || falta > cheio * (1 - no.borda / LENTILHA_ATE)) continue;
     const largo = 0.26 + 0.24 * r(5);
     // O cartão inteiro na água: na beira ele cobriria o barranco.
     if (no.borda < 0.75 * largo) continue;
