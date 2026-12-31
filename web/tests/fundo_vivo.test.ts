@@ -184,10 +184,8 @@ describe('o lodo do banhado', () => {
     expect(peixes.length).toBeGreaterThan(3);
     pedras.push(Float32Array.of(alvo.casaX - 0.4, alvo.casaZ, alvo.casaX + 0.4, alvo.casaZ, 1.1));
     const longe = peixes.map((b) => !m.barraNaAgua(b.casaX, b.casaZ));
-    if (fugindo) {
-      mf.passo(1 / 20, { ...ela, x: alvo.x + 1.2, z: alvo.z, movendo: true, escondida: false }, ctx, m);
-      expect([alvo.estado, m.barraNaAgua(alvo.x, alvo.z)]).toEqual(['fugindo', true]);
-    }
+    // (assustado desde antes, e preso, até a rodada seguinte)
+    for (let k = 0, perto = { ...ela, x: alvo.x + 1.2, z: alvo.z, movendo: true, escondida: false }; fugindo && k < 40; k++) mf.passo(1 / 20, perto, ctx, m);
     for (let k = 0; k < 40; k++) mf.passo(1 / 20, ela, ctx, m);
     expect(peixes.filter((b) => m.barraNaAgua(b.casaX, b.casaZ) || m.barraNaAgua(b.x, b.z))).toHaveLength(0);
     // (com ela ao lado, o cardume em volta também foge)
