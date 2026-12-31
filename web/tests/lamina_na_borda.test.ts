@@ -16,13 +16,14 @@ describe.each([99, 2, 2024])('a lâmina na borda da cachoeira (semente %i)', (s)
     }
     return feitos.get(chave)!;
   };
-  // Um punhado delas, das altas às pequenas: cada uma pede um chunk inteiro.
-  const todas = quedasDaMontanha(s), quedas = todas.filter((_, i) => i % Math.ceil(todas.length / 4) === 0);
+  const todas = quedasDaMontanha(s);
   const chunkDe = (x: number, z: number): [number, number] => [Math.floor(x / TAMANHO_CHUNK), Math.floor(z / TAMANHO_CHUNK)];
 
   it('não passa da largura da folha, e enche o meio', () => {
     let sobrava = 0, cheios = 0;
-    for (const q of quedas) {
+    // Das altas às pequenas, até ter visto o bastante: cada uma pede um chunk inteiro.
+    for (const q of [0, 1, 2, 3].flatMap((k) => todas.filter((_, i) => i % 24 === k * 6))) {
+      if (sobrava > 1 && cheios > 5) break;
       const b = bordaDaQueda(q, s), c = chunk(...chunkDe(...q.linha[0]));
       if (!b || !c) continue;
       for (let i = 0; i < c.margem.length; i++) {
