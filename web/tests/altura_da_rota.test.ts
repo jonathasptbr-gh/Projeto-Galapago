@@ -114,19 +114,24 @@ describe('altura dos pontinhos da rota', () => {
     expect(r.em(100, 5, janela(32, 0), 0, 0)).toBe(100_005);
   });
 
-  it('no mundo de verdade, o que se guarda na troca é o que se leria de novo, em várias sementes', () => {
-    for (const [semente, ox, oz] of [[42, 0, 0], [20261130, -560, 352], [7, 304, -208]] as const) {
-      const mapas = [gerarJanela(ox, oz, semente), gerarJanela(ox + 16, oz, semente), gerarJanela(ox + 32, oz + 16, semente)];
-      let atual = mapas[0];
+  describe.each([[42, 0, 0], [20261130, -560, 352], [7, 304, -208]] as const)('no mundo de verdade, a altura é a do chão, e fora da janela a da beira (semente %i, janela em %i, %i)', (semente, ox, oz) => {
+    // Cada janela nasce uma vez: a primeira traz o relevo da região, a parte cara.
+    const feitas: ReturnType<typeof gerarJanela>[] = [];
+    const nascida = (i: number): ReturnType<typeof gerarJanela> => (feitas[i] ??= i === 0 ? gerarJanela(ox, oz, semente) : gerarJanela(ox + 16 * i, i === 1 ? oz : oz + 16, semente));
+    const confere = (quantas: number): void => {
+      let atual = nascida(0);
       const chao = (x: number, z: number): number => alturaVisivelPeloTeto(atual, x, z);
       const r = new AlturaDaRota(chao, () => -Infinity, () => []);
-      for (const m of mapas) {
-        atual = m;
+      for (let i = 0; i < quantas; i++) {
+        const m = atual = nascida(i);
         for (let x = ox + 1.13; x < ox + 110; x += 6.37) for (let z = oz + 1.71; z < oz + 94; z += 6.91) {
           const px = Math.min(m.origem[0] + m.largura, Math.max(m.origem[0], x)), pz = Math.min(m.origem[1] + m.altura, Math.max(m.origem[1], z));
           expect(r.em(x, z, m, 0, 0)).toBe(chao(px, pz));
         }
       }
-    }
+    };
+
+    it('na primeira janela', () => confere(1));
+    it('depois de duas trocas, o que se guardou é o que se leria de novo', () => confere(3));
   });
 });

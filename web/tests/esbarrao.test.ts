@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import acoesJson from '../../dados/acoes.json';
 import terrenosJson from '../../dados/terrenos.json';
 import { Corpo, type Defs } from '../src/sim/corpo';
-import { type Colisor, colisoresDe } from '../src/sim/contato';
+import { CONTATO_DADOS, type Colisor, colisoresDe } from '../src/sim/contato';
 import { arvoreBatida } from '../src/sim/derrubar';
 import {
   BATIDA_VAGAS, type Batida, GLSL_SOPRO, SOPRO_VIDA_ARVORE, baterArvore, dadosDaBatida,
@@ -33,12 +33,12 @@ function corpo(pos: Vec2): Corpo {
   return c;
 }
 
-/** Corre (ou anda) em linha reta até `b`; devolve os eventos e quantos quadros andou depois do esbarrão. */
-function correr(m: Mundo, c: Corpo, b: Vec2, rapido = true): { eventos: string[]; depois: number; parouEm: Vec2 | null } {
+/** Corre em linha reta até `b`; devolve os eventos e quantos quadros andou depois do esbarrão. */
+function correr(m: Mundo, c: Corpo, b: Vec2): { eventos: string[]; depois: number; parouEm: Vec2 | null } {
   const pts: Vec2[] = [];
   for (let i = 1; i <= 30; i++) pts.push(v2(c.pos.x + ((b.x - c.pos.x) * i) / 30, c.pos.y + ((b.y - c.pos.y) * i) / 30));
   c.comandar({ acao: 'mover', pontos: pts }, m, []);
-  if (rapido) c.comandar({ acao: 'segurar' }, m, []);
+  c.comandar({ acao: 'segurar' }, m, []);
   const eventos: string[] = [];
   let parouEm: Vec2 | null = null;
   let depois = 0;
@@ -63,7 +63,10 @@ describe('o esbarrão na árvore para e desfaz o caminho', () => {
     const r = correr(m, c, v2(18 * PX, tronco.y));
     expect(r.eventos.filter((e) => e === 'esbarrao:arvore')).toHaveLength(1);
     expect(r.eventos).toContain('rota:cancelada');
-    expect(r.parouEm).not.toBeNull();
+    // parou rente ao tronco, a menos de um passo dele
+    const noEsbarrao = Math.hypot(r.parouEm!.x - tronco.x, r.parouEm!.y - tronco.y) / PX;
+    expect(noEsbarrao).toBeGreaterThan(0);
+    expect(noEsbarrao).toBeLessThan(CONTATO_DADOS.raio_arvore_m + CONTATO_DADOS.raio_corpo_m + 0.35);
     expect(c.emRota()).toBe(false);
     expect(c.rota).toHaveLength(0);
     expect(c.traco).toHaveLength(0);
@@ -110,16 +113,6 @@ describe('o esbarrão na árvore para e desfaz o caminho', () => {
       if (a) caiu.push(a.chave);
     }
     expect(caiu).toEqual(['macieira']);
-  });
-
-  it('andando, não esbarra nem para: contorna e chega', () => {
-    const m = mapa([ARVORE]);
-    const tronco = m.centro({ x: 10, y: 4 });
-    const c = corpo(v2(4 * PX, tronco.y));
-    const r = correr(m, c, v2(18 * PX, tronco.y), false);
-    expect(r.eventos).not.toContain('esbarrao:arvore');
-    expect(r.eventos).not.toContain('rota:cancelada');
-    expect(c.pos.x).toBeGreaterThan(16 * PX);
   });
 
   it('pedra e tronco caído não mudam: correndo, ela não para nem cancela', () => {

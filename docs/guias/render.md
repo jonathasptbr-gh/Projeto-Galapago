@@ -162,6 +162,8 @@ Na pinça a perspectiva abre do zero, na partida, a `ABERTURA_GRAUS` na mínima:
 
 ## Folhagem recortada
 
+Arquivos: `sim/fundo_textura.ts`
+
 A grama tem muitas camadas por pixel e a copa T3 é toda recortada por alfa: o fragmento é o custo, também no celular. As malhas são da [flora](flora.md); aqui, só como são desenhadas.
 
 - **Pré-passe de profundidade**, ligado no carpete (`prepasseCartoes`) e nas copas T3 (`prepasseCopasT3`): uma gêmea de cada malha grava só a profundidade, com o **mesmo vértice**, `invariant gl_Position` e os mesmos `discard`. A cor pinta depois em `EqualDepth`, sem gravar.
@@ -171,6 +173,8 @@ A grama tem muitas camadas por pixel e a copa T3 é toda recortada por alfa: o f
 - **Cartão no contorno** (`cartaoAjustado`): o cartão do carpete é um quadrilátero em volta do desenho (`CARTAO_CONTORNO`), não o quadrado da textura, com os mesmos 4 vértices.
   - O contorno sai de `contornoDoCartao`, ferramenta de teste: refazer se a textura mudar. As duas formas moram no mesmo buffer.
   - Vento e passagem do cartão crescem em linha com `uv.y`: com potência, o contorno, que acaba abaixo de 1, desenharia outra forma que o quadrado.
+- **Sem contorno escuro** (`preencherFundo`): o filtro mistura o vazio da textura à beira do desenho, então o vazio leva a cor do desenho mais perto, na mesma célula do atlas. O alfa não muda, e com ele recorte, sombra e pré-passe.
+  - Toda textura de recorte da vegetação passa por aí, menos a flor, que já sai da conta com o fundo na cor dela. A arte não pinta a beira da folha; só a lâmina da grama a tem, bem leve (`CARTAO_PINTADO_TOM_BORDA`). `fundo_textura.test.ts`.
 - **Estilo por instância:** a mancha de cor e a clareira de terra saem prontas do preparo do lote (`aEstilo`, `sim/grama_estilo.ts`), e as instâncias que a clareira apaga saem do lote.
 - **Trechos:** cada chunk desenha a grama em até 8 pedaços contíguos, cada um com a sua caixa, na ordem original das instâncias. Trocar a ordem muda pixel nos empates de profundidade.
 

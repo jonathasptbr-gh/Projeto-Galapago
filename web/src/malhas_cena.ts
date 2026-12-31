@@ -155,7 +155,8 @@ export function pixelsAtlasAsas(n: number): Uint8Array {
 /**
  * R17 — o cartão da flor de perto, `n`×`n` RGBA: cinco pétalas redondas em
  * volta do miolo. r = peso do miolo, g = sombreado (multiplica a cor: mais
- * escuro entre as pétalas e em volta do miolo), a = recorte.
+ * escuro entre as pétalas e em volta do miolo), a = recorte. O sombreado
+ * segue fora das pétalas: preto ali, o filtro as contornaria.
  */
 export function pixelsCartaoFlor(n: number): Uint8Array {
   const px = new Uint8Array(n * n * 4);
@@ -163,10 +164,9 @@ export function pixelsCartaoFlor(n: number): Uint8Array {
     const qx = u * 2 - 1, qy = v * 2 - 1;
     const r = Math.hypot(qx, qy);
     const petala = Math.pow(Math.abs(Math.cos(2.5 * Math.atan2(qy, qx))), 0.6);
-    if (r > 0.6 + 0.38 * petala) return [0, 0, 0, 0];
     const miolo = 1 - smoothstep(0.24, 0.3, r);
     const sombra = (0.72 + 0.28 * petala) * (0.85 + 0.15 * smoothstep(0.3, 0.5, r));
-    return [miolo, miolo > 0.5 ? 1 : sombra, 0, 1];
+    return [miolo, miolo > 0.5 ? 1 : sombra, 0, r > 0.6 + 0.38 * petala ? 0 : 1];
   });
   return px;
 }

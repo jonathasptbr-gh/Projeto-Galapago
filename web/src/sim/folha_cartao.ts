@@ -3,6 +3,7 @@
  * por forma de folha e, nela, a folha sozinha em três poses e grupinhos de duas a quatro. A cor é da espécie, e aqui
  * só há o que não muda com ela. Puro: a mesma semente dá os mesmos bytes.
  */
+import { preencherFundo } from './fundo_textura';
 import { hash2 } from './mapa/ruido';
 import { clamp01 } from './rng';
 
@@ -31,14 +32,12 @@ function meiaLargura(forma: FormaDeFolha, u: number): number {
   return 0.58 * curva ** 0.75 * (1 - 0.18 * u);
 }
 
-export const MEDIA_DO_ATLAS = { claro: 0.599, veio: 0.448 } as const;
+export const MEDIA_DO_ATLAS = { claro: 0.665, veio: 0.446 } as const;
 
 /** RGBA: o tom (R), qual das duas cores da espécie (G) e a cobertura (A). */
 export function atlasDasFolhas(): { dados: Uint8Array; largura: number; altura: number } {
   const largura = CELULA * PUNHADOS, altura = CELULA * FORMAS_DE_FOLHA.length;
   const dados = new Uint8Array(largura * altura * 4);
-  // Fora da folha a cor é a de uma folha média: a redução da textura não escurece o contorno.
-  for (let i = 0; i < dados.length; i += 4) { dados[i] = 150; dados[i + 1] = 128; }
   FORMAS_DE_FOLHA.forEach((forma, linha) => {
     for (let p = 0; p < PUNHADOS; p++) for (let n = 0; n < GRUPINHOS[p]; n++) {
       const h = (s: number): number => hash2(linha * 97 + p, n, S_PUNHADO + s);
@@ -63,13 +62,14 @@ export function atlasDasFolhas(): { dados: Uint8Array; largura: number; altura: 
           if (fora < 1 && dados[k + 3]) dados[k] = Math.round(dados[k] * (1 - SOMBRA.forca * (1 - fora)));
           continue;
         }
-        // As duas metades pegam luz diferente; a nervura é clara e a borda, escura.
-        const luz = tom * (1 + (v > 0 ? dobra : -dobra)) * (Math.abs(v) < 0.055 ? 1.18 : 1) * (w - Math.abs(v) < 0.12 ? 0.72 : 1);
-        dados[k] = Math.round(dados[k] * (1 - dentro) + Math.min(255, luz * 255) * dentro);
-        dados[k + 1] = Math.round(dados[k + 1] * (1 - dentro) + mistura * 255 * dentro);
+        // As duas metades pegam luz diferente, e a nervura é clara. Sobre o vazio o pixel é da folha inteiro: só o alfa diz quanto ela o cobre.
+        const luz = tom * (1 + (v > 0 ? dobra : -dobra)) * (Math.abs(v) < 0.055 ? 1.18 : 1), cobre = dados[k + 3] ? dentro : 1;
+        dados[k] = Math.round(dados[k] * (1 - cobre) + Math.min(255, luz * 255) * cobre);
+        dados[k + 1] = Math.round(dados[k + 1] * (1 - cobre) + mistura * 255 * cobre);
         dados[k + 3] = Math.max(dados[k + 3], Math.round(dentro * 255));
       }
     }
   });
+  preencherFundo(dados, largura, CELULA, CELULA);
   return { dados, largura, altura };
 }

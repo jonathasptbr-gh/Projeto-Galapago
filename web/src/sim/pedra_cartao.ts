@@ -9,6 +9,7 @@
  * cartão são os mesmos poliedros de `pedra_malha`, desenhados aqui em pixels.
  */
 import { CARTAO_PEDRA, VARIANTES_CARTAO_PEDRA, type TipoCartaoPedra } from './mapa/chao_pedras';
+import { preencherFundo } from './fundo_textura';
 import { direcoes } from './pedra_malha';
 import { poliedro } from './pedra_peca';
 import type { Plano } from './rocha_gasta';
@@ -123,26 +124,8 @@ export function atlasDasPedras(): AtlasPedras {
       });
     }
   }
-  espalhar(dados, largura, altura, 6);
+  preencherFundo(dados, largura, cw, ch);
   return { dados, largura, altura };
-}
-
-/** Leva a cor da borda da pedra para os pixels vazios em volta: o filtro e o mip não trazem preto. */
-function espalhar(dados: Uint8Array, largura: number, altura: number, voltas: number): void {
-  const cheio = new Uint8Array(largura * altura);
-  for (let i = 0; i < cheio.length; i++) cheio[i] = dados[i * 4 + 3] ? 1 : 0;
-  for (let q = 0; q < voltas; q++) {
-    const novos: number[] = [];
-    for (let y = 1; y < altura - 1; y++) for (let x = 1; x < largura - 1; x++) {
-      const k = y * largura + x;
-      if (cheio[k]) continue;
-      const de = [k - 1, k + 1, k - largura, k + largura].find((j) => cheio[j]);
-      if (de === undefined) continue;
-      for (let c = 0; c < 3; c++) dados[k * 4 + c] = dados[de * 4 + c];
-      novos.push(k);
-    }
-    for (const k of novos) cheio[k] = 1;
-  }
 }
 
 /** A pedra maior: `v` em trios, a normal da face e o tom (0..1) dela por vértice, frente anti-horária, centro na origem. */

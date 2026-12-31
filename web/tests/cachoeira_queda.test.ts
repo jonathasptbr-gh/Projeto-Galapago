@@ -50,19 +50,27 @@ describe.each(SEMENTES)('a cachoeira a prumo (semente %i)', (s) => {
     expect(emRampa / segmentos).toBeLessThan(0.01);
   });
 
-  it('a queda de mais de 2 u cai num poço em que se nada, e dele se sai a pé', () => {
-    let fundos = 0, medidas = 0;
-    for (const q of quedasDaMontanha(s).filter((c, i) => c.alto > 2 && i % 2 === 0)) {
-      let fundo = 0;
-      for (let ao = 0.9; ao < 2.6; ao += 0.2) {
-        const [x, z] = pontoDaQueda(q, ao, 0), n = nivel(x, z);
-        if (n !== null) fundo = Math.max(fundo, n - alturaProcedural(x, z, s));
-      }
-      medidas++;
-      if (fundo > 0.45) fundos++;
+  const PARTES = [0, 1, 2], fundosDe: number[][] = [];
+  /** O fundo do poço (u) de cada queda de mais de 2 u, num terço delas. */
+  const fundos = (parte: number): number[] => (fundosDe[parte] ??= quedasDaMontanha(s).filter((c, i) => c.alto > 2 && i % 2 === 0).filter((_, i) => i % PARTES.length === parte).map((q) => {
+    let fundo = 0;
+    for (let ao = 0.9; ao < 2.6; ao += 0.2) {
+      const [x, z] = pontoDaQueda(q, ao, 0), n = nivel(x, z);
+      if (n !== null) fundo = Math.max(fundo, n - alturaProcedural(x, z, s));
     }
-    expect(fundos / medidas).toBeGreaterThan(0.85);
+    return fundo;
+  }));
+
+  // Ler o fundo é caro: um caso por terço das quedas, e a regra, que soma todas, no último.
+  it.each(PARTES)('alguma queda de mais de 2 u tem poço em que se nada, parte %i', (parte) => {
+    expect(Math.max(...fundos(parte))).toBeGreaterThan(0.45);
   });
+
+  // O limite maior é só para quando ele roda sozinho e lê todos.
+  it('a queda de mais de 2 u cai num poço em que se nada', () => {
+    const todos = PARTES.flatMap(fundos);
+    expect(todos.filter((f) => f > 0.45).length / todos.length).toBeGreaterThan(0.85);
+  }, 60_000);
 
   it('a média tem de 2 a 4 degraus, um de cada lado, que saem da parede e ficam entre a borda e o poço; a pequena e a coluna caem inteiras', () => {
     for (const q of quedasDaMontanha(s)) {

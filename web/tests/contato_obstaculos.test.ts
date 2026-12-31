@@ -5,7 +5,6 @@ import { Corpo, type Defs } from '../src/sim/corpo';
 import {
   CONTATO_DADOS, type Colisor, colisoresDaFlora, colisoresDe, decidir, distanciaAoEixo, limitesDoPorte,
 } from '../src/sim/contato';
-import { arvoreBatida } from '../src/sim/derrubar';
 import { type ObjetoMapa, type Terrenos, Mundo, REGRA_RELEVO } from '../src/sim/mundo';
 import { criarCampoNiveis } from '../src/sim/niveis';
 import { Rng } from '../src/sim/rng';
@@ -176,7 +175,7 @@ describe('pulo automático no obstáculo', () => {
   });
 });
 
-describe('árvore: contorna andando, esbarra correndo', () => {
+describe('árvore: contorna andando', () => {
   const ARVORE = { tipo: 'arvore', celula: [10, 4] } as ObjetoMapa;
 
   it('o estreito (árvore) não trava: a rota termina, rente ou com folga', () => {
@@ -201,7 +200,7 @@ describe('árvore: contorna andando, esbarra correndo', () => {
     expect(c.pos.x).toBeGreaterThan(16 * PX);
   });
 
-  it('andando (ou trotando), contorna a árvore com folga e não esbarra', () => {
+  it('andando (ou trotando), contorna a árvore com folga, não esbarra e chega', () => {
     const m = mapa(24, 9, [ARVORE]);
     const tronco0 = m.centro({ x: 10, y: 4 });
     const arv: Colisor = { tipo: 'arvore', a: tronco0, b: tronco0, raio: CONTATO_DADOS.raio_arvore_m * PX, altura: 99 };
@@ -209,41 +208,10 @@ describe('árvore: contorna andando, esbarra correndo', () => {
     const r = andar(m, c, v2(18 * PX, tronco0.y), 12, arv);
     expect(r.passou).toBe(true);
     expect(r.eventos).not.toContain('esbarrao:arvore');
+    expect(r.eventos).not.toContain('rota:cancelada');
+    expect(c.pos.x).toBeGreaterThan(16 * PX);
     const lim = limitesDoPorte(CONTATO_DADOS, 1);
     expect(r.perto).toBeGreaterThanOrEqual(arv.raio + (lim.raioCorpo + lim.folgaArvore) * PX - 1);
-  });
-
-  it('na corrida acelerada, esbarra na árvore (tranco) e o esbarrão derruba fruto', () => {
-    const m = mapa(24, 9, [ARVORE]);
-    const tronco0 = m.centro({ x: 10, y: 4 });
-    const c = corpo(v2(4 * PX, tronco0.y));
-    const arvoreFruto = { chave: 'macieira', x: tronco0.x / PX, z: tronco0.y / PX };
-    const pts: Vec2[] = [];
-    for (let i = 1; i <= 30; i++) pts.push(v2(4 * PX + (14 * PX * i) / 30, tronco0.y));
-    c.comandar({ acao: 'mover', pontos: pts }, m, []);
-    c.comandar({ acao: 'segurar' }, m, []);
-    const eventos: string[] = [];
-    const derrubadas: string[] = [];
-    let noEsbarrao = -1;
-    for (let t = 0; t < 12 && c.emRota(); t += DT) {
-      c.passo(DT, m, []);
-      const ev = c.drenarEventos();
-      eventos.push(...ev);
-      if (ev.includes('esbarrao:arvore')) {
-        noEsbarrao = Math.hypot(c.pos.x - tronco0.x, c.pos.y - tronco0.y) / PX;
-        const a = arvoreBatida({ x: c.esbarraoEm!.arvore.x / PX, z: c.esbarraoEm!.arvore.y / PX }, [arvoreFruto]);
-        if (a) derrubadas.push(a.chave);
-      }
-    }
-    expect(eventos.filter((e) => e === 'esbarrao:arvore')).toHaveLength(1);
-    // encostou no tronco (o corpo sem folga), a menos de um passo dele
-    expect(noEsbarrao).toBeGreaterThan(0);
-    expect(noEsbarrao).toBeLessThan(CONTATO_DADOS.raio_arvore_m + CONTATO_DADOS.raio_corpo_m + 0.35);
-    expect(derrubadas).toEqual(['macieira']);
-    // B48: o esbarrão para o animal e desfaz o caminho (antes ela dava a volta e seguia)
-    expect(c.emRota()).toBe(false);
-    expect(c.pos.x).toBeLessThan(tronco0.x);
-    expect(eventos).toContain('rota:cancelada');
   });
 });
 
