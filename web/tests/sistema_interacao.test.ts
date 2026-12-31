@@ -70,7 +70,7 @@ describe('a interação', () => {
     const j = montar();
     expect(j.interacao.oferta()).toBe('comer');
     expect(j.acesos()).toBe(1);
-    j.m.comandos.dirigir(v2(0, 1), 'passo');
+    j.m.comandos.dirigir(v2(0, 1), 'livre');
     j.quadro(8);
     expect(j.interacao.oferta()).toBeNull();
     expect(j.acesos()).toBe(0);

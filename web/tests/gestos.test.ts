@@ -17,7 +17,7 @@ const toque = (g: Gestos, p: Vec2, t0: number, dur: number) => {
 };
 
 describe('reconhecedor de gestos', () => {
-  it('um dedo que passa depressa do limite do joystick já é caminho, desde o ponto em que tocou', () => {
+  it('um dedo que passa do limite do joystick é caminho, desde o ponto em que tocou; antes dele, não', () => {
     const g = novo();
     const p = v2(200, 1000);
     g.iniciar(0, p, 0);
@@ -25,7 +25,9 @@ describe('reconhecedor de gestos', () => {
     g.mover(0, v2(p.x + 60, p.y), 60);
     g.tick(60);
     expect([g.desenhando(), g.joystick()]).toEqual([false, null]);
-    g.mover(0, v2(p.x + 80, p.y), 80);
+    g.mover(0, v2(p.x + 120, p.y), 80);
+    expect(g.desenhando()).toBe(false);
+    g.mover(0, v2(p.x + 130, p.y), 90);
     expect(g.desenhando()).toBe(true);
     expect(g.inicio()).toEqual(p);
     const evs = g.soltar(0, v2(p.x + 140, p.y), 500);
@@ -83,10 +85,10 @@ describe('reconhecedor de gestos', () => {
     const g = novo();
     const p = v2(200, 1000);
     g.iniciar(0, p, 0);
-    g.mover(0, v2(p.x + 80, p.y), 60);
+    g.mover(0, v2(p.x + 130, p.y), 60);
     expect(g.desenhando()).toBe(true);
     expect(g.planejando()).toBe(false);
-    g.mover(0, v2(p.x + 120, p.y), 300);
+    g.mover(0, v2(p.x + 170, p.y), 300);
     expect(g.planejando()).toBe(true);
   });
 
@@ -130,7 +132,7 @@ describe('reconhecedor de gestos', () => {
     const g = novo();
     const p = v2(200, 1000);
     g.iniciar(0, p, 0);
-    g.mover(0, v2(p.x + 80, p.y), 100);
+    g.mover(0, v2(p.x + 130, p.y), 100);
     expect(g.desenhando()).toBe(true);
     g.iniciar(1, v2(500, 500), 120);
     expect(g.desenhando()).toBe(true);
@@ -156,13 +158,13 @@ describe('toque interrompido: nada do que a soltura faria acontece', () => {
     const g = novo();
     const p = v2(200, 1000);
     g.iniciar(0, p, 0);
-    g.mover(0, v2(p.x + 80, p.y), 100);
+    g.mover(0, v2(p.x + 130, p.y), 100);
     expect(g.desenhando()).toBe(true);
     expect(g.cancelar(0, 150)).toEqual({ ativo: true, desenhando: true, segurando: false, tinhaPendente: false });
     expect(g.ativo()).toBe(false);
     expect(g.desenhando()).toBe(false);
     expect(g.planejando()).toBe(false);
-    expect(g.soltar(0, v2(p.x + 120, p.y), 200)).toEqual([]);
+    expect(g.soltar(0, v2(p.x + 170, p.y), 200)).toEqual([]);
     expect(g.tick(2000)).toEqual([]);
   });
 
@@ -196,7 +198,7 @@ describe('toque interrompido: nada do que a soltura faria acontece', () => {
     const g = novo();
     const p = v2(200, 1000);
     g.iniciar(0, p, 0);
-    g.mover(0, v2(p.x + 80, p.y), 100);
+    g.mover(0, v2(p.x + 130, p.y), 100);
     g.iniciar(1, v2(500, 500), 120);
     expect(g.cancelar(1, 150)).toBeNull();
     expect(g.desenhando()).toBe(true);

@@ -193,7 +193,7 @@ describe('o corpo faz', () => {
 
   it('soltar antes desiste; andar, pular e levar golpe interrompem', () => {
     const cortes: ((m: Mesa) => void)[] = [
-      (m) => m.comandos.desistir(), (m) => void m.comandos.dirigir(v2(1, 0), 'passo'), (m) => void m.comandos.pular(),
+      (m) => m.comandos.desistir(), (m) => void m.comandos.dirigir(v2(1, 0), 'livre'), (m) => void m.comandos.pular(),
       (m) => void m.comandos.seguir([v2(200, 640), v2(400, 640)]), (m) => void m.corpo.levarGolpe(v2(1, 0), 20, 0.3),
     ];
     for (const corta of cortes) {

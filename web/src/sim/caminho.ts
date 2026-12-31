@@ -151,17 +151,17 @@ export function criarCaminho(comandos: Comandos, cfg: { limiares: Limiares; mapa
     return Math.hypot(ate.x - de.x, ate.y - de.y) > (corpo.rotaCfg.chegada_px ?? 12);
   }
 
-  /** O começo do traço: ela anda a passo para onde o dedo aponta, tanto mais depressa quanto mais longe ele está. */
+  /** O começo do traço: ela anda para onde o dedo aponta, tanto mais depressa quanto mais longe ele está. */
   function dirigir(): void {
     const j = gestos.joystick();
     if (!j) return;
     if (j.quanto <= 0) return largar();
     const { x, y } = le.rumo(j.desvio);
-    dirigia = comandos.dirigir({ x: x * j.quanto, y: y * j.quanto }, 'passo');
+    dirigia = comandos.dirigir({ x: x * j.quanto, y: y * j.quanto }, 'livre');
   }
   /** Só larga se foi o dedo que a pôs a andar. */
   function largar(): void {
-    if (dirigia) dirigia = comandos.dirigir({ x: 0, y: 0 }, 'passo');
+    if (dirigia) dirigia = comandos.dirigir({ x: 0, y: 0 }, 'livre');
   }
 
   /** O TOQUE: no meio de um traço, atira para o destino dele (sem FOGO, o comando recusa); nela e no vazio, nada. */
@@ -243,7 +243,10 @@ export function criarCaminho(comandos: Comandos, cfg: { limiares: Limiares; mapa
       if (gestos.ativo() && !gestos.desenhando() && !gestos.segurando() && !arrastou) {
         toqueSolto = { ponto: le.chao(sob), animal: le.animal(), destino: comandos.corpo()?.destinoDoTraco() ?? null, t: le.agora() };
       }
-      tratar(gestos.soltar(dedo, p, t));
+      const desenhava = gestos.desenhando(), eventos = gestos.soltar(dedo, p, t);
+      // O traço rápido e curto só vira caminho ao soltar.
+      if (!desenhava && eventos.some((ev) => ev.gesto === 'trajetoria')) comecouTraco();
+      tratar(eventos);
       largar();
       if (!gestos.ativo()) soltarOMundo();
     },
@@ -265,6 +268,8 @@ export function criarCaminho(comandos: Comandos, cfg: { limiares: Limiares; mapa
       if (!gestos.desenhando()) return;
       const traco = lerTraco();
       if (pedido || brotou(traco)) pedido = comandos.tracar(traco, !pedido).startsWith('ok') || pedido;
+      // Dali em diante quem a leva é o caminho: soltar o dedo não para a tecla que entrar no lugar dele.
+      if (pedido) dirigia = false;
       // O dedo que saiu do raio pelo céu não faz caminho: ela para.
       if (!pedido && (!gestos.mexendo() || le.agora() - cresceuEm > cfg.limiares.desenho_parado_ms)) largar();
     },

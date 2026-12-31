@@ -131,12 +131,12 @@ describe('um dedo', () => {
     expect(Math.abs(corpo.pos.x - fim.x)).toBeLessThan(PX);
     expect(caminho.vale()).toBe(false);
     expect(caminho.rota.dots.count).toBe(0);
-    expect(lerPedidos()).toEqual(['tracar', 'finalizarRota']);
+    expect(lerPedidos()).toEqual(['dirigir', 'tracar', 'finalizarRota']);
   });
 
   it('parado na tela depois de ela andar tudo, ainda é o do gesto, mas não há mais caminho', () => {
     const { caminho, arrastar, quadros } = montar();
-    arrastar(1, 200, 400, 120, 0);
+    arrastar(1, 200, 400, 150, 0);
     quadros(600);
     expect([caminho.desenhando(), caminho.vale(), caminho.rota.dots.count]).toEqual([true, false, 0]);
   });
@@ -161,7 +161,7 @@ describe('um dedo', () => {
   it('o caminho sobe com a neve, e a marca do golpe também', () => {
     const altura = (neve: number): [number, number[]] => {
       const { corpo, caminho, arrastar, quadro, aMostra } = montar({ neve }), m = new THREE.Matrix4();
-      arrastar(1, 200, 400, 120, 0);
+      arrastar(1, 200, 400, 150, 0);
       expect(aMostra()).toEqual([]);
       corpo.levarGolpe({ x: 0, y: 1 }, 0, 1);
       quadro();
@@ -192,19 +192,19 @@ describe('um dedo', () => {
 
   it('interrompido pelo sistema, não é soltar: o caminho se desfaz', () => {
     const { pagina, tela, corpo, caminho, quadro, arrastar, lerPedidos } = montar();
-    arrastar(1, 200, 400, 120, 0);
+    arrastar(1, 200, 400, 150, 0);
     pagina.dedo(tela, 'cancel', 1, 320, 400);
     quadro();
     expect(corpo.emRota() || caminho.vale()).toBe(false);
-    expect(lerPedidos()).toEqual(['tracar', 'cancelarRota']);
+    expect(lerPedidos()).toEqual(['dirigir', 'tracar', 'cancelarRota']);
     // O dedo saiu da conta: o seguinte volta a ser o do gesto.
-    arrastar(1, 200, 400, 0, -120);
+    arrastar(1, 200, 400, 0, -150);
     expect(corpo.emRota()).toBe(true);
   });
 
   it('com a aba escondida, também; e o dedo que ficou não vale na volta', () => {
     const { pagina, tela, corpo, camera, caminho, quadro, arrastar, lerPedidos } = montar();
-    arrastar(1, 200, 400, 120, 0);
+    arrastar(1, 200, 400, 150, 0);
     pagina.aba('visible');
     expect(caminho.desenhando()).toBe(true);
     pagina.aba('hidden');
@@ -213,10 +213,10 @@ describe('um dedo', () => {
     pagina.dedo(tela, 'move', 1, 340, 420);
     quadro();
     expect(corpo.emRota()).toBe(false);
-    expect(lerPedidos()).toEqual(['tracar', 'cancelarRota']);
+    expect(lerPedidos()).toEqual(['dirigir', 'tracar', 'cancelarRota']);
     // Sobrasse o dedo velho, este seria o segundo, e giraria.
     const { yaw } = camera.rig;
-    arrastar(2, 200, 400, 120, 0);
+    arrastar(2, 200, 400, 150, 0);
     expect([camera.rig.yaw, corpo.emRota()]).toEqual([yaw, true]);
   });
 
@@ -288,7 +288,7 @@ describe('um dedo', () => {
     quadro();
     expect(lerPedidos()).toEqual([]);
     const { yaw } = camera.rig;
-    arrastar(2, 200, 400, 120, 0);
+    arrastar(2, 200, 400, 150, 0);
     expect([camera.rig.yaw, corpo.emRota()]).toEqual([yaw, true]);
   });
 });
@@ -364,7 +364,7 @@ describe('dois dedos', () => {
 
   it('com o primeiro desenhando, o segundo só gira, e o caminho segue', () => {
     const { pagina, tela, camera, caminho, arrastar, quadro } = montar();
-    arrastar(1, 200, 400, 120, 0);
+    arrastar(1, 200, 400, 150, 0);
     const { yaw } = camera.rig, espera = vi.spyOn(camera, 'esperarOTraco');
     pagina.dedo(tela, 'down', 2, 100, 600);
     pagina.dedo(tela, 'move', 2, 160, 600);
@@ -482,7 +482,7 @@ describe('a barra, o mouse e as teclas', () => {
 describe('o mundo e a tela mudam com o dedo no meio do traço', () => {
   it('a janela anda: o caminho fica no mesmo lugar do mundo', () => {
     const { pagina, tela, corpo, janela, camera, caminho, quadro, arrastar, noMundo } = montar();
-    arrastar(1, 200, 400, 120, 0);
+    arrastar(1, 200, 400, 150, 0);
     const antes = noMundo(caminho.fim()!), nela = noMundo(corpo.pos), { x, z } = camera.rig.focus;
     corpo.rebasear(16 * PX, -8 * PX);
     caminho.rebase(16, -8);
@@ -491,7 +491,7 @@ describe('o mundo e a tela mudam com o dedo no meio do traço', () => {
     expect(noMundo(corpo.pos)).toEqual(nela);
     expect(noMundo(caminho.fim()!)).toEqual(antes);
     expect([camera.rig.focus.x, camera.rig.focus.z]).toEqual([x, z]);
-    pagina.dedo(tela, 'move', 1, 326, 400);
+    pagina.dedo(tela, 'move', 1, 356, 400);
     quadro();
     const depois = noMundo(corpo.traco.at(-1)!);
     expect(Math.hypot(depois.x - antes.x, depois.y - antes.y)).toBeLessThan(1);
@@ -500,7 +500,7 @@ describe('o mundo e a tela mudam com o dedo no meio do traço', () => {
 
   it('o relevo editado leva o caminho junto, e o anel do destino roda', () => {
     const { janela, caminho, arrastar, quadro, subirOChao } = montar(), m = new THREE.Matrix4(), { marker } = caminho.rota;
-    arrastar(1, 200, 400, 120, 0);
+    arrastar(1, 200, 400, 150, 0);
     const altura = (): number => (caminho.rota.dots.getMatrixAt(0, m), m.elements[13]);
     const antes = altura(), giro = marker.rotation.y;
     subirOChao(3);

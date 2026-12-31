@@ -142,7 +142,7 @@ export function escolher<T extends { d: number }>(itens: readonly T[], eraEste: 
 /** Mais depressa do que isto (do trote), ela ainda traz o embalo da corrida. */
 const FOLGA_DO_TROTE = 1.05;
 /** O que a regra lê do corpo. */
-export type Andar = Pick<Corpo, 'dirigindo' | 'trotando' | 'emRota' | 'correndo' | 'noAr' | 'segurada' | 'quantoDirige' | 'doCaminho' | 'quantoDoTrote'>;
+export type Andar = Pick<Corpo, 'dirigindo' | 'trotando' | 'emRota' | 'correndo' | 'noAr' | 'segurada' | 'quantoDoPasso' | 'doCaminho' | 'quantoDoTrote'>;
 
 /**
  * Ela pode dar atenção ao mundo? Parada ou quase: no andar lento, e logo no começo ou no fim de um caminho. No trote, na
@@ -151,7 +151,7 @@ export type Andar = Pick<Corpo, 'dirigindo' | 'trotando' | 'emRota' | 'correndo'
 export function atenta(corpo: Andar, defs: DefsInteragir, pxPorM: number): boolean {
   const doTrote = corpo.quantoDoTrote();
   if (corpo.correndo() || doTrote > FOLGA_DO_TROTE || corpo.noAr() || corpo.segurada()) return false;
-  if (corpo.dirigindo()) return !corpo.trotando() && corpo.quantoDirige() <= defs.lento;
+  if (corpo.dirigindo()) return !corpo.trotando() && corpo.quantoDoPasso() <= defs.lento;
   if (!corpo.emRota()) return true;
   const { andou, falta } = corpo.doCaminho();
   return (andou <= defs.comeco_m * pxPorM && doTrote <= defs.embalo) || falta <= defs.fim_m * pxPorM;

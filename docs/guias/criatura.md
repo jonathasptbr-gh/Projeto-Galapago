@@ -21,7 +21,7 @@ O [sistema da criatura](../../web/src/sistemas/criatura.ts) é o dono do corpo d
 
 O que se pede a ela, sem dizer com que dedo ou tecla (`Comandos`). O caminho, o teclado e o ensaio pedem por aqui, e só por aqui: a mesma ação dá o mesmo resultado, e um controle novo pede as mesmas.
 
-- **Andar:** `dirigir` (na direção, sem rota, a passo ou a trote, no quanto da velocidade que se pede), `seguir` (um caminho dado de uma vez) e o traço ao vivo (`tracar`, `concluirTraco`, `desfazerCaminho`).
+- **Andar:** `dirigir` (na direção, sem rota, a trote ou na marcha `livre`, no quanto do trote que se pede), `seguir` (um caminho dado de uma vez) e o traço ao vivo (`tracar`, `concluirTraco`, `desfazerCaminho`).
 - **Agir:** `correr`, `pararDeCorrer`, `abaixar` (parada, sem nada ao alcance: hoje só abre a cratera, com ela ligada), `pular` (o bote), `atirar` (só com a habilidade FOGO) e `interromper` (corta a corrida, sem embalo).
 - **Mexer no mundo:** `interagir` (o que fazer, hoje só comer, com o ponto do alvo) e `desistir` (largar antes de acabar). O corpo para na hora, vira-se e avisa `fez:comer` no fim; andar, pular ou levar golpe interrompe.
 - **Ela nunca anda sozinha** (operador): sem comando, fica onde está, por quanto tempo for.
@@ -43,8 +43,8 @@ O [caminho](../../web/src/sim/caminho.ts) guarda o gesto em curso e o traço no 
 
 | gesto | o que faz |
 |---|---|
-| arrastar um dedo, devagar e perto | joystick: ela anda para onde ele aponta, até o passo normal |
-| arrastar além do raio, ou depressa | desenha a rota no chão, ao vivo, com o traço inteiro desde o toque |
+| arrastar um dedo, perto | joystick: ela anda para onde ele aponta, até o trote |
+| arrastar além do raio, ou soltar logo | desenha a rota no chão, com o traço inteiro desde o toque |
 | um toque, no meio de um traço | com FOGO, [tiro](#toque-e-habilidades-e2b) no destino; senão, nada |
 | dois toques | bote |
 | segurar com [ícone](#segurar-é-o-mundo) | faz o que ele mostra |
@@ -53,12 +53,12 @@ O [caminho](../../web/src/sim/caminho.ts) guarda o gesto em curso e o traço no 
 | segurar parada, sem ícone | com CRATERA, abre uma (no embalo do fim da rota, nada) |
 | dois dedos | giro ou zoom |
 
-- **Joystick, o começo do traço:** da beira do toque (`toque_max_px`) até o raio (`joystick_limite_mm`, em mm de tela por `PX_POR_MM`, uma conta média), a velocidade vai de `joystick_minimo` ao passo inteiro, pela distância do dedo ao ponto em que tocou. O tempo corre normal.
+- **Joystick, o começo do traço:** da beira do toque (`toque_max_px`) até o raio (`joystick_limite_mm`, em mm de tela por `PX_POR_MM`), a velocidade vai de `joystick_minimo` ao trote, sem degrau, pela distância do dedo ao toque; no meio do raio já é o passo normal. O tempo corre normal.
   - Dedo parado mantém a velocidade. Ao soltar, ou de volta ao ponto do toque, ela para na hora; o dedo que fica nesse ponto passa a segurar. De pé numa pedra da travessia, ele só a vira: quem segue pelas pedras é o caminho.
-  - Só pega com o dedo `joystick_espera_ms` ali dentro. O traço rápido, que passa de `traco_rapido_mm` antes disso, já é caminho ali. Conta a hora dos eventos, não a do quadro.
-- **O traço é guardado desde o toque** (operador), sem aparecer dentro do raio. Passou do raio, aparece e vale **inteiro**, com a forma que o dedo fez, a mesma do traço rápido (`desdeOToque`). Não volta a ser joystick com o mesmo dedo.
-  - Sai dela, onde ela está: o que ela andou a passo não come o começo do traço nem a faz voltar.
-  - **Quem dirigia não rabisca o chão:** se o dedo ficou parado num rumo (`FIRME_MS`) ou deu voltas (`VOLTAS_RAIOS`) dentro do raio, vale a reta do toque até ele. Voltar ao ponto do toque e ficar ali (o segurar) recomeça o traço.
+  - Pega `joystick_espera_ms` depois de o dedo sair do toque, pela hora dos eventos. O traço rápido, que passa de `traco_rapido_mm` e se solta logo (`SOLTO_MS`), é caminho. O clipe segue a velocidade dela (`DEPRESSA_X`), não o comando.
+- **O traço é guardado desde o toque** (operador), sem aparecer dentro do raio. Passou do raio, aparece e vale **inteiro**, com a forma que o dedo fez (`virarCaminho`). Não volta a ser joystick com o mesmo dedo.
+  - Sai dela, onde ela está: o que ela já andou não come o começo do traço nem a faz voltar.
+  - **Quem dirigia não rabisca o chão:** se dentro do raio o dedo andou pouco para o tempo que levou (`DIRIGE_PX_S`) ou deu voltas (`VOLTAS_RAIOS`), vale a reta do toque até ele. De volta ao ponto do toque, o que ele dirigiu acabou: vale o traço que sair dali.
 - **Rota:** trota sempre. A saída tem rampa; no fim sobra um pouco de inércia.
 - **Atrás do dedo que ainda desenha** (`ACOMPANHA_PX`): perto do fim do traço a velocidade cai com o que falta, e ela vai no ritmo dele. O traço ainda curto (na corrida) anda com ela, até dar um caminho (`brotou`). Solto o dedo, ela acelera pela rampa; correndo, o teto não vale.
 - **Fim do traço com o dedo na tela:** ela chega e para (`Corpo.tracoFeito`). O dedo parado não recomeça nada. Se ele segue desenhando, só o pedaço novo vale, a partir dela. O mesmo quando a rota é desfeita no meio do desenho.
@@ -138,7 +138,7 @@ Dados: `interagir.json`
 
 - **O ícone manda** (operador): com ele na tela, segurar faz o que ele mostra. Fica no comível mais perto que a boca alcança (`alcance_m`, `alto_m`, `baixo_m`), sem pular de um a outro parecido (`troca_m`). Sem nada por perto não há ícone, e segurar parada não faz nada.
 - **Coisa nova** (a toca, o que se mexe): uma entrada em `fazer` (tempo, alcance, se repete), o desenho no ícone e quem a procura (`FONTES`). O resto do sistema não sabe o que é fruto.
-- **Quando há** (`atenta`): parada, no andar lento do joystick (`lento`) e logo no começo ou no fim de um caminho (`comeco_m`, `fim_m`); ela para sozinha para agir. No trote, na corrida e no embalo dela, no ar e desenhando, não.
+- **Quando há** (`atenta`): parada, andando devagar no joystick (`lento`, pela velocidade dela, não pela do dedo) e logo no começo ou no fim de um caminho (`comeco_m`, `fim_m`); ela para sozinha para agir. No trote, na corrida e no embalo dela, no ar e desenhando, não.
 - **Qual item:** o dedo que desce em cima de um (`dedo_mm`) escolhe aquele, mesmo antes de ela chegar (`mira_m`), e no caminho que leva até lá ela não para por outro; senão, vale o que o ícone mostrava, mesmo que ela ande um pouco até o segurar valer (`folga_m`).
 - **Comer:** o anel do ícone enche em `dura_s`. Continuar segurando dá outra bocada; soltar antes desiste. Verde e podre não se comem. Não dá elemento nem cura.
 - **Segurar vale a cada quadro:** quem chega correndo com o dedo ainda ali, ou é interrompida, come assim que para. Dedo e `E` podem segurar juntos: ela só larga quando os dois soltam. Com o joystick ou as teclas a levando, `E` espera ela parar.

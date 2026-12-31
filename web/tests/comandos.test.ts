@@ -162,9 +162,9 @@ describe('o que cada pedido recusa', () => {
   it('atordoada, dirigir não a põe a andar, e diz que não', () => {
     const m = new Mesa();
     m.corpo.atordoadoT = 1;
-    expect([m.comandos.dirigir(v2(1, 0), 'passo'), m.corpo.dirigindo()]).toEqual([false, false]);
+    expect([m.comandos.dirigir(v2(1, 0), 'livre'), m.corpo.dirigindo()]).toEqual([false, false]);
     m.corpo.atordoadoT = 0;
-    expect([m.comandos.dirigir(v2(1, 0), 'passo'), m.corpo.dirigindo()]).toEqual([true, true]);
+    expect([m.comandos.dirigir(v2(1, 0), 'livre'), m.corpo.dirigindo()]).toEqual([true, true]);
   });
   it('antes de o corpo nascer, todo pedido é recusado e nada quebra', () => {
     const c = criarComandos(() => null);

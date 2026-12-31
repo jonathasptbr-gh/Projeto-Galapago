@@ -1,15 +1,15 @@
 import { expect, test } from '@playwright/test';
 import { semDesenho } from './sem_desenho.mjs';
 
-// E6a — o traço curto com toques reais do Chromium num celular: devagar, o dedo é um joystick; além do raio, vale o
+// E6a — o traço curto com toques reais do Chromium num celular: perto do toque, o dedo é um joystick; além do raio, vale o
 // traço inteiro, desde o toque, o mesmo do traço rápido. A regra, em números: tests/traco_curto.test.ts.
 test.describe.configure({ mode: 'parallel' });
 test.use({ viewport: { width: 384, height: 832 }, hasTouch: true, isMobile: true });
 
 /** px/s: o passo normal e o trote (dados/acoes.json). */
-const PASSO = 28;
+const PASSO = 28, TROTE = 110;
 
-for (const lento of [1, 4]) test(`o dedo devagar a leva a passo e o rápido faz o caminho, com o processador a 1/${lento}`, async ({ page }) => {
+for (const lento of [1, 4]) test(`o dedo perto a leva como um joystick e o rápido faz o caminho, com o processador a 1/${lento}`, async ({ page }) => {
   const erros = [];
   page.on('pageerror', (e) => erros.push(`pageerror: ${e.stack ?? e.message}`));
   await semDesenho(page);
@@ -44,7 +44,7 @@ for (const lento of [1, 4]) test(`o dedo devagar a leva a passo e o rápido faz 
     await page.waitForFunction((ate) => window.__e6a.t >= ate, t + s, { timeout: 120_000 });
   };
 
-  await test.step('devagar, ela anda a passo, tanto mais quanto mais longe o dedo; parado, segue; ao soltar, para', async () => {
+  await test.step('perto do toque, ela anda mais devagar que o passo; perto do raio, mais depressa, até o trote; dedo parado, segue; ao soltar, para', async () => {
     await toque('touchStart', [192, 560]);
     for (let k = 1; k <= 5; k++) await toque('touchMove', [192 + k * 5, 560]);
     await expect.poll(async () => (await ler()).anda).toBe(true);
@@ -59,8 +59,9 @@ for (const lento of [1, 4]) test(`o dedo devagar a leva a passo e o rápido faz 
     const longe = await ler();
     const vPerto = perto.andou / perto.t, vLonge = longe.andou / longe.t;
     expect(vPerto).toBeGreaterThan(PASSO * 0.15);
-    expect(vLonge).toBeGreaterThan(vPerto * 1.5);
-    expect(longe.maior).toBeLessThanOrEqual(PASSO * 1.1);
+    expect(vPerto).toBeLessThan(PASSO);
+    expect(vLonge).toBeGreaterThan(PASSO * 1.3);
+    expect(longe.maior).toBeLessThanOrEqual(TROTE * 1.01);
     expect(longe.emRota).toBe(false);
     await toque('touchEnd');
     await expect.poll(async () => (await ler()).anda).toBe(false);

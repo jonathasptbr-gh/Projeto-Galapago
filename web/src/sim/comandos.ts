@@ -29,8 +29,8 @@ export interface Comandos {
   corpo(): FatosDoCorpo | null;
 
   /**
-   * Anda na direção (plano do mundo), sem rota, a passo ou a trote; o comprimento, até 1, é quanto da
-   * velocidade. ~0 solta: a passo ela para na hora. Devolve se ela está sendo dirigida.
+   * Anda na direção (plano do mundo), sem rota; o comprimento, até 1, é quanto do trote. ~0 solta. Na
+   * marcha livre a velocidade segue o pedido e ela para na hora. Devolve se ela está sendo dirigida.
    */
   dirigir(dir: Vec2, marcha: Marcha): boolean;
   /** Segue um caminho dado de uma vez. */

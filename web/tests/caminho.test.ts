@@ -163,31 +163,32 @@ describe('o toque', () => {
 
 describe('o traço no chão', () => {
   it('parte dela, não do dedo, e rende o dobro para os lados e para baixo, vezes a sensibilidade', () => {
-    for (const s of [0.5, 1, 2]) for (const [dx, dy, ganho] of [[80, 0, 2], [0, 80, 2], [0, -80, 1]]) {
-      const m = new Mesa({ le: { sensibilidade: () => s } }), de = { ...m.corpo.pos };
+    for (const s of [0.5, 1, 2]) for (const [dx, dy, ganho] of [[140, 0, 2], [0, 140, 2], [0, -140, 1]]) {
+      const m = new Mesa({ le: { sensibilidade: () => s } });
       m.descer(v2(37, 91));
       m.arrastar(dx, dy);
-      const fim = m.caminho.fim()!;
+      const fim = m.caminho.fim()!, de = m.corpo.traco[0];
+      expect(distance(de, v2(200, 640))).toBeLessThan(4);
       expect([fim.x - de.x, fim.y - de.y].map((n) => n.toFixed(6))).toEqual([dx * ganho * s, dy * ganho * s].map((n) => (n + 0).toFixed(6)));
     }
   });
   it('já com o primeiro ponto além do limite há caminho, e o começo dele é ela', () => {
     const m = new Mesa(), tracar = vi.spyOn(m.corpo, 'tracar'), de = { ...m.corpo.pos };
     m.descer(v2(37, 91));
-    m.arrastar(90, 0, 1);
-    expect(tracar.mock.calls.map((c) => c[0])).toEqual([[de, v2(de.x + 180, de.y)]]);
+    m.arrastar(140, 0, 1);
+    expect(tracar.mock.calls.map((c) => c[0])).toEqual([[de, v2(de.x + 280, de.y)]]);
   });
   it('o ponto que não projeta no chão é pulado e contado, e o traço segue sem salto', () => {
-    const m = new Mesa({ le: { chao: (p) => (p.x > 240 && p.x < 270 ? null : { ...p }) } }), de = m.corpo.pos.x;
+    const m = new Mesa({ le: { chao: (p) => (p.x > 240 && p.x < 270 ? null : { ...p }) } });
     m.descer(v2(200, 400));
-    m.arrastar(100, 0, 10); // 210 … 300, um ponto por quadro: 250 e 260 não projetam
+    m.arrastar(140, 0, 14); // 210 … 340, um ponto por quadro: 250 e 260 não projetam
     expect(m.caminho.perdidos()).toBe(3); // 240→250, 250→260, 260→270
-    expect(m.caminho.fim()!.x - de).toBeCloseTo(2 * 70, 6);
+    expect(m.caminho.fim()!.x - m.corpo.traco[0].x).toBeCloseTo(2 * 110, 6);
   });
   it('a rota se refaz uma vez por quadro, não por evento do dedo', () => {
     const m = new Mesa();
     m.descer();
-    for (let k = 1; k <= 20; k++) m.caminho.mover(1, v2(200 + k * 5, 400), m.ms);
+    for (let k = 1; k <= 20; k++) m.caminho.mover(1, v2(200 + k * 8, 400), m.ms);
     expect(m.pedidos).toEqual([]);
     m.quadro();
     expect(m.pedidos).toEqual(['tracar']);
@@ -196,11 +197,11 @@ describe('o traço no chão', () => {
     let escala = 1;
     const m = new Mesa({ le: { chao: (p) => v2(p.x * escala, p.y * escala) } }), de = m.corpo.pos.x;
     m.descer();
-    for (const x of [230, 290]) m.caminho.mover(1, v2(x, 400), m.ms);
+    for (const x of [230, 340]) m.caminho.mover(1, v2(x, 400), m.ms);
     m.caminho.fixar();
     escala = 10;
     m.quadro();
-    expect(m.caminho.fim()!.x - de).toBeCloseTo(180, 6);
+    expect(m.caminho.fim()!.x - de).toBeCloseTo(280, 6);
   });
   it('sem desenho em curso, fixar não lê o dedo que só desceu', () => {
     const m = new Mesa();
@@ -240,7 +241,7 @@ describe('o traço no chão', () => {
     expect(m.corpo.dedoNoTraco).toBe(false);
     m.rodar(6);
     m.descer();
-    m.arrastar(100);
+    m.arrastar(150);
     for (let k = 0; k < 900 && !m.corpo.tracoFeito(); k++) m.quadro();
     expect(m.corpo.tracoFeito()).toBe(true);
     fecha.mockClear();
@@ -273,7 +274,7 @@ describe('o gesto interrompido não é soltar', () => {
     const m = new Mesa();
     m.tracoComum(500);
     m.descer();
-    m.caminho.mover(1, v2(290, 400), m.ms);
+    m.caminho.mover(1, v2(340, 400), m.ms);
     expect(m.caminho.desenhando()).toBe(true);
     fim(m);
     expect(m.corpo.emRota()).toBe(true);

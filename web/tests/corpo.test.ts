@@ -1723,9 +1723,9 @@ describe('fim de rota: trote e pausa', () => {
       t += DT;
     }
     checar(!c.emDeslocamento(), 'parado depois do caminho');
-    c.dirigir(v2(0.3, 0), 'passo');
+    c.dirigir(v2(0.3, 0), 'livre');
     checar(c.emDeslocamento(), 'a passo, sem rota, é marcha também');
-    c.dirigir(v2(0, 0), 'passo');
+    c.dirigir(v2(0, 0), 'livre');
     checar(!c.emDeslocamento(), 'solta, está parada');
   });
 });

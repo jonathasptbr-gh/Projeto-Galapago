@@ -317,7 +317,7 @@ describe('a travessia de pedras', () => {
       for (let t = 0; t < 20 && !(k.pedra(c.pos) && !c.noAr()); t += DT) c.passo(DT, k.m, []);
       const onde = { ...c.pos }, rumo = normalized(sub(fim, c.pos));
       expect(k.pedra(onde)).toBeGreaterThan(0);
-      c.dirigir(rumo, 'passo');
+      c.dirigir(rumo, 'livre');
       for (let t = 0; t < 0.6; t += DT) c.passo(DT, k.m, []);
       expect(distance(c.pos, onde), fase.nome).toBeLessThan(1);
       expect(dot(c.olhar, rumo)).toBeGreaterThan(0.9);

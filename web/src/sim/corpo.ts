@@ -107,8 +107,10 @@ const SAIDAS_BARRADAS_MAX = 4;
 const ACOMPANHA_PX = 45;
 /** Em quanto tempo (s), no mínimo, essa velocidade cai a ~37 %. */
 const ACOMPANHA_S = 0.25;
-/** Em quanto tempo (s) o passo chega a ~63 % da velocidade pedida: o dedo que se afasta não dá tranco. */
-const PASSO_AMACIA_S = 0.1;
+/** Em quanto tempo (s) a marcha livre chega a ~63 % da velocidade pedida: o dedo que se afasta não dá tranco. */
+const LIVRE_AMACIA_S = 0.1;
+/** Na marcha livre, a quantos passos normais ela larga o passo pelo trote, e até quantos fica nele: na divisa, não troca sem parar. */
+const DEPRESSA_X = 1.5, DEPRESSA_FICA = 1.25;
 /** Quanto (rad) o pulo automático, correndo, vira na decolagem para cair no traço. */
 const PULO_VIRA = 0.7;
 /** Em quantos passos de `dt` ela voa um arco de `t` segundos (o da decolagem conta). */
@@ -234,7 +236,7 @@ export interface HabilidadeDef {
 }
 
 /** Como se anda na direção direta. */
-export type Marcha = 'passo' | 'trote';
+export type Marcha = 'livre' | 'trote';
 
 /** O JSON de `dados/acoes.json` (chaves em snake_case, como no Godot). */
 export interface Defs {
@@ -545,15 +547,17 @@ export class Corpo {
   _inerciaV0 = 0;
   /**
    * DIREÇÃO DIRETA (as teclas e o começo do traço): sem rota nem traço, o
-   * corpo anda para `_direta` (unitária), a `_diretaQuanto` (0 a 1) da
-   * velocidade da marcha, com a MESMA colisão da rota. A trote valem os fatores
-   * dela (rampa, sprint, embalo, pulo); a passo, `_velPasso` segue o pedido.
+   * corpo anda para `_direta` (unitária), a `_diretaQuanto` (0 a 1) do
+   * trote, com a MESMA colisão da rota. A trote valem os fatores dela (rampa,
+   * sprint, embalo, pulo); na marcha livre, `_velLivre` segue o pedido.
    */
   _direta: Vec2 = v2(0, 0);
   _diretaQuanto = 1;
   _diretaAtiva = false;
-  /** A velocidade (px/s) do passo agora. */
-  _velPasso = 0;
+  /** A velocidade (px/s) da marcha livre agora. */
+  _velLivre = 0;
+  /** Na marcha livre, ela vai depressa demais para o passo. */
+  _depressa = false;
   rng: Rng;
 
   // GOLPE DO INIMIGO (v0.14): empurrão externo + atordoamento curto.
@@ -590,9 +594,9 @@ export class Corpo {
     return f && { oque: f.oque, quanto: clamp(f.t / f.dura, 0, 1) };
   }
 
-  /** Quanto do passo normal a direção direta pede agora (0 sem ela). */
-  quantoDirige(): number {
-    return this._diretaAtiva ? this._diretaQuanto : 0;
+  /** Quanto do passo normal ela anda agora, de verdade. */
+  quantoDoPasso(): number {
+    return this._vel / Math.max(this.velocidadeCaminhada, 1e-6);
   }
 
   /** Quanto do trote dela neste chão ela anda agora (1, o trote inteiro). */
@@ -625,8 +629,9 @@ export class Corpo {
   }
 
   /**
-   * DIREÇÃO DIRETA: `dir` no plano do mundo; o comprimento, até 1, é quanto da
-   * velocidade da marcha, e ~0 SOLTA. Começar a dirigir cancela a rota em curso
+   * DIREÇÃO DIRETA: `dir` no plano do mundo; o comprimento, até 1, é quanto do
+   * trote, e ~0 SOLTA. A `'livre'` segue o pedido na hora e para na hora; a
+   * `'trote'` tem a rampa e a inércia da rota. Começar a dirigir cancela a rota em curso
    * (como um traço novo) e parte da velocidade em que ela está. A corrida e o
    * pulo continuam sendo comandos à parte: correndo, a marcha é o trote.
    */
@@ -642,10 +647,13 @@ export class Corpo {
     const comecou = !this._diretaAtiva, trotava = this.trote;
     if (comecou) this._comecarDireta();
     this.trote = marcha === 'trote' || this._sprint;
-    // a passo não há embalo de corrida: ela não esbarra nem desliza ao parar
+    // na livre não há embalo de corrida: ela não esbarra nem desliza ao parar
     if (!this.trote) this._sprintCaudaT = 0;
-    // a passo, o que ela já trazia (do trote, até de um bote) cai aos poucos
-    if (!this.trote && (comecou || trotava)) this._velPasso = Math.min(this._vel, this.velocidade);
+    // e o que ela já trazia (do caminho, até de um bote) cai aos poucos
+    if (!this.trote && (comecou || trotava)) {
+      this._velLivre = Math.min(this._vel, this.velocidade);
+      this._depressa = false;
+    }
     if (this.trote && !this._sprint && (comecou || !trotava)) this._rampaT = this._rampaDe(this._vel);
   }
 
@@ -663,7 +671,7 @@ export class Corpo {
     this.eventos.push('direta:on');
   }
 
-  /** Solta a direção direta: a passo ela para na hora; do trote e da corrida, freia como no fim de uma rota. */
+  /** Solta a direção direta: na livre ela para na hora; do trote e da corrida, freia como no fim de uma rota. */
   _pararDireta(): void {
     const fator = this._fatorSprint();
     const v0 = this.velocidadeBase() * this._fatorEmbalo() * fator * this._fatorRampa();
@@ -672,7 +680,7 @@ export class Corpo {
     const dir = length(this._dirSuave) > 0.01 ? this._dirSuave : this.olhar;
     this._diretaAtiva = false;
     this._direta = ZERO();
-    this._velPasso = 0;
+    this._velLivre = 0;
     this._barrado = false;
     if (this._sprint) this.eventos.push('sprint:off');
     this._sprint = false;
@@ -867,9 +875,9 @@ export class Corpo {
     return this._sprint;
   }
 
-  /** A marcha: true = TROTE, false = PASSO. */
+  /** Como ela anda agora: true = TROTE, false = PASSO. Na marcha livre, é a velocidade que diz. */
   trotando(): boolean {
-    return this.trote;
+    return this.trote || (this._diretaAtiva && this._depressa);
   }
 
   /** Velocidade de CRUZEIRO da marcha atual (px/s), sem sprint/rampa/embalo. */
@@ -2497,10 +2505,10 @@ export class Corpo {
       else this._checarMarcas(alvos);
       return;
     }
-    // PT1: a trote direto e atrás de um alvo não há travessia; parada ou a passo numa pedra dela, ela espera o caminho
+    // PT1: a trote direto e atrás de um alvo não há travessia; parada ou na marcha livre numa pedra dela, ela espera o caminho
     // (a cratera que leva uma das pedras desfaz a travessia)
     if (this._naPonte?.passos && !this._naPonte.ponte && !this.noAr()) this._largarTravessia(true);
-    if (this._diretaAtiva || this._perseguindo) { if (this._naPonte?.passos && !this._naPedraAPasso()) this._largarTravessia(false); }
+    if (this._diretaAtiva || this._perseguindo) { if (this._naPonte?.passos && !this._naPedraLivre()) this._largarTravessia(false); }
     else if (!this._naPonte && !this.noAr()) this._subirNaPedra(this._pedraSob(this.pos));
     if (this._diretaAtiva) this._avancarDireta(dt, mundo);
     else if (this.emRota()) this.pos = this._avancarRota(dt, mundo, alvos);
@@ -2510,8 +2518,8 @@ export class Corpo {
     this._checarMarcas(alvos);
   }
 
-  /** Com a direção a passo numa pedra da travessia: ela só se vira, e não desce para a água. */
-  _naPedraAPasso(): boolean {
+  /** Com a direção livre numa pedra da travessia: ela só se vira, e não desce para a água. */
+  _naPedraLivre(): boolean {
     const t = this._naPonte;
     return this._diretaAtiva && !this.trote && !!t?.passos && !eMargem(t, this._apoioPedra);
   }
@@ -3567,14 +3575,14 @@ export class Corpo {
 
   /**
    * Um passo da DIREÇÃO DIRETA: a velocidade a trote é a da marcha da rota
-   * (mesmos fatores, mesma ordem) e a passo segue o pedido, a direção é
+   * (mesmos fatores, mesma ordem) e na livre segue o pedido, a direção é
    * filtrada pelo mesmo giro e o passo passa pela mesma colisão do mundo. Barrado de frente, ESCORREGA ao
    * longo da parede (o maior dos dois eixos que andar); no ar ignora o chão
    * como o pulo da rota. Não há contorno automático nem pulo automático: sem
    * rota não há "continuação" a procurar — o pulo é o Espaço.
    */
   _avancarDireta(dt: number, mundo: Mundo): void {
-    if (this._naPedraAPasso()) {
+    if (this._naPedraLivre()) {
       this._barrado = true;
       this._virarPara(this._direta, dt);
       this._dirSuave = this._olharSuave = this.olhar;
@@ -3588,9 +3596,12 @@ export class Corpo {
       fatorAr = Math.max(this.defs.pular?.sprint_fator ?? 1.0, 1);
     }
     const fatorChao = this._fatorTerreno() * this._fatorEncosta(mundo, dt);
-    const pedida = this.velocidadeBase() * this._diretaQuanto * fatorChao;
-    if (!this.trote) this._velPasso += (pedida - this._velPasso) * (1 - Math.exp(-dt / PASSO_AMACIA_S));
-    const passo = dt * (this.naEncostaPulando() ? this._puloAutoVel : this.trote ? pedida * this._fatorEmbalo() * fatorSprint * fatorAr * this._fatorRampa() : this._velPasso);
+    const pedida = this.velocidade * this._diretaQuanto * fatorChao;
+    if (!this.trote) {
+      this._velLivre += (pedida - this._velLivre) * (1 - Math.exp(-dt / LIVRE_AMACIA_S));
+      this._depressa = this._velLivre > this.velocidadeCaminhada * (this._depressa ? DEPRESSA_FICA : DEPRESSA_X);
+    }
+    const passo = dt * (this.naEncostaPulando() ? this._puloAutoVel : this.trote ? pedida * this._fatorEmbalo() * fatorSprint * fatorAr * this._fatorRampa() : this._velLivre);
     const suavidade = Math.max(this.rotaCfg.giro_suavidade ?? 10, 0);
     const giroMax = Math.max(this.rotaCfg.giro_max_graus_s ?? 720, 0);
     this._dirSuave = this._suavizarDirecao(this._dirSuave, this._direta, dt, suavidade, giroMax);

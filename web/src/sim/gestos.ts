@@ -1,4 +1,3 @@
-import { comprimento } from './trajetoria';
 import { type Vec2, distance, sub } from './vec';
 
 /** px de CSS por milímetro da tela: o navegador não diz o tamanho dela, e o aparelho de dedo põe perto de 160 px na polegada. */
@@ -12,11 +11,11 @@ export interface Limiares {
   segurar_min_ms: number;
   /** O raio (mm) do joystick, em volta do ponto em que tocou; além dele, o traço inteiro vira caminho. */
   joystick_limite_mm: number;
-  /** O traço rápido, que anda isto (mm) antes de o joystick pegar, já é caminho aqui. */
+  /** Dentro do raio, o traço que se solta depressa é caminho se passou disto (mm). */
   traco_rapido_mm: number;
   /** Quanto o dedo tem de ficar fora do lugar do toque para o joystick pegar. */
   joystick_espera_ms: number;
-  /** A fração do passo normal com o dedo na beira do toque; no limite, o passo inteiro. */
+  /** A fração do trote com o dedo na beira do toque; no limite, o trote inteiro. */
   joystick_minimo: number;
   /** Arrastar tanto o dedo que segura a corrida já é traço novo. */
   desenho_min_px: number;
@@ -55,13 +54,13 @@ const PADRAO: Limiares = {
   joystick_limite_mm: 20,
   traco_rapido_mm: 11,
   joystick_espera_ms: 100,
-  joystick_minimo: 0.25,
+  joystick_minimo: 0.1,
   desenho_min_px: 16,
   desenho_min_ms: 150,
   desenho_parado_ms: 200,
 };
 
-/** O dedo no joystick: quanto ele está longe do ponto em que tocou (px, na tela) e que fração do passo pede. */
+/** O dedo no joystick: quanto ele está longe do ponto em que tocou (px, na tela) e que fração do trote pede. */
 export interface Joystick {
   desvio: Vec2;
   quanto: number;
@@ -70,10 +69,12 @@ export interface Joystick {
 /** O dedo parado treme até isto (px, de ponta a ponta): menos não é mexer. */
 const TREMOR_PX = 3;
 
-/** Dentro do raio, o dedo que ficou parado tanto assim (ms) segurava um rumo: dirigia, não desenhava. */
-const FIRME_MS = 1000;
-/** E o traço mais comprido que isto (em raios) são as voltas de quem dirige sem parar: nem um U nem um laço chegam lá. */
-const VOLTAS_RAIOS = 3.5;
+/** Dentro do raio, o dedo que na média anda menos que isto (px/s) dirigia; quem desenha devagar, ou hesita num canto, anda mais. */
+const DIRIGE_PX_S = 50;
+/** E o traço mais comprido que isto (em raios) são as voltas de quem dirige sem parar. */
+const VOLTAS_RAIOS = 5;
+/** O traço rápido (`traco_rapido_mm`) se solta até isto (ms) depois de sair do lugar do toque. */
+const SOLTO_MS = 300;
 
 /**
  * SENSIBILIDADE POR DIREÇÃO (2026-11-30, pedido do operador): no retrato sobra
@@ -142,9 +143,10 @@ export class Gestos {
   /** A hora do último evento do dedo, e se ele mandou algum desde o último quadro. */
   private tEvento = 0;
   private chegou = false;
-  /** O dedo já segurou um rumo fora do lugar do toque. */
-  private dirigiu = false;
-  /** O raio do joystick e onde o traço rápido já é caminho (px). */
+  /** O traço de agora: quando saiu do lugar do toque (-1, ainda não) e quanto o dedo andou nele (px), sem o tremor. */
+  private tTraco = -1;
+  private andou = 0;
+  /** O raio do joystick e a menor distância do traço rápido (px). */
   private readonly limitePx: number;
   private readonly rapidoPx: number;
 
@@ -181,8 +183,9 @@ export class Gestos {
     if (!this.joystickFlag) return null;
     const desvio = sub(this.pontosAgora[this.pontosAgora.length - 1], this.inicioAgora);
     const zona = this.lim.toque_max_px, d = Math.hypot(desvio.x, desvio.y);
-    const u = Math.min((d - zona) / (this.limitePx - zona), 1), minimo = this.lim.joystick_minimo;
-    return { desvio, quanto: u > 0 ? minimo + (1 - minimo) * u : 0 };
+    const u = Math.min((d - zona) / (this.limitePx - zona), 1);
+    // Cada tanto de dedo multiplica a velocidade: fina perto do toque, o passo normal no meio do raio e o trote na borda.
+    return { desvio, quanto: u > 0 ? this.lim.joystick_minimo ** (1 - u) : 0 };
   }
 
   recomecar(pos: Vec2, tMs: number): void {
@@ -295,9 +298,9 @@ export class Gestos {
     if (!subindo && this.noLugar && visto - this.tNoLugar >= this.lim.segurar_min_ms) {
       this.segurandoAgora = true;
       // O joystick de antes acabou: arrastar daqui é traço novo.
-      this.joystickFlag = this.dirigiu = false;
+      this.joystickFlag = false;
       this.tSaiu = -1;
-      this.pontosAgora = this.pontosAgora.slice(-1);
+      this.tracoDoToque();
       out.push(this.evento('segurar_inicio', tMs));
     }
     return out;
@@ -311,16 +314,15 @@ export class Gestos {
   private iniciarCaminho(dedo: number, pos: Vec2, tMs: number): EventoGesto[] {
     this.caminho = dedo;
     this.desenhoFlag = false;
-    this.pontosAgora = [pos];
-    this.t0 = tMs;
     this.inicioAgora = pos;
+    this.tracoDoToque();
+    this.t0 = tMs;
     this.ondeMexeu = pos;
     this.parado = false;
     this.tMexeu = tMs;
     this.segurandoAgora = false;
     this.joystickFlag = false;
     this.tSaiu = -1;
-    this.dirigiu = false;
     this.chegou = false;
     this.tNoLugar = tMs;
     this.noLugar = true;
@@ -337,7 +339,7 @@ export class Gestos {
       this.pontosAgora.push(pos);
     }
     if (distance(this.ondeMexeu, pos) > TREMOR_PX) {
-      if (tMs - this.tMexeu >= FIRME_MS && distance(this.ondeMexeu, this.inicioAgora) > this.lim.toque_max_px) this.dirigiu = true;
+      this.andou += distance(this.ondeMexeu, pos);
       this.ondeMexeu = pos;
       this.tMexeu = tMs;
       this.parado = false;
@@ -353,30 +355,45 @@ export class Gestos {
     if (this.noLugar && !estava) this.tNoLugar = tMs;
     if (!this.noLugar) {
       if (this.tSaiu < 0) this.tSaiu = tMs;
+      if (this.tTraco < 0) this.tTraco = tMs;
       // o dedo que segurava saiu do lugar: não segura mais
       this.segurandoAgora = false;
     } else if (!this.joystickFlag && !this.demorou(tMs)) this.tSaiu = -1;
-    if (longe <= (this.demorou(tMs) ? this.limitePx : this.rapidoPx)) return;
-    this.pontosAgora = this.desdeOToque();
+    // De volta ao lugar do toque, ela parou: o que ele dirigiu até aqui acabou, e o traço é o que sair dele.
+    else if (this.tTraco < 0 || this.dirigia(tMs)) this.tracoDoToque();
+    if (longe > this.limitePx) this.virarCaminho(tMs);
+  }
+
+  /** O traço começa de novo, no ponto do toque. */
+  private tracoDoToque(): void {
+    this.pontosAgora = [this.inicioAgora];
+    this.tTraco = -1;
+    this.andou = 0;
+  }
+
+  /** O dedo do traço de agora dirigia, em vez de desenhar? */
+  private dirigia(t: number): boolean {
+    return this.tTraco >= 0 && (this.andou < (DIRIGE_PX_S * (t - this.tTraco)) / 1000 || this.andou > VOLTAS_RAIOS * this.limitePx);
+  }
+
+  /**
+   * O caminho é o traço inteiro, do ponto em que tocou até aqui, como o dedo o fez. Se ele dirigia, os rabiscos da direção não vão
+   * ao chão: vale a reta do toque até o dedo.
+   */
+  private virarCaminho(tMs: number): void {
+    const traco = this.pontosAgora;
+    if (this.dirigia(tMs)) this.pontosAgora = [traco[0], traco[traco.length - 1]];
     this.joystickFlag = false;
     this.desenhoFlag = true;
     this.tDesenho = tMs;
   }
 
-  /**
-   * O traço inteiro, do ponto em que tocou até aqui, como o dedo o fez. Se ele dirigia, os rabiscos da direção não vão ao chão:
-   * vale a reta do toque até o dedo.
-   */
-  private desdeOToque(): Vec2[] {
-    const traco = this.pontosAgora;
-    const reta = this.dirigiu || comprimento(traco) > VOLTAS_RAIOS * this.limitePx;
-    return reta ? [traco[0], traco[traco.length - 1]] : traco;
-  }
-
   private soltarCaminho(pos: Vec2, tMs: number): EventoGesto[] {
     const last = this.pontosAgora[this.pontosAgora.length - 1];
     if (last.x !== pos.x || last.y !== pos.y) this.pontosAgora.push(pos);
-    const dur = tMs - this.t0;
+    const dur = tMs - this.t0, longe = distance(pos, this.inicioAgora);
+    const rapido = this.tSaiu < 0 || tMs - this.tSaiu <= SOLTO_MS;
+    if (!this.desenhoFlag && !this.segurandoAgora && longe > (rapido ? this.rapidoPx : this.limitePx)) this.virarCaminho(tMs);
     if (this.desenhoFlag) return [this.evento('trajetoria', tMs)];
     if (this.segurandoAgora) {
       this.segurandoAgora = false;
