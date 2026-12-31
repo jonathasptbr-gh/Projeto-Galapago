@@ -136,6 +136,8 @@ export interface MundoMicro {
    * também a faixa da margem coberta pelo capim; sem esta consulta vale `prof`.
    */
   borda?(x: number, z: number): number;
+  /** Há aqui um tronco do fundo do lago, que barra quem nada? */
+  troncoNaAgua?(x: number, z: number): boolean;
   /** Rótulo do bioma (margem, montanha, floresta, planicie, pantano, oceano). */
   bioma(x: number, z: number): string;
   /** O pé de junco com água mais perto até `raio` m (a faixa do B40), ou `null`. */
@@ -1798,11 +1800,11 @@ const chaveAdiante = (b: Pick<Bicho, 'id'>): string => `adiante:${b.id}`;
 
 /** Quem foge em linha reta por dentro da água (o sapo que mergulha) esbarra no tronco do fundo e se esconde ali mesmo. */
 function pararNoTronco(b: Pick<Bicho, 'x' | 'z' | 'refX' | 'refZ' | 'fugaX' | 'fugaZ'>, passo: number, m: MundoMicro): void {
-  if (!m.borda) return;
+  if (!m.troncoNaAgua) return;
   const ax = (b.fugaX ?? b.refX) - b.x, az = (b.fugaZ ?? b.refZ) - b.z, l = Math.hypot(ax, az);
-  if (l < 0.05 || m.borda(b.x, b.z) < 0) return;
-  const k = Math.min(1, passo / l), x = b.x + ax * k, z = b.z + az * k;
-  if (m.prof(x, z) <= MOLHADO || m.borda(x, z) >= 0) return;
+  if (l < 0.05 || m.troncoNaAgua(b.x, b.z)) return;
+  const k = Math.min(1, passo / l);
+  if (!m.troncoNaAgua(b.x + ax * k, b.z + az * k)) return;
   b.refX = b.x;
   b.refZ = b.z;
   b.fugaX = b.fugaZ = null;

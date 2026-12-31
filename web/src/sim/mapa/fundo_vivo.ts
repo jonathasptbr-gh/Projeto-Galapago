@@ -149,6 +149,16 @@ export function bordaComTroncos(x: number, z: number, borda: number, troncos: It
   return borda;
 }
 
+/** A água dos bichos com os troncos de `fundo` dentro: ninguém nasce neles nem os atravessa. */
+export function comTroncos<M extends { borda(x: number, z: number): number }>(m: M, fundo: () => { troncos(): Iterable<Float32Array> } | null | undefined): M & { troncoNaAgua(x: number, z: number): boolean } {
+  const troncos = (): Iterable<Float32Array> => fundo()?.troncos() ?? [];
+  return {
+    ...m,
+    borda: (x, z) => bordaComTroncos(x, z, m.borda(x, z), troncos()),
+    troncoNaAgua: (x, z) => bordaComTroncos(x, z, 1, troncos()) < 0,
+  };
+}
+
 /** Os três eixos de uma peça comprida que aponta de `a` a `b`, na escala. */
 function aoLongo(a: V3, b: V3, escala: number): [V3, V3, V3] {
   const x = unit([b[0] - a[0], b[1] - a[1], b[2] - a[2]]), z = unit(cruz(x, [0, 1, 0])), y = cruz(z, x);

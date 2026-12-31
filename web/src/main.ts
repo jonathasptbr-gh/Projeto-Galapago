@@ -243,7 +243,7 @@ import { uMassaT3 } from './copa_t3_view';
 import { criarDonoDoSave, esperarAVista, recarregarAoVoltar } from './dono_do_save';
 import { criarMicrofaunaView, type MicrofaunaView, type MundoMicroView } from './microfauna_view';
 import type { ContextoMicro, JogadorMicro } from './sim/microfauna';
-import { bordaComTroncos } from './sim/mapa/fundo_vivo';
+import { comTroncos } from './sim/mapa/fundo_vivo';
 import { criarCenarioVivoView, type CenarioVivoView, type MundoCenaView } from './cenario_vivo_view';
 import { troncoDoEsquilo, type TroncoCena } from './sim/cenario_vivo';
 import type { UniformesVentoPorte } from './pendulo_view';
@@ -1256,8 +1256,7 @@ let microJogador: JogadorMicro | null = null;
 const aguaMicro = consultasComSelos({
   prof: jogo.chao.fundura,
   // B51: a distância para dentro da lâmina visível (a grade de 1 m molha também o capim da margem).
-  // O tronco do fundo conta como beira: ninguém nasce nele nem o atravessa.
-  borda: (x, z) => (mapaJanela ? bordaComTroncos(x, z, aguaComBordaEm(x, z, mapaJanela.semente).borda, cenaJanela?.fundoVivo.troncos() ?? []) : -Infinity),
+  borda: (x, z) => (mapaJanela ? aguaComBordaEm(x, z, mapaJanela.semente).borda : -Infinity),
   junco: (x, z, raio, vale) => (mapaJanela ? juncoMaisPerto(x, z, raio, mapaJanela.semente, (p) => juncoDePe(p, fogo) !== null && (!vale || vale(p))) : null),
   // B51b: a margem aberta, onde a grama não nasce (L17: lama ou cascalho descoberto), para o sapo:
   // 0 sob o tapete; 0,5 no chão aberto, até 1 na lama (a das pegadas).
@@ -1275,7 +1274,7 @@ const esperaBacias = new EsperaBacias(() => planoNoWorker !== null);
 /** LC5: o ponto é relva de uma clareira da mata? */
 const relvaDaMata = (x: number, z: number): boolean => !!mapaJanela && naClareira(x, z, mapaJanela.semente);
 const mundoMicro: MundoMicroView = {
-  ...aguaMicro,
+  ...comTroncos(aguaMicro, () => cenaJanela?.fundoVivo),
   entorno: (x, z, raio) => !coordenador?.workerAtivo || coordenador.workerFalhou || esperaBacias.pronto(x, z, raio, mapaJanela?.semente ?? 42),
   rocha: (x, z) => esperaBacias.rocha(x, z, mapaJanela?.semente ?? 42),
   // R6: larvas e insetos na casca do tronco caído antigo.

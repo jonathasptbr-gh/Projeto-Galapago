@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { fundoDoLago, lodoEm, votosDaVolta, LODO_DE, type FundoDoLago } from '../src/sim/mapa/fundo_lago';
-import { BOIA, bordaComTroncos, fundoVivoDoChunk, troncosDoFundo } from '../src/sim/mapa/fundo_vivo';
+import { BOIA, bordaComTroncos, comTroncos, fundoVivoDoChunk, troncosDoFundo } from '../src/sim/mapa/fundo_vivo';
 import { MOLDES_DO_FUNDO } from '../src/sim/fundo_malha';
 import { aguaComBordaEm, alturaProcedural, baciasDoRelevo, bocasDoRelevo } from '../src/sim/mapa/relevo';
 import { escolherFuga, mapaDeFuga, mapearFuga, type AguaDaFuga, type DefsFuga } from '../src/sim/fuga_peixe';
@@ -158,12 +158,18 @@ describe('o lodo do banhado', () => {
     const mf = new Microfauna(42), agua: MundoMicro = { prof: () => 0.4, bioma: () => 'planicie', junco: () => null };
     mf.chamar(0, 0, agua);
     const b = mf.bichos.get('teste:sapo')!, x = b.x;
-    const m: MundoMicro = { ...agua, borda: (px, pz) => bordaComTroncos(px, pz, 3, [[x + 0.6, b.z - 5, x + 0.6, b.z + 5, 0.16]]) };
-    [b.estado, b.refX, b.refZ, b.fugaX, b.fugaZ] = ['fugindo', x + 3, b.z, null, null];
-    for (let k = 0; k < 120 && b.estado === 'fugindo'; k++) mf.passo(1 / 60, { x: x - 1, z: b.z, movendo: true, correndo: false, noAr: false, escondida: false }, { estacao: 0, noite: false, dias: 0 }, m);
-    expect(b.estado).toBe('escondido');
-    expect(b.x).toBeGreaterThan(x + 0.1);
-    expect(b.x).toBeLessThan(x + 0.6 - 0.16);
+    const mergulhar = (m: MundoMicro): number => {
+      [b.estado, b.x, b.refX, b.refZ, b.fugaX, b.fugaZ] = ['fugindo', x, x + 3, b.z, null, null];
+      for (let k = 0; k < 120 && b.estado === 'fugindo'; k++) mf.passo(1 / 60, { x: x - 1, z: b.z, movendo: true, correndo: false, noAr: false, escondida: false }, { estacao: 0, noite: false, dias: 0 }, m);
+      expect(b.estado).toBe('escondido');
+      return b.x - x;
+    };
+    const riacho = { ...agua, borda: (px: number) => x + 1 - px }, tronco = Float32Array.of(x + 0.6, b.z - 5, x + 0.6, b.z + 5, 0.16);
+    const parou = mergulhar(comTroncos(riacho, () => ({ troncos: () => [tronco] })));
+    expect(parou).toBeGreaterThan(0.1);
+    expect(parou).toBeLessThan(0.6 - 0.16);
+    // A margem (`borda` < 0 na água rasa da grade) não é tronco: sem um no caminho, chega ao refúgio.
+    expect(mergulhar(comTroncos(riacho, () => null))).toBeCloseTo(3, 5);
   });
 
   it('na boca do rio a areia tira o lodo', () => {
