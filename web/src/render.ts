@@ -537,6 +537,9 @@ ${GLSL_NITIDEZ}
           // Preto nunca é preto: o piso sobe na cor da sombra.
           srgb = uTintaSombra * uLevantar + srgb * (1.0 - uLevantar);
           srgb = clamp(srgb, 0.0, 1.0);
+          // VF1d (só no ramo do ensaio): a chama grava alfa 0; ali o grão sai cru, sem suavização nem gradação.
+          vec4 vfCru = texture2D(tScene, vUv);
+          srgb = mix(srgb, lin2srgb(vfCru.rgb), 1.0 - smoothstep(0.0, 0.6, vfCru.a));
           gl_FragColor = vec4(srgb, 1.0);
         }
       `,

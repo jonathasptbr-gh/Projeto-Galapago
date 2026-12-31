@@ -999,10 +999,10 @@ const CARTAO_VERTICE_CODIGO = `#include <begin_vertex>
       // gradiente de A (duas amostras a mais) só é lido onde há pegada — fora
       // da trilha, que é quase todo o carpete, continua UMA amostra por vértice.
       bool cartaoPo = uVfAfunda > 1.5;
-      float cartaoQueima = cartaoPo ? vfFica(cartaoMundo.xz) : sobraDaQueima(cartaoMundo.xz);
+      float cartaoQueima = cartaoPo ? vfFica(cartaoMundo.xz) * smoothstep(0.25, 0.6, vVfSobra) : sobraDaQueima(cartaoMundo.xz);
       transformed.y *= (1.0 - uGramaEncurta * smoothstep(0.2, 0.6, vNeve)) * sobraNaPoca(cartaoMundo.xz) * cartaoQueima;
       if (!cartaoPo) transformed.y -= afundaNaQueima(cartaoQueima);
-      else if (cartaoQueima <= 0.0) transformed = vec3(0.0, -2.0, 0.0);
+      else transformed = cartaoQueima <= 0.0 ? vec3(0.0, -2.0, 0.0) : transformed * vec3(cartaoQueima, 1.0, cartaoQueima);
       // B16: a altura da planta no mundo decide se ela é "alta" (só abre na
       // passagem) ou baixa (abre na passagem e a pegada segura o caminho).
       float cartaoH = length(cartaoRot[1]) * uGramaAltura;
@@ -1045,11 +1045,14 @@ const CARTAO_VERTICE_CODIGO = `#include <begin_vertex>
       transformed.xz += paraLocalXZ(cartaoRot, cartaoEmpurra) * uv.y;
       vec3 cartaoForaW = vec3(cartaoBaixo.x, 0.0, cartaoBaixo.y) / max(length(cartaoBaixo), 1e-4);
       ${NORMAL_CIMA_VERTICE}
-      ${NORMAL_PENTEADA('cartaoForaW', 'cartaoPonta')}`;
+      ${NORMAL_PENTEADA('cartaoForaW', 'cartaoPonta')}
+      vVfP = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xz;`;
 
 const CARTAO_FRAGMENTO_DECL = `uniform vec4 uVfAnel;
 uniform float uVfBroto;
 varying float vVfSobra;
+varying vec2 vVfP;
+uniform float uVfGrao;
 uniform vec3 uGramaA;
 uniform vec3 uGramaB;
 uniform float uGramaMolhado;
@@ -1103,7 +1106,7 @@ const CARTAO_FRAGMENTO_CODIGO = `#include <color_fragment>
         smoothstep(0.35, 0.9, vUvY) * smoothstep(0.15, 0.5, vNeve) * 0.9
       );
       diffuseColor.rgb *= corCartao;
-      if (vVfSobra < 0.985) diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.05, 0.034, 0.02), vec3(0.16, 0.33, 0.045) * (0.5 + 0.8 * vUvY), uVfBroto), smoothstep(0.03, 0.6, 1.0 - vVfSobra) * mix(0.92, 0.75, uVfBroto));
+      if (vVfSobra < 0.985) diffuseColor.rgb = uVfBroto > 0.5 ? mix(diffuseColor.rgb, vec3(0.16, 0.33, 0.045) * (0.5 + 0.8 * vUvY), smoothstep(0.1, 0.8, 1.0 - vVfSobra) * 0.75) : fract(sin(dot(floor(vVfP / uVfGrao), vec2(12.9898, 78.233))) * 43758.5453) < 1.25 * (1.0 - vVfSobra) - 0.02 ? vec3(0.012, 0.015, 0.011) : diffuseColor.rgb * mix(vec3(1.0), vec3(0.62, 0.5, 0.36), smoothstep(0.0, 0.7, 1.0 - vVfSobra));
       if (uVfAnel.w > 0.0) { float vfR = length(vBase - uVfAnel.xy), vfQ = (vfR - uVfAnel.z) / (vfR < uVfAnel.z ? 0.6 : 0.25); diffuseColor.rgb *= 1.0 + uVfAnel.w * exp(-vfQ * vfQ) * smoothstep(0.1, 0.8, vUvY); }`;
 
 // --- shader da cerda --------------------------------------------------------
@@ -1274,7 +1277,7 @@ const GRAMA_VERTICE_CODIGO = `#include <begin_vertex>
       float gramaQueima = gramaPo ? vfFica(gramaMundo.xz) : sobraDaQueima(gramaMundo.xz);
       transformed.y *= (1.0 - uGramaEncurta * smoothstep(0.2, 0.6, vNeve)) * sobraNaPoca(gramaMundo.xz) * gramaQueima;
       if (!gramaPo) transformed.y -= afundaNaQueima(gramaQueima);
-      else if (gramaQueima <= 0.0) transformed = vec3(0.0, -2.0, 0.0);
+      else transformed = gramaQueima <= 0.0 ? vec3(0.0, -2.0, 0.0) : transformed * vec3(gramaQueima, 1.0, gramaQueima);
       // B16: na grama alta a passagem abre e volta sem a pegada segurar.
       float gramaH = length(gramaRot[1]) * uGramaAltura;
       float gramaAltaK = gramaAlta(gramaH);
@@ -1306,7 +1309,8 @@ const GRAMA_VERTICE_CODIGO = `#include <begin_vertex>
       transformed.xz += paraLocalXZ(gramaRot, gramaEmpurra) * pow(uv.y, 1.5);
       ${NORMAL_CIMA_VERTICE}
       vec3 gramaForaW = vec3(gramaBaixo.x, 0.0, gramaBaixo.y) / max(length(gramaBaixo), 1e-4);
-      ${NORMAL_PENTEADA('gramaForaW', 'gramaPonta')}`;
+      ${NORMAL_PENTEADA('gramaForaW', 'gramaPonta')}
+      vVfP = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xz;`;
 
 const GRAMA_FRAGMENTO_DECL = `#ifdef ${DEFINE_LAMINA_MINIMA}
 varying vec2 vLaminaLarg;
@@ -1314,6 +1318,8 @@ varying vec2 vLaminaLarg;
 uniform vec4 uVfAnel;
 uniform float uVfBroto;
 varying float vVfSobra;
+varying vec2 vVfP;
+uniform float uVfGrao;
 uniform vec3 uGramaA;
 uniform vec3 uGramaB;
 uniform float uGramaMolhado;
@@ -1352,7 +1358,7 @@ const GRAMA_FRAGMENTO_CODIGO = `#include <color_fragment>
         smoothstep(0.45, 0.95, vUvY) * smoothstep(0.15, 0.5, vNeve) * 0.9
       );
       diffuseColor.rgb *= corGrama;
-      if (vVfSobra < 0.985) diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.05, 0.034, 0.02), vec3(0.16, 0.33, 0.045) * (0.5 + 0.8 * vUvY), uVfBroto), smoothstep(0.03, 0.6, 1.0 - vVfSobra) * mix(0.92, 0.75, uVfBroto));
+      if (vVfSobra < 0.985) diffuseColor.rgb = uVfBroto > 0.5 ? mix(diffuseColor.rgb, vec3(0.16, 0.33, 0.045) * (0.5 + 0.8 * vUvY), smoothstep(0.1, 0.8, 1.0 - vVfSobra) * 0.75) : fract(sin(dot(floor(vVfP / uVfGrao), vec2(12.9898, 78.233))) * 43758.5453) < 1.25 * (1.0 - vVfSobra) - 0.02 ? vec3(0.012, 0.015, 0.011) : diffuseColor.rgb * mix(vec3(1.0), vec3(0.62, 0.5, 0.36), smoothstep(0.0, 0.7, 1.0 - vVfSobra));
       if (uVfAnel.w > 0.0) { float vfR = length(vBase - uVfAnel.xy), vfQ = (vfR - uVfAnel.z) / (vfR < uVfAnel.z ? 0.6 : 0.25); diffuseColor.rgb *= 1.0 + uVfAnel.w * exp(-vfQ * vfQ) * smoothstep(0.1, 0.8, vUvY); }`;
 
 // --- shader da flor ---------------------------------------------------------

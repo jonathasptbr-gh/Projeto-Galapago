@@ -65,12 +65,15 @@ vec3 queimadaRica(vec3 cor, vec2 p, out vec3 brasa) {
   vec4 q = vfMarca(g + d * pente * 1.5 + vec2(grande, meio) * 0.9);
   float idade = smoothstep(0.1, 0.95, q.b + grande * 0.45 + meio * 0.2);
   float tem = smoothstep(0.12, 0.88, q.a) * 1.06 - 0.03;
-  if (s1 > tem || s2 < idade) return cor;
+  vec3 tostada = mix(vec3(0.045, 0.034, 0.019), vec3(0.1, 0.075, 0.036), s3 * 0.5 + grande + 0.25);
+  if (s1 > tem) return mix(cor, tostada, smoothstep(0.0, 0.3, q.a) * 0.85 * (1.0 - smoothstep(0.4, 0.9, q.b)));
+  // Onde a fuligem já saiu aparece a terra tostada, que só depois volta à cor do lugar.
+  if (s2 < idade) return mix(cor, tostada, (1.0 - smoothstep(0.55, 1.0, q.b + grande * 0.3 + (s1 - 0.5) * 0.3)) * smoothstep(0.3, 0.7, q.a));
   vec3 k = mix(vec3(0.0075, 0.0105, 0.0085), vec3(0.021, 0.025, 0.02), step(0.8, s3) * (0.5 + 0.5 * s2));
   float po = smoothstep(-0.02, 0.4, grande * 0.9 + meio * 0.55 + pente * 0.3 + (q.g - 0.5) * 0.7);
   po *= 1.0 - smoothstep(0.12, 0.5, q.b);
   if (s3 < po * 0.8) k = mix(vec3(0.11, 0.115, 0.118), vec3(0.4, 0.405, 0.41), s2 * s2 * (0.35 + 0.65 * po));
-  brasa = vec3(1.0, 0.2, 0.02) * step(1.0 - 0.05 * q.r * smoothstep(-0.05, 0.35, meio), s2) * (0.5 + s3) * 0.9;
+  brasa = vec3(1.0, 0.2, 0.02) * step(1.0 - 0.03 * q.r * smoothstep(-0.05, 0.35, meio), s2) * (0.5 + s3) * 0.9;
   return k;
 }
 vec4 queimaDoChao(vec2 p, float ruido) {

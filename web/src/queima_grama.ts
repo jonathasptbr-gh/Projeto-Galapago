@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { UNIFORMES_QUEIMA_CHAO } from './queima_chao';
 import type { Fogo } from './sim/fogo';
 
 /**
@@ -29,6 +30,7 @@ export const UNIFORMES_QUEIMA = {
   uVfAnel: { value: new THREE.Vector4() },
   // VF1d: 1 enquanto o capim volta (tinge de broto, não de tostado).
   uVfBroto: { value: 0 },
+  uVfGrao: UNIFORMES_QUEIMA_CHAO.uVfGrao,
 };
 
 /**
@@ -39,6 +41,7 @@ export const GLSL_QUEIMA = `uniform sampler2D tQueima;
 uniform vec4 uQueimaCaixa;
 uniform float uVfAfunda;
 varying float vVfSobra;
+varying vec2 vVfP;
 float sobraDaQueima(vec2 p) {
   if (uQueimaCaixa.z <= 0.0) return 1.0;
   vec2 q = (p - uQueimaCaixa.xy) * uQueimaCaixa.zw;
@@ -50,7 +53,7 @@ float vfSorteio(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5
 float vfFica(vec2 p) {
   float a = 6.2832 * vfSorteio(p + 3.7), s = sobraDaQueima(p + vec2(cos(a), sin(a)) * 0.75 * vfSorteio(p.yx));
   float v = (s - ${TOCO.toFixed(3)}) / (1.0 - ${TOCO.toFixed(3)}), h = vfSorteio(p);
-  vVfSobra = v; return h < v * 1.04 - 0.02 ? mix(0.45, 1.0, smoothstep(h, h + 0.35, v)) : 0.0;
+  vVfSobra = v; return h < v * 1.04 - 0.02 ? mix(0.2, 1.0, smoothstep(h, h + 0.6, v)) * mix(0.4, 1.0, smoothstep(0.55, 0.95, v)) : 0.0;
 }
 float afundaNaQueima(float sobra) { vVfSobra = sobra; return uVfAfunda * ${(AFUNDA / (1 - TOCO)).toFixed(4)} * (1.0 - sobra); }
 `;
