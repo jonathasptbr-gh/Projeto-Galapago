@@ -177,11 +177,15 @@ Andam em tempo real: não aceleram com o relógio.
 
 ## Campo de vento
 
-Arquivos: `sim/vento.ts`, `sim/brisas.ts`, `sim/vagas.ts`
+Arquivos: `sistemas/vento.ts`, `vento_view.ts`, `sim/vento.ts`, `sim/brisas.ts`, `sim/vagas.ts`
 
 Dados: `vento.json`
 
-Um campo só, na CPU, com semente. Dele leem plantas, árvores, partículas, nuvens e fogo. O vento do mundo tem três partes, e a planta quase não se mexe fora delas:
+Um campo só, na CPU, com semente. O dono é o [sistema do vento](../../web/src/sistemas/vento.ts), que guarda também o sopro do bote e as batidas nas árvores e manda tudo ao desenho (`vento_view.ts`): plantas, árvores, partículas e nuvens.
+
+- **Quem pergunta:** o fogo, `jogo.vento.em`; os bichos que voam, `quemVoa` (a rajada e o sopro, sem a brisa). A névoa e a poeira leem o ar que o `passo` devolve.
+
+O vento do mundo tem três partes, e a planta quase não se mexe fora delas:
 
 1. **Brisa:** sopros espaçados no tempo e no espaço ([`brisas.ts`](../../web/src/sim/brisas.ts)). O mundo se parte em células; em cada janela de tempo uma célula pode ter um disco de vento que anda um pouco e some. Entre dois sopros no mesmo ponto há sempre calma.
 2. **Rajada:** faixa larga que nasce atrás do animal e atravessa o campo no rumo do vento, a cada 20 a 34 s. A mesma faixa deita a grama e empurra as árvores.
@@ -197,7 +201,7 @@ Um campo só, na CPU, com semente. Dele leem plantas, árvores, partículas, nuv
 - Vaivém contínuo em toda a vegetação foi recusado pelo operador: lê como água. Fora de um sopro, a planta baixa fica quieta. Só dois movimentos nunca param, de propósito: as cortinas do salgueiro e um tremor mínimo na ponta dos galhos.
 - Rajadas e brisas vivas vêm juntas no começo do uniforme (`sim/vagas.ts`), e os sopros também (`SoprosBaixos`): o shader para na primeira vaga vazia.
 
-**Conferir:** testes `vento`, `vento_brisas`, `vento_camadas` e `clima_luz_vento`.
+**Conferir:** testes `sistema_vento`, `vento`, `vento_brisas`, `vento_camadas` e `clima_luz_vento`.
 
 ## Plantas baixas no vento
 

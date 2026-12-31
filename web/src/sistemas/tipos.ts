@@ -11,7 +11,7 @@ import type { CenaJanela } from '../mundo_chunks';
 import type { PathView } from '../path_view';
 import type { NomeModo } from '../qualidade';
 import type { Pipeline } from '../render';
-import type { TipoAbalo } from '../sim/abalo';
+import type { TipoAbalo, VentoMicro } from '../sim/abalo';
 import type { Agua } from '../sim/agua';
 import type { Alvo } from '../sim/alvos';
 import type { FormaCaida } from '../sim/caidas';
@@ -28,11 +28,12 @@ import type { Circulo, Laje } from '../sim/mapa/lajes_montanha';
 import type { VegetacaoMapa } from '../sim/mapa/vegetacao';
 import type { Mundo } from '../sim/mundo';
 import type { PataNoChao } from '../sim/pegadas';
+import type { SoproDoBote } from '../sim/sopro';
 import type { Superficie } from '../sim/superficie';
 import type { EstadoTempo, Tempo } from '../sim/tempo';
 import type { Seletor } from '../sim/toque';
 import type { Vec2 } from '../sim/vec';
-import type { Vento } from '../sim/vento';
+import type { VentoDoQuadro } from '../sim/vento_visivel';
 
 // ------------------------------------------------------------------ o quadro
 /** Um objeto só, reescrito pelo laço a cada quadro: ninguém o guarda. */
@@ -270,6 +271,17 @@ export interface FaceDasPegadas {
   /** O trecho reto (m) andado de uma vez, sem a criatura sair do lugar no jogo: quantas marcas ficaram. */
   ensaiar(x0: number, z0: number, x1: number, z1: number, galope: boolean): number;
 }
+export interface FaceDoVento {
+  /** O vento no ponto (m): rumo × força, em x e z. */
+  em(x: number, z: number): Vec2;
+  /** O que leva quem voa: a rajada e o sopro do bote, sem a brisa. Pede-se a cada quadro. */
+  quemVoa(): VentoMicro;
+  /** O sopro do bote que ainda corre. */
+  sopro(): Readonly<SoproDoBote> | null;
+  /** Alguém que vinha de `de` esbarrou na árvore: só ela balança. */
+  bater(de: Ponto, arvore: Ponto): void;
+  readonly testes: { /** Uma faixa forte logo atrás dela. */ rajada(): void; /** O sopro para a frente do olhar, sem pular. */ sopro(): void };
+}
 export interface FaceDoClima {
   /** `null` antes do primeiro quadro. */
   readonly agora: EstadoClima | null;
@@ -300,6 +312,7 @@ export interface Nascidos {
   readonly entrada: FaceDaEntrada;
   readonly silhueta: FaceDaSilhueta;
   readonly pegadas: FaceDasPegadas;
+  readonly vento: FaceDoVento;
 }
 /** O que o central ainda guarda, já na forma que o dono vai ter: migrar tira a linha daqui e a põe em `Nascidos`. */
 export interface DoCentral {
@@ -317,7 +330,6 @@ export interface DoCentral {
   readonly habilidades: Readonly<Seletor>;
   readonly tempo: Tempo;
   readonly clima: FaceDoClima;
-  readonly vento: Vento;
   readonly ceu: Ceu;
   readonly fogo: FaceDoFogo;
   readonly fauna: FaceDaFauna;
@@ -333,7 +345,7 @@ type ComEla = (q: Quadro, dela: VistaDela) => void;
 /** O que ainda não migrou, pelo dono que vai ter. Migrar troca `r.x.y` pela chamada do sistema e tira daqui. */
 export interface Restos {
   readonly streaming: { trocar: P; descartar: P; refazer: P; preparar: P; refazerDeNovo: P; descartarDeNovo: P };
-  readonly frutos: { passo(q: Quadro, batida: Ponto | null): void };
+  readonly frutos: { passo(q: Quadro, batida: Ponto | null, soprou: { readonly de: Ponto; readonly ate: Ponto } | null): void };
   readonly fauna: { micro: ComFatos; cenario: P };
   readonly relevo: { cratera: ComFatos };
   readonly fogo: { impactos: ComFatos; passo: P; copas: P };
@@ -344,7 +356,7 @@ export interface Restos {
   readonly superficie: { passo: ComHora };
   readonly flora: { batida(fatos: FatosDoCorpo): Ponto | null; folhagem: ComHora; grama: ComHora; passagem: P; folhasDoChao: P; clareira: ComEla };
   readonly montanha: { pedras: ComEla };
-  readonly vento: { bote: ComFatos; passo: ComHora; desenho: P };
+  readonly vento: { visivel(q: Quadro, hora: Readonly<EstadoTempo>, ar: VentoDoQuadro): void; desenho: P };
   readonly tela: { sombra(): void; estilo: P };
   readonly som: { passo: ComFatos };
 }

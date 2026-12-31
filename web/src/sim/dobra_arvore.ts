@@ -85,7 +85,7 @@ export const PONTA_FUNDO_CHEIO = 0.2;
  * A grama, a flora baixa e a microfauna seguem com as vagas de antes.
  */
 export const DOBRA_RAJADA_ENTRADA = 15;
-/** As vagas de rajada das árvores (`RAJADAS_MAX` × 4, como `uRajadas`); o `main` enche, o campo (`sim/vento_arvores`) lê. */
+/** As vagas de rajada das árvores (`RAJADAS_MAX` × 4, como `uRajadas`); o vento enche (`vento_view`), o campo (`sim/vento_arvores`) lê. */
 export const UNIFORME_RAJADAS_ARVORE = { value: new Float32Array(RAJADAS_MAX * 4) };
 
 /** A rigidez como fator de amplitude: `(esbeltez / ref)³` (B50c), na faixa. `sx`, `sy`: largura e altura da instância. */

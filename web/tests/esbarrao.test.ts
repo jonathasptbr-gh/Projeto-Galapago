@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import acoesJson from '../../dados/acoes.json';
 import terrenosJson from '../../dados/terrenos.json';
@@ -189,16 +188,6 @@ describe('a batida balança só a árvore batida, sem vento', () => {
     baterArvore(lista, de, vizinha);
     baterArvore(lista, de, { x: 20, z: 20 });
     expect(lista).toHaveLength(BATIDA_VAGAS);
-  });
-});
-
-describe('a ligação no main: o esbarrão não cria sopro', () => {
-  const MAIN = readFileSync(new URL('../src/main.ts', import.meta.url), 'utf8');
-  it('o esbarrão bate a árvore, sem `soproBote` nem fonte de vento', () => {
-    const r7 = MAIN.split("const batidaArvore = ")[1].split('quedaFrutos.quadro(')[0];
-    expect(r7).toContain('baterArvore(');
-    expect(r7).not.toContain('soproBote');
-    expect(r7).not.toContain('adicionarFonte');
   });
 });
 

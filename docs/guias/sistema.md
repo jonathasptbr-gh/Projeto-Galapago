@@ -1,6 +1,6 @@
 # Sistema — o formato do código do jogo
 
-Como um sistema novo entra sem mexer nos outros. Os de antes do formato ainda moram no `main.ts` ([como passam](#migrar-um-sistema-antigo)); já estão nele o [chão](../../web/src/sistemas/chao.ts), a [criatura](../../web/src/sistemas/criatura.ts), a [câmera](../../web/src/sistemas/camera.ts), o [caminho](../../web/src/sistemas/caminho.ts), a [entrada](../../web/src/sistemas/entrada.ts), a [silhueta](../../web/src/sistemas/silhueta.ts) e as [pegadas](../../web/src/sistemas/pegadas.ts).
+Como um sistema novo entra sem mexer nos outros. Os de antes do formato ainda moram no `main.ts` ([como passam](#migrar-um-sistema-antigo)); já estão nele o [chão](../../web/src/sistemas/chao.ts), a [criatura](../../web/src/sistemas/criatura.ts), a [câmera](../../web/src/sistemas/camera.ts), o [caminho](../../web/src/sistemas/caminho.ts), a [entrada](../../web/src/sistemas/entrada.ts), a [silhueta](../../web/src/sistemas/silhueta.ts), as [pegadas](../../web/src/sistemas/pegadas.ts) e o [vento](../../web/src/sistemas/vento.ts).
 
 Arquivos: `nucleo.ts`, `sistemas/tipos.ts`, `sistemas/lista.ts`, `sistemas/chao.ts`
 

@@ -11,6 +11,7 @@ import { criarCriatura } from './criatura';
 import { criarEntrada } from './entrada';
 import { criarPegadas } from './pegadas';
 import { criarSilhueta } from './silhueta';
+import { criarVento } from './vento';
 import type { Jogo, Nascidos, Quadro, Restos, Sistema } from './tipos';
 
 export function nascer(jogo: Jogo, r: Restos, { fase, etapa }: Marcas): Nascimento {
@@ -21,9 +22,10 @@ export function nascer(jogo: Jogo, r: Restos, { fase, etapa }: Marcas): Nascimen
   const entrada = criarEntrada(jogo);
   const silhueta = criarSilhueta(jogo);
   const pegadas = criarPegadas(jogo);
-  const faces: Nascidos = { chao, criatura, camera, caminho, entrada, silhueta, pegadas };
+  const vento = criarVento(jogo);
+  const faces: Nascidos = { chao, criatura, camera, caminho, entrada, silhueta, pegadas, vento };
   /** A ordem de ouvir os avisos e de preparar. */
-  const sistemas: readonly Sistema[] = [chao, criatura, camera, caminho, entrada, silhueta, pegadas];
+  const sistemas: readonly Sistema[] = [chao, criatura, camera, caminho, entrada, silhueta, pegadas, vento];
 
   function quadro(q: Quadro): void {
     chao.passo(q);
@@ -43,9 +45,9 @@ export function nascer(jogo: Jogo, r: Restos, { fase, etapa }: Marcas): Nascimen
     r.streaming.descartarDeNovo(q);
     fase(F.descarte);
     const fatos = criatura.fatos();
-    r.vento.bote(q, fatos);
+    const soprou = vento.bote(fatos);
     const batida = r.flora.batida(fatos);
-    r.frutos.passo(q, batida);
+    r.frutos.passo(q, batida, soprou);
     etapa(E.vida_eventos);
     r.fauna.micro(q, fatos);
     etapa(E.vida_micro);
@@ -84,7 +86,8 @@ export function nascer(jogo: Jogo, r: Restos, { fase, etapa }: Marcas): Nascimen
     fase(F.superficie);
     r.flora.grama(q, hora);
     caminho.marcas(q, dela);
-    r.vento.passo(q, hora);
+    const ar = vento.passo(q);
+    r.vento.visivel(q, hora, ar);
     fase(F.vento);
     r.flora.passagem(q);
     r.montanha.pedras(q, dela);

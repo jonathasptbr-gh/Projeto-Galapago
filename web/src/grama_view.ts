@@ -1798,11 +1798,11 @@ export function criarSistemaGrama(
     // FL1c: 1 tira os cartões da moita da mata (a etapa `sub-bosque-fl1` da GPU).
     uSemMoitaMata: SEM_MOITA_MATA,
     // A passada do animal (V1), as rajadas, as brisas e o vento de fundo (V2) e
-    // o sopro do bote (B38): os objetos que o `main.ts` enche a cada quadro e a
-    // flora lê por referência.
+    // o sopro do bote (B38): os objetos que o `main.ts` (a passada) e o sistema
+    // do vento enchem a cada quadro e a flora lê por referência.
     ...criarUniformesPassagem(),
     // B50f: os sopros que a ponta soma (`sim/sopro_baixo`, onda e mola), o
-    // MESMO objeto da flora e da rasteira; o `main` enche a cada quadro.
+    // MESMO objeto da flora e da rasteira; o sistema do vento o enche a cada quadro.
     uSoproBaixo: UNIFORME_SOPRO_BAIXO,
     ...UNIFORMES_FORTE,
     // O capim queimado encurta (`queima_grama`): o `fogo_view` pinta a textura.

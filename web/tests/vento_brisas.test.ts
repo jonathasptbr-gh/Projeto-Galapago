@@ -102,7 +102,7 @@ describe('fora de um sopro a planta fica quase parada', () => {
   });
 
   it('a rajada deita mais que a brisa; a grama alta mais que a baixa, sem teto', () => {
-    // A rajada comum do dia limpo no animal: forca × o fator do `main` (~1,44).
+    // A rajada comum do dia limpo no animal: forca × o fator do sistema do vento (~1,44).
     const r = ventoJson.rajada.forca * 0.85 * 1.44;
     const brisa = amplitude(PORTES.capim, 0.4, 0.2, 0, picoDaResposta(0.4)).hi;
     const rajada = amplitude(PORTES.capim, 0.4, 0.2, r, 0).hi;

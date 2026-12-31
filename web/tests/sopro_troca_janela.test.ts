@@ -7,7 +7,7 @@ import { SoprosBaixos, soproBaixoEm } from '../src/sim/sopro_baixo';
 import { v2, type Vec2 } from '../src/sim/vec';
 
 /**
- * RV1 nº 4 (revisão do B50f, 2026-12-18): "o `soproBote` e os sopros herdados
+ * RV1 nº 4 (revisão do B50f, 2026-12-18): "o sopro do bote e os herdados
  * não são rebaseados na troca de janela". Conferido: NÃO precisam. O
  * `rebasearJanela` muda só o referencial px da simulação (o corpo, o gesto) e
  * a troca muda a origem junto (`origemMundo`); o mundo é desenhado em
@@ -20,7 +20,7 @@ import { v2, type Vec2 } from '../src/sim/vec';
  */
 const acoes = acoesJson as unknown as Defs;
 const PX = PX_CELULA;
-/** A força do sopro do pulo (`PULO_VENTO.forca` do main). */
+/** A força do sopro do pulo no jogo. */
 const FORCA = 2.2;
 
 /** O `jogo.chao.local`: px da janela → mundo. */
@@ -39,7 +39,7 @@ describe('o sopro do pulo na troca de janela', () => {
     c._boteDe = v2(58 * PX, 40 * PX);
     c._boteAte = v2(62 * PX, 40 * PX);
     let origem = { x: 1600, y: -320 };
-    // O pulo: o sopro nasce em mundo (o que o `ventoDoBote` guarda).
+    // O pulo: o sopro nasce em mundo (o que o sistema do vento guarda).
     const sopro = soproDoBote(origem, c._boteDe, c._boteAte, PX, FORCA);
     expect(sopro.a).toEqual({ x: 1658, y: -280 });
     expect(sopro.b).toEqual({ x: 1662, y: -280 });

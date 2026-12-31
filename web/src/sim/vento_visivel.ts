@@ -14,7 +14,7 @@
  *
  * **Limiar da rajada** (`intensidadeDaRajada`): a rajada no ponto, na escala
  * das bandas da grama (`sim/vento_porte`, `rajadaEm`, já × o fator do clima do
- * `main`), mais `PESO_FORTE` × a parte do vento forte (`partesDoVento`).
+ * sistema do vento), mais `PESO_FORTE` × a parte do vento forte (`partesDoVento`).
  * Começa em `LIMIAR_RAJADA` (0,7) e fica inteira em `RAJADA_CHEIA` (1,1). No
  * dia limpo a rajada automática chega a ~0,63: nunca passa. Na chuva as mais
  * fortes (~0,8) mal passam; na tempestade e na ventania toda rajada passa.
