@@ -25,6 +25,8 @@ O chão da margem é pintado em [`terreno_relevo_view.ts`](../../web/src/terreno
 - A grade de 1 u achata o rio estreito e chama de terra o meio dele. Rente à água vale a distância exata (`PERTO_EXATO`).
 - `meioDaPraia` e `rochaDaLaje` repetem a borda que o shader do chão pinta. Mudar um lado só abre faixa de chão nu ou põe planta na rocha.
 
+**Conferir:** ⚙ › TELEPORTE › LUGARES › **RIO**. Testes `margem_chao`, `margem_altura`, `margem_cascalho_laje`, `margem_exuberante` e `margem_bebedouro`.
+
 ## Margem na montanha
 
 Arquivos: `sim/mapa/margem_montanha.ts`, `sim/mapa/travessias_montanha.ts`, `sim/mapa/grupo_pedras.ts`, `sim/pedras_fundidas.ts`
@@ -39,8 +41,9 @@ Arquivos: `sim/mapa/margem_montanha.ts`, `sim/mapa/travessias_montanha.ts`, `sim
 
 - **Pedras** (`pedrasDaAgua`, em `pedras_montanha.ts`): a que passa de `BARRA_DE` barra, e entre duas delas sobra `VAO_LIVRE`: sempre há por onde beber. As menores ela pisa, e não fazem espuma. As pedras comuns da beira não nascem ali, fora o anel da nascente; a moita da beira também não.
 - **Rochas no meio da água:** ocasionais, mais comuns na corrente; na corredeira (`CHANCE_NA_CORREDEIRA`) são menores, para a água passar dos dois lados, e escolhem o lugar antes das da margem. O topo sai da água, barram e entram na lista de obstáculos, que lhes dá espuma e rastro.
-- **A rocha na água,** dentro e fora da montanha: `quebrada` na água calma e na margem, `lavada` (quina comida) na corrente forte e no poço da cachoeira, e `calhau` na média. Quatro proporções por tipo de [rocha](mundo.md#montanha), e as faces de cada uma são [só dela](arte.md#pedras-soltas).
-  - Vizinhas não repetem a proporção, salvo entre uma queda e a margem ou outra queda: a de maior sorteio escolhe antes (`desenhoNaDisputa`).
+- **A rocha na água,** dentro e fora da montanha: `quebrada` na água calma e na margem, `lavada` (quina comida) na corrente forte e no poço da cachoeira, e `calhau` na pedra média e na miúda.
+  Quatro proporções por tipo de [rocha](mundo.md#montanha); as faces de cada uma são [só dela](arte.md#pedras-soltas), e as das menores que `MIUDA_UNICA` saem de um conjunto fixo.
+  - Vizinhas do mesmo porte (grande ou média) não repetem a proporção: a de maior sorteio escolhe antes (`desenhoNaDisputa`).
   - A cor da instância leva a rocha da malha e o nível da água (`tintaDaPedraDaAgua`): o shader da rocha escurece até um palmo acima dele e põe limo na linha, menos na corrente forte.
   - Todas as de um chunk são uma malha só, montada no Worker (`fundirPedras`): uma chamada de desenho, com a tinta por vértice.
   - **Miúdas** (`grupoDePedras`): de 3 a 8 em volta da pedra do meio da água, da grande sozinha na margem, da travessia e da margem de onde ela parte, mais rio acima; uma em quatro fica no fundo. Não barram, não fazem espuma e ficam fora do caminho dela.
@@ -49,7 +52,7 @@ Arquivos: `sim/mapa/margem_montanha.ts`, `sim/mapa/travessias_montanha.ts`, `sim
   Os lugares saem do rio e do chão liso; a encosta de pedra e os blocos se abrem no corredor de cada uma (`chegadaDaTravessia`), e dos dois lados se chega a pé.
   O dado traz as pedras em ordem e as duas margens, e nenhuma outra pedra que barre nasce perto delas. O corpo o recebe com os colisores do chunk (`colisoresDasTravessias`) e pula de uma a outra ([contato](criatura.md#contato-e-pulo-automático-r7)).
 
-**Conferir:** ⚙ › TELEPORTE › **MONTANHA**, seguindo o rio; a travessia de pedras, no e2e `montanha.spec.mjs`.
+**Conferir:** ⚙ › TELEPORTE › **MONTANHA**, seguindo o rio; a travessia de pedras, no e2e `montanha.spec.mjs`. Testes `montanha_margem`, `pedras_do_rio_malha` e `travessia_pedras`.
 
 ## Plantas da beira
 
@@ -60,19 +63,19 @@ Arquivos: `sim/mapa/beira_plantas.ts`, `sim/mapa/plantas_beira.ts`, `sim/mapa/be
 | planta | onde |
 |---|---|
 | ciperácea | beira baixa, atrás do junco |
-| junco | raso de água lenta e um passo para a terra |
+| junco | raso de água lenta e, na terra, um passo da borda, também no rio que corre |
 | taboa | poucas, no miolo das colônias: água parada e borda encharcada |
 | nenúfar | lago, poça funda da várzea e remanso, além do junco |
 | agrião | água rasa que corre, rente à beira, e o raso do olho-d'água |
 | folhas boiando | água calma perto da mata |
 | arbusto | campo e mata, atrás da beira |
 
-- **Onde não nasce:** no meio da correnteza, na lama à vista e na rocha da laje. Barranco e banco de cascalho não têm junco, taboa nem ciperácea.
+- **Onde não nasce:** no meio da correnteza, na lama à vista e na rocha da laje. Na terra, barranco e banco de cascalho não têm junco, taboa nem ciperácea; no raso ao pé deles, o junco nasce.
 - **O que boia não se toca:** só nasce na vaga da quadra e encolhe até caber (`raioDaVaga`); vaga apertada demais fica vazia. O cartão acompanha a inclinação do nível, até `BOIA_INCLINA_MAX`.
 - **Taboa na proporção do junco:** folha fina e a ponta só um pouco acima dos juncos altos em volta. Mudou `JUNCO_ALTURA`, muda a malha junto.
 - Na cheia o que boia sobe junto (`uBeiraCheia`); sem isso ficaria sob a lâmina.
 - **Junco em molhos:** cada touceira são `JUNCO_MOLHOS` molhos de 3 ou 4 planos, com eixos repartidos em volta do pé, que se cruzam e pendem juntos.
-- Cada instância leva dois planos: `codificaPar` põe o segundo na cor, e o shader da grama repete a conta de `quadrosDoJunco`.
+- Cada instância leva até dois planos (no molho de 3, a segunda leva um): `codificaPar` põe o segundo na cor, e o shader da grama repete a conta de `quadrosDoJunco`.
 - **Mata até a água:** quanto mais perto dela (até `INCLINA_ALCANCE`), maior a chance de a árvore se curvar para a água (`inclinacaoDaArvore`). Um tronco caído pode deitar da curva de fora para dentro do rio (`troncosNaCurva`).
 - **Mata ciliar:** `chanceCiliar`, em [`vegetacao.ts`](../../web/src/sim/mapa/vegetacao.ts), dá uma segunda chance de árvore junto da água: salgueiro até `SALGUEIRO_ATE`, arvoreta atrás.
 - **Dentro da [floresta longa](mundo.md#campo-bacias-e-biomas)** o chão molhado atrás da margem é mata, nas árvores e nos bichos (`biomaDaMata`): rio, córrego e lago ficam cercados de árvore. Abertos, só a trilha, a clareira e o pântano de água turva.
@@ -88,6 +91,8 @@ Arquivos: `sim/mapa/beira_plantas.ts`, `sim/mapa/plantas_beira.ts`, `sim/mapa/be
 - Dois tapetes de agrião no mesmo ponto liam como folha dobrada: é um por ponto.
 - `codificaPar`, `planoDoPar`, `quadrosDoJunco` e o shader mudam juntos, senão o segundo plano sai do lugar e o pé dele aparece fora do chão.
 
+**Conferir:** ⚙ › TELEPORTE › LUGARES › **LAGO** e **RIO**. Testes `margem_vegetacao`, `margem_beira_junco`, `margem_beira_mata`, `margem_molho_junco`, `margem_boia_molhos`, `margem_plantas` (mata ciliar) e `taboa`.
+
 ## Faixa de abrigo do junco
 
 Arquivos: `sim/mapa/abrigo_junco.ts`
@@ -97,6 +102,7 @@ A água ao longo do junco escurece numa faixa (`FAIXA_JUNCO`), que liga a toucei
 - `faixaDoJunco` monta uma malha por chunk, só com os triângulos que a cor alcança (`largura`), desenhada depois da água e multiplicando a cor. Lê o junco do chunk vizinho: a divisa não corta a faixa.
 - A `largura` é a da sombra na água aberta, fora das hastes; o esconderijo tem raio próprio e não depende dela.
 - Só existe sobre a água, e na cheia sobe com o nível e cobre a terra alagada. `sombraJunco` a desliga no ARTÍSTICO e na etapa `grama-sem-sombra-junco`, que só entra com ela ligada.
+- **Conferir:** testes `juncos_faixa` e `cheia_faixa_do_junco`.
 
 ## Beira viva
 
@@ -115,7 +121,7 @@ A linha d'água tem recorte miúdo e anda devagar para dentro e para fora. É on
 - A casca de lama segue o micro-relevo (`relevoBeiraViva`, em `relevo_view.ts`), mas não a ondulação. Mudar a conta pede conferir os três: chão, lâmina e casca.
 - Na cheia a ondulação para; o micro-relevo fica.
 
-**Conferir:** `tools/captura.sh --lobo X,Z --onda N --passo S` tira N quadros. `__GALAPAGO__.fixarTempoDaBeira(t)` congela o instante; `null` solta.
+**Conferir:** `tools/captura.sh --lobo X,Z --onda N --passo S` tira N quadros. `__GALAPAGO__.fixarTempoDaBeira(t)` congela o instante; `null` solta. Testes `beira_viva`, `beira_viva_flora`, `beira_viva_gargalo`, `costura_beira` e `glsl_agua` (a conta igual no shader).
 
 **Armadilhas:**
 

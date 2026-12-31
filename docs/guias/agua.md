@@ -73,7 +73,7 @@ No [modo ARTÍSTICO](render.md#modo-artístico), a lâmina e as cachoeiras têm 
 
 **Armadilha:** o risco num rumo fixo do mundo fica atravessado no rio (recusado pelo operador); no rumo exato de cada ponto, estica em manchas.
 
-**Conferir:** ⚙ › MODO, em TELEPORTE › **LAGO**, **CORREDEIRA** e **CACHOEIRA**; teste `agua_plana.test.ts`.
+**Conferir:** ⚙ › MODO, em TELEPORTE › **LAGO** e **CACHOEIRA**; a corredeira, como em [Correnteza e espuma](#correnteza-e-espuma); teste `agua_plana.test.ts`.
 
 ### Corpo e fundo
 
@@ -84,10 +84,11 @@ No [modo ARTÍSTICO](render.md#modo-artístico), a lâmina e as cachoeiras têm 
 - A poça sobre terra não tem leito marcado: absorve, mas não desloca o fundo.
 - **Sem a refração** (só na medição ou num desenho fora do alvo da cena), a água mistura por alfa, com a absorção média.
 - **Cáustica:** uma rede de luz no raso, mais fraca no fundo e junto da crista do rastro; some na água turva. Lê uma textura de células que se repete sem emenda (`agua_caustica.ts`).
+- **Conferir:** ⚙ › TELEPORTE › LUGARES › **LAGO**, no raso; testes `glsl_agua` e `agua_medicao` (a cáustica).
 
 ### Reflexo
 
-- **Rios e lagos refletem árvore, junco, bicho e o animal do jogador; poças e cheia, só o céu e o animal** (operador). O resto é o céu pintado.
+- **Rios e lagos refletem árvore, planta baixa, junco, bicho e o animal do jogador; poças e cheia, só o céu e o animal** (operador). O resto é o céu pintado.
 - **O espelho de plantas** (`agua_espelho.ts`): antes da cena, como a sombra, o que reflete se desenha de cabeça para baixo num alvo de um terço do lado da tela, com o vento dele, a copa simples da sombra e uma luz só.
   - **Um alvo para todas as águas:** na câmera ortográfica, subir a água só desloca a imagem refletida. O alvo se desenha para o nível mais baixo da tela, e cada lâmina soma o deslocamento dela. Na câmera próxima vale o nível do meio, e os outros saem aproximados.
   - O alfa guarda a altura do que reflete. A primeira leitura a estima e a onda entorta a segunda nessa medida: o pé do junco quase não balança. A força cai de 80% no pé para 40% na copa (`FORCA`, escolha do operador): inteira, o salgueiro vira mancha verde.
@@ -125,6 +126,7 @@ No [modo ARTÍSTICO](render.md#modo-artístico), a lâmina e as cachoeiras têm 
 
 As [etapas da GPU](medicao.md#etapas-da-gpu) que mexem na água, medida como a opção a deixa:
 
+- `agua-contato` tira o contato, os anéis e o rastro; `agua-movimento`, a marola, a espuma e os pingos.
 - `agua` esconde tudo; `agua-luz`, `agua-reflexo-ceu`, `agua-sem-refracao` e `agua-sem-pocas` tiram uma parte.
 - `agua-reflexo-ceu` tira o espelho de plantas, a leitura dele e o animal; `agua-sem-refracao` leva junto a cópia da cena, que só ela lê, e só existe com a água cheia; em menos pixels, `agua-luz` deixa a refração, e sem nada a tirar (ARTÍSTICO) ela não entra.
 - **Com a mesma imagem:** `agua-copia` tira a cópia da cena e o passe do animal; `agua-espelho`, o desenho do espelho de plantas.
@@ -139,6 +141,8 @@ As [etapas da GPU](medicao.md#etapas-da-gpu) que mexem na água, medida como a o
 - Ruído de água usa hash inteiro (`aguaHash`). O hash por seno dava cortes retos no aparelho.
 - Alvo da cena com MSAA deixa a névoa da cachoeira sem a profundidade; alvo de tamanho diferente da cópia desliga a refração e o animal.
 - Não há gelo: no inverno a água segue líquida.
+
+**Conferir:** ⚙ › MEDIÇÃO E TESTES › **TESTE DE LIMITES**; teste `agua_medicao`.
 
 ## Linha d'água e poças
 
@@ -165,6 +169,8 @@ A lâmina da grade tem margem própria: onde a profundidade cruza `LIMIAR_MARGEM
 - Enquanto a malha da grade é montada, a profundidade não pode mudar: o gerador copia fluxo, chão e cheia no começo. Editar o relevo recomeça a obra.
 - O teto do recuo e a margem saem do mesmo array com halo. Calcular depois do recorte dava um degrau na divisa dos chunks.
 
+**Conferir:** ⚙ › TELEPORTE › LUGARES › **LAGO** e **CAMPO**, com ⚙ › **CLIMA** em TEMPESTADE; testes `agua_margem`, `agua_margem_continua`, `agua_cheia_profundidade` e `agua_grade_no_relevo`.
+
 ## Correnteza e espuma
 
 Arquivos: `sim/agua_fluidez.ts`, `agua_corredeira.ts`
@@ -187,7 +193,7 @@ A espuma é branca (`ESPUMA_BRANCA`, `ESPUMA_BRILHO`). Aprovada pelo operador.
 - A espuma em camada separada foi recusada: saía amarelada, corria contra o rio e quebrava o V.
 - Não girar o ruído pela direção da corrente: em coordenada de mundo, um grau de diferença entre vértices desloca o desenho em metros e o estica em manchas.
 
-**Conferir:** ⚙ › TELEPORTE › **CORREDEIRA** (outra por toque); teste `corredeira.test.ts`.
+**Conferir:** fotos de uma corredeira, com `node bench/agua_menor.mjs --ir corredeira --saida <pasta>`, em `web/` depois do `pnpm build` (em ⚙ falta o botão). Testes `corredeira` (ondas e espuma) e `agua_fluidez` (velocidade e pluma).
 
 ## Rastro e obstáculos
 
@@ -202,10 +208,10 @@ Arquivos: `sim/agua_corte.ts`, `sim/agua_esteira.ts`, `sim/agua_rastro.ts`, `agu
 - **Só o que a água corta marca** (`obstaculosNoCorte`): nada em cima de pedra ou tronco submerso, ou quase (`LIMIAR_AFUNDADO`), nem sob o tronco-ponte ou a pedra do barranco que não chega à água.
 - **O corte** (`sim/agua_corte.ts`) sai da forma das malhas: a altura e o fundo de cada pedra (`FORMA_PEDRA`) e o eixo e o raio do tronco (`PERFIL_TRONCO`; na antiga da espécie, `fusteDaAntiga`). O tronco partido são dois cortes. Malha nova ou refeita pede medida nova ali.
 - O nível é o da água **desenhada**, ponto a ponto (`aguaDesenhadaSobe`): o rio desce, a cheia e a casca de lama sobem. Onde o tronco afunda, a marca some aos poucos.
-- `fervuraSubmersa` não tem desenho: diz aos botões qual pedra está submersa.
+- `fervuraSubmersa` não tem desenho: diz qual pedra está submersa, e essa não marca a lâmina.
 - **Quantos aparecem:** até `MAX_EPICENTROS_AGUA` e `MAX_OBSTACULOS_AGUA`; a ponta velha do V se apaga antes de sair da lista (`pesoNoCorte`).
 
-**Conferir:** ⚙ › TELEPORTE › **RIO**, com ela a nado e ao lado de pedra e de tronco na água; **LAGO**, a nado na água parada.
+**Conferir:** ⚙ › TELEPORTE › **RIO**, com ela a nado e ao lado de pedra e de tronco na água; **LAGO**, a nado na água parada. Testes `agua_rastro_fixo`, `agua_corte`, `esteira_na_agua` e `altura_corpo`.
 
 **Armadilha:** o ruído da espuma não anda por `ponto − v·t`: onde a velocidade muda de um lado ao outro do rio, minutos depois ele estica em riscos. `aguaQuebra` o leva em duas fases que se revezam. Defeito do rastro já escapou do render por software: aprovar só no aparelho.
 
@@ -231,6 +237,8 @@ Arquivos: `sim/agua_respingos.ts`, `agua_respingos_view.ts`
 - A luz da gota vem do céu (`luzGotas`).
 
 **Armadilha:** a velocidade se mede entre deslocamentos reais, não entre quadros. Dividir pelo tempo do quadro dobrava a velocidade a 120 Hz e a gota subia demais (`agua_respingos.test.ts`).
+
+**Conferir:** ⚙ › TELEPORTE › LUGARES › **LAGO** ou **RIO**, andando no raso; teste `agua_respingos`.
 
 ### Respingos da chuva
 

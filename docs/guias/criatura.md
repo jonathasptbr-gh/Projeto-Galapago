@@ -73,7 +73,7 @@ O [caminho](../../web/src/sim/caminho.ts) guarda o gesto em curso e o traço no 
 - **Um já desenhando:** o segundo só gira a câmera e o caminho continua. O papel é do dedo: se o que desenha sai e o da câmera fica, o próximo dedo desenha outro caminho. Um terceiro dedo não faz nada; se os outros dois saem, ele espera sair ou fazer par com um dedo novo.
 - **Na barra do topo** (`BarraGiro`) o giro é o do ponto do meio dos dedos que estão nela: entrar ou sair um não faz a vista saltar. O dedo na barra é da câmera; outro no jogo desenha.
 
-**Conferir:** `sistema_entrada` (o dedo, a barra, o mouse e as teclas até o corpo e a câmera), `caminho`, `dois_dedos`, `toque_atira_e_bote`, `corrida_travada` (do toque até cada parada), `rota_acaba`, `toque_duplo_e_barra` e o e2e `dois_dedos`.
+**Conferir:** `sistema_entrada` (o dedo, a barra, o mouse e as teclas até o corpo e a câmera), `caminho`, `dois_dedos`, `toque_atira_e_bote`, `corrida_travada` (do toque até cada parada), `rota_acaba`, `toque_duplo_e_barra`, `gestos`, `sensibilidade_traco` e o e2e `dois_dedos`.
 
 **Armadilhas:**
 
@@ -88,7 +88,7 @@ Feito para o computador, mas as teclas valem sempre que chegam. Dedo e caneta n�
 
 - **W A S D** andam direto, relativos à câmera, sem rota, pelos mesmos [comandos](#comandos) (`dirigir`): mesma velocidade, rampa, terreno e colisão. Contra a parede, escorrega. Começar a andar cancela a rota de toque.
 - **Espaço** dá o bote. **Shift** andando corre; parado, não cava. Se a corrida para com ele apertado, volta assim que puder.
-- **Não há contorno, pulo automático nem ponte** no teclado. Os colisores valem. Correr contra a árvore a balança e solta fruto, mas não a para.
+- **No teclado não há contorno, ponte nem pulo automático** de obstáculo ou degrau; só o [pulo da encosta](#contato-e-pulo-automático-r7). Os colisores valem. Correr contra a árvore a balança e solta fruto, mas não a para.
 - **Botão direito** arrastando gira a câmera. **Roda** é a pinça: para a frente aproxima, com teto por evento, para mouse e touchpad renderem parecido.
 - **O botão esquerdo no canvas não faz nada:** nem rota, nem toque. Painéis seguem clicáveis.
 - A escuta ignora campo de texto e Ctrl, Alt e Meta, e solta tudo no `blur`. As teclas são físicas (`code`), então valem em qualquer layout. A linha TECLADO do ⚙ aparece com mouse ou depois de uma tecla do jogo, e some ao toque de dedo.
@@ -104,7 +104,8 @@ A pata que pousou fica parada no chão até subir. A cada quadro, `CorpoView` ([
 - **Ritmo do clipe** (`ritmoDoLobo`): o clipe toca na velocidade real do corpo dividida pela natural dele (`natural` em `CLIPE_LOBO_PASSO` e `CLIPE_LOBO_GALOPE`), entre `RITMO_MIN` e `RITMO_MAX`. Vale na neve, na rampa, na inércia e na corrida.
 - **Trava** (`ToquePatas`, em [`pegadas.ts`](../../web/src/sim/pegadas.ts)): do pouso até a pata subir, `desvio` guarda quanto falta para ela ficar na marca. Ao subir volta a zero, já no ar; longe demais (`trava_max`: giro no lugar, tranco) também solta.
 - **Perna** (`fixar`, em [`patas_lobo.ts`](../../web/src/patas_lobo.ts)): o osso de IK anda esse desvio e a coxa e a canela dobram até ele. `soltar` devolve os ossos à pose do clipe, então nada acumula.
-- **Encosta** (`InclinacaoDoCorpo`): o plano do chão sob as quatro patas chega amaciado em `INCLINA_S`. Subindo ou descendo, o corpo se deita nele; de lado, fica quase a prumo (`TOMBA`); na diagonal, mistura os dois. No tronco, na pedra, na lâmina e no bote, nivelado.
+- **Encosta** (`InclinacaoDoCorpo`): o plano do chão sob as quatro patas chega amaciado em `INCLINA_S`. Subindo ou descendo, o corpo se deita nele;
+  de lado, fica quase a prumo (`TOMBA`); na diagonal, mistura os dois. No tronco, na pedra da travessia e na lâmina, nivelado; no ar, a inclinação some com a altura do salto (`SALTO_NIVELA`).
 - **Pernas na encosta:** `fixar` leva cada pata do plano do corpo ao do chão (`ChaoDasPatas`): a perna de cima dobra e a de baixo estica. O corpo agacha um pouco (`AGACHA`) para a de baixo alcançar; acima de `DESNIVEL_MAX`, as patas se juntam sob ele.
 - **Troca de marcha:** entre passo e galope o clipe novo entra na mesma altura da passada, casado pelo pouso da dianteira esquerda (`faseNaTroca`, chamada em `world_gen.ts`).
 
@@ -156,7 +157,8 @@ Arquivos: `sim/contato.ts`, `sim/saida_rota.ts`, `sim/travessia.ts`, `sim/atraca
 
 Números no bloco `contato` de [`acoes.json`](../../dados/acoes.json). A régua é o **porte**: os limites do corpo e do pulo são multiplicados por ele, então um corpo da metade do tamanho pula metade; hoje só há o adulto. Os do contorno e da ponte valem em metros para todos.
 
-- **Colisores finos:** a árvore em pé é o círculo do tronco (`colisoresDasArvores`); a pedra, um círculo com a altura dela, e o tronco caído, uma cápsula, com outra atravessada no pé para as raízes (`colisoresDaFlora`). O escombro da cratera, a cova, os galhos e a copa deitada não barram.
+- **Colisores finos:** a árvore em pé é o círculo do tronco (`colisoresDasArvores`); a pedra, um círculo com a altura dela (a solta, uma cápsula na pegada da forma; o arco e outras de vários pés, um círculo por pé), e o tronco caído, uma cápsula, com outra atravessada no pé para as raízes (`colisoresDaFlora`).
+  O escombro da cratera, a cova, os galhos e a copa deitada não barram.
 - **O que ela faz diante de um** (`decidir`):
 
 | obstáculo | ação |

@@ -46,14 +46,15 @@ Arquivos: `sim/mapa/hidrografia.ts`, `sim/mapa/bocas_janela.ts`
 
 Arquivos: `sim/mapa/traco_queda.ts`, `quedas_view.ts`
 
-- **O nível:** na montanha, o que cai mais de `CAI_A_PRUMO` cai num segmento só do rio, já ao pé da nascente; a corredeira e a foz ficam em rampa. O nível muda de uma vez na borda (`BORDA_DA_QUEDA`): em cima, plano até a soleira; embaixo, o do poço (`pocoDaQueda`), mais fundo quanto maior a queda.
+- **O nível:** na montanha, o que cai `CAI_A_PRUMO` ou mais (0,5 u, ao entrar num lago do alto) cai num segmento só do rio, já ao pé da nascente; a corredeira e a foz ficam em rampa.
+  O nível muda de uma vez na borda (`BORDA_DA_QUEDA`): em cima, plano até a soleira; embaixo, o do poço (`pocoDaQueda`), mais fundo quanto maior a queda.
 - **O declive** do rio não conta a queda vizinha.
-- **A parede:** vai da soleira ao poço em `PAREDE_ATE`; longe da água vira encosta (`naEncosta`), sem muro de lado a lado do vale.
+- **A parede** só é a prumo até `PAREDE_ATE` da água, para os lados; dali em diante vira encosta (`naEncosta`), sem muro de lado a lado do vale.
 - **O traçado** (`tracoDaQueda`) é o dado de que o resto sai: a borda, os **fios** (de onde caem, por onde passam e onde quebram) e as **batidas** (degrau ou poço). Quem mudar o caminho da água muda só ele.
   - Cada fio é uma folha feita de **colunas**, e cada coluna acha o próprio caminho na pedra: larga da quina da laje que está ali (`quina`), pousa no degrau só onde há degrau, dobra na quina dele e desvia do que é mais alto; empoça no máximo `VENCE` acima do ponto mais baixo por onde já passou.
   - Onde duas colunas se afastam mais que `ROMPE`, a pedra partiu a folha: nasce uma coluna rente de cada lado, a malha se abre entre elas e a água se desfia.
   - O quanto a folha encosta na pedra e a normal mudam aos poucos entre colunas vizinhas (`PASSA`): um salto ali faz dentes no desenho. A folha não passa por dentro da rocha, fora um canto isolado entre duas linhas.
-  - A pequena cai inteira; a partir de `COM_DEGRAUS` de altura ela quebra em **degraus**, de número, altura e lado sorteados, que são topos de blocos da [rocha da queda](mundo.md#montanha).
+  - A queda pequena cai inteira; a de `COM_DEGRAUS` de altura ou mais (a média) quebra em **degraus**, de número, altura e lado sorteados, que são topos de blocos da [rocha da queda](mundo.md#montanha).
   - Onde o rio passa apertado (`passaApertado`: estreito, numa queda de `APERTA_DE` u ou mais) ela é uma **coluna**: um fio só, grosso, com um véu por fora, entre duas rochas de cada lado da borda (o gargalo, em `blocosDaQueda`), sem degraus. Ali o rio não alarga na borda, só no poço.
 - **O desenho** (`QuedasView`): todas as quedas à vista numa malha de água e espuma e outra de gotas e névoa, duas chamadas ao todo. A malha vem pronta do Worker com o chunk; a junção só se refaz quando o conjunto à vista muda, e sem queda à vista nada se desenha nem se envia.
 - **Ordem na malha:** nada ali grava profundidade; a soleira vem depois da folha na lista de triângulos, porque a folha começa por baixo dela.
@@ -77,7 +78,7 @@ Arquivos: `sim/mapa/traco_queda.ts`, `quedas_view.ts`
 `chaoCortado` molda o chão em volta da água:
 
 - **Leito em concha** até a beira, que fica `LABIO` abaixo do nível, e uma praia submersa de `PRAIA_BEIRA`. Só depois o chão sobe.
-- **Seção assimétrica:** o fundo encosta no lado de fora da curva, com poço ali e raso entre as curvas. A profundidade do rio não passa de `PROF_MAX_RIO`: fora da cheia, rio não obriga a nadar.
+- **Seção assimétrica:** o fundo encosta no lado de fora da curva, com poço ali e raso entre as curvas. A profundidade do rio não passa de `PROF_MAX_RIO`, fora o poço da cachoeira e o lago do alto: sem cheia, só neles se chega a nadar.
 - **Beira mansa:** nos primeiros `BEIRA_MANSA` u o leito desce devagar (`DESCE_NA_BEIRA`), senão a malha do chão não chega à linha d'água e a lâmina acaba no ar. Teste `lamina_solta.test.ts`.
 - **Vértice seco da lâmina:** leva a média dos vizinhos molhados (`laminaDoCampo`), para a beira descer com o rio.
 - **Rio estreito:** a beira mansa contém o fundo de fora, e o banco de dentro fica mais raso (`BANCO_ESTREITO`). O poço é o mesmo; a meia distância da beira a água é mais rasa.
@@ -91,7 +92,7 @@ Arquivos: `sim/mapa/traco_queda.ts`, `quedas_view.ts`
 | comum | sem outra causa | vegetada até a água |
 | gramado | trecho reto e calmo, lado baixo, em campo ou planície | encosta mansa, grama inteira até a água |
 | cascalho | lado de dentro da curva | praia larga de pedra miúda, sem grama |
-| barranco | lado de fora da curva; no canal encaixado e na garganta, os dois | parede de terra com raízes (na laje, rocha) |
+| barranco | lado de fora da curva; no canal encaixado e na garganta, os dois (no encaixado, menos o de dentro da curva); nunca na montanha | parede de terra com raízes (na laje, rocha) |
 | várzea | perto do terminal | dique baixo, baixada encharcada e lagoas |
 
 A laje não sai de `receitaEm`: vem do traçado (`lajeDoRioEm`) e cobre a receita que houver ali. Os pesos são contínuos e se misturam, sem fronteira.
@@ -114,9 +115,10 @@ A laje não sai de `receitaEm`: vem do traçado (`lajeDoRioEm`) e cobre a receit
 - **Bocas prontas:** [`bocas_janela.ts`](../../web/src/sim/mapa/bocas_janela.ts) traz do Worker a tabela das fozes em volta da janela; fora dela consulta na hora. Sem os dois, uma bacia nova custava 40–90 ms num quadro.
 - `tetoNivelAguaEm` é um limite de cima barato do nível. Câmera, corpo e respingos o consultam para pular a conta inteira.
 
-**Conferir:** ⚙ › TELEPORTE › **LAGO**, onde um riacho entra nele.
+**Conferir:** ⚙ › TELEPORTE › LUGARES › **RIO**, **LAGO** e **PÂNTANO**.
 
-Testes do traçado: `agua_margem_continua.test.ts` (quinas da margem), `agua_nivel_rente.test.ts` (trecho preso entre paredes) e `hash_agua.test.ts` (byte a byte; `GRAVAR_HASH=1` imprime os valores, só para regravar mudança aprovada).
+Testes por assunto: `hidrografia` e `margem_rio_no_vale` (traçado), `margem_laje_garganta`, `margem_lago_delta` e `margem_dique_lagoas` (lagoas), `margem_receita`, `bacias_worker`, `bocas_janela`.
+E `agua_margem_continua.test.ts` (quinas da margem), `agua_nivel_rente.test.ts` (trecho preso entre paredes) e `hash_agua.test.ts` (byte a byte; `GRAVAR_HASH=1` imprime os valores, só para regravar mudança aprovada).
 
 **Armadilhas:**
 
@@ -149,9 +151,11 @@ A classe `Agua` ([`agua.ts`](../../web/src/sim/agua.ts)) é um campo de altura n
 
 **Armadilhas:**
 
-- `fluxo` é vazão nas células livres e velocidade nas fixas. O passo muda o objeto no lugar: quem guarda copia x e y.
+- `fluxo` é vazão nas células livres e velocidade nas fixas, menos na nascente do trecho solto, que é fixa e leva vazão. O passo muda o objeto no lugar: quem guarda copia x e y.
 - A ordem do conjunto ativo muda a soma em ponto flutuante. Reordenar quebra a igualdade entre janelas.
 - O rio logo abaixo do trecho solto segue fixo: um aterro não o seca.
+
+**Conferir:** abrir uma cratera (segurar parada, com a habilidade CRATERA) ao lado de um rio, em ⚙ › TELEPORTE › LUGARES › **RIO**. Testes `agua`, `rio_interativo`, `agua_cratera` e `corpo_na_agua`.
 
 ## Chuva e cheia
 
@@ -167,7 +171,7 @@ Os números são a seção `chuva` de [`agua.json`](../../dados/agua.json); a va
 - **Cheia:** com o solo encharcado e chuva forte, rios e lagos sobem juntos até `cheia_max` e descem mais devagar (`atualizarCheia`). A simulação recebe o nível em degraus de `degrauCheia`.
 - Na cheia a lâmina da grade cobre os rios e a fixa some (`pesoCheia`).
 
-**Conferir:** `__GALAPAGO__.simularChuva(intensidade, segundos)` adianta a chuva; `tools/captura.sh --cheia F` abre com rios e lagos em F da cheia.
+**Conferir:** `__GALAPAGO__.simularChuva(intensidade, segundos)` adianta a chuva; `tools/captura.sh --cheia F` abre com rios e lagos em F da cheia (só o nível, sem encharcar o solo). Testes `chuva_agua`, `agua_chuva_janela`, `agua_solo_absorve`, `agua_cheia` e `agua_tempestade`.
 
 **Armadilhas:**
 
