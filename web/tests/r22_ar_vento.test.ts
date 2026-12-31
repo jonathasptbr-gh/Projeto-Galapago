@@ -239,24 +239,26 @@ describe('R22 — a grama e a folha na mesma mecânica', () => {
 
   it('B104: a lâmina leva a mancha e a umidade do lugar de onde saiu, e vai ao desenho como capim', () => {
     for (let semente = 1; semente <= 4; semente++) {
-      const s = novas(semente), nasceu = new Map<object, number>();
-      const mancha = (x: number, z: number): number => Math.sin(x) + 0.3 * z;
+      const s = novas(semente), nasceu = new Map<object, [number, number]>();
+      const mancha = (x: number, z: number): number => Math.sin(x) + 0.3 * z, umida = (x: number, z: number): number => 0.5 + 0.4 * Math.sin(x + 2 * z);
+      // Uma amostra só, reescrita a cada leitura, como a do jogo.
+      const amostra = { ...CAMPO }, chao: LeChao = (x, z) => Object.assign(amostra, { umidade: umida(x, z) });
       const pos = new Float32Array(MAX_SOLTAS * 3), cor = new Float32Array(MAX_SOLTAS * 4), forma = pos.slice();
       let conferidas = 0;
-      rodar(s, 8, { vento: RAJADA, copas: mata(10), lugar: (x, z) => ({ quente: mancha(x, z), umidade: 0.5, caiu: 0 }) }, () => {
+      rodar(s, 8, { vento: RAJADA, copas: mata(10), lugar: (x, z, umidade) => ({ quente: mancha(x, z), umidade, caiu: 0 }) }, () => {
         const n = s.preencher({ x: 0, y: 0, z: 0 }, pos, cor, forma);
         expect(n).toBe(s.todas.length);
         s.todas.forEach((p, i) => {
           if (p.tipo === FOLHA) return expect(forma[i * 3 + 2]).toBe(MODO_PECA.folhaNoAr);
-          if (p.idade === 0) nasceu.set(p, mancha(p.x, p.z));
-          // Voando, a cor segue a do lugar de onde saiu.
-          expect(cor[i * 4]).toBeCloseTo(nasceu.get(p)!, 5);
-          expect(forma[i * 3 + 2]).toBeCloseTo(MODO_PECA.capim + 0.2, 5);
+          if (p.idade === 0) nasceu.set(p, [mancha(p.x, p.z), umida(p.x, p.z)]);
+          // Voando, a cor e a umidade seguem as do lugar de onde saiu.
+          expect(cor[i * 4]).toBeCloseTo(nasceu.get(p)![0], 5);
+          expect(forma[i * 3 + 2]).toBeCloseTo(MODO_PECA.capim + 0.4 * nasceu.get(p)![1], 5);
           conferidas++;
         });
-      });
+      }, chao);
       expect(conferidas).toBeGreaterThan(100);
-      const manchas = [...nasceu.values()];
+      const manchas = [...nasceu.values()].map((v) => v[0]);
       expect(Math.max(...manchas) - Math.min(...manchas)).toBeGreaterThan(1);
     }
   });

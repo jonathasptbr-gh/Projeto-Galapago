@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { AnelDoPulo } from '../src/sim/anel_pulo';
 import { MODO_PECA, SoltasNoVento, lugarDaPeca, type LugarDaPeca } from '../src/sim/ar_vento';
 import { folhagemDaMalha } from '../src/sim/folhas_especie';
@@ -94,6 +94,31 @@ describe('B100 — o que o vento do pulo levanta tem a cor do lugar', () => {
     const n = anel.preencherPecas({ x: 0, y: 0, z: 0 }, pos, cor, forma);
     expect(n).toBeGreaterThan(10);
     for (let i = 0; i < n; i++) expect(forma[i * 3 + 2]).toBeCloseTo(MODO_PECA.folhaSeca + 0.2, 5);
+  });
+
+  it('a umidade que chega à peça é a do ponto dela, lida uma vez só, numa amostra que se repete como a do jogo', () => {
+    const umida = (x: number, z: number): number => Math.round((0.5 + 0.4 * Math.sin(x * 1.3 + z * 0.7)) * 1000) / 1000;
+    const amostra = { agua: false, y: 0, terra: 0, rocha: 0, mata: 0, campo: 1, umidade: 0, neve: 0, copa: 0 };
+    let leituras = 0;
+    const chao = (x: number, z: number) => { leituras++; amostra.umidade = umida(x, z); return amostra; };
+    const pedidas: number[] = [], certas: number[] = [];
+    const anel = new AnelDoPulo();
+    for (let i = 0; i < 60; i++) {
+      anel.atualizar({ dt: 1 / 60, sopro: [-1, 0, 1, 0, i / 60, 2.2, 5.5, 0], peca: (x, z, _s, umidade) => {
+        pedidas.push(umidade);
+        certas.push(umida(x, z));
+        return { modo: MODO_PECA.capim, umido: umidade, cor: [0, 0, 0] };
+      } }, chao, () => 0);
+    }
+    expect(pedidas.length).toBeGreaterThan(10);
+    expect(new Set(pedidas).size).toBeGreaterThan(5);
+    expect(pedidas).toEqual(certas);
+    expect(leituras).toBe(pedidas.length);
+    // Fora da janela do mapa não há chão, e nenhuma peça sai.
+    const fora = new AnelDoPulo(), peca = vi.fn(() => ({ modo: MODO_PECA.capim, umido: 0, cor: [0, 0, 0] }));
+    for (let i = 0; i < 60; i++) fora.atualizar({ dt: 1 / 60, sopro: [-1, 0, 1, 0, i / 60, 2.2, 5.5, 0], peca }, () => null, () => 0);
+    expect(peca).not.toHaveBeenCalled();
+    expect(fora.pecas).toBe(0);
   });
 
   it('o desenho pinta pela conta da grama e pela da folha do chão, na luz do chão', () => {

@@ -219,8 +219,8 @@ export interface QuadroSoltas {
   posicaoEstacao: number;
   /** As copas inteiras da janela (a lista muda de identidade quando muda). */
   copas: readonly CopaDaFolha[];
-  /** O chão de onde a lâmina sai, para a cor dela (`lugarDaPeca`). */
-  lugar: (x: number, z: number) => LugarDaPeca;
+  /** O chão de onde a lâmina sai, com a umidade já lida ali, para a cor dela (`lugarDaPeca`). */
+  lugar: (x: number, z: number, umidade: number) => LugarDaPeca;
 }
 
 interface Solta {
@@ -466,7 +466,7 @@ export class SoltasNoVento {
       if (!c || c.agua || !Number.isFinite(c.y) || c.campo < G.campo_min || c.neve > 0.3) continue;
       if (vivas < 0) vivas = this.quantas(GRAMA);
       if (vivas >= MAX_GRAMA) return;
-      const y = c.y, lugar = q.lugar(x, z);
+      const y = c.y, lugar = q.lugar(x, z, c.umidade);
       this.por({ tipo: GRAMA, x, y: y + r.range(G.altura[0], G.altura[1]), z, chao: y, sobe: G.sobe, teto: Infinity, desloca, umido: lugar.umidade }, G, [lugar.quente, r.next(), 0]);
       vivas++;
     }

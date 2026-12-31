@@ -213,8 +213,8 @@ interface Anel {
 export interface QuadroAnel {
   dt: number;
   sopro: ArrayLike<number>;
-  /** A peça que há no chão neste ponto: folha sob copa que solta folha, lâmina fora dela. */
-  peca: (x: number, z: number, sorteio: number) => PecaDoLugar;
+  /** A peça que há no chão neste ponto, com a umidade já lida ali: folha sob copa que solta folha, lâmina fora dela. */
+  peca: (x: number, z: number, sorteio: number, umidade: number) => PecaDoLugar;
 }
 
 export class AnelDoPulo {
@@ -266,7 +266,7 @@ export class AnelDoPulo {
         const o = this.ponto(a, p.a, p.de, 0);
         const c = chao(o.x, o.z);
         p.estado = c && Number.isFinite(c.y) && tipoDoChao(c) === 'planta' ? 1 : -1;
-        if (p.estado > 0) Object.assign(p, q.peca(o.x, o.z, p.sorte));
+        if (c && p.estado > 0) Object.assign(p, q.peca(o.x, o.z, p.sorte, c.umidade));
       }
     }
   }

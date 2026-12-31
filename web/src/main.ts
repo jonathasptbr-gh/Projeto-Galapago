@@ -1211,8 +1211,8 @@ function passoVentoVisivel(dt: number, aqui: Vec2, posicaoEstacao: number): void
   ventoVisivel.simulacao.atualizar({ dt, focoX: aqui.x, focoZ: aqui.y, vento: ventoAqui }, amostraChaoVento);
   const foco = rig.focus;
   arVento.veus.atualizar(dt, foco, ventoAqui, alturaDoAr);
-  const lugar = (x: number, z: number): LugarDaPeca => lugarDaPeca(x, z, ESTILO.chao, amostraChaoVento(x, z)?.umidade ?? 0, folhasDoChaoAgora().ate, world!.grama?.quenteEm(x, z));
-  arVento.anel.atualizar({ dt, sopro: ventoAqui.sopro, peca: (x, z, s) => arVento.soltas.pecaDoRolo(x, z, s, lugar(x, z)) }, amostraChaoVento, alturaDoAr);
+  const lugar = (x: number, z: number, umidade: number): LugarDaPeca => lugarDaPeca(x, z, ESTILO.chao, umidade, folhasDoChaoAgora().ate, world!.grama?.quenteEm(x, z));
+  arVento.anel.atualizar({ dt, sopro: ventoAqui.sopro, peca: (x, z, s, umidade) => arVento.soltas.pecaDoRolo(x, z, s, lugar(x, z, umidade)) }, amostraChaoVento, alturaDoAr);
   if (particulas) arVento.soltas.atualizar({ dt, foco, vento: ventoAqui, posicaoEstacao, lugar, ...particulas.folhasAgora }, amostraChaoVento, alturaDoAr);
 }
 
