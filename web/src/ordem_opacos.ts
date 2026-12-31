@@ -265,13 +265,30 @@ export function prepararLista(lista: ListaDoThree, classe: (m: THREE.Material) =
 }
 
 /**
- * O gancho do quadro (`Pipeline.render`): prepara a lista da cena principal
- * (a do 1º nível de `render`; o three a refaz depois de `renderLists.dispose`,
- * e a nova é preparada no quadro seguinte).
+ * O gancho do quadro (`Pipeline.render`): prepara a lista da cena principal e garante que ela é a do nível 0, a que
+ * todos leem no meio do desenho (`renderLists.get(cena, 0)`: a água em 1/3, o animal refletido, a névoa da queda).
+ * Um erro no meio de um desenho não desfaz a pilha do three, e ele passaria a usar o nível 1 para sempre: os níveis
+ * se contam a partir de onde a pilha está no primeiro desenho do quadro. Na volta do contexto o `renderLists` é
+ * outro, e depois do `dispose` a lista é outra: os dois se refazem no quadro seguinte.
  */
 export function criarOrdemOpacos(renderer: THREE.WebGLRenderer, ligada: () => boolean): (cena: THREE.Scene) => void {
   const classe = classeDoRenderer(renderer);
+  let base = 0, comecou = false;
   return (cena) => {
-    prepararLista(renderer.renderLists.get(cena, 0) as unknown as ListaDoThree, classe, ligada);
+    const listas = renderer.renderLists as THREE.WebGLRenderLists & { [MEMORIA]?: true };
+    if (!listas[MEMORIA]) {
+      listas[MEMORIA] = true;
+      const getDoThree = listas.get;
+      listas.get = (c, nivel) => {
+        if (comecou) {
+          base = nivel;
+          comecou = false;
+        }
+        return getDoThree.call(listas, c, Math.max(0, nivel - base));
+      };
+    }
+    comecou = false;
+    prepararLista(listas.get(cena, 0) as unknown as ListaDoThree, classe, ligada);
+    comecou = true;
   };
 }
