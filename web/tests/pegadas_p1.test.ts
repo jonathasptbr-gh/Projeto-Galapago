@@ -1,3 +1,9 @@
+import type { ChunkCena } from '../src/montagem_chunk';
+import { lamaNoPonto } from '../src/pegadas_lama';
+import { aguaComBordaEm } from '../src/sim/mapa/relevo';
+import { gerarChunkRelevo } from '../src/sim/mapa/relevo_chunk';
+import type { Superficie } from '../src/sim/superficie';
+import { geometriaTerrenoRelevo } from '../src/terreno_relevo_view';
 import { describe, expect, it } from 'vitest';
 import {
   CLIPE_LOBO_GALOPE,
@@ -153,5 +159,23 @@ describe('P1 — lama da beira (a conta da casca, sem o ruído da borda)', () =>
     expect(lamaDaBeira(0, 0, 1)).toBe(0);
     expect(lamaDaBeira(0.1, 0.02, 1)).toBe(0);
     expect(lamaDaBeira(1.4, 0, 1)).toBe(0);
+  });
+});
+
+describe('a lama que a pata encontra', () => {
+  it('no chão encharcado inteiro, é cheia em terra e nenhuma no fundo do rio', () => {
+    const chunk = gerarChunkRelevo(9, -5, 42), geo = geometriaTerrenoRelevo(chunk);
+    geo.computeBoundingBox();
+    const chunks = [{ relevo: { mesh: { geometry: geo } } }] as unknown as ChunkCena[];
+    const molhado = { amostrar: () => ({ umidade: 1, neve: 0 }) } as unknown as Superficie;
+    const conta = { terra: 0, fundo: 0 }, erros: string[] = [];
+    for (let z = -5 * 16 + 0.3; z < -4 * 16; z += 0.7) for (let x = 9 * 16 + 0.3; x < 10 * 16; x += 0.7) {
+      const { borda } = aguaComBordaEm(x, z, 42), lama = lamaNoPonto(molhado, chunks, x, z);
+      if (borda < -0.5) { conta.terra++; if (lama < 1) erros.push(`terra ${x}, ${z}: ${lama}`); }
+      if (borda > 1) { conta.fundo++; if (lama > 0) erros.push(`fundo ${x}, ${z}: ${lama}`); }
+    }
+    expect(erros).toEqual([]);
+    expect(Math.min(conta.terra, conta.fundo)).toBeGreaterThan(20);
+    expect(lamaNoPonto(molhado, undefined, 0, 0)).toBe(1);
   });
 });
