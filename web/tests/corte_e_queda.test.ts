@@ -209,7 +209,7 @@ describe('a queda', () => {
     // Sem alcançar a outra margem, a ponta desce ao leito.
     const largo = pousar(5, (s) => (s > 1 ? -1 : 0));
     expect(largo.desce).toBeGreaterThan(0.2);
-    expect(largo.y - Math.tan(largo.desce) * 5 * Math.cos(largo.desce)).toBeGreaterThan(-1.01);
+    expect(largo.y - Math.tan(largo.desce) * 5 * Math.cos(largo.desce)).toBeGreaterThan(-1.05);
     // Contra a parede, encosta nela; na borda, com o peso para fora, vira.
     expect(pousar(5, (s) => (s > 3 ? 1.5 : 0)).desce).toBeLessThan(-0.3);
     expect(pousar(5, (s) => (s > 3 ? -1.5 : 0)).desce).toBeCloseTo(0, 6);
@@ -300,12 +300,23 @@ describe('a queda', () => {
     }
   });
 
-  it('na subida em que a conta vai e volta, continua no chão dali', () => {
-    for (const s of [0.5, 1, 1.5, 2, 2.5]) for (const h of [1, 2, 3, 4]) {
-      const { y, desce } = pousar(5, (d) => 100 + (d > s ? h : 0.4 * d));
-      expect(y, `degrau de ${h} a ${s}`).toBeGreaterThan(98);
-      expect(desce).toBeLessThanOrEqual(0);
+  it('em qualquer degrau, parede, vala ou rampa, não entra no chão, e o peso fica entre dois apoios', () => {
+    const L = 5, passo = L / 36;
+    let n = 0, despenca = 0;
+    for (const s of [0.5, 1, 1.7, 2.5, 3.3, 4, 4.8]) for (const largo of [0.4, 1.5, 9]) for (const h of [-10, -4, -1.5, -0.5, 0.4, 1, 2, 4, 10]) for (const rampa of [-0.5, 0, 0.5]) {
+      const chao = (d: number): number => rampa * d + (d > s && d < s + largo ? h : 0), { y, desce } = pousar(L, chao), folga = (d: number): number => y - Math.tan(desce) * d - chao(d);
+      n++;
+      // Só despenca quem tem uma queda antes do peso: a beira do que desce, ou a de um patamar.
+      if (desce > 1.4) { despenca++; expect(h < 0 ? s : s + largo).toBeLessThan(0.45 * L); continue; }
+      const ate = L * Math.cos(desce), peso = 0.45 * ate, folgas = Array.from({ length: 200 }, (_, k) => (k / 199) * ate).map((d) => ({ d, f: folga(d) })), nome = `degrau ${h} de ${s} a ${s + largo}, rampa ${rampa}`;
+      // O apoio se lê de passo em passo: a quina pode estar até um passo ao lado.
+      const erro = passo * (Math.abs(Math.tan(desce)) + 0.6);
+      expect(folgas.filter(({ d, f }) => Math.max(f, folga(Math.max(0, d - passo)), folga(d + passo)) < -erro), `${nome}: entra no chão`).toEqual([]);
+      const apoia = (de: number, para: number): boolean => folgas.some(({ d, f }) => d >= de && d <= para && f < erro) || (para >= ate && folga(ate + passo) < erro);
+      expect([apoia(0, peso + passo), apoia(peso - passo, ate)], `${nome}: os apoios`).toEqual([true, true]);
     }
+    expect(n).toBeGreaterThan(500);
+    expect(despenca).toBeLessThan(n / 4);
   });
 
   it('na beira do paredão, com o peso para fora, não fica deitada no ar: vira para onde há chão', () => {

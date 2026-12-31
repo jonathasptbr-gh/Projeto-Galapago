@@ -65,8 +65,8 @@ export interface EmVolta {
 
 /** É número e está entre os dois, sem contar as pontas? */
 const medida = (v: unknown, de: number, ate: number): v is number => typeof v === 'number' && v > de && v < ate;
-/** Arredonda ao milésimo, que é o que o save guarda. */
-const milesimo = (v: number): number => Math.round(v * 1000) / 1000;
+/** Arredonda ao milésimo, que é o que o save guarda (sem o zero negativo, que o texto não guarda). */
+const milesimo = (v: number): number => Math.round(v * 1000) / 1000 + 0;
 /** Quanto do raio um golpe desta força abre (u); sem força, nada. */
 const fundoDoGolpe = (forca: number): number => (forca > 0 && finito(forca) ? Math.max(0.001, milesimo(CORTE.golpe.raio_por_golpe * forca)) : 0);
 /** Quantos golpes de força `forca` derrubam um tronco deste raio. */
@@ -97,7 +97,9 @@ export const alturaDoCorte = (altura: number): number => TOCO * escalaDaDeitada(
 const comprimentoDe = (escala: number): number => RECENTE.comprimento * escala;
 
 /** Onde fica o peso da árvore ao longo do tronco, e em quantos pontos se lê o chão embaixo dele. */
-const PESO = 0.45, PONTOS = 24;
+const PESO = 0.45, PONTOS = 36;
+/** A descida (rad) da que não acha onde se apoiar: quase a prumo. */
+const DESPENCA = 1.5;
 /** O tronco deitado na parte `t` dele, do pé à ponta (u, escala 1): o topo, o raio e o vão até o chão, em que cabe o que é baixo. */
 const topoEm = (t: number): number => {
   const n = TOPOS_RECENTE.length - 1, k = Math.min(n - 1, Math.floor(t * n));
@@ -111,28 +113,26 @@ const MEIA_COPA = 3;
 const PE_SOBE = 0.4;
 
 /**
- * Como uma vara de comprimento `L` pousa no perfil `alto(s, t)` (a distância no chão e a parte da vara): nos dois pontos, um de cada lado do peso dela, que a seguram mais no
- * alto. Vale igual para a encosta, a pedra embaixo, a vala que ela atravessa e a borda de barranco em que ela vira.
+ * Como uma vara de comprimento `L`, de pé em 0, pousa no perfil `alto(s, t)` (a distância no chão e a parte da vara): tomba sobre o
+ * pé até encostar em algo; se encostou antes do peso dela, tomba de novo sobre esse apoio, até que o peso fique entre dois. Vale
+ * igual para a encosta, a pedra embaixo, a vala que ela atravessa, a parede em que encosta e a borda em que vira.
  */
 export function pousar(L: number, alto: (s: number, t: number) => number): { y: number; desce: number } {
-  let y = 0, desce = 0, mudou = 0, pior = { y, desce };
-  // Inclinada, ela alcança menos chão: refaz a conta com o alcance da volta anterior.
-  for (let volta = 0; volta < 4; volta++) {
-    const passo = (L * Math.cos(desce)) / PONTOS, h = Array.from({ length: PONTOS + 1 }, (_, i) => alto(i * passo, i / PONTOS)), c = PESO * PONTOS;
-    let melhor = -Infinity;
-    const antes = desce;
-    for (let i = 0; i < c; i++) for (let j = Math.ceil(c); j <= PONTOS; j++) {
-      const sobe = (h[j] - h[i]) / (j - i), noPeso = h[i] + sobe * (c - i);
-      if (noPeso <= melhor) continue;
-      melhor = noPeso;
-      y = h[i] - sobe * i;
-      desce = -Math.atan(sobe / passo);
+  const h = Array.from({ length: PONTOS + 1 }, (_, i) => alto((i / PONTOS) * L, i / PONTOS)), passo = L / PONTOS;
+  for (let i = 0; ;) {
+    let sobe = -Infinity, em = i;
+    for (let j = i + 1; j <= PONTOS; j++) {
+      const ate = Math.acos(j / PONTOS), rumo = Math.atan((h[j] - h[i]) / ((j - i) * passo));
+      // O que está fundo demais para a ponta não a segura; no alto demais, é a ponta que encosta.
+      if (rumo < -ate || Math.min(rumo, ate) < sobe - 1e-9) continue;
+      sobe = Math.min(rumo, ate);
+      em = j;
     }
-    mudou = Math.abs(desce - antes);
-    if (desce > pior.desce) pior = { y, desce };
+    // Nada mais a segura: despenca desse apoio.
+    if (em === i) return { y: h[i], desce: DESPENCA };
+    if (em >= PESO * PONTOS * Math.cos(sobe)) return { y: h[i] - Math.tan(sobe) * i * passo, desce: -sobe };
+    i = em;
   }
-  // Na beira do paredão a conta vai e volta entre deitada no ar e despencada: ela despenca.
-  return mudou > 0.05 && pior.desce > Math.max(0, desce) ? pior : { y, desce };
 }
 
 /** Um tronco caído como apoio: o raio visto de cima e a altura do topo dele no mundo, onde quer que ele passe. */
@@ -158,7 +158,7 @@ export function cair(a: ArvoreDePe, golpe: number, { chao, arvores, noChao, caid
   /** O pé fica no toco: o tronco encostado nele não conta se ela cai para longe dele, a menos de 45° da saída mais curta. */
   const larga = (c: typeof troncos[number], dx: number, dz: number): boolean => {
     const t = parteEm(c, a.x, a.z), fx = a.x - c.x - (c.x1 - c.x) * t, fz = a.z - c.z - (c.z1 - c.z) * t, d = Math.hypot(fx, fz);
-    return d < c.raio + RECENTE.raio * escala && fx * dx + fz * dz > 0.7 * d;
+    return d > 0.02 && d < c.raio + RECENTE.raio * escala && fx * dx + fz * dz > 0.7 * d;
   };
   /** O mais alto que segura o tronco em `(x, z)`, na parte `t` dele. */
   const alto = (x: number, z: number, t: number, embaixo: typeof troncos): number => {
