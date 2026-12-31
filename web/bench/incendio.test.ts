@@ -11,6 +11,7 @@ import ventoJson from '../../dados/vento.json';
 import { campoAguaDaJanela, gerarVegetacaoDaJanela, superficieDaJanela } from '../src/mundo_chunks';
 import { type AmbienteFogo, Fogo, crescimentoDaEstacao, fichaDaCelula, securaDoTempo } from '../src/sim/fogo';
 import { fogoDaJanela } from '../src/sim/fogo_janela';
+import { Fumaca } from '../src/sim/fumaca';
 import { GerenciadorJanela } from '../src/sim/mapa/gerenciador';
 import { Vento } from '../src/sim/vento';
 
@@ -20,7 +21,7 @@ const LUGARES: readonly (readonly [number, number, number])[] = [[42, 0, 0], [42
 /** Rótulo, estação e fração dela. */
 const QUANDO: readonly (readonly [string, number, number])[] = [['primavera', 0, 0.5], ['verão', 1, 0.5], ['outono, começo', 2, 0.1], ['outono, fim', 2, 0.9], ['inverno', 3, 0.5]];
 
-interface Queima { queimadas: number; terra: number; pico: number; segundos: number; msMedio: number; msPior: number; biomas: Record<string, number> }
+interface Queima { queimadas: number; terra: number; pico: number; segundos: number; msMedio: number; msPior: number; msFumaca: number; enfumacada: number; biomas: Record<string, number> }
 
 function preparar([semente, ox, oz]: readonly [number, number, number]) {
   const mapa = new GerenciadorJanela(ox, oz, semente).mapa, veg = gerarVegetacaoDaJanela(mapa);
@@ -41,7 +42,8 @@ function queimar({ mapa, veg, superficie, agua }: ReturnType<typeof preparar>, e
   let aceso = false;
   for (let r = 0; r < 30 && !aceso; r++) for (let a = 0; a < 8 && !aceso; a++) aceso = fogo.acender({ x: Math.floor(40 + r * Math.cos(a)), y: Math.floor(40 + r * Math.sin(a)) }, amb, agua);
   if (!aceso) return null;
-  let pico = 0, segundos = 0, soma = 0, n = 0, msPior = 0;
+  const fumaca = new Fumaca(L, fogo.altura, fogo.origem, fogoJson), noVento = (x: number, z: number): { x: number; y: number } => vento.vetor({ x, y: z });
+  let pico = 0, segundos = 0, soma = 0, n = 0, msPior = 0, somaFumaca = 0, enfumacada = 0;
   const marca = new Uint8Array(L * fogo.altura);
   for (; segundos < TETO_S; segundos += DT) {
     vento.avancar(DT);
@@ -49,12 +51,17 @@ function queimar({ mapa, veg, superficie, agua }: ReturnType<typeof preparar>, e
     fogo.passo(DT, amb, agua);
     const ms = performance.now() - t;
     soma += ms;
+    const f = performance.now();
+    fumaca.passo(DT, fogo, noVento);
+    fumaca.sustos(DT, () => {});
+    somaFumaca += performance.now() - f;
     n++;
     msPior = Math.max(msPior, ms);
     if (n % 15) continue;
     let q = 0;
     for (let i = 0; i < marca.length; i++) if (fogo.calor[i] > 0) { marca[i] = 1; q++; }
     pico = Math.max(pico, q);
+    enfumacada = Math.max(enfumacada, fumaca.densidade.reduce((s, d) => s + Number(d >= fogoJson.fumaca.espanta), 0) / fumaca.densidade.length);
     if (!q) break;
   }
   const biomas: Record<string, number> = {};
@@ -66,7 +73,7 @@ function queimar({ mapa, veg, superficie, agua }: ReturnType<typeof preparar>, e
     queimadas++;
     biomas[mapa.biomas[z][x]] = (biomas[mapa.biomas[z][x]] ?? 0) + 1;
   }
-  return { queimadas, terra, pico, segundos: Math.round(segundos), msMedio: soma / n, msPior, biomas };
+  return { queimadas, terra, pico, segundos: Math.round(segundos), msMedio: soma / n, msPior, msFumaca: somaFumaca / n, enfumacada, biomas };
 }
 
 /** Células que um fogo no verde queima, com um pulo de 3 m ao lado dele `quando` s depois (`null`: sem pulo). */
@@ -108,7 +115,7 @@ describe.runIf(LIGADO)('o incêndio de um tiro', () => {
       const r = janelas.map((j) => queimar(j, estacao, fracao)), v = r.filter((q) => q !== null);
       const media = (f: (q: Queima) => number): number => v.reduce((s, q) => s + f(q), 0) / v.length, pior = (f: (q: Queima) => number): number => Math.max(...v.map(f));
       console.info(`[incendio] ${nome}: ${media((q) => q.queimadas).toFixed(0)} células em média, ${pior((q) => q.queimadas)} no pior · parte da terra ${(100 * media((q) => q.queimadas / q.terra)).toFixed(0)} %, pior ${(100 * pior((q) => q.queimadas / q.terra)).toFixed(0)} % · `
-        + `ardem juntas até ${media((q) => q.pico).toFixed(0)}, pior ${pior((q) => q.pico)} · ${media((q) => q.segundos).toFixed(0)} s, pior ${pior((q) => q.segundos)} · passo ${media((q) => q.msMedio).toFixed(3)} ms, pior ${pior((q) => q.msPior).toFixed(2)}`);
+        + `ardem juntas até ${media((q) => q.pico).toFixed(0)}, pior ${pior((q) => q.pico)} · ${media((q) => q.segundos).toFixed(0)} s, pior ${pior((q) => q.segundos)} · passo ${media((q) => q.msMedio).toFixed(3)} ms, pior ${pior((q) => q.msPior).toFixed(2)} · fumaça ${media((q) => q.msFumaca).toFixed(3)} ms, até ${(100 * media((q) => q.enfumacada)).toFixed(0)} % da janela`);
       if (process.env.GALAPAGO_INCENDIO === '2') r.forEach((q, k) => console.info(`   ${LUGARES[k].join(',')}: ${q ? `${q.queimadas} de ${q.terra}, pico ${q.pico}, ${q.segundos} s, ${JSON.stringify(q.biomas)}` : 'não acendeu'}`));
     }
     expect(janelas).toHaveLength(LUGARES.length);

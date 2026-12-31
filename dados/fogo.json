@@ -49,6 +49,8 @@
     "arvoreta": { "carga": 0.6 },
     "salgueiro": { "carga": 0.5 }
   },
+  "fumaca": { "passo_s": 0.2, "por_s": 0.2, "some_s": 9, "leva_ms": 4, "espalha": 0.4, "espanta": 0.25, "susto_s": 3 },
+  "fere": { "alto_m": 1, "impacto_m": 2, "impacto_s": 4 },
   "foco": { "raio_verde": 2.5, "jitter_raio": 0.7, "alcance_vento": 0.8 },
   "seco": { "limiar": 0.5, "carga_minima": 0.5, "chamusca": 0.45, "copa": 0.55, "mata": 0.34, "baixada": 0.5, "agua": 0.5, "capim_frio": 0.34 },
   "brasa": { "chance_capim": 0.02, "chance_arbusto": 0.05, "chance_arvore": 0.35, "vida_min_s": 1.2, "vida_max_s": 3.2, "limiar_vento": 0.1, "leva_ms": 8, "teto": 24 },

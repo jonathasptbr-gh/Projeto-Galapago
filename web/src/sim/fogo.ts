@@ -592,6 +592,11 @@ export class Fogo {
     return [...this._ativos];
   }
 
+  /** Alguma célula queima ou aquece? */
+  get temQuentes(): boolean {
+    return this._quentes.size > 0;
+  }
+
   /** As células que queimam ou aquecem agora, em ordem de entrada. */
   quentes(): Iterable<number> {
     return this._quentes;

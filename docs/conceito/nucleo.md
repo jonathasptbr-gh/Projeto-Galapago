@@ -147,7 +147,7 @@ Quem joga sabe, antes de ir, se dá para passar. Vale em toda pedra e degrau, e 
 ## Cenário destrutível
 
 - Hoje a cratera altera o solo, remove a flora e deixa escombro. Falta a resistência da árvore, a queda na direção do impacto, o tronco que vira obstáculo, a rebrota do que a cratera e a derrubada tiraram. Simulação determinística antes da animação.
-- O fogo já queima, rebrota em dias e afeta a microfauna. Faltam fumaça, queimada que dure fora da janela, reação da fauna grande e combustível próprio de cada espécie de árvore.
+- O fogo já queima, rebrota em dias e afeta a microfauna. Faltam o desenho da fumaça, queimada que dure fora da janela, reação da fauna grande e combustível próprio de cada espécie de árvore.
 
 ## Perguntas abertas
 

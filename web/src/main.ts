@@ -194,6 +194,7 @@ import {
   type EdicaoRelevo,
   type TipoEdicaoRelevo,
 } from './sim/mapa/edicao_relevo';
+import { FUMACA_ESCONDE } from './sim/fumaca';
 import { VERSAO_GERADOR, criarSave, lerSaveDaSemente, serializarSave } from './sim/mapa/save';
 import { ESCOLHAS_IGNORADAS, apagarPreferencia, gravarPreferencia, lerEscolhaDoJogador, lerPreferencia } from './armazenamento';
 import { CHAVE_CAMINHO_SO_DESTINO, ESTILO_CAMINHO, rotuloModoCaminho, soDestinoInicial } from './cor_caminho';
@@ -1158,8 +1159,7 @@ const mundoMicro: MundoMicroView = {
   relva: relvaDaMata,
   // R18: fugindo de um abalo, o bicho do chão procura a consulta única de esconder-se.
   abrigo: (x, z) => abrigoParaEsconder(x, z),
-  // R18: o fogo queima quem está numa célula em chamas.
-  queimando: (x, z) => jogo.fogo.queimando(x, z),
+  queimado: (corpo) => jogo.fogo.fere(corpo),
   // R18: o pássaro pousa no alto de uma copa perto (a altura onde a copa começa).
   copa: (x, z, raio) => {
     let melhor: { x: number; z: number; raio: number; topo: number } | null = null;
@@ -1230,10 +1230,10 @@ function quadroDaMicrofauna(dt: number, eventos: readonly string[]): void {
   const l = jogo.chao.local(corpo.pos);
   microCtx = contextoMicro();
   const parada = !corpo.emDeslocamento();
-  // Parada dentro de copa, moita ou junco: escondida (lido a cada 0,5 s).
+  // Parada dentro de copa, moita, junco ou fumaça: escondida (lido a cada 0,5 s).
   if ((escondidaS -= dt) <= 0) {
     escondidaS = 0.5;
-    escondidaAgora = parada && abrigoParaEsconder(l.x, l.y);
+    escondidaAgora = parada && (abrigoParaEsconder(l.x, l.y) || jogo.fogo.fumaca(l.x, l.y) >= FUMACA_ESCONDE);
   }
   // R18: o pouso do bote (ou de um pulo) espanta no raio.
   if (eventos.includes('bote:pouso')) abalar('bote', l.x, l.y);

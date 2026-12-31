@@ -9,6 +9,8 @@ import { type AmbienteFogo, type Fogo, AMBIENTE_NEUTRO, crescimentoDaEstacao, se
 import { CopasDoFogo, abrigoDePlantasDePe, aplicarSeloAoFogo, fogoDaJanela, juncoDePe, plantaQueimada, raioDaTempestade } from '../sim/fogo_janela';
 import type { CopaParticula } from '../sim/mapa/estatico_janela';
 import type { MapaGerado } from '../sim/mapa/janela';
+import { Fumaca } from '../sim/fumaca';
+import { Queimadura } from '../sim/queimadura';
 import { Rng } from '../sim/rng';
 import { fogoMaisPerto } from '../sim/som';
 import type { FaceDoFogo, FatosDoCorpo, Jogo, Preparo, Quadro, Sistema } from './tipos';
@@ -27,7 +29,8 @@ interface Pronta extends Omit<Preparo, 'mapa' | 'estatico'> {
 }
 
 export function criarFogo(jogo: Pick<Jogo, 'palco' | 'cena' | 'janela' | 'mudancas' | 'clima' | 'tempo' | 'vento' | 'camera' | 'chao' | 'criatura' | 'fauna' | 'avisar'>) {
-  let grade: Fogo | null = null;
+  let grade: Fogo | null = null, fumaca: Fumaca | null = null;
+  const queimadura = new Queimadura(fogoJson);
   const prontas = new WeakMap<MapaGerado, Pronta>();
   /** Segue a chuva de agora e seca com os dias de jogo. */
   let chuvaRecente = 0;
@@ -71,6 +74,7 @@ export function criarFogo(jogo: Pick<Jogo, 'palco' | 'cena' | 'janela' | 'mudanc
       ventoEm: (x, z) => jogo.vento.em(ox + x + 0.5, oz + z + 0.5),
     };
   }
+  const queimando = (x: number, z: number): boolean => daqui().estado(celula(x, z)) === 'queimando';
   const acender = (x: number, z: number, amb = ambiente(0)): void => void daqui().acender(celula(x, z), amb, jogo.janela.agua);
 
   return {
@@ -80,6 +84,7 @@ export function criarFogo(jogo: Pick<Jogo, 'palco' | 'cena' | 'janela' | 'mudanc
         const { mapa } = jogo.janela, pronta = prontas.get(mapa), antes = daqui();
         grade = pronta?.selos === jogo.mudancas.edicoes.length ? pronta.fogo : montar(mapa, { vegetacao: pronta?.vegetacao ?? jogo.cena.vegetacao, serra: pronta?.serra, verdor: pronta?.verdor });
         grade.copiarSobreposicaoDe(antes, grade.origem[0] - antes.origem[0], grade.origem[1] - antes.origem[1]);
+        fumaca?.mudarPara(grade.origem);
       },
       salto: 'não o afeta', relevo: ({ selo }) => void aplicarSeloAoFogo(daqui(), selo, jogo.mudancas.edicoes),
       // É ele quem avisa a queimada, e as copas passam por `copasDePe` antes do aviso.
@@ -90,6 +95,7 @@ export function criarFogo(jogo: Pick<Jogo, 'palco' | 'cena' | 'janela' | 'mudanc
       prontas.set(mapa, { ...de, selos: jogo.mudancas.edicoes.length, fogo });
       if (grade) return;
       grade = fogo;
+      fumaca = new Fumaca(fogo.largura, fogo.altura, fogo.origem, fogoJson);
       // A primeira, atrás da tela de carga: a herança roda sobre cópias, e a primeira troca do jogo não paga o código frio.
       for (const [dx, dz] of DESLOCAMENTOS) montar({ ...mapa, origem: [mapa.origem[0] + dx, mapa.origem[1] + dz] }, de, false).copiarSobreposicaoDe(fogo, dx, dz);
     },
@@ -104,6 +110,7 @@ export function criarFogo(jogo: Pick<Jogo, 'palco' | 'cena' | 'janela' | 'mudanc
     impactos({ impactos }: FatosDoCorpo): void {
       for (const { x, z } of impactos) {
         acender(x, z);
+        queimadura.impacto(x, z);
         jogo.fauna.abalar('fogo', x, z);
       }
     },
@@ -119,6 +126,9 @@ export function criarFogo(jogo: Pick<Jogo, 'palco' | 'cena' | 'janela' | 'mudanc
         if (raio) fogo.acender(raio, amb, agua);
         fogo.passo(dt, amb, agua);
       }
+      queimadura.passo(dt);
+      fumaca?.passo(dt, fogo, jogo.vento.em);
+      fumaca?.sustos(dt, (x, z) => jogo.fauna.abalar('fumaca', x, z));
       vista.atualizar(fogo, tempo, dt, jogo.camera.rig.focus, jogo.chao.visivel);
     },
     /** As copas que sobram, se alguma queimou ou voltou; senão `null`. */
@@ -128,7 +138,8 @@ export function criarFogo(jogo: Pick<Jogo, 'palco' | 'cena' | 'janela' | 'mudanc
       return comCopa;
     },
 
-    queimando: (x: number, z: number) => daqui().estado(celula(x, z)) === 'queimando',
+    fere: (corpo) => queimadura.fere(corpo, queimando),
+    fumaca: (x: number, z: number) => fumaca?.em(x, z) ?? 0,
     maisPerto(x: number, z: number, raio: number) {
       const f = daqui();
       return fogoMaisPerto(f.origem, f.largura, f.calor, f.quentes(), x, z, raio);
@@ -143,6 +154,7 @@ export function criarFogo(jogo: Pick<Jogo, 'palco' | 'cena' | 'janela' | 'mudanc
     copasPerdidas: (janelas: number) => copas.soltar(janelas),
 
     testes: {
+      queimando,
       grade: daqui,
       incendio(): boolean {
         // O momento é o de um verão sem chuva há dias, mesmo que o céu limpo só chegue no quadro seguinte.

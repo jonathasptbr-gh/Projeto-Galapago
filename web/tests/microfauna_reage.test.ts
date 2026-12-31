@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import fogoJson from '../../dados/fogo.json';
 import { LEVE } from '../src/sim/peso_vento';
 import { DEFS_REACAO, fugaDoAbalo, novaDeriva, passoDaDeriva, type Abalo, type VentoMicro } from '../src/sim/abalo';
 import {
@@ -18,7 +19,7 @@ const vazio: MundoMicro = {
   bioma: () => 'oceano',
   junco: () => null,
   abrigo: (x) => x <= -2.5,
-  queimando: (x) => x >= 15,
+  queimado: ({ x, alto = 0 }) => x >= 15 && alto <= 1,
 };
 const ctx = (o: Partial<ContextoMicro> = {}): ContextoMicro => ({
   estacao: 0, noite: false, dias: 0, ...o,
@@ -185,23 +186,27 @@ describe('a nuvem de insetos se desfaz no vento e se junta de novo', () => {
 });
 
 describe('cada habilidade do seu jeito', () => {
-  it('o fogo queima quem fica perto do impacto e espanta quem está no raio', () => {
+  it('o impacto do fogo espanta quem está no raio', () => {
     const mf = new Microfauna(1);
-    const queima = por(mf, 'rato', 1, 0);
     const foge = por(mf, 'sapo', 4, 0);
     rodar(mf, 1 / 30, [{ tipo: 'fogo', x: 0, z: 0 }]);
-    expect(mf.bichos.has(queima)).toBe(false);
-    expect(mf.queimados).toBe(1);
     expect(mf.bichos.get(foge)!.estado).toBe('fugindo');
-    // Quem chega perto do impacto enquanto ainda queima, queima.
-    const tarde = por(mf, 'sapo', 0.5, 0.5);
-    rodar(mf, 1);
-    expect(mf.bichos.has(tarde)).toBe(false);
-    // Depois de `queima_s`, o ponto esfria.
-    rodar(mf, DEFS_REACAO.queima_s);
-    const depois = por(mf, 'sapo', 0.5, -0.5);
-    rodar(mf, 0.5);
-    expect(mf.bichos.has(depois)).toBe(true);
+    expect(mf.queimados).toBe(0);
+  });
+
+  it('a fumaça espanta o bicho do chão e a ave, não queima e não chega a quem está na água', () => {
+    const mf = new Microfauna(1);
+    const rato = por(mf, 'rato', 1, 0), ave = por(mf, 'passaro', 0, 2), peixe = por(mf, 'peixe', 21, 0);
+    rodar(mf, 1 / 30, [{ tipo: 'fumaca', x: 0, z: 0 }, { tipo: 'fumaca', x: 20, z: 0 }]);
+    expect([rato, ave, peixe].map((id) => mf.bichos.get(id)!.estado)).toEqual(['fugindo', 'fugindo', 'livre']);
+    expect(mf.queimados).toBe(0);
+  });
+
+  it('a ave no alto passa por cima da chama', () => {
+    const mf = new Microfauna(1), noChao = por(mf, 'passaro', 16, 0), noGalho = por(mf, 'passaro', 18, 0);
+    mf.bichos.get(noGalho)!.poleiroY = 3;
+    rodar(mf, 1 / 30);
+    expect([mf.bichos.has(noChao), mf.bichos.has(noGalho)]).toEqual([false, true]);
   });
 
   it('o bicho numa célula em chamas queima; o escondido e o da água escapam', () => {
@@ -231,7 +236,7 @@ describe('cada habilidade do seu jeito', () => {
     expect(R.fogo).toBeGreaterThanOrEqual(R.bote);
     expect(R.cratera).toBeGreaterThanOrEqual(R.bote);
     expect(R.bote).toBeGreaterThan(R.pouso);
-    expect(DEFS_REACAO.queima_m).toBeLessThan(R.fogo);
+    expect(fogoJson.fere.impacto_m).toBeLessThan(R.fogo);
   });
 });
 
@@ -272,7 +277,7 @@ describe('o cenário vivo reage', () => {
     bioma: (_x, z) => (z > 100 ? 'floresta' : 'oceano'),
     junco: () => null,
     tronco: (x, z) => (z > 100 ? { x: Math.round(x / 8) * 8, z: Math.round(z / 8) * 8 } : { x: x + 3, z }),
-    queimando: () => false,
+    queimado: () => false,
   };
   const jc = (o: Partial<JogadorMicro> = {}): JogadorMicro => jog({ x: 0, z: 8, ...o });
 
@@ -309,7 +314,9 @@ describe('o cenário vivo reage', () => {
     const esq = [...cv.seres.values()].filter((s) => s.esp === 'esquilo');
     expect(esq.length).toBeGreaterThan(3);
     const alvo = esq[0];
-    cv.passo(1 / 30, j, ctxC, mundoCena, [], { abalos: [{ tipo: 'fogo', x: alvo.x, z: alvo.z }] });
+    const { x, z } = alvo;
+    // Quatro vezes por segundo ele confere.
+    for (let k = 0; k < 8; k++) cv.passo(1 / 30, j, ctxC, { ...mundoCena, queimado: (c) => Math.hypot(c.x - x, c.z - z) < 2 });
     expect(cv.seres.has(alvo.id)).toBe(false);
     expect(cv.queimados).toBeGreaterThanOrEqual(1);
     for (let k = 0; k < 3; k++) cv.passo(1, j, ctxC, mundoCena);
