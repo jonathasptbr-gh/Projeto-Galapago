@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { fundoDoLago, lodoEm, votosDaVolta, LODO_DE, type FundoDoLago } from '../src/sim/mapa/fundo_lago';
-import { BOIA, bordaComTroncos, comTroncos, entreTroncos, fundoVivoDoChunk, troncosDoFundo, troncosDoLago, ENTRE_TRONCOS, type TipoDeTronco } from '../src/sim/mapa/fundo_vivo';
+import { BOIA, bordaComTroncos, comTroncos, eixoDoTronco, entreTroncos, fundoVivoDoChunk, troncosDoFundo, troncosDoLago, ENTRE_TRONCOS, type TipoDeTronco } from '../src/sim/mapa/fundo_vivo';
 import type { V3 } from '../src/sim/v3';
 import { MOLDES_DO_FUNDO } from '../src/sim/fundo_malha';
 import { aguaComBordaEm, alturaProcedural, baciasDoRelevo, bocasDoRelevo } from '../src/sim/mapa/relevo';
@@ -126,8 +126,8 @@ describe('o lodo do banhado', () => {
     const b = lagos(s).find((l) => troncosDoFundo(l.lagoX - 5, l.lagoZ - 5, l.lagoX + 5, l.lagoZ + 5, s).length > 0)!;
     const listas = chunksDo(b).flatMap(([cx, cz]) => fundoVivoDoChunk(cx, cz, s)?.troncos ?? []);
     const livreEm = (x: number, z: number): number => bordaComTroncos(x, z, aguaComBordaEm(x, z, s).borda, listas);
-    for (const t of troncosDoFundo(b.lagoX - 5, b.lagoZ - 5, b.lagoX + 5, b.lagoZ + 5, s)) for (const k of [0, 0.25, 0.5, 0.75, 1]) {
-      expect(livreEm(t.a[0] + (t.b[0] - t.a[0]) * k, t.a[2] + (t.b[2] - t.a[2]) * k)).toBeLessThan(0);
+    for (const t of troncosDoFundo(b.lagoX - 5, b.lagoZ - 5, b.lagoX + 5, b.lagoZ + 5, s)) for (const [x, , z] of eixoDoTronco(t)) {
+      expect(livreEm(x, z)).toBeLessThan(0);
     }
     // A 0,3 u da casca já é água larga (0,6): o tronco não tira os peixes do lago.
     expect(bordaComTroncos(0, 0.46, 3, [[-1, 0, 1, 0, 0.16]])).toBeGreaterThanOrEqual(0.6);

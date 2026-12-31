@@ -4,7 +4,9 @@ import terrenosJson from '../../dados/terrenos.json';
 import { pertoDoEixo, ponteDeCaidas, type FormaCaida } from '../src/sim/caidas';
 import { colisorDaForma, colisoresDe, colisoresLocais, marcarPontes } from '../src/sim/contato';
 import { Corpo, type Defs } from '../src/sim/corpo';
-import { troncoQueSustenta, troncosDoLago, type TroncoDoFundo } from '../src/sim/mapa/fundo_vivo';
+import { foraDoEixo, troncoQueSustenta, troncosDoLago, type TroncoDoFundo } from '../src/sim/mapa/fundo_vivo';
+import { fundoDoLago } from '../src/sim/mapa/fundo_lago';
+import type { Bacia } from '../src/sim/mapa/hidrografia';
 import { alturaProcedural, baciasDoRelevo } from '../src/sim/mapa/relevo';
 import { Mundo, type Terrenos } from '../src/sim/mundo';
 import { Rng } from '../src/sim/rng';
@@ -25,6 +27,8 @@ describe('em que tronco do lago se sobe', () => {
       if (t.tipo === 'flutua') expect(f).not.toBeNull();
       if (!f) continue;
       pontes++;
+      // A linha em que ela anda corre por cima da madeira que se vê.
+      expect(foraDoEixo(t, f)).toBeLessThan(0.75 * f.raio);
       const chao = (x: number, z: number): number => alturaProcedural(x, z, s), agua = (sobe: number) => (x: number, z: number): number => Math.max(0, t.agua.nivel + sobe - chao(x, z));
       for (const k of [0.05, 0.3, 0.5, 0.7, 0.95]) {
         const x = f.x0 + (f.x1 - f.x0) * k, z = f.z0 + (f.z1 - f.z0) * k, topo = ponteDeCaidas([f], x, z, chao, agua(0));
@@ -36,6 +40,14 @@ describe('em que tronco do lago se sobe', () => {
     }
     expect(pontes).toBeGreaterThan(2);
   });
+});
+
+it('outra cópia do mesmo lago dá os mesmos troncos: a memória das bacias o solta e o refaz', () => {
+  const lago = baciasDoRelevo(370, 116, 398, 144, 42).find((b) => Math.hypot(b.lagoX - 384, b.lagoZ - 130) < 2)!, certos = troncosDoLago(lago, 42);
+  expect(certos.length).toBeGreaterThan(0);
+  const copia: Bacia = { ...lago };
+  expect(fundoDoLago(copia, 42)).toBe('lodo');
+  expect(troncosDoLago(copia, 42)).toEqual(certos);
 });
 
 /** Um tronco de (8; 4,5) a (12; 4,5) num lago sem margem à vista, com a água a 1 e o topo a 1,15. */

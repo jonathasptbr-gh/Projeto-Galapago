@@ -7,7 +7,7 @@
  */
 import { TAMANHO_CHUNK } from './campo';
 import type { AguaFixa, Bacia } from './hidrografia';
-import { fundoDoLago, lodoEm } from './fundo_lago';
+import { fundoDoLago, lodoEm, mesmoLago } from './fundo_lago';
 import { aguaComBordaEm, aguaPodeTocarArea, alturaProcedural, baciasDoRelevo, lagoDoRelevo } from './relevo';
 import { hash2, ruidoValor } from './ruido';
 import { MOLDES_DO_FUNDO, EIXOS_DO_TRONCO, FEITIOS_DEITADOS, FEITIOS_RETOS, TOCO, TRONCO_DO_FUNDO, VARIANTES_GALHO_DO_FUNDO, type FormaDoFundo, type MoldeDoFundo } from '../fundo_malha';
@@ -76,6 +76,8 @@ const TENTATIVAS = 32;
 /** Quanto (u) o alto do tronco passa da água para se andar nele, e o menor trecho assim. */
 const FORA_PARA_ANDAR = 0.06;
 const TRECHO_DE_APOIO = 0.7;
+/** Quanto do raio o eixo do tronco pode sair da linha em que ela anda. */
+const TORTO_NO_APOIO = 0.6;
 /** A altura (u) do colisor do apoio: baixo o bastante para nunca barrar quem nada. */
 const ALTURA_DO_APOIO = 0.1;
 /** Quanto do raio o pé do tronco se enterra na lama. */
@@ -135,7 +137,7 @@ function sortearTronco(b: Bacia, tipos: typeof TIPOS, r: () => number, semente: 
   const { tipo, longo, raio: raios, sai } = tipos.find((t) => (u -= t.parte) < 0) ?? tipos[0];
   const giro = r() * TAU, raio = naFaixa(raios, r()), fora = naFaixa(sai, r()), feitio = r(), tom = r(), pende = r(), de = r();
   const no = noLodo('tronco', x, z, semente, 0.5, 0.5);
-  if (!no || lagoDoRelevo(x, z, semente)?.bacia !== b) return null;
+  if (!no || !mesmoLago(lagoDoRelevo(x, z, semente)?.bacia, b)) return null;
   const nivel = no.agua.nivel, comum = { tipo, raio, agua: no.agua, tom };
   if (tipo === 'toco') {
     // De pé, um pouco tombado para um lado.
@@ -148,13 +150,16 @@ function sortearTronco(b: Bacia, tipos: typeof TIPOS, r: () => number, semente: 
   if (pontas.some((p) => !p.agua || p.borda < 0.2)) return null;
   const deitado = (e: number, grosso: number): number => alturaProcedural(pontas[e].px, pontas[e].pz, semente) + grosso * raio * (1 - ENTERRA);
   const boia = tipo === 'flutua', ponta = TRONCO_DO_FUNDO.ponta / TRONCO_DO_FUNDO.raio;
-  return {
+  const t: TroncoDoFundo = {
     ...comum,
     a: [pontas[0].px, boia ? Math.max(deitado(0, 1), nivel + fora) : deitado(0, 1), pontas[0].pz],
     b: [pontas[1].px, boia ? Math.max(deitado(1, ponta), nivel + fora + 0.06 * (pende - 0.3)) : tipo === 'encostado' ? nivel + fora : deitado(1, ponta), pontas[1].pz],
     // O que boia é reto, para se andar nele; os outros, quase sempre tortos.
     variante: boia ? Math.floor(feitio * FEITIOS_RETOS) : 1 + Math.floor(feitio * (FEITIOS_DEITADOS - 1)),
   };
+  // O encostado torto demais no trecho em que se anda vira um dos retos.
+  const apoio = troncoQueSustenta(t);
+  return apoio && foraDoEixo(t, apoio) > TORTO_NO_APOIO * apoio.raio ? { ...t, variante: Math.floor(feitio * FEITIOS_RETOS) } : t;
 }
 
 const TRONCOS = new WeakMap<Bacia, readonly TroncoDoFundo[]>();
@@ -180,21 +185,42 @@ export function troncosDoLago(b: Bacia, semente: number): readonly TroncoDoFundo
   return out;
 }
 
-const alto = (t: TroncoDoFundo, k: number): number => t.a[1] + (t.b[1] - t.a[1]) * k + t.raio * TRONCO_MEDIO;
-/** O raio médio do tronco, em partes do raio no pé. */
-const TRONCO_MEDIO = (TRONCO_DO_FUNDO.raio + TRONCO_DO_FUNDO.ponta) / 2 / TRONCO_DO_FUNDO.raio;
+/** O meio do tronco e os três eixos do molde, já na escala. */
+function lugarDoTronco({ a, b, raio }: TroncoDoFundo): { x: number; y: number; z: number; eixos: [V3, V3, V3] } {
+  const longo = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) / (2 * TRONCO_DO_FUNDO.meio);
+  return { x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2, z: (a[2] + b[2]) / 2, eixos: aoLongo(a, b, raio / TRONCO_DO_FUNDO.raio, longo) };
+}
+
+/** O eixo desenhado do tronco, do pé à ponta: x, y, z e o raio em cada ponto. */
+export function eixoDoTronco(t: TroncoDoFundo): number[][] {
+  const { x, y, z, eixos } = lugarDoTronco(t);
+  return EIXOS_DO_TRONCO[t.variante].map(({ centro, raio }) => [...[x, y, z].map((v, e) => v + centro.reduce((n, c, i) => n + c * eixos[i][e], 0)), (raio * t.raio) / TRONCO_DO_FUNDO.raio]);
+}
+
+/** De quantas partes de cada trecho do eixo se lê o que passa da água. */
+const PARTES = 5;
+function pontosDoEixo(t: TroncoDoFundo): number[][] {
+  const eixo = eixoDoTronco(t);
+  return Array.from({ length: (eixo.length - 1) * PARTES + 1 }, (_, k) => {
+    const s = Math.min(eixo.length - 2, Math.floor(k / PARTES)), f = k / PARTES - s;
+    return eixo[s].map((v, e) => v + (eixo[s + 1][e] - v) * f);
+  });
+}
 
 /** O trecho do tronco em que se anda: o que passa da água, se é comprido o bastante. O toco não sustenta. */
 export function troncoQueSustenta(t: TroncoDoFundo): FormaCaida | null {
   if (t.tipo === 'toco' || t.tipo === 'afundado') return null;
-  const PARTES = 20, fora = (k: number): boolean => alto(t, k / PARTES) >= t.agua.nivel + FORA_PARA_ANDAR;
-  let de = 0;
-  while (de <= PARTES && !fora(de)) de++;
-  let ate = PARTES;
-  while (ate > de && !fora(ate)) ate--;
-  const em = (e: number, k: number): number => t.a[e] + ((t.b[e] - t.a[e]) * k) / PARTES, raio = t.raio * TRONCO_MEDIO;
-  if (ate <= de || Math.hypot(em(0, ate) - em(0, de), em(2, ate) - em(2, de)) < TRECHO_DE_APOIO) return null;
-  return { tipo: 'antiga', x0: em(0, de), y0: em(1, de), z0: em(2, de), x1: em(0, ate), y1: em(1, ate), z1: em(2, ate), raio, altura: ALTURA_DO_APOIO, naAgua: true };
+  const fora = pontosDoEixo(t).filter(([, y, , raio]) => y + raio >= t.agua.nivel + FORA_PARA_ANDAR);
+  if (fora.length < 2) return null;
+  const [x0, y0, z0] = fora[0], [x1, y1, z1] = fora[fora.length - 1], raio = fora.reduce((n, p) => n + p[3], 0) / fora.length;
+  if (Math.hypot(x1 - x0, z1 - z0) < TRECHO_DE_APOIO) return null;
+  return { tipo: 'antiga', x0, y0, z0, x1, y1, z1, raio, altura: ALTURA_DO_APOIO, naAgua: true };
+}
+
+/** Quanto (u, no plano) o eixo desenhado se afasta da linha do apoio `f`, no trecho dela. */
+export function foraDoEixo(t: TroncoDoFundo, f: FormaCaida): number {
+  const e = pontosDoEixo(t), dx = f.x1 - f.x0, dz = f.z1 - f.z0, l2 = dx * dx + dz * dz;
+  return Math.max(0, ...e.filter(([x, , z]) => { const k = ((x - f.x0) * dx + (z - f.z0) * dz) / l2; return k >= 0 && k <= 1; }).map(([x, , z]) => distAoSegmento(x, z, f.x0, f.z0, f.x1, f.z1)));
 }
 
 /** Os lugares da grade de `forma` cujo ponto cai no retângulo. */
@@ -250,12 +276,11 @@ const girado = (a: number, largo: number, alto: number): [V3, V3, V3] => {
 function pecasDoFundo(x0: number, z0: number, x1: number, z1: number, semente: number): Peca[] {
   const out: Peca[] = [];
   for (const t of troncosDoFundo(x0, z0, x1, z1, semente)) {
-    const { a, b, agua } = t, escala = t.raio / TRONCO_DO_FUNDO.raio, longo = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) / (2 * TRONCO_DO_FUNDO.meio);
-    const x = (a[0] + b[0]) / 2, y = (a[1] + b[1]) / 2, z = (a[2] + b[2]) / 2, eixos = aoLongo(a, b, escala, longo);
+    const { x, y, z, eixos } = lugarDoTronco(t);
     // O eixo torto, trecho a trecho: quem nada desvia do que se vê.
-    const eixo = EIXOS_DO_TRONCO[t.variante].map(({ centro, raio }) => [x + centro.reduce((n, v, e) => n + v * eixos[e][0], 0), z + centro.reduce((n, v, e) => n + v * eixos[e][2], 0), raio * escala]);
-    const trechos = eixo.slice(1).flatMap(([bx, bz], k) => [eixo[k][0], eixo[k][1], bx, bz, eixo[k][2]]);
-    out.push({ forma: 'tronco', variante: t.variante, x, y, z, eixos, cor: entre(MADEIRA, t.tom), agua, tronco: trechos, apoio: troncoQueSustenta(t) });
+    const eixo = eixoDoTronco(t);
+    const trechos = eixo.slice(1).flatMap(([bx, , bz], k) => [eixo[k][0], eixo[k][2], bx, bz, eixo[k][3]]);
+    out.push({ forma: 'tronco', variante: t.variante, x, y, z, eixos, cor: entre(MADEIRA, t.tom), agua: t.agua, tronco: trechos, apoio: troncoQueSustenta(t) });
   }
   for (const { x, z, r } of lugares('galho', x0, z0, x1, z1, semente)) {
     const no = noLodo('galho', x, z, semente, r(3) / CHANCE_DO_GALHO, 0.25);

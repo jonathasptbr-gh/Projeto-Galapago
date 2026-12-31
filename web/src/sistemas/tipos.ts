@@ -264,6 +264,8 @@ export interface FaceDaCriatura {
   nado(): number;
   /** Com a habilidade ÁGUA, correndo, ela pisa na lâmina. */
   correSobreAgua(): boolean;
+  /** Está no ar, ou andando num tronco-ponte ou numa travessia? */
+  subiu(): boolean;
   /** O comprimento dela agora, em px da simulação. */
   comprimento(): number;
 }

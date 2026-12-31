@@ -86,12 +86,21 @@ export function criarChao(jogo: Pick<Jogo, 'janela' | 'cena' | 'criatura' | 'mud
     return i < 0 ? 0 : jogo.janela.agua.agua[i];
   }
 
+  /** Ela subiu num tronco do lago (seguindo-o, ou caindo do pulo) e ainda está nele: quem o cruza nadando segue na água. */
+  let noTronco = false;
+  const naPonte = (x: number, z: number, formas: readonly FormaCaida[]): number | null => (formas.length ? ponteDeCaidas(formas, x, z, leito, funduraCrua) : null);
+  function verTronco(): void {
+    if (jogo.criatura.subiu()) noTronco = true;
+    else if (noTronco) {
+      const { x, y } = local(jogo.criatura.corpo.pos);
+      noTronco = naPonte(x, y, jogo.cena.pontes()) !== null;
+    }
+  }
+
   const caidas = (): readonly FormaCaida[] => jogo.cena.caidas();
   /** R6: o topo do tronco caído que é ponte em (x, z) (sobre a água ou uma vala), ou `null`. */
   function ponte(x: number, z: number): number | null {
-    const formas = jogo.cena.pontes();
-    if (!formas.length) return null;
-    return ponteDeCaidas(formas, x, z, leito, funduraCrua);
+    return naPonte(x, z, noTronco ? jogo.cena.pontes() : caidas());
   }
   /** PT1: o topo da pedra de travessia em (x, z), ou `null`. */
   function topoDaPedra(x: number, z: number): number | null {
@@ -152,7 +161,7 @@ export function criarChao(jogo: Pick<Jogo, 'janela' | 'cena' | 'criatura' | 'mud
     if (igual && Math.abs(tempo - posto.relidaS) < RELE_PONTES_S) return;
     posto.relidaS = tempo;
     // B44b: o tronco caído sobre água ou vala (a ponte do R6) vai marcado: ela sobe nele
-    const marcada = marcarPontes(lista, (x, z) => ponte(x, z) !== null);
+    const marcada = marcarPontes(lista, (x, z) => naPonte(x, z, jogo.cena.pontes()) !== null);
     if (igual && !pontesMudaram(posto.marcada, marcada)) return;
     colisoresDe(mundo).definir('flora', colisoresLocais(marcada, origem, PX));
     Object.assign(posto, { lista, mundo, ox: origem.x, oz: origem.y, marcada, travessias: marcada.filter((c) => c.tipo === 'travessia' && c.ponte) });
@@ -171,6 +180,7 @@ export function criarChao(jogo: Pick<Jogo, 'janela' | 'cena' | 'criatura' | 'mud
       const onde = agora === antes ? [] : lajesMudadasDesde(antes);
       if (!onde || onde.length) jogo.avisar.lajes({ onde });
       contato();
+      verTronco();
     },
     contato,
     lajes: { topo: alturaDaLajeEm, sob: lajeSob, versao: versaoDasLajes, desde: lajesMudadasDesde },

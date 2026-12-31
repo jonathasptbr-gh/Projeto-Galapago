@@ -26,6 +26,9 @@ const ENTRA_NO_RIO = 5;
 const LAGOA_SOLTA: readonly [number, number] = [0.3, 1.3];
 const LAVA: readonly [number, number] = [0.15, 0.5];
 
+/** É o mesmo lago? A memória das bacias é curta: a de um lago pode sair e voltar noutra cópia no meio de uma conta. */
+export const mesmoLago = (a: Bacia | undefined, b: Bacia): boolean => !!a && a.gx === b.gx && a.gz === b.gz;
+
 /** Quanto da volta do lago `b` pede cada fundo, entre os rumos que votam (soma 1). */
 export function votosDaVolta(b: Bacia, semente: number): Record<FundoDoLago, number> {
   const votos: Record<FundoDoLago, number> = { lodo: 0, folhas: 0, plantas: 0, pedra: 0 };
@@ -35,7 +38,7 @@ export function votosDaVolta(b: Bacia, semente: number): Record<FundoDoLago, num
     let r = b.raioLago * 0.5;
     for (let c = 0; r < b.raioLago * 2 + LONGE; r += Math.max(0.5, c + LONGE)) {
       const lago = lagoDoRelevo(b.lagoX + dx * r, b.lagoZ + dz * r, semente);
-      if (!lago || lago.bacia !== b || lago.contorno <= -LONGE) break;
+      if (!lago || !mesmoLago(lago.bacia, b) || lago.contorno <= -LONGE) break;
       c = lago.contorno;
     }
     // A margem não vota: ela é da água, não do lugar.

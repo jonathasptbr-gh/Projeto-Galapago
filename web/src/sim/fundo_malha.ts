@@ -49,8 +49,8 @@ function moldar(o: Oficina): MoldeDoFundo {
  * comprimento e o raio no pé deles. O último é o toco, de pé: a ponta grossa embaixo, com raízes em volta.
  */
 const FEITIOS: readonly { torto: number; galhos: readonly (readonly [number, number, number])[]; toco?: true }[] = [
-  { torto: 0.06, galhos: [[0.3, 0.75, 0.055], [0.64, 0.3, 0.045]] },
-  { torto: -0.12, galhos: [[0.22, 0.3, 0.05], [0.5, 0.95, 0.06], [0.82, 0.6, 0.045]] },
+  { torto: 0.04, galhos: [[0.3, 0.75, 0.055], [0.64, 0.3, 0.045]] },
+  { torto: -0.08, galhos: [[0.22, 0.3, 0.05], [0.5, 0.95, 0.06], [0.82, 0.6, 0.045]] },
   { torto: 0.62, galhos: [[0.4, 0.4, 0.055], [0.72, 0.7, 0.05]] },
   { torto: -0.4, galhos: [[0.35, 0.5, 0.055], [0.5, 1, 0.06], [0.68, 0.75, 0.05], [0.85, 0.4, 0.04]] },
   { torto: 0.3, galhos: [[0.46, 1.35, 0.1], [0.75, 0.35, 0.045]] },
