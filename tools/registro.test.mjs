@@ -5,7 +5,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { A_MAO, conferirMensagem, contar, julgar, leitura, mediana, pareceConserto, registro, relatorio, zPostos, zProporcao } from './registro.mjs';
+import { A_MAO, conferirMensagem, contar, julgar, leitura, mediana, MINIMO, pareceConserto, registro, relatorio, zProporcao } from './registro.mjs';
 
 const RAIZ = path.resolve(import.meta.dirname, '..');
 const arq = (f, linhas = 100, estado = 'M', mais = 1) => ({ f, estado, mais, linhas: estado === 'D' ? null : linhas });
@@ -29,15 +29,16 @@ test('conserto também se acha pelo que deixou de acontecer; o da revisão não 
   for (const t of ['Lago novo', 'mais folhas, não menos', 'Sombra: consertos da revisão da mistura', 'Lote 4 da revisão: conserto da água']) assert.ok(!pareceConserto(t), t);
 });
 
-test('o gancho recusa só o que falta com certeza e nunca o que não é do jogo', () => {
-  const jogo = ['web/src/a.ts'];
-  assert.match(conferirMensagem('conserta o rio', jogo).recusa, /falta a linha `Causa:`/);
-  assert.match(conferirMensagem('lago novo\n\nCausa: distração', ['docs/a.md']).recusa, /fora da lista/);
-  assert.deepEqual(conferirMensagem('conserta o rio\n\nCausa: conta errada', jogo), {});
-  assert.deepEqual(conferirMensagem('conserta o rio\n\nCausa: não é defeito', jogo), {});
-  assert.deepEqual(conferirMensagem('conserta o guia', ['docs/a.md', 'web/tests/a.test.ts']), {});
-  assert.deepEqual(conferirMensagem('Revert "conserta o rio"', jogo), {});
-  assert.deepEqual(Object.keys(conferirMensagem('lago novo', jogo)), ['avisa']);
+test('o gancho pede a linha em toda mudança do jogo e nunca no resto', () => {
+  const jogo = ['docs/a.md', 'web/src/a.ts'];
+  for (const t of ['conserta o rio', 'a água volta ao lago']) assert.match(conferirMensagem(t, jogo), /pede uma linha/);
+  assert.match(conferirMensagem('lago novo\n\nCausa: distração', jogo), /fora da lista/);
+  for (const l of ['Causa: conta errada', 'Causa: não é defeito', 'Conteúdo: planta, junco']) assert.equal(conferirMensagem(`rio\n\n${l}`, jogo), null);
+  assert.equal(conferirMensagem('conserta o guia\n\nCausa: a rede caiu', ['docs/a.md', 'web/tests/a.test.ts']), null);
+  for (const t of ['Revert "conserta o rio"', 'Reapply "conserta o rio"', 'fixup! conserta', 'squash! conserta']) {
+    assert.equal(conferirMensagem(t, jogo), null);
+    assert.ok(!pareceConserto(t), t);
+  }
 });
 
 test('um período: consertos por lugar, causas, leitura do que já existia e conteúdo somado pelo nome', () => {
@@ -59,45 +60,48 @@ test('um período: consertos por lugar, causas, leitura do que já existia e con
   assert.deepEqual(p.leitura.maior, [3000, 500, 500, 50, 3001, 3001]);
   assert.deepEqual(p.leitura.soma, [3200, 500, 500, 50, 3096, 3091]);
   assert.deepEqual(p.conteudos, [{ tipo: 'sistema', nome: 'poeira', commits: 2, dado: 1, novo: 1, indice: 1, sistema: 1, main: 9, total: 4 }]);
-  assert.deepEqual([p.semLinha, p.novoSemLinha], [2, 1]);
+  assert.deepEqual([p.incertos, p.novoSemLinha], [2, 1]);
 });
 
-test('a estatística: mediana, proporção e postos, com o sinal de menos quando cai', () => {
+test('a estatística: mediana e proporção, com o sinal de menos quando cai', () => {
   assert.deepEqual([mediana([3, 1, 2]), mediana([4, 1, 2, 3]), mediana([])], [2, 2.5, null]);
   assert.ok(Math.abs(zProporcao(50, 100, 30, 100) + 2.887) < 0.001);
-  // Conferido à mão: U = 0 em 3 × 3, erro √5,25.
-  assert.ok(Math.abs(zPostos([4, 5, 6], [1, 2, 3]) + 4.5 / Math.sqrt(5.25)) < 1e-9);
-  assert.equal(zPostos([1, 1], [1, 1]), 0);
   assert.deepEqual([-1.96, -1.95, 1.95, 1.96].map(leitura), ['caiu', 'igual, dentro do acaso', 'igual, dentro do acaso', 'subiu']);
 });
 
-/** 100 mudanças, com `k` consertos de `arquivos` arquivos com `linhas` linhas cada. */
-const periodo = (k, arquivos, linhas, causa) => contar([
-  ...varios(k, i => c(`conserta ${i}${causa ? `\n\nCausa: ${causa(i)}` : ''}`, ...varios(arquivos, j => arq(`web/src/${j}.ts`, linhas)))),
-  ...varios(100 - k, () => c('lago', ...varios(arquivos, j => arq(`web/src/${j}.ts`, linhas)))),
+/** `total` mudanças: as causas dadas, uma por conserto, `mudas` sem linha nenhuma e o resto declarado como não defeito. */
+const periodo = (total, causas, mudas = 0) => contar([
+  ...causas.map(q => c(`a água volta\n\nCausa: ${q}`, arq('web/src/a.ts'))),
+  ...varios(mudas, () => c('a água volta', arq('web/src/a.ts'))),
+  ...varios(total - causas.length - mudas, () => c('lago\n\nCausa: não é defeito', arq('web/src/a.ts'))),
 ]);
-const lidas = (a, b) => julgar(a, b).map(m => m.leitura);
+/** Antes: 1.000 mudanças e 140 consertos pelo título; à mão, 77, 27 e 16. */
+const ANTES = contar([...varios(140, () => c('conserta', arq('web/src/a.ts'))), ...varios(860, () => c('lago', arq('web/src/a.ts')))]);
+const lidas = agora => julgar(ANTES, agora).map(m => m.leitura);
+const N = { antes: 'a', agora: 'b' }, IGUAL = 'igual, dentro do acaso';
 
-test('o julgamento pode sair contra a divisão, a favor ou sem conclusão', () => {
-  const antes = periodo(90, 4, 1000);
-  const causa = q => i => (i % 2 ? q : 'dois donos');
-  // A base à mão (77, 27 e 16) sobre 100 mudanças: 77 a 90 consertos, 27 e 16.
-  assert.deepEqual(lidas(antes, periodo(30, 2, 300, i => (i ? 'outra' : 'esquecimento'))), ['caiu', 'caiu', 'caiu', 'caiu', 'caiu', 'caiu']);
-  const pior = periodo(99, 9, 2000, causa('pergunta repetida'));
-  assert.deepEqual(lidas(antes, pior), ['subiu', 'subiu', 'subiu', 'subiu', 'subiu', 'subiu']);
-  assert.match(relatorio(antes, pior, { antes: 'a', agora: 'b' }), /CONCLUSÃO: a favor da divisão 0, contra 6, sem diferença 0, sem casos para dizer 0/);
-  // Entre o que se contou à mão e o que o título achava, ninguém sabe.
-  assert.equal(lidas(antes, periodo(A_MAO.defeitos, 4, 1000))[0], 'igual, dentro do acaso');
+test('o placar pode sair a favor da divisão, contra ela ou sem diferença', () => {
+  assert.deepEqual(lidas(periodo(1000, varios(20, () => 'outra'))), ['caiu', 'caiu', 'caiu']);
+  const pior = periodo(1000, varios(200, i => (i % 2 ? 'esquecimento' : 'pergunta repetida')));
+  assert.deepEqual(lidas(pior), ['subiu', 'subiu', 'subiu']);
+  assert.match(relatorio(ANTES, pior, [ANTES, ANTES], N), /CONCLUSÃO: a favor da divisão 0, contra 3, sem diferença 0, sem resposta 0/);
+  // Entre o que se contou à mão e o que o título achava, ninguém sabe: 120 é mais que 77 e não é mais que 140.
+  assert.equal(lidas(periodo(1000, varios(120, () => 'outra')))[0], IGUAL);
+  assert.deepEqual(lidas(periodo(1000, [...varios(27, () => 'dois donos'), ...varios(16, () => 'pergunta repetida'), ...varios(A_MAO.defeitos - 43, () => 'outra')])), [IGUAL, IGUAL, IGUAL]);
 });
 
-test('poucos casos ou pouca `Causa:` não concluem', () => {
-  const antes = periodo(90, 4, 1000);
-  assert.match(lidas(antes, periodo(30, 2, 300, i => (i < 23 ? 'outra' : 'x')))[1], /^só 77% dos consertos/);
-  assert.match(lidas(antes, periodo(30, 2, 300))[1], /^poucos casos: 0 de 20/);
-  assert.match(lidas(antes, periodo(19, 2, 300, () => 'outra'))[3], /^poucos casos: 19 de 20 consertos/);
-  const vazio = contar([]);
-  assert.ok(lidas(antes, vazio).every(l => l.startsWith('poucos casos')));
-  assert.match(relatorio(antes, vazio, { antes: 'a', agora: 'b' }), /CONCLUSÃO: ainda não dá para concluir/);
+test('mudança que não diz o que é impede o "caiu", e poucas mudanças impedem tudo', () => {
+  const causas = varios(20, () => 'outra');
+  for (const l of lidas(periodo(1000, causas, 100))) assert.match(l, /^parece ter caído, mas 100 mudança/);
+  assert.deepEqual(lidas(periodo(1000, causas, 1)), ['caiu', 'caiu', 'caiu']);
+  // O conserto que o título entrega e que não diz a causa conta em cada causa, e uma vez só no total.
+  const semCausa = contar([...varios(30, () => c('conserta', arq('web/src/a.ts'))), ...varios(970, () => c('x\n\nCausa: não é defeito', arq('web/src/a.ts')))]);
+  assert.deepEqual(lidas(semCausa).map(l => l.slice(0, 6)), ['caiu', 'parece', 'parece']);
+  const ruim = n => periodo(n, varios(n, () => 'esquecimento'));
+  assert.equal(lidas(ruim(MINIMO))[0], 'subiu');
+  assert.ok(lidas(ruim(MINIMO - 1)).every(l => l.startsWith('poucos casos')));
+  assert.ok(MINIMO >= 100);
+  assert.match(relatorio(ANTES, contar([]), [ANTES, ANTES], N), /CONCLUSÃO: ainda não dá para concluir/);
 });
 
 test('no git: a base e o agora pelas datas, as linhas do arquivo no commit, e o gancho no commit de verdade', t => {
@@ -118,24 +122,39 @@ test('no git: a base e o agora pelas datas, as linhas do arquivo no commit, e o 
   };
   const medir = (...a) => JSON.parse(execFileSync('node', ['tools/reavaliar.mjs', '--registro', '--json', ...a], { cwd: raiz, encoding: 'utf8' }));
   git(['init', '-q', '-b', 'main']);
-  commit('web/src/água.ts', 'a\n', 'rio', '2026-12-10T12:00:00Z');
-  commit('web/src/água.ts', 'a\nb\nc\n', 'mar', '2026-12-20T12:00:00Z');
-  commit('web/src/água.ts', 'a\nb\n', 'dia da troca', '2026-12-30T12:00:00Z');
+  assert.equal((git(['add', 'tools']), git(['commit', '-qm', 'ferramentas'], '2026-12-01T12:00:00Z')).status, 0);
+  commit('web/src/água.ts', 'a\n', 'rio\n\nCausa: não é defeito', '2026-12-10T12:00:00Z');
+  commit('web/src/água.ts', 'a\nb\nc\n', 'mar\n\nCausa: não é defeito', '2026-12-20T12:00:00Z');
+  commit('web/src/água.ts', 'a\nb\n', 'dia da troca\n\nCausa: não é defeito', '2026-12-30T12:00:00Z');
   const recusado = commit('web/src/água.ts', 'a\nb\nc\nd\n', 'conserta o rio');
   assert.equal(recusado.status, 1);
-  assert.match(recusado.stderr, /falta a linha `Causa:`/);
+  assert.match(recusado.stderr, /pede uma linha/);
   assert.equal(git(['commit', '-qm', 'conserta o rio\n\nCausa: dois donos']).status, 0);
-  const aviso = commit('web/src/b.ts', 'b\n', 'lago novo');
-  assert.equal(aviso.status, 0);
-  assert.match(aviso.stderr, /sem `Causa:` nem `Conteúdo:`/);
+  assert.equal(git(['commit', '--amend', '-qm', 'conserta o rio']).status, 1, 'o amend só da mensagem não apaga a causa');
+  // Do mais velho ao mais novo: o arquivo que nasce num conteúdo segue novo no commit seguinte dele.
+  for (const texto of ['b\n', 'b\nb\n']) assert.equal(commit('web/src/b.ts', texto, 'lago\n\nConteúdo: sistema, lago').status, 0);
   const j = medir();
-  assert.deepEqual([j.antes.mudancas, j.antes.leitura.maior, j.agora.mudancas, j.agora.leitura.maior], [1, [3], 2, [4]]);
+  assert.deepEqual([j.antes.mudancas, j.antes.leitura.maior, j.agora.mudancas, j.agora.leitura.maior], [1, [3], 3, [4, 2]]);
   assert.deepEqual([j.agora.consertos.n, j.agora.causas.donos], [1, 1]);
+  assert.deepEqual(j.agora.conteudos.map(g => [g.novo, g.sistema]), [[1, 0]]);
   assert.equal(medir('--ate', '2027-01-01').agora.mudancas, 0);
+  const erro = (...a) => spawnSync('node', ['tools/reavaliar.mjs', ...a], { cwd: raiz, encoding: 'utf8' });
+  assert.match(erro('--registro', '--dias', '3').stderr, /não --dias/);
+  assert.match(erro('--registro', '--ate', '2026-12-01').stderr, /antes de --desde/);
+  assert.match(erro('--desde', '2026-12-01').stderr, /são do --registro/);
   // O merge leva título de conserto sem registro: os commits dele já o trazem.
   git(['checkout', '-qb', 'lado', 'HEAD~1']);
-  commit('web/src/c.ts', 'c\n', 'mata nova');
+  commit('web/src/c.ts', 'c\n', 'mata\n\nCausa: não é defeito');
+  // Mudar de nome é sair de um lugar e nascer noutro.
+  git(['mv', 'web/src/c.ts', 'web/src/d.ts']);
+  assert.equal(git(['commit', '-qm', 'muda\n\nConteúdo: corpo, d']).status, 0);
   git(['checkout', '-q', 'main']);
   assert.equal(git(['merge', '--no-ff', '-m', 'conserta tudo', 'lado']).status, 0);
-  assert.equal(medir().agora.mudancas, 3);
+  assert.equal(medir().agora.mudancas, 5);
+  assert.equal(medir().agora.conteudos.find(g => g.nome === 'd').novo, 1);
+  const raso = path.join(raiz, 'raso');
+  git(['clone', '-q', '--depth', '1', `file://${raiz}`, raso]);
+  const r = spawnSync('node', [path.join(raiz, 'raso/tools/reavaliar.mjs'), '--registro'], { encoding: 'utf8' });
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /unshallow/);
 });

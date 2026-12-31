@@ -25,20 +25,26 @@ import { CAMINHOS_PRODUTO, DOC, PRODUTO, contarCommits, contarRetrabalho, nivelD
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2);
 let dias = 14;
+let pediuDias = false;
 let json = false;
 let registro = false;
 const periodo = {};
 for (let i = 0; i < args.length; i++) {
   const a = args[i];
   if (a === '--json') json = true;
-  else if (a === '--dias') { dias = Number(args[++i]); if (!Number.isFinite(dias) || dias < 1) { console.error('reavaliar: --dias precisa de número ≥ 1'); process.exit(2); } }
+  else if (a === '--dias') { pediuDias = true; dias = Number(args[++i]); if (!Number.isFinite(dias) || dias < 1) { console.error('reavaliar: --dias precisa de número ≥ 1'); process.exit(2); } }
   else if (a === '--registro') registro = true;
   else if (a === '--desde' || a === '--ate') { const d = new Date(args[++i]); if (Number.isNaN(d.getTime())) { console.error(`reavaliar: ${a} precisa de uma data (2026-12-31)`); process.exit(2); } periodo[a.slice(2)] = d.toISOString(); }
   else if (a === '-h' || a === '--help') { console.log('uso: tools/reavaliar.mjs [--dias N] [--json] | --registro [--desde DATA] [--ate DATA] [--json]'); process.exit(0); }
   else { console.error('reavaliar: opção desconhecida ' + a); process.exit(2); }
 }
 
-if (registro) process.exit((await import('./registro.mjs')).rodar({ ...periodo, json }));
+if (registro) {
+  if (pediuDias) { console.error('reavaliar: o --registro usa --desde e --ate, não --dias'); process.exit(2); }
+  const saida = (await import('./registro.mjs')).rodar({ ...periodo, json });
+  await new Promise((ok) => process.stdout.write('', ok)); // num cano, o exit corta o que ainda não saiu
+  process.exit(saida);
+}
 if (Object.keys(periodo).length) { console.error('reavaliar: --desde e --ate são do --registro'); process.exit(2); }
 
 const git = (cmd) => execSync(`git -c safe.directory='*' ${cmd}`, { cwd: RAIZ, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
