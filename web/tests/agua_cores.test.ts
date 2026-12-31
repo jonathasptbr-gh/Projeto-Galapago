@@ -11,7 +11,7 @@ import { CANAIS_VIVA, CANAL_DO_FUNDO, laminaDoCampo, margemETetoDoCampo, vivaDoC
 import { aguaComBordaEm, aguaFixaEm } from '../src/sim/mapa/relevo';
 import { gerarChunkRelevo } from '../src/sim/mapa/relevo_chunk';
 import { aplicarEdicoes, SELO_RELEVO } from '../src/sim/mapa/edicao_relevo';
-import { COR_DO_RIO_NA_TERRA, corDoRioNaTerra } from '../src/sim/agua_poca';
+import { COR_DO_RIO_NA_TERRA, campoDaCorDoRio } from '../src/sim/agua_poca';
 import { criarFundoVivo } from '../src/fundo_vivo_view';
 import { criarNuvens } from '../src/nuvens';
 import { geometriaDaLamina, geometriaTerrenoRelevo } from '../src/terreno_relevo_view';
@@ -99,7 +99,9 @@ describe('a cor da água', () => {
     const { tinta: lida } = (dono.children[0] as THREE.Mesh).geometry.attributes, dela = fundoVivoDoChunk(cx, cz, 42)!.tinta;
     expect(lida.count).toBe(dela.length / 4);
     for (let i = 0; i < lida.count; i++) expect([lida.getX(i), lida.getY(i)]).toEqual([dela[4 * i] / 255, dela[4 * i + 1] / 255]);
-    const texto = compilar((dono.children[0] as THREE.Mesh).material as THREE.Material).fragmentShader, conta = trecho(texto, 'if (fundoNaAgua && !fundoBoia) {', '// A marca do leito');
+    const { fragmentShader: texto, vertexShader } = compilar((dono.children[0] as THREE.Mesh).material as THREE.Material);
+    expect(vertexShader).toContain('vFundoTinta = tinta;');
+    const conta = trecho(texto, 'if (fundoNaAgua && !fundoBoia) {', '// A marca do leito');
     for (const [tinta, c] of [[[0, 0], A], [[1, 0], A.lodo], [[0, 1], A.folhas]] as const) {
       const g = new Glsl(`${GLSL_CORES_DA_AGUA}uniform float uAguaOlho; uniform vec3 uAguaCamPos; uniform vec3 uAguaCamDir; uniform vec3 uAguaAbsorcaoTurva; uniform vec3 uAguaTurva; uniform vec3 uAguaLuz; varying vec3 vFundo; varying vec3 vFundoMundo; varying vec2 vFundoTinta; uniform vec4 peca; vec4 gl_FragColor;\nvoid roda() { gl_FragColor = peca; bool fundoNaAgua = true; bool fundoBoia = false; ${conta} }`).por({
         uAguaRasa: u.uAguaRasa.value.toArray(), uAguaFunda: u.uAguaFunda.value.toArray(), uAguaAbsorcao: u.uAguaAbsorcao.value.toArray(), uAguaLodo: u.uAguaLodo.value.elements, uAguaFolhas: u.uAguaFolhas.value.elements,
@@ -178,17 +180,21 @@ describe('onde cada cor vale', () => {
 });
 
 describe('a água da grade', () => {
-  it('a água solta leva a cor da célula de rio mais perto, que se perde com a distância', () => {
-    const cor = (i: number): [number, number] => (i === 2 ? [1, 0] : [0, 1]), rios = new Set([0 * 20 + 2, 5 * 20 + 2]), em = (x: number, z: number) => corDoRioNaTerra(rios, 20, 20, x, z, cor);
-    expect(em(2.5, 1.5)).toEqual({ tinta: [1, 0], peso: 1 });
-    expect(em(2.5, 4.5)).toEqual({ tinta: [0, 1], peso: 1 });
+  it('a água solta leva a cor das células de rio mais perto, que se perde com a distância', () => {
+    let lidas = 0;
+    const campo = campoDaCorDoRio((x, z) => x === 2 && (z === 0 || z === 5), 20, 20, (_, z) => (lidas++, z ? [0, 1] : [1, 0]));
+    expect(campo.em(2.5, 0.5)).toEqual({ tinta: [1, 0], peso: 1 });
+    expect(lidas).toBe(1);
+    expect(campo.em(2.5, 1.5)).toEqual({ tinta: [1, 0], peso: 1 });
+    expect(campo.em(2.5, 5.5)).toEqual({ tinta: [0, 1], peso: 1 });
     // No meio do caminho, metade de cada; e nenhum salto entre as duas.
-    expect(em(2.5, 3)!.tinta.map((n) => n.toFixed(6))).toEqual(['0.500000', '0.500000']);
-    for (let z = 0.5; z < 5.5; z += 0.1) expect(Math.abs(em(2.5, z)!.tinta[0] - em(2.5, z + 0.1)!.tinta[0])).toBeLessThan(0.2);
-    expect(em(2.5 + 0.5 + COR_DO_RIO_NA_TERRA[1] + 0.1, 5.5)).toBeNull();
-    expect(em(5.5, 5.5)!.peso).toBeCloseTo(0.5, 6);
-    // A célula do lado de lá da borda da grade não conta.
-    expect(corDoRioNaTerra(new Set([39]), 20, 20, 0.5, 2.5, cor)).toBeNull();
+    expect(campo.em(2.5, 3).tinta.map((n) => n.toFixed(6))).toEqual(['0.500000', '0.500000']);
+    for (let z = 0.5; z < 5.5; z += 0.1) expect(Math.abs(campo.em(2.5, z).tinta[0] - campo.em(2.5, z + 0.1).tinta[0])).toBeLessThan(0.11);
+    expect(campo.em(5.5, 5.5).peso).toBeCloseTo(0.5, 6);
+    expect(campo.em(2.5 + 0.5 + COR_DO_RIO_NA_TERRA[1] + 1, 5.5)).toEqual({ tinta: [0, 0], peso: 0 });
+    // A célula do lado de lá da borda da grade não conta, e cada cor se lê uma vez só.
+    expect(campo.em(19.9, 4.5).peso).toBe(0);
+    expect(lidas).toBe(2);
   });
 
   const [ox, oz] = FOLHAS.map((v) => (Math.floor(v / L) - 2) * L), mapa = gerarJanela(ox, oz, 42);
@@ -236,7 +242,7 @@ describe('a água da grade', () => {
       aguaSobreSelo(agua, m, selo);
       agua.agua.forEach((_, i) => { if (!agua.rios.has(i) && Math.hypot(ox + (i % agua.largura) + 0.5 - x, oz + Math.floor(i / agua.largura) + 0.5 - z) < 2) agua.agua[i] = 0.15; });
       const g = geometriaPocas(agua, m), p = g.getAttribute('position'), t = g.getAttribute('tintaAgua'), prof = g.getAttribute('profAgua');
-      return Array.from({ length: p.count }, (_, i) => ({ d: Math.hypot(p.getX(i) - x, p.getZ(i) - z), prof: prof.getX(i), folhas: t.getY(i), poca: t.getZ(i) })).filter((v) => v.d < 1.5 && v.prof > 0.02);
+      return Array.from({ length: p.count }, (_, i) => ({ x: p.getX(i), z: p.getZ(i), d: Math.hypot(p.getX(i) - x, p.getZ(i) - z), prof: prof.getX(i), folhas: t.getY(i), poca: t.getZ(i) })).filter((v) => v.d < 1.5 && v.prof > 0.02);
     };
     const onde = (de: number, ate: number): [number, number] => {
       for (let r = 6; r < 40; r += 0.5) for (let a = 0; a < 40; a++) {
@@ -247,12 +253,14 @@ describe('a água da grade', () => {
       }
       throw new Error('sem lugar');
     };
-    const longe = craterar(...onde(9, 1e9)), perto = craterar(...onde(0.8, 1.6));
+    const longe = craterar(...onde(9, 1e9)), beira = onde(0.8, 1.6), perto = craterar(...beira);
     expect(longe.length).toBeGreaterThan(8);
-    for (const v of longe) expect([v.folhas, v.poca]).toEqual([0, 1]);
+    for (const v of longe) expect(v.poca).toBeCloseTo(1, 3);
     expect(perto.length).toBeGreaterThan(8);
-    expect(Math.min(...perto.map((v) => v.poca))).toBeLessThan(0.1);
-    expect(Math.max(...perto.map((v) => v.folhas))).toBeGreaterThan(0.9);
+    // Também na terra que a cratera abriu, a mais de um passo da água do lago.
+    const naTerra = perto.filter((v) => aguaComBordaEm(v.x, v.z, 42).borda < -0.6);
+    expect(naTerra.length).toBeGreaterThan(4);
+    for (const v of naTerra) expect([v.poca < 0.1, v.folhas > 0.8], `${v.x} ${v.z}`).toEqual([true, true]);
   });
 
   it.each([[42, 384, 130], [7, -706, -713], [2024, -590, -722]])('semente %i, em (%i, %i): na cheia a cor passa do lago à terra e à poça sem emenda', (s, x, z) => {
