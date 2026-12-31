@@ -87,7 +87,9 @@ export class Levantado {
     this.antes = { x: foco.x, z: foco.z };
     for (let i = this.fios.length - 1; i >= 0; i--) if (this.tempo - this.fios[i].nasc >= this.fios[i].vida) this.fios.splice(i, 1);
     this.andar(dt, chao);
-    this.acc = Math.min(16, this.acc + dt * L.candidatos_s * (q.simples ? 0.5 : 1));
+    // A onda do pulo passa depressa: enquanto ela anda, tenta-se mais vezes.
+    const pressa = q.vento.sopro[5] > 0 && q.vento.sopro[4] < L.pulo_s ? L.no_pulo : 1;
+    this.acc = Math.min(24, this.acc + dt * L.candidatos_s * pressa * (q.simples ? 0.5 : 1));
     for (; this.acc >= 1; this.acc--) this.candidato(q, chao);
   }
 
@@ -194,7 +196,7 @@ export class Levantado {
   }
 
   /**
-   * Os fios, `PONTOS_FIO` pontos cada, no formato da névoa do pulo (`AnelDoPulo.preencherNevoa`), com a `cor` (rgb linear) de
+   * Os fios, `PONTOS_FIO` pontos cada, no formato do vapor do pulo (`AnelDoPulo.preencherVapor`), com a `cor` (rgb linear) de
    * cada ponto. A fase é positiva: o corpo granulado da poeira. Devolve quantos.
    */
   preencherFios(origem: { x: number; y: number; z: number }, pos: Float32Array, outro: Float32Array, fita: Float32Array, cor: Float32Array): number {

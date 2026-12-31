@@ -53,6 +53,26 @@ describe('o que o vento levanta de cada chão', () => {
     for (const c of [GRAMADO, chaoDoVento({ terra: 1, neve: 1 })]) expect(r(c)).toMatchObject({ fios: 0, gotas: 0, pedrinhas: 0 });
   });
 
+  it('na onda do pulo o chão em manchas responde mais, a 60 e a 30 quadros', () => {
+    // Uma faixa de 1 m em cada 3: num chão assim, sem a pressa da onda saíam uns 23 fios no pico.
+    const faixas: LeChao = (x) => (Math.abs(x + 90) % 3 < 1 ? SECO : GRAMADO);
+    const pico = (qps: number): number => {
+      let soma = 0;
+      for (let semente = 1; semente <= 16; semente++) {
+        const l = new Levantado(semente);
+        let p = 0;
+        for (let i = 0; i < qps; i++) {
+          l.atualizar({ dt: 1 / qps, foco: O, vento: vento(0, { sopro: Float32Array.from([-1, 0, 1, 0, i / qps, 2.2, 5.5, 0]) }) }, faixas);
+          p = Math.max(p, l.quantos.fios);
+        }
+        soma += p / 16;
+      }
+      return soma;
+    };
+    expect(pico(60)).toBeGreaterThan(29);
+    expect(pico(30)).toBeGreaterThan(0.85 * pico(60));
+  });
+
   it('mais força, mais poeira; mais umidade, menos', () => {
     const fios = (f: number, umidade: number, base = 0.2): number => rodar(12, () => vento(f, { base }), { ...SECO, umidade }).fios;
     const normal = fios(1.2, 0);

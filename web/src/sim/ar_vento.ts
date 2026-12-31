@@ -185,8 +185,9 @@ export class SoltasNoVento {
       const tom = 0.72 + 0.5 * ((sorteio * 13) % 1);
       return { modo: MODO_PECA.folhaSeca, umido: lugar.umidade, cor: a.map((v, k) => (v + (b[k] - v) * MEDIA_DO_ATLAS.veio) * tom) };
     }
-    // Quem pinta é o shader da grama (`ar_vento_view`): aqui vão a mancha do lugar e o tufo.
-    return { modo: copa ? MODO_PECA.folhaDoCapim : MODO_PECA.capim, umido: lugar.umidade, cor: [lugar.quente, sorteio, tintaDaPeca(lugar.campo, 0)] };
+    // Quem pinta é o shader da grama (`ar_vento_view`): aqui vão as manchas do lugar, o tufo e a luz por trás.
+    const [de, ate] = dados.anel_pulo.pecas.brilho;
+    return { modo: copa ? MODO_PECA.folhaDoCapim : MODO_PECA.capim, umido: lugar.umidade, cor: [lugar.quente, sorteio, tintaDaPeca(lugar.campo, de + (ate - de) * ((sorteio * 17) % 1))] };
   }
 
   /** As cores da folha desta copa: no outono, as da espécie (`folhas_especie`). */
