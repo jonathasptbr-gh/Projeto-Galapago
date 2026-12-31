@@ -1,11 +1,11 @@
 # Roadmap
 
-Lista única do que fazer; é a tela do operador. O método está no [protocolo](PROTOCOLO-AGENTES.md) e as regras do produto no [contrato](../AGENTS.md#regras-do-produto). O feito está nos guias.
+Lista única, a tela do operador. Método no [protocolo](PROTOCOLO-AGENTES.md); regras do produto no [contrato](../AGENTS.md#regras-do-produto); o feito, nos guias.
 
 ## Agora
 
-- **Ordem (operador):** a [organização](estudos/organizacao/README.md); CM1 e CM2; o **esqueleto do jogo novo, de ponta a ponta** e cru; e, só depois do teste dele, mecânicas novas, mapas e retoques. **Em paralelo** (operador, 31/12) o que não mexe nos mesmos arquivos, também entre uma etapa e a seguinte.
-- **A divisão do arquivo central rende?** (operador) Contas em 14 e 28/01, com `tools/reavaliar.sh --registro`.
+- **Ordem (operador):** CM1 e CM2; o **esqueleto do jogo novo, de ponta a ponta** e cru; e, só depois do teste dele, mecânicas novas, mapas e retoques. **Em paralelo** (operador) o que não mexe nos mesmos arquivos, também entre uma etapa e a seguinte.
+- **A organização rendeu?** (operador) Contas em 14 e 28/01, com `tools/reavaliar.sh --registro`: de 77 consertos, 27 de esquecimento ou dois donos (meta: metade) e 16 de pergunta repetida (meta: 1 em 20).
 - **CM1, [contornos macios](estudos/contornos-macios/README.md)**, depois **CM2, [água cristalina](estudos/agua-cristalina/README.md)** (operador): aprovados; o lago comum não afunda.
 - **Meta atual:** a [de folga](../AGENTS.md#regras-do-produto) (os 60 em todo lugar, cumpridos). **Objetivo final:** 60 reais o tempo todo, sem travada, e uns 100 de potencial em todos os lugares. S20 FE: só teste eventual (operador).
 - **S24 em economia de energia, quente e sem limite:** com a ordem nova das copas, na pior volta, sombra 66, lago 79, montanha 83, mata 84, tudo junto 94. Na corrida, 12 engasgos de 33 ms. **Falta** repetir com dois mapas de sombra e olhar o PÔR DO SOL.
@@ -20,7 +20,7 @@ Lista única do que fazer; é a tela do operador. O método está no [protocolo]
 
 ## Bugs
 
-Os relatados pelo operador e os defeitos que as sessões acham; cada um sai da tabela quando a correção publica.
+Do operador e das sessões; saem quando a correção publica.
 
 | # | bug | onde | estado |
 |---|-----|------|--------|
@@ -31,7 +31,7 @@ Os relatados pelo operador e os defeitos que as sessões acham; cada um sai da t
 | B106 | planta baixa da mata, de folhas pequenas, escuras e pontudas, sem galho nem haste que as segure: as folhas parecem soltas no ar (operador, com foto). Espécie a confirmar; suspeita: azevinho | flora | aberto, sem pressa |
 | B84 | sobram pontos raros de rio em crista na coroa da montanha: rente a uma lagoa, que corta a subida do chão, até 0,5 u (semente 64, em (-1075, 612)); e de 455 a 480 u do cume, onde a correção ainda está entrando, até 1,2 u (semente 30, em (920, 983)); causas lidas | água, relevo | aberto, sem pressa |
 | B108 | água até 0,8 u no ar onde dois rios de alturas diferentes se encostam (semente 42, em (-654, -105); 14, em (-833, 443)): o teto do nível não sabe da beira. O conserto óbvio faz degrau de até 0,5 u dentro da água e pede `margemFirme` lendo mais perto da beira | água | aberto, sem pressa |
-| B132 | em cerca de 1 em 30 cachoeiras a pedra da soleira fura a lâmina na quina, onde a água dobra para cair (54 em 1557 quedas; semente 2024, em (-755, 64)): a curva da água ali desce mais que a pedra. Já era assim antes do corte da laje | água | aberto, sem pressa |
+| B132 | em cerca de 1 em 30 cachoeiras a pedra da soleira fura a lâmina na quina, onde a água dobra para cair (54 em 1557 quedas; semente 2024, em (-755, 64)): a curva da água ali desce mais que a pedra | água | aberto, sem pressa |
 | B128 | no lago do alto, a água acaba em parede de até 0,8 u onde o ponto do eixo mais perto pula de uma volta à outra (semente 2024, em (-610, -23)); o conserto muda a forma do lago: imagem antes. No poço das cachoeiras sobra até 0,5 u, causa não provada | água | aberto, sem pressa |
 | B110, B123, B126 | tufos sob a crista da margem ondulada: 5 cm (sementes 6, 11, 14), 10 (262301052); junco na divisa (lido). B126 (semente 42): 44 de 121 chunks mudam na beira da janela; bebedouro corta em x=224 | flora | aberto, sem pressa |
 | B127 | em cerca de 1 em 10 cachoeiras em coluna a lâmina acaba antes da borda, e o fundo escuro aparece entre ela e a soleira (semente 2024, em (-853, 74)); causa não provada | água | aberto, sem pressa |
@@ -41,11 +41,12 @@ Os relatados pelo operador e os defeitos que as sessões acham; cada um sai da t
 | B118 | sombra com o sol a 8° ou menos: num ensaio a troca de mapa ainda aparecia um pouco (1,26×), sem causa achada; de 8° a 5,7°, a lua e o lobo correndo e pulando não foram vistos em movimento. Se aparecer, encurtar antes o intervalo da mistura | sombra | a olhar no aparelho |
 | B122, B125 | bote que cai em pedra alta volta num quadro (0,9 %); rodear em campo denso pode não ter fim; com o dedo lento (2 u/s), entra no rio antes do tronco-ponte (`travessia_pedras.test.ts`); traço lento corta a corrida | criatura | aberto |
 | B121 | casos raros dos bichos, lidos: ao sair do seco, o peixe não confere o desnível (`aguaVizinha`, `sairDoSeco`) nem a queda que corta a célula do junco na margem; o pássaro do chão sem terra seca perto pousa na água; o esquilo no buraco de árvore baixa queima (`passoDoFogo`) | fauna | aberto, sem pressa |
-| B117 | falta em ⚙ o botão TELEPORTE › CORREDEIRA (`ir_corredeira`): o resto está pronto | menu | aberto |
+| B117 | falta em ⚙ o botão TELEPORTE › CORREDEIRA (`ir_corredeira`) | menu | aberto |
+| B133 | urze na cova da caída (falta `naCova`) e moita no pé da formação de pedra (falta `noPeDaFormacao`); lido | flora | aberto, sem pressa |
 
 ## Esqueleto — o jogo novo, em versão crua (Agora)
 
-Entra por cima do de hoje (guias da [criatura](guias/criatura.md) e da [fauna](guias/fauna.md)), sem opção em ⚙ (operador), em corpos de formas simples. O mapa de hoje basta para a experiência (operador).
+Entra por cima do de hoje ([criatura](guias/criatura.md), [fauna](guias/fauna.md)), sem opção em ⚙ e no mapa de hoje (operador), em corpos de formas simples.
 
 Aceite: joga-se do começo ao fim no celular, e dá vontade de tentar de outro jeito. Uma sessão por etapa, nesta ordem; E6c, E6h e E6i, em paralelo.
 
@@ -53,9 +54,9 @@ Aceite: joga-se do começo ao fim no celular, e dá vontade de tentar de outro j
 |---|------|---------------|
 | E6a | **Comandos e corpo** | [movimento curto](conceito/nucleo.md#movimento-curto-e-interação-decidido-pelo-operador); segurar segue o ícone, tocar é habilidade |
 | E6a2 | **[Controles](conceito/controles.md)** | joystick na tela, em pé e deitado; teclado e mouse; mira sem caminho; sai a barra do topo que gira a câmera (R55) |
-| E6b | **Formas** | bola de pelo, lobo, cobra, bisão e garça, com os golpes do corpo; a cratera sai do gesto |
+| E6b | **[Formas](conceito/nucleo.md#formas)** | bola de pelo, lobo, cobra, bisão e garça, com os golpes do corpo; a cratera sai do gesto |
 | E6c | **Os quatro no mundo** | fauna abundante, cada espécie com o seu jeito de viver e de ser observada; silhueta; a espécie lembra quem a caçou |
-| E6d | **Elementos** | as quatro plantas, barra em camadas, adereços |
+| E6d | **[Elementos](conceito/nucleo.md#elementos)** | as quatro plantas, barra em camadas, adereços |
 | VF1 | **Vento e fogo refeitos** (operador) | o vento como força local, com direção e desenho próprio, não só o balanço geral; o fogo com chama, fumaça, brasa e queimada no nível do resto do jogo; o vento do pulo em anel (R63). Conceito e imagem antes; a base das habilidades |
 | E6e, E6f | **[Habilidades](conceito/habilidades.md)** | terra e vento; depois fogo e água, nos quatro animais |
 | E6g | **Perigo e morte** | vida escondida, comida de cada um, animal debilitado, queda que machuca, volta como bola de pelo |
@@ -110,7 +111,7 @@ A ordem sai do teste. O detalhe dos R está no [Estacionamento](conceito/README.
 
 Sem utilidade agora (operador): **Artístico**, arte plana e cortes (AE2, AC11b, [etapas](conceito/estilo.md#cortes-do-modo-artístico)); **sub-bosque novo** (DS13).
 
-O detalhe de cada pedido fica no [Estacionamento do conceito](conceito/README.md#estacionamento). Observação sobre a etapa recém-entregue vira uma rodada de ajuste dentro dela; desejo novo nunca entra no meio da fila, até a gerência o encaixar num item com o operador.
+O detalhe fica no [Estacionamento do conceito](conceito/README.md#estacionamento). Observação sobre a etapa recém-entregue vira ajuste dentro dela; desejo novo nunca entra no meio da fila, até a gerência o encaixar num item com o operador.
 
 ## Regras da lista
 
