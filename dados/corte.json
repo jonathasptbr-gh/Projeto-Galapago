@@ -1,0 +1,18 @@
+{
+  "_doc": "CORTE E QUEDA (VF1e). Lido por web/src/sim/corte.ts. Guia em docs/guias/arvores.md#corte-e-queda.",
+  "golpe": {
+    "_doc": "raio_por_golpe: quanto de raio de tronco (u, na altura do corte) um golpe de força 1 vence. A muda e a árvore fina saem num golpe; a adulta pede dois, e a grande e a anciã, dois a quatro.",
+    "raio_por_golpe": 0.11
+  },
+  "queda": {
+    "_doc": "desvio_max_graus: até quanto a árvore vira do rumo do golpe para não cair em cima de outro tronco. inclina_max_graus: a rampa que ela evita (parede acima, barranco abaixo). comeca_graus: a inclinação com que a queda começa; quanto menor, mais ela hesita.",
+    "desvio_max_graus": 60,
+    "inclina_max_graus": 35,
+    "comeca_graus": 2
+  },
+  "guarda": {
+    "_doc": "Quantas árvores golpeadas e quantas células de mato cortado o save guarda; passou disso, as mais antigas voltam.",
+    "arvores": 2048,
+    "celulas": 4096
+  }
+}

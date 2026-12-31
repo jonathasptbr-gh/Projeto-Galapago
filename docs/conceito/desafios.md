@@ -37,7 +37,7 @@ Regras e visual fechados com o operador; o de hoje está no [guia](../guias/clim
 - **A fumaça avisa de longe** (decidido pelo operador): falta a fauna de grande porte reagir a ela, na E6c.
 - **Etapas** (divisão do agente):
   - **Cada forma de vento entra com quem a usa,** ao lado do anel no [vento local](../guias/clima.md#campo-de-vento): o peso pequeno e o grande, na E6b, que empurra o corpo; faixa que inverte, sucção que acompanha um corpo, coluna que sobe (e a parte que sobe na resposta) e ar parado, na E6e.
-  - Depois: **VF1d**, o que falta do [desenho do fogo](../guias/render.md#chama-e-fumaça): a queimada em pó, o capim que some por sorteio e as flores e plantas miúdas que queimam junto; **VF1e**, corte e queda da árvore (até a E6e).
+  - Depois: **VF1d**, o que falta do [desenho do fogo](../guias/render.md#chama-e-fumaça): a queimada em pó, o capim que some por sorteio e as flores e plantas miúdas que queimam junto; **VF1e**, corte e queda da árvore (até a E6e): a [regra](../guias/arvores.md#corte-e-queda) existe; falta ligá-la no jogo, depois de o operador ver a imagem da queda.
 
 ## Pontos de interesse
 
