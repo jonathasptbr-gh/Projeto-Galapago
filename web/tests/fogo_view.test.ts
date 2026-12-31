@@ -101,9 +101,9 @@ describe('o que o incêndio desenha', () => {
     for (let y = 0; y < lado; y++) for (let x = 0; x < lado; x++) f.definirCelula({ x, y }, { capim: 1, arbusto: 0, arvore: 0, umidade: 0 });
     return f;
   };
-  const vista = (): { chamas: THREE.InstancedMesh; ver: (f: Fogo, foco?: { x: number; z: number }) => THREE.Vector3[] } => {
+  const vista = (): { chamas: THREE.InstancedMesh; facetada: (sim: boolean) => void; ver: (f: Fogo, foco?: { x: number; z: number }) => THREE.Vector3[] } => {
     const cena = new THREE.Scene(), view = criarFogoView(cena), chamas = cena.getObjectByName('fogo:chamas') as THREE.InstancedMesh, m = new THREE.Matrix4();
-    return { chamas, ver: (f, foco = { x: 105, z: 205 }) => {
+    return { chamas, facetada: view.facetada, ver: (f, foco = { x: 105, z: 205 }) => {
       view.atualizar(f, 0, 1 / 60, foco, () => 3);
       return Array.from({ length: chamas.count }, (_, i) => (chamas.getMatrixAt(i, m), new THREE.Vector3().setFromMatrixPosition(m)));
     } };
@@ -130,6 +130,21 @@ describe('o que o incêndio desenha', () => {
     f.brasas.passo(60, () => ({ x: 0, y: 0 }));
     expect(ver(f)).toHaveLength(so);
     expect(chamas.visible).toBe(true);
+  });
+
+  it('no Natural a chama facetada não se desenha, mas a brasa no ar sim; de volta ao Artístico, as duas', () => {
+    const f = campo(12), { ver, facetada, chamas } = vista();
+    f.acender({ x: 5, y: 5 }, SECO);
+    const so = ver(f).length;
+    expect(so).toBeGreaterThan(0);
+    facetada(false);
+    expect(ver(f)).toHaveLength(0);
+    expect(chamas.visible).toBe(false);
+    f.brasas.soltar(109, 208, 0.5);
+    f.brasas.passo(0.4, () => ({ x: 0, y: 0 }));
+    expect(ver(f).map((p) => [p.x, p.z])).toEqual([[109, 208]]);
+    facetada(true);
+    expect(ver(f)).toHaveLength(so + 1);
   });
 
   it('a esfera do recorte segue o fogo: contém todas as chamas e não chega longe delas', () => {

@@ -6,7 +6,7 @@
  * 1. **Chão queimado:** a cor da marca vai ao material do chão
  *    (`queima_chao`), sem malha própria. A grama em cima encurta
  *    (`queima_grama`).
- * 2. **Chamas:** poucas (teto `MAX_CHAMAS`), nas células queimando mais perto
+ * 2. **Chamas**, só no Artístico (no Natural, `chama_view`): poucas (teto `MAX_CHAMAS`), nas células queimando mais perto
  *    do foco da câmera; duas lâminas cruzadas aditivas que tremulam. A análise
  *    do P27 pede um teto fixo de chamas visíveis; o resto é cor no chão. A brasa no ar é a mesma malha, miúda e em arco. Fora
  *    da vista, nada disso é desenhado.
@@ -47,6 +47,8 @@ export interface FogoView {
   atualizar(fogo: Fogo | null, tempo: number, dt: number, foco: { x: number; z: number }, alturaChao: AlturaChao): void;
   /** Um chunk entrou na cena com a flora inteira: a queima chega a ela no próximo `atualizar`, antes do desenho. */
   floraMudou(): void;
+  /** Desenha também a chama facetada (o ARTÍSTICO); no NATURAL a chama é a de grumos (`chama_view`). */
+  facetada(sim: boolean): void;
 }
 
 function hash01(x: number, z: number, s: number): number {
@@ -141,6 +143,7 @@ export function criarFogoView(raiz: THREE.Object3D): FogoView {
   const esc = new THREE.Vector3();
   const cor = new THREE.Color();
 
+  let comChama = true;
   let escolhidas: readonly number[] = [];
   let tChamas = 0;
   let tFlora = 0;
@@ -415,6 +418,12 @@ export function criarFogoView(raiz: THREE.Object3D): FogoView {
   };
 
   return {
+    facetada(sim) {
+      if (comChama !== sim) versaoChao = -1; // O chão em chamas tem outra cor em cada MODO.
+      comChama = sim;
+      tChamas = 0;
+      if (!sim) escolhidas = SEM_CHAMAS;
+    },
     floraMudou() {
       tFlora = 0;
       // A malha que volta pode trazer a marca de um fogo que já rebrotou (B73).
@@ -433,7 +442,7 @@ export function criarFogoView(raiz: THREE.Object3D): FogoView {
       tChao -= dt;
       if (trocou || (fogo.versao !== versaoChao && tChao <= 0)) {
         tChao = REFRESCO_CHAO_S;
-        pintarQueimaChao(fogo);
+        pintarQueimaChao(fogo, !comChama);
         versaoChao = fogo.versao;
         fogoChao = fogo;
         tGrama = 0;
@@ -444,10 +453,11 @@ export function criarFogoView(raiz: THREE.Object3D): FogoView {
         pintarQueima(fogo);
       }
       tChamas -= dt;
-      if (trocou || tChamas <= 0) {
+      if (comChama && (trocou || tChamas <= 0)) {
         escolherChamas(fogo, foco);
         tChamas = REFRESCO_CHAMAS_S;
       }
+      // Sem a facetada, a malha leva só as brasas no ar: elas se veem nos dois MODOS.
       desenharChamas(fogo, tempo, alturaChao);
       tFlora -= dt;
       if (tFlora <= 0) {
