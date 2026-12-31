@@ -25,7 +25,7 @@ Arquivos: `sim/mapa/hidrografia.ts`, `sim/mapa/bocas_janela.ts`
 - **O nível nunca sobe** rio abaixo. O rio enche até `ENCHE_PLANO` a baixada em vez de cavar; na serra enche pouco e corta garganta.
 - **Baixada no caminho:** fechada e funda, vira lagoa; rasa, brejo aterrado até rente à água; aberta, planície aluvial com dique e lagoas. Nada disso perto da foz nem na nascente.
 - Entre duas partes do mesmo rio vale a baixada mais perto. O aterro vem antes de qualquer corte, e uma lagoa não cobre outro rio mais baixo.
-- **Baixada encaixada** (`baixadasEncaixadas`): a lagoa acaba onde o rio dela já desceu ou onde começa uma baixada mais baixa, e o aterro de cima desce em rampa até o de baixo.
+- **Baixada encaixada** (`baixadasEncaixadas`): a lagoa acaba onde o rio dela já desceu ou onde começa uma baixada mais baixa, e o aterro de cima desce em rampa até o de baixo. Na água, o fundo é o da lagoa que a dá, não o da vizinha.
 - Onde essa rampa não cabe até o rio de baixo, o corte dele deixa parede na margem. Onde a lagoa da planície de baixo encosta na de cima, quem segura a água é a [margem firme](#perfil-da-margem).
 - **Largura do vale:** `VALE_PLANO` fora da serra e `VALE` nela (`valeEm`).
 - **Foz:** o rio alarga, vira no máximo `FOZ_VIRADA_MAX` e o meandro desliza de fase até casar com a margem. Assim não entra no lago torto nem em ângulo reto.
@@ -50,7 +50,8 @@ Arquivos: `sim/mapa/traco_queda.ts`, `quedas_view.ts`
   - O quanto a folha encosta na pedra e a normal mudam aos poucos entre colunas vizinhas (`PASSA`): um salto ali faz dentes no desenho. A folha não passa por dentro da rocha, fora um canto isolado entre duas linhas.
   - A pequena cai inteira; a partir de `COM_DEGRAUS` de altura ela quebra em **degraus**, de número, altura e lado sorteados, que são topos de blocos da [rocha da queda](mundo.md#montanha).
   - Onde o rio passa apertado (`passaApertado`: estreito, numa queda de `APERTA_DE` u ou mais) ela é uma **coluna**: um fio só, grosso, com um véu por fora, entre duas rochas de cada lado da borda (o gargalo, em `blocosDaQueda`), sem degraus. Ali o rio não alarga na borda, só no poço.
-- **O desenho** (`QuedasView`): todas as quedas à vista numa malha de água e espuma e outra de gotas e névoa, duas chamadas ao todo. A malha vem pronta do Worker com o chunk; a junção só se refaz quando o conjunto à vista muda, e sem queda à vista nada se desenha nem se envia. A folha começa por baixo da soleira; nada ali grava profundidade, então a soleira vem depois dela na lista de triângulos.
+- **O desenho** (`QuedasView`): todas as quedas à vista numa malha de água e espuma e outra de gotas e névoa, duas chamadas ao todo. A malha vem pronta do Worker com o chunk; a junção só se refaz quando o conjunto à vista muda, e sem queda à vista nada se desenha nem se envia.
+- **Ordem na malha:** nada ali grava profundidade; a soleira vem depois da folha na lista de triângulos, porque a folha começa por baixo dela.
 - **A lâmina** é cortada na borda (`cortesNoChunk`): não há água esticada pela parede. A largura ali é uma conta só, `bordaDaQueda`, da folha, da soleira e da lâmina, que estreita até ela rio acima (`tetoNaBorda`, só desenho).
 - **Plantas:** nada boia nem cria raiz onde a queda puxa a água nem onde ela bate (`naAguaBrava`).
 - **O corpo:** a pé, a borda a segura. Pulando da borda ela **mergulha** (`Corpo.mergulho`): o bote se estica até a água funda do poço (`pocoAdiante`), cai o tempo da altura, de qualquer altura, e ela nada e sai pela margem.
@@ -73,6 +74,7 @@ Arquivos: `sim/mapa/traco_queda.ts`, `quedas_view.ts`
 - **Leito em concha** até a beira, que fica `LABIO` abaixo do nível, e uma praia submersa de `PRAIA_BEIRA`. Só depois o chão sobe.
 - **Seção assimétrica:** o fundo encosta no lado de fora da curva, com poço ali e raso entre as curvas. A profundidade do rio não passa de `PROF_MAX_RIO`: fora da cheia, rio não obriga a nadar.
 - **Beira mansa:** nos primeiros `BEIRA_MANSA` u o leito desce devagar (`DESCE_NA_BEIRA`), senão a malha do chão não chega à linha d'água e a lâmina acaba no ar. Teste `b107_lamina_solta.test.ts`.
+- **Vértice seco da lâmina:** leva a média dos vizinhos molhados (`laminaDoCampo`), para a beira descer com o rio.
 - **Rio estreito:** a beira mansa contém o fundo de fora, e o banco de dentro fica mais raso (`BANCO_ESTREITO`). O poço é o mesmo; a meia distância da beira a água é mais rasa.
 - **Parede:** baixa na água calma e alta com energia ou garganta (`paredeEm`). A energia vem do declive e do tamanho do rio (`energiaDoRio`).
 - A curva lida é a de pouco acima no rio (`ATRASO_CURVA`), porque a correnteza cava depois dela. A curva zera na foz: ali não há barranco nem cascalho de curva.
