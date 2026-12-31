@@ -11,7 +11,7 @@ import { pontosBeira, pontosDaBeira } from '../src/sim/grama_caixas';
 import { estiloQuente, estiloTerra } from '../src/sim/grama_estilo';
 import { aguaCobre } from '../src/sim/mapa/abrigo_junco';
 import { codificaPar, planoDoPar, quadrosDoJunco, type CartaoBeira } from '../src/sim/mapa/beira_plantas';
-import { lamaDaBeira } from '../src/sim/pegadas';
+import { lamaDaBeira, lamaEntra } from '../src/sim/pegadas';
 import { cobreLama, type VolumeCfg } from '../src/sim/relevo';
 import { materiaisDaGrama } from './apoio/grama';
 import { geometriaTerrenoRelevo } from '../src/terreno_relevo_view';
@@ -42,6 +42,32 @@ describe('a lama e a casca do chão', () => {
     const g = new Glsl(LAMA_BEIRA_GLSL);
     conferir(grade([-1, 0, 0.0005, 0.001, 0.2, 0.6, 0.9, 1, 1.12, 1.2, 1.3], [-0.1, 0.03, 0.05, 0.08, 0.13], [0.2, 0.33, 0.45, 0.6, 1]),
       (beira, altura, causa) => g.funcao('relevoLamaBeira')(beira, altura, causa, 0.5, 0), lamaDaBeira, 1e-6);
+  });
+
+  describe('a lama do banhado e a da chuva param na beira da água', () => {
+    // O G do splat depois do corte, com o ruído da mancha dado. Num ponto só não há derivada de tela.
+    const g = new Glsl(`uniform sampler2D tDetalhe; varying vec2 vRelevoXZ; ${LAMA_BEIRA_GLSL}
+      float alvo(float umidade, float vRelevoBeira, float vRelevoCausa, vec2 relevoBA) { vec4 relevoSp = vec4(0.0, umidade, 0.0, 0.0);
+        ${trecho(sh.fragmentShader, 'float relevoBeiraL =', 'float relevoGrao =').replace(/ - abs\(dFd[xy]\(relevoBA\.x\)\)/g, '').replaceAll('NO_QUADRADO', '')} return relevoSp.g; }`);
+    g.por({ vRelevoXZ: [0, 0] });
+    const umidade = (beira: number, mancha: number, causa = 0, g0 = 1): number =>
+      g.por({ tDetalhe: { em: () => [mancha, 0, 0, 0] } }).funcao<number>('alvo')(g0, beira, causa, [beira, 0]);
+
+    it('em terra, longe e rente, ela é a de sempre; do raso ao meio do lago, o fundo é o leito', () => {
+      for (const mancha of [0, 0.5, 1]) {
+        for (const beira of [0, 0.0005, 0.001, 0.3, 0.9, 1, 1.03]) expect(umidade(beira, mancha), `beira ${beira}, mancha ${mancha}`).toBe(1);
+        for (const beira of [1.19, 1.2, 1.21, 1.6, 2, 40]) expect(umidade(beira, mancha), `beira ${beira}, mancha ${mancha}`).toBe(0);
+      }
+    });
+
+    it('a da beira, com causa, segue por baixo da linha até onde ia', () => {
+      expect(umidade(1.05, 0.5, 1, 0)).toBeCloseTo(0.85, 6);
+      expect(umidade(1.05, 0.5, 1, 1)).toBe(1);
+    });
+
+    it('a pata lê o mesmo corte', () => {
+      conferir(grade([0, 0.5, 1, 1.08, 1.1, 1.13, 1.17, 1.19, 1.3, 2]), (beira) => umidade(beira, 0.5), lamaEntra, 1e-6);
+    });
   });
 
   // Quanto a neve e a lama cobrem no fragmento, com o grão do detalhe (0..1) dado.

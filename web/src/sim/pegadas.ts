@@ -535,6 +535,12 @@ export class Pegadas {
 }
 
 /**
+ * Quanto a lama, a da beira ou a do splat, ainda entra na água no ponto (1 em terra, 0 dali para dentro): a
+ * `relevo_view.relevoLamaEntra` com a mancha 0,5. `beira` é o atributo `beiraAgua`.
+ */
+export const lamaEntra = (beira: number): number => 1 - smoothstep(0.18, 0.38, (beira - 1) * 2);
+
+/**
  * Lama da beira num ponto, a MESMA conta da casca (`relevo_view.relevoLamaBeira`
  * e `lamaBordaBeira`) com o ruído da borda no meio (mancha 0,5, borda 0):
  * `beira` é o atributo `beiraAgua` (0 seco, 1 na linha d'água, >1 sob a
@@ -549,6 +555,5 @@ export function lamaDaBeira(beira: number, altura: number, causa: number): numbe
   if (c <= 0) return 0;
   const zona = 1 - smoothstep(0.04, 0.12, altura);
   const plano = 1 - smoothstep(0.6, 1.7, dist);
-  const sob = 1 - smoothstep(0.18, 0.38, -dist);
-  return c * zona * plano * sob * 0.85;
+  return c * zona * plano * lamaEntra(beira) * 0.85;
 }

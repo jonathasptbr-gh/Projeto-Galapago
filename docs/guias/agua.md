@@ -244,6 +244,7 @@ No [modo ARTÍSTICO](render.md#modo-artístico), a lâmina e as cachoeiras têm 
 - **Absorção:** a cor do fundo se perde com a profundidade, canal a canal (`agua.absorcao` em [`estilo.json`](../../dados/estilo.json)). A água turva usa outra curva.
 - **Refração:** antes da primeira lâmina do quadro, `copiarFundoAgua` copia a cor da cena para um alvo auxiliar. Só o que o chão marcou como leito (`ALFA_LEITO`) se desloca; animal, tronco e margem ficam no lugar.
 - A profundidade só se copia com a névoa de uma cachoeira à vista (`temNevoaDeQueda`): é ela que a lê.
+- **O fundo é o leito:** a lama do banhado e a da chuva, como a da beira, param até ~0,35 u água adentro (`relevoLamaEntra`). Mais fundo, apareciam em manchas de borda reta e escureciam o lago.
 - A poça sobre terra não tem leito marcado: absorve, mas não desloca o fundo.
 - **Sem a refração** (só na medição ou num desenho fora do alvo da cena), a água mistura por alfa, com a absorção média.
 - **Cáustica:** uma rede de luz no raso, mais fraca no fundo e junto da crista do rastro; some na água turva. Lê uma textura de células que se repete sem emenda (`agua_caustica.ts`).
@@ -318,7 +319,7 @@ A lâmina da grade tem margem própria: onde a profundidade cruza `LIMIAR_MARGEM
 - **Poça sem bolha:** a profundidade desenhada segue a simulada com atraso (`relaxarProfundidade`): a poça cresce, não pipoca. `suavizarProfundidade` só arredonda a beira.
 - Na troca de janela a malha da grade sai inteira num quadro só. Editar o relevo recomeça a obra; mudar a região da câmera, no máximo uma vez por obra.
 - **Cheia:** `zonaDaCheia` e `profundidadeCheia` estendem a lâmina sobre a terra baixa ligada ao rio. A terra alagada junto do rio fica coberta em qualquer nível, da subida até a margem secar (`coberturaNaCheia`).
-- **Lama:** onde o chão tem casca de lama, as duas lâminas sobem o mesmo tanto mais `FOLGA_LAMA_AGUA`. A conta repete a de `relevo_view.ts`, e `aguaSobeNaLama` é o espelho dela: mudar uma pede mudar as outras.
+- **Lama:** onde o chão tem lama no splat (no fundo também, embora ali não se veja), as duas lâminas sobem o mesmo tanto mais `FOLGA_LAMA_AGUA`. A conta repete a de `relevo_view.ts`, e `aguaSobeNaLama` é o espelho dela: mudar uma pede mudar as outras.
 - **Ordem:** lâmina fixa, da grade e, por cima, a faixa do junco.
 
 **Armadilhas:**

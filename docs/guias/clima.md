@@ -84,7 +84,7 @@ A `Superficie` guarda quatro canais numa grade de 2 texels por célula, na janel
 **No desenho:**
 
 - O chão pinta em camadas, nesta ordem: detalhe, umidade, serapilheira, [queimada](#fogo), neve, pegada, sombra da grama, tinta da estação ([`chao_view.ts`](../../web/src/chao_view.ts)).
-- **Casca** ([`relevo_view.ts`](../../web/src/relevo_view.ts)): cópia da malha do chão, deslocada por vértice, dá volume à neve e à lama. É uma chamada de desenho por chunk.
+- **Casca** ([`relevo_view.ts`](../../web/src/relevo_view.ts)): cópia da malha do chão, deslocada por vértice, dá volume à neve e à lama; debaixo da água, a lama acaba na beira. É uma chamada de desenho por chunk.
 - **Pedras e troncos** recebem neve do mesmo splat, na face de cima, com a trilha pisada por cima ([`neve_objetos.ts`](../../web/src/neve_objetos.ts), números em `NEVE_PADRAO`).
 
 **Armadilhas:**
@@ -112,7 +112,7 @@ Arquivos: `sim/pegadas.ts`, `pegadas_lama.ts`, `pegadas_view.ts`
 
 **Armadilhas:**
 
-- `lamaDaBeira` repete a conta da casca, sem o ruído da borda. Mudar uma pede mudar a outra.
+- `lamaDaBeira` e `lamaEntra` repetem a conta da casca, sem o ruído da borda. Mudar uma pede mudar a outra.
 - Trocar o porte pede um leitor novo: com a altura de apoio antiga, a pata não pousa.
 
 ## Folhagem na estação e no tempo

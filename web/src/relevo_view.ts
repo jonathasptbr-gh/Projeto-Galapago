@@ -277,13 +277,16 @@ float lamaBordaBeira(float dist, float altura, float causa, float mancha, float 
   // No plano, some antes dos 2 u que o chão lê, recortada (sem linha paralela).
   return c * zona * (1.0 - smoothstep(0.6, 1.7, dist + (mancha - 0.5) * 0.8 + borda * 1.3));
 }
+// Toda lama entra na água só até ~0,35 u, recortada, sem faixa limpa na beira:
+// 1 em terra, 0 dali para dentro. O fundo é do leito.
+float relevoLamaEntra(float beira, float mancha) {
+  return 1.0 - smoothstep(0.08 + 0.2 * mancha, 0.38, (beira - 1.0) * 2.0);
+}
 float relevoLamaBeira(float beira, float altura, float causa, float mancha, float borda) {
   if (beira < 0.001 || beira > 1.2) return 0.0;
   // Distância à linha d'água: positiva em terra, negativa sob a água.
   float dist = (1.0 - beira) * 2.0;
-  // A lama entra na água (até ~0,35 u, recortada), sem faixa limpa na beira.
-  float sob = 1.0 - smoothstep(0.08 + 0.2 * mancha, 0.38, -dist);
-  return lamaBordaBeira(dist, altura, causa, mancha, borda) * sob * 0.85;
+  return lamaBordaBeira(dist, altura, causa, mancha, borda) * relevoLamaEntra(beira, mancha) * 0.85;
 }
 `;
 
@@ -436,12 +439,15 @@ const FRAGMENTO_DESCARTE = `#include <clipping_planes_fragment>
       // A8c: a lama da beira, a mesma conta do vértice, no fragmento.
       vec2 relevoBA = relevoBeiraViva(vRelevoViva, vRelevoXZ, vRelevoBeira, vRelevoAltura);
       // Longe da beira (e sob a água funda) a lama dela é zero: nada a ler.
-      float relevoBeiraL = 0.0, relevoBaixo = 0.0;
-      if (NO_QUADRADO(vRelevoBeira) >= 0.001 && relevoBA.x - abs(dFdx(relevoBA.x)) - abs(dFdy(relevoBA.x)) <= 1.2)
-        relevoBeiraL = relevoLamaBeira(relevoBA.x, relevoBA.y, vRelevoCausa,
-          texture2D(tDetalhe, vRelevoXZ * 0.033 + vec2(0.71, 0.13)).r, lamaBordaRuido(tDetalhe, vRelevoXZ));
+      float relevoBeiraL = 0.0, relevoBaixo = 0.0, relevoEntra = step(relevoBA.x, 1.2);
+      if (NO_QUADRADO(vRelevoBeira) >= 0.001 && relevoBA.x - abs(dFdx(relevoBA.x)) - abs(dFdy(relevoBA.x)) <= 1.2) {
+        float relevoMancha = texture2D(tDetalhe, vRelevoXZ * 0.033 + vec2(0.71, 0.13)).r;
+        relevoBeiraL = relevoLamaBeira(relevoBA.x, relevoBA.y, vRelevoCausa, relevoMancha, lamaBordaRuido(tDetalhe, vRelevoXZ));
+        relevoEntra = relevoLamaEntra(relevoBA.x, relevoMancha);
+      }
       if (NO_QUADRADO(relevoBeiraL) > 0.0) relevoBaixo = texture2D(tDetalhe, vRelevoXZ * 0.45 + vec2(0.61, 0.07)).r;
-      relevoSp.g = max(relevoSp.g, relevoBeiraL);
+      // A lama do banhado e a da chuva também param na beira: o fundo da água é o leito.
+      relevoSp.g = max(relevoSp.g * relevoEntra, relevoBeiraL);
       float relevoGrao = texture2D(tDetalhe, vRelevoXZ * uRelevoGrao).r;
       float relevoRuido = (relevoGrao - 0.5) * 2.0 * uRelevoBordaRuido;
       float relevoCobreN = smoothstep(uRelevoBordaN.x + relevoRuido, uRelevoBordaN.y + relevoRuido, relevoSp.r);
