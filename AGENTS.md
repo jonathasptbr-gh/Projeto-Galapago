@@ -79,7 +79,7 @@ Não há histórico, diário, relatório nem fila de resíduos: o git guarda. Bu
 
 #### Guias
 
-- [web](docs/guias/web.md) (≤220), [sistema](docs/guias/sistema.md) (≤80), [desenho](docs/guias/render.md) (≤250), [medição](docs/guias/medicao.md) (≤180), [mundo](docs/guias/mundo.md) (≤230), [rios e chuva](docs/guias/rios.md) (≤220), [água na tela](docs/guias/agua.md) (≤290), [beira](docs/guias/beira.md) (≤160), [clima, vento e fogo](docs/guias/clima.md) (≤350), [flora](docs/guias/flora.md) (≤380), [criatura e comandos](docs/guias/criatura.md) (≤250), [câmera](docs/guias/camera.md) (≤80), [fauna](docs/guias/fauna.md) (≤280), [arte, modelos e som](docs/guias/arte.md) (≤215).
+- [web](docs/guias/web.md) (≤220), [sistema](docs/guias/sistema.md) (≤105), [desenho](docs/guias/render.md) (≤275), [medição](docs/guias/medicao.md) (≤180), [mundo](docs/guias/mundo.md) (≤230), [rios e chuva](docs/guias/rios.md) (≤220), [água na tela](docs/guias/agua.md) (≤290), [beira](docs/guias/beira.md) (≤160), [clima, vento e fogo](docs/guias/clima.md) (≤350), [flora](docs/guias/flora.md) (≤390), [criatura e comandos](docs/guias/criatura.md) (≤250), [câmera](docs/guias/camera.md) (≤80), [fauna](docs/guias/fauna.md) (≤280), [arte, modelos e som](docs/guias/arte.md) (≤215).
 
 #### Conceito
 
@@ -87,4 +87,4 @@ Não há histórico, diário, relatório nem fila de resíduos: o git guarda. Bu
 
 #### Estudos abertos
 
-- [Organização](docs/estudos/organizacao/README.md) (≤100), [biomas que faltam](docs/estudos/liberdade-biomas/README.md) (≤220), [desempenho no navegador](docs/estudos/desempenho-navegador/README.md) (≤200), [S20 FE a 30 quadros](docs/estudos/s20fe-30/README.md) (≤200), [medição confiável](docs/estudos/medicao-confiavel/README.md) (≤80), [reaproveitamento](docs/estudos/reaproveitamento/README.md) (≤200), [cena e copas](docs/estudos/cena-e-copas/README.md) (≤140), [contornos macios](docs/estudos/contornos-macios/README.md) (≤80), [água cristalina](docs/estudos/agua-cristalina/README.md) (≤140).
+- [Organização](docs/estudos/organizacao/README.md) (≤20), [biomas que faltam](docs/estudos/liberdade-biomas/README.md) (≤220), [desempenho no navegador](docs/estudos/desempenho-navegador/README.md) (≤200), [S20 FE a 30 quadros](docs/estudos/s20fe-30/README.md) (≤200), [medição confiável](docs/estudos/medicao-confiavel/README.md) (≤80), [reaproveitamento](docs/estudos/reaproveitamento/README.md) (≤200), [cena e copas](docs/estudos/cena-e-copas/README.md) (≤140), [contornos macios](docs/estudos/contornos-macios/README.md) (≤80), [água cristalina](docs/estudos/agua-cristalina/README.md) (≤140).

@@ -34,6 +34,8 @@ Não o use depois de um remendo cuja chave muda em jogo (`mediump`, medição): 
 - O que o jogo cria uma vez só, ou pinta só quando muda, se registra em `aoVoltarContexto`.
 - O passe de sombra só se envolve por `envolverPasseDeSombra`: direto no `shadowMap.render`, o invólucro some na volta.
 
+**Conferir:** testes `ordem_opacos`, `ordem_do_chao`, `lista_em_uso` e `contexto_gl` (a volta do contexto).
+
 ## Silhueta do lobo
 
 Arquivos: `silhueta_lobo.ts`, `sistemas/silhueta.ts`
@@ -44,6 +46,8 @@ São as malhas dele no mesmo esqueleto, com `GreaterDepth`, trazidas 0,9 u para 
 
 Apagada, não se desenha. Planta não a acende, e a copa se abre pelo cone de oclusão.
 
+**Conferir:** teste `silhueta`, em várias sementes e zooms.
+
 ## Névoa de perto
 
 Arquivos: `nevoa_perto.ts`
@@ -52,6 +56,8 @@ Arquivos: `nevoa_perto.ts`
 
 - O caminho na névoa baixa tem piso no pitch de partida (`NEVOA_PISO_SENO`): deitar a câmera não a engrossa. A névoa da hora e a bruma caem até `FORCA_PERTO`, e a névoa da cena começa `EMPURRA_CENA_PERTO` mais longe.
 - A neblina de verdade (chuva, tempestade, neblina, pântano) vale inteira de perto. Só o véu fraco de todo dia (`NEBLINA_FRACA_ATE`) alivia.
+
+**Conferir:** teste `nevoa_perto`.
 
 ## Modo e resolução
 
@@ -67,6 +73,8 @@ O perfil é um só (`PERFIL` em [`qualidade.ts`](../../web/src/qualidade.ts)); `
 **Resolução travada em 720p** (regra do operador: não descer abaixo): o lado **menor** do desenho tem no máximo `LADO_MENOR_MAX` pixels, na proporção da tela (`dprTravado`). A tela pequena, que já desenha menos, fica com o dela. O `resize` refaz a conta a cada giro ou mudança de janela.
 A meia unidade no cálculo faz o `Math.floor` do three dar 720, não 719. Só a [cor da água](agua.md#em-menos-pixels) sai num alvo menor (operador).
 
+**Conferir:** ⚙ › IMAGEM E DESEMPENHO › **MODO**; testes `qualidade` e `resolucao_720p` (a trava).
+
 ## Nitidez e FXAA
 
 Arquivos: `nitidez.ts`
@@ -78,6 +86,8 @@ A tela amplia os 720p e a imagem amolece. O passe final corrige sem passe novo, 
 - **FXAA** entra abaixo de `dpr` 2, junto com a nitidez: o jogo em 720p usa os dois (escolha do operador).
 - Vale nos dois MODOS.
 
+**Conferir:** teste `nitidez`.
+
 ## Precisão no fragmento
 
 Arquivos: `fragmento_mediump.ts`
@@ -87,6 +97,8 @@ Arquivos: `fragmento_mediump.ts`
 - **`mediump`:** cor e peso de mistura em [0, 1], uniform de cor que só o fragmento declara, varying de cor e o Lambert do three.
 - **`highp`:** posição, UV, coordenada e profundidade da sombra, profundidade da névoa, entrada de hash e ruído, distâncias da beira, peso de borda de bioma, a `normal` (o brilho da copa a eleva a potência alta) e tudo o que decide `discard`, porque o pré-passe recorta com o mesmo texto.
 - **Para ver a precisão no SwiftShader,** que calcula tudo em 32 bits: `__GALAPAGO__.mediump.emulacao.bits` arredonda a mantissa (10 = fp16, 8 = pessimista). Só captura.
+
+**Conferir:** teste `fragmento_mediump`: que nome vai em cada precisão.
 
 ## Modo Artístico
 
@@ -98,6 +110,8 @@ O mesmo quadro do NATURAL, na mesma resolução e com a mesma cor em cada estado
 - **Trocar o MODO** (`cicloModo`): os programas da copa e da água compilam no toque, num desenho a mais que leva todas as espécies (`porFloraDeAquecer`), e ficam guardados; o seguinte, limpo, é o que a tela mostra.
   - O mapa de sombra troca de tamanho, e o velho e as gêmeas das copas saem da memória. Na volta, o Natural é o de antes, sem compilar nada.
 - A vista próxima segue ortográfica (`CAMERA_PROXIMA.cabe`), até o operador decidir.
+
+**Conferir:** ⚙ › IMAGEM E DESEMPENHO › **MODO**; testes `qualidade`, `copa_em_massa` e `agua_plana`.
 
 ## Sombra do sol
 
@@ -178,6 +192,8 @@ A grama tem muitas camadas por pixel e a copa T3 é toda recortada por alfa: o f
 - **Estilo por instância:** a mancha de cor e a clareira de terra saem prontas do preparo do lote (`aEstilo`, `sim/grama_estilo.ts`), e as instâncias que a clareira apaga saem do lote.
 - **Trechos:** cada chunk desenha a grama em até 8 pedaços contíguos, cada um com a sua caixa, na ordem original das instâncias. Trocar a ordem muda pixel nos empates de profundidade.
 
+**Conferir:** testes `grama_prepasse`, `copa_t3_prepasse`, `grama_lamina_minima`, `cartao_ajustado`, `fundo_textura` e `grama_subbaldes`.
+
 ## Menos vértices e menos instâncias
 
 Arquivos: `atributos_compactos.ts`, `recorte_chunks.ts`, `recorte_instancias.ts`, `recorte_flora.ts`, `recorte_grama.ts`, `percurso_cena.ts`, `folha_caida.ts`, `esfera_curvada.ts`, `limites_geometria.ts`
@@ -189,6 +205,8 @@ Arquivos: `atributos_compactos.ts`, `recorte_chunks.ts`, `recorte_instancias.ts`
 - **Dos frutos** (`frutos_view.ts`): cada camada desenha só os frutos perto da vista (`FOLGA_RECORTE_FRUTO`), na ordem do calendário. Estes cortes, o índice e o passe de sombra leem uma lista por chunk (`percurso_cena.ts`), refeita quando algo entra ou sai dele (`recorteFlora.percurso.conferir`).
 - **Índice na tela** (`floraIndexadaTela`): a flora desenha a gêmea com índice quando repete vértice bastante para pagar. Tronco tem normal por face, não repete e fica igual.
 - **Atributos compactos** (`REGRAS_COMPACTAS`): posição e pesos em f16, normal em int8, cor em uint8 linear e UV em uint16, todos lidos pelo mesmo shader. Vale para flora (com a copa T3) e grama e exige recarregar.
+
+**Conferir:** testes `recorte_chunks`, `recorte_flora`, `recorte_grama`, `frutos_recorte`, `percurso_cena`: o corte desenha o mesmo que a força bruta; `atributos_compactos`: o erro e os bytes.
 
 ## Chão de pedras
 
@@ -215,6 +233,8 @@ Onde não há gramado, o chão da [montanha](mundo.md#montanha) é rocha firme c
 - **Deslizamento:** subindo encosta solta (`CEDE`), de tempos em tempos poucas pedras miúdas (`PEDRAS_DESLIZE`) escorrem morro abaixo, e o passo perde até `ATRASO_DESLIZE` por `DURA_DESLIZE` s. Não derruba, não prende e não acontece descendo.
 - **Custo:** dois trechos de cartões, uma malha de pedras e uma de lajes por chunk; etapas da GPU `chao-pedras` e `lajes`. Os programas compilam no boot (`pedrasDeAquecer`).
 
+**Conferir:** testes `chao_pedras`, `chao_pedras_view`, `pedras_soltas` e `lajes_montanha`, em várias sementes.
+
 ## Trabalho que o quadro não faz
 Arquivos: `matrizes_fixas.ts`, `sim/altura_da_rota.ts`
 
@@ -226,6 +246,8 @@ Arquivos: `matrizes_fixas.ts`, `sim/altura_da_rota.ts`
 - **Vento no vértice:** rajadas e sopros vivos vêm juntos no começo do uniforme (`sim/vagas.ts`) e o laço para no primeiro vazio; a passagem testa um círculo por grupo de amostras antes de cada uma.
 - **Água analítica:** câmera, rota, marcadores e respingos só chamam `aguaFixaEm` onde o teto do nível (`tetoNivelAguaEm`) passa do chão. A rota guarda a de cada ponto e relê só o que a troca, a laje ou a edição alcança (`AlturaDaRota`); correnteza e pata lembram o último.
 - **Por quadro, sem refazer:** fogo apagado não monta o ambiente; os obstáculos da água se achatam por janela; poça de janela seca não refaz a malha vazia; marcador escondido não lê o chão.
+
+**Conferir:** testes `matrizes_fixas`, `altura_da_rota`, `ordem_do_chao` e `three_remendo`.
 
 ## Armadilhas do desenho
 
@@ -248,3 +270,5 @@ O que foi medido ou estudado e recusado; o que depende do navegador ou do three 
 - **`OffscreenCanvas` num Worker:** cena, toque e HUD por mensagem; só se a thread principal voltar a travar, ou se um aparelho provar bem mais de 60 nele e o jogo tiver folga. Isolamento cross-origin e WASM: nada pede.
 - **Adreno:** o vértice roda ao menos duas vezes (binning e ladrilho); `discard` desliga o early-Z da chamada; o sentido da profundidade não muda no meio do passe.
 - **`pow`, `sqrt` e `log` de base negativa** dão NaN ou lixo conforme o aparelho: a base leva `max`, `clamp` ou `abs`. Teste `glsl_dominio`.
+
+**Conferir:** o teste `glsl_dominio` procura a base sem limite; o recusado, no git.

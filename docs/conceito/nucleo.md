@@ -3,6 +3,7 @@
 Estado: decidido-não-implementado
 
 O que já se joga (andar, correr, pular, as habilidades por gesto) está nos guias da [criatura](../guias/criatura.md) e da [fauna](../guias/fauna.md). Aqui fica o que falta, com as [perguntas abertas](#perguntas-abertas) no fim. A ordem é do [roadmap](../ROADMAP.md); a história está na [narrativa](narrativa.md).
+**Código que serve**, nas seções, é do jogo antigo, da sobrevivência que saiu, e não está mais no `main`: lê-se com `git show 63d5c7ef:<caminho>`.
 
 ## Premissa (regra do operador)
 
@@ -39,6 +40,7 @@ O que já se joga (andar, correr, pular, as habilidades por gesto) está nos gui
 - **Segurar correndo** ativa a habilidade de movimento; a corrida é a básica.
 - **Um toque** ativa a habilidade de alvo ou de percurso, como um tiro. O alvo é o fim do caminho ([sem caminho](controles.md#mira), a mira), sem trava em inimigo; parado, o tiro vai para a frente, sem alvo. Um toque depois dele pode reagir ao primeiro disparo.
 - **Dois toques** são pulo, esquiva ou ataque (bote). O pulo automático basta em quase todo o jogo, então o gesto fica livre para técnicas especiais de movimento.
+- **Código que serve (E6a),** no git: comida ao alcance da boca (`procurarNoBuffer`), planta que fica comida e volta (`COMIDOS`), em `web/src/sim/comer.ts`.
 
 ## Perigo e combate (decidido pelo operador)
 
@@ -46,6 +48,9 @@ O que já se joga (andar, correr, pular, as habilidades por gesto) está nos gui
 - **Cada animal se cura com a comida dele** (decidido pelo operador): o bisão pasta, a garça pesca, o lobo caça, a cobra engole a presa.
 - **O combate tem motivo:** proteger uma espécie de predadores, controlar um animal agressivo ou descontrolado.
 - **Afastar ou acalmar basta, sem matar,** e o descontrolado tem sempre uma causa a achar: resolvida, ele se acalma.
+- **Código que serve (E6g),** no git: golpe com preparo e brecha (`Zona`, `zonaAcerta`); afastar sem matar, por intimidar, ceder a comida ou pôr obstáculo no meio (`chanceIntimidar`, `barreira`): `web/src/sim/cacadores.ts`.
+  - Comida de cada um: `web/src/sim/dieta.ts`; pegar o bicho miúdo no bote ou na corrida (`capturaDe`, `alvoDoBote`): `web/src/sim/microfauna.ts` de lá; fogo que fere: `web/src/sim/perigo.ts` e `web/src/sim/necessidades.ts`.
+  - No jogo, sem uso: levar golpe (`levarGolpe`) e, no TESTAR SONS, comer, beber, ofegar e dormir.
 
 ## Formas
 
@@ -66,6 +71,9 @@ O que já se joga (andar, correr, pular, as habilidades por gesto) está nos gui
 - **O começo é a bola de pelo,** um slime peludo ([desenho](../estudos/bola-de-pelo/conceito-1-slime.jpg)): low poly, sem pernas. Com um elemento, muda de cor e o guarda, mas só o usa como animal (decidido pelo operador).
 - **Movimentos do slime** (decidido pelo operador): caminha pulando (parada, carga, salto, pouso) e corre rolando, com esbarrão em quem estiver na frente. Parado, um toque dá o esbarrão; dois toques o camuflam onde está, até ele se mexer.
 - **Cada animal é agressivo, defensivo ou evasivo,** e os primeiros são lobo, cobra, bisão e garça (decidido pelo operador). A habilidade de cada elemento é própria do animal (decidido pelo operador); estão nas [habilidades](habilidades.md).
+- **Código que serve:** para a E6b, no jogo de hoje, perseguir e acertar um alvo e empurrar, sem uso (`sim/alvos.ts`, `sim/corpo.ts`), e o porte, que o corpo já lê e é sempre 1. Para a E6c, no git:
+  - motivo que se lê no corpo, agachado, rodeando, alto diante da cria, pata cavando (`postura` em `web/src/perigo_view.ts`, `escolherMotivo` em `web/src/sim/cacadores.ts`);
+  - bicho grande que contorna obstáculo, some e aparece só fora da vista, com grupo e filhotes (`moverContornando`, em `web/src/sim/perigo.ts`, e `web/src/sim/cacadores.ts`).
 
 ## Elementos
 
@@ -76,6 +84,7 @@ O que já se joga (andar, correr, pular, as habilidades por gesto) está nos gui
   - **Aparece só quando uma divisão se gasta ou se enche,** e some (decidido pelo operador). É vertical, logo acima do animal.
 - **O corpo mostra o elemento ativo** (decidido pelo operador): o lobo de fogo tem chamas; acabou o fogo e resta água, cria escamas azuis. Sem carga, é o animal comum. A forma não muda, só os [adereços](habilidades.md#regras).
 - **A fonte nunca é uma planta só:** onde há uma, há várias juntas, para se abastecer, e as fontes têm certa abundância no mundo (decidido pelo operador).
+- **Código que serve (E6d e E6g),** no git: barra que aparece aos poucos, com rastro do que se perdeu, forma e símbolos (`passoRastro`, `geometriaBarra`, `svgDoSimbolo`), em `web/src/sim/barra.ts`; o tom do lugar, em `web/src/barra_tom.ts`.
 
 | elemento | planta | onde leva |
 |---|---|---|
@@ -92,6 +101,8 @@ São só quatro: a energia saiu (decidido pelo operador), e sem elemento valem o
 - **Semana de 7 dias = uma estação;** o ano tem 28 dias (~3 h reais sem dormir, ~1,5 h dormindo), com o dia de ~6,4 min de hoje.
 - **A lua gira em 9 dias,** fora do compasso da estação: cada verão tem noites diferentes.
 - Dormindo, a noite corre acelerada; acordado, há mais tempo de jogo por ano.
+- **Código que serve (E6h),** no git: dormir e acordar (`podeDormirPorToque`, `decidirDormir`, `ritmoDoSono`), em `web/src/sim/frio_sono.ts`, sem o nível de sono, que não volta; guardar o jogo, com faixa em cada campo, em `web/src/sim/salvar_vida.ts`: só lugar, rumo e hora.
+  - Chão da volta refeito pelo clima dos dias que passaram, com a neve da copa (`superficieNaVolta`, `neveDaCopaNaVolta`): `web/src/sim/superficie_volta.ts` de lá; o chão firme mais perto, se o mundo mudou (`chaoFirmePerto`): `web/src/sim/chao_firme.ts`.
 
 ## Morte
 

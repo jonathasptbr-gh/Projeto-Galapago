@@ -87,6 +87,8 @@ export const MD_FORA_DE_DOCS = new Set([
 ]);
 /** Teto fixo de linhas dos .md fora de docs/ que já estão no formato novo (estritos). */
 export const TETO_FIXO = new Map([['AGENTS.md', 90], ['CLAUDE.md', 8]]);
+/** O guia de regras do código, que o próprio guardião cobra: uma seção `## Conferir` vale pelas outras. */
+export const CONFERIR_UNICO = 'docs/guias/sistema.md';
 /** H2 do roadmap, nesta ordem. */
 export const H2_ROADMAP = ['Agora', 'Decisões pendentes', 'Bugs', 'Esqueleto', 'Mecânicas novas',
   'Mapas e ambientação', 'Retoques', 'Técnico', 'Estacionamento', 'Regras da lista', 'Fora do roadmap'];
@@ -352,6 +354,24 @@ export function verificar(arquivos, caminhos, opcoes = {}) {
       const d = donos[tipo].get(f) ?? [], nome = f.replace(/^(?:web\/src|dados)\//, '');
       if (!d.length) erro(regra, nome, 1, 'sem seção dona');
       if (d.length > 1) erro(regra, nome, 1, `dono duplo: ${d.join(' e ')}`);
+    }
+  }
+
+  // CONFERIR: cada seção de guia diz como se vê que ela é verdade, com algo escrito depois da palavra.
+  for (const [arquivo, texto] of arquivos) {
+    if (!/^docs\/guias\/[^/]+\.md$/.test(arquivo)) continue;
+    const linhas = semCodigo(texto).split('\n'), cruas = texto.split('\n');
+    const secoes = [];
+    linhas.forEach((linha, i) => {
+      const m = linha.match(/^## +(.+?)\s*$/);
+      if (m) secoes.push({ titulo: m[1], linha: i + 1, diz: false });
+      const c = secoes.length && linha.match(/\*\*Conferir(?::\*\*|\*\* ?\([^)]*\):)/);
+      if (c && /[\p{L}\p{N}]/u.test(cruas[i].slice(c.index + c[0].length))) secoes.at(-1).diz = true;
+      if (!m && secoes.at(-1)?.titulo === 'Conferir' && /[\p{L}\p{N}]/u.test(cruas[i])) secoes.at(-1).unica = true;
+    });
+    if (arquivo === CONFERIR_UNICO && secoes.some(s => s.unica)) continue;
+    for (const s of secoes) {
+      if (!s.diz) erro('CONFERIR', arquivo, s.linha, `§${s.titulo}: falta \`**Conferir:**\` com, na mesma linha, o teste, o botão de ⚙ ou o comando que mostra que a seção é verdade`);
     }
   }
 

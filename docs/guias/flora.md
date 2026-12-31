@@ -44,6 +44,8 @@ Arquivos: `flora_detalhada.ts`, `casca_betula.ts`, `flora_t3_bin.ts`, `world.ts`
 
 Não há copa de reserva por decisão do operador: a T3 tem de funcionar. Shader que não compila no aparelho cai em `instalarQuedaSeguraT3`.
 
+**Conferir:** testes `flora_asset` (malhas e contas de `flora.json`), `flora_fallback` (sem `flora.json`) e `copa_com_folhas` (sem a T3).
+
 **Armadilhas:**
 
 - Os pacotes são gerados: não editar à mão. Os testes da oficina conferem que o pacote se reproduz.
@@ -112,6 +114,8 @@ Arquivos: `sim/mapa/porte.ts`, `sim/tronco_grosso.ts`, `sim/curva_arvore.ts`
 - A **copa** só anda de lado com o encaixe e fica de pé. O encaixe (`encaixeDaMalha`) é o mais alto entre o fim do fuste e a base da copa.
 - O vértice faz a conta com o atributo `aCurva` da instância (`GLSL_CURVA`), em casca, copa e sombra. `curvarPonto` é a mesma conta em TypeScript, para os frutos.
 
+**Conferir:** testes `arvores_porte`, `arvore_duas_metades` (a curva e o encaixe) e `arvores_pendor_pe`.
+
 **Armadilhas:**
 
 - `GLSL_CURVA` e `curvarPonto` mudam juntos, senão o fruto solta do galho.
@@ -168,6 +172,8 @@ Um **cone** nasce no animal e abre até a câmera; a copa e o tronco dentro dele
 - **Forma:** abre depressa junto dela (`furo_angulo_graus`) até `furo_raio_perto` e estreita para `furo_raio_longe` perto da câmera. A copa baixa abre o bastante e a alta não some inteira.
 - Recebem o cone a copa, a casca do tronco em pé acima de `tronco_min_y` e o fruto preso ao galho. Pedra, tronco caído, galho, raiz, arbusto, sub-bosque e capim, nunca.
 - O fruto usa o centro da instância e `aOclusaoFruto` (1 no galho, 0 no chão, caindo, na moita e no cogumelo). Sem isso ele flutuava na copa transparente.
+
+**Conferir:** testes `oclusao` e `frutos_oclusao`.
 
 **Armadilhas:**
 
@@ -337,6 +343,8 @@ O gramado é cheio: o chão não aparece entre as lâminas. A densidade não se 
 - Onde a pisada marca (`ABRE_TRILHA`), cerda e cartão se inclinam até `DOBRA_TRILHA`, com teto em distância (`DESLOCA_TRILHA`). A base não anda e a lâmina não encolhe: o chão continua coberto.
 - As da borda deitam para fora do caminho; as do miolo, para o lado que o plantio sorteou.
 - A normal acompanha a inclinação (`BRILHO_TRILHA`), e é essa luz que desenha a trilha. A que corre na direção da câmera é a mais fraca.
+
+**Conferir:** testes `vento_camadas`, `vento_passagem` e `glsl_vento`: até onde dobra e quanto dura.
 
 **Armadilha:** deitar demais (a lâmina parecia 3 a 4 vezes mais longa) e abrir um corredor de chão foram recusados.
 
